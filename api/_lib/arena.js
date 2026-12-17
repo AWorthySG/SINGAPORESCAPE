@@ -1,4 +1,4 @@
-// Signed-in Arena modes include ranked ghosts and private friend matches.
+// Signed-in Arena modes include live matches, ranked ghosts and private friend matches.
 //
 // Entering the ghost ladder stores your fighter card, with your class, level and the
 // few numbers a ghost needs (life, damage a second, max hit, swing time) plus
@@ -20,6 +20,10 @@
 //   result     { duel, won } -> { won, rating, delta, rec, reward, capped, paidLeft }
 //   ladder                   -> { top: [{ rank, user, rating, cls, lvl }], me }
 //
+// Live match connections use a separate one-use ticket.
+//   liveTicket { cls, mode, code? } -> { ticket }   signed-in game
+//   liveRedeem { ticket } -> { user, cls, mode, code }   match server
+//
 // Private matches have separate short-lived records and rate limits.
 //   roomCreate { cls }      -> waiting room with invitation code
 //   roomJoin   { code, cls } -> active match
@@ -28,6 +32,7 @@
 //   roomLeave  { code }     -> cancellation or forfeit
 import { randomBytes } from 'node:crypto';
 import { duelRoom, ROOM_ACTIONS } from './duelRooms.js';
+import { liveTicket, liveRedeem } from './liveTickets.js';
 import { HttpError, send, sendError, checkOrigin, readJson } from './http.js';
 import { envDeps, ready, limit, requireUser, USERNAME_RE } from './accounts.js';
 
@@ -184,8 +189,17 @@ export function makeArenaHandler(getDeps = envDeps) {
       checkOrigin(req);
       const deps = getDeps();
       ready(deps);
-      const { username: user } = await requireUser(req, deps);
       const body = await readJson(req, 16 * 1024);
+      if (body.action === 'liveRedeem') {
+        // Only the match server should exchange a ticket. Browser requests
+        // and requests carrying account credentials cannot consume one.
+        if (req.headers?.origin || req.headers?.['sec-fetch-site'] || req.headers?.authorization) {
+          throw new HttpError(403, 'Connect through the live match server.', 'server_only');
+        }
+        return send(res, 200, await liveRedeem(deps, body.ticket));
+      }
+      const { username: user } = await requireUser(req, deps);
+      if (body.action === 'liveTicket') return send(res, 200, await liveTicket(deps, user, body));
       if (ROOM_ACTIONS.has(body.action)) return send(res, 200, await duelRoom(deps, user, body));
       await limit(deps, 'arenaUser', user);
       switch (body.action) {

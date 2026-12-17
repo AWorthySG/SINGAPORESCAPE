@@ -1,0 +1,127 @@
+/* Share the Arena's cream picker cards and the window kit's petrol header. */
+#game-root #modal-body .live-lobby {
+  min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+#game-root .live-lobby .live-head {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+#game-root .live-head > span {
+  display: grid;
+  place-items: center;
+  background: var(--wk-cream-hi);
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  border: 2px solid var(--wk-ink);
+  box-shadow: var(--wk-pill-shadow);
+}
+#game-root .live-head b {
+  display: block;
+  font-size: var(--fs-xs);
+  margin-top: 3px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .live-lobby .arena-btn {
+  font-size: var(--fs-sm);
+  border-radius: 999px;
+}
+#game-root #modal-body .live-lobby > .arena-btn {
+  justify-self: stretch;
+  font-size: var(--fs-md);
+  min-height: 48px;
+}
+#game-root #modal-body .live-lobby :is(input, select) {
+  font-size: max(16px, var(--fs-sm));
+  border-radius: 999px;
+}
+#game-root .live-lobby .ar-pick strong { font-size: var(--fs-xs); }
+#game-root .live-lobby .ar-pick summary { min-height: 44px; }
+#game-root .live-lobby .ar-skill { align-items: start; }
+#game-root .live-lobby .ar-skill p { overflow-wrap: anywhere; }
+#game-root .live-lobby .arena-note {
+  font-size: var(--fs-xs);
+  color: var(--wk-muted);
+}
+#game-root #modal-body .live-status:not(:empty) {
+  padding: 7px 12px;
+  border-radius: 12px;
+  color: var(--wk-ink);
+  background: var(--wk-mint-soft);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+#game-root .live-lobby :is(.live-private, .live-resume) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  background: var(--wk-cream-hi);
+  border: 2px solid var(--wk-ink);
+  border-radius: 15px;
+  box-shadow: var(--wk-shadow);
+}
+#game-root .live-lobby .live-resume { background: var(--wk-mint-soft); }
+#game-root .live-lobby .live-private h3 { font-size: var(--fs-lead); }
+#game-root #modal-body .live-lobby .live-private button {
+  justify-self: stretch;
+  background-color: var(--wk-cream);
+}
+#game-root #modal-body .live-lobby .live-private button:hover { background: var(--wk-mint-hi); }
+#game-root .live-lobby .live-private p {
+  grid-column: 1 / -1;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: #9a3f33;
+}
+#game-root .live-lobby .live-private p:empty { display: none; }
+#game-root .live-lobby .live-code { -webkit-user-select: all; user-select: all; }
+#game-root .live-lobby .live-result p { overflow-wrap: anywhere; }
+#game-root .live-lobby .live-final {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 6px 0;
+  list-style: none;
+}
+#game-root .live-final li {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border-radius: 12px;
+  padding: 7px 10px;
+  border: 2px solid var(--wk-ink);
+  background: var(--wk-cream-hi);
+  color: var(--wk-ink);
+}
+#game-root .live-final li:first-child { background: var(--wk-mint-soft); }
+#game-root .live-final b { overflow-wrap: anywhere; font-weight: 900; }
+#game-root .live-final img { width: 46px; height: 46px; object-fit: contain; }
+#game-root .live-final small {
+  display: block;
+  color: var(--wk-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+@container arena (max-width: 375px) {
+  #game-root .live-private :is(h3, button[type="button"]) { grid-column: 1 / -1; }
+  #game-root .live-lobby .live-head { gap: 8px; padding: 10px; }
+  #game-root .live-lobby .ar-intro { gap: 6px; }
+  #game-root .live-lobby .ar-intro img { width: 52px; }
+}
+@container arena (min-width: 535px) {
+  #game-root .live-lobby .live-private {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  #game-root .live-lobby .live-private h3 { grid-column: 1 / -1; }
+}
