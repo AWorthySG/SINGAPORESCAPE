@@ -20,11 +20,10 @@ import { BOSS_CAST_EXTENT, bossCastHalfWidth, drawBossBlastSparks, drawBossCast,
 import { drawGateShrine, drawGateShrineHit, gateShrineAlpha, gateShrineObject, gateShrineRow } from './gateshrine.js';
 import { TURN_MS } from '../game/character.js';
 import { TERRAIN } from '../data/world.js';
-import { getItem } from '../data/items.js';
 import { classAccent } from '../data/classColours.js';
 import { drawClassAttack } from './classAttackFx.js';
 import { drawAwakening } from './awakeningFx.js';
-import { drawRoundFlight, drawRoundImpact } from './roundFx.js';
+import { drawRoundImpact } from './roundFx.js';
 import { CombatClarity, combatPressure } from './combatClarity.js';
 import { memoryLimit } from './artCache.js';
 
@@ -74,9 +73,8 @@ import { CosyLight } from './cosylight.js';
 import { Atmosphere, timeGrade } from './atmosphere.js';
 import { AmbientLife, swayLean } from './ambient.js';
 import { FestivalFx } from './festivalfx.js';
-import { AirDepth, heatShimmer, shotFlightProgress, shotLift } from './airdepth.js';
-import { arrowLook, drawArrowFlight } from './arrowflight.js';
-import { drawArrowContact } from './arrowcontact.js';
+import { AirDepth, heatShimmer, shotFlightProgress } from './airdepth.js';
+import { drawFlight } from './skills/flight.js';
 import { ForegroundLeaves } from './foreground.js';
 import { AirMotes } from './airmotes.js';
 import { RegionPostcards, titleRoom } from './postcard.js';
@@ -93,7 +91,7 @@ import { spawnPose, deathPose, windupAge, lionTell, worldCreatureScale, creature
 import { smooth, seg, arc as arcUp, turnFacing, turnWidth } from './motionkit.js';
 import { drawGrave } from './grave.js';
 import { drawFishSchool } from './fishschoolfx.js';
-import { ghostRifleFlight, ghostSkillFrame } from './skills/ghost.js';
+import { drawGhostShots, ghostSkillFrame, releaseGhostShots } from './skills/ghost.js';
 import { drawRide } from './vehicleRide.js';
 import { playerBarVisible, drawPlayerHp } from './playerhp.js';
 import { DIVE_WATER_Y, drawBreathBar, drawDiveMarker, paintDiveShoreTiles } from './diveart.js';
@@ -103,7 +101,7 @@ import { drawSkyKite } from './wauart.js';
 import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
 import { drawClassField, drawConcealedFeet } from './classFieldFx.js';
 import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a ball
-import { drawProfessionShot, trackProfessionShotTarget } from './professionShots.js';
+import { trackProfessionShotTarget } from './professionShots.js';
 import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, shotContactMs, spellPose } from './fxdepth.js';
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
 import { namePill, drawPill, pillRes, PILL_ROW, textStamp, drawStamp, stampWidth, stampRes, stampLook, STAMP_LOOKS } from './namepill.js';
@@ -155,7 +153,15 @@ export function releaseHeroShots(hands, matrix, ox, oy, row) {
     shot._launchRow = row;
     // A long item can already overlap an adjacent enemy. Keep the flash
     // and impact without sending a short tracer backwards into the hand.
-    if (shot.kind === 'bullet' && dx * (shot.ex - shot.x) + dy * (shot.ey - shot.y) <= 0) {
+    const forward = dx * (shot.ex - shot.x) + dy * (shot.ey - shot.y);
+    if (shot.skillFlight && shot.gun !== 'rifle' && (shot.kind === 'bullet' || shot.kind === 'arrow')
+        && forward < 5 * Math.hypot(dx, dy)) {
+      // A close target can be inside the barrel or bow. Let the tip
+      // clear the weapon in the original direction before contact.
+      const length = Math.hypot(dx, dy) || 1;
+      shot.ex = shot.x + 5 * dx / length;
+      shot.ey = shot.y + 5 * dy / length;
+    } else if (shot.kind === 'bullet' && forward <= 0) {
       shot._pointBlank = true;
     }
   }
@@ -1015,7 +1021,6 @@ export class Renderer {
       ctx.restore();
       ctx.globalAlpha = 1;
     };
-    let rivalRound = null;
     const drawActor = ({ item: n, pose, lift }, sprites) => {
       const { cx, cy, bodyY, sc, sx, sy, offX, offY, windAge, turn, poseTime, greeting, bystander, stillPose, trimActor } = pose;
       const sp = pose.spawning ? n._spawnPose : null;
@@ -1066,13 +1071,13 @@ export class Renderer {
         try {
           const anim = ghostSkillFrame(n, game.playMs, calm, game.lowFx);
           drawPlayer(ctx, cx + offX, cy - 2 + offY, {
-            anim, shotHands: anim?.shotHands, calm, light: characterLight, low: game.lowFx, finish: { time: timeMs, still: trim || calm },
+            anim, ...anim?.launch, calm, light: characterLight, low: game.lowFx, finish: { time: timeMs, still: trim || calm },
             time: timeMs, facing: n.facing, fx: n.faceX, entity: n, hurt, moving: n.isMoving,
             swingK: anim ? anim.kind === 'combat' ? anim.u : -1 : n.swingProgress ? n.swingProgress() : -1,
             ...hl.weapon, weaponType: hl.style, jobClass: hl.jobClass,
             gait: { phase: n.walkPhase, move: n.animMove, run: false, turn },
           });
-          if (anim?.rifle) rivalRound = ghostRifleFlight(anim.rifle, game, pose, ctx, ox, oy);
+          if (anim?.launch) releaseGhostShots(n, game, pose, ctx, ox, oy);
         } catch { n._heroLookFailed = true; }   // ...or as a duellist from then on
       } else {
         // Drawing consumes these synchronously. Always overwrite the pose,
@@ -1355,12 +1360,7 @@ export class Renderer {
     if (kite) applyScreen(ctx, pj);
     this._drawParticles(ox, oy, sprites, effects);
     this._drawProjectiles(ox, oy, calm);
-    if (rivalRound) {
-      const { x, y, ex, ey, t, row } = rivalRound;
-      if (pj) applyRow(ctx, pj, row + (ey + 20 - row) * t - oy);
-      drawRoundFlight(ctx, rivalRound, t, x + (ex - x) * t - ox, y + (ey - y) * t - oy, !trim, calm);
-      if (pj) applyScreen(ctx, pj);
-    }
+    if (game.arenaDuel) drawGhostShots(ctx, game, ox, oy, pj, !trim, calm);
     drawClassAuras(ctx, game, ox, oy, timeMs, pj, dive);   // a Grace ward, stored Wrath, Holy Fire's brands
     if (pj) applyScreen(ctx, pj);
     // Impacts, crit stars, coin sparkles, level-up light (combatfx.js).
@@ -1925,7 +1925,8 @@ export class Renderer {
           e._showAt = (e.follows ? Math.max(now, shot.time) : shot.time) + (e.shotDelay || 0);
           e._life0 = e.maxLife;
           e._launchSerial = shot.serial;
-        } else if (e.type === 'projectile' && (e.gun === 'pistol' || e.gun === 'rifle') && e.attackSerial) {
+        } else if (e.attackSerial && (e.type === 'shadowVolley' ||
+            (e.type === 'projectile' && (e.skillFlight || e.gun || e.follows)))) {
           // A long frame can skip the whole pose. Still start the shot,
           // its sound and any continuation together on this frame.
           e._showAt = now + (e.shotDelay || 0);
@@ -2015,7 +2016,7 @@ export class Renderer {
     const hands = this._shotHands ||= { main: {}, off: {}, shots: [] };
     // Several damage rolls can share a single animated hand release.
     const hand = hands[e.shotHand];
-    if ((e.gun === 'pistol' || e.gun === 'rifle') && hand.soundSerial !== e._launchSerial) {
+    if (e.gun && hand.soundSerial !== e._launchSerial) {
       hand.soundSerial = e._launchSerial;
       if (!this.game.skipPresentation && !this.game.backgroundProgress) this.game.bus.emit('sfx', `atk:${e.gun}`);
     }
@@ -2267,65 +2268,15 @@ export class Renderer {
         continue;
       }
       if (!projectile) continue;
-      if (profession) {
+      if (!spell) {
         const options = this._shotOptions ||= { targetTracked: true };
         options.rodTip = this._rodTip; options.hand = this._professionHand;
-        options.calm = calm; options.accents = accents;
-        drawProfessionShot(ctx, e, ox, oy, options);
-        continue;
-      }
-      if (e.kind === 'arrow') {
-        if (e.contact && e.life <= e.contact) drawArrowContact(ctx, e, e.ex - ox, e.ey - oy, arrowLook(e), calm || !accents);
-        else drawArrowFlight(ctx, e, shotFlightProgress(e), ox, oy, accents, calm, accent);
+        options.calm = calm; options.detail = accents; options.accent = accent;
+        options.ox = ox; options.oy = oy;
+        drawFlight(ctx, e, shotFlightProgress(e), options);
         continue;
       }
       const t = fxProgress(e);
-      const x = e.x + (e.ex - e.x) * t - ox;
-      const y = e.y + (e.ey - e.y) * t - oy;
-      if (e.kind === 'bullet') {
-        drawRoundFlight(ctx, e, t, x, y, accents, calm, accent);
-        continue;
-      }
-      if (e.kind === 'coin') {
-        // A Merchant's thrown coin: a gold disc flipping end over end.
-        const flip = calm ? 1 : Math.abs(Math.cos(t * 30));
-        ctx.save(); ctx.translate(x, y - shotLift(e, t));   // lobbed on a shallow arc (airdepth.js)
-        ctx.beginPath(); ctx.ellipse(0, 0, 4.5 * Math.max(0.25, flip), 4.5, 0, 0, Math.PI * 2);
-        if (accent) strokeAccent(ctx, accent, 3.6, 0.46);
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = '#f5b82e'; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 1;
-        ctx.fill(); ctx.stroke();
-        if (flip > 0.5) { ctx.fillStyle = '#ffe9a6'; ctx.beginPath(); ctx.arc(-1, -1, 1.4, 0, Math.PI * 2); ctx.fill(); }
-        ctx.restore();
-        continue;
-      }
-      if (e.kind === 'shuriken') {
-        // The weapon leaves the hand, spinning as it flies.
-        const img = e.thrown && itemIconImage(e.thrown);
-        const ring = e.thrown && getItem(e.thrown).equip?.weaponType === 'chakram';
-        ctx.save(); ctx.translate(x, y - shotLift(e, t)); ctx.rotate(calm ? 0 : t * 28); ctx.scale(1.3, 1.3);
-        ctx.beginPath();
-        if (ring) {
-          ctx.arc(0, 0, 6, 0, Math.PI * 2);
-          ctx.moveTo(3.7, 0); ctx.arc(0, 0, 3.7, 0, Math.PI * 2, true);
-        } else {
-          for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 1.8 : 6; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-        }
-        ctx.closePath();
-        if (accent) strokeAccent(ctx, accent, 3.2, 0.52);
-        ctx.globalAlpha = 1;
-        if (img?.complete && img.naturalWidth) {
-          const pic = filteredArt(img, img.tint);   // (its tint baked once, as the loot's above)
-          if (img.tint && !pic) ctx.filter = img.tint;
-          ctx.drawImage(pic || img, -9, -9, 18, 18);
-        } else {
-          ctx.fillStyle = e.color; ctx.fill();
-          ctx.strokeStyle = '#22304A'; ctx.lineWidth = 1; ctx.stroke();
-          if (!ring) { ctx.fillStyle = '#22304A'; ctx.beginPath(); ctx.arc(0, 0, 1.1, 0, Math.PI * 2); ctx.fill(); }
-        }
-        ctx.restore();
-        continue;
-      }
       // The bolt waits in the censer until it's flung, then flies from it (censerSwing.js).
       const cz = censerBolt(e, t, game, this._now, ox, oy);
       if (cz && cz.t < 0) continue;

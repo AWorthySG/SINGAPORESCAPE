@@ -140,15 +140,32 @@ for (const cls of ['pistoler', 'sniper']) {
   });
 }
 
-test('Quickdraw shows a single immediate mark without delaying skill damage', () => {
+test('Quickdraw deals immediate damage and sends a round from each pistol on its own release', () => {
   const { game, foe } = duel('pistoler');
   game.equipment.setAmmo('rune_pistol_rounds', 100);
   game.activateAbility('quickdraw');
   assert.ok(foe.hp < foe.maxHp);
-  assert.ok(!game.effects.some(e => e.type === 'projectile'));
-  const marks = game.effects.filter(e => e.type === 'roundImpact');
-  assert.deepEqual(marks.map(e => e.roundId), ['rune_pistol_rounds']);
-  assert.ok(marks[0].instant && marks[0]._showAt === 0);
+  const hp = foe.hp;
+  const shots = game.effects.filter(e => e.type === 'projectile' && e.gun === 'pistol');
+  const marks = () => game.effects.filter(e => e.type === 'roundImpact');
+  assert.deepEqual(shots.map(shot => shot.shotHand), ['main', 'off']);
+  assert.ok(shots.every(shot => shot.roundId === 'rune_pistol_rounds' && shot.landed));
+  assert.equal(marks().length, 0);
+  const view = Object.assign(Object.create(Renderer.prototype), { game });
+  heroAnimFrame(game, 1000);
+  view._holdForStrike(1000);
+  assert.notEqual(shots[0]._showAt, shots[1]._showAt);
+  for (const shot of shots) {
+    assert.equal(shot._showAt, projectileRelease(game, shot).time);
+    assert.ok(!shot._launched);
+  }
+  view._holdForStrike(Math.max(...shots.map(shot => shot._showAt)));
+  assert.ok(shots.every(shot => shot._launched));
+  game.hitStop = 0;
+  game.player.attackCooldown = 100;
+  game.update(Math.max(...shots.map(shot => shot.maxLife)));
+  assert.deepEqual(marks().map(e => e.roundId), ['rune_pistol_rounds', 'rune_pistol_rounds']);
+  assert.equal(foe.hp, hp);
 });
 
 test('Arena rifle rounds cross the target in either direction, even when the muzzle already overlaps', () => {

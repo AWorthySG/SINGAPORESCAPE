@@ -100,7 +100,7 @@ test('Startup Founder: pitch-deck slides need no ammo and build Runway', () => {
   assert.equal(g.equipment.ammo, null, 'no arrows needed');
   g.activateAbility('disrupt');
   assert.ok(target.hp < target.maxHp);
-  assert.ok(!g.effects.some((e) => e.kind === 'pitch_deck'), 'Disrupt deals damage without a flying slide');
+  assert.ok(g.effects.some(e => e.kind === 'pitch_deck' && e.ability === 'disrupt'), 'Disrupt sends a slide towards the foe');
   assert.equal(professionPoints(g), 2, 'a hit and Disrupt: two Runway');
 });
 

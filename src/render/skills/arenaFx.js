@@ -1,26 +1,32 @@
 // The Arena uses the same hands, ammunition and job tools as a world strike.
 // The board has its own camera. Express all coordinates in rig units around
 // the centre of the stage and map the drawn weapon tips back from device px.
-import { CLASS_BY_ID } from '../../data/classes.js';
+import { CLASS_BY_ID, starterWeapon } from '../../data/classes.js';
+import { ABILITY_BY_ID } from '../../data/abilities.js';
+import { burstSize } from '../../data/rangedShots.js';
 import { classAttackArt } from '../../data/classAttackArt.js';
 import { drawClassAttack } from '../classAttackFx.js';
-import { drawProfessionShot } from '../professionShots.js';
-import { drawRoundFlight } from '../roundFx.js';
-import { drawArrowFlight } from '../arrowflight.js';
+import { isProfessionShot } from '../fxdepth.js';
+import { drawFlight, rangedKind } from './flight.js';
 
-const tools = {
-  casting_rod: 'rod_hook', thread_spool: 'sewing_needle', workbook: 'quiz_paper',
-  first_aid_kit: 'treatment_pack', flower_basket: 'flower_petals', calculator: 'pitch_slip',
-  laser_pointer: 'laser_dot', rescue_hose: 'water_jet', rescue_net: 'rescue_mesh',
-  selfie_stick: 'ring_flash', laptop: 'pitch_deck', flash_camera: 'camera_flash',
-  signal_paddle: 'platform_signal', parking_coupon_book: 'parking_coupon',
+const spellTools = {
+  thread_spool: 'sewing_needle', workbook: 'quiz_paper', first_aid_kit: 'treatment_pack',
+  flower_basket: 'flower_petals', calculator: 'pitch_slip', laser_pointer: 'laser_dot',
 };
 
-function kindOf(weapon) {
-  if (tools[weapon]) return tools[weapon];
-  if (weapon === 'shortbow' || weapon === 'longbow') return 'arrow';
-  if (weapon === 'pistol' || weapon === 'rifle' || weapon === 'service_carbine') return 'bullet';
-  return 'motif';
+// Both duel views use the rig's per-hand markers. The far hand may release
+// first, and each hand must be captured only once per attack.
+export function captureArenaHands(volley, frame, now) {
+  const { releases, kind, rodTip } = volley;
+  const markers = frame.hits?.length ? frame.hits : [.5];
+  const shotHands = {};
+  for (let i = 0; i < markers.length; ++i) {
+    if (releases[i] || frame.u < markers[i]) continue;
+    const hand = { want: frame.attackSerial };
+    releases[i] = { hand, at: now, dual: markers.length > 1, off: i > 0 };
+    shotHands[i ? 'off' : 'main'] = hand;
+  }
+  if (kind) return { shotHands, rodTip, professionHand: isProfessionShot(volley) ? shotHands.main : null };
 }
 
 // Arena hits have already been resolved. Trace a single visual round past
@@ -40,24 +46,31 @@ export function arenaRifleRound(x, y, tx, ty, aimX, aimY) {
     maxLife, hitAt: maxLife * reach / length };
 }
 
-function flight(shot, ctx, t, mark, rodTip) {
-  const x = shot.x + t * (shot.ex - shot.x), y = shot.y + t * (shot.ey - shot.y);
-  if (shot.kind === 'arrow') drawArrowFlight(ctx, shot, t, 0, 0, true, false);
-  else if (shot.kind === 'bullet') drawRoundFlight(ctx, shot, t, x, y, true, false);
-  else if (shot.kind === 'motif') {
-    // The class emblem travels with the cast. Tilt it into a shallow arc
-    // for hand-thrown coins and stars, keep a spell on a straight line.
-    const toss = shot.gun === 'cane' || shot.gun === 'shuriken';
-    ctx.save();
-    ctx.translate(x, y - (toss ? Math.sin(t * Math.PI) * 5 : 0));
-    if (toss) ctx.rotate(t * Math.PI * 2);
-    ctx.scale(.52, .52);
-    drawClassAttack(ctx, mark, 0, -6, .24, true);
-    ctx.restore();
-  } else {
-    shot.life = shot.maxLife * (1 - t);
-    drawProfessionShot(ctx, shot, 0, 0, { rodTip, accents: false });
+// Keep very close shots visible for several frames, including when a long
+// bow overlaps the target. Continue along the original aim in that case.
+export function arenaShot(weapon, kind, x, y, tx, ty, ax, ay, ability, thrown, release) {
+  if (weapon === 'rifle') return arenaRifleRound(x, y, tx, ty, ax, ay);
+  if (!ax && !ay) ax = Math.sign(x - tx) || 1;
+  const aim = Math.hypot(ax, ay);
+  if ((tx - x) * ax + (ty - y) * ay < aim * 4) {
+    tx = x + 6 * ax / aim;
+    ty = y + 6 * ay / aim;
   }
+  const distance = Math.hypot(tx - x, ty - y);
+  const burst = burstSize(weapon, ABILITY_BY_ID[ability], release?.dual, release?.off);
+  const maxLife = kind === 'bullet' ? 104 + distance * .38 + 32 * (burst - 1) : Math.min(310, 142 + distance * .85);
+  return { kind, gun: weapon, x, y, ex: tx, ey: ty, maxLife, ability, thrown, burst, fan: weapon === 'shortbow',
+    crossbow: weapon === 'crossbow', arc: Math.min(16, distance * .09) };
+}
+
+function flight(shot, ctx, t, mark, rodTip) {
+  if (shot.kind !== 'motif') return drawFlight(ctx, shot, t, { rodTip, detail: !isProfessionShot(shot) });
+  // Spellcasters without a physical projectile use the class emblem.
+  ctx.save();
+  ctx.translate(shot.x + t * (shot.ex - shot.x), shot.y + t * (shot.ey - shot.y));
+  ctx.scale(.52, .52);
+  drawClassAttack(ctx, mark, 0, -6, .24, true);
+  ctx.restore();
 }
 
 export function arenaPlayback(cls, skill, move, attacking) {
@@ -66,31 +79,17 @@ export function arenaPlayback(cls, skill, move, attacking) {
   const projectile = attacking && !close;
   const art = classAttackArt(cls, skill, attacking ? 'hit' : 'support', weapon);
   const mark = { ...art, key: move, stage: 'hit', weaponType: weapon, size: move === 'B' ? 1.06 : .78 };
-  const kind = kindOf(weapon);
+  const kind = projectile ? rangedKind(weapon) || spellTools[weapon] || 'motif' : null;
+  const thrown = kind === 'shuriken' ? starterWeapon(cls) : null;
   const releases = [];
-  const rodTip = kind === 'rod_hook' && projectile ? {} : null;
+  const rodTip = kind === 'rod_hook' ? {} : null;
+  const volley = { releases, kind, rodTip };
 
   return {
     id: move === 'G' ? 'arena_guard' : skill.id,
     strike: attacking,
     close,
-    // Called just before the rig draws. Each hand is sampled only on its
-    // own release frame, including an off-hand lead on an alternating pair.
-    capture(frame, now) {
-      const markers = frame.hits?.length ? frame.hits : [.5];
-      const shotHands = {};
-      let professionHand;
-      for (let i = 0; i < markers.length; ++i) {
-        if (releases[i] || frame.u < markers[i]) continue;
-        const hand = { want: frame.attackSerial };
-        releases[i] = { hand, at: now };
-        if (projectile) {
-          shotHands[i === 0 ? 'main' : 'off'] = hand;
-          if (!i && tools[weapon]) professionHand = hand;
-        }
-      }
-      if (projectile) return { shotHands, professionHand, rodTip };
-    },
+    capture(frame, now) { return captureArenaHands(volley, frame, now); },
     draw(ctx, now, x, target, facing) {
       let impact = Infinity;
       for (const release of releases) {
@@ -101,25 +100,20 @@ export function arenaPlayback(cls, skill, move, attacking) {
           continue;
         }
         if (!release.shot) {
-          const m = ctx.getTransform();
+          const m = ctx.getTransform?.();
           const tip = rodTip?.x != null ? rodTip : hand;
-          const sx = tip.x != null ? (tip.x - m.e) / m.a : x + facing * 16;
-          const sy = tip.y != null ? (tip.y - m.f) / m.d : -17;
-          if (weapon === 'rifle') {
-            release.shot = arenaRifleRound(sx, sy, target, -16, facing, 0);
-          } else {
-            const remaining = (target - sx) * facing - 7;
-            const maxLife = remaining <= 1 ? 0 : (kind === 'bullet' ? 62 + remaining * .62 : 84 + remaining * 1.2);
-            release.shot = { kind, x: sx, y: sy, maxLife, color: art.color, ability: skill.id,
-              gun: weapon, arc: Math.min(8, Math.max(0, remaining) * .09) };
-          }
+          const sx = m?.a && tip.x != null ? (tip.x - m.e) / m.a : x + facing * 16;
+          const sy = m?.d && tip.y != null ? (tip.y - m.f) / m.d : -17;
+          release.shot = arenaShot(weapon, kind, sx, sy, target - facing * 7, -16, facing, 0, skill.id, thrown, release);
+          release.shot.color = art.color;
         }
         const shot = release.shot;
+        // Follow an approaching opponent only while they remain ahead.
+        // A moving vehicle can pass the weapon during a close-range shot.
         if (weapon !== 'rifle') {
-          shot.ex = target - facing * 7;
-          shot.ey = -16;
-          // A charging vehicle can reach the shooter before flight ends.
-          if ((shot.ex - shot.x) * facing <= 0) shot.maxLife = Math.min(shot.maxLife, now - at);
+          const gap = (target - shot.x) * facing - 7;
+          if (gap > 4) shot.ex = target - facing * 7;
+          else if ((target - x) * facing < 0) shot.maxLife = Math.min(shot.maxLife, now - at);
         }
         impact = Math.min(impact, at + (shot.hitAt ?? shot.maxLife));
         if (now < at + shot.maxLife) flight(shot, ctx, (now - at) / shot.maxLife, mark, rodTip);

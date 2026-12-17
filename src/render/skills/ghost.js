@@ -2,7 +2,9 @@ import { weaponTypeOf } from '../../data/classes.js';
 import { canDualPair } from '../../game/equipment.js';
 import { sampleActiveSkill } from '../heroanim.js';
 import { strikeLead } from '../motionkit.js';
-import { arenaRifleRound } from './arenaFx.js';
+import { arenaShot, captureArenaHands } from './arenaFx.js';
+import { drawFlight, rangedKind } from './flight.js';
+import { applyRow, applyScreen } from '../projection.js';
 
 // The cast cue belongs to a single exchange. Keep its hand markers and
 // trail in the renderer so headless duels never have to sample a sprite.
@@ -29,6 +31,8 @@ export function ghostSkillFrame(n, timeMs, calm, low) {
     const first = sampleActiveSkill(cue.id, 0, info);
     const contact = first.hits?.length ? Math.min(...first.hits) : .5;
     state = { contact, info, trace: first.trail ? { ms: RECOVERY_MS / (1 - contact) } : null };
+    const kind = cue.strike && rangedKind(info.weapon);
+    if (kind) state.volley = { kind, releases: [], rodTip: kind === 'rod_hook' ? {} : null };
     cache.set(cue, state);
   }
   const { info, contact, trace } = state;
@@ -50,26 +54,39 @@ export function ghostSkillFrame(n, timeMs, calm, low) {
   frame.look = { facing: n.facing, faceX: n.faceX, elevation: cue.elevation };
   frame.attackSerial = cue.variant;
   frame.trace = trace;
-  if (info.weapon === 'rifle' && cue.strike && u >= contact) {
-    frame.rifle = state.rifle ??= { main: { want: cue.variant } };
-    if (!frame.rifle.shot) frame.shotHands = frame.rifle;
-  }
+  if (state.volley && u >= contact) frame.launch = captureArenaHands(state.volley, frame, timeMs);
   return frame;
 }
 
-// Freeze the ghost's muzzle and aim on release. The player and the camera
-// are free to move while this cosmetic shot crosses the world.
-export function ghostRifleFlight(rifle, game, pose, ctx, ox, oy) {
-  if (!rifle.shot) {
-    const hand = rifle.main, matrix = ctx.getTransform?.();
-    if (hand.serial !== hand.want || !matrix?.a || !matrix.d) return null;
-    const x = ox + (hand.x - matrix.e) / matrix.a, y = oy + (hand.y - matrix.f) / matrix.d;
+// Read the painted hand after the ghost draws. Keep each launch in world
+// coordinates so the camera and both fighters can move during flight.
+export function releaseGhostShots(n, game, pose, ctx, ox, oy) {
+  const cue = n.arenaGhost.motion;
+  const { info, volley } = cache.get(cue);
+  for (const [i, release] of volley.releases.entries()) {
+    if (!release || release.shot) continue;
+    const m = ctx.getTransform?.(), tip = volley.rodTip?.x != null ? volley.rodTip : release.hand;
+    const sx = m?.a && tip.x != null ? ox + (tip.x - m.e) / m.a : pose.worldX;
+    const sy = m?.d && tip.y != null ? oy + (tip.y - m.f) / m.d : pose.worldY - 8;
     const p = game.player.renderCenter();
-    rifle.shot = arenaRifleRound(x, y, p.x, p.y - 8, p.x - pose.worldX, p.y - pose.worldY);
-    rifle.shot.start = game.playMs;
-    rifle.shot.row = pose.worldY + 12;
+    const thrown = volley.kind === 'shuriken' ? (i ? info.offhand : n.heroLook.weapon.weaponId) : null;
+    release.shot = arenaShot(info.weapon, volley.kind, sx, sy, p.x, p.y - 8,
+      p.x - pose.worldX, p.y - pose.worldY, cue.id, thrown, release);
+    release.shot.row = pose.worldY + 12;
   }
-  const shot = rifle.shot;
-  shot.t = (game.playMs - shot.start) / shot.maxLife;
-  return shot.t < 1 ? shot : null;
+}
+
+// A second hand's shot can outlast the body's return to guard.
+export function drawGhostShots(ctx, game, ox, oy, pj, detail, calm) {
+  const volley = cache.get(game.arenaDuel?.ghost?.arenaGhost?.motion)?.volley;
+  if (!volley) return;
+  for (const release of volley.releases) {
+    if (!release?.shot) continue;
+    const { at, shot } = release;
+    const t = (game.playMs - at) / shot.maxLife;
+    if (t < 0 || t >= 1) continue;
+    if (pj) applyRow(ctx, pj, shot.row + (shot.ey + 20 - shot.row) * t - oy);
+    drawFlight(ctx, shot, t, { ox, oy, detail, calm, rodTip: volley.rodTip });
+  }
+  if (pj) applyScreen(ctx, pj);
 }

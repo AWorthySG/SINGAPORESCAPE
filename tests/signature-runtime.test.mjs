@@ -178,8 +178,9 @@ test('ranged and magic weapon Specials save their energy until an automatic atta
     game.player.attackCooldown = 0;
     game.attackNpc(target);
     assert.equal(game.specEnergy, 100 - getItem(id).spec.cost, cls);
-    // Specials land at once since #1135: no projectile, the hit is drawn in place.
+    // Specials land at once, independently of any visible flight.
     assert.ok(game.effects.some((e) => e.type === 'classAttack' && e.stage === 'hit' && e.motif === projectile), cls);
+    assert.equal(game.effects.some(e => e.type === 'projectile' && e.kind === 'arrow'), cls === 'archer');
     assert.ok(target.hp < target.maxHp, cls);
     assert.equal(game.specArmed, false, cls);
   }
@@ -210,7 +211,7 @@ test('a shortbow Signature applies its wound once across a multi-arrow spread', 
   game.toggleSpec(id);
   game.doPlayerAttack(target);
   assert.equal(game.specEnergy, 100 - getItem(id).spec.cost);
-  // (The Special's arrows land at once, #1135: one hit each, no projectiles.)
+  // The Special's arrows land at once. Each hit contributes one number.
   const arrows = game.effects.filter((e) => e.type === 'hitsplat' && e.dmg > 0);
   assert.ok(arrows.length >= 3, 'the normal shortbow spread still fires');
   assert.equal(target.wounds?.holyfire?.length, 1);
