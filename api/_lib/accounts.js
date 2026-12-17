@@ -25,7 +25,9 @@ export const LIMITS = {
   recoverUser: [5, 3600],
   saveUser: [240, 3600],
   awayUser: [60, 3600],
-  arenaUser: [600, 3600],       // every Arena call (arena.js)
+  arenaUser: [600, 3600],       // ghost ladder
+  arenaRoom: [60, 60],          // live room moves and polling every 2.5–4 seconds
+  arenaRoomCreate: [12, 300],   // invitation codes
   arenaChallenge: [90, 3600],   // duel tickets
 };
 

@@ -93,6 +93,7 @@ import { spawnPose, deathPose, windupAge, lionTell, worldCreatureScale, creature
 import { smooth, seg, arc as arcUp, turnFacing, turnWidth } from './motionkit.js';
 import { drawGrave } from './grave.js';
 import { drawFishSchool } from './fishschoolfx.js';
+import { drawRide } from './vehicleRide.js';
 import { playerBarVisible, drawPlayerHp } from './playerhp.js';
 import { DIVE_WATER_Y, drawBreathBar, drawDiveMarker, paintDiveShoreTiles } from './diveart.js';
 import { divePose, drawDiver } from './diver.js';
@@ -1057,7 +1058,9 @@ export class Renderer {
       const sq = applySquash(ctx, n, hurt, sx, sy);
       // An Arena ghost (game/arena.js) is drawn as its owner's class hero.
       const hl = n.heroLook;
-      if (hl && !n._heroLookFailed) {
+      if (hl && n.rideUntil > game.tickCount) {
+        drawRide(ctx, hl.jobClass, cx + offX, cy + 13 + offY, hl.jobClass === 'bus_captain' ? 51 : 43, n.faceX, timeMs, !calm);
+      } else if (hl && !n._heroLookFailed) {
         try {
           drawPlayer(ctx, cx + offX, cy - 2 + offY, {
             anim: null, calm, light: characterLight, low: game.lowFx, finish: { time: timeMs, still: trim || calm },
@@ -1198,6 +1201,8 @@ export class Renderer {
       const cx = c.x - ox, cy = c.y - oy;
       const off = player.renderOffset ? player.renderOffset() : { x: 0, y: 0 };
       const concealed = heroSprite.concealed;
+      const ride = player.vehicleRide;
+      const bus = ride?.cls === 'bus_captain';
       const shadowClone = game.jobClass === 'ninja' && game.shadowCloneActive?.();
       const al = !concealed && game.alignmentStyle ? game.alignmentStyle() : null;
       const anim = heroAnim;
@@ -1209,7 +1214,9 @@ export class Renderer {
       const reverse = mascotView?.rear && !anim?.ch?.spin;
       const footCentre = (reverse ? -1 : 1) * (anim?.ch?.step || 0) * .5 * (1 - (player.animMove || 0));
       const sx = cx + off.x + face * ((anim?.ch.bx ?? 0) * (1 - plant) + footCentre), sy = cy + 13 + off.y;
-      if (!concealed) {
+      if (ride) {
+        drawSunShadow(ctx, cx, sy, bus ? 42 : 18, bus ? 7 : 4, null, 0, 0);
+      } else if (!concealed) {
         const posing = worldSun?.on && !calm ? heroShadowPose(anim?.ch, this._heroShadowPose ||= {}) : null;
         if (posing && plant && reverse) posing.lean *= -1;
         const cast = worldSun?.on && this.depth.castHeroShadow(ctx, heroSprite, sx, sy, face * width, worldSun, sky, lift, posing);
@@ -1224,8 +1231,12 @@ export class Renderer {
       }
       if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
       drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE, z: 2, lift: c.lift || 0,
-        batchable: !!characterLight && !concealed && !shadowClone && !al?.aura && !heat && !constrained && heroSprite.swingK < 0,
+        batchable: !ride && !!characterLight && !concealed && !shadowClone && !al?.aura && !heat && !constrained && heroSprite.swingK < 0,
         draw: (_, sprites) => {
+        if (ride) {
+          drawRide(ctx, ride.cls, cx + off.x, sy, bus ? 51 : 43, faceX, timeMs, !calm && player.animMove > 0);
+          return;
+        }
         if (concealed) drawConcealedFeet(ctx, sx, sy);
         if (al?.aura) this._auraBack(cx + off.x, cy + off.y, al, timeMs);
         const sk = heroSprite.swingK;
@@ -3498,7 +3509,7 @@ export class Renderer {
     let ambientBubbles = 0;
     if (pc) {
       this._overheadRow(pc.y - oy + 12);
-      if (showPlayerBar) this._place(pc.x - ox, pc.y - oy - 47, 24);
+      if (showPlayerBar) this._place(pc.x - ox, pc.y - oy - (game.player.vehicleRide ? 57 : 47), 24);
       if (this._divePose) this._place(pc.x - ox, pc.y - oy - breathY + 2, 25, 6);
       if (ownName) this._place(pc.x - ox, pc.y - oy - OWN_NAME_Y, namePill(ctx, game.player.name, 'own', this._pillRes).w / 2 + 1);
       if (status) this._place(pc.x - ox, pc.y - oy - 71, stampWidth(ctx, this._statusStamp(status)) / 2 + 5);
@@ -3621,7 +3632,7 @@ export class Renderer {
       // way leaves the bar as it was until the blow lands, like your flinch.
       const hpf = game.player.hp / game.maxHp();
       if (!(game.player.strikeWait > 0) || !(this._hpShown >= 0)) this._hpShown = hpf;
-      if (showPlayerBar) drawPlayerHp(ctx, px, py - 48, this._hpShown, this._hpTrail || (this._hpTrail = {}), this._now || 0, game.colourBlind);
+      if (showPlayerBar) drawPlayerHp(ctx, px, py - (game.player.vehicleRide ? 58 : 48), this._hpShown, this._hpTrail || (this._hpTrail = {}), this._now || 0, game.colourBlind);
       if (game.player.action?.type === 'dive') drawBreathBar(ctx, game, px + 4, py - breathY, this._now || 0);
       if (status) drawStamp(ctx, this._statusStamp(status), px, py - 71);
       if (ownName) this._drawOwnName(px, py, status);

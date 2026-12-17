@@ -1055,10 +1055,13 @@ export class UI {
       const queued = g.queuedAbility?.id === ab.id ? g.queuedAbility : null;
       const armed = !queued && g.armedAbility === ab.id;
       const active = !queued && !armed && g.abilityActive(ab.id);
-      const remaining = unlocked ? abilityTimeLeft(g, cd) : 0;
+      // While driving, show the time left to steer even with no enemy
+      // selected. On dismount resume the underlying cooldown display.
+      const ride = active && ab.ride && g.player.vehicleRide?.id === ab.id ? g.player.vehicleRide : null;
+      const remaining = unlocked ? abilityTimeLeft(g, ride ? ride.until - g.tickCount : cd) : 0;
       if (remaining) cooling = true;
       const queueable = !!(remaining && !queued && !armed && g.abilityQueueCandidate(ab));
-      const state = queued ? 'Queued' : armed ? 'Armed' : queueable ? 'Queue' : active ? 'Active' : '';
+      const state = ride ? 'Driving' : queued ? 'Queued' : armed ? 'Armed' : queueable ? 'Queue' : active ? 'Active' : '';
       const time = abilityTimeLabel(remaining);
       const parts = btn._abilityParts ||= {
         state: btn.querySelector('.ab-state'), progress: btn.querySelector('.ab-queue-progress'),
@@ -1094,10 +1097,10 @@ export class UI {
       // second), not on every redraw: each write restyles the button.
       if (parts.time !== time || parts.cooldownUnlocked !== unlocked) {
         parts.time = time; parts.cooldownUnlocked = unlocked;
-        const fraction = remaining / (Math.max(1, ab.cd || 1) * TICK_MS);
+        const fraction = remaining / (Math.max(1, ride?.ticks || ab.cd || 1) * TICK_MS);
         setStyle(parts.meter, 'transform', `scaleY(${Math.min(1, fraction)})`);
         setText(parts.cooldown, unlocked ? time : `Lv ${ab.unlock}`);
-        setAttr(btn, 'aria-description', time ? `Cooldown remaining ${time}` : '');
+        setAttr(btn, 'aria-description', time ? `${ride ? 'Driving' : 'Cooldown'} remaining ${time}` : '');
         const shown = !unlocked || !!time;   // a countdown or the unlock level (combatfeedback.css)
         if (parts.cdOn !== shown) { parts.cdOn = shown; btn.classList.toggle('cd-on', shown); }
       }
@@ -1120,7 +1123,8 @@ export class UI {
     if (!cue) return;
     const status = this._battleCardFoe && this.game.classPlaystyleStatus?.(this._battleCardFoe);
     const combo = this._battleCardFoe && this.game.awakening && awakeningStatus(this.game);
-    const text = combo ? [status?.text, combo].filter(Boolean).join(' · ') : status?.text || '';
+    const warning = this.game.arenaDuel?.ghost?.arenaGhost?.warning;
+    const text = [warning, status?.text, combo].filter(Boolean).join(' · ');
     setText(cue, text);
     setHidden(cue, !text);
     const key = String(status?.readyKey ?? '').toUpperCase();
@@ -4840,6 +4844,7 @@ export class UI {
     </details>
     <div class="round-hint" hidden></div>
     <button type="button" class="cb-awakening aw-link">Class awakening</button>
+    <button type="button" class="cb-nav cb-arena"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Arena · Duels &amp; practice</button>
     <section class="cb-active-skills combat-card" hidden aria-label="Active skills for your equipped weapon"></section>
     <dl class="cb-metrics combat-card">
       <div class="cb-metric cb-weapon"><dt>Equipped weapon</dt><dd><span class="cb-weapon-icon" aria-hidden="true"></span><span class="cb-weapon-name"></span></dd></div>
@@ -4874,6 +4879,7 @@ export class UI {
     });
     const cb = panel.querySelector('#auto-retal-cb');
     panel.querySelector('.cb-auto-options').addEventListener('click', () => this.openAutoSettings());
+    panel.querySelector('.cb-arena').addEventListener('click', () => this.openArena());
     this._awakenButton = panel.querySelector('.cb-awakening');
     this._awakenButton?.addEventListener('click', () => openAwakenings(this));
     cb.addEventListener('change', () => { this.game.player.autoRetaliate = cb.checked; });
@@ -6655,6 +6661,7 @@ export class UI {
     if (!swap) this._modalOpener = this._focusBack || win?.ownerDocument.activeElement;
     this._focusBack = null;
     this.modal?.leaveLifePlay?.();
+    this.modal?.leaveArena?.();
     opening = this.modal = { title, render, locked, back, backLabel, returnTask };
     this.el.modalTitle.textContent = title;
     this.el.modalBack?.classList.toggle('hidden', locked || !back);
@@ -6904,6 +6911,7 @@ export class UI {
     this._mapViewport?.destroy();
     this._mapViewport = null;
     this.modal?.leaveLifePlay?.();
+    this.modal?.leaveArena?.();
     this.modal = null;
     this.winMem?.closed();
     this.el.modalOverlay.classList.add('hidden');

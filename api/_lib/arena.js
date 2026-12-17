@@ -1,6 +1,6 @@
-// The Arena: opt-in duels against other players' ghosts (accounts only).
+// Signed-in Arena modes include ranked ghosts and private friend matches.
 //
-// Opening the Arena stores your fighter card: your class, fight level and the
+// Entering the ghost ladder stores your fighter card, with your class, level and the
 // few numbers a ghost needs (life, damage a second, max hit, swing time) plus
 // what you wear, all worked out by the game (src/game/arena.js). Another
 // player challenges that card: the server hands them a one-use duel ticket and
@@ -19,7 +19,15 @@
 //   challenge  { opponent }  -> { duel, opponent: card, rating }
 //   result     { duel, won } -> { won, rating, delta, rec, reward, capped, paidLeft }
 //   ladder                   -> { top: [{ rank, user, rating, cls, lvl }], me }
+//
+// Private matches have separate short-lived records and rate limits.
+//   roomCreate { cls }      -> waiting room with invitation code
+//   roomJoin   { code, cls } -> active match
+//   roomRead   { code }     -> current state and lock flags
+//   roomPlay   { code, round, choice: { move, step } } -> state after locking
+//   roomLeave  { code }     -> cancellation or forfeit
 import { randomBytes } from 'node:crypto';
+import { duelRoom, ROOM_ACTIONS } from './duelRooms.js';
 import { HttpError, send, sendError, checkOrigin, readJson } from './http.js';
 import { envDeps, ready, limit, requireUser, USERNAME_RE } from './accounts.js';
 
@@ -177,8 +185,9 @@ export function makeArenaHandler(getDeps = envDeps) {
       const deps = getDeps();
       ready(deps);
       const { username: user } = await requireUser(req, deps);
-      await limit(deps, 'arenaUser', user);
       const body = await readJson(req, 16 * 1024);
+      if (ROOM_ACTIONS.has(body.action)) return send(res, 200, await duelRoom(deps, user, body));
+      await limit(deps, 'arenaUser', user);
       switch (body.action) {
         case 'enter': return send(res, 200, await enter(deps, user, body.card));
         case 'opponents': return send(res, 200, await opponents(deps, user));
