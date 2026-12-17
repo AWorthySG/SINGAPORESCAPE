@@ -1,7 +1,10 @@
 // What a fighter looks like in live PvP. Cosmetic only: nothing here ever
 // reaches liveCombat's numbers. Two parts:
 //  - the equipped Arena look ({ title?, badge?, frame? }), chosen in the
-//    Arena and kept in this browser (getEquippedLook / setEquippedLook);
+//    Arena and kept in this browser (getEquippedLook / setEquippedLook).
+//    Ranked season rewards are stored as their ids ('title-gold',
+//    'badge-gold', 'frame-gold'; describeCosmetic in liveRanked.js names
+//    them) and equipped from the ladder panel (src/ui/liveLadder.js);
 //  - the carry-over from the RPG character (buildCarryLook): their hero
 //    class and worn weapon and armour, combat and total level, and a few
 //    earned badges.
@@ -21,18 +24,21 @@ export const LOOK_BADGES = {
 };
 const OUTFIT = ['weapon', 'body', 'head'];
 
-export function getEquippedLook() {
+const local = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+
+// `storage` is for tests and the ladder panel; it defaults to localStorage.
+export function getEquippedLook(storage = local()) {
   try {
-    const raw = JSON.parse(globalThis.localStorage?.getItem(KEY) || '{}');
+    const raw = JSON.parse(storage?.getItem(KEY) || '{}');
     return raw && typeof raw === 'object' ? pickEquipped(raw) : {};
   } catch { return {}; }
 }
 
-export function setEquippedLook(patch) {
-  const next = { ...getEquippedLook(), ...(patch || {}) };
+export function setEquippedLook(patch, storage = local()) {
+  const next = { ...getEquippedLook(storage), ...(patch || {}) };
   for (const key of Object.keys(next)) if (next[key] == null || next[key] === '') delete next[key];
   const clean = pickEquipped(next);
-  try { globalThis.localStorage?.setItem(KEY, JSON.stringify(clean)); } catch { /* private window: keep it for now only */ }
+  try { storage?.setItem(KEY, JSON.stringify(clean)); } catch { /* private window: keep it for now only */ }
   return clean;
 }
 

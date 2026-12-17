@@ -43,7 +43,7 @@ test('only a signed-in account can issue a ticket, and the match server receives
     assert.equal((await call(claim, { origin: 'https://game.test', host: 'game.test' })).status, 403);
     assert.deepEqual(await call(claim), {
       status: 200, user: 'hana', cls: 'bus_captain', mode,
-      code: mode === 'join' || mode === 'resume' ? code : null, format: '1v1',
+      code: mode === 'join' || mode === 'resume' ? code : null, format: '1v1', ranked: false,
     });
   }
 });
@@ -95,4 +95,16 @@ test('a live ticket carries the requested match format to the server', async () 
     const { ticket } = await issue({ format });
     assert.equal((await redeem(ticket)).format, format);
   }
+});
+
+test('a live ticket carries only a strict Ranked wish, and the ladder action needs an account', async () => {
+  const { issue, redeem, call, account } = await server();
+  for (const [ranked, want] of [[true, true], [false, false], ['yes', false], [1, false], [undefined, false]]) {
+    const { ticket } = await issue({ ranked });
+    assert.equal((await redeem(ticket)).ranked, want);
+  }
+  assert.equal((await call({ action: 'liveLadder' })).status, 401);
+  const ladder = await call({ action: 'liveLadder', format: '1v1' }, account);
+  assert.equal(ladder.status, 200);
+  assert.equal(typeof ladder.configured, 'boolean');
 });

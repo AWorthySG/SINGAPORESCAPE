@@ -22,7 +22,8 @@
 //
 // Live match connections use a separate one-use ticket.
 //   liveTicket { cls, mode, code?, format? } -> { ticket }   signed-in game
-//   liveRedeem { ticket } -> { user, cls, mode, code, format }   match server
+//   liveRedeem { ticket } -> { user, cls, mode, code, format, ranked }   match server
+//   liveLadder { format? } -> { configured, available, ...standing, board }   see liveLadder.js
 //
 // Private matches have separate short-lived records and rate limits.
 //   roomCreate { cls }      -> waiting room with invitation code
@@ -33,6 +34,7 @@
 import { randomBytes } from 'node:crypto';
 import { duelRoom, ROOM_ACTIONS } from './duelRooms.js';
 import { liveTicket, liveRedeem } from './liveTickets.js';
+import { liveLadder } from './liveLadder.js';
 import { HttpError, send, sendError, checkOrigin, readJson } from './http.js';
 import { envDeps, ready, limit, requireUser, USERNAME_RE } from './accounts.js';
 
@@ -210,6 +212,7 @@ export function makeArenaHandler(getDeps = envDeps) {
           return send(res, 200, await challenge(deps, user, body.opponent));
         case 'result': return send(res, 200, await result(deps, user, body));
         case 'ladder': return send(res, 200, await ladder(deps, user));
+        case 'liveLadder': return send(res, 200, await liveLadder(deps, user, body));
         default: throw new HttpError(400, 'Unknown action.', 'bad_action');
       }
     } catch (err) { sendError(res, err); }
