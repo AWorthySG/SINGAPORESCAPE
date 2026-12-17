@@ -86,7 +86,8 @@ export const kits = {
     },
     B: {
       id: 'last_delivery', name: 'Last Delivery', icon: '📦', hits: 2, dmgMul: 1.67, guaranteed: true, execute: 0.28,
-      desc: 'Hit twice without spending Momentum. Deal 28% more damage below 35% target life. Any knockout gives you 4.8s to make a delivery on a different foe.',
+      ride: { ticks: 7, speed: 1.85, radius: 0.95, share: 0.4, tint: '#8efce9' },
+      desc: 'Steer an e-scooter for 4.2s at +85% speed. Hit your target or first contact twice without spending Momentum, with +28% damage below 35% life. Clip each new foe once for 40% of the opening damage. A knockout opens a 4.8s delivery window against a new foe.',
     },
     technique: {
       name: 'Express Lane', kind: 'buff', ticks: 6, buff: { haste: 40 }, strike: { dmgMul: 1.27 },

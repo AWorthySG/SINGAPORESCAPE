@@ -1,0 +1,120 @@
+/* The Arena lives inside the regular, resizable window. Base ladder rows
+   and the ghost result card are shared with the existing HUD panels. */
+#game-root #modal-body .arena-view {
+  container: arena / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--wk-ink);
+  line-height: 1.32;
+  font-size: var(--fs-sm);
+}
+#game-root .arena-view .arena-tabs[hidden] { display: none; }
+#game-root #modal-body .arena-tabs:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+#game-root #modal-body .arena-btn {
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 14px;
+  background: var(--wk-mint);
+  color: var(--wk-ink);
+  box-shadow: var(--wk-pill-shadow);
+  line-height: 1.16;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .arena-btn:is(.quiet, .arena-tab) { background: var(--wk-cream-hi); }
+#game-root #modal-body .arena-btn:hover:not(:disabled) { background: var(--wk-mint-hi); }
+#game-root #modal-body .arena-btn[aria-pressed="true"] { color: var(--wk-cream-hi); background: var(--wk-petrol); }
+#game-root #modal-body .arena-box,
+#game-root .ar-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+#game-root .ar-picks, #game-root .ar-entry, #game-root .ar-entry form {
+  display: grid;
+  gap: 10px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+#game-root .ar-panel :is(h3, p) { margin: 0; font: inherit; }
+#game-root .ar-panel h3 { font-size: var(--fs-lg); font-weight: 950; line-height: 1.14; }
+#game-root .ar-panel :is(.ar-head, .ar-pick, .ar-invite) {
+  border-radius: 15px;
+  border: 2px solid var(--wk-ink);
+  padding: 12px 14px;
+  box-shadow: var(--wk-shadow);
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#game-root .ar-panel :is(.ar-head, .ar-invite) {
+  background: var(--wk-strip);
+  color: var(--wk-cream-hi);
+}
+#game-root .ar-head b { color: var(--wk-mint-hi); }
+#game-root .ar-panel .ar-pick { background: var(--wk-cream-hi); }
+#game-root .ar-pick strong, #game-root .arena-tell { font-weight: 900; color: var(--wk-petrol); }
+#game-root .ar-panel .ar-intro { display: flex; gap: 10px; align-items: center; }
+#game-root .ar-intro img {
+  width: clamp(58px, 18cqi, 86px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 50%;
+  background: var(--wk-mint-soft);
+  border: 2px solid var(--wk-ink);
+}
+#game-root .ar-rival .ar-intro img { background: #fee2be; }
+#game-root .ar-intro label { display: grid; min-width: 0; gap: 3px; flex: 1; font-weight: 900; }
+#game-root #modal-body .ar-panel :is(select, input) {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 10px;
+  background-color: var(--wk-cream);
+  border: 2px solid var(--wk-ink);
+  border-radius: 12px;
+  color: var(--wk-ink);
+  font: inherit;
+  font-weight: 850;
+}
+#game-root .ar-panel input { text-transform: uppercase; letter-spacing: .06em; }
+#game-root .ar-panel input::placeholder { text-transform: none; letter-spacing: normal; }
+#game-root .ar-entry form { grid-template-columns: minmax(0, 1fr) auto; }
+#game-root .ar-pick details { padding-top: 4px; }
+#game-root .ar-pick summary { cursor: pointer; font-weight: 900; }
+#game-root .ar-pick details > div { display: grid; gap: 8px; margin-top: 8px; }
+#game-root .ar-skill {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wk-line);
+}
+#game-root .ar-skill b { display: block; color: var(--wk-petrol); }
+#game-root .ar-invite { text-align: center; font-variant-numeric: tabular-nums; }
+#game-root .ar-invite strong {
+  margin: 6px auto 0;
+  font-size: clamp(21px, 8cqi, 40px);
+  font-weight: 950;
+  letter-spacing: .12em;
+  user-select: all;
+  color: var(--wk-mint-hi);
+}
+#game-root .ar-invite div {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 10px 0;
+}
+@container arena (min-width: 530px) {
+  #game-root #modal-body .arena-tabs:not([hidden]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #game-root .ar-entry:has(form) { grid-template-columns: 2fr 3fr; }
+}
+@container arena (min-width: 640px) {
+  #game-root .ar-picks:has(.ar-rival) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -1,4 +1,5 @@
 import { awardFieldFind } from './fieldwork.js';
+import { startVehicleRide, endVehicleRide, checkVehicleRide, vehicleContacts, vehicleStep } from './vehicleRide.js';
 import { advanceAwakening, awakeningCue, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
 import { signatureDefence, signatureHit } from './awakeningSignatures.js';
 import { installFoodCounters } from './foodCounters.js';
@@ -1516,6 +1517,7 @@ export class Game extends GameFields {
     const retryAutoPick = this._autoPickRetry;
     this._autoPickRetry = null;
     if (this.playerRoot > 0 && this.player.path?.length) this.player.path = [];   // rooted: no walking off
+    if (this.player.vehicleRide) checkVehicleRide(this);
     this._driveMovement();
     // Hit-stop: on big hits and kills, animation all but freezes for a few
     // frames (game ticks carry on), which makes impacts feel weighty.
@@ -1527,6 +1529,7 @@ export class Game extends GameFields {
     // Your own walking never freezes, though: stalling mid-stride on every kill
     // made moving between fights (auto battle above all) stutter.
     this.player.update(this.player.moving || this.player.stick ? dt : adt);
+    if (this.player.vehicleRide) vehicleContacts(this);
     // Only NPCs near the player animate and walk (the rest are frozen until you
     // come close, like their AI), so a fuller world costs no more per frame.
     // A monster's own hit-stop holds its reaction, not its walk: fast attackers
@@ -1725,6 +1728,7 @@ export class Game extends GameFields {
   // ---------------- Game tick (600ms) ----------------
   doTick() {
     this.tickCount++;
+    if (this.player.vehicleRide) checkVehicleRide(this);
     if (this.trainingPlan?.active || this.trainingRetreat || (this.trainingSafety && this.autoBattle)) {
       this._autoRun(() => trainingTick(this));
     }
@@ -3087,7 +3091,9 @@ export class Game extends GameFields {
     this._hand = null;
     // Cleave: every melee weapon but the quick ones (scimitars, claws) sweeps
     // through the foes crowding the target, heavy weapons hardest.
-    if (total > 0) this._cleave(npc, raw);
+    // The vehicle's opening area already covers the melee sweep. Each
+    // contact outside that area gets exactly one separate collision.
+    if (total > 0 && !mods.ability?.ride) this._cleave(npc, raw);
     this._abilityAoe(npc, raw, 'melee', primaryRaw);
     if (mods.heal && total > 0) {
       this.player.hp = Math.min(this.maxHp(), this.player.hp + Math.round(total * mods.heal * (npc.def?.hpScale || 1)));
@@ -3096,6 +3102,13 @@ export class Game extends GameFields {
     // A sub-beat cooldown keeps what's left over (never banking more than one swing).
     this._resetCooldown(this.attackInterval());
     this._postAttack(npc);
+    if (mods.ability?.ride && this.autoBattle && this.player.target === npc && npc.alive) {
+      const step = vehicleStep(this, npc);
+      if (step) {
+        this.player.setPath([step], this.canRun());
+        this._classStepPath = this.player.path;
+      }
+    }
   }
 
   _offHandMax(baseMax, dmgM) { return Math.max(1, Math.round(baseMax * OFFHAND_SHARE * dmgM)); }
@@ -3536,6 +3549,7 @@ export class Game extends GameFields {
     const ab = ABILITY_BY_ID[id];
     if (!ab || !this._canUseClassTechnique(ab, true)) return;
     if (ab.cls === 'ninja' && (!this.player.alive || this.playerStun > 0)) return;
+    if (ab.ride && (!this.player.alive || this.playerStun > 0 || this.playerRoot > 0)) return;
     const gearSet = ab.setSkill ? this.equipment.activeAWorthySet() : null;
     if (ab.setSkill) {
       if (!gearSet) { this.msg('Equip a matching A-Worthy head, body and leg set to use A-Worthy Resolve.', 'system'); return; }
@@ -3574,6 +3588,18 @@ export class Game extends GameFields {
     const id = ab.id;
     if (!ab.setSkill) classPlaystyle(this)?.activate?.(this, ab, this._classAbilityTarget());
     if (ab.kind === 'attack') {
+      // A vehicle can set off without a foe. Charge once here and carry
+      // the normal offensive strike until first contact, even on a tap route.
+      const p = this.player, target = p.target;
+      if (ab.ride && (!target?.alive || !target.attackable || target.ally || target.temporaryAlly || target.hp <= 0
+          || chebyshev(p.x, p.y, target.x, target.y) > this.attackRange()
+          || !p._clear(p.fx, p.fy, target.x, target.y))) {
+        this.armedAbility = this._queuedAbilityArm = null;
+        this._commitAttackAbility(ab, null);
+        classSkillCue(this, ab, 'cast');
+        this.bus.emit('sfx', 'ability:ultimate');
+        return;
+      }
       // Without a legal target the same button still readies or cancels.
       this.armedAbility = this.armedAbility === id ? null : id;
       if (this.armedAbility && !this._fireReadyStrike()) {
@@ -3717,7 +3743,8 @@ export class Game extends GameFields {
   stackBuffUp(id) { return (this.stackBuffs?.[id]?.until || 0) > this.tickCount; }
 
   abilityActive(id) {
-    return (this.buff?.id === id && this.buff.until > this.tickCount) || this.stackBuffUp(id)
+    return (!!this.player.vehicleRide && this.player.vehicleRide.id === id && this.player.vehicleRide.until > this.tickCount)
+      || (this.buff?.id === id && this.buff.until > this.tickCount) || this.stackBuffUp(id)
       || (this.braceAbility === id && this.braceTicks > 0);
   }
 
@@ -3769,6 +3796,17 @@ export class Game extends GameFields {
 
   /** Consume an armed offensive ability for the current hit (spends adrenaline). */
   _takeAbility(npc) {
+    const p = this.player, ride = p.vehicleRide;
+    // Direct steering can hit a passer-by first. A target chosen out of
+    // reach can also enter normal weapon range before bodies overlap.
+    if (ride?.pending && (ride.opening === npc || (p.target === npc && !this._strikeAb && !this.armedAbility
+        && p._clear(p.fx, p.fy, npc.x, npc.y)))) {
+      const paid = ride.pending;
+      ride.opening = npc;
+      ride.hit.add(npc);
+      ride.pending = null;
+      return paid;
+    }
     // A skill's strike (already paid for) goes first; an armed skill waits for the next hit.
     if (this._strikeAb) {
       const s = this._strikeAb, ab = ABILITY_BY_ID[s.id];
@@ -3787,8 +3825,13 @@ export class Game extends GameFields {
       this.bus.emit('ability');
       return null;
     }
+    return this._commitAttackAbility(ab, npc);
+  }
+
+  _commitAttackAbility(ab, npc) {
     this._payAbility(ab);
     this.abilityCd[ab.id] = ab.cd;
+    if (ab.ride) startVehicleRide(this, ab, npc);
     if (this.awakening) advanceAwakening(this, ab, npc);
     mechAbilityUsed(this);   // any skill interrupts a boss's cast
     this._abilityGains(ab);   // a basic skill builds adrenaline
@@ -4025,11 +4068,11 @@ export class Game extends GameFields {
 
   /** An area hit (cleave, splash, ricochet) rolls its own crit at the main
    *  attack's crit chance: returns the damage and the hitsplat's ×2 / ×4 tag. */
-  _aoeCrit(dmg, area = true) {
+  _aoeCrit(dmg, area = true, chance = this._aoeCritCh || 0) {
     // Farming's perk: area hits land harder (not a damage-over-time tick).
     const aoe = area && dmg > 0 ? this.equipment.bonuses().aoe || 0 : 0;
     if (aoe) dmg = Math.max(1, Math.round(dmg * (1 + aoe / 100)));
-    if (dmg > 0 && Math.random() < (this._aoeCritCh || 0)) {
+    if (dmg > 0 && Math.random() < chance) {
       const mult = Math.random() < MEGA_CRIT_CHANCE ? MEGA_CRIT_MULT : CRIT_MULT;
       return { dmg: Math.max(dmg + 1, Math.round(dmg * (mult + (this.equipment.bonuses().critDmg + this.buffMod('critDmg')) / 100))), critX: mult };
     }
@@ -4109,6 +4152,7 @@ export class Game extends GameFields {
     if (slip < 1) dmg = Math.max(1, Math.round(dmg * slip));
     if (this.awakeningSignature && dmg > 0 && !opts.aoe)
       dmg = signatureHit(this, npc, dmg, this._pendingCrit > 0);
+    if (npc.arenaGhost && dmg > 0) dmg = npc.arenaGhost.direct(dmg);
     if (this._hand !== 'off' && !opts.aoe) landClassSkill(this, npc, dmg);
     // Brawler: each blow adds an Open Wound (more damage taken), up to 30 stacks.
     if (dmg > 0 && this.jobClass === 'brawler') {
@@ -4477,6 +4521,13 @@ export class Game extends GameFields {
    *  main hand's pre-crit damage wherever the class ability did not hit. */
   _abilityAoe(target, raw, mode, signatureRaw = raw, swept = null, quiz = null) {
     const ability = this._abAoe, signature = this._sigAoe;
+    const ride = this.player.vehicleRide?.opening === target ? this.player.vehicleRide : null;
+    if (ride) {
+      ride.source = target;
+      ride.opening = null;
+      ride.damage = Math.max(1, raw * ride.share);
+      ride.crit = this._aoeCritCh || 0;
+    }
     const at = this._abAoeAt || target;   // an aimed skill's spot, or the target
     this._abAoe = this._sigAoe = 0;
     this._abAoeAt = null;
@@ -4494,9 +4545,11 @@ export class Game extends GameFields {
       const inArea = ability && (smoke ? this._inSmoke(o) : distance <= ability);
       const inSpecial = signature && (smoke ? chebyshev(o.x, o.y, target.x, target.y) : distance) <= signature;
       if ((!inArea && !inSpecial) || swept?.includes(o) || o.temporaryAlly) continue;
+      if (ride && !p._clear(at.x, at.y, o.x, o.y)) continue;
       if (this._aoeSpares(o)) continue;   // bosses aren't dragged in
       const damage = inArea ? raw : signatureRaw * 0.45;
       if (!(damage > 0)) continue;
+      ride?.hit.add(o);
       const c = this._aoeCrit(this._aoeShare(damage, target, o));
       const d = Math.min(o.hp, c.dmg);
       if (quiz && distance <= ability && d > 0 && papers < 3) {
@@ -7161,6 +7214,7 @@ export class Game extends GameFields {
   }
 
   _placePlayer(x, y) {
+    endVehicleRide(this);
     const p = this.player;
     p.stopNow?.(); p.path = [];
     p.x = p.tx = x; p.y = p.ty = y; p.progress = 0; p.moving = false;
@@ -7237,6 +7291,7 @@ export class Game extends GameFields {
   }
 
   playerDeath(cause = null) {
+    endVehicleRide(this);
     // In an Arena duel (arena.js) you are healed instead: the duel is lost, nothing else.
     if (this.arenaDuel?.onPlayerDown?.()) { resetAwakening(this); return; }
     // A brew that saves you from death (the phoenix elixir), while it runs:
@@ -8143,6 +8198,11 @@ export class Game extends GameFields {
   }
 
   classPlaystyleStatus(target = this._classAbilityTarget()) {
+    const ride = this.player.vehicleRide;
+    if (ride) {
+      const seconds = ((ride.until - this.tickCount) * TICK_MS / 1000).toFixed(1);
+      return { text: `${ride.name} · Steer · ${seconds}s`, readyKey: null };
+    }
     return this.player.alive ? classPlaystyle(this)?.status?.(this, target) ?? null : null;
   }
 
@@ -8212,7 +8272,7 @@ export class Game extends GameFields {
     }
     if (!canStrike) return;
     if (reposition && !strikeUsed && !p.isMoving && this.playerRoot <= 0 && !this.hazardAt(p.x, p.y)) {
-      const step = playstyle?.autoMove?.(this, tgt, available);
+      const step = p.vehicleRide ? vehicleStep(this, tgt) : playstyle?.autoMove?.(this, tgt, available);
       if (step) {
         p.setPath([step], this.canRun());
         this._classStepPath = p.path;
@@ -8564,7 +8624,7 @@ export class Game extends GameFields {
       this._autoLife = null;   // steering away ends any auto gather loop
       this.autoGatherBest = null;   // ...and "the best you can" (a Life skills shortcut)
       // Bows and spells keep firing while you steer (handy for dodging); other actions stop.
-      const shooting = p.action?.type === 'attack' && this.attackRange() > 1;
+      const shooting = !p.vehicleRide && p.action?.type === 'attack' && this.attackRange() > 1;
       if (p.action && !shooting) p.clearAction();
       p.path = [];           // drop any clicked route
     }
@@ -10537,6 +10597,7 @@ export class Game extends GameFields {
   }
 
   _travelArrived() {
+    endVehicleRide(this);
     // The camera uses the glide position, which normally catches up on the next player update.
     const p = this.player;
     p.fx = p.x;
@@ -10809,7 +10870,9 @@ export class Game extends GameFields {
       const cur = a && a.type === 'attack' && a.npc && a.npc.alive ? a.npc : null;
       const picked = dir ? null : this._pickedFoe();
       if (picked === false) return;
-      const foe = dir ? this.nearestFoe(dir) : (picked || cur || this.nearestFoe());
+      // Setting off without a selected target must preserve the player's
+      // route. Drag-aim and explicit targets still direct the opening strike.
+      const foe = dir ? this.nearestFoe(dir) : (picked || cur || (ab.ride ? null : this.nearestFoe()));
       if (foe && foe !== cur) {
         switched = this.attackNpc(foe, { swingNow: false });
         if (!switched) return;

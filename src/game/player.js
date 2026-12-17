@@ -56,12 +56,13 @@ export class Player extends Character {
 
     this.fx = x; this.fy = y;
     this._lx = x; this._ly = y;   // the tile last set here; any other change is a teleport
+    this.vehicleRide = null;     // a temporary bus or e-scooter, steered like walking
     this.stick = null;            // the held joystick direction {x, y}, or null
     this.walkable = () => true;   // set by the Game: can stand on a tile from a given origin
   }
 
   /** Top speed in tiles per millisecond (the old step times, as a speed). */
-  speed() { return 1 / (TICK_MS * this.stepMul * (this.running ? this.runMul : 1)); }
+  speed() { return (this.vehicleRide?.speed ?? 1) / (TICK_MS * this.stepMul * (this.running ? this.runMul : 1)); }
 
   setPath(path, running = false) {
     this.path = path ? [...path] : [];
@@ -118,6 +119,7 @@ export class Player extends Character {
     else if (dx) this._nudge('y', dx, dy);
     if (dy && this._free(this.fx, this.fy + dy)) this.fy += dy;
     else if (dy) this._nudge('x', dy, dx);
+    if (this.vehicleRide) this.vehicleRide.track.push(this.fx, this.fy);
     return Math.hypot(this.fx - x0, this.fy - y0);
   }
 
@@ -152,6 +154,7 @@ export class Player extends Character {
     this._tickTimers(dt, false);
     // Placed somewhere new by the game (teleport, respawn, load): jump there.
     if (this.x !== this._lx || this.y !== this._ly) { this.fx = this.x; this.fy = this.y; }
+    if (this.vehicleRide) this.vehicleRide.track.push(this.fx, this.fy);
     const budget = this.speed() * dt;
     let moved = 0;
     if (this.stick) {
@@ -195,7 +198,9 @@ export class Player extends Character {
       const dx = t.x - this.fx, dy = t.y - this.fy, d = Math.hypot(dx, dy);
       this._face(dx, dy);
       if (d <= budget) {
+        if (this.vehicleRide && !this._clear(this.fx, this.fy, t.x, t.y)) { this.stop(); break; }
         if (this._free(t.x, t.y)) { this.fx = t.x; this.fy = t.y; }
+        if (this.vehicleRide) this.vehicleRide.track.push(this.fx, this.fy);
         this.path.shift(); budget -= d; moved += d;
         continue;
       }
@@ -210,6 +215,7 @@ export class Player extends Character {
       if (got < budget * 0.2) {
         const cx = Math.round(this.fx), cy = Math.round(this.fy);
         if ((cx !== t.x || cy !== t.y) && Math.hypot(cx - this.fx, cy - this.fy) > 0.02) this.path.unshift({ x: cx, y: cy });
+        else if (this.vehicleRide) this.stop(); // never snap across a corner during a collision sweep
         else { this.fx = t.x; this.fy = t.y; this.path.shift(); }
       }
       budget = 0;

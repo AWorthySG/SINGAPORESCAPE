@@ -1,6 +1,6 @@
 // The Arena: opt-in duels against other players' ghosts (accounts only).
 //
-// Opening the Arena (src/ui/arenaui.js) sends your fighter card to the server
+// Opening Rated ghosts (src/ui/arenaui.js) sends your fighter card to the server
 // (api/_lib/arena.js): your class, fight level, life, damage a second, max hit,
 // swing time and what you wear. Challenging someone fetches their card with a
 // one-use duel ticket, and their ghost rises a few tiles away: an AI fighter
@@ -9,12 +9,13 @@
 // wear); fall and you are simply healed, with nothing lost. Duels are fought
 // in town, so no wild monster joins in.
 //
-// The ghost only swings, while you have food, skills and blessings, so it
-// gets a little more life and punch than its owner (GHOST_HP, GHOST_DMG).
+// Each ghost uses its class deck on the world clock. Its opening ward
+// gives both sides time to react and honours the server's minimum duel time.
 //
 // This module is loaded only when the Arena is opened, and game.js reaches it
 // only through game.arenaDuel (playerDeath asks it first), so nothing here
 // runs in an ordinary session or in the headless tests.
+import { ghostTactics } from './arenaGhosts.js';
 import { cloud } from './cloud.js';
 import { dpsNow, maxHitNow, speedNow } from './statsheet.js';
 import { npcAttackVsPlayer } from './combat.js';
@@ -78,7 +79,7 @@ export function ghostAttack(game) {
 
 /** What the ghost looks like: its owner's class hero, holding their weapon. */
 export function ghostLook(card) {
-  if (!CLASS_BY_ID[card.cls]) return null;
+  if (!Object.hasOwn(CLASS_BY_ID, card.cls)) return null;
   const gear = Object.fromEntries(Object.entries(card.gear || {}).filter(([, id]) => ITEMS[id]));
   return {
     jobClass: card.cls,
@@ -107,7 +108,10 @@ export function startDuel(game, ticket, onEnd = null) {
   const spot = game._nearestFree(p.x + 4, p.y) || game._nearestFree(p.x - 4, p.y);
   if (!spot) { game.msg('There is no room for a duel here.', 'system'); return null; }
   const stats = ghostStats(card);
-  const cls = CLASS_BY_ID[card.cls];
+  // An untrusted fighter card cannot import a billion hit points into
+  // the world's per-hit XP or kill-reward calculations.
+  stats.maxHp = Math.min(stats.maxHp, game.maxHp() * 3);
+  const cls = Object.hasOwn(CLASS_BY_ID, card.cls) ? CLASS_BY_ID[card.cls] : null;
   const ghost = game.spawnNpc('arena_rival', spot.x, spot.y, { temporary: true, wander: 8 });
   ghost.def = {
     ...ghost.def, ...stats,
@@ -116,11 +120,11 @@ export function startDuel(game, ticket, onEnd = null) {
     attack: ghostAttack(game), strength: stats.level, defence: stats.level,
   };
   ghost.maxHp = ghost.hp = stats.maxHp;
-  ghost.heavyEvery = 5;              // a telegraphed heavy blow now and then, to dodge or brace
+  ghost.heavyEvery = 0;              // its class deck supplies the telegraphs
   ghost.stepMul = 1.8;               // a fighter's pace (the base definition is a bystander's)
   ghost.heroLook = ghostLook(card);  // drawn as its owner's hero (renderer.js)
   ghost.artId = 'mercenary_duellist';   // ...or as a duellist if that can't be drawn
-  ghost.arenaGhost = true;
+  ghost.arenaGhost = ghostTactics(game, ghost, card);
   ghost.target = p;
   p.hp = game.maxHp();               // both start at full life
   game.bus.emit('hp');
@@ -140,6 +144,7 @@ export function startDuel(game, ticket, onEnd = null) {
   watch(game);
   game.banner(`<span class="big">Duel!</span>${card.user}'s ghost (level ${card.lvl} ${cls?.name || 'fighter'}) rises to face you.`);
   game.msg(`Duel: beat ${card.user}'s ghost within ${Math.round(DUEL_TICKS * TICK_MS / 60000 * 10) / 10} minutes. Falling costs you nothing.`, 'level');
+  game.msg(`${ghost.arenaGhost.role} · Opening guard fades over 5s. Stun during a wind-up or move 2 tiles to escape an ultimate.`, 'combat');
   game.bus.emit('arena', { kind: 'start', duel });
   return duel;
 }
@@ -181,7 +186,7 @@ export async function finishDuel(game, won, why) {
   game.arenaDuel = null;
   const g = d.ghost, who = d.card.user;
   if (g.alive) game.spawnSparkle(g, '#b28cff', 12);
-  g.alive = false; g.target = null;
+  g.alive = false; g.target = null; g.arenaGhost = null;
   game.npcs = game.npcs.filter((n) => n !== g);
   if (game.player.target === g) game.player.target = null;
   game.player.clearAction?.();

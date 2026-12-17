@@ -260,6 +260,8 @@ export class NPC extends Character {
   }
 
   takeDamage(dmg) {
+    // The same opening ward protects against companion hits and wound ticks.
+    if (this.arenaGhost && dmg > 0) dmg = this.arenaGhost.limit(dmg);
     const before = this.hp;
     this.hp = Math.max(0, this.hp - dmg);
     if (this.champion || this.def.boss) this.eliteLowestHp = Math.min(this.eliteLowestHp ?? before, this.hp);
@@ -395,6 +397,9 @@ export class NPC extends Character {
         if (this.isMoving) this.stop();
         return;
       }
+      // A rated rival chooses its own moves in reach, then uses this same
+      // chase and cliff handling whenever the challenger steps out of range.
+      if (this.arenaGhost && this.arenaGhost.tick()) return;
       if (this.isAdjacentTo(t)) {
         this.stop();
         if (this.def.boss && this.specialCooldown <= 0) {
