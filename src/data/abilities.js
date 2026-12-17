@@ -6,13 +6,11 @@ import { AWORTHY_RESOLVE_SHORTCUT, CLASS_TECHNIQUE_SHORTCUT } from './keyboard.j
 import { ACTIVE_SKILL_DAMAGE_MULT, TICK_MS } from '../config.js';
 
 export { CLASS_TECHNIQUE_SHORTCUT };
-// Active combat abilities, each with a cooldown in game ticks. (Adrenaline,
-// which once paid for them, was taken out in December 2026: skills are free
-// apart from a Merchant's coins and a Zealot's life. `cost` is kept as the
-// skill's tier weight, which sets a Merchant's coin price.)
+// Base cooldowns are in world ticks. game/skillTiming.js determines SP,
+// cast time and recovery. The legacy cost weight sets Merchant coin prices.
 //
 // kind:
-//   'attack' — immediate against a target in reach, otherwise readied
+//   'attack' — cast or strike against a target in reach, otherwise readied
 //              (dmgMul scales damage, hits>1 strikes repeatedly, guaranteed rolls high,
 //               never in the low half of the damage roll).
 //   'guard'  — applied immediately; halves incoming damage for guardTicks (the
@@ -26,13 +24,7 @@ export { CLASS_TECHNIQUE_SHORTCUT };
 // `mode` ties an attack ability to the equipped weapon's combat style
 // ('melee' | 'ranged' | 'magic' | 'dance'); the action bar shows only the set for the
 // weapon in hand, so each hotkey slot (Z / X / B) swaps with your weapon.
-// All offensive skills, including basics and strikes attached to support
-// skills, fire immediately once a valid target is in range.
-// ---- Adrenaline (gone since December 2026; kept for the tier weights) ----
-// Abilities come in three tiers. Basic skills (Z, plus the class's C) cost
-// nothing and BUILD adrenaline (`build`); threshold skills (X) spend 50; the
-// ultimate (B) spends 100. Landing any hit gives ADREN_PER_HIT and taking one
-// ADREN_PER_HURT, and each class builds extra its own way (CLASS_ADRENALINE).
+// Adrenaline and coin weights are independent of the SP pool.
 export const ADREN_PER_HIT = 5;
 export const ADREN_PER_HURT = 3;
 export const THRESHOLD_COST = 50;
@@ -61,7 +53,7 @@ export const CLASS_ADRENALINE = {
 // Active combat abilities (see above). Each has a cooldown in game ticks.
 //
 // kind:
-//   'attack' — strike immediately or ready the hit until a target is in range
+//   'attack' — prepare a hit once the target is in reach
 //              (dmgMul scales damage, hits>1 strikes repeatedly, guaranteed rolls high,
 //               never in the low half of the damage roll).
 //   'guard'  — applied immediately; halves incoming damage for guardTicks (the
@@ -77,7 +69,7 @@ export const CLASS_ADRENALINE = {
 // `mode` ties an attack ability to the equipped weapon's combat style
 // ('melee' | 'ranged' | 'magic' | 'dance'); the action bar shows only the set for the
 // weapon in hand, so each hotkey slot (Z / X / C / B) swaps with your weapon.
-// `instant` marks all active strikes, including those with no resource cost.
+// `instant` means the strike resolves at release, including after a wind-up.
 export const EXECUTE_BELOW = 0.35;
 // Offensive riders (the skills rework): every skill now carries some damage.
 //   strike  on a buff, guard or heal: an immediate blow with these modifiers.

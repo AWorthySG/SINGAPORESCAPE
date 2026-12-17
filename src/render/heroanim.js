@@ -1465,6 +1465,34 @@ function attackClip(weapon, dual, variant, id) {
   return PROFESSION_ATTACK_CLIPS[weapon]?.[id] || weaponClipId(weapon, dual, variant);
 }
 
+// Stretch only the preparation of the equipped weapon's next attack. The
+// opening hand can be either one. Stop before the first release, with bows
+// drawn to the cheek, sights raised, or the staff and blade still drawn back.
+function prepareCast(game, held, dual, variant) {
+  const cast = game.casting;
+  const id = attackClip(held.weapon, dual, variant, cast.id);
+  const clip = CLIPS[id], first = Math.min(...clip.hits);
+  const progress = (game.playMs - cast.start) / (cast.end - cast.start);
+  const hold = clip.tracks.draw ? .82 : clip.tracks.charge ? .63 : .60;
+  const u = first * hold * EASE.io(Math.min(1, progress / .9));
+  const frame = sampleHeroClip(id, u, { ...held, kind: 'combat', ability: cast.id });
+  frame.preparing = true;
+  frame.entryBlend = WORK_BLEND_MS;
+  return frame;
+}
+
+// Follow the target with the drawing alone. The game records its swing
+// direction and commits the attack only when the cast actually completes.
+function castAim(p, target) {
+  if (!target) return null;
+  const from = p.renderCenter?.(), to = target.renderCenter?.();
+  const dx = from && to ? to.x - from.x : (target.x - p.x) * TILE;
+  const dy = from && to ? to.y - from.y : (target.y - p.y) * TILE;
+  const side = Math.abs(dx) > 2 ? Math.sign(dx) : 0;
+  return { facing: { dx: side, dy: side ? 0 : Math.sign(dy) }, faceX: side || p.faceX,
+    elevation: dy / (Math.hypot(dx, dy) || 1) };
+}
+
 /** Sample the same active as the world hero for a ghost or preview. A
  *  non-striking skill never draws ammunition or creates strike markers. */
 export function sampleActiveSkill(id, u, info) {
@@ -1499,7 +1527,7 @@ function stateOf(p) {
       prevAction: null, prevRecipe: null, prevRaw: null, prevClip: null, prevAt: false, prop: null, propFor: null, workCue: null, workClock: null, kite: null,
       swings: 0, lastSk: -1, attackSerial: 0, frameSerial: 0, skillSwing: false, fish: null, caught: null, crossing: null, photoStarted: null,
       blowAt: -1, blowId: null, blowMs: 0, blowShot: false, blowFrom: 0, blowSerial: 0, blowAim: null,
-      blowWeapon: null, blowOffhand: null, blowAbility: null,
+      blowWeapon: null, blowOffhand: null, blowAbility: null, prepared: null, releaseFrom: 0,
       leftBlow: false, firstHitAt: 0, stopMs: 0, hitTimes: [], lookX: null, turnAt: 0, turnMs: 0 };
     _states.set(p, st);
   }
@@ -1578,12 +1606,12 @@ function workFrameClock(game, st, action, id, clip, now) {
 }
 
 /** Turn the drawing, leaving movement and targeting free to take another direction. */
-function heroLook(p, st, frame, now) {
+function heroLook(p, st, frame, now, castTarget) {
   // A vertical attack has its own facing. Keep it between strikes on
   // the same foe, without turning a walk, work pose or new target.
   const engaged = (frame.id === 'idle' || frame.id === 'walk') && !p.isMoving && p.target && p.target.alive !== false
     && p.target === st.blowAim?.target && (!p.action || (p.action.type === 'attack' && p.action.npc === p.target));
-  const aim = frame.kind === 'combat' || engaged ? st.blowAim : null;
+  const aim = frame.preparing ? castAim(p, castTarget) : (frame.kind === 'combat' || engaged ? st.blowAim : null);
   const faceX = aim?.faceX ?? p.faceX;
   if (frame.calm) st.turnMs = 0;
   else if (st.lookX != null) {
@@ -1725,6 +1753,7 @@ export function heroAnimFrame(game, now) {
     }
   }
   st.attackSerial = serial;
+  st.prepared = null;
   st.lastSk = sk;
   st.skillSwing = skillSwing && sk >= 0;
   const bu = blowU(game, st, now);
@@ -1732,6 +1761,11 @@ export function heroAnimFrame(game, now) {
   // for another target. Give locomotion the remaining recovery on departure.
   if (bu >= 0 && p.isMoving && !st.leftBlow && (!p.target || st.blowAim.target !== p.target)
     && now >= Math.max(st.firstHitAt, ...st.hitTimes) + CONTACT_SETTLE_MS) st.leftBlow = true;
+  const cast = game.casting;
+  const preparing = cast && cast.end > cast.start && game.playMs >= cast.start &&
+    p.alive !== false && cast.target?.alive !== false && !(game.playerStun > 0);
+  // Let an earlier attack finish both contacts before taking over its recovery.
+  if (preparing && bu >= 0 && now >= Math.max(st.firstHitAt, ...st.hitTimes) + CONTACT_SETTLE_MS) st.leftBlow = true;
   const attacking = bu >= 0 && !st.leftBlow;
   // A lap queues its next walk on the same tick that credits the crossing.
   // Keep the clip over that departure so the animation never delays the route.
@@ -1754,7 +1788,13 @@ export function heroAnimFrame(game, now) {
   if (!framing) st.photoStarted = null;
   let frame;
   if (attacking) {
-    frame = sampleHeroClip(st.blowId, bu, { kind: 'combat', ...held, ability: st.blowAbility });
+    // Continue from the drawn pose without lifting the weapon twice. Keep
+    // the original contact, projectile and recovery times for both hands.
+    let u = bu;
+    if (st.releaseFrom && now < st.firstHitAt) {
+      u += st.releaseFrom * (st.firstHitAt - now) / (st.firstHitAt - st.blowAt);
+    }
+    frame = sampleHeroClip(st.blowId, u, { kind: 'combat', ...held, ability: st.blowAbility });
     supportGesture(game, frame);
     // Even a very fast shot shows its own contact pose instead of carrying
     // the preceding swing's recovery across the release.
@@ -1763,6 +1803,10 @@ export function heroAnimFrame(game, now) {
     frame.attackSerial = st.blowSerial;
     if (p.vehicleRide) frame.rideTarget = st.blowAim.target;
     frame.trace = st.trace;
+    st.one = null;
+  } else if (preparing) {
+    frame = prepareCast(game, held, dual, st.swings);
+    st.prepared = cast.id;
     st.one = null;
   } else if (crossing) {
     if (cross.start === null) {
@@ -1812,8 +1856,14 @@ export function heroAnimFrame(game, now) {
     kite.gust = frame.id === 'wau_tug' ? EASE.out(Math.max(0, (frame.u - .24) / .76)) : 1;
     frame.kite = kite;
   } else st.kite = null;
-  frame.look = heroLook(p, st, frame, now);
-  return blendHeroFrame(st, frame, now);
+  frame.look = heroLook(p, st, frame, now, cast?.target);
+  blendHeroFrame(st, frame, now);
+  if (frame.preparing) {
+    // A previous shot's recoil must not carry into the new wind-up.
+    const ch = frame.ch;
+    ch.release = ch.kick2 = ch.flash = ch.impact = ch.smear = ch.smear2 = 0;
+  }
+  return frame;
 }
 const dur = (clip) => (clip.dur === 'tick' ? TICK_MS : clip.dur || 1000);
 
@@ -1845,6 +1895,7 @@ export function blowMs(game, clip) {
 }
 function startBlow(game, st, id, now, serial, aim) {
   const clip = CLIPS[id] || CLIPS.punch;
+  st.releaseFrom = st.prepared && st.prepared === game.player.swingAbility && st.id === id ? st.u : 0;
   st.blowAt = now; st.blowId = id; st.blowShot = !!clip.shot;
   st.blowFrom = st.attackSerial + 1;
   st.blowSerial = serial;

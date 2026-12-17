@@ -1,11 +1,13 @@
 // Attributes: Strength, Intelligence and Dexterity. You earn stat points as
 // your best fighting skill (Melee, Ranged, Magic or Agility) grows, and spend them freely; a reset refunds them all for
-// coins. Each point adds damage for its style plus one flavour bonus:
+// coins. Each point adds damage for its style and secondary bonuses:
 //   Strength      melee damage, and max life
-//   Intelligence  spell damage, and spell crit chance
+//   Intelligence  spell damage, spell crit chance and skill Haste
 //   Dexterity     ranged and whip damage, and attack speed (any style)
 // Points come as the square root of your fighting level and stop at
 // MAX_STAT_POINTS (reached at level 10,000), so late-game damage stays bounded.
+
+import { HASTE_PER_INT } from './skillTiming.js';
 
 export const ATTRS = ['str', 'int', 'dex'];
 export const ATTR_NAMES = { str: 'Strength', int: 'Intelligence', dex: 'Dexterity' };
@@ -26,7 +28,7 @@ export const attrForMode = (mode) => (mode === 'magic' ? 'int' : mode === 'range
 export function attrSummary(a) {
   return {
     str: `+${(a.str * DMG_PER_POINT * 100).toFixed(1)}% melee damage, +${(a.str * LIFE_PER_STR * 100).toFixed(1)}% max life`,
-    int: `+${(a.int * DMG_PER_POINT * 100).toFixed(1)}% spell damage, +${(a.int * CRIT_PER_INT * 100).toFixed(1)}% spell crit`,
+    int: `+${(a.int * DMG_PER_POINT * 100).toFixed(1)}% spell damage, +${(a.int * CRIT_PER_INT * 100).toFixed(1)}% spell crit, +${(a.int * HASTE_PER_INT).toFixed(1)}% skill Haste`,
     dex: `+${(a.dex * DMG_PER_POINT * 100).toFixed(1)}% ranged & whip damage, +${(a.dex * SPEED_PER_DEX).toFixed(1)}% attack speed`,
   };
 }

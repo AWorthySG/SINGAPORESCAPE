@@ -19,6 +19,7 @@ import {
   critChance, danceEvade, weaknessOf, armourOf, armourMult, bossTypeDmgMult, bossBreakMult, WEAKNESS_BONUS, RANGED_TYPE_DMG,
   CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, RHYTHM_MAX, RHYTHM_DMG, OFFHAND_SHARE, CLASS_POWER, openWoundStacks, OPEN_WOUNDS, shatterPierce } from './combat.js';
 import { attrForMode, ATTR_NAMES, DMG_PER_POINT, LIFE_PER_STR, CRIT_PER_INT, SPEED_PER_DEX } from './attributes.js';
+import { HASTE_PER_INT, MAX_SP, SP_REGEN } from './skillTiming.js';
 import { getItem } from '../data/items.js';
 import { classSpell, ELEMENTS, elementMatchup, elementMult } from '../data/magic.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
@@ -259,7 +260,7 @@ export function speedNow(game) {
   ];
   const combined = (factors.reduce((t, [, v]) => t * (1 + v / 100), 1) - 1) * 100;
   const rateBonus = (pacedAttackBeats(base) / beats - 1) * 100;
-  return { beats, secs, recovery, perSec: secs > 0 ? 1 / secs : 0, combined, rateBonus, factors };
+  return { beats, secs, recovery, perSec: secs > 0 ? 1 / secs : 0, combined, rateBonus, factors, gearHaste };
 }
 
 /** Normal incoming hit reduction before rounding, on-hit glyphs or life wards. */
@@ -339,14 +340,23 @@ export function statSheet(game) {
   const sp = speedNow(game);
   const recoveryMin = AUTO_RECOVERY_BEATS * COMBAT_BEAT_MS / 1000;
   offence.push(row('interval', 'Time between attacks', `${sp.secs.toFixed(2)}s`, [
-    [mode === 'magic' ? 'Cast time after haste' : 'Swing time after haste', `${(sp.secs - sp.recovery).toFixed(3)}s`],
+    [mode === 'magic' ? 'Basic spell time' : 'Swing time', `${(sp.secs - sp.recovery).toFixed(3)}s`],
     ['Recovery', `${sp.recovery.toFixed(3)}s`],
     ['Attack rate increase', pct(sp.rateBonus)],
-  ], `Haste shortens the swing and recovery. Recovery lasts at least ${recoveryMin.toFixed(2)}s. An instant skill during recovery keeps the time already spent.`));
-  offence.push(row('aps', 'Attacks per second', r1(sp.perSec).toString(), [], 'Swings, casts or shots: each may land more than one hit (below).'));
+  ], `Attack speed shortens the swing and recovery. Recovery lasts at least ${recoveryMin.toFixed(2)}s. An instant skill during recovery keeps the time already spent.`));
+  offence.push(row('aps', 'ASPD · Attacks per second', sp.perSec.toFixed(2), [], 'Counts basic swings, spells or shots with your current equipment and buffs. One attack can land several hits.'));
+  offence.push(row('skillHaste', 'Skill Haste', `${game.skillHaste()}%`, [
+    ['Intelligence', pct(game.attrs.int * HASTE_PER_INT)],
+    ['Half the equipment speed bonus', `+${Number((Math.max(0, sp.gearHaste) / 2).toFixed(2))}%`],
+    ['Maximum Haste', '100%'],
+  ], 'Haste speeds up the variable part of skill casts and cooldowns. At 100% Haste that part takes half as long. The fixed part stays the same.'));
+  offence.push(row('sp', 'Skill points (SP)', `${Math.floor(game.skillPoints)} / ${MAX_SP}`, [
+    ['Recovery per second', `${SP_REGEN} SP`],
+    ...game.currentAbilities().filter(ab => ab.kind !== 'passive').map(ab => [ab.name, `${game.abilityTiming(ab).sp} SP`]),
+  ], 'Use SP to activate skills. Basic attacks give you time to recover SP between skills.'));
   const hr = hitRateNow(game), dps = dpsNow(game);
   offence.push(row('hps', 'Hits per second', num(hr.perSec), [
-    ['Attacks per second', String(r1(sp.perSec))],
+    ['Attacks per second', sp.perSec.toFixed(2)],
     ...(hr.arrows > 1 ? [['Arrows per shot', `×${hr.arrows}`]] : []),
     ...(hr.extra ? [[mode === 'magic' ? 'Spell echo chance' : 'Extra strike chance', fracPct(hr.extra, false)]] : []),
     ...(hr.off ? [['Off-hand blow', '+1 a swing']] : []),
@@ -354,7 +364,7 @@ export function statSheet(game) {
   offence.push(row('dps', 'Damage per second (est.)', num(dps.perSec), [
     ['Average hit', num(dps.main)], ...(hr.off ? [['Average off-hand hit', num(dps.off)]] : []), ['Hits per second', num(hr.perSec)],
   ], 'Against a normal monster before its armour: each hit rolls from a quarter of your max hit up to it, crits at your crit chance, and every attack lands. Burns, splash and cleaves add more.'));
-  if (Math.abs(sp.combined) > 0.05) offence.push(row('haste', 'Attack speed bonus %', pct(sp.combined), sp.factors.filter(([, v]) => Math.abs(v) >= 0.05).map(([l, v]) => [l, pct(v)]), 'These bonuses multiply together. Once recovery reaches its minimum, extra haste speeds up your attacks and adds damage per hit.'));
+  if (Math.abs(sp.combined) > 0.05) offence.push(row('haste', 'ASPD bonus', pct(sp.combined), sp.factors.filter(([, v]) => Math.abs(v) >= 0.05).map(([l, v]) => [l, pct(v)]), 'These attack speed bonuses multiply together. Once recovery reaches its minimum, extra speed shortens attacks and adds damage per hit.'));
 
   // Accuracy / power: the style's gear bonus plus what your levels add (combat.js levelBonuses).
   const lb = levelBonuses(sk);

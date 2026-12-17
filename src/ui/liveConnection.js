@@ -3,13 +3,14 @@
 import { arenaCall } from '../game/arena.js';
 import { createLiveMatch, advanceLiveMatch } from '../arena/liveCombat.js';
 import { practiceInput } from '../arena/livePractice.js';
+import { idleInput as idle, readLiveInput } from '../arena/liveInput.js';
 
-const URL = 'wss://singaporescape-duels.jeremylimguanfong.workers.dev/v1';
-const idle = () => ({ x: 0, y: 0, attack: false, key: null });
+const URL = 'wss://singaporescape-duels.jeremylimguanfong.workers.dev/v2';
 
 function practice({ cls, rival, onMatch, onState }) {
   const state = createLiveMatch([cls, rival], Date.now());
-  let controls = idle(), stopped = false, timer;
+  const controls = idle();
+  let stopped = false, timer;
   function stop() {
     stopped = true;
     clearInterval(timer);
@@ -29,7 +30,9 @@ function practice({ cls, rival, onMatch, onState }) {
     frame();
   });
   return {
-    send(input) { controls = { ...input, key: input.key || controls.key }; },
+    send(input) {
+      if (!stopped) readLiveInput(controls, input, state, 0, Date.now());
+    },
     leave: stop, close: stop,
   };
 }
@@ -54,11 +57,11 @@ export function connectLive(options) {
     stop();
     onError(message);
   }
-  function send(input) {
+  function send({ x, y, ax, ay, key }) {
     // Repeat held movement for loss detection, never repeat a key press.
-    controls = { ...input, key: null };
+    controls = { x, y, ax, ay, key: null };
     if (stopped || !fighting || socket?.readyState !== WebSocket.OPEN) return;
-    socket.send(JSON.stringify({ ...input, type: 'input' }));
+    socket.send(JSON.stringify({ ...controls, key, type: 'input' }));
     lastSend = performance.now();
   }
   function retry() {
@@ -84,7 +87,7 @@ export function connectLive(options) {
       return fail(pass.error || 'Sign in to enter the live Arena.');
     }
     let ws;
-    try { ws = new WebSocket(URL, ['awa-v1', pass.data.ticket]); }
+    try { ws = new WebSocket(URL, ['awa-v2', pass.data.ticket]); }
     catch { return fail('Your browser could not open a live connection.'); }
     socket = ws;
     lastMessage = 0;

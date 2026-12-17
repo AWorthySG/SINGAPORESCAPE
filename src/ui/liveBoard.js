@@ -1,14 +1,14 @@
 // The service owns movement, hit tests, effects and cooldowns. Interpolation
 // below is only for drawing the two fighters between snapshots.
 import { MAX_HP, MAX_CHARGE, MOVE_KEYS, PROFILES } from '../arena/rules.js';
-import { LIVE_CD, liveRange, liveSkillText, reachFor } from '../arena/liveCombat.js';
+import { MAX_SP, SP_REGEN, canLiveCast, liveAim, liveRange, liveSkillText, liveStats, liveTiming } from '../arena/liveCombat.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { requestGameFrame, cancelGameFrame, realNow } from '../core/loop-controller.js';
 import { abilityIconHTML, skillIconSVG } from '../render/icons.js';
 import { heroArtSrc } from '../render/sprites.js';
 import { setAttr, setHidden, setStyle, setText } from './uifx.js';
 import { duelSkill } from './duelSkills.js';
-import { mountLiveStage } from './liveStage.js';
+import { livePoint, mountLiveStage } from './liveStage.js';
 
 const directions = { W: [0,-1], A: [-1,0], S: [0,1], D: [1,0],
   ARROWUP: [0,-1], ARROWLEFT: [-1,0], ARROWDOWN: [0,1], ARROWRIGHT: [1,0] };
@@ -19,7 +19,43 @@ const clock = ms => {
 };
 const STALE = 1200;
 const bands = ['', 'Close', 'Mid', 'Far'];
-const idle = { x: 0, y: 0, attack: false, key: null };
+const duration = ms => +(ms / 1000).toFixed(3) + 's';
+
+// Use the same guide in the lobby and on the board. The selected class
+// affects actual timing, so read the same numbers as the live engine.
+export const manualControls = `
+  <p><b>Keyboard and mouse</b> · Move with WASD. Point at the field or use the arrows to aim. Fine-tune with Q and E. Click or press Z once per attack. Use the keys on each skill to cast it.</p>
+  <p><b>Touch</b> · Move with the stick. Tap the field to attack that spot. Drag a skill in a direction and release to fire, or tap it to use your last aim. Drag back to the button to cancel.</p>
+  <p><b>Defend</b> · Tap Guard or press G to block. Use it while moving to dodge. Both interrupt a cast. Missed and interrupted attacks still spend SP and start their cooldown.</p>`;
+
+export function liveStatsText(cls) {
+  const { aspd, haste } = liveStats(cls);
+  return `ASPD ${aspd.toFixed(2)}/s · Haste ${haste}%`;
+}
+
+export function liveGuide(node, cls) {
+  const intro = document.createElement('p');
+  intro.textContent = `${liveStatsText(cls)}. Attack speed sets your basic attack interval. Haste shortens the variable part of skill casts and cooldowns. Recover ${SP_REGEN} SP per second, up to ${MAX_SP}. A cast locks your aim. Wait for recovery and cooldown before pressing again.`;
+  node.replaceChildren(intro);
+  for (const key of MOVE_KEYS) {
+    const ab = duelSkill(cls, key);
+    const row = document.createElement('div');
+    row.className = 'ar-skill';
+    row.innerHTML = `<span aria-hidden="true">${key === 'G' ? skillIconSVG('defence', 34) : abilityIconHTML(ab.id, 34)}</span>
+      <p><b></b><small></small></p>`;
+    const passive = PROFILES[cls][key].passive;
+    row.querySelector('b').textContent = (passive ? 'Passive' : key) + ' · ' + (key === 'G' ? 'Guard / Dodge' : ab.name);
+    if (!passive) {
+      const { cost, cooldown, windup, recovery } = liveTiming(cls, key);
+      const times = [cost + ' SP', duration(cooldown) + ' cooldown'];
+      if (windup) times.push(duration(windup) + ' cast');
+      if (recovery && key !== 'G') times.push(duration(recovery) + ' recovery');
+      row.querySelector('small').textContent = times.join(' · ');
+    }
+    row.querySelector('p').append(liveSkillText(cls, key));
+    node.appendChild(row);
+  }
+}
 
 function fighterCard(node, cls, user, mine) {
   node.classList.toggle('lb-mine', mine);
@@ -27,6 +63,7 @@ function fighterCard(node, cls, user, mine) {
     <div class="lb-health">
       <div class="lb-name"><strong></strong><b></b></div>
       <div class="lb-hp"><i></i></div>
+      <div class="lb-sp"><div><i></i></div><span></span></div>
       <div class="lb-power"><span></span><div aria-hidden="true">${'<i></i>'.repeat(MAX_CHARGE)}</div></div>
       <div class="lb-effects"></div>
     </div>`;
@@ -35,8 +72,9 @@ function fighterCard(node, cls, user, mine) {
   else image.hidden = true;
   const name = CLASS_BY_ID[cls].name;
   node.querySelector('strong').textContent = mine ? 'You' : user;
-  node.title = user + ' · ' + name;
+  node.title = user + ' · ' + name + ' · ' + liveStatsText(cls);
   const hp = node.querySelector('b'), bar = node.querySelector('.lb-hp i');
+  const sp = node.querySelector('.lb-sp span'), spBar = node.querySelector('.lb-sp i');
   const pips = node.querySelectorAll('.lb-power i'), resource = node.querySelector('.lb-power span');
   const effects = node.querySelector('.lb-effects');
   const kit = PROFILES[cls], passive = kit.B.passive ? duelSkill(cls, 'B').name : '';
@@ -44,6 +82,8 @@ function fighterCard(node, cls, user, mine) {
   return (fighter, now) => {
     setText(hp, fighter.hp + ' HP');
     setStyle(bar, 'transform', 'scaleX(' + fighter.hp / MAX_HP + ')');
+    setText(sp, Math.floor(fighter.sp) + ' SP');
+    setStyle(spBar, 'transform', 'scaleX(' + fighter.sp / MAX_SP + ')');
     setText(resource, kit.resource + ' ' + fighter.charge);
     pips.forEach((pip, i) => pip.classList.toggle('lit', i < fighter.charge));
     const tags = [];
@@ -53,7 +93,15 @@ function fighterCard(node, cls, user, mine) {
     if (fighter.rootUntil > now) tags.push('Rooted ' + seconds(fighter.rootUntil - now));
     if (fighter.burnUntil > now && fighter.burn) tags.push('Burn ' + fighter.burn);
     if (fighter.exposeUntil > now && fighter.expose) tags.push('Exposed +' + fighter.expose);
-    if (fighter.cast?.end > now && fighter.cast.key !== 'G') tags.push(names[fighter.cast.key]);
+    const cast = fighter.cast;
+    const busy = cast?.end > now && cast.key !== 'G';
+    const winding = busy && now < cast.hit;
+    const elapsed = busy ? now - (winding ? cast.start : cast.hit) : 0;
+    const length = busy ? (winding ? cast.hit - cast.start : cast.end - cast.hit) : 1;
+    effects.classList.toggle('lb-casting', winding);
+    effects.classList.toggle('lb-recovering', !!busy && !winding);
+    setStyle(effects, 'backgroundSize', Math.round(100 * Math.max(0, elapsed) / Math.max(1, length)) + '% 100%');
+    if (busy) tags.unshift(winding ? seconds(cast.hit - now) + ' · ' + names[cast.key] : seconds(cast.end - now) + ' recovery');
     if (fighter.mark) tags.push(fighter.mark);
     const text = tags.join(' · ') || passive || name;
     setText(effects, text);
@@ -62,6 +110,9 @@ function fighterCard(node, cls, user, mine) {
 }
 
 export function mountLiveBoard(box, { seat, users, send, onLeave, practice = false }) {
+  const brief = window.matchMedia?.('(pointer: coarse)').matches
+    ? 'Drag a skill to aim. Tap the field to attack.'
+    : 'Move with WASD. Aim with the mouse or arrows. Click or press Z to attack.';
   const root = document.createElement('div');
   root.className = 'lb-board';
   root.innerHTML = `
@@ -71,26 +122,28 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
       <section></section>
     </div>
     <div class="lb-field">
-      <canvas width="1000" height="400" aria-label="Live duel"></canvas>
+      <canvas width="1000" height="400" aria-label="Duel field. Aim and click or tap to attack once."></canvas>
       <div class="lb-notice" role="status" hidden></div>
     </div>
     <div class="lb-move">
-      <div class="lb-stick" role="group" aria-label="Move with the stick, W A S D or arrow keys"><i></i></div>
+      <div class="lb-stick" role="group" aria-label="Move with the stick or W A S D"><i></i></div>
       <b>Move</b>
     </div>
     <div class="lb-keys" role="group" aria-label="Combat skills"></div>
     <div class="lb-foot">
       <button type="button" class="lb-help" aria-expanded="false">Skills</button>
-      <span>Move with WASD, arrows or the stick. Hold Z to attack. Move and guard to dodge.</span>
+      <div><b class="lb-stats"></b><span>${brief}</span></div>
       <button type="button" class="lb-leave">${practice ? 'End practice' : 'Forfeit'}</button>
     </div>
     <div class="lb-guide" hidden tabindex="0" aria-label="Live duel controls">
       <b>The fight keeps running</b>
-      <p>Move with WASD, the arrow keys or the stick. Hold Z to attack whenever your rival is in reach. Tap other skills once. Stand still and use G to guard, or move and use G to dodge.</p>
+      <p class="lb-matchup"></p>
+      ${manualControls}
+      <section></section>
     </div>`;
   box.replaceChildren(root);
   const find = selector => root.querySelector(selector);
-  const stage = mountLiveStage(find('canvas'), seat);
+  const canvas = find('canvas'), stage = mountLiveStage(canvas, seat);
   const notice = find('.lb-notice'), time = find('time'), range = find('.lb-clock b'), band = find('.lb-clock span');
   const guide = find('.lb-guide'), help = find('.lb-help'), hint = find('.lb-foot span');
   const pad = find('.lb-stick'), knob = find('.lb-stick i'), strip = find('.lb-keys');
@@ -99,36 +152,69 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
     el.addEventListener(type, fn, { capture, signal: abort.signal });
   let cards, state, view, frame, received, serverTime, drawTime = 0, lastPaint = 0;
   let blendMs = 0, from, stale = false, closed = false;
-  let stick = null, attackPointer = null, last = idle;
+  let stick = null, drag = null, point = null, sentAt = -Infinity;
+  let aim = { ax: seat === 0 ? 1 : -1, ay: 0 };
+  let last = { x: 0, y: 0, ...aim };
+  const playing = () => !closed && !stale && state && state.winner == null && guide.hidden;
+  const clockNow = () => Math.max(drawTime, serverTime + Math.min(STALE, realNow() - received));
 
-  function output(key = null) {
-    if (closed || !state || stale || !guide.hidden || state.winner != null) return;
+  function axes(arrows) {
     let x = 0, y = 0;
-    for (const k of keys) {
-      if (!directions[k]) continue;
-      x += directions[k][0];
-      y += directions[k][1];
+    for (const key of keys) {
+      if (!directions[key] || key.startsWith('ARROW') !== arrows) continue;
+      x += directions[key][0];
+      y += directions[key][1];
     }
-    if (!x && !y && stick) { x = stick.x; y = stick.y; }
-    if (stick) { stick.changed = false; stick.sent = realNow(); }
+    if (!arrows && !x && !y && stick) return { x: stick.x, y: stick.y };
     const scale = Math.max(1, Math.hypot(x, y));
-    x = Math.round(x / scale * 100) / 100;
-    y = Math.round(y / scale * 100) / 100;
-    const attack = keys.has('Z') || attackPointer !== null;
-    if (!key && x === last.x && y === last.y && attack === last.attack) return;
-    last = { x, y, attack, key };
-    setStyle(knob, 'transform', `translate(${x * 68}%, ${y * 68}%)`);
-    const z = controls.get('Z').button;
-    z.classList.toggle('lb-held', attack);
-    setAttr(z, 'aria-pressed', attack);
-    setText(controls.get('G').label, (x || y) && state.fighters[seat].rootUntil <= drawTime ? 'Dodge' : 'Guard');
-    send(last);
+    return { x: x / scale, y: y / scale };
+  }
+  function aimAt(x, y) {
+    const length = Math.hypot(x, y);
+    if (length > .001) aim = { ax: x / length, ay: y / length };
+  }
+  function aimAtPoint() {
+    // A stationary mouse points at a fixed spot on the court, even while
+    // walking. Never use the rival's position, velocity or hitbox for aim.
+    const me = view.fighters[seat];
+    aimAt(point.x - me.x, point.y - me.y);
+  }
+  function output(key = null) {
+    if (!playing()) return;
+    const { x, y } = axes(false);
+    const { ax, ay } = aim;
+    if (!key && x === last.x && y === last.y && ax === last.ax && ay === last.ay) return;
+    sentAt = realNow();
+    last = { x, y, ax, ay };
+    setStyle(knob, 'transform', 'translate(' + x * 68 + '%, ' + y * 68 + '%)');
+    send({ ...last, key });
   }
 
+  // Readiness is checked at release. Early taps never become future casts.
+  function fire(key) {
+    if (!playing()) return;
+    const now = clockNow(), f = state.fighters[seat], slot = controls.get(key);
+    if (slot.passive || now < state.start || now >= state.end) return;
+    if (!canLiveCast(f, key, now)) {
+      const reason = f.cd[key] > now ? 'Wait for the cooldown'
+        : f.sp < slot.cost ? 'Needs ' + slot.cost + ' SP' : 'Finish your current move first';
+      setText(hint, slot.name + ' · ' + reason);
+      return;
+    }
+    setText(hint, slot.hint);
+    output(key);
+  }
+  function clearDrag() {
+    if (!drag) return;
+    controls.get(drag.key).button.classList.remove('lb-aiming');
+    drag = null;
+    point = null;
+    setText(hint, brief);
+  }
   function release() {
     keys.clear();
-    stick = null;
-    attackPointer = null;
+    stick = point = null;
+    clearDrag();
     output();
   }
   function showGuide(open) {
@@ -150,26 +236,44 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
   function keyInput(e) {
     if (closed || !root.isConnected || !state || state.winner != null) return;
     const key = String(e.key).toUpperCase(), down = e.type === 'keydown';
-    if (!guide.hidden && key === 'ESCAPE') {
+    if ((drag || !guide.hidden) && key === 'ESCAPE') {
       e.preventDefault(); e.stopPropagation();
-      if (down) showGuide(false);
+      if (down) drag ? clearDrag() : showGuide(false);
       return;
     }
-    if (!directions[key] && !MOVE_KEYS.includes(key)) return;
     if (down && (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.target?.closest?.('input, select, textarea, [contenteditable]'))) return;
     if (!guide.hidden) return;
+    // A focused button activated by Enter should not repeat either.
+    if (down && e.repeat && key === 'ENTER' && strip.contains(e.target)) e.preventDefault();
+    const fine = key === 'Q' || key === 'E';
+    if (!fine && !directions[key] && !MOVE_KEYS.includes(key)) return;
     e.preventDefault();
     e.stopPropagation();
-    if (stale || (down && e.repeat) || controls.get(key)?.passive) return;
-    if (down) {
-      keys.add(key);
-      const action = controls.get(key);
-      if (action) setText(hint, action.hint);
-      output(action ? key : null);
-    } else if (keys.delete(key)) output();
+    if (stale || controls.get(key)?.passive) return;
+    if (!down) {
+      if (keys.delete(key) && directions[key] && !key.startsWith('ARROW')) output();
+      return;
+    }
+    if (e.repeat || keys.has(key)) return;
+    keys.add(key);
+    if (key.startsWith('ARROW') || fine) {
+      clearDrag();
+      point = null;
+      if (fine) {
+        const angle = Math.atan2(aim.ay, aim.ax) + (key === 'Q' ? -1 : 1) * Math.PI / 36;
+        aimAt(Math.cos(angle), Math.sin(angle));
+      } else {
+        const { x, y } = axes(true);
+        aimAt(x, y);
+      }
+    } else if (controls.has(key)) {
+      clearDrag();
+      fire(key);
+      return;
+    }
+    output();
   }
-  // Capture only live controls. Tab, Escape and browser shortcuts retain
-  // their usual behaviour, including closing the enclosing Arena window.
+  // Tab, Escape and browser shortcuts retain their normal behaviour.
   listen(window, 'keydown', keyInput, true);
   listen(window, 'keyup', keyInput, true);
 
@@ -180,11 +284,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
     const speed = dist < stick.radius * .15 ? 0 : Math.min(1, (dist / stick.radius - .1) / .9);
     stick.x = speed * dx / (dist || 1);
     stick.y = speed * dy / (dist || 1);
-    // Pointer moves can arrive faster than the server's input budget.
-    // Sample the latest direction on the frame clock. A first press, a
-    // release or a skill still sends the exact stick position immediately.
     if (e.type === 'pointerdown') output();
-    else stick.changed = true;
   }
   listen(pad, 'pointerdown', e => {
     if (stick || e.button !== 0 || stale || !state || !guide.hidden) return;
@@ -195,37 +295,92 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
     steer(e);
   });
   listen(pad, 'pointermove', steer);
+  function aimPointer(e) {
+    if (!playing()) return;
+    if (!drag) {
+      if (e.pointerType !== 'mouse' || e.currentTarget !== canvas) return;
+      point = livePoint(canvas, e.clientX, e.clientY);
+      aimAtPoint();
+      return;
+    }
+    if (drag.id !== e.pointerId) return;
+    if (drag.field) {
+      point = livePoint(canvas, e.clientX, e.clientY);
+      aimAtPoint();
+      return;
+    }
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.hypot(dx, dy) < 9) {
+      if (drag.moved) {
+        drag.cancel = true;
+        aim = drag.initial;
+        setText(hint, 'Release to cancel');
+      }
+      return;
+    }
+    // A skill button behaves like a second, independent aiming stick.
+    // Use the court's projection for the angle, including on small screens.
+    const to = livePoint(canvas, e.clientX, e.clientY);
+    aimAt(to.x - drag.origin.x, to.y - drag.origin.y);
+    if (drag.cancel || !drag.moved) setText(hint, 'Release to cast · Drag back to cancel');
+    drag.moved = true;
+    drag.cancel = false;
+  }
+  function startAim(e, key) {
+    if (!playing() || e.button !== 0) return;
+    e.preventDefault();
+    if (key === 'G') { clearDrag(); fire('G'); return; }
+    if (drag) return;
+    const field = e.currentTarget === canvas;
+    if (field && e.pointerType === 'mouse') {
+      aimPointer(e);
+      fire('Z');
+      return;
+    }
+    point = null;
+    drag = { id: e.pointerId, key, field, x: e.clientX, y: e.clientY, initial: aim,
+      origin: livePoint(canvas, e.clientX, e.clientY) };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    controls.get(key).button.classList.add('lb-aiming');
+    setText(hint, field ? 'Release to attack' : 'Drag to aim · Release to cast');
+    aimPointer(e);
+  }
+  listen(canvas, 'pointerdown', e => startAim(e, 'Z'));
+  listen(canvas, 'pointermove', aimPointer);
+  listen(canvas, 'pointerleave', () => { if (!drag) point = null; });
   function lift(e) {
-    if (stick?.id === e.pointerId) stick = null;
-    else if (attackPointer === e.pointerId) attackPointer = null;
-    else return;
-    output();
+    if (stick?.id === e.pointerId) {
+      stick = null;
+      output();
+    } else if (drag?.id === e.pointerId) {
+      const { key } = drag;
+      if (e.type === 'pointerup') aimPointer(e);
+      const cast = e.type === 'pointerup' && !drag.cancel;
+      if (!cast) aim = drag.initial;
+      clearDrag();
+      if (cast) fire(key);
+    }
   }
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(root, type, lift);
-  listen(root, 'contextmenu', e => { if (e.target.closest('.lb-keys,.lb-stick')) e.preventDefault(); });
+  listen(root, 'contextmenu', e => { if (e.target.closest('.lb-keys,.lb-stick,.lb-field')) e.preventDefault(); });
 
   function addSkill(cls, key) {
     const ab = duelSkill(cls, key);
     const passive = key === 'B' && !!PROFILES[cls].B.passive;
     const name = key === 'G' ? 'Guard / Dodge' : ab.name;
     const icon = key === 'G' ? skillIconSVG('defence', 40) : abilityIconHTML(ab.id, 40);
-    const text = liveSkillText(cls, key);
+    const { cost, cooldown } = liveTiming(cls, key);
     const button = document.createElement(passive ? 'div' : 'button');
     button.className = 'lb-skill';
     button.dataset.key = key;
     button.innerHTML = `<span class="lb-art" aria-hidden="true">${icon}</span>
-      <kbd>${passive ? 'Passive' : key}</kbd><b></b><span class="lb-cd" hidden></span>`;
+      <kbd>${passive ? 'Passive' : key}</kbd>${cost ? '<small>' + cost + ' SP</small>' : ''}<b></b><span class="lb-cd" hidden></span>`;
     const label = button.querySelector('b');
-    label.textContent = key === 'Z' ? 'Hold to hit' : key === 'G' ? 'Guard' : name;
-    const tip = name + ' · ' + text;
-    const slot = { button, label, name, passive, hint: tip, cd: button.querySelector('.lb-cd') };
+    label.textContent = key === 'Z' ? 'Attack' : key === 'G' ? 'Guard' : name;
+    const tip = name + ' · ' + liveSkillText(cls, key);
+    const slot = { button, label, name, passive, cost, cooldown, hint: tip, cd: button.querySelector('.lb-cd') };
     controls.set(key, slot);
     strip.appendChild(button);
-    const row = document.createElement('div');
-    row.innerHTML = `<span aria-hidden="true">${icon}</span><p><b></b> </p>`;
-    row.querySelector('b').textContent = passive ? 'Passive · ' + name : key + ' · ' + name + ' · ' + seconds(LIVE_CD[key]) + ' cooldown';
-    row.querySelector('p').append(text);
-    guide.appendChild(row);
     const describe = () => setText(hint, tip);
     listen(button, 'pointerenter', describe);
     if (passive) {
@@ -235,22 +390,10 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
     }
     button.type = 'button';
     button.setAttribute('aria-keyshortcuts', key);
-    if (key === 'Z') button.setAttribute('aria-pressed', 'false');
     listen(button, 'focus', describe);
-    listen(button, 'pointerdown', e => {
-      if (e.button !== 0 || stale || !guide.hidden) return;
-      e.preventDefault();
-      if (key === 'Z') {
-        if (attackPointer !== null) return;
-        attackPointer = e.pointerId;
-        button.setPointerCapture(e.pointerId);
-      }
-      describe();
-      output(key);
-    });
-    // Pointer activation is already handled on press. Keyboard navigation
-    // and accessibility clicks without a pointer still issue one tap.
-    listen(button, 'click', e => { if (!e.detail) output(key); });
+    listen(button, 'pointerdown', e => startAim(e, key));
+    listen(button, 'pointermove', aimPointer);
+    listen(button, 'click', e => { if (!e.detail && !e.pointerType) fire(key); });
   }
 
   function paint(now) {
@@ -262,20 +405,25 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
     cards.forEach((card, i) => card(state.fighters[i], now));
     setText(time, clock(state.end - Math.max(now, state.start)));
     const distance = Math.hypot(me.x - other.x, me.y - other.y);
-    const canHit = distance <= reachFor(me.cls, 'Z');
+    const current = drag?.key || 'Z';
+    const reach = liveAim(state, seat, current).reach;
     if (countdown <= 0) setText(band, bands[liveRange(distance)]);
-    setText(range, canHit ? 'Z in reach' : 'Move closer');
+    setText(range, !reach ? 'Support' : distance <= reach ? current + ' in reach' : 'Out of reach');
     setText(controls.get('G').label, (last.x || last.y) && me.rootUntil <= now ? 'Dodge' : 'Guard');
     time.classList.toggle('lb-urgent', state.end - now <= 10000);
     for (const [key, slot] of controls) {
       if (slot.passive) continue;
       const remaining = Math.max(0, (me.cd[key] || 0) - now);
-      const timer = remaining ? seconds(remaining) : '';
+      const ready = !stale && countdown <= 0 && now < state.end && canLiveCast(me, key, now);
+      const low = me.sp < slot.cost;
+      const timer = remaining ? seconds(remaining) : low ? 'Low SP' : '';
       setText(slot.cd, timer);
       setHidden(slot.cd, !timer);
-      setStyle(slot.button, 'backgroundSize', '100% ' + Math.min(100, Math.round(remaining * 100 / LIVE_CD[key])) + '%');
+      setStyle(slot.button, 'backgroundSize', '100% ' + Math.min(100, Math.round(remaining * 100 / slot.cooldown)) + '%');
       slot.button.classList.toggle('lb-using', me.cast?.key === key && me.cast.end > now);
-      setAttr(slot.button, 'aria-label', slot.name + (key === 'Z' ? ', hold to attack' : '') + (timer ? ', ready in ' + timer : ''));
+      setAttr(slot.button, 'aria-disabled', !ready);
+      const status = remaining ? ', cooldown ' + seconds(remaining) : low ? ', low SP' : '';
+      setAttr(slot.button, 'aria-label', slot.name + ', ' + key + (slot.cost ? ', ' + slot.cost + ' SP' : '') + status);
     }
   }
 
@@ -287,14 +435,17 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
     // A late packet must not rewind a cast already shown on screen.
     const now = drawTime = Math.max(drawTime, serverTime + Math.min(STALE, elapsed));
     if (!stale) {
-      if (stick?.changed && stamp - stick.sent >= 40) output();
       const ratio = blendMs ? Math.min(1, elapsed / blendMs) : 1;
       for (let i = 0; i < 2; i++) {
         const target = state.fighters[i], f = view.fighters[i];
         f.x = from[i].x + (target.x - from[i].x) * ratio;
         f.y = from[i].y + (target.y - from[i].y) * ratio;
       }
-      stage.update(view, now);
+      if (point) aimAtPoint();
+      // Keep previews responsive at the display rate, but limit analogue
+      // updates to 25 per second. Taps always send the latest direction.
+      if (stamp - sentAt >= 40) output();
+      stage.update(view, now, { ...aim, key: drag?.key || 'Z' });
     }
     if (stamp - lastPaint >= 50 || !lastPaint) { paint(now); lastPaint = stamp; }
     frame = requestGameFrame(tick);
@@ -304,9 +455,14 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
     if (closed || (state && now < serverTime)) return;
     const stamp = realNow();
     if (!cards) {
+      const me = next.fighters[seat], rival = next.fighters[1 - seat];
+      aimAt(me.ax, me.ay);
+      setText(find('.lb-stats'), liveStatsText(me.cls));
+      setText(find('.lb-matchup'), 'Rival · ' + CLASS_BY_ID[rival.cls].name + ' · ' + liveStatsText(rival.cls));
+      liveGuide(find('.lb-guide section'), me.cls);
       cards = [...root.querySelectorAll('.lb-score section')].map((node, i) =>
         fighterCard(node, next.fighters[i].cls, users[i], i === seat));
-      for (const key of MOVE_KEYS) addSkill(next.fighters[seat].cls, key);
+      for (const key of MOVE_KEYS) addSkill(me.cls, key);
       frame = requestGameFrame(tick);
     }
     blendMs = state && stamp - received < 200 ? Math.min(75, now - serverTime) : 0;

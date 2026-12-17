@@ -113,6 +113,10 @@ export function startDuel(game, ticket, onEnd = null) {
   stats.maxHp = Math.min(stats.maxHp, game.maxHp() * 3);
   const cls = Object.hasOwn(CLASS_BY_ID, card.cls) ? CLASS_BY_ID[card.cls] : null;
   const ghost = game.spawnNpc('arena_rival', spot.x, spot.y, { temporary: true, wander: 8 });
+  if (game.autoBattle) game.toggleAutoBattle(false);
+  game._cancelCast?.();
+  game.cancelQueuedAbility?.();
+  game.armedAbility = game._strikeAb = null;
   ghost.def = {
     ...ghost.def, ...stats,
     name: `${card.user}'s ghost`, examine: `The ghost of ${card.user}, a level ${card.lvl} ${cls?.name || 'fighter'}.`,

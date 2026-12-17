@@ -138,24 +138,32 @@ A disconnect gives the player 12 seconds to return while the match
 continues. **Practice vs computer** uses the same physics offline and
 identifies the computer opponent throughout.
 
-Choose any class. Move with WASD, the arrows or the touch stick. Hold Z
-for repeated attacks in reach. Use X, C, T and B for skills when ready.
-The two drivers have a permanent passive in place of B. Use G to guard
-while stationary or dash while moving. Shots can miss if the target
-changes direction. The winner is the last player standing or the one with
+Move with WASD or the touch stick. Aim independently with the mouse,
+arrow keys or Q and E for fine adjustments. Click, tap the field or press
+Z once for each basic attack. Drag a skill and release to aim on touch,
+or tap to use the current direction. Attacks commit to that direction.
+Holding a button never repeats it. Presses during recovery are discarded.
+Use G to interrupt your move and guard while stationary or dodge while moving.
+
+Each class has its own attack interval and Haste. Both players start with
+100 SP and recover 6 per second. Z and G are free. X costs 24, C costs 18,
+T costs 30 and B costs 45. The two drivers have a permanent passive in
+place of B. A missed or interrupted attack still spends the SP and cooldown.
+The winner is the last player standing or the one with
 more life at 90 seconds. Equal life at time or a double knockout is a draw.
 Live matches have no rating or rewards and leave saves and gear alone.
 The world continues to run behind the Arena.
 
 - The signed-in client requests a 45-second pass with `liveTicket` on
   `POST /api/arena`. The WebSocket handshake sends the pass as a second
-  subprotocol alongside `awa-v1`. The Worker exchanges it just once through
+  subprotocol alongside `awa-v2` on `/v2`. The Worker exchanges it just once through
   `liveRedeem` using an atomic take from the account store. Never put
   credentials in URLs or send the account session to the Worker.
 - The Matchmaker pairs separate accounts. Each LiveDuel object owns one
   room, validates both seats, advances the simulation every 50 ms and
-  sends the result to both players. Clients submit movement axes and
-  button presses. The server decides hits, cooldowns and victory.
+  sends the result to both players. Clients submit movement, aim and single
+  button presses. The server decides hits, costs, cooldowns and victory.
+  Room and queue names include the protocol to isolate obsolete clients.
 - The live Worker is a separate deployment, independent of the account
   Worker and Vercel. Bundle the entry with
   `npx --yes esbuild@0.28.2 tools/live-arena/worker.js --bundle --format=esm --minify --target=es2022 --external:cloudflare:workers --outfile=/tmp/worker.mjs`.

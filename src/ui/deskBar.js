@@ -11,6 +11,7 @@ import { QB_ACTIONS, quickbarOf, runQuickAction } from '../game/quickbar.js';
 import { handsOn } from '../game/playbalance.js';
 import { abilityIconHTML, itemIconSVG } from '../render/icons.js';
 import { qbIconHTML } from './quickbar.js';
+import { hasteLabel, skillPointLabel, timingSummary, timingDetails } from './skillTimingText.js';
 
 const STORAGE = 'ss_desktop_bar_v1';
 const KEYS = [...QUICK_SLOT_KEYS, 'Shift+7', 'Shift+8', 'Shift+9', 'Shift+0', 'Shift+-', 'Shift+='];
@@ -233,7 +234,7 @@ export function installDeskBar(ui) {
         else b.removeAttribute('aria-keyshortcuts');
       }
       const a = b._slot;
-      let note = '', on = false, muted = false;
+      let note = '', on = false, muted = false, skillHint = '';
       if (a?.ability) {
         abilities ||= game.currentAbilities();
         const ab = abilities.find(ab => ab.id === a.ability.id);
@@ -241,8 +242,14 @@ export function installDeskBar(ui) {
         else if (!game.abilityUnlocked(ab)) { muted = true; note = 'L' + ab.unlock; }
         else {
           const cd = game.abilityCd[ab.id] || 0;
-          on = !!(game.abilityActive(ab.id) || game.queuedAbility?.id === ab.id || game.armedAbility === ab.id);
-          if (cd && !on) note = Math.max(1, Math.ceil((cd * TICK_MS - game.tickAcc) / 1000)) + 's';
+          const casting = game.casting?.id === ab.id;
+          on = !!(casting || game.abilityActive(ab.id) || game.queuedAbility?.id === ab.id || game.armedAbility === ab.id);
+          const timing = game.abilityTiming(ab);
+          if (casting) note = 'Cast';
+          else if (cd && !on) note = Math.max(1, Math.ceil(cd * TICK_MS / 1000)) + 's';
+          else if (!on && timing.sp) { muted = game.skillPoints < timing.sp; note = timing.sp + ' SP'; }
+          skillHint = [game.abilityCostText(ab), timingSummary(timing), ...timingDetails(timing),
+            'SP ' + skillPointLabel(game), 'Skill Haste ' + hasteLabel(game)].join(' · ');
         }
       } else if (a?.item) {
         const count = quantities.get(a.value) || 0;
@@ -250,14 +257,14 @@ export function installDeskBar(ui) {
         note = count > 999 ? '999+' : String(count);
         on = count > 0 && tackleForItem(a.item) === game.fishingTackle;
       } else if (a?.action) on = !!a.action.on?.(game);
-      const sig = [value, key, note, on, muted].join(':');
+      const sig = [value, key, note, on, muted, skillHint].join(':');
       if (sig === b._state) return;
       b._state = sig;
       b.lastElementChild.textContent = note;
       b.classList.toggle('on', on);
       b.classList.toggle('unavailable', muted);
       const name = a?.label || 'Assign slot ' + (i + 1);
-      const detail = (note ? ' · ' + note : '') + slotHint(a);
+      const detail = (note && !note.endsWith(' SP') ? ' · ' + note : '') + slotHint(a) + (skillHint ? ' · ' + skillHint : '');
       b.title = name + (key ? ' (' + key + ')' : '') + detail + ' · Right-click to edit';
       b.setAttribute('aria-label', name + detail + (on ? ' · Active' : ''));
     });
@@ -301,7 +308,7 @@ export function installDeskBar(ui) {
     else refresh();
   };
   game.bus.on('inventory', () => { dirty = true; schedule(); });
-  for (const type of ['tick', 'equipment', 'quickbar', 'shortcuts', 'autobattle', 'autogather', 'autoquest', 'fishingtackle']) game.bus.on(type, schedule);
+  for (const type of ['tick', 'ability', 'stats', 'equipment', 'quickbar', 'shortcuts', 'autobattle', 'autogather', 'autoquest', 'fishingtackle']) game.bus.on(type, schedule);
   desktop.addEventListener('change', () => { dirty = true; refresh(); });
   refresh();
 }

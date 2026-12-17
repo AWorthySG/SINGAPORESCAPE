@@ -159,6 +159,7 @@
   <link rel="stylesheet" href="styles/reading-overlays.css" />
   <link rel="stylesheet" href="styles/reading-views.css" />
   <link rel="stylesheet" href="styles/reading-windows.css" />
+  <link rel="stylesheet" href="styles/combat-timing.css" />
   <link rel="stylesheet" href="styles/arena.css" />
   <link rel="stylesheet" href="styles/duel-board.css" />
   <link rel="stylesheet" href="styles/live-lobby.css" />
@@ -238,6 +239,7 @@
     'src/ui/bosspracticeui.js',
     'src/game/resumetask.js',
     'src/game/fieldwork.js',
+    'src/game/skillTiming.js',
     'src/game/vehicleRide.js',
     'src/game/awakenings.js',
     'src/game/awakeningSignatures.js',
@@ -490,6 +492,7 @@
     'src/render/minimapart.js',
     'src/render/maproute.js',
     'src/game/statsheet.js',
+    'src/ui/skillTimingText.js',
     'src/ui/statspanel.js',
     'src/game/statworth.js',
     'src/ui/codexui.js',
@@ -872,6 +875,10 @@
   <div id="game-root">
     <!-- World rendering -->
     <canvas id="game-canvas"></canvas>
+    <div id="cast-progress" hidden>
+      <b role="status"></b><span></span>
+      <div role="progressbar" aria-label="Cast progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    </div>
     <div id="combat-casts" aria-hidden="true"></div>
 
     <!-- Top-left action / hover text, RuneScape style -->
@@ -1077,6 +1084,9 @@
         <div id="adrenaline" hidden aria-hidden="true">
           <div id="adrenaline-fill"></div>
           <span id="adrenaline-label">ADRENALINE <b id="adrenaline-val">0%</b></span>
+        </div>
+        <div id="skill-points" role="meter" aria-label="Skill points" aria-valuemin="0">
+          <i></i><b>SP <span></span><small></small><small class="sp-pace"></small></b>
         </div>
         <div id="combat-resources">
           <button type="button" id="prayer-orb" class="orb" title="Faith: full, it powers a Faith Burst (L)" aria-keyshortcuts="L">
