@@ -207,9 +207,14 @@ test('the phone sheet opens the Bag, worn gear and Skills at full height', () =>
   UI.prototype._fullForBag.call(ui);
   assert.ok(panel.classList.contains('sheet-full'), 'Skills: full (at half it showed about three skills)');
   panel.classList.remove('sheet-full');
+  // #1196 gave the Combat and Quest lists the full height too.
   ui._panelView = 'combat';
   UI.prototype._fullForBag.call(ui);
-  assert.ok(!panel.classList.contains('sheet-full'), 'Combat: half, as before');
+  assert.ok(panel.classList.contains('sheet-full'), 'Combat: full');
+  panel.classList.remove('sheet-full');
+  ui._panelView = 'settings';
+  UI.prototype._fullForBag.call(ui);
+  assert.ok(!panel.classList.contains('sheet-full'), 'Settings: half, as before');
   ui._panelView = 'inventory';
   panel.classList.add('collapsed');
   UI.prototype._fullForBag.call(ui);
