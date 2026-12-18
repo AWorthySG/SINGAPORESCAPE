@@ -312,7 +312,9 @@ test('the client falls back to the classic awa-v2 court when the Worker has not 
   assert.equal(await detectLiveProtocol(reply(false, null)), LEGACY_PROTOCOL);
   assert.equal(await detectLiveProtocol(reply(true, { protocol: 2 })), LEGACY_PROTOCOL);
   assert.equal(await detectLiveProtocol(async () => { throw new TypeError('CORS'); }), LEGACY_PROTOCOL);
-  assert.equal(await detectLiveProtocol(undefined), LEGACY_PROTOCOL);
+  // null, not undefined: undefined would pick up the real fetch and ask the
+  // live Worker, which answers v3 now that it is published.
+  assert.equal(await detectLiveProtocol(null), LEGACY_PROTOCOL);
   const fresh = liveRoute(LIVE_PROTOCOL, '2v2');
   assert.deepEqual([fresh.url.endsWith('/v3'), fresh.format, fresh.map, fresh.downgraded], [true, '2v2', 'battleground', false]);
   const old = liveRoute(LEGACY_PROTOCOL, '2v2');
