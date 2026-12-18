@@ -8,6 +8,7 @@ import { spellsFor } from '../src/data/magic.js';
 import { skillXpForLevel } from '../src/data/xp.js';
 import { Game, SHORTBOW_ARROWS } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
+import { TICK_MS } from '../src/config.js';
 import { heroAnimFrame, projectileRelease } from '../src/render/heroanim.js';
 import { shotContactMs } from '../src/render/fxdepth.js';
 import { Renderer } from '../src/render/renderer.js';
@@ -30,6 +31,14 @@ function fight(cls, weapon) {
   game.effects.length = 0;
   return { game, foe };
 }
+
+// Ultimates, and a magic X skill, take a short cast before they release
+// (#1205). Finish any cast in one step, then check the release itself.
+function releaseCast(game) {
+  if (game.casting) game._advanceSkillClocks(game.casting.remaining);
+}
+// Cooldowns scale with Haste (#1205), so compare with the game's own timing.
+const cdTicks = (game, ab) => game.abilityTiming(ab).cdMs / TICK_MS;
 
 function instantHit(game, foe, activate) {
   const hp = foe.hp;
@@ -66,8 +75,8 @@ for (const [cls, id] of [
     const skill = ABILITY_BY_ID[id];
     const ammo = game.equipment.ammo?.qty;
     const hp = game.player.hp = Math.floor(game.maxHp() / 2);
-    instantHit(game, foe, () => game.activateAbility(id));
-    assert.equal(game.abilityCd[id], skill.cd);
+    instantHit(game, foe, () => { game.activateAbility(id); releaseCast(game); });
+    assert.equal(game.abilityCd[id], cdTicks(game, skill));
     if (skill.kind === 'heal') assert.ok(game.player.hp > hp);
     if (skill.kind === 'guard' || skill.kind === 'buff') assert.ok(game.abilityActive(id));
     if (cls === 'archer') assert.ok(game.equipment.ammo.qty < ammo);
@@ -83,10 +92,11 @@ test('a queued basic fires when ready even while the weapon is cooling down', ()
   game.activateAbilityKey('Z');
   assert.equal(game.queuedAbility?.id, 'riposte');
   assert.equal(foe.hp, foe.maxHp);
-  game.tickCount++;
-  instantHit(game, foe, () => game._tickCombatResources());
+  // Cooldowns run on the frame clock now (#1205): the queued skill fires
+  // the moment its cooldown runs out.
+  instantHit(game, foe, () => game._advanceSkillClocks(TICK_MS));
   assert.equal(game.queuedAbility, null);
-  assert.equal(game.abilityCd.riposte, ABILITY_BY_ID.riposte.cd);
+  assert.equal(game.abilityCd.riposte, cdTicks(game, ABILITY_BY_ID.riposte));
 });
 
 test('a manual signature spends energy once and the next normal swing still animates', () => {
@@ -171,6 +181,7 @@ for (const { id, style } of CLASSES) {
       const runes = game.inventory.count('mind_rune');
       const before = foe.hp;
       game.activateAbility(skill.id);
+      releaseCast(game);
       assert.ok(game.abilityCd[skill.id] > 0, skill.id);
       const shots = game.effects.filter(e => e.type === 'shadowVolley' || (e.type === 'projectile' && e.fromCaster));
       if (skill.kind !== 'attack' && !skill.strike) {
