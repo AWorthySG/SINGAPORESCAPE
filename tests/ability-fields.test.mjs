@@ -10,6 +10,7 @@ import { Game, WOUNDS } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
 import { ABILITY_BY_ID, LIFE_COST_FLOOR } from '../src/data/abilities.js';
+import { TICK_MS } from '../src/config.js';
 import { fakeStorage } from '../tools/balance/common.mjs';
 
 function mk(cls, foe = 'goblin') {
@@ -105,7 +106,8 @@ test('holyfire strikes immediately and the burn on later hits pays Magic XP', ()
   withSkill({ id: 'test_holyfire', kind: 'attack', dmgMul: 1, guaranteed: true, holyfire: 1 }, (ab) => {
     g.activateAbility(ab.id);
     assert.ok(t.hp < t.maxHp);
-    assert.equal(g.abilityCd[ab.id], ab.cd);
+    // Cooldowns scale with Haste (#1205).
+    assert.equal(g.abilityCd[ab.id], g.abilityTiming(ab).cdMs / TICK_MS);
   });
   g.player.clearAction();
   const fire = t.wounds?.holyfire;
@@ -129,7 +131,8 @@ test('lifeCost: paid in life, never at or under the floor (auto battle too)', ()
   g.adrenaline = 0;
   g.player.hp = g.maxHp();
   const hp0 = g.player.hp;
-  assert.equal(g.abilityCostText(ab), '15% of your current life');
+  // Every active skill also costs SP since #1205.
+  assert.equal(g.abilityCostText(ab), `${g.abilityTiming(ab).sp} SP and 15% of your current life`);
   g.activateAbility(ab.id);
   assert.equal(g.player.hp, hp0 - Math.floor(hp0 * 0.15), 'paid 15% of its life');
   assert.ok(g.abilityActive(ab.id), 'with no adrenaline at all');

@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { ABILITY_BY_ID, CLASS_TECHNIQUES, abilitiesFor } from '../src/data/abilities.js';
 import { CLASSES } from '../src/data/classes.js';
 import { UI } from '../src/ui/ui.js';
+import { abilityTiming } from '../src/game/skillTiming.js';
 
 const src = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
 
@@ -32,9 +33,11 @@ test('the skill list shows both class skills, and the tooltip shows the shorter 
     jobClass: cls.id, currentAbilities: () => [...abilitiesFor(cls.style, cls.id), CLASS_TECHNIQUES[cls.id]],
     weaponType: () => cls.weapon,
     abilityCd: { second_wind: 36 }, abilityUnlocked: () => true, abilityCostText: () => 'free', abilityActive: () => false,
+    abilityTiming: (ab) => abilityTiming(ab), skillHaste: () => 0, skillPoints: 100,
   };
   const list = UI.prototype._skillsSection.call({ game }, cls);
-  assert.match(list, /Second Wind<\/b>[^<]*<i[^>]*>free · 21\.6s cooldown/);
+  // Since #1205 the cost line also names the cast time ("Instant" here).
+  assert.match(list, /Second Wind<\/b>[^<]*<i[^>]*>free · Instant · 21\.6s cooldown/);
   assert.match(list, /<kbd>C<\/kbd> Parry/);
   assert.match(list, /<kbd>Shift\+Z<\/kbd> High Guard/);
   assert.doesNotMatch(list, /data-technique=|equip between fights/i);
@@ -48,6 +51,7 @@ test('vehicles appear once as always-on passives without a hotkey or cooldown', 
     const game = {
       jobClass: cls.id, currentAbilities: () => [...abilitiesFor(cls.style, cls.id), CLASS_TECHNIQUES[cls.id]],
       weaponType: () => cls.weapon, abilityUnlocked: () => true, abilityCostText: () => 'free',
+      abilityTiming: (ab) => abilityTiming(ab), skillHaste: () => 0, skillHaste: () => 0,
     };
     const ride = game.currentAbilities().find(a => a.kind === 'passive');
     const list = UI.prototype._skillsSection.call({ game }, cls);
