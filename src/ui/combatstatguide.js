@@ -157,8 +157,9 @@ export function combatStatGuideHTML(game) {
       ])}
     ${styleRows(game, hit, gear)}
     ${guideRow('attributes', 'Attributes', `${n(spend)} unspent`,
-      `Your fighting levels grant points at square-number milestones such as levels 4, 9 and 16, up to ${MAX_STAT_POINTS} points. Each point of Strength adds ${fractionPct(DMG_PER_POINT)} melee damage and ${fractionPct(LIFE_PER_STR)} max life. Intelligence adds ${fractionPct(DMG_PER_POINT)} spell damage, ${fractionPct(CRIT_PER_INT)} spell crit chance and ${pct(HASTE_PER_INT)} skill Haste. Dexterity adds ${fractionPct(DMG_PER_POINT)} Ranged and Dance damage and ${pct(SPEED_PER_DEX)} attack speed for any style.`, [
+      `Your best fighting level grants points at a steady pace: about 25 by level 100 and 55 by level 1,000, then one every 200 levels up to ${MAX_STAT_POINTS} at level 10,000. Each point of Strength adds ${fractionPct(DMG_PER_POINT)} melee damage and ${fractionPct(LIFE_PER_STR)} max life. Intelligence adds ${fractionPct(DMG_PER_POINT)} spell damage, ${fractionPct(CRIT_PER_INT)} spell crit chance and ${pct(HASTE_PER_INT)} skill Haste. Dexterity adds ${fractionPct(DMG_PER_POINT)} Ranged and Dance damage and ${pct(SPEED_PER_DEX)} attack speed for any style.`, [
         ['Strength points', n(attrs.str)], ['Intelligence points', n(attrs.int)], ['Dexterity points', n(attrs.dex)], ['Points earned', n(game.statPoints())],
+        ...(game.nextStatPointLevel?.() ? [['Next point at level', n(game.nextStatPointLevel())]] : []),
       ])}
     ${guideRow('target', 'Target and skill effects', 'Varies by fight',
       `Your attacks land when you can reach the target and pay any ammo, rune or coin cost. Hitting a monster's style weakness adds ${fractionPct(WEAKNESS_BONUS.dmg - 1)} damage and helps pierce its armour. Race and element matchups, armour, boss mechanics, Slayer, Codex mastery and active skills all change the result. Fighting levels add gear-style bonuses up to level ${LEVEL_BONUS_CAP}, and the growth from levels tapers after ${DAMAGE_TAPER_FROM}.`)}

@@ -4,7 +4,7 @@ import { TICK_MS } from '../config.js';
 
 export const MAX_SP = 100;
 export const SP_REGEN = 6;  // per second
-export const HASTE_PER_INT = 0.5;
+export const HASTE_PER_INT = 0.6;
 
 export function skillHaste(game) {
   // Read the same combined gear value as weapon timing, before temporary
