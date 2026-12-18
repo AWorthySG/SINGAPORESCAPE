@@ -232,10 +232,14 @@ test('a light device holds its automatic install while the player fights, then f
   assert.deepEqual(site.requests, [], 'nothing is fetched during the fight');
   assert.ok(checks >= 5 && !done);
   fighting = false;
-  for (let i = 0; i < 200 && !done; i++) {
+  // The install's own reads and writes are real promises, so a loaded runner
+  // can need many more turns than a laptop. Waiting on an unfinished install
+  // with the clock mocked would leave nothing to wake it.
+  for (let i = 0; i < 5000 && !done; i++) {
     await new Promise(setImmediate);
     t.mock.timers.tick(1000);
   }
+  assert.ok(done, 'the install finishes once the fight is over');
   await install;
   await checkInstalled(site, site.pack);
   // Without a quiet test (a computer), an automatic install never waits on a fight.
@@ -244,10 +248,11 @@ test('a light device holds its automatic install while the player fights, then f
   site.pack = release(9);
   done = false;
   const desktop = installContentPack({ automatic: true, game: {} }).then(() => { done = true; });
-  for (let i = 0; i < 200 && !done; i++) {
+  for (let i = 0; i < 5000 && !done; i++) {
     await new Promise(setImmediate);
     t.mock.timers.tick(100);
   }
+  assert.ok(done, 'the desktop install finishes');
   await desktop;
   assert.equal(checks, 0);
 });
