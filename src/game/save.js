@@ -8,6 +8,7 @@ import { readTrip } from './tripplanner.js';
 import { LANDMARK_LIMIT, readDestinations, readLandmarks } from './destinations.js';
 import { readBankKits } from './bankkits.js';
 import { readLoadouts } from './loadouts.js';
+import { readAutoSkillOff, serializeAutoSkillOff } from './autoSkillPrefs.js';
 import { roundsForClass } from './rounds.js';
 import { readShortcutBindings } from '../data/keyboard.js';
 import { readAppearance } from './appearance.js';
@@ -320,6 +321,8 @@ function captureSnapshot(game, reuseSlots) {
       vibration: game.vibration !== false, immersiveHud: game.immersiveHud !== false, bossAlerts: game.bossAlerts !== false },
     // The windows' remembered tabs and filters (ui/windowease.js); optional on load.
     uiMemory: game.uiMemory && typeof game.uiMemory === 'object' ? game.uiMemory : null,
+    // Skills switched off for Auto Battle, per class (autoSkillPrefs.js); optional on load.
+    autoSkillOff: serializeAutoSkillOff(game),
     jobClass: game.jobClass,
     awakening: readAwakening(game.awakening, game.jobClass) || undefined,
     deliveryRiderMelee: game.jobClass === 'delivery_rider' ? true : undefined,
@@ -1431,6 +1434,8 @@ function loadFields(game, data) {
       dodge: ac.dodge !== false,   // older saves: auto dodge stays on
     };
   }
+  // Older saves: every skill may be used by Auto Battle.
+  game.autoSkillOff = readAutoSkillOff(data.autoSkillOff);
   // Hunter onboarding: a snare for characters that never got one, once per save.
   game.snareGiven = data.snareGiven === true;
   ensureHunterSnare(game);

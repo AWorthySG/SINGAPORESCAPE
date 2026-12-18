@@ -114,7 +114,7 @@ function incoming(state, me, now) {
 
 // Evaluate the class's real moves against observable movement, marks and
 // defences. A technique can be worth using for its setup, healing or block.
-function chooseSkill(me, foe, distance, now, motion, threat, secondsLeft, level, random) {
+function chooseSkill(me, foe, distance, now, motion, threat, secondsLeft, level, random, skip = null) {
   const kit = PROFILES[me.cls];
   const toward = direction(foe.x - me.x, foe.y - me.y);
   const visible = ({ hp, mark, charge, last, lastStep, burn, expose, rootUntil }) =>
@@ -128,7 +128,7 @@ function chooseSkill(me, foe, distance, now, motion, threat, secondsLeft, level,
   };
   let best = null, high = 0;
   for (const key of moveKeysFor(me.cls)) {
-    if (key === 'G' || !canLiveCast(me, key, now)) continue;
+    if (key === 'G' || skip?.has(key) || !canLiveCast(me, key, now)) continue;
     const play = kit[key].play;
     const ctx = { ...context, move: key };
     const action = typeof play === 'function' ? play(ctx) : play;
@@ -256,7 +256,9 @@ export function practiceInput(state, seat, now, options = {}) {
   }
   const threat = incoming(state, me, now);
   let key = null;
-  if (threat && threat.id !== pad.seen && canLiveCast(me, 'G', now) && me.guardUntil <= now) {
+  // options.skip: the slots a live player keeps Auto from pressing (liveAuto.js).
+  const skip = options.skip || null;
+  if (threat && threat.id !== pad.seen && !skip?.has('G') && canLiveCast(me, 'G', now) && me.guardUntil <= now) {
     pad.seen = threat.id;
     const heavy = threat.key === 'B' || threat.key === 'X';
     if ((heavy || !me.cast) && random() < (heavy ? level.guardHeavy : level.guardLight)) {
@@ -267,7 +269,7 @@ export function practiceInput(state, seat, now, options = {}) {
   }
   const clear = seen || !level.holdFire;
   if (!key && clear && !me.cast && me.guardUntil <= now && foe.dodgeUntil <= now && random() < level.skillChance) {
-    key = chooseSkill(me, foe, distance, now, motion, threat, Math.ceil((state.end - now) / 1000), level, random);
+    key = chooseSkill(me, foe, distance, now, motion, threat, Math.ceil((state.end - now) / 1000), level, random, skip);
   }
   // Aim at what the bot can see now: the rival, or where a shot will meet
   // them for a bot that leads. Both sticks persist between decisions, the

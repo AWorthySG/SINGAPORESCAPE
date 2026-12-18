@@ -225,3 +225,103 @@ body.menu-big #game-root #cmd-search {
   #game-root #modal-window .recipe-card-actions :is(.recipe-pin, .gc-trigger),
   #game-root #modal-window .trade-offer > .gc-trigger { min-height: 44px; }
 }
+
+/* Auto Battle > Auto-use skills (src/ui/autoSkillsui.js): one cream row per
+   active skill with the Settings tab's mint switch; "All on" as a cream pill. */
+#game-root #modal-body .auto-skills {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 14px;
+  background: var(--wk-cream);
+  box-shadow: var(--wk-shadow);
+}
+#game-root #modal-body .auto-skills .ask-head { display: flex; align-items: flex-start; gap: 10px; }
+#game-root #modal-body .auto-skills .ask-head > div { display: grid; gap: 2px; flex: 1; min-width: 0; }
+#game-root #modal-body .auto-skills .ask-head b { color: var(--wk-ink); font-size: var(--fs-md); font-weight: 900; }
+#game-root #modal-body .auto-skills .ask-head span { color: var(--wk-muted); font-size: var(--fs-xs); font-weight: 650; line-height: 1.35; }
+#game-root #modal-body .auto-skills .ask-all {
+  flex: none;
+  min-height: 36px;
+  padding: 4px 14px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  background: var(--wk-mint);
+  color: var(--wk-ink);
+  font: 800 var(--fs-sm) / 1 var(--font);
+  box-shadow: var(--wk-pill-shadow);
+}
+#game-root #modal-body .auto-skills .ask-all:disabled { background: var(--wk-cream-hi); color: var(--wk-muted); box-shadow: none; }
+#game-root #modal-body .auto-skills .ask-note {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1.5px solid #9a3f33;
+  border-radius: 10px;
+  background: #fbe1da;
+  color: #9a3f33;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  line-height: 1.35;
+}
+#game-root #modal-body .auto-skills .ask-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 6px; }
+#game-root #modal-body .auto-skills .ask-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--wk-line);
+  border-radius: 12px;
+  background: var(--wk-cream-hi);
+  color: var(--wk-ink);
+  text-align: start;
+  box-shadow: none;
+  translate: none;
+}
+#game-root #modal-body .auto-skills .ask-row:hover { background: var(--wk-hover); }
+#game-root #modal-body .auto-skills .ask-row.on { border-color: var(--wk-mint-edge); background: var(--wk-mint-soft); }
+#game-root #modal-body .auto-skills .ask-row:focus-visible { outline: 2px solid var(--wk-ink); outline-offset: 2px; box-shadow: var(--wk-ring-band); }
+#game-root #modal-body .auto-skills .ask-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; }
+#game-root #modal-body .auto-skills .ask-icon :is(img, svg) { width: 30px; height: 30px; }
+#game-root #modal-body .auto-skills .ask-row:not(.on) .ask-icon { filter: grayscale(.85); opacity: .65; }
+#game-root #modal-body .auto-skills .ask-text { display: grid; gap: 1px; flex: 1; min-width: 0; }
+#game-root #modal-body .auto-skills .ask-text b { font-size: var(--fs-sm); font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#game-root #modal-body .auto-skills .ask-text small { color: var(--wk-muted); font-size: var(--fs-xs); font-weight: 650; }
+#game-root #modal-body .auto-skills .ask-text kbd {
+  padding: 0 4px;
+  border: 1px solid var(--wk-muted);
+  border-radius: 4px;
+  background: var(--wk-cream);
+  font: 800 var(--fs-cap) / 1.3 var(--font);
+}
+#game-root #modal-body .auto-skills .ab-switch {
+  position: relative;
+  flex: none;
+  width: calc(var(--fs-sm) * 2.3);
+  height: calc(var(--fs-sm) * 1.3);
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  background: #cdd6d2;
+  transition: background-color .15s ease;
+}
+#game-root #modal-body .auto-skills .ab-switch i {
+  top: 50%;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: calc(var(--fs-sm) * 1.3 - 8px);
+  height: calc(var(--fs-sm) * 1.3 - 8px);
+  border: 2px solid var(--wk-ink);
+  background: var(--wk-cream-hi);
+  color: var(--wk-ink);
+  font: normal 900 calc(var(--fs-sm) * .55) / 1 var(--font);
+  translate: 0 -50%;
+  transform: none;
+  transition: left .15s ease;
+}
+#game-root #modal-body .auto-skills .ask-row.on .ab-switch { background: var(--wk-mint); }
+#game-root #modal-body .auto-skills .ask-row.on .ab-switch i { left: calc(100% - var(--fs-sm) * 1.3 + 6px); }
+#game-root #modal-body .auto-skills .ask-row.on .ab-switch i::before { content: "\2713"; }
+#game-root #modal-body .auto-skills.master-off .ask-list { opacity: .55; }
