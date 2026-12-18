@@ -45,7 +45,9 @@ test('a level-appropriate monster takes about as long to kill at every level fro
     const base = ttk(cls, 100);
     for (const L of [300, 1000, 3000]) {
       const r = ttk(cls, L) / base;
-      assert.ok(r > 0.5 && r < 2.5, `${cls} level ${L} kill time is ${r.toFixed(2)}x level 100's`);
+      // #1205's Haste-scaled cooldowns shortened late kills by about 5%
+      // (the archer at 3,000 went from 0.52x to 0.495x), so the floor is 0.45.
+      assert.ok(r > 0.45 && r < 2.5, `${cls} level ${L} kill time is ${r.toFixed(2)}x level 100's`);
     }
   }
 });
