@@ -73,7 +73,10 @@ function placeRacks({ world, foodCounters, npcs, home }, approaches, sites, plac
         const plot = home?.origin;
         if (plot && x >= plot.x - 8 && x <= plot.x + HOME_W + 8 && y >= plot.y - 8 && y <= plot.y + HOME_H + 8) continue;
         if (world.heritageTowns?.some(a => x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1)) continue;
-        if (world.objectsIn(x - 1, y - 1, x + 1, y + 1).some(o => o.objId === 'shrine' || o.def.skill)) continue;
+        // The estate pass runs last, so it keeps the two tiles of room that
+        // workshops and training sites placed before it are promised.
+        const room = sites === ESTATE_RECLAIM_SITES ? 2 : 1;
+        if (world.objectsIn(x - room, y - room, x + room, y + room).some(o => o.objId === 'shrine' || o.def.skill)) continue;
         // Keep the A-Worthy Monument's two-tile court open for visitors.
         if (world.objectsIn(x - 2, y - 2, x + 2, y + 2).some(o => o.objId === 'shrine')) continue;
       }
