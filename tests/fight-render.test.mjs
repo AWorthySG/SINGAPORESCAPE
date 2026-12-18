@@ -235,7 +235,9 @@ test('the effect pool sets a blend, colour or cap only when it changes, and draw
   const count = (k) => ctx.sets.filter(([x]) => x === k).length;
   const strokes = ctx.calls.filter(([k]) => k === 'stroke').length;
   assert.ok(strokes > 30, `plenty drawn (${strokes})`);
-  assert.ok(count('globalCompositeOperation') < strokes / 4, `blend set ${count('globalCompositeOperation')} times for ${strokes} strokes`);
+  // #1195 cut the sparks each hit leaves (78 strokes down to 50) while each
+  // effect still sets its blend once, so the ratio is now about one in four.
+  assert.ok(count('globalCompositeOperation') < strokes / 3, `blend set ${count('globalCompositeOperation')} times for ${strokes} strokes`);
   assert.ok(count('lineCap') <= 3, `line cap set ${count('lineCap')} times`);
   assert.ok(count('strokeStyle') < strokes, `stroke colour set ${count('strokeStyle')} times for ${strokes} strokes`);
   assert.equal(ctx.globalCompositeOperation, 'source-over', 'left painting over');

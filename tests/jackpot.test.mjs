@@ -310,7 +310,8 @@ test('the skill guides mention it', () => {
   for (const skill of ['woodcutting', 'mining', 'hunter', 'diving', 'archaeology']) {
     assert.match(SKILL_GUIDES[skill].use, /starts at 5% and rises with your level/);
   }
-  assert.match(SKILL_GUIDES.farming.use, /one harvest in 20 is a record harvest: the patch gives 10 to 140 times its yield again/);
+  // Reworded with the durian orchard in #1192.
+  assert.match(SKILL_GUIDES.farming.use, /one seeded harvest in 20 gives 10 to 140 times its yield again/);
 });
 
 test('every 100 levels of Mining, Woodcutting and Hunter make the whole seam, tree and flock more likely', () => {

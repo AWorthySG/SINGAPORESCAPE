@@ -55,7 +55,7 @@ test('a Wind hit spirals out as a gust, a single arm on low graphics', () => {
   const fx = new CombatFx();
   spawnElement(fx, 'wind', 50, 50);
   const gusts = fx.slots.slice(0, fx.live).filter((s) => s.k === FX_KIND.GUST);
-  assert.equal(gusts.length, 3);
+  assert.equal(gusts.length, 2, 'three arms thinned to 60% by #1195');
   assert.ok(!fx.slots.slice(0, fx.live).some((s) => s.k === FX_KIND.SWIRL), 'not the old round swirls');
   // Drawn on their own (the leaf and dust motes beside them are little dots).
   const arms = new CombatFx();
