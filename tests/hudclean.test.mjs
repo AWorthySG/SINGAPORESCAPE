@@ -148,37 +148,40 @@ test('the locked ability badge explains its level and returns to the normal cool
   let active = false;
   const g = {
     currentAbilities: () => [ability], abilityCd: { ultimate: 6 }, abilityUnlocked: () => unlocked,
-    canAffordAbility: () => true, abilityActive: () => active, tickAcc: 0,
+    canAffordAbility: () => true, abilityActive: () => active,
     abilityQueueCandidate: () => g.abilityCd.ultimate <= 2,
+    // #1205: each skill's SP and cooldown come from its timing, and the
+    // button's label names the cost.
+    abilityTiming: () => ({ sp: 0, cdMs: ability.cd * 600 }), skillPoints: 100, abilityCostText: () => 'free',
   };
   const ui = Object.assign(Object.create(UI.prototype), { game: g, el: {}, _abilitySig: ability.id, _abilityBtns: { ultimate: button } });
   UI.prototype.renderAbilities.call(ui);
   assert.equal(cooldown.textContent, 'Lv 45');
   assert.equal(meter.style.transform, 'scaleY(0)');
   assert.equal(state.hidden, true);
-  assert.equal(attributes.get('aria-label'), 'Ultimate (B), unlocks at combat level 45');
+  assert.equal(attributes.get('aria-label'), 'Ultimate (B), free, unlocks at combat level 45');
   unlocked = true;
   UI.prototype.renderAbilities.call(ui);
   assert.equal(cooldown.textContent, '3.6s');
   assert.equal(meter.style.transform, 'scaleY(0.75)');
-  assert.equal(attributes.get('aria-label'), 'Ultimate (B)');
+  assert.equal(attributes.get('aria-label'), 'Ultimate (B), free');
 
+  // The frame clock already counts the part-tick since the last update.
   g.abilityCd.ultimate = 2;
-  g.tickAcc = 500;
   UI.prototype.renderAbilities.call(ui);
-  assert.equal(cooldown.textContent, '0.7s');
+  assert.equal(cooldown.textContent, '1.2s');
   assert.equal(state.textContent, 'Queue');
   assert.equal(classes.get('queueable'), true);
-  assert.equal(attributes.get('aria-label'), 'Ultimate (B), press to queue');
-  assert.equal(attributes.get('aria-description'), 'Cooldown remaining 0.7s');
+  assert.equal(attributes.get('aria-label'), 'Ultimate (B), free, press to queue');
+  assert.equal(attributes.get('aria-description'), 'Cooldown remaining 1.2s');
   g.queuedAbility = { id: ability.id };
   UI.prototype.renderAbilities.call(ui);
   assert.equal(state.textContent, 'Queued');
-  assert.equal(attributes.get('aria-label'), 'Ultimate (B), queued, press again to cancel');
+  assert.equal(attributes.get('aria-label'), 'Ultimate (B), free, queued, press again to cancel');
   assert.equal(classes.get('queueable'), false);
   assert.equal(classes.get('queued'), true);
   assert.equal(progress.hidden, false);
-  assert.equal(progress.style.animationDuration, '700ms');
+  assert.equal(progress.style.animationDuration, '1200ms');
 
   g.queuedAbility = null;
   g.armedAbility = ability.id;

@@ -536,6 +536,7 @@ test('sub-tabs switch views inside a tab, and each tab remembers the one it last
     querySelectorAll: (s) => (s.includes('tab-btn') ? tabs : s.includes('panel-view') ? views : []),
     getElementById: (id) => ({ sidepanel: panel, 'panel-subtabs': row }[id] || null),
     createElement: () => ({ setAttribute() {}, addEventListener() {} }),
+    querySelector: () => null,   // the quest list's controls (#1196) are not drawn here
   };
   globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
   const shown = () => views.filter((v) => !v.classList.contains('hidden')).map((v) => v.dataset.view);
