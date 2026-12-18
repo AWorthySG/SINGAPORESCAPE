@@ -24,7 +24,7 @@ function practice({ cls, rival, format = '1v1', map = 'battleground', difficulty
   const users = classes.map((_, i) => i === 0 ? 'You' : format === '2v2' && i === 2 ? 'Ally (computer)'
     : size > 2 ? 'Computer ' + (format === '2v2' ? (i + 1) / 2 : i) : 'Computer');
   const controls = idle();
-  const pilot = createAutoPilot({ seat: 0, seed: state.start % 2 ** 31, on: auto });
+  const pilot = createAutoPilot({ seat: 0, seed: state.start % 2 ** 31, on: auto, cls });
   controls.auto = pilot.on;
   let stopped = false, timer;
   function stop() {
@@ -179,7 +179,7 @@ export function connectLive(options) {
         if (!fighting) {
           fighting = true;
           seat = message.seat;
-          pilot = createAutoPilot({ seat, seed: Math.floor(Math.random() * 2 ** 31), on: autoWanted });
+          pilot = createAutoPilot({ seat, seed: Math.floor(Math.random() * 2 ** 31), on: autoWanted, cls });
           onMatch(normaliseLiveMatch(message, route));
         } else transmit(controls);
       } else if (message.type === 'frame' && fighting) {

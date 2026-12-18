@@ -7,6 +7,8 @@ import { skillIconSVG } from '../render/icons.js';
 import { connectLive } from './liveConnection.js';
 import { LIVE_MODES } from '../arena/liveCombat.js';
 import { BOT_DIFFICULTIES } from '../arena/livePractice.js';
+import { AUTO_SKILL_SLOTS, autoSkipFor, setAutoSkip } from '../arena/liveAuto.js';
+import { duelSkill } from './duelSkills.js';
 import { readRankedChoice } from '../arena/liveRanked.js';
 import { liveGuide, liveStatsText, manualControls, mountLiveBoard } from './liveBoard.js';
 
@@ -44,6 +46,7 @@ function classPicker(picks, side) {
     card.querySelector('strong').textContent = kit.role + ' · ' + kit.resource;
     card.querySelector('.live-stats').textContent = liveStatsText(cls);
     liveGuide(guide, cls);
+    if (!rival) picks.onClass?.(cls);
   }
   select.addEventListener('change', preview);
   preview();
@@ -113,6 +116,35 @@ function autoSwitch(picks) {
   row.append(box, el('span', 'live-switch-track'), el('span', 'live-switch-text', 'Start with Auto on'));
   row.title = 'The computer fights for you until you press a skill or move. Switch it off any time on the match board.';
   return row;
+}
+
+// Which skills Auto may press for the class you fight as (kept on this
+// device, per class, by liveAuto.js). The basic attack (Z) always stays on.
+function autoSkills(picks) {
+  const box = el('details', 'live-auto-skills');
+  box.innerHTML = '<summary>Skills Auto may use</summary><div class="live-auto-list"></div>';
+  const list = box.querySelector('div');
+  const summary = box.querySelector('summary');
+  function draw() {
+    const cls = picks.cls, kit = PROFILES[cls], skip = autoSkipFor(cls);
+    const keys = AUTO_SKILL_SLOTS.filter(key => kit[key] && !kit[key].passive);
+    summary.textContent = 'Skills Auto may use' + (skip.size ? ' · ' + keys.filter(k => !skip.has(k)).length + ' of ' + keys.length : '');
+    list.replaceChildren(...keys.map(key => {
+      const row = el('label', 'live-switch live-auto-skill');
+      const input = el('input');
+      input.type = 'checkbox';
+      input.setAttribute('role', 'switch');
+      input.checked = !skip.has(key);
+      input.addEventListener('change', () => { setAutoSkip(cls, key, !input.checked); draw(); });
+      const name = key === 'G' ? 'Guard / Dodge' : duelSkill(cls, key)?.name || key;
+      row.append(input, el('span', 'live-switch-track'), el('span', 'live-switch-text', key + ' · ' + name));
+      return row;
+    }));
+  }
+  picks.onClass = draw;
+  draw();
+  box.title = 'Switch a skill off to press it yourself. Auto still attacks with Z.';
+  return box;
 }
 
 // Keep only the public room code, scoped to the current account and browser tab.
@@ -327,7 +359,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
   settings.append(modeCards(picks));
   const options = el('div', 'live-options');
   if (practice) options.append(pills(picks, 'difficulty', 'Computer', BOT_DIFFICULTIES.map(d => [d, d[0].toUpperCase() + d.slice(1)])));
-  options.append(autoSwitch(picks));
+  options.append(autoSwitch(picks), autoSkills(picks));
   settings.append(options);
   panel.append(header, settings, el('p', 'arena-note', 'Aim every shot. Each click, tap or key press makes one attack. Skills lock their direction when the cast starts. '
     + 'Take cover behind HDB blocks and viaduct pillars, hold the hawker centre for points, and grab chicken rice, umbrellas and teh tarik. '

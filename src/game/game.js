@@ -2,6 +2,8 @@ import { awardFieldFind } from './fieldwork.js';
 import { abilityTiming, skillHaste, skillCost, MAX_SP, SP_REGEN } from './skillTiming.js';
 import { steeringRam } from './vehicleRide.js';
 import { advanceAwakening, awakeningCue, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
+import { autoComboPlan } from './autoCombo.js';
+import { autoSkillAllowed } from './autoSkillPrefs.js';
 import { signatureDefence, signatureHit } from './awakeningSignatures.js';
 import { installFoodCounters } from './foodCounters.js';
 import { installAdditionalReclaimSites, installEstateReclaimSites, installReclaimSites } from './freeganism.js';
@@ -7668,7 +7670,7 @@ export class Game extends GameFields {
       const idx = this.inventory.slots.findIndex((sl) => sl && getItem(sl.id).heal && getItem(sl.id).heal <= miss);
       if (idx !== -1) { this.eatItem(idx); return; }
       if (this._autoAbility((ab) => ab.kind === 'heal')) return;
-      if (this.currentAbilities().some((ab) => ab.kind === 'heal' && this.abilityUnlocked(ab))) return;   // wait for it
+      if (this.currentAbilities().some((ab) => ab.kind === 'heal' && this.abilityUnlocked(ab) && autoSkillAllowed(this, ab))) return;   // wait for it
     }
     this._engageAutoPick();
   }
@@ -8301,7 +8303,7 @@ export class Game extends GameFields {
     const abilities = this.currentAbilities();
     const playstyle = classPlaystyle(this);
     const available = (key) => abilities.find((ab) => ab.kind !== 'passive' && ab.key === key && (this.abilityCd[ab.id] || 0) <= 0
-      && this.abilityUnlocked(ab) && this.canAffordAbility(ab));
+      && this.abilityUnlocked(ab) && this.canAffordAbility(ab) && autoSkillAllowed(this, ab));
     const ready = (key) => {
       const ab = available(key);
       return ab && playstyle?.autoAllow?.(this, tgt, ab) !== false ? ab : null;
@@ -8315,14 +8317,19 @@ export class Game extends GameFields {
     const incoming = () => threatened ??= this.nearbyNpcs()
       .some((n) => n.alive && !n.ally && n.target === p && (n.windup > 0 || n.def.maxHit > 0));
     let strikeUsed = !!(this.armedAbility || this._strikeAb);
-    const use = (ab, emergency = false) => {
+    const use = (ab, emergency = false, combo = false) => {
       // A later buff in the same rotation must not cancel a wind-up.
       if (this.casting) return;
-      if (ab.kind === 'guard' && this.braceTicks > 0) return;
+      // (A guard that opens the specialisation combo is worth it under a brace.)
+      if (ab.kind === 'guard' && this.braceTicks > 0 && !combo) return;
       if (usesStrike(ab) && (strikeUsed || (!canStrike && !emergency))) return;
       this.activateAbility(ab.id);
       if (usesStrike(ab)) strikeUsed = true;
     };
+    // The chosen specialisation's combo and amplification come before other
+    // skills, which may only spend SP the combo can spare (autoCombo.js).
+    let plan = autoComboPlan(this, available);
+    const spare = (ab) => !plan || plan.spare(ab);
 
     if (p.hp < maxHp * 0.35) {
       const v = ready('V');
@@ -8333,7 +8340,7 @@ export class Game extends GameFields {
     const hold = canStrike && awakeningCue(this, path)?.stage === 'start' && ready(path.opener) ? path.closer : null;
     if (canStrike && this.jobClass === 'ninja' && hold !== 'X' && !this.shadowCloneActive()) {
       const clone = ready('X');
-      if (clone?.buff?.mirror) use(clone);
+      if (clone?.buff?.mirror && spare(clone)) use(clone);
     }
     // Keep low-life recovery and guards against incoming blows available. A
     // healthy fighter keeps a stronger non-stacking threshold buff in place.
@@ -8349,7 +8356,12 @@ export class Game extends GameFields {
       const emergency = hurt && (ab.healFrac || ab.buff?.lifesteal || ab.buff?.reduce || ab.buff?.dodge);
       const prepareGuard = ab.kind === 'guard' && !ab.strike
         && (hurt || incoming() || playstyle?.autoUseGuard?.(this, tgt, ab));
-      if (emergency || prepareGuard) use(ab, emergency);
+      if (emergency || (prepareGuard && spare(ab))) use(ab, emergency);
+    }
+    if (plan?.press && !this.casting) {
+      use(plan.press, false, true);
+      if (!tgt.alive || !p.alive) return;
+      plan = autoComboPlan(this, available);
     }
     // Leave one normal swing free to cash in all three bus stops.
     if (!canStrike || playstyle?.normalBonus?.(this, tgt) > 0) return;
@@ -8374,7 +8386,7 @@ export class Game extends GameFields {
         if (!tgt.alive || !p.alive) break;
         continue;
       }
-      if (dangerGuard(ab)) continue;
+      if (dangerGuard(ab) || !spare(ab)) continue;
       // A buff skill (any buff, attack or defence): up again as soon as it's
       // ready and the last one has run out (the owner's ask).
       if (ab.kind === 'buff') {
@@ -8397,7 +8409,7 @@ export class Game extends GameFields {
     if (queued && !ABILITY_BY_ID[queued.id]?.alternate) return false;
     // A queued alternate can be waiting for a foe while Auto Battle rests.
     // Healing without a strike leaves the player's queued attack intact.
-    const ready = this.currentAbilities().filter((ab) => ab.kind !== 'passive' && filter(ab) && (!queued || (ab.kind === 'heal' && !ab.strike))
+    const ready = this.currentAbilities().filter((ab) => ab.kind !== 'passive' && filter(ab) && autoSkillAllowed(this, ab) && (!queued || (ab.kind === 'heal' && !ab.strike))
       && (ab.kind !== 'guard' || this.braceTicks <= 0)
       && (!ab.strike || (!this._strikeAb && !this.armedAbility)) && this.abilityUnlocked(ab)
       && (this.abilityCd[ab.id] || 0) <= 0 && this.canAffordAbility(ab));

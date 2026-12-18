@@ -242,3 +242,26 @@
     #game-root #auto-seg #play-hud:not(.ph-badge-on) .ph-focus.tired .ph-label { color: #ffd686; }
   }
 }
+
+/* The Auto badge (src/ui/autoSkillsui.js): a small mint "A" in the bottom-left
+   corner while Auto Battle may use the skill; grey and struck through when it
+   leaves the skill to you. Hold or right-click the button to flip it. */
+#game-root #ability-buttons .ability-btn .ab-auto {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  min-width: 14px;
+  padding: 1px 3px;
+  border-radius: 0 7px 0 0;
+  background: var(--wk-mint);
+  color: var(--cf-ink);
+  font: 900 var(--fs-badge, 11px) / 1.1 var(--font);
+  text-align: center;
+  pointer-events: none;
+}
+#game-root #ability-buttons .ability-btn.auto-off .ab-auto {
+  background: #cdd6d2;
+  color: #56656b;
+  text-decoration: line-through 2px;
+}

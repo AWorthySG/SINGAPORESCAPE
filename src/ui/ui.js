@@ -128,6 +128,7 @@ import { openPestOfficer, contractTrackerRows, stewardLineHTML, cullingInvOption
 import { eventTrackerRows, drawEventMarker, renderEventHud, runWorldEventNotice, eventDestination } from './worldeventsui.js';
 import { openTrails, pendingTrails, trailNotice } from './hiddenTrails.js';
 import { WindowMemory, initWindowEase, toggleTapClose, focusSoon } from './windowease.js';   // windows remember where you were; tap outside to close
+import { autoSkillTip, bindAutoSkillToggle, mountAutoSkills, paintAutoSkillBadges } from './autoSkillsui.js';
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
 import { rankBadgeHTML } from '../render/rankart.js';   // a ranked monster's badge (Young to Divine)
 import { abilitiesFor, ACTIVE_STRIKE_NOTE, AWORTHY_RESOLVE, CLASS_TECHNIQUES, vehiclePassive } from '../data/abilities.js';
@@ -875,15 +876,18 @@ export class UI {
         `<span class="ab-cost">${this.game.abilityCoinCost(ab) ? inlineIcon(itemIconSVG('coins', 12)) : ''}<b>${this.game.abilityTiming(ab).sp} SP</b></span>` +
         (ab.professionSpend && (ab.key === 'X' || ab.alternate) ? '<span class="ab-profession" aria-hidden="true"></span>' : '') +
         `<span class="ab-meter" aria-hidden="true"></span><span class="ab-cd" aria-hidden="true"></span><span class="ab-state" aria-hidden="true" hidden></span>` +
-        `<span class="ab-queue-progress" aria-hidden="true" hidden></span>`;
+        `<span class="ab-queue-progress" aria-hidden="true" hidden></span>` +
+        (ab.setSkill ? '' : '<span class="ab-auto" aria-hidden="true">A</span>');
       showShortcutHint(btn, this.game, ab.key);
       this._bindSkillAim(btn, ab);
+      bindAutoSkillToggle(this, btn, ab);
       wrap.appendChild(btn);
       this._abilityBtns[ab.id] = btn;
       this._abilityByKey.set(ab.key.toUpperCase(), btn);
     }
     wrap.classList.toggle('has-set-skill', set.some((ab) => ab.setSkill));
     wrap.classList.toggle('has-technique', set.some((ab) => ab.alternate));
+    paintAutoSkillBadges(this);
   }
 
   /** A tap uses the skill on your selected, current or nearest foe.
@@ -905,6 +909,7 @@ export class UI {
     const end = () => { start = null; g.aim = null; btn.classList.remove('aiming'); cancelEl?.classList.add('hidden'); cancelEl?.classList.remove('hot'); hudFlag('aim-on', false); };
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      if (e.button > 0) return;   // a right-click is the Auto switch (autoSkillsui.js)
       const picked = ab.kind === 'attack' && g.worldSelection?.kind === 'npc' ? g.worldSelection.ref : null;
       start = { x: e.clientX, y: e.clientY, aiming: false, picked };
       try { btn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
@@ -931,6 +936,7 @@ export class UI {
     });
     btn.addEventListener('pointerup', (e) => {
       if (!start) return;
+      if (btn._autoHeld) { end(); return; }   // a long-press flipped its Auto switch
       const dx = e.clientX - start.x, dy = e.clientY - start.y, d = Math.hypot(dx, dy);
       if (!start.aiming) g.useSkillAt(ab.id, null, start.picked);
       else if (d >= AIM_PX && !overCancel(e) && ab.groundAim) g.aimSkillAt(ab.id, g.aimSpot({ x: dx / d, y: dy / d }, (d - AIM_PX) / AIM_FAR_PX));
@@ -1068,13 +1074,14 @@ export class UI {
       row('Boss attacks', cfg.dodge !== false ? 'step out of the red ground markers for you' : 'stand your ground: dodging is left to you', [[true, 'Auto dodge'], [false, 'Off']], cfg.dodge !== false, (v) => { cfg.dodge = v; });
       row('Skills', 'use skills, set up class combos and renew buffs', [[true, 'Use them'], [false, 'Leave them to me']], cfg.abilities, (v) => { cfg.abilities = v; });
       body.appendChild(list);
+      mountAutoSkills(this, body, () => render(body));
       // Auto gather: the kinds ticked in the skill guides, and a way to untick them all.
       if (g.gatherPicks.size) {
         body.insertAdjacentHTML('beforeend', `<div class="skill-group">Auto gather</div>${gatherPicksHTML(g)}`);
         body.querySelector('[data-untick]')?.addEventListener('click', () => { g.clearGatherPicks(); render(body); });
       }
       const hint = document.createElement('div'); hint.className = 'modal-hint';
-      hint.textContent = 'Auto Battle braces against heavy blows, picks your strongest spell and can dodge boss attack markers. Each dodge trains Agility. Moving manually turns Auto Battle off. Press T to start it again.';
+      hint.textContent = 'Auto Battle braces against heavy blows, picks your strongest spell, puts your specialisation combo and its amplification first, and can dodge boss attack markers. Hold or right-click a skill button to switch Auto use for it. Each dodge trains Agility. Moving manually turns Auto Battle off. Press T to start it again.';
       body.appendChild(hint);
     };
     this.openModal('Auto Battle', render);
@@ -5547,7 +5554,7 @@ export class UI {
       : g.lifeCostBlocked(ab) ? 'Life too low to use' : !g.canAffordAbility(ab) ? 'Not enough coins' : 'Ready';
     return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br><b>${escapeHtml(g.abilityCostText(ab))} · ${timingSummary(timing)}</b>`
       + `<br>SP ${skillPointLabel(g)} · Skill Haste ${hasteLabel(g)}${details}${timing.castMs ? '<br>Stand still to cast. Spend SP on release.' : ''}<br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}`
-      + `<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${awakeningTip(g, ab)}`;
+      + `<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${awakeningTip(g, ab)}${autoSkillTip(g, ab)}`;
   }
 
   // ---------------- First-time tips ----------------

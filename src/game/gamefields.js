@@ -95,6 +95,6 @@ export class GameFields {
     this._unlockSeed = undefined; this._warmMsg = undefined; this.warmth = undefined;
     this.warmthFire = undefined; this._wasNight = undefined; this._wbTowns = undefined;
     this._worldBoss = undefined; this._worthCache = undefined; this.xpDisplay = undefined;
-    this._zoneLeft = undefined;
+    this._zoneLeft = undefined; this.autoSkillOff = undefined;
   }
 }
