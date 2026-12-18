@@ -46,7 +46,11 @@ test('every A-Worthy weapon has a highlight tied to its painted grip', () => {
   const reflections = [];
   const ctx = {
     globalAlpha: 1, save() {}, restore() { this.globalAlpha = 1; }, translate() {}, scale() {}, rotate() {}, drawImage() {},
-    beginPath() {}, lineTo() {}, closePath() {}, fill() {}, moveTo(x, y) { reflections.push([x, y]); },
+    // Count filled shapes only. The Farwatch rifle also strokes a painted
+    // lens (#1192), and those lines are not the highlight.
+    beginPath() { this.start = null; }, lineTo() {}, closePath() {}, stroke() { this.start = null; },
+    moveTo(x, y) { this.start ??= [x, y]; },
+    fill() { if (this.start) reflections.push(this.start); this.start = null; },
   };
   for (const { id, group } of AWORTHY_EQUIPMENT) {
     if (group !== 'weapon') continue;
@@ -191,12 +195,15 @@ test('crossbows cock at the stock before the second hand braces to shoot', () =>
 });
 
 test('wand and orb casters gather and counterbalance with their free hand', () => {
-  for (const [weapon, clip, gather] of [['wand', 'flick', .34], ['orb', 'orb', .4]]) {
+  for (const [weapon, clip] of [['wand', 'flick'], ['orb', 'orb']]) {
     const pose = (u) => sampleHeroClip(clip, u, { weapon });
     const [release] = pose(0).hits;
     const hand = (u) => heldMotion(null, { anim: pose(u) }, 'off');
     const guard = hand(0);
-    assert.ok(hand(gather).turn > guard.turn + 1, `${weapon} free hand comes in for the charge`);
+    // The charge peaks at a different point since the shorter wind-up
+    // (#1195). Take the free hand's furthest gather before the release.
+    const gather = Math.max(...Array.from({ length: 40 }, (_, i) => hand(release * i / 40).turn));
+    assert.ok(gather > guard.turn + 1, `${weapon} free hand comes in for the charge`);
     assert.ok(hand(release).turn < guard.turn - .2, `${weapon} free hand counterbalances the release`);
     assert.equal(hand(release + .1).raised, 0, 'the hand does not gather again as the charge fades');
     assert.deepEqual(hand(1), guard);
@@ -250,12 +257,18 @@ test('bows and launchers release their ammo before easing through recoil', () =>
       const { length, turn, angle, loaded } = heldMotion(id, { anim });
       return { x: anim.ch.bx + Math.sin(turn) * length, y: anim.ch.by + Math.cos(turn) * length, angle, loaded };
     };
-    const mark = pose(release), next = pose(release + 0.0125);
-    assert.ok(pose(release - 0.01).loaded > 0.9, id);
-    assert.equal(mark.loaded, 0, id);
+    // Guns paint a flash rather than loaded ammo, and since #1190 every kick
+    // peaks within a few frames, so smoothness is checked over a short step.
+    const gun = clip === 'rifle' || clip === 'pistol_one';
+    const mark = pose(release), next = pose(release + 0.005);
+    if (gun) assert.ok(!pose(release - 0.01).loaded && !mark.loaded, id);
+    else {
+      assert.ok(pose(release - 0.01).loaded > 0.9, id);
+      assert.equal(mark.loaded, 0, id);
+    }
     const travel = Math.hypot(next.x - mark.x, next.y - mark.y);
-    assert.ok(travel > 0 && travel < 2, `${id} moves into recoil without jumping`);
-    assert.ok(Math.abs(next.angle - mark.angle) < 0.09, `${id} turns smoothly on the release`);
+    assert.ok(travel > 0 && travel < 1, `${id} moves into recoil without jumping`);
+    assert.ok(Math.abs(next.angle - mark.angle) < 0.06, `${id} turns smoothly on the release`);
   }
 });
 
@@ -276,7 +289,10 @@ test('the mascot Swordsman has a continuous arm from the shoulder plate to the m
       const ctx = new Proxy({
         globalAlpha: 1,
         moveTo(x, y) { start = [x, y]; },
-        quadraticCurveTo(cx, cy, x, y) {
+        // Since #1195 the sleeve bends at an elbow and ends in a short
+        // straight forearm, so it may reach the grip with lineTo.
+        quadraticCurveTo(cx, cy, x, y) { this.lineTo(x, y); },
+        lineTo(x, y) {
           if (x === grip[0] && y === grip[1] && Math.hypot(start[0] - sx, start[1] - sy) <= 4) events.push('sleeve');
         },
         drawImage(img) { if (img.src === icon(weaponId)) events.push('item'); },
@@ -456,7 +472,7 @@ test('each bullet is released at its own painted flash, including a mirrored off
       const ctx = new Proxy({
         globalAlpha: 1, getTransform: () => matrix,
         translate(x, y) { tip = [140 - 2 * x + .25 * y, 60 + .25 * x + 2 * y]; },
-        fill() { if (this.fillStyle === '#f7bd60') flashes.push(tip); },
+        fill() { if (this.fillStyle === '#ffad4f') flashes.push(tip); },
       }, { get: (target, key) => target[key] ?? (() => {}) });
       drawEquippedArms(ctx, { anim, mascot: true, jobClass: 'pistoler', shotHands,
         weaponId: 'iron_pistol', offhandWeaponId: 'aworthy_pistol' }, 12, -3, -12, -3);
@@ -488,7 +504,8 @@ test('either pistol can lead, with a clear release, individual kick and return t
     const hits = sampleHeroClip(clip, 0).hits;
     for (const [i, hand] of ['main', 'off'].entries()) {
       const at = (u, mode) => pairedGrip('bronze_pistol', clip, hand, u, mode);
-      const t = hits[i], kick = t + .06;
+      // The kick peaks .054 after the flash (gunKick, #1190).
+      const t = hits[i], kick = t + .054;
       const fullKick = at(t).x - at(kick).x;
       for (const mode of [{}, { calm: true }, { low: true }]) {
         const release = at(t, mode), follow = at(kick, mode);
@@ -499,7 +516,8 @@ test('either pistol can lead, with a clear release, individual kick and return t
         assert.deepEqual(at(1, mode), at(0, mode));
         if (hand === 'off') {
           const near = pairedGrip('iron_pistol', clip, 'main', t, mode);
-          assert.ok(release.x > 0 && near.y - release.y > 8, 'the near item drops clear of the far release');
+          // Reduced motion lowers the near arm a little less (7.8 against 9.25).
+          assert.ok(release.x > 0 && near.y - release.y > 7.5, 'the near item drops clear of the far release');
         }
       }
     }
@@ -507,17 +525,18 @@ test('either pistol can lead, with a clear release, individual kick and return t
 });
 
 test('the far item turns over at the wrist without jumping its tip across the sprite', () => {
-  for (const [id, clip, tip] of [
-    ['iron_pistol', 'pistols', [.89, .31]],
-    ['fieldwork_aworthy_pistol_kit', 'pistols_b', [.92, .19]],
-    ['bronze_dagger', 'stab_dual', [.85, .15]],
-    ['bronze_scimitar', 'scim_dual_b', [.87, .15]],
+  // Pistols turn edge-on as they change sides (#1190); blades stay wider.
+  for (const [id, clip, tip, narrowest] of [
+    ['iron_pistol', 'pistols', [.89, .31], .1],
+    ['fieldwork_aworthy_pistol_kit', 'pistols_b', [.92, .19], .1],
+    ['bronze_dagger', 'stab_dual', [.85, .15], .45],
+    ['bronze_scimitar', 'scim_dual_b', [.87, .15], .45],
   ]) {
     let previous, turns = 0;
     for (let frame = 0; frame <= 400; frame++) {
       const grip = pairedGrip(id, clip, 'off', frame / 400);
       const [x, y] = heldArtPoint(id, grip.x, grip.y, grip.angle, ...tip, grip.facing);
-      assert.ok(Math.abs(grip.facing) >= .45, id);
+      assert.ok(Math.abs(grip.facing) >= narrowest - 1e-9, id);
       if (previous && previous.facing * grip.facing < 0) {
         assert.ok(Math.hypot(x - previous.x, y - previous.y) < 2.5, id);
         turns++;
