@@ -5088,7 +5088,8 @@ export class UI {
     if (!s) return;
     const g = this.game, set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
     const free = g.unspentPoints(), sum = attrSummary(g.attrs), main = attrForMode(mode);
-    set(s.free, free ? `${formatNumber(free)} point${free === 1 ? '' : 's'} available` : `${formatNumber(g.statPoints())} / ${formatNumber(MAX_STAT_POINTS)} points earned`);
+    const next = g.nextStatPointLevel?.();   // so the wait for the next point is never a mystery
+    set(s.free, free ? `${formatNumber(free)} point${free === 1 ? '' : 's'} available` : `${formatNumber(g.statPoints())} / ${formatNumber(MAX_STAT_POINTS)} points earned${next ? ` · next at level ${formatNumber(next)}` : ''}`);
     s.free.classList.toggle('has', free > 0);
     s.meter.style.setProperty('--fill', String(Math.min(1, g.statPoints() / MAX_STAT_POINTS)));
     // The overview's Attributes row counts the points waiting to be spent.

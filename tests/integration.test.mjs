@@ -3050,17 +3050,17 @@ test('Every monster drops four times the coins its table says', async () => {
 test('Stats: Strength, Intelligence and Dexterity points from your fighting level, each boosting its style, saved', async () => {
   const A = await import('../src/game/attributes.js');
   const { xpForLevel, skillXpForLevel } = await import('../src/data/xp.js');
-  assert.equal(A.statPointsAt(100), 10); assert.equal(A.statPointsAt(10000), 100); assert.equal(A.statPointsAt(99999), 100, 'capped');
+  assert.equal(A.statPointsAt(100), 25); assert.equal(A.statPointsAt(10000), 100); assert.equal(A.statPointsAt(99999), 100, 'capped');
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('swordsman');
   g.ui = new Proxy({}, { get: () => () => {} });
-  g.skills.xp.attack = skillXpForLevel(g.skills, 'attack', 400);
+  g.skills.xp.attack = skillXpForLevel(g.skills, 'attack', 64);
   assert.equal(g.statPoints(), 20);
   const { NPC } = await import('../src/game/npc.js');
   const t = new NPC('goblin', g.player.x + 1, g.player.y, 0, {});
   const d0 = g._offensiveMods(t, 'melee').dmgM, hp0 = g.maxHp(), iv0 = g.attackInterval();
   assert.ok(g.addStat('str', 10) && g.attrs.str === 10);
-  assert.ok(Math.abs(g._offensiveMods(t, 'melee').dmgM / d0 - 1.05) < 1e-9, 'Strength: +5% melee damage');
+  assert.ok(Math.abs(g._offensiveMods(t, 'melee').dmgM / d0 - 1.06) < 1e-9, 'Strength: +6% melee damage');
   assert.ok(g.maxHp() > hp0, 'and more life');
   g.addStat('dex', 10);
   assert.ok(g.attackInterval() < iv0, 'Dexterity: faster attacks');
@@ -3073,6 +3073,27 @@ test('Stats: Strength, Intelligence and Dexterity points from your fighting leve
   g.inventory.add('coins', 1e6);
   assert.ok(g.resetStats());
   assert.equal(g.spentPoints(), 0); assert.equal(g.unspentPoints(), 20, 'every point back to spend');
+});
+
+test('Stats: points arrive at a steady pace, never fewer than the old square-root schedule', async () => {
+  const A = await import('../src/game/attributes.js');
+  // Saves spent points against the old floor(sqrt(level)) schedule, so the new
+  // one must never give fewer at any level, or a player could be overdrawn.
+  let prev = 0, last = 0, lateGap = 0;
+  for (let L = 0; L <= 10000; L++) {
+    const p = A.statPointsAt(L);
+    assert.ok(p >= Math.floor(Math.sqrt(L)), `level ${L}: ${p} is at least the old ${Math.floor(Math.sqrt(L))}`);
+    assert.ok(p >= prev && p <= A.MAX_STAT_POINTS, `level ${L}: rises and stays capped`);
+    if (p > prev) { if (L > 1000) lateGap = Math.max(lateGap, L - last); last = L; }
+    prev = p;
+  }
+  assert.ok(lateGap <= 200, `no long droughts after level 1,000 (longest gap ${lateGap})`);
+  assert.ok(Math.abs(A.statPointsAt(100) - 25) <= 2, 'about 25 by level 100');
+  assert.ok(Math.abs(A.statPointsAt(1000) - 55) <= 3, 'about 55 by level 1,000');
+  assert.equal(A.statPointsAt(10000), 100); assert.equal(A.statPointsAt(9999), 99);
+  assert.equal(A.nextStatPointLevel(1000), 1200);
+  assert.equal(A.statPointsAt(A.nextStatPointLevel(100)), A.statPointsAt(100) + 1);
+  assert.equal(A.nextStatPointLevel(10000), null, 'no more once capped');
 });
 
 test('Stats: +10 spends ten at once (capped by free points), Spend all fills the style stat, held buttons speed up', async () => {
@@ -3088,7 +3109,7 @@ test('Stats: +10 spends ten at once (capped by free points), Spend all fills the
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('swordsman');
   g.ui = new Proxy({}, { get: () => () => {} });
-  g.skills.xp.attack = skillXpForLevel(g.skills, 'attack', 400);                  // 20 points
+  g.skills.xp.attack = skillXpForLevel(g.skills, 'attack', 64);                   // 20 points
   let stats = 0; g.bus.on('stats', () => stats++);
   assert.ok(g.addStat('dex', 10)); assert.equal(g.attrs.dex, 10);
   assert.equal(stats, 1, 'one spend, one stats event');

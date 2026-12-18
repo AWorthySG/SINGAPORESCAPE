@@ -52,7 +52,7 @@ import { applyBestGear, wornSnapshot, wornChanges } from './bestpick.js';
 import { baseGearGame } from './gearscore.js';
 import { RARITY, dropRarity, lootDelay, rollQuality, QUALITY, NORMAL_GEAR_SKIP, qualityName } from './loot.js';
 import { dayKey, prevDayKey, makeBounties, streakMult } from './bounty.js';
-import { ATTRS, ATTR_NAMES, statPointsAt, attrForMode, DMG_PER_POINT, LIFE_PER_STR, CRIT_PER_INT, SPEED_PER_DEX, RESET_COST_PER_POINT } from './attributes.js';
+import { ATTRS, ATTR_NAMES, statPointsAt, nextStatPointLevel, attrForMode, DMG_PER_POINT, LIFE_PER_STR, CRIT_PER_INT, SPEED_PER_DEX, RESET_COST_PER_POINT } from './attributes.js';
 import { MASTERY_RANKS, BANNER_RANK, BATTLE_CAP, TOP_XP, MAX_ENCHANTS, killMastery, isWorldBoss, masteryType, masteryTypeName, enchantCost, rollEnchantOffers, enchantLabel, STONE as UP_STONE, WARD as UP_WARD } from './mastery.js';
 import { MAX_REFINE, SCROLL as REFINE_SCROLL, refineCost, rollRefine, refineTag, refineScrollDrop } from './refine.js';
 import { autoUpgradesPaused, runAutoUpgrades } from './autoupgrade.js';
@@ -1155,9 +1155,12 @@ export class Game extends GameFields {
 
   // ---- Attributes: Strength, Intelligence, Dexterity (see attributes.js) ----
   /** Stat points earned so far: from your best fighting skill. */
-  statPoints() {
+  statPoints() { return statPointsAt(this._statPointLevel()); }
+  /** The fighting level that brings the next stat point (null once capped). */
+  nextStatPointLevel() { return nextStatPointLevel(this._statPointLevel()); }
+  _statPointLevel() {
     const sk = this.skills;
-    return statPointsAt(Math.max(sk.attack, sk.ranged, sk.magic, sk.agilityForCombatRating()));
+    return Math.max(sk.attack, sk.ranged, sk.magic, sk.agilityForCombatRating());
   }
   spentPoints() { return ATTRS.reduce((t, k) => t + (this.attrs[k] || 0), 0); }
   unspentPoints() { return Math.max(0, this.statPoints() - this.spentPoints()); }

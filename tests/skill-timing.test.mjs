@@ -23,7 +23,7 @@ function fight() {
 }
 
 test('Intelligence and equipment haste shorten only variable cast and cooldown time', () => {
-  assert.equal(skillHaste({ attrs: { int: 20 }, equipment: { hasteMult: () => .8 } }), 22.5);
+  assert.equal(skillHaste({ attrs: { int: 20 }, equipment: { hasteMult: () => .8 } }), 24.5);
   const meteor = abilityTiming(ABILITY_BY_ID.wizard_meteor, 100);
   assert.equal(meteor.fixedCastMs, 300);
   assert.equal(meteor.castMs, 600);
