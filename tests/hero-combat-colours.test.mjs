@@ -32,14 +32,16 @@ function withArt(run) {
 test('weapon trails keep a bright core, use the class edge and respect low graphics', () => {
   const trail = { kind: 'line', x0: 19, x1: 46, y: -8 };
   const anim = { kind: 'combat', ch: { trail: 0.5, impact: 1 }, trail };
+  // Since #1195 the swoosh is a short motion taper; the contact spark keeps
+  // a pale core inside its ink edge and takes the class colour as its rim.
   const legacy = context();
   drawWeaponTrail(legacy, anim);
-  assert.ok(legacy.strokes.includes('rgba(255,255,255,1.000)'));
+  assert.ok(legacy.fills.includes('#fff0b4'));
   assert.ok(!hasTint(legacy, 'lancer'));
   const lancer = context();
   drawWeaponTrail(lancer, { ...anim, jobClass: 'lancer' });
   assert.ok(hasTint(lancer, 'lancer'));
-  assert.ok(lancer.strokes.includes('rgba(255,255,255,1.000)'));
+  assert.ok(lancer.fills.includes('#fff0b4'));
   const low = context();
   drawWeaponTrail(low, { ...anim, jobClass: 'lancer', low: true });
   assert.deepEqual(low.strokes, []);
@@ -56,7 +58,7 @@ test('painted strikes use a class tint while muzzle sparks keep their gold fill'
   assert.ok(muzzle.fills.includes('#ffd24a'));
 }));
 
-test('a class preview can show ranged and magic effects using only its clip clock', () => withArt(() => {
+test('a class preview draws ranged and magic casts from its clip clock alone, without a tinted glow', () => withArt(() => {
   const draw = (jobClass, weaponType, clip, u, effects = {}) => {
     const ctx = context();
     // Bow effects follow the bow in hand (#1004), so the archer holds a shortbow.
@@ -65,11 +67,15 @@ test('a class preview can show ranged and magic effects using only its clip cloc
     drawPlayer(ctx, 0, 0, { jobClass, anim, hasWeapon: true, weaponType });
     return ctx;
   };
-  assert.ok(hasTint(draw('archer', 'ranged', 'bow_quick', 0.3), 'archer'), 'draw-in');
-  assert.ok(hasTint(draw('archer', 'ranged', 'bow_quick', 0.5), 'archer'), 'release');
-  assert.ok(!hasTint(draw('archer', 'ranged', 'bow_quick', 0.3, { calm: true }), 'archer'));
-  assert.ok(!hasTint(draw('archer', 'ranged', 'bow_quick', 0.5, { low: true }), 'archer'));
-  const priest = draw('priest', 'magic', 'orb', 0.54);
-  assert.ok(hasTint(priest, 'priest'));
-  assert.ok(priest.stops.some((paint) => paint.startsWith('rgba(255,255,255,')), 'the cast keeps its light core');
+  // #1195 removed the tinted swoosh and glow from the hero's bow draw and
+  // orb cast; the class colour now shows in the world effects instead.
+  for (const [jobClass, weaponType, clip, u, effects] of [
+    ['archer', 'ranged', 'bow_quick', 0.3, {}], ['archer', 'ranged', 'bow_quick', 0.5, {}],
+    ['archer', 'ranged', 'bow_quick', 0.3, { calm: true }], ['archer', 'ranged', 'bow_quick', 0.5, { low: true }],
+    ['priest', 'magic', 'orb', 0.54, {}],
+  ]) {
+    const first = draw(jobClass, weaponType, clip, u, effects), again = draw(jobClass, weaponType, clip, u, effects);
+    assert.deepEqual(again.strokes, first.strokes, `${jobClass} at ${u} depends only on the clip clock`);
+    assert.ok(!hasTint(first, jobClass), `${jobClass} at ${u}`);
+  }
 }));
