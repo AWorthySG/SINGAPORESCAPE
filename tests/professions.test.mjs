@@ -31,6 +31,8 @@ const fresh = (id) => {
   game.chooseClass(id);
   return game;
 };
+// Ultimates and magic X skills take a short cast before release (#1205).
+const release = (game) => { if (game.casting) game._advanceSkillClocks(game.casting.remaining); };
 const dummy = (game, id = 'goblin', dx = 1, dy = 0) => {
   const foe = new NPC(id, game.player.x + dx, game.player.y + dy, 0, {});
   foe.hp = foe.maxHp = 1000000;
@@ -72,6 +74,7 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
       g.tickCount += 4;
       g._autoSkills(foe);
     }
+    release(g);
     assert.ok(g.abilityCd[ability('X').id] > 0, 'auto rotation used the threshold');
     assert.ok(professionPoints(g) < 3, 'using the threshold spent the saved resource');
     if (id === 'tailor') assert.ok(foe.sunder > 0.1, 'stitches enhanced the armour break');
@@ -88,6 +91,7 @@ test('Auto Battle uses a ready finisher with zero stacks and a damaging utility 
   g.adrenaline = 50;
   assert.equal(professionPoints(g, foe), 0);
   g._autoSkills(foe);
+  release(g);
   assert.ok(g.abilityCd.pop_quiz > 0);
   assert.ok(!g.abilityCd.study_break, 'the finisher goes first');
   const beforeHeal = foe.hp;
@@ -617,6 +621,7 @@ test('profession skills deal damage immediately and play the named follow-throug
     g.player.action = { type: 'attack', npc: enemy };
     const serial = g.player.attackSerial;
     g.activateAbility(ability);
+    release(g);
     assert.ok(g.abilityCd[ability] > 0 && enemy.hp < enemy.maxHp, ability);
     assert.deepEqual(g.effects.filter(e => e.type === 'projectile').map(e => e.kind), [shot], ability);
     assert.equal(g.player.attackSerial, serial + 1, ability);
@@ -634,6 +639,7 @@ test('at three Revision, Pop Quiz damages a second foe immediately and sends a p
     t.mock.method(game, '_spellSplash', () => 0);
     game.professionCombat = { points, until: game.tickCount + 4 };
     game.activateAbility('pop_quiz');
+    release(game);
     assert.ok(target.hp < target.maxHp);
     assert.equal(side.hp < side.maxHp, points >= 3);
     const papers = game.effects.filter(e => e.kind === 'quiz_paper');

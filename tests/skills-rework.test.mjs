@@ -15,6 +15,11 @@ import { skillXpForLevel } from '../src/data/xp.js';
 import { activeStrikeDamage, rollGuaranteed, rollHit, skillDamageBoost } from '../src/game/combat.js';
 import { setupClass, dummyDps, pickTargets } from '../tools/balance/classlab.mjs';
 import { fakeStorage } from '../tools/balance/common.mjs';
+import { TICK_MS } from '../src/config.js';
+
+// Skill cooldowns run on the frame clock and scale with Haste (#1205).
+const cdTicks = (g, id) => g.abilityTiming(ABILITY_BY_ID[id]).cdMs / TICK_MS;
+const tick = (g) => { g.tickCount++; g._tickCombatResources(); g._advanceSkillClocks(TICK_MS); };
 
 // Authored cooldowns before the two global reductions, including custom skills.
 const PREVIOUS_BY_KEY = { Z: 2, X: 15, C: 19, V: 60, B: 24 };
@@ -139,27 +144,28 @@ test('instant basic casts, finishers and shared healing use the shorter cooldown
   g.activateAbility('flick_cast');
   assert.ok(t.hp < t.maxHp, 'the basic hits immediately');
   assert.equal(g.armedAbility, null);
-  assert.equal(g.abilityCd.flick_cast, 1);
-  g._tickCombatResources();
-  assert.equal(g.abilityCd.flick_cast, 0);
+  assert.equal(g.abilityCd.flick_cast, cdTicks(g, 'flick_cast'));
+  tick(g);
+  assert.ok(!g.abilityCd.flick_cast);
 
   const hp = t.hp;
   g.activateAbility('reel_in');
   assert.ok(t.hp < hp, 'instant skill deals damage now');
-  assert.equal(g.abilityCd.reel_in, 9);
-  for (let i = 0; i < 8; i++) g._tickCombatResources();
-  assert.equal(g.abilityCd.reel_in, 1);
+  const reel = cdTicks(g, 'reel_in');
+  assert.equal(g.abilityCd.reel_in, reel);
+  for (let i = 0; i < Math.ceil(reel) - 1; i++) tick(g);
+  assert.ok(g.abilityCd.reel_in > 0 && g.abilityCd.reel_in <= 1);
   const remaining = t.hp;
   g.adrenaline = 100;
   g.activateAbility('reel_in');
   assert.equal(t.hp, remaining, 'cannot cast while the last tick remains');
-  g._tickCombatResources();
+  tick(g);
   g.activateAbility('reel_in');
   assert.ok(t.hp < remaining, 'can cast again after the last tick');
 
   g.player.hp = Math.floor(g.maxHp() / 2);
   g.activateAbility('second_wind');
-  assert.equal(g.abilityCd.second_wind, 36);
+  assert.equal(g.abilityCd.second_wind, cdTicks(g, 'second_wind'));
 });
 
 test('Auto Battle leaves a queued manual ability alone until it fires on the first ready tick', () => {
@@ -175,17 +181,15 @@ test('Auto Battle leaves a queued manual ability alone until it fires on the fir
   assert.equal(g.armedAbility, null);
 
   const hp = t.hp;
-  g.tickCount++;
-  g._tickCombatResources();
+  tick(g);
   assert.equal(t.hp, hp);
   assert.equal(g.armedAbility, null);
-  g.tickCount++;
-  g._tickCombatResources();
+  tick(g);
   assert.equal(g.queuedAbility, null);
   assert.ok(t.hp < hp);
   assert.equal(g.armedAbility, null);
   assert.equal(g._takeAbility(t), null, 'the next attack cannot repeat the cast');
-  assert.equal(g.abilityCd.flick_cast, 1);
+  assert.equal(g.abilityCd.flick_cast, cdTicks(g, 'flick_cast'));
 });
 
 test('a buffered guard starts at full duration and stops showing as active when it ends', () => {
@@ -194,8 +198,7 @@ test('a buffered guard starts at full duration and stops showing as active when 
   g.abilityCd.parry = 1;
   g.requestAbility(parry);
   assert.equal(g.abilityActive(parry.id), false);
-  g.tickCount++;
-  g._tickCombatResources();
+  tick(g);
   assert.equal(g.braceTicks, parry.guardTicks);
   assert.equal(g.abilityActive(parry.id), true);
   for (let i = 0; i < parry.guardTicks; i++) {
@@ -278,6 +281,12 @@ test('auto battle: guards still answer a telegraphed blow; a short defensive buf
   b.g.activateAbility('berserk_rage');
   b.t.target = b.g.player; b.t.windup = 2;
   b.g._autoSkills(b.t);
+  // Auto Battle may open with the cast of an ultimate (#1205), and no later
+  // skill interrupts a cast. Let it release, then take the next turn.
+  if (b.g.casting) {
+    b.g._advanceSkillClocks(b.g.casting.remaining);
+    b.g._autoSkills(b.t);
+  }
   assert.ok(b.g.abilityActive('berserk_rage'), 'the rage keeps running');
   assert.ok(b.g.abilityActive('blood_frenzy'), 'and the lifesteal buff runs beside it');
   // ...and once it runs out, it goes back up as soon as it is ready.
@@ -328,8 +337,11 @@ test('minimum skill rolls win through the live attack paths, including an Archer
       g.player.setAction({ type: 'attack', npc: foe });
       const random = context.mock.method(Math, 'random', () => useSkill ? 0 : .999999);
       try {
-        if (useSkill) g.activateAbility(id);
-        else g.doPlayerAttack(foe);
+        if (useSkill) {
+          g.activateAbility(id);
+          // Ultimates take a short cast before release (#1205).
+          if (g.casting) g._advanceSkillClocks(g.casting.remaining);
+        } else g.doPlayerAttack(foe);
       } finally {
         random.mock.restore();
       }
