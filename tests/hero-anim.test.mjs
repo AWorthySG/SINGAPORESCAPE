@@ -113,10 +113,12 @@ test('clips stay finite; attacks start and end at rest; loops close', () => {
   for (const id of new Set([...Object.values(WEAPON_CLIP), ...Object.values(DUAL_CLIPS).flat(), 'punch'])) {
     for (const u of [0, 1]) {
       const f = sampleHeroClip(id, u).ch;
-      for (const ch of HERO_CHANNELS) if (ch !== 'trail' && ch !== 'trail2') assert.ok(Math.abs(f[ch]) < 1e-9, `${id}/${ch} rests at ${u}`);
+      // `plant` is the share of weight kept grounded: 1 for the whole attack.
+      for (const ch of HERO_CHANNELS) if (ch !== 'trail' && ch !== 'trail2' && ch !== 'plant') assert.ok(Math.abs(f[ch]) < 1e-9, `${id}/${ch} rests at ${u}`);
+      assert.equal(f.plant, 1, `${id} keeps its weight planted at ${u}`);
     }
     const moves = Array.from({ length: 21 }, (_, i) => sampleHeroClip(id, i / 20).ch)
-      .some((c) => HERO_CHANNELS.some((ch) => ch !== 'trail' && Math.abs(c[ch]) > 0.3));
+      .some((c) => HERO_CHANNELS.some((ch) => ch !== 'trail' && ch !== 'plant' && Math.abs(c[ch]) > 0.3));
     assert.ok(moves, `${id} actually moves`);
   }
 });
@@ -130,7 +132,11 @@ test('Rogue daggers alternate level thrusts and close cuts, with a separate beat
   const stab = weaponClipId('dagger', false, 0), slash = weaponClipId('dagger', false, 1);
   assert.equal(frame(stab, 0).trail.kind, 'line');
   assert.equal(frame(slash, 0).trail.kind, 'arc');
-  const chamber = wrist(stab, 0.35, 'main'), contact = wrist(stab, frame(stab, 0).hits[0], 'main');
+  // The chamber is the wrist's furthest draw-back before contact. The
+  // shorter wind-up (#1195) reaches it at about a quarter of the clip.
+  const hit = frame(stab, 0).hits[0], contact = wrist(stab, hit, 'main');
+  const chamber = Array.from({ length: 40 }, (_, i) => wrist(stab, hit * i / 40, 'main'))
+    .reduce((a, b) => (b[0] < a[0] ? b : a));
   assert.ok(contact[0] - chamber[0] > 8);
   assert.ok(Math.abs(contact[1] - chamber[1]) < 0.1);
   for (const [index, pair] of [['line', 'arc'], ['arc', 'line']].entries()) {
@@ -151,8 +157,11 @@ test('the spear thrust only pierces (no arc) while the warhammer comes down hard
   }
   assert.ok(minReach < -1 && maxReach > 10, 'draws back, then drives forward');
   const hammer = (u) => sampleHeroClip('smash', u).ch;
-  assert.ok(hammer(0.42).sword < -0.9 && hammer(0.6).sword > 1.8, 'a long lift, held, then the slam');
-  assert.ok(hammer(0.56).squash > 0.08, 'the body squashes as it lands');
+  const lifted = Array.from({ length: 14 }, (_, i) => hammer(0.2 + i * 0.01).sword);
+  assert.ok(lifted.every((s) => s < -0.9) && hammer(0.6).sword > 1.8, 'a long lift, held, then the slam');
+  // The round body keeps its mass over the stance (sampleHeroClip scales
+  // squash by 0.14), so landing shows as a small give, not a big squash.
+  assert.ok(hammer(0.56).squash > 0.015 && hammer(0.56).squash > hammer(0.4).squash, 'the body gives as it lands');
 });
 
 test('a life-skill strike lands on the game tick that pays out', async () => {
@@ -596,13 +605,29 @@ test('melee sparks meet the striking hand’s trail on each contact frame', () =
     drawWeaponTrail(ctx, sampleHeroClip(id, u, opts));
     return { sparks, tips };
   };
+  // Since #1195 the trail is a short taper behind the moving tip, so a still
+  // frame draws no arc to compare with. The spark must sit on the trail's
+  // contact point instead: its marked spark, the end of a thrust's line, or
+  // three quarters along a cut (a short follow-through after contact).
+  const contact = (tr) => {
+    if (tr.spark) return tr.spark;
+    if (tr.kind === 'arc') {
+      const a = tr.a0 + (tr.a1 - tr.a0) * 0.75;
+      return [tr.cx + Math.cos(a) * tr.r, tr.cy + Math.sin(a) * tr.r];
+    }
+    if (tr.kind === 'claw') return [tr.x, tr.y];
+    const p = tr.kind === 'line' ? 1 : 0.75;
+    return [tr.x0 + (tr.x1 - tr.x0) * p, tr.kind === 'line' ? tr.y : tr.y0 + (tr.y1 - tr.y0) * p];
+  };
   for (const id of ['slash', 'thrust', 'stab_dual', 'scim_dual', 'parang_dual_b', 'rip_dual', 'fist_dual', 'punch', 'flurry']) {
     let previous;
     for (const hit of HERO_CLIPS[id].hits) {
-      const { sparks, tips } = marks(id, hit);
+      const { sparks } = marks(id, hit);
       assert.equal(sparks.length, 1, id);
       const [x, y] = sparks[0];
-      assert.ok(tips.some(([tx, ty]) => Math.hypot(x - tx, y - ty) < 1e-6), id);
+      const f = sampleHeroClip(id, hit);
+      const ends = [f.trail, f.trail2].filter(Boolean).map(contact);
+      assert.ok(ends.some(([tx, ty]) => Math.hypot(x - tx, y - ty) < 1e-6), `${id}: spark at ${x},${y} sits on a trail`);
       assert.notDeepEqual(sparks[0], previous, id);
       assert.equal(marks(id, hit - .005).sparks.length, 0, id);
       previous = sparks[0];
@@ -613,7 +638,8 @@ test('melee sparks meet the striking hand’s trail on each contact frame', () =
   const first = marks('cross_dual', cut).sparks;
   assert.equal(first.length, 1);
   assert.deepEqual(marks('cross_dual', jab).sparks, [...first, [42, -7]]);
-  assert.equal(marks('cross_dual', jab, { calm: true }).sparks.length, 1);
+  // Calm mode (reduced motion) draws no trail or spark at all since #1194.
+  assert.deepEqual(marks('cross_dual', jab, { calm: true }), { sparks: [], tips: [] });
   assert.deepEqual(marks('cross_dual', jab, { low: true }), { sparks: [], tips: [] });
 });
 
@@ -715,7 +741,9 @@ test('the Tailor and Tuition Teacher release from the painted mascot’s free ha
     drawEquippedArms(ctx, { anim, weaponId: `bronze_${weapon}`, mascot: true, professionHand }, 4, -10, -4, -10);
     assert.equal(professionHand.serial, anim.attackSerial);
     assert.equal(mittens.length, 2);
-    assert.deepEqual([professionHand.x, professionHand.y], mittens[0]);
+    // The free hand is the mitten nearer the back shoulder at (-4, -10).
+    const free = mittens.reduce((a, b) => (Math.hypot(b[0] + 4, b[1] + 10) < Math.hypot(a[0] + 4, a[1] + 10) ? b : a));
+    assert.deepEqual([professionHand.x, professionHand.y], free);
   }
 });
 
@@ -1025,14 +1053,21 @@ test('every attack clip fits inside its weapon\'s swing interval, wind-up held a
     for (const iv of [0.25, 0.34, 0.5, 1, 1.5, 2, 4.7]) {
       const { game } = swingingGame('sword', iv);
       const ms = blowMs(game, clip);
-      if (clip.shot) assert.equal(ms, game.player.swingDur, `${id}: a shot keeps the game's swing time`);
+      // The Sniper's rifle may use up to 460ms (86% of the gap before the
+      // next attack) so its longer aim can settle (#1192).
+      if (id === 'rifle') {
+        const room = Math.min(460, iv * COMBAT_BEAT_MS * 0.86);
+        assert.equal(ms, Math.max(game.player.swingDur, room > game.player.swingDur ? room : 0), `${id} @${iv}: the aim fits before the next shot`);
+      } else if (clip.shot) assert.equal(ms, game.player.swingDur, `${id}: a shot keeps the game's swing time`);
       else {
         assert.ok(ms >= game.player.swingDur, `${id} @${iv}: never shorter than the game's swing`);
         assert.ok(ms <= Math.max(game.player.swingDur, iv * COMBAT_BEAT_MS), `${id} @${iv}: fits the visible swing (${ms}ms)`);
       }
     }
-    // Melee blows: the painted arm holds its wind-up (arc 0.85..1) for a good
-    // part of the clip, then the strike itself (arc 1 -> 3) is over in a flash.
+    // Melee blows: the painted arm holds its wind-up (arc 0.85..1), then the
+    // strike itself (arc 1 -> 3) is quick. Since #1195 the wind-up is shorter
+    // and the hand travels through the in-between poses, so the hold is about
+    // 11-15% of the clip and the strike 17-24%.
     if (clip.shot || !clip.tracks.arc) continue;
     let held = 0, strike = 0;
     for (let i = 0; i < 400; i++) {
@@ -1040,8 +1075,8 @@ test('every attack clip fits inside its weapon\'s swing interval, wind-up held a
       if (a >= 0.85 && a <= 1) held++;
       else if (a > 1 && a < 3) strike++;
     }
-    assert.ok(held / 400 >= 0.15, `${id}: the wind-up is held (${held / 4}% of the clip)`);
-    assert.ok(strike / 400 <= 0.12, `${id}: the strike is quick (${strike / 4}% of the clip)`);
+    assert.ok(held / 400 >= 0.10, `${id}: the wind-up is held (${held / 4}% of the clip)`);
+    assert.ok(strike / 400 <= 0.25, `${id}: the strike is quick (${strike / 4}% of the clip)`);
   }
 });
 
