@@ -239,6 +239,7 @@ const QUEST_FOR_DIALOGUE = new Map(Object.entries({
 const AUTO_QUEST_STATION = { furnace: 'smelt', range: 'cook', fire: 'cook', anvil: 'smith', craft: 'craft', fletch: 'fletching', herblore: 'herblore',
   saw: 'saw', kiln: 'kiln', build: 'build', homebench: 'homebench', papermaking: 'papermaking' };
 const TOWN_ERRAND_WALK_LIMIT = 30;   // Try the local streets when there is no MRT route to compare.
+const AUTO_MRT_REPLAN_WALK = 40;   // An automated walk this long re-plans once the MRT opens up.
 
 // The hunting snare joined the kit late: traps did nothing without one, and new
 // players took the trap for broken. (Anyone without one gets it from the Kampong Guide.)
@@ -1766,7 +1767,7 @@ export class Game extends GameFields {
       if (--this.player.respawnTimer <= 0) this.respawnPlayer();
     } else {
       if (this.playerStun > 0) this.playerStun--;
-      else { this.resolvePlayerAction(); this._autoRun(() => { this._autoBattleTick(); this._autoLifeTick(); this._autoQuestTick(); }); }
+      else { this.resolvePlayerAction(); this._autoRun(() => { this._autoMrtUpgrade(); this._autoBattleTick(); this._autoLifeTick(); this._autoQuestTick(); }); }
     }
     this.collectLoot();
     this._resolveHazards();
@@ -2873,10 +2874,24 @@ export class Game extends GameFields {
         x: goal.x, y: goal.y,
         label: label || goal.npc?.name || goal.name || goal.def?.name || this.world.zoneAt(goal.x, goal.y)?.name || 'Map pin',
         leg: routeLeg(trip, this.world), path: p.path, action: p.action, transit, boss, manualTravel,
+        // An automated trip planned without the MRT (no fare, or something
+        // attacking you) keeps its re-plan for when a ride becomes possible.
+        resume: manualTravel ? null : next, mrtReady: manualTravel || !!trip.st || hasMrtFareAndClearance(this),
       };
       this.bus.emit('route');
     }
     return started;
+  }
+
+  /** Automated trips always take the train when it is available. A long walk
+   *  that began without one (out of coins, or a monster on your heels)
+   *  re-plans once, as soon as the fare and clearance are there. */
+  _autoMrtUpgrade() {
+    const route = this.routeInfo();
+    if (!route || route.mrtReady || route.transit || !route.resume) return;
+    if (this.player.path.length < AUTO_MRT_REPLAN_WALK || !hasMrtFareAndClearance(this)) return;
+    route.mrtReady = true;
+    route.resume();
   }
 
   _travelAction(trip, start, resume) {
