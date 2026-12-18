@@ -136,9 +136,16 @@ test('a dying pack monster falls as its sticker when frames are trimmed or graph
     r.render(1000);
     return contexts.flatMap((c) => c.ops).filter((o) => o.op === 'drawImage' && /species\/rig\/rat_/.test(o.img.src || '')).length;
   };
-  assert.ok(rigDraws(false, false) > 0, 'full graphics: it falls with its moving parts');
-  assert.equal(rigDraws(true, false), 0, 'frames trimmed: it falls as its sticker, like the live ones');
-  assert.equal(rigDraws(false, true), 0, 'low graphics: likewise');
+  // Bakes cost nothing here: on a slow runner the frame's bake allowance
+  // ran out before the rat's rig was inked, so it fell as its sticker for
+  // that reason instead (governor.js).
+  const spend = bakeBudget.spend;
+  bakeBudget.spend = () => {};
+  try {
+    assert.ok(rigDraws(false, false) > 0, 'full graphics: it falls with its moving parts');
+    assert.equal(rigDraws(true, false), 0, 'frames trimmed: it falls as its sticker, like the live ones');
+    assert.equal(rigDraws(false, true), 0, 'low graphics: likewise');
+  } finally { bakeBudget.spend = spend; }
 });
 
 test('an exhausted bake budget draws the painted monster and prepares its sticker on a later frame', () => {
