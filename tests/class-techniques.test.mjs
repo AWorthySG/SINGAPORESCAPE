@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SAVE_KEY } from '../src/config.js';
+import { SAVE_KEY, TICK_MS } from '../src/config.js';
 import { ABILITY_BY_ID, CLASS_TECHNIQUES, CLASS_TECHNIQUE_LEVEL } from '../src/data/abilities.js';
 import { CLASS_SKILL } from '../src/data/classPassives.js';
 import { CLASSES } from '../src/data/classes.js';
@@ -8,6 +8,10 @@ import { skillXpForLevel } from '../src/data/xp.js';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { loadGame, saveGame, snapshot } from '../src/game/save.js';
+
+// Skill cooldowns run on the frame clock and scale with Haste (#1205).
+const cdTicks = (game, ab) => game.abilityTiming(ab).cdMs / TICK_MS;
+const tick = (game) => { game.tickCount++; game._tickCombatResources(); game._advanceSkillClocks(TICK_MS); };
 import { fakeStorage } from '../tools/balance/common.mjs';
 
 function setup(t, cls = 'ranger') {
@@ -70,19 +74,17 @@ test('each Ranger skill queues and cools independently while their buffs overlap
   game.abilityCd[technique.id] = 1;
   game.activateAbilityKey(technique.key);
   assert.equal(game.queuedAbility?.id, technique.id);
-  game.tickCount++;
-  game._tickCombatResources();
-  assert.equal(game.abilityCd[technique.id], technique.cd);
+  tick(game);
+  assert.equal(game.abilityCd[technique.id], cdTicks(game, technique));
   assert.equal(game.abilityActive(technique.id), true);
   assert.ok(!game.abilityCd[base.id]);
 
   game.abilityCd[base.id] = 1;
   game.activateAbilityKey('C');
   assert.equal(game.queuedAbility?.id, base.id);
-  game.tickCount++;
-  game._tickCombatResources();
-  assert.equal(game.abilityCd[base.id], base.cd);
-  assert.equal(game.abilityCd[technique.id], technique.cd - 1);
+  tick(game);
+  assert.equal(game.abilityCd[base.id], cdTicks(game, base));
+  assert.ok(Math.abs(game.abilityCd[technique.id] - (cdTicks(game, technique) - 1)) < 1e-9);
   assert.equal(game.abilityActive(base.id), true);
   assert.equal(game.abilityActive(technique.id), true);
   assert.equal(game.buffMod('dodge'), base.buff.dodge);
@@ -135,9 +137,9 @@ test('without a target the two Staff Nurse skills preserve a paid strike until a
   assert.equal(game.abilityActive(basic.id), false);
   assert.match(notices.at(-1), /Triage Screen is ready for your next hit/);
 
-  for (let tick = 0; tick < technique.cd; tick++) game._tickCombatResources();
+  for (let i = 0; i < technique.cd; i++) tick(game);
   assert.equal(game.abilityActive(technique.id), false);
-  assert.equal(game.abilityCd[technique.id], 0);
+  assert.ok(!game.abilityCd[technique.id]);
   assert.equal(game._strikeAb, alternateStrike);
   const foe = new NPC('rat', game.player.x + 1, game.player.y, 0);
   foe.hp = foe.maxHp = 1e6;
@@ -172,7 +174,7 @@ test('Auto Battle saves an alternate guard for danger and strikes immediately wh
   assert.equal(game.braceCounter, technique.counter);
   assert.equal(game._strikeAb, null);
   assert.ok(foe.hp < foe.maxHp);
-  assert.equal(game.abilityCd[technique.id], technique.cd);
+  assert.equal(game.abilityCd[technique.id], cdTicks(game, technique));
 });
 
 test('Auto Battle uses both Ranger buffs when they are ready', (t) => {
@@ -185,8 +187,8 @@ test('Auto Battle uses both Ranger buffs when they are ready', (t) => {
   for (const ab of game.currentAbilities()) if (ab !== base && ab !== technique) game.abilityCd[ab.id] = 100;
 
   game._autoSkills(foe);
-  assert.equal(game.abilityCd[base.id], base.cd);
-  assert.equal(game.abilityCd[technique.id], technique.cd);
+  assert.equal(game.abilityCd[base.id], cdTicks(game, base));
+  assert.equal(game.abilityCd[technique.id], cdTicks(game, technique));
   assert.equal(game.abilityActive(base.id), true);
   assert.equal(game.abilityActive(technique.id), true);
 });
@@ -196,8 +198,7 @@ test('without a target a queued alternate can stay armed while Auto Battle heals
   gainCombatLevel(game);
   game.abilityCd[technique.id] = 1;
   game.activateAbilityKey(technique.key);
-  game.tickCount++;
-  game._tickCombatResources();
+  tick(game);
   const queued = game._queuedAbilityArm;
   assert.equal(queued?.id, technique.id);
   game.player.hp = 1;

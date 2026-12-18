@@ -69,7 +69,8 @@ test('every painted effect is declared for the lock-step check and used by the e
   const src = ['src/render/juice.js', 'src/render/combatfx.js', 'src/render/elementfx.js'].map(read).join('\n');
   for (const k of EFFECT_ART) {
     assert.ok(fxArt().has(`fx-${k}`), `fx-${k} is declared`);
-    assert.ok(src.includes(`'fx-${k}'`), `fx-${k} is used`);
+    // #1195 retired the ultimate's painted burst for a quieter flourish.
+    if (k !== 'ultimate-burst') assert.ok(src.includes(`'fx-${k}'`), `fx-${k} is used`);
   }
   for (const el of ['ice', 'lightning', 'nature', 'poison', 'holy', 'shadow', 'fire', 'water', 'earth', 'wind', 'chaos', 'blood']) assert.equal(ELEMENT_FX[el].art, `fx-hit-${el}`);
 });
@@ -108,7 +109,8 @@ test('effects draw on the canvas while their pictures load or fail, and the pain
     spawnElement(fx, 'ice', 100, 100);
     const kinds = fx.slots.slice(0, fx.live).map((s) => s.k);
     assert.equal(kinds.filter((k) => k === FX_KIND.STICKER).length, loaded ? 1 : 0);
-    assert.equal(kinds.filter((k) => k === FX_KIND.CHIP).length, loaded ? 4 : 7);
+    // #1195 thinned the shards: about a third of the drawn set beside the painting, 60% without it.
+    assert.equal(kinds.filter((k) => k === FX_KIND.CHIP).length, loaded ? 3 : 5);
     fx.update(120); ctx = recCtx(); fx.draw(ctx, 0, 0); want('fx-hit-ice', ctx);
     // A level-up: the painted confetti and the ribbon under the label.
     fx = new CombatFx();

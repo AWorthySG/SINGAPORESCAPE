@@ -156,6 +156,7 @@ test('Middle Manager: action items of its own, a laser dot, and an Agenda that b
   const before = a.hp;
   g.effects.length = 0;
   g.activateAbility('synergy');
+  if (g.casting) g._advanceSkillClocks(g.casting.remaining);   // Synergy is cast first (#1205)
   assert.ok(a.hp < before);
   const shot = g.effects.find(e => e.type === 'projectile' && e.skillFlight);
   assert.equal(shot?.kind, 'laser_dot');
@@ -193,6 +194,7 @@ test('Synergy resolves Circle Back immediately without advancing or duplicating 
   const before = target.hp;
   const damage = t.mock.method(g, '_damageFoeFromAttack');
   g.activateAbility('synergy');
+  if (g.casting) g._advanceSkillClocks(g.casting.remaining);   // Synergy is cast first (#1205)
   const hits = damage.mock.calls.map(({ arguments: args }) => args[1]);
   assert.equal(hits.length, 2);
   assert.equal(hits[1], Math.max(1, Math.round(hits[0] * ELEMENTS.circleback.circleBack.share)));

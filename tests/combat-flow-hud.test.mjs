@@ -152,7 +152,8 @@ test('manual ability buffering begins at two cooldown ticks and a second press c
   assert.ok(preview && !game.queuedAbility, 'showing Queue does not commit it');
   game.requestAbility(ability);
   assert.deepEqual(game.queuedAbility, preview);
-  assert.equal(game.queuedAbility.expires, game.tickCount + 2);
+  // #1205: one tick of grace past the cooldown, which can end mid-tick.
+  assert.equal(game.queuedAbility.expires, game.tickCount + 3);
   game.requestAbility(ability);
   game.abilityCd.guard = 0;
   game.tickCount += 2;
@@ -162,7 +163,7 @@ test('manual ability buffering begins at two cooldown ticks and a second press c
 
   game.abilityCd.guard = 1;
   game.requestAbility(ability);
-  game.tickCount++;
+  game.tickCount += 2;
   game._fireQueuedAbility();
   assert.equal(game.queuedAbility, null, 'a delayed cooldown must not extend the original queue');
 });

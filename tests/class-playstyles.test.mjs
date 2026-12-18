@@ -50,16 +50,21 @@ test('class tactics skip a better-scoring boss warning and refuse to move inside
   assert.equal(game.classTacticalStep(target, score), null, 'a player in danger leaves movement to the dodge logic');
 });
 
+// Ultimates and magic X skills take a short cast before release (#1205).
+const release = (game) => { if (game.casting) game._advanceSkillClocks(game.casting.remaining); };
+
 test('Wizard Auto Battle can use Meteor and Arcane Power without a charging delay', (t) => {
   const game = setup(t, 'wizard');
   const boss = sparringFoe(game, 'goblin_warchief');
   game.abilityCd = { mana_shield: 99, elemental_bolt: 99 };
 
   game._autoSkills(boss);
+  release(game);
   assert.ok(game.abilityCd.wizard_meteor > 0, 'Meteor can open a fight');
   const life = boss.hp;
   assert.ok(life < boss.maxHp);
   game._autoSkills(boss);
+  release(game);
   assert.ok(game.abilityCd.arcane_power > 0);
   assert.ok(boss.hp < life);
   assert.ok(!game.classField, 'the burst leaves no charging rune');
@@ -79,5 +84,6 @@ test('a Samurai in Auto Battle uses the Scabbard Check opening before Thousand C
   assert.ok(!game.abilityCd.thousand_cuts);
   assert.notEqual(game.classPlaystyleStatus(foe)?.readyKey, 'Z', 'the opening was spent');
   game._autoSkills(foe);
+  release(game);
   assert.ok(game.abilityCd.thousand_cuts > 0);
 });

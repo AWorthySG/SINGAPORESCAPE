@@ -46,7 +46,9 @@
   #game-root #skill-points { min-width: 84px; margin-inline: 3px; }
 }
 @media (pointer: coarse) and (orientation: portrait) {
-  #game-root:not(.life-active) { --pb-adr: 29px; }
+  /* Always reserve the SP row: life-active flips during play, and a custom
+     property on #game-root would restyle the whole HUD each time (hudflags). */
+  #game-root { --pb-adr: 29px; }
   #game-root #skill-points {
     position: fixed;
     inset: auto var(--hud-right) var(--pb-adr-b) var(--hud-left);
@@ -54,7 +56,7 @@
   }
 }
 @media (pointer: coarse) and (orientation: landscape) {
-  #game-root:not(.life-active) { --hud-boss-top: calc(var(--hud-top) + var(--vit-h) + 35px); }
+  #game-root { --hud-boss-top: calc(var(--hud-top) + var(--vit-h) + 35px); }
   #game-root #skill-points {
     position: fixed;
     top: calc(var(--hud-top) + var(--vit-h) + 3px);

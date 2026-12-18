@@ -163,6 +163,8 @@ test('Inner Focus makes Chi overflow at once; Hundred Fists strikes everything w
   assert.equal(other.hp, 1e9, 'a plain punch leaves it alone');
   u.g.adrenaline = 100; u.g.player.hp = 10; u.g.tickCount++;
   u.g.activateAbility('hundred_fists');
+  // The ultimate winds up first (#1205): release the cast.
+  if (u.g.casting) u.g._advanceSkillClocks(u.g.casting.remaining);
   u.g.player.attackCooldown = 0; u.g.doPlayerAttack(u.t);
   assert.ok(other.hp < 1e9, 'the foe 3 tiles from the target was struck too');
   assert.ok(u.g.player.hp > 10 && chiStacks(u.g) <= CHI.keep + 1, 'Chi overflowed (a heal, back down)');

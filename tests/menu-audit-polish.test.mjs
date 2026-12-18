@@ -34,7 +34,7 @@ test('a Journal view only advertises a shortcut if it has one', () => {
   const previous = PANEL_TABS.quests;
   PANEL_TABS.quests = [...new Set([...previous, 'regions'])];
   try {
-    withDocument({ getElementById: () => row, createElement: element }, () => UI.prototype._renderSubtabs.call({}, 'quests', 'quests'));
+    withDocument({ getElementById: () => row, createElement: element, querySelector: () => null }, () => UI.prototype._renderSubtabs.call({}, 'quests', 'quests'));
   } finally { PANEL_TABS.quests = previous; }
   assert.equal(row.search?.hidden, false);
   assert.match(row.innerHTML, /data-view="quests" aria-keyshortcuts="4"[^>]*>Quests<kbd[^>]*>4<\/kbd>/);

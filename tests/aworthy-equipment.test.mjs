@@ -214,7 +214,8 @@ test('A-Worthy Resolve is temporary and breaking the set keeps its shared cooldo
   assert.equal(g.abilityCd[id], cooldown);
 
   const advance = (ticks) => {
-    for (let i = 0; i < ticks; i++) { g.tickCount++; g._tickCombatResources(); }
+    // Cooldowns run on the frame clock since #1205.
+    for (let i = 0; i < ticks; i++) { g.tickCount++; g._tickCombatResources(); g._advanceSkillClocks(TICK_MS); }
   };
   advance(duration - 1);
   assert.ok(g.abilityActive(id), 'Resolve lasts until the end of its last full tick');

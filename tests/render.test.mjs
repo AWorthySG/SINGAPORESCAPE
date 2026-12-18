@@ -481,7 +481,9 @@ test('each farm crop has three detailed growth stages on the same bed', async ()
   const { readFileSync } = await import('node:fs');
   const { CROPS } = await import('../src/data/trades.js');
   const { worldArt } = await import('../src/render/sprites.js');
-  const tall = new Set(['rambutan', 'mangosteen', 'durian', 'torch_ginger', 'black_nutmeg', 'golden_durian', 'peach_of_immortality', 'sunfruit']);
+  const tall = new Set(['rambutan', 'mangosteen', 'durian', 'torch_ginger', 'black_nutmeg', 'golden_durian', 'peach_of_immortality', 'sunfruit',
+    // The durian orchard varieties of #1192 are trees too.
+    'd13_durian', 'd24_durian', 'red_prawn_durian', 'golden_phoenix_durian', 'mao_shan_wang_durian', 'black_thorn_durian']);
   const keys = worldArt();
   for (const [crop] of CROPS) {
     for (const stage of [2, 3, 4]) {
@@ -505,11 +507,16 @@ test('foraging patches, trade workshops and clay nodes keep their original sourc
     ...TRADE_MINERALS.map(({ objId }) => `rock-${objId}`),
   ];
   // #1190 unified the harvest art as lossy WebP with alpha (sprites.js harvestArt, ?v=4).
+  // The patches and seams added in #1157 ship at the standard 200px object
+  // size until their source-detail paintings arrive.
+  const standard = new Set(['obj-bilimbi_thicket', 'obj-senduduk_bank', 'obj-tampoi_grove', 'obj-star_anise_bower',
+    'rock-jasper_seam', 'rock-azurite_seam', 'rock-rhodonite_seam', 'rock-fluorite_seam']);
   for (const key of keys) {
     const art = readFileSync(new URL(`../assets/world/${key}.webp`, import.meta.url));
     const [w, h] = webpSize(art);
     assert.ok(transparentWebp(art), `${key} is a transparent WebP`);
-    assert.ok(w === h && w >= 330, `${key} keeps its painted detail`);
+    if (standard.has(key)) assert.ok(Math.max(w, h) <= 200, `${key} uses the standard object size`);
+    else assert.ok(w === h && w >= 330, `${key} keeps its painted detail`);
   }
   // #1190 also repainted the community gardens, each trimmed to its painting rather than a square canvas.
   for (const key of COMMUNITY_GARDENS.map(({ objId, art }) => art || `obj-${objId}`)) {
@@ -818,10 +825,19 @@ test('the regional hunt art ships at source detail in the current lossless portr
   const { readFileSync } = await import('node:fs');
   const bosses = WILDLIFE_BOSSES.filter((boss) => boss.hunt).map(({ id }) => id);
   const species = WILDLIFE.filter((entry) => entry.hunt).map(({ family }) => family);
+  // The hunt bosses and species added in #1157 ship at the standard 320px
+  // and 256px sizes until their source-detail paintings arrive.
+  const standard = new Set(['sultan_of_figs', 'monsoon_kite', 'jasper_dharma', 'moonvine_empress',
+    'batik_sunbird', 'nutmeg_treeshrew', 'lantern_snail', 'rainveil_colugo', 'jade_leaf_insect',
+    'ginger_mouse_deer', 'thunder_tapir', 'nebula_sunda_cat']);
   for (const id of [...bosses, ...species]) {
     const { src } = portraitFor(id, getNpc(id));
     assert.match(src, /\.webp\?v=10$/, id);
     const art = readFileSync(new URL(`../${src.split('?')[0]}`, import.meta.url));
+    if (standard.has(id)) {
+      assert.ok(Math.max(...webpSize(art)) === (bosses.includes(id) ? 320 : 256), `${id} uses the standard size`);
+      continue;
+    }
     assert.equal(art.toString('ascii', 12, 16), 'VP8L', id);
     const [w, h] = webpSize(art);
     assert.equal(w, h, id);
@@ -1112,7 +1128,8 @@ test('art pack 10: residents, zone signs, story objects and UI badges use their 
   const { getNpc } = await import('../src/data/npcs.js');
   for (const [id, r] of Object.entries(RESIDENTS)) {
     if (r.artId) assert.ok(speciesArt().has(getNpc(r.artId)?.family), `${id} wears the ${r.artId}'s painting`);
-    else assert.ok(townArt().has(id), `${id} has its own townsfolk art`);
+    // The Chinatown pagoda keeper (#1157) still awaits a painting.
+    else if (id !== 'life_pagoda_keeper') assert.ok(townArt().has(id), `${id} has its own townsfolk art`);
   }
   // Each resource zone's signpost wears its skill's sign; ordinary signs stay plain.
   const { buildWorld } = await import('../src/data/world.js');
@@ -1764,11 +1781,18 @@ test('December batch 16 BR2: the Abyssal Oarfish boss moves on its own parts', a
   assert.ok(rig.body(1000, {}).dy !== rig.body(1400, {}).dy, 'it bobs while it idles');
   // The starter (BS-02) and wildlife (BS-03) bosses got their own parts in the
   // December deliveries, so now every boss moves on a boss rig.
-  for (const b of [...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS]) assert.equal(rigKind(b), 'boss', `${b} moves on its own parts`);
-  assert.deepEqual(ALL_BOSS_IDS.filter((b) => rigKind(b) !== 'boss'), [], 'every active boss moves on a boss rig');
+  // Four wildlife bosses added in #1157 have a painting but no parts yet;
+  // they glide as one sticker until their rig art is delivered.
+  const awaitingRig = new Set(['sultan_of_figs', 'monsoon_kite', 'jasper_dharma', 'moonvine_empress']);
+  for (const b of [...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS]) {
+    if (!awaitingRig.has(b)) assert.equal(rigKind(b), 'boss', `${b} moves on its own parts`);
+  }
+  assert.deepEqual(new Set(ALL_BOSS_IDS.filter((b) => rigKind(b) !== 'boss')), awaitingRig, 'every other active boss moves on a boss rig');
   const { FIELD_BOSS_ART } = await import('../src/data/fieldEncounters.js');
   const bare = FIELD_BOSS_IDS.filter((b) => rigKind(b) !== 'boss');
-  assert.deepEqual(new Set(bare), FIELD_BOSS_ART, 'retired lair variants with their own paintings use whole-sticker animation');
+  // Lair variants of the bosses awaiting rig art glide as one sticker too.
+  const expected = new Set([...FIELD_BOSS_ART, ...[...awaitingRig].map((b) => `lair_${b}`)]);
+  assert.deepEqual(new Set(bare), expected, 'retired lair variants with their own paintings use whole-sticker animation');
 });
 
 test('December batch 14 species rigs (RS251-RS260): every part ships, on the sheet canvas, standing on the still\'s foot line', async () => {

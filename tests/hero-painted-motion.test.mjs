@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ANIM_ART, drawHeroBack, drawSwingArm, heroBackReady } from '../src/render/heroAnimArt.js';
-import { sampleHeroClip } from '../src/render/heroanim.js';
+import { HERO_CLIPS, sampleHeroClip } from '../src/render/heroanim.js';
 import { heroWalk } from '../src/render/motionkit.js';
 import { drawPlayer } from '../src/render/sprites.js';
 import { drawHeroRig } from '../src/render/heroRig.js';
@@ -172,18 +172,52 @@ test('the exact Swordsman uses painted hands and the same rear buckler socket th
   assert.notEqual(rearAt(null, 'backarm'), rearAt(0.47, 'backstrike'), 'the shield reacts as the cut lands');
 }));
 
+// A context that keeps the full transform and reports it, as a canvas does.
+// Since #1194 the slash taper follows the painted hand through the actual
+// drawing transform, so the plain recorder above can't place it.
+function transformArt() {
+  let m = [1, 0, 0, 1, 0, 0], path = [];
+  const stack = [], tapers = [];
+  const mul = (n) => {
+    const [a, b, c, d, e, f] = m;
+    m = [a * n[0] + c * n[1], b * n[0] + d * n[1], a * n[2] + c * n[3], b * n[2] + d * n[3], a * n[4] + c * n[5] + e, b * n[4] + d * n[5] + f];
+  };
+  const at = (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const ctx = {
+    globalAlpha: 1, tapers,
+    save() { stack.push([m, this.globalAlpha]); },
+    restore() { [m, this.globalAlpha] = stack.pop(); },
+    translate(x, y) { mul([1, 0, 0, 1, x, y]); },
+    rotate(t) { mul([Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t), 0, 0]); },
+    scale(x, y = x) { mul([x, 0, 0, y, 0, 0]); },
+    transform(a, b, c, d, e, f) { mul([a, b, c, d, e, f]); },
+    setTransform(a, b, c, d, e, f) { m = typeof a === 'object' ? [a.a, a.b, a.c, a.d, a.e, a.f] : [a, b, c, d, e, f]; },
+    getTransform() { return { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }; },
+    beginPath() { path = []; }, moveTo(x, y) { path.push(at(x, y)); }, lineTo(x, y) { path.push(at(x, y)); },
+    // The taper is the only three-point fill in a swing.
+    fill() { if (path.length === 3) tapers.push(path); },
+  };
+  return new Proxy(ctx, { get: (obj, key) => key in obj ? obj[key] : () => {} });
+}
+
 test('the Swordsman’s rear slash trail follows the sword to the other side', () => withPictures(() => {
   const north = { dx: 0, dy: -1 };
+  const hit = HERO_CLIPS.slash.hits[0];
   for (const [facing, weaponId, direction] of [
     [{ dx: 1, dy: 0 }, 'bronze_sword', 1],
     [north, 'bronze_sword', -1],
     [north, undefined, -1],
   ]) {
-    const ctx = new Proxy(recordArt(), { get: (obj, key) => key in obj ? obj[key] : () => {} });
-    const anim = sampleHeroClip('slash', 0.48, { kind: 'combat', jobClass: 'swordsman', weapon: 'sword' });
-    drawPlayer(ctx, 0, 0, { jobClass: 'swordsman', weaponId, hasWeapon: true, facing, calm: true, anim });
-    assert.ok(ctx.trails.length > 0, 'the rendered swing leaves a trail');
-    assert.ok(ctx.trails.every(x => x * direction > 0), 'the trail is on the sword side only');
+    // The taper needs two frames of the same swing to see the tip move.
+    const trace = { ms: 500 }, tips = [];
+    for (let u = hit - .06; u <= hit + .001; u += .02) {
+      const ctx = transformArt();
+      const anim = { ...sampleHeroClip('slash', u, { kind: 'combat', jobClass: 'swordsman', weapon: 'sword' }), trace };
+      drawPlayer(ctx, 0, 0, { jobClass: 'swordsman', weaponId, hasWeapon: true, facing, anim });
+      for (const taper of ctx.tapers) tips.push(...taper.map(([x]) => x));
+    }
+    assert.ok(tips.length > 0, 'the rendered swing leaves a trail');
+    assert.ok(tips.every(x => x * direction > 0), 'the trail is on the sword side only');
   }
 }));
 

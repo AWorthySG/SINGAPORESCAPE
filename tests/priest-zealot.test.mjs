@@ -239,7 +239,9 @@ test('Pillar of Flame: a fifth of your life for a heavy blow that leaves holy fi
   let paid = 0;
   const pay = g._payLife;
   g._payLife = function (share) { const before = this.player.hp; pay.call(this, share); paid += before - this.player.hp; };
-  g.activateAbility('pillar_of_flame');   // instant: at the foe you're fighting
+  g.activateAbility('pillar_of_flame');   // at the foe you're fighting
+  // An ultimate winds up before it lands (#1205): release the cast.
+  if (g.casting) g._advanceSkillClocks(g.casting.remaining);
   assert.equal(paid, Math.floor(hp0 * 0.2), 'paid a fifth of its life');
   assert.ok(t.hp < life && other.hp < by, 'the target and the foe beside it were struck');
   const fire = t.wounds.holyfire;

@@ -33,7 +33,11 @@ function hit(game, foe, fire) {
 test('the equipped mace lifts above the shoulder and reaches out on contact', () => {
   const id = weaponsOfType('mace')[0];
   const pose = u => heldMotion(id, { jobClass: 'paladin', anim: sampleHeroClip('smash_light', u) });
-  const wind = pose(.40), impact = pose(.49);
+  // The highest lift before contact; #1195 moved it earlier in the clip.
+  const [contact] = HERO_CLIPS.smash_light.hits;
+  const lift = (p) => Math.cos(p.turn) * p.length;
+  const wind = Array.from({ length: 50 }, (_, i) => pose(contact * i / 50)).reduce((a, b) => lift(b) < lift(a) ? b : a);
+  const impact = pose(contact);
   assert.ok(Math.cos(wind.turn) * wind.length < -6);
   assert.ok(Math.sin(impact.turn) * impact.length > 12);
   assert.ok(impact.angle - wind.angle > 1.5);
@@ -50,7 +54,9 @@ test('the far grip crosses the centre of the mascot and stays visible on both va
       const strike = pose(release - .01);
       assert.ok(Math.sin(strike.turn) * strike.length > 13, clip);
       assert.ok(strike.facing > 0 && pose(0).facing < 0, clip);
-      for (let frame = 0; frame <= 30; frame++) assert.ok(Math.abs(pose(frame / 30).facing) >= .45, clip);
+      // Pistols turn edge-on as they change sides (#1190).
+      const narrowest = type === 'pistol' ? .1 : .45;
+      for (let frame = 0; frame <= 30; frame++) assert.ok(Math.abs(pose(frame / 30).facing) >= narrowest, clip);
     }
   }
 });
@@ -93,14 +99,15 @@ for (const [cls, clipId] of [
     const contact = hand => heroAnimFrame(game, 1000 + duration * (start.hits[hand] + (pistol ? .06 : 0)));
     const main = contact(0);
     assert.ok(main.ch[pistol ? 'release' : 'strike'] > .9);
-    if (cls === 'rogue') {
-      // A different skill can land while the far hand is still winding up.
-      hit(game, foe, () => game.activateAbility('vanish'));
-      const next = heroAnimFrame(game, 1000 + duration * start.hits[0] + 1);
-      assert.equal(next.attackSerial, start.attackSerial, 'the first motion finishes both hands');
-    }
     const off = contact(1);
     assert.equal(off.attackSerial, start.attackSerial);
     assert.ok(off.ch[pistol ? 'kick2' : 'strike2'] > .9);
+    if (cls === 'rogue') {
+      // Since #1199 a different skill starts its own move instead of
+      // folding into the recovery of the one before.
+      hit(game, foe, () => game.activateAbility('vanish'));
+      const next = heroAnimFrame(game, 1000 + duration + 1);
+      assert.equal(next.attackSerial, start.attackSerial + 1, 'the new skill starts its own motion');
+    }
   });
 }

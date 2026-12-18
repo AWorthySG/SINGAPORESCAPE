@@ -251,15 +251,23 @@ const patchRate = (c, lvl) => {
 
 // (#1070 scaled life skill XP by unlock level, and the crops and brews added
 // between the tiers since pay their share: a tier's step over the best before
-// it is now about a quarter to a third, from the ~35% it was first fitted to.)
-test('endgame crops: in level order, a quarter or more XP a patch an hour than any crop before', () => {
+// it is now about a quarter to a third, from the ~35% it was first fitted to.
+// #1192's Black Thorn durian, eight levels under the Golden durian, earns
+// nearly as much, so a tier must beat every crop before it and be a quarter
+// up on the tier before, not a quarter up on everything.)
+test('endgame crops: in level order, ahead of every crop before and a quarter or more XP a patch an hour than the tier before', () => {
   for (let i = 1; i < CROPS.length; i++) assert.ok(CROPS[i][2] >= CROPS[i - 1][2], 'CROPS stays in level order (monster seed drops rely on it)');
+  let tierBefore = null;
   for (const t of TIERS) {
     const c = CROPS.find((x) => x[0] === t.crop);
     assert.equal(c[2], t.lvl);
     const prev = Math.max(...CROPS.filter((x) => x[2] < t.lvl).map((x) => patchRate(x, t.lvl)));
     const now = patchRate(c, t.lvl);
-    assert.ok(now >= prev * 1.25, `${t.crop}: ${now.toFixed(2)} xp a patch-tick vs ${prev.toFixed(2)} before`);
+    assert.ok(now >= prev, `${t.crop}: ${now.toFixed(2)} xp a patch-tick vs ${prev.toFixed(2)} before`);
+    // The first tier has no tier before it: it steps up on the best older crop.
+    const step = tierBefore ? patchRate(tierBefore, t.lvl) : prev;
+    assert.ok(now >= step * 1.25, `${t.crop}: ${now.toFixed(2)} xp a patch-tick vs ${step.toFixed(2)} at the tier before`);
+    tierBefore = c;
     assert.ok(ITEMS[t.crop] && ITEMS[`${t.crop}_seed`], `${t.crop} and its seed exist`);
     assert.equal(materialKind(t.crop), 'herb');
     assert.ok(guideEntries('farming').some((e) => e.level === t.lvl && e.label === c[1]));

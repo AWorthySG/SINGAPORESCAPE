@@ -137,9 +137,9 @@ function busFront(ctx, facing, along, slope, across, steer, brake) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffca53';
-  ctx.font = '900 12px sans-serif';
+  ctx.font = '900 12px Nunito,"Trebuchet MS",sans-serif';
   ctx.fillText('88', -18, -2);
-  ctx.font = 'bold 7px sans-serif';
+  ctx.font = 'bold 7px Nunito,"Trebuchet MS",sans-serif';
   ctx.fillText('PASIR RIS', 9, -2, 33);
   ctx.restore();
   panel(ctx, 5, 26, 55, 30, 3, shade(ctx, 26, 56, '#64b5cd', '#355b77', '#283d56'), null);

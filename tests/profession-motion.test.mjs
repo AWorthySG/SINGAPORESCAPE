@@ -47,7 +47,8 @@ test('the net and selfie stick leave the carry pose, cast and return smoothly', 
 
 test('the wheel turns around its hub and both grips stay on the rim', () => {
   const { pose, item, contact } = sampleTool('bus_captain');
-  const ready = pose(.43), hit = pose(contact);
+  // #1195 winds the wheel back earlier: it is furthest back about .22 before contact.
+  const ready = pose(contact - .22), hit = pose(contact);
   assert.ok(hit.hand.angle - ready.hand.angle > 1);
   const [cx, cy] = ready.point(.5, .5);
   const [x, y] = hit.point(.5, .5);

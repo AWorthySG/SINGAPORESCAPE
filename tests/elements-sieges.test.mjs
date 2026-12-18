@@ -272,8 +272,12 @@ test('Fire: Ignite burns 15% of the hit before its crit for 5s, and the foe glow
   assert.equal(n.ignite.burns.length, 1);
   assert.equal(n.ignite.burns[0].dmg, Math.max(1, Math.round(hit * 0.15)));
   assert.equal(elementTint(g, n).col, '#ff6a1a');
-  // The next cast's hit sets the first burn off (then adds its own).
-  const total = cast('fire_strike');
+  // The next cast's hit sets the first burn off (then adds its own). Spell
+  // Echo could repeat the hit and set the burns off twice, so roll high.
+  const random = Math.random;
+  Math.random = () => 0.99;
+  let total;
+  try { total = cast('fire_strike'); } finally { Math.random = random; }
   assert.equal(n.ignite.burns.length, 2);
   const burn = n.ignite.burns[0].dmg;
   assert.ok(g.effects.some((e) => e.entity === n && e.secondary === 'periodic' && e.dmg === burn));
