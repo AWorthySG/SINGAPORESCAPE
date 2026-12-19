@@ -25,8 +25,10 @@ export function awakeningBlock(game, cls) {
   if (!game.jobClass) return 'Choose your class to specialise.';
   if (cls !== game.jobClass) return 'Preview only. You can specialise in your own class.';
   if (game.skills.combatLevel() < AWAKEN_LEVEL) return `Reach combat level ${AWAKEN_LEVEL} to choose a path.`;
-  if (!game.player.alive || game._inCombat() || game.waves?.active || game.arenaDuel)
-    return 'Finish the fight to change your specialisation.';
+  // Paths can change mid-fight (the half-built combo and finisher are dropped),
+  // but not while knocked out or during a rated Arena duel.
+  if (!game.player.alive) return 'Get back on your feet to change your specialisation.';
+  if (game.arenaDuel) return 'Finish the duel to change your specialisation.';
   if (game.armedAbility || game._strikeAb || game.queuedAbility || game._queuedAbilityArm)
     return 'Use or cancel your readied skill before changing paths.';
   return '';
