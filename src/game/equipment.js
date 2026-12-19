@@ -223,6 +223,8 @@ export class Equipment {
 
   /** The weapon in hand's type ('sword', 'staff', 'whip'…), or null when unarmed. */
   weaponType() { const id = this.slots.weapon; return id ? getItem(id).equip?.weaponType || null : null; }
+  /** The main weapon's required level (its highest requirement), 0 when bare-handed. */
+  weaponLevel() { const id = this.slots.weapon; return id ? Math.max(0, ...Object.values(getItem(id).equip?.req || {})) : 0; }
 
   /** Put a copy of `itemId` (of quality `q`, null for plain) into `slot`. */
   set(slot, itemId, q = null) {

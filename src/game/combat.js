@@ -373,7 +373,16 @@ export const WEAPON_DMG_MULT = {
 /** The target's number scale (see hpScaleFor in npcs.js): hits on a big monster are divided by it. */
 const numScale = (npc) => npc?.hpScale || 1;
 /** The damage scale for the weapon in hand (1 when unarmed or for a test stub). */
-export const weaponDmgMult = (equip) => WEAPON_DMG_MULT[equip?.weaponType?.()] || 1;
+// A few types grow stronger with their tier. The Delivery Rider's bag swings slowly,
+// and from the dragon tier a same-tier toya out-damaged it by 20-30% (measured with
+// tools/balance/classlab.mjs), so its scale climbs to +45% between levels 60 and 100.
+const DMG_RAMP = { delivery_bag: { from: 60, to: 100, add: 0.45 } };
+export const weaponDmgMult = (equip) => {
+  const type = equip?.weaponType?.(), base = WEAPON_DMG_MULT[type] || 1, ramp = DMG_RAMP[type];
+  if (!ramp) return base;
+  const level = equip.weaponLevel?.() || 0;
+  return base * (1 + ramp.add * Math.min(1, Math.max(0, (level - ramp.from) / (ramp.to - ramp.from))));
+};
 export const MELEE_BONUS = { dmg: 1.3 };
 /** Share of the Attack level that also counts toward melee max hit. */
 export const ATTACK_TO_STRENGTH = 0.2;
