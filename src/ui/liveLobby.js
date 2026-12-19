@@ -221,6 +221,8 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     stage = null;
     closed = true;
     stop();
+    ladder?.destroy?.();
+    ladder = null;
     leaving.close();
   }
 
