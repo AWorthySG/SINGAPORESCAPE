@@ -51,6 +51,7 @@ import { agilityAsCombatXp, saveUsesLegacySkillXp, SKILL_XP_REVISION } from '../
 import { EQUIP_SLOTS, corsairParang, offhandBlocked } from './equipment.js';
 import { gearBySlot, meetsReq } from './gear.js';
 import { applyCarry, planCarry } from './carry.js';
+import { readClassJobs } from './classquests.js';
 
 const VERSION = 1;
 const GEOGRAPHIC_LAYOUT = 'singapore';
@@ -281,6 +282,7 @@ function captureSnapshot(game, reuseSlots) {
     slayer: game.slayer,
     shrine: game.shrine.serialize(),
     bounties: game.bounties,
+    classJobs: game.classJobs,   // class jobs: the running one and each job's wait (classquests.js)
     culling: game.culling,
     karma: game.karma,
     moral: game.moral,
@@ -1284,6 +1286,8 @@ function loadFields(game, data) {
     game.bounties = { day: typeof b.day === 'string' ? b.day : null, list: b.list.filter((t) => t && typeof t.id === 'string'),
       streak: Number(b.streak) || 0, lastFull: typeof b.lastFull === 'string' ? b.lastFull : null };
   }
+  // Class jobs (older saves have none: nothing running, nothing waiting).
+  game.classJobs = readClassJobs(data.classJobs);
   // Codex mastery extras, Pest Control contracts and Stewardship (older saves have none).
   game.culling = loadCulling(data.culling);
   // Spent stat points (older saves have none).
