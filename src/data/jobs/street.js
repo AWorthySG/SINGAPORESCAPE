@@ -94,8 +94,8 @@ export const kits = {
       desc: 'Raise your dodge chance by 35 percentage points for 3.6s. Heavy attacks halve this bonus. On hit, gain 1 extra Momentum and extend an active Express Delivery boost by 1.8s.',
     },
     B: {
-      id: 'last_delivery', name: 'Scooter Duty', icon: '🛴', kind: 'passive', ride: { speed: 1.85, execute: .28 },
-      desc: 'Always ride your e-scooter and move 85% faster. Your bag deals 28% more damage to enemies below 35% life. Hit a new enemy within 4.8s of a knockout to boost Express Delivery.',
+      id: 'last_delivery', name: 'Scooter Duty', icon: '🛴', kind: 'passive', ride: { speed: 1.85, execute: .28, firstHit: .3 },
+      desc: 'Always ride your e-scooter and move 85% faster. Your first strike on each enemy deals 30% more damage: nobody expects a delivery they never ordered. Your bag deals 28% more damage to enemies below 35% life. Hit a new enemy within 4.8s of a knockout to boost Express Delivery.',
     },
     technique: {
       name: 'Express Lane', kind: 'buff', ticks: 6, buff: { haste: 40 }, strike: { dmgMul: 1.27 },
