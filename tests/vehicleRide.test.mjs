@@ -195,3 +195,39 @@ test('the delivery bag\'s damage scale climbs by 45% between levels 60 and 100; 
   assert.ok(Math.abs(scale('aurora_delivery_bag') - 1.45) < 1e-9);      // and it stays there
   assert.equal(scale('orichalcum_toya'), 1);
 });
+
+// Where the courier bag is drawn (the translate before its rotate) and how
+// many strokes the frame makes, for one moment of a Delivery Rider swing.
+function bagFrame(u, extra = {}) {
+  const ctx = { strokes: 0 }; let last = null, bag = null, tilt = 0;
+  for (const key of ['save', 'restore', 'beginPath', 'moveTo', 'lineTo', 'closePath', 'fill',
+    'ellipse', 'rect', 'quadraticCurveTo', 'fillText', 'drawImage', 'scale', 'transform']) ctx[key] = () => {};
+  ctx.stroke = () => { ctx.strokes++; };
+  ctx.translate = (x, y) => { last = [x, y]; };
+  ctx.rotate = (r) => { bag = last; tilt = r; };
+  drawRide(ctx, 'delivery_rider', 0, 0, 43, 1, 0, false, { kind: 'combat', u, hits: [.5], ...extra }, { dx: 52, dy: -6 });
+  return { bag, tilt, strokes: ctx.strokes };
+}
+
+test('the delivery bag swings smoothly, settles back on the rack and only smears when effects are on', () => {
+  for (const ability of [undefined, 'quick_drop', 'express_delivery']) {
+    let prev = bagFrame(0, { ability });
+    for (let u = .004; u <= 1.0001; u += .004) {
+      const now = bagFrame(u, { ability });
+      assert.ok(Math.hypot(now.bag[0] - prev.bag[0], now.bag[1] - prev.bag[1]) < 5, `bag jumps at u=${u.toFixed(3)} (${ability})`);
+      assert.ok(Math.abs(now.tilt - prev.tilt) < .2, `bag flips at u=${u.toFixed(3)} (${ability})`);
+      prev = now;
+    }
+    const end = bagFrame(1, { ability }).bag, start = bagFrame(0, { ability }).bag;
+    assert.ok(Math.hypot(end[0] - start[0], end[1] - start[1]) < 1e-6, ability);
+  }
+  // Wound back behind the rider before the sweep, well out ahead at contact.
+  assert.ok(bagFrame(.24).bag[0] < 12);
+  assert.ok(bagFrame(.5).bag[0] > 100);
+  // The sweep's smear and the contact pop are extra strokes, dropped in low
+  // graphics and reduced motion.
+  for (const u of [.47, .52]) {
+    assert.ok(bagFrame(u).strokes > bagFrame(u, { low: true }).strokes, `low graphics at u=${u}`);
+    assert.ok(bagFrame(u).strokes > bagFrame(u, { calm: true }).strokes, `reduced motion at u=${u}`);
+  }
+});

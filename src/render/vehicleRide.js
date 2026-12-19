@@ -1,6 +1,6 @@
 import { professionRigSrc } from './professionArt.js';
 import { heroLit } from './herolight.js';
-import { smooth } from './motionkit.js';
+import { seg, smooth, easeOut } from './motionkit.js';
 
 // Both vehicles use a 100-unit high drawing, viewed from the kerb. Wheel
 // contact stays fixed while the sprung body and the rider's knees give.
@@ -191,7 +191,9 @@ function stroke(anim, aim, size) {
   const pitch = aim ? aim.dy / (Math.hypot(aim.dx, aim.dy) || 1) : anim.look?.elevation || 0;
   const dx = aim ? Math.abs(aim.dx) * 100 / size : 120 * Math.sqrt(Math.max(0, 1 - pitch * pitch));
   const dy = aim ? aim.dy * 100 / size : 120 * pitch;
-  return { skill: anim.ability, phase, wind, drive, brace, pitch, dx, dy, weight: anim.calm ? .22 : 1 };
+  return { skill: anim.ability, phase, wind, drive, brace, pitch, dx, dy, weight: anim.calm ? .22 : 1,
+    // The smear and contact pop are extras: low graphics and reduced motion skip them.
+    fx: !anim.low && !anim.calm };
 }
 
 function bus(ctx, t, facing, attack) {
@@ -258,27 +260,128 @@ function courierBag(ctx) {
   path(ctx, [14, 43, 10, 49, 14, 49, 13, 54, 20, 47, 16, 47, 18, 43], cream, null);
 }
 
-// The rider keeps the far hand on the brake. The near hand takes up
-// the sling, leading the box on the outward stroke. On the return the
-// weighted bag passes low over the deck before settling behind the hip.
-function sling(ctx, attack, lean, flex) {
-  const { skill, phase, wind, pitch, weight } = attack;
+// The rider keeps the far hand on the brake. The near hand takes up the
+// strap and the bag swings on it like a pendulum about a pivot ahead of the
+// shoulder: wound back behind the rider, a low fast sweep under the arm and
+// up into the foe (contact at phase 1), a short follow-through, then a slower
+// swing back onto the rack. Phase runs 0..2; everything eases, and the sweep
+// keeps its speed through contact so the follow-through carries on smoothly.
+const PIVOT_X = 60, PIVOT_Y = 45;
+const _bag = { x: 0, y: 0, a: 0, r: 0 };
+
+function swingPlan(attack, flex) {
+  const { skill, pitch, weight } = attack;
   const drop = skill === 'quick_drop', express = skill === 'express_delivery';
-  const grab = smooth(phase / .34) * (1 - smooth((phase - 1.68) / .32));
-  const swing = smooth((phase - (express ? .24 : .34)) / (express ? .76 : .66))
-    * (1 - smooth((phase - 1.06) / (drop ? .56 : .77)));
-  const arc = Math.sin(swing * Math.PI);
   const height = drop ? 13 : skill === 'wet_weather_gear' ? 7 : express ? -7 : 0;
+  // Contact lands where it always has, so the bag still meets the foe.
+  const cx = 51 + bagReach(pitch) + (express ? 6 : 0), cy = 46 + flex + height + 46 * pitch;
+  const restX = 19, restY = 46 + flex;
+  // Wind-up: back behind the rider's hip, well clear of the helmet.
+  const windX = restX + (4 - restX) * weight - (express ? 3 : 0), windY = restY + (40 - 46) * weight;
+  const a0 = Math.atan2(windY - PIVOT_Y, windX - PIVOT_X);
+  const r0 = Math.hypot(windX - PIVOT_X, windY - PIVOT_Y);
+  let a1 = Math.atan2(cy - PIVOT_Y, cx - PIVOT_X);
+  // Sweep forwards underneath (angles fall through straight down).
+  const a0u = a0 < 0 ? a0 + Math.PI * 2 : a0;
+  if (a1 > a0u) a1 -= Math.PI * 2;
+  const r1 = Math.hypot(cx - PIVOT_X, cy - PIVOT_Y);
+  const start = express ? .47 : .55, span = 1 - start;
+  // Follow-through: the drop slams on down, the others ride up past the foe.
+  const extend = (drop ? -.42 : .18) * weight;
+  // Match the follow-through's opening speed to the sweep's at contact.
+  const follow = Math.max(.1, Math.min(.36, 2 * Math.abs(extend) * span / (Math.abs(a1 - a0u) || 1)));
+  return { restX, restY, windX, windY, a0: a0u, r0, a1, r1, cx, cy, start, span, extend, follow,
+    // The strap shortens as the bag passes under the deck line.
+    dip: Math.max(0, (r0 + r1) / 2 - 32) * weight };
+}
+
+function bagAt(plan, phase, out = _bag) {
+  const { restX, restY, windX, windY, a0, r0, a1, r1, start, span, extend, follow, dip } = plan;
+  if (phase < start) {
+    // Lift the bag off the rack and draw it back, easing in and out, with a
+    // little hang at the top of the wind-up.
+    const k = smooth(phase / (start * .82));
+    out.x = restX + (windX - restX) * k;
+    out.y = restY + (windY - restY) * k - 6 * Math.sin(Math.PI * k);
+    out.a = Math.atan2(out.y - PIVOT_Y, out.x - PIVOT_X); out.r = 0;
+    return out;
+  }
+  if (phase < 1) {
+    // Accelerate through the sweep and leave contact still moving.
+    const s = seg(phase, start, 1), e = .5 * s * s + .5 * smooth(s);
+    const a = a0 + (a1 - a0) * e, r = r0 + (r1 - r0) * e - dip * Math.sin(Math.PI * e);
+    out.x = PIVOT_X + r * Math.cos(a); out.y = PIVOT_Y + r * Math.sin(a); out.a = a; out.r = r;
+    return out;
+  }
+  const f = easeOut(seg(phase, 1, 1 + follow));
+  const a = a1 - extend * f, r = r1 - 6 * f;
+  const fx = PIVOT_X + r * Math.cos(a), fy = PIVOT_Y + r * Math.sin(a);
+  // Then swing back onto the rack on a low arc, under the arm and clear of
+  // the rider's face, without scraping the road.
+  const back = smooth(seg(phase, 1 + follow, 2));
+  out.x = fx + (restX - fx) * back;
+  const baseY = fy + (restY - fy) * back;
+  out.y = baseY + Math.max(0, Math.min(40 * Math.sin(Math.PI * back), 74 - baseY));
+  out.a = a; out.r = r;
+  return out;
+}
+
+// A soft smear behind the bag along the path it has just travelled.
+function smear(ctx, plan, phase, strength) {
+  const prev = { x: 0, y: 0, a: 0, r: 0 }, cur = { x: 0, y: 0, a: 0, r: 0 };
+  bagAt(plan, phase, prev);
+  ctx.save();
+  for (let i = 1; i <= 6; i++) {
+    bagAt(plan, Math.max(0, phase - i * .055), cur);
+    const fade = 1 - i / 7;
+    ctx.globalAlpha = .5 * strength * fade;
+    path(ctx, [prev.x, prev.y, cur.x, cur.y], null, '#b9f25a', 10 + 24 * fade);
+    ctx.globalAlpha = .85 * strength * fade;
+    path(ctx, [prev.x, prev.y - 13 * fade, cur.x, cur.y - 13 * fade], null, '#ffffff', 2.2 * fade + .6);
+    prev.x = cur.x; prev.y = cur.y;
+  }
+  ctx.restore();
+}
+
+// A sticker-style pop where the bag lands: a quick ring and four sparks.
+function pop(ctx, x, y, k) {
+  const grow = easeOut(k), fade = 1 - k;
+  ctx.save();
+  ctx.globalAlpha = fade;
+  oval(ctx, x, y, 10 + 20 * grow, 8 + 16 * grow, null, cream, 3.4 * fade + 1);
+  for (let i = 0; i < 4; i++) {
+    const a = -1.1 + i * .72, inner = 16 + 14 * grow, outer = inner + 10 * fade + 3;
+    const spark = [x + inner * Math.cos(a), y + inner * Math.sin(a), x + outer * Math.cos(a), y + outer * Math.sin(a)];
+    path(ctx, spark, null, ink, 5);
+    path(ctx, spark, null, '#ffe680', 2.6);
+  }
+  ctx.restore();
+}
+
+function sling(ctx, attack, lean, flex) {
+  const { phase, weight } = attack;
+  const plan = swingPlan(attack, flex);
+  const { x: bx, y: by } = bagAt(plan, phase);
+  const swinging = phase > 0 && phase < 2 && weight > 0;
+  // The near hand lets go of the handlebar for the whole swing.
+  const grab = smooth(phase / .22) * (1 - smooth((phase - 1.72) / .28));
   const sx = 42 + lean, sy = 47 + flex;
-  const reach = bagReach(pitch) + (express ? 6 : 0);
-  const bx = 19 + (32 + reach) * swing - 10 * wind * weight;
-  const by = 46 + flex + (height + 46 * pitch) * swing ** 3
-    + arc * (phase < 1 ? 24 : 29) + 4 * wind * weight;
-  const tilt = weight * (swing * (.32 + pitch * .52) + arc * (phase < 1 ? -.42 : .34) - wind * .27);
-  // Hold the strap short beside the bag before paying it out. Project
-  // the elbow of the two 18-unit links so the sleeve never stretches.
-  const gripX = bx + (7 - 34 * swing) + 13 * arc * (phase < 1 ? 1 : -1) - 12 * pitch * swing;
-  const gripY = Math.max(43 - 13 * swing ** 4, by - 13 - 4 * arc - 13 * pitch * swing);
+  // Turn the lid (where the strap ties on) towards the shoulder, easing in
+  // from the bag's upright rest and back to it as it settles.
+  const toX = bx - sx, toY = by - sy, far = Math.hypot(toX, toY) || 1;
+  const settle = smooth(phase / .3) * (1 - smooth((phase - 1.55) / .45));
+  const tilt = swinging ? weight * settle * .8 * Math.atan2(-toX, toY) : 0;
+  // The fast part of the sweep stretches the bag along the strap; contact
+  // squashes it flat for a beat before it springs back.
+  const rush = phase > plan.start && phase < 1 ? Math.sin(Math.PI * seg(phase, plan.start, 1)) ** 2 : 0;
+  const impact = smooth(seg(phase, .95, 1.01)) * (1 - smooth(seg(phase, 1.01, 1.22)));
+  const stretchY = 1 + (.13 * rush - .2 * impact) * weight, stretchX = 1 + (-.07 * rush + .24 * impact) * weight;
+  const trail = attack.fx ? weight * seg(phase, plan.start + .08, plan.start + .2) * (1 - seg(phase, 1.04, 1.2)) : 0;
+  if (trail > .01) smear(ctx, plan, phase, trail);
+  // The hand rides out along the strap: an arm's length towards the bag,
+  // never past it, so the strap always shows between hand and lid.
+  const armLen = Math.max(0, Math.min(27, far - 36));
+  const gripX = sx + toX * armLen / far, gripY = sy + toY * armLen / far;
   const dx = 68 + grab * (gripX - 68) - sx, dy = 52 + grab * (gripY - 52) - sy;
   const dist = Math.hypot(dx, dy) || 1;
   const span = Math.min(35, dist);
@@ -287,20 +390,27 @@ function sling(ctx, attack, lean, flex) {
   const ex = (sx + hx) / 2 - dy * bend / dist;
   const ey = (sy + hy) / 2 + dx * bend / dist;
   const cosine = Math.cos(tilt), sine = Math.sin(tilt);
-  // Two straps attach to the rotating lid. The rider first releases the
-  // handlebar and hooks the strap before the bag leaves the shoulder.
+  // Two straps attach to the rotating lid. At rest they stay hooked on the
+  // shoulder while the near hand holds the handlebar.
   const hookX = sx + (hx - sx) * grab, hookY = sy + (hy - sy) * grab;
-  const strap = [bx - 11 * cosine + 14 * sine, by - 11 * sine - 14 * cosine,
-    hookX, hookY, bx + 12 * cosine + 14 * sine, by + 12 * sine - 14 * cosine];
+  const lid = 14 * stretchY;
+  const strap = [bx - 11 * stretchX * cosine + lid * sine, by - 11 * stretchX * sine - lid * cosine,
+    hookX, hookY, bx + 12 * stretchX * cosine + lid * sine, by + 12 * stretchX * sine - lid * cosine];
   path(ctx, strap, null, ink, 4.6);
   path(ctx, strap, null, '#d0fa75', 1.6);
   ctx.save();
   ctx.translate(bx, by);
   ctx.rotate(tilt);
+  if (stretchX !== 1 || stretchY !== 1) ctx.scale(stretchX, stretchY);
   ctx.translate(-19, -46);
   courierBag(ctx);
   ctx.restore();
   arm(ctx, sx, sy, ex, ey, hx, hy);
+  if (attack.fx && phase >= 1 && phase < 1.26 && weight > .5) {
+    // Pop on the far face of the bag, the side that meets the foe.
+    const out = Math.atan2(by - PIVOT_Y, bx - PIVOT_X);
+    pop(ctx, bx + 17 * Math.cos(out), by + 17 * Math.sin(out), (phase - 1) / .26);
+  }
 }
 
 function arm(ctx, sx, sy, ex, ey, hx, hy) {
@@ -314,7 +424,7 @@ function arm(ctx, sx, sy, ex, ey, hx, hy) {
 // Keep a rising swing clear of the helmet. At rest the same sling stays
 // hooked at the shoulder while the near hand holds the handlebar.
 const bagReach = pitch => 66 - (pitch < 0 ? 18 : 35) * pitch * pitch;
-const parked = { phase: 0, wind: 0, pitch: 0, weight: 0 };
+const parked = { phase: 0, wind: 0, pitch: 0, weight: 0, fx: false };
 
 function scooter(ctx, t, attack) {
   let flex = 1.2 * Math.sin(t * .023), lean = 0, roll = t * .023;
