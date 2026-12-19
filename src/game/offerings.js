@@ -1,6 +1,7 @@
 import { getItem } from '../data/items.js';
 import { LIFE_STAGES, LIFE_STAGES_ADV, LIFE_STAGES_WILD } from '../data/lifeskills.js';
 import { TOWN_ERRANDS } from '../data/townErrands.js';
+import { classJobNeeds } from './classquests.js';
 import { isBone } from '../data/bones.js';
 import { materialKind, materialPoints } from './materials.js';
 import { isSalvageable } from './salvage.js';
@@ -83,6 +84,7 @@ export function questNeeds(game) {
       if (step.alternative) out.add(step.alternative.item);
     }
   }
+  for (const id of classJobNeeds(game)) out.add(id);   // a class job's hand-in
   if (on('bone_collector')) for (const s of game.inventory.slots) if (s && isBone(s.id)) out.add(s.id);
   return out;
 }

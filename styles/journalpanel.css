@@ -217,6 +217,9 @@
   line-height: 1.3;
 }
 #game-root #quest-panel .journal-views button[aria-pressed="true"] span { background: var(--jp-mint); color: var(--jp-ink); }
+/* Class jobs (classjobsui.js) are their own list, not a quest state: a full-width
+   pill under the three state filters. Its card's Give up pill sits where Set main does. */
+#game-root #quest-panel .journal-views button[data-journal-view="classJobs"] { grid-column: 1 / -1; }
 /* Scrolled, the filters stick just under the sub-tab row rather than over it,
    so both stay in reach. The offsets are that row's height less the 7-9px it
    sticks above the panel's edge (main.css #panel-subtabs). */

@@ -15,12 +15,15 @@ import { linkHTML } from './links.js';
 import { districtArtwork } from '../data/districtVisuals.js';
 import { questReturnTask } from './taskreturn.js';
 import { patchParts } from './slotgrid.js';
+import { classJobsList, classJobsParts, wireClassJobs } from './classjobsui.js';
+import { classJobsReady } from '../game/classquests.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const VIEWS = [
   ['active', 'Active', 'Active quests', 'No active quests. Browse the quests you can start.'],
   ['notStarted', 'Not started', 'Quests to start', 'You’ve started every quest.'],
   ['done', 'Completed', 'Completed quests', 'Completed quests and their travel rewards will appear here.'],
+  ['classJobs', 'Class jobs', 'Class jobs', ''],   // repeatable jobs for your class (classjobsui.js)
 ];
 
 /** Show a measured objective where one exists. A step number is a position in a quest. */
@@ -121,8 +124,10 @@ export function renderQuestJournal(ui, panel) {
     ui._journalViewport = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 500px)');
     ui._journalViewport.addEventListener?.('change', () => ui.renderQuestPanel());
   }
-  const lists = { active: [], notStarted: [], done: [] };
+  const lists = { active: [], notStarted: [], done: [], classJobs: classJobsList(game) };
   for (const d of QUESTS) (lists[game.quests[d.id]?.state] || lists.notStarted).push(d);
+  // The class jobs arrive just after startup (classquests.js): draw them once they do.
+  if (!ui._journalJobsWait) ui._journalJobsWait = classJobsReady.then(() => ui.renderQuestPanel?.());
   const view = VIEWS.find(([id]) => id === ui._journalView) || VIEWS[lists.active.length ? 0 : 1];
   const [id, , heading, empty] = view;
   const done = lists.done.length, aq = game.autoQuestPick();
@@ -135,7 +140,8 @@ export function renderQuestJournal(ui, panel) {
   const auto = `<button type="button" class="q-auto${game.autoQuest ? ' on' : ''}" aria-pressed="${game.autoQuest}" data-journal-focus="auto">
     <span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-auto-quest', '&#128220;', 28)}</span><span class="ab-switch" aria-hidden="true"><i></i></span><span class="ab-text"><b class="ab-label">Auto quest</b>
     <span class="ab-status">${game.autoQuest ? 'On' : 'Off'}${aqName ? ` · ${esc(aqName)}` : ''}</span></span></button>`;
-  const inOrder = lists[id].map((d) => ({ d, guide: game.questGuide(d.id) }));
+  const jobs = id === 'classJobs';
+  const inOrder = jobs ? [] : lists[id].map((d) => ({ d, guide: game.questGuide(d.id) }));
   if (id === 'notStarted') inOrder.sort((a, b) => (a.guide.kind === 'none') - (b.guide.kind === 'none'));
   const main = id === 'active' && lists.active.find((d) => d.id === game.primaryQuestId);
   const key = (action) => `<kbd>${esc(shortcutLabel(game.shortcutBindings, action))}</kbd>`;
@@ -143,7 +149,7 @@ export function renderQuestJournal(ui, panel) {
     ${key('J')} or ${key('Shift+Q')} · ${main ? `Next step for <b>${esc(main.name)}</b>` : 'Next step for the first available quest. Set a main quest to choose.'}</p>` : '';
   const openBriefs = new Set([...panel.querySelectorAll('.journal-brief[open]')].map((el) => el.closest('[data-quest]').dataset.quest));
   const extrasOpen = panel.querySelector('.journal-extras')?.open;
-  const cards = inOrder.map(({ d, guide }) => questCard(game, d, id, guide, openBriefs.has(d.id)));
+  const cards = jobs ? classJobsParts(game, openBriefs) : inOrder.map(({ d, guide }) => questCard(game, d, id, guide, openBriefs.has(d.id)));
   const points = game.questPoints(), awards = game.achievements?.size || 0;
   // The summary banner: quests done (with a meter), quest points and awards.
   const stats = pictures(`<div class="journal-tally"><span class="jt-art" aria-hidden="true">${tabIconSVG('quests', 44)}</span>
@@ -155,7 +161,7 @@ export function renderQuestJournal(ui, panel) {
   // The list in pieces (one per card), so a redraw swaps only the pieces
   // that changed: a step ticking over on one quest used to rebuild every
   // card, picture and button in the journal. Joined, they are the whole list.
-  const parts = [lists.active.length ? '' : advice, `
+  const parts = [lists.active.length || jobs ? '' : advice, `
     <h3 class="journal-heading">${heading}</h3>`, shortcut, ...(cards.length ? cards : [`<p class="journal-empty">${empty}</p>`]), `
     ${auto}`, `
     <details class="journal-extras"${extrasOpen ? ' open' : ''}><summary data-journal-focus="activities"><span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-objective', '&#127919;', 28)}</span><span class="jp-row-label">Other goals and bounties</span>${game.worldEvents?.active ? ' <span class="q-chip active">Event live</span>' : ''}</summary>
@@ -232,6 +238,7 @@ export function renderQuestJournal(ui, panel) {
     (root.matches?.('.q-auto') ? root : root.querySelector('.q-auto'))?.addEventListener('click', () => game.toggleAutoQuest());
     wireEventsPanel(ui, root);
     wireWhatNext(ui, root, liveGoals);
+    wireClassJobs(game, root, () => ui.renderQuestPanel());
   };
   if (!fresh) wire(content);
   else for (const { nodes } of fresh) for (const node of nodes) if (node.nodeType === 1) wire(node);

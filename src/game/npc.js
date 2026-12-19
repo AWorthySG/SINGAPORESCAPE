@@ -165,6 +165,7 @@ export class NPC extends Character {
     this._lastSplat = undefined; this._splatN = undefined; this._splatRow = undefined; this._raceSaid = undefined;
     this._splashSplat = undefined; this._periodicSplat = undefined;
     this._weakTag = undefined;    // the one hit number on it that wears "weak!" (renderer.js)
+    this.riderOpened = false;     // a Delivery Rider has landed the first strike (Scooter Duty)
     // The hit-stop window starts as 0 to 0 (no stop), a number rather than
     // undefined: every frame compares it with the clock for each monster in
     // reach, and comparing a number with undefined made V8 box the clock

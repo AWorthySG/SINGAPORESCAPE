@@ -23,10 +23,15 @@ import * as QC from './questchoices.js';   // the Good / Evil choice at a line's
 import { TEMASEK_QUEST, setTemasekCargo, temasekCargoStep } from './sealCargo.js';
 import { RIFT_OUTPOST_ESME, riftLampsActive, riftOutpostAction, riftOutpostDialogue } from './riftoutpost.js';
 import { placementStep } from './bakedPlacements.js';
+import * as CQ from './classquests.js';   // class jobs run on this engine too
 
 export const LINE_BY_ID = Object.fromEntries(QUEST_LINES.map((l) => [l.id, l]));
-export const isRegionQuest = (id) => !!LINE_BY_ID[id];
+export const isRegionQuest = (id) => !!LINE_BY_ID[id] || CQ.isClassJob(id);
 const LINE_BY_GIVER = Object.fromEntries(QUEST_LINES.map((l) => [l.giver, l]));
+// A class job (classquests.js) is a line too, but its state is the one running
+// job in game.classJobs rather than an entry of game.quests.
+const lineOf = (id) => LINE_BY_ID[id] || CQ.classJobLine(id);
+const questOf = (game, l) => (l.classJob ? CQ.classJobState(game, l.id) : game.quests[l.id]);
 
 // A line's named foe is one of its kind made into a small boss: this much more
 // life, harder hits and a bigger body. It never turns champion and never respawns.
@@ -96,6 +101,13 @@ export function syncRegionQuests(game) {
     const st = q?.state === 'active' && l.steps[q.step];
     if (st?.kind === 'foe') ensureFoe(game, l, st);
   }
+  // A class job's foe waits too (once the job data has loaded).
+  CQ.classJobsReady.then(() => {
+    for (const l of CQ.activeClassJobLines(game)) {
+      const st = l.steps[questOf(game, l).step];
+      if (st?.kind === 'foe') ensureFoe(game, l, st);
+    }
+  });
 }
 
 // Gathering spots beside the giver: free tiles with nothing blocked or built
@@ -173,6 +185,7 @@ function ensureFoe(game, l, st) {
 // ---------------- Guide ("Go" and auto quest) ----------------
 /** What a line needs next, in questGuide's shape. */
 export function regionGuide(game, id) {
+  if (CQ.isClassJob(id)) return CQ.classJobGuide(game, id, stepGuide);
   const l = LINE_BY_ID[id], q = game.quests[id];
   if (!l || !q) return { text: '', kind: 'none' };
   const local = l.townErrand ? { zone: l.region } : {};
@@ -182,29 +195,37 @@ export function regionGuide(game, id) {
     if (game.fightLevel() < l.level) return { text: `Reach fight level ${l.level} to start`, kind: 'none' };
     return talk(l.giver, `Start it with ${getNpc(l.giver).name}`);
   }
+  return stepGuide(game, l, q);
+}
+
+/** The guide for the step an active line is on (a class job's too). */
+function stepGuide(game, l, q) {
+  const local = l.townErrand ? { zone: l.region } : {};
+  const talk = (npcId, text) => ({ kind: 'npc', npcId, ...local, text });
   const st = currentStep(game, l, q);
   if (!st) return talk(l.giver, `Talk to ${getNpc(l.giver).name}`);
   const inv = (item) => game.inventory.count(item);
   switch (st.kind) {
-    case 'kill': return { kind: 'hunt', target: st.npc, text: `${st.text} (${Math.min(q.n || 0, st.qty)}/${st.qty})` };
+    case 'kill': return { kind: 'hunt', ...(st.family ? { family: st.family } : { target: st.npc }), text: `${st.text} (${Math.min(q.n || 0, st.qty)}/${st.qty})` };
     case 'foe': return { kind: 'hunt', target: st.npc, npc: ensureFoe(game, l, st), text: st.text };
     case 'talk': return talk(st.to || l.giver, st.text);
     case 'object': return { kind: 'obj', objId: st.objId, zone: st.zone, needsBagSpace: false, text: st.text };
     case 'give': {
       const have = inv(st.item), left = st.qty - have;
       const recipient = st.to || l.giver;
+      const from = st.zone ? { zone: st.zone } : local;   // a class job's pick-up point
       if (l.townErrand && (left <= 0 || alternativeReady(game, st.alternative))) return talk(recipient, `Hand in to ${getNpc(recipient).name}`);
       if (left <= 0) return talk(recipient, `${st.text} (${st.qty}/${st.qty})`);
       for (const v of st.via) {
         if (v.fish && inv(v.fish) < left) return game._fishQuest(v.obj, v.fish, left, st.text);
         if (v.need) {
           const needed = v.qty ?? left;
-          if (inv(v.need) < needed) return { kind: 'obj', objId: v.obj, ...local,
+          if (inv(v.need) < needed) return { kind: 'obj', objId: v.obj, ...from,
             text: `${st.text}: get ${getItem(v.need).name.toLowerCase()} (${inv(v.need)}/${needed})` };
           continue;
         }
-        if (v.shop) return { kind: 'npc', npcId: v.shop, ...local, buy: { item: st.item, qty: st.qty }, text: `${st.text} (${have}/${st.qty})` };
-        return { kind: 'obj', objId: v.obj, ...local, ...(v.make ? { make: st.item, makeNeeded: left } : {}), text: `${st.text} (${have}/${st.qty})` };
+        if (v.shop) return { kind: 'npc', npcId: v.shop, ...from, buy: { item: st.item, qty: st.qty }, text: `${st.text} (${have}/${st.qty})` };
+        return { kind: 'obj', objId: v.obj, ...from, ...(v.make ? { make: st.item, makeNeeded: left } : {}), text: `${st.text} (${have}/${st.qty})` };
       }
       return talk(st.to || l.giver, st.text);
     }
@@ -228,11 +249,11 @@ function startLine(game, l) {
 }
 
 function advance(game, l) {
-  const q = game.quests[l.id];
+  const q = questOf(game, l);
   q.step++;
   q.n = 0;
   const st = l.steps[q.step];
-  if (!st) { completeLine(game, l); return; }
+  if (!st) { if (l.classJob) CQ.completeClassJob(game, l); else completeLine(game, l); return; }
   game.msg(`${l.name}: ${st.text}.`, 'system');
   if (st.kind === 'foe') ensureFoe(game, l, st);
 }
@@ -240,8 +261,8 @@ function advance(game, l) {
 /** Do the talk or hand-in the line is waiting on. True if it moved on. */
 function stepAtNpc(game, l, useAlternative = false) {
   game._rqSaid = '';
-  const q = game.quests[l.id];
-  const st = q.state === 'active' && currentStep(game, l, q);
+  const q = questOf(game, l);
+  const st = q?.state === 'active' && currentStep(game, l, q);
   if (!st || (st.kind !== 'talk' && st.kind !== 'give')) return false;
   const alt = st.alternative;
   if (useAlternative && (st.kind !== 'give' || !alternativeReady(game, alt))) return false;
@@ -283,18 +304,18 @@ export function onRegionKill(game, npc) {
   if (npc.rqFoe) {
     npc.temporary = true;          // gone for good (removed next tick), not respawned
     game.hasTemps = true;
-    const l = LINE_BY_ID[npc.rqFoe], q = game.quests[npc.rqFoe];
+    const l = lineOf(npc.rqFoe), q = l && questOf(game, l);
     if (q?.state === 'active' && l.steps[q.step]?.kind === 'foe') {
       game.msg(`You have defeated ${npc.def.name}!`, 'level');
       advance(game, l);
       changed = true;
     }
   }
-  for (const l of REGION_LINES) {
-    const q = game.quests[l.id];
+  for (const l of [...REGION_LINES, ...CQ.activeClassJobLines(game)]) {
+    const q = questOf(game, l);
     if (q?.state !== 'active') continue;
     const st = l.steps[q.step];
-    if (st?.kind !== 'kill' || npc.npcId !== st.npc) continue;
+    if (st?.kind !== 'kill' || !CQ.killCounts(st, npc)) continue;
     q.n = (q.n || 0) + 1;
     changed = true;
     if (q.n >= st.qty) advance(game, l);
@@ -354,9 +375,12 @@ export function regionTeleport(game, id) {
 export function regionAction(game, action) {
   const [, verb, id] = action.split(':');
   if (verb === 'rift') return riftOutpostAction(game, id);
-  const l = LINE_BY_ID[id];
+  if (verb === 'cqstart') return CQ.startClassJob(game, id);
+  if (verb === 'cqquit') return CQ.abandonClassJob(game);
+  const l = lineOf(id);
   if (!l) return false;
-  const q = game.quests[id];
+  if (l.classJob && verb !== 'talk' && verb !== 'alternative') return false;
+  const q = questOf(game, l);
   switch (verb) {
     case 'start': return startLine(game, l);
     case 'talk': return stepAtNpc(game, l);
@@ -395,7 +419,7 @@ export function regionDialogue(game, npc, questId = null) {
   const id = npc.npcId, speaker = npc.name;
   const l = LINE_BY_GIVER[id];
   const requested = Object.hasOwn(LINE_BY_ID, questId) ? LINE_BY_ID[questId] : null;
-  const lines = requested ? [requested, ...QUEST_LINES.filter((line) => line !== requested)] : QUEST_LINES;
+  const lines = [...CQ.activeClassJobLines(game), ...(requested ? [requested, ...QUEST_LINES.filter((line) => line !== requested)] : QUEST_LINES)];
   const local = getDialogue(l?.localDialogue || npc.def.localDialogue);
   const localOptions = local?.start.options.filter((option) => option.next !== 'end') || [];
   const node = (text, options = [], questConversation = !!l) => ({
@@ -404,7 +428,7 @@ export function regionDialogue(game, npc, questId = null) {
   const build = () => {
     // Try the selected quest first, if its current step still needs this person.
     for (const l of lines) {
-      const q = game.quests[l.id];
+      const q = questOf(game, l);
       const st = q?.state === 'active' && currentStep(game, l, q);
       if (!st || (st.kind !== 'talk' && st.kind !== 'give') || (st.to || l.giver) !== id) continue;
       if (st.kind === 'talk') {
@@ -435,10 +459,20 @@ export function regionDialogue(game, npc, questId = null) {
     if (game.fightLevel() < l.level) return node(`${l.intro} Hmm, come back when you're a bit stronger (fight level ${l.level}).`);
     return node(l.intro, [{ label: 'Need a hand with anything?', next: 'offer' }]);
   };
+  // Class jobs this person hands out add a line to the greeting (classquests.js).
+  const jobs = CQ.classJobDialogue(game, id, speaker);
+  const withJobs = (n) => {
+    if (!jobs.option || QC.choicePending(game, l?.id)) return n;   // a Good / Evil choice comes first
+    const at = n.options.findIndex((o) => o.next === 'end');
+    const options = [...n.options];
+    options.splice(at < 0 ? options.length : at, 0, jobs.option);
+    return { ...n, options };
+  };
   const tree = {
     ...local,
+    ...jobs.nodes,
     // A Paragon or a Villain hears about it first (questChoices.js TIER_LINES).
-    get start() { const n = build(), t = QC.tierLine(game, id); return t ? { ...n, text: `${t} ${n.text}` } : n; },
+    get start() { const n = withJobs(build()), t = QC.tierLine(game, id); return t ? { ...n, text: `${t} ${n.text}` } : n; },
     get offer() {
       return { speaker, text: l?.offer || '', options: [{ label: "I'll help.", action: `rq:start:${l?.id}`, next: 'start' }, { label: 'Maybe later.', next: 'end' }] };
     },
