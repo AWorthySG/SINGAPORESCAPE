@@ -93,7 +93,7 @@ test('every path has original art, named skills and a working combo in the class
   for (const s of [names, finishers, art]) assert.equal(s.size, CLASSES.length * 3);
 });
 
-test('level, class and combat restrictions also apply to changes from the gallery', () => {
+test('level, class, knock-out and duel restrictions apply to gallery changes, but a fight does not', () => {
   assert.equal(chooseAwakening(hero('rogue', AWAKEN_LEVEL - 1), 'rogue', 1), false);
   const g = hero('rogue', AWAKEN_LEVEL);
   assert.equal(chooseAwakening(g, 'wizard', 0), false);
@@ -102,9 +102,18 @@ test('level, class and combat restrictions also apply to changes from the galler
   for (const key of ['queuedAbility', 'armedAbility', '_strikeAb', 'arenaDuel']) {
     assert.equal(chooseAwakening({ ...g, [key]: {} }, 'rogue', 2), false);
   }
+  // A path can change mid-fight and during waves; the combo in progress is dropped.
   g._inCombat = () => true;
-  assert.equal(chooseAwakening(g, 'rogue', 2), false);
-  assert.equal(g.awakening.path, 1);
+  g.waves = { active: true };
+  g.awakeningChain = { until: g.tickCount + 5 };
+  g.stackBuffs.awakening = { id: 'awakening', until: g.tickCount + 5 };
+  assert.ok(chooseAwakening(g, 'rogue', 2));
+  assert.equal(g.awakening.path, 2);
+  assert.equal(g.awakeningChain, null);
+  assert.equal(g.stackBuffs.awakening, undefined);
+  g.player = { ...g.player, alive: false };
+  assert.equal(chooseAwakening(g, 'rogue', 0), false, 'not while knocked out');
+  assert.equal(g.awakening.path, 2);
 });
 
 test('class techniques participate only in their assigned slots, including in background play', () => {
