@@ -130,7 +130,7 @@ for a cross-island run or a named foe.
 ## Repeating
 
 - One class job on the go at a time. A player can take one from its giver or
-  with "Take job" in the Journal, and can "Give up" a job there (no pay, no wait).
+  with "Take" in the Journal, and can "Give up" a job there (no pay, no wait).
 - A finished job can be taken again after **10 minutes of play**
   (`CLASS_JOB_COOLDOWN_MS`); the three jobs rotate.
 - Only the player's own class's jobs are offered. A job left over from another

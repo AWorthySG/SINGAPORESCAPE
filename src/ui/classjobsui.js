@@ -38,12 +38,13 @@ function cardHTML(game, l, open) {
     busy: ['Later', 'todo locked'],
     locked: ['Locked', 'todo locked'],
   }[status] || ['', 'todo locked'];
-  const canGo = guide.kind !== 'none';
+  // An open job is taken right here (its giver offers it too); a running one has "Go".
+  const button = status === 'available'
+    ? `<button type="button" class="q-go cj-take" data-cj-take="${l.id}" data-journal-focus="take-${l.id}" aria-label="Take the job ${esc(l.name)} now">Take</button>`
+    : active && guide.kind !== 'none' ? `<button type="button" class="q-go" data-quest="${l.id}" data-journal-focus="go-${l.id}" aria-label="Go to the next step for ${esc(l.name)}">Go</button>` : '';
   const next = guide.text ? `<div class="q-foot journal-next">
-    <div class="q-next"><b>${active ? 'Next step' : status === 'available' ? 'Giver' : 'Requirement'}</b><span>${esc(guide.text)}</span></div>
-    ${canGo ? `<button type="button" class="q-go" data-quest="${l.id}" data-journal-focus="go-${l.id}" aria-label="Go to the next step for ${esc(l.name)}">Go</button>` : ''}</div>` : '';
-  const take = status === 'available'
-    ? `<button type="button" class="q-go cj-take" data-cj-take="${l.id}" data-journal-focus="take-${l.id}" aria-label="Take the job ${esc(l.name)} now">Take job</button>` : '';
+    <div class="q-next"><b>${active ? 'Next step' : status === 'available' ? 'Giver' : 'Requirement'}</b><span>${esc(status === 'available' ? getNpc(l.giver).name : guide.text)}</span></div>
+    ${button}</div>` : '';
   const quit = active
     ? `<button type="button" class="jp-main-quest cj-quit" data-cj-quit="${l.id}" data-journal-focus="quit-${l.id}" aria-label="Give up ${esc(l.name)}">Give up</button>` : '';
   const brief = `<span class="q-desc">${esc(l.desc)} From ${esc(getNpc(l.giver).name)}.${times ? ` Done ${times} time${times === 1 ? '' : 's'}.` : ''}</span>`;
@@ -52,7 +53,6 @@ function cardHTML(game, l, open) {
     <div class="q-top"><span class="jp-icon" aria-hidden="true">${skillIconSVG(l.combat, 34)}</span><b>${esc(l.name)}</b><span class="q-chip ${chip}">${esc(chipText)}</span></div>
     ${label ? `<div class="journal-objective"><span class="q-prog">${esc(label)}</span></div>` : ''}
     ${next}
-    ${take ? `<div class="q-foot">${take}</div>` : ''}
     <div class="jp-quest-footer">${details}${quit}</div>
   </article>`;
 }
