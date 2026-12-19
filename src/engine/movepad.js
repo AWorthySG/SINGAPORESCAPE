@@ -89,6 +89,7 @@ export class MovePad {
       this.stick.x = this.stick.y = 0;
       this._push();
     };
+    this.reset = reset;   // also when a PvP match takes over the keys (main.js)
     window.addEventListener('blur', reset);
     window.addEventListener('pagehide', reset);
     if (window.screen?.orientation?.addEventListener) window.screen.orientation.addEventListener('change', reset);

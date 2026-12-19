@@ -1,6 +1,7 @@
 // Live and computer matches share the same controls. The rated ladder is
 // separate, with ghost opponents fought in the player's own world.
 import { mountLiveLobby } from './liveLobby.js';
+import { openPvpScene } from './pvpScene.js';
 import { buildCarryLook } from '../arena/liveLook.js';
 import { PROFILES, VALID_CLASSES } from '../arena/rules.js';
 import { arenaCall, fighterCard, duelBlocker, startDuel, finishDuel, DUEL_TICKS } from '../game/arena.js';
@@ -31,11 +32,13 @@ function button(label, cls, onClick) {
   return b;
 }
 
-export function openArena(ui, tab = 'live') {
+// `notice` is shown in the lobby on opening and `kept` carries the last
+// lobby's choices (both when coming back from a match).
+export function openArena(ui, tab = 'live', notice = '', kept = null) {
   const game = ui.game;
   const c = cloud();
-  const picks = { cls: VALID_CLASSES.has(game.jobClass) ? game.jobClass : 'hawker' };
-  picks.rival = picks.cls === 'bus_captain' ? 'delivery_rider' : 'bus_captain';
+  const picks = kept || { cls: VALID_CLASSES.has(game.jobClass) ? game.jobClass : 'hawker' };
+  picks.rival ||= picks.cls === 'bus_captain' ? 'delivery_rider' : 'bus_captain';
   let generation = 0;
   let clean;
   const leave = () => {
@@ -44,6 +47,8 @@ export function openArena(ui, tab = 'live') {
     clean = null;
   };
   const render = (body, message = '') => {
+    message ||= notice;
+    notice = '';
     leave();
     const mine = generation;
     const modal = ui.modal;
@@ -71,8 +76,16 @@ export function openArena(ui, tab = 'live') {
     root.appendChild(box);
     const redraw = msg => render(body, typeof msg === 'string' ? msg : '');
     if (tab === 'live' || tab === 'practice') {
+      // A match leaves this window for its own battleground scene; coming
+      // back to the lobby reopens the window on the same tab.
+      const lobbyTab = tab;
+      const scene = {
+        open: (info) => openPvpScene(ui, info),
+        closeWindow: () => { if (ui.modal === modal) ui.closeModal(); },
+        back: (text) => openArena(ui, lobbyTab, text, picks),
+      };
       clean = mountLiveLobby(box, { tabs, picks, practice: tab === 'practice', account: c.account, signIn, redraw, message,
-        look: buildCarryLook(game) });
+        look: buildCarryLook(game), scene });
       return;
     }
     box.appendChild(el('p', 'arena-note', 'Stepping into the Arena…'));
