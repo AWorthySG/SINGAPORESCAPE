@@ -1,3 +1,422 @@
-// Class jobs for the service classes. Format: index.js and docs/class-quests.md.
+// Class jobs for the service professions (src/data/jobs/service.js): unemployed,
+// firefighter, staff_nurse, estate_technician, bus_captain, barber, florist,
+// wildlife_rescuer. Format: index.js; writing guide: docs/class-quests.md.
 export const CLASS_QUESTS = {
+  // Odd jobs, a job interview and a day's labour: every job is a step closer to the next one.
+  unemployed: {
+    life: 'construction',
+    quests: [
+      {
+        id: 'cq_unemployed_odd_jobs', name: 'Odd Jobs on Ubin', giver: 'town_ubin_aminah', effort: 1.2,
+        desc: 'Mend Auntie Siew’s fence and see off the boars that knocked it down. Cash in hand, lunch included.',
+        offer: 'Looking for work? The boars flattened Auntie Siew’s fence again. Saw her two planks, chase the boars back into the scrub, and I’ll pay you fair. Nobody on Ubin turns away a willing pair of hands.',
+        thanks: 'The fence is standing and Siew is singing again. Come by whenever you need a day’s work.',
+        steps: [
+          { kind: 'give', to: 'town_ubin_siew', item: 'plank', qty: 2,
+            via: [{ need: 'logs', qty: 2, obj: 'tree' }, { obj: 'sawmill', make: true }],
+            text: 'Saw two planks and bring them to Auntie Siew for her fence', label: 'Two planks for the fence.',
+            say: 'Straight and true! Now, those boars will be back by sundown unless someone shows them the way home.' },
+          { kind: 'kill', family: 'wild_boar', qty: 3, text: 'Chase off the wild boars that flattened the fence' },
+          { kind: 'talk', text: 'Tell Mak Aminah the fence is mended', reply: 'The fence is up and the boars have gone.',
+            say: 'Good work, honest work. Here’s your pay, and a packet of nasi lemak for the ferry ride home.' },
+        ],
+      },
+      {
+        id: 'cq_unemployed_job_interview', name: 'The Job Interview', giver: 'town_marina_celia', life: 'papermaking',
+        desc: 'Print a fresh CV, then face the interview at the Marina Bay hotel. Celia is rooting for you.',
+        offer: 'The hotel by the bay is hiring, and Wei Jie owes me a favour. Press two clean sheets of paper for your CV, bring them here and I’ll help you lay it out. Then go and be yourself. You’ve got this.',
+        thanks: 'Whatever they decide, you walked in and gave it your best. That counts for a lot. There’ll be more interviews.',
+        steps: [
+          { kind: 'give', item: 'reed_paper', qty: 2,
+            via: [{ need: 'paper_reed', qty: 2, obj: 'mint_verge' }, { obj: 'paper_press', make: true }],
+            text: 'Press two sheets of reed paper for your CV and bring them to Celia Tan', label: 'Two sheets, nice and crisp.',
+            say: 'Lovely. Skills at the top, kind words from your old boss underneath. Now off you go, and stand up straight.' },
+          { kind: 'talk', to: 'rq_wei_jie', text: 'Go to your interview with Concierge Wei Jie', reply: 'I’m a quick learner, I’m good with people, and I don’t give up.',
+            say: 'That’s exactly what a front desk needs. We’ll be in touch, but between us, I liked what I heard.' },
+          { kind: 'talk', text: 'Tell Celia Tan how the interview went', reply: 'I think it went well. He said they’ll be in touch.',
+            say: 'See? I knew it. Let me buy you a kopi while we wait for the call.' },
+        ],
+      },
+      {
+        id: 'cq_unemployed_day_labour', name: 'A Day at Kranji', giver: 'town_kranji_muthu', life: 'farming',
+        desc: 'A day’s work on Muthu’s farm: plant the chilli beds and clear the rats from the tool shed.',
+        offer: 'Harvest season and I’m two hands short. Buy chilli seeds from the farm shop and take them to Nur Iman for the new beds, then clear the rats out of my tool shed. Do it well and I’ll write you a reference.',
+        thanks: 'Hard worker, never late, good with the hoe. That’s what my reference says, and every word is true.',
+        steps: [
+          { kind: 'give', to: 'town_kranji_iman', item: 'chilli_seed', qty: 2, via: [{ shop: 'farmer' }], zone: 'Kranji Farmlands',
+            text: 'Buy two chilli seeds at the Kranji farm shop and bring them to Nur Iman', label: 'Two chilli seeds for the new beds.',
+            say: 'Into the warm end of the bed they go. Muthu’s shed is next, mind your ankles, the rats bite.' },
+          { kind: 'kill', family: 'rat', qty: 5, text: 'Clear the rats out of Muthu’s tool shed' },
+          { kind: 'talk', text: 'Collect your pay and reference from Muthu', reply: 'Seeds planted and the shed is clear.',
+            say: 'Here’s your day’s pay, and the reference. Show it to anyone hiring. They’d be lucky to have you.' },
+        ],
+      },
+    ],
+  },
+
+  // Fire calls, hose drills and the smoke that drives everything out of the rafters.
+  firefighter: {
+    life: 'agility',
+    quests: [
+      {
+        id: 'cq_firefighter_kampong_fire', name: 'Kampong Fire Call', giver: 'town_ubin_hassan', effort: 1.3,
+        desc: 'A kitchen fire on Ubin: count everyone out, beat back the flames and feed the families who fled.',
+        offer: 'Fire in the kampong! A wok caught alight and the attap roof went up. Check with Mariam that everyone is out, then beat back the fire imps dancing on the beams. Quickly!',
+        thanks: 'Not one person hurt, and the house can be rebuilt. The whole kampong is talking about the firefighter who ran in.',
+        steps: [
+          { kind: 'talk', to: 'town_ubin_mariam', text: 'Check with Mariam that everyone is out of the burning house', reply: 'Is everyone out? Count them for me.',
+            say: 'All seven, and the cat. Thank goodness. The fire is still spreading along the roof!' },
+          { kind: 'kill', family: 'imp', qty: 5, text: 'Beat back the fire imps fanning the flames along the roof' },
+          { kind: 'give', to: 'town_ubin_mariam', item: 'kaya_toast', qty: 3, via: [{ shop: 'hawker' }],
+            text: 'Bring Mariam three kaya toast for the families who fled the fire', label: 'Kaya toast for everyone. You’re safe now.',
+            say: 'Warm food after a fright like that. The children have stopped crying. Go and tell Pak Hassan.' },
+          { kind: 'talk', text: 'Report to Pak Hassan that the fire is out', reply: 'Fire’s out, everyone is safe and fed.',
+            say: 'That was a proper rescue. We’ll start rebuilding the roof tomorrow, gotong-royong style.' },
+        ],
+      },
+      {
+        id: 'cq_firefighter_hose_drill', name: 'Hose Drill at Changi', giver: 'town_changi_dev', effort: 1.2,
+        desc: 'Fit the new hose, run the ladder drill and shift the giant crab sitting on the fire hydrant.',
+        offer: 'Drill day at the Changi fire post! Our old hose split, so bring me a new rescue hose from the shopkeeper. Then run the ladder drill with Suresh. And there’s a giant crab camped on the hydrant again.',
+        thanks: 'New hose, clear hydrant, fastest ladder time this month. The post is ready for anything.',
+        steps: [
+          { kind: 'give', item: 'bronze_rescue_hose', qty: 1, via: [{ shop: 'shopkeeper' }],
+            text: 'Buy a new rescue hose from a shopkeeper and bring it to Dev', label: 'One new hose, no splits.',
+            say: 'Coupled on and holding pressure. Suresh is waiting at the ladder.' },
+          { kind: 'talk', to: 'town_changi_suresh', text: 'Run the ladder drill with Suresh', reply: 'Up, across and down. How was my time?',
+            say: 'Under a minute! But the hydrant check failed. There’s a crab the size of a sampan sitting on it.' },
+          { kind: 'foe', npc: 'giant_crab', name: 'Hydrant Hogger', where: 'Changi Coast', text: 'Move the Hydrant Hogger, the giant crab squatting on the Changi hydrant' },
+          { kind: 'talk', text: 'Tell Dev the hydrant is clear', reply: 'Hose fitted, drill done, hydrant clear.',
+            say: 'Then we’re ready for the next call. Hang up your helmet, you’ve earned a teh.' },
+        ],
+      },
+      {
+        id: 'cq_firefighter_boardwalk_smoke', name: 'Smoke on the Boardwalk', giver: 'town_punggol_meena', effort: 1.1,
+        desc: 'A bin fire behind Han Wei’s stall: douse it, and calm the bats smoked out of the rafters.',
+        offer: 'Someone threw a cigarette in the bin behind Han Wei’s stall and now there’s smoke everywhere. The mage stall here sells water runes; take five to Han Wei and put it out. The bats under the shelter are going wild.',
+        thanks: 'Not a scorch mark on the boardwalk. And I’ve put up a sign: no cigarettes in the bins.',
+        steps: [
+          { kind: 'give', to: 'town_punggol_han', item: 'water_rune', qty: 5, via: [{ shop: 'mage' }], zone: 'Punggol Waterway',
+            text: 'Buy five water runes in Punggol and douse the bin fire at Han Wei’s stall', label: 'Stand back, this will hiss.',
+            say: 'Out in one go! The smoke has stirred up the bats in the shelter roof though.' },
+          { kind: 'kill', family: 'fruit_bat', qty: 4, text: 'Calm the fruit bats smoked out of the shelter roof' },
+          { kind: 'talk', text: 'Tell Meena the fire is out', reply: 'The bin fire is out and the bats have settled.',
+            say: 'Thank you. I’ll keep a bucket of sand by the bins from now on.' },
+        ],
+      },
+    ],
+  },
+
+  // Medicine rounds, home visits and the long night shift.
+  staff_nurse: {
+    life: 'herblore',
+    quests: [
+      {
+        id: 'cq_staff_nurse_polyclinic_run', name: 'Polyclinic Run', giver: 'town_chinatown_jia_min',
+        desc: 'Take a first-aid kit to Uncle Hock and fresh medicine bottles to Madam Tan before the clinic closes.',
+        offer: 'The polyclinic queue is out the door, so we’re doing home deliveries. Uncle Hock needs a first-aid kit for his knee, and Madam Tan needs her medicine in fresh bottles. Kind words go in the bag too.',
+        thanks: 'Both patients seen, both smiling. Madam Tan says you have the gentlest hands in Chinatown.',
+        steps: [
+          { kind: 'give', to: 'town_chinatown_hock', item: 'bronze_first_aid_kit', qty: 1, via: [{ shop: 'shopkeeper' }], zone: 'Chinatown',
+            text: 'Buy a first-aid kit in Chinatown and dress Uncle Hock’s knee', label: 'Sit down, Uncle. This won’t sting much.',
+            say: 'Didn’t sting at all! You nurses are magicians. I’ll stay off the ladder, I promise.' },
+          { kind: 'give', to: 'rq_madam_tan', item: 'vial', qty: 3, via: [{ shop: 'farmer' }],
+            text: 'Bring Madam Tan three clean vials for her medicine', label: 'Morning, noon and night. One each, after food.',
+            say: 'Labelled so clearly even my old eyes can read them. Thank you, dear.' },
+          { kind: 'talk', text: 'Report back to Jia Min at the clinic', reply: 'Uncle Hock’s knee is dressed and Madam Tan has her medicine.',
+            say: 'Good. Write it up in the notes, then take your break. The afternoon queue is coming.' },
+        ],
+      },
+      {
+        id: 'cq_staff_nurse_home_visits', name: 'Home Visits on Ubin', giver: 'town_ubin_lina', effort: 1.2,
+        desc: 'Check on the island aunties, bring mint for a sore shoulder and clear the mosquitoes before dengue season.',
+        offer: 'The clinic boat only comes once a week, so we visit the island aunties ourselves. Check Mak Aminah’s blood pressure, take fresh mint to Auntie Siew for her shoulder rub, and clear the mosquitoes breeding by the water tanks.',
+        thanks: 'Everyone checked, and not a mosquito in sight. Dengue season won’t catch Ubin napping this year.',
+        steps: [
+          { kind: 'talk', to: 'town_ubin_aminah', text: 'Check Mak Aminah’s blood pressure', reply: 'Sit with me a moment, Mak. Deep breath in.',
+            say: 'Normal? Ha! I told my daughter I was fine. She worries more than you do.' },
+          { kind: 'give', to: 'town_ubin_siew', item: 'wild_mint', qty: 4, via: [{ obj: 'mint_verge' }],
+            text: 'Pick four sprigs of wild mint for Auntie Siew’s shoulder rub', label: 'Fresh mint for the rub. Gently on the sore side.',
+            say: 'Ooh, cool and tingly. My shoulder hasn’t felt this good since I gave up rowing.' },
+          { kind: 'kill', family: 'mosquito', qty: 6, text: 'Clear the mosquitoes breeding by the water tanks' },
+          { kind: 'talk', text: 'Tell Lina Teo the rounds are done', reply: 'Everyone checked, and the tanks are clear.',
+            say: 'Then we can go home on the last boat. Turn your cups upside down tonight, nurse’s orders.' },
+        ],
+      },
+      {
+        id: 'cq_staff_nurse_night_shift', name: 'The Night Shift', giver: 'town_transit_suhana', effort: 1.2,
+        desc: 'A sprained ankle, a sleepy medical centre and toyols raiding the supply cupboard after dark.',
+        offer: 'I need a nurse on the night shift at the camp medical centre. A recruit sprained his ankle on the route march, Leena needs teh to stay awake, and something keeps taking bandages from the cupboard.',
+        thanks: 'Patient comfortable, team awake, cupboard full. A quiet night is a good night.',
+        steps: [
+          { kind: 'talk', to: 'town_transit_daniel', text: 'See to Daniel Ong’s sprained ankle', reply: 'Rest, ice, compress, elevate. No route march for a week.',
+            say: 'A whole week? My sergeant will be so sad. Thank you, it already feels better.' },
+          { kind: 'give', to: 'town_transit_leena', item: 'teh_tarik', qty: 2, via: [{ shop: 'transit_hawker' }],
+            text: 'Fetch two teh tarik from Uncle Ravi to keep Leena awake', label: 'Two teh tarik, extra kao.',
+            say: 'You’re an angel. Now, about that cupboard. I heard giggling in there at midnight.' },
+          { kind: 'kill', family: 'toyol', qty: 3, text: 'Catch the toyols stealing bandages from the supply cupboard' },
+          { kind: 'talk', text: 'Hand over to Suhana at the end of the shift', reply: 'Quiet night. One ankle, two teh, three toyols.',
+            say: 'Ha! Write that in the logbook exactly. Go and sleep, you’ve earned it.' },
+        ],
+      },
+    ],
+  },
+
+  // Lifts, void decks and the water-cut notices every block knows by heart.
+  estate_technician: {
+    life: 'tinkering',
+    quests: [
+      {
+        id: 'cq_estate_technician_lift_breakdown', name: 'Lift Out of Service', giver: 'town_kampong_faris',
+        desc: 'The block’s lift is stuck: fix it with a new spanner and clear the rats chewing the cables.',
+        offer: 'Lift breakdown at the block, and Nur Hana lives on the twelfth floor. My spanner snapped on the motor, so get me a new one from the shopkeeper. Then find out what’s chewing the cables. I can guess.',
+        thanks: 'Lift running smooth as silk. Nur Hana went to market and came back with curry puffs for the whole repair crew.',
+        steps: [
+          { kind: 'give', item: 'bronze_service_spanner', qty: 1, via: [{ shop: 'shopkeeper' }], zone: 'Kampong Glam',
+            text: 'Buy a service spanner in Kampong Glam and bring it to Faris', label: 'One spanner, the good kind.',
+            say: 'Bolts are tight again. Now the cables. Listen. Hear that squeaking?' },
+          { kind: 'kill', family: 'rat', qty: 5, text: 'Clear the rats chewing the lift cables' },
+          { kind: 'talk', to: 'town_kampong_hana', text: 'Tell Nur Hana the lift is working again', reply: 'The lift is fixed, Hana. No more twelve floors of stairs.',
+            say: 'Wah, finally! My knees thank you. I’m going straight to the market before it breaks again.' },
+        ],
+      },
+      {
+        id: 'cq_estate_technician_void_deck', name: 'Void Deck Repairs', giver: 'town_punggol_han', effort: 1.2,
+        desc: 'Mend the broken void deck bench and unclog the drains before the weekend wedding.',
+        offer: 'There’s a Malay wedding at our void deck this weekend, and the bench is broken and the drains are full of slime. Saw two planks for Meena to fix the bench, then clear the drains. The families are counting on us.',
+        thanks: 'Bench mended, drains flowing. The wedding party danced all night and nobody got wet feet.',
+        steps: [
+          { kind: 'give', to: 'town_punggol_meena', item: 'plank', qty: 2,
+            via: [{ need: 'logs', qty: 2, obj: 'tree' }, { obj: 'sawmill', make: true }],
+            text: 'Saw two planks for Meena to mend the void deck bench', label: 'Two planks for the bench.',
+            say: 'Sanded smooth, no splinters for the guests. Now those drains, they smell like old laksa.' },
+          { kind: 'kill', family: 'swamp_slime', qty: 4, text: 'Clear the slimes clogging the void deck drains' },
+          { kind: 'talk', text: 'Tell Han Wei the void deck is ready', reply: 'Bench fixed and the drains are clear.',
+            say: 'Perfect timing. The tentage arrives tomorrow. You’re invited, of course.' },
+        ],
+      },
+      {
+        id: 'cq_estate_technician_water_cut', name: 'Water Cut Notice', giver: 'town_chinatown_beng', effort: 1.4,
+        desc: 'Put up the water-cut notices, then track down the goblin who stole the copper pipes.',
+        offer: 'Xiu Lan’s kitchen pipe is leaking because someone pinched the copper fittings. We’ll have to cut the water to fix it. Press some notices for Uncle Hock to put up, then go after the thief. A goblin was seen running for Bukit Timah with a sack of pipes.',
+        thanks: 'Water back on by ten, just like the notice said. Xiu Lan’s kitchen is dry and the goblin won’t be back.',
+        steps: [
+          { kind: 'give', to: 'town_chinatown_hock', item: 'reed_paper', qty: 2,
+            via: [{ need: 'paper_reed', qty: 2, obj: 'mint_verge' }, { obj: 'paper_press', make: true }],
+            text: 'Press two water-cut notices for Uncle Hock to put up', label: 'Water supply will be cut from 9am to 10am.',
+            say: 'One at the lift lobby, one at the letterboxes. Everyone will grumble, but they’ll fill their buckets.' },
+          { kind: 'foe', npc: 'goblin', name: 'Goblin Pipe-Pincher', where: 'Bukit Timah', text: 'Catch the Goblin Pipe-Pincher who ran off to Bukit Timah with the copper pipes' },
+          { kind: 'talk', to: 'town_chinatown_xiu', text: 'Fit the pipes back in Xiu Lan’s kitchen', reply: 'New fittings in, no more drips.',
+            say: 'My kitchen floor is dry for the first time in a week! Tell Ah Beng he can turn the water back on.' },
+          { kind: 'talk', text: 'Tell Ah Beng to turn the water back on', reply: 'Pipes are fixed. You can turn the water back on.',
+            say: 'Done, right on time. That’s how the town council likes it.' },
+        ],
+      },
+    ],
+  },
+
+  // Feeder routes, cross-island services and the Sentosa shuttle.
+  bus_captain: {
+    life: 'agility',
+    quests: [
+      {
+        id: 'cq_bus_captain_feeder_run', name: 'Morning Feeder Run', giver: 'town_punggol_samir',
+        desc: 'Drive the Punggol feeder loop: pick up Meena, drop Han Wei at the market, mind the dogs on the road.',
+        offer: 'Your bus is fuelled and the timetable is on the dashboard. Pick up Meena at the first stop, drop Han Wei at the market, and watch for the stray dogs that like to chase the tyres. Smooth ride, no sudden braking.',
+        thanks: 'On time at every stop. Meena says you’re the only captain who waits for her when she’s running.',
+        steps: [
+          { kind: 'talk', to: 'town_punggol_meena', text: 'Pick up Meena at the first stop', reply: 'Good morning! Tap your card and hold on tight.',
+            say: 'Morning, captain! Two bags of groceries and one very full basket. Mind the corners.' },
+          { kind: 'kill', family: 'stray_dog', qty: 3, text: 'Shoo the stray dogs chasing the bus tyres' },
+          { kind: 'talk', to: 'town_punggol_han', text: 'Drop Han Wei off at the market stop', reply: 'Market stop! Mind the step on your way down.',
+            say: 'Thank you, captain. Same time tomorrow? I’ll save you a curry puff.' },
+          { kind: 'talk', text: 'Bring the bus back to Samir at the interchange', reply: 'Loop done, every stop on time.',
+            say: 'Perfect run. Park in bay three and take your break.' },
+        ],
+      },
+      {
+        id: 'cq_bus_captain_cross_island', name: 'Cross-Island Express', giver: 'town_kampong_rahim', effort: 1.4,
+        desc: 'A long route from Kampong Glam through Chinatown to the bay, with a teh tarik at the end of the line.',
+        offer: 'The cross-island express needs a captain today. Xiu Lan is waiting in Chinatown, Jolene needs to reach the bay before her show, and at the end of the line, bring me a teh tarik from Uncle Ravi. Long shift, but a good one.',
+        thanks: 'Every passenger delivered and my teh still warm. You drive like you’ve been doing this for thirty years.',
+        steps: [
+          { kind: 'talk', to: 'town_chinatown_xiu', text: 'Pick up Xiu Lan at the Chinatown stop', reply: 'Next stop, Marina Bay. Please move to the back.',
+            say: 'Back of the bus, my favourite seat. Wake me when we get to the bay.' },
+          { kind: 'talk', to: 'town_marina_jolene', text: 'Drop Jolene off at Marina Bay before her show', reply: 'Marina Bay! You’ve got ten minutes to curtain up.',
+            say: 'Ten minutes is plenty. Best bus ride I’ve had all year, captain.' },
+          { kind: 'give', item: 'teh_tarik', qty: 1, via: [{ shop: 'transit_hawker' }],
+            text: 'Fetch a teh tarik from Uncle Ravi for Rahim at the end of the line', label: 'End of the line, and one teh tarik.',
+            say: 'Ahh, still frothy. The secret of a happy captain is a good teh at the end of every route.' },
+        ],
+      },
+      {
+        id: 'cq_bus_captain_sentosa_shuttle', name: 'Sentosa Shuttle', giver: 'rq_darren', effort: 1.2,
+        desc: 'Run the beach shuttle, and clear the scorpion that moved in under the shelter bench.',
+        offer: 'Our shuttle captain is off sick and the beach is packed. Check the timetable with me, then sort out the bus stop: a big sand scorpion has moved in under the shelter bench and nobody will sit down.',
+        thanks: 'Shuttle on time and every bench full. A lifeguard notices these things.',
+        steps: [
+          { kind: 'talk', text: 'Check the shuttle timetable with Lifeguard Darren', reply: 'Every fifteen minutes, beach to beach. Got it.',
+            say: 'That’s the one. But first, the shelter at Siloso. You’ll see why nobody is sitting.' },
+          { kind: 'foe', npc: 'sand_scorpion', name: 'Bench Sitter', where: 'Sentosa Beach', text: 'Clear the Bench Sitter, the sand scorpion living under the shuttle shelter' },
+          { kind: 'talk', text: 'Tell Darren the shuttle stop is clear', reply: 'The shelter is clear and the shuttle is running.',
+            say: 'Great. Here come the tourists. Smile, captain, and mind the sandy feet.' },
+        ],
+      },
+    ],
+  },
+
+  // Festive haircuts, first botaks and an old barber's chair.
+  barber: {
+    life: 'crafting',
+    quests: [
+      {
+        id: 'cq_barber_raya_haircuts', name: 'Haircuts before Raya', giver: 'town_kampong_hana',
+        desc: 'The whole family wants a fresh cut before Hari Raya. Neat lines, no nicks.',
+        offer: 'Hari Raya is tomorrow and my boys look like they’ve been living in the jungle. Rahim wants it short at the sides, Faris wants it long on top, and I want both of them looking smart for the family photo.',
+        thanks: 'Selamat Hari Raya! The family photo is on the wall and my boys have never looked so handsome.',
+        steps: [
+          { kind: 'talk', to: 'town_kampong_rahim', text: 'Give Rahim a neat short back and sides', reply: 'Short at the sides, tidy on top. Hold still.',
+            say: 'Sharp! My mother will finally stop pinching my cheeks and complaining about my hair.' },
+          { kind: 'talk', to: 'town_kampong_faris', text: 'Trim Faris’s hair, keeping it long on top', reply: 'Long on top, just tidy the ends. Don’t worry.',
+            say: 'You kept the length! Other barbers never listen. I’m coming back to you every month.' },
+          { kind: 'give', item: 'pandan_leaves', qty: 2, via: [{ shop: 'hawker' }],
+            text: 'Bring Nur Hana two pandan leaves for the scented hair oil', label: 'Pandan for the hair oil, just like the old days.',
+            say: 'Smells like my grandmother’s house. Two handsome boys, ready for Raya. Thank you!' },
+        ],
+      },
+      {
+        id: 'cq_barber_first_botak', name: 'First Botak', giver: 'town_transit_mala', effort: 1.1,
+        desc: 'Give a nervous new recruit his first NS haircut, and get the stolen clippers back from the imps.',
+        offer: 'New intake at the camp! Daniel is waiting in the chair for his first botak and he’s very nervous. Trouble is, the imps snatched my good clippers this morning. Get them back first, please.',
+        thanks: 'Clippers back, one shiny head and a recruit who stopped shaking. Every NS boy remembers his first botak.',
+        steps: [
+          { kind: 'kill', family: 'imp', qty: 4, text: 'Get the stolen clippers back from the imps behind the camp' },
+          { kind: 'talk', to: 'town_transit_daniel', text: 'Give Daniel Ong his first NS haircut', reply: 'Number one all round. It’ll grow back, I promise.',
+            say: 'It feels so cold! My mother is going to cry. Actually, it looks quite good, right?' },
+          { kind: 'talk', text: 'Tell Mala the recruit is ready', reply: 'One botak, done neat. He’s ready for his photo.',
+            say: 'Ha! Next one in the queue has very thick hair. Sharpen up, barber.' },
+        ],
+      },
+      {
+        id: 'cq_barber_old_chair', name: 'Pak Salleh’s Old Chair', giver: 'town_ubin_salleh', effort: 1.2,
+        desc: 'Mend the old Ubin barber’s wooden chair and give Pak Hassan his monthly trim.',
+        offer: 'I cut hair on this island for forty years, in this very chair. Now the seat is cracked and my hands shake. Mend it with two planks, bring fresh mint for the hot towel, and give my old friend Hassan his trim. Keep the chair going for me.',
+        thanks: 'The chair creaks just right again. Forty years, and now it has a new barber. I couldn’t be happier.',
+        steps: [
+          { kind: 'give', item: 'plank', qty: 2,
+            via: [{ need: 'logs', qty: 2, obj: 'tree' }, { obj: 'sawmill', make: true }],
+            text: 'Saw two planks to mend Pak Salleh’s cracked barber chair', label: 'Two planks for the seat.',
+            say: 'Snug as the day it was built. Now the mint, the hot towel isn’t the same without it.' },
+          { kind: 'give', item: 'wild_mint', qty: 3, via: [{ obj: 'mint_verge' }],
+            text: 'Pick three sprigs of wild mint for the hot towel', label: 'Fresh mint for the towel.',
+            say: 'Smell that. Steam the towel, fold it twice. Hassan is waiting, and he’s very fussy.' },
+          { kind: 'talk', to: 'town_ubin_hassan', text: 'Give Pak Hassan his monthly trim in the old chair', reply: 'The usual, Pak? A little off the top and a hot towel.',
+            say: 'Just like Salleh used to do it. You’ve got the touch, young one.' },
+        ],
+      },
+    ],
+  },
+
+  // Wreaths, bouquets and the bunga rampai at a kampong wedding.
+  florist: {
+    life: 'orchids',
+    quests: [
+      {
+        id: 'cq_florist_wake_wreath', name: 'A Wreath for an Old Friend', giver: 'town_chinatown_xiu', effort: 1.1,
+        desc: 'Make the wreath and condolence card for the wake of Uncle Hock’s old hawker friend.',
+        offer: 'Uncle Hock’s old friend from the hawker centre passed away, and the wake is tonight. He’d like a wreath of white orchids and a card in his own words. Bring me the paper for the card, then take four pigeon orchids to Uncle Hock.',
+        thanks: 'Uncle Hock stood by the wreath for a long time. He said his friend would have liked it. That’s all a florist can hope for.',
+        steps: [
+          { kind: 'give', item: 'reed_paper', qty: 1,
+            via: [{ need: 'paper_reed', qty: 2, obj: 'mint_verge' }, { obj: 'paper_press', make: true }],
+            text: 'Press a sheet of reed paper for the condolence card', label: 'A sheet for the card.',
+            say: 'I’ll write the characters for “deepest sympathy” in my best brush. Now the orchids.' },
+          { kind: 'give', to: 'town_chinatown_hock', item: 'pigeon_orchid_seedling', qty: 4, via: [{ shop: 'farmer' }],
+            text: 'Bring four white pigeon orchids to Uncle Hock for the wreath', label: 'White orchids for your friend, Uncle.',
+            say: 'He always said white orchids were the only flowers worth growing. Thank you. Truly.' },
+          { kind: 'talk', text: 'Let Xiu Lan know the wreath is at the wake', reply: 'The wreath is up. Uncle Hock was touched.',
+            say: 'Then we did right by them both. Go gently today.' },
+        ],
+      },
+      {
+        id: 'cq_florist_gardens_bouquet', name: 'Opening Night Bouquet', giver: 'rq_priya', effort: 1.2,
+        desc: 'Clear the spider webs off the flower beds and make a blue pea bouquet for opening night.',
+        offer: 'Maya’s show opens tonight and she asked me for a bouquet. Trouble is, the spiders have webbed over half my flower beds. Clear them, then take three butterfly pea flowers from the Marina Bay hawker to Maya. Blue for luck.',
+        thanks: 'Maya cried when she saw the bouquet, and my flower beds are clear. A good day in the Gardens.',
+        steps: [
+          { kind: 'kill', family: 'jungle_spider', qty: 3, text: 'Clear the spiders webbing over Priya’s flower beds' },
+          { kind: 'give', to: 'town_marina_maya', item: 'butterfly_pea', qty: 3, via: [{ shop: 'hawker' }], zone: 'Marina Bay',
+            text: 'Buy three butterfly pea flowers in Marina Bay and bring the bouquet to Maya Seow', label: 'Blue for luck, for opening night.',
+            say: 'They’re beautiful! I’ll put them on the piano where the whole audience can see.' },
+          { kind: 'talk', text: 'Tell Gardener Priya the bouquet was a hit', reply: 'Maya loved it. The beds are clear too.',
+            say: 'Of course she did. Come back and help me with the orchid house next week.' },
+        ],
+      },
+      {
+        id: 'cq_florist_bunga_rampai', name: 'Bunga Rampai for a Wedding', giver: 'town_ubin_mariam', effort: 1.1,
+        desc: 'Prepare the sireh and the fragrant bunga rampai for a kampong wedding on Ubin.',
+        offer: 'My niece gets married on Saturday! We need sireh leaves for the bunga sireh arrangement, and pandan for the bunga rampai the guests take home. Mak Aminah will shred the pandan, she has the steadiest hands on Ubin.',
+        thanks: 'The whole house smells of pandan and every guest went home with a little bag of bunga rampai. Perfect.',
+        steps: [
+          { kind: 'give', item: 'sireh_leaf', qty: 4, via: [{ shop: 'hawker' }],
+            text: 'Bring Mariam four sireh leaves for the bunga sireh', label: 'Four sireh leaves, glossy and green.',
+            say: 'Folded into a cone, pinned with cloves. My niece will carry it in the procession. Now the pandan.' },
+          { kind: 'give', to: 'town_ubin_aminah', item: 'pandan_leaves', qty: 3, via: [{ shop: 'hawker' }],
+            text: 'Take three pandan leaves to Mak Aminah for the bunga rampai', label: 'Pandan for the bunga rampai, Mak.',
+            say: 'Shredded thin, mixed with rose petals and a drop of perfume. Smell that! Tell Mariam it’s ready.' },
+          { kind: 'talk', text: 'Tell Mariam the bunga rampai is ready', reply: 'The sireh is done and Mak Aminah has the bunga rampai.',
+            say: 'Then we’re ready for the wedding. You must come and eat, florist. Nobody leaves an Ubin wedding hungry.' },
+        ],
+      },
+    ],
+  },
+
+  // Monitor lizards, otters and snakes in the bin centre: rescued, relocated, never harmed for long.
+  wildlife_rescuer: {
+    life: 'hunter',
+    quests: [
+      {
+        id: 'cq_wildlife_rescuer_monitor_lizard', name: 'Monitor in the Visitor Centre', giver: 'rq_mei_ling', effort: 1.3,
+        desc: 'A big monitor lizard wandered into the Sungei Buloh visitor centre. Calm it, move it, then feed a rescued heron.',
+        offer: 'A huge monitor lizard has walked into the visitor centre and the school group is up on the benches. Calm him down and walk him back to the mangroves. Then, if you can, catch three anchovies for the heron chick in our rescue box.',
+        thanks: 'The lizard is back in the mud, the children got the best photos of their lives, and the heron chick ate every fish.',
+        steps: [
+          { kind: 'foe', npc: 'monitor_lizard', name: 'Old Biawak', where: 'Sungei Buloh Wetlands', text: 'Calm Old Biawak, the monitor lizard in the visitor centre, and walk him back to the mangroves' },
+          { kind: 'give', item: 'raw_anchovy', qty: 3, via: [{ fish: 'raw_anchovy', obj: 'sungei_buloh' }],
+            text: 'Catch three anchovies in the Sungei Buloh mangroves for the rescued heron chick', label: 'Three anchovies for the chick.',
+            say: 'Look at him gulp! He’ll be strong enough to release by next month. You’re a natural.' },
+        ],
+      },
+      {
+        id: 'cq_wildlife_rescuer_otter_crossing', name: 'Otter Crossing', giver: 'rq_osman', effort: 1.2,
+        desc: 'Keep the Punggol otter family safe: chase off the dogs, put up signs and remind folk not to feed them.',
+        offer: 'The otter family crosses the boardwalk every evening with their pups. The stray dogs have been harassing them, and people keep throwing them bread. Chase the dogs off, then help Samir put up some signs.',
+        thanks: 'The pups crossed tonight without a single bark. Osman counted all eleven of them.',
+        steps: [
+          { kind: 'kill', family: 'stray_dog', qty: 3, text: 'Chase off the stray dogs harassing the otter family' },
+          { kind: 'give', to: 'town_punggol_samir', item: 'reed_paper', qty: 2,
+            via: [{ need: 'paper_reed', qty: 2, obj: 'mint_verge' }, { obj: 'paper_press', make: true }],
+            text: 'Press two signs for Samir: “Please keep your distance, do not feed the otters”', label: 'Two signs for the boardwalk.',
+            say: 'One at each end of the crossing. Now people can watch without getting too close.' },
+          { kind: 'talk', to: 'town_punggol_fen', text: 'Ask Auntie Fen to stop feeding the otters bread', reply: 'Auntie, the otters get sick on bread. Just watch them, okay?',
+            say: 'Aiyo, I thought I was being kind! Fine, fine. I’ll bring my camera instead.' },
+          { kind: 'talk', text: 'Tell Old Fisherman Osman the crossing is safe', reply: 'The dogs are gone, the signs are up and Auntie Fen has stopped the bread.',
+            say: 'Then the otters will be fine. They were here before the flats, you know. We just share the river now.' },
+        ],
+      },
+      {
+        id: 'cq_wildlife_rescuer_bin_centre_snakes', name: 'Snakes in the Bin Centre', giver: 'town_kampong_faris', effort: 1.1,
+        desc: 'Cobras have moved into the block’s bin centre. Catch them gently and take them back to the forest.',
+        offer: 'Nur Hana saw snakes in the bin centre this morning and now nobody will take out their rubbish. Hear what she saw, then catch them and take them back to the forest edge. Please don’t hurt them, they’re only looking for rats.',
+        thanks: 'The bin centre is snake-free and the cobras are back where they belong. The whole block is taking out the rubbish again.',
+        steps: [
+          { kind: 'talk', to: 'town_kampong_hana', text: 'Ask Nur Hana what she saw in the bin centre', reply: 'How many were there, and how big?',
+            say: 'Two! Long and dark, with hoods, behind the big green bins. I dropped my rubbish and ran.' },
+          { kind: 'kill', family: 'king_cobra', qty: 2, text: 'Catch the cobras in the bin centre and carry them back to the forest' },
+          { kind: 'talk', text: 'Tell Faris the bin centre is safe', reply: 'Both snakes are back in the forest. Keep the bin lids shut.',
+            say: 'Bin lids shut, got it. No rats, no snakes. Thank you for doing it the kind way.' },
+        ],
+      },
+    ],
+  },
 };
