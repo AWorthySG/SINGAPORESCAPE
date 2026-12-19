@@ -108,6 +108,7 @@ test('three stops empower one normal ram and grant guard on contact', () => {
 
 test('the delivery bag gets its finisher bonus strictly below 35% life', () => {
   const { game, foe } = road('delivery_rider');
+  foe.riderOpened = true;   // past the first strike, so only the finisher bonus differs
   for (const ability of [null, 'quick_drop']) {
     function swing(hp) {
       foe.hp = hp;
@@ -152,4 +153,33 @@ test('the ram and slingbag swing animate on both sides for normal and skill atta
       }
     }
   }
+});
+
+test('a Delivery Rider\'s first strike on each foe deals 30% more, and again after it respawns', () => {
+  const { game, foe } = road('delivery_rider');
+  assert.equal(game.player.vehicleRide.firstHit, 0.3);
+  const random = Math.random;
+  Math.random = () => 0.99;   // no perk extra hits, so each strike is the same apart from the bonus
+  try {
+    const first = game._offensiveMods(foe, 'melee').dmgM;
+    const second = game._offensiveMods(foe, 'melee').dmgM;
+    assert.ok(Math.abs(first / second - 1.3) < 1e-9, `${first} vs ${second}`);
+    const other = new NPC('goblin', game.player.x - 1, game.player.y, 0, {});
+    other.maxHp = other.hp = 1000000;
+    assert.ok(Math.abs(game._offensiveMods(other, 'melee').dmgM / second - 1.3) < 1e-9, 'every new foe is surprised');
+    foe.respawn();
+    assert.ok(Math.abs(game._offensiveMods(foe, 'melee').dmgM / second - 1.3) < 1e-9, 'a respawned foe is surprised again');
+  } finally { Math.random = random; }
+});
+
+test('the Bus Captain\'s ride has no first-strike bonus', () => {
+  const { game, foe } = road('bus_captain');
+  assert.ok(!game.player.vehicleRide.firstHit);
+  const random = Math.random;
+  Math.random = () => 0.99;
+  try {
+    const first = game._offensiveMods(foe, 'melee').dmgM;
+    assert.ok(Math.abs(first / game._offensiveMods(foe, 'melee').dmgM - 1) < 1e-9);
+    assert.ok(!foe.riderOpened);
+  } finally { Math.random = random; }
 });

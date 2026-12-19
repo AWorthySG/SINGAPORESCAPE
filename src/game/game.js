@@ -3981,6 +3981,10 @@ export class Game extends GameFields {
     // Finishers: more damage against a foe already under EXECUTE_BELOW life.
     if (!this._instantSkill && playstyle?.normalBonus) abM *= 1 + playstyle.normalBonus(this, npc);
     if (npc.hp < npc.maxHp * EXECUTE_BELOW) abM *= 1 + (ab?.execute || 0) + (signature?.execute || 0) + (this.player.vehicleRide?.execute || 0);
+    // A rider's first strike on each foe lands unannounced (the Delivery Rider's
+    // Scooter Duty). The mark clears when the foe respawns.
+    const firstHit = this.player.vehicleRide?.firstHit;
+    if (firstHit && !npc.riderOpened) { abM *= 1 + firstHit; npc.riderOpened = true; }
     // A skill that smites the unholy hits undead, spirits and demons harder.
     if (ab?.unholy && UNHOLY_RACES.has(raceOf(npc.def, npc.npcId))) abM *= 1 + ab.unholy;
     // Race: the weapon in hand bites harder into some races and is shrugged off by others.

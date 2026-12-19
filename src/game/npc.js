@@ -556,6 +556,7 @@ export class NPC extends Character {
     this._fallCenter = null;
     this.spawnT = 350; // ms of fade-in, so a respawn doesn't pop into view
     this._weakTag = undefined;   // a new foe: its first weak hit says so again
+    this.riderOpened = false;    // ...and a Delivery Rider's first strike surprises it again
     this.arrowsIn = undefined;   // ...with no arrows in it
     // Restore any enrage-mutated stats, re-applying this spawn's overrides so
     // tamed/weakened monsters stay tamed after they come back.
