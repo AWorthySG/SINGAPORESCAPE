@@ -5,7 +5,7 @@ import { drawEquippedArms } from '../src/render/appearanceart.js';
 import { AWORTHY_EQUIPMENT } from '../src/data/aworthyEquipment.js';
 import { equippedWeaponAppearance } from '../src/game/appearance.js';
 import { Equipment } from '../src/game/equipment.js';
-import { drawHeldCue, drawHeldItem, heldArtPoint, heldMotion, heldReleasePoint, supportPoint } from '../src/render/heldWeapons.js';
+import { drawHeldCue, drawHeldItem, heldArtPoint, heldImpactPoint, heldMotion, heldReleasePoint, supportPoint } from '../src/render/heldWeapons.js';
 import { sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
 
 const blocked = new Set(), OriginalImage = globalThis.Image;
@@ -244,6 +244,36 @@ test('different sword paintings pivot at their own handles, including point-down
       assert.ok(Math.hypot(x - grip[0], y - grip[1]) < .7, `${id} sits in the palm`);
       const [edgeX, edgeY] = heldArtPoint(id, ...grip, 0, ...tip, facing);
       assert.ok(facing * (edgeX - grip[0]) > 10 && edgeY < grip[1] - 7, `${id} points out and up`);
+    }
+  }
+});
+
+test('Gladiator grips stay on the hilt and contact follows the blade through a sweep', () => {
+  const info = { jobClass: 'gladiator', weapon: '2h_sword', ability: 'champions_wrath' };
+  for (const [id, grip, rear, tip] of [
+    ['bronze_2h_sword', [.33, .67], [.22, .80], [.86, .11]],
+    ['starmetal_2h_sword', [.37, .69], [.27, .83], [.78, .08]],
+    ['sunstone_2h_sword', [.70, .24], [.81, .10], [.10, .95]],
+    ['fieldwork_sunstone_2h_sword_kit', [.70, .24], [.81, .10], [.10, .95]],
+    ['verdant_2h_sword', [.73, .23], [.85, .10], [.06, .95]],
+    ['tempest_2h_sword', [.70, .23], [.80, .10], [.11, .96]],
+    ['eclipse_2h_sword', [.71, .22], [.81, .10], [.12, .95]],
+    ['aurora_2h_sword', [.70, .23], [.81, .10], [.09, .96]],
+    ['aworthy_2h_sword', [.68, .23], [.78, .09], [.17, .95]],
+    ['sig_bandit_kingpin', [.68, .27], [.77, .15], [.20, .91]],
+  ]) {
+    for (const u of [null, .24, .53, .78, 1]) {
+      const anim = u === null ? undefined : sampleHeroClip('sweep', u, info);
+      const motion = heldMotion(id, { anim });
+      const point = (uv) => heldArtPoint(id, 0, 0, motion.angle, ...uv);
+      const [x, y] = supportPoint(id, 0, 0, motion);
+      const [rx, ry] = point(rear);
+      assert.ok(Math.hypot(...point(grip)) < .7, id + ' grips behind the guard');
+      assert.ok(Math.hypot(rx - x, ry - y) < 1, id + ' braces the lower handle');
+      const [tx, ty] = point(tip);
+      const [cx, cy] = heldImpactPoint(id, 0, 0, motion.angle, 1);
+      assert.ok(tx * x + ty * y < 0, id + ' strikes away from the supporting hand');
+      assert.ok(Math.hypot(tx - cx, ty - cy) < 6, id + ' hits near the tip');
     }
   }
 });

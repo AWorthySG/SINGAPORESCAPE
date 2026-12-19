@@ -12,6 +12,15 @@ import { fxGlow } from './fxdepth.js';
 // uses a different baseline from raising the vertical limb of a bow.
 const STANDARD = [32, 0.28, 0.75, 0.19];
 const SHORT_HILT = [32, 0.265, 0.689, 0.19];
+const GRIP_AXIS = -.64;
+// Measure from just behind the guard to the tip in the original painting.
+// Align that line with both mittens, even when the painting points down.
+// The optional fifth pose entry puts contact just inside the painted tip.
+function greatsword(x, y, tipX, tipY) {
+  const dx = tipX - x, dy = tipY - y;
+  return [38, x, y, GRIP_AXIS - Math.atan2(dy, dx), [x + .86 * dx, y + .86 * dy]];
+}
+
 // Some paintings put their handles somewhere other than their weapon family's grip.
 // The Molten Golem blade also points the opposite way in its inventory art.
 const STICKER_POSE = {
@@ -25,6 +34,30 @@ const STICKER_POSE = {
   dragon_sword: [32, 0.194, 0.726, 0.19],
   sig_kopitiam_roach_queen: [32, 0.223, 0.741, 0.19],
   sig_molten_golem: [32, 0.739, 0.213, Math.PI + 0.19],
+  bronze_2h_sword: greatsword(.335, .675, .86, .11),
+  iron_2h_sword: greatsword(.33, .67, .84, .115),
+  steel_2h_sword: greatsword(.33, .68, .87, .10),
+  mithril_2h_sword: greatsword(.33, .68, .865, .095),
+  adamant_2h_sword: greatsword(.25, .74, .92, .09),
+  rune_2h_sword: greatsword(.26, .73, .93, .09),
+  dragon_2h_sword: greatsword(.245, .665, .915, .21),
+  obsidian_2h_sword: greatsword(.35, .71, .80, .08),
+  orichalcum_2h_sword: greatsword(.315, .68, .885, .09),
+  jade_2h_sword: greatsword(.365, .68, .80, .085),
+  starmetal_2h_sword: greatsword(.365, .695, .775, .08),
+  celestial_2h_sword: greatsword(.35, .69, .80, .08),
+  eternal_2h_sword: greatsword(.375, .705, .74, .09),
+  sunstone_2h_sword: greatsword(.695, .24, .10, .955),
+  verdant_2h_sword: greatsword(.735, .23, .06, .955),
+  tempest_2h_sword: greatsword(.70, .235, .11, .96),
+  eclipse_2h_sword: greatsword(.715, .225, .12, .95),
+  aurora_2h_sword: greatsword(.705, .235, .085, .955),
+  aworthy_2h_sword: greatsword(.68, .235, .175, .945),
+  sig_rune_golem: greatsword(.35, .685, .78, .095),
+  sig_bandit_kingpin: greatsword(.675, .275, .205, .905),
+  sig_fenghuang_gladiator: greatsword(.29, .635, .875, .08),
+  sig_typhoon_mother: greatsword(.33, .70, .83, .05),
+  sig_kranji_bullfrog_emperor_gladiator: greatsword(.235, .675, .915, .225),
   sig_gagak_hawker_boss: [24, 0.725, 0.28125, -0.16],
   sig_datin_berang: [34, 0.2125, 0.7875, 0.02],
   sig_kenyalang_ubin: [26, 0.725, 0.2, -0.14],
@@ -84,7 +117,6 @@ const AWORTHY_POSE = {
   sword: [32, .715, .224, Math.PI + .19],
   scimitar: [32, .73, .23, Math.PI + .15],
   longsword: [34, .71, .23, Math.PI + .19],
-  '2h_sword': [38, .72, .23, Math.PI + .14],
   katana: [35, .78, .18, Math.PI + .19],
   kerambit: [22, .84, .51, Math.PI - .08],
   claws: [22, .50, .39, Math.PI + .10],
@@ -199,7 +231,7 @@ export function supportPoint(id, hx, hy, motion) {
   // A pair of mittens spans just over six pixels. Keep the support hand
   // behind the near grip along the painted haft, even during the recovery.
   const spacing = type === 'halberd' ? 9 : type === 'warhammer' ? 7.5 : 6.4;
-  const axis = motion.angle - .64;
+  const axis = motion.angle + GRIP_AXIS;
   return [hx - spacing * Math.cos(axis), hy - spacing * Math.sin(axis)];
 }
 
@@ -937,8 +969,10 @@ const IMPACT_EDGE = {
 const BLADE_EDGE = [.82, .18];
 export function heldImpactPoint(id, hx, hy, angle, facing) {
   const type = weaponTypeOf(id);
+  const [, , , rest, edge] = paintPose(id, type);
+  if (edge) return heldArtPoint(id, hx, hy, angle, ...edge, facing);
   const [u, v] = IMPACT_EDGE[type] || BLADE_EDGE;
-  const reversed = paintPose(id, type)[3] > Math.PI / 2;
+  const reversed = rest > Math.PI / 2;
   return heldArtPoint(id, hx, hy, angle, reversed ? 1 - u : u, reversed ? 1 - v : v, facing);
 }
 
