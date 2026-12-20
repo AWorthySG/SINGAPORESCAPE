@@ -5946,6 +5946,7 @@ export class UI {
       const enabled = this.game.experimentalWebGPU = !this.game.experimentalWebGPU;
       try { localStorage.setItem('awa-gpu-effects', enabled ? '1' : '0'); } catch { /* Just this session. */ }
     });
+    mk('Shared island', () => this.openSharedIsland?.());
     mk('App updates', () => this.openAppUpdates?.());
     const wakeRow = this.toggleScreenWake && row('Keep screen awake', () => !!this.game.keepScreenOn, () => this.toggleScreenWake());
     const backgroundRow = row('Background progress', () => this.game.backgroundEnabled !== false, () => {
@@ -7858,6 +7859,20 @@ export class UI {
     if (pet && inView(pet.x - px, pet.y - py)) {
       ctx.fillStyle = MINIMAP_DOT.ink; ctx.beginPath(); ctx.arc(W / 2 + (pet.x - px) * scale, H / 2 + (pet.y - py) * scale, 3, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#C7B5F0'; ctx.beginPath(); ctx.arc(W / 2 + (pet.x - px) * scale, H / 2 + (pet.y - py) * scale, 2, 0, Math.PI * 2); ctx.fill();
+    }
+    // Other players use a mint centre and white rim. The gold selection
+    // ring sits above other visitors, below quest pins and your own arrow.
+    const visitors = game.sharedIsland?.visible();
+    if (visitors?.length) {
+      for (const selected of [false, true]) for (const player of visitors) {
+        const dx = player.x - px, dy = player.y - py;
+        if (!!player.selected !== selected || !inView(dx, dy)) continue;
+        const x = W / 2 + dx * scale, y = H / 2 + dy * scale;
+        ctx.beginPath(); ctx.arc(x, y, selected ? 4 : 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#65dfbb'; ctx.fill();
+        ctx.lineWidth = selected ? 4 : 3; ctx.strokeStyle = MINIMAP_DOT.ink; ctx.stroke();
+        ctx.lineWidth = selected ? 2 : 1.1; ctx.strokeStyle = selected ? '#ffd152' : '#fffbed'; ctx.stroke();
+      }
     }
     // Treasure-trail dig spot (pulsing gold).
     if (game.clue) {

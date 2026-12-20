@@ -7,7 +7,7 @@ const retained = [
   'graphicsProfile', 'performanceStats', 'performanceMemory', 'desktopEco',
   'autoAway', 'backgroundEnabled', 'keepScreenOn', 'touchControls', 'packSummary',
   'packWorker', 'packPartMs', 'prioritisePackRegion', 'experimentalWebGPU',
-  'worldFrameTarget', 'preparedIsland',
+  'worldFrameTarget', 'preparedIsland', 'sharedIsland',
 ];
 
 export function captureWorldListeners(game) {

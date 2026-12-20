@@ -1,0 +1,7 @@
+{
+  "main_module": "worker.js",
+  "compatibility_date": "2025-12-01",
+  "bindings": [
+    { "type": "durable_object_namespace", "name": "ISLANDS", "class_name": "SharedIsland" }
+  ]
+}

@@ -33,6 +33,8 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
       {"trigger":{"url-filter":"^https://singaporescape-duels\\.jeremylimguanfong\\.workers\\.dev/v3/version$"},"action":{"type":"ignore-previous-rules"}},
       {"trigger":{"url-filter":"^https://singaporescape-duels\\.jeremylimguanfong\\.workers\\.dev/ladder/top[?]"},"action":{"type":"ignore-previous-rules"}},
       {"trigger":{"url-filter":"^https://singaporescape-duels\\.jeremylimguanfong\\.workers\\.dev/v[23]$"},"action":{"type":"ignore-previous-rules"}},
+      {"trigger":{"url-filter":"^https://singaporescape-island\\.jeremylimguanfong\\.workers\\.dev/v1$"},"action":{"type":"ignore-previous-rules"}},
+      {"trigger":{"url-filter":"^wss://singaporescape-island\\.jeremylimguanfong\\.workers\\.dev/v1$"},"action":{"type":"ignore-previous-rules"}},
       {"trigger":{"url-filter":"^wss://singaporescape-duels\\.jeremylimguanfong\\.workers\\.dev/v[23]$"},"action":{"type":"ignore-previous-rules"}}
     ]
     """#

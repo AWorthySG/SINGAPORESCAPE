@@ -1,0 +1,18 @@
+A-Worthy Adventure
+https://adventure.a-worthy.com/
+
+Extract the ZIP before playing. For a guest character, use the same browser and
+profile you used to create it. A different profile has separate local saves.
+
+To play in your usual browser, open the game address above. The included
+"Open in browser" shortcut uses your default browser.
+
+To play in a separate game window, open A-Worthy Adventure. The launcher uses
+Google Chrome first, then Microsoft Edge, or your default browser if neither
+is found. The window uses your browser's existing profile. An internet
+connection is needed for the live game.
+
+This launcher has no verified publisher signature or Apple notarization.
+If your computer blocks it, leave security protections on and play at the
+address above. You can also install the game from Chrome's Install icon,
+Edge's Apps menu, or Safari's File > Add to Dock on macOS Sonoma or later.

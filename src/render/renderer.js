@@ -93,6 +93,7 @@ import { drawGrave } from './grave.js';
 import { drawFishSchool } from './fishschoolfx.js';
 import { drawGhostShots, ghostSkillFrame, releaseGhostShots } from './skills/ghost.js';
 import { drawRide } from './vehicleRide.js';
+import { IslandPlayers, drawIslandPlayer, drawIslandShadow, drawIslandLabels } from './islandPlayers.js';
 import { playerBarVisible, drawPlayerHp } from './playerhp.js';
 import { DIVE_WATER_Y, drawBreathBar, drawDiveMarker, paintDiveShoreTiles } from './diveart.js';
 import { divePose, drawDiver } from './diver.js';
@@ -1247,6 +1248,21 @@ export class Renderer {
       pose.sc = sc; pose.sx = sx; pose.sy = sy; pose.offX = off.x; pose.offY = off.y;
       pose.spawning = !!sp; pose.windAge = windAge; pose.turn = turn; pose.poseTime = poseTime;
       pose.greeting = greeting; pose.bystander = bystander; pose.stillPose = stillPose; pose.trimActor = trimActor;
+    }
+    // Visitors share the scene's depth pass but never enter the NPC index.
+    // Paint before the hero at equal depth so standing together stays clear.
+    const visitors = game.sharedIsland?.visible();
+    if (visitors?.length || this._islandPlayers?.rows.length) {
+      const players = this._islandPlayers ||= new IslandPlayers();
+      const hero = heroSprite && (dive || heroTile.renderCenter());
+      const rows = players.prepare(visitors || [], { time: timeMs, ox, oy, vw, vh, pj, zoom: cam.zoom || 1,
+        hero, ride: heroTile.vehicleRide?.cls, hazards: game.hazards?.length, calm, trim, light: characterLight });
+      const paint = row => drawIslandPlayer(ctx, row.item);
+      for (const s of rows) {
+        drawIslandShadow(ctx, s, trim ? null : sun);
+        if (W.relief) this._rimOcclude(drawables, Math.round(s.x), Math.round(s.y), ox, oy);
+        queue.add(s.y + .5, 2, s.lift, paint, s);
+      }
     }
     if (this._rodTip) this._rodTip.x = undefined;
     if (this._professionHand) this._professionHand.serial = undefined;
@@ -3440,6 +3456,25 @@ export class Renderer {
     return true;
   }
 
+  /** Use the last painted CSS pixel bounds. A name is an explicit selection,
+   *  while a body can be covered by a nearer station, tree or creature. */
+  islandPlayerAt(x, y) {
+    const hit = this._islandPlayers?.pick(x, y);
+    if (!hit || this.game.photoMode || this.wayfindingAt(x, y, true)) return null;
+    if (hit.label) return hit.id;
+    const { game } = this;
+    const tile = game.camera.screenToTile(x, y, game.world.relief);
+    const target = game._projectedWorldTarget(x, y, tile.x, tile.y, game.nearbyNpcs());
+    if (target) {
+      const { ref, kind } = target;
+      if (kind === 'npc') {
+        const c = ref.renderCenter();
+        if ((c.y + (c.lift || 0)) / TILE >= hit.depth) return null;
+      } else if (ref.y + (ref.def.overhead ? .9 : .4) >= hit.depth) return null;
+    }
+    return hit.id;
+  }
+
   wayfindingAt(x, y, faceOnly = false) {
     let best = null, distance = Infinity;
     for (let i = 0; i < this._travelHitCount; i++) {
@@ -3689,6 +3724,7 @@ export class Renderer {
     }
     if (game.peekLabels && !game.photoMode) game.peekNearby?.(this, ox, oy, objs);
     this._drawNodeLabels(ox, oy, objs);
+    drawIslandLabels(this, this._islandPlayers?.rows, mode, pc, ox, oy, calm);
   }
 
   /** Lock-on and mechanic cues sit above the particles, with room reserved for the names. */
