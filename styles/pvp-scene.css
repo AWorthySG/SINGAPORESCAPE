@@ -1,0 +1,302 @@
+/* The PvP battleground scene (src/ui/pvpScene.js). A match travels here
+   from the Arena window: the travel card fades over the world, then the
+   battleground fills the whole game view with the match board's HUD and
+   controls laid over it like the world HUD. #game-root.pvp-scene hides the
+   world and its HUD while it is on (the world is paused, not drawn). */
+#game-root.pvp-scene > :not(#pvp-scene) { visibility: hidden; }
+#game-root #pvp-scene {
+  --pvp-gutter: 12px;
+  --pvp-head: 0px;
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+  background: var(--wk-petrol-dk);
+  color: var(--wk-ink);
+  font: 800 var(--fs-sm)/1.2 var(--font);
+  outline: none;
+  touch-action: none;
+}
+#game-root #pvp-scene [hidden][hidden] { display: none; }
+#game-root #pvp-scene > .pvp-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: saturate(.7) brightness(.82);
+}
+#game-root #pvp-scene .pvp-stage { position: absolute; inset: 0; }
+
+/* ---------- The match board, unframed and full size ---------- */
+#game-root #pvp-scene .live-board-host { position: absolute; inset: 0; }
+#game-root #pvp-scene .lb-board { position: absolute; inset: 0; display: block; }
+#game-root #pvp-scene .lb-field {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  justify-self: stretch;
+  align-self: stretch;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #9fc77b;
+}
+#game-root #pvp-scene .lb-field > canvas:not(.lb-minimap) { width: 100%; height: 100%; aspect-ratio: auto; }
+/* The older court is a fixed 5:2 green: letterbox it in the middle. */
+#game-root #pvp-scene .lb-board[data-map="court"] .lb-field { display: grid; place-items: center; background: var(--wk-petrol-dk); }
+#game-root #pvp-scene .lb-board[data-map="court"] .lb-field > canvas:not(.lb-minimap) {
+  width: min(100%, 250dvh);
+  height: auto;
+  aspect-ratio: 5 / 2;
+}
+#game-root #pvp-scene .lb-score {
+  position: absolute;
+  z-index: 2;
+  top: max(var(--pvp-gutter), env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, calc(100% - 2 * var(--pvp-gutter)));
+  box-shadow: var(--wk-shadow);
+}
+/* The battleground HUD (mode, clock, points, feed) and the minimap sit
+   under the corner button on the left and in the top right. */
+#game-root #pvp-scene .lb-hud { top: calc(max(var(--pvp-gutter), env(safe-area-inset-top)) + 48px); left: max(6px, env(safe-area-inset-left)); bottom: auto; right: auto; }
+#game-root #pvp-scene .lb-field canvas.lb-minimap {
+  top: max(var(--pvp-gutter), env(safe-area-inset-top));
+  right: max(var(--pvp-gutter), env(safe-area-inset-right));
+  width: clamp(120px, 15vw, 220px);
+}
+#game-root #pvp-scene .lb-move,
+#game-root #pvp-scene .lb-keys,
+#game-root #pvp-scene .lb-foot { position: absolute; z-index: 2; }
+#game-root #pvp-scene .lb-move {
+  left: max(var(--pvp-gutter), env(safe-area-inset-left));
+  bottom: calc(max(var(--pvp-gutter), env(safe-area-inset-bottom)) + 60px);
+  color: var(--wk-cream-hi);
+  text-shadow: 0 1px 0 var(--wk-ink);
+}
+#game-root #pvp-scene .lb-stick { width: clamp(96px, 12vw, 132px); }
+#game-root #pvp-scene .lb-keys {
+  right: max(var(--pvp-gutter), env(safe-area-inset-right));
+  bottom: calc(max(var(--pvp-gutter), env(safe-area-inset-bottom)) + 60px);
+  width: min(520px, 46vw);
+}
+#game-root #pvp-scene .lb-foot {
+  left: 50%;
+  bottom: max(var(--pvp-gutter), env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(900px, calc(100% - 2 * var(--pvp-gutter)));
+  padding: 4px 6px 4px 4px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  background: rgb(255 250 240 / 92%);
+  box-shadow: var(--wk-shadow);
+}
+#game-root #pvp-scene .lb-guide {
+  inset: calc(max(var(--pvp-gutter), env(safe-area-inset-top)) + var(--pvp-head) + 8px) var(--pvp-gutter) calc(max(var(--pvp-gutter), env(safe-area-inset-bottom)) + 64px);
+  max-width: 760px;
+  margin-inline: auto;
+  z-index: 3;
+  box-shadow: var(--wk-frame-shadow);
+}
+#game-root #pvp-scene .lb-notice { top: 42%; }
+
+/* ---------- The scene's own corner button, menu, status and panel ---------- */
+#game-root #pvp-scene .pvp-corner {
+  position: absolute;
+  z-index: 4;
+  top: max(var(--pvp-gutter), env(safe-area-inset-top));
+  left: max(var(--pvp-gutter), env(safe-area-inset-left));
+}
+#game-root #pvp-scene :is(.pvp-menu-btn, .arena-btn) {
+  min-height: 44px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  color: var(--wk-ink);
+  background: var(--wk-cream-hi);
+  box-shadow: var(--wk-pill-shadow);
+  font: 900 var(--fs-sm)/1.1 var(--font);
+  cursor: pointer;
+}
+#game-root #pvp-scene .pvp-menu-btn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px 4px 6px; }
+#game-root #pvp-scene .pvp-menu-btn img { display: block; width: 28px; height: 28px; }
+#game-root #pvp-scene .pvp-menu-btn[aria-expanded="true"] { background: var(--wk-petrol); color: var(--wk-cream-hi); }
+#game-root #pvp-scene .arena-btn { padding: 7px 16px; background: var(--wk-mint); }
+#game-root #pvp-scene .arena-btn.quiet { background: var(--wk-cream-hi); }
+#game-root #pvp-scene :is(.pvp-menu-btn, .arena-btn):hover { background: var(--wk-mint-hi); }
+#game-root #pvp-scene :is(.pvp-menu-btn, .arena-btn, .live-switch input):focus-visible { outline: 2px solid var(--wk-ink); box-shadow: var(--wk-ring-band); }
+#game-root #pvp-scene :is(.pvp-menu-btn, .arena-btn):active { transform: translateY(2px); box-shadow: none; }
+#game-root #pvp-scene .pvp-leave { color: #9a3f33; }
+#game-root #pvp-scene .pvp-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(max(var(--pvp-gutter), env(safe-area-inset-top)) + 52px);
+  left: max(var(--pvp-gutter), env(safe-area-inset-left));
+  display: grid;
+  gap: 4px;
+  width: min(300px, calc(100% - 2 * var(--pvp-gutter)));
+  padding: 10px 12px 12px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 16px;
+  background: var(--wk-cream);
+  box-shadow: var(--wk-frame-shadow);
+}
+#game-root #pvp-scene .pvp-menu-head { color: var(--wk-petrol); font-size: var(--fs-xs); font-weight: 900; }
+#game-root #pvp-scene .pvp-menu .live-switch { display: flex; align-items: center; gap: 9px; min-height: 44px; font-weight: 900; position: relative; cursor: pointer; }
+#game-root #pvp-scene .pvp-status {
+  position: absolute;
+  z-index: 3;
+  top: calc(max(var(--pvp-gutter), env(safe-area-inset-top)) + var(--pvp-head) + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 2 * var(--pvp-gutter));
+  margin: 0;
+  padding: 5px 14px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  background: var(--wk-cream-hi);
+  color: var(--wk-ink);
+  box-shadow: var(--wk-pill-shadow);
+  text-align: center;
+}
+#game-root #pvp-scene .pvp-status:empty { display: none; }
+#game-root #pvp-scene .pvp-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: var(--pvp-gutter);
+  overflow-y: auto;
+  background: rgb(20 32 43 / 38%);
+}
+#game-root #pvp-scene .pvp-cards { display: grid; gap: 10px; width: min(460px, 100%); }
+#game-root #pvp-scene .pvp-cards > * { box-shadow: var(--wk-frame-shadow); }
+#game-root #pvp-scene .pvp-cards :is(h3, p) { margin: 0; }
+#game-root #pvp-scene .pvp-cards .ar-invite {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 16px;
+  background: var(--wk-strip);
+  color: var(--wk-cream-hi);
+  text-align: center;
+}
+#game-root #pvp-scene .pvp-cards .ar-invite h3 { font-size: var(--fs-title); font-weight: 950; }
+#game-root #pvp-scene .pvp-cards .ar-invite div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+#game-root #pvp-scene .pvp-cards > .arena-btn { justify-self: center; }
+#game-root #pvp-scene .live-final { display: grid; gap: 8px; padding: 0; margin: 4px 0; list-style: none; }
+
+/* ---------- The travel card ---------- */
+#game-root #pvp-scene .pvp-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: var(--pvp-gutter);
+  background: var(--wk-strip);
+  opacity: 0;
+  transition: opacity .28s ease;
+  pointer-events: none;
+}
+#game-root #pvp-scene .pvp-veil.pvp-veil-in { opacity: 1; pointer-events: auto; }
+#game-root #pvp-scene .pvp-card {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  width: min(420px, 100%);
+  padding: 20px 22px 18px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 18px;
+  background: var(--wk-cream);
+  box-shadow: var(--wk-frame-shadow);
+  text-align: center;
+  transform: translateY(8px) scale(.97);
+  transition: transform .28s ease;
+}
+#game-root #pvp-scene .pvp-veil-in .pvp-card { transform: none; }
+#game-root #pvp-scene .pvp-veil-lead { color: var(--wk-muted); font-size: var(--fs-xs); font-weight: 900; }
+#game-root #pvp-scene .pvp-card h2 { margin: 0; font: 950 var(--fs-title)/1.1 var(--font); }
+#game-root #pvp-scene .pvp-veil-line {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--wk-petrol);
+  color: var(--wk-cream-hi);
+  font-size: var(--fs-xs);
+}
+#game-root #pvp-scene .pvp-load {
+  display: block;
+  width: 70%;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--wk-line);
+  overflow: hidden;
+}
+#game-root #pvp-scene .pvp-load i {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--wk-mint);
+  animation: pvp-load 1s ease-in-out infinite;
+}
+@keyframes pvp-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+body.reduce-motion #game-root #pvp-scene :is(.pvp-veil, .pvp-card) { transition-duration: .1s; }
+body.reduce-motion #game-root #pvp-scene .pvp-card { transform: none; }
+body.reduce-motion #game-root #pvp-scene .pvp-load i { animation: none; width: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  #game-root #pvp-scene :is(.pvp-veil, .pvp-card) { transition-duration: .1s; }
+  #game-root #pvp-scene .pvp-card { transform: none; }
+  #game-root #pvp-scene .pvp-load i { animation: none; width: 100%; }
+}
+
+/* Narrower desktops: the score strip reaches the corners, so the HUD's
+   chips and feed start under it instead of running beneath it. */
+@media (max-width: 1299px) and (min-width: 761px) {
+  #game-root #pvp-scene .lb-hud { top: calc(max(var(--pvp-gutter), env(safe-area-inset-top)) + var(--pvp-head) + 8px); }
+}
+
+/* ---------- Phones ---------- */
+/* Portrait: the score strip spans the top; the corner button, HUD and
+   minimap step down under it (--pvp-head is its measured height). The
+   stick and skills sit above a full-width foot row, one per thumb. */
+@media (max-width: 760px) {
+  #game-root #pvp-scene { --pvp-gutter: 8px; }
+  #game-root #pvp-scene .lb-score { width: calc(100% - 2 * var(--pvp-gutter)); }
+  #game-root #pvp-scene :is(.pvp-corner, .pvp-menu) { top: calc(max(var(--pvp-gutter), env(safe-area-inset-top)) + var(--pvp-head) + 6px); }
+  #game-root #pvp-scene .pvp-menu { top: calc(max(var(--pvp-gutter), env(safe-area-inset-top)) + var(--pvp-head) + 56px); }
+  #game-root #pvp-scene .lb-field canvas.lb-minimap { top: calc(max(var(--pvp-gutter), env(safe-area-inset-top)) + var(--pvp-head) + 6px); width: clamp(104px, 30vw, 150px); }
+  #game-root #pvp-scene .lb-hud { top: calc(max(var(--pvp-gutter), env(safe-area-inset-top)) + var(--pvp-head) + 56px); max-width: calc(100% - clamp(104px, 30vw, 150px) - 24px); }
+  #game-root #pvp-scene .pvp-menu-btn b { display: none; }
+  #game-root #pvp-scene .pvp-menu-btn { padding: 4px 6px; }
+  #game-root #pvp-scene .lb-stick { width: 96px; }
+  #game-root #pvp-scene :is(.lb-move, .lb-keys) { bottom: calc(max(var(--pvp-gutter), env(safe-area-inset-bottom)) + 62px); }
+  #game-root #pvp-scene .lb-keys { width: min(232px, calc(100% - 96px - 3 * var(--pvp-gutter))); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #game-root #pvp-scene .lb-foot { border-radius: 18px; grid-template-columns: auto minmax(0, 1fr) auto; }
+}
+/* Landscape phones: short screens put the stick and skills at the sides. */
+@media (max-height: 570px) and (min-width: 540px) {
+  #game-root #pvp-scene { --pvp-gutter: 6px; }
+  #game-root #pvp-scene .lb-score { width: min(560px, calc(100% - 2 * 150px)); padding: 3px 7px; }
+  #game-root #pvp-scene :is(.pvp-corner, .pvp-menu, .pvp-status) { top: max(var(--pvp-gutter), env(safe-area-inset-top)); }
+  #game-root #pvp-scene .pvp-menu { top: calc(max(var(--pvp-gutter), env(safe-area-inset-top)) + 50px); }
+  #game-root #pvp-scene .pvp-status { top: calc(max(var(--pvp-gutter), env(safe-area-inset-top)) + var(--pvp-head) + 6px); }
+  #game-root #pvp-scene .lb-field canvas.lb-minimap { top: max(var(--pvp-gutter), env(safe-area-inset-top)); width: 128px; }
+  #game-root #pvp-scene .lb-hud { top: calc(max(var(--pvp-gutter), env(safe-area-inset-top)) + 50px); }
+  #game-root #pvp-scene .pvp-menu-btn b { display: none; }
+  #game-root #pvp-scene .pvp-menu-btn { padding: 4px 6px; }
+  #game-root #pvp-scene .lb-stick { width: 92px; }
+  #game-root #pvp-scene :is(.lb-move, .lb-keys) { bottom: max(var(--pvp-gutter), env(safe-area-inset-bottom)); }
+  #game-root #pvp-scene .lb-keys { width: 176px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* The foot row sits between the two thumbs, so neither covers it. */
+  #game-root #pvp-scene .lb-foot {
+    left: calc(max(var(--pvp-gutter), env(safe-area-inset-left)) + 104px);
+    right: calc(max(var(--pvp-gutter), env(safe-area-inset-right)) + 188px);
+    width: auto;
+    transform: none;
+    border-radius: 18px;
+  }
+}

@@ -71,7 +71,7 @@ export function showShortcutHint(control, game, key) {
 
 export function keyboardBlocked(ui, game, allowModal = false) {
   const menu = ui?.el?.contextMenu;
-  return !!((ui?.modal && (!allowModal || ui.modal.locked)) || ui?._cardOpen || ui?.cmdSearch?.isOpen?.() || game.story?.scene ||
+  return !!((ui?.modal && (!allowModal || ui.modal.locked)) || ui?._cardOpen || ui?.cmdSearch?.isOpen?.() || game.story?.scene || game.pvpScene ||
     (menu && !menu.classList.contains('hidden')));
 }
 

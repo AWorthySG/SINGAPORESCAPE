@@ -164,18 +164,25 @@ function remember(key, code, remove = false) {
   } catch { /* Storage is optional. Joining with a code still works. */ }
 }
 
-export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, redraw, message, look }) {
+// `scene` (from arenaui.js) moves a starting match out of the Arena window
+// onto its own battleground (pvpScene.js): open(info) travels there and
+// closes the window, back(message) reopens the lobby after travelling home.
+// Without it the board is drawn in the window, as before.
+export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, redraw, message, look, scene }) {
   picks.format = LIVE_MODES[picks.format] ? picks.format : '1v1';
   picks.difficulty = BOT_DIFFICULTIES.includes(picks.difficulty) ? picks.difficulty : 'normal';
   const storage = !practice && account?.token ? 'singaporescape:live:v2:' + account.username : '';
-  const status = el('p', 'arena-status live-status', message);
+  // On the battleground these two point at the scene's own status line and
+  // centre panel instead, so waiting cards and results show there.
+  let status = el('p', 'arena-status live-status', message);
   status.setAttribute('role', 'status');
-  const panel = el('div', 'ar-panel live-lobby');
+  let panel = el('div', 'ar-panel live-lobby');
   box.replaceChildren(status, panel);
   const saved = storage && savedRoom(storage);
   let session = null;
   let closed = false;
   let ladder = null;
+  let stage = null;   // the battleground scene, once a match has moved there
   // Quick match is ranked or unranked by the ladder panel's switch (kept on
   // this device). Private duels are never rated; the server has the last word.
   const rankedOn = () => typeof picks.ranked === 'boolean' ? picks.ranked : readRankedChoice();
@@ -194,13 +201,38 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     else run.connection?.close();
   }
 
+  // Back to the lobby: in the window it redraws; from the battleground the
+  // player travels home first and the Arena window opens again.
+  function back(text = '') {
+    if (!stage) { redraw(text); return; }
+    const leaving = stage;
+    stage = null;
+    closed = true;
+    stop();
+    ladder?.destroy?.();
+    ladder = null;
+    leaving.close(() => scene.back(text));
+  }
+
+  // From the results: straight back to the world, the Arena window shut.
+  function home() {
+    if (!stage) { redraw(); return; }
+    const leaving = stage;
+    stage = null;
+    closed = true;
+    stop();
+    ladder?.destroy?.();
+    ladder = null;
+    leaving.close();
+  }
+
   function leave() {
     const run = session;
-    if (!run) return;
+    if (!run) { if (stage) back(); return; }
     if (run.board && !practice && !window.confirm('Forfeit this duel? Your opponent will win.')) return;
     stop(true);
     remember(storage, run.code, true);
-    redraw(run.board && !practice ? 'You forfeited the duel.' : '');
+    back(run.board && !practice ? 'You forfeited the duel.' : '');
   }
 
   function waiting(run, room) {
@@ -239,6 +271,19 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     card.append(actions);
     status.textContent = '';
     panel.replaceChildren(card);
+    stage?.showPanel(true);
+  }
+
+  // Travel to the battleground the first time a match starts. The scene
+  // takes over the status line and the panel; the Arena window closes.
+  function travel(room) {
+    if (stage || !scene) return;
+    stage = scene.open({ practice, format: room.format || picks.format, map: room.map || 'battleground', onLeave: leave });
+    if (!stage?.host) { stage = null; return; }
+    stage.status.textContent = status.textContent;
+    status = stage.status;
+    panel = stage.panel;
+    scene.closeWindow?.();
   }
 
   function match(run, room) {
@@ -251,9 +296,13 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     // A reconnected socket can announce the same match again. Keep one set
     // of controls, keyboard bindings and animation callbacks for this seat.
     if (run.board) return;
+    travel(room);
     const host = el('div', 'live-board-host');
-    box.replaceChildren(status, host);
-    top();
+    if (stage) stage.mount(host);
+    else {
+      box.replaceChildren(status, host);
+      top();
+    }
     run.board = mountLiveBoard(host, {
       seat: room.seat, users: room.users, practice, onLeave: leave, auto: !!run.connection?.auto,
       onAuto: on => { if (session === run) run.connection?.setAuto(on); },
@@ -262,6 +311,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
   }
 
   function finish(run, state) {
+    stage?.freeze();
     stop();
     remember(storage, run.code, true);
     const team = state.fighters[run.seat].team ?? run.seat;
@@ -295,10 +345,12 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     card.append(score);
     if (practice) actions.append(button('Practise again', () => start('practice')));
     else actions.append(button('Quick match', () => start('quick')));
-    actions.append(button('Back to lobby', () => redraw(), true));
+    actions.append(button('Back to lobby', () => back(), true));
+    if (stage) actions.append(button('Return to the world', home, true));
     card.append(actions);
     panel.replaceChildren(card);
     status.textContent = '';
+    if (stage) { stage.showPanel(true); return; }
     box.replaceChildren(status, panel);
     tabs.hidden = false;
     top();
@@ -309,13 +361,14 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     const run = session = { mode, code, quick: mode === 'quick' };
     tabs.hidden = true;
     status.textContent = practice ? 'Starting practice…' : mode === 'resume' ? 'Reconnecting…' : 'Connecting…';
-    panel.replaceChildren(button('Cancel', mode === 'resume' ? () => redraw() : leave, true));
+    panel.replaceChildren(button('Cancel', mode === 'resume' ? () => back() : leave, true));
+    stage?.showPanel(true);
     top();
     // Ignore callbacks after a cancellation, a tab change or a second duel.
     function error(text) {
       if (session !== run) return;
       stop();
-      redraw(text || 'Couldn’t connect to the Arena. Please try again.');
+      back(text || 'Couldn’t connect to the Arena. Please try again.');
     }
     try {
       const connection = connectLive({
@@ -326,6 +379,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
         onStatus: text => { if (session === run) status.textContent = text; },
         onState(state, now) {
           if (session !== run || !run.board) return;
+          stage?.awake();
           run.board.update(state, now);
           if (state.winner != null) finish(run, state);
         },
@@ -405,10 +459,15 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
       if (!closed && slot.isConnected) ladder = m.mountLadderPanel?.(slot, ctx) || null;
     }).catch(() => {});
   }
-  panel.append(el('p', 'arena-note', 'Move and attack in real time with equal starting life. Gear and levels stay out of the duel. Find a safe spot first because the world keeps running.'));
+  panel.append(el('p', 'arena-note', scene
+    ? 'Move and attack in real time with equal starting life. Gear and levels stay out of the duel. The match takes you to its own battleground; your world waits, paused and safe, until you return.'
+    : 'Move and attack in real time with equal starting life. Gear and levels stay out of the duel. Find a safe spot first because the world keeps running.'));
   if (storage) panel.append(el('p', 'arena-note', 'If you disconnect during a duel, reopen Live PvP and reconnect within 12 seconds.'));
 
   return () => {
+    // The Arena window closing as the match moves to the battleground: the
+    // scene owns the match now, so keep the connection and the lobby's state.
+    if (stage) return;
     closed = true;
     ladder?.destroy?.();
     ladder = null;

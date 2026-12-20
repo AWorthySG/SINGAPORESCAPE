@@ -19,7 +19,7 @@ function nextBudget(previous, gap) {
 export function hasBackgroundWork(game) {
   const p = game.player;
   return !!(game.backgroundEnabled && !game.pendingStyleChoice && !game.pendingClassChoice &&
-    !game.story?.scene && (p.alive || p.respawnTimer > 0));
+    !game.story?.scene && !game.pvpScene && (p.alive || p.respawnTimer > 0));
 }
 
 /** One timer independent of the frozen animation/UI clock. The same world

@@ -28,6 +28,9 @@ const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 // phone the battleground zooms in (a narrower VW, so fighters and names stay
 // readable) and grows taller in portrait (see the board's CSS).
 let SX = .872, SY = .65, OX = 64, OY = 88, VW = 1000, VH = 400, FIELD = getLiveMap('court');
+// How far the map's top edge may come down the canvas. The full-screen
+// scene leaves more, so the score strip over it never hides a fighter.
+let TOP = 90;
 const X = x => OX + SX * x;
 const Y = y => OY + SY * y;
 
@@ -40,7 +43,7 @@ function camera(state, seat) {
   SX = .74; SY = .55;
   const me = state.fighters[seat];
   OX = clamp(VW / 2 - SX * me.x, VW - 40 - SX * FIELD.width, 40);
-  OY = clamp(VH * .55 - SY * me.y, VH - 50 - SY * FIELD.height, 90);
+  OY = clamp(VH * .55 - SY * me.y, VH - 50 - SY * FIELD.height, TOP);
 }
 
 // The part of the field the camera shows, in field units (for the minimap).
@@ -641,6 +644,9 @@ function number(ctx, event, age, calm, compact, row) {
 export function mountLiveStage(canvas, seat, users = []) {
   if (typeof Image === 'undefined') return { update() {}, destroy() {}, viewRect };
   const calm = motionReduced(), detail = !canvas.closest('.low-fx');
+  // On the full-screen battleground scene (pvpScene.js) the field takes the
+  // screen's own shape, however tall, rather than a letterbox.
+  const fill = !!canvas.closest('.pvp-scene');
   const ctx = canvas.getContext('2d');
   const backdrop = canvas.ownerDocument.createElement('canvas');
   const layers = ['skyline-far', 'skyline-mid', 'skyline', 'foreground'].map(slot => {
@@ -657,6 +663,14 @@ export function mountLiveStage(canvas, seat, users = []) {
     VW = court ? 1000 : Math.round(clamp(w * 1.65, 560, 1000));
     // A taller canvas (portrait phones) shows more of the battleground.
     VH = court ? 400 : Math.round(clamp(VW * (canvas.clientHeight || w * .4) / w, VW * .4, VW * .8));
+    if (fill && !court) {
+      // A tall phone keeps the same zoom across, up to 1000 units down;
+      // past that it zooms in a little so the map never runs out.
+      const ratio = (canvas.clientHeight || w * .4) / w;
+      VH = Math.round(VW * ratio);
+      if (VH > 1000) { VH = 1000; VW = Math.round(VH / ratio); }
+    }
+    TOP = fill && !court ? 90 + Math.round(VH * .16) : 90;
     const resolution = clamp(w * (globalThis.devicePixelRatio || 1) / VW, .8, detail ? 2 : 1);
     const width = Math.round(resolution * VW), height = Math.round(resolution * VH);
     const ready = layers.filter(img => img.complete).length;

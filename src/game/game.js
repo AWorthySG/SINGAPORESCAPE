@@ -1530,6 +1530,7 @@ export class Game extends GameFields {
 
   // ---------------- Frame update (called from RAF) ----------------
   update(dt, replayBatch = null) {
+    if (this.pvpScene) return;   // the world waits while a PvP match is on (pvpScene.js)
     // Ticks and on-kill retargeting share the same search budget for this frame.
     this._autoRouteBudget = AUTO_ROUTE_PROBES_PER_FRAME;
     const retryAutoPick = this._autoPickRetry;

@@ -525,7 +525,7 @@ game.bus.on('travel-arrived', () => {
 // is still in progress. Its controls and previews have their own demand frames.
 function wantsWorldFrame() {
   if (title.active) return !title.ready || !title.worldHidden || title.enterPopping || title.leaving;
-  if (game.story.scene?.paused) return false;
+  if (game.story.scene?.paused || game.pvpScene) return false;
   if (!ui.modal || game.photoMode || game.maxSmoothness) return true;
   const player = game.player;
   return !!(player.action || player.isMoving || player.path?.length || player.stick ||
@@ -578,7 +578,7 @@ function updateWorld(time) {
 ui.onWorldViewChange = () => {
   if (ui.modal && menuUpdate == null) {
     menuUpdate = setGameInterval(() => {
-      if (background.running || title.active || game.story.scene?.paused || wantsWorldFrame()) return;
+      if (background.running || title.active || game.story.scene?.paused || game.pvpScene || wantsWorldFrame()) return;
       updateWorld(gameNow());
       if (wantsWorldFrame()) redraw();
       else renderer.warmTravelPreview();
@@ -590,12 +590,22 @@ ui.onWorldViewChange = () => {
   redraw();
 };
 game.bus.on('storyscene', redraw);
+// Entering a PvP match drops any held movement key; coming back lays the
+// canvas out afresh (the window may have turned or resized meanwhile).
+game.bus.on('pvpscene', (on) => {
+  movepad.reset?.();
+  if (!on) refreshViewport();
+});
+ui.noteActivity = () => loop.noteActivity();   // a match in progress keeps the page awake
 
 let playFrom = -1;
 let nextQuietDraw = 0;
 let previousActiveDraw = false;
 function frame(gameTime, dt, elapsed, stamp) {
   if (background.running) return;
+  // A PvP match draws its own battleground over the world (pvpScene.js).
+  // The world is neither updated nor drawn until the player comes back.
+  if (game.pvpScene) { lastUpdate = lastWorldAt = null; return; }
   ui.pollController?.(movepad, !title.active);
   const animated = wantsWorldFrame();
   const player = game.player;
