@@ -3,6 +3,7 @@ import { abilityTiming, skillHaste, skillCost, MAX_SP, SP_REGEN } from './skillT
 import { steeringRam } from './vehicleRide.js';
 import { advanceAwakening, awakeningCue, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
 import { autoComboPlan } from './autoCombo.js';
+import { advanceManualCombo, elapseManualCombo, manualComboPending, resetManualCombo } from './manualCombos.js';
 import { autoSkillAllowed } from './autoSkillPrefs.js';
 import { signatureDefence, signatureHit } from './awakeningSignatures.js';
 import { installFoodCounters } from './foodCounters.js';
@@ -763,6 +764,7 @@ export class Game extends GameFields {
     this._lastAutoSpecId = null;
     this.bus.on('equipment', () => {
       if (this.awakening && selectedPath(this)?.style !== this.combatMode()) resetAwakening(this);
+      if (CLASS_BY_ID[this.jobClass]?.style !== this.combatMode()) resetManualCombo(this);
       const resolve = this.stackBuffs?.[AWORTHY_RESOLVE.id];
       if (resolve && resolve.setId !== this.equipment.activeAWorthySet()?.id) {
         delete this.stackBuffs[AWORTHY_RESOLVE.id];
@@ -782,6 +784,8 @@ export class Game extends GameFields {
     this.skillPoints = MAX_SP;
     this.casting = null;
     this.armedAbility = null;     // offensive skill waiting for a legal target
+    this._manualArm = null;      // which readied attack was requested by the player
+    this.manualCombo = null;     // transient choice of follow-ups, never saved
     this._instantSkill = false;    // scoped to synchronous skill resolution, never a timer
     this.queuedAbility = null;    // one near-ready manual ability
     this._queuedAbilityArm = null; // queued attack waiting for its normal hit
@@ -3365,6 +3369,7 @@ export class Game extends GameFields {
   }
 
   _elapseSkillCooldowns(ms) {
+    if (this.manualCombo && elapseManualCombo(this, ms)) this.bus.emit('ability');
     // Effects and profession bonuses still use world ticks. Cooldowns need
     // finer resolution so even a small Haste bonus changes the ready time.
     const ticks = ms / TICK_MS;
@@ -3404,8 +3409,9 @@ export class Game extends GameFields {
     // spending, special attacks and combos all resolve at release.
     this.casting = null;
     this.armedAbility = cast.id;
+    this._manualArm = cast.manual ? cast.id : null;
     this.doPlayerAttack(foe);
-    if (this.armedAbility === cast.id) this.armedAbility = null;
+    if (this.armedAbility === cast.id) this.armedAbility = this._manualArm = null;
     this.bus.emit('ability');
   }
 
@@ -3572,7 +3578,7 @@ export class Game extends GameFields {
       return;
     }
     this.cancelQueuedAbility();
-    this.activateAbility(ab.id);
+    this.activateAbility(ab.id, true);
   }
 
   // The hint and the button use the same queue window and eligibility checks.
@@ -3592,7 +3598,7 @@ export class Game extends GameFields {
 
   cancelQueuedAbility() {
     if (!this.queuedAbility && !this._queuedAbilityArm) return;
-    if (this._queuedAbilityArm?.id === this.armedAbility) this.armedAbility = null;
+    if (this._queuedAbilityArm?.id === this.armedAbility) this.armedAbility = this._manualArm = null;
     this.queuedAbility = this._queuedAbilityArm = null;
     this.bus.emit('ability');
   }
@@ -3617,7 +3623,7 @@ export class Game extends GameFields {
     }
     if (cooling) return;
     this.queuedAbility = null;
-    this.activateAbility(queued.id);
+    this.activateAbility(queued.id, true);
     if (this.armedAbility === queued.id) this._queuedAbilityArm = queued;
     this.bus.emit('ability');
   }
@@ -3636,7 +3642,7 @@ export class Game extends GameFields {
     const queued = this._queuedAbilityArm;
     if (queued && (!this._canUseQueuedAbility(queued, true) || (queued.target && queued.target !== npc))) this.cancelQueuedAbility();
     if (this.armedAbility && !this._readyOffensiveAbility(ABILITY_BY_ID[this.armedAbility])) {
-      this.armedAbility = this._queuedAbilityArm = null;
+      this.armedAbility = this._manualArm = this._queuedAbilityArm = null;
       this.bus.emit('ability');
     }
     const rider = ABILITY_BY_ID[this._strikeAb?.id];
@@ -3649,9 +3655,9 @@ export class Game extends GameFields {
       const { castMs } = this.abilityTiming(ab);
       if (castMs) {
         if (this._driving || this._dodging || p.isMoving) return true;
-        this.casting = { id: ab.id, name: ab.name, target: npc, weapon: this.equipment.get('weapon'),
+        this.casting = { id: ab.id, name: ab.name, manual: this._manualArm === ab.id, target: npc, weapon: this.equipment.get('weapon'),
           spell: p.spell, start: this.playMs, end: this.playMs + castMs, remaining: castMs };
-        this.armedAbility = this._queuedAbilityArm = null;
+        this.armedAbility = this._manualArm = this._queuedAbilityArm = null;
         this.bus.emit('ability');
         return true;
       }
@@ -3665,7 +3671,7 @@ export class Game extends GameFields {
   }
 
   /** Activate (or arm) a combat ability from the action bar / hotkey. */
-  activateAbility(id) {
+  activateAbility(id, manual = false) {
     const ab = ABILITY_BY_ID[id];
     if (!ab || !this._canUseClassTechnique(ab, true)) return;
     if (!this.player.alive || this.playerStun > 0) return;
@@ -3701,18 +3707,19 @@ export class Game extends GameFields {
     const previous = this._instantSkill;
     if (ab.kind === 'attack' || ab.strike) this._instantSkill = true;
     try {
-      this._useReadyAbility(ab, gearSet);
+      this._useReadyAbility(ab, gearSet, manual);
     } finally {
       this._instantSkill = previous;
     }
   }
 
-  _useReadyAbility(ab, gearSet) {
+  _useReadyAbility(ab, gearSet, manual) {
     const id = ab.id;
     if (!ab.setSkill) classPlaystyle(this)?.activate?.(this, ab, this._classAbilityTarget());
     if (ab.kind === 'attack') {
       // Without a legal target the same button still readies or cancels.
       this.armedAbility = this.armedAbility === id ? null : id;
+      this._manualArm = manual ? this.armedAbility : null;
       if (this.armedAbility && !this._fireReadyStrike()) {
         this.msg(`${ab.name} readied — your next hit unleashes it.`, 'system');
         this.bus.emit('sfx', 'ability:ready');
@@ -3721,9 +3728,7 @@ export class Game extends GameFields {
       return;
     }
     // Immediate abilities (guard / heal) resolve right away.
-    this._payAbility(ab);
-    this._startSkillCooldown(ab);
-    if (this.awakening) advanceAwakening(this, ab, this._classAbilityTarget());
+    this._commitSkill(ab, this._classAbilityTarget(), manual);
     classSkillCue(this, ab, 'support');
     if (!this.skipPresentation && !this.backgroundProgress) {
       const last = this.supportPose;
@@ -3883,6 +3888,14 @@ export class Game extends GameFields {
     const sp = skillCost(ab);
     return [sp && `${sp} SP`, coins && `${coins} coins`, life].filter(Boolean).join(' and ') || 'free';
   }
+  // Both immediate skills and released attacks pay exactly once. Only
+  // deliberate inputs can branch, even if auto battle is also running.
+  _commitSkill(ab, target, manual) {
+    this._payAbility(ab);
+    this._startSkillCooldown(ab);
+    if (manual) advanceManualCombo(this, ab, target);
+    if (this.awakening) advanceAwakening(this, ab, target);
+  }
   _payAbility(ab) {
     this.skillPoints = Math.max(0, this.skillPoints - skillCost(ab));
     const coins = this.abilityCoinCost(ab);
@@ -3926,18 +3939,17 @@ export class Game extends GameFields {
       return null;
     }
     const ab = ABILITY_BY_ID[this.armedAbility];
-    this.armedAbility = this._queuedAbilityArm = null;
+    const manual = this._manualArm === this.armedAbility;
+    this.armedAbility = this._manualArm = this._queuedAbilityArm = null;
     if (!this._readyOffensiveAbility(ab)) {
       this.bus.emit('ability');
       return null;
     }
-    return this._commitAttackAbility(ab, npc);
+    return this._commitAttackAbility(ab, npc, manual);
   }
 
-  _commitAttackAbility(ab, npc) {
-    this._payAbility(ab);
-    this._startSkillCooldown(ab);
-    if (this.awakening) advanceAwakening(this, ab, npc);
+  _commitAttackAbility(ab, npc, manual) {
+    this._commitSkill(ab, npc, manual);
     mechAbilityUsed(this);   // any skill interrupts a boss's cast
     this._abilityGains(ab);   // a basic skill builds adrenaline
     this.bus.emit('adrenaline');
@@ -7417,6 +7429,7 @@ export class Game extends GameFields {
     this.classField = null;
     delete this.stackBuffs.shadow_clone;
     resetAwakening(this);
+    resetManualCombo(this);
     delete this.stackBuffs.smoke_bomb;
     this._classStrike = null;
     this._classStepPath = null;
@@ -8317,7 +8330,7 @@ export class Game extends GameFields {
    *  ready and its last buff has run out (buffs all run side by side); attacks
    *  and counters as before, while next-hit effects take turns. */
   _autoSkills(tgt, { reposition = false } = {}) {
-    if (this.casting || this.arenaDuel || !this.autoCfg.abilities || !tgt?.alive || !this.player.alive || this.playerStun > 0
+    if (this.casting || this.arenaDuel || manualComboPending(this) || !this.autoCfg.abilities || !tgt?.alive || !this.player.alive || this.playerStun > 0
       || this.queuedAbility || this._queuedAbilityArm) return;
     const p = this.player;
     const abilities = this.currentAbilities();
@@ -8424,7 +8437,7 @@ export class Game extends GameFields {
   }
 
   _autoAbility(filter, biggestFirst = false) {
-    if (this.casting || this.arenaDuel) return false;
+    if (this.casting || this.arenaDuel || manualComboPending(this)) return false;
     const queued = this.queuedAbility || this._queuedAbilityArm;
     if (queued && !ABILITY_BY_ID[queued.id]?.alternate) return false;
     // A queued alternate can be waiting for a foe while Auto Battle rests.

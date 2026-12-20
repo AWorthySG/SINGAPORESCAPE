@@ -8,6 +8,23 @@ The combat pass also wired the armour pierce listed on Precision Fire and Overti
 
 The sprite pass reviewed playable class portraits and front and rear body plates. Ten Neighbourhood outfits were redrawn around the shared cream mascot silhouette and navy outline. Their picker portraits show the profession props, while the in-world body plates leave room for the animated hands and equipped weapon.
 
+## Manual combos
+
+Open **Combat → Active skills → Manual combos** to see the three opening pairs for your class. Each pair gives a bonus and offers two different finishes. Two routes use starting skills. Some of the others need your technique or ultimate.
+
+Use the next skill within 4.8 seconds of the previous one firing. The gold outlines show which skills are ready. Meet the condition shown when the third skill fires to strengthen its effect and recover an extra 10 SP. If this skill also starts a different pair, follow the next prompt to keep going. For example, a Swordsman can use **Riposte → Battle Focus → High Guard** while the enemy winds up. That High Guard can lead straight into **Riposte → Parry**.
+
+| Class | Use these first | Choose your finish |
+| --- | --- | --- |
+| Gladiator | Z → X | Use Z within two seconds for faster attacks, or switch targets and land B for more damage. |
+| Sniper | X → Z | Stay still and use C to bring X back sooner, or fire B from at least three tiles away for extra damage. |
+| Fisher | Z → C | Move a tile and use X for more damage, or land B from at least three tiles away for lifesteal. |
+| Bus Captain | Z → C | Change targets with Z for attack speed, or use X while braced for extra damage. The bus stays active. |
+
+Only your inputs advance these combos. Normal attacks continue during the choice window. Second Wind and armour powers leave the sequence alone. You can still trigger your specialisation on the same skills. One timed link bonus and one timed finish bonus can run alongside your other buffs.
+
+**Live PvP and practice** use Arena skill effects and timing. With Auto off, tap a different skill during the last 0.65 seconds of the current action to queue a single follow-up. Keep aiming, or tap the queued skill again to cancel. Guard interrupts immediately. The Skills guide shows two options for each class.
+
 ## Classic classes
 
 | Class | Z / X / B | C | Class technique (Shift+Z) |

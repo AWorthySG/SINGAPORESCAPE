@@ -252,12 +252,35 @@
 }
 #game-root .lb-passive kbd { font-size: var(--fs-cap); background: var(--wk-petrol); }
 #game-root .lb-skill[aria-disabled="true"] .lb-art { opacity: .55; }
+#game-root .lb-skill.lb-option kbd,
+#game-root .lb-skill.lb-next .lb-cd {
+  color: #102c2c;
+  background: #8df0cd;
+  box-shadow: 0 0 0 2px var(--wk-ink);
+}
+#game-root :is(#modal-body, #pvp-scene) .lb-skill.lb-option {
+  box-shadow: inset 0 0 0 3px #2b9980, var(--wk-pill-shadow);
+}
+#game-root :is(#modal-body, #pvp-scene) .lb-skill.lb-next {
+  background-color: #fff1bb;
+  box-shadow: inset 0 0 0 3px var(--lb-gold), var(--wk-pill-shadow);
+}
+#game-root .lb-combo-guide {
+  padding: 7px 10px;
+  border-left: 4px solid #2b9980;
+  background: var(--wk-mint-soft);
+  color: var(--wk-ink);
+  border-radius: 8px;
+}
 #game-root :is(#modal-body, #pvp-scene) .lb-skill:is(.lb-using,.lb-aiming,:active):not(.lb-passive) {
   box-shadow: inset 0 0 0 3px var(--lb-gold);
   transform: translateY(1px);
 }
 #game-root .lb-foot .lb-stats {
   display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin-bottom: 2px;
   color: var(--wk-ink);
   font-size: var(--fs-xs);

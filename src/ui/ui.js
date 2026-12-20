@@ -2,6 +2,8 @@ import { clearGameTimer, gameNow, realNow, requestGameFrame, setGameTimeout } fr
 import { unwrapChristmasGift } from '../game/christmas.js';
 import { awakeningCue } from '../game/awakenings.js';
 import { awakeningTip, awakeningStatus, openAwakenings, paintAwakening } from './awakeningui.js';
+import { manualComboCue } from '../game/manualCombos.js';
+import { comboOption, manualComboGuide, manualComboTip, paintManualCombo } from './manualComboUI.js';
 import { AWAKEN_LEVEL } from '../data/awakenings.js';
 import { showSkillCast, paintRoundHint } from './combatCues.js';
 import { tradeParadeLight } from '../game/parade.js';
@@ -825,6 +827,9 @@ export class UI {
 
   // ---------------- Active-combat ability bar ----------------
   _buildAbilityBar() {
+    this._manualCombo = document.getElementById('manual-combo');
+    this._portraitCombo ??= typeof matchMedia === 'function' && matchMedia('(pointer: coarse) and (orientation: portrait)');
+    this._casts = document.getElementById('combat-casts');
     const sp = document.getElementById('skill-points');
     if (sp) {
       sp.setAttribute('aria-valuemax', MAX_SP);
@@ -1129,6 +1134,17 @@ export class UI {
     if (!this._abilityBtns) return;
     const combo = awakeningCue(g);
     if (g.awakening) paintAwakening(this, combo);
+    const manual = manualComboCue(g);
+    // The phone's combat buttons fill both lower corners in portrait.
+    // Join the measured target card so its warnings and the combo both fit.
+    if (manual && this._manualCombo) {
+      const bar = this.el.bossBar;
+      const host = this._portraitCombo?.matches && bar && !bar.classList.contains('hidden') ? bar : this.el.abilityBar.parentNode;
+      if (host !== this._manualCombo.parentNode) host.append(this._manualCombo);
+    }
+    paintManualCombo(this._manualCombo, g, manual);
+    // The combo prompt already names the skill. Keep the cast timer visible.
+    this._casts?.classList.toggle('mc-quiet', !!manual);
     const set = g.currentAbilities();
     if (set.map((a) => a.id).join(',') !== this._abilitySig) { this._buildAbilityBar(); return this.renderAbilities(); }
     let cooling = false;
@@ -1156,7 +1172,10 @@ export class UI {
       if (parts.low !== low) { parts.low = low; btn.classList.toggle('low-sp', low); }
       const key = shortcutLabel(g.shortcutBindings, ab.key);
       const next = combo?.key === ab.key && ready;
-      if (parts.ready !== ready || parts.unlocked !== unlocked || parts.label !== state || parts.key !== key || parts.active !== active || parts.combo !== next) {
+      const follow = ready && !!comboOption(manual, ab);
+      if (parts.ready !== ready || parts.unlocked !== unlocked || parts.label !== state || parts.key !== key || parts.active !== active || parts.combo !== next || parts.follow !== follow) {
+        parts.follow = follow;
+        btn.classList.toggle('mc-next', follow);
         parts.combo = next;
         btn.classList.toggle('aw-next', next);
         parts.ready = ready; parts.unlocked = unlocked; parts.label = state; parts.key = key; parts.active = active;
@@ -1170,7 +1189,7 @@ export class UI {
         btn.classList.toggle('disabled', unlocked && !ready && !state);
         const cue = queued ? 'queued, press again to cancel' : queueable ? 'press to queue' : state.toLowerCase();
         const name = `${ab.name}${key ? ` (${key})` : ''}, ${g.abilityCostText(ab)}${cue ? `, ${cue}` : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
-        setAttr(btn, 'aria-label', next ? `${name}, next combo skill` : name);
+        setAttr(btn, 'aria-label', name + (next ? ', next awakening skill' : '') + (follow ? ', manual combo choice' : ''));
         setText(parts.state, state);
         setHidden(parts.state, !state);
       }
@@ -1202,7 +1221,7 @@ export class UI {
     }
     // Refresh the fractional countdown between world ticks only while needed.
     // The game scheduler suspends this with the rest of the HUD.
-    if ((cooling || g.casting) && !this._cooldownTimer && typeof requestAnimationFrame === 'function') {
+    if ((cooling || g.casting || manual) && !this._cooldownTimer && typeof requestAnimationFrame === 'function') {
       const at = g.playMs;
       this._cooldownTimer = setGameTimeout(() => {
         this._cooldownTimer = null;
@@ -5396,7 +5415,9 @@ export class UI {
     panel._skillsKey = key;
     const play = JOB_KITS[cls.id]?.summary || cls.desc;
     const guide = play ? `<p class="cp-head"><b>Playing as ${escapeHtml(cls.name)}</b> · ${escapeHtml(play)}</p>` : '';
+    const readingCombos = panel.querySelector('.mc-guide')?.open;
     panel.innerHTML = guide + this._skillsSection(cls);
+    if (readingCombos) panel.querySelector('.mc-guide')?.setAttribute('open', '');
     this._combatGuidePoints = panel.querySelector('[data-current-sp]');
   }
 
@@ -5490,6 +5511,7 @@ export class UI {
    *  the action bar's hover, which phones never show. Yours follow the weapon in
    *  your hand, as the bar does; another class's show its own weapon's set. */
   _skillsSection(cls) {
+    if (!cls) return '';
     const g = this.game, own = cls.id === g.jobClass;
     const baseline = abilitiesFor(cls.style, cls.id);
     const set = own ? g.currentAbilities() : baseline;
@@ -5533,7 +5555,7 @@ export class UI {
     const cast = '<p class="cp-head"><b>Casting</b> · Stand still and keep your target in range. You spend SP and start the cooldown when the skill fires. Press the same skill again to cancel for free. Moving, getting stunned, losing your target or changing weapons, spells or targets also cancels the cast. You can use Second Wind safely. Other ready skills interrupt the cast.</p>';
     const note = `<div class="cp-head"><b>Skill damage</b> · Before critical hits, a full skill strike beats your strongest normal attack. ${escapeHtml(ACTIVE_STRIKE_NOTE)}</div>`;
     const subjects = cls.id === 'tuition_teacher' ? tuitionGuideHTML() : '';
-    return timing + meter + mounted + skills + classSkill + subjects + setSkill + cast + note;
+    return manualComboGuide(g, cls) + timing + meter + mounted + skills + classSkill + subjects + setSkill + cast + note;
   }
 
   /** A skill button's hover card: name, key, cost, cooldown and what it does. */
@@ -5554,7 +5576,7 @@ export class UI {
       : g.lifeCostBlocked(ab) ? 'Life too low to use' : !g.canAffordAbility(ab) ? 'Not enough coins' : 'Ready';
     return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br><b>${escapeHtml(g.abilityCostText(ab))} · ${timingSummary(timing)}</b>`
       + `<br>SP ${skillPointLabel(g)} · Skill Haste ${hasteLabel(g)}${details}${timing.castMs ? '<br>Stand still to cast. Spend SP on release.' : ''}<br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}`
-      + `<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${awakeningTip(g, ab)}${autoSkillTip(g, ab)}`;
+      + `<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${manualComboTip(g, ab, manualComboCue(g))}${awakeningTip(g, ab)}${autoSkillTip(g, ab)}`;
   }
 
   // ---------------- First-time tips ----------------

@@ -9,6 +9,8 @@ import { QUICK_SLOT_KEYS, keyOwner, shortcutLabel } from '../data/keyboard.js';
 import { QUALITY, qualityName } from '../game/loot.js';
 import { QB_ACTIONS, quickbarOf, runQuickAction } from '../game/quickbar.js';
 import { handsOn } from '../game/playbalance.js';
+import { manualComboCue } from '../game/manualCombos.js';
+import { comboOption } from './manualComboUI.js';
 import { abilityIconHTML, itemIconSVG } from '../render/icons.js';
 import { qbIconHTML } from './quickbar.js';
 import { hasteLabel, skillPointLabel, timingSummary, timingDetails } from './skillTimingText.js';
@@ -222,6 +224,7 @@ export function installDeskBar(ui) {
       dirty = false;
     }
     let abilities;
+    const manual = manualComboCue(game);
     buttons.forEach((b, i) => {
       const value = slots[i], key = keyAt(game, i);
       if (b._value !== value || b._chord !== key) {
@@ -234,7 +237,7 @@ export function installDeskBar(ui) {
         else b.removeAttribute('aria-keyshortcuts');
       }
       const a = b._slot;
-      let note = '', on = false, muted = false, skillHint = '';
+      let note = '', on = false, muted = false, skillHint = '', follow = false;
       if (a?.ability) {
         abilities ||= game.currentAbilities();
         const ab = abilities.find(ab => ab.id === a.ability.id);
@@ -243,6 +246,7 @@ export function installDeskBar(ui) {
         else {
           const cd = game.abilityCd[ab.id] || 0;
           const casting = game.casting?.id === ab.id;
+          follow = !cd && !casting && !!comboOption(manual, ab) && game.canAffordAbility(ab);
           on = !!(casting || game.abilityActive(ab.id) || game.queuedAbility?.id === ab.id || game.armedAbility === ab.id);
           const timing = game.abilityTiming(ab);
           if (casting) note = 'Cast';
@@ -257,12 +261,14 @@ export function installDeskBar(ui) {
         note = count > 999 ? '999+' : String(count);
         on = count > 0 && tackleForItem(a.item) === game.fishingTackle;
       } else if (a?.action) on = !!a.action.on?.(game);
+      if (follow) skillHint += ' · Manual combo choice';
       const sig = [value, key, note, on, muted, skillHint].join(':');
       if (sig === b._state) return;
       b._state = sig;
       b.lastElementChild.textContent = note;
       b.classList.toggle('on', on);
       b.classList.toggle('unavailable', muted);
+      b.classList.toggle('mc-next', follow);
       const name = a?.label || 'Assign slot ' + (i + 1);
       const detail = (note && !note.endsWith(' SP') ? ' · ' + note : '') + slotHint(a) + (skillHint ? ' · ' + skillHint : '');
       b.title = name + (key ? ' (' + key + ')' : '') + detail + ' · Right-click to edit';

@@ -11,6 +11,7 @@ import { duelSkill } from './duelSkills.js';
 import { livePoint, mountLiveStage } from './liveStage.js';
 import { lookLine } from '../arena/liveLook.js';
 import { mountLiveHud } from './liveHud.js';
+import { FOLLOW_UPS, FOLLOW_WINDOW, canFollow, followState } from './liveFollowUp.js';
 
 const directions = { W: [0,-1], A: [-1,0], S: [0,1], D: [1,0],
   ARROWUP: [0,-1], ARROWLEFT: [-1,0], ARROWDOWN: [0,1], ARROWRIGHT: [1,0] };
@@ -28,6 +29,7 @@ const duration = ms => +(ms / 1000).toFixed(3) + 's';
 export const manualControls = `
   <p><b>Keyboard and mouse</b> · Move with WASD. Point at the field or use the arrows to aim. Fine-tune with Q and E. Click or press Z once per attack. Use the keys on each skill to cast it.</p>
   <p><b>Touch</b> · Move with the stick. Tap the field to attack that spot. Drag a skill in a direction and release to fire, or tap it to use your last aim. Drag back to the button to cancel.</p>
+  <p><b>Combo</b> · With Auto off, tap a different skill in the last ${FOLLOW_WINDOW / 1000}s of a move to queue it. Keep aiming until it fires. Tap it again or press Esc to cancel. Guard interrupts immediately.</p>
   <p><b>Defend</b> · Tap Guard or press G to block. Use it while moving to dodge. Both interrupt a cast. Missed and interrupted attacks still spend SP and start their cooldown.</p>`;
 
 export function liveStatsText(cls) {
@@ -37,8 +39,13 @@ export function liveStatsText(cls) {
 
 export function liveGuide(node, cls) {
   const intro = document.createElement('p');
-  intro.textContent = `${liveStatsText(cls)}. Attack speed sets your basic attack interval. Haste shortens the variable part of skill casts and cooldowns. Recover ${SP_REGEN} SP per second, up to ${MAX_SP}. A cast locks your aim. Wait for recovery and cooldown before pressing again.`;
-  node.replaceChildren(intro);
+  intro.textContent = `${liveStatsText(cls)}. Attack speed sets your basic attack interval. Haste shortens the variable part of skill casts and cooldowns. Recover ${SP_REGEN} SP per second, up to ${MAX_SP}. Each cast locks your aim when it starts.`;
+  const combo = document.createElement('p');
+  const [first, options] = FOLLOW_UPS[cls];
+  combo.className = 'lb-combo-guide';
+  combo.textContent = `Try ${first} → ${Object.entries(options).map(([key, reason]) => key + ' · ' + reason).join('  /  ')}. `
+    + (cls === 'karaoke_host' ? 'Keep the beat on even seconds or use T to prepare your next song.' : PROFILES[cls].plan);
+  node.replaceChildren(combo, intro);
   for (const key of MOVE_KEYS) {
     const ab = duelSkill(cls, key);
     const row = document.createElement('div');
@@ -188,6 +195,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   const canvas = find('canvas'), stage = mountLiveStage(canvas, seat, users);
   const notice = find('.lb-notice'), time = find('time'), range = find('.lb-clock b'), band = find('.lb-clock span');
   const guide = find('.lb-guide'), help = find('.lb-help'), hint = find('.lb-foot span');
+  const stats = find('.lb-stats');
   const pad = find('.lb-stick'), knob = find('.lb-stick i'), strip = find('.lb-keys');
   const controls = new Map(), keys = new Set(), abort = new AbortController();
   const listen = (el, type, fn, capture = false) =>
@@ -195,6 +203,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   let cards, hud, state, view, frame, received, serverTime, drawTime = 0, lastPaint = 0;
   let blendMs = 0, from, stale = false, closed = false;
   let stick = null, drag = null, point = null, sentAt = -Infinity;
+  let next = null, comboUntil = 0, statLine;
   let aim = { ax: seat === 0 ? 1 : -1, ay: 0 };
   let last = { x: 0, y: 0, ...aim };
   const playing = () => !closed && !stale && state && state.winner == null && guide.hidden;
@@ -232,11 +241,20 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     send({ ...last, key });
   }
 
-  // Readiness is checked at release. Early taps never become future casts.
+  // Only the last deliberate tap can follow the current move. Never hold
+  // Guard or send an early key to the room.
   function fire(key) {
     if (!playing()) return;
     const now = clockNow(), f = state.fighters[seat], slot = controls.get(key);
     if (slot.passive || now < state.start || now >= state.end) return;
+    const cancel = next?.key === key;
+    next = null;
+    if (cancel) { setText(hint, 'Follow-up cancelled'); return; }
+    if (!autoOn && f.cast?.end < state.end && canFollow(f, key, now)) {
+      next = { key, start: f.cast.start, from: f.cast.key, at: f.cast.end };
+      setText(hint, slot.name + ' next · Aim now or tap again to cancel');
+      return;
+    }
     if (!canLiveCast(f, key, now)) {
       const reason = f.cd[key] > now ? 'Wait for the cooldown'
         : f.sp < slot.cost ? 'Needs ' + slot.cost + ' SP' : 'Finish your current move first';
@@ -255,6 +273,8 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   }
   function release() {
     keys.clear();
+    if (next) setText(hint, brief);
+    next = null;
     stick = point = null;
     clearDrag();
     output();
@@ -276,6 +296,8 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   setAttr(autoButton, 'aria-pressed', autoOn);
   setHidden(autoButton, !onAuto);
   listen(autoButton, 'click', () => {
+    next = null;
+    comboUntil = 0;
     autoOn = !autoOn;
     setAttr(autoButton, 'aria-pressed', autoOn);
     setText(hint, autoOn ? 'Auto is fighting for you. Press a skill or move to take over.' : brief);
@@ -289,9 +311,13 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   function keyInput(e) {
     if (closed || !root.isConnected || !state || state.winner != null) return;
     const key = String(e.key).toUpperCase(), down = e.type === 'keydown';
-    if ((drag || !guide.hidden) && key === 'ESCAPE') {
+    if ((drag || next || !guide.hidden) && key === 'ESCAPE') {
       e.preventDefault(); e.stopPropagation();
-      if (down) drag ? clearDrag() : showGuide(false);
+      if (down) {
+        if (next) { next = null; setText(hint, 'Follow-up cancelled'); }
+        if (drag) clearDrag();
+        else if (!guide.hidden) showGuide(false);
+      }
       return;
     }
     if (down && (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.target?.closest?.('input, select, textarea, [contenteditable]'))) return;
@@ -460,7 +486,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     else { cards[0](me, now); cards[1](state.fighters, now); }
     setText(time, clock(state.end - Math.max(now, state.start)));
     const distance = Math.hypot(me.x - other.x, me.y - other.y);
-    const current = drag?.key || 'Z';
+    const current = drag?.key || next?.key || 'Z';
     const reach = liveAim(state, seat, current).reach;
     // Battleground matches show the hawker points and the closing ring.
     // The battleground's HUD shows the hawker points; the court has none.
@@ -469,20 +495,34 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     setText(range, !reach ? 'Support' : distance <= reach ? current + ' in reach' : 'Out of reach');
     setText(controls.get('G').label, (last.x || last.y) && me.rootUntil <= now ? 'Dodge' : 'Guard');
     time.classList.toggle('lb-urgent', state.end - now <= 10000);
+    const [opener, choices] = FOLLOW_UPS[me.cls];
+    const manual = playing() && !autoOn && countdown <= 0 && now < state.end && me.hp > 0;
+    if (manual && me.cast?.key === opener) comboUntil = me.cast.end + 2200;
+    const suggest = manual && now < comboUntil && (me.cast?.key || me.last) === opener;
+    const options = suggest && !next ? [] : null;
     for (const [key, slot] of controls) {
       if (slot.passive) continue;
       const remaining = Math.max(0, (me.cd[key] || 0) - now);
       const ready = !stale && countdown <= 0 && now < state.end && canLiveCast(me, key, now);
       const low = me.sp < slot.cost;
-      const timer = remaining ? seconds(remaining) : low ? 'Low SP' : '';
+      const queued = next?.key === key;
+      const buffer = manual && me.cast?.end < state.end && canFollow(me, key, now);
+      const option = options && choices[key] && (ready || buffer);
+      if (option) options.push(key);
+      const timer = queued ? 'Next' : remaining ? seconds(remaining) : low ? 'Low SP' : '';
       setText(slot.cd, timer);
       setHidden(slot.cd, !timer);
       setStyle(slot.button, 'backgroundSize', '100% ' + Math.min(100, Math.round(remaining * 100 / slot.cooldown)) + '%');
       slot.button.classList.toggle('lb-using', me.cast?.key === key && me.cast.end > now);
-      setAttr(slot.button, 'aria-disabled', !ready);
-      const status = remaining ? ', cooldown ' + seconds(remaining) : low ? ', low SP' : '';
+      slot.button.classList.toggle('lb-option', !!option);
+      slot.button.classList.toggle('lb-next', queued);
+      setAttr(slot.button, 'aria-disabled', !ready && !buffer && !queued);
+      const status = queued ? ', queued, press again to cancel' : option ? ', ' + choices[key]
+        : remaining ? ', cooldown ' + seconds(remaining) : low ? ', low SP' : '';
       setAttr(slot.button, 'aria-label', slot.name + ', ' + key + (slot.cost ? ', ' + slot.cost + ' SP' : '') + status);
     }
+    const combo = options?.length && opener + ' → ' + options.join(' or ') + ' · ' + options.map(key => choices[key]).join(' / ');
+    setText(stats, next ? `Next · ${next.key} · ${seconds(Math.max(0, next.at - now))}` : combo || statLine);
   }
 
   function tick() {
@@ -500,10 +540,24 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
         f.y = from[i].y + (target.y - from[i].y) * ratio;
       }
       if (point) aimAtPoint();
+      // Recheck against the latest room snapshot. Send once, using the
+      // current aim. A new aiming gesture takes priority over the queue.
+      if (next) {
+        const result = followState(state.fighters[seat], next, now);
+        if (!playing() || autoOn || elapsed > 300 || now >= state.end || result === 'drop') {
+          next = null;
+          setText(hint, brief);
+        } else if (result === 'send' && !drag) {
+          const { key } = next;
+          next = null;
+          setText(hint, controls.get(key).hint);
+          output(key);
+        }
+      }
       // Keep previews responsive at the display rate, but limit analogue
       // updates to 25 per second. Taps always send the latest direction.
       if (stamp - sentAt >= 40) output();
-      stage.update(view, now, { ...aim, key: drag?.key || 'Z' });
+      stage.update(view, now, { ...aim, key: drag?.key || next?.key || 'Z' });
     }
     if (stamp - lastPaint >= 50 || !lastPaint) { paint(now); hud?.update(view, now); lastPaint = stamp; }
     frame = requestGameFrame(tick);
@@ -516,7 +570,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       const me = next.fighters[seat];
       const rival = liveFocus(next, seat) || next.fighters.find((f, i) => i !== seat);
       aimAt(me.ax, me.ay);
-      setText(find('.lb-stats'), liveStatsText(me.cls));
+      statLine = liveStatsText(me.cls);
       setText(find('.lb-matchup'), 'Rival · ' + CLASS_BY_ID[rival.cls].name + ' · ' + liveStatsText(rival.cls));
       liveGuide(find('.lb-guide section'), me.cls);
       const sections = [...root.querySelectorAll('.lb-score section')];

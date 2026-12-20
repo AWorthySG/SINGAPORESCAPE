@@ -160,6 +160,7 @@
   <link rel="stylesheet" href="styles/reading-views.css" />
   <link rel="stylesheet" href="styles/reading-windows.css" />
   <link rel="stylesheet" href="styles/combat-timing.css" />
+  <link rel="stylesheet" href="styles/manual-combos.css" />
   <link rel="stylesheet" href="styles/arena.css" />
   <link rel="stylesheet" href="styles/duel-board.css" />
   <link rel="stylesheet" href="styles/live-lobby.css" />
@@ -244,6 +245,7 @@
     'src/game/vehicleRide.js',
     'src/game/awakenings.js',
     'src/game/autoCombo.js',
+    'src/game/manualCombos.js',
     'src/game/autoSkillPrefs.js',
     'src/game/awakeningSignatures.js',
     'src/game/foodCounters.js',
@@ -427,6 +429,7 @@
     'src/game/volleys.js',
     'src/game/christmas.js',
     'src/ui/awakeningui.js',
+    'src/ui/manualComboUI.js',
     'src/data/awakenings.js',
     'src/ui/combatCues.js',
     'src/game/parade.js',
@@ -635,6 +638,8 @@
     'src/ui/taskreturn.js',
     'src/render/autoStart.js',
     'src/data/lore.js',
+    'src/data/classicCombos.js',
+    'src/data/professionCombos.js',
     'src/data/neighbourhoods.js',
     'src/data/freeganism.js',
     'src/data/archaeology.js',
@@ -1074,6 +1079,7 @@
     </div>
 
     <div id="centre-hud">
+      <div id="manual-combo" class="mc-live" hidden></div>
       <!-- Active-combat ability bar (bottom-centre) -->
       <div id="ability-bar">
         <!-- The Auto modes, the only Auto control: the Battle / Gather / Quest pills (one tap

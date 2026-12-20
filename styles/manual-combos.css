@@ -1,0 +1,174 @@
+/* A shared skill tile in the class book, the world prompt and the phone wheel. */
+#game-root .mc-skill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+#game-root .mc-skill > span:first-child { flex: none; display: grid; place-items: center; }
+#game-root .mc-skill kbd {
+  display: inline-block;
+  border: 0;
+  border-radius: 5px;
+  padding: 2px 4px;
+  background: var(--wk-petrol);
+  color: var(--wk-cream-hi);
+  font: 900 .9em/1 var(--font);
+}
+#game-root .mc-skill small { font-size: .9em; color: #724620; white-space: nowrap; }
+
+/* Read the opening and its reward across the top, then choose either branch. */
+#game-root .mc-guide {
+  margin: 8px 0;
+  font: 700 clamp(14px, var(--fs-sm), 17px)/1.3 var(--font);
+  color: var(--wk-ink);
+  overflow-wrap: anywhere;
+}
+#game-root .mc-guide > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 7px 12px;
+  cursor: pointer;
+  list-style: none;
+  border: 2px solid var(--wk-ink);
+  border-radius: 12px;
+  box-shadow: var(--wk-pill-shadow);
+  background: var(--wk-strip);
+  color: var(--wk-cream-hi);
+  font-size: 1.06em;
+  font-weight: 900;
+}
+#game-root .mc-guide > summary::-webkit-details-marker { display: none; }
+#game-root .mc-guide > summary:focus-visible { outline: 3px solid #d17718; outline-offset: 2px; }
+#game-root .mc-guide > summary span { margin-left: auto; font-size: .92em; color: var(--wk-mint-hi); }
+#game-root .mc-guide > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: -45deg;
+}
+#game-root .mc-guide[open] > summary::after { rotate: 45deg; }
+#game-root .mc-guide p { margin: 9px 2px; font: inherit; }
+#game-root .mc-route {
+  margin: 9px 0;
+  padding: 7px;
+  border-radius: 12px;
+  border: 1px solid var(--wk-line);
+  background: var(--wk-cream);
+}
+#game-root .mc-pair {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  align-items: center;
+  gap: 5px;
+}
+#game-root .mc-earned { margin: 5px 0; color: #216053; font-weight: 900; }
+#game-root .mc-forks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); gap: 6px; }
+#game-root .mc-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px;
+  border-radius: 9px;
+  border: 1px solid var(--wk-line);
+  background: var(--wk-cream-hi);
+}
+#game-root .mc-branch > b { color: #834610; }
+#game-root .mc-boost { margin-top: auto; border-radius: 6px; padding: 5px; background: var(--wk-mint-soft); color: var(--wk-petrol-dk); }
+#game-root .mc-boost strong { font-weight: 950; }
+
+/* Keep the regular skill buttons as the only controls. The world prompt
+   follows the desktop dock and clears the two sticks on touch screens. */
+#game-root #combat-casts.mc-quiet { visibility: hidden; }
+#game-root .mc-live[hidden] { display: none; }
+#game-root .mc-live {
+  box-sizing: border-box;
+  padding: 5px 7px;
+  border-radius: 13px;
+  border: 2px solid var(--wk-ink);
+  background: var(--wk-strip);
+  box-shadow: var(--wk-shadow);
+  color: var(--wk-cream-hi);
+  font: 800 clamp(13px, var(--fs-sm), 16px)/1.16 var(--font);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+#game-root #manual-combo {
+  position: absolute;
+  z-index: 5;
+  bottom: 32%;
+  left: 50%;
+  translate: -50% 0;
+  width: min(96%, 600px);
+}
+#game-root #manual-combo[data-step="finish"] { width: fit-content; max-width: 96%; }
+#game-root .mc-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-inline: 3px; }
+#game-root .mc-head time { color: #ffe6a3; font-weight: 900; font-variant-numeric: tabular-nums; }
+#game-root .mc-choices { display: flex; gap: 5px; margin-top: 4px; }
+#game-root .mc-option {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: var(--wk-cream-hi);
+  color: var(--wk-ink);
+}
+#game-root .mc-option.mc-wait { background: #e2e5e4; }
+#game-root .mc-option.mc-wait .mc-pay { color: #983f20; }
+#game-root .mc-pay, #game-root .mc-if { display: block; color: var(--wk-petrol); }
+#game-root .mc-if { color: #794613; }
+#game-root .mc-track { height: 4px; margin-top: 4px; border-radius: 4px; background: #132e37; }
+#game-root .mc-track i { display: block; transform-origin: left; height: 100%; border-radius: inherit; background: #ffce72; }
+#game-root .mc-live:is([data-step="finish"], [data-step="chain"]) { border-color: #ffce72; }
+#game-root #ability-buttons .ability-btn.mc-next,
+#game-root #ability-buttons .ability-btn.mc-next.ready,
+#game-root #desk-bar button.mc-next,
+#game-root #modal-body .pd-wheel button.mc-next {
+  border-color: #9a5509;
+  box-shadow: inset 0 0 0 3px #ffcb5d, 0 0 7px #ffbe4a;
+}
+@media (min-width: 541px) and (hover: hover) and (pointer: fine) {
+  #game-root #manual-combo { bottom: calc(100% + 8px); width: min(100%, 620px); }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #game-root #manual-combo {
+    bottom: var(--pad-b);
+    left: calc(var(--hud-left) + var(--hud-stick) + 10px);
+    translate: none;
+    width: min(540px, calc(100% - var(--hud-left) - var(--hud-stick) - var(--hud-right) - 276px));
+  }
+  #game-root.left-handed #manual-combo { left: calc(var(--hud-left) + 266px); }
+  #game-root #manual-combo[data-step="finish"] { width: min(43%, 425px); }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-root #manual-combo { bottom: calc(var(--pad-b) + 240px); }
+  #game-root #boss-bar #manual-combo {
+    position: static;
+    grid-column: 1 / -1;
+    order: 3;
+    width: 100%;
+    max-width: 100%;
+    translate: none;
+    background: transparent;
+    box-shadow: none;
+    border: 0;
+    padding: 2px;
+  }
+  #game-root #boss-bar .mc-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); }
+}
+@media (max-width: 540px), (max-height: 600px) {
+  #game-root .mc-live { font-size: 13px; padding: 4px; }
+  #game-root .mc-option { padding: 3px 5px; }
+  #game-root .mc-live .mc-skill { gap: 3px; }
+  #game-root .mc-live .mc-skill :is(img,svg):not(.technique-mark) { width: 22px; height: 22px; }
+}
+@media (pointer: coarse) {
+  #game-root .mc-live kbd { display: none; }
+}

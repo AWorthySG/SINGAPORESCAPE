@@ -2,6 +2,7 @@ import { restoreIslandLife } from './islandlife.js';
 import { MAX_SP } from './skillTiming.js';
 import { AWAKEN_LEVEL } from '../data/awakenings.js';
 import { readAwakening, resetAwakening } from './awakenings.js';
+import { resetManualCombo } from './manualCombos.js';
 import { loadFirstJourney } from './firstjourney.js';
 import { readCraftingProject, readSavedCraftingProject } from './craftingtracker.js';
 import { readTrip } from './tripplanner.js';
@@ -1222,6 +1223,7 @@ function loadFields(game, data) {
     xp.strength = xp.attack;
   }
   resetAwakening(game);
+  resetManualCombo(game);
   game.awakening = data.awakening && game.skills.combatLevel() >= AWAKEN_LEVEL
     ? readAwakening(data.awakening, game.jobClass) : null;
   game.inventory.load(data.inventory);

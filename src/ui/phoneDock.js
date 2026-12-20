@@ -6,6 +6,8 @@ import { EQUIP_SLOTS } from '../game/equipment.js';
 import { startLifeSkill } from '../game/quickbar.js';
 import { itemIconSVG, skillIconSVG, abilityIconHTML } from '../render/icons.js';
 import { awakeningCue } from '../game/awakenings.js';
+import { manualComboCue } from '../game/manualCombos.js';
+import { comboOption, paintManualCombo } from './manualComboUI.js';
 import { gearSlotLabel, openGearSlot } from './gearcompareui.js';
 import { hasteLabel, skillPointLabel, timingSummary, timingDetails } from './skillTimingText.js';
 
@@ -71,6 +73,7 @@ function abilityWheel(ui) {
     const wheel = node('div', 'pd-wheel');
     const target = node('div', 'pd-target');
     const points = node('p', 'pd-points');
+    const prompt = node('div', 'mc-live');
     const guide = node('details', 'pd-timing');
     guide.append(node('summary', '', 'Costs and timings'));
     const hint = node('p', 'pd-hint', moving ? 'Choose an ability to put first on the wheel.' : 'Tap to use. Hold Combat in the dock to reopen.');
@@ -90,6 +93,8 @@ function abilityWheel(ui) {
       const info = `SP ${skillPointLabel(g)} · Skill Haste ${hasteLabel(g)}${g.casting ? ' · Casting ' + g.casting.name : ''}`;
       if (points.textContent !== info) points.textContent = info;
       const combo = awakeningCue(g);
+      const manual = moving ? null : manualComboCue(g);
+      paintManualCombo(prompt, g, manual);
       for (const { ab, b, status, sp } of skills) {
         const locked = !g.abilityUnlocked(ab);
         const ticks = g.abilityCd[ab.id] || 0;
@@ -101,10 +106,12 @@ function abilityWheel(ui) {
           g.abilityActive(ab.id) ? 'Active' : g.canAffordAbility(ab) ? 'Ready' :
           g.skillPoints < sp ? 'Low SP' : g.lifeCostBlocked(ab) ? 'Low HP' : 'Low coins';
         const next = label === 'Ready' && combo?.key === ab.key;
-        const caption = !moving && !locked && label === 'Ready' && !next ? sp + ' SP' : next ? 'Combo' : label;
-        if (caption === status.textContent) continue;
+        const follow = label === 'Ready' && !!comboOption(manual, ab);
+        const caption = follow ? 'Chain' : label === 'Ready' && !next ? sp + ' SP' : next ? 'Combo' : label;
+        b.classList.toggle('mc-next', follow);
         b.classList.toggle('aw-next', next);
-        b.setAttribute('aria-label', ab.name + ' · ' + g.abilityCostText(ab) + ' · ' + label);
+        if (caption === status.textContent) continue;
+        b.setAttribute('aria-label', ab.name + ' · ' + g.abilityCostText(ab) + ' · ' + label + (follow ? ' · Manual combo' : ''));
         status.textContent = caption;
         b.disabled = !moving && locked;
         b.classList.toggle('pd-ready', label === 'Ready');
@@ -152,7 +159,7 @@ function abilityWheel(ui) {
       redraw();
     }));
     controls.append(button(moving ? 'Cancel' : 'Put first', () => { moving = !moving; redraw(); }));
-    body.replaceChildren(target, points, wheel, controls, hint, guide);
+    body.replaceChildren(target, points, prompt, wheel, controls, hint, guide);
     ui.modal.phoneWheel = update;
     update();
   });
