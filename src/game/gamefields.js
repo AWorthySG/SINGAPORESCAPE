@@ -46,6 +46,7 @@ export class GameFields {
     this._autoTravel = undefined; this._autoTrip = undefined; this._autoUpgradeResult = undefined;
     this.awayEnabled = undefined; this.awaySimulation = undefined; this.backgroundProgress = undefined;
     this.backgroundSaveBatch = undefined; this.bankKeep = undefined; this.bankKits = undefined;
+    this.classJobs = { active: null, ready: {}, times: {} };   // class jobs (classquests.js freshClassJobs); saved, so a fresh game round-trips
     this._bankSpots = undefined; this._batchNews = undefined; this._bossAlert = undefined;
     this.bossAlerts = undefined; this._bossLairs = undefined; this.bossTrack = undefined;
     this.bowQuiverGiven = undefined; this.braceAbility = undefined; this.braceCounter = undefined;
