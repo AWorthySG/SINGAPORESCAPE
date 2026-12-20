@@ -16,6 +16,7 @@
 // only through game.arenaDuel (playerDeath asks it first), so nothing here
 // runs in an ordinary session or in the headless tests.
 import { ghostTactics } from './arenaGhosts.js';
+import { resetManualCombo } from './manualCombos.js';
 import { cloud } from './cloud.js';
 import { dpsNow, maxHitNow, speedNow } from './statsheet.js';
 import { npcAttackVsPlayer } from './combat.js';
@@ -117,6 +118,7 @@ export function startDuel(game, ticket, onEnd = null) {
   game._cancelCast?.();
   game.cancelQueuedAbility?.();
   game.armedAbility = game._strikeAb = null;
+  resetManualCombo(game);
   ghost.def = {
     ...ghost.def, ...stats,
     name: `${card.user}'s ghost`, examine: `The ghost of ${card.user}, a level ${card.lvl} ${cls?.name || 'fighter'}.`,
