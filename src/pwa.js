@@ -1,3 +1,5 @@
+import { duelFragment } from './arena/liveInvite.js';
+
 // Installing the game as an app (a Progressive Web App): registers the service
 // worker (sw.js) and keeps the browser's install offer so Settings can show an
 // "Install as an app" button. Everything here is guarded: tests and older
@@ -68,7 +70,8 @@ export function initPwa() {
 /** Running as an installed app already? */
 export function isInstalled() {
   if (typeof window === 'undefined') return false;
-  return installedHere || navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches
+  return installedHere || /\bAWorthyApp\/1 (Android|iOS)\b/.test(navigator.userAgent)
+    || navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches
     || (!window.document?.fullscreenElement && window.matchMedia?.('(display-mode: fullscreen)').matches);
 }
 
@@ -103,33 +106,43 @@ export async function promptInstall() {
 
 export function onInstallChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
-// A launch is a request to show one of three views. It never carries an
+// A launch is a request to show a view. It never carries an
 // account, save, travel destination or command for the character to execute.
-const intents = new Set(['map', 'skills', 'away']);
-let pending, navigate;
+const intents = new Set(['map', 'skills', 'away', 'arena']);
+let pending, navigate, invitation = '';
 
-function queueView(view) {
+function queueView(view, code = '') {
   if (!intents.has(view)) return;
+  invitation = view === 'arena' ? code : '';
   pending = view;
   navigate?.();
+}
+
+export function appLaunch(href, current) {
+  const page = new URL(href);
+  const base = new URL('.', current);
+  if (page.origin !== base.origin || page.username || page.password ||
+      ![base.pathname, base.pathname + 'index.html'].includes(page.pathname)) return;
+  const code = duelFragment(page.hash);
+  const fromHash = !!code || page.hash === '#arena';
+  const view = fromHash ? 'arena' : page.searchParams.get('open');
+  if (!intents.has(view)) return;
+  if (fromHash) page.hash = '';
+  page.searchParams.delete('open');
+  return { view, code, cleanURL: page.href };
 }
 
 function captureLaunch() {
   const parse = (href, clean = false) => {
     try {
-      const page = new URL(href);
-      const base = new URL('.', location.href);
-      if (page.origin !== base.origin || ![base.pathname, base.pathname + 'index.html'].includes(page.pathname)) return;
-      const view = page.searchParams.get('open');
-      if (!intents.has(view)) return;
-      queueView(view);
-      if (clean) {
-        page.searchParams.delete('open');
-        history.replaceState(history.state, '', page.href);
-      }
+      const request = appLaunch(href, location.href);
+      if (!request) return;
+      queueView(request.view, request.code);
+      if (clean) history.replaceState(history.state, '', request.cleanURL);
     } catch { /* Some embedded browsers disable URL changes. */ }
   };
   parse(location.href, true);
+  window.addEventListener('hashchange', () => parse(location.href, true));
   // focus-existing launches send the URL here instead of navigating.
   try { window.launchQueue?.setConsumer?.(launch => { if (launch.targetURL) parse(launch.targetURL); }); }
   catch { /* The original launch URL still works in embedded browsers. */ }
@@ -174,6 +187,7 @@ export function installAppNavigation(ui, title, sync, sessionCurrent, hideSplash
     if (ready() && !ui.modal?.locked) m.lastAwayReport(game);
   }).catch(() => game.msg('Reopen the game to read the report.', 'system'));
   installUpdates(ui, sync, ready);
+  let arena, loading;
   const route = () => {
     if (!pending || document.hidden || !sessionCurrent() || sync.choice || (account && !account.hidden)) return;
     const resume = document.querySelector('.away-transfer[open] button:enabled');
@@ -183,8 +197,40 @@ export function installAppNavigation(ui, title, sync, sessionCurrent, hideSplash
       return;
     }
     if (document.querySelector('.away-report[open]') && pending === 'away') pending = null;
-    if (!pending || !ready() || ui.modal || game.story?.scene || ui.cmdSearch?.isOpen() ||
+    if (!pending || !ready() || game.pvpScene || ui.pvpScene || game.story?.scene || ui.cmdSearch?.isOpen() ||
         document.querySelector('dialog[open]')) return;
+    if (pending === 'arena') {
+      if (game.arenaDuel) return;
+      if (ui.modal) {
+        // A warm invite can fill an idle lobby. Never replace an active
+        // search, match, lesson or save decision with an incoming link.
+        if (ui.modal.kind === 'arena' && (!invitation || ui.modal.offerInvite?.(invitation))) {
+          pending = null;
+          invitation = '';
+        }
+        return;
+      }
+      if (!arena) {
+        if (!loading) loading = import('./ui/arenaui.js').then(m => {
+          arena = m;
+          route(); // recheck the session and every blocking surface after the load
+        }).catch(() => {
+          loading = null;
+          if (pending !== 'arena') return;
+          pending = null;
+          invitation = '';
+          game.msg('The Arena could not load. Reopen your invitation when online.', 'system');
+        });
+        return;
+      }
+      const code = invitation;
+      pending = null;
+      invitation = '';
+      try { arena.openArena(ui, 'live', '', null, code); }
+      catch { game.msg('Could not open Live PvP. Try Live Arena under Combat.', 'system'); }
+      return;
+    }
+    if (ui.modal) return;
     const view = pending;
     pending = null;
     if (view === 'skills') ui.openLifeSkills?.();
@@ -192,6 +238,9 @@ export function installAppNavigation(ui, title, sync, sessionCurrent, hideSplash
     if (view === 'away') ui.openAwayReport();
   };
   navigate = route;
+  // A PvP return finishes after the world simulation resumes.
+  ui.onWorldReturn = route;
+  game.bus?.on('storyscene', () => { if (pending && !game.story?.scene) route(); });
   document.addEventListener('visibilitychange', route);
   document.addEventListener('close', event => {
     // An explicit choice on the receipt takes precedence over a launch.

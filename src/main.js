@@ -37,7 +37,7 @@ import { installLinks } from './ui/links.js';
 import { handleGameShortcut, keyboardBlocked } from './ui/keyboard.js';
 import { FxGovernor, judgeFrames } from './render/governor.js';
 import { depthRequested } from './render/depthview.js';
-import { applyGraphics, autoLean, initialGraphics, GRAPHICS_KEY, PhonePacing, worldRate } from './render/phonePerformance.js';
+import { applyGraphics, autoLean, coastGather, initialGraphics, GRAPHICS_KEY, PhonePacing, worldRate } from './render/phonePerformance.js';
 import { DesktopFrames, desktopOptions, desktopQualityChosen, saveDesktopOptions } from './render/desktopPerformance.js';
 import { computerType, deviceProfile, phoneDevice } from './render/deviceProfile.js';
 import { showDesktopPerformance } from './ui/deskPerformance.js';
@@ -594,6 +594,13 @@ game.bus.on('storyscene', redraw);
 // canvas out afresh (the window may have turned or resized meanwhile).
 game.bus.on('pvpscene', (on) => {
   movepad.reset?.();
+  // A live arena has its own drawing and input schedule. Do not carry a
+  // reduced overworld cadence into its animation callbacks.
+  if (on && !desktop && loop.refreshLimit > 30 && loop.refreshLimit < 60) {
+    loop.nativeRefresh = false;
+    loop.refreshLimit = 0;
+    loop.requestInputFrame();
+  }
   if (!on) refreshViewport();
 });
 ui.noteActivity = () => loop.noteActivity();   // a match in progress keeps the page awake
@@ -609,6 +616,10 @@ function frame(gameTime, dt, elapsed, stamp) {
   ui.pollController?.(movepad, !title.active);
   const animated = wantsWorldFrame();
   const player = game.player;
+  // On a phone harvesting safely at 15 or 30 FPS, keep input polling live
+  // and leave both the world update and its bookkeeping for the next draw.
+  if (!desktop && animated && !title.active && !sceneNeedsRedraw && !worldInCombat && lastUpdate != null &&
+      pacing.waiting(stamp ?? gameTime) && coastGather(game, gameTime - loop.lastInputAt, gameTime - lastUpdate)) return;
   // DOM input and audio cues run independently. Combine tiny simulation
   // slices while a safe, stationary world is covered by the activity panel.
   if (animated && ui.modal?.lifePlay && !game.maxSmoothness && !sceneNeedsRedraw &&
@@ -648,7 +659,7 @@ function frame(gameTime, dt, elapsed, stamp) {
     game.cine.held = title.active;   // region title cards wait for the title screen to go (cinematics.js)
     // While gathering unattended, combine tiny update slices. Always pass
     // actual elapsed time, and wake immediately on input or danger.
-    const coasting = game.passiveGather && !worldInCombat && !player.target && !player.stick &&
+    const coasting = desktop && game.passiveGather && !worldInCombat && !player.target && !player.stick &&
       !game.hazards.length && gameTime - loop.lastInputAt > 1200 && lastUpdate != null && gameTime - lastUpdate < 30;
     if (animated && !title.active && !coasting) updateWorld(gameTime);
     else if (title.active || game.story.scene?.paused) lastUpdate = lastWorldAt = null;
@@ -685,8 +696,12 @@ function frame(gameTime, dt, elapsed, stamp) {
       : worldRate(game, backdrop, cadence.hz, gameTime - loop.lastInputAt, safeToSlow, cadence.displayHz);
     const conserving = backdrop || !!game.passiveGather;
     const measuring = (desktop || game.highRefresh) && !title.active && !quiet && !conserving && animated;
-    loop.nativeRefresh = measuring && (rate === 0 || rate > 30 && rate !== 60);
-    loop.refreshLimit = rate > 60 ? rate : 0;
+    // A 60 Hz outer limiter followed by a 45 Hz draw limiter produces
+    // alternating gaps on 90 Hz phones. Schedule these frames directly on
+    // display callbacks. Direct input can still borrow the next refresh.
+    const matchedPhone = !desktop && rate > 30 && rate < 60;
+    loop.nativeRefresh = matchedPhone || (measuring && (rate === 0 || rate > 30 && rate !== 60));
+    loop.refreshLimit = matchedPhone || rate > 60 ? rate : 0;
     loop.onRefresh = judge && !conserving && !game.photoMode ? observeRefresh : null;
     if (game.worldFrameTarget !== rate) {
       cadence.clearWindow();
@@ -697,7 +712,7 @@ function frame(gameTime, dt, elapsed, stamp) {
     game.worldFrameTarget = rate;
     // Use the browser's presentation timestamp for pacing. A busy HUD can
     // delay JS without changing which refresh this image is meant for.
-    const renderDue = pacing.due(stamp ?? gameTime, rate >= 60 ? 0 : rate, sceneNeedsRedraw);
+    const renderDue = pacing.due(stamp ?? gameTime, rate >= 60 ? 0 : rate, sceneNeedsRedraw || matchedPhone);
     let drewWorld = false, p2 = 0, p3 = 0;
     const drawInterval = lastWorldDraw == null ? 0 : gameTime - lastWorldDraw;
     if (enterShows) sceneNeedsRedraw = true;

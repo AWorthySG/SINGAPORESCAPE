@@ -34,7 +34,7 @@ function button(label, cls, onClick) {
 
 // `notice` is shown in the lobby on opening and `kept` carries the last
 // lobby's choices (both when coming back from a match).
-export function openArena(ui, tab = 'live', notice = '', kept = null) {
+export function openArena(ui, tab = 'live', notice = '', kept = null, invitation = '') {
   const game = ui.game;
   const c = cloud();
   const picks = kept || { cls: VALID_CLASSES.has(game.jobClass) ? game.jobClass : 'hawker' };
@@ -53,6 +53,7 @@ export function openArena(ui, tab = 'live', notice = '', kept = null) {
     const mine = generation;
     const modal = ui.modal;
     modal.kind = 'arena';
+    modal.offerInvite = null;
     modal.leaveArena = leave;
     const stale = () => mine !== generation || ui.modal !== modal;
     const root = el('div', 'arena-view');
@@ -84,7 +85,12 @@ export function openArena(ui, tab = 'live', notice = '', kept = null) {
         closeWindow: () => { if (ui.modal === modal) ui.closeModal(); },
         back: (text) => openArena(ui, lobbyTab, text, picks),
       };
+      if (tab === 'live' && invitation && c.account?.token) {
+        picks.invitation = invitation;
+        invitation = '';
+      }
       clean = mountLiveLobby(box, { tabs, picks, practice: tab === 'practice', account: c.account, signIn, redraw, message,
+        setInviteHandler: fn => { modal.offerInvite = fn; },
         look: buildCarryLook(game), scene });
       return;
     }

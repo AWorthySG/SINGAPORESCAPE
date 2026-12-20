@@ -22,7 +22,7 @@ export function initialGraphics(touch, key = GRAPHICS_KEY, desktop = false) {
 }
 
 export const PROFILE_HELP = {
-  automatic: 'Learns from active play on this device. Lightens scenery first, then flattens the view and simplifies lighting, then lowers resolution, and can settle at 30 FPS. Restores detail as frames improve.',
+  automatic: 'Learns from active play on this device. Lightens scenery first. Fast phone screens can use evenly spaced frames to keep the angled view. If needed, simplifies lighting, flattens the view and lowers resolution, down to 30 FPS. Restores detail as frames improve.',
   ultra: 'Sharpest artwork and full effects at native refresh. Uses the most power.',
   high: 'Full effects with a 60 FPS target.',
   balanced: 'Keeps depth and nearby animations, with lighter scenery and a 60 FPS target.',
@@ -47,7 +47,8 @@ export function applyGraphics(game, preset) {
  * Automatic's steps, cheapest last. Each is tried before the next:
  *   0  full detail: the tilted depth view, the light pass, WebGL sprite and
  *      spark batches, up to 1.5 canvas pixels per CSS pixel;
- *   1  lighter scenery (performanceDepth and the trimmed extras);
+ *   1  lighter scenery (performanceDepth and the trimmed extras), plus
+ *      evenly spaced draws on supported high-refresh phone displays;
  *   2  flat and lean, as Low draws: no tilt (so no ground-effects layer to
  *      upload each frame), the plain day and night wash for the light pass,
  *      sprites and sparks straight onto the canvas, at most 1 canvas pixel per
@@ -205,6 +206,9 @@ export class PhonePacing {
     this.span = this.frames = this.late = this.cost = this.hitches = 0;
     this.combatFrames = this.inputFrames = 0;
   }
+  waiting(time) {
+    return time + .75 < this.next;
+  }
   due(time, hz, force) {
     const period = hz ? SECOND / hz : 0;
     if (this.period !== period) {
@@ -216,7 +220,7 @@ export class PhonePacing {
     if (!period) return true;
     // A fresh tap can borrow an earlier draw. Keep the next regular slot
     // so the tap cannot delay the first animated step after it.
-    if (time + 0.75 < this.next) return !!force;
+    if (this.waiting(time)) return !!force;
     // Keep phase through fractional refresh intervals. Never issue a burst
     // to pay off a backlog of missed draws after leaving the app.
     this.next = this.next && time + 0.75 >= this.next && time < this.next + period
@@ -295,7 +299,10 @@ export class PhonePacing {
     this.pressure = pressure ? this.pressure + 1 : 0;
     const strained = this.late > this.frames * .18 || this.hitches >= 3 || work > budget ||
       this.pressure >= (responsive && !step ? 1 : 3);
-    const spare = work < 10 && this.late < this.frames * .04 && !this.hitches;
+    // A phone holding an intermediate rate can try 60 again once it has
+    // room for both its own work and the compositor in a 16.7 ms frame.
+    const intermediate = !game.desktopDisplay && target > 30 && target < 60;
+    const spare = work < (intermediate ? 12 : 10) && this.late < this.frames * .04 && !this.hitches;
     const fixedRate = fixedThirty(game);
     const externallyCapped = !capped && work < 13 && frameMs >= 32 && frameMs < 35 &&
       this.late > this.frames * .9 && !this.hitches;
@@ -338,6 +345,26 @@ export class PhonePacing {
   }
 }
 
+// The world tick already ran on this frame. Leave room for the actual
+// picture and compositor before spending any more on outlines, rig pieces
+// and soft shadows. Even a busy frame keeps the first bake moving.
+export function phoneBakeBudget(game, frameMs, spentMs) {
+  const p = game.player;
+  const responsive = p.target || p.stick || p.quickStep || game.aim || game.hazards?.length || game.waves?.active;
+  return Math.max(.5, frameMs * (responsive ? .2 : .3) - Math.max(0, spentMs));
+}
+
+// Between draws, combine updates only during an established unattended
+// activity. Never sleep through a direct input, travel, warning or combat.
+// The next update receives all elapsed time under the 100 ms simulation cap.
+export function coastGather(game, idle, elapsed) {
+  const p = game.player;
+  return !!(game.passiveGather && game.autoGather && game._autoLife && p?.action && p.alive &&
+    !game.maxSmoothness && !game.photoMode && !game.ui?.modal && !game.story?.scene && !game.cine?.intro &&
+    !p.isMoving && !p.path?.length && !p.target && !p.stick && !game.hazards?.length && !game.waves?.active &&
+    !game.moveInput?.x && !game.moveInput?.y && idle > 5000 && elapsed >= 0 && elapsed < 70);
+}
+
 export function worldRate(game, covered, matchedHz = 60, idle = 0, safe = false, displayHz = 0) {
   const player = game.player;
   // A long stationary gathering run need not keep a phone at full refresh.
@@ -351,5 +378,13 @@ export function worldRate(game, covered, matchedHz = 60, idle = 0, safe = false,
   if (game.passiveGather || game.batteryFrameRate || game.autoRenderStep === 3) return 30;
   // Match whole display periods for Balanced on 90 Hz panels.
   if (!game.highRefresh && game.graphicsProfile === 'balanced' && displayHz === 90) return 45;
+  // Automatic can spend more than one 60 FPS frame on the angled scene
+  // before giving up depth. Use the measured browser refresh only. Every
+  // second 90 Hz callback gives 45 FPS, every third 120 Hz gives 40, and
+  // every third 144 Hz gives 48. Full detail always returns to 60 FPS.
+  if (game.graphicsProfile === 'automatic' && game.autoRenderStep >= 1 &&
+      !game.highRefresh && !game.maxSmoothness && displayHz >= 90) {
+    return displayHz / (Math.floor(displayHz / 60) + 1);
+  }
   return game.highRefresh ? Math.min(matchedHz, 120) : 60;
 }

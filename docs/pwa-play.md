@@ -2,6 +2,18 @@
 
 Install the web app from the browser or play directly at adventure.a-worthy.com. Both use the same characters and cloud saves. Install the content pack for quicker repeat visits. The browser controls local storage and may reclaim it, so the pack can be downloaded again. Signing in and cloud synchronisation still need a connection.
 
+## Playing with friends
+
+Open **Combat → Live Arena**. On supported phones you can also hold the installed game icon and choose **Live Arena**. Pick a fighter and a format. **Quick match** finds other players and uses the ladder’s ranked setting. **Create room** starts an unranked private lobby. The practice Auto switch is separate from the live one. Manual controls are the default.
+
+Use **Share invite** or **Copy invite link** to invite friends. You can also copy the eight-character code. An invitation fills in the private room after sign-in and leaves **Join** to the recipient. If a link opens in a different browser, paste it into Live PvP in your usual app. The host determines the format. A room stays open for three minutes from creation. Its timer shows how long you have waited. Every player needs a separate signed-in account and all seats must be connected for play to start.
+
+During a live match, the number beside the stick measures the round trip to the Arena in milliseconds. **Syncing** means the app is waiting for fresh positions. **Retrying** means it is trying to reconnect. The match clock keeps running. A lost connection has a 12-second grace period. Once you reconnect, move the stick again and tap the next skill. The game drops held movement and buffered taps on interruption.
+
+### Mobile packages
+
+The [Android client](../mobile/android/README.md) and [iPhone and iPad project](../mobile/ios/README.md) open the same live game in full-screen system web views. They keep separate local storage from a browser. Wait for cloud sync to finish in the original game, close it, then sign in to the app using the same account. Device settings and downloaded art may need setting up again. Both clients need internet access. The web app remains available through **Add to Home Screen**.
+
 ## Leaving a character working
 
 Background progress covers switching away from a running game. For a longer break, start eligible work, then choose Continue on server in Settings. Wait for the handoff before closing the app. The game pauses on this device and the server works from that exact save. Combat carries risk and production uses real ingredients. Return to the game to collect the latest save before playing again.
@@ -48,7 +60,11 @@ The publishing script bundles module workers from workers/ as separate files wit
 
 ### Keeping long sessions smooth
 
-Repeated expensive frames cause Automatic graphics to reduce distant animation, then scene detail and eventually the frame target. Clear frames gradually release those limits. Stationary automatic gathering on a phone can use a 30 FPS world after five seconds without interaction. Touch, combat and movement return to the active policy. Maximum Smoothness keeps the active target during unattended gathering.
+Repeated expensive frames cause Adaptive graphics to reduce distant animation and ease the frame target before flattening the scene on supported high-refresh phones. For example, a 90 Hz display can run at 45 FPS and a 120 Hz display at 40 FPS while under load. The game restores detail as conditions improve. Enabled High refresh rate and Maximum Smoothness take precedence over that intermediate step.
+
+Safe stationary auto-gathering on a phone can use a 30 FPS world after five seconds without interaction and 15 FPS after 15 seconds. Touch, combat, hazards and movement return to active play. Maximum Smoothness keeps the active target during unattended gathering. These changes preserve skill and reward timing. The Arena draws independently.
+
+The installed web app reuses unchanged game files across updates. On supported browsers, Save-Data or a 2G connection suppresses optional service worker media downloads. Images needed for play can still load on demand.
 
 ## Mobile sessions
 

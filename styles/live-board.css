@@ -169,6 +169,32 @@
   font-size: var(--fs-cap);
   color: var(--wk-petrol);
 }
+/* The connection readout uses the existing caption space. A number in
+   milliseconds and a text status keep it legible without relying on hue. */
+#game-root .lb-move .lb-link {
+  --lb-signal: #92f0c6;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #142c39ed;
+  color: var(--lb-signal);
+  border: 1px solid #fff7df77;
+  border-radius: 12px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  font: 900 12px/1.1 var(--font);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#game-root .lb-link::before {
+  content: "";
+  width: 12px;
+  height: 11px;
+  background: currentColor;
+  clip-path: polygon(0 100%,0 62%,25% 62%,25% 100%,37.5% 100%,37.5% 30%,62.5% 30%,62.5% 100%,75% 100%,75% 0,100% 0,100% 100%);
+}
+#game-root .lb-move .lb-link[data-quality="slow"] { --lb-signal: #ffda84; }
+#game-root .lb-move .lb-link[data-quality="lost"] { --lb-signal: #ffac9a; }
 #game-root .lb-stick {
   width: clamp(78px, 22cqi, 97px);
   margin: 0 auto 3px;
@@ -275,6 +301,9 @@
 #game-root :is(#modal-body, #pvp-scene) .lb-skill:is(.lb-using,.lb-aiming,:active):not(.lb-passive) {
   box-shadow: inset 0 0 0 3px var(--lb-gold);
   transform: translateY(1px);
+}
+#game-root :is(#modal-body, #pvp-scene) .lb-skill.lb-sent:not(.lb-passive) {
+  box-shadow: inset 0 0 0 3px #2b9980, 0 0 0 2px #bbffe5;
 }
 #game-root .lb-foot .lb-stats {
   display: block;

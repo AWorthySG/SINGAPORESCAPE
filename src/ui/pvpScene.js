@@ -189,6 +189,7 @@ export function openPvpScene(ui, info = {}) {
       root?.remove();
       root = null;
       after?.();
+      ui.onWorldReturn?.();
     };
     if (!veil) { finish(); return; }
     showVeil('Returning to', 'Your world', 'Right where you left off', () => {
