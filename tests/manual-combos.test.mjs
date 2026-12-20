@@ -17,6 +17,7 @@ function fight() {
   foe.maxHp = foe.hp = 1000000;
   game.npcs = [foe];
   game.player.setAction({ type: 'attack', npc: foe });
+  game.player.attackCooldown = 99; // isolate the manual chain from due weapon attacks
   return game;
 }
 

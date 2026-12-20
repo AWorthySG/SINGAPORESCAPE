@@ -63,7 +63,11 @@ export function arenaRifleRound(x, y, tx, ty, aimX, aimY) {
 // Keep very close shots visible for several frames, including when a long
 // bow overlaps the target. Continue along the original aim in that case.
 export function arenaShot(weapon, kind, x, y, tx, ty, ax, ay, ability, thrown, release) {
-  if (weapon === 'rifle') return arenaRifleRound(x, y, tx, ty, ax, ay);
+  if (weapon === 'rifle') {
+    const round = arenaRifleRound(x, y, tx, ty, ax, ay);
+    round.ability = ability;
+    return round;
+  }
   if (!ax && !ay) ax = Math.sign(x - tx) || 1;
   const aim = Math.hypot(ax, ay);
   // A spell can fall directly onto the target even inside weapon reach.

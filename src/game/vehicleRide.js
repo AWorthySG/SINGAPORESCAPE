@@ -5,7 +5,7 @@ export function steeringRam(game, fromX, fromY) {
   const p = game.player;
   if (!p.stick || !p.autoRetaliate || !p.alive || game.playerStun > 0 || game.playerRoot > 0
       || p.attackCooldown > 1e-9 || game._retreatingFromAutoBattle || game._fleeing
-      || game.armedAbility || game._strikeAb || game.queuedAbility || game.specArmed) return;
+      || game.casting || game._attackMotion || game.armedAbility || game._strikeAb || game.queuedAbility || game.specArmed) return;
   if (p.action && p.action.type !== 'attack') return;
   const selected = p.action?.npc, range = game.attackRange();
   // Let the selected enemy take priority whenever the driver can reach it.

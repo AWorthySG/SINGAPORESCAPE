@@ -2,6 +2,7 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES } from '../src/data/classes.js';
+import { ABILITY_BY_ID } from '../src/data/abilities.js';
 import { COMBAT_BEAT_MS } from '../src/config.js';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
@@ -54,30 +55,103 @@ test('all classes deliver weapon attacks at the interval shown by Combat stats',
   assert.deepEqual(failures, []);
 });
 
-test('Auto Battle cannot push the next attack back by spending skills during recovery', () => {
+test('Auto Battle follows each basic with a skill without eating the next due basic', () => {
   const g = fight('paladin');
   g.autoBattle = g.autoCfg.abilities = true;
+  for (const ab of g.currentAbilities()) if (ab.id !== 'smite') g.abilityCd[ab.id] = 20;
   g._combatBeat(0);
-  const due = g.player.attackCooldown, t = g.npcs[0];
-  g._combatBeat(due * .8);
-  const hp = t.hp;
-  g._autoSkills(t);
-  assert.ok(t.hp < hp, 'an early skill landed');
-  const after = t.hp;
-  g._combatBeat(due * .2);
-  assert.ok(t.hp < after, 'attack due despite the early skill');
+  const { attackSerial, attackCooldown } = g.player;
+  const ms = g._attackMotion.ms;
+  assert.equal(g.player.swingAbility, null);
+  g._autoSkills(g.npcs[0]);
+  assert.equal(g.player.attackSerial, attackSerial);
+  g._combatBeat(ms / COMBAT_BEAT_MS);
+  assert.equal(g.player.swingAbility, 'smite');
+  assert.equal(g.player.attackSerial, attackSerial + 1);
+  assert.ok(Math.abs(g.player.attackCooldown - (attackCooldown - ms / COMBAT_BEAT_MS)) < 1e-6);
+  g.abilityCd.smite = 0;
+  g._combatBeat(Math.max(g._attackMotion.ms / COMBAT_BEAT_MS, g.player.attackCooldown));
+  assert.equal(g.player.swingAbility, null);
+  assert.equal(g.player.attackSerial, attackSerial + 2);
 });
 
-test('a skill during recovery preserves elapsed time before the next weapon swing', () => {
+test('a skill holds one due swing until follow-through, even under repeated inputs', () => {
   const g = fight('swordsman');
   g._combatBeat(0);
   const due = g.player.attackCooldown;
-  g._combatBeat(due * .9);
-  const before = g.npcs[0].hp;
+  g._combatBeat(due * .95);
+  const remaining = g.player.attackCooldown;
   g.activateAbility('riposte');
-  const after = g.npcs[0].hp;
-  assert.ok(after < before);
-  console.log('recovery', due * COMBAT_BEAT_MS, g.player.attackCooldown * COMBAT_BEAT_MS);
-  g._combatBeat(due * .1);
-  assert.ok(g.npcs[0].hp < after, 'the weapon still swings at its original deadline');
+  assert.equal(g.player.attackCooldown, remaining);
+  const serial = g.player.attackSerial;
+  g._combatBeat(remaining);
+  assert.equal(g.player.attackSerial, serial);
+  assert.equal(g.player.swingAbility, 'riposte');
+  g.requestAbility(ABILITY_BY_ID.battle_focus);
+  assert.equal(g.queuedAbility.id, 'battle_focus');
+  g._combatBeat(g._attackMotion.ms / COMBAT_BEAT_MS);
+  assert.equal(g.player.attackSerial, serial + 1);
+  assert.equal(g.player.swingAbility, null);
+  assert.equal(g.queuedAbility.id, 'battle_focus');
+  g._combatBeat(g._attackMotion.ms / COMBAT_BEAT_MS);
+  assert.equal(g.player.swingAbility, 'battle_focus');
+  assert.equal(g.queuedAbility, null);
+});
+
+test('both pistols release before a queued buff strike spends SP or starts its cooldown', () => {
+  const g = fight('pistoler');
+  g._combatBeat(0);
+  const serial = g.player.attackSerial, sp = g.skillPoints;
+  const shots = g.effects.filter(e => e.type === 'projectile' && e.attackSerial === serial);
+  assert.ok(shots.some(e => e.shotHand === 'off'));
+  g.activateAbilityKey('X');
+  assert.equal(g.queuedAbility.id, 'fan_the_hammer');
+  g._advanceSkillClocks(g._attackMotion.ms - 1);
+  assert.equal(g.player.attackSerial, serial);
+  assert.equal(g.skillPoints, sp);
+  assert.ok(!g.abilityCd.fan_the_hammer);
+  g._advanceSkillClocks(1);
+  assert.equal(g.player.attackSerial, serial + 1);
+  assert.equal(g.player.swingAbility, 'fan_the_hammer');
+  assert.ok(g.skillPoints < sp && g.abilityCd.fan_the_hammer > 0);
+});
+
+test('a cast waits for the current basic and protects its release before the next basic', () => {
+  const g = fight('swordsman');
+  g.abilityUnlocked = () => true;
+  g._combatBeat(0);
+  const { attackSerial } = g.player;
+  g.requestAbility(ABILITY_BY_ID.heroic_strike);
+  assert.ok(!g.casting);
+  g._advanceSkillClocks(g._attackMotion.ms);
+  assert.equal(g.casting.id, 'heroic_strike');
+  g.player.attackCooldown = 0;
+  g._combatBeat(0);
+  assert.equal(g.player.attackSerial, attackSerial);
+  g._advanceSkillClocks(g.casting.remaining);
+  g._combatBeat(0);
+  assert.equal(g.player.swingAbility, 'heroic_strike');
+  assert.equal(g.player.attackSerial, attackSerial + 1);
+  g._combatBeat(g._attackMotion.ms / COMBAT_BEAT_MS);
+  assert.equal(g.player.swingAbility, null);
+  assert.equal(g.player.attackSerial, attackSerial + 2);
+});
+
+test('mid-swing input can be cancelled, loses stale targets and leaves pure healing immediate', () => {
+  const g = fight('swordsman');
+  g._combatBeat(0);
+  const { attackSerial } = g.player;
+  g.activateAbilityKey('Z');
+  assert.equal(g.queuedAbility.id, 'riposte');
+  g.activateAbilityKey('Z');
+  assert.equal(g.queuedAbility, null);
+  g.player.hp = 1;
+  g.activateAbilityKey('V');
+  assert.ok(g.player.hp > 1);
+  g.activateAbilityKey('Z');
+  g.npcs[0].alive = false;
+  g._advanceSkillClocks(g._attackMotion.ms);
+  assert.equal(g.queuedAbility, null);
+  assert.equal(g.player.attackSerial, attackSerial);
+  assert.ok(!g.abilityCd.riposte);
 });

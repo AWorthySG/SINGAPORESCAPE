@@ -264,7 +264,7 @@ function telegraph(ctx, fighter, c, aim, tint, charge = null) {
   }
   ctx.closePath();
   ctx.globalAlpha = preview ? .09 : .18 + .24 * charge;
-  ctx.fillStyle = tint === HOME ? '#079a87' : '#ca364a';
+  ctx.fillStyle = tint === HOME ? '#079a87' : tint === ALLY ? '#3276bd' : '#ca364a';
   ctx.fill();
   ctx.globalAlpha = preview ? .55 : .85;
   if (preview) ctx.setLineDash([13, 12]);
@@ -320,6 +320,75 @@ function selfAim(ctx, f, tint, charge = null) {
     ctx.beginPath();
     ctx.ellipse(0, 0, 63, 53, 0, -Math.PI / 2, TAU * charge - Math.PI / 2);
     stroke(ctx, GOLD, 5);
+  }
+  ctx.restore();
+}
+
+// The class seal sits by the rear shoulder and disappears on release, even
+// when a guard interrupts the wind-up. Leave the team's lane colours intact.
+function castSeal(ctx, actor, f, c, now) {
+  const skill = actor.skills[c.key], weaponType = CLASS_BY_ID[actor.classId].weapon;
+  const art = classAttackArt(actor.classId, skill, 'cast', weaponType);
+  const progress = (now - c.start) / (c.hit - c.start);
+  const mark = { ...art, key: c.key, weaponType, stage: 'cast', angle: actor.heading,
+    flourish: skillFlourish(skill, 'cast'), size: c.key === 'B' ? 1.25 : 1 };
+  ctx.save();
+  ctx.translate(X(f.x), Y(f.y));
+  ctx.scale(1.8, 1.8);
+  ctx.globalAlpha *= Math.min(1, progress * 6);
+  drawClassAttack(ctx, mark, 0, 0, progress * .82);
+  ctx.restore();
+}
+
+// Unlike the dashed preview, a cut stays at the committed strike, even if
+// the player immediately walks away or turns the stick during recovery.
+// A miss gets the same follow-through, but never an impact on the opponent.
+function meleeRelease(ctx, actor, c, age) {
+  const ultimate = c.key === 'B';
+  const t = age / (ultimate ? 235 : 170);
+  if (t >= 1) return;
+  const art = classAttackArt(actor.classId);
+  const p = 1 - (1 - t) ** 3;
+  const r = c.reach * (.41 + p * .36);
+  ctx.save();
+  ctx.translate(X(c.tx - c.reach * c.ax), Y(c.ty - c.reach * c.ay));
+  ctx.scale(SX, SY);
+  ctx.rotate(Math.atan2(c.ay, c.ax));
+  ctx.scale(1, actor.fx);
+  ctx.globalAlpha *= (1 - t * t) * (c.key === 'Z' ? .64 : .92);
+  // A spear, punch or ram drives straight through the lane.
+  if (actor.classId === 'lancer' || actor.classId === 'monk' || actor.classId === 'bus_captain') {
+    const gap = actor.classId === 'bus_captain' ? 46 : 19;
+    for (const side of [-1, 1]) {
+      const y = gap * side;
+      ctx.beginPath();
+      ctx.moveTo(r * .25, y);
+      ctx.lineTo(r, y + side * 4);
+      ctx.lineTo(r + 16, y);
+      ctx.lineTo(r, y - side * 4);
+      ctx.closePath();
+      ctx.fillStyle = art.color; ctx.fill();
+      stroke(ctx, art.bright, 2);
+    }
+    ctx.restore();
+    return;
+  }
+  // Two tapered edges leave the middle clear for the weapon and target.
+  for (let i = 0; i < (ultimate ? 2 : 1); ++i) {
+    const radius = r * (1 - .24 * i);
+    const half = radius * Math.sin(c.arc * .31);
+    const end = radius * Math.cos(c.arc * .31);
+    const tip = 2 * radius - end;
+    const width = (ultimate && !i ? 28 : 17) * (1 - t);
+    ctx.beginPath();
+    ctx.moveTo(end, -half);
+    ctx.quadraticCurveTo(tip, -half * .12, end, half);
+    ctx.quadraticCurveTo(tip - width, -half * .12, end, -half);
+    ctx.closePath();
+    ctx.fillStyle = art.color; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(end, -half);
+    ctx.quadraticCurveTo(tip, -half * .12, end, half);
+    stroke(ctx, i ? GOLD : art.bright, i ? 2.5 : 4);
   }
   ctx.restore();
 }
@@ -554,18 +623,35 @@ function projectile(ctx, actor, p, now, calm, detail) {
   const thrown = volley.kind === 'shuriken' ? starterWeapon(cls) : null;
   const release = p.followUp ?? volley.releases[actor.shot?.first ?? 0] ?? { magic: volley.magic };
   ctx.save();
-  ctx.scale(1.9, 1.9);
+  const scale = 1.9;
+  ctx.scale(scale, scale);
   const m = ctx.getTransform();
-  const ex = X(p.ox + p.vx * duration / 1000) / 1.9;
-  const ey = Y(p.oy + p.vy * duration / 1000) / 1.9;
-  const tip = volley.rodTip?.x != null ? volley.rodTip : release.hand;
+  const ex = X(p.ox + p.vx * duration / 1000) / scale;
+  const ey = Y(p.oy + p.vy * duration / 1000) / scale;
   const heading = Math.atan2(p.vy * SY, p.vx * SX);
-  const sx = tip?.x != null ? (tip.x - m.e) / m.a : X(p.ox) / 1.9 + 12 * Math.cos(heading);
-  const sy = tip?.y != null ? (tip.y - m.f) / m.d : Y(p.oy) / 1.9 + 12 * Math.sin(heading);
+  // Each released hand is captured once in device pixels. Reproject it
+  // with the camera so strafing cannot drag a trail across the arena.
+  // A fishing line is still attached to its moving rod.
+  const rod = volley.rodTip?.x != null ? volley.rodTip : null;
+  if (!rod && release.hand?.x != null) {
+    release.origin ??= {
+      x: ((release.hand.x - m.e) * scale / m.a - OX) / SX,
+      y: ((release.hand.y - m.f) * scale / m.d - OY) / SY,
+    };
+  }
+  const sx = rod ? (rod.x - m.e) / m.a
+    : release.origin ? X(release.origin.x) / scale : X(p.ox) / scale + 12 * Math.cos(heading);
+  const sy = rod ? (rod.y - m.f) / m.d
+    : release.origin ? Y(release.origin.y) / scale : Y(p.oy) / scale + 12 * Math.sin(heading);
   const shot = arenaShot(weapon, volley.kind, sx, sy, ex, ey, p.vx, p.vy, skill.id, thrown, release);
+  const art = classAttackArt(cls);
+  shot.color ??= art.color;
+  shot.fromCaster = shot.kind === 'bullet';
+  shot.skillFlight = p.key !== 'Z';
+  const accent = detail && !calm && shot.skillFlight ? { colour: art.color, light: art.bright } : null;
   if (!p.tail) { shot.ex = ex; shot.ey = ey; }
   const dx = shot.ex - sx, dy = shot.ey - sy;
-  const along = ((x / 1.9 - sx) * dx + (y / 1.9 - sy) * dy) / (dx * dx + dy * dy || 1);
+  const along = ((x / scale - sx) * dx + (y / scale - sy) * dy) / (dx * dx + dy * dy || 1);
   const t = p.tail ? age / duration : clamp(along, .02, .999);
   // A burst shares a single collision. Keep the leading shot on the
   // simulation's path and stagger extra rounds just behind it.
@@ -573,14 +659,18 @@ function projectile(ctx, actor, p, now, calm, detail) {
   shot.burst = 1;
   shot.contact = 0;
   shot.maxLife = duration;
-  const pose = shot.kind === 'bolt' ? { x: sx + dx * t, y: sy + dy * t } : null;
-  if (pose && (shot.el === 'judgement' || shot.el === 'sanctuary')) {
+  // Let ordinary bolts and their trails sample the same arc. Only beams and
+  // target-bound spells need their centre pinned to the live collision point.
+  const pinned = shot.el === 'judgement' || shot.el === 'sanctuary';
+  const pose = shot.kind === 'bolt' && (pinned || shot.el === 'radiance')
+    ? { x: sx + dx * t, y: sy + dy * t } : null;
+  if (pose && pinned) {
     shot.ex = pose.x; shot.ey = pose.y;
   }
   for (let i = 0; i < count; ++i) {
     const u = t - i * 29 / duration;
     if (u < 0) break;
-    drawFlight(ctx, shot, u, { pose, calm, detail, rodTip: volley.rodTip });
+    drawFlight(ctx, shot, u, { pose, calm, detail, accent, rodTip: volley.rodTip });
   }
   ctx.restore();
 }
@@ -599,18 +689,59 @@ function shortFlight(ctx, actor, event, now, calm, detail, followUp) {
   }, followUp ? event.at + (now - followUp.at) : now, calm, detail);
 }
 
-function impact(ctx, actor, event, age, calm, detail) {
+// A projectile's caster can already be running the other way on contact.
+// The launch preserves the aim even after a guard cancels their recovery.
+function impactAngle(actor, event, cast, events) {
+  if (cast?.key === event.key && cast.hit <= event.at) {
+    // An off-centre melee strike still meets the near edge of the shield.
+    if (!cast.projectile) {
+      const dx = event.x - (cast.tx - cast.reach * cast.ax);
+      const dy = event.y - (cast.ty - cast.reach * cast.ay);
+      if (Math.hypot(dx, dy) > 1) return Math.atan2(SY * dy, SX * dx);
+    }
+    return Math.atan2(SY * cast.ay, SX * cast.ax);
+  }
+  for (let i = events.length - 1; i >= 0; --i) {
+    const e = events[i];
+    if (e.at > event.at || e.seat !== event.seat || e.key !== event.key) continue;
+    if (e.type === 'launch') return Math.atan2(SY * (e.ty - e.y), SX * (e.tx - e.x));
+    if (e.type === 'cast') break;
+  }
+  return Math.atan2(SY * (event.y - actor.y), SX * (event.x - actor.x));
+}
+
+function impact(ctx, actor, event, age, calm, detail, angle = 0) {
   const { key, type } = event;
   const stage = type === 'hit' ? 'hit' : 'support';
   const skill = actor.skills[key], cls = actor.classId;
   const weaponType = CLASS_BY_ID[cls].weapon;
   const art = classAttackArt(cls, skill, stage, weaponType);
   const mark = { ...art, key, weaponType, stage, flourish: skillFlourish(skill, stage),
-    size: key === 'B' ? 1.3 : 1, angle: Math.atan2(event.y - actor.y, event.x - actor.x) };
+    size: key === 'B' ? 1.3 : 1, angle };
   ctx.save();
   ctx.translate(X(event.x), Y(event.y));
+  // A fully absorbed hit should glance off the guard, not cut through the
+  // defender. Partial blocks show both the rim and the attacker's mark.
+  if (event.blocked) {
+    const t = age / 310, lift = calm || !detail ? 0 : Math.sin(Math.PI * t);
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.globalAlpha *= 1 - t * t;
+    ctx.beginPath();
+    ctx.arc(0, 0, 38 + 7 * lift, Math.PI - .79, Math.PI + .79);
+    stroke(ctx, '#183958', 10); stroke(ctx, '#4fc5f7', 6); stroke(ctx, '#e9ffff', 2.5);
+    if (lift > 0) {
+      ctx.beginPath();
+      for (let i = -1; i <= 1; ++i) {
+        ctx.moveTo(-47 - t * 12, i * (16 + t * 6));
+        ctx.lineTo(-47 - t * 12 - 14 * lift, i * (16 + t * 6 + lift * 12));
+      }
+      stroke(ctx, '#e9ffff', 3);
+    }
+    ctx.restore();
+  }
   ctx.scale(2, 2);
-  drawClassAttack(ctx, mark, 0, -5, age / 310, !detail, calm);
+  if (!event.blocked || event.damage) drawClassAttack(ctx, mark, 0, -5, age / 310, !detail, calm);
   ctx.restore();
 }
 
@@ -744,19 +875,17 @@ export function mountLiveStage(canvas, seat, users = []) {
     for (const item of scene) {
       if (item.piece) { art.cover(ctx, item.piece, X, Y, item.fade); continue; }
       const i = item.i, f = fighters[i], c = f.cast;
-      paintFighter(ctx, actors[i], f, now, calm);
+      const actor = actors[i];
+      if (detail && !calm && c && f.hp > 0) {
+        if (casting(c, now) && c.key !== 'Z') castSeal(ctx, actor, f, c, now);
+        if (c.attack && !c.projectile && now >= c.hit) meleeRelease(ctx, actor, c, now - c.hit);
+      }
+      paintFighter(ctx, actor, f, now, calm);
       if (c && !c.attack && c.key !== 'G' && now >= c.hit && now < c.hit + 310) {
-        impact(ctx, actors[i], { type: 'support', key: c.key, x: f.x, y: f.y }, now - c.hit, calm, detail);
+        impact(ctx, actor, { type: 'support', key: c.key, x: f.x, y: f.y }, now - c.hit, calm, detail);
       }
     }
-    if (preview?.attack) sight(ctx, me, aim, preview.reach);
     for (const p of projectiles) projectile(ctx, actors[p.seat], p, now, calm, detail);
-    // Stack markers when two duellists close to grappling distance.
-    const gap = Math.abs(Y(fighters[0].y) - Y(fighters[1].y));
-    const spacing = casting(fighters[front].cast, now) ? 38 : 26;
-    const offset = fighters.length === 2 && Math.abs(X(fighters[0].x) - X(fighters[1].x)) < 80 ? Math.max(0, spacing - gap) : 0;
-    for (const [i, actor] of actors.entries()) marker(ctx, actor, fighters[i], now, (i === front ? .65 : -.35) * offset);
-    const rows = fighters.map(() => 0);
     for (let i = events.length - 1; i >= 0; --i) {
       const event = events[i], age = now - event.at;
       if (age < 0 || age >= 780) continue;
@@ -768,11 +897,24 @@ export function mountLiveStage(canvas, seat, users = []) {
         const shot = actor.shot;
         const second = shot?.at === event.at && shot.volley.releases[1 - shot.first];
         if (second && now - second.at < 135) shortFlight(ctx, actor, event, now, calm, detail, second);
-      } else if (event.type !== 'cast') {
-        if (event.type === 'hit' && age < 310 && actor) impact(ctx, actor, event, age, calm, detail);
-        const target = event.target ?? (event.type === 'heal' || event.type === 'recoil' ? event.seat : 1 - event.seat);
-        if (actor && target in rows) number(ctx, event, age, calm, w < 550, rows[target]++);
+      } else if (event.type === 'hit' && age < 310 && actor) {
+        const angle = impactAngle(actor, event, fighters[event.seat].cast, events);
+        impact(ctx, actor, event, age, calm, detail, angle);
       }
+    }
+    // Keep the manual sight and life/cast bars above all contact effects.
+    if (preview?.attack) sight(ctx, me, aim, preview.reach);
+    // Stack markers when two duellists close to grappling distance.
+    const gap = Math.abs(Y(fighters[0].y) - Y(fighters[1].y));
+    const spacing = casting(fighters[front].cast, now) ? 38 : 26;
+    const offset = fighters.length === 2 && Math.abs(X(fighters[0].x) - X(fighters[1].x)) < 80 ? Math.max(0, spacing - gap) : 0;
+    for (const [i, actor] of actors.entries()) marker(ctx, actor, fighters[i], now, (i === front ? .65 : -.35) * offset);
+    const rows = fighters.map(() => 0);
+    for (let i = events.length - 1; i >= 0; --i) {
+      const event = events[i], age = now - event.at;
+      if (age < 0 || age >= 780 || event.type === 'cast' || event.type === 'launch') continue;
+      const target = event.target ?? (event.type === 'heal' || event.type === 'recoil' ? event.seat : 1 - event.seat);
+      if (actors[event.seat] && target in rows) number(ctx, event, age, calm, w < 550, rows[target]++);
     }
   }
   return {

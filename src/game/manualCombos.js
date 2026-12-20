@@ -157,7 +157,7 @@ export function advanceManualCombo(game, ab, foe) {
       const effect = boosted ? finish.enhanced : finish.normal;
       applyPrize(game, effect, finish.name, s.row, 'manualFinish');
       const rows = boosted ? openings(game, ab, s.row) : [];
-      game.manualCombo = { cls, stage: 'finish', ms: rows.length ? MANUAL_COMBO_MS : 2400,
+      game.manualCombo = { cls, stage: 'finish', at: game.playMs, ms: rows.length ? MANUAL_COMBO_MS : 2400,
         rows, skill: ab, label: finish.name, boosted, reward: effect.text };
       if (!game.skipPresentation) {
         game.addHitsplat(game.player, 0, { text: (boosted ? '★ ' : '') + finish.name, tint: boosted ? '#ffd24a' : '#77edcd' });

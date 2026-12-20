@@ -239,6 +239,54 @@ function strokeAccent(ctx, accent, width, alpha) {
   ctx.stroke();
 }
 
+// The centre stays opaque over bright paving. A thin ink edge and two
+// tapered flecks catch the light at contact without covering the monster.
+function contactGlint(ctx, x, y, size, colour, fade) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = '#fff9cb';
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 1.3;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const r = size * (i % 2 ? .26 : i % 4 ? .72 : 1);
+    const ang = i * Math.PI / 4;
+    ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+  }
+  ctx.closePath(); ctx.stroke(); ctx.fill();
+  ctx.restore();
+}
+
+function bladeSweep(ctx, accent, t, dir) {
+  const fade = 1 - t * t;
+  ctx.scale(1, dir);
+  ctx.globalAlpha = fade * .88;
+  ctx.fillStyle = accent.colour;
+  ctx.strokeStyle = '#233455';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.moveTo(-11, -16);
+  ctx.quadraticCurveTo(30, -8, 8, 18);
+  ctx.quadraticCurveTo(14 + t * 9, -4, -11, -16);
+  ctx.closePath(); ctx.stroke(); ctx.fill();
+  ctx.fillStyle = '#fffde6';
+  ctx.beginPath();
+  ctx.moveTo(-5, -14);
+  ctx.quadraticCurveTo(27, -4, 9, 16);
+  ctx.quadraticCurveTo(21, -3, -5, -14);
+  ctx.fill();
+  ctx.fillStyle = accent.light;
+  for (let side = -1; side <= 1; side += 2) {
+    const x = 16 + t * 7, y = side * (4 + t * 6);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 6, y + side * 4);
+    ctx.lineTo(x + 1, y + side * 3); ctx.fill();
+  }
+  contactGlint(ctx, 14, 3 + 8 * t, 6 - 4 * t, accent.colour, fade);
+}
+
 // Terrain is baked in square chunks of this many tiles (1024px at 32px tiles);
 // up to TERRAIN_CHUNK_CAP chunks are kept (~4MB each; half as many on a phone
 // short of memory, artCache.js).
@@ -2122,6 +2170,15 @@ export class Renderer {
         }
         ctx.globalAlpha = a * 0.9; ctx.lineWidth = 3 - t * 1.6;
         ctx.beginPath(); ctx.moveTo(tail, 0); ctx.lineTo(head, 0); ctx.stroke();
+        if (accent && !calm) {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = accent.light; ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.moveTo(tail, -5); ctx.lineTo(head - 3, -2);
+          ctx.moveTo(tail + 6, 5); ctx.lineTo(head - 4, 2);
+          ctx.stroke();
+          contactGlint(ctx, head, 0, 7 - 4 * t, accent.colour, a);
+        }
         if (!accent) {
           ctx.globalAlpha = a * 0.35; ctx.lineWidth = 7 - t * 4;
           ctx.beginPath(); ctx.moveTo(tail + 6, 0); ctx.lineTo(head, 0); ctx.stroke();
@@ -2136,6 +2193,11 @@ export class Renderer {
         ctx.save();
         ctx.translate(e.x - ox, e.y - oy);
         ctx.rotate(e.ang + (calm ? 0 : e.dir * (t - 0.5) * 2.1));
+        if (accent && !calm) {
+          bladeSweep(ctx, accent, t, e.dir);
+          ctx.restore();
+          continue;
+        }
         ctx.globalCompositeOperation = 'lighter';
         ctx.lineCap = 'round';
         if (accent) {
@@ -2208,6 +2270,11 @@ export class Renderer {
         ctx.strokeStyle = '#22304A'; ctx.lineWidth = 4; ctx.stroke();
         ctx.strokeStyle = e.color; ctx.lineWidth = 2; ctx.stroke();
         if (reach >= 1 && t < 0.6) {   // the crack at the tip
+          if (accent && !calm) {
+            contactGlint(ctx, e.ex - ox, e.ey - oy, 10 * (1 - t), accent.colour, 1 - t * t);
+            ctx.restore();
+            continue;
+          }
           ctx.fillStyle = '#FFE89A';
           ctx.beginPath();
           for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 2.5 : 7 * (1 - t); ctx.lineTo(e.ex - ox + Math.cos(a) * r, e.ey - oy + Math.sin(a) * r); }

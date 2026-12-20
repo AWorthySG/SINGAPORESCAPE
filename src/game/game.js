@@ -73,7 +73,7 @@ import {
 } from '../config.js';
 
 import { World } from './world.js';
-import { autoAttackPower, pacedAttackBeats } from './attackPace.js';
+import { autoAttackPower, pacedAttackBeats, weaponMotionMs } from './attackPace.js';
 import { Skills, xpText } from './skillset.js';
 import { Inventory } from './inventory.js';
 import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, starterOffhand, corsairParang, CORSAIR_PARANG_OFFHAND } from './equipment.js';
@@ -787,6 +787,10 @@ export class Game extends GameFields {
     this._manualArm = null;      // which readied attack was requested by the player
     this.manualCombo = null;     // transient choice of follow-ups, never saved
     this._instantSkill = false;    // scoped to synchronous skill resolution, never a timer
+    this._extraStrike = false;     // class skills and deliberate specials use their own clock
+    this._attackMotion = null;     // hand ownership through the end of the visible swing
+    this._autoAfterBasic = false;
+    this._basicNext = false;
     this.queuedAbility = null;    // one near-ready manual ability
     this._queuedAbilityArm = null; // queued attack waiting for its normal hit
     this.moveInput = { x: 0, y: 0 }; // joystick / WASD vector, -1..1 on each axis
@@ -1452,12 +1456,17 @@ export class Game extends GameFields {
     const weapon = this.weaponType();
     if ((weapon === 'spear' || weapon === 'barber_shears') && target !== this.player) {
       const pc = this.player.renderCenter();
-      this.effects.push({ type: 'slash', thrust: true, x: c.x, y: c.y - 6, ang: Math.atan2(c.y - pc.y, c.x - pc.x), color, jobClass, life: 170, maxLife: 170 });
+      this.effects.push({ type: 'slash', thrust: true, strike, x: c.x, y: c.y - 6, ang: Math.atan2(c.y - pc.y, c.x - pc.x), color, jobClass, life: 170, maxLife: 170 });
       return;
     }
+    // Cut across the line of attack, with the other hand returning along
+    // the opposite diagonal. Enemy warning arcs keep their existing motion.
+    const p = this.player;
+    const dir = strike?.hand === 'off' ? -1 : 1;
     this.effects.push({
       type: 'slash', x: c.x, y: c.y - 6, strike,
-      ang: Math.random() * Math.PI * 2, dir: Math.random() < 0.5 ? -1 : 1,
+      ang: jobClass ? Math.atan2(p.lungeDY, p.lungeDX) + dir * .38 : Math.random() * Math.PI * 2,
+      dir: jobClass ? dir : (Math.random() < 0.5 ? -1 : 1),
       color, jobClass, life: 190, maxLife: 190,
     });
   }
@@ -1483,7 +1492,13 @@ export class Game extends GameFields {
         this.supportPose = cue.earlier?.length ? { at: cue.at, id: cue.earlier.pop(), earlier: cue.earlier } : null;
       }
       const minPoseMs = this._instantSkill ? 260 : 120;
-      attacker.swingDur = Math.max(minPoseMs, Math.min(300, this.attackInterval() * COMBAT_BEAT_MS * 0.9));
+      const intervalMs = this.attackInterval() * COMBAT_BEAT_MS;
+      attacker.swingDur = Math.max(minPoseMs, Math.min(300, intervalMs * .9));
+      const mode = this.combatMode?.();
+      const ms = weaponMotionMs(attacker.swingDur, intervalMs, mode === 'ranged' || mode === 'magic', this.weaponType?.() === 'rifle');
+      this._autoAfterBasic = false;
+      this._basicNext = false;
+      this._attackMotion = { ms, basic: !this._extraStrike };
       attacker.attackSerial++;
       // Equipment specials have a name and a cost but no hotbar skill ID.
       attacker.swingAbility = ability || (this._instantSkill ? 'weapon_special' : null);
@@ -1498,7 +1513,8 @@ export class Game extends GameFields {
       // A foe directly above or below gets the correct view even if we
       // walked in sideways. Leave the movement direction alone.
       const facing = Math.abs(dx) <= 2 && Math.abs(dy) > 2 ? { dx: 0, dy: Math.sign(dy) } : attacker.facing;
-      attacker.swingAim = { target, facing, faceX: attacker.faceX, elevation: attacker.lungeDY, planted };
+      attacker.swingAim = { target, facing, faceX: attacker.faceX, elevation: attacker.lungeDY, planted,
+        durationMs: this._attackMotion.ms, basic: this._attackMotion.basic };
     }
   }
 
@@ -3027,8 +3043,30 @@ export class Game extends GameFields {
     if (!p.alive || !(p.attackCooldown > 0)) return;
     p.attackCooldown -= elapsedBeats;
     const a = p.action, npc = a?.npc;
-    if (p.attackCooldown < 0 && (!a?.opened || !npc?.alive || this.playerStun > 0
+    if (p.attackCooldown < 0 && (this.casting || (this._attackMotion && !this._attackMotion.basic)
+      || !a?.opened || !npc?.alive || this.playerStun > 0
       || chebyshev(p.x, p.y, npc.x, npc.y) > this.attackRange())) p.attackCooldown = 0;
+  }
+
+  // Use simulation time, including for offscreen actors. The last hand of
+  // a paired attack owns its entire clip even after player.swing hits zero.
+  _elapseAttackMotion(ms) {
+    const motion = this._attackMotion;
+    if (!motion) return false;
+    motion.ms -= ms;
+    if (motion.ms > 1e-6) return false;
+    this._attackMotion = null;
+    this._autoAfterBasic = motion.basic && this.autoBattle;
+    this._basicNext = !motion.basic && this.player.attackCooldown <= 1e-9;
+    return true;
+  }
+
+  _waitForBasic() {
+    if (this._attackMotion?.basic) return true;
+    if (!this._basicNext && !(this._attackMotion && this.player.attackCooldown <= 1e-9)) return false;
+    const p = this.player, npc = p.action?.npc;
+    return p.action?.type === 'attack' && npc?.alive && npc.attackable && !npc.ally
+      && chebyshev(p.x, p.y, npc.x, npc.y) <= this.attackRange();
   }
 
   // Retain a frame's overshoot during a fight so fractional intervals keep
@@ -3036,24 +3074,36 @@ export class Game extends GameFields {
   _combatBeat(elapsedBeats = 1) {
     const p = this.player;
     if (!p.alive) return;
-    if (elapsedBeats) this._advanceAttackCooldown(elapsedBeats);
-    if (this.casting) return;
-    // A skill readied out of reach fires on the first legal frame, even
-    // when the previous normal swing is still recovering.
-    if ((this.armedAbility || this._strikeAb || this.specArmed) && this._fireReadyStrike()) return;
+    if (elapsedBeats) {
+      this._advanceAttackCooldown(elapsedBeats);
+      if (this._elapseAttackMotion(elapsedBeats * COMBAT_BEAT_MS)) this._fireQueuedAbility();
+    }
+    // A cast or skill can hold one due basic, never a backlog of hits.
+    if (this.casting || (this._attackMotion && !this._attackMotion.basic)) {
+      p.attackCooldown = Math.max(0, p.attackCooldown);
+      return;
+    }
+    // A skill readied out of reach fires after the previous swing finishes.
+    if (this.armedAbility || this._strikeAb || this.specArmed) {
+      if (this._attackMotion || this._fireReadyStrike()) return;
+    }
+    if (this._autoAfterBasic) {
+      this._autoAfterBasic = false;
+      const a = p.action, npc = a?.npc;
+      if (this.autoBattle && !this._driving && a?.type === 'attack' && npc?.alive && npc.attackable
+        && chebyshev(p.x, p.y, npc.x, npc.y) <= this.attackRange()) {
+        this._autoSkills(npc);
+        if (this.casting || this._attackMotion || p.action !== a || !p.alive || !npc.alive) return;
+      }
+    }
     if (p.attackCooldown > 1e-9) return;
     try {
       for (let swings = 0; swings < 24 && p.attackCooldown <= 1e-9; swings++) {
         const a = p.action, npc = a?.npc;
         if (this.playerStun > 0 || a?.type !== 'attack' || !npc?.alive || !npc.attackable
           || chebyshev(p.x, p.y, npc.x, npc.y) > this.attackRange()) break;
-        if (!swings && this.autoBattle && !this._driving) {
-          this._autoSkills(npc);
-          // An instant ability is already a strike and resets the weapon's cooldown.
-          if (this.casting || p.action !== a || !p.alive || !npc.alive || p.attackCooldown > 1e-9) break;
-        }
         const before = p.attackCooldown;
-        this.doPlayerAttack(npc);
+        this.doPlayerAttack(npc, true);
         if (p.action !== a || !npc.alive || p.attackCooldown <= before) break;
       }
     } finally {
@@ -3075,13 +3125,18 @@ export class Game extends GameFields {
     return (w && getItem(w).equip?.range) || MELEE_REACH;
   }
 
-  doPlayerAttack(npc) {
+  doPlayerAttack(npc, basicOnly = false) {
     if (this.casting) return;
     const previous = this._instantSkill;
+    const extra = this._extraStrike;
+    const scheduled = this._scheduledBasic;
+    this._scheduledBasic = basicOnly;
     try {
       return this._resolvePlayerAttack(npc);
     } finally {
       this._instantSkill = previous;
+      this._extraStrike = extra;
+      this._scheduledBasic = scheduled;
     }
   }
 
@@ -3356,16 +3411,15 @@ export class Game extends GameFields {
   }
 
   _advanceSkillClocks(ms) {
+    const finished = this._elapseAttackMotion(ms);
     // If a long frame spans release, the new cooldown starts partway
     // through it. Charge the rest of that frame to the new timer too.
     const beforeRelease = this.casting ? Math.min(ms, this.casting.remaining) : ms;
     let ready = this._elapseSkillCooldowns(beforeRelease);
     if (this.casting) this._advanceCast(beforeRelease);
     if (ms > beforeRelease) ready = this._elapseSkillCooldowns(ms - beforeRelease) || ready;
-    if (ready) {
-      this._fireQueuedAbility();
-      this.bus.emit('ability');
-    }
+    if (ready || finished) this._fireQueuedAbility();
+    if (ready) this.bus.emit('ability');
   }
 
   _elapseSkillCooldowns(ms) {
@@ -3584,14 +3638,16 @@ export class Game extends GameFields {
   // The hint and the button use the same queue window and eligibility checks.
   abilityQueueCandidate(ab) {
     const cd = this.abilityCd[ab.id] || 0;
-    if (this.casting || ab.kind === 'passive' || ab.setSkill || cd <= 0 || cd > ABILITY_QUEUE_TICKS) return null;
+    const targeted = ab.kind === 'attack' || !!ab.strike;
+    const afterSwing = targeted && this._waitForBasic();
+    if (this.casting || ab.kind === 'passive' || ab.setSkill || (!afterSwing && cd <= 0) || cd > ABILITY_QUEUE_TICKS) return null;
     const queued = {
       id: ab.id,
       weapon: this.equipment.get('weapon'),
       jobClass: this.jobClass,
       target: this.player.target || null,
-      targeted: ab.kind === 'attack' || !!ab.strike,
-      expires: this.tickCount + Math.ceil(cd) + 1,
+      targeted,
+      expires: this.tickCount + Math.ceil(cd) + (afterSwing ? 3 : 1),
     };
     return this._canUseQueuedAbility(queued) ? queued : null;
   }
@@ -3622,8 +3678,12 @@ export class Game extends GameFields {
       return;
     }
     if (cooling) return;
+    if (queued.targeted && this._waitForBasic()) {
+      queued.expires = Math.max(queued.expires, this.tickCount + 2);
+      return;
+    }
     this.queuedAbility = null;
-    this.activateAbility(queued.id, true);
+    this.activateAbility(queued.id, queued.manual ?? true);
     if (this.armedAbility === queued.id) this._queuedAbilityArm = queued;
     this.bus.emit('ability');
   }
@@ -3632,7 +3692,7 @@ export class Game extends GameFields {
    *  Only the weapon's recovery timer is bypassed. The ability's own
    *  cooldown and price are checked before activation and again on use. */
   _fireReadyStrike() {
-    if (this.casting) return false;
+    if (this.casting || this._waitForBasic()) return false;
     const p = this.player, a = p.action;
     const npc = a?.type === 'attack' ? a.npc : null;
     if (!p.alive || this.playerStun > 0 || !npc?.alive || npc.hp <= 0 || !npc.attackable || npc.ally ||
@@ -3654,7 +3714,8 @@ export class Game extends GameFields {
       const ab = ABILITY_BY_ID[this.armedAbility];
       const { castMs } = this.abilityTiming(ab);
       if (castMs) {
-        if (this._driving || this._dodging || p.isMoving) return true;
+        // Stay armed on the move without withholding ordinary attacks.
+        if (this._driving || this._dodging || p.isMoving) return false;
         this.casting = { id: ab.id, name: ab.name, manual: this._manualArm === ab.id, target: npc, weapon: this.equipment.get('weapon'),
           spell: p.spell, start: this.playMs, end: this.playMs + castMs, remaining: castMs };
         this.armedAbility = this._manualArm = this._queuedAbilityArm = null;
@@ -3662,11 +3723,8 @@ export class Game extends GameFields {
         return true;
       }
     }
-    const both = this._strikeAb && this.armedAbility;
+    // A separately armed skill stays ready until this strike completes.
     this.doPlayerAttack(npc);
-    // A paid support strike and a separately readied attack can enter
-    // range together. Only consume the latter if the first actually fired.
-    if (both && !this._strikeAb && this.armedAbility === both && p.action === a) this._fireReadyStrike();
     return true;
   }
 
@@ -3694,6 +3752,16 @@ export class Game extends GameFields {
       const own = ab.mode === 'magic' && SECONDARY_WEAPON[ab.cls] ? ` (${WEAPON_TYPE_NAMES[CLASS_BY_ID[ab.cls].weapon]} or ${WEAPON_TYPE_NAMES[SECONDARY_WEAPON[ab.cls]]})` : '';
       const need = { melee: 'a melee weapon', ranged: 'a ranged weapon', magic: own ? 'a magic weapon' : 'a staff' }[ab.mode];
       this.msg(`${ab.name} needs ${need} equipped${own}.`, 'system');
+      return;
+    }
+    // Some controls activate directly. Defer the entire strike, including
+    // any buff, movement, SP payment or combo attached to it.
+    if ((ab.kind === 'attack' || ab.strike) && this._waitForBasic()) {
+      const queued = this.abilityQueueCandidate(ab);
+      if (queued && !this.queuedAbility) {
+        this.queuedAbility = { ...queued, manual };
+        this.bus.emit('ability');
+      }
       return;
     }
     const waitingStrike = this._strikeAb;
@@ -3732,8 +3800,9 @@ export class Game extends GameFields {
     classSkillCue(this, ab, 'support');
     if (!this.skipPresentation && !this.backgroundProgress) {
       const last = this.supportPose;
-      const earlier = last?.at === this.playMs ? [...(last.earlier || []), last.id] : null;
-      this.supportPose = { at: this.playMs, id, earlier };
+      const at = this.playMs + (this._attackMotion?.basic ? this._attackMotion.ms : 0);
+      const earlier = last?.at === at ? [...(last.earlier || []), last.id] : null;
+      this.supportPose = { at, id, earlier };
     }
     if (!ab.setSkill) mechAbilityUsed(this);
     this._abilityGains(ab);
@@ -3977,10 +4046,14 @@ export class Game extends GameFields {
 
   /** Combined offensive modifiers from an armed special + ability + weakness. */
   _offensiveMods(npc, mode, spell = null) {
-    const spec = this._takeSpec(npc);
+    const manualSpec = this.specArmed;
+    const spec = this._scheduledBasic && manualSpec ? null : this._takeSpec(npc);
     const signature = spec?.signature ? spec : null;
     const playstyle = classPlaystyle(this);
-    const armed = this._takeAbility(npc);
+    const armed = this._scheduledBasic ? null : this._takeAbility(npc);
+    // An automatic weapon special enhances a scheduled basic. A manually
+    // triggered special or class skill never spends a basic attack.
+    this._extraStrike = !!(armed || (manualSpec && spec));
     this._instantSkill = !!(armed || spec);
     const technique = playstyle?.prepare ? playstyle.prepare(this, npc, armed) : armed;
     const ab = beginProfessionStrike(this, npc, technique);
@@ -4165,12 +4238,8 @@ export class Game extends GameFields {
 
   _resetCooldown(speed) {
     const p = this.player;
-    // A skill can replace a due swing. If it fires earlier, keep the
-    // running weapon clock so repeated casts cannot postpone that swing.
-    if (this._instantSkill && p.attackCooldown > 1e-9) {
-      p.attackCooldown = Math.min(p.attackCooldown, speed);
-      return;
-    }
+    // Leave even a due basic ready. Only a real weapon cycle spends it.
+    if (this._extraStrike) return;
     p.attackCooldown = Math.max(-1, Math.min(0, p.attackCooldown || 0)) + speed;
   }
 
@@ -7423,6 +7492,10 @@ export class Game extends GameFields {
       return;
     }
     this._cancelCast();
+    this._attackMotion = null;
+    this._autoAfterBasic = false;
+    this._basicNext = false;
+    this.cancelQueuedAbility();
     this.msg('Oh dear, you are dead!', 'combat');
     this.bus.emit('sfx', 'interact:defeat');
     clearProfession(this);
@@ -7673,7 +7746,7 @@ export class Game extends GameFields {
       // Casters on 'Auto' get the element that suits the target; a chosen element is kept.
       if (this.combatMode() === 'magic' && p.spellAuto) { const best = this._autoSpellFor(tgt); if (best && best.id !== p.spell) { p.spell = best.id; this.bus.emit('spell'); } }
       // 2-3. Use defensive and offensive skills (see _autoSkills).
-      this._autoSkills(tgt, { reposition: !dodging });
+      this._autoSkills(tgt, { reposition: !dodging, reserveBasic: p.attackCooldown <= 1e-9 });
       if (!this.casting && !bossTrip && !this._autoPickRetry) this._autoLineUp(tgt);
       return;
     }
@@ -8329,7 +8402,7 @@ export class Game extends GameFields {
   /** Use ready skills in any fight. Every buff skill goes up whenever it is
    *  ready and its last buff has run out (buffs all run side by side); attacks
    *  and counters as before, while next-hit effects take turns. */
-  _autoSkills(tgt, { reposition = false } = {}) {
+  _autoSkills(tgt, { reposition = false, reserveBasic = false } = {}) {
     if (this.casting || this.arenaDuel || manualComboPending(this) || !this.autoCfg.abilities || !tgt?.alive || !this.player.alive || this.playerStun > 0
       || this.queuedAbility || this._queuedAbilityArm) return;
     const p = this.player;
@@ -8349,7 +8422,7 @@ export class Game extends GameFields {
     let threatened;
     const incoming = () => threatened ??= this.nearbyNpcs()
       .some((n) => n.alive && !n.ally && n.target === p && (n.windup > 0 || n.def.maxHit > 0));
-    let strikeUsed = !!(this.armedAbility || this._strikeAb);
+    let strikeUsed = !!(reserveBasic || this._attackMotion || this.armedAbility || this._strikeAb || this.specArmed);
     const use = (ab, emergency = false, combo = false) => {
       // A later buff in the same rotation must not cancel a wind-up.
       if (this.casting) return;
@@ -8443,6 +8516,7 @@ export class Game extends GameFields {
     // A queued alternate can be waiting for a foe while Auto Battle rests.
     // Healing without a strike leaves the player's queued attack intact.
     const ready = this.currentAbilities().filter((ab) => ab.kind !== 'passive' && filter(ab) && autoSkillAllowed(this, ab) && (!queued || (ab.kind === 'heal' && !ab.strike))
+      && (!(ab.kind === 'attack' || ab.strike) || (!this._attackMotion && !this._waitForBasic()))
       && (ab.kind !== 'guard' || this.braceTicks <= 0)
       && (!ab.strike || (!this._strikeAb && !this.armedAbility)) && this.abilityUnlocked(ab)
       && (this.abilityCd[ab.id] || 0) <= 0 && this.canAffordAbility(ab));

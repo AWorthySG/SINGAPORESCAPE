@@ -5,6 +5,24 @@ const TAU = Math.PI * 2;
 
 // Each pair is the outer silhouette and its light-catching detail.
 const MARKS = {
+  // Filled brush strokes around the outline drawings below. Leave the
+  // centre open for the mark, the struck sprite and the tip of the weapon.
+  cutLight: ['M-14 -23 C9 -22 25 -13 23 7 L20 2 Q19 13 11 19 C20 3 13 -16 -14 -23 Z M-3 -25 Q13 -23 19 -15 Q11 -20 -3 -25 Z',
+    'M-6 -21 Q17 -16 19 0 Q13 -14 -6 -21 Z M17 5 L19 2 Q18 9 14 13 Z'],
+  thrustLight: ['M-26 -8 L-9 -8 L-14 -5 Z M9 -7 L24 -14 L19 -8 L28 -7 L12 -4 Z M12 3 L25 7 L20 8 L23 13 L9 6 Z M-21 9 L-12 5 L-9 8 Z',
+    'M-23 -8 H-10 L-14 -7 Z M12 -6 L21 -11 L17 -7 Z M12 5 L22 8 L18 8 L20 10 Z'],
+  heavyLight: ['M-6 11 Q-18 10 -24 -3 L-22 8 L-29 6 Q-22 16 -6 11 Z M7 11 Q17 9 23 -8 L21 5 L29 2 Q23 13 7 11 Z M-14 -4 L-19 -12 L-15 -11 Z M15 -6 L16 -16 L20 -14 Z',
+    'M-8 12 Q-20 14 -26 8 L-21 10 L-22 5 Q-18 11 -8 12 Z M10 11 Q19 9 21 0 L20 7 L26 4 Q21 10 10 11 Z'],
+  spiralLight: ['M-22 3 Q-21 -19 7 -21 L1 -18 L11 -17 Q-10 -16 -14 -3 L-15 -7 Z M22 -3 Q21 19 -7 21 L-1 18 L-11 17 Q10 16 14 3 L15 7 Z',
+    'M-20 -1 Q-16 -15 1 -20 L-8 -15 Q-14 -10 -20 -1 Z M20 1 Q16 15 -1 20 L8 15 Q14 10 20 1 Z'],
+  irisLight: ['M-21 -6 Q-19 -18 -5 -21 L-11 -16 L-10 -13 L-14 -14 Z M21 6 Q19 18 5 21 L11 16 L10 13 L14 14 Z M-23 0 L-15 -2 V2 Z M23 0 L15 2 V-2 Z',
+    'M-19 -10 Q-17 -16 -9 -19 L-14 -15 Z M19 10 Q17 16 9 19 L14 15 Z M0 -23 L2 -16 L0 -14 L-2 -16 Z M0 23 L-2 16 L0 14 L2 16 Z'],
+  plumeLight: ['M-7 16 Q-24 13 -23 -10 L-17 -1 L-18 -14 Q-10 -6 -14 1 Q-14 10 -7 16 Z M8 14 Q17 8 14 -3 L19 0 L22 -15 Q25 8 8 14 Z',
+    'M-11 13 Q-20 8 -21 -4 L-17 3 L-16 -2 Q-16 8 -11 13 Z M11 12 Q18 7 17 0 L19 3 L22 -7 Q21 7 11 12 Z'],
+  petalLight: ['M-13 -5 Q-23 -5 -23 -15 Q-14 -14 -13 -5 Z M-10 9 Q-22 12 -25 3 Q-16 0 -10 9 Z M14 -8 Q13 -18 22 -19 Q24 -12 14 -8 Z M13 5 Q18 -3 26 -1 Q25 6 13 5 Z',
+    'M-14 -6 L-21 -11 L-20 -13 Z M-12 9 L-23 5 L-18 5 Z M15 -9 L19 -17 L20 -15 Z M16 4 L21 0 L24 0 Z'],
+  glintLight: ['M0 -8 Q1 -1 6 0 Q1 1 0 8 Q-1 1 -6 0 Q-1 -1 0 -8 Z',
+    'M0 -4 L1 -1 L4 0 L1 1 L0 4 L-1 1 L-4 0 L-1 -1 Z'],
   // Impact-only silhouettes for strikes attached to a buff or heal.
   needle: ['M-17 6 L18 -14 L22 -15 L19 -11 L-13 11 Q-22 14 -17 6 Z M-15 8 C-29 11 -19 21 -8 17 S7 7 12 16',
     'M-16 9 L-12 6 M-12 -1 L1 -9 M3 5 L15 -4'],
@@ -269,7 +287,6 @@ function supportPose(ctx, motion, id, p, lift) {
 }
 
 // The small shoulder sign distinguishes skills that use the same prop.
-// The impact gets the moving object alone, without a second border.
 function drawFlourish(ctx, kind, angle, side, p, lift, bright, ultimate) {
   ctx.save();
   ctx.beginPath();
@@ -408,6 +425,106 @@ function drawFlourish(ctx, kind, angle, side, p, lift, bright, ultimate) {
   ctx.restore();
 }
 
+// Share the mark cache. Each brush stroke has an ink edge, a band of
+// class colour and a narrower, off-centre highlight on the leading edge.
+function paintLight(ctx, shape, color, bright) {
+  const band = vector(shape, false);
+  if (!band) return;
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = INK;
+  ctx.stroke(band);
+  ctx.fillStyle = color;
+  ctx.fill(band);
+  ctx.fillStyle = bright;
+  ctx.fill(vector(shape, true));
+}
+
+// This starts on the existing contact frame. The stroke springs open in
+// the first third of its life and clears before the silhouette fades.
+function contactLight(ctx, motion, id, flourish, angle, side, age, color, bright) {
+  if (age >= 1) return;
+  const spread = 1 - (1 - age) ** 3;
+  const scale = .64 + .36 * spread;
+  ctx.save();
+  ctx.globalAlpha *= Math.min(1, (1 - age) * 1.65);
+  ctx.scale(scale, scale);
+  let shape;
+  if (motion === 'sweep') {
+    // Follow the same edge as impactPose, including the reverse draw cut.
+    ctx.rotate(angle);
+    ctx.scale(1, id === 'iaijutsu' ? -side : side);
+    ctx.rotate(-.55 + 1.4 * age);
+    shape = 'cutLight';
+    if (id === 'cuts' || id === 'daggers' || id === 'claws' || id === 'shears') {
+      ctx.save();
+      ctx.scale(-.87, -.87);
+      ctx.rotate(-.65 * spread);
+      paintLight(ctx, shape, color, bright);
+      ctx.restore();
+    }
+  } else if (motion === 'drive') {
+    // Fan out sparks at the point of contact. Keep the bullet itself small.
+    ctx.rotate(angle);
+    ctx.scale(1, side);
+    ctx.translate(4 * spread - 2, 0);
+    shape = 'thrustLight';
+    if (flourish === 'double' || flourish === 'fan' || flourish === 'barrage') {
+      const turn = flourish === 'double' ? .21 : flourish === 'fan' ? .52 : 1.06;
+      ctx.rotate(-turn * spread);
+      paintLight(ctx, shape, color, bright);
+      ctx.rotate(2 * turn * spread);
+    }
+  } else if (motion === 'slam' || motion === 'fall') {
+    // Shards jump out and settle under gravity, regardless of facing.
+    ctx.translate(0, 5 + 8 * age * age - 14 * age * (1 - age));
+    ctx.scale(side, motion === 'fall' ? 1.25 : .9);
+    shape = 'heavyLight';
+  } else if (motion === 'spin' || flourish === 'vortex') {
+    const inward = id === 'drain' || flourish === 'vortex';
+    ctx.rotate(side * (inward ? -2.5 : 2.5) * age);
+    if (inward) ctx.scale(1.55 - .8 * spread, 1.55 - .8 * spread);
+    shape = 'spiralLight';
+  } else if (motion === 'rise' || motion === 'guard') {
+    ctx.translate(0, 4 - 13 * age);
+    ctx.scale(side, .8 + .35 * spread);
+    shape = 'plumeLight';
+  } else if (motion === 'toss') {
+    ctx.translate(side * 5 * age, 14 * age * age - 18 * age);
+    ctx.rotate(side * (age - .5) * .9);
+    shape = 'petalLight';
+  } else {
+    // A reticle closes in on the mark. A technique turns like its seal.
+    const close = 1.85 - .94 * spread;
+    ctx.scale(close, close);
+    ctx.rotate(flourish === 'sigil' ? side * (age - .5) * 1.57 : -.36 * side);
+    shape = 'irisLight';
+  }
+  paintLight(ctx, shape, color, bright);
+  ctx.restore();
+}
+
+// Two offset glints catch the edge of the caster's sign. A finisher
+// scatters gold a little farther on impact, leaving the middle clear.
+function skillGlints(ctx, shoulder, boosted, p, lift, side, color, bright) {
+  const r = shoulder ? 13 + p * 4 : 15 + p * 14;
+  const scale = (shoulder ? .56 : .9) * (.6 + .4 * lift) * (boosted ? 1.18 : 1);
+  ctx.save();
+  ctx.translate(side * r, 2 - p * 14);
+  ctx.scale(scale, scale);
+  paintLight(ctx, 'glintLight', color, bright);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(-side * r, 9 - p * 8);
+  ctx.scale(scale * .68, scale * .68);
+  paintLight(ctx, 'glintLight', color, bright);
+  if (boosted) {
+    ctx.translate(-side * 12, -14);
+    ctx.scale(.62, .62);
+    paintLight(ctx, 'glintLight', color, bright);
+  }
+  ctx.restore();
+}
+
 /** Draw a class effect of normalized age around an upright world anchor. */
 export function drawClassAttack(ctx, effect, x, y, age, trim = false, calm = false) {
   if (age >= 1) return;
@@ -415,6 +532,8 @@ export function drawClassAttack(ctx, effect, x, y, age, trim = false, calm = fal
   const cast = effect.stage === 'cast', support = effect.stage === 'support';
   const key = effect.key || (effect.ultimate ? 'B' : support ? 'C' : 'X');
   const ultimate = key === 'B' || effect.ultimate;
+  const finisher = ultimate || effect.comboFinish;
+  const boosted = effect.comboFinish === 'boosted';
   const id = effect.motif;
   const motion = MOTION.get(id) || 'emblem';
   const size = Math.min(1.6, Math.max(.55, effect.size || 1));
@@ -444,6 +563,19 @@ export function drawClassAttack(ctx, effect, x, y, age, trim = false, calm = fal
     ctx.translate(left ? -32 : 32, row - 3 * p);
   } else if (effect.area) {
     groundArc(ctx, p, size, ultimate ? bright : color);
+  }
+
+  if (detail && flourish) {
+    ctx.save();
+    // Bound even the broadest ultimate to the local exchange. No ground
+    // rings here, so an enemy warning keeps its own readable silhouette.
+    const reach = shoulder ? 1 : Math.min(1.16, .86 * size);
+    ctx.scale(reach, reach);
+    if (!shoulder) contactLight(ctx, motion, id, flourish, angle, side, t / (finisher ? .78 : .69), color, boosted ? '#fff2a3' : bright);
+    if (shoulder || finisher) {
+      skillGlints(ctx, shoulder, boosted, p, lift, side, finisher ? '#ffb832' : color, finisher ? '#fff8c5' : bright);
+    }
+    ctx.restore();
   }
 
   // Keep the action visible even when the caster and target are adjacent.

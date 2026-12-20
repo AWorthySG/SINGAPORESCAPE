@@ -1196,7 +1196,10 @@ export class UI {
       if (btn._queuedAbility !== queued) {
         btn._queuedAbility = queued;
         const { progress } = parts;
-        if (queued) progress.style.animationDuration = `${remaining}ms`;
+        if (queued) {
+          const swing = queued.targeted ? g._attackMotion?.ms || 0 : 0;
+          progress.style.animationDuration = `${Math.max(remaining, swing)}ms`;
+        }
         setHidden(progress, !queued);
       }
       if (parts.profession) setText(parts.profession, `${professionPoints(g)}/${PROFESSION_MAX}`);
@@ -5568,12 +5571,13 @@ export class UI {
     const details = timingDetails(timing).map(part => `<br>${escapeHtml(part)}`).join('');
     const state = !g.abilityUnlocked(ab) ? `🔒 Unlocks at combat level ${ab.unlock}`
       : g.casting?.id === ab.id ? `Casting · ${abilityTimeLabel(Math.max(1, g.casting.remaining ?? g.casting.end - g.playMs))} left`
-      : g.queuedAbility?.id === ab.id ? `Queued · ${time} · press again to cancel`
+      : g.queuedAbility?.id === ab.id ? `Queued · ${time || 'after basic attack'} · press again to cancel`
       : g.armedAbility === ab.id ? 'Armed · starts when your target is in range'
       : cd > 0 ? `${g.abilityActive(ab.id) ? 'Active · ' : ''}Ready in ${time}${g.abilityQueueCandidate?.(ab) ? ' · press now to queue' : ''}`
       : g.abilityActive(ab.id) ? 'Active'
       : g.skillPoints < timing.sp ? `Need ${Math.ceil(timing.sp - g.skillPoints)} more SP`
-      : g.lifeCostBlocked(ab) ? 'Life too low to use' : !g.canAffordAbility(ab) ? 'Not enough coins' : 'Ready';
+      : g.lifeCostBlocked(ab) ? 'Life too low to use' : !g.canAffordAbility(ab) ? 'Not enough coins'
+      : g.abilityQueueCandidate?.(ab) ? 'Press to queue after your basic attack' : 'Ready';
     return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br><b>${escapeHtml(g.abilityCostText(ab))} · ${timingSummary(timing)}</b>`
       + `<br>SP ${skillPointLabel(g)} · Skill Haste ${hasteLabel(g)}${details}${timing.castMs ? '<br>Stand still to cast. Spend SP on release.' : ''}<br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}`
       + `<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${manualComboTip(g, ab, manualComboCue(g))}${awakeningTip(g, ab)}${autoSkillTip(g, ab)}`;

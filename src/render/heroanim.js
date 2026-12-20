@@ -38,6 +38,7 @@ import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 // WEAPON_CLIP. tests/hero-anim.test.mjs checks every action and weapon type
 // has a clip and that every clip draws.
 import { TICK_MS, TILE, COMBAT_BEAT_MS } from '../config.js';
+import { weaponMotionMs } from '../game/attackPace.js';
 import { heroCanvasPoint } from './actorlight.js';
 import { CENSER_RELEASE } from './castTiming.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
@@ -1741,7 +1742,7 @@ export function heroAnimFrame(game, now) {
       && st.blowWeapon === type && st.blowOffhand === held.offhand
       // Do not collapse a newly selected skill into another move's
       // recovery, even on a fast pair of pistols or blades.
-      && (!p.swingAbility || st.blowAbility === p.swingAbility);
+      && st.blowAbility === p.swingAbility;
     const contact = Math.max(st.firstHitAt, ...st.hitTimes);
     if (!sameStrike || now >= contact + Math.min(CONTACT_SETTLE_MS, st.blowMs * 0.2)) {
       const variant = st.swings++;
@@ -1795,7 +1796,9 @@ export function heroAnimFrame(game, now) {
       u += st.releaseFrom * (st.firstHitAt - now) / (st.firstHitAt - st.blowAt);
     }
     frame = sampleHeroClip(st.blowId, u, { kind: 'combat', ...held, ability: st.blowAbility });
-    supportGesture(game, frame);
+    // A support can take effect during a basic, but must not pull either
+    // hand away from that swing. Its gesture can play in recovery.
+    if (!st.blowAim.basic && frame.ability) supportGesture(game, frame);
     // Even a very fast shot shows its own contact pose instead of carrying
     // the preceding swing's recovery across the release.
     frame.entryBlend = Math.min(COMBAT_BLEND_MS, (st.firstHitAt - st.blowAt) * .7);
@@ -1872,26 +1875,17 @@ const dur = (clip) => (clip.dur === 'tick' ? TICK_MS : clip.dur || 1000);
 // lasts at most 300ms. A blow drawn that way has no time to wind up, and its
 // hitsplat lands before the weapon does. So each attack's clip runs on its own
 // clock: a melee blow is given up to the time until the next attack can come
-// (up to BLOW_MAX_MS), and the renderer holds the hitsplat, sparks and target's
+// (up to 520ms), and the renderer holds the hitsplat, sparks and target's
 // flash back to the clip's strike (strikeClock). The game's hit-stop, which
 // fires as the damage is dealt, is played at the strike instead: the clip all
 // but freezes there for as long. Damage and attack speed are untouched.
 // Ranged and magic clips (`shot`) keep the game's swing time. Their shots
 // start visually at the release marker for the hand that launched them.
-const BLOW_MAX_MS = 520;
 /** How long this attack's clip lasts (ms). */
 export function blowMs(game, clip) {
   const base = game?.player?.swingDur || 240;
-  // Give the longer Sniper pose room to settle when there is time before
-  // the next attack. This clock only drives the visible clip.
-  if (clip === CLIPS.rifle && typeof game.attackInterval === 'function') {
-    const room = game.attackInterval() * COMBAT_BEAT_MS * .86;
-    if (room > base) return Math.max(base, Math.min(460, room));
-  }
-  if (!clip || clip.shot) return base;
-  const iv = typeof game.attackInterval === 'function' ? game.attackInterval() : NaN;
-  if (!(iv > 0)) return base;
-  return Math.max(base, Math.min(BLOW_MAX_MS, iv * COMBAT_BEAT_MS * 0.9));
+  if (!clip) return base;
+  return weaponMotionMs(base, game.attackInterval?.() * COMBAT_BEAT_MS, clip.shot, clip === CLIPS.rifle);
 }
 function startBlow(game, st, id, now, serial, aim) {
   const clip = CLIPS[id] || CLIPS.punch;
@@ -1901,7 +1895,7 @@ function startBlow(game, st, id, now, serial, aim) {
   st.blowSerial = serial;
   st.blowAim = aim;
   st.leftBlow = false;
-  st.blowMs = blowMs(game, clip);
+  st.blowMs = aim.durationMs ?? blowMs(game, clip);
   // Each attack starts with clean local samples. A turn, teleport or
   // equipment change can never draw a line back to a previous swing.
   st.trace = !clip.shot && clip.trail ? { ms: st.blowMs } : null;

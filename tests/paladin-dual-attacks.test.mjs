@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { weaponsOfType } from '../src/data/classes.js';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
+import { COMBAT_BEAT_MS } from '../src/config.js';
 import { HERO_CLIPS, blowMs, heroAnimFrame, sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
 import { heldMotion } from '../src/render/heldWeapons.js';
 
@@ -68,8 +69,10 @@ for (const auto of [false, true]) {
       game.autoBattle = game.autoCfg.abilities = true;
       for (const ab of game.currentAbilities()) if (ab.id !== 'smite') game.abilityCd[ab.id] = 10;
       game.player.attackCooldown = 0;
+      game._combatBeat(0);
+      assert.equal(game.player.swingAbility, null);
     }
-    hit(game, foe, () => auto ? game._combatBeat(0) : game.activateAbility('smite'));
+    hit(game, foe, () => auto ? game._combatBeat(game._attackMotion.ms / COMBAT_BEAT_MS) : game.activateAbility('smite'));
     assert.ok(game.abilityCd.smite > 0);
     const start = heroAnimFrame(game, 1000);
     assert.equal(start.id, 'smash_light');

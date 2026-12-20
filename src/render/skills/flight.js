@@ -6,7 +6,7 @@ import { drawArrowContact } from '../arrowcontact.js';
 import { arrowLook, drawArrowFlight } from '../arrowflight.js';
 import { drawClassShot } from '../classfx.js';
 import { filteredArt } from '../filteredart.js';
-import { drawSpellBolt, fxRing, isProfessionShot, spellPose } from '../fxdepth.js';
+import { drawSpellBolt, fxGlow, fxRing, isProfessionShot, spellPose } from '../fxdepth.js';
 import { itemIconImage } from '../icons.js';
 import { drawProfessionShot } from '../professionShots.js';
 import { drawRoundFlight } from '../roundFx.js';
@@ -64,6 +64,83 @@ function thrown(ctx, shot, t, calm, accent) {
   }
 }
 
+// Reconstruct the wake from the flight clock. A preview can seek backwards
+// and a moving target can change the arc without leaving old particles behind.
+const trailPoint = {};
+const trailX = new Float32Array(7), trailY = new Float32Array(7);
+function drawWake(ctx, shot, t, ox, oy, accent, spell) {
+  const active = shot.skillFlight ?? !!shot.ability;
+  if (spell && !active && !shot.crit) return;
+  const form = spell ? shot.form || shot.el : shot.kind;
+  // These spells have their own beam, ground circle, falling sword or gust.
+  if (form === 'radiance' || form === 'sanctuary' || form === 'judgement' || form === 'wind') return;
+  const dx = shot.ex - shot.x, dy = shot.ey - shot.y, distance = Math.hypot(dx, dy);
+  if (distance < 1) return;
+  const span = Math.min(t, .44, (active ? 51 : 29) / distance);
+  const strength = Math.min(1, span * distance / 20, (1 - t) * 8);
+  if (strength <= 0) return;
+  const coin = form === 'coin', blade = form === 'shuriken';
+  const fork = form === 'lightning' || form === 'chaos';
+  const fire = form === 'fire' || form === 'holyfire' || form === 'wrath';
+  const drops = form === 'water' || form === 'poison' || form === 'pearls' || form === 'kopi';
+  const colour = coin ? '#ffb61f' : blade ? accent?.colour || '#85caff' : shot.color || '#bf90fa';
+  const light = coin || fire ? '#fff4ae' : accent?.light || '#faffff';
+  const nx = -dy / distance, ny = dx / distance;
+  for (let i = 0; i <= 6; ++i) {
+    const u = t - span * (1 - i / 6);
+    if (spell) {
+      spellPose(shot, u, trailPoint);
+      trailX[i] = trailPoint.x - ox;
+      trailY[i] = trailPoint.y - oy;
+    } else {
+      trailX[i] = shot.x + dx * u - ox;
+      trailY[i] = shot.y + dy * u - oy - shotLift(shot, u);
+    }
+  }
+  ctx.save();
+  ctx.globalAlpha *= strength * (active ? 1 : .56);
+  // Bolts braid around their existing core. Thrown blades part the air on
+  // both sides, while a coin leaves a single line of glinting gold.
+  ctx.beginPath();
+  const lanes = active && !coin && !fork ? 2 : 1;
+  for (let lane = 0; lane < lanes; ++lane) {
+    let px = trailX[0], py = trailY[0];
+    ctx.moveTo(px, py);
+    for (let i = 1; i <= 6; ++i) {
+      const wave = fork ? (i % 2 ? 1 : -.7) : blade ? 1 : coin ? 0 : Math.sin(i * .88 - t * 8);
+      const side = wave * Math.sin(i * Math.PI / 6) * strength * (lane ? -7 : 7);
+      const x = trailX[i] + nx * side, y = trailY[i] + ny * side;
+      if (fork) ctx.lineTo(x, y);
+      else ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
+      px = x; py = y;
+    }
+    if (!fork) ctx.lineTo(px, py);
+  }
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = colour; ctx.lineWidth = active ? 2.6 : 1.8; ctx.stroke();
+  ctx.strokeStyle = light; ctx.lineWidth = active ? 1 : .65; ctx.stroke();
+  fxGlow(ctx, trailX[5], trailY[5], 15, 14, colour, .44);
+  if (active) {
+    // Three small flecks peel away. Embers rise in screen space, even
+    // during a vertical cast. Liquid spells leave hollow bubbles.
+    ctx.beginPath();
+    for (let i = 1; i <= 5; i += 2) {
+      const side = (i === 3 ? -1 : 1) * (11 - i) * strength;
+      const x = trailX[i] + nx * side, y = trailY[i] + ny * side - (fire ? 7 - i : 0);
+      const r = 1.15 + .72 * Math.sin(i * 2.3 + t * 9);
+      if (drops) {
+        ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2);
+      } else {
+        ctx.moveTo(x, y - r * 1.8); ctx.lineTo(x + r, y);
+        ctx.lineTo(x, y + r * 1.8); ctx.lineTo(x - r, y); ctx.closePath();
+      }
+    }
+    if (drops) ctx.stroke();
+    else { ctx.fillStyle = light; ctx.fill(); }
+  }
+  ctx.restore();
+}
+
 /** t measures travel only. Live effects can also have a contact phase. */
 export function drawFlight(ctx, shot, t, options = {}) {
   const count = shot.burst || 1;
@@ -87,6 +164,7 @@ function drawShot(ctx, shot, t, {
   if (shot.kind === 'bolt' || pose) {
     const at = pose ?? spellPose(shot, t);
     const view = game ?? { lowFx: !detail, reduceMotion: calm };
+    if (detail && !calm) drawWake(ctx, shot, t, ox, oy, accent, true);
     if (drawClassShot(ctx, shot, t, ox, oy, view, accent, at)) return;
     if (shot.el === 'wind') return drawWindShot(ctx, shot, t, ox, oy, detail, calm, accent);
     drawSpellBolt(ctx, shot, at, t, ox, oy, detail, calm);
@@ -107,7 +185,7 @@ function drawShot(ctx, shot, t, {
       const gap = Math.sin(Math.PI * t) * Math.min(8, distance * .13) / distance;
       const side = shot.fanOffset || 0;
       for (let i = shot.fan ? -1 : side; i <= (shot.fan ? 1 : side); i++) {
-        drawArrowFlight(ctx, shot, t, ox + dy * gap * i, oy - dx * gap * i, detail, calm, accent);
+        drawArrowFlight(ctx, shot, t, ox + dy * gap * i, oy - dx * gap * i, detail, calm, accent, i);
       }
     } else drawArrowFlight(ctx, shot, t, ox, oy, detail, calm, accent);
     return;
@@ -132,6 +210,7 @@ function drawShot(ctx, shot, t, {
   if (shot.kind === 'bullet') {
     drawRoundFlight(ctx, shot, t, x, y, detail, calm, accent);
   } else if (shot.kind === 'coin' || shot.kind === 'shuriken') {
+    if (detail && !calm) drawWake(ctx, shot, t, ox, oy, accent, false);
     ctx.save();
     ctx.translate(x, y - shotLift(shot, t));
     if (shot.kind === 'coin') coin(ctx, t, calm, accent);

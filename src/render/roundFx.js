@@ -170,6 +170,25 @@ export function drawRoundFlight(ctx, shot, t, x, y, detail, calm, accent) {
   ctx.rotate(Math.atan2(dy, dx));
   if (length > (pistol ? 3 : 7)) {
     const alpha = ctx.globalAlpha;
+    // Keep the light behind the brass. A rifle breaks the air in two
+    // narrow lines. Twin pistols get only a short flash in the tracer so
+    // each hand and every round's material remain visible during a burst.
+    const active = shot.skillFlight ?? !!shot.ability;
+    if (detail && !calm && (active || shot.crit)) {
+      const room = length - (pistol ? 3 : 8);
+      const shine = Math.min(1, room / (pistol ? 9 : 20), (1 - t) * 9);
+      fxGlow(ctx, -length + room * .6, 0, room * .6, pistol ? 3 : 6, look.colour, shine * .78);
+      if (!pistol && room > 6 && active) {
+        ctx.beginPath();
+        for (let side = -1; side <= 1; side += 2) {
+          ctx.moveTo(-8, side * 1.7);
+          ctx.lineTo(-8 - room * .4, side * 3);
+          ctx.lineTo(-length, side * (rifle ? 5.5 : 4));
+        }
+        ctx.globalAlpha = alpha * shine * .64;
+        ctx.strokeStyle = look.light; ctx.lineWidth = .9; ctx.stroke();
+      }
+    }
     // A tapered streak follows the sprite. Only the fine highlight carries
     // the material pattern, so the silhouette stays clear at normal zoom.
     ctx.beginPath();
