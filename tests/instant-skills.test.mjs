@@ -109,6 +109,9 @@ test('a manual signature spends energy once and the next normal swing still anim
   const hp = foe.hp;
   game.player.attackCooldown = 0;
   game._combatBeat(0);
+  assert.equal(foe.hp, hp, 'the special still owns the hands');
+  game._advanceSkillClocks(game._attackMotion.ms);
+  game._combatBeat(0);
   assert.ok(game.player.swing > 0 && foe.hp < hp);
   assert.equal(game.specEnergy, energy);
 });
@@ -139,6 +142,7 @@ test('a skill fires on entering range during recovery, but a stale skill grants 
   instantHit(game, foe, () => game._combatBeat(0));
   const hp = foe.hp;
   game.armedAbility = 'riposte';
+  game._advanceSkillClocks(game._attackMotion.ms);
   game._combatBeat(0);
   assert.equal(foe.hp, hp);
   assert.equal(game.armedAbility, null);

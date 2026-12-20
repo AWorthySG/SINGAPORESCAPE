@@ -47,6 +47,23 @@ test('each action bar and technique has distinct silhouettes even in crowded, re
   }
 });
 
+test('gold glints follow the finishing strike and respect reduced effects', () => {
+  const skill = ABILITY_BY_ID.riposte;
+  const game = scene('swordsman', 'sword');
+  game.playMs = 300;
+  game.manualCombo = { stage: 'finish', at: game.playMs, skill, boosted: true };
+  classSkillCue(game, skill, 'hit', target);
+  game.playMs++;
+  classSkillCue(game, skill, 'hit', target);
+  const [finish, repeat] = game.effects;
+  assert.equal(finish.comboFinish, 'boosted');
+  assert.equal(repeat.comboFinish, null);
+  assert.notDeepEqual(geometry(finish, .2, false, false), geometry(repeat, .2, false, false));
+  for (const [trim, calm] of [[false, true], [true, false]]) {
+    assert.deepEqual(geometry(finish, .2, trim, calm), geometry(repeat, .2, trim, calm));
+  }
+});
+
 test('multihit skills have one immediate caster mark and one matching impact on the first landed hit', () => {
   for (const [job, weapon, skills] of [
     ['ninja', 'shuriken', ['shadow_stars', 'thousand_blades']],

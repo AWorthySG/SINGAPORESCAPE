@@ -1,7 +1,7 @@
 // The chosen spell colours a Tailor's thread or the ruling on a Tuition
 // Teacher's worksheet. The marking pen keeps its red enamel.
 import { clamp01, easeOut, easeOutBack, seg, smooth } from './motionkit.js';
-import { drawRodHook, fxRing } from './fxdepth.js';
+import { drawRodHook, fxGlow, fxRing } from './fxdepth.js';
 import { shotFlightProgress, shotLift } from './airdepth.js';
 
 const INK = '#22304a';
@@ -45,6 +45,9 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
   ctx.translate(x, y);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
+  if (accents && !calm && !contact && (shot.skillFlight ?? !!shot.ability)) {
+    drawToolWake(ctx, shot, t, dx, dy);
+  }
   // (A Financial Advisor's pitch fades on its own clock: its landing plays out first.)
   if (contact && !(shot.kind === 'pitch_slip' && PITCHES[shot.el])) ctx.globalAlpha *= 1 - smooth(progress);
   if (shot.kind === 'sewing_needle') {
@@ -120,6 +123,44 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
     ctx.translate(0, -shotLift(shot, t));
     if (!contact && !calm) ctx.rotate(Math.sin(t * 8) * 0.35);
     drawWorksheet(ctx, shot, size, marked);
+  }
+  ctx.restore();
+}
+
+// The glints sit behind the actual prop. Follow the captured hand's arc
+// so a high toss and a throw straight up the screen both read correctly.
+function drawToolWake(ctx, shot, t, dx, dy) {
+  const kind = shot.kind;
+  if (kind === 'pitch_slip' || kind === 'sewing_needle' || kind === 'marking_pen') return;
+  const distance = Math.hypot(dx, dy);
+  if (distance < 1) return;
+  const intensity = Math.min(1, t * distance / 15, (1 - t) * 7);
+  const light = kind === 'camera_flash' || kind === 'ring_flash' || kind === 'platform_signal';
+  const colour = shot.color || '#ffefbc';
+  fxGlow(ctx, 0, -shotLift(shot, t), 16, 13, colour, intensity * (light ? .84 : .48));
+  ctx.save();
+  ctx.globalAlpha *= intensity * .86;
+  for (let i = 0; i < 2; ++i) {
+    const lag = (12 + 10 * i) / distance;
+    if (lag > t) break;
+    const side = (i ? -7 : 6) / distance;
+    const x = -dx * lag - dy * side, y = -dy * lag + dx * side - shotLift(shot, t - lag);
+    const r = 2.2 - .8 * i;
+    if (kind === 'treatment_pack') {
+      ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y);
+      ctx.moveTo(x, y - r); ctx.lineTo(x, y + r);
+      ctx.strokeStyle = '#cdfff0'; ctx.lineWidth = 1.5; ctx.stroke();
+    } else if (kind === 'flower_petals') {
+      ctx.beginPath(); petal(ctx, x, y, r * 1.5, i ? -.4 : .3);
+      ctx.fillStyle = i ? colour : '#ffe0eb'; ctx.fill();
+    } else if (kind === 'water_jet' || kind === 'rescue_mesh') {
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = WATER; ctx.fill(); ctx.strokeStyle = '#f1ffff'; ctx.lineWidth = .8; ctx.stroke();
+    } else if (light) twinkle(ctx, x, y, 1.4 * r);
+    else {
+      ctx.fillStyle = i ? colour : PAPER;
+      ctx.fillRect(x - r, y - r * .6, 2 * r, r * 1.2);
+    }
   }
   ctx.restore();
 }

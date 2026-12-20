@@ -1,5 +1,6 @@
 import { shotLift } from './airdepth.js';
 import { arrowLook, drawArrowBody } from './arrowart.js';
+import { fxGlow } from './fxdepth.js';
 
 export { arrowLook } from './arrowart.js';
 
@@ -50,7 +51,7 @@ function drawTrail(ctx, shot, t, x, y, dx, dy, headingY, lift, look, detail, acc
   ctx.globalAlpha = alpha;
 }
 
-export function drawArrowFlight(ctx, shot, t, ox, oy, detail, calm, accent) {
+export function drawArrowFlight(ctx, shot, t, ox, oy, detail, calm, accent, lane = 0) {
   const look = arrowLook(shot);
   const dx = shot.ex - shot.x, dy = shot.ey - shot.y;
   const headingY = dy - Math.PI * Math.cos(t * Math.PI) * shotLift(shot, .5);
@@ -63,6 +64,30 @@ export function drawArrowFlight(ctx, shot, t, ox, oy, detail, calm, accent) {
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(headingY, dx));
   ctx.scale(look.size, look.size);
+  // Only the central shaft in a shortbow fan gets the extra light.
+  const active = shot.skillFlight ?? !!shot.ability;
+  if (detail && !calm && lane === 0 && (active || shot.crit)) {
+    // Split the air around the head. Follow the shaft's actual pitch and
+    // stop at the nock so even steep shots and close releases stay aligned.
+    const bolt = shot.crossbow;
+    const reach = Math.min(bolt ? 15 : 23, Math.hypot(dx, headingY) * t / look.size);
+    const strength = Math.min(1, reach / 12, (1 - t) * 8);
+    const colour = look.glow || accent?.colour || look.head;
+    fxGlow(ctx, -5, 0, 13, 10, colour, .68 * strength);
+    if (reach > 6 && active) {
+      const edge = (bolt ? 4.3 : 6) * strength;
+      ctx.beginPath();
+      for (let side = -1; side <= 1; side += 2) {
+        ctx.moveTo(-2, side * 1.5);
+        ctx.quadraticCurveTo(-reach * .43, side * edge * 1.42, -reach, side * edge);
+      }
+      const alpha = ctx.globalAlpha;
+      ctx.globalAlpha = alpha * .72 * strength;
+      ctx.strokeStyle = colour; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = look.trail; ctx.lineWidth = .9; ctx.stroke();
+      ctx.globalAlpha = alpha;
+    }
+  }
   drawArrowBody(ctx, look, shot.crossbow, detail);
   ctx.restore();
 }

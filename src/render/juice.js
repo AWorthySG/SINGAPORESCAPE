@@ -309,6 +309,11 @@ export function classSkillCue(game, skill, stage, target = null, { spot = null, 
   const style = classAttackArt(game.jobClass, skill, stage, weaponType);
   const flourish = skillFlourish(skill, stage);
   const ultimate = skill.tier === 'ultimate';
+  // Capture the reward on release. The combo display can outlive the
+  // cooldown, and another skill can start while this shot is travelling.
+  const combo = game.manualCombo;
+  const comboFinish = combo?.stage === 'finish' && combo.at === game.playMs && combo.skill.id === skill.id
+    ? (combo.boosted ? 'boosted' : 'normal') : null;
   const tierSize = ultimate ? 1.5 : skill.tier === 'threshold' ? 1.18 : flourish ? 1.06 : .92;
   const size = stage === 'hit' && area ? Math.max(1.25, tierSize) : tierSize;
   // Let players read the silhouette after the opening movement. These
@@ -318,7 +323,7 @@ export function classSkillCue(game, skill, stage, target = null, { spot = null, 
     : ultimate ? 720 : stage === 'support' ? 640 : skill.alternate ? 580 : 495;
   game.effects.push({ type: 'classAttack', stage, motif: style.motif, flourish, key: skill.key, skillId: skill.id, weaponType,
     ...(game._instantSkill && { instant: true, _showAt: 0 }),
-    color: style.color, bright: style.bright, size,
+    color: style.color, bright: style.bright, size, comboFinish,
     x: at.x, y: at.y - (stage === 'support' ? 2 : 9), angle: Math.atan2(aim.y - p.y, aim.x - p.x),
     area, ultimate, flight, shot, wait, attackSerial: game.player.attackSerial, life, maxLife: life });
 }

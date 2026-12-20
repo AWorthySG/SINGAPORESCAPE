@@ -1,6 +1,6 @@
 import { SHADOW_CLONE_X, SHADOW_CLONE_Y } from './actorlight.js';
 import { throwArc } from './airdepth.js';
-import { fxProgress } from './fxdepth.js';
+import { fxGlow, fxProgress } from './fxdepth.js';
 import { applyRow } from './projection.js';
 
 // Normal throws still show the equipped item. Active throws carry a
@@ -30,6 +30,9 @@ function blades(ctx, sx, sy, ex, ey, pj, t, count, shadow, calm, detail, style) 
   const height = throwArc(distance) + (shadow ? 8 : 0);
   const trail = Math.min(t, (style ? 40 : 18) / distance, style ? .28 : .16);
   const tailWave = detail ? Math.sin((t - trail) * Math.PI) : 0;
+  // Pass the wake through the midpoint of each curved throw. The outer
+  // blades bend the most, especially when the target is close to the hand.
+  const control = detail ? 2 * Math.sin((t - trail * .5) * Math.PI) - .5 * tailWave - 1.5 * wave : 0;
   const paint = style && shadow ? ECHO : style;
   const ink = paint?.ink || '#422072';
   const size = style ? style.scale * (shadow ? .88 : 1) * (calm ? 1 : .82 + .18 * wave) : 1;
@@ -44,7 +47,7 @@ function blades(ctx, sx, sy, ex, ey, pj, t, count, shadow, calm, detail, style) 
     if (detail && t > 0) {
       ctx.beginPath();
       ctx.moveTo(bendX * (tailWave - wave) - dx * trail, (bendY - height) * (tailWave - wave) - dy * trail);
-      ctx.lineTo(0, 0);
+      ctx.quadraticCurveTo(bendX * control - dx * trail * .5, (bendY - height) * control - dy * trail * .5, 0, 0);
       if (paint) {
         ctx.globalAlpha = .6;
         ctx.strokeStyle = paint.face;
@@ -55,9 +58,20 @@ function blades(ctx, sx, sy, ex, ey, pj, t, count, shadow, calm, detail, style) 
       ctx.strokeStyle = paint?.edge || '#a16af6';
       ctx.lineWidth = count > 3 ? 1.6 : 3;
       ctx.stroke();
+      if (paint && !shadow && (count <= 3 || i === (count >> 1))) {
+        fxGlow(ctx, 0, 0, 15 * size, 15 * size, paint.edge, .58 * wave);
+      }
     }
     if (!calm) ctx.rotate((shadow !== !!(i % 2) ? -1 : 1) * (style ? 20 : 26) * t + i);
     if (style) ctx.scale(size, size);
+    if (paint && detail && !shadow) {
+      // A pair of reflections swept round the rotating blade tips.
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.5, 0, .76);
+      ctx.moveTo(-8.5, 0);
+      ctx.arc(0, 0, 8.5, Math.PI, Math.PI + .76);
+      ctx.strokeStyle = paint.core; ctx.lineWidth = 1; ctx.globalAlpha = wave * .88; ctx.stroke();
+    }
     // Curved blades with a punched centre and a contrasting bevel.
     ctx.globalAlpha = shadow ? .88 : 1;
     ctx.beginPath();
