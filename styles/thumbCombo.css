@@ -1,0 +1,94 @@
+/* The ring stays inside the existing skill hit area. Even its caption
+   passes touches straight through to tap, drag aiming and long press. */
+#game-root .thumb-rim { display: none; --reward: #ffda79; }
+@media (pointer: coarse) {
+  #game-root #ability-buttons .ability-btn.thumb-next:not(.aiming) {
+    overflow: visible;
+    box-shadow: 0 0 0 1px #1b3036, 0 2px 5px #0a20377a;
+  }
+  #game-root #ability-buttons .ability-btn.thumb-next:not(.aiming) :is(.ab-cost, .ab-auto, .ab-state) {
+    visibility: hidden;
+  }
+  #game-root #ability-buttons .ability-btn.thumb-next:not(.aiming) .ab-icon { bottom: 29%; }
+  #game-root #ability-buttons .ability-btn.thumb-next:not(.aiming) .thumb-rim:not([hidden]) {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  #game-root #ability-buttons .thumb-rim.boosted { --reward: #92ffce; }
+  #game-root #ability-buttons .thumb-rim::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 3px var(--reward);
+  }
+  @supports (mask-composite: exclude) or (-webkit-mask-composite: xor) {
+    #game-root #ability-buttons .thumb-rim::before {
+      box-shadow: none;
+      padding: 3px;
+      background: conic-gradient(var(--reward) var(--combo-left), #18323c 0);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask-composite: exclude;
+    }
+  }
+  #game-root #ability-buttons .thumb-rim b {
+    position: absolute;
+    left: 50%;
+    bottom: -3px;
+    translate: -50% 0;
+    padding: 1px 3px;
+    border: 1px solid #142e36;
+    border-radius: 7px;
+    background: var(--reward);
+    color: #142e36;
+    white-space: pre;
+    text-align: center;
+    font: 950 clamp(10.5px, calc(var(--sk, 52px) / 4.55), 13px)/1 var(--font);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.025em;
+    pointer-events: none;
+  }
+
+  /* In world combat the skills themselves now carry their payouts. Keep
+     the current step, clock and boost conditions in the thumb-free gap.
+     Leave the separate phone wheel and the full guide intact. */
+  #game-root #manual-combo .mc-head b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #game-root #manual-combo .mc-head time { flex: none; }
+  #game-root #manual-combo .mc-choices,
+  #game-root #boss-bar #manual-combo .mc-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+    margin-top: 2px;
+    gap: 2px;
+  }
+  #game-root #manual-combo .mc-option {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 6px;
+    padding: 1px 4px;
+  }
+  #game-root #manual-combo .mc-skill { flex: none; }
+  #game-root #manual-combo .mc-skill > span:last-child,
+  #game-root #manual-combo .mc-pay,
+  #game-root #manual-combo .mc-choices:not(:has(.mc-if)) {
+    display: none;
+  }
+  #game-root #manual-combo .mc-skill :is(img, svg):not(.technique-mark) { width: 19px; height: 19px; }
+  #game-root #manual-combo .mc-track { display: none; }
+  body.reduce-motion #game-root #ability-buttons .thumb-rim::before { --combo-left: 1turn; }
+}
+@media (pointer: coarse) and (prefers-reduced-motion: reduce) {
+  #game-root #ability-buttons .thumb-rim::before { --combo-left: 1turn; }
+}

@@ -4,8 +4,10 @@ import { awakeningCue } from '../game/awakenings.js';
 import { awakeningTip, awakeningStatus, openAwakenings, paintAwakening } from './awakeningui.js';
 import { manualComboCue } from '../game/manualCombos.js';
 import { comboOption, manualComboGuide, manualComboTip, paintManualCombo } from './manualComboUI.js';
+import { paintThumbCombo, thumbChoice } from './thumbCombo.js';
 import { AWAKEN_LEVEL } from '../data/awakenings.js';
 import { showSkillCast, paintRoundHint } from './combatCues.js';
+import { bindThumbTarget } from './thumbTarget.js';
 import { tradeParadeLight } from '../game/parade.js';
 import { installJourneyNotices, openFirstJourney, showProgressionUnlock } from './journeyui.js';
 import { installBossFinder, bossTrackRows, bossTrackStatus, drawBossLairs } from './bossfinderui.js';
@@ -92,6 +94,9 @@ import { addTripStop } from '../game/tripplanner.js';
 import { openFieldRecords, openFieldWeather } from './fieldui.js';
 import { installHudEditor } from './hudEditor.js';
 import { installTouchLayout } from './touchlayout.js';
+import { installPhoneVitals } from './phoneVitals.js';
+import { bindQuickStep } from './quickStep.js';
+import { thumbDirection } from './thumbPad.js';
 import { installMobilePlay } from './mobileplay.js';
 import { installPhoneDock } from './phoneDock.js';
 import { EQUIP_SLOTS, canDualPair, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, takesTackleBox, corsairParang, CORSAIR_PARANG_OFFHAND } from '../game/equipment.js';
@@ -348,12 +353,12 @@ export function sheetDragStarts(target) {
   return !target?.closest?.(PRESSABLE);
 }
 
-/** Finger presses act immediately. A keyboard or assistive click has no
- *  preceding press, and should perform the same action once, without holding. */
+/** Attack and Interact act on press. Target waits for release to distinguish
+ *  cycling from a directional pick. Each also accepts assistive clicks. */
 export function bindPlayButtons(game, doc = document) {
+  bindThumbTarget(game, doc);
   for (const [id, action] of [
     ['interact-btn', () => game.interact()],
-    ['target-btn', () => game.nextTarget()],
     ['attack-btn', () => game.attackNearest()],
   ]) {
     const button = doc.getElementById(id);
@@ -544,6 +549,7 @@ export class UI {
     this._initPressHold();
     this._initWindowHotkeys();
     bindPlayButtons(this.game);
+    bindQuickStep(this.game);
     this.renderAutoBattle();
 
     this.el.runOrb?.remove();   // no run energy any more: everyone always runs
@@ -813,6 +819,7 @@ export class UI {
     this.renderTracker();
     installHomeUI(this);
     installTouchLayout(this);
+    installPhoneVitals(this);
     installHudEditor(this);   // the kampong home's panel and its button by the map (homeui.js)
     installHawkerUI(this);   // your hawker stall's window (hawkerui.js)
     installOrchidUI(this);   // the orchid house window (orchidui.js)
@@ -875,10 +882,12 @@ export class UI {
         continue;
       }
       btn.dataset.abilityKey = ab.key;
+      const sp = this.game.abilityTiming(ab).sp, coin = this.game.abilityCoinCost(ab);
+      if (!sp && !coin) btn.classList.add('ab-free');
       btn.innerHTML =
         `<span class="ab-key">${ab.key}</span>` +
         `<span class="ab-icon">${hudAbilityIcon(ab.id, 36)}</span>` +
-        `<span class="ab-cost">${this.game.abilityCoinCost(ab) ? inlineIcon(itemIconSVG('coins', 12)) : ''}<b>${this.game.abilityTiming(ab).sp} SP</b></span>` +
+        `<span class="ab-cost">${coin ? inlineIcon(itemIconSVG('coins', 12)) : ''}<b>${sp} SP</b></span>` +
         (ab.professionSpend && (ab.key === 'X' || ab.alternate) ? '<span class="ab-profession" aria-hidden="true"></span>' : '') +
         `<span class="ab-meter" aria-hidden="true"></span><span class="ab-cd" aria-hidden="true"></span><span class="ab-state" aria-hidden="true" hidden></span>` +
         `<span class="ab-queue-progress" aria-hidden="true" hidden></span>` +
@@ -892,6 +901,7 @@ export class UI {
     }
     wrap.classList.toggle('has-set-skill', set.some((ab) => ab.setSkill));
     wrap.classList.toggle('has-technique', set.some((ab) => ab.alternate));
+    this.positionTouchPad?.();
     paintAutoSkillBadges(this);
   }
 
@@ -903,6 +913,8 @@ export class UI {
   _bindSkillAim(btn, ab) {
     const g = this.game;
     const AIM_PX = 16;
+    const direction = (dx, dy, d) => this._touchLayout?.matches
+      ? thumbDirection(g, dx, dy) : { x: dx / d, y: dy / d };
     const AIM_FAR_PX = 110;   // an aimed area skill: drag this much past AIM_PX to reach as far as you can
     let start = null;
     const cancelEl = document.getElementById('aim-cancel');
@@ -914,13 +926,13 @@ export class UI {
     const end = () => { start = null; g.aim = null; btn.classList.remove('aiming'); cancelEl?.classList.add('hidden'); cancelEl?.classList.remove('hot'); hudFlag('aim-on', false); };
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (e.button > 0) return;   // a right-click is the Auto switch (autoSkillsui.js)
+      if (e.button > 0 || start) return;   // a right-click is the Auto switch (autoSkillsui.js)
       const picked = ab.kind === 'attack' && g.worldSelection?.kind === 'npc' ? g.worldSelection.ref : null;
-      start = { x: e.clientX, y: e.clientY, aiming: false, picked };
+      start = { id: e.pointerId, x: e.clientX, y: e.clientY, aiming: false, picked };
       try { btn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     });
     btn.addEventListener('pointermove', (e) => {
-      if (!start || ab.kind !== 'attack') return;
+      if (!start || start.id !== e.pointerId || btn._autoHeld || ab.kind !== 'attack') return;
       const dx = e.clientX - start.x, dy = e.clientY - start.y, d = Math.hypot(dx, dy);
       if (d < AIM_PX) { if (start.aiming) g.aim = { dir: null, cancel: true }; return; }
       start.aiming = true;
@@ -930,7 +942,7 @@ export class UI {
       const hot = overCancel(e);
       cancelEl?.classList.toggle('hot', hot);
       if (hot) { g.aim = { dir: null, cancel: true }; return; }
-      const dir = { x: dx / d, y: dy / d };
+      const dir = direction(dx, dy, d);
       // An aimed area skill: how far you drag is how far out it lands.
       if (ab.groundAim) {
         const spot = g.aimSpot(dir, (d - AIM_PX) / AIM_FAR_PX);
@@ -940,15 +952,17 @@ export class UI {
       g.aim = { dir, foe: g.nearestFoe(dir) };
     });
     btn.addEventListener('pointerup', (e) => {
-      if (!start) return;
+      if (!start || start.id !== e.pointerId) return;
       if (btn._autoHeld) { end(); return; }   // a long-press flipped its Auto switch
       const dx = e.clientX - start.x, dy = e.clientY - start.y, d = Math.hypot(dx, dy);
       if (!start.aiming) g.useSkillAt(ab.id, null, start.picked);
-      else if (d >= AIM_PX && !overCancel(e) && ab.groundAim) g.aimSkillAt(ab.id, g.aimSpot({ x: dx / d, y: dy / d }, (d - AIM_PX) / AIM_FAR_PX));
-      else if (d >= AIM_PX && !overCancel(e)) g.useSkillAt(ab.id, { x: dx / d, y: dy / d });
+      else if (d >= AIM_PX && !overCancel(e) && ab.groundAim) g.aimSkillAt(ab.id, g.aimSpot(direction(dx, dy, d), (d - AIM_PX) / AIM_FAR_PX));
+      else if (d >= AIM_PX && !overCancel(e)) g.useSkillAt(ab.id, direction(dx, dy, d));
       end();                                                             // dragged back: cancelled
     });
-    btn.addEventListener('pointercancel', end);
+    const cancel = e => { if (start && start.id === e.pointerId) end(); };
+    btn.addEventListener('pointercancel', cancel);
+    btn.addEventListener('lostpointercapture', cancel);
     btn.addEventListener('click', (e) => { if (e.detail === 0) g.useSkillAt(ab.id); });
   }
 
@@ -1172,8 +1186,13 @@ export class UI {
       if (parts.low !== low) { parts.low = low; btn.classList.toggle('low-sp', low); }
       const key = shortcutLabel(g.shortcutBindings, ab.key);
       const next = combo?.key === ab.key && ready;
-      const follow = ready && !!comboOption(manual, ab);
-      if (parts.ready !== ready || parts.unlocked !== unlocked || parts.label !== state || parts.key !== key || parts.active !== active || parts.combo !== next || parts.follow !== follow) {
+      const option = ready && comboOption(manual, ab);
+      const touch = this._touchLayout?.matches;
+      const payoff = touch && option ? thumbChoice(g, option, manual.ms) : null;
+      const follow = touch ? !!payoff : !!option;
+      const changedPayoff = (parts.payoff ?? null) !== payoff;
+      if (payoff || changedPayoff) paintThumbCombo(btn, parts, payoff, manual?.ms, option?.boosted);
+      if (parts.ready !== ready || parts.unlocked !== unlocked || parts.label !== state || parts.key !== key || parts.active !== active || parts.combo !== next || parts.follow !== follow || changedPayoff) {
         parts.follow = follow;
         btn.classList.toggle('mc-next', follow);
         parts.combo = next;
@@ -1189,7 +1208,8 @@ export class UI {
         btn.classList.toggle('disabled', unlocked && !ready && !state);
         const cue = queued ? 'queued, press again to cancel' : queueable ? 'press to queue' : state.toLowerCase();
         const name = `${ab.name}${key ? ` (${key})` : ''}, ${g.abilityCostText(ab)}${cue ? `, ${cue}` : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
-        setAttr(btn, 'aria-label', name + (next ? ', next awakening skill' : '') + (follow ? ', manual combo choice' : ''));
+        const branch = payoff ? ', ' + (option.boosted ? 'boosted ' : '') + payoff.text : '';
+        setAttr(btn, 'aria-label', name + (next ? ', next awakening skill' : '') + (follow ? ', manual combo choice' + branch : ''));
         setText(parts.state, state);
         setHidden(parts.state, !state);
       }

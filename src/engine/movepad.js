@@ -53,7 +53,7 @@ export class MovePad {
     if (km > 0) { kx /= km; ky /= km; }
     // Releasing one device must not stop a player still steering on another.
     if (km > 0) this.game.setMoveInput(kx, ky);
-    else if (this.stick.x || this.stick.y) this.game.setMoveInput(this.stick.x, this.stick.y);
+    else if (this.stick.x || this.stick.y) this.game.setMoveInput(this.stick.x, this.stick.y, true);
     else this.game.setMoveInput(this.controller.x, this.controller.y);
   }
 

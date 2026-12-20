@@ -1,0 +1,163 @@
+/* Keep the existing live meters, their hurt/heal timing and accessibility.
+   The outer HP box also reserves the portrait and SP row for canvas labels,
+   the notice lane and the touch HUD editor. */
+#phone-travel { display: none; }
+@media (pointer: coarse) and (orientation: landscape) {
+  #game-root[data-phone-vitals] {
+    --pv-width: 260px;
+    --pv-gutter: 278px;
+  }
+  #game-root[data-phone-vitals="compact"] {
+    --pv-width: 240px;
+    --pv-gutter: 270px;
+  }
+  #game-root[data-phone-vitals]:not(.life-active) #centre-hud #hp-bar {
+    --vit-value: 18px;
+    --vit-label: 14px;
+    width: min(var(--pv-width), var(--hud-strip-width));
+    height: 68px;
+    padding: 4px 10px 30px 66px;
+    border-radius: 18px;
+    border: 2px solid var(--vit-ink);
+    background: linear-gradient(125deg, #24555a, #132f3b);
+    box-shadow: inset 0 0 0 1px #ffffff30, 0 3px 0 #1023314a;
+  }
+  #game-root[data-phone-vitals]:not(.life-active) #centre-hud #hp-bar::before {
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    width: 54px;
+    height: 54px;
+    border-radius: 14px;
+    background: var(--pv-hero, none) center bottom / auto 96% no-repeat,
+      radial-gradient(ellipse at 50% 80%, #fff7c8, #80d2b9);
+    box-shadow: inset 0 0 0 2px #fff2be, 0 1px 3px #101f34aa;
+  }
+  #game-root[data-phone-vitals]:not(.life-active) #centre-hud #hp-bar .hpb-heart { display: none; }
+  #game-root[data-phone-vitals]:not(.life-active) #centre-hud #hp-bar .hpb-bar {
+    inset: 5px 5px 31px 63px;
+    border-radius: 9px;
+    background: #f8e6d5;
+  }
+  #game-root[data-phone-vitals]:not(.life-active) #centre-hud #hp-bar .hpb-bar :is(.hpb-fill,.hpb-trail) {
+    border-radius: 8px;
+  }
+  #game-root[data-phone-vitals]:not(.life-active) #centre-hud #hp-bar.tight.warded .hpb-num {
+    font-size: 14px;
+  }
+  #game-root[data-phone-vitals]:not(.life-active) #centre-hud #skill-points {
+    left: calc(var(--hud-left) + 65px);
+    width: calc(min(var(--pv-width), var(--hud-strip-width)) - 72px);
+    top: calc(var(--hud-top) + 39px);
+    height: 22px;
+    font-size: 14px;
+    border-radius: 8px;
+    border: none;
+    box-shadow: inset 0 1px 2px #1e2e4140;
+  }
+
+  /* Reserve the wider right rail on both sides where possible. On smaller
+     phones allow the target to drift a few pixels left. A notch shrinks the
+     usable span before deciding whether to stack below the player. */
+  #game-root:is([data-phone-vitals="compact"],[data-phone-vitals="wide"]):not(.panel-open,.life-active) #boss-bar {
+    --pv-span: calc(100dvw - var(--hud-left) - var(--hud-right));
+    --pv-target: min(410px, calc(var(--pv-span) - var(--pv-width) - var(--pv-gutter) - 16px));
+    width: var(--pv-target);
+    left: calc(var(--hud-left) + min((var(--pv-span) - var(--pv-target)) / 2,
+      var(--pv-span) - var(--pv-gutter) - var(--pv-target) - 8px));
+    top: var(--hud-top);
+    transform: none;
+  }
+  body.boss-on #game-root:is([data-phone-vitals="compact"],[data-phone-vitals="wide"]):not(.panel-open,.life-active) :is(#wave-hud,#quest-tracker) {
+    --hud-boss-row: 0px;
+    max-width: var(--pv-width);
+  }
+}
+
+/* On a turned phone the controls at the top right share a single row below
+   the minimap and Menu. Preserve both percentages and full-size tap areas. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #game-root[data-phone-vitals] #centre-hud #combat-resources {
+    --vit-ring: 32px;
+    --vit-arc: 4px;
+    --vit-icon: 16px;
+    --vit-pct: 14px;
+    top: calc(var(--hud-top) + 56px);
+    right: calc(var(--hud-right) + 162px);
+    flex-direction: row;
+    padding: 3px;
+    gap: 4px;
+    border-radius: 15px;
+  }
+  #game-root[data-phone-vitals] #centre-hud #combat-resources .orb {
+    width: 46px;
+    height: 52px;
+    grid-template: "ring" 34px "val" 16px / 100%;
+    gap: 2px;
+    justify-items: center;
+  }
+  #game-root[data-phone-vitals] #centre-hud #combat-resources :is(#prayer-orb,#spec-orb) .orb-cap {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  /* The full travel panel returns in exploration. During a battle use the
+     name of the area as its opener so the right thumb can aim below it. */
+  #game-root[data-phone-vitals]:is([data-hud-mode="combat"],.moves-open) #minimap-panel:not(.collapsed) {
+    --hud-map-size: clamp(68px, calc(100dvh - var(--sa-t) - var(--sa-b) - 280px), 88px);
+  }
+  #game-root[data-phone-vitals]:is([data-hud-mode="combat"],.moves-open) #minimap-panel.travel-open {
+    z-index: 36;
+  }
+  #game-root[data-phone-vitals]:is([data-hud-mode="combat"],.moves-open) #minimap-panel:not(.collapsed) #minimap-dock {
+    width: 154px;
+    padding: 0;
+    min-height: 46px;
+  }
+  #game-root[data-phone-vitals]:is([data-hud-mode="combat"],.moves-open) #minimap-panel:not(.collapsed) #minimap-dock #minimap-region {
+    padding: 3px 6px 0;
+    margin: 0;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    font: 900 14px/20px var(--font);
+    pointer-events: none;
+  }
+  #game-root[data-phone-vitals]:is([data-hud-mode="combat"],.moves-open) #minimap-panel:not(.collapsed,.he-tucked) #phone-travel {
+    display: block;
+    width: 100%;
+    height: 44px;
+    margin-top: -23px;
+    padding: 19px 0 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #a6f1d3;
+    font: 850 13px/1 var(--font);
+  }
+  #phone-travel::after { content: " ▾"; }
+  #phone-travel[aria-expanded="true"]::after { content: " ▴"; }
+  #game-root:is(.route-on,.world-event-on,.task-return-on,.tp-grave-on) #phone-travel::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ffce63;
+    margin-right: 5px;
+  }
+  #game-root[data-phone-vitals]:is([data-hud-mode="combat"],.moves-open) #minimap-panel:not(.collapsed,.he-tucked) #minimap-dock:not(.travel-open) > :is(.hud-map-actions,#active-route,#task-return,#world-event-hud) {
+    display: none;
+  }
+  #game-root[data-phone-vitals]:is([data-hud-mode="combat"],.moves-open) #minimap-panel:not(.collapsed) #minimap-dock.travel-open {
+    width: 172px;
+    padding: 0 4px 4px;
+    max-height: calc(100dvh - var(--hud-map-size) - var(--hud-top) - var(--sa-b) - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+}

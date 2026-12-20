@@ -10,6 +10,7 @@
 // Patterns are on/off milliseconds, as navigator.vibrate takes them.
 export const HAPTIC_PATTERNS = {
   tap: 7,                            // a deliberate touch on a game control
+  combo: [12, 28, 20],               // a manual finisher met its bonus condition
   treasure: [15, 40, 28],           // a rare drop
   press: 12,                          // a press-and-hold opened an item's card
   crit: 10,                           // a light tick: your crit
@@ -23,7 +24,7 @@ export const HAPTIC_PATTERNS = {
 // How much each one matters. A stronger buzz may cut in on a weaker one (a
 // signature move's thump straight after the "big hit" pulse it also caused);
 // one as strong or weaker waits its turn.
-export const HAPTIC_STRENGTH = { tap: 1, treasure: 3, press: 1, crit: 1, hurt: 2, kill: 3, levelup: 3, quest: 3, slam: 4 };
+export const HAPTIC_STRENGTH = { tap: 1, combo: 2, treasure: 3, press: 1, crit: 1, hurt: 2, kill: 3, levelup: 3, quest: 3, slam: 4 };
 
 export const HAPTIC_GAP_MS = 250;   // no more than one buzz in this long
 export const BIG_HIT_SHARE = 0.2;   // a hit this share of your max life is "big"
@@ -45,6 +46,7 @@ export function hapticFor(event, payload, game) {
     }
     case 'kill': return payload && (payload.boss || payload.champion) ? 'kill' : null;
     case 'levelup': return 'levelup';
+    case 'comboBoost': return 'combo';
     case 'chat': return payload && typeof payload.text === 'string' && /^Quest complete\b/.test(payload.text) ? 'quest' : null;
     // A telegraphed heavy blow, a boss's slam or its signature move landing on you.
     case 'sfx':
@@ -90,11 +92,11 @@ export class Haptics {
     if (this.nav && typeof document !== 'undefined') {
       document.getElementById('game-root')?.addEventListener('pointerdown', event => {
         if (event.pointerType !== 'touch' || event.button !== 0) return;
-        const button = event.target?.closest?.('#attack-btn, #interact-btn, #target-btn, .ability-btn, .tc-actions button, .tab-btn, #quickbar button');
+        const button = event.target?.closest?.('#attack-btn, #interact-btn, #target-btn, #step-btn, .ability-btn, .tc-actions button, .tab-btn, #quickbar button');
         if (button && !button.disabled && button.getAttribute('aria-disabled') !== 'true') this.play('tap');
       }, { capture: true, passive: true });
     }
-    for (const ev of ['hit', 'kill', 'levelup', 'chat', 'sfx']) {
+    for (const ev of ['hit', 'kill', 'levelup', 'chat', 'sfx', 'comboBoost']) {
       bus.on(ev, (p) => { if (!this.nav) return; const k = hapticFor(ev, p, this.game); if (k) this.play(k); });
     }
     return this;

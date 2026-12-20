@@ -97,7 +97,7 @@ export function fitHudPart(bounds, blocked, w, h, x, y) {
 }
 
 const fixed = '#hp-bar,#boss-bar,#wave-hud,#auto-pause,#joystick,#quickbar,#quick-slot,#panel-menu,' +
-  '#life-actions,#combat-resources .orb,#target-btn,#attack-btn,#interact-btn,#hud-abilities,#ability-buttons button';
+  '#life-actions,#combat-resources .orb,#target-btn,#step-btn,#attack-btn,#interact-btn,#hud-abilities,#ability-buttons button';
 const byId = id => document.getElementById(id);
 const part = key => byId(parts[key][1]);
 const travel = () => byId('minimap-dock');

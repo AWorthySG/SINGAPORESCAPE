@@ -50,10 +50,11 @@ export function bindAutoSkillToggle(ui, btn, ab) {
   const stop = () => { clearTimeout(timer); timer = null; };
   const announce = (on) => ui.game.msg(`Auto Battle ${on ? 'may use' : 'will leave you'} ${ab.name}${on ? '.' : ' to press yourself.'}`, 'system');
   btn.addEventListener('pointerdown', (e) => {
+    if (from) return;
     btn._autoHeld = false;
     if (e.pointerType === 'mouse') return;
     lastTouch = Date.now();
-    from = { x: e.clientX, y: e.clientY };
+    from = { id: e.pointerId, x: e.clientX, y: e.clientY };
     stop();
     timer = setTimeout(() => {
       timer = null;
@@ -63,10 +64,14 @@ export function bindAutoSkillToggle(ui, btn, ab) {
     }, HOLD_MS);
   });
   btn.addEventListener('pointermove', (e) => {
-    if (timer && from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 10) stop();
+    if (timer && from && from.id === e.pointerId && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 10) stop();
   });
-  btn.addEventListener('pointerup', stop);
-  btn.addEventListener('pointercancel', stop);
+  const endHold = e => {
+    if (from && from.id === e.pointerId) { stop(); from = null; }
+  };
+  btn.addEventListener('pointerup', endHold);
+  btn.addEventListener('pointercancel', endHold);
+  btn.addEventListener('lostpointercapture', endHold);
   btn.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     // A long-press on a phone also raises contextmenu: the timer handles it.
