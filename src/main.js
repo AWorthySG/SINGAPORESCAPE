@@ -27,6 +27,8 @@ import { createBackgroundCatchup } from './ui/backgroundCatchup.js';
 import { handsOn } from './game/playbalance.js';
 import { receiveTransfer, forwardToNewHome } from './game/transfer.js';
 import { initPwa, installAppNavigation } from './pwa.js';
+import { SharedIsland } from './game/sharedIsland.js';
+import { installIslandPanel } from './ui/islandPanel.js';
 import { mountInstallOffer } from './ui/installation.js';
 import { TitleScreen } from './ui/title.js';
 import { installCinematicUI } from './ui/cinematicui.js';
@@ -315,13 +317,22 @@ initAccountUi(document.getElementById('splash'));
 import('./ui/photomode.js').then((m) => m.initPhotoMode(game, canvas)).catch(() => {});
 
 // Input wiring.
+// Plain clicks always reach the local game's combat, travel and resources.
+function inspectVisitor(x, y) {
+  if (ui.modal || game.pvpScene || game.story?.scene || game.photoMode || game.sharedIsland?.state !== 'online') return false;
+  const id = renderer.islandPlayerAt(x, y);
+  if (!id) return false;
+  ui.openSharedIsland(id);
+  return true;
+}
 // Clicks and the action keys count as hands-on play, which refills Focus (playbalance.js).
 input.onLeftClick((x, y, event) => {
   if (title.active) return;
+  if (event?.shiftKey && inspectVisitor(x, y)) return;
   handsOn(game); game.onLeftClick(x, y, event?.type === 'touchstart');
 });
 input.onRightClick((x, y) => {
-  if (title.active) return;
+  if (title.active || inspectVisitor(x, y)) return;
   handsOn(game); game.onRightClick(x, y);
 });
 // A tap on the game around an open window closes it and still reaches the game
@@ -965,6 +976,12 @@ if (returningToPlay && title.active && game.jobClass && !game.pendingStyleChoice
 }
 splash && splash.addEventListener('click', (e) => { if (e.target === splash) hideSplash(); });
 
+game.sharedIsland = new SharedIsland(game, cloudSync, () => !title.active && !leavingSession &&
+  cloudSync.canPlay && !cloudSync.choice && !cloudSync._handingOff && !document.body.inert && !gameRoot.inert &&
+  !background.running && !game.backgroundProgress && !game.pvpScene && !game.arenaDuel && !game.story?.scene &&
+  game.player.alive && !!game.jobClass && !game.pendingClassChoice && !game.pendingStyleChoice &&
+  !game.world.zoneAt(game.player.x, game.player.y)?.instance);
+installIslandPanel(ui, game.sharedIsland);
 installAppNavigation(ui, title, cloudSync, sessionCurrent, hideSplash);
 
 // Expose for debugging in the console.

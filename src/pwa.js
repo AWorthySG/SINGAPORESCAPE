@@ -1,4 +1,5 @@
 import { duelFragment } from './arena/liveInvite.js';
+import { validChannel } from './arena/islandProtocol.js';
 
 // Installing the game as an app (a Progressive Web App): registers the service
 // worker (sw.js) and keeps the browser's install offer so Settings can show an
@@ -106,14 +107,13 @@ export async function promptInstall() {
 
 export function onInstallChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
-// A launch is a request to show a view. It never carries an
-// account, save, travel destination or command for the character to execute.
-const intents = new Set(['map', 'skills', 'away', 'arena']);
+// A launch can suggest a meeting point. Only the player can join or ride.
+const intents = new Set(['map', 'skills', 'away', 'arena', 'island']);
 let pending, navigate, invitation = '';
 
 function queueView(view, code = '') {
   if (!intents.has(view)) return;
-  invitation = view === 'arena' ? code : '';
+  invitation = view === 'arena' || view === 'island' ? code : '';
   pending = view;
   navigate?.();
 }
@@ -123,9 +123,11 @@ export function appLaunch(href, current) {
   const base = new URL('.', current);
   if (page.origin !== base.origin || page.username || page.password ||
       ![base.pathname, base.pathname + 'index.html'].includes(page.pathname)) return;
-  const code = duelFragment(page.hash);
+  const match = /^#island=(public|[A-Z0-9]{8})\.([a-z0-9_-]{1,48})$/.exec(page.hash);
+  const meetup = match && validChannel(match[1]) ? match[1] + '.' + match[2] : '';
+  const code = meetup || duelFragment(page.hash);
   const fromHash = !!code || page.hash === '#arena';
-  const view = fromHash ? 'arena' : page.searchParams.get('open');
+  const view = meetup ? 'island' : fromHash ? 'arena' : page.searchParams.get('open');
   if (!intents.has(view)) return;
   if (fromHash) page.hash = '';
   page.searchParams.delete('open');
@@ -199,6 +201,15 @@ export function installAppNavigation(ui, title, sync, sessionCurrent, hideSplash
     if (document.querySelector('.away-report[open]') && pending === 'away') pending = null;
     if (!pending || !ready() || game.pvpScene || ui.pvpScene || game.story?.scene || ui.cmdSearch?.isOpen() ||
         document.querySelector('dialog[open]')) return;
+    if (pending === 'island') {
+      if (ui.modal || game.arenaDuel || game.photoMode) return;
+      const code = invitation;
+      pending = null;
+      invitation = '';
+      if (!code) ui.openSharedIsland?.();
+      else if (!ui.offerIslandRally?.(...code.split('.'))) game.msg('That island meeting point is unavailable.', 'system');
+      return;
+    }
     if (pending === 'arena') {
       if (game.arenaDuel) return;
       if (ui.modal) {

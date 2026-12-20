@@ -2,6 +2,18 @@
 
 Open **Settings → Display** for desktop tools. Layout and display preferences stay on the device. Use **HUD layout** to arrange the play area, choose Combat, Life skills or Exploration, adjust transparency and scale, or reset the layout.
 
+## Meet other players
+
+Press **Shift+P**, click the friend icon by the minimap or choose **Settings → Display → Shared island**. Pick **Public** or **By code**, choose a nickname and click **Join island**. Sharing is off when you start the game. Closing the panel keeps you on the island. **Leave** ends sharing.
+
+For a private meetup, create an eight-character code, select a station such as Mayflower and use **Copy link**. Anyone with the link can use the code. Each friend signs in, chooses a nickname and joins separately. **Ride** spends the regular MRT fare. If you are fighting or training automatically, finish or pause first.
+
+Each island holds up to 48 players. Within 32 tiles, other players see your nickname, class, activity, position and reactions. Mint dots on the minimap mark nearby players. Right-click or Shift-click someone, or select their name in the panel. **Go to** walks to a safe spot near their last shared position. Press **Esc** to close the panel and **Esc** again to cancel a walk. **Mute** hides that visitor on your screen for this page session. They can still see you while you share.
+
+Hiding the game or entering the Arena pauses sharing. Visitors use their class's starter equipment to show what they are doing. Monsters, gathering nodes, damage, rewards and saves stay separate. To fight another player, use Live Arena.
+
+The optional [Windows and Mac launchers](../desktop/README.md) open the live game in a browser window.
+
 ## Windows and controls
 
 - Use the float button on a panel to keep it open beside another view. Drag the title, resize from the edge, dock to a side or minimise the window. **Arrange windows** brings it back. Floating windows need at least 900 × 500 pixels.

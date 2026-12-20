@@ -28,6 +28,7 @@ export const LIMITS = {
   arenaUser: [600, 3600],       // ghost ladder
   arenaRoom: [60, 60],          // live room moves and polling every 2.5–4 seconds
   arenaRoomCreate: [12, 300],   // invitation codes
+  islandJoin: [24, 60],         // one-use passes, independent of fighting and saves
   arenaChallenge: [90, 3600],   // duel tickets
 };
 
