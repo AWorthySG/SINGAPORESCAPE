@@ -10,3 +10,7 @@ node_modules/
 
 # Built site (node tools/build-site.mjs); published by CI, never committed
 _site/
+
+# Agent working folders (temporary worktrees and session notes), not part of the game
+.claude/
+.clawness/
