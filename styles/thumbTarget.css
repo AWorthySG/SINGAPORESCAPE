@@ -1,0 +1,59 @@
+/* The bearing pivots around the player. Its tip is separate from the lock
+   marker so that an empty direction still has visible feedback. */
+#game-root #target-btn.targeting {
+  background: #ffe397;
+  box-shadow: 0 0 0 3px #fff7cd, 0 0 0 5px #233545;
+}
+#game-root :is(.thumb-bearing, .thumb-reticle) {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 23;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+.thumb-bearing::before, .thumb-bearing::after {
+  content: "";
+  position: absolute;
+  left: 28px;
+  top: -10px;
+  width: 19px;
+  height: 20px;
+  background: #142e38;
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 25% 50%);
+}
+.thumb-bearing::after {
+  background: #ffdc75;
+  transform: scale(.67);
+}
+.thumb-reticle {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 3px solid #fce183;
+  box-shadow: 0 0 0 1.5px #192d3a, inset 0 0 0 1.5px #192d3a;
+}
+.thumb-reticle::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from -4deg, #fff9da 0 8deg, transparent 8deg 90deg);
+  mask-image: radial-gradient(circle closest-side, transparent 62%, black 66%);
+}
+.thumb-reticle::after {
+  content: attr(data-name);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 9px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  max-width: min(155px, 39vw);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  padding: 3px 9px;
+  border-radius: 16px;
+  background: #14333c;
+  border: 1.5px solid #ffdc75;
+  color: #fff8dd;
+  font: 900 13px/1.2 var(--font);
+}

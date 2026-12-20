@@ -21,6 +21,12 @@ export function stickSpeed(m) {
   return Math.min(1, 0.4 + t);
 }
 
+// Ease just the first 60 ms of a hard thumb push. Never delay a turn,
+// a slowdown or a stop. Keyboard and controller movement stay immediate.
+export function thumbSpeed(previous, requested, dt) {
+  return Math.min(requested, (previous ?? .4) + dt / 100);
+}
+
 // The player. Holds combat/action state; skills, inventory and equipment live
 // on the Game so the UI and save system can reach them directly.
 export class Player extends Character {
@@ -58,6 +64,8 @@ export class Player extends Character {
     this._lx = x; this._ly = y;   // the tile last set here; any other change is a teleport
     this.vehicleRide = null;     // class passive, restored from the job on load
     this.stick = null;            // the held joystick direction {x, y}, or null
+    this.quickStep = null;        // one short directed dodge, never persisted
+    this.stepReadyAt = 0;
     this.walkable = () => true;   // set by the Game: can stand on a tile from a given origin
   }
 
@@ -65,14 +73,15 @@ export class Player extends Character {
   speed() { return (this.vehicleRide?.speed ?? 1) / (TICK_MS * this.stepMul * (this.running ? this.runMul : 1)); }
 
   setPath(path, running = false) {
+    this.quickStep = null;
     this.path = path ? [...path] : [];
     this.running = running;
     this.moving = this.path.length > 0;
   }
 
   // Stopping is immediate: there's no step to finish.
-  stop() { this.path = []; this.moving = false; }
-  stopNow() { this.path = []; this.moving = false; this.tx = this.x; this.ty = this.y; }
+  stop() { this.quickStep = null; this.path = []; this.moving = false; }
+  stopNow() { this.stop(); this.tx = this.x; this.ty = this.y; }
   reverseStep() { this.path = []; }
   stepTile() { return { x: this.x, y: this.y }; }
 
@@ -152,13 +161,27 @@ export class Player extends Character {
   update(dt) {
     this._tickTimers(dt, false);
     // Placed somewhere new by the game (teleport, respawn, load): jump there.
-    if (this.x !== this._lx || this.y !== this._ly) { this.fx = this.x; this.fy = this.y; }
+    if (this.x !== this._lx || this.y !== this._ly) { this.quickStep = null; this.fx = this.x; this.fy = this.y; }
     const budget = this.speed() * dt;
     let moved = 0;
-    if (this.stick) {
+    if (this.quickStep) {
+      const step = this.quickStep;
+      const d = Math.min(step.remaining, dt * step.speed);
+      const x = this.fx + d * step.x, y = this.fy + d * step.y;
+      // A door could close or a new obstruction appear after release.
+      if (!this._clear(this.fx, this.fy, x, y)) this.quickStep = null;
+      else {
+        this._face(step.x, step.y);
+        this.fx = x; this.fy = y; moved = d;
+        step.remaining -= d;
+        if (step.remaining <= 1e-6) this.quickStep = null;
+      }
+    } else if (this.stick) {
       // Joystick: full speed past a moderate push, slower for a gentle one.
       const m = Math.hypot(this.stick.x, this.stick.y);
-      const k = budget * stickSpeed(m) / (m || 1);
+      let speed = stickSpeed(m);
+      if (this.stick.touch) speed = this.stick.speed = thumbSpeed(this.stick.speed, speed, dt);
+      const k = budget * speed / (m || 1);
       const dx = this.stick.x * k, dy = this.stick.y * k;
       this._face(dx, dy);
       // Very fast movement (Agility has no cap) is taken in small steps so it

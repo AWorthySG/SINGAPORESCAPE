@@ -249,6 +249,7 @@ export class CompactHud {
       btn.addEventListener('click', () => this.toggleMoves(root, !root.classList.contains('moves-open')));
       root.appendChild(btn);
       this._moves = btn;
+      this.ui.positionTouchPad?.();
     }
     this.toggleMoves(root, mode === 'explore' && !!document.activeElement?.closest?.('#ability-buttons'));
   }

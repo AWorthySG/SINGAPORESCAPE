@@ -1,0 +1,208 @@
+/* Combat artwork and hit boxes share one set of dimensions. The chosen
+   pad is installed by touchlayout.js, relative to the device safe area. */
+#step-btn { display: none; }
+
+@media (pointer: coarse) {
+  #game-root[data-hud-mode="combat"]:not(.pvp-scene, .life-active) #step-btn {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    z-index: 28;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    padding: 0;
+  }
+  #game-root.custom-touch-layout #step-btn { translate: 0 calc(-1 * var(--ctl-combat-lift, 0px)); }
+
+  /* When the fan is folded, the Abilities shortcut occupies Quickdraw's
+     spot. When open outside combat, Hide uses the free Dodge slot. */
+  #game-root:is([data-hud-mode="combat"], [data-hud-mode="explore"]) :is(#attack-btn, #target-btn),
+  #game-root:is([data-hud-mode="combat"], .moves-open) :is(#step-btn, #interact-btn, #quick-slot, #aim-cancel, #hud-abilities) {
+    width: var(--thumb-size);
+    height: var(--thumb-size);
+    left: auto;
+    right: calc(var(--pad-r) + var(--thumb-x));
+    bottom: calc(var(--pad-b) + var(--thumb-y));
+  }
+  #game-root.left-handed:is([data-hud-mode="combat"], [data-hud-mode="explore"]) :is(#attack-btn, #target-btn),
+  #game-root.left-handed:is([data-hud-mode="combat"], .moves-open) :is(#step-btn, #interact-btn, #quick-slot, #aim-cancel, #hud-abilities) {
+    left: calc(var(--hud-left) + var(--thumb-x));
+    right: auto;
+  }
+  #game-root[data-hud-mode="explore"]:not(.moves-open) #hud-abilities {
+    --moves-r: calc(var(--pad-r) + 78px);
+    width: 56px;
+    min-width: 0;
+    padding: 0;
+  }
+  #game-root[data-hud-mode="explore"].moves-open #hud-abilities {
+    --moves-r: calc(var(--pad-r) + var(--thumb-x));
+    bottom: calc(var(--pad-b) + var(--thumb-y));
+    min-width: 0;
+    height: var(--thumb-size);
+    padding-inline: 0;
+  }
+  #game-root #ability-bar #ability-buttons .ability-btn {
+    --sk: var(--thumb-size, 52px);
+    box-sizing: border-box;
+    top: auto;
+    bottom: var(--thumb-y);
+    left: auto;
+    right: var(--thumb-x);
+    width: var(--sk);
+    height: var(--sk);
+    min-height: 0;
+    min-width: 0;
+    border-radius: 50%;
+    border-width: 2px;
+    box-shadow: 0 2px 0 #163340cc, 0 3px 6px #11283242, inset 0 0 0 2px #fff8;
+  }
+  #game-root.left-handed #ability-bar #ability-buttons .ability-btn { left: var(--thumb-x); right: auto; }
+  #game-root #ability-buttons .ability-btn.ready:not(.armed, .queued, .aw-next, .mc-next) {
+    background: radial-gradient(circle at 45% 20%, #fffcf0 20%, #faeacf 80%);
+    border-color: #263d47;
+  }
+  #game-root #ability-buttons .ability-btn .ab-icon { inset: 3px; border-radius: inherit; }
+  #game-root #ability-buttons .ability-btn .ab-icon .hud-icon-plate { border-radius: 50%; }
+  #game-root #ability-buttons .ability-btn .ab-cost {
+    right: 50%;
+    translate: 50% 0;
+    border-radius: 12px;
+    padding: 1px 4px;
+    white-space: nowrap;
+    background: #193443e8;
+    color: #fff8e5;
+  }
+  #game-root #ability-buttons .ability-btn.ab-free .ab-cost { display: none; }
+  #game-root #ability-buttons .ability-btn .ab-auto {
+    inset: 4px auto auto 4px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px #234340;
+  }
+  #game-root #ability-buttons .ability-btn .ab-state { border-radius: 9px; }
+  #game-root #ability-buttons .ability-btn[data-ability-key="B"]:not(.locked, .disabled, .active, .queued) {
+    background: radial-gradient(circle at 50% 20%, #fff6ca, #ffce64);
+    box-shadow: 0 0 0 2px #f9bd52, 0 3px 0 1px #233749;
+  }
+  #game-root:is([data-hud-mode="combat"], .moves-open).aim-on #interact-btn { visibility: hidden; }
+  #game-root #attack-btn {
+    border: 2px solid #192f3e;
+    color: #47291f;
+    background: radial-gradient(ellipse at 43% 15%, #fff5c2, #ffd475 54%, #eca249);
+    box-shadow: inset 0 0 0 2px #ffecad, 0 3px 0 #673f27, 0 4px 7px #142e3752;
+  }
+  #game-root #attack-btn::before { inset: -2px; }
+  #game-root #attack-btn .atk-label {
+    font: 1000 13px/1 var(--font);
+    letter-spacing: 0;
+    text-shadow: 0 1px #fff3cb;
+  }
+  #game-root #attack-btn .atk-art { width: 52%; }
+  #game-root #attack-btn:is(.held, :active) { box-shadow: inset 0 1px 5px #9a5b18, 0 1px 0 #623221; }
+  #game-root :is(#step-btn, #target-btn) {
+    border: 2px solid #172f40;
+    border-radius: 50%;
+    color: #fffbe8;
+    background: radial-gradient(ellipse at 45% 20%, #387371, #193947);
+    box-shadow: inset 0 0 0 2px #a8dbcf, 0 2px 0 #172f40, 0 3px 5px #15294044;
+  }
+  #game-root #target-btn img { pointer-events: none; width: 63%; height: 63%; }
+  #game-root #step-btn img { width: 65%; height: auto; margin-bottom: 7px; pointer-events: none; }
+  #game-root #step-btn .step-label {
+    position: absolute;
+    bottom: -2px;
+    z-index: 1;
+    border-radius: 9px;
+    padding: 2px 5px;
+    color: #eafff7;
+    background: #14313e;
+    font: 1000 11.5px/1 var(--font);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  #game-root #step-btn.pressed { box-shadow: 0 0 0 3px #f5d27c; }
+  #game-root #step-btn.cancelled .step-label { background: #9c3236; }
+  #game-root #step-btn.cooling img { opacity: .44; }
+  #game-root #step-btn.cooling .step-label { bottom: 29%; font-size: 14px; }
+  #game-root #step-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  #game-root .step-preview:not([hidden]) {
+    position: fixed;
+    z-index: 8;
+    top: 0;
+    left: 0;
+    width: 42px;
+    height: 25px;
+    border-radius: 50%;
+    border: 3px solid #d0fff1;
+    background: #29cc9677;
+    box-shadow: inset 0 0 0 2px #175950, 0 0 0 2px #123845;
+    pointer-events: none;
+  }
+  #game-root .step-preview.unsafe {
+    border-color: #ffe2a3;
+    background: #dd4735a8;
+    box-shadow: inset 0 0 0 2px #8a2819, 0 0 0 2px #51261c;
+  }
+  #game-root .step-preview.unsafe::after {
+    content: "!";
+    position: absolute;
+    inset: 0;
+    text-align: center;
+    font: 1000 18px/1 var(--font);
+    color: white;
+    text-shadow: 0 1px 2px #6e2c16;
+  }
+  #game-root #joystick {
+    background: radial-gradient(circle, #1c35435c 0 50%, #14333d93 52%);
+    border: 2px solid #effdeca6;
+    box-shadow: inset 0 0 0 2px #1a39414d, 0 2px 5px #112e363d;
+  }
+  #game-root #joystick::before { border: 1px dashed #fff8e6b3; }
+  #game-root #joystick #joystick-knob {
+    border: 2px solid #244356;
+    background: radial-gradient(circle at 43% 20%, #fffdf3, #d0eadd 42%, #84c8b5);
+    box-shadow: inset 0 0 0 2px #fff9, 0 3px 5px #1c373b66;
+  }
+  #game-root #joystick.active { border-color: #fff3cf; }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  /* Keep the log reachable while a combo is open, leaving the middle of
+     the screen free. Respect the player's custom positions and pinned log. */
+  #game-root[data-hud-mode="combat"]:not([data-he]) #chatbox.collapsed {
+    width: 44px;
+    min-width: 44px;
+    left: calc(var(--hud-left) + var(--hud-stick) + 12px);
+    right: auto;
+    bottom: var(--pad-b);
+  }
+  #game-root.left-handed[data-hud-mode="combat"]:not([data-he]) #chatbox.collapsed {
+    left: auto;
+    right: calc(var(--hud-right) + var(--hud-stick) + 12px);
+  }
+  #game-root[data-hud-mode="combat"]:not([data-he]) #chatbox.collapsed #chat-head {
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  #game-root[data-hud-mode="combat"]:not([data-he]) #chatbox.collapsed :is(.chat-title-text, #chat-peek, #chat-unread) { display: none; }
+  #game-root[data-hud-mode="combat"]:not([data-he]) #chatbox.collapsed #chat-collapse {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+  #game-root[data-hud-mode="combat"] #manual-combo {
+    left: calc(var(--hud-left) + var(--hud-stick) + 66px);
+    width: min(430px, calc(100dvw - var(--hud-left) - var(--hud-right) - var(--hud-stick) - 332px));
+  }
+  #game-root.left-handed[data-hud-mode="combat"] #manual-combo { left: calc(var(--hud-left) + 266px); }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 540px) {
+  #game-root[data-hud-mode="combat"] #manual-combo { display: none; }
+}

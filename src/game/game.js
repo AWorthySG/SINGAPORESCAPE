@@ -1,6 +1,7 @@
 import { awardFieldFind } from './fieldwork.js';
 import { abilityTiming, skillHaste, skillCost, MAX_SP, SP_REGEN } from './skillTiming.js';
 import { steeringRam } from './vehicleRide.js';
+import { stepBlocked } from './quickStep.js';
 import { advanceAwakening, awakeningCue, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
 import { autoComboPlan } from './autoCombo.js';
 import { advanceManualCombo, elapseManualCombo, manualComboPending, resetManualCombo } from './manualCombos.js';
@@ -1550,6 +1551,7 @@ export class Game extends GameFields {
 
   // ---------------- Frame update (called from RAF) ----------------
   update(dt, replayBatch = null) {
+    if (this.player.quickStep && stepBlocked(this)) this.player.quickStep = null;
     if (this.pvpScene) return;   // the world waits while a PvP match is on (pvpScene.js)
     // Ticks and on-kill retargeting share the same search budget for this frame.
     this._autoRouteBudget = AUTO_ROUTE_PROBES_PER_FRAME;
@@ -8396,6 +8398,7 @@ export class Game extends GameFields {
   classTacticalStep(target, score) { return tacticalStep(this, target, score); }
 
   _classStepActive() {
+    if (this.player.quickStep || this.player.action?.stepHoldUntil > this.playMs) return true;
     return this.autoBattle && this.player.isMoving && this._classStepPath === this.player.path;
   }
 
@@ -8767,7 +8770,8 @@ export class Game extends GameFields {
   }
 
   /** Joystick / WASD: the held direction as an analogue vector (screen axes). */
-  setMoveInput(x, y) {
+  setMoveInput(x, y, touch = false) {
+    this._touchSteering = touch;
     const oldX = this.moveInput.x, oldY = this.moveInput.y;
     this.moveInput.x = x || 0;
     this.moveInput.y = y || 0;
@@ -8781,16 +8785,16 @@ export class Game extends GameFields {
       && held) this._stopAutoBattleForMove(true);
   }
 
-  _stopAutoBattleForMove(steering = false) {
+  _stopAutoBattleForMove(steering = false, keepAttack = false) {
     if (!this.autoBattle) return;
     const p = this.player;
     if (steering || p.action?.type === 'attack') p.stopNow();
-    if (p.action?.type === 'attack') p.clearAction();
+    if (!keepAttack && p.action?.type === 'attack') p.clearAction();
     if (this.bossTrack) this.bossTrack.auto = false;
-    if (this.queuedAbility?.targeted || this._queuedAbilityArm?.targeted) this.cancelQueuedAbility();
+    if (!keepAttack && (this.queuedAbility?.targeted || this._queuedAbilityArm?.targeted)) this.cancelQueuedAbility();
     this._autoFight = this._autoBossTrip = this._autoResume = this._fleeing = null;
     this._autoBattleStoppedByMove = true;
-    this._retreatingFromAutoBattle = true;
+    this._retreatingFromAutoBattle = !keepAttack;
     this.toggleAutoBattle(false);
   }
 
@@ -8834,6 +8838,8 @@ export class Game extends GameFields {
     p.stick ??= { x: 0, y: 0 };
     p.stick.x = v.x;
     p.stick.y = v.y;
+    if (this._touchSteering) p.stick.touch = true;
+    else if (p.stick.touch) p.stick = { x: v.x, y: v.y };
   }
 
   /** Drops a close-range (range 3 or less) attack target that is well out of

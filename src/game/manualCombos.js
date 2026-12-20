@@ -160,6 +160,7 @@ export function advanceManualCombo(game, ab, foe) {
       game.manualCombo = { cls, stage: 'finish', at: game.playMs, ms: rows.length ? MANUAL_COMBO_MS : 2400,
         rows, skill: ab, label: finish.name, boosted, reward: effect.text };
       if (!game.skipPresentation) {
+        if (boosted) game.bus.emit('comboBoost');
         game.addHitsplat(game.player, 0, { text: (boosted ? '★ ' : '') + finish.name, tint: boosted ? '#ffd24a' : '#77edcd' });
         game.msg(finish.name + ' · ' + effect.text, 'combat');
       }
@@ -185,9 +186,12 @@ export function manualComboCue(game) {
   if (!s || s.cls !== game.jobClass || game.arenaDuel || !game.player.alive || game.backgroundProgress) return null;
   const foe = game._classAbilityTarget();
   const options = s.rows
-    ? s.rows.map(r => ({ skill: r.link, name: '', reward: r.reward, condition: '', boosted: false, bonus: '' }))
+    ? s.rows.map(r => ({ skill: r.link, name: '', reward: r.reward, effect: r.effect, condition: '', boosted: false, bonus: '' }))
     : s.row.finishes.filter(f => game.abilityUnlocked(f.skill))
-      .map(f => ({ skill: f.skill, name: f.name, reward: f.reward, condition: f.condition,
-        boosted: !!f.check(game, s, foe), bonus: f.bonus }));
+      .map(f => {
+        const boosted = !!f.check(game, s, foe);
+        return { skill: f.skill, name: f.name, reward: f.reward, condition: f.condition,
+          boosted, bonus: f.bonus, effect: boosted ? f.enhanced : f.normal };
+      });
   return { stage: s.stage, ms: s.ms, options, skill: s.skill, label: s.label, reward: s.reward || '', boosted: !!s.boosted };
 }

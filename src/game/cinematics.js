@@ -1,5 +1,6 @@
 import { TILE } from '../config.js';
 import { smoothDamp } from '../engine/camera.js';
+import { PhoneFraming } from './phoneFraming.js';
 import { regionTagline } from '../data/regiontaglines.js';
 import { BOSS_TYPES } from '../data/bossTypes.js';
 
@@ -116,6 +117,7 @@ export class Cinematics {
     this._leadSt = { x: { v: 0 }, y: { v: 0 } };
     this._last = null;            // the player's previous render centre (for velocity)
     this.focus = { x: 0, y: 0 };  // the point the camera follows this frame (reused)
+    this.phoneFrame = this.engagedBoss = null;
     this.held = false;            // true behind the title screen: cards wait (main.js)
   }
 
@@ -173,10 +175,12 @@ export class Cinematics {
   tick(game) {
     const p = game.player;
     let fighting = !!(p.alive && p.target && p.target.alive);
+    this.engagedBoss = null;
     for (const n of game.nearbyNpcs()) {
       if (!n.alive) continue;
       const on = n.target === p || p.target === n || n.combatLatch > 0;
       if (n.target === p) fighting = true;
+      if (!this.engagedBoss && n.target === p && (n.def.boss || n.worldBoss)) this.engagedBoss = n;
       if (on && n.def.boss && p.alive && Math.abs(n.x - p.x) <= 16 && Math.abs(n.y - p.y) <= 16) this.bossEngaged(n, calmOf(game));
     }
     this.inFight = fighting;
@@ -202,7 +206,7 @@ export class Cinematics {
     if (this._last && dt > 0) {
       const dx = c.x - this._last.x, dy = c.y - this._last.y;
       if (Math.abs(dx) < TILE * 2 && Math.abs(dy) < TILE * 2) { vx = dx / dt; vy = dy / dt; }
-      else { this.lead.x = this.lead.y = 0; this._leadSt.x.v = this._leadSt.y.v = 0; }
+      else { this.lead.x = this.lead.y = 0; this._leadSt.x.v = this._leadSt.y.v = 0; this.phoneFrame = null; }
     }
     this._last = this._last || { x: 0, y: 0 };
     this._last.x = c.x; this._last.y = c.y;
@@ -238,10 +242,19 @@ export class Cinematics {
         if (!calm) zoom = Math.max(zoom, 1 + (INTRO_ZOOM - 1) * pan);
       }
     }
-    this.zoomK = smoothDamp(this.zoomK, zoom, this._zoomSt, zoom > this.zoomK ? 450 : 900, dt);
+    this.focus.x = fx; this.focus.y = fy;
+    const cam = game.camera;
+    if (game.deviceProfile?.detected === 'phone' && game.phoneCombatCamera !== false && !calm && game.player.alive
+      && !this.held && !game.story?.scene && !game.photoMode && !game.arenaDuel && !game.pvpScene
+      && cam.screenW && cam.screenH && !cam.panX && !cam.panY && cam.userZoom === 1) {
+      this.phoneFrame ||= new PhoneFraming();
+      zoom = this.phoneFrame.update(game, this, c, zoom, dt);
+    } else this.phoneFrame = null;
+    // Show a warning early, then make the return to the closer view gradual.
+    const zoomMs = this.phoneFrame ? (zoom < this.zoomK ? 240 : 550) : (zoom > this.zoomK ? 450 : 900);
+    this.zoomK = smoothDamp(this.zoomK, zoom, this._zoomSt, zoomMs, dt);
     if (Math.abs(this.zoomK - zoom) < 0.0005 && Math.abs(this._zoomSt.v) < 1e-6) this.zoomK = zoom;
     game.camera.setZoomMul(this.zoomK);
-    this.focus.x = fx; this.focus.y = fy;
     return this.focus;
   }
 }

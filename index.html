@@ -161,6 +161,10 @@
   <link rel="stylesheet" href="styles/reading-windows.css" />
   <link rel="stylesheet" href="styles/combat-timing.css" />
   <link rel="stylesheet" href="styles/manual-combos.css" />
+  <link rel="stylesheet" href="styles/phoneVitals.css" />
+  <link rel="stylesheet" href="styles/thumbPad.css" />
+  <link rel="stylesheet" href="styles/thumbTarget.css" />
+  <link rel="stylesheet" href="styles/thumbCombo.css" />
   <link rel="stylesheet" href="styles/arena.css" />
   <link rel="stylesheet" href="styles/duel-board.css" />
   <link rel="stylesheet" href="styles/live-lobby.css" />
@@ -243,6 +247,7 @@
     'src/game/fieldwork.js',
     'src/game/skillTiming.js',
     'src/game/vehicleRide.js',
+    'src/game/quickStep.js',
     'src/game/awakenings.js',
     'src/game/autoCombo.js',
     'src/game/manualCombos.js',
@@ -430,8 +435,10 @@
     'src/game/christmas.js',
     'src/ui/awakeningui.js',
     'src/ui/manualComboUI.js',
+    'src/ui/thumbCombo.js',
     'src/data/awakenings.js',
     'src/ui/combatCues.js',
+    'src/ui/thumbTarget.js',
     'src/game/parade.js',
     'src/ui/bossfinderui.js',
     'src/ui/destinationui.js',
@@ -484,6 +491,9 @@
     'src/ui/fieldui.js',
     'src/ui/hudEditor.js',
     'src/ui/touchlayout.js',
+    'src/ui/phoneVitals.js',
+    'src/ui/quickStep.js',
+    'src/ui/thumbPad.js',
     'src/ui/mobileplay.js',
     'src/ui/phoneDock.js',
     'src/ui/enchantui.js',
@@ -694,6 +704,7 @@
     'src/data/sets.js',
     'src/data/crafting.js',
     'src/game/creaturelife.js',
+    'src/game/phoneFraming.js',
     'src/data/regiontaglines.js',
     'src/data/bossTypes.js',
     'src/render/shopfronts.js',
@@ -1124,7 +1135,11 @@
     </button>
 
     <!-- Next target (touch screens): switch to the next closest enemy (Tab on a keyboard) -->
-    <button id="target-btn" title="Next target (Tab): switch to the next closest enemy" aria-label="Next target"><img class="ui-ic gl-art" src="assets/icons/ui-target.webp" width="28" height="28" alt="" draggable="false" onerror="this.remove()" /><span class="gl" aria-hidden="true">&#8635;</span></button>
+    <button id="target-btn" type="button" title="Next target (Tab) · Drag to choose an enemy, slide back to cancel" aria-label="Next target. Drag to choose an enemy."><img class="ui-ic gl-art" src="assets/icons/ui-target.webp" width="28" height="28" alt="" draggable="false" onerror="this.remove()" /><span class="gl" aria-hidden="true">&#8635;</span></button>
+    <button id="step-btn" type="button" title="Dodge · Tap to step or drag to choose direction" aria-label="Dodge">
+      <img src="assets/icons/skill-agility.webp" alt="" draggable="false" width="30" height="30" />
+      <span class="step-label">Dodge</span>
+    </button>
 
     <!-- Shown while aiming a skill: let go here to cancel it -->
     <div id="aim-cancel" class="hidden" aria-hidden="true"><img src="assets/icons/ui-cancel.webp" alt="" /></div>

@@ -177,6 +177,7 @@ export class QuickSlot {
     b.setAttribute('aria-keyshortcuts', 'F');
     b.addEventListener('click', () => { quickUse(this.game); this.render(); });
     dock.before(b);
+    this.game.ui?.positionTouchPad?.();
     this.el = b;
     return b;
   }

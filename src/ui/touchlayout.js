@@ -1,4 +1,5 @@
 import { requestGameFrame } from '../core/loop-controller.js';
+import { thumbPad, positionThumbPad } from './thumbPad.js';
 
 const KEY = 'ss_touch_layout_v1';
 const MODES = ['portrait', 'landscape'];
@@ -14,6 +15,7 @@ const preferences = (layout) => ({
   tapToMove: layout?.tapToMove === true,
   ...(layout?.lockBoss === true ? { lockBoss: true } : {}),
   ...(layout?.fixedStick === true ? { fixedStick: true } : {}),
+  ...(layout?.followCombat === false ? { followCombat: false } : {}),
   combatLift: clamp(layout?.combatLift, 0, 112, 0),
   sensitivity: clamp(layout?.sensitivity, 65, 160, 100),
   deadZone: clamp(layout?.deadZone, 4, 30, 12),
@@ -43,13 +45,14 @@ export function touchFrame(mode, width, height, safe = {}) {
   const dock = portrait ? (safe.dock || 111) + (safe.bottom || 0) : 0;
   const bottom = height - (portrait ? dock + 10 : 12 + (safe.bottom || 0));
   const stick = short ? 92 : clamp(width / 4, 92, 114);
+  const pad = thumbPad(mode, height - (safe.top || 0) - (safe.bottom || 0));
   const map = short ? clamp(width * .17, 74, 94) : clamp(width * .23, 98, 144);
   const twoColumns = portrait && width <= 363;
   const autoWidth = short ? 275 : twoColumns ? 99 : width < 390 ? 140 : width < 410 ? 171 : 182;
   const autoHeight = short ? 52 : twoColumns ? 130 : width < 390 ? 91 : 82;
   const zones = [
     { name: 'Map', left: right - 154, right, top, bottom: top + map + 72 },
-    { name: 'Combat', left: right - (short ? 248 : 197), right, top: bottom - 239, bottom },
+    { name: 'Combat', left: right - pad.width, right, top: bottom - pad.height, bottom },
     { name: 'Auto', left, right: left + autoWidth, top: bottom - stick - 8 - autoHeight, bottom: bottom - stick - 8 },
   ];
   if (safe.leftHanded) {
@@ -60,6 +63,7 @@ export function touchFrame(mode, width, height, safe = {}) {
       box.right = right - offset;
     }
   }
+  if (!portrait && right - left >= 490) zones.push({ name: 'Vitals', left, right: right - 214, top, bottom: top + 76 });
   if (dock) zones.push({ name: 'HP and menu', left: 0, right: width, top: height - dock, bottom: height });
   const centre = (x, y, size) => ({ x: 100 * x / width, y: 100 * y / height, size });
   const defaults = {
@@ -67,9 +71,9 @@ export function touchFrame(mode, width, height, safe = {}) {
     quick: centre(right - 22 - (portrait ? 0 : short ? map + 66 : 58), top + 22 + (short ? 0 : map + 80), 44),
   };
   // In a short landscape viewport the travel buttons sit beside the map.
-  const clearance = top + map + (short ? 16 : 88);
-  const maxLift = Math.max(0, Math.min(112, bottom - 239 - clearance));
-  return { width, height, left, right, top, bottom, zones, defaults, maxLift, leftHanded: !!safe.leftHanded };
+  const clearance = top + (short ? (pad.height === 172 ? 130 : 148) : map + 88);
+  const maxLift = Math.max(0, Math.min(112, bottom - pad.height - clearance));
+  return { width, height, left, right, top, bottom, zones, defaults, maxLift, pad, leftHanded: !!safe.leftHanded };
 }
 
 // Move the whole fan, including the food slot and cancel target. Keep its
@@ -78,7 +82,7 @@ function placeCombat(frame, requested) {
   const combat = frame.zones.find(box => box.name === 'Combat');
   const lift = clamp(requested, 0, frame.maxLift, 0);
   combat.bottom = frame.bottom - lift;
-  combat.top = combat.bottom - 239;
+  combat.top = combat.bottom - frame.pad.height;
   return lift;
 }
 
@@ -145,16 +149,23 @@ export function installTouchLayout(ui) {
   };
   // A HUD preset may mirror the controls without replacing the player's
   // joystick sensitivity or saved thumb positions in either orientation.
-  let handOverride;
+  let handOverride, slots;
+  ui.positionTouchPad = () => { if (slots) positionThumbPad(slots); };
   const apply = () => {
     const mode = modeNow();
     ui.game.touchControls = preferences(layouts[mode]);
+    ui.game.phoneCombatCamera = ui.game.touchControls.followCombat !== false;
     const mirrored = typeof handOverride === 'boolean' && ui.game.touchControls.leftHanded !== handOverride;
     if (mirrored) ui.game.touchControls.leftHanded = handOverride;
     root.classList.toggle('left-handed', ui.game.touchControls.leftHanded);
     root.classList.toggle('custom-touch-layout', !!layouts[mode] || mirrored);
-    if (!layouts[mode] && !mirrored) return;
+    if (!ui._touchLayout?.matches) return;
     const frame = frameFor(mode, ui.game.touchControls.leftHanded);
+    if (slots !== frame.pad.slots) {
+      slots = frame.pad.slots;
+      ui.positionTouchPad();
+    }
+    if (!layouts[mode] && !mirrored) return;
     const lift = placeCombat(frame, ui.game.touchControls.combatLift);
     root.style.setProperty('--ctl-combat-lift', lift + 'px');
     const source = layouts[mode] || frame.defaults;
@@ -185,6 +196,7 @@ export function installTouchLayout(ui) {
     requestGameFrame(() => { queued = false; apply(); });
   };
   media.addEventListener('change', refit);
+  ui._touchLayout?.addEventListener?.('change', refit);
   window.addEventListener('resize', refit);
   apply();
 
@@ -204,7 +216,10 @@ export function installTouchLayout(ui) {
           <label class="layout-move"><input type="checkbox" ${options.tapToMove ? 'checked' : ''}> Tap empty ground to walk</label>
           <label class="layout-move"><input type="checkbox" class="layout-floating" ${options.fixedStick ? '' : 'checked'}> Centre the joystick under my thumb</label>
           <label class="layout-move"><input type="checkbox" class="layout-boss" ${options.lockBoss ? 'checked' : ''}> Lock selected bosses while moving and attacking</label>
-          <p>Hold to inspect a target. Drag between targets and lift to choose. Tap empty ground or choose another target to release the lock.</p>
+          <label class="layout-move"><input type="checkbox" class="layout-camera" ${options.followCombat === false ? '' : 'checked'}> Follow combat targets and widen the view for bosses</label>
+          <p>Tap Target to cycle enemies or drag towards one and release to choose. Tap Dodge to step with the stick or away from a foe. Drag Dodge to preview a landing. A red ring warns of danger. Slide back to cancel either drag.</p>
+          <p>Dodge moves up to two tiles and takes 3.5 seconds to recharge. You can still take damage. Dodging turns Auto Battle off. Gold skill rings count down your combo window. Mint means the bonus condition is met.</p>
+          <p>Lit skill rings show the next combo choices. The ring counts down and the label shows the reward. Select a skill yourself to continue the combo.</p>
           <p>Drag Move or Quick Actions anywhere there is space. Slide Combat up or down to bring the buttons within reach.</p>
           <div class="layout-preview ${mode}" aria-hidden="true"></div>
           <div class="field-list layout-fields">
@@ -236,6 +251,7 @@ export function installTouchLayout(ui) {
         panel.querySelector('.layout-move input').onchange = e => { options.tapToMove = e.target.checked; };
         panel.querySelector('.layout-floating').onchange = e => { options.fixedStick = !e.target.checked; };
         panel.querySelector('.layout-boss').onchange = e => { options.lockBoss = e.target.checked; };
+        panel.querySelector('.layout-camera').onchange = e => { options.followCombat = e.target.checked; };
         panel.querySelectorAll('.layout-hands button').forEach((button, index) => {
           const leftHanded = index === 1;
           button.setAttribute('aria-pressed', String(options.leftHanded === leftHanded));
