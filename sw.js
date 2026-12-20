@@ -20,7 +20,7 @@ const PACK_INDEX = 'awa-content-pack-index';
 const PACK_BODY_PREFIX = 'awa-content-pack-body-';
 const PACK_RECORD_PATH = '.a-worthy-content-pack-installed.json';
 const PACK_READY_PATH = '.a-worthy-content-pack-ready.json';
-const CORE = ['./', 'index.html', 'styles/main.css', 'styles/title.css', 'styles/story.css', 'styles/heritage.css',
+const CORE = ['index.html', 'styles/main.css', 'styles/title.css', 'styles/story.css', 'styles/heritage.css',
   'src/main.js', 'manifest.webmanifest', 'assets/logo.svg', 'assets/logo-mark.svg', 'assets/fonts/nunito-latin-wght-normal.woff2',
   'assets/title/transit-road-evening.webp', 'assets/title/kampong-guide.webp', 'assets/app/icon-192.png', 'assets/education-gold-nib.webp',
   'assets/maps/singapore-atlas.webp', 'assets/maps/singapore-atlas-relief.webp'];
@@ -36,7 +36,9 @@ async function trimBundles() {
   const key = new URL('.awa-bundles', scope).href;
   const old = await cache.match(key);
   const record = old ? await old.json() : {};
-  const previous = record.current?.[0] === RELEASE_FILES[0] ? record.previous : record.current;
+  // A CSS-only release can share its JS entry point with the preceding one.
+  const same = record.current?.length === RELEASE_FILES.length && RELEASE_FILES.every((path, i) => record.current[i] === path);
+  const previous = same ? record.previous : record.current;
   await cache.put(key, Response.json({ current: RELEASE_FILES, previous }));
   // The first deployment does not know which lazy modules older pages use.
   if (!Array.isArray(previous)) return;
@@ -48,27 +50,55 @@ async function trimBundles() {
   }
 }
 
+function limitedConnection() {
+  const link = self.navigator?.connection;
+  return link?.saveData || link?.effectiveType === 'slow-2g' || link?.effectiveType === '2g';
+}
+
+async function warmMedia(cache) {
+  if (limitedConnection()) return;
+  const files = CORE.filter(path => path.startsWith('assets/'));
+  const pack = PACK_ENABLED && await currentPackCache();
+  // Two low-priority slots leave room for the visible scene. A pack can be
+  // evicted file by file, so a record alone doesn't prove an image exists.
+  async function warm() {
+    while (files.length && !limitedConnection()) {
+      const path = files.shift();
+      try {
+        if (await cache.match(path)) continue;
+        if (pack && (!pack.files || pack.files.has(path)) && await caches.match(path, { cacheName: pack.cacheName })) continue;
+        if (await caches.match(path, { cacheName: ISLAND_ART_CACHE })) continue;
+        await cache.add(new Request(path, { priority: 'low' }));
+      } catch { /* Optional artwork streams on demand. */ }
+    }
+  }
+  await Promise.all([warm(), warm()]);
+}
+
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    const files = CORE.filter(path => !path.startsWith('assets/'));
-    // Page and executable shell are atomic. A missed artwork request must
-    // not discard the update, and a missing script must not replace it.
-    await cache.addAll(files.map(path => path === './' || path === 'index.html' ? new Request(path, { cache: 'reload' }) : path));
+    // Network-first boot may already have cached most of this release.
+    // Reuse only exact hashed files. Keep HTML, the manifest and all missing
+    // code in one atomic transaction so a broken update keeps the old login.
+    const files = await Promise.all(CORE.filter(path => !path.startsWith('assets/')).map(async path => {
+      if (HASHED.test(path)) return await cache.match(path) ? null : path;
+      return new Request(path, { cache: 'reload' });
+    }));
+    await cache.addAll(files.filter(Boolean));
     await self.skipWaiting();
-    if (!self.navigator?.connection?.saveData) {
-      await Promise.allSettled(CORE.filter(path => path.startsWith('assets/')).map(async path => {
-        if (!await cache.match(path)) await cache.add(new Request(path, { priority: 'low' }));
-      }));
-    }
+    await warmMedia(cache).catch(() => {});
   })());
 });
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
+    // Let the browser request the next launch page while waking this worker.
+    try { await self.registration.navigationPreload?.enable(); } catch { /* Optional. */ }
     const keys = await caches.keys();
     await Promise.all(keys.filter(k => k.startsWith('awa-') && k !== CACHE && k !== ART_CACHE &&
       k !== ISLAND_ART_CACHE && k !== PACK_INDEX && !k.startsWith(PACK_BODY_PREFIX)).map(k => caches.delete(k)));
+    packCache = undefined; // The old worker may have received a pack change during installation.
     await self.clients.claim();
     await trimBundles().catch(() => {});
   })());
@@ -80,13 +110,15 @@ let packCache;
 // Refresh each URL at most once per short visit, without competing with a
 // foreground miss. Cache misses and explicit reloads always bypass the timer.
 const refreshedArt = new Map();
-function recentlyRefreshed(req) {
-  if (req.cache === 'reload' || req.cache === 'no-cache' || req.cache === 'no-store') return false;
-  const now = Date.now();
-  if (now - (refreshedArt.get(req.url) ?? 0) < 120_000) return true;
+function rememberArt(req) {
   refreshedArt.delete(req.url);
   if (refreshedArt.size >= 512) refreshedArt.delete(refreshedArt.keys().next().value);
-  refreshedArt.set(req.url, now);
+  refreshedArt.set(req.url, Date.now());
+}
+function recentlyRefreshed(req) {
+  if (req.cache === 'reload' || req.cache === 'no-cache' || req.cache === 'no-store') return false;
+  if (Date.now() - (refreshedArt.get(req.url) ?? 0) < 120_000) return true;
+  rememberArt(req);
   return false;
 }
 function currentPackCache() {
@@ -122,6 +154,33 @@ self.addEventListener('message', (e) => {
   e.waitUntil(currentPackCache());
 });
 
+// Hold just the pending cache write, never an extra copy of a large body.
+// A simultaneous request from another tab, worker or HUD sprite can reuse
+// the stored response. An aborted first request cannot cancel the second.
+const pendingFiles = new Map();
+function storeResponse(req, res, name) {
+  if (res?.status !== 200 || res.type !== 'basic' || res.redirected ||
+      /\b(?:no-store|private)\b/i.test(res.headers?.get('Cache-Control') || '')) return;
+  const copy = res.clone();
+  return caches.open(name).then(cache => cache.put(req, copy)).catch(() => {});
+}
+async function downloadFile(e, name, options) {
+  const req = e.request;
+  const pending = pendingFiles.get(req.url);
+  if (pending) {
+    await pending;
+    const hit = await caches.match(req, { cacheName: name }).catch(() => null);
+    if (hit) return hit;
+  }
+  const network = fetch(req, options);
+  const done = network.then(res => storeResponse(req, res, name), () => {}).finally(() => {
+    if (pendingFiles.get(req.url) === done) pendingFiles.delete(req.url);
+  });
+  pendingFiles.set(req.url, done);
+  e.waitUntil(done);
+  return network;
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -130,20 +189,14 @@ self.addEventListener('fetch', (e) => {
   const scopePath = new URL(self.registration.scope).pathname;
   if (!url.pathname.startsWith(scopePath)) return;
   const path = url.pathname.slice(scopePath.length);
-  if (path === 'api' || path.startsWith('api/') || req.headers?.has('Authorization')) return;
+  if (path === 'api' || path.startsWith('api/') || req.headers?.has('Authorization') ||
+      req.headers?.has('Range') || req.cache === 'no-store') return;
   if (path === 'content-pack.json' || path === 'content-pack-files.json') return;
-  // Pack installation fetches this deploy's actual files without reading or warming ordinary caches.
-  if (path.startsWith('assets/') && /^\?__awa_content_pack=[a-f0-9]{64}$/.test(url.search)) return;
-  const put = (res, name = CACHE) => {
-    if (res?.status === 200 && res.type === 'basic') {
-      const copy = res.clone();
-      const store = caches.open(name).then((c) => c.put(req, copy)).catch(() => {});
-      e.waitUntil(store);
-    }
-    return res;
-  };
+  // Public artwork revision tags are the only file queries worth keeping.
+  // Pack downloads and any other private variants go straight to network.
+  if (url.search && (HASHED.test(path) || (path.startsWith('assets/') && !/^\?v=[\w.-]+$/.test(url.search)))) return;
   if (HASHED.test(path)) {
-    e.respondWith(caches.match(req, { cacheName: CACHE }).catch(() => null).then(hit => hit || fetch(req).then(put)));
+    e.respondWith(caches.match(req, { cacheName: CACHE }).catch(() => null).then(hit => hit || downloadFile(e, CACHE)));
     return;
   }
   if (path.startsWith('assets/')) {
@@ -156,7 +209,7 @@ self.addEventListener('fetch', (e) => {
     const artRevision = url.searchParams.has('v')
       && /^assets\/(?:icons\/(?:item|ability)-[\w-]+\.webp|world\/.+\.webp|creatures\/(?:(?:species|bosses|boss-portraits)\/.+\.webp|hero\/(?:(?:rig|mascot)\/)?[\w-]+\.webp|(?:crab|fowl|serpent|spider)\.png))$/.test(path);
     e.respondWith((async () => {
-      if (PACK_ENABLED && (!url.search || /^\?v=[\w.-]+$/.test(url.search)) && !req.headers?.has('Range')) {
+      if (PACK_ENABLED) {
         const pack = await currentPackCache();
         if (pack && (!pack.files || pack.files.has(path))) {
           // Art revision queries point to this deploy's same static file.
@@ -169,13 +222,14 @@ self.addEventListener('fetch', (e) => {
         hit = await caches.match(req, { cacheName: CACHE }).catch(() => null);
       }
       // Do not flood the radio with low-priority revalidations in town.
-      if (hit && (revalidating >= 2 || self.navigator?.connection?.saveData || recentlyRefreshed(req))) return hit;
+      if (hit && (revalidating >= 2 || limitedConnection() || recentlyRefreshed(req))) return hit;
       if (hit) revalidating++;
       // A player may go offline before the updated picture has been fetched.
-      const net = fetch(req, hit ? { priority: 'low' } : revisedArt ? { cache: 'reload' } : undefined)
+      const net = downloadFile(e, cacheName, hit ? { priority: 'low' } : revisedArt ? { cache: 'reload' } : undefined)
         .then(res => {
           if (res.status >= 500) throw new Error('Temporary artwork outage');
-          return put(res, cacheName);
+          if (res.status === 200) rememberArt(req);
+          return res;
         })
         .catch(async () => {
           refreshedArt.delete(req.url);
@@ -189,15 +243,30 @@ self.addEventListener('fetch', (e) => {
     })());
     return;
   }
-  // Network first; fall back to the cache (and to the game's page for navigations).
-  const page = req.mode === 'navigate' || path.endsWith('.html');
-  e.respondWith(fetch(req, page ? { cache: 'no-cache' } : undefined).then(response => {
-    if (page && response.status >= 500) throw new Error('Temporary outage');
-    return put(response);
-  }).catch(() =>
-    caches.match(req, { cacheName: CACHE }).then((hit) => hit
-      || (req.mode === 'navigate' ? caches.match('index.html', { cacheName: CACHE }) : undefined))
-      .then((res) => res || Response.error())));
+  // The live page always wins online. Only installation replaces the built
+  // fallback, which must keep matching its scripts even during a partial
+  // rollout. Never persist an invitation or a shortcut URL in Cache Storage.
+  const navigate = req.mode === 'navigate';
+  const page = navigate || path.endsWith('.html');
+  const gamePage = path === '' || path === 'index.html';
+  e.respondWith((async () => {
+    try {
+      const preload = navigate && await e.preloadResponse?.catch(() => null);
+      const response = preload || await fetch(req, page ? { cache: 'no-cache' } : undefined);
+      if (page && response.status >= 500) throw new Error('Temporary outage');
+      if (!url.search && !(gamePage && RELEASE_FILES.length)) {
+        const saving = storeResponse(req, response, CACHE);
+        if (saving) e.waitUntil(saving);
+      }
+      return response;
+    } catch {
+      if (!gamePage && !url.search) {
+        const hit = await caches.match(req, { cacheName: CACHE });
+        if (hit) return hit;
+      }
+      return ((navigate || gamePage) && await caches.match('index.html', { cacheName: CACHE })) || Response.error();
+    }
+  })());
 });
 
 // A single, replaceable alert per finished away activity. Never render text,

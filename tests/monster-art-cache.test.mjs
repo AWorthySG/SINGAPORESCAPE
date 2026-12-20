@@ -59,8 +59,9 @@ function artworkCache() {
     let response;
     // A real FetchEvent can extend its lifetime; the worker uses that to finish
     // storing a fresh copy and its background revalidations.
-    listeners.fetch({ request: { method: 'GET', url: scope + path, ...options }, respondWith: (res) => { response = res; }, waitUntil() {} });
-    return response;
+    const work = [];
+    listeners.fetch({ request: { method: 'GET', url: scope + path, ...options }, respondWith: (res) => { response = res; }, waitUntil(p) { work.push(p); } });
+    return response?.then(async value => { await Promise.all(work); return value; });
   };
   return {
     previous, revised, request, requests, entries,
@@ -143,9 +144,10 @@ test('updated item artwork replaces the previous cache on the first online visit
   assert.equal(await request(unaffected), previous);
   assert.equal(await request(path), revised);
   assert.equal(requests.at(-1)[1], 'reload');
+  const afterFetch = requests.length;
   setOffline(true);
   assert.equal(await request(path), revised);
-  assert.equal(requests.at(-1)[1], undefined);
+  assert.equal(requests.length, afterFetch, 'a fresh download does not need an immediate revalidation');
 });
 
 test('new character and map paintings load fresh and remain available offline', async () => {
@@ -162,7 +164,6 @@ test('new character and map paintings load fresh and remain available offline', 
       // A picture installed with the release is served from there at once and
       // refreshed in the background (#1095); the next visit has the fresh one.
       assert.equal(await request(path), previous);
-      await new Promise((resolve) => setTimeout(resolve, 0));
       assert.equal(await request(path), revised);
     } else {
       assert.equal(await request(path), revised);

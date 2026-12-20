@@ -120,7 +120,7 @@ import { ISLAND_WATER_DROP } from './island-mesh.js';
 import { drawGroundMarks } from './groundmarks.js';
 import { drawWarmthAreas } from './firewarmth.js';   // the warm glow round each fire
 import { bakeBudget } from './governor.js';
-import { autoLean } from './phonePerformance.js';
+import { autoLean, phoneBakeBudget } from './phonePerformance.js';
 
 // Gathering actions that show a progress ring over the node, and its colour.
 const GATHER_RING = { woodcut: '#4fa04f', mine: '#8a8fa0', fish: '#3a8fd8', hunt: '#d08a3a' };
@@ -580,7 +580,9 @@ export class Renderer {
     const rasterPeriodMs = 1000 / Math.max(60, rasterTargetHz);
     const busyTicks = automatic && !game.photoMode && game.performanceStats?.hitches?.easing('monsters', frameStart);
     const spriteBudgetMs = busyTicks ? 1 : constrained ? 1.5 : lightFrame ? (game.fxTrim || game.lowFx ? 2 : 3) : 6;
-    bakeBudget.frame(Math.min(spriteBudgetMs, rasterPeriodMs * .36));
+    const available = automatic && sampleDepth && !game.photoMode && game.deviceProfile?.detected === 'phone'
+      ? phoneBakeBudget(game, rasterPeriodMs, performance.now() - frameStart) : rasterPeriodMs * .36;
+    bakeBudget.frame(Math.min(spriteBudgetMs, available));
     const cam = game.camera;
     const rawDt = this._lastT ? timeMs - this._lastT : 0;   // (unclamped: the depth guard tells hitches apart)
     const fdt = this._lastT ? Math.max(0, Math.min(100, rawDt)) : 16;

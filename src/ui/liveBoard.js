@@ -12,6 +12,7 @@ import { livePoint, mountLiveStage } from './liveStage.js';
 import { lookLine } from '../arena/liveLook.js';
 import { mountLiveHud } from './liveHud.js';
 import { FOLLOW_UPS, FOLLOW_WINDOW, canFollow, followState } from './liveFollowUp.js';
+import { blendWindow, signalLabel, SIGNAL_STALE_MS } from './liveSignal.js';
 
 const directions = { W: [0,-1], A: [-1,0], S: [0,1], D: [1,0],
   ARROWUP: [0,-1], ARROWLEFT: [-1,0], ARROWDOWN: [0,1], ARROWRIGHT: [1,0] };
@@ -20,7 +21,6 @@ const clock = ms => {
   const s = Math.ceil(Math.max(0, ms) / 1000);
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 };
-const STALE = 1200;
 const bands = ['', 'Close', 'Mid', 'Far'];
 const duration = ms => +(ms / 1000).toFixed(3) + 's';
 
@@ -173,7 +173,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     </div>
     <div class="lb-move">
       <div class="lb-stick" role="group" aria-label="Move with the stick or W A S D"><i></i></div>
-      <b>Move</b>
+      ${practice ? '<b>Move</b>' : '<b class="lb-link" role="img" data-quality="slow">Syncing</b>'}
     </div>
     <div class="lb-keys" role="group" aria-label="Combat skills"></div>
     <div class="lb-foot">
@@ -195,19 +195,21 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   const canvas = find('canvas'), stage = mountLiveStage(canvas, seat, users);
   const notice = find('.lb-notice'), time = find('time'), range = find('.lb-clock b'), band = find('.lb-clock span');
   const guide = find('.lb-guide'), help = find('.lb-help'), hint = find('.lb-foot span');
-  const stats = find('.lb-stats');
+  const stats = find('.lb-stats'), signal = find('.lb-link');
   const pad = find('.lb-stick'), knob = find('.lb-stick i'), strip = find('.lb-keys');
   const controls = new Map(), keys = new Set(), abort = new AbortController();
   const listen = (el, type, fn, capture = false) =>
     el.addEventListener(type, fn, { capture, signal: abort.signal });
   let cards, hud, state, view, frame, received, serverTime, drawTime = 0, lastPaint = 0;
   let blendMs = 0, from, stale = false, closed = false;
+  let reconnecting = false;
   let stick = null, drag = null, point = null, sentAt = -Infinity;
   let next = null, comboUntil = 0, statLine;
   let aim = { ax: seat === 0 ? 1 : -1, ay: 0 };
   let last = { x: 0, y: 0, ...aim };
-  const playing = () => !closed && !stale && state && state.winner == null && guide.hidden;
-  const clockNow = () => Math.max(drawTime, serverTime + Math.min(STALE, realNow() - received));
+  const playing = () => !closed && !stale && !document.hidden && state && state.winner == null
+    && guide.hidden && realNow() - received < SIGNAL_STALE_MS;
+  const clockNow = () => Math.max(drawTime, serverTime + Math.min(SIGNAL_STALE_MS, realNow() - received));
 
   function axes(arrows) {
     let x = 0, y = 0;
@@ -239,6 +241,13 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     last = { x, y, ax, ay };
     setStyle(knob, 'transform', 'translate(' + x * 68 + '%, ' + y * 68 + '%)');
     send({ ...last, key });
+    if (key) {
+      // An immediate receipt for the button press, even with a slow link.
+      // Only room snapshots can mark it as casting or start its cooldown.
+      const slot = controls.get(key);
+      slot.sentUntil = sentAt + 160;
+      slot.button.classList.add('lb-sent');
+    }
   }
 
   // Only the last deliberate tap can follow the current move. Never hold
@@ -276,8 +285,32 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     if (next) setText(hint, brief);
     next = null;
     stick = point = null;
+    if (drag) aim = drag.initial;
     clearDrag();
-    output();
+    // A hidden page or broken socket must still reset the visual stick and
+    // forget the last direction. A queued tap cannot survive the handover.
+    setStyle(knob, 'transform', 'translate(0%, 0%)');
+    if (last.x || last.y) {
+      last = { x: 0, y: 0, ...aim };
+      send({ ...last, key: null });
+    }
+  }
+  function link(info) {
+    if (closed || !signal) return;
+    const [text, quality, title] = signalLabel(info);
+    setText(signal, text);
+    setAttr(signal, 'data-quality', quality);
+    setAttr(signal, 'title', title);
+    setAttr(signal, 'aria-label', title);
+    reconnecting = info.state === 'reconnecting';
+    if (info.state !== 'live') {
+      if (!stale) release();
+      stale = true;
+      comboUntil = 0;
+      lastPaint = 0;
+      setText(notice, reconnecting ? 'Reconnecting to the Arena…' : 'Syncing with the Arena…');
+      setHidden(notice, false);
+    }
   }
   function showGuide(open) {
     release();
@@ -328,7 +361,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     if (!fine && !directions[key] && !MOVE_KEYS.includes(key)) return;
     e.preventDefault();
     e.stopPropagation();
-    if (stale || controls.get(key)?.passive) return;
+    if (!playing() || controls.get(key)?.passive) return;
     if (!down) {
       if (keys.delete(key) && directions[key] && !key.startsWith('ARROW')) output();
       return;
@@ -363,14 +396,21 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     const speed = dist < stick.radius * .15 ? 0 : Math.min(1, (dist / stick.radius - .1) / .9);
     stick.x = speed * dx / (dist || 1);
     stick.y = speed * dy / (dist || 1);
-    if (e.type === 'pointerdown') output();
+    // Keep the handle under the finger independently of the 25 Hz wire
+    // limit. The first push and a return to centre take effect immediately.
+    setStyle(knob, 'transform', 'translate(' + stick.x * 68 + '%, ' + stick.y * 68 + '%)');
+    if ((speed && !stick.pushed) || (!speed && (last.x || last.y))) output();
+    if (speed) stick.pushed = true;
+  }
+  function capture(e) {
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the window also tracks releases */ }
   }
   listen(pad, 'pointerdown', e => {
-    if (stick || e.button !== 0 || stale || !state || !guide.hidden) return;
+    if (stick || e.button !== 0 || !playing()) return;
     e.preventDefault();
     const r = pad.getBoundingClientRect();
     stick = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2, radius: r.width * .35 };
-    pad.setPointerCapture(e.pointerId);
+    capture(e);
     steer(e);
   });
   listen(pad, 'pointermove', steer);
@@ -419,7 +459,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     point = null;
     drag = { id: e.pointerId, key, field, x: e.clientX, y: e.clientY, initial: aim,
       origin: livePoint(canvas, e.clientX, e.clientY) };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    capture(e);
     controls.get(key).button.classList.add('lb-aiming');
     setText(hint, field ? 'Release to attack' : 'Drag to aim · Release to cast');
     aimPointer(e);
@@ -430,6 +470,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   function lift(e) {
     if (stick?.id === e.pointerId) {
       stick = null;
+      setStyle(knob, 'transform', 'translate(0%, 0%)');
       output();
     } else if (drag?.id === e.pointerId) {
       const { key } = drag;
@@ -440,7 +481,10 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       if (cast) fire(key);
     }
   }
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(root, type, lift);
+  // A second thumb can leave the board while the browser is taking
+  // pointer capture. Never interpret its cancellation as a cast.
+  for (const type of ['pointerup', 'pointercancel']) listen(window, type, lift, true);
+  listen(root, 'lostpointercapture', lift);
   listen(root, 'contextmenu', e => { if (e.target.closest('.lb-keys,.lb-stick,.lb-field')) e.preventDefault(); });
 
   function addSkill(cls, key) {
@@ -479,7 +523,8 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     const me = state.fighters[seat];
     const other = liveFocus(state, seat) || state.fighters.find(f => (f.team ?? f.seat) !== (me.team ?? seat)) || me;
     const countdown = state.start - now;
-    const message = stale ? 'Waiting for connection' : countdown > 0 ? 'Get ready · ' + Math.ceil(countdown / 1000) : '';
+    const message = stale ? (reconnecting ? 'Reconnecting to the Arena…' : 'Syncing with the Arena…')
+      : countdown > 0 ? 'Get ready · ' + Math.ceil(countdown / 1000) : '';
     setText(notice, message);
     setHidden(notice, !message);
     if (cards.length === 2 && state.fighters.length === 2) cards.forEach((card, i) => card(state.fighters[i], now));
@@ -502,6 +547,10 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     const options = suggest && !next ? [] : null;
     for (const [key, slot] of controls) {
       if (slot.passive) continue;
+      if (slot.sentUntil && (stale || realNow() >= slot.sentUntil)) {
+        slot.button.classList.remove('lb-sent');
+        slot.sentUntil = 0;
+      }
       const remaining = Math.max(0, (me.cd[key] || 0) - now);
       const ready = !stale && countdown <= 0 && now < state.end && canLiveCast(me, key, now);
       const low = me.sp < slot.cost;
@@ -529,15 +578,21 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     if (closed) return;
     if (!root.isConnected) { destroy(); return; }
     const stamp = realNow(), elapsed = stamp - received;
-    if (!stale && elapsed >= STALE) { release(); stale = true; lastPaint = 0; }
+    if (!stale && elapsed >= SIGNAL_STALE_MS) {
+      if (!practice) link({ state: 'syncing' });
+      else { release(); stale = true; lastPaint = 0; }
+    }
     // A late packet must not rewind a cast already shown on screen.
-    const now = drawTime = Math.max(drawTime, serverTime + Math.min(STALE, elapsed));
+    const now = drawTime = Math.max(drawTime, serverTime + Math.min(SIGNAL_STALE_MS, elapsed));
     if (!stale) {
       const ratio = blendMs ? Math.min(1, elapsed / blendMs) : 1;
       for (let i = 0; i < state.fighters.length; i++) {
         const target = state.fighters[i], f = view.fighters[i];
-        f.x = from[i].x + (target.x - from[i].x) * ratio;
-        f.y = from[i].y + (target.y - from[i].y) * ratio;
+        // Show one's own confirmed movement faster, without extrapolating
+        // across cover or simulating a hit before the server resolves it.
+        const t = i === seat ? Math.min(1, ratio * 2) : ratio;
+        f.x = from[i].x + (target.x - from[i].x) * t;
+        f.y = from[i].y + (target.y - from[i].y) * t;
       }
       if (point) aimAtPoint();
       // Recheck against the latest room snapshot. Send once, using the
@@ -585,14 +640,14 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       }
       frame = requestGameFrame(tick);
     }
-    blendMs = state && stamp - received < 200 ? Math.min(75, now - serverTime) : 0;
+    blendMs = state && !stale ? blendWindow(stamp - received, now - serverTime) : 0;
     from = blendMs ? view.fighters : next.fighters;
     view = { ...next, fighters: next.fighters.map(f => ({ ...f })) };
     state = next;
     serverTime = now;
     received = stamp;
     if (stale) lastPaint = 0;
-    stale = false;
+    stale = document.hidden && !practice;
     if (!lastPaint) { paint(now); lastPaint = stamp; }
   }
 
@@ -606,5 +661,5 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     stage.destroy();
     root.remove();
   }
-  return { update, destroy };
+  return { update, link, destroy };
 }

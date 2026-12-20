@@ -39,7 +39,10 @@ export async function arenaCall(action, extra = {}) {
   const c = cloud();
   const token = c.account?.token;
   if (!token) return { ok: false, signedOut: true, error: 'Log in to an account to enter the Arena.' };
-  const r = await c.api.call('arena', { method: 'POST', body: { action, ...extra }, token });
+  // A live seat has a 12 s grace period. Leave room for another attempt if
+  // one resume request is stranded during a mobile network change.
+  const timeoutMs = action === 'liveTicket' && extra.mode === 'resume' ? 3500 : undefined;
+  const r = await c.api.call('arena', { method: 'POST', body: { action, ...extra }, token, timeoutMs });
   if (r.status === 401) {
     if (token === c.account?.token) c._signedOut();
     return { ...r, signedOut: true, error: 'Please log in again.' };

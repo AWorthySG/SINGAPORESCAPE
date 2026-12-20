@@ -14,6 +14,12 @@
   "categories": ["games", "entertainment"],
   "shortcuts": [
     {
+      "name": "Live Arena",
+      "description": "Choose a fighter, invite friends or find a live match",
+      "url": "./?open=arena",
+      "icons": [{ "src": "assets/icons/ui-arena.webp", "sizes": "128x128", "type": "image/webp" }]
+    },
+    {
       "name": "World map",
       "description": "Explore Singapore or plan a trip",
       "url": "./?open=map",

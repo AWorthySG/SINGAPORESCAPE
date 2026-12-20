@@ -6,6 +6,7 @@ import { heroArtSrc } from '../render/sprites.js';
 import { skillIconSVG } from '../render/icons.js';
 import { connectLive } from './liveConnection.js';
 import { LIVE_MODES } from '../arena/liveCombat.js';
+import { ROOM_CODE, duelLink, playerSeats, readInvitation } from '../arena/liveInvite.js';
 import { BOT_DIFFICULTIES } from '../arena/livePractice.js';
 import { AUTO_SKILL_SLOTS, autoSkipFor, setAutoSkip } from '../arena/liveAuto.js';
 import { duelSkill } from './duelSkills.js';
@@ -13,7 +14,6 @@ import { readRankedChoice } from '../arena/liveRanked.js';
 import { liveGuide, liveStatsText, manualControls, mountLiveBoard } from './liveBoard.js';
 
 const classes = [...VALID_CLASSES].sort((a, b) => CLASS_BY_ID[a].name.localeCompare(CLASS_BY_ID[b].name));
-const invite = /^[A-HJ-NP-Z2-9]{8}$/;
 
 function el(tag, cls, text) {
   const node = document.createElement(tag);
@@ -106,13 +106,15 @@ function pills(picks, field, label, options) {
 }
 
 // The window kit's mint switch: start every match with Auto fighting.
-function autoSwitch(picks) {
+function autoSwitch(picks, practice) {
   const row = el('label', 'live-switch');
   const box = el('input');
   box.type = 'checkbox';
   box.setAttribute('role', 'switch');
-  box.checked = !!picks.auto;
-  box.addEventListener('change', () => { picks.auto = box.checked; });
+  // A practice demonstration must never switch on live combat assistance.
+  const choice = practice ? 'practiceAuto' : 'auto';
+  box.checked = !!picks[choice];
+  box.addEventListener('change', () => { picks[choice] = box.checked; });
   row.append(box, el('span', 'live-switch-track'), el('span', 'live-switch-text', 'Start with Auto on'));
   row.title = 'The computer fights for you until you press a skill or move. Switch it off any time on the match board.';
   return row;
@@ -152,12 +154,12 @@ function autoSkills(picks) {
 function savedRoom(key) {
   try {
     const code = sessionStorage.getItem(key);
-    return invite.test(code) ? code : '';
+    return ROOM_CODE.test(code) ? code : '';
   } catch { return ''; }
 }
 
 function remember(key, code, remove = false) {
-  if (!key || !invite.test(code)) return;
+  if (!key || !ROOM_CODE.test(code)) return;
   try {
     if (!remove) sessionStorage.setItem(key, code);
     else if (savedRoom(key) === code) sessionStorage.removeItem(key);
@@ -168,7 +170,7 @@ function remember(key, code, remove = false) {
 // onto its own battleground (pvpScene.js): open(info) travels there and
 // closes the window, back(message) reopens the lobby after travelling home.
 // Without it the board is drawn in the window, as before.
-export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, redraw, message, look, scene }) {
+export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, redraw, message, look, scene, setInviteHandler }) {
   picks.format = LIVE_MODES[picks.format] ? picks.format : '1v1';
   picks.difficulty = BOT_DIFFICULTIES.includes(picks.difficulty) ? picks.difficulty : 'normal';
   const storage = !practice && account?.token ? 'singaporescape:live:v2:' + account.username : '';
@@ -196,6 +198,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     const run = session;
     if (!run) return;
     session = null;
+    clearInterval(run.waitTimer);
     run.board?.destroy();
     if (forfeit) run.connection?.leave();
     else run.connection?.close();
@@ -240,34 +243,79 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     run.quick = quick;
     run.code = room.code;
     if (!quick) remember(storage, room.code);
-    const card = el('div', 'ar-invite');
-    const guest = room.seat === 1 || (room.seat == null && run.mode === 'join');
+    const card = el('div', 'ar-invite live-wait');
+    const { size, joined, seat } = playerSeats(room);
+    const guest = seat !== 0 || (room.seat == null && run.mode === 'join');
+    const group = size > 2;
+    const format = LIVE_MODES[room.format]?.name || '1 vs 1';
     const actions = el('div');
-    if (quick) {
-      const more = room.size > 2 ? ' (' + (room.joined || 1) + ' of ' + room.size + ' here)' : '';
-      card.append(el('h3', '', 'Finding other players…' + more),
-        el('p', '', 'Searching for up to 3 minutes. Your match starts when every seat is filled.'));
-    } else if (guest) {
-      card.append(el('h3', '', 'Waiting for the host'),
-        el('p', '', 'You’ve joined room ' + room.code + '. The duel starts when your friend reconnects.'));
-    } else {
-      card.append(el('h3', '', 'Invite a friend'),
-        el('p', '', 'Share this code with a friend. They can enter it in Arena under Live PvP.'));
-      const code = el('strong', 'live-code', room.code);
-      card.append(code, el('p', '', 'Invites last 3 minutes. The duel starts when your friend joins.'));
-      const copy = button('Copy code', async () => {
-        try {
-          await navigator.clipboard.writeText(room.code);
-          if (copy.isConnected) copy.textContent = 'Copied';
-        } catch {
-          if (!copy.isConnected) return;
-          window.getSelection()?.selectAllChildren(code);
-          status.textContent = 'Copy the selected code to share it.';
-        }
-      });
-      actions.append(copy);
+    const progress = el('div', 'live-seats');
+    progress.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < size; i++) {
+      const seatIcon = el('span', i < joined ? 'filled' : '');
+      if (!i) {
+        const img = el('img');
+        img.src = heroArtSrc(picks.cls);
+        img.alt = '';
+        seatIcon.append(img);
+      } else seatIcon.textContent = i < joined ? '✓' : '+';
+      progress.append(seatIcon);
     }
-    actions.append(button(quick ? 'Cancel search' : 'Cancel room', leave, true));
+    const meta = el('p', 'live-wait-info', format + ' · ' + joined + ' of ' + size + ' joined');
+    meta.setAttribute('role', 'status');
+    const clock = el('time');
+    run.waitAt ??= Date.now();
+    clearInterval(run.waitTimer);
+    const refresh = () => {
+      const seconds = Math.max(0, Math.floor((Date.now() - run.waitAt) / 1000));
+      clock.textContent = 'Waiting ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    };
+    refresh();
+    run.waitTimer = setInterval(refresh, 1000);
+    card.append(el('h3', '', quick ? 'Finding players' : guest ? 'You’re in the room' : group ? 'Invite your friends' : 'Invite a friend'),
+      progress, meta, clock);
+    if (quick) {
+      card.append(el('p', '', 'Searching for up to 3 minutes. The match starts when everyone is connected.'));
+    } else {
+      const code = el('strong', 'live-code', room.code);
+      card.append(code, el('p', '', joined === size
+        ? 'All seats claimed. Waiting for everyone to connect.'
+        : 'Room open for 3 minutes from creation. The match starts when everyone connects.'));
+      const link = duelLink(room.code);
+      const copyText = async (value, trigger) => {
+        try {
+          await navigator.clipboard.writeText(value);
+          if (trigger.isConnected) trigger.textContent = 'Copied';
+        } catch {
+          if (!trigger.isConnected) return;
+          let field = card.querySelector('.live-copy');
+          if (!field) {
+            field = el('input', 'live-copy');
+            field.readOnly = true;
+            field.setAttribute('aria-label', 'Copy invitation');
+            card.insertBefore(field, actions);
+          }
+          field.value = value;
+          field.focus();
+          field.select();
+          status.textContent = 'Copy the selected invitation to share it.';
+        }
+      };
+      if (link && joined < size) {
+        const share = button(navigator.share ? 'Share invite' : 'Copy invite link', async () => {
+          if (navigator.share) {
+            try {
+              await navigator.share({ title: 'A-Worthy Adventure', text: 'Join my ' + format + ' match in the Live Arena.', url: link });
+              return;
+            } catch (err) { if (err.name === 'AbortError' || !share.isConnected) return; }
+          }
+          await copyText(link, share);
+        });
+        const copy = button('Copy code', () => copyText(room.code, copy), true);
+        actions.append(share, copy);
+      }
+    }
+    actions.append(button(quick ? 'Cancel search' : guest ? 'Leave room' : 'Cancel room', leave, true));
     card.append(actions);
     status.textContent = '';
     panel.replaceChildren(card);
@@ -287,6 +335,8 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
   }
 
   function match(run, room) {
+    clearInterval(run.waitTimer);
+    if (Object.hasOwn(LIVE_MODES, room.format)) picks.format = room.format;
     status.textContent = '';
     run.quick = false;
     run.code = room.code;
@@ -344,6 +394,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     }
     card.append(score);
     if (practice) actions.append(button('Practise again', () => start('practice')));
+    else if (run.mode === 'create' || run.mode === 'join') actions.append(button('New private room', () => start('create')));
     else actions.append(button('Quick match', () => start('quick')));
     actions.append(button('Back to lobby', () => back(), true));
     if (stage) actions.append(button('Return to the world', home, true));
@@ -358,6 +409,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
 
   function start(mode, code = '') {
     if (closed || session) return;
+    delete picks.invitation;
     const run = session = { mode, code, quick: mode === 'quick' };
     tabs.hidden = true;
     status.textContent = practice ? 'Starting practice…' : mode === 'resume' ? 'Reconnecting…' : 'Connecting…';
@@ -372,8 +424,10 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     }
     try {
       const connection = connectLive({
-        mode, code, cls: picks.cls, rival: picks.rival, format: picks.format, difficulty: picks.difficulty, auto: !!picks.auto,
-        look, ranked: practice ? false : rankedOn(),
+        mode, code, cls: picks.cls, rival: picks.rival, format: picks.format, difficulty: picks.difficulty,
+        auto: !!(practice ? picks.practiceAuto : picks.auto),
+        look, ranked: mode === 'quick' && rankedOn(),
+        onLink: info => { if (session === run) run.board?.link(info); },
         onWaiting: room => { if (session === run) waiting(run, room); },
         onMatch: room => { if (session === run) match(run, room); },
         onStatus: text => { if (session === run) status.textContent = text; },
@@ -413,7 +467,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
   settings.append(modeCards(picks));
   const options = el('div', 'live-options');
   if (practice) options.append(pills(picks, 'difficulty', 'Computer', BOT_DIFFICULTIES.map(d => [d, d[0].toUpperCase() + d.slice(1)])));
-  options.append(autoSwitch(picks), autoSkills(picks));
+  options.append(autoSwitch(picks, practice), autoSkills(picks));
   settings.append(options);
   panel.append(header, settings, el('p', 'arena-note', 'Aim every shot. Each click, tap or key press makes one attack. Skills lock their direction when the cast starts. '
     + 'Take cover behind HDB blocks and viaduct pillars, hold the hawker centre for points, and grab chicken rice, umbrellas and teh tarik. '
@@ -427,24 +481,50 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
       el('p', 'arena-note', 'Sign in for a quick match or a private duel with a friend. Practice against the computer is available offline.'));
   } else {
     const form = el('form', 'live-private');
-    form.innerHTML = '<h3>Private duel</h3><input type="text" aria-label="Eight-character room code" placeholder="8-character code" '
-      + 'maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" required>'
+    form.innerHTML = '<h3>Private room</h3><input type="text" aria-label="Eight-character room code or invite link" placeholder="Code or invite link" '
+      + 'maxlength="128" autocapitalize="characters" autocomplete="off" spellcheck="false" required>'
       + '<button class="arena-btn quiet" type="submit">Join</button><p role="alert"></p>';
     const field = form.querySelector('input');
     const warning = form.querySelector('p');
     form.insertBefore(button('Create room', () => start('create'), true), field);
-    field.addEventListener('input', () => { warning.textContent = ''; });
+    const hint = el('small', 'live-private-hint', 'Unranked. Joining uses the host’s match format.');
+    form.append(hint);
+    const heading = form.querySelector('h3');
+    field.addEventListener('input', () => {
+      warning.textContent = '';
+      const code = readInvitation(field.value);
+      if (code) field.value = code;
+      if (picks.invitation !== code) {
+        delete picks.invitation;
+        form.classList.remove('invited');
+        heading.textContent = 'Private room';
+      }
+    });
     form.addEventListener('submit', e => {
       e.preventDefault();
-      const code = field.value.toUpperCase().replace(/[\s-]/g, '');
-      if (!invite.test(code)) {
-        warning.textContent = 'Enter all 8 letters and numbers from the invitation.';
+      const code = readInvitation(field.value);
+      if (!code) {
+        warning.textContent = 'Paste the invite link or enter its 8-character room code.';
         field.focus();
         return;
       }
       start(savedRoom(storage) === code ? 'resume' : 'join', code);
     });
     panel.append(button('Quick match', () => start('quick')), form);
+    const offerInvite = code => {
+      if (closed || session || !ROOM_CODE.test(code)) return false;
+      picks.invitation = code;
+      field.value = code;
+      warning.textContent = '';
+      heading.textContent = 'You’re invited';
+      form.classList.add('invited');
+      panel.insertBefore(form, header);
+      panel.insertBefore(picksBox, header);
+      top();
+      return true;
+    };
+    if (picks.invitation) offerInvite(picks.invitation);
+    setInviteHandler?.(offerInvite);
   }
   if (!practice) {
     // Ranked & Ladder: another module (src/ui/liveLadder.js) fills this

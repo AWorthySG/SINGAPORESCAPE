@@ -283,7 +283,10 @@ export function installPhoneDock(ui) {
       leavePanel(ui);
       startLifeSkill(ui.game, id, ui);
     }, skillIconSVG(id, 24)))],
-    combat: [button('Ability wheel', shortcuts.combat), button('Attack next', () => {
+    combat: [button('Ability wheel', shortcuts.combat), button('Live Arena', () => {
+      leavePanel(ui);
+      ui.openArena();
+    }), button('Attack next', () => {
       leavePanel(ui);
       ui.game.nextTarget();
     })],

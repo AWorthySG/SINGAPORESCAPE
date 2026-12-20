@@ -5936,7 +5936,7 @@ export class UI {
       });
       fullscreen.classList.add('set-wide');
     } else if (navigator.maxTouchPoints && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) &&
-        !navigator.standalone && !window.matchMedia('(display-mode: standalone)').matches) {
+        !isInstalled()) {
       const hint = document.createElement('p');
       hint.className = 'set-install-hint';
       hint.textContent = 'For more room in Safari, tap Share → Add to Home Screen. Open A-Worthy from its new icon.';

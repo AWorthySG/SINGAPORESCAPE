@@ -112,6 +112,54 @@
   color: #9a3f33;
 }
 #game-root .live-lobby .live-private p:empty { display: none; }
+#game-root .live-lobby .live-private-hint {
+  grid-column: 1 / -1;
+  color: var(--wk-muted);
+  font: 750 max(13px, var(--fs-xs))/1.3 var(--font);
+}
+#game-root .live-lobby .live-private.invited {
+  grid-template-columns: minmax(0, 1fr) auto;
+  background: var(--wk-mint-soft);
+  border-color: var(--wk-petrol);
+}
+#game-root .live-lobby .live-private.invited h3 { grid-column: 1 / -1; }
+#game-root .live-lobby .live-private.invited button[type="button"] { display: none; }
+#game-root .live-lobby .live-private.invited input { font-weight: 950; letter-spacing: .09em; }
+#game-root #modal-body .live-lobby .live-private.invited button[type="submit"] {
+  background: var(--wk-petrol);
+  color: var(--wk-cream-hi);
+  min-height: 46px;
+  min-width: 86px;
+}
+#game-root .live-wait .live-seats {
+  margin: 5px auto;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: clamp(3px, 2cqi, 12px);
+}
+#game-root .live-seats > span {
+  display: grid;
+  place-items: center;
+  width: clamp(40px, 13cqi, 58px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font: 950 22px/1 var(--font);
+  color: #def6f299;
+  border: 2px dashed #e9fff780;
+  background: #14263270;
+}
+#game-root .live-seats .filled {
+  background: var(--wk-mint-hi);
+  color: var(--wk-petrol);
+  border: 2px solid var(--wk-ink);
+  box-shadow: inset 0 0 0 2px #fff9, 0 2px #142632;
+}
+#game-root .live-seats .filled:first-child { background: #ffdd89; }
+#game-root .live-seats img { width: 85%; height: 85%; object-fit: contain; }
+#game-root .ar-panel .live-wait-info { font-size: var(--fs-sm); font-weight: 900; }
+#game-root .live-wait time { font-size: max(13px, var(--fs-xs)); color: var(--wk-mint-hi); }
+#game-root .live-wait .live-copy { width: 100%; min-width: 0; color: var(--wk-ink); background: var(--wk-cream-hi); }
+#game-root .live-wait .arena-btn { min-height: 44px; }
 #game-root .live-lobby .live-code { -webkit-user-select: all; user-select: all; }
 #game-root .live-lobby .live-result p { overflow-wrap: anywhere; }
 #game-root .live-lobby .live-final {
