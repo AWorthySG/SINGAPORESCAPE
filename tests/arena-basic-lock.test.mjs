@@ -1,0 +1,146 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { advanceLiveMatch, createLiveMatch, liveTiming, reachFor } from '../src/arena/liveCombat.js';
+import { basicTarget, createBasicLock, LOCK_FRESH_MS } from '../src/arena/liveLock.js';
+import { afterLockedBasic, canFollow, followState } from '../src/ui/liveFollowUp.js';
+
+const court = (cls = 'sniper') => createLiveMatch([cls, 'swordsman'], 1800000000037);
+const four = mode => createLiveMatch(Array(4).fill('pistoler'), 1800000000037, { mode, map: 'court' });
+const put = (fighter, x, y) => Object.assign(fighter, { x, y });
+
+test('a court fighter acquires at the edge of its own reach without moving or spending a cast', () => {
+  for (const cls of ['rogue', 'lancer', 'pistoler', 'wizard', 'sniper']) {
+    const s = court(cls), [me, foe] = s.fighters;
+    put(me, 100, 200);
+    put(foe, me.x + reachFor(cls), me.y);
+    const before = structuredClone(s);
+    assert.equal(basicTarget(s, 0, s.start - 1), null);
+    assert.deepEqual(basicTarget(s, 0, s.start), { seat: 1, ax: 1, ay: 0 });
+    assert.deepEqual(s, before);
+    foe.x += 1;
+    assert.equal(basicTarget(s, 0, s.start, 1, foe), null);
+    foe.x -= 1;
+    assert.equal(basicTarget(s, 0, s.start + 50)?.seat, 1);
+  }
+});
+
+test('2v2 ignores teammates, keeps a rival through a crossing and allows a deliberate tap to switch', () => {
+  const s = four('2v2'), [me, first, ally, second] = s.fighters;
+  put(me, 500, 200);
+  put(ally, 500, 250);
+  put(first, 380, 200);
+  put(second, 700, 200);
+  const lock = createBasicLock(0);
+  assert.equal(lock.update(s, s.start).seat, 1);
+  put(second, 580, 200);
+  const frame = structuredClone(s);
+  assert.equal(lock.update(frame, s.start + 50).seat, 1);
+  assert.equal(lock.update(frame, s.start + 50, ally).seat, 1);
+  assert.deepEqual(lock.update(frame, s.start + 50, { x: 584, y: 205 }), { seat: 3, ax: 1, ay: 0 });
+  assert.equal(lock.update(frame, s.start + 50, { x: 10, y: 10 }).seat, 3);
+  frame.fighters[3].hp = 0;
+  assert.equal(lock.update(structuredClone(frame), s.start + 100).seat, 1);
+});
+
+test('free-for-all can lock seat zero, reassign after a forfeit and clear on knockout or match end', () => {
+  const s = four('ffa4'), [first, second, third, me] = s.fighters;
+  put(me, 500, 200);
+  put(first, 500, 100);
+  put(second, 695, 200);
+  put(third, 260, 200);
+  const aim = () => basicTarget(s, 3, s.start, 0);
+  assert.deepEqual(aim(), { seat: 0, ax: 0, ay: -1 });
+  first.outAt = s.start;
+  assert.equal(aim().seat, 1);
+  second.hp = 0;
+  assert.equal(aim().seat, 2);
+  me.hp = 0;
+  assert.equal(aim(), null);
+  me.hp = 100;
+  assert.equal(basicTarget(s, 3, s.end), null);
+  s.winner = 0;
+  assert.equal(aim(), null);
+});
+
+test('battleground walls break a lock while low hawker stalls allow shots', () => {
+  const s = createLiveMatch(['sniper', 'archer'], 0, { map: 'battleground' });
+  const [me, foe] = s.fighters;
+  // Opposite sides of Blk 103, then both in its void deck.
+  put(me, 500, 820);
+  put(foe, 740, 820);
+  assert.equal(basicTarget(s, 0, s.start, 1, foe), null);
+  me.y = foe.y = 1000;
+  assert.equal(basicTarget(s, 0, s.start).seat, 1);
+  put(me, 1480, 930);
+  put(foe, 1720, 930);
+  assert.equal(basicTarget(s, 0, s.start).seat, 1);
+});
+
+test('projectiles lead a walking rival but do not predict a dodge', () => {
+  const s = court(), foe = s.fighters[1];
+  foe.vy = 170;
+  const { ax, ay } = basicTarget(s, 0, s.start);
+  assert.ok(ax > 0 && ay > 0);
+  assert.ok(Math.abs(Math.hypot(ax, ay) - 1) < 1e-9);
+  foe.dash = { x: 0, y: 1, speed: 650, end: s.start + 200 };
+  assert.deepEqual(basicTarget(s, 0, s.start), { seat: 1, ax: 1, ay: 0 });
+});
+
+test('a sent manual skill holds off basic attacks through acknowledgement and cast recovery', () => {
+  const s = court(), lock = createBasicLock(0);
+  lock.update(s, s.start);
+  lock.sent(s.start);
+  const inFlight = structuredClone(s);
+  lock.update(inFlight, s.start + 50);
+  assert.equal(lock.ready(inFlight, s.start + LOCK_FRESH_MS - 1), false);
+  advanceLiveMatch(s, [{ key: 'X', ax: 1, ay: 0 }], s.start);
+  const cast = s.fighters[0].cast;
+  assert.equal(cast.key, 'X');
+  assert.equal(lock.ready(s, cast.end), false); // No lock sampled for this new snapshot yet.
+  lock.update(s, s.start + LOCK_FRESH_MS);
+  assert.equal(lock.ready(s, cast.end - 1), false);
+  assert.equal(lock.ready(s, cast.end), true);
+  assert.equal(s.fighters[0].cast, cast);
+  lock.clear();
+  assert.equal(lock.target, null);
+  assert.equal(lock.ready(s, cast.end), false);
+});
+
+test('a manual follow-up sent before acknowledgement waits for the actual locked basic', () => {
+  const s = court(), f = s.fighters[0], at = s.start;
+  const next = afterLockedBasic(f, 'X', at + 20, at + LOCK_FRESH_MS);
+  assert.equal(afterLockedBasic(f, 'G', at + 20, at + LOCK_FRESH_MS), null);
+  assert.equal(followState(f, next, at + 40), 'wait');
+  advanceLiveMatch(s, [{ key: 'Z', ax: 1, ay: 0 }], at + 50);
+  assert.equal(canFollow(f, 'X', at + 50), false);
+  assert.equal(canFollow(f, 'X', at + 50, true), true);
+  assert.equal(followState(f, next, at + 50), 'wait');
+  assert.equal(next.at, f.cast.end);
+  assert.equal(followState(f, next, f.cast.end), 'send');
+});
+
+test('repeated basics follow the class attack interval even if the rival leaves and returns', () => {
+  for (const cls of ['rogue', 'pistoler', 'sniper']) {
+    const s = court(cls), lock = createBasicLock(0);
+    const [me, foe] = s.fighters;
+    put(me, 100, 200);
+    put(foe, 200, 200);
+    const direction = lock.update(s, s.start);
+    assert.ok(lock.ready(s, s.start));
+    lock.sent(s.start);
+    advanceLiveMatch(s, [{ key: 'Z', ax: direction.ax, ay: direction.ay }], s.start);
+    const readyAt = s.start + liveTiming(cls, 'Z').cooldown;
+    assert.equal(me.cd.Z, readyAt);
+    put(foe, 980, 200);
+    assert.equal(lock.update(structuredClone(s), s.start + 50), null);
+    put(foe, 200, 200);
+    advanceLiveMatch(s, [], readyAt - 50);
+    const frame = structuredClone(s);
+    lock.update(frame, readyAt - 50);
+    assert.equal(lock.ready(frame, readyAt - 1), false);
+    assert.equal(lock.ready(frame, readyAt), true);
+    advanceLiveMatch(s, [{ key: 'Z', ax: lock.target.ax, ay: lock.target.ay }], readyAt);
+    assert.equal(me.cast.start, readyAt);
+    assert.equal(me.cd.Z, readyAt + liveTiming(cls, 'Z').cooldown);
+  }
+});

@@ -278,6 +278,12 @@ body.reduce-motion #game-root #pvp-scene .pvp-load i { animation: none; width: 1
   #game-root #pvp-scene .lb-foot { border-radius: 18px; grid-template-columns: auto minmax(0, 1fr) auto; }
 }
 /* Landscape phones: short screens put the stick and skills at the sides. */
+@media (max-height: 570px) and (min-width: 540px) and (max-width: 685px) {
+  /* The scene settings menu also contains the leave action. */
+  #game-root #pvp-scene .lb-foot .lb-leave { display: none; }
+  #game-root #pvp-scene .lb-foot button { padding-inline: 6px; }
+  #game-root #pvp-scene .lb-foot, #game-root #pvp-scene .lb-foot-end { gap: 3px; }
+}
 @media (max-height: 570px) and (min-width: 540px) {
   #game-root #pvp-scene { --pvp-gutter: 6px; }
   #game-root #pvp-scene .lb-score { width: min(560px, calc(100% - 2 * 150px)); padding: 3px 7px; }

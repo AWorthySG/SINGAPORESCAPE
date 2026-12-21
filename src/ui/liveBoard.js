@@ -9,9 +9,10 @@ import { heroArtSrc } from '../render/sprites.js';
 import { setAttr, setHidden, setStyle, setText } from './uifx.js';
 import { duelSkill } from './duelSkills.js';
 import { livePoint, mountLiveStage } from './liveStage.js';
+import { createBasicLock, LOCK_FRESH_MS } from '../arena/liveLock.js';
 import { lookLine } from '../arena/liveLook.js';
 import { mountLiveHud } from './liveHud.js';
-import { FOLLOW_UPS, FOLLOW_WINDOW, canFollow, followState } from './liveFollowUp.js';
+import { FOLLOW_UPS, FOLLOW_WINDOW, afterLockedBasic, canFollow, followState } from './liveFollowUp.js';
 import { blendWindow, signalLabel, SIGNAL_STALE_MS } from './liveSignal.js';
 
 const directions = { W: [0,-1], A: [-1,0], S: [0,1], D: [1,0],
@@ -27,9 +28,10 @@ const duration = ms => +(ms / 1000).toFixed(3) + 's';
 // Use the same guide in the lobby and on the board. The selected class
 // affects actual timing, so read the same numbers as the live engine.
 export const manualControls = `
-  <p><b>Keyboard and mouse</b> · Move with WASD. Point at the field or use the arrows to aim. Fine-tune with Q and E. Click or press Z once per attack. Use the keys on each skill to cast it.</p>
-  <p><b>Touch</b> · Move with the stick. Tap the field to attack that spot. Drag a skill in a direction and release to fire, or tap it to use your last aim. Drag back to the button to cancel.</p>
-  <p><b>Combo</b> · With Auto off, tap a different skill in the last ${FOLLOW_WINDOW / 1000}s of a move to queue it. Keep aiming until it fires. Tap it again or press Esc to cancel. Guard interrupts immediately.</p>
+  <p><b>Lock</b> · Your basic attack repeats against the nearest visible rival in range. The gold ring stays on that rival until they leave reach, take cover or fall. Tap another rival to switch. Turn Lock off for manual attacks.</p>
+  <p><b>Keyboard and mouse</b> · Move with WASD. Click a rival to select them. Aim skills with the mouse or arrows and fine-tune with Q and E. With Lock off, click or press Z for each attack.</p>
+  <p><b>Touch</b> · Move with the stick. Drag a skill and release to fire, or tap to use your last aim. Drag back to cancel. With Lock off, tap the field to attack that spot.</p>
+  <p><b>Combo</b> · Queue a skill during a locked basic attack or in the final ${FOLLOW_WINDOW / 1000}s of another move. Keep aiming until it fires. Tap again or press Esc to cancel. Guard interrupts immediately.</p>
   <p><b>Defend</b> · Tap Guard or press G to block. Use it while moving to dodge. Both interrupt a cast. Missed and interrupted attacks still spend SP and start their cooldown.</p>`;
 
 export function liveStatsText(cls) {
@@ -157,8 +159,8 @@ function roster(node, fighters, users, seat) {
 
 export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto = false, practice = false }) {
   const brief = window.matchMedia?.('(pointer: coarse)').matches
-    ? 'Drag a skill to aim. Tap the field to attack.'
-    : 'Move with WASD. Aim with the mouse or arrows. Click or press Z to attack.';
+    ? 'Tap a rival to switch. Drag a skill to aim.'
+    : 'Move with WASD. Click a rival to switch. Aim skills with the mouse or arrows.';
   const root = document.createElement('div');
   root.className = 'lb-board';
   root.innerHTML = `
@@ -168,7 +170,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       <section></section>
     </div>
     <div class="lb-field">
-      <canvas width="1000" height="400" aria-label="Duel field. Aim and click or tap to attack once."></canvas>
+      <canvas width="1000" height="400" aria-label="Duel field. Select a rival in range by tapping or clicking."></canvas>
       <div class="lb-notice" role="status" hidden></div>
     </div>
     <div class="lb-move">
@@ -180,6 +182,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       <button type="button" class="lb-help" aria-expanded="false">Skills</button>
       <div><b class="lb-stats"></b><span>${brief}</span></div>
       <div class="lb-foot-end">
+        <button type="button" class="lb-lock" aria-label="Lock basic attacks onto a rival in range" aria-pressed="true" title="Repeat basic attacks in range. Turn off to aim each attack yourself.">Lock</button>
         <button type="button" class="lb-auto" aria-pressed="false" title="Let the computer fight for you. Any press or move takes over for a moment.">Auto</button>
         <button type="button" class="lb-leave">${practice ? 'End practice' : 'Forfeit'}</button>
       </div>
@@ -198,18 +201,29 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   const stats = find('.lb-stats'), signal = find('.lb-link');
   const pad = find('.lb-stick'), knob = find('.lb-stick i'), strip = find('.lb-keys');
   const controls = new Map(), keys = new Set(), abort = new AbortController();
+  const lock = createBasicLock(seat), lockButton = find('.lb-lock');
+  let lockOn = true, autoOn = !!auto, focused = true;
+  const manualLock = () => lockOn && !autoOn;
   const listen = (el, type, fn, capture = false) =>
     el.addEventListener(type, fn, { capture, signal: abort.signal });
   let cards, hud, state, view, frame, received, serverTime, drawTime = 0, lastPaint = 0;
   let blendMs = 0, from, stale = false, closed = false;
   let reconnecting = false;
   let stick = null, drag = null, point = null, sentAt = -Infinity;
-  let next = null, comboUntil = 0, statLine;
+  let next = null, comboUntil = 0, pendingBasicUntil = 0, statLine;
   let aim = { ax: seat === 0 ? 1 : -1, ay: 0 };
   let last = { x: 0, y: 0, ...aim };
   const playing = () => !closed && !stale && !document.hidden && state && state.winner == null
     && guide.hidden && realNow() - received < SIGNAL_STALE_MS;
   const clockNow = () => Math.max(drawTime, serverTime + Math.min(SIGNAL_STALE_MS, realNow() - received));
+  function target(now, tap = null) {
+    if (!manualLock() || !focused || !playing() || realNow() - received > LOCK_FRESH_MS
+        || now < state.start || now >= state.end) {
+      lock.clear();
+      return null;
+    }
+    return lock.update(state, now, tap);
+  }
 
   function axes(arrows) {
     let x = 0, y = 0;
@@ -227,21 +241,23 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     if (length > .001) aim = { ax: x / length, ay: y / length };
   }
   function aimAtPoint() {
-    // A stationary mouse points at a fixed spot on the court, even while
-    // walking. Never use the rival's position, velocity or hitbox for aim.
+    // Keep the player's skill aim separate from the basic attack lock.
     const me = view.fighters[seat];
     aimAt(point.x - me.x, point.y - me.y);
   }
-  function output(key = null) {
+  function output(key = null, direction = null) {
     if (!playing()) return;
     const { x, y } = axes(false);
-    const { ax, ay } = aim;
+    const { ax, ay } = direction || (!key && !drag && !next && lock.target) || aim;
     if (!key && x === last.x && y === last.y && ax === last.ax && ay === last.ay) return;
     sentAt = realNow();
     last = { x, y, ax, ay };
     setStyle(knob, 'transform', 'translate(' + x * 68 + '%, ' + y * 68 + '%)');
     send({ ...last, key });
     if (key) {
+      const now = clockNow();
+      lock.sent(now);
+      pendingBasicUntil = key === 'Z' && manualLock() ? now + LOCK_FRESH_MS : 0;
       // An immediate receipt for the button press, even with a slow link.
       // Only room snapshots can mark it as casting or start its cooldown.
       const slot = controls.get(key);
@@ -252,15 +268,29 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
 
   // Only the last deliberate tap can follow the current move. Never hold
   // Guard or send an early key to the room.
-  function fire(key) {
+  function fire(key, tap = null, directed = false) {
     if (!playing()) return;
     const now = clockNow(), f = state.fighters[seat], slot = controls.get(key);
     if (slot.passive || now < state.start || now >= state.end) return;
+    const locked = key === 'Z' && !directed && target(now, tap);
+    if (key === 'Z' && !directed && manualLock() && !locked) {
+      setText(hint, 'Move into range with a clear line of sight.');
+      return;
+    }
+    // Retargeting during recovery changes only the next basic. A skill
+    // already lined up by hand keeps both its place and its aim.
+    if (locked && tap) {
+      if (!next) setText(hint, 'Locked on · ' + users[locked.seat]);
+      return;
+    }
     const cancel = next?.key === key;
     next = null;
     if (cancel) { setText(hint, 'Follow-up cancelled'); return; }
-    if (!autoOn && f.cast?.end < state.end && canFollow(f, key, now)) {
-      next = { key, start: f.cast.start, from: f.cast.key, at: f.cast.end };
+    if (manualLock()) next = afterLockedBasic(f, key, now, pendingBasicUntil);
+    if (!autoOn && f.cast?.end < state.end && canFollow(f, key, now, manualLock())) {
+      next = { key, start: f.cast.start, from: f.cast.key, at: f.cast.end, directed };
+    }
+    if (next) {
       setText(hint, slot.name + ' next · Aim now or tap again to cancel');
       return;
     }
@@ -271,7 +301,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       return;
     }
     setText(hint, slot.hint);
-    output(key);
+    output(key, locked || aim);
   }
   function clearDrag() {
     if (!drag) return;
@@ -281,6 +311,8 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     setText(hint, brief);
   }
   function release() {
+    lock.clear();
+    pendingBasicUntil = 0;
     keys.clear();
     if (next) setText(hint, brief);
     next = null;
@@ -325,18 +357,31 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   listen(find('.lb-leave'), 'click', () => { release(); onLeave(); });
   // Auto combat: the connection runs the practice brain for this seat.
   const autoButton = find('.lb-auto');
-  let autoOn = !!auto;
+  function showLock() {
+    lock.clear();
+    pendingBasicUntil = 0;
+    lockButton.disabled = autoOn;
+    setAttr(lockButton, 'aria-pressed', manualLock());
+  }
+  showLock();
+  listen(lockButton, 'click', () => {
+    lockOn = !lockOn;
+    showLock();
+    setText(hint, lockOn ? 'Basic attacks repeat in range. Tap a rival to switch.' : 'Aim and tap the field or press Z for each attack.');
+  });
   setAttr(autoButton, 'aria-pressed', autoOn);
   setHidden(autoButton, !onAuto);
   listen(autoButton, 'click', () => {
     next = null;
     comboUntil = 0;
     autoOn = !autoOn;
+    showLock();
     setAttr(autoButton, 'aria-pressed', autoOn);
     setText(hint, autoOn ? 'Auto is fighting for you. Press a skill or move to take over.' : brief);
     onAuto?.(autoOn);
   });
-  listen(window, 'blur', release);
+  listen(window, 'blur', () => { focused = false; release(); });
+  listen(window, 'focus', () => { focused = true; });
   listen(window, 'pagehide', release);
   listen(document, 'visibilitychange', () => { if (document.hidden) release(); });
   listen(window, 'resize', release);
@@ -453,7 +498,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     const field = e.currentTarget === canvas;
     if (field && e.pointerType === 'mouse') {
       aimPointer(e);
-      fire('Z');
+      fire('Z', point);
       return;
     }
     point = null;
@@ -461,7 +506,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       origin: livePoint(canvas, e.clientX, e.clientY) };
     capture(e);
     controls.get(key).button.classList.add('lb-aiming');
-    setText(hint, field ? 'Release to attack' : 'Drag to aim · Release to cast');
+    setText(hint, field ? manualLock() ? 'Release to select a rival' : 'Release to attack' : 'Drag to aim · Release to cast');
     aimPointer(e);
   }
   listen(canvas, 'pointerdown', e => startAim(e, 'Z'));
@@ -473,12 +518,13 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       setStyle(knob, 'transform', 'translate(0%, 0%)');
       output();
     } else if (drag?.id === e.pointerId) {
-      const { key } = drag;
       if (e.type === 'pointerup') aimPointer(e);
+      const { key, field, moved } = drag;
       const cast = e.type === 'pointerup' && !drag.cancel;
+      const tap = field ? point : null;
       if (!cast) aim = drag.initial;
       clearDrag();
-      if (cast) fire(key);
+      if (cast) fire(key, tap, !field && moved);
     }
   }
   // A second thumb can leave the board while the browser is taking
@@ -521,7 +567,8 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
 
   function paint(now) {
     const me = state.fighters[seat];
-    const other = liveFocus(state, seat) || state.fighters.find(f => (f.team ?? f.seat) !== (me.team ?? seat)) || me;
+    const locked = lock.target;
+    const other = state.fighters[locked?.seat] || liveFocus(state, seat) || state.fighters.find(f => (f.team ?? f.seat) !== (me.team ?? seat)) || me;
     const countdown = state.start - now;
     const message = stale ? (reconnecting ? 'Reconnecting to the Arena…' : 'Syncing with the Arena…')
       : countdown > 0 ? 'Get ready · ' + Math.ceil(countdown / 1000) : '';
@@ -537,7 +584,9 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     // The battleground's HUD shows the hawker points; the court has none.
     const points = !hud && state.points?.length && state.rules?.objective ? ' · ' + state.points.join('–') : '';
     if (countdown <= 0) setText(band, (state.ring ? 'Ring' : bands[liveRange(distance)]) + points);
-    setText(range, !reach ? 'Support' : distance <= reach ? current + ' in reach' : 'Out of reach');
+    const blocked = manualLock() && current === 'Z' && !locked && countdown <= 0 && distance <= reach;
+    setText(range, locked && current === 'Z' ? 'Locked on' : blocked ? 'No lock' : !reach ? 'Support' : distance <= reach ? current + ' in reach' : 'Out of reach');
+    setText(controls.get('Z').label, locked ? 'Locked' : 'Attack');
     setText(controls.get('G').label, (last.x || last.y) && me.rootUntil <= now ? 'Dodge' : 'Guard');
     time.classList.toggle('lb-urgent', state.end - now <= 10000);
     const [opener, choices] = FOLLOW_UPS[me.cls];
@@ -555,7 +604,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       const ready = !stale && countdown <= 0 && now < state.end && canLiveCast(me, key, now);
       const low = me.sp < slot.cost;
       const queued = next?.key === key;
-      const buffer = manual && me.cast?.end < state.end && canFollow(me, key, now);
+      const buffer = manual && me.cast?.end < state.end && canFollow(me, key, now, manualLock());
       const option = options && choices[key] && (ready || buffer);
       if (option) options.push(key);
       const timer = queued ? 'Next' : remaining ? seconds(remaining) : low ? 'Low SP' : '';
@@ -571,7 +620,8 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       setAttr(slot.button, 'aria-label', slot.name + ', ' + key + (slot.cost ? ', ' + slot.cost + ' SP' : '') + status);
     }
     const combo = options?.length && opener + ' → ' + options.join(' or ') + ' · ' + options.map(key => choices[key]).join(' / ');
-    setText(stats, next ? `Next · ${next.key} · ${seconds(Math.max(0, next.at - now))}` : combo || statLine);
+    setText(stats, next ? `Next · ${next.key} · ${seconds(Math.max(0, next.at - now))}`
+      : combo || (locked ? 'Locked on · ' + users[locked.seat] : statLine));
   }
 
   function tick() {
@@ -595,6 +645,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
         f.y = from[i].y + (target.y - from[i].y) * t;
       }
       if (point) aimAtPoint();
+      const locked = target(now);
       // Recheck against the latest room snapshot. Send once, using the
       // current aim. A new aiming gesture takes priority over the queue.
       if (next) {
@@ -603,16 +654,24 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
           next = null;
           setText(hint, brief);
         } else if (result === 'send' && !drag) {
-          const { key } = next;
+          const { key, directed } = next;
           next = null;
-          setText(hint, controls.get(key).hint);
-          output(key);
+          const useLock = key === 'Z' && !directed && manualLock();
+          if (useLock && !locked) setText(hint, 'Target out of reach');
+          else {
+            setText(hint, controls.get(key).hint);
+            output(key, useLock ? locked : aim);
+          }
         }
       }
+      // Manual gestures and queued skills always go first. The room still
+      // owns the attack interval, recovery and the actual collision.
+      const tracking = locked && !drag && !next;
+      if (tracking && lock.ready(state, now)) output('Z', locked);
       // Keep previews responsive at the display rate, but limit analogue
       // updates to 25 per second. Taps always send the latest direction.
       if (stamp - sentAt >= 40) output();
-      stage.update(view, now, { ...aim, key: drag?.key || next?.key || 'Z' });
+      stage.update(view, now, { ...(tracking ? locked : aim), lockSeat: locked?.seat, key: drag?.key || next?.key || 'Z' });
     }
     if (stamp - lastPaint >= 50 || !lastPaint) { paint(now); hud?.update(view, now); lastPaint = stamp; }
     frame = requestGameFrame(tick);

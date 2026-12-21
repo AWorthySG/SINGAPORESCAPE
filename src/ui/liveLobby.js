@@ -115,7 +115,7 @@ function autoSwitch(picks, practice) {
   const choice = practice ? 'practiceAuto' : 'auto';
   box.checked = !!picks[choice];
   box.addEventListener('change', () => { picks[choice] = box.checked; });
-  row.append(box, el('span', 'live-switch-track'), el('span', 'live-switch-text', 'Start with Auto on'));
+  row.append(box, el('span', 'live-switch-track'), el('span', 'live-switch-text', 'Full Auto · movement and skills'));
   row.title = 'The computer fights for you until you press a skill or move. Switch it off any time on the match board.';
   return row;
 }
@@ -469,7 +469,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
   if (practice) options.append(pills(picks, 'difficulty', 'Computer', BOT_DIFFICULTIES.map(d => [d, d[0].toUpperCase() + d.slice(1)])));
   options.append(autoSwitch(picks, practice), autoSkills(picks));
   settings.append(options);
-  panel.append(header, settings, el('p', 'arena-note', 'Aim every shot. Each click, tap or key press makes one attack. Skills lock their direction when the cast starts. '
+  panel.append(header, settings, el('p', 'arena-note', 'Lock starts on. Your basic attack repeats when a rival comes into reach. Tap another rival to switch. You control movement, skills and dodges. '
     + 'Take cover behind HDB blocks and viaduct pillars, hold the hawker centre for points, and grab chicken rice, umbrellas and teh tarik. '
     + 'Player damage is cut by 90%, and in the last two minutes a ring closes on the hawker centre.'),
   guide, picksBox);

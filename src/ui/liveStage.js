@@ -18,6 +18,7 @@ import { cosmeticName } from '../arena/liveLook.js';
 import { describeCosmetic } from '../arena/liveRanked.js';
 
 const INK = '#14202b', CREAM = '#fffaf0', GOLD = '#ffdb75';
+const AMBER = '#ffb522';
 const HOME = '#74f5c4', AWAY = '#ff9486', ALLY = '#9cc8ff', TAU = Math.PI * 2;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 // The server can put a fighter's centre right on any of the four edges.
@@ -441,7 +442,22 @@ function pose(actor, f, aim, now) {
   }
 }
 
-function paintFighter(ctx, actor, f, now, calm) {
+// The lock sits outside the team ring. Keep its dimensions in the same
+// projected units as the hero, including the extra width of a bus.
+function targetRing(ctx, width, now, calm) {
+  const rx = width + 15, ry = 23;
+  oval(ctx, 0, FEET, rx, ry, '#ffb52235', INK, 8);
+  stroke(ctx, AMBER, 4.5);
+  const start = calm ? .45 : now / 900;
+  for (let i = 0; i < 2; i++) {
+    const angle = start + i * Math.PI;
+    ctx.beginPath();
+    ctx.ellipse(0, FEET, rx, ry, 0, angle, angle + .65);
+    stroke(ctx, CREAM, 3);
+  }
+}
+
+function paintFighter(ctx, actor, f, now, calm, targeted) {
   const x = X(f.x), y = Y(f.y);
   const dodging = f.dodgeUntil > now, shield = (f.block && f.blockUntil > now) || f.guardUntil > now;
   const width = f.cls === 'bus_captain' ? 53 : 35;
@@ -457,6 +473,7 @@ function paintFighter(ctx, actor, f, now, calm) {
     stroke(ctx, '#40729299', 7); stroke(ctx, '#ecfffed9', 3);
     ctx.restore();
   }
+  if (targeted) targetRing(ctx, width, now, calm);
   ctx.beginPath();
   ctx.ellipse(0, FEET, width, 12, 0, 0, TAU);
   ctx.fillStyle = '#14202b55'; ctx.fill();
@@ -548,7 +565,7 @@ export function nameTag(name, look) {
     edge: FRAME_EDGE[frame] || null, level };
 }
 
-function marker(ctx, actor, f, now, offset) {
+function marker(ctx, actor, f, now, offset, targeted) {
   const x = X(f.x), y = Math.max(46, Y(f.y) - 68 + offset);
   const out = !(f.hp > 0) || !!f.outAt;
   ctx.save();
@@ -596,6 +613,12 @@ function marker(ctx, actor, f, now, offset) {
     ctx.beginPath();
     ctx.moveTo(-11, 15); ctx.lineTo(11, 15); ctx.lineTo(0, 26); ctx.closePath();
     ctx.fillStyle = actor.tint; ctx.fill(); stroke(ctx, INK, 3);
+  } else if (targeted) {
+    // A notched pointer stays visible above a melee scrum even when the
+    // other fighters cover most of the ring on the ground.
+    ctx.beginPath();
+    ctx.moveTo(-12, 16); ctx.lineTo(0, 20); ctx.lineTo(12, 16); ctx.lineTo(0, 31); ctx.closePath();
+    ctx.fillStyle = AMBER; ctx.fill(); stroke(ctx, INK, 3);
   }
   if (f.expose && f.exposeUntil > now) {
     ctx.beginPath();
@@ -834,6 +857,9 @@ export function mountLiveStage(canvas, seat, users = []) {
     if (!court) paintMap(ctx, { ...state, seat }, now, art, resolution, calm);
     ctx.lineCap = ctx.lineJoin = 'round';
     const me = fighters[seat], aim = facing(me, input);
+    const target = input?.lockSeat, rival = fighters[target];
+    const lockSeat = state.winner == null && me.hp > 0 && rival?.hp > 0 && !rival.outAt &&
+      actors[target].tint === AWAY ? target : null;
     const preview = state.winner == null ? liveAim(state, seat, input?.key || 'Z') : null;
     const locked = casting(me.cast, now) && me.cast.attack;
     // Preserve the committed lane in front of the preview. Only one
@@ -880,7 +906,7 @@ export function mountLiveStage(canvas, seat, users = []) {
         if (casting(c, now) && c.key !== 'Z') castSeal(ctx, actor, f, c, now);
         if (c.attack && !c.projectile && now >= c.hit) meleeRelease(ctx, actor, c, now - c.hit);
       }
-      paintFighter(ctx, actor, f, now, calm);
+      paintFighter(ctx, actor, f, now, calm, i === lockSeat);
       if (c && !c.attack && c.key !== 'G' && now >= c.hit && now < c.hit + 310) {
         impact(ctx, actor, { type: 'support', key: c.key, x: f.x, y: f.y }, now - c.hit, calm, detail);
       }
@@ -908,7 +934,7 @@ export function mountLiveStage(canvas, seat, users = []) {
     const gap = Math.abs(Y(fighters[0].y) - Y(fighters[1].y));
     const spacing = casting(fighters[front].cast, now) ? 38 : 26;
     const offset = fighters.length === 2 && Math.abs(X(fighters[0].x) - X(fighters[1].x)) < 80 ? Math.max(0, spacing - gap) : 0;
-    for (const [i, actor] of actors.entries()) marker(ctx, actor, fighters[i], now, (i === front ? .65 : -.35) * offset);
+    for (const [i, actor] of actors.entries()) marker(ctx, actor, fighters[i], now, (i === front ? .65 : -.35) * offset, i === lockSeat);
     const rows = fighters.map(() => 0);
     for (let i = events.length - 1; i >= 0; --i) {
       const event = events[i], age = now - event.at;

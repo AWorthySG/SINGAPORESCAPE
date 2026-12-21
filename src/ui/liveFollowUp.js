@@ -4,10 +4,20 @@ import { canLiveCast } from '../arena/liveCombat.js';
 
 export const FOLLOW_WINDOW = 650;
 
-export function canFollow(f, key, now) {
+export function canFollow(f, key, now, lock = false) {
   const cast = f.cast;
   return !!cast && key !== 'G' && key !== cast.key && !f.outAt
-    && now < cast.end && cast.end - now <= FOLLOW_WINDOW && canLiveCast(f, key, cast.end);
+    && now < cast.end && ((lock && cast.key === 'Z') || cast.end - now <= FOLLOW_WINDOW)
+    && canLiveCast(f, key, cast.end);
+}
+
+// A manual skill pressed just after a locked attack may beat the room's
+// acknowledgement. Keep that press until the basic is confirmed, then use
+// the normal follow-up rules. Guard always goes straight through.
+export function afterLockedBasic(f, key, now, waitingUntil) {
+  if (key === 'G' || key === 'Z' || now >= waitingUntil || f.outAt ||
+      !canLiveCast(f, 'Z', now) || !canLiveCast(f, key, now)) return null;
+  return { key, from: 'Z', pending: true, at: waitingUntil };
 }
 
 // The original cast can disappear from a snapshot just as recovery ends.
@@ -15,6 +25,16 @@ export function canFollow(f, key, now) {
 // missed input when a lagging tab catches up with the match.
 export function followState(f, next, now) {
   if (f.outAt || f.hp <= 0 || now > next.at + 150) return 'drop';
+  if (next.pending) {
+    if (!f.cast || f.cast.end <= now) {
+      if (now < next.at) return 'wait';
+      return canLiveCast(f, next.key, now) ? 'send' : 'drop';
+    }
+    if (f.cast.key !== 'Z' || !canFollow(f, next.key, now, true)) return 'drop';
+    next.pending = false;
+    next.start = f.cast.start;
+    next.at = f.cast.end;
+  }
   if (f.cast ? f.cast.start !== next.start || f.cast.key !== next.from : f.last !== next.from) return 'drop';
   if (now < next.at) return 'wait';
   return canLiveCast(f, next.key, now) ? 'send' : 'drop';
