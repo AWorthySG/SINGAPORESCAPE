@@ -3,8 +3,35 @@ import { createPartyView } from './islandParty.js';
 import { createTradeView } from './islandTrades.js';
 import { createGuildView } from './islandGuilds.js';
 import { createRaidView } from './islandRaidView.js';
+import { createCharacterTrade, renderCharacterReceipts } from './characterTrade.js';
+import { tradeCheckpoint } from '../game/tradeCheckpoint.js';
 
-const tabs = { party: createPartyView, trade: createTradeView, guild: createGuildView };
+const tabs = { party: createPartyView, trade: trading, guild: createGuildView };
+
+function trading(parent, send, game) {
+  let mode, current;
+  return {
+    update(data) {
+      const next = data.trade?.kind === 'character' ? 'character' : data.trade ? 'raid' : 'idle';
+      if (next !== mode) {
+        current?.destroy();
+        parent.replaceChildren();
+        mode = next;
+        if (mode === 'idle') {
+          const help = document.createElement('section');
+          help.className = 'ct-trade ct-intro';
+          help.innerHTML = '<h3>Bag and bank</h3><p>Choose a nearby player in <b>People</b> and select <b>Trade items &amp; coins</b>. Offer up to 12 stacks and choose where to receive them.</p>';
+          parent.append(help);
+          renderCharacterReceipts(parent, game.tradeReceipts);
+        }
+        current = mode === 'character' ? createCharacterTrade(parent, send, game) : createTradeView(parent, send);
+        parent.scrollTop = 0;
+      }
+      current.update(mode === 'character' ? data.trade : data);
+    },
+    destroy() { current?.destroy(); parent.replaceChildren(); },
+  };
+}
 
 // Use the game's separate combat scene and a modal top layer. No world
 // attack, gathering timer, key binding or local reward can run underneath.
@@ -54,6 +81,14 @@ export function installIslandSocial(ui, island, { panel, toggle, open, close, no
   const other = panel.querySelector('.is-other');
   const buttons = [...panel.querySelectorAll('.is-tabs button')];
   let tab = 'people', view, battle, dismissed, incoming = '';
+  const checkpoint = tradeCheckpoint(island, text => {
+    if (!document.hidden && island.state === 'online') {
+      suspend();
+      open();
+      show('trade');
+    }
+    alertPlayer(text);
+  });
   function suspend() {
     view?.destroy();
     view = null;
@@ -63,7 +98,7 @@ export function installIslandSocial(ui, island, { panel, toggle, open, close, no
     if (panel.hidden || tab === 'people' || !packet) return;
     if (!view) {
       other.replaceChildren();
-      view = tabs[tab](other, send);
+      view = tabs[tab](other, send, game);
     }
     view.update(packet.data, island.id);
   }
@@ -124,6 +159,7 @@ export function installIslandSocial(ui, island, { panel, toggle, open, close, no
       return true;
     }
     const sent = island.command(msg);
+    if (sent) checkpoint.sent(msg);
     if (!sent) notice('Waiting for the island connection.');
     return sent;
   }
@@ -131,6 +167,8 @@ export function installIslandSocial(ui, island, { panel, toggle, open, close, no
 
   island.onPacket = (packet, old) => {
     const { type, data } = packet;
+    checkpoint.receive(packet);
+    if (type === 'exchange') return;
     if (type === 'reset') {
       endBattle();
       dismissed = null;
@@ -161,9 +199,11 @@ export function installIslandSocial(ui, island, { panel, toggle, open, close, no
     if (type === 'trade') {
       const offer = data.trade;
       if (offer?.status === 'pending' && offer.incoming && old?.data.trade?.id !== offer.id) {
-        alertPlayer(offer.peer.name + ' offered a trade. Open Shared island → Trade.');
+        alertPlayer(offer.peer.name + (offer.kind === 'character' ? ' offered a Bag and bank trade.' : ' offered a raid trade.') + ' Open Shared island → Trade.');
       }
-      if (!offer && old?.data.trade) {
+      if (!offer && old?.data.trade?.kind === 'character') {
+        if (old.data.trade.status !== 'settling') alertPlayer('Trade ended. Both players keep their items.');
+      } else if (!offer && old?.data.trade) {
         const receipt = data.inventory.history[0];
         alertPlayer(receipt && receipt.at !== old.data.inventory.history[0]?.at ?
           'Trade complete. View your receipt in Trade.' : 'Trade ended. Both players keep their items.');
@@ -175,8 +215,8 @@ export function installIslandSocial(ui, island, { panel, toggle, open, close, no
   return {
     show, suspend,
     reopen() { show(incoming || tab); },
-    invite(kind, target) {
-      if (send({ op: kind + '.invite', target })) show(kind);
+    invite(kind, target, tradeKind) {
+      if (send({ op: kind + '.invite', target, kind: tradeKind })) show(kind);
     },
   };
 }

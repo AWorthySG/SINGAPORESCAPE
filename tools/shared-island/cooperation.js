@@ -177,9 +177,16 @@ export class Cooperation {
     if (op.startsWith('trade.')) {
       const peer = op === 'trade.invite' ? this.peer(me, msg.target) : null;
       requireThat(!peer || !this.teamOf.get(peer.id)?.raid, 'That player is fighting a boss.');
+      if (peer && msg.kind === 'character') requireThat(peer.bagTrades && me.bagTrades,
+        'Both players must refresh the game to trade Bag and bank items.');
       if (this.trades.busy(me) && op !== 'trade.cancel') {
         const other = this.trades.view(me).trade?.peer;
         this.peer(me, other?.id);
+      }
+      if (op === 'trade.prepare') {
+        const payload = this.trades.prepare(me, msg, now);
+        if (payload) for (const p of payload.players) this.trade(p.id);
+        return payload;
       }
       const ids = this.db.atomic(() => this.trades.command(me, msg, peer, now));
       for (const key of ids) this.trade(key);

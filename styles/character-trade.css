@@ -1,0 +1,152 @@
+/* Matches the paper and enamel used in Shared island. The editor scrolls
+   within its item list so the main controls remain close on small screens. */
+.ct-trade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  color: var(--is-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ct-trade :is(.ct-line, .ct-receipt summary) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ct-trade .ct-line > :first-child { flex: 1; min-width: 90px; }
+.ct-trade .ct-badge {
+  font-size: var(--is-small);
+  font-weight: 950;
+  background: #d9f2df;
+  color: #135341;
+  border-radius: 18px;
+  padding: 5px 9px;
+  text-align: center;
+}
+.ct-trade .ct-badge.ct-urgent { background: #ffe0bc; color: #893912; }
+.ct-trade :is(.ct-card, .ct-receipt) {
+  background: #fffaf0;
+  border: 1px solid #c8ae83;
+  border-radius: 14px;
+  padding: 9px;
+}
+.ct-trade .ct-card {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 7px;
+}
+.ct-trade .ct-in { background: linear-gradient(150deg, #f0fff1, #daf2eb); border-color: #69a78b; }
+.ct-trade .ct-card .ct-line { border-bottom: 1px solid #31455333; padding-bottom: 5px; }
+.ct-trade .ct-receipt { padding: 0; overflow: hidden; }
+.ct-trade .ct-receipt summary {
+  list-style: none;
+  padding: 10px;
+  font-weight: 950;
+  cursor: var(--cur-pointer,pointer);
+}
+.ct-trade .ct-receipt summary::-webkit-details-marker { display: none; }
+.ct-trade .ct-receipt summary::after { content: '+'; font-size: 20px; color: #17584a; }
+.ct-trade .ct-receipt[open] summary::after { content: '−'; }
+.ct-trade .ct-receipt summary > span { flex: 1; }
+.ct-trade .ct-receipt .ct-card { margin: 0 6px 6px; }
+.ct-trade .ct-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+.ct-trade .ct-art {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: #f6ebd1;
+  border: 2px solid #dacaa5;
+  box-sizing: border-box;
+}
+.ct-trade .ct-art :is(img,svg) { display: block; object-fit: contain; }
+.ct-trade .ct-details strong { font-size: max(14px, var(--fs-md)); }
+.ct-trade .ct-qty {
+  max-width: 126px;
+  color: #114d46;
+  font-size: max(14px, var(--is-small));
+  font-weight: 950;
+  text-align: right;
+}
+.ct-trade :is(.ct-pair, .ct-amount, .ct-filter) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.ct-trade .ct-filter { grid-template-columns: .7fr .9fr .95fr 1.8fr; gap: 4px; }
+#island-panel .ct-trade button { padding-inline: 5px; }
+#island-panel .ct-trade .ct-filter button {
+  font-size: var(--is-small);
+  padding: 3px 1px;
+  min-height: 34px;
+  border-width: 1px;
+}
+#island-panel .ct-trade :is(.ct-pair, .ct-filter) [aria-pressed="true"] {
+  color: var(--hud-ivory);
+  background: var(--hud-enamel);
+  border-color: #173742;
+}
+.ct-trade .ct-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  overflow-y: auto;
+  max-height: clamp(154px, 30vh, 300px);
+  scrollbar-width: thin;
+  padding: 4px;
+  margin: -4px;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#island-panel .ct-list .ct-row { border: 1px solid #d4c29d; padding: 6px; background: #fffcf4; }
+#island-panel .ct-list .ct-row[aria-pressed="true"] { background: #e0f7e9; border-color: #26835b; }
+#island-panel .ct-list .ct-row[aria-pressed="false"] .ct-qty { font-size: 23px; padding-inline: 4px; }
+#island-panel .ct-list .ct-row:hover { border-color: #39856e; }
+.ct-trade .ct-amount { background: #e8f1ee; border-radius: 12px; padding: 8px; }
+.ct-trade .ct-wide { grid-column: 1 / -1; }
+#island-panel .ct-trade .ct-line select { width: auto; min-width: 103px; }
+#island-panel .ct-trade :is(.ct-note, .ct-warning) {
+  padding: 9px;
+  border-radius: 10px;
+  font-size: max(14px,var(--is-small));
+  color: #164838;
+  background: #e0f5e4;
+}
+#island-panel .ct-trade .ct-warning { color: #783118; background: #ffe6c1; }
+#island-panel .ct-trade .ct-gift { color: #fffaf2; background: #8b361e; }
+#island-panel .ct-trade .ct-cancel { border-width: 1px; color: #7b3525; }
+@media (max-width: 375px) {
+  .ct-trade .ct-row { grid-template-columns: 40px minmax(0, 1fr); gap: 3px 6px; }
+  .ct-trade .ct-art { grid-row: span 2; }
+  .ct-trade .ct-qty { grid-column: 2; text-align: left; max-width: none; }
+  #island-panel .ct-list .ct-row[aria-pressed="false"] .ct-qty { display: none; }
+  .ct-trade .ct-amount { grid-template-columns: minmax(0,1fr); }
+}
+
+#island-panel .is-actions .is-trade-invite { grid-column: 1 / -1; grid-row: 1; }
+#island-panel .ct-intro {
+  background: #e5f3df; padding: 10px 12px;
+  border: 2px solid #286550; border-radius: 14px;
+}
+#exchange-progress {
+  box-sizing: border-box; margin: auto; max-width: min(92vw, 360px); padding: 20px;
+  background: #fff6e6; color: #152d34; border: 3px solid #152d34; border-radius: 19px;
+  text-align: center; font: 800 16px/1.4 var(--font, sans-serif); box-shadow: 0 5px 0 #162f3b;
+}
+#exchange-progress::backdrop { background: rgb(10 34 42 / 58%); }
+#exchange-progress h2 { font-size: 21px; margin: 0; }
+#exchange-progress p { margin-block: 9px; }
+#exchange-progress small { display: block; color: #405258; font-size: 14px; }
+#exchange-progress button {
+  margin-top: 14px; border-radius: 24px; padding: 9px 18px; background: #8fdcac;
+  border: 2px solid #152d34; color: inherit; font: inherit; cursor: pointer;
+}

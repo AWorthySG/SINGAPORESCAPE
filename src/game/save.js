@@ -225,6 +225,22 @@ export function snapshot(game) {
   return captureSnapshot(game, false);
 }
 
+// Recent trades are receipts, never instructions to add or remove items.
+// Keep nested lines detached when exposing a snapshot or restoring an import.
+function readTradeReceipts(data) {
+  if (!data.tradeSeal || !Array.isArray(data.tradeReceipts)) return undefined;
+  const lines = rows => rows.slice(0, 12).filter(row => row && typeof row.id === 'string' &&
+    Object.hasOwn(ITEMS, row.id) && Number.isSafeInteger(row.qty) && row.qty > 0 &&
+    (row.source === 'bag' || row.source === 'bank')).map(({ id, qty, source, q }) =>
+      ({ id, qty, source, ...(typeof q === 'string' && q.length <= 16 ? { q } : {}) }));
+  return data.tradeReceipts.slice(0, 3).filter(r => r && typeof r.id === 'string' &&
+    Number.isSafeInteger(r.at) && typeof r.name === 'string' && Array.isArray(r.sent) &&
+    Array.isArray(r.received) && (r.dest === 'bag' || r.dest === 'bank')).map(r => ({
+      id: r.id.slice(0, 80), at: r.at, name: r.name.slice(0, 16), sent: lines(r.sent),
+      received: lines(r.received), dest: r.dest,
+    }));
+}
+
 // Only internal writes can borrow the detached slot arrays. An exported
 // snapshot belongs to its caller and may be edited before being restored.
 function captureSnapshot(game, reuseSlots) {
@@ -270,6 +286,8 @@ function captureSnapshot(game, reuseSlots) {
     inventory: reuseSlots ? copySlots(game.inventory, game.inventory.slots) : game.inventory.serialize(),
     equipment: game.equipment.serialize(),
     bank: reuseSlots ? copySlots(game.bank, game.bank.items) : game.bank.serialize(),
+    tradeSeal: game.tradeSeal,
+    tradeReceipts: readTradeReceipts(game),
     quests: game.quests,
     primaryQuestId: game.primaryQuestId,
     achievements: [...game.achievements],
@@ -371,7 +389,7 @@ function uploadSummary(data) {
   for (const id in data.quests) {
     if (Object.hasOwn(data.quests, id) && data.quests[id]?.state === 'done') quests++;
   }
-  return { fields: { player, skills, skillXpRevision, jobClass, playMs, savedAt }, quests };
+  return { fields: { player, skills, skillXpRevision, jobClass, playMs, savedAt, tradeSeal: data.tradeSeal }, quests };
 }
 
 export function uploadFields(raw) {
@@ -1229,6 +1247,8 @@ function loadFields(game, data) {
   game.inventory.load(data.inventory);
   game.equipment.load(data.equipment);
   game.bank.load(data.bank);
+  game.tradeSeal = typeof data.tradeSeal === 'string' && /^[a-f0-9]{32}$/.test(data.tradeSeal) ? data.tradeSeal : undefined;
+  game.tradeReceipts = game.tradeSeal ? readTradeReceipts(data) || [] : [];
   assignLegacyQuality(game);   // old saves' per-item quality tally goes onto the copies you own
   bankLockedGear(game);     // before calculating max HP or fitting class-specific off-hands
 

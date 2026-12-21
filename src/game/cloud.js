@@ -51,6 +51,7 @@ export function saveSummary(data) {
     totalLevel, totalXp, quests,
     playMs: typeof data.playMs === 'number' ? Math.floor(data.playMs) : 0,
     savedAt: typeof data.savedAt === 'number' ? data.savedAt : 0,
+    ...(data.tradeSeal ? { tradeSeal: data.tradeSeal } : {}),
   };
 }
 
@@ -78,7 +79,9 @@ export function decideSync({ local, cloud, last }) {
     if (last?.rev === cloud.rev && last.savedAt === 0) return 'upload';
     return local.savedAt === last?.savedAt ? 'download' : 'choose';
   }
-  if (!local) return 'download';
+  // A completed trade changed two accounts. A stale or imported device
+  // checkpoint cannot win by timestamp, even if both saves moved on.
+  if (!local || local.tradeSeal !== cloud.tradeSeal) return 'download';
   if (cloud.summary?.savedAt && cloud.summary.savedAt === local.savedAt) return 'link';
   if (last) {
     if (cloud.rev === last.rev) return local.savedAt === last.savedAt ? 'none' : 'upload';
@@ -147,6 +150,7 @@ function handoffBody(raw, baseRev, automatic, baseline) {
     for (const [key, value] of Object.entries(current)) {
       if (JSON.stringify(value) !== JSON.stringify(old[key])) fields[key] = value;
     }
+    if (current.tradeSeal) fields.tradeSeal = current.tradeSeal;
     const removed = Object.keys(old).filter(key => !Object.hasOwn(current, key));
     return JSON.stringify({ ...request, delta: { fields, removed } });
   }
@@ -545,6 +549,18 @@ export class CloudSync {
       }
     }
     if (r.status === 409) {
+      if (r.data.rev && !r.data.deleted && r.data.tradeSeal !== summary.tradeSeal) {
+        // No keep-device option for a pre-trade copy. On a page exit,
+        // boot will reconcile the trade before the world opens again.
+        this._uncertain = null;
+        if (keepalive || storage()?.getItem(SAVE_KEY) !== raw || (this.game && !ownsCurrentSave(raw))) {
+          this._set('error', 'A trade changed your save. Reopen the game to load it.');
+          return false;
+        }
+        this._set('checking', 'Loading your updated trade history…');
+        await this.takeCloud({ booting: !this.game, parked: r.data.parked });
+        return false;
+      }
       this.choice = { local: summary, cloud: { rev: r.data.rev, savedAt: r.data.savedAt, summary: r.data.summary,
         ...(r.data.deleted ? { deleted: true } : {}) } };
       this._set('conflict');
@@ -571,7 +587,7 @@ export class CloudSync {
    *  one the cloud took, at most once a minute (sooner retries after a failure
    *  back off). Cheap: reads one string, no JSON parse unless uploading. */
   tick() {
-    if (this._paused || !this.account || this._busy || this._handingOff || this.choice || this.status === 'checking' ||
+    if (this.tradePending || this._paused || !this.account || this._busy || this._handingOff || this.choice || this.status === 'checking' ||
         globalThis.navigator?.onLine === false) return false;
     const last = this.last;
     const gap = this._fails ? this.retryDelay() : (last ? UPLOAD_EVERY_MS : 0);
@@ -619,7 +635,8 @@ export class CloudSync {
   /** Main calls this after saving locally. The keepalive can finish if the
    * page closes, and visibilitychange plus pagehide share a single attempt. */
   async flushOnLeave() {
-    if (this._leaveFlushed || !this.account || this.choice || this._busy || this.status === 'checking' || this.status === 'unavailable') return false;
+    if (this.tradePending || this._leaveFlushed || !this.account || this.choice || this._busy ||
+        this.status === 'checking' || this.status === 'unavailable') return false;
     const raw = storage()?.getItem(SAVE_KEY);
     if (!raw || rawSavedAt(raw) === this.last?.savedAt) return false;
     this._leaveFlushed = true;

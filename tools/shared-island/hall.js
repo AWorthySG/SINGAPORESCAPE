@@ -93,7 +93,7 @@ export class IslandHall extends DurableObject {
     const now = Date.now();
     if (now >= me.expires) return this.remove(ws, 4000);
     if (now - me.start >= 1000) { me.start = now; me.poses = me.commands = 0; }
-    if (typeof raw !== 'string' || raw.length > 1024) return this.remove(ws, 4004);
+    if (typeof raw !== 'string' || raw.length > 4096) return this.remove(ws, 4004);
     let msg;
     try { msg = JSON.parse(raw); } catch { return this.remove(ws, 4004); }
     if (typeof msg?.op === 'string') {
@@ -115,7 +115,8 @@ export class IslandHall extends DurableObject {
           if (now < me.nextInvite) return this.coop.notice(me.id, 'Please wait a moment before another invitation.');
           me.nextInvite = now + 1800;
         }
-        this.coop.command(me, msg, now);
+        const payload = this.coop.command(me, msg, now);
+        if (msg.op === 'trade.prepare' && payload) return this.settle(payload);
         if (msg.op === 'party.start' && this.timer) {
           clearTimeout(this.timer);
           this.timer = null;
@@ -133,6 +134,7 @@ export class IslandHall extends DurableObject {
     const pose = readPose(msg);
     if (!pose || ++me.poses > 16) return this.remove(ws, 4004);
     const old = me.pose;
+    if (msg.bagTrades === true) me.bagTrades = true;
     me.pose = pose;
     me.last = now;
     if (REACTIONS.includes(msg.emote) && now >= me.until) {
@@ -154,6 +156,27 @@ export class IslandHall extends DurableObject {
       }
     }
     if (msg.ping) this.send(me.id, { type: 'ack' });
+  }
+
+  async settle(payload) {
+    // The authenticated API consumes both approvals and updates both saves
+    // together. An ambiguous reply is resolved from the player's own save.
+    let message = '';
+    const body = JSON.stringify({ action: 'settleTrade', ...payload });
+    try {
+      const response = await fetch('https://adventure.a-worthy.com/api/arena', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'error',
+        signal: AbortSignal.timeout(18000), body,
+      });
+      if (!response.ok && response.status < 500) {
+        const result = await response.json();
+        if (typeof result.error === 'string' && result.error.length < 160) message = result.error;
+      }
+    } catch { /* each browser checks the committed revision before resuming */ }
+    for (const id of this.coop.trades.resolve(payload.id)) {
+      this.send(id, { type: 'exchange', id: payload.id, message });
+      this.coop.trade(id);
+    }
   }
 
   schedule() {

@@ -8,6 +8,7 @@ const OVERVIEW_ROWS = [
 ];
 
 const EFFECT_GROUPS = [
+  ['training', 'Training bonuses'],
   ['consumable', 'Food & potions'], ['blessing', 'Blessings'], ['combat', 'Combat buffs'], ['slayer', 'Slayer'],
 ];
 

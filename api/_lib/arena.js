@@ -37,6 +37,8 @@ import { randomBytes } from 'node:crypto';
 import { duelRoom, ROOM_ACTIONS } from './duelRooms.js';
 import { liveTicket, liveRedeem } from './liveTickets.js';
 import { islandTicket, islandRedeem } from './islandTickets.js';
+import { prepareTrade, settleTrade } from './characterTrades.js';
+import { resolveTrade } from './resolveTrade.js';
 import { liveLadder } from './liveLadder.js';
 import { HttpError, send, sendError, checkOrigin, readJson } from './http.js';
 import { envDeps, ready, limit, requireUser, USERNAME_RE } from './accounts.js';
@@ -195,16 +197,22 @@ export function makeArenaHandler(getDeps = envDeps) {
       const deps = getDeps();
       ready(deps);
       const body = await readJson(req, 16 * 1024);
-      if (body.action === 'liveRedeem' || body.action === 'islandRedeem') {
+      if (body.action === 'liveRedeem' || body.action === 'islandRedeem' || body.action === 'settleTrade') {
         // Only the match server should exchange a ticket. Browser requests
         // and requests carrying account credentials cannot consume one.
         if (req.headers?.origin || req.headers?.['sec-fetch-site'] || req.headers?.authorization) {
           throw new HttpError(403, 'Connect through the live match server.', 'server_only');
         }
+        if (body.action === 'settleTrade') return send(res, 200, await settleTrade(deps, body));
         const redeem = body.action === 'islandRedeem' ? islandRedeem : liveRedeem;
         return send(res, 200, await redeem(deps, body.ticket));
       }
       const account = await requireUser(req, deps);
+      if (body.action === 'prepareTrade' || body.action === 'resolveTrade') {
+        await limit(deps, 'exchangeUser', account.username);
+        const action = body.action === 'prepareTrade' ? prepareTrade : resolveTrade;
+        return send(res, 200, await action(deps, account, body));
+      }
       if (body.action === 'islandTicket') return send(res, 200, await islandTicket(deps, account, body));
       const user = account.username;
       if (body.action === 'liveTicket') return send(res, 200, await liveTicket(deps, user, body));
