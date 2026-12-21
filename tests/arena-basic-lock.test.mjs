@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceLiveMatch, createLiveMatch, liveTiming, reachFor } from '../src/arena/liveCombat.js';
-import { basicTarget, createBasicLock, LOCK_FRESH_MS } from '../src/arena/liveLock.js';
+import { basicTarget, createBasicLock, lockedSkillAim, LOCK_FRESH_MS } from '../src/arena/liveLock.js';
 import { afterLockedBasic, canFollow, followState } from '../src/ui/liveFollowUp.js';
 
 const court = (cls = 'sniper') => createLiveMatch([cls, 'swordsman'], 1800000000037);
@@ -84,6 +84,61 @@ test('projectiles lead a walking rival but do not predict a dodge', () => {
   assert.ok(Math.abs(Math.hypot(ax, ay) - 1) < 1e-9);
   foe.dash = { x: 0, y: 1, speed: 650, end: s.start + 200 };
   assert.deepEqual(basicTarget(s, 0, s.start), { seat: 1, ax: 1, ay: 0 });
+});
+
+test('a locked Sniper skill leads a crossing rival for its own wind-up', () => {
+  const s = court('sniper');
+  s.fighters[1].vy = 150;
+  const basic = basicTarget(s, 0, s.start);
+  const shot = lockedSkillAim(s, 0, 'X', basic.seat);
+  const ultimate = lockedSkillAim(s, 0, 'B', basic.seat);
+  assert.ok(basic.ay > 0 && basic.ay < shot.ay && shot.ay < ultimate.ay);
+  assert.ok(Math.abs(Math.hypot(ultimate.ax, ultimate.ay) - 1) < 1e-9);
+});
+
+test('a queued free-for-all skill tracks its original rival even when another rival moves closer', () => {
+  const s = four('ffa4'), [rival, other, , me] = s.fighters;
+  put(me, 500, 200);
+  put(rival, 500, 100);
+  put(other, 730, 200);
+  const seat = basicTarget(s, 3, s.start).seat;
+  assert.equal(seat, 0);
+  assert.deepEqual(lockedSkillAim(s, 3, 'T', seat), { seat: 0, ax: 0, ay: -1 });
+  put(rival, 250, 200);
+  put(other, 570, 200);
+  assert.equal(basicTarget(s, 3, s.start + 50).seat, 1);
+  assert.deepEqual(lockedSkillAim(s, 3, 'T', seat), { seat: 0, ax: -1, ay: 0 });
+  rival.outAt = s.start + 100;
+  assert.equal(lockedSkillAim(s, 3, 'T', seat), null);
+  assert.equal(lockedSkillAim(four('2v2'), 0, 'X', 2), null);
+});
+
+test('a selected rival must remain visible and within the tapped skill’s reach', () => {
+  const s = createLiveMatch(['pistoler', 'archer'], 0, { map: 'battleground' });
+  const [me, foe] = s.fighters;
+  put(me, 500, 820);
+  put(foe, 740, 820);
+  assert.equal(lockedSkillAim(s, 0, 'X', 1), null);
+  me.y = foe.y = 1000;
+  foe.x = me.x + reachFor(me.cls, 'X');
+  assert.equal(basicTarget(s, 0, s.start), null);
+  assert.equal(lockedSkillAim(s, 0, 'X', 1).seat, 1);
+  foe.x++;
+  assert.equal(lockedSkillAim(s, 0, 'X', 1), null);
+  assert.equal(lockedSkillAim(s, 0, 'B', 1).seat, 1);
+});
+
+test('a defensive retreat faces the rival without leading, while Guard and vehicle passives take no aim', () => {
+  const s = court('sniper');
+  s.fighters[1].vy = 150;
+  assert.deepEqual(lockedSkillAim(s, 0, 'C', 1), { seat: 1, ax: 1, ay: 0 });
+  assert.equal(lockedSkillAim(s, 0, 'G', 1), null);
+  for (const cls of ['bus_captain', 'delivery_rider']) {
+    const match = court(cls);
+    put(match.fighters[1], 400, 200);
+    assert.ok(lockedSkillAim(match, 0, 'X', 1));
+    assert.equal(lockedSkillAim(match, 0, 'B', 1), null);
+  }
 });
 
 test('a sent manual skill holds off basic attacks through acknowledgement and cast recovery', () => {

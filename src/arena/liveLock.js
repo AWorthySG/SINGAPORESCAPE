@@ -1,4 +1,4 @@
-// The room still receives a normal, directional Z press. No target ID,
+// The room still receives a normal, directional button press. No target ID,
 // damage or hit confirmation travels from a player's device.
 import { canLiveCast, reachFor } from './liveCombat.js';
 import { getLiveMap, lineOfSight } from './liveMap.js';
@@ -31,12 +31,28 @@ export function basicTarget(state, seat, now, current = null, tap = null) {
   const me = state.fighters[seat];
   if (!me || me.hp <= 0 || me.outAt || state.winner != null || now < state.start || now >= state.end) return null;
   const foe = pick(state, seat, current, tap);
-  if (!foe) return null;
+  return foe ? aimAtRival(state, seat, foe, 'Z') : null;
+}
+
+// A queued tap keeps the selected seat. Only update its direction, even
+// if a different rival becomes the nearest during the previous recovery.
+export function lockedSkillAim(state, seat, key, targetSeat) {
+  const me = state.fighters[seat], foe = state.fighters[targetSeat];
+  if (!me || !foe || me.hp <= 0 || me.outAt || foe.hp <= 0 || foe.outAt ||
+      me.team === foe.team || state.winner != null) return null;
+  const reach = reachFor(me.cls, key);
+  if (!reach || Math.hypot(foe.x - me.x, foe.y - me.y) > reach ||
+      !lineOfSight(getLiveMap(state.map), me, foe)) return null;
+  return aimAtRival(state, seat, foe, key);
+}
+
+function aimAtRival(state, seat, foe, key) {
+  const me = state.fighters[seat];
   // Lead a walking rival using the same wind-up and flight time as practice.
   // Don't predict a dash through a wall or turn a dodge into a homing shot.
   let point = foe;
   if ((foe.vx || foe.vy) && !foe.dash && Math.hypot(foe.vx, foe.vy) <= 270) {
-    const ahead = lead(state, seat, foe, 'Z');
+    const ahead = lead(state, seat, foe, key);
     if (lineOfSight(getLiveMap(state.map), me, ahead)) point = ahead;
   }
   const x = point.x - me.x, y = point.y - me.y, d = Math.hypot(x, y);
