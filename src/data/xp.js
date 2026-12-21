@@ -163,5 +163,6 @@ export function migrateSkillXp(skills, id, xp, revision) {
 }
 export const migrateLegacySkillXp = (id, xp) => migrateSkillXp(null, id, xp, 0);
 export const agilityAsCombatXp = xp => translateXp(xp, LIFE_MAX_LEVEL, XP_TABLE, COMBAT_XP_TABLE);
+export const agilityAsLifeXp = xp => translateXp(xp, LIFE_MAX_LEVEL, COMBAT_XP_TABLE, XP_TABLE);
 /** Express current XP on the original scale for the combined Dance rating. */
 export const legacyEquivalentXp = (xp, id) => translateXp(xp, COMBAT_MAX_LEVEL, skillCurve(null, id), LEGACY_XP_TABLE);

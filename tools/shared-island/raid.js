@@ -1,7 +1,7 @@
 // Battle time, targets, damage and support are decided in the island room.
 // Saved rounds contain only plain data. Advancing a delayed room processes
 // every missed deadline in order before it accepts a new action.
-import { RAID_BOSSES, RAID_COOLDOWNS, raidKit } from '../../src/arena/islandRaid.js';
+import { LINK_MS, RAID_BOSSES, RAID_COOLDOWNS, raidKit, raidPair } from '../../src/arena/islandRaid.js';
 
 const attacks = {
   wave: { name: 'Breaking wave', scope: 'all', windup: 2700, damage: 29 },
@@ -132,6 +132,36 @@ function heal(raid, user, target, value) {
   return amount;
 }
 
+function linkSkills(raid, p, now) {
+  const link = raid.link;
+  const first = link?.until > now && raid.players.find(other => other.id === link.id && other.hp);
+  const pair = first && raidPair(first.cls, p.cls);
+  if (!pair) {
+    raid.link = { id: p.id, until: now + LINK_MS };
+    return null;
+  }
+  raid.link = null;
+  raid.combo = { at: now, from: first.id, to: p.id };
+  // Fixed damage is added after individual multipliers. The completion
+  // counts as part of the second strike for phase changes and interrupts.
+  switch (pair.effect) {
+    case 'barrage': return { damage: 24 };
+    case 'break': return { damage: 14, interrupt: 36 };
+    case 'cover':
+      for (const actor of [first, p]) actor.guardUntil = Math.max(actor.guardUntil, now + 2000);
+      return { damage: 8 };
+    case 'tempo':
+      for (const actor of [first, p]) actor.cd.skill = Math.max(now, actor.cd.skill - 1400);
+      return { damage: 8 };
+    case 'rescue':
+      for (const actor of raid.players) if (actor.hp) heal(raid, p, actor, 12);
+      return { damage: 6 };
+    case 'expose':
+      raid.markUntil = now + 3500;
+      return { damage: 10 };
+  }
+}
+
 function strike(raid, p, skill, now) {
   const kit = raidKit(p.cls);
   const effect = skill ? kit.effect : '';
@@ -154,14 +184,15 @@ function strike(raid, p, skill, now) {
   if (raid.markUntil > now) damage *= 1.2;
   if (p.perk === 'fang') damage *= 1.1;
   if (effect === 'mark') raid.markUntil = now + 3000;
-  damage = Math.min(raid.hp, Math.round(damage));
+  const pair = skill && linkSkills(raid, p, now);
+  damage = Math.min(raid.hp, Math.round(damage) + (pair?.damage || 0));
   raid.hp -= damage;
   p.contribution += damage;
   p.lastValue = damage;
   if (!raid.hp) return finish(raid, true, now, RAID_BOSSES[raid.bossId].name + ' defeated!');
   const warning = raid.warning;
   if (warning?.breakLeft > 0) {
-    warning.breakLeft -= damage * (effect === 'break' ? 2 : 1);
+    warning.breakLeft -= damage * (effect === 'break' ? 2 : 1) + (pair?.interrupt || 0);
     if (warning.breakLeft <= 0) {
       announce(raid, now, p.name + ' interrupted ' + warning.name + '!');
       recoverBoss(raid, now);
@@ -204,6 +235,8 @@ export function actRaid(raid, playerId, action, now) {
 export function publicRaid(raid) {
   const { bossId, hp, maxHp, phase, startsAt, endsAt, now, status, players, warning, event, markUntil } = raid;
   return { bossId, hp, maxHp, phase, startsAt, endsAt, now, status, markUntil, event, warning,
+    link: raid.link?.until > now ? raid.link : null,
+    combo: raid.combo?.at + 2500 > now ? raid.combo : null,
     players: players.map(({ id, name, cls, perk, hp, maxHp, contribution, guardUntil, cd, lastAction, lastAt, lastTarget, lastValue }) =>
       ({ id, name, cls, perk, hp, maxHp, contribution, guardUntil, cd, lastAction, lastAt, lastTarget, lastValue })) };
 }

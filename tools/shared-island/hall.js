@@ -4,6 +4,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { HALL_PROTOCOL, ISLAND_CAP, REACTIONS, EMOTE_MS, nearby, readPose } from '../../src/arena/islandProtocol.js';
 import { Cooperation } from './cooperation.js';
+import { Community } from './community.js';
+import { Kitchen } from './kitchen.js';
+import { IslandResponse } from './islandResponse.js';
 
 function records(storage) {
   const sql = storage.sql;
@@ -35,13 +38,21 @@ export class IslandHall extends DurableObject {
     this.channels = new Map();
     this.accounts = new Map();
     this.coop = new Cooperation(records(ctx.storage), this.online, (id, data) => this.send(id, data));
+    this.apps = {
+      community: this.coop.community = new Community(this.coop),
+      kitchen: this.coop.kitchen = new Kitchen(this.coop),
+      response: new IslandResponse(this.coop),
+    };
     for (const ws of ctx.getWebSockets()) {
       const me = ws.deserializeAttachment();
       if (me && ws.readyState === WebSocket.OPEN) this.register(ws, me);
     }
     // A timer prevents hibernation while a party or offer is in progress.
     // Rebuild passive guild subscriptions after ordinary socket hibernation.
-    for (const me of this.online.values()) this.coop.guild(me);
+    for (const me of this.online.values()) {
+      this.coop.guild(me);
+      for (const app of Object.values(this.apps)) app.restore?.(me);
+    }
   }
   send(id, data) {
     try { this.sockets.get(id)?.send(JSON.stringify(data)); } catch { /* close callback removes the member */ }
@@ -83,6 +94,7 @@ export class IslandHall extends DurableObject {
     this.send(id, { type: 'welcome', id, count: this.channels.get(channel).size });
     this.count(channel);
     this.coop.join(me);
+    for (const app of Object.values(this.apps)) app.join?.(me);
     if (this.online.size === 1) await this.ctx.storage.setAlarm(now + 10000);
     return upgrade(client);
   }
@@ -107,6 +119,7 @@ export class IslandHall extends DurableObject {
           if (me.muted.length > 48) me.muted.shift();
           this.coop.separate(me, msg.target);
         }
+        for (const app of Object.values(this.apps)) app.mute?.(me, msg.target, msg.muted);
         ws.serializeAttachment(me);
         return;
       }
@@ -115,6 +128,8 @@ export class IslandHall extends DurableObject {
           if (now < me.nextInvite) return this.coop.notice(me.id, 'Please wait a moment before another invitation.');
           me.nextInvite = now + 1800;
         }
+        const prefix = msg.op.split('.')[0];
+        if (Object.hasOwn(this.apps, prefix)) return this.apps[prefix].command(me, msg, now);
         const payload = this.coop.command(me, msg, now);
         if (msg.op === 'trade.prepare' && payload) return this.settle(payload);
         if (msg.op === 'party.start' && this.timer) {
@@ -180,11 +195,15 @@ export class IslandHall extends DurableObject {
   }
 
   schedule() {
-    if (this.timer || !this.coop.pending) return;
+    if (this.timer || !(this.coop.pending || Object.values(this.apps).some(a => a.pending))) return;
     const active = [...this.coop.teams].some(t => t.raid);
     this.timer = setTimeout(() => {
       this.timer = null;
-      try { this.coop.tick(Date.now()); } finally { this.schedule(); }
+      try {
+        const now = Date.now();
+        this.coop.tick(now);
+        for (const app of Object.values(this.apps)) app.tick?.(now);
+      } finally { this.schedule(); }
     }, active ? 250 : 1000);
   }
   remove(ws, code, explicit = false) {
@@ -200,6 +219,7 @@ export class IslandHall extends DurableObject {
     for (const p of room) if (nearby(me.pose, p.pose)) this.send(p.id, { type: 'gone', id: me.id });
     this.count(me.channel);
     this.coop.disconnect(me, Date.now(), explicit);
+    for (const app of Object.values(this.apps)) app.disconnect?.(me, Date.now(), explicit);
     this.schedule();
   }
   webSocketClose(ws) { this.remove(ws, 1000); }
@@ -209,6 +229,7 @@ export class IslandHall extends DurableObject {
   }
   async alarm() {
     this.prune(Date.now());
+    this.apps.response.alert(Date.now());
     if (this.online.size) await this.ctx.storage.setAlarm(Date.now() + 10000);
   }
 }

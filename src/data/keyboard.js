@@ -18,6 +18,8 @@ export const LOCAL_MAP_SHORTCUT = 'Shift+M';
 export const BOSS_FINDER_SHORTCUT = 'Shift+T';
 export const IMPROVE_GEAR_SHORTCUT = 'Shift+I';
 export const COMBAT_POTION_SHORTCUT = 'Shift+F';
+export const REACTION_SHORTCUT = 'Shift+H';
+export const STEP_SHORTCUT = 'Shift+Y';
 export const DEPOSIT_LOOT_SHORTCUT = 'Shift+L';
 export const BANK_AMOUNT_SHORTCUTS = { 1: 1, 5: 5, X: 10, A: Infinity };
 
@@ -38,6 +40,7 @@ export const KEYBOARD_GROUPS = [
     ['Desktop action bar', 'Shift + 1–0, − or ='],
   ]],
   ['Combat', [
+    ['Timed guard, interrupt or counter', REACTION_SHORTCUT], ['Dodge step', STEP_SHORTCUT],
     ['Attack nearest enemy', 'G'], ['Next enemy (while focused on the world)', 'Tab'],
     ['Use food or healing potion', 'F'], ['Toggle special attack', 'Q'],
     ['Drink assigned combat potion', COMBAT_POTION_SHORTCUT],
@@ -60,6 +63,7 @@ export const KEYBOARD_GROUPS = [
     ['Open Sacrifice Gear for focused gear or your weapon', SACRIFICE_SHORTCUT],
     ['Open Improve worn gear', IMPROVE_GEAR_SHORTCUT],
     ['Open Life skills', 'Shift+G'], ['Toggle auto battle', 'T'], ['Toggle auto gather', 'Y'],
+    ['Open Island phone', 'Shift+U'],
     ['Toggle auto quest', 'U'], ['Custom quick bar slots', 'Shift+1–6'],
     ['Teleport to Kampong Glam', 'K'], ['Teleport to your gravestone', 'R'],
     ['Pickpocket', 'P'], ['Hire a mercenary (Merchant)', 'H'], ['Show keyboard controls', '?'],
@@ -96,7 +100,7 @@ QUICK_SLOT_KEYS.forEach((key, i) => REBINDABLE_KEYS.set(key, `Quick action ${i +
 export function shortcutLabel(bindings, key) {
   if (bindings?.[key]) return bindings[key];
   // Keep older custom shortcuts that were already using one of these defaults.
-  if ((key === AWORTHY_RESOLVE_SHORTCUT || key === CLASS_TECHNIQUE_SHORTCUT)
+  if ((key === AWORTHY_RESOLVE_SHORTCUT || key === CLASS_TECHNIQUE_SHORTCUT || key === REACTION_SHORTCUT || key === STEP_SHORTCUT)
       && Object.values(bindings || {}).includes(key)) return '';
   return key;
 }

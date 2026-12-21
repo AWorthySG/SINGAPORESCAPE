@@ -13,8 +13,6 @@ import { SAVE_KEY } from '../src/config.js';
 import { getNpc, ALL_MONSTER_IDS } from '../src/data/npcs.js';
 import { getItem } from '../src/data/items.js';
 import { raceOf } from '../src/data/races.js';
-import { xpForLevel } from '../src/data/xp.js';
-import { chebyshev } from '../src/core/utils.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { maxHitNow, damageMult, statSheet } from '../src/game/statsheet.js';
 import { codexEntryHTML, codexRowHTML, codexProgressHTML } from '../src/ui/codexui.js';
@@ -325,7 +323,7 @@ test('catch and release trains Fishing once and adds Stewardship without keeping
 });
 
 // ---------------- Hunter ----------------
-test('harmless kills give a trickle of Hunter XP by level; fierce ones give none', () => {
+test('harmless kills give Hunter training XP by level; fierce ones give none', () => {
   const g = newGame();
   const xp0 = g.skills.xp.hunter;
   g.killNpc(harmless(g, 'macaque'));   // level 8
@@ -342,38 +340,17 @@ test('harmless kills give a trickle of Hunter XP by level; fierce ones give none
   assert.ok(got > 0 && got < 300 * 3 * 0.15, `${got} feathers from 300 birds`);
 });
 
-test('culling Hunter XP an hour is a small fraction of working a trap', () => {
-  // Culling: a generous hour (75 kills a minute, the fastest auto battle
-  // manages) of level 30 harmless creatures, at the best Stewardship rank and
-  // in the mosquito-net cape.
+test('culling awards 100 times the old Hunter XP for low and high level creatures', () => {
+  for (const level of [1, 5, 8, 30, 160, 1000]) {
+    assert.equal(C.cullHunterBase(level), Math.max(0.5, level * 0.1) * 100);
+  }
   const g = newGame();
-  g.culling.steward = 99999; g.equipment.set('cape', 'mosquito_net_cape');
-  const base = g.skills.xp.hunter;
-  const perKill = Math.max(0.5, 30 * C.CULL_HUNTER_XP_PER_LEVEL) * C.hunterXpMult(g);
-  g.skills.addXp('hunter', perKill);
-  const cullHour = (g.skills.xp.hunter - base) * 75 * 60;
-  // A trap: 5 minutes of auto gather at the lowest trap, from level 1.
-  const h = newGame();
-  h.npcs = [];
-  if (!h.inventory.has('hunting_snare')) h.inventory.add('hunting_snare', 1);
-  h.skills.xp.hunter = xpForLevel(1);
-  const all = h.world.objects.filter((o) => o.objId === 'bird_snare');
-  const start = all.reduce((a, b) => (all.filter((p) => chebyshev(p.x, p.y, b.x, b.y) <= 15).length > all.filter((p) => chebyshev(p.x, p.y, a.x, a.y) <= 15).length ? b : a));
-  for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-    const x = start.x + dx, y = start.y + dy;
-    if (!h.world.isBlocked(x, y) && !h.world.objectAt(x, y)) { h.player.x = h.player.tx = x; h.player.y = h.player.ty = y; break; }
-  }
-  h.toggleAutoGather(true); h.defaultObjectAction(start);
-  const hb = h.skills.xp.hunter;
-  let gain = 0;
-  for (let i = 0; i < 500; i++) {
-    h.update(600);
-    gain += h.skills.xp.hunter - hb; h.skills.xp.hunter = hb;
-    for (let k = 0; k < h.inventory.size; k++) { const s = h.inventory.slotAt(k); if (s && s.id !== 'hunting_snare') h.inventory.removeAt(k, s.qty); }
-  }
-  const trapHour = gain * 12;
-  assert.ok(trapHour > 0);
-  assert.ok(cullHour < trapHour * 0.25, `culling ${Math.round(cullHour)} vs trap ${Math.round(trapHour)} Hunter XP an hour`);
+  g.equipment.set('cape', 'mosquito_net_cape');
+  const npc = harmless(g, 'macaque');
+  const before = g.skills.xp.hunter;
+  const expected = g.skills.xpAtLevel('hunter', C.cullHunterBase(npc.def.level) * C.hunterXpMult(g));
+  g.killNpc(npc);
+  assert.ok(g.skills.xp.hunter - before >= Math.floor(expected));
 });
 
 // ---------------- The officer, the windows, saves ----------------

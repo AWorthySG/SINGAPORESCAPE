@@ -417,7 +417,7 @@ export class NPC extends Character {
               this.mechOpeningDamage = 1.25;
             }
             game.resolveNpcAttack(this, { heavy: true });
-            this.attackCooldown = speed;
+            this.attackCooldown = Math.max(this.attackCooldown, speed);
           } else if (heavyEvery > 0 && ++this.heavyCount >= heavyEvery) {
             this.heavyCount = 0;                  // wind up: warn this tick, strike next
             if (this.def.groundMove && !this.temporary && !this.champion) {
@@ -432,7 +432,8 @@ export class NPC extends Character {
             this.attackCooldown = 1;             // the brief pause is the visible tell
           } else {
             game.resolveNpcAttack(this);
-            this.attackCooldown = this.slowTicks > 0 ? Math.round(speed * 1.6) : speed;   // a Water spell slows it
+            // A manual parry can have staggered the attacker mid-swing.
+            this.attackCooldown = Math.max(this.attackCooldown, this.slowTicks > 0 ? Math.round(speed * 1.6) : speed);
           }
         }
       } else if (!this.isMoving || this.repathCooldown <= 0) {

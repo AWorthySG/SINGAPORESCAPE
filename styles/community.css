@@ -1,0 +1,49 @@
+.km-chat {
+  color: #16323b;
+  font: 760 max(15px,var(--fs-sm))/1.36 var(--font);
+  overflow-wrap: anywhere;
+}
+.km-chat :is(.km-body,section) { display: grid; gap: 10px; grid-template-columns: minmax(0,1fr); }
+.km-chat section {
+  padding: clamp(10px, 2.5vw, 16px);
+  border: 2px solid #375058;
+  border-radius: 15px;
+  background: #fffaf0;
+  box-shadow: 0 3px 0 #12374824;
+}
+.km-chat :is(h3,p,small,strong) { margin: 0; font: inherit; }
+.km-chat :is(h3,strong) { font-weight: 950; }
+.km-chat h3 { font-size: 1.14em; color: #155355; }
+.km-chat small { font-size: max(14px,.93em); display: block; color: #435965; }
+.km-chat .km-row { display:flex; align-items:center; gap: 8px; flex-wrap:wrap; }
+.km-chat .km-row > :is(div,strong,h3,input) { flex:1 1 100px; }
+.km-chat .km-row img { object-fit:contain; }
+.km-chat nav { display:grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; margin-bottom: 10px; }
+.km-chat :is(button,select,input) {
+  min-height:44px; min-width:0; max-width:100%; padding:7px 10px;
+  background:#fff; border:2px solid #29444d; border-radius:11px;
+  color: #1d3540; font: inherit;
+}
+.km-chat button { background:#f9e9c9; font-weight:900; line-height:1.15; cursor:pointer; }
+.km-chat button.km-primary { background:#a5e6bc; }
+.km-chat button.km-danger { background:#ffcfc1; }
+.km-chat button[aria-pressed=true] { background:#204f52; color:#fff8ed; }
+.km-chat button:hover { box-shadow: inset 0 -3px 0 #2d565633; }
+.km-chat :is(button,input,select):focus-visible { outline:3px solid #ae6503; outline-offset:2px; }
+.km-chat :is(.km-item,.km-award) { padding:4px 7px; border-radius:9px; background:#dfefe2; display:inline-flex; gap:6px; align-items:center; }
+.km-chat .km-award { background: #ffecb8; }
+.km-chat .km-status:not(:empty) { padding: 8px; background:#ffe7ab; border-radius:10px; margin-bottom:8px; }
+.km-chat .km-letters { display:flex; flex-direction:column; gap:8px; max-height:32vh; overflow-y:auto; overscroll-behavior:contain; }
+.km-chat .km-letter { align-self:flex-start; padding:8px 12px; background:#e3ebf5; border-radius:14px 14px 14px 2px; max-width:90%; }
+.km-chat .km-own { align-self:flex-end; background:#cef3dc; border-radius:14px 14px 2px 14px; }
+.km-chat label { display:grid; gap:6px; }
+.km-chat label.km-switch { display:flex; align-items:center; gap:9px; min-height:44px; cursor:pointer; }
+.km-chat .km-switch input { flex:none; min-height:22px; width:22px; height:22px; accent-color:#1c655f; }
+#game-root #island-toggle.km-unread::before {
+  content: ''; position:absolute; width:12px; height:12px; right:-3px; top:-4px;
+  background:#ffca58; border:2px solid #16323b; border-radius:50%;
+}
+@media (max-width:600px) {
+  .km-chat nav { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .km-chat input[type=text] { font-size:16px; }
+}

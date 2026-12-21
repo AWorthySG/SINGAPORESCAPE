@@ -257,6 +257,7 @@ export class Player extends Character {
     dmg = this.soakWard(dmg);
     const before = this.hp;
     this.hp = Math.max(0, this.hp - dmg);
+    this.lastHealthLost = before - this.hp;
     this.wrath += before - this.hp;   // stored for a Zealot's next Wrath
     return this.hp;
   }

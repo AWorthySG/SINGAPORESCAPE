@@ -1,0 +1,69 @@
+import './seed.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../src/game/game.js';
+import { snapshot } from '../src/game/save.js';
+import { starterWeapon } from '../src/data/classes.js';
+import { skillXpForLevel } from '../src/data/xp.js';
+import { CHANGE_WINDOW, changeTime, changeBlock, guideRank, readGuide, recommendClasses } from '../src/game/newcomer.js';
+
+test('the class finder ranks three different trials, omitting a player’s current class', () => {
+  const picks = ['ranged', '3', 'damage', 'fishing', 'active'];
+  const ranked = recommendClasses(picks);
+  assert.equal(ranked[0].cls.id, 'fisher');
+  assert.equal(new Set(ranked.map(row => row.cls.id)).size, 3);
+  assert.ok(ranked.every(row => row.score <= 100 && row.reasons.length > 0));
+  assert.ok(recommendClasses(picks, 'fisher').every(row => row.cls.id !== 'fisher'));
+  assert.equal(recommendClasses(['melee', '1', 'guard', 'mining', 'relaxed'])[0].cls.id, 'knight');
+});
+
+function player(id) {
+  const g = new Game({ wildTrees: false });
+  g.newGame();
+  g.chooseClass(id);
+  return g;
+}
+
+test('a class change banks both hands, their grades and ammo exactly once', () => {
+  const g = player('pistoler'), gun = starterWeapon('pistoler');
+  g.equipment.set('weapon', gun, 'epic');
+  const { id, qty } = g.equipment.ammo;
+  const coins = g.inventory.count('coins');
+  g.attrs.dex = 4;
+  g.skills.xp.mining = skillXpForLevel(g.skills, 'mining', 8);
+  const rank = guideRank(g);
+  assert.equal(changeTime(g), CHANGE_WINDOW);
+  assert.equal(g.changeBeginnerClass('pistoler'), false);
+  g.classJobs = { active: { id: 'cq_pistoler' }, ready: {}, times: {} };
+  assert.match(changeBlock(g, 'wizard'), /class job/);
+  g.classJobs.active = null;
+  assert.equal(g.changeBeginnerClass('wizard'), true);
+  assert.equal(g.equipment.get('weapon'), starterWeapon('wizard'));
+  assert.equal(g.equipment.get('shield'), null);
+  assert.equal(g.bank.count(gun), 2);
+  assert.equal(g.bank.items.find(row => row.id === gun && row.q === 'epic').qty, 1);
+  assert.equal(g.bank.count(id), qty);
+  assert.equal(g.inventory.count('coins'), coins);
+  assert.equal(g.skills.level('mining'), 8);
+  assert.equal(guideRank(g), rank);
+  assert.equal(g.attrs.dex, 0);
+  const data = snapshot(g);
+  g.newcomer = readGuide(g, data.newcomer, 0);
+  assert.equal(g.changeBeginnerClass('sniper'), false);
+  assert.equal(g.jobClass, 'wizard');
+});
+
+test('the three-hour deadline survives saves and Dance switches retain the Agility level', () => {
+  const g = player('dancer');
+  const level = g.skills.agility;
+  g.playMs += CHANGE_WINDOW - 1;
+  const saved = snapshot(g);
+  g.newcomer = readGuide(g, saved.newcomer, 0);
+  assert.equal(changeTime(g), 1);
+  assert.equal(g.changeBeginnerClass('archer'), true);
+  assert.equal(g.skills.agility, level);
+  g.newcomer = readGuide(g, saved.newcomer, 0);
+  g.playMs++;
+  assert.equal(changeTime(g), 0);
+  assert.equal(g.changeBeginnerClass('dancer'), false);
+});

@@ -1,0 +1,45 @@
+#game-root .mrt-story {
+  --ms-card: #c3ecd7;
+  --ms-accent: #337968;
+  display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr);
+  font: 700 max(16px, var(--fs-sm))/1.42 var(--font); color: #192e39;
+}
+.mrt-story[data-tone="mango"] { --ms-card: #ffe1a0; --ms-accent: #bc682c; }
+.mrt-story[data-tone="blue"] { --ms-card: #cde6fd; --ms-accent: #2e6195; }
+.mrt-story[data-tone="night"] { --ms-card: #354166; --ms-accent: #bc9cf8; }
+#game-root .mrt-story header {
+  display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center;
+  gap: 14px; position: relative; overflow: hidden; padding: 14px 14px 23px;
+  border: 2px solid #1e3846; border-radius: 18px; background: var(--ms-card);
+}
+#game-root .mrt-story[data-tone="night"] header { color: #fff7dd; }
+#game-root .mrt-story header::after {
+  content: ''; position: absolute; bottom: 3px; left: 0; width: 100%; height: 15px;
+  background: radial-gradient(circle,#fffbef 3px,#152b3c 3px 5px, transparent 5.5px) 0 50% / 54px 15px repeat-x,
+    linear-gradient(var(--ms-accent),var(--ms-accent)) 50% 50% / 100% 5px no-repeat;
+}
+#game-root .mrt-story header span {
+  display: grid; place-items: center; background: #fff8e7; border-radius: 50%;
+  width: clamp(64px, 17vw, 98px); aspect-ratio: 1; border: 2px solid #1e3846;
+  box-shadow: 0 3px var(--ms-accent);
+}
+#game-root .mrt-story header img { width: 90%; height: auto; }
+#game-root .mrt-story h3 { margin: 0; font: 950 1.26em/1.17 var(--font); }
+#game-root .mrt-story small { display: block; margin-bottom: 4px; font-size: .92em; }
+#game-root .mrt-story p { margin: 0; }
+#game-root .mrt-story .ms-actions { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+#game-root .mrt-story button {
+  border: 2px solid #1a3140; border-radius: 14px; background: #fff6df;
+  color: #172c38; cursor: pointer; font: 900 1em/1.25 var(--font);
+  padding: 11px; min-height: 46px; box-shadow: 0 2px #1a3140;
+}
+#game-root .mrt-story button.ms-main { background: #a2e5c4; }
+#game-root .mrt-story button.ms-quiet { border: none; background: transparent; box-shadow: none; font-weight: 750; }
+#game-root .mrt-story button:hover { filter: brightness(.96); }
+#game-root .mrt-story button:focus-visible { outline: 3px solid #3c86dc; outline-offset: 2px; }
+#game-root .ms-stamps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(145px,100%), 1fr)); gap: 6px; }
+#game-root .ms-stamps div {
+  display: flex; align-items: center; gap: 5px; font-size: .92em; line-height: 1.2;
+  border: 1px dashed #67857e; border-radius: 12px; background: #fffaf0; padding: 5px;
+}
+#game-root .ms-stamps img { width: 38px; height: 38px; flex-shrink: 0; }

@@ -1,0 +1,47 @@
+.ir-call {
+  display:grid; gap:10px; color:#15383a;
+  font:740 max(15px,var(--fs-sm))/1.35 var(--font);
+  grid-template-columns:minmax(0,1fr);
+}
+.ir-call :is(h3,p,strong,small,b) { margin:0; font:inherit; }
+.ir-call :is(strong,b) { font-weight:950; }
+.ir-call :is([hidden],.ir-status:empty,.ir-cue:empty) { display:none; }
+.ir-call .ir-hero {
+  display:flex; align-items:center; gap:12px; padding:12px;
+  background:linear-gradient(125deg,#24485c,#245956);
+  border:2px solid #15373b; color:#fff8e4; border-radius:16px;
+}
+.ir-call .ir-hero.ir-won { background:linear-gradient(125deg,#216346,#186461); }
+.ir-call .ir-hero img { width:clamp(58px,18vw,86px); height:auto; }
+.ir-call h3 { font-size:1.3em; font-weight:950; }
+.ir-call .ir-tag { display:block; color:#a4efcd; }
+.ir-call .ir-clock { color:#ffdf82; font-variant-numeric:tabular-nums; }
+.ir-call progress {
+  display:block; margin-top:4px; width:100%; height:18px; overflow:hidden;
+  accent-color:#279363; background-color:#fdeac4; border:2px solid #1c4748; border-radius:9px;
+}
+.ir-call progress::-webkit-progress-bar { background:#fdeac4; }
+.ir-call progress::-webkit-progress-value { background:#52c28b; }
+.ir-call .ir-focus { padding:8px 12px; border-radius:10px; background:#ffeaac; font-variant-numeric:tabular-nums; }
+.ir-call button {
+  min-width:0; min-height:44px; padding:8px 10px; border:2px solid #254044;
+  border-radius:12px; color:#112837; font:900 max(15px,var(--fs-sm))/1.28 var(--font);
+  text-align:center; cursor:pointer; background:#fff8e5;
+}
+.ir-call button:enabled { box-shadow:0 2px 0 #173336; }
+.ir-call button:disabled { cursor:default; opacity:.78; }
+.ir-call button:focus-visible { outline:3px solid #a25504; outline-offset:2px; }
+.ir-call .ir-roles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.ir-call .ir-roles button {
+  display:grid; grid-template-columns:auto 1fr; gap:2px 7px; align-items:center;
+  font-weight:720; text-align:start; white-space:normal;
+}
+.ir-call .ir-roles img { grid-row:1/4; }
+.ir-call .ir-roles b { font-size:1.1em; }
+.ir-call small { display:block; font-size:max(14px,.92em); color:#405967; }
+.ir-call button:is(.ir-priority,.ir-travel) { background:#adebcc; }
+.ir-call .ir-status { padding:6px 10px; background:#dbf2ff; border-radius:8px; }
+@media(max-width:490px) {
+  .ir-call .ir-roles button { grid-template-columns:1fr; text-align:center; justify-items:center; }
+  .ir-call .ir-roles img { grid-row:auto; }
+}

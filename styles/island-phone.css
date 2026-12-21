@@ -1,0 +1,97 @@
+/* A handset on the minimap rim leaves the map and Town controls intact. */
+#game-root #sgphone-button {
+  position: absolute; right: -3px; top: 28%; z-index: 23;
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  cursor: pointer; border: 2px solid var(--hud-gold); background: var(--hud-enamel);
+  border-radius: 50%; box-shadow: 0 2px 0 var(--hud-enamel-deep);
+  touch-action: manipulation;
+}
+#game-root #sgphone-button:hover { background: #386e68; }
+#game-root #minimap-panel.collapsed #sgphone-button,
+#game-root:is(.hud-calm,.hud-min,.pvp-scene,[data-he]) #sgphone-button { display: none; }
+@media (pointer:coarse) {
+  #game-root #sgphone-button { width: 44px; height: 44px; right: -4px; top: calc(50% - 22px); }
+  #game-root #minimap-panel:not(.collapsed) #island-toggle { bottom: -4px; }
+}
+@media (max-width:540px), (max-height:480px) {
+  #game-root #minimap-panel #sgphone-button { top: auto; bottom: 0; right: 0; }
+  #game-root #minimap-panel #island-toggle { display: none; }
+}
+#game-root :is(.sgphone,.sgphone-connect,.sg-projects) {
+  --ink: #17313c;
+  --paper: #fffaee;
+  color: var(--ink);
+  text-align: start;
+  margin: 0 auto;
+  font: 750 max(15px, var(--fs-sm))/1.35 var(--font);
+  max-width: 670px;
+  padding: clamp(8px,2vw,16px);
+  background: linear-gradient(155deg, #daefe6 0%, #fff6df 67%, #f7e3c9 100%);
+  border: 2px solid var(--ink);
+  border-radius: 20px;
+  box-sizing: border-box;
+  container-type: inline-size;
+}
+#game-root .sgphone [hidden] { display:none; }
+#game-root .sgphone-head {
+  display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
+  color:#fff8e9; background: linear-gradient(120deg,#17323d,#236255); border-radius: 13px;
+  padding: 12px 15px; margin-bottom: 10px;
+}
+#game-root .sgphone-head strong { font-size: max(18px,var(--fs-md)); }
+#game-root .sgphone-head small { display:block; color:#ffdc91; font-size: inherit; font-variant-numeric:tabular-nums; }
+#game-root :is(.sgphone,.sgphone-connect,.sg-projects) :is(input,select,button) {
+  min-height: 44px; border: 2px solid var(--ink); border-radius: 12px;
+  color: var(--ink); font: inherit; padding: 7px 11px; background:var(--paper);
+  min-width:0; box-sizing:border-box; box-shadow: 0 2px var(--ink);
+}
+#game-root :is(.sgphone,.sgphone-connect,.sg-projects) button {
+  cursor: pointer; background: #99e0b5; font-weight:900; touch-action:manipulation;
+}
+#game-root :is(.sgphone,.sgphone-connect,.sg-projects) button:is(:disabled) { opacity:.62; cursor:default; }
+#game-root :is(.sgphone,.sgphone-connect,.sg-projects) :focus-visible,
+#game-root #sgphone-button:focus-visible { outline: 3px solid #df792d; outline-offset: 2px; }
+#game-root .sgphone input { width:100%; font-size:16px; box-shadow: none; }
+#game-root :is(.sgphone,.sgphone-connect,.sg-projects) h3 {
+  margin: 12px 0 6px; color: #144c46; font: 950 max(18px,var(--fs-md))/1.25 var(--font);
+}
+#game-root .sgphone-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+#game-root .sgphone-grid button {
+  display:flex; flex-direction:column; align-items:center;
+  background:none; box-shadow:none; gap:6px; padding:6px 0;
+  border:0; text-align:center; font-size:max(14px,var(--fs-sm)); line-height:1.15;
+  overflow-wrap:anywhere;
+}
+#game-root .sgphone-grid button span {
+  display:grid; place-items:center; width:clamp(54px,14cqw,72px); aspect-ratio:1;
+  background:linear-gradient(155deg,#fffcee,#ffd5a0);
+  box-shadow: inset 0 3px #ffffffa6, 0 3px var(--ink), 0 5px 8px #17313c23;
+  border:2px solid var(--ink); border-radius:29%;
+}
+#game-root .sgphone-grid button:nth-child(4n+2) span { background:linear-gradient(155deg,#fcf6ff,#d0c7f7); }
+#game-root .sgphone-grid button:nth-child(4n+3) span { background:linear-gradient(155deg,#f1fff6,#86d8bd); }
+#game-root .sgphone-grid button:nth-child(4n) span { background:linear-gradient(155deg,#effaff,#a6d6f2); }
+#game-root .sgphone-grid button:hover { background:#ffffffbd; }
+#game-root .sgphone-grid button:active span { transform:translateY(2px); }
+#game-root .sgphone-grid img { width:86%; height:86%; object-fit:contain; }
+#game-root .sgphone-connect { text-align:center; padding:20px; }
+#game-root .sgphone-connect img { width:80px; }
+#game-root .sgphone-connect p { margin: .6em 0 1em; }
+@container (max-width: 410px) { #game-root .sgphone-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@container (max-width: 286px) { #game-root .sgphone-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+#game-root .sg-projects article {
+  margin:12px 0; padding:12px; border:2px solid var(--ink);
+  background:var(--paper); border-radius:14px;
+}
+#game-root .sg-projects article>img { float:right; width: min(105px,30%); max-height: 75px; object-fit:contain; }
+#game-root .sg-projects article h3 { margin-top:0; }
+#game-root .sg-projects p { margin: 6px 0 10px; }
+#game-root .sg-projects .sg-target { clear:both; display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; margin: 8px auto; }
+#game-root .sg-projects progress { width:100%; height:10px; accent-color:#15765d; }
+#game-root .sg-projects .sg-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+#game-root .sg-projects .sg-actions > * { flex:1 1 114px; }
+#game-root .sg-projects select { width:100%; }
+#game-root .sg-projects .sg-actions input { width:100%; font-size:16px; }
+#game-root .sg-projects .sg-back { background:#fff4dc; }
+#game-root .sg-projects .sg-fail { color: #89362e; }
+#game-root .sg-projects .sg-warn { color: #743312; background:#ffebc7; border-radius:10px; padding:10px; }

@@ -1,4 +1,5 @@
 import { STICK_DEAD } from './player.js';
+import { noteStep } from './battleTiming.js';
 
 // A short physical step. It never grants invulnerability, rolls a dodge
 // chance or awards Agility XP. The hazard system judges the actual landing.
@@ -43,6 +44,7 @@ export function startQuickStep(g, drag = null) {
   const step = planQuickStep(g, drag);
   if (typeof step === 'string') return step;
   const p = g.player;
+  noteStep(g);
   g._stopAutoBattleForMove(true, true);
   p.stopNow();
   p.quickStep = { ...step, speed: Math.max(SPEED, p.speed()) };

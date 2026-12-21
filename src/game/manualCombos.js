@@ -6,6 +6,7 @@ import { AWAKENINGS, skillKey } from '../data/awakenings.js';
 import { CLASSIC_COMBOS } from '../data/classicCombos.js';
 import { PROFESSION_COMBOS } from '../data/professionCombos.js';
 import { MAX_SP } from './skillTiming.js';
+import { perfectFinish } from './battleTiming.js';
 
 export const MANUAL_COMBO_MS = 4800;
 const BONUS_SP = 10;
@@ -156,6 +157,7 @@ export function advanceManualCombo(game, ab, foe) {
       const boosted = !!finish.check(game, s, foe);
       const effect = boosted ? finish.enhanced : finish.normal;
       applyPrize(game, effect, finish.name, s.row, 'manualFinish');
+      if (boosted && s.ms >= MANUAL_COMBO_MS - 2000) perfectFinish(game, finish.name);
       const rows = boosted ? openings(game, ab, s.row) : [];
       game.manualCombo = { cls, stage: 'finish', at: game.playMs, ms: rows.length ? MANUAL_COMBO_MS : 2400,
         rows, skill: ab, label: finish.name, boosted, reward: effect.text };

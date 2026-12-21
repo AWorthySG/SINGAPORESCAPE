@@ -1417,7 +1417,7 @@ export const CHAPTERS = [
         summary: 'Daily culling contracts from Officer Aziz.',
         body: [
           `Pest Control Officer Aziz in Kampong Glam hands out ${CONTRACT_COUNT} **culling contracts** a day ("Cull 25 rats in Bukit Timah"), paid in Pest Control tokens and coins. Tokens buy food, Hunter bait, a mosquito-net cape, gathering lamps and Codex quills.`,
-          'Clearing harmless creatures also gives a trickle of Hunter XP and counts towards [[codex-mastery]].',
+          'Clearing harmless creatures by hand or with Auto Battle gives **10 base Hunter XP per creature level** (minimum 50) and counts towards [[codex-mastery]]. Your mosquito-net cape and active Stewardship perks apply.',
           '**Stewardship** ranks improve gathering yield, food healing and Hunter XP while you are Neutral. Earn points by planting seeds, stocking hives, using **Catch and release** in the Fishing guide, or doing conservation errands for residents.',
         ],
         see: ['codex-mastery', 'bounties'],

@@ -27,3 +27,9 @@ npx --yes esbuild@0.28.2 tools/shared-island/worker.js --bundle --external:cloud
 ```
 
 Upload the module as `worker.js` with `metadata.json` to the `singaporescape-island` Workers script. Migration v1 registered the SQLite class SharedIsland and v2 added IslandHall. Keep the ISLANDS and HALL bindings, the hall name singapore and script namespace. Do not repeat migrations on routine updates. Deploy compatible relay changes before deploying the site. Live duels are a separate service.
+
+## Phone activities
+
+Community, Kitchen and IslandResponse attach to IslandHall. Contacts and permissions persist under the private account key. Private messages stay in the connected clients’ memory. Party listings and shifts are temporary. The crisis clock is shared across channels. The incident ledger and individual reward markers survive reconnection. A field position is a presence hint reported by the client.
+
+The authenticated Arena API also accepts Pasar, JobLobang and town project operations. The two reserved storage records pm and pc are outside the username grammar. Do not allow two-character account names. They use the same account-store pair commit as character trades. Open orders, proceeds and unused supplies remain in storage until collection. Timed craft orders offer a subset of deterministic recipes. Item ownership and skill levels still depend on uploaded character saves.

@@ -51,6 +51,7 @@ import { wayfindingInfo } from '../game/wayfinding.js';
 import { bindSkillPreviews } from './skillPreview.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
 import { mountClassTrial } from './classtrial.js';
+import { installMatch, confirmBeginnerChange, openNewcomer } from './newcomer.js';
 import { gearSignature, getItem } from '../data/items.js';
 import { signatureDesign } from '../game/signaturetiers.js';
 import { FIELDWORK_COST, fieldGearId } from '../data/fieldMaterials.js';
@@ -5953,6 +5954,7 @@ export class UI {
       const enabled = this.game.experimentalWebGPU = !this.game.experimentalWebGPU;
       try { localStorage.setItem('awa-gpu-effects', enabled ? '1' : '0'); } catch { /* Just this session. */ }
     });
+    mk('Island phone', () => this.openPhone?.());
     mk('Shared island', () => this.openSharedIsland?.());
     mk('App updates', () => this.openAppUpdates?.());
     const wakeRow = this.toggleScreenWake && row('Keep screen awake', () => !!this.game.keepScreenOn, () => this.toggleScreenWake());
@@ -6115,6 +6117,7 @@ export class UI {
 
     // ---- Gameplay ----
     sec('Gameplay');
+    mk('Beginner guide & class change', () => openNewcomer(this)).classList.add('set-wide');
     mk('Keyboard shortcuts (?)', () => this.openKeyboardGuide());
     mk('Touch layout', () => this.openTouchLayout());
     if (this.controller) {
@@ -6929,9 +6932,9 @@ export class UI {
     };
   }
 
-  /** One-time, non-dismissible prompt: pick a job class. A new character gets its
-   *  class's kit; an older save keeps its gear. The choice is permanent. */
-  openStyleChoice() {
+  /** Choosing a first class is required. Returning for a free change always
+   *  allows backing out, even after trying a different class. */
+  openStyleChoice(changing = false) {
     const g = this.game;
     const groups = [
       { id: 'str', blurb: 'Hit harder with melee weapons.' },
@@ -6939,7 +6942,11 @@ export class UI {
       { id: 'dex', blurb: 'Deal more ranged damage. Dancer also scales with Agility.' },
     ];
     const render = (body) => {
-      body.innerHTML = `<div class="dialogue path-intro">${g.pendingClassChoice ? 'Try any class first. You keep your gear and can only wield your class weapons.' : 'Try any class before choosing.'} <b>Your choice is permanent.</b></div>`;
+      body.innerHTML = '<div class="dialogue path-intro"></div>';
+      body.firstElementChild.textContent = changing
+        ? 'Try any class. Changing class is final once you confirm.'
+        : g.pendingClassChoice ? 'Try any class first. You keep your gear and can only wield your class weapons.'
+        : 'Try any class before choosing. You can change once for free in your first three hours of play.';
       // A returning player on a new web address or device: bring the old
       // character in straight away, instead of first starting a throwaway one.
       if (g.pendingStyleChoice) {
@@ -6969,8 +6976,10 @@ export class UI {
       let current;
       const choose = (id) => {
         if (chosen || !CLASS_BY_ID[id]) return;
+        if (changing) return confirmBeginnerChange(this, id);
         chosen = true;
         g.chooseClass(id);
+        g.bus.emit('newcomer');
         if (this.modal) this.modal.locked = false; // a choice has been made — safe to close now
         this.renderCombatPanel();
         spot.show(id, true, true);
@@ -6990,6 +6999,10 @@ export class UI {
         cards.get(c.id).setAttribute('aria-pressed', 'true');
         links.get(attrForMode(c.style)).setAttribute('aria-current', 'true');
         spot.show(c.id, swing);
+        if (changing) {
+          spot.go.disabled = c.id === g.jobClass;
+          spot.go.textContent = spot.go.disabled ? 'Current class' : 'Review change';
+        }
       };
       let n = 0;
       for (const { id, blurb } of groups) {
@@ -7044,9 +7057,12 @@ export class UI {
         sec.appendChild(grid);
         picker.appendChild(sec);
       }
-      preview(CLASSES[0], false);
+      installMatch(body, changing ? g.jobClass : null, preview,
+        (id, onBack) => mountClassTrial(body, id, { still, onBack }));
+      preview(changing ? CLASS_BY_ID[g.jobClass] : CLASSES[0], false);
     };
-    this.openModal('Choose Your Class', render, { locked: true });
+    this.openModal(changing ? 'Change your class' : 'Choose Your Class', render,
+      changing ? { back: () => openNewcomer(this), backLabel: 'Beginner guide' } : { locked: true });
     this.modal.kind = 'classpick';
   }
 

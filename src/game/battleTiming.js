@@ -1,0 +1,171 @@
+// Only a direct input arms a reaction. All deadlines use simulation time.
+// A counter adds power to the next real blow, preserving the normal hand,
+// ammo, skill and attack-recovery rules, including when a skill is queued.
+import { TICK_MS } from '../config.js';
+import { classAccent } from '../data/classColours.js';
+import { inHazard, mechAbilityUsed, MECH_RANGE } from './bossmech.js';
+import { staggerFoe } from './combat.js';
+
+export const PERFECT_MS = 480;
+const GUARD_MS = 3000;
+const answerable = g => g.player?.alive && g.jobClass && !g.backgroundProgress && !g.skipPresentation &&
+  !g.arenaDuel && !g.pvpScene && !g.story?.scene && !g.playerStun && !g.photoMode;
+const active = (g, foe) => foe?.alive && foe.target === g.player && !foe.ally && !foe.arenaGhost;
+const adjacent = (g, foe) => active(g, foe) && Math.max(Math.abs(foe.x - g.player.x), Math.abs(foe.y - g.player.y)) <= 1;
+function incoming(g, n) {
+  if (!adjacent(g, n) || n.attackCooldown > 1 || n.groundMoveUntil > g.tickCount + 1) return false;
+  // A wind-up takes the place of a normal swing. Prompt on the actual
+  // strike, not the tick when the monster is about to start charging.
+  const every = n.champion ? 3 : n.heavyEvery;
+  if (!n.windup && every > 0 && n.heavyCount + 1 >= every) return false;
+  return !n.def?.boss || !(n.aoeCooldown <= 1 || n.mech?.type === 'cast');
+}
+
+export function reactionStyle(g) {
+  if (g.jobClass === 'bus_captain') return ['Brake', 'Ram', 1.6];
+  if (g.jobClass === 'delivery_rider') return ['Swerve', 'Sling', 1.6];
+  if (g.jobClass === 'samurai') return ['Deflect', 'Riposte', 1.6];
+  if (g.jobClass === 'sniper') return ['Slip', 'Re-aim', 1.5];
+  if (g.jobClass === 'pistoler') return ['Weave', 'Return fire', 1.5];
+  switch (g.combatMode()) {
+    case 'magic': return ['Ward', 'Rebound', 1.5];
+    case 'ranged': return ['Slip', 'Return fire', 1.5];
+    case 'dance': return ['Turn', 'Encore', 1.5];
+    default: return ['Parry', 'Counter', 1.6];
+  }
+}
+
+function foeDue(g) {
+  const p = g.player;
+  if (incoming(g, p.target)) return p.target;
+  return (g._actionNpcs?.(p.x, p.y, 1) || []).find(n => incoming(g, n));
+}
+
+// Read when the tick changes and again on input. A ground marker has to
+// be dodged physically, standing in it with a sword up never clears it.
+export function reactionCue(g) {
+  if (!answerable(g) || g.casting) return null;
+  const p = g.player, now = g.playMs, c = g.counterOffer;
+  if (c && c.until > now && c.cls === g.jobClass && c.foe.alive) {
+    return { kind: 'counter', foe: c.foe, label: reactionStyle(g)[1], left: c.until - now };
+  }
+  if (g.guardReadyAt > now || p.quickStep) return null;
+  for (const foe of g._mechActive || []) {
+    const m = foe.mech;
+    if (active(g, foe) && m?.type === 'cast' && m.until === g.tickCount + 1 &&
+        Math.max(Math.abs(foe.x - p.x), Math.abs(foe.y - p.y)) <= MECH_RANGE) {
+      return { kind: 'interrupt', foe, label: 'Interrupt', left: TICK_MS - g.tickAcc };
+    }
+  }
+  const foe = foeDue(g);
+  if (foe) return { kind: 'guard', foe, label: reactionStyle(g)[0], left: TICK_MS - g.tickAcc };
+  return null;
+}
+
+function flash(g, at, text, sound, bright = false) {
+  const paint = classAccent(g.jobClass);
+  const color = paint?.light || '#fff5aa';
+  g.addHitsplat?.(at, 0, { text, tint: color, noMerge: true });
+  g.bus.emit('sfx', sound);
+  g.spawnSparkle?.(at, color, bright ? 15 : 7);
+  const c = at.renderCenter?.();
+  if (!c || !g.effects || g.reduceMotion) return;
+  for (let i = 0; i < (bright ? 2 : 1); i++) {
+    const life = 360 + 160 * i;
+    g.effects.push({ type: 'ring', x: c.x, y: c.y - 8, r0: 4, r1: 32 + i * 25, life, maxLife: life,
+      color: i ? '#ffcb55' : paint?.colour || color });
+  }
+}
+
+export function react(g) {
+  if (g.ui?.modal) return false;
+  const cue = reactionCue(g);
+  if (!cue || cue.left <= 0) return false;
+  const { foe, kind } = cue, now = g.playMs;
+  if (kind === 'counter') {
+    g.counterOffer = null;
+    g.armedCounter = { foe, cls: g.jobClass, until: now + 3000 };
+    if (g.player.target !== foe) g.attackNpc(foe);
+    g.msg('Counter armed against ' + foe.name + ' for 3s.', 'combat');
+    return true;
+  }
+  if (cue.left > PERFECT_MS) return false;
+  g.guardReadyAt = now + GUARD_MS;
+  if (kind === 'interrupt') {
+    mechAbilityUsed(g, foe);
+    flash(g, g.player, 'Cast broken!', 'ability:interrupt');
+  } else {
+    g.timedGuard = { foe, cls: g.jobClass, tick: g.tickCount + 1 };
+    flash(g, g.player, cue.label, 'ability:block');
+  }
+  return true;
+}
+
+export function catchBlow(g, foe) {
+  const guard = g.timedGuard;
+  if (!guard || guard.foe !== foe || guard.cls !== g.jobClass || guard.tick !== g.tickCount || !answerable(g)) return false;
+  g.timedGuard = null;
+  const recovery = Math.max(2, (foe.def?.attackSpeed || 4) - 2);
+  staggerFoe(foe, recovery + 2);
+  g.counterOffer = { foe, cls: g.jobClass, until: g.playMs + 1800 };
+  flash(g, foe, 'Staggered!', 'ability:block');
+  g.bus.emit('reaction');
+  return true;
+}
+
+export function counterDamage(g, foe, damage) {
+  const c = g.armedCounter;
+  if (!c || c.foe !== foe || c.cls !== g.jobClass || c.until <= g.playMs || !answerable(g)) return damage;
+  g.armedCounter = null;
+  const [, label, mult] = reactionStyle(g);
+  flash(g, foe, label + ' ×' + mult, 'ability:interrupt', true);
+  return Math.max(1, Math.round(damage * mult));
+}
+
+// Remember only a blow that was actually threatening the player at release.
+// Walking after the fact, travelling across the map or auto-dodging does
+// not count. The game still tests the actual tile when the attack lands.
+export function noteStep(g) {
+  if (!answerable(g) || TICK_MS - g.tickAcc > PERFECT_MS || g.timedGuard?.tick > g.tickCount) return;
+  const p = g.player, tick = g.tickCount + 1;
+  const danger = g.hazards?.filter(h => h.fireTick === tick && h.npc?.alive && inHazard(h, p.x, p.y)) || [];
+  const foe = foeDue(g);
+  if (foe || danger.length) g.timedStep = { foe, danger, tick, x: p.x, y: p.y };
+}
+
+export function finishResponseTick(g) {
+  const now = g.playMs;
+  if (g.timedGuard?.tick <= g.tickCount) g.timedGuard = null;
+  if (g.counterOffer?.until <= now || g.counterOffer?.foe.alive === false) g.counterOffer = null;
+  if (g.armedCounter?.until <= now || g.armedCounter?.foe.alive === false) g.armedCounter = null;
+  const s = g.timedStep;
+  if (!s || s.tick > g.tickCount) return;
+  g.timedStep = null;
+  if (!answerable(g) || s.tick !== g.tickCount) return;
+  const p = g.player, delta = Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y));
+  if (!delta || delta > 3) return;
+  const escaped = active(g, s.foe) && !adjacent(g, s.foe);
+  if (!escaped && !s.danger.some(h => h.npc.alive && !inHazard(h, p.x, p.y))) return;
+  g.stackBuffs.perfectDodge = { id: 'perfectDodge', name: 'Perfect dodge', until: g.tickCount + 5, crit: 0.15 };
+  flash(g, p, 'Perfect dodge!', 'ability:dodge');
+  g.bus.emit('ability');
+}
+
+// The final skill must satisfy its own class-specific branch AND fire in
+// the first two seconds. Give a short follow-through, without another hit.
+export function perfectFinish(g, skill) {
+  if (!answerable(g) || !g.stackBuffs) return;
+  const mode = g.combatMode();
+  const reward = mode === 'magic' ? { pierce: 15 } : mode === 'ranged' ? { crit: .12 } :
+    mode === 'dance' ? { haste: 20 } : { dmg: .12 };
+  g.stackBuffs.perfectFinish = { id: 'perfectFinish', name: 'Perfect finish', until: g.tickCount + 6, ...reward };
+  flash(g, g.player, 'Perfect!', 'ability:interrupt', true);
+  g.msg('Perfect ' + skill + ' · ' + (reward.pierce ? '+15% armour pierce' : reward.crit ? '+12% crit chance' :
+    reward.haste ? '+20% attack speed' : '+12% damage') + ' for 3.6s.', 'combat');
+}
+
+export function clearResponses(g) {
+  g.counterOffer = g.armedCounter = g.timedGuard = g.timedStep = null;
+  delete g.stackBuffs.perfectDodge;
+  delete g.stackBuffs.perfectFinish;
+}

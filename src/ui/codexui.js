@@ -28,7 +28,7 @@ import {
   CODEX_IDS, TYPE_FILTERS, SORTS, CHAMPION_STYLE_NAME, codexList, codexEntry, codexProgress, codexRegions, codexHabitats,
   isDiscovered, killsOf, championCapable, chanceText, dropPercent, nearestSpawn, codexRegion,
 } from '../game/codex.js';
-import { masteryProgress, masterySummary, earnedTitles, setTitle, MASTERY_TIERS, RACE_MASTERY_CAP, raceMastery } from '../game/culling.js';
+import { isHarmless, cullHunterBase, masteryProgress, masterySummary, earnedTitles, setTitle, MASTERY_TIERS, RACE_MASTERY_CAP, raceMastery } from '../game/culling.js';
 import { codexSwitchHTML, renderCompendium, defaultCompendiumState } from './compendiumui.js';
 import { renderEncyclopedia, ENCY_VIEWS } from './encyclopediaui.js';
 import { creatureFlavour } from '../data/flavour.js';
@@ -185,6 +185,7 @@ const stat = (label, value, hint = '') => `<div class="cx-stat"${hint ? ` title=
  *  where it lives, a boss's drops, and a hint to defeat one. */
 export function codexEntryHTML(game, id, region) {
   const e = codexEntry(game, id, region);
+  const trainsHunter = e.discovered && isHarmless({ def: regionalMonster(game, id, e.region) });
   const choose = e.zones.length > 1 ? '<select class="cx-select" data-habitat aria-label="Region and monster level">'
     + e.zones.map(z => `<option value="${esc(z)}"${z === e.region ? ' selected' : ''}>Lvl ${formatNumber(regionalMonster(game, id, z).level)} · ${esc(z)}</option>`).join('')
     + '</select>' : '';
@@ -198,6 +199,7 @@ export function codexEntryHTML(game, id, region) {
     `<div class="cx-entry-lvl">Level ${formatNumber(e.level)}` +
     (e.discovered ? ` · <span title="${esc(e.race.desc)}">${e.race.icon} ${esc(e.race.name)}</span>` : '') + '</div>' +
     `<div class="cx-entry-kc">${e.discovered ? `You've defeated ${formatNumber(e.kills)}.` : 'Not yet discovered.'}</div>` +
+    (trainsHunter ? `<div class="cx-entry-kc">+${formatNumber(cullHunterBase(e.level))} base Hunter XP per kill</div>` : '') +
     '</div></div>' +
     `<div class="cx-sec cx-description"><h4>Description</h4><p>${esc(e.description)}</p></div>`;
   const whereHTML = `<div class="cx-sec"><h4>Where it lives</h4><div class="cx-zones">${choose}${where}</div><div class="cx-go-row"></div></div>`;

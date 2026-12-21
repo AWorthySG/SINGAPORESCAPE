@@ -39,6 +39,7 @@ import { liveTicket, liveRedeem } from './liveTickets.js';
 import { islandTicket, islandRedeem } from './islandTickets.js';
 import { prepareTrade, settleTrade } from './characterTrades.js';
 import { resolveTrade } from './resolveTrade.js';
+import { projects } from './projects.js';
 import { liveLadder } from './liveLadder.js';
 import { HttpError, send, sendError, checkOrigin, readJson } from './http.js';
 import { envDeps, ready, limit, requireUser, USERNAME_RE } from './accounts.js';
@@ -208,6 +209,15 @@ export function makeArenaHandler(getDeps = envDeps) {
         return send(res, 200, await redeem(deps, body.ticket));
       }
       const account = await requireUser(req, deps);
+      if (body.action === 'projects') {
+        await limit(deps, 'exchangeUser', account.username);
+        return send(res, 200, await projects(deps, account, body));
+      }
+      if (body.action === 'market') {
+        await limit(deps, 'marketUser', account.username);
+        const { market } = await import('./market.js');
+        return send(res, 200, await market(deps, account, body));
+      }
       if (body.action === 'prepareTrade' || body.action === 'resolveTrade') {
         await limit(deps, 'exchangeUser', account.username);
         const action = body.action === 'prepareTrade' ? prepareTrade : resolveTrade;

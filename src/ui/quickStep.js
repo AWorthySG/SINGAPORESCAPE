@@ -38,6 +38,7 @@ export function bindQuickStep(game, doc = document) {
       refresh();
     }
   };
+  game.triggerQuickStep = () => { if (!press) go(null); };
   const stopPreview = () => {
     if (frame != null) cancelGameFrame(frame);
     frame = null;

@@ -1,0 +1,197 @@
+import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
+import { itemIconSVG } from '../render/icons.js';
+import { changeBlock, changeTime, guideRank, QUESTIONS, recommendClasses } from '../game/newcomer.js';
+
+function node(parent, tag, name, text) {
+  const el = parent.ownerDocument.createElement(tag);
+  if (name) el.className = name;
+  if (text != null) el.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+
+function button(parent, text, tap, name = '') {
+  const el = node(parent, 'button', name, text);
+  el.type = 'button';
+  el.addEventListener('click', tap);
+  return el;
+}
+
+function labelledImage(parent, id) {
+  const pic = node(parent, 'span', 'wc-art');
+  pic.setAttribute('aria-hidden', 'true');
+  pic.innerHTML = itemIconSVG(starterWeapon(id), 44);
+}
+
+// Leave the mounted class picker and its animated preview intact, including
+// keyboard focus and the player's answers when they come back from a trial.
+export function installMatch(body, current, preview, trial) {
+  const panel = node(body, 'details', 'wc-match');
+  body.querySelector('.path-intro').after(panel);
+  const launch = node(panel, 'summary', '', 'Find my class · 5 questions');
+  const box = node(panel, 'div', 'wc-box');
+  let answers = [];
+  function jump(text) {
+    box.replaceChildren();
+    const h = node(box, 'h3', '', text);
+    h.tabIndex = -1;
+    h.focus({ preventScroll: true });
+    body.scrollTop = 0;
+  }
+  function review() {
+    jump('Your three closest matches');
+    node(box, 'p', '', 'The score reflects your preferences. Try a class before choosing it.');
+    for (const { cls: c, score, reasons, complexity } of recommendClasses(answers, current)) {
+      const card = node(box, 'section', 'wc-choice');
+      labelledImage(card, c.id);
+      const title = node(card, 'div', 'wc-title');
+      node(title, 'h4', '', c.name);
+      node(title, 'span', '', ['Easy to learn', 'Intermediate', 'Advanced'][complexity - 1]);
+      node(card, 'strong', 'wc-score', score + '% fit');
+      node(card, 'p', 'wc-reasons', reasons.join(' · '));
+      node(card, 'p', '', c.desc);
+      const actions = node(card, 'div', 'wc-row');
+      button(actions, 'See perks', () => {
+        panel.open = false;
+        launch.textContent = 'See my three matches';
+        preview(c);
+        body.scrollTop = 0;
+      });
+      const tryClass = button(actions, 'Try ' + c.name, () => trial(c.id, () => tryClass.focus({ preventScroll: true })), 'wc-primary');
+    }
+    const row = node(box, 'div', 'wc-row');
+    button(row, 'Retake quiz', () => { answers = []; ask(); });
+    button(row, 'See all classes', leave);
+  }
+  function leave() {
+    panel.open = false;
+    if (answers.length === QUESTIONS.length) launch.textContent = 'See my three matches';
+    launch.focus({ preventScroll: true });
+    body.scrollTop = 0;
+  }
+  function ask() {
+    if (answers.length === QUESTIONS.length) return review();
+    const [question, ...choices] = QUESTIONS[answers.length];
+    jump(question);
+    node(box, 'p', 'wc-step', 'Question ' + (answers.length + 1) + ' of ' + QUESTIONS.length);
+    const meter = node(box, 'progress', '');
+    meter.setAttribute('aria-label', 'Questions answered');
+    meter.max = QUESTIONS.length;
+    meter.value = answers.length;
+    const grid = node(box, 'div', 'wc-options');
+    for (const [id, name] of choices) button(grid, name, () => { answers.push(id); ask(); });
+    const row = node(box, 'div', 'wc-row');
+    if (answers.length) button(row, 'Previous', () => { answers.pop(); ask(); });
+    button(row, 'See all classes', leave);
+  }
+  panel.addEventListener('toggle', () => { if (panel.open) ask(); });
+}
+
+const steps = [
+  [1, 'Begin exploring', 'Follow Objectives to fight, gather or meet a neighbour. Use the Bag for food and Gear to equip a weapon.', 'Quests', ui => ui.showPanelView('quests')],
+  [5, 'Banking & gathering', 'Deposit your spare items at a bank. Choose a resource in Skills to start training.', 'Skills', ui => ui.showPanelView('skills')],
+  [10, 'Crafting & trading', 'Plan a recipe or exchange items and coins with a nearby player on the shared island.', 'Training plan', ui => ui.openTrainingPlan()],
+  [15, 'Parties & bosses', 'Invite nearby players to a party. Choose a shared boss, ready up and watch for attacks to interrupt.', 'Shared island', ui => ui.openSharedIsland()],
+  [20, 'Equipment upgrades', 'Check your equipment for refinement, enchanting and glyph options. Compare the effects before committing.', 'Gear', ui => ui.showPanelView('equipment')],
+  [30, 'Guilds & live combat', 'Join a guild on the shared island or practise in the Arena before challenging another player.', 'Arena', ui => ui.openArena()],
+];
+
+const minutes = game => Math.ceil(changeTime(game) / 60000);
+const windowLabel = game => {
+  const m = minutes(game);
+  return m ? (m >= 60 ? Math.floor(m / 60) + 'h ' : '') + (m % 60) + 'm of play left' :
+    game.newcomer?.used ? 'Free change unavailable' : 'Class change window closed';
+};
+
+export function openNewcomer(ui) {
+  const g = ui.game, state = g.newcomer;
+  if (!state || !Object.hasOwn(CLASS_BY_ID, g.jobClass) || ui.modal?.locked) return;
+  ui.openModal('Beginner guide', body => {
+    const box = node(body, 'section', 'wc-box');
+    node(box, 'h3', '', CLASS_BY_ID[g.jobClass].name + ' · Guide level ' + guideRank(g));
+    node(box, 'p', '', 'Earn a guide level for each skill level gained since you started. Guided mode reveals shortcuts as you advance. You can open any feature below at any time.');
+    const toggle = button(box, '', () => {
+      state.guided = !state.guided;
+      g.saveSoon = true;
+      g.bus.emit('newcomer');
+      refresh();
+    }, 'wc-primary');
+    function refresh() {
+      toggle.textContent = state.guided ? 'Show all controls now' : 'Use the guided interface';
+      toggle.setAttribute('aria-pressed', String(state.guided));
+    }
+    refresh();
+    const change = node(box, 'section', 'wc-change');
+    node(change, 'h4', '', 'One free class change');
+    const status = node(change, 'p', 'wc-reasons', windowLabel(g));
+    if (changeTime(g)) {
+      node(change, 'p', '', 'You can switch once within your first three hours of game time. Preview a class or try it without spending your change.');
+      button(change, 'Browse classes', () => {
+        const reason = changeBlock(g);
+        if (reason) status.textContent = reason;
+        else ui.openStyleChoice(true);
+      });
+    }
+    const rank = guideRank(g);
+    for (const [level, name, detail, action, go] of steps) {
+      const row = node(box, 'section', 'wc-milestone');
+      const title = node(row, 'h4');
+      node(title, 'span', 'wc-stage' + (rank >= level ? ' wc-reached' : ''), 'Lv ' + level);
+      title.appendChild(body.ownerDocument.createTextNode(name));
+      node(row, 'p', '', detail);
+      button(row, action, () => { ui.closeModal(); go(ui); });
+    }
+  });
+}
+
+export function confirmBeginnerChange(ui, id) {
+  const g = ui.game, cls = CLASS_BY_ID[id];
+  const back = () => ui.openStyleChoice(true);
+  ui.openModal('Change class?', body => {
+    const box = node(body, 'section', 'wc-box');
+    labelledImage(box, id);
+    node(box, 'h3', '', CLASS_BY_ID[g.jobClass].name + ' → ' + cls.name);
+    node(box, 'p', '', 'Your skills, items, coins and completed quests stay with you. Your old weapons, loaded ammunition and incompatible gear move to the bank.');
+    node(box, 'p', '', 'You will receive a starter weapon and a free stat point reset. Your old class specialisation and its combos will be cleared.');
+    node(box, 'strong', '', 'This uses your only free change. The new class will be permanent.');
+    const error = node(box, 'p', 'wc-reasons');
+    error.setAttribute('role', 'alert');
+    const row = node(box, 'div', 'wc-row');
+    button(row, 'Go back', back);
+    button(row, 'Become ' + cls.name, () => {
+      if (g.changeBeginnerClass(id)) {
+        ui.closeModal();
+        ui.renderAbilities();
+        ui.renderCombatPanel();
+        ui.renderSkills();
+      } else error.textContent = changeBlock(g, id) || 'Please choose another class.';
+    }, 'wc-primary');
+  }, { back, backLabel: 'Classes' });
+}
+
+export function installNewcomer(ui) {
+  const g = ui.game, root = document.getElementById('game-root');
+  if (!root) return;
+  const hero = ui.el.combat.querySelector('.cb-hero');
+  const link = button(hero, 'Beginner guide', () => openNewcomer(ui), 'wc-open');
+  let previous;
+  function refresh() {
+    if (!Object.hasOwn(CLASS_BY_ID, g.jobClass) || !g.newcomer) { link.hidden = true; return; }
+    const guided = g.newcomer.guided;
+    const rank = guideRank(g);
+    const stage = steps.filter(([at]) => at <= rank).at(-1);
+    const [level, title, hint] = stage;
+    if (guided && level < 30) root.dataset.guideLevel = String(level);
+    else delete root.dataset.guideLevel;
+    if (guided && previous != null && previous < level) g.msg('Beginner guide · ' + title + '. ' + hint, 'level');
+    previous = level;
+    link.hidden = !changeTime(g) && (!guided || level === 30);
+    link.textContent = 'Beginner guide' + (changeTime(g) ? ' · Change class · ' + windowLabel(g) : ' · See all controls');
+  }
+  let minute = minutes(g);
+  g.bus.on('tick', () => {
+    if (minute !== minutes(g)) { minute = minutes(g); refresh(); }
+  });
+  for (const event of ['levelup', 'newcomer']) g.bus.on(event, () => ui._soon('beginnerGuide', refresh));
+  refresh();
+}

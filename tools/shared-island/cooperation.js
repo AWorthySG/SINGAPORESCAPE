@@ -122,18 +122,19 @@ export class Cooperation {
       }
     }
     for (const [guest, host] of [[me.id, id], [id, me.id]]) {
-      if (this.invites.get(guest)?.team.leader === host) {
+      const invitation = this.invites.get(guest);
+      if (invitation?.team.leader === host && (!invitation.friend || me.muted?.includes(id))) {
         this.invites.delete(guest);
         this.party(guest);
       }
     }
   }
-  invite(me, peer, now) {
+  invite(me, peer, now, friend = false) {
     const team = this.teamOf.get(me.id) || this.create(me);
     requireThat(team.leader === me.id && !team.raid, 'Only the party leader can invite between battles.');
     requireThat(team.seats.length < 4, 'Your party is full.');
     requireThat(!this.teamOf.has(peer.id) && !this.invites.has(peer.id), 'That player already has a party or offer.');
-    this.invites.set(peer.id, { id: crypto.randomUUID(), team, name: me.name, expires: now + 45000 });
+    this.invites.set(peer.id, { id: crypto.randomUUID(), team, friend, name: me.name, expires: now + 45000 });
     this.party(peer.id);
     this.notice(me.id, 'Party invitation sent to ' + peer.name + '.');
   }
@@ -145,7 +146,13 @@ export class Cooperation {
     if (msg.op === 'party.decline') return this.party(me.id);
     this.party(me.id);
     requireThat(!this.teamOf.has(me.id) && !team.raid && team.seats.length < 4, 'This party is not available.');
-    this.peer(me, team.leader);
+    if (invite.friend) requireThat(this.community?.canInvite(me, this.online.get(team.leader)),
+      'This invitation is no longer available.');
+    else this.peer(me, team.leader);
+    this.addGuest(me, team);
+  }
+  addGuest(me, team) {
+    this.invites.delete(me.id);
     team.seats.push(player(me));
     this.teamOf.set(me.id, team);
     this.results.delete(me.id);
@@ -197,6 +204,7 @@ export class Cooperation {
     if (op === 'party.accept' || op === 'party.decline') return this.respond(me, msg, now);
     requireThat(team, 'Join or create a party first.');
     if (op === 'party.ready') {
+      requireThat(!msg.ready || !this.kitchen?.busy(me.id), 'Finish your kitchen shift first.');
       requireThat(!msg.ready || !this.trades.busy(me), 'Finish or cancel your trade first.');
       team.seats.find(p => p.id === id).ready = msg.ready === true;
       return this.roster(team);
@@ -209,6 +217,7 @@ export class Cooperation {
     }
     if (op === 'party.choose') {
       requireThat(typeof msg.bossId === 'string' && Object.hasOwn(RAID_BOSSES, msg.bossId), 'Choose a boss.');
+      if (team.bossId !== msg.bossId) delete team.listing;
       team.bossId = msg.bossId;
       reset(team);
       return this.roster(team);
@@ -217,11 +226,13 @@ export class Cooperation {
     requireThat(team.seats.length >= 2 && team.seats.every(p => p.ready && this.online.has(p.id)),
       'At least two players are needed. Everyone must be online and ready.');
     requireThat(team.seats.every(p => !this.trades.busy(p)), 'Finish all trade requests before starting.');
+    requireThat(team.seats.every(p => !this.kitchen?.busy(p.id)), 'Finish all kitchen shifts before starting.');
     const fighters = this.db.atomic(() => team.seats.map(({ id, cls, name, account }) =>
       ({ id, cls, name, perk: this.trades.perk({ account }) })));
     team.raid = createRaid(team.bossId, fighters, now);
     requireThat(team.raid, 'Could not begin that battle.');
     team.battleId = crypto.randomUUID();
+    delete team.listing;
     for (const p of team.seats) this.results.delete(p.id);
     for (const [key, invite] of this.invites) if (invite.team === team) {
       this.invites.delete(key);
@@ -238,6 +249,8 @@ export class Cooperation {
     const battle = team.raid;
     if (!battle || battle.status === 'active') return;
     const won = battle.status === 'won', changed = new Set();
+    const contributors = new Set(team.seats.filter(seat =>
+      battle.players.some(p => p.id === seat.id && p.contribution > 0)).map(p => p.account));
     // All grants and guild credit commit together. No client-facing claim
     // endpoint, and no terminal raid remains playable after a commit.
     const receipts = this.db.atomic(() => team.seats.map(seat => {
@@ -245,6 +258,7 @@ export class Cooperation {
       let summary = won ? 'Participate to earn loot next time.' : 'Regroup, then ready up to try again.';
       if (won && fighter?.contribution > 0) {
         summary = this.trades.reward(seat, battle.bossId);
+        if (this.community) summary += this.community.victory(seat, contributors);
         const guild = guildWin(this.db, seat);
         if (guild) { changed.add(guild); summary += ' · +1 guild point'; }
       }
