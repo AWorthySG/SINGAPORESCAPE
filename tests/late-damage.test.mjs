@@ -103,10 +103,10 @@ test('a fully upgraded late build still has to work at a boss of its level', () 
   assert.ok(realHp(boss) / dps > 4, `${boss} fell in ${(realHp(boss) / dps).toFixed(1)} s`);
 });
 
-test('crit chance from levels stops growing at the level bonus cap; gear still reaches 100%', () => {
+test('crit chance from levels stops at the level bonus cap and equipment still adds its full amount', () => {
   assert.equal(critChance(5000, 0), critChance(LEVEL_BONUS_CAP, 0));
   assert.ok(critChance(150, 0) < critChance(LEVEL_BONUS_CAP, 0));
-  assert.equal(critChance(5000, 100), 1);
+  assert.equal(critChance(5000, 100), 1.3);
 });
 
 test('enchant lines still grow with item level, more gently past 100, and an old save\'s lines are brought down once', async () => {

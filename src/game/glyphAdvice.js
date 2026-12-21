@@ -9,7 +9,7 @@ import { EQUIP_SLOTS } from './equipment.js';
 import { gearSide, socketCount } from './enchanting.js';
 import { currentDps } from './gearscore.js';
 import { critNow, hitRateNow, hitReductionNow } from './statsheet.js';
-import { danceEvade, hitChance, npcAttackVsPlayer } from './combat.js';
+import { critOverflowPct, danceEvade, hitChance, npcAttackVsPlayer } from './combat.js';
 import { dodge as monkDodge } from './monk.js';
 
 const tick = TICK_MS / 1000;
@@ -95,9 +95,20 @@ function choices(game, side) {
   return { filled, empty: empty || (!filled.length ? {} : null) };  // a goal even before owning gear
 }
 
-function reason(game, kind, gain, hp, hits) {
+function reason(game, { binding, gear, socket }, gain, hp, hits) {
+  const kind = binding.k;
+  const estimate = `+${round(100 * gain)}% sustained damage`;
+  if (kind === 'precision') {
+    // Use the actual replacement, including any existing Precision stack
+    // and the glyph power limit. Only credit newly converted damage.
+    const before = critNow(game).total;
+    const power = game.enchanting.previewPower(gear, socket, binding);
+    const after = before + ((power.precision || 0) - (game.enchanting.power().precision || 0)) * FX.precision.per;
+    const bonus = round(critOverflowPct(after) - critOverflowPct(before));
+    const converted = bonus > 0 ? ` Excess chance adds +${bonus}% crit damage.` : '';
+    return `Precision gives you ${round(Math.min(1, after) * 100)}% crit chance.${converted} Estimated ${estimate}.`;
+  }
   const stat = {
-    precision: () => `${round(Math.min(1, critNow(game).total) * 100)}% crit chance`,
     sunder: () => `${round((game.equipment.bonuses('main').pierce || 0) + game.buffMod('pierce') + (game.enchanting.power().sunder || 0) * FX.sunder.per)} armour pierce`,
     gale: () => `${round(hits)} hits/s now`,
   };
@@ -109,7 +120,6 @@ function reason(game, kind, gain, hp, hits) {
   }
   const basis = stat[kind]?.() || `${round(hits)} hits/s`;
   const why = { ember: 'trigger burns', venom: 'trigger poison', frost: 'help keep foes chilled' }[kind];
-  const estimate = `+${round(100 * gain)}% sustained damage`;
   return why ? `${basis} ${why}. Estimated ${estimate}.` : `At ${basis}, about ${estimate}.`;
 }
 
@@ -162,7 +172,7 @@ export function glyphRecommendations(game) {
     const gain = best && (side === 'offence' ? best.gain / current : best.gain);
     return { ...chosen, side, id, source, locked, keep: !best,
       ready: ready !== best ? ready : null,
-      reason: best ? reason(game, binding.k, gain, hp, hits)
+      reason: best ? reason(game, best, gain, hp, hits)
         : 'Keep this glyph. No replacement at your level improves this estimate.' };
   }
   return { offence: pick('offence', offence), defence: pick('defence', p => defensiveScore(p, hp, damage, elite)) };

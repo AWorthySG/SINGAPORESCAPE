@@ -92,8 +92,8 @@ export const QUICK_WEAPON_SPEED = 0.7;
 // atkPct / magPct: 'Physical damage bonus %' (melee and ranged) and 'Magic bonus %' (spell damage).
 export const OFFENCE_KEYS = ['pierce', 'critDmg', 'haste', 'lifesteal', 'bossDmg', 'mobDmg', 'atkPct', 'magPct'];
 // Attack speed (haste) has no cap: see hasteMult().
-// (No caps any more: the owner wants every offensive stat to keep paying off.
-// Crit chance stops at 100%, since a hit can't crit more than every time.)
+// Keep full offensive bonuses. Excess crit chance converts to damage after
+// equipment, perks and buffs are combined for each hand.
 export const OFFENCE_CAPS = {};
 // Melee swing intervals are halved: every melee class attacks twice as fast.
 export const MELEE_SPEED_MULT = 0.5;

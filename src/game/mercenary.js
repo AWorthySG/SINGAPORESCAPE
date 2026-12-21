@@ -14,7 +14,7 @@ import { chebyshev, randInt } from '../core/utils.js';
 import { impactCue } from '../audio/impactProfile.js';
 import { TICK_MS, COMBAT_BEAT_MS } from '../config.js';
 import { autoAttackPower } from './attackPace.js';
-import { combatXpRanged, playerAttackVsNpc, playerRangedVsNpc, critChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, WEAPON_DMG_MULT, weaponDmgMult, CLASS_POWER } from './combat.js';
+import { combatXpRanged, playerAttackVsNpc, playerRangedVsNpc, critChance, critMultiplier, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, WEAPON_DMG_MULT, weaponDmgMult, CLASS_POWER } from './combat.js';
 
 export const MERC_TICKS = 150;            // 90 seconds at 0.6s a tick
 export const FOLLOWER_CHANCE = 0.25;      // per Merchant attack
@@ -270,11 +270,13 @@ export function mercTick(game, m) {
         // A-Worthlings roll like the Merchant (never missing, between a quarter of
         // their max and the max); mercenaries roll the same but can miss.
         let raw = m.follower ? randInt(Math.ceil(max / 4), max) : Math.random() < 0.85 ? randInt(Math.ceil(max / 4), max) : 0;
-        // Allies crit like the Merchant does (same crit chance, x2 or x4 on a mega crit).
+        // The Merchant's allies also turn excess crit chance into damage.
         let critX = 0;
-        if (raw > 0 && Math.random() < allyCritChance(game)) {
+        const chance = raw > 0 ? allyCritChance(game) : 0;
+        if (raw > 0 && Math.random() < chance) {
           critX = Math.random() < MEGA_CRIT_CHANCE ? MEGA_CRIT_MULT : CRIT_MULT;
-          raw = Math.round(raw * (critX + ((game.equipment.bonuses().critDmg || 0) + (game.buffMod?.('critDmg') || 0)) / 100));   // the Merchant's crit damage buffs too
+          const critDamage = (game.equipment.bonuses().critDmg || 0) + (game.buffMod?.('critDmg') || 0);
+          raw = Math.round(raw * critMultiplier(critX, chance, critDamage));
         }
         const dmg = Math.min(target.hp, raw);
         target.takeDamage(dmg);

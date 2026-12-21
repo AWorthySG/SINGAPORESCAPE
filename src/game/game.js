@@ -109,7 +109,7 @@ import { syncWeatherChanges } from './weatherChanges.js';
 import {
   playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, hitRollMin, skillDamageBoost, activeStrikeDamage, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
   playerRangedVsNpc, arrowShot, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
-  weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
+  weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, critMultiplier, expectedCritMultiplier, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
   playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
   bossTypeOf, bossTypeDmgMult, bossGrazeMult, bossBreakMult, staggerFoe, expireDamageStacks } from './combat.js';
 import { ABILITY_BY_ID, abilitiesFor, vehiclePassive, AWORTHY_RESOLVE, CLASS_TECHNIQUES, CLASS_TECHNIQUE_SHORTCUT, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
@@ -4247,11 +4247,12 @@ export class Game extends GameFields {
       this.addHitsplat(npc, 0, { text: el + (race === 'strong' ? 'Effective!' : 'Resisted') });
     }
     const lvl = mode === 'ranged' ? this.skills.ranged : mode === 'magic' ? this.skills.magic : mode === 'dance' ? this.skills.agility : this.skills.attack;
-    // A `crit` ability makes every one of its hits a critical.
+    // A guaranteed crit raises the minimum to 100% and keeps earned overflow.
     const critRest = (perk.crit || 0) + study.crit + this.buffMod('crit') + this.prayerCrit() + Ench.glyphMod(this, 'precision')   // Precision glyphs
       + (mode === 'magic' ? (this.attrs.int || 0) * CRIT_PER_INT : 0)   // Intelligence
       + (this._castElement ? ELEMENTS[this._castElement].crit || 0 : 0);   // Wind's Gale
-    const critCh = ab?.crit || signature?.crit ? 1 : critChance(lvl, gb.crit) + critRest + (mainPassive?.crit || 0);
+    const naturalCrit = critChance(lvl, gb.crit) + critRest + (mainPassive?.crit || 0);
+    const critCh = ab?.crit || signature?.crit ? Math.max(1, naturalCrit) : naturalCrit;
     this._abAoe = ab?.aoe || 0;   // an ultimate's area: everything this close to the target is hit too
     // ...or this close to the spot an aimed one was aimed at (aimSkillAt), if it
     // was aimed lately; a spot is used once.
@@ -4325,15 +4326,15 @@ export class Game extends GameFields {
   }
 
   _critHit(dmg, critCh) {
-    // A crit doubles the blow, or (one time in four) quadruples it; crit damage
-    // from gear adds on top. The next hitsplat shows it big and red.
+    // Keep the visual tier separate from the damage bonus. A large ordinary
+    // crit still uses the ordinary hit effect.
     this._pendingCrit = 0;
     this._aoeCritCh = critCh;   // area hits that follow roll their own crits at this chance
     if (dmg > 0 && Math.random() < critCh) {
       const mult = Math.random() < MEGA_CRIT_CHANCE ? MEGA_CRIT_MULT : CRIT_MULT;
       this._pendingCrit = mult;
-      // (A skill's crit damage buff, in the same % as gear's, adds on too.)
-      return { dmg: Math.max(dmg + 1, Math.round(dmg * (mult + (this.equipment.bonuses(this._hand).critDmg + this.buffMod('critDmg')) / 100))), crit: true, mult };
+      const factor = critMultiplier(mult, critCh, this.equipment.bonuses(this._hand).critDmg + this.buffMod('critDmg'));
+      return { dmg: Math.max(dmg + 1, Math.round(dmg * factor)), crit: true, mult };
     }
     return { dmg, crit: false, mult: 1 };
   }
@@ -4346,7 +4347,8 @@ export class Game extends GameFields {
     if (aoe) dmg = Math.max(1, Math.round(dmg * (1 + aoe / 100)));
     if (dmg > 0 && Math.random() < chance) {
       const mult = Math.random() < MEGA_CRIT_CHANCE ? MEGA_CRIT_MULT : CRIT_MULT;
-      return { dmg: Math.max(dmg + 1, Math.round(dmg * (mult + (this.equipment.bonuses().critDmg + this.buffMod('critDmg')) / 100))), critX: mult };
+      const factor = critMultiplier(mult, chance, this.equipment.bonuses().critDmg + this.buffMod('critDmg'));
+      return { dmg: Math.max(dmg + 1, Math.round(dmg * factor)), critX: mult };
     }
     return { dmg, critX: 0 };
   }
@@ -8366,10 +8368,13 @@ export class Game extends GameFields {
     const foes = this.nearbyNpcs().filter((n) => n !== tgt && n.alive && n.attackable && !n.ally && !n.def.fixed);
     const crowd = (r) => foes.filter((n) => chebyshev(n.x, n.y, tgt.x, tgt.y) <= r).length;
     const hurt = 1 - this.player.hp / Math.max(1, this.maxHp());
-    // For Wind's Gale (extra crit chance is worth nothing past 100%) and Earth's
-    // Shatter (cracks are armour pierce: worth most against heavy armour).
+    // Compare Gale with the same loadout without its bonus, including any
+    // chance that converts to damage. Shatter favours heavy armour.
     const gb = this.equipment.bonuses();
-    const critNow = critChance(this.skills.magic, gb.crit) + (this.perkMods('magic').crit || 0) + this.prayerCrit();
+    const critNow = critChance(this.skills.magic, gb.crit) + (this.perkMods('magic').crit || 0) + this.prayerCrit()
+      + this.learning.perks().crit + this.buffMod('crit') + Ench.glyphMod(this, 'precision') + (this.attrs.int || 0) * CRIT_PER_INT;
+    const critDamage = gb.critDmg + this.buffMod('critDmg');
+    const baseline = expectedCritMultiplier(critNow, critDamage);
     const armour = armourOf(tgt.def, { champion: tgt.champion, fightLevel: this.fightLevel() }), weak = weaknessOf(tgt.def) === 'magic';
     const value = (sp) => {
       const el = ELEMENTS[sp.element] || {};
@@ -8390,8 +8395,7 @@ export class Game extends GameFields {
         const stacks = Math.max(0, casts * ramp * (1 - ramp / (2 * T)) - 0.5);
         v = d * (1 + share * stacks);
       }
-      // A crit lands x2 (x4 one time in four): +1% crit chance is about +1.5% damage.
-      if (el.crit) v *= 1 + 1.5 * Math.min(el.crit, Math.max(0, 1 - critNow));
+      if (el.crit) v *= expectedCritMultiplier(critNow + el.crit, critDamage) / baseline;
       // Chaos rolls half to double (1.25x on average), and a cast in four adds another element's effect.
       if (el.chaos) v *= ((el.chaos.min + el.chaos.max) / 2) * (1 + el.chaos.surge * 0.3);
       // Dark's hexes build over the first casts, like Earth's cracks: count most of the full effect.
