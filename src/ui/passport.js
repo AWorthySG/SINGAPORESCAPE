@@ -7,6 +7,7 @@ import { legalMrtDeparture } from '../game/travel.js';
 import { playIconHTML } from '../render/icons.js';
 import { loadTrackerSelection, objectiveRowHTML, saveTrackerSelection } from './hudease.js';
 import { mapTravelWarning } from './terrainmap.js';
+import { sportAt } from '../game/neighbourhoodGames.js';
 
 function el(parent, tag, cls, text) {
   const node = document.createElement(tag);
@@ -99,6 +100,8 @@ function ticket(ui, root, station, back, investigate) {
     }, 'main');
   } else el(actions, 'b', '', 'You’re here');
   button(actions, 'Show on map', () => ui.openWorldMap(target, { back, returnTask }));
+  const sport = sportAt(station.id);
+  if (sport && ui.openGames) button(actions, sport.name, () => ui.openGames(sport.id, back));
 }
 
 // Choices are free. The code hint leaves the matching station visible,

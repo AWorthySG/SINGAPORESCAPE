@@ -122,3 +122,20 @@ Bring a companion and choose a walk. **Breakfast patrol** starts in Kampong Glam
 ### Battle Coach
 
 Open **Battle coach → Practise reactions** for a six-round **Guided** or **Shuffle** set. Watch the cue and act on gold. Use your class guard for a strike, then press again on green to counter. Interrupt a cast or dodge out of the danger tiles. The default shortcuts are **Shift+H** for guard, counter or interrupt, and **Shift+Y** for dodge. Practice uses separate characters and awards no XP or items. Personal bests stay on this device.
+
+## Neighbourhood Games
+
+Choose **Island phone → Games** to practise, compete or play a friend. Use **Shift+U** to open the phone on a computer. The map and station directory can help you find a venue. Search for “games” in the MRT directory to see all four. Medal rounds are free at the venue. Ordinary MRT fares still apply when travelling.
+
+| Venue | Event | Touch and keyboard controls |
+|---|---|---|
+| Braddell NS18 | Carrom | Tap or drag to aim. Adjust the power bar, slide the striker and press Strike. A/D slides, arrows adjust aim and power, Space strikes. Pocket the queen for 20 and ordinary discs for 10 each in twelve shots. |
+| Bedok Reservoir DT30 | Dragon boats | Paddle with the drum as dots reach the ring. Use Power on gold stars. Space paddles and X uses power. Beat the two rival crews over 200 metres. |
+| Pioneer EW28 | Badminton | Select a lane by tapping the court or pressing A/S/D. When the ring turns gold, hit towards the open corner with the left or right button or J/L. Return twenty shots for up to five points each. |
+| Stadium CC6 | Penalty shootout | Aim by touch or with arrows or WASD. Hold to charge, then release in mint. The keyboard shot uses Space. Each goal earns eight points, plus one each for timing and placing the ball in the gold ring. Take ten kicks. |
+
+The local world pauses during play. Start out of combat on the open island. Tap **Pause** or press Escape to review the controls. Switching away pauses the round. Leaving loses that attempt. Only completed solo practice and venue scores are saved.
+
+**Medals** count your best venue score. Bronze at 30 pays 90 coins, silver at 60 pays another 150, and gold at 85 pays another 240. Each medal pays once per event, including any lower medals skipped by a high score. Find your medals in **City home**. The lowest medal across all four events sets your cup level. Bronze unlocks Sunset copper, silver adds Reservoir blue and gold adds Sunbird pink. Equip these cosmetic weapon finishes in **Wardrobe**.
+
+**Two players** lets two people take turns on one device. Pass the device after the first player finishes. To challenge a friend on another device, open **Challenge a friend** on the results screen and copy the code. Your friend can enter it under **Games → Play a friend’s challenge code**. The code contains the event, starting setup and self-reported score. Both friendly modes are unranked and have no payouts.

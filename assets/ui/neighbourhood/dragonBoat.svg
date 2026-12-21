@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" fill="none" stroke="#14202b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="jade" x2=".35" y2="1">
+      <stop stop-color="#c1ff97"/><stop offset=".48" stop-color="#61de9d"/><stop offset="1" stop-color="#10817c"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".1" y2="1">
+      <stop stop-color="#fff8a8"/><stop offset=".58" stop-color="#ffca47"/><stop offset="1" stop-color="#f18931"/>
+    </linearGradient>
+    <linearGradient id="cherry" x2=".25" y2="1">
+      <stop stop-color="#ff9395"/><stop offset=".5" stop-color="#fc5952"/><stop offset="1" stop-color="#be2f48"/>
+    </linearGradient>
+    <linearGradient id="sea" x2=".1" y2="1">
+      <stop stop-color="#cafffa"/><stop offset=".48" stop-color="#55d9ed"/><stop offset="1" stop-color="#3671c7"/>
+    </linearGradient>
+    <path id="wake" d="M22 200Q50 209 62 184Q79 201 96 192Q112 176 113 166Q148 197 172 175Q189 158 193 171Q201 179 195 185Q215 184 223 167Q218 209 166 205Q137 225 107 206Q72 232 22 200Z"/>
+    <path id="oar" d="M-8-6Q-10-1-5 3V53L-14 69V99Q-1 108 14 99V69L5 53V3Q10-1 8-6Q0-9-8-6Z"/>
+    <g id="paddle">
+      <use href="#oar" fill="url(#gold)" stroke-width="5"/>
+      <path d="M-13 70H13V99Q0 106-13 99Z" fill="url(#cherry)" stroke-width="4"/>
+      <path d="M-7 77V94" stroke="#ffdb9e" stroke-width="4"/>
+      <path d="M0 74V100M-5 4H5" stroke="#972d3c" stroke-width="3"/>
+    </g>
+    <path id="dragon" d="M42 83Q41 50 72 51Q84 32 103 46Q116 47 128 71L120 88Q104 95 111 118L130 162L72 183L57 131L40 135Q21 135 22 118Q5 105 19 85Q24 75 42 83Z"/>
+    <path id="hull" d="M56 111Q111 146 190 115L223 97Q219 160 166 189L85 194Q55 170 56 111Z"/>
+  </defs>
+  <ellipse cx="122" cy="211" rx="95" ry="14" fill="#14202b" stroke="none" opacity=".17"/>
+  <g fill="white" stroke="white" stroke-width="17">
+    <use href="#wake"/><use href="#hull"/><use href="#dragon"/>
+    <use href="#oar" transform="translate(161 68) rotate(33)"/>
+    <use href="#oar" transform="translate(202 56) rotate(29)"/>
+    <path d="M44 58L37 28L65 43L66 24L83 49L118 15L121 36L141 33L116 56L143 64L117 100L112 130"/>
+    <path d="M31 95Q7 116 22 142L45 170"/>
+  </g>
+  <use href="#hull" fill="url(#cherry)"/>
+  <path d="M76 139Q165 159 220 108L208 135Q146 169 78 157Z" fill="url(#gold)" stroke-width="4"/>
+  <path d="M90 171Q160 188 201 144Q183 173 161 183L91 194Z" fill="#902545" stroke="none"/>
+  <use href="#paddle" transform="translate(202 56) rotate(29)"/>
+  <use href="#paddle" transform="translate(161 68) rotate(33)"/>
+  <path d="M68 54Q53 42 38 27Q36 58 55 69L83 60L77 43L65 23L63 44" fill="url(#gold)" stroke-width="5"/>
+  <path d="M84 50Q97 40 118 15L115 37L141 33Q134 48 110 54" fill="url(#gold)" stroke-width="5"/>
+  <path d="M98 44Q125 46 143 63L125 67L137 86L120 84L128 105L114 104L119 126L90 119Z" fill="url(#cherry)"/>
+  <use href="#dragon" fill="url(#jade)"/>
+  <path d="M88 107Q76 117 81 139Q89 154 91 183L75 178L55 124Z" fill="url(#gold)" stroke-width="4"/>
+  <path d="M67 136L81 132M73 151L85 147M77 165L90 162" stroke="#aa552b" stroke-width="3.5"/>
+  <path d="M102 59Q125 62 130 77L115 78L121 95L100 94" fill="#60db93" stroke-width="5"/>
+  <path d="M110 74L99 73M104 85L97 83" stroke="#237369" stroke-width="4"/>
+  <path d="M32 107Q67 108 87 99Q80 137 45 132Q21 130 32 107Z" fill="#692937" stroke-width="5"/>
+  <path d="M36 125Q49 111 66 123Q50 135 36 125Z" stroke="none" fill="#ff8487"/>
+  <path d="M40 102L50 119L58 105L67 114L77 99" fill="#fffbe9" stroke-width="3.5"/>
+  <path d="M47 77Q35 70 24 78Q5 91 20 106Q29 115 48 107Q83 104 90 93" fill="url(#jade)" stroke-width="5"/>
+  <path d="M24 91Q29 85 34 90" stroke-width="5"/>
+  <ellipse cx="73" cy="76" rx="21" ry="23" fill="#fffaf0" stroke-width="5"/>
+  <ellipse cx="66" cy="78" rx="11" ry="15" fill="#14202b" stroke="none"/>
+  <circle cx="64" cy="72" r="5" fill="white" stroke="none"/>
+  <path d="M47 62Q58 35 84 45L103 40Q102 60 81 57Q58 51 47 62Z" fill="url(#gold)" stroke-width="5"/>
+  <path d="M61 48L70 46" stroke="#fffacc" stroke-width="4"/>
+  <ellipse cx="99" cy="95" rx="9" ry="6" fill="#ff8b83" stroke="none"/>
+  <path d="M36 103Q1 116 23 143Q34 154 49 143" stroke-width="11"/>
+  <path d="M36 103Q1 116 23 143Q34 154 49 143" stroke-width="4.5" stroke="#ffd451"/>
+  <use href="#wake" fill="url(#sea)"/>
+  <path d="M49 203Q73 218 106 198Q140 214 160 196M176 198Q194 203 204 193" stroke="#dffeff" stroke-width="5"/>
+  <path d="M39 172Q53 166 59 183Q39 188 39 172Z" fill="#78e2f2" stroke-width="4"/>
+</svg>

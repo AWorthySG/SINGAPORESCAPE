@@ -1,0 +1,132 @@
+/* Neighbourhood cup. The match board keeps its aspect ratio in both
+   orientations. Give the action buttons their own rail on short displays. */
+#game-root #modal-window:has(.ng-play) {
+  width:min(830px,98vw); max-height:97dvh;
+}
+#game-root #modal-window:has(.ng-play) #modal-body { padding:5px; overscroll-behavior:contain; }
+#game-root .ng {
+  --ng-ink:#14202b; --ng-cream:#fffaf0; --ng-green:#1f4a4f; --ng-mint:#8fdcac;
+  margin:0 auto; text-align:left; color:var(--ng-ink); font:700 var(--fs-md)/1.34 var(--font);
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+#game-root .ng [hidden] { display:none; }
+#game-root .ng * { min-width:0; box-sizing:border-box; }
+#game-root .ng-hub {
+  max-width:700px; display:grid; align-content:start; gap:12px; padding:5px 4px 10px;
+  container-type:inline-size;
+}
+#game-root .ng h3 { margin:3px 0; color:inherit; font:950 var(--fs-lg)/1.15 var(--font); }
+#game-root .ng :is(p,form) { margin:0; }
+#game-root .ng b { font-weight:950; }
+#game-root .ng small { display:block; font:750 var(--fs-xs)/1.28 var(--font); color:#455b63; }
+#game-root .ng :is(button,input) {
+  min-height:44px; border:2px solid var(--ng-ink); margin:0; box-shadow:0 2px var(--ng-ink);
+  border-radius:25px; padding:8px 13px; color:var(--ng-ink); font:900 var(--fs-sm)/1.23 var(--font);
+  white-space:normal; text-align:center; background:var(--ng-cream); cursor:pointer; touch-action:manipulation;
+}
+#game-root .ng button.primary { background:var(--ng-mint); }
+#game-root .ng button:enabled:hover { background:#e4f3e9; }
+#game-root .ng button.primary:enabled:hover { background:#acf1c2; }
+#game-root .ng button:active { translate:0 2px; box-shadow:none; }
+#game-root .ng button:disabled { opacity:.65; cursor:default; }
+#game-root .ng :focus-visible { outline:3px solid #298863; outline-offset:2px; }
+#game-root .ng input { flex:2 1 180px; background:white; font-size:max(16px,var(--fs-sm)); cursor:text; box-shadow:none; }
+#game-root .ng .ng-banner {
+  display:grid; grid-template-columns:min(23%,102px) minmax(0,1fr); gap:13px; align-items:center;
+  color:#fffaf0; border:2px solid var(--ng-ink); border-radius:18px; padding:15px;
+  background:radial-gradient(ellipse at 0 0,#408871 0%,transparent 52%),linear-gradient(130deg,#20635d,#16373e);
+  box-shadow:0 3px #14202b30;
+}
+#game-root .ng-banner p { color:inherit; font-size:var(--fs-sm); }
+#game-root .ng-banner small { color:#ffe2a0; font-weight:900; }
+#game-root .ng-icon { display:block; width:100%; aspect-ratio:1; object-fit:contain; filter:drop-shadow(0 3px 1px #13253630); }
+#game-root .ng-venues { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+#game-root .ng button.ng-card {
+  display:flex; text-align:left; align-items:center; gap:10px; border-radius:16px; padding:12px 10px;
+  background:linear-gradient(140deg,var(--paint),#fffaf0 68%); box-shadow:0 3px #14202b33;
+  --paint:#fcd49e;
+}
+#game-root .ng-card:nth-child(2) { --paint:#bce1fa; }
+#game-root .ng-card:nth-child(3) { --paint:#c6ebcb; }
+#game-root .ng-card:nth-child(4) { --paint:#dcd1fa; }
+#game-root .ng-card .ng-icon { width:32%; max-width:90px; }
+#game-root .ng button.ng-here { border-color:#21784a; box-shadow:inset 0 0 0 2px #8fdcac,0 3px #193f3130; }
+#game-root .ng-card b { font-size:var(--fs-md); }
+#game-root .ng-card small { margin:5px 0; }
+#game-root .ng-record, #game-root .ng [data-won] {
+  display:inline-block; width:fit-content; padding:4px 9px; border-radius:15px; font-size:var(--fs-xs);
+  font-weight:950; background:#ece8de; color:#455b63;
+}
+#game-root .ng-card .ng-record { color:#145041; background:#d2f2dc; }
+#game-root .ng [data-won="Bronze"] { color:#713916; background:#f4c6a4; }
+#game-root .ng [data-won="Silver"] { color:#294e64; background:#dce9f9; }
+#game-root .ng [data-won="Gold"] { color:#664411; background:#ffe09c; }
+#game-root .ng details, #game-root .ng-board, #game-root .ng-ticket {
+  border:1px solid #14202b60; padding:9px 12px; border-radius:14px; background:#fbf0de; margin:0;
+}
+#game-root .ng details { padding-block:0; }
+#game-root .ng summary { font:900 var(--fs-sm)/1.35 var(--font); padding:12px 0; min-height:44px; cursor:pointer; }
+#game-root .ng details[open] { padding-bottom:12px; }
+#game-root .ng details > :not(summary) { font-size:var(--fs-sm); margin:4px 0; }
+#game-root .ng :is(.ng-medals,.ng-tier,.ng-actions,.ng-toolbar,.ng-buttons,.ng-ticket) {
+  display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center;
+}
+#game-root .ng .ng-medals { margin:7px 0 0; justify-content:flex-start; }
+#game-root .ng .ng-tier { border-top:1px solid #14202b20; padding:7px 0; }
+#game-root .ng .ng-actions button { flex:1 1 110px; }
+#game-root .ng .ng-ticket { background:#e4f3e9; justify-content:flex-start; gap:12px; }
+#game-root .ng-ticket img { width:min(36%,130px); object-fit:contain; }
+#game-root .ng-ticket div { flex:1 1 110px; }
+#game-root .ng-warning:empty { display:none; }
+#game-root .ng-warning { color:#9a3f33; }
+#game-root .ng-prize { border-radius:12px; color:#744704; background:#fde9b6; padding:12px; font-weight:900; }
+@container (max-width: 515px) {
+  #game-root .ng button.ng-card { flex-direction:column; text-align:center; gap:4px; padding:9px 4px; }
+  #game-root .ng .ng-card .ng-icon { width:min(68%,88px); }
+}
+@container (max-width: 272px) {
+  #game-root .ng-venues { grid-template-columns:1fr; }
+}
+#game-root .ng-play {
+  display:grid; position:relative; align-items:center; gap:9px; padding:3px;
+  max-width:750px; margin:auto; touch-action:manipulation; user-select:none; -webkit-user-select:none;
+}
+#game-root .ng-play canvas {
+  display:block; margin:auto; width:min(100%,max(290px,calc((100dvh - 267px) * 1.56))); height:auto;
+  aspect-ratio:64/41; border-radius:13px; touch-action:none; -webkit-touch-callout:none;
+  box-shadow:0 0 0 2px #14202b; background:#1f4a4f;
+}
+#game-root .ng-console { display:grid; gap:8px; }
+#game-root .ng .ng-buttons { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(86px,100%),1fr)); gap:7px; }
+#game-root .ng-play .ng-buttons button { min-height:50px; padding:6px 5px; height:100%; border-radius:15px; }
+#game-root .ng-play .ng-toolbar { padding-inline:4px; }
+#game-root .ng-play .ng-toolbar strong { font-size:var(--fs-sm); }
+#game-root .ng-call {
+  background:#1f4a4f; color:var(--ng-cream); min-height:3.35em; padding:7px 10px;
+  border-radius:12px; font-size:var(--fs-sm); font-weight:800; line-height:1.24;
+}
+#game-root .ng-break {
+  position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; justify-content:safe center;
+  margin:auto; align-items:stretch; overflow:auto; background:#fffaf0f7; padding:clamp(12px,3vw,24px);
+  border:2px solid #14202b; border-radius:16px; gap:12px; touch-action:pan-y;
+}
+@media (orientation:landscape) and (max-height:580px) and (min-width:540px) {
+  #game-root #modal-window:has(.ng-play) { width:min(98vw,960px); }
+  #game-root #modal-window:has(.ng-play) .sheet-handle { display:none; }
+  #game-root .ng-play { grid-template-columns:minmax(0,1fr) clamp(187px,32%,255px); max-width:none; gap:10px; }
+  #game-root .ng-play canvas { width:min(100%,max(250px,calc((100dvh - 93px) * 1.56))); }
+  #game-root .ng-play .ng-console { gap:7px; }
+  #game-root .ng-play .ng-toolbar { gap:3px; padding:0; }
+  #game-root .ng-play .ng-toolbar button { padding:5px 8px; }
+  #game-root .ng-play .ng-buttons { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #game-root .ng-play .ng-buttons button { min-height:44px; padding:4px; font-size:var(--fs-xs); }
+  #game-root .ng-play .ng-buttons button:last-child:nth-child(odd) { grid-column:1/-1; }
+  #game-root .ng-play .ng-call { font-size:var(--fs-xs); }
+}
+#game-root .ps-panel .ps-trophies { border:2px solid #14202b; border-radius:14px; background:#fff6e4; padding:6px 10px; }
+#game-root .ps-trophies summary { cursor:pointer; min-height:44px; font-weight:900; }
+#game-root .ps-trophies summary img { height:40px; vertical-align:middle; padding:0 7px; }
+#game-root .ps-podium { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr)); gap:6px; padding:10px 0; }
+#game-root .ps-podium div { text-align:center; font-size:var(--fs-xs); }
+#game-root .ps-podium img { width:64px; display:block; margin:auto; }
+#game-root .ps-podium span { display:block; color:#1f4a4f; }

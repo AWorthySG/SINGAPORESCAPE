@@ -5,6 +5,7 @@ import { MRT_BRANCHES, MRT_ROUTES } from '../data/mrtNetwork.js';
 import { playIconHTML } from '../render/icons.js';
 import { SHOPFRONTS } from '../render/shopfronts.js';
 import { drawStreetPreview } from '../render/streetArt.js';
+import { sportAt } from '../game/neighbourhoodGames.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PAGE = 12;
@@ -59,6 +60,8 @@ export function mrtMatches(stations, { query = '', line = '', unvisited = false,
       else if (names.some(n => n.startsWith(key))) rank = 1;
       else if (names.some(n => n.includes(key))) rank = 2;
       else if (!legacy && matchesMarket(st.supermarket, key)) rank = 3;
+      else if (key.length >= 3 && st.codes && sportAt(st.id) && (['sports', 'games'].includes(key) ||
+          normalise(sportAt(st.id).name).includes(key))) rank = 4;
       else continue;
     }
     const distance = origin ? Math.hypot(st.x - origin.x, st.y - origin.y) : 0;
@@ -79,6 +82,7 @@ function stationRow(game, st, current, legacy, ride, warning, shopping) {
   const link = sign?.service || 'Link';
   const sub = legacy && sign?.name !== st.name ? sign?.name : st.blurb;
   const market = st.supermarket;
+  const sport = !shopping && st.codes && sportAt(st.id);
   const entrance = !shopping && ENTRANCES[st.id];
   const image = entrance ? `<img class="mrt-entrance" width="72" height="47" loading="lazy" decoding="async" alt="" title="${esc(entrance[6])}" src="${esc(stationArtSrc(MRT_STATION_ART[st.id]))}">` : '';
   const caution = !current && warning?.(st);
@@ -89,7 +93,7 @@ function stationRow(game, st, current, legacy, ride, warning, shopping) {
     + `<span class="mrt-destination">${image}<b>${esc(st.name)}</b>`
     + (game.stationsFound.has(st.id) && !current ? ' <span class="mrt-visited" role="img" aria-label="Visited" title="Visited">✓</span>' : '')
     + (st.preview ? ` <span class="mrt-preview">${st.workingName ? 'Future stop · Working name' : 'Future stop'}</span>` : '')
-    + (sub && !shopping ? `<small title="${esc(sub)}">${esc(sub)}</small>` : '')
+    + (sub && !shopping ? `<small title="${esc(sub)}">${sport ? 'Games · ' + esc(sport.name) + ' · ' : ''}${esc(sub)}</small>` : '')
     + (market ? `<small class="mrt-branch">${esc(market.name)} · ${esc(market.site)}</small>` : '') + '</span>'
     + (caution ? `<span class="mrt-caution">${esc(caution)}</span>` : '')
     + (current ? '<span class="mrt-here">You are here</span>' : '');

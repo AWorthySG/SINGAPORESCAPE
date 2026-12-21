@@ -1,13 +1,14 @@
 import { ITEMS } from '../data/items.js';
 import { OUTINGS, chooseOuting, currentOuting, outingPin, walkTile } from '../game/petWalks.js';
 import { districtArtwork } from '../data/districtVisuals.js';
+import { MEDALS, SPORTS, cupTier, medalName, sportArt } from '../game/neighbourhoodGames.js';
 import { PET_BY_ID } from '../game/pets.js';
 import { itemIconSVG } from '../render/icons.js';
 import { drawWardrobe } from './wardrobeui.js';
 import { loadCutoutPortraits } from '../render/worldcutout.js';
 import { petArt } from './collectionui.js';
 import {
-  PROPERTIES, FURNITURE, OUTFITS, FINISHES, TRAITS, ACCESSORIES, COATS, MARKINGS,
+  PROPERTIES, FURNITURE, OUTFITS, FINISHES, TRAITS, ACCESSORIES, COATS, MARKINGS, finishAvailable,
   arrange, canShow, roomItem, moveHome, personal, readRoom, shareRoom, pal, following,
   stage, phase, bond, feed, breed, mealGain, assist,
 } from '../game/personal.js';
@@ -76,6 +77,21 @@ function decorate(root, g, view, refresh) {
     refresh('Placed. Tap the floor again to move it.');
   };
   room(root, shareRoom(g), choose, pick, place);
+  if (SPORTS.some(sport => g.neighbourhoodGames?.[sport.id]?.venue)) {
+    const shelf = el(root, 'details', 'trophies');
+    const tier = cupTier(g);
+    const title = el(shelf, 'summary', '', tier ? MEDALS[tier - 1].name + ' Neighbourhood Cup' : 'My sports medals');
+    title.prepend(Object.assign(document.createElement('img'), { src: sportArt('cup'), alt: '' }));
+    const row = el(shelf, 'div', 'podium');
+    for (const sport of SPORTS) {
+      const score = g.neighbourhoodGames[sport.id]?.venue?.best;
+      const place = el(row, 'div');
+      el(place, 'img').src = sportArt(sport.id);
+      place.firstChild.alt = '';
+      el(place, 'b', '', sport.name);
+      el(place, 'span', '', score == null ? 'Unplayed' : medalName(score) + ' · ' + score);
+    }
+  }
   const id = typeof pick === 'string' ? pick : rows[pick]?.[0];
   if (id) {
     el(root, 'strong', '', ITEMS[id].name + ' · tap the floor to ' + (typeof pick === 'number' ? 'move' : 'place'));
@@ -166,6 +182,7 @@ function dress(root, g, view, refresh) {
   drawWardrobe(canvas,g);
   function wear(k,i) {
     if (k === 'outfit' && i === 8 && !g.kills?.mangrove_hydra) return;
+    if (k === 'finish' && !finishAvailable(g, i)) return;
     s[k] = i; g.saveSoon = true; refresh('Look saved.');
   }
   el(root,'h3','','Outfit');
@@ -182,9 +199,13 @@ function dress(root, g, view, refresh) {
   });
   el(root,'h3','','Weapon finish');
   const swatches = el(root,'div','row');
-  FINISHES.forEach(([name,tint],i) => {
+  FINISHES.forEach(([name,tint,required],i) => {
     const b = button(swatches,name,() => wear('finish',i),s.finish === i);
     const dot = el(b,'i','dot'); dot.style.filter = tint;
+    if (!finishAvailable(g, i)) {
+      b.disabled = true;
+      el(b,'small','', ' · Earn ' + MEDALS[required - 1].name + ' in all four Neighbourhood Games');
+    }
   });
 }
 

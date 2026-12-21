@@ -14,9 +14,11 @@ import { getNpc } from '../data/npcs.js';
 import { PIN_LIMIT, atStop, currentCase, readPhonePins } from '../game/passport.js';
 import { currentOuting } from '../game/petWalks.js';
 import { casePrompt } from './passport.js';
+import { SPORTS, sportArt } from '../game/neighbourhoodGames.js';
 
 const groups = [
   ['Outings', [
+    ['Games', 'cup', 'neighbourhood games sports carrom badminton dragon boats penalties stadium football soccer medals challenge play together', ui => ui.openGames()],
     ['Island Passport', 'item-brass_compass', 'Singapore MRT stamps mystery mysteries clues cases line rewards', ui => ui.openPassport()],
     ['Hunter guide', 'skill-hunter', 'hunt xp experience animals culling monsters non-aggressive wildlife goal', ui => ui.openHunterGuide()],
     ['Pet walks', 'item-lantern_otter_kueh', 'pets companions outings bond keepsakes album', ui => openPersonal(ui, 'walks')],
@@ -63,15 +65,16 @@ function resumeLinks(ui, shell) {
   const g = ui.game;
   const panel = node(shell, 'div', 'sgphone-resume');
   const links = new Map();
-  for (const name of ['Island Passport', 'Hunter guide', 'Pet walks']) {
+  let venue;
+  for (const name of ['Games', 'Island Passport', 'Hunter guide', 'Pet walks']) {
     const app = byName.get(name);
     const b = node(panel, 'button');
     const img = node(b, 'img');
-    img.src = 'assets/icons/' + app[1] + '.webp';
+    img.src = name === 'Games' ? sportArt('cup') : 'assets/icons/' + app[1] + '.webp';
     img.alt = '';
     const label = node(b, 'span');
     node(b, 'b', '', '›').setAttribute('aria-hidden', 'true');
-    b.onclick = () => activate(ui, app);
+    b.onclick = () => name === 'Games' ? ui.openGames(venue?.id) : activate(ui, app);
     links.set(name, text => {
       b.hidden = !text;
       if (text && label.textContent !== text) label.textContent = text;
@@ -79,8 +82,10 @@ function resumeLinks(ui, shell) {
   }
   return hidden => {
     const c = currentCase(g), goal = g.hunterGoal, trip = currentOuting(g);
-    panel.hidden = hidden || !(c || goal || trip);
+    venue = SPORTS.find(s => atStop(g, g.world.station(s.station)));
+    panel.hidden = hidden || !(c || goal || trip || venue);
     if (panel.hidden) return;
+    links.get('Games')(venue && venue.name + ' · Play here for medals');
     links.get('Island Passport')(c && (c.page.located && atStop(g, c.station)
       ? 'Collect evidence at ' + c.station.name : c.story.name + ' · ' + casePrompt(c)));
     links.get('Hunter guide')(goal && 'Hunt · ' + getNpc(goal.id).name + ' · ' + goal.count + '/' + goal.target);
@@ -146,7 +151,7 @@ function draw(ui, body) {
     const button = node(parent, 'button');
     const art = node(button, 'span');
     const img = node(art, 'img');
-    img.src = 'assets/icons/' + key + '.webp';
+    img.src = key === 'cup' ? sportArt('cup') : 'assets/icons/' + key + '.webp';
     img.alt = '';
     node(button, 'b', '', label);
     button.onclick = () => {
@@ -227,6 +232,12 @@ function draw(ui, body) {
 
 export function installIslandPhone(ui) {
   const game = ui.game, island = game.sharedIsland;
+  ui.openGames = (id, back = ui.openPhone) => ui.openFeature(import('./games/hub.js'), 'openGames', id, back);
+  const venues = new Map(SPORTS.map(s => [s.station, s]));
+  game.bus.on('passenger-arrived', station => {
+    const sport = venues.get(station.id);
+    if (sport) game.msg(sport.name + ' is open here. Choose Games on your Island phone to compete.', 'system');
+  });
   ui.openPhone = () => {
     if (!game.jobClass || game.pvpScene || ui.modal?.locked || game.photoMode || game.story?.scene || !game.player?.alive) return;
     if (ui.modal?.phone) { ui.closeModal(); return; }

@@ -4,6 +4,7 @@ import { CON_TIERS } from '../data/construction.js';
 import { ITEMS } from '../data/items.js';
 import { PET_BY_ID } from './pets.js';
 import { readPetWalks } from './petWalks.js';
+import { MEDALS, cupTier } from './neighbourhoodGames.js';
 
 export const PROPERTIES = [
   ['Rental room', 0, 4, '#ffdbac', 'Geylang'],
@@ -25,7 +26,12 @@ export const FINISHES = [
   ['Orchid', 'sepia(1) hue-rotate(244deg) saturate(3.6) brightness(1.09)'],
   ['Tiger gold', 'sepia(1) saturate(3.7)'], ['Moon silver', 'saturate(.07) brightness(1.35)'],
   ['Chilli red', 'sepia(1) hue-rotate(308deg) saturate(5.2)'],
+  ...MEDALS.map((m, i) => [m.finish, m.tint, i + 1]),
 ];
+export function finishAvailable(g, i) {
+  const required = FINISHES[i]?.[2];
+  return !!FINISHES[i] && (!required || cupTier(g) >= required);
+}
 export const COATS = [
   ['Natural', ''], ['Sakura', 'hue-rotate(312deg) saturate(1.5)'],
   ['Lagoon', 'hue-rotate(150deg) saturate(1.35)'], ['Lime', 'hue-rotate(60deg) saturate(1.3)'],
@@ -181,5 +187,5 @@ export function assist(g) {
 }
 export function outfitOptions(g) {
   return { outfitClass: OUTFITS[g.personal?.outfit]?.[1], costume: g.personal?.outfit,
-    weaponTint: FINISHES[g.personal?.finish]?.[1] };
+    weaponTint: finishAvailable(g, g.personal?.finish) ? FINISHES[g.personal.finish][1] : undefined };
 }
