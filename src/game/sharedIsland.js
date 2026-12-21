@@ -185,7 +185,7 @@ export class SharedIsland {
     const key = JSON.stringify(pose);
     const ping = !this.lastPing || now - this.lastPing >= 6000;
     if (!ping && !this.queued && this.previous === key) return;
-    if (ping) { pose.ping = true; this.lastPing = now; }
+    if (ping) { pose.ping = true; pose.bagTrades = true; this.lastPing = now; }
     if (this.queued && this.myEmote) pose.emote = this.queued;
     this.queued = '';
     this.previous = key;
@@ -218,6 +218,7 @@ export class SharedIsland {
         try { msg = JSON.parse(event.data); } catch { return; }
         if (msg?.type === 'error') return this.leave(msg.message || 'Island unavailable.');
         if (msg?.type === 'ack' || msg?.type === 'welcome') this.lastReply = Date.now();
+        if (msg?.type === 'exchange') return this.onPacket?.(msg);
         if (['trade', 'party', 'guild', 'raid', 'notice'].includes(msg?.type)) {
           const previous = this.social[msg.type];
           if (msg.type !== 'notice') this.social[msg.type] = msg;

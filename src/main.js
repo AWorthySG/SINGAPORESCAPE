@@ -28,6 +28,7 @@ import { handsOn } from './game/playbalance.js';
 import { receiveTransfer, forwardToNewHome } from './game/transfer.js';
 import { initPwa, installAppNavigation } from './pwa.js';
 import { SharedIsland } from './game/sharedIsland.js';
+import { recoverTrade } from './game/tradeCheckpoint.js';
 import { installIslandPanel } from './ui/islandPanel.js';
 import { mountInstallOffer } from './ui/installation.js';
 import { TitleScreen } from './ui/title.js';
@@ -102,6 +103,7 @@ const title = new TitleScreen(document.getElementById('splash'), { lowFx: lowGfx
 // Its own pictures are asked for at once: the connection is free while the world is built.
 title.warm();
 const cloudSync = cloud();
+await recoverTrade(cloudSync);
 // No world, player input, autosave or debug handle exists until the server
 // verifies the account and the player has resolved any save conflict.
 await requireAccount();
@@ -790,7 +792,7 @@ let endBackgroundSaves;
 let awayFrame = null;
 let returning = null;
 function checkpoint(deferUpload = false, urgent = false) {
-  if (game.pendingStyleChoice || savesAreSuppressed()) return;
+  if (game.pendingStyleChoice || cloudSync.tradePending || savesAreSuppressed()) return;
   game.collectLoot(true);
   const afterSave = () => {
     if (!loop.active && !deferUpload && sessionCurrent()) cloudSync.flushOnLeave();
@@ -978,7 +980,8 @@ splash && splash.addEventListener('click', (e) => { if (e.target === splash) hid
 
 game.sharedIsland = new SharedIsland(game, cloudSync, () => !title.active && !leavingSession &&
   cloudSync.canPlay && !cloudSync.choice && !cloudSync._handingOff && !document.body.inert && !gameRoot.inert &&
-  !background.running && !game.backgroundProgress && (!game.pvpScene || game.pvpScene.format === 'island-raid') &&
+  !background.running && !game.backgroundProgress && (!game.pvpScene || game.pvpScene.format === 'island-raid' ||
+    game.pvpScene.format === 'island-exchange') &&
   !game.arenaDuel && !game.story?.scene &&
   game.player.alive && !!game.jobClass && !game.pendingClassChoice && !game.pendingStyleChoice &&
   !game.world.zoneAt(game.player.x, game.player.y)?.instance);

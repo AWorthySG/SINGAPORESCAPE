@@ -1,9 +1,5 @@
 // The desktop layout is local to this browser. Coordinates are fractions of
 // the space left after the component itself, including the minimap's dock.
-import { TICK_MS } from '../config.js';
-import { activeEffects } from '../game/statsheet.js';
-import { DOT_KINDS } from '../data/bossAbilities.js';
-
 const QUERY = '(min-width: 541px) and (hover: hover) and (pointer: fine)';
 const KEY = 'singaporescape:desktop-hud:1:';
 const PRESETS = {
@@ -41,67 +37,6 @@ function readLayout(size) {
     };
   }
   return { selected: Object.hasOwn(PRESETS, data?.selected) ? data.selected : 'explore', profiles };
-}
-
-const clock = ms => {
-  if (ms == null) return 'On';
-  const seconds = Math.ceil(ms / 1000);
-  return seconds < 60 ? seconds + 's' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-};
-
-// Positive effects come from the same snapshot as Stats. Damage over time,
-// stun and roots use remaining simulation ticks, including during catch-up.
-function effectStrip(game, root) {
-  const el = document.createElement('div');
-  el.id = 'desk-effects';
-  el.hidden = true;
-  root.appendChild(el);
-  const groups = ['Debuffs', 'Buffs'].map(name => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'desk-' + name.toLowerCase();
-    btn.hidden = true;
-    btn.innerHTML = '<strong></strong><span></span><small></small>';
-    btn.firstChild.textContent = name;
-    btn.setAttribute('aria-expanded', 'false');
-    btn.addEventListener('click', () => {
-      btn.setAttribute('aria-expanded', String(btn.getAttribute('aria-expanded') !== 'true'));
-    });
-    el.appendChild(btn);
-    return btn;
-  });
-
-  function update(btn, rows) {
-    if (!rows.length) {
-      if (!btn.hidden) { btn.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
-      return;
-    }
-    rows.sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity));
-    const labels = rows.map(row => row.name + ' · ' + clock(row.left));
-    const key = labels.join('\n');
-    if (!btn.hidden && btn.lastChild.textContent === key) return;
-    btn.hidden = false;
-    btn.children[1].textContent = labels[0] + (rows.length > 1 ? '  +' + (rows.length - 1) : '');
-    btn.lastChild.textContent = key;
-    btn.title = rows.map((r, i) => labels[i] + (r.detail ? ' — ' + r.detail : '')).join('\n');
-  }
-
-  return () => {
-    if (game.photoMode || !game.player?.alive || game.story?.scene?.paused) { el.hidden = true; return; }
-    const bad = [];
-    const dot = game.playerDot;
-    if (dot?.ticks > 0) {
-      const tag = DOT_KINDS[dot.kind]?.name || 'Damage';
-      bad.push({ name: tag[0].toUpperCase() + tag.slice(1), left: dot.ticks * TICK_MS, detail: dot.from });
-    }
-    if (game.playerRoot > 0) bad.push({ name: 'Rooted', left: game.playerRoot * TICK_MS });
-    if (game.playerStun > 0) bad.push({ name: 'Stunned', left: game.playerStun * TICK_MS });
-    const good = activeEffects(game).filter(r => !r.off && (r.left > 0 || r.kind === 'blessing'));
-    update(groups[0], bad);
-    update(groups[1], good);
-    const hidden = !good.length && !bad.length;
-    if (el.hidden !== hidden) el.hidden = hidden;
-  };
 }
 
 const GAP = 8;
@@ -143,7 +78,6 @@ function boxOf(el) {
 export function installDeskLayout(ui) {
   const root = document.getElementById('game-root'), media = window.matchMedia(QUERY);
   if (!root) return;
-  const effects = effectStrip(ui.game, root);
   const pieces = Object.keys(PIECES).map(id => document.getElementById(id)).filter(Boolean);
   let size = bucket(), state = readLayout(size), editor = null, queued = false;
   const panel = document.getElementById('sidepanel');
@@ -217,9 +151,6 @@ export function installDeskLayout(ui) {
   }
   media.addEventListener('change', screenChanged);
   window.addEventListener('resize', screenChanged);
-  ui.game.bus.on('tick', () => {
-    if (media.matches && !document.hidden && document.hasFocus()) effects();
-  });
   ui.openDeskLayout = () => {
     if (!media.matches || editor) return;
     const original = JSON.stringify(state);

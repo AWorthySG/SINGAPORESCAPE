@@ -1,5 +1,5 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { cleanSummary, envDeps, limit, MAX_SAVE_BYTES, ready, requireUser, USERNAME_RE } from './_lib/accounts.js';
+import { cleanSummary, envDeps, guardTradeSave, limit, MAX_SAVE_BYTES, ready, requireUser, USERNAME_RE } from './_lib/accounts.js';
 import { bearer, checkOrigin, HttpError, readJson, send, sendError } from './_lib/http.js';
 import { keys } from './_lib/store.js';
 import { notifyAway, pushSettings } from './_lib/awayPush.js';
@@ -22,10 +22,14 @@ async function park(deps, user, { baseRev, save, delta, automatic }) {
     }
     save = { ...JSON.parse(raw), ...delta.fields };
     for (const key of delta.removed) delete save[key];
+    // A stale device must provide its own seal, never inherit the seal from
+    // the current server snapshot while replacing its bag with old contents.
+    if (save.tradeSeal !== delta.fields.tradeSeal) throw conflict();
   }
   if (!Number.isSafeInteger(baseRev) || baseRev < 0 || !save?.awayWork || !Number.isSafeInteger(save.savedAt)) {
     throw new HttpError(400, 'Start an automatic activity first.', 'bad_save');
   }
+  const trade = await guardTradeSave(deps.store, user.username, baseRev, save);
   const raw = JSON.stringify(save);
   const size = Buffer.byteLength(raw);
   if (size > MAX_SAVE_BYTES) throw tooLarge();
@@ -34,7 +38,7 @@ async function park(deps, user, { baseRev, save, delta, automatic }) {
   const savedAt = deps.now();
   const session = randomUUID();
   const meta = {
-    rev: baseRev + 1, savedAt, size, summary: cleanSummary(saveSummary(save)), awayOrigin: save.savedAt,
+    rev: baseRev + 1, savedAt, size, summary: cleanSummary(saveSummary(save)), awayOrigin: save.savedAt, ...trade,
     away: { session, ver: user.ver, started: savedAt, through: savedAt, end: Math.min(user.expiresAt, savedAt + MAX_AWAY),
       automatic: automatic === true, activity: save.awayWork.kind, skills: {}, spent: {}, xp: 0, items: {}, reason: 'running' },
   };
@@ -146,6 +150,10 @@ async function update(deps, name, claim, deadline) {
   const size = Buffer.byteLength(raw);
   if (size > MAX_SAVE_BYTES) throw tooLarge();
   const next = { rev: rev + 1, savedAt, size, summary: { ...summary, savedAt: save.savedAt }, awayOrigin: meta.awayOrigin };
+  if (meta.tradeSeal) {
+    if (meta.tradeSeal !== save.tradeSeal) throw conflict();
+    next.tradeSeal = meta.tradeSeal;
+  }
   if (claim) next.awayReport = { elapsedMs: away.through - away.started, xp: away.xp, items: away.items,
     skills: away.skills || {}, spent: away.spent || {}, activity: away.activity,
     reason: away.reason, more: !!away.more };

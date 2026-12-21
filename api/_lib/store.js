@@ -11,6 +11,10 @@
 //                                 -> { ok: true, rev } or { ok: false, rev, meta }
 //      Writes a save only if the stored revision still equals baseRev, all in
 //      one step, so two devices can never both "win" the same revision.
+//   exchangeCas(a, b, receiptKey, receiptValue) -> true on one atomic
+//      commit, false if either revision changed or a receipt already exists.
+//      Both a and b hold { user, baseRev, meta, data, ver? } for existing
+//      saves. Supply ver to invalidate approvals after a password reset.
 // The Arena (arena.js) also uses:
 //   setEx(key, value, ttlSec)     -> the key expires ttlSec from now
 //   take(key)                     -> the value (or null), deleted in the same step
@@ -48,6 +52,40 @@ redis.call('SET', KEYS[1], cur + 1)
 redis.call('SET', KEYS[2], ARGV[2])
 redis.call('SET', KEYS[3], ARGV[3])
 return {1, cur + 1, ''}`;
+
+const RECEIPT_TTL = 7 * 86400;
+function validateExchange(a, b, receiptKey, receiptValue) {
+  const bytes = new TextEncoder();
+  const valid = (s, max) => typeof s === 'string' && s.length <= max && !s.includes('\0') && bytes.encode(s).length <= max;
+  const save = entry => typeof entry?.user === 'string' && /^[a-z0-9_]{1,20}$/.test(entry.user)
+    && Number.isSafeInteger(entry.baseRev) && entry.baseRev > 0 && entry.baseRev < Number.MAX_SAFE_INTEGER
+    && (entry.ver === undefined || (Number.isSafeInteger(entry.ver) && entry.ver > 0))
+    && valid(entry.meta, 16 * 1024) && valid(entry.data, 1536 * 1024);
+  if (!save(a) || !save(b) || a.user === b.user || typeof receiptKey !== 'string'
+      || !/^awa:exchange:done:[a-f0-9]{64}$/.test(receiptKey) || !valid(receiptValue, 16 * 1024)) {
+    throw new TypeError('Invalid exchange payload.');
+  }
+}
+
+// Validate both old revisions before the first write. Redis scripts isolate
+// commands but don't roll back earlier writes if a later command fails, so
+// store both players and the receipt in a single MSET.
+const EXCHANGE_SCRIPT = `
+local function authorised(key, version)
+  if version == '' then return true end
+  local record = redis.call('GET', key)
+  return record and cjson.decode(record).ver == tonumber(version)
+end
+if redis.call('EXISTS', KEYS[7]) == 1
+    or redis.call('GET', KEYS[1]) ~= ARGV[1]
+    or redis.call('GET', KEYS[4]) ~= ARGV[5]
+    or not authorised(KEYS[8], ARGV[11]) or not authorised(KEYS[9], ARGV[12]) then
+  return 0
+end
+redis.call('MSET', KEYS[1], ARGV[2], KEYS[2], ARGV[3], KEYS[3], ARGV[4],
+                   KEYS[4], ARGV[6], KEYS[5], ARGV[7], KEYS[6], ARGV[8], KEYS[7], ARGV[9])
+redis.call('EXPIRE', KEYS[7], ARGV[10])
+return 1`;
 
 export function redisStore({ url, token }, fetchImpl = globalThis.fetch) {
   const post = (path, body) => fetchImpl(url + path, {
@@ -98,6 +136,14 @@ export function redisStore({ url, token }, fetchImpl = globalThis.fetch) {
     async saveCas(user, baseRev, meta, data) {
       const [ok, rev, curMeta] = await cmd('EVAL', CAS_SCRIPT, 3, keys.rev(user), keys.meta(user), keys.data(user), baseRev, meta, data);
       return Number(ok) === 1 ? { ok: true, rev: Number(rev) } : { ok: false, rev: Number(rev), meta: curMeta || null };
+    },
+    async exchangeCas(a, b, receiptKey, receiptValue) {
+      validateExchange(a, b, receiptKey, receiptValue);
+      const ok = await cmd('EVAL', EXCHANGE_SCRIPT, 9, keys.rev(a.user), keys.meta(a.user), keys.data(a.user),
+        keys.rev(b.user), keys.meta(b.user), keys.data(b.user), receiptKey, keys.user(a.user), keys.user(b.user),
+        a.baseRev, a.baseRev + 1, a.meta, a.data, b.baseRev, b.baseRev + 1, b.meta, b.data, receiptValue, RECEIPT_TTL,
+        a.ver ?? '', b.ver ?? '');
+      return Number(ok) === 1;
     },
   };
 }
@@ -152,6 +198,19 @@ export function memoryStore(now = () => Date.now()) {
       m.set(keys.data(user), { v: data, exp: 0 });
       return { ok: true, rev: cur + 1 };
     },
+    async exchangeCas(a, b, receiptKey, receiptValue) {
+      validateExchange(a, b, receiptKey, receiptValue);
+      const matches = entry => live(keys.rev(entry.user))?.v === String(entry.baseRev) &&
+        (entry.ver === undefined || JSON.parse(live(keys.user(entry.user))?.v || 'null')?.ver === entry.ver);
+      if (live(receiptKey) || !matches(a) || !matches(b)) return false;
+      for (const { user, baseRev, meta, data } of [a, b]) {
+        m.set(keys.rev(user), { v: String(baseRev + 1), exp: 0 });
+        m.set(keys.meta(user), { v: meta, exp: 0 });
+        m.set(keys.data(user), { v: data, exp: 0 });
+      }
+      m.set(receiptKey, { v: receiptValue, exp: now() + RECEIPT_TTL * 1000 });
+      return true;
+    },
   };
 }
 
@@ -159,9 +218,10 @@ export function memoryStore(now = () => Date.now()) {
 // or follow redirects with account data. A service failure must never be
 // interpreted as a missing account or an empty save.
 export function workerStore(url, token, fetchImpl = globalThis.fetch) {
-  const methods = ['ping', 'get', 'set', 'setEx', 'take', 'incr', 'ttl', 'saveCas',
+  const methods = ['ping', 'get', 'set', 'setEx', 'take', 'incr', 'ttl', 'saveCas', 'exchangeCas',
     'mget', 'zadd', 'zscore', 'zrangeByScore', 'zrevrange', 'zrevrank'];
   return Object.fromEntries(methods.map(method => [method, async (...args) => {
+    if (method === 'exchangeCas') validateExchange(...args);
     const response = await fetchImpl(url, {
       method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

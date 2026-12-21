@@ -53,7 +53,7 @@ export function createTradeView(parent, send) {
     const tokens = el(title, 'div', 'iv-token');
     icon(tokens, 'token');
     el(tokens, 'strong', '', format(items.token) + ' tokens');
-    el(root, 'small', '', 'Equip one relic for your next raid. To swap vault items or send a gift, choose someone in People and select Offer trade.');
+    el(root, 'small', '', 'Equip one relic for your next raid. Choose someone in People and select Trade raid loot to exchange these items.');
     const rack = el(root, 'div', 'iv-rack');
     for (const k of RELICS) {
       const active = k === perk;

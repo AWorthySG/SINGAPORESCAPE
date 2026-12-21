@@ -95,6 +95,8 @@ import { openFieldRecords, openFieldWeather } from './fieldui.js';
 import { installHudEditor } from './hudEditor.js';
 import { installTouchLayout } from './touchlayout.js';
 import { installPhoneVitals } from './phoneVitals.js';
+import { installActiveBuffHud } from './activeBuffHud.js';
+import { enrichBuffs } from './activeBuffEffects.js';
 import { bindQuickStep } from './quickStep.js';
 import { thumbDirection } from './thumbPad.js';
 import { installMobilePlay } from './mobileplay.js';
@@ -820,6 +822,7 @@ export class UI {
     installHomeUI(this);
     installTouchLayout(this);
     installPhoneVitals(this);
+    installActiveBuffHud(this);
     installHudEditor(this);   // the kampong home's panel and its button by the map (homeui.js)
     installHawkerUI(this);   // your hawker stall's window (hawkerui.js)
     installOrchidUI(this);   // the orchid house window (orchidui.js)
@@ -4978,6 +4981,10 @@ export class UI {
         <div><dt>SP</dt><dd data-sp></dd></div>
       </dl>
     </section>
+    <details class="cb-buffs">
+      <summary>Active buffs <b data-buff-count>0</b></summary>
+      <ul class="buff-list"></ul>
+    </details>
     <details class="cb-setup">
       <summary>Combat settings</summary>
       <section class="cb-utility" aria-label="Combat controls">
@@ -6421,7 +6428,9 @@ export class UI {
     this._updateStats();
     if (el.hidden) return;
     try {
-      this._statsHTML = refreshStatsPanel(el, statSheet(this.game), worthTable(this.game), this._statsHTML);
+      const sheet = statSheet(this.game);
+      sheet.effects = enrichBuffs(this.game, sheet.effects);
+      this._statsHTML = refreshStatsPanel(el, sheet, worthTable(this.game), this._statsHTML);
     } catch (e) { console.warn('Stats tab:', e); }
   }
 

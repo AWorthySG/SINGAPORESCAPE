@@ -29,6 +29,7 @@ export const LIMITS = {
   arenaRoom: [60, 60],          // live room moves and polling every 2.5–4 seconds
   arenaRoomCreate: [12, 300],   // invitation codes
   islandJoin: [24, 60],         // one-use passes, independent of fighting and saves
+  exchangeUser: [60, 60],       // character trade preparation and settlement
   arenaChallenge: [90, 3600],   // duel tickets
 };
 
@@ -177,6 +178,7 @@ function saveHead(rev, meta) {
   if (meta?.deleted) head.deleted = true;
   if (meta?.away) head.parked = meta.away.session;
   if (meta?.awayOrigin) head.awayOrigin = meta.awayOrigin;
+  if (meta?.tradeSeal) head.tradeSeal = meta.tradeSeal;
   return head;
 }
 
@@ -185,6 +187,28 @@ function saveConflict(head) {
     : head.deleted ? 'This character was deleted on another device.'
     : 'Your cloud save was changed on another device.';
   return new HttpError(409, message, 'conflict', head);
+}
+
+// A device may have fetched the newest revision while still holding the
+// pre-exchange bag. Even an explicit "keep device" cannot roll back one
+// side of a completed exchange. The eventual CAS covers any race after
+// this read. Only the exchange itself can create a seal or a receipt.
+export async function guardTradeSave(store, username, baseRev, save) {
+  const fields = [keys.rev(username), keys.meta(username)];
+  if (save.tradeSeal) fields.push(keys.data(username));
+  const [rev, raw, stored] = baseRev || save.tradeSeal ? await store.mget(fields) : [];
+  const head = saveHead(rev, raw ? JSON.parse(raw) : null);
+  if (head.rev !== baseRev) throw saveConflict(head);
+  if (head.tradeSeal !== save.tradeSeal) {
+    if (!head.rev) throw new HttpError(400, 'A traded character belongs to its original account.', 'foreign_trade');
+    throw saveConflict(head);
+  }
+  delete save.tradeReceipts;
+  if (!head.tradeSeal) return {};
+  const trusted = stored && JSON.parse(stored);
+  if (trusted?.tradeSeal !== head.tradeSeal) throw saveConflict(head);
+  if (Array.isArray(trusted.tradeReceipts)) save.tradeReceipts = trusted.tradeReceipts;
+  return { tradeSeal: head.tradeSeal };
 }
 
 async function writeSave(store, username, baseRev, meta, data) {
@@ -233,13 +257,14 @@ export function makeSaveHandler(getDeps = envDeps) {
         const body = await readJson(req, MAX_SAVE_BYTES + 16 * 1024);
         const save = body.save;
         if (!save || typeof save !== 'object' || Array.isArray(save)) throw new HttpError(400, 'No save was sent.', 'bad_save');
+        const baseRev = Number(body.baseRev);
+        if (!Number.isSafeInteger(baseRev) || baseRev < 0) throw new HttpError(400, 'Missing baseRev.', 'bad_rev');
+        const trade = await guardTradeSave(deps.store, u.username, baseRev, save);
         const data = JSON.stringify(save);
         if (Buffer.byteLength(data) > MAX_SAVE_BYTES) throw new HttpError(413, 'That save is too big to store.', 'too_large');
-        const baseRev = Number(body.baseRev);
-        if (!Number.isInteger(baseRev) || baseRev < 0) throw new HttpError(400, 'Missing baseRev.', 'bad_rev');
         const summary = cleanSummary({ ...body.summary, savedAt: save.savedAt });
         const savedAt = deps.now();
-        const rev = await writeSave(deps.store, u.username, baseRev, { savedAt, summary, size: Buffer.byteLength(data) }, data);
+        const rev = await writeSave(deps.store, u.username, baseRev, { savedAt, summary, size: Buffer.byteLength(data), ...trade }, data);
         return send(res, 200, { rev, savedAt });
       }
       throw new HttpError(405, 'Use GET, PUT or DELETE.', 'method');

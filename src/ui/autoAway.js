@@ -32,7 +32,7 @@ export function initAutoAway(game, ui, sync) {
 }
 
 export function canHandOff(game) {
-  if (!game.autoAway || !game.backgroundEnabled || savesAreSuppressed()) return false;
+  if (!game.autoAway || !game.backgroundEnabled || game.pvpScene?.format === 'island-exchange' || savesAreSuppressed()) return false;
   const previous = game.awayEnabled;
   game.awayEnabled = true;
   try { return !!captureAwayWork(game); }

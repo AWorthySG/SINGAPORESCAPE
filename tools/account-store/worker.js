@@ -4,6 +4,8 @@ const SAVE_BYTES = 1536 * 1024;
 const RECORD_BYTES = 16 * 1024;
 // A save is itself JSON inside the RPC body, so its quotes may be escaped.
 const REQUEST_BYTES = 2 * (SAVE_BYTES + RECORD_BYTES) + 2048;
+// Only the private exchange RPC can carry two escaped saves and a receipt.
+const EXCHANGE_BYTES = 2 * REQUEST_BYTES + 2 * RECORD_BYTES;
 const utf8 = new TextEncoder();
 const reply = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
@@ -63,6 +65,50 @@ async function saveCas(db, user, baseRev, meta, data) {
     : { ok: false, rev: row?.rev ?? 0, meta: row?.meta ?? null };
 }
 
+async function exchangeCas(db, a, b, receiptKey, receipt) {
+  for (const entry of [a, b]) {
+    requireArg(typeof entry?.user === 'string' && /^[a-z0-9_]{1,20}$/.test(entry.user));
+    integer(entry.baseRev, 1, Number.MAX_SAFE_INTEGER - 1);
+    if (entry.ver !== undefined) integer(entry.ver, 1, Number.MAX_SAFE_INTEGER);
+    text(entry.meta, RECORD_BYTES);
+    text(entry.data, SAVE_BYTES);
+  }
+  requireArg(a.user !== b.user && /^awa:exchange:done:[a-f0-9]{64}$/.test(key(receiptKey)));
+  text(receipt, RECORD_BYTES);
+
+  // A D1 batch is one transaction. Claim the receipt only for the exact
+  // reviewed pair of revisions. Only this batch can see its own marker,
+  // so a replay of an identical receipt cannot authorise another transfer.
+  const now = Date.now(), marker = crypto.randomUUID();
+  const reserve = db.prepare(`INSERT INTO account_kv (k, v, expires_ms)
+      SELECT ?, ?, 0
+      WHERE EXISTS (SELECT 1 FROM account_saves WHERE username = ? AND rev = ?)
+        AND EXISTS (SELECT 1 FROM account_saves WHERE username = ? AND rev = ?)
+        AND (? IS NULL OR EXISTS (SELECT 1 FROM account_kv WHERE k = ? AND json_extract(v, '$.ver') = ?))
+        AND (? IS NULL OR EXISTS (SELECT 1 FROM account_kv WHERE k = ? AND json_extract(v, '$.ver') = ?))
+      ON CONFLICT(k) DO UPDATE SET v = excluded.v, expires_ms = 0
+      WHERE account_kv.expires_ms <= ?`)
+    .bind(receiptKey, marker, a.user, a.baseRev, b.user, b.baseRev,
+      a.ver ?? null, 'awa:user:' + a.user, a.ver ?? null, b.ver ?? null, 'awa:user:' + b.user, b.ver ?? null, now);
+  // Keep each large payload in its own statement. A save and its metadata
+  // fit under D1's row limit but two saves in a single row might not.
+  const write = ({ user, baseRev, data, meta }) => db.prepare(`UPDATE account_saves
+      SET rev = rev + 1, meta = ?, data = ?
+      WHERE username = ? AND rev = ?
+        AND EXISTS (SELECT 1 FROM account_kv WHERE k = ? AND v = ? AND expires_ms = 0)`)
+    .bind(meta, data, user, baseRev, receiptKey, marker);
+  // The NOT NULL constraint on v also aborts the batch if either guarded
+  // write silently failed. No marker escapes a successful transaction.
+  const publish = db.prepare(`UPDATE account_kv SET
+      v = CASE WHEN EXISTS (SELECT 1 FROM account_saves WHERE username = ? AND rev = ?)
+              AND EXISTS (SELECT 1 FROM account_saves WHERE username = ? AND rev = ?)
+               THEN ? ELSE NULL END,
+      expires_ms = ? WHERE k = ? AND v = ? AND expires_ms = 0 RETURNING k`)
+    .bind(a.user, a.baseRev + 1, b.user, b.baseRev + 1, receipt, now + 7 * 86400000, receiptKey, marker);
+  const result = await db.batch([reserve, write(a), write(b), publish]);
+  return result[3].results.length === 1;
+}
+
 async function dispatch(db, method, args) {
   requireArg(Array.isArray(args) && args.length <= 4);
   const [k, value, option, last] = args;
@@ -85,9 +131,11 @@ async function dispatch(db, method, args) {
     }
     case 'saveCas':
       return saveCas(db, ...args);
+    case 'exchangeCas':
+      return exchangeCas(db, ...args);
   }
 
-  // Save rows can only change through saveCas.
+  // Save rows can only change through the revision-guarded operations.
   requireArg(!key(k).startsWith('awa:save:'));
   switch (method) {
     case 'set':
@@ -158,11 +206,13 @@ export default {
   async fetch(request, env) {
     if (request.method !== 'POST') return reply({ error: 'Use POST.' }, 405);
     if (!await authorised(request, env.STORE_TOKEN)) return reply({ error: 'Unauthorised.' }, 401);
-    if (Number(request.headers.get('Content-Length')) > REQUEST_BYTES) return reply({ error: 'Too large.' }, 413);
+    if (Number(request.headers.get('Content-Length')) > EXCHANGE_BYTES) return reply({ error: 'Too large.' }, 413);
     try {
       const raw = await request.text();
-      if (utf8.encode(raw).length > REQUEST_BYTES) return reply({ error: 'Too large.' }, 413);
+      const bytes = utf8.encode(raw).length;
+      if (bytes > EXCHANGE_BYTES) return reply({ error: 'Too large.' }, 413);
       const body = JSON.parse(raw);
+      if (bytes > REQUEST_BYTES && body?.method !== 'exchangeCas') return reply({ error: 'Too large.' }, 413);
       const result = await dispatch(env.DB, body?.method, body?.args);
       return reply({ result });
     } catch (err) {

@@ -6092,6 +6092,9 @@ export class Game extends GameFields {
   // On top, every combat XP gain is paid at COMBAT_XP_RATE (xpBreakdown shows only the bonuses),
   // grown by your fighting level so the climb past the 70s doesn't stall (combatLevelXpMult).
   combatXpMult() { return this.xpBreakdown().total * COMBAT_XP_RATE * combatLevelXpMult(this.fightingLevel()) * this.waves.xpMult(); }
+  get killStreakTicksLeft() {
+    return this.killStreak ? Math.max(0, this._lastKillTick + STREAK_WINDOW_TICKS + 1 - this.tickCount) : 0;
+  }
   /** The level of the fighting skill your weapon trains (Melee, Ranged, Magic or the Dancer's pooled level). */
   fightingLevel() {
     const m = this.combatMode();

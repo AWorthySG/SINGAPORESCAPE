@@ -8,7 +8,15 @@ One Singapore hall owns the SQLite ledger. Presence is indexed by channel, with 
 
 Each accepted WebSocket carries the current session and pose in its attachment. Walk, fight and gathering poses are cosmetic. Reported proximity is only a discovery and invitation filter. The service computes all actual battle damage, cooldowns, rewards, membership and holdings. World items and client save data cannot be deposited in the raid vault. Relics may be equipped, traded, earned or bought with raid tokens.
 
-Offer revisions bind both confirmations to one exchange. A change resets both approvals. SQLite transactions update both vaults with receipts, and credit victories with guild progress. Guild membership, ranks and raid vaults survive disconnects and deployments. Unaccepted invites, unfinished battles and outstanding offers are ephemeral. Socket loss cancels an offer before it can move anything. A reconnecting party member has 45 seconds to rejoin between battles. Active fights continue on the server until the encounter ends. While players have a party, offer or battle, the hall timer handles status and timeouts. Idle halls may hibernate.
+Offer revisions bind both confirmations to one exchange. A change resets both approvals. SQLite transactions update both raid vaults with receipts, and credit victories with guild progress. Guild membership, ranks and raid vaults survive disconnects and deployments. Unaccepted invites, unfinished battles and outstanding offers are ephemeral. A reconnecting party member has 45 seconds to rejoin between battles. Active fights continue on the server until the encounter ends. While players have a party, offer or battle, the hall timer handles status and timeouts. Idle halls may hibernate.
+
+## Character trading
+
+Both clients must advertise `bagTrades`. The hall relays the two offers and delivery locations. After both approvals each client pauses, uploads its own character and requests a short-lived ticket for those exact terms and that save revision. A disconnect before the hall locks both tickets drops the offer. Once locked, only the account API settles the pair. Never forward these tickets to other players.
+
+The API validates both saved characters, item quantities, quality and usage restrictions. The account store commits both changes and the receipt together, conditional on both save revisions and account versions. Ownership is based on the latest uploaded saves. The existing client simulation still determines how regular items were earned.
+
+After interruption, `resolveTrade` either returns the signed-in character's committed inventory and receipt, advances the still-unspent revision to cancel a late settlement, or directs a full resync. Ordinary saves and server play must preserve the latest trade seal. Deploy the account store and the hall before publishing the API and client together.
 
 ## Publishing
 

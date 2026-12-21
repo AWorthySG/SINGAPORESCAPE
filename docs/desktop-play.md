@@ -2,6 +2,10 @@
 
 Open **Settings → Display** for desktop tools. Layout and display preferences stay on the device. Use **HUD layout** to arrange the play area, choose Combat, Life skills or Exploration, adjust transparency and scale, or reset the layout.
 
+## Active effects
+
+Click **Buffs** on the HUD to see each active bonus, its effect and its time remaining. The first timed effect to expire appears at the top. **On** means the bonus has no fixed countdown. Open **Debuffs** to check incoming damage and movement or attack restrictions. On a touch screen, tap either counter to expand it. You can also open **Combat → Abilities → Active buffs**.
+
 ## Meet other players
 
 Press **Shift+P**, click the friend icon by the minimap or choose **Settings → Display → Shared island**. Pick **Public** or **By code**, choose a nickname and click **Join island**. Sharing is off when you start the game. Closing the panel keeps you on the island. **Leave** ends sharing.
@@ -26,7 +30,13 @@ The normal world pauses while the battle board is open. Minimising the board lea
 
 Your first visit grants a random raid relic. Equip one in **Trade**. Tiger fang adds 10% raid damage, Hydra scale adds 15 maximum HP and Moon orchid increases healing by 30%. Damage the boss or heal a teammate to earn a relic and two tokens on victory. Eight tokens buy a relic of your choice.
 
-In **People**, select someone within 32 tiles and choose **Offer trade**. The recipient accepts under **Trade**. Review both offers and confirm. You can send a gift for nothing in return. Changing the offer clears both approvals. If you move apart or disconnect before both approvals, nothing transfers. The vault shows the last five receipts. Only raid tokens and relics can be traded. Your regular Bag and bank stay separate.
+In **People**, select a player within 32 tiles. Choose **Trade items & coins** for your character or **Trade raid loot** for raid tokens and relics. Your partner accepts under **Trade**.
+
+1. Edit your offer using up to 12 stacks from your Bag and bank combined. Pick a quantity for each stack. Unequip equipment first. Quest items and copies in use or carrying wear stay with you. Equipment keeps its quality. Mastery, refinements, glyphs and enchantments stay with the character.
+2. Choose your delivery location. The bank is the default. To give a gift, leave the recipient's offer empty.
+3. Review both sides and confirm. Any change to an offer or destination clears both approvals. Stay nearby and keep the game open while both characters save.
+
+If you lose the connection after confirming, let the game sync and check **Trade** before sending anything again. You can see the last three character trades and the last five raid trades there.
 
 Open **Guild** to create a guild or join one with a 10-character invite code. A guild can have 24 members. The nickname and class you choose at enrolment are visible to guildmates across islands. Each qualifying victory adds one point per contributing member. The leader manages invites, transfers leadership and can remove members.
 

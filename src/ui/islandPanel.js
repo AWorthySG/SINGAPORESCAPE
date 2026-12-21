@@ -71,7 +71,7 @@ function createPanel() {
           aria-describedby="island-name-hint" autocorrect="off">
         <small id="island-name-hint">3–16 letters, numbers or spaces. Start with a letter.</small>
         <button type="submit" class="is-primary">Join island</button>
-        <small>Join to form a party, battle bosses, trade raid items or manage a guild.</small>
+        <small>Join to form a party, battle bosses, trade items and coins or manage a guild.</small>
       </form>
       <div class="is-session" hidden>
         <div class="is-row">
@@ -86,7 +86,8 @@ function createPanel() {
           <small class="is-pick">Choose a name here or right-click a player to invite, trade, walk over or mute.</small>
           <div class="is-row is-actions" hidden>
             <button class="is-party-invite is-primary">Invite to party</button>
-            <button class="is-trade-invite is-primary">Offer trade</button>
+            <button class="is-trade-invite is-primary">Trade items &amp; coins</button>
+            <button class="is-raid-invite">Trade raid loot</button>
             <button class="is-primary is-approach" title="Walk to their current position once">Go to</button>
             <button class="is-mute" title="Hide this player on your device">Mute locally</button>
           </div>
@@ -357,7 +358,8 @@ export function installIslandPanel(ui, island) {
 
   const social = installIslandSocial(ui, island, { panel, toggle, open, close, notice });
   find('.is-party-invite').onclick = () => selected && social.invite('party', selected.id);
-  find('.is-trade-invite').onclick = () => selected && social.invite('trade', selected.id);
+  find('.is-trade-invite').onclick = () => selected && social.invite('trade', selected.id, 'character');
+  find('.is-raid-invite').onclick = () => selected && social.invite('trade', selected.id, 'raid');
   ui.openSharedIsland = open;
   ui.offerIslandRally = (channel, id) => {
     if (!validChannel(channel)) return false;
