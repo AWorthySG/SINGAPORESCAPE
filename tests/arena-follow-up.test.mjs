@@ -1,8 +1,53 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FOLLOW_UPS, FOLLOW_WINDOW, canFollow, followState } from '../src/ui/liveFollowUp.js';
+import { FOLLOW_UPS, FOLLOW_WINDOW, afterLockedBasic, buttonAim, canFollow, followAim, followState } from '../src/ui/liveFollowUp.js';
+import { basicTarget } from '../src/arena/liveLock.js';
 import { VALID_CLASSES, moveKeysFor } from '../src/arena/rules.js';
 import { canLiveCast, createLiveMatch } from '../src/arena/liveCombat.js';
+
+test('an active button tap uses the ring, while dragging and an unlocked tap use manual aim', () => {
+  const s = createLiveMatch(['sniper', 'rogue'], 0);
+  const manual = { ax: 0, ay: -1 }, locked = basicTarget(s, 0, s.start);
+  for (const key of ['X', 'C', 'T', 'B']) {
+    assert.deepEqual(buttonAim(s, 0, key, locked, manual, false), { seat: 1, ax: 1, ay: 0 });
+    assert.deepEqual(buttonAim(s, 0, key, locked, manual, true), manual);
+    assert.deepEqual(buttonAim(s, 0, key, null, manual, false), manual);
+  }
+  assert.deepEqual(buttonAim(s, 0, 'G', locked, manual, false), manual);
+});
+
+test('a queued drag survives basic acknowledgement, aim changes and retargeting', () => {
+  const s = createLiveMatch(['sniper', 'rogue'], 0), f = s.fighters[0];
+  const original = { ax: -1, ay: 0 }, locked = basicTarget(s, 0, s.start);
+  const next = afterLockedBasic(f, 'X', s.start, s.start + 300);
+  next.direction = buttonAim(s, 0, 'X', locked, original, true);
+  f.cast = { key: 'Z', start: s.start + 50, end: s.start + 850 };
+  assert.equal(followState(f, next, s.start + 100), 'wait');
+  original.ax = 0;
+  original.ay = 1;
+  assert.equal(followState(f, next, f.cast.end), 'send');
+  assert.deepEqual(followAim(s, 0, next, locked, original, true), { ax: -1, ay: 0 });
+});
+
+test('a queued tap follows the selected rival and keeps self-defence available on losing sight', () => {
+  const s = createLiveMatch(['sniper', 'rogue', 'knight', 'monk'], 0, { map: 'court', mode: 'ffa4' });
+  const [me, rival, closer] = s.fighters, manual = { ax: -1, ay: 0 };
+  Object.assign(me, { x: 200, y: 100 });
+  Object.assign(rival, { x: 400, y: 100 });
+  const chosen = basicTarget(s, 0, s.start, 1);
+  const tap = key => ({ key, direction: buttonAim(s, 0, key, chosen, manual, false) });
+  const shot = tap('X'), retreat = tap('C');
+  Object.assign(closer, { x: 290, y: 100 });
+  Object.assign(rival, { x: 200, y: 350 });
+  const current = basicTarget(s, 0, s.start + 100);
+  assert.equal(current.seat, 2);
+  assert.deepEqual(followAim(s, 0, shot, current, manual, true), { seat: 1, ax: 0, ay: 1 });
+  rival.hp = 0;
+  assert.equal(followAim(s, 0, shot, current, manual, true), null);
+  assert.deepEqual(followAim(s, 0, retreat, current, manual, true), retreat.direction);
+  assert.deepEqual(followAim(s, 0, shot, current, manual, false), manual);
+  assert.deepEqual(followAim(s, 0, { key: 'X' }, current, manual, true), manual);
+});
 
 test('each Arena combo gives two distinct playable choices, including mounted classes', () => {
   for (const cls of VALID_CLASSES) {

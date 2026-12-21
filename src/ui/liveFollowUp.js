@@ -1,8 +1,32 @@
 // One deliberate press, kept on this device only. A room or practice match
-// still receives an ordinary input edge, with the player's aim at release.
-import { canLiveCast } from '../arena/liveCombat.js';
+// still receives an ordinary input edge, with the chosen direction at cast time.
+import { canLiveCast, liveAim } from '../arena/liveCombat.js';
+import { lockedSkillAim } from '../arena/liveLock.js';
 
 export const FOLLOW_WINDOW = 650;
+
+// A tap records the rival. A drag records the stick direction at release
+// so that a later mouse move or a change of lock cannot turn that cast.
+export function buttonAim(state, seat, key, locked, manual, dragged) {
+  if (!dragged && locked && key !== 'G') {
+    const aimed = lockedSkillAim(state, seat, key, locked.seat);
+    if (aimed) return aimed;
+  }
+  return { ax: manual.ax, ay: manual.ay };
+}
+
+export function followAim(state, seat, next, locked, manual, lockOn) {
+  const { key, direction } = next;
+  if (direction?.seat != null) {
+    if (!lockOn) return manual;
+    const fresh = lockedSkillAim(state, seat, key, direction.seat);
+    // Don't spend an offensive skill on an enemy who has disappeared.
+    // Self buffs and retreats can still use the original facing.
+    return fresh || (liveAim(state, seat, key).attack ? null : direction);
+  }
+  if (direction) return direction;
+  return key === 'Z' && lockOn ? locked : manual;
+}
 
 export function canFollow(f, key, now, lock = false) {
   const cast = f.cast;

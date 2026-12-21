@@ -469,7 +469,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
   if (practice) options.append(pills(picks, 'difficulty', 'Computer', BOT_DIFFICULTIES.map(d => [d, d[0].toUpperCase() + d.slice(1)])));
   options.append(autoSwitch(picks, practice), autoSkills(picks));
   settings.append(options);
-  panel.append(header, settings, el('p', 'arena-note', 'Lock starts on. Your basic attack repeats when a rival comes into reach. Tap another rival to switch. You control movement, skills and dodges. '
+  panel.append(header, settings, el('p', 'arena-note', 'Lock starts on. Basic attacks repeat in range. Tap a skill to aim at the rival in the gold ring, or drag it to aim manually. Tap another rival to switch. '
     + 'Take cover behind HDB blocks and viaduct pillars, hold the hawker centre for points, and grab chicken rice, umbrellas and teh tarik. '
     + 'Player damage is cut by 90%, and in the last two minutes a ring closes on the hawker centre.'),
   guide, picksBox);
