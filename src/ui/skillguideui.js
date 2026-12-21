@@ -752,6 +752,9 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
         + `<span class="sgx-btns"><button type="button" class="wm-go" data-dock-go="${from}">Go</button>`
         + `<button type="button" class="wm-go cx-map" data-dock-map="${from}">Map</button></span></div>`).join('');
   }
+  for (const s of by('expedition')) {
+    from += `<h4>Expeditions · ${esc(s.place)}</h4><p class="modal-hint">Earn one on your first clear of each difficulty. Normal awards Superior gear, Hard awards Epic, Nightmare awards Legendary and Mythic awards Mythic.</p>`;
+  }
   for (const s of by('christmasGift')) {
     from += `<h4>Christmas on Orchard</h4><div class="sgx-drop"><span>Unwrap ${itemBtn(s.from, '', 22)} in your backpack.</span></div>`;
   }

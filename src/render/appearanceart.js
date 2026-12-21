@@ -5,6 +5,7 @@ import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtId, heldArtPoint, he
 import { captureShadowHand, heroCanvasPoint } from './actorlight.js';
 import { mascotLimbPaint } from './herolight.js';
 import { weaponTypeOf } from '../data/classes.js';
+import { drawWeaponInlay } from './weaponGrowth.js';
 import { classAccent } from '../data/classColours.js';
 import { PROFESSION_BY_ID } from '../data/professions.js';
 import { ITEMS } from '../data/items.js';
@@ -239,6 +240,17 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
       contact[hand] = heroDevicePoint(ctx, ...point);
     }
     if (shown) {
+      const form = !opts.shadow && opts.weaponForms?.[type];
+      if (form) {
+        // Keep the inlay near the guard, never at the moving arrow tip.
+        const side = facing ?? (offhand ? -1 : 1);
+        const bow = type === 'shortbow' || type === 'longbow';
+        const tip = bow ? heldArtPoint(id, px, py, m.angle, .5, .2, side)
+          : heldReleasePoint(id, px, py, m) || heldImpactPoint(id, px, py, m.angle, side);
+        const dx = tip[0] - px, dy = tip[1] - py;
+        const t = Math.min(.58, 8 / (Math.hypot(dx, dy) || 1));
+        drawWeaponInlay(ctx, form, px + t * dx, py + t * dy, Math.atan2(dy, dx) + Math.PI / 2, .86);
+      }
       if (!opts.shadow || (type !== 'rifle' && type !== 'pistol')) {
         drawHeldCue(ctx, id, px, py, m, releasing && !opts.calm && !opts.anim.calm);
       }
@@ -318,9 +330,10 @@ function swingHeldCenser(ctx, id, hx, hy, opts, pose) {
   }
   const angle = -pose.chain, shown = drawHeldItem(ctx, id, x, y, angle, { finish: opts.finish, anim: opts.anim, weaponTint: opts.weaponTint });
   const launch = opts.shotHands?.main;
-  if (shown && (opts.entity || opts.contact || launch)) {
+  if (shown && (opts.entity || opts.contact || launch || opts.weaponForms?.censer)) {
     const [u, v] = heldArtId(id) === 'aworthy_censer' ? [.43, .57] : [.48, .67];
     const [fireX, fireY] = heldArtPoint(id, x, y, angle, u, v);
+    if (!opts.shadow) drawWeaponInlay(ctx, opts.weaponForms?.censer, fireX, fireY, angle);
     if (opts.contact) opts.contact.main = heroDevicePoint(ctx, fireX, fireY);
     if (launch?.want && launch.want === opts.anim.attackSerial && ctx.getTransform) {
       heroCanvasPoint(ctx, fireX, fireY, launch);

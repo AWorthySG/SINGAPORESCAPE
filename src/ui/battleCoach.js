@@ -6,7 +6,9 @@ import { DRILL_FOES, drillPlan, drillRound } from '../game/reactionDrill.js';
 import { inHazard } from '../game/bossmech.js';
 import { knownBossMove } from '../game/bosspractice.js';
 import { createBattleRecord } from '../game/battleRecord.js';
-import { PERFECT_MS, react, reactionCue, reactionStyle } from '../game/battleTiming.js';
+import { DODGE_COUNTER_MS, DODGE_SLOW_TICKS, PERFECT_MS, react, reactionCue, reactionStyle } from '../game/battleTiming.js';
+import { TICK_MS } from '../config.js';
+import { MARK_MS, REACTION_REST_MS, reactionRecipes, reactionStatus } from '../game/elementalReactions.js';
 import { handsOn } from '../game/playbalance.js';
 import { heroArtSrc, portraitFor } from '../render/sprites.js';
 import { cutoutPortrait } from '../render/worldcutout.js';
@@ -96,6 +98,20 @@ function replay(box, { frames, cls }) {
   return pause;
 }
 
+function elementalGuide(g) {
+  const mark = reactionStatus(g, g.player.target);
+  const group = rounds => reactionRecipes(g.jobClass, rounds).map(({ name, pair, effect }) =>
+    `<p><b>${pair.join(' + ')} · ${name}</b><br>${effect}</p>`).join('');
+  return `<details><summary>Elemental reactions · Spells &amp; rounds</summary>
+    ${mark ? `<p><b>${mark.name}</b> · ${mark.source ? 'Marked' : 'Recovering'} when you opened the coach, ${seconds(mark.until - g.playMs)} left.</p>` : ''}
+    <p>Land both attacks on the same foe within ${seconds(MARK_MS)}, in either order. Repeating the first refreshes its mark. The finishing hit sets the bonus damage. The foe needs ${seconds(REACTION_REST_MS)} to take a new mark after a reaction.</p>
+    <p><b>Spell pairs</b> · Choose a spell manually in Combat and switch after it lands. Chaos supplies lightning in an elemental spellbook.</p>
+    ${group(false)}
+    <p><b>Round pairs</b> · Switch your loaded rounds in the Bag. Each volley uses the first round that hit, even when the round’s own special effect didn’t trigger.</p>
+    ${group(true)}
+  </details>`;
+}
+
 export function openBattleCoach(ui) {
   const g = ui.game, report = g.battleRecord?.latest;
   ui.openModal('Battle coach', body => {
@@ -124,8 +140,9 @@ export function openBattleCoach(ui) {
         <p><b>${counter}</b> Tap the same button within 1.8s. Land a direct main-hand hit on that enemy in the next 3s to deal ×${mult} damage.</p>
         <p><b>Interrupt</b> At the end of an interruptible boss cast, the same button breaks the spell without spending SP.</p>
         <p><b>Dodge${stepKey ? ' · ' + stepKey : ''}</b> Step clear of an incoming blow or red marker in the final 0.48s for +15% crit chance for 3s. You must land outside the danger area.</p>
+        <p><b>Last-second dodge</b> Start that step in the final ${DODGE_COUNTER_MS} ms and get clear before impact. The attacker slows for ${seconds(DODGE_SLOW_TICKS * TICK_MS)}. Tap ${counter} within 1.8s to fight back.</p>
         <p><b>Perfect finish</b> Meet a manual combo’s bonus condition and release its last skill within 2s of the second skill for an extra 3.6s combat bonus.</p>
-      </details>`;
+      </details>${elementalGuide(g)}`;
     const drill = document.createElement('button');
     drill.type = 'button';
     drill.className = 'bc-start';
@@ -297,7 +314,9 @@ function openReactionDrill(ui) {
         wrong: ['Wrong move', hints[kind]],
         inDanger: ['Still in red', 'You stepped too late to clear both tiles. Tap closer to the start of gold.'],
         missedCounter: ['Guarded · No counter', 'After impact you have 1.8s to tap ' + counter + ' on green.'],
-        clear: ['Perfect dodge', 'In combat this grants +15% crit chance for 3s.'],
+        clear: state.ms >= PERFECT_MS - DODGE_COUNTER_MS
+          ? ['Last-second dodge', 'In combat you earn +15% crit chance for 3s and slow the attacker. Tap ' + counter + ' to counter.']
+          : ['Perfect dodge', 'In combat this grants +15% crit chance for 3s. Start in the last ' + DODGE_COUNTER_MS + ' ms to also slow the attacker and open a counter.'],
         broken: ['Cast broken', 'You interrupted Tidal Coil without spending SP.'],
         countered: [counter + ' · 100 → ' + state.damage, 'In combat, land your next direct main-hand hit on the same foe within 3s.'],
       };

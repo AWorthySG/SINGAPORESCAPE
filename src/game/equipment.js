@@ -5,6 +5,7 @@ import { masteryBonuses, qualityBonuses, masteryType, enchantedBonuses, rankFor,
 import { validQuality, QUALITY_ORDER } from './loot.js';
 import { refinedBonuses, MAX_REFINE } from './refine.js';
 import { signatureDesign, signatureSteps, signatureBonuses } from './signaturetiers.js';
+import { evolvedBonuses, readWeaponGrowth } from './weaponGrowth.js';
 import { starterWeapon, weaponsOfType, SECONDARY_WEAPON, shieldBarred } from '../data/classes.js';
 
 export const EQUIP_SLOTS = ['head', 'cape', 'amulet', 'weapon', 'body', 'shield', 'legs', 'hands', 'feet', 'ring'];
@@ -113,6 +114,7 @@ export class Equipment {
     this.enchants = {};           // itemId -> [{ stat, value }] (up to 3), shared by every copy
     this.refines = {};            // itemId -> refine level (★1..★15), shared by every copy (see refine.js)
     this.signatureTiers = {};     // signature design -> unlocked level, shared by both hands and fitted copies
+    this.weaponGrowth = readWeaponGrowth();
     // A twin pair (the same dual-wield weapon in both hands) has a second copy
     // with its own refine and enchant lines: these hold the off-hand copy's,
     // used only while that pair is worn (see copyIn). They stay when the pair
@@ -193,7 +195,8 @@ export class Equipment {
   itemBonuses(id, copy = 'main', q = null) {
     const base = this.baseBonuses(id);
     const mastered = qualityBonuses(base, masteryBonuses(base, this.masteryRank(id)), q);
-    return enchantedBonuses(refinedBonuses(base, mastered, this.refineLevel(id, copy)), this.enchantLines(id, copy));
+    const current = enchantedBonuses(refinedBonuses(base, mastered, this.refineLevel(id, copy)), this.enchantLines(id, copy));
+    return evolvedBonuses(this, ITEMS[id], current);
   }
 
   /** itemBonuses for the piece worn in `slot` (id `id`), kept until anything it
@@ -207,13 +210,14 @@ export class Equipment {
     const tier = slot === 'weapon' || slot === 'shield' ? this.signatureTier(id) : 0;
     const xp = this.mastery[mtypeOf(id)] || 0, ref = this.refineMap(copy)[id], lines = this.enchantMap(copy)[id];
     const c = (this._worn ||= {})[slot];
-    if (c !== undefined && c.id === id && c.copy === copy && c.q === q && c.tier === tier && c.ref === ref && sameLines(c.lines, lines)) {
+    const forms = this.weaponGrowth?.forms;
+    if (c !== undefined && c.id === id && c.copy === copy && c.q === q && c.tier === tier && c.forms === forms && c.ref === ref && sameLines(c.lines, lines)) {
       if (c.xp === xp) return c.b;
       // Every kill adds mastery XP to what you wear, but only a new rank changes its bonuses.
       if (c.rank === rankFor(xp)) { c.xp = xp; return c.b; }
     }
     const b = this.itemBonuses(id, copy, q);
-    this._worn[slot] = { id, copy, q, tier, xp, rank: rankFor(xp), ref, lines: lines && lines.map((l) => ({ stat: l?.stat, value: l?.value })), b };
+    this._worn[slot] = { id, copy, q, tier, forms, xp, rank: rankFor(xp), ref, lines: lines && lines.map((l) => ({ stat: l?.stat, value: l?.value })), b };
     return b;
   }
 
@@ -396,11 +400,13 @@ export class Equipment {
     return { ...this.slots, _mastery: { ...this.mastery }, _masteryXp: 1, _enchants: lines(this.enchants), _refines: { ...this.refines },
       _offEnchants: lines(this.offEnchants), _offRefines: { ...this.offRefines },
       _signatureTiers: { ...this.signatureTiers },
+      _weaponGrowth: readWeaponGrowth(this.weaponGrowth),
       _slotQuality: { ...this.slotQuality }, _enchantTaper: 1, _ammo: this.ammo ? { ...this.ammo } : null };
   }
 
   load(data) {
     if (!data) return;
+    this.weaponGrowth = readWeaponGrowth(data._weaponGrowth);
     for (const s of EQUIP_SLOTS) {
       this.slots[s] = data[s] && itemExists(data[s]) ? data[s] : null;
     }

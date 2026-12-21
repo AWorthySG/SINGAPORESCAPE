@@ -1,0 +1,90 @@
+/* Timed comparison. Colours follow the same two builds through every section. */
+#game-root #modal-window:has(.combat-sim) { width:min(880px,96vw); }
+#game-root #modal-body .combat-sim {
+  color:var(--menu-ink,#193746);
+  font:750 var(--fs-sm)/1.3 var(--font);
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+  --cs-paper:#fffdf6;
+  --cs-line:#d1c4ae;
+}
+.combat-sim .cs-A { --cs-ink:#17645d; --cs-bg:#e3f4ed; }
+.combat-sim .cs-B { --cs-ink:#694781; --cs-bg:#f4ebfa; }
+.combat-sim, .combat-sim .cs-results { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.combat-sim .cs-grid { display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.combat-sim .cs-intro {
+  display:flex; gap:12px; align-items:center; padding:12px;
+  background:linear-gradient(120deg,#15343e,#255553); color:#fffdf0; border-radius:14px;
+}
+#modal-body .combat-sim .cs-intro h3 { color:inherit; font-size:var(--fs-title); margin:0; }
+#modal-body .combat-sim .cs-intro small { color:#ffda8f; font-size:var(--fs-xs); font-weight:950; }
+.combat-sim .cs-intro img { object-fit:contain; flex:none; }
+.combat-sim .cs-target { display:grid; grid-template-columns:1fr .8fr 1.25fr; gap:8px; }
+.combat-sim :is(.cs-lane,.cs-score,.cs-sources) {
+  min-width:0; margin:0; padding:10px; border-radius:12px; border:1.5px solid var(--cs-ink); background:var(--cs-bg);
+}
+.combat-sim :is(legend,.cs-id,.cs-caption b) {
+  background:var(--cs-ink); color:white; padding:3px 9px; border-radius:9px; font-weight:950;
+}
+#modal-body .combat-sim label { display:block; min-width:0; font-size:var(--fs-xs); font-weight:850; }
+.combat-sim label + label { margin-top:6px; }
+.combat-sim .cs-target label { margin:0; }
+#game-root #modal-body .combat-sim :is(select,button) {
+  padding:5px 8px; border-radius:9px; min-height:38px; cursor:var(--cur-pointer);
+  font:800 var(--fs-sm)/1.2 var(--font); border:1px solid var(--cs-ink,#967e5c);
+}
+#game-root #modal-body .combat-sim select {
+  min-width:0; max-width:100%; width:100%; display:block; margin-top:3px;
+  text-overflow:ellipsis; color:#1d3442; background-color:var(--cs-paper);
+}
+#game-root #modal-body .combat-sim button { background:#95e0bb; border:2px solid #21483e; color:#183339; }
+#game-root #modal-body .combat-sim button:hover { background:#b7f5d6; }
+.combat-sim :is(button,select,summary):focus-visible { outline:3px solid #1e7da8; outline-offset:2px; }
+.combat-sim :is(.cs-run,.cs-caption) { display:flex; align-items:center; justify-content:space-between; gap:6px; font-weight:950; font-size:var(--fs-lead); }
+.combat-sim .cs-head { display:flex; align-items:center; gap:8px; font-weight:900; }
+.combat-sim :is(.cs-head,.cs-source) small { display:block; color:#445865; font-weight:700; font-size:var(--fs-xs); }
+.combat-sim .cs-score { display:flex; flex-direction:column; }
+.combat-sim .cs-score strong { margin-top:auto; padding-top:6px; color:var(--cs-ink); font-size:var(--fs-xl); font-weight:1000; }
+.combat-sim .cs-score strong small { font-size:var(--fs-sm); }
+.combat-sim .cs-meter { margin:4px 0 6px; background:#0001; border-radius:10px; }
+.combat-sim .cs-meter i { display:block; border-radius:inherit; height:8px; background:var(--cs-ink); }
+.combat-sim .cs-verdict { padding:8px; border-radius:10px; background:#244950; color:#fff4d4; text-align:center; font-weight:900; }
+.combat-sim .cs-caption b { margin-left:4px; font-size:var(--fs-sm); }
+.combat-sim .cs-chart {
+  display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); margin-bottom:1.5em;
+  height:110px; border-bottom:1px solid #7e8c8a;
+  background:repeating-linear-gradient(0deg,transparent 0 24%,#1b373310 24% 25%);
+}
+.combat-sim .cs-pair { position:relative; display:flex; justify-content:center; align-items:flex-end; gap:3px; }
+.combat-sim .cs-pair i { width:min(28%,34px); border-radius:5px 5px 0 0; background:var(--cs-ink); }
+.combat-sim .cs-pair span { position:absolute; top:100%; margin-top:3px; font-size:var(--fs-xs); }
+.combat-sim table { width:100%; border-collapse:collapse; text-align:right; }
+.combat-sim tr:nth-child(even) { background:#183d3910; }
+.combat-sim :is(th,td) { padding:5px 7px; text-align:right; }
+.combat-sim th:first-child { text-align:left; }
+.combat-sim th:nth-child(2) { color:#17645d; }
+.combat-sim th:nth-child(3) { color:#694781; }
+.combat-sim .cs-detail { align-items:start; }
+#modal-body .combat-sim .cs-sources h4 { font-size:var(--fs-md); color:var(--cs-ink); margin:0 0 4px; }
+.combat-sim .cs-source { display:grid; grid-template-columns:30px 1fr auto; gap:7px; align-items:center; padding:6px 0; }
+.combat-sim .cs-source + .cs-source { border-top:1px solid #283f501f; }
+.combat-sim .cs-source span:last-child { text-align:right; color:var(--cs-ink); font-weight:950; }
+.combat-sim .cs-notes { border-top:1px solid var(--cs-line); padding:8px 0; }
+.combat-sim summary { cursor:var(--cur-pointer); font-weight:900; }
+.combat-sim :is(.cs-note,.cs-notes p) { font-weight:650; margin:5px 0; }
+@media (max-width:600px) {
+  .combat-sim .cs-grid, .combat-sim .cs-target { gap:6px; }
+  .combat-sim .cs-detail { grid-template-columns:minmax(0,1fr); }
+  .combat-sim :is(.cs-score,.cs-lane,.cs-intro) { padding:7px; }
+  .combat-sim .cs-head { flex-wrap:wrap; gap:3px; }
+  .combat-sim .cs-head span:last-child { width:100%; }
+  .combat-sim .cs-intro img { width:48px; height:48px; }
+  .combat-sim :is(th,td) { padding:5px 3px; font-size:var(--fs-xs); }
+  #game-root #modal-body .combat-sim select { font-size:max(16px,var(--fs-sm)); padding:4px; min-height:42px; }
+}
+@media (max-width:440px) {
+  .combat-sim .cs-grid:has(.cs-lane) { grid-template-columns:minmax(0,1fr); }
+  .combat-sim .cs-lane label { display:grid !important; align-items:center; grid-template-columns:5.4em minmax(0,1fr); }
+  .combat-sim .cs-target { grid-template-columns:1fr 1fr; }
+  .combat-sim .cs-target label:last-child { grid-column:1/-1; }
+}

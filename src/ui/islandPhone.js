@@ -50,7 +50,11 @@ const groups = [
   ['My character', [
     ['Start here', 'ui-gameplay', 'guide tutorial change class beginner', openNewcomer],
     ['MyStats', 'ui-report', 'combat stats bonuses buff effects', ui => ui.showPanelView('stats')],
-    ['Battle coach', 'ui-attack', 'manual dodge parry combos death replay practice practise reaction drills counter interrupt', openBattleCoach],
+    ['Battle coach', 'ui-attack', 'manual perfect dodge elemental reactions parry combos death replay practice practise reaction drills counter interrupt', openBattleCoach],
+    ['Skill mutations', 'ui-perks', 'combat upgrade abilities branches', ui => ui.openFeature(import('./skillMutations.js'), 'openMutations')],
+    ['Weapon growth', 'skill-smithing', 'forge inlay evolve weapons', ui => ui.openFeature(import('./weaponGrowth.js'), 'openWeaponGrowth')],
+    ['Simulator', 'ui-report', 'compare damage loadout dps combat gear', ui => ui.openFeature(import('./combatSimulator.js'), 'openCombatSimulator')],
+    ['Dungeons', 'ui-places', 'Singapore expedition boss rewards puzzles', ui => ui.openFeature(import('./expeditions.js'), m => m.openExpeditions(ui, ui.openPhone))],
     ['Training', 'ui-life-skills', 'life skills training plan xp hunter', ui => ui.openTrainingPlan()],
     ['City home', 'ui-kampong-home', 'HDB condo furniture property aquarium visit', ui => openPersonal(ui, 'home')],
     ['Pets', 'ui-pets', 'breed evolve bond companion', ui => openPersonal(ui, 'pets')],

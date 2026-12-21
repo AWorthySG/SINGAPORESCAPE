@@ -9,6 +9,8 @@ import { readGuide } from './newcomer.js';
 import { readPassport, readPhonePins } from './passport.js';
 import { readHunterGoal } from './hunterGuide.js';
 import { readGames } from './neighbourhoodGames.js';
+import { readMutations } from './skillMutations.js';
+import { readExpeditions } from './expeditions.js';
 import { readCraftingProject, readSavedCraftingProject } from './craftingtracker.js';
 import { readTrip } from './tripplanner.js';
 import { LANDMARK_LIMIT, readDestinations, readLandmarks } from './destinations.js';
@@ -268,6 +270,7 @@ function captureSnapshot(game, reuseSlots) {
     neighbourhoods: game.neighbourhoods && readNeighbourhoods(game.neighbourhoods),
     passport: game.passport && readPassport(game.passport),
     neighbourhoodGames: game.neighbourhoodGames && readGames(game.neighbourhoodGames),
+    expeditions: game.expeditions && readExpeditions(game.expeditions),
     phonePins: game.phonePins?.length ? readPhonePins(game.phonePins) : undefined,
     hunterGoal: game.hunterGoal ? { ...game.hunterGoal } : undefined,
     craftingProject: readCraftingProject(game.craftingProject) || undefined,
@@ -361,6 +364,7 @@ function captureSnapshot(game, reuseSlots) {
     jobClass: game.jobClass,
     newcomer: game.newcomer ? { ...game.newcomer } : undefined,
     awakening: readAwakening(game.awakening, game.jobClass) || undefined,
+    mutations: readMutations(game.mutations, game.jobClass) || undefined,
     deliveryRiderMelee: game.jobClass === 'delivery_rider' ? true : undefined,
     potions: game.potions,
     // The farm tick already tracks the patch list. Home changes invalidate it.
@@ -957,6 +961,7 @@ export function restoreSnapshot(game, data) {
   game.neighbourhoods = readNeighbourhoods(data.neighbourhoods);
   game.passport = data.passport ? readPassport(data.passport) : undefined;
   game.neighbourhoodGames = data.neighbourhoodGames ? readGames(data.neighbourhoodGames) : undefined;
+  game.expeditions = data.expeditions ? readExpeditions(data.expeditions) : undefined;
   game.phonePins = readPhonePins(data.phonePins);
   game.hunterGoal = readHunterGoal(data.hunterGoal);
   if (saveUsesLegacySkillXp(data)) rebaseQuestXp(game, data.skills);
@@ -1265,6 +1270,7 @@ function loadFields(game, data) {
   resetManualCombo(game);
   game.awakening = data.awakening && game.skills.combatLevel() >= AWAKEN_LEVEL
     ? readAwakening(data.awakening, game.jobClass) : null;
+  game.mutations = readMutations(data.mutations, game.jobClass);
   game.inventory.load(data.inventory);
   game.equipment.load(data.equipment);
   game.bank.load(data.bank);

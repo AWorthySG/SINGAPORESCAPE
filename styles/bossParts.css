@@ -1,0 +1,81 @@
+/* The compact row stays in the battle card's measured height. The list
+   floats below it, so opening it doesn't move the rest of the HUD. */
+#boss-bar .boss-parts {
+  grid-column: 1 / -1;
+  order: 4;
+  min-width: 0;
+  position: relative;
+  pointer-events: auto;
+  font-size: 14px;
+  line-height: 1.18;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+  text-align: left;
+}
+#boss-bar .boss-parts summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  box-sizing: border-box;
+  min-height: 32px;
+  border-radius: 10px;
+  color: #fffaf0;
+  background: linear-gradient(90deg, #35755f var(--part-progress), #142b36 var(--part-progress));
+}
+#boss-bar .boss-parts summary::-webkit-details-marker { display: none; }
+#boss-bar .boss-parts summary span { margin-left: auto; color: #ffd879; }
+#boss-bar .boss-parts summary::after { content: '▾'; }
+#boss-bar .boss-parts[open] summary::after { content: '▴'; }
+#boss-bar .part-list {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(min(255px, 95vw), 100%, 410px);
+  max-height: min(300px, 50dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  background: #fbf0de;
+  color: #14202b;
+  border: 2px solid #14202b;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px #14202b55;
+  white-space: normal;
+}
+#boss-bar .part-list button {
+  display: grid;
+  grid-template-columns: 32px 1.15fr 1fr;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 5px 7px;
+  background: #fffaf0;
+  color: #14202b;
+  border: 1px solid #536168;
+  border-radius: 10px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: inherit;
+  cursor: pointer;
+}
+#boss-bar .part-list button strong { color: #1f4a4f; text-align: right; }
+#boss-bar .part-list small { color: #31574c; font-size: 0.9em; }
+#boss-bar .part-list button:is([aria-pressed=true], :hover:enabled) { background: #8fdcac; }
+#boss-bar .part-list button:disabled { background: #e7e4d8; cursor: default; opacity: 1; }
+#boss-bar .boss-parts :is(summary, button):focus-visible { outline: 3px solid #f5c451; }
+@media (pointer: coarse) {
+  #boss-bar .boss-parts summary { min-height: 40px; }
+}
+@container target-card (max-width: 240px) {
+  #boss-bar .boss-parts summary { font-size: 13px; gap: 4px; padding-inline: 5px; }
+}

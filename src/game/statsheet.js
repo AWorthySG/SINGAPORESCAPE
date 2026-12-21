@@ -1,4 +1,5 @@
 import { selectedPath } from './awakenings.js';
+import { brokenPierce } from './bossParts.js';
 import { signatureCondition, signatureRewards } from './awakeningSignatures.js';
 // The Stats tab: every stat's final value, with everything combined (levels,
 // gear with its mastery, refines and enchants, life skill perks, shrine
@@ -141,7 +142,7 @@ export function damageMult(game, mode = game.combatMode(), { npc = null, boss = 
   const armour = def ? armourOf(def, { champion: npc.champion, fightLevel: game.fightLevel() }) : null;
   const signature = def && game.signatureBonus?.(npc, hand, armour, weak);
   if (def) {
-    const cracks = shatterPierce(npc, game.tickCount) * bossBreakMult(def);
+    const cracks = shatterPierce(npc, game.tickCount) * bossBreakMult(def) + brokenPierce(npc);
     const spellPierce = mode === 'magic' ? ELEMENTS[spell.element]?.pierce || 0 : 0;
     const pierce = gb.pierce + cracks + game.buffMod('pierce') + glyphMod(game, 'sunder') + (signature?.pierce || 0) + spellPierce;
     mul(armourMult(armour, pierce, weak), 'Monster armour / pierce');
@@ -546,6 +547,7 @@ export function statSheet(game) {
 
 // Plain words for the effect keys potions, meals and class buffs use.
 const FX = {
+  critDmg: v => `${pct(v)} crit damage`,
   crit: (v) => `${fracPct(v)} crit chance`, dmg: (v) => `${fracPct(v)} damage`, reduce: (v) => `${fracPct(v, false)} less damage taken`,
   haste: (v) => `${fracPct(v)} attack speed`, boss: (v) => `${fracPct(v)} boss damage`, lifesteal: (v) => `${fracPct(v, false)} lifesteal`,
   maxhp: (v) => `${fracPct(v)} max life`, regen: (v) => `${num(v * 1000 / TICK_MS)} life/s`, dodge: (v) => `${fracPct(v, false)} dodge`,

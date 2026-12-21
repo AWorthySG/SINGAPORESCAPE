@@ -21,6 +21,7 @@ import { setText } from './uifx.js';
 import { hudFlag } from './hudflags.js';
 import { bossTypeOf } from '../game/combat.js';
 import { debuffCaption, debuffTooltip, foeDebuffs } from '../game/debuffs.js';
+import { reactionStatus } from '../game/elementalReactions.js';
 
 /** Life read-out: "999.9M · 99.9%" (short numbers; percent to one decimal,
  *  never "0.0%" while it is still alive, nor "100.0%" once it is hurt). */
@@ -150,6 +151,18 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
   const def = boss.def || {};
   const armour = bossTypeOf(def);
   const target = battleBarTarget(game, boss);
+  const debuffs = foeDebuffs(game, boss);
+  const mark = reactionStatus(game, boss);
+  if (mark) {
+    const seconds = Math.ceil((mark.until - game.playMs) / 1000);
+    debuffs.unshift({
+      id: 'reaction-' + (mark.source || 'rest'),
+      icon: 'assets/icons/skill-magic.webp',
+      name: (mark.source ? mark.name : 'Recovering') + ' · ' + seconds + 's',
+      desc: mark.source ? 'Land a matching second element before the mark fades. See Battle coach for pairs.'
+        : 'This foe can take another elemental mark after recovery.',
+    });
+  }
   return {
     kind: foeKind(boss),
     name: `${boss.champion ? '★ ' : ''}${boss.name}`,
@@ -160,7 +173,7 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
     threat,
     warning: encounterWarning(game, boss),
     target: target?.name ?? null,
-    debuffs: foeDebuffs(game, boss),
+    debuffs,
     targetDebuffs: target ? foeDebuffs(game, target) : [],
     enraged: !!boss.enraged,
     // Its armour type and the one-line hint on how to beat it (bossTypes.js).

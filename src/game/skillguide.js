@@ -875,6 +875,7 @@ export function itemSources(id, game) {
       ...(s.water ? { fish: g } : {}) });
   }
   if (ITEMS[id]?.fromGift) out.push({ kind: 'christmasGift', from: ITEMS[id].fromGift });
+  if (ITEMS[id]?.expedition && !ITEMS[id].fieldBase) out.push({ kind: 'expedition', place: ITEMS[id].expedition });
   if (TRAIL_BY_ITEM.has(id)) out.push({ kind: 'trail', trail: TRAIL_BY_ITEM.get(id) });
   if (ITEMS[id]?.christmasGift) {
     for (const [from, { parade }] of Object.entries(PARADE_LIGHTS)) {
@@ -1077,7 +1078,7 @@ export function resourceIndex() {
   for (const s of gatherSources()) for (const g of s.gives) ids.add(g.id);
   for (const r of allRecipes()) { for (const i of r.inputs) ids.add(i.id); if (r.output) ids.add(r.output.id); }
   for (const [id, it] of Object.entries(ITEMS)) {
-    if (TRAIL_BY_ITEM.has(id) || it.fieldBase || it.tags?.includes('field_find') || it.signature || it.championGear || materialKind(id) || /_seed$/.test(id) || BONE_IDS.includes(id)) ids.add(id);
+    if (TRAIL_BY_ITEM.has(id) || it.expedition || it.fieldBase || it.tags?.includes('field_find') || it.signature || it.championGear || materialKind(id) || /_seed$/.test(id) || BONE_IDS.includes(id)) ids.add(id);
   }
   ids.delete('coins');
   _index = [...ids].filter((id) => ITEMS[id]).map((id) => ({ id, name: name(id), cat: resourceCat(id) })).sort((a, b) => a.name.localeCompare(b.name));
