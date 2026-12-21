@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
-import { weaknessOf, rollGuaranteed, critChance } from '../src/game/combat.js';
+import { weaknessOf, rollGuaranteed, critChance, critOverflowPct, expectedCritMultiplier } from '../src/game/combat.js';
 import { clearSave } from '../src/game/save.js';
 import { autoAttackPower } from '../src/game/attackPace.js';
 import { ABILITY_BY_ID } from '../src/data/abilities.js';
@@ -172,11 +172,46 @@ test('the Onslaught ultimate is gated by combat level', () => {
   assert.equal(g.armedAbility, 'onslaught', 'unlocks and arms once eligible');
 });
 
-test('critChance scales with level and gear, capped at 50%', () => {
+test('crit chance keeps the full equipment contribution for damage above 100%', () => {
   assert.ok(critChance(1, 0) < critChance(99, 0), 'higher level crits more');
   assert.ok(critChance(50, 10) > critChance(50, 0), 'crit gear adds chance');
-  assert.ok(critChance(99, 1000) === 1, 'crit chance can reach 100%, and no further');
-  assert.ok(critChance(99, 60) > 0.5, 'no 50% cap any more');
+  assert.equal(critOverflowPct(critChance(99, 1000)), 914.85);
+  assert.equal(critOverflowPct(0.999), 0);
+  assert.equal(critOverflowPct(1), 0);
+  assert.equal(critOverflowPct(1.001), 0.1);
+  assert.equal(expectedCritMultiplier(0.5), 1.75);
+  assert.equal(expectedCritMultiplier(1), 2.5);
+  assert.equal(expectedCritMultiplier(1.5), 3);
+  assert.equal(expectedCritMultiplier(4, 25), 5.75);
+});
+
+test('direct hits, splash and Ignite add excess chance once and keep the original crit tier', () => {
+  const g = boot(), random = Math.random;
+  g.equipment.bonuses = () => ({ critDmg: 20 });
+  g.buffMod = key => key === 'critDmg' ? 10 : 0;
+  try {
+    for (const [roll, tier] of [[0.5, 2], [0.1, 4]]) {
+      Math.random = () => roll;
+      for (const [chance, bonus] of [[1, 0], [1.5, 50], [4, 300]]) {
+        const dmg = tier * 100 + 30 + bonus;
+        assert.deepEqual(g._critHit(100, chance), { dmg, crit: true, mult: tier });
+        assert.deepEqual(g._aoeCrit(100), { dmg, critX: tier });
+        assert.deepEqual(g._aoeCrit(100, false, chance), { dmg, critX: tier });
+      }
+    }
+  } finally { Math.random = random; }
+});
+
+test('a guaranteed crit gives a floor without replacing the character’s excess chance', () => {
+  const g = boot();
+  g.chooseClass('rogue');
+  const npc = new NPC('goblin', g.player.x + 1, g.player.y, 0);
+  const base = g._offensiveMods(npc, 'melee').critCh;
+  assert.ok(base < 1);
+  g._takeAbility = () => ABILITY_BY_ID.assassinate;
+  assert.equal(g._offensiveMods(npc, 'melee').critCh, 1);
+  g.equipment.extra = () => ({ crit: 150 });
+  assert.ok(Math.abs(g._offensiveMods(npc, 'melee').critCh - (base + 1.5)) < 1e-9);
 });
 
 test('_critHit multiplies damage on a crit, never on a miss', () => {

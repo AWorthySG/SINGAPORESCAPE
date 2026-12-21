@@ -6,7 +6,7 @@
 //   - Crit damage only counts on crits: a crit multiplies by 2 (or 4, one crit
 //     in four), plus crit damage / 100, so on average a hit is worth
 //     1 + c × (2.5 − 1 + critDmg/100), where c is your crit chance.
-//   - Crit chance raises c in that same term.
+//   - Crit chance raises c to 1. Beyond that, each point adds one point of crit damage.
 //   - Attack speed shortens the time between attacks: damage per second
 //     scales by (100 + haste) / 100.
 //   - Armour pierce cancels a monster's armour first, then adds damage
@@ -15,26 +15,26 @@
 // Everything is worked out from the real constants and functions (combat.js,
 // statsheet.js), so it stays in lock-step with the combat code. It only reads
 // the game; the UI asks for it on demand (a tooltip, the Stats tab), never per frame.
-import { CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, ARMOUR_TIERS, armourMult, armourOf } from './combat.js';
+import { ARMOUR_TIERS, armourMult, armourOf, critOverflowPct, expectedCritMultiplier } from './combat.js';
 import { ALL_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { critNow } from './statsheet.js';
 import { glyphMod } from './enchanting.js';
 
-/** A crit's average multiplier before crit damage: ×2, or ×4 one time in four (2.5). */
-export const AVG_CRIT_MULT = (1 - MEGA_CRIT_CHANCE) * CRIT_MULT + MEGA_CRIT_CHANCE * MEGA_CRIT_MULT;
+export { AVG_CRIT_MULT } from './combat.js';
 
 // The stats the worth box and tooltips speak about. `dmgPct` stands for
 // whichever of atkPct / magPct your fighting style uses.
 export const WORTH_KEYS = ['dmgPct', 'critDmg', 'crit', 'haste', 'pierce', 'bossDmg'];
+
+const rawCrit = s => (s.critBase || 0) + (s.crit || 0) / 100;
 
 /** Expected damage per second, relative (every factor these stats don't touch
  *  left out, as they cancel in a ratio). `s`: { dmgPct, crit (gear-style %
  *  points of crit chance on top of `critBase`, a fraction), critDmg, haste,
  *  pierce, armour (fraction), bossBase (1 + perk/potion/boss perks), bossDmg }. */
 export function expectedDps(s) {
-  const c = Math.max(0, Math.min(1, (s.critBase || 0) + (s.crit || 0) / 100));
   return (1 + (s.dmgPct || 0) / 100)
-    * (1 + c * (AVG_CRIT_MULT - 1 + (s.critDmg || 0) / 100))
+    * expectedCritMultiplier(rawCrit(s), s.critDmg || 0)
     * armourMult(s.armour || 0, s.pierce || 0)
     * (100 + (s.haste || 0)) / 100
     * ((s.bossBase ?? 1) + (s.bossDmg || 0) / 100);
@@ -71,19 +71,20 @@ export function worthState(game) {
   const b = eq.bonuses('main');
   const haste = 100 / eq.hasteMult() - 100;   // the part gear points add to
   const pierce = (b.pierce || 0) + game.buffMod('pierce') + glyphMod(game, 'sunder');
-  const key = [mode, game.tickCount, ...Object.values(eq.slots || {}), b.atkPct, b.magPct,
-    b.crit, b.critDmg, haste, pierce, b.bossDmg, glyphMod(game, 'precision')].join('|');
-  if (game._worthCache?.eq === eq && game._worthCache.key === key) return game._worthCache.s;
   const crit = critNow(game, mode);
+  const critDmg = (b.critDmg || 0) + (game.buffMod('critDmg') || 0);
+  const key = [mode, game.tickCount, ...Object.values(eq.slots || {}), b.atkPct, b.magPct,
+    b.crit, critDmg, haste, pierce, b.bossDmg, crit.total].join('|');
+  if (game._worthCache?.eq === eq && game._worthCache.key === key) return game._worthCache.s;
   const perk = game.perkMods(mode);
   const s = {
     mode,
     dmgKey: mode === 'magic' ? 'magPct' : 'atkPct',
     dmgPct: mode === 'magic' ? b.magPct : b.atkPct,
     // Keep the uncapped gear share for damage estimates that add or remove it.
-    critBase: crit.total - crit.base + crit.levelPart,
+    critBase: crit.total - (b.crit || 0) / 100,
     crit: b.crit || 0,
-    critDmg: b.critDmg || 0,
+    critDmg,
     haste,
     pierce,
     armour: refBossArmour(game.fightLevel()),
@@ -162,7 +163,8 @@ const pctOf = (f) => `${Math.round(f * 100)}%`;
  *  best, why, crit, armour, tiers }. */
 export function worthTable(game) {
   const s = worthState(game);
-  const c = Math.max(0, Math.min(1, s.critBase + s.crit / 100));
+  const raw = rawCrit(s), c = Math.max(0, Math.min(1, raw));
+  const overflow = +critOverflowPct(raw).toFixed(2);
   const rows = [
     { key: s.dmgKey, label: s.mode === 'magic' ? 'Magic bonus %' : 'Physical damage bonus %', worth: statWorth(game, s.dmgKey) },
     { key: 'critDmg', label: 'Crit damage %', worth: statWorth(game, 'critDmg') },
@@ -173,12 +175,13 @@ export function worthTable(game) {
   const best = rows.reduce((a, r) => (r.worth > a.worth ? r : a), rows[0]).key;
   const dmg = rows[0].worth, cd = rows[1].worth;
   const ratio = cd > 0 ? dmg / cd : 0;
-  let why = c >= 1 ? 'Every hit already crits, so more crit chance does nothing; crit damage now counts on every hit.'
+  let why = c >= 1 ? 'Every hit crits. Each point of crit chance above 100% adds 1% crit damage.'
+      + (overflow ? ` Your excess chance gives +${overflow}% crit damage.` : '')
     : `Crit damage only counts on crits (you crit ${pctOf(c)} of the time)${ratio >= 1.05 ? `, so 1 point of it is worth about ${ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)}× less than 1 point of ${rows[0].label}` : ''}.`;
   if (best === 'pierce') why += s.pierce >= s.armour * 100
     ? ` A boss your level wears ${pctOf(s.armour)} armour and your pierce (${Math.round(s.pierce)}%) already cancels it, so each extra point adds damage directly; it beats ${rows[0].label} because that bonus is already large, so 1 more point of it adds little.`
     : ` A boss your level wears ${pctOf(s.armour)} armour and your pierce is ${Math.round(s.pierce)}%: pierce is worth most until it cancels the armour.`;
-  else if (best === 'crit') why += ' Each crit hits ×2.5 on average (more with crit damage), so more crits beat a flat bonus.';
+  else if (best === 'crit' && c < 1) why += ' Each crit hits ×2.5 on average (more with crit damage), so more crits beat a flat bonus.';
   else if (best === 'haste') why += ' Attack speed adds whole extra attacks.';
   return { rows, best, why, crit: c, armour: s.armour, pierce: s.pierce, tiers: pierceByTier(game) };
 }

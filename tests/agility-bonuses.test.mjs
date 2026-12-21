@@ -36,10 +36,19 @@ test('Dancers see only what their own Agility gives, including both evasion roll
   assert.match(card, /\+7% damage/);
   assert.match(card, /3% extra hit chance/);
   const late = agilityBonusHTML(hero(maxLevelFor('agility'), true));
-  assert.match(late, /100% critical chance/);
+  assert.match(late, /330% critical chance \(every hit crits, \+230% crit damage\)/);
   assert.match(late, /20% stun chance/);
   assert.match(late, /100% chance to hit another foe/);
   assert.match(agilityBonusHTML(hero(160, true)), /41.2% dodge \(20.8% vs heavy blows\)/);
+});
+
+test('only Agility crit chance above 100% converts to crit damage in the card and tip', () => {
+  for (const tip of [false, true]) {
+    const exact = agilityBonusHTML(hero(7000, true), tip);
+    assert.match(exact, /100% critical chance/);
+    assert.doesNotMatch(exact, /crit damage/);
+    assert.match(agilityBonusHTML(hero(12000, true), tip), /150% critical chance \(every hit crits, \+50% crit damage\)/);
+  }
 });
 
 test('the same Skills row receives new values when Agility levels up', () => {

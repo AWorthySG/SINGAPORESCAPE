@@ -47,9 +47,9 @@ function withExtra(g, add) {
  *  forced in turn) and the real attack interval. */
 function bruteDps(g, armour) {
   const mode = g.combatMode(), b = g.equipment.bonuses('main');
-  const c = Math.min(1, critNow(g, mode).total);
+  const raw = critNow(g, mode).total, c = Math.min(1, raw);
   const D = 1e7, rnd = Math.random;
-  const outcome = (rolls) => { let i = 0; Math.random = () => rolls[i++]; try { return g._critHit(D, c).dmg; } finally { Math.random = rnd; } };
+  const outcome = (rolls) => { let i = 0; Math.random = () => rolls[i++]; try { return g._critHit(D, raw).dmg; } finally { Math.random = rnd; } };
   const plain = D, x2 = outcome([0, 0.9999999]), x4 = outcome([0, 0]);
   const hit = (1 - c) * plain + c * ((1 - MEGA_CRIT_CHANCE) * x2 + MEGA_CRIT_CHANCE * x4);
   return hit / D * damageMult(g, mode, { boss: true }).m * armourMult(armour, b.pierce + g.buffMod('pierce')) / g.attackInterval();
@@ -59,6 +59,7 @@ const BUILDS = [
   {},
   { critDmg: 40, atkPct: 25, haste: 30, crit: 20, pierce: 10, bossDmg: 15 },
   { crit: 60, critDmg: 120, pierce: 55, haste: 150 },
+  { crit: 150, critDmg: 20 },
 ];
 
 test('the worth of each stat matches brute-force damage from the real formulas', () => {
@@ -128,7 +129,12 @@ test('stat worth follows same-tick gear upgrades and active glyphs', () => {
 test('crit above 100% still counts when estimating gear removal', () => {
   const g = newGame();
   const undo = withExtra(g, { crit: 110 });
-  assert.equal(gainOf(worthState(g), 'crit', -1), 0, 'removing a point leaves the chance capped');
+  const s = worthState(g);
+  for (const change of [-1, 1]) {
+    const gain = gainOf(s, 'crit', change);
+    assert.ok(gain * change > 0);
+    assert.ok(Math.abs(gain - gainOf(s, 'critDmg', change)) < 1e-12, 'excess chance is worth the same as crit damage');
+  }
   undo();
 });
 

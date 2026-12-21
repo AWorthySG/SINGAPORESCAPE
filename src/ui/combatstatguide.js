@@ -3,7 +3,7 @@ import { getItem } from '../data/items.js';
 import {
   ATTACK_TO_STRENGTH, CRIT_MULT, DAMAGE_TAPER_FROM, LEVEL_BONUS_CAP, MAGIC_ATTUNE, MEGA_CRIT_CHANCE,
   MEGA_CRIT_MULT, OFFHAND_SHARE, RHYTHM_DMG, RHYTHM_MAX, STYLES, WEAKNESS_BONUS,
-  armourMult, danceEvade, defenceRoll, hitChance, hitRollMin, levelBonuses,
+  armourMult, critOverflowPct, danceEvade, defenceRoll, hitChance, hitRollMin, levelBonuses,
 } from '../game/combat.js';
 import { CRIT_PER_INT, DMG_PER_POINT, LIFE_PER_STR, MAX_STAT_POINTS, SPEED_PER_DEX } from '../game/attributes.js';
 import { glyphMod } from '../game/enchanting.js';
@@ -27,6 +27,23 @@ function guideRow(id, label, value, description, examples = []) {
     <summary><span class="combat-guide-label">${esc(label)}</span><span class="combat-guide-value">${esc(value)}</span></summary>
     <div class="combat-guide-body"><p>${esc(description)}</p>${parts ? `<dl>${parts}</dl>` : ''}</div>
   </details>`;
+}
+
+function critRows(crit, gear, buff, hand = '') {
+  const overflow = critOverflowPct(crit.total);
+  const damage = gear.critDmg + buff + overflow;
+  const rows = [
+    ...(hand ? [['Crit chance', fractionPct(crit.total)]] : []),
+    ...(overflow > 0 ? [
+      ['Hits that crit', chancePct(crit.total)],
+      ['Crit damage from gear and buffs', `+${pct(gear.critDmg + buff)}`],
+      ['Crit damage from chance above 100%', `+${pct(overflow)}`],
+    ] : []),
+    ['Crit damage bonus', `+${pct(damage)}`],
+    ['Normal crit multiplier', `×${n(CRIT_MULT + damage / 100)}`],
+    ['Mega crit multiplier', `×${n(MEGA_CRIT_MULT + damage / 100)}`],
+  ];
+  return hand ? rows.map(([name, value]) => [`${hand} ${name.toLowerCase()}`, value]) : rows;
 }
 
 function styleRows(game, hit, gear) {
@@ -76,9 +93,9 @@ export function combatStatGuideHTML(game) {
   const reduction = hitReductionNow(game);
   const pierce = gear.pierce + game.buffMod('pierce') + glyphMod(game, 'sunder') + (element?.pierce || 0);
   const crit = critNow(game, hit.mode), critBuff = game.buffMod('critDmg');
-  const critDamage = gear.critDmg + critBuff;
+  const offCrit = off ? critNow(game, hit.mode, 'off') : null;
   const critSources = [
-    ['Fighting level', crit.levelPart], ['Equipment', crit.base - crit.levelPart], ['Perks and potions', crit.perk],
+    ['Fighting level', crit.levelPart], [off ? 'Main-hand equipment' : 'Equipment', crit.base - crit.levelPart], ['Perks and potions', crit.perk],
     ['Maths mastery', crit.learn], ['Class buff', crit.buff], ['Blessings', crit.pray], ['Intelligence', crit.int],
     ['Wind spell effect', crit.gale], ['Precision glyphs', crit.glyph],
   ];
@@ -147,14 +164,13 @@ export function combatStatGuideHTML(game) {
         ['Damage kept at 30% armour', fractionPct(armourMult(0.3, pierce))],
         ...(off ? [['Off-hand armour pierce', pct(pierce - gear.pierce + off.pierce)]] : []),
       ])}
-    ${guideRow('crit', 'Critical hit chance', chancePct(crit.total),
-      `Your fighting skill, gear and active bonuses add to critical chance up to 100% per hand. A crit starts at ×${CRIT_MULT} damage. ${fractionPct(MEGA_CRIT_CHANCE)} of crits start at ×${MEGA_CRIT_MULT} instead. Crit damage adds to that multiplier.`, [
+    ${guideRow('crit', 'Critical hit chance', fractionPct(crit.total),
+      `At 100% chance every hit crits. Each percentage point above 100% adds 1% crit damage to both multipliers. Normal crits start at ×${CRIT_MULT}. ${fractionPct(MEGA_CRIT_CHANCE)} of crits are mega crits starting at ×${MEGA_CRIT_MULT}.${off ? ' Each hand converts its own excess chance. The first figure is for your main hand.' : ''}`, [
         ...critSources.filter(([, value]) => Math.abs(value) >= 0.00001).map(([name, value]) => [name, `${value >= 0 ? '+' : ''}${fractionPct(value)}`]),
-        ['Crit damage bonus', `+${pct(critDamage)}`],
-        ['Normal crit multiplier', `×${n(CRIT_MULT + critDamage / 100)}`],
+        ...critRows(crit, gear, critBuff, off ? 'Main-hand' : ''),
         ...(off ? [
-          ['Off-hand crit chance', chancePct(critNow(game, hit.mode, 'off').total)],
-          ['Off-hand normal crit multiplier', `×${n(CRIT_MULT + (off.critDmg + critBuff) / 100)}`],
+          ['Off-hand equipment', fractionPct(offCrit.base - offCrit.levelPart)],
+          ...critRows(offCrit, off, critBuff, 'Off-hand'),
         ] : []),
       ])}
     ${styleRows(game, hit, gear)}

@@ -1,5 +1,5 @@
 import { extraStrikeBonus, extraStrikeText, sumPerks } from '../data/perks.js';
-import { critChance, danceEvade, levelBonuses } from '../game/combat.js';
+import { critChance, critOverflowPct, danceEvade, levelBonuses } from '../game/combat.js';
 
 // Speed methods return percentage points. Combat chances are fractions.
 const percent = value => `${+value.toFixed(2)}%`;
@@ -10,11 +10,13 @@ const chance = value => percent(100 * Math.min(1, value));
 function danceBonuses(game, level) {
   const perks = sumPerks(['agility'], () => level);
   const evade = danceEvade(level, game.player.danceStyle);
+  const crit = critChance(level) + (perks.crit || 0);
+  const overflow = critOverflowPct(crit);
   // Evasion and perk dodge roll separately. Heavy blows halve each roll.
   const dodge = scale => chance(1 - (1 - evade * scale) * (1 - (perks.dodge || 0) * scale));
   const parts = [
     `+${levelBonuses({ agility: level }).dance} Dance`,
-    `${chance(critChance(level) + (perks.crit || 0))} critical chance`,
+    `${percent(100 * crit)} critical chance${overflow > 0 ? ` (every hit crits, +${percent(overflow)} crit damage)` : ''}`,
     `${dodge(1)} dodge (${dodge(0.5)} vs heavy blows)`,
   ];
   if (perks.dmg) parts.push(`+${percent(perks.dmg * 100)} damage`);
