@@ -16,7 +16,7 @@ import { TICK_MS, COMBAT_BEAT_MS } from '../config.js';
 import { shortNumber } from '../core/utils.js';
 import {
   playerAttackVsNpc, playerRangedVsNpc, arrowShot, playerMagicVsNpc, playerDanceVsNpc, levelBonuses,
-  critChance, critOverflowPct, expectedCritMultiplier, danceEvade, weaknessOf, armourOf, armourMult, bossTypeDmgMult, bossBreakMult, WEAKNESS_BONUS, RANGED_TYPE_DMG,
+  critChance, critChanceFactor, critMultiplier, expectedCritMultiplier, danceEvade, weaknessOf, armourOf, armourMult, bossTypeDmgMult, bossBreakMult, WEAKNESS_BONUS, RANGED_TYPE_DMG,
   CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, RHYTHM_MAX, RHYTHM_DMG, OFFHAND_SHARE, CLASS_POWER, openWoundStacks, OPEN_WOUNDS, shatterPierce } from './combat.js';
 import { attrForMode, ATTR_NAMES, DMG_PER_POINT, LIFE_PER_STR, CRIT_PER_INT, SPEED_PER_DEX } from './attributes.js';
 import { HASTE_PER_INT, MAX_SP, SP_REGEN } from './skillTiming.js';
@@ -228,7 +228,7 @@ export function maxHitNow(game, { npc = null, boss = false, rhythm = 0 } = {}) {
   return out;
 }
 
-/** Raw crit chance by hand. Values above 1 add to critical damage. */
+/** Raw crit chance by hand. Values above 1 multiply critical damage. */
 export function critNow(game, mode = game.combatMode(), hand = 'main') {
   const sk = game.skills, b = game.equipment.bonuses(hand), perk = game.perkMods(mode);
   const lvl = mode === 'ranged' ? sk.ranged : mode === 'magic' ? sk.magic : mode === 'dance' ? sk.agility : sk.attack;
@@ -377,28 +377,28 @@ export function statSheet(game) {
 
   const crit = critNow(game, mode), cp = part('crit', 'main');
   const critOff = dual ? critNow(game, mode, 'off') : crit;
-  const excess = critOverflowPct(crit.total), excessOff = critOverflowPct(critOff.total);
-  const conversion = 'Every point of crit chance above 100% adds 1% crit damage to that hand.';
-  offence.push(handRow('crit', 'Crit chance %', Math.min(1, crit.total) * 100, Math.min(1, critOff.total) * 100, [
+  const factor = critChanceFactor(crit.total), offFactor = critChanceFactor(critOff.total);
+  const conversion = 'At 100% every hit crits. At 150% both normal crits and mega-crits deal 1.5 times their usual damage.';
+  offence.push(handRow('crit', 'Crit chance %', crit.total * 100, critOff.total * 100, [
     ['Fighting level', fracPct(crit.levelPart)], ...bonusParts(cp),
     ...perkLines(perks.get('crit')), ['Maths mastery', fracPct(crit.learn)], ['Blessings', fracPct(crit.pray)],
     ['Class buff', fracPct(crit.buff)], ['Intelligence', fracPct(crit.int)], ['Wind: Gale', fracPct(crit.gale)],
     ['Precision glyphs', fracPct(crit.glyph)],
   ].filter(([, v]) => v !== '0%'), conversion, (v) => pct(v, false)));
-  if (excess || excessOff) {
-    offence.push(handRow('critOverflow', 'Crit damage from excess chance', excess, excessOff, [
-      [dual ? 'Main-hand chance before conversion' : 'Chance before conversion', fracPct(crit.total, false)],
-      ...(dual ? [['Off-hand chance before conversion', fracPct(critOff.total, false)]] : []),
-    ], 'Already included in the crit damage bonus below.'));
-  }
   const cd = part('critDmg', 'main'), cdBuff = game.buffMod('critDmg');
-  const mainCd = cd.total + cdBuff + excess, offCd = part('critDmg', 'off').total + cdBuff + excessOff;
-  const multipliers = bonus => `${times(CRIT_MULT + bonus / 100)} / ${times(MEGA_CRIT_MULT + bonus / 100)}`;
+  const mainCd = cd.total + cdBuff, offCd = part('critDmg', 'off').total + cdBuff;
+  const critTimes = value => `×${+value.toFixed(4)}`;
+  const multipliers = (chance, bonus) => [CRIT_MULT, MEGA_CRIT_MULT].map(tier => critTimes(critMultiplier(tier, chance, bonus))).join(' / ');
+  const critValues = [
+    [dual ? 'Main-hand crit / mega-crit' : 'Crit / mega-crit', multipliers(crit.total, mainCd)],
+    ...(dual ? [['Off-hand crit / mega-crit', multipliers(critOff.total, offCd)]] : []),
+  ];
+  if (factor > 1 || offFactor > 1) {
+    offence.push(handRow('critOverflow', 'Multiplier from crit chance', factor, offFactor, critValues,
+      'Each hand applies its multiplier after adding crit damage from gear and buffs.', critTimes));
+  }
   offence.push(handRow('critdmg', 'Crit damage bonus %', mainCd, offCd,
-    [...bonusParts(cd), ...(cdBuff ? [['Class buff', pct(cdBuff)]] : []),
-      ...(excess ? [['Excess crit chance', pct(excess)]] : []),
-      [dual ? 'Main-hand crit / mega-crit' : 'Crit / mega-crit', multipliers(mainCd)],
-      ...(dual ? [['Off-hand crit / mega-crit', multipliers(offCd)]] : [])],
+    [...bonusParts(cd), ...(cdBuff ? [['Class buff', pct(cdBuff)]] : []), ...critValues],
     `One in ${Math.round(1 / MEGA_CRIT_CHANCE)} critical hits is a mega-crit. Both multipliers include your bonus.`));
   const gp = (k, id, label) => {
     const main = part(k, 'main'), off = part(k, 'off');

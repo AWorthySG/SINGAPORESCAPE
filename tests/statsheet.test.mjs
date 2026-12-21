@@ -167,23 +167,23 @@ test('stat sheet keeps capped level crit and an off-hand enchant separate', () =
   }
 });
 
-test('Stats converts each hand’s excess chance once and shows the damage multipliers', () => {
+test('Stats multiplies each hand’s critical damage including equipment bonuses', () => {
   const g = newGame('melee'), eq = g.equipment;
   const base = eq.bonuses.bind(eq);
   const rest = critNow(g).total * 100 - base('main').crit;
   eq.bonuses = hand => ({ ...base(hand), crit: (hand === 'off' ? 125 : 150) - rest, critDmg: 10 });
   const rows = statSheet(g).sections[0].rows;
   const at = id => rows.find(r => r.id === id);
-  assert.equal(at('crit').text, '100%');
-  assert.equal(at('critOverflow').text, '+50%');
-  assert.ok(at('critOverflow').parts.some(([key, text]) => key === 'Off-hand total' && text === '+25%'));
-  assert.equal(at('critdmg').text, '+60%');
-  assert.ok(at('critdmg').parts.some(([, text]) => text === '×2.6 / ×4.6'));
-  assert.ok(at('critdmg').parts.some(([, text]) => text === '×2.35 / ×4.35'));
+  assert.equal(at('crit').text, '150%');
+  assert.equal(at('critOverflow').text, '×1.5');
+  assert.ok(at('critOverflow').parts.some(([key, text]) => key === 'Off-hand total' && text === '×1.25'));
+  assert.equal(at('critdmg').text, '+10%');
+  assert.ok(at('critdmg').parts.some(([, text]) => text === '×3.15 / ×6.15'));
+  assert.ok(at('critdmg').parts.some(([, text]) => text === '×2.625 / ×5.125'));
   const { main, off, rate } = dpsNow(g);
   const avg = max => (Math.max(1, Math.floor(max / 4)) + max) / 2;
-  assert.ok(Math.abs(main - avg(rate.mh.max) * 3.1) < 1e-9);
-  assert.ok(Math.abs(off - avg(rate.mh.off) * 2.85) < 1e-9);
+  assert.ok(Math.abs(main - avg(rate.mh.max) * 3.9) < 1e-9);
+  assert.ok(Math.abs(off - avg(rate.mh.off) * 3.25) < 1e-9);
 });
 
 test('Sunder glyph pierce appears in the stat sheet and the damage preview uses it', () => {

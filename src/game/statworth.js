@@ -3,10 +3,8 @@
 // damage: it doesn't, because the stats work in different places in the
 // damage formula, so each one's worth depends on what you already have:
 //   - Physical (atkPct) / Magic (magPct) bonus multiplies every hit by (1 + x/100).
-//   - Crit damage only counts on crits: a crit multiplies by 2 (or 4, one crit
-//     in four), plus crit damage / 100, so on average a hit is worth
-//     1 + c × (2.5 − 1 + critDmg/100), where c is your crit chance.
-//   - Crit chance raises c to 1. Beyond that, each point adds one point of crit damage.
+//   - Crit damage raises both crit tiers. Over 100%, the full chance as a
+//     fraction multiplies the resulting damage, including that bonus.
 //   - Attack speed shortens the time between attacks: damage per second
 //     scales by (100 + haste) / 100.
 //   - Armour pierce cancels a monster's armour first, then adds damage
@@ -15,7 +13,7 @@
 // Everything is worked out from the real constants and functions (combat.js,
 // statsheet.js), so it stays in lock-step with the combat code. It only reads
 // the game; the UI asks for it on demand (a tooltip, the Stats tab), never per frame.
-import { ARMOUR_TIERS, armourMult, armourOf, critOverflowPct, expectedCritMultiplier } from './combat.js';
+import { ARMOUR_TIERS, armourMult, armourOf, critChanceFactor, expectedCritMultiplier } from './combat.js';
 import { ALL_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { critNow } from './statsheet.js';
 import { glyphMod } from './enchanting.js';
@@ -164,7 +162,7 @@ const pctOf = (f) => `${Math.round(f * 100)}%`;
 export function worthTable(game) {
   const s = worthState(game);
   const raw = rawCrit(s), c = Math.max(0, Math.min(1, raw));
-  const overflow = +critOverflowPct(raw).toFixed(2);
+  const factor = +critChanceFactor(raw).toFixed(4);
   const rows = [
     { key: s.dmgKey, label: s.mode === 'magic' ? 'Magic bonus %' : 'Physical damage bonus %', worth: statWorth(game, s.dmgKey) },
     { key: 'critDmg', label: 'Crit damage %', worth: statWorth(game, 'critDmg') },
@@ -175,8 +173,9 @@ export function worthTable(game) {
   const best = rows.reduce((a, r) => (r.worth > a.worth ? r : a), rows[0]).key;
   const dmg = rows[0].worth, cd = rows[1].worth;
   const ratio = cd > 0 ? dmg / cd : 0;
-  let why = c >= 1 ? 'Every hit crits. Each point of crit chance above 100% adds 1% crit damage.'
-      + (overflow ? ` Your excess chance gives +${overflow}% crit damage.` : '')
+  let why = c >= 1 ? 'Every hit crits. ' + (factor > 1
+      ? `Your ${+(raw * 100).toFixed(2)}% crit chance multiplies both normal and mega-crit damage by ${factor}, including bonuses.`
+      : 'More crit chance now multiplies the damage of both normal crits and mega-crits.')
     : `Crit damage only counts on crits (you crit ${pctOf(c)} of the time)${ratio >= 1.05 ? `, so 1 point of it is worth about ${ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)}× less than 1 point of ${rows[0].label}` : ''}.`;
   if (best === 'pierce') why += s.pierce >= s.armour * 100
     ? ` A boss your level wears ${pctOf(s.armour)} armour and your pierce (${Math.round(s.pierce)}%) already cancels it, so each extra point adds damage directly; it beats ${rows[0].label} because that bonus is already large, so 1 more point of it adds little.`

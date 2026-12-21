@@ -3,7 +3,7 @@ import { getItem } from '../data/items.js';
 import {
   ATTACK_TO_STRENGTH, CRIT_MULT, DAMAGE_TAPER_FROM, LEVEL_BONUS_CAP, MAGIC_ATTUNE, MEGA_CRIT_CHANCE,
   MEGA_CRIT_MULT, OFFHAND_SHARE, RHYTHM_DMG, RHYTHM_MAX, STYLES, WEAKNESS_BONUS,
-  armourMult, critOverflowPct, danceEvade, defenceRoll, hitChance, hitRollMin, levelBonuses,
+  armourMult, critChanceFactor, critMultiplier, danceEvade, defenceRoll, hitChance, hitRollMin, levelBonuses,
 } from '../game/combat.js';
 import { CRIT_PER_INT, DMG_PER_POINT, LIFE_PER_STR, MAX_STAT_POINTS, SPEED_PER_DEX } from '../game/attributes.js';
 import { glyphMod } from '../game/enchanting.js';
@@ -30,18 +30,18 @@ function guideRow(id, label, value, description, examples = []) {
 }
 
 function critRows(crit, gear, buff, hand = '') {
-  const overflow = critOverflowPct(crit.total);
-  const damage = gear.critDmg + buff + overflow;
+  const factor = critChanceFactor(crit.total);
+  const damage = gear.critDmg + buff;
+  const times = value => `×${+value.toFixed(4)}`;
   const rows = [
     ...(hand ? [['Crit chance', fractionPct(crit.total)]] : []),
-    ...(overflow > 0 ? [
+    ['Crit damage from gear and buffs', `+${pct(damage)}`],
+    ...(factor > 1 ? [
       ['Hits that crit', chancePct(crit.total)],
-      ['Crit damage from gear and buffs', `+${pct(gear.critDmg + buff)}`],
-      ['Crit damage from chance above 100%', `+${pct(overflow)}`],
+      ['Multiplier from crit chance', times(factor)],
     ] : []),
-    ['Crit damage bonus', `+${pct(damage)}`],
-    ['Normal crit multiplier', `×${n(CRIT_MULT + damage / 100)}`],
-    ['Mega crit multiplier', `×${n(MEGA_CRIT_MULT + damage / 100)}`],
+    ['Normal crit multiplier', times(critMultiplier(CRIT_MULT, crit.total, damage))],
+    ['Mega crit multiplier', times(critMultiplier(MEGA_CRIT_MULT, crit.total, damage))],
   ];
   return hand ? rows.map(([name, value]) => [`${hand} ${name.toLowerCase()}`, value]) : rows;
 }
@@ -165,7 +165,7 @@ export function combatStatGuideHTML(game) {
         ...(off ? [['Off-hand armour pierce', pct(pierce - gear.pierce + off.pierce)]] : []),
       ])}
     ${guideRow('crit', 'Critical hit chance', fractionPct(crit.total),
-      `At 100% chance every hit crits. Each percentage point above 100% adds 1% crit damage to both multipliers. Normal crits start at ×${CRIT_MULT}. ${fractionPct(MEGA_CRIT_CHANCE)} of crits are mega crits starting at ×${MEGA_CRIT_MULT}.${off ? ' Each hand converts its own excess chance. The first figure is for your main hand.' : ''}`, [
+      `At 100% chance every hit crits. Above 100%, your full chance multiplies crit damage after gear and buffs. At 150% with no bonuses, normal crits deal ×${critMultiplier(CRIT_MULT, 1.5)} damage and mega crits deal ×${critMultiplier(MEGA_CRIT_MULT, 1.5)}. ${fractionPct(MEGA_CRIT_CHANCE)} of crits are mega crits.${off ? ' Each hand uses its own chance. The first figure is for your main hand.' : ''}`, [
         ...critSources.filter(([, value]) => Math.abs(value) >= 0.00001).map(([name, value]) => [name, `${value >= 0 ? '+' : ''}${fractionPct(value)}`]),
         ...critRows(crit, gear, critBuff, off ? 'Main-hand' : ''),
         ...(off ? [
