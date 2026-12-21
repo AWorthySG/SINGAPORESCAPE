@@ -117,7 +117,7 @@ import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
 import { DOT_KINDS } from '../data/bossAbilities.js';
 import { CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, equivalentWeapon, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWear, equivalentArmour, classGearFor, classGearOptions, canWield, classesForType, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, classGatheringRate, classProductionXpRate } from '../data/classes.js';
-import { STYLE_TRACKS, sumPerks, perkAtLevel, rankName, PERK_SKILLS, PERK_CAPS } from '../data/perks.js';
+import { STYLE_TRACKS, sumPerks, perkAtLevel, rankName, PERK_SKILLS, PERK_CAPS, extraStrikeBonus, rollExtraStrikes } from '../data/perks.js';
 import { ELEMENTS, AOE_RADIUS, elementMatchup, elementMult, spellsFor, classSpell } from '../data/magic.js';
 import { skillXpForLevel, agilityAsCombatXp, agilityAsLifeXp, pastCapXpMult } from '../data/xp.js';
 import { PRAYER_BY_ID, FAITH_BASE } from '../data/prayers.js';
@@ -4163,10 +4163,7 @@ export class Game extends GameFields {
     else dmgM *= raceM(race);
     // The Holy path (good alignment) smites the unholy: undead, spirits and demons.
     { const kc = this.karmaCombat(); if (kc.side === 'holy' && UNHOLY_RACES.has(raceOf(npc.def, npc.npcId))) dmgM *= 1 + kc.holyDmg; }
-    // Magic casts once (rune cost), so its extra hits are ignored.
-    const maxHits = mode === 'magic' ? 1 : Infinity;
-    // Passive perks: damage (more against bosses and
-    // champions), crit, and a chance of an extra hit (a spell echoes instead).
+    // Passive perks add damage, crits and extra strikes.
     const perk = this.perkMods(mode);
     this._perkCtx = perk;
     // Monster armour shrugs off a share of each hit (see armourOf); hitting its
@@ -4214,9 +4211,10 @@ export class Game extends GameFields {
     const basicDmgM = sharedM * (mainGear * mainPower);
     const activePierce = (ab?.pierce || 0) + (signature?.pierce || 0);
     dmgM *= abM * (activePierce ? gearM(gb, basicPierce + activePierce) : mainGear) * mainPower;
-    const bonusHit = Math.random() < (perk.extra || 0) + (gb.extra || 0) / 100;   // Thieving's perk adds to the chance
-    perk._echo = mode === 'magic' && bonusHit;
-    const hits = Math.min(maxHits, Math.max(spec ? spec.hits || 1 : 1, ab ? ab.hits || 1 : 1)) + (bonusHit && mode !== 'magic' ? 1 : 0);
+    // Roll once per attack. A spell pays for one cast and echoes its damage.
+    const extra = rollExtraStrikes(extraStrikeBonus(perk.extra, gb.extra));
+    const echoes = mode === 'magic' ? extra : 0;
+    const hits = mode === 'magic' ? 1 : Math.max(spec?.hits || 1, ab?.hits || 1) + extra;
     const guaranteed = !!(ab?.guaranteed || signature?.guaranteed);
     const heal = (spec ? spec.heal || 0 : 0) || (ab ? ab.lifesteal || 0 : 0);
     // Class ability extras: a wider cleave, a stun once the hit
@@ -4279,7 +4277,7 @@ export class Game extends GameFields {
       off = { dmgM: sharedM * (raceM(offRace) / raceM(race)) * gearM(go, offPassive?.pierce) * (1 + (offPassive?.damage || 0)),
         critCh: critChance(lvl, go.crit) + critRest + (offPassive?.crit || 0) };
     }
-    return { dmgM, basicDmgM, hits, guaranteed, heal, spec, ability: ab, weak, race, critCh, off };
+    return { dmgM, basicDmgM, hits, echoes, guaranteed, heal, spec, ability: ab, weak, race, critCh, off };
   }
 
   /** The type of the weapon in hand ('dagger', 'longbow', ...), or null bare-handed. */
@@ -4520,11 +4518,18 @@ export class Game extends GameFields {
       this._hitAdrenaline(wasCrit);
     }
   }
-  _postAttack(npc) {
+  _postAttack(npc, echoes = 0) {
     const perk = this._perkCtx;
     if (perk && this._lastHitDmg > 0) {
-      // Spell Echo: the spell lands a second time.
-      if (perk._echo && npc.hp > 0) { const d = this._lastHitDmg; this._damageFoeFromAttack(npc, d); this.addHitsplat(npc, d, { tint: '#9a52ad' }); this.spawnSparkle(npc, '#c890f0', 6); delegatedQuip(this, npc); }
+      if (echoes && npc.hp > 0) {
+        const d = this._lastHitDmg;
+        for (let i = 0; i < echoes && npc.hp > 0; i++) {
+          this._damageFoeFromAttack(npc, d);
+          this.addHitsplat(npc, d, { tint: '#9a52ad' });
+        }
+        this.spawnSparkle(npc, '#c890f0', 6);
+        delegatedQuip(this, npc);
+      }
       // Cleave / Multishot / Chain Spell / Spin: a share of the hit lands on another monster nearby.
       if (perk.splash && Math.random() < perk.splash) this._perkSplash(npc, Math.max(1, Math.round(this._lastHitDmg * 0.6)));
     }
@@ -5286,7 +5291,7 @@ export class Game extends GameFields {
     // Match the recovery to the spell actually cast, including a rune fallback.
     this._resetCooldown(this.attackInterval(spell));
     this._castingSpell = null;
-    this._postAttack(npc);
+    this._postAttack(npc, mods.echoes);
   }
 
   /** Ignite adds a burn on impact. Each later player hit triggers the active burns. */

@@ -5,7 +5,7 @@
 //
 // A perk's `mods` are added once per rank. The keys are read by the combat code:
 //   dmg, crit              damage (fraction) and crit chance (fraction)
-//   extra                  chance of an extra hit / arrow / swing
+//   extra                  extra strikes per attack, including a fractional chance
 //   boss                   extra damage against bosses and champions
 //   lifesteal              heal this share of the damage you deal
 //   stun                   chance a hit stops the target attacking for a moment
@@ -21,6 +21,25 @@
 
 export const PERK_SKILLS = ['attack', 'strength', 'defence', 'ranged', 'magic', 'agility'];
 export const PERK_EVERY = 20;
+
+/** Perks are fractions, equipment and life skills are percentage points.
+ *  Add them before splitting. Round away floating-point noise at whole hits. */
+export function extraStrikeBonus(perk = 0, equipmentPct = 0) {
+  const units = Math.round((perk + equipmentPct / 100) * 1e8);
+  if (!Number.isFinite(units) || units <= 0) return { guaranteed: 0, chance: 0, average: 0 };
+  return { guaranteed: Math.floor(units / 1e8), chance: (units % 1e8) / 1e8, average: units / 1e8 };
+}
+
+export function rollExtraStrikes({ guaranteed, chance }, random = Math.random) {
+  return guaranteed + (chance > 0 && random() < chance ? 1 : 0);
+}
+
+export function extraStrikeText({ guaranteed, chance }, mode) {
+  const magic = mode === 'magic', pct = Number((chance * 100).toFixed(6));
+  if (!guaranteed) return `${pct}% chance of ${magic ? 'a spell echo' : 'an extra hit'}`;
+  const unit = magic ? (guaranteed === 1 ? 'spell echo' : 'spell echoes') : (guaranteed === 1 ? 'extra hit' : 'extra hits');
+  return `${guaranteed} guaranteed ${unit}${chance ? ` + ${pct}% chance of one more` : ''}`;
+}
 
 // Which tracks feed which fighting style. Defence perks help in every style.
 export const STYLE_TRACKS = { melee: ['attack', 'strength'], ranged: ['ranged'], magic: ['magic'], dance: ['agility'] };

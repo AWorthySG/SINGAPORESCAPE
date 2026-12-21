@@ -28,6 +28,7 @@ import { PRAYER_BY_ID, burstPower, STACK_SHARE } from '../data/prayers.js';
 import { rivals } from './blessings.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
+import { extraStrikeBonus, extraStrikeText } from '../data/perks.js';
 import { masteryDamage, stewardship, masterySummary, titleText, MASTERY_TIERS } from './culling.js';
 import * as Monk from './monk.js';
 import * as Priest from './priest.js';
@@ -279,9 +280,10 @@ export function hitReductionNow(game, boss = false) {
  *  Recovery contributes to hit power and is already in the swing interval. */
 export function hitRateNow(game) {
   const mode = game.combatMode(), sp = speedNow(game), mh = maxHitNow(game);
-  const extra = Math.min(1, (game.perkMods(mode).extra || 0) + (game.equipment.bonuses('main').extra || 0) / 100);
+  const bonus = extraStrikeBonus(game.perkMods(mode).extra, game.equipment.bonuses('main').extra);
+  const extra = bonus.average;
   const main = (1 + extra) * mh.arrows, off = mh.off && (mode === 'melee' || mode === 'ranged') ? 1 : 0;
-  return { perSec: sp.perSec * (main + off), perSwing: main + off, main, off, extra, arrows: mh.arrows, sp, mh };
+  return { perSec: sp.perSec * (main + off), perSwing: main + off, main, off, extra, bonus, arrows: mh.arrows, sp, mh };
 }
 
 /** One blow's average damage from its max hit: the roll is even from a quarter
@@ -355,10 +357,12 @@ export function statSheet(game) {
     ...game.currentAbilities().filter(ab => ab.kind !== 'passive').map(ab => [ab.name, `${game.abilityTiming(ab).sp} SP`]),
   ], 'Use SP to activate skills. Basic attacks give you time to recover SP between skills.'));
   const hr = hitRateNow(game), dps = dpsNow(game);
+  const extraLabel = mode === 'magic' ? 'Spell echoes' : 'Extra strikes';
   offence.push(row('hps', 'Hits per second', num(hr.perSec), [
     ['Attacks per second', sp.perSec.toFixed(2)],
     ...(hr.arrows > 1 ? [['Arrows per shot', `×${hr.arrows}`]] : []),
-    ...(hr.extra ? [[mode === 'magic' ? 'Spell echo chance' : 'Extra strike chance', fracPct(hr.extra, false)]] : []),
+    ...(hr.bonus.guaranteed ? [[`${extraLabel} guaranteed`, `+${hr.bonus.guaranteed}`]] : []),
+    ...(hr.bonus.chance ? [[mode === 'magic' ? 'Chance of another echo' : 'Chance of another strike', fracPct(hr.bonus.chance, false)]] : []),
     ...(hr.off ? [['Off-hand blow', '+1 a swing']] : []),
   ], 'Numbers landing close together add up, with a ×N badge counting the hits.'));
   offence.push(row('dps', 'Damage per second (est.)', num(dps.perSec), [
@@ -416,10 +420,11 @@ export function statSheet(game) {
   gp('mobDmg', 'mob', 'Damage vs normal monsters %');
   const aoe = part('aoe');
   if (aoe.total) offence.push(row('aoe', 'Area damage %', pct(aoe.total), bonusParts(aoe), 'Cleaves, splashes and ricochets land this much harder.'));
-  {
-    const p = part('extra'), pe = perks.get('extra');
-    const tot = p.total + pe.total * 100;
-    if (tot) offence.push(row('extra', mode === 'magic' ? 'Spell echo chance %' : 'Extra strike chance %', pct(tot, false), [...bonusParts(p), ...perkLines(pe)]));
+  if (hr.extra) {
+    const rule = mode === 'magic' ? 'Each 100% repeats the spell’s damage without spending more runes.'
+      : 'Each 100% adds one main-hand attack. Any remainder gives one chance at another.';
+    offence.push(row('extra', extraLabel, fracPct(hr.extra, false),
+      [...bonusParts(part('extra', 'main')), ...perkLines(perks.get('extra'))], `${extraStrikeText(hr.bonus, mode)}. ${rule}`));
   }
   {
     const p = part('lifesteal', 'main'), pl = perks.get('lifesteal'), buff = game.buffMod('lifesteal') * 100, priest = Priest.spellLifesteal(game);

@@ -1,3 +1,5 @@
+import { extraStrikeBonus, extraStrikeText } from './perks.js';
+
 // Class passives: every 100 levels of a class's fighting skill (Melee for the
 // melee classes, Ranged, Magic or Agility for Dance) unlocks one of the class's
 // own passive abilities. Each class has three, at levels 100, 200 and 300;
@@ -303,7 +305,7 @@ const descriptions = {
   dmg: (n) => `+${n}% damage`,
   crit: (n) => `+${n} percentage ${n === 1 ? 'point' : 'points'} of critical hit chance`,
   boss: (n) => `+${n}% damage against bosses and champions`,
-  extra: (n, style) => `${n}% chance of ${style === 'magic' ? 'a spell echo' : 'an extra hit'}`,
+  extra: (n, style) => extraStrikeText(extraStrikeBonus(0, n), style),
   splash: (n) => `${n}% chance to deal 60% of the last hit’s damage to another nearby foe`,
   hurt: (n) => `Up to ${n}% more damage as your life falls`,
 };
