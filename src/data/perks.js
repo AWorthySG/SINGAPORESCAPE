@@ -37,7 +37,7 @@ export function rollExtraStrikes({ guaranteed, chance }, random = Math.random) {
 export function extraStrikeText({ guaranteed, chance }, mode) {
   const magic = mode === 'magic', pct = Number((chance * 100).toFixed(6));
   if (!guaranteed) return `${pct}% chance of ${magic ? 'a spell echo' : 'an extra hit'}`;
-  const unit = magic ? (guaranteed === 1 ? 'spell echo' : 'spell echoes') : (guaranteed === 1 ? 'extra hit' : 'extra hits');
+  const unit = magic ? (guaranteed === 1 ? 'spell echo' : 'spell echoes') : (guaranteed === 1 ? 'extra strike' : 'extra strikes');
   return `${guaranteed} guaranteed ${unit}${chance ? ` + ${pct}% chance of one more` : ''}`;
 }
 

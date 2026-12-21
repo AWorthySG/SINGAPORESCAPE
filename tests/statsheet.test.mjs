@@ -12,6 +12,8 @@ import { clearSave } from '../src/game/save.js';
 import { COMBAT_BEAT_MS } from '../src/config.js';
 import { AUTO_RECOVERY_BEATS, pacedAttackBeats } from '../src/game/attackPace.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { extraStrikeBonus, rollExtraStrikes } from '../src/data/perks.js';
+import { currentDps } from '../src/game/gearscore.js';
 import { GLYPH_FX, glyphPower } from '../src/data/enchanting.js';
 import { enchantValue } from '../src/game/mastery.js';
 import { statSheet, maxHitNow, critNow, damageMult, speedNow, currentSpell, hitRateNow, dpsNow } from '../src/game/statsheet.js';
@@ -84,6 +86,51 @@ for (const style of ['melee', 'ranged', 'magic']) {
     }
   });
 }
+
+test('extra strikes combine all sources before making at most one fractional roll', () => {
+  for (const [perk, pct, hits] of [[0, 0, 0], [0.7, 30, 1], [3.9, 10, 4], [0, 400, 4]]) {
+    assert.equal(rollExtraStrikes(extraStrikeBonus(perk, pct), () => assert.fail('no remainder')), hits);
+  }
+  let calls = 0;
+  const bonus = extraStrikeBonus(3.75, 75);
+  assert.equal(rollExtraStrikes(bonus, () => { calls++; return 0.4999; }), 5);
+  assert.equal(calls, 1);
+  assert.equal(rollExtraStrikes(bonus, () => 0.5), 4);
+  assert.equal(rollExtraStrikes(extraStrikeBonus(0, 99.9), () => 0.999), 0);
+});
+
+test('400% adds four main attacks, keeping the shortbow spread and a single off-hand blow', () => {
+  for (const [style, main, off] of [['melee', 5, 1], ['ranged', 15, 0], ['dance', 5, 0]]) {
+    const g = style === 'dance' ? newGame(null, 'dancer') : newGame(style);
+    g.equipment.extra = () => ({ extra: 400 });
+    const rate = hitRateNow(g);
+    assert.equal(rate.main, main, style);
+    assert.equal(rate.off, off, style);
+    assert.equal(attackOnce(g, dummy(g)).landed.length, main + off, style);
+  }
+});
+
+test('450% repeats spell damage four times on a failed remainder roll and charges runes once', () => {
+  const g = newGame('magic'), npc = dummy(g);
+  let casts = 0;
+  g._hasRunes = () => true;
+  g._consumeRunes = () => { casts++; };
+  const base = currentDps(g);
+  g.equipment.extra = () => ({ extra: 450 });
+  assert.equal(hitRateNow(g).perSwing, 5.5);
+  assert.ok(Math.abs(currentDps(g) / base - 5.5) < 1e-9);
+  const row = statSheet(g).sections[0].rows.find(r => r.id === 'extra');
+  assert.equal(row.text, '450%');
+  assert.match(row.label, /4 guaranteed spell echoes.*50% chance/);
+  const damage = [], apply = g._damageFoeFromAttack;
+  g._damageFoeFromAttack = function (target, d) {
+    if (target === npc) damage.push(d);
+    return apply.call(this, target, d);
+  };
+  attackOnce(g, npc);
+  assert.equal(casts, 1);
+  assert.deepEqual(damage, Array(5).fill(damage[0]));
+});
 
 test('stat sheet: dual wielding shows the off-hand blow the attack makes', () => {
   const g = newGame('melee');

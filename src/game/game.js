@@ -4518,14 +4518,14 @@ export class Game extends GameFields {
       this._hitAdrenaline(wasCrit);
     }
   }
-  _postAttack(npc, echoes = 0) {
+  _postAttack(npc, echoes = 0, strike = null) {
     const perk = this._perkCtx;
     if (perk && this._lastHitDmg > 0) {
       if (echoes && npc.hp > 0) {
         const d = this._lastHitDmg;
         for (let i = 0; i < echoes && npc.hp > 0; i++) {
           this._damageFoeFromAttack(npc, d);
-          this.addHitsplat(npc, d, { tint: '#9a52ad' });
+          this.addHitsplat(npc, d, { tint: '#9a52ad', strike });
         }
         this.spawnSparkle(npc, '#c890f0', 6);
         delegatedQuip(this, npc);
@@ -5291,7 +5291,7 @@ export class Game extends GameFields {
     // Match the recovery to the spell actually cast, including a rune fallback.
     this._resetCooldown(this.attackInterval(spell));
     this._castingSpell = null;
-    this._postAttack(npc, mods.echoes);
+    this._postAttack(npc, mods.echoes, strike);
   }
 
   /** Ignite adds a burn on impact. Each later player hit triggers the active burns. */

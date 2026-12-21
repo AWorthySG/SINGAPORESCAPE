@@ -422,9 +422,10 @@ export function statSheet(game) {
   if (aoe.total) offence.push(row('aoe', 'Area damage %', pct(aoe.total), bonusParts(aoe), 'Cleaves, splashes and ricochets land this much harder.'));
   if (hr.extra) {
     const rule = mode === 'magic' ? 'Each 100% repeats the spell’s damage without spending more runes.'
-      : 'Each 100% adds one main-hand attack. Any remainder gives one chance at another.';
-    offence.push(row('extra', extraLabel, fracPct(hr.extra, false),
-      [...bonusParts(part('extra', 'main')), ...perkLines(perks.get('extra'))], `${extraStrikeText(hr.bonus, mode)}. ${rule}`));
+      : hr.arrows > 1 ? `Each 100% adds another spread of ${hr.arrows} arrows.` : 'Each 100% adds one main-hand attack.';
+    const label = hr.bonus.guaranteed ? extraStrikeText(hr.bonus, mode) : mode === 'magic' ? 'Spell echo chance' : 'Extra strike chance';
+    offence.push(row('extra', label, fracPct(hr.extra, false),
+      [...bonusParts(part('extra', 'main')), ...perkLines(perks.get('extra'))], `${rule} The remaining percentage gives one chance at another.`));
   }
   {
     const p = part('lifesteal', 'main'), pl = perks.get('lifesteal'), buff = game.buffMod('lifesteal') * 100, priest = Priest.spellLifesteal(game);
