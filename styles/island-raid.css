@@ -1,0 +1,281 @@
+/* The boss board measures its actual host so a docked or compact view can
+   use the same controls as the full-screen party battle. */
+.ir-view {
+  --ir-ink: #142532;
+  --ir-sheet: #fff9eb;
+  --ir-tint: #258aa1;
+  --ir-sky: #69cbe3;
+  --ir-edge: #175e6f;
+  container: islandbattle / size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  justify-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--ir-sheet);
+  background: var(--ir-tint);
+  font: 850 16px/1.2 var(--font, "Nunito", sans-serif);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  touch-action: manipulation;
+}
+.ir-view[data-enemy="night_safari_tiger"] { --ir-tint: #233566; --ir-sky: #4c5fab; --ir-edge: #143c42; }
+.ir-view[data-enemy="mangrove_hydra"] { --ir-tint: #267470; --ir-sky: #85c2bc; --ir-edge: #124644; }
+.ir-view * { box-sizing: border-box; }
+.ir-view .ir-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at top left, #fffcbb94, transparent 46%),
+    linear-gradient(var(--ir-sky), var(--ir-tint));
+}
+.ir-view .ir-scene::before, .ir-view .ir-scene::after {
+  content: '';
+  position: absolute;
+  inset: 9% -4% -9%;
+  border-radius: 50% 50% 0 0 / 18% 18% 0 0;
+  box-shadow: inset 0 5px #fff4ce90, inset 0 0 0 14px #c7ffff6b, 0 -4px 0 #17384f77;
+  background:
+    radial-gradient(ellipse, transparent 38%, #10212866 78%, var(--ir-edge) 100%),
+    var(--ir-ground) repeat;
+  background-size: cover, 160px 160px;
+}
+.ir-view .ir-scene::after {
+  inset: 0;
+  box-shadow: none;
+  border-radius: 0;
+  background: linear-gradient(#071e37a8, #13354226 42%, transparent 65%, #1028329c);
+}
+.ir-view .ir-scene img { position: absolute; width: clamp(120px, 24%, 340px); left: -4%; top: -4%; }
+.ir-view .ir-head, .ir-view .ir-tell, .ir-view .ir-actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1.6cqw, 15px);
+  width: min(94%, 770px);
+  padding: 6px 12px;
+  background: linear-gradient(120deg, #24575a, #173742);
+  border: 2px solid var(--ir-ink);
+  box-shadow: inset 0 1px 0 #ffffff54, 0 3px 0 #14253266;
+  border-radius: 20px;
+  z-index: 3;
+}
+.ir-view .ir-head { margin: clamp(4px, 1.55cqh, 16px) auto 0; }
+.ir-view .ir-head img {
+  width: clamp(44px, 7cqh, 74px);
+  border-radius: 28%;
+  border: 2px solid #fdedbb;
+  background: #112c39;
+}
+.ir-view .ir-health { min-width: 0; flex: 1; }
+.ir-view .ir-health > div:first-child { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.ir-view .ir-health b {
+  font-size: clamp(16px, 3.25cqh, 29px);
+  font-weight: 1000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ir-view .ir-health span {
+  font-size: clamp(12px, 2.1cqh, 16px);
+  flex: none;
+  color: #ffe081;
+}
+.ir-view .ir-track, .ir-view .ir-tag > div {
+  background: #14222f;
+  position: relative;
+  text-align: center;
+  border-radius: 20px;
+  overflow: hidden;
+  margin-top: 3px;
+  height: clamp(19px, 3cqh, 26px);
+  border: 1px solid #121b28;
+  display: grid;
+  place-items: center;
+}
+.ir-view .ir-track i, .ir-view .ir-tag i, .ir-view .ir-tell i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #7f251c55 calc(10% - 2px) 10%),
+    linear-gradient(#fe8c75, #d94b4b);
+}
+.ir-view .ir-track strong, .ir-view .ir-tag span {
+  position: relative;
+  color: #fff;
+  font-weight: 1000;
+  font-size: clamp(13px, 2.3cqh, 18px);
+  line-height: 1;
+  text-shadow: -1px 0 #172334, 0 1px #172334, 1px 0 #172334, 0 -1px #172334, 0 2px 1px #172334;
+}
+.ir-view .ir-clock { min-width: 3.8em; display: grid; text-align: center; border-left: 1px solid #fff4; padding-left: 12px; }
+.ir-view .ir-clock small { font-size: 13px; }
+.ir-view .ir-clock b { font-size: clamp(19px, 3.75cqh, 30px); line-height: 1.1; color: #ffdf84; }
+.ir-view .ir-clock .ir-urgent { color: #ff988a; }
+.ir-view .ir-tell {
+  margin-top: clamp(5px, 1.3cqh, 14px);
+  background: var(--ir-sheet);
+  color: var(--ir-ink);
+  width: min(93%, 740px);
+  text-align: center;
+  justify-content: center;
+  min-height: clamp(50px, 8cqh, 78px);
+  padding: 6px 14px 9px;
+  overflow: hidden;
+}
+.ir-view .ir-tell strong { font-size: clamp(15px, 2.5cqh, 23px); font-weight: 1000; }
+.ir-view .ir-tell span { font-size: clamp(14px, 2.3cqh, 19px); font-weight: 800; max-width: 65%; }
+.ir-view .ir-tell[data-tone=danger] { color: #fffbee; background: #942c27; }
+.ir-view .ir-tell[data-tone=break] { background: #ffe19c; }
+.ir-view .ir-tell[data-tone=safe] { background: #aff2df; }
+.ir-view .ir-tell i { background: #ec753c; top: auto; height: 6px; }
+.ir-view .ir-tell[data-tone=danger] i { background: #ffce69; }
+.ir-view .ir-stage { width: min(100%, 1600px); position: relative; align-self: stretch; container-type: size; }
+.ir-view .ir-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ir-view .ir-tag {
+  position: absolute;
+  transform: translateX(-50%);
+  display: grid;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 12px;
+  color: white;
+  border: 2px solid var(--ir-ink);
+  background: #173742f2;
+  text-align: center;
+  box-shadow: 0 2px 0 #17293288;
+}
+.ir-view .ir-tag.ir-self { background: #293446; color: #ffdb72; border-color: #ffdb72; }
+.ir-view .ir-tag strong {
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  transform: translate(-50%, -100%);
+  background: var(--ir-ink);
+  color: white;
+  padding: 1px 8px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.ir-view .ir-tag strong:empty { display: none; }
+.ir-view .ir-tag b { font-size: clamp(13px, 4.3cqh, 18px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ir-view .ir-tag i { background: #3eac87; }
+.ir-view .ir-tag > div { margin-top: 2px; height: clamp(15px, 4.6cqh, 21px); }
+.ir-view .ir-tag span { font-size: clamp(12px, 3.5cqh, 15px); }
+.ir-view .ir-tag[data-status=Guard] { border-color: #92deff; }
+.ir-view .ir-tag[data-status=Guard] strong { color: #92deff; }
+.ir-view .ir-tag[data-status=Marked], .ir-view .ir-tag[data-status=Down] { border-color: #ff795a; }
+.ir-view .ir-tag[data-status=Marked] strong, .ir-view .ir-tag[data-status=Down] strong { background: #9b292d; }
+.ir-view .ir-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(98%, 1180px);
+  padding: clamp(6px, 1.5cqw, 12px);
+  gap: clamp(4px, .8cqw, 10px);
+  margin-bottom: max(4px, env(safe-area-inset-bottom, 0px));
+}
+.ir-view .ir-actions button {
+  color: var(--ir-ink);
+  min-width: 0;
+  min-height: 84px;
+  height: 100%;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 6px;
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  background: #ffe4aa;
+  box-shadow: inset 0 -4px 0 #17233130, 0 2px 0 #0f202e;
+  border-radius: 14px;
+  border: 2px solid #102431;
+  font: inherit;
+  touch-action: manipulation;
+}
+.ir-view .ir-actions [data-move=skill] { background: #e3d8ff; }
+.ir-view .ir-actions [data-move=guard] { background: #bce9ff; }
+.ir-view .ir-actions [data-move=aid] { background: #a7efc6; }
+.ir-view .ir-actions kbd {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--ir-ink);
+  color: #fff;
+  z-index: 2;
+  padding: 2px 5px;
+  line-height: 1;
+  font-size: 14px;
+  border-radius: 0 0 10px;
+}
+.ir-view .ir-actions .ir-label { min-width: 0; }
+.ir-view .ir-actions b { font-size: clamp(15px, 1.7cqw, 19px); line-height: 1.07; font-weight: 1000; display: block; }
+.ir-view .ir-actions small { display: block; margin-top: 4px; font-size: 13px; line-height: 1.14; font-weight: 800; }
+.ir-view .ir-icon { display: grid; place-items: center; flex: none; }
+.ir-view .ir-actions i { position: absolute; inset: 0; transform-origin: bottom; transform: scaleY(0); background: #15253577; }
+.ir-view .ir-actions strong:not(:empty) {
+  position: absolute;
+  background: #112335e6;
+  color: white;
+  padding: 3px 7px;
+  border-radius: 10px;
+  font-size: 17px;
+}
+.ir-view .ir-actions button:disabled { cursor: default; filter: saturate(.5); opacity: .8; }
+.ir-view .ir-actions button.ir-prompt { outline: 3px solid #ffda77; outline-offset: 0; }
+.ir-view .ir-actions button:enabled:hover { filter: brightness(1.09); }
+.ir-view .ir-actions button:enabled:active { translate: 0 2px; }
+.ir-view .ir-announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@container islandbattle (width < 940px) or (height < 585px) {
+  .ir-view .ir-actions small { display: none; }
+  .ir-view .ir-actions button { min-height: 62px; text-align: center; line-height: 1; gap: 2px; }
+  .ir-view .ir-actions b { font-size: 15px; }
+}
+@container islandbattle (width < 700px) {
+  .ir-view .ir-head { padding: 5px 7px; border-radius: 15px; }
+  .ir-view .ir-clock { padding-left: 6px; min-width: 50px; }
+  .ir-view .ir-clock small { font-size: 11px; }
+  .ir-view .ir-head img { width: 39px; }
+  .ir-view .ir-tell { flex-direction: column; gap: 1px; padding: 5px 6px 8px; border-radius: 14px; }
+  .ir-view .ir-tell span { max-width: 100%; font-size: 14px; line-height: 1.15; }
+  .ir-view .ir-actions button { flex-direction: column; padding: 4px; min-height: 86px; }
+  .ir-view .ir-actions b { font-size: clamp(12px, 3.6cqw, 15px); overflow-wrap: anywhere; }
+  .ir-view .ir-actions kbd { font-size: 12px; }
+  .ir-view .ir-tag { padding: 2px; }
+  .ir-view .ir-tag span { font-size: 12px; }
+}
+@container islandbattle (height < 460px) {
+  .ir-view .ir-head, .ir-view .ir-actions, .ir-view .ir-tell { padding: 2px 6px; margin-top: 1px; border-radius: 11px; }
+  .ir-view .ir-head { width: min(100%, 650px); }
+  .ir-view .ir-health { display: flex; gap: 8px; align-items: center; }
+  .ir-view .ir-health > div:first-child { gap: 4px; }
+  .ir-view .ir-head img { width: 29px; }
+  .ir-view .ir-health b { font-size: 15px; }
+  .ir-view .ir-track { margin-top: 0; flex: 1; }
+  .ir-view .ir-clock { display: block; font-size: 12px; min-width: 45px; }
+  .ir-view .ir-clock small { display: none; }
+  .ir-view .ir-tell { min-height: 36px; flex-direction: row; padding-bottom: 5px; gap: 6px; }
+  .ir-view .ir-tell strong, .ir-view .ir-tell span { font-size: 13px; }
+  .ir-view .ir-actions { padding: 3px 5px; }
+  .ir-view .ir-actions button { flex-direction: row; min-height: 48px; padding: 4px; }
+  .ir-view .ir-icon { width: 35px; height: 35px; }
+  .ir-view .ir-icon :is(img, svg) { width: 35px; height: 35px; }
+  .ir-view .ir-tag { padding: 2px; }
+  .ir-view .ir-tag b { font-size: 13px; }
+  .ir-view .ir-tag > div { height: 14px; margin: 0; }
+  .ir-view .ir-tag span { font-size: 12px; }
+}
+@container islandbattle (width < 370px) {
+  .ir-view .ir-head img { display: none; }
+  .ir-view .ir-health b { font-size: 14px; }
+  .ir-view .ir-tag span { font-size: 11px; }
+}
+@media (pointer: coarse) {
+  .ir-view .ir-actions kbd { display: none; }
+}

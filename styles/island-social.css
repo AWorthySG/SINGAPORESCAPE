@@ -1,0 +1,74 @@
+#game-root #island-panel {
+  width: min(416px, 100% - 2 * var(--is-edge));
+}
+#island-panel .is-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 8px;
+  background: #e4e9da;
+  border-bottom: 1px solid #a2af9a;
+  flex-shrink: 0;
+}
+#island-panel .is-tabs button {
+  position: relative;
+  min-height: 40px;
+  padding: 3px;
+  font-size: clamp(14px, 2.3vw, 17px);
+}
+#island-panel .is-tabs button[aria-pressed="true"] { background: #205657; color: #fff7df; }
+#game-root :is(#island-toggle, .is-tabs button).is-attention::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: -4px;
+  background: #ff8757;
+  border: 2px solid #202f39;
+  border-radius: 50%;
+  width: 11px;
+  height: 11px;
+  box-shadow: 0 0 0 2px #ffe397;
+}
+#island-panel .is-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+#island-panel .is-other > * { flex: none; min-width: 0; }
+#island-battle {
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  margin: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  background: #102631;
+  color: #fff9e6;
+  font: 800 16px/1.2 var(--font, sans-serif);
+  overflow: hidden;
+}
+#island-battle[open] { display: grid; grid-template-rows: auto minmax(0,1fr); }
+#island-battle .is-board { min-width: 0; min-height: 0; }
+#island-battle .is-battle-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 12px;
+  background: #142f39;
+  border-bottom: 2px solid #c89a50;
+}
+#island-battle .is-battle-bar b { white-space: nowrap; }
+#island-battle .is-battle-bar span { text-align: center; flex: 1; color: #ffe29e; }
+#island-battle .is-battle-bar button {
+  cursor: pointer;
+  border: 2px solid #b8dad4;
+  border-radius: 10px;
+  padding: 5px 12px;
+  font: inherit;
+  background: #275355;
+  color: inherit;
+}
+@media (max-width: 640px), (max-height: 500px) {
+  #island-battle .is-battle-bar { padding: 3px 8px; font-size: 14px; }
+  #island-battle .is-battle-bar b { display: none; }
+  #island-panel .is-tabs { padding: 5px; gap: 3px; }
+}

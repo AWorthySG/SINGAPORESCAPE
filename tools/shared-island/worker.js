@@ -1,7 +1,8 @@
 // A separate Durable Object per island. Live poses exist only on accepted
 // WebSockets and their hibernation attachments. No movement history or saves.
 import { DurableObject } from 'cloudflare:workers';
-import { ISLAND_PROTOCOL, ISLAND_CAP, EMOTE_MS, REACTIONS, nearby, readPose, validChannel } from '../../src/arena/islandProtocol.js';
+import { ISLAND_PROTOCOL, HALL_PROTOCOL, ISLAND_CAP, EMOTE_MS, REACTIONS, nearby, readPose, validChannel } from '../../src/arena/islandProtocol.js';
+export { IslandHall } from './hall.js';
 
 const SITE = 'https://adventure.a-worthy.com';
 const ORIGINS = new Set([SITE, 'https://singaporescape-hlj6.vercel.app', 'https://aworthysg.github.io',
@@ -20,7 +21,7 @@ export default {
       return new Response('Open Shared island in the game.', { status: 403 });
     }
     const [version, ticket] = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(s => s.trim());
-    if (version !== ISLAND_PROTOCOL || !/^[a-f0-9]{64}$/.test(ticket)) return new Response(null, { status: 401 });
+    if (![ISLAND_PROTOCOL, HALL_PROTOCOL].includes(version) || !/^[a-f0-9]{64}$/.test(ticket)) return new Response(null, { status: 401 });
     const response = await fetch(SITE + '/api/arena', { method: 'POST', redirect: 'error',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'islandRedeem', ticket }) });
     if (!response.ok) return new Response(null, { status: 401 });
@@ -28,7 +29,12 @@ export default {
     if (!validChannel(pass.channel) || !pass.id || !(pass.expires > Date.now())) return new Response(null, { status: 401 });
     // Only a redeemed pass can pick the room and identity. Build fresh
     // headers so callers cannot inject a second identity or a credential.
-    const island = env.ISLANDS.getByName('v1-' + pass.channel, { locationHint: 'apac' });
+    const social = version === HALL_PROTOCOL;
+    if (social && !/^[a-f0-9]{64}$/.test(pass.account)) return new Response(null, { status: 401 });
+    // v1 clients retain their existing presence-only rooms. The new server
+    // can atomically update both sides of a trade, independent of channel.
+    const island = social ? env.HALL.getByName('singapore', { locationHint: 'apac' }) :
+      env.ISLANDS.getByName('v1-' + pass.channel, { locationHint: 'apac' });
     return island.fetch('https://island.internal/join', { headers: { Upgrade: 'websocket', 'X-Player': JSON.stringify(pass) } });
   },
 };

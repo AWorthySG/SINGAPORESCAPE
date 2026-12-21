@@ -5,11 +5,19 @@ import { MAX_FRAME_DELTA_MS, realNow } from '../core/loop-controller.js';
 const WAKE_MS = 1000;
 const SLICE_MS = 6;
 const MIN_SLICE_MS = 2;
+const FAST_SLICE_MS = 14;
 
 // Recent foreground cadence is a better budget than a device label. Leave
 // more of a fast display's frame free, and back off sharply after a hitch.
-function nextBudget(previous, gap) {
+function nextBudget(previous, gap, fast) {
   if (!(gap > 0)) return previous;
+  // During a deliberate speed-up the world is already hidden behind a
+  // static dialog. Use most of the frame, still leaving room for a paint
+  // and input. Low-power displays can run at a steady 30 Hz.
+  if (fast) {
+    if (gap > 40) return Math.max(4, previous * 0.6);
+    return Math.max(4, Math.min(FAST_SLICE_MS, gap * 0.84, previous + 2));
+  }
   if (gap > 22) return Math.max(MIN_SLICE_MS, previous * 0.6);
   return Math.max(MIN_SLICE_MS, Math.min(SLICE_MS, gap * 0.4, previous + 0.5));
 }
@@ -34,6 +42,7 @@ export class BackgroundProgress {
     clearTimer = (id) => globalThis.clearTimeout(id) }) {
     Object.assign(this, { game, loop, canPlay, checkpoint, onStart, onFinish, onPending, onPulse, now, budgetNow, setTimer, clearTimer });
     this.running = false;
+    this.fast = false;
     this.inputPending = inputPending;
     this.requestIdle = requestIdle;
     this.cancelIdle = cancelIdle;
@@ -41,7 +50,10 @@ export class BackgroundProgress {
     this._frameWake = stamp => {
       this.frame = null;
       this._cancelIdle();
-      this.frameBudget = nextBudget(this.frameBudget, stamp - this.frameAt);
+      // Waiting for a long replay to finish should never count as going
+      // idle and move the remaining job back onto throttled timers.
+      this.loop.noteActivity?.();
+      this.frameBudget = nextBudget(this.frameBudget, stamp - this.frameAt, this.fast);
       this.frameAt = stamp;
       this._pump(false, this.frameBudget);
     };
@@ -88,12 +100,22 @@ export class BackgroundProgress {
     this._pump(true);
   }
 
+  // Change CPU time per slice only. Every world update still uses the
+  // same bounded timestep and earns XP through the usual game rules.
+  setFast(enabled) {
+    if (!this.running || this.last != null || !this.loop.active) return false;
+    this.fast = !!enabled;
+    if (!this.fast) this.frameBudget = Math.min(this.frameBudget, SLICE_MS);
+    return this.fast;
+  }
+
   _cancelIdle() {
     if (this.idle != null) this.cancelIdle(this.idle);
     this.idle = null;
   }
 
   _cancelWake() {
+    this.fast = false;
     this._cancelIdle();
     this.clearTimer(this.timer);
     this.job?.abort();

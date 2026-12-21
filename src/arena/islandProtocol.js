@@ -1,6 +1,7 @@
 // The public island and the invite-only channels share one wire format.
 // Short codes are for meeting up, never for logging in or changing saves.
 export const ISLAND_PROTOCOL = 'awa-island-v1';
+export const HALL_PROTOCOL = 'awa-island-v2';
 export const ISLAND_RANGE = 32;
 export const ISLAND_CAP = 48;
 export const EMOTE_MS = 2000;

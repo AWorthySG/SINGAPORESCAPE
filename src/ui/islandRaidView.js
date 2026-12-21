@@ -1,0 +1,446 @@
+// A raid paints the party's latest server frame. The only clocks we advance
+// here are poses, visual effects and countdowns. No hit rolls or auto attacks.
+import { RAID_BOSSES, RAID_HINTS, RAID_COOLDOWNS, raidKit } from '../arena/islandRaid.js';
+import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
+import { classAttackArt } from '../data/classAttackArt.js';
+import { NPCS } from '../data/npcs.js';
+import { abilityIconHTML } from '../render/icons.js';
+import { drawCreature, bossPortraitSrc } from '../render/sprites.js';
+import { drawClassAttack } from '../render/classAttackFx.js';
+import { arenaFlightProgress, arenaShot, arenaVolley, captureArenaHands } from '../render/skills/arenaFx.js';
+import { drawFlight } from '../render/skills/flight.js';
+import { duelSkill } from './duelSkills.js';
+import { drawClassHero, swingActor } from './title.js';
+import { motionReduced } from './uifx.js';
+
+const moves = ['attack', 'skill', 'guard', 'aid'];
+const keys = 'QWER';
+const ink = '#152535', mint = '#72f2b4', danger = '#ff7669', gold = '#ffdb72';
+const scene = {
+  merlion: ['sentosa-beach', 'sand'],
+  night_safari_tiger: ['bukit-timah', 'darkgrass'],
+  mangrove_hydra: ['macritchie-reservoir', 'wood'],
+};
+const impact = {
+  merlion: { motif: 'ripple', color: '#299cf6', bright: '#cdffff' },
+  night_safari_tiger: { motif: 'claws', color: '#ff8139', bright: '#fffaba' },
+  mangrove_hydra: { motif: 'hex', color: '#8d4fbd', bright: '#d1ff7c' },
+};
+const ratio = (n, max) => Math.max(0, Math.min(1, n / (max || 1)));
+const set = (el, value) => { if (el.textContent !== value) el.textContent = value; };
+const seconds = ms => (Math.ceil(Math.max(0, ms) / 100) / 10).toFixed(1) + 's';
+function clock(ms) {
+  const s = Math.ceil(Math.max(0, ms) / 1000);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+// A marker stays underneath each hero's home position during a lunge.
+// A short landscape phone has room for one rank, a laptop for two.
+function formation(width, height, count) {
+  const wide = width > height * 1.28;
+  const single = height < 225 || count < 3;
+  const cols = wide && !single ? 2 : count;
+  const span = wide ? width * .59 : Math.min(width, height * 1.4);
+  const cell = span / cols;
+  const boss = Math.min(width * (wide ? .28 : .49), height * (wide ? .64 : .35), 310);
+  const size = Math.max(18, Math.min(cell * .59, height * (wide && single ? .43 : .24), 110));
+  return {
+    x: width * (wide ? .78 : .5), y: height * (wide ? .54 : .262), boss, size,
+    point(i) {
+      if (!wide) return [(width - span) / 2 + (i + .5) * cell, height * .77 + Math.sin((i + .5) / count * Math.PI) * height * .055];
+      if (single) return [(i + .5) * cell, height * .59];
+      return [cell * (i === 2 && count === 3 ? 1 : .54 + i % 2) + (i < 2 ? size * .18 : 0),
+        i < 2 ? height * .36 : Math.min(height * .8, height - 58)];
+    },
+    tag: Math.min(160, cell * .95),
+  };
+}
+
+function ring(ctx, x, y, radius, color, arc = 1) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, radius, radius * .28, 0, -Math.PI / 2, Math.PI * (arc * 2 - .5));
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = ink;
+  ctx.stroke();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+}
+
+function play(actor, p, now) {
+  actor.last = p.lastAt;
+  const { weapon, style } = CLASS_BY_ID[p.cls];
+  const attack = p.lastAction === 'attack' || p.lastAction === 'skill';
+  const key = { skill: 'T', guard: 'G' }[p.lastAction];
+  const skill = key ? duelSkill(p.cls, key) : p.lastAction === 'aid' ? { id: 'second_wind' } : {};
+  const close = attack && (style === 'dance' || style === 'melee');
+  const volley = attack && !close ? arenaVolley(p.cls, weapon, skill.id) : null;
+  const effect = { ...classAttackArt(p.cls, skill, attack ? 'hit' : 'support', weapon),
+    key, stage: attack ? 'hit' : 'support', weaponType: weapon, size: key === 'T' ? 1.15 : .74 };
+  actor.action = { now, volley, attack, close, weapon, skill, effect };
+  swingActor(actor, now, {
+    id: key === 'G' ? 'arena_guard' : skill.id, strike: attack, duration: key === 'T' ? 620 : 475,
+    capture(frame, time) {
+      frame.look = { faceX: actor.fx, elevation: actor.elevation };
+      if (volley) return captureArenaHands(volley, frame, time);
+    },
+  });
+}
+
+// Reuse the world's hand markers, ammunition, magic and job-specific tools.
+// Canvas coordinates here are rig units relative to this particular fighter.
+function cast(ctx, a, p, tx, ty, time) {
+  const { volley, attack, effect, weapon, skill } = a;
+  let impact = a.now + 205;
+  if (volley) {
+    impact = Infinity;
+    const m = ctx.getTransform();
+    for (const release of volley.releases) {
+      if (!release) continue;
+      if (!release.shot) {
+        const hand = volley.rodTip?.x == null ? release.hand : volley.rodTip;
+        const x = hand.x == null ? 14 * Math.sign(tx) : (hand.x - m.e) / m.a;
+        const y = hand.y == null ? -17 : (hand.y - m.f) / m.d;
+        const thrown = volley.kind === 'shuriken' ? starterWeapon(p.cls) : null;
+        release.shot = arenaShot(weapon, volley.kind, x, y, tx, ty, tx - x, ty - y, skill.id, thrown, release);
+        release.shot.color ??= effect.color;
+        release.shot.fromCaster = volley.kind === 'bullet';
+      }
+      const shot = release.shot;
+      const age = time - release.at;
+      if (age < shot.maxLife) drawFlight(ctx, shot, arenaFlightProgress(shot, age), { rodTip: volley.rodTip });
+      impact = Math.min(impact, release.at + (shot.hitAt ?? shot.maxLife));
+    }
+  }
+  const u = (time - impact) / 320;
+  if (u >= 0 && u < 1) {
+    effect.angle = Math.atan2(ty + 18, tx);
+    drawClassAttack(ctx, effect, attack ? tx : 0, attack ? ty : -25, u, true);
+  }
+}
+
+function playerSlot(stage, p, mine, i) {
+  const el = document.createElement('div');
+  el.className = 'ir-tag' + (mine ? ' ir-self' : '');
+  el.innerHTML = '<strong></strong><b></b><div><i></i><span></span></div>';
+  el.querySelector('b').textContent = mine ? 'You' : p.name;
+  el.title = p.name + ' · ' + CLASS_BY_ID[p.cls].name;
+  stage.append(el);
+  return { el, state: el.querySelector('strong'), fill: el.querySelector('i'), hp: el.querySelector('span'),
+    actor: { classId: p.cls, phase: i * 521 }, health: p.hp, changed: 0, delta: 0 };
+}
+
+function fighter(ctx, frame, slot, p, index) {
+  const { layout: l, raid, time, mine, calm, now } = frame;
+  const { actor, el } = slot;
+  let [x, y] = l.point(index);
+  const mounted = p.cls === 'bus_captain' || p.cls === 'delivery_rider';
+  const scale = l.size / (mounted ? 80 : 54);
+  const target = raid.warning?.targets.includes(p.id);
+  const guard = p.guardUntil > now;
+  const label = p.hp <= 0 ? 'Down' : guard ? 'Guard' : target ? 'Marked' : '';
+  if (slot.label !== label) {
+    slot.label = label;
+    set(slot.state, label);
+    el.dataset.status = label;
+  }
+  if (slot.layout !== l) {
+    slot.layout = l;
+    el.style.width = l.tag + 'px';
+    el.style.left = x + 'px';
+    el.style.top = (y + l.size * .09) + 'px';
+  }
+  if (slot.health !== p.hp) {
+    slot.delta = p.hp - slot.health;
+    slot.changed = time;
+    slot.health = p.hp;
+  }
+  const tone = guard ? '#8ee5ff' : target ? danger : p.id === mine ? gold : mint;
+  ring(ctx, x, y, l.size * .46, tone);
+  // A targeted ring contracts onto each marked player, even when the
+  // attack has multiple targets in different ranks.
+  if (target && !calm) {
+    const w = raid.warning;
+    const t = ratio(w.hitsAt - now, w.hitsAt - w.startedAt);
+    ring(ctx, x, y, l.size * (.46 + .27 * t), guard ? '#b4ffff' : '#ffd88a');
+    slot.incoming = { at: w.hitsAt, blocked: p.guardUntil >= w.hitsAt };
+  } else if (slot.incoming && raid.now < slot.incoming.at) {
+    slot.incoming = null; // a broken cast cannot land
+  }
+  if (p.lastAt && p.lastAt !== actor.last && now - p.lastAt < 850) play(actor, p, time);
+  const a = actor.action, age = a ? time - a.now : Infinity;
+  actor.fx = x < l.x ? 1 : -1;
+  if (!calm && p.hp > 0 && a?.close && age < 555) {
+    const approach = ratio(age, 180) * ratio(555 - age, 265);
+    x += (l.x - x - actor.fx * (l.boss * .32 + l.size * .34)) * approach;
+    y += (l.y + l.boss * .24 - y) * approach;
+  }
+  const tx = (l.x - x) / scale, ty = (l.y - y) / scale;
+  actor.elevation = (ty + 17) / (Math.hypot(tx, ty + 17) || 1);
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(scale, scale);
+  if (p.hp <= 0) ctx.globalAlpha = .4;
+  drawClassHero(ctx, actor, 0, 0, time, calm || p.hp <= 0);
+  if (!calm && p.hp > 0 && age < 1100) cast(ctx, a, p, tx, ty, time);
+  if (guard && p.hp > 0) {
+    ctx.beginPath();
+    ctx.arc(0, -18, mounted ? 42 : 30, 0, Math.PI * 2);
+    ctx.fillStyle = '#60dfff35'; ctx.fill();
+    ctx.lineWidth = 1.7; ctx.strokeStyle = '#cfffff'; ctx.stroke();
+  }
+  ctx.restore();
+  if (slot.incoming && !calm && raid.now >= slot.incoming.at) {
+    const u = (now - slot.incoming.at) / 345;
+    if (u < 1) {
+      const mark = slot.incoming.blocked ? { motif: 'guard', color: '#6dc6ee', bright: '#eaffff' } : impact[raid.bossId];
+      ctx.save();
+      ctx.translate(x, y - l.size * .4);
+      ctx.scale(l.size / 49, l.size / 49);
+      drawClassAttack(ctx, { ...mark, stage: 'hit', angle: Math.atan2(y - l.y, x - l.x) }, 0, 0, u, true);
+      ctx.restore();
+    } else slot.incoming = null;
+  }
+  const elapsed = time - slot.changed;
+  if (slot.delta && elapsed < 880) {
+    const lift = calm ? 0 : elapsed / 44;
+    value(ctx, slot.delta, x, y - l.size * .87 - lift, l.size);
+  }
+}
+
+function value(ctx, n, x, y, size) {
+  const label = n > 0 ? '+' + n : String(n);
+  ctx.font = '1000 ' + Math.round(Math.min(31, Math.max(15, size * .29))) + 'px Nunito, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = ink; ctx.lineWidth = 4;
+  ctx.strokeText(label, x, Math.max(17, y));
+  ctx.fillStyle = n > 0 ? mint : '#ffdf7f';
+  ctx.fillText(label, x, Math.max(17, y));
+}
+
+function paint(ctx, frame, slots, boss) {
+  const { layout: l, raid, now, time, calm } = frame;
+  const def = NPCS[raid.bossId], warning = raid.warning;
+  if (boss.health !== raid.hp) {
+    boss.delta = raid.hp - boss.health;
+    boss.changed = time;
+    boss.health = raid.hp;
+  }
+  if (warning) boss.hitAt = warning.hitsAt;
+  else if (boss.hitAt > now + 100) boss.hitAt = 0; // interrupted
+  const attack = (now - boss.hitAt + 270) / 560;
+  const y = l.y + l.boss * .42;
+  const tone = warning ? danger : raid.phase === 2 ? '#ffbe77' : '#fff1c5';
+  ring(ctx, l.x, y, l.boss * .56, tone);
+  if (warning) ring(ctx, l.x, y, l.boss * .63, gold, ratio(warning.hitsAt - now, warning.hitsAt - warning.startedAt));
+  drawCreature(ctx, raid.bossId, l.x, l.y, {
+    boss: true, sprite: def.sprite, family: def.family, color: def.color, scale: l.boss / 36,
+    fx: -1, time, calm, windup: !!warning, windAge: now - warning?.startedAt,
+    attackK: attack >= 0 && attack <= 1 ? attack : -1,
+  });
+  raid.players.forEach((p, i) => fighter(ctx, frame, slots.get(p.id), p, i));
+  if (boss.delta && time - boss.changed < 650) value(ctx, boss.delta, l.x, l.y - l.boss * .39, l.boss);
+}
+
+function actionButton(el, id, cls) {
+  const kit = raidKit(cls);
+  const name = { attack: 'Attack', skill: kit.name, guard: 'Guard', aid: 'Aid' }[id];
+  const detail = id === 'skill' ? kit.description : RAID_HINTS[id];
+  const art = { attack: 'power_strike', skill: duelSkill(cls, 'T')?.id || 'heroic_strike', guard: 'brace', aid: 'second_wind' }[id];
+  const key = keys[moves.indexOf(id)];
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.move = id;
+  button.title = name + ' (' + key + ') · ' + detail;
+  button.setAttribute('aria-keyshortcuts', key + ' ' + (moves.indexOf(id) + 1));
+  button.setAttribute('aria-label', button.title);
+  button.innerHTML = '<kbd>' + key + '</kbd><span class="ir-icon">' + abilityIconHTML(art, 48) +
+    '</span><span class="ir-label"><b></b><small></small></span><i></i><strong></strong>';
+  set(button.querySelector('b'), name);
+  set(button.querySelector('small'), detail);
+  el.appendChild(button);
+  return { button, timer: button.querySelector('strong'), fill: button.querySelector('i'), sentAt: -Infinity };
+}
+
+// Prefer a precise warning about the local player to asking everyone to guard.
+// Even if a move is breakable, warn a targeted player when the window closes.
+export function raidPrompt(raid, me, now) {
+  if (raid.status !== 'active') return [raid.status === 'won' ? 'Victory' : 'Battle over', raid.event.text];
+  if (now < raid.startsAt) return ['Starting in ' + Math.ceil((raid.startsAt - now) / 1000), RAID_BOSSES[raid.bossId].tactic];
+  if (!me.hp) return ['Knocked down', 'A teammate can revive you with Aid.', 'danger'];
+  const w = raid.warning;
+  if (w) {
+    const left = w.hitsAt - now;
+    const mine = w.targets.includes(me.id);
+    const covered = mine && me.guardUntil >= w.hitsAt;
+    const first = w.name + ' · ' + seconds(left);
+    if (w.breakLeft > 0 && (!mine || covered || left > 1200)) {
+      return [first, w.breakLeft + ' more damage to interrupt' + (w.key === 'regrowth' ? ' the heal' : '') + '.', 'break'];
+    }
+    if (covered) return [first, 'Guarded · Keep attacking.', 'safe'];
+    if (!mine) return [first, 'Ally targeted · Keep attacking.'];
+    if (me.cd.guard > w.hitsAt) return [first, 'You’re marked · ' + w.damage + ' incoming. Guard is cooling down.', 'danger'];
+    return [first, 'You’re marked · ' + w.damage + ' damage. ' + (left <= 1600 ? 'Guard now!' : 'Wait to guard.'), 'danger'];
+  }
+  if (raid.players.some(p => !p.hp)) return ['Ally down', 'Use Aid to revive them.', 'danger'];
+  if (raid.markUntil > now) return ['Boss exposed · ' + seconds(raid.markUntil - now), 'All hits deal 20% more damage.', 'safe'];
+  const event = now - raid.event.at < 2200 && raid.event.at >= raid.startsAt;
+  return [event ? raid.event.text : 'Keep attacking', raidKit(me.cls).description];
+}
+
+export function createRaidView(parent, send) {
+  const root = document.createElement('section');
+  root.className = 'ir-view';
+  root.setAttribute('aria-label', 'Party boss battle');
+  root.innerHTML = `
+    <div class="ir-scene" aria-hidden="true"><img alt="" draggable="false"></div>
+    <div class="ir-head">
+      <img alt="" draggable="false">
+      <div class="ir-health">
+        <div><b></b><span></span></div>
+        <div class="ir-track"><i></i><strong></strong></div>
+      </div>
+      <div class="ir-clock"><small>Time left</small><b></b></div>
+    </div>
+    <div class="ir-tell"><strong></strong><span></span><i></i></div>
+    <div class="ir-stage"><canvas aria-hidden="true"></canvas></div>
+    <div class="ir-actions" role="group" aria-label="Combat actions"></div>
+    <div class="ir-announce" role="status"></div>`;
+  parent.appendChild(root);
+  const find = selector => root.querySelector(selector);
+  const stage = find('.ir-stage'), canvas = find('canvas'), ctx = canvas.getContext('2d');
+  const tray = find('.ir-actions'), count = find('.ir-clock b');
+  const tell = find('.ir-tell'), alert = tell.querySelector('strong'), detail = tell.querySelector('span');
+  const bar = tell.querySelector('i'), notice = find('.ir-announce');
+  const slots = new Map(), controls = new Map();
+  let raid, mine, me, boss, layout, received, stamp, ticker, dead = false;
+  let previous = -Infinity, uiAt = -Infinity, calm = motionReduced();
+  const serverTime = () => stamp + performance.now() - received;
+
+  function perform(id) {
+    const c = controls.get(id);
+    if (dead || !me || c.button.disabled || performance.now() - c.sentAt < 180) return;
+    c.sentAt = performance.now();
+    send(id);
+  }
+  function hotkey(e) {
+    if (!me || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !root.getClientRects().length ||
+        e.target.closest?.('input,select,textarea,[contenteditable]')) return;
+    const key = e.key.toUpperCase();
+    const action = moves[keys.indexOf(key)] || moves['1234'.indexOf(key)];
+    if (!action) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) perform(action);
+  }
+  document.addEventListener('keydown', hotkey, true);
+
+  function init() {
+    const def = RAID_BOSSES[raid.bossId];
+    const [place, ground] = scene[raid.bossId];
+    root.dataset.enemy = def.id;
+    root.style.setProperty('--ir-ground', 'url("assets/world/ground-' + ground + '.webp")');
+    find('.ir-scene img').src = 'assets/places/street-district-' + place + '.webp';
+    find('.ir-head img').src = bossPortraitSrc(def.asset);
+    set(find('.ir-health b'), def.name);
+    boss = { health: raid.hp, hitAt: 0 };
+    for (const slot of slots.values()) slot.el.remove();
+    slots.clear();
+    raid.players.forEach((p, i) => slots.set(p.id, playerSlot(stage, p, mine === p.id, i)));
+    layout = null;
+    tray.replaceChildren();
+    controls.clear();
+    for (const id of moves) {
+      const c = actionButton(tray, id, me.cls);
+      c.button.onclick = () => perform(id);
+      controls.set(id, c);
+    }
+  }
+
+  function refresh(now, stale) {
+    const [main, hint, tone] = stale ? ['Waiting for the server…', 'Battle controls resume when the connection returns.'] : raidPrompt(raid, me, now);
+    set(alert, main); set(detail, hint);
+    if (tell.dataset.tone !== (tone || '')) tell.dataset.tone = tone || '';
+    const w = raid.warning;
+    const progress = w ? ratio(w.hitsAt - now, w.hitsAt - w.startedAt) : 0;
+    bar.style.transform = 'scaleX(' + progress + ')';
+    const remain = raid.endsAt - Math.max(raid.startsAt, now);
+    set(count, clock(remain));
+    count.classList.toggle('ir-urgent', remain <= 15000);
+    const down = raid.players.some(p => p.hp <= 0);
+    const full = raid.players.every(p => p.hp === p.maxHp);
+    const locked = !me.hp || now < raid.startsAt || remain <= 0 || raid.status !== 'active' || stale;
+    for (const [id, c] of controls) {
+      const cd = Math.max(0, me.cd[id] - now);
+      const disabled = locked || cd > 0 || (id === 'aid' && full);
+      if (disabled !== c.button.disabled) c.button.disabled = disabled;
+      set(c.timer, cd > 0 ? seconds(cd) : '');
+      if (cd || c.hadCd) c.fill.style.transform = 'scaleY(' + ratio(cd, RAID_COOLDOWNS[id]) + ')';
+      c.hadCd = cd > 0;
+      c.button.classList.toggle('ir-prompt', !disabled && ((id === 'aid' && down) ||
+        (id === 'guard' && w && w.targets.includes(mine) && me.guardUntil < w.hitsAt && w.hitsAt - now <= 1600) ||
+        (id === 'skill' && tone === 'break')));
+    }
+  }
+
+  function tick() {
+    if (dead) return;
+    ticker = requestAnimationFrame(tick);
+    const time = performance.now();
+    if (!raid || !me || time - previous < (calm ? 90 : 28)) return;
+    const now = serverTime();
+    previous = time;
+    if (time - uiAt > 80) {
+      uiAt = time;
+      refresh(now, time - received > 4500 && raid.status === 'active');
+    }
+    if (!layout || !ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    paint(ctx, { raid, time, now, mine, layout, calm }, slots, boss);
+  }
+  function size() {
+    if (!raid) return;
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) { layout = null; return; }
+    const pixel = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2200000 / (w * h)));
+    canvas.width = Math.round(w * pixel); canvas.height = Math.round(h * pixel);
+    ctx?.setTransform(pixel, 0, 0, pixel, 0, 0);
+    layout = formation(w, h, raid.players.length);
+    calm = motionReduced();
+  }
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(size) : null;
+  observer?.observe(stage);
+  if (!observer) window.addEventListener('resize', size);
+  ticker = requestAnimationFrame(tick);
+  return {
+    update(next, id, serverNow) {
+      if (dead || !next || !next.players.some(p => p.id === id)) return;
+      if (raid && raid.startsAt === next.startsAt && next.now < raid.now) return;
+      const reset = !raid || raid.startsAt !== next.startsAt || mine !== id || raid.bossId !== next.bossId ||
+        slots.size !== next.players.length || next.players.some(p => !slots.has(p.id));
+      const changed = reset || raid.warning?.hitsAt !== next.warning?.hitsAt || raid.status !== next.status;
+      raid = next; mine = id; me = raid.players.find(p => p.id === id);
+      received = performance.now();
+      stamp = Number.isFinite(serverNow) ? serverNow : raid.now;
+      if (reset) { init(); size(); }
+      set(find('.ir-health span'), 'Phase ' + raid.phase);
+      find('.ir-track i').style.transform = 'scaleX(' + ratio(raid.hp, raid.maxHp) + ')';
+      set(find('.ir-track strong'), raid.hp + ' / ' + raid.maxHp);
+      for (const p of raid.players) {
+        const slot = slots.get(p.id);
+        slot.fill.style.transform = 'scaleX(' + ratio(p.hp, p.maxHp) + ')';
+        set(slot.hp, p.hp + ' / ' + p.maxHp);
+      }
+      if (changed) set(notice, raid.warning ? raid.warning.name + '. ' + raid.warning.hint : raid.event.text);
+      refresh(stamp, false);
+    },
+    destroy() {
+      dead = true;
+      cancelAnimationFrame(ticker);
+      observer?.disconnect();
+      if (!observer) window.removeEventListener('resize', size);
+      document.removeEventListener('keydown', hotkey, true);
+      root.remove();
+    },
+  };
+}

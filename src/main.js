@@ -826,7 +826,7 @@ function resumePresentation(replayMs = 0, replayWorkMs = 0) {
   refreshViewport(awayMs);
   loop.requestInputFrame();
 }
-const catchup = createBackgroundCatchup(() => background.finish());
+const catchup = createBackgroundCatchup(() => background.finish(), fast => background.setFast(fast));
 const background = new BackgroundProgress(game, {
   loop,
   canPlay: () => !title.active && sessionCurrent() && !cloudSync.choice && !savesAreSuppressed() && !!endBackgroundSaves?.isCurrent(),
@@ -978,7 +978,8 @@ splash && splash.addEventListener('click', (e) => { if (e.target === splash) hid
 
 game.sharedIsland = new SharedIsland(game, cloudSync, () => !title.active && !leavingSession &&
   cloudSync.canPlay && !cloudSync.choice && !cloudSync._handingOff && !document.body.inert && !gameRoot.inert &&
-  !background.running && !game.backgroundProgress && !game.pvpScene && !game.arenaDuel && !game.story?.scene &&
+  !background.running && !game.backgroundProgress && (!game.pvpScene || game.pvpScene.format === 'island-raid') &&
+  !game.arenaDuel && !game.story?.scene &&
   game.player.alive && !!game.jobClass && !game.pendingClassChoice && !game.pendingStyleChoice &&
   !game.world.zoneAt(game.player.x, game.player.y)?.instance);
 installIslandPanel(ui, game.sharedIsland);

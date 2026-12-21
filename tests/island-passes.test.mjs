@@ -57,6 +57,18 @@ test('an island pass binds a nickname and class to an anonymous identity scoped 
   assert.notEqual(await next({}, 'mei'), pass.id);
 });
 
+test('the private co-op key stays with the account across islands and never appears in the client ticket', async () => {
+  const { issue, redeem } = await server();
+  const a = await issue({ coop: true, account: 'fake' });
+  assert.deepEqual(a, { status: 200, ticket: a.ticket });
+  const first = await redeem(a.ticket);
+  const next = await redeem((await issue({ coop: true, channel: 'ABC98765' })).ticket);
+  assert.match(first.account, /^[a-f0-9]{64}$/);
+  assert.equal(first.account, next.account);
+  assert.notEqual(first.id, next.id);
+  assert.notEqual(first.account, (await redeem((await issue({ coop: true }, 'mei')).ticket)).account);
+});
+
 test('a pass is single-use, expires after 35 seconds and cannot outlive sign-in', async () => {
   const { issue, redeem, advance, now } = await server();
   const expiry = now() + TOKEN_DAYS * 86400_000;
