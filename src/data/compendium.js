@@ -85,7 +85,8 @@ import { BOSS_PET_RATE, BOSS_PET_FLOOR, SKILL_PET_RATE } from '../game/pets.js';
 import { MASTERY_TIERS, CONTRACT_COUNT } from '../game/culling.js';
 import { CHAMPION_CHANCE } from '../game/npc.js';
 import {
-  CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, AVG_CRIT_MULT, expectedCritMultiplier, WEAKNESS_BONUS, ARMOUR_TIERS, ARMOUR_CAP, OFFHAND_SHARE,
+  CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, AVG_CRIT_MULT, critChanceFactor, critMultiplier, expectedCritMultiplier,
+  WEAKNESS_BONUS, ARMOUR_TIERS, ARMOUR_CAP, OFFHAND_SHARE,
 } from '../game/combat.js';
 import {
   CIRCLE_TICKS, ADDS_TICKS, HEAL_EVERY,
@@ -654,11 +655,11 @@ export const CHAPTERS = [
       },
       {
         id: 'crits', title: 'Critical hits',
-        summary: 'Every hit crits at 100% chance. Extra chance increases crit damage.',
+        summary: 'Every hit crits at 100% chance. Above 100%, crit chance multiplies crit damage.',
         body: [
           `Your fighting level gives about 15% crit chance at level 99. Gear, perks and buffs add to it. Normal crits start at **×${CRIT_MULT}** damage. **${pct(MEGA_CRIT_CHANCE)}** of crits are **mega crits** starting at **×${MEGA_CRIT_MULT}**.`,
-          'Each percentage point of **crit chance above 100%** adds **1% crit damage**. Each hand converts its own excess chance. Add this bonus to crit damage from gear, enchantments and blessings.',
-          `With **150% crit chance** and no other damage bonuses, every hit crits. The extra 50 points add 0.5 to both multipliers. Normal crits deal **×${CRIT_MULT + 0.5}** damage and mega crits deal **×${MEGA_CRIT_MULT + 0.5}**. The mega crit rate stays at ${pct(MEGA_CRIT_CHANCE)}.`,
+          'At **100% crit chance**, every hit crits. Above 100%, each hand multiplies both kinds of crit by its full crit chance. Apply crit damage bonuses from gear, enchantments and blessings first.',
+          `With **150% crit chance**, multiply by **${critChanceFactor(1.5)}**. Without other damage bonuses, normal crits deal **×${critMultiplier(CRIT_MULT, 1.5)}** damage and mega crits deal **×${critMultiplier(MEGA_CRIT_MULT, 1.5)}**. The mega crit rate stays at ${pct(MEGA_CRIT_CHANCE)}.`,
         ],
         see: ['enchanting', 'offering-shrine', 'prayers'],
       },
@@ -667,13 +668,12 @@ export const CHAPTERS = [
         summary: '1% of one damage stat is not 1% of another: what each point is really worth.',
         body: [
           '**Physical damage bonus %** (melee and ranged) and **Magic bonus %** (spells) make every hit that much bigger: +1% is +1% damage, a little less once you already have a lot.',
-          () => `**Crit damage %** only counts on critical hits. Including mega crits, a crit averages ×${AVG_CRIT_MULT} before bonuses. Each point of crit damage adds 0.01 to that multiplier. The table shows the gain in average damage with only the listed crit chance.`,
+          () => `**Crit damage %** only counts on critical hits. Including mega crits, a crit averages ×${AVG_CRIT_MULT} before bonuses. Each point of crit damage adds 0.01 to that multiplier before crit chance above 100% scales it. The table shows the gain in average damage with only the listed crit chance.`,
           () => ({ table: { head: ['Crit chance', '+1% Physical damage', '+1% Crit damage'], rows: [0.1, 0.2, 0.4, 0.7, 1, 1.5].map((c) => {
-            const chance = Math.min(1, c);
-            const average = expectedCritMultiplier(c);
-            return [pct(c), '+1%', `+${(chance / average).toFixed(2)}%`];
+            const gain = expectedCritMultiplier(c, 1) / expectedCritMultiplier(c) - 1;
+            return [pct(c), '+1%', `+${(100 * gain).toFixed(2)}%`];
           }) } }),
-          '**Crit chance %** increases how often you crit up to 100%. After that, each point is worth exactly one point of crit damage on that hand.',
+          '**Crit chance %** increases how often you crit up to 100%. Above that, it multiplies the full damage of each crit on that hand. At 150%, even the bonus from your gear scales by 1.5.',
           '**Armour pierce %** cancels a monster\'s armour first, and only what is left over adds damage. Until your pierce matches the armour, each point gives back more than 1% damage (it takes back a share of the hit the armour stopped); past that, each extra point adds a little less than 1%.',
           '**Attack speed %** shortens both your attack and its recovery. When recovery reaches its minimum of 0.12 seconds, extra speed still shortens the attack and adds damage to each hit.',
           { tip: 'Open **What 1% of each stat is worth** just below Combat overview in **Combat stats** to compare the bonuses for your build. Gear tooltips show what each item adds (≈ +X% dmg).' },

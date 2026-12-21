@@ -110,7 +110,7 @@ export function activeStrikeDamage(damage, { ability, spec }) {
   return Math.max(damage + 1, Math.round(damage * ACTIVE_SKILL_DAMAGE_MULT));
 }
 
-// Crit tiers before equipment, skill buffs and excess chance add damage.
+// Base crit tiers, also used by the hit effects.
 export const CRIT_MULT = 2;
 export const MEGA_CRIT_MULT = 4;
 export const MEGA_CRIT_CHANCE = 0.25;
@@ -122,14 +122,14 @@ export function critChance(level, equipCrit = 0) {
   return Math.min(level || 0, LEVEL_BONUS_CAP) * 0.0015 + (equipCrit || 0) / 100;
 }
 
-/** One point above 100% gives one point of additive crit damage. Remove
- *  floating-point noise from combining percentage and fractional sources. */
-export function critOverflowPct(chance) {
-  return chance > 1 ? Math.round((chance - 1) * 1e8) / 1e6 : 0;
+/** Above 100%, the full chance scales the crit, including gear and buffs.
+ *  Round away noise from combining percentage and fractional sources. */
+export function critChanceFactor(chance) {
+  return chance > 1 ? Math.round(chance * 1e8) / 1e8 : 1;
 }
 
 export function critMultiplier(tier, chance, critDamagePct = 0) {
-  return tier + (critDamagePct + critOverflowPct(chance)) / 100;
+  return (tier + critDamagePct / 100) * critChanceFactor(chance);
 }
 
 /** Expected damage across all hits, including non-crits and mega-crits. */

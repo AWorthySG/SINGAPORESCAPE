@@ -9,7 +9,7 @@ import { EQUIP_SLOTS } from './equipment.js';
 import { gearSide, socketCount } from './enchanting.js';
 import { currentDps } from './gearscore.js';
 import { critNow, hitRateNow, hitReductionNow } from './statsheet.js';
-import { critOverflowPct, danceEvade, hitChance, npcAttackVsPlayer } from './combat.js';
+import { critChanceFactor, danceEvade, hitChance, npcAttackVsPlayer } from './combat.js';
 import { dodge as monkDodge } from './monk.js';
 
 const tick = TICK_MS / 1000;
@@ -100,13 +100,13 @@ function reason(game, { binding, gear, socket }, gain, hp, hits) {
   const estimate = `+${round(100 * gain)}% sustained damage`;
   if (kind === 'precision') {
     // Use the actual replacement, including any existing Precision stack
-    // and the glyph power limit. Only credit newly converted damage.
+    // and the glyph power limit. Show the resulting multiplier.
     const before = critNow(game).total;
     const power = game.enchanting.previewPower(gear, socket, binding);
     const after = before + ((power.precision || 0) - (game.enchanting.power().precision || 0)) * FX.precision.per;
-    const bonus = round(critOverflowPct(after) - critOverflowPct(before));
-    const converted = bonus > 0 ? ` Excess chance adds +${bonus}% crit damage.` : '';
-    return `Precision gives you ${round(Math.min(1, after) * 100)}% crit chance.${converted} Estimated ${estimate}.`;
+    const factor = critChanceFactor(after);
+    const effect = factor > 1 ? ` Both crit types deal ×${+factor.toFixed(4)} their usual damage.` : '';
+    return `Precision gives you ${round(after * 100)}% crit chance.${effect} Estimated ${estimate}.`;
   }
   const stat = {
     sunder: () => `${round((game.equipment.bonuses('main').pierce || 0) + game.buffMod('pierce') + (game.enchanting.power().sunder || 0) * FX.sunder.per)} armour pierce`,
