@@ -342,6 +342,11 @@
 }
 #game-root :is(#modal-body, #pvp-scene) .lb-foot .lb-leave { color: #9a3f33; }
 #game-root .lb-foot-end { display: flex; gap: 6px; }
+#game-root :is(#modal-body, #pvp-scene) .lb-foot .lb-lock[aria-pressed="true"] {
+  background: #ffd670;
+  box-shadow: inset 0 -3px #e9aa3f, var(--wk-pill-shadow);
+}
+#game-root .lb-lock:disabled { opacity: .55; }
 #game-root :is(#modal-body, #pvp-scene) .lb-foot .lb-auto[aria-pressed="true"] { background: var(--wk-mint-hi); }
 #game-root .lb-score .lb-roster { flex-direction: column; align-items: stretch; gap: 2px; font-size: var(--fs-cap); }
 #game-root .lb-score .lb-roster p { margin: 0; }
@@ -380,6 +385,8 @@
   #game-root :is(#modal-body, #pvp-scene) .lb-foot button { padding-inline: 8px; }
 }
 @container liveArena (max-width: 420px) {
+  #game-root .lb-foot, #game-root .lb-foot-end { gap: 3px; }
+  #game-root :is(#modal-body, #pvp-scene) .lb-foot button { font-size: var(--fs-cap); padding-inline: 6px; min-width: 44px; }
   #game-root .lb-power div { gap: 2px; flex-basis: 30%; }
   #game-root .lb-clock { width: 58px; }
   #game-root .lb-clock b { min-height: 2.2em; }
