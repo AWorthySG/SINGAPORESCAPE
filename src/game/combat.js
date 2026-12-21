@@ -110,18 +110,31 @@ export function activeStrikeDamage(damage, { ability, spec }) {
   return Math.max(damage + 1, Math.round(damage * ACTIVE_SKILL_DAMAGE_MULT));
 }
 
-/** Damage multiplier applied on a critical hit. */
-// A critical hit doubles the blow, and one crit in four (a mega crit) quadruples it.
+// Crit tiers before equipment, skill buffs and excess chance add damage.
 export const CRIT_MULT = 2;
 export const MEGA_CRIT_MULT = 4;
 export const MEGA_CRIT_CHANCE = 0.25;
+export const AVG_CRIT_MULT = (1 - MEGA_CRIT_CHANCE) * CRIT_MULT + MEGA_CRIT_CHANCE * MEGA_CRIT_MULT;
 
-/** Critical-hit chance: scales with the attacking skill level, plus gear crit %.
- *  Level 99 alone gives ~15%; gear adds flat percent on top. It can reach 100%
- *  (every hit a crit). The level's share stops growing at LEVEL_BONUS_CAP (30%),
- *  like the level bonuses below: it used to reach 100% on its own by level 667. */
+/** Raw critical chance as a fraction. Only the level contribution stops
+ *  growing at LEVEL_BONUS_CAP (30%). Keep all gear and buff contributions. */
 export function critChance(level, equipCrit = 0) {
-  return Math.min(1, Math.min(level || 0, LEVEL_BONUS_CAP) * 0.0015 + (equipCrit || 0) / 100);
+  return Math.min(level || 0, LEVEL_BONUS_CAP) * 0.0015 + (equipCrit || 0) / 100;
+}
+
+/** One point above 100% gives one point of additive crit damage. Remove
+ *  floating-point noise from combining percentage and fractional sources. */
+export function critOverflowPct(chance) {
+  return chance > 1 ? Math.round((chance - 1) * 1e8) / 1e6 : 0;
+}
+
+export function critMultiplier(tier, chance, critDamagePct = 0) {
+  return tier + (critDamagePct + critOverflowPct(chance)) / 100;
+}
+
+/** Expected damage across all hits, including non-crits and mega-crits. */
+export function expectedCritMultiplier(chance, critDamagePct = 0) {
+  return 1 + Math.min(1, Math.max(0, chance)) * (critMultiplier(AVG_CRIT_MULT, chance, critDamagePct) - 1);
 }
 
 // ----- Combat weakness (rock-paper-scissors style triangle) -----
