@@ -1,4 +1,4 @@
-import { sumPerks } from '../data/perks.js';
+import { extraStrikeBonus, extraStrikeText, sumPerks } from '../data/perks.js';
 import { critChance, danceEvade, levelBonuses } from '../game/combat.js';
 
 // Speed methods return percentage points. Combat chances are fractions.
@@ -20,7 +20,7 @@ function danceBonuses(game, level) {
   if (perks.dmg) parts.push(`+${percent(perks.dmg * 100)} damage`);
   if (perks.boss) parts.push(`+${percent(perks.boss * 100)} boss and champion damage`);
   if (perks.splash) parts.push(`${chance(perks.splash)} chance to hit another foe`);
-  if (perks.extra) parts.push(`${chance(perks.extra)} extra hit chance`);
+  if (perks.extra) parts.push(perks.extra >= 1 ? extraStrikeText(extraStrikeBonus(perks.extra), 'dance') : `${chance(perks.extra)} extra hit chance`);
   if (perks.stun) parts.push(`${chance(perks.stun)} stun chance`);
   return parts.join(' · ');
 }

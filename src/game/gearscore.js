@@ -32,6 +32,7 @@ import {
 } from './volleys.js';
 import { Equipment, EQUIP_SLOTS, canDualPair, canDualWield, offhandBlocked } from './equipment.js';
 import { maxHitNow, critNow, currentSpell } from './statsheet.js';
+import { extraStrikeBonus } from '../data/perks.js';
 import { glyphMod } from './enchanting.js';
 import { chiStacks } from './monk.js';
 import { ARMOUR_TIERS, armourMult } from './combat.js';
@@ -153,7 +154,8 @@ function damageContext(game, mode, purpose) {
   const armour = purpose === 'packs' ? ARMOUR_TIERS.medium : refBossArmour(game.fightLevel());
   const pierce = (game.buffMod('pierce') || 0) + glyphMod(game, 'sunder');
   const perk = game.perkMods(mode), dmg = 1 + (perk.dmg || 0) + game.learning.perks().dmg;
-  return { purpose, armour, pierce, dmg, boss: perk.boss || 0 };
+  const extra = extraStrikeBonus(perk.extra, game.equipment.bonuses('main').extra).average;
+  return { purpose, armour, pierce, dmg, boss: perk.boss || 0, extra };
 }
 
 // maxHitNow has already applied the appropriate damage term. Both balanced
@@ -238,10 +240,17 @@ function packBlows(game, mode) {
   return [1, 1];
 }
 
+// Each bonus strike adds a main-hand attack, including its physical area
+// damage. Spell echoes repeat only the primary hit, never the splash.
+function attackBlows(game, mode, { purpose, extra }) {
+  const [main, off] = purpose === 'packs' ? packBlows(game, mode) : [1, 1];
+  return [mode === 'magic' ? main + extra : main * (1 + extra), off];
+}
+
 function measureDps(game, purpose) {
   const mode = game.combatMode();
   const context = damageContext(game, mode, purpose), mh = maxHitNow(game, { boss: purpose === 'bosses' });
-  const [packMain, packOff] = purpose === 'packs' ? packBlows(game, mode) : [1, 1];
+  const [packMain, packOff] = attackBlows(game, mode, context);
   const main = weightedBlow(mh.max * (mh.arrows || 1), handStats(game, mode, 'main', context), context);
   const off = mh.off ? weightedBlow(mh.off, handStats(game, mode, 'off', context), context) : 0;
   return mh.beats > 0 ? allyShare(game) * (main * packMain + off * packOff) / mh.beats : 0;
@@ -355,7 +364,7 @@ function bestEnchantScore(game, slot, id, q, enchants, purpose, keepBest = false
   const total = eq.bonuses();
   const target = { boss: purpose === 'bosses' };
   const hits = [maxHitNow(game, target)];
-  const [packMain, packOff] = purpose === 'packs' ? packBlows(game, mode) : [1, 1];
+  const [packMain, packOff] = attackBlows(game, mode, context);
   const allies = allyShare(game);
   // Against a boss, boss damage lines also go into the max hit before it is
   // rounded, as in a fight. Multiplied onto the rounded hit, they misjudged

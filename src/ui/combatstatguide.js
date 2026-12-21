@@ -8,6 +8,7 @@ import {
 import { CRIT_PER_INT, DMG_PER_POINT, LIFE_PER_STR, MAX_STAT_POINTS, SPEED_PER_DEX } from '../game/attributes.js';
 import { glyphMod } from '../game/enchanting.js';
 import { critNow, dpsNow, hitReductionNow, maxHitNow } from '../game/statsheet.js';
+import { extraStrikeText } from '../data/perks.js';
 import { HASTE_PER_INT, SP_REGEN } from '../game/skillTiming.js';
 import { skillPointLabel, timingDetails, timingSummary } from './skillTimingText.js';
 
@@ -121,6 +122,7 @@ export function combatStatGuideHTML(game) {
     ${guideRow('dps', 'Estimated damage per second', n(estimate.perSec),
       'The estimate multiplies average damage by the hit rate before target armour and matchups. It includes crits, extra hits and either hand when dual wielding. Class skills, burns, splash damage and movement change your damage in a fight.', [
         ['Basic hits per second', n(estimate.rate.perSec)],
+        ...(estimate.rate.extra ? [[hit.mode === 'magic' ? 'Spell echoes' : 'Extra strikes', extraStrikeText(estimate.rate.bonus, hit.mode)]] : []),
         [off ? 'Average main-hand hit' : 'Average hit', n(estimate.main)],
         ...(off ? [['Average off-hand hit', n(estimate.off)]] : []),
       ])}
