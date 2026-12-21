@@ -1,0 +1,121 @@
+/* Scoped to the shared island so desktop and touch controls inherit the
+   player's font, focus ring and minimum target size from the shell. */
+#island-panel .ip-party {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+#island-panel .ip-heading, #island-panel .ip-result {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: space-between;
+}
+#island-panel .ip-leave {
+  font-size: var(--is-small);
+  border-color: #ba9573;
+  background: #fff8e9;
+}
+#island-panel .ip-pair, #island-panel .ip-single {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+#island-panel .ip-single { grid-template-columns: 1fr; }
+#island-panel :is(.ip-prompt, .ip-result) {
+  padding: 9px;
+  border-radius: 12px;
+  background: #fff0bf;
+  border: 1px solid #c89247;
+}
+#island-panel .ip-prompt { display: grid; gap: 8px; grid-column: 1 / -1; }
+#island-panel .ip-result { justify-content: flex-start; }
+#island-panel .ip-win { background: #dcf9df; border-color: #72b282; }
+#island-panel .ip-loss { background: #ffe4cd; border-color: #cc956f; }
+#island-panel .ip-result img { flex: none; border-radius: 12px; }
+#island-panel .ip-members {
+  list-style: none;
+  margin: 0;
+  padding: 0 7px;
+  border-radius: 12px;
+  border: 1px solid #c5a57d;
+  background: #fffaf0;
+}
+#island-panel .ip-member {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  padding-block: 5px;
+}
+#island-panel .ip-member + .ip-member { border-top: 1px solid #ead8ba; }
+#island-panel .ip-member img { background: #f1e5ce; object-fit: contain; border-radius: 12px; }
+#island-panel .ip-star { color: #a0530c; }
+#island-panel .ip-vote {
+  border-radius: 7px;
+  padding: 4px 6px;
+  font-size: var(--is-small);
+  font-weight: 900;
+}
+#island-panel .ip-ready { color: #115135; background: #b6f3ce; }
+#island-panel .ip-waiting { color: #71511e; background: #ffedbf; }
+#island-panel .ip-offline { color: #524846; background: #ebe5df; }
+#island-panel .ip-remove {
+  width: 36px;
+  font-size: 21px;
+  line-height: 1;
+  padding: 0;
+  border: 1px solid #cca78b;
+  box-shadow: none;
+}
+@media (pointer: coarse) {
+  #island-panel .ip-remove { width: 44px; }
+}
+#island-panel .ip-boss {
+  --ip-sky: #2e696e;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 2px solid var(--is-ink);
+  border-radius: 15px;
+  color: #fffbec;
+  background: linear-gradient(145deg, var(--ip-sky), #172c35 89%);
+}
+#island-panel .ip-boss[data-boss="night_safari_tiger"] { --ip-sky: #81462e; }
+#island-panel .ip-boss[data-boss="mangrove_hydra"] { --ip-sky: #435733; }
+#island-panel .ip-boss:has(> img) { grid-template-columns: 27% minmax(0, 1fr); }
+#island-panel .ip-boss img { object-fit: contain; max-width: 100%; }
+#island-panel .ip-boss small { color: #ffe098; font-weight: 850; }
+#island-panel .ip-boss h3 { margin-block: 2px 4px; font-size: max(18px, var(--fs-md)); }
+#island-panel .ip-boss p { color: #f3faf7; }
+#island-panel .ip-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+#island-panel .ip-choice {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  padding: 3px 1px;
+  border-color: #ffffff4d;
+  color: #fff9e6;
+  background: #0c232977;
+  font-size: var(--is-small);
+}
+#island-panel .ip-choice[aria-pressed="true"] {
+  border-color: #ffe087;
+  background: linear-gradient(#fff7db, #ffda8b);
+  color: #263339;
+}
+#island-panel .ip-choice:not(:disabled):hover { border-color: #fff; }
+#island-panel .ip-technique {
+  padding: 6px 9px;
+  background: #e1f4eb;
+  border-radius: 4px 10px 10px 4px;
+  border-left: 4px solid #307264;
+}

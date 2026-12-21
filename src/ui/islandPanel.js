@@ -7,6 +7,7 @@ import { MRT_FARE } from '../data/transport.js';
 import { drawIslandSticker } from '../render/islandPlayers.js';
 import { heroArtSrc } from '../render/sprites.js';
 import { keyboardBlocked } from './keyboard.js';
+import { installIslandSocial } from './islandSocial.js';
 
 const activity = {
   idle: 'Resting', walk: 'Walking', fight: 'Fighting', mine: 'Mining',
@@ -39,7 +40,13 @@ function createPanel() {
       <kbd>Shift+P</kbd>
       <button type="button" class="is-close" aria-label="Close shared island" title="Close (Esc)">×</button>
     </header>
-    <div class="is-content">
+    <nav class="is-tabs" aria-label="Shared island activities" hidden>
+      <button data-tab="people" aria-pressed="true">People</button>
+      <button data-tab="party" aria-pressed="false">Party</button>
+      <button data-tab="trade" aria-pressed="false">Trade</button>
+      <button data-tab="guild" aria-pressed="false">Guild</button>
+    </nav>
+    <div class="is-content is-people">
       <section class="is-invite" hidden>
         <div class="is-row">
           <div class="is-flex"><small>Meeting invite</small><strong></strong></div>
@@ -64,6 +71,7 @@ function createPanel() {
           aria-describedby="island-name-hint" autocorrect="off">
         <small id="island-name-hint">3–16 letters, numbers or spaces. Start with a letter.</small>
         <button type="submit" class="is-primary">Join island</button>
+        <small>Join to form a party, battle bosses, trade raid items or manage a guild.</small>
       </form>
       <div class="is-session" hidden>
         <div class="is-row">
@@ -75,8 +83,10 @@ function createPanel() {
           <div class="is-row"><h3>Nearby <span class="is-count"></span></h3><small class="is-pop"></small></div>
           <div class="is-peers" role="group" aria-label="Players within ${ISLAND_RANGE} tiles"></div>
           <p class="is-empty">No one within ${ISLAND_RANGE} tiles yet. Send a meeting link to a friend below.</p>
-          <small class="is-pick">Choose a name here or right-click a player in the world. You can walk over or mute them.</small>
+          <small class="is-pick">Choose a name here or right-click a player to invite, trade, walk over or mute.</small>
           <div class="is-row is-actions" hidden>
+            <button class="is-party-invite is-primary">Invite to party</button>
+            <button class="is-trade-invite is-primary">Offer trade</button>
             <button class="is-primary is-approach" title="Walk to their current position once">Go to</button>
             <button class="is-mute" title="Hide this player on your device">Mute locally</button>
           </div>
@@ -102,6 +112,7 @@ function createPanel() {
         <small></small>
       </section>
     </div>
+    <div class="is-content is-other" hidden></div>
     <div class="is-feedback" role="status" hidden></div>`;
   return panel;
 }
@@ -258,6 +269,7 @@ export function installIslandPanel(ui, island) {
 
   function refresh() {
     const online = island.state === 'online', off = island.state === 'off';
+    find('.is-tabs').hidden = !online;
     const people = online ? island.visible() : [];
     const count = toggle.lastElementChild;
     count.hidden = !online;
@@ -308,7 +320,7 @@ export function installIslandPanel(ui, island) {
 
   function open(id) {
     if (blocked()) return;
-    if (id != null) island.select(id);
+    if (id != null) { social.show('people'); island.select(id); }
     if (panel.hidden) {
       opener = document.activeElement;
       if (!ui._collapse?.panelPinned) ui._closeSidePanel?.();
@@ -321,6 +333,7 @@ export function installIslandPanel(ui, island) {
         if (rally.selectedIndex < 0) rally.selectedIndex = 0;
       }
       panel.hidden = false;
+      if (id == null) social.reopen();
       toggle.setAttribute('aria-expanded', 'true');
       refreshTimer = setInterval(() => {
         if (blocked()) close(false);
@@ -335,18 +348,23 @@ export function installIslandPanel(ui, island) {
 
   function close(restore = true) {
     clearInterval(refreshTimer);
+    social.suspend();
     notice('');
     panel.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
     if (restore) (opener?.offsetWidth && opener !== document.body ? opener : toggle).focus({ preventScroll: true });
   }
 
+  const social = installIslandSocial(ui, island, { panel, toggle, open, close, notice });
+  find('.is-party-invite').onclick = () => selected && social.invite('party', selected.id);
+  find('.is-trade-invite').onclick = () => selected && social.invite('trade', selected.id);
   ui.openSharedIsland = open;
   ui.offerIslandRally = (channel, id) => {
     if (!validChannel(channel)) return false;
     const place = island.rallies().find(stop => stop.id === id);
     if (!place || blocked()) return false;
     open();
+    social.show('people');
     invite = { channel, place };
     find('.is-invite').hidden = false;
     find('.is-invite strong').textContent = place.name;

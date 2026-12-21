@@ -1,0 +1,61 @@
+.is-vault {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  color: var(--is-ink, #172b33);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.is-vault :is(.iv-line,.iv-token,.iv-actions) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.is-vault .iv-line { justify-content: space-between; }
+.is-vault .iv-line > :first-child { flex: 1; min-width: 90px; }
+.is-vault .iv-token, .is-vault .iv-tag {
+  padding: 4px 8px;
+  border-radius: 20px;
+  color: #134943;
+  background: #d6f0de;
+  font-weight: 900;
+  font-size: var(--is-small, 14px);
+}
+.is-vault .iv-token { background: #ffecb4; color: #684210; }
+.is-vault .iv-icon { object-fit: contain; width: 40px; height: 40px; }
+.is-vault :is(.iv-token,.iv-offer) .iv-icon { width: 23px; height: 23px; }
+.is-vault .iv-rack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.is-vault :is(.iv-slot,.iv-offer,.iv-receipt,.iv-note) {
+  padding: 8px;
+  background: #fffaf0;
+  border: 1px solid #cfb68d;
+  border-radius: 13px;
+}
+.is-vault :is(.iv-slot,.iv-item) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 7px;
+  align-items: center;
+}
+.is-vault .iv-equipped, .is-vault .iv-offer:nth-child(odd) { background: #e4f5ed; border-color: #4d9d88; }
+.is-vault .iv-offer, .is-vault .iv-receipt, .is-vault .iv-note { display: grid; gap: 6px; }
+.is-vault .iv-offer .iv-line { border-bottom: 1px solid #9578524d; padding-bottom: 5px; }
+.is-vault .iv-actions button { flex: 1 1 auto; }
+.is-vault .iv-actions strong { flex: 0 0 100%; }
+.is-vault .iv-note { background: #fff0c2; color: #664311; }
+.is-vault :is(small,strong) { display: block; }
+#game-root .is-vault .iv-warning { color: #833620; font-weight: 950; }
+#game-root .is-vault .iv-slot input { width: 85px; max-width: 26vw; text-align: center; }
+#game-root .is-vault .iv-slot button { padding-inline: 6px; font-size: var(--is-small, 14px); }
+#game-root .is-vault .iv-equipped button { opacity: 1; border: 1px solid #4d9d88; background: #c1ead2; box-shadow: none; color: #154a40; }
+#game-root .is-vault .iv-action { background: #92e3b8; color: #143d39; }
+#game-root .is-vault button.iv-action:is(:hover,:focus-visible) { background: #b7f6cf; }
+@media (pointer: coarse) {
+  #game-root .is-vault :is(button,input) { min-height: 44px; }
+}
+@media (max-width: 350px) {
+  #game-root .is-vault .iv-slot { grid-template-columns: 34px minmax(0, 1fr); }
+  #game-root .is-vault .iv-slot :is(button,input) { grid-column: 1 / -1; width: 100%; max-width: none; }
+}

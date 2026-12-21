@@ -1,5 +1,5 @@
 import { CLASS_BY_ID } from '../data/classes.js';
-import { ISLAND_PROTOCOL, EMOTE_MS, REACTIONS, validChannel, validNickname, readPose } from '../arena/islandProtocol.js';
+import { HALL_PROTOCOL, EMOTE_MS, REACTIONS, validChannel, validNickname, readPose } from '../arena/islandProtocol.js';
 import { GATHER_SKILL } from './gathering.js';
 import { islandRallies, travelToRally, approachPlayer } from './islandTravel.js';
 
@@ -41,6 +41,7 @@ export class SharedIsland {
     this.hiddenPeers = new Map();
     this.shown = [];
     this.generation = 0;
+    this.social = {};
     this.tick = () => this.update(Date.now());
   }
 
@@ -95,9 +96,15 @@ export class SharedIsland {
     if (!peer) return;
     peer.selected = false;
     this.hiddenPeers.set(id, { id, name: peer.name, channel: this.channel });
+    this.command({ op: 'social.mute', target: id, muted: true });
     this.refresh();
   }
-  unmute(id) { if (this.hiddenPeers.delete(id)) this.refresh(); }
+  unmute(id) {
+    if (this.hiddenPeers.delete(id)) {
+      this.command({ op: 'social.mute', target: id, muted: false });
+      this.refresh();
+    }
+  }
   muted() { return [...this.hiddenPeers.values()].filter(entry => entry.channel === this.channel); }
 
   get myEmote() { return Date.now() < this.emoteUntil ? this.reaction : ''; }
@@ -123,8 +130,10 @@ export class SharedIsland {
     this.tick();
     return true;
   }
-  onHide = () => this.leave();
-  leave(error = '') {
+  // A page reload may rejoin the same party within its grace period.
+  onHide = () => this.leave('', false);
+  leave(error = '', explicit = true) {
+    if (explicit && !error) this.command({ op: 'social.leave' });
     clearInterval(this.timer);
     document.removeEventListener('visibilitychange', this.tick);
     window.removeEventListener('pagehide', this.onHide);
@@ -141,6 +150,8 @@ export class SharedIsland {
     this.shown = [];
     this.population = this.emoteUntil = this.lastPing = 0;
     this.queued = this.previous = '';
+    this.social = {};
+    this.onPacket?.({ type: 'reset' });
     try { socket?.close(1000); } catch { /* closing */ }
   }
   retry() {
@@ -149,6 +160,11 @@ export class SharedIsland {
     this.setState('retrying', 'Connection lost. Trying again…');
   }
   ready() { return this.canShare() && navigator.onLine !== false && !document.hidden; }
+  command(msg) {
+    if (this.state !== 'online' || this.socket?.readyState !== 1 || this.socket.bufferedAmount > 8192) return false;
+    try { this.socket.send(JSON.stringify(msg)); return true; }
+    catch { this.retry(); return false; }
+  }
   update(now) {
     if (this.state === 'off' || this.state === 'error') return;
     if (!this.ready()) {
@@ -165,6 +181,7 @@ export class SharedIsland {
     if (this.state !== 'online' || this.socket.readyState !== 1 || this.socket.bufferedAmount > 2048) return;
     const pose = localPose(this.game);
     if (!pose) return;
+    if (this.game.pvpScene?.format === 'island-raid') pose.activity = 'fight';
     const key = JSON.stringify(pose);
     const ping = !this.lastPing || now - this.lastPing >= 6000;
     if (!ping && !this.queued && this.previous === key) return;
@@ -181,14 +198,14 @@ export class SharedIsland {
     this.setState('connecting');
     try {
       const pass = await this.sync.api.call('arena', { method: 'POST', token: this.sync.account?.token,
-        timeoutMs: 6000, body: { action: 'islandTicket', cls: this.cls, name: this.name, channel: this.channel } });
+        timeoutMs: 6000, body: { action: 'islandTicket', coop: true, cls: this.cls, name: this.name, channel: this.channel } });
       if (this.generation !== generation) return;
       if (!this.ready() || this.cls !== this.game.jobClass) return this.tick();
       if (!pass.ok) {
         if (pass.offline || pass.status >= 500) return this.retry();
         return this.leave(pass.error || 'Unable to join the island.');
       }
-      const socket = this.socket = new WebSocket(ENDPOINT, [ISLAND_PROTOCOL, pass.data.ticket]);
+      const socket = this.socket = new WebSocket(ENDPOINT, [HALL_PROTOCOL, pass.data.ticket]);
       socket.onclose = event => {
         if (this.generation !== generation) return;
         if (event.code === 4002) return this.leave('This account joined the island in another window.');
@@ -196,11 +213,18 @@ export class SharedIsland {
         this.retry();
       };
       socket.onmessage = event => {
-        if (this.generation !== generation || typeof event.data !== 'string' || event.data.length > 1024) return;
+        if (this.generation !== generation || typeof event.data !== 'string' || event.data.length > 32768) return;
         let msg;
         try { msg = JSON.parse(event.data); } catch { return; }
         if (msg?.type === 'error') return this.leave(msg.message || 'Island unavailable.');
         if (msg?.type === 'ack' || msg?.type === 'welcome') this.lastReply = Date.now();
+        if (['trade', 'party', 'guild', 'raid', 'notice'].includes(msg?.type)) {
+          const previous = this.social[msg.type];
+          if (msg.type !== 'notice') this.social[msg.type] = msg;
+          if (msg.type === 'party' && !msg.data.party?.active) delete this.social.raid;
+          this.onPacket?.(msg, previous);
+          return;
+        }
         if (msg?.type === 'welcome') {
           this.id = msg.id;
           this.failures = 0;
@@ -234,6 +258,7 @@ export class SharedIsland {
     peer.emote = REACTIONS.includes(player.emote) ? player.emote : '';
     if (!existing) {
       this.peers.set(id, sample(peer, now));
+      if (this.hiddenPeers.has(id)) this.command({ op: 'social.mute', target: id, muted: true });
       this.refresh();
     }
   }

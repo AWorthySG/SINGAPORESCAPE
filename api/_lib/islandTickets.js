@@ -6,7 +6,7 @@ import { HttpError } from './http.js';
 
 const key = pass => 'awa:island:pass:' + pass;
 
-export async function islandTicket(deps, user, { channel, name, cls }) {
+export async function islandTicket(deps, user, { channel, name, cls, coop }) {
   await limit(deps, 'islandJoin', user.username);
   if (!validChannel(channel) || !validNickname(name) || !VALID_CLASSES.has(cls)) {
     throw new HttpError(400, 'Check your island, nickname and class.', 'bad_island');
@@ -17,7 +17,11 @@ export async function islandTicket(deps, user, { channel, name, cls }) {
     .digest('hex').slice(0, 24);
   const ticket = randomBytes(32).toString('hex');
   const expires = Math.min(user.expiresAt, deps.now() + 30 * 60_000);
-  await deps.store.setEx(key(ticket), JSON.stringify({ id, name, channel, cls, expires }), 35);
+  // One private ledger key for this account across all islands. It never
+  // appears in roster, trade, presence or battle messages.
+  const account = coop === true ? createHmac('sha256', deps.secret)
+    .update('hall:v1:' + user.username).digest('hex') : undefined;
+  await deps.store.setEx(key(ticket), JSON.stringify({ id, account, name, channel, cls, expires }), 35);
   return { ticket };
 }
 

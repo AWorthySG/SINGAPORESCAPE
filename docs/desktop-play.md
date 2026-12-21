@@ -10,9 +10,29 @@ For a private meetup, create an eight-character code, select a station such as M
 
 Each island holds up to 48 players. Within 32 tiles, other players see your nickname, class, activity, position and reactions. Mint dots on the minimap mark nearby players. Right-click or Shift-click someone, or select their name in the panel. **Go to** walks to a safe spot near their last shared position. Press **Esc** to close the panel and **Esc** again to cancel a walk. **Mute** hides that visitor on your screen for this page session. They can still see you while you share.
 
-Hiding the game or entering the Arena pauses sharing. Visitors use their class's starter equipment to show what they are doing. Monsters, gathering nodes, damage, rewards and saves stay separate. To fight another player, use Live Arena.
+Hiding the game or entering the Arena pauses sharing. Visitors use their class's starter equipment to show what they are doing. Normal world monsters and gathering nodes remain independent. To fight another player, use Live Arena.
 
 The optional [Windows and Mac launchers](../desktop/README.md) open the live game in a browser window.
+
+## Parties and boss battles
+
+1. In **People**, choose a nearby friend and click **Invite to party**. The invitation lasts 45 seconds. The other player accepts on **Party**. A party holds two to four players for a battle.
+2. The leader picks the Merlion, Night Safari Tiger or Mangrove Hydra. Everyone chooses **Ready**, including the leader. The leader then starts the battle. Changing the roster or boss clears the ready votes.
+3. Use **Q** to attack, **W** for your class skill, **E** to guard and **R** to heal or revive. The buttons and number keys **1–4** work too. Guard just before an attack lands. For an interruptible attack, hit the boss together to stop the cast. You have 90 seconds after the countdown.
+
+The normal world pauses while the battle board is open. Minimising the board leaves the fight running. Use **Party → Return to battle** to rejoin. If you disconnect, sign back into the same account and join the same island promptly. There is a 45-second reconnect window between fights.
+
+## Trading and guilds
+
+Your first visit grants a random raid relic. Equip one in **Trade**. Tiger fang adds 10% raid damage, Hydra scale adds 15 maximum HP and Moon orchid increases healing by 30%. Damage the boss or heal a teammate to earn a relic and two tokens on victory. Eight tokens buy a relic of your choice.
+
+In **People**, select someone within 32 tiles and choose **Offer trade**. The recipient accepts under **Trade**. Review both offers and confirm. You can send a gift for nothing in return. Changing the offer clears both approvals. If you move apart or disconnect before both approvals, nothing transfers. The vault shows the last five receipts. Only raid tokens and relics can be traded. Your regular Bag and bank stay separate.
+
+Open **Guild** to create a guild or join one with a 10-character invite code. A guild can have 24 members. The nickname and class you choose at enrolment are visible to guildmates across islands. Each qualifying victory adds one point per contributing member. The leader manages invites, transfers leadership and can remove members.
+
+## Catching up
+
+The remaining game time is the amount left to simulate. The estimated wait is based on recent progress on your device. Keep the game visible and choose **Speed up** to spend more processing time on each frame. This keeps every gameplay step and reward calculation. Switch back with **Use normal speed**. **Skip remaining time** ends catch-up immediately and forfeits the unprocessed time. It keeps everything earned so far.
 
 ## Windows and controls
 

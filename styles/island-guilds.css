@@ -1,0 +1,103 @@
+/* Scoped to the shared island sheet. Keep management actions out of the
+   roster's main reading path, especially on a narrow phone. */
+.is-guild :is(.ig-stack, .ig-roster, .ig-label) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.is-guild .ig-roster { gap: 5px; }
+.is-guild :is(.ig-person, .ig-banner) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.is-guild :is(.ig-person, .ig-banner) > div { min-width: 0; flex: 1; }
+.is-guild img { flex-shrink: 0; object-fit: contain; }
+.is-guild .ig-banner {
+  background: radial-gradient(ellipse at top left, #3d7977, #1b3d47 75%);
+  box-shadow: inset 0 0 0 2px #ffe3a36b;
+  border: 2px solid #1e4043;
+  border-radius: 15px;
+  padding: 8px 10px;
+  color: #fff9e9;
+}
+.is-guild .ig-banner img {
+  background: radial-gradient(closest-side, #f9e592, #edbf6440 88%, transparent);
+  filter: drop-shadow(0 2px 0 #142e39b0);
+}
+.is-guild .ig-banner small { color: #ffe199; font-weight: 900; }
+.is-guild .ig-progress {
+  display: grid;
+  grid-template-columns: minmax(38px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  color: #176258;
+  font-variant-numeric: tabular-nums;
+  font-size: max(14px, var(--is-small, 14px));
+}
+.is-guild progress {
+  display: block;
+  width: 100%;
+  height: 14px;
+  accent-color: #208264;
+}
+.is-guild .ig-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.is-guild .ig-actions button[aria-pressed="true"] {
+  background: var(--hud-enamel);
+  color: var(--hud-ivory);
+}
+.is-guild .ig-box {
+  border: 1px solid #b39a74;
+  border-radius: 12px;
+  background: #fffaf0;
+  padding: 6px 8px;
+}
+.is-guild .ig-box[open] { background: #e9f7ec; border-color: #588b81; }
+.is-guild .ig-box > :not(:first-child) { margin-top: 7px; }
+.is-guild .ig-box > :empty:not(input) { display: none; }
+.is-guild summary {
+  cursor: var(--cur-pointer, pointer);
+  padding: 4px 0;
+  font-weight: 950;
+}
+.is-guild .ig-person { padding: 0; }
+.is-guild .ig-person::-webkit-details-marker { display: none; }
+.is-guild .ig-person img { border-radius: 9px; background: #f4e6c8; }
+.is-guild .ig-wins {
+  color: #22604f;
+  font-size: var(--is-small, 14px);
+  font-weight: 950;
+  font-variant-numeric: tabular-nums;
+}
+.is-guild [open] > .ig-person .ig-more { transform: rotate(180deg); }
+.is-guild .ig-consent {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  font-size: max(14px, var(--is-small, 14px));
+  cursor: var(--cur-pointer, pointer);
+}
+#island-panel .is-guild .ig-consent input[type="checkbox"], .is-guild .ig-consent input[type="checkbox"] {
+  appearance: auto;
+  margin: 0;
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  flex-shrink: 0;
+  accent-color: #226658;
+  cursor: var(--cur-pointer, pointer);
+  box-shadow: none;
+}
+.is-guild .ig-code { text-align: center; letter-spacing: .1em; }
+.is-guild .ig-confirm { background: #fff0c0; border-color: #a47832; }
+.is-guild button.ig-danger { background: #ffdfcb; color: #7e3222; }
+.is-guild .ig-actions button { padding-inline: 4px; overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .is-guild details > summary { min-height: 40px; }
+}
