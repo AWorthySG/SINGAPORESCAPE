@@ -1366,6 +1366,8 @@ export class UI {
       add(`bounty:${t.id}`, `Bounty · ${t.name}`, () => objectiveRowHTML({ ic: 'trk-bounty', art: glyphArtHTML('ui-bounty', '&#9733;', 24), name: t.name, progress: `${Number(t.have) || 0}/${Number(t.need) || 0}`,
         after: this._trkPointer((n) => n.npcId === t.id && (!t.zone || n._homeProfile?.zone === t.zone), `id:${t.id}:${t.zone}`) }), () => g.goToHunt({ npcId: t.id, zone: t.zone }), t.have);
     }
+    this.addHunterGoal?.(add);
+    this.addPassportGoal?.(add);
     rows.push(...contractTrackerRows(this, { withObjectives: true }), ...lifeTrackObjectives(this));
 
     // A new route or recipe adds to the objectives already on the HUD.

@@ -10,8 +10,19 @@ import { installResponse, openResponse } from './islandResponse.js';
 import { installWeatherChanges, openWeatherChanges } from './weatherChanges.js';
 import { installMrtStories, openMrtStories } from './mrtStories.js';
 import { installTownProjects, openTownProjects } from './townProjects.js';
+import { getNpc } from '../data/npcs.js';
+import { PIN_LIMIT, atStop, currentCase, readPhonePins } from '../game/passport.js';
+import { currentOuting } from '../game/petWalks.js';
+import { casePrompt } from './passport.js';
 
 const groups = [
+  ['Outings', [
+    ['Island Passport', 'item-brass_compass', 'Singapore MRT stamps mystery mysteries clues cases line rewards', ui => ui.openPassport()],
+    ['Hunter guide', 'skill-hunter', 'hunt xp experience animals culling monsters non-aggressive wildlife goal', ui => ui.openHunterGuide()],
+    ['Pet walks', 'item-lantern_otter_kueh', 'pets companions outings bond keepsakes album', ui => openPersonal(ui, 'walks')],
+    ['Hidden trails', 'ui-search', 'rare gathering discoveries mining woodcutting visitors',
+      ui => ui.openFeature(import('./hiddenTrails.js'), m => m.openTrails(ui, { back: ui.openPhone }))],
+  ]],
   ['Around town', [
     ['WhereGot', 'ui-compass', 'nearby places resources events local map', ui => ui.openLocalMap()],
     ['MyTransport', 'ui-mrt', 'MRT train stations encounters travel', openMrtStories],
@@ -37,7 +48,7 @@ const groups = [
   ['My character', [
     ['Start here', 'ui-gameplay', 'guide tutorial change class beginner', openNewcomer],
     ['MyStats', 'ui-report', 'combat stats bonuses buff effects', ui => ui.showPanelView('stats')],
-    ['Battle coach', 'ui-attack', 'manual dodge parry combos death replay', openBattleCoach],
+    ['Battle coach', 'ui-attack', 'manual dodge parry combos death replay practice practise reaction drills counter interrupt', openBattleCoach],
     ['Training', 'ui-life-skills', 'life skills training plan xp hunter', ui => ui.openTrainingPlan()],
     ['City home', 'ui-kampong-home', 'HDB condo furniture property aquarium visit', ui => openPersonal(ui, 'home')],
     ['Pets', 'ui-pets', 'breed evolve bond companion', ui => openPersonal(ui, 'pets')],
@@ -45,6 +56,37 @@ const groups = [
     ['Hawker stall', 'skill-hawkering', 'solo cooking recipes queue food', ui => ui.bus.emit('hawkeropen', 'stall')],
   ]],
 ];
+const byName = new Map(groups.flatMap(([, apps]) => apps.map(app => [app[0], app])));
+
+// Keep in-progress activities close at hand without adding to the combat HUD.
+function resumeLinks(ui, shell) {
+  const g = ui.game;
+  const panel = node(shell, 'div', 'sgphone-resume');
+  const links = new Map();
+  for (const name of ['Island Passport', 'Hunter guide', 'Pet walks']) {
+    const app = byName.get(name);
+    const b = node(panel, 'button');
+    const img = node(b, 'img');
+    img.src = 'assets/icons/' + app[1] + '.webp';
+    img.alt = '';
+    const label = node(b, 'span');
+    node(b, 'b', '', '›').setAttribute('aria-hidden', 'true');
+    b.onclick = () => activate(ui, app);
+    links.set(name, text => {
+      b.hidden = !text;
+      if (text && label.textContent !== text) label.textContent = text;
+    });
+  }
+  return hidden => {
+    const c = currentCase(g), goal = g.hunterGoal, trip = currentOuting(g);
+    panel.hidden = hidden || !(c || goal || trip);
+    if (panel.hidden) return;
+    links.get('Island Passport')(c && (c.page.located && atStop(g, c.station)
+      ? 'Collect evidence at ' + c.station.name : c.story.name + ' · ' + casePrompt(c)));
+    links.get('Hunter guide')(goal && 'Hunt · ' + getNpc(goal.id).name + ' · ' + goal.count + '/' + goal.target);
+    links.get('Pet walks')(trip && 'Walk · ' + trip.district + ' · ' + trip.have + '/' + trip.need);
+  };
+}
 function node(parent, tag, cls, label) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -84,10 +126,41 @@ function draw(ui, body) {
   const now = node(text, 'small');
   const link = node(top, 'button', 'sgphone-status');
   link.onclick = () => ui.openSharedPeople();
-  const search = node(shell, 'input', 'sgphone-search');
+  const tools = node(shell, 'div', 'sgphone-tools');
+  const search = node(tools, 'input', 'sgphone-search');
   search.type = 'search';
   search.placeholder = 'Find an app or activity';
   search.setAttribute('aria-label', search.placeholder);
+  const edit = node(tools, 'button', '', 'Edit pins');
+  edit.setAttribute('aria-pressed', 'false');
+  const note = node(shell, 'p', 'sgphone-note');
+  note.setAttribute('role', 'status');
+  const resume = resumeLinks(ui, shell);
+  const quick = node(shell, 'section');
+  node(quick, 'h3', '', 'Pinned');
+  const pins = node(quick, 'div', 'sgphone-grid sgphone-pins');
+  let editing = false;
+  const selected = readPhonePins(game.phonePins).filter(name => byName.has(name));
+  function tile(parent, app) {
+    const [label, key] = app;
+    const button = node(parent, 'button');
+    const art = node(button, 'span');
+    const img = node(art, 'img');
+    img.src = 'assets/icons/' + key + '.webp';
+    img.alt = '';
+    node(button, 'b', '', label);
+    button.onclick = () => {
+      if (!editing) return activate(ui, app);
+      const index = selected.indexOf(label);
+      if (index >= 0) selected.splice(index, 1);
+      else if (selected.length < PIN_LIMIT) selected.push(label);
+      else { note.textContent = 'All four pins are in use. Tap a pinned app to make room.'; return; }
+      game.phonePins = selected.slice();
+      game.saveSoon = true;
+      updatePins();
+    };
+    return button;
+  }
   const sections = [];
   for (const [name, apps] of groups) {
     const section = node(shell, 'section');
@@ -95,21 +168,40 @@ function draw(ui, body) {
     const grid = node(section, 'div', 'sgphone-grid');
     const buttons = [];
     for (const app of apps) {
-      const [label, key, terms] = app;
-      const button = node(grid, 'button');
-      const art = node(button, 'span');
-      const img = node(art, 'img');
-      img.src = 'assets/icons/' + key + '.webp';
-      img.alt = '';
-      node(button, 'b', '', label);
-      button.onclick = () => activate(ui, app);
-      buttons.push({ button, query: (label + ' ' + terms).toLowerCase() });
+      const [label, , terms] = app;
+      buttons.push({ label, button: tile(grid, app), query: (label + ' ' + terms).toLowerCase() });
     }
     sections.push({ section, buttons });
   }
   const none = node(shell, 'p', '', 'No matches. Try “class”, “trading” or “party”.');
   none.hidden = true;
+  function updatePins() {
+    const searching = !!search.value.trim();
+    quick.hidden = editing || searching || !selected.length;
+    note.hidden = !editing;
+    note.textContent = selected.length + '/' + PIN_LIMIT + ' pinned. Tap an app to pin or unpin it.';
+    if (!editing) {
+      pins.replaceChildren();
+      for (const name of selected) tile(pins, byName.get(name));
+    }
+    for (const section of sections) for (const { button, label } of section.buttons) {
+      if (editing) button.setAttribute('aria-pressed', String(selected.includes(label)));
+      else button.removeAttribute('aria-pressed');
+    }
+    resume(editing || searching);
+  }
+  edit.onclick = () => {
+    editing = !editing;
+    edit.textContent = editing ? 'Done' : 'Edit pins';
+    edit.setAttribute('aria-pressed', String(editing));
+    search.value = '';
+    search.oninput();
+    updatePins();
+  };
   search.oninput = () => {
+    const searching = !!search.value.trim();
+    quick.hidden = editing || searching || !selected.length;
+    resume(editing || searching);
     const terms = search.value.trim().toLowerCase().split(/\s+/);
     for (const { section, buttons } of sections) {
       for (const { button, query } of buttons) button.hidden = !terms.every(w => query.includes(w));
@@ -124,7 +216,9 @@ function draw(ui, body) {
     now.textContent = Math.floor(hour / 60) + ':' + String(hour % 60).padStart(2, '0') + ' · ' + weather;
     const island = game.sharedIsland;
     link.textContent = island.state === 'online' ? island.population + ' on island' : 'Join island';
+    resume(editing || !!search.value.trim());
   }
+  updatePins();
   refresh();
   const timer = setInterval(refresh, 1400);
   ui.modal.leaveArena = () => clearInterval(timer);

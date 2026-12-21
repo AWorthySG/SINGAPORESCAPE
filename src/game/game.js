@@ -6245,12 +6245,13 @@ export class Game extends GameFields {
   }
 
   // ---------------- Region / Wilderness ----------------
-  updateRegion() {
+  updateRegion(arrivalStationId) {
     const z = this.world.zoneAt(this.player.x, this.player.y);
     const name = z ? z.name : 'Singapore';
     const wild = !!(z && z.wilderness);
     const lvl = this.wildernessLevel();   // same level the XP bonus uses
-    const stationId = z?.stationId || this.world.objectAt(this.player.x, this.player.y)?.stationId;
+    // A crowded entrance can land the passenger beside the platform.
+    const stationId = arrivalStationId || z?.stationId || this.world.objectAt(this.player.x, this.player.y)?.stationId;
     const firstStop = stationId && !this.stationsFound.has(stationId);
     if (firstStop) {
       this.stationsFound.add(stationId);
@@ -10923,7 +10924,7 @@ export class Game extends GameFields {
     p.x = p.tx = tile.x; p.y = p.ty = tile.y; p.progress = 0; p.moving = false; p.path = [];
     this.msg(`You take the MRT to ${st.name}.`, 'system');
     this.bus.emit('sfx', 'travel:mrt');
-    this.updateRegion();
+    this.updateRegion(st.id);
     if (!this._autoTrip) this.ui?.closeModal();   // a ride you chose closes the map; an auto trip doesn't (_autoRun)
     this._travelArrived();
     this.spawnSparkle(p, '#8fd6ff', 14);

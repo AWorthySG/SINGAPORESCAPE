@@ -1,0 +1,102 @@
+/* Travel tickets and evidence slips sit inside the usual window frame. */
+#game-root .ip-book {
+  --ip-ink: #14202b;
+  --ip-paper: #fffaf0;
+  --ip-green: #1f4a4f;
+  --ip-mint: #8fdcac;
+  container-type: inline-size;
+  color: var(--ip-ink);
+  font: 700 var(--fs-md)/1.36 var(--font);
+  text-align: left;
+  max-width: 650px;
+  margin: auto;
+  overflow-wrap: anywhere;
+  padding: 4px 4px 12px;
+}
+#game-root .ip-book * { box-sizing: border-box; min-width: 0; }
+#game-root .ip-book [hidden] { display: none; }
+#game-root .ip-book h3 { color: inherit; margin: 4px 0; font: 950 var(--fs-lg)/1.23 var(--font); }
+#game-root .ip-book p { margin: 6px 0 10px; }
+#game-root .ip-book p:last-child { margin-bottom: 0; }
+#game-root .ip-book b { font-weight: 950; }
+#game-root .ip-book small, #game-root .ip-muted { display: block; font-size: var(--fs-xs); color: #526168; }
+#game-root .ip-book button {
+  display: block; width: 100%; min-height: 44px; border-radius: 14px; font: 900 var(--fs-sm)/1.24 var(--font);
+  color: var(--ip-ink); background: var(--ip-paper); padding: 9px 12px; text-align: center;
+  border: 2px solid var(--ip-ink); box-shadow: 0 2px 0 rgb(20 32 43 / 26%); touch-action: manipulation;
+  white-space: normal; margin: 9px 0; cursor: pointer;
+}
+#game-root .ip-book button.ip-main { background: var(--ip-mint); }
+#game-root .ip-book button:is(:hover, .ip-on) { background: #e4f3e9; }
+#game-root .ip-book button:disabled { opacity: .58; cursor: default; text-decoration: line-through; }
+#game-root .ip-book :focus-visible { outline: 3px solid #379274; outline-offset: 2px; }
+#game-root .ip-book button:active { transform: translateY(2px); box-shadow: none; }
+#game-root .ip-book :is(.ip-cover,.ip-ticket,.ip-quiz,.ip-evidence,.ip-reward,.ip-lead) {
+  padding: 12px; border-radius: 14px; border: 2px solid var(--ip-ink); margin: 0 0 12px;
+  background: var(--ip-paper); box-shadow: 0 3px 0 rgb(20 32 43 / 14%);
+}
+#game-root .ip-book .ip-cover {
+  display: grid; gap: 13px; grid-template-columns: min(23%,104px) 1fr; align-items: center;
+  background: radial-gradient(ellipse at 10% 0%, #407a65, transparent 55%), linear-gradient(115deg,#24535b,#15383b);
+  color: #fbf0de; outline: 1px dashed #ffe9af9c; outline-offset: -6px; padding: 18px;
+}
+#game-root .ip-cover small { color: #ffe3a3; font-weight: 900; }
+#game-root .ip-cover p { font-size: var(--fs-sm); color: inherit; }
+#game-root .ip-book .ip-seal {
+  aspect-ratio: 1; width: 100%; padding: 6%; object-fit: contain; background: #ffedc5;
+  border: 3px double #92602a; border-radius: 50%; box-shadow: 0 0 0 3px #f5c451; transform: rotate(-8deg);
+}
+#game-root .ip-book progress {
+  display: block; width: 100%; appearance: none; height: 10px; border-radius: 8px;
+  background: #10292c; border: none; overflow: hidden; margin: 8px 0 0; accent-color: var(--ip-mint);
+}
+#game-root .ip-book progress::-webkit-progress-bar { background: #10292c; }
+#game-root .ip-book progress::-webkit-progress-value { background: var(--ip-mint); }
+#game-root .ip-book progress::-moz-progress-bar { background: var(--ip-mint); }
+#game-root .ip-book :is(.ip-actions,.ip-top,.ip-linehead) {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between;
+}
+#game-root .ip-actions { margin: 10px 0; }
+#game-root .ip-actions button { flex: 1 1 128px; margin: 0; border-radius: 24px; }
+#game-root .ip-actions button[aria-pressed=true] { background: var(--ip-green); color: var(--ip-paper); }
+#game-root .ip-book :is(.ip-case,.ip-line,.ip-evidence) {
+  display: grid; align-items: center; text-align: left; gap: 10px;
+  grid-template-columns: min(18%,68px) minmax(0,1fr) auto;
+}
+#game-root .ip-case small { font-weight: 700; margin-top: 4px; }
+#game-root .ip-illustration { width: 100%; aspect-ratio: 1; object-fit: contain; }
+#game-root .ip-arrow { color: var(--ip-green); font-size: var(--fs-title); }
+#game-root .ip-book .ip-line { grid-template-columns: minmax(0,1fr) auto; }
+#game-root .ip-book .ip-linehead { justify-content: flex-start; gap: 6px; }
+#game-root .ip-linehead :last-child { flex: 1; }
+#game-root .ip-badge, #game-root .ip-count { padding: 4px 8px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+#game-root .ip-count { background: #fde9b6; color: #714702; }
+#game-root .ip-top button { width: auto; margin: 0; }
+#game-root .ip-top > div { flex: 1 1 130px; }
+#game-root .ip-ticket .ip-top { padding-bottom: 8px; border-bottom: 2px dashed #1f4a4f5e; }
+#game-root .ip-entrance { width: min(42%,180px); height: auto; object-fit: contain; }
+#game-root .ip-book .ip-evidence { grid-template-columns: min(24%,100px) 1fr; font-size: var(--fs-sm); }
+#game-root .ip-thumbnail { width: 100%; }
+#game-root .ip-book .ip-reward { color: #654408; background: #fde9b6; }
+#game-root .ip-book .ip-lead { background: #e4f3e9; border-left: 6px solid var(--ip-green); }
+#game-root .ip-note:not(:empty), #game-root .ip-warning { color: #8e3c31; padding: 6px; }
+#game-root .ip-book .ip-hint { background: #fbf0de; box-shadow: none; border-style: dashed; }
+#game-root .ip-book .ip-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin-top: 14px; }
+#game-root .ip-grid button.ip-stamp {
+  border: 2px dashed #78898a; background: #f2ebdc; margin: 0; padding: 7px 4px; border-radius: 10px;
+  display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: flex-start;
+}
+#game-root .ip-grid button.ip-earned { border: 2px solid #1f4a4f; background: #e4f3e9; }
+#game-root .ip-grid button:hover { border-color: var(--ip-ink); background: #fff6e4; }
+#game-root .ip-grid .ip-print { width: 94%; aspect-ratio: 1.6; object-fit: contain; }
+#game-root .ip-stamp:not(.ip-earned) .ip-print { filter: grayscale(1); opacity: .72; }
+#game-root .ip-earned small { color: #175948; }
+@container (max-width: 390px) {
+  #game-root .ip-book .ip-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #game-root .ip-book .ip-cover { padding: 14px; }
+  #game-root .ip-ticket .ip-top { gap: 5px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #game-root .ip-book .ip-reward { animation: ip-note-in .22s ease-out; }
+  @keyframes ip-note-in { from { opacity: .4; transform: translateY(5px) rotate(-1deg); } }
+}

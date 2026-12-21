@@ -1,4 +1,6 @@
 import { ITEMS } from '../data/items.js';
+import { OUTINGS, chooseOuting, currentOuting, outingPin, walkTile } from '../game/petWalks.js';
+import { districtArtwork } from '../data/districtVisuals.js';
 import { PET_BY_ID } from '../game/pets.js';
 import { itemIconSVG } from '../render/icons.js';
 import { drawWardrobe } from './wardrobeui.js';
@@ -10,7 +12,7 @@ import {
   stage, phase, bond, feed, breed, mealGain, assist,
 } from '../game/personal.js';
 
-const pages = { home: 'City home', pets: 'Companions', wardrobe: 'Wardrobe' };
+const pages = { home: 'City home', pets: 'Companions', walks: 'Walks', wardrobe: 'Wardrobe' };
 const fmt = n => n.toLocaleString('en-SG');
 const clamp = n => Math.max(0, Math.min(100, Math.round(n)));
 function el(root, tag, cls, text) {
@@ -186,13 +188,15 @@ function dress(root, g, view, refresh) {
   });
 }
 
+function companionName(s,p) {
+  const n = s.young.indexOf(p);
+  return PET_BY_ID[p.id].name + (n < 0 ? '' : ' Jr. ' + (n+1));
+}
+
 function nursery(root, g, view, refresh) {
   const s = personal(g);
   const family = Object.keys(g.pets.owned).map(id => pal(g,id)).filter(Boolean).concat(s.young);
-  function name(p) {
-    const n = s.young.indexOf(p);
-    return PET_BY_ID[p.id].name + (n < 0 ? '' : ' Jr. ' + (n+1));
-  }
+  const name = p => companionName(s,p);
   const active = following(g);
   const p = family.includes(view.pet) ? view.pet : active || family[0];
   const row = el(root,'div','row');
@@ -243,6 +247,15 @@ function nursery(root, g, view, refresh) {
     p.accessory = Number(i); g.saveSoon = true; refresh('Accessory saved.');
   });
   accessory.value = p.accessory;
+  if (active === p) {
+    const outing = currentOuting(g);
+    const go = button(root,'',() => { view.page = 'walks'; view.anchorTop = true; refresh(); });
+    go.className = 'ps-walk-link';
+    const icon = el(go,'img');
+    icon.src = 'assets/icons/ui-compass.webp'; icon.alt = ''; icon.width = icon.height = 34;
+    el(go,'span','',outing ? outing.title + ' · ' + outing.have + '/' + outing.need + ' in ' + outing.district :
+      'Walk with ' + name(p) + ' · earn a keepsake');
+  } else el(root,'small','','Choose Follow me to take this companion on a walk.');
   el(root,'p','',action + ' outside combat. ' + (stage(p) ? 'All companions share a cooldown.' : 'Unlocks at 30 bond.'));
   const help = button(root,'',() => refresh(assist(g) ? 'Your companion helped out!' :
     'Leave combat first and use this when your meter is below full.'));
@@ -293,17 +306,19 @@ export function openPersonal(ui, page = 'home') {
     const root = el(body,'section','panel');
     const refresh = next => {
       if (!root.isConnected) return;
-      const before = body.scrollTop;
+      const before = view.anchorTop ? 0 : body.scrollTop;
+      view.anchorTop = false;
       draw(body,next);
       body.scrollTop = before;
     };
     const nav = el(root,'nav','row');
     for (const [key, title] of Object.entries(pages)) {
-      button(nav,title,() => { view.page = key; refresh(); body.scrollTop = 0; },key === view.page);
+      button(nav,title,() => { view.page = key; view.anchorTop = true; refresh(); },key === view.page);
     }
     if (text && typeof text === 'string') el(root,'div','message',text).setAttribute('role','status');
     if (view.page === 'wardrobe') dress(root,g,view,refresh);
     else if (view.page === 'pets') nursery(root,g,view,refresh);
+    else if (view.page === 'walks') outings(root,ui,view,refresh);
     else decorate(root,g,view,refresh);
     ui.personalUpdate = () => { if (root.isConnected) view.update?.(); };
   };
@@ -313,6 +328,7 @@ export function openPersonal(ui, page = 'home') {
 
 export function installPersonal(ui) {
   const g = ui.game;
+  g.player.onWalkTile = () => { if (g.pets?.active && !document.hidden) walkTile(g,bond); };
   ui.openPersonal = page => openPersonal(ui,page);
   ui.shareRoom = () => shareRoom(g);
   ui.visitRoom = (data,name) => {
@@ -338,4 +354,123 @@ export function installPersonal(ui) {
     if (ui.modal?.kind === 'personal') ui.personalUpdate?.();
     else ui.personalUpdate = null;
   });
+}
+
+function walkArt(root, route, step, complete) {
+  const art = districtArtwork(route.stops[step][0]);
+  const tile = el(root,'div','view');
+  tile.style.backgroundColor = art.paper;
+  const place = el(tile,'img','landmark');
+  place.src = art.scenery || art.src;
+  place.alt = art.landmark;
+  if (art.scenery) place.classList.add('ps-landscape');
+  const stamp = el(tile,'img','stamp');
+  stamp.src = 'assets/icons/item-' + route.sticker + '.webp';
+  stamp.alt = route.souvenir;
+  if (complete) tile.classList.add('ps-earned');
+}
+
+function outings(root, ui, view, refresh) {
+  const g = ui.game, p = following(g), current = currentOuting(g);
+  const section = el(root,'section','walks');
+  const summary = el(section,'div','walk-header');
+  const portrait = el(summary,'div','walk-portrait');
+  if (p) {
+    portrait.innerHTML = petArt(p.id,55);
+    loadCutoutPortraits(portrait);
+    portrait.style.filter = COATS[p.coat][1];
+  } else {
+    const artwork = el(portrait,'img');
+    artwork.src = 'assets/icons/ui-pets.webp'; artwork.alt = '';
+  }
+  const changePet = () => { view.page = 'pets'; view.pet = null; view.anchorTop = true; refresh(); };
+  const copy = el(summary,'div');
+  const trips = p?.walks?.trips || {};
+  const earned = OUTINGS.filter(t => trips[t.id]?.day);
+  el(copy,'h3','',p ? companionName(personal(g),p) + '’s walks' : 'Companion walks');
+  if (!p) {
+    el(copy,'p','','Pick a companion to start a walk.');
+    el(section,'p','','Every pet keeps a separate album. Bring one along to explore Singapore and collect five illustrated keepsakes.');
+    button(section, 'Choose a companion',changePet).className = 'ps-start';
+    return;
+  }
+  el(copy,'p','',earned.length + '/' + OUTINGS.length + ' keepsakes · ' + p.bond + '/100 bond');
+  const route = OUTINGS.find(o => o.id === current?.id);
+  const switchTo = id => {
+    if (!chooseOuting(g,p,id)) return refresh('Choose a living character and a following companion to start.');
+    view.anchorTop = true;
+    refresh(id ? '' : 'Walk paused. Your explored tiles are saved.');
+  };
+  const show = district => {
+    const pin = outingPin(g.world,district);
+    if (!pin) return refresh('This district is unavailable here.');
+    ui.openWorldMap(pin, { view: 'terrain', back: () => openPersonal(ui,'walks') });
+  };
+  if (current) {
+    const card = el(section,'article','walk-card');
+    const head = el(card,'div','walk-row');
+    walkArt(head,route,current.leg - 1,false);
+    const intro = el(head,'div');
+    el(intro,'small','','Stop ' + current.leg + ' of ' + current.legs + ' · ' + route.title);
+    el(intro,'h3','',current.district);
+    const count = el(intro,'strong');
+    const meter = el(card,'progress');
+    meter.max = current.need; meter.setAttribute('aria-label','Distinct tiles visited');
+    const status = el(card,'p');
+    const actions = el(card,'div','row');
+    button(actions,'Show on map',() => show(current.district));
+    button(actions,'Keep walking',() => ui.closeModal()).className = 'ps-start';
+    const steps = el(card,'ol','stops');
+    route.stops.forEach(([name,tiles],i) => {
+      const leg = el(steps,'li','',name);
+      if (i === current.leg - 1) leg.setAttribute('aria-current','step');
+      el(leg,'span','',i < current.leg - 1 ? 'Done' : tiles + ' tiles');
+    });
+    el(card,'strong','reward',route.souvenir + ' keepsake · +' + (current.leg === current.legs ? 6 : 3) + ' bond at this stop');
+    button(card,'Pause walk',() => switchTo(null));
+    view.update = () => {
+      const latest = currentOuting(g);
+      if (latest?.id !== current.id || latest.leg !== current.leg || following(g) !== p) return refresh();
+      if (meter.value !== latest.have || !count.textContent) {
+        count.textContent = latest.have + ' / ' + latest.need + ' new tiles';
+        meter.value = latest.have;
+      }
+      const tip = g.world.zoneAt(g.player.x,g.player.y)?.name === latest.district ?
+        'You’re here. Steer or tap the ground to explore new tiles.' : 'Travel to ' + latest.district + ' and explore on foot.';
+      if (status.textContent !== tip) status.textContent = tip;
+    };
+    view.update();
+  }
+  if (earned.length < OUTINGS.length) {
+    el(section,'p','', 'Earn 3 bond per stop and 6 at the final stop, up to 100. Auto and travel jumps earn no tiles. Switching walks or companions keeps your progress.');
+    if (OUTINGS.length > earned.length + (current ? 1 : 0)) el(section,'h3','',current ? 'Other walks' : 'Choose a walk');
+  }
+  for (const o of OUTINGS) {
+    const t = trips[o.id];
+    if (current?.id === o.id || t?.day) continue;
+    const card = el(section,'article','walk-card');
+    const row = el(card,'div','walk-row');
+    walkArt(row,o,t?.step || 0,false);
+    const info = el(row,'div');
+    el(info,'strong','',o.title);
+    el(info,'p','',o.stops.map(([district]) => district).join(' → '));
+    const tiles = o.stops.reduce((n,[,k]) => n+k,0);
+    el(info,'small','',tiles + ' tiles · +' + (o.stops.length*3+3) + ' bond');
+    const controls = el(card,'div','row');
+    el(controls,'span','reward',o.souvenir);
+    button(controls,t ? 'Resume' : current ? 'Switch walk' : 'Start walk',() => switchTo(o.id)).className = 'ps-start';
+  }
+  if (earned.length) el(section,'h3','','Souvenir album');
+  for (const o of earned) {
+    const page = el(section,'details','walk-card');
+    page.open = earned.length === 1 || earned.length === OUTINGS.length;
+    const header = el(page,'summary','walk-row');
+    walkArt(header,o,o.stops.length-1,true);
+    const cover = el(header,'div');
+    el(cover,'small','','Day ' + trips[o.id].day + ' · ' + o.title);
+    el(cover,'strong','',o.souvenir);
+    el(page,'p','memory',o.memory);
+    el(page,'small','',o.stops.map(([n]) => n).join(' → '));
+  }
+  button(section,'Change companion',changePet);
 }

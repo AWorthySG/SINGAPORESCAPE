@@ -1,6 +1,8 @@
 import { gameNow, setGameTimeout, clearGameTimer } from '../core/loop-controller.js';
-import { REACTION_SHORTCUT, STEP_SHORTCUT, shortcutLabel } from '../data/keyboard.js';
+import { REACTION_SHORTCUT, STEP_SHORTCUT, shortcutChord, shortcutLabel } from '../data/keyboard.js';
 import { NPCS } from '../data/npcs.js';
+import { ACCOUNT_OWNER_KEY } from '../game/accountsave.js';
+import { DRILL_FOES, drillPlan, drillRound } from '../game/reactionDrill.js';
 import { inHazard } from '../game/bossmech.js';
 import { knownBossMove } from '../game/bosspractice.js';
 import { createBattleRecord } from '../game/battleRecord.js';
@@ -91,6 +93,7 @@ function replay(box, { frames, cls }) {
   };
   scrub.oninput = () => { pos = Number(scrub.value); pause(); draw(); };
   draw();
+  return pause;
 }
 
 export function openBattleCoach(ui) {
@@ -98,7 +101,7 @@ export function openBattleCoach(ui) {
   ui.openModal('Battle coach', body => {
     const box = document.createElement('div');
     box.className = 'battle-coach';
-    body.append(box);
+    body.replaceChildren(box);
     const [block, counter, mult] = reactionStyle(g);
     const guardKey = shortcutLabel(g.shortcutBindings, REACTION_SHORTCUT);
     const stepKey = shortcutLabel(g.shortcutBindings, STEP_SHORTCUT);
@@ -123,6 +126,14 @@ export function openBattleCoach(ui) {
         <p><b>Dodge${stepKey ? ' · ' + stepKey : ''}</b> Step clear of an incoming blow or red marker in the final 0.48s for +15% crit chance for 3s. You must land outside the danger area.</p>
         <p><b>Perfect finish</b> Meet a manual combo’s bonus condition and release its last skill within 2s of the second skill for an extra 3.6s combat bonus.</p>
       </details>`;
+    const drill = document.createElement('button');
+    drill.type = 'button';
+    drill.className = 'bc-start';
+    drill.innerHTML = '<span>Practise reactions<small>6 rounds · Guided or shuffle</small></span>';
+    const art = portraitFor('macaque_alpha', NPCS.macaque_alpha);
+    drill.prepend(marker(art?.src, '◆', art?.tint));
+    drill.onclick = () => openReactionDrill(ui);
+    box.prepend(drill);
     if (!report) return;
     const { lastHit, bossId } = report;
     box.querySelector('h3').textContent = 'Defeated by ' + lastHit.from;
@@ -133,7 +144,7 @@ export function openBattleCoach(ui) {
       btn.hidden = false;
       btn.onclick = () => { ui.closeModal(); openBossPractice(ui, bossId); };
     }
-    replay(box, report);
+    ui.modal.leaveArena = replay(box, report);
   });
 }
 
@@ -180,4 +191,203 @@ export function installBattleCoach(ui) {
   btn.onclick = e => { if (e.detail === 0) ui.timedResponse(); };
   g.bus.on('reaction', refresh);
   g.bus.on('tick', refresh);
+}
+
+// Only completed sets count. Keep scores local and separate for each
+// signed-in player, with a session fallback if private storage is blocked.
+const drillScores = new Map();
+function drillBest(mode, score) {
+  let key = 'singaporescape:reaction-drill:' + mode + ':';
+  try { key += localStorage.getItem(ACCOUNT_OWNER_KEY) || 'guest'; } catch { /* session only */ }
+  let best = drillScores.get(key) || 0;
+  try {
+    const saved = Number(localStorage.getItem(key));
+    if (Number.isInteger(saved) && saved <= 6) best = Math.max(best, saved);
+  } catch { /* session only */ }
+  if (score > best) {
+    drillScores.set(key, score);
+    try { localStorage.setItem(key, String(score)); } catch { /* session only */ }
+  }
+  return best;
+}
+
+function openReactionDrill(ui) {
+  const g = ui.game, cls = g.jobClass, mode = g.combatMode();
+  const [guard, counter] = reactionStyle(g);
+  const keys = [REACTION_SHORTCUT, STEP_SHORTCUT].map(k => shortcutLabel(g.shortcutBindings, k));
+  ui.openModal('Reaction drills', body => {
+    const modal = ui.modal, events = new AbortController();
+    const box = document.createElement('section');
+    box.className = 'battle-coach bc-drill';
+    box.innerHTML = `<div class="bc-modes"><button type="button">Guided</button><button type="button">Shuffle</button></div>
+      <div class="bc-score"><b></b><span></span><small></small></div>
+      <div class="bc-ring">
+        <b></b>
+        <div class="bc-stage" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <strong role="status"></strong><div class="bc-track"><i></i></div>
+      </div>
+      <div class="bc-input"><button type="button"><b></b><small></small></button>
+        <button type="button"><b>Dodge</b><small></small></button></div>
+      <button type="button" class="bc-next"></button>
+      <p class="bc-tip" aria-live="polite"></p>
+      <p class="bc-note">Practice only · No rewards or supplies used. Best scores stay on this device.</p>`;
+    body.replaceChildren(box);
+    const find = s => box.querySelector(s);
+    const modes = [...find('.bc-modes').children], controls = [...find('.bc-input').children];
+    const name = find('.bc-ring b'), stage = find('.bc-stage'), cue = find('.bc-ring strong');
+    const bar = find('.bc-track i'), tip = find('.bc-tip'), next = find('.bc-next');
+    const [round, tally, record] = find('.bc-score').children;
+    const hero = marker(heroArtSrc(cls), '●');
+    const foes = {};
+    for (const [kind, id] of Object.entries(DRILL_FOES)) {
+      const art = portraitFor(id, NPCS[id]);
+      foes[kind] = marker(art?.src, '◆', art?.tint);
+    }
+    hero.className = 'bc-hero';
+    stage.append(hero);
+    const labels = { guard, counter, dodge: 'Dodge', interrupt: 'Interrupt' };
+    const hints = {
+      guard: 'Tap ' + guard + ' on gold. After impact, tap the same button on green for ' + counter + '.',
+      dodge: 'Tap Dodge as gold appears. Your two-tile step needs time to get out of red.',
+      interrupt: 'Tap Interrupt on gold to break Tidal Coil before the cast ends.',
+    };
+    const attacks = { guard: 'Close strike', dodge: 'Red ground marker', interrupt: 'Tidal Coil' };
+    let shuffle, plan, index, score, active, pausedAt, timer, advance, start, lastPhase;
+    function stageFoe(kind) {
+      const foe = foes[kind];
+      for (const node of Object.values(foes)) node.remove();
+      name.textContent = NPCS[DRILL_FOES[kind]].name + ' · ' + attacks[kind];
+      stage.dataset.kind = kind;
+      stage.children[kind === 'guard' ? 3 : 5].append(foe);
+      hero.style.transform = 'translateX(200%)';
+      controls[0].firstChild.textContent = kind === 'interrupt' ? labels.interrupt : guard;
+    }
+    function showScore() {
+      round.textContent = 'Round ' + (index + 1) + '/' + plan.length;
+      tally.textContent = score + ' clean';
+      record.textContent = 'Best ' + drillBest(shuffle) + '/' + plan.length;
+    }
+    function prepare(mixed) {
+      shuffle = mixed;
+      index = score = 0;
+      plan = drillPlan(shuffle);
+      modes.forEach((button, i) => button.setAttribute('aria-pressed', String(!!i === mixed)));
+      showScore();
+      stageFoe(plan[0].kind);
+      box.dataset.phase = 'ready';
+      cue.textContent = 'Wait for gold · ' + PERFECT_MS + ' ms to act';
+      bar.style.transform = 'scaleX(1)';
+      next.textContent = 'Start practice';
+      tip.textContent = (shuffle ? 'Random order and timing. Read the attack. ' : 'Six rounds with hints. ') +
+        'Use ' + guard + ' for a strike, Interrupt for a cast and Dodge for red tiles. Tap again on green to counter.';
+    }
+    function result(state) {
+      active = false;
+      controls.forEach(btn => { btn.disabled = true; });
+      const kind = plan[index].kind;
+      if (state.success) score++;
+      const last = index + 1 === plan.length;
+      const newBest = last && score > drillBest(shuffle, score);
+      showScore();
+      box.dataset.phase = state.success ? 'won' : 'lost';
+      bar.style.transform = 'scaleX(1)';
+      const feedback = {
+        early: ['Too soon', 'Wait for gold. The first tap counts.'],
+        late: ['Time up', hints[kind]],
+        wrong: ['Wrong move', hints[kind]],
+        inDanger: ['Still in red', 'You stepped too late to clear both tiles. Tap closer to the start of gold.'],
+        missedCounter: ['Guarded · No counter', 'After impact you have 1.8s to tap ' + counter + ' on green.'],
+        clear: ['Perfect dodge', 'In combat this grants +15% crit chance for 3s.'],
+        broken: ['Cast broken', 'You interrupted Tidal Coil without spending SP.'],
+        countered: [counter + ' · 100 → ' + state.damage, 'In combat, land your next direct main-hand hit on the same foe within 3s.'],
+      };
+      const [title, advice] = feedback[state.reason];
+      cue.textContent = title + (state.success ? ' · ' + state.ms + ' ms' : '');
+      tip.textContent = (last ? (newBest ? 'New personal best! ' : 'Set complete. ') + score + '/6 clean. ' : '') + advice;
+      next.textContent = last ? 'Play again' : 'Next round';
+      find('.bc-modes').hidden = !last;
+      next.focus({ preventScroll: true });
+    }
+    function paint(state) {
+      if (state.x != null) hero.style.transform = 'translateX(' + (state.x * 100) + '%)';
+      if (state.phase === 'result') return result(state);
+      bar.style.transform = 'scaleX(' + state.progress + ')';
+      const phase = state.phase;
+      if (phase === lastPhase) return;
+      lastPhase = box.dataset.phase = phase;
+      const kind = plan[index].kind;
+      if (phase === 'counter') {
+        controls[0].firstChild.textContent = counter;
+        tip.textContent = 'Tap ' + counter + ' within 1.8s to arm the next hit.';
+      }
+      cue.textContent = phase === 'wait' ? 'Wait for gold' : phase === 'committed' ?
+        (kind === 'guard' ? 'Guard ready · Wait for green' : 'Stepping clear…') : labels[phase] + ' now';
+    }
+    function cancel() {
+      if (timer != null) clearGameTimer(timer);
+      timer = null;
+    }
+    function update(input) {
+      cancel();
+      if (!active || pausedAt != null || ui.modal !== modal || !box.isConnected) return;
+      paint(advance(gameNow() - start, input));
+      if (active) timer = setGameTimeout(() => update(), 20);
+    }
+    function pause() {
+      if (!active || pausedAt != null) return;
+      pausedAt = gameNow();
+      cancel();
+      controls.forEach(btn => { btn.disabled = true; });
+      box.dataset.phase = 'paused';
+      cue.textContent = 'Paused';
+      next.textContent = 'Resume';
+    }
+    function play() {
+      if (ui.modal !== modal || document.hidden) return;
+      if (active && pausedAt == null) return pause();
+      if (pausedAt != null) {
+        start += gameNow() - pausedAt;
+        pausedAt = null;
+      } else {
+        if (advance && ++index >= plan.length) prepare(shuffle);
+        const data = plan[index];
+        showScore();
+        stageFoe(data.kind);
+        tip.textContent = shuffle ? 'Watch the attack. Each round counts once.' : hints[data.kind];
+        advance = drillRound(data, cls, mode);
+        start = gameNow();
+      }
+      active = true;
+      lastPhase = null;
+      next.textContent = 'Pause';
+      controls.forEach(btn => { btn.disabled = false; });
+      find('.bc-modes').hidden = true;
+      body.scrollTop = 0;
+      update();
+    }
+    next.onclick = play;
+    modes.forEach((btn, i) => { btn.onclick = () => { advance = null; prepare(!!i); }; });
+    function input(i) {
+      if (!active || pausedAt != null || ui.modal !== modal || keyboardBlocked(ui, g, true)) return;
+      update(i ? 'step' : 'react');
+    }
+    controls.forEach((btn, i) => {
+      btn.disabled = true;
+      btn.lastChild.textContent = keys[i];
+      btn.onpointerdown = e => { if (e.button === 0) { e.preventDefault(); input(i); } };
+      btn.onclick = e => { if (e.detail === 0) input(i); };
+    });
+    document.addEventListener('keydown', e => {
+      if (!active || pausedAt != null || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey ||
+          e.isComposing || e.target?.closest?.('input,textarea,select,[contenteditable]')) return;
+      const key = shortcutChord(e), i = keys.indexOf(key);
+      if (!key || i < 0 || keyboardBlocked(ui, g, true)) return;
+      e.preventDefault();
+      if (!e.repeat) input(i);
+    }, { signal: events.signal, capture: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }, { signal: events.signal });
+    window.addEventListener('blur', pause, { signal: events.signal });
+    modal.leaveArena = () => { active = false; cancel(); events.abort(); };
+    prepare(false);
+  }, { back: () => openBattleCoach(ui), backLabel: 'Battle coach' });
 }

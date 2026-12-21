@@ -6,6 +6,8 @@ import { readAwakening, resetAwakening } from './awakenings.js';
 import { resetManualCombo } from './manualCombos.js';
 import { loadFirstJourney } from './firstjourney.js';
 import { readGuide } from './newcomer.js';
+import { readPassport, readPhonePins } from './passport.js';
+import { readHunterGoal } from './hunterGuide.js';
 import { readCraftingProject, readSavedCraftingProject } from './craftingtracker.js';
 import { readTrip } from './tripplanner.js';
 import { LANDMARK_LIMIT, readDestinations, readLandmarks } from './destinations.js';
@@ -263,6 +265,9 @@ function captureSnapshot(game, reuseSlots) {
     trainingSafety: game.trainingSafety,
     firstJourney: game.firstJourney || undefined,
     neighbourhoods: game.neighbourhoods && readNeighbourhoods(game.neighbourhoods),
+    passport: game.passport && readPassport(game.passport),
+    phonePins: game.phonePins?.length ? readPhonePins(game.phonePins) : undefined,
+    hunterGoal: game.hunterGoal ? { ...game.hunterGoal } : undefined,
     craftingProject: readCraftingProject(game.craftingProject) || undefined,
     tripStops: game.tripStops?.length ? readTrip(game.world, game.tripStops) : undefined,
     personalLandmarks: game.personalLandmarks?.length ? readLandmarks(game.world, game.personalLandmarks) : undefined,
@@ -948,6 +953,9 @@ export function restoreSnapshot(game, data) {
   migrateDeliveryRider(game, data);
   loadFirstJourney(game, data.firstJourney);
   game.neighbourhoods = readNeighbourhoods(data.neighbourhoods);
+  game.passport = data.passport ? readPassport(data.passport) : undefined;
+  game.phonePins = readPhonePins(data.phonePins);
+  game.hunterGoal = readHunterGoal(data.hunterGoal);
   if (saveUsesLegacySkillXp(data)) rebaseQuestXp(game, data.skills);
   game.islandLife = data.islandLife ? restoreIslandLife(data.islandLife) : undefined;
   game.resumeTask = readResumeTask(game, data.resumeTask);
