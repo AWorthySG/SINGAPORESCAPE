@@ -100,3 +100,25 @@ Open the phone on the minimap, press **Shift+U** or use **Settings → Display �
 Join an island through **Shared island** first. **KampongChat** offers friend requests, session messages, privacy settings and home invitations. Decide which gear and awards to share. Use **Find party** to list an activity or join a beginner-friendly group. **Mentors** lets two friends agree to learn together.
 
 In boss battles, use two different classes’ skills within 2.5 seconds to trigger a joint effect. **Makan** opens shared hawker shifts for two to four, with stations, timed orders and raid-token tips. **Island News** announces rotating emergencies at Marina Bay, MacRitchie and Chinatown. Travel within twelve tiles to help. Pick the highlighted role for extra progress. Everyone who contributes earns a bonus raid token if the team finishes in time.
+
+## Outings
+
+Open the **Island phone** beside the minimap or press **Shift+U**. Choose **Edit pins**, tap up to four apps and press **Done**. Pins are saved with your character. An active case, a tracked hunt and your current companion’s walk have shortcuts above the pinned apps.
+
+### Island Passport
+
+**Mysteries** has eight cases. Start with **The fourth whistle** to follow a birdsong across the north of Singapore. Each case has three station riddles. Choose the station that matches the clue. Guessing and revealing the station code are free. Use **Show on map** to plan a route or pay the usual 30 coins to ride. When you reach the district, open the Passport again and choose **Collect evidence**. Read your three notes and answer the final question. Each solved case pays 180 coins once and unlocks its illustrated cover. Tap a solved case to change your cover. Pausing or choosing another case keeps your notes.
+
+**Stamps** includes earlier visits, playable future stops and branch stations. An interchange counts once in the overall album and towards each line it connects. Open a line to filter for missing stamps, tap a station to see its entrance and travel options, and collect one Forager’s lamp per completed line. The stamp book and cases use the expanded Singapore map.
+
+### Hunter guide
+
+Compare non-aggressive creatures by habitat, level and estimated Hunter XP. **Go** walks towards the nearest matching creature or a respawn point at that site. It can interrupt Auto. **Map** shows more travel options. Track 5, 15 or 30 defeats of one species. Manual combat and Auto Battle count eligible kills in any habitat. The goal records actual Hunter XP and extra catches as you earn them. Finishing adds no separate reward. Choose **Repeat** to start another tally.
+
+### Pet walks
+
+Bring a companion and choose a walk. **Breakfast patrol** starts in Kampong Glam. Move manually across different tiles within each named district. Repeated tiles, automatic trips, teleports and dodge steps do not count. Each intermediate stop earns 3 bond, the last earns 6, up to the usual 100. Each companion has its own progress and can earn five illustrated keepsakes. Find them in **Pets** or **Pet walks**.
+
+### Battle Coach
+
+Open **Battle coach → Practise reactions** for a six-round **Guided** or **Shuffle** set. Watch the cue and act on gold. Use your class guard for a strike, then press again on green to counter. Interrupt a cast or dodge out of the danger tiles. The default shortcuts are **Shift+H** for guard, counter or interrupt, and **Shift+Y** for dodge. Practice uses separate characters and awards no XP or items. Personal bests stay on this device.

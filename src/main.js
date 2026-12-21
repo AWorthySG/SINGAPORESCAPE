@@ -31,6 +31,8 @@ import { SharedIsland } from './game/sharedIsland.js';
 import { recoverTrade } from './game/tradeCheckpoint.js';
 import { installIslandPanel } from './ui/islandPanel.js';
 import { installIslandPhone } from './ui/islandPhone.js';
+import { installPassport } from './ui/passport.js';
+import { installHunterGuide } from './ui/hunterGuide.js';
 import { mountInstallOffer } from './ui/installation.js';
 import { TitleScreen } from './ui/title.js';
 import { installCinematicUI } from './ui/cinematicui.js';
@@ -271,6 +273,9 @@ ui.setPerf = (on) => {
 };
 try { if (localStorage.getItem(PERF_KEY) === '1') showPerf(true); } catch { /* ignore */ }
 
+// Register tracked activities before the HUD restores saved pins.
+installPassport(ui);
+installHunterGuide(ui);
 ui.init();
 // A slow font load can leave fallback letters baked into HUD bitmaps.
 // Let play start on time and repaint the cached labels once Nunito is ready.

@@ -1,7 +1,7 @@
 import { formatNumber } from '../core/utils.js';
 import { MRT_FARE, MRT_LINES, MRT_STATION_ART, MRT_STATION_SIGNS, stationArtSrc } from '../data/transport.js';
 import { ENTRANCES } from '../render/rail/entrances.js';
-import { MRT_ROUTES } from '../data/mrtNetwork.js';
+import { MRT_BRANCHES, MRT_ROUTES } from '../data/mrtNetwork.js';
 import { playIconHTML } from '../render/icons.js';
 import { SHOPFRONTS } from '../render/shopfronts.js';
 import { drawStreetPreview } from '../render/streetArt.js';
@@ -22,10 +22,7 @@ export function mrtBadgesHTML(badges) {
 
 // Keep each branch in station order after its main line. Show a junction
 // once per line, even where more than one branch shares the same platform.
-export const MRT_BRANCHES = {
-  NS: ['NS'], EW: ['EW', 'CG'], NE: ['NE'], CC: ['CC'], DT: ['DT', 'DE'],
-  TE: ['TE'], JR: ['JS', 'JE', 'JW'], CR: ['CR', 'CP'],
-};
+export { MRT_BRANCHES };
 const order = Object.fromEntries(Object.entries(MRT_BRANCHES).map(([key, routes]) => {
   const ids = new Set(routes.flatMap(r => MRT_ROUTES[r]));
   return [key, new Map([...ids].map((id, i) => [id, i]))];

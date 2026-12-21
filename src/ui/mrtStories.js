@@ -106,6 +106,7 @@ export function openMrtStories(ui) {
       'A little story can appear on your first ride and every third ride after that. Choose a response or skip it. Watch for an extra platform between 10pm and 2am on the island clock.', 'leaf');
     renderButton(actions, 'Find a station · ' + MRT_FARE + ' coins per ride', () =>
       ui.openTransport(null, () => openMrtStories(ui)), 'ms-main');
+    if (ui.openPassport) renderButton(actions, 'Island Passport · Stamps and mysteries', () => ui.openPassport());
     const change = renderButton(actions, '', () => {
       s.silent = !s.silent;
       g.saveSoon = true;

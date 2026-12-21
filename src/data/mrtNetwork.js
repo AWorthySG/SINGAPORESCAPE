@@ -283,5 +283,11 @@ export const MRT_ROUTES = {
   CP: route('CP'),
 };
 
+// The directory and the passport group the same extensions together.
+export const MRT_BRANCHES = {
+  NS: ['NS'], EW: ['EW', 'CG'], NE: ['NE'], CC: ['CC'], DT: ['DT', 'DE'],
+  TE: ['TE'], JR: ['JS', 'JE', 'JW'], CR: ['CR', 'CP'],
+};
+
 // Keep the closing segment separate so the directory lists Promenade once.
 export const MRT_CIRCLE_LINK = ['bayfront', 'promenade'];

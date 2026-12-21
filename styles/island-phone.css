@@ -52,6 +52,23 @@
 #game-root :is(.sgphone,.sgphone-connect,.sg-projects) :focus-visible,
 #game-root #sgphone-button:focus-visible { outline: 3px solid #df792d; outline-offset: 2px; }
 #game-root .sgphone input { width:100%; font-size:16px; box-shadow: none; }
+#game-root .sgphone-tools {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 7px; align-items: center;
+}
+#game-root .sgphone-tools button { background: var(--paper); }
+#game-root .sgphone-tools button[aria-pressed=true] { background: #8fdcac; }
+#game-root .sgphone-note {
+  background: #fde9b6; color: #654408; border-radius: 10px; padding: 9px; margin: 10px auto;
+}
+#game-root .sgphone-resume { display: grid; gap: 7px; margin-top: 10px; }
+#game-root .sgphone-resume button {
+  display:grid; grid-template-columns: 34px 1fr 17px; align-items:center; gap:8px;
+  text-align:left; font-size:var(--fs-sm); line-height:1.22; background:#f8fff2;
+  padding:5px 8px; box-shadow:0 2px #17313c33;
+}
+#game-root .sgphone-resume button b { font-size:var(--fs-title); color:#1f4a4f; text-align:center; }
+#game-root .sgphone-resume button img { width:34px; height:34px; object-fit:contain; }
+#game-root .sgphone-resume button:hover { background: #e4f3e9; }
 #game-root :is(.sgphone,.sgphone-connect,.sg-projects) h3 {
   margin: 12px 0 6px; color: #144c46; font: 950 max(18px,var(--fs-md))/1.25 var(--font);
 }
@@ -72,6 +89,14 @@
 #game-root .sgphone-grid button:nth-child(4n+3) span { background:linear-gradient(155deg,#f1fff6,#86d8bd); }
 #game-root .sgphone-grid button:nth-child(4n) span { background:linear-gradient(155deg,#effaff,#a6d6f2); }
 #game-root .sgphone-grid button:hover { background:#ffffffbd; }
+#game-root .sgphone-grid button[aria-pressed] span { position:relative; }
+#game-root .sgphone-grid button[aria-pressed] span::after {
+  position:absolute; top:-6px; right:-6px; border-radius:50%; display:grid; place-items:center;
+  width:23px; height:23px; border:2px solid var(--ink); content:'+'; background:var(--paper);
+}
+#game-root .sgphone-grid button[aria-pressed=true] span::after { content:'✓'; background:#8fdcac; }
+#game-root .sgphone-grid button[aria-pressed=true] { background:#e4f3e9; box-shadow: inset 0 0 0 2px #3f9f69; }
+#game-root .sgphone-grid.sgphone-pins { border-bottom: 1px solid #17313c40; padding-bottom: 8px; }
 #game-root .sgphone-grid button:active span { transform:translateY(2px); }
 #game-root .sgphone-grid img { width:86%; height:86%; object-fit:contain; }
 #game-root .sgphone-connect { text-align:center; padding:20px; }
@@ -79,6 +104,9 @@
 #game-root .sgphone-connect p { margin: .6em 0 1em; }
 @container (max-width: 410px) { #game-root .sgphone-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @container (max-width: 286px) { #game-root .sgphone-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@container (min-width: 305px) and (max-width: 410px) {
+  #game-root .sgphone-grid.sgphone-pins { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
 #game-root .sg-projects article {
   margin:12px 0; padding:12px; border:2px solid var(--ink);
   background:var(--paper); border-radius:14px;

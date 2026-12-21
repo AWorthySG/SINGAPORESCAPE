@@ -161,8 +161,10 @@ export class Player extends Character {
   update(dt) {
     this._tickTimers(dt, false);
     // Placed somewhere new by the game (teleport, respawn, load): jump there.
-    if (this.x !== this._lx || this.y !== this._ly) { this.quickStep = null; this.fx = this.x; this.fy = this.y; }
+    const placed = this.x !== this._lx || this.y !== this._ly;
+    if (placed) { this.quickStep = null; this.fx = this.x; this.fy = this.y; }
     const budget = this.speed() * dt;
+    const fromX = this.fx, fromY = this.fy, stepping = this.quickStep;
     let moved = 0;
     if (this.quickStep) {
       const step = this.quickStep;
@@ -204,6 +206,10 @@ export class Player extends Character {
     // Keep the tile underfoot (and the tile "being stepped to") current.
     const tx = Math.round(this.fx), ty = Math.round(this.fy);
     if (this.walkable(tx, ty)) { this.x = this.tx = tx; this.y = this.ty = ty; }
+    // Do not award tiles for dodges, external warps or a path's corner
+    // correction. A very long frame can earn just its actual landing tile.
+    if (this.onWalkTile && !stepping && !placed && moved > 0 && (this.x !== this._lx || this.y !== this._ly)
+      && Math.hypot(this.fx - fromX, this.fy - fromY) <= moved + 1e-5) this.onWalkTile();
     this._lx = this.x; this._ly = this.y;
   }
 

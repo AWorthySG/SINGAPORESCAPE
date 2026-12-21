@@ -236,6 +236,24 @@ export const CULL_GOODS = {
     reptile: [{ id: 'lizard_skin', chance: 0.02 }],
   },
 };
+
+export const isHunterTarget = npc => isHarmless(npc) && CODEX_SET.has(npc.npcId);
+export const hunterGoods = (def, id) => CULL_GOODS.family[def.family] || CULL_GOODS.race[raceOf(def, id)] || [];
+
+// Keep the field journal on the award path. Codex counts include summons
+// and quill credit, and the XP event includes overflow at the skill cap.
+function recordHunterKill(game, id, gained, items) {
+  const goal = game.hunterGoal;
+  if (!goal || goal.id !== id || goal.count >= goal.target) return;
+  goal.count++;
+  goal.xp += gained || 0;
+  goal.items += items;
+  if (goal.count === goal.target) {
+    game.msg(`Hunter goal complete! ${getNpc(id).name} × ${goal.target} · ${Math.round(goal.xp).toLocaleString('en-GB')} Hunter XP earned · ${goal.items} extra items collected.`, 'level');
+    game.saveSoon = true;
+  }
+  game.bus.emit('huntergoal');
+}
 // The mosquito-net cape's Hunter XP bonus.
 export const NET_CAPE_HUNTER = 0.05;
 // Hunter bait: a baited trap's XP bonus and chance of a second catch.
@@ -488,9 +506,9 @@ export function onKill(game, npc) {
   }
   if (isHarmless(npc)) {
     // Hunter training XP, and now and then a hide, feather or meat.
-    game.skills.addXp('hunter', cullHunterBase(npc.def.level) * hunterXpMult(game));
-    const goods = CULL_GOODS.family[npc.def.family] || CULL_GOODS.race[raceOf(npc.def, id)] || [];
-    for (const g of goods) {
+    const gained = game.skills.addXp('hunter', cullHunterBase(npc.def.level) * hunterXpMult(game));
+    let items = 0;
+    for (const g of hunterGoods(npc.def, id)) {
       // A boar tusk is also wearable gear. Keep the usual seeded roll
       // even on a young boar, but never bypass its combat drop requirement.
       if (cullRand(game) >= combatDropChance(g.chance * gearRetention(g.id), g.id)
@@ -498,8 +516,10 @@ export function onKill(game, npc) {
       const n = g.max ? g.min + Math.floor(cullRand(game) * (g.max - g.min + 1)) : 1;
       if (game.inventory.canAdd(g.id, n) < n) continue;
       game.inventory.add(g.id, n);
+      items += n;
       game.msg(`You skin a little something useful: ${n > 1 ? `${n} × ` : ''}${getItem(g.id).name.toLowerCase()}.`, 'game');
     }
+    recordHunterKill(game, id, gained, items);
   }
   if (changed) game.bus.emit('culling');
 }

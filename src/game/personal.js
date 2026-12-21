@@ -3,6 +3,7 @@
 import { CON_TIERS } from '../data/construction.js';
 import { ITEMS } from '../data/items.js';
 import { PET_BY_ID } from './pets.js';
+import { readPetWalks } from './petWalks.js';
 
 export const PROPERTIES = [
   ['Rental room', 0, 4, '#ffdbac', 'Geylang'],
@@ -55,7 +56,7 @@ function companion(id, data) {
   const code = [...id].reduce((n, c) => n + c.charCodeAt(0), 0);
   return { id, bond: bounded(data?.bond, 100), trait: bounded(data?.trait ?? code % 3, 2),
     coat: bounded(data?.coat ?? code % 4, 4), pattern: bounded(data?.pattern ?? (code >> 2) % 3, 2),
-    accessory: bounded(data?.accessory, 3),
+    accessory: bounded(data?.accessory, 3), walks: readPetWalks(data?.walks),
     nextMeal: bounded(data?.nextMeal, Number.MAX_SAFE_INTEGER) };
 }
 export function readPersonal(data, pets) {

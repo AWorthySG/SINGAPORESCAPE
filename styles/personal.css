@@ -182,3 +182,126 @@
   #game-root .ps-panel nav.ps-row { display: flex; }
   #game-root .ps-panel nav.ps-row button { flex: 1 0 90px; }
 }
+
+/* Companion walks share the colour and reading tokens of the window kit. */
+#game-root .ps-panel nav.ps-row {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+}
+@media (max-width: 720px) {
+  #game-root .ps-panel nav.ps-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+#game-root .ps-panel nav.ps-row button,
+#game-root .ps-panel :is(.ps-walks button,.ps-walk-link) {
+  min-height: 44px;
+  font: 800 max(16px,var(--fs-sm))/1.2 var(--font);
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  box-shadow: var(--wk-pill-shadow);
+}
+#game-root .ps-panel :is(.ps-walk-link,.ps-walks button.ps-start) {
+  background: var(--wk-mint);
+  color: var(--wk-ink);
+  font-weight: 900;
+}
+#game-root .ps-panel :is(.ps-walk-link,.ps-walks button.ps-start):enabled:hover { background: var(--wk-mint-hi); }
+#game-root .ps-panel :is(.ps-walk-link,.ps-walks button):active { translate: 0 2px; box-shadow: none; }
+#game-root .ps-panel :is(.ps-walk-link,.ps-walks button,.ps-walks summary):focus-visible {
+  outline: 1px solid var(--wk-ink);
+  outline-offset: 3px;
+  box-shadow: var(--wk-ring-band);
+}
+#game-root .ps-walks, #game-root .ps-walk-card {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 10px;
+  min-width: 0;
+  font: 700 var(--fs-md)/1.32 var(--font);
+  color: var(--wk-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#game-root .ps-walk-card, #game-root .ps-walk-header {
+  border: 2px solid var(--wk-ink);
+  border-radius: 15px;
+  padding: 10px;
+  background: var(--wk-cream-hi);
+  box-shadow: var(--wk-shadow);
+}
+#game-root .ps-walk-row, #game-root .ps-walk-header {
+  display: grid;
+  grid-template-columns: minmax(62px,22%) minmax(0,1fr);
+  gap: 13px;
+  align-items: center;
+}
+#game-root .ps-walk-header {
+  grid-template-columns: 60px minmax(0,1fr);
+  color: var(--wk-cream);
+  background: var(--wk-strip);
+}
+#game-root .ps-walks h3 { font-size: var(--fs-lg); }
+#game-root .ps-walks small { font: 700 var(--fs-xs)/1.25 var(--font); color: var(--wk-muted); }
+#game-root .ps-walk-row :is(small,strong) { display: block; }
+#game-root .ps-walk-portrait, #game-root .ps-view {
+  position: relative;
+  aspect-ratio: 1.2;
+  display: grid;
+  place-items: center;
+  background: var(--wk-cream);
+  border: 2px solid var(--wk-ink);
+  border-radius: 13px;
+  margin-bottom: 6px;
+}
+#game-root .ps-walk-portrait { aspect-ratio: 1; margin: 0; }
+#game-root .ps-walk-portrait img { max-width: 100%; object-fit: contain; }
+#game-root .ps-landmark { width: 100%; height: 100%; object-fit: contain; border-radius: 11px; position: absolute; }
+#game-root .ps-landscape { object-fit: cover; }
+#game-root .ps-stamp {
+  position: absolute;
+  right: -9px;
+  bottom: -7px;
+  width: 44%;
+  min-width: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--wk-ink);
+  background: var(--wk-cream-hi);
+  box-shadow: var(--wk-pill-shadow);
+  rotate: -12deg;
+}
+#game-root .ps-earned .ps-stamp { background: #fde9b6; outline: 2px solid #f5c451; }
+#game-root .ps-walks .ps-reward {
+  display: block;
+  text-align: center;
+  background: #fde9b6;
+  color: #7a5200;
+  font: 900 var(--fs-sm)/1.2 var(--font);
+  border-radius: 12px;
+  padding: 6px;
+}
+#game-root .ps-walks progress {
+  width: 100%;
+  height: 12px;
+  appearance: none;
+  color: var(--wk-mint);
+  background: #10292c;
+  border: 2px solid #10292c;
+  border-radius: 12px;
+  overflow: hidden;
+}
+#game-root .ps-walks progress::-webkit-progress-bar { background: #10292c; }
+#game-root .ps-walks progress::-webkit-progress-value { background: var(--wk-mint); }
+#game-root .ps-walks progress::-moz-progress-bar { background: var(--wk-mint); }
+#game-root .ps-stops { margin: 0; padding: 0; list-style: none; }
+#game-root .ps-stops li {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  font: 750 var(--fs-sm)/1.25 var(--font);
+  padding: 6px 9px;
+  color: var(--wk-muted);
+}
+#game-root .ps-stops li span { white-space: nowrap; }
+#game-root .ps-stops li[aria-current] { background: var(--wk-mint-soft); color: var(--wk-petrol-dk); border-radius: 10px; font-weight: 900; }
+#game-root .ps-walks details { display: block; }
+#game-root .ps-walks summary { cursor: pointer; min-height: 44px; }
+#game-root .ps-walks .ps-memory { margin: 9px 0; padding-top: 9px; border-top: 1px dashed var(--wk-line); }
