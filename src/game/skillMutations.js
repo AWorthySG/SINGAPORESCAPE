@@ -2,7 +2,37 @@ import { abilitiesFor, CLASS_TECHNIQUES } from '../data/abilities.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { branchesFor } from '../data/skillMutations.js';
 import { MAX_SP } from './skillTiming.js';
+import { comboGuide } from './manualCombos.js';
 import { chebyshev } from '../core/utils.js';
+
+// A combo branch follows an actual route in the class guide, including
+// the same bonus condition. The regular combo prize still pays separately.
+const chainEffects = {
+  ward: ['thorns', .26, '26% reflection'],
+  thorns: ['reduce', .14, '14% damage reduction'],
+  evade: ['haste', 18, '18% attack speed'],
+  haste: ['crit', .12, '12 extra points of crit chance'],
+  power: ['pierce', 16, '16 armour pierce'],
+  precision: ['critDmg', 24, '24% crit damage'],
+  leech: ['reduce', .14, '14% damage reduction'],
+  mend: ['lifesteal', .06, '6% lifesteal'],
+};
+function skillEntry(cls, skill, routes) {
+  const branches = branchesFor(cls, skill);
+  if (skill.key === 'Z' || skill.id === 'fan_the_hammer') return { skill, branches };
+  for (const row of routes) {
+    const finish = row.finishes.find(f => f.skill.id === skill.id);
+    if (!finish) continue;
+    const [stat, value, label] = chainEffects[finish.normal.type] || ['dmg', .15, '15% damage'];
+    const sequence = [row.opener, row.link, skill].map(s => s.name).join(' → ');
+    branches[2] = {
+      id: 'combo', name: finish.name, chain: { stat, value },
+      text: `Play ${sequence} manually for ${label} for 3s. Double this bonus on a boosted finish (${finish.condition}).`,
+    };
+    break;
+  }
+  return { skill, branches };
+}
 
 // The book belongs to the native class, even while holding a different weapon.
 // The original ability objects and their ids stay intact for input and combos.
@@ -11,8 +41,8 @@ export function mutationBook(cls) {
   if (!Object.hasOwn(CLASS_BY_ID, cls)) return [];
   if (!books.has(cls)) {
     const skills = [...abilitiesFor(CLASS_BY_ID[cls].style, cls), CLASS_TECHNIQUES[cls]];
-    books.set(cls, skills.filter(a => a && a.kind !== 'passive').map(skill =>
-      ({ skill, branches: branchesFor(cls, skill) })));
+    const routes = comboGuide({ jobClass: cls });
+    books.set(cls, skills.filter(a => a && a.kind !== 'passive').map(skill => skillEntry(cls, skill, routes)));
   }
   return books.get(cls);
 }
@@ -30,7 +60,7 @@ export function readMutations(raw, cls) {
 export function mutationFor(game, ab) {
   const m = game.mutations;
   if (!ab || !m || m.cls !== game.jobClass || game.arenaDuel || game.pvpScene) return null;
-  const id = m.picks[ab.id];
+  const id = m.picks?.[ab.id];
   if (!id) return null;
   const entry = mutationBook(m.cls).find(e => e.skill.id === ab.id);
   return entry?.branches.find(b => b.id === id) || null;
@@ -59,12 +89,17 @@ export function selectMutation(game, skillId, branchId) {
 }
 
 // Resolve once on payment, independent of how many projectiles land.
-export function castMutation(game, ab) {
+export function castMutation(game, ab, combo = null) {
   const choice = mutationFor(game, ab);
   if (!choice) return;
-  if (choice.buff) {
+  let buff = choice.buff;
+  if (choice.chain) {
+    if (combo?.stage !== 'finish' || combo.label !== choice.name || combo.skill?.id !== ab.id) return;
+    buff = { [choice.chain.stat]: choice.chain.value * (combo.boosted ? 2 : 1) };
+  }
+  if (buff) {
     const id = 'mutation_' + ab.id;
-    game.stackBuffs[id] = { ...choice.buff, id, name: choice.name, until: game.tickCount + 5 };
+    game.stackBuffs[id] = { ...buff, id, name: choice.name, until: game.tickCount + 5 };
   } else if (choice.id === 'focus') {
     game.skillPoints = Math.min(MAX_SP, game.skillPoints + 6);
   } else if (choice.id === 'heal') {
@@ -86,7 +121,7 @@ export function castMutation(game, ab) {
 // pass the original ability with its nested strike and no target.
 export function mutatedAbility(game, ab, npc = null) {
   const choice = mutationFor(game, ab);
-  if (!choice || choice.buff || (ab.kind !== 'attack' && !ab.strike)) return ab;
+  if (!choice || choice.buff || choice.chain || (ab.kind !== 'attack' && !ab.strike)) return ab;
   const strike = { ...(ab.strike || ab), mutation: choice.id };
   let damage = 1;
   switch (choice.id) {

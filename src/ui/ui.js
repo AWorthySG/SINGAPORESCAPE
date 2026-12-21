@@ -2,6 +2,8 @@ import { clearGameTimer, gameNow, realNow, requestGameFrame, setGameTimeout } fr
 import { unwrapChristmasGift } from '../game/christmas.js';
 import { awakeningCue } from '../game/awakenings.js';
 import { awakeningTip, awakeningStatus, openAwakenings, paintAwakening } from './awakeningui.js';
+import { mutationTip, openMutations } from './skillMutations.js';
+import { renderBossParts } from './bossParts.js';
 import { manualComboCue } from '../game/manualCombos.js';
 import { comboOption, manualComboGuide, manualComboTip, paintManualCombo } from './manualComboUI.js';
 import { paintThumbCombo, thumbChoice } from './thumbCombo.js';
@@ -4997,6 +4999,12 @@ export class UI {
     </details>
     <div class="round-hint" hidden></div>
     <button type="button" class="cb-awakening aw-link">Class awakening</button>
+    <nav class="cb-workshop" aria-label="Customise and practise combat">
+      <button type="button" class="cb-mutations">${playIconHTML('ui-perks', 30)} Skill mutations</button>
+      <button type="button" class="cb-dungeons">${playIconHTML('ui-places', 30)} Dungeons</button>
+      <button type="button" class="cb-growth">${playIconHTML('skill-smithing', 30)} Weapon growth</button>
+      <button type="button" class="cb-simulator">${playIconHTML('ui-report', 30)} Simulator</button>
+    </nav>
     <button type="button" class="cb-nav cb-arena"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Arena · Live PvP</button>
     <section class="cb-active-skills combat-card" hidden aria-label="Skills for your equipped weapon"></section>
     <dl class="cb-metrics combat-card">
@@ -5037,6 +5045,10 @@ export class UI {
     panel.querySelector('.cb-auto-options').addEventListener('click', () => this.openAutoSettings());
     bindSkillPreviews(panel.querySelector('.cb-active-skills'), this.game);
     panel.querySelector('.cb-arena').addEventListener('click', () => this.openArena());
+    panel.querySelector('.cb-mutations')?.addEventListener('click', () => openMutations(this));
+    panel.querySelector('.cb-growth')?.addEventListener('click', () => this.openFeature(import('./weaponGrowth.js'), 'openWeaponGrowth'));
+    panel.querySelector('.cb-simulator')?.addEventListener('click', () => this.openFeature(import('./combatSimulator.js'), 'openCombatSimulator'));
+    panel.querySelector('.cb-dungeons')?.addEventListener('click', () => this.openFeature(import('./expeditions.js'), 'openExpeditions'));
     this._awakenButton = panel.querySelector('.cb-awakening');
     this._awakenButton?.addEventListener('click', () => openAwakenings(this));
     cb.addEventListener('change', () => { this.game.player.autoRetaliate = cb.checked; });
@@ -5444,7 +5456,8 @@ export class UI {
     const g = this.game;
     const key = [cls.id, weapon, mode, g.skills.combatLevel(), g.skillHaste(), cls.id === 'merchant' ? g.skills.ranged : 0,
       g.equipment.activeAWorthySet()?.id].join('|');
-    if (panel._skillsKey === key) return;
+    if (panel._skillsKey === key && panel._mutations === g.mutations) return;
+    panel._mutations = g.mutations;
     panel._skillsKey = key;
     const play = JOB_KITS[cls.id]?.summary || cls.desc;
     const guide = play ? `<p class="cp-head"><b>Playing as ${escapeHtml(cls.name)}</b> · ${escapeHtml(play)}</p>` : '';
@@ -5568,7 +5581,7 @@ export class UI {
       const weapon = own && set.includes(ab) ? g.weaponType() : cls.weapon;
       const key = !passive && shortcutLabel(g.shortcutBindings, ab.key);
       return `<div class="cp-row sk-row${locked ? ' locked' : ''}"><span class="cp-ic">${abilityIconHTML(ab.id, 28)}</span>`
-        + `<span><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta sk-cost">${escapeHtml(bits.join(' · '))}</i>${timing}${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}`
+        + `<span><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta sk-cost">${escapeHtml(bits.join(' · '))}</i>${timing}${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}${own ? mutationTip(g, ab) : ''}`
         + `<button type="button" class="skill-play" data-preview-class="${cls.id}" data-preview-skill="${ab.id}" aria-label="Preview ${escapeHtml(ab.name)}" aria-expanded="false">Preview</button></span></div>`;
     };
     const gear = set.find((ab) => ab.setSkill);
@@ -5610,7 +5623,7 @@ export class UI {
       : g.abilityQueueCandidate?.(ab) ? 'Press to queue after your basic attack' : 'Ready';
     return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br><b>${escapeHtml(g.abilityCostText(ab))} · ${timingSummary(timing)}</b>`
       + `<br>SP ${skillPointLabel(g)} · Skill Haste ${hasteLabel(g)}${details}${timing.castMs ? '<br>Stand still to cast. Spend SP on release.' : ''}<br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}`
-      + `<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${manualComboTip(g, ab, manualComboCue(g))}${awakeningTip(g, ab)}${autoSkillTip(g, ab)}`;
+      + `<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${mutationTip(g, ab)}${manualComboTip(g, ab, manualComboCue(g))}${awakeningTip(g, ab)}${autoSkillTip(g, ab)}`;
   }
 
   // ---------------- First-time tips ----------------
@@ -6260,6 +6273,7 @@ export class UI {
     this._battleCardFoe = boss;
     this._renderClassPlaystyleCue();
     const on = !!boss;
+    renderBossParts(this, on ? boss : null);
     document.body.classList.toggle('boss-on', on);   // lets the tracker/tips move out of its way
     if (!on) { this.el.bossBar.classList.add('hidden'); this.lane?.setWarning?.(false); return; }
     this.el.bossBar.classList.remove('hidden');

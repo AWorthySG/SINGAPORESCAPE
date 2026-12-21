@@ -1,5 +1,6 @@
 import { professionRigSrc } from './professionArt.js';
 import { heroLit } from './herolight.js';
+import { drawWeaponInlay } from './weaponGrowth.js';
 import { seg, smooth, easeOut } from './motionkit.js';
 
 // Both vehicles use a 100-unit high drawing, viewed from the kerb. Wheel
@@ -125,7 +126,7 @@ function busSide(ctx, along, slope, brake) {
   ctx.restore();
 }
 
-function busFront(ctx, facing, along, slope, across, steer, brake) {
+function busFront(ctx, facing, along, slope, across, steer, brake, form) {
   ctx.save();
   ctx.transform(across, -.1, 0, 1, 92 * along, 92 * slope);
   panel(ctx, 0, 9, 65, 70, 8, shade(ctx, 9, 79, '#dbff61', '#b4ed39', '#78b026'), ink, 3.5);
@@ -171,6 +172,7 @@ function busFront(ctx, facing, along, slope, across, steer, brake) {
   }
   panel(ctx, 3, 74, 59, 6, 3, '#354660', ink, 2);
   panel(ctx, 25, 72, 15, 6, 1, '#ffce56', ink, 1.5);
+  drawWeaponInlay(ctx, form, 32, 66, 0, 1.8);
   for (const x of [-5, 69]) {
     path(ctx, [x < 0 ? 2 : 63, 24, x, 25, x, 34], null, ink, 3);
     panel(ctx, x - 3, 30, 6, 14, 3, '#3c5265', ink, 2.2);
@@ -196,7 +198,7 @@ function stroke(anim, aim, size) {
     fx: !anim.low && !anim.calm };
 }
 
-function bus(ctx, t, facing, attack) {
+function bus(ctx, t, facing, attack, form) {
   let steer = .055 * Math.sin(t * .007), brake = 0, yaw = 0, roll = t * .018, tilt = 0;
   if (attack) {
     const { skill, phase, wind, drive, brace, pitch, dx, dy, weight } = attack;
@@ -243,7 +245,7 @@ function bus(ctx, t, facing, attack) {
   for (let i = 0; i < 5; i++) path(ctx, [25 + i * 9, 20, 25 + i * 9, 38], null, '#748b91', 2);
   ctx.restore();
   busSide(ctx, along, slope, brake);
-  busFront(ctx, facing, along, slope, across, steer, brake);
+  busFront(ctx, facing, along, slope, across, steer, brake, form);
   ctx.restore();
   wheel(ctx, 21 * along, 80 + 21 * slope, 13, roll);
   wheel(ctx, 63 * along, 81 + 63 * slope, 13, roll, steer);
@@ -358,7 +360,7 @@ function pop(ctx, x, y, k) {
   ctx.restore();
 }
 
-function sling(ctx, attack, lean, flex) {
+function sling(ctx, attack, lean, flex, form) {
   const { phase, weight } = attack;
   const plan = swingPlan(attack, flex);
   const { x: bx, y: by } = bagAt(plan, phase);
@@ -404,6 +406,7 @@ function sling(ctx, attack, lean, flex) {
   if (stretchX !== 1 || stretchY !== 1) ctx.scale(stretchX, stretchY);
   ctx.translate(-19, -46);
   courierBag(ctx);
+  drawWeaponInlay(ctx, form, 14, 50, .07, 2.15);
   ctx.restore();
   arm(ctx, sx, sy, ex, ey, hx, hy);
   if (attack.fx && phase >= 1 && phase < 1.26 && weight > .5) {
@@ -426,7 +429,7 @@ function arm(ctx, sx, sy, ex, ey, hx, hy) {
 const bagReach = pitch => 66 - (pitch < 0 ? 18 : 35) * pitch * pitch;
 const parked = { phase: 0, wind: 0, pitch: 0, weight: 0, fx: false };
 
-function scooter(ctx, t, attack) {
+function scooter(ctx, t, attack, form) {
   let flex = 1.2 * Math.sin(t * .023), lean = 0, roll = t * .023;
   if (attack) {
     const { skill, dx, dy, weight, wind, drive, brace, pitch } = attack;
@@ -476,10 +479,10 @@ function scooter(ctx, t, attack) {
   path(ctx, [34, 59, 45, 61, 54, 56], null, '#eaff8a', 3);
   driver(ctx, 'delivery_rider', 25, 1, 45);
   ctx.restore();
-  sling(ctx, attack || parked, lean, flex);
+  sling(ctx, attack || parked, lean, flex, form);
 }
 
-export function drawRide(ctx, cls, x, y, size, facing, timeMs = 0, moving = true, anim = null, aim = null) {
+export function drawRide(ctx, cls, x, y, size, facing, timeMs = 0, moving = true, anim = null, aim = null, form = null) {
   const isBus = cls === 'bus_captain';
   if (!isBus && cls !== 'delivery_rider') return false;
   const face = facing < 0 ? -1 : 1;
@@ -491,8 +494,8 @@ export function drawRide(ctx, cls, x, y, size, facing, timeMs = 0, moving = true
   ctx.translate(isBus ? -81 : -51, -100);
   ctx.lineJoin = ctx.lineCap = 'round';
   ctx.imageSmoothingEnabled = true;
-  if (isBus) bus(ctx, t, face, attack);
-  else scooter(ctx, t, attack);
+  if (isBus) bus(ctx, t, face, attack, form);
+  else scooter(ctx, t, attack, form);
   ctx.restore();
   return true;
 }

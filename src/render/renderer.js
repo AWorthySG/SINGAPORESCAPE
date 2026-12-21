@@ -1319,7 +1319,7 @@ export class Renderer {
         draw: (_, sprites) => {
         if (ride) {
           drawRide(ctx, ride.cls, cx + off.x, sy, bus ? 51 : 43, anim?.look?.faceX ?? faceX, timeMs,
-            !calm && player.animMove > 0, anim, rideAim(anim, player, anim?.rideTarget));
+            !calm && player.animMove > 0, anim, rideAim(anim, player, anim?.rideTarget), heroSprite?.weaponForms?.[game.weaponType()]);
           return;
         }
         if (concealed) drawConcealedFeet(ctx, sx, sy);
@@ -2030,8 +2030,8 @@ export class Renderer {
           // Release can move the first shot's endpoint with a walking foe.
           // Start the next segment at that same pixel and projection row.
           const first = e.follows;
-          // Pop Quiz travels on to a different foe. Only the origin moves.
-          if (e.kind !== 'quiz_paper') { e.ex += first.ex - e.x; e.ey += first.ey - e.y; }
+          // Pop Quiz and ricochets travel on to a different foe. Only the origin moves.
+          if (e.kind !== 'quiz_paper' && !e.ricochet) { e.ex += first.ex - e.x; e.ey += first.ey - e.y; }
           e.x = first.ex; e.y = first.ey;
           if (first._launchRow !== undefined) e._launchRow = first.ey + 20 - (first.targetOffsetY || 0);
           if (first._pointBlank && e.gun === 'rifle') {

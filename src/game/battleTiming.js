@@ -7,6 +7,8 @@ import { inHazard, mechAbilityUsed, MECH_RANGE } from './bossmech.js';
 import { staggerFoe } from './combat.js';
 
 export const PERFECT_MS = 480;
+export const DODGE_COUNTER_MS = 240;
+export const DODGE_SLOW_TICKS = 4;
 const GUARD_MS = 3000;
 const answerable = g => g.player?.alive && g.jobClass && !g.backgroundProgress && !g.skipPresentation &&
   !g.arenaDuel && !g.pvpScene && !g.story?.scene && !g.playerStun && !g.photoMode;
@@ -126,11 +128,16 @@ export function counterDamage(g, foe, damage) {
 // Walking after the fact, travelling across the map or auto-dodging does
 // not count. The game still tests the actual tile when the attack lands.
 export function noteStep(g) {
-  if (!answerable(g) || TICK_MS - g.tickAcc > PERFECT_MS || g.timedGuard?.tick > g.tickCount) return;
+  const left = TICK_MS - g.tickAcc;
+  if (!answerable(g) || !(left > 0 && left <= PERFECT_MS) || g.timedGuard?.tick > g.tickCount) return;
   const p = g.player, tick = g.tickCount + 1;
-  const danger = g.hazards?.filter(h => h.fireTick === tick && h.npc?.alive && inHazard(h, p.x, p.y)) || [];
+  // Include neighbouring markers too. A step from one red square into
+  // another firing at the same time must not grant a counter.
+  const danger = g.hazards?.filter(h => h.fireTick === tick && h.npc?.alive) || [];
   const foe = foeDue(g);
-  if (foe || danger.length) g.timedStep = { foe, danger, tick, x: p.x, y: p.y };
+  if (foe || danger.some(h => inHazard(h, p.x, p.y))) {
+    g.timedStep = { foe, danger, tick, x: p.x, y: p.y, late: left <= DODGE_COUNTER_MS };
+  }
 }
 
 export function finishResponseTick(g) {
@@ -144,10 +151,21 @@ export function finishResponseTick(g) {
   if (!answerable(g) || s.tick !== g.tickCount) return;
   const p = g.player, delta = Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y));
   if (!delta || delta > 3) return;
+  if (s.danger.some(h => h.npc.alive && inHazard(h, p.x, p.y))) return;
   const escaped = active(g, s.foe) && !adjacent(g, s.foe);
-  if (!escaped && !s.danger.some(h => h.npc.alive && !inHazard(h, p.x, p.y))) return;
+  const foe = escaped ? s.foe : s.danger.find(h => h.npc.alive && inHazard(h, s.x, s.y))?.npc;
+  if (!foe) return;
   g.stackBuffs.perfectDodge = { id: 'perfectDodge', name: 'Perfect dodge', until: g.tickCount + 5, crit: 0.15 };
-  flash(g, p, 'Perfect dodge!', 'ability:dodge');
+  flash(g, p, s.late ? 'Last-second dodge!' : 'Perfect dodge!', 'ability:dodge', s.late);
+  // The player must still tap the counter and land a blow on the foe
+  // they evaded. Don't redirect an already-committed parry counter.
+  if (s.late && !foe.ally && !foe.arenaGhost) {
+    g._slowFoe?.(foe, DODGE_SLOW_TICKS);
+    if (!g.armedCounter && !g.counterOffer) {
+      g.counterOffer = { foe, cls: g.jobClass, until: now + 1800 };
+      g.bus.emit('reaction');
+    }
+  }
   g.bus.emit('ability');
 }
 

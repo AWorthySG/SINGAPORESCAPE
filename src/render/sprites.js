@@ -2872,6 +2872,7 @@ export function playerSpriteOptions(game, anim, time, calm) {
     moving: player.isMoving, hurt: player.strikeWait > 0 ? 0 : player.hurt,
     swingK: anim ? anim.kind === 'combat' ? anim.u : -1 : player.swingProgress?.() ?? -1,
     ...equippedWeaponAppearance(game.equipment, game.jobClass), weaponType: game.combatMode?.() || 'melee',
+    weaponForms: game.equipment?.weaponGrowth?.forms,
     shieldGuard: anim?.shieldGuard,
     gait: { phase: player.walkPhase, move: player.animMove, run: player.running, turn: look?.turn ?? player.turnT / TURN_MS },
   };

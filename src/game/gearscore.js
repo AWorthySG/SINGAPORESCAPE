@@ -51,6 +51,7 @@ export function baseGearGame(game) {
   for (const slot of EQUIP_SLOTS) equipment.slots[slot] = game.equipment.get(slot);
   equipment.ammo = game.equipment.ammo;
   equipment.signatureTiers = { ...game.equipment.signatureTiers };
+  equipment.weaponGrowth.forms = game.equipment.weaponGrowth?.forms || {};
   equipment.setBonus = () => ({});
   view.equipment = equipment;
   view.enchanting = null;
@@ -91,7 +92,10 @@ export function gearLevelsKey(game) {
   const tiers = game.equipment?.signatureTiers;
   let unlocked = tiers ? tierText.get(tiers) : '';
   if (unlocked === undefined) tierText.set(tiers, unlocked = JSON.stringify(tiers));
-  return `${key}${sk.combatLevel()}|${sk.level('enchanting') >= SECOND_SOCKET_LEVEL}|${text}|${unlocked}`;
+  const forms = game.equipment?.weaponGrowth?.forms;
+  let evolved = forms ? tierText.get(forms) : '';
+  if (evolved === undefined) tierText.set(forms, evolved = JSON.stringify(forms));
+  return `${key}${sk.combatLevel()}|${sk.level('enchanting') >= SECOND_SOCKET_LEVEL}|${text}|${unlocked}|${evolved}`;
 }
 
 /** Live effects that may change the score without a gear or level change. */

@@ -5,6 +5,10 @@ import { steeringRam } from './vehicleRide.js';
 import { stepBlocked } from './quickStep.js';
 import { catchBlow, clearResponses, counterDamage, finishResponseTick } from './battleTiming.js';
 import { advanceAwakening, awakeningCue, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
+import { castMutation, mutatedAbility } from './skillMutations.js';
+import { reactToElement, clearElement } from './elementalReactions.js';
+import * as BossParts from './bossParts.js';
+import { noteWeaponKill } from './weaponGrowth.js';
 import { autoComboPlan } from './autoCombo.js';
 import { advanceManualCombo, elapseManualCombo, manualComboPending, resetManualCombo } from './manualCombos.js';
 import { autoSkillAllowed } from './autoSkillPrefs.js';
@@ -631,6 +635,7 @@ export class Game extends GameFields {
     this.pendingStyleChoice = false;
     this.jobClass = null;            // one free switch for a beginner, see newcomer.js
     this.awakening = null;
+    this.mutations = null;
     this.awakeningChain = null;
     this.awakeningSignature = null;
     this.pendingClassChoice = false; // an older save that hasn't picked a class yet
@@ -1166,7 +1171,7 @@ export class Game extends GameFields {
     this.armedAbility = this._manualArm = this._queuedAbilityArm = this._strikeAb = null;
     this.classField = this._classStrike = this._classStepPath = null;
     this.chi = this.danceRhythm = this.adrenaline = this.braceCounter = this.braceTicks = 0;
-    this.buff = this.awakening = null;
+    this.buff = this.awakening = this.mutations = null;
     this.stackBuffs = {};
     clearProfession(this);
     resetAwakening(this);
@@ -4045,7 +4050,9 @@ export class Game extends GameFields {
   _commitSkill(ab, target, manual) {
     this._payAbility(ab);
     this._startSkillCooldown(ab);
+    const previous = this.manualCombo;
     if (manual) advanceManualCombo(this, ab, target);
+    castMutation(this, ab, previous !== this.manualCombo ? this.manualCombo : null);
     if (this.awakening) advanceAwakening(this, ab, target);
   }
   _payAbility(ab) {
@@ -4139,7 +4146,7 @@ export class Game extends GameFields {
     this._extraStrike = !!(armed || (manualSpec && spec));
     this._instantSkill = !!(armed || spec);
     const technique = playstyle?.prepare ? playstyle.prepare(this, npc, armed) : armed;
-    const ab = beginProfessionStrike(this, npc, technique);
+    const ab = mutatedAbility(this, beginProfessionStrike(this, npc, technique), npc);
     this._classStrike = playstyle?.land ? { npc, ab, land: playstyle.land } : null;
     const weak = weaknessOf(npc.def) === (mode === 'dance' ? 'melee' : mode);   // whips count as melee for weaknesses
     this._hitMode = mode === 'dance' ? 'melee' : mode;   // tags each blow that hits a weakness (_applyPlayerHit)
@@ -4172,7 +4179,7 @@ export class Game extends GameFields {
     // A dual wielder's hands each use their own weapon's stats (this._hand, see
     // Equipment.bonuses), so the gear-driven part is worked out per hand.
     const armour = armourOf(npc.def, { champion: npc.champion, fightLevel: this.fightLevel() });
-    const cracks = shatterPierce(npc, this.tickCount) * bossBreakMult(npc.def);   // Earth's Shatter: cracked armour, for every style (deeper on a thick hide)
+    const cracks = shatterPierce(npc, this.tickCount) * bossBreakMult(npc.def) + BossParts.brokenPierce(npc);
     const study = this.learning.perks();
     const gearM = (g, pierce = 0) => armourMult(armour, g.pierce + cracks + this.buffMod('pierce') + Ench.glyphMod(this, 'sunder') + pierce, weak)
       * (1 + (perk.dmg || 0) + study.dmg +   // English mastery: Eloquence
@@ -4476,6 +4483,7 @@ export class Game extends GameFields {
       this.bus.emit('hp');
       if (this.player.hp <= 0) this.playerDeath();
     }
+    if (dmg > 0 && !opts.aoe) BossParts.strikePart(this, npc, dmg);
     this._damageFoeFromAttack(npc, dmg);
     // Resolve profession follow-ups against the life left after the main
     // hit. The normal attack cleanup still owns the kill and its rewards.
@@ -4961,7 +4969,7 @@ export class Game extends GameFields {
     if (style === 'slam') this.addShake(2.5, 180);
   }
 
-  _perkSplash(from, dmg) {
+  _perkSplash(from, dmg, ricochet = null) {
     // The closest other foe within 3 tiles (one already fighting you wins a tie).
     let other = null, bd = Infinity;
     for (const n of this._actionNpcs(from.x, from.y, 4)) {
@@ -4973,6 +4981,13 @@ export class Game extends GameFields {
     }
     if (!other) return;
     const c = this._aoeCrit(this._aoeShare(dmg, from, other)); dmg = Math.min(other.hp, c.dmg);
+    if (ricochet && !this.skipPresentation && !this.backgroundProgress) {
+      const { follows, roundId } = ricochet, end = other.renderCenter();
+      this.effects.push({ type: 'projectile', kind: 'bullet', jobClass: this.jobClass, gun: 'pistol',
+        attackSerial: this.player.attackSerial, shotDelay: follows.maxLife, follows, ricochet: true,
+        x: follows.ex, y: follows.ey, ex: end.x, ey: end.y - 8, color: '#ffe28a', roundId,
+        landed: true, crit: c.crit, life: 135, maxLife: 135, arc: 0 });
+    }
     this._damageFoeFromAttack(other, dmg);
     this.addHitsplat(other, dmg, { aoe: true, tint: '#f5b82e', critX: c.critX });
     this.spawnHitSparks(other, '#ffe89a');
@@ -5076,6 +5091,7 @@ export class Game extends GameFields {
     }
     const fanAmmo = fan.length ? [] : null;
     let firstFlight, firstHitRound, firstHitShot, firstArrow;
+    const burst = mods.ability?.mutation;
     this._shotAmmo = arrowId;
     for (let i = 0; i < shots && npc.hp > 0; i++) {
       // A shortbow's spread of three costs one arrow, as a single shot did before
@@ -5090,6 +5106,7 @@ export class Game extends GameFields {
       }
       const roundId = gun ? Rounds.spendRound(this, wpn.weaponType) : null;
       let dmg = activeStrikeDamage((mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost, mods);
+      if (burst === 'execution') dmg = Math.round(dmg * (1 + .16 * Math.min(i, 5)));
       raw += dmg;
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
       const shotCrit = c.crit || (!fisherRod && !!fancy);
@@ -5121,7 +5138,26 @@ export class Game extends GameFields {
         for (const x of combatXpRanged(style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
       }
       total += dmg;
+      // Gunslinger weaves two real pistol shots into the burst. The usual
+      // off-hand follow-up below remains in place after the third shot.
+      if (burst === 'crossfire' && gun && offWeapon && i < 2 && npc.hp > 0) {
+        const str = Rounds.gunShotStr(this.equipment, offWeapon);
+        const power = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, str, 'off', 1).max * pr;
+        const round = Rounds.spendRound(this, offWeapon.weaponType);
+        const extra = this._offHandBlow(npc, power, mods, (crit, off, landed) => {
+          const release = off ?? (showSkill ? {} : null);
+          this._projectile(npc, tint, shot, .45, crit, { roundId: round, landed }, release);
+          return release?.shot;
+        });
+        if (extra.dmg > 0) {
+          if (firstHitRound === undefined) firstHitRound = round;
+          Rounds.roundEffect(this, npc, extra.dmg, round);
+        }
+        total += extra.dmg;
+      }
     }
+    if (burst === 'ricochet' && raw > 0) this._perkSplash(npc, Math.max(1, Math.round(raw * .45)),
+      firstHitShot && { follows: firstHitShot, roundId: firstHitRound });
     // After the target's arrows (so its own rolls are just as before), each
     // spread loosed flings its extra arrows into the foes around it.
     if (fanAmmo?.length) this._fanArrows(npc, fan, fanAmmo, Math.max(1, Math.round(baseMax * mods.dmgM)), tint, shot, style, mods);
@@ -5173,6 +5209,7 @@ export class Game extends GameFields {
     this._abilityAoe(npc, raw, 'ranged');
     if (rifle && raw > 0) this._riflePierce(npc, raw, style, firstHitShot?.maxLife ?? firstFlight, firstHitRound, firstHitShot);
     if (wpn.weaponType === 'longbow' && raw > 0) this._longbowPierce(npc, raw, style, arrowId, firstFlight, firstArrow);
+    if (gun && firstHitRound) reactToElement(this, npc, firstHitRound, total);
     this._resetCooldown(this.attackInterval());
     this._postAttack(npc);
   }
@@ -5290,6 +5327,7 @@ export class Game extends GameFields {
     }
     // A Priest's or Zealot's own element: Ward, Consecrate, Brand, Wrath spent, Sacrifice paid.
     ClassEl.afterCast(this, npc, spell, { dmg, raw, dealt: dmg > 0 ? dmg * (npc.def?.hpScale || 1) + splashed : 0 });
+    reactToElement(this, npc, spell.element, dmg);
     // Match the recovery to the spell actually cast, including a rune fallback.
     this._resetCooldown(this.attackInterval(spell));
     this._castingSpell = null;
@@ -5697,6 +5735,7 @@ export class Game extends GameFields {
     if (heavy && dmg === 0) dmg = Math.max(1, Math.round(max * 1.2)); // a telegraphed blow always stings
     if (heavy) { this._slash(p, '#ff6a5a'); this.addShake(4, 260); }
     if (npc.slowTicks > 0) dmg = Math.floor(dmg * (1 - ELEMENTS.water.chill));   // Water's Chill: a chilled foe hits softer
+    dmg = BossParts.softenBlow(npc, dmg, heavy);
     const incoming = dmg;
     const prot = this.protectFactor();
     if (prot) dmg = Math.floor(dmg * (1 - prot));
@@ -5997,6 +6036,7 @@ export class Game extends GameFields {
   }
 
   killNpc(npc, { byAlly = false } = {}) {
+    clearElement(npc);
     if (!byAlly && this.player.alive) classPlaystyle(this)?.kill?.(this, npc);
     // Alignment: heroism vs cruelty. Bosses are heroic to slay (+5 good) and
     // aggressive foes a little (+1 good per HERO_KILLS_PER_GOOD, so the moral
@@ -6031,6 +6071,7 @@ export class Game extends GameFields {
     this.totalKills++;
     professionKillQuip(this, npc);   // follower counts and portfolio notes
     this._gainMastery(npc);
+    if (!byAlly) noteWeaponKill(this, npc);
     // Kill streak: chain kills (no more than ~30s apart) for a growing XP bonus.
     this.killStreak = (this.tickCount - this._lastKillTick <= STREAK_WINDOW_TICKS) ? this.killStreak + 1 : 1;
     this._lastKillTick = this.tickCount;
@@ -6530,6 +6571,7 @@ export class Game extends GameFields {
       if (q === 'mythic') consider(l, 'Mythic drop', def.boss ? 3 : 35);
       else if (q === 'legendary') consider(l, 'Legendary drop', 2);
     }
+    if (!bonusLoot) BossParts.finishParts(this, npc, loot);
     Play.trimLoot(this, loot);   // automatic play with no Focus left: a lighter haul
     this.collection.onDrops(npc, loot);   // tick off the Collection log
     this._autoLoot(loot, npc.x, npc.y);
@@ -7284,6 +7326,7 @@ export class Game extends GameFields {
   _fireBossSpecial(npc) {
     const p = this.player;
     if (!p.alive) return;
+    if (BossParts.blockSignature(this, npc)) return;
     this.addShake(3.5, 280);
     if (npc.def.ability) { this._runBossAbility(npc, npc.def.ability); return; }
     switch (npc.def.mechanic) {
