@@ -155,7 +155,7 @@ function chooseSkill(me, foe, distance, now, motion, threat, secondsLeft, level,
 }
 
 // Where a shot must go to meet a rival who keeps walking the same way.
-function lead(state, seat, foe, key, now) {
+export function lead(state, seat, foe, key) {
   const me = state.fighters[seat];
   const shape = liveAim(state, seat, key);
   if (!shape.projectile || !shape.speed) return { x: foe.x, y: foe.y };
@@ -274,7 +274,7 @@ export function practiceInput(state, seat, now, options = {}) {
   // Aim at what the bot can see now: the rival, or where a shot will meet
   // them for a bot that leads. Both sticks persist between decisions, the
   // button never does.
-  const point = level.lead ? lead(state, seat, foe, key && key !== 'G' ? key : 'Z', now) : foe;
+  const point = level.lead ? lead(state, seat, foe, key && key !== 'G' ? key : 'Z') : foe;
   let aim = direction(point.x - me.x, point.y - me.y);
   if (level.aimError) {
     const angle = Math.atan2(aim.y, aim.x) + (random() * 2 - 1) * level.aimError;
