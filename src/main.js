@@ -544,7 +544,7 @@ game.bus.on('travel-arrived', () => {
 // is still in progress. Its controls and previews have their own demand frames.
 function wantsWorldFrame() {
   if (title.active) return !title.ready || !title.worldHidden || title.enterPopping || title.leaving;
-  if (game.story.scene?.paused || game.pvpScene) return false;
+  if (game.story.scene?.paused || game.pvpScene || ui.modal?.sportsRound) return false;
   if (!ui.modal || game.photoMode || game.maxSmoothness) return true;
   const player = game.player;
   return !!(player.action || player.isMoving || player.path?.length || player.stick ||
@@ -572,6 +572,9 @@ let menuUpdate = null;
 let worldInCombat = false;
 function updateWorld(time) {
   if (background.running) return;
+  // A sports round runs its own input clock. Hold the local scene and
+  // reset both anchors so the round isn't replayed as unattended work.
+  if (ui.modal?.sportsRound) { lastUpdate = lastWorldAt = null; return; }
   // A desktop switch can suspend animation frames without a blur or
   // visibility event. Pay that gap once, using the same bounded replay.
   const wall = Date.now();

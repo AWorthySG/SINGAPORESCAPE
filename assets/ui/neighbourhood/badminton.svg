@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" fill="none" stroke="#14202b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="rim" x2=".2" y2="1">
+      <stop stop-color="#beffe8"/><stop offset=".45" stop-color="#32e1b7"/><stop offset="1" stop-color="#207e83"/>
+    </linearGradient>
+    <linearGradient id="grip"><stop stop-color="#9b3456"/><stop offset=".5" stop-color="#ff8f91"/><stop offset="1" stop-color="#db435e"/></linearGradient>
+    <linearGradient id="feather" x2=".5" y2="1"><stop stop-color="#fffef5"/><stop offset=".5" stop-color="#deffff"/><stop offset="1" stop-color="#77b9e2"/></linearGradient>
+    <clipPath id="strings"><ellipse rx="39" ry="52"/></clipPath>
+    <path id="bird" d="M15-6L48-65Q35-83 23-76Q10-91 0-80Q-11-92-24-77Q-37-84-48-65L-15-6Q-24 20 0 21Q24 20 15-6Z"/>
+  </defs>
+  <ellipse cx="112" cy="217" rx="93" ry="13" fill="#14202b" opacity=".16" stroke="none"/>
+  <g transform="translate(152 76) rotate(43)">
+    <g stroke="white" fill="white" stroke-width="16">
+      <path d="M-6 53H6V117L12 124V182Q0 189-12 182V124L-6 117Z"/>
+      <ellipse rx="51" ry="64"/>
+    </g>
+    <path d="M-6 55H6V135H-6Z" fill="#405574"/>
+    <path d="M-2 70V118" stroke="#9dc6da" stroke-width="3"/>
+    <path d="M-12 56H12L8 76H-8Z" fill="#ffd658" stroke-width="4"/>
+    <path d="M-11 126L-7 114H7L11 126Z" fill="#ffe798" stroke-width="5"/>
+    <rect x="-12" y="124" width="24" height="60" rx="5" fill="url(#grip)"/>
+    <path d="M-10 138L10 130M-10 150L10 142M-10 162L10 154M-10 174L10 166" stroke-width="3.5"/>
+    <rect x="-14" y="175" width="28" height="11" rx="5" fill="#ffd759" stroke-width="4.5"/>
+    <ellipse rx="51" ry="64" fill="url(#rim)"/>
+    <path d="M-44 4Q-43-45-11-56M2-57L7-56" stroke="#f2ffed" stroke-width="5"/>
+    <ellipse rx="39" ry="52" fill="#dbfaff" stroke-width="4"/>
+    <g clip-path="url(#strings)">
+      <path d="M-45 9L36-54 50-18-31 39Z" fill="#fff" stroke="none" opacity=".82"/>
+      <path d="M-26-55V55M-13-55V55M0-55V55M13-55V55M26-55V55M-45-39H45M-45-26H45M-45-13H45M-45 0H45M-45 13H45M-45 26H45M-45 39H45" stroke="#28556a" stroke-width="3"/>
+    </g>
+  </g>
+  <path d="M30 136Q47 104 76 92M45 150Q53 132 71 121" stroke="white" stroke-width="15"/>
+  <path d="M30 136Q47 104 76 92M45 150Q53 132 71 121" stroke="#218b9d" stroke-width="6"/>
+  <path d="M47 36Q51 54 65 56Q51 60 47 76Q43 60 29 56Q43 53 47 36Z" stroke="white" fill="white" stroke-width="14"/>
+  <path d="M47 36Q51 54 65 56Q51 60 47 76Q43 60 29 56Q43 53 47 36Z" fill="#ffdb52" stroke-width="5"/>
+  <g transform="translate(138 197) rotate(39)">
+    <use href="#bird" stroke="white" stroke-width="16" fill="white"/>
+    <use href="#bird" fill="url(#feather)"/>
+    <path d="M-24-77L-8-13M0-80V-12M23-76L8-13" stroke="#366684" stroke-width="4"/>
+    <path d="M-44-58Q0-77 44-58M-27-28Q0-38 27-28" stroke="#366684" stroke-width="3.5"/>
+    <path d="M-21-17Q0-25 21-17L17-5H-17Z" fill="#31deb8" stroke-width="4.5"/>
+    <path d="M-17-5Q0-11 17-5C22 10 13 22 0 22S-22 10-17-5Z" fill="#ffcc56"/>
+    <path d="M-10 2Q-10 8-5 11" stroke="#fff8c4" stroke-width="5"/>
+  </g>
+</svg>
