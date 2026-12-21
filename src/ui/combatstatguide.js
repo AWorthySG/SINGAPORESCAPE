@@ -32,15 +32,16 @@ function guideRow(id, label, value, description, examples = []) {
 function critRows(crit, gear, buff, hand = '') {
   const factor = critChanceFactor(crit.total);
   const damage = gear.critDmg + buff;
+  const times = value => `×${+value.toFixed(4)}`;
   const rows = [
     ...(hand ? [['Crit chance', fractionPct(crit.total)]] : []),
     ['Crit damage from gear and buffs', `+${pct(damage)}`],
     ...(factor > 1 ? [
       ['Hits that crit', chancePct(crit.total)],
-      ['Damage factor from crit chance', `×${n(factor)}`],
+      ['Multiplier from crit chance', times(factor)],
     ] : []),
-    ['Normal crit multiplier', `×${n(critMultiplier(CRIT_MULT, crit.total, damage))}`],
-    ['Mega crit multiplier', `×${n(critMultiplier(MEGA_CRIT_MULT, crit.total, damage))}`],
+    ['Normal crit multiplier', times(critMultiplier(CRIT_MULT, crit.total, damage))],
+    ['Mega crit multiplier', times(critMultiplier(MEGA_CRIT_MULT, crit.total, damage))],
   ];
   return hand ? rows.map(([name, value]) => [`${hand} ${name.toLowerCase()}`, value]) : rows;
 }

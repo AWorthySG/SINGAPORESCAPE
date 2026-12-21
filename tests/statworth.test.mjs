@@ -133,7 +133,8 @@ test('crit above 100% still counts when estimating gear removal', () => {
   for (const change of [-1, 1]) {
     const gain = gainOf(s, 'crit', change);
     assert.ok(gain * change > 0);
-    assert.ok(Math.abs(gain - gainOf(s, 'critDmg', change)) < 1e-12, 'excess chance is worth the same as crit damage');
+    const chancePct = s.critBase * 100 + s.crit;
+    assert.ok(Math.abs(gain - change / chancePct) < 1e-9, 'a change above 100% scales all critical damage proportionally');
   }
   undo();
 });

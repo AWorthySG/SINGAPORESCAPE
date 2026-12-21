@@ -387,14 +387,15 @@ export function statSheet(game) {
   ].filter(([, v]) => v !== '0%'), conversion, (v) => pct(v, false)));
   const cd = part('critDmg', 'main'), cdBuff = game.buffMod('critDmg');
   const mainCd = cd.total + cdBuff, offCd = part('critDmg', 'off').total + cdBuff;
-  const multipliers = (chance, bonus) => [CRIT_MULT, MEGA_CRIT_MULT].map(tier => times(critMultiplier(tier, chance, bonus))).join(' / ');
+  const critTimes = value => `×${+value.toFixed(4)}`;
+  const multipliers = (chance, bonus) => [CRIT_MULT, MEGA_CRIT_MULT].map(tier => critTimes(critMultiplier(tier, chance, bonus))).join(' / ');
   const critValues = [
     [dual ? 'Main-hand crit / mega-crit' : 'Crit / mega-crit', multipliers(crit.total, mainCd)],
     ...(dual ? [['Off-hand crit / mega-crit', multipliers(critOff.total, offCd)]] : []),
   ];
   if (factor > 1 || offFactor > 1) {
     offence.push(handRow('critOverflow', 'Multiplier from crit chance', factor, offFactor, critValues,
-      'Each hand applies its multiplier after adding crit damage from gear and buffs.', times));
+      'Each hand applies its multiplier after adding crit damage from gear and buffs.', critTimes));
   }
   offence.push(handRow('critdmg', 'Crit damage bonus %', mainCd, offCd,
     [...bonusParts(cd), ...(cdBuff ? [['Class buff', pct(cdBuff)]] : []), ...critValues],

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
-import { weaknessOf, rollGuaranteed, critChance, critOverflowPct, expectedCritMultiplier } from '../src/game/combat.js';
+import { weaknessOf, rollGuaranteed, critChance, critChanceFactor, critMultiplier, expectedCritMultiplier } from '../src/game/combat.js';
 import { clearSave } from '../src/game/save.js';
 import { autoAttackPower } from '../src/game/attackPace.js';
 import { ABILITY_BY_ID } from '../src/data/abilities.js';
@@ -175,25 +175,27 @@ test('the Onslaught ultimate is gated by combat level', () => {
 test('crit chance keeps the full equipment contribution for damage above 100%', () => {
   assert.ok(critChance(1, 0) < critChance(99, 0), 'higher level crits more');
   assert.ok(critChance(50, 10) > critChance(50, 0), 'crit gear adds chance');
-  assert.equal(critOverflowPct(critChance(99, 1000)), 914.85);
-  assert.equal(critOverflowPct(0.999), 0);
-  assert.equal(critOverflowPct(1), 0);
-  assert.equal(critOverflowPct(1.001), 0.1);
+  assert.equal(critChanceFactor(critChance(99, 1000)), 10.1485);
+  assert.equal(critChanceFactor(0.999), 1);
+  assert.equal(critChanceFactor(1), 1);
+  assert.equal(critChanceFactor(1.001), 1.001);
+  assert.equal(critMultiplier(2, 1.5), 3);
+  assert.equal(critMultiplier(4, 1.5), 6);
   assert.equal(expectedCritMultiplier(0.5), 1.75);
   assert.equal(expectedCritMultiplier(1), 2.5);
-  assert.equal(expectedCritMultiplier(1.5), 3);
-  assert.equal(expectedCritMultiplier(4, 25), 5.75);
+  assert.equal(expectedCritMultiplier(1.5), 3.75);
+  assert.equal(expectedCritMultiplier(4, 25), 11);
 });
 
-test('direct hits, splash and Ignite add excess chance once and keep the original crit tier', () => {
+test('direct hits, splash and Ignite scale the whole crit once and keep the original tier', () => {
   const g = boot(), random = Math.random;
   g.equipment.bonuses = () => ({ critDmg: 20 });
   g.buffMod = key => key === 'critDmg' ? 10 : 0;
   try {
     for (const [roll, tier] of [[0.5, 2], [0.1, 4]]) {
       Math.random = () => roll;
-      for (const [chance, bonus] of [[1, 0], [1.5, 50], [4, 300]]) {
-        const dmg = tier * 100 + 30 + bonus;
+      for (const chance of [1, 1.5, 4]) {
+        const dmg = (tier * 100 + 30) * chance;
         assert.deepEqual(g._critHit(100, chance), { dmg, crit: true, mult: tier });
         assert.deepEqual(g._aoeCrit(100), { dmg, critX: tier });
         assert.deepEqual(g._aoeCrit(100, false, chance), { dmg, critX: tier });
