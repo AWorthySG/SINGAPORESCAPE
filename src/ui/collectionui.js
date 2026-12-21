@@ -20,7 +20,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const pct = (a, b) => (b ? Math.floor((a / b) * 100) : 0);
 
 /** A pet's picture: its own painted art, its creature's, or a paw when there is none. */
-function petArt(id, size = 40) {
+export function petArt(id, size = 40) {
   const P = PET_BY_ID[id];
   const pet = petArtSrc(id);
   let art = pet && { src: pet, tint: petArtTint(id) };
@@ -91,6 +91,14 @@ export function openCollection(ui, pageId = null) {
       + `<div class="cl-page">${collectionPageHTML(g, page)}</div>`
       + (titles.length ? `<label class="cl-pick">Title <select class="cl-title-sel"><option value="">None</option>${titles.map((x) => `<option value="${esc(x.id)}"${c.title === x.id ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>` : '')
       + `<div class="skill-group">${playIconHTML('ui-pets', 18)} Pets <small>${Object.keys(g.pets.owned).length} found</small></div><div class="cl-pets">${petsHTML(g)}</div>`;
+    if (ui.openPersonal) {
+      const nursery = document.createElement('button');
+      nursery.type = 'button';
+      nursery.className = 'wm-go';
+      nursery.textContent = 'Adopt, feed and breed companions';
+      nursery.onclick = () => ui.openPersonal('pets');
+      body.querySelector('.cl-pets').before(nursery);
+    }
     const displayedPage = PAGE_BY_ID[page];
     if (displayedPage?.npcId && !displayedPage.retired) renderTrophyExchange(ui, body.querySelector('.cl-page'), displayedPage.npcId, () => openCollection(ui));
     loadCutoutPortraits(body);

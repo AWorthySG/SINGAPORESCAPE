@@ -2,12 +2,13 @@ import { setGameTimeout } from '../core/loop-controller.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { getItem } from '../data/items.js';
 import { equippedWeaponAppearance } from '../game/appearance.js';
+import { outfitOptions } from '../game/personal.js';
 import { drawPlayer } from '../render/sprites.js';
 
 // A static frame shared by the wardrobe and the small phone gear preview.
 // Repaint on a loadout change, with a bounded retry while the art loads.
 export function drawWardrobe(canvas, game, scale = 3) {
-  const weapons = equippedWeaponAppearance(game.equipment, game.jobClass);
+  const weapons = { ...equippedWeaponAppearance(game.equipment, game.jobClass), ...outfitOptions(game) };
   const weaponType = game.combatMode();
   const jobClass = game.jobClass;
   const signature = JSON.stringify([jobClass, weaponType, weapons, scale]);
@@ -43,6 +44,11 @@ export function openWardrobe(ui) {
     wrap.append(canvas);
     body.replaceChildren(wrap);
     drawWardrobe(canvas, ui.game);
+    const edit = document.createElement('button');
+    edit.className = 'wm-go';
+    edit.textContent = 'Change outfit and weapon finish';
+    edit.onclick = () => ui.openPersonal('wardrobe');
+    wrap.append(edit);
   });
   ui.modal.kind = 'wardrobe';
 }

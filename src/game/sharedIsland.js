@@ -37,6 +37,7 @@ export class SharedIsland {
     this.message = '';
     this.population = 0;
     this.listeners = new Set();
+    this.channels = new Map();
     this.peers = new Map();
     this.hiddenPeers = new Map();
     this.shown = [];
@@ -46,6 +47,17 @@ export class SharedIsland {
   }
 
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  listen(topic, fn) {
+    if (!this.channels.has(topic)) this.channels.set(topic, new Set());
+    const listeners = this.channels.get(topic);
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }
+  publish(topic, data) {
+    for (const fn of this.channels.get(topic) || []) {
+      try { fn(data); } catch (error) { console.warn('Island window:', error); }
+    }
+  }
   notify() { for (const fn of this.listeners) fn(); }
   setState(state, message = '') {
     if (this.state === state && this.message === message) return;
@@ -152,6 +164,7 @@ export class SharedIsland {
     this.queued = this.previous = '';
     this.social = {};
     this.onPacket?.({ type: 'reset' });
+    for (const topic of this.channels.keys()) this.publish(topic, null);
     try { socket?.close(1000); } catch { /* closing */ }
   }
   retry() {
@@ -219,6 +232,11 @@ export class SharedIsland {
         if (msg?.type === 'error') return this.leave(msg.message || 'Island unavailable.');
         if (msg?.type === 'ack' || msg?.type === 'welcome') this.lastReply = Date.now();
         if (msg?.type === 'exchange') return this.onPacket?.(msg);
+        if (['community', 'kitchen', 'response'].includes(msg?.type)) {
+          this.social[msg.type] = msg;
+          return this.publish(msg.type, msg.data);
+        }
+        if (msg?.type === 'notice') this.publish('notice', msg.message);
         if (['trade', 'party', 'guild', 'raid', 'notice'].includes(msg?.type)) {
           const previous = this.social[msg.type];
           if (msg.type !== 'notice') this.social[msg.type] = msg;

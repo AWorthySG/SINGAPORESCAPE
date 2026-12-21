@@ -178,6 +178,16 @@
   <link rel="stylesheet" href="styles/character-trade.css" />
   <link rel="stylesheet" href="styles/island-guilds.css" />
   <link rel="stylesheet" href="styles/island-raid.css" />
+  <link rel="stylesheet" href="styles/newcomer.css" />
+  <link rel="stylesheet" href="styles/battle-coach.css" />
+  <link rel="stylesheet" href="styles/community.css" />
+  <link rel="stylesheet" href="styles/market.css" />
+  <link rel="stylesheet" href="styles/personal.css" />
+  <link rel="stylesheet" href="styles/kitchen.css" />
+  <link rel="stylesheet" href="styles/weather-changes.css" />
+  <link rel="stylesheet" href="styles/island-response.css" />
+  <link rel="stylesheet" href="styles/mrt-stories.css" />
+  <link rel="stylesheet" href="styles/island-phone.css" />
   <!-- island preload: the prepared island's download, started early (src/data/launchIsland.js) -->
   <script>
   // The published game reads its island from a ready-made file, which
@@ -230,6 +240,7 @@
     'src/game/sharedIsland.js',
     'src/game/tradeCheckpoint.js',
     'src/ui/islandPanel.js',
+    'src/ui/islandPhone.js',
     'src/ui/installation.js',
     'src/ui/title.js',
     'src/ui/cinematicui.js',
@@ -256,9 +267,11 @@
     'src/ui/bosspracticeui.js',
     'src/game/resumetask.js',
     'src/game/fieldwork.js',
+    'src/game/newcomer.js',
     'src/game/skillTiming.js',
     'src/game/vehicleRide.js',
     'src/game/quickStep.js',
+    'src/game/battleTiming.js',
     'src/game/awakenings.js',
     'src/game/autoCombo.js',
     'src/game/manualCombos.js',
@@ -349,6 +362,7 @@
     'src/game/bossfinder.js',
     'src/game/fieldrecords.js',
     'src/game/fieldweather.js',
+    'src/game/weatherChanges.js',
     'src/game/combat.js',
     'src/data/abilities.js',
     'src/data/classPassives.js',
@@ -480,6 +494,7 @@
     'src/game/wayfinding.js',
     'src/ui/skillPreview.js',
     'src/ui/classtrial.js',
+    'src/ui/newcomer.js',
     'src/game/signaturetiers.js',
     'src/game/gearquality.js',
     'src/ui/inventorytypes.js',
@@ -644,9 +659,11 @@
     'src/core/hitches.js',
     'src/core/workerUrl.js',
     'src/core/workerRecovery.js',
+    'src/data/townProjects.js',
     'src/game/bankkits.js',
     'src/game/loadouts.js',
     'src/game/appearance.js',
+    'src/game/personal.js',
     'src/game/quickbar.js',
     'src/game/quickuse.js',
     'src/game/saveJournal.js',
@@ -660,6 +677,14 @@
     'src/game/islandTravel.js',
     'src/game/pvpScene.js',
     'src/ui/islandSocial.js',
+    'src/ui/community.js',
+    'src/ui/battleCoach.js',
+    'src/ui/kitchen.js',
+    'src/ui/personal.js',
+    'src/ui/islandResponse.js',
+    'src/ui/weatherChanges.js',
+    'src/ui/mrtStories.js',
+    'src/ui/townProjects.js',
     'src/render/mascotHero.js',
     'src/render/professionArt.js',
     'src/ui/cosytitle.js',
@@ -865,6 +890,13 @@
     'src/ui/islandGuilds.js',
     'src/ui/islandRaidView.js',
     'src/ui/characterTrade.js',
+    'src/arena/islandRaid.js',
+    'src/game/battleRecord.js',
+    'src/arena/islandKitchen.js',
+    'src/ui/wardrobeui.js',
+    'src/arena/response.js',
+    'src/game/marketCheckpoint.js',
+    'src/game/characterExchange.js',
     'src/data/compendium.js',
     'src/data/tradeRewards.js',
     'src/render/cityViews.js',
@@ -904,10 +936,8 @@
     'src/render/skills/city.js',
     'src/render/arrowart.js',
     'src/render/groundCompression.js',
-    'src/arena/islandRaid.js',
     'src/arena/islandLoot.js',
     'src/ui/duelSkills.js',
-    'src/game/characterExchange.js',
     'src/render/rail/trains.js',
     'src/game/jobs/helpers.js',
     'src/render/rail/north.js',

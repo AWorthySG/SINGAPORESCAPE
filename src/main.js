@@ -30,6 +30,7 @@ import { initPwa, installAppNavigation } from './pwa.js';
 import { SharedIsland } from './game/sharedIsland.js';
 import { recoverTrade } from './game/tradeCheckpoint.js';
 import { installIslandPanel } from './ui/islandPanel.js';
+import { installIslandPhone } from './ui/islandPhone.js';
 import { mountInstallOffer } from './ui/installation.js';
 import { TitleScreen } from './ui/title.js';
 import { installCinematicUI } from './ui/cinematicui.js';
@@ -986,6 +987,7 @@ game.sharedIsland = new SharedIsland(game, cloudSync, () => !title.active && !le
   game.player.alive && !!game.jobClass && !game.pendingClassChoice && !game.pendingStyleChoice &&
   !game.world.zoneAt(game.player.x, game.player.y)?.instance);
 installIslandPanel(ui, game.sharedIsland);
+installIslandPhone(ui);
 installAppNavigation(ui, title, cloudSync, sessionCurrent, hideSplash);
 
 // Expose for debugging in the console.

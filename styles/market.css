@@ -1,0 +1,121 @@
+/* Pasar's stall awning, paper tickets and enamel controls. */
+#modal-window:has(.pasar-market) { width: min(790px, 96vw); }
+.pasar-market {
+  --pasar-ink: #183342;
+  --pasar-green: #185651;
+  --pasar-mint: #98e4bf;
+  display: grid;
+  gap: 10px;
+  color: var(--pasar-ink);
+  font: 750 max(15px, var(--fs-sm))/1.35 var(--font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.pasar-market :is(h3,p,small) { margin: 0; }
+.pasar-market :is(h3,b,strong) { font-weight: 950; }
+.pasar-market h3 { font-size: 1.17em; }
+.pasar-market small { display: block; color: #455963; font-size: .93em; }
+.pasar-market :is(button, input, select) {
+  font: inherit;
+  color: var(--pasar-ink);
+  min-height: 42px;
+  border: 1.5px solid #385363;
+  border-radius: 11px;
+  padding: 6px 10px;
+  background: #fffaf0;
+  min-width: 0;
+}
+.pasar-market button {
+  font-weight: 900;
+  cursor: var(--cur-pointer, pointer);
+  box-shadow: 0 2px 0 #17384a;
+  line-height: 1.13;
+  white-space: normal;
+}
+.pasar-market button.pasar-main { background: var(--pasar-mint); }
+.pasar-market button:hover { background: #ffe09a; }
+.pasar-market button:disabled { opacity: .55; cursor: default; }
+.pasar-market button:active { transform: translateY(1px); box-shadow: none; }
+.pasar-market :is(button,input,select,summary):focus-visible { outline: 3px solid #d58f1b; outline-offset: 2px; }
+.pasar-market :is(.pasar-status, .pasar-empty, .pasar-review, .pasar-card, .pasar-row, .pasar-hero) {
+  border-radius: 15px;
+  border: 1px solid #d6c3a2;
+  padding: 12px;
+  min-width: 0;
+  background: #fffaf0;
+}
+.pasar-market .pasar-status { background: #ffedbd; color: #67400e; }
+.pasar-market .pasar-warning { color: #a13321; }
+.pasar-market .pasar-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.pasar-market .pasar-tabs button { flex: 1 0 auto; padding-inline: 9px; }
+.pasar-market .pasar-tabs button[aria-pressed="true"] { background: var(--pasar-green); color: #fffdf5; }
+.pasar-market :is(.pasar-content,.pasar-card,.pasar-stack,.pasar-review) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 10px;
+}
+.pasar-market .pasar-review { background: #e3f7e8; border-color: #86bf9b; }
+.pasar-market .pasar-empty { text-align: center; padding: 24px; }
+.pasar-market .pasar-empty p { margin: 8px 0 14px; }
+.pasar-market :is(.pasar-line,.pasar-row,.pasar-actions,.pasar-hero,.pasar-item) {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.pasar-market .pasar-hero {
+  background: repeating-linear-gradient(90deg,#ed7354 0 28px,#fff0c8 28px 56px) top / 100% 10px no-repeat, var(--pasar-green);
+  padding: 20px 14px 12px;
+  border: 2px solid #152e39;
+  color: #fff8e5;
+}
+.pasar-market .pasar-hero b { font-size: 1.15em; color: #ffe593; }
+.pasar-market .pasar-hero small { color: #d4f5ed; }
+.pasar-market .pasar-actions { justify-content: end; flex: 1 1 auto; }
+.pasar-market .pasar-actions b { color: #76501c; }
+.pasar-market .pasar-item { flex: 1 1 235px; flex-wrap: nowrap; justify-content: start; text-align: left; }
+.pasar-market .pasar-item .pasar-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #f6eacc;
+  border: 2px solid #dcc496;
+  border-radius: 12px;
+  width: 48px;
+  height: 48px;
+}
+.pasar-market .pasar-icon :is(img,svg) { width: 44px; height: 44px; object-fit: contain; }
+.pasar-market .pasar-star { font-size: 22px; color: #725104; }
+.pasar-market .pasar-star[aria-pressed=true], .pasar-market .pasar-hit { background: #ffedaf; }
+.pasar-market :is(.pasar-pair,.pasar-filters,.pasar-list) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.pasar-market .pasar-list { max-height: min(58dvh, 560px); overflow-y: auto; overscroll-behavior: contain; padding: 4px; touch-action: pan-y; }
+.pasar-market .pasar-choice { padding: 8px; }
+.pasar-market .pasar-choice small { margin-top: 3px; }
+.pasar-market .pasar-filters { grid-template-columns: repeat(auto-fit,minmax(min(140px,100%),1fr)); }
+.pasar-market label { display: grid; gap: 4px; align-content: end; min-width: 0; font-weight: 850; }
+.pasar-market :is(input,select) { width: 100%; box-sizing: border-box; background: #fff; font-size: max(16px,1em); }
+.pasar-market .pasar-history { margin: 8px 0; color: var(--pasar-green); }
+.pasar-market .pasar-history summary { cursor: pointer; font-weight: 900; }
+.pasar-market .pasar-chart { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; padding-block: 10px; }
+.pasar-market .pasar-chart div { display: flex; flex-direction: column; justify-content: end; align-items: center; font-size: .89em; }
+.pasar-market .pasar-chart i { width: 70%; background: #3b917b; border-radius: 5px 5px 0 0; }
+.pasar-busy[open] {
+  border: 3px solid #183342;
+  border-radius: 16px;
+  background: #fff5dd;
+  max-width: min(90vw, 420px);
+  padding: 20px;
+  font: 900 18px/1.4 var(--font);
+  color: #183342;
+}
+.pasar-busy::backdrop { background: #142b38a3; }
+@container (max-width: 480px) {
+  .pasar-market .pasar-list { grid-template-columns: minmax(0,1fr); }
+  .pasar-market .pasar-tabs button { min-height: 44px; flex-basis: 28%; }
+  .pasar-market .pasar-actions { justify-content: start; }
+  .pasar-market .pasar-actions b { flex: 1; }
+  .pasar-market .pasar-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .pasar-market .pasar-item { flex-basis: 100%; }
+}

@@ -8,6 +8,7 @@ import { drawIslandSticker } from '../render/islandPlayers.js';
 import { heroArtSrc } from '../render/sprites.js';
 import { keyboardBlocked } from './keyboard.js';
 import { installIslandSocial } from './islandSocial.js';
+import { openCommunity } from './community.js';
 
 const activity = {
   idle: 'Resting', walk: 'Walking', fight: 'Fighting', mine: 'Mining',
@@ -80,11 +81,16 @@ function createPanel() {
         </div>
         <p class="is-connection" role="status"></p>
         <section class="is-live" hidden>
+          <div class="is-switch">
+            <button class="is-chat">Friends</button>
+            <button class="is-finder">Find a party</button>
+          </div>
           <div class="is-row"><h3>Nearby <span class="is-count"></span></h3><small class="is-pop"></small></div>
           <div class="is-peers" role="group" aria-label="Players within ${ISLAND_RANGE} tiles"></div>
           <p class="is-empty">No one within ${ISLAND_RANGE} tiles yet. Send a meeting link to a friend below.</p>
           <small class="is-pick">Choose a name here or right-click a player to invite, trade, walk over or mute.</small>
           <div class="is-row is-actions" hidden>
+            <button class="is-add-friend">Add friend</button>
             <button class="is-party-invite is-primary">Invite to party</button>
             <button class="is-trade-invite is-primary">Trade items &amp; coins</button>
             <button class="is-raid-invite">Trade raid loot</button>
@@ -357,10 +363,24 @@ export function installIslandPanel(ui, island) {
   }
 
   const social = installIslandSocial(ui, island, { panel, toggle, open, close, notice });
+  find('.is-chat').onclick = () => { close(false); openCommunity(ui); };
+  find('.is-finder').onclick = () => { close(false); openCommunity(ui, 'finder'); };
+  find('.is-add-friend').onclick = () => {
+    if (selected && !island.command({ op: 'community.request', target: selected.id })) notice('Reconnect to send a request.');
+  };
   find('.is-party-invite').onclick = () => selected && social.invite('party', selected.id);
   find('.is-trade-invite').onclick = () => selected && social.invite('trade', selected.id, 'character');
   find('.is-raid-invite').onclick = () => selected && social.invite('trade', selected.id, 'raid');
   ui.openSharedIsland = open;
+  for (const tab of ['Party', 'People', 'Guild', 'Trade']) {
+    ui['openShared' + tab] = () => {
+      if (ui.modal?.locked) return;
+      if (ui.modal) ui.closeModal();
+      if (blocked()) return;
+      open();
+      social.show(tab.toLowerCase());
+    };
+  }
   ui.offerIslandRally = (channel, id) => {
     if (!validChannel(channel)) return false;
     const place = island.rallies().find(stop => stop.id === id);

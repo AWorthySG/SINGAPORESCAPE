@@ -526,7 +526,8 @@ export function toolLadderHTML(game, skill, rows = toolLadder(game, skill), requ
 
 // How to start Hunter: the snare, where to get another, the first traps and bait.
 const HUNTER_START = '<div class="sgx-howto"><b>How to start:</b> you begin with a hunting snare (a spare costs 10 coins at the Kampong General Store or Kranji Farm Supplies). '
-  + 'The first traps are the bird snares just north of Kampong Glam. At wildlife habitats, follow the trail and collect shed materials without catching the animal. Use the same snare and gathering controls. Carry hunter bait for more XP and a chance of double catches.</div>';
+  + 'The first traps are the bird snares just north of Kampong Glam. At wildlife habitats, follow the trail and collect shed materials without catching the animal. Use the same snare and gathering controls. Carry hunter bait for more XP and a chance of double catches.</div>'
+  + '<div class="sgx-howto"><b>Train through combat</b> · Defeat creatures that never attack first, manually or with Auto Battle. Earn 10 base Hunter XP per creature level, minimum 50. Look in the Monster Codex for eligible targets. Bosses, guards, summons and wave enemies are excluded.</div>';
 
 // How to start Diving: no gear needed, where the first reef is, and the breath meter.
 const DIVING_START = '<div class="sgx-howto"><b>How to start:</b> walk to the shell shallows on Sentosa Beach and tap the reef: you can free-dive with no gear. '

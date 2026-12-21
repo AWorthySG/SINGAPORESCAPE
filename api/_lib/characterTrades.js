@@ -61,7 +61,7 @@ export async function prepareTrade(deps, user, body) {
   return { ticket };
 }
 
-async function readCharacter(deps, pass) {
+export async function readCharacter(deps, pass) {
   const u = pass.username;
   // Each mget contains at most one full save for the private D1 worker.
   const [auth, rev, metaRaw, data] = await deps.store.mget([keys.user(u), keys.rev(u), keys.meta(u), keys.data(u)]);
@@ -74,7 +74,7 @@ async function readCharacter(deps, pass) {
   return { save, meta };
 }
 
-function change(pass, meta, save, receipt) {
+export function change(pass, meta, save, receipt) {
   const tradeSeal = randomBytes(16).toString('hex');
   const savedAt = Math.max(receipt.at, save.savedAt + 1);
   const previous = Array.isArray(save.tradeReceipts) ? save.tradeReceipts.slice(0, 2) : [];

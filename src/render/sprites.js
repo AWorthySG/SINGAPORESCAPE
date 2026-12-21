@@ -28,6 +28,7 @@ import { beginHeroLight, finishHeroLight, litActor, releaseActorLights } from '.
 import { drawEquippedArms } from './appearanceart.js';
 import { PROFESSION_RIG_CLASSES, drawProfessionRig } from './professionArt.js';
 import { drawMascotHero, mascotBodyImage, mascotBodySrc, mascotFootImage, neighbourhoodArtRevision } from './mascotHero.js';
+import { outfitOptions } from '../game/personal.js';
 import { equippedOffhand, exactWeapons, releasedItem, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
@@ -2839,14 +2840,15 @@ function heroTurn(opts, rear, workMix, working) {
 }
 
 function heroMascotView(opts) {
-  const body = mascotBodyImage(opts.jobClass);
+  const dress = opts.outfitClass || opts.jobClass;
+  const body = mascotBodyImage(dress);
   if (!body) return null;
   const workMix = Math.min(1, opts.anim?.ch?.mix || 0);
   const working = opts.anim?.kind === 'skill' || workMix > 0.01;
   const north = heroLooksNorth(opts, working);
   const spin = !opts.calm && !opts.anim?.calm && opts.anim?.ch?.spin;
   // Wait for the back before turning, keeping the dressed front while it loads.
-  const back = north || spin || (opts.entity && opts.gait) ? mascotBodyImage(opts.jobClass, true) : null;
+  const back = north || spin || (opts.entity && opts.gait) ? mascotBodyImage(dress, true) : null;
   const view = heroTurn(opts, north && !!back, workMix, working);
   const plant = opts.anim?.ch?.plant || 0;
   view.width += (1 - view.width) * .68 * plant;
@@ -2864,6 +2866,7 @@ export function playerSpriteOptions(game, anim, time, calm) {
   const player = game.player, look = anim?.look;
   const opts = {
     anim, time, calm, entity: player, jobClass: game.jobClass,
+    ...outfitOptions(game),
     facing: look?.facing ?? player.facing, fx: look?.faceX ?? player.faceX,
     // Wait until the foe's swing has landed to show the hero's recoil.
     moving: player.isMoving, hurt: player.strikeWait > 0 ? 0 : player.hurt,
@@ -3371,7 +3374,7 @@ function worldArtKey(obj, time = 0) {
   if (t === 'pen') return `obj-${obj.objId}-${!obj.fed ? 0 : obj.readyLeft > 0 ? 1 : 2}`;     // hungry, content, ready (as drawKeepPen)
   if (obj.def.frames) return `obj-${obj.objId}-${Math.floor(time / obj.def.frameMs + obj.x * 3 + obj.y) % obj.def.frames}`;   // a looping prop
   if (t === 'rock') return obj.worldEvent ? EVENT_ART.rock : `rock-${obj.def.borrow || obj.objId}`;
-  if (obj.worldEvent && !obj.depleted && EVENT_ART[t]) return EVENT_ART[t];   // a world event's node
+  if (obj.worldEvent && !obj.weatherSite && !obj.depleted && EVENT_ART[t]) return EVENT_ART[t];   // a world event's node
   // Palms keep their original crowns while standing, then use the tree stump.
   if (t === 'tree' && !obj.depleted && obj.art && WORLD_ART[obj.art]) return obj.art;
   // A tree without its own picture yet may borrow another's (`borrow`), recoloured by its `tint`.

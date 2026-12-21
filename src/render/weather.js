@@ -220,8 +220,12 @@ export class Weather {
     this._rainWash[3] = s.rain * 0.11 + s.storm * 0.17;
     const phase = game.dayPhase ? game.dayPhase() : 0.5;
     const forestMist = MIST_REGIONS.has(zone) ? Math.max(mistAt(phase), w.rain * 0.42) : 0;
-    const targetMist = Math.max(forestMist, HAZY.get(zone) || 0, w.storm * 0.28);
+    const haze = game.weatherFront?.haze && !roofed;
+    const targetMist = Math.max(forestMist, HAZY.get(zone) || 0, w.storm * 0.28, haze ? .66 : 0);
     this.mist = s.mist += (targetMist - s.mist) * mix;
+    this._mistWash[0] = haze ? 236 : 214;
+    this._mistWash[1] = haze ? 202 : 224;
+    this._mistWash[2] = haze ? 138 : 234;
     this._mistWash[3] = s.mist * 0.12;
     s.flashWash[3] = s.flash * 0.26;
     blendMood(this._sky, REGION_SKY[zone] || NO_SKY, dt);

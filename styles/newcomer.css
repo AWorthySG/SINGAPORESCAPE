@@ -1,0 +1,73 @@
+/* Guided mode removes shortcuts only. Settings, the guide, keyboard and
+   window search still reach the complete game, including on touch devices. */
+#game-root[data-guide-level="1"] :is(#qb-life, #qb-shortcuts, #desk-bar, #quickbar .qb-slots),
+#game-root:is([data-guide-level="1"],[data-guide-level="5"]) :is(#island-toggle[data-state="off"], #quickbar .qb-edit),
+#game-root:is([data-guide-level="1"],[data-guide-level="5"],[data-guide-level="10"]) #combat-panel .cb-awakening,
+#game-root:is([data-guide-level="1"],[data-guide-level="5"],[data-guide-level="10"],[data-guide-level="15"]) .eq-loadouts,
+#game-root[data-guide-level] #combat-panel .cb-arena { display: none !important; }
+#game-root #combat-panel .wc-open {
+  grid-column: 1/-1; width: 100%; min-height: 44px; margin: 0; padding: 7px;
+  background: #fce8b2; border: 2px solid #20383b; border-radius: 12px;
+  color: #223c39; font: 900 max(14px,var(--fs-sm))/1.28 var(--font);
+  cursor: pointer; text-wrap: balance;
+}
+#game-root #combat-panel .wc-open[hidden] { display: none; }
+#modal-body .wc-match { grid-column: 1/-1; margin: 4px 0 8px; }
+#modal-body .wc-match[open] ~ :is(.save-xfer-intro,.class-picker) { display: none; }
+#modal-body .wc-match > summary {
+  padding: 10px 14px; border-radius: 14px; background: #215653; color: #fff4d6;
+  font: 900 max(16px,var(--fs-md))/1.35 var(--font);
+  min-height: 44px; cursor: pointer;
+}
+#modal-body .wc-match[open] > summary { border-radius: 14px 14px 0 0; }
+#modal-body .wc-box {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 10px;
+  padding: clamp(9px, 2vw, 18px); border-radius: 14px;
+  background: #fff7e6; color: #1c3037;
+  font: 700 max(16px,var(--fs-md))/1.38 var(--font);
+}
+#modal-body .wc-match .wc-box { border-radius: 0 0 14px 14px; border: 2px solid #215653; }
+#modal-body .wc-box :is(h3,h4,p) { margin: 0; color: inherit; font: inherit; overflow-wrap: anywhere; }
+#modal-body .wc-box h3 { font-size: 1.25em; font-weight: 950; }
+#modal-body .wc-box h4 { font-size: 1.09em; font-weight: 950; }
+#modal-body .wc-box :is(.wc-step,.wc-reasons,.wc-title span) {
+  color: #216158; font-size: .96em; font-weight: 850;
+}
+#modal-body .wc-box progress { width: 100%; height: 12px; accent-color: #278666; }
+#modal-body .wc-box .wc-row { display: flex; flex-wrap: wrap; gap: 8px; }
+#modal-body .wc-box .wc-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); gap: 9px; }
+#modal-body .wc-box button {
+  padding: 8px 12px; font: inherit; font-weight: 900; line-height: 1.24;
+  min-height: 44px; min-width: 0; border: 2px solid #263d41;
+  flex: 1 1 130px; border-radius: 13px; color: #1c3037;
+  background: #fffbf3; cursor: pointer;
+  box-shadow: 0 2px 0 #27393a; white-space: normal;
+}
+#modal-body .wc-box button.wc-primary { background: #91deb4; }
+#modal-body .wc-box button:hover, #modal-body .wc-match > summary:hover, #game-root #combat-panel .wc-open:hover {
+  background: #ffe8a2; color: #1a343c;
+}
+#modal-body .wc-box button:active { translate: 0 2px; box-shadow: none; }
+#modal-body .wc-box button:focus-visible, #modal-body .wc-match summary:focus-visible, #game-root #combat-panel .wc-open:focus-visible {
+  outline: 3px solid #dd7827; outline-offset: 2px;
+}
+#modal-body .wc-box :is(.wc-choice,.wc-milestone,.wc-change) {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 8px;
+  background: #fffdf7; border: 2px solid #d9c7a9; border-radius: 14px;
+  padding: 12px;
+}
+#modal-body .wc-box .wc-change { background: #e2f6e6; border-color: #649f86; }
+#modal-body .wc-box .wc-choice { grid-template-columns: auto minmax(0,1fr) auto; align-items: center; }
+#modal-body .wc-box .wc-choice > :is(p,.wc-row) { grid-column: 1/-1; }
+#modal-body .wc-art { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 12px; background: #fceac1; }
+#modal-body .wc-art :is(img,svg) { width: 44px; height: 44px; }
+#modal-body .wc-box :is(.wc-score,.wc-stage) {
+  display: inline-block; padding: 3px 9px; border-radius: 9px; background: #e8e4db;
+  font-size: .91em; white-space: nowrap; font-weight: 900;
+}
+#modal-body .wc-box .wc-stage { margin-right: 8px; }
+#modal-body .wc-box :is(.wc-reached,.wc-score) { background: #ccf1d8; color: #185943; }
+@media (max-width: 450px) {
+  #modal-body .wc-box .wc-choice { grid-template-columns: minmax(0,1fr) auto; }
+  #modal-body .wc-box .wc-choice .wc-art { display: none; }
+}

@@ -1,7 +1,9 @@
 import { awardFieldFind } from './fieldwork.js';
+import { changeBlock, newGuide } from './newcomer.js';
 import { abilityTiming, skillHaste, skillCost, MAX_SP, SP_REGEN } from './skillTiming.js';
 import { steeringRam } from './vehicleRide.js';
 import { stepBlocked } from './quickStep.js';
+import { catchBlow, clearResponses, counterDamage, finishResponseTick } from './battleTiming.js';
 import { advanceAwakening, awakeningCue, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
 import { autoComboPlan } from './autoCombo.js';
 import { advanceManualCombo, elapseManualCombo, manualComboPending, resetManualCombo } from './manualCombos.js';
@@ -103,6 +105,7 @@ import { rememberDestination, routeLeg } from './destinations.js';
 import { bossLairs, bossTrackTick } from './bossfinder.js';
 import { agilityLapKey, recordAgilityLap, recordFishHaul } from './fieldrecords.js';
 import { gatherRaincaps, installFieldSites, syncFieldSites } from './fieldweather.js';
+import { syncWeatherChanges } from './weatherChanges.js';
 import {
   playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, hitRollMin, skillDamageBoost, activeStrikeDamage, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
   playerRangedVsNpc, arrowShot, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
@@ -116,7 +119,7 @@ import { DOT_KINDS } from '../data/bossAbilities.js';
 import { CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, equivalentWeapon, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWear, equivalentArmour, classGearFor, classGearOptions, canWield, classesForType, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, classGatheringRate, classProductionXpRate } from '../data/classes.js';
 import { STYLE_TRACKS, sumPerks, perkAtLevel, rankName, PERK_SKILLS, PERK_CAPS } from '../data/perks.js';
 import { ELEMENTS, AOE_RADIUS, elementMatchup, elementMult, spellsFor, classSpell } from '../data/magic.js';
-import { skillXpForLevel, agilityAsCombatXp, pastCapXpMult } from '../data/xp.js';
+import { skillXpForLevel, agilityAsCombatXp, agilityAsLifeXp, pastCapXpMult } from '../data/xp.js';
 import { PRAYER_BY_ID, FAITH_BASE } from '../data/prayers.js';
 import * as Bless from './blessings.js';
 import { isBone, boneXp, BONE_IDS, countBones, championBoneQty, RARE_BOSS_BONES, RARE_BONE_CHANCE, RARE_BONE_QTY, ALTAR_XP_MULT, ALTAR_RANGE } from '../data/bones.js';
@@ -578,6 +581,8 @@ export class Game extends GameFields {
     const data = isGeographic && island?.arranged ? island : arrangeWorldData(layout, island);
     if (!island?.arranged) yield;   // (generating the map is a long slice of its own)
     this.world = new World(this.bus);
+    this.weatherFront = null;
+    this.weatherMarks = {};
     this.world.build(data, isGeographic ? { forward: geographicTile, reverse: legacyTile } : undefined);
     // The placement steps below replay the answers a prepared island carries
     // (bakedPlacements.js; tools/prepare-island.mjs records them).
@@ -624,7 +629,7 @@ export class Game extends GameFields {
     // melee/ranged/magic choice (see chooseStartingStyle) before combat gear
     // is granted. Never set for a loaded save.
     this.pendingStyleChoice = false;
-    this.jobClass = null;            // permanent job class (one per weapon type), see classes.js
+    this.jobClass = null;            // one free switch for a beginner, see newcomer.js
     this.awakening = null;
     this.awakeningChain = null;
     this.awakeningSignature = null;
@@ -1046,7 +1051,7 @@ export class Game extends GameFields {
     return this.chooseClass({ ranged: 'archer', magic: 'wizard', dance: 'dancer' }[style] || 'corsair');
   }
 
-  /** Pick a job class (permanent). A brand-new character also gets its class's
+  /** Pick a job class. A brand-new character also gets its class's
    *  starting kit; an older save keeps its gear and is handed its class weapon. */
   chooseClass(classId) {
     const cls = CLASS_BY_ID[classId];
@@ -1055,7 +1060,7 @@ export class Game extends GameFields {
     this.jobClass = classId;
     this.player.vehicleRide = vehiclePassive(classId)?.ride ?? null;
     this.player.spell = classSpell(classId, this.player.spell).id;   // a Priest or a Zealot casts its own elements
-    this.saveSoon = true;   // a permanent choice: don't lose it to a closed tab
+    this.saveSoon = true;
     if (!this.pendingStyleChoice) {
       // An existing character: put away a weapon it can no longer use, and hand over its class weapon.
       this.pendingClassChoice = false;
@@ -1071,7 +1076,7 @@ export class Game extends GameFields {
       this._bankNinjaShield();
       this._giveBowQuiver();
       Rounds.grantStarterRounds(this);
-      this.msg(`You are now ${aOrAn(cls.name)}. Only ${WEAPON_TYPE_NAMES[cls.weapon]} and ${WEAPON_TYPE_NAMES[SECONDARY_WEAPON[classId]]} can be wielded, and the choice is permanent.`, 'level');
+      this.msg(`You are now ${aOrAn(cls.name)}. You can wield ${WEAPON_TYPE_NAMES[cls.weapon]} and ${WEAPON_TYPE_NAMES[SECONDARY_WEAPON[classId]]}.`, 'level');
       this.msg(`${cls.name} perk: ${classPerks(classId)[0].text} (see Class passives in the Combat tab)`, 'system');
       this.bus.emit('inventory'); this.bus.emit('equipment');
       return;
@@ -1128,9 +1133,81 @@ export class Game extends GameFields {
       this.equipment.set('body', ARMOUR_FAMILY[classId] === 'plate' ? 'bronze_chainbody' : 'leather_body');
     }
     this.player.hp = this.maxHp();
+    this.newcomer = newGuide(this);
     this.msg(`You are ${aOrAn(cls.name)}: you fight with ${WEAPON_TYPE_NAMES[cls.weapon]} (or ${WEAPON_TYPE_NAMES[SECONDARY_WEAPON[classId]]}). Talk to the Kampong Guide for tips.`, 'system');
     this.msg(`${cls.name} perk: ${classPerks(classId)[0].text} (see Class passives in the Combat tab)`, 'system');
     this.bus.emit('inventory'); this.bus.emit('equipment'); this.bus.emit('hp');
+  }
+
+  /** A separate path from choosing a first class. Never replay the full
+   *  starter grant or reset the character to make the switch. */
+  changeBeginnerClass(id) {
+    const reason = changeBlock(this, id);
+    if (reason || !id) return false;
+    const eq = this.equipment, cls = CLASS_BY_ID[id], weapon = starterWeapon(id);
+    const outfit = {}, stow = [];
+    for (const slot of EQUIP_SLOTS) {
+      const old = eq.get(slot);
+      if (!old) continue;
+      const copy = { id: old, q: eq.qualityIn(slot) };
+      if (slot === 'weapon' || slot === 'shield' || !canWear(id, old) || sigBarred(id, old)) stow.push(copy);
+      else outfit[slot] = copy;
+    }
+    outfit.weapon = { id: weapon };
+    if (canDualWield(weapon)) outfit.shield = { id: starterOffhand(id) };
+    // Consume the one opportunity before emitting any equipment events.
+    this.newcomer.used = true;
+    this.saveSoon = true;
+    this.releaseAttack();
+    clearResponses(this);
+    this.cancelQueuedAbility();
+    this.specArmed = false;
+    this._armedSpec = this._preferredSpecId = this._lastAutoSpecId = null;
+    this.armedAbility = this._manualArm = this._queuedAbilityArm = this._strikeAb = null;
+    this.classField = this._classStrike = this._classStepPath = null;
+    this.chi = this.danceRhythm = this.adrenaline = this.braceCounter = this.braceTicks = 0;
+    this.buff = this.awakening = null;
+    this.stackBuffs = {};
+    clearProfession(this);
+    resetAwakening(this);
+    resetManualCombo(this);
+    classPlaystyle(this)?.reset?.(this);
+    ClassEl.reset(this);
+    if (this.jobClass === 'merchant') {
+      for (const ally of [...Mercs.activeMercs(this), ...Mercs.activeFollowers(this)]) ally.alive = false;
+    }
+    const xp = this.skills.xp, before = this.skills.totalLevel();
+    // Dance uses a different Agility curve. Keep level and progress in both directions.
+    if (CLASS_BY_ID[this.jobClass].style === 'dance') xp.agility = agilityAsLifeXp(xp.agility);
+    if (cls.style === 'dance') xp.agility = agilityAsCombatXp(xp.agility);
+    this.jobClass = id;
+    this.player.vehicleRide = vehiclePassive(id)?.ride ?? null;
+    this.player.spell = classSpell(id, this.player.spell).id;
+    const skill = cls.style === 'dance' ? 'agility' : cls.style === 'melee' ? 'attack' : cls.style;
+    xp[skill] = Math.max(xp[skill], skillXpForLevel(this.skills, skill, 15));
+    xp.strength = xp.attack;
+    this.newcomer.base += this.skills.totalLevel() - before;
+    this.attrs = { str: 0, dex: 0, int: 0 };
+    const ammo = eq.ammo;
+    eq.setAmmo(null, 0);
+    eq.setOutfit(outfit);
+    for (const old of stow) this.bank.deposit(old.id, 1, old.q);
+    if (ammo) this.bank.deposit(ammo.id, ammo.qty);
+    this._giveFisherTackle();
+    this._giveBowQuiver();
+    if (Rounds.ammoKind(weapon)) {
+      const stack = Rounds.isGunId(weapon) ? Rounds.roundsForClass('bronze_rounds', id) : 'bronze_arrow';
+      eq.setAmmo(stack, 100);
+      if (Rounds.isGunId(weapon)) this.gunRoundsGiven = true;
+    }
+    if (cls.style === 'magic') {
+      this.inventory.add('air_rune', 100);
+      this.inventory.add('mind_rune', 100);
+    }
+    this.player.hp = Math.min(this.player.hp, this.maxHp());
+    for (const event of ['bank', 'inventory', 'equipment', 'skills', 'ability', 'hp', 'stats', 'quest', 'newcomer']) this.bus.emit(event);
+    this.msg(`You are now ${aOrAn(cls.name)}. Your old weapons and incompatible items are in the bank. Spend your refunded stat points in Stats.`, 'level');
+    return true;
   }
 
   giveStarter() {
@@ -1326,6 +1403,7 @@ export class Game extends GameFields {
     if (dmg > 0 && opts.strike) opts.strike.landed = true;
     if (dmg > 0 && !opts.text && (entity === this.player || (entity?.attackable && !entity.ally))) {
       const taken = entity === this.player;
+      this.battleRecord?.hit(entity, dmg, opts, taken);
       this.bus.emit('damage-log', { dmg, taken, name: taken ? '' : entity.name, hits: opts.hits || 1 });
     }
     // A hit on you, or a crit of yours: the phone's buzz and the immersive HUD listen, merged into a number or not (ui/haptics.js, ui/immersivehud.js).
@@ -1607,6 +1685,7 @@ export class Game extends GameFields {
     else if (!guard && retryAutoPick) this._resumeAutoPick(retryAutoPick);
     this._autoRouteBudget = null;
     this._holdAttack();
+    this.battleRecord?.sample();
 
     // The camera follows a little ahead of you (and toward a boss making its entrance).
     const c = this.story.camera(this.cine.update(this, dt), dt);   // a story scene leans toward its speaker
@@ -1858,6 +1937,8 @@ export class Game extends GameFields {
     }
     // Big moments (a class picked, a quest done, anything with a banner) save on
     // the next tick rather than waiting up to 30s for the autosave.
+    syncFieldSites(this);
+    syncWeatherChanges(this);
     // Not before a brand-new player has picked a class: a classless save would
     // reload as an old character and skip the starting kit.
     // In a big fight the Collection log and loot banners ask nearly every tick,
@@ -1871,10 +1952,10 @@ export class Game extends GameFields {
     }
     // Catch wealth / collection milestones that don't fire a dedicated event.
     if (this.tickCount % 10 === 0) this.checkAchievements();
-    syncFieldSites(this);
     updateTripArrival(this);
     const bossTrackChange = bossTrackTick(this);
     if (bossTrackChange) this.bus.emit('bosstrack', bossTrackChange);
+    if (this.timedGuard || this.counterOffer || this.armedCounter || this.timedStep) finishResponseTick(this);
     this.bus.emit('tick', this.tickCount);
   }
 
@@ -4335,6 +4416,7 @@ export class Game extends GameFields {
   }
 
   _applyPlayerHit(npc, dmg, opts = {}) {
+    if (this.armedCounter && dmg > 0 && !opts.aoe && this._hand !== 'off') dmg = counterDamage(this, npc, dmg);
     if (dmg > 0 && npc.mechOpeningUntil > this.tickCount) dmg = Math.max(1, Math.round(dmg * npc.mechOpeningDamage));
     // An evasive boss slips your blows: slow swings do less to it than quick
     // attacks (combat.js bossGrazeMult). Every blow still lands in full view,
@@ -4390,7 +4472,7 @@ export class Game extends GameFields {
       const back = Math.min(this.player.hp, Math.max(1, Math.round(dmg * (npc.reflectFrac || 0.2))), this._reflectLeft);
       this._reflectLeft -= back;
       this.player.takeDamage(back);
-      this.addHitsplat(this.player, back, { tint: '#f5b82e' });
+      this.addHitsplat(this.player, back, { tint: '#f5b82e', attacker: npc, move: 'Reflection', cause: 'reflect' });
       this.bus.emit('hp');
       if (this.player.hp <= 0) this.playerDeath();
     }
@@ -5573,6 +5655,7 @@ export class Game extends GameFields {
     const p = this.player;
     if (!p.alive) return;
     this._swingToward(npc, p);
+    if (this.timedGuard && catchBlow(this, npc)) return;
     // Dealt now, but shown as the blow lands: your flinch, number and sparks
     // wait for the foe's swing to reach you (visual only; motionkit.js).
     p.strikeWait = strikeLead(npc.swingDur); p.strikeFresh = true;
@@ -5637,7 +5720,7 @@ export class Game extends GameFields {
     if (this.awakeningSignature) dmg = signatureDefence(this, dmg);
     p.takeDamage(dmg);
     if (dmg > 0) this._knock(p, npc);
-    this.addHitsplat(p, dmg, { crit: heavy && dmg > 0 });
+    this.addHitsplat(p, dmg, { crit: heavy && dmg > 0, attacker: npc, move: heavy ? 'Heavy blow' : 'Attack', cause: heavy ? 'heavy' : 'attack' });
     if (dmg > 0) {
       this.spawnHitSparks(p, heavy ? '#ff5a5a' : '#ff8a8a');
       this.bus.emit('sfx', heavy ? 'hurt:heavy' : 'hurt:melee', npc);   // leans toward the attacker
@@ -7199,7 +7282,7 @@ export class Game extends GameFields {
       case 'slam': {
         const { atkRoll, defRoll, max } = npcAttackVsPlayer(npc.def, this.skills, this.equipment, p.style);
         const dmg = Math.min(p.hp, Math.round(rollAttack(atkRoll, defRoll, max) * 1.6) + 2);
-        p.takeDamage(dmg); this.addHitsplat(p, dmg); this.spawnHitSparks(p, '#ff5a3a'); this.bus.emit('hp');
+        p.takeDamage(dmg); this.addHitsplat(p, dmg, { attacker: npc, move: 'Slam' }); this.spawnHitSparks(p, '#ff5a3a'); this.bus.emit('hp');
         if (dmg > 0) this.bus.emit('sfx', 'hurt:heavy');
         this.msg(`${npc.name} unleashes a crushing slam!`, 'combat');
         if (p.hp <= 0) this.playerDeath();
@@ -7327,7 +7410,7 @@ export class Game extends GameFields {
             if (prot) dmg = Math.floor(dmg * (1 - prot));
             if (this.braceTicks > 0) dmg = Math.floor(dmg * 0.5);
             dmg = Math.min(p.hp, this._perkReduce(dmg, npc));
-            p.takeDamage(dmg); this.addHitsplat(p, dmg, { crit: dmg > 0 });
+            p.takeDamage(dmg); this.addHitsplat(p, dmg, { crit: dmg > 0, attacker: npc, move: ab.name, cause: 'signature' });
             if (dmg > 0) {
               this.spawnHitSparks(p, ab.color || '#ff5a3a');
               this.bus.emit('sfx', 'hurt:heavy');
@@ -7426,7 +7509,7 @@ export class Game extends GameFields {
       const dmg = Math.min(p.hp, Math.max(1, Math.round(d.dmg * (1 - (this.perkMods('defence').dotReduce || 0)))));
       const hp = p.hp;
       p.takeDamage(dmg);
-      this.addHitsplat(p, dmg, { tint: DOT_KINDS[d.kind]?.color });
+      this.addHitsplat(p, dmg, { tint: DOT_KINDS[d.kind]?.color, move: DOT_KINDS[d.kind]?.name || d.move, from: d.from, bossId: d.boss, cause: 'dot' });
       if (p.hp < hp) this.bus.emit('sfx', d.kind === 'burn' || d.kind === 'chill' ? 'hurt:magic' : 'hurt:hazard');
       this.bus.emit('hp');
       if (--d.ticks <= 0) this.playerDot = null;
@@ -7467,7 +7550,7 @@ export class Game extends GameFields {
         if (prot) dmg = Math.floor(dmg * (1 - prot));
         if (this.braceTicks > 0) dmg = Math.floor(dmg * 0.5);
         dmg = Math.min(p.hp, this._perkReduce(dmg, h.npc));
-        p.takeDamage(dmg); this.addHitsplat(p, dmg, { crit: true }); this.spawnHitSparks(p, '#ff5a3a');
+        p.takeDamage(dmg); this.addHitsplat(p, dmg, { crit: true, attacker: h.npc, move: h.kind + ' ground attack', cause: 'ground', pattern: h.kind }); this.spawnHitSparks(p, '#ff5a3a');
         this.bus.emit('sfx', 'hurt:hazard'); this.bus.emit('hp');
         this.msg(`${h.npc.name}'s attack hits you for ${dmg}!`, 'combat');
         if (p.hp <= 0) { this.playerDeath(h.monsterMove ? null : { boss: h.npc.npcId, pattern: h.kind }); break; }
@@ -7501,6 +7584,8 @@ export class Game extends GameFields {
     this._autoAfterBasic = false;
     this._basicNext = false;
     this.cancelQueuedAbility();
+    this.battleRecord?.finish(cause);
+    clearResponses(this);
     this.msg('Oh dear, you are dead!', 'combat');
     this.bus.emit('sfx', 'interact:defeat');
     clearProfession(this);
@@ -9019,6 +9104,7 @@ export class Game extends GameFields {
   }
 
   defaultObjectAction(obj) {
+    if (obj.communityShop && this.ui?.openCommunityShop) return this.ui.openCommunityShop(obj);
     const t = obj.def.type;
     const tgt = { x: obj.x, y: obj.y };
     switch (t) {
@@ -10841,6 +10927,7 @@ export class Game extends GameFields {
     if (!this._autoTrip) this.ui?.closeModal();   // a ride you chose closes the map; an auto trip doesn't (_autoRun)
     this._travelArrived();
     this.spawnSparkle(p, '#8fd6ff', 14);
+    if (!hop && !this._autoTrip && !this.backgroundProgress) this.bus.emit('passenger-arrived', st);
     return true;
   }
 

@@ -30,6 +30,7 @@ export const LIMITS = {
   arenaRoomCreate: [12, 300],   // invitation codes
   islandJoin: [24, 60],         // one-use passes, independent of fighting and saves
   exchangeUser: [60, 60],       // character trade preparation and settlement
+  marketUser: [40, 60],         // browsing, posting and collecting Pasar orders
   arenaChallenge: [90, 3600],   // duel tickets
 };
 

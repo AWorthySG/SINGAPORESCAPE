@@ -1,6 +1,6 @@
 // A raid paints the party's latest server frame. The only clocks we advance
 // here are poses, visual effects and countdowns. No hit rolls or auto attacks.
-import { RAID_BOSSES, RAID_HINTS, RAID_COOLDOWNS, raidKit } from '../arena/islandRaid.js';
+import { LINK_MS, RAID_BOSSES, RAID_HINTS, RAID_COOLDOWNS, raidKit, raidPair } from '../arena/islandRaid.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { classAttackArt } from '../data/classAttackArt.js';
 import { NPCS } from '../data/npcs.js';
@@ -218,6 +218,69 @@ function value(ctx, n, x, y, size) {
   ctx.fillText(label, x, Math.max(17, y));
 }
 
+// A separate band keeps the interrupt and guard prompts visible while
+// players coordinate. Reserve its height so targets never jump mid-fight.
+function teamPrompt(raid, me, now) {
+  const opener = raid.link?.until > now && raid.players.find(p => p.id === raid.link.id && p.hp);
+  if (opener && me.hp && me.cd.skill < raid.link.until) {
+    const pair = raidPair(opener.cls, me.cls);
+    if (pair) return {
+      heading: pair.name + ' · ' + seconds(raid.link.until - now),
+      text: 'Use your skill with ' + opener.name, colour: pair.colour, ready: true,
+      progress: (raid.link.until - now) / LINK_MS,
+    };
+  }
+  const c = raid.combo;
+  if (c && now - c.at < 2300) {
+    const pair = raidPair(raid.players.find(p => p.id === c.from)?.cls, raid.players.find(p => p.id === c.to)?.cls);
+    if (pair) return { heading: '★ ' + pair.name, text: pair.detail, colour: pair.colour };
+  }
+  if (opener?.id === me.id) return { heading: 'Skill ready to pair', text: 'Waiting for a teammate · ' + seconds(raid.link.until - now) };
+  return { heading: 'Team skill', text: 'Use two different classes’ skills within ' + LINK_MS / 1000 + 's' };
+}
+
+function tandem(ctx, { raid, now, layout: l }) {
+  const event = raid.combo;
+  const phase = (now - event.at) / 920;
+  if (phase < 0 || phase >= 1) return;
+  const indices = [event.from, event.to].map(id => raid.players.findIndex(p => p.id === id));
+  if (indices.includes(-1)) return;
+  const pair = raidPair(...indices.map(i => raid.players[i].cls));
+  if (!pair) return;
+  ctx.save();
+  ctx.lineCap = 'round';
+  const support = ['rescue', 'tempo', 'cover'].includes(pair.effect);
+  const [x0, y0] = l.point(indices[0]), [x1, y1] = l.point(indices[1]);
+  const tx = support ? (x0 + x1) / 2 : l.x;
+  const ty = support ? (y0 + y1) / 2 - l.size * .7 : l.y;
+  const u = Math.min(1, phase * 1.7);
+  ctx.globalAlpha = Math.min(1, (1 - phase) * 3);
+  for (const [side, index] of indices.entries()) {
+    const [x, y] = l.point(index);
+    const px = t => x + (tx - x) * t + Math.sin(Math.PI * t) * l.size * (side ? .5 : -.5);
+    const py = t => y - l.size * .35 + (ty - y + l.size * .35) * t - Math.sin(Math.PI * t) * l.size;
+    ctx.beginPath();
+    for (let i = 0; i <= 18; i++) {
+      const t = Math.max(0, u - (18 - i) / 32);
+      ctx.lineTo(px(t), py(t));
+    }
+    ctx.lineWidth = Math.max(4, l.size * .09);
+    ctx.strokeStyle = pair.colour; ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    if (support && u === 1) ring(ctx, x, y, l.size * (phase - .14), pair.colour);
+  }
+  if (u === 1) {
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6, radius = (phase - .56) * l.size * (support ? 1.4 : 2.6);
+      ctx.fillStyle = i % 2 ? pair.colour : '#fff';
+      ctx.beginPath();
+      ctx.arc(tx + Math.cos(a) * radius, ty + Math.sin(a) * radius, Math.max(2, l.size * .04), 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function paint(ctx, frame, slots, boss) {
   const { layout: l, raid, now, time, calm } = frame;
   const def = NPCS[raid.bossId], warning = raid.warning;
@@ -239,6 +302,7 @@ function paint(ctx, frame, slots, boss) {
     attackK: attack >= 0 && attack <= 1 ? attack : -1,
   });
   raid.players.forEach((p, i) => fighter(ctx, frame, slots.get(p.id), p, i));
+  if (raid.combo && !calm) tandem(ctx, frame);
   if (boss.delta && time - boss.changed < 650) value(ctx, boss.delta, l.x, l.y - l.boss * .39, l.boss);
 }
 
@@ -304,6 +368,7 @@ export function createRaidView(parent, send) {
     </div>
     <div class="ir-tell"><strong></strong><span></span><i></i></div>
     <div class="ir-stage"><canvas aria-hidden="true"></canvas></div>
+    <div class="ir-pair"><b></b><span></span><i></i></div>
     <div class="ir-actions" role="group" aria-label="Combat actions"></div>
     <div class="ir-announce" role="status"></div>`;
   parent.appendChild(root);
@@ -312,6 +377,7 @@ export function createRaidView(parent, send) {
   const tray = find('.ir-actions'), count = find('.ir-clock b');
   const tell = find('.ir-tell'), alert = tell.querySelector('strong'), detail = tell.querySelector('span');
   const bar = tell.querySelector('i'), notice = find('.ir-announce');
+  const pairing = find('.ir-pair');
   const slots = new Map(), controls = new Map();
   let raid, mine, me, boss, layout, received, stamp, ticker, dead = false;
   let previous = -Infinity, uiAt = -Infinity, calm = motionReduced();
@@ -370,6 +436,11 @@ export function createRaidView(parent, send) {
     const down = raid.players.some(p => p.hp <= 0);
     const full = raid.players.every(p => p.hp === p.maxHp);
     const locked = !me.hp || now < raid.startsAt || remain <= 0 || raid.status !== 'active' || stale;
+    const combo = teamPrompt(raid, me, now);
+    set(pairing.children[0], combo.heading);
+    set(pairing.children[1], combo.text);
+    pairing.style.setProperty('--pair', combo.colour || '#fce9b2');
+    pairing.children[2].style.transform = 'scaleX(' + (combo.progress || 0) + ')';
     for (const [id, c] of controls) {
       const cd = Math.max(0, me.cd[id] - now);
       const disabled = locked || cd > 0 || (id === 'aid' && full);
@@ -379,7 +450,7 @@ export function createRaidView(parent, send) {
       c.hadCd = cd > 0;
       c.button.classList.toggle('ir-prompt', !disabled && ((id === 'aid' && down) ||
         (id === 'guard' && w && w.targets.includes(mine) && me.guardUntil < w.hitsAt && w.hitsAt - now <= 1600) ||
-        (id === 'skill' && tone === 'break')));
+        (id === 'skill' && (tone === 'break' || combo.ready))));
     }
   }
 
@@ -432,6 +503,10 @@ export function createRaidView(parent, send) {
         set(slot.hp, p.hp + ' / ' + p.maxHp);
       }
       if (changed) set(notice, raid.warning ? raid.warning.name + '. ' + raid.warning.hint : raid.event.text);
+      else if (raid.combo && raid.combo.at === serverNow) {
+        const combo = teamPrompt(raid, me, serverNow);
+        set(notice, combo.heading + ' · ' + combo.text);
+      }
       refresh(stamp, false);
     },
     destroy() {

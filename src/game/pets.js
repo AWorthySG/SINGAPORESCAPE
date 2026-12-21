@@ -90,6 +90,9 @@ for (const sk of LIFE_SKILL_IDS) {
 // Previously earned companions keep their original IDs, art, and counts.
 export const LEGACY_GARDEN_PET = { ...SKILL_PETS.farming, id: 'pet_community_gardening', name: 'Taugeh', retired: true };
 export const PET_BY_ID = Object.fromEntries([
+  // Adopted companions have their own identities outside the rare-drop log.
+  { id: 'pet_kopi_chick', name: 'Kopi', source: 'Nursery', npcId: SKILL_PETS.cooking.npcId },
+  { id: 'pet_kaya_otter', name: 'Kaya', source: 'Nursery', npcId: SKILL_PETS.fishing.npcId },
   ...Object.values(BOSS_PETS), ...Object.values(SKILL_PETS), ...Object.values(LEGACY_BOSS_PETS), LEGACY_GARDEN_PET,
 ].map((p) => [p.id, p]));
 const LIFE = new Set(LIFE_SKILL_IDS);
@@ -172,6 +175,7 @@ export class Pets {
   /** Have an owned pet follow you (it replaces any other). */
   summon(id) {
     if (!this.owned[id]) return false;
+    if (this.game.personal) this.game.personal.child = 0;
     this.active = id;
     this.follower = null;   // placed beside you on the next tick
     this.tick();

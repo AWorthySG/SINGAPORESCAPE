@@ -1,9 +1,11 @@
 import { restoreIslandLife } from './islandlife.js';
+import { readNeighbourhoods } from '../data/townProjects.js';
 import { MAX_SP } from './skillTiming.js';
 import { AWAKEN_LEVEL } from '../data/awakenings.js';
 import { readAwakening, resetAwakening } from './awakenings.js';
 import { resetManualCombo } from './manualCombos.js';
 import { loadFirstJourney } from './firstjourney.js';
+import { readGuide } from './newcomer.js';
 import { readCraftingProject, readSavedCraftingProject } from './craftingtracker.js';
 import { readTrip } from './tripplanner.js';
 import { LANDMARK_LIMIT, readDestinations, readLandmarks } from './destinations.js';
@@ -13,9 +15,11 @@ import { readAutoSkillOff, serializeAutoSkillOff } from './autoSkillPrefs.js';
 import { roundsForClass } from './rounds.js';
 import { readShortcutBindings } from '../data/keyboard.js';
 import { readAppearance } from './appearance.js';
+import { readPersonal } from './personal.js';
 import { readTrophyExchange } from './bossexchange.js';
 import { readFieldRecords } from './fieldrecords.js';
 import { syncFieldSites } from './fieldweather.js';
+import { resetWeatherChanges } from './weatherChanges.js';
 import { captureGatherRound, captureResumeTask, readResumeTask } from './resumetask.js';
 import { GATHER_RANGES } from './gatherarea.js';
 import { PICK_SKILLS } from './skillguide.js';
@@ -258,15 +262,18 @@ function captureSnapshot(game, reuseSlots) {
     trainingPlan: game.trainingPlan ? trainingSnapshot(game) : undefined,
     trainingSafety: game.trainingSafety,
     firstJourney: game.firstJourney || undefined,
+    neighbourhoods: game.neighbourhoods && readNeighbourhoods(game.neighbourhoods),
     craftingProject: readCraftingProject(game.craftingProject) || undefined,
     tripStops: game.tripStops?.length ? readTrip(game.world, game.tripStops) : undefined,
     personalLandmarks: game.personalLandmarks?.length ? readLandmarks(game.world, game.personalLandmarks) : undefined,
     destinations: game.destinations?.favourites?.length || game.destinations?.recents?.length
       ? readDestinations(game.world, game.destinations) : undefined,
     appearance: game.appearance,
+    personal: game.personal,
     trophyExchange: game.trophyExchange,
     fieldRecords: game.fieldRecords,
     lastRaincapSlot: game.lastRaincapSlot,
+    weatherMarks: game.weatherMarks ? { ...game.weatherMarks } : undefined,
     islandLife: game.islandLife || undefined,
     resumeTask: captureResumeTask(game) || undefined,
     player: {
@@ -345,6 +352,7 @@ function captureSnapshot(game, reuseSlots) {
     // Skills switched off for Auto Battle, per class (autoSkillPrefs.js); optional on load.
     autoSkillOff: serializeAutoSkillOff(game),
     jobClass: game.jobClass,
+    newcomer: game.newcomer ? { ...game.newcomer } : undefined,
     awakening: readAwakening(game.awakening, game.jobClass) || undefined,
     deliveryRiderMelee: game.jobClass === 'delivery_rider' ? true : undefined,
     potions: game.potions,
@@ -934,10 +942,12 @@ export function restoreSnapshot(game, data) {
   migrateFishingSites(game, data);
   migratePistolRounds(game, data);
   exchangeRetiredLoot(data);
+  resetWeatherChanges(game, data.weatherMarks);
   syncFieldSites(game, Number.isFinite(data.playMs) ? data.playMs : 0, data.player);
   loadFields(game, data);
   migrateDeliveryRider(game, data);
   loadFirstJourney(game, data.firstJourney);
+  game.neighbourhoods = readNeighbourhoods(data.neighbourhoods);
   if (saveUsesLegacySkillXp(data)) rebaseQuestXp(game, data.skills);
   game.islandLife = data.islandLife ? restoreIslandLife(data.islandLife) : undefined;
   game.resumeTask = readResumeTask(game, data.resumeTask);
@@ -1391,7 +1401,9 @@ function loadFields(game, data) {
   loadPlay(game, data.play, game.awaySimulation ? null : data.savedAt);
   // The Endless Gate: your best wave (older saves: none yet).
   // Time played (older saves: not counted yet).
+  const initialClock = game.playMs;
   game.playMs = typeof data.playMs === 'number' && data.playMs > 0 ? data.playMs : 0;
+  game.newcomer = readGuide(game, data.newcomer, initialClock);
   game.bowQuiverGiven = data.bowQuiverGiven === true;
   game.gunRoundsGiven = data.gunRoundsGiven === true;   // older saves: not yet (start() hands gun users some rounds)
   if (game.waves) game.waves.best = typeof data.waveBest === 'number' && data.waveBest > 0 ? Math.floor(data.waveBest) : 0;
@@ -1405,6 +1417,7 @@ function loadFields(game, data) {
   // The Collection log and pets (older saves: empty).
   game.collection?.load(data.collection);
   game.pets?.load(data.pets);
+  game.personal = data.personal ? readPersonal(data.personal, game.pets) : undefined;
   game.parenting?.load(data.parenting);
   game.lifePlay?.load(data.lifePlay);
   game.gathering?.load(data.gathering);   // skilling contracts (older saves: none yet)

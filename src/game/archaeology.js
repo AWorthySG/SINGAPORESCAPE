@@ -53,7 +53,7 @@ export function resolveExcavate(game, action) {
   game.msg(n > 1 ? `You dig up two ${many(name)}.` : `You dig up ${aOrAn(name)}.`,
     'game', { kind: 'gather', name, quantity: n });
   const site = DIG_SITE_BY_ID[def.site || obj.objId];
-  if (site && roll() < relicChance(game, tb)) findRelic(game, site, lvl);
+  if (site && roll() < relicChance(game, tb) * (def.relicRate || 1)) findRelic(game, site, lvl);
   digJackpot(game, obj, { xpEach });   // now and then the whole trench at once
   return true;   // sites never run dry
 }

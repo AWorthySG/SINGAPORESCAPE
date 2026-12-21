@@ -82,3 +82,21 @@ Open **Settings → Account** for installation options. On phones, the title scr
 - On Android, accept the browser’s install prompt. If it is unavailable, open the game in Chrome and choose **Add to Home screen → Install** from its menu.
 
 Open the A-Worthy icon and sign in with the same account. The app may have separate storage from the browser. Let your cloud save sync before switching. An internet connection is required to sign in. The artwork pack downloads in the background after you enter the world. Manage it under **Settings → Display**.
+
+## Island phone
+
+Open the phone on the minimap, press **Shift+U** or use **Settings → Display → Island phone**. The search bar recognises activities such as “classes”, “sell”, “pets” and “death replay”.
+
+- **Start here** opens the beginner guide. A guide level comes from gaining a skill level. Existing characters start with the full interface. A beginner has one free class change during the first three hours of game time. Finish or withdraw from active class work, stop Auto and leave the shared island before switching. Former weapons and incompatible gear go to the bank.
+- **Battle coach** explains manual timing and replays the latest foreground defeat as a ten-second tactical view. Use **Shift+H** for a timed response, **Shift+Y** to dodge. A replay lasts for this session. Defeating eligible non-aggressive creatures also trains Hunter in manual combat and Auto Battle. The base reward is 10 XP per creature level with a minimum of 50.
+- **Pasar** holds offered goods or coins when you post. Buyers and sellers can fill a listing in part. Visit again to collect proceeds and returns in the bank. Saved price alerts are local to this device and refresh with the board.
+- **JobLobang** takes materials and wages up front for supported smithing, cooking and crafting orders. A qualified player reserves one order, waits for the workshop to finish and delivers before the reservation expires. The customer can then collect the products. A cancelled or expired order can be closed to recover unused supplies.
+- **Projects** shows the latest shared progress when opened. Review your donation before confirming. Once the neighbourhood reaches every goal, visit its new counter to trade. If there is no safe plot, look for its station counter instead.
+- **MyTransport** lets you silence illustrated encounters on personal MRT journeys. **WeatherSG** has a forecast and directions to temporary field activities.
+- **City home**, **Pets** and **Wardrobe** cover interior design, companion care, breeding and cosmetic looks. A shared room is a read-only snapshot. Cosmetic changes appear on your device and preserve gear stats.
+
+## Playing together
+
+Join an island through **Shared island** first. **KampongChat** offers friend requests, session messages, privacy settings and home invitations. Decide which gear and awards to share. Use **Find party** to list an activity or join a beginner-friendly group. **Mentors** lets two friends agree to learn together.
+
+In boss battles, use two different classes’ skills within 2.5 seconds to trigger a joint effect. **Makan** opens shared hawker shifts for two to four, with stations, timed orders and raid-token tips. **Island News** announces rotating emergencies at Marina Bay, MacRitchie and Chinatown. Travel within twelve tiles to help. Pick the highlighted role for extra progress. Everyone who contributes earns a bonus raid token if the team finishes in time.

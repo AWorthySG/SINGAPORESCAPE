@@ -254,7 +254,7 @@ function hurtPlayer(game, n, frac, color) {
   if (game.braceTicks > 0) dmg = Math.floor(dmg * 0.5);
   dmg = Math.min(p.hp, game._perkReduce(dmg, n));
   p.takeDamage(dmg);
-  game.addHitsplat(p, dmg, { crit: dmg > 0 });
+  game.addHitsplat(p, dmg, { crit: dmg > 0, attacker: n, move: n.mech?.md?.name || 'Boss attack', cause: n.mech?.type });
   if (dmg > 0) {
     game.spawnHitSparks?.(p, color);
     game.bus.emit('sfx', 'hurt:hazard');
@@ -266,9 +266,10 @@ function hurtPlayer(game, n, frac, color) {
 
 // ---------------- Hooks the game calls ----------------
 /** You used a skill or a special attack: it interrupts a boss's cast. */
-export function mechAbilityUsed(game) {
+export function mechAbilityUsed(game, only = null) {
   const p = game.player;
   for (const n of active(game)) {
+    if (only && n !== only) continue;
     const m = n.mech;
     if (!m || m.type !== 'cast' || !n.alive || chebyshev(p.x, p.y, n.x, n.y) > MECH_RANGE + 2) continue;
     staggerFoe(n, CAST_STAGGER);

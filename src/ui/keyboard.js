@@ -10,13 +10,15 @@ import { closeTopWindow, keepTabInDialog } from './windowease.js';
 import {
   ABILITY_KEYS, AWORTHY_RESOLVE_SHORTCUT, BOSS_FINDER_SHORTCUT, CLASS_TECHNIQUE_SHORTCUT, COMBAT_POTION_SHORTCUT, ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, IMPROVE_GEAR_SHORTCUT,
   DEPOSIT_LOOT_SHORTCUT, KEYBOARD_GROUPS, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, QUICK_SLOT_KEYS, REBINDABLE_KEYS, REFINE_SHORTCUT,
-  SACRIFICE_SHORTCUT, keyOwner, resetShortcutBindings, setShortcutBinding, shortcutChord, shortcutLabel,
+  REACTION_SHORTCUT, STEP_SHORTCUT, SACRIFICE_SHORTCUT, keyOwner, resetShortcutBindings, setShortcutBinding, shortcutChord, shortcutLabel,
 } from '../data/keyboard.js';
 
 const panelKeys = Object.fromEntries(Object.entries(PANEL_SHORTCUTS).map(([view, key]) => [key, view]));
 const bank = (g, ui) => runQuickAction(g, 'bank', ui);
 const quest = (g, ui) => runQuickAction(g, 'quest', ui);
 const actions = {
+  [REACTION_SHORTCUT.toLowerCase()]: (_g, ui) => ui.timedResponse?.(),
+  [STEP_SHORTCUT.toLowerCase()]: (g) => g.triggerQuickStep?.(),
   g: (g) => g.attackNearest(),
   tab: (g) => g.nextTarget(),
   f: (g) => quickUse(g),
@@ -32,6 +34,7 @@ const actions = {
   y: (g) => g.toggleAutoGather(),
   u: (g) => g.toggleAutoQuest(),
   'shift+g': (_g, ui) => ui.openLifeSkills(),
+  'shift+u': (_g, ui) => ui.openPhone?.(),
   'shift+q': quest, j: quest,
   'shift+e': bank, n: bank,
   [EQUIP_BEST_SHORTCUT.toLowerCase()]: (g) => g.equipBest(),
@@ -49,7 +52,7 @@ const actions = {
 };
 const actionByKey = new Map(Object.entries(actions));
 const activePlay = new Set([...ABILITY_KEYS, 'f', 'g', 'q', 'l', 'e', 'p', COMBAT_POTION_SHORTCUT.toLowerCase(),
-  CLASS_TECHNIQUE_SHORTCUT.toLowerCase(), AWORTHY_RESOLVE_SHORTCUT.toLowerCase()]);
+  CLASS_TECHNIQUE_SHORTCUT.toLowerCase(), AWORTHY_RESOLVE_SHORTCUT.toLowerCase(), REACTION_SHORTCUT.toLowerCase(), STEP_SHORTCUT.toLowerCase()]);
 
 export function showShortcutHint(control, game, key) {
   if (!control?.dataset) return;

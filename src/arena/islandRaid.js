@@ -72,3 +72,64 @@ const kits = Object.fromEntries(Object.entries(techniques).map(([cls, [effect, d
 export function raidKit(cls) {
   return Object.hasOwn(kits, cls) ? kits[cls] : null;
 }
+
+// Either teammate may open the window. A technique can only belong to one
+// pair, even if all four players press their buttons in the same frame.
+export const LINK_MS = 2500;
+const benefits = {
+  barrage: ['+24 damage', '#ffb447'],
+  break: ['+14 damage and 36 more towards an interrupt', '#ff9871'],
+  cover: ['+8 damage and guard both for 2s', '#8bd8ff'],
+  tempo: ['+8 damage and cut both skill cooldowns by 1.4s', '#f8aaf8'],
+  rescue: ['+6 damage and heal living allies for 12 HP', '#8ff8bc'],
+  expose: ['+10 damage and expose the boss for 3.5s', '#fff186'],
+};
+const pairId = (a, b) => a < b ? a + '/' + b : b + '/' + a;
+const signatures = new Map([
+  ['wizard', 'sorcerer', 'Storm tide', 'break'],
+  ['wizard', 'archer', 'Flaming arrows', 'barrage'],
+  ['knight', 'sniper', 'Covered shot', 'cover'],
+  ['bus_captain', 'pistoler', 'Drive-by barrage', 'barrage'],
+  ['tuition_teacher', 'wizard', 'Crash course', 'tempo'],
+  ['tuition_teacher', 'sorcerer', 'Lightning revision', 'tempo'],
+  ['delivery_rider', 'hawker', 'Supper run', 'rescue'],
+  ['priest', 'zealot', 'Covenant of light', 'rescue'],
+  ['dancer', 'monk', 'Thousand steps', 'tempo'],
+  ['rogue', 'ninja', 'Twin shadows', 'expose'],
+  ['lancer', 'halberdier', 'Pike wall', 'cover'],
+  ['gladiator', 'brawler', 'Arena uppercut', 'break'],
+  ['paladin', 'swordsman', 'Sunsteel', 'cover'],
+  ['corsair', 'fisher', 'Hook and board', 'expose'],
+  ['juggernaut', 'berserker', 'Fault line', 'break'],
+  ['ranger', 'samurai', 'Moonlit volley', 'barrage'],
+  ['merchant', 'tailor', 'Silk road', 'rescue'],
+  ['policeman', 'ns_regular', 'Crossfire', 'barrage'],
+  ['firefighter', 'staff_nurse', 'First response', 'rescue'],
+  ['estate_technician', 'mrt_controller', 'Signal override', 'tempo'],
+  ['barber', 'wedding_emcee', 'Grand entrance', 'expose'],
+  ['florist', 'wildlife_rescuer', 'Wild bloom', 'rescue'],
+  ['social_influencer', 'event_photographer', 'Flash mob', 'expose'],
+  ['financial_advisor', 'property_agent', 'Safe haven', 'cover'],
+  ['civil_servant', 'middle_manager', 'Fast approval', 'tempo'],
+  ['startup_founder', 'unemployed', 'New venture', 'barrage'],
+  ['personal_trainer', 'kopitiam_barista', 'Double espresso', 'tempo'],
+  ['queue_marshal', 'carpark_attendant', 'Roadblock', 'cover'],
+  ['karung_guni', 'durian_seller', 'Spiked scrap', 'break'],
+  ['bubble_tea_barista', 'karaoke_host', 'Pearl crescendo', 'barrage'],
+].map(([a, b, name, effect]) => [pairId(a, b), [name, effect]]));
+
+// Every other mixed pair also works. The two technique roles decide the
+// payoff, so a player sees the same explanation regardless of cast order.
+export function raidPair(a, b) {
+  if (a === b || !raidKit(a) || !raidKit(b)) return null;
+  const roles = [raidKit(a).effect, raidKit(b).effect];
+  const has = key => roles.includes(key);
+  const [name, effect] = signatures.get(pairId(a, b)) ||
+    (has('rescue') || has('mend') ? ['Second wind', 'rescue'] :
+    has('cover') || has('shield') ? ['Hold the line', 'cover'] :
+    has('rally') || has('recover') ? ['Quick change', 'tempo'] :
+    has('mark') ? ['Open flank', 'expose'] :
+    has('break') || has('counter') ? ['Guard crusher', 'break'] : ['Double strike', 'barrage']);
+  const [detail, colour] = benefits[effect];
+  return { name, effect, detail, colour };
+}

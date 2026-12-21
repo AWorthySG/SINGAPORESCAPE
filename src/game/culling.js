@@ -20,13 +20,9 @@
 //     perks only: more gathering yield, more healing from food, more Hunter
 //     XP. They never touch combat power, so they can't compete with the Holy
 //     and Dark paths, and they rest while you walk either path.
-//  4. Hunter. Each harmless kill gives a trickle of Hunter XP (by the
+//  4. Hunter. Each harmless kill gives Hunter training XP (by the
 //     creature's level) and a small chance of a sensible hide, feather or meat.
 //
-// Balance (tests/culling.test.mjs, and the sim in the PR notes): an hour of
-// culling on auto battle earns far less Hunter XP than an hour at a trap, a
-// day's contracts give a couple of dozen tokens at most, and mastery's damage
-// is a few percent against species you already farm.
 import { FIELD_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { getItem } from '../data/items.js';
 import { raceOf, RACES } from '../data/races.js';
@@ -220,8 +216,10 @@ export function stewardship(game) {
 
 // ---------------- 4. Hunter ----------------
 // Hunter XP (before the global XP rate) for each level of a harmless creature
-// culled. A trickle: see the balance test.
-export const CULL_HUNTER_XP_PER_LEVEL = 0.1;
+// culled. Both the old floor and slope scale together to keep low-level
+// creatures viable as well. This is per kill, independent of combat damage.
+export const CULL_HUNTER_XP_PER_LEVEL = 10;
+export const cullHunterBase = level => Math.max(50, (level || 1) * CULL_HUNTER_XP_PER_LEVEL);
 // Small chances of a sensible catch from a culled creature: by its family
 // first, else by its race. Only hides, feathers and meat the Hunter skill knows.
 export const CULL_GOODS = {
@@ -489,8 +487,8 @@ export function onKill(game, npc) {
     }
   }
   if (isHarmless(npc)) {
-    // Hunter: a trickle of XP, and now and then a hide, feather or meat.
-    game.skills.addXp('hunter', Math.max(0.5, (npc.def.level || 1) * CULL_HUNTER_XP_PER_LEVEL) * hunterXpMult(game));
+    // Hunter training XP, and now and then a hide, feather or meat.
+    game.skills.addXp('hunter', cullHunterBase(npc.def.level) * hunterXpMult(game));
     const goods = CULL_GOODS.family[npc.def.family] || CULL_GOODS.race[raceOf(npc.def, id)] || [];
     for (const g of goods) {
       // A boar tusk is also wearable gear. Keep the usual seeded roll

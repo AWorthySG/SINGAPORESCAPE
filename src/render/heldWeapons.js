@@ -827,7 +827,7 @@ function paintFlexedBow(ctx, id, image, size, gripX, gripY, rotation, draw) {
 
 /** Paint with the sticker's grip on the actual mitten. An unloaded image
  *  leaves the mitten empty until it decodes. */
-export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing = off ? -1 : 1, finish, anim, motion, rodTip } = {}) {
+export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing = off ? -1 : 1, finish, anim, motion, rodTip, weaponTint } = {}) {
   if (!id) return false;
   const image = itemIconImage(id);
   if (!image?.complete || !image.naturalWidth) return false;
@@ -839,9 +839,10 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
   if (type === 'clipboard' && facing < 0) angle = -angle;
   const flex = type === 'longbow' && motion?.string && motion.draw > 0 && ctx.transform && ctx.clip && ctx.rect;
   // A borrowed sticker's metal tint is baked once (filteredart.js).
-  const tinted = filteredArt(image, image.tint), filter = image.tint && !tinted;
+  const tint = weaponTint || image.tint;
+  const tinted = filteredArt(image, tint), filter = tint && !tinted;
   const previousFilter = filter && ctx.filter;
-  if (filter) ctx.filter = image.tint;
+  if (filter) ctx.filter = tint;
   if (flex) paintFlexedBow(ctx, id, tinted || image, size, gripX, gripY, rest + angle, motion.draw);
   ctx.rotate(rest + angle);
   // The inventory bows' string is on the right. In hand, the stave is

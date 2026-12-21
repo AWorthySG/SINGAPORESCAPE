@@ -1,4 +1,4 @@
-import { RAID_BOSSES, raidKit } from '../arena/islandRaid.js';
+import { LINK_MS, RAID_BOSSES, raidKit, raidPair } from '../arena/islandRaid.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { heroArtSrc } from '../render/sprites.js';
 
@@ -164,6 +164,13 @@ export function createPartyView(parent, send) {
     if (kit) {
       const skill = element('div', 'ip-technique');
       skill.append(element('strong', '', 'Your skill · ' + kit.name), element('small', '', kit.description));
+      const pairs = party.players.map(p => ({ p, pair: raidPair(me.cls, p.cls) })).filter(row => row.pair);
+      if (pairs.length) {
+        skill.append(element('strong', '', 'Team skills · cast within ' + LINK_MS / 1000 + 's of each other'));
+        for (const { p, pair } of pairs) {
+          skill.append(element('small', '', p.name + ' · ' + pair.name + ' · ' + pair.detail));
+        }
+      }
       root.append(skill);
     }
     const hint = party.players.length < 2 ? 'You need at least one teammate.' :

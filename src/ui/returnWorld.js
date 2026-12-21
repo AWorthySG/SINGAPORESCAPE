@@ -7,7 +7,7 @@ const retained = [
   'graphicsProfile', 'performanceStats', 'performanceMemory', 'desktopEco',
   'autoAway', 'backgroundEnabled', 'keepScreenOn', 'touchControls', 'packSummary',
   'packWorker', 'packPartMs', 'prioritisePackRegion', 'experimentalWebGPU',
-  'worldFrameTarget', 'preparedIsland', 'sharedIsland',
+  'worldFrameTarget', 'preparedIsland', 'sharedIsland', 'battleRecord',
 ];
 
 export function captureWorldListeners(game) {
@@ -33,6 +33,7 @@ export function restoreWorld(game, island, simulation) {
     for (const fn of callbacks) external.get(name)?.delete(fn);
   }
   const saved = {};
+  game.battleRecord?.reset?.();
   for (const key of retained) if (Object.hasOwn(game, key)) saved[key] = game[key];
   for (const key of Object.keys(game)) if (key !== 'bus') delete game[key];
   game.bus.listeners = new Map();

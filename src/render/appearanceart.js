@@ -179,7 +179,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     support = [restX + (gripX - restX) * motion.support, restY + (gripY - restY) * motion.support];
     if (mainType === 'thread_spool' || mainType === 'workbook') recordCast(...support);
   }
-  const sleeveClass = puppet && opts.jobClass === 'sniper' ? 'archer' : opts.jobClass;
+  const sleeveClass = opts.outfitClass || (puppet && opts.jobClass === 'sniper' ? 'archer' : opts.jobClass);
   const sleeve = PROFESSION_BY_ID[sleeveClass] ? classAccent(sleeveClass)?.colour : sleeveColour(sleeveClass);
   const joint = mascot && elbowWeight(opts);
   const arm = (part, x, y, px, py, supporting = false) => {
@@ -233,7 +233,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     const type = weaponTypeOf(id);
     const facing = mascot && type === 'clipboard' ? (opts.mascotFace < 0 ? -1 : 1) : m.facing;
     const shown = drawHeldItem(ctx, id, px, py, m.angle,
-      { off: offhand, facing, finish: opts.finish, anim: opts.anim, motion: m, rodTip: opts.rodTip });
+      { off: offhand, facing, finish: opts.finish, anim: opts.anim, motion: m, rodTip: opts.rodTip, weaponTint: opts.weaponTint });
     if (contact && !contact.magic && (!offhand || opts.anim.trail2)) {
       const point = shown ? heldImpactPoint(id, px, py, m.angle, facing ?? (offhand ? -1 : 1)) : [px, py];
       contact[hand] = heroDevicePoint(ctx, ...point);
@@ -316,7 +316,7 @@ function swingHeldCenser(ctx, id, hx, hy, opts, pose) {
     ctx.strokeStyle = '#e8bd76'; ctx.lineWidth = 1.15; ctx.setLineDash([1.7, 0.65]); ctx.stroke();
     ctx.restore();
   }
-  const angle = -pose.chain, shown = drawHeldItem(ctx, id, x, y, angle, { finish: opts.finish, anim: opts.anim });
+  const angle = -pose.chain, shown = drawHeldItem(ctx, id, x, y, angle, { finish: opts.finish, anim: opts.anim, weaponTint: opts.weaponTint });
   const launch = opts.shotHands?.main;
   if (shown && (opts.entity || opts.contact || launch)) {
     const [u, v] = heldArtId(id) === 'aworthy_censer' ? [.43, .57] : [.48, .67];

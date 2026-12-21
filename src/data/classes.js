@@ -1,6 +1,5 @@
-// Job classes: one per weapon type. A character picks a class at the start (it
-// is permanent) and can only wield weapons of that class's type. Armour,
-// tools and everything else stay open to every class.
+// A character picks a class at the start and may change once during the
+// beginner window. Each class has two weapon types and an armour family.
 import { ARMOUR_SLOTS, ITEMS, FREE_HAND_TYPES } from './items.js';
 import { equipmentPower, workshopEquivalent } from './dropEquipment.js';
 import { PROFESSIONS, fisherGatheringRate } from './professions.js';

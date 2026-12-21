@@ -138,6 +138,7 @@ export function openHome(ui, tab = 'build') {
       `<div class="home-row"><b>${esc(name)}</b><button type="button" class="wm-go" data-song="${esc(key)}" aria-label="Hear ${esc(name)}">Hear tune</button></div>`).join('')}</div>`;
     const page = cur === 'album' ? album() : cur === 'music' && songs.length ? music() : cur === 'chest' ? chestHTML(game) : cur === 'trophy' ? trophyHTML(game) : cur === 'portals' ? portalsHTML(game) : buildHTML(game, room);
     body.innerHTML = `<div class="sgx-chips home-tabs">${tabs.map((t) => `<button type="button" class="sgx-chip${t.id === cur ? ' on' : ''}" data-tab="${t.id}">${t.name}</button>`).join('')}</div>`
+      + '<button type="button" class="wm-go" data-city-home="1">Decorate my city home</button>'
       + `<div class="home-body">${page}</div>`;
     for (const button of body.querySelectorAll('[data-portal]:enabled')) {
       const preview = () => game.home.previewPortal(button.dataset.portal);
@@ -150,6 +151,7 @@ export function openHome(ui, tab = 'build') {
       if (!b || ui.modal?.kind !== 'home') return;
       const d = b.dataset, h = game.home;
       if (d.itemSource) { openItemSourceFromButton(ui, body, b, 'Kampong home'); return; }
+      if (d.cityHome) return ui.openPersonal('home');
       if (d.tab) cur = d.tab;
       else if (d.song) {
         const chart = songs.find(({ key }) => key === d.song);
