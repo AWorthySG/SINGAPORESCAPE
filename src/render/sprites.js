@@ -36,6 +36,9 @@ import { swingBeats, turnWidth, turnFacing, turnHop, spinWidth, lookAround, brea
 import { animSeed, animTempo, bossBrace, bossRecoil, bossRelease, creatureGait, creatureKinetics, stepLift, stepRock, fidget, hitFlash, flinch, telegraphGlow, telegraphShake, telegraphCrouch, fidgetLand, townGesture } from './creatureanim.js';
 import { CREATURE_RIGS, TOWN_IDLE, beginCreatureRigCarry, bossRig, carryCreatureJoint, followThrough, stride, gaitPhase, strikeFrom } from './creatureRigs.js';
 import { drawBossAccents } from './bossAccents.js';
+import { breakPose, placeParts, poseLayer, posePiece } from './bossPartArt.js';
+import { paintPartCues, paintPartDamage } from './bossPartPaint.js';
+import { ARMOUR, WEAPON, SOURCE } from '../game/bossPartRules.js';
 import { RIG_INK, rigSize, inkPart, inkRig, releaseRigArt, detailedRigPart, shadeCreatureBody, SMALL_RIG_PARTS, shrinkRigPart } from './rigink.js';
 import { worldCutout } from './worldcutout.js';
 import { asPicture, canDecodeOffThread, decodeFile } from './offthread.js';
@@ -447,6 +450,7 @@ const _lunge = { dx: 0, rot: 0, sx: 0, sy: 0 };
 const _creatureGait = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 };
 function creaturePose(c, opts, t, seed) {
   const ak = opts.attackK ?? -1;
+  const damage = opts.partArt?.marks;
   const floats = creatureFloats(opts.sprite, opts.family);
   const motion = creatureKinetics(opts.sprite, opts.family, CREATURE_RIGS[artFamilyOf(opts)]?.plan, opts.boss);
   let { dx, dy, rot, sx, sy } = creatureGait(opts, t, seed, motion, floats, _creatureGait);
@@ -470,7 +474,7 @@ function creaturePose(c, opts, t, seed) {
     // long toward the foe), hold it a beat, then settle with a little bump.
     // The strike peaks on the shared beat (motionkit.js), with the body's
     // slide and the hero's flinch.
-    const weight = quiet ? .57 : 1;
+    const weight = (quiet ? .57 : 1) * (damage?.[WEAPON].broken ? .56 : 1);
     const squash = .064 + motion.flex;
     a.dx = weight * (-motion.draw * b.wind + motion.reach * b.hit);
     a.rot = weight * (-.11 * b.wind + .13 * b.hit);
@@ -494,7 +498,7 @@ function creaturePose(c, opts, t, seed) {
   }
   if (opts.castK > 0) {
     if (opts.boss) {
-      const gain = quiet ? .42 : 1;
+      const gain = (quiet ? .42 : 1) * (damage?.[SOURCE].broken ? .6 : 1);
       const release = bossRelease(opts.castK) * gain, recoil = bossRecoil(opts.castK) * gain;
       dx += release * 2.3 - recoil * 1.65;
       dy -= release * 1.9;
@@ -508,7 +512,9 @@ function creaturePose(c, opts, t, seed) {
       dx -= 1.2 * gather; rot -= .056 * gather; sy *= 1 + .057 * gather;
     }
   }
-  c.translate(dx, dy + FEET); c.rotate(rot); c.scale(sx, sy); c.translate(0, -FEET);
+  c.translate(dx, dy + FEET); c.rotate(rot); c.scale(sx, sy);
+  if (opts.partArt?.plan.count) breakPose(c, opts.partArt, quiet);
+  c.translate(0, -FEET);
 }
 // A boss's signature move: a burst of its ability colour from the ground up.
 function castBurst(c, k, col, detail, calm, boss) {
@@ -823,7 +829,7 @@ function growRigBox(box, x0, y0, w, h, px, py, a, s, shift = 0) {
 // drawImage: a pack of rigged monsters on screen made thousands of those calls
 // a frame. The matrix is the one the steps built, so the picture is the same.
 const _rigPose = { img: [], k: [], m: new Float64Array(6 * 12), gr: new Float64Array(12), a: new Float64Array(12), shift: new Float64Array(12) };
-export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, res = 0, lightFace = 1, sprites = null) {
+export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, res = 0, lightFace = 1, sprites = null, marks = null) {
   const order = rig.order, n = order.length, P = _rigPose;
   if (n > P.a.length) { P.m = new Float64Array(n * 6); P.gr = new Float64Array(n); P.a = new Float64Array(n); P.shift = new Float64Array(n); }
   const carry = beginCreatureRigCarry(rig, opts, t);
@@ -847,6 +853,18 @@ export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, re
       gr = part.grow ? part.grow(t, opts) : 1;   // a crown or gem pulsing
       a = part.swing ? part.swing(t, opts) : 0;
       shift = part.shift ? part.shift(t, opts) : 0;
+      if (marks && name !== 'base') {
+        // Shorten the damaged joint's arc without losing the alignment
+        // correction built into wide alternate strike drawings.
+        for (const m of marks) if (m.broken && m.layer === name) {
+          const hold = m.index === WEAPON ? .42 : m.index === SOURCE ? .58 : .81;
+          const join = alternate ? part.strikeJoin || 0 : 0;
+          a = join + (a - join) * hold;
+          if (part.swing && m.index !== ARMOUR) a += Math.sign(m.homeX - px) * .068;
+          gr = 1 + (gr - 1) * hold;
+          shift *= hold;
+        }
+      }
       if (carry) {
         // Carry the visible angle between the alternate drawing and the
         // resting drawing. A few wide boss swings have a measured join.
@@ -859,6 +877,7 @@ export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, re
       la = co * gr; lb = si * gr; lc = -si * gr; ld = co * gr;
       le = px - la * px - lc * py; lf = py - lb * px - ld * py + shift;
     }
+    if (marks) poseLayer(marks, name, alternate, la, lb, lc, ld, le, lf);
     P.a[i] = a; P.gr[i] = gr; P.shift[i] = shift;
     const o = i * 6;
     M[o] = ba * la + bc * lb; M[o + 1] = bb * la + bd * lb;
@@ -931,7 +950,8 @@ function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace, tint = null) 
   // (which needs the whole silhouette), for see-through draws, where
   // overlapping parts would otherwise show through each other, and for a
   // field form's tint (`tint`, a CSS filter: see filteredRigFrame).
-  if (!(flash > 0.01) && c.globalAlpha >= 0.999 && !tint) {
+  const marks = opts.partArt && placeParts(opts.partArt, id, true, x0, y0, w, h);
+  if (!marks && !(flash > 0.01) && c.globalAlpha >= 0.999 && !tint) {
     c.save();
     const b0 = rig.body && rig.body(t, opts);
     if (b0) c.transform(b0.sx, 0, -b0.lean, b0.sy, 13.5 * b0.lean, 13.5 * (1 - b0.sy) + b0.dy);
@@ -969,7 +989,8 @@ function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace, tint = null) 
   if (b) g.transform(b.sx, 0, -b.lean, b.sy, 13.5 * b.lean, 13.5 * (1 - b.sy) + b.dy);
   const box = _rigBox;
   box.x0 = box.y0 = Infinity; box.x1 = box.y1 = -Infinity;
-  drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box, res, lightFace);
+  drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box, res, lightFace, null, marks);
+  if (marks) paintPartDamage(g, opts.partArt, opts.calm || opts.still);
   // The posed layers' box, through the body's sway, in scratch pixels with a
   // little slack for smoothing.
   let sx0 = Infinity, sy0 = Infinity, sx1 = -Infinity, sy1 = -Infinity;
@@ -1010,6 +1031,12 @@ function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace, tint = null) 
     const flashed = tinted(flashCol);
     c.drawImage(tint ? filteredRigFrame(frame, frameRes, flashed, tint) : flashed, sx, sy, sw, sh, dx, dy, dw, dh);
     c.globalAlpha = opacity;
+  }
+  if (marks) {
+    c.save();
+    if (b) c.transform(b.sx, 0, -b.lean, b.sy, 13.5 * b.lean, 13.5 * (1 - b.sy) + b.dy);
+    paintPartCues(c, opts);
+    c.restore();
   }
 }
 
@@ -1302,7 +1329,7 @@ function piece(src, x, y, w, h) {
   }
   return cv;
 }
-function drawPuppet(c, src, kind, inf, opts, t, seed) {
+function drawPuppet(c, src, kind, inf, opts, t, seed, marks = null) {
   const R = ST_RES;
   const res = src.width / ST_W, ratio = res / R;
   // A moving piece, from its own canvas (see piece()).
@@ -1310,14 +1337,17 @@ function drawPuppet(c, src, kind, inf, opts, t, seed) {
     if (sw <= 0 || sh <= 0) return;
     const cv = piece(src, sx * ratio, sy * ratio, sw * ratio, sh * ratio);
     if (!cv) return blit(sx, sy, sw, sh, dx, dy);
+    if (marks) posePiece(marks, ST_X0 + sx / R, ST_Y0 + sy / R, sw / R, sh / R, dx, dy);
     c.drawImage(cv, ST_X0 + sx / R - 2 / res + dx, ST_Y0 + sy / R - 2 / res + dy, cv.width / res, cv.height / res);
   };
   // Copy a pixel rectangle of the sticker to where it normally sits, nudged by (dx, dy) local units.
   const blit = (sx, sy, sw, sh, dx = 0, dy = 0) => {
     if (sw <= 0 || sh <= 0) return;
+    if (marks) posePiece(marks, ST_X0 + sx / R, ST_Y0 + sy / R, sw / R, sh / R, dx, dy);
     c.drawImage(src, sx * ratio, sy * ratio, sw * ratio, sh * ratio, ST_X0 + sx / R + dx, ST_Y0 + sy / R + dy, sw / R, sh / R);
   };
   const { x0, y0, x1, y1, cut, split } = inf;
+  const reach = opts.partArt?.marks[WEAPON].broken ? .48 : 1;
   const m = opts.move ?? (opts.moving ? 1 : 0);
   const p = (opts.walk ?? 0) % 2;           // one footstep per tile walked (opts.gait is the hero's)
   const ph = seed * 0.37;
@@ -1364,7 +1394,7 @@ function drawPuppet(c, src, kind, inf, opts, t, seed) {
     const glance = smooth((Math.sin(t * 0.0011 + ph) - 0.55) / 0.2);
     const idleLook = Math.sin(t * 0.004 + ph) * 0.7 * glance;
     let hx = idleLook * (1 - m), hy = -Math.abs(sw) * 1.1 * m + Math.sin(t * 0.0026 + ph) * 0.35 * (1 - m);
-    if (a) { hx += (top ? 0.8 : 2.4) * a.hit - 0.9 * a.wind; hy += 0.9 * a.wind - 0.6 * a.hit; }
+    if (a) { hx += reach * ((top ? 0.8 : 2.4) * a.hit - 0.9 * a.wind); hy += reach * (0.9 * a.wind - 0.6 * a.hit); }
     mover(head.x, head.y, head.w, head.h, hx, hy);
   } else if (kind === 'scuttle') {
     const c2 = Math.round(y1 - (y1 - y0) * 0.32), n = 4, w = (x1 - x0) / n;
@@ -1376,13 +1406,14 @@ function drawPuppet(c, src, kind, inf, opts, t, seed) {
     const a = atkPhase(opts.attackK ?? -1);
     const fx = Math.round(x0 + (x1 - x0) * 0.66);
     blit(x0, y0, fx - x0 + 5, c2 - y0 + 1);   // a little past the joint, so no gap opens
-    mover(fx, y0, x1 - fx, c2 - y0 + 1, a ? 1.6 * a.hit : 0, a ? -2 * a.wind + 1 * a.hit : Math.sin(t * 0.003 + ph) * 0.3);
+    mover(fx, y0, x1 - fx, c2 - y0 + 1, a ? reach * 1.6 * a.hit : 0, a ? reach * (-2 * a.wind + a.hit) : Math.sin(t * 0.003 + ph) * 0.3);
   } else if (kind === 'wings') {
     // The top of the picture (the wings) stretches up and down about the back.
     const flap = opts.sprite === 'insect' ? t * 0.05 : opts.sprite === 'bat' ? t * 0.02 : travelPhase(t, opts.walk, 0.006, 0.012);
     const hb = Math.round((y1 - y0) * 0.45), yb = y0 + hb;
     blit(x0, yb, x1 - x0, y1 - yb);
-    const sy = 1 + Math.sin(flap + ph) * 0.2;
+    const sy = 1 + Math.sin(flap + ph) * (opts.partArt?.marks[SOURCE].broken ? .11 : .2);
+    if (marks) posePiece(marks, ST_X0 + x0 / R, ST_Y0 + y0 / R, (x1 - x0) / R, hb / R, 0, 0, sy);
     c.drawImage(src, x0 * ratio, y0 * ratio, (x1 - x0) * ratio, hb * ratio,
       ST_X0 + x0 / R, ST_Y0 + yb / R - (hb / R) * sy, (x1 - x0) / R, (hb / R) * sy);
   } else if (kind === 'slither' || kind === 'swim') {
@@ -1406,6 +1437,10 @@ function drawPuppet(c, src, kind, inf, opts, t, seed) {
     }
   } else if (kind === 'squish') {
     const k = Math.sin(t * 0.006 + ph) * 0.06;
+    if (marks) for (const m of marks) {
+      m.x = m.homeX * (1 + k); m.y = FEET + (m.homeY - FEET) * (1 - k);
+      m.rx *= 1 + k; m.ry *= 1 - k;
+    }
     c.save(); c.translate(0, FEET); c.scale(1 + k, 1 - k); c.translate(0, -FEET);
     c.drawImage(src, ST_X0, ST_Y0, ST_W, ST_H);
     c.restore();
@@ -1472,6 +1507,20 @@ const TOWN = {
   farmer: { top: '#5A8A3A', hat: '#E0C070', apron: '#C8A070', acc: 'sack' },
 };
 
+// One reusable surface per sticker resolution. Keep local break ink out
+// of the shared sticker and apply it after the puppet's pieces have moved.
+const partSurfaces = new Map();
+function partSurface(res) {
+  let g = partSurfaces.get(res);
+  if (!g) {
+    g = stCanvas(MONSTER_BOX, res).getContext('2d');
+    partSurfaces.set(res, g);
+  }
+  g.setTransform(res, 0, 0, res, -ST_X0 * res, -ST_Y0 * res);
+  g.clearRect(ST_X0, ST_Y0, ST_W, ST_H);
+  return g;
+}
+
 // A single stage painter serves the entire pack. Only a sticker cache
 // miss needs a bake callback. Cached art and rigged actors draw directly.
 function paintMonster(c, face, opts, cx, npcId, arch) {
@@ -1532,6 +1581,17 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
   const look = bimg ? `boss:${npcId}` : simg ? `species:${art}` : `${opts.sprite}|${col}|${pimg ? 'p' : 'v'}`;
   const key = `${look}|${pose}|${opts.fieldTint || ''}`;
   const res = stickerResolution(c, painted ? pimg : null, opts);
+  const screen = c;
+  const batch = opts.partArt ? null : opts.sprites;
+  let marks = null;
+  if (opts.partArt) {
+    opts.sprites?.flush();
+    const scale = painted ? creatureArtScale(pimg) : 1;
+    const w = painted ? pimg.naturalWidth * scale : 28, h = painted ? pimg.naturalHeight * scale : 30;
+    marks = placeParts(opts.partArt, painted && bimg ? bossFile(npcId) : null, false, -w / 2, 13.5 - h, w, h);
+    c = partSurface(res);
+    c.save();
+  }
   const cacheKey = ready ? `${key}|${res}` : null;
   let sticker = cacheKey && _stickers.get(cacheKey)?.img;
   if (!sticker) {
@@ -1570,8 +1630,8 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
     const inf = kind ? puppetInfo(key, sticker) : null;
     if (inf) {
       opts.sprites?.flush();
-      drawPuppet(c, litActor(sticker, opts.light, face), kind, inf, opts, quiet ? 0 : t, sd);
-    } else if (!opts.sprites?.actor(sticker, ST_X0, ST_Y0, ST_W, ST_H, opts.light, face)) {
+      drawPuppet(c, litActor(sticker, opts.light, face), kind, inf, opts, quiet ? 0 : t, sd, marks);
+    } else if (!batch?.actor(sticker, ST_X0, ST_Y0, ST_W, ST_H, opts.light, face)) {
       c.drawImage(litActor(sticker, opts.light, face), ST_X0, ST_Y0, ST_W, ST_H);
     }
     // A white flash over the body when struck, a red pulse while a heavy blow charges.
@@ -1581,10 +1641,17 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
         const alpha = c.globalAlpha;
         c.globalAlpha = alpha * flash;
         if (inf) drawPuppet(c, tint, kind, inf, opts, quiet ? 0 : t, sd);
-        else if (!opts.sprites?.draw(tint, ST_X0, ST_Y0, ST_W, ST_H)) c.drawImage(tint, ST_X0, ST_Y0, ST_W, ST_H);
+        else if (!batch?.draw(tint, ST_X0, ST_Y0, ST_W, ST_H)) c.drawImage(tint, ST_X0, ST_Y0, ST_W, ST_H);
         c.globalAlpha = alpha;
       }
     }
+  }
+  if (marks) {
+    c.restore();
+    paintPartDamage(c, opts.partArt, quiet);
+    screen.drawImage(c.canvas, ST_X0, ST_Y0, ST_W, ST_H);
+    c = screen;
+    paintPartCues(c, opts);
   }
   if (opts.boss) opts.sprites?.flush();
   if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);  // insignia unless the boss art has its own crown

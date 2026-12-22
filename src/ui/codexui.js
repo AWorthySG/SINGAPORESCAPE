@@ -11,6 +11,7 @@
 import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
 import { knownBossMove } from '../game/bosspractice.js';
 import { bossAnatomy } from '../data/bossAnatomy.js';
+import { bossPartBonuses } from '../data/bossPartBonuses.js';
 import { ARMOUR, WEAPON, SOURCE, PART_COSTS, PIERCE, BLOW_REDUCTION, FOLLOW_MS, FOLLOW_BOOST, breakPair } from '../game/bossPartRules.js';
 import { goToBoss } from '../game/bossfinder.js';
 import { openBossPractice } from './bosspracticeui.js';
@@ -189,6 +190,7 @@ function partPreviewHTML(e) {
   if (!e.boss) return '';
   const def = getNpc(e.id);
   const anatomy = e.discovered && bossAnatomy(e.id, def);
+  const bonuses = e.discovered && bossPartBonuses(e.id, def);
   const names = anatomy ? [anatomy[0], anatomy[2], anatomy[4]] : ['Armour', 'Striking limb', 'Special source'];
   const guard = def.ability || def.mechanic ? e.ability?.name || 'the next special' : 'the next blow';
   const source = e.mechanic?.type === 'cast' ? `Interrupt a cast in range or block ${guard} once` : `Block ${guard} once`;
@@ -197,7 +199,8 @@ function partPreviewHTML(e) {
   const parts = [ARMOUR, WEAPON, SOURCE];
   const choices = parts.map(i => `<label>
     <input type="radio" name="cx-first-break" value="${i}"${i === ARMOUR ? ' checked' : ''}>
-    <span><b>${esc(names[i])}</b> · ${Math.round(PART_COSTS[i] * 100)}% HP<br>${esc(effects[i])}</span>
+    <span><b>${esc(names[i])}</b> · ${Math.round(PART_COSTS[i] * 100)}% HP<br>${esc(effects[i])}
+      ${bonuses ? `<br><strong>On break · ${esc(bonuses[i].text)}</strong>` : ''}</span>
   </label>`).join('');
   const pairs = parts.map(first => {
     const rows = parts.filter(i => i !== first).map(second => {
@@ -211,7 +214,8 @@ function partPreviewHTML(e) {
     <div class="cx-note">Pick a part on the boss bar and land direct hits. Each percentage is the share of maximum HP needed to break that part.</div>
     <fieldset><legend>Preview your first break</legend>${choices}</fieldset>
     <div class="cx-pairs" aria-live="polite" aria-atomic="true">${pairs}</div>
-    <div class="cx-note">The first break gives ${FOLLOW_BOOST}× progress for ${FOLLOW_MS / 1000}s. You can still earn the pair bonus later, in either order.</div>
+    <div class="cx-note">The first break gives ${FOLLOW_BOOST}× progress for ${FOLLOW_MS / 1000}s. You can still earn the pair bonus later, in either order.
+      ${bonuses ? 'Both break bonuses stack with the pair effect against this boss.' : ''}</div>
   </details>`;
 }
 

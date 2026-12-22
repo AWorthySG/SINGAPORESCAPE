@@ -4566,7 +4566,7 @@ export class Game extends GameFields {
       this.bus.emit('hp');
       if (this.player.hp <= 0) this.playerDeath();
     }
-    if (aim) BossParts.strikePart(this, npc, dmg, aim);
+    if (aim) BossParts.strikePart(this, npc, dmg, aim, opts.strike || opts.skillShot);
     this._damageFoeFromAttack(npc, dmg);
     // Resolve profession follow-ups against the life left after the main
     // hit. The normal attack cleanup still owns the kill and its rewards.

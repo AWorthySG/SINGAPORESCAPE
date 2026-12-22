@@ -206,6 +206,7 @@
   margin-left: auto;
 }
 #game-root #boss-bar .part-body strong { color: var(--ho-petrol); font-weight: 900; }
+#game-root #boss-bar .part-bonus { color: #614081; font-weight: 850; }
 #game-root #boss-bar .part-hint { color: #42545b; font-weight: 650; }
 #game-root #boss-bar .part-pair { color: var(--ho-petrol); font-weight: 900; }
 #game-root #boss-bar .part-prize { color: var(--ho-gold-ink); }
