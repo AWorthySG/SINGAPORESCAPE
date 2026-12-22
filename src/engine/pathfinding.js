@@ -302,8 +302,9 @@ function travelEstimate(goal, range, ferries, step, diagonal) {
 /** Shortest trip to any goal, using the distance a player actually moves.
  *  Boarding costs one tile's worth of travel and MRT travel is instant.
  *  Equal lengths favour saving the fare, then taking fewer ferries.
+ *  Auto travel can save a ferry transfer first, then save the fare.
  *  Return the first walking leg after any MRT ride. */
-export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], ferries = [], canBoardMrtAt, details = false, maxNodes = Infinity } = {}) {
+export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], ferries = [], canBoardMrtAt, preferMrt = false, details = false, maxNodes = Infinity } = {}) {
   const { width: w, height: h, grid } = cfg;
   if (!isTile(start, w, h) || !goals.length) return null;
   const edges = cfg.edges && cfg.edges.length === w * h ? cfg.edges : null;   // the cliffs (see findPath)
@@ -340,7 +341,8 @@ export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], f
   const seen = GEN * 2, closed = seen + 1, transit = new Map();
   // No shortest route can use a directed crossing twice. Keep all the
   // tie-breakers together worth less than a single walking step.
-  const fare = ferries.length + 1, tieScale = fare * 2;
+  const fare = preferMrt ? 1 : ferries.length + 1, ferryTie = preferMrt ? 2 : 1;
+  const tieScale = (ferries.length + 1) * 2;
   const unit = 1000000, step = unit * tieScale, diagonal = Math.round(Math.SQRT2 * unit) * tieScale;
   // When boarding at the start, every possible ride is offered immediately.
   // Keep the uniform search for trips that have yet to reach a legal departure.
@@ -403,7 +405,7 @@ export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], f
     }
     for (const link of exits.get(i) || []) {
       const { x: tx, y: ty } = link.arrival;
-      offer(tx, ty, index(tx, ty), g[i] + step + 1, i, link);
+      offer(tx, ty, index(tx, ty), g[i] + step + ferryTie, i, link);
     }
     for (let k = 0; k < DIRS.length; k++) {
       const dx = DXS[k], dy = DYS[k], nx = x + dx, ny = y + dy, next = index(nx, ny);

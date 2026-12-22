@@ -6,7 +6,8 @@ import { DRILL_FOES, drillPlan, drillRound } from '../game/reactionDrill.js';
 import { inHazard } from '../game/bossmech.js';
 import { knownBossMove } from '../game/bosspractice.js';
 import { createBattleRecord } from '../game/battleRecord.js';
-import { DODGE_COUNTER_MS, DODGE_SLOW_TICKS, PERFECT_MS, react, reactionCue, reactionStyle } from '../game/battleTiming.js';
+import { ARMED_COUNTER_MS, COUNTER_MS, DODGE_COUNTER_MS, DODGE_SLOW_TICKS, PARRY_MS, PERFECT_MS,
+  react, reactionCue, reactionStyle, reactionWindow } from '../game/battleTiming.js';
 import { TICK_MS } from '../config.js';
 import { MARK_MS, REACTION_REST_MS, reactionRecipes, reactionStatus } from '../game/elementalReactions.js';
 import { handsOn } from '../game/playbalance.js';
@@ -136,11 +137,11 @@ export function openBattleCoach(ui) {
       <button type="button" class="bc-practise" hidden>Practise this boss</button>` :
       '<p>After a defeat in the world, return here to replay your last ten seconds. Each fight includes hits less than ten seconds apart. Your latest replay stays on this device until you reload.</p>') +
       `<details ${report ? '' : 'open'}><summary>Manual timing guide</summary>
-        <p><b>${block}${guardKey ? ' · ' + guardKey : ''}</b> Tap the gold cue in the last 0.48s before a direct attack. Catch the blow to stagger the attacker. Guard recovers in 3s.</p>
-        <p><b>${counter}</b> Tap the same button within 1.8s. Land a direct main-hand hit on that enemy in the next 3s to deal ×${mult} damage.</p>
-        <p><b>Interrupt</b> At the end of an interruptible boss cast, the same button breaks the spell without spending SP.</p>
-        <p><b>Dodge${stepKey ? ' · ' + stepKey : ''}</b> Step clear of an incoming blow or red marker in the final 0.48s for +15% crit chance for 3s. You must land outside the danger area.</p>
-        <p><b>Last-second dodge</b> Start that step in the final ${DODGE_COUNTER_MS} ms and get clear before impact. The attacker slows for ${seconds(DODGE_SLOW_TICKS * TICK_MS)}. Tap ${counter} within 1.8s to fight back.</p>
+        <p><b>${block}${guardKey ? ' · ' + guardKey : ''}</b> Tap the gold bar in the last ${PARRY_MS / 1000}s before a direct attack to block the hit and stagger the attacker. Guard recovers in 3s.</p>
+        <p><b>${counter}</b> Tap again on green within ${seconds(COUNTER_MS)}. Land a direct main-hand hit on that enemy in the next ${seconds(ARMED_COUNTER_MS)} to deal ${mult}× damage.</p>
+        <p><b>Interrupt</b> In the final ${PERFECT_MS / 1000}s of an interruptible boss cast, the same button breaks the spell without spending SP.</p>
+        <p><b>Dodge${stepKey ? ' · ' + stepKey : ''}</b> Step clear of an incoming blow or red marker in the final ${PERFECT_MS / 1000}s for +15% crit chance for 3s. You must land outside the danger area.</p>
+        <p><b>Last-second dodge</b> Start that step in the final ${DODGE_COUNTER_MS} ms and get clear before impact. The attacker slows for ${seconds(DODGE_SLOW_TICKS * TICK_MS)}. Tap ${counter} within ${seconds(COUNTER_MS)} to fight back.</p>
         <p><b>Perfect finish</b> Meet a manual combo’s bonus condition and release its last skill within 2s of the second skill for an extra 3.6s combat bonus.</p>
       </details>${elementalGuide(g)}`;
     const drill = document.createElement('button');
@@ -179,7 +180,8 @@ export function installBattleCoach(ui) {
   btn.type = 'button';
   btn.id = 'battle-react';
   btn.hidden = true;
-  btn.innerHTML = '<b></b><small></small><i></i>';
+  btn.innerHTML = '<b></b><span class="bc-time" aria-hidden="true"></span><small></small><span class="bc-track" aria-hidden="true"><i></i></span>';
+  const [action, clock, target, track] = btn.children;
   root.append(btn);
   let timer;
   function refresh() {
@@ -188,14 +190,16 @@ export function installBattleCoach(ui) {
     const cue = !document.hidden && !keyboardBlocked(ui, g) && reactionCue(g);
     btn.hidden = !cue;
     if (!cue) return;
-    const wait = cue.kind !== 'counter' && cue.left > PERFECT_MS;
+    const duration = reactionWindow(cue.kind);
+    const wait = cue.left > duration;
     const key = shortcutLabel(g.shortcutBindings, REACTION_SHORTCUT);
     btn.dataset.phase = wait ? 'wait' : cue.kind;
-    btn.firstChild.textContent = cue.label + (key ? ' · ' + key.replace('Shift+', '⇧') : '');
-    btn.children[1].textContent = cue.foe.name;
-    btn.lastChild.style.transform = 'scaleX(' + Math.min(1, cue.left / (cue.kind === 'counter' ? 1800 : PERFECT_MS)) + ')';
+    action.textContent = cue.label + (key ? ' · ' + key.replace('Shift+', '⇧') : '');
+    clock.textContent = wait ? 'Wait' : (Math.ceil(cue.left / 10) / 100).toFixed(2) + 's';
+    target.textContent = (cue.kind === 'counter' ? reactionStyle(g)[2] + '× · ' : '') + cue.foe.name;
+    track.firstChild.style.transform = 'scaleX(' + Math.max(0, Math.min(1, cue.left / duration)) + ')';
     btn.setAttribute('aria-disabled', String(wait));
-    timer = setGameTimeout(refresh, wait ? Math.max(cue.left - PERFECT_MS, 20) : 65);
+    timer = setGameTimeout(refresh, wait ? Math.max(cue.left - duration, 16) : 40);
   }
   ui.timedResponse = () => {
     if (!document.hidden && !keyboardBlocked(ui, g) && react(g)) {
@@ -292,7 +296,7 @@ function openReactionDrill(ui) {
       showScore();
       stageFoe(plan[0].kind);
       box.dataset.phase = 'ready';
-      cue.textContent = 'Wait for gold · ' + PERFECT_MS + ' ms to act';
+      cue.textContent = 'Wait for gold · ' + guard + ' ' + PARRY_MS + ' ms · Dodge / Interrupt ' + PERFECT_MS + ' ms';
       bar.style.transform = 'scaleX(1)';
       next.textContent = 'Start practice';
       tip.textContent = (shuffle ? 'Random order and timing. Read the attack. ' : 'Six rounds with hints. ') +
@@ -313,12 +317,12 @@ function openReactionDrill(ui) {
         late: ['Time up', hints[kind]],
         wrong: ['Wrong move', hints[kind]],
         inDanger: ['Still in red', 'You stepped too late to clear both tiles. Tap closer to the start of gold.'],
-        missedCounter: ['Guarded · No counter', 'After impact you have 1.8s to tap ' + counter + ' on green.'],
+        missedCounter: ['Guarded · No counter', 'After impact you have ' + seconds(COUNTER_MS) + ' to tap ' + counter + ' on green.'],
         clear: state.ms >= PERFECT_MS - DODGE_COUNTER_MS
           ? ['Last-second dodge', 'In combat you earn +15% crit chance for 3s and slow the attacker. Tap ' + counter + ' to counter.']
           : ['Perfect dodge', 'In combat this grants +15% crit chance for 3s. Start in the last ' + DODGE_COUNTER_MS + ' ms to also slow the attacker and open a counter.'],
         broken: ['Cast broken', 'You interrupted Tidal Coil without spending SP.'],
-        countered: [counter + ' · 100 → ' + state.damage, 'In combat, land your next direct main-hand hit on the same foe within 3s.'],
+        countered: [counter + ' · 100 → ' + state.damage, 'In combat, land your next direct main-hand hit on the same foe within ' + seconds(ARMED_COUNTER_MS) + '.'],
       };
       const [title, advice] = feedback[state.reason];
       cue.textContent = title + (state.success ? ' · ' + state.ms + ' ms' : '');
@@ -337,7 +341,7 @@ function openReactionDrill(ui) {
       const kind = plan[index].kind;
       if (phase === 'counter') {
         controls[0].firstChild.textContent = counter;
-        tip.textContent = 'Tap ' + counter + ' within 1.8s to arm the next hit.';
+        tip.textContent = 'Tap ' + counter + ' within ' + seconds(COUNTER_MS) + ' to arm the next hit.';
       }
       cue.textContent = phase === 'wait' ? 'Wait for gold' : phase === 'committed' ?
         (kind === 'guard' ? 'Guard ready · Wait for green' : 'Stepping clear…') : labels[phase] + ' now';

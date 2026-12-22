@@ -16,9 +16,9 @@ function fight() {
 
 test('a manual parry protects against one attacker and the counter needs another input', () => {
   const { game, foe } = fight();
-  game.tickAcc = 30;
+  game.tickAcc = 39;
   assert.equal(react(game), false);
-  game.tickAcc = 300;
+  game.tickAcc = 40;
   assert.equal(react(game), true);
   game.tickCount++;
   assert.equal(catchBlow(game, { ...foe }), false);
@@ -29,9 +29,24 @@ test('a manual parry protects against one attacker and the counter needs another
   assert.equal(reactionCue(game).kind, 'counter');
   assert.equal(react(game), true);
   assert.equal(counterDamage(game, { ...foe }, 10), 10);
-  assert.equal(counterDamage(game, foe, 10), 16);
+  assert.equal(counterDamage(game, foe, 10), 17);
   assert.equal(counterDamage(game, foe, 10), 10);
   assert.equal(react(game), false);
+});
+
+test('counter input and the empowered hit have independent deadlines', () => {
+  for (const elapsed of [3499, 3500]) {
+    const { game, foe } = fight();
+    game.jobClass = 'sniper';
+    assert.equal(react(game), true);
+    game.tickCount++;
+    assert.ok(catchBlow(game, foe));
+    assert.equal(reactionCue(game).left, 2100);
+    game.playMs += 2099;
+    assert.ok(react(game));
+    game.playMs += elapsed;
+    assert.equal(counterDamage(game, foe, 100), elapsed < 3500 ? 160 : 100);
+  }
 });
 
 test('only a deliberate step clear of the danger area earns the dodge reward', () => {

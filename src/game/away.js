@@ -2,6 +2,7 @@
 // module only advances a private game, with no storage or timers of its own.
 import { Game } from './game.js';
 import { classJobLine, isClassJob } from './classquests.js';
+import { canQueueQuest } from './questOrder.js';
 export { classJobsReady } from './classquests.js';
 export { saveSummary } from './cloud.js';
 import { TICK_MS } from '../config.js';
@@ -38,12 +39,25 @@ const stack = (s) => record(s) && known(ITEMS, s.id) && whole(s.qty) && s.qty > 
 
 // Only the running job may resume. Never accept or restart a job from an
 // away-work ID, even if it is normally available to the player's class.
-function resumableQuest(data, id) {
-  if (id === 'slayer') return true;
-  if (!isClassJob(id)) return known(data.quests, id) && data.quests[id].state === 'active';
+function validQuest(data, id) {
+  if (!canQueueQuest(data, id)) return false;
+  if (!isClassJob(id)) return known(data.quests, id);
   const active = data.classJobs?.active, line = classJobLine(id);
   return !!line && line.cls === data.jobClass && active?.id === id && active.state === 'active'
     && whole(active.step, line.steps.length - 1);
+}
+
+// Check the original order before restoreSnapshot can discard malformed
+// entries. Never start a different quest by silently promoting a later row.
+function resumableQuest(data, { id, suggested }) {
+  const queue = data.autoQuestQueue ?? [];
+  if (!Array.isArray(queue) || !queue.every(key => validQuest(data, key)) ||
+      new Set(queue).size !== queue.length || (suggested != null && typeof suggested !== 'boolean')) return false;
+  if (id === 'slayer') return !suggested;
+  if (queue.length) return !suggested && id === queue[0];
+  if (!validQuest(data, id)) return false;
+  if (suggested) return data.quests[data.primaryQuestId]?.state !== 'active';
+  return isClassJob(id) || data.quests[id].state === 'active';
 }
 
 function validWork(data, w) {
@@ -55,7 +69,7 @@ function validWork(data, w) {
     case 'retreat': return !!readSafety(data.trainingSafety)?.retreat;
     case 'care': return data.parenting?.auto === true;
     case 'battle': return record(data.settings?.autoCfg);
-    case 'quest': return resumableQuest(data, w.id);
+    case 'quest': return resumableQuest(data, w);
     case 'life': return LIFE_SHORTCUTS.includes(w.skill) && w.skill !== 'parenting';
     case 'gather': {
       if (!data.settings.autoGather || !known(OBJECTS, w.id) || (!tile && (w.x != null || w.y != null))) return false;
@@ -180,9 +194,13 @@ function startWork(game, w) {
     case 'care': return game.parenting.auto;
     case 'battle': game.toggleAutoBattle(true); return true;
     case 'quest':
-      if (!resumableQuest(game, w.id)) return false;
-      game.autoQuestId = w.id;
+      if (!resumableQuest(game, w) || game.questGuide(w.id).kind === 'none') return false;
+      // For a new unqueued quest the server chooses its own suggestion.
+      // Keep an active suggestion across slices without pinning it as a Go.
+      if (w.suggested && game.quests[w.id]?.state === 'notStarted' && game.autoQuestPick() !== w.id) return false;
+      game.autoQuestId = w.id === 'slayer' || (!game.autoQuestQueue.length && !w.suggested) ? w.id : null;
       game.toggleAutoQuest(true);
+      if (w.suggested) game._autoQuestCurrent = w.id;
       return true;
     case 'gather': return gather(game, w);
     case 'life': {
@@ -208,7 +226,10 @@ function stopReason(game, w) {
   if (game.inventory.isFull()) return 'full';
   if (game.story.scene || game.waves.active) return 'interrupted';
   if (w.kind === 'battle') return game.autoBattle ? null : 'interrupted';
-  if (w.kind === 'quest') return game.autoQuest && game.autoQuestPick() ? null : 'complete';
+  if (w.kind === 'quest') {
+    if (game.autoQuest && game.autoQuestPick()) return null;
+    return w.id !== 'slayer' && game.autoQuestQueue.length ? 'interrupted' : 'complete';
+  }
   if (w.kind === 'care') return game.parenting.auto ? null : 'complete';
   if (w.kind === 'gather') {
     const pause = game.autoGatherPause();

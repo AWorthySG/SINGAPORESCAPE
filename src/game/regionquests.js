@@ -43,8 +43,7 @@ export function regionQuestState() {
   return Object.fromEntries(QUEST_LINES.map((l) => [l.id, { state: 'notStarted', step: 0, n: 0 }]));
 }
 
-/** Auto quest's start and hand-in actions: one action does whichever is due. */
-export const REGION_AUTO_ACTIONS = Object.fromEntries(QUEST_LINES.map((l) => [l.id, [`rq:auto:${l.id}`, `rq:auto:${l.id}`]]));
+export { REGION_AUTO_ACTIONS } from './questOrder.js';
 
 // ---------------- Placing the givers ----------------
 /** Stand each giver on the free tile nearest its spot, inside its region. */
@@ -201,7 +200,8 @@ export function regionGuide(game, id) {
 /** The guide for the step an active line is on (a class job's too). */
 function stepGuide(game, l, q) {
   const local = l.townErrand ? { zone: l.region } : {};
-  const talk = (npcId, text) => ({ kind: 'npc', npcId, ...local, text });
+  const talk = (npcId, text) => ({ kind: 'npc', npcId, ...local, text,
+    ...(q.step === l.steps.length - 1 ? { handIn: true } : {}) });
   const st = currentStep(game, l, q);
   if (!st) return talk(l.giver, `Talk to ${getNpc(l.giver).name}`);
   const inv = (item) => game.inventory.count(item);

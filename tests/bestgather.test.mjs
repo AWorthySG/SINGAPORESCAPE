@@ -2,7 +2,7 @@
 // startLifeSkill, game/whatnext.js, game.js autoGatherBest): the tap takes you to
 // the best source you can get to without crossing a region too strong for you or
 // coming within reach of a monster that would set on you; what the mode then does
-// by itself stays close and on foot, moves up only when a level opens something
+// by itself stays close, uses the MRT when quicker, moves up only when a level opens something
 // better, and gives way to whatever you choose yourself. Each test plays out a
 // step of the reviews that found where it went wrong.
 import './seed.mjs';
@@ -18,6 +18,7 @@ import { bestGatherPick, bestGatherNode, safeToGather } from '../src/game/whatne
 import { zoneLevel } from '../src/data/world.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { resourceLevel } from '../src/data/resourcelevels.js';
+import { MRT_FARE } from '../src/data/transport.js';
 import { fishingPool, FISH_CAST_TICKS } from '../src/data/fishingWaters.js';
 import { FISH_SCHOOL } from '../src/game/fishschool.js';
 import { findPath } from '../src/engine/pathfinding.js';
@@ -59,6 +60,14 @@ const playUntil = (g, done, ticks = 300) => { for (let i = 0; i < ticks && !done
 const trickle = (g) => { g.skills.timeMult = () => 0.01; };
 /** MRT rides so far (a first ride can pay an award, so coins don't tell). */
 const rides = (g) => g.said.filter((m) => /^You take the MRT/.test(m)).length;
+function onlyStop(g, x, y) {
+  const st = { id: 'test_stop', name: 'Test Stop', x, y };
+  g.world.stations = [st];
+  g.world.station = id => id === st.id ? st : null;
+  g.world.ferryLinks = [];
+  g.world.setRelief(null);
+  return st;
+}
 const nearestOf = (g, id, from = g.playerTile(), ok = () => true) =>
   g.world.objects.filter((o) => o.objId === id && !o.depleted && ok(o)).sort((a, b) => near(a, from) - near(b, from))[0];
 /** Tiles that are safe for you (as the mode judges them, standing where you are now). */
@@ -159,8 +168,80 @@ test('a selected fishing round rotates endless spots and drops an unticked targe
   assert.equal(rides(g), 0);
 });
 
+test('Y keeps the original gathering centre when the only safe path to the next pick uses the MRT', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 12, 3);
+  goHome(g, at);
+  for (const o of g.world.objects) if (['gold_rock', 'gem_rock'].includes(o.objId)) o.depleted = true;
+  const gold = g.world.addObject('gold_rock', at.x - 1, at.y);
+  const gem = g.world.addObject('gem_rock', at.x + 9, at.y);
+  const stop = onlyStop(g, at.x + 8, at.y);
+  const blocked = g.world.isBlocked.bind(g.world);
+  g.world.isBlocked = (x, y) => x === at.x + 3 || blocked(x, y);
+  g.inventory.add('bronze_pickaxe', 1);
+  g.inventory.add('coins', MRT_FARE);
+  g.skills.xp.mining = xpAtTier(45);
+  g.toggleGatherPick(['gold_rock', 'gem_rock']);
+  g.setGatherRange('mining', 10);
+  g.toggleAutoGather();
+  assert.equal(g.player.action.obj, gold);
+  assert.equal(rides(g), 0, 'already beside the first pick');
+  gold.oresLeft = 1;
+  g.resolvePlayerAction();
+  assert.equal(g.player.action.obj, gem);
+  assert.equal(rides(g), 1);
+  assert.equal(near(stop, g.player), 0);
+  assert.deepEqual(g.player.action.gatherArea, { ...at, radius: 10 });
+});
+
+test('a bounded round rejects a stop just outside the area and retries an affordable ride on the way', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 12, 3);
+  goHome(g, at);
+  fellAll(g);
+  const tree = g.world.addObject('tree', at.x + 10, at.y);
+  const stop = onlyStop(g, at.x + 11, at.y);
+  g.inventory.add('bronze_axe', 1);
+  g.inventory.add('coins', MRT_FARE);
+  g.toggleGatherPick(['tree']);
+  g.setGatherRange('woodcutting', 10);
+  assert.ok(g.startGatherPicks('woodcutting'));
+  assert.equal(g.player.action.obj, tree);
+  assert.ok(g.player.path.length);
+  assert.equal(rides(g), 0);
+  stop.x = at.x + 9;
+  g.inventory.remove('coins', g.inventory.count('coins'));
+  assert.ok(g.startGatherPicks('woodcutting'));
+  assert.equal(rides(g), 0);
+  g.inventory.add('coins', MRT_FARE);
+  g._autoMrtUpgrade();
+  assert.equal(rides(g), 1);
+  assert.equal(g.player.action.obj, tree);
+  assert.equal(g.player.path.length, 0);
+});
+
+test('manual repeats and the best-source shortcut choose a farther tree with a shorter MRT approach', () => {
+  for (const best of [false, true]) {
+    const g = fresh({ layout: 'singapore' });
+    const at = openLand(g, 12, 3);
+    goHome(g, at);
+    fellAll(g);
+    g.world.addObject('tree', at.x - 4, at.y);
+    const tree = g.world.addObject('tree', at.x + 10, at.y);
+    onlyStop(g, at.x + 9, at.y);
+    g.inventory.add('bronze_axe', 1);
+    g.inventory.add('coins', MRT_FARE);
+    if (best) assert.ok(g.startBestGathering('woodcutting'));
+    else { g._startGatheringJob('tree'); g._autoLifeTick(); }
+    assert.equal(rides(g), 1);
+    assert.equal(g.player.action.obj, tree);
+    assert.equal(!!g.player.action.best, best);
+  }
+});
+
 test('a fresh Gold and Gem round starts at the closest pick and follows the safe detour to the other', () => {
   const g = fresh({ layout: 'singapore' });
+  g.world.stations = [];
   const at = openLand(g, 8, 4);
   goHome(g, at);
   g.world.setRelief(null);
@@ -206,7 +287,7 @@ test('Gold and Gem stay centred on the start across harvests, waits and saved re
   g.setGatherRange('mining', 10);
   assert.equal(g.gatherRange('woodcutting'), 20);
   const area = { ...at, radius: 10 };
-  g._objectTravel = () => assert.fail('a local round cannot dispatch a transport trip');
+  g.world.stations = []; // exercise the walking-only route here
   assert.ok(g.startGatheringFromGuide('mining'));
   assert.equal(g.player.action.obj, gold);
   gold.oresLeft = gem.oresLeft = 1;
@@ -238,6 +319,7 @@ test('Gold and Gem stay centred on the start across harvests, waits and saved re
 
 test('a local route cannot detour beyond the boundary to reach a rock inside it', () => {
   const g = fresh({ layout: 'singapore' });
+  g.world.stations = [];
   const zone = g.world.zoneAt(g.player.x, g.player.y);
   const at = { x: 80, y: 80 };
   goHome(g, at);
@@ -264,6 +346,7 @@ test('a local route cannot detour beyond the boundary to reach a rock inside it'
 
 test('Anywhere still prefers a Gem returning before a long walk', () => {
   const g = fresh({ layout: 'singapore' });
+  g.world.stations = [];
   const at = openLand(g, 5, 3);
   goHome(g, at);
   // A fixed strip of open land isolates the restock decision from the map.
@@ -294,17 +377,23 @@ test('unticking the destination of a Mining transfer cancels its arrival and upd
   const g = fresh({ layout: 'singapore' });
   const at = openLand(g, 5, 3);
   goHome(g, at);
-  const gold = g.world.addObject('gold_rock', at.x - 1, at.y);
+  for (const o of g.world.objects) if (['gold_rock', 'gem_rock'].includes(o.objId)) o.depleted = true;
+  const gold = g.world.addObject('gold_rock', at.x - 4, at.y);
   const gem = g.world.addObject('gem_rock', at.x + 4, at.y);
   g.inventory.add('bronze_pickaxe', 1);
   g.skills.xp.mining = xpAtTier(45);
   g.toggleGatherPick(['gold_rock', 'gem_rock']);
   g.setGatherRange('mining', 0);
-  const boarding = { x: at.x + 1, y: at.y };
-  g._objectTravel = () => ({ goal: gem, boarding, path: [boarding], st: { ...boarding, name: 'Station' } });
+  onlyStop(g, gem.x - 1, gem.y);
+  g.inventory.add('coins', MRT_FARE);
+  const zone = g.world.zoneAt(at.x, at.y), wilderness = { ...zone, wilderness: true };
+  g.world.zoneAt = (x, y) => x === at.x && y === at.y ? wilderness : zone;
   assert.ok(g.startGatherPicks('mining'));
   assert.equal(g.player.action?.type, 'travelboard');
+  const resume = g.player.action.resume;
   g.toggleGatherPick(['gem_rock']);
+  assert.equal(resume(), false);
+  assert.equal(rides(g), 0);
   assert.equal(g.activeRoute, null);
   assert.equal(g.player.action, null);
   assert.equal(g._autoLife.objId, 'gold_rock');
@@ -313,7 +402,7 @@ test('unticking the destination of a Mining transfer cancels its arrival and upd
   assert.equal(g.player.action?.obj, gold);
 });
 
-test('Anywhere permits a ready pick beyond 30 tiles when its local cluster is depleted', () => {
+test('Anywhere permits a ready pick beyond 30 tiles without a fare when its local cluster is depleted', () => {
   const g = fresh({ layout: 'singapore' });
   g.fightLevel = () => 1000;
   const at = openLand(g, 5, 3);
@@ -328,6 +417,7 @@ test('Anywhere permits a ready pick beyond 30 tiles when its local cluster is de
   g.inventory.add('bronze_pickaxe', 1);
   g.skills.xp.mining = xpAtTier(30);
   g.toggleGatherPick(['copper_rock', 'tin_rock', 'iron_rock']);
+  g.inventory.remove('coins', g.inventory.count('coins'));
   g.setGatherRange('mining', 0);
   g.toggleAutoGather(true);
   first.oresLeft = 1;
@@ -678,7 +768,7 @@ test("walled in by monsters' reach, the shortcut says so and what would help, no
   assert.equal(h.said.at(-1), "There's nothing for Woodcutting I can take you to right now.");
 });
 
-test('by itself the mode stays close and on foot: a better source far away is only told about, once; a ride you choose ends it', () => {
+test('by itself the mode stays close: a better source far away is only told about, once; a ride you choose ends it', () => {
   const g = fresh();
   fishingByMrt(g);
   g.inventory.add('fishing_rod', 1); g.inventory.add('soft_grub_lure', 1);

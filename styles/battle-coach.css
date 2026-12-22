@@ -1,33 +1,48 @@
 #game-root #battle-react:not([hidden]) {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 6px;
+  box-sizing: border-box;
   position: absolute;
   z-index: 21;
-  top: 39%;
+  top: 37%;
   left: calc(50% + clamp(48px, 7vw, 115px));
-  padding: 7px 10px 10px;
-  width: clamp(126px, 13vw, 185px);
-  min-height: 54px;
-  border: 2px solid #142631;
-  border-radius: 14px;
-  background: #ffdc79;
-  color: #1c2b36;
-  box-shadow: 0 3px #183342, 0 5px 10px #10263638;
-  font: 850 max(14px, var(--fs-sm))/1.25 var(--font);
-  text-align: center;
+  padding: 8px 11px 10px;
+  width: clamp(212px, 19vw, 272px);
+  min-height: 84px;
+  border: 3px solid var(--cue);
+  border-radius: 16px;
+  background: #142b38;
+  color: var(--cue);
+  box-shadow: 0 0 0 2px #142631, 0 4px 0 #142631, 0 6px 15px #0c1c2966;
+  font: 850 clamp(17px, 1.35vw, 21px)/1.15 var(--font);
+  text-align: left;
   cursor: pointer;
   overflow: hidden;
   touch-action: none;
 }
 #game-root #battle-react[hidden], #game-root:is(.pvp-scene,.hud-min) #battle-react:not([hidden]),
 body.title-on #game-root #battle-react:not([hidden]) { display: none; }
-#game-root #battle-react[data-phase="counter"] { background: #99e8c3; }
-#game-root #battle-react[data-phase="wait"] { background: #fff2d1; filter: saturate(.5); }
+#battle-react { --cue: #ffda58; }
+#battle-react[data-phase="counter"] { --cue: #73f3b1; }
+#battle-react[data-phase="wait"] { --cue: #ced9df; }
+#battle-react b { overflow-wrap: anywhere; }
+#battle-react .bc-time {
+  background: var(--cue); color: #142631; padding: 3px 6px; border-radius: 8px;
+  font-variant-numeric: tabular-nums; font-size: .88em;
+}
 #battle-react small {
-  min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: .9em;
+  grid-column: 1 / -1; color: #fff8e7;
+  min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: .84em;
+}
+#battle-react .bc-track {
+  grid-column: 1 / -1; margin-top: 2px; height: 16px; border-radius: 10px;
+  overflow: hidden; background: #405560;
 }
 #battle-react i {
-  position: absolute; bottom: 0; left: 0; width: 100%; height: 5px;
-  background: #205364; transform-origin: left;
+  display: block; height: 100%; background: var(--cue); transform-origin: left;
+  box-shadow: inset 0 3px #ffffff54, inset 0 -3px #14263122;
 }
 #game-root #battle-react:focus-visible,
 #game-root .battle-coach :focus-visible { outline: 3px solid #4791db; outline-offset: 2px; }
@@ -76,9 +91,16 @@ body.title-on #game-root #battle-react:not([hidden]) { display: none; }
 .battle-coach details p { margin-top: .65em; }
 .battle-coach ul { padding-left: 1.3em; }
 .battle-coach li + li { margin-top: .4em; }
-@media (max-width: 540px), (pointer: coarse) {
-  #game-root #battle-react:not([hidden]) { top: 39%; left: auto; right: max(8px,env(safe-area-inset-right)); width: 126px; }
+@media (max-width: 580px), (pointer: coarse) {
+  #game-root #battle-react:not([hidden]) {
+    top: 36%; left: auto; right: max(8px,env(safe-area-inset-right));
+    width: clamp(164px, 44vw, 224px); min-height: 74px; padding: 6px 8px 8px; font-size: 16px;
+  }
   #game-root.left-handed #battle-react:not([hidden]) { right: auto; left: max(8px,env(safe-area-inset-left)); }
+  #battle-react .bc-track { height: 14px; }
+}
+@media (max-width: 470px) {
+  #game-root #battle-react:not([hidden]) { top: min(35%, calc(50% - 110px)); width: min(202px, 64vw); }
 }
 
 /* Manual training shares the world cue colours. Keep both controls fixed
@@ -120,7 +142,7 @@ body.title-on #game-root #battle-react:not([hidden]) { display: none; }
 .bc-drill .bc-stage span { display: block; position: absolute; inset: -14% -8% 4%; pointer-events: none; }
 .bc-drill .bc-stage .bc-hero { inset: 0 auto 4% 0; width: calc(100% / 6); }
 .bc-drill .bc-ring strong { color: var(--cue); font-weight: 950; font-size: var(--fs-md); }
-.bc-drill .bc-track { width: 100%; height: 8px; background: var(--wk-ink); border-radius: 6px; overflow: hidden; }
+.bc-drill .bc-track { width: 100%; height: 16px; background: var(--wk-ink); border-radius: 9px; overflow: hidden; }
 .bc-drill .bc-track i { display: block; height: 100%; background: var(--cue); transform-origin: left; }
 .bc-drill:is([data-phase="guard"],[data-phase="interrupt"],[data-phase="dodge"]) .bc-ring { --cue: #ffdc79; }
 .bc-drill:is([data-phase="counter"],[data-phase="won"]) .bc-ring { --cue: #99e8c3; }

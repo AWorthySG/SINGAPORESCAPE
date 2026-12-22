@@ -16,7 +16,8 @@ import { districtArtwork } from '../data/districtVisuals.js';
 import { questReturnTask } from './taskreturn.js';
 import { patchParts } from './slotgrid.js';
 import { classJobsList, classJobsParts, wireClassJobs } from './classjobsui.js';
-import { classJobLine, classJobsReady } from '../game/classquests.js';
+import { classJobsReady } from '../game/classquests.js';
+import { questFooterHTML, questName, queuePanelHTML, wireQuestQueue } from './questqueue.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const VIEWS = [
@@ -83,9 +84,8 @@ function questCard(game, d, state, guide, open, autoTarget) {
   const details = `<details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${d.id}">Quest details</summary>${brief}${rewardsHTML(d)}${reference}</details>`;
   const main = first && d.id === game.primaryQuestId;
   const action = main ? `Clear ${d.name} as main quest` : `Set ${d.name} as main quest`;
-  const footer = first ? `<div class="jp-quest-footer">${details}
-    <button type="button" class="jp-main-quest" data-main-quest="${d.id}" data-journal-focus="main-${d.id}"
-      aria-pressed="${main}" aria-label="${esc(action)}" title="${esc(action)}">${main ? 'Main quest' : 'Set main'}</button></div>` : details;
+  const pin = first ? `<button type="button" class="jp-main-quest" data-main-quest="${d.id}" data-journal-focus="main-${d.id}"
+      aria-pressed="${main}" aria-label="${esc(action)}" title="${esc(action)}">${main ? 'Main quest' : 'Set main'}</button>` : '';
   const next = state !== 'done' && guide.text ? `<div class="q-foot journal-next">
     <div class="q-next"><b>${canGo ? 'Next step' : 'Requirement'}</b><span>${linkHTML(game, guide.text)}</span></div>
     ${canGo ? `<button type="button" class="q-go" data-quest="${d.id}" data-journal-focus="go-${d.id}" aria-label="Go to the next step for ${esc(d.name)}">Go</button>` : ''}</div>` : '';
@@ -96,26 +96,23 @@ function questCard(game, d, state, guide, open, autoTarget) {
     ${tp ? `<div class="q-foot"><button type="button" class="q-go q-tp" data-tp="${d.id}" data-journal-focus="tp-${d.id}" aria-label="Teleport to ${esc(d.region || d.name)}">Teleport</button></div>` : ''}
     ${choiceLineHTML(game, d.id)}
     ${state === 'done' ? '' : xp}
-    ${footer}
+    ${questFooterHTML(game, d, details, pin)}
   </article>`;
 }
 
 // Use the same selection as the next Auto tick, including blocked choices.
 // The active tab, search filter and extra objectives pinned on the HUD
 // control which rows are visible, not which quest Auto should follow.
-function autoQuestHTML(game, id, jobs) {
+function autoQuestHTML(game, id) {
   const guide = id && game.questGuide(id);
-  const name = id === 'slayer' ? 'Slayer' : QUESTS.find(q => q.id === id)?.name || classJobLine(id)?.name;
+  const name = questName(id);
   const blocked = guide?.kind === 'none';
   const step = guide?.text
     ? `<span class="jp-auto-step${blocked ? ' blocked' : ''}">${blocked ? 'Requirement' : guide.wait ? 'Waiting' : 'Next'} · ${esc(guide.text)}</span>` : '';
-  const hint = jobs ? 'Take a job, then press <b>Go</b> to select it for Auto quest.'
-    : 'Choose a quest with <b>Go</b> or pin it with <b>Set main</b>.';
   return `<button type="button" class="q-auto${game.autoQuest ? ' on' : ''}" aria-pressed="${game.autoQuest}" data-journal-focus="auto">
     <span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-auto-quest', '&#128220;', 28)}</span><span class="ab-switch" aria-hidden="true"><i></i></span>
     <span class="ab-text"><b class="ab-label">Auto quest · ${game.autoQuest ? 'On' : 'Off'}</b>
-    <span class="ab-status">${esc(name || 'No available quest')}</span>${step}</span></button>
-    <p class="jp-quest-shortcut">${hint}</p>`;
+    <span class="ab-status">${esc(name || 'No available quest')}</span>${step}</span></button>`;
 }
 
 function activitiesHTML(game) {
@@ -163,7 +160,7 @@ export function renderQuestJournal(ui, panel) {
   const main = id === 'active' && lists.active.find((d) => d.id === game.primaryQuestId);
   const key = (action) => `<kbd>${esc(shortcutLabel(game.shortcutBindings, action))}</kbd>`;
   const shortcut = id === 'active' && lists.active.length ? `<p class="jp-quest-shortcut">
-    ${key('J')} or ${key('Shift+Q')} · ${main ? `Next step for <b>${esc(main.name)}</b>` : 'Next step for the first available quest. Set a main quest to choose.'}</p>` : '';
+    ${key('J')} or ${key('Shift+Q')} · ${main ? `Next step for <b>${esc(main.name)}</b>` : game.autoQuestQueue.length && aq !== 'slayer' ? 'Next step for the first quest in your queue.' : 'Next available step. Set a main quest to choose.'}</p>` : '';
   const openBriefs = new Set([...panel.querySelectorAll('.journal-brief[open]')].map((el) => el.closest('[data-quest]').dataset.quest));
   const extrasOpen = panel.querySelector('.journal-extras')?.open;
   const cards = jobs ? classJobsParts(game, openBriefs, game.autoQuest && aq) : inOrder.map(({ d, guide }) =>
@@ -181,7 +178,9 @@ export function renderQuestJournal(ui, panel) {
   // card, picture and button in the journal. Joined, they are the whole list.
   const previewHint = lists[id].length && id !== 'done'
     ? '<p class="jp-quest-shortcut">XP shown includes your current bonuses. Rewards use the bonuses active when you finish.</p>' : '';
-  const parts = [autoQuestHTML(game, aq, jobs), lists.active.length || jobs ? '' : advice, `
+  const order = panel.querySelector('.jp-queue details');
+  const queue = queuePanelHTML(game, order?.open ?? true, jobs);
+  const parts = [autoQuestHTML(game, aq), queue, lists.active.length || jobs ? '' : advice, `
     <h3 class="journal-heading">${heading}</h3>`, previewHint, shortcut, ...(cards.length ? cards : [`<p class="journal-empty">${empty}</p>`]), `
     <details class="journal-extras"${extrasOpen ? ' open' : ''}><summary data-journal-focus="activities"><span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-objective', '&#127919;', 28)}</span><span class="jp-row-label">Other goals and bounties</span>${game.worldEvents?.active ? ' <span class="q-chip active">Event live</span>' : ''}</summary>
     ${lists.active.length ? advice : ''}${pathJournalHTML(ui)}${activitiesHTML(game)}</details>`].map(pictures);
@@ -200,7 +199,7 @@ export function renderQuestJournal(ui, panel) {
       if (b.getAttribute('aria-pressed') === 'true') return;
       ui._journalView = b.dataset.journalView;
       ui.renderQuestPanel();
-      const scroller = panel.closest('#panel-body');
+      const scroller = panel.closest('.dw-scroll, #panel-body');
       if (scroller) scroller.scrollTop = 0;
       b.focus({ preventScroll: true });
     });
@@ -231,15 +230,21 @@ export function renderQuestJournal(ui, panel) {
     const focused = content.ownerDocument.activeElement;
     focusKey = content.contains(focused) && focused?.dataset?.journalFocus;
     const doc = content.ownerDocument;
+    const queueTop = order?.querySelector('.jp-queue-list')?.scrollTop;
     ({ kept: ui._journalParts, fresh } = patchParts(content, parts, ui._journalParts, (part) => {
       const box = doc.createElement('div');
       box.innerHTML = part;
       return [...box.childNodes];
     }));
+    if (queueTop) {
+      const list = content.querySelector('.jp-queue-list');
+      if (list) list.scrollTop = queueTop;
+    }
   }
   ui._journalHTML = html;
   // Listeners go on what was just made; a piece kept from the last draw has its own.
   const wire = (root) => {
+    wireQuestQueue(ui, root);
     for (const b of root.querySelectorAll('[data-main-quest]')) {
       b.addEventListener('click', () => {
         const id = b.dataset.mainQuest;

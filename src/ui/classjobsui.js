@@ -7,6 +7,7 @@ import { SKILL_BY_ID } from '../data/skills.js';
 import { itemIconSVG, skillIconSVG } from '../render/icons.js';
 import * as CQ from '../game/classquests.js';
 import { questXpHTML } from './questXp.js';
+import { questFooterHTML } from './questqueue.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mins = (ms) => Math.max(1, Math.ceil(ms / 60000));
@@ -48,7 +49,7 @@ function cardHTML(game, l, open, autoTarget) {
     ${label ? `<div class="journal-objective"><span class="q-prog">${esc(label)}</span></div>` : ''}
     ${next}
     ${questXpHTML(game, pay, l)}
-    <div class="jp-quest-footer">${details}${quit}</div>
+    ${questFooterHTML(game, l, details, quit)}
   </article>`;
 }
 
