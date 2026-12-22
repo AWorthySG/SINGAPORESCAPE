@@ -6,6 +6,8 @@ import { wayfindingInfo } from '../game/wayfinding.js';
 import { GATHER_SKILL } from '../game/gathering.js';
 import { trailArt } from '../data/hiddenTrails.js';
 import { trackInfo } from '../game/bossfinder.js';
+import { partVisual } from '../game/bossParts.js';
+import { preparePartArt } from './bossPartArt.js';
 import { drawServedDish, drawTicketAttendant } from './streetlife.js';
 import { drawStallShutter, drawNightLamp } from './townlife.js';
 import { waveK } from '../game/townlife.js';
@@ -344,11 +346,15 @@ const LIT_RGB = [255, 190, 110];   // the warm pool round lamps and fires drawn 
 const ZERO_OFFSET = { x: 0, y: 0 };
 const CHAMPION_DASH = [5, 4], LION_GLOW = [255, 193, 72];
 
-function setCreatureStyle(o, n, sc) {
+function setCreatureStyle(o, n, sc, game) {
   o.facing = n.facing; o.fx = n.faceX; o.scale = sc;
   const d = n.def;
   o.sprite = d.sprite; o.color = d.color; o.boss = d.boss;
   o.family = d.family; o.artFamily = d.artFamily; o.fieldTint = d.fieldTint;
+  // The actor options are pooled. Only world foes can carry a break or
+  // selection, never the next actor, a pet or a picture in the journal.
+  o.partArt = (d.boss || n.champion) && !game.arenaDuel && !game.pvpScene
+    ? preparePartArt(game, n, partVisual(n)) : null;
 }
 
 // Keep only the order of the fixed scenery, never rendered pixels or poses.
@@ -1073,7 +1079,7 @@ export class Renderer {
       ctx.translate(-cx, -pivot);
       // Keep the same sticker or parts rig through the fall.
       const o = fallenOptions;
-      setCreatureStyle(o, n, sc);
+      setCreatureStyle(o, n, sc, game);
       o.time = timeMs; o.moving = false; o.turn = undefined; o.hurt = n.hurt;
       o.low = game.lowFx; o.trim = game.fxTrim; o.calm = calm; o.light = characterLight;
       drawCreature(ctx, n.artId || n.npcId, cx, bodyY, o);
@@ -1144,7 +1150,7 @@ export class Renderer {
         // Drawing consumes these synchronously. Always overwrite the pose,
         // including the facing and turn that idle townsfolk can change.
         const o = actorOptions;
-        setCreatureStyle(o, n, sc);
+        setCreatureStyle(o, n, sc, game);
         o.time = poseTime; o.turn = turn; o.entity = n;
         o.moving = n.isMoving; o.walk = n.walkPhase; o.move = n.animMove; o.greet = greeting;
         o.attackK = n.swingProgress ? n.swingProgress() : -1;
@@ -1939,6 +1945,7 @@ export class Renderer {
         } else if (at < hurt.at) hurt.at = at;
         else if (at >= hurt.at + HURT_MS) hurt.next = Math.min(hurt.next ?? Infinity, at);
       }
+      if (strike.breakCue) strike.breakCue.delay = Math.max(0, at - now);
       strike.at = at;
       return at;
     };
@@ -2022,6 +2029,9 @@ export class Renderer {
           e._showAt = hits[Math.min(n, last)];
           e._life0 = e.life;
         } else if (foeAt && e.entity === pl) { e._showAt = foeAt; e._life0 = e.life; }
+      }
+      if (e.breakCue && e.breakCue.delay == null && e.type === 'projectile') {
+        e.breakCue.delay = Math.max(0, e._showAt - now) + shotContactMs(e);
       }
       if (e._showAt > now) e.life = e._life0;   // held: it doesn't age until shown
       else if ((e._launchSerial || (e.type === 'classAttack' && e._life0)) && !e._launched) {

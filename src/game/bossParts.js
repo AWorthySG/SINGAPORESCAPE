@@ -2,6 +2,7 @@
 // its usual damage. Only new HP lost to a directed hit counts towards a break.
 import { TICK_MS } from '../config.js';
 import { bossAnatomy } from '../data/bossAnatomy.js';
+import { bossPartBonuses } from '../data/bossPartBonuses.js';
 import { BOSS_MECHANICS } from '../data/bossMechanics.js';
 import { supplyAtLevel } from '../data/dropEquipment.js';
 import { lootTier, rewardLevel } from '../data/combatDrops.js';
@@ -11,11 +12,20 @@ import { ARMOUR, WEAPON, SOURCE, PART_COSTS, FOLLOW_MS, FOLLOW_BOOST, OPEN_BOOST
   PIERCE, BLOW_REDUCTION, breakPair } from './bossPartRules.js';
 
 const plans = new WeakMap();
+// Keep the damage on the falling sprite without keeping any combat perks
+// or a second opportunity to claim the drops.
+const fallen = new WeakMap();
+
+export function partVisual(npc) {
+  const plan = npc.alive ? current(npc) : fallen.get(npc);
+  return plan && (plan.active != null || plan.count) ? plan : null;
+}
 
 // Respawning may recycle a boss at the same level, even if it died before
 // the player landed a hit. Never carry an old selection into its next life.
 export function resetParts(npc) {
   plans.delete(npc);
+  fallen.delete(npc);
 }
 
 function current(npc) {
@@ -36,6 +46,7 @@ export function partPlan(game, npc) {
   const existing = current(npc);
   if (existing) return existing;
   const def = npc.def, body = bossAnatomy(npc.npcId, def);
+  const bonuses = bossPartBonuses(npc.npcId, def);
   const boss = !!def.boss;
   const tier = lootTier(rewardLevel(def), boss);
   const signature = boss && (def.ability || def.mechanic);
@@ -45,9 +56,11 @@ export function partPlan(game, npc) {
   const parts = PART_COSTS.map((fraction, i) => {
     const material = body[2 * i + 1];
     const item = supplyAtLevel(material, tier) || 'bones';
-    return { name: body[2 * i], item, effect: effects[i], fraction, need: Math.ceil(npc.maxHp * fraction), damage: 0, broken: false };
+    const bonus = bonuses?.[i];
+    return { name: body[2 * i], item, effect: effects[i], bonus, charges: bonus?.charges,
+      fraction, need: Math.ceil(npc.maxHp * fraction), damage: 0, broken: false };
   });
-  const plan = { parts, boss, signature: !!signature, maxHp: npc.maxHp, limit: boss ? 2 : 1, count: 0, active: null, spent: false,
+  const plan = { parts, player: game.player, boss, signature: !!signature, maxHp: npc.maxHp, limit: boss ? 2 : 1, count: 0, active: null, spent: false,
     first: null, combo: null, followUntil: 0, recoveryUntil: 0, dodgeUntil: 0, lastCue: -Infinity };
   plans.set(npc, plan);
   return plan;
@@ -110,6 +123,21 @@ function opening(game, npc, plan, index, counter) {
   return seconds > 0 ? { boost: FOLLOW_BOOST, reason: 'Follow-up', seconds } : normal;
 }
 
+function bonusActive(npc, plan, part) {
+  return part.broken && part.bonus && part.charges !== 0 &&
+    (!part.bonus.when || part.bonus.when(npc, plan.player));
+}
+
+function bonusPreview(npc, plan, part) {
+  const bonus = part.bonus;
+  if (!bonus) return '';
+  if (!part.broken) return 'On break · ' + bonus.text;
+  if (bonus.charges) return part.charges
+    ? '−' + bonus.reduction + '% damage · ' + part.charges + (part.charges === 1 ? ' blow left' : ' blows left')
+    : 'Used · ' + bonus.text;
+  return (bonusActive(npc, plan, part) ? 'Active · ' : 'Inactive · ') + bonus.text;
+}
+
 export function partOutlook(game, npc, plan) {
   const c = game.armedCounter;
   const counter = c?.foe === npc && c.cls === game.jobClass && c.until > now(game) ? c : null;
@@ -120,7 +148,8 @@ export function partOutlook(game, npc, plan) {
       : BOSS_MECHANICS[npc.npcId]?.type === 'cast' ? 'Break during a cast to interrupt it instead of saving the block.'
       : plan.signature ? 'Aim as the special charges. Keep dodging ground attacks.'
       : plan.boss ? 'Aim just before a blow.' : 'Aim during a heavy wind-up.';
-    return { ...opening(game, npc, plan, index, counter), hint, pair: pair ? pair.name + ' · ' + pair.effect : '' };
+    return { ...opening(game, npc, plan, index, counter), hint, bonus: bonusPreview(npc, plan, part),
+      pair: pair ? pair.name + ' · ' + pair.effect : '' };
   });
   return { parts, followSeconds: remaining(game, plan), combo: plan.combo?.name || '', comboEffect: plan.combo?.effect || '' };
 }
@@ -134,8 +163,20 @@ export function aimedStrike(game, npc, counter) {
   return { index: plan.active, boost: counter ? COUNTER_BOOST : boost, exposed: boost === OPEN_BOOST };
 }
 
+// Evaluate each component at impact, including when the boss heals or
+// changes position. Damage previews must never consume a shield charge.
+function extra(npc, plan, stat) {
+  if (!plan?.count) return 0;
+  let amount = 0;
+  for (const part of plan.parts) {
+    if (part.bonus?.[stat] && bonusActive(npc, plan, part)) amount += part.bonus[stat];
+  }
+  return amount;
+}
+
 export function directBonus(npc) {
-  return current(npc)?.combo?.damage || 0;
+  const plan = current(npc);
+  return (plan?.combo?.damage || 0) + extra(npc, plan, 'damage');
 }
 
 function breakEffect(game, npc, plan, aim) {
@@ -156,7 +197,7 @@ function breakEffect(game, npc, plan, aim) {
   return '';
 }
 
-export function strikePart(game, npc, dmg, aim = aimedStrike(game, npc, false)) {
+export function strikePart(game, npc, dmg, aim = aimedStrike(game, npc, false), contact = null) {
   if (!aim || !npc.alive || !game.player.alive || !(dmg > 0)) return;
   const plan = current(npc);
   if (!plan || plan.active !== aim.index || game.arenaDuel || game.pvpScene) return;
@@ -165,6 +206,7 @@ export function strikePart(game, npc, dmg, aim = aimedStrike(game, npc, false)) 
   const part = plan.parts[aim.index];
   // Multiply only fresh HP lost. Keep half-points between follow-up hits.
   part.damage = Math.min(part.need, part.damage + loss * aim.boost);
+  part.hitAt = now(game);
   if (part.damage < part.need) {
     if (aim.boost > 1 && now(game) - plan.lastCue >= 1200) {
       plan.lastCue = now(game);
@@ -173,6 +215,9 @@ export function strikePart(game, npc, dmg, aim = aimedStrike(game, npc, false)) 
     return;
   }
   part.broken = true;
+  // The rules take effect immediately. Share just the presentation delay
+  // with this hand or projectile, never retain the shot or its target.
+  if (contact) contact.breakCue = part.breakCue = {};
   plan.count++;
   plan.active = null;
   const alive = dmg < npc.hp;
@@ -189,8 +234,11 @@ export function strikePart(game, npc, dmg, aim = aimedStrike(game, npc, false)) 
   }
   game.addHitsplat(npc, 0, { text: reaction || part.name + ' broken!', tint: '#ffdc79', noMerge: true });
   if (plan.combo && alive) game.addHitsplat(game.player, 0, { text: plan.combo.name, tint: '#76f0cd', noMerge: true });
-  game.spawnSparkle(npc, plan.combo ? '#76f0cd' : '#f5c451', plan.combo ? 15 : 8);
+  // The actual debris comes from the damaged joint. Reserve a small
+  // separate sparkle for completing the two-part combo.
+  if (plan.combo) game.spawnSparkle(game.player, '#76f0cd', 6);
   game.msg(part.name + ' broken! ' + (plan.spent && aim.index === SOURCE ? reaction : part.effect + '.') +
+    (part.bonus && alive ? ' ' + part.bonus.text + '.' : '') +
     (plan.combo ? ' ' + plan.combo.name + ' · ' + plan.combo.effect + '.' : ''), 'combat');
   game.bus?.emit('sfx', 'ability:interrupt');
   game.bus?.emit('boss-parts');
@@ -198,7 +246,18 @@ export function strikePart(game, npc, dmg, aim = aimedStrike(game, npc, false)) 
 
 export function brokenPierce(npc) {
   const plan = current(npc);
-  return plan?.parts[ARMOUR].broken ? plan.combo?.pierce ?? PIERCE : 0;
+  return (plan?.parts[ARMOUR].broken ? plan.combo?.pierce ?? PIERCE : 0) + extra(npc, plan, 'pierce');
+}
+
+function blowReduction(npc, plan) {
+  const base = plan.parts[WEAPON].broken ? plan.combo?.reduction ?? BLOW_REDUCTION : 0;
+  return base + extra(npc, plan, 'reduction');
+}
+
+export function partTotals(npc) {
+  const plan = current(npc);
+  if (!plan?.count || !plan.boss) return null;
+  return { pierce: brokenPierce(npc), damage: directBonus(npc), reduction: blowReduction(npc, plan) };
 }
 
 export function softenBlow(npc, dmg, heavy) {
@@ -208,8 +267,11 @@ export function softenBlow(npc, dmg, heavy) {
     plan.spent = true;
     return 0;
   }
-  if (!plan.parts[WEAPON].broken) return dmg;
-  return Math.floor(dmg * (100 - (plan.combo?.reduction ?? BLOW_REDUCTION)) / 100);
+  const reduction = blowReduction(npc, plan);
+  if (!reduction) return dmg;
+  // A blocked special, missed swing or fully blocked blow never spends a charge.
+  for (const part of plan.parts) if (part.charges && bonusActive(npc, plan, part)) part.charges--;
+  return Math.floor(dmg * (100 - reduction) / 100);
 }
 
 export function blockSignature(game, npc) {
@@ -228,5 +290,9 @@ export function finishParts(game, npc, loot) {
   const plan = current(npc);
   if (!plan || npc.hp > 0) return;
   plans.delete(npc);
+  if (plan.count) {
+    plan.active = null;
+    fallen.set(npc, plan);
+  }
   for (const part of plan.parts) if (part.broken) loot.push([part.item, 1, 'rare']);
 }

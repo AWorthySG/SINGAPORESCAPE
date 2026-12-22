@@ -1,4 +1,5 @@
 import { filteredColour } from './filteredart.js';
+import { ARMOUR, SOURCE } from '../game/bossPartRules.js';
 
 // Steam and spray start at the joint angle drawn this frame, even while
 // recovering from a strike. Only the source moves with the joint, so steam
@@ -56,6 +57,9 @@ function glint(c, t, x, y, tint) {
  *  once, filteredart.js) rather than set as a filter on the screen's canvas. */
 export function drawBossAccents(c, id, opts, t, rig, angles, tint = null) {
   if (opts.low || opts.trim || opts.calm || opts.still || opts.pet || opts.windup || opts.hurt > 0) return;
+  // Steam and spray stop with the gland or spout. The Wyrm loses its
+  // gold glints when its scales shatter. Cast warnings are drawn elsewhere.
+  if (opts.partArt?.marks[id === 'eternal_wyrm' ? ARMOUR : SOURCE].broken) return;
   if (id === 'chilli_crab') {
     c.save();
     // The top of the bun, relative to the back claw's pivot.

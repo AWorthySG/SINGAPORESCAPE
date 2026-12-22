@@ -1,4 +1,4 @@
-import { partPlan, partOutlook, choosePart } from '../game/bossParts.js';
+import { partPlan, partOutlook, partTotals, choosePart } from '../game/bossParts.js';
 import { FOLLOW_MS, FOLLOW_BOOST, OPEN_BOOST, COUNTER_BOOST } from '../game/bossPartRules.js';
 import { getItem } from '../data/items.js';
 import { itemIconSVG } from '../render/icons.js';
@@ -58,7 +58,7 @@ function makeChooser(ui, bar, npc, plan) {
           <span class="part-loot" aria-hidden="true">${itemIconSVG(part.item, 32)}</span>
           <span class="part-body">
             <span class="part-line"><b></b><small>${role(plan, i)}</small></span>
-            <strong></strong><span class="part-number"></span>
+            <strong></strong><span class="part-bonus"></span><span class="part-number"></span>
             <span class="part-hint"></span><span class="part-pair"></span>
             <span class="part-prize"></span>
           </span>
@@ -66,7 +66,7 @@ function makeChooser(ui, bar, npc, plan) {
         <p>Direct hits build break progress. Tap again to stop aiming or switch without losing progress.
           Openings give ${OPEN_BOOST}× progress and manual counters give ${COUNTER_BOOST}×.
           ${plan.limit > 1 ? `After one break, target another part for ${FOLLOW_BOOST}× progress for ${FOLLOW_MS / 1000}s.` : ''}
-          Only the strongest bonus applies. Collect each broken part’s reward on victory.</p>
+          Only the strongest progress bonus applies. Collect each broken part’s reward on victory.</p>
       </div>
     </details>`;
   const menu = box.querySelector('details');
@@ -89,7 +89,7 @@ function makeChooser(ui, bar, npc, plan) {
     return {
       button, card, status: button.querySelector('.part-values span'), bonus: button.querySelector('strong'),
       fill: button.querySelector('i'), effect: card.querySelector('strong'), count: card.querySelector('.part-number'),
-      hint: card.querySelector('.part-hint'), pair: card.querySelector('.part-pair'),
+      hint: card.querySelector('.part-hint'), pair: card.querySelector('.part-pair'), extra: card.querySelector('.part-bonus'),
     };
   });
   menu.addEventListener('keydown', e => {
@@ -152,7 +152,13 @@ export function renderBossParts(ui, npc) {
   if (view.menu.open) {
     const follow = outlook.followSeconds > 0 && cue.bonus !== FOLLOW_BOOST + '×'
       ? ` · Follow-up ${FOLLOW_BOOST}× for ${seconds(outlook.followSeconds)}` : '';
-    setText(view.tactic, `${count} broken · ${tip}${follow}`);
+    const totals = partTotals(npc);
+    const active = totals && [
+      totals.pierce && '+' + totals.pierce + ' pierce',
+      totals.damage && '+' + totals.damage + '% direct damage',
+      totals.reduction && '−' + totals.reduction + '% damage from blows',
+    ].filter(Boolean).join(' · ');
+    setText(view.tactic, `${count} broken · ${tip}${follow}` + (active ? ' • Active now · ' + active : ''));
   }
   view.rows.forEach((row, i) => {
     const part = plan.parts[i], opening = outlook.parts[i];
@@ -165,8 +171,9 @@ export function renderBossParts(ui, npc) {
     if (button.disabled !== disabled) button.disabled = disabled;
     attr(button, 'aria-pressed', String(aimed));
     attr(button, 'data-state', part.broken ? 'broken' : done ? 'locked' : bonus ? 'open' : 'ready');
-    attr(button, 'aria-label', [part.name, role(plan, i), status, caption, bonus && bonus + ' break progress'].filter(Boolean).join(' · '));
-    attr(button, 'title', `${action} · ${part.name} · ${caption}`);
+    const detail = [caption, opening.bonus].filter(Boolean).join(' · ');
+    attr(button, 'aria-label', [part.name, role(plan, i), status, detail, bonus && bonus + ' break progress'].filter(Boolean).join(' · '));
+    attr(button, 'title', `${action} · ${part.name} · ${detail}`);
     setText(row.status, status);
     setText(row.bonus, bonus);
     const fill = progress(part);
@@ -178,6 +185,7 @@ export function renderBossParts(ui, npc) {
     if (card.disabled !== disabled) card.disabled = disabled;
     attr(card, 'aria-pressed', String(aimed));
     setText(row.effect, caption);
+    setText(row.extra, opening.bonus);
     setText(row.count, `${action} · ${part.damage.toLocaleString('en-SG')} / ${part.need.toLocaleString('en-SG')}`);
     setText(row.hint, disabled ? '' : opening.hint);
     setText(row.pair, disabled || !opening.pair ? '' : 'Pair · ' + opening.pair);
