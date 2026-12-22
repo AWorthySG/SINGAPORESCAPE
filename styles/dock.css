@@ -232,6 +232,12 @@
 #game-root #auto-pause .auto-pause-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #game-root #auto-pause .auto-pause-mode { font-weight: 900; }
 #game-root #auto-pause .auto-pause-mode::after { content: " ·"; }
+#game-root #auto-pause:has(> button[hidden]) {
+  padding: 7px 12px;
+  cursor: default;
+  pointer-events: none;
+}
+#game-root #auto-pause > button[hidden] { display: none; }
 #game-root #auto-pause > button {
   flex: none;
   min-height: 28px;

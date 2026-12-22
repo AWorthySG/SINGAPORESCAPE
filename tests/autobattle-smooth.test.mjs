@@ -364,6 +364,19 @@ test('a melee dodge holds safe ground until the boss marker clears, then resumes
   assert.ok(boss.hp < hp, 'attacks resume when the marker clears');
 });
 
+test('an explicit species overrides elite-only on the map just as it does in local combat', (t) => {
+  const { g } = arena('swordsman');
+  g.autoBattle = true;
+  Object.assign(g.autoCfg, { priority: 'only', target: 'rat' });
+  t.mock.method(g, '_autoPickTarget', () => null);
+  const search = t.mock.method(g, '_autoHeadToLevel', () => true);
+  g._engageAutoPick();
+  assert.equal(search.mock.callCount(), 1);
+  g.autoCfg.target = null;
+  g._engageAutoPick();
+  assert.equal(search.mock.callCount(), 1, 'a real elite-only hunt still excludes ordinary monsters');
+});
+
 test('a selected monster type also filters travel to the next fight', (t) => {
   const { g } = arena('swordsman');
   g.fightLevel = () => 20;

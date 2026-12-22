@@ -192,7 +192,10 @@ installCinematicUI(game);   // first-visit title cards and boss letterboxing (ci
 const renderer = new Renderer(game, canvas, ctx);
 const input = new Input(canvas);
 const movepad = new MovePad(game, undefined, () => !title.active && !keyboardBlocked(ui, game));
-ui.releaseMovementKeys = () => movepad.releaseKeys();
+ui.releaseMovementKeys = () => {
+  ui.releaseControllerMovement?.();
+  movepad.reset();
+};
 guardTouchZoom();
 guardPageShift();   // taps landing off-target after the iPhone keyboard (see input.js)
 clickSecondFingerTaps();

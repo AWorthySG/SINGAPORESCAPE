@@ -64,14 +64,6 @@ export class MovePad {
     this._push();
   }
 
-  // An explicit Auto command supersedes a previous keyboard direction,
-  // including a key whose release was lost when focus moved to a menu.
-  releaseKeys() {
-    if (!this.keys.size) return;
-    this.keys.clear();
-    this._push();
-  }
-
   _bindKeys(canUseKeys) {
     const typing = (e) => {
       const t = e.target;
@@ -97,7 +89,7 @@ export class MovePad {
       this.stick.x = this.stick.y = 0;
       this._push();
     };
-    this.reset = reset;   // also when a PvP match takes over the keys (main.js)
+    this.reset = reset;   // also for explicit Auto starts and entering PvP
     window.addEventListener('blur', reset);
     window.addEventListener('pagehide', reset);
     if (window.screen?.orientation?.addEventListener) window.screen.orientation.addEventListener('change', reset);

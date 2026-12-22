@@ -981,6 +981,9 @@ export function restoreSnapshot(game, data) {
   if (saveUsesLegacySkillXp(data)) rebaseQuestXp(game, data.skills);
   game.islandLife = data.islandLife ? restoreIslandLife(data.islandLife) : undefined;
   game.resumeTask = readResumeTask(game, data.resumeTask);
+  // A saved switch is a preference, not a running route. The first
+  // explicit Gather press should start work if nothing has resumed yet.
+  game._gatherStartPending = !!game.autoGather;
   return true;
 }
 

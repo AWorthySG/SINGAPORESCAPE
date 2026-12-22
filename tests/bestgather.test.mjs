@@ -194,6 +194,40 @@ test('Y keeps the original gathering centre when the only safe path to the next 
   assert.deepEqual(g.player.action.gatherArea, { ...at, radius: 10 });
 });
 
+test('a saved Gather switch starts its saved round on the first press, keeping its original centre', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 6, 3);
+  goHome(g, at);
+  fellAll(g);
+  const tree = g.world.addObject('tree', at.x + 4, at.y);
+  g.inventory.add('bronze_axe', 1);
+  g.toggleGatherPick(['tree']);
+  const area = { x: at.x + 1, y: at.y, radius: 10 };
+  g.autoGather = g._gatherStartPending = true;
+  g.resumeTask = { kind: 'gather', skill: 'woodcutting', area };
+  assert.equal(g.autoGatherPause().code, 'resume-gather');
+  g.toggleAutoGather();
+  assert.equal(g.autoGather, true);
+  assert.equal(g.resumeTask, null);
+  assert.equal(g.player.action.obj, tree);
+  assert.deepEqual(g._autoLife.area, area);
+  g.toggleAutoGather();
+  assert.equal(g.autoGather, false);
+});
+
+test('a first Gather press with no picks can start a safe local job with no fare', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 6, 3);
+  goHome(g, at);
+  const tree = g.world.addObject('tree', at.x + 1, at.y);
+  g.inventory.add('bronze_axe', 1);
+  const before = g.inventory.count('coins');
+  g.toggleAutoGather();
+  assert.equal(g.player.action.obj, tree);
+  assert.deepEqual(g._autoLife.area, { ...at, radius: 10 });
+  assert.equal(g.inventory.count('coins'), before);
+});
+
 test('Auto Gather takes over a fight at the selected tree and stops its approach on a second click', () => {
   const g = fresh({ layout: 'singapore' });
   const at = openLand(g, 6, 3);
