@@ -98,7 +98,7 @@ function attack(view, target, strike) {
     const gear = view.equipment.bonuses('off');
     const max = Math.max(1, Math.round(hit.off * scale(gear)));
     offGap = max - (view.weaponType() === 'pistol' ? 1 : hitRollMin(max));
-    offDmg = rollMean(max, false) * expectedCritMultiplier(offChance, gear.critDmg + dmgBuff);
+    offDmg = rollMean(max, false) * (strike?.postRollMult ?? 1) * expectedCritMultiplier(offChance, gear.critDmg + dmgBuff);
   }
   const basic = Math.max(1, Math.round(hit.max * scale(main)));
   const max = strike ? Math.max(1, Math.round(hit.max * scale(main, strike.pierce) * (strike.dmgMul || 1) / power)) : basic;

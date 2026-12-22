@@ -506,6 +506,10 @@ function beginCast(actor, c) {
     strike: c.attack, dual: canDualWield(starterWeapon(cls), cls) };
   const hits = sampleActiveSkill(skill.id, 0, info).hits;
   const contact = hits?.length ? Math.min(...hits) : .5;
+  // An instant shot already left the weapon on this snapshot. Capture the
+  // hand at contact, without blending its origin with the previous stance.
+  const instant = c.start === c.hit && c.key !== 'G';
+  if (instant) actor.blend = null;
   // A guard can cancel the recovery without retracting a shot in flight.
   // Dual wielders can lead with either hand, even on consecutive casts.
   if (volley) actor.shot = { at: c.hit, volley, first: hits?.indexOf(contact) > 0 ? 1 : 0 };
@@ -514,13 +518,15 @@ function beginCast(actor, c) {
     start: c.start, contact,
     capture(frame, now) {
       frame.look = { faceX: actor.fx, elevation: actor.elevation };
+      // Recover sub-millisecond precision lost to epoch-based timestamps.
+      if (instant && frame.u < contact) frame.u = contact;
       if (volley) return captureArenaHands(volley, frame, now);
     },
   });
 }
 
 function pose(actor, f, aim, now) {
-  const c = f.cast?.end > now ? f.cast : null;
+  const c = f.cast?.end > now && now >= f.cast.start ? f.cast : null;
   const { ax, ay } = c?.attack ? c : aim;
   const dx = SX * ax, dy = SY * ay;
   const move = Math.hypot(f.vx, f.vy);
@@ -532,10 +538,10 @@ function pose(actor, f, aim, now) {
   actor.heading = Math.atan2(dy, dx);
   if (c) {
     if (actor.playback?.start !== c.start) beginCast(actor, c);
-    // Map the first strike of each unique clip to the server release, with
-    // separate rates for wind-up and recovery. Neither depends on frame rate.
+    // Instant skills start at the clip's contact pose, then play the full
+    // follow-through during recovery. Only a real wind-up has earlier frames.
     const { duration, contact } = actor.playback;
-    const u = now < c.hit ? contact * (now - c.start) / (c.hit - c.start)
+    const u = casting(c, now) ? contact * (now - c.start) / (c.hit - c.start)
       : contact + (1 - contact) * (now - c.hit) / (c.end - c.hit);
     actor.attackAt = now - u * duration;
     actor.swingWant = null;

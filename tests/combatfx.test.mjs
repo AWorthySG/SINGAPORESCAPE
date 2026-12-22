@@ -44,7 +44,7 @@ test('every weapon type maps to an impact: blades slash, blunt thumps, bows punc
   for (const t of ALL_WEAPON_TYPES) assert.ok(IMPACT_KINDS.includes(impactKind(t)), `${t} has an impact`);
   for (const t of ['dagger', 'sword', 'scimitar', 'katana', 'battleaxe', '2h_sword', 'claws', 'halberd']) assert.equal(impactKind(t), 'blade', t);
   for (const t of ['mace', 'warhammer']) assert.equal(impactKind(t), 'blunt', t);
-  for (const t of ['shortbow', 'longbow', 'crossbow', 'shuriken']) assert.equal(impactKind(t), 'pierce', t);
+  for (const t of ['shortbow', 'longbow', 'shuriken']) assert.equal(impactKind(t), 'pierce', t);
   for (const t of ['pistol', 'rifle']) assert.equal(impactKind(t), 'bullet', t);
   for (const t of ['staff', 'wand', 'orb']) assert.equal(impactKind(t), 'magic', t);
   assert.equal(impactKind('whip'), 'whip');

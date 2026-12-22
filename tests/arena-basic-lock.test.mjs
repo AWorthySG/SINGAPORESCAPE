@@ -164,13 +164,14 @@ test('projectiles lead a walking rival but do not predict a dodge', () => {
   assert.deepEqual(basicTarget(s, 0, s.start), { seat: 1, ax: 1, ay: 0 });
 });
 
-test('a locked Sniper skill leads a crossing rival for its own wind-up', () => {
+test('instant Sniper skills lead a crossing rival for flight alone while a basic still includes its wind-up', () => {
   const s = court('sniper');
   s.fighters[1].vy = 150;
   const basic = basicTarget(s, 0, s.start);
   const shot = lockedSkillAim(s, 0, 'X', basic.seat);
   const ultimate = lockedSkillAim(s, 0, 'B', basic.seat);
-  assert.ok(basic.ay > 0 && basic.ay < shot.ay && shot.ay < ultimate.ay);
+  assert.ok(shot.ay > 0 && shot.ay < basic.ay);
+  assert.deepEqual(shot, ultimate);
   assert.ok(Math.abs(Math.hypot(ultimate.ax, ultimate.ay) - 1) < 1e-9);
 });
 

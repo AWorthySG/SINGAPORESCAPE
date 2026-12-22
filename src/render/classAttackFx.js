@@ -100,7 +100,6 @@ const MARKS = {
   rail: ['M-23 -2 L21 -4 L25 0 L21 4 L-23 2 Z M-20 -9 L12 -6 M-20 8 L11 5', 'M-10 0 H23'],
   rounds: ['M-19 -12 L-4 -9 L2 -5 L-5 -2 L-20 -6 Z M-7 0 L10 0 L17 4 L10 7 L-7 6 Z M3 10 L17 12 L23 16 L16 18 L2 15 Z', 'M-16 -10 L-17 -5 M-3 1 V5 M8 11 L7 15'],
   shuriken: ['M0 -19 L5 -5 L20 -4 L8 4 L9 18 L-2 9 L-17 14 L-11 1 L-15 -13 L-2 -8 Z M0 -3 L3 0 L0 3 L-3 0 Z', 'M4 -10 L5 -6 M8 5 L14 3 M-5 8 L-10 10'],
-  chakram: ['M-16 0 A16 16 0 1 1 16 0 A16 16 0 1 1 -16 0 M-8 0 A8 8 0 1 1 8 0 A8 8 0 1 1 -8 0', 'M-20 6 Q-13 17 2 18 M6 -18 Q19 -15 22 -4'],
   coins: ['M-22 1 A8 8 0 1 1 -6 1 A8 8 0 1 1 -22 1 M-6 -7 A10 10 0 1 1 14 -7 A10 10 0 1 1 -6 -7 M6 10 A8 8 0 1 1 22 10 A8 8 0 1 1 6 10', 'M-14 -2 V4 M4 -11 V-3 M14 7 V13'],
   cannon: ['M-21 7 L-18 -2 L12 -9 L17 -6 L15 1 L-12 10 Z M-15 11 A3 3 0 1 1 -9 11 M8 3 L12 9 H-4', 'M18 -8 L23 -12 M19 -2 H26 M18 4 L23 8'],
   spatula: ['M-18 15 L-14 18 L4 1 L9 2 L21 -9 L12 -18 L1 -7 L0 -2 Z', 'M8 -7 L14 -13 M11 -4 L17 -10'],
@@ -182,7 +181,7 @@ group('sweep', Object.keys(SWEEP));
 group('drive', Object.keys(DRIVE));
 group('slam', ['hammer', 'mace', 'kettlebell', 'barbell', 'sack', 'stamp', 'grade', 'parcel', 'clamp', 'fissure']);
 group('fall', ['meteor', 'arrowRain', 'judgement', 'chaos', 'drop', 'deluge']);
-group('spin', ['gear', 'wheel', 'chakram', 'shuriken', 'aperture', 'drain', 'orb', 'rune']);
+group('spin', ['gear', 'wheel', 'shuriken', 'aperture', 'drain', 'orb', 'rune']);
 group('toss', ['coins', 'fruit', 'eggs', 'bandage', 'paper', 'ticket', 'envelope', 'durian', 'pearls', 'ice', 'petal', 'fish', 'bobber', 'hook', 'wok']);
 group('rise', ['smoke', 'afterimage', 'flame', 'pillar', 'flower', 'sun', 'wings', 'notes', 'pitch', 'pour', 'wave', 'ribbon', 'route', 'chart', 'train', 'bus']);
 group('focus', ['sight', 'eagleEye', 'focus', 'hex', 'camera', 'flash', 'net', 'links', 'pulse', 'ring', 'ripple']);
@@ -254,7 +253,7 @@ function impactPose(ctx, motion, id, angle, side, p, lift, detail) {
     ctx.scale(side * (1 + .09 * contact), 1 - .11 * contact);
     if (heavy) ctx.rotate(-.44 + down * .91 - settle * .28);
   } else if (motion === 'spin') {
-    const inward = id === 'drain', fast = id === 'chakram' || id === 'shuriken';
+    const inward = id === 'drain', fast = id === 'shuriken';
     if (inward || fast) {
       ctx.rotate(angle);
       ctx.translate((inward ? -1 : 1) * p * 10, 0);

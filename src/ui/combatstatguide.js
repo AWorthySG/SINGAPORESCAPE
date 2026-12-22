@@ -131,7 +131,7 @@ export function combatStatGuideHTML(game) {
         ['Maximum Haste', '100%'],
       ])}
     ${guideRow('sp', 'Skill points (SP)', skillPointLabel(game),
-      `Recover ${SP_REGEN} SP per second. Use skills when you can cover the cost. Stand still and keep your target in range until a cast finishes. These times include your current Haste.`,
+      `Recover ${SP_REGEN} SP per second. All ultimates are instant. Only magic skills with a cast bar require you to stand still and keep your target in range. These times include your current Haste.`,
       abilities.map(ab => {
         const timing = game.abilityTiming(ab);
         return [ab.name, [game.abilityCostText(ab), timingSummary(timing), ...timingDetails(timing)].join(' · ')];

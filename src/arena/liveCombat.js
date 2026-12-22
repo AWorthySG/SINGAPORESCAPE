@@ -46,7 +46,14 @@ export const PICKUPS = {
   shield: { name: 'Umbrella', armour: 10, lasts: 12000, respawn: 35000 },
   sp: { name: 'Teh tarik', sp: 50, respawn: 20000 },
 };
-const WINDUP = { X: 350, C: 200, T: 400, B: 650 };
+// Keep the room independent of the world item and class registries. The
+// all-class timing test compares this set with each class's combat style.
+const MAGIC_CLASSES = new Set([
+  'wizard', 'sorcerer', 'priest', 'zealot', 'tailor', 'tuition_teacher', 'staff_nurse',
+  'florist', 'financial_advisor', 'middle_manager', 'kopitiam_barista', 'wedding_emcee',
+  'bubble_tea_barista', 'karaoke_host',
+]);
+const MAGIC_CAST = { X: 350, C: 200, T: 400 };
 const RECOVERY = { Z: 500, X: 550, C: 450, T: 550, B: 650 };
 
 // Arena tuning only. Each pair is the basic attack interval in ms and
@@ -98,8 +105,8 @@ export function liveStats(cls) {
   return { interval, haste, aspd: SECOND / interval };
 }
 
-// Only the variable part scales with haste. Wind-up always leaves a
-// readable tell and the fixed recovery after release is never shortened.
+// Haste affects cooldowns and regular spell casts. Every active ultimate
+// releases on the input tick. Recovery always starts at release.
 export function liveTiming(cls, key) {
   if (!moveKeysFor(cls).includes(key)) return { cooldown: 0, cost: 0, windup: 0, recovery: 0 };
   if (key === 'G') return { cooldown: LIVE_CD.G, cost: 0, windup: 0, recovery: 850 };
@@ -109,7 +116,7 @@ export function liveTiming(cls, key) {
     return { cooldown: interval, cost: 0, windup, recovery: RECOVERY.Z };
   }
   const adjust = (ms, fixed) => STEP * Math.round((fixed + (ms - fixed) / (1 + haste / 100)) / STEP);
-  const windup = adjust(WINDUP[key] + (cls === 'sniper' && key !== 'C' ? 100 : 0), 100);
+  const windup = MAGIC_CAST[key] && MAGIC_CLASSES.has(cls) ? adjust(MAGIC_CAST[key], 100) : 0;
   return { cooldown: adjust(LIVE_CD[key], 1000), cost: LIVE_SP[key], windup, recovery: RECOVERY[key] };
 }
 
@@ -159,7 +166,7 @@ export function reachFor(cls, key = 'Z') {
 
 export function liveSkillText(cls, key) {
   if (!VALID_CLASSES.has(cls)) return '';
-  if (key === 'G') return 'Stand still to block 23 for 0.85s and gain 1 charge. Move to dash and dodge for 0.35s instead. Both interrupt your cast.';
+  if (key === 'G') return 'Stand still to block 23 for 0.85s and gain 1 charge. Move to dash and dodge for 0.35s instead. Both cancel any unfinished wind-up or recovery.';
   if (cls === 'bus_captain' && key === 'Z') return 'Ram straight ahead for 14 and gain 2 Control on contact. Start at Orchard if you have no stops.';
   if (cls === 'delivery_rider' && key === 'B') return 'Always ride your e-scooter. Bag strikes deal 28% more damage to rivals below 35 life.';
   if (cls === 'karaoke_host') {
@@ -285,7 +292,8 @@ function move(s, f, stick, now) {
     return;
   }
   const cast = f.cast;
-  const winding = cast && now <= cast.hit && cast.attack;
+  const aiming = cast?.attack && now <= cast.hit;
+  const winding = aiming && cast.start < cast.hit;
   const ranged = !!PROJECTILE_REACH[f.cls];
   const speed = f.cls === 'delivery_rider' ? 270 : f.cls === 'bus_captain' ? 240 : ranged ? 190 : 225;
   const map = fieldOf(s);
@@ -307,7 +315,8 @@ function move(s, f, stick, now) {
   f.vx = (next.x - f.x) * SECOND / STEP;
   f.vy = (next.y - f.y) * SECOND / STEP;
   Object.assign(f, next);
-  if (winding) {
+  // Instant shots leave from the current position at full movement speed.
+  if (aiming) {
     cast.tx = f.x + cast.ax * cast.reach;
     cast.ty = f.y + cast.ay * cast.reach;
   }

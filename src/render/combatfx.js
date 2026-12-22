@@ -32,14 +32,14 @@ const GOLD = '#ffd24a';
 
 // ---------------- Which impact a weapon makes ----------------
 // Blades cut (slash arcs), blunt weapons and bare fists thump (a ring and
-// dust), bows, crossbows, thrown blades and the spear's thrust puncture
+// dust), bows, thrown blades and the spear's thrust puncture
 // (sparks along the line of the shot), guns fire a tracer, magic bursts in its
 // element and whips crack.
 const IMPACT_BY_WEAPON = {
   dagger: 'blade', sword: 'blade', scimitar: 'blade', longsword: 'blade', battleaxe: 'blade', '2h_sword': 'blade',
-  claws: 'blade', katana: 'blade', halberd: 'blade', parang: 'blade', kerambit: 'blade', fan: 'blade',
-  mace: 'blunt', warhammer: 'blunt', toya: 'blunt', knuckles: 'blunt', monk_gloves: 'blunt', kettlebell: 'blunt',
-  spear: 'pierce', barber_shears: 'pierce', shortbow: 'pierce', longbow: 'pierce', crossbow: 'pierce', shuriken: 'pierce', chakram: 'pierce',
+  claws: 'blade', katana: 'blade', halberd: 'blade', fan: 'blade',
+  mace: 'blunt', warhammer: 'blunt', knuckles: 'blunt', monk_gloves: 'blunt', kettlebell: 'blunt',
+  spear: 'pierce', barber_shears: 'pierce', shortbow: 'pierce', longbow: 'pierce', shuriken: 'pierce',
   pistol: 'bullet', rifle: 'bullet', service_carbine: 'bullet',
   staff: 'magic', wand: 'magic', orb: 'magic', censer: 'magic',
   whip: 'whip',

@@ -451,7 +451,7 @@ function backPics(classId, exact = false) {
 export function heroBackReady(classId, opts = {}) { return !!backPics(classId, exactWeapons(opts)); }
 
 // A neutral sleeve turns at the shoulder. The item follows the fist, so the
-// same arm can hold a short blade, an orb or a braced crossbow.
+// same arm can hold a short blade, an orb or a braced rifle.
 export function drawRearHand(ctx, opts, id, hand, sx, sy, side, step = 0, braceWeapon = false) {
   const motion = heldMotion(id, opts, hand);
   const off = hand === 'off';
@@ -638,7 +638,7 @@ const SWORDSMAN_ARMS = {
 
 export function drawSwordsmanBladeArm(ctx, id, sx, sy, turn, length, strike, rear = false, fistOnly = false) {
   const type = weaponTypeOf(id);
-  if ((type !== 'sword' && type !== 'parang') || !ctx.rect || !ctx.clip) return false;
+  if (type !== 'sword' || !ctx.rect || !ctx.clip) return false;
   const [guard, reach] = rear ? SWORDSMAN_ARMS.rear : SWORDSMAN_ARMS.front;
   const guardArt = image(guard.name), reachArt = image(reach.name);
   if (!loaded(guardArt) || !loaded(reachArt)) return false;

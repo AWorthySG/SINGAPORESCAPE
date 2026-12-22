@@ -9,10 +9,11 @@ import { PROFESSION_BY_ID } from '../src/data/professions.js';
 import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
 import { ABILITIES, ABILITY_BY_ID, abilitiesFor, SUNDER_TICKS } from '../src/data/abilities.js';
+import { abilityTiming } from '../src/game/skillTiming.js';
 import { CLASSES } from '../src/data/classes.js';
 import { ELEMENTS, spellsFor } from '../src/data/magic.js';
 import { skillXpForLevel } from '../src/data/xp.js';
-import { activeStrikeDamage, rollGuaranteed, rollHit, skillDamageBoost } from '../src/game/combat.js';
+import { activeStrikeDamage, rollGuaranteed, rollHit, scaleSkillRoll, skillDamageBoost } from '../src/game/combat.js';
 import { setupClass, dummyDps, pickTargets } from '../tools/balance/classlab.mjs';
 import { fakeStorage } from '../tools/balance/common.mjs';
 import { TICK_MS } from '../src/config.js';
@@ -35,7 +36,7 @@ const PREVIOUS_OVERRIDES = {
 };
 const previousCd = (a) => PREVIOUS_OVERRIDES[a.id] ?? PREVIOUS_BY_KEY[a.key];
 
-test('first skills have a 1.2s cooldown and other active skills retain the global reductions', () => {
+test('first skills have a 4s cooldown and other active skills retain the global reductions', () => {
   const expectedByAuthoredCd = {
     6: 4, 8: 5, 9: 5, 10: 6, 11: 7, 12: 8,
     15: 9, 16: 10, 19: 11, 22: 14, 24: 14, 30: 18, 60: 36,
@@ -48,7 +49,11 @@ test('first skills have a 1.2s cooldown and other active skills retain the globa
       continue;
     }
     if (a.key === 'Z') {
-      assert.equal(a.cd * TICK_MS, 1200, a.id);
+      assert.equal(a.cd * TICK_MS, 4000, a.id);
+      if (a.kind === 'attack') {
+        assert.equal(activeStrikeDamage(60, { ability: a }), 230, a.id);
+        assert.equal(scaleSkillRoll(30, a), 100, a.id);
+      } else assert.equal(a.id, 'aimed_shot');
       continue;
     }
     const original = previousCd(a);
@@ -56,6 +61,15 @@ test('first skills have a 1.2s cooldown and other active skills retain the globa
     assert.equal(a.cd, expectedByAuthoredCd[original], a.id);
     assert.ok(a.cd < previous, a.id);
     if (a.key === 'B') assert.equal(a.cost, 100, `${a.id} spends the whole bar`);
+  }
+});
+
+test('every active ultimate and every non-magic class skill is instant, even without haste', () => {
+  for (const ab of Object.values(ABILITY_BY_ID)) {
+    const cast = ab.mode === 'magic' && ab.kind === 'attack' && ab.key === 'X';
+    assert.equal(abilityTiming(ab).castMs, cast ? 450 : 0, ab.id);
+    assert.equal(abilityTiming(ab, 100).castMs, cast ? 300 : 0, ab.id);
+    if (ab.key === 'Z') assert.equal(abilityTiming(ab, 100).cdMs, 4000, ab.id);
   }
 });
 
@@ -117,13 +131,17 @@ test('every class’s direct skills beat a max basic roll even at minimum damage
 });
 
 test('the active hit bonus applies after the damage floor and applies once to a combined hit', () => {
-  const ability = ABILITY_BY_ID.riposte;
+  const ability = ABILITY_BY_ID.heroic_strike;
   const spec = { signature: true };
   const minimum = Math.ceil(100 / 2) + skillDamageBoost(100, 100, 1, true);
   assert.equal(minimum, 101);
   assert.equal(activeStrikeDamage(minimum, { ability }), 116);
   assert.equal(activeStrikeDamage(minimum, { spec }), 116);
   assert.equal(activeStrikeDamage(minimum, { ability, spec }), 116);
+  const first = ABILITY_BY_ID.riposte;
+  assert.equal(activeStrikeDamage(minimum, { ability: first, spec }), Math.round(116 * 4 / 1.2));
+  assert.equal(activeStrikeDamage(0, { ability: first }), 0);
+  assert.equal(scaleSkillRoll(30, ability), 30, 'other off-hand rolls are unchanged');
   assert.equal(activeStrikeDamage(100, {}), 100, 'an ordinary hit stays at base damage');
   assert.equal(activeStrikeDamage(100, { spec: { dmg: 1.5 } }), 100, 'an ordinary weapon special also stays at base damage');
   assert.equal(activeStrikeDamage(1, { ability }), 2, 'a positive hit gains at least one damage');
@@ -141,7 +159,7 @@ function mk(cls) {
   return { g, t };
 }
 
-test('instant basic casts, finishers and shared healing use the shorter cooldowns in combat', () => {
+test('first active skills recover at 4000ms between ticks while finishers and healing keep their timings', () => {
   const { g, t } = mk('fisher');
   g.attackNpc(t, { swingNow: false });
   g.player.attackCooldown = 99;
@@ -149,9 +167,10 @@ test('instant basic casts, finishers and shared healing use the shorter cooldown
   assert.ok(t.hp < t.maxHp, 'the basic hits immediately');
   assert.equal(g.armedAbility, null);
   assert.equal(g.abilityCd.flick_cast, cdTicks(g, 'flick_cast'));
-  tick(g);
-  assert.equal(g.abilityCd.flick_cast, 1);
-  tick(g);
+  assert.equal(g.abilityDuration.flick_cast, 4000);
+  g._advanceSkillClocks(3999);
+  assert.ok(g.abilityCd.flick_cast > 0);
+  g._advanceSkillClocks(1);
   assert.ok(!g.abilityCd.flick_cast);
 
   const hp = t.hp;
@@ -345,8 +364,7 @@ test('minimum skill rolls win through the live attack paths, including an Archer
       try {
         if (useSkill) {
           g.activateAbility(id);
-          // Ultimates take a short cast before release (#1205).
-          if (g.casting) g._advanceSkillClocks(g.casting.remaining);
+          assert.equal(g.casting, null, 'first skills and ultimates release without a cast');
         } else g.doPlayerAttack(foe);
       } finally {
         random.mock.restore();

@@ -6,10 +6,9 @@ const INK = '#22304a';
 export function drawArrowContact(ctx, shot, x, y, look, calm) {
   const fade = shot.life / shot.contact;
   const travel = calm ? 0 : 1 - fade;
-  const bolt = shot.crossbow;
-  // At the end of a lob the nose points down its arc. A bolt stays on its line.
+  // At the end of a lob the nose points down its arc.
   const headingY = shot.ey - shot.y + Math.PI * shotLift(shot, .5);
-  const back = bolt ? -4.5 : -6;
+  const back = -6;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(headingY, shot.ex - shot.x));
@@ -19,17 +18,17 @@ export function drawArrowContact(ctx, shot, x, y, look, calm) {
 
   // Leave a sliver of shaft behind the contact. It shortens as the tip fades.
   ctx.beginPath();
-  ctx.moveTo(back - (bolt ? 3 : 5) * (1 - travel * .6), 0);
+  ctx.moveTo(back - 5 * (1 - travel * .6), 0);
   ctx.lineTo(back + 1, 0);
   ctx.strokeStyle = INK;
-  ctx.lineWidth = bolt ? 2.5 : 2;
+  ctx.lineWidth = 2;
   ctx.stroke();
   ctx.strokeStyle = look.shaft;
-  ctx.lineWidth = bolt ? 1.3 : 1;
+  ctx.lineWidth = 1;
   ctx.stroke();
 
   // The tip is edge-on at the point of contact, with a single lit bevel.
-  const edge = bolt ? 1.2 : 1.7;
+  const edge = 1.7;
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(back, -edge);
@@ -51,9 +50,9 @@ export function drawArrowContact(ctx, shot, x, y, look, calm) {
   ctx.stroke();
 
   if (!calm) {
-    // Flecks kick back along the path, a tighter scatter for the shorter bolt.
-    const spread = 2.5 + travel * (bolt ? 4 : 6);
-    const drift = 5 + travel * (bolt ? 4 : 6);
+    // Flecks kick back along the path.
+    const spread = 2.5 + travel * 6;
+    const drift = 5 + travel * 6;
     ctx.beginPath();
     ctx.moveTo(-drift - 3, -spread - 1);
     ctx.quadraticCurveTo(-drift - 1, -spread - 1.6, -drift + 1, -spread + 1.1);

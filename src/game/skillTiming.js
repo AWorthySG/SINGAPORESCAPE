@@ -26,11 +26,9 @@ export function abilityTiming(ab, haste = 0) {
   // Second Wind and gear powers retain their full recovery. Z can't
   // become a substitute for a weapon's own normal attack clock.
   const fixedCdMs = sp ? Math.round(baseCdMs * 0.4) : baseCdMs;
-  let baseCastMs = 0;
-  if (ab.kind === 'attack') {
-    if (ab.key === 'B') baseCastMs = ab.mode === 'magic' ? 900 : ab.mode === 'ranged' ? 750 : 600;
-    else if (ab.key === 'X' && ab.mode === 'magic') baseCastMs = 450;
-  }
+  // All ultimates release immediately. Only direct magic finishers have
+  // a cast bar. Swing recovery and projectile flight run independently.
+  const baseCastMs = ab.mode === 'magic' && ab.key === 'X' && ab.kind === 'attack' ? 450 : 0;
   const fixedCastMs = Math.round(baseCastMs / 3);
   const speed = 1 + Math.min(100, Math.max(0, haste)) / 100;
   const cdMs = fixedCdMs + Math.round((baseCdMs - fixedCdMs) / speed);

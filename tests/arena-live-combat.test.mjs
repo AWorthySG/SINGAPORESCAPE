@@ -99,9 +99,9 @@ test('a melee swing in empty space spends its cooldown without chasing or turnin
   }
 });
 
-test('guard and dash cancel the wind-up without refunding SP or cooldown', () => {
+test('guard and dash cancel a regular spell wind-up without refunding SP or cooldown', () => {
   for (const dash of [false, true]) {
-    const s = match(), [me, rival] = s.fighters;
+    const s = match('wizard'), [me, rival] = s.fighters;
     const cast = liveTiming(me.cls, 'X');
     at(s, 0, tap('X'));
     assert.equal(me.sp, MAX_SP - cast.cost);
@@ -121,6 +121,42 @@ test('guard and dash cancel the wind-up without refunding SP or cooldown', () =>
     assert.ok(Math.abs(me.sp - (MAX_SP - cast.cost + SP_REGEN)) < 1e-8);
     assert.equal(rival.hp, 100);
     assert.ok(!s.events.some(e => e.type === 'launch'));
+  }
+});
+
+test('instant shots launch on press and stay in flight through a guard, with one hit on arrival', () => {
+  for (const [cls, key, damage] of [['sniper', 'X', 15], ['wizard', 'B', 24]]) {
+    const s = match(cls), [me, rival] = s.fighters;
+    const start = key === 'B' ? 7000 : 0;
+    at(s, start - 50);
+    at(s, start, { ...tap(key), y: 1 });
+    assert.equal(me.cast.start, me.cast.hit);
+    assert.equal(me.cast.end, s.now + liveTiming(cls, key).recovery);
+    assert.equal(me.vy, 190, 'no wind-up slowdown on an instant release');
+    assert.equal(s.projectiles[0].start, s.now);
+    assert.equal(s.projectiles[0].oy, me.y);
+    assert.equal(s.projectiles[0].ty, me.y);
+    assert.equal(rival.hp, 100);
+    at(s, start + 50, tap('G'));
+    at(s, start + 1000);
+    assert.equal(rival.hp, 100 - damage);
+    assert.equal(s.events.filter(e => e.type === 'launch').length, 1);
+    assert.equal(s.events.filter(e => e.type === 'hit').length, 1);
+  }
+});
+
+test('instant melee and defence resolve together before recovery, in either seat order', () => {
+  for (const seat of [0, 1]) {
+    const s = match('swordsman', 'swordsman');
+    const attacker = s.fighters[seat], defender = s.fighters[1 - seat];
+    s.fighters[1].x = 400;
+    at(s, 0, tap(seat ? 'T' : 'X'), tap(seat ? 'X' : 'T', -1));
+    assert.equal(defender.hp, 97, '14 block stops part of the 17 damage strike immediately');
+    assert.equal(attacker.charge, 2);
+    assert.equal(canLiveCast(attacker, 'C', s.now), false);
+    advanceLiveMatch(s, [], attacker.cast.end);
+    assert.equal(defender.hp, 97);
+    assert.equal(canLiveCast(attacker, 'C', s.now), true);
   }
 });
 
@@ -208,7 +244,6 @@ test('attack speed governs Z independently of haste on other casts', () => {
   const slow = timings[0], fast = timings.at(-1);
   assert.ok(fast.haste > slow.haste);
   assert.ok(fast.x.cooldown < slow.x.cooldown);
-  assert.ok(fast.x.windup < slow.x.windup);
   assert.equal(fast.x.recovery, slow.x.recovery);
   assert.deepEqual(liveTiming(fast.cls, 'G'), liveTiming(slow.cls, 'G'));
   assert.ok(liveStats('pistoler').aspd > liveStats('sniper').aspd);
@@ -222,7 +257,7 @@ test('all 56 classes use the advertised SP and cooldowns for their playable butt
   assert.equal(CLASSES.length, 56);
   assert.deepEqual(new Set(CLASSES.map(c => c.id)), VALID_CLASSES);
   const costs = { Z: 0, X: 24, C: 18, T: 30, B: 45, G: 0 };
-  for (const { id } of CLASSES) {
+  for (const { id, style } of CLASSES) {
     const keys = moveKeysFor(id);
     for (const key of keys) {
       const s = match(id);
@@ -248,6 +283,10 @@ test('all 56 classes use the advertised SP and cooldowns for their playable butt
         }
         assert.equal(me.cast.hit - s.now, timing.windup, id + '/' + key);
         assert.equal(me.cast.end - me.cast.hit, timing.recovery, id + '/' + key);
+        const delayed = key === 'Z' || (style === 'magic' && key !== 'B');
+        assert.equal(timing.windup > 0, delayed, id + '/' + key);
+        assert.equal(me.last, delayed ? null : key, id + '/' + key);
+        assert.equal(s.events.some(e => e.type === 'launch'), !delayed && preview.projectile, id + '/' + key);
       }
       advanceLiveMatch(s, [], me.cast.end);
       assert.equal(me.last, key, id);

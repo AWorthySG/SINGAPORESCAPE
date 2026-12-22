@@ -72,7 +72,7 @@ const wrapWrist = (angle) => angle < -Math.PI ? angle + TAU : angle > Math.PI ? 
 
 export const HERO_CHANNELS = ['bx', 'by', 'lean', 'squash', 'crouch', 'liftF', 'liftB', 'hand', 'off', 'prop',
   'sword', 'back', 'strike', 'reach', 'strike2', 'reach2', 'draw', 'release', 'charge', 'cast', 'kick2', 'trail', 'trail2', 'impact', 'bend',
-  'arc', 'arc2', 'whip', 'whip2', 'smear', 'smear2', 'spin', 'flash', 'blade', 'cock', 'bowLift',
+  'arc', 'arc2', 'whip', 'whip2', 'smear', 'smear2', 'spin', 'flash', 'blade', 'bowLift',
   'raiseMain', 'raiseOff', 'wristMain', 'wristOff', 'extendMain', 'extendOff', 'step', 'plant'];
 
 /** Value of one channel's keys at time u (0..1). */
@@ -676,27 +676,26 @@ function bowClip({ full, loose, quick = false }) {
     liftF: T([[0, 0], [lift * 0.55, quick ? 1.8 : 0.6], [lift, 0, 'in'], [1, 0]]),
   } };
 }
-/** A thrown star or ring: wind back and hold, whip the arm through, let go, follow through. */
-function throwClip({ w = 0.38, h = 0.46, wide = false }) {
-  w = Math.min(w, h * .61);
+/** A thrown star: wind back and hold, whip the arm through, let go, follow through. */
+function throwClip() {
+  const h = 0.46, w = h * .61;
   const f = h + 0.05, r = Math.min(0.95, f + 0.3);
   return { shot: true, hits: [h], trail: { kind: 'line', x0: 18, x1: 46, y: -14 }, tracks: {
     arc: T([[0, 0], ...arcKeys(w * 0.55, w, h, f, r), [1, 0]]),
     whip: T([[0, 0], [f, 0, 'lin'], [f + 0.1, 0.2, 'out'], [r - 0.02, 0, 'io'], [1, 0]]),
     smear: T([[0, 0], [w, 0, 'lin'], [h, 1, 'in'], [h + 0.15, 0], [1, 0]]),
-    sword: T([[0, 0], [w * 0.55, wide ? -1.0 : -0.85, 'out'], [w, wide ? -1.2 : -1.0, 'io'], [h, 1.2, 'in'], [f, 1.25], [1, 0, 'io']]),
-    back: T([[0, 0], [w, 0.5, 'io'], [h, wide ? -0.7 : -0.4, 'in'], [1, 0, 'io']]),
+    sword: T([[0, 0], [w * 0.55, -0.85, 'out'], [w, -1.0, 'io'], [h, 1.2, 'in'], [f, 1.25], [1, 0, 'io']]),
+    back: T([[0, 0], [w, 0.5, 'io'], [h, -0.4, 'in'], [1, 0, 'io']]),
     strike: T([[0, 0], [w, 0], [h, 1, 'io'], [h + .09, 1], [r, 0], [1, 0]]),
     reach: T([[0, 0], [w, -1], [h, 5, 'in'], [f, 5], [h + 0.35, 0], [1, 0]]),
     draw: T([[0, 0], [w, 1, 'io'], [h, 0, 'in'], [1, 0]]),
     release: T([[0, 0], [h - 0.04, 0, 'lin'], [h, 1, 'snap'], [h + 0.4, 0], [1, 0]]),
-    // Start the weight transfer before the hand moves. Carry the heavier
-    // ring further past release, trailing heel following the shoulders.
-    lean: T([[0, 0], [w, wide ? -0.16 : -0.09], [h, 0.1, 'in'], [f, wide ? 0.21 : 0.14, 'out'], [r, 0.02], [1, 0]]),
-    bx: T([[0, 0], [w - 0.11, wide ? -2.5 : -1.5], [h, wide ? 3 : 2, 'in'], [f, wide ? 4.4 : 2.8, 'out'], [1, 0]]),
-    crouch: T([[0, 0], [w - 0.06, wide ? 2.5 : 1.6], [h, 0.4], [h + 0.12, 1], [1, 0]]),
-    liftF: T([[0, 0], [w * 0.55, wide ? 2.2 : 1.2], [w, 0, 'in'], [1, 0]]),
-    liftB: T([[0, 0], [w, 0], [f, wide ? 2.4 : 1.6], [r, 0], [1, 0]]),
+    // Start the weight transfer before the hand moves, trailing heel following the shoulders.
+    lean: T([[0, 0], [w, -0.09], [h, 0.1, 'in'], [f, 0.14, 'out'], [r, 0.02], [1, 0]]),
+    bx: T([[0, 0], [w - 0.11, -1.5], [h, 2, 'in'], [f, 2.8, 'out'], [1, 0]]),
+    crouch: T([[0, 0], [w - 0.06, 1.6], [h, 0.4], [h + 0.12, 1], [1, 0]]),
+    liftF: T([[0, 0], [w * 0.55, 1.2], [w, 0, 'in'], [1, 0]]),
+    liftB: T([[0, 0], [w, 0], [f, 1.6], [r, 0], [1, 0]]),
     trail: T([[0, 0], [h - 0.06, 0, 'lin'], [h + 0.12, 1, 'out'], [1, 1]]),
   } };
 }
@@ -794,13 +793,11 @@ function danceStep(clip, turn) {
   return clip;
 }
 Object.assign(CLIPS, {
-  // Let the front boot take the weight of the sword and parang cuts at contact.
+  // Let the front boot take the weight of the sword cuts at contact.
   slash: plantedStrike(swingClip({ w: 0.37, h: 0.47, wind: 0.65, swing: 1.75, arc: SLASH_ARC }),
     { step: 5, lean: .18, follow: .045 }),
   slash_quick: plantedStrike(swingClip({ w: 0.34, h: 0.43, wind: 0.45, swing: 1.5, hold: 0.05, arc: SLASH_ARC }),
     { step: 4, lean: .15, follow: .055, load: 1.2, weight: .7 }),
-  chop: plantedStrike(swingClip({ w: 0.39, h: 0.49, wind: 0.8, swing: 1.6, reach: 2, arc: { kind: 'arc', cx: 12, cy: -16, r: 24, a0: -2.5, a1: 0.8 } }),
-    { step: 4.5, lean: .2, sink: 2.1, weight: 1.25 }),
   // The katana's draw-cut: a low, still coil, then one long horizontal cut and a lunge.
   iai: plantedStrike(swingClip({ w: 0.43, h: 0.52, wind: 0.95, swing: 1.5, hold: 0.08, over: 0.2, arc: { kind: 'arc', cx: 10, cy: -14, r: 30, a0: -1.6, a1: 1.3 } }),
     { step: 9, lean: .13, follow: .01, load: 2.7, sink: 2.2, pause: .065 }),
@@ -811,8 +808,6 @@ Object.assign(CLIPS, {
   dagger_slash: plantedStrike(swingClip({ w: 0.31, h: 0.39, wind: 0.88, swing: 1.62, reach: 3, hold: 0.032, over: 0.17,
     arc: { kind: 'arc', cx: 19, cy: -12, r: 19, a0: -1.9, a1: 1.25 } }),
     { step: 3, lean: .13, follow: .055, load: 1.1, weight: .6 }),
-  hook: plantedStrike(swingClip({ w: 0.35, h: 0.43, wind: 0.5, swing: 1.35, reach: 3, arc: { kind: 'arc', cx: 24, cy: -10, r: 15, a0: -2.0, a1: 0.8 } }),
-    { step: 4, lean: .16, load: 2.2, sink: 1.7, follow: -.07, weight: .8 }),
   // The Paladin keeps the shield side upright as the mace comes down.
   smash_light: plantedStrike(smashClip({ w: 0.4, h: 0.49, wind: 0.75, swing: 1.5, hold: 0.06 }),
     { step: 3.8, lean: .15, sink: 2, weight: 1.25 }),
@@ -852,16 +847,13 @@ Object.assign(CLIPS, {
     { step: 4.5, lean: .21, follow: .055, load: 2.1, sink: 2.8, weight: 1.55, pause: .045 }),
   reach_thrust: plantedStrike({ ...swingClip({ w: 0.38, h: 0.47, wind: 0.45, swing: 0.8, reach: 9, over: 0.05, arc: { kind: 'line', x0: 18, x1: 56, y: -10 } }), tween: 0.4 },
     { step: 6, lean: .12, follow: -.02, sink: 1.6 }),
-  staff_spin: plantedStrike(swingClip({ w: 0.38, h: 0.47, wind: 0.85, swing: 2.4, reach: 4, arc: { kind: 'arc', cx: 8, cy: -14, r: 24, a0: -3.0, a1: 1.5 } }),
-    { step: 3.5, lean: .12, follow: .075, load: 1.8, weight: .8 }),
   stanchion_sweep: swingClip({ w: 0.38, h: 0.47, wind: 0.62, swing: 1.82, reach: 3.6, lunge: 4, hop: 0, hold: 0.08,
     arc: { kind: 'arc', cx: 12, cy: -10, r: 26, a0: 1.6, a1: -.45 } }),
   // The whip: a spin on the wind-up, then a lash that cracks far out in front.
   lash: danceStep(swingClip({ w: 0.42, h: 0.51, wind: 0.75, swing: 1.8, reach: 8, hold: 0.07, over: 0.28, spin: 1, arc: { kind: 'arc', cx: 14, cy: -12, r: 40, a0: -1.7, a1: 0.9 } }), true),
   // The fan: a light flick of the wrist, quick and wide.
   fan_sweep: danceStep(swingClip({ w: 0.35, h: 0.43, wind: 0.5, swing: 1.6, reach: 4, hold: 0.04, over: 0.24, arc: { kind: 'arc', cx: 8, cy: -14, r: 26, a0: -2.6, a1: 1.2 } }), false),
-  throw: throwClip({}),
-  throw_wide: throwClip({ w: 0.4, h: 0.48, wide: true }),
+  throw: throwClip(),
   bow_quick: bowClip({ full: 0.36, loose: 0.44, quick: true }),
   bow: bowClip({ full: 0.4, loose: 0.55 }),
   // Wizard: plant the lead foot before the staff comes down.
@@ -1122,21 +1114,6 @@ Object.assign(CLIPS, {
   scim_dual_b: dualClip([blow(0.12, 0.34, 0.43, 0.68, { wind: 0.7, swing: 1.75, reach: 4 })], [blow(0.42, 0.62, 0.71, 0.95, { wind: 0.6, swing: 1.75, reach: 6 })],
     { ...lunges([0.43, 0.71], { push: 6, lean: 0.2, hop: 3 }), crouch: T([[0, 0], [0.34, 1.5, 'io'], [0.43, 0, 'in'], [0.62, 1.8, 'io'], [0.71, -0.5, 'in'], [1, 0, 'io']]), impact: impacts(0.43, 0.71) },
     { trail: { kind: 'arc', cx: 12, cy: -12, r: 26, a0: -1.8, a1: 1.2 }, trail2: { kind: 'arc', cx: 8, cy: -10, r: 24, a0: 1.5, a1: -1.2 } }),
-  // Parangs lead with a heavy chop, then the rear blade cuts across it.
-  parang_dual: dualClip([blow(0.1, 0.37, 0.45, 0.73, { wind: 0.9, swing: 1.7, reach: 3 })], [blow(0.39, 0.63, 0.71, 0.98, { wind: 0.65, swing: 1.55, reach: 4 })],
-    { ...lunges([0.45, 0.71], { push: 4, lean: 0.17 }), impact: impacts(0.45, 0.71) },
-    { trail: { kind: 'seg', x0: 14, y0: -31, x1: 34, y1: 0 }, trail2: SLASH_ARC }),
-  parang_dual_b: dualClip([blow(0.12, 0.36, 0.44, 0.7, { wind: 0.75, swing: 1.65, reach: 3 })], [blow(0.34, 0.61, 0.7, 0.99, { wind: 0.9, swing: 1.75, reach: 4 })],
-    { ...lunges([0.44, 0.7], { push: 5, lean: 0.2 }), impact: impacts(0.44, 0.7) },
-    { trail: SLASH_ARC, trail2: { kind: 'seg', x0: 10, y0: -28, x1: 31, y1: 1 } }),
-  // Kerambits, A: hooked rips, raised high and torn down, one hand then the other.
-  rip_dual: dualClip([blow(0.1, 0.33, 0.41, 0.66, { wind: 0.8, swing: 1.55, reach: 3 })], [blow(0.42, 0.61, 0.69, 0.94, { wind: 0.6, swing: 1.7, reach: 4 })],
-    { ...lunges([0.41, 0.69], { push: 4, lean: 0.18 }), crouch: T([[0, 0], [0.1, 2], [0.69, 2], [1, 0]]), impact: impacts(0.41, 0.69) },
-    { trail: { kind: 'arc', cx: 26, cy: -10, r: 14, a0: -2.0, a1: 0.9 }, trail2: { kind: 'arc', cx: 22, cy: -8, r: 13, a0: -2.2, a1: 1.1 } }),
-  // Kerambits, B: a low crouch and a quick hook, then a hop into the off hand's rip.
-  rip_dual_b: dualClip([blow(0.08, 0.32, 0.4, 0.62, { wind: 0.5, swing: 1.5, reach: 3 })], [blow(0.4, 0.62, 0.71, 0.95, { wind: 0.9, swing: 1.7, reach: 5, hold: 0.07 })],
-    { ...lunges([0.4, 0.71], { push: 5, lean: 0.18, hop: 2 }), crouch: T([[0, 0], [0.08, 2], [0.6, 2.5], [0.71, -0.5, 'in'], [1, 0, 'io']]), impact: impacts(0.4, 0.71) },
-    { trail: { kind: 'arc', cx: 26, cy: -12, r: 16, a0: -2.0, a1: 1.0 }, trail2: { kind: 'arc', cx: 22, cy: -8, r: 13, a0: -2.2, a1: 1.1 } }),
   // Shurikens, A: one step carries both throws. The near arm is already
   // drawing in as the far shoulder comes around for the second release.
   throw_dual: { ...dualClip([blow(0.08, 0.3, 0.38, 0.59, { wind: 0.9, swing: 1.25, reach: 5, hold: 0.035 })], [blow(0.4, 0.6, 0.68, 0.93, { wind: 0.8, swing: 1.3, reach: 4 })],
@@ -1223,14 +1200,6 @@ Object.assign(CLIPS, {
     release: gunKick(0.49, 0.78),
     crouch: T([[0, 0], [0.32, 1.6], [0.70, 1.2], [1, 0]]),
   } },
-  // The crossbow dips for the loading hand, then levels into its held aim.
-  crossbow: { shot: true, tween: 0.2, hits: [0.6], tracks: {
-    ...gunTracks(0.18, 0.36, 0.6, { kick: 0.12, push: 1.6, lean: 0.05, hold: 0.2 }),
-    cock: T([[0, 0], [0.11, 0.46], [0.22, 1], [0.38, 0], [1, 0]]),
-    draw: T([[0, 0], [0.12, 0.23], [0.22, 0.36], [0.38, 1], [0.6, 1], [0.7, 0.82], [1, 0]]),
-    release: gunKick(0.6, 0.88),
-    crouch: T([[0, 0], [0.22, 1.6], [0.38, 0.8], [0.6, 0.8], [0.68, 1.25], [0.92, 0], [1, 0]]),
-  } },
   // Monk knuckles and gloves, A: a quick knuckle jab, then the gloved palm driven
   // home from the other hand, the hips turning into it (the palm is the heavier blow).
   fist_dual: dualClip([blow(0.1, 0.3, 0.38, 0.62, { wind: 0.35, swing: 0.8, reach: 6, over: 0.06 })], [blow(0.38, 0.6, 0.68, 0.94, { wind: 0.45, swing: 1.2, reach: 7, hold: 0.07 })],
@@ -1258,11 +1227,11 @@ export const SERVE_RELEASE_MS = CLIPS.serve.dur * CLIPS.serve.releaseProp;
 // Weapon type -> clip. Every weapon type in items.js (main and secondary) is
 // covered; a missing or unknown type throws a punch.
 export const WEAPON_CLIP = {
-  dagger: 'stab', sword: 'slash', scimitar: 'slash_quick', parang: 'chop', katana: 'iai', kerambit: 'hook',
+  dagger: 'stab', sword: 'slash', scimitar: 'slash_quick', katana: 'iai',
   mace: 'smash_light', warhammer: 'smash', battleaxe: 'smash_axe', '2h_sword': 'sweep',
-  spear: 'thrust', halberd: 'reach_chop', longsword: 'reach_thrust', toya: 'staff_spin',
-  claws: 'flurry', whip: 'lash', fan: 'fan_sweep', cane: 'coin_toss', shuriken: 'throw', chakram: 'throw_wide',
-  shortbow: 'bow_quick', longbow: 'bow', crossbow: 'crossbow', pistol: 'pistol_one', rifle: 'rifle',
+  spear: 'thrust', halberd: 'reach_chop', longsword: 'reach_thrust',
+  claws: 'flurry', whip: 'lash', fan: 'fan_sweep', cane: 'coin_toss', shuriken: 'throw',
+  shortbow: 'bow_quick', longbow: 'bow', pistol: 'pistol_one', rifle: 'rifle',
   staff: 'cast', wand: 'flick', orb: 'orb',
   knuckles: 'punch', monk_gloves: 'punch',   // a Monk's fists: one hand at a time unless paired (DUAL_CLIPS)
   wok: 'wok_toss', casting_rod: 'rod_cast', thread_spool: 'spool_cast',
@@ -1279,8 +1248,7 @@ export const WEAPON_CLIP = {
 // Dual-wield kinds (equipment.js dualType) -> their two clips, played in turn.
 export const DUAL_CLIPS = {
   dagger: ['stab_dual', 'cross_dual'], scimitar: ['scim_dual', 'scim_dual_b'],
-  parang: ['parang_dual', 'parang_dual_b'],
-  kerambit: ['rip_dual', 'rip_dual_b'], pistol: ['pistols', 'pistols_b'],
+  pistol: ['pistols', 'pistols_b'],
   shuriken: ['throw_dual', 'throw_dual_b'], knuckles: ['fist_dual', 'fist_dual_b'],
 };
 /** The clip for an attack with this weapon type; `variant` counts attacks, so
@@ -1437,7 +1405,7 @@ export function sampleHeroClip(id, u, info = {}) {
     ch.squash *= .14;
     if (info.calm) ch.step = 0;
   }
-  if (info.jobClass === 'swordsman' && (id === 'slash' || id === 'chop')) {
+  if (info.jobClass === 'swordsman' && id === 'slash') {
     ch.blade = swordsmanBladePhase(u, clip.hits[0]);
   }
   // Retain the work, its tool and the instant of contact, but make the body

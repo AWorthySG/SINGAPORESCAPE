@@ -61,8 +61,6 @@ test('each kind of arrow draws its own tip silhouette in flight', () => {
   const ammoIds = Object.keys(ITEMS).filter((id) => ITEMS[id].arrowStr != null);
   const silhouettes = new Set(ammoIds.map((ammo) => JSON.stringify(tip({ ...shot, ammo }))));
   assert.equal(silhouettes.size, ammoIds.length, 'the ammo tips differ in shape as well as colour');
-  assert.notDeepEqual(tip({ ...shot, ammo: 'iron_arrow', crossbow: true }), tip({ ...shot, ammo: 'iron_arrow' }),
-    'the same ammunition has a compact bolt head in a crossbow');
 });
 
 test('arrows leave a short wake behind the tip after release', () => {
@@ -105,7 +103,7 @@ test('an arrow arrives before its impact fades at the end of the shot', () => {
   const shot = { type: 'projectile', kind: 'arrow', ammo: 'rune_arrow', x: 20, y: 40, ex: 100, ey: 80,
     arc: 14, maxLife: 360, contact: 120 };
   assert.deepEqual(paintArrow(shot, 240).positions, [[60, 46]], 'half of the 240ms flight reaches the midpoint of the bow arc');
-  assert.deepEqual(paintArrow({ ...shot, crossbow: true }, 240).positions, [[60, 60]], 'a bolt flies straight across the same distance');
+  assert.deepEqual(paintArrow({ ...shot, arc: 0 }, 240).positions, [[60, 60]], 'an arrow with no arc flies straight across the same distance');
   const contact = paintArrow(shot, 120);
   assert.deepEqual(contact.positions, [[100, 80]], 'the impact begins at the target as soon as flight ends');
   assert.deepEqual(paintArrow(shot, 30).positions, contact.positions, 'the fading impact stays at the target');
