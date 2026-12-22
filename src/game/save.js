@@ -1495,7 +1495,8 @@ function loadFields(game, data) {
   } else { game.tipsSeen = new Set(); game.tipsFromDevice = true; }
   const ac = data.settings?.autoCfg;
   if (ac && typeof ac === 'object') {
-    const target = typeof ac.target === 'string' ? ac.target : null;
+    // Retired species can no longer be selected or found by Auto Battle.
+    const target = typeof ac.target === 'string' && Object.hasOwn(NPCS, ac.target) ? ac.target : null;
     const targetDef = NPCS[target];
     game.autoCfg = {
       eatAt: [0, 0.25, 0.4, 0.6].includes(ac.eatAt) ? ac.eatAt : 0.4,

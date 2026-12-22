@@ -987,7 +987,7 @@ export class UI {
       : g.autoQuest && g.autoQuestHuntPaused?.() ? { code: 'hunt-paused', short: 'Hunt paused', message: questStatus } : null);
     const battlePause = travelPause || (g.autoBattle && g._autoIdleSaid && !g.autoQuest && !g.waves.active &&
       !g.player.action && !g.player.isMoving && !g._followingBossTrip()
-      ? { code: 'no-target', message: 'No matching foe nearby' } : null);
+      ? { code: 'no-target', message: g.autoBattleWaitReason() } : null);
     const pauses = this._autoPauses ||= {};
     pauses.gather = gatherPause;
     pauses.battle = g.autoBattle && battlePause;
@@ -1030,7 +1030,10 @@ export class UI {
         if (n.alive && n.attackable && !n.def.boss && Math.max(Math.abs(n.x - p.x), Math.abs(n.y - p.y)) <= 25) near.set(n.npcId, n.def.name.replace(/^Champion /, ''));
       }
       if (cfg.target && !near.has(cfg.target)) { try { near.set(cfg.target, getNpc(cfg.target).name); } catch { cfg.target = null; } }
-      row('What to fight', 'monsters attacking you are always fought', [[null, 'Anything'], ...[...near].sort((x, y) => x[1].localeCompare(y[1])).slice(0, 12).map(([id, nm]) => [id, nm])],
+      // An active filter must remain visible even in a crowded area.
+      const choices = [...near].sort(([a, x], [b, y]) =>
+        Number(b === cfg.target) - Number(a === cfg.target) || x.localeCompare(y)).slice(0, 12);
+      row('What to fight', 'monsters attacking you are always fought', [[null, 'Anything'], ...choices],
         cfg.target, (v) => { cfg.target = v; });
       const normalFirst = cfg.priority === 'normal';
       row('Bosses', normalFirst ? 'included in this target order' : 'take on bosses you can beat', [[true, 'Fight them'], [false, 'Skip']],

@@ -8237,15 +8237,20 @@ export class Game extends GameFields {
       // (On auto quest's other fight steps, the nearest monster of any kind;
       // its boss trips find their own way.)
       if (this._questFamily || this._questTarget || (this.autoQuest && !this._questBoss) ? this._autoHeadToQuestHunt()
-        : !this.autoQuest && this.autoCfg.priority !== 'only' && this._autoHeadToLevel()) return;   // (auto quest's boss trips find their own way; "only" doesn't wander to ordinary monsters)
+        : !this.autoQuest && (this.autoCfg.target || this.autoCfg.priority !== 'only') && this._autoHeadToLevel()) return;
       this._autoHeadNext = this.tickCount + 10;   // no route found: look again in a few seconds, not every tick
     }
     if (target) { this._autoLast = target; this._autoIdleSaid = false; this._attackAutoPick(target); }
     else if (!this._autoIdleSaid) {
       this._autoIdleSaid = true;
-      this.msg(this.autoCfg.priority === 'only' ? 'Auto battle: no champions or bosses you can take on nearby. It waits here and picks up when one appears.'
-        : 'Auto battle: nothing to fight nearby. Walk somewhere wilder and it will pick up again.', 'system');
+      this.msg(`Auto Battle · ${this.autoBattleWaitReason()}. Searching again automatically.`, 'system');
     }
+  }
+
+  autoBattleWaitReason() {
+    if (this._questHuntActive()) return 'Waiting for the quest target';
+    if (this.autoCfg.target) return `No reachable ${getNpc(this.autoCfg.target).name}`;
+    return this.autoCfg.priority === 'only' ? 'No suitable boss or champion' : 'No safe target in reach';
   }
 
   _autoLineUp(target) {
