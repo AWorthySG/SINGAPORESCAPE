@@ -133,6 +133,7 @@ export class CompactHud {
     this._rareAt = -Infinity;
     this._rareText = '';
     this._autoKey = '';
+    this.bindAutoPills();
     try { this.trackerPinned = localStorage.getItem(TRACKER_KEY) === '0'; } catch { /* session only */ }
     this.game.bus.on('chat', (p) => this.onChat(p || {}));
     const draw = () => this.tick();
@@ -275,20 +276,26 @@ export class CompactHud {
     }
   }
 
-  /** The Battle / Gather / Quest pills: one tap toggles that Auto mode (as
-   *  T / Y / U do), and each shows whether its mode is on, an amber light
-   *  while it is paused, and in its tooltip what it is doing. */
-  renderAutoPills() {
-    const seg = this._seg || (this._seg = document.getElementById('auto-seg'));
+  // Input must work even before the first tick, including when HUD
+  // painting is deferred during a catch-up or a switch of layouts.
+  bindAutoPills() {
+    if (this._pills || typeof document === 'undefined') return;
+    const seg = document.getElementById('auto-seg');
     if (!seg?.querySelectorAll) return;
+    this._pills = [...seg.querySelectorAll('[data-auto]')];
+    seg.addEventListener('click', (e) => {
+      const pill = AUTO_PILLS[e.target.closest?.('[data-auto]')?.dataset.auto];
+      if (!pill) return;
+      this.game[pill[1]]?.();
+      this.renderAutoPills();
+    });
+  }
+
+  /** Show each mode's real state immediately, including an amber light while paused. */
+  renderAutoPills() {
+    if (!this._pills) this.bindAutoPills();
+    if (!this._pills) return;
     const g = this.game;
-    if (!this._pills) {
-      this._pills = [...seg.querySelectorAll('[data-auto]')];
-      seg.addEventListener('click', (e) => {
-        const pill = AUTO_PILLS[e.target.closest?.('[data-auto]')?.dataset.auto];
-        if (pill) g[pill[1]]?.();
-      });
-    }
     for (const el of this._pills) {
       const mode = el.dataset.auto, [flag, , key] = AUTO_PILLS[mode] || [];
       if (!flag) continue;
