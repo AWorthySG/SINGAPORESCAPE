@@ -575,6 +575,31 @@
 #game-root #modal-body .cx-entry:not(.sgx-page) .cx-entry-lvl { color: var(--cw-muted); font-weight: 800; }
 #game-root #modal-body .cx-entry:not(.sgx-page) .cx-entry-kc { color: var(--cw-gold-ink); font-weight: 900; }
 #game-root #modal-body .cx-entry:not(.sgx-page) .cx-sec { margin-top: 16px; }
+#game-root #modal-body .cx-parts {
+  color: var(--cw-ink);
+  font: 700 var(--fs-sm)/1.35 var(--font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .cx-parts fieldset { min-width: 0; margin: 10px 0; border: 0; padding: 0; }
+#game-root #modal-body .cx-parts :is(legend, strong) { font-weight: 900; color: var(--cw-petrol); }
+#game-root #modal-body .cx-parts label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px;
+  min-height: 44px;
+  margin-top: 5px;
+  border: 1.5px solid var(--cw-line);
+  border-radius: 12px;
+  background: var(--cw-cream-hi);
+  cursor: var(--cur-pointer);
+}
+#game-root #modal-body .cx-parts input { margin: 0; flex: none; accent-color: var(--cw-petrol); }
+#game-root #modal-body .cx-parts label:has(input:checked) { background: var(--cw-mint-soft); border-color: var(--cw-petrol); }
+#game-root #modal-body .cx-parts label:focus-within { box-shadow: var(--wk-ring-band); }
+#game-root #modal-body .cx-pairs { padding: 9px 12px; background: var(--cw-gold-soft); border-radius: 12px; }
+#game-root #modal-body .cx-pairs [data-first] > div { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--cw-line); }
 #game-root #modal-body .cx-entry:not(.sgx-page) .cx-stats { gap: 8px; }
 #game-root #modal-body .cx-entry:not(.sgx-page) .cx-stat {
   padding: 8px 12px;

@@ -10,6 +10,8 @@
 // strings, so the tests can render them without a DOM.
 import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
 import { knownBossMove } from '../game/bosspractice.js';
+import { bossAnatomy } from '../data/bossAnatomy.js';
+import { ARMOUR, WEAPON, SOURCE, PART_COSTS, PIERCE, BLOW_REDUCTION, FOLLOW_MS, FOLLOW_BOOST, breakPair } from '../game/bossPartRules.js';
 import { goToBoss } from '../game/bossfinder.js';
 import { openBossPractice } from './bosspracticeui.js';
 import { gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
@@ -181,6 +183,38 @@ function loadListPortraits(root) {
 
 const stat = (label, value, hint = '') => `<div class="cx-stat"${hint ? ` title="${esc(hint)}"` : ''}><span>${label}</span><b>${value}</b></div>`;
 
+// A rehearsal only. Never create a live part plan or change the player's aim
+// from the Codex. Undiscovered bosses keep their anatomy and signature hidden.
+function partPreviewHTML(e) {
+  if (!e.boss) return '';
+  const def = getNpc(e.id);
+  const anatomy = e.discovered && bossAnatomy(e.id, def);
+  const names = anatomy ? [anatomy[0], anatomy[2], anatomy[4]] : ['Armour', 'Striking limb', 'Special source'];
+  const guard = def.ability || def.mechanic ? e.ability?.name || 'the next special' : 'the next blow';
+  const source = e.mechanic?.type === 'cast' ? `Interrupt a cast in range or block ${guard} once` : `Block ${guard} once`;
+  const effects = [`+${PIERCE} armour pierce`, `−${BLOW_REDUCTION}% damage from blows`,
+    source];
+  const parts = [ARMOUR, WEAPON, SOURCE];
+  const choices = parts.map(i => `<label>
+    <input type="radio" name="cx-first-break" value="${i}"${i === ARMOUR ? ' checked' : ''}>
+    <span><b>${esc(names[i])}</b> · ${Math.round(PART_COSTS[i] * 100)}% HP<br>${esc(effects[i])}</span>
+  </label>`).join('');
+  const pairs = parts.map(first => {
+    const rows = parts.filter(i => i !== first).map(second => {
+      const pair = breakPair(first, second);
+      return `<div><b>${esc(names[second])} · ${esc(pair.name)}</b><br>${esc(pair.effect)}</div>`;
+    }).join('');
+    return `<div data-first="${first}"${first === ARMOUR ? '' : ' hidden'}><strong>After ${esc(names[first])}, break one more</strong>${rows}</div>`;
+  }).join('');
+  return `<details class="cx-sec cx-parts">
+    <summary>${playIconHTML('ui-target', 26)} Boss parts · Plan two breaks</summary>
+    <div class="cx-note">Pick a part on the boss bar and land direct hits. Each percentage is the share of maximum HP needed to break that part.</div>
+    <fieldset><legend>Preview your first break</legend>${choices}</fieldset>
+    <div class="cx-pairs" aria-live="polite" aria-atomic="true">${pairs}</div>
+    <div class="cx-note">The first break gives ${FOLLOW_BOOST}× progress for ${FOLLOW_MS / 1000}s. You can still earn the pair bonus later, in either order.</div>
+  </details>`;
+}
+
 /** The entry page for one creature. Undiscovered: a silhouette, its level and
  *  where it lives, a boss's drops, and a hint to defeat one. */
 export function codexEntryHTML(game, id, region) {
@@ -202,7 +236,7 @@ export function codexEntryHTML(game, id, region) {
     (trainsHunter ? `<div class="cx-entry-kc">+${formatNumber(cullHunterBase(e.level))} base Hunter XP per kill</div>` : '') +
     '</div></div>' +
     `<div class="cx-sec cx-description"><h4>Description</h4><p>${esc(e.description)}</p></div>`;
-  const whereHTML = `<div class="cx-sec"><h4>Where it lives</h4><div class="cx-zones">${choose}${where}</div><div class="cx-go-row"></div></div>`;
+  const whereHTML = `<div class="cx-sec"><h4>Where it lives</h4><div class="cx-zones">${choose}${where}</div><div class="cx-go-row"></div></div>` + partPreviewHTML(e);
   // A boss's mechanic (bossMechanics.js): shown from the start, so you can learn it before the fight.
   const m = e.mechanic;
   const move = e.groundMove;
@@ -519,6 +553,9 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
     const page = control('div', 'cx-entry');
     const home = codexRegion(game, id, { region }) || codexRegion(game, id);
     page.innerHTML = codexEntryHTML(game, id, home);
+    page.querySelector('.cx-parts fieldset')?.addEventListener('change', event => {
+      for (const pair of page.querySelectorAll('.cx-pairs [data-first]')) pair.hidden = pair.dataset.first !== event.target.value;
+    });
     page.querySelector('[data-habitat]')?.addEventListener('change', (event) => {
       region = event.target.value;
       const scroll = body.scrollTop;

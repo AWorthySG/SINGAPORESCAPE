@@ -627,6 +627,7 @@ export class UI {
     onRedraw(this, 'tick', () => this.modal?.refreshAwakening?.());
     this._awakeningLevel = this.game.skills.combatLevel();
     onRedraw(this, 'tick', () => { this.renderAutoBattle(); this.updateBossBar(); }, true);
+    onRedraw(this, 'boss-parts', () => renderBossParts(this, this._battleCardFoe), true);
     secondaryTick(() => { this.updateDayNight(); this._refreshModalIfOpen(['field-weather']); this._tipsTick(); });
     secondaryTick(() => this.renderTracker(true));
     const eventAndRoute = () => { this.renderRouteCard(); renderEventHud(this); };

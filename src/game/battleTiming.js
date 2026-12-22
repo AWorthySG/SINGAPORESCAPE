@@ -100,6 +100,7 @@ export function react(g) {
   if (kind === 'counter') {
     g.counterOffer = null;
     g.armedCounter = { foe, cls: g.jobClass, until: now + ARMED_COUNTER_MS };
+    if (foe.def?.boss || foe.champion) g.bus.emit('boss-parts');
     if (g.player.target !== foe) g.attackNpc(foe);
     g.msg('Counter armed against ' + foe.name + ' for ' + ARMED_COUNTER_MS / 1000 + 's.', 'combat');
     return true;
@@ -132,6 +133,7 @@ export function counterDamage(g, foe, damage) {
   const c = g.armedCounter;
   if (!c || c.foe !== foe || c.cls !== g.jobClass || c.until <= g.playMs || !answerable(g)) return damage;
   g.armedCounter = null;
+  if (foe.def?.boss || foe.champion) g.bus.emit('boss-parts');
   const [, label, mult] = reactionStyle(g);
   flash(g, foe, label + ' ×' + mult, 'ability:interrupt', true);
   return Math.max(1, Math.round(damage * mult));
