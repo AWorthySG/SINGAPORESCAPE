@@ -194,7 +194,7 @@ import { classPerks } from './classperks.js';
 import { LIFE_PERKS, LIFE_PERK_SKILLS, LIFE_PERK_TOP_LEVEL, lifePerkNoteAt, lifePerkTotals, lifePerkText } from './lifeperks.js';
 import { TOPIC_BY_ID } from '../data/questions.js';
 import { LIFE_STAGES, LIFE_GRAD, LIFE_STAGES_ADV, LIFE_GRAD_ADV, LIFE_STAGES_WILD, LIFE_GRAD_WILD } from '../data/lifeskills.js';
-import { QUEST_PAYOUTS } from '../data/questRewards.js';
+import { courseQuestPayout, QUEST_PAYOUTS } from '../data/questRewards.js';
 import { awardQuestPayout } from './questRewards.js';
 import { QUESTS, CHAMPION_QP, REDEMPTION_GOAL, CORRUPTION_GOAL } from '../data/quests.js';
 import { CLUE_TIERS, CLUE_SPOTS, clueTierForLevel } from '../data/clues.js';
@@ -10266,12 +10266,8 @@ export class Game extends GameFields {
     q.stage++;
     if (q.stage > stages.length) {
       q.state = 'done';
-      // The course's own skills, each named with what it really gained (its own
-      // level and golden hours change the rate, so they can differ).
-      const gains = grad.skills.map((s) => `+${xpText(this.skills.addXp(s, grad.xp))} ${SKILL_BY_ID[s].name}`);
-      const items = grad.item ? [...grad.items, [grad.item, 1]] : grad.items;
-      const reward = awardQuestPayout(this, { coins: grad.coins, items });
-      this.msg(`Quest complete — ${name}! ${reward}. Cikgu Surya also awards ${gains.join(', ')} XP.`, 'level');
+      const reward = awardQuestPayout(this, courseQuestPayout(grad));
+      this.msg(`Quest complete — ${name}! ${reward}.`, 'level');
       this.banner(`<span class="big">Quest complete!</span>${name}`);
     } else {
       this._beginLifeStage(key);
