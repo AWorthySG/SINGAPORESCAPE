@@ -2683,17 +2683,25 @@ test('Former accuracy stats now add damage: gear Attack and Magic bonus, and arm
   assert.ok(Math.abs(d1 / d0 - 1.2) < 1e-9, `20% armour pierce adds 20% damage on an unarmoured foe (x${(d1 / d0).toFixed(3)})`);
 });
 
-test('Dodging a monster attack trains Agility; the boss ladder tops out at level 9999', async () => {
+test('Dodging trains Agility and Summit hunts extend the original boss ladder', async () => {
   const { NPCS, BOSS_TOP_LEVEL } = await import('../src/data/npcs.js');
   const bossLevels = Object.values(NPCS).filter((d) => d.boss && d.attackable).map((d) => d.level);
-  assert.equal(Math.max(...bossLevels), BOSS_TOP_LEVEL, 'the strongest boss is level 9999');
-  assert.equal(BOSS_TOP_LEVEL, 9999);
+  assert.equal(Math.max(...bossLevels), BOSS_TOP_LEVEL);
+  assert.equal(BOSS_TOP_LEVEL, 80000);
+  assert.equal(Math.max(...Object.values(NPCS).filter(d => d.boss && d.attackable && !d.summit).map(d => d.level)), 9999);
   assert.ok(Math.min(...bossLevels) < 100, 'the first boss stays low');
   globalThis.localStorage = fakeStorage();
   clearSave();
   const game = new Game();
   game.start();
   game.chooseStartingStyle('melee');
+  const lairs = game.npcs.filter(n => n.def.summit);
+  assert.equal(new Set(lairs.map(n => n.npcId)).size, 30);
+  assert.equal(new Set(lairs.map(n => n.spawnX + ',' + n.spawnY)).size, 30);
+  for (const n of lairs) {
+    assert.equal(game.world.zoneAt(n.spawnX, n.spawnY).name, n.def.zone, n.npcId);
+    assert.ok(!n.def.aggressive && !game.world.isBlocked(n.spawnX, n.spawnY), n.npcId);
+  }
   const npc = game.npcs.find((n) => n.def.attackable && n.alive && !n.def.boss);
   game.perkMods = () => ({ dodge: 1 });   // every blow is slipped
   const xp0 = game.skills.xp.agility || 0, hp0 = game.player.hp;

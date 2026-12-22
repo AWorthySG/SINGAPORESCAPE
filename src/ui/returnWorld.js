@@ -3,7 +3,7 @@
 // from before handoff cannot be replayed against the new inventory.
 const retained = [
   'bus', 'camera', 'ui', 'input', 'audio', 'ownsDeviceSave', 'deviceProfile',
-  'desktopDisplay', 'maxSmoothness', 'highRefresh', 'manualBatteryLimit',
+  'desktopDisplay', 'computerControls', 'phoneCombatCamera', 'maxSmoothness', 'highRefresh', 'manualBatteryLimit',
   'graphicsProfile', 'performanceStats', 'performanceMemory', 'desktopEco',
   'autoAway', 'backgroundEnabled', 'keepScreenOn', 'touchControls', 'packSummary',
   'packWorker', 'packPartMs', 'prioritisePackRegion', 'experimentalWebGPU',

@@ -1,6 +1,24 @@
 /* Worn gear keeps its painted badges. On a phone, put the optional filters
    and explanations behind their own controls. */
 #game-root #sidepanel :is(.gear-filter-toggle, .skill-details-toggle, .skill-pace) { display: none; }
+@media (pointer: fine) {
+  #game-root #sidepanel #skills-grid .skill-pace,
+  #game-root #skills-grid .skill-pace {
+    display: block;
+    grid-column: 2 / 4;
+    grid-row: 5;
+    color: var(--sv-petrol);
+    font: 800 clamp(14px, var(--fs-xs), 17px)/1.3 var(--font);
+    font-variant-numeric: tabular-nums;
+    white-space: normal;
+  }
+  @container svview (max-width: 300px) {
+    #game-root #sidepanel #skills-grid .skill-pace, #game-root #skills-grid .skill-pace {
+      grid-column: 2;
+      grid-row: 6;
+    }
+  }
+}
 
 /* Favourites apply to an item design across Bag and Bank. Keep an explicit
    selection mode so an ordinary tap can always use an item straight away. */

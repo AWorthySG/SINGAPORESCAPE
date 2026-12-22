@@ -2,6 +2,16 @@
 
 Open **Settings → Display** for desktop tools. Layout and display preferences stay on the device. Use **HUD layout** to arrange the play area, choose Combat, Life skills or Exploration, adjust transparency and scale, or reset the layout.
 
+## Combat controls
+
+Click **Attack** (G) or drag it towards a specific enemy. **Target** (Tab) switches enemies. Click a skill to aim at the locked enemy, or drag it to preview the direction and reach before releasing. Drag **Dodge** to choose a direction. Its keyboard shortcut is **Shift+Y**. Press **Esc** before releasing to cancel a drag.
+
+Hold the left mouse button over a busy tile to inspect its targets. Open **Settings → Display** to change combat framing, keep the selected boss locked while moving, or walk by clicking empty ground. Right-click a bottom tab for its shortcuts.
+
+At a boss, select a part on the card or use **Shift+J** for armour, **Shift+K** for the weapon and **Shift+N** for the source of its special. The semicolon key opens part details. You can break two of the three in each fight.
+
+Press **Shift+T** to open **Boss Finder**. Choose **Summit hunts** for the [30 high-level bosses](summit-bosses.md). Read **Phase guide** to see when their attacks change and choose **Go** to travel.
+
 ## Active effects
 
 Click **Buffs** on the HUD to see each active bonus, its effect and its time remaining. The first timed effect to expire appears at the top. **On** means the bonus has no fixed countdown. Open **Debuffs** to check incoming damage and movement or attack restrictions. On a touch screen, tap either counter to expand it. You can also open **Combat → Abilities → Active buffs**.

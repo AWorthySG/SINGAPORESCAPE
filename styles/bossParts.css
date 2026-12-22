@@ -197,6 +197,7 @@
 #game-root #boss-bar .part-body > span:empty { display: none; }
 #game-root #boss-bar .part-line { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
 #game-root #boss-bar .part-line b { font-size: 1.08em; font-weight: 950; }
+#game-root #boss-bar .part-line kbd { display: none; }
 #game-root #boss-bar .part-line small {
   font-size: .9em;
   border-radius: 7px;
@@ -210,6 +211,25 @@
 #game-root #boss-bar .part-hint { color: #42545b; font-weight: 650; }
 #game-root #boss-bar .part-pair { color: var(--ho-petrol); font-weight: 900; }
 #game-root #boss-bar .part-prize { color: var(--ho-gold-ink); }
+@media (pointer: fine) {
+  #game-root #boss-bar .part-line kbd:not(:empty) {
+    display: inline-block;
+    font: 850 max(12px, .9em)/1.3 var(--font);
+    background: var(--ho-mint-soft);
+    color: var(--ho-petrol);
+    border: 1px solid currentColor;
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding-inline: 5px;
+  }
+  #game-root #boss-bar .part-list[style*="--part-left"] {
+    left: var(--part-left);
+    transform: none;
+    width: var(--part-width);
+    max-height: min(470px, var(--part-height));
+  }
+  #game-root #boss-bar .part-list.part-above { top: auto; bottom: calc(100% + 5px); }
+}
 @media (hover: hover) {
   #game-root #boss-bar .boss-parts button[aria-pressed="false"]:enabled:hover { background: var(--ho-mint-hi); }
 }

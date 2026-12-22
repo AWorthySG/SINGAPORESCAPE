@@ -63,6 +63,8 @@ import { FIELD_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { FIELD_BOSS_ART, FIELD_SPECIES_ART } from '../data/fieldEncounters.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from '../data/monsoonHunts.js';
 import { PARADE_BOSSES, PARADE_MONSTERS } from '../data/paradeHunts.js';
+import { SUMMIT_BOSSES, SUMMIT_BY_ID } from '../data/summitHunts.js';
+import { drawSummitRegalia } from './summitArt.js';
 import { drawWindsock, drawWauBench, drawKitePole, drawWau } from './wauart.js';
 import { drawBirdHook, drawBirdCorner, drawHookBird, drawHookNote } from './birdart.js';
 import { drawReclaimSite } from './reclaimart.js';
@@ -194,6 +196,7 @@ function monsterArtRevision(id) {
 }
 
 export function bossPortraitSrc(id) {
+  id = SUMMIT_BY_ID[id]?.art || id;
   const revision = SHOWCASE_BOSSES_V8.has(id) ? '?v=3' : monsterArtRevision(id);
   return `assets/creatures/boss-portraits/${id}.webp${revision}`;
 }
@@ -343,6 +346,10 @@ const BOSS_ALIAS = {};
 const BOSS_TINT = {};
 for (const b of BESTIARY_BOSSES) { BOSS_ALIAS[b.id] = b.borrow; BOSS_TINT[b.id] = b.tint; }
 const FIELD_BOSS_RIG = Object.fromEntries(FIELD_BOSS_IDS.filter((id) => !FIELD_BOSS_ART.has(id)).map((id) => [id, getNpc(id).fieldParent]));
+for (const { id, art, tint } of SUMMIT_BOSSES) {
+  FIELD_BOSS_RIG[id] = art;
+  BOSS_TINT[id] = tint;
+}
 for (const [id, base] of Object.entries(FIELD_BOSS_RIG)) {
   BOSS_ALIAS[id] = BOSS_ART.has(base) ? base : BOSS_ALIAS[base];
 }
@@ -1537,6 +1544,8 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
   if (opts.boss && !opts.pet) bossAura(c, quiet ? 0 : t, col);   // a pet (pets.js) is a boss in miniature, without the menace
   if (opts.castK > 0) castBurst(c, opts.castK, opts.castCol || col, !opts.low && !opts.trim, quiet, opts.boss);
   creaturePose(c, opts, t, sd);
+  const summit = opts.boss && SUMMIT_BY_ID[npcId];
+  if (summit) drawSummitRegalia(c, summit, opts, t);
   // Apply the same correction to every pose, before choosing a rig or a
   // sticker. Rigs already have their own measured ground line.
   const fit = !opts.pet && monsterFit(npcId, opts);
@@ -1564,7 +1573,7 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
     // accents' colours), never as a filter on the screen's canvas: that one was
     // parsed and resolved through the page's styles every frame for every
     // tinted monster in view (filteredart.js).
-    const tint = opts.fieldTint && 'filter' in c ? opts.fieldTint : null;
+    const tint = 'filter' in c ? opts.fieldTint || summit?.tint || null : null;
     drawRig(c, rigId, rig, opts, partTime, flash, flashCol, face, tint);
     if (opts.boss) {
       opts.sprites?.flush();

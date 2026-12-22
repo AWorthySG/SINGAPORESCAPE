@@ -1,0 +1,108 @@
+/* The ability bar becomes display:contents in the large desktop grid.
+   Span that grid (or the laptop's smaller one) before the optional slots.
+   Moving or scaling the desktop HUD keeps its controls together. */
+#desktop-combat { display: none; }
+@media (pointer: fine) {
+  #game-root:not(.pvp-scene, .life-active) #ability-bar > #desktop-combat {
+    display: grid;
+    order: 90;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    margin-top: 4px;
+    container: combatStrip / inline-size;
+  }
+  #game-root #desktop-combat > button {
+    display: flex;
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 38px;
+    margin: 0;
+    padding: 3px 6px;
+    box-sizing: border-box;
+    border: 1.5px solid #132a38;
+    border-radius: 11px;
+    background: #d5ebff;
+    box-shadow: inset 0 -3px #122c4326;
+    color: #142e3d;
+    cursor: var(--cur-pointer);
+    font: 900 var(--read-hud, 15px)/1.1 var(--font);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    pointer-events: auto;
+  }
+  #game-root #desktop-combat #attack-btn { background: #ffdc86; }
+  #game-root #desktop-combat #step-btn { background: #a5ecc7; }
+  #game-root #desktop-combat #target-btn::before { content: "Target"; order: 1; }
+  #game-root #desktop-combat > button > * { pointer-events: none; }
+  #game-root #desktop-combat > button img { width: 27px; height: 27px; object-fit: contain; }
+  #game-root #desktop-combat kbd {
+    order: 2;
+    padding: 3px 5px;
+    background: #183d4b;
+    border: 0;
+    border-radius: 6px;
+    color: #fff8e8;
+    font: 900 var(--read-key, 12px)/1 var(--font);
+  }
+  #game-root #desktop-combat > button:is(:hover, :focus-visible, .held, .aiming, .targeting, .pressed) {
+    outline: 2px solid #ffda74;
+    outline-offset: 0;
+    z-index: 1;
+  }
+  #game-root #desktop-combat > button:is(:active, .held, .pressed, .targeting) {
+    box-shadow: inset 0 3px 4px #132d3c40;
+  }
+  #game-root #desktop-combat #step-btn.cooling { background: #d5dedc; }
+  #game-root #desktop-combat #step-btn.cooling img { opacity: .55; }
+  #game-root #desktop-combat #step-btn.cancelled { background: #ffbca9; }
+  /* Keep the bearing on the icon and the safe / unsafe landing hint in
+     view while dragging. The touch control has a circular face instead. */
+  #game-root #desktop-combat #step-btn.aiming img { display: none; }
+  #game-root #desktop-combat #step-btn.aiming .step-arrow {
+    order: -1;
+    width: 26px;
+    height: 26px;
+    font-size: 18px;
+    flex: none;
+  }
+  #game-root #aim-cancel {
+    bottom: clamp(80px, 38dvh, 340px);
+    right: 14px;
+    z-index: 67;
+    width: 46px;
+    height: 46px;
+  }
+  #game-root #aim-cancel::after {
+    content: "Esc";
+    position: absolute;
+    left: 50%;
+    bottom: -12px;
+    translate: -50% 0;
+    padding: 2px 6px;
+    border-radius: 7px;
+    background: #183d4b;
+    color: #fff8e8;
+    font: 900 13px/1.1 var(--font);
+  }
+}
+@media (pointer: fine) and (max-height: 600px) {
+  #game-root #desktop-combat > button { min-height: 31px; padding-block: 1px; }
+  #game-root #desktop-combat > button img { width: 22px; height: 22px; }
+}
+@container combatStrip (max-width: 444px) {
+  #game-root #desktop-combat kbd { display: none; }
+  #game-root #desktop-combat > button { gap: 3px; padding-inline: 2px; font-size: 14px; }
+}
+@container combatStrip (max-width: 315px) {
+  #game-root #desktop-combat > button img,
+  #game-root #desktop-combat #step-btn.aiming .step-label { display: none; }
+}

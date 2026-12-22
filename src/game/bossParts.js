@@ -4,6 +4,7 @@ import { TICK_MS } from '../config.js';
 import { bossAnatomy } from '../data/bossAnatomy.js';
 import { bossPartBonuses } from '../data/bossPartBonuses.js';
 import { BOSS_MECHANICS } from '../data/bossMechanics.js';
+import { bossPhase } from './bossPhases.js';
 import { supplyAtLevel } from '../data/dropEquipment.js';
 import { lootTier, rewardLevel } from '../data/combatDrops.js';
 import { mechAbilityUsed, MECH_RANGE } from './bossmech.js';
@@ -50,7 +51,8 @@ export function partPlan(game, npc) {
   const boss = !!def.boss;
   const tier = lootTier(rewardLevel(def), boss);
   const signature = boss && (def.ability || def.mechanic);
-  const block = signature ? 'Block next ' + (def.ability?.name || def.mechanic || 'special')
+  const block = def.summit ? 'Block next signature attack'
+    : signature ? 'Block next ' + (def.ability?.name || def.mechanic || 'special')
     : boss ? 'Block next blow' : 'Block next heavy blow';
   const effects = ['+' + PIERCE + ' armour pierce', '−' + BLOW_REDUCTION + '% damage from blows', block];
   const parts = PART_COSTS.map((fraction, i) => {
@@ -145,7 +147,7 @@ export function partOutlook(game, npc, plan) {
     const pair = plan.count === 1 && plan.limit === 2 ? breakPair(plan.first, index) : null;
     const hint = index === ARMOUR ? 'Hit after a swing, stagger or ground dodge.'
       : index === WEAPON ? 'Break during wind-up to stop the blow.'
-      : BOSS_MECHANICS[npc.npcId]?.type === 'cast' ? 'Break during a cast to interrupt it instead of saving the block.'
+      : (bossPhase(npc)?.mechanic || BOSS_MECHANICS[npc.npcId])?.type === 'cast' ? 'Break during a cast to interrupt it instead of saving the block.'
       : plan.signature ? 'Aim as the special charges. Keep dodging ground attacks.'
       : plan.boss ? 'Aim just before a blow.' : 'Aim during a heavy wind-up.';
     return { ...opening(game, npc, plan, index, counter), hint, bonus: bonusPreview(npc, plan, part),

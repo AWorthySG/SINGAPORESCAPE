@@ -126,6 +126,10 @@ export function handleGameShortcut(e, game, ui) {
     return true;
   }
 
+  if (!dialog && ui._partChooser?.shortcut?.(bound)) {
+    e.preventDefault();
+    return true;
+  }
   if (!dialog && ui.triggerDeskShortcut?.(e, bound)) return true;
   const slot = slotOfKey(e, bound);
   if (slot >= 0) {
@@ -228,7 +232,7 @@ export function openKeyboardControls(ui, { focusSearch = false } = {}) {
       capture.textContent = listening ? 'Press a key…' : `Change ${shortcutLabel(game.shortcutBindings, choose.value)}`;
       filter();
     };
-    capture.addEventListener('click', () => { listening = true; tell('Press a letter or digit, with Shift if you like.'); refresh(); });
+    capture.addEventListener('click', () => { listening = true; tell('Press a letter or digit with or without Shift, or press semicolon.'); refresh(); });
     capture.addEventListener('blur', () => { if (listening) { listening = false; tell(''); refresh(); } });
     capture.addEventListener('keydown', (event) => {
       if (!listening || event.key === 'Tab' || event.isComposing || event.repeat) return;
@@ -237,7 +241,7 @@ export function openKeyboardControls(ui, { focusSearch = false } = {}) {
       if (event.key === 'Shift') return;
       const key = shortcutChord(event);
       const error = event.ctrlKey || event.metaKey || event.altKey
-        ? 'Use a letter or digit with Shift only.' : setShortcutBinding(game, choose.value, key);
+        ? 'Use only Shift as a modifier.' : setShortcutBinding(game, choose.value, key);
       listening = !!error;
       tell(error || `Assigned ${key}.`); refresh();
     });

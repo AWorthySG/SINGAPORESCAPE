@@ -7,6 +7,7 @@
 //   hazards           -> inHazard                the safe circle's hole in the red
 // Nothing here is saved: a mechanic only lives as long as the fight.
 import { BOSS_MECHANICS } from '../data/bossMechanics.js';
+import { bossPhase, enterBossPhase } from './bossPhases.js';
 import { chebyshev } from '../core/utils.js';
 import { gameNow } from '../core/loop-controller.js';
 import { TICK_MS } from '../config.js';
@@ -51,12 +52,14 @@ export function tickBossMechanics(game) {
     if (!m) { active(game).delete(n); continue; }
     if (!n.alive || n.hp <= 0) { clearMechanic(game, n, 'dead'); continue; }
     if (!p.alive || n.target !== p || chebyshev(p.x, p.y, n.x, n.y) > MECH_LEAVE) { clearMechanic(game, n, 'left'); continue; }
-    STEP[m.type]?.(game, n, m);
+    if (n.def.summit) enterBossPhase(game, n, clearMechanic);
+    if (n.mech === m) STEP[m.type]?.(game, n, m);
   }
   if (!p.alive) return;
   for (const n of game._actionNpcs?.(p.x, p.y, MECH_RANGE) ?? game.nearbyNpcs()) {
     if (!n.alive || !n.def.boss || n.mech || n.ally || n.target !== p) continue;
     if (!BOSS_MECHANICS[n.npcId] || chebyshev(p.x, p.y, n.x, n.y) > MECH_RANGE) continue;
+    if (n.def.summit) enterBossPhase(game, n, clearMechanic);
     if (n._mechCd == null) n._mechCd = MECH_FIRST_TICKS;
     if (--n._mechCd > 0) continue;
     startMechanic(game, n);
@@ -65,7 +68,7 @@ export function tickBossMechanics(game) {
 
 /** Start this boss's mechanic now (the tick does this on its timer). */
 export function startMechanic(game, n) {
-  const md = BOSS_MECHANICS[n.npcId];
+  const md = bossPhase(n)?.mechanic || BOSS_MECHANICS[n.npcId];
   if (!md || n.mech || !game.player.alive) return null;
   const m = START[md.type]?.(game, n, md);
   if (!m) { n._mechCd = MECH_EVERY_TICKS; return null; }

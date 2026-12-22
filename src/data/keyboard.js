@@ -16,6 +16,8 @@ export const ENCHANT_SHORTCUT = 'Shift+X';
 export const SACRIFICE_SHORTCUT = 'Shift+C';
 export const LOCAL_MAP_SHORTCUT = 'Shift+M';
 export const BOSS_FINDER_SHORTCUT = 'Shift+T';
+export const BOSS_PART_KEYS = ['Shift+J', 'Shift+K', 'Shift+N'];
+export const BOSS_DETAILS_KEY = ';';
 export const IMPROVE_GEAR_SHORTCUT = 'Shift+I';
 export const COMBAT_POTION_SHORTCUT = 'Shift+F';
 export const REACTION_SHORTCUT = 'Shift+H';
@@ -41,6 +43,8 @@ export const KEYBOARD_GROUPS = [
   ]],
   ['Combat', [
     ['Timed guard, interrupt or counter', REACTION_SHORTCUT], ['Dodge step', STEP_SHORTCUT],
+    ['Target boss armour', BOSS_PART_KEYS[0]], ['Target boss weapon', BOSS_PART_KEYS[1]],
+    ['Target boss special source', BOSS_PART_KEYS[2]], ['Boss part details', BOSS_DETAILS_KEY],
     ['Attack nearest enemy', 'G'], ['Next enemy (while focused on the world)', 'Tab'],
     ['Use food or healing potion', 'F'], ['Toggle special attack', 'Q'],
     ['Drink assigned combat potion', COMBAT_POTION_SHORTCUT],
@@ -80,7 +84,7 @@ export const KEYBOARD_GROUPS = [
   ]],
 ];
 
-const chordPattern = /^(?:Shift\+)?([A-Z0-9])$/;
+const chordPattern = /^(?:(?:Shift\+)?([A-Z0-9])|;)$/;
 // Movement, browser shortcuts, dialog focus, the camera and opening this
 // guide keep their own bindings. Bank amount keys belong to the bank window.
 const reserved = new Set(['W', 'A', 'S', 'D', 'O']);
@@ -100,7 +104,8 @@ QUICK_SLOT_KEYS.forEach((key, i) => REBINDABLE_KEYS.set(key, `Quick action ${i +
 export function shortcutLabel(bindings, key) {
   if (bindings?.[key]) return bindings[key];
   // Keep older custom shortcuts that were already using one of these defaults.
-  if ((key === AWORTHY_RESOLVE_SHORTCUT || key === CLASS_TECHNIQUE_SHORTCUT || key === REACTION_SHORTCUT || key === STEP_SHORTCUT)
+  if ((key === AWORTHY_RESOLVE_SHORTCUT || key === CLASS_TECHNIQUE_SHORTCUT || key === REACTION_SHORTCUT || key === STEP_SHORTCUT
+       || BOSS_PART_KEYS.includes(key))
       && Object.values(bindings || {}).includes(key)) return '';
   return key;
 }
@@ -146,7 +151,7 @@ export function readShortcutBindings(value) {
 }
 
 export function setShortcutBinding(game, action, key) {
-  if (!REBINDABLE_KEYS.has(action) || !validShortcutChord(key)) return 'Choose a letter or digit, optionally with Shift. Movement and camera keys are reserved.';
+  if (!REBINDABLE_KEYS.has(action) || !validShortcutChord(key)) return 'Choose a letter or digit with or without Shift, or the semicolon key. Movement and camera keys are reserved.';
   if (action === DEPOSIT_LOOT_SHORTCUT && Object.hasOwn(BANK_AMOUNT_SHORTCUTS, key)) return `${key} selects a quantity in the bank.`;
   const owner = keyOwner(game.shortcutBindings, key);
   if (owner !== action && REBINDABLE_KEYS.has(owner)) return `${key} is already assigned to ${REBINDABLE_KEYS.get(owner)}.`;

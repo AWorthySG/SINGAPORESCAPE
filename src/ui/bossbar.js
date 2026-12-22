@@ -9,6 +9,7 @@ import { focusedFoe } from '../game/battleFocus.js';
 export { battleBarFoe, bossBarOpponent } from '../game/battleFocus.js';
 import { gameNow } from '../core/loop-controller.js';
 import { inHazard, mechLabel } from '../game/bossmech.js';
+import { bossPhase } from '../game/bossPhases.js';
 import { chebyshev, hudNumber } from '../core/utils.js';
 import { TICK_MS } from '../config.js';
 import { actorPortrait, bossArt, bossPortraitSrc } from '../render/sprites.js';
@@ -145,6 +146,7 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
     level: `Lv ${def.level || 1}`,
     life: lifeText(boss.hp, boss.maxHp),
     pct: Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100)),
+    phase: def.boss ? bossPhase(boss) : null,
     threat,
     warning: encounterWarning(game, boss),
     target: target?.name ?? null,
@@ -198,6 +200,59 @@ function parts(ui) {
 
 const VISIBLE_DEBUFFS = 3;
 const PAINTED_BOSSES = bossArt();
+
+// Keep tactical advice separate from the immediate dodge/interrupt prompt.
+// The live region only changes at a phase boundary, never on each HP tick.
+function renderPhase(b, boss, phase, game) {
+  if (!phase) {
+    if (b.phaseFor) {
+      b.phaseRow.hidden = true;
+      b.phaseMarks.replaceChildren();
+      b.phaseFor = null;
+    }
+    return;
+  }
+  const { number, total, name, nextAt, hint, thresholds } = phase;
+  const sameBoss = b.phaseFor === boss;
+  if (sameBoss && b.phaseNumber === number) return;
+  if (!b.phaseRow) {
+    const doc = b.life?.ownerDocument;
+    const track = doc?.getElementById('boss-bar-track');
+    const warnings = doc?.getElementById('boss-bar-warnings');
+    if (!track || !warnings) return;
+    const row = b.phaseRow = doc.createElement('div');
+    row.className = 'bb-phase';
+    row.setAttribute('role', 'status');
+    row.setAttribute('aria-atomic', 'true');
+    row.innerHTML = '<b><span>Phase </span><strong></strong></b> <span class="bb-phase-name"></span> '
+      + '<span class="bb-phase-next"></span> <span class="bb-phase-hint"></span>';
+    warnings.after(row);
+    b.phaseMarks = doc.createElement('div');
+    b.phaseMarks.className = 'bb-phase-marks';
+    track.appendChild(b.phaseMarks);
+  }
+  const row = b.phaseRow;
+  const advance = sameBoss && number > b.phaseNumber;
+  b.phaseNumber = number;
+  b.phaseFor = boss;
+  row.hidden = false;
+  row.dataset.phase = number;
+  setText(row.querySelector('strong'), number + '/' + total);
+  setText(row.querySelector('.bb-phase-name'), name);
+  setText(row.querySelector('.bb-phase-next'), nextAt == null ? 'Final' : 'Next ' + nextAt + '%');
+  setText(row.querySelector('.bb-phase-hint'), hint);
+  b.phaseMarks.replaceChildren(...thresholds.map(at => {
+    const mark = row.ownerDocument.createElement('i');
+    mark.style.left = at + '%';
+    if (at === nextAt) mark.className = 'next';
+    return mark;
+  }));
+  if (advance && !game.reduceMotion && !game.lowFx && !game.fxTrim &&
+      !row.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    // One short wash on this strip. No layout shift or screen flash.
+    row.animate?.([{ backgroundColor: '#725437' }, { backgroundColor: 'transparent' }], 600);
+  }
+}
 
 /** One guide button for a foe's debuffs. Its text includes overflow and every count. */
 function renderDebuffGroup(button, name, debuffs) {
@@ -332,6 +387,7 @@ export function renderBossBar(ui, boss) {
   }
   setText(b.lvl, m.level);
   setText(b.life, m.life);
+  renderPhase(b, boss, m.phase, g);
   const target = battleBarTarget(g, boss);
   b.target?.classList.toggle('hidden', !target);
   setText(b.targetName, m.target ?? '');
@@ -353,7 +409,11 @@ export function renderBossBar(ui, boss) {
   ui.el.bossBarFill.style.width = `${m.pct}%`;
   // Race, weakness, armour and wounds are available from the portrait.
   const info = boss.attackable ? foeDetails(g, boss) : '';
-  const details = [info, m.armourType?.hint].filter(Boolean).join(' · ');
+  const phaseNote = m.phase && [
+    'Phase ' + m.phase.number + ' of ' + m.phase.total, m.phase.name, m.phase.hint,
+    m.phase.nextAt == null ? 'Final phase' : 'Next phase at ' + m.phase.nextAt + '% HP',
+  ].join(' · ');
+  const details = [info, m.armourType?.hint, phaseNote].filter(Boolean).join(' · ');
   if (b.info) setText(b.info, details);
   if (b.raceArt) {
     const tag = targetTagParts(g, boss);

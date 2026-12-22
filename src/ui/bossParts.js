@@ -1,4 +1,6 @@
 import { partPlan, partOutlook, partTotals, choosePart } from '../game/bossParts.js';
+import { battleBarFoe } from '../game/battleFocus.js';
+import { BOSS_PART_KEYS, BOSS_DETAILS_KEY, shortcutLabel } from '../data/keyboard.js';
 import { FOLLOW_MS, FOLLOW_BOOST, OPEN_BOOST, COUNTER_BOOST } from '../game/bossPartRules.js';
 import { getItem } from '../data/items.js';
 import { itemIconSVG } from '../render/icons.js';
@@ -33,7 +35,39 @@ export function partCue(plan, outlook) {
     };
   }
   if (target) return { label: 'Aim · ' + target.name, hint: target.effect };
-  return { label: plan.count ? 'Choose next part' : 'Tap a part to aim', hint: 'Breaks and rewards' };
+  return { label: plan.count ? 'Choose next part' : 'Choose a part', hint: 'Breaks and rewards' };
+}
+
+// The desktop card can be moved and scaled independently of the HUD. Fit
+// its list in screen space, then convert back to card-local coordinates.
+// Only observe geometry while the disclosure is actually being read.
+function fitPartList(bar, box, list) {
+  const win = bar.ownerDocument.defaultView;
+  if (!win?.matchMedia?.('(pointer: fine)').matches) return;
+  function place() {
+    const r = box.getBoundingClientRect();
+    if (!r.width || !box.offsetWidth) return;
+    const scale = r.width / box.offsetWidth;
+    const width = Math.min(415 * scale, win.innerWidth - 16);
+    const left = Math.max(8, Math.min(r.left + (r.width - width) / 2, win.innerWidth - width - 8));
+    const below = win.innerHeight - r.bottom, above = r.top;
+    const up = below < Math.min(470 * scale, win.innerHeight * .47) + 16 && above > below;
+    list.style.setProperty('--part-left', (left - r.left) / scale + 'px');
+    list.style.setProperty('--part-width', width / scale + 'px');
+    list.style.setProperty('--part-height', (Math.min((up ? above : below) - 8, win.innerHeight * .47) / scale - 5) + 'px');
+    list.classList.toggle('part-above', up);
+  }
+  place();
+  const resize = win.ResizeObserver && new win.ResizeObserver(place);
+  const move = win.MutationObserver && new win.MutationObserver(place);
+  resize?.observe(bar);
+  move?.observe(bar, { attributes: true, attributeFilter: ['style'] });
+  win.addEventListener('resize', place);
+  return () => {
+    resize?.disconnect();
+    move?.disconnect();
+    win.removeEventListener('resize', place);
+  };
 }
 
 function makeChooser(ui, bar, npc, plan) {
@@ -57,13 +91,13 @@ function makeChooser(ui, bar, npc, plan) {
         ${plan.parts.map((part, i) => `<button type="button">
           <span class="part-loot" aria-hidden="true">${itemIconSVG(part.item, 32)}</span>
           <span class="part-body">
-            <span class="part-line"><b></b><small>${role(plan, i)}</small></span>
+            <span class="part-line"><b></b><kbd></kbd><small>${role(plan, i)}</small></span>
             <strong></strong><span class="part-bonus"></span><span class="part-number"></span>
             <span class="part-hint"></span><span class="part-pair"></span>
             <span class="part-prize"></span>
           </span>
         </button>`).join('')}
-        <p>Direct hits build break progress. Tap again to stop aiming or switch without losing progress.
+        <p>Direct hits build break progress. Choose the same part again to stop aiming or switch without losing progress.
           Openings give ${OPEN_BOOST}× progress and manual counters give ${COUNTER_BOOST}×.
           ${plan.limit > 1 ? `After one break, target another part for ${FOLLOW_BOOST}× progress for ${FOLLOW_MS / 1000}s.` : ''}
           Only the strongest progress bonus applies. Collect each broken part’s reward on victory.</p>
@@ -71,41 +105,53 @@ function makeChooser(ui, bar, npc, plan) {
     </details>`;
   const menu = box.querySelector('details');
   const summary = menu.querySelector('summary');
+  const list = menu.querySelector('.part-list');
   const cards = menu.querySelectorAll('button');
+  const current = () => ui._battleCardFoe === npc && battleBarFoe(ui.game) === npc && partPlan(ui.game, npc) === plan;
   const rows = Array.from(box.querySelectorAll('.part-picks button'), (button, i) => {
     const part = plan.parts[i], card = cards[i], item = getItem(part.item).name;
     setText(button.querySelector('b'), part.name);
     setText(card.querySelector('b'), part.name);
     setText(card.querySelector('.part-prize'), 'Loot · ' + item);
-    const select = () => {
-      if (ui._battleCardFoe !== npc || partPlan(ui.game, npc) !== plan) return;
+    const select = (viaKey = false) => {
+      if (button.disabled || !current()) return false;
       choosePart(ui.game, npc, i);
       menu.open = false;
-      button.focus({ preventScroll: true });
+      if (!viaKey || box.contains(doc.activeElement)) button.focus({ preventScroll: true });
       renderBossParts(ui, npc);
+      return true;
     };
-    button.addEventListener('click', select);
-    card.addEventListener('click', select);
+    button.addEventListener('click', () => select());
+    card.addEventListener('click', () => select());
     return {
+      select, key: card.querySelector('kbd'),
       button, card, status: button.querySelector('.part-values span'), bonus: button.querySelector('strong'),
       fill: button.querySelector('i'), effect: card.querySelector('strong'), count: card.querySelector('.part-number'),
       hint: card.querySelector('.part-hint'), pair: card.querySelector('.part-pair'), extra: card.querySelector('.part-bonus'),
     };
   });
-  menu.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !menu.open) return;
-    e.stopPropagation();
-    menu.open = false;
-    summary.focus({ preventScroll: true });
+  box.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault(); e.stopPropagation();
+    if (menu.open) {
+      menu.open = false;
+      summary.focus({ preventScroll: true });
+    } else e.target.blur();
   });
   // A ground tap closes the list even on touch browsers where tapping a
   // disclosure does not focus it. The same tap can still choose another part.
   const outside = e => { if (!menu.contains(e.target)) menu.open = false; };
-  const detach = () => doc.removeEventListener('pointerdown', outside, true);
+  let unfit;
+  const detach = () => {
+    doc.removeEventListener('pointerdown', outside, true);
+    unfit?.();
+    unfit = null;
+  };
   menu.addEventListener('toggle', () => {
     if (menu.open && menu.isConnected && ui._battleCardFoe === npc) {
       doc.addEventListener('pointerdown', outside, true);
       renderBossParts(ui, npc);
+      unfit ??= fitPartList(bar, box, list);
     } else detach();
   });
   bar.appendChild(box);
@@ -113,12 +159,27 @@ function makeChooser(ui, bar, npc, plan) {
     plan, rows, menu, summary, label: summary.querySelector('b'), bonus: summary.querySelector('strong'),
     hint: summary.querySelector('.part-why span'), time: summary.querySelector('time'),
     count: summary.querySelector('.part-count'), tactic: menu.querySelector('.part-tactic'),
+    shortcut(bound) {
+      const index = BOSS_PART_KEYS.indexOf(bound);
+      if (index >= 0) return rows[index].select(true);
+      if (bound !== BOSS_DETAILS_KEY || !current()) return false;
+      menu.open = !menu.open;
+      if (menu.open) summary.focus({ preventScroll: true });
+      else if (box.contains(doc.activeElement)) doc.activeElement.blur();
+      return true;
+    },
     remove() { detach(); box.remove(); },
   };
 }
 
 function attr(node, name, value) {
   if (node.getAttribute(name) !== value) node.setAttribute(name, value);
+}
+
+function keyHint(node, key, text) {
+  if (key) attr(node, 'aria-keyshortcuts', key);
+  else node.removeAttribute('aria-keyshortcuts');
+  attr(node, 'title', key ? text + ' (' + key + ')' : text);
 }
 
 // Keep native focus, open state and scroll position while the combat HUD
@@ -148,7 +209,7 @@ export function renderBossParts(ui, npc) {
   setText(view.count, count);
   attr(view.summary, 'data-opening', String(!!cue.bonus));
   attr(view.summary, 'aria-label', `Part details · ${count} broken · ${tip}`);
-  attr(view.summary, 'title', tip);
+  keyHint(view.summary, shortcutLabel(ui.game.shortcutBindings, BOSS_DETAILS_KEY), 'Part details · ' + tip);
   if (view.menu.open) {
     const follow = outlook.followSeconds > 0 && cue.bonus !== FOLLOW_BOOST + '×'
       ? ` · Follow-up ${FOLLOW_BOOST}× for ${seconds(outlook.followSeconds)}` : '';
@@ -173,7 +234,8 @@ export function renderBossParts(ui, npc) {
     attr(button, 'data-state', part.broken ? 'broken' : done ? 'locked' : bonus ? 'open' : 'ready');
     const detail = [caption, opening.bonus].filter(Boolean).join(' · ');
     attr(button, 'aria-label', [part.name, role(plan, i), status, detail, bonus && bonus + ' break progress'].filter(Boolean).join(' · '));
-    attr(button, 'title', `${action} · ${part.name} · ${detail}`);
+    const key = disabled ? '' : shortcutLabel(ui.game.shortcutBindings, BOSS_PART_KEYS[i]);
+    keyHint(button, key, `${action} · ${part.name} · ${detail}`);
     setText(row.status, status);
     setText(row.bonus, bonus);
     const fill = progress(part);
@@ -182,6 +244,7 @@ export function renderBossParts(ui, npc) {
       row.progress = fill;
     }
     if (!view.menu.open) return;
+    setText(row.key, key);
     if (card.disabled !== disabled) card.disabled = disabled;
     attr(card, 'aria-pressed', String(aimed));
     setText(row.effect, caption);

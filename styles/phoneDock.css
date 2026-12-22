@@ -7,7 +7,8 @@
   user-select: none;
   border-radius: 12px;
 }
-#game-root #sidepanel.phone-enhanced #panel-tabs .tab-btn.pd-unread::after {
+#game-root #sidepanel #panel-tabs .tab-btn.pd-unread { position: relative; }
+#game-root #sidepanel #panel-tabs .tab-btn.pd-unread::after {
   content: "";
   position: absolute;
   top: 3px;
@@ -24,7 +25,7 @@
   background: var(--panel-wash);
 }
 #game-root #sidepanel.phone-enhanced #panel-tabs .tab-btn:active .tab-label { color: var(--sv-ink); }
-#game-root #sidepanel.phone-enhanced :is(#open-wardrobe, .pd-tools[hidden]) { display: none; }
+#game-root #sidepanel:is(.phone-enhanced, .desk-shortcuts) :is(#open-wardrobe, .pd-tools[hidden]) { display: none; }
 
 /* One horizontal row for filters, another for the active menu's shortcuts.
    Independent native scroll areas leave the inventory's vertical fling alone. */
@@ -50,13 +51,13 @@
   white-space: nowrap;
 }
 #game-root #sidepanel.phone-enhanced .pd-tools button { flex: 1 1 0; }
-#game-root #sidepanel.phone-enhanced .pd-tools button:first-child { background: var(--sv-mint-soft); }
-#game-root #sidepanel.phone-enhanced .pd-tools .pd-preview {
+#game-root #sidepanel .pd-tools button:first-child { background: var(--sv-mint-soft); }
+#game-root #sidepanel .pd-tools .pd-preview {
   padding: 0 6px;
   background: linear-gradient(120deg, var(--sv-mint-soft), var(--sv-cream-hi));
 }
 #game-root #sidepanel.phone-enhanced .pd-tools canvas { width: 54px; height: 54px; }
-#game-root :is(#sidepanel.phone-enhanced, #modal-body) button.pd-action {
+#game-root :is(#sidepanel, #modal-body) button.pd-action {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -74,19 +75,46 @@
   text-align: center;
   touch-action: manipulation;
 }
-#game-root :is(#sidepanel.phone-enhanced, #modal-body) .pd-art {
+#game-root :is(#sidepanel, #modal-body) .pd-art {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   pointer-events: none;
 }
-#game-root :is(#sidepanel.phone-enhanced, #modal-body) button.pd-action:focus-visible {
+#game-root :is(#sidepanel, #modal-body) button.pd-action:focus-visible {
   outline: 3px solid var(--sv-petrol);
   outline-offset: 2px;
 }
-#game-root :is(#sidepanel.phone-enhanced, #modal-body) button.pd-action:active {
+#game-root :is(#sidepanel, #modal-body) button.pd-action:active {
   box-shadow: inset 0 2px 0 rgb(20 32 43 / 20%);
+}
+
+/* Keep every shortcut visible at the narrowest floating window width.
+   Only the touch dock needs a horizontal swipe to see more actions. */
+#game-root #sidepanel.desk-shortcuts .pd-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 9px;
+}
+#game-root #sidepanel.desk-shortcuts .pd-tools[data-tab="combat"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#game-root #sidepanel.desk-shortcuts .pd-tools[data-tab="skills"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#game-root #sidepanel.desk-shortcuts .pd-tools button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 4px;
+  font-size: var(--view-label, 14px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#game-root #sidepanel.desk-shortcuts .pd-tools canvas { width: 42px; height: 42px; }
+@container svview (max-width: 395px) {
+  #game-root #sidepanel.desk-shortcuts .pd-tools[data-tab="skills"] button { flex-direction: column; gap: 2px; }
+}
+@media (hover: hover) {
+  #game-root #sidepanel.desk-shortcuts .pd-tools button:hover,
+  #game-root #modal-body button.pd-action:not(:disabled):hover { background: var(--sv-gold-soft); }
 }
 #game-root #modal-body .pd-hint {
   font: 800 14px/1.25 var(--font);

@@ -5,6 +5,7 @@ import { warmIsland, launchIsland } from './data/launchIsland.js';
 import { UI } from './ui/ui.js';
 import { Renderer } from './render/renderer.js';
 import { installTouchTargeting } from './ui/targetTouch.js';
+import { computerControls } from './ui/computerControls.js';
 import { Input, guardTouchZoom, guardPageShift, clickSecondFingerTaps } from './engine/input.js';
 import { MovePad } from './engine/movepad.js';
 import { Sfx } from './audio/sfx.js';
@@ -160,6 +161,7 @@ if (!loop.active) await loop.whenActive();
 
 game.deviceProfile = deviceProfile(await detectedDevice);
 game.desktopDisplay = desktop ? desktopOptions(game.deviceProfile.defaults) : null;
+game.computerControls = desktop ? computerControls() : null;
 game.maxSmoothness = game.highRefresh = false;
 try {
   game.maxSmoothness = localStorage.getItem(smoothKey) === '1';
@@ -337,7 +339,9 @@ function inspectVisitor(x, y) {
 input.onLeftClick((x, y, event) => {
   if (title.active) return;
   if (event?.shiftKey && inspectVisitor(x, y)) return;
-  handsOn(game); game.onLeftClick(x, y, event?.type === 'touchstart');
+  // Only a real mouse press has a matching mouseup. Forwarded window
+  // dismissals below stay one-shot and cannot leave a gesture waiting.
+  handsOn(game); game.onLeftClick(x, y, event?.type === 'touchstart', event?.type === 'mousedown');
 });
 input.onRightClick((x, y) => {
   if (title.active || inspectVisitor(x, y)) return;

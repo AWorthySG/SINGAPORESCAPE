@@ -2,6 +2,7 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL_BOSS_IDS } from '../src/data/npcs.js';
+import { SUMMIT_BY_ID } from '../src/data/summitHunts.js';
 import { FIELD_BOSS_ART } from '../src/data/fieldEncounters.js';
 import { NPC } from '../src/game/npc.js';
 import { partPlan, partVisual, choosePart, strikePart, finishParts } from '../src/game/bossParts.js';
@@ -23,12 +24,13 @@ function fight(id) {
 
 test('each boss painting has three anchors and each articulated target names a real layer', () => {
   for (const id of [...ALL_BOSS_IDS, ...FIELD_BOSS_ART]) {
-    assert.equal(BOSS_PAINT_ANCHORS[id]?.length, 3, id);
+    const art = SUMMIT_BY_ID[id]?.art || id;
+    assert.equal(BOSS_PAINT_ANCHORS[art]?.length, 3, id);
     if (FIELD_BOSS_ART.has(id)) continue;
     assert.equal(BOSS_BREAK_STYLES[id]?.length, 5, id);
-    const rig = rigInfo(id);
+    const rig = rigInfo(art);
     if (!rig || rig.kind === 'species') continue;
-    const anchors = BOSS_ANCHORS_AK[id] || BOSS_ANCHORS_LZ[id];
+    const anchors = BOSS_ANCHORS_AK[art] || BOSS_ANCHORS_LZ[art];
     assert.equal(anchors?.length, 3, id);
     for (const [name] of anchors) assert.ok(rig.order.includes(name), id + ' ' + name);
   }

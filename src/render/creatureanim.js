@@ -18,7 +18,7 @@ export function worldCreatureScale(def) {
 // up from its tile, keeping the contact shadow and tap target on the same row.
 export const creatureRise = (def, scale) => def?.boss || def?.worldBoss ? 13.5 * (scale - 1) : 0;
 export const creatureFoot = (def, scale) => def?.boss || def?.worldBoss ? 12 : 12 * scale;
-export const creatureBarY = (def, scale) => def?.boss || def?.worldBoss ? 12 - 34 * scale - 10 : -20 * scale - 6;
+export const creatureBarY = (def, scale) => def?.boss || def?.worldBoss ? 12 - (def?.summit ? 41 : 34) * scale - 10 : -20 * scale - 6;
 
 // ---------------- A rhythm of its own ----------------
 // Each creature breathes, bobs and fidgets on its own phase and tempo, so a

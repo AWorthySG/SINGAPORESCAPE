@@ -747,8 +747,11 @@ export const CHAPTERS = [
         id: 'bosses', title: 'Bosses',
         summary: 'Huge fights with a signature move, ground attacks and a mechanic.',
         body: [
-          `There are **${ALL_BOSS_IDS.length} bosses** across the island. Each has a signature move, red ground markers to step out of, and one [[boss-mechanics|mechanic]] you must deal with. The Monster Codex shows a boss's mechanic before you fight it.`,
+          `There are **${ALL_BOSS_IDS.length} bosses** across the island. Watch for signature moves, red ground markers and special [[boss-mechanics|mechanics]]. The Monster Codex previews a boss’s opening mechanic.`,
           { list: [
+            'Open **Boss Finder → Summit hunts** for 30 bosses from level 10,000 to 80,000. Choose **Phase guide** to plan a fight or **Go** to reach its lair.',
+            'Each Summit boss has three phases. Marks on its health bar show when its attacks change. Watch for the new instruction. Healing never rolls a phase back and broken parts stay broken.',
+            'Interrupt a cast with a skill, take out the linked healers or stay in each green refuge. Success exposes the boss for extra damage. Keep an attack ready for that opening.',
             'Regular bosses start at their listed difficulty. After beating a repeatable boss, choose **Scaled rematch** in Boss Finder for a tougher next fight. The challenge is set when you choose it, and you can cancel before engaging.',
             'At twice the listed boss level or higher, a scaled rematch at its permanent lair earns **three clears** towards your chosen trophy in the Collection log. You still get one kill and one set of drops.',
             'A boss rolls its drop table ten times and the rare drop table five times. It also rolls for an accessory and up to three pieces suited to your class. The boss’s original level limits the gear tier and [[quality]] even in a scaled rematch.',
