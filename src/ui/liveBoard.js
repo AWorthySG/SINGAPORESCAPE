@@ -9,6 +9,7 @@ import { heroArtSrc } from '../render/sprites.js';
 import { setAttr, setHidden, setStyle, setText } from './uifx.js';
 import { duelSkill } from './duelSkills.js';
 import { livePoint, mountLiveStage } from './liveStage.js';
+import { heldSkillPreview } from './liveSkillPreview.js';
 import { createBasicLock, LOCK_FRESH_MS } from '../arena/liveLock.js';
 import { lookLine } from '../arena/liveLook.js';
 import { mountLiveHud } from './liveHud.js';
@@ -30,7 +31,8 @@ const duration = ms => +(ms / 1000).toFixed(3) + 's';
 export const manualControls = `
   <p><b>Lock</b> · Your basic attack repeats against the nearest visible rival in range. The gold ring stays on that rival until they leave reach, take cover or fall. Tap another rival to switch. Turn Lock off for manual attacks.</p>
   <p><b>Keyboard and mouse</b> · Move with WASD. Click a rival to select them. Aim skills with the mouse or arrows and fine-tune with Q and E. With Lock off, click or press Z for each attack.</p>
-  <p><b>Skill buttons</b> · Tap or click to aim at the rival in the gold ring. Without a lock, a tap uses your last aim. Drag from a skill to aim it yourself, then release to cast. Drag back to cancel.</p>
+  <p><b>Skill buttons</b> · Tap or click to aim at the rival in the gold ring. Without a lock, a tap uses your last aim. Hold to preview, drag to steer and release to cast. Drag back to cancel.</p>
+  <p><b>Aiming</b> · The dashed ring shows maximum range. Arrows point along the shot or swing. The first rival caught in the shaded area takes the hit. A red cross marks cover. Mint arrows show your dash or retreat.</p>
   <p><b>Touch</b> · Move with the stick while aiming with your other thumb. Tap a rival to switch targets. With Lock off, tap the field to attack that spot.</p>
   <p><b>Combo</b> · Queue a skill during a locked basic attack or in the final ${FOLLOW_WINDOW / 1000}s of another move. A queued tap tracks that rival until casting starts. A queued drag keeps its direction. Tap again or press Esc to cancel.</p>
   <p><b>Defend</b> · Tap Guard or press G to block. Use it while moving to dodge. Both interrupt a cast. Missed and interrupted attacks still spend SP and start their cooldown.</p>`;
@@ -160,8 +162,8 @@ function roster(node, fighters, users, seat) {
 
 export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto = false, practice = false }) {
   const brief = window.matchMedia?.('(pointer: coarse)').matches
-    ? 'Tap a skill to target the gold ring. Drag to aim.'
-    : 'Click a skill to target the gold ring. Drag to aim or use hotkeys.';
+    ? 'Tap for the gold ring. Hold to preview and drag to aim.'
+    : 'Click for the gold ring. Hold to preview and drag to aim, or use hotkeys.';
   const root = document.createElement('div');
   root.className = 'lb-board';
   root.innerHTML = `
@@ -320,7 +322,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   }
   function clearDrag() {
     if (!drag) return;
-    controls.get(drag.key).button.classList.remove('lb-aiming');
+    controls.get(drag.key).button.classList.remove('lb-aiming', 'lb-cancelling');
     drag = null;
     point = null;
     setText(hint, brief);
@@ -382,7 +384,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   listen(lockButton, 'click', () => {
     lockOn = !lockOn;
     showLock();
-    setText(hint, lockOn ? 'Tap a skill to target the gold ring. Drag to aim.' : 'Aim and tap the field or press Z for each attack.');
+    setText(hint, lockOn ? brief : 'Aim and tap the field or press Z for each attack.');
   });
   setAttr(autoButton, 'aria-pressed', autoOn);
   setHidden(autoButton, !onAuto);
@@ -408,7 +410,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       e.preventDefault(); e.stopPropagation();
       if (down) {
         if (next) { next = null; setText(hint, 'Follow-up cancelled'); }
-        if (drag) clearDrag();
+        if (drag) { aim = drag.initial; clearDrag(); }
         else if (!guide.hidden) showGuide(false);
       }
       return;
@@ -490,17 +492,22 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.hypot(dx, dy) < 9) {
-      if (drag.moved) {
+      if (drag.moved && !drag.cancel) {
         drag.cancel = true;
         aim = drag.initial;
+        controls.get(drag.key).button.classList.add('lb-cancelling');
         setText(hint, 'Release to cancel');
       }
       return;
     }
     // A skill button behaves like a second, independent aiming stick.
     // Use the court's projection for the angle, including on small screens.
+    // Convert both positions with today's camera. Walking with the other
+    // thumb must not turn a held aim between pointermove and pointerup.
+    const origin = livePoint(canvas, drag.x, drag.y);
     const to = livePoint(canvas, e.clientX, e.clientY);
-    aimAt(to.x - drag.origin.x, to.y - drag.origin.y);
+    aimAt(to.x - origin.x, to.y - origin.y);
+    if (drag.cancel) controls.get(drag.key).button.classList.remove('lb-cancelling');
     if (drag.cancel || !drag.moved) setText(hint, 'Release to cast · Drag back to cancel');
     drag.moved = true;
     drag.cancel = false;
@@ -517,8 +524,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       return;
     }
     point = null;
-    drag = { id: e.pointerId, key, field, x: e.clientX, y: e.clientY, initial: aim,
-      origin: livePoint(canvas, e.clientX, e.clientY) };
+    drag = { id: e.pointerId, key, field, x: e.clientX, y: e.clientY, initial: aim };
     capture(e);
     controls.get(key).button.classList.add('lb-aiming');
     setText(hint, field ? manualLock() ? 'Release to select a rival' : 'Release to attack'
@@ -595,13 +601,15 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     setText(time, clock(state.end - Math.max(now, state.start)));
     const distance = Math.hypot(me.x - other.x, me.y - other.y);
     const current = drag?.key || next?.key || 'Z';
-    const reach = liveAim(state, seat, current).reach;
+    const held = drag?.preview;
+    const reach = (held || liveAim(state, seat, current)).reach;
     // Battleground matches show the hawker points and the closing ring.
     // The battleground's HUD shows the hawker points; the court has none.
     const points = !hud && state.points?.length && state.rules?.objective ? ' · ' + state.points.join('–') : '';
     if (countdown <= 0) setText(band, (state.ring ? 'Ring' : bands[liveRange(distance)]) + points);
     const blocked = manualLock() && current === 'Z' && !locked && countdown <= 0 && distance <= reach;
-    setText(range, locked && current === 'Z' ? 'Locked on' : blocked ? 'No lock' : !reach ? 'Support' : distance <= reach ? current + ' in reach' : 'Out of reach');
+    setText(range, drag?.cancel ? 'Cancel' : held ? held.label : locked && current === 'Z' ? 'Locked on'
+      : blocked ? 'No lock' : !reach ? 'Support' : distance <= reach ? current + ' in reach' : 'Out of reach');
     setText(controls.get('Z').label, locked ? 'Locked' : 'Attack');
     setText(controls.get('G').label, (last.x || last.y) && me.rootUntil <= now ? 'Dodge' : 'Guard');
     time.classList.toggle('lb-urgent', state.end - now <= 10000);
@@ -636,7 +644,8 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       setAttr(slot.button, 'aria-label', slot.name + ', ' + key + (slot.cost ? ', ' + slot.cost + ' SP' : '') + status);
     }
     const combo = options?.length && opener + ' → ' + options.join(' or ') + ' · ' + options.map(key => choices[key]).join(' / ');
-    setText(stats, next ? `Next · ${next.key} · ${seconds(Math.max(0, next.at - now))}`
+    setText(stats, drag?.cancel ? 'Drag out to aim again' : held ? held.detail
+      : next ? `Next · ${next.key} · ${seconds(Math.max(0, next.at - now))}`
       : combo || (locked ? 'Locked on · ' + users[locked.seat] : statLine));
   }
 
@@ -688,7 +697,12 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       // updates to 25 per second. Taps always send the latest direction.
       const preview = previewAim(locked);
       if (stamp - sentAt >= 40) output(null, preview);
-      stage.update(view, now, { ax: preview.ax, ay: preview.ay, lockSeat: locked?.seat, key: drag?.key || next?.key || 'Z' });
+      if (drag && !drag.field) {
+        drag.preview = !drag.cancel && view.fighters[seat].hp > 0 && view.winner == null
+          ? heldSkillPreview(view, seat, drag.key, preview) : null;
+      }
+      stage.update(view, now, { ax: preview.ax, ay: preview.ay, lockSeat: locked?.seat,
+        key: drag?.key || next?.key || 'Z', held: drag?.preview, cancel: drag?.cancel });
     }
     if (stamp - lastPaint >= 50 || !lastPaint) { paint(now); hud?.update(view, now); lastPaint = stamp; }
     frame = requestGameFrame(tick);

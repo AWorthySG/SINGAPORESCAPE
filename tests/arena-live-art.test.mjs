@@ -10,10 +10,52 @@ import { LIVE_MAPS, lineOfSight } from '../src/arena/liveMap.js';
 import { LIVE_ART, canalBridges, coverLayout, createLiveArt, pillarShape, viaducts } from '../src/ui/liveArt.js';
 import { feedLines, pointRows, ringNotice, sideOf, visibleSeats } from '../src/ui/liveHud.js';
 import { nameTag } from '../src/ui/liveStage.js';
+import { heldSkillPreview } from '../src/ui/liveSkillPreview.js';
 
 const T0 = 1800000000037;
 const map = LIVE_MAPS.battleground;
 const match = (mode, classes) => createLiveMatch(classes, T0, { map: 'battleground', mode });
+
+test('a held skill uses its own shape and clips only the part hidden by cover', () => {
+  const right = { ax: 1, ay: 0 };
+  const s = match('1v1', ['sniper', 'rogue']);
+  const me = s.fighters[0];
+  const block = map.solids.find(r => r.kind === 'hdb');
+  Object.assign(me, { x: block.x - 100, y: block.y + 20 });
+  const before = structuredClone(s);
+  const lane = heldSkillPreview(s, 0, 'X', right);
+  assert.equal(lane.reach, 785);
+  assert.equal(lane.radius, 42);
+  assert.ok(lane.wall);
+  assert.ok(Math.abs(lane.length - 100) < 1e-6);
+  const up = heldSkillPreview(s, 0, 'B', { ax: 0, ay: -1 });
+  assert.equal(up.radius, 65);
+  assert.equal(up.length, me.y);
+  assert.equal(up.wall, false);
+  assert.deepEqual(s, before, 'exploring directions never starts a cast or spends SP');
+
+  const duel = match('1v1', ['knight', 'sniper']);
+  Object.assign(duel.fighters[0], { x: me.x, y: me.y });
+  const arc = heldSkillPreview(duel, 0, 'X', right);
+  assert.equal(arc.arc, .8 * Math.PI);
+  assert.ok(arc.cone.some(([x, y]) => Math.abs(x - 100) < 1e-6 && y === 0), 'front stops at the wall');
+  assert.ok(arc.cone.some(([x, y]) => y < -100 && Math.hypot(x, y) > 194), 'open side keeps full reach');
+  assert.equal(arc.landing, null, 'push moves the rival');
+});
+
+test('support previews distinguish the caster, a retreat, roots and a blocked dash', () => {
+  const right = { ax: 1, ay: 0 };
+  const s = createLiveMatch(['sniper', 'knight'], T0);
+  const retreat = heldSkillPreview(s, 0, 'C', right);
+  assert.equal(retreat.attack, false);
+  assert.equal(retreat.landing.x, s.fighters[0].x - 110);
+  s.fighters[0].rootUntil = T0 + 2000;
+  assert.equal(heldSkillPreview(s, 0, 'C', right).landing, null);
+  s.fighters[1].x = 965;
+  assert.equal(heldSkillPreview(s, 1, 'T', right).landing.x, 1000);
+  s.fighters[1].x = s.fighters[0].x + 120;
+  assert.equal(heldSkillPreview(s, 1, 'T', right).label, 'Self only');
+});
 
 test('every picture the battleground uses is a real file in assets/', () => {
   for (const [key, src] of Object.entries(LIVE_ART)) {
