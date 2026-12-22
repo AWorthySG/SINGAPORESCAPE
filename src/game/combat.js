@@ -103,6 +103,17 @@ export function skillDamageBoost(max, basicMax, hits, guaranteed, chaos) {
   return Math.max(Math.ceil(strongestBasic / (10 * hits)), Math.ceil((strongestBasic + 1) / hits) - weakest);
 }
 
+/** A bonus strike on a flurry used to add only a fraction of the power
+ * it added to a single-hit skill. Give each extra strike on a multi-hit
+ * ultimate at least a standard heavy hit's power. Spread the added power
+ * evenly across the actual hits, before the damage floor and crit rolls.
+ * Spell echoes already copy the whole spell. */
+export function ultimateHitScale(ability, extra) {
+  if (!extra || ability?.tier !== 'ultimate' || !(ability.hits > 1) || ability.mode === 'magic') return 1;
+  const bonusWeight = Math.max(1, 1.65 / ability.dmgMul);
+  return (ability.hits + extra * bonusWeight) / (ability.hits + extra);
+}
+
 /** Scale the completed roll once, before crits and damage-linked effects.
  * The off-hand shares this adjustment but keeps its own normal damage roll. */
 export function scaleSkillRoll(damage, ability) {

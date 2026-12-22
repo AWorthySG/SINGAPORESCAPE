@@ -82,7 +82,7 @@ import { moralDialogue, MORAL_BY_ID, MORAL_EVENTS, moralCoins } from '../data/mo
 import { ALL_MONSTER_IDS as MONSTER_IDS, ALL_BOSS_IDS as BOSS_IDS, getNpc, rankOf } from '../data/npcs.js';
 import { skillProgress, skillXpToNext, maxLevelFor } from '../data/xp.js';
 import { stackLabel, capitalize, formatNumber, shortNumber, hudNumber, aOrAn } from '../core/utils.js';
-import { RHYTHM_MAX, levelBonuses, playerMagicVsNpc } from '../game/combat.js';
+import { RHYTHM_MAX, levelBonuses, playerMagicVsNpc, ultimateHitScale } from '../game/combat.js';
 import { CHI, chiStacks } from '../game/monk.js';
 import { PROFESSION_MAX, PROFESSION_RESOURCE, professionPoints } from '../game/professionCombat.js';
 import { classPassivesGuideHTML, professionMeterGuide } from './classpassivesguide.js';
@@ -260,6 +260,7 @@ function skillStrikeDetails(ab, weaponType) {
   }
   if (strike.guaranteed) details.push('Rolls at least half the maximum damage');
   if (strike.postRollMult) details.push(`After the roll, each hit deals ${+strike.postRollMult.toFixed(2)}× damage before crits`);
+  if (ultimateHitScale(strike, 1) > 1) details.push('Bonus strikes add extra power across the entire flurry');
   if (strike.aoe) {
     const centre = strike.smoke ? 'you' : strike.groundAim ? 'your aim point or target' : 'the target';
     details.push(ab.tier === 'ultimate'
@@ -752,8 +753,8 @@ export class UI {
     // inventory events often arrive many times in the same combat beat.
     const dirtyProgress = () => { this._trkInputsChanged = true; };
     for (const ev of ['inventory', 'bank', 'skills', 'levelup', 'xp', 'karma', 'equipment']) this.bus.on(ev, dirtyProgress);
-    // Item totals and skill lessons can change without a quest hand-in.
-    for (const event of ['inventory', 'skills']) this.bus.on(event, () => {
+    // Items, lessons and the XP preview can change without a quest hand-in.
+    for (const event of ['inventory', 'skills', 'levelup', 'play', 'gatherstreak', 'trailchange', 'slayer']) this.bus.on(event, () => {
       this._soon('journalProgress', () => this.renderQuestPanel(), 700);
     });
     // A sweep that fells several bounty targets in one tick redraws the journal once (same frame).
@@ -1399,7 +1400,7 @@ export class UI {
       }).join('');
       const main = options ? `<label class="trk-main-choice">Main quest
         <select><option value="">First available quest</option>${options}</select>
-        <small>Choosing a quest keeps it on the HUD and sets the Next quest shortcut.</small></label>` : '';
+        <small>Your main quest sets the Next quest shortcut and directs Auto quest. The buttons below only change what appears on the HUD.</small></label>` : '';
       body.innerHTML = main + '<div class="objective-choices">' + this._trkObjectives.map(({ id, label }) => {
         return `<button type="button" data-objective="${escapeHtml(id)}">${escapeHtml(label)}</button>`;
       }).join('') + '</div><div class="dialogue-options trk-picker-actions"><button type="button" class="dialogue-option" data-objective-done>Done</button></div>';

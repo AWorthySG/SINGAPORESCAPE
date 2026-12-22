@@ -10,6 +10,12 @@ const TICK = 600;
 const conflict = () => new HttpError(409, 'Your cloud save has changed. Reconnect to load it.', 'conflict');
 const tooLarge = () => new HttpError(413, 'The save is too large to hand over.', 'too_large');
 
+async function awayEngine(save) {
+  const engine = await import('../src/game/away.js');
+  if (save.awayWork?.kind === 'quest' && save.classJobs?.active) await engine.classJobsReady;
+  return engine;
+}
+
 async function park(deps, user, { baseRev, save, delta, automatic }) {
   // Only the exact acknowledged account revision may supply unchanged
   // fields. The final CAS also catches writers racing reconstruction.
@@ -33,7 +39,7 @@ async function park(deps, user, { baseRev, save, delta, automatic }) {
   const raw = JSON.stringify(save);
   const size = Buffer.byteLength(raw);
   if (size > MAX_SAVE_BYTES) throw tooLarge();
-  const { validSave, saveSummary } = await import('../src/game/away.js');
+  const { validSave, saveSummary } = await awayEngine(save);
   if (!validSave(save)) throw new HttpError(400, 'This activity cannot continue on the server. Reopen the game to keep playing.', 'unsupported');
   const savedAt = deps.now();
   const session = randomUUID();
@@ -105,7 +111,7 @@ async function update(deps, name, claim, deadline) {
   let summary = meta.summary;
   if (away.reason === 'running' && until - away.through >= TICK) {
     try {
-      const { advanceAway, saveSummary } = await import('../src/game/away.js');
+      const { advanceAway, saveSummary } = await awayEngine(save);
       while (until - away.through >= TICK && Date.now() < deadline - 200) {
         const result = advanceAway(save, until - away.through, { deadline, fight: away.fight });
         if (!result) {

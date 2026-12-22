@@ -112,7 +112,7 @@ import { agilityLapKey, recordAgilityLap, recordFishHaul } from './fieldrecords.
 import { gatherRaincaps, installFieldSites, syncFieldSites } from './fieldweather.js';
 import { syncWeatherChanges } from './weatherChanges.js';
 import {
-  playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, hitRollMin, skillDamageBoost, activeStrikeDamage, scaleSkillRoll, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
+  playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, hitRollMin, skillDamageBoost, activeStrikeDamage, scaleSkillRoll, ultimateHitScale, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
   playerRangedVsNpc, arrowShot, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, critMultiplier, expectedCritMultiplier, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
   playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
@@ -199,6 +199,7 @@ import { awardQuestPayout } from './questRewards.js';
 import { QUESTS, CHAMPION_QP, REDEMPTION_GOAL, CORRUPTION_GOAL } from '../data/quests.js';
 import { CLUE_TIERS, CLUE_SPOTS, clueTierForLevel } from '../data/clues.js';
 import * as RQ from './regionquests.js';   // region story quests
+import { classJobLine, isClassJob } from './classquests.js';
 import { Story } from './story.js';   // the main story, lore pages, story events and scenes
 import { payMoral, chooseQuest } from './questchoices.js';   // Good / Evil choices in the quest lines
 import * as Life from './npclife.js';   // living NPCs, region reputation, consequences (npclife.js)
@@ -819,8 +820,10 @@ export class Game extends GameFields {
     this.gatherPicks = new Set(); // ...or exactly the kinds you ticked in a skill guide (kept between sessions)
     this.gatherRanges = {};       // saved per skill, with a fresh centre for each round
     this.autoQuest = false;       // auto quest: work through quests by yourself (see _autoQuestTick)
-    this.autoQuestId = null;      // the quest auto quest is on (the one you last pressed Go on)
-    this.primaryQuestId = null;   // the player's own Next quest shortcut, independent of Auto quest
+    this.autoQuestId = null;      // an explicit Go overrides the main quest until completed
+    this.primaryQuestId = null;   // the saved main quest, also used by the Next quest shortcut
+    this._autoQuestCurrent = null; // automatic selection, never promoted to an explicit choice
+    this._questFoe = null;        // the individual spawned for a named quest battle
     this._autoSkip = new Map();   // npc entityId -> tick until which it is skipped (unreachable)
     this._autoFled = new Map();   // npc entityId -> tick until which it is only answered once it catches up (see _autoFlee)
     this._autoSkipSaid = new Set();   // bosses auto battle has said it is skipping as too strong
@@ -916,6 +919,8 @@ export class Game extends GameFields {
     };
     this.bus.on('quest', () => {
       if (this.primaryQuestId && this.quests[this.primaryQuestId]?.state !== 'active') this.primaryQuestId = null;
+      if (this.autoQuestId && (this.quests[this.autoQuestId]?.state === 'done' ||
+          (isClassJob(this.autoQuestId) && this.classJobs?.active?.id !== this.autoQuestId))) this.autoQuestId = null;
       this.checkAchievements();
       this.saveSoon = true;
     });
@@ -2168,7 +2173,7 @@ export class Game extends GameFields {
       // Songbird Keeping: the bird corner's board opens its window; a session (or a contest round) runs there (songbirds.js).
       case 'birdmenu': return this._tickArrival(a, a.obj, true, () => this.bus.emit('songbirdopen'));
       case 'songbird': return this.songbirds.tickAction(a);
-      case 'farm': return this._tickArrival(a, a.obj, true, () => { this.tendPatch(a.obj, a.seed); if (this.autoGather) this._autoLife = { kind: 'farm' }; });
+      case 'farm': return this._tickArrival(a, a.obj, true, () => { this.tendPatch(a.obj, a.seed); if (this.autoGather && !this.autoQuest) this._autoLife = { kind: 'farm' }; });
       case 'pen': return this.keeping.tickAction(a);   // a few ticks' work at an animal pen (kampongkeeping.js)
       // One-shot arrival actions (open a UI / talk).
       case 'cookmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openCookMenu(a.obj), 'interact:workbench');
@@ -2220,7 +2225,11 @@ export class Game extends GameFields {
       case 'openshop': return this._tickArrival(a, a.target, true, () => this.ui?.openShop(a.shop), 'interact:shop');
       case 'talk': return this._tickArrival(a, a.target, true, () => this.ui?.openDialogue(a.npc, null, a.questId), 'interact:talk');
       case 'storyobj': return this._tickArrival(a, a.target, true, () => this.story.useObject(a.obj));
-      case 'questtalk': return this._tickArrival(a, a.target, true, () => this._autoQuestTalk(a.quest, a.npc));
+      case 'questtalk': return this._tickArrival(a, a.target, true, () => {
+        // A route can outlive a moving NPC, its objective or Auto Quest itself.
+        if (this.autoQuest && a.quest === this.autoQuestPick() && a.npc.alive && this._isReached(a.npc, true))
+          this._autoQuestTalk(a.quest, a.npc);
+      });
       default: p.clearAction();
     }
   }
@@ -2328,7 +2337,7 @@ export class Game extends GameFields {
     if (gather && obj?.objId) {
       if (!specialNode(obj)) this._rememberGather(obj.objId);
     }
-    if (gather && this.autoGather && obj?.objId) {
+    if (gather && this.autoGather && !this.autoQuest && obj?.objId) {
       // A node you chose yourself (Interact, a Go), not one the Life skills
       // shortcut or auto gather took you to (a.best), ends "the best you can":
       // plain auto gather carries on from it. One of the kind the mode is on
@@ -2406,6 +2415,7 @@ export class Game extends GameFields {
   /** Move to another ready selection when this one runs dry or becomes
    *  unusable. A manual single-kind job keeps its original stopping rules. */
   _autoGatherNext(a, obj) {
+    if (this.autoQuest) return false;   // follow the quest's next step, even when this node just ran dry
     const gone = obj.depleted || this.world.objectAt(obj.x, obj.y) !== obj;
     if (!gone && !this._autoLife?.picks) return false;
     if (this.inventory.freeSlots() <= 0) { this.msg('Your bag is full: auto gather stops.', 'system'); return false; }
@@ -2726,7 +2736,7 @@ export class Game extends GameFields {
   _autoLifeTick() {
     const job = this._autoLife;
     const p = this.player;
-    if (!job || !this.autoGather || p.action || p.isMoving || this.autoBattle || this.waves.active || this.ui?.modal?.kind === 'bank') return;
+    if (!job || !this.autoGather || this.autoQuest || p.action || p.isMoving || this.autoBattle || this.waves.active || this.ui?.modal?.kind === 'bank') return;
     if (job.kind === 'gather') {
       // Resume a manual kind or advance to the next ready pick in this skill.
       if (this.inventory.freeSlots() <= 0 || this._autoFishingBlocker()) return;
@@ -4288,6 +4298,7 @@ export class Game extends GameFields {
     dmgM *= abM * (activePierce ? gearM(gb, basicPierce + activePierce) : mainGear) * mainPower;
     // Roll once per attack. A spell pays for one cast and echoes its damage.
     const extra = rollExtraStrikes(extraStrikeBonus(perk.extra, gb.extra));
+    dmgM *= ultimateHitScale(ab, extra);
     const echoes = mode === 'magic' ? extra : 0;
     const hits = mode === 'magic' ? 1 : Math.max(spec?.hits || 1, ab?.hits || 1) + extra;
     const guaranteed = !!(ab?.guaranteed || signature?.guaranteed);
@@ -6209,6 +6220,7 @@ export class Game extends GameFields {
     // resolves) instead of idling until the next world tick.
     if (this.autoBattle) { this._autoLast = null; this._autoRetarget = true; }
     RQ.onRegionKill(this, npc);
+    if (this._questFoe === npc) this._questFoe = this._questTarget = null;
     this.story.onKill(npc);   // lore page drops, lore guardians (story.js)
     const pc = this.quests.pest_control;
     if (pc.state === 'active' && npc.npcId === 'rat') {
@@ -7876,7 +7888,7 @@ export class Game extends GameFields {
     if (this._autoResume) {
       const n = this._autoResume;
       this._autoResume = null;
-      if (!bossTrip && n.alive) { this.attackNpc(n); return; }
+      if (!bossTrip && n.alive && (!this.autoQuest || n.target === p || this._questWants(n))) { this.attackNpc(n); return; }
     }
     // 1. Stay alive: eat below the chosen life level, or Second Wind when out of food.
     //    With a crowd on you, eat sooner: once their blows together could take
@@ -7941,7 +7953,7 @@ export class Game extends GameFields {
       // Auto quest leads: on its hunt, drop a monster it doesn't want (unless
       // it is attacking you); on any other step, only fight back.
       if (!bossTrip && this.autoQuest && tgt.target !== p && !this._questWants(tgt)) {
-        this._autoLast = null; this._autoFight = null; p.clearAction(); return;
+        this._autoLast = null; this._autoFight = null; p.stop(); p.clearAction(); return;
       }
       if (this.tickCount - f.since > 20 || this.tickCount - f.chase > 10) {
         this._autoSkip.set(tgt.entityId, this.tickCount + 60);
@@ -8098,7 +8110,7 @@ export class Game extends GameFields {
       target = null;
     }
     // "Bosses & champions first", and none in reach: go and find a boss on the map.
-    if (!normalFirst && !(target && (target.def.boss || target.champion)) && this._autoSeekBoss()) return;
+    if (!normalFirst && !(target && (target.def.boss || target.champion || (this._questBoss && target.target === p))) && this._autoSeekBoss()) return;
     const weakPick = !normalFirst && target && this._autoIsWeak(target);
     if ((!target || weakPick) && this._autoTravel && p.isMoving) return;   // still on the way
     this._autoTravel = null;
@@ -8284,7 +8296,7 @@ export class Game extends GameFields {
    *  your level that isn't fighting you (bosses, champions, attackers, a chosen
    *  monster type or a quest hunt always count). */
   _autoIsWeak(n) {
-    if (n.wave || n.def.boss || n.champion || n.target === this.player || this.autoCfg.target || this._questTarget || this._questFamily) return false;
+    if (n.wave || n.def.boss || n.champion || n.target === this.player || this.autoCfg.target || this._questHuntActive()) return false;
     const inWild = !!this.world.zoneAt(this.player.x, this.player.y)?.wilderness;
     return (n.def.level || 1) < this._autoBandLo(inWild);
   }
@@ -8383,8 +8395,10 @@ export class Game extends GameFields {
    *  alone), riding the MRT on long trips. True while a trip is under way. */
   _autoSeekBoss() {
     const p = this.player;
-    const only = this.autoCfg.priority === 'only';   // "Champions & bosses only" also seeks out champions
-    if ((!this.autoCfg.bosses && !only) || this.autoCfg.priority === false || this.autoCfg.target || this._questTarget || this._questFamily) return false;
+    const only = !this._questBoss && this.autoCfg.priority === 'only';   // "Champions & bosses only" also seeks out champions
+    // A quest requiring multiple bosses must find another after the first,
+    // even if the player's normal settings avoid bosses or target a species.
+    if (!this._questBoss && (this._questHuntActive() || (!this.autoCfg.bosses && !only) || this.autoCfg.priority === false || this.autoCfg.target)) return false;
     if (this._autoBossTrip) {
       if (p.isMoving) return true;
       // Arrived (or stopped short): within reach, the normal pick takes over.
@@ -8397,11 +8411,11 @@ export class Game extends GameFields {
     const best = this._npcIndex.sync().nearest(p.x, p.y, (n) => {
       const champ = only && n.champion && !n.def.boss && !this.autoQuest;
       if (!n.alive || !(n.def.boss || champ) || !n.attackable || n.def.fixed || n.temporary) return false;
-      if (n.def.boss && !this.autoCfg.bosses && !only) return false;
+      if (n.def.boss && !this.autoCfg.bosses && !only && !this._questBoss) return false;
       if (!inWild && this.world.zoneAt(n.x, n.y)?.wilderness) return false;
       if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) return false;
       return champ ? this._autoChampionOk(n) : this._autoCanBeat(n);
-    }, BOSS_SEEK_TILES);
+    }, this._questBoss ? null : BOSS_SEEK_TILES);
     if (!best || chebyshev(p.x, p.y, best.x, best.y) <= 20) return false;   // none, or already close: the normal pick handles it
     if (!this.travelToTile(best)) { this._autoSkip.set(best.entityId, this.tickCount + 200); return false; }
     if (this._autoBossTrip?.npc !== best) this.msg(`Auto battle: heading for ${best.name} (level ${best.def.level}).`, 'system');
@@ -8416,15 +8430,21 @@ export class Game extends GameFields {
     this.msg(`Skipping ${n.name}: too strong for now.`, 'system');
   }
 
-  /** Walk towards the nearest monster in your level band (up to 20 levels
-   *  above you), outside the Wilderness unless you are in it. True if a route
-   *  was found and the walk has started. */
+  /** Journal Go, Slayer and contracts can direct Auto Battle even when
+   *  Auto Quest itself is off. Leave the player's usual settings intact. */
+  _questHuntActive() {
+    return !!(this._autoQuestFight || this._questFoe || this._questTarget || this._questFamily || this._questBoss);
+  }
+
   /** Is this monster one auto quest's current fight step wants? */
   _questWants(n) {
+    // Named quest foes share their species with ordinary monsters. Only
+    // the instance spawned for this step advances the line.
+    if (this._questFoe) return n === this._questFoe;
     if (this._questTarget) return n.npcId === this._questTarget;
-    if (this._questFamily) return n.def.family === this._questFamily;
+    if (this._questFamily) return !n.def.boss && n.def.family === this._questFamily;
     if (this._questBoss) return !!n.def.boss;
-    return !!this._autoQuestFight;   // "defeat any creatures": anything will do
+    return !!this._autoQuestFight && !n.def.boss;   // ordinary creatures, as in questTravel
   }
 
   /** On a quest or Slayer hunt with none of its monsters within reach: go to
@@ -8434,8 +8454,7 @@ export class Game extends GameFields {
     const inWild = !!this.world.zoneAt(here.x, here.y)?.wilderness;
     const best = this._npcIndex.sync().nearest(here.x, here.y, (n) => {
       if (!n.alive || !n.attackable || n.def.boss || n.temporary || n.ally || n.def.fixed || this._farAbove(n, cl)) return false;
-      if (this._questTarget && n.npcId !== this._questTarget) return false;
-      if (this._questFamily && n.def.family !== this._questFamily) return false;
+      if (!this._questWants(n) || (this.autoQuest && n.champion)) return false;
       if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) return false;
       return inWild || !this.world.zoneAt(n.x, n.y)?.wilderness;
     });
@@ -8790,7 +8809,8 @@ export class Game extends GameFields {
     const first = this.autoCfg.priority !== false;
     // "Champions & bosses only": ordinary monsters are left alone unless they
     // attack you (or a quest or Slayer hunt, or a chosen monster type, asks for them).
-    const only = this.autoCfg.priority === 'only' && !this.autoCfg.target && !this._questTarget && !this._questFamily;
+    const questHunt = this._questHuntActive();
+    const only = this.autoCfg.priority === 'only' && !this.autoCfg.target && !questHunt;
     // Champions are fair game at any level now (they used to be skipped when
     // well above you, which made auto battle look like it ignored them).
     // Bosses must pass _autoCanBeat.
@@ -8800,7 +8820,7 @@ export class Game extends GameFields {
       if (inReachOnly && d > reach) continue;
       if (d > Math.max(25, range + 2)) continue;   // a Sniper picks off monsters from further still
       if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount && (n.target !== p || d > range)) continue;
-      const hunting = n.target === p || !!n.wave || !!n.worldEvent;   // a wave or world event monster is coming for you, whatever its level
+      const hunting = n.target === p || !!n.wave || (!questHunt && !!n.worldEvent);
       // One auto battle has just run from is left alone until it catches up:
       // a pack that stayed by its home, still set on you, drew a Rogue back
       // into the fight it had fled, again and again until it died.
@@ -8829,9 +8849,9 @@ export class Game extends GameFields {
       }
       if (unsafe) continue;                          // in a region far above you (autoflow.js)
       if (n.def.boss && !this.autoCfg.bosses && !this._questBoss && !only && !normalFirst) continue;
-      if (this.autoCfg.target && n.npcId !== this.autoCfg.target) continue;   // only the chosen monster type
-      if (this._questTarget && n.npcId !== this._questTarget) continue;       // a quest hunt (e.g. rats for Pest Control)
-      if (this._questFamily && n.def.family !== this._questFamily) continue;  // a Slayer task's monster kind
+      // Defend against an attacker above, but choose every voluntary fight
+      // from the quest's targets instead of intersecting two unrelated filters.
+      if (questHunt ? !this._questWants(n) : this.autoCfg.target && n.npcId !== this.autoCfg.target) continue;
       // Bosses within reach that you could beat are taken on ahead of everything else.
       // Story bosses (fixed spawns like the Lion of Light) and bosses too strong
       // for you are left for you to take on yourself.
@@ -8862,7 +8882,7 @@ export class Game extends GameFields {
       if (this._farAbove(n, cl)) continue;
       // Monsters well below your level rank behind any in your level band
       // (the band worked out once per pick, not once per monster).
-      const weak = !this.autoCfg.target && !this._questTarget && !this._questFamily && lvl < (bandLo ??= this._autoBandLo(inWild));
+      const weak = !this.autoCfg.target && !questHunt && lvl < (bandLo ??= this._autoBandLo(inWild));
       if (!inWild && zone?.wilderness) continue;
       // "Nearest" really is the nearest: no ranking by level band, pack or wounds.
       if (!first) { cands.push({ n, score: d, tier: 0 }); continue; }
@@ -10277,11 +10297,12 @@ export class Game extends GameFields {
   // ---------------- Champion of Singapore (grandmaster capstone) ----------------
   /** Total quest points = sum over completed quests of their point value. */
   // ---------------- Quest guide ----------------
-  /** Choosing a main quest pins its next step without starting travel. */
+  /** Choosing a main quest also retargets a running Auto Quest. */
   setPrimaryQuest(id) {
     if (id !== null && (this.quests[id]?.state !== 'active' || !QUESTS.some((q) => q.id === id))) return false;
-    if (this.primaryQuestId !== id) {
+    if (this.primaryQuestId !== id || this.autoQuestId) {
       this.primaryQuestId = id;
+      this._selectQuest(null);
       this.saveSoon = true;
       this.bus.emit('primaryquest');
     }
@@ -10333,10 +10354,12 @@ export class Game extends GameFields {
         // Chillies come from a patch: harvest one that is ripe, wait for one
         // that is growing (other crops don't count), else plant or buy a seed.
         const growChilli = () => {
-          const crop = (this._farms ||= this.world.objects.filter((o) => o.def.type === 'farm')).find((o) => o.crop === 'chilli');
-          if (inv('chilli_seed')) return obj('farm_patch', `${st.name}: plant a chilli seed`);
-          if (crop?.growLeft > 0) return { ...obj('farm_patch', `${st.name}: wait for your chilli to grow`), wait: true };
-          return crop ? obj('farm_patch', `${st.name}: harvest your chilli`) : buy('chilli_seed', 'chilli seeds');
+          const patches = (this._farms ||= this.world.objects.filter((o) => o.def.type === 'farm'));
+          const chillies = patches.filter(o => o.crop === 'chilli');
+          if (chillies.some(o => !(o.growLeft > 0))) return { ...obj('farm_patch', `${st.name}: harvest your chilli`), crop: 'chilli' };
+          if (chillies.length) return { ...obj('farm_patch', `${st.name}: wait for your chilli to grow`), wait: true };
+          if (inv('chilli_seed')) return { ...obj('farm_patch', `${st.name}: plant a chilli seed`), seed: 'chilli_seed', needsBagSpace: false };
+          return buy('chilli_seed', 'chilli seeds');
         };
         if (st.need.item) {
           // A made item needs its ingredients first: send the player to whichever
@@ -10363,11 +10386,11 @@ export class Game extends GameFields {
               // The Fishing lesson wants the raw catch itself: never cook it on
               // the way (with 3 of 5 in the bag, "short" of the 2 left read as
               // enough to cook, and Go fished and cooked the same anchovies forever).
-              if (st.need.item === 'raw_anchovy' || short('raw_anchovy')) return this._fishQuest('sentosa_coast', 'raw_anchovy', left, st.name);
+              if (st.need.item === 'raw_anchovy' || short('raw_anchovy')) return this._fishQuest('sentosa_coast', 'raw_anchovy', st.need.item === 'raw_anchovy' ? st.need.qty : left, st.name);
               return { ...obj('range', lesson), make: 'anchovy', makeNeeded: left };
             case 'raw_trout':
             case 'trout':
-              if (st.need.item === 'raw_trout' || short('raw_trout')) return this._fishQuest('kampong_pond', 'raw_trout', left, st.name);
+              if (st.need.item === 'raw_trout' || short('raw_trout')) return this._fishQuest('kampong_pond', 'raw_trout', st.need.item === 'raw_trout' ? st.need.qty : left, st.name);
               return required('cooking', COOKING.raw_trout.level, 'cook trout') || { ...obj('range', lesson), make: 'trout', makeNeeded: left };
             case 'attack_potion':
               if (!inv('chilli')) return growChilli();
@@ -10439,23 +10462,48 @@ export class Game extends GameFields {
     return false;
   }
 
-  /** Quest journal "Go": walk to wherever the quest needs you next and start on it. */
-  questTravel(id) {
+  // Tag only travel started by a quest. A change of objective must leave a
+  // separate map trip, a player's manual action or a world event alone.
+  _questTrip(id, trip, start, resume) {
+    const ok = this._travelAction(trip, start, resume);
+    if (ok && this.player.action) this.player.action.questTrip = id;
+    return ok;
+  }
+
+  _startQuestObject(o, guide) {
+    if (guide.seed) return this.beginAction({ type: 'farm', obj: o, target: o, seed: guide.seed }, o, true);
+    return this.defaultObjectAction(o);
+  }
+
+  /** Go selects the quest. Internal hunt and transfer legs follow that
+   *  choice without turning an automatic suggestion into a player choice. */
+  questTravel(id, following = false) {
     const g = this.questGuide(id);
+    if (!following && this.player.alive && g.text && g.text !== 'Complete') {
+      const supported = this._canAutoQuest(id);
+      this._selectQuest(supported ? id : null);
+      if (this.autoQuest && !supported) this.toggleAutoQuest(false, 'this quest needs your own decision.');
+      if (this.autoQuest) {
+        this._autoRun(() => this._autoQuestTick());
+        return this.autoQuest;
+      }
+    }
     if (!this._questTackleReady(g)) return false;
     if (!this.player.alive || g.kind === 'none') { if (g.text && g.text !== 'Complete') this.msg(g.text + '.', 'system'); return false; }
+    if (g.wait) { this.msg(g.text + '.', 'system'); return true; }
+    this._questFoe = null;
     this._questTarget = null;
     this._questFamily = null;
     this._questBoss = false;
-    const resume = () => this.questTravel(id);
+    const resume = () => this.questTravel(id, true);
     let ok = false, tooStrong = false, wildOnly = false;
     if (g.kind === 'npc') {
       const trip = this._questNpcTravel(g.npcId, g.zone);
-      const questId = RQ.isRegionQuest(id) && this.quests[id]?.state === 'active' ? id : null;
-      ok = this._travelAction(trip, () => this.defaultNpcAction(trip.goal.npc, questId), resume);
+      const questId = RQ.isRegionQuest(id) ? id : null;
+      ok = this._questTrip(id, trip, () => this.defaultNpcAction(trip.goal.npc, questId), resume);
     } else if (g.kind === 'obj') {
       const trip = this._objectTravel(this._questObjects(g), { walkLimit: g.zone ? TOWN_ERRAND_WALK_LIMIT : 0, preferFastTravel: true });
-      ok = this._travelAction(trip, () => this.defaultObjectAction(trip.goal), resume);
+      ok = this._questTrip(id, trip, () => this._startQuestObject(trip.goal, g), resume);
     } else if (g.kind === 'light') {
       if (this.burnableLogs().length) ok = this.startFiremaking() !== false;
     } else if (g.kind === 'hunt' || g.kind === 'boss') {
@@ -10473,11 +10521,12 @@ export class Game extends GameFields {
       const suitable = !chosen && g.kind === 'hunt' && reachable.filter(n => !this._farAbove(n, cl));
       const trip = planTravel(this, suitable?.length ? suitable : reachable, { range: this.attackRange() });
       if (trip) {
+        this._questFoe = chosen ? g.npc : null;
         this._questTarget = g.target || null;
         this._questFamily = g.family || null;
         // Bosses are taken on for this quest trip only.
         this._questBoss = g.kind === 'boss';
-        ok = this._travelAction(trip, () => {
+        ok = this._questTrip(id, trip, () => {
           this.attackNpc(trip.goal);
           if (!this.autoBattle) this.toggleAutoBattle(true);
           return true;
@@ -10490,7 +10539,6 @@ export class Game extends GameFields {
     this.msg(ok ? `Quest: ${g.text}.` : tooStrong ? `Quest: ${g.text}, but every boss is too strong for you for now. Train up first.`
       : wildOnly ? `Quest: ${g.text}, but the only boss you can beat roams the Wilderness. Head there yourself.`
       : `Quest: ${g.text}, but I can't find the way there.`, 'system');
-    if (ok && (AUTO_QUEST_ACTIONS[id] || id === 'slayer')) this.autoQuestId = id;   // auto quest works on the quest you last chose
     return ok;
   }
 
@@ -10504,18 +10552,57 @@ export class Game extends GameFields {
 
   _questObjects(guide) {
     return this.world.objects.filter((o) => o.objId === guide.objId && !o.depleted
+      && (!guide.crop || (o.crop === guide.crop && !(o.growLeft > 0)))
+      && (!guide.seed || !o.crop)
       && (!guide.zone || this.world.zoneAt(o.x, o.y)?.name === guide.zone));
   }
 
   // ---------------- Auto quest ----------------
-  /** The quest auto quest is on: the one you last sent it to, else the first
-   *  unfinished one in journal order that it knows how to do. The karma quests
-   *  are a moral choice, so they are always left to the player. */
+  _canAutoQuest(id) {
+    return id === 'slayer' || !!AUTO_QUEST_ACTIONS[id] || (!!id && this.classJobs?.active?.id === id);
+  }
+
+  _chosenQuest() {
+    const id = this.autoQuestId;
+    if (id === 'slayer' || (id && this.classJobs?.active?.id === id)) return id;
+    if (id && this.quests[id] && this.quests[id].state !== 'done') return id;
+    return this.quests[this.primaryQuestId]?.state === 'active' ? this.primaryQuestId : null;
+  }
+
+  _clearQuestTrip() {
+    const p = this.player, a = p.action;
+    const hunt = this._questHuntActive();
+    if (a?.questTrip || a?.type === 'questtalk' || (hunt && a?.type === 'attack' && a.npc?.target !== p)) {
+      p.clearAction();
+      p.stop();
+    } else if (hunt && this._autoTravel && !a) p.stop();
+    if (!hunt) return;
+    this._questFoe = this._questTarget = this._questFamily = null;
+    this._questBoss = false;
+    this._autoTravel = this._autoBossTrip = this._autoFight = this._autoLast = this._autoResume = null;
+    this.autoNextFoe = this._autoPickRetry = this._autoRoutes = null;
+    this._autoBossNext = this._autoHeadNext = 0;
+    if (this._autoQuestFight && this.autoBattle && !this._autoQuestKeepBattle) this.toggleAutoBattle(false);
+    this._autoQuestFight = this._autoQuestKeepBattle = false;
+  }
+
+  _selectQuest(id) {
+    this._clearQuestTrip();
+    this.autoQuestId = id;
+    this._autoQuestCurrent = this._autoQuestStep = this._autoQuestMark = null;
+    this._autoQuestStuck = 0;
+    if (this.autoQuest) this._autoBattleStoppedByMove = false;
+    this.bus.emit('autoquest');
+  }
+
+  /** Finish a chosen quest first, even when its next step has a requirement.
+   *  Then stay with one available quest until it ends or becomes blocked. */
   autoQuestPick() {
-    const can = (id) => AUTO_QUEST_ACTIONS[id] && this.quests[id] && this.quests[id].state !== 'done' && this.questGuide(id).kind !== 'none'
-      && (id === this.autoQuestId || !this._autoQuestSkip?.has(id));
-    if (this.autoQuestId === 'slayer') return 'slayer';   // Slayer tasks never run out
-    if (this.autoQuestId && can(this.autoQuestId)) return this.autoQuestId;
+    const chosen = this._chosenQuest();
+    if (chosen) return chosen;
+    const can = (id) => AUTO_QUEST_ACTIONS[id] && this.quests[id] && this.quests[id].state !== 'done'
+      && !this._autoQuestSkip?.has(id) && this.questGuide(id).kind !== 'none';
+    if (this.autoQuest && can(this._autoQuestCurrent)) return this._autoQuestCurrent;
     // Finish what you have already started before taking on anything new.
     return QUESTS.find((d) => this.quests[d.id]?.state === 'active' && can(d.id))?.id
       || QUESTS.find((d) => !d.townErrand && can(d.id))?.id || null;
@@ -10523,15 +10610,16 @@ export class Game extends GameFields {
 
   /** Put auto quest on Slayer: fetch a task, hunt it down, fetch the next. */
   autoSlayer() {
-    this.autoQuestId = 'slayer';
-    this._autoQuestStep = null;
+    this._selectQuest('slayer');
     if (!this.autoQuest) this.toggleAutoQuest(true);
     this.msg('Auto quest is on Slayer: it fetches a task from the Slayer Master, hunts it down and comes back for the next one.', 'system');
     this.bus.emit('autoquest');
   }
 
   toggleAutoQuest(on = !this.autoQuest, why = '') {
+    if (this.autoQuest || on) this._clearQuestTrip();
     this.autoQuest = !!on;
+    this._autoQuestCurrent = null;
     this._autoQuestStep = null;
     this._autoQuestMark = null;
     this._autoQuestStuck = 0;
@@ -10539,15 +10627,7 @@ export class Game extends GameFields {
       this._autoQuestSkip = null;
       this._autoBattleStoppedByMove = false;
     }
-    if (!this.autoQuest && this._autoQuestFight) {
-      // Hand back a fight auto quest started for you.
-      this._autoQuestFight = false;
-      this._questTarget = null;
-      this._questFamily = null;
-      this._questBoss = false;
-      if (this.autoBattle && !this._autoQuestKeepBattle) this.toggleAutoBattle(false);   // you had it on yourself: leave it on
-    }
-    if (!this.autoQuest) this._questFamily = null;   // auto battle goes back to fighting anything
+    if (!on && this.autoQuestId === 'slayer') this.autoQuestId = null;
     this.msg(this.autoQuest
       ? 'Auto quest on: you will start, work through and hand in your quests by yourself. Steer to pause.'
       : `Auto quest off${why ? `: ${why}` : '.'}`, 'system');
@@ -10560,7 +10640,7 @@ export class Game extends GameFields {
     const id = this.autoQuestPick();
     if (id && this._autoBattleStoppedByMove && ['hunt', 'boss'].includes(this.questGuide(id).kind)) return 'Hunt paused · turn on Auto Battle to continue';
     if (id === 'slayer') return this.slayer.task ? `Slayer: ${this.slayer.task.remaining} ${this.slayer.task.name}` : 'Slayer task';
-    return id ? QUESTS.find((d) => d.id === id)?.name || id : 'No quest';
+    return id ? QUESTS.find((d) => d.id === id)?.name || classJobLine(id)?.name || id : 'No quest';
   }
 
   /** A rough "has anything happened" mark (bag contents and total XP), so auto
@@ -10585,23 +10665,32 @@ export class Game extends GameFields {
     const id = this.autoQuestPick();
     if (!id) { this.toggleAutoQuest(false, 'no quests left that I can do for you.'); return; }
     const g = this.questGuide(id);
+    const name = id === 'slayer' ? 'Slayer' : QUESTS.find((d) => d.id === id)?.name || classJobLine(id)?.name || id;
+    if (!this._canAutoQuest(id)) { this.toggleAutoQuest(false, `${name} needs your own decision.`); return; }
+    if (g.kind === 'none') { this.toggleAutoQuest(false, `${name} · ${g.text || 'Choose the next step in the Journal'}.`); return; }
     const fighting = g.kind === 'hunt' || g.kind === 'boss';
-    // A fight auto quest started has done its job: stop it and move on.
-    if (this._autoQuestFight && !fighting) {
-      this._autoQuestFight = false;
-      this._questTarget = null;
-      this._questFamily = null;
-      this._questBoss = false;
-      if (this.autoBattle && !this._autoQuestKeepBattle) this.toggleAutoBattle(false);
-    }
+    // Identify the actual destination, independent of progress text such as
+    // "3/8". Replan if a drop or another action satisfied a step en route.
+    const q = isClassJob(id) ? this.classJobs.active : this.quests[id];
+    const step = [id, q?.state, q?.step, q?.stage, g.kind, g.objId, g.fish, g.make, g.seed, g.crop,
+      g.npcId, g.zone, g.buy?.item, g.family, g.target, g.wait].join(':');
+    const changedStop = p.action?.questTrip === id && this._autoQuestStep && this._autoQuestStep !== step;
+    // Two consecutive hunt steps can ask for entirely different enemies,
+    // even a named foe of the same species. Keep a kill counter change cheap.
+    const changedHunt = this._autoQuestFight && (!fighting || this._questBoss !== (g.kind === 'boss')
+      || this._questFoe !== (g.npc || null) || this._questTarget !== (g.target || null)
+      || this._questFamily !== (g.family || null));
+    if (changedHunt || changedStop || (this._autoQuestCurrent && this._autoQuestCurrent !== id)) this._clearQuestTrip();
+    this._autoQuestCurrent = id;
     // A quest hunt may normally start Auto Battle. Wait for the player to
     // resume it after manual movement ended the fight.
     if (fighting && this._autoBattleStoppedByMove) return;
     if (fighting && this.autoBattle) {
       // Auto battle was already on: point it at the quest's monsters (it would
       // otherwise go on fighting whatever it liked), and leave it on afterwards.
-      if (!this._autoQuestFight || (g.kind === 'boss' && !this._questBoss)) {
-        if (!this.questTravel(id)) { this.toggleAutoQuest(false, `there's nothing I can fight for "${g.text}" right now.`); return; }
+      if (!this._autoQuestFight) {
+        this._autoQuestStep = step;
+        if (!this.questTravel(id, true)) { this.toggleAutoQuest(false, `there's nothing I can fight for "${g.text}" right now.`); return; }
         this._autoQuestFight = true;
         this._autoQuestKeepBattle = true;
       }
@@ -10610,16 +10699,15 @@ export class Game extends GameFields {
     // Fishing spots never run dry, so a catch would go on for ever once the
     // lesson has enough: stop gathering as soon as the step wants something else.
     const a = p.action;
-    if (a && (GATHER_ACTIONS.has(a.type) || a.type === 'hunt' || a.type === 'dive' || a.type === 'excavate') && (g.kind !== 'obj' || a.obj?.objId !== g.objId)) { p.clearAction(); p.stop(); }
+    if (a && (GATHER_ACTIONS.has(a.type) || a.type === 'hunt' || a.type === 'dive' || a.type === 'excavate')
+      && (g.kind !== 'obj' || a.obj?.objId !== g.objId || (g.zone && this.world.zoneAt(a.obj.x, a.obj.y)?.name !== g.zone))) {
+      p.clearAction(); p.stop();
+    }
     if (g.fish && (!p.action || a?.type === 'fish') && !this._questTackleReady(g)) {
       if (a?.type === 'fish') { p.clearAction(); p.stop(); }
       return;
     }
     if (p.action || p.isMoving) return;               // busy: wait until idle
-    const name = id === 'slayer' ? 'Slayer' : QUESTS.find((d) => d.id === id)?.name || id;
-    // (A Slayer task's text counts down every kill; keep the step steady while hunting.)
-    // (Nor does a gathering count like "(3/8)" make a new step on every ore.)
-    const step = id === 'slayer' ? `slayer:${g.kind}:${g.family || ''}` : `${id}:${g.objId || g.npcId || ''}:${g.text.replace(/\(\d+\/\d+/, '(')}`;
     if (step !== this._autoQuestStep) {
       this._autoQuestStep = step;
       this._autoQuestStuck = 0;
@@ -10634,7 +10722,7 @@ export class Game extends GameFields {
       if (++this._autoQuestStuck >= 3) {
         // A quest you didn't send it to (one you merely accepted, say at too low
         // a level) is set aside for this session so it can get on with others.
-        if (id !== this.autoQuestId) {
+        if (id !== this._chosenQuest()) {
           (this._autoQuestSkip ||= new Set()).add(id);
           if (this.autoQuestPick()) {
             this._autoQuestStep = null;
@@ -10647,12 +10735,21 @@ export class Game extends GameFields {
       }
     } else this._autoQuestStuck = 0;
     this._autoQuestMark = mark;
-    const resume = () => this._autoQuestTick();
+    const resume = () => {
+      if (!this.autoQuest || this.autoQuestPick() !== id) return;
+      // An MRT upgrade can arrive while the previous walking leg is busy.
+      if (p.action?.questTrip === id) { p.clearAction(); p.stop(); }
+      this._autoQuestMark = null;
+      this._autoQuestTick();
+    };
     if (g.kind === 'npc') {
       const trip = this._questNpcTravel(g.npcId, g.zone);
       if (!trip) { this.toggleAutoQuest(false, `I can't reach ${getNpc(g.npcId).name}.`); return; }
-      const { npc, x, y } = trip.goal, target = { x, y };
-      this._travelAction(trip, () => this.beginAction({ type: 'questtalk', npc, quest: id, target }, target, true), resume);
+      const { npc } = trip.goal;
+      this._questTrip(id, trip, () => {
+        const target = Life.holdNpc(this, npc);
+        return this.beginAction({ type: 'questtalk', npc, quest: id, target }, target, true);
+      }, resume);
     } else if (g.kind === 'obj') {
       // A farm patch has to be one you can use now: ripe, or empty with a seed to plant.
       const seed = this.inventory.slots.some((sl) => sl && CROP_BY_SEED[sl.id]);
@@ -10668,16 +10765,16 @@ export class Game extends GameFields {
         for (const skip = new Set(); g.make && job && product(job) !== g.make; job = nextJob(this, make, skip)) skip.add(jobKey(job));
         if (!job) { this.toggleAutoQuest(false, `you don't have what you need to "${g.text}".`); return; }
         const limit = g.makeNeeded && Math.ceil(g.makeNeeded / (job.recipe?.qty || 1));
-        this._travelAction(trip, () => g.make ? this.beginAction({ ...job, obj: o, limit }, o, true) : this.startAll(make, o), resume);
+        this._questTrip(id, trip, () => g.make ? this.beginAction({ ...job, obj: o, limit }, o, true) : this.startAll(make, o), resume);
       } else {
         if (g.needsBagSpace !== false && this.inventory.freeSlots() <= 0) { this.toggleAutoQuest(false, 'your bag is full. Bank or discard something and switch it back on.'); return; }
-        this._travelAction(trip, () => this.defaultObjectAction(o), resume);
+        this._questTrip(id, trip, () => this._startQuestObject(o, g), resume);
       }
     } else if (g.kind === 'light') {
       if (!this.burnableLogs().length || !this.hasTool('tinderbox')) { this.toggleAutoQuest(false, 'you need logs and a tinderbox to light a fire.'); return; }
       this.startFiremaking();
     } else if (fighting) {
-      if (!this.questTravel(id)) { this.toggleAutoQuest(false, `there's nothing I can fight for "${g.text}" right now.`); return; }
+      if (!this.questTravel(id, true)) { this.toggleAutoQuest(false, `there's nothing I can fight for "${g.text}" right now.`); return; }
       this._autoQuestFight = true;
       this._autoQuestKeepBattle = false;   // auto quest switched auto battle on, so it switches it off again
     }
@@ -10687,15 +10784,17 @@ export class Game extends GameFields {
    *  Mystic's Trial) buy the death runes it asks for. */
   _autoQuestTalk(id, npc) {
     if (id === 'slayer') { if (!this.slayer.task && npc.npcId === 'slayer_master') this.assignSlayerTask(); return; }
-    const q = this.quests[id];
-    const acts = AUTO_QUEST_ACTIONS[id];
+    const job = this.classJobs?.active?.id === id;
+    const q = job ? this.classJobs.active : this.quests[id];
+    const acts = job ? [null, `rq:talk:${id}`] : AUTO_QUEST_ACTIONS[id];
     if (!q || !acts) return;
     // A lesson step that sends you shopping (a vial, a knife, seeds): buy it.
     const g = this.questGuide(id);
-    if (id === 'rq_temasek' && g.npcId !== npc.npcId) return;
+    if (g.kind !== 'npc' || g.npcId !== npc.npcId ||
+        (g.zone && this.world.zoneAt(npc.spawnX, npc.spawnY)?.name !== g.zone)) return;
     if (g.buy && npc.def.role === 'shop') {
       const missing = g.buy.qty - this.inventory.count(g.buy.item);
-      if (missing > 0) this.buyItem(npc.def.shop, g.buy.item, g.zone ? missing : g.buy.qty);
+      if (missing > 0) this.buyItem(npc.def.shop, g.buy.item, missing);
       return;
     }
     if (id === 'mystic_trial' && q.state === 'active' && npc.def.role === 'shop') {

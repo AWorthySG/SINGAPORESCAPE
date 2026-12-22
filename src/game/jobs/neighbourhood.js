@@ -82,7 +82,10 @@ export const tactics = {
     },
     prepare(ctx, ab) {
       if (ctx.key === 'X' && ripe(ctx)) return { ...ab, crit: true };
-      if (ctx.key === 'B' && ctx.points === 5) return { ...ab, dmgMul: ab.dmgMul * 1.2, stun: 2 };
+      if (ctx.key === 'B') {
+        const strike = ripe(ctx) ? { ...ab, crit: true } : ab;
+        return ctx.points === 5 ? { ...strike, dmgMul: ab.dmgMul * 1.2, stun: 2 } : strike;
+      }
       return ab;
     },
     land(ctx, ab) {
@@ -257,7 +260,7 @@ export const tactics = {
       if (!onBeat(ctx)) return ab;
       if (ctx.key === 'X') return { ...ab, crit: true, aoe: 2 };
       if (ctx.key === 'C') return { ...ab, stun: 2 };
-      if (ctx.key === 'B') return { ...ab, dmgMul: ab.dmgMul * 1.25 };
+      if (ctx.key === 'B') return { ...ab, crit: true, dmgMul: ab.dmgMul * 1.25 };
       return ab;
     },
     land(ctx) {

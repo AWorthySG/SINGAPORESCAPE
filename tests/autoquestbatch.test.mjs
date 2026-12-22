@@ -24,6 +24,83 @@ function freshGame() {
   return game;
 }
 
+test('Set main replaces Slayer, Go overrides it and completion returns to the main quest', () => {
+  const game = freshGame();
+  game.quests.pillars.state = game.quests.bone_collector.state = 'active';
+  game.autoSlayer();
+  game.player.setAction({ type: 'questtalk', quest: 'slayer', npc: {}, target: {} });
+  game.setPrimaryQuest('pillars');
+  assert.equal(game.autoQuestPick(), 'pillars');
+  assert.equal(game.player.action, null);
+  game.inventory.add('bones', 10);
+  game.questTravel('bone_collector');
+  assert.equal(game.autoQuestPick(), 'bone_collector');
+  game.quests.bone_collector.state = 'done';
+  game.bus.emit('quest');
+  assert.equal(game.autoQuestPick(), 'pillars');
+});
+
+test('a requirement on the chosen quest stops Auto Quest without switching to an easier quest', () => {
+  const game = freshGame();
+  game.quests.pillars.state = game.quests.island_provisions.state = 'active';
+  game.skills.xp.fishing = 0;
+  game.setPrimaryQuest('island_provisions');
+  game.toggleAutoQuest(true);
+  game._autoRun(() => game._autoQuestTick());
+  assert.equal(game.autoQuest, false);
+  assert.equal(game.autoQuestPick(), 'island_provisions');
+  assert.match(game.questGuide(game.autoQuestPick()).text, /Reach Fishing/);
+  game.setPrimaryQuest(null);
+  assert.equal(game.autoQuestPick(), 'pillars');
+});
+
+test('an obsolete quest NPC cannot accept a different step or a cancelled hand-in', () => {
+  const game = freshGame();
+  const id = 'pillars', q = game.quests[id];
+  q.state = 'active';
+  const guide = game.npcs.find(n => n.npcId === 'guide');
+  game._autoQuestTalk(id, guide);
+  assert.equal(q.state, 'active');
+  q.monument = q.obelisk = true;
+  game.setPrimaryQuest(id);
+  game.toggleAutoQuest(true);
+  game.player.setAction({ type: 'questtalk', quest: id, npc: guide, target: guide });
+  game.toggleAutoQuest(false);
+  assert.equal(game.player.action, null);
+  assert.equal(q.state, 'active');
+});
+
+test('a raw fish quest still asks for the same water after half the catch', () => {
+  const game = freshGame();
+  const line = 'rq_sungei_buloh', q = game.quests[line];
+  game.skills.xp.fishing = xpForLevel(resourceLevel(30));
+  q.state = 'active';
+  q.step = 1;
+  game.inventory.remove('raw_anchovy', game.inventory.count('raw_anchovy'));
+  game.inventory.add('raw_anchovy', 3);
+  const guide = game.questGuide(line);
+  assert.equal(guide.fish, 'raw_anchovy');
+  assert.match(guide.text, /3\/5/);
+});
+
+test('the next hunt changes species while keeping player-owned Auto Battle on', () => {
+  const game = freshGame();
+  const id = 'pest_control';
+  game.quests[id].state = 'active';
+  game.setPrimaryQuest(id);
+  game.toggleAutoBattle(true);
+  game.toggleAutoQuest(true);
+  game._autoQuestCurrent = id;
+  game._autoQuestKeepBattle = game._autoQuestFight = true;
+  game._questTarget = 'goblin';
+  game._autoRun(() => game._autoQuestTick());
+  assert.equal(game._questTarget, 'rat');
+  assert.equal(game.autoQuestId, null, 'an internal trip never becomes an explicit Go');
+  game.toggleAutoQuest(false);
+  assert.equal(game._questTarget, null);
+  assert.equal(game.autoBattle, true);
+});
+
 /** Run auto quest on `id` until it is handed in, logging every visit: each
  *  stretch of an action type (mine, smelt, fish, cook...) and every hand-in
  *  talk with how many of `item` you held. */

@@ -403,6 +403,41 @@
 #game-root #quest-panel .jp-reward.jp-qp { padding-inline-start: 10px; }
 #game-root #quest-panel .jp-reward :is(img, svg) { width: 26px; height: 26px; }
 
+/* Reward preview on quest, job and chapter cards. Keep both labels in view
+   while longer course rewards wrap under their own heading. */
+#game-root :is(#quest-panel, #story-panel) .jp-xp {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 8px;
+  margin-block-start: 8px;
+  color: var(--jp-ink);
+  font: 800 var(--fs-xs) / 1.25 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+#game-root :is(#quest-panel, #story-panel) .jp-xp-row { display: contents; }
+#game-root :is(#quest-panel, #story-panel) .jp-xp-row > b {
+  align-self: start;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: var(--jp-plum-wash);
+  color: var(--jp-plum);
+  font-size: var(--fs-cap);
+  text-align: center;
+}
+#game-root :is(#quest-panel, #story-panel) .jp-xp-row + .jp-xp-row > b {
+  background: var(--jp-mint-hi);
+  color: var(--jp-petrol);
+}
+#game-root :is(#quest-panel, #story-panel) .jp-xp-row > div { display: flex; flex-wrap: wrap; gap: 3px 12px; }
+#game-root :is(#quest-panel, #story-panel) .jp-xp-skill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#game-root :is(#quest-panel, #story-panel) .jp-xp-skill :is(img, svg) { flex: none; width: 22px; height: 22px; }
+
 /* ---------- Quests: Auto quest and "Other goals and bounties" rows ---------- */
 #game-root #quest-panel :is(.q-auto, .journal-extras) {
   border: 1.5px solid var(--jp-ink);
@@ -422,13 +457,32 @@
   text-align: start;
 }
 #game-root #quest-panel .q-auto:hover { background: #fff6e4; }
-#game-root #quest-panel .q-auto .ab-text { order: 1; flex: 1; min-width: 0; }
+#game-root #quest-panel .q-auto .ab-text {
+  order: 1;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 #game-root #quest-panel .q-auto .ab-switch { order: 2; flex: none; }
 #game-root #quest-panel .q-auto.on { box-shadow: 0 0 0 3px var(--jp-mint), var(--jp-shadow); }
 #game-root #quest-panel .q-auto.on .ab-switch { background: var(--jp-petrol); }
 #game-root #quest-panel .q-auto .ab-label { color: var(--jp-ink); font-weight: 900; }
-#game-root #quest-panel .q-auto .ab-status { color: var(--jp-muted); }
+#game-root #quest-panel .q-auto .ab-status { color: var(--jp-plum); font-size: var(--fs-xs); font-weight: 900; }
 #game-root #quest-panel .q-auto.on .ab-status { color: var(--jp-petrol); }
+#game-root #quest-panel .q-auto .jp-auto-step { color: var(--jp-muted); font-size: var(--fs-xs); font-weight: 700; }
+#game-root #quest-panel .q-auto .jp-auto-step.blocked { color: #8a371a; }
+#game-root #quest-panel .jp-auto-flag {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--jp-petrol);
+  color: var(--jp-cream-hi);
+  font: 900 var(--fs-cap) / 1.2 var(--font);
+}
 #game-root #quest-panel .jp-row-ic { display: grid; place-items: center; flex: none; width: 34px; height: 34px; }
 #game-root #quest-panel .jp-row-ic img { display: block; width: 32px; height: 32px; object-fit: contain; }
 

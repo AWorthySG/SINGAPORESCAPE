@@ -3,7 +3,8 @@
 // order of the fight level they ask for, so the journal reads as a journey.
 // The engine that runs them is src/game/regionquests.js; this file is only data.
 //
-// A line: { id, region, name, giver, level (fight level to start), desc,
+// A line: { id, region, name, giver, level (fight level to start),
+//   life (life skill rewarded on completion), desc,
 //   intro (the giver's greeting), offer (the job), thanks (said once it's done),
 //   steps, unlock, sideStory?, localDialogue? }.
 // Steps, done in order (the last is always a talk back to the giver):
@@ -29,7 +30,7 @@ import { TOWN_ERRANDS } from './townErrands.js';
 
 export const REGION_LINES = [
   {
-    id: 'rq_kampong_glam', region: 'Kampong Glam', name: 'Feathers on Arab Street', giver: 'rq_zainab', level: 1,
+    id: 'rq_kampong_glam', region: 'Kampong Glam', name: 'Feathers on Arab Street', giver: 'rq_zainab', level: 1, life: 'woodcutting',
     desc: "Help Mak Cik Zainab put her batik stall on Arab Street back in order.",
     intro: 'Selamat datang! Mind the cloth, ya. My batik stall is in such a state today.',
     offer: "Aiyo, look at my stall! The rats from the hill nibble my cloth, the frame is wobbly, and a big rooster keeps knocking everything down. Can help or not?",
@@ -46,7 +47,7 @@ export const REGION_LINES = [
     unlock: { type: 'teleport', text: 'Teleport home to Kampong Glam from the quest journal' },
   },
   {
-    id: 'rq_chinatown', region: 'Chinatown', name: 'Lanterns of Pagoda Street', giver: 'rq_madam_tan', level: 3,
+    id: 'rq_chinatown', region: 'Chinatown', name: 'Lanterns of Pagoda Street', giver: 'rq_madam_tan', level: 3, life: 'mining',
     desc: 'Win back Madam Tan’s Mid-Autumn lanterns from the Bukit Timah goblins.',
     intro: 'Come in, come in. Tea? My medicine hall has a cure for nearly everything.',
     offer: 'Nearly everything except goblins! They ran down from Bukit Timah and took my Mid-Autumn lanterns. Without them Pagoda Street will be so dark, how?',
@@ -62,7 +63,7 @@ export const REGION_LINES = [
     unlock: { type: 'shop', shop: 'rq_tan_medicine', text: 'Madam Tan sells potions from her medicine hall' },
   },
   {
-    id: 'rq_macritchie', region: 'MacRitchie Reservoir', name: 'Monkey Business', giver: 'rq_ranger_siti', level: 7,
+    id: 'rq_macritchie', region: 'MacRitchie Reservoir', name: 'Monkey Business', giver: 'rq_ranger_siti', level: 7, life: 'hunter',
     desc: 'Stop the MacRitchie macaques snatching hikers’ snacks on the TreeTop Walk.',
     intro: 'Morning! Stay on the boardwalk and don’t feed the monkeys, okay?',
     offer: 'Too late for that, someone already did. Now the macaques grab every bag on the TreeTop Walk. Help me teach them some manners?',
@@ -79,7 +80,7 @@ export const REGION_LINES = [
     unlock: { type: 'perk', bonus: { crit: 1 }, text: 'Ranger’s eye: +1% crit chance' },
   },
   {
-    id: 'rq_transit_road', region: 'Transit Road, Nee Soon Camp', name: 'Lights along the Verge', giver: 'transit_mapmaker', level: 8,
+    id: 'rq_transit_road', region: 'Transit Road, Nee Soon Camp', name: 'Lights along the Verge', giver: 'transit_mapmaker', level: 8, life: 'tea_blending',
     sideStory: true, localDialogue: 'transit_mapmaker',
     desc: 'Help Nur Aisyah put the Rain-Tree Verge back on the map.',
     intro: 'I’m Aisyah. I draw the paths around here, though the rain keeps adding new puddles to my maps.',
@@ -96,7 +97,7 @@ export const REGION_LINES = [
     unlock: { type: 'teleport', text: 'Teleport to Transit Road from the quest journal' },
   },
   {
-    id: 'rq_pulau_ubin', region: 'Pulau Ubin', name: 'The Last Kampong', giver: 'rq_uncle_seng', level: 10,
+    id: 'rq_pulau_ubin', region: 'Pulau Ubin', name: 'The Last Kampong', giver: 'rq_uncle_seng', level: 10, life: 'construction',
     desc: 'Help Uncle Ah Seng look after the old kampong houses on Pulau Ubin.',
     intro: 'Rent a bicycle? Five dollars, whole day, very cheap.',
     offer: 'No customers lah, the mosquitoes chase them all away. And the kampong houses need patching before the rain. You young, you help Uncle?',
@@ -112,7 +113,7 @@ export const REGION_LINES = [
     unlock: { type: 'spot', objs: ['iron_rock', 'iron_rock', 'coal_rock', 'coal_rock'], text: 'Uncle’s quarry seam: iron and coal rocks by his bicycle stand' },
   },
   {
-    id: 'rq_bukit_timah', region: 'Bukit Timah', name: 'The Highest Hill', giver: 'rq_rajoo', level: 14,
+    id: 'rq_bukit_timah', region: 'Bukit Timah', name: 'The Highest Hill', giver: 'rq_rajoo', level: 14, life: 'smithing',
     desc: 'Make the summit trail of Bukit Timah safe for Mr Rajoo’s morning walkers.',
     intro: 'Every morning I climb to the summit. One hundred and sixty-three metres, you know!',
     offer: 'But now there are cobras on the trail and a huge old boar charging the walkers. The railings are rusting too. Will you help an old hill keeper?',
@@ -128,7 +129,7 @@ export const REGION_LINES = [
     unlock: { type: 'perk', bonus: { hp: 5 }, text: 'Hill walker’s stamina: +5 max life' },
   },
   {
-    id: 'rq_sungei_buloh', region: 'Sungei Buloh Wetlands', name: 'Eggs in the Mangroves', giver: 'rq_mei_ling', level: 14,
+    id: 'rq_sungei_buloh', region: 'Sungei Buloh Wetlands', name: 'Eggs in the Mangroves', giver: 'rq_mei_ling', level: 14, life: 'fishing',
     desc: 'Protect the nests of the migrating birds at Sungei Buloh.',
     intro: 'Shh! A whimbrel, just there. They fly all the way from Siberia, you know.',
     offer: 'The monitor lizards are raiding the nests, and the rescued herons are hungry. Can you lend a hand?',
@@ -144,7 +145,7 @@ export const REGION_LINES = [
     unlock: { type: 'spot', objs: ['bird_snare', 'bird_snare', 'bird_snare'], text: 'Bird snares by Mei Ling’s hide' },
   },
   {
-    id: 'rq_sentosa', region: 'Sentosa Beach', name: 'Stingers at Siloso', giver: 'rq_darren', level: 17,
+    id: 'rq_sentosa', region: 'Sentosa Beach', name: 'Stingers at Siloso', giver: 'rq_darren', level: 17, life: 'cooking',
     desc: 'Help Lifeguard Darren reopen Siloso Beach.',
     intro: 'Swim between the flags, yeah? Sorry, beach is closed today.',
     offer: 'Box jellyfish all over the shallows, and a giant scorpion in the dunes. We’re meant to have a beach barbecue tonight. Help me save it?',
@@ -160,7 +161,7 @@ export const REGION_LINES = [
     unlock: { type: 'shop', shop: 'rq_siloso_shack', text: 'Darren’s surf shack sells fishing gear and seafood' },
   },
   {
-    id: 'rq_changi', region: 'Changi Coast', name: 'Nets of Changi Village', giver: 'rq_rosnah', level: 28,
+    id: 'rq_changi', region: 'Changi Coast', name: 'Nets of Changi Village', giver: 'rq_rosnah', level: 28, life: 'hawkering',
     desc: 'Help Auntie Rosnah and the Changi fishermen keep their nets whole.',
     intro: 'Nasi lemak, three dollars! Extra sambal, no charge.',
     offer: 'But no fish, no nasi lemak. Giant crabs keep cutting the fishermen’s nets, and I’m out of chillies for my sambal!',
@@ -177,7 +178,7 @@ export const REGION_LINES = [
     unlock: { type: 'ferry', to: 'rq_hafiz', label: 'Take the bumboat to Pulau Tekong', text: 'A free bumboat from Changi Village to Pulau Tekong' },
   },
   {
-    id: 'rq_kranji', region: 'Kranji Farmlands', name: 'Crows over Kranji', giver: 'rq_kumar', level: 33,
+    id: 'rq_kranji', region: 'Kranji Farmlands', name: 'Crows over Kranji', giver: 'rq_kumar', level: 33, life: 'farming',
     desc: 'Save Farmer Kumar’s vegetables from the crows.',
     intro: 'Kangkong, chye sim, long beans. All grown right here in Kranji!',
     offer: 'If the crows leave me any. And my old scarecrow walked off on its own last night. Walked! Can you help me?',
@@ -193,7 +194,7 @@ export const REGION_LINES = [
     unlock: { type: 'spot', objs: ['squirrel_trap', 'boar_pit', 'boar_pit'], text: 'Hunter traps at the edge of Kumar’s fields' },
   },
   {
-    id: 'rq_jurong', region: 'Jurong Forest', name: 'Poachers of Jurong', giver: 'rq_keeper_hui', level: 50,
+    id: 'rq_jurong', region: 'Jurong Forest', name: 'Poachers of Jurong', giver: 'rq_keeper_hui', level: 50, life: 'songbirds',
     desc: 'Stop the bandits trapping Jurong’s birds.',
     intro: 'I kept birds at the old Jurong Bird Park for thirty years. Now I keep watch here.',
     offer: 'Bandits are setting traps in the forest and selling the hornbills. The aviary perches are broken too. Will you help?',
@@ -209,7 +210,7 @@ export const REGION_LINES = [
     unlock: { type: 'perk', bonus: { atkPct: 2, magPct: 2 }, text: 'Keeper’s heart: +2% Physical and Magic damage bonus' },
   },
   {
-    id: 'rq_marina_bay', region: 'Marina Bay', name: 'The Helix Haunting', giver: 'rq_wei_jie', level: 90,
+    id: 'rq_marina_bay', region: 'Marina Bay', name: 'The Helix Haunting', giver: 'rq_wei_jie', level: 90, life: 'foraging',
     desc: 'Lay to rest the ghosts haunting the Helix Bridge.',
     intro: 'Good evening, welcome to Marina Bay. May I help with your bags?',
     offer: 'Between us, the guests are scared. Pontianak on the Helix Bridge every night, and something worse at midnight. Can you help discreetly?',
@@ -227,7 +228,7 @@ export const REGION_LINES = [
     unlock: { type: 'shop', shop: 'rq_marina_jeweller', text: 'The Marina Bay jeweller sells rings and amulets' },
   },
   {
-    id: 'rq_wilderness', region: 'The Wilderness', name: 'A Monk at the Edge', giver: 'rq_monk', level: 120,
+    id: 'rq_wilderness', region: 'The Wilderness', name: 'A Monk at the Edge', giver: 'rq_monk', level: 120, life: 'herblore',
     desc: 'Help the wandering monk calm the restless dead of the Wilderness.',
     intro: 'Peace be with you, traveller. Few walk this way on purpose.',
     offer: 'The dead here do not rest. Skeletons walk at night, and an old golem guards their bones. Will you help me bring them peace?',
@@ -243,7 +244,7 @@ export const REGION_LINES = [
     unlock: { type: 'ferry', to: 'rq_diver_kai', label: 'Follow the hidden path to Pulau Hantu', text: 'The monk’s hidden path to Pulau Hantu' },
   },
   {
-    id: 'rq_punggol', region: 'Punggol Waterway', name: 'Crocodile Point', giver: 'rq_osman', level: 140,
+    id: 'rq_punggol', region: 'Punggol Waterway', name: 'Crocodile Point', giver: 'rq_osman', level: 140, life: 'fishing',
     desc: 'Help Old Fisherman Osman fish Punggol Point in peace.',
     intro: 'Sixty years I fish at Punggol Point. Back then, the whole jetty smelled of satay and chilli crab.',
     offer: 'Now the mudskippers steal my bait and an old crocodile watches my boat. Help me, and I will teach you how a fisherman stays strong.',
@@ -259,7 +260,7 @@ export const REGION_LINES = [
     unlock: { type: 'perk', bonus: { lifesteal: 1 }, text: 'Fisherman’s grit: +1% lifesteal' },
   },
   {
-    id: 'rq_gardens', region: 'Gardens by the Bay', name: 'Trouble in the Cloud Forest', giver: 'rq_priya', level: 240,
+    id: 'rq_gardens', region: 'Gardens by the Bay', name: 'Trouble in the Cloud Forest', giver: 'rq_priya', level: 240, life: 'orchids',
     desc: 'Help Gardener Priya save the flowers of Gardens by the Bay.',
     intro: 'Mind the orchids! Each one took me months.',
     offer: 'Ghosts are wilting the flower beds and something huge stomps round the Supertrees at night. Lemongrass keeps them off, but I’ve run out.',
@@ -275,7 +276,7 @@ export const REGION_LINES = [
     unlock: { type: 'perk', bonus: { haste: 2 }, text: 'Garden breeze: +2% attack speed' },
   },
   {
-    id: 'rq_tekong', region: 'Tekong Badlands', name: 'Outfield Exercise', giver: 'rq_hafiz', level: 285,
+    id: 'rq_tekong', region: 'Tekong Badlands', name: 'Outfield Exercise', giver: 'rq_hafiz', level: 285, life: 'firemaking',
     desc: 'Survive Encik Hafiz’s outfield exercise on Pulau Tekong.',
     intro: 'Recruit! Stand up straight. You look like you’ve never done an outfield.',
     offer: 'Pirates raiding the shore, pocong in the training area. Today’s exercise: clear them, build the campfire, take out their captain. Understood?',
@@ -291,7 +292,7 @@ export const REGION_LINES = [
     unlock: { type: 'perk', bonus: { pierce: 3 }, text: 'Outfield training: +3% armour pierce' },
   },
   {
-    id: 'rq_pulau_hantu', region: 'Pulau Hantu', name: 'Ghost Island Dive', giver: 'rq_diver_kai', level: 330,
+    id: 'rq_pulau_hantu', region: 'Pulau Hantu', name: 'Ghost Island Dive', giver: 'rq_diver_kai', level: 330, life: 'diving',
     desc: 'Help Diver Kai dive the reefs of Pulau Hantu without being haunted.',
     intro: 'Best coral in Singapore, right here. Pity about the ghosts.',
     offer: 'Pocong on the beach, and the penanggal queen floats over the reef at night. Help me lay them to rest and I’ll get you out of here any time.',
@@ -307,7 +308,7 @@ export const REGION_LINES = [
     unlock: { type: 'ferry', to: 'rq_zainab', label: 'Take Kai’s boat to Kampong Glam', text: 'Kai’s boat from Pulau Hantu back to Kampong Glam' },
   },
   {
-    id: 'rq_coney', region: 'Coney Island', name: 'The Coney Island Cow', giver: 'rq_ranger_boon', level: 430,
+    id: 'rq_coney', region: 'Coney Island', name: 'The Coney Island Cow', giver: 'rq_ranger_boon', level: 430, life: 'construction',
     desc: 'Help Ranger Boon protect the famous lone cow of Coney Island.',
     intro: 'Have you seen a cow? Brown, friendly, lives here all by herself. Really!',
     offer: 'She’s hiding because of the tarantulas in the casuarinas, and a rustler is trying to steal her. The boardwalk needs fixing too. Can you help?',
@@ -323,7 +324,7 @@ export const REGION_LINES = [
     unlock: { type: 'perk', bonus: { bossDmg: 5 }, text: 'Rustler-buster: +5% boss and champion damage' },
   },
   {
-    id: 'rq_mandai', region: 'Mandai Rainforest', name: 'Night Safari Nerves', giver: 'rq_aisha', level: 1060,
+    id: 'rq_mandai', region: 'Mandai Rainforest', name: 'Night Safari Nerves', giver: 'rq_aisha', level: 1060, life: 'kampong_keeping',
     desc: 'Help Zookeeper Aisha calm the Mandai rainforest.',
     intro: 'Welcome to Mandai. Keep your voice down, the animals are jumpy tonight.',
     offer: 'The bunian spirits are stirring everything up, the fences are down, and a shadow leopard is prowling the trails. Help me settle the forest?',
@@ -339,7 +340,7 @@ export const REGION_LINES = [
     unlock: { type: 'perk', bonus: { critDmg: 5 }, text: 'Leopard’s strike: +5% crit damage' },
   },
   {
-    id: 'rq_southern_islands', region: 'Southern Islands', name: 'The Kusu Pilgrimage', giver: 'rq_ah_peng', level: 1120,
+    id: 'rq_southern_islands', region: 'Southern Islands', name: 'The Kusu Pilgrimage', giver: 'rq_ah_peng', level: 1120, life: 'sailing',
     desc: 'Keep the pilgrims to Kusu Island safe.',
     intro: 'Long ago a giant tortoise turned into this island to save two shipwrecked sailors. Now pilgrims come every year.',
     offer: 'This year, sea snakes in the lagoon and a ghost shark circling the jetty. The pilgrims need feeding too. Will you help an old temple keeper?',
@@ -355,7 +356,7 @@ export const REGION_LINES = [
     unlock: { type: 'shop', shop: 'rq_kusu_stall', text: 'The Kusu pilgrims’ stall sells strong potions' },
   },
   {
-    id: 'rq_shadow_rift', region: 'The Shadow Rift', name: 'Light in the Rift', giver: 'rq_kamal', level: 1680,
+    id: 'rq_shadow_rift', region: 'The Shadow Rift', name: 'Light in the Rift', giver: 'rq_kamal', level: 1680, life: 'enchanting',
     desc: 'Help Scout Kamal hold back the dark at the Rift Outpost.',
     intro: 'Keep close to the lanterns. Out there, the dark bites.',
     offer: 'Imps pour out of the Rift every night and something ancient leads them. My wards are failing. I need chaos runes and a strong arm.',
@@ -371,7 +372,7 @@ export const REGION_LINES = [
     unlock: { type: 'perk', bonus: { atkPct: 3, magPct: 3 }, text: 'Rift ward: +3% Physical and Magic damage bonus' },
   },
   {
-    id: 'rq_tuas', region: 'Tuas Docklands', name: 'Smugglers of Tuas', giver: 'rq_goh', level: 1830,
+    id: 'rq_tuas', region: 'Tuas Docklands', name: 'Smugglers of Tuas', giver: 'rq_goh', level: 1830, life: 'woodcutting',
     desc: 'Help Harbourmaster Goh break the Tuas smuggling ring.',
     intro: 'Busiest port in the world, this. Every container counted. Well, nearly every.',
     offer: 'Smugglers are hiding goods in my containers and the dock rats have chewed through the crates. I need someone tough.',
@@ -387,7 +388,7 @@ export const REGION_LINES = [
     unlock: { type: 'shop', shop: 'rq_tuas_seized', text: 'Harbourmaster Goh sells seized runes and arrows' },
   },
   {
-    id: 'rq_temasek', region: 'Temasek Ruins', name: 'Secrets of Old Temasek', giver: 'rq_nadia', level: 2730,
+    id: 'rq_temasek', region: 'Temasek Ruins', name: 'Secrets of Old Temasek', giver: 'rq_nadia', level: 2730, life: 'archaeology',
     desc: 'Help Dr Nadia uncover the secrets of the old Temasek kingdom.',
     intro: 'Careful where you step! This could be seven hundred years old.',
     offer: 'Wraiths drift through my dig site and a bronze sentinel guards the deepest chamber. I need protection, and a translation.',
@@ -403,7 +404,7 @@ export const REGION_LINES = [
     unlock: { type: 'perk', bonus: { crit: 2 }, text: 'Scholar’s eye: +2% crit chance' },
   },
   {
-    id: 'rq_celestial_peaks', region: 'The Celestial Peaks', name: 'Under the Fallen Stars', giver: 'rq_lin', level: 3760,
+    id: 'rq_celestial_peaks', region: 'The Celestial Peaks', name: 'Under the Fallen Stars', giver: 'rq_lin', level: 3760, life: 'enchanting',
     desc: 'Help Stargazer Lin find out why the stars are falling.',
     intro: 'Look up. See the gap there? Three stars fell last night.',
     offer: 'Divine imps chase the falling stars and a jinn eats them before they cool. I’ve watched so long I forgot to eat. Help me?',

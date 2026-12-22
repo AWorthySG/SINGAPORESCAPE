@@ -203,7 +203,7 @@ export const tactics = {
     prepare({ key, s, now }, ab) {
       if (now >= (s.rest || 0)) return ab;
       if (key === 'Z') return { ...ab, crit: true, professionGain: 2 };
-      if (key === 'B') return double(ab, 0.65);
+      if (key === 'B') return { ...double(ab, 0.65), crit: true };
       return ab;
     },
     land(ctx) {

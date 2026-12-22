@@ -1,4 +1,4 @@
-import { QUEST_PAYOUTS } from './questRewards.js';
+import { courseQuestPayout, QUEST_PAYOUTS } from './questRewards.js';
 // Quest metadata for the journal UI. The quest *logic* (rewards, conditions) lives
 // in game.js; this is the display layer + an optional progress(game) label so the
 // journal renders generically and scales as the quest line grows. `qp` is the
@@ -118,8 +118,7 @@ export const QUESTS = [
 const coursePayouts = { life_skills: LIFE_GRAD, life_skills_adv: LIFE_GRAD_ADV, life_skills_wild: LIFE_GRAD_WILD };
 for (const quest of QUESTS) {
   const course = coursePayouts[quest.id];
-  quest.payout = course ? { ...course, xp: Object.fromEntries(course.skills.map((skill) => [skill, course.xp])),
-    items: course.item ? [...course.items, [course.item, 1]] : course.items } : QUEST_PAYOUTS[quest.id];
+  quest.payout = course ? courseQuestPayout(course) : QUEST_PAYOUTS[quest.id];
 }
 const classRewards = {
   mystic_trial: ['ancient_staff', 'Class weapon based on the Ancient staff'],

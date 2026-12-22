@@ -1,6 +1,8 @@
 // Server-only. The caller owns the lease and the elapsed-time cursor. This
 // module only advances a private game, with no storage or timers of its own.
 import { Game } from './game.js';
+import { classJobLine, isClassJob } from './classquests.js';
+export { classJobsReady } from './classquests.js';
 export { saveSummary } from './cloud.js';
 import { TICK_MS } from '../config.js';
 import { MAX_FRAME_DELTA_MS } from '../core/loop-controller.js';
@@ -34,6 +36,16 @@ const known = (table, id) => typeof id === 'string' && Object.hasOwn(table, id);
 const stack = (s) => record(s) && known(ITEMS, s.id) && whole(s.qty) && s.qty > 0 &&
   (s.q == null || known(QUALITY, s.q));
 
+// Only the running job may resume. Never accept or restart a job from an
+// away-work ID, even if it is normally available to the player's class.
+function resumableQuest(data, id) {
+  if (id === 'slayer') return true;
+  if (!isClassJob(id)) return known(data.quests, id) && data.quests[id].state === 'active';
+  const active = data.classJobs?.active, line = classJobLine(id);
+  return !!line && line.cls === data.jobClass && active?.id === id && active.state === 'active'
+    && whole(active.step, line.steps.length - 1);
+}
+
 function validWork(data, w) {
   if (!record(w) || w.v !== 1 || !whole(w.tick, TICK_MS - 1)) return false;
   const tile = whole(w.x) && whole(w.y);
@@ -43,7 +55,7 @@ function validWork(data, w) {
     case 'retreat': return !!readSafety(data.trainingSafety)?.retreat;
     case 'care': return data.parenting?.auto === true;
     case 'battle': return record(data.settings?.autoCfg);
-    case 'quest': return w.id === 'slayer' || (known(data.quests, w.id) && data.quests[w.id].state === 'active');
+    case 'quest': return resumableQuest(data, w.id);
     case 'life': return LIFE_SHORTCUTS.includes(w.skill) && w.skill !== 'parenting';
     case 'gather': {
       if (!data.settings.autoGather || !known(OBJECTS, w.id) || (!tile && (w.x != null || w.y != null))) return false;
@@ -168,7 +180,7 @@ function startWork(game, w) {
     case 'care': return game.parenting.auto;
     case 'battle': game.toggleAutoBattle(true); return true;
     case 'quest':
-      if (w.id !== 'slayer' && !(known(game.quests, w.id) && game.quests[w.id].state === 'active')) return false;
+      if (!resumableQuest(game, w.id)) return false;
       game.autoQuestId = w.id;
       game.toggleAutoQuest(true);
       return true;

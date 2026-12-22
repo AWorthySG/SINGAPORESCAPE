@@ -20,6 +20,7 @@ import { keepTabInDialog } from './windowease.js';
 import { motionOff, swapIn } from './motion.js';
 import { setText, setAttr } from './uifx.js';
 import { hudFlag, bodyFlag } from './hudflags.js';
+import { questXpHTML } from './questXp.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const chip = (state, text) => `<span class="q-chip ${state === 'done' ? 'done' : state === 'active' ? 'active' : 'todo'}">${esc(text)}</span>`;
@@ -34,7 +35,7 @@ export function speakerArt(who) {
   return p ? { src: p.src, filter: p.tint || '', pos: p.pos, size: p.size } : null;
 }
 
-const rewardText = (r) => [`${r.coins.toLocaleString('en-SG')} coins`, `${r.xp.combat.toLocaleString('en-SG')} class XP`,
+const rewardText = (r) => [`${r.coins.toLocaleString('en-SG')} coins`,
   ...r.items.map(([id, qty]) => `${qty} × ${getItem(id).name}`), `title “${r.title}”`].join(' · ');
 
 function townFoot(text, action = '', label = '') {
@@ -105,7 +106,8 @@ export function storyPanelHTML(game) {
         + `<ul class="story-quests">${pr.quests.map((q) => `<li class="${q.state}">${q.state === 'done' ? '✔' : q.state === 'active' ? '➤' : '○'} ${esc(q.name)}${q.region ? ` <small>${esc(q.region)}</small>` : ''}</li>`).join('')}</ul>`
         + (next ? `<div class="q-foot"><span class="q-next">${next.canGo ? '&#10148; ' : ''}${esc(next.text || next.name)}</span>`
           + (next.canGo ? `<button class="q-go" type="button" data-quest="${next.quest}" title="Walk there and start on it">Go</button>` : '') + '</div>' : '')
-        + town + `<span class="q-desc story-reward">Reward: ${esc(rewardText(c.reward))} · ${storyBadgeHTML(c, 16)} badge</span>`
+        + town + `<span class="q-desc story-reward">Chapter rewards · ${esc(rewardText(c.reward))} · ${storyBadgeHTML(c, 16)} badge</span>`
+        + questXpHTML(game, c.reward)
         + (replay ? `<div class="story-replays">${replay}</div>` : '') + '</div>';
     } else if (isDone) {
       html += `<div class="quest-row story-ch done"><div class="q-top">${heading}${chip('done', 'Done')}</div>`
@@ -182,7 +184,7 @@ export function installStoryUI(ui) {
     if (rp) { const [ch, part] = rp.dataset.replay.split(':'); game.story.replay(ch, part); }
   });
   const soon = () => ui._soon ? ui._soon('story', () => ui.renderStoryPanel(), 250) : ui.renderStoryPanel();
-  for (const ev of ['story', 'quest', 'autoquest', 'autobattle']) game.bus.on(ev, soon);
+  for (const ev of ['story', 'quest', 'autoquest', 'autobattle', 'skills', 'levelup', 'play', 'gatherstreak', 'trailchange']) game.bus.on(ev, soon);
 
   // ---- The scene overlay ----
   const root = document.getElementById('game-root') || document.body;

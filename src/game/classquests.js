@@ -173,6 +173,9 @@ export function abandonClassJob(game) {
 /** The region engine reached the end of a job's steps: pay, and start the wait. */
 export function completeClassJob(game, l) {
   const cj = jobs(game);
+  // Only the transition beyond the last step can pay a job. The same job
+  // can pay again after its cooldown and a new run through all its steps.
+  if (cj.active?.id !== l.id || cj.active.step !== l.steps.length || l.cls !== game.jobClass) return;
   const pay = classJobPayout(game, l);
   cj.active = null;
   cj.ready[l.id] = (game.playMs || 0) + CLASS_JOB_COOLDOWN_MS;
