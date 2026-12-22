@@ -1,12 +1,90 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceLiveMatch, createLiveMatch, liveTiming, reachFor } from '../src/arena/liveCombat.js';
-import { basicTarget, createBasicLock, lockedSkillAim, LOCK_FRESH_MS } from '../src/arena/liveLock.js';
+import { basicTarget, createBasicLock, dragBasicTarget, lockedSkillAim, LOCK_FRESH_MS } from '../src/arena/liveLock.js';
 import { afterLockedBasic, canFollow, followState } from '../src/ui/liveFollowUp.js';
+import { liveClientPoint, livePoint } from '../src/ui/liveStage.js';
 
 const court = (cls = 'sniper') => createLiveMatch([cls, 'swordsman'], 1800000000037);
 const four = mode => createLiveMatch(Array(4).fill('pistoler'), 1800000000037, { mode, map: 'court' });
 const put = (fighter, x, y) => Object.assign(fighter, { x, y });
+
+test('priority breaks ties by distance, then respects a manual choice until it becomes unavailable', () => {
+  const s = four('2v2'), [me, near, ally, far] = s.fighters;
+  put(me, 500, 200);
+  put(near, 400, 200);
+  put(ally, 550, 200);
+  put(far, 710, 200);
+  ally.hp = 1;
+  for (const priority of ['nearest', 'lowHP', 'lowPct']) {
+    assert.equal(basicTarget(s, 0, s.start, null, null, priority).seat, 1);
+  }
+  far.hp = 20;
+  assert.equal(basicTarget(s, 0, s.start).seat, 1);
+  for (const priority of ['lowHP', 'lowPct']) {
+    const lock = createBasicLock(0, priority);
+    assert.equal(lock.update(s, s.start).seat, 3);
+    assert.equal(lock.select(s, s.start, 1).seat, 1);
+    const next = structuredClone(s);
+    assert.equal(lock.update(next, s.start + 50).seat, 1);
+    next.fighters[1].hp = 0;
+    assert.equal(lock.update(structuredClone(next), s.start + 100).seat, 3);
+  }
+});
+
+test('dragging Attack previews without committing and releases on exactly the selected seat, including zero', () => {
+  const s = four('ffa4'), [far, close, behind, me] = s.fighters;
+  put(me, 500, 200);
+  put(close, 565, 200);
+  put(far, 875, 200);
+  put(behind, 400, 200);
+  const rect = { left: 60, top: 140, width: 500, height: 200 };
+  const project = i => liveClientPoint(rect, s.fighters[i]);
+  const p = project(0), at = livePoint({ getBoundingClientRect: () => rect }, p.x, p.y);
+  assert.ok(Math.abs(at.x - far.x) < .001 && Math.abs(at.y - far.y) < .001);
+  const lock = createBasicLock(3), now = s.start;
+  const before = structuredClone(s);
+  const choose = dx => dragBasicTarget(s, 3, now, { x: 200, y: 500, dx, dy: 0, width: 800, height: 600 }, project);
+  assert.equal(lock.update(s, now).seat, 1);
+  assert.equal(choose(8), null);
+  assert.equal(choose(22).seat, 1);
+  const pick = choose(110);
+  assert.equal(pick.seat, 0);
+  assert.equal(lock.target.seat, 1, 'preview keeps the previous lock');
+  lock.sent(now);
+  assert.equal(lock.select(s, now, pick.seat).seat, 0);
+  assert.equal(lock.update(s, now).seat, 0);
+  assert.equal(lock.ready(s, now + 50), false, 'choosing a rival does not reset attack recovery');
+  assert.deepEqual(s, before);
+});
+
+test('an invalid drag cannot transfer to another rival on release, even if they occupy the same point', () => {
+  const s = createLiveMatch(Array(4).fill('pistoler'), 0, { mode: '2v2', map: 'battleground' });
+  const [me, first, ally, rival] = s.fighters;
+  put(me, 500, 1000);
+  put(first, 410, 1000);
+  put(ally, 550, 1000);
+  put(rival, 740, 1000);
+  const lock = createBasicLock(0);
+  const pick = () => dragBasicTarget(s, 0, s.start, { x: 200, y: 360, dx: 60, dy: 0 }, i => s.fighters[i]);
+  assert.equal(lock.update(s, s.start).seat, 1);
+  const choice = pick();
+  assert.equal(choice.seat, 3);
+  assert.equal(lock.select(s, s.start, 2), null);
+  assert.equal(lock.select(s, s.start - 1, 3), null);
+  assert.equal(lock.select(s, s.end, 3), null);
+  me.y = rival.y = 820;
+  assert.equal(pick(), null, 'the HDB blocks the rival, the ally is ineligible');
+  assert.equal(lock.select(s, s.start, choice.seat), null);
+  me.y = rival.y = 1000;
+  put(first, rival.x, rival.y);
+  for (const change of [{ outAt: s.start }, { hp: 0 }, { x: 980 }]) {
+    const latest = structuredClone(s);
+    Object.assign(latest.fighters[3], change);
+    assert.equal(lock.select(latest, s.start + 50, choice.seat), null);
+    assert.equal(lock.target.seat, 1);
+  }
+});
 
 test('a court fighter acquires at the edge of its own reach without moving or spending a cast', () => {
   for (const cls of ['rogue', 'lancer', 'pistoler', 'wizard', 'sniper']) {

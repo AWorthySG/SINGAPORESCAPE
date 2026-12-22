@@ -3,35 +3,54 @@
 import { canLiveCast, reachFor } from './liveCombat.js';
 import { getLiveMap, lineOfSight } from './liveMap.js';
 import { lead } from './livePractice.js';
+import { MAX_HP } from './rules.js';
+import { pickAttackTarget, priorityScore } from '../core/attackTarget.js';
 
 const TAP_RADIUS = 56;
 export const LOCK_FRESH_MS = 300;
 
-function pick(state, seat, current, tap) {
-  const me = state.fighters[seat], map = getLiveMap(state.map);
-  const range = reachFor(me.cls, 'Z');
-  let nearest, held, chosen, best = Infinity, tapDistance = TAP_RADIUS;
+// A drag and a tap see the same living rivals as automatic acquisition.
+// Use confirmed positions for range and cover even during interpolation.
+function basicRivals(state, seat, now) {
+  const me = state.fighters[seat];
+  if (!me || me.hp <= 0 || me.outAt || state.winner != null || now < state.start || now >= state.end) return [];
+  const map = getLiveMap(state.map), reach = reachFor(me.cls, 'Z'), rivals = [];
   for (const foe of state.fighters) {
     if (foe.team === me.team || foe.hp <= 0 || foe.outAt) continue;
     const d = Math.hypot(foe.x - me.x, foe.y - me.y);
-    if (d > range || !lineOfSight(map, me, foe)) continue;
+    if (d <= reach && d > .001 && lineOfSight(map, me, foe)) rivals.push({ foe, d, reach });
+  }
+  return rivals;
+}
+
+// Rank only for acquisition. A deliberate tap or an existing lock comes
+// first, even if another rival has just fallen to lower life.
+export function basicTarget(state, seat, now, current = null, tap = null, priority = 'nearest') {
+  let preferred, held, chosen, best = Infinity, nearest = Infinity, tapDistance = TAP_RADIUS;
+  for (const { foe, d } of basicRivals(state, seat, now)) {
     if (foe.seat === current) held = foe;
-    if (d < best) { nearest = foe; best = d; }
+    const score = priorityScore(priority, { hp: foe.hp, maxHp: foe.maxHp ?? MAX_HP }, d);
+    if (score < best || (score === best && d < nearest)) {
+      preferred = foe; best = score; nearest = d;
+    }
     if (tap) {
       const gap = Math.hypot(tap.x - foe.x, tap.y - foe.y);
       if (gap < tapDistance) { chosen = foe; tapDistance = gap; }
     }
   }
-  return chosen || held || nearest;
+  const foe = chosen || held || preferred;
+  return foe ? aimAtRival(state, seat, foe, 'Z') : null;
 }
 
-// Team matches can have several rivals in reach. A closer one does not
-// steal the lock, but a deliberate tap can redirect the very next swing.
-export function basicTarget(state, seat, now, current = null, tap = null) {
-  const me = state.fighters[seat];
-  if (!me || me.hp <= 0 || me.outAt || state.winner != null || now < state.start || now >= state.end) return null;
-  const foe = pick(state, seat, current, tap);
-  return foe ? aimAtRival(state, seat, foe, 'Z') : null;
+// Only a pointer movement picks a new candidate. While the pointer is
+// still, keep following that seat or lose the preview if it becomes invalid.
+export function dragBasicTarget(state, seat, now, drag, project, previous = null) {
+  const candidates = basicRivals(state, seat, now).map(({ foe, d, reach }) => ({
+    id: foe.seat, ...project(foe.seat), range: d / reach,
+  }));
+  if (!candidates.length) return null;
+  const chosen = pickAttackTarget(candidates, { ...drag, origin: project(seat) }, previous);
+  return chosen ? aimAtRival(state, seat, state.fighters[chosen.id], 'Z') : null;
 }
 
 // A queued tap keeps the selected seat. Only update its direction, even
@@ -62,16 +81,26 @@ function aimAtRival(state, seat, foe, key) {
 // A fresh snapshot, rather than every display frame, updates the lock.
 // Give a just-sent manual skill or basic time to reach the room before
 // acting on another seemingly ready snapshot. No catch-up bursts on resume.
-export function createBasicLock(seat) {
+export function createBasicLock(seat, priority = 'nearest') {
   let target = null, snapshot = null, waitUntil = 0;
   return {
     get target() { return target; },
     clear() { target = snapshot = null; },
     update(state, now, tap = null) {
       if (snapshot !== state || tap) {
-        target = basicTarget(state, seat, now, target?.seat, tap);
+        target = basicTarget(state, seat, now, target?.seat, tap, priority);
         snapshot = state;
       }
+      return target;
+    },
+    // Revalidate the exact seat shown on the last frame. Never fall back
+    // to another rival, spend an attack or reset recovery on release.
+    select(state, now, rival) {
+      if (rival == null || now < state.start || now >= state.end) return null;
+      const fresh = lockedSkillAim(state, seat, 'Z', rival);
+      if (!fresh) return null;
+      snapshot = state;
+      target = fresh;
       return target;
     },
     sent(now) { waitUntil = now + LOCK_FRESH_MS; },

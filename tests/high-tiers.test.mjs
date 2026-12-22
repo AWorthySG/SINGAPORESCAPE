@@ -112,22 +112,22 @@ test('each high-tier bow needs its materials and Crafting level, then its Ranged
   }
 });
 
-test('workshop claw pairs gain power against two kerambits without losing their grip or bleed', async () => {
+test('each workshop claw pair improves on the previous tier and keeps its grip and bleed', async () => {
   const { Equipment } = await import('../src/game/equipment.js');
   const { WOUND_BY_WEAPON } = await import('../src/game/game.js');
   const eq = new Equipment();
+  eq.set('weapon', 'eternal_claws');
+  let previous = eq.bonuses().strength;
   for (const key of [...HIGH_TIERS.map((tier) => tier.key), 'aworthy']) {
-    const claw = key + '_claws', knife = key + '_kerambit';
+    const claw = key + '_claws';
     eq.set('weapon', claw);
     eq.clearSlot('shield');
     assert.equal(eq.isDualWielding(), false);
     assert.equal(WOUND_BY_WEAPON[eq.weaponType()], 'bleed');
     assert.equal(ITEMS[claw].equip.grip.tier, key);
     const power = eq.bonuses().strength;
-    eq.set('weapon', knife);
-    eq.set('shield', knife);
-    assert.ok(eq.isDualWielding());
-    assert.ok(power > eq.bonuses('main').strength * 1.3);
+    assert.ok(power > previous, claw);
+    previous = power;
   }
 });
 

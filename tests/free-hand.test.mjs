@@ -28,10 +28,10 @@ test('the thirteen free-hand classes hold no shield, buckler, quiver or tome; th
   for (const cls of ['policeman', 'civil_servant', 'swordsman', 'paladin', 'knight', 'lancer', 'berserker']) {
     assert.ok(canWear(cls, 'rune_buckler') && canWear(cls, 'rune_kiteshield'), `${cls} keeps its shield`);
   }
-  // The second weapons stay as they were: a Barber still pairs two kerambits.
   const g = freshGame('barber');
   for (const k of Object.keys(g.skills.xp)) g.skills.xp[k] = xpForLevel(99);
-  assert.ok(g._canEquipNow('rune_kerambit'));
+  assert.ok(g._canEquipNow('rune_barber_shears'));
+  assert.equal(canWear('barber', 'rune_dagger'), false);
 });
 
 test('each free-hand weapon carries a kiteshield\'s Defence and life plus a buckler\'s (or quiver\'s) extras', () => {
@@ -69,10 +69,10 @@ test('a free-hand class\'s old shield or quiver goes to the bank, and no quiver 
     assert.ok(g.bank.count(off) === 1 || g.inventory.has(off), `${cls}: the ${off} is kept`);
     assert.ok(said.some((m) => m.startsWith(noShieldMsg(cls))), cls);
   }
-  // A Firefighter with its crossbow is not given a quiver to go with it.
+  // A Firefighter is not given a quiver to go with it.
   const g = freshGame('firefighter');
   for (const k of Object.keys(g.skills.xp)) g.skills.xp[k] = xpForLevel(99);
-  g.equipment.set('weapon', 'rune_crossbow');
+  g.equipment.set('weapon', classWeapon('firefighter', 'rune'));
   g.equipment.set('shield', null);
   g.bowQuiverGiven = false;
   g._giveBowQuiver();

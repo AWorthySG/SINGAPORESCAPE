@@ -1654,10 +1654,10 @@ body.boss-on #tip-toast { top: 132px; }
 .race-hint .rh-weak { color: #9a4a3a; font-weight: 700; }
 
 /* Aim cancel: appears while a skill is being aimed; let go on it to cancel. */
-#ability-buttons .ability-btn:not(.passive) {
+#attack-btn, #ability-buttons .ability-btn:not(.passive) {
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-#ability-buttons .ability-btn.aiming { outline: 3px solid var(--aw-sun); outline-offset: 2px; }
+#attack-btn.aiming, #ability-buttons .ability-btn.aiming { outline: 3px solid var(--aw-sun); outline-offset: 2px; }
 #aim-cancel { position: fixed; z-index: 29; width: 56px; height: 56px; pointer-events: none; transition: transform .08s ease;
   right: calc(var(--pad-r, 80px) + 14px); bottom: calc(var(--pad-b, 18px) + 252px); }
 #aim-cancel img { width: 100%; height: 100%; display: block; }

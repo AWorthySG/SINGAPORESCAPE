@@ -184,7 +184,7 @@ test('the Bus Captain\'s ride has no first-strike bonus', () => {
   } finally { Math.random = random; }
 });
 
-test('the delivery bag\'s damage scale climbs by 45% between levels 60 and 100; a toya does not', async () => {
+test('the delivery bag\'s damage scale climbs by 45% between levels 60 and 100; a sword does not', async () => {
   const { weaponDmgMult, WEAPON_DMG_MULT } = await import('../src/game/combat.js');
   const { game } = road('delivery_rider');
   const scale = (id) => { game.equipment.slots.weapon = id; return weaponDmgMult(game.equipment) / WEAPON_DMG_MULT[id.replace(/^[a-z]+_/, '')]; };
@@ -193,7 +193,7 @@ test('the delivery bag\'s damage scale climbs by 45% between levels 60 and 100; 
   assert.ok(Math.abs(scale('obsidian_delivery_bag') - 1.225) < 1e-9);   // level 80: halfway
   assert.ok(Math.abs(scale('orichalcum_delivery_bag') - 1.45) < 1e-9);  // level 100: full
   assert.ok(Math.abs(scale('aurora_delivery_bag') - 1.45) < 1e-9);      // and it stays there
-  assert.equal(scale('orichalcum_toya'), 1);
+  assert.equal(scale('orichalcum_sword'), 1);
 });
 
 // Where the courier bag is drawn (the translate before its rotate) and how

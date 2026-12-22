@@ -1,10 +1,8 @@
 // Combat, the Arena and skill previews all choose the shot by weapon.
-// Crossbows and chakrams use the arrow and thrown-weapon painters with
-// their own bolt and ring silhouettes.
 const kinds = {
-  shortbow: 'arrow', longbow: 'arrow', crossbow: 'arrow',
+  shortbow: 'arrow', longbow: 'arrow',
   pistol: 'bullet', rifle: 'bullet', service_carbine: 'bullet',
-  cane: 'coin', shuriken: 'shuriken', chakram: 'shuriken',
+  cane: 'coin', shuriken: 'shuriken',
   casting_rod: 'rod_hook', rescue_hose: 'water_jet', rescue_net: 'rescue_mesh',
   selfie_stick: 'ring_flash', laptop: 'pitch_deck', flash_camera: 'camera_flash',
   signal_paddle: 'platform_signal', parking_coupon_book: 'parking_coupon',

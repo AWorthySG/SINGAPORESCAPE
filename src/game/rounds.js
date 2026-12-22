@@ -21,7 +21,7 @@
 // one, and half come back when the monster dies; game.js _recoverArrows.)
 import { getItem, ITEMS } from '../data/items.js';
 import { supplyAtLevel } from '../data/dropEquipment.js';
-import { CLASS_BY_ID, SECONDARY_WEAPON } from '../data/classes.js';
+import { CLASS_BY_ID } from '../data/classes.js';
 
 /** The weapon types that fire rounds. */
 export const GUN_TYPES = new Set(['pistol', 'rifle', 'service_carbine']);
@@ -50,8 +50,8 @@ export const ofKind = (id, kind) => kind === 'arrow' ? isArrow(id) : !!kind && I
 const ammoStr = (id) => { const it = getItem(id); return it.roundStr ?? it.arrowStr ?? 0; };
 /** "rune rounds", "1 bronze arrow"... (rounds are named in the plural already). */
 export const ammoName = (id, qty = 2) => `${getItem(id).name.toLowerCase()}${isArrow(id) && qty !== 1 ? 's' : ''}`;
-/** Does this class fight with a gun (its main or its secondary weapon type)? */
-export const classRoundKind = classId => gunKind(CLASS_BY_ID[classId]?.weapon) || gunKind(SECONDARY_WEAPON[classId]);
+/** Does this class fight with a gun? */
+export const classRoundKind = classId => gunKind(CLASS_BY_ID[classId]?.weapon);
 export const classUsesGuns = classId => !!classRoundKind(classId);
 
 /** Resolve shared rewards and pre-split items. Existing rifle ids are the

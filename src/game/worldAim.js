@@ -1,6 +1,7 @@
 // World skills use tile reach, including both diagonal corners. The same
 // point, actor and area feed the preview and the release of a gesture.
 import { chebyshev } from '../core/utils.js';
+import { pickAttackTarget, priorityScore } from '../core/attackTarget.js';
 import { classSpell, ELEMENTS, AOE_RADIUS } from '../data/magic.js';
 import { FISHER_SPLASH_TILES, LONGBOW_PIERCE_TILES, LONGBOW_PIERCE_WIDTH, SHORTBOW_FAN_TILES, RICOCHET } from './volleys.js';
 import { professionArea, professionPoints } from './professionCombat.js';
@@ -10,6 +11,58 @@ import { mutatedAbility } from './skillMutations.js';
 export function withinReach(p, npc, reach) {
   return !!npc?.alive && npc.attackable && !npc.ally && !npc.temporaryAlly && npc.hp > 0
     && chebyshev(p.x, p.y, npc.x, npc.y) <= reach;
+}
+
+function attackCandidate(g, npc, reach) {
+  const p = g.player;
+  return withinReach(p, npc, reach) && (!npc.def.fixed || npc.target === p || npc === p.target
+    || (g.worldSelection?.kind === 'npc' && g.worldSelection.ref === npc));
+}
+
+function screenPoint(camera, actor) {
+  const point = actor.renderCenter();
+  return camera.worldToScreen(point.x, point.y);
+}
+
+function visible(camera, point) {
+  return point.x >= 0 && point.x <= camera.screenW && point.y >= 0 && point.y <= camera.screenH;
+}
+
+// Aim in the same projection as the visible creatures. A tilted camera can
+// change both the angle and the spacing of two enemies in the same row.
+export function worldAttackAim(g, drag, previous) {
+  const { player: p, camera } = g, reach = g.attackRange();
+  const { dx, dy, left = 0, top = 0 } = drag;
+  const centre = screenPoint(camera, p);
+  const origin = { x: centre.x + left, y: centre.y + top };
+  const candidates = [];
+  // A still thumb tracks the highlighted actor. If that actor is lost,
+  // require fresh movement before picking someone standing behind it.
+  const nearby = drag.follow ? (g.hasNpc(drag.follow) ? [drag.follow] : []) : g._actionNpcs(p.x, p.y, reach);
+  for (const n of nearby) {
+    if (!attackCandidate(g, n, reach)) continue;
+    const at = screenPoint(camera, n);
+    if (!visible(camera, at)) continue;
+    candidates.push({ id: n, x: at.x + left, y: at.y + top,
+      range: chebyshev(p.x, p.y, n.x, n.y) / reach });
+  }
+  const pick = drag.follow ? candidates[0] : pickAttackTarget(candidates, { ...drag, origin }, previous);
+  const foe = pick?.id ?? null;
+  const from = p.renderCenter();
+  const to = foe ? foe.renderCenter() : camera.screenToWorld(centre.x + dx, centre.y + dy);
+  const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  return { skill: true, basic: true, reach, radius: 0, spot: null, foe, invalid: !foe,
+    dir: { x: (to.x - from.x) / len, y: (to.y - from.y) / len },
+    weapon: g.equipment.get('weapon'), cls: g.jobClass };
+}
+
+// Never substitute the next nearest monster for a missing selection.
+export function validAttackPick(g, aim) {
+  return !!aim?.basic && !aim.invalid && !aim.cancel && g.player.alive && !g.pvpScene
+    && !g.backgroundProgress && !g.ui?.modal && !g.photoMode && !g.story?.scene
+    && aim.cls === g.jobClass && aim.weapon === g.equipment.get('weapon')
+    && attackCandidate(g, aim.foe, g.attackRange()) && g.hasNpc(aim.foe)
+    && visible(g.camera, screenPoint(g.camera, aim.foe));
 }
 
 function alignment(p, n, dir) {
@@ -34,7 +87,7 @@ export function aimStillValid(g, aim) {
 export function worldFoe(game, reach, dir = null, spot = null, radius = 0, automatic = false) {
   const p = game.player;
   const level = automatic ? game.fightLevel() : 0;
-  let best = null, score = Infinity;
+  let best = null, score = Infinity, nearest = Infinity;
   for (const n of game._actionNpcs(p.x, p.y, reach)) {
     if (!withinReach(p, n, reach)) continue;
     if (n.def.fixed && n.target !== p && n !== p.target) continue;
@@ -50,8 +103,12 @@ export function worldFoe(game, reach, dir = null, spot = null, radius = 0, autom
       if (cos < MIN_ALIGNMENT) continue;
       // Prefer a precise line over a close bystander. Break ties by range.
       rank += 12 * reach * (1 - cos);
-    } else if (!automatic && n.target === p) rank -= 3;
-    if (rank < score) { best = n; score = rank; }
+    } else {
+      rank = priorityScore(p.targetPriority, n, distance);
+    }
+    if (rank < score || (rank === score && distance < nearest)) {
+      best = n; score = rank; nearest = distance;
+    }
   }
   return best;
 }

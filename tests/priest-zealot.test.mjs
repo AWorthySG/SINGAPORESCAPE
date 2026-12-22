@@ -16,7 +16,7 @@ import { CLASS_BY_ID, SECONDARY_WEAPON, ARMOUR_FAMILY, canWield, canWear } from 
 import { LATE_SIGS, SIGNATURE_CLASS } from '../src/data/bossWeapons.js';
 import { LIFE_COST_FLOOR } from '../src/data/abilities.js';
 import { PRIEST, smite, spellLifesteal } from '../src/game/priest.js';
-import { ZEALOT, HOLY_FIRE, fervour, orbShare } from '../src/game/zealot.js';
+import { ZEALOT, HOLY_FIRE, fervour } from '../src/game/zealot.js';
 import { classPerks } from '../src/game/classperks.js';
 import { codexEntry } from '../src/game/codex.js';
 import { fakeStorage } from '../tools/balance/common.mjs';
@@ -41,13 +41,16 @@ function attack(g, t) {
   return landed;
 }
 
-test('the Priest and the Zealot: casters in robes, orbs and censers each other\'s second weapon', () => {
+test('the Priest and the Zealot share robes and have distinct weapons', () => {
   assert.deepEqual([CLASS_BY_ID.priest.weapon, CLASS_BY_ID.priest.style], ['orb', 'magic']);
   assert.deepEqual([CLASS_BY_ID.zealot.weapon, CLASS_BY_ID.zealot.style], ['censer', 'magic']);
-  assert.equal(SECONDARY_WEAPON.priest, 'censer'); assert.equal(SECONDARY_WEAPON.zealot, 'orb');
-  assert.equal(SECONDARY_WEAPON.wizard, 'orb'); assert.equal(SECONDARY_WEAPON.sorcerer, 'orb');   // unchanged
+  for (const id of ['priest', 'zealot', 'wizard', 'sorcerer']) {
+    assert.equal(SECONDARY_WEAPON[id], undefined);
+    for (const type of ['orb', 'censer', 'staff', 'wand']) {
+      assert.equal(canWield(id, type), CLASS_BY_ID[id].weapon === type);
+    }
+  }
   assert.equal(ARMOUR_FAMILY.priest, 'robes'); assert.equal(ARMOUR_FAMILY.zealot, 'robes');
-  assert.ok(!canWield('wizard', 'censer') && !canWield('priest', 'staff') && canWield('zealot', 'orb'));
   assert.equal(ITEMS.bronze_censer.name, 'Bronze censer');
   assert.equal(ITEMS.eternal_censer.equip.weaponType, 'censer');
   assert.equal(ITEMS.eternal_censer.equip.combatType, 'magic');
@@ -157,18 +160,14 @@ test('Fervour: x1 at full life, x1.15 at half, x1.3 with none left; the Zealot\'
   const w = mk('wizard');
   w.g.player.hp = 1;
   assert.equal(fervour(w.g), 1, 'a hurt Wizard gets none');
-  // Only through a censer: with an orb, its second weapon, no Fervour and a lesser share.
-  const z = mk('zealot');
-  z.g.player.hp = 1; z.g.equipment.set('weapon', 'bronze_orb');
-  assert.equal(fervour(z.g), 1, 'no Fervour through an orb');
-  assert.equal(orbShare(z.g), ZEALOT.orb);
-  assert.equal(orbShare(w.g), 1, 'a Wizard\'s orb is its own');
+  assert.equal(canWear('zealot', 'bronze_orb'), false);
+  assert.equal(canWear('priest', 'bronze_censer'), false);
 });
 
-test('holy fire: a censer\'s every spell sets a burn that ticks on later hits and pays Magic XP; a Priest with a censer burns too', () => {
-  for (const cls of ['zealot', 'priest']) {
+test('every Zealot censer spell sets a burn that ticks on later hits and pays Magic XP', () => {
+  {
+    const cls = 'zealot';
     const { g, t } = mk(cls);
-    if (cls === 'priest') g.equipment.set('weapon', 'bronze_censer');
     const [dmg] = attack(g, t);
     const fire = t.wounds?.holyfire;
     assert.equal(fire?.length, 1, `${cls}: one holy fire`);
@@ -266,7 +265,7 @@ test('a magic skill with no magic weapon names the class\'s own weapons', () => 
   const { g } = mk('priest');
   g.equipment.clearSlot('weapon');
   g.activateAbility('holy_light');
-  assert.match(g.said.at(-1), /Holy Light needs a magic weapon equipped \(orbs or censers\)/);
+  assert.match(g.said.at(-1), /Holy Light needs orbs equipped/);
 });
 
 test('the Priest and Zealot came after the signature deal: six extra weapons each, and no boss changed hands', () => {
@@ -290,7 +289,7 @@ test('the Priest and Zealot came after the signature deal: six extra weapons eac
 test('the class perks explain each class, and a Priest and a Zealot save and load', () => {
   assert.match(classPerks('priest')[0].text, /heals you 8% of its hit/);
   assert.match(classPerks('zealot')[0].text, /holy fire .*Fervour/);
-  assert.ok(classPerks('priest').some((p) => p.label === 'Second weapon' && /censers/.test(p.text)));
+  assert.ok(!classPerks('priest').some((p) => p.label === 'Second weapon'));
   for (const [cls, weapon] of [['priest', 'bronze_orb'], ['zealot', 'bronze_censer']]) {
     const { g } = mk(cls);
     assert.ok(saveGame(g));
@@ -302,7 +301,7 @@ test('the class perks explain each class, and a Priest and a Zealot save and loa
   }
 });
 
-test('a signature orb or censer is made for one class: the others who share its type can\'t wield it', async () => {
+test('a signature orb or censer can be wielded only by its own class', async () => {
   const { pickGain } = await import('../src/game/bestpick.js');
   const { sigBarred } = await import('../src/data/classes.js');
   const { skillXpForLevel } = await import('../src/data/xp.js');

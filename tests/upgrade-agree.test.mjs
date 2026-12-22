@@ -65,7 +65,7 @@ test('the Wear it note names the amulet the button puts on, and no other', () =>
 test('a stronger weapon of another type is weighed in its tooltip but not called an upgrade', () => {
   const g = newGame('swordsman');
   g.equipment.set('weapon', 'bronze_sword');
-  const cmp = compareGear('eternal_parang', g.equipment, null, null, g.combatMode());
+  const cmp = compareGear('eternal_longsword', g.equipment, null, null, g.combatMode());
   assert.equal(cmp.verdict, 'upgrade', 'the tooltip still says how it compares');
   assert.ok(cmp.otherType);
   assert.ok(!isUpgrade(cmp), 'no green arrow: Wear it keeps to the sword');

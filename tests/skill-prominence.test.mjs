@@ -28,7 +28,7 @@ function geometry(effect, age, trim, calm) {
 
 test('each action bar and technique has distinct silhouettes even in crowded, reduced-motion fights', () => {
   for (const { id, style, weapon } of CLASSES) {
-    for (const type of [weapon, SECONDARY_WEAPON[id]]) {
+    for (const type of [weapon, SECONDARY_WEAPON[id]].filter(Boolean)) {
       const game = scene(id, type);
       const skills = [...abilitiesFor(style, id), CLASS_TECHNIQUES[id], AWORTHY_RESOLVE].filter(a => a.kind !== 'passive');
       const silhouettes = new Set();

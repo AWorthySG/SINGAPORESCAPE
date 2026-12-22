@@ -24,14 +24,14 @@ const pct = (f) => Math.round(f * 100);
 const SIGNATURE = {
   rogue: `A dagger in each hand gives you a second hit. The off-hand dagger uses its own stats and deals ${pct(OFFHAND_SHARE)}% damage.`,
   swordsman: 'Use Parry to halve incoming damage and strike back. Sword hits also cleave nearby foes.',
-  corsair: 'Pair two scimitars for quick strikes or two parangs for heavier blows.',
+  corsair: 'Pair two scimitars for quick strikes. Sea Legs raises your attack speed.',
   paladin: 'Your mace hits undead, demons and aquatic foes harder.',
   knight: 'Longswords reach 3 tiles and hit dragons and reptiles harder.',
   berserker: 'A battleaxe swings slowly and cleaves nearby foes for a share of each hit.',
   juggernaut: 'Warhammers strike slowly, cleave nearby foes and hit constructs harder.',
   gladiator: `A two-handed sword reaches 3 tiles and cleaves for ${pct(CLEAVE_SHARE['2h_sword'])}% damage. It can catch foes within 3 tiles of you or your target.`,
   lancer: 'Long spears that strike from 4 tiles away.',
-  brawler: `Both claws and kerambits build Open Wounds. Gain up to one stack per second, each adding ${pct(OPEN_WOUNDS.per)}% damage against that foe, up to ${OPEN_WOUNDS.max} stacks.`,
+  brawler: `Claw attacks build Open Wounds. Gain up to one stack per second, each adding ${pct(OPEN_WOUNDS.per)}% damage against that foe, up to ${OPEN_WOUNDS.max} stacks.`,
   samurai: 'Block a blow with Scabbard Check, then use Iaijutsu on the same foe for extra damage and armour pierce.',
   halberdier: 'A halberd strikes from 3 tiles away and sweeps through nearby foes.',
   archer: `Each shortbow shot uses one arrow and fires ${Volley.SHORTBOW_ARROWS} at the target. It also fires an extra arrow at up to ${Volley.SHORTBOW_FAN_FOES} other foes within ${Volley.SHORTBOW_FAN_TILES} tiles, for ${pct(Volley.SHORTBOW_FAN_SHARE)}% damage each.`,
@@ -100,9 +100,7 @@ export function classPerks(classId) {
   }
   if (canDualWield(w, classId)) out.push({ icon: '⚔️', label: 'Dual wield', text: DUAL_LINE[classId] || `Equip a second ${weaponTypeName(type)} for an off-hand strike.` });
   const sec = SECONDARY_WEAPON[classId];
-  if (sec) out.push({ icon: '🔁', label: 'Second weapon', text: classId === 'brawler'
-    ? `Claws strike as one pair and can cause bleeding. Two kerambits strike separately, with the second hit at ${pct(OFFHAND_SHARE)}% power.`
-    : `Can also wield ${WEAPON_TYPE_NAMES[sec]}` });
+  if (sec && !DUAL_LINE[classId]) out.push({ icon: '🔁', label: 'Second weapon', text: `Can also wield ${WEAPON_TYPE_NAMES[sec]}` });
   if (eq.bonuses?.crit) out.push({ icon: '💥', label: 'Critical', text: `+${eq.bonuses.crit} percentage points of critical hit chance on every ${PAIRED.has(type) ? 'pair of ' : ''}${weaponTypeName(type)}`, chip: `+${eq.bonuses.crit} pp` });
   const vs = WEAPON_VS_RACE[type];
   if (vs?.strong.length) out.push({ icon: '🎯', label: 'Strong against', text: raceList(vs.strong) });

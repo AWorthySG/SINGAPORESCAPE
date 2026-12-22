@@ -1,18 +1,8 @@
 import { cancelGameFrame, requestGameFrame } from '../core/loop-controller.js';
+import { ATTACK_DRAG_PX as DRAG, pullFraction } from '../core/attackTarget.js';
 import { hudFlag } from './hudflags.js';
 import { keyboardBlocked } from './keyboard.js';
 import { thumbDirection } from './thumbPad.js';
-
-const DRAG = 9; // Same dead zone as the live arena, in CSS pixels.
-
-// Some skill buttons are within a thumb's width of the edge. Even there,
-// pulling a ground skill towards the edge must be able to reach its last tile.
-function fraction(win, press, d) {
-  const room = (start, delta, edge) => delta ? (delta > 0 ? edge - start : -start) * d / delta : Infinity;
-  const travel = Math.min(110, room(press.x, press.dx, win.innerWidth) - DRAG - 3,
-    room(press.y, press.dy, win.innerHeight) - DRAG - 3);
-  return Math.min(1, (d - DRAG) / Math.max(1, travel));
-}
 
 function selected(game) {
   if (game.worldSelection?.kind === 'npc') return game.worldSelection.ref;
@@ -20,9 +10,25 @@ function selected(game) {
   return action?.type === 'attack' ? action.npc : null;
 }
 
-/** A tap follows the enemy under the ring. One finger can steer while another
- *  holds or aims a skill. Only the finger that started the skill can fire it. */
 export function bindSkillAim(ui, btn, ab, doc = document) {
+  const game = ui.game;
+  bindAimGesture(ui, btn, doc, {
+    preview(press) {
+      const { dx, dy, dragged, picked } = press;
+      const d = Math.hypot(dx, dy);
+      const dir = dragged && d >= DRAG ? thumbDirection(game, dx, dy) : null;
+      return game.previewSkill(ab.id, dir, dir ? pullFraction(press, d) : 0, picked);
+    },
+    release(press, aim) {
+      if (!press) aim = game.previewSkill(ab.id, null, 0, selected(game));
+      if (aim) game.releaseSkill(ab.id, aim);
+    },
+  });
+}
+
+/** One thumb can steer while another aims. Attack has a stationary hold
+ *  action until its first drag. Skills start previewing immediately. */
+export function bindAimGesture(ui, btn, doc, { beginHold, preview, release }) {
   const game = ui.game, win = doc.defaultView;
   const root = doc.getElementById('game-root'), cancel = doc.getElementById('aim-cancel');
   let press, frame;
@@ -34,6 +40,7 @@ export function bindSkillAim(ui, btn, ab, doc = document) {
   function clear() {
     if (!press) return;
     const { id } = press;
+    press.stopHold?.();
     press = null;
     if (frame != null) cancelGameFrame(frame);
     frame = null;
@@ -59,24 +66,32 @@ export function bindSkillAim(ui, btn, ab, doc = document) {
     clear();
   }
 
+  function showAim() {
+    press.stopHold?.();
+    press.stopHold = null;
+    btn.classList.add('aiming');
+    cancel?.classList.remove('hidden');
+    hudFlag('aim-on', !!cancel);
+  }
+
   function track(e) {
     const { clientX: x, clientY: y } = e;
     press.dx = x - press.x;
     press.dy = y - press.y;
     const d = Math.hypot(press.dx, press.dy);
-    if (d >= DRAG) press.dragged = true;
+    if (d >= DRAG && !press.dragged) {
+      press.dragged = true;
+      if (press.stopHold) showAim();
+    }
     if (!press.dragged) return;
     const r = cancel?.getBoundingClientRect();
     press.cancel = d < DRAG || !!(r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
     cancel?.classList.toggle('hot', press.cancel);
   }
 
-  function preview() {
-    const { dx, dy, dragged, picked } = press;
-    const d = Math.hypot(dx, dy);
-    const dir = dragged && d >= DRAG ? thumbDirection(game, dx, dy) : null;
-    const aim = game.previewSkill(ab.id, dir, dir ? fraction(win, press, d) : 0, picked);
-    return press.cancel ? { ...aim, cancel: true } : aim;
+  function updateAim() {
+    const aim = preview(press);
+    game.aim = press.cancel ? { ...aim, cancel: true } : aim;
   }
 
   // Recompute on the game clock even when the finger is stationary, so a
@@ -84,20 +99,19 @@ export function bindSkillAim(ui, btn, ab, doc = document) {
   function paint() {
     frame = null;
     if (!press || !playable()) { clear(); return; }
-    game.aim = preview();
+    if (!press.stopHold) updateAim();
     frame = requestGameFrame(paint);
   }
 
   btn.addEventListener('pointerdown', e => {
     if (e.button > 0 || ui._cancelSkillAim || !playable()) return;
     e.preventDefault();
-    ui.hideTooltip();
+    ui.hideTooltip?.();
     ui._cancelSkillAim = clear;
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, picked: selected(game),
-      cls: game.jobClass, weapon: game.equipment?.get('weapon') };
-    btn.classList.add('aiming');
-    cancel?.classList.remove('hidden');
-    hudFlag('aim-on', !!cancel);
+      width: win.innerWidth, height: win.innerHeight, cls: game.jobClass, weapon: game.equipment?.get('weapon') };
+    if (beginHold) press.stopHold = beginHold(press, playable);
+    else showAim();
     win.addEventListener('blur', clear);
     win.addEventListener('keydown', escape, true);
     doc.addEventListener('visibilitychange', clear);
@@ -109,13 +123,20 @@ export function bindSkillAim(ui, btn, ab, doc = document) {
     }
     paint();
   });
-  function move(e) { if (owns(e)) track(e); }
+  function move(e) {
+    if (!owns(e)) return;
+    const holding = !!press.stopHold;
+    track(e);
+    if (holding && press.dragged) updateAim();
+  }
   function lift(e) {
     if (!owns(e)) return;
     track(e); // A quick flick can land between two paints.
-    const aim = !press.cancel && playable() && preview();
+    const gesture = press;
+    const commit = !gesture.cancel && playable();
+    const aim = commit && !gesture.stopHold ? preview(gesture, true) : null;
     clear();
-    if (aim) game.releaseSkill(ab.id, aim);
+    if (commit) release(gesture, aim);
   }
   function abort(e) { if (owns(e)) clear(); }
   btn.addEventListener('pointermove', move);
@@ -124,7 +145,7 @@ export function bindSkillAim(ui, btn, ab, doc = document) {
   btn.addEventListener('lostpointercapture', abort);
   btn.addEventListener('click', e => {
     if (e.detail === 0 && !e.pointerType && !ui._cancelSkillAim && playable()) {
-      game.releaseSkill(ab.id, game.previewSkill(ab.id, null, 0, selected(game)));
+      release(null, null);
     }
   });
 }

@@ -256,9 +256,8 @@ for (const [metal, qty] of [['bronze', 5], ['iron', 3], ['steel', 2]]) {
     if (!SHOPS.general.stock.some((s) => s.id === id)) SHOPS.general.stock.push({ id, qty });
   }
 }
-// Secondary types only in bronze, to keep the shop list short on phones: better ones
-// come from drops and smithing.
-for (const t of ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'monk_gloves']) {
+// Offer bronze starter alternatives for the Dancer and Monk.
+for (const t of ['fan', 'monk_gloves']) {
   if (!SHOPS.general.stock.some((s) => s.id === `bronze_${t}`)) SHOPS.general.stock.push({ id: `bronze_${t}`, qty: 5 });
 }
 

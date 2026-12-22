@@ -59,7 +59,7 @@ export function materialPoints(id) {
 // Which material feeds which gear, by what the gear is made of:
 //   bars   metal weapons (swords to halberds, claws, pistols, shuriken...),
 //          plate and anything else metal, shields
-//   logs   bows, crossbows, staves, wands, canes and war fans (wood and bamboo)
+//   logs   bows, staves, wands, canes and war fans (wood and bamboo)
 //   hides  leather and hide armour (scout leather, archers' hide) and whips
 //   gems   rings, amulets and orbs
 //   herbs  robes, dancewear and capes: the game has no cloth or silk, so cloth
@@ -83,7 +83,7 @@ export function materialPoints(id) {
 export const FEED_CAP_RANK = 4;   // Master
 export const FEED_CAP = MASTERY_RANKS[FEED_CAP_RANK].xp;
 
-const LOG_WEAPONS = new Set(['shortbow', 'longbow', 'crossbow', 'staff', 'wand', 'cane', 'fan']);
+const LOG_WEAPONS = new Set(['shortbow', 'longbow', 'staff', 'wand', 'cane', 'fan']);
 
 /** The material kind that feeds this item type, or null if it has no stats to master. */
 export function feedKind(id) {

@@ -109,7 +109,7 @@ function preview(button, game, skill, cls) {
     const ey = kind === 'bullet' ? y : -17;
     const count = info.weapon === 'shortbow' ? SHORTBOW_ARROWS : 1;
     return Array.from({ length: count }, (_, i) => ({
-      kind, gun: info.weapon, ability: skill.id, roundId, ammo, crossbow: info.weapon === 'crossbow',
+      kind, gun: info.weapon, ability: skill.id, roundId, ammo,
       burst: burstSize(info.weapon, skill, info.dual, index > 0),
       thrown: kind === 'shuriken' ? (index ? gear.offhandWeaponId : gear.weaponId) : null, fromCaster: true,
       x, y, ex, ey: ey + (i - (count - 1) / 2) * 15, arc: Math.min(9, (ex - x) * .075),

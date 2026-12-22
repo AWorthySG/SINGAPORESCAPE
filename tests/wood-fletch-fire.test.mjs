@@ -1,7 +1,7 @@
 // Endgame Woodcutting, Firemaking and Fletching (levels 100-300): the six new
 // tree groves and their logs, the ashes those logs leave when burnt, and the
-// fletching recipes for the obsidian to eternal bows, staves, wands, rifles,
-// crossbows and arrows that used to come only from monster drops.
+// fletching recipes for the obsidian to eternal bows, staves, wands, rifles
+// and arrows that used to come only from monster drops.
 import { seedRandom } from './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,12 +65,12 @@ const TIERS = [
 ].map((t) => ({ ...t, tier: t.lvl, lvl: resourceLevel(t.lvl) }));   // (levels on the 30,000-level life skill scale)
 // The existing gear each tier's logs fletch (the older tiers lack some kinds).
 const PIECES = {
-  obsidian: ['wand', 'staff', 'crossbow', 'longbow', 'rifle'],
-  orichalcum: ['wand', 'crossbow', 'longbow', 'rifle'],
-  jade: ['wand', 'staff', 'bow', 'crossbow', 'longbow', 'rifle', 'arrow'],
-  starmetal: ['wand', 'staff', 'bow', 'crossbow', 'longbow', 'rifle', 'arrow'],
-  celestial: ['wand', 'staff', 'bow', 'crossbow', 'longbow', 'rifle'],
-  eternal: ['wand', 'staff', 'bow', 'crossbow', 'longbow', 'rifle', 'arrow'],
+  obsidian: ['wand', 'staff', 'longbow', 'rifle'],
+  orichalcum: ['wand', 'longbow', 'rifle'],
+  jade: ['wand', 'staff', 'bow', 'longbow', 'rifle', 'arrow'],
+  starmetal: ['wand', 'staff', 'bow', 'longbow', 'rifle', 'arrow'],
+  celestial: ['wand', 'staff', 'bow', 'longbow', 'rifle'],
+  eternal: ['wand', 'staff', 'bow', 'longbow', 'rifle', 'arrow'],
 };
 
 test('endgame trees: a grove of each in its region, every tree reachable', () => {
@@ -192,7 +192,7 @@ test('burning endgame logs: the Firemaking level, XP, and the right ash, which t
   assert.equal(ITEMS.magic_logs.ash, undefined);
 });
 
-test('endgame fletching: every bow, staff, wand, rifle, crossbow and arrow of each tier, at its level', () => {
+test('endgame fletching: every bow, staff, wand, rifle and arrow of each tier, at its level', () => {
   let prevBest = FLETCH.find((r) => r.result === 'magic_longbow').xp;
   const g = newGame();
   if (!g.inventory.has('knife')) g.inventory.add('knife', 1);
@@ -208,7 +208,7 @@ test('endgame fletching: every bow, staff, wand, rifle, crossbow and arrow of ea
       assert.ok(r.level >= t.lvl && r.level < resourceLevel(t.tier + 20), `${r.result} at Fletching ${r.level}`);
       if (p === 'arrow') assert.deepEqual(r.inputs.map(([id]) => id), ['arrow_shaft', 'feather', `${t.metal}_bar`]);
       else assert.equal(r.inputs[0][0], t.log);
-      if (['rifle', 'crossbow'].includes(p)) assert.ok(r.inputs.some(([id]) => id === `${t.metal}_bar`), `${r.result} takes a ${t.metal} bar`);
+      if (p === 'rifle') assert.ok(r.inputs.some(([id]) => id === `${t.metal}_bar`), `${r.result} takes a ${t.metal} bar`);
     }
     const shafts = recs.find((r) => r.result === 'arrow_shaft');
     assert.ok(shafts && shafts.level === t.lvl && shafts.qty > 30, `${t.log} cuts into arrow shafts`);

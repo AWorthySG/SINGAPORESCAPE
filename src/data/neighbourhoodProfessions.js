@@ -1,7 +1,7 @@
 // Playable professions from everyday life around the island.
 export const NEIGHBOURHOOD_PROFESSIONS = [
   {
-    id: 'kopitiam_barista', name: 'Kopitiam Barista', style: 'magic', armour: 'robes', secondary: 'wand',
+    id: 'kopitiam_barista', name: 'Kopitiam Barista', style: 'magic', armour: 'robes',
     weapon: 'kopi_sock', weaponName: 'kopi socks', material: 'wool', clip: 'kopi_pour', grip: 'flower_basket', resource: 'Tally', colour: '#b86b3b',
     desc: 'Remember the whole table’s kopi orders by ear. Build Tally, then pour one round for everyone. Who ordered the kosong?',
     techniques: ['Kopi Pull', 'Whole Table Order', 'Half-Boiled Break', 'Morning Rush'],
@@ -10,7 +10,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     spells: ['Kopi O', 'Kopi C', 'Kopi Gao', 'Kopi Tarik'], spellTints: ['#915d42', '#b99275', '#6c493d', '#d29b68'],
   },
   {
-    id: 'mrt_controller', name: 'MRT Station Controller', style: 'ranged', armour: 'hide', secondary: 'chakram',
+    id: 'mrt_controller', name: 'MRT Station Controller', style: 'ranged', armour: 'hide',
     weapon: 'signal_paddle', weaponName: 'signal paddles', material: 'reed_paper', clip: 'signal_paddle', grip: 'signal_paddle', resource: 'Dispatch', colour: '#31a788',
     desc: 'Build Dispatch by keeping the line moving. Spend it when everyone tries to board through the same door.',
     techniques: ['Platform Signal', 'Stand Clear', 'Mind the Gap', 'Last Train'],
@@ -18,7 +18,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     bosses: ['singa_of_temasek', 'tuas_crane_colossus', 'coney_behemoth', 'timah_drake', 'bedok_bandit_lord', 'sergeant_ketam', 'bellroot_warden'],
   },
   {
-    id: 'queue_marshal', name: 'Queue Marshal', style: 'melee', armour: 'plate', secondary: 'toya',
+    id: 'queue_marshal', name: 'Queue Marshal', style: 'melee', armour: 'plate',
     weapon: 'queue_stanchion', weaponName: 'queue stanchions', material: 'wool', clip: 'stanchion_sweep', grip: 'open_house_sign', resource: 'Order', colour: '#a24757',
     desc: 'Set a stanchion line across the approach. Stand close to build Order faster and make your finisher hit harder.',
     techniques: ['Barrier Tap', 'Back of the Queue', 'Hold the Line', 'One Straight Line'],
@@ -26,7 +26,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     bosses: ['spirit_of_badang', 'tuas_crane_colossus', 'harimau_jadian', 'rune_golem', 'nian_beast', 'sergeant_ketam', 'sand_scorpion_king'],
   },
   {
-    id: 'durian_seller', name: 'Durian Seller', style: 'melee', armour: 'leather', secondary: 'parang',
+    id: 'durian_seller', name: 'Durian Seller', style: 'melee', armour: 'leather',
     weapon: 'durian_crate', weaponName: 'durian crates', material: 'wool', clip: 'crate_swing', grip: 'delivery_bag', resource: 'Ripeness', colour: '#9a9e44',
     desc: 'Build Ripeness by tapping for a good one. At closing time the price comes down and the whole crate goes flying.',
     techniques: ['Check Ripeness', 'Thorny Bargain', 'Shell Guard', 'Closing-Time Crate'],
@@ -34,7 +34,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     bosses: ['jenglot_sovereign', 'monsoon_weaver', 'strangler_fig_mother', 'kranji_buffalo_king', 'gagak_hawker_boss', 'kopitiam_roach_queen', 'shadow_panther'],
   },
   {
-    id: 'wedding_emcee', name: 'Wedding Emcee', style: 'magic', armour: 'robes', secondary: 'orb',
+    id: 'wedding_emcee', name: 'Wedding Emcee', style: 'magic', armour: 'robes',
     weapon: 'emcee_microphone', weaponName: 'emcee microphones', material: 'wool', clip: 'emcee_cast', grip: 'laser_pointer', resource: 'Applause', colour: '#a45cab',
     desc: 'Build Applause one table at a time. On the third yam seng, project all the way to the carpark.',
     techniques: ['Mic Check', 'Raise Your Glass', 'Fill the Silence', 'Three Yam Sengs'],
@@ -43,7 +43,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     spells: ['Welcome Toast', 'Table Dedication', 'Wedding March', 'Last Course'], spellTints: ['#c892bf', '#dcb06b', '#8c77c4', '#bc5a8c'],
   },
   {
-    id: 'carpark_attendant', name: 'Carpark Attendant', style: 'ranged', armour: 'hide', secondary: 'crossbow',
+    id: 'carpark_attendant', name: 'Carpark Attendant', style: 'ranged', armour: 'hide',
     weapon: 'parking_coupon_book', weaponName: 'parking coupon books', material: 'reed_paper', clip: 'parking_coupon_book', grip: 'parking_coupon_book', resource: 'Coupons', colour: '#ca7144',
     desc: 'Punch holes in a parking coupon book. Spend Coupons when that hazard-light promise turns into twenty minutes.',
     techniques: ['Punch Coupon', 'Overtime Charge', 'Grace Period', 'Full Enforcement'],
@@ -51,7 +51,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     bosses: ['eternal_wyrm', 'tuas_crane_colossus', 'orang_minyak', 'molten_golem', 'bedok_bandit_lord', 'sergeant_ketam', 'bellroot_warden'],
   },
   {
-    id: 'karung_guni', name: 'Karung Guni Collector', style: 'melee', armour: 'leather', secondary: 'toya',
+    id: 'karung_guni', name: 'Karung Guni Collector', style: 'melee', armour: 'leather',
     weapon: 'salvage_sack', weaponName: 'salvage sacks', material: 'wool', clip: 'sack_swing', grip: 'delivery_bag', resource: 'Bundles', colour: '#806c4f',
     desc: 'Build Bundles out of old newspapers and broken radios. Everything has a second life, including that thing you just threw.',
     techniques: ['Sack Swing', 'Weigh the Bundle', 'Claim Scrap', 'Whole Block Pickup'],
@@ -59,7 +59,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     bosses: ['spirit_of_badang', 'tuas_crane_colossus', 'jembalang_lord', 'abyssal_oarfish', 'bedok_bandit_lord', 'sergeant_ketam', 'bakau_mud_lobster'],
   },
   {
-    id: 'event_photographer', name: 'Event Photographer', style: 'ranged', armour: 'hide', secondary: 'chakram',
+    id: 'event_photographer', name: 'Event Photographer', style: 'ranged', armour: 'hide',
     weapon: 'flash_camera', weaponName: 'flash cameras', material: 'reed_paper', clip: 'flash_camera', grip: 'flash_camera', resource: 'Exposure', colour: '#6683b7',
     desc: 'Frame a foe with Test Flash, then move sideways for a stronger close-up or a wider group shot.',
     techniques: ['Test Flash', 'Hold That Pose', 'Swap Batteries', 'Burst Mode'],
@@ -67,7 +67,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     bosses: ['spirit_of_badang', 'monsoon_weaver', 'atlas_moth_empress', 'orang_minyak', 'lion_of_light', 'kenyalang_ubin', 'jago_rooster_king'],
   },
   {
-    id: 'bubble_tea_barista', name: 'Bubble Tea Barista', style: 'magic', armour: 'robes', secondary: 'wand',
+    id: 'bubble_tea_barista', name: 'Bubble Tea Barista', style: 'magic', armour: 'robes',
     weapon: 'pearl_shaker', weaponName: 'pearl shakers', material: 'wool', clip: 'shake_cast', grip: 'calculator', resource: 'Pearls', colour: '#ba73a5',
     desc: 'Build Pearls with each shake. Ask for sweetness and ice levels before the lunch queue gets ideas.',
     techniques: ['Double Shake', 'Extra Pearls', 'Less Ice', 'Lunch Queue'],
@@ -76,7 +76,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     spells: ['Jasmine Base', 'Brown Sugar', 'Grass Jelly', 'Taro Cloud'], spellTints: ['#a3c68a', '#aa7746', '#776559', '#bf95d5'],
   },
   {
-    id: 'karaoke_host', name: 'Karaoke Host', style: 'magic', armour: 'robes', secondary: 'orb',
+    id: 'karaoke_host', name: 'Karaoke Host', style: 'magic', armour: 'robes',
     weapon: 'karaoke_remote', weaponName: 'karaoke remotes', material: 'reed_paper', clip: 'karaoke_cast', grip: 'laser_pointer', resource: 'Encore', colour: '#7567c5',
     desc: 'Build Encore while hunting for the next song. Invite a duet when somebody asks for just one last chorus.',
     techniques: ['Song Select', 'Key Change', 'Mute Button', 'Last Song Already'],

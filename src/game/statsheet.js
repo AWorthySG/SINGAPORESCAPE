@@ -168,7 +168,6 @@ export function damageMult(game, mode = game.combatMode(), { npc = null, boss = 
   if (npc?.openWounds) mul(1 + openWoundStacks(npc, game.tickCount) * OPEN_WOUNDS.per, 'Open wounds (Brawler)');
   mul(Monk.chiPower(game), `Chi ${Monk.chiStacks(game)}/${Monk.CHI.max} (Monk)`);
   mul(Zealot.fervour(game), 'Fervour: life missing (Zealot)');
-  mul(Zealot.orbShare(game), 'An orb, not a censer (Zealot)');
   mul(Priest.smite(game, npc), Priest.unholy(npc) ? 'Smiting the unholy (Priest)' : 'Priest');
   return { m, parts, beats: pacedAttackBeats(rawBeats, baseBeats) };
 }

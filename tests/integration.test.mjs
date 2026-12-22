@@ -3401,7 +3401,7 @@ test('bows hit harder (close to a longsword on one target) and arrows drop more 
   const { WEAPON_DMG_MULT } = await import('../src/game/combat.js');
   const { NPCS } = await import('../src/data/npcs.js');
   assert.ok(WEAPON_DMG_MULT.longbow > WEAPON_DMG_MULT.shortbow, 'the slower longbow hits harder a shot');
-  assert.ok(WEAPON_DMG_MULT.crossbow > WEAPON_DMG_MULT.longbow, 'the crossbow keeps its own (no-ammo) scale');
+  assert.equal(WEAPON_DMG_MULT.crossbow, undefined);
   const mob = Object.values(NPCS).find((d) => d.attackable && !d.boss && d.dropTable?.length);
   const tot = mob.dropTable.reduce((a, b) => a + (b.weight || 0), 0);
   const arrows = mob.dropTable.filter((x) => /_arrow$/.test(x.id || ''));
@@ -4319,7 +4319,7 @@ test('drops: rarer gear from normal monsters, quality rolls, and bosses always d
   game._autoLoot = (loot) => { got = loot.map((l) => l[0]); quals = loot.map((l) => l[3] || null); };
   const boss = game.npcs.find((n) => n.def.boss && !n.def.fixed);
   game.rollDrops(boss);
-  const gear = got.filter((id) => ITEMS[id].equip && (ITEMS[id].equip.weaponType === 'scimitar' || ITEMS[id].equip.weaponType === 'parang' || ITEMS[id].equip.family === 'leather'));
+  const gear = got.filter((id) => ITEMS[id].equip && (ITEMS[id].equip.weaponType === 'scimitar' || ITEMS[id].equip.family === 'leather'));
   assert.ok(gear.length >= 1, `a boss drops Corsair gear (${got.join(', ')})`);
   assert.ok(got.every((id, i) => !ITEMS[id].equip || (quals[i] && quals[i] !== 'fine')), 'every gear copy a boss drops is Superior quality or better');
   assert.ok(got.includes('upgrade_stone'), 'and upgrade stones');
@@ -5842,46 +5842,41 @@ test('secondary weapon types: a weapon at every tier, wieldable by their classes
     }
     for (const id of weaponsOfType(t)) assert.equal(ITEMS[id].equip.weaponType, t, `${id} has a weapon type`);
   }
-  // A Rogue wields kerambits (in pairs) as well as daggers, but not parangs.
   globalThis.localStorage = fakeStorage();
   clearSave();
-  const g = new Game(); g.start(); g.chooseClass('rogue');
+  const g = new Game(); g.start(); g.chooseClass('dancer');
   g.ui = new Proxy({}, { get: () => () => {} });
   const idx = (id) => g.inventory.slots.findIndex((s) => s && s.id === id);
-  g.inventory.add('bronze_kerambit', 2); g.inventory.add('bronze_parang', 1);
-  g.equipItem(idx('bronze_kerambit'));
-  assert.equal(g.equipment.get('weapon'), 'bronze_kerambit', 'a Rogue can wield a kerambit');
-  g.equipItem(idx('bronze_parang'));
-  assert.equal(g.equipment.get('weapon'), 'bronze_kerambit', 'but not a parang');
-  g.equipOffhand(idx('bronze_kerambit'));
-  assert.ok(g.equipment.isDualWielding(), 'two kerambits are dual wielded');
-  assert.equal(g.unrelatedToClass('bronze_kerambit'), false);
-  assert.equal(g._classReward('iron_kerambit'), 'iron_kerambit', 'a kerambit reward stays a kerambit');
+  g.inventory.add('bronze_fan', 1); g.inventory.add('bronze_dagger', 1);
+  g.equipItem(idx('bronze_fan'));
+  assert.equal(g.equipment.get('weapon'), 'bronze_fan');
+  g.equipItem(idx('bronze_dagger'));
+  assert.equal(g.equipment.get('weapon'), 'bronze_fan', 'a Dancer cannot use a dagger');
+  assert.equal(g.unrelatedToClass('bronze_fan'), false);
+  assert.equal(g._classReward('iron_fan'), 'iron_fan');
   clearSave();
   const sw = new Game(); sw.start(); sw.chooseClass('swordsman');
-  assert.equal(sw.unrelatedToClass('bronze_kerambit'), true, 'a kerambit is no use to a Swordsman');
+  assert.equal(sw.unrelatedToClass('bronze_fan'), true);
 });
 
-test('secondary weapon types: a chakram bounces into two more foes', async () => {
+test('a shuriken bounces into one more foe', async () => {
   const { NPC } = await import('../src/game/npc.js');
   globalThis.localStorage = fakeStorage();
   clearSave();
   const g = new Game(); g.start(); g.chooseClass('ninja');
   g.ui = new Proxy({}, { get: () => () => {} });
-  g.inventory.add('bronze_chakram', 1);
-  g.equipItem(g.inventory.slots.findIndex((s) => s && s.id === 'bronze_chakram'));
-  assert.equal(g.equipment.get('weapon'), 'bronze_chakram');
+  assert.equal(g.equipment.get('weapon'), 'bronze_shuriken');
   const dummy = (dx, dy = 0) => {
     const n = new NPC('goblin', g.player.x + dx, g.player.y + dy, 0, {});
     n.hp = n.maxHp = 999999; n.def = { ...n.def, aggressive: false, maxHit: 0 };
     return n;
   };
-  const main = dummy(3), a = dummy(4), b = dummy(3, 1);
-  g.npcs = [main, a, b];
-  for (let i = 0; i < 60 && (a.hp === a.maxHp || b.hp === b.maxHp); i++) { g.player.attackCooldown = 0; g._rangedAttack(main); }
-  assert.ok(a.hp < a.maxHp && b.hp < b.maxHp, 'both side foes took a bounce');
+  const main = dummy(3), a = dummy(4);
+  g.npcs = [main, a];
+  for (let i = 0; i < 60 && a.hp === a.maxHp; i++) { g.player.attackCooldown = 0; g._rangedAttack(main); }
+  assert.ok(a.hp < a.maxHp, 'the other enemy took a bounce');
   const kinds = new Set(g.effects.filter((e) => e.type === 'projectile').map((e) => e.kind));
-  assert.deepEqual([...kinds], ['shuriken'], 'a chakram flies like a thrown star');
+  assert.deepEqual([...kinds], ['shuriken']);
 });
 
 test('secondary weapon types sit a little under each class\'s main type', async () => {
@@ -5916,10 +5911,7 @@ test('secondary weapon types sit a little under each class\'s main type', async 
     return t.maxHp - t.hp;
   };
   const pairs = [
-    ['wizard', 'mystic_staff', 'rune_orb'], ['wizard', 'jade_staff', 'orichalcum_orb'], ['sorcerer', 'orichalcum_wand', 'orichalcum_orb'],
-    ['lancer', 'rune_spear', 'rune_toya'], ['knight', 'rune_longsword', 'rune_toya'],
-    ['samurai', 'rune_katana', 'rune_parang'], ['dancer', 'serpent_whip', 'rune_fan'],
-    ['brawler', 'rune_claws', 'rune_kerambit', true],
+    ['dancer', 'serpent_whip', 'rune_fan'],
   ];
   for (const [cls, main, sec, dual] of pairs) {
     const a = dmg(cls, main, false), b = dmg(cls, sec, dual);
@@ -7075,14 +7067,14 @@ test('the old github.io address forwards players, with their save, to adventure.
   assert.equal(empty.went, NEW_HOME);
 });
 
-test('bows, katanas, warhammers, 2h swords, halberds, rifles, crossbows and claws are two-handed: no shield with them', async () => {
+test('bows, katanas, warhammers, 2h swords, halberds, rifles and claws are two-handed: no shield with them', async () => {
   const { isTwoHanded } = await import('../src/game/equipment.js');
   const typeOf = (id) => ITEMS[id].equip.weaponType;
   // The easiest weapon of each type (so level requirements never get in the way).
   const lvl = (id) => Math.max(0, ...Object.values(ITEMS[id].equip.req || {}));
   const pick = (t) => Object.keys(ITEMS).filter((id) => ITEMS[id].equip?.weaponType === t && !ITEMS[id].signature).sort((a, b) => lvl(a) - lvl(b))[0];
-  for (const t of ['longbow', 'shortbow', 'katana', 'warhammer', '2h_sword', 'halberd', 'rifle', 'crossbow', 'claws']) assert.ok(isTwoHanded(pick(t)), `${t} is two-handed`);
-  for (const t of ['sword', 'mace', 'longsword', 'dagger', 'parang', 'toya', 'kerambit', 'staff']) assert.ok(!isTwoHanded(pick(t)), `${t} is one-handed`);
+  for (const t of ['longbow', 'shortbow', 'katana', 'warhammer', '2h_sword', 'halberd', 'rifle', 'claws']) assert.ok(isTwoHanded(pick(t)), `${t} is two-handed`);
+  for (const t of ['sword', 'mace', 'longsword', 'dagger', 'staff']) assert.ok(!isTwoHanded(pick(t)), `${t} is one-handed`);
   globalThis.localStorage = fakeStorage(); clearSave();
   // A two-handed class starts without a shield; a one-handed one still gets one.
   const sam = new Game(); sam.start(); sam.chooseClass('samurai');
@@ -7099,9 +7091,7 @@ test('bows, katanas, warhammers, 2h swords, halberds, rifles, crossbows and claw
   assert.ok(sam.inventory.count('wooden_shield') === 1);
   // ...and equip-best leaves it in the pack.
   sam.equipBest(); assert.equal(sam.equipment.get('shield'), null);
-  // A one-handed secondary (the parang) frees a hand for it; going back to the katana puts the shield away.
-  const parang = pick('parang');
-  sam.inventory.add(parang, 1); sam.equipment.set('weapon', parang);
+  sam.equipment.set('weapon', null);
   sam.equipItem(sam.inventory.slots.findIndex((s) => s?.id === 'wooden_shield'));
   assert.equal(sam.equipment.get('shield'), 'wooden_shield');
   const katana = pick('katana'); sam.inventory.add(katana, 1);
@@ -7113,49 +7103,19 @@ test('bows, katanas, warhammers, 2h swords, halberds, rifles, crossbows and claw
   const again = new Game(); again.start();
   assert.equal(again.equipment.get('shield'), null); assert.equal(again.inventory.count('wooden_shield'), 1);
   clearSave();
-  // Halberds, claws and rifles leave the off-hand empty. Bows and crossbows
-  // accept a quiver in that slot.
+  // Halberds, claws and rifles leave the off-hand empty. Bows accept a quiver in that slot.
   const tryOff = (g, id) => { g.inventory.add(id, 1); g.equipItem(g.inventory.slots.findIndex((s) => s?.id === id)); return g.equipment.get('shield'); };
   {
     const ar = new Game(); ar.start(); ar.chooseClass('archer');
     assert.equal(ar.equipment.get('shield'), 'bronze_quiver', 'an Archer starts with a quiver');
-    const xb = pick('crossbow'); ar.inventory.add(xb, 1);
-    ar.equipItem(ar.inventory.slots.findIndex((s) => s?.id === xb));
-    assert.equal(ar.equipment.get('weapon'), xb); assert.equal(ar.equipment.get('shield'), 'bronze_quiver', 'the crossbow keeps a quiver equipped');
     assert.equal(ar.inventory.count('bronze_quiver'), 0);
-    assert.equal(tryOff(ar, 'wooden_shield'), 'bronze_quiver', 'the crossbow still blocks shields');
+    assert.equal(tryOff(ar, 'wooden_shield'), 'bronze_quiver', 'the shortbow still blocks shields');
   }
   for (const [cls, type, off] of [['halberdier', 'halberd', 'bronze_buckler'], ['brawler', 'claws', 'bronze_buckler'], ['sniper', 'rifle', 'bronze_quiver']]) {
     const g = new Game(); g.start(); g.chooseClass(cls);
     assert.equal(typeOf(g.equipment.get('weapon')), type); assert.equal(g.equipment.get('shield'), null, `${cls} starts without a shield`);
     assert.equal(tryOff(g, off), null, `${cls}: no ${off} with a ${type}`);
-    if (cls === 'sniper') {
-      const xb = pick('crossbow'); g.inventory.add(xb, 1);
-      g.equipItem(g.inventory.slots.findIndex((s) => s?.id === xb));
-      assert.equal(g.equipment.get('weapon'), xb); assert.equal(tryOff(g, off), off, `${cls}: can use ${off} with a crossbow`);
-    }
   }
-  // The toya stays one-handed: a Halberdier switching to one can hold the buckler.
-  const hal = new Game(); hal.start(); hal.chooseClass('halberdier');
-  const toya = pick('toya'); hal.inventory.add(toya, 1);
-  hal.equipItem(hal.inventory.slots.findIndex((s) => s?.id === toya));
-  assert.equal(tryOff(hal, 'bronze_buckler'), 'bronze_buckler');
-  // Back to the halberd: the buckler goes back in the pack.
-  const halberd = pick('halberd'); hal.inventory.add(halberd, 1);
-  hal.equipItem(hal.inventory.slots.findIndex((s) => s?.id === halberd));
-  assert.equal(hal.equipment.get('shield'), null); assert.equal(hal.inventory.count('bronze_buckler'), 1);
-  // A Brawler dual wielding kerambits who takes up claws puts the off-hand kerambit away.
-  const br = new Game(); br.start(); br.chooseClass('brawler');
-  const claws = br.equipment.get('weapon');   // the starter claws go to the pack when the kerambit goes on
-  const ker = pick('kerambit'); br.inventory.add(ker, 2);
-  br.equipItem(br.inventory.slots.findIndex((s) => s?.id === ker));
-  br.equipItem(br.inventory.slots.findIndex((s) => s?.id === ker), { offhand: true });
-  assert.equal(br.equipment.get('weapon'), ker); assert.equal(br.equipment.get('shield'), ker);
-  assert.equal(br.inventory.count(claws), 1);
-  const kBefore = br.inventory.count(ker);
-  br.equipItem(br.inventory.slots.findIndex((s) => s?.id === claws));
-  assert.equal(br.equipment.get('weapon'), claws); assert.equal(br.equipment.get('shield'), null);
-  assert.equal(br.inventory.count(ker), kBefore + 2, 'both kerambits back in the pack');
   clearSave();
 });
 

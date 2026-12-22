@@ -105,11 +105,10 @@ test('search finds articles by title and by body text', () => {
   assert.deepEqual(ids(''), []);
   assert.ok(ids('gravestone').includes('death'), 'a word in the title');
   assert.ok(ids('Gravestone').includes('death'), 'case does not matter');
-  // "kerambits" is only in the body of the grips article, and in the class table.
-  assert.ok(ids('kerambits').includes('weapon-grips'), 'a word in the body');
+  assert.ok(ids('scimitars').includes('weapon-grips'), 'a word in the body');
   assert.ok(ids('tackle box').includes('weapon-grips'), 'the Fisher off-hand is documented with quivers');
   assert.ok(ids('barbed hook').includes('combat-debuffs'), 'portrait effects can be found by name');
-  assert.ok(!ARTICLE_BY_ID['weapon-grips'].title.toLowerCase().includes('kerambit'));
+  assert.ok(!ARTICLE_BY_ID['weapon-grips'].title.toLowerCase().includes('scimitar'));
   // A word inside a generated table counts too (a station name).
   assert.ok(ids('Punggol Point').includes('mrt'));
   // Title matches come before body matches.
@@ -120,8 +119,8 @@ test('search finds articles by title and by body text', () => {
   assert.deepEqual(ids('qwertyzzz'), []);
   assert.ok(ids('auto dodge').includes('auto-battle'));
   // A body match carries a snippet of the text around it, links and bold resolved.
-  const h = searchArticles('kerambits').find((x) => x.article.id === 'weapon-grips');
-  assert.match(h.snippet, /kerambits/i);
+  const h = searchArticles('scimitars').find((x) => x.article.id === 'weapon-grips');
+  assert.match(h.snippet, /scimitars/i);
   assert.ok(!h.snippet.includes('**') && !h.snippet.includes('[['));
   assert.equal(plainText('Ride the [[mrt|train]] or see [[mrt]] **now**'), 'Ride the train or see The MRT now');
 });
@@ -134,6 +133,10 @@ test('the tables are built from the game\'s own data', () => {
   assert.equal(prayerRows().length, PRAYERS.length);
   assert.deepEqual(prayerRows().map((r) => r[0]), PRAYERS.map((p) => p.name));
   assert.equal(classRows().length, CLASSES.length);
+  const gear = new Map(classRows().map(([name, , , weapons]) => [name, weapons]));
+  assert.equal(gear.get('Priest'), 'Orbs');
+  assert.equal(gear.get('Dancer'), 'Whips or war fans');
+  assert.equal(gear.get('Monk'), 'Monk knuckles and monk gloves');
   assert.equal(goldenHourRows().length, Object.keys(SKILL_HOURS).length);
   assert.equal(shrineRows().length, Object.keys(SHRINE_TRACKS).length);
   assert.equal(gateModRows().length, Object.keys(GATE_MODS).length);

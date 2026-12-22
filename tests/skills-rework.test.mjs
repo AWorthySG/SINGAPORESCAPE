@@ -35,9 +35,9 @@ const PREVIOUS_OVERRIDES = {
 };
 const previousCd = (a) => PREVIOUS_OVERRIDES[a.id] ?? PREVIOUS_BY_KEY[a.key];
 
-test('every active class and shared skill saves a quarter of its live cooldown where whole ticks allow', () => {
+test('first skills have a 1.2s cooldown and other active skills retain the global reductions', () => {
   const expectedByAuthoredCd = {
-    2: 1, 3: 1, 6: 4, 8: 5, 9: 5, 10: 6, 11: 7, 12: 8,
+    6: 4, 8: 5, 9: 5, 10: 6, 11: 7, 12: 8,
     15: 9, 16: 10, 19: 11, 22: 14, 24: 14, 30: 18, 60: 36,
   };
   for (const a of ABILITIES) {
@@ -47,10 +47,14 @@ test('every active class and shared skill saves a quarter of its live cooldown w
       assert.equal(a.cost, 0, a.id);
       continue;
     }
+    if (a.key === 'Z') {
+      assert.equal(a.cd * TICK_MS, 1200, a.id);
+      continue;
+    }
     const original = previousCd(a);
     const previous = original - Math.max(1, Math.round(original / 5));
     assert.equal(a.cd, expectedByAuthoredCd[original], a.id);
-    assert.ok(previous === 1 ? a.cd === 1 : a.cd < previous, a.id);
+    assert.ok(a.cd < previous, a.id);
     if (a.key === 'B') assert.equal(a.cost, 100, `${a.id} spends the whole bar`);
   }
 });
@@ -145,6 +149,8 @@ test('instant basic casts, finishers and shared healing use the shorter cooldown
   assert.ok(t.hp < t.maxHp, 'the basic hits immediately');
   assert.equal(g.armedAbility, null);
   assert.equal(g.abilityCd.flick_cast, cdTicks(g, 'flick_cast'));
+  tick(g);
+  assert.equal(g.abilityCd.flick_cast, 1);
   tick(g);
   assert.ok(!g.abilityCd.flick_cast);
 

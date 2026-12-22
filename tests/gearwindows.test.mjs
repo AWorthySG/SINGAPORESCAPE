@@ -127,7 +127,7 @@ test('the Fisher Gear Guide recommends tackle boxes and armour the class can wea
   assert.ok(itemIds.every((id) => ITEMS[id]?.equip.tackleBox));
   assert.equal(gearSlotLabel('shield', 'archer'), 'Off-hand');
   assert.match(UI.prototype._gearTip.call(ui, 'bronze_casting_rod'), /Fits a Fisher’s tackle box/);
-  assert.match(UI.prototype._gearTip.call(ui, 'bronze_crossbow'), /a tackle box fits for Fishers/);
+  assert.doesNotMatch(UI.prototype._gearTip.call(ui, 'longbow'), /a tackle box fits/i);
 
   g.skills.xp.ranged = g.skills.xp.defence = xpForLevel(150);
   body.children.length = 0;

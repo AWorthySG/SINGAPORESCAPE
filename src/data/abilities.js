@@ -319,10 +319,11 @@ for (const { id: cls, style: mode, techniques } of PROFESSIONS) {
 export const AOE_TILES = 3;
 for (const a of ABILITIES) {
   if (a.kind === 'passive') continue;
-  // Reduce the live cooldown by a further quarter. Round each balance pass
-  // to whole ticks, with a minimum of one tick.
+  // Round each balance pass to whole ticks. The first active skill needs
+  // two ticks (1.2s) between casts even on the fastest class rotations.
   const previous = Math.min(a.cd - 1, Math.round(a.cd * 0.8));
-  a.cd = Math.max(1, Math.min(previous - 1, Math.round(previous * 0.75)));
+  const minimum = a.key === 'Z' ? 2 : 1;
+  a.cd = Math.max(minimum, Math.min(previous - 1, Math.round(previous * 0.75)));
   if (a.key === 'B' && a.kind === 'attack' && !a.sweep) a.aoe = AOE_TILES;
 }
 

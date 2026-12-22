@@ -7,7 +7,7 @@ import { AWORTHY_RESOLVE } from '../src/data/abilities.js';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_CREST_REWARDS, AWORTHY_EQUIPMENT, AWORTHY_SETS, AWORTHY_WEAR_LEVEL } from '../src/data/aworthyEquipment.js';
 import { CLASSES, SECONDARY_WEAPON, canWear, canWield, sigBarred } from '../src/data/classes.js';
 import { CRAFT } from '../src/data/crafting.js';
-import { ITEMS, getItem, FREE_HAND_TYPES } from '../src/data/items.js';
+import { ITEMS, getItem } from '../src/data/items.js';
 import { AWORTHY_RESOLVE_SHORTCUT, keyOwner, readShortcutBindings, shortcutLabel } from '../src/data/keyboard.js';
 import { getNpc } from '../src/data/npcs.js';
 import { RESOURCE_LEVEL_CAP, workshopLevel } from '../src/data/resourcelevels.js';
@@ -36,12 +36,12 @@ const wearArmour = (g, pieces) => {
   for (const id of pieces) g.equipment.set(getItem(id).equip.slot, id);
 };
 
-test('every class has both final-tier weapon types and five compatible armour pieces with their painted art', () => {
+test('every class has its final-tier weapons and five compatible armour pieces with their painted art', () => {
   assert.equal(workshopLevel(AWORTHY_CRAFT_LEVEL), RESOURCE_LEVEL_CAP);
   const gear = AWORTHY_EQUIPMENT.map(({ id }) => getItem(id));
   for (const cls of CLASSES) {
     const usableWeapons = gear.filter(({ equip }) => equip.weaponType && canWield(cls.id, equip.weaponType));
-    assert.deepEqual(new Set(usableWeapons.map(({ equip }) => equip.weaponType)), new Set([cls.weapon, SECONDARY_WEAPON[cls.id]]));
+    assert.deepEqual(new Set(usableWeapons.map(({ equip }) => equip.weaponType)), new Set([cls.weapon, SECONDARY_WEAPON[cls.id]].filter(Boolean)));
     const wearable = gear.filter(({ id, equip }) => equip.family && canWear(cls.id, id));
     assert.deepEqual(new Set(wearable.map(({ equip }) => equip.slot)), new Set(['head', 'body', 'legs', 'hands', 'feet']));
   }
@@ -106,24 +106,17 @@ test('A-Worthy main-hand weapons lead the Equip Best damage estimate at their we
       g.equipment.set('weapon', item.id);
       return { ...item, dps: currentDps(g) };
     });
-    const best = (list) => list.filter((item) => !item.aworthy).sort((a, b) => b.dps - a.dps)[0];
-    const next = best(scored);
+    const rival = scored.filter((item) => !item.aworthy).sort((a, b) => b.dps - a.dps)[0];
     for (const item of scored.filter((item) => item.aworthy)) {
-      // A free-hand class's own weapon carries a grip in place of the off-hand
-      // it can't hold (#905), and its other weapon type has none (a Barber's
-      // kerambit is half a pair too), so that type has to lead its own kind,
-      // not the class's top signature weapons. Its own A-Worthy weapon leads all.
-      const type = item.equip.weaponType;
-      const rival = FREE_HAND_TYPES.has(cls.weapon) && type !== cls.weapon ? best(scored.filter((other) => other.equip.weaponType === type)) : next;
       assert.ok(item.dps >= rival.dps * 1.25,
         `${cls.name}: ${item.id} does ${item.dps.toFixed(1)} vs ${rival.dps.toFixed(1)} with ${rival.id}`);
     }
   }
 });
 
-test('crafting protects crests and Equip Best uses the branded crossbow with a quiver', () => {
+test('crafting protects crests and Equip Best uses the branded shortbow with a quiver', () => {
   const g = hero('archer');
-  const r = CRAFT.find((x) => x.result === 'aworthy_crossbow');
+  const r = CRAFT.find((x) => x.result === 'aworthy_bow');
   g.inventory.add('chisel', 1);
   for (const { id, qty } of r.inputs) g.inventory.add(id, qty);
   level(g, 'crafting', r.level - 1);
@@ -135,12 +128,12 @@ test('crafting protects crests and Equip Best uses the branded crossbow with a q
   assert.equal(g.inventory.count(r.result), 1);
   assert.equal(g.inventory.count(AWORTHY_CREST), 0);
   g.inventory.add('aworthy_quiver', 1);
-  g.inventory.add('eternal_crossbow', 1);
+  g.inventory.add('eternal_bow', 1);
   level(g, 'ranged', AWORTHY_WEAR_LEVEL);
-  g.equipItem(g.inventory.slots.findIndex((s) => s?.id === 'eternal_crossbow'));
+  g.equipItem(g.inventory.slots.findIndex((s) => s?.id === 'eternal_bow'));
   assert.ok(gearComparison(g, r.result).ready);
   g.equipBest();
-  assert.equal(g.equipment.get('weapon'), 'aworthy_crossbow');
+  assert.equal(g.equipment.get('weapon'), 'aworthy_bow');
   assert.equal(g.equipment.get('shield'), 'aworthy_quiver');
   g.inventory.add('aworthy_bow', 1);
   assert.ok(!bulkPicks(g, { below: 'any' }).some((s) => s.id === 'aworthy_bow'));

@@ -6,7 +6,7 @@ import { stepBlocked } from './quickStep.js';
 import { catchBlow, clearResponses, counterDamage, finishResponseTick } from './battleTiming.js';
 import { advanceAwakening, awakeningCue, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
 import { castMutation, mutatedAbility } from './skillMutations.js';
-import { aimStillValid, aimTile, withinReach, worldAim, worldFoe } from './worldAim.js';
+import { aimStillValid, aimTile, validAttackPick, withinReach, worldAim, worldAttackAim, worldFoe } from './worldAim.js';
 import { reactToElement, clearElement } from './elementalReactions.js';
 import * as BossParts from './bossParts.js';
 import { noteWeaponKill } from './weaponGrowth.js';
@@ -57,7 +57,7 @@ import { installRailDistricts } from './railDistricts.js';
 import { installFieldEncounters } from './fieldEncounters.js';
 import { finishPlacements, recordPlacements, replayPlacements } from './bakedPlacements.js';
 import { canInhabit, nearWater, waterRange } from './habitats.js';
-import { compareGear, deltaText, gearRating, effectiveRating, meetsReq, weaponStyle } from './gear.js';
+import { compareGear, deltaText, effectiveRating, meetsReq, weaponStyle } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
 import { applyBestGear, wornSnapshot, wornChanges } from './bestpick.js';
 import { baseGearGame } from './gearscore.js';
@@ -84,7 +84,7 @@ import { World } from './world.js';
 import { autoAttackPower, pacedAttackBeats, weaponMotionMs } from './attackPace.js';
 import { Skills, xpText } from './skillset.js';
 import { Inventory } from './inventory.js';
-import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, starterOffhand, corsairParang, CORSAIR_PARANG_OFFHAND } from './equipment.js';
+import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, starterOffhand } from './equipment.js';
 import { Bank } from './bank.js';
 import { trainingTick, trainingYield } from './training.js';
 import { Player, STICK_DEAD } from './player.js';
@@ -121,7 +121,7 @@ import { ABILITY_BY_ID, abilitiesFor, vehiclePassive, AWORTHY_RESOLVE, CLASS_TEC
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
 import { DOT_KINDS } from '../data/bossAbilities.js';
-import { CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, equivalentWeapon, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWear, equivalentArmour, classGearFor, classGearOptions, canWield, classesForType, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, classGatheringRate, classProductionXpRate } from '../data/classes.js';
+import { CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, equivalentWeapon, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWear, equivalentArmour, classGearFor, classGearOptions, canWield, classesForType, classWeaponNames, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, classGatheringRate, classProductionXpRate } from '../data/classes.js';
 import { STYLE_TRACKS, sumPerks, perkAtLevel, rankName, PERK_SKILLS, PERK_CAPS, extraStrikeBonus, rollExtraStrikes } from '../data/perks.js';
 import { ELEMENTS, AOE_RADIUS, elementMatchup, elementMult, spellsFor, classSpell } from '../data/magic.js';
 import { skillXpForLevel, agilityAsCombatXp, agilityAsLifeXp, pastCapXpMult } from '../data/xp.js';
@@ -459,9 +459,9 @@ const REST_AT = 0.5;
 // shockwave, quick blades flurry, and swords slash a crescent.
 export const CLEAVE_STYLE = {
   spear: 'pierce',
-  battleaxe: 'sweep', '2h_sword': 'sweep', halberd: 'sweep', parang: 'sweep', longsword: 'sweep',
-  mace: 'slam', warhammer: 'slam', toya: 'slam', cane: 'slam',
-  dagger: 'flurry', claws: 'flurry', scimitar: 'flurry', kerambit: 'flurry', knuckles: 'flurry', monk_gloves: 'slam',
+  battleaxe: 'sweep', '2h_sword': 'sweep', halberd: 'sweep', longsword: 'sweep',
+  mace: 'slam', warhammer: 'slam', cane: 'slam',
+  dagger: 'flurry', claws: 'flurry', scimitar: 'flurry', knuckles: 'flurry', monk_gloves: 'slam',
   sword: 'arc', katana: 'arc',
 };
 // Two-handed swords' great upward sweep reaches further than other cleaves:
@@ -1077,12 +1077,11 @@ export class Game extends GameFields {
       const starter = starterWeapon(classId);
       if (!this.equipment.get('weapon')) this.equipment.set('weapon', starter); else this.inventory.add(starter, 1);
       this._giveFisherTackle();
-      this._fitCorsairParangs();
       if (this.equipment.get('shield') && offhandBlocked(this.equipment.get('weapon'), this.equipment.get('shield'))) this._stowShield();
       this._bankNinjaShield();
       this._giveBowQuiver();
       Rounds.grantStarterRounds(this);
-      this.msg(`You are now ${aOrAn(cls.name)}. You can wield ${WEAPON_TYPE_NAMES[cls.weapon]} and ${WEAPON_TYPE_NAMES[SECONDARY_WEAPON[classId]]}.`, 'level');
+      this.msg(`You are now ${aOrAn(cls.name)}. You can wield ${classWeaponNames(cls.id)}.`, 'level');
       this.msg(`${cls.name} perk: ${classPerks(classId)[0].text} (see Class passives in the Combat tab)`, 'system');
       this.bus.emit('inventory'); this.bus.emit('equipment');
       return;
@@ -1140,7 +1139,7 @@ export class Game extends GameFields {
     }
     this.player.hp = this.maxHp();
     this.newcomer = newGuide(this);
-    this.msg(`You are ${aOrAn(cls.name)}: you fight with ${WEAPON_TYPE_NAMES[cls.weapon]} (or ${WEAPON_TYPE_NAMES[SECONDARY_WEAPON[classId]]}). Talk to the Kampong Guide for tips.`, 'system');
+    this.msg(`You are ${aOrAn(cls.name)}: you fight with ${classWeaponNames(cls.id)}. Talk to the Kampong Guide for tips.`, 'system');
     this.msg(`${cls.name} perk: ${classPerks(classId)[0].text} (see Class passives in the Combat tab)`, 'system');
     this.bus.emit('inventory'); this.bus.emit('equipment'); this.bus.emit('hp');
   }
@@ -3906,10 +3905,9 @@ export class Game extends GameFields {
     }
     if (ab.cls && ab.cls !== this.jobClass) { this.msg(`${ab.name} is ${aOrAn(CLASS_BY_ID[ab.cls]?.name || ab.cls)} ability.`, 'system'); return; }
     if (ab.mode && ab.mode !== this.combatMode()) {
-      // A class's magic skills name its own weapons (a Priest casts through an orb or a censer, not a staff).
-      const own = ab.mode === 'magic' && SECONDARY_WEAPON[ab.cls] ? ` (${WEAPON_TYPE_NAMES[CLASS_BY_ID[ab.cls].weapon]} or ${WEAPON_TYPE_NAMES[SECONDARY_WEAPON[ab.cls]]})` : '';
-      const need = { melee: 'a melee weapon', ranged: 'a ranged weapon', magic: own ? 'a magic weapon' : 'a staff' }[ab.mode];
-      this.msg(`${ab.name} needs ${need} equipped${own}.`, 'system');
+      const own = ab.mode === 'magic' && CLASS_BY_ID[ab.cls] ? classWeaponNames(ab.cls) : '';
+      const need = { melee: 'a melee weapon', ranged: 'a ranged weapon', magic: own || 'a magic weapon' }[ab.mode];
+      this.msg(`${ab.name} needs ${need} equipped.`, 'system');
       return;
     }
     // Some controls activate directly. Defer the entire strike, including
@@ -4265,7 +4263,7 @@ export class Game extends GameFields {
     dmgM *= Mercs.merchantPower(this);   // the strongest class (see mercenary.js)
     dmgM *= 1 + openWoundStacks(npc, this.tickCount) * OPEN_WOUNDS.per;   // a Brawler's Open Wounds on the foe
     dmgM *= Monk.chiPower(this);   // a Monk's Chi (both hands)
-    dmgM *= Zealot.fervour(this) * Zealot.orbShare(this) * Priest.smite(this, npc);   // a Zealot's Fervour (and an orb's lesser share), a Priest smiting the unholy
+    dmgM *= Zealot.fervour(this) * Priest.smite(this, npc);   // a Zealot's Fervour, a Priest smiting the unholy
     dmgM *= 1 + hexStacks(npc, this.tickCount) * ELEMENTS.dark.hex.per / 100;   // Dark's Hex on the foe (every style)
     if (npc.sunderUntil > this.tickCount) dmgM *= 1 + (npc.sunder || 0) * bossBreakMult(npc.def);   // armour broken by a skill
     // A boss's armour type: blunt weapons crack plate, wards soak spells, light blows glance off a thick hide.
@@ -5253,7 +5251,7 @@ export class Game extends GameFields {
     }
     this._hand = null;
     // Shurikens ricochet off the target into one more foe nearby (60% of the hit,
-    // both hands' throws together); chakrams bounce on into two more (45% each).
+    // both hands' throws together).
     const rc = RICOCHET[wpn.weaponType];
     if (rc && total > 0) {
       const p = this.player;
@@ -5725,7 +5723,6 @@ export class Game extends GameFields {
       arc: kind === 'arrow' || kind === 'rod_hook' ? Math.min(22, dist * 0.09) : 0,
       // Which arrows were loosed (bronze ... eternal): the renderer draws each kind its own way.
       ammo: kind === 'arrow' ? this._shotAmmo || null : null, crit,
-      crossbow: kind === 'arrow' && this.weaponType() === 'crossbow',
       thrown,
       ...(!origin && (kind === 'bullet' || kind === 'shuriken' || kind === 'arrow' || kind === 'coin')
         ? { target: npc, targetOffsetY: off * 0.6 } : {}),
@@ -8022,6 +8019,9 @@ export class Game extends GameFields {
     const range = this.attackRange();
     const distance = (n) => chebyshev(p.x, p.y, n.x, n.y);
     const inRange = distance(tgt) <= range;
+    // A deliberate drag wins over an ordinary Auto Battle preference.
+    // The emergency retreat and boss mechanic checks still run first.
+    if (inRange && p.action?.pickedAttack) return false;
     const hold = this._holdsGround() && !this.waves.active && !this._questBoss;
     if (!inRange && hold && this._tryStandingShot(p.action)) return true;
     const normalFirst = this.autoCfg.priority === 'normal' && !this._questBoss;
@@ -9327,7 +9327,7 @@ export class Game extends GameFields {
    *  one, their off-hand is empty and they have never received this grant. */
   _giveBowQuiver() {
     const w = this.equipment.get('weapon');
-    // Fishers wear tackle, and the free-hand classes (a Firefighter with a crossbow) no quiver at all.
+    // Fishers wear tackle, and the free-hand classes no quiver at all.
     if (this.jobClass === 'fisher' || shieldBarred(this.jobClass, 'bronze_quiver')
       || !takesQuiver(w) || this.equipment.get('shield') || this.bowQuiverGiven) return;
     this.bowQuiverGiven = true;
@@ -9381,20 +9381,6 @@ export class Game extends GameFields {
     this.msg(`${reason} You put your ${getItem(sh).name.toLowerCase()} in your pack.`, 'system');
   }
 
-  /** Use a real spare blade when switching to parangs or restoring an old save. */
-  _fitCorsairParangs(sourceCopy) {
-    const eq = this.equipment, main = eq.get('weapon'), cls = this.jobClass;
-    if (!corsairParang(main, cls) || eq.isDualWielding()) return;
-    let best = -1, rating = -Infinity;
-    this.inventory.slots.forEach((piece, index) => {
-      if (!piece || !canDualPair(main, piece.id, cls) || !this._canEquipNow(piece.id)) return;
-      const score = gearRating(piece.id, eq.itemBonuses(piece.id, eq.copyFor(piece.id, 'shield'), piece.q));
-      if (score > rating) { best = index; rating = score; }
-    });
-    if (best >= 0) this.equipItem(best, { offhand: true, sourceCopy });
-    else if (eq.get('shield')) this._stowShield(CORSAIR_PARANG_OFFHAND);
-  }
-
   /** A Ninja holds no shield (a shuriken goes in each hand), nor does any other
    *  class in NO_SHIELD_CLASSES: one still worn, from a save made before that,
    *  goes to the bank (the pack if it can't). The off-hand is left empty; Equip
@@ -9422,9 +9408,7 @@ export class Game extends GameFields {
   /** Put on gear with the strongest fully upgraded stats for the given purpose.
    *  Returns how many pieces were equipped. With no purpose (the key, the quick
    *  bar, What next) it plans for 'general', as the Gear tab's button does: the
-   *  full plan weighs every weapon type your class wields, its secondary
-   *  included, and both hands together. (The old quick pass only ever kept the
-   *  type in hand, so a Wizard never took up a better orb.) */
+   *  full plan weighs both hands together across all eligible weapons. */
   equipBest(purpose = 'general') {
     const before = wornSnapshot(this.equipment);
     applyBestGear(this, purpose);
@@ -9486,7 +9470,7 @@ export class Game extends GameFields {
     // Job classes: only your class's weapon type can be wielded (tools are fine).
     const cls = this.jobClass && CLASS_BY_ID[this.jobClass];
     if (cls && eq.weaponType && !canWield(cls.id, eq.weaponType)) {
-      this.msg(`Only ${aOrAn(CLASS_FOR_TYPE(eq.weaponType))} can wield ${WEAPON_TYPE_NAMES[eq.weaponType]}. You are ${aOrAn(cls.name)}: you fight with ${WEAPON_TYPE_NAMES[cls.weapon]} and ${WEAPON_TYPE_NAMES[SECONDARY_WEAPON[cls.id]]}.`);
+      this.msg(`Only ${aOrAn(CLASS_FOR_TYPE(eq.weaponType))} can wield ${WEAPON_TYPE_NAMES[eq.weaponType]}. You are ${aOrAn(cls.name)}: you fight with ${classWeaponNames(cls.id)}.`);
       return;
     }
     // A signature weapon is made for one class, even when its type is yours too.
@@ -9510,8 +9494,7 @@ export class Game extends GameFields {
     if (opts.offhand && !offhand) { this.msg('This weapon does not pair with your main hand.'); return; }
     const slot = offhand ? 'shield' : eq.slot;
     if (slot === 'shield' && offhandBlocked(main, s.id, this.jobClass)) {
-      this.msg(corsairParang(main, this.jobClass) ? CORSAIR_PARANG_OFFHAND
-        : isTackleBox(s.id) ? 'A tackle box goes with a combat rod or a crossbow.'
+      this.msg(isTackleBox(s.id) ? 'A tackle box goes with a combat rod.'
         : takesQuiver(main) ? `Your ${getItem(main).name.toLowerCase()} needs both hands: only a quiver can go with it.`
         : `Your ${getItem(main).name.toLowerCase()} needs both hands, so you can't hold a shield with it.`);
       return;
@@ -9524,7 +9507,6 @@ export class Game extends GameFields {
       ? compareGear(s.id, base.equipment, slot, null, mode) : null;
     // A better piece can take over the old one's upgrades (carry.js),
     // worked out before the swap while the old piece is still the one worn.
-    const previousOffCopy = this.equipment.copyIn('shield');
     const carry = planCarry(this.equipment, s.id, slot, q, { upgrade: opts.carryUpgrade, sourceCopy: opts.sourceCopy });
     this.inventory.removeAt(index, 1);
     const prev = this.equipment.get(slot), prevQ = this.equipment.qualityIn(slot);
@@ -9546,7 +9528,6 @@ export class Game extends GameFields {
       return;
     }
     // Swapping the main hand off daggers sends an off-hand dagger back to the pack.
-    if (slot === 'weapon' && corsairParang(s.id, this.jobClass)) this._fitCorsairParangs(previousOffCopy);
     const wornOff = this.equipment.get('shield');
     if (slot === 'weapon' && canDualWield(wornOff, this.jobClass) && !canDualPair(s.id, wornOff, this.jobClass)) {
       const offQ = this.equipment.qualityIn('shield');
@@ -11233,6 +11214,42 @@ export class Game extends GameFields {
     return npc;
   }
 
+  previewAttack(drag, previous = null) {
+    return worldAttackAim(this, drag, previous);
+  }
+
+  // Changing a basic lock never interrupts a committed spell, transfers
+  // a queued strike, or resets the wait for the next weapon swing.
+  lockAttack(aim) {
+    if (!validAttackPick(this, aim)) return false;
+    const foe = aim.foe, a = this.player.action;
+    if (a?.type === 'attack' && a.npc !== foe && (this.casting || this.queuedAbility?.targeted || this._queuedAbilityArm?.targeted)) {
+      a.resumeLock = foe;
+      a.pickedAttack = true;
+      this._pulseAction({ kind: 'npc', ref: foe });
+      return true;
+    }
+    if (!this._pickBasicTarget(foe)) return false;
+    this._pulseAction({ kind: 'npc', ref: foe });
+    this._combatBeat(0);
+    return true;
+  }
+
+  _pickBasicTarget(foe) {
+    const p = this.player;
+    if (!withinReach(p, foe, this.attackRange()) || !this.hasNpc(foe)) return false;
+    if (foe !== p.target && !this.attackNpc(foe, { swingNow: false, manualLock: true })) return false;
+    if (p.action?.npc !== foe) return false;
+    this._markCombatLock(foe);
+    p.action.resumeLock = null;
+    p.action.pickedAttack = true;
+    if (this.autoBattle) {
+      this._autoFight = this._autoResume = null;
+      this._autoLast = foe;
+    }
+    return true;
+  }
+
   // A fight starts deliberately. Keep the lock in weapon range without
   // issuing a walk, spending skills, or starting the Auto Battle routine.
   _markCombatLock(npc) {
@@ -11256,9 +11273,10 @@ export class Game extends GameFields {
   // Keep the strike's own target until its cast actually resolves.
   _resumeCombatLock() {
     const p = this.player, a = p.action;
-    if (this.casting || this.queuedAbility?.aim || this._queuedAbilityArm?.aim) return;
+    if (this.casting || this.queuedAbility?.targeted || this._queuedAbilityArm?.targeted) return;
     const original = a.resumeLock;
     a.resumeLock = null;
+    if (a.pickedAttack) { this._pickBasicTarget(original); return; }
     if (a.combatLock && !this.autoBattle && withinReach(p, original, this.attackRange()) && this.hasNpc(original)) {
       this.attackNpc(original, { swingNow: false, manualLock: true });
     }

@@ -18,9 +18,8 @@ import { drawFlight, rangedKind } from '../src/render/skills/flight.js';
 test('all ranged weapons paint moving shots when the preview seeks backwards with reduced effects', () => {
   const weapons = CLASSES.filter(cls => cls.style === 'ranged').map(cls => cls.weapon);
   const noop = () => {};
-  for (const gun of [...weapons, 'crossbow', 'chakram']) {
-    const shot = { gun, kind: rangedKind(gun), x: 30, y: 48, ex: 170, ey: 43, maxLife: 320, arc: 7,
-      crossbow: gun === 'crossbow' };
+  for (const gun of weapons) {
+    const shot = { gun, kind: rangedKind(gun), x: 30, y: 48, ex: 170, ey: 43, maxLife: 320, arc: 7 };
     assert.ok(shot.kind, gun);
     for (const t of [.75, .25]) {
       let firstX, painted = 0;
@@ -78,27 +77,28 @@ test('arrows leave a short wake behind the tip after release', () => {
   assert.equal(wakeStart(paintArrow(shot, 240)), undefined, 'reduced motion keeps the projectile without a wake');
 });
 
-test('a crossbow shot keeps its bolt appearance if the hero switches to a bow', () => {
+test('arrows in flight retain the fired ammunition when switching bows', () => {
   const game = new Game();
   game.start();
   game.chooseClass('archer');
   const from = game.player.renderCenter();
   const target = { renderCenter: () => ({ x: from.x + 100, y: from.y }) };
 
-  game.equipment.set('weapon', 'iron_crossbow');
+  game.equipment.set('weapon', 'oak_shortbow');
+  game._shotAmmo = 'iron_arrow';
   game._projectile(target, '#fff', game._shotKind({ weaponType: game.weaponType() }));
-  const bolt = game.effects.at(-1);
+  const first = game.effects.at(-1);
 
   game.equipment.set('weapon', 'shortbow');
+  game._shotAmmo = 'steel_arrow';
   game._projectile(target, '#fff', game._shotKind({ weaponType: game.weaponType() }));
-  const arrow = game.effects.at(-1);
+  const next = game.effects.at(-1);
 
-  assert.equal(bolt.crossbow, true);
-  assert.equal(arrow.crossbow, false);
-  assert.equal(bolt.kind, arrow.kind);
-  assert.equal(bolt.life, arrow.life, 'both use the existing physical shot clock');
-  assert.equal(shotLift(bolt, 0.5), 0, 'the bolt flies straight');
-  assert.ok(shotLift(arrow, 0.5) > 0, 'the arrow still arcs');
+  assert.equal(first.ammo, 'iron_arrow');
+  assert.equal(next.ammo, 'steel_arrow');
+  assert.equal(first.kind, next.kind);
+  assert.equal(first.life, next.life, 'both use the same physical shot clock');
+  assert.ok(shotLift(first, 0.5) > 0, 'the first arrow still arcs');
 });
 
 test('an arrow arrives before its impact fades at the end of the shot', () => {
@@ -174,9 +174,9 @@ test('thrown projectiles remember the exact item and which hand threw it', () =>
   game._projectile(target, '#fff', 'shuriken');
   assert.equal(game.effects.at(-1).thrown, 'steel_shuriken');
   game._hand = null;
-  game.equipment.set('weapon', 'iron_chakram');
+  game.equipment.set('weapon', 'jade_shuriken');
   game._projectile(target, '#fff', 'shuriken');
-  assert.equal(game.effects.at(-1).thrown, 'iron_chakram');
+  assert.equal(game.effects.at(-1).thrown, 'jade_shuriken');
 });
 
 test('player shot arts wait for their own clip release and keep a full flight', () => {
@@ -185,9 +185,9 @@ test('player shot arts wait for their own clip release and keep a full flight', 
   const target = { renderCenter: () => ({ x: game.player.renderCenter().x + 100, y: game.player.renderCenter().y }) };
   const cases = [
     ['archer', 'shortbow', 'arrow', 'bow_quick'], ['ranger', 'longbow', 'arrow', 'bow'],
-    ['archer', 'iron_crossbow', 'arrow', 'crossbow'], ['sniper', 'iron_rifle', 'bullet', 'rifle'],
+    ['sniper', 'iron_rifle', 'bullet', 'rifle'],
     ['pistoler', 'iron_pistol', 'bullet', 'pistol_one'], ['ninja', 'iron_shuriken', 'shuriken', 'throw'],
-    ['ninja', 'iron_chakram', 'shuriken', 'throw_wide'], ['merchant', 'iron_cane', 'coin', 'coin_toss'],
+    ['merchant', 'iron_cane', 'coin', 'coin_toss'],
     ['fisher', 'bronze_casting_rod', 'rod_hook', 'rod_cast'],
     ['tailor', 'bronze_thread_spool', 'sewing_needle', 'spool_cast'],
     ['tuition_teacher', 'bronze_workbook', 'marking_pen', 'workbook_cast'],

@@ -77,11 +77,9 @@ function weaponEffects(cls, type) {
     add('Rod splash', `Basic attacks hit up to ${Volley.FISHER_SPLASH_FOES} additional foes within ${Volley.FISHER_SPLASH_TILES} tiles for ${pct(Volley.FISHER_SPLASH_SHARE)} of the hit.`);
     add('Reel in', 'Rod hits can draw a living, mobile ordinary monster one tile closer if it has a clear path. Bosses, Champions and Endless Gate wave monsters are immune.');
   }
-  if (cls.id === 'fisher') add('Tackle box', 'Equip a tackle box in your off hand with a combat rod or crossbow for its fishing and combat bonuses.');
+  if (cls.id === 'fisher') add('Tackle box', 'Equip a tackle box in your off hand with a combat rod for fishing and combat bonuses.');
   if (type === 'cane') add('Coin throws', `Each basic throw costs 1 coin, plus 1 per 10 Ranged levels. It can hit up to ${Mercs.ALLY_SCATTER_FOES} nearby foes for ${pct(Mercs.ALLY_SCATTER)} of the original hit’s damage each.`);
   if (cls.id === 'zealot' && type === 'censer') add('Fervour', `Deal ${pct(ZEALOT.fervour / 2)} more censer damage at half life. The bonus approaches ${pct(ZEALOT.fervour)} as your life falls.`);
-  if (cls.id === 'zealot' && type === 'orb') add('Orb damage', `The Zealot deals ${pct(1 - ZEALOT.orb)} less damage when wielding an orb.`);
-  if (cls.id === 'priest' && type === 'censer') add('Censer damage', `The Priest deals ${pct(1 - PRIEST.censer)} less damage when wielding a censer.`);
   return out;
 }
 
@@ -127,7 +125,7 @@ function classTraits(cls, level, own) {
   if (profession) add(profession, professionMeterGuide(cls.id));
   if (cls.id === 'fisher') {
     const wound = WOUNDS.fisherBleed;
-    add('Barbed Hook', `A direct hit adds a bleed stack. Each stack deals ${pct(wound.share)} of its original hit’s damage when you hit that foe again. Each hit refreshes all stacks for ${wound.secs}s, up to ${wound.stacks} stacks. Works with a combat rod or crossbow.`);
+    add('Barbed Hook', `A direct hit with a combat rod adds a bleed stack. Each stack deals ${pct(wound.share)} of its original hit’s damage when you hit that foe again. Each hit refreshes all stacks for ${wound.secs}s, up to ${wound.stacks} stacks.`);
   }
   if (cls.id === 'brawler') add('Open Wounds', `Each stack makes that foe take +${pct(OPEN_WOUNDS.per)} damage from you. Gain at most one stack per ${number(OPEN_WOUNDS.everyMs / 1000)}s per foe, up to ${OPEN_WOUNDS.max} stacks (+${pct(OPEN_WOUNDS.per * OPEN_WOUNDS.max)}). Your hits refresh the stacks, which fade after about ${seconds(OPEN_WOUNDS.fadeTicks)}.`);
   if (cls.id === 'monk') {
@@ -213,7 +211,8 @@ export function classPassivesGuideHTML(game, classId = game.jobClass) {
   const wornType = own ? game.weaponType() : null;
   const options = BROWSE_CLASSES.map(({ id, name }) => `<option value="${id}"${id === cls.id ? ' selected' : ''}>${escapeHtml(name)}${id === game.jobClass ? ' (you)' : ''}</option>`).join('');
   const secondary = SECONDARY_WEAPON[cls.id];
-  const weapons = wornType === secondary ? [secondary, cls.weapon] : [cls.weapon, secondary];
+  const weapons = [cls.weapon, secondary].filter(Boolean);
+  if (secondary && wornType === secondary) weapons.reverse();
   const art = heroArtSrc(cls.id);
   return `<section class="class-passives-guide" data-passive-class="${cls.id}" aria-label="Class passives">`
     + `<div class="class-passives-overview"><div class="class-passives-identity"><span class="class-passives-art">${art ? `<img src="${escapeHtml(art)}" alt="" width="52" height="52" decoding="async">` : ''}</span>`
@@ -223,7 +222,7 @@ export function classPassivesGuideHTML(game, classId = game.jobClass) {
     + (JOB_KITS[cls.id] ? `<p class="cb-passive-info">${escapeHtml(JOB_KITS[cls.id].summary)}</p>` : '')
     + milestones(cls, skill, level, own)
     + classTraits(cls, level, own)
-    + weapons.filter(Boolean).map((type) => weaponGroup(cls, type, wornType)).join('')
+    + weapons.map((type) => weaponGroup(cls, type, wornType)).join('')
     + '<details class="class-passives-group class-passives-secondary" data-passive-disclosure="other"><summary class="cp-head"><span>Other combat bonuses</span><span class="class-passives-summary-detail">Combat and life skills</span></summary>'
     + [...STYLE_TRACKS[cls.style], 'defence'].map((track) => combatTrack(game, track, own)).join('')
     + lifeBonuses(game, own)

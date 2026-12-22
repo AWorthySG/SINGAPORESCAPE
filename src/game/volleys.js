@@ -9,7 +9,7 @@
 export const DANCE_RICOCHET = 2;
 export const RICOCHET_SHARE = 0.6;
 // Thrown weapons that bounce on: extra foes and the share of the hit each takes.
-export const RICOCHET = { shuriken: { hits: 1, share: 0.6 }, chakram: { hits: 2, share: 0.45 } };
+export const RICOCHET = { shuriken: { hits: 1, share: 0.6 } };
 // Shortbows fire this many arrows a shot, each at this share of a full arrow's
 // damage: about half as much again as one arrow, for half the old reach.
 export const SHORTBOW_ARROWS = 3;

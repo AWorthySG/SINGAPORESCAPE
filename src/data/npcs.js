@@ -142,9 +142,10 @@ function monsterTable({ level: encounterLevel, tierLevel, dropTable }) {
   const tier = gearAtLevel('bronze_sword', level).split('_')[0];
   const late = level >= HIGH_TIERS[0].level;
   const weapons = late ? LATE_WEAPONS : MAIN_WEAPONS;
-  for (const w of weapons) t.push({ id: `${tier}_${w}`, weight: 32 / weapons.length });
-  // Secondary weapons and quivers of the area's tier (each class wields one secondary type).
-  for (const w of ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'quiver']) t.push({ id: `${tier}_${w}`, weight: 1.5 });
+  // Keep the same total weight (44) so supplies and other drops retain
+  // their odds. Redistribute the retired weapon rolls among class weapons.
+  for (const w of weapons) t.push({ id: `${tier}_${w}`, weight: 39.5 / weapons.length });
+  for (const w of ['orb', 'fan', 'quiver']) t.push({ id: `${tier}_${w}`, weight: 1.5 });
   for (const w of PROFESSION_GEAR) t.push({ id: `${tier}_${w}`, weight: PROFESSION_GEAR_WEIGHT / PROFESSION_GEAR.length });
   t.push({ id: `${tier}_dagger`, weight: 6 });       // daggers come in pairs for dual wielding: extra weight
   for (const a of ['med_helm', 'chainbody', 'platelegs', 'plateskirt', 'kiteshield', 'buckler']) t.push({ id: `${tier}_${a}`, weight: 3 });

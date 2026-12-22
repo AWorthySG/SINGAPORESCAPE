@@ -14,7 +14,7 @@ const kite = (t) => ITEMS[`${t}_kiteshield`].equip.bonuses;
 
 test('every two-handed weapon of tier T has at least the tier-T kiteshield\'s Defence and life', () => {
   for (const t of TIERS) {
-    for (const w of ['warhammer', '2h_sword', 'katana', 'halberd', 'claws', 'crossbow', 'rifle']) {
+    for (const w of ['warhammer', '2h_sword', 'katana', 'halberd', 'claws', 'rifle']) {
       const it = ITEMS[`${t}_${w}`];
       assert.ok(it, `${t}_${w} exists`);
       assert.ok(isTwoHanded(it.id));
@@ -69,8 +69,8 @@ test('the grip never stacks with an off-hand: the shield slot stays empty under 
 test('the item tooltip names the two-handed grip', () => {
   const g = freshGame('ranger');
   const ui = { game: g, _gearStats: UI.prototype._gearStats };
-  const html = UI.prototype._gearTip.call(ui, 'rune_crossbow');
-  const gr = ITEMS.rune_crossbow.equip.grip;
+  const html = UI.prototype._gearTip.call(ui, 'yew_longbow');
+  const gr = ITEMS.yew_longbow.equip.grip;
   assert.ok(html.includes('Two-handed: no shield (a quiver fits)'), html);
   assert.ok(html.includes(`Two-handed grip: +${gr.defence} Defence, +${gr.hp} life (makes up for having no shield)`), html);
   assert.ok(!UI.prototype._gearTip.call(ui, 'rune_kiteshield').includes('Two-handed grip'));

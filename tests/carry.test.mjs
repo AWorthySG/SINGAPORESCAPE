@@ -258,7 +258,7 @@ test('dual wielding: each hand carries on its own, and each copy of a twin pair 
 
 test('Equip best: every dual wielder\'s twin pair carries its upgrades, one better copy at a time', () => {
   const HASTE = { stat: 'haste', value: 3 };
-  for (const [cls, weak, strong] of [['rogue', 'iron_dagger', 'rune_dagger'], ['rogue', 'iron_kerambit', 'rune_kerambit'],
+  for (const [cls, weak, strong] of [['rogue', 'iron_dagger', 'rune_dagger'],
     ['pistoler', 'iron_pistol', 'rune_pistol'], ['ninja', 'iron_shuriken', 'rune_shuriken'], ['corsair', 'iron_scimitar', 'rune_scimitar']]) {
     const g = hero(cls, weak, weak), e = g.equipment;
     e.refines[weak] = 10; e.enchants[weak] = [{ ...CRIT }];
@@ -284,10 +284,10 @@ test('Equip best: every dual wielder\'s twin pair carries its upgrades, one bett
   }
 });
 
-test('the Gear panel\'s General, Packs and Bosses outfits carry a twin pair\'s upgrades too, not only parangs\'', () => {
+test('the Gear panel\'s General, Packs and Bosses outfits carry a twin pair\'s upgrades', () => {
   const HASTE = { stat: 'haste', value: 3 };
   for (const purpose of ['general', 'packs', 'bosses']) {
-    for (const [cls, weak, strong] of [['rogue', 'iron_dagger', 'rune_dagger'], ['rogue', 'iron_kerambit', 'rune_kerambit'],
+    for (const [cls, weak, strong] of [['rogue', 'iron_dagger', 'rune_dagger'],
       ['ninja', 'iron_shuriken', 'rune_shuriken'], ['corsair', 'iron_scimitar', 'rune_scimitar']]) {
       const g = hero(cls, weak, weak), e = g.equipment, at = `${cls} ${strong} for ${purpose}`;
       e.refines[weak] = 10; e.enchants[weak] = [{ ...CRIT }];
@@ -346,71 +346,75 @@ test('a twin formed around a lone off-hand copy keeps that copy\'s upgrades in t
   assert.equal(e.refineLevel('iron_dagger'), 0);
 });
 
-test('a main-hand upgrade takes the shared glyph when it also stows the twin', () => {
+test('a main-hand upgrade takes the shared glyph after replacing the twin with a shield', () => {
   const g = hero('corsair', 'iron_scimitar', 'iron_scimitar');
   g.enchanting.glyphs.iron_scimitar = [EMBER];
-  equip(g, 'rune_parang');
-  assert.equal(g.equipment.get('weapon'), 'rune_parang');
-  assert.equal(g.equipment.get('shield'), null);
+  equip(g, 'bronze_kiteshield');
+  equip(g, 'rune_scimitar', { offhand: false });
+  assert.equal(g.equipment.get('weapon'), 'rune_scimitar');
+  assert.equal(g.equipment.get('shield'), 'bronze_kiteshield');
   assert.deepEqual(g.enchanting.on('iron_scimitar'), []);
-  assert.deepEqual(g.enchanting.on('rune_parang'), [EMBER]);
+  assert.deepEqual(g.enchanting.on('rune_scimitar'), [EMBER]);
 });
 
-test('replacing one of two matching parangs transfers that hand’s upgrades', () => {
-  const g = hero('corsair', 'rune_parang', 'rune_parang');
+test('replacing one of two matching scimitars transfers that hand’s upgrades', () => {
+  const g = hero('corsair', 'rune_scimitar', 'rune_scimitar');
   const e = g.equipment, haste = { stat: 'haste', value: 3 };
-  e.refines.rune_parang = MAX_REFINE;
-  e.enchants.rune_parang = [CRIT];
-  e.offRefines.rune_parang = 8;
-  e.offEnchants.rune_parang = [haste];
-  g.enchanting.glyphs.rune_parang = [EMBER];
+  e.refines.rune_scimitar = MAX_REFINE;
+  e.enchants.rune_scimitar = [CRIT];
+  e.offRefines.rune_scimitar = 8;
+  e.offEnchants.rune_scimitar = [haste];
+  g.enchanting.glyphs.rune_scimitar = [EMBER];
 
-  assert.equal(gearComparison(g, 'dragon_parang', null, 'weapon').carry.refine.carried, MAX_REFINE);
-  equip(g, 'dragon_parang');
-  assert.equal(e.refineLevel('dragon_parang'), MAX_REFINE);
-  assert.deepEqual(e.enchantLines('dragon_parang'), [CRIT]);
-  assert.equal(e.refineLevel('rune_parang', e.copyIn('shield')), 8);
-  assert.deepEqual(e.enchantLines('rune_parang', e.copyIn('shield')), [haste]);
-  assert.deepEqual(g.enchanting.on('rune_parang'), [EMBER]);
+  assert.equal(gearComparison(g, 'dragon_scimitar', null, 'weapon').carry.refine.carried, MAX_REFINE);
+  equip(g, 'dragon_scimitar');
+  assert.equal(e.refineLevel('dragon_scimitar'), MAX_REFINE);
+  assert.deepEqual(e.enchantLines('dragon_scimitar'), [CRIT]);
+  assert.equal(e.refineLevel('rune_scimitar', e.copyIn('shield')), 8);
+  assert.deepEqual(e.enchantLines('rune_scimitar', e.copyIn('shield')), [haste]);
+  assert.deepEqual(g.enchanting.on('rune_scimitar'), [EMBER]);
 
-  equip(g, 'dragon_parang', { offhand: true });
-  assert.equal(e.refineLevel('dragon_parang'), MAX_REFINE);
-  assert.equal(e.refineLevel('dragon_parang', 'off'), 8);
-  assert.deepEqual(e.enchantLines('dragon_parang', 'off'), [haste]);
-  assert.equal(e.refineLevel('rune_parang'), 0);
-  assert.equal(e.refineLevel('rune_parang', 'off'), 0);
-  assert.deepEqual(g.enchanting.on('dragon_parang'), [EMBER]);
+  equip(g, 'dragon_scimitar', { offhand: true });
+  assert.equal(e.refineLevel('dragon_scimitar'), MAX_REFINE);
+  assert.equal(e.refineLevel('dragon_scimitar', 'off'), 8);
+  assert.deepEqual(e.enchantLines('dragon_scimitar', 'off'), [haste]);
+  assert.equal(e.refineLevel('rune_scimitar'), 0);
+  assert.equal(e.refineLevel('rune_scimitar', 'off'), 0);
+  assert.deepEqual(g.enchanting.on('dragon_scimitar'), [EMBER]);
 });
 
-test('matching an existing off-hand parang preserves both sets of upgrades', () => {
-  const g = hero('corsair', 'iron_parang', 'rune_parang');
+test('matching an existing off-hand scimitar preserves both sets of upgrades', () => {
+  const g = hero('corsair', 'iron_scimitar', 'rune_scimitar');
   const e = g.equipment, haste = { stat: 'haste', value: 3 };
-  e.refines.iron_parang = MAX_REFINE;
-  e.enchants.iron_parang = [CRIT];
-  e.refines.rune_parang = 8;
-  e.enchants.rune_parang = [haste];
+  e.refines.iron_scimitar = MAX_REFINE;
+  e.enchants.iron_scimitar = [CRIT];
+  e.refines.rune_scimitar = 8;
+  e.enchants.rune_scimitar = [haste];
 
-  equip(g, 'rune_parang', { offhand: false });
-  assert.ok(e.twinWorn('rune_parang'));
-  assert.equal(e.refineLevel('rune_parang'), MAX_REFINE);
-  assert.deepEqual(e.enchantLines('rune_parang'), [CRIT]);
-  assert.equal(e.refineLevel('rune_parang', 'off'), 8);
-  assert.deepEqual(e.enchantLines('rune_parang', 'off'), [haste]);
+  equip(g, 'rune_scimitar', { offhand: false });
+  assert.ok(e.twinWorn('rune_scimitar'));
+  assert.equal(e.refineLevel('rune_scimitar'), MAX_REFINE);
+  assert.deepEqual(e.enchantLines('rune_scimitar'), [CRIT]);
+  assert.equal(e.refineLevel('rune_scimitar', 'off'), 8);
+  assert.deepEqual(e.enchantLines('rune_scimitar', 'off'), [haste]);
 });
 
-test('automatically fitting a second parang carries the previous off-hand’s upgrades', () => {
+test('fitting a second scimitar by hand carries the previous off-hand’s upgrades', () => {
   const g = hero('corsair', 'iron_scimitar', 'iron_scimitar');
   const e = g.equipment;
   e.refines.iron_scimitar = 12;
   e.offRefines.iron_scimitar = MAX_REFINE;
   e.offEnchants.iron_scimitar = [CRIT];
-  g.inventory.add('dragon_parang', 2);
+  g.inventory.add('dragon_scimitar', 2);
 
-  equip(g, 'dragon_parang');
-  assert.ok(e.twinWorn('dragon_parang'));
-  assert.equal(e.refineLevel('dragon_parang'), 12);
-  assert.equal(e.refineLevel('dragon_parang', 'off'), MAX_REFINE);
-  assert.deepEqual(e.enchantLines('dragon_parang', 'off'), [CRIT]);
+  equip(g, 'dragon_scimitar', { offhand: false });
+  assert.equal(e.get('shield'), 'iron_scimitar');
+  assert.equal(g.inventory.count('dragon_scimitar'), 1);
+  equip(g, 'dragon_scimitar', { offhand: true });
+  assert.ok(e.twinWorn('dragon_scimitar'));
+  assert.equal(e.refineLevel('dragon_scimitar'), 12);
+  assert.equal(e.refineLevel('dragon_scimitar', 'off'), MAX_REFINE);
+  assert.deepEqual(e.enchantLines('dragon_scimitar', 'off'), [CRIT]);
   assert.equal(e.refineLevel('iron_scimitar', 'off'), 0);
 });
 
