@@ -284,6 +284,7 @@
     'src/game/battleTiming.js',
     'src/game/awakenings.js',
     'src/game/skillMutations.js',
+    'src/game/worldAim.js',
     'src/game/elementalReactions.js',
     'src/game/bossParts.js',
     'src/game/weaponGrowth.js',
@@ -537,7 +538,7 @@
     'src/ui/activeBuffHud.js',
     'src/ui/activeBuffEffects.js',
     'src/ui/quickStep.js',
-    'src/ui/thumbPad.js',
+    'src/ui/skillAim.js',
     'src/ui/mobileplay.js',
     'src/ui/phoneDock.js',
     'src/ui/enchantui.js',
@@ -610,6 +611,7 @@
     'src/render/boardwalk.js',
     'src/render/hazardart.js',
     'src/render/markerart.js',
+    'src/render/skillPreview.js',
     'src/render/bossmechfx.js',
     'src/render/gateshrine.js',
     'src/render/classAttackFx.js',
@@ -867,6 +869,7 @@
     'src/ui/resourceCatalogue.js',
     'src/game/xprate.js',
     'src/ui/mapviewport.js',
+    'src/ui/thumbPad.js',
     'src/game/glyphAdvice.js',
     'src/data/townErrands.js',
     'src/render/mapPaint.js',
@@ -1214,7 +1217,7 @@
     </div>
 
     <!-- Attack (touch screens): lock onto the nearest enemy; hold to keep fighting (G on a keyboard) -->
-    <button id="attack-btn" title="Attack the nearest enemy (G). Hold to keep fighting.">
+    <button id="attack-btn" title="Attack (G) · Lock on in range. Hold to chase. Change PvE lock-on in Combat settings.">
       <img class="hud-control-art atk-art" src="assets/icons/ui-attack.webp" width="36" height="36" alt="" draggable="false" onload="this.classList.add('paint-ready')" onerror="this.remove()" />
       <span class="atk-icon" aria-hidden="true">&#9876;</span><span class="atk-label">Attack</span>
     </button>

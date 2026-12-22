@@ -245,7 +245,7 @@
 
 /* The Auto badge (src/ui/autoSkillsui.js): a small mint "A" in the bottom-left
    corner while Auto Battle may use the skill; grey and struck through when it
-   leaves the skill to you. Hold or right-click the button to flip it. */
+   leaves the skill to you. Use Auto Battle settings or right-click to flip it. */
 #game-root #ability-buttons .ability-btn .ab-auto {
   position: absolute;
   bottom: 0;

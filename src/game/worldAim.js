@@ -1,0 +1,120 @@
+// World skills use tile reach, including both diagonal corners. The same
+// point, actor and area feed the preview and the release of a gesture.
+import { chebyshev } from '../core/utils.js';
+import { classSpell, ELEMENTS, AOE_RADIUS } from '../data/magic.js';
+import { FISHER_SPLASH_TILES, LONGBOW_PIERCE_TILES, LONGBOW_PIERCE_WIDTH, SHORTBOW_FAN_TILES, RICOCHET } from './volleys.js';
+import { professionArea, professionPoints } from './professionCombat.js';
+import { classPlaystyle } from './classTactics.js';
+import { mutatedAbility } from './skillMutations.js';
+
+export function withinReach(p, npc, reach) {
+  return !!npc?.alive && npc.attackable && !npc.ally && !npc.temporaryAlly && npc.hp > 0
+    && chebyshev(p.x, p.y, npc.x, npc.y) <= reach;
+}
+
+function alignment(p, n, dir) {
+  const dx = n.x - p.x, dy = n.y - p.y;
+  return dx || dy ? (dx * dir.x + dy * dir.y) / Math.hypot(dx, dy) : 1;
+}
+const MIN_ALIGNMENT = Math.cos(Math.PI / 6);
+
+// A tap tracks one actor. A queued drag must still point at that actor.
+export function aimStillValid(g, aim) {
+  const { foe, ground, spot, manual, dir, radius } = aim;
+  if (aim.cancel || aim.invalid || aim.cls !== g.jobClass || aim.weapon !== g.equipment.get('weapon')) return false;
+  if (!foe) return aim.self;
+  const p = g.player, reach = g.attackRange();
+  if (!withinReach(p, foe, reach) || !g.hasNpc(foe)) return false;
+  if (ground) return chebyshev(p.x, p.y, spot.x, spot.y) <= reach && chebyshev(foe.x, foe.y, spot.x, spot.y) <= radius;
+  return !manual || alignment(p, foe, dir) >= MIN_ALIGNMENT;
+}
+
+// Never acquire an unengaged story boss implicitly. Manual picks can
+// target one, as can a skill aimed at the boss you're already fighting.
+export function worldFoe(game, reach, dir = null, spot = null, radius = 0, automatic = false) {
+  const p = game.player;
+  const level = automatic ? game.fightLevel() : 0;
+  let best = null, score = Infinity;
+  for (const n of game._actionNpcs(p.x, p.y, reach)) {
+    if (!withinReach(p, n, reach)) continue;
+    if (n.def.fixed && n.target !== p && n !== p.target) continue;
+    if (automatic && n.target !== p && (n.def.boss || n.champion || game._farAbove(n, level))) continue;
+    const dx = n.x - p.x, dy = n.y - p.y, distance = Math.hypot(dx, dy);
+    let rank = distance;
+    if (spot) {
+      const offset = chebyshev(n.x, n.y, spot.x, spot.y);
+      if (offset > radius) continue;
+      rank = offset * (2 * reach + 1) + distance;
+    } else if (dir) {
+      const cos = alignment(p, n, dir);
+      if (cos < MIN_ALIGNMENT) continue;
+      // Prefer a precise line over a close bystander. Break ties by range.
+      rank += 12 * reach * (1 - cos);
+    } else if (!automatic && n.target === p) rank -= 3;
+    if (rank < score) { best = n; score = rank; }
+  }
+  return best;
+}
+
+export function aimTile(p, reach, dir, fraction) {
+  const edge = reach / (Math.max(Math.abs(dir.x), Math.abs(dir.y)) || 1);
+  const length = Math.max(1, Math.min(1, Math.max(0, fraction)) * edge);
+  return { x: Math.round(p.x + dir.x * length), y: Math.round(p.y + dir.y * length) };
+}
+
+// Only read the part of strike preparation that affects geometry. Do not
+// spend resources, open a profession fight or consume a counter on a hold.
+function strikeArea(g, ab, foe) {
+  let move = ab.strike ? { id: ab.id, kind: 'attack', ...ab.strike } : ab;
+  if (move.smoke) return move.aoe; // _inSmoke uses the field's own radius
+  if (foe) move = classPlaystyle(g)?.previewStrike?.(g, foe, move) ?? move;
+  if (move.professionSpend) move = professionArea(move, professionPoints(g, foe));
+  return mutatedAbility(g, move, foe).aoe || 0;
+}
+
+export function worldAim(g, ab, dir, fraction, pressedTarget) {
+  const p = g.player, manual = !!dir;
+  const self = ab.kind !== 'attack' && !ab.strike;
+  const base = { skill: true, id: ab.id, weapon: g.equipment.get('weapon'), cls: g.jobClass,
+    manual, self, reach: 0, radius: 0, dir: null, spot: null, foe: null };
+  if (self) return base;
+
+  const reach = g.attackRange(), type = g.weaponType();
+  const ground = !!ab.groundAim && manual, round = !!ab.strike?.smoke;
+  const picked = !manual && (pressedTarget || (g.worldSelection?.kind === 'npc' && g.worldSelection.ref) || p.target);
+  let spot = ground ? g.aimSpot(dir, fraction) : null;
+  let radius = ground ? strikeArea(g, ab, null) : 0;
+  const foe = picked ? (withinReach(p, picked, reach) && g.hasNpc(picked) ? picked : null)
+    : worldFoe(g, reach, dir, spot, radius);
+  if (!foe && !manual && ab.strike && !picked) {
+    return { ...base, self: true, round, radius: round ? ab.strike.aoe : 0, spot: round ? { x: p.x, y: p.y } : null };
+  }
+  if (!ground) radius = strikeArea(g, ab, foe);
+  const dx = foe ? foe.x - p.x : p.facing?.dx || 0;
+  const dy = foe ? foe.y - p.y : p.facing?.dy || 0;
+  const distance = Math.hypot(dx, dy);
+  if (!dir) dir = distance ? { x: dx / distance, y: dy / distance } : { x: 0, y: 1 };
+  let pierce = null, cleave = 0;
+  const mode = g.combatMode();
+  if (mode === 'melee') {
+    ({ pierce, cleave } = g.meleeArea(type));
+  } else if (mode === 'magic') {
+    const spell = classSpell(g.jobClass, p.spell);
+    radius = Math.max(radius, ELEMENTS[spell.element]?.aoeRadius || AOE_RADIUS);
+  } else if (type === 'casting_rod' && g.jobClass === 'fisher' && !radius) {
+    radius = FISHER_SPLASH_TILES;
+  } else if (type === 'rifle') {
+    pierce = g.rifleArea();
+  } else if (type === 'longbow') {
+    pierce = { start: .5, end: LONGBOW_PIERCE_TILES + .5, width: LONGBOW_PIERCE_WIDTH + .01 };
+  }
+  // Fans and bounces select a limited number of secondary targets.
+  const secondary = type === 'shortbow' ? SHORTBOW_FAN_TILES : RICOCHET[type] ? 3 : 0;
+  if (round) spot = { x: p.x, y: p.y };
+  else if (!spot && (radius || secondary || (!foe && (cleave || pierce)))) spot = foe ? { x: foe.x, y: foe.y } : g.aimSpot(dir, 1);
+  // A guard/heal with an incidental strike can still be used on its own.
+  const invalid = !foe && (manual || ab.kind === 'attack' || !!picked);
+  return { ...base, reach, dir, foe, spot, radius, ground, round, invalid,
+    sweep: !!(ab.strike || ab).sweep, pierce, cleave, secondary };
+}
+

@@ -296,6 +296,7 @@ function captureSnapshot(game, reuseSlots) {
       spell: game.player.spell,
       spellAuto: !!game.player.spellAuto,
       autoRetaliate: game.player.autoRetaliate,
+      combatLock: game.player.combatLock !== false,
       name: game.player.name,
     },
     skills: game.skills.serialize(),
@@ -1303,6 +1304,7 @@ function loadFields(game, data) {
   game.player.spell = p.spell || 'wind_strike';
   game.player.spellAuto = p.spellAuto === true;   // optional: older saves keep the chosen element
   game.player.autoRetaliate = p.autoRetaliate !== false;
+  game.player.combatLock = p.combatLock !== false;
   if (typeof p.name === 'string' && p.name && p.name !== 'Adventurer') game.player.name = p.name.slice(0, NAME_MAX); // migrate old default
   if (data.quests && typeof data.quests === 'object') {
     for (const k of Object.keys(game.quests)) {

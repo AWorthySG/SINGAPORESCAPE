@@ -45,6 +45,12 @@ function playstyle(cls, job, base = {}) {
     // Keep the Fisher's footwork, photo framing and stanchion placement.
     ...base,
     ...(job.normalBonus && { normalBonus: (game, target) => job.normalBonus(context(game, target)) }),
+    // Job modifiers are pure. Base preparation can consume a counter or
+    // fishing line, so opt in only to the photographer's framing calculation.
+    previewStrike(game, target, ab) {
+      const move = cls === 'event_photographer' ? base.prepare(game, target, ab) : ab;
+      return job.prepare ? job.prepare(context(game, target, move), move) : move;
+    },
     prepare(game, target, ab) {
       const move = base.prepare ? base.prepare(game, target, ab) : ab;
       return job.prepare ? job.prepare(context(game, target, move, true), move) : move;

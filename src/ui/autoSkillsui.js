@@ -1,15 +1,13 @@
 // "Auto-use skills": the switches that say which active skills Auto Battle
 // may press for you (game/autoSkillPrefs.js). They live in the Auto Battle
 // settings window, and each skill button carries a small "A" badge that a
-// long-press (touch) or right-click (mouse) flips. Presses of your own are
-// never affected.
+// right-click flips. Presses of your own are never affected.
 import { abilityIconHTML } from '../render/icons.js';
 import { allowAllAutoSkills, autoSkillAllowed, autoSkillChoices, autoSkillSwitchable, setAutoSkillAllowed } from '../game/autoSkillPrefs.js';
 import { comboSkillsOff } from '../game/autoCombo.js';
 import { selectedPath } from '../game/awakenings.js';
 import { skillCost } from '../game/skillTiming.js';
 
-const HOLD_MS = 550;   // a still press this long flips the switch instead of using the skill
 const esc = (text) => String(text ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 function flip(ui, ab, on = !autoSkillAllowed(ui.game, ab)) {
@@ -30,53 +28,29 @@ export function paintAutoSkillBadges(ui) {
     const on = autoSkillAllowed(g, ab);
     btn.classList.toggle('auto-off', !on || !master);
     badge.title = !master ? 'Auto Battle skills are off (Auto Battle settings)'
-      : on ? 'Auto Battle may use this skill. Hold or right-click to stop it.' : 'Auto Battle leaves this skill to you. Hold or right-click to allow it.';
+      : on ? 'Auto Battle may use this skill. Right-click to stop it.' : 'Auto Battle leaves this skill to you. Right-click to allow it.';
   }
 }
 
 /** One line for the skill's hover card. */
 export function autoSkillTip(game, ab) {
   if (!autoSkillSwitchable(ab)) return '';
-  return `<br><i>Auto Battle: ${autoSkillAllowed(game, ab) ? 'may use it' : 'leaves it to you'} · hold or right-click to change</i>`;
+  return `<br><i>Auto Battle: ${autoSkillAllowed(game, ab) ? 'may use it' : 'leaves it to you'} · right-click to change</i>`;
 }
 
-/** Long-press (touch, pen) or right-click (mouse) on a skill button flips its
- *  switch. A held press that flips sets `btn._autoHeld`, so the button's own
- *  pointerup (Game.useSkillAt) leaves the skill unused. Moving starts an aim
- *  instead, so it cancels the hold. */
+// A phone can emit contextmenu in the middle of a held preview. Only
+// switch Auto on an explicit secondary mouse press, even on hybrid devices.
 export function bindAutoSkillToggle(ui, btn, ab) {
-  if (!autoSkillSwitchable(ab)) return;
-  let timer = null, from = null, lastTouch = 0;
-  const stop = () => { clearTimeout(timer); timer = null; };
-  const announce = (on) => ui.game.msg(`Auto Battle ${on ? 'may use' : 'will leave you'} ${ab.name}${on ? '.' : ' to press yourself.'}`, 'system');
-  btn.addEventListener('pointerdown', (e) => {
-    if (from) return;
-    btn._autoHeld = false;
-    if (e.pointerType === 'mouse') return;
-    lastTouch = Date.now();
-    from = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    stop();
-    timer = setTimeout(() => {
-      timer = null;
-      btn._autoHeld = true;
-      announce(flip(ui, ab));
-      try { navigator.vibrate?.(15); } catch { /* not supported */ }
-    }, HOLD_MS);
+  let rightClick = false;
+  btn.addEventListener('pointerdown', e => {
+    rightClick = e.button === 2 && e.pointerType === 'mouse';
   });
-  btn.addEventListener('pointermove', (e) => {
-    if (timer && from && from.id === e.pointerId && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 10) stop();
-  });
-  const endHold = e => {
-    if (from && from.id === e.pointerId) { stop(); from = null; }
-  };
-  btn.addEventListener('pointerup', endHold);
-  btn.addEventListener('pointercancel', endHold);
-  btn.addEventListener('lostpointercapture', endHold);
-  btn.addEventListener('contextmenu', (e) => {
+  btn.addEventListener('contextmenu', e => {
     e.preventDefault();
-    // A long-press on a phone also raises contextmenu: the timer handles it.
-    if (Date.now() - lastTouch < 1500) return;
-    announce(flip(ui, ab));
+    if (!rightClick || ui._cancelSkillAim || !autoSkillSwitchable(ab)) return;
+    rightClick = false;
+    const on = flip(ui, ab);
+    ui.game.msg(`Auto Battle ${on ? 'may use' : 'will leave you'} ${ab.name}${on ? '.' : ' to press yourself.'}`, 'system');
   });
 }
 

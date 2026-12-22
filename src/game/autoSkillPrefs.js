@@ -1,5 +1,5 @@
 // Which active skills Auto Battle may use by itself. The player switches
-// each one on or off (Auto Battle settings, or a long-press / right-click on
+// each one on or off (Auto Battle settings, or a right-click on
 // the skill button). Every skill starts allowed, so only the switched-off
 // ones are kept, per class: { [jobClass]: [abilityId, ...] }. A skill the
 // player presses still works; the switch only stops the auto pickers.

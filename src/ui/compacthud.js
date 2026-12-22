@@ -235,7 +235,7 @@ export class CompactHud {
     const g = this.game;
     const picked = g.worldSelection?.kind === 'npc' && g.worldSelection.ref;
     // Keep skills out between opponents and while lining up a first strike.
-    if (fighting || g.aim || (picked?.alive && picked.attackable)) this._combatUntil = t + 1800;
+    if (fighting || g.aim || g._lockSearch || (picked?.alive && picked.attackable)) this._combatUntil = t + 1800;
     const combat = fighting || g.autoBattle || g.waves?.active || g.hazards?.length || t < this._combatUntil;
     const mode = activity ? 'gather' : combat ? 'combat' : 'explore';
     if (this._mode === mode) return;

@@ -58,6 +58,7 @@ export class Player extends Character {
     this.wardUntil = 0;            // ...until this tick, unless topped up
     this.wrath = 0;                // damage taken since the last Wrath cast (a Zealot's Retribution)
     this.autoRetaliate = true;
+    this.combatLock = true; // local, in-range follow-up after a manual engagement
     this.respawnTimer = 0;
 
     this.fx = x; this.fy = y;
