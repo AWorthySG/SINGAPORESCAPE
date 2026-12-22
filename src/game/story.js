@@ -188,6 +188,7 @@ export class Story {
   }
 
   _complete(c, silent) {
+    if (this.done.has(c.id)) return;
     const g = this.game, r = c.reward;
     this.done.add(c.id);
     const payout = awardQuestPayout(g, r);

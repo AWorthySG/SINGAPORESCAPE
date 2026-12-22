@@ -105,7 +105,7 @@ const FIRST_ACTIVE_POWER = FIRST_ACTIVE_MS / 1200;
 // The Ranger's skills are all damage buffs (see the Ranger's entries below):
 // Focused Draw's and Steady Aim's +damage, Camouflage's armour pierce (in %)
 // and Deadeye's +damage on top of sure crits.
-export const RANGER_BUFF = { draw: 0.17 * FIRST_ACTIVE_POWER, aim: 0.46, pierce: 21, deadeye: 0.52 };
+export const RANGER_BUFF = { draw: 0.17 * FIRST_ACTIVE_POWER, aim: 0.6, pierce: 21, deadeye: 1 };
 export const ACTIVE_STRIKE_NOTE = `Each skill hit gets a further ${Math.round((ACTIVE_SKILL_DAMAGE_MULT - 1) * 100)}% damage bonus after the roll.`;
 // Tiers: Z first active skill, X threshold skill, C basic utility, B ultimate.
 // The listed modifier is per hit. The combat damage floor applies after it,
@@ -215,12 +215,12 @@ const CLASS_ABILITIES = [
   { ...Z, id: 'rend', cls: 'brawler', mode: 'melee', name: 'Rend', icon: '🐾', build: 8, hits: 2, dmgMul: 0.73, crit: true, desc: 'Slash twice. Both hits are guaranteed critical hits.' },
   { ...BF, id: 'adrenaline_rush', cls: 'brawler', mode: 'melee', name: 'Adrenaline Rush', icon: '💢', cd: 16, buff: { haste: 100 }, strike: { hits: 2, dmgMul: 0.75 }, desc: 'Strike twice and double your attack speed for 9s.' },
   { ...C, id: 'feral_instinct', cls: 'brawler', mode: 'melee', name: 'Feral Instinct', icon: '🐈', kind: 'buff', ticks: 8, buff: { dodge: 0.3, lifesteal: 0.1 }, strike: { dmgMul: 1.25, crit: true }, desc: 'Land a critical hit. For 4.8s, heal for 10% of damage dealt and gain 30 percentage points of dodge chance, or 15 against heavy attacks.' },
-  { ...B, id: 'feral_frenzy', cls: 'brawler', mode: 'melee', name: 'Feral Frenzy', icon: '😼', hits: 8, dmgMul: 0.56, guaranteed: true, desc: 'Hit the group with 8 rapid claw strikes.' },
+  { ...B, id: 'feral_frenzy', cls: 'brawler', mode: 'melee', name: 'Feral Frenzy', icon: '😼', hits: 8, dmgMul: 0.56, guaranteed: true, crit: true, desc: 'Tear into the group with 8 rapid claw strikes. Each strike on the main target is a critical hit.' },
   // Samurai: katanas. Precision: crits build, the draw-cut finishes.
   { ...Z, id: 'iaijutsu', cls: 'samurai', mode: 'melee', name: 'Iaijutsu', icon: '🎌', dmgMul: 1.45, crit: true, desc: 'Land a guaranteed critical hit. Block with Scabbard Check first, then hit that attacker within 3.6s for 20% more damage and 12 extra armour pierce.' },
   { ...BF, id: 'bushido', cls: 'samurai', mode: 'melee', name: 'Bushido', icon: '🎌', buff: { crit: 0.3, dmg: 0.23 }, strike: { dmgMul: 1.5, crit: true }, desc: 'Land a critical hit. For 9s, gain 30 percentage points of critical chance and deal 23% more damage.' },
   { ...C, id: 'meditate', cls: 'samurai', mode: 'melee', name: 'Meditate', icon: '🧘', cd: 22, kind: 'heal', healFrac: 0.2, build: 15, strike: { dmgMul: 1.25, crit: true }, desc: 'Restore 20% of your maximum life and land a guaranteed critical hit.' },
-  { ...B, id: 'thousand_cuts', cls: 'samurai', mode: 'melee', name: 'Thousand Cuts', icon: '🌸', hits: 6, dmgMul: 0.78, guaranteed: true, execute: 0.5, bleed: 0.06, desc: 'Deal 50% more damage if the main target starts below 35% life. For 4s, later hits on that target add 6% of the first hit as bleed damage.' },
+  { ...B, id: 'thousand_cuts', cls: 'samurai', mode: 'melee', name: 'Thousand Cuts', icon: '🌸', hits: 6, dmgMul: 0.78, guaranteed: true, crit: true, execute: 0.5, bleed: 0.06, desc: 'Land 6 critical hits. Deal 50% more damage if the main target starts below 35% life. For 4s, later hits on that target add 6% of the first hit as bleed damage.' },
   // Halberdier: halberds. Holds the line against a crowd.
   { ...Z, id: 'reaping_arc', cls: 'halberdier', mode: 'melee', name: 'Reaping Arc', icon: '🌙', dmgMul: 1.56, cleave: 2, desc: 'Sweep your halberd through nearby enemies for up to double cleave damage.' },
   { ...BF, id: 'hold_the_line', cls: 'halberdier', mode: 'melee', name: 'Hold the Line', icon: '🚩', buff: { reduce: 0.3, dmg: 0.29, thorns: 0.44 }, strike: { dmgMul: 1.61, guaranteed: true, cleave: 2, stun: 1 }, desc: 'Stun your target for 1.2s and deal up to double cleave damage. For 9s, deal 29% more damage, take 30% less and reflect 44% of each incoming hit before the reduction.' },
@@ -262,12 +262,12 @@ const CLASS_ABILITIES = [
   { ...Z, id: 'deadshot', cls: 'sniper', mode: 'ranged', name: 'Deadshot', icon: '🎯', build: 15, dmgMul: 1.56, guaranteed: true, desc: 'Fire a powerful shot. With a rifle, line up foes behind your target to hit them too.' },
   { ...BF, id: 'hold_breath', cls: 'sniper', mode: 'ranged', name: 'Hold Your Breath', icon: '🫁', buff: { crit: 0.3, dmg: 0.35 }, strike: { dmgMul: 1.5, crit: true }, desc: 'Land a guaranteed critical hit. For 9 seconds, deal 35% more damage and raise your critical hit chance by 30 percentage points.' },
   { ...C, id: 'ghillie', cls: 'sniper', mode: 'ranged', name: 'Ghillie Suit', icon: '🌾', kind: 'buff', ticks: 8, buff: { dodge: 0.4, reduce: 0.2 }, strike: { dmgMul: 1.5, guaranteed: true }, desc: 'Fire a powerful shot and take 20% less damage for 4.8 seconds. During that time, gain 40 percentage points of dodge chance, or 20 against heavy blows.' },
-  { ...B, id: 'collateral', cls: 'sniper', mode: 'ranged', name: 'Collateral', icon: '💥', dmgMul: 4.5, guaranteed: true, instant: true, desc: 'Blast your target and nearby foes. With a rifle, the round also hits foes in a line up to 10 tiles beyond your target.' },
+  { ...B, id: 'collateral', cls: 'sniper', mode: 'ranged', name: 'Collateral', icon: '💥', dmgMul: 4.5, guaranteed: true, crit: true, instant: true, desc: 'Land a critical hit on your target and blast nearby foes. With a rifle, the round also hits foes in a line up to 10 tiles beyond your target.' },
   // Ninja: shurikens. Out of the shadows: crits build.
   { ...Z, id: 'shadow_stars', cls: 'ninja', mode: 'ranged', name: 'Shadow Stars', icon: '✴️', build: 10, hits: 2, dmgMul: 0.84, bleed: 0.08, desc: 'Throw two spinning blades to open a wound. For 4 seconds, each follow-up hit adds bleed damage equal to 8% of the first hit.' },
   { ...BF, id: 'shadow_clone', cls: 'ninja', mode: 'ranged', name: 'Shadow Clone', icon: '💨', buff: { mirror: 1 }, desc: 'Summon a shadow for 9 seconds. It repeats every attack and skill hit at full damage, including both hands and ricochets. It spends no extra resources and copies no status effects.' },
   { ...C, id: 'smoke_bomb', cls: 'ninja', mode: 'ranged', name: 'Smoke Bomb', icon: '💣', kind: 'buff', ticks: 5, buff: { dodge: 0.6 }, strike: { dmgMul: 1.55, crit: true, aoe: 3, smoke: true }, desc: 'Land a critical hit and blast foes within 3 tiles of you. The smoke stays in place for 3 seconds. Stay inside to hide and gain 60 percentage points of dodge chance, or 30 against heavy blows.' },
-  { ...B, id: 'thousand_blades', cls: 'ninja', mode: 'ranged', name: 'Thousand Blades', icon: '🌀', hits: 7, dmgMul: 0.73, guaranteed: true, instant: true, desc: 'Throw seven blades in a flurry that strikes your target and nearby foes.' },
+  { ...B, id: 'thousand_blades', cls: 'ninja', mode: 'ranged', name: 'Thousand Blades', icon: '🌀', hits: 7, dmgMul: 0.73, guaranteed: true, crit: true, instant: true, desc: 'Throw seven blades at your target and nearby foes. Each blade scores a critical hit on the main target.' },
   // Wizard: staves and rune bursts.
   { ...Z, id: 'elemental_bolt', cls: 'wizard', mode: 'magic', name: 'Elemental Bolt', icon: '✨', dmgMul: 1.8, guaranteed: true, desc: 'Fire a powerful bolt using the element of your selected spell.' },
   { ...BF, id: 'arcane_power', cls: 'wizard', mode: 'magic', name: 'Arcane Power', icon: '🔮', buff: { dmg: 0.46 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'Fire a bolt that bursts for 60% extra damage. The burst hits up to four foes within 2 tiles, including the target. Deal 46% more damage for 9 seconds.' },
@@ -323,10 +323,7 @@ for (const { id: cls, style: mode, techniques } of PROFESSIONS) {
 export const AOE_TILES = 3;
 for (const a of ABILITIES) {
   if (a.kind === 'passive') continue;
-  if (a.key === 'Z') {
-    if (a.kind === 'attack') a.postRollMult = FIRST_ACTIVE_POWER;
-    continue;
-  }
+  if (a.key === 'Z') continue;
   // Other active skills keep both balance reductions in whole ticks.
   const previous = Math.min(a.cd - 1, Math.round(a.cd * 0.8));
   a.cd = Math.max(1, Math.min(previous - 1, Math.round(previous * 0.75)));
@@ -354,8 +351,29 @@ export const AWORTHY_RESOLVE = {
   desc: 'For 12 seconds, deal 20% more damage and take 15% less from enemy hits. The effect ends if you break the set.',
 };
 export const ABILITY_BY_ID = Object.fromEntries([...ABILITIES, ...Object.values(CLASS_TECHNIQUES), AWORTHY_RESOLVE].map((a) => [a.id, a]));
+
+// Apply power once after the shared damage floor, including on the strike
+// inside a guard, heal or buff. Keep the effects and durations independent.
+function strikePower(skill, strike) {
+  if (skill.alternate) return 2.75;
+  if (skill.key === 'Z') return FIRST_ACTIVE_POWER;
+  if (skill.key === 'C') return 2.4;
+  if (skill.key === 'X') return vehiclePassive(skill.cls) ? 5.25 : 3.5;
+  if (skill.key === 'B') {
+    // Match at least a 4× heavy blow at 4.5× power, counting the whole
+    // burst. Preserve larger attacks and any bonuses earned during play.
+    const hits = skill.mode === 'magic' ? 1 : strike.hits || 1;
+    return 4.5 * Math.max(1, 4 / (strike.dmgMul * hits));
+  }
+  return 1;
+}
 for (const skill of Object.values(ABILITY_BY_ID)) {
-  if (skill.kind === 'attack' || skill.strike) skill.instant = true;
+  const strike = skill.kind === 'attack' ? skill : skill.strike;
+  if (!strike) continue;
+  skill.instant = true;
+  const postRollMult = strikePower(skill, strike);
+  if (skill.strike) skill.strike = { ...strike, postRollMult };
+  else skill.postRollMult = postRollMult;
 }
 
 const SLOT_ORDER = ['Z', 'X', 'C', 'V', 'B'];

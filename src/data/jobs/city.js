@@ -112,8 +112,8 @@ export const kits = {
       desc: 'Raise your dodge chance by 35 percentage points for 3.6 seconds. Hit with 0 or 1 Runway to gain 3 extra Runway. You always meant to do this.',
     },
     B: {
-      id: 'series_a', name: 'Series A', icon: '🦄', dmgMul: 3.15, guaranteed: true,
-      desc: 'Refill Runway on hit. Use the investors’ offer for 20% more damage, or 40% if you have 0 or 1 Runway. This ends the offer.',
+      id: 'series_a', name: 'Series A', icon: '🦄', dmgMul: 3.15, guaranteed: true, crit: true,
+      desc: 'Land a critical hit and refill Runway. Use the investors’ offer for 20% more damage, or 40% if you have 0 or 1 Runway. This ends the offer.',
     },
     technique: {
       name: 'Launch Window', kind: 'buff', ticks: 5, buff: { pierce: 9 }, strike: { dmgMul: 1.26, guaranteed: true, crit: true },
@@ -137,7 +137,7 @@ export const kits = {
     },
     B: {
       id: 'never_skip_leg_day', name: 'Never Skip Leg Day', icon: '🦵', dmgMul: 3.38, guaranteed: true, stun: 2,
-      desc: 'Kick the target and stun it for 2.4 seconds. Spend a rest to kick twice at 65% power per kick. Keep your Reps.',
+      desc: 'Kick the target and stun it for 2.4 seconds. Spend a rest for two critical kicks at 65% power each. Keep your Reps.',
     },
     technique: {
       name: 'Brace the Bar', kind: 'guard', cd: 13, guardTicks: 4, counter: 0.18, strike: { dmgMul: 1.27 },

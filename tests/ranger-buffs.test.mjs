@@ -97,7 +97,7 @@ test('Ranger damage and armour pierce buffs use the increased values', () => {
   assert.ok(Math.abs(draw.buff.dmg - .17 * 4 / 1.2) < 1e-9);
   assert.equal(draw.ticks, 4);
   assert.ok(!draw.postRollMult, 'Focused Draw only increases the buff');
-  assert.equal(ABILITY_BY_ID.steady_aim.buff.dmg, 0.46);
+  assert.equal(ABILITY_BY_ID.steady_aim.buff.dmg, 0.6);
   assert.equal(ABILITY_BY_ID.camouflage.buff.pierce, 21);
-  assert.equal(ABILITY_BY_ID.deadeye.buff.dmg, 0.52);
+  assert.equal(ABILITY_BY_ID.deadeye.buff.dmg, 1);
 });

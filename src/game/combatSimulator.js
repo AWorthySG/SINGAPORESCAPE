@@ -5,7 +5,7 @@ import { ITEMS } from '../data/items.js';
 import { ELEMENTS } from '../data/magic.js';
 import { extraStrikeBonus } from '../data/perks.js';
 import { activeStrikeDamage, armourMult, ARMOUR_CAP, expectedCritMultiplier, hitRollMin,
-  MEGA_CRIT_CHANCE, skillDamageBoost, WEAKNESS_BONUS } from './combat.js';
+  MEGA_CRIT_CHANCE, skillDamageBoost, ultimateHitScale, WEAKNESS_BONUS } from './combat.js';
 import { autoAttackPower, weaponMotionMs } from './attackPace.js';
 import { critNow, maxHitNow } from './statsheet.js';
 import { MAX_SP, SP_REGEN } from './skillTiming.js';
@@ -101,10 +101,12 @@ function attack(view, target, strike) {
     offDmg = rollMean(max, false) * (strike?.postRollMult ?? 1) * expectedCritMultiplier(offChance, gear.critDmg + dmgBuff);
   }
   const basic = Math.max(1, Math.round(hit.max * scale(main)));
-  const max = strike ? Math.max(1, Math.round(hit.max * scale(main, strike.pierce) * (strike.dmgMul || 1) / power)) : basic;
-  const chaos = el?.chaos, mean = rollMean(max, strike?.guaranteed) * (chaos ? (chaos.min + chaos.max) / 2 : 1);
+  const baseMax = strike ? hit.max * scale(main, strike.pierce) * (strike.dmgMul || 1) / power : basic;
+  const chaos = el?.chaos;
   const damage = extra => {
     // A magic echo copies the final hit. Physical bonus strikes roll individually.
+    const max = Math.max(1, Math.round(baseMax * ultimateHitScale(strike, extra)));
+    const mean = rollMean(max, strike?.guaranteed) * (chaos ? (chaos.min + chaos.max) / 2 : 1);
     const blows = magic ? 1 : ((strike?.hits || 1) + extra) * arrows;
     const boost = strike ? skillDamageBoost(max, basic * arrows + offGap, blows, strike.guaranteed, chaos) : 0;
     const perHit = strike ? activeStrikeDamage(mean + boost, { ability: strike }) : mean;

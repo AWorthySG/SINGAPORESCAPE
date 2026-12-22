@@ -1,8 +1,9 @@
 // Short jobs for the people who live in the town districts. Item sources are
 // local to the town, and the regular quest journal can guide every stop.
+// Each errand names the life skill it rewards alongside class combat XP.
 export const TOWN_ERRANDS = [
   {
-    id: 'town_tags_for_arab_street', region: 'Kampong Glam', name: 'Tags for Arab Street', giver: 'town_kampong_hana', coins: 100,
+    id: 'town_tags_for_arab_street', region: 'Kampong Glam', name: 'Tags for Arab Street', giver: 'town_kampong_hana', coins: 100, life: 'papermaking',
     desc: 'Make paper tags so the neighbours can find their way home with the right cloth bundles.',
     intro: 'You can tell this batik apart by the stitches. After three bundles, I need tags too.',
     offer: 'The courtyard is hosting a cloth swap. Pick reeds from a mint patch and press a batch of paper. Rahim can cut two sheets into tags for us.',
@@ -17,7 +18,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_tea_under_the_verandah', region: 'Chinatown', name: 'Tea Under the Verandah', giver: 'town_chinatown_jia_min', coins: 90,
+    id: 'town_tea_under_the_verandah', region: 'Chinatown', name: 'Tea Under the Verandah', giver: 'town_chinatown_jia_min', coins: 90, life: 'tea_blending',
     desc: 'Help the Pagoda Street stallholders get their afternoon tea table ready.',
     intro: 'Mind the wire by your feet. I just need to finish this last lantern frame.',
     offer: 'When the shade reaches the five-foot way, we put out a kettle. Uncle Hock has the cups. Could you bring him two pandan leaves from the hawker for his tea?',
@@ -31,7 +32,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_ubin_jetty_hinge', region: 'Pulau Ubin', name: 'A Hinge for the Jetty', giver: 'town_ubin_salleh', coins: 170,
+    id: 'town_ubin_jetty_hinge', region: 'Pulau Ubin', name: 'A Hinge for the Jetty', giver: 'town_ubin_salleh', coins: 170, life: 'smithing',
     desc: 'Help fix the jetty’s shared gear chest with bronze from Ubin’s quarry.',
     intro: 'Listen to that lid scrape. I can hear it from the end of the jetty.',
     offer: 'Mariam keeps her basket tools in the gear chest. Ask her what broke, then we can mend it here by the ferry.',
@@ -46,7 +47,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_marina_set_list', region: 'Marina Bay', name: 'A Set by the Bay', giver: 'town_marina_maya', coins: 70,
+    id: 'town_marina_set_list', region: 'Marina Bay', name: 'A Set by the Bay', giver: 'town_marina_maya', coins: 70, life: 'music',
     desc: 'Coordinate the opening set between the promenade stage and the market.',
     intro: 'The water’s flat tonight. Sound carries right along the promenade when it’s like this.',
     offer: 'Jolene is helping the performers set up. Ask her which side they’d like the audience on so we can leave the walkway clear.',
@@ -59,7 +60,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_punggol_pot', region: 'Punggol Waterway', name: 'A Pot by the Waterway', giver: 'town_punggol_fen', coins: 110,
+    id: 'town_punggol_pot', region: 'Punggol Waterway', name: 'A Pot by the Waterway', giver: 'town_punggol_fen', coins: 110, life: 'cooking',
     desc: 'Help Auntie Fen feed the volunteers who look after Punggol’s boardwalk.',
     intro: 'My pot is on. I’m cooking for the people fixing the boardwalk today.',
     offer: 'Ask Samir if his crew will be here for supper. I’m one good bundle of lemongrass short, so check the hawker while you’re out.',
@@ -73,7 +74,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_kranji_seed_swap', region: 'Kranji Farmlands', name: 'The Kranji Seed Swap', giver: 'town_kranji_muthu', coins: 100,
+    id: 'town_kranji_seed_swap', region: 'Kranji Farmlands', name: 'The Kranji Seed Swap', giver: 'town_kranji_muthu', coins: 100, life: 'farming',
     desc: 'Bring something for the village seed exchange and learn what grows in the wet beds.',
     intro: 'Save the paper envelopes if you have any. I use them for seeds.',
     offer: 'Iman is showing the neighbours what to sow in the wet beds. Bring her two kangkong seeds from our farmer, or a couple of bunches if you grow your own.',
@@ -88,7 +89,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_temasek_field_notes', region: 'Temasek Ruins', name: 'Field Notes from Temasek', giver: 'town_temasek_farah', coins: 85,
+    id: 'town_temasek_field_notes', region: 'Temasek Ruins', name: 'Field Notes from Temasek', giver: 'town_temasek_farah', coins: 85, life: 'archaeology',
     desc: 'Help catalogue a find before the evening damp sets in at the dig camp.',
     intro: 'Sit a moment if you like. I’m trying to match these labels to Prakash’s field notes.',
     offer: 'One tray says “north gate”, the other says “wash table”. Ask Prakash where the stamped pottery came from before I file it under the wrong spot.',
@@ -101,7 +102,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_rift_second_watch', region: 'The Shadow Rift', name: 'Supper for Second Watch', giver: 'town_rift_halimah', coins: 180,
+    id: 'town_rift_second_watch', region: 'The Shadow Rift', name: 'Supper for Second Watch', giver: 'town_rift_halimah', coins: 180, life: 'cooking',
     desc: 'Help the outpost quartermaster feed the evening ward crew.',
     intro: 'When the sky looks the same at noon and midnight, we go by the watch bell.',
     offer: 'Second watch is about to go out. Ask Yusuf who has eaten, then bring enough hot food for the rest from our hawker.',
@@ -115,7 +116,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_transit_new_neighbours', region: 'Transit Road, Nee Soon Camp', name: 'New Neighbours on Transit Road', giver: 'town_transit_suhana', coins: 90,
+    id: 'town_transit_new_neighbours', region: 'Transit Road, Nee Soon Camp', name: 'New Neighbours on Transit Road', giver: 'town_transit_suhana', coins: 90, life: 'hawkering',
     desc: 'Put together a welcome for the newest neighbours in the Transit District.',
     intro: 'Someone new moved in over the weekend. I’m writing a little welcome note for the board.',
     offer: 'Leena has the latest garden hours. Ask her what to put on the note and bring some kaya toast from Uncle Ravi for the welcome table.',
@@ -129,7 +130,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_changi_net_rack', region: 'Changi Coast', name: 'The Changi Net Rack', giver: 'town_changi_dev', coins: 115,
+    id: 'town_changi_net_rack', region: 'Changi Coast', name: 'The Changi Net Rack', giver: 'town_changi_dev', coins: 115, life: 'woodcutting',
     desc: 'Help build a drying rack for the shore crew’s fishing nets.',
     intro: 'If you see a net stretched across the lane, mind your boots. Noreen’s trying to dry them before the next boat goes out.',
     offer: 'We’ve room for a rack near the jetty. See what size Noreen wants, then we can get the wood ready.',
@@ -144,7 +145,7 @@ export const TOWN_ERRANDS = [
   },
 
   {
-    id: 'town_kampong_kitchen_chillies', region: 'Kampong Glam', name: 'A Pot for the Neighbours', giver: 'town_kampong_salma', coins: 90,
+    id: 'town_kampong_kitchen_chillies', region: 'Kampong Glam', name: 'A Pot for the Neighbours', giver: 'town_kampong_salma', coins: 90, life: 'cooking',
     desc: 'Help get the new neighbourhood kitchen ready for lunch.',
     intro: 'If you’re staying for lunch, there’s a seat at the end of the table.',
     offer: 'Ask Faris what we can spare for the pot. He keeps track of what’s growing by the kitchen.',
@@ -158,7 +159,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_chinatown_lantern_windows', region: 'Chinatown', name: 'Windows for the Lanterns', giver: 'town_chinatown_xiu', coins: 110,
+    id: 'town_chinatown_lantern_windows', region: 'Chinatown', name: 'Windows for the Lanterns', giver: 'town_chinatown_xiu', coins: 110, life: 'papermaking',
     desc: 'Press paper for the lanterns in Chinatown’s new court.',
     intro: 'The old lanterns went up without windows. I’d like to see what a little more light does to the lane.',
     offer: 'Pick some reeds from the planters and press the paper here in Lantern Court. Ah Beng needs two sheets to fit the wooden frames.',
@@ -173,7 +174,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_ubin_jetty_bench', region: 'Pulau Ubin', name: 'A Seat for the Next Boat', giver: 'town_ubin_aminah', coins: 140,
+    id: 'town_ubin_jetty_bench', region: 'Pulau Ubin', name: 'A Seat for the Next Boat', giver: 'town_ubin_aminah', coins: 140, life: 'construction',
     desc: 'Saw planks for a new waiting bench in Jetty Court.',
     intro: 'By lunchtime, there’s usually someone sitting on a crate while they wait for the ferry.',
     offer: 'Could you saw two plain planks at the boatbuilders’ yard? Bring them to Auntie Siew by the range and she’ll fit them to the old bench frame.',
@@ -189,7 +190,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_ubin_gear_pots', region: 'Pulau Ubin', name: 'Pots for the Boat Shed', giver: 'town_ubin_hassan', coins: 110,
+    id: 'town_ubin_gear_pots', region: 'Pulau Ubin', name: 'Pots for the Boat Shed', giver: 'town_ubin_hassan', coins: 110, life: 'pottery',
     desc: 'Craft storage pots for the wooden floats at the boatbuilders’ yard.',
     intro: 'We’ve spent the morning looking for the same cork float. It keeps rolling under the table.',
     offer: 'Could you use quarry clay to make two pots at the yard’s crafting table? Lina will sort the small parts into them.',
@@ -204,7 +205,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_marina_open_stage', region: 'Marina Bay', name: 'Room for One More Tune', giver: 'town_marina_imran', coins: 85,
+    id: 'town_marina_open_stage', region: 'Marina Bay', name: 'Room for One More Tune', giver: 'town_marina_imran', coins: 85, life: 'music',
     desc: 'Arrange an open slot for new musicians in the Evening Gardens.',
     intro: 'There’s space for one more tune if I move the interval back a few minutes.',
     offer: 'Ask Celia if she can fit an open slot on the chalkboard. A beginner should be able to sign up just by coming over.',
@@ -217,7 +218,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_changi_spare_float', region: 'Changi Coast', name: 'A Float for the Morning Boat', giver: 'town_changi_adeline', coins: 100,
+    id: 'town_changi_spare_float', region: 'Changi Coast', name: 'A Float for the Morning Boat', giver: 'town_changi_adeline', coins: 100, life: 'fletching',
     desc: 'Shape a batch of wooden shafts for the shore crew’s fishing floats.',
     intro: 'The morning boat brought back its catch, but lost a string of floats in the swell.',
     offer: 'Chop a local tree and use a knife at the fletching bench to shape a batch of shafts. Six will do for the floats. Leave them with Suresh by the grill.',
@@ -232,7 +233,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_punggol_picnic', region: 'Punggol Waterway', name: 'A Place at the Picnic', giver: 'town_punggol_meena', coins: 110,
+    id: 'town_punggol_picnic', region: 'Punggol Waterway', name: 'A Place at the Picnic', giver: 'town_punggol_meena', coins: 110, life: 'hawkering',
     desc: 'Help the gardeners take their first lunch break on the Picnic Green.',
     intro: 'We planted through breakfast. If we don’t stop soon we’ll do the same thing at lunch.',
     offer: 'Could you get two roti prata from the hawker and take them to Han? He knows which bench stays in the shade.',
@@ -246,7 +247,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_kranji_fresh_chilli', region: 'Kranji Farmlands', name: 'From Bed to Bottle', giver: 'town_kranji_nasreen', coins: 90,
+    id: 'town_kranji_fresh_chilli', region: 'Kranji Farmlands', name: 'From Bed to Bottle', giver: 'town_kranji_nasreen', coins: 90, life: 'herblore',
     desc: 'Supply the village apothecary with fresh chillies for his brewing lesson.',
     intro: 'Jit has clean vials on the table. He’s still waiting on something to put in them.',
     offer: 'Take him two chillies. You can grow them in the village fields or get them from the hawker. He’ll show the new growers what to do with them.',
@@ -260,7 +261,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_temasek_copy_of_a_cup', region: 'Temasek Ruins', name: 'A Cup You Can Hold', giver: 'town_temasek_suraya', coins: 90,
+    id: 'town_temasek_copy_of_a_cup', region: 'Temasek Ruins', name: 'A Cup You Can Hold', giver: 'town_temasek_suraya', coins: 90, life: 'pottery',
     desc: 'Help the conservation team prepare a pottery demonstration.',
     intro: 'People keep asking how heavy the old cups were. We can answer that without passing an excavated cup around.',
     offer: 'Ming An has made a copy on the wheel. Ask if it’s ready to put beside the original for the visitors.',
@@ -273,7 +274,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_rift_ward_lamps', region: 'The Shadow Rift', name: 'Lamps Along the Wall', giver: 'town_rift_esme', coins: 95,
+    id: 'town_rift_ward_lamps', region: 'The Shadow Rift', name: 'Lamps Along the Wall', giver: 'town_rift_esme', coins: 95, life: 'tinkering',
     desc: 'Coordinate repairs to the outpost’s lamps before the next patrol.',
     unlock: { type: 'service', text: 'Esme’s rest and resupply service at Rift Outpost' },
     intro: 'The glass is sound. Two of the brackets have rusted through, and I don’t want the wind taking the lamps off the wall again.',
@@ -287,7 +288,7 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
-    id: 'town_transit_garden_break', region: 'Transit Road, Nee Soon Camp', name: 'Tea Between Trains', giver: 'town_transit_mala', coins: 100,
+    id: 'town_transit_garden_break', region: 'Transit Road, Nee Soon Camp', name: 'Tea Between Trains', giver: 'town_transit_mala', coins: 100, life: 'tea_blending',
     desc: 'Bring a tea break to the people working on the flats’ community garden.',
     intro: 'We’ve spent all morning setting the garden beds in. I promised Daniel we’d take a break when he finished the bench.',
     offer: 'Could you pick up two teh tarik from Uncle Ravi and take them to Daniel? He’s at the garden’s crafting table.',

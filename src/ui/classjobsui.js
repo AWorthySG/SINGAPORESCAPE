@@ -6,6 +6,7 @@ import { getNpc } from '../data/npcs.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { itemIconSVG, skillIconSVG } from '../render/icons.js';
 import * as CQ from '../game/classquests.js';
+import { questXpHTML } from './questXp.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mins = (ms) => Math.max(1, Math.ceil(ms / 60000));
@@ -13,16 +14,7 @@ const mins = (ms) => Math.max(1, Math.ceil(ms / 60000));
 /** The jobs the view lists (your class's, in order). */
 export const classJobsList = (game) => CQ.classJobsFor(game);
 
-function rewardsHTML(game, l) {
-  const pay = CQ.classJobPayout(game, l);
-  const reward = (text, icon = '') => `<span class="jp-reward">${icon}${esc(text)}</span>`;
-  return `<div class="jp-rewards"><b>Pays now</b>${[
-    ...Object.entries(pay.xp).map(([skill, n]) => reward(`${n.toLocaleString('en-SG')} ${SKILL_BY_ID[skill]?.name || skill} XP`, skillIconSVG(skill, 24))),
-    reward(`${pay.coins.toLocaleString('en-SG')} coins`, itemIconSVG('coins', 28)),
-  ].join('')}</div>`;
-}
-
-function cardHTML(game, l, open) {
+function cardHTML(game, l, open, autoTarget) {
   const status = CQ.classJobStatus(game, l);
   const guide = game.questGuide(l.id);
   const active = status === 'active';
@@ -48,22 +40,25 @@ function cardHTML(game, l, open) {
   const quit = active
     ? `<button type="button" class="jp-main-quest cj-quit" data-cj-quit="${l.id}" data-journal-focus="quit-${l.id}" aria-label="Give up ${esc(l.name)}">Give up</button>` : '';
   const brief = `<span class="q-desc">${esc(l.desc)} From ${esc(getNpc(l.giver).name)}.${times ? ` Done ${times} time${times === 1 ? '' : 's'}.` : ''}</span>`;
-  const details = `<details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${l.id}">Job details</summary>${brief}${rewardsHTML(game, l)}</details>`;
+  const pay = CQ.classJobPayout(game, l);
+  const coins = `<div class="jp-rewards"><b>Pays now</b><span class="jp-reward">${itemIconSVG('coins', 28)}${pay.coins.toLocaleString('en-SG')} coins</span></div>`;
+  const details = `<details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${l.id}">Job details</summary>${brief}${coins}</details>`;
   return `<article class="quest-row journal-card class-job" data-quest="${l.id}" data-state="${active ? 'active' : 'notStarted'}">
-    <div class="q-top"><span class="jp-icon" aria-hidden="true">${skillIconSVG(l.combat, 34)}</span><b>${esc(l.name)}</b><span class="q-chip ${chip}">${esc(chipText)}</span></div>
+    <div class="q-top"><span class="jp-icon" aria-hidden="true">${skillIconSVG(l.combat, 34)}</span><b>${esc(l.name)}${autoTarget ? ' <span class="jp-auto-flag">Auto</span>' : ''}</b><span class="q-chip ${chip}">${esc(chipText)}</span></div>
     ${label ? `<div class="journal-objective"><span class="q-prog">${esc(label)}</span></div>` : ''}
     ${next}
+    ${questXpHTML(game, pay, l)}
     <div class="jp-quest-footer">${details}${quit}</div>
   </article>`;
 }
 
 /** The view's pieces (questjournal.js joins them and patches only what changed). */
-export function classJobsParts(game, openBriefs) {
+export function classJobsParts(game, openBriefs, targetId) {
   const cls = CLASS_BY_ID[game.jobClass];
   const list = classJobsList(game);
   const intro = `<p class="journal-empty cj-intro">${cls ? `Repeatable jobs for a ${esc(cls.name)}. One at a time; each pays ${esc(SKILL_BY_ID[list[0]?.combat]?.name || 'combat')} and life skill XP for your level, and can be taken again ${mins(CQ.CLASS_JOB_COOLDOWN_MS)} min after you finish it.` : 'Choose a class to get class jobs.'}</p>`;
   if (!list.length) return [intro, `<p class="journal-empty">${cls ? `No jobs for a ${esc(cls.name)} yet. They’re on the way.` : ''}</p>`];
-  return [intro, ...list.map((l) => cardHTML(game, l, openBriefs.has(l.id)))];
+  return [intro, ...list.map((l) => cardHTML(game, l, openBriefs.has(l.id), l.id === targetId))];
 }
 
 /** Wire the view's own buttons ("Go" is wired by the journal). */

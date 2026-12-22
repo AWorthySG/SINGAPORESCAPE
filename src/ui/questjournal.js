@@ -2,7 +2,7 @@ import { QUESTS } from '../data/quests.js';
 import { shortcutLabel } from '../data/keyboard.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { ITEMS } from '../data/items.js';
-import { SKILL_BY_ID } from '../data/skills.js';
+import { questXpHTML } from './questXp.js';
 import { glyphArtHTML, itemIconSVG, lazyIcons, tabIconSVG } from '../render/icons.js';
 import { shortNumber } from '../core/utils.js';
 import { streakMult } from '../game/bounty.js';
@@ -16,7 +16,7 @@ import { districtArtwork } from '../data/districtVisuals.js';
 import { questReturnTask } from './taskreturn.js';
 import { patchParts } from './slotgrid.js';
 import { classJobsList, classJobsParts, wireClassJobs } from './classjobsui.js';
-import { classJobsReady } from '../game/classquests.js';
+import { classJobLine, classJobsReady } from '../game/classquests.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const VIEWS = [
@@ -46,20 +46,19 @@ export function questCount(label) {
 
 /** What a quest pays: its quest points and any reward items, with their icons. */
 function rewardsHTML(d) {
-  const { coins, xp, items = [] } = d.payout || {};
+  const { coins, items = [] } = d.payout || {};
   if (!d.qp && !d.payout && !d.classGear) return '';
   const reward = (text, icon = '') => `<span class="jp-reward">${icon}${esc(text)}</span>`;
   const rows = [
     d.qp ? `<span class="jp-reward jp-qp">&#9733; ${d.qp} quest point${d.qp === 1 ? '' : 's'}</span>` : '',
     coins ? reward(`${coins.toLocaleString('en-SG')} coins`, itemIconSVG('coins', 28)) : '',
     ...items.map(([id, qty]) => reward(`${qty.toLocaleString('en-SG')} × ${ITEMS[id].name}`, itemIconSVG(id, 28))),
-    ...Object.entries(xp || {}).map(([key, amount]) => reward(`${amount.toLocaleString('en-SG')} ${SKILL_BY_ID[key]?.name || 'class'} XP`)),
     d.classGear ? reward(d.classGear) : '',
   ];
   return `<div class="jp-rewards"><b>Rewards</b>${rows.join('')}</div>`;
 }
 
-function questCard(game, d, state, guide, open) {
+function questCard(game, d, state, guide, open, autoTarget) {
   if (!guide) guide = game.questGuide(d.id);
   const canGo = guide.kind !== 'none' && state !== 'done';
   const ready = state === 'active' && canGo && guide.kind === 'npc' && /^(Hand in|Report (back )?to)\b/i.test(guide.text);
@@ -78,7 +77,10 @@ function questCard(game, d, state, guide, open) {
   const stamp = district ? `<span class="journal-art" style="--district-ink:${district.ink};--district-paper:${district.paper}"><img src="${esc(district.src)}" alt="" width="32" height="32" loading="lazy" decoding="async"></span>`
     : `<span class="jp-icon" aria-hidden="true">${glyphArtHTML('ui-quest-unknown', '&#128220;', 30)}</span>`;
   const brief = `<span class="q-desc">${linkHTML(game, d.desc)}</span>`;
-  const details = `<details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${d.id}">Quest details</summary>${brief}${rewardsHTML(d)}</details>`;
+  const xp = d.payout ? questXpHTML(game, d.payout) : '';
+  // Old saves have no history of the bonuses active at hand-in.
+  const reference = state === 'done' && xp ? `<span class="q-desc">XP at your current levels and bonuses</span>${xp}` : '';
+  const details = `<details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${d.id}">Quest details</summary>${brief}${rewardsHTML(d)}${reference}</details>`;
   const main = first && d.id === game.primaryQuestId;
   const action = main ? `Clear ${d.name} as main quest` : `Set ${d.name} as main quest`;
   const footer = first ? `<div class="jp-quest-footer">${details}
@@ -88,13 +90,32 @@ function questCard(game, d, state, guide, open) {
     <div class="q-next"><b>${canGo ? 'Next step' : 'Requirement'}</b><span>${linkHTML(game, guide.text)}</span></div>
     ${canGo ? `<button type="button" class="q-go" data-quest="${d.id}" data-journal-focus="go-${d.id}" aria-label="Go to the next step for ${esc(d.name)}">Go</button>` : ''}</div>` : '';
   return `<article class="quest-row journal-card${ready ? ' ready' : ''}" data-quest="${d.id}" data-state="${state}">
-    <div class="q-top">${stamp}<b>${esc(d.name)}${choiceBadgeHTML(game, d.id)}</b><span class="q-chip ${chip}"${count && !ready ? ` title="Progress ${count}"` : ''}>${status}</span></div>
+    <div class="q-top">${stamp}<b>${esc(d.name)}${autoTarget ? ' <span class="jp-auto-flag">Auto</span>' : ''}${choiceBadgeHTML(game, d.id)}</b><span class="q-chip ${chip}"${count && !ready ? ` title="Progress ${count}"` : ''}>${status}</span></div>
     ${label ? `<div class="journal-objective"><span class="q-prog">${esc(label)}</span>${meter}</div>` : ''}
     ${next}
     ${tp ? `<div class="q-foot"><button type="button" class="q-go q-tp" data-tp="${d.id}" data-journal-focus="tp-${d.id}" aria-label="Teleport to ${esc(d.region || d.name)}">Teleport</button></div>` : ''}
     ${choiceLineHTML(game, d.id)}
+    ${state === 'done' ? '' : xp}
     ${footer}
   </article>`;
+}
+
+// Use the same selection as the next Auto tick, including blocked choices.
+// The active tab, search filter and extra objectives pinned on the HUD
+// control which rows are visible, not which quest Auto should follow.
+function autoQuestHTML(game, id, jobs) {
+  const guide = id && game.questGuide(id);
+  const name = id === 'slayer' ? 'Slayer' : QUESTS.find(q => q.id === id)?.name || classJobLine(id)?.name;
+  const blocked = guide?.kind === 'none';
+  const step = guide?.text
+    ? `<span class="jp-auto-step${blocked ? ' blocked' : ''}">${blocked ? 'Requirement' : guide.wait ? 'Waiting' : 'Next'} · ${esc(guide.text)}</span>` : '';
+  const hint = jobs ? 'Take a job, then press <b>Go</b> to select it for Auto quest.'
+    : 'Choose a quest with <b>Go</b> or pin it with <b>Set main</b>.';
+  return `<button type="button" class="q-auto${game.autoQuest ? ' on' : ''}" aria-pressed="${game.autoQuest}" data-journal-focus="auto">
+    <span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-auto-quest', '&#128220;', 28)}</span><span class="ab-switch" aria-hidden="true"><i></i></span>
+    <span class="ab-text"><b class="ab-label">Auto quest · ${game.autoQuest ? 'On' : 'Off'}</b>
+    <span class="ab-status">${esc(name || 'No available quest')}</span>${step}</span></button>
+    <p class="jp-quest-shortcut">${hint}</p>`;
 }
 
 function activitiesHTML(game) {
@@ -131,15 +152,11 @@ export function renderQuestJournal(ui, panel) {
   const view = VIEWS.find(([id]) => id === ui._journalView) || VIEWS[lists.active.length ? 0 : 1];
   const [id, , heading, empty] = view;
   const done = lists.done.length, aq = game.autoQuestPick();
-  const aqName = aq ? QUESTS.find((d) => d.id === aq)?.name : '';
   const goals = (ui._wnGoals = whatNext(game)).filter((g) => g.kind !== 'quest' || game.quests[g.quest]?.state !== 'active');
   const advice = whatNextHTML(game, goals, {
     disclosure: ui._journalViewport?.matches && !lists.active.length,
     open: panel.querySelector('.journal-recommendations')?.open,
   });
-  const auto = `<button type="button" class="q-auto${game.autoQuest ? ' on' : ''}" aria-pressed="${game.autoQuest}" data-journal-focus="auto">
-    <span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-auto-quest', '&#128220;', 28)}</span><span class="ab-switch" aria-hidden="true"><i></i></span><span class="ab-text"><b class="ab-label">Auto quest</b>
-    <span class="ab-status">${game.autoQuest ? 'On' : 'Off'}${aqName ? ` · ${esc(aqName)}` : ''}</span></span></button>`;
   const jobs = id === 'classJobs';
   const inOrder = jobs ? [] : lists[id].map((d) => ({ d, guide: game.questGuide(d.id) }));
   if (id === 'notStarted') inOrder.sort((a, b) => (a.guide.kind === 'none') - (b.guide.kind === 'none'));
@@ -149,7 +166,8 @@ export function renderQuestJournal(ui, panel) {
     ${key('J')} or ${key('Shift+Q')} · ${main ? `Next step for <b>${esc(main.name)}</b>` : 'Next step for the first available quest. Set a main quest to choose.'}</p>` : '';
   const openBriefs = new Set([...panel.querySelectorAll('.journal-brief[open]')].map((el) => el.closest('[data-quest]').dataset.quest));
   const extrasOpen = panel.querySelector('.journal-extras')?.open;
-  const cards = jobs ? classJobsParts(game, openBriefs) : inOrder.map(({ d, guide }) => questCard(game, d, id, guide, openBriefs.has(d.id)));
+  const cards = jobs ? classJobsParts(game, openBriefs, game.autoQuest && aq) : inOrder.map(({ d, guide }) =>
+    questCard(game, d, id, guide, openBriefs.has(d.id), game.autoQuest && d.id === aq));
   const points = game.questPoints(), awards = game.achievements?.size || 0;
   // The summary banner: quests done (with a meter), quest points and awards.
   const stats = pictures(`<div class="journal-tally"><span class="jt-art" aria-hidden="true">${tabIconSVG('quests', 44)}</span>
@@ -161,9 +179,10 @@ export function renderQuestJournal(ui, panel) {
   // The list in pieces (one per card), so a redraw swaps only the pieces
   // that changed: a step ticking over on one quest used to rebuild every
   // card, picture and button in the journal. Joined, they are the whole list.
-  const parts = [lists.active.length || jobs ? '' : advice, `
-    <h3 class="journal-heading">${heading}</h3>`, shortcut, ...(cards.length ? cards : [`<p class="journal-empty">${empty}</p>`]), `
-    ${auto}`, `
+  const previewHint = lists[id].length && id !== 'done'
+    ? '<p class="jp-quest-shortcut">XP shown includes your current bonuses. Rewards use the bonuses active when you finish.</p>' : '';
+  const parts = [autoQuestHTML(game, aq, jobs), lists.active.length || jobs ? '' : advice, `
+    <h3 class="journal-heading">${heading}</h3>`, previewHint, shortcut, ...(cards.length ? cards : [`<p class="journal-empty">${empty}</p>`]), `
     <details class="journal-extras"${extrasOpen ? ' open' : ''}><summary data-journal-focus="activities"><span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-objective', '&#127919;', 28)}</span><span class="jp-row-label">Other goals and bounties</span>${game.worldEvents?.active ? ' <span class="q-chip active">Event live</span>' : ''}</summary>
     ${lists.active.length ? advice : ''}${pathJournalHTML(ui)}${activitiesHTML(game)}</details>`].map(pictures);
   const html = parts.join('');

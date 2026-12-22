@@ -217,7 +217,10 @@ function stepGuide(game, l, q) {
       if (l.townErrand && (left <= 0 || alternativeReady(game, st.alternative))) return talk(recipient, `Hand in to ${getNpc(recipient).name}`);
       if (left <= 0) return talk(recipient, `${st.text} (${st.qty}/${st.qty})`);
       for (const v of st.via) {
-        if (v.fish && inv(v.fish) < left) return game._fishQuest(v.obj, v.fish, left, st.text);
+        if (v.fish) {
+          const needed = v.fish === st.item ? st.qty : left;
+          if (inv(v.fish) < needed) return { ...game._fishQuest(v.obj, v.fish, needed, st.text), ...from };
+        }
         if (v.need) {
           const needed = v.qty ?? left;
           if (inv(v.need) < needed) return { kind: 'obj', objId: v.obj, ...from,
@@ -418,8 +421,9 @@ export function regionAction(game, action) {
 export function regionDialogue(game, npc, questId = null) {
   const id = npc.npcId, speaker = npc.name;
   const l = LINE_BY_GIVER[id];
-  const requested = Object.hasOwn(LINE_BY_ID, questId) ? LINE_BY_ID[questId] : null;
-  const lines = [...CQ.activeClassJobLines(game), ...(requested ? [requested, ...QUEST_LINES.filter((line) => line !== requested)] : QUEST_LINES)];
+  const requested = questId && lineOf(questId);
+  const all = [...CQ.activeClassJobLines(game), ...QUEST_LINES];
+  const lines = requested ? [requested, ...all.filter(line => line !== requested)] : all;
   const local = getDialogue(l?.localDialogue || npc.def.localDialogue);
   const localOptions = local?.start.options.filter((option) => option.next !== 'end') || [];
   const node = (text, options = [], questConversation = !!l) => ({
@@ -429,6 +433,7 @@ export function regionDialogue(game, npc, questId = null) {
     // Try the selected quest first, if its current step still needs this person.
     for (const l of lines) {
       const q = questOf(game, l);
+      if (l === requested && l.giver === id && q?.state === 'notStarted') break;
       const st = q?.state === 'active' && currentStep(game, l, q);
       if (!st || (st.kind !== 'talk' && st.kind !== 'give') || (st.to || l.giver) !== id) continue;
       if (st.kind === 'talk') {

@@ -4,16 +4,19 @@ import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { Game } from '../src/game/game.js';
+import { Game, SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG } from '../src/game/game.js';
 import { PROFESSION_BY_ID } from '../src/data/professions.js';
 import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
-import { ABILITIES, ABILITY_BY_ID, abilitiesFor, SUNDER_TICKS } from '../src/data/abilities.js';
+import { ABILITIES, ABILITY_BY_ID, abilitiesFor, CLASS_TECHNIQUES, SUNDER_TICKS } from '../src/data/abilities.js';
 import { abilityTiming } from '../src/game/skillTiming.js';
-import { CLASSES } from '../src/data/classes.js';
+import { autoAttackPower } from '../src/game/attackPace.js';
+import { canDualWield } from '../src/game/equipment.js';
+import { CLASSES, starterWeapon } from '../src/data/classes.js';
 import { ELEMENTS, spellsFor } from '../src/data/magic.js';
 import { skillXpForLevel } from '../src/data/xp.js';
-import { activeStrikeDamage, rollGuaranteed, rollHit, scaleSkillRoll, skillDamageBoost } from '../src/game/combat.js';
+import { activeStrikeDamage, expectedCritMultiplier, hitRollMin, OFFHAND_SHARE, rollGuaranteed,
+  rollHit, scaleSkillRoll, skillDamageBoost, ultimateHitScale } from '../src/game/combat.js';
 import { setupClass, dummyDps, pickTargets } from '../tools/balance/classlab.mjs';
 import { fakeStorage } from '../tools/balance/common.mjs';
 import { TICK_MS } from '../src/config.js';
@@ -135,17 +138,67 @@ test('the active hit bonus applies after the damage floor and applies once to a 
   const spec = { signature: true };
   const minimum = Math.ceil(100 / 2) + skillDamageBoost(100, 100, 1, true);
   assert.equal(minimum, 101);
-  assert.equal(activeStrikeDamage(minimum, { ability }), 116);
+  assert.equal(ability.postRollMult, 4.5);
+  assert.equal(activeStrikeDamage(minimum, { ability }), 116 * 4.5);
   assert.equal(activeStrikeDamage(minimum, { spec }), 116);
-  assert.equal(activeStrikeDamage(minimum, { ability, spec }), 116);
+  assert.equal(activeStrikeDamage(minimum, { ability, spec }), 116 * 4.5);
   const first = ABILITY_BY_ID.riposte;
   assert.equal(activeStrikeDamage(minimum, { ability: first, spec }), Math.round(116 * 4 / 1.2));
   assert.equal(activeStrikeDamage(0, { ability: first }), 0);
-  assert.equal(scaleSkillRoll(30, ability), 30, 'other off-hand rolls are unchanged');
+  assert.equal(scaleSkillRoll(30, ability), 135, 'the off hand gets only the skill multiplier');
   assert.equal(activeStrikeDamage(100, {}), 100, 'an ordinary hit stays at base damage');
   assert.equal(activeStrikeDamage(100, { spec: { dmg: 1.5 } }), 100, 'an ordinary weapon special also stays at base damage');
-  assert.equal(activeStrikeDamage(1, { ability }), 2, 'a positive hit gains at least one damage');
+  assert.equal(activeStrikeDamage(1, { ability }), 9, 'the minimum increase precedes the skill multiplier');
   assert.equal(activeStrikeDamage(0, { ability }), 0);
+});
+
+// Compare complete main-target casts at equal stats, empty job meters and
+// full enemy life. Use the midpoint of each roll before expected crits.
+function castDamage({ id, style, weapon }, skill, extra, chance) {
+  const strike = skill.kind === 'attack' ? skill : skill.strike;
+  if (!strike) return 0;
+  assert.ok(strike.postRollMult > 1, skill.id);
+  const magic = style === 'magic', bow = weapon === 'shortbow';
+  const arrows = bow ? SHORTBOW_ARROWS : 1;
+  const blows = magic ? 1 : ((strike.hits || 1) + extra) * arrows;
+  const base = 1000 * (bow ? SHORTBOW_ARROW_DMG : 1);
+  const basic = base * autoAttackPower(1);
+  const off = canDualWield(starterWeapon(id), id) ? basic * OFFHAND_SHARE : 0;
+  const offGap = off ? off - (weapon === 'pistol' ? 1 : hitRollMin(off)) : 0;
+  const max = Math.round(base * strike.dmgMul * ultimateHitScale(strike, extra));
+  const mean = (max + (strike.guaranteed ? Math.ceil(max / 2) : hitRollMin(max))) / 2;
+  const boost = skillDamageBoost(max, basic * arrows + offGap, blows, strike.guaranteed);
+  const hit = activeStrikeDamage(mean + boost, { ability: strike });
+  const crit = expectedCritMultiplier(strike.crit ? Math.max(1, chance) : chance);
+  const second = off ? scaleSkillRoll((off + hitRollMin(off)) / 2, strike) * expectedCritMultiplier(chance) : 0;
+  return hit * crit * (magic ? 1 + extra : blows) + second;
+}
+
+test('every class has its strongest direct burst on B or, for permanent rides, X', () => {
+  for (const cls of CLASSES) {
+    const skills = [...abilitiesFor(cls.style, cls.id), CLASS_TECHNIQUES[cls.id]];
+    const ultimate = skills.find(s => s.key === 'B');
+    if (cls.id === 'ranger') {
+      assert.equal(ultimate.id, 'deadeye');
+      assert.equal(ultimate.buff.crit, 1);
+      for (const skill of skills.filter(s => s !== ultimate && s.buff)) {
+        assert.ok(ultimate.buff.dmg > (skill.buff.dmg || 0), skill.id);
+        assert.ok(ultimate.buff.crit > (skill.buff.crit || 0), skill.id);
+      }
+      continue;
+    }
+    const ride = cls.id === 'bus_captain' || cls.id === 'delivery_rider';
+    assert.equal(ultimate.kind === 'passive', ride, cls.id);
+    const finisher = ride ? skills.find(s => s.key === 'X') : ultimate;
+    for (const extra of [0, 4]) for (const chance of [0, 1.5]) {
+      const burst = castDamage(cls, finisher, extra, chance);
+      for (const other of skills) {
+        if (other === finisher) continue;
+        const damage = castDamage(cls, other, extra, chance);
+        assert.ok(burst > damage, `${cls.id} at +${extra} attacks, ${chance * 100}% crit: ${finisher.id} ${burst} vs ${other.id} ${damage}`);
+      }
+    }
+  }
 });
 
 function mk(cls) {

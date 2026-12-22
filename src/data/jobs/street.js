@@ -164,7 +164,7 @@ export const kits = {
     },
     B: {
       id: 'clear_the_square', name: 'Clear the Square', icon: '⭐', dmgMul: 3.22, guaranteed: true,
-      desc: 'Stun up to 4 other enemies attacking you within 3 tiles of your target for 1.2s. Take 10% less damage per enemy stunned for 3s. Keep your Composure.',
+      desc: 'Land a critical hit if your target is preparing a heavy attack. Stun up to 4 other attackers within 3 tiles for 1.2s. Take 10% less damage per enemy stunned for 3s. Keep your Composure.',
     },
     technique: {
       name: 'Clear the Way', kind: 'attack', dmgMul: 1.25, aoe: 1, professionGain: 1,
@@ -187,7 +187,7 @@ export const kits = {
     },
     B: {
       id: 'section_burst', name: 'Section Burst', icon: '💥', hits: 3, dmgMul: 1.19, guaranteed: true,
-      desc: 'Fire 3 shots and keep your Focus. Steady aim adds 15% damage, slows the target and weakens its attacks for 3.6s. Firing uses up your aim.',
+      desc: 'Fire 3 shots and keep your Focus. Steady aim guarantees critical hits, adds 15% damage, slows the target and weakens its attacks for 3.6s. Firing uses up your aim.',
     },
     technique: {
       name: 'Mark the Target', kind: 'buff', ticks: 5, buff: { pierce: 12 }, strike: { dmgMul: 1.3, professionGain: 1 },

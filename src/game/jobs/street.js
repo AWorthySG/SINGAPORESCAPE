@@ -257,6 +257,7 @@ export const tactics = {
     prepare({ target, key }, ab) {
       if (key === 'Z' && target.stunTicks > 0) return { ...ab, slowTicks: 5 };
       if (key === 'X' && target.windup > 0) return { ...ab, crit: true, interrupted: true };
+      if (key === 'B' && target.windup > 0) return { ...ab, crit: true };
       if (key === T && target.slowTicks > 0) return { ...ab, stun: 1 };
       return ab;
     },
@@ -291,7 +292,7 @@ export const tactics = {
     prepare(ctx, ab) {
       if (!steady(ctx)) return ab;
       if (ctx.key === 'X') return { ...ab, crit: true };
-      if (ctx.key === 'B') return { ...ab, dmgMul: ab.dmgMul * 1.15, slowTicks: 6 };
+      if (ctx.key === 'B') return { ...ab, crit: true, dmgMul: ab.dmgMul * 1.15, slowTicks: 6 };
       return ab;
     },
     land(ctx) {

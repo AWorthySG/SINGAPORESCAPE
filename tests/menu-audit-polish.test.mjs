@@ -2,6 +2,7 @@ import './seed.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Game } from '../src/game/game.js';
+import { classJobsFor, classJobsReady, freshClassJobs } from '../src/game/classquests.js';
 import { PANEL_TABS, UI } from '../src/ui/ui.js';
 import { pathJournalHTML } from '../src/ui/pathui.js';
 import { questObjectiveAmount } from '../src/ui/questjournal.js';
@@ -40,6 +41,42 @@ test('a Journal view only advertises a shortcut if it has one', () => {
   assert.match(row.innerHTML, /data-view="quests" aria-keyshortcuts="4"[^>]*>Quests<kbd[^>]*>4<\/kbd>/);
   assert.match(row.innerHTML, /data-view="regions" id="journal-tab-regions" aria-controls="panel-view-regions">Regions<\/button>/);
   assert.doesNotMatch(row.innerHTML, /undefined/);
+});
+
+test('the Journal shows the actual Auto quest target, a blocked step and Slayer even across filters', async () => {
+  const game = new Game();
+  game.quests.life_skills_adv.state = 'active';
+  game.quests.bone_collector.state = 'active';
+  game.primaryQuestId = 'bone_collector';
+  game.autoQuest = true;
+  let target = 'life_skills_adv';
+  game.autoQuestPick = () => target;
+  const guide = game.questGuide.bind(game);
+  game.questGuide = id => id === 'life_skills_adv'
+    ? { kind: 'none', text: 'Reach Woodcutting 15' } : guide(id);
+  const questPanel = { querySelector: () => null, querySelectorAll: () => [] };
+  const ui = { game, el: { questPanel }, _panelHidden: () => false, _filterPanelList() {} };
+  const render = () => { UI.prototype.renderQuestPanel.call(ui); return questPanel.innerHTML; };
+  const html = render();
+  assert.ok(html.indexOf('class="q-auto on"') < html.indexOf('class="quest-row journal-card'));
+  assert.match(html, /class="ab-status">Master of Trades<\/span><span class="jp-auto-step blocked">Requirement · Reach Woodcutting 15/);
+  assert.match(html, /Master of Trades <span class="jp-auto-flag">Auto/);
+  assert.equal(html.match(/class="jp-auto-flag"/g)?.length, 1);
+  target = 'slayer';
+  ui._journalView = 'done';
+  assert.match(render(), /class="ab-status">Slayer<\/span><span class="jp-auto-step">Next · Get a Slayer task/);
+  await classJobsReady;
+  game.jobClass = 'swordsman';
+  const job = classJobsFor(game)[0];
+  game.classJobs = { ...freshClassJobs(), active: { id: job.id, step: 0, n: 0 } };
+  target = job.id;
+  ui._journalView = 'classJobs';
+  const jobs = render();
+  assert.ok(jobs.includes(`class="ab-status">${job.name}</span>`));
+  assert.equal(jobs.match(/class="jp-auto-flag"/g)?.length, 1);
+  game.autoQuest = false;
+  target = null;
+  assert.match(render(), /No available quest/);
 });
 
 test('active quest cards are rendered once above the optional Journal details', () => {
