@@ -6,6 +6,7 @@ import { stepBlocked } from './quickStep.js';
 import { catchBlow, clearResponses, counterDamage, finishResponseTick } from './battleTiming.js';
 import { advanceAwakening, awakeningCue, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
 import { castMutation, mutatedAbility } from './skillMutations.js';
+import { aimStillValid, aimTile, withinReach, worldAim, worldFoe } from './worldAim.js';
 import { reactToElement, clearElement } from './elementalReactions.js';
 import * as BossParts from './bossParts.js';
 import { noteWeaponKill } from './weaponGrowth.js';
@@ -1675,6 +1676,7 @@ export class Game extends GameFields {
     this.playMs += dt;
     this._tickPotions(dt);
 
+    if (this._lockSearch || driver.action?.combatLock) this._advanceCombatLock();
     this._keepChasing();
     this._advanceAttackCooldown(dt / COMBAT_BEAT_MS);
     this._advanceSkillClocks(dt);
@@ -3066,6 +3068,10 @@ export class Game extends GameFields {
   _tickAttack(a, approach) {
     const p = this.player;
     const npc = a.npc;
+    if (a.combatLock && a.inReach && !this.autoBattle && !this.attackHeld && !withinReach(p, npc, this.attackRange())) {
+      this._loseCombatLock();
+      return;
+    }
     if (!npc || !npc.alive) { p.stop(); p.clearAction(); return; }
     const range = this.attackRange();
     // Steering or dodging: movement is yours; keep shooting whenever in reach.
@@ -3166,8 +3172,10 @@ export class Game extends GameFields {
       this._advanceAttackCooldown(elapsedBeats);
       if (this._elapseAttackMotion(elapsedBeats * COMBAT_BEAT_MS)) this._fireQueuedAbility();
     }
-    // A cast or skill can hold one due basic, never a backlog of hits.
-    if (this.casting || (this._attackMotion && !this._attackMotion.basic)) {
+    if (p.action?.resumeLock) this._resumeCombatLock();
+    // Finish any swing already in flight. Keep one basic due while the
+    // player aims so neither a long hold nor cancellation banks extra hits.
+    if (this.aim?.skill || this.casting || (this._attackMotion && !this._attackMotion.basic)) {
       p.attackCooldown = Math.max(0, p.attackCooldown);
       return;
     }
@@ -3541,7 +3549,7 @@ export class Game extends GameFields {
     if (!p.alive || this.playerStun > 0 || p.action?.type !== 'attack' || p.action.npc !== foe ||
         !foe.alive || foe.hp <= 0 || !foe.attackable || foe.ally || this._driving || p.isMoving ||
         cast.weapon !== this.equipment.get('weapon') || (ab.mode === 'magic' && p.spell !== cast.spell) ||
-        chebyshev(p.x, p.y, foe.x, foe.y) > this.attackRange() || !this._readyOffensiveAbility(ab)) {
+        chebyshev(p.x, p.y, foe.x, foe.y) > this.attackRange() || (cast.aim && !aimStillValid(this, cast.aim)) || !this._readyOffensiveAbility(ab)) {
       this._cancelCast();
       return;
     }
@@ -3659,12 +3667,71 @@ export class Game extends GameFields {
     this.requestAbility(ab);
   }
 
+  meleeArea(type) {
+    if (!CLEAVE_SHARE[type]) return {};
+    return CLEAVE_STYLE[type] === 'pierce' ? { pierce: true } : { cleave: CLEAVE_WIDE[type]?.around || 1 };
+  }
+
+  rifleArea() {
+    return { start: -RIFLE_PIERCE_WIDTH, end: RIFLE_PIERCE_TILES, width: RIFLE_PIERCE_WIDTH + .5 };
+  }
+
+  previewSkill(id, dir = null, fraction = 0, pressedTarget = null) {
+    const ab = ABILITY_BY_ID[id];
+    if (!ab || ab.kind === 'passive' || !this.player.alive) return null;
+    return worldAim(this, ab, dir, fraction, pressedTarget);
+  }
+
+  // Commit the shown target without another nearest-enemy search or
+  // walking the character off in pursuit of a missed drag.
+  releaseSkill(id, aim) {
+    const p = this.player;
+    if (!aim || aim.cancel || aim.id !== id || !p.alive || this.pvpScene || this.ui?.modal || this.backgroundProgress) return;
+    const ab = this.currentAbilities().find(a => a.id === id);
+    if (!ab || !this._canUseClassTechnique(ab, true)) return;
+    if (!aim.manual && (this.queuedAbility?.id === id || this._queuedAbilityArm?.id === id)) {
+      this.cancelQueuedAbility();
+      return;
+    }
+    if (!aim.manual && this.casting?.id === id) { this._cancelCast(); return; }
+    if (!aimStillValid(this, aim)) {
+      this.msg('No target in reach. Move closer or aim at another enemy.', 'system');
+      return;
+    }
+    // Leave a valid lock alone on an unavailable skill. The standard
+    // activation path supplies the level, recovery and cost messages.
+    if (this.playerStun > 0 || !this.abilityUnlocked(ab) || !this.canAffordAbility(ab)
+        || (this.abilityCd[id] || 0) > ABILITY_QUEUE_TICKS) {
+      this.activateAbility(id, true);
+      return;
+    }
+    const { foe, ground, spot } = aim;
+    const previous = p.target;
+    const resume = p.action?.resumeLock || previous;
+    if (foe && foe !== previous && !this.attackNpc(foe, { swingNow: false })) return;
+    if (foe) {
+      this._markCombatLock(foe);
+      if (aim.manual && resume && resume !== foe && p.action?.combatLock) p.action.resumeLock = resume;
+      this._pulseAction({ kind: 'npc', ref: foe });
+    }
+    if (aim.manual && (this.queuedAbility?.id === id || this._queuedAbilityArm?.id === id)) this.cancelQueuedAbility();
+    this._aimSpot = ground ? { id, x: spot.x, y: spot.y, tick: this.tickCount } : null;
+    this.requestAbility(ab);
+    // Keep the released gesture through the swing and cast windows.
+    if (foe) {
+      if (this.queuedAbility?.id === id) this.queuedAbility.aim = aim;
+      if (this.casting?.id === id) this.casting.aim = aim;
+      if (this.armedAbility === id) this._queuedAbilityArm = {
+        id, target: foe, targeted: true, weapon: aim.weapon, jobClass: aim.cls, aim,
+      };
+      if (previous !== foe) this._combatBeat(0);
+    }
+  }
+
   /** Where a skill dragged off its button lands: `frac` of the way (0 to 1) along
    *  `dir` to the edge of your reach, at least a tile out. */
   aimSpot(dir, frac) {
-    const p = this.player, reach = Math.min(10, Math.max(4, this.attackRange()));
-    const dist = Math.max(1, Math.min(1, Math.max(0, frac)) * reach);
-    return { x: Math.round(p.fx + dir.x * dist), y: Math.round(p.fy + dir.y * dist) };
+    return aimTile(this.player, this.attackRange(), dir, frac);
   }
 
   /** The foe nearest a spot, within `radius` tiles of it (chebyshev), or null. */
@@ -3672,7 +3739,7 @@ export class Game extends GameFields {
     const p = this.player;
     let best = null, bd = Infinity;
     for (const n of this.nearbyNpcs()) {
-      if (!n.alive || !n.attackable || n.ally || n.hp <= 0) continue;
+      if (!n.alive || !n.attackable || n.ally || n.temporaryAlly || n.hp <= 0) continue;
       if (n.def.fixed && n.target !== p && p.action?.npc !== n) continue;
       const d = chebyshev(n.x, n.y, spot.x, spot.y);
       if (d <= radius && d < bd) { bd = d; best = n; }
@@ -3692,7 +3759,7 @@ export class Game extends GameFields {
     const cur = a && a.type === 'attack' && a.npc && a.npc.alive ? a.npc : null;
     let switched = false;
     if (foe !== cur) {
-      switched = this.attackNpc(foe, { swingNow: false });
+      switched = this.attackNpc(foe, { swingNow: false, manualLock: true });
       if (!switched) { this._aimSpot = null; return; }
       this.cancelQueuedAbility();
     }
@@ -3742,6 +3809,7 @@ export class Game extends GameFields {
 
   cancelQueuedAbility() {
     if (!this.queuedAbility && !this._queuedAbilityArm) return;
+    if (this.queuedAbility?.aim?.ground || this._queuedAbilityArm?.aim?.ground) this._aimSpot = null;
     if (this._queuedAbilityArm?.id === this.armedAbility) this.armedAbility = this._manualArm = null;
     this.queuedAbility = this._queuedAbilityArm = null;
     this.bus.emit('ability');
@@ -3749,6 +3817,7 @@ export class Game extends GameFields {
 
   _canUseQueuedAbility(queued, armed = false) {
     if (!this.player.alive || this.playerStun > 0 || queued.jobClass !== this.jobClass || queued.weapon !== this.equipment.get('weapon')) return false;
+    if (queued.aim && !aimStillValid(this, queued.aim)) return false;
     const ab = this.currentAbilities().find((choice) => choice.id === queued.id);
     if (!ab || ab.kind === 'passive' || !this.abilityUnlocked(ab) || !this.canAffordAbility(ab)) return false;
     if (!queued.targeted) return true;
@@ -3772,6 +3841,7 @@ export class Game extends GameFields {
     }
     this.queuedAbility = null;
     this.activateAbility(queued.id, queued.manual ?? true);
+    if (queued.aim && this.casting?.id === queued.id) this.casting.aim = queued.aim;
     if (this.armedAbility === queued.id) this._queuedAbilityArm = queued;
     this.bus.emit('ability');
   }
@@ -3804,7 +3874,7 @@ export class Game extends GameFields {
       if (castMs) {
         // Stay armed on the move without withholding ordinary attacks.
         if (this._driving || this._dodging || p.isMoving) return false;
-        this.casting = { id: ab.id, name: ab.name, manual: this._manualArm === ab.id, target: npc, weapon: this.equipment.get('weapon'),
+        this.casting = { id: ab.id, name: ab.name, manual: this._manualArm === ab.id, target: npc, weapon: this.equipment.get('weapon'), aim: queued?.aim,
           spell: p.spell, start: this.playMs, end: this.playMs + castMs, remaining: castMs };
         this.armedAbility = this._manualArm = this._queuedAbilityArm = null;
         this.bus.emit('ability');
@@ -5590,7 +5660,7 @@ export class Game extends GameFields {
    *  (the owner asked for it). Click the monster, or stop, to fight back. */
   _shouldRetaliate() {
     const p = this.player;
-    if (!p.autoRetaliate) return false;
+    if (!p.autoRetaliate || this._lockSearch) return false;
     if (this._fleeing || this._retreatingFromAutoBattle) return false;
     const t = p.action?.type;
     return !t || (t !== 'attack' && !LIFE_SKILL_ACTIONS.has(t));
@@ -6134,7 +6204,10 @@ export class Game extends GameFields {
     this._refundRunes(npc);
     this._recoverArrows(npc);
     npc.die();
-    if (this.player.target === npc) this.player.target = null;
+    if (this.player.target === npc) {
+      if (this.player.action?.combatLock && !this.autoBattle) this._loseCombatLock();
+      this.player.target = null;
+    }
     // Auto battle moves straight on to the next fight (right after this attack
     // resolves) instead of idling until the next world tick.
     if (this.autoBattle) { this._autoLast = null; this._autoRetarget = true; }
@@ -7760,6 +7833,8 @@ export class Game extends GameFields {
   toggleAutoBattle(on = !this.autoBattle) {
     if (on && this.arenaDuel) { this.msg('Auto Battle is off for Arena duels.', 'system'); return; }
     this.autoBattle = !!on;
+    this._lockSearch = null;
+    if (this.player.action?.combatLock) this.player.action.combatLock = false;
     this._autoSkip.clear();
     this._autoPickRetry = null;
     this._autoRoutes = null;
@@ -8547,7 +8622,7 @@ export class Game extends GameFields {
    *  ready and its last buff has run out (buffs all run side by side); attacks
    *  and counters as before, while next-hit effects take turns. */
   _autoSkills(tgt, { reposition = false, reserveBasic = false } = {}) {
-    if (this.casting || this.arenaDuel || manualComboPending(this) || !this.autoCfg.abilities || !tgt?.alive || !this.player.alive || this.playerStun > 0
+    if (this.aim?.skill || this.casting || this.arenaDuel || manualComboPending(this) || !this.autoCfg.abilities || !tgt?.alive || !this.player.alive || this.playerStun > 0
       || this.queuedAbility || this._queuedAbilityArm) return;
     const p = this.player;
     const abilities = this.currentAbilities();
@@ -9088,7 +9163,7 @@ export class Game extends GameFields {
     return !!ok;
   }
 
-  attackNpc(npc, { swingNow = true, approach } = {}) {
+  attackNpc(npc, { swingNow = true, approach, manualLock = false } = {}) {
     if (!this.player.alive || !npc?.alive || !npc.attackable) { this.msg("You can't attack that."); return false; }
     if (this._followingBossTrip()) {
       // A one-hit encounter can finish before the tracker sees an attack target.
@@ -9098,6 +9173,8 @@ export class Game extends GameFields {
     const p = this.player;
     p.attackCooldown = Math.max(0, p.attackCooldown);
     p.setAction({ type: 'attack', npc });
+    this._lockSearch = null;
+    if (manualLock) this._markCombatLock(npc);
     this._tickAttack(p.action, approach);   // walk only as far as weapon reach
     if (p.action?.npc !== npc) return false;
     this._retreatingFromAutoBattle = false;
@@ -9109,7 +9186,7 @@ export class Game extends GameFields {
   }
 
   defaultNpcAction(npc, questId = null) {
-    if (npc.attackable) return this.attackNpc(npc);
+    if (npc.attackable) return this.attackNpc(npc, { manualLock: true });
     if (npc.def.role === 'mark') return this.startPickpocket(npc);   // a Thieving mark has nothing to say
     const at = Life.holdNpc(this, npc);   // they stop and turn to you (npclife.js)
     if (npc.def.role === 'shop') return this.beginAction({ type: 'openshop', shop: npc.def.shop, target: at }, at, true);
@@ -11122,7 +11199,7 @@ export class Game extends GameFields {
     const p = this.player;
     let best = null, bestScore = Infinity;
     for (const n of this._actionNpcs(p.fx, p.fy, reach)) {
-      if (!n.alive || !n.attackable) continue;
+      if (!n.alive || !n.attackable || n.ally || n.temporaryAlly || n.hp <= 0) continue;
       if (n.def.fixed && n.target !== p && p.action?.npc !== n) continue;
       const dx = n.x - p.fx, dy = n.y - p.fy;
       if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue;
@@ -11156,6 +11233,71 @@ export class Game extends GameFields {
     return npc;
   }
 
+  // A fight starts deliberately. Keep the lock in weapon range without
+  // issuing a walk, spending skills, or starting the Auto Battle routine.
+  _markCombatLock(npc) {
+    const p = this.player, a = p.action;
+    if (!p.combatLock || this.autoBattle || this.arenaDuel || this.autoQuest || a?.type !== 'attack' || a.npc !== npc) return;
+    a.combatLock = true;
+    if (withinReach(p, npc, this.attackRange())) a.inReach = true;
+    this._lockSearch = null;
+  }
+
+  _loseCombatLock() {
+    const p = this.player;
+    const resume = p.action?.resumeLock;
+    p.clearAction();
+    if (this.queuedAbility?.targeted || this._queuedAbilityArm?.targeted) this.cancelQueuedAbility();
+    if (this.casting) this._cancelCast();
+    this._lockSearch = { until: this.playMs + 3000, next: this.playMs, resume };
+  }
+
+  // A manual shot can go elsewhere without moving the basic attack lock.
+  // Keep the strike's own target until its cast actually resolves.
+  _resumeCombatLock() {
+    const p = this.player, a = p.action;
+    if (this.casting || this.queuedAbility?.aim || this._queuedAbilityArm?.aim) return;
+    const original = a.resumeLock;
+    a.resumeLock = null;
+    if (a.combatLock && !this.autoBattle && withinReach(p, original, this.attackRange()) && this.hasNpc(original)) {
+      this.attackNpc(original, { swingNow: false, manualLock: true });
+    }
+  }
+
+  _advanceCombatLock() {
+    const p = this.player, a = p.action;
+    if (!p.alive || !p.combatLock || this.autoBattle || this.autoQuest || this.arenaDuel ||
+        this._fleeing || this._retreatingFromAutoBattle || this._autoLife || this.backgroundProgress ||
+        this.story?.scene || this.photoMode || (a && !a.combatLock) || (!a && p.path.length)) {
+      this._lockSearch = null;
+      if (a?.combatLock) a.combatLock = false;
+      return;
+    }
+    const reach = this.attackRange();
+    if (a?.combatLock) {
+      // A deliberate Attack on a distant foe may still approach it once.
+      const present = a.npc?.alive && this.hasNpc(a.npc);
+      if (present && withinReach(p, a.npc, reach)) a.inReach = true;
+      else if (!present || (a.inReach && !this.attackHeld)) this._loseCombatLock();
+      else return;
+    }
+    const search = this._lockSearch;
+    if (search && this.playMs >= search.until) { this._lockSearch = null; return; }
+    if (this.ui?.modal || this.aim?.skill || this.playerStun > 0 || this.casting || p.quickStep) return;
+    if (this.worldSelection) {
+      const pick = this.selectedWorldTarget();
+      if (!pick || pick.kind !== 'npc' || !withinReach(p, pick.ref, reach) || !this.hasNpc(pick.ref)) return;
+      if (pick.ref !== p.target) this.attackNpc(pick.ref, { swingNow: false, manualLock: true });
+      return;
+    }
+    if (!search || p.action) return;
+    if (this.playMs < search.next) return;
+    search.next = this.playMs + 90;
+    const foe = withinReach(p, search.resume, reach) && this.hasNpc(search.resume)
+      ? search.resume : worldFoe(this, reach, null, null, 0, true);
+    if (foe) this.attackNpc(foe, { swingNow: false, manualLock: true });
+  }
+
   /** Attack button: lock onto the best foe (keeping the current one if it's
    *  still alive, unless a direction was given) and fight it. */
   attackNearest(dir = null) {
@@ -11163,15 +11305,20 @@ export class Game extends GameFields {
     const cur = a && a.type === 'attack' && a.npc && a.npc.alive ? a.npc : null;
     const picked = dir ? null : this._pickedFoe();
     if (picked === false) { this.attackHeld = false; return false; }
-    const foe = picked || (!dir && cur) || this.nearestFoe(dir);
+    const lock = this.player.combatLock && !this.autoBattle && !this.arenaDuel;
+    const foe = picked || (!dir && cur) || (lock && worldFoe(this, this.attackRange(), dir)) || this.nearestFoe(dir);
     if (!foe) {
-      if (!this._noFoeSaid) this.msg('No enemies nearby.', 'system');
+      if (lock && !a && !this._autoLife && !this.autoQuest && !this._lockSearch) {
+        this._lockSearch = { until: this.playMs + 5000, next: this.playMs };
+      }
+      if (!this._noFoeSaid) this.msg(this._lockSearch ? 'Looking for an enemy in range for 5 seconds.' : 'No enemies nearby.', 'system');
       this._noFoeSaid = true;
       return false;
     }
     this._noFoeSaid = false;
     if (picked || foe !== cur || !this.worldSelection) this._pulseAction({ kind: 'npc', ref: foe });
-    return foe === cur || this.attackNpc(foe);
+    if (foe === cur) { this._markCombatLock(foe); return true; }
+    return this.attackNpc(foe, { manualLock: true });
   }
 
   /** Next target (the round button by Attack, or Tab): switch to the next
@@ -11197,7 +11344,7 @@ export class Game extends GameFields {
     }
     this._cycle.seen.add(next);
     this._pulseAction({ kind: 'npc', ref: next });
-    if (next !== cur) this.attackNpc(next);
+    if (next !== cur) this.attackNpc(next, { manualLock: true });
     if (this.autoBattle) { this._autoLast = next; this._autoFight = null; }   // auto battle keeps fighting the one you picked
     return next;
   }
@@ -11222,7 +11369,7 @@ export class Game extends GameFields {
       if (picked === false) return;
       const foe = dir ? this.nearestFoe(dir) : (picked || cur || this.nearestFoe());
       if (foe && foe !== cur) {
-        switched = this.attackNpc(foe, { swingNow: false });
+        switched = this.attackNpc(foe, { swingNow: false, manualLock: true });
         if (!switched) return;
         this.cancelQueuedAbility();
       }

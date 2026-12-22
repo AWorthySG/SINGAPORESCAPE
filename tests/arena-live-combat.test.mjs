@@ -243,7 +243,7 @@ test('all 56 classes use the advertised SP and cooldowns for their playable butt
       assert.equal(me.haste, liveStats(id).haste, id);
       assert.equal(me.aspd, liveStats(id).aspd, id);
       if (key !== 'G') {
-        for (const field of ['projectile', 'reach', 'arc', 'radius']) {
+        for (const field of ['attack', 'projectile', 'reach', 'arc', 'radius', 'travel']) {
           assert.equal(me.cast[field], preview[field], id + '/' + key + ' ' + field);
         }
         assert.equal(me.cast.hit - s.now, timing.windup, id + '/' + key);

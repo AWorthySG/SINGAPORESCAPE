@@ -101,7 +101,7 @@ import { installPhoneVitals } from './phoneVitals.js';
 import { installActiveBuffHud } from './activeBuffHud.js';
 import { enrichBuffs } from './activeBuffEffects.js';
 import { bindQuickStep } from './quickStep.js';
-import { thumbDirection } from './thumbPad.js';
+import { bindSkillAim } from './skillAim.js';
 import { installMobilePlay } from './mobileplay.js';
 import { installPhoneDock } from './phoneDock.js';
 import { EQUIP_SLOTS, canDualPair, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, takesTackleBox, corsairParang, CORSAIR_PARANG_OFFHAND } from '../game/equipment.js';
@@ -840,6 +840,7 @@ export class UI {
 
   // ---------------- Active-combat ability bar ----------------
   _buildAbilityBar() {
+    this._cancelSkillAim?.(); // The old weapon's skill must not survive the swap.
     this._manualCombo = document.getElementById('manual-combo');
     this._portraitCombo ??= typeof matchMedia === 'function' && matchMedia('(pointer: coarse) and (orientation: portrait)');
     this._casts = document.getElementById('combat-casts');
@@ -874,8 +875,8 @@ export class UI {
       // every tick as its cooldown counts down). Mouse only: a touch uses the skill.
       btn.dataset.tipHost = '';
       btn._tipGet = () => this._skillTipHTML(ab);
-      btn.addEventListener('mouseenter', (e) => { if (!this._touchUsed) this.showTooltip(e, this._skillTipHTML(ab), btn); });
-      btn.addEventListener('mousemove', (e) => { if (!this._touchUsed) { clearGameTimer(this._tipLinger); this._tipLingerArmed = false; this.moveTooltip(e); } });
+      btn.addEventListener('mouseenter', (e) => { if (!this._touchUsed && !this._cancelSkillAim) this.showTooltip(e, this._skillTipHTML(ab), btn); });
+      btn.addEventListener('mousemove', (e) => { if (!this._touchUsed && !this._cancelSkillAim) { clearGameTimer(this._tipLinger); this._tipLingerArmed = false; this.moveTooltip(e); } });
       btn.addEventListener('mouseleave', () => this._lingerHide());
       if (ab.kind === 'passive') {
         // Keep the slot in place on touch layouts. It opens the ride guide
@@ -899,7 +900,7 @@ export class UI {
         `<span class="ab-queue-progress" aria-hidden="true" hidden></span>` +
         (ab.setSkill ? '' : '<span class="ab-auto" aria-hidden="true">A</span>');
       showShortcutHint(btn, this.game, ab.key);
-      this._bindSkillAim(btn, ab);
+      bindSkillAim(this, btn, ab);
       bindAutoSkillToggle(this, btn, ab);
       wrap.appendChild(btn);
       this._abilityBtns[ab.id] = btn;
@@ -909,67 +910,6 @@ export class UI {
     wrap.classList.toggle('has-technique', set.some((ab) => ab.alternate));
     this.positionTouchPad?.();
     paintAutoSkillBadges(this);
-  }
-
-  /** A tap uses the skill on your selected, current or nearest foe.
-   *  Dragging away from the button aims it, showing the aim on
-   *  the ground, and letting go fires it at the foe in that direction. Letting
-   *  go on the cancel button (or back on the skill) cancels. Guard and heal
-   *  skills don't aim. */
-  _bindSkillAim(btn, ab) {
-    const g = this.game;
-    const AIM_PX = 16;
-    const direction = (dx, dy, d) => this._touchLayout?.matches
-      ? thumbDirection(g, dx, dy) : { x: dx / d, y: dy / d };
-    const AIM_FAR_PX = 110;   // an aimed area skill: drag this much past AIM_PX to reach as far as you can
-    let start = null;
-    const cancelEl = document.getElementById('aim-cancel');
-    const overCancel = (e) => {
-      if (!cancelEl || cancelEl.classList.contains('hidden')) return false;
-      const r = cancelEl.getBoundingClientRect();
-      return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    };
-    const end = () => { start = null; g.aim = null; btn.classList.remove('aiming'); cancelEl?.classList.add('hidden'); cancelEl?.classList.remove('hot'); hudFlag('aim-on', false); };
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      if (e.button > 0 || start) return;   // a right-click is the Auto switch (autoSkillsui.js)
-      const picked = ab.kind === 'attack' && g.worldSelection?.kind === 'npc' ? g.worldSelection.ref : null;
-      start = { id: e.pointerId, x: e.clientX, y: e.clientY, aiming: false, picked };
-      try { btn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-    });
-    btn.addEventListener('pointermove', (e) => {
-      if (!start || start.id !== e.pointerId || btn._autoHeld || ab.kind !== 'attack') return;
-      const dx = e.clientX - start.x, dy = e.clientY - start.y, d = Math.hypot(dx, dy);
-      if (d < AIM_PX) { if (start.aiming) g.aim = { dir: null, cancel: true }; return; }
-      start.aiming = true;
-      btn.classList.add('aiming');
-      cancelEl?.classList.remove('hidden');
-      hudFlag('aim-on', !!cancelEl);
-      const hot = overCancel(e);
-      cancelEl?.classList.toggle('hot', hot);
-      if (hot) { g.aim = { dir: null, cancel: true }; return; }
-      const dir = direction(dx, dy, d);
-      // An aimed area skill: how far you drag is how far out it lands.
-      if (ab.groundAim) {
-        const spot = g.aimSpot(dir, (d - AIM_PX) / AIM_FAR_PX);
-        g.aim = { dir, spot, radius: ab.aoe || 3, foe: g.foeNearSpot(spot, ab.aoe || 3) };
-        return;
-      }
-      g.aim = { dir, foe: g.nearestFoe(dir) };
-    });
-    btn.addEventListener('pointerup', (e) => {
-      if (!start || start.id !== e.pointerId) return;
-      if (btn._autoHeld) { end(); return; }   // a long-press flipped its Auto switch
-      const dx = e.clientX - start.x, dy = e.clientY - start.y, d = Math.hypot(dx, dy);
-      if (!start.aiming) g.useSkillAt(ab.id, null, start.picked);
-      else if (d >= AIM_PX && !overCancel(e) && ab.groundAim) g.aimSkillAt(ab.id, g.aimSpot(direction(dx, dy, d), (d - AIM_PX) / AIM_FAR_PX));
-      else if (d >= AIM_PX && !overCancel(e)) g.useSkillAt(ab.id, direction(dx, dy, d));
-      end();                                                             // dragged back: cancelled
-    });
-    const cancel = e => { if (start && start.id === e.pointerId) end(); };
-    btn.addEventListener('pointercancel', cancel);
-    btn.addEventListener('lostpointercapture', cancel);
-    btn.addEventListener('click', (e) => { if (e.detail === 0) g.useSkillAt(ab.id); });
   }
 
   /** Spells use the element's race matchups in place of the weapon's. */
@@ -996,6 +936,13 @@ export class UI {
 
   /** Label the Interact button with what it will do right now. */
   setInteractLabel(label) {
+    const combatAction = this.game?.player?.action;
+    const lock = combatAction?.combatLock && combatAction.inReach ? 'Locked' : this.game?._lockSearch ? 'Seeking' : 'Attack';
+    if (lock !== this._attackLabel) {
+      const attack = globalThis.document?.querySelector?.('#attack-btn .atk-label');
+      if (attack) attack.textContent = lock;
+      this._attackLabel = lock;
+    }
     const btn = this.el.interact || (this.el.interact = document.getElementById('interact-btn'));
     if (!btn) return;
     const keep = !!(label && label[0] === 'Attack' && label[4]);   // the Attack button would go for another foe (game._interactLabel)
@@ -1106,7 +1053,7 @@ export class UI {
         body.querySelector('[data-untick]')?.addEventListener('click', () => { g.clearGatherPicks(); render(body); });
       }
       const hint = document.createElement('div'); hint.className = 'modal-hint';
-      hint.textContent = 'Auto Battle braces against heavy blows, picks your strongest spell, puts your specialisation combo and its amplification first, and can dodge boss attack markers. Hold or right-click a skill button to switch Auto use for it. Each dodge trains Agility. Moving manually turns Auto Battle off. Press T to start it again.';
+      hint.textContent = 'Auto Battle braces against heavy blows, picks your strongest spell, puts your specialisation combo and its amplification first, and can dodge boss attack markers. Change Auto use above or right-click a skill. Hold a skill to preview it, drag to aim, then release to cast. Drag back to cancel. Each dodge trains Agility. Moving manually turns Auto Battle off. Press T to start it again.';
       body.appendChild(hint);
     };
     this.openModal('Auto Battle', render);
@@ -4993,6 +4940,8 @@ export class UI {
     <details class="cb-setup">
       <summary>Combat settings</summary>
       <section class="cb-utility" aria-label="Combat controls">
+        <label class="auto-retal combat-card"><span class="cb-retal-text">PvE lock-on</span><input type="checkbox" id="combat-lock-cb" role="switch" aria-describedby="combat-lock-help"><span class="cb-switch" aria-hidden="true"></span></label>
+        <p id="combat-lock-help">Start a fight to lock basic attacks onto one enemy. If it falls or leaves range, you’ll look for another nearby for 3 seconds. Tap a skill to target the lock. Hold to preview, drag to aim and release to cast. Slide back to cancel.</p>
         <label class="auto-retal combat-card"><span class="cb-retal-text">Auto retaliate</span><input type="checkbox" id="auto-retal-cb" role="switch"><span class="cb-switch" aria-hidden="true"></span></label>
         <button type="button" class="cb-nav cb-auto-options">Auto Battle settings</button>
       </section>
@@ -5042,6 +4991,15 @@ export class UI {
       if (option && option.getAttribute('aria-disabled') !== 'true') this.game.toggleSpec(option.dataset.weaponSpecial);
     });
     const cb = panel.querySelector('#auto-retal-cb');
+    const lock = panel.querySelector('#combat-lock-cb');
+    lock.addEventListener('change', () => {
+      const g = this.game, p = g.player;
+      p.combatLock = lock.checked;
+      g._lockSearch = null;
+      if (!p.combatLock && p.action?.combatLock) p.action.combatLock = false;
+      if (p.combatLock && p.target) g._markCombatLock(p.target);
+      g.saveSoon = true;
+    });
     panel.querySelector('.cb-auto-options').addEventListener('click', () => this.openAutoSettings());
     bindSkillPreviews(panel.querySelector('.cb-active-skills'), this.game);
     panel.querySelector('.cb-arena').addEventListener('click', () => this.openArena());
@@ -5291,6 +5249,7 @@ export class UI {
     panel.querySelector('.cb-reach dd').textContent = `${reach} tile${reach === 1 ? '' : 's'}`;
     this._renderActiveSkills(cls, weapon, mode);
     panel.querySelector('#auto-retal-cb').checked = p.autoRetaliate;
+    panel.querySelector('#combat-lock-cb').checked = p.combatLock !== false;
     const spellbook = panel.querySelector('.cb-spellbook');
     spellbook.hidden = mode !== 'magic';
     if (mode === 'magic') this._renderCombatSpells();
@@ -5623,7 +5582,8 @@ export class UI {
       : g.abilityQueueCandidate?.(ab) ? 'Press to queue after your basic attack' : 'Ready';
     return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br><b>${escapeHtml(g.abilityCostText(ab))} · ${timingSummary(timing)}</b>`
       + `<br>SP ${skillPointLabel(g)} · Skill Haste ${hasteLabel(g)}${details}${timing.castMs ? '<br>Stand still to cast. Spend SP on release.' : ''}<br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}`
-      + `<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${mutationTip(g, ab)}${manualComboTip(g, ab, manualComboCue(g))}${awakeningTip(g, ab)}${autoSkillTip(g, ab)}`;
+      + `<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${mutationTip(g, ab)}${manualComboTip(g, ab, manualComboCue(g))}${awakeningTip(g, ab)}`
+      + `<br><i>Hold to preview${ab.kind === 'attack' || ab.strike ? ' · Drag to aim' : ''} · Slide back or Esc to cancel</i>${autoSkillTip(g, ab)}`;
   }
 
   // ---------------- First-time tips ----------------

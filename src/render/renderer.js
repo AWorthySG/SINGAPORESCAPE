@@ -16,6 +16,7 @@ import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 540
 import { MONUMENT_ART_BOX, TILE, TICK_MS } from '../config.js';
 import { drawBossGlow } from './hazardart.js';
 import { drawAimArrow, drawMarker } from './markerart.js';
+import { drawSkillPreview, drawSkillReticle, includeSkillPreview, skillPreviewLabel } from './skillPreview.js';
 import { BOSS_CAST_EXTENT, bossCastHalfWidth, drawBossBlastSparks, drawBossCast, drawBossHazards, drawBossShockwave, drawDangerMark, drawHealerMark, drawHealingBeam } from './bossmechfx.js';
 import { drawGateShrine, drawGateShrineHit, gateShrineAlpha, gateShrineObject, gateShrineRow } from './gateshrine.js';
 import { TURN_MS } from '../game/character.js';
@@ -3146,7 +3147,9 @@ export class Renderer {
       }
     }
     const aim = game.aim;
-    if (aim && game.player.alive && (aim.spot || aim.dir)) {
+    if (aim?.skill && game.player.alive) {
+      includeSkillPreview(game, include, lift);
+    } else if (aim && game.player.alive && (aim.spot || aim.dir)) {
       const c = game.player.renderCenter();
       include(c.x, c.y + 8, 16);
       if (aim.spot) {
@@ -3200,6 +3203,7 @@ export class Renderer {
 
   _drawAim(ctx, ox, oy) {
     const { game } = this;
+    if (game.aim?.skill && game.player.alive) return drawSkillPreview(ctx, game, ox, oy);
     // Aiming a skill (dragging off its button): an arrow on the ground the way
     // it's pointed, and a ring on the foe it will go for.
     const aim = game.aim;
@@ -3716,6 +3720,7 @@ export class Renderer {
       if (game.player.action?.type === 'dive') drawBreathBar(ctx, game, px + 4, py - breathY, this._now || 0);
       if (status) drawStamp(ctx, this._statusStamp(status), px, py - 71);
       if (ownName) this._drawOwnName(px, py, status);
+      if (game.aim?.skill && !game.photoMode) this._drawAimLabel(game.aim, px, py);
     }
     this._drawGatherRing(ox, oy);
     if (pc && this._gatherRows?.length && !game.photoMode) {
@@ -3727,21 +3732,41 @@ export class Renderer {
     drawIslandLabels(this, this._islandPlayers?.rows, mode, pc, ox, oy, calm);
   }
 
+  _drawAimLabel(aim, x, y) {
+    const { ctx, game } = this;
+    const style = aim.cancel || aim.invalid ? 'warningSign' : 'mrt';
+    const pill = namePill(ctx, skillPreviewLabel(aim), style, this._pillRes);
+    const scale = Math.min(2.2, Math.max(1, 1.24 / (game.camera.zoom || 1)));
+    const hw = pill.w * scale / 2 + 2, hh = pill.h * scale / 2 + 2;
+    const below = y + (game.player.vehicleRide ? 30 : 21) + hh;
+    const above = y - (game.player.vehicleRide ? 69 : 56) - hh;
+    const clear = (up) => this._openLabelY(x, up ? above : below, hw, hh, up ? -1 : 1, 2);
+    const up = aim.dir?.y > .25;
+    const cy = clear(up) ?? clear(!up) ?? below;
+    this._place(x, cy, hw, hh);
+    ctx.save();
+    ctx.translate(x, cy); ctx.scale(scale, scale);
+    drawPill(ctx, pill, 0, 0);
+    ctx.restore();
+  }
+
   /** Lock-on and mechanic cues sit above the particles, with room reserved for the names. */
   _drawCombatCues(npcs, target, ox, oy, vw, vh, calm) {
     const { ctx, game } = this;
     const time = this._now || 0;
+    const preview = game.aim?.skill && game.player.alive && !game.aim.cancel ? game.aim : null;
     const next = game.autoBattle && game.autoNextFoe !== target ? game.autoNextFoe : null;   // auto battle's next foe (autoflow.js)
     for (const n of npcs) {
       if (!n.alive) continue;
       const selected = n === target, healer = n.mechHealer?.alive;
-      if (!selected && !healer && n !== next) continue;
+      if (!selected && !healer && n !== next && n !== preview?.foe) continue;
       const c = n.renderCenter(this._actorCenter ||= {}), x = c.x - ox, y = c.y - oy;
       if (x < -60 || x > vw + 60 || y < -40 || y > vh + 75) continue;
       const sc = worldCreatureScale(n.def), fy = y + creatureFoot(n.def, sc);
       this._overheadRow(y + 12);
-      if (selected) this._lockOn(x, fy, sc, time, calm);
-      else if (n === next) this._nextMark(x, fy, sc);
+      if (n === preview?.foe) drawSkillReticle(ctx, x, fy, sc, preview.invalid ? '#ff786f' : undefined);
+      else if (selected && !preview?.foe) this._lockOn(x, fy, sc, time, calm);
+      else if (n === next && !preview) this._nextMark(x, fy, sc);
       if (healer) {
         let hy = y + targetTagY(sc, creatureBarY(n.def, sc), n.def.sprite);
         for (let k = 0; k < 3 && this._placeHits(x, hy, 8); k++) hy -= PILL_ROW;

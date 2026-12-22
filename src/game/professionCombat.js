@@ -80,6 +80,14 @@ export function grantProfessionPoints(game, target, n) {
   add(game, s, n);
 }
 
+// Shared by the live strike and the read-only skill preview.
+export function professionArea(ability, spent) {
+  const radius = Math.max(ability.aoe || 0,
+    spent >= 3 ? ability.professionRadius || 0 : 0,
+    spent >= PROFESSION_MAX ? ability.professionFull || 0 : 0);
+  return radius > (ability.aoe || 0) ? { ...ability, aoe: radius } : ability;
+}
+
 export function beginProfessionStrike(game, target, ability) {
   const id = game.jobClass;
   if (!PROFESSION_RESOURCE[id]) return ability;
@@ -114,11 +122,9 @@ export function beginProfessionStrike(game, target, ability) {
   if (!spent) return { ...ability, dmgMul: (ability.dmgMul || 1) * (1 + compound) };
   // Hockey-Stick Growth: the bonus grows with the square of the Runway spent.
   const growth = ability.hockey ? spent * spent * ability.professionSpend : spent * ability.professionSpend;
-  return { ...ability, professionSpent: spent,
+  return { ...professionArea(ability, spent), professionSpent: spent,
     dmgMul: (ability.dmgMul || 1) * (1 + growth) * (1 + compound),
     ...(ability.professionSunder && { sunder: (ability.sunder || 0) + spent * ability.professionSunder }),
-    ...(ability.professionRadius && spent >= 3 && { aoe: Math.max(ability.aoe || 0, ability.professionRadius) }),
-    ...(full && { aoe: Math.max(ability.aoe || 0, ability.professionFull) }),
   };
 }
 

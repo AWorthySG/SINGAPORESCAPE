@@ -32,6 +32,7 @@ export class GameFields {
     this._abAoe = undefined; this._abAoeAt = undefined; this._abCleave = undefined; this._abHit = undefined;
     this._abRider = undefined; this._abStun = undefined; this.activeRoute = undefined;
     this._aggroAttackers = undefined; this._aimSpot = undefined; this._allyFoes = undefined;
+    this._lockSearch = undefined;
     this._allyFoesTick = undefined; this._allyNews = undefined; this._alStyle = undefined;
     this._ammoSaidAt = undefined; this._aoeCritCh = undefined; this.appearance = undefined;
     this.arenaDuel = undefined; this._arenaWatching = undefined; this._around = undefined;

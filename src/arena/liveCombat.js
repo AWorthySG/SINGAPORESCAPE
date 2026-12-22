@@ -10,6 +10,7 @@ export const LIVE_CD = { Z: 1400, X: 4200, C: 5400, T: 6500, B: 12000, G: 3200 }
 export const LIVE_SP = { Z: 0, X: 24, C: 18, T: 30, B: 45, G: 0 };
 export const MAX_SP = 100, SP_REGEN = 6;
 const STEP = 50, SECOND = 1000, DURATION = 90000;
+const SKILL_DASH_SPEED = 550, SKILL_DASH_MS = 250;
 
 // Match formats. Seats alternate teams in 2v2 so both sides spawn apart.
 export const LIVE_MODES = {
@@ -328,23 +329,44 @@ function moveEffect(s, me, rival, key, step, theirStep, reply) {
   return kit.B.passive ? kit.B.passive(context, base) : base;
 }
 
-function geometry(cls, key, attack) {
+function geometry(cls, key, effect) {
+  const attack = !!effect?.hit;
   const projectile = attack && !!PROJECTILE_REACH[cls];
+  // Retreats and gap closers travel along the user's aim. Hooks and
+  // knockbacks need a hit and move the opponent, never the caster.
+  const moveSelf = !attack || (cls === 'rogue' && key === 'X')
+    || (['archer', 'ranger'].includes(cls) && key === 'C') || (cls === 'fisher' && key === 'T');
   return {
     attack, projectile, reach: attack ? reachFor(cls, key) : 0,
+    travel: moveSelf && effect?.shift ? -effect.shift : 0,
     speed: projectile ? SHOT_SPEED[cls] || 980 : 0,
     radius: projectile ? (key === 'B' ? 65 : 42) : 0,
     arc: projectile || !attack ? 0 : key === 'B' ? Math.PI : Math.PI * 0.8,
   };
 }
 
-export function liveAim(s, seat, key = 'Z') {
+export function liveAim(s, seat, key = 'Z', aim) {
   const me = s.fighters[seat], { cls } = me;
-  const rival = liveFocus(s, seat);
-  if (!moveKeysFor(cls).includes(key) || !rival) return geometry(cls, key, false);
+  const rival = liveFocus(s, seat, aim?.ax, aim?.ay);
+  if (!moveKeysFor(cls).includes(key) || !rival) return geometry(cls, key, null);
   const step = direction(me, rival, { x: me.vx, y: me.vy }, s.now);
   const theirStep = direction(rival, me, { x: rival.vx, y: rival.vy }, s.now);
-  return geometry(cls, key, !!moveEffect(s, me, rival, key, step, theirStep).hit);
+  return geometry(cls, key, moveEffect(s, me, rival, key, step, theirStep));
+}
+
+// Project a skill dash from the current position. Movement starts on the
+// step after release and the dash expires before its final step. Water
+// and cover can shorten it even when the indicated attack range is clear.
+export function liveDashEnd(s, seat, key, travel, aim) {
+  const me = s.fighters[seat], map = fieldOf(s);
+  if (!travel || me.rootUntil > s.now + liveTiming(me.cls, key).windup) return null;
+  let point = me;
+  for (let t = STEP; t < SKILL_DASH_MS; t += STEP) {
+    const slow = inWater(map, point.x, point.y) ? WATER_SLOW : 1;
+    const d = travel * SKILL_DASH_SPEED * slow * STEP / SECOND;
+    point = place(s, point.x + aim.ax * d, point.y + aim.ay * d);
+  }
+  return point;
 }
 
 function prepare(s, seat, rival, choices, step, theirStep) {
@@ -352,19 +374,14 @@ function prepare(s, seat, rival, choices, step, theirStep) {
   if (!key || key === 'G' || !rival) return null;
   const me = s.fighters[seat];
   const effect = moveEffect(s, me, rival, key, step, theirStep, choices[rival.seat]);
-  const shape = geometry(me.cls, key, !!effect.hit);
+  const shape = geometry(me.cls, key, effect);
   const { windup, recovery } = liveTiming(me.cls, key);
-  // Retreats and deliberate gap closers travel along the user's aim.
-  // Hooks and knockbacks still require a hit and move the opponent.
-  const moveSelf = !effect.hit || (me.cls === 'rogue' && key === 'X')
-    || (['archer', 'ranger'].includes(me.cls) && key === 'C') || (me.cls === 'fisher' && key === 'T');
-  const travel = moveSelf && effect.shift ? -effect.shift : 0;
   // Even a swing into empty space commits SP and cooldown. A later turn
   // of the aim stick can only affect the next attack.
   return {
     key, start: s.now, hit: s.now + windup, end: s.now + windup + recovery,
     ax: me.ax, ay: me.ay, tx: me.x + me.ax * shape.reach, ty: me.y + me.ay * shape.reach,
-    ...shape, travel, effect: travel ? { ...effect, shift: 0 } : effect, step,
+    ...shape, effect: shape.travel ? { ...effect, shift: 0 } : effect, step,
   };
 }
 
@@ -449,7 +466,7 @@ function release(s, impacts) {
     f.last = cast.key;
     f.lastStep = cast.step;
     if (cast.travel && s.now >= f.rootUntil) {
-      f.dash = { x: cast.ax * cast.travel, y: cast.ay * cast.travel, speed: 550, end: s.now + 250 };
+      f.dash = { x: cast.ax * cast.travel, y: cast.ay * cast.travel, speed: SKILL_DASH_SPEED, end: s.now + SKILL_DASH_MS };
     }
     // A free basic attack earns charge, marks and healing on contact.
     // Paid utility skills can still shield and heal without a target.

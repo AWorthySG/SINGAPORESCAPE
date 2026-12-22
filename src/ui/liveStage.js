@@ -19,6 +19,7 @@ import { describeCosmetic } from '../arena/liveRanked.js';
 
 const INK = '#14202b', CREAM = '#fffaf0', GOLD = '#ffdb75';
 const AMBER = '#ffb522';
+const AIM = '#64f4ef', STOP = '#ff786f';
 const HOME = '#74f5c4', AWAY = '#ff9486', ALLY = '#9cc8ff', TAU = Math.PI * 2;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 // The server can put a fighter's centre right on any of the four edges.
@@ -288,6 +289,100 @@ function telegraph(ctx, fighter, c, aim, tint, charge = null) {
     stroke(ctx, GOLD, 5);
   }
   ctx.restore();
+}
+
+// A held skill uses the same projection as the committed attack. Leave
+// the full range visible beyond cover, but shade only the area in play.
+function heldArea(ctx, me, guide) {
+  if (!guide.attack) {
+    oval(ctx, X(me.x), Y(me.y), 57, 47, '#37dfc238', INK, 8);
+    stroke(ctx, HOME, 4);
+    return;
+  }
+  const { reach, angle, arc, cone, radius, wall, length } = guide;
+  ctx.save();
+  ctx.translate(X(0), Y(0));
+  ctx.scale(SX, SY);
+  ctx.beginPath(); ctx.rect(0, 0, FIELD.width, FIELD.height); ctx.clip();
+  ctx.translate(me.x, me.y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.arc(0, 0, reach, 0, TAU);
+  ctx.fillStyle = '#164c631c'; ctx.fill();
+  ctx.setLineDash([16, 11]);
+  stroke(ctx, '#163449cc', 8);
+  stroke(ctx, AIM, 3.5);
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  if (radius) {
+    ctx.moveTo(0, -radius);
+    if (wall) {
+      ctx.lineTo(length, -radius);
+      ctx.lineTo(length, radius);
+    } else ctx.arc(reach, 0, radius, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(0, radius);
+  } else {
+    ctx.moveTo(0, 0);
+    if (cone) for (const [x, y] of cone) ctx.lineTo(x, y);
+    else ctx.arc(0, 0, reach, -arc / 2, arc / 2);
+  }
+  ctx.closePath();
+  const fill = ctx.createLinearGradient(0, 0, reach, 0);
+  fill.addColorStop(0, '#027e9899');
+  fill.addColorStop(1, '#58f9f18c');
+  ctx.fillStyle = fill; ctx.fill();
+  stroke(ctx, '#163449dc', 9); stroke(ctx, AIM, 4.5);
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(length, 0);
+  stroke(ctx, '#163449cf', 7); stroke(ctx, '#defffc', 3);
+  ctx.restore();
+}
+
+function stopMark(ctx, x, y) {
+  oval(ctx, x, y, 16, 16, '#622c37', INK, 7);
+  stroke(ctx, STOP, 3);
+  ctx.beginPath();
+  ctx.moveTo(x - 6, y - 6); ctx.lineTo(x + 6, y + 6);
+  ctx.moveTo(x - 6, y + 6); ctx.lineTo(x + 6, y - 6);
+  stroke(ctx, CREAM, 4);
+}
+
+// Keep directional cues above cover and hit effects. Repeated chevrons
+// keep long shots legible when their endpoint lies off a phone screen.
+function heldSight(ctx, me, aim, guide) {
+  const x = X(me.x), y = Y(me.y);
+  function arrows(dx, dy, moving) {
+    const d = Math.hypot(dx, dy);
+    if (d < 1) return;
+    ctx.save();
+    ctx.translate(x, moving ? y + FEET : y);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.beginPath();
+    if (moving) {
+      ctx.moveTo(0, 0); ctx.lineTo(d, 0);
+      stroke(ctx, INK, 9); stroke(ctx, HOME, 5);
+      ctx.beginPath();
+    }
+    for (let i = d; i >= (moving ? 12 : 47); i -= 74) {
+      ctx.moveTo(i - 13, -10); ctx.lineTo(i, 0); ctx.lineTo(i - 13, 10);
+    }
+    stroke(ctx, INK, 10); stroke(ctx, moving ? HOME : AIM, 5);
+    ctx.restore();
+  }
+  const { length, wall, landing } = guide;
+  if (guide.attack) {
+    const dx = SX * aim.ax * length, dy = SY * aim.ay * length;
+    arrows(dx, dy, false);
+    if (wall) stopMark(ctx, x + dx, y + dy);
+  }
+  if (landing) {
+    const dx = X(landing.x) - x, dy = Y(landing.y) - y;
+    if (Math.hypot(dx, dy) > 12) {
+      oval(ctx, x + dx, y + FEET + dy, 21, 14, '#15544699', INK, 7);
+      stroke(ctx, HOME, 3);
+      arrows(dx, dy, true);
+    } else stopMark(ctx, x + dx, y + FEET + dy);
+  }
 }
 
 // Keep the sight on the manual heading even when the full range falls
@@ -860,11 +955,14 @@ export function mountLiveStage(canvas, seat, users = []) {
     const target = input?.lockSeat, rival = fighters[target];
     const lockSeat = state.winner == null && me.hp > 0 && rival?.hp > 0 && !rival.outAt &&
       actors[target].tint === AWAY ? target : null;
-    const preview = state.winner == null ? liveAim(state, seat, input?.key || 'Z') : null;
+    const held = input?.held;
+    const preview = state.winner == null && me.hp > 0 && !input?.cancel
+      ? held || liveAim(state, seat, input?.key || 'Z', aim) : null;
     const locked = casting(me.cast, now) && me.cast.attack;
     // Preserve the committed lane in front of the preview. Only one
     // outline is needed if the player's next aim still matches that lane.
-    if (preview?.attack && (!locked || preview.reach !== me.cast.reach ||
+    if (held) heldArea(ctx, me, held);
+    else if (preview?.attack && (!locked || preview.reach !== me.cast.reach ||
       Math.abs(aim.ax - me.cast.ax) + Math.abs(aim.ay - me.cast.ay) > .01)) {
       telegraph(ctx, me, preview, aim, HOME);
     } else if (preview && !preview.attack && !casting(me.cast, now)) selfAim(ctx, me, HOME);
@@ -929,7 +1027,9 @@ export function mountLiveStage(canvas, seat, users = []) {
       }
     }
     // Keep the manual sight and life/cast bars above all contact effects.
-    if (preview?.attack) sight(ctx, me, aim, preview.reach);
+    if (input?.cancel) stopMark(ctx, X(me.x), Y(me.y) + FEET);
+    else if (held) heldSight(ctx, me, aim, held);
+    else if (preview?.attack) sight(ctx, me, aim, preview.reach);
     // Stack markers when two duellists close to grappling distance.
     const gap = Math.abs(Y(fighters[0].y) - Y(fighters[1].y));
     const spacing = casting(fighters[front].cast, now) ? 38 : 26;

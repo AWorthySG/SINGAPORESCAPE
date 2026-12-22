@@ -265,6 +265,12 @@
 
 /* Auto retaliate: a mint switch with a tick. The checkbox stays the control. */
 #game-root #combat-panel .cb-utility { display: grid; gap: 10px; }
+#game-root #combat-lock-help {
+  margin: -2px 4px 2px;
+  color: var(--cp-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
 #game-root #combat-panel .auto-retal.combat-card {
   position: relative;
   display: flex;

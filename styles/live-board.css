@@ -305,6 +305,13 @@
 #game-root :is(#modal-body, #pvp-scene) .lb-skill.lb-sent:not(.lb-passive) {
   box-shadow: inset 0 0 0 3px #2b9980, 0 0 0 2px #bbffe5;
 }
+#game-root :is(#modal-body, #pvp-scene) .lb-skill.lb-aiming:not(.lb-passive) {
+  box-shadow: inset 0 0 0 3px #16797e, 0 0 0 2px #64f4ef;
+}
+#game-root :is(#modal-body, #pvp-scene) .lb-skill.lb-aiming.lb-cancelling {
+  background-color: #fbe1da;
+  box-shadow: inset 0 0 0 3px #9a3f33, 0 0 0 2px #ff786f;
+}
 #game-root .lb-foot .lb-stats {
   display: block;
   overflow: hidden;
