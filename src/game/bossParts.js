@@ -11,11 +11,20 @@ import { ARMOUR, WEAPON, SOURCE, PART_COSTS, FOLLOW_MS, FOLLOW_BOOST, OPEN_BOOST
   PIERCE, BLOW_REDUCTION, breakPair } from './bossPartRules.js';
 
 const plans = new WeakMap();
+// Keep the damage on the falling sprite without keeping any combat perks
+// or a second opportunity to claim the drops.
+const fallen = new WeakMap();
+
+export function partVisual(npc) {
+  const plan = npc.alive ? current(npc) : fallen.get(npc);
+  return plan && (plan.active != null || plan.count) ? plan : null;
+}
 
 // Respawning may recycle a boss at the same level, even if it died before
 // the player landed a hit. Never carry an old selection into its next life.
 export function resetParts(npc) {
   plans.delete(npc);
+  fallen.delete(npc);
 }
 
 function current(npc) {
@@ -165,6 +174,7 @@ export function strikePart(game, npc, dmg, aim = aimedStrike(game, npc, false)) 
   const part = plan.parts[aim.index];
   // Multiply only fresh HP lost. Keep half-points between follow-up hits.
   part.damage = Math.min(part.need, part.damage + loss * aim.boost);
+  part.hitAt = now(game);
   if (part.damage < part.need) {
     if (aim.boost > 1 && now(game) - plan.lastCue >= 1200) {
       plan.lastCue = now(game);
@@ -228,5 +238,9 @@ export function finishParts(game, npc, loot) {
   const plan = current(npc);
   if (!plan || npc.hp > 0) return;
   plans.delete(npc);
+  if (plan.count) {
+    plan.active = null;
+    fallen.set(npc, plan);
+  }
   for (const part of plan.parts) if (part.broken) loot.push([part.item, 1, 'rare']);
 }
