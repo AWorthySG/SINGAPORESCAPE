@@ -7,6 +7,7 @@ import { mercTick } from './mercenary.js';
 import { creatureRestDue, creatureTick } from './creaturelife.js';
 import { nearWater, waterRange } from './habitats.js';
 import { MECH_LEAVE, MECH_RANGE } from './bossmech.js';
+import { resetParts } from './bossParts.js';
 
 // Build a per-instance def from the shared registry entry plus spawn overrides.
 // Supported opts: { aggressive:false } pacifies a mob, { aggressive:true } makes
@@ -553,6 +554,7 @@ export class NPC extends Character {
   }
 
   respawn() {
+    resetParts(this);
     this.alive = true;
     this.deathT = 0;
     this._fallCenter = null;

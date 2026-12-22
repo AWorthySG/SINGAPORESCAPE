@@ -1,5 +1,5 @@
 import { selectedPath } from './awakenings.js';
-import { brokenPierce } from './bossParts.js';
+import { brokenPierce, directBonus } from './bossParts.js';
 import { signatureCondition, signatureRewards } from './awakeningSignatures.js';
 // The Stats tab: every stat's final value, with everything combined (levels,
 // gear with its mastery, refines and enchants, life skill perks, shrine
@@ -165,6 +165,7 @@ export function damageMult(game, mode = game.combatMode(), { npc = null, boss = 
   if (mode === 'magic') mul(castMult(game, npc, spell.element), `${ELEMENTS[spell.element].name} (its own effect)`);
   if (npc && game.onSlayerTask(npc)) mul(1 + game.slayerBonus().dmg / 100, 'Slayer task');
   if (npc) { const cm = masteryDamage(game, npc); mul(1 + cm.species, 'Codex mastery (species)'); mul(1 + cm.race, 'Codex mastery (race)'); }
+  if (npc) mul(1 + directBonus(npc) / 100, 'Breach (boss parts)');
   if (npc?.openWounds) mul(1 + openWoundStacks(npc, game.tickCount) * OPEN_WOUNDS.per, 'Open wounds (Brawler)');
   mul(Monk.chiPower(game), `Chi ${Monk.chiStacks(game)}/${Monk.CHI.max} (Monk)`);
   mul(Zealot.fervour(game), 'Fervour: life missing (Zealot)');

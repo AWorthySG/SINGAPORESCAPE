@@ -4501,7 +4501,12 @@ export class Game extends GameFields {
   }
 
   _applyPlayerHit(npc, dmg, opts = {}) {
-    if (this.armedCounter && dmg > 0 && !opts.aoe && this._hand !== 'off') dmg = counterDamage(this, npc, dmg);
+    const counter = this.armedCounter;
+    if (counter && dmg > 0 && !opts.aoe && this._hand !== 'off') dmg = counterDamage(this, npc, dmg);
+    const eliteHit = dmg > 0 && !opts.aoe && (npc.def.boss || npc.champion);
+    const aim = eliteHit && BossParts.aimedStrike(this, npc, counter && !this.armedCounter);
+    const breach = eliteHit && BossParts.directBonus(npc);
+    if (breach) dmg = Math.round(dmg * (100 + breach) / 100);
     if (dmg > 0 && npc.mechOpeningUntil > this.tickCount) dmg = Math.max(1, Math.round(dmg * npc.mechOpeningDamage));
     // An evasive boss slips your blows: slow swings do less to it than quick
     // attacks (combat.js bossGrazeMult). Every blow still lands in full view,
@@ -4561,7 +4566,7 @@ export class Game extends GameFields {
       this.bus.emit('hp');
       if (this.player.hp <= 0) this.playerDeath();
     }
-    if (dmg > 0 && !opts.aoe) BossParts.strikePart(this, npc, dmg);
+    if (aim) BossParts.strikePart(this, npc, dmg, aim);
     this._damageFoeFromAttack(npc, dmg);
     // Resolve profession follow-ups against the life left after the main
     // hit. The normal attack cleanup still owns the kill and its rewards.
@@ -5777,6 +5782,7 @@ export class Game extends GameFields {
     const p = this.player;
     if (!p.alive) return;
     this._swingToward(npc, p);
+    if (npc.def.boss || npc.champion) BossParts.recordRecovery(this, npc);
     if (this.timedGuard && catchBlow(this, npc)) return;
     // Dealt now, but shown as the blow lands: your flinch, number and sparks
     // wait for the foe's swing to reach you (visual only; motionkit.js).
@@ -7688,6 +7694,7 @@ export class Game extends GameFields {
         if (p.hp <= 0) { this.playerDeath(h.monsterMove ? null : { boss: h.npc.npcId, pattern: h.kind }); break; }
       } else {
         this.addHitsplat(p, 0, { text: 'Dodged!' });
+        BossParts.recordRecovery(this, h.npc, true);
         this._gainAdrenaline(h.monsterMove ? 4 : 8);           // a clean dodge pays out
         this._dodgeXp(h.npc, h.monsterMove ? 1 : HAZARD_DODGE_MULT);
         this.msg(`You dodge ${h.npc.name}'s attack!`, 'combat');

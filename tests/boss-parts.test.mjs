@@ -8,7 +8,9 @@ import { Game } from '../src/game/game.js';
 import { fakeStorage } from '../tools/balance/common.mjs';
 import {
   partPlan, choosePart, strikePart, brokenPierce, softenBlow, blockSignature, finishParts,
+  partOutlook, recordRecovery, aimedStrike, directBonus,
 } from '../src/game/bossParts.js';
+import { startMechanic, MECH_EVERY_TICKS } from '../src/game/bossmech.js';
 
 function fight(id = 'boar_king') {
   const npc = new NPC(id, 1, 1);
@@ -136,6 +138,94 @@ test('materials pay only on defeat, once per broken part, even after repeated ca
   finishParts(game, npc, loot);
   finishParts(game, npc, loot);
   assert.deepEqual(loot, [['earth_rune', 1, 'rare'], ['big_bones', 1, 'rare']]);
+});
+
+test('recovery, counter and follow-up progress use just the strongest active boost', () => {
+  const { game, npc, hit } = fight();
+  game.tickCount = 7;
+  game.playMs = 500;
+  const plan = partPlan(game, npc);
+  choosePart(game, npc, 0);
+  recordRecovery(game, npc, true);
+  assert.equal(partOutlook(game, npc, plan).parts[0].seconds, 1.8);
+  hit(5);
+  assert.equal(npc.hp, 95);
+  assert.equal(plan.parts[0].damage, 10);
+  game.tickCount = 10;
+  assert.equal(partOutlook(game, npc, plan).parts[0].boost, 1);
+  hit(15);
+  assert.equal(partOutlook(game, npc, plan).followSeconds, 4.8);
+  choosePart(game, npc, 1);
+  hit(3);
+  assert.equal(plan.parts[1].damage, 4.5);
+  game.armedCounter = { foe: npc, cls: game.jobClass, until: 1500 };
+  assert.equal(partOutlook(game, npc, plan).parts[1].boost, 3);
+  assert.equal(aimedStrike(game, npc, false).boost, 1.5, 'off hand cannot spend the counter');
+  const counter = aimedStrike(game, npc, true);
+  game.armedCounter = null;
+  strikePart(game, npc, 2, counter);
+  npc.takeDamage(2);
+  assert.equal(plan.parts[1].damage, 10.5);
+  game.playMs += 4800;
+  assert.equal(partOutlook(game, npc, plan).parts[1].boost, 1);
+  hit(10);
+  assert.equal(plan.combo.name, 'Off balance');
+  assert.equal(brokenPierce(npc), 20);
+  assert.equal(npc.stunTicks, 4);
+});
+
+test('breaking a charging weapon stops the swing while other bosses keep their wind-up', () => {
+  const { game, npc, hit } = fight();
+  const other = new NPC('boar_king', 1, 1);
+  Object.assign(game.player, { x: 1, y: 2 });
+  for (const n of [npc, other]) Object.assign(n, { target: game.player, windup: 1, attackCooldown: 1 });
+  choosePart(game, npc, 1);
+  hit(10);
+  assert.equal(npc.windup, 0);
+  assert.ok(npc.attackCooldown >= 3);
+  assert.equal(other.windup, 1);
+  assert.equal(softenBlow(npc, 100, true), 75);
+  assert.equal(softenBlow(other, 100, true), 100);
+});
+
+test('a source break during a live cast spends its one interrupt through normal cast cleanup', () => {
+  const { game, npc, hit } = fight('reservoir_serpent');
+  Object.assign(game, { tickCount: 10, bus: { emit() {} }, hazards: [] });
+  Object.assign(game.player, { x: 1, y: 2 });
+  npc.target = game.player;
+  const cast = startMechanic(game, npc);
+  assert.equal(cast.type, 'cast');
+  choosePart(game, npc, 2);
+  const plan = partPlan(game, npc);
+  assert.equal(partOutlook(game, npc, plan).parts[2].reason, 'Casting');
+  hit(8);
+  assert.equal(plan.spent, true);
+  assert.equal(npc.mech, null);
+  assert.equal(game._mechActive.size, 0);
+  assert.equal(npc._mechCd, MECH_EVERY_TICKS);
+  assert.equal(blockSignature(game, npc), false);
+});
+
+test('either break order grants the same lasting pair effects and no free third break', () => {
+  for (const [first, second, damage, taken] of [[0, 2, 12, 100], [2, 0, 12, 100], [1, 2, 0, 60], [2, 1, 0, 60]]) {
+    const { game, npc, hit } = fight();
+    const plan = partPlan(game, npc);
+    game.playMs = 0;
+    for (const i of [first, second]) {
+      choosePart(game, npc, i);
+      hit(plan.parts[i].need);
+      game.playMs += 6000;
+    }
+    assert.equal(directBonus(npc), damage);
+    assert.equal(softenBlow(npc, 100, false), taken);
+    choosePart(game, npc, 3 - first - second);
+    assert.equal(plan.active, null);
+    assert.equal(plan.count, 2);
+    assert.equal(partOutlook(game, npc, plan).followSeconds, 0);
+    npc.respawn();
+    assert.equal(directBonus(npc), 0);
+    assert.equal(softenBlow(npc, 100, false), 100);
+  }
 });
 
 test('Slayer bonus rolls leave the part reward for the main loot roll', () => {

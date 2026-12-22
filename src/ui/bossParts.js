@@ -1,29 +1,96 @@
-import { partPlan, choosePart } from '../game/bossParts.js';
+import { partPlan, partOutlook, choosePart } from '../game/bossParts.js';
+import { FOLLOW_MS, FOLLOW_BOOST, OPEN_BOOST, COUNTER_BOOST } from '../game/bossPartRules.js';
 import { getItem } from '../data/items.js';
 import { itemIconSVG } from '../render/icons.js';
+import { setText } from './uifx.js';
+
+const progress = part => Math.floor(100 * part.damage / part.need) + '%';
+const seconds = value => value > 0 ? (Math.ceil(value * 10) / 10).toFixed(1) + 's' : '';
+const effect = (plan, i) => i === 2 && plan.spent ? 'Attack blocked' : plan.parts[i].effect;
+const role = (plan, i) => ['Armour', 'Weapon', plan.boss ? 'Special' : 'Heavy blow'][i];
+
+// Recommend, never retarget. On equal openings keep the player's current aim.
+export function partCue(plan, outlook) {
+  if (plan.count >= plan.limit) {
+    const index = plan.parts.findIndex(part => part.broken);
+    return { label: outlook.combo || plan.parts[index].name + ' broken', hint: outlook.comboEffect || effect(plan, index) };
+  }
+  const target = plan.parts[plan.active];
+  let pick = null;
+  for (let i = 0; i < plan.parts.length; i++) {
+    const { boost } = outlook.parts[i];
+    if (plan.parts[i].broken || boost <= 1) continue;
+    if (pick == null || boost > outlook.parts[pick].boost || (boost === outlook.parts[pick].boost && i === plan.active)) pick = i;
+  }
+  if (pick != null) {
+    const opening = outlook.parts[pick];
+    const all = !target && (opening.boost === FOLLOW_BOOST || opening.boost === COUNTER_BOOST);
+    return {
+      label: all ? 'Pick a part' : plan.parts[pick].name,
+      hint: opening.reason,
+      bonus: opening.boost + '×',
+      time: seconds(opening.seconds),
+    };
+  }
+  if (target) return { label: 'Aim · ' + target.name, hint: target.effect };
+  return { label: plan.count ? 'Choose next part' : 'Tap a part to aim', hint: 'Breaks and rewards' };
+}
 
 function makeChooser(ui, bar, npc, plan) {
-  const menu = bar.ownerDocument.createElement('details');
-  menu.className = 'boss-parts';
-  menu.innerHTML = `<summary><strong></strong><span></span></summary>
-    <div class="part-list">
-      <div>Break up to ${plan.limit}. Aim direct hits at a part to weaken the foe. Collect the item on victory.</div>
-      ${plan.parts.map(part => `<button type="button">
-        ${itemIconSVG(part.item, 32)}
-        <span><b>${part.name}</b> <small></small><br>${getItem(part.item).name}</span>
-        <strong></strong>
+  const doc = bar.ownerDocument;
+  const box = doc.createElement('div');
+  box.className = 'boss-parts';
+  box.innerHTML = `<div class="part-picks" role="group" aria-label="Target a part">
+      ${plan.parts.map(() => `<button type="button">
+        <b></b><span class="part-values"><span></span><strong></strong></span>
+        <span class="part-track" aria-hidden="true"><i></i></span>
       </button>`).join('')}
-    </div>`;
+    </div>
+    <details>
+      <summary>
+        <span class="part-cue"><b></b><strong></strong></span>
+        <span class="part-why"><span></span><time></time></span>
+        <span class="part-count"></span>
+      </summary>
+      <div class="part-list">
+        <p class="part-tactic"></p>
+        ${plan.parts.map((part, i) => `<button type="button">
+          <span class="part-loot" aria-hidden="true">${itemIconSVG(part.item, 32)}</span>
+          <span class="part-body">
+            <span class="part-line"><b></b><small>${role(plan, i)}</small></span>
+            <strong></strong><span class="part-number"></span>
+            <span class="part-hint"></span><span class="part-pair"></span>
+            <span class="part-prize"></span>
+          </span>
+        </button>`).join('')}
+        <p>Direct hits build break progress. Tap again to stop aiming or switch without losing progress.
+          Openings give ${OPEN_BOOST}× progress and manual counters give ${COUNTER_BOOST}×.
+          ${plan.limit > 1 ? `After one break, target another part for ${FOLLOW_BOOST}× progress for ${FOLLOW_MS / 1000}s.` : ''}
+          Only the strongest bonus applies. Collect each broken part’s reward on victory.</p>
+      </div>
+    </details>`;
+  const menu = box.querySelector('details');
   const summary = menu.querySelector('summary');
-  const rows = Array.from(menu.querySelectorAll('button'), (button, i) => {
-    button.addEventListener('click', () => {
+  const cards = menu.querySelectorAll('button');
+  const rows = Array.from(box.querySelectorAll('.part-picks button'), (button, i) => {
+    const part = plan.parts[i], card = cards[i], item = getItem(part.item).name;
+    setText(button.querySelector('b'), part.name);
+    setText(card.querySelector('b'), part.name);
+    setText(card.querySelector('.part-prize'), 'Loot · ' + item);
+    const select = () => {
       if (ui._battleCardFoe !== npc || partPlan(ui.game, npc) !== plan) return;
       choosePart(ui.game, npc, i);
       menu.open = false;
-      summary.focus({ preventScroll: true });
+      button.focus({ preventScroll: true });
       renderBossParts(ui, npc);
-    });
-    return { button, status: button.querySelector('small'), effect: button.querySelector('strong') };
+    };
+    button.addEventListener('click', select);
+    card.addEventListener('click', select);
+    return {
+      button, card, status: button.querySelector('.part-values span'), bonus: button.querySelector('strong'),
+      fill: button.querySelector('i'), effect: card.querySelector('strong'), count: card.querySelector('.part-number'),
+      hint: card.querySelector('.part-hint'), pair: card.querySelector('.part-pair'),
+    };
   });
   menu.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || !menu.open) return;
@@ -31,27 +98,31 @@ function makeChooser(ui, bar, npc, plan) {
     menu.open = false;
     summary.focus({ preventScroll: true });
   });
-  // A pointer on the ground should close the list even on touch browsers
-  // where tapping a summary doesn't give it focus.
+  // A ground tap closes the list even on touch browsers where tapping a
+  // disclosure does not focus it. The same tap can still choose another part.
   const outside = e => { if (!menu.contains(e.target)) menu.open = false; };
-  const doc = bar.ownerDocument;
   const detach = () => doc.removeEventListener('pointerdown', outside, true);
   menu.addEventListener('toggle', () => {
-    if (menu.open && menu.isConnected) doc.addEventListener('pointerdown', outside, true);
-    else detach();
+    if (menu.open && menu.isConnected && ui._battleCardFoe === npc) {
+      doc.addEventListener('pointerdown', outside, true);
+      renderBossParts(ui, npc);
+    } else detach();
   });
-  bar.appendChild(menu);
+  bar.appendChild(box);
   return {
-    plan, rows, summary, label: summary.querySelector('strong'), count: summary.querySelector('span'),
-    remove() { detach(); menu.remove(); },
+    plan, rows, menu, summary, label: summary.querySelector('b'), bonus: summary.querySelector('strong'),
+    hint: summary.querySelector('.part-why span'), time: summary.querySelector('time'),
+    count: summary.querySelector('.part-count'), tactic: menu.querySelector('.part-tactic'),
+    remove() { detach(); box.remove(); },
   };
 }
 
-const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
-const progress = part => Math.floor(100 * part.damage / part.need) + '%';
+function attr(node, name, value) {
+  if (node.getAttribute(name) !== value) node.setAttribute(name, value);
+}
 
 // Keep native focus, open state and scroll position while the combat HUD
-// refreshes. Only replace the menu when the actual encounter changes.
+// refreshes. Only replace the buttons when the actual encounter changes.
 export function renderBossParts(ui, npc) {
   const bar = ui.el.bossBar;
   if (!bar?.ownerDocument?.createElement || !bar.appendChild) return;
@@ -62,22 +133,53 @@ export function renderBossParts(ui, npc) {
   }
   if (!plan) return;
   const view = ui._partChooser ||= makeChooser(ui, bar, npc, plan);
-  const target = plan.parts[plan.active];
+  const outlook = partOutlook(ui.game, npc, plan);
   const done = plan.count >= plan.limit;
-  write(view.label, target ? target.name + ' ' + progress(target) : done ? 'Parts broken' : 'Aim at a part');
-  write(view.count, plan.count + '/' + plan.limit);
-  const fill = target ? progress(target) : done ? '100%' : '0%';
-  if (fill !== view.fill) {
-    view.summary.style.setProperty('--part-progress', fill);
-    view.fill = fill;
+  const otherTarget = ui.game.player.target && ui.game.player.target !== npc;
+  const cue = !done && otherTarget && plan.active != null
+    ? { label: 'Aim saved', hint: 'Attack ' + npc.name + ' to progress' }
+    : partCue(plan, outlook);
+  const count = plan.count + '/' + plan.limit;
+  const tip = [cue.label, cue.bonus && cue.bonus + ' break progress', cue.hint, cue.time].filter(Boolean).join(' · ');
+  setText(view.label, cue.label);
+  setText(view.bonus, cue.bonus || '');
+  setText(view.hint, cue.hint);
+  setText(view.time, cue.time || '');
+  setText(view.count, count);
+  attr(view.summary, 'data-opening', String(!!cue.bonus));
+  attr(view.summary, 'aria-label', `Part details · ${count} broken · ${tip}`);
+  attr(view.summary, 'title', tip);
+  if (view.menu.open) {
+    const follow = outlook.followSeconds > 0 && cue.bonus !== FOLLOW_BOOST + '×'
+      ? ` · Follow-up ${FOLLOW_BOOST}× for ${seconds(outlook.followSeconds)}` : '';
+    setText(view.tactic, `${count} broken · ${tip}${follow}`);
   }
-  view.rows.forEach(({ button, status, effect }, i) => {
-    const part = plan.parts[i], aimed = target === part;
-    const disabled = done || part.broken;
+  view.rows.forEach((row, i) => {
+    const part = plan.parts[i], opening = outlook.parts[i];
+    const aimed = plan.active === i, disabled = done || part.broken;
+    const bonus = !disabled && opening.boost > 1 ? opening.boost + '×' : '';
+    const status = part.broken ? 'Broken' : done ? 'Locked' : progress(part);
+    const action = disabled ? status : aimed ? 'Stop aiming' : 'Aim';
+    const caption = effect(plan, i);
+    const { button, card } = row;
     if (button.disabled !== disabled) button.disabled = disabled;
-    if (button.getAttribute('aria-pressed') !== String(aimed)) button.setAttribute('aria-pressed', String(aimed));
-    const cost = part.damage ? progress(part) + ' done' : (part.fraction * 100) + '% HP';
-    write(status, part.broken ? 'Broken' : done ? 'Locked' : aimed ? 'Stop aiming' : cost);
-    write(effect, i === 2 && plan.spent ? 'Blocked once' : part.effect);
+    attr(button, 'aria-pressed', String(aimed));
+    attr(button, 'data-state', part.broken ? 'broken' : done ? 'locked' : bonus ? 'open' : 'ready');
+    attr(button, 'aria-label', [part.name, role(plan, i), status, caption, bonus && bonus + ' break progress'].filter(Boolean).join(' · '));
+    attr(button, 'title', `${action} · ${part.name} · ${caption}`);
+    setText(row.status, status);
+    setText(row.bonus, bonus);
+    const fill = progress(part);
+    if (row.progress !== fill) {
+      row.fill.style.width = fill;
+      row.progress = fill;
+    }
+    if (!view.menu.open) return;
+    if (card.disabled !== disabled) card.disabled = disabled;
+    attr(card, 'aria-pressed', String(aimed));
+    setText(row.effect, caption);
+    setText(row.count, `${action} · ${part.damage.toLocaleString('en-SG')} / ${part.need.toLocaleString('en-SG')}`);
+    setText(row.hint, disabled ? '' : opening.hint);
+    setText(row.pair, disabled || !opening.pair ? '' : 'Pair · ' + opening.pair);
   });
 }

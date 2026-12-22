@@ -1,81 +1,242 @@
-/* The compact row stays in the battle card's measured height. The list
-   floats below it, so opening it doesn't move the rest of the HUD. */
-#boss-bar .boss-parts {
+/* Keep all three targets in reach. Only the detail sheet floats outside
+   the measured encounter card. Use the battle bar's existing ink palette. */
+#game-root #boss-bar .boss-parts {
   grid-column: 1 / -1;
   order: 4;
   min-width: 0;
   position: relative;
   pointer-events: auto;
-  font-size: 14px;
-  line-height: 1.18;
-  font-weight: 700;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max(145px, 37%);
+  align-items: stretch;
+  gap: 4px;
+  font: 750 clamp(13px, 3.4cqi, 16px)/1.12 var(--font);
   font-variant-numeric: tabular-nums;
   text-shadow: none;
   text-align: left;
 }
-#boss-bar .boss-parts summary {
-  list-style: none;
+#game-root #boss-bar .boss-parts :is(button, summary) {
+  box-sizing: border-box;
   cursor: pointer;
+  touch-action: manipulation;
+  font: inherit;
+  min-width: 0;
+  min-height: 44px;
+  border: 2px solid var(--ho-ink);
+  border-radius: 10px;
+  color: var(--ho-ink);
+  background: var(--ho-cream-hi);
+}
+#game-root #boss-bar .boss-parts :is(button, summary):focus-visible {
+  outline: 3px solid var(--ho-mint);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--ho-ink);
+  position: relative;
+  z-index: 1;
+}
+#game-root #boss-bar .boss-parts button:disabled { cursor: default; opacity: 1; }
+#game-root #boss-bar .part-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+#game-root #boss-bar .part-picks button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  padding: 2px 4px 3px;
+  gap: 2px;
+  text-align: center;
+}
+#game-root #boss-bar .part-picks b,
+#game-root #boss-bar .part-cue b,
+#game-root #boss-bar .part-why span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 900;
+}
+#game-root #boss-bar .part-values,
+#game-root #boss-bar .part-cue,
+#game-root #boss-bar .part-why {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  box-sizing: border-box;
-  min-height: 32px;
-  border-radius: 10px;
-  color: #fffaf0;
-  background: linear-gradient(90deg, #35755f var(--part-progress), #142b36 var(--part-progress));
+  gap: 4px;
+  min-width: 0;
 }
-#boss-bar .boss-parts summary::-webkit-details-marker { display: none; }
-#boss-bar .boss-parts summary span { margin-left: auto; color: #ffd879; }
-#boss-bar .boss-parts summary::after { content: '▾'; }
-#boss-bar .boss-parts[open] summary::after { content: '▴'; }
-#boss-bar .part-list {
+#game-root #boss-bar .part-values {
+  justify-content: center;
+  font-size: max(12px, .88em);
+  font-weight: 850;
+}
+#game-root #boss-bar :is(.part-values, .part-cue) strong:not(:empty) {
+  flex: none;
+  color: var(--ho-ink);
+  background: var(--ho-gold);
+  border-radius: 6px;
+  padding-inline: 3px;
+  font-weight: 950;
+}
+#game-root #boss-bar .part-track {
+  height: 5px;
+  background: var(--ho-track);
+  border-radius: 5px;
+  overflow: hidden;
+}
+#game-root #boss-bar .part-track i { display: block; height: 100%; background: var(--ho-mint); }
+#game-root #boss-bar .part-picks [data-state="open"] { border-color: var(--ho-gold); }
+#game-root #boss-bar .part-picks [data-state="open"] .part-track i { background: var(--ho-gold); }
+/* Mint shows the player's aim even when a different button gains gold. */
+#game-root #boss-bar .part-picks [aria-pressed="true"] {
+  color: var(--ho-ink);
+  background: var(--ho-mint);
+  box-shadow: inset 0 0 0 1px var(--ho-petrol);
+}
+#game-root #boss-bar .part-picks [aria-pressed="true"] .part-values span::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: .72em;
+  height: .72em;
+  border-radius: 50%;
+  border: .13em solid currentColor;
+  background: radial-gradient(circle, currentColor 40%, transparent 44%);
+  margin-right: 2px;
+}
+#game-root #boss-bar .part-picks [data-state="broken"] { background: var(--ho-mint-soft); color: var(--ho-petrol); }
+#game-root #boss-bar .part-picks [data-state="broken"] b { text-decoration: line-through; }
+#game-root #boss-bar .part-picks [data-state="locked"] { background: #e1e6df; color: #4d5b60; }
+#game-root #boss-bar .part-picks [data-state="locked"] .part-track { visibility: hidden; }
+
+#game-root #boss-bar .boss-parts details { min-width: 0; }
+#game-root #boss-bar .boss-parts summary {
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  height: 100%;
+  padding: 3px 6px;
+  gap: 3px 5px;
+  color: var(--ho-cream-hi);
+  background: var(--ho-track);
+  border-color: var(--ho-petrol);
+}
+#game-root #boss-bar .boss-parts summary::-webkit-details-marker { display: none; }
+#game-root #boss-bar .boss-parts summary[data-opening="true"] { border-color: var(--ho-gold); }
+#game-root #boss-bar .part-count {
+  color: var(--ho-mint-hi);
+  font-weight: 900;
+  grid-area: 1 / 2;
+  align-self: center;
+}
+#game-root #boss-bar .part-count::after { content: ' ▾'; }
+#game-root #boss-bar details[open] .part-count::after { content: ' ▴'; }
+#game-root #boss-bar .part-why {
+  grid-column: 1 / -1;
+  color: var(--ho-cream);
+  font-size: max(12px, .91em);
+}
+#game-root #boss-bar .part-why span { font-weight: 700; }
+#game-root #boss-bar .part-why time { margin-left: auto; font-weight: 950; color: var(--ho-gold); }
+
+/* The expanded sheet carries the complete names and numbers even when a
+   small phone only has room for the first few letters on its buttons. */
+#game-root #boss-bar .part-list {
   position: absolute;
   z-index: 3;
   top: calc(100% + 5px);
   left: 50%;
   transform: translateX(-50%);
-  width: clamp(min(255px, 95vw), 100%, 410px);
-  max-height: min(300px, 50dvh);
+  width: min(415px, calc(100dvw - 42px));
+  max-height: min(470px, 47dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
   box-sizing: border-box;
   display: grid;
-  gap: 5px;
+  gap: 6px;
   padding: 8px;
-  background: #fbf0de;
-  color: #14202b;
-  border: 2px solid #14202b;
+  background: var(--ho-cream);
+  color: var(--ho-ink);
+  border: 2px solid var(--ho-ink);
   border-radius: 14px;
   box-shadow: 0 4px 12px #14202b55;
   white-space: normal;
+  font-size: max(14px, var(--fs-xs));
+  line-height: 1.22;
+  overflow-wrap: anywhere;
 }
-#boss-bar .part-list button {
+#game-root #boss-bar .part-list p { margin: 0; font-weight: 700; }
+#game-root #boss-bar .part-list .part-tactic {
+  background: var(--ho-strip);
+  padding: 7px 9px;
+  border-radius: 8px;
+  font-weight: 850;
+  color: var(--ho-cream-hi);
+}
+#game-root #boss-bar .part-list button {
   display: grid;
-  grid-template-columns: 32px 1.15fr 1fr;
+  grid-template-columns: 36px minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
-  min-height: 48px;
-  padding: 5px 7px;
-  background: #fffaf0;
-  color: #14202b;
-  border: 1px solid #536168;
-  border-radius: 10px;
+  gap: 8px;
+  padding: 6px;
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
-  font: inherit;
-  cursor: pointer;
 }
-#boss-bar .part-list button strong { color: #1f4a4f; text-align: right; }
-#boss-bar .part-list small { color: #31574c; font-size: 0.9em; }
-#boss-bar .part-list button:is([aria-pressed=true], :hover:enabled) { background: #8fdcac; }
-#boss-bar .part-list button:disabled { background: #e7e4d8; cursor: default; opacity: 1; }
-#boss-bar .boss-parts :is(summary, button):focus-visible { outline: 3px solid #f5c451; }
+#game-root #boss-bar .part-list button[aria-pressed="true"] { background: var(--ho-mint-soft); border-color: var(--ho-petrol); }
+#game-root #boss-bar .part-list button:disabled { background: #e7e4d8; }
+#game-root #boss-bar .part-loot {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--ho-gold-soft);
+}
+#game-root #boss-bar .part-body { display: grid; gap: 2px; }
+#game-root #boss-bar .part-body > span:empty { display: none; }
+#game-root #boss-bar .part-line { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
+#game-root #boss-bar .part-line b { font-size: 1.08em; font-weight: 950; }
+#game-root #boss-bar .part-line small {
+  font-size: .9em;
+  border-radius: 7px;
+  color: var(--ho-cream-hi);
+  background: var(--ho-petrol);
+  padding: 1px 6px;
+  margin-left: auto;
+}
+#game-root #boss-bar .part-body strong { color: var(--ho-petrol); font-weight: 900; }
+#game-root #boss-bar .part-hint { color: #42545b; font-weight: 650; }
+#game-root #boss-bar .part-pair { color: var(--ho-petrol); font-weight: 900; }
+#game-root #boss-bar .part-prize { color: var(--ho-gold-ink); }
+@media (hover: hover) {
+  #game-root #boss-bar .boss-parts button[aria-pressed="false"]:enabled:hover { background: var(--ho-mint-hi); }
+}
+@container target-card (max-width: 394px) {
+  #game-root #boss-bar .boss-parts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  #game-root #boss-bar .part-picks button { padding-inline: 2px; }
+  #game-root #boss-bar .part-values { gap: 2px; font-size: 12px; }
+  #game-root #boss-bar .part-values strong:not(:empty) { padding-inline: 1px; }
+}
+@container target-card (min-width: 280px) and (max-width: 394px) {
+  #game-root #boss-bar .boss-parts summary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto;
+    align-items: center;
+  }
+  #game-root #boss-bar .part-count { grid-column: 3; }
+  #game-root #boss-bar .part-why { grid-column: 2; }
+}
+@container target-card (max-width: 209px) {
+  #game-root #boss-bar .part-picks { gap: 1px; }
+  #game-root #boss-bar .part-picks [data-state="open"] strong { display: none; }
+  #game-root #boss-bar .part-picks [data-state="open"] .part-values { text-decoration: underline; }
+}
 @media (pointer: coarse) {
-  #boss-bar .boss-parts summary { min-height: 40px; }
+  /* The portrait battle strip hugs the left safe edge. */
+  #game-root #boss-bar .part-list { left: 0; transform: none; width: min(375px, calc(100dvw - 42px)); }
 }
-@container target-card (max-width: 240px) {
-  #boss-bar .boss-parts summary { font-size: 13px; gap: 4px; padding-inline: 5px; }
+@media (pointer: coarse) and (orientation: landscape) {
+  #game-root[data-phone-vitals]:not(.panel-open,.life-active) #boss-bar .part-list {
+    left: 50%; transform: translateX(-50%);
+  }
 }

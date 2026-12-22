@@ -84,6 +84,8 @@ import { ZEALOT, HOLY_FIRE } from '../game/zealot.js';
 import { BOSS_PET_RATE, BOSS_PET_FLOOR, SKILL_PET_RATE } from '../game/pets.js';
 import { MASTERY_TIERS, CONTRACT_COUNT } from '../game/culling.js';
 import { CHAMPION_CHANCE } from '../game/npc.js';
+import { ARMOUR, WEAPON, SOURCE, PIERCE, BLOW_REDUCTION, COUNTER_BOOST, OPEN_BOOST,
+  FOLLOW_MS, FOLLOW_BOOST, PART_COSTS, breakPair } from '../game/bossPartRules.js';
 import {
   CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, AVG_CRIT_MULT, critChanceFactor, critMultiplier, expectedCritMultiplier,
   WEAKNESS_BONUS, ARMOUR_TIERS, ARMOUR_CAP, OFFHAND_SHARE,
@@ -764,7 +766,30 @@ export const CHAPTERS = [
           ] },
           'If a boss beats you, auto battle leaves it alone until you are 10 fight levels stronger.',
         ],
-        see: ['boss-mechanics', 'world-bosses', 'pets'],
+        see: ['boss-parts', 'boss-mechanics', 'world-bosses', 'pets'],
+      },
+      {
+        id: 'boss-parts', title: 'Breaking boss parts',
+        summary: 'Choose a target, time a hit and combine two breaks.',
+        body: [
+          'Tap one of the three buttons under a world boss’s life bar. Mint marks your aim. Tap again to stop, or switch parts and keep your progress. The arrow beside the break count opens tactics, exact progress and material rewards.',
+          'Break **two** parts on a boss or **one** on a champion. Each bar measures direct hits against a share of the enemy’s maximum life. Damage to healed life, splash and damage over time give no progress. Each broken part awards one material when you win.',
+          { list: [
+            `**Armour** (${pct(PART_COSTS[ARMOUR])}) gives +${PIERCE} armour pierce. Strike after a swing, a stagger or a successful ground dodge.`,
+            `**Weapon** (${pct(PART_COSTS[WEAPON])}) reduces incoming blows by ${BLOW_REDUCTION}%. Break it while the foe winds up to stop that swing.`,
+            `**Special source** (${pct(PART_COSTS[SOURCE])}) can interrupt a cast in progress. Otherwise it blocks one signature attack, or one heavy blow from a champion. Keep dodging red ground attacks and dealing with healers.`,
+          ] },
+          `Gold marks an opening for **${OPEN_BOOST}× break progress**. Parry and arm a counter with the reaction button for **${COUNTER_BOOST}×** on the counter hit. These multipliers fill the part bar. The ordinary counter damage bonus still applies.`,
+          `After the first break, choose a second target for **${FOLLOW_BOOST}×** progress for ${FOLLOW_MS / 1000}s. Only the strongest multiplier applies. You can still earn a pair bonus after the timer ends. Both orders work.`,
+          () => ({ table: { head: ['Parts', 'Combination', 'Effect'], rows: [
+            ['Armour + weapon', ARMOUR, WEAPON], ['Armour + source', ARMOUR, SOURCE], ['Weapon + source', WEAPON, SOURCE],
+          ].map(([label, first, second]) => {
+            const pair = breakPair(first, second);
+            return [label, pair.name, pair.effect];
+          }) } }),
+          { tip: 'Against the Boar King, break the tusks first to soften its blows. Pair them with the hide for more pierce or the snout for stronger protection. Preview combinations in the Monster Codex.' },
+        ],
+        see: ['bosses', 'boss-mechanics', 'monster-armour'],
       },
       {
         id: 'boss-mechanics', title: 'Boss mechanics',

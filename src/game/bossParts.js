@@ -1,52 +1,29 @@
 // A part is a secondary objective on an existing foe. The attack still does
 // its usual damage. Only new HP lost to a directed hit counts towards a break.
-import { raceOf } from '../data/races.js';
+import { TICK_MS } from '../config.js';
+import { bossAnatomy } from '../data/bossAnatomy.js';
+import { BOSS_MECHANICS } from '../data/bossMechanics.js';
 import { supplyAtLevel } from '../data/dropEquipment.js';
 import { lootTier, rewardLevel } from '../data/combatDrops.js';
-
-// Protection, striking limb and the source of the special attack, in order.
-const anatomy = {
-  beast:     ['Hide', 'big_bones', 'Jaws', 'bones', 'Throat', 'earth_rune'],
-  reptile:   ['Scales', 'lizard_skin', 'Fangs', 'bones', 'Tail', 'water_rune'],
-  dragon:    ['Scales', 'dragon_bones', 'Claws', 'big_bones', 'Fire sac', 'fire_rune'],
-  aquatic:   ['Scales', 'pearl', 'Jaws', 'bones', 'Fin', 'water_rune'],
-  bug:       ['Carapace', 'earth_rune', 'Mandibles', 'mind_rune', 'Feelers', 'nature_rune'],
-  avian:     ['Plumage', 'feather', 'Talons', 'bones', 'Wing', 'air_rune'],
-  undead:    ['Ribcage', 'big_bones', 'Hands', 'bones', 'Skull', 'death_rune'],
-  spirit:    ['Veil', 'air_rune', 'Grasp', 'mind_rune', 'Essence', 'chaos_rune'],
-  construct: ['Plating', 'iron_ore', 'Fist', 'coal', 'Core', 'earth_rune'],
-  humanoid:  ['Armour', 'iron_ore', 'Weapon', 'iron_bar', 'Charm', 'mind_rune'],
-  demon:     ['Hide', 'big_bones', 'Claws', 'fire_rune', 'Horns', 'chaos_rune'],
-  flora:     ['Bark', 'oak_logs', 'Roots', 'willow_logs', 'Bloom', 'nature_rune'],
-  crab:      ['Shell', 'pearl', 'Pincer', 'fiddler_claw', 'Legs', 'water_rune'],
-  turtle:    ['Shell', 'pearl', 'Beak', 'bones', 'Flippers', 'water_rune'],
-  jellyfish: ['Bell', 'pearl', 'Tentacle', 'water_rune', 'Stingers', 'chaos_rune'],
-  scorpion:  ['Carapace', 'granite', 'Pincers', 'earth_rune', 'Stinger', 'chaos_rune'],
-  slime:     ['Membrane', 'water_rune', 'Tendril', 'earth_rune', 'Nucleus', 'nature_rune'],
-  primate:   ['Hide', 'big_bones', 'Fists', 'bones', 'Throat', 'earth_rune'],
-  bat:       ['Hide', 'big_bones', 'Fangs', 'bones', 'Wing', 'air_rune'],
-  boar_king: ['Hide', 'earth_rune', 'Tusks', 'big_bones', 'Snout', 'nature_rune'],
-  reservoir_serpent: ['Scales', 'python_skin', 'Fangs', 'big_bones', 'Tail', 'water_rune'],
-  mangrove_hydra: ['Scales', 'naga_scale', 'Fangs', 'big_bones', 'Crest', 'nature_rune'],
-  merlion: ['Mane', 'granite', 'Jaws', 'pearl', 'Spout', 'water_rune'],
-  sentosa_kraken: ['Mantle', 'pearl', 'Tentacles', 'water_rune', 'Ink sac', 'chaos_rune'],
-  durian_behemoth: ['Husk', 'earth_rune', 'Spikes', 'oak_logs', 'Seed', 'nature_rune'],
-  night_safari_tiger: ['Hide', 'big_bones', 'Claws', 'bones', 'Whiskers', 'tiger_whisker'],
-  molten_golem: ['Crust', 'granite', 'Fists', 'coal', 'Furnace', 'fire_rune'],
-  rune_golem: ['Plating', 'mithril_ore', 'Fist', 'iron_bar', 'Rune', 'chaos_rune'],
-  the_garuda: ['Plumage', 'garuda_plume', 'Talons', 'big_bones', 'Wing', 'air_rune'],
-  celestial_garuda: ['Plumage', 'garuda_plume', 'Talons', 'big_bones', 'Wing', 'sapphire'],
-};
+import { mechAbilityUsed, MECH_RANGE } from './bossmech.js';
+import { staggerFoe } from './combat.js';
+import { ARMOUR, WEAPON, SOURCE, PART_COSTS, FOLLOW_MS, FOLLOW_BOOST, OPEN_BOOST, COUNTER_BOOST,
+  PIERCE, BLOW_REDUCTION, breakPair } from './bossPartRules.js';
 
 const plans = new WeakMap();
-const thresholds = [0.25, 0.20, 0.15];
+
+// Respawning may recycle a boss at the same level, even if it died before
+// the player landed a hit. Never carry an old selection into its next life.
+export function resetParts(npc) {
+  plans.delete(npc);
+}
 
 function current(npc) {
   const plan = plans.get(npc);
   if (!plan) return;
-  // NPC instances can be recycled at a different level or respawn without
-  // loot. A fresh elite health ledger invalidates progress from that life.
-  if (plan.maxHp !== npc.maxHp || (plan.hit && npc.eliteLowestHp == null && npc.hp === npc.maxHp)) {
+  // Rematch scaling can change the health pool. Respawn explicitly clears
+  // the plan, including when the player never hit the selected part.
+  if (plan.maxHp !== npc.maxHp) {
     plans.delete(npc);
     return;
   }
@@ -58,69 +35,190 @@ export function partPlan(game, npc) {
     || npc.temporary || npc.wave || npc.arenaGhost || npc.ally || npc.townGuard || game.arenaDuel || game.pvpScene) return null;
   const existing = current(npc);
   if (existing) return existing;
-  const def = npc.def, id = def.fieldParent || npc.npcId;
-  const body = anatomy[id] || anatomy[def.sprite] || anatomy[raceOf(def, id)] || anatomy.beast;
+  const def = npc.def, body = bossAnatomy(npc.npcId, def);
   const boss = !!def.boss;
   const tier = lootTier(rewardLevel(def), boss);
   const signature = boss && (def.ability || def.mechanic);
   const block = signature ? 'Block next ' + (def.ability?.name || def.mechanic || 'special')
     : boss ? 'Block next blow' : 'Block next heavy blow';
-  const effects = ['+12 armour pierce', '−25% damage from blows', block];
-  const parts = thresholds.map((fraction, i) => {
+  const effects = ['+' + PIERCE + ' armour pierce', '−' + BLOW_REDUCTION + '% damage from blows', block];
+  const parts = PART_COSTS.map((fraction, i) => {
     const material = body[2 * i + 1];
     const item = supplyAtLevel(material, tier) || 'bones';
     return { name: body[2 * i], item, effect: effects[i], fraction, need: Math.ceil(npc.maxHp * fraction), damage: 0, broken: false };
   });
-  const plan = { parts, boss, signature: !!signature, maxHp: npc.maxHp, limit: boss ? 2 : 1, count: 0, active: null, spent: false };
+  const plan = { parts, boss, signature: !!signature, maxHp: npc.maxHp, limit: boss ? 2 : 1, count: 0, active: null, spent: false,
+    first: null, combo: null, followUntil: 0, recoveryUntil: 0, dodgeUntil: 0, lastCue: -Infinity };
   plans.set(npc, plan);
   return plan;
 }
 
 export function choosePart(game, npc, index) {
   const plan = partPlan(game, npc);
-  if (!plan?.parts[index] || plan.parts[index].broken || plan.count >= plan.limit) return;
+  if (!Number.isInteger(index) || !plan?.parts[index] || plan.parts[index].broken || plan.count >= plan.limit) return;
   plan.active = plan.active === index ? null : index;
 }
 
-export function strikePart(game, npc, dmg) {
+// Track the attacks that actually happened. An idle NPC with a cooling
+// weapon, or a red zone from another foe, cannot open this boss's armour.
+export function recordRecovery(game, npc, dodged = false) {
   const plan = current(npc);
-  if (plan?.active == null || !npc.alive || !game.player.alive || !(dmg > 0)) return;
-  if (game.player.target && game.player.target !== npc) return;
+  if (!plan || plan.parts[ARMOUR].broken || plan.count >= plan.limit) return;
+  if (dodged) plan.dodgeUntil = game.tickCount + 3;
+  else plan.recoveryUntil = game.tickCount + 2;
+}
+
+const now = game => game.playMs ?? (game.tickCount || 0) * TICK_MS;
+const remaining = (game, plan) => Math.max(0, plan.followUntil - now(game)) / 1000;
+const normal = { boost: 1, reason: '', seconds: null };
+const canEnrage = npc => npc.def.ability || npc.def.mechanic !== 'enrage' || (!npc.enraged && npc.hp < npc.maxHp * 0.4);
+
+// One source of truth for the live cue and the hit. A counter is only
+// credited when the main hand really spends it. Off-hand hits still use
+// the normal opening, even while a counter is armed.
+function opening(game, npc, plan, index, counter) {
+  if (plan.count >= plan.limit || plan.parts[index].broken) return normal;
+  const tick = game.tickCount || 0;
+  const exposed = (reason, ticks) => ({ boost: OPEN_BOOST, reason,
+    seconds: Math.max(0, ticks * TICK_MS - (game.tickAcc || 0)) / 1000 });
+  if (counter) return { boost: COUNTER_BOOST, reason: 'Counter ready', seconds: Math.max(0, counter.until - now(game)) / 1000 };
+  if (index === ARMOUR) {
+    if (npc.stunTicks > 0) return exposed('Staggered', npc.stunTicks);
+    if (npc.mechOpeningUntil > tick) return exposed('Exposed', npc.mechOpeningUntil - tick);
+    if (plan.dodgeUntil > tick) return exposed('Dodged', plan.dodgeUntil - tick);
+    if (plan.recoveryUntil > tick) return exposed('Recovering', plan.recoveryUntil - tick);
+  } else if (npc.target === game.player) {
+    const distance = Math.max(Math.abs(npc.x - game.player.x), Math.abs(npc.y - game.player.y));
+    const cast = npc.mech?.type === 'cast' && npc.mech.until >= tick;
+    const close = distance <= 1 && !(npc.groundMoveUntil > tick + 1);
+    const swing = close && !cast && !(npc.stunTicks > 0) && !(plan.boss && npc.aoeCooldown <= 1)
+      && npc.attackCooldown <= 2;
+    if (index === WEAPON && swing) {
+      return exposed(npc.windup ? 'Heavy wind-up' : 'Winding up', Math.max(1, npc.attackCooldown));
+    }
+    if (index === SOURCE) {
+      if (cast && distance <= MECH_RANGE + 2) return exposed('Casting', npc.mech.until - tick);
+      if (plan.signature && canEnrage(npc)) {
+        if (game._ks?.npc === npc && game._ks.until > tick) return exposed('Charging', game._ks.until - tick);
+        if (close && npc.specialCooldown <= 2) return exposed('Special soon', Math.max(1, npc.specialCooldown));
+      } else if (!plan.signature && swing && (plan.boss || npc.windup)) {
+        return exposed(plan.boss ? 'Blow soon' : 'Heavy wind-up', Math.max(1, npc.attackCooldown));
+      }
+    }
+  }
+  const seconds = remaining(game, plan);
+  return seconds > 0 ? { boost: FOLLOW_BOOST, reason: 'Follow-up', seconds } : normal;
+}
+
+export function partOutlook(game, npc, plan) {
+  const c = game.armedCounter;
+  const counter = c?.foe === npc && c.cls === game.jobClass && c.until > now(game) ? c : null;
+  const parts = plan.parts.map((part, index) => {
+    const pair = plan.count === 1 && plan.limit === 2 ? breakPair(plan.first, index) : null;
+    const hint = index === ARMOUR ? 'Hit after a swing, stagger or ground dodge.'
+      : index === WEAPON ? 'Break during wind-up to stop the blow.'
+      : BOSS_MECHANICS[npc.npcId]?.type === 'cast' ? 'Break during a cast to interrupt it instead of saving the block.'
+      : plan.signature ? 'Aim as the special charges. Keep dodging ground attacks.'
+      : plan.boss ? 'Aim just before a blow.' : 'Aim during a heavy wind-up.';
+    return { ...opening(game, npc, plan, index, counter), hint, pair: pair ? pair.name + ' · ' + pair.effect : '' };
+  });
+  return { parts, followSeconds: remaining(game, plan), combo: plan.combo?.name || '', comboEffect: plan.combo?.effect || '' };
+}
+
+// Snapshot before a skill applies its stun or displaces the target. A
+// successful hit should not close the very wind-up the player aimed for.
+export function aimedStrike(game, npc, counter) {
+  const plan = current(npc);
+  if (plan?.active == null || (game.player.target && game.player.target !== npc)) return null;
+  const { boost } = opening(game, npc, plan, plan.active, null);
+  return { index: plan.active, boost: counter ? COUNTER_BOOST : boost, exposed: boost === OPEN_BOOST };
+}
+
+export function directBonus(npc) {
+  return current(npc)?.combo?.damage || 0;
+}
+
+function breakEffect(game, npc, plan, aim) {
+  if (aim.index === WEAPON && aim.exposed) {
+    npc.windup = npc.telegraph = 0;
+    staggerFoe(npc, 3);
+    return 'Swing stopped!';
+  }
+  if (aim.index === SOURCE && npc.mech?.type === 'cast' && npc.target === game.player) {
+    // Use the cast's own interrupt path. Range, cooldown, stance rewards
+    // and the active-mechanic registry must all agree on the result.
+    mechAbilityUsed(game, npc);
+    if (!npc.mech) {
+      plan.spent = true;
+      return 'Cast interrupted!';
+    }
+  }
+  return '';
+}
+
+export function strikePart(game, npc, dmg, aim = aimedStrike(game, npc, false)) {
+  if (!aim || !npc.alive || !game.player.alive || !(dmg > 0)) return;
+  const plan = current(npc);
+  if (!plan || plan.active !== aim.index || game.arenaDuel || game.pvpScene) return;
   const loss = Math.min(npc.hp, npc.eliteLowestHp ?? npc.hp) - Math.max(0, npc.hp - dmg);
   if (!(loss > 0)) return;
-  plan.hit = true;
-  const part = plan.parts[plan.active];
-  part.damage = Math.min(part.need, part.damage + loss);
-  if (part.damage < part.need) return;
+  const part = plan.parts[aim.index];
+  // Multiply only fresh HP lost. Keep half-points between follow-up hits.
+  part.damage = Math.min(part.need, part.damage + loss * aim.boost);
+  if (part.damage < part.need) {
+    if (aim.boost > 1 && now(game) - plan.lastCue >= 1200) {
+      plan.lastCue = now(game);
+      game.addHitsplat(npc, 0, { text: part.name + ' ×' + aim.boost, tint: '#ffdc79', noMerge: true });
+    }
+    return;
+  }
   part.broken = true;
   plan.count++;
   plan.active = null;
-  game.addHitsplat(npc, 0, { text: part.name + ' broken!' });
-  game.spawnSparkle(npc, '#f5c451', 8);
-  game.msg(part.name + ' broken! ' + part.effect + '.', 'combat');
+  const alive = dmg < npc.hp;
+  const reaction = alive ? breakEffect(game, npc, plan, aim) : '';
+  if (plan.count === 1) {
+    plan.first = aim.index;
+    if (plan.limit > 1 && alive) plan.followUntil = now(game) + FOLLOW_MS;
+  } else {
+    plan.followUntil = 0;
+    const pair = plan.combo = breakPair(plan.first, aim.index);
+    if (pair.pierce) plan.parts[ARMOUR].effect = '+' + pair.pierce + ' armour pierce';
+    if (pair.reduction) plan.parts[WEAPON].effect = '−' + pair.reduction + '% damage from blows';
+    if (pair.stagger && alive) staggerFoe(npc, pair.stagger);
+  }
+  game.addHitsplat(npc, 0, { text: reaction || part.name + ' broken!', tint: '#ffdc79', noMerge: true });
+  if (plan.combo && alive) game.addHitsplat(game.player, 0, { text: plan.combo.name, tint: '#76f0cd', noMerge: true });
+  game.spawnSparkle(npc, plan.combo ? '#76f0cd' : '#f5c451', plan.combo ? 15 : 8);
+  game.msg(part.name + ' broken! ' + (plan.spent && aim.index === SOURCE ? reaction : part.effect + '.') +
+    (plan.combo ? ' ' + plan.combo.name + ' · ' + plan.combo.effect + '.' : ''), 'combat');
+  game.bus?.emit('sfx', 'ability:interrupt');
+  game.bus?.emit('boss-parts');
 }
 
 export function brokenPierce(npc) {
-  return current(npc)?.parts[0].broken ? 12 : 0;
+  const plan = current(npc);
+  return plan?.parts[ARMOUR].broken ? plan.combo?.pierce ?? PIERCE : 0;
 }
 
 export function softenBlow(npc, dmg, heavy) {
   const plan = current(npc);
   if (!plan || dmg <= 0) return dmg;
-  if (!plan.signature && (plan.boss || heavy) && plan.parts[2].broken && !plan.spent) {
+  if (!plan.signature && (plan.boss || heavy) && plan.parts[SOURCE].broken && !plan.spent) {
     plan.spent = true;
     return 0;
   }
-  return plan.parts[1].broken ? Math.floor(dmg * 0.75) : dmg;
+  if (!plan.parts[WEAPON].broken) return dmg;
+  return Math.floor(dmg * (100 - (plan.combo?.reduction ?? BLOW_REDUCTION)) / 100);
 }
 
 export function blockSignature(game, npc) {
   const plan = current(npc);
-  if (!plan?.signature || !plan.parts[2].broken || plan.spent) return false;
-  if (!npc.def.ability && npc.def.mechanic === 'enrage' && (npc.enraged || npc.hp >= npc.maxHp * 0.4)) return false;
+  if (!plan?.signature || !plan.parts[SOURCE].broken || plan.spent) return false;
+  if (!canEnrage(npc)) return false;
   plan.spent = true;
   game.addHitsplat(npc, 0, { text: 'Special blocked!' });
-  game.msg('Broken ' + plan.parts[2].name.toLowerCase() + ' stopped the special attack!', 'combat');
+  game.msg('Broken ' + plan.parts[SOURCE].name.toLowerCase() + ' stopped the special attack!', 'combat');
   return true;
 }
 
