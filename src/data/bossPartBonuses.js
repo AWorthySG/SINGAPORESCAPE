@@ -15,6 +15,14 @@ const tire = { reduction: 12, when: high, text: '−12% damage from blows above 
 const fade = { reduction: 14, when: low, text: '−14% damage from blows at 40% boss HP or less' };
 const shield = { reduction: 24, charges: 2, text: '−24% damage from the next 2 blows' };
 
+// Summit breaks reward timing around the middle and closing phases,
+// or staying within reach of the boss after damaging its weapon.
+const fracture = { pierce: 8, when: high, text: '+8 extra armour pierce above 50% boss HP' };
+const pressure = { damage: 10, when: npc => npc.hp > npc.maxHp * .25 && npc.hp <= npc.maxHp * .75,
+  text: '+10% direct damage above 25% and up to 75% boss HP' };
+const clinch = { reduction: 11, when: near, text: '−11% damage from blows within 1 tile' };
+const finale = { damage: 14, when: npc => npc.hp <= npc.maxHp * .2, text: '+14% direct damage at 20% boss HP or less' };
+
 // Armour, weapon, special source, then the alternate source at the field
 // lair. The choice of first break matters. A rush rewards an early break,
 // a shield softens two blows, and a stagger bonus pairs with Off balance.
@@ -153,6 +161,38 @@ const bonuses = {
   sunwheel_stag: [power, stun, rush],
   cable_devourer: [power, shield, stun],
   parade_midnight: [power, stun, guard],
+
+  // Summit hunts, in ladder order. These have no alternate lairs.
+  granite_tusker: [fracture, clinch, stun],
+  kelp_cavalier: [guard, pressure, inside],
+  orchid_mirage: [range, shield, pressure],
+  monsoon_herald: [rush, tire, finale],
+  banyan_matriarch: [pressure, stun, fade],
+  pepper_viper: [inside, clinch, finish],
+  harvest_moon: [shield, stun, pressure],
+  glass_tide: [fracture, guard, range],
+  ashen_huntsman: [finish, stun, clinch],
+  railstorm: [pierce, pressure, tire],
+  rain_tree_stag: [pressure, inside, shield],
+  moonlit_siren: [range, fade, finale],
+  obsidian_smith: [fracture, stun, pressure],
+  brass_widow: [pierce, clinch, rush],
+  hungry_typhoon: [rush, range, pressure],
+  beacon_keeper: [guard, tire, finale],
+  quarry_king: [shield, pressure, stun],
+  ink_emperor: [pressure, clinch, range],
+  twelve_oaks: [fracture, shield, finish],
+  titan_of_the_strait: [pierce, stun, finale],
+  eclipse_hydra: [pressure, range, fade],
+  sunken_crown: [guard, clinch, finish],
+  ruby_garuda: [range, pressure, stun],
+  last_astrologer: [fracture, range, finale],
+  void_jaws: [finish, clinch, pressure],
+  thousand_lamps: [rush, shield, finale],
+  seven_suns: [pressure, stun, finale],
+  starfall_lion: [power, clinch, stun],
+  keeper_of_midnight: [shield, range, finale],
+  dragon_of_first_light: [fracture, pressure, finale],
 };
 
 export function bossPartBonuses(id, def) {

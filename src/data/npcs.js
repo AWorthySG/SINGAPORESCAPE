@@ -16,6 +16,7 @@ import { BESTIARY_SPECIES, BESTIARY_BOSSES, BESTIARY_FORMS } from './bestiary.js
 import { bossTypeFor } from './bossTypes.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from './monsoonHunts.js';
+import { SUMMIT_BOSSES } from './summitHunts.js';
 import { MONSOON_MOVES } from './monsoonCombat.js';
 import { PARADE_MONSTERS, PARADE_BOSSES } from './paradeHunts.js';
 import { PARADE_BY_NPC, PARADE_OUTFITS } from './parade.js';
@@ -717,13 +718,44 @@ for (const b of PARADE_BOSSES) {
   boss.trophyDrops = PARADE_OUTFITS[b.id].map(id => ({ id, chance: combatDropChance(.05) }));
   BOSS_DEFS[b.id] = boss;
 }
-const ALL_BOSS_IDS = [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS, ...MONSOON_BOSSES.map(b => b.id), ...PARADE_BOSSES.map(b => b.id)];
+// Summit levels are already combat levels. Make the health and accuracy
+// from that level, but use the ordinary late-game supply scale for bones,
+// seeds and coins. At 80,000 a raw level-sized stack would dwarf every
+// existing source before the normal siege multiplier was even applied.
+export const SUMMIT_BOSS_IDS = SUMMIT_BOSSES.map(b => b.id);
+const BASE_BOSS_TOP = 9999;
+export const BOSS_TOP_LEVEL = SUMMIT_BOSSES.at(-1).level;
+for (const [i, b] of SUMMIT_BOSSES.entries()) {
+  const body = BOSS_DEFS[b.art];
+  const progress = (b.level - BASE_BOSS_TOP) / (BOSS_TOP_LEVEL - BASE_BOSS_TOP);
+  const tier = 460 + i * 10;
+  const boss = makeBoss(b.id, b.name, body.sprite, b.color, tier, b.zone,
+    Math.min(2.95, (body.scale || 2.2) + .22), tierGear(tier, 1));
+  // Defence and Hitpoints still end at 9,999. Raise pressure through more
+  // frequent specials and larger openings, without an 80k one-shot.
+  Object.assign(boss, {
+    summit: true, noDice: true, wander: 0, habitat: b.habitat, fieldTint: b.tint,
+    tierLevel: tier, level: b.level, ladderLevel: b.level,
+    maxHp: Math.round((4.5 * b.level + 30) * BOSS_TOUGHNESS.hp * (1.12 + .27 * progress)),
+    attack: Math.round(b.level * 1.05), strength: Math.round(b.level * 1.05),
+    defence: Math.round(b.level * .95 * BOSS_TOUGHNESS.defence),
+    maxHit: Math.round(1500 + 1300 * progress),
+    examine: b.lore + ' (level ' + b.level + ')',
+    victoryDrops: [
+      { id: HIGH_TIERS[i % HIGH_TIERS.length].material, qty: 1 + Math.floor(i / 10) },
+      { id: AWORTHY_CREST, qty: 1 + Math.floor(i / 6) },
+    ],
+  });
+  BOSS_DEFS[b.id] = boss;
+}
+const ALL_BOSS_IDS = [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS, ...MONSOON_BOSSES.map(b => b.id), ...PARADE_BOSSES.map(b => b.id), ...SUMMIT_BOSS_IDS];
 
 // Give every boss a special mechanic (cycled) + a special-attack cadence.
 const MECHANICS = ['slam', 'heal', 'summon', 'enrage', 'frenzy'];
 ALL_BOSS_IDS.forEach((id, i) => {
   BOSS_DEFS[id].mechanic = MECHANICS[i % MECHANICS.length];
-  BOSS_DEFS[id].specialEvery = 9;
+  const boss = BOSS_DEFS[id];
+  boss.specialEvery = !boss.summit ? 9 : boss.level >= 50000 ? 7 : 8;
   // Each boss's own signature move and ground-attack patterns (see bossAbilities.js).
   if (BOSS_ABILITIES[id]) BOSS_DEFS[id].ability = BOSS_ABILITIES[id];
 });
@@ -864,10 +896,8 @@ for (const d of Object.values(NPCS)) {
   if (typeof d.examine === 'string') d.examine = d.examine.replace(`(level ${old})`, `(level ${lvl})`);
 }
 
-// The boss ladder reaches level 9999: on top of the stretch above, each boss's
-// level is raised by a factor that climbs from x1 for the weakest boss to the
-// one that puts the strongest at BOSS_TOP_LEVEL, with its stats scaled to match.
-export const BOSS_TOP_LEVEL = 9999;
+// Fit only the original ladder to 9,999. Appending Summit bosses must
+// leave old lairs, their recommended levels and loot thresholds intact.
 {
   // The starter bosses keep their own levels: counting them in would move every other boss.
   for (const d of Object.values(NPCS)) if (d.starter && !d.ladderLevel) d.ladderLevel = d.level;
@@ -875,8 +905,8 @@ export const BOSS_TOP_LEVEL = 9999;
   const lo = Math.min(...bosses.map((d) => d.level)), hi = Math.max(...bosses.map((d) => d.level));
   for (const d of bosses) {
     const old = d.level;
-    const k = hi > lo ? 1 + (BOSS_TOP_LEVEL / hi - 1) * (old - lo) / (hi - lo) : 1;
-    const lvl = Math.min(BOSS_TOP_LEVEL, Math.round(old * k));
+    const k = hi > lo ? 1 + (BASE_BOSS_TOP / hi - 1) * (old - lo) / (hi - lo) : 1;
+    const lvl = Math.min(BASE_BOSS_TOP, Math.round(old * k));
     d.ladderLevel = lvl;
     if (lvl === old) continue;
     const r = lvl / old;
@@ -1046,7 +1076,7 @@ export const FIELD_MONSTER_IDS = ALL_MONSTER_IDS.map((id, i) => fieldMonster(NPC
   return def.id;
 });
 // Keep retired lair definitions for saved trophies, pets, and their artwork.
-export const FIELD_BOSS_IDS = ALL_BOSS_IDS.filter(id => !NPCS[id].monsoon && !NPCS[id].parade).map((id, i) => fieldBoss(NPCS[id], id, i, ITEMS)).map((def) => {
+export const FIELD_BOSS_IDS = ALL_BOSS_IDS.filter(id => !NPCS[id].monsoon && !NPCS[id].parade && !NPCS[id].summit).map((id, i) => fieldBoss(NPCS[id], id, i, ITEMS)).map((def) => {
   NPCS[def.id] = def;
   BOSS_ABILITIES[def.id] = def.ability;
   BOSS_MECHANICS[def.id] = def.fieldMechanic;

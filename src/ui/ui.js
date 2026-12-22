@@ -104,6 +104,7 @@ import { installPhoneVitals } from './phoneVitals.js';
 import { installActiveBuffHud } from './activeBuffHud.js';
 import { enrichBuffs } from './activeBuffEffects.js';
 import { bindQuickStep } from './quickStep.js';
+import { installDesktopCombat } from './desktopCombat.js';
 import { bindSkillAim } from './skillAim.js';
 import { installMobilePlay } from './mobileplay.js';
 import { computerControlRows } from './computerControls.js';
@@ -546,6 +547,7 @@ export class UI {
     this._initWindowHotkeys();
     bindPlayButtons(this.game, document, this);
     bindQuickStep(this.game);
+    installDesktopCombat(this);
     this.renderAutoBattle();
 
     this.el.runOrb?.remove();   // no run energy any more: everyone always runs
@@ -786,7 +788,7 @@ export class UI {
       if (bar && !this._panelHidden(bar) && this._equipBestEffects !== gearEffectsKey(this.game)) this._updateEquipBestBar(bar);
       if (this._skillsPanel && !this._panelHidden(this.el.skillsGrid)) {
         this._renderSkillBonuses();
-        if (this._touchLayout?.matches && this.game.playMs >= this._nextSkillPace) this._renderSkillPace();
+        if (this.game.playMs >= this._nextSkillPace) this._renderSkillPace();
       }
     });
     this.bus.on('achievement', () => this._soon('achievements', () => this.renderAchievementPanel()));
@@ -4202,7 +4204,7 @@ export class UI {
   /** Read the HUD's rolling XP history, including when the HUD itself is off.
    *  Let rates decay while this sheet is open even if the player stops. */
   _renderSkillPace() {
-    if (!this._skillsPanel || !this._touchLayout?.matches) return;
+    if (!this._skillsPanel) return;
     const now = this.game.playMs ?? gameNow();
     this._nextSkillPace = now + 15000;
     for (const row of this._skillsPanel.rows) {

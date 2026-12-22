@@ -2,6 +2,47 @@
    pad is installed by touchlayout.js, relative to the device safe area. */
 #step-btn { display: none; }
 
+/* Both pointer layouts use the same world-space landing marker and
+   bearing arrow. Only the button face differs. */
+#step-btn .step-arrow {
+  display: none;
+  place-content: center;
+  border-radius: 50%;
+  background: #172f42;
+  color: #ffe087;
+  pointer-events: none;
+  font: 900 24px/1 sans-serif;
+}
+#step-btn.aiming .step-arrow { display: grid; }
+
+#game-root .step-preview:not([hidden]) {
+  position: fixed;
+  z-index: 8;
+  top: 0;
+  left: 0;
+  width: 42px;
+  height: 25px;
+  border-radius: 50%;
+  border: 3px solid #d0fff1;
+  background: #29cc9677;
+  box-shadow: inset 0 0 0 2px #175950, 0 0 0 2px #123845;
+  pointer-events: none;
+}
+#game-root .step-preview.unsafe {
+  border-color: #ffe2a3;
+  background: #dd4735a8;
+  box-shadow: inset 0 0 0 2px #8a2819, 0 0 0 2px #51261c;
+}
+#game-root .step-preview.unsafe::after {
+  content: "!";
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  font: 1000 18px/1 var(--font);
+  color: white;
+  text-shadow: 0 1px 2px #6e2c16;
+}
+
 @media (pointer: coarse) {
   #game-root[data-hud-mode="combat"]:not(.pvp-scene, .life-active) #step-btn {
     display: grid;
@@ -127,33 +168,7 @@
   #game-root #step-btn.cooling img { opacity: .44; }
   #game-root #step-btn.cooling .step-label { bottom: 29%; font-size: 14px; }
   #game-root #step-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-  #game-root .step-preview:not([hidden]) {
-    position: fixed;
-    z-index: 8;
-    top: 0;
-    left: 0;
-    width: 42px;
-    height: 25px;
-    border-radius: 50%;
-    border: 3px solid #d0fff1;
-    background: #29cc9677;
-    box-shadow: inset 0 0 0 2px #175950, 0 0 0 2px #123845;
-    pointer-events: none;
-  }
-  #game-root .step-preview.unsafe {
-    border-color: #ffe2a3;
-    background: #dd4735a8;
-    box-shadow: inset 0 0 0 2px #8a2819, 0 0 0 2px #51261c;
-  }
-  #game-root .step-preview.unsafe::after {
-    content: "!";
-    position: absolute;
-    inset: 0;
-    text-align: center;
-    font: 1000 18px/1 var(--font);
-    color: white;
-    text-shadow: 0 1px 2px #6e2c16;
-  }
+  #game-root #step-btn .step-arrow { position: absolute; inset: 7%; }
   #game-root #joystick {
     background: radial-gradient(circle, #1c35435c 0 50%, #14333d93 52%);
     border: 2px solid #effdeca6;

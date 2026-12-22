@@ -14,7 +14,7 @@ export function bindQuickStep(game, doc = document) {
   const arrow = doc.createElement('span');
   arrow.setAttribute('aria-hidden', 'true');
   arrow.textContent = '➤';
-  arrow.style.cssText = 'position:absolute;inset:7%;border-radius:50%;background:#172f42;color:#ffe087;pointer-events:none;font:900 24px/1 sans-serif;place-content:center;display:none';
+  arrow.className = 'step-arrow';
   button.appendChild(arrow);
   let press, timer, frame, landing;
   const blocked = () => keyboardBlocked(game.ui, game) || game.photoMode || game.arenaDuel || game.pvpScene;
@@ -48,7 +48,6 @@ export function bindQuickStep(game, doc = document) {
     if (!press) return;
     stopPreview();
     press = null;
-    arrow.style.display = 'none';
     button.classList.remove('pressed', 'cancelled', 'aiming');
     refresh();
   };
@@ -84,7 +83,6 @@ export function bindQuickStep(game, doc = document) {
     const aiming = Math.hypot(x, y) >= DRAG;
     press.dragged ||= aiming;
     press.drag = aiming ? { x, y } : null;
-    arrow.style.display = aiming ? 'grid' : 'none';
     if (aiming) arrow.style.transform = 'rotate(' + Math.atan2(y, x) + 'rad)';
     button.classList.toggle('aiming', aiming);
     button.classList.toggle('cancelled', press.dragged && !aiming);

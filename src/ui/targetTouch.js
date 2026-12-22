@@ -106,6 +106,10 @@ export function installTouchTargeting(game, ui, input, title) {
   let gesture, hold, frame, hide, fade;
   const playing = () => !title.active && !document.hidden && !root.inert && game.player.alive && !ui.modal && !game.photoMode;
   function discardGesture() {
+    if (gesture?.mouse) {
+      window.removeEventListener('mousemove', mouseContact, true);
+      window.removeEventListener('mouseup', mouseContact, true);
+    }
     if (frame != null) cancelGameFrame(frame);
     if (hold != null) clearGameTimer(hold);
     gesture = hold = frame = null;
@@ -131,17 +135,18 @@ export function installTouchTargeting(game, ui, input, title) {
     if (hide != null) clearGameTimer(hide);
     hide = setGameTimeout(close, ms);
   }
-  function choose(hit) {
+  function choose(hit, mouse) {
     close();
     if (!playing()) return;
     if (hit.kind === 'loot') {
       if (game.world.groundItems.includes(hit.ref)) game.collectLoot(true);
       return;
     }
-    if (!game.selectTouchTarget(hit)) game.msg('That target is no longer in reach.', 'system');
+    if (!game.selectTouchTarget(hit, mouse)) game.msg('That target is no longer in reach.', 'system');
   }
   function panel(hits, x, y, preview) {
     if (!playing() || !hits.length) { close(); return; }
+    const mouse = !!gesture?.mouse;
     sheet.replaceChildren();
     sheet.className = 'touch-pick';
     const head = node('div', 'tt-head');
@@ -152,7 +157,7 @@ export function installTouchTargeting(game, ui, input, title) {
     leave.onclick = close;
     head.append(node('b', '', preview ? 'Target details' : 'Choose a target'), leave);
     const list = node('div', 'tt-list');
-    for (const hit of hits) list.append(row(hit, () => choose(hit)));
+    for (const hit of hits) list.append(row(hit, () => choose(hit, mouse)));
     sheet.append(head, list);
     const { kind, ref } = first;
     if (preview && kind !== 'loot') {
@@ -166,7 +171,7 @@ export function installTouchTargeting(game, ui, input, title) {
           close();
           if (!playing()) return;
           if (monster) ui.openBestiary(ref.npcId, ref.def.zone);
-          else if (game.selectTouchTarget(first)) ui.openFishingTackle(ref);
+          else if (game.selectTouchTarget(first, mouse)) ui.openFishingTackle(ref);
         };
         sheet.append(more);
       }
@@ -197,8 +202,19 @@ export function installTouchTargeting(game, ui, input, title) {
     point(x, y);
   }
 
+  // A mouse can leave the canvas during a drag. Keep listening only
+  // until this press ends, and never act on a release over another panel.
+  function mouseContact(event) {
+    if (!gesture?.mouse || (event.type === 'mouseup' && event.button !== 0)) return;
+    const moving = event.type === 'mousemove';
+    if (moving && !(event.buttons & 1)) { close(); return; }
+    if (!moving && event.target !== input.canvas && !gesture.held) { close(); return; }
+    const { left, top } = gesture.bounds;
+    contact(moving ? 'touchmove' : 'touchend', event.clientX - left, event.clientY - top);
+  }
+
   ui.touchTargeting = {
-    begin(x, y, tx, ty, steering) {
+    begin(x, y, tx, ty, steering, mouse = false) {
       close();
       if (!playing()) return;
       const hits = choicesAt(game, x, y, tx, ty);
@@ -207,10 +223,15 @@ export function installTouchTargeting(game, ui, input, title) {
       const first = hits[0];
       const ambiguous = hits.length > 1 && (hits[1].score - first.score < .28 ||
         (hits[1].score <= .76 && hits[1].kind !== first.kind));
-      gesture = { x, y, tx, ty, startX: x, startY: y, steering, hits, ambiguous };
+      gesture = { x, y, tx, ty, startX: x, startY: y, steering, hits, ambiguous, mouse };
+      if (mouse) {
+        gesture.bounds = input.canvas.getBoundingClientRect();
+        window.addEventListener('mousemove', mouseContact, true);
+        window.addEventListener('mouseup', mouseContact, true);
+      }
       // An unambiguous tap still registers immediately for two-thumb play.
       if (first && !ambiguous && first.kind !== 'loot') {
-        if (game.selectTouchTarget(first) && game.worldSelection.locked) {
+        if (game.selectTouchTarget(first, mouse) && game.worldSelection.locked) {
           sheet.className = 'touch-pick tt-glance';
           sheet.replaceChildren(node('b', 'tt-lock', 'Boss locked'));
           place(x, y);
@@ -224,7 +245,7 @@ export function installTouchTargeting(game, ui, input, title) {
       }, 420);
     },
   };
-  input.handlers.contact = (type, x, y) => {
+  function contact(type, x, y) {
     if (!gesture) return;
     if (type === 'touchcancel' || !playing()) { close(); return; }
     const state = gesture;
@@ -240,7 +261,7 @@ export function installTouchTargeting(game, ui, input, title) {
     if (state.dragging) {
       if (frame != null) cancelGameFrame(frame);
       drag();
-      if (state.pick && state.pick.kind !== 'loot') choose(state.pick);
+      if (state.pick && state.pick.kind !== 'loot') choose(state.pick, state.mouse);
       else if (state.pick) panel([state.pick], x, y, false);
       else close();
     } else if (state.held) {
@@ -249,18 +270,22 @@ export function installTouchTargeting(game, ui, input, title) {
     } else if (state.ambiguous || state.hits[0]?.kind === 'loot') {
       panel(state.hits, x, y, false);
     } else {
-      if (!state.hits.length && !state.steering) game.walkOnTap(state.tx, state.ty);
+      if (!state.hits.length && !state.steering) game.walkOnTap(state.tx, state.ty, state.mouse);
       if (!sheet.hidden) dismissAfter(800);
     }
     discardGesture();
     if (!ring.hidden) fade = setGameTimeout(() => { ring.hidden = true; }, 150);
+  }
+  input.handlers.contact = (type, x, y) => {
+    if (!gesture?.mouse) contact(type, x, y);
   };
 
   document.addEventListener('pointerdown', e => {
+    if (gesture?.mouse) close();
     if (!sheet.hidden && !sheet.contains(e.target) && !gesture) close();
   }, true);
   window.addEventListener('keydown', e => {
-    if (!sheet.hidden && e.key === 'Escape') { e.preventDefault(); close(); }
+    if ((!sheet.hidden || gesture) && e.key === 'Escape') { e.preventDefault(); close(); }
   }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) close(); });
   window.addEventListener('blur', close);

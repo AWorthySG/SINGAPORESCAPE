@@ -186,6 +186,7 @@ export class NPC extends Character {
     this.arrowsIn = undefined;    // arrows shot into it, by kind: half come back when it dies (game.js _recoverArrows)
     this._bossBase = undefined; this._bossScaledDef = undefined; this._bossScale = undefined;
     this._bossRematchLevel = 0;
+    this.phaseNumber = 1;
     this.mech = undefined; this.mechHealer = undefined; this._mechCd = undefined; this._mechN = undefined;
     this.mechOpeningUntil = 0; this.mechOpeningDamage = 1;
     this.eliteLowestHp = undefined;
@@ -555,6 +556,12 @@ export class NPC extends Character {
 
   respawn() {
     resetParts(this);
+    if (this.def.summit) {
+      this.phaseNumber = 1;
+      this._hzi = -1;
+      this._mechCd = undefined;
+      this.reflectTicks = this.castT = 0;
+    }
     this.alive = true;
     this.deathT = 0;
     this._fallCenter = null;

@@ -1,4 +1,4 @@
-// Phone shortcuts reuse the regular game commands and the existing panel and
+// Dock shortcuts reuse the regular game commands and the existing panel and
 // modal navigation. Nothing here polls for input or runs its own frame loop.
 import { TICK_MS } from '../config.js';
 import { requestGameFrame } from '../core/loop-controller.js';
@@ -33,6 +33,8 @@ function button(text, run, icon) {
 }
 
 function leavePanel(ui) {
+  // A shortcut in a floating window should never fold another open view.
+  if (ui.el.sidepanel.classList.contains('desk-shortcuts')) return;
   if (!ui._collapse.panelPinned && !ui.el.sidepanel.classList.contains('collapsed')) ui._collapseApply.panel(true);
 }
 
@@ -76,7 +78,9 @@ function abilityWheel(ui) {
     const prompt = node('div', 'mc-live');
     const guide = node('details', 'pd-timing');
     guide.append(node('summary', '', 'Costs and timings'));
-    const hint = node('p', 'pd-hint', moving ? 'Choose an ability to put first on the wheel.' : 'Tap to use. Hold Combat in the dock to reopen.');
+    const hint = node('p', 'pd-hint', moving ? 'Choose an ability to put first on the wheel.'
+      : ui._touchLayout?.matches ? 'Tap to use. Hold Combat in the dock to reopen.'
+      : 'Click an ability to use it. Right-click Combat to reopen the wheel.');
     const controls = node('div', 'pd-controls');
     const redraw = () => ui.modal.render(body);
     const skills = [];
@@ -170,13 +174,21 @@ function abilityWheel(ui) {
 function recentNotices(ui, journal) {
   const entries = [];
   let unread = false;
-  const inbox = button('Notices', open);
+  const buttons = [];
+  const label = () => unread ? 'New notices' : 'Notices';
+  // A desktop journal and its detached views can be visible together.
+  const inbox = () => {
+    const b = button(label(), open);
+    buttons.push(b);
+    return b;
+  };
   const mark = value => {
     if (value === unread) return;
     unread = value;
     journal.classList.toggle('pd-unread', unread);
-    inbox.firstElementChild.textContent = unread ? 'New notices' : 'Notices';
-    journal.setAttribute('aria-description', unread ? 'New notices. Hold to read.' : 'Hold to read recent notices.');
+    for (const b of buttons) b.firstElementChild.textContent = label();
+    const gesture = ui._touchLayout?.matches ? 'Hold' : 'Right-click';
+    journal.setAttribute('aria-description', (unread ? 'New notices. ' : '') + gesture + ' to read recent notices.');
   };
   function open() {
     ui.openModal('Recent notices', body => {
@@ -242,19 +254,17 @@ function dockGestures(ui, tabs, shortcuts) {
 }
 
 export function installPhoneDock(ui) {
-  if (!ui._touchLayout?.matches || ui.game.deviceProfile?.detected !== 'phone') return null;
+  const touch = !!ui._touchLayout?.matches;
   const tabs = document.getElementById('panel-tabs');
   const subtabs = document.getElementById('panel-subtabs');
   const journal = tabs?.querySelector('[data-view="quests"]');
   if (!journal || !subtabs) return null;
-  ui.el.sidepanel.classList.add('phone-enhanced');
-  const tools = node('div', 'pd-tools');
-  subtabs.after(tools);
+  ui.el.sidepanel.classList.add(touch ? 'phone-enhanced' : 'desk-shortcuts');
   const notices = recentNotices(ui, journal);
   const canvas = node('canvas');
   let portrait;
   const gear = () => {
-    if (!canvas.isConnected) return;
+    if (!canvas.isConnected || canvas.closest('.panel-view.hidden')) return;
     if (portrait) return portrait(canvas, ui.game, 2);
     import('./wardrobeui.js').then(m => {
       portrait = m.drawWardrobe;
@@ -270,12 +280,24 @@ export function installPhoneDock(ui) {
     combat: () => abilityWheel(ui),
     quests: notices.open,
   };
-  dockGestures(ui, tabs, shortcuts);
+  if (touch) dockGestures(ui, tabs, shortcuts);
   for (const [view, label] of Object.entries({ equipment: 'compare gear', skills: 'choose a life skill', combat: 'open the ability wheel', quests: 'read recent notices' })) {
-    tabs.querySelector('[data-view="' + view + '"]')?.setAttribute('aria-description', 'Hold to ' + label + '. Swipe up to expand.');
+    const tab = tabs.querySelector('[data-view="' + view + '"]');
+    if (!tab) continue;
+    const hint = touch ? 'Hold to ' + label + '. Swipe up to expand.' : 'Right-click to ' + label + '.';
+    tab.setAttribute('aria-description', hint);
+    if (!touch) {
+      tab.title += ' · ' + hint;
+      tab.addEventListener('contextmenu', event => {
+        if (event.defaultPrevented || ui.modal || ui._cardOpen) return;
+        event.preventDefault();
+        ui._dropTips?.();
+        shortcuts[view]();
+      });
+    }
   }
   const actions = {
-    equipment: [preview, button('Compare gear', shortcuts.equipment)],
+    equipment: () => [preview, button('Compare gear', shortcuts.equipment)],
     skills: () => [button('Life skills', shortcuts.skills), ...[
       ['mining', 'Mine'], ['woodcutting', 'Chop'], ['fishing', 'Fish'], ['diving', 'Dive'],
       ['farming', 'Garden'], ['hunter', 'Hunt'], ['archaeology', 'Dig'],
@@ -283,18 +305,42 @@ export function installPhoneDock(ui) {
       leavePanel(ui);
       startLifeSkill(ui.game, id, ui);
     }, skillIconSVG(id, 24)))],
-    combat: [button('Ability wheel', shortcuts.combat), button('Live Arena', () => {
+    combat: () => [button('Ability wheel', shortcuts.combat), button('Live Arena', () => {
       leavePanel(ui);
       ui.openArena();
     }), button('Attack next', () => {
       leavePanel(ui);
       ui.game.nextTarget();
     })],
-    quests: [notices.inbox, button('Game log', () => {
+    quests: () => [notices.inbox(), button('Game log', () => {
       leavePanel(ui);
       ui._collapseApply.chat(false);
     })],
   };
+  if (!touch) {
+    // Float and dock move the actual section, so put the desktop row inside
+    // it. A separate row per subview keeps a detached window usable while
+    // a different tab is open. Create each row only on its first visit.
+    const mounted = new WeakSet();
+    const show = tab => {
+      if (!actions[tab]) return;
+      const section = ui.el.sidepanel.querySelector('#panel-body .panel-view:not(.hidden)');
+      if (!section) return;
+      if (!mounted.has(section)) {
+        const row = node('div', 'pd-tools');
+        row.dataset.tab = tab;
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', 'Quick actions');
+        row.append(...actions[tab]());
+        section.prepend(row);
+        mounted.add(section);
+      }
+      if (tab === 'equipment') gear();
+    };
+    return { show, gear, bag, note: notices.note };
+  }
+  const tools = node('div', 'pd-tools');
+  subtabs.after(tools);
   // Whether the row is scrolled sideways, as its scroll events leave it.
   // Setting scrollLeft straight after the tab's own changes made the browser
   // restyle and lay out the page there and then, on every tab tap (up to
@@ -316,11 +362,13 @@ export function installPhoneDock(ui) {
     gear();
   }
   function bag(actions) {
+    const select = !touch && actions.querySelector('[data-select]');
     for (const [id, text] of [['materials', 'Materials'], ['tackle', 'Bait & lures']]) {
       const b = node('button', '', text);
       b.type = 'button';
       b.dataset.filter = id;
-      actions.append(b);
+      if (select) select.before(b);
+      else actions.append(b);
     }
   }
   return { show, gear, bag, note: notices.note };

@@ -79,6 +79,12 @@
 }
 #game-root .touch-pick .tt-row + .tt-row { border-top: 1px solid rgb(20 32 43 / 16%); }
 #game-root .touch-pick .tt-row:active { background: #e4f3e9; }
+@media (hover: hover) and (pointer: fine) {
+  #game-root .touch-pick button { cursor: pointer; }
+  #game-root .touch-pick button.tt-row:hover { background: #e4f3e9; }
+  #game-root .touch-pick .tt-more:hover { background: #a5e7bb; }
+  #game-root .touch-pick .tt-dismiss:hover { background: #ffffff24; }
+}
 #game-root .tt-portrait {
   flex: 0 0 34px;
   display: grid;

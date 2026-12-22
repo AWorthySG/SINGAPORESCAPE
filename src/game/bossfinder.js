@@ -16,6 +16,9 @@ import { killsOf, isDiscovered, codexHabitats } from './codex.js';
 
 /** Every attackable boss, each once. */
 export const BOSS_FINDER_IDS = [...new Set(ALL_BOSS_IDS)].filter((id) => getNpc(id).attackable);
+export const SUMMIT_FINDER_IDS = BOSS_FINDER_IDS.filter(id => getNpc(id).summit)
+  .sort((a, b) => getNpc(a).level - getNpc(b).level);
+const summitRanks = new Map(SUMMIT_FINDER_IDS.map((id, i) => [id, i + 1]));
 
 // Monsters further than this (in tiles, either way) from you don't tick
 // (game.js doTick), so a dead boss out there waits to start its respawn count.
@@ -118,6 +121,7 @@ export function bossEntry(game, id, lairs = bossLairs(game)) {
   const zone = tile ? game.world?.zoneAt?.(tile.x, tile.y)?.name : null;
   return {
     id, name: d.name, level: d.level || 1, discovered: isDiscovered(game, id), kills: killsOf(game, id),
+    summitRank: summitRanks.get(id),
     lair, roaming, x: tile?.x ?? null, y: tile?.y ?? null,
     dist: tile ? chebyshev(p.x, p.y, tile.x, tile.y) : Infinity,
     region: zone || (codexHabitats(game).get(id) || [])[0] || d.zone || 'Unknown',
@@ -145,16 +149,21 @@ export function refreshEntry(game, e) {
 }
 
 /** Every boss's card, in the given order and filtered:
- *  { sort, search, sig (drops my signature weapon), unbeaten }. */
+ *  { sort, search, sig (drops my signature weapon), unbeaten, summit }. */
 export function bossFinderList(game, f = {}) {
   const lairs = bossLairs(game);
   const term = String(f.search || '').trim().toLowerCase();
-  let list = BOSS_FINDER_IDS.map((id) => bossEntry(game, id, lairs));
+  const ids = f.summit ? SUMMIT_FINDER_IDS : BOSS_FINDER_IDS;
+  let list = ids.map((id) => bossEntry(game, id, lairs));
   // An undiscovered boss's name is still searchable, as in the Codex.
-  if (term) list = list.filter((e) => e.name.toLowerCase().includes(term) || e.region.toLowerCase().includes(term));
+  if (term) {
+    const level = term.replaceAll(',', '');
+    list = list.filter((e) => e.name.toLowerCase().includes(term) || e.region.toLowerCase().includes(term)
+      || String(e.level) === level || (e.summitRank && term === 'summit'));
+  }
   if (f.sig) list = list.filter((e) => e.sig);
   if (f.unbeaten) list = list.filter((e) => !e.kills);
-  return sortBosses(game, list, f.sort);
+  return sortBosses(game, list, f.sort ?? (f.summit ? 'level' : 'suggested'));
 }
 
 const regionOrder = (game) => {

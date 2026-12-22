@@ -159,6 +159,7 @@ import { RARE_DROP_TABLE, rollRankLoot, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS } 
 import { MORAL_EVENTS, MORAL_BY_ID, moralCoins, BLESS_MS, BLESS_XP } from '../data/moralEvents.js';
 import { alignmentTier, alignmentStyle, greetingFor } from '../data/alignment.js';
 import { tickBossMechanics, mechAbilityUsed, mechAutoFight, inHazard } from './bossmech.js';
+import { bossPhase } from './bossPhases.js';
 import { favourAttackersInReach, lineUpNext, finishFirst, mustAnswer, NEXT_STICK, deadlyAt, deadlyZone, leaveDeadly } from './autoflow.js';
 import { encounterSignatureDrops, encounterClassEquipment } from '../data/fieldEncounters.js';
 import { signaturePassiveBonus } from '../data/signaturePassives.js';
@@ -995,6 +996,7 @@ export class Game extends GameFields {
     installPotteryDigs(this, finalApproaches);
     installAdditionalDiveSites(this.world, TERRAIN.WATER, finalApproaches);
     installEstateReclaimSites(this, finalApproaches);
+    installRegionalHunts(this, { summit: true });
     // A recording to publish, or what was replayed (null when every step searched).
     this.worldPlacements = finishPlacements(this.world);
   }
@@ -7415,7 +7417,8 @@ export class Game extends GameFields {
     if (!p.alive) return;
     if (BossParts.blockSignature(this, npc)) return;
     this.addShake(3.5, 280);
-    if (npc.def.ability) { this._runBossAbility(npc, npc.def.ability); return; }
+    const ability = bossPhase(npc)?.ability || npc.def.ability;
+    if (ability) { this._runBossAbility(npc, ability); return; }
     switch (npc.def.mechanic) {
       case 'slam': {
         const { atkRoll, defRoll, max } = npcAttackVsPlayer(npc.def, this.skills, this.equipment, p.style);
@@ -7470,14 +7473,17 @@ export class Game extends GameFields {
     const p = this.player;
     if (!p.alive) return;
     // Each boss cycles through its own ground patterns (the default is blast / nova).
-    const list = npc.def.ability?.hazards || ['blast', 'nova'];
+    const list = (bossPhase(npc)?.ability || npc.def.ability)?.hazards || ['blast', 'nova'];
     npc._hzi = ((npc._hzi ?? -1) + 1) % list.length;
     const pattern = list[npc._hzi];
     const squares = this._hazardSquares(pattern, npc, this.playerTile());
+    // Multiple marked tiles form one attack. Resolve its whole footprint
+    // once, including overlapping meteors. Chase has three separate beats.
+    const wave = npc.def.summit && squares.length > 1 && pattern !== 'chase' ? { squares, resolved: false } : null;
     const now = gameNow();
     squares.forEach((sq, i) => {
       const delay = sq.delay ?? (pattern === 'quake' ? 4 : 3);
-      this.hazards.push({ ...sq, npc, kind: pattern, sign: i === 0 || sq.r > 0, fireTick: this.tickCount + delay, start: now, dur: delay * TICK_MS });
+      this.hazards.push({ ...sq, npc, wave, kind: pattern, sign: i === 0 || sq.r > 0, fireTick: this.tickCount + delay, start: now, dur: delay * TICK_MS });
     });
     this.spawnSparkle(npc, '#ff5a5a', 10);
     this.bus.emit('sfx', 'ability:windup');
@@ -7670,6 +7676,9 @@ export class Game extends GameFields {
     const keep = [];
     for (const h of this.hazards) {
       if (!h.npc.alive || !p.alive) continue;               // the boss fell: its attack fizzles
+      // Player attacks resolve before the mechanic tick. A hit across
+      // a threshold can retire a warning on the very tick it would land.
+      if (h.npc.def.summit && bossPhase(h.npc)?.number > h.npc.phaseNumber) continue;
       if (h.monsterMove && h.npc.target !== p) continue;
       if (chebyshev(p.x, p.y, h.cx, h.cy) > 15) continue;   // you've left (teleported away)
       // Follow-up blasts (the "chase" pattern) re-aim at you just before they land.
@@ -7679,9 +7688,12 @@ export class Game extends GameFields {
       if (this.tickCount < h.fireTick) { keep.push(h); continue; }
       this.effects.push({ type: 'blast', x: h.cx * TILE + TILE / 2, y: h.cy * TILE + TILE / 2, r: (h.r + 0.5) * TILE,
         color: h.monsterMove ? h.npc.def.color : h.npc.def.ability?.color, primary: h.sign !== false || !!h.safe, safe: h.safe, life: 380, maxLife: 380 });
+      if (h.wave?.resolved) continue;
+      if (h.wave) h.wave.resolved = true;
       this.addShake(h.monsterMove ? 1.6 : 3.5, 260);
       const t = this.playerTile();
-      if (inHazard(h, t.x, t.y)) {   // (a safe circle's green hole is safe)
+      const struck = h.wave ? h.wave.squares.some(sq => inHazard(sq, t.x, t.y)) : inHazard(h, t.x, t.y);
+      if (struck) {   // (a safe circle's green hole is safe)
         const { max } = npcAttackVsPlayer(h.npc.def, this.skills, this.equipment, p.style);
         let dmg = Math.min(Math.round(max * (h.monsterMove ? 1.35 : 1.8)) + 2, Math.ceil(this.maxHp() * (h.monsterMove ? 0.24 : 0.45)));
         const prot = this.protectFactor();
@@ -11262,7 +11274,7 @@ export class Game extends GameFields {
     const missing = selection.locked && selection.tick !== this.tickCount && !this.nearbyNpcs().includes(ref);
     if (selection.locked) selection.tick = this.tickCount;
     if (!p.alive || chebyshev(p.x, p.y, ref.x, ref.y) > 12
-        || (selection.locked && (missing || !this.touchControls?.lockBoss || !ref.attackable || ref.ally || ref.temporaryAlly))
+        || (selection.locked && (missing || !this._targetControls(selection.mouse)?.lockBoss || !ref.attackable || ref.ally || ref.temporaryAlly))
         || (kind === 'npc' ? !ref.alive : ref.depleted || this.world.objectAt(ref.x, ref.y) !== ref)) {
       this.worldSelection = null;
       return null;
@@ -11725,16 +11737,21 @@ export class Game extends GameFields {
     return picked;
   }
 
-  // A touch menu may outlive a creature or resource. Never apply the old
+  _targetControls(mouse) {
+    return mouse && this.computerControls ? this.computerControls : this.touchControls;
+  }
+
+  // A target menu may outlive a creature or resource. Never apply the old
   // button to a different object that has since occupied the same tile.
-  selectTouchTarget({ kind, ref }) {
+  selectTouchTarget({ kind, ref }, mouse = false) {
     if (!this.player.alive || this.ui?.modal || chebyshev(this.player.x, this.player.y, ref.x, ref.y) > 12) return false;
     if (kind === 'npc') {
       if (!ref.alive || ref.ally || ref.temporaryAlly || !this.nearbyNpcs().includes(ref)) return false;
     } else if (kind !== 'obj' || !ref.def.verb || ref.depleted || this.world.objectAt(ref.x, ref.y) !== ref) return false;
-    const locked = !!(this.touchControls?.lockBoss && kind === 'npc' && ref.attackable && (ref.def.boss || ref.worldBoss));
+    const locked = !!(this._targetControls(mouse)?.lockBoss && kind === 'npc' && ref.attackable && (ref.def.boss || ref.worldBoss));
     const whileSteering = !this._driving && Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD;
     this.worldSelection = { kind, ref, locked, at: this.playMs, whileSteering };
+    if (mouse) this.worldSelection.mouse = true;
     this.actionPulse = null;
     this.updateHover();
     this.ui?.onDirectInput?.();
@@ -11744,11 +11761,11 @@ export class Game extends GameFields {
 
   // Selection is separate from activation. A second thumb can pick a target
   // without taking control from the stick or immediately attacking it.
-  onLeftClick(x, y, touch = false) {
+  onLeftClick(x, y, touch = false, mouse = false) {
     this.ui?.hideContextMenu?.();
     if (!Number.isFinite(x) || !Number.isFinite(y) || this.ui?.modal || !this.player.alive) return;
     const steering = this._driving || Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD;
-    if (steering && !touch) return;
+    if (steering && !touch && !mouse) return;
     this.ui?.onDirectInput?.();
     if (!steering) {
       this.worldSelection = null;
@@ -11757,8 +11774,8 @@ export class Game extends GameFields {
     }
     const { x: tx, y: ty } = this.camera.screenToTile(x, y, this.world.relief);
     if (!this.world.inBounds(tx, ty)) { if (!steering) this.ui?.readWayfindingAt?.(x, y); return; }
-    if (touch && this.ui?.touchTargeting?.begin) {
-      this.ui.touchTargeting.begin(x, y, tx, ty, steering);
+    if ((touch || mouse) && this.ui?.touchTargeting?.begin) {
+      this.ui.touchTargeting.begin(x, y, tx, ty, steering, mouse);
       return;
     }
     const near = this.nearbyNpcs();
@@ -11788,8 +11805,8 @@ export class Game extends GameFields {
     this.walkOnTap(tx, ty);
   }
 
-  walkOnTap(tx, ty) {
-    if (!this.touchControls?.tapToMove || !this.player.alive || this.ui?.modal || this._driving ||
+  walkOnTap(tx, ty, mouse = false) {
+    if (!this._targetControls(mouse)?.tapToMove || !this.player.alive || this.ui?.modal || this._driving ||
         Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD) return;
     const near = this.nearbyNpcs();
     if (this.playerStun > 0 || this.playerRoot > 0 || this._dodging || this._classStepActive()

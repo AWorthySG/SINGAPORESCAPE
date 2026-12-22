@@ -339,7 +339,9 @@ function inspectVisitor(x, y) {
 input.onLeftClick((x, y, event) => {
   if (title.active) return;
   if (event?.shiftKey && inspectVisitor(x, y)) return;
-  handsOn(game); game.onLeftClick(x, y, event?.type === 'touchstart');
+  // Only a real mouse press has a matching mouseup. Forwarded window
+  // dismissals below stay one-shot and cannot leave a gesture waiting.
+  handsOn(game); game.onLeftClick(x, y, event?.type === 'touchstart', event?.type === 'mousedown');
 });
 input.onRightClick((x, y) => {
   if (title.active || inspectVisitor(x, y)) return;

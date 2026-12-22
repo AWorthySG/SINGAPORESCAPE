@@ -4,6 +4,7 @@ import { reachableFrom } from '../data/gatheringLayout.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from '../data/monsoonHunts.js';
 import { PARADE_BOSSES, PARADE_MONSTERS } from '../data/paradeHunts.js';
+import { SUMMIT_BOSSES } from '../data/summitHunts.js';
 import { TERRAIN } from '../data/world.js';
 import { placementStep } from './bakedPlacements.js';
 import { canInhabit } from './habitats.js';
@@ -17,11 +18,11 @@ const isExtraTree = (object) => object?.wild && object.wasWalkable;
 
 // Find ground on the finished layout. Optional wild trees yield to clearings
 // around the hunts, keeping their positions and the rest of the woods stable.
-export function installRegionalHunts(game, { parade = false, expansion = parade } = {}) {
+export function installRegionalHunts(game, { parade = false, summit = false, expansion = parade || summit } = {}) {
   const { world } = game;
   // A prepared island already knows each hunt's tile (bakedPlacements.js),
   // so the clearances the search reads are kept only when it runs.
-  const step = placementStep(world, parade ? 'paradeHunts' : expansion ? 'regionalHuntsExpansion' : 'regionalHunts');
+  const step = placementStep(world, summit ? 'summitHunts' : parade ? 'paradeHunts' : expansion ? 'regionalHuntsExpansion' : 'regionalHunts');
   const searching = !step.replaying;
   const stations = [...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
   const workSites = searching && !expansion ? world.objects.filter((o) => o.def.skill && !o.wild) : [];
@@ -65,9 +66,15 @@ export function installRegionalHunts(game, { parade = false, expansion = parade 
     // A crowded district or narrow beach may need a smaller clearing.
     // Extend the search across the same district, never into another habitat.
     const area = expansion && (compact || boss) && world.zones.find(z => z.name === zone);
+    // Some authored shore tiles move across a district boundary on the
+    // north-up map. Start inside the requested hunting ground in either atlas.
+    if (summit && area) {
+      at.x = Math.max(area.x0, Math.min(area.x1, at.x));
+      at.y = Math.max(area.y0, Math.min(area.y1, at.y));
+    }
     const radius = area ? Math.max(at.x - area.x0, area.x1 - at.x, at.y - area.y0, area.y1 - at.y) : 24;
     const gap = compact ? 2 : boss ? 7 : 5;
-    let reserve = null;
+    let reserve = null, reserveExits = 0;
     for (let r = 0; r <= radius; r++) {
       for (let dy = -r; dy <= r; dy++) {
         // Visit the perimeter in row order, jumping directly between sides.
@@ -86,10 +93,13 @@ export function installRegionalHunts(game, { parade = false, expansion = parade 
             || lairs.some((p) => distanceFrom(x, y, p) <= (compact ? 5 : boss ? 12 : 9))) continue;
           // Keep a reachable alternative on tight shores. Bosses still need
           // two ways out, just as in the main habitat pass.
-          if (compact && !reserve) {
+          if (compact && (!reserve || (summit && reserveExits < DIRECTIONS.length))) {
             const exits = DIRECTIONS.filter(([dx, dy]) => !blocked(x + dx, y + dy)
               && world.stepOk(x, y, x + dx, y + dy));
-            if (exits.length >= (boss ? 2 : 1)) reserve = { x, y };
+            if (exits.length >= (boss ? 2 : 1) && exits.length > reserveExits) {
+              reserve = { x, y };
+              reserveExits = exits.length;
+            }
           }
           if (!hasRoom(x, y, boss && !compact ? LAIR_CLEARANCE : 1)) continue;
           if (expansion ? world.objectsIn(x - gap, y - gap, x + gap, y + gap).some(o => o.def.skill && !o.wild)
@@ -108,12 +118,20 @@ export function installRegionalHunts(game, { parade = false, expansion = parade 
     if (!expansion) for (const tree of world.objectsIn(at.x - radius, at.y - radius, at.x + radius, at.y + radius)) {
       if (isExtraTree(tree)) world.removeObject(tree);
     }
-    game.spawnNpc(npcId, at.x, at.y, { wander: WANDER, overworld: !boss });
-    world.npcSpawns.push({ npcId, ...at, wander: WANDER });
+    const wander = summit ? 0 : WANDER;
+    game.spawnNpc(npcId, at.x, at.y, { wander, overworld: !boss });
+    world.npcSpawns.push({ npcId, ...at, wander });
     reserveResident(at.x, at.y);
     if (boss) lairs.push(at);
   }
 
+  // A separate final step leaves the parade, stations, woodland and all
+  // saved resource coordinates intact. Older recordings lack this step, so
+  // only these lairs need a fresh search. The published island replays it.
+  if (summit) {
+    for (const b of SUMMIT_BOSSES) put(b.id, ...b.site, b.zone, true);
+    return;
+  }
   // Run after the last harvest placements, so even the new lairs cannot
   // displace earlier encounters, thinning choices or saved gathering sites.
   if (parade) {
