@@ -936,8 +936,8 @@ export class UI {
 
   /** Label the Interact button with what it will do right now. */
   setInteractLabel(label) {
-    const a = this.game?.player?.action;
-    const lock = a?.combatLock && a.inReach ? 'Locked' : this.game?._lockSearch ? 'Seeking' : 'Attack';
+    const combatAction = this.game?.player?.action;
+    const lock = combatAction?.combatLock && combatAction.inReach ? 'Locked' : this.game?._lockSearch ? 'Seeking' : 'Attack';
     if (lock !== this._attackLabel) {
       const attack = globalThis.document?.querySelector?.('#attack-btn .atk-label');
       if (attack) attack.textContent = lock;
