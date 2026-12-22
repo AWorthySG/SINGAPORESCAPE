@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES } from '../src/data/classes.js';
 import { comboGuide, manualComboCue, MANUAL_COMBO_MS } from '../src/game/manualCombos.js';
+import { abilityTiming } from '../src/game/skillTiming.js';
 import { paintThumbCombo, thumbChoice, thumbPayoff } from '../src/ui/thumbCombo.js';
 
 test('every class has a compact stat and the correct units for all link and finish effects', () => {
@@ -17,14 +18,14 @@ test('every class has a compact stat and the correct units for all link and fini
   }
 });
 
-function linked() {
-  const row = comboGuide(null, 'pistoler').find(r => r.opener.id === 'quickdraw' && r.link.id === 'fan_the_hammer');
+function linked(jobClass = 'pistoler', pair = 'ZX') {
+  const row = comboGuide(null, jobClass).find(r => r.opener.key + r.link.key === pair);
   const foe = {};
   return {
-    player: { alive: true, target: foe }, jobClass: 'pistoler',
+    player: { alive: true, target: foe }, jobClass,
     _classAbilityTarget() { return this.player.target; },
-    manualCombo: { cls: 'pistoler', stage: 'link', row, foe, ms: MANUAL_COMBO_MS },
-    abilityUnlocked: () => true, abilityTiming: ab => ({ castMs: ab.key === 'B' ? 750 : 0 }),
+    manualCombo: { cls: jobClass, stage: 'link', row, foe, ms: MANUAL_COMBO_MS },
+    abilityUnlocked: () => true, abilityTiming,
   };
 }
 
@@ -52,9 +53,19 @@ test('the thumb prompt yields to an arm, queue, cast or a release later than the
   assert.equal(choose(), null);
   game.casting = null;
   game._attackMotion = { basic: true, ms: 250 };
+  assert.equal(choose(), option.effect, 'an instant ultimate only waits on the weapon');
+  game._attackMotion.ms = 1000;
   assert.equal(choose(), null);
   game._attackMotion.ms--;
   assert.equal(choose(), option.effect);
+});
+
+test('a magic finisher needs time for its cast after the current swing', () => {
+  const game = linked('tuition_teacher', 'ZC');
+  const option = manualComboCue(game).options.find(o => o.skill.id === 'pop_quiz');
+  game._attackMotion = { basic: true, ms: 250 };
+  assert.equal(thumbChoice(game, option, 700), null);
+  assert.equal(thumbChoice(game, option, 701), option.effect);
 });
 
 test('the same button retains its rim and updates only on a new clock step', () => {

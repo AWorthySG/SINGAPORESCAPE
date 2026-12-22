@@ -98,17 +98,21 @@ export const SUNDER_TICKS = 10;
 // itself almost to nothing, so Blood and the life-paid skills stay strong deep
 // into a fight. Auto battle still never pays at or under it.
 export const LIFE_COST_FLOOR = 0.01;
+// World slot Z used to recover in 1.2s. Scale damage per use by the
+// interval ratio, including the Ranger's damage buff in place of a hit.
+const FIRST_ACTIVE_MS = 4000;
+const FIRST_ACTIVE_POWER = FIRST_ACTIVE_MS / 1200;
 // The Ranger's skills are all damage buffs (see the Ranger's entries below):
 // Focused Draw's and Steady Aim's +damage, Camouflage's armour pierce (in %)
 // and Deadeye's +damage on top of sure crits.
-export const RANGER_BUFF = { draw: 0.17, aim: 0.46, pierce: 21, deadeye: 0.52 };
+export const RANGER_BUFF = { draw: 0.17 * FIRST_ACTIVE_POWER, aim: 0.46, pierce: 21, deadeye: 0.52 };
 export const ACTIVE_STRIKE_NOTE = `Each skill hit gets a further ${Math.round((ACTIVE_SKILL_DAMAGE_MULT - 1) * 100)}% damage bonus after the roll.`;
-// Tiers: Z basic attack, X threshold skill, C basic utility, B ultimate.
+// Tiers: Z first active skill, X threshold skill, C basic utility, B ultimate.
 // The listed modifier is per hit. The combat damage floor applies after it,
 // so the full skill beats the best basic roll before crits and passive procs.
-// Cooldowns were cut by a quarter to a third in the skills rework (Z 3 -> 2,
-// X 20 -> 15, C 25 -> 19, B 30 -> 24 ticks); the ultimate stays gated by a full bar.
-const Z = { key: 'Z', cost: 0, build: 12, cd: 2, kind: 'attack', unlock: 1, tier: 'basic' };
+// Cooldowns were cut by a quarter to a third in the skills rework.
+// The first skill uses the frame clock, so it can recover between ticks.
+const Z = { key: 'Z', cost: 0, build: 12, cd: FIRST_ACTIVE_MS / TICK_MS, kind: 'attack', unlock: 1, tier: 'basic' };
 const BF = { key: 'X', cost: THRESHOLD_COST, cd: 15, kind: 'buff', unlock: 1, ticks: 15, tier: 'threshold' };
 const C = { key: 'C', cost: 0, cd: 19, unlock: 1, tier: 'basic' };
 const B = { key: 'B', cost: ULTIMATE_COST, cd: 24, kind: 'attack', unlock: 45, tier: 'ultimate' };
@@ -123,7 +127,7 @@ export const ABILITIES = [
   { ...Z, id: 'arcane_surge', name: 'Arcane Surge', icon: '✨', mode: 'magic', dmgMul: 1.8, guaranteed: true, desc: 'Cast a stronger version of your selected spell.' },
   { ...BF, id: 'mana_flow', name: 'Mana Flow', icon: '💠', mode: 'magic', buff: { dmg: 0.4 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'Cast your selected spell and boost your damage by 40% for 9 seconds.' },
   // ---- Dance (whips) ----
-  { ...Z, id: 'crack', name: 'Chain Crack', icon: '💫', mode: 'dance', cd: 3, dmgMul: 1.56, guaranteed: true, stun: 1, chain: 3, desc: 'Lash your target and up to three more foes. Each bounce travels up to 3 tiles and deals 60% of the first hit’s damage. Stun each foe for 1.2 seconds.' },
+  { ...Z, id: 'crack', name: 'Chain Crack', icon: '💫', mode: 'dance', dmgMul: 1.56, guaranteed: true, stun: 1, chain: 3, desc: 'Lash your target and up to three more foes. Each bounce travels up to 3 tiles and deals 60% of the first hit’s damage. Stun each foe for 1.2 seconds.' },
   { ...BF, id: 'tempo', name: 'Tempo', icon: '🎶', mode: 'dance', buff: { haste: 60, dmg: 0.23 }, rhythm: 5, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Fill your Rhythm bar and lash your target. For 9 seconds, attack 60% faster and deal 23% more damage.' },
   // ---- Shared ----
   { ...C, id: 'brace', name: 'Brace', icon: '🛡️', cd: 6, kind: 'guard', guardTicks: 4, reduce: 0.5, counter: 0.52, desc: 'Take half damage for 2.4s. Reflect 52% of each hit’s damage before the reduction.' },
@@ -193,7 +197,7 @@ const CLASS_ABILITIES = [
   { ...C, id: 'blood_frenzy', cls: 'berserker', mode: 'melee', name: 'Blood Frenzy', icon: '🩸', kind: 'buff', ticks: 8, buff: { lifesteal: 0.25, dmg: 0.35 }, desc: 'For 4.8s, deal 35% more damage and heal for 25% of the damage you deal.' },
   { ...B, id: 'rampage', cls: 'berserker', mode: 'melee', name: 'Rampage', icon: '😡', hits: 4, dmgMul: 1.19, guaranteed: true, cleave: 2, bleed: 0.06, desc: 'Strike 4 times for up to double cleave damage. For 4s, later hits on the main target add 6% of the first hit as bleed damage.' },
   // Juggernaut: warhammers. Stuns and soaks: builds when struck.
-  { ...Z, id: 'earthshaker', cls: 'juggernaut', mode: 'melee', name: 'Earthshaker', icon: '🌋', cd: 3, dmgMul: 1.56, stun: 1, cleave: 1.5, desc: 'Stun your target for 1.2s. This blow deals 50% more cleave damage.' },
+  { ...Z, id: 'earthshaker', cls: 'juggernaut', mode: 'melee', name: 'Earthshaker', icon: '🌋', dmgMul: 1.56, stun: 1, cleave: 1.5, desc: 'Stun your target for 1.2s. This blow deals 50% more cleave damage.' },
   { ...BF, id: 'iron_skin', cls: 'juggernaut', mode: 'melee', name: 'Iron Skin', icon: '🪨', buff: { reduce: 0.35, dmg: 0.29, thorns: 0.51 }, strike: { dmgMul: 1.73, guaranteed: true, stun: 2, cleave: 1.5 }, desc: 'Stun your target for 2.4s and deal 50% more cleave damage. For 9s, deal 29% more damage, take 35% less and reflect 51% of each incoming hit before the reduction.' },
   { ...C, id: 'unbreakable', cls: 'juggernaut', mode: 'melee', name: 'Unbreakable', icon: '🗿', cd: 11, kind: 'guard', guardTicks: 6, build: 5, counter: 0.52, desc: 'Take half damage for 3.6s. Reflect 52% of each hit’s damage before the reduction.' },
   { ...B, id: 'cataclysm', cls: 'juggernaut', mode: 'melee', name: 'Cataclysm', icon: '💥', dmgMul: 4.63, guaranteed: true, stun: 3, cleave: 2, desc: 'Slam the ground to stun the main target for 3.6s. Deal up to double cleave damage.' },
@@ -270,7 +274,7 @@ const CLASS_ABILITIES = [
   { ...C, id: 'mana_shield', cls: 'wizard', mode: 'magic', name: 'Mana Shield', icon: '🔵', kind: 'buff', ticks: 10, buff: { reduce: 0.4, thorns: 0.52 }, desc: 'Shield yourself for 6 seconds. Take 40% less damage and reflect 52% of each hit’s damage before the shield reduces it.' },
   { ...B, id: 'wizard_meteor', cls: 'wizard', mode: 'magic', name: 'Meteor', icon: '☄️', dmgMul: 4.25, guaranteed: true, instant: true, stun: 2, desc: 'Drop a meteor on a group of foes. Stun the main target for 2.4 seconds.' },
   // Sorcerer: wands. Curses and life-drain; kills feed the dark.
-  { ...Z, id: 'hex', cls: 'sorcerer', mode: 'magic', name: 'Hex', icon: '🧿', cd: 3, dmgMul: 1.5, stun: 1, desc: 'Stun your target for 1.2 seconds and curse it for 6 seconds to strengthen Soul Siphon. Kill the foe or hit it with Chaos Storm to spread the curse once. Up to three foes within 3 tiles share the time left.' },
+  { ...Z, id: 'hex', cls: 'sorcerer', mode: 'magic', name: 'Hex', icon: '🧿', dmgMul: 1.5, stun: 1, desc: 'Stun your target for 1.2 seconds and curse it for 6 seconds to strengthen Soul Siphon. Kill the foe or hit it with Chaos Storm to spread the curse once. Up to three foes within 3 tiles share the time left.' },
   { ...BF, id: 'dark_pact', cls: 'sorcerer', mode: 'magic', name: 'Dark Pact', icon: '👻', buff: { haste: 60, lifesteal: 0.1 }, strike: { dmgMul: 1.73, guaranteed: true, lifesteal: 0.3 }, desc: 'Fire a soul bolt that heals you for 30% of its damage. For 9 seconds, cast 60% faster and heal for an extra 10% of the damage you deal.' },
   { ...C, id: 'soul_siphon', cls: 'sorcerer', mode: 'magic', name: 'Soul Siphon', icon: '🌀', cd: 11, kind: 'attack', instant: true, dmgMul: 1.26, lifesteal: 0.5, build: 8, desc: 'Drain life from your target to heal for 50% of the damage dealt. Against a cursed foe, deal 25% more damage and heal for 75% of the hit.' },
   { ...B, id: 'chaos_storm', cls: 'sorcerer', mode: 'magic', name: 'Chaos Storm', icon: '🌩️', dmgMul: 3.88, guaranteed: true, instant: true, crit: true, desc: 'Land a guaranteed critical hit on your target and nearby foes. If the main target has Hex, up to three foes within 3 tiles can share the remaining curse. Hex spreads only once.' },
@@ -319,11 +323,13 @@ for (const { id: cls, style: mode, techniques } of PROFESSIONS) {
 export const AOE_TILES = 3;
 for (const a of ABILITIES) {
   if (a.kind === 'passive') continue;
-  // Round each balance pass to whole ticks. The first active skill needs
-  // two ticks (1.2s) between casts even on the fastest class rotations.
+  if (a.key === 'Z') {
+    if (a.kind === 'attack') a.postRollMult = FIRST_ACTIVE_POWER;
+    continue;
+  }
+  // Other active skills keep both balance reductions in whole ticks.
   const previous = Math.min(a.cd - 1, Math.round(a.cd * 0.8));
-  const minimum = a.key === 'Z' ? 2 : 1;
-  a.cd = Math.max(minimum, Math.min(previous - 1, Math.round(previous * 0.75)));
+  a.cd = Math.max(1, Math.min(previous - 1, Math.round(previous * 0.75)));
   if (a.key === 'B' && a.kind === 'attack' && !a.sweep) a.aoe = AOE_TILES;
 }
 

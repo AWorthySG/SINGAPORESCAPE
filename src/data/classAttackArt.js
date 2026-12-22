@@ -111,31 +111,13 @@ const STRIKE_IMPACT = {
 };
 
 const WEAPON_MOTIF = {
-  dagger: 'daggers', kerambit: 'hooks', katana: 'iaijutsu', claws: 'claws',
-  sword: 'sword', longsword: 'sword', '2h_sword': 'sword', scimitar: 'slash', parang: 'slash',
-  mace: 'mace', warhammer: 'hammer', battleaxe: 'axe', halberd: 'halberd', spear: 'spear', toya: 'staff',
-  shortbow: 'arrows', longbow: 'rail', crossbow: 'quarrel', pistol: 'rounds', rifle: 'rail',
-  service_carbine: 'rounds', chakram: 'chakram', shuriken: 'shuriken', casting_rod: 'hook',
+  dagger: 'daggers', katana: 'iaijutsu', claws: 'claws',
+  sword: 'sword', longsword: 'sword', '2h_sword': 'sword', scimitar: 'slash',
+  mace: 'mace', warhammer: 'hammer', battleaxe: 'axe', halberd: 'halberd', spear: 'spear',
+  shortbow: 'arrows', longbow: 'rail', pistol: 'rounds', rifle: 'rail',
+  service_carbine: 'rounds', shuriken: 'shuriken', casting_rod: 'hook',
   censer: 'censer', orb: 'orb', staff: 'bolt', wand: 'bolt', whip: 'whip', fan: 'fan',
 };
-// Change the literal weapon shape with a secondary equipped. Class symbols,
-// such as the Marshal's barrier and Wizard's rune, express the skill itself.
-const WEAPON_DETAIL = {
-  crossbow: {
-    arrows: 'quarrel', arrowRain: 'quarrels', rail: 'quarrel', rounds: 'quarrels',
-    bobber: 'quarrel', hook: 'quarrel', fish: 'ripple', jet: 'quarrel', net: 'quarrel',
-  },
-  chakram: { rounds: 'chakram', salvo: 'chakram', rail: 'chakram', shuriken: 'chakram', net: 'chakram', camera: 'aperture' },
-  orb: { censer: 'orb' },
-  fan: { whip: 'fan' },
-  kerambit: { claws: 'hooks', shears: 'hooks', daggers: 'hooks' },
-  parang: { axe: 'slash', sword: 'slash', iaijutsu: 'slash', umbrella: 'slash', umbrellaJab: 'slash', spatula: 'slash' },
-  toya: {
-    axe: 'staff', halberd: 'staff', mace: 'staff', hammer: 'staff', spear: 'staff', sword: 'staff',
-    baton: 'staff', wrench: 'staff', wheel: 'staff', kettlebell: 'staff', barbell: 'staff',
-  },
-};
-
 // A second, moving silhouette identifies the action even if the class uses
 // the same prop for several skills, or a secondary weapon replaces that prop.
 // Keep this independent of the weapon and of the class palette.
@@ -177,8 +159,8 @@ export function classAttackArt(classId, skill = null, stage = null, weapon = nul
   const authored = impact || SHARED_MOTIF[skill.id] || (skill.alternate ? art.alternate : art[skill.key]);
   const volley = special && skill.hits > 1 && (weapon === 'shortbow' || weapon === 'longbow');
   const motif = authored || (volley ? 'arrowRain' : special && WEAPON_MOTIF[weapon]) || art.motif;
-  if (stage === 'support') return { motif: motif === 'draw' && weapon === 'crossbow' ? 'quarrel' : motif, color, bright };
+  if (stage === 'support') return { motif, color, bright };
   // A caught blade opens at the foe. During the guard it rests across its caster.
   if (motif === 'scabbard' && stage === 'hit') return { motif: 'iaijutsu', color, bright };
-  return { motif: WEAPON_DETAIL[weapon]?.[motif] ?? motif, color, bright };
+  return { motif: weapon === 'fan' && motif === 'whip' ? 'fan' : motif, color, bright };
 }

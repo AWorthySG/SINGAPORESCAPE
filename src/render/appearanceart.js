@@ -187,7 +187,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     if (mascot) {
       // The mascot's small mittens are painted over the grips.
       if (part !== 'fist') {
-        const crimson = sleeveClass === 'swordsman' && x === sx && (mainType === 'sword' || mainType === 'parang');
+        const crimson = sleeveClass === 'swordsman' && x === sx && mainType === 'sword';
         drawMascotSleeve(ctx, x, y, px, py, opts.shadow, crimson ? null : sleeve, supporting, opts.low || opts.anim?.low, joint);
         return false;
       }

@@ -112,7 +112,7 @@ import { agilityLapKey, recordAgilityLap, recordFishHaul } from './fieldrecords.
 import { gatherRaincaps, installFieldSites, syncFieldSites } from './fieldweather.js';
 import { syncWeatherChanges } from './weatherChanges.js';
 import {
-  playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, hitRollMin, skillDamageBoost, activeStrikeDamage, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
+  playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, hitRollMin, skillDamageBoost, activeStrikeDamage, scaleSkillRoll, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
   playerRangedVsNpc, arrowShot, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, critMultiplier, expectedCritMultiplier, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
   playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
@@ -3304,7 +3304,7 @@ export class Game extends GameFields {
   _offHandBlow(npc, max, mods, fx) {
     this._hand = 'off';
     const offMax = this._offHandMax(max, mods.off.dmgM);
-    let dmg = rollHit(offMax);
+    let dmg = scaleSkillRoll(rollHit(offMax), mods.ability);
     const raw = dmg;
     const c = this._critHit(dmg, mods.off.critCh); dmg = c.dmg;
     const strike = this._handStrike(npc);

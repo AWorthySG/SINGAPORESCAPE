@@ -26,6 +26,9 @@ const clock = ms => {
 };
 const bands = ['', 'Close', 'Mid', 'Far'];
 const duration = ms => +(ms / 1000).toFixed(3) + 's';
+const releaseLabel = (key, windup) => windup
+  ? duration(windup) + (key === 'Z' ? ' wind-up' : ' cast')
+  : 'Instant';
 
 // Use the same guide in the lobby and on the board. The selected class
 // affects actual timing, so read the same numbers as the live engine.
@@ -37,7 +40,7 @@ export const manualControls = `
   <p><b>Aiming</b> · The dashed ring shows maximum range. Arrows point along the shot or swing. The first rival caught in the shaded area takes the hit. A red cross marks cover. Mint arrows show your dash or retreat.</p>
   <p><b>Touch</b> · Move with the stick while aiming with your other thumb. Tap a rival to switch targets. With Lock off, tap the field to attack that spot.</p>
   <p><b>Combo</b> · Queue a skill during a locked basic attack or in the final ${FOLLOW_WINDOW / 1000}s of another move. A queued tap tracks that rival until casting starts. A queued drag keeps its direction. Tap again or press Esc to cancel.</p>
-  <p><b>Defend</b> · Tap Guard or press G to block. Use it while moving to dodge. Both interrupt a cast. Missed and interrupted attacks still spend SP and start their cooldown.</p>`;
+  <p><b>Defend</b> · Tap Guard or press G to block. Press it while moving to dodge. Both cancel an unfinished wind-up or recovery. Released shots keep flying. Missed and interrupted attacks still spend SP and start their cooldown.</p>`;
 
 export function liveStatsText(cls) {
   const { aspd, haste } = liveStats(cls);
@@ -46,7 +49,10 @@ export function liveStatsText(cls) {
 
 export function liveGuide(node, cls) {
   const intro = document.createElement('p');
-  intro.textContent = `${liveStatsText(cls)}. Attack speed sets your basic attack interval. Haste shortens the variable part of skill casts and cooldowns. Recover ${SP_REGEN} SP per second, up to ${MAX_SP}. Each cast locks your aim when it starts.`;
+  const timing = liveTiming(cls, 'X').windup
+    ? 'Haste shortens spell casts and skill cooldowns. Your ultimate releases instantly.'
+    : 'Your active skills release instantly. Haste shortens skill cooldowns.';
+  intro.textContent = `${liveStatsText(cls)}. Attack speed sets your basic attack interval. ${timing} Projectiles still take time to travel. Recover ${SP_REGEN} SP per second, up to ${MAX_SP}. Each move locks your aim when it starts.`;
   const combo = document.createElement('p');
   const [first, options] = FOLLOW_UPS[cls];
   combo.className = 'lb-combo-guide';
@@ -64,7 +70,7 @@ export function liveGuide(node, cls) {
     if (!passive) {
       const { cost, cooldown, windup, recovery } = liveTiming(cls, key);
       const times = [cost + ' SP', duration(cooldown) + ' cooldown'];
-      if (windup) times.push(duration(windup) + ' cast');
+      if (key !== 'G') times.push(releaseLabel(key, windup));
       if (recovery && key !== 'G') times.push(duration(recovery) + ' recovery');
       row.querySelector('small').textContent = times.join(' · ');
     }
@@ -115,7 +121,7 @@ function fighterCard(node, cls, user, mine, look) {
     if (fighter.armourUntil > now && fighter.armour) tags.push('Shield ' + Math.ceil(fighter.armour));
     if (fighter.auto) tags.push('Auto');
     const cast = fighter.cast;
-    const busy = cast?.end > now && cast.key !== 'G';
+    const busy = cast?.end > now && now >= cast.start && cast.key !== 'G';
     const winding = busy && now < cast.hit;
     const elapsed = busy ? now - (winding ? cast.start : cast.hit) : 0;
     const length = busy ? (winding ? cast.hit - cast.start : cast.end - cast.hit) : 1;
@@ -585,7 +591,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     const passive = key === 'B' && !!PROFILES[cls].B.passive;
     const name = key === 'G' ? 'Guard / Dodge' : ab.name;
     const icon = key === 'G' ? skillIconSVG('defence', 40) : abilityIconHTML(ab.id, 40);
-    const { cost, cooldown } = liveTiming(cls, key);
+    const { cost, cooldown, windup } = liveTiming(cls, key);
     const button = document.createElement(passive ? 'div' : 'button');
     button.className = 'lb-skill';
     button.dataset.key = key;
@@ -593,8 +599,9 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       <kbd>${passive ? 'Passive' : key}</kbd>${cost ? '<small>' + cost + ' SP</small>' : ''}<b></b><span class="lb-cd" hidden></span>`;
     const label = button.querySelector('b');
     label.textContent = key === 'Z' ? 'Attack' : key === 'G' ? 'Guard' : name;
-    const tip = name + ' · ' + liveSkillText(cls, key);
-    const slot = { button, label, name, passive, cost, cooldown, hint: tip, cd: button.querySelector('.lb-cd') };
+    const timing = passive || key === 'G' ? '' : releaseLabel(key, windup);
+    const tip = [name, timing, liveSkillText(cls, key)].filter(Boolean).join(' · ');
+    const slot = { button, label, name, timing, passive, cost, cooldown, hint: tip, cd: button.querySelector('.lb-cd') };
     controls.set(key, slot);
     strip.appendChild(button);
     const describe = () => setText(hint, tip);
@@ -667,7 +674,8 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       setAttr(slot.button, 'aria-disabled', !ready && !buffer && !queued);
       const status = queued ? ', queued, press again to cancel' : option ? ', ' + choices[key]
         : remaining ? ', cooldown ' + seconds(remaining) : low ? ', low SP' : '';
-      setAttr(slot.button, 'aria-label', slot.name + ', ' + key + (slot.cost ? ', ' + slot.cost + ' SP' : '') + status);
+      setAttr(slot.button, 'aria-label', slot.name + ', ' + key + (slot.timing ? ', ' + slot.timing : '')
+        + (slot.cost ? ', ' + slot.cost + ' SP' : '') + status);
     }
     const combo = options?.length && opener + ' → ' + options.join(' or ') + ' · ' + options.map(key => choices[key]).join(' / ');
     const detail = selecting ? (drag.choice ? 'Select · ' + users[drag.choice.seat] : 'Aim at a rival in range') : held?.detail;

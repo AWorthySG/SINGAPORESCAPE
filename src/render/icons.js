@@ -581,8 +581,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   `;
   const WBUILD = { dagger: blade, sword: blade, scimitar: scim, mace, longsword, battleaxe, warhammer, '2h_sword': twohander, spear, claws, katana, halberd,
     pistol, shuriken, cane, rifle,
-    // Secondary weapon types: vector fallbacks borrowed from their nearest kin.
-    parang: scim, kerambit: blade, toya: spear, crossbow: rifle, chakram: shuriken, orb: (c, hi) => ringIcon(hi, c), fan: capeIcon,
+    orb: (c, hi) => ringIcon(hi, c), fan: capeIcon,
     knuckles: gloves, monk_gloves: gloves, censer: (c, hi) => ringIcon(hi, c) };
   const ABUILD = { med_helm: helm, full_helm: helm, chainbody: plate, platebody: plate, platelegs: legs, sq_shield: shield, kiteshield: shield, gauntlets: gloves, boots, plateskirt, buckler,
     scout_hood: helm, scout_jerkin: plate, scout_breeches: legs,
@@ -1251,8 +1250,8 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   for (const id of TINKER_ITEM_IDS) ITEM_ART.add(id);
   for (const t of ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'dragon', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal']) {
     for (const w of ['pistol', 'shuriken', 'cane', 'scout_hood', 'scout_jerkin', 'scout_breeches']) ITEM_ART.add(`${t}_${w}`);
-    // Secondary weapons, quivers, Fisher tackle boxes, and scout, hide and mage gloves and boots.
-    for (const w of ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'rifle', 'quiver', 'tackle_box',
+    // Class weapons, quivers, Fisher tackle boxes, and scout, hide and mage gloves and boots.
+    for (const w of ['orb', 'fan', 'rifle', 'quiver', 'tackle_box',
       'scout_gloves', 'scout_boots', 'hide_vambraces', 'hide_boots', 'mage_gloves', 'mage_boots']) ITEM_ART.add(`${t}_${w}`);
     // The Monk's monk knuckles and monk gloves and the Zealot's censers (art pack IC-2 to IC-4).
     for (const w of ['knuckles', 'monk_gloves', 'censer']) ITEM_ART.add(`${t}_${w}`);

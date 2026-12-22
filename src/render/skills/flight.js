@@ -1,6 +1,5 @@
 // One set of silhouettes and trails for world combat, the skill viewer and
 // the Arena. Callers supply the release point and the target in scene units.
-import { weaponTypeOf } from '../../data/classes.js';
 import { shotLift } from '../airdepth.js';
 import { drawArrowContact } from '../arrowcontact.js';
 import { arrowLook, drawArrowFlight } from '../arrowflight.js';
@@ -38,18 +37,12 @@ function coin(ctx, t, calm, accent) {
 
 function thrown(ctx, shot, t, calm, accent) {
   const img = shot.thrown && itemIconImage(shot.thrown);
-  const ring = (weaponTypeOf(shot.thrown) || shot.gun) === 'chakram';
   ctx.rotate(calm ? 0 : t * 28);
   ctx.scale(1.3, 1.3);
   ctx.beginPath();
-  if (ring) {
-    ctx.arc(0, 0, 6, 0, Math.PI * 2);
-    ctx.moveTo(3.7, 0); ctx.arc(0, 0, 3.7, 0, Math.PI * 2, true);
-  } else {
-    for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4, r = i % 2 ? 1.8 : 6;
-      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, r = i % 2 ? 1.8 : 6;
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
   }
   ctx.closePath();
   outline(ctx, accent, 3.2, .52);
@@ -60,7 +53,7 @@ function thrown(ctx, shot, t, calm, accent) {
   } else {
     ctx.fillStyle = shot.color || '#cfd8e6'; ctx.fill();
     ctx.strokeStyle = '#22304A'; ctx.lineWidth = 1; ctx.stroke();
-    if (!ring) { ctx.fillStyle = '#22304A'; ctx.beginPath(); ctx.arc(0, 0, 1.1, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#22304A'; ctx.beginPath(); ctx.arc(0, 0, 1.1, 0, Math.PI * 2); ctx.fill();
   }
 }
 

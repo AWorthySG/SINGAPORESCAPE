@@ -7,12 +7,12 @@ import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { abilityTiming, MAX_SP, skillCost, skillHaste, SP_REGEN } from '../src/game/skillTiming.js';
 
-const strike = ABILITY_BY_ID.heroic_strike;
+const strike = ABILITY_BY_ID.pop_quiz;
 
 function fight() {
   const game = new Game({ wildTrees: false });
   game.newGame();
-  game.chooseClass('swordsman');
+  game.chooseClass(strike.cls);
   game.abilityUnlocked = () => true;
   game.attrs.int = 20;
   const foe = new NPC('goblin', game.player.x + 1, game.player.y, 0, {});
@@ -24,9 +24,12 @@ function fight() {
 
 test('Intelligence and equipment haste shorten only variable cast and cooldown time', () => {
   assert.equal(skillHaste({ attrs: { int: 20 }, equipment: { hasteMult: () => .8 } }), 24.5);
+  const quiz = abilityTiming(strike, 100);
+  assert.equal(quiz.baseCastMs, 450);
+  assert.equal(quiz.fixedCastMs, 150);
+  assert.equal(quiz.castMs, 300);
   const meteor = abilityTiming(ABILITY_BY_ID.wizard_meteor, 100);
-  assert.equal(meteor.fixedCastMs, 300);
-  assert.equal(meteor.castMs, 600);
+  assert.equal(meteor.castMs, 0);
   assert.equal(meteor.cdMs, meteor.fixedCdMs + (meteor.baseCdMs - meteor.fixedCdMs) / 2);
   const heal = ABILITY_BY_ID.second_wind;
   assert.equal(abilityTiming(heal, 100).cdMs, heal.cd * TICK_MS);
@@ -46,7 +49,7 @@ test('a cast pays SP once at release and its fractional cooldown expires on the 
   game._advanceSkillClocks(1);
   assert.equal(game.casting, null);
   assert.ok(foe.hp < foe.maxHp);
-  assert.equal(game.skillPoints, MAX_SP - 32);
+  assert.equal(game.skillPoints, MAX_SP - 18);
   assert.equal(game.abilityDuration[strike.id], cdMs);
   assert.equal(game.abilityCd[strike.id], cdMs / TICK_MS);
   assert.ok(!Number.isInteger(game.abilityCd[strike.id]));
@@ -69,11 +72,11 @@ test('a frame spanning release also advances the new cooldown', () => {
 
 test('regeneration enables an unaffordable cast and a stun cancels it without charging the player', () => {
   const { game, foe } = fight();
-  game.skillPoints = 31;
+  game.skillPoints = skillCost(strike) - 1;
   game.activateAbility(strike.id);
   assert.equal(game.casting, null);
   game._tickCombatResources();
-  const afterRegen = 31 + SP_REGEN * TICK_MS / 1000;
+  const afterRegen = skillCost(strike) - 1 + SP_REGEN * TICK_MS / 1000;
   assert.equal(game.skillPoints, afterRegen);
   game.activateAbility(strike.id);
   assert.equal(game.casting.id, strike.id);

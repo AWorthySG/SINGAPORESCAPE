@@ -228,7 +228,10 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
   cpSync(join(ROOT, 'manifest.webmanifest'), join(out, 'manifest.webmanifest'));
   let packVersion = '';
   if (assets) {
-    cpSync(join(ROOT, 'assets'), join(out, 'assets'), { recursive: true });
+    // Keep retired weapon stickers in the art archive only. Both the site
+    // and its offline pack use this same selection, including fitted kits.
+    const retiredIcon = /[/\\]item-(?:fieldwork_)?[a-z]+_(?:kerambit|parang|toya|chakram|crossbow)(?:_kit)?\.webp$/;
+    cpSync(join(ROOT, 'assets'), join(out, 'assets'), { recursive: true, filter: file => !retiredIcon.test(file) });
     packVersion = writeContentPack(out);
   }
 

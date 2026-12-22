@@ -259,6 +259,7 @@ function skillStrikeDetails(ab, weaponType) {
     details.push(hits === 1 ? `${damage}× base damage` : `${hits} hits at ${damage}× base damage each`);
   }
   if (strike.guaranteed) details.push('Rolls at least half the maximum damage');
+  if (strike.postRollMult) details.push(`After the roll, each hit deals ${+strike.postRollMult.toFixed(2)}× damage before crits`);
   if (strike.aoe) {
     const centre = strike.smoke ? 'you' : strike.groundAim ? 'your aim point or target' : 'the target';
     details.push(ab.tier === 'ultimate'

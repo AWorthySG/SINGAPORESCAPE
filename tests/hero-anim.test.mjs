@@ -89,6 +89,7 @@ test('cooking sets the food over the heat and retracts with an empty hand', () =
 });
 
 test('every weapon type (main and secondary) has an attack clip', () => {
+  assert.deepEqual(Object.keys(WEAPON_CLIP).sort(), [...ALL_WEAPON_TYPES].sort(), 'only current weapon types dispatch attack clips');
   for (const type of ALL_WEAPON_TYPES) {
     assert.ok(WEAPON_CLIP[type], `${type} has a clip`);
     assert.ok(HERO_CLIPS[weaponClipId(type)], `${type} clip exists`);
@@ -619,7 +620,7 @@ test('melee sparks meet the striking hand’s trail on each contact frame', () =
     const p = tr.kind === 'line' ? 1 : 0.75;
     return [tr.x0 + (tr.x1 - tr.x0) * p, tr.kind === 'line' ? tr.y : tr.y0 + (tr.y1 - tr.y0) * p];
   };
-  for (const id of ['slash', 'thrust', 'stab_dual', 'scim_dual', 'parang_dual_b', 'rip_dual', 'fist_dual', 'punch', 'flurry']) {
+  for (const id of ['slash', 'thrust', 'stab_dual', 'scim_dual', 'scim_dual_b', 'fist_dual', 'fist_dual_b', 'punch', 'flurry']) {
     let previous;
     for (const hit of HERO_CLIPS[id].hits) {
       const { sparks } = marks(id, hit);

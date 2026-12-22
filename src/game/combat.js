@@ -103,11 +103,18 @@ export function skillDamageBoost(max, basicMax, hits, guaranteed, chaos) {
   return Math.max(Math.ceil(strongestBasic / (10 * hits)), Math.ceil((strongestBasic + 1) / hits) - weakest);
 }
 
+/** Scale the completed roll once, before crits and damage-linked effects.
+ * The off-hand shares this adjustment but keeps its own normal damage roll. */
+export function scaleSkillRoll(damage, ability) {
+  return ability?.postRollMult ? Math.round(damage * ability.postRollMult) : damage;
+}
+
 /** Class skills and Signature specials share one bonus after the damage floor.
  * If both fire together, the hit gets the bonus once. */
 export function activeStrikeDamage(damage, { ability, spec }) {
   if (damage <= 0 || (!ability && !spec?.signature)) return damage;
-  return Math.max(damage + 1, Math.round(damage * ACTIVE_SKILL_DAMAGE_MULT));
+  const boosted = Math.max(damage + 1, Math.round(damage * ACTIVE_SKILL_DAMAGE_MULT));
+  return scaleSkillRoll(boosted, ability);
 }
 
 // Base crit tiers, also used by the hit effects.

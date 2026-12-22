@@ -230,7 +230,7 @@ test('Pillar of Flame: a fifth of your life for a heavy blow that leaves holy fi
   other.hp = other.maxHp = 1e9; other.def = { ...other.def, aggressive: false, maxHit: 0 };
   other.target = g.player;   // already on you: an area hit never wakes new foes while you're hurt
   g.npcs.push(other);
-  g.attackNpc(t); g.player.attackCooldown = 99;
+  g.attackNpc(t, { swingNow: false }); g.player.attackCooldown = 99;
   g.player.hp = g.maxHp(); g.adrenaline = 100;
   const hp0 = g.player.hp, fires = t.wounds?.holyfire?.length || 0, life = t.hp, by = other.hp;
   // The price itself, as it is paid: the blow that follows can heal some back
@@ -239,8 +239,7 @@ test('Pillar of Flame: a fifth of your life for a heavy blow that leaves holy fi
   const pay = g._payLife;
   g._payLife = function (share) { const before = this.player.hp; pay.call(this, share); paid += before - this.player.hp; };
   g.activateAbility('pillar_of_flame');   // at the foe you're fighting
-  // An ultimate winds up before it lands (#1205): release the cast.
-  if (g.casting) g._advanceSkillClocks(g.casting.remaining);
+  assert.equal(g.casting, null);
   assert.equal(paid, Math.floor(hp0 * 0.2), 'paid a fifth of its life');
   assert.ok(t.hp < life && other.hp < by, 'the target and the foe beside it were struck');
   const fire = t.wounds.holyfire;

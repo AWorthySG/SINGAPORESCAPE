@@ -32,11 +32,6 @@ function fight(cls, weapon) {
   return { game, foe };
 }
 
-// Ultimates, and a magic X skill, take a short cast before they release
-// (#1205). Finish any cast in one step, then check the release itself.
-function releaseCast(game) {
-  if (game.casting) game._advanceSkillClocks(game.casting.remaining);
-}
 // Cooldowns scale with Haste (#1205), so compare with the game's own timing.
 const cdTicks = (game, ab) => game.abilityTiming(ab).cdMs / TICK_MS;
 
@@ -75,7 +70,7 @@ for (const [cls, id] of [
     const skill = ABILITY_BY_ID[id];
     const ammo = game.equipment.ammo?.qty;
     const hp = game.player.hp = Math.floor(game.maxHp() / 2);
-    instantHit(game, foe, () => { game.activateAbility(id); releaseCast(game); });
+    instantHit(game, foe, () => game.activateAbility(id));
     assert.equal(game.abilityCd[id], cdTicks(game, skill));
     if (skill.kind === 'heal') assert.ok(game.player.hp > hp);
     if (skill.kind === 'guard' || skill.kind === 'buff') assert.ok(game.abilityActive(id));
@@ -185,7 +180,13 @@ for (const { id, style } of CLASSES) {
       const runes = game.inventory.count('mind_rune');
       const before = foe.hp;
       game.activateAbility(skill.id);
-      releaseCast(game);
+      if (style === 'magic' && skill.key === 'X' && skill.kind === 'attack') {
+        assert.equal(game.casting?.id, skill.id);
+        assert.equal(foe.hp, before);
+        assert.equal(game.inventory.count('mind_rune'), runes);
+        game._advanceSkillClocks(game.casting.remaining);
+      }
+      assert.equal(game.casting, null, skill.id);
       assert.ok(game.abilityCd[skill.id] > 0, skill.id);
       const shots = game.effects.filter(e => e.type === 'shadowVolley' || (e.type === 'projectile' && e.fromCaster));
       if (skill.kind !== 'attack' && !skill.strike) {

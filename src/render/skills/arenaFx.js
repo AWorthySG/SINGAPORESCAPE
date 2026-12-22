@@ -79,7 +79,7 @@ export function arenaShot(weapon, kind, x, y, tx, ty, ax, ay, ability, thrown, r
   const burst = burstSize(weapon, ABILITY_BY_ID[ability], release?.dual, release?.off);
   const maxLife = kind === 'bullet' ? 104 + distance * .38 + 32 * (burst - 1) : Math.min(310, 142 + distance * .85);
   const shot = { kind, gun: weapon, x, y, ex: tx, ey: ty, maxLife, ability, thrown, burst, fan: weapon === 'shortbow',
-    crossbow: weapon === 'crossbow', arc: Math.min(16, distance * .09), ...release?.magic };
+    arc: Math.min(16, distance * .09), ...release?.magic };
   if (release?.magic) {
     // A falling blade needs the full cast time even at point-blank range.
     if (kind === 'bolt') shot.maxLife = Math.max(240, shot.maxLife);

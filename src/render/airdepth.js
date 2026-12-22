@@ -67,7 +67,7 @@ export function shotFlightProgress(shot) {
  */
 export function shotLift(e, t, spellLift = 0) {
   const k = Math.sin(clamp01(t) * Math.PI);
-  if (e.kind === 'arrow') return e.crossbow ? 0 : (e.arc || 0) * k;
+  if (e.kind === 'arrow') return (e.arc || 0) * k;
   if (e.kind === 'shuriken' || e.kind === 'coin') return throwArc(Math.hypot(e.ex - e.x, e.ey - e.y)) * k;
   if (e.kind === 'pitch_slip') return (e.el === 'dividend' ? 10 : e.el === 'fineprint' ? 0 : 6) * k;
   if (e.kind === 'laser_dot') return e.ability ? 6 * k : 0;

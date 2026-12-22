@@ -83,8 +83,7 @@ test('both hands release from the mirrored grips on their own clocks and keep th
 test('Thousand Blades keeps the original golden fan when its clone expires', () => {
   const { game, foe } = duel();
   game.activateAbility('thousand_blades');
-  // The ultimate winds up first (#1205): release the cast.
-  if (game.casting) game._advanceSkillClocks(game.casting.remaining);
+  assert.equal(game.casting, null);
   const shots = game.effects.filter(e => e.type === 'shadowVolley');
   assert.equal(shots.length, 1);
   const [shot] = shots;
