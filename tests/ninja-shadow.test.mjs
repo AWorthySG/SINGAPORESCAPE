@@ -56,9 +56,9 @@ test('the clone repeats each hand, ricochet and ultimate hit once on its origina
     const before = g.npcs.map(n => n.hp);
     g.attackNpc(target, { swingNow: false });
     if (skill) {
+      g._advanceSkillClocks(g._attackMotion.ms);
       g.activateAbility('thousand_blades');
-      // The ultimate is cast first (#1205).
-      if (g.casting) g._advanceSkillClocks(g.casting.remaining);
+      assert.equal(g.casting, null);
     } else g.doPlayerAttack(target);
     return g.npcs.map((n, i) => before[i] - n.hp);
   };
@@ -90,8 +90,7 @@ test('Auto Battle activates the clone before the first volley', t => {
   const hit = t.mock.method(target, 'takeDamage');
   g._autoSkills(target);
   assert.ok(g.shadowCloneActive());
-  // The first volley is the ultimate, cast after the clone is up (#1205).
-  if (g.casting) g._advanceSkillClocks(g.casting.remaining);
+  assert.equal(g.casting, null);
   assert.ok(hit.mock.calls.length >= 2);
   assert.equal(hit.mock.calls[0].arguments[0], hit.mock.calls[1].arguments[0]);
 });

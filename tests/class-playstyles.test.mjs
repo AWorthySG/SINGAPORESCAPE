@@ -50,21 +50,20 @@ test('class tactics skip a better-scoring boss warning and refuse to move inside
   assert.equal(game.classTacticalStep(target, score), null, 'a player in danger leaves movement to the dodge logic');
 });
 
-// Ultimates and magic X skills take a short cast before release (#1205).
-const release = (game) => { if (game.casting) game._advanceSkillClocks(game.casting.remaining); };
-
 test('Wizard Auto Battle can use Meteor and Arcane Power without a charging delay', (t) => {
   const game = setup(t, 'wizard');
   const boss = sparringFoe(game, 'goblin_warchief');
   game.abilityCd = { mana_shield: 99, elemental_bolt: 99 };
+  game.player.attackCooldown = 99;
 
   game._autoSkills(boss);
-  release(game);
+  assert.equal(game.casting, null);
   assert.ok(game.abilityCd.wizard_meteor > 0, 'Meteor can open a fight');
   const life = boss.hp;
   assert.ok(life < boss.maxHp);
+  game._advanceSkillClocks(game._attackMotion.ms);
   game._autoSkills(boss);
-  release(game);
+  assert.equal(game.casting, null);
   assert.ok(game.abilityCd.arcane_power > 0);
   assert.ok(boss.hp < life);
   assert.ok(!game.classField, 'the burst leaves no charging rune');
@@ -75,6 +74,7 @@ test('a Samurai in Auto Battle uses the Scabbard Check opening before Thousand C
   const game = setup(t, 'samurai');
   const foe = sparringFoe(game, 'goblin');
   foe.target = game.player;
+  game.player.attackCooldown = 99;
   game.activateAbility('samurai_technique');
   game.resolveNpcAttack(foe, { heavy: true });
 
@@ -83,7 +83,8 @@ test('a Samurai in Auto Battle uses the Scabbard Check opening before Thousand C
   assert.ok(game.abilityCd.iaijutsu > 0, 'Iaijutsu uses the opening while the ultimate is ready');
   assert.ok(!game.abilityCd.thousand_cuts);
   assert.notEqual(game.classPlaystyleStatus(foe)?.readyKey, 'Z', 'the opening was spent');
+  game._advanceSkillClocks(game._attackMotion.ms);
   game._autoSkills(foe);
-  release(game);
+  assert.equal(game.casting, null);
   assert.ok(game.abilityCd.thousand_cuts > 0);
 });

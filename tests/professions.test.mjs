@@ -31,7 +31,7 @@ const fresh = (id) => {
   game.chooseClass(id);
   return game;
 };
-// Ultimates and magic X skills take a short cast before release (#1205).
+// A magic X attack has a short cast. Other profession attacks land at once.
 const release = (game) => { if (game.casting) game._advanceSkillClocks(game.casting.remaining); };
 const dummy = (game, id = 'goblin', dx = 1, dy = 0) => {
   const foe = new NPC(id, game.player.x + dx, game.player.y + dy, 0, {});
@@ -46,14 +46,17 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
     assert.equal(g.equipment.get('weapon'), base);
     assert.equal(g.combatMode(), style);
     assert.equal(ITEMS[equivalentWeapon('rune_sword', weapon)].equip.weaponType, weapon);
-    assert.ok(canWield(id, secondary));
+    assert.equal(secondary, undefined);
+    assert.ok(canWield(id, weapon));
     const ability = (key) => g.currentAbilities().find((a) => a.key === key);
     for (const key of ['Z', 'X', 'C', 'B']) assert.equal(ability(key).cls, id);
     g.player.action = { type: 'attack', npc: foe };
+    g.player.attackCooldown = 99;
     const initialHp = foe.hp;
     const arrows = g.inventory.count('bronze_arrow');
     for (let i = 0; i < 3; i++) {
       g.activateAbility(ability('Z').id);
+      g._advanceSkillClocks(g._attackMotion.ms);
       g.tickCount += 2;
       g.abilityCd[ability('Z').id] = 0;
     }
@@ -87,6 +90,7 @@ test('Auto Battle uses a ready finisher with zero stacks and a damaging utility 
   const g = fresh('tuition_teacher'), foe = dummy(g);
   g.npcs = [foe];
   g.player.setAction({ type: 'attack', npc: foe });
+  g.player.attackCooldown = 99;
   g.player.hp = g.maxHp();
   g.adrenaline = 50;
   assert.equal(professionPoints(g, foe), 0);
@@ -95,10 +99,12 @@ test('Auto Battle uses a ready finisher with zero stacks and a damaging utility 
   assert.ok(g.abilityCd.pop_quiz > 0);
   assert.ok(!g.abilityCd.study_break, 'the finisher goes first');
   const beforeHeal = foe.hp;
+  g._advanceSkillClocks(g._attackMotion.ms);
   g._autoSkills(foe);
   assert.ok(g.abilityCd.study_break > 0);
   assert.ok(foe.hp < beforeHeal, 'the full-life heal also strikes immediately');
   const beforeBasic = foe.hp;
+  g._advanceSkillClocks(g._attackMotion.ms);
   g._autoSkills(foe);
   assert.ok(g.abilityCd.worked_example > 0, 'the basic follows the utility');
   assert.ok(foe.hp < beforeBasic);
@@ -606,7 +612,7 @@ test('profession skills deal damage immediately and play the named follow-throug
     g.player.action = { type: 'attack', npc: enemy };
     const serial = g.player.attackSerial;
     g.activateAbility(ability);
-    release(g);
+    assert.equal(g.casting, null, ability);
     assert.ok(g.abilityCd[ability] > 0 && enemy.hp < enemy.maxHp, ability);
     assert.deepEqual(g.effects.filter(e => e.type === 'projectile').map(e => e.kind), [shot], ability);
     assert.equal(g.player.attackSerial, serial + 1, ability);
@@ -614,7 +620,7 @@ test('profession skills deal damage immediately and play the named follow-throug
   }
 });
 
-test('at three Revision, Pop Quiz damages a second foe immediately and sends a paper on from the first', (t) => {
+test('at three Revision, Pop Quiz damages a second foe on release and sends a paper on from the first', (t) => {
   for (const points of [2, 3]) {
     const game = fresh('tuition_teacher'), target = dummy(game, 'goblin', 3), side = dummy(game, 'goblin', 3, 1);
     game.npcs = [target, side];

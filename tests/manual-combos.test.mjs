@@ -8,10 +8,10 @@ import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { comboGuide, manualComboCue } from '../src/game/manualCombos.js';
 
-function fight() {
+function fight(cls = 'swordsman') {
   const game = new Game({ wildTrees: false });
   game.newGame();
-  game.chooseClass('swordsman');
+  game.chooseClass(cls);
   game.abilityUnlocked = () => true;
   const foe = new NPC('goblin', game.player.x + 1, game.player.y, 0, {});
   foe.maxHp = foe.hp = 1000000;
@@ -86,7 +86,7 @@ test('automatic skills, cancelled arms and expired openers earn no manual link',
   assert.ok(!game.stackBuffs.manualLink);
 });
 
-test('a queued attack advances only on use and a cancelled cast leaves the two finishes available', () => {
+test('a queued attack advances only on use and an ultimate finishes the combo immediately', () => {
   const game = fight();
   game.requestAbility(parry);
   game.abilityCd[riposte.id] = 1;
@@ -104,15 +104,7 @@ test('a queued attack advances only on use and a cancelled cast leaves the two f
   assert.deepEqual(new Set(link.options.map(o => o.skill.id)), new Set([focus.id, ultimate.id]));
   const finisher = link.options.find(o => o.skill.id === ultimate.id);
   game.requestAbility(ultimate);
-  assert.equal(game.casting?.id, ultimate.id);
-  game.requestAbility(ultimate);
   assert.equal(game.casting, null);
-  assert.equal(manualComboCue(game).stage, 'link');
-  assert.ok(!game.stackBuffs.manualFinish);
-  game.requestAbility(ultimate);
-  advance(game, game.casting.remaining - 1);
-  assert.equal(manualComboCue(game).stage, 'link');
-  advance(game, 1);
   const done = manualComboCue(game);
   assert.equal(done.stage, 'finish');
   assert.equal(done.label, finisher.name);
@@ -120,10 +112,33 @@ test('a queued attack advances only on use and a cancelled cast leaves the two f
   assert.ok(game.stackBuffs.manualFinish.dmg > 0);
 });
 
+test('cancelling Pop Quiz keeps both finishes available until a paid release', () => {
+  const game = fight('tuition_teacher');
+  const { worked_example, study_break, pop_quiz, full_marks } = ABILITY_BY_ID;
+  game.requestAbility(worked_example);
+  game.requestAbility(study_break);
+  const sp = game.skillPoints;
+  game.requestAbility(pop_quiz);
+  assert.equal(game.casting?.id, pop_quiz.id);
+  game.requestAbility(pop_quiz);
+  assert.equal(game.casting, null);
+  assert.deepEqual(manualComboCue(game).options.map(o => o.skill.id), [pop_quiz.id, full_marks.id]);
+  assert.equal(game.skillPoints, sp);
+  assert.ok(!game.stackBuffs.manualFinish);
+  game.requestAbility(pop_quiz);
+  advance(game, game.casting.remaining - 1);
+  assert.equal(manualComboCue(game).stage, 'link');
+  advance(game, 1);
+  assert.equal(manualComboCue(game).stage, 'finish');
+  assert.equal(manualComboCue(game).skill.id, pop_quiz.id);
+});
+
 test('a buff and its paid strike count once, and a quick repeated strike earns the stronger finish', () => {
   function finishAfter(ms) {
     const game = fight();
     game.requestAbility(riposte);
+    // Time the link one tick before the opener recovers.
+    advance(game, game.abilityDuration[riposte.id] - TICK_MS);
     game.requestAbility(focus);
     assert.equal(manualComboCue(game).stage, 'link');
     assert.ok(game.stackBuffs.manualLink.crit > 0);
@@ -142,6 +157,7 @@ test('a buff and its paid strike count once, and a quick repeated strike earns t
 test('a well-timed High Guard can link a second combo without casting it twice', () => {
   const game = fight();
   game.requestAbility(riposte);
+  advance(game, game.abilityDuration[riposte.id] - TICK_MS);
   game.requestAbility(focus);
   const technique = CLASS_TECHNIQUES.swordsman;
   const before = game.skillPoints;

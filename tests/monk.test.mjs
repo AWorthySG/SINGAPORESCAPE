@@ -144,7 +144,7 @@ test('a Monk dodges a share of blows (half as often against heavy ones)', () => 
 
 test('Inner Focus makes Chi overflow at once; Hundred Fists strikes everything within 3 tiles', () => {
   const { g, t } = mk();
-  g.attackNpc(t); g.player.attackCooldown = 99;
+  g.attackNpc(t, { swingNow: false }); g.player.attackCooldown = 99;
   g.adrenaline = 100; g.player.hp = 10;
   g.activateAbility('inner_focus');
   // Overflowed (back to 5), then its palm strike landed and built one more.
@@ -158,14 +158,12 @@ test('Inner Focus makes Chi overflow at once; Hundred Fists strikes everything w
   other.hp = other.maxHp = 1e9; other.def = { ...other.def, aggressive: false, maxHit: 0 };
   other.target = u.g.player;   // already on you: an area hit never wakes new foes while you're hurt
   u.g.npcs.push(other);
-  u.g.attackNpc(u.t); u.g.player.attackCooldown = 0;
-  u.g.doPlayerAttack(u.t);
+  u.g.attackNpc(u.t);
+  u.g._advanceSkillClocks(u.g._attackMotion.ms);
   assert.equal(other.hp, 1e9, 'a plain punch leaves it alone');
   u.g.adrenaline = 100; u.g.player.hp = 10; u.g.tickCount++;
   u.g.activateAbility('hundred_fists');
-  // The ultimate winds up first (#1205): release the cast.
-  if (u.g.casting) u.g._advanceSkillClocks(u.g.casting.remaining);
-  u.g.player.attackCooldown = 0; u.g.doPlayerAttack(u.t);
+  assert.equal(u.g.casting, null);
   assert.ok(other.hp < 1e9, 'the foe 3 tiles from the target was struck too');
   assert.ok(u.g.player.hp > 10 && chiStacks(u.g) <= CHI.keep + 1, 'Chi overflowed (a heal, back down)');
 });

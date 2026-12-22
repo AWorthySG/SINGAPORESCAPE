@@ -116,21 +116,40 @@ test('both pistols release before a queued buff strike spends SP or starts its c
   assert.ok(g.skillPoints < sp && g.abilityCd.fan_the_hammer > 0);
 });
 
-test('a cast waits for the current basic and protects its release before the next basic', () => {
+test('an instant ultimate queues behind a basic and fires as soon as the hands are free', () => {
   const g = fight('swordsman');
   g.abilityUnlocked = () => true;
   g._combatBeat(0);
   const { attackSerial } = g.player;
+  const sp = g.skillPoints, life = g.npcs[0].hp;
   g.requestAbility(ABILITY_BY_ID.heroic_strike);
+  assert.equal(g.queuedAbility.id, 'heroic_strike');
+  g._advanceSkillClocks(g._attackMotion.ms - 1);
+  assert.equal(g.skillPoints, sp);
+  assert.equal(g.npcs[0].hp, life);
+  g._advanceSkillClocks(1);
+  assert.equal(g.queuedAbility, null);
+  assert.equal(g.casting, null);
+  assert.equal(g.player.attackSerial, attackSerial + 1);
+  assert.equal(g.player.swingAbility, 'heroic_strike');
+  assert.ok(g.npcs[0].hp < life && g.abilityCd.heroic_strike > 0);
+  assert.equal(g.skillPoints, sp - 32);
+});
+
+test('a magic X attack waits for the current basic and protects its cast and release', () => {
+  const g = fight('tuition_teacher');
+  g._combatBeat(0);
+  const { attackSerial } = g.player;
+  g.requestAbility(ABILITY_BY_ID.pop_quiz);
   assert.ok(!g.casting);
   g._advanceSkillClocks(g._attackMotion.ms);
-  assert.equal(g.casting.id, 'heroic_strike');
+  assert.equal(g.casting.id, 'pop_quiz');
   g.player.attackCooldown = 0;
   g._combatBeat(0);
   assert.equal(g.player.attackSerial, attackSerial);
   g._advanceSkillClocks(g.casting.remaining);
   g._combatBeat(0);
-  assert.equal(g.player.swingAbility, 'heroic_strike');
+  assert.equal(g.player.swingAbility, 'pop_quiz');
   assert.equal(g.player.attackSerial, attackSerial + 1);
   g._combatBeat(g._attackMotion.ms / COMBAT_BEAT_MS);
   assert.equal(g.player.swingAbility, null);

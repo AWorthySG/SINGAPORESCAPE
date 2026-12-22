@@ -131,11 +131,13 @@ test('Pivot: a sidestep the founder always meant to do, and Series A dilutes the
   assert.ok(texts.includes('Totally planned'));
   assert.match(ABILITY_BY_ID.pivot.desc, /always meant to do this/);
   assert.ok(target.hp < target.maxHp, 'Pivot strikes at once');
+  g.player.attackCooldown = 99;
+  g._advanceSkillClocks(g._attackMotion.ms);
   g.tickCount += 2;
   g.adrenaline = 100;
   g.skills.xp.ranged = 2e6;   // past the ultimate's unlock
   g.activateAbility('series_a');
-  if (g.casting) g._advanceSkillClocks(g.casting.remaining);   // an ultimate is cast first (#1205)
+  assert.equal(g.casting, null);
   assert.ok(target.hp < target.maxHp && side.hp < side.maxHp, 'the round reaches the foe beside the target');
 });
 
@@ -189,7 +191,7 @@ test('Never Skip Leg Day: the target’s legs give way', () => {
   g.adrenaline = 100;
   g.skills.xp.attack = 2e6;
   g.activateAbility('never_skip_leg_day');
-  if (g.casting) g._advanceSkillClocks(g.casting.remaining);   // an ultimate is cast first (#1205)
+  assert.equal(g.casting, null);
   assert.ok(target.hp < target.maxHp);
   assert.ok(target.stunTicks >= 2, 'stunned for two ticks');
 });
