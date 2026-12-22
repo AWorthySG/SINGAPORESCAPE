@@ -51,8 +51,13 @@ export class LoopController {
     this._leavePage = (event) => { this._pageHidden = !event.persisted; this._freeze(); };
     this._showPage = () => { this._pageHidden = false; this._thaw(); };
     this._input = (event) => {
-      if (!this._focused || this.doc?.hidden) return;
-      if (event?.type === 'pointerdown' || (event?.type === 'keydown' && !event.repeat)) this.onPress?.(event);
+      if (this.doc?.hidden) return;
+      const press = event?.type === 'pointerdown' || (event?.type === 'keydown' && !event.repeat);
+      // Some desktop windows regain keyboard focus without a window focus
+      // event. A real press in the focused document can recover the clock.
+      if (!this._focused && press && event.isTrusted && this.doc?.hasFocus?.()) this._focus();
+      if (!this._focused) return;
+      if (press) this.onPress?.(event);
       this.lastInputAt = this.now();
       this.noteActivity();
       if (this._idle) { this._idle = false; this._sync(); }

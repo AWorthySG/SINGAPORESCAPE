@@ -985,9 +985,12 @@ export class UI {
     const questStatus = g.autoQuest ? g.autoQuestStatus() : 'Off';
     const questPause = travelPause || (g.waves.active ? { code: 'waves', message: 'Paused in the Endless Gate' }
       : g.autoQuest && g.autoQuestHuntPaused?.() ? { code: 'hunt-paused', short: 'Hunt paused', message: questStatus } : null);
-    const battlePause = travelPause || (g.autoBattle && g._autoIdleSaid && !g.autoQuest && !g.waves.active &&
-      !g.player.action && !g.player.isMoving && !g._followingBossTrip()
-      ? { code: 'no-target', message: 'No matching foe nearby' } : null);
+    const waiting = g.autoBattle && g._autoIdleSaid && (!g.autoQuest || g._autoQuestFight) && !g.waves.active &&
+      !g.player.action && !g.player.isMoving && !g._followingBossTrip();
+    const battlePause = travelPause || (waiting ? {
+      code: g._questHuntActive() ? 'quest-target' : g.autoCfg.target || g.autoCfg.priority === 'only' ? 'filtered' : 'no-target',
+      message: g.autoBattleWaitReason(),
+    } : null);
     const pauses = this._autoPauses ||= {};
     pauses.gather = gatherPause;
     pauses.battle = g.autoBattle && battlePause;
@@ -1027,11 +1030,15 @@ export class UI {
       const p = g.player;
       const near = new Map();
       for (const n of g.npcs) {
-        if (n.alive && n.attackable && !n.def.boss && Math.max(Math.abs(n.x - p.x), Math.abs(n.y - p.y)) <= 25) near.set(n.npcId, n.def.name.replace(/^Champion /, ''));
+        if (n.alive && n.attackable && !n.def.boss && !n.temporary && !n.ally && !n.wave && !n.rqFoe && !n.loreGuard
+          && Math.max(Math.abs(n.x - p.x), Math.abs(n.y - p.y)) <= 25) near.set(n.npcId, n.def.name.replace(/^Champion /, ''));
       }
       if (cfg.target && !near.has(cfg.target)) { try { near.set(cfg.target, getNpc(cfg.target).name); } catch { cfg.target = null; } }
-      row('What to fight', 'monsters attacking you are always fought', [[null, 'Anything'], ...[...near].sort((x, y) => x[1].localeCompare(y[1])).slice(0, 12).map(([id, nm]) => [id, nm])],
-        cfg.target, (v) => { cfg.target = v; });
+      // An active filter must remain visible even in a crowded area.
+      const choices = [...near].sort(([a, x], [b, y]) =>
+        Number(b === cfg.target) - Number(a === cfg.target) || x.localeCompare(y)).slice(0, 12);
+      row('What to fight', 'monsters attacking you are always fought', [[null, 'Anything'], ...choices],
+        cfg.target, (v) => { cfg.target = v; g.refreshAutoTargets(); });
       const normalFirst = cfg.priority === 'normal';
       row('Bosses', normalFirst ? 'included in this target order' : 'take on bosses you can beat', [[true, 'Fight them'], [false, 'Skip']],
         normalFirst || cfg.bosses !== false, (v) => { cfg.bosses = v; }, normalFirst);
@@ -1041,7 +1048,7 @@ export class UI {
         : normalFirst ? 'fight normal monsters first, with nearby champions and bosses as fallbacks'
         : cfg.priority !== false ? 'bosses and champions first, even mid-fight, then anything else' : 'the closest monster, by the walk there';
       row('Targets', tHelp, [[true, 'Champs & bosses first'], ['only', 'Champs & bosses only'], ['normal', 'Normal monsters first'], [false, 'Nearest']],
-        normalFirst || cfg.priority === 'only' ? cfg.priority : cfg.priority !== false, (v) => { cfg.priority = v; g.autoNextFoe = null; });
+        normalFirst || cfg.priority === 'only' ? cfg.priority : cfg.priority !== false, (v) => { cfg.priority = v; g.refreshAutoTargets(); });
       row('Boss attacks', cfg.dodge !== false ? 'step out of the red ground markers for you' : 'stand your ground: dodging is left to you', [[true, 'Auto dodge'], [false, 'Off']], cfg.dodge !== false, (v) => { cfg.dodge = v; });
       row('Skills', 'use skills, set up class combos and renew buffs', [[true, 'Use them'], [false, 'Leave them to me']], cfg.abilities, (v) => { cfg.abilities = v; });
       body.appendChild(list);

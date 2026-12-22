@@ -33,8 +33,13 @@ export function autoHudActivity({ battle, gather, quest, fighting, gathering, st
 
 export function autoPauseAction(reason) {
   if (!reason) return null;
+  if (reason.code === 'resume-gather') return { kind: 'resume-gather', label: 'Resume' };
+  if (reason.code === 'steering') return { kind: 'release-steering', label: 'Resume' };
+  if (reason.code === 'area') return { kind: 'life', label: 'Life skills' };
+  if (reason.code === 'tackle') return { kind: 'skill', id: 'fishing', label: 'Fishing gear' };
   if (reason.code === 'choose-node') return { kind: 'life', label: 'Life skills' };
   if (reason.code === 'no-target') return { kind: 'battle-settings', label: 'Battle settings' };
+  if (reason.code === 'filtered') return { kind: 'clear-filters', label: 'Clear filters' };
   if (reason.code === 'hunt-paused') return { kind: 'resume-hunt', label: 'Resume hunt' };
   if (reason.code === 'capacity' || reason.code === 'banked') return { kind: 'bank', label: 'Go to bank' };
   if (reason.code === 'level') return { kind: 'skill', id: reason.skill, label: 'Open skill guide' };
@@ -45,12 +50,22 @@ export function autoPauseAction(reason) {
 }
 
 export function runAutoPauseAction(ui, action, { body, trigger } = {}) {
-  if (action?.kind === 'life') {
+  if (action?.kind === 'resume-gather') {
+    ui.game.resumeSavedGather();
+  } else if (action?.kind === 'release-steering') {
+    ui.releaseMovementKeys?.();
+  } else if (action?.kind === 'life') {
     ui.openLifeSkills?.();
   } else if (action?.kind === 'resume-hunt') {
     ui.game.resumeQuestHunt();
   } else if (action?.kind === 'battle-settings') {
     ui.openAutoSettings();
+  } else if (action?.kind === 'clear-filters') {
+    const g = ui.game;
+    if (!g.autoBattle || g._questHuntActive() || !g._autoIdleSaid) return;
+    g.autoCfg.target = null;
+    if (g.autoCfg.priority === 'only') g.autoCfg.priority = false;
+    g.refreshAutoTargets();
   } else if (action?.kind === 'bank') {
     ui.game.goToNearest(['bank_booth'], null, { safe: true });
   } else if (action?.kind === 'skill') {
@@ -193,10 +208,8 @@ export class CompactHud {
     this.renderTouchMode(root, fighting, activity, t);
     this.renderLifeActions(root, activity);
 
-    // The pause worth a chip by the pills: the one autoHudActivity picks, and
-    // only when there is something to do about it (a tool to find, a level to
-    // reach). A wait that sorts itself out (a tree regrowing, a respawn) shows
-    // only as the amber light on its pill.
+    // Explain amber states without requiring a hover. Suppress routine
+    // handoffs while another mode is already doing the player's work.
     const pauses = {
       ...this.ui._autoPauses,
       refine: autoUpgradeBlock(g, 'refine'),
@@ -209,10 +222,12 @@ export class CompactHud {
       statuses: this.ui._autoStatuses, pauses,
     });
     const action = autoPauseAction(pause);
-    const key = action ? `${mode}|${pause.code}|${pause.short || pause.message}|${action.kind}|${action.id}` : '';
+    const visible = action || (pause && ['battle', 'gather', 'quest'].includes(mode)
+      && !['battle', 'quest'].includes(pause.code));
+    const key = visible ? `${mode}|${pause.code}|${pause.short || pause.message}|${action?.kind}|${action?.id}` : '';
     if (key !== this._autoKey) {
       this._autoKey = key;
-      this.renderAutoPause(mode, pause, action);
+      this.renderAutoPause(mode, visible ? pause : null, action);
     }
     this.renderAutoPills();
     this._renderLootPeek(t);
@@ -318,21 +333,21 @@ export class CompactHud {
     }
   }
 
-  /** The pause chip by the pills: which mode waits, why, and the fix as its
-   *  button. A tap anywhere on the chip runs the fix (the button's own click
-   *  bubbles up to it), so it is one big target on a phone. */
+  /** Show the reason while waiting. Make the whole chip tappable only
+   *  when there is a recovery action. */
   renderAutoPause(mode, pause, action) {
     const row = this._pauseRow || (this._pauseRow = document.getElementById('auto-pause'));
     if (!row) return;
     const button = row.querySelector('button');
     if (!action && row.contains(document.activeElement)) this._autoHome()?.focus({ preventScroll: true });
-    row.hidden = !action;
-    hudFlag('auto-pause-on', !!action);   // the log and quick actions step up over the chip (hudflags.js)
+    row.hidden = !pause;
+    button.hidden = !action;
+    hudFlag('auto-pause-on', !!pause);
     row.onclick = action ? () => runAutoPauseAction(this.ui, action) : null;
-    setText(row.querySelector('.auto-pause-mode'), action ? AUTO_LABELS[mode] || 'Auto' : '');
-    setText(row.querySelector('.auto-pause-why'), action ? pause.short || pause.message : '');
+    setText(row.querySelector('.auto-pause-mode'), pause ? AUTO_LABELS[mode] || 'Auto' : '');
+    setText(row.querySelector('.auto-pause-why'), pause ? pause.short || pause.message : '');
     setText(button, action?.label || '');
-    row.title = action ? `${AUTO_TASKS[mode] || 'Auto'} · ${pause.message} · ${action.label}` : '';
+    row.title = pause ? [AUTO_TASKS[mode] || 'Auto', pause.message, action?.label].filter(Boolean).join(' · ') : '';
   }
 
   /** Where keyboard focus goes when the control it was on hides: the first pill. */

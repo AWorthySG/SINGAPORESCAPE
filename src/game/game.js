@@ -152,6 +152,7 @@ import { Songbirds } from './songbirds.js';
 import { Festivals } from './festivals.js';
 import { CROP_BY_SEED, cropFor, farmProgress, POTIONS, greenFingersChance } from '../data/trades.js';
 import { autosave, loadGame, hasSave } from './save.js';
+import { finishResumeTask } from './resumetask.js';
 import * as Play from './playbalance.js';
 import { getShop } from '../data/shops.js';
 import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
@@ -2332,6 +2333,7 @@ export class Game extends GameFields {
       if (!specialNode(obj)) this._rememberGather(obj.objId);
     }
     if (gather && this.autoGather && !this.autoQuest && obj?.objId) {
+      this._gatherStartPending = false;
       // A node you chose yourself (Interact, a Go), not one the Life skills
       // shortcut or auto gather took you to (a.best), ends "the best you can":
       // plain auto gather carries on from it. One of the kind the mode is on
@@ -2342,6 +2344,7 @@ export class Game extends GameFields {
       }
       if (obj.objId !== this._autoLife?.objId) this._gatherWaitSaid = null;
       this._autoLife = { kind: 'gather', objId: obj.objId };
+      if (a.gatherArea) this._autoLife.area = a.gatherArea;
       // A selected node starts or rejoins its skill's round, including a
       // manual Go or Interact. An unselected node remains a manual override.
       if (!this.autoGatherBest && !this.autoQuest && skill && this.gatherPicks.has(obj.objId) && !specialNode(obj)) {
@@ -2582,6 +2585,7 @@ export class Game extends GameFields {
 
   /** A deliberate gathering start takes priority over combat and quest automation. */
   _startGatheringJob(objId, options = {}) {
+    this._gatherStartPending = false;
     this.ui?.releaseMovementKeys?.();
     const previous = this.player.action;
     const leaveFight = previous?.type === 'attack' && (this.autoBattle || this.autoQuest);
@@ -2595,9 +2599,10 @@ export class Game extends GameFields {
     this.autoGatherBest = options.best || null;
     this._autoLife = { kind: 'gather', objId };
     this._gatherWaitingNode = options.waiting ? { job: this._autoLife, node: options.waiting } : null;
+    if (validGatherArea(this.world, options.area)) this._autoLife.area = options.area;
     if (options.picks) {
       this._autoLife.picks = options.picks;
-      const area = validGatherArea(this.world, options.area) ? options.area : this._newGatherArea(options.picks);
+      const area = this._autoLife.area || this._newGatherArea(options.picks);
       if (area) this._autoLife.area = area;
     }
     this._rememberGather(objId);
@@ -2678,6 +2683,8 @@ export class Game extends GameFields {
     if (this.autoGatherBest) return bestGatherTrip(this, this.autoGatherBest, { exclude, onWait });
     const scope = this._autoLife?.picks;
     if (scope) return nextPickedGatherTrip(this, this._gatherPicksFor(scope), objId, { exclude, onWait, area: this._autoLife.area });
+    // A first-time nearby start works just that kind inside its original area.
+    if (this._autoLife?.area) return nextPickedGatherTrip(this, [objId], objId, { exclude, onWait, area: this._autoLife.area });
     // A manual job stays with the exact kind the player chose.
     const here = this.playerTile();
     const zone = this.world.zoneAt(here.x, here.y);
@@ -2783,12 +2790,35 @@ export class Game extends GameFields {
     if (a.autoLifeSkill || (this._autoLife && GATHER_ACTIONS.has(a.type))) this._cancelGatherApproach(a);
   }
 
+  // Only an explicit, otherwise unconfigured start can choose work. Keep
+  // it local, free and non-consumable. Never spend bait or pick a stall.
+  _startNearbyGather() {
+    const centre = this.playerTile(), radius = Math.min(...GATHER_RANGES.filter(r => r > 0));
+    const area = { ...centre, radius }, access = gatherAccess(this);
+    const nodes = this.world.objectsIn(centre.x - radius, centre.y - radius, centre.x + radius, centre.y + radius)
+      .filter(o => ['tree', 'rock', 'forage', 'reclaim'].includes(o.def.type) && !specialNode(o) && !access(o));
+    const trip = gatheringTravel(this, nodes, { area, fare: false });
+    return !!trip && this._startGatherTrip(trip, { area });
+  }
+
+  resumeSavedGather() {
+    if (this.autoGatherPause()?.code !== 'resume-gather') return;
+    this._gatherStartPending = false;
+    this.ui?.releaseMovementKeys?.();
+    if (finishResumeTask(this, true)) this.ui?.lane?.dismissTag?.('resume-task');
+    this.bus.emit('autogather');
+  }
+
   toggleAutoGather(on) {
     const resume = on === undefined;
-    if (resume && !this.autoGather) this.ui?.releaseMovementKeys?.();
+    const pending = resume && this.autoGather && this._gatherStartPending && !this._autoLife
+      && !this.player.action && !this.player.isMoving && !this.autoQuest && !this.autoBattle;
+    this._gatherStartPending = false;
+    const starting = resume && (!this.autoGather || !!pending);
+    if (starting) this.ui?.releaseMovementKeys?.();
     // A tap on a resource selects it, but doesn't start work. Honour that
     // selection before a remembered node, even in the middle of a hunt.
-    if (resume && !this.autoGather && this.player.alive && !this.waves.active) {
+    if (starting && this.player.alive && !this.waves.active) {
       const selection = this.selectedWorldTarget();
       const node = selection?.kind === 'obj' && selection.ref;
       const skill = gatherSourceSkill(node);
@@ -2805,8 +2835,9 @@ export class Game extends GameFields {
         if (this._startGatherTrip(trip, { picks, area })) this.worldSelection = null;
         return;
       }
+      if (pending && this.autoGatherPause()?.code === 'resume-gather') return this.resumeSavedGather();
     }
-    this.autoGather = resume ? !this.autoGather : !!on;
+    this.autoGather = resume ? starting : !!on;
     // Cancelling practice or a trip must also cancel its pending arrival.
     const action = this.player.action;
     if (!this.autoGather && action?.gatherArea) delete action.gatherArea;
@@ -2852,6 +2883,8 @@ export class Game extends GameFields {
           return;
         }
         if (!chosen) this.msg('You have picks in several skills. Choose a skill in Life skills to start its round.', 'system');
+      } else if (canResume && !switching && !this.lastGatherObjId && !this.resumeTask && this.ui?.modal?.kind !== 'bank') {
+        this._startNearbyGather();
       }
       // Never displace a running hunt or quest with an empty gathering job.
       if (switching && canResume && !this._autoLife && !obj) {
@@ -2874,6 +2907,11 @@ export class Game extends GameFields {
     const job = this._autoLife, a = this.player.action;
     const held = GATHER_ACTIONS.has(a?.type) ? a.obj : null;
     if (!job && !a && !this.autoQuest && !this.autoBattle && !this.waves.active && !this.player.isMoving) {
+      if (this.ui?.modal?.kind === 'bank') return { code: 'bank', message: 'Paused while banking' };
+      if (this.inventory.freeSlots() <= 0) return { code: 'capacity', message: 'Pack full' };
+      if (this.resumeTask?.kind === 'gather' || this.resumeTask?.kind === 'work') {
+        return { code: 'resume-gather', message: 'Saved gathering task' };
+      }
       return { code: 'choose-node', message: 'Choose a gathering spot' };
     }
     if (!held && job?.kind !== 'gather') return null;
@@ -8237,15 +8275,30 @@ export class Game extends GameFields {
       // (On auto quest's other fight steps, the nearest monster of any kind;
       // its boss trips find their own way.)
       if (this._questFamily || this._questTarget || (this.autoQuest && !this._questBoss) ? this._autoHeadToQuestHunt()
-        : !this.autoQuest && this.autoCfg.priority !== 'only' && this._autoHeadToLevel()) return;   // (auto quest's boss trips find their own way; "only" doesn't wander to ordinary monsters)
+        : !this.autoQuest && (this.autoCfg.target || this.autoCfg.priority !== 'only') && this._autoHeadToLevel(!target)) return;
       this._autoHeadNext = this.tickCount + 10;   // no route found: look again in a few seconds, not every tick
     }
     if (target) { this._autoLast = target; this._autoIdleSaid = false; this._attackAutoPick(target); }
     else if (!this._autoIdleSaid) {
       this._autoIdleSaid = true;
-      this.msg(this.autoCfg.priority === 'only' ? 'Auto battle: no champions or bosses you can take on nearby. It waits here and picks up when one appears.'
-        : 'Auto battle: nothing to fight nearby. Walk somewhere wilder and it will pick up again.', 'system');
+      this.msg(`Auto Battle · ${this.autoBattleWaitReason()}. Searching again automatically.`, 'system');
     }
+  }
+
+  autoBattleWaitReason() {
+    if (this._questHuntActive()) return 'Waiting for the quest target';
+    if (this.autoCfg.target) return `No reachable ${getNpc(this.autoCfg.target).name}`;
+    return this.autoCfg.priority === 'only' ? 'No suitable boss or champion' : 'No safe target in reach';
+  }
+
+  refreshAutoTargets() {
+    this.autoNextFoe = null;
+    this.saveSoon = true;
+    if (!this.autoBattle || this._questHuntActive()) return;
+    this._autoHeadNext = this._autoBossNext = 0;
+    this._autoIdleSaid = false;
+    this._autoRetarget = true;
+    this.bus.emit('autobattle');
   }
 
   _autoLineUp(target) {
@@ -8583,7 +8636,7 @@ export class Game extends GameFields {
     return true;
   }
 
-  _autoHeadToLevel() {
+  _autoHeadToLevel(allowLower = false) {
     const p = this.player, cl = this.fightLevel();
     const inWild = !!this.world.zoneAt(p.x, p.y)?.wilderness;
     // A selected species remains eligible outside the local search radius
@@ -8593,18 +8646,20 @@ export class Game extends GameFields {
     // pack. Explicit hunts and Wilderness trips keep their own destination.
     const preferred = !this.autoCfg.target && !inWild && bestSpotsFor(this, cl, 1)[0];
     const index = this._npcIndex.sync();
-    const find = region => index.nearest(p.x, p.y, (n) => {
+    const find = (region, minimum = lo) => index.nearest(p.x, p.y, (n) => {
       if (region && n.def.zone !== region) return false;
       if (!n.alive || !n.attackable || n.def.boss || n.champion || n.temporary || n.ally || n.def.fixed || n.rqFoe || n.loreGuard || n.wave) return false;
       if (this.autoCfg.target && n.npcId !== this.autoCfg.target) return false;
       const lvl = n.def.level || 1;
-      if (lvl < lo || lvl > cl + 20 || this._farAbove(n, cl)) return false;
+      if (lvl < minimum || lvl > cl + 20 || this._farAbove(n, cl)) return false;
       if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) return false;
       const zone = this.world.zoneAt(n.x, n.y);
       if ((!inWild && zone?.wilderness) || deadlyZone(this, zone)) return false;
       return !this._autoNearDanger(n.x, n.y);
     });
-    const best = (preferred && find(preferred.region)) || find();
+    // If every eligible pack in the band is down, use a weaker one.
+    // Keep all the same level ceilings, danger and Wilderness checks.
+    const best = (preferred && find(preferred.region)) || find() || (allowLower && lo > 1 && find(null, 1));
     if (!best) return false;
     const t = this._nearestFree(best.x, best.y);
     if (!t || !this.travelToTile(t)) { this._autoSkip.set(best.entityId, this.tickCount + 100); return false; }

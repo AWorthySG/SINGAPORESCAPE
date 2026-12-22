@@ -84,6 +84,11 @@ function controller(ui) {
     armed = false;
   };
   const prefs = preference('ss_standard_controller', false, reset);
+  // An Auto command takes over a held direction. The pad must return to
+  // neutral before the next poll can count as a fresh movement command.
+  ui.releaseControllerMovement = () => {
+    if (movement?.controller?.x || movement?.controller?.y) armed = false;
+  };
   window.addEventListener('blur', reset);
   window.addEventListener('pagehide', reset);
   document.addEventListener('visibilitychange', reset);

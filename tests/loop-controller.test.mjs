@@ -74,6 +74,20 @@ function harness(options = {}) {
   return { loop, drawn, win, doc, rafs, advance, frame, show, focus };
 }
 
+test('a trusted desktop press recovers a missed focus event only in a focused document', () => {
+  const { loop, focus, doc } = harness();
+  loop.start();
+  focus(false);
+  loop._input({ type: 'pointerdown', isTrusted: true });
+  assert.equal(loop.active, false);
+  doc.hasFocus = () => true;
+  loop._input({ type: 'pointermove', isTrusted: true });
+  assert.equal(loop.active, false);
+  loop._input({ type: 'pointerdown', isTrusted: true });
+  assert.equal(loop.active, true);
+  loop.stop();
+});
+
 test('showing a hidden game does not wake it until its window also has focus', () => {
   const transitions = [];
   const { loop, drawn, frame, show, focus } = harness({

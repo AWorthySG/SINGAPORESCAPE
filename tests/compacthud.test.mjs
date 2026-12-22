@@ -39,7 +39,7 @@ test('Auto surfaces actionable pauses before idle or self-resolving status', () 
   assert.deepEqual(calls, [[['bank_booth'], null, { safe: true }]]);
 });
 
-test('the pause chip by the pills shows only a pause the player can fix, and a tap runs the fix', () => {
+test('amber Auto modes explain their wait and offer a button only when there is a fix', () => {
   const texts = { '.auto-pause-mode': { textContent: '' }, '.auto-pause-why': { textContent: '' } };
   const button = { textContent: '' };
   const chip = { hidden: true, title: '', onclick: null, contains: () => false,
@@ -63,7 +63,9 @@ test('the pause chip by the pills shows only a pause the player can fix, and a t
     assert.deepEqual(calls, [[['bank_booth'], null, { safe: true }]], 'a tap anywhere on the chip runs its fix');
     hud.ui._autoPauses = { gather: { code: 'depleted', message: 'Waiting for regrowth' } };
     hud.tick();
-    assert.equal(chip.hidden, true, 'a wait that sorts itself out shows only as the pill\'s amber light');
+    assert.equal(chip.hidden, false);
+    assert.equal(texts['.auto-pause-why'].textContent, 'Waiting for regrowth');
+    assert.equal(button.hidden, true);
     assert.equal(chip.onclick, null);
   } finally {
     delete globalThis.document;
