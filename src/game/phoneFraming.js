@@ -34,7 +34,7 @@ export class PhoneFraming {
 
   update(game, cine, playerCentre, zoom, dt) {
     const p = game.player, camera = game.camera;
-    // A deliberate touch should take priority even while auto combat has a
+    // A deliberate selection should take priority even while auto combat has a
     // different enemy. Never let an unselected monster in a crowd steer us.
     const pick = game.worldSelection?.kind === 'npc' && game.worldSelection.ref;
     const foe = visibleFoe(pick, p) ? pick : visibleFoe(p.target, p) ? p.target
@@ -43,7 +43,9 @@ export class PhoneFraming {
     const danger = threatened(game, foe);
     // Keep the grand arrival's breathing motion. The ordinary fight push
     // is gentler here because the traveller is already slightly closer.
-    zoom = danger ? .86 : boss ? .92 : 1.08 * Math.min(zoom, 1.03);
+    // Keep a computer's ordinary walking zoom. Only phones need the
+    // permanent close-up to make small characters easier to tap.
+    zoom = danger ? .86 : boss ? .92 : game.computerControls ? zoom : 1.08 * Math.min(zoom, 1.03);
     let x = 0, y = 0;
     if (foe) {
       const point = foe.renderCenter(this.point);

@@ -106,6 +106,7 @@ import { enrichBuffs } from './activeBuffEffects.js';
 import { bindQuickStep } from './quickStep.js';
 import { bindSkillAim } from './skillAim.js';
 import { installMobilePlay } from './mobileplay.js';
+import { computerControlRows } from './computerControls.js';
 import { installPhoneDock } from './phoneDock.js';
 import { EQUIP_SLOTS, canDualPair, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, takesTackleBox } from '../game/equipment.js';
 import { itemCategory } from '../game/inventory.js';
@@ -5893,6 +5894,7 @@ export class UI {
       tool('Desktop action bar', 'openDeskBar');
       tool('Session statistics', 'openDeskStats');
       tool('Performance dashboard', 'openDesktopPerformance');
+      computerControlRows(this.game, row);
       heading('Graphics & power');
     } else {
       heading('Graphics & camera');

@@ -5,6 +5,7 @@ import { warmIsland, launchIsland } from './data/launchIsland.js';
 import { UI } from './ui/ui.js';
 import { Renderer } from './render/renderer.js';
 import { installTouchTargeting } from './ui/targetTouch.js';
+import { computerControls } from './ui/computerControls.js';
 import { Input, guardTouchZoom, guardPageShift, clickSecondFingerTaps } from './engine/input.js';
 import { MovePad } from './engine/movepad.js';
 import { Sfx } from './audio/sfx.js';
@@ -160,6 +161,7 @@ if (!loop.active) await loop.whenActive();
 
 game.deviceProfile = deviceProfile(await detectedDevice);
 game.desktopDisplay = desktop ? desktopOptions(game.deviceProfile.defaults) : null;
+game.computerControls = desktop ? computerControls() : null;
 game.maxSmoothness = game.highRefresh = false;
 try {
   game.maxSmoothness = localStorage.getItem(smoothKey) === '1';
