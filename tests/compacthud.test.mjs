@@ -81,10 +81,12 @@ test('the Auto pills show each mode and toggle it with one tap', () => {
   const toggled = [];
   const game = { bus: { on() {} }, autoBattle: true, autoGather: true, autoQuest: false,
     toggleAutoBattle: () => toggled.push('battle'), toggleAutoGather: () => toggled.push('gather'), toggleAutoQuest: () => toggled.push('quest') };
-  const hud = new CompactHud({ game, _autoStatuses: { battle: 'Fighting Slime', gather: 'Pack full' }, _autoPauses: { gather: { code: 'capacity', message: 'Pack full' } } });
   const elements = { 'game-root': { classList: { toggle() {} } }, 'auto-seg': seg };
   globalThis.document = { getElementById: (id) => elements[id] };
   try {
+    const hud = new CompactHud({ game, _autoStatuses: { battle: 'Fighting Slime', gather: 'Pack full' }, _autoPauses: { gather: { code: 'capacity', message: 'Pack full' } } });
+    click({ target: { closest: () => pills[0] } });
+    assert.deepEqual(toggled.splice(0), ['battle'], 'the first click works before the first HUD tick');
     hud.tick();
     assert.equal(pills[0].attrs['aria-pressed'], 'true');
     assert.ok(pills[0].classes.has('on') && !pills[0].classes.has('paused'));

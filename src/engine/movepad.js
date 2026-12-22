@@ -64,6 +64,14 @@ export class MovePad {
     this._push();
   }
 
+  // An explicit Auto command supersedes a previous keyboard direction,
+  // including a key whose release was lost when focus moved to a menu.
+  releaseKeys() {
+    if (!this.keys.size) return;
+    this.keys.clear();
+    this._push();
+  }
+
   _bindKeys(canUseKeys) {
     const typing = (e) => {
       const t = e.target;
@@ -73,7 +81,7 @@ export class MovePad {
       const k = e.key.toLowerCase();
       if (!KEY_DIRS[k] || e.defaultPrevented || e.isComposing || typing(e) || e.ctrlKey || e.metaKey || e.altKey || !canUseKeys()) return;
       if (k.startsWith('arrow')) e.preventDefault();   // don't scroll the page
-      if (!this.keys.has(k)) { this.keys.add(k); this._push(); }
+      if (!e.repeat && !this.keys.has(k)) { this.keys.add(k); this._push(); }
     });
     window.addEventListener('keyup', (e) => {
       const k = e.key.toLowerCase();
