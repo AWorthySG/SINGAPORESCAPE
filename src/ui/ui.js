@@ -982,15 +982,20 @@ export class UI {
     const gatherPause = g.autoGather ? g.autoGatherPause() : null;
     const travelPause = !g.player.alive ? { code: 'respawn', message: 'Waiting for respawn' }
       : g._driving ? { code: 'steering', message: 'Paused while steering' } : null;
-    const questPause = travelPause || (g.waves.active ? { code: 'waves', message: 'Paused in the Endless Gate' } : null);
+    const questStatus = g.autoQuest ? g.autoQuestStatus() : 'Off';
+    const questPause = travelPause || (g.waves.active ? { code: 'waves', message: 'Paused in the Endless Gate' }
+      : g.autoQuest && g.autoQuestHuntPaused?.() ? { code: 'hunt-paused', short: 'Hunt paused', message: questStatus } : null);
+    const battlePause = travelPause || (g.autoBattle && g._autoIdleSaid && !g.autoQuest && !g.waves.active &&
+      !g.player.action && !g.player.isMoving && !g._followingBossTrip()
+      ? { code: 'no-target', message: 'No matching foe nearby' } : null);
     const pauses = this._autoPauses ||= {};
     pauses.gather = gatherPause;
-    pauses.battle = g.autoBattle && travelPause;
+    pauses.battle = g.autoBattle && battlePause;
     pauses.quest = g.autoQuest && questPause;
     const statuses = this._autoStatuses ||= {};
-    statuses.battle = g.autoBattle ? travelPause?.message || g.autoStatus() : 'Off';
+    statuses.battle = g.autoBattle ? battlePause?.message || g.autoStatus() : 'Off';
     statuses.gather = g.autoGather ? g.autoGatherStatus(gatherPause) : 'Off';
-    statuses.quest = g.autoQuest ? questPause?.message || g.autoQuestStatus() : 'Off';
+    statuses.quest = g.autoQuest ? questPause?.message || questStatus : 'Off';
   }
 
   openAutoSettings() {

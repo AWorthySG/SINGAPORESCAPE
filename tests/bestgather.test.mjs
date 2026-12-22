@@ -194,6 +194,26 @@ test('Y keeps the original gathering centre when the only safe path to the next 
   assert.deepEqual(g.player.action.gatherArea, { ...at, radius: 10 });
 });
 
+test('Auto Gather takes over a fight at the selected tree and stops its approach on a second click', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 6, 3);
+  goHome(g, at);
+  fellAll(g);
+  const tree = g.world.addObject('tree', at.x + 4, at.y);
+  g.inventory.add('bronze_axe', 1);
+  g.autoBattle = true;
+  g.player.setAction({ type: 'attack', npc: new NPC('rat', at.x + 1, at.y) });
+  g.worldSelection = { kind: 'obj', ref: tree, mouse: true };
+  g.toggleAutoGather();
+  assert.equal(g.autoBattle, false);
+  assert.equal(g.autoGather, true);
+  assert.equal(g.player.action.obj, tree);
+  assert.ok(g.player.path.length);
+  g.toggleAutoGather();
+  assert.equal(g.player.action, null);
+  assert.equal(g.player.path.length, 0);
+});
+
 test('a bounded round rejects a stop just outside the area and retries an affordable ride on the way', () => {
   const g = fresh({ layout: 'singapore' });
   const at = openLand(g, 12, 3);

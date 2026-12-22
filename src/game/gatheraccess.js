@@ -9,6 +9,7 @@ const SOURCE_SKILLS = {
   tree: 'woodcutting', rock: 'mining', fishing: 'fishing', hunt: 'hunter',
   dive: 'diving', dig: 'archaeology', forage: 'foraging', garden: 'farming', reclaim: 'freeganism', stall: 'thieving',
 };
+export const gatherSourceSkill = node => SOURCE_SKILLS[node?.def?.type];
 const REQUIRED_TOOLS = { tree: 'axe', rock: 'pickaxe', hunt: 'snare' };
 const TOOL_NAMES = { axe: 'axe', pickaxe: 'pickaxe', snare: 'hunting snare' };
 const WAIT_TEXT = {

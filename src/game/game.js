@@ -214,7 +214,7 @@ import { levelHaul } from './levelhaul.js';   // a bigger haul as your gathering
 import { recordHarvest } from './jackpot.js';   // now and then a record harvest
 import { tickWarmth, warmthBonus } from './bonfire.js';   // bonfires and their warmth
 import { bestGatherTrip, bestGatherPick, bestWorkable, fishUnlock, gatheringPickFor, gatheringTrip, gatheringTravel, topGatherSource, gatherValue, nextPickedGatherTrip, safeGatherReach, safeRouteCfg, specialNode } from './whatnext.js';
-import { fishingBlocker, gatherAccess } from './gatheraccess.js';
+import { fishingBlocker, gatherAccess, gatherSourceSkill } from './gatheraccess.js';
 import { DEFAULT_GATHER_RANGE, GATHER_RANGES, inGatherArea, validGatherArea } from './gatherarea.js';
 import { Teleports } from './teleports.js';   // the Town and Grave teleports
 import { Discovery } from './discovery.js';   // encyclopedia discoveries and their rewards
@@ -2582,8 +2582,15 @@ export class Game extends GameFields {
 
   /** A deliberate gathering start takes priority over combat and quest automation. */
   _startGatheringJob(objId, options = {}) {
+    this.ui?.releaseMovementKeys?.();
+    const previous = this.player.action;
+    const leaveFight = previous?.type === 'attack' && (this.autoBattle || this.autoQuest);
     if (this.autoBattle) this.toggleAutoBattle(false);
     if (this.autoQuest) this.toggleAutoQuest(false, options.best ? `you went to train ${SKILL_BY_ID[options.best]?.name || options.best}.` : 'you started gathering.');
+    if (leaveFight && previous === this.player.action) {
+      this.player.clearAction();
+      this.player.stopNow();
+    }
     if (!this.autoGather) this.toggleAutoGather(true);
     this.autoGatherBest = options.best || null;
     this._autoLife = { kind: 'gather', objId };
@@ -2768,13 +2775,44 @@ export class Game extends GameFields {
     this._autoTend(best, 'farming', () => this.beginAction({ type: 'farm', obj: best, target: tgt, seed: best.crop ? undefined : seed }, tgt, true));
   }
 
+  // A gathering transfer has no usable destination while Battle or Quest
+  // controls movement. Keep its job and radius for when gathering resumes.
+  _pauseGatherApproach() {
+    const a = this.player.action;
+    if (!this.autoGather || !a || a.questTrip || a.obj?.worldEvent || a.releaseCatch || a.contest) return;
+    if (a.autoLifeSkill || (this._autoLife && GATHER_ACTIONS.has(a.type))) this._cancelGatherApproach(a);
+  }
+
   toggleAutoGather(on) {
     const resume = on === undefined;
+    if (resume && !this.autoGather) this.ui?.releaseMovementKeys?.();
+    // A tap on a resource selects it, but doesn't start work. Honour that
+    // selection before a remembered node, even in the middle of a hunt.
+    if (resume && !this.autoGather && this.player.alive && !this.waves.active) {
+      const selection = this.selectedWorldTarget();
+      const node = selection?.kind === 'obj' && selection.ref;
+      const skill = gatherSourceSkill(node);
+      if (skill && !specialNode(node) && node !== this.player.action?.obj) {
+        const reason = gatherAccess(this)(node);
+        if (reason) { this.msg(reason.message, 'system'); return; }
+        const picks = this.gatherPicks.has(node.objId) ? skill : null;
+        const area = picks ? this._newGatherArea(skill) : null;
+        const trip = gatheringTrip(this, node, { area, preferFastTravel: true });
+        if (!trip) {
+          this.msg(area ? `No safe route to that spot within ${area.radius} tiles.` : 'No safe route to that gathering spot.', 'system');
+          return;
+        }
+        if (this._startGatherTrip(trip, { picks, area })) this.worldSelection = null;
+        return;
+      }
+    }
     this.autoGather = resume ? !this.autoGather : !!on;
     // Cancelling practice or a trip must also cancel its pending arrival.
     const action = this.player.action;
     if (!this.autoGather && action?.gatherArea) delete action.gatherArea;
-    if (!this.autoGather && (action?.type === 'islandpractice' || action?.autoLifeSkill)) {
+    const stopNode = resume && !this.autoQuest && !action?.questTrip && GATHER_ACTIONS.has(action?.type)
+      && !action.releaseCatch && !action.obj?.worldEvent && !action.contest;
+    if (!this.autoGather && (action?.type === 'islandpractice' || action?.autoLifeSkill || stopNode)) {
       this.player.stopNow(); this.player.clearAction();
       this.activeRoute = null;
       this.bus.emit('route');
@@ -2783,13 +2821,20 @@ export class Game extends GameFields {
     this._autoLife = null;
     if (this.autoGather && resume && this.player.alive) {
       const a = this.player.action, here = this.playerTile();
-      const obj = GATHER_ACTIONS.has(a?.type) ? a.obj : null;
-      const recent = !a && !this.player.isMoving && !this.waves.active && this.lastGatherObjId
+      const obj = GATHER_ACTIONS.has(a?.type) && !a.releaseCatch ? a.obj : null;
+      const switching = this.autoBattle || this.autoQuest;
+      const canResume = !this.waves.active && ((!a && !this.player.isMoving) ||
+        (switching && !a?.obj?.worldEvent && !a?.manualTravel && !this.routeInfo()?.manualTravel &&
+          (!a || a.type === 'attack' || a.questTrip || a.type === 'travelboard' || a.type === 'ferry')));
+      const recent = canResume && this.lastGatherObjId
         && this.world.objectsIn(here.x - 30, here.y - 30, here.x + 30, here.y + 30)
           .some((o) => o.objId === this.lastGatherObjId && !specialNode(o));
       const changedWater = recent && OBJECTS[this.lastGatherObjId]?.water && gatherAccess(this)(OBJECTS[this.lastGatherObjId])
         && this._gatherPicksFor('fishing').length;
-      if (obj || (recent && !changedWater && !this.gatherPicks.has(this.lastGatherObjId))) {
+      const skills = new Set(this._gatherPicksFor().map((id) => OBJECTS[id]?.skill).filter(Boolean));
+      const chosen = changedWater ? 'fishing' : this.gatherPicks.has(this.lastGatherObjId) ? OBJECTS[this.lastGatherObjId]?.skill
+        : skills.size === 1 ? [...skills][0] : null;
+      if (obj || (recent && !chosen && !skills.size)) {
         const id = obj?.objId || this.lastGatherObjId;
         const picks = this.gatherPicks.has(id) && (!obj || !specialNode(obj)) ? OBJECTS[id]?.skill : null;
         this._startGatheringJob(id, { picks });
@@ -2797,14 +2842,24 @@ export class Game extends GameFields {
         // selected. Use a ride if it shortens the remaining approach.
         if (obj && this.player.isMoving && !specialNode(obj)) this._gatherAt(obj);
         this._autoLifeTick();
-      } else if (!a && !this.player.isMoving && !this.waves.active && this.gatherPicks.size) {
+      } else if (canResume && skills.size) {
         // A fresh character can tick several nodes and press Y without ever
         // having worked one. Only infer the skill when the choice is clear.
-        const skills = new Set(this._gatherPicksFor().map((id) => OBJECTS[id]?.skill).filter(Boolean));
-        const picks = changedWater ? 'fishing' : this.gatherPicks.has(this.lastGatherObjId) ? OBJECTS[this.lastGatherObjId]?.skill
-          : skills.size === 1 ? [...skills][0] : null;
-        if (picks) this.startGatherPicks(picks);
-        else if (skills.size > 1) this.msg('You have picks in several skills. Choose a skill in Life skills to start its round.', 'system');
+        if (chosen && !this.startGatherPicks(chosen)) {
+          this.autoGather = false;
+          this.saveSoon = true;
+          this.bus.emit('autogather');
+          return;
+        }
+        if (!chosen) this.msg('You have picks in several skills. Choose a skill in Life skills to start its round.', 'system');
+      }
+      // Never displace a running hunt or quest with an empty gathering job.
+      if (switching && canResume && !this._autoLife && !obj) {
+        this.autoGather = false;
+        this.msg('Choose a gathering spot or a skill to switch to Auto Gather.', 'system');
+        this.ui?.openLifeSkills?.();
+        this.bus.emit('autogather');
+        return;
       }
     }
     this.msg(this.autoGather ? 'Auto Gather on. Pick a resource any time to switch.' : 'Auto Gather off.', 'system');
@@ -2818,11 +2873,14 @@ export class Game extends GameFields {
     if (!this.player.alive) return { code: 'respawn', message: 'Waiting for respawn' };
     const job = this._autoLife, a = this.player.action;
     const held = GATHER_ACTIONS.has(a?.type) ? a.obj : null;
+    if (!job && !a && !this.autoQuest && !this.autoBattle && !this.waves.active && !this.player.isMoving) {
+      return { code: 'choose-node', message: 'Choose a gathering spot' };
+    }
     if (!held && job?.kind !== 'gather') return null;
     if (this.ui?.modal?.kind === 'bank') return { code: 'bank', message: 'Paused while banking' };
     if (this.autoBattle) return { code: 'battle', message: 'Paused for Auto Battle' };
     if (this.waves.active) return { code: 'waves', message: 'Paused in the Endless Gate' };
-    if (this.autoGatherBest && this.autoQuest) return { code: 'quest', message: 'Paused for Auto Quest' };
+    if (this.autoQuest) return { code: 'quest', message: 'Paused for Auto Quest' };
     if (this.player.isMoving || (a && !held)) return null;
     if (!held && job?.area && !inGatherArea(job.area, this.player.x, this.player.y)) {
       return { code: 'area', message: 'Outside gathering area. Restart Auto Gather here.' };
@@ -2963,10 +3021,10 @@ export class Game extends GameFields {
 
   /** Start the next leg only after the whole destination has a route. Once
    *  ashore, recalculate with the current map, fare and safety conditions. */
-  _followTravel(trip, finish, resume, { label, boss = null } = {}) {
+  _followTravel(trip, finish, resume, { label, boss = null, owner = null } = {}) {
     if (!trip || !this.player.alive) return false;
     const manualTravel = !this._autoTrip;
-    const next = manualTravel ? resume : () => this._autoRun(resume);
+    const next = manualTravel ? resume : () => (!owner || this[owner]) && this._autoRun(resume);
     const previous = this.activeRoute;
     let started;
     if (trip.boarding) {
@@ -2986,7 +3044,7 @@ export class Game extends GameFields {
       this.activeRoute = {
         x: goal.x, y: goal.y,
         label: label || goal.npc?.name || goal.name || goal.def?.name || this.world.zoneAt(goal.x, goal.y)?.name || 'Map pin',
-        leg: routeLeg(trip, this.world), path: p.path, action: p.action, transit, boss, manualTravel,
+        leg: routeLeg(trip, this.world), path: p.path, action: p.action, transit, boss, manualTravel, owner,
         // An automated trip planned without the MRT (no fare, or something
         // attacking you) keeps its re-plan for when a ride becomes possible.
         resume: manualTravel ? null : next, mrtReady: manualTravel || !!trip.st || hasMrtFareAndClearance(this),
@@ -2994,6 +3052,19 @@ export class Game extends GameFields {
       this.bus.emit('route');
     }
     return started;
+  }
+
+  // Cancel only this mode's current walk or transfer. A manual map route
+  // or another mode's new action can already have taken its place.
+  _cancelAutoWalk(owner) {
+    const route = this.activeRoute;
+    if (!route || route.manualTravel || route.owner !== owner) return;
+    if (this.routeInfo() === route) {
+      this.player.stopNow();
+      this.player.clearAction();
+    }
+    this.activeRoute = null;
+    this.bus.emit('route');
   }
 
   /** Reconsider any remaining automatic walk once a fare or clearance
@@ -7857,8 +7928,28 @@ export class Game extends GameFields {
     return 'Looking for a fight…';
   }
 
-  toggleAutoBattle(on = !this.autoBattle) {
+  toggleAutoBattle(on) {
+    const manual = on === undefined;
+    if (manual) on = !this.autoBattle;
     if (on && this.arenaDuel) { this.msg('Auto Battle is off for Arena duels.', 'system'); return; }
+    // An explicit stop must also interrupt the chase. Otherwise the same
+    // attack keeps running and a quest hunt can switch it straight back on.
+    if (manual && !on) {
+      this._stopAutoBattleForMove();
+      if (this.autoQuest && this._autoQuestFight) {
+        this._clearQuestTrip();
+        this.bus.emit('autoquest');
+      }
+      return;
+    }
+    if (manual && on) {
+      this.ui?.releaseMovementKeys?.();
+      if (this.autoQuest && !this._autoQuestFight) {
+        const id = this.autoQuestPick();
+        if (!id || !['hunt', 'boss'].includes(this.questGuide(id).kind)) this.toggleAutoQuest(false, 'you chose Auto Battle.');
+      }
+      this._pauseGatherApproach();
+    }
     this.autoBattle = !!on;
     this._lockSearch = null;
     if (this.player.action?.combatLock) this.player.action.combatLock = false;
@@ -7871,10 +7962,18 @@ export class Game extends GameFields {
     if (this.autoBattle) {
       this._autoBattleStoppedByMove = false;
       this._retreatingFromAutoBattle = false;
+      this._autoHeadNext = this._autoBossNext = 0;
+      this._autoIdleSaid = false;
       this._autoRetarget = true;
     } else {
+      this._cancelAutoWalk('autoBattle');
+      this._autoTravel = this._autoBossTrip = this._autoFight = this._autoResume = null;
+      this.autoNextFoe = null;
+      if (!this.autoQuest) {
+        this._questFoe = this._questTarget = this._questFamily = null;
+        this._questBoss = false;
+      }
       this._autoRetarget = false;
-      this._questBoss = false;
       this._dodging = false;
       this._lastAutoSpecId = null;
     }
@@ -8487,8 +8586,9 @@ export class Game extends GameFields {
   _autoHeadToLevel() {
     const p = this.player, cl = this.fightLevel();
     const inWild = !!this.world.zoneAt(p.x, p.y)?.wilderness;
-    const lo = this._autoBandLo(inWild);
-    if (lo <= 1) return false;
+    // A selected species remains eligible outside the local search radius
+    // even when the player has outlevelled its whole population.
+    const lo = this.autoCfg.target ? 1 : Math.max(1, this._autoBandLo(inWild));
     // Keep training in the recommended district while it still has a viable
     // pack. Explicit hunts and Wilderness trips keep their own destination.
     const preferred = !this.autoCfg.target && !inWild && bestSpotsFor(this, cl, 1)[0];
@@ -8509,7 +8609,7 @@ export class Game extends GameFields {
     const t = this._nearestFree(best.x, best.y);
     if (!t || !this.travelToTile(t)) { this._autoSkip.set(best.entityId, this.tickCount + 100); return false; }
     this._autoTravel = { x: t.x, y: t.y };
-    this.msg(`Auto battle: heading to monsters of your level (${best.name}, level ${best.def.level}).`, 'system');
+    this.msg(`Auto Battle · Heading to ${best.name} (level ${best.def.level}).`, 'system');
     return true;
   }
 
@@ -9225,15 +9325,17 @@ export class Game extends GameFields {
       this.msg('The route has changed. Preview it again before travelling.', 'system');
       return false;
     }
-    this._autoLife = null; this.autoGatherBest = null;
     // Walking to a boarding tile does not spend the fare. A ride taken here
     // uses the authorization, so later re-plans cannot add another paid leg.
     const remainingFare = trip?.st && !trip.boarding ? fareLimit - MRT_FARE : fareLimit;
+    const owner = !this._autoTrip ? null : this.autoQuest ? 'autoQuest' : this.autoBattle ? 'autoBattle' : null;
     const ok = this._followTravel(trip, (path) => {
       if (path.length) this.msg('You set off across the island.', 'system');
       return this._startWalk(path);
-    }, () => this.walkToFar(tile, remainingFare), { label: tile.label || tile.name, boss: tile.boss });
+    }, () => this.walkToFar(tile, remainingFare), { label: tile.label || tile.name, boss: tile.boss, owner });
     if (ok && !this._autoTrip) {
+      this._autoLife = null;
+      this.autoGatherBest = null;
       if (!tile.boss) this._stopAutoBattleForMove();
       if (tile.label) rememberDestination(this, tile);
     }
@@ -10663,6 +10765,7 @@ export class Game extends GameFields {
   }
 
   _clearQuestTrip() {
+    this._cancelAutoWalk('autoQuest');
     const p = this.player, a = p.action;
     const hunt = this._questHuntActive();
     if (a?.questTrip || a?.type === 'questtalk' || (hunt && a?.type === 'attack' && a.npc?.target !== p)) {
@@ -10716,6 +10819,11 @@ export class Game extends GameFields {
   }
 
   toggleAutoQuest(on = !this.autoQuest, why = '') {
+    if (on && !this.autoQuest) {
+      this.ui?.releaseMovementKeys?.();
+      this._cancelAutoWalk('autoBattle');
+      this._pauseGatherApproach();
+    }
     if (this.autoQuest || on) this._clearQuestTrip();
     this.autoQuest = !!on;
     this._autoQuestCurrent = null;
@@ -10733,11 +10841,28 @@ export class Game extends GameFields {
     this.bus.emit('autoquest');
   }
 
+  autoQuestHuntPaused(id = null) {
+    if (!this.autoQuest || !this._autoBattleStoppedByMove) return false;
+    id ??= this.autoQuestPick();
+    return !!id && ['hunt', 'boss'].includes(this.questGuide(id).kind);
+  }
+
+  resumeQuestHunt() {
+    if (!this.autoQuestHuntPaused()) return;
+    this.ui?.releaseMovementKeys?.();
+    // Let the quest start its own fight so it can stop it on hand-in.
+    this._clearQuestTrip();
+    this._autoBattleStoppedByMove = false;
+    this._autoQuestStep = this._autoQuestMark = null;
+    this._autoQuestStuck = 0;
+    this.bus.emit('autoquest');
+  }
+
   /** One-line description of what auto quest is doing, for the HUD. */
   autoQuestStatus() {
     if (!this.autoQuest) return 'Off';
     const id = this.autoQuestPick();
-    if (id && this._autoBattleStoppedByMove && ['hunt', 'boss'].includes(this.questGuide(id).kind)) return 'Hunt paused · turn on Auto Battle to continue';
+    if (this.autoQuestHuntPaused(id)) return 'Hunt paused · turn on Auto Battle to continue';
     if (id === 'slayer') return this.slayer.task ? `Slayer: ${this.slayer.task.remaining} ${this.slayer.task.name}` : 'Slayer task';
     return id ? QUESTS.find((d) => d.id === id)?.name || classJobLine(id)?.name || id : 'No quest';
   }

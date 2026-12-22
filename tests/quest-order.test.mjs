@@ -135,6 +135,20 @@ test('empty queue suggests ready hand-ins before active work, then introductory 
   assert.equal(g.autoQuestPick(), 'pest_control', 'explicit main quest takes precedence');
 });
 
+test('the resume button restarts a paused quest hunt without starting a separate battle loop', () => {
+  const g = player();
+  g.handleDialogueAction('pestStart');
+  g.setAutoQuestQueue(['pest_control', 'life_skills']);
+  g.toggleAutoQuest(true);
+  g._autoBattleStoppedByMove = true;
+  g._autoQuestTick();
+  assert.equal(g.autoQuestHuntPaused(), true);
+  g.resumeQuestHunt();
+  assert.equal(g.autoQuestHuntPaused(), false);
+  assert.equal(g.autoBattle, false);
+  assert.deepEqual(g.autoQuestQueue, ['pest_control', 'life_skills']);
+});
+
 test('nearby active work wins a tie but crossing a border keeps the current hunt', () => {
   const g = player();
   g.quests.rq_chinatown.state = g.quests.rq_kampong_glam.state = 'active';

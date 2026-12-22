@@ -192,6 +192,7 @@ installCinematicUI(game);   // first-visit title cards and boss letterboxing (ci
 const renderer = new Renderer(game, canvas, ctx);
 const input = new Input(canvas);
 const movepad = new MovePad(game, undefined, () => !title.active && !keyboardBlocked(ui, game));
+ui.releaseMovementKeys = () => movepad.releaseKeys();
 guardTouchZoom();
 guardPageShift();   // taps landing off-target after the iPhone keyboard (see input.js)
 clickSecondFingerTaps();
@@ -538,6 +539,17 @@ if (window.screen?.orientation?.addEventListener) window.screen.orientation.addE
 else window.addEventListener('orientationchange', settleRotation);
 resize();
 game.bus.on('terrainBackendChanged', redraw);
+// The world can have no pending frame under a stationary menu. Switching
+// automation on changes wantsWorldFrame(), so wake it before the menu
+// timer hands the clock back to animation frames.
+for (const event of ['autobattle', 'autogather', 'autoquest']) {
+  game.bus.on(event, () => {
+    if (!loop.active || title.active || game.backgroundProgress) return;
+    game.passiveGather = false;
+    sceneNeedsRedraw = true;
+    loop.requestInputFrame();
+  });
+}
 game.bus.on('travel-arrived', () => {
   const arrival = game.player.renderCenter();
   game.camera.follow(arrival.x, arrival.y, 1, game.world);
@@ -604,7 +616,11 @@ function updateWorld(time) {
 ui.onWorldViewChange = () => {
   if (ui.modal && menuUpdate == null) {
     menuUpdate = setGameInterval(() => {
-      if (background.running || title.active || game.story.scene?.paused || game.pvpScene || wantsWorldFrame()) return;
+      if (background.running || title.active || game.story.scene?.paused || game.pvpScene) return;
+      if (wantsWorldFrame()) {
+        if (lastUpdate == null || gameNow() - lastUpdate >= MENU_UPDATE_MS) redraw();
+        return;
+      }
       updateWorld(gameNow());
       if (wantsWorldFrame()) redraw();
       else renderer.warmTravelPreview();
