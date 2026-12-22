@@ -1,7 +1,7 @@
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLASSES, canWear, starterWeapon, weaponsOfType, SECONDARY_WEAPON } from '../src/data/classes.js';
+import { CLASSES, canWear, starterWeapon } from '../src/data/classes.js';
 import { HIGH_TIERS, highGearId } from '../src/data/aworthyEquipment.js';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { ITEMS } from '../src/data/items.js';
@@ -13,7 +13,7 @@ import { captureLoadout, inspectLoadout } from '../src/game/loadouts.js';
 import { restoreSnapshot, snapshot } from '../src/game/save.js';
 import { carriedForSlot, gearSlotLabel } from '../src/ui/gearcompareui.js';
 
-test('every Magic class can pair both weapon families with ordinary and fitted tomes only', () => {
+test('every Magic class can pair its own weapon with ordinary and fitted tomes only', () => {
   const designs = ['novice_tome', 'arcane_tome', 'merlion_tome', 'abyssal_margin_tome', 'aworthy_tome',
     ...HIGH_TIERS.map((tier) => highGearId(tier, 'aworthy_tome')),
     // Later tomes: the Azurite codex (a crafted sidegrade) and the Monsoon Trails bosses' tomes.
@@ -22,7 +22,7 @@ test('every Magic class can pair both weapon families with ordinary and fitted t
   const pieces = Object.values(ITEMS).filter((it) => it.equip?.slot === 'shield');
   for (const cls of CLASSES.filter((c) => c.style === 'magic')) {
     assert.equal(gearSlotLabel('shield', cls.id), 'Tome');
-    const mains = [starterWeapon(cls.id), weaponsOfType(SECONDARY_WEAPON[cls.id])[0], null];
+    const mains = [starterWeapon(cls.id), null];
     for (const { id } of pieces) {
       assert.equal(canWear(cls.id, id), tomes.has(id), `${cls.name} · ${id}`);
       for (const main of mains) assert.equal(offhandBlocked(main, id, cls.id), !tomes.has(id), `${cls.name} · ${main} · ${id}`);
@@ -63,9 +63,12 @@ test('manual and automatic equipment, comparisons, the slot picker and saved out
   game.equipBest();
   assert.equal(game.equipment.get('shield'), tome);
   const orb = starterWeapon('priest');
+  const censer = game.equipment.get('weapon');
   game.inventory.add(orb, 1);
   game.equipItem(game.inventory.slots.findIndex((s) => s?.id === orb));
-  assert.equal(game.equipment.get('weapon'), orb);
+  assert.equal(game.equipment.get('weapon'), censer);
+  assert.equal(game.inventory.count(orb), 1);
+  assert.equal(gearComparison(game, orb).ready, false);
   assert.equal(game.equipment.get('shield'), tome);
 });
 

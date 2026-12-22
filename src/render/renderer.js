@@ -16,7 +16,7 @@ import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 540
 import { MONUMENT_ART_BOX, TILE, TICK_MS } from '../config.js';
 import { drawBossGlow } from './hazardart.js';
 import { drawAimArrow, drawMarker } from './markerart.js';
-import { drawSkillPreview, drawSkillReticle, includeSkillPreview, skillPreviewLabel } from './skillPreview.js';
+import { drawAttackCandidate, drawSkillPreview, drawSkillReticle, includeSkillPreview, skillPreviewLabel } from './skillPreview.js';
 import { BOSS_CAST_EXTENT, bossCastHalfWidth, drawBossBlastSparks, drawBossCast, drawBossHazards, drawBossShockwave, drawDangerMark, drawHealerMark, drawHealingBeam } from './bossmechfx.js';
 import { drawGateShrine, drawGateShrineHit, gateShrineAlpha, gateShrineObject, gateShrineRow } from './gateshrine.js';
 import { TURN_MS } from '../game/character.js';
@@ -105,7 +105,7 @@ import { drawClassField, drawConcealedFeet } from './classFieldFx.js';
 import { trackProfessionShotTarget } from './professionShots.js';
 import { fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, shotContactMs, spellPose } from './fxdepth.js';
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
-import { namePill, drawPill, pillRes, PILL_ROW, textStamp, drawStamp, stampWidth, stampRes, stampLook, STAMP_LOOKS } from './namepill.js';
+import { namePill, drawPill, pillInView, pillRes, PILL_ROW, textStamp, drawStamp, stampWidth, stampRes, stampLook, STAMP_LOOKS } from './namepill.js';
 import { wayfindingSign } from './wayfindingArt.js';
 import { CLEARANCE_TOWNS, InteractionClearance, keepsClear } from './interaction-clearance.js';
 import { OverheadLayout } from './overheadlayout.js';
@@ -3195,7 +3195,10 @@ export class Renderer {
   /** The locked-on ring on the ground under the foe you're fighting. */
   _lockOn(cx, cy, sc, timeMs, calm) {
     const img = this._lockImg || (typeof Image !== 'undefined' ? (this._lockImg = Object.assign(new Image(), { src: 'assets/icons/ui-lockon.webp' })) : null);
-    if (!img || !img.complete || !img.naturalWidth) return;
+    if (!img || !img.complete || !img.naturalWidth) {
+      if (this.game?.aim?.basic) drawSkillReticle(this.ctx, cx, cy, sc);
+      return;
+    }
     const pulse = calm ? 1 : 1 + Math.sin(timeMs * 0.008) * 0.05;
     const w = 40 * sc * pulse, h = w * img.naturalHeight / img.naturalWidth;
     this.ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
@@ -3736,7 +3739,12 @@ export class Renderer {
     const { ctx, game } = this;
     const style = aim.cancel || aim.invalid ? 'warningSign' : 'mrt';
     const pill = namePill(ctx, skillPreviewLabel(aim), style, this._pillRes);
-    const scale = Math.min(2.2, Math.max(1, 1.24 / (game.camera.zoom || 1)));
+    let scale = Math.min(2.2, Math.max(1, 1.24 / (game.camera.zoom || 1)));
+    const matrix = aim.basic && ctx.getTransform?.();
+    if (matrix?.a > 0 && ctx.canvas?.width > 16) {
+      scale = Math.min(scale, (ctx.canvas.width - 16) / (matrix.a * (pill.w + 2)));
+      x = pillInView(x, pill.w * scale, matrix.a, matrix.e, ctx.canvas.width, 4);
+    }
     const hw = pill.w * scale / 2 + 2, hh = pill.h * scale / 2 + 2;
     const below = y + (game.player.vehicleRide ? 30 : 21) + hh;
     const above = y - (game.player.vehicleRide ? 69 : 56) - hh;
@@ -3755,17 +3763,19 @@ export class Renderer {
     const { ctx, game } = this;
     const time = this._now || 0;
     const preview = game.aim?.skill && game.player.alive && !game.aim.cancel ? game.aim : null;
+    const candidate = preview?.basic && !preview.invalid && preview.foe?.alive ? preview.foe : null;
+    const skillFoe = preview?.basic ? null : preview?.foe;
     const next = game.autoBattle && game.autoNextFoe !== target ? game.autoNextFoe : null;   // auto battle's next foe (autoflow.js)
     for (const n of npcs) {
       if (!n.alive) continue;
       const selected = n === target, healer = n.mechHealer?.alive;
-      if (!selected && !healer && n !== next && n !== preview?.foe) continue;
+      if (!selected && !healer && n !== next && n !== skillFoe) continue;
       const c = n.renderCenter(this._actorCenter ||= {}), x = c.x - ox, y = c.y - oy;
       if (x < -60 || x > vw + 60 || y < -40 || y > vh + 75) continue;
       const sc = worldCreatureScale(n.def), fy = y + creatureFoot(n.def, sc);
       this._overheadRow(y + 12);
-      if (n === preview?.foe) drawSkillReticle(ctx, x, fy, sc, preview.invalid ? '#ff786f' : undefined);
-      else if (selected && !preview?.foe) this._lockOn(x, fy, sc, time, calm);
+      if (n === skillFoe) drawSkillReticle(ctx, x, fy, sc, preview.invalid ? '#ff786f' : undefined);
+      else if (selected && n !== candidate && !skillFoe) this._lockOn(x, fy, sc, time, calm);
       else if (n === next && !preview) this._nextMark(x, fy, sc);
       if (healer) {
         let hy = y + targetTagY(sc, creatureBarY(n.def, sc), n.def.sprite);
@@ -3777,6 +3787,12 @@ export class Renderer {
         this._place(x, hy, 8);
         drawHealerMark(ctx, x, hy, selected);
       }
+    }
+    // Draw last so the committed lock cannot cover the candidate at close range.
+    if (candidate) {
+      const c = candidate.renderCenter(this._actorCenter ||= {});
+      this._overheadRow(c.y - oy + 12);
+      drawAttackCandidate(ctx, c.x - ox, c.y - oy, candidate.def);
     }
   }
 

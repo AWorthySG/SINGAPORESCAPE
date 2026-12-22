@@ -31,7 +31,7 @@ test('class passives preview the first unlock at level 99 in the class skill', (
 });
 
 test('the next class rank shows the new increment while earned rows reflect all ranks', () => {
-  const html = classPassivesGuideHTML(game('rogue', 'kerambit', { attack: 400 }));
+  const html = classPassivesGuideHTML(game('rogue', 'dagger', { attack: 400 }));
   const copy = text(html);
   assert.match(copy, /Melee level 400\b/);
   assert.match(nextBonus(html), /Next rank.*?Venom Edge.*?Rank 2.*?Melee (?:level )?500\b.*?\+6% damage/);
@@ -49,6 +49,15 @@ test('a maxed Dancer has no next unlock beyond the Agility cap', () => {
   assert.equal(nextBonus(html), 'All class ranks earned');
   assert.doesNotMatch(copy, /\bNext (?:unlock|rank)\b/);
   assert.doesNotMatch(html, upcoming);
+});
+
+test('only the two classes with extra weapons show a second weapon group', () => {
+  const weapons = (id, main) => [...classPassivesGuideHTML(game(id, main, {}))
+    .matchAll(/data-passive-disclosure="weapon-([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(weapons('dancer', 'fan'), ['fan', 'whip']);
+  assert.deepEqual(weapons('monk', 'knuckles'), ['knuckles', 'monk_gloves']);
+  assert.deepEqual(weapons('priest', 'orb'), ['orb']);
+  assert.deepEqual(weapons('hawker', 'wok'), ['wok']);
 });
 
 test('browsing another class shows rank-one effects without the player’s progress', () => {

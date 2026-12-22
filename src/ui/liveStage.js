@@ -146,6 +146,15 @@ export function livePoint(canvas, clientX, clientY) {
   };
 }
 
+// The same chest-height projection in client pixels for a dragged Attack
+// button, independent of canvas resolution or the court's letterboxing.
+export function liveClientPoint(rect, fighter) {
+  return {
+    x: rect.left + X(fighter.x) * rect.width / VW,
+    y: rect.top + Y(fighter.y) * rect.height / VH,
+  };
+}
+
 function stroke(ctx, colour, width) {
   ctx.strokeStyle = colour;
   ctx.lineWidth = width;
@@ -552,6 +561,37 @@ function targetRing(ctx, width, now, calm) {
   }
 }
 
+// A proposed switch gets cyan brackets around the fighter. Keep the gold
+// ground ring on the actual lock right up to release.
+function selectionBrackets(ctx, actor, f) {
+  const width = actor.rideSize ? 59 : 39;
+  const x = X(f.x), y = Y(f.y);
+  ctx.save();
+  // A longbow or rifle can reach farther than a phone camera can show.
+  // Put a named arrow at the edge instead of bracketing an unrelated hero.
+  if (x < 0 || x > VW || y < 0 || y > VH) {
+    const cx = clamp(x, 22, VW - 22), cy = clamp(y, 22, VH - 22);
+    pill(ctx, actor.tag.name, clamp(x, 130, VW - 130), clamp(y, 62, VH - 62),
+      AIM, INK, INK, '1000 15px Nunito, sans-serif');
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.atan2(y - cy, x - cx));
+    ctx.beginPath();
+    ctx.moveTo(13, 0); ctx.lineTo(-10, 11); ctx.lineTo(-5, 0); ctx.lineTo(-10, -11); ctx.closePath();
+    ctx.fillStyle = AIM; ctx.fill(); stroke(ctx, INK, 4);
+    ctx.restore();
+    return false;
+  }
+  ctx.beginPath();
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    ctx.moveTo(x + sx * (width - 14), y + sy * 38);
+    ctx.lineTo(x + sx * width, y + sy * 38);
+    ctx.lineTo(x + sx * width, y + sy * 24);
+  }
+  stroke(ctx, INK, 8); stroke(ctx, AIM, 4);
+  ctx.restore();
+  return true;
+}
+
 function paintFighter(ctx, actor, f, now, calm, targeted) {
   const x = X(f.x), y = Y(f.y);
   const dodging = f.dodgeUntil > now, shield = (f.block && f.blockUntil > now) || f.guardUntil > now;
@@ -660,21 +700,23 @@ export function nameTag(name, look) {
     edge: FRAME_EDGE[frame] || null, level };
 }
 
-function marker(ctx, actor, f, now, offset, targeted) {
+function marker(ctx, actor, f, now, offset, targeted, selecting) {
   const x = X(f.x), y = Math.max(46, Y(f.y) - 68 + offset);
   const out = !(f.hp > 0) || !!f.outAt;
   ctx.save();
   ctx.translate(x, y);
   const tag = actor.tag;
   const label = tag.name + (tag.level ? ' · Cb ' + tag.level : '') + (out ? ' · Out' : '');
-  const fill = actor.mine ? HOME : out ? '#d8d2c6' : CREAM;
-  const w = pill(ctx, (tag.badge ? tag.badge + ' ' : '') + label, 0, -27, fill, tag.edge || INK, INK, '900 12px Nunito, sans-serif');
-  if (!actor.mine && !out) {
+  const fill = selecting ? AIM : actor.mine ? HOME : out ? '#d8d2c6' : CREAM;
+  const w = selecting
+    ? pill(ctx, tag.name, clamp(x, 100, VW - 100) - x, -27, fill, INK, INK, '1000 15px Nunito, sans-serif')
+    : pill(ctx, (tag.badge ? tag.badge + ' ' : '') + label, 0, -27, fill, tag.edge || INK, INK, '900 12px Nunito, sans-serif');
+  if (!actor.mine && !out && !selecting) {
     // A coloured dot on the pill says which side the fighter is on.
     oval(ctx, -w / 2 + 1, -27, 5, 5, actor.tint, INK, 2);
   }
-  if (f.auto && !out) pill(ctx, 'Auto', w / 2 + 17, -27, '#8fdcac', INK, INK, '900 10px Nunito, sans-serif');
-  if (tag.title) {
+  if (f.auto && !out && !selecting) pill(ctx, 'Auto', w / 2 + 17, -27, '#8fdcac', INK, INK, '900 10px Nunito, sans-serif');
+  if (tag.title && !selecting) {
     ctx.font = '900 10px Nunito, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText(tag.title, 0, -43);
@@ -708,12 +750,12 @@ function marker(ctx, actor, f, now, offset, targeted) {
     ctx.beginPath();
     ctx.moveTo(-11, 15); ctx.lineTo(11, 15); ctx.lineTo(0, 26); ctx.closePath();
     ctx.fillStyle = actor.tint; ctx.fill(); stroke(ctx, INK, 3);
-  } else if (targeted) {
+  } else if (targeted || selecting) {
     // A notched pointer stays visible above a melee scrum even when the
     // other fighters cover most of the ring on the ground.
     ctx.beginPath();
     ctx.moveTo(-12, 16); ctx.lineTo(0, 20); ctx.lineTo(12, 16); ctx.lineTo(0, 31); ctx.closePath();
-    ctx.fillStyle = AMBER; ctx.fill(); stroke(ctx, INK, 3);
+    ctx.fillStyle = selecting ? AIM : AMBER; ctx.fill(); stroke(ctx, INK, 3);
   }
   if (f.expose && f.exposeUntil > now) {
     ctx.beginPath();
@@ -1034,7 +1076,17 @@ export function mountLiveStage(canvas, seat, users = []) {
     const gap = Math.abs(Y(fighters[0].y) - Y(fighters[1].y));
     const spacing = casting(fighters[front].cast, now) ? 38 : 26;
     const offset = fighters.length === 2 && Math.abs(X(fighters[0].x) - X(fighters[1].x)) < 80 ? Math.max(0, spacing - gap) : 0;
-    for (const [i, actor] of actors.entries()) marker(ctx, actor, fighters[i], now, (i === front ? .65 : -.35) * offset, i === lockSeat);
+    const choice = input?.choiceSeat;
+    const selected = held && actors[choice]?.tint === AWAY && fighters[choice].hp > 0 && !fighters[choice].outAt ? choice : null;
+    for (const [i, actor] of actors.entries()) {
+      if (i !== selected) marker(ctx, actor, fighters[i], now, (i === front ? .65 : -.35) * offset, i === lockSeat, false);
+    }
+    if (selected != null) {
+      const f = fighters[selected];
+      if (selectionBrackets(ctx, actors[selected], f)) {
+        marker(ctx, actors[selected], f, now, (selected === front ? .65 : -.35) * offset, selected === lockSeat, true);
+      }
+    }
     const rows = fighters.map(() => 0);
     for (let i = events.length - 1; i >= 0; --i) {
       const event = events[i], age = now - event.at;

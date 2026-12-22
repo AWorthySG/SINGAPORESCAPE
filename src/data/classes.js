@@ -1,5 +1,5 @@
 // A character picks a class at the start and may change once during the
-// beginner window. Each class has two weapon types and an armour family.
+// beginner window. Each weapon belongs to one class. Armour is shared by family.
 import { ARMOUR_SLOTS, ITEMS, FREE_HAND_TYPES } from './items.js';
 import { equipmentPower, workshopEquivalent } from './dropEquipment.js';
 import { PROFESSIONS, fisherGatheringRate } from './professions.js';
@@ -9,7 +9,7 @@ export const CLASSES = [
   // Melee
   { id: 'rogue', name: 'Rogue', weapon: 'dagger', style: 'melee', desc: 'Use two daggers for a hit from each hand. Save Backstab or Assassinate for enemies below 35% life to deal double damage.' },
   { id: 'swordsman', name: 'Swordsman', weapon: 'sword', style: 'melee', desc: 'Use Battle Focus before attacking. Time Parry just before a heavy blow to halve the damage and reflect part of it.' },
-  { id: 'corsair', name: 'Corsair', weapon: 'scimitar', style: 'melee', desc: 'Pair two scimitars or two heavy parangs. Use Sea Legs to speed up your attacks and Swig of Grog to recover life.' },
+  { id: 'corsair', name: 'Corsair', weapon: 'scimitar', style: 'melee', desc: 'Wield a scimitar in each hand. Use Sea Legs to speed up your attacks and Swig of Grog to recover life.' },
   { id: 'paladin', name: 'Paladin', weapon: 'mace', style: 'melee', desc: 'Restore life by striking with your mace. Use Holy Aura before Smite for more healing, or Lay on Hands for an immediate heal.' },
   { id: 'knight', name: 'Knight', weapon: 'longsword', style: 'melee', desc: 'Attack from 3 tiles with a longsword. Use Shield Wall to stun a foe and reduce incoming damage. Follow Dragonbane with more hits while its armour is broken.' },
   { id: 'berserker', name: 'Berserker', weapon: 'battleaxe', style: 'melee', desc: 'Make enemies bleed with Great Cleave, then use Berserk Rage to attack faster. Each follow-up hit triggers the bleed.' },
@@ -101,7 +101,7 @@ const NO_SHIELD_MSGS = { monk: 'Monks fight with knuckles and gloves, one on eac
   wildlife_rescuer: 'Wildlife Rescuers keep the other hand free for the animals: no shields or quivers. Rescue nets make up for it.',
   social_influencer: 'Influencers keep the other hand for the phone: no shields or quivers. Selfie sticks make up for it.',
   startup_founder: 'Founders keep the other hand for the coffee: no shields or quivers. Laptops make up for it.' };
-// Check the class itself so changing to a secondary weapon or a tool cannot
+// Check the class itself so changing to a tool cannot
 // open up a shield slot. Fitted copies use their original design's type.
 export const tomeOnly = (classId) => CLASS_BY_ID[classId]?.style === 'magic';
 export function isTome(id) {
@@ -124,31 +124,23 @@ export function shieldBarred(classId, id, slot = ITEMS[id]?.equip?.slot) {
 export function canWear(classId, id) {
   if (shieldBarred(classId, id)) return false;
   const eq = ITEMS[id]?.equip;
+  if (eq?.weaponType && !canWield(classId, eq.weaponType)) return false;
   if (eq?.classId && eq.classId !== classId && (classId || eq.tackleBox)) return false;
   return !eq?.family || !classId || ARMOUR_FAMILY[classId] === eq.family;
 }
-// Each class also wields one secondary weapon type of its own fighting style
-// (its main type stays its identity: starter weapon, perks, abilities).
-export const SECONDARY_WEAPON = {
-  // The Samurai takes the parang, a short chopping blade like a wakizashi: two dual-wielded
-  // kerambits out-damaged a lone katana by half again.
-  swordsman: 'parang', corsair: 'parang', berserker: 'parang', gladiator: 'parang', samurai: 'parang',
-  rogue: 'kerambit', brawler: 'kerambit',
-  paladin: 'toya', knight: 'toya', juggernaut: 'toya', lancer: 'toya', halberdier: 'toya',
-  archer: 'crossbow', ranger: 'crossbow', sniper: 'crossbow',
-  pistoler: 'chakram', ninja: 'chakram', merchant: 'chakram',
-  wizard: 'orb', sorcerer: 'orb', dancer: 'fan',
-  // The Monk's monk gloves are worn on the other hand from its knuckles (one dual-wield
-  // kind, see dualType in equipment.js): a palm strike after every punch.
-  monk: 'monk_gloves',
-  // The Priest's orbs and the Zealot's censers: each is the other's second weapon
-  // (the orb stays the Wizard's and Sorcerer's second too).
-  priest: 'censer', zealot: 'orb',
-  ...Object.fromEntries(PROFESSIONS.map(({ id, secondary }) => [id, secondary])),
-};
-/** Can this class wield this weapon type? (Its own type or its secondary; no class = anything.) */
-export function canWield(classId, type) { const c = CLASS_BY_ID[classId]; return !c || !type || c.weapon === type || SECONDARY_WEAPON[classId] === type; }
-export const classesForType = (t) => CLASSES.filter((c) => canWield(c.id, t));
+// Only the Dancer's alternative and the Monk's paired weapon remain.
+export const SECONDARY_WEAPON = { dancer: 'fan', monk: 'monk_gloves' };
+export const CLASS_FOR_WEAPON = Object.fromEntries([
+  ...CLASSES.map((c) => [c.weapon, c]),
+  ...Object.entries(SECONDARY_WEAPON).map(([id, type]) => [type, CLASS_BY_ID[id]]),
+]);
+/** Tools have no weapon type. Before class selection any current weapon is legal. */
+export function canWield(classId, type) {
+  if (!type) return true;
+  const owner = CLASS_FOR_WEAPON[type];
+  return !!owner && (!classId || owner.id === classId);
+}
+export const classesForType = (type) => CLASS_FOR_WEAPON[type] ? [CLASS_FOR_WEAPON[type]] : [];
 // The share of a class's weapon drops that are its second type: a quarter, but half
 // for a Monk, which always wears both (its gloves on the other hand).
 const SECOND_SHARE = { monk: 0.5 };
@@ -243,30 +235,34 @@ function findEquivalentArmour(id, family) {
 // share, since they swing so much more often.
 export const CLEAVE_SHARE = {
   scimitar: 0.25, claws: 0.25, dagger: 0.35, sword: 0.45, mace: 0.45, katana: 0.45, longsword: 0.5, spear: 0.4,
-  battleaxe: 0.65, warhammer: 0.6, '2h_sword': 0.7, halberd: 0.65, cane: 0.4, parang: 0.55, kerambit: 0.25, toya: 0.5,
+  battleaxe: 0.65, warhammer: 0.6, '2h_sword': 0.7, halberd: 0.65, cane: 0.4,
   wok: 0.45, clipboard: 0.4, delivery_bag: 0.4, patrol_baton: 0.35, folding_umbrella: 0.5, service_spanner: 0.45, steering_wheel: 0.5, barber_shears: 0.3,
   open_house_sign: 0.45,   // the signboard swings wide
   knuckles: 0.25, monk_gloves: 0.35,   // the Monk's: quick knuckle jabs sweep little, heavier palm strikes a bit more
   kettlebell: 0.5,   // the Personal Trainer's: a heavy, slow swing through the crowd
   queue_stanchion: 0.4, durian_crate: 0.46, salvage_sack: 0.42,
 };
-export const CLASS_FOR_WEAPON = Object.fromEntries(CLASSES.map((c) => [c.weapon, c]));
 export const WEAPON_TYPE_NAMES = {
   dagger: 'daggers', sword: 'swords', scimitar: 'scimitars', mace: 'maces', longsword: 'longswords', battleaxe: 'battleaxes',
   warhammer: 'warhammers', '2h_sword': '2h swords', spear: 'spears', claws: 'claws', katana: 'katanas', halberd: 'halberds',
   shortbow: 'shortbows', longbow: 'longbows', staff: 'staves', wand: 'wands', whip: 'whips',
   pistol: 'pistols', shuriken: 'shurikens', cane: 'canes', rifle: 'sniper rifles',
-  parang: 'parangs', kerambit: 'kerambits', toya: 'toya staves', crossbow: 'crossbows', chakram: 'chakrams', orb: 'orbs', fan: 'war fans',
+  orb: 'orbs', fan: 'war fans',
   knuckles: 'monk knuckles', monk_gloves: 'monk gloves', censer: 'censers',
   ...Object.fromEntries(PROFESSIONS.map(({ weapon, weaponName }) => [weapon, weaponName])),
 };
 
+/** The lower-case weapon list used in class messages and the Gear Guide. */
+export function classWeaponNames(classId) {
+  const cls = CLASS_BY_ID[classId];
+  if (!cls) return '';
+  const main = WEAPON_TYPE_NAMES[cls.weapon], other = WEAPON_TYPE_NAMES[SECONDARY_WEAPON[classId]];
+  return other ? main + (classId === 'monk' ? ' and ' : ' or ') + other : main;
+}
+
 /** Weapon type of an item (null for non-weapons and tools). */
 export const weaponTypeOf = (id) => ITEMS[id]?.equip?.weaponType || null;
-/** A boss's signature weapon is made for one class: since orbs and censers are
- *  more than one class's weapon (the Priest's orbs are the Wizard's second, and so
- *  on), another class can't wield it, though its type is theirs. For the rest it
- *  stays a trophy or something to trade (Game.dropLoot). */
+/** Signature drops for another class remain trophies or trade goods. */
 export const sigBarred = (classId, id) => { const c = ITEMS[id]?.signature?.classId; return !!classId && !!c && c !== classId; };
 
 /** The class's own first weapon (the lowest-level weapon of its type). */
@@ -277,6 +273,7 @@ export function starterWeapon(classId) {
 let _byType = null;
 /** Every weapon of a type, lowest level first (uniques included). */
 export function weaponsOfType(type) {
+  if (!CLASS_FOR_WEAPON[type]) return [];
   // Every type's list is sorted out in one pass over the items, the first time
   // any is asked for: the class picker asks for each class's type in turn, and
   // a pass over every item per type froze a slow phone for half a second.

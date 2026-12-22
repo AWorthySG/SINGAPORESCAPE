@@ -1,6 +1,6 @@
 import { TILE } from '../config.js';
 import { liftPx, tileLift } from '../game/relief.js';
-import { creatureFoot, worldCreatureScale } from './creatureanim.js';
+import { creatureBarY, creatureFoot, worldCreatureScale } from './creatureanim.js';
 
 const INK = '#163449', CYAN = '#64f4ef', GOLD = '#ffdb72', RED = '#ff786f';
 const TAU = Math.PI * 2;
@@ -11,6 +11,11 @@ const edge = radius => (radius + .5) * TILE;
 export function skillPreviewLabel(aim) {
   if (aim.cancel) return 'Release to cancel';
   const range = aim.reach ? 'Range ' + aim.reach : 'Self';
+  // Keep the name near the hero, even when the candidate is at the screen edge.
+  if (aim.basic) {
+    if (aim.invalid || !aim.foe?.alive) return range + ' · No target';
+    return range + ' · ' + (aim.foe.name || aim.foe.def?.name || 'Release to lock');
+  }
   let area = '';
   if (aim.round && aim.radius) area = 'Radius ' + aim.radius;
   else if (aim.radius || aim.sweep) {
@@ -119,6 +124,25 @@ export function drawSkillReticle(ctx, x, y, scale, colour = GOLD) {
   ctx.restore();
 }
 
+/** The cyan pointer is above the sprite and the ring at its feet. In a pack
+ *  of identical monsters this singles out the body between the two marks. */
+export function drawAttackCandidate(ctx, x, y, def) {
+  const scale = worldCreatureScale(def);
+  drawSkillReticle(ctx, x, y + creatureFoot(def, scale), scale, CYAN);
+  const top = y + creatureBarY(def, scale) + 9;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - 8, top); ctx.lineTo(x, top + 9); ctx.lineTo(x + 8, top);
+  ctx.closePath();
+  ctx.fillStyle = CYAN;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawSkillPreview(ctx, game, ox, oy) {
   const { aim, player: p } = game, relief = game.world?.relief;
   const { reach, dir, spot, radius, invalid } = aim;
@@ -132,7 +156,7 @@ export function drawSkillPreview(ctx, game, ox, oy) {
   if (aim.cancel || aim.self) drawSkillReticle(ctx, from.x, from.y, 1.3, aim.cancel || invalid ? RED : CYAN);
   if (!aim.cancel) {
     const tint = invalid ? RED : GOLD;
-    if (reach) footprint(ctx, relief, p, reach, CYAN, 'range');
+    if (reach) footprint(ctx, relief, p, reach, aim.basic && invalid ? RED : CYAN, 'range');
     if (aim.cleave) {
       const secondary = invalid ? RED : CYAN;
       footprint(ctx, relief, p, aim.cleave, secondary, 'secondary');

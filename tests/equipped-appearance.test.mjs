@@ -12,14 +12,14 @@ test('the class portrait receives the exact weapon and ignores armour and access
   const set = { head: 'aworthy_full_helm', cape: 'aworthy_cape', body: 'aworthy_platebody', legs: 'aworthy_platelegs',
     hands: 'aworthy_gauntlets', feet: 'aworthy_boots', amulet: 'aworthy_amulet', ring: 'aworthy_ring' };
   for (const [slot, id] of Object.entries(set)) equipment.set(slot, id);
-  equipment.set('weapon', 'aworthy_crossbow');
-  const crossbow = { ...empty, weaponId: 'aworthy_crossbow', hasWeapon: true };
+  equipment.set('weapon', 'aworthy_longbow');
+  const longbow = { ...empty, weaponId: 'aworthy_longbow', hasWeapon: true };
   for (const id of ['aworthy_quiver', 'aworthy_tome', 'aworthy_kiteshield']) {
     equipment.set('shield', id);
-    assert.deepEqual(equippedWeaponAppearance(equipment), crossbow);
+    assert.deepEqual(equippedWeaponAppearance(equipment), longbow);
   }
-  equipment.set('weapon', 'bronze_crossbow');
-  assert.deepEqual(equippedWeaponAppearance(equipment), { ...crossbow, weaponId: 'bronze_crossbow' });
+  equipment.set('weapon', 'longbow');
+  assert.deepEqual(equippedWeaponAppearance(equipment), { ...longbow, weaponId: 'longbow' });
 });
 
 test('the held shield follows the selected piece and the class and weapon restrictions', () => {

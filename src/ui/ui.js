@@ -10,13 +10,14 @@ import { paintThumbCombo, thumbChoice } from './thumbCombo.js';
 import { AWAKEN_LEVEL } from '../data/awakenings.js';
 import { showSkillCast, paintRoundHint } from './combatCues.js';
 import { bindThumbTarget } from './thumbTarget.js';
+import { bindAttackDrag } from './attackDrag.js';
 import { tradeParadeLight } from '../game/parade.js';
 import { installJourneyNotices, openFirstJourney, showProgressionUnlock } from './journeyui.js';
 import { installBossFinder, bossTrackRows, bossTrackStatus, drawBossLairs } from './bossfinderui.js';
 import { goToBoss, trackInfo } from '../game/bossfinder.js';
 import { heritageTownAt, rememberDestination } from '../game/destinations.js';
 import { favouriteControl, mountLandmarkControls, mountSavedDestinations } from './destinationui.js';
-import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, tomeOnly } from '../data/classes.js';
+import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, classWeaponNames, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, tomeOnly } from '../data/classes.js';
 import { SKILL_HOURS, windowLabel } from '../data/skillhours.js';
 import { JOB_KITS } from '../data/jobs/index.js';
 import { tuitionSubjects } from '../data/jobs/street.js';
@@ -104,7 +105,7 @@ import { bindQuickStep } from './quickStep.js';
 import { bindSkillAim } from './skillAim.js';
 import { installMobilePlay } from './mobileplay.js';
 import { installPhoneDock } from './phoneDock.js';
-import { EQUIP_SLOTS, canDualPair, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, takesTackleBox, corsairParang, CORSAIR_PARANG_OFFHAND } from '../game/equipment.js';
+import { EQUIP_SLOTS, canDualPair, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, takesTackleBox } from '../game/equipment.js';
 import { itemCategory } from '../game/inventory.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, rankProgress, enchantLabel, compareEnchantOffer, masteryTypeName, STONE as UP_STONE, WARD as UP_WARD } from '../game/mastery.js';
 import { MAX_REFINE, SCROLL as REFINE_SCROLL, refineCost, refineOdds, refineTag, refinedBonuses } from '../game/refine.js';
@@ -358,32 +359,17 @@ export function sheetDragStarts(target) {
   return !target?.closest?.(PRESSABLE);
 }
 
-/** Attack and Interact act on press. Target waits for release to distinguish
- *  cycling from a directional pick. Each also accepts assistive clicks. */
-export function bindPlayButtons(game, doc = document) {
+/** Attack and Target distinguish taps from directional picks. Interact still
+ *  acts on press. All three controls accept assistive clicks. */
+export function bindPlayButtons(game, doc = document, ui = game.ui || { game }) {
+  bindAttackDrag(ui, doc);
   bindThumbTarget(game, doc);
-  for (const [id, action] of [
-    ['interact-btn', () => game.interact()],
-    ['attack-btn', () => game.attackNearest()],
-  ]) {
-    const button = doc.getElementById(id);
-    if (!button) continue;
-    const attack = id === 'attack-btn';
-    button.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      if (attack) {
-        try { button.setPointerCapture(e.pointerId); } catch { /* capture unavailable */ }
-        game.attackHeld = true;
-        button.classList.add('held');
-      }
-      action();
-    });
-    button.addEventListener('click', (e) => { if (e.detail === 0) action(); });
-    if (attack) {
-      const release = () => { game.releaseAttack(); button.classList.remove('held'); };
-      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(ev, release);
-    }
-  }
+  const interact = doc.getElementById('interact-btn');
+  interact?.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    game.interact();
+  });
+  interact?.addEventListener('click', e => { if (e.detail === 0) game.interact(); });
 }
 
 function syncPanelControls(panel) {
@@ -553,7 +539,7 @@ export class UI {
     this._initSheets();
     this._initPressHold();
     this._initWindowHotkeys();
-    bindPlayButtons(this.game);
+    bindPlayButtons(this.game, document, this);
     bindQuickStep(this.game);
     this.renderAutoBattle();
 
@@ -3379,12 +3365,12 @@ export class UI {
       if (!own) return html;
     }
     const quiver = takesQuiver(id);
-    const tackle = takesTackleBox(id) && (this.game.jobClass === 'fisher' || !quiver);
+    const tackle = takesTackleBox(id);
     if (isTwoHanded(id)) {
-      html += `<div class="gt-req">Two-handed: no shield${tackle ? ' (a tackle box fits for Fishers)' : quiver ? ' (a quiver fits)' : ''}</div>`;
+      html += `<div class="gt-req">Two-handed: no shield${quiver ? ' (a quiver fits)' : ''}</div>`;
       // The grip bonus that stands in for the off-hand (already counted in the stats above).
       const g = eq.grip;
-      if (g) html += `<div class="gt-grip">Two-handed grip: +${g.defence} Defence, +${g.hp} life${g.ranged ? `, +${g.ranged} Ranged` : ''}${g.atkPct != null ? `, +${g.atkPct}% damage, +${g.haste}% attack speed` : ''} (makes up for having no ${tackle || quiver ? 'shield' : 'off-hand'})</div>`;
+      if (g) html += `<div class="gt-grip">Two-handed grip: +${g.defence} Defence, +${g.hp} life${g.ranged ? `, +${g.ranged} Ranged` : ''}${g.atkPct != null ? `, +${g.atkPct}% damage, +${g.haste}% attack speed` : ''} (makes up for having no ${quiver ? 'shield' : 'off-hand'})</div>`;
     }
     // A free-hand class weapon (FREE_HAND_TYPES): its grip stands in for the shield its class never holds.
     else if (eq.grip) {
@@ -3393,8 +3379,7 @@ export class UI {
     }
     else if (shieldBarred(this.game.jobClass, id)) { html += `<div class="gt-req no">${noShieldMsg(this.game.jobClass)}</div>`; return html; }
     else if (eq.slot === 'shield' && offhandBlocked(this.game.equipment.get('weapon'), id, this.game.jobClass)) {
-      const hint = corsairParang(this.game.equipment.get('weapon'), this.game.jobClass) ? CORSAIR_PARANG_OFFHAND
-        : isTackleBox(id) ? 'Requires a combat rod or crossbow' : 'Your weapon is two-handed: no shield';
+      const hint = isTackleBox(id) ? 'Requires a combat rod' : 'Your weapon needs both hands';
       html += `<div class="gt-req no">${hint}</div>`;
     }
     else if (tackle) html += '<div class="gt-req">Fits a Fisher’s tackle box</div>';
@@ -4041,7 +4026,7 @@ export class UI {
         // A job class can only wield its own weapon type, so list just those.
         const note = document.createElement('div');
         note.className = 'modal-hint';
-        note.innerHTML = `As a <b>${myCls.name}</b> you can wield <b>${WEAPON_TYPE_NAMES[myCls.weapon]}</b> and <b>${WEAPON_TYPE_NAMES[SECONDARY_WEAPON[myCls.id]]}</b>. Other weapons you find are worth selling.`;
+        note.innerHTML = `Your <b>${myCls.name}</b> can wield <b>${classWeaponNames(myCls.id)}</b>. You can sell or trade weapons for other classes.`;
         body.appendChild(note);
         ids = ids.filter((id) => { const t = getItem(id).equip?.weaponType; return t && canWield(myCls.id, t) && !sigBarred(myCls.id, id); });
       } else {
@@ -4941,7 +4926,16 @@ export class UI {
       <summary>Combat settings</summary>
       <section class="cb-utility" aria-label="Combat controls">
         <label class="auto-retal combat-card"><span class="cb-retal-text">PvE lock-on</span><input type="checkbox" id="combat-lock-cb" role="switch" aria-describedby="combat-lock-help"><span class="cb-switch" aria-hidden="true"></span></label>
-        <p id="combat-lock-help">Start a fight to lock basic attacks onto one enemy. If it falls or leaves range, you’ll look for another nearby for 3 seconds. Tap a skill to target the lock. Hold to preview, drag to aim and release to cast. Slide back to cancel.</p>
+        <p id="combat-lock-help">Start a fight to lock on. If your target falls or leaves range, you’ll look for another nearby for 3 seconds.</p>
+        <label class="cb-target-priority" for="target-priority">Target priority · PvE &amp; PvP
+          <select id="target-priority" aria-describedby="target-priority-help">
+            <option value="nearest">Nearest enemy</option>
+            <option value="lowHP">Lowest HP</option>
+            <option value="lowPct">Lowest HP percentage</option>
+          </select>
+        </label>
+        <p id="target-priority-help">Applies when picking a new target. Drag Attack towards an enemy and release to lock on. Pull farther to reach past a crowd. Slide back to cancel.</p>
+        <p id="skill-aim-help">Tap a skill to use your lock, or hold to preview and drag to aim it yourself.</p>
         <label class="auto-retal combat-card"><span class="cb-retal-text">Auto retaliate</span><input type="checkbox" id="auto-retal-cb" role="switch"><span class="cb-switch" aria-hidden="true"></span></label>
         <button type="button" class="cb-nav cb-auto-options">Auto Battle settings</button>
       </section>
@@ -4992,6 +4986,11 @@ export class UI {
     });
     const cb = panel.querySelector('#auto-retal-cb');
     const lock = panel.querySelector('#combat-lock-cb');
+    const priority = panel.querySelector('#target-priority');
+    priority.addEventListener('change', () => {
+      this.game.player.targetPriority = priority.value;
+      this.game.saveSoon = true;
+    });
     lock.addEventListener('change', () => {
       const g = this.game, p = g.player;
       p.combatLock = lock.checked;
@@ -5250,6 +5249,8 @@ export class UI {
     this._renderActiveSkills(cls, weapon, mode);
     panel.querySelector('#auto-retal-cb').checked = p.autoRetaliate;
     panel.querySelector('#combat-lock-cb').checked = p.combatLock !== false;
+    const priority = panel.querySelector('#target-priority');
+    if (priority.value !== p.targetPriority) priority.value = p.targetPriority || 'nearest';
     const spellbook = panel.querySelector('.cb-spellbook');
     spellbook.hidden = mode !== 'magic';
     if (mode === 'magic') this._renderCombatSpells();
@@ -5435,7 +5436,7 @@ export class UI {
     const disclosures = new Map();
     this.openModal(`${cls.name}: skills and passives`, (body) => {
       body.innerHTML = `<div class="cb-perks-panel"><div class="sg-head"><span class="class-pic">${classPortraitHTML(cls.id, 48) || itemIconSVG(starterWeapon(cls.id), 40)}</span>`
-        + `<div><b>${cls.name} · ${WEAPON_TYPE_NAMES[cls.weapon]}</b><span>${escapeHtml(JOB_KITS[cls.id]?.summary || cls.desc)}</span></div></div>`
+        + `<div><b>${cls.name} · ${classWeaponNames(cls.id)}</b><span>${escapeHtml(JOB_KITS[cls.id]?.summary || cls.desc)}</span></div></div>`
         + `<div class="cb-perk-tabs" role="tablist" aria-label="Class details"><button type="button" role="tab" id="class-detail-skills" aria-controls="class-detail-skills-panel" data-class-page="skills">${vehiclePassive(cls.id) ? 'Skills' : 'Active skills'}</button><button type="button" role="tab" id="class-detail-passives" aria-controls="class-detail-passives-panel" data-class-page="passives">Class passives</button></div>`
         + '<button type="button" class="aw-link">Class awakening · View paths and combos ›</button>'
         + `<div id="class-detail-skills-panel" role="tabpanel" aria-labelledby="class-detail-skills" data-class-details="skills">${this._skillsSection(cls)}</div>`
@@ -5549,7 +5550,7 @@ export class UI {
     const meter = resource ? `<div class="cp-head"><b>${escapeHtml(resource)}</b> · ${escapeHtml(professionMeterGuide(cls.id))}</div>` : '';
     const mounted = ride ? `<div class="cp-head"><b>Class vehicle</b></div><div class="cp-list">${row(ride)}</div>` : '';
     const rows = set.filter((ab) => !ab.setSkill && !ab.alternate && ab.kind !== 'passive').map((ab) => row(ab)).join('');
-    const heading = own ? 'for the weapon in your hand' : `with ${aOrAn(WEAPON_TYPE_NAMES[cls.weapon].toLowerCase())}`;
+    const heading = own ? 'for the weapon in your hand' : `with ${classWeaponNames(cls.id)}`;
     const skills = `<div class="cp-head"><b>Skills</b> · ${heading}</div><div class="cp-list">${rows}</div>`;
     const techniqueDetail = own && technique && !set.includes(technique) ? 'requires your class’s combat style' : '';
     const classSkill = technique ? `<div class="cp-head"><b>Class technique</b></div><div class="cp-list">${row(technique, techniqueDetail)}</div>` : '';

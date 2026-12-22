@@ -265,7 +265,26 @@
 
 /* Auto retaliate: a mint switch with a tick. The checkbox stays the control. */
 #game-root #combat-panel .cb-utility { display: grid; gap: 10px; }
-#game-root #combat-lock-help {
+#game-root #combat-panel .cb-target-priority {
+  display: grid;
+  gap: 5px;
+  color: var(--cp-ink);
+  font-size: var(--fs-md);
+  font-weight: 900;
+}
+#game-root #target-priority {
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  font: inherit;
+  background: var(--cp-cream-hi);
+  color: var(--cp-ink);
+  border: 2px solid var(--cp-petrol);
+  border-radius: 12px;
+}
+#game-root #target-priority:focus-visible { outline: 3px solid var(--cp-petrol); outline-offset: 2px; }
+#game-root :is(#combat-lock-help, #target-priority-help, #skill-aim-help) {
   margin: -2px 4px 2px;
   color: var(--cp-muted);
   font-size: var(--fs-sm);

@@ -310,9 +310,6 @@ const scaledFlat = (level, equip, castMult) => Math.round(levelFlatDmg(level) * 
 // Retuned again when Knights took up shields and bucklers gained a damage bonus and
 // attack speed: the one-handed melee classes rose, so the longsword came down a little
 // and the two-handed sword and rifle (no off-hand) went up to stay in the 85-115% band.
-// Halberds, rifles, crossbows and claws later became two-handed too, losing their
-// buckler or quiver, so the halberd, rifle and claws went up to stay in the band
-// and the crossbow went up to stay at about 80-100% of the bows and rifle.
 // When each dual-wield hand began hitting with its own weapon (the main hand no
 // longer counting the off-hand weapon's stats, the off-hand gaining crits, armour
 // pierce and the other per-hit boosts), daggers came down a little and scimitars
@@ -325,8 +322,7 @@ const scaledFlat = (level, equip, castMult) => Math.round(levelFlatDmg(level) * 
 // (tools/balance/bossfight.mjs, every class at levels 100, 300 and 1000) put the
 // Brawler at 1.7-1.8 times the median class, above the Merchant, and the Corsair
 // at 1.4-2: the claws came down by 60% and the scimitar by 30% (the Brawler still
-// sits a little above the rest, its Open Wounds stacking), and kerambits with
-// them. Daggers and whips came down a little (the fan with the whip); staves,
+// sits a little above the rest, its Open Wounds stacking). Daggers and whips came down a little (the fan with the whip); staves,
 // wands, the shortbow, sword and rifle went up a little to keep Wizards, Archers,
 // Swordsmen and Snipers near the median, and the cane a little to keep the
 // Merchant on top.
@@ -334,25 +330,14 @@ const scaledFlat = (level, equip, castMult) => Math.round(levelFlatDmg(level) * 
 // throw at OFFHAND_SHARE), the shuriken came down from 1.3 to 0.97 to keep the Ninja's
 // single-target and boss damage within a few percent of before at levels 100 and 300.
 export const WEAPON_DMG_MULT = {
-  // (The two-handed types, the crossbow too, were trimmed by up to 12% when they gained the two-handed grip, the
+  // (The two-handed types were trimmed by up to 12% when they gained the two-handed grip, the
   // off-hand's atkPct, haste and Ranged built into the weapon: see items.js.)
   dagger: 0.55, sword: 2.35, scimitar: 0.27, mace: 2.62, longsword: 2.13, battleaxe: 1.72, warhammer: 2.8,
   '2h_sword': 2.55, spear: 2.05, claws: 0.18, katana: 1.41, halberd: 3.18, cane: 0.78, shortbow: 0.53,
   // (Staves, wands and orbs came down by 15% when the Mystic blessings began to count
   // for spells, elements began to bite harder and Magic gained its attunement below.)
   longbow: 1.15, pistol: 0.37, rifle: 1.2, shuriken: 0.97, staff: 0.3, wand: 0.29, whip: 1.6,
-  // Secondary types (first estimates, pending the combat rescale), tuned against measured
-  // damage (a headless run of each class's best weapon at tiers 10-250, not a formula)
-  // so that each sits a little under its classes' main types and the main type stays
-  // the class's best weapon. The quick types swing about 1.4 times a beat and staves
-  // already cast more than once a beat, so scaling by swing speed alone misled.
-  // Kerambits are dual wielded (two strikes a swing), hence the low scale. Orbs cast
-  // at a staff's pace (see items.js), so they scale just under a staff per cast; a
-  // Sorcerer's quicker wands stay ahead of an orb below the dragon tier. The crossbow
-  // needs no ammo and pierces, so it stays just under the bows. (Retuned with the
-  // main types: each now lands at about 80-105% of its class's main weapon, the
-  // chakram 60-105% as it serves three quite different classes.)
-  parang: 1.75, kerambit: 0.18, toya: 2.35, crossbow: 2.92, chakram: 1.3, orb: 0.255, fan: 1.29,
+  orb: 0.255, fan: 1.29,
   // The Monk: monk knuckles in the main hand and monk gloves in the off-hand, both
   // striking every swing (the off-hand at OFFHAND_SHARE) on the knuckles' quick beat,
   // and both at the knuckles' scale (each hand's blow takes the main weapon's), with
@@ -386,9 +371,7 @@ export const WEAPON_DMG_MULT = {
 /** The target's number scale (see hpScaleFor in npcs.js): hits on a big monster are divided by it. */
 const numScale = (npc) => npc?.hpScale || 1;
 /** The damage scale for the weapon in hand (1 when unarmed or for a test stub). */
-// A few types grow stronger with their tier. The Delivery Rider's bag swings slowly,
-// and from the dragon tier a same-tier toya out-damaged it by 20-30% (measured with
-// tools/balance/classlab.mjs), so its scale climbs to +45% between levels 60 and 100.
+// The Delivery Rider’s slow bag gains up to 45% damage between levels 60 and 100.
 const DMG_RAMP = { delivery_bag: { from: 60, to: 100, add: 0.45 } };
 export const weaponDmgMult = (equip) => {
   const type = equip?.weaponType?.(), base = WEAPON_DMG_MULT[type] || 1, ramp = DMG_RAMP[type];

@@ -2,7 +2,7 @@ import { ARMOUR_FAMILIES, CLASS_BY_ID, WEAPON_TYPE_NAMES, canWear, canWield, noS
 import { ITEMS, getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { planCarry } from './carry.js';
-import { canDualPair, isTackleBox, isTwoHanded, offhandBlocked, corsairParang, CORSAIR_PARANG_OFFHAND } from './equipment.js';
+import { canDualPair, isTackleBox, isTwoHanded, offhandBlocked } from './equipment.js';
 import { STAT_LABELS, baseAttackSeconds, compareGear, gearLevelRequirements, gearSkillLevel, weaponStyle } from './gear.js';
 import { baseGearGame, dpsWith, stowsOffhand } from './gearscore.js';
 import { validQuality } from './loot.js';
@@ -33,8 +33,7 @@ export function gearRequirements(game, item, slot, main) {
   if (eq.family) checks.push({ label: `${ARMOUR_FAMILIES[eq.family].name} armour`, met: canWear(cls?.id, id) });
   if (shieldBarred(cls?.id, id, slot)) checks.push({ label: noShieldMsg(cls.id), met: false });
   else if (slot === 'shield' && offhandBlocked(main, id, game.jobClass)) {
-    const label = corsairParang(main, game.jobClass) ? CORSAIR_PARANG_OFFHAND
-      : isTackleBox(id) ? 'Combat rod or crossbow' : `${getItem(main).name} needs both hands`;
+    const label = isTackleBox(id) ? 'Combat rod' : `${getItem(main).name} needs both hands`;
     checks.push({ label, met: false });
   }
   return checks;

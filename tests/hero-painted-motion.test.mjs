@@ -221,8 +221,8 @@ test('the Swordsman’s rear slash trail follows the sword to the other side', (
   }
 }));
 
-test('a rear-facing Archer carries the equipped crossbow through aim and shot', () => withPictures((images) => {
-  const opts = { jobClass: 'archer', backView: true, weaponId: 'bronze_crossbow', offhandWeaponId: null,
+test('a rear-facing Archer carries the equipped shortbow through aim and shot', () => withPictures((images) => {
+  const opts = { jobClass: 'archer', backView: true, weaponId: 'willow_shortbow', offhandWeaponId: null,
     appearance: { weapon: 'oak_shortbow' } };
   assert.ok(heroBackReady(opts.jobClass, opts));
   assert.ok(images.has('assets/creatures/hero/anim/archer_backbody.webp'));
@@ -230,15 +230,15 @@ test('a rear-facing Archer carries the equipped crossbow through aim and shot', 
   const itemAt = (anim) => {
     const ctx = recordArt();
     assert.ok(drawHeroBack(ctx, { ...opts, anim }));
-    const item = ctx.draws.find(({ src }) => src.endsWith('/item-bronze_crossbow.webp'));
-    assert.ok(item, 'the exact crossbow is visible');
-    assert.ok(!ctx.draws.some(({ src }) => /shortbow|_(backarm|backstrike)\.webp$/.test(src)), 'no baked or mismatched bow');
-    assert.equal(ctx.fists.length, 2, 'the other hand braces the crossbow');
-    assert.ok(ctx.fists[1][0] < ctx.fists[0][0], 'the support point mirrors with the stock');
+    const item = ctx.draws.find(({ src }) => src.endsWith('/item-willow_shortbow.webp'));
+    assert.ok(item, 'the exact shortbow is visible');
+    assert.ok(!ctx.draws.some(({ src }) => /oak_shortbow|_(backarm|backstrike)\.webp$/.test(src)), 'no baked or mismatched bow');
+    assert.equal(ctx.fists.length, 2, 'one hand grips the bow and the other draws its string');
+    assert.notDeepEqual(ctx.fists[0], ctx.fists[1]);
     return [item.x, item.y, item.angle];
   };
-  const rest = itemAt(), aim = itemAt(sampleHeroClip('crossbow', 0.4, { kind: 'combat' }));
-  const release = itemAt(sampleHeroClip('crossbow', 0.62, { kind: 'combat' }));
+  const rest = itemAt(), aim = itemAt(sampleHeroClip('bow_quick', 0.4, { kind: 'combat' }));
+  const release = itemAt(sampleHeroClip('bow_quick', 0.5, { kind: 'combat' }));
   assert.notDeepEqual(aim, rest);
   assert.notDeepEqual(release, aim);
 }));

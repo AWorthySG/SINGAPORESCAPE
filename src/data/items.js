@@ -219,8 +219,8 @@ const RAW = {
   keruing_logs: { name: 'Keruing logs', icon: '🪵', value: 260, tags: ['log'], firemaking: 82, fmXp: 290,
     artFrom: ['sea_apple_logs', 'sepia(.35) hue-rotate(-14deg) saturate(1.5)'], examine: 'Resinous hardwood streaked with red.' },
   // ---- Endgame logs ----
-  // They fletch the obsidian to eternal bows, staves, wands, rifles and
-  // crossbows (trades.js FLETCH). Each burns for about 35% more Firemaking XP
+  // They fletch the obsidian to eternal bows, staves, wands and rifles
+  // (trades.js FLETCH). Each burns for about 35% more Firemaking XP
   // than the tier before (magic logs 250 -> 340 ...), and leaves an ash behind.
   seraya_logs: { name: 'Seraya logs', icon: '🪵', value: 600, tags: ['log'], firemaking: 100, fmXp: 340, ash: 'fine_ash', examine: 'Pale, straight-grained logs from a towering seraya.' },
   meranti_logs: { name: 'Meranti logs', icon: '🪵', value: 900, tags: ['log'], firemaking: 130, fmXp: 460, ash: 'fine_ash', examine: 'Red meranti from deep in the Mandai rainforest.' },
@@ -1128,20 +1128,10 @@ for (const M of _METALS) {
     equip: { slot: 'weapon', combatType: 'ranged', noAmmo: true, coins: true, req: { ranged: M.ra }, bonuses: { ranged: Math.round(8 * M.m), speed: 4 }, range: 8 } };
 }
 
-// ---- Secondary weapon types, one per metal tier (see SECONDARY_WEAPON in classes.js); quivers are a ranged off-hand ----
+// ---- Priest orbs, Dancer fans and ranged off-hands, one per metal tier ----
 for (const M of _METALS) {
   const add = (id, def) => { if (!RAW[id]) RAW[id] = def; };
   const { k, n, m, v } = M, r = M.ra, tag = n.toLowerCase(), R = Math.round;
-  add(`${k}_parang`, { name: `${n} parang`, icon: '🔪', value: R(30 * v), examine: `A heavy ${tag} jungle parang: wide, chopping sweeps.`,
-    equip: { slot: 'weapon', req: { attack: r }, bonuses: { attack: R(4 * m), strength: R(7 * m), speed: 5 }, range: MELEE_REACH } });
-  add(`${k}_kerambit`, { name: `${n} kerambit`, icon: '🗡️', value: R(30 * v), examine: `A curved ${tag} kerambit. Quick, and best in pairs.`,
-    equip: { slot: 'weapon', req: { attack: r }, bonuses: { attack: R(5 * m), strength: R(5 * m), speed: 4, crit: 5 }, range: MELEE_REACH } });
-  add(`${k}_toya`, { name: `${n}-capped toya`, icon: '🥢', value: R(34 * v), examine: `A silat fighting staff with ${tag} caps. Guards as well as it strikes.`,
-    equip: { slot: 'weapon', req: { attack: r }, bonuses: { attack: R(7 * m), strength: R(6 * m), defence: R(3 * m), speed: 5 }, range: MELEE_REACH } });
-  add(`${k}_crossbow`, { name: `${n} crossbow`, icon: '🏹', value: R(40 * v), examine: `${AOrAn(tag)}-limbed crossbow. Its bolts punch through armour. No ammo needed.`,
-    equip: { slot: 'weapon', combatType: 'ranged', noAmmo: true, req: { ranged: r }, bonuses: { ranged: R(11 * m), speed: 5 }, range: 10 } });
-  add(`${k}_chakram`, { name: `${n} chakram`, icon: '⭕', value: R(32 * v), examine: `${AOrAn(tag)} throwing ring that bounces between foes. No ammo needed.`,
-    equip: { slot: 'weapon', combatType: 'ranged', noAmmo: true, req: { ranged: r }, bonuses: { ranged: R(9 * m), speed: 4 }, range: 7 } });
   add(`${k}_orb`, { name: `${n} orb`, icon: '🔮', value: R(36 * v), examine: `A crystal orb in ${aOrAn(tag)} cage. Focused spells that hurt big foes.`,
     // Orbs cast at a staff's pace: slow below the dragon tier, quicker from it (as staves turn
     // quicker from about level 50-65), so their damage scale can sit just under a staff's.
@@ -1328,13 +1318,11 @@ export const WEAPON_TYPES = ['dagger', 'sword', 'scimitar', 'mace', 'longsword',
   'knuckles', 'orb', 'censer', ...PROFESSIONS.map(({ weapon }) => weapon)];   // (newer classes' types go on the end: MELEE_FAMILIES takes the first 12)
 const UNIQUE_TYPE = { tiger_kris: 'dagger', merlion_blade: 'sword', cursed_cutlass: 'scimitar', seraph_blade: 'longsword', megalodon_jaw: 'battleaxe',
   granite_maul: 'warhammer', void_blade: 'katana', leviathan_trident: 'spear', tiger_fang: 'claws' };
-// Secondary weapon types: each class wields one (SECONDARY_WEAPON in classes.js). Most have
-// no class of their own; orbs and censers are also the Priest's and the Zealot's own types,
-// each the other's second weapon.
-export const SECONDARY_WEAPON_TYPES = ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'monk_gloves', 'censer', 'wand'];
-// Each type once, though a type may be one class's own and another's second (a Set keeps the order).
-export const ALL_WEAPON_TYPES = [...new Set([...WEAPON_TYPES, ...SECONDARY_WEAPON_TYPES])];
-const MELEE_FAMILIES = [...WEAPON_TYPES.slice(0, 12), 'parang', 'kerambit', 'toya', 'knuckles', 'monk_gloves'].sort((a, b) => b.length - a.length);   // '2h_sword' before 'sword'
+// Only the Dancer's alternative fan and the Monk's paired gloves supplement
+// a primary weapon type. Both belong exclusively to their class.
+export const SECONDARY_WEAPON_TYPES = ['fan', 'monk_gloves'];
+export const ALL_WEAPON_TYPES = [...WEAPON_TYPES, ...SECONDARY_WEAPON_TYPES];
+const MELEE_FAMILIES = [...WEAPON_TYPES.slice(0, 12), 'knuckles', 'monk_gloves'].sort((a, b) => b.length - a.length);   // '2h_sword' before 'sword'
 function classifyWeapon(id, eq) {
   if (UNIQUE_TYPE[id]) return UNIQUE_TYPE[id];
   if (eq.weaponType) return eq.weaponType;
@@ -1342,8 +1330,6 @@ function classifyWeapon(id, eq) {
   if (eq.combatType === 'magic') return /_orb$/.test(id) ? 'orb' : /_censer$/.test(id) ? 'censer' : /wand$/.test(id) ? 'wand' : 'staff';
   if (eq.combatType === 'ranged' && /_cane$/.test(id)) return 'cane';
   if (eq.combatType === 'ranged' && /_rifle$/.test(id)) return 'rifle';
-  if (eq.combatType === 'ranged' && /_crossbow$/.test(id)) return 'crossbow';
-  if (eq.combatType === 'ranged' && /_chakram$/.test(id)) return 'chakram';
   if (eq.combatType === 'ranged') return /_pistol$/.test(id) ? 'pistol' : /_shuriken$/.test(id) ? 'shuriken' : /longbow$/.test(id) ? 'longbow' : 'shortbow';
   if (/_cane$/.test(id)) return 'cane';
   return MELEE_FAMILIES.find((f) => id.endsWith('_' + f)) || null;
@@ -1395,7 +1381,7 @@ const WEAPON_STAT = {
   mace: 'pierce', warhammer: 'pierce', spear: 'pierce', longsword: 'pierce', longbow: 'pierce',
   '2h_sword': 'bossDmg', halberd: 'bossDmg', battleaxe: 'atkPct', staff: 'magPct', wand: 'magPct', sword: 'atkPct',
   scimitar: 'lifesteal', whip: 'lifesteal', cane: 'lifesteal',
-  parang: 'bossDmg', kerambit: 'critDmg', toya: 'pierce', crossbow: 'pierce', chakram: 'atkPct', orb: 'bossDmg', fan: 'critDmg',
+  orb: 'bossDmg', fan: 'critDmg',
   knuckles: 'critDmg', monk_gloves: 'pierce', censer: 'magPct',
 };
 // Size of one "step" of each stat (critDmg and bossDmg run bigger numbers).
@@ -1455,10 +1441,10 @@ for (const [id, extra] of Object.entries(OFFENCE_EXTRA)) {
 // items, so the grip keeps in step if they are retuned. The grip is part of the
 // weapon's bonuses (tooltips, Equip best and the Stats tab all see it) and is
 // also kept as `grip` so the tooltip can name it.
-export const TWO_HANDED_TYPES = new Set(['longbow', 'shortbow', 'crossbow', 'rifle', 'service_carbine', 'katana', 'warhammer', '2h_sword', 'halberd', 'claws']);
+export const TWO_HANDED_TYPES = new Set(['longbow', 'shortbow', 'rifle', 'service_carbine', 'katana', 'warhammer', '2h_sword', 'halberd', 'claws']);
 // These weapons take a real quiver in the off-hand. Their grip supplies
 // Defence and life while the worn quiver supplies its own offensive bonuses.
-export const QUIVER_BOW_TYPES = new Set(['shortbow', 'longbow', 'crossbow']);
+export const QUIVER_BOW_TYPES = new Set(['shortbow', 'longbow']);
 // The owner's ask: a Barber, Hawker or Bus Captain holding a buckler (and a
 // Firefighter or Influencer slinging an arrow quiver) looks wrong. These
 // classes keep their other hand free (no shield, buckler, quiver or tome: see

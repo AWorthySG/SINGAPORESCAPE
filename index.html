@@ -481,6 +481,7 @@
     'src/data/awakenings.js',
     'src/ui/combatCues.js',
     'src/ui/thumbTarget.js',
+    'src/ui/attackDrag.js',
     'src/game/parade.js',
     'src/ui/bossfinderui.js',
     'src/ui/destinationui.js',
@@ -684,6 +685,7 @@
     'src/game/expeditions.js',
     'src/game/bankkits.js',
     'src/game/loadouts.js',
+    'src/core/attackTarget.js',
     'src/game/appearance.js',
     'src/game/personal.js',
     'src/game/quickbar.js',
@@ -693,6 +695,7 @@
     'src/game/onboarding.js',
     'src/game/living.js',
     'src/game/bankkeep.js',
+    'src/game/weaponMigration.js',
     'src/game/classquests.js',
     'src/arena/liveInvite.js',
     'src/arena/islandProtocol.js',
@@ -1217,7 +1220,7 @@
     </div>
 
     <!-- Attack (touch screens): lock onto the nearest enemy; hold to keep fighting (G on a keyboard) -->
-    <button id="attack-btn" title="Attack (G) · Lock on in range. Hold to chase. Change PvE lock-on in Combat settings.">
+    <button id="attack-btn" title="Attack (G) · Tap to attack, hold to chase or drag towards an enemy to switch targets. Slide back to cancel.">
       <img class="hud-control-art atk-art" src="assets/icons/ui-attack.webp" width="36" height="36" alt="" draggable="false" onload="this.classList.add('paint-ready')" onerror="this.remove()" />
       <span class="atk-icon" aria-hidden="true">&#9876;</span><span class="atk-label">Attack</span>
     </button>

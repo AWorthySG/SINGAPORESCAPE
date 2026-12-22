@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TILE } from '../src/config.js';
+import { Renderer } from '../src/render/renderer.js';
 import { drawSkillPreview, includeSkillPreview, skillPreviewLabel } from '../src/render/skillPreview.js';
 
 function actor(x, y) {
@@ -48,4 +49,31 @@ test('spear and rifle corridors extend beyond the target and survive the depth p
     assert.ok(calls('lineTo').some(([u, v]) => u === x && v === y));
     assert.ok(bounds.some(b => b.x + b.radius > x && b.y + b.radius > y));
   }
+});
+
+test('Attack drag shows the new name and candidate above the old lock until release', () => {
+  const foe = { ...actor(24, 20), name: 'Macaque Alpha' }, locked = actor(22, 20);
+  const aim = { skill: true, basic: true, reach: 8, dir: { x: 1, y: 0 }, foe };
+  const marks = [];
+  const ctx = new Proxy({ ellipse: x => marks.push(['candidate', x]) }, {
+    get: (o, key) => o[key] ?? (() => {}),
+  });
+  const renderer = Object.assign(Object.create(Renderer.prototype), {
+    ctx, game: { player: actor(20, 20), aim }, _lockOn: x => marks.push(['lock', x]),
+  });
+  const paint = () => renderer._drawCombatCues([foe, locked], locked, 0, 0, 1000, 1000, true);
+  paint();
+  assert.deepEqual(marks, [['lock', 22.5 * TILE], ['candidate', 24.5 * TILE]]);
+  assert.equal(skillPreviewLabel(aim), 'Range 8 · Macaque Alpha');
+  assert.equal(render(aim).calls('rotate').length, 1);
+
+  marks.length = 0;
+  aim.invalid = true;
+  aim.foe = null;
+  paint();
+  assert.deepEqual(marks, [['lock', 22.5 * TILE]]);
+  assert.equal(skillPreviewLabel(aim), 'Range 8 · No target');
+  aim.cancel = true;
+  assert.equal(skillPreviewLabel(aim), 'Release to cancel');
+  assert.equal(render(aim).calls('rotate').length, 0);
 });

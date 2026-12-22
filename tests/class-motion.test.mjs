@@ -118,7 +118,7 @@ test('support strikes reserve protection and healing marks for their caster', ()
   for (const { id, style, weapon } of CLASSES) {
     for (const skill of [...abilitiesFor(style, id), CLASS_TECHNIQUES[id]]) {
       if (!skill.strike) continue;
-      for (const type of [weapon, SECONDARY_WEAPON[id]]) {
+      for (const type of [weapon, SECONDARY_WEAPON[id]].filter(Boolean)) {
         const support = classAttackArt(id, skill, 'support', type);
         const impact = classAttackArt(id, skill, 'hit', type);
         assert.notEqual(impact.motif, support.motif, `${skill.id} wielding ${type}`);
@@ -128,11 +128,11 @@ test('support strikes reserve protection and healing marks for their caster', ()
   }
 });
 
-test('Field Dressing shows the heal on the player and the equipped launcher’s impact on the foe', () => {
+test('Field Dressing shows the heal on the player and a carbine round on the foe', () => {
   const skill = abilitiesFor('ranged', 'ns_regular').find(a => a.id === 'field_dressing');
   assert.equal(classAttackArt('ns_regular', skill, 'support', 'service_carbine').motif, 'mend');
   assert.equal(classAttackArt('ns_regular', skill, 'hit', 'service_carbine').motif, 'rounds');
-  assert.equal(classAttackArt('ns_regular', skill, 'hit', 'crossbow').motif, 'quarrels');
+  assert.equal(SECONDARY_WEAPON.ns_regular, undefined);
 });
 
 test('a multi-hit ordinary Special shows one cast and one impact, yielding to a simultaneous skill', () => {

@@ -19,6 +19,7 @@ import { readLoadouts } from './loadouts.js';
 import { readAutoSkillOff, serializeAutoSkillOff } from './autoSkillPrefs.js';
 import { roundsForClass } from './rounds.js';
 import { readShortcutBindings } from '../data/keyboard.js';
+import { readTargetPriority } from '../core/attackTarget.js';
 import { readAppearance } from './appearance.js';
 import { readPersonal } from './personal.js';
 import { readTrophyExchange } from './bossexchange.js';
@@ -56,9 +57,10 @@ import { readLureWear } from './lureWear.js';
 import { ITEMS } from '../data/items.js';
 import { AWORTHY_WEAR_LEVEL } from '../data/aworthyEquipment.js';
 import { NPCS } from '../data/npcs.js';
-import { ARMOUR_FAMILY, SECONDARY_WEAPON, equivalentArmour, equivalentWeapon, isTome, noShieldMsg, tomeOnly } from '../data/classes.js';
+import { ARMOUR_FAMILY, CLASS_BY_ID, equivalentArmour, equivalentWeapon, isTome, noShieldMsg, tomeOnly } from '../data/classes.js';
 import { agilityAsCombatXp, saveUsesLegacySkillXp, SKILL_XP_REVISION } from '../data/xp.js';
-import { EQUIP_SLOTS, corsairParang, offhandBlocked } from './equipment.js';
+import { EQUIP_SLOTS } from './equipment.js';
+import { migrateWeaponSave } from './weaponMigration.js';
 import { gearBySlot, meetsReq } from './gear.js';
 import { applyCarry, planCarry } from './carry.js';
 import { readClassJobs } from './classquests.js';
@@ -297,6 +299,7 @@ function captureSnapshot(game, reuseSlots) {
       spellAuto: !!game.player.spellAuto,
       autoRetaliate: game.player.autoRetaliate,
       combatLock: game.player.combatLock !== false,
+      targetPriority: readTargetPriority(game.player.targetPriority),
       name: game.player.name,
     },
     skills: game.skills.serialize(),
@@ -954,6 +957,10 @@ export function restoreSnapshot(game, data) {
   migrateFishingSites(game, data);
   migratePistolRounds(game, data);
   exchangeRetiredLoot(data);
+  if (migrateWeaponSave(data)) {
+    game.saveSoon = true;
+    game.msg('Your weapons now match your class. Any displaced off-hand gear and spare glyphs are in your bank.', 'system');
+  }
   resetWeatherChanges(game, data.weatherMarks);
   syncFieldSites(game, Number.isFinite(data.playMs) ? data.playMs : 0, data.player);
   loadFields(game, data);
@@ -1184,7 +1191,7 @@ function migrateDeliveryRider(game, data) {
   // Their old combat attribute points are free to spend on Strength.
   attrs.dex = 0;
 
-  const armour = ARMOUR_FAMILY[id], secondary = SECONDARY_WEAPON[id];
+  const armour = ARMOUR_FAMILY[id], primary = CLASS_BY_ID[id].weapon;
   const converted = new Map();
   for (const slot of EQUIP_SLOTS) {
     const old = equipment.get(slot);
@@ -1194,12 +1201,12 @@ function migrateDeliveryRider(game, data) {
 
     const matches = (candidate) => {
       const eq = ITEMS[candidate]?.equip;
-      return eq?.slot === slot && (fan ? eq.weaponType === secondary : eq.family === armour);
+      return eq?.slot === slot && (fan ? eq.weaponType === primary : eq.family === armour);
     };
     const wearable = (candidate) => matches(candidate) && meetsReq(candidate, skills).ok;
     const oldLevel = Math.max(0, ...Object.values(gear.req || {}));
     const tier = item.aworthy && gearBySlot()[slot].find((candidate) => ITEMS[candidate].aworthy && wearable(candidate));
-    const equivalent = fan ? equivalentWeapon(old, secondary) : equivalentArmour(old, armour);
+    const equivalent = fan ? equivalentWeapon(old, primary) : equivalentArmour(old, armour);
     const replacement = tier || (wearable(equivalent) ? equivalent : gearBySlot()[slot].find((candidate) =>
       wearable(candidate) && !ITEMS[candidate].aworthy && !ITEMS[candidate].bossReward && !ITEMS[candidate].signature
         && Math.max(0, ...Object.values(ITEMS[candidate].equip.req || {})) <= oldLevel));
@@ -1305,6 +1312,7 @@ function loadFields(game, data) {
   game.player.spellAuto = p.spellAuto === true;   // optional: older saves keep the chosen element
   game.player.autoRetaliate = p.autoRetaliate !== false;
   game.player.combatLock = p.combatLock !== false;
+  game.player.targetPriority = readTargetPriority(p.targetPriority);
   if (typeof p.name === 'string' && p.name && p.name !== 'Adventurer') game.player.name = p.name.slice(0, NAME_MAX); // migrate old default
   if (data.quests && typeof data.quests === 'object') {
     for (const k of Object.keys(game.quests)) {
@@ -1508,9 +1516,7 @@ function loadFields(game, data) {
   game.loadouts = readLoadouts(data.loadouts);
   for (const { gear } of game.loadouts) {
     if (gear.shield && tomeOnly(game.jobClass) && !isTome(gear.shield.id)) gear.shield = null;
-    if (corsairParang(gear.weapon?.id, game.jobClass) && offhandBlocked(gear.weapon.id, gear.shield?.id, game.jobClass)) gear.shield = null;
   }
-  game._fitCorsairParangs();
   game.fisherTackleGiven = data.fisherTackleGiven === true;
   game.fishingTackle = tackleChoice(data.fishingTackle);
   game.lureWear = readLureWear(game, data.lureWear);

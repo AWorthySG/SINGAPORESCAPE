@@ -23,6 +23,47 @@ function field(cls = 'swordsman') {
   return { g, p, east, west, foe };
 }
 
+function attackField() {
+  const fieldState = field();
+  const { g, p, east } = fieldState;
+  g.camera.resize(500, 500);
+  const centre = p.renderCenter();
+  g.camera.cx = centre.x;
+  g.camera.cy = centre.y;
+  g.camera.tilt = .5;
+  g.attackNpc(east, { swingNow: false, manualLock: true });
+  return { ...fieldState, drag: { x: 430, y: 450, dx: -65, dy: 0, width: 500, height: 500 } };
+}
+
+test('dragging Attack switches the basic lock and next tap without speeding the swing', () => {
+  const { g, p, east, west, drag } = attackField();
+  const preview = g.previewAttack(drag);
+  assert.equal(preview.foe, west);
+  assert.equal(p.target, east);
+  assert.equal(g.lockAttack(preview), true);
+  assert.equal(p.target, west);
+  assert.equal(g.previewSkill('riposte').foe, west);
+  assert.equal(p.attackCooldown, 100);
+  assert.equal(west.hp, west.maxHp);
+});
+
+test('a lost Attack preview cannot retarget a replacement or interrupt a committed cast', () => {
+  const { g, p, east, west, foe, drag } = attackField();
+  const preview = g.previewAttack(drag);
+  g.npcs = [east, foe(-1, 0)];
+  assert.equal(g.previewAttack({ ...drag, follow: west }).invalid, true);
+  assert.equal(g.lockAttack(preview), false);
+  assert.equal(p.target, east);
+  const cast = g.casting = { target: east };
+  const replacement = g.previewAttack(drag);
+  assert.equal(g.lockAttack(replacement), true);
+  assert.equal(g.casting, cast);
+  assert.equal(p.target, east);
+  g.casting = null;
+  g._resumeCombatLock();
+  assert.equal(p.target, replacement.foe);
+});
+
 test('a held tap follows the locked actor while a directional strike borrows another target', () => {
   const { g, p, east, west } = field();
   g.attackNpc(east, { swingNow: false, manualLock: true });

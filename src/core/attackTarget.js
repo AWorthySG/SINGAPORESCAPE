@@ -14,7 +14,7 @@ export function priorityScore(mode, foe, distance) {
   return distance;
 }
 
-function pullFraction({ x, y, dx, dy, width, height }, length) {
+export function pullFraction({ x, y, dx, dy, width, height }, length) {
   // The button may be right on a screen edge. Scale the available travel
   // in this direction so a thumb can still reach the back of a group.
   const room = (start, delta, size) => delta && size > 0

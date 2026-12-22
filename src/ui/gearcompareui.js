@@ -6,7 +6,7 @@ import { NO_SHIELD_CLASSES, noShieldMsg, isTome, tomeOnly } from '../data/classe
 import { carrySummary } from '../game/carry.js';
 import { glyphLabel } from '../game/enchanting.js';
 import { canCompareGear, gearComparison, gearRequirements } from '../game/gearcomparison.js';
-import { canDualPair, corsairParang, isTackleBox, isTwoHanded, takesQuiver } from '../game/equipment.js';
+import { canDualPair, isTackleBox, isTwoHanded, takesQuiver } from '../game/equipment.js';
 import { gearBySlot, gearLevelRequirements, gearSkillLevel, tierOf } from '../game/gear.js';
 import { qualityName, qualityRank } from '../game/loot.js';
 import { ammoKind, classRoundKind, isArrow, isRound, ofKind } from '../game/rounds.js';
@@ -94,7 +94,7 @@ function packIndex(game, id, q) {
   return game.inventory.slots.findIndex((s) => s && s.id === id && (s.q || null) === (q || null));
 }
 
-// A secondary bow takes priority over the class's usual ammunition.
+// A tool in the weapon slot leaves the class's ammunition available.
 const pickerAmmo = game => ammoKind(game.equipment.get('weapon')) || classRoundKind(game.jobClass);
 const roundLabels = { pistol: 'Pistol rounds', rifle: 'Rifle rounds' };
 
@@ -132,8 +132,7 @@ function emptySlotHint(game, slot) {
   }
   if (slot === 'shield') {
     if (NO_SHIELD_CLASSES.has(game.jobClass)) return noShieldMsg(game.jobClass);
-    if (game.jobClass === 'fisher') return 'A tackle box pairs with a combat rod or crossbow.';
-    if (corsairParang(main, game.jobClass)) return 'Carry a second parang to pair with your main hand.';
+    if (game.jobClass === 'fisher') return 'A tackle box pairs with a combat rod.';
     if (takesQuiver(main)) return 'Only a quiver fits alongside this weapon.';
     if (isTwoHanded(main)) return `${getItem(main).name} needs both hands. Change your main hand first.`;
     if (tomeOnly(game.jobClass)) return `${noShieldMsg(game.jobClass)} Mystic Supplies sells the Novice tome.`;
@@ -189,7 +188,7 @@ export function openGearSlot(ui, slot) {
       guide.textContent = ammo ? (rounds ? 'Smithing guide' : 'Fletching guide') : 'Gear Guide';
       guide.onclick = () => {
         const back = ui.rememberModal(guide);
-        const paired = slot === 'shield' && (NO_SHIELD_CLASSES.has(game.jobClass) || corsairParang(eq.get('weapon'), game.jobClass));
+        const paired = slot === 'shield' && NO_SHIELD_CLASSES.has(game.jobClass);
         if (ammo) ui.openSkillGuide(rounds ? 'smithing' : 'fletching');
         else ui.openGearGuide(paired ? 'weapon' : slot);
         ui.setModalBack(back, title);

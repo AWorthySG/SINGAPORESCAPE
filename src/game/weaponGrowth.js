@@ -19,9 +19,9 @@ export const GROWTH_LABEL = {
 
 const familyBonus = {};
 for (const [stat, step, types] of [
-  ['crit', 2, 'pistol dagger kerambit scimitar shortbow shuriken claws knuckles monk_gloves fan chakram barber_shears pearl_shaker karaoke_remote flash_camera'],
-  ['critDmg', 5, 'rifle crossbow longbow katana sword whip casting_rod service_carbine laser_pointer clipboard calculator'],
-  ['pierce', 3, 'warhammer battleaxe mace spear halberd 2h_sword longsword parang toya patrol_baton service_spanner delivery_bag durian_crate queue_stanchion kettlebell'],
+  ['crit', 2, 'pistol dagger scimitar shortbow shuriken claws knuckles monk_gloves fan barber_shears pearl_shaker karaoke_remote flash_camera'],
+  ['critDmg', 5, 'rifle longbow katana sword whip casting_rod service_carbine laser_pointer clipboard calculator'],
+  ['pierce', 3, 'warhammer battleaxe mace spear halberd 2h_sword longsword patrol_baton service_spanner delivery_bag durian_crate queue_stanchion kettlebell'],
 ]) for (const type of types.split(' ')) familyBonus[type] = { stat, step };
 
 const known = type => type && Object.hasOwn(WEAPON_TYPE_NAMES, type);

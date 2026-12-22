@@ -45,7 +45,7 @@ function lateGame() {
 }
 const chatOf = (g) => { const out = []; g.bus.on('chat', (m) => out.push(m.text)); return out; };
 
-test('purpose gear can switch class weapon, keeping a compatible tackle box, and the upgrades follow the new weapon', () => {
+test('a Fisher upgrades the combat rod and keeps its tackle box, stars and enchantments', () => {
   const g = newGame('fisher'), eq = g.equipment;
   for (const slot of EQUIP_SLOTS) eq.clearSlot(slot);
   g.inventory.clear();
@@ -55,20 +55,18 @@ test('purpose gear can switch class weapon, keeping a compatible tackle box, and
   const lines = [{ stat: 'pierce', value: 1 }];
   eq.refines.bronze_casting_rod = 8;
   eq.enchants.bronze_casting_rod = lines;
-  g.inventory.add('aworthy_crossbow', 1, 'epic');
+  g.inventory.add('aworthy_casting_rod', 1, 'epic');
   g.inventory.add('aworthy_longbow', 1, 'mythic');
 
   assert.deepEqual([...upgradeSlots(g, 'general')], ['weapon']);
   assert.equal(eq.get('weapon'), 'bronze_casting_rod', 'a preview never changes the live outfit');
-  // With no purpose (the key, the quick bar) Equip best plans for 'general' too,
-  // so it can switch weapon type as the Gear tab's button does.
   assert.equal(g.equipBest(), 1);
-  assert.equal(eq.get('weapon'), 'aworthy_crossbow');
+  assert.equal(eq.get('weapon'), 'aworthy_casting_rod');
   assert.equal(eq.qualityIn('weapon'), 'epic');
   assert.equal(eq.get('shield'), 'bronze_tackle_box');
   // Equip best in slot carries the ★ and lines onto the new weapon (the owner's ask).
-  assert.equal(eq.refineLevel('aworthy_crossbow'), 8);
-  assert.deepEqual(eq.enchantLines('aworthy_crossbow'), lines);
+  assert.equal(eq.refineLevel('aworthy_casting_rod'), 8);
+  assert.deepEqual(eq.enchantLines('aworthy_casting_rod'), lines);
   assert.equal(eq.refineLevel('bronze_casting_rod'), 0);
   assert.equal(g.inventory.count('bronze_casting_rod'), 1);
   assert.equal(g.equipBest('general'), 0);
@@ -101,11 +99,17 @@ test('purpose gear avoids weapons without their ammo or runes', () => {
   const archer = newGame('archer');
   archer.inventory.clear();
   archer.equipment.setAmmo(null, 0);   // no arrows loaded either
-  archer.equipment.set('weapon', 'starmetal_bow');
-  archer.inventory.add('bronze_crossbow', 1);
+  archer.equipment.set('weapon', 'shortbow');
+  archer.inventory.add('starmetal_bow', 1);
+  archer.inventory.add('rune_shuriken', 1);
+  assert.ok(!upgradeSlots(archer, 'packs').has('weapon'));
+  archer.equipBest('packs');
+  assert.equal(archer.equipment.get('weapon'), 'shortbow', 'an ammo-free weapon from a different class is ineligible');
+  archer.inventory.add('bronze_arrow', 10);
   assert.ok(upgradeSlots(archer, 'packs').has('weapon'));
   archer.equipBest('packs');
-  assert.equal(archer.equipment.get('weapon'), 'bronze_crossbow');
+  assert.equal(archer.equipment.get('weapon'), 'starmetal_bow');
+  assert.equal(archer.equipment.ammo.id, 'bronze_arrow');
 
   const wizard = newGame('wizard');
   wizard.skills.xp.magic = skillXpForLevel(wizard.skills, 'magic', 300);
@@ -214,81 +218,81 @@ test('Equip best puts the strongest copy in the main hand and previews both chan
 test('Equip best can reorder two dual weapons already worn without swapping their upgrades', () => {
   const g = newGame('corsair');
   g.inventory.clear();
-  g.equipment.set('weapon', 'bronze_parang', 'fine');
-  g.equipment.set('shield', 'rune_parang', 'superior');
-  g.equipment.refines.bronze_parang = 7;
-  g.equipment.refines.rune_parang = 12;
+  g.equipment.set('weapon', 'bronze_scimitar', 'fine');
+  g.equipment.set('shield', 'rune_scimitar', 'superior');
+  g.equipment.refines.bronze_scimitar = 7;
+  g.equipment.refines.rune_scimitar = 12;
   const before = g.equipment.serialize();
 
   assert.deepEqual([...upgradeSlots(g)], ['weapon', 'shield']);
   assert.deepEqual(g.equipment.serialize(), before, 'viewing the pair leaves equipment in place');
   assert.equal(g.equipBest(), 2);
-  assert.equal(g.equipment.get('weapon'), 'rune_parang');
+  assert.equal(g.equipment.get('weapon'), 'rune_scimitar');
   assert.equal(g.equipment.qualityIn('weapon'), 'superior');
-  assert.equal(g.equipment.get('shield'), 'bronze_parang');
+  assert.equal(g.equipment.get('shield'), 'bronze_scimitar');
   assert.equal(g.equipment.qualityIn('shield'), 'fine');
-  assert.equal(g.equipment.refineLevel('rune_parang'), 12);
-  assert.equal(g.equipment.refineLevel('bronze_parang'), 7);
-  assert.equal(g.inventory.count('rune_parang') + g.inventory.count('bronze_parang'), 0);
+  assert.equal(g.equipment.refineLevel('rune_scimitar'), 12);
+  assert.equal(g.equipment.refineLevel('bronze_scimitar'), 7);
+  assert.equal(g.inventory.count('rune_scimitar') + g.inventory.count('bronze_scimitar'), 0);
   assert.equal(g.equipBest(), 0);
 });
 
-test('the Gear panel’s General outfit carries upgrades when upgrading a parang pair', () => {
+test('the Gear panel’s General outfit carries upgrades when upgrading a scimitar pair', () => {
   const g = newGame('corsair'), eq = g.equipment;
   g.inventory.clear();
-  eq.set('weapon', 'rune_parang');
-  eq.set('shield', 'rune_parang');
-  eq.refines.rune_parang = 15;
-  eq.enchants.rune_parang = [{ stat: 'atkPct', value: 6 }];
-  eq.offRefines.rune_parang = 8;
-  eq.offEnchants.rune_parang = [{ stat: 'haste', value: 3 }];
-  g.inventory.add('dragon_parang', 2);
+  eq.set('weapon', 'rune_scimitar');
+  eq.set('shield', 'rune_scimitar');
+  eq.refines.rune_scimitar = 15;
+  eq.enchants.rune_scimitar = [{ stat: 'atkPct', value: 6 }];
+  eq.offRefines.rune_scimitar = 8;
+  eq.offEnchants.rune_scimitar = [{ stat: 'haste', value: 3 }];
+  g.inventory.add('dragon_scimitar', 2);
 
   const before = eq.serialize();
   assert.deepEqual([...upgradeSlots(g, 'general')], ['weapon', 'shield']);
   assert.deepEqual(eq.serialize(), before, 'preview leaves the upgrades on the worn pair');
   assert.equal(g.equipBest('general'), 2);
-  assert.ok(eq.twinWorn('dragon_parang'));
-  assert.equal(eq.refineLevel('dragon_parang'), 15);
-  assert.equal(eq.refineLevel('dragon_parang', 'off'), 8);
-  assert.deepEqual(eq.enchantLines('dragon_parang'), [{ stat: 'atkPct', value: 6 }]);
-  assert.deepEqual(eq.enchantLines('dragon_parang', 'off'), [{ stat: 'haste', value: 3 }]);
-  assert.equal(eq.refineLevel('rune_parang'), 0);
-  assert.equal(eq.refineLevel('rune_parang', 'off'), 0);
+  assert.ok(eq.twinWorn('dragon_scimitar'));
+  assert.equal(eq.refineLevel('dragon_scimitar'), 15);
+  assert.equal(eq.refineLevel('dragon_scimitar', 'off'), 8);
+  assert.deepEqual(eq.enchantLines('dragon_scimitar'), [{ stat: 'atkPct', value: 6 }]);
+  assert.deepEqual(eq.enchantLines('dragon_scimitar', 'off'), [{ stat: 'haste', value: 3 }]);
+  assert.equal(eq.refineLevel('rune_scimitar'), 0);
+  assert.equal(eq.refineLevel('rune_scimitar', 'off'), 0);
 });
 
-test('the Gear panel carries upgrades when replacing a single parang', () => {
+test('the Gear panel carries upgrades when replacing a single katana', () => {
   const g = newGame('samurai'), eq = g.equipment;
   g.inventory.clear();
-  eq.set('weapon', 'rune_parang');
-  eq.refines.rune_parang = 15;
-  eq.enchants.rune_parang = [{ stat: 'atkPct', value: 6 }];
-  g.inventory.add('dragon_parang', 1);
+  eq.set('weapon', 'rune_katana');
+  eq.refines.rune_katana = 15;
+  eq.enchants.rune_katana = [{ stat: 'atkPct', value: 6 }];
+  g.inventory.add('dragon_katana', 1);
 
   assert.equal(g.equipBest('general'), 1);
-  assert.equal(eq.get('weapon'), 'dragon_parang');
-  assert.equal(eq.refineLevel('dragon_parang'), 15);
-  assert.deepEqual(eq.enchantLines('dragon_parang'), [{ stat: 'atkPct', value: 6 }]);
-  assert.equal(eq.refineLevel('rune_parang'), 0);
+  assert.equal(eq.get('weapon'), 'dragon_katana');
+  assert.equal(eq.refineLevel('dragon_katana'), 15);
+  assert.deepEqual(eq.enchantLines('dragon_katana'), [{ stat: 'atkPct', value: 6 }]);
+  assert.equal(eq.refineLevel('rune_katana'), 0);
 });
 
-test('promoting an existing parang leaves its upgrades in place when equipping a better off-hand', () => {
+test('promoting a worn scimitar leaves its upgrades in place when equipping a better off-hand', () => {
   const g = newGame('corsair'), eq = g.equipment;
   g.inventory.clear();
-  eq.set('weapon', 'bronze_parang');
-  eq.set('shield', 'dragon_parang');
-  eq.refines.bronze_parang = 15;
-  eq.enchants.bronze_parang = [{ stat: 'atkPct', value: 6 }];
-  eq.refines.dragon_parang = 8;
-  g.inventory.add('rune_parang', 1);
+  eq.set('weapon', 'bronze_scimitar');
+  eq.set('shield', 'dragon_scimitar');
+  eq.refines.bronze_scimitar = 15;
+  eq.enchants.bronze_scimitar = [{ stat: 'atkPct', value: 6 }];
+  eq.refines.dragon_scimitar = 8;
+  g.inventory.add('rune_scimitar', 1);
 
   assert.equal(g.equipBest('general'), 2);
-  assert.equal(eq.get('weapon'), 'dragon_parang');
-  assert.equal(eq.get('shield'), 'rune_parang');
-  assert.equal(eq.refineLevel('dragon_parang'), 8);
-  assert.equal(eq.refineLevel('rune_parang'), 15);
-  assert.deepEqual(eq.enchantLines('rune_parang'), [{ stat: 'atkPct', value: 6 }]);
-  assert.equal(eq.refineLevel('bronze_parang'), 0);
+  assert.equal(eq.get('weapon'), 'dragon_scimitar');
+  assert.equal(eq.get('shield'), 'rune_scimitar');
+  assert.equal(eq.refineLevel('dragon_scimitar'), 8);
+  assert.equal(eq.refineLevel('rune_scimitar'), 15);
+  assert.deepEqual(eq.enchantLines('rune_scimitar'), [{ stat: 'atkPct', value: 6 }]);
+  assert.equal(eq.refineLevel('bronze_scimitar'), 0);
 });
 
 test('Equip best carries both retired weapons into a twin pair using the off-hand copy record', () => {

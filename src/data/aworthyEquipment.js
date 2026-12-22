@@ -34,8 +34,7 @@ const weapon = [
   ['knuckles', 'Stillwater knuckles'], ['cane', 'Goldleaf cane'], ['bow', 'Swiftwing shortbow'], ['longbow', 'Farreach longbow'],
   ['pistol', 'Brightspark pistol'], ['rifle', 'Farwatch rifle'], ['shuriken', 'Nightstar shuriken'], ['staff', 'Beacon staff'],
   ['wand', 'Firstlight wand'], ['orb', 'Daybreak orb'], ['censer', 'Vigilfire censer'], ['whip', 'Ribbonlight whip'],
-  ['parang', 'Rainforest parang'], ['kerambit', 'Crescent kerambit'], ['toya', 'Wayfarer toya'], ['crossbow', 'Windlass crossbow'],
-  ['chakram', 'Sunwheel chakram'], ['fan', 'Starpetal war fan'], ['monk_gloves', 'Open Palm gloves'],
+  ['fan', 'Starpetal war fan'], ['monk_gloves', 'Open Palm gloves'],
   ['wok', 'Evening Market wok'], ['casting_rod', 'Kelong combat rod'], ['thread_spool', 'Golden Seam spool'],
   ['delivery_bag', 'Island Route bag'], ['workbook', 'Full Marks workbook'], ['clipboard', 'Town Hall briefcase'],
   ['patrol_baton', 'Night Watch baton'], ['service_carbine', 'Island Sentinel carbine'], ['folding_umbrella', 'Silver Lining umbrella'],
@@ -46,7 +45,7 @@ const weapon = [
   ['laptop', 'Unicorn laptop'], ['kettlebell', 'Personal Best kettlebell'],
   ...NEIGHBOURHOOD_PROFESSIONS.map(({ weapon, aworthy }) => [weapon, aworthy]),
 ];
-const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'toya', 'crossbow', 'fan', 'whip', 'casting_rod', 'clipboard', 'folding_umbrella', 'flower_basket', 'rescue_net']);
+const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'fan', 'whip', 'casting_rod', 'clipboard', 'folding_umbrella', 'flower_basket', 'rescue_net']);
 const armour = [
   ['full_helm', 'Vanguard full helm'], ['platebody', 'Vanguard platebody'], ['platelegs', 'Vanguard platelegs'],
   ['gauntlets', 'Vanguard gauntlets'], ['boots', 'Vanguard boots'],
@@ -85,15 +84,10 @@ const SCALING_STATS = new Set(['attack', 'strength', 'ranged', 'magic', 'magicSt
 const STAT_MULT = { weapon: 2.4, armour: 1.65, guard: 1.65, jewel: 2.05 };
 const RANGED_OFFHAND_MULT = 4.2;
 // Compare against the strongest alternative the same class can equip.
-// Slower secondary weapons need a larger bonus to compete with fast signatures.
+// Slower weapons need a larger bonus to compete with fast signatures.
 const SLOT_COMPETITION = {
-  // One pair of claws makes one direct strike. Two kerambits get another
-  // strike at 60%, and both contribute haste. Leave room for the claw bleed.
-  aworthy_claws: 3.95,
-  aworthy_parang: 7.6, aworthy_crossbow: 4.9, aworthy_chakram: 5.1,
-  aworthy_kerambit: 3.1, aworthy_toya: 2.8, aworthy_casting_rod: 2.9, aworthy_dagger: 2.75,
-  // The Delivery Rider's bag swings slowly since it moved to melee (#858): at
-  // the plain x2.4 a Delivery Rider hit harder with a plain eternal toya.
+  aworthy_claws: 3.95, aworthy_casting_rod: 2.9, aworthy_dagger: 2.75,
+  // The Delivery Rider's bag swings slowly since it moved to melee (#858).
   aworthy_delivery_bag: 3.4,
   aworthy_orb: 2.6, aworthy_wand: 2.55, aworthy_workbook: 2.6, aworthy_first_aid_kit: 2.6, aworthy_flower_basket: 2.6, aworthy_calculator: 2.6, aworthy_laser_pointer: 2.6,
   aworthy_buckler: 3.2, aworthy_quiver: RANGED_OFFHAND_MULT, aworthy_tackle_box: RANGED_OFFHAND_MULT, aworthy_ring: 3.1,
@@ -102,8 +96,8 @@ const SLOT_COMPETITION = {
 // This multiplier includes the base's existing physical or spell damage bonus.
 const WEAPON_DAMAGE_MULT = {
   aworthy_orb: 2.1, aworthy_fan: 1.92, aworthy_scimitar: 1.65, aworthy_censer: 1.6,
-  aworthy_toya: 1.46, aworthy_cane: 1.43, aworthy_staff: 1.43, aworthy_wand: 1.4,
-  aworthy_knuckles: 1.36, aworthy_thread_spool: 1.33, aworthy_kerambit: 1.33,
+  aworthy_cane: 1.43, aworthy_staff: 1.43, aworthy_wand: 1.4,
+  aworthy_knuckles: 1.36, aworthy_thread_spool: 1.33,
   aworthy_pistol: 1.29, aworthy_bow: 1.28, aworthy_claws: 1.23, aworthy_whip: 1.23,
   aworthy_workbook: 1.23, aworthy_clipboard: 1.22, aworthy_katana: 1.21,
   aworthy_delivery_bag: 1.2, aworthy_longbow: 1.2, aworthy_mace: 1.16,

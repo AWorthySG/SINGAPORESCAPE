@@ -15,7 +15,7 @@ export const BOSS_TYPES = {
   // Stone, metal and shell: the most armour of any boss, so armour pierce counts
   // most, and blunt weapons crack it open.
   plated: { name: 'Plated', icon: '🛡️', armour: 0.15, cap: 0.75, blunt: 1.2,
-    hint: 'Plated: bring armour pierce or a blunt weapon (mace, warhammer, toya).' },
+    hint: 'Bring armour pierce or a blunt weapon such as a mace or warhammer.' },
   // Spirits, demons and the restless dead: little armour, but wards that soak spells.
   warded: { name: 'Warded', icon: '🔮', armour: -0.1, magic: 0.7,
     hint: 'Warded: spells fizzle on its wards; weapons cut through.' },
@@ -30,7 +30,7 @@ export const BOSS_TYPES = {
   thick: { name: 'Thick-hided', icon: '🦏', glance: [0.85, 1.15], breaks: 1.5,
     hint: 'Thick-hided: light blows glance off; hit hard and break its armour.' },
 };
-export const BLUNT_TYPES = new Set(['mace', 'warhammer', 'toya', 'wok', 'clipboard', 'patrol_baton', 'folding_umbrella', 'service_spanner', 'steering_wheel', 'open_house_sign']);
+export const BLUNT_TYPES = new Set(['mace', 'warhammer', 'wok', 'clipboard', 'patrol_baton', 'folding_umbrella', 'service_spanner', 'steering_wheel', 'open_house_sign']);
 
 // By race first, then by kind of creature where a race mixes several.
 const TYPE_BY_RACE = { construct: 'plated', dragon: 'plated', spirit: 'warded', demon: 'warded', undead: 'warded',

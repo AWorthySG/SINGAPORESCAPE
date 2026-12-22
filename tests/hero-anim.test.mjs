@@ -702,7 +702,7 @@ test('two-handed weapons bring the far mitten to the stock throughout the strike
     for (const [jobClass, weapon, span] of [['samurai', 'katana', 6.4], ['juggernaut', 'warhammer', 7.5], ['gladiator', '2h_sword', 6.4], ['halberdier', 'halberd', 9]]) {
       for (const u of [0, 0.5, 0.7]) assert.ok(Math.abs(mittenGap(jobClass, weapon, starterWeapon(jobClass), u) - span) < 1e-9, `${jobClass} at ${u}`);
     }
-    assert.ok(mittenGap('samurai', 'parang', 'bronze_parang', 0.5) > 10);
+    assert.ok(mittenGap('paladin', 'mace', 'bronze_mace', 0.5) > 10);
   } finally { if (previous === undefined) delete globalThis.Image; else globalThis.Image = previous; }
 });
 

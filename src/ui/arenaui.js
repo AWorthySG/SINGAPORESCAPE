@@ -90,6 +90,7 @@ export function openArena(ui, tab = 'live', notice = '', kept = null, invitation
         invitation = '';
       }
       clean = mountLiveLobby(box, { tabs, picks, practice: tab === 'practice', account: c.account, signIn, redraw, message,
+        priority: game.player.targetPriority,
         setInviteHandler: fn => { modal.offerInvite = fn; },
         look: buildCarryLook(game), scene });
       return;

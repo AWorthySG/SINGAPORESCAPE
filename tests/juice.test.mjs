@@ -235,7 +235,7 @@ test('every class action bar and extra technique resolve authored combat artwork
       const art = classAttackArt(id, ability, stage);
       assert.ok(art.motif && art.color && art.bright, ability.id);
     }
-    for (const type of [weapon, SECONDARY_WEAPON[id]]) {
+    for (const type of [weapon, SECONDARY_WEAPON[id]].filter(Boolean)) {
       assert.ok(HERO_CLIPS[WEAPON_CLIP[type]]?.hits?.length, `${id}/${type}`);
     }
   }

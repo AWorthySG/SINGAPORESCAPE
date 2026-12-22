@@ -263,8 +263,7 @@ function measureDps(game, purpose) {
 /** A Merchant's A-Worthlings and mercenaries hit for its blow scaled to the
  *  cane (mercenary.js merchantMax): a weapon that hits harder than a cane
  *  shrinks theirs by the square of the gap, so their share counts in its
- *  damage here (and in bestEnchantScore). Without it a chakram won on the
- *  Merchant's own throws while its allies lost more. 1 for everyone else. */
+ *  damage here (and in bestEnchantScore). 1 for everyone else. */
 function allyShare(game) {
   return game.jobClass === 'merchant' ? 1 + MERCHANT_ALLY_WEIGHT * allyWeaponScale(game) ** 2 : 1;
 }

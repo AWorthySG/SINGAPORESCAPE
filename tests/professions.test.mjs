@@ -205,7 +205,7 @@ test('Delivery Rider trains Melee and spends on Strength while Dancer trains Agi
   assert.equal(ARMOUR_FAMILY.delivery_rider, 'leather');
   const bag = ITEMS[rider.equipment.get('weapon')].equip;
   assert.ok(bag.req.attack && bag.bonuses.strength > 0 && !bag.bonuses.dance && !bag.req.agility);
-  assert.ok(canWield('delivery_rider', 'toya') && !canWield('delivery_rider', 'fan'));
+  assert.ok(!canWield('delivery_rider', 'toya') && !canWield('delivery_rider', 'fan'));
 
   const xp = { ...rider.skills.xp };
   rider.doPlayerAttack(dummy(rider));
@@ -251,11 +251,11 @@ test('old Riders receive matching Melee progress and keep their gear investment'
   assert.equal(rider.skills.attack, 80);
   assert.equal(rider.skills.agility, 80);
   assert.deepEqual(rider.attrs, { str: 1, int: 1, dex: 0 });
-  assert.equal(rider.equipment.get('weapon'), 'rune_toya');
+  assert.equal(rider.equipment.get('weapon'), 'rune_delivery_bag');
   assert.equal(rider.equipment.qualityIn('weapon'), 'epic');
-  assert.equal(rider.equipment.refineLevel('rune_toya'), 15);
-  assert.deepEqual(rider.equipment.enchantLines('rune_toya'), [{ stat: 'pierce', value: 3 }]);
-  assert.equal(rider.equipment.masteryXp('rune_toya'), 10000);
+  assert.equal(rider.equipment.refineLevel('rune_delivery_bag'), 15);
+  assert.deepEqual(rider.equipment.enchantLines('rune_delivery_bag'), [{ stat: 'pierce', value: 3 }]);
+  assert.equal(rider.equipment.masteryXp('rune_delivery_bag'), 10000);
   assert.equal(ITEMS[rider.equipment.get('body')].equip.family, 'leather');
   assert.equal(rider.equipment.qualityIn('body'), 'superior');
   assert.equal(rider.bank.count('rune_fan'), 1);
@@ -363,25 +363,10 @@ test('the casting rod deals damage with no pull through a wall or on anchored en
   }
 });
 
-test('a Fisher crossbow leaves basic attacks single-target and can still Reel In with Tension', (t) => {
-  const { game, place, distance } = fishingArena();
-  game.equipment.set('weapon', 'bronze_crossbow');
-  const target = place(5), side = place(6);
-  game.npcs = [target, side];
-  game.player.action = { type: 'attack', npc: target };
-  t.mock.method(Math, 'random', () => 0.8);
-
-  game.doPlayerAttack(target);
-  game.tickCount++;
-  game.doPlayerAttack(target);
-  assert.ok(target.hp < target.maxHp);
-  assert.equal(target.moving, false, 'the crossbow has no passive pull');
-  assert.equal(side.hp, side.maxHp, 'the crossbow has no passive splash');
-  assert.equal(professionPoints(game, target), 2);
-  game.adrenaline = 100;
-  game.activateAbility('reel_in');
-  assert.equal(distance(target.stepTile()), distance(target) - 1, 'spending Tension still reels the primary foe');
-  assert.equal(side.hp, side.maxHp);
+test('a Fisher uses a combat rod exclusively', () => {
+  const { game } = fishingArena();
+  assert.equal(ITEMS[game.equipment.get('weapon')].equip.weaponType, 'casting_rod');
+  assert.equal(canWield('fisher', 'crossbow'), false);
 });
 
 test('Delivery Rider movement adds Momentum between attacks against the same foe', () => {

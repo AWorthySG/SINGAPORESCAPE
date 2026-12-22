@@ -261,9 +261,8 @@ FLETCH.push(
   { result: 'bamboo_decoy', qty: 10, inputs: [['nyatoh_logs', 1], ['feather', 10]], level: 70, xp: 156, tool: 'knife' },
 );
 
-// ---- Endgame fletching (tiers 100-300): the bows, staves, wands, rifles
-// and crossbows that otherwise only drop, carved from the endgame logs ----
-// Rifles and crossbows also take the tier's bar (smithing.js), as do arrows.
+// ---- Endgame fletching (tiers 100-300): bows, staves, wands and rifles ----
+// Rifles also take the tier's bar (smithing.js), as do arrows.
 // Levels are the tier's level plus small per-piece offsets, as above. `xp` is
 // the tier's best make (a longbow or rifle), each tier about 35% more than the
 // last, starting from the magic longbow's 250: one make is a tick whatever
@@ -280,7 +279,7 @@ const _FLETCH_TIERS = [
 ];
 // [piece, logs, bars, level offset, share of the tier's xp]
 const _FLETCH_PIECES = [['wand', 1, 0, 0, 0.4], ['staff', 2, 0, 3, 0.65], ['bow', 2, 0, 5, 0.65],
-  ['crossbow', 2, 1, 8, 0.9], ['longbow', 3, 0, 10, 1], ['rifle', 2, 2, 12, 1]];
+  ['longbow', 3, 0, 10, 1], ['rifle', 2, 2, 12, 1]];
 const _NO_SUCH = new Set(['obsidian_bow', 'orichalcum_bow', 'orichalcum_staff']);   // never made at these tiers
 for (const T of _FLETCH_TIERS) {
   // A batch consumes one log, like a wand. Seraya bridges the gap

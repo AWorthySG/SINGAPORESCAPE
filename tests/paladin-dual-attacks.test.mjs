@@ -46,7 +46,7 @@ test('the equipped mace lifts above the shoulder and reaches out on contact', ()
 });
 
 test('the far grip crosses the centre of the mascot and stays visible on both variants', () => {
-  for (const type of ['dagger', 'scimitar', 'parang', 'kerambit', 'knuckles', 'monk_gloves', 'claws', 'shuriken', 'pistol']) {
+  for (const type of ['dagger', 'scimitar', 'knuckles', 'monk_gloves', 'claws', 'shuriken', 'pistol']) {
     const id = weaponsOfType(type)[0];
     for (const variant of [0, 1]) {
       const clip = weaponClipId(type, true, variant);

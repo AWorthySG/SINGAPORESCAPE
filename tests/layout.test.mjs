@@ -137,14 +137,20 @@ test('saved touch positions stay clear of each other, the dock, combat, Auto and
   assert.match(html, /href="styles\/touchcontrols.css"/);
 });
 
-test('Attack, Interact and Next target act once on an assistive click or a second-finger tap', async () => {
+test('Attack, Interact and Next target act once on an assistive click or a second-finger tap', async t => {
   const { bindPlayButtons } = await import('../src/ui/ui.js');
   const { clickSecondFingerTaps } = await import('../src/engine/input.js');
+  const { useLoopController } = await import('../src/core/loop-controller.js');
+  useLoopController({ requestFrame: () => Symbol(), cancelFrame() {}, setTimeout: () => Symbol(), clearTimer() {} });
+  t.after(() => useLoopController(null));
   const buttons = ['attack-btn', 'interact-btn', 'target-btn'].map(fakeEl);
   const doc = fakeEl('doc');
+  doc.defaultView = new EventTarget();
+  doc.removeEventListener = () => {};
   doc.getElementById = (id) => buttons.find((button) => button.id === id);
   const calls = [];
   const game = {
+    player: { alive: true },
     attackHeld: false, attackNearest: () => calls.push('attack-btn'), interact: () => calls.push('interact-btn'),
     nextTarget: () => calls.push('target-btn'), releaseAttack() { this.attackHeld = false; },
   };
@@ -162,9 +168,10 @@ test('Attack, Interact and Next target act once on an assistive click or a secon
       clientX: 20, clientY: 10, timeStamp: 100, preventDefault() {} };
     doc.fire('pointerdown', touch);
     button.fire('pointerdown', touch);
-    assert.equal(game.attackHeld, button.id === 'attack-btn');
+    assert.equal(game.attackHeld, false);
+    if (button.id === 'attack-btn') assert.deepEqual(calls, [button.id], 'wait for the tap or drag');
     doc.fire('pointerup', { ...touch, timeStamp: 200 });
-    button.fire('pointerup');
+    button.fire('pointerup', touch);
     button.fire('click', { detail: 1 });
     assert.deepEqual(calls, [button.id, button.id]);
     assert.equal(game.attackHeld, false);

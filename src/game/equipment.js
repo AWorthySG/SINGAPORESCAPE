@@ -27,9 +27,6 @@ function sameLines(was, now) {
   return true;
 }
 
-export const corsairParang = (weaponId, classId) => classId === 'corsair' && ITEMS[weaponId]?.equip?.weaponType === 'parang';
-export const CORSAIR_PARANG_OFFHAND = 'Corsairs pair parangs with a second parang.';
-
 /** The kind of second weapon that goes with this one in the off-hand. */
 export const dualType = (id, classId) => {
   if (!id) return null;
@@ -37,11 +34,10 @@ export const dualType = (id, classId) => {
   if (/_dagger$/.test(base) || base === 'tiger_kris') return 'dagger';
   const t = getItem(id)?.equip?.weaponType;
   if (t === 'dagger' && ITEMS[base]?.signature) return 'dagger';   // a boss's signature dagger pairs like any other
-  if (t === 'parang' && classId === 'corsair') return 'parang';
   // A Monk's monk knuckles and monk gloves are one kind: either goes with the other,
   // knuckles punching from the main hand and gloves palm-striking from the off-hand.
   if (t === 'knuckles' || t === 'monk_gloves') return 'knuckles';
-  return t === 'scimitar' || t === 'pistol' || t === 'kerambit' || t === 'shuriken' ? t : null;
+  return t === 'scimitar' || t === 'pistol' || t === 'shuriken' ? t : null;
 };
 export const canDualWield = (id, classId) => !!dualType(id, classId);
 /** Can these two be held together (main hand and off-hand)? */
@@ -58,9 +54,7 @@ export function starterOffhand(classId) {
   const first = starterWeapon(classId), second = weaponsOfType(SECONDARY_WEAPON[classId] || '')[0];
   return second && canDualPair(first, second) ? second : first;
 }
-// Two-handed weapons occupy both hands. Compatible bows and crossbows can
-// still wear a quiver in the shield slot. A Knight's longsword and the toya
-// are held in one hand, so they keep a shield.
+// Two-handed weapons occupy both hands. Bows still allow a quiver.
 // (The list lives in items.js, which gives each of these a "two-handed grip"
 // bonus in place of the off-hand they can't hold.)
 export const TWO_HANDED = TWO_HANDED_TYPES;
@@ -70,19 +64,17 @@ export const isQuiver = (id) => !!id && /_quiver$/.test(ITEMS[id]?.fieldBase || 
 /** Can this weapon equip a quiver in the off-hand slot? */
 export const takesQuiver = (weaponId) => !!weaponId && QUIVER_BOW_TYPES.has(getItem(weaponId)?.equip?.weaponType);
 export const isTackleBox = (id) => ITEMS[id]?.equip?.tackleBox === true;
-/** Fishers can keep their tackle when switching from a rod to a crossbow. */
 export function takesTackleBox(weaponId) {
   const type = weaponId && getItem(weaponId).equip?.weaponType;
-  return type === 'casting_rod' || type === 'crossbow';
+  return type === 'casting_rod';
 }
 /** Does the weapon in hand leave no room for this off-hand item? */
 export function offhandBlocked(weaponId, offId, classId) {
   if (shieldBarred(classId, offId, 'shield')) return true;
-  if (corsairParang(weaponId, classId)) return !!offId && !canDualPair(weaponId, offId, classId);
   if (isTackleBox(offId)) return !!weaponId && !takesTackleBox(weaponId);
   return isTwoHanded(weaponId) && !(takesQuiver(weaponId) && isQuiver(offId));
 }
-// Quick weapons swing faster than one combat beat: scimitars, claws, kerambits, war fans and monk
+// Quick weapons swing faster than one combat beat: scimitars, claws, war fans and monk
 // knuckles swing about 1.4 times a beat (a fractional cooldown carries over between beats).
 export const QUICK_WEAPON_SPEED = 0.7;
 // Extra offensive stats, all in percent, with caps so stacking stays sane:
@@ -98,7 +90,7 @@ export const OFFENCE_KEYS = ['pierce', 'critDmg', 'haste', 'lifesteal', 'bossDmg
 export const OFFENCE_CAPS = {};
 // Melee swing intervals are halved: every melee class attacks twice as fast.
 export const MELEE_SPEED_MULT = 0.5;
-export const QUICK_TYPES = new Set(['scimitar', 'claws', 'kerambit', 'fan', 'knuckles']);
+export const QUICK_TYPES = new Set(['scimitar', 'claws', 'fan', 'knuckles']);
 // Ranged weapons quicker than any bow: pistols fire about 4 shots a beat (each
 // hand), shurikens 2 throws a beat.
 // Shortbows loose twice as fast as longbows; longbows hit harder instead (LONGBOW_DMG in game.js).

@@ -222,25 +222,32 @@ for (const { id, style } of CLASSES) {
   });
 }
 
-test('secondary ranged weapons release their equipped ammunition or thrown item', () => {
+test('ranged skills use the equipped arrows or a single fan of stars', () => {
   for (const [cls, weapon, skill] of [
-    ['archer', 'iron_crossbow', 'quick_volley'],
-    ['ninja', 'iron_chakram', 'shadow_stars'],
+    ['archer', 'oak_shortbow', 'quick_volley'],
+    ['ninja', 'iron_shuriken', 'shadow_stars'],
   ]) {
     const { game, foe } = fight(cls, weapon);
     game.equipment.set('shield', null);
+    if (cls === 'archer') game.equipment.setAmmo('steel_arrow', 100);
     game.activateAbility(skill);
     assert.ok(foe.hp < foe.maxHp);
+    if (cls === 'ninja') {
+      const shots = game.effects.filter(e => e.type === 'shadowVolley');
+      assert.equal(shots.length, 1);
+      assert.equal(shots[0].skill, skill);
+      continue;
+    }
     assert.ok(!game.effects.some(e => e.type === 'shadowVolley'));
     const shot = game.effects.find(e => e.type === 'projectile' && e.fromCaster);
     assert.ok(shot, skill);
-    if (cls === 'archer') assert.ok(shot.kind === 'arrow' && shot.crossbow);
-    else assert.equal(shot.thrown, weapon);
+    assert.equal(shot.kind, 'arrow');
+    assert.equal(shot.ammo, 'steel_arrow');
   }
 });
 
-test('a Priest casting through a censer shows the spell affordable at release, even after switching weapons', () => {
-  const { game } = fight('priest', 'bronze_censer');
+test('a Priest shows the spell affordable at release, even after switching orbs', () => {
+  const { game } = fight('priest', 'iron_orb');
   game.inventory.slots.fill(null);
   game.inventory.add('air_rune', 2);
   game.inventory.add('mind_rune', 2);
@@ -248,7 +255,7 @@ test('a Priest casting through a censer shows the spell affordable at release, e
   game.activateAbility('holy_light');
   const shot = game.effects.find(e => e.type === 'projectile');
   game.equipment.set('weapon', 'bronze_orb');
-  assert.ok(shot?.skillFlight && shot.censer);
+  assert.ok(shot?.skillFlight && !shot.censer);
   assert.equal(shot.el, 'radiance');
   assert.equal(game.inventory.count('mind_rune'), 1);
 });

@@ -28,7 +28,7 @@ import { MONSOON_COLLECTIONS, MONSOON_PATCHES } from './monsoonTrades.js';
 import { CLASS_TECHNIQUE_SHORTCUT, KEYBOARD_GROUPS } from './keyboard.js';
 import { TACKLE, FISH_CAST_TICKS } from './fishingWaters.js';
 import { ATTRS, ATTR_NAMES, attrForMode } from '../game/attributes.js';
-import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE, classGatheringRate, classProductionXpRate } from './classes.js';
+import { CLASSES, CLASS_BY_ID, classWeaponNames, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE, classGatheringRate, classProductionXpRate } from './classes.js';
 import { DEBUFFS } from '../game/debuffs.js';
 import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES, FREE_HAND_TYPES } from './items.js';
 import { WORKSHOP_DROP_SHARE, GEAR_RETENTION, gearRetention, minimumDropLevel } from './dropEquipment.js';
@@ -147,7 +147,7 @@ const DEBUFF_GROUPS = [
 export function classRows() {
   const STYLE = { melee: 'Melee', ranged: 'Ranged', magic: 'Magic', dance: 'Dance' };
   return ATTRS.flatMap((attr) => CLASSES.filter((c) => attrForMode(c.style) === attr).map((c) => [
-    c.name, ATTR_NAMES[attr], STYLE[c.style], weaponName(c.weapon), weaponName(SECONDARY_WEAPON[c.id] || ''),
+    c.name, ATTR_NAMES[attr], STYLE[c.style], cap(classWeaponNames(c.id)),
     ARMOUR_FAMILIES[ARMOUR_FAMILY[c.id]]?.name || '-',
   ]));
 }
@@ -288,7 +288,7 @@ export function armourRows() {
 /** Boss armour types: type, what it does, how to beat it, how many bosses wear it. */
 export function bossTypeRows() {
   const WHAT = {
-    plated: `${pct(BOSS_TYPES.plated.armour)} more armour (up to ${pct(BOSS_TYPES.plated.cap)}); maces, warhammers and toyas hit ×${BOSS_TYPES.plated.blunt}`,
+    plated: `${pct(BOSS_TYPES.plated.armour)} more armour (up to ${pct(BOSS_TYPES.plated.cap)}). Blunt weapons such as maces and warhammers hit ×${BOSS_TYPES.plated.blunt}.`,
     warded: `${pct(-BOSS_TYPES.warded.armour)} less armour; spells do ×${BOSS_TYPES.warded.magic}`,
     evasive: `${pct(-BOSS_TYPES.evasive.armour)} less armour; it slips your blows, so quick attacks do ${pct(BOSS_TYPES.evasive.graze[0] * (1 - BOSS_TYPES.evasive.grazeDmg))} less and slow swings up to ${pct(BOSS_TYPES.evasive.graze[1] * (1 - BOSS_TYPES.evasive.grazeDmg))} less (every blow still lands)`,
     thick: `Quick blows do ×${BOSS_TYPES.thick.glance[0]}, slow heavy ones ×${BOSS_TYPES.thick.glance[1]}; armour breaks count ×${BOSS_TYPES.thick.breaks}`,
@@ -438,11 +438,12 @@ export const CHAPTERS = [
         body: [
           'Drag on the left of the screen to steer with the joystick. Tap a monster, tree or person to select it, then press Attack or Interact. Use the map to set a walking destination.',
           { list: [
-            '**Attack** (the crossed swords) locks onto the nearest enemy. Hold it to keep fighting.',
+            '**Attack** (the crossed swords) starts a fight. Hold it to chase. Drag towards an enemy in range to highlight it, then release to lock on. Pull farther to pick one behind it. Slide back to cancel.',
+            'In **Combat settings**, choose how PvE and PvP pick a new target. Choose the nearest enemy, the one with the fewest hit points or the one with the lowest percentage of life left. A manual lock takes priority.',
             '**Next target** (the circling arrow) switches to the next closest enemy.',
             '**Interact** acts on the nearest thing and shows what it will do ("Chop", "Talk").',
             '**Auto** folds the three auto switches (battle, gather, quest) into one button.',
-            'The skill buttons on the action bar are your [[abilities]]; the orb is your special attack.',
+            'Tap an offensive skill to aim at your target. Hold to preview its reach and drag to aim your [[abilities]] manually. The orb is your special attack.',
             'Press and hold an item, monster or button for its card of details.',
           ] },
           'The side panel and big windows open as sheets: drag the handle down, or tap it, to close one.',
@@ -490,9 +491,10 @@ export const CHAPTERS = [
     articles: [
       {
         id: 'classes', title: 'The job classes',
-        summary: `${CLASSES.length} classes, one weapon type each, chosen once for good.`,
+        summary: `${CLASSES.length} classes, each with its own weapons and life skill bonuses.`,
         body: [
-          `There are **${CLASSES.length} job classes** grouped by their primary damage attribute. Strength powers melee, Intelligence powers magic, and Dexterity powers ranged attacks and the Dancer’s whips. The Dancer also scales with Agility. Each class masters one main weapon type and one secondary type of the same style; no other weapons can be wielded. Armour (helm, body, legs, gloves and boots) belongs to one family per class; capes, jewellery and tools are open to everyone, and shields to every class but the Ninja, who holds a shuriken in each hand, and the [[the-monk|Monk]], who wears monk knuckles and monk gloves.`,
+          `There are **${CLASSES.length} job classes** grouped by their primary damage attribute. Strength powers melee, Intelligence powers magic, and Dexterity powers ranged and Dance attacks. The Dancer also scales with Agility.`,
+          'Each weapon type belongs to one class. Dancers can switch between whips and war fans. [[the-monk|Monks]] can pair knuckles with monk gloves. Your class also determines which armour family and [[weapon-grips|off-hand gear]] you can equip.',
           { heading: 'Life skill bonuses' },
           'Your class determines these bonuses. They stay the same when you spend or reset stat points.',
           () => ({ list: [
@@ -502,7 +504,7 @@ export const CHAPTERS = [
             `**Fisher** gets the same Fishing bonus as other Dexterity classes and dives **${pct(classGatheringRate('fisher', 'diving') - 1)} faster**. **Firefighter** dives **${pct(classGatheringRate('firefighter', 'diving') - 1)} faster**.`,
           ] }),
           { heading: 'Class equipment' },
-          () => ({ table: { head: ['Class', 'Primary attribute', 'Style', 'Main weapon', 'Secondary', 'Armour'], rows: classRows() } }),
+          () => ({ table: { head: ['Class', 'Primary attribute', 'Style', 'Weapons', 'Armour'], rows: classRows() } }),
           'Weapon and armour drops mostly turn into your own class\'s kind, so loot stays useful (see [[drops]]).',
         ],
         see: ['weapon-grips', 'armour-families', 'merchant-dancer', 'the-monk', 'priest-zealot'],
@@ -514,11 +516,11 @@ export const CHAPTERS = [
           () => `**Two-handed** weapons fill both hands, so no shield, buckler or tome goes with them: ${[...TWO_HANDED_TYPES].map((t) => WEAPON_TYPE_NAMES[t]).join(', ')}. To make up for it each has a **two-handed grip**: the Defence and life of a same-tier kiteshield, plus (for most) the extras of a buckler or quiver.`,
           () => `**Free-hand** classes keep their other hand free, so they hold no shield, buckler, quiver or tome: ${CLASSES.filter((c) => FREE_HAND_TYPES.has(c.weapon)).map((c) => c.name).join(', ')}. Their own weapon has a **free-hand grip** instead: a same-tier kiteshield's Defence and life plus a buckler's (or quiver's) extras.`,
           () => `**Quivers** can sit in the off-hand while wielding ${[...QUIVER_BOW_TYPES].map((t) => WEAPON_TYPE_NAMES[t]).join(', ')}. The Fletcher sells them.`,
-          '**Magic classes** can only equip a **tome** in their off-hand. This applies to both their primary and secondary weapons. Mystic Supplies sells the Novice tome.',
-          '**Fishers** have a **Tackle box** slot for either a combat rod or a crossbow. Smith most tackle boxes at an anvil. Make the **Dragon tackle box** and **A-Worthy Kelong tackle box** at a crafting table.',
+          '**Magic classes** can only equip a **tome** in their off-hand. Mystic Supplies sells the Novice tome.',
+          '**Fishers** can pair a **tackle box** with a combat rod. Smith most tackle boxes at an anvil. Make the **Dragon tackle box** and **A-Worthy Kelong tackle box** at a crafting table.',
           '**Fishing rods** are gathering tools used at fishing spots. **Combat rods** go in the Fisher’s weapon slot.',
-          `**Dual wielding**: daggers, scimitars, pistols, kerambits and shurikens pair with a second one of the same kind in the off-hand, and a Monk's monk knuckles with its monk gloves (knuckles in the main hand, gloves in the off-hand). Each hand strikes with its own weapon; the off-hand's blow lands at ${pct(OFFHAND_SHARE)} of what that weapon would do. Ninjas fight with a shuriken in each hand and Monks with knuckles and gloves, so neither holds a shield.`,
-          'A Knight\'s longsword and the toya staff are one-handed, so they keep a shield.',
+          `For **dual wielding**, equip a matching pair of daggers, scimitars, pistols or shurikens for your class. Monks can pair knuckles in the main hand with monk gloves in the off-hand. The off-hand strike uses that weapon’s own stats and deals ${pct(OFFHAND_SHARE)} of its usual damage. Ninjas and Monks cannot carry shields.`,
+          'Knights can carry a shield alongside their one-handed longsword.',
           '**Reach**: most melee weapons strike from 2 tiles, longswords, halberds and two-handed swords from 3, spears from 4. Every melee weapon **cleaves** a share of each hit into foes next to the target, from a quarter for the quick blades to most of it for two-handed swords.',
         ],
         see: ['classes', 'equip-best', 'gun-rounds'],
@@ -549,7 +551,7 @@ export const CHAPTERS = [
         id: 'arrows', title: 'Arrows',
         summary: 'What each arrow adds to a bow\'s damage, how fast they are used up and how many come back.',
         body: [
-          'Shortbows and longbows fire the **arrows** loaded in your **ammo slot** on the Equipment tab, the slot guns load their [[gun-rounds|rounds]] into (crossbows, shurikens, chakrams and canes need no ammo). Tap arrows in your pack to load them. When the slot runs dry, the best arrows in your pack load by themselves, and **Equip best** loads better ones. New Archers and Rangers start with bronze arrows loaded.',
+          'Shortbows and longbows fire the **arrows** loaded in your **ammo slot** on the Equipment tab. Guns use the same slot for [[gun-rounds|rounds]]. Shurikens and canes need no ammo. Tap arrows in your pack to load them. When the slot runs dry, the best arrows in your pack load by themselves, and **Equip best** loads better ones. New Archers and Rangers start with bronze arrows loaded.',
           'Every arrow gives the bow the same base, and the arrow then multiplies your **Ranged damage**, so better arrows make every shot hit harder.',
           () => ({ table: { head: ['Arrow', 'Ranged damage'], rows: Object.values(ITEMS).filter((it) => typeof it.arrowDmg === 'number').sort((a, b) => a.arrowDmg - b.arrowDmg)
             .map((it) => [it.name, `+${pct(it.arrowDmg)}`]) } }),
@@ -590,10 +592,10 @@ export const CHAPTERS = [
         id: 'priest-zealot', title: 'The Priest and the Zealot',
         summary: 'Two casters of holy light and fire: spells that heal, and fires paid for in life.',
         body: [
-          `The **Priest** casts through **orbs** (or censers). Every spell that lands heals it ${pct(PRIEST.heal)} of the hit (splashes and burns heal nothing), and its spells hit undead, spirits and demons ${pct(PRIEST.smite)} harder. Its skills heal it more (Holy Light, Judgement), shield it (Sanctuary) and lift its [[prayers|blessings]]: Uplift makes every blessing count 50% more for 9 seconds and fills a quarter of its Faith at once.`,
-          `The **Zealot** swings a **censer** on a chain (or casts through an orb). Every spell cast through a censer leaves the foe burning with **holy fire**: ${pct(HOLY_FIRE.share)} of the hit on later hits for ${HOLY_FIRE.secs} seconds, past its armour, and the fires stack (up to ${HOLY_FIRE.stacks}). Holy fire pays Magic XP like any spell, and a Priest holding a censer sets it too.`,
-          `**Fervour**: a Zealot hits harder the more hurt it is, up to +${pct(ZEALOT.fervour)} with no life left (+${pct(ZEALOT.fervour / 2)} at half life), with a censer in hand: through an orb, its second weapon, it has no Fervour and hits ${pct(1 - ZEALOT.orb)} softer. Burning Oath and Pillar of Flame are paid for in life (a share of the life you have, never the last of it), and neither can be used at ${pct(LIFE_COST_FLOOR)} of your life or less, so auto battle never spends you to nothing.`,
-          'Both wear robes. Only a **tome** fits their off-hand, whether they use an orb or a censer.',
+          `The **Priest** casts through **orbs**. Each direct spell heals you for ${pct(PRIEST.heal)} of the hit. You deal ${pct(PRIEST.smite)} extra damage to undead foes, spirits and demons. Holy Light and Judgement restore life, while Sanctuary shields you. Uplift boosts your [[prayers|blessings]] by 50% for 9 seconds and instantly fills a quarter of your Faith bar.`,
+          `The **Zealot** swings a **censer** on a chain. Each spell applies **holy fire** for ${HOLY_FIRE.secs} seconds. Later hits trigger ${pct(HOLY_FIRE.share)} of the original damage per stack, ignoring armour and earning Magic XP. You can stack up to ${HOLY_FIRE.stacks} fires.`,
+          `**Fervour** raises censer damage as you lose life. At half life it gives +${pct(ZEALOT.fervour / 2)} damage, rising towards +${pct(ZEALOT.fervour)} as your life falls. Burning Oath and Pillar of Flame cost a share of your current life. Both become unavailable at ${pct(LIFE_COST_FLOOR)} life or less.`,
+          'Both classes wear robes and can equip a **tome** in the off-hand.',
         ],
         see: ['classes', 'abilities', 'prayers'],
       },
@@ -1073,7 +1075,7 @@ export const CHAPTERS = [
             '**Packs** favours damage across groups of nearby monsters.',
             '**Bosses & Champions** favours damage against a single elite enemy.',
           ] },
-          'Choose a purpose and press **Equip best** whenever you want to switch. It weighs every weapon type your class wields, with both hands together, so it can pick your other weapon type.',
+          'Choose a purpose and press **Equip best** to switch gear. It compares the weapons your class can wield and weighs both hands together.',
           'Swapping uses your actual upgrades and the usual [[carry-over|carry-over rules]]: each piece you take off hands its ★, enchantments and glyphs to the piece that takes its place.',
           'The Equip best key, the quick bar and What next plan for **General**.',
         ],

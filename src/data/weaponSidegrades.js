@@ -27,14 +27,6 @@ const designs = [
     recipe: { level: 67, xp: 142, inputs: [['adamant_bar', 2], ['teak_logs', 1], ['feather', 3]] },
   },
   {
-    id: 'breakwater_crossbow', name: 'Breakwater crossbow', icon: '🏹', value: 10500,
-    artFrom: ['rune_crossbow', 'hue-rotate(-48deg) saturate(.84) brightness(1.04)'],
-    examine: 'A squat crossbow bound with saltgrass. It fires a lighter bolt that bites more readily into armour.',
-    equip: { weaponType: 'crossbow', combatType: 'ranged', req: { ranged: 40 }, range: 10, noAmmo: true,
-      bonuses: { ranged: 69, speed: 5, pierce: 5, haste: 2 } },
-    recipe: { level: 83, xp: 240, inputs: [['rune_bar', 2], ['rhu_logs', 2], ['saltgrass_fibre', 2]] },
-  },
-  {
     id: 'saltline_longbow', name: 'Saltline longbow', icon: '🏹', value: 1400,
     artFrom: ['magic_longbow', 'sepia(.4) hue-rotate(21deg) saturate(.76) brightness(1.04)'],
     examine: 'Waxed saltgrass keeps the slender bowstring taut in sea air. Shoots a little faster with a lighter draw.',

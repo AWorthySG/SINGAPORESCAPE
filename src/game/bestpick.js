@@ -225,7 +225,6 @@ function bestHands(game, gear, purpose) {
   const active = gear.weapon?.id, activeType = active && getItem(active).equip?.weaponType;
   const stock = handStock(game, gear), eq = game.equipment, originalAmmo = eq.ammo;
   // Preview each candidate with the rounds Equip best could load for it.
-  // A Sniper comparing a rifle with a crossbow must still see loaded arrows.
   const rounds = new Map();
   function previewAmmo(id) {
     const kind = ammoKind(id);

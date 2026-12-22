@@ -1039,7 +1039,7 @@ test('A-Worthy equipment icons use their own sticker as a glint mask and still l
     assert.match(markup, /<img loading="lazy" decoding="async" class="test-icon" width="32" height="32"/);
     assert.ok(markup.includes(`src="${itemArtSrc(id)}" alt=""`));
   }
-  for (const id of [AWORTHY_CREST, 'eternal_crossbow']) {
+  for (const id of [AWORTHY_CREST, 'eternal_longbow']) {
     const markup = lazyIcon(itemIconSVG(id));
     assert.match(markup, /^<img loading="lazy" decoding="async"/);
     assert.doesNotMatch(markup, /aworthy-icon/);
@@ -1065,7 +1065,7 @@ test('rod icons distinguish fishing tools from combat gear without changing thei
       assert.ok(html.includes(`src="${itemArtSrc(id)}"`), id);
     }
   }
-  for (const id of ['harpoon', 'bronze_crossbow', 'bronze_tackle_box']) {
+  for (const id of ['harpoon', 'shortbow', 'bronze_tackle_box']) {
     assert.doesNotMatch(itemIconSVG(id), /rod-role-/);
   }
 });
@@ -1084,7 +1084,7 @@ test('art batch 1: weapon and armour types, signature weapons, bones and trinket
   }
   const tiers = ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'dragon', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal'];
   const ids = [
-    ...tiers.flatMap((t) => ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'rifle', 'quiver',
+    ...tiers.flatMap((t) => ['orb', 'fan', 'rifle', 'quiver',
       'scout_gloves', 'scout_boots', 'hide_vambraces', 'hide_boots', 'mage_gloves', 'mage_boots'].map((w) => `${t}_${w}`)),
     ...Object.keys(ITEMS).filter((id) => ITEMS[id].signature && !ITEMS[id].signature.ascended && !NEW_SIG.has(id)),
     'big_bones', 'legend_bones', 'refine_scroll', 'pearl_ring', 'pearl_amulet', 'holy_beads', 'lantern_cape', 'starlit_pendant',

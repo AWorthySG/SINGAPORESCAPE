@@ -37,7 +37,7 @@ import { aOrAn } from '../core/utils.js';
 // so replacing that copy carries from the off-hand record, and a twin of the
 // main weapon going into the off-hand takes the carry into its off-hand record.
 // When the main copy of a twin pair is upgraded (any dual wielder's daggers,
-// scimitars, pistols, parangs and so on), the new weapon takes the main record
+// scimitars, pistols and so on), the new weapon takes the main record
 // and the remaining copy takes its own off-hand upgrades into the main record
 // it now reads.
 

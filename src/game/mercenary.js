@@ -37,9 +37,7 @@ export const MERC_SHARE = 0.5;            // a mercenary hits for half the Merch
 // The Merchant is the strongest class by design (the owner's call): money talks.
 // Every hit the Merchant and its allies land is multiplied by merchantPower(),
 // which puts it at about twice the median class's single-target and boss damage
-// at levels 50-300 (tools/balance/classes.mjs). A factor on the Merchant alone,
-// rather than a change to the cane or chakram scales, so the shared weapon tables
-// (and the Pistoler and Ninja's chakrams) are untouched. It stays coin-hungry:
+// at levels 50-300 (tools/balance/classes.mjs). It stays coin-hungry:
 // every throw and skill still costs coins, and allies are still capped.
 // It grows a little with Ranged level (MERCHANT_POWER at level 50, up to
 // MERCHANT_POWER_MAX): a flat x2 came out at 220% of the median at level 50
@@ -76,8 +74,7 @@ export const hireCost = (game) => 80 + 15 * game.skills.squashedCombatLevel();  
 
 /** How an ally's blow scales with the Merchant's weapon (squared in
  *  merchantMax): 1 with a cane, less with anything that hits harder. Equip
- *  best weighs it too (gearscore.js measureDps), so a chakram isn't taken for
- *  a Merchant on its own throws alone. */
+ *  best weighs it too (gearscore.js measureDps). */
 export const allyWeaponScale = (game) => WEAPON_DMG_MULT.cane / weaponDmgMult(game.equipment);
 // A Merchant's allies deal about two thirds of its damage (combat.js, the cane's
 // note): twice its own, with a cane in hand.
@@ -319,10 +316,7 @@ function merchantMax(game, def) {
   // level 50 to ~85% at level 300.
   const gb = game.equipment.bonuses(), perk = game.perkMods?.(game.combatMode()) || {};
   // The cane's own scale is set low to leave room for the allies (about two
-  // thirds of a Merchant's damage). A chakram, scaled for the Pistoler and Ninja,
-  // hits about twice as hard, so with full-strength allies too a Merchant did
-  // nearly twice the damage with one. So allies hit for the cane's scale, cut
-  // again by how much harder the weapon in hand hits (no change with a cane).
+  // thirds of a Merchant's damage). Allies use that same scale.
   const k = allyWeaponScale(game);
   // The Merchant's active buffs count for its allies as well (the owner's ask):
   // a skill's damage buff (Hire Bodyguards, Pay Them Off) and its blessings.
