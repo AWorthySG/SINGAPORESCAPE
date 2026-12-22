@@ -7,6 +7,19 @@ import { inHazard, mechAbilityUsed, MECH_RANGE } from './bossmech.js';
 import { staggerFoe } from './combat.js';
 
 export const PERFECT_MS = 480;
+export const PARRY_MS = 560;
+export const COUNTER_MS = 2100;
+export const ARMED_COUNTER_MS = 3500;
+const MELEE_COUNTER = 1.7;
+const RANGED_COUNTER = 1.6;
+
+// The same deadlines drive input, the on-screen bar and the practice drill.
+export function reactionWindow(kind) {
+  if (kind === 'guard') return PARRY_MS;
+  if (kind === 'counter') return COUNTER_MS;
+  return PERFECT_MS;
+}
+
 export const DODGE_COUNTER_MS = 240;
 export const DODGE_SLOW_TICKS = 4;
 const GUARD_MS = 3000;
@@ -24,16 +37,16 @@ function incoming(g, n) {
 }
 
 export function reactionStyle(g) {
-  if (g.jobClass === 'bus_captain') return ['Brake', 'Ram', 1.6];
-  if (g.jobClass === 'delivery_rider') return ['Swerve', 'Sling', 1.6];
-  if (g.jobClass === 'samurai') return ['Deflect', 'Riposte', 1.6];
-  if (g.jobClass === 'sniper') return ['Slip', 'Re-aim', 1.5];
-  if (g.jobClass === 'pistoler') return ['Weave', 'Return fire', 1.5];
+  if (g.jobClass === 'bus_captain') return ['Brake', 'Ram', MELEE_COUNTER];
+  if (g.jobClass === 'delivery_rider') return ['Swerve', 'Sling', MELEE_COUNTER];
+  if (g.jobClass === 'samurai') return ['Deflect', 'Riposte', MELEE_COUNTER];
+  if (g.jobClass === 'sniper') return ['Slip', 'Re-aim', RANGED_COUNTER];
+  if (g.jobClass === 'pistoler') return ['Weave', 'Return fire', RANGED_COUNTER];
   switch (g.combatMode()) {
-    case 'magic': return ['Ward', 'Rebound', 1.5];
-    case 'ranged': return ['Slip', 'Return fire', 1.5];
-    case 'dance': return ['Turn', 'Encore', 1.5];
-    default: return ['Parry', 'Counter', 1.6];
+    case 'magic': return ['Ward', 'Rebound', RANGED_COUNTER];
+    case 'ranged': return ['Slip', 'Return fire', RANGED_COUNTER];
+    case 'dance': return ['Turn', 'Encore', RANGED_COUNTER];
+    default: return ['Parry', 'Counter', MELEE_COUNTER];
   }
 }
 
@@ -86,12 +99,12 @@ export function react(g) {
   const { foe, kind } = cue, now = g.playMs;
   if (kind === 'counter') {
     g.counterOffer = null;
-    g.armedCounter = { foe, cls: g.jobClass, until: now + 3000 };
+    g.armedCounter = { foe, cls: g.jobClass, until: now + ARMED_COUNTER_MS };
     if (g.player.target !== foe) g.attackNpc(foe);
-    g.msg('Counter armed against ' + foe.name + ' for 3s.', 'combat');
+    g.msg('Counter armed against ' + foe.name + ' for ' + ARMED_COUNTER_MS / 1000 + 's.', 'combat');
     return true;
   }
-  if (cue.left > PERFECT_MS) return false;
+  if (cue.left > reactionWindow(kind)) return false;
   g.guardReadyAt = now + GUARD_MS;
   if (kind === 'interrupt') {
     mechAbilityUsed(g, foe);
@@ -109,7 +122,7 @@ export function catchBlow(g, foe) {
   g.timedGuard = null;
   const recovery = Math.max(2, (foe.def?.attackSpeed || 4) - 2);
   staggerFoe(foe, recovery + 2);
-  g.counterOffer = { foe, cls: g.jobClass, until: g.playMs + 1800 };
+  g.counterOffer = { foe, cls: g.jobClass, until: g.playMs + COUNTER_MS };
   flash(g, foe, 'Staggered!', 'ability:block');
   g.bus.emit('reaction');
   return true;
@@ -162,7 +175,7 @@ export function finishResponseTick(g) {
   if (s.late && !foe.ally && !foe.arenaGhost) {
     g._slowFoe?.(foe, DODGE_SLOW_TICKS);
     if (!g.armedCounter && !g.counterOffer) {
-      g.counterOffer = { foe, cls: g.jobClass, until: now + 1800 };
+      g.counterOffer = { foe, cls: g.jobClass, until: now + COUNTER_MS };
       g.bus.emit('reaction');
     }
   }

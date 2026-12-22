@@ -1,7 +1,7 @@
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PERFECT_MS } from '../src/game/battleTiming.js';
+import { PARRY_MS, PERFECT_MS } from '../src/game/battleTiming.js';
 import { drillPlan, drillRound } from '../src/game/reactionDrill.js';
 
 const lead = 1800, impact = lead + PERFECT_MS;
@@ -16,21 +16,22 @@ test('both sets teach each reaction twice', () => {
 });
 
 test('the counter needs a second press after impact and keeps the class multiplier', () => {
-  for (const [cls, damage] of [['samurai', 160], ['pistoler', 150]]) {
+  const impact = lead + PARRY_MS;
+  for (const [cls, damage] of [['samurai', 170], ['pistoler', 160]]) {
     const play = round('guard', cls);
     assert.equal(play(lead - 1).phase, 'wait');
     assert.equal(play(lead).phase, 'guard');
     assert.equal(play(lead + 120, 'react').phase, 'committed');
     assert.equal(play(impact - 1, 'react').phase, 'committed');
     assert.equal(play(impact).phase, 'counter');
-    const hit = play(impact + 1799, 'react');
+    const hit = play(impact + 2099, 'react');
     assert.equal(hit.damage, damage);
     assert.equal(hit.ms, 120);
-    assert.equal(play(impact + 1999), hit);
+    assert.equal(play(impact + 2299), hit);
   }
   const expired = round('guard');
   expired(lead + 10, 'react');
-  assert.equal(expired(impact + 1800, 'react').reason, 'missedCounter');
+  assert.equal(expired(impact + 2100, 'react').reason, 'missedCounter');
 });
 
 test('cast timing uses the input time regardless of rendering delays', () => {

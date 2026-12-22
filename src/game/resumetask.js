@@ -1,5 +1,8 @@
 import { legacyWaterId } from '../data/objects.js';
 import { SKILL_BY_ID } from '../data/skills.js';
+import { QUESTS } from '../data/quests.js';
+import { classJobLine, isClassJob } from './classquests.js';
+import { canQueueQuest } from './questOrder.js';
 import { validGatherArea } from './gatherarea.js';
 import { GATHER_SKILL } from './gathering.js';
 import { PICK_SKILLS } from './skillguide.js';
@@ -30,12 +33,21 @@ export function captureResumeTask(game) {
   const obj = p.action?.obj;
   // World events disappear on reload, along with their walking and gathering targets.
   if (game.worldEvents?.ownsTravel?.() || obj?.worldEvent) return null;
+  // A walk, hunt or gathering spot can be only one leg of the selected
+  // queue. Offer to resume the whole order, never the incidental activity.
+  const head = game.autoQuestQueue?.[0];
+  if (game.autoQuest && head && game.autoQuestId !== 'slayer') {
+    return canQueueQuest(game, head) ? { kind: 'quest', id: head, queued: true } : null;
+  }
   const round = captureGatherRound(game);
   if (round) return round;
   if (obj && WORK.has(obj.def?.type) && !obj.depleted) return { kind: 'work', x: obj.x, y: obj.y, id: obj.objId };
   const dest = p.path?.at(-1);
   if (dest && !p.action) return { kind: 'walk', x: dest.x, y: dest.y };
-  if (game.autoQuestId && game.quests[game.autoQuestId]?.state === 'active') return { kind: 'quest', id: game.autoQuestId };
+  if (game.autoQuestId && game.quests[game.autoQuestId]?.state === 'active' && canQueueQuest(game, game.autoQuestId)) {
+    return { kind: 'quest', id: game.autoQuestId };
+  }
+  if (game.resumeTask?.kind === 'quest') return readResumeTask(game, game.resumeTask);
   return game.resumeTask || null;
 }
 
@@ -46,8 +58,20 @@ export function readResumeTask(game, raw) {
     return { kind: 'gather', skill: raw.skill, area: copyArea(raw.area) };
   }
   if (raw?.kind === 'quest') {
-    return typeof raw.id === 'string' && Object.hasOwn(game.quests, raw.id) && game.quests[raw.id].state === 'active'
-      ? { kind: 'quest', id: raw.id } : null;
+    const id = raw.id;
+    if (!canQueueQuest(game, id)) return null;
+    if (raw.queued === true) {
+      if (id !== game.autoQuestQueue?.[0]) return null;
+      // Class data may still be loading during restore. The guide checks
+      // it again at the point of opt-in, before switching automation on.
+      if (isClassJob(id)) {
+        const line = classJobLine(id), active = game.classJobs.active;
+        if (active.state !== 'active' || (line && (line.cls !== game.jobClass || !line.steps[active.step]))) return null;
+      }
+      return { kind: 'quest', id, queued: true };
+    }
+    if (game.autoQuestQueue?.length || game.quests[id]?.state !== 'active') return null;
+    return { kind: 'quest', id };
   }
   if (!['work', 'walk'].includes(raw?.kind) || !Number.isInteger(raw.x) || !Number.isInteger(raw.y)
     || !game.world.inBounds(raw.x, raw.y)) return null;
@@ -73,6 +97,10 @@ export function readResumeTask(game, raw) {
 export function resumeTaskText(game) {
   const task = game.resumeTask;
   if (!task) return '';
+  if (task.kind === 'quest' && task.queued) {
+    const name = QUESTS.find(q => q.id === task.id)?.name || classJobLine(task.id)?.name;
+    return ['Resume Auto quest', name, game.questGuide(task.id)?.text].filter(Boolean).join(' · ');
+  }
   if (task.kind === 'quest') return game.questGuide(task.id)?.text || 'Continue your active quest.';
   if (task.kind === 'gather') {
     const region = game.world.zoneAt(task.area.x, task.area.y)?.name;
@@ -90,7 +118,17 @@ export function finishResumeTask(game, resume) {
   if (task?.kind === 'quest' && game.autoQuestId === task.id) game.autoQuestId = null;
   if (!resume || !task) { game.bus.emit('firstjourney'); return false; }
   let started;
-  if (task.kind === 'quest') started = game.questTravel(task.id);
+  if (task.kind === 'quest' && task.queued) {
+    const guide = game.questGuide(task.id);
+    if (guide.kind === 'none') {
+      game.resumeTask = task;
+      game.msg(guide.text || 'Check the first quest in your queue.', 'system');
+      return false;
+    }
+    game.autoQuestId = null;
+    game.toggleAutoQuest(true);
+    started = game.autoQuest;
+  } else if (task.kind === 'quest') started = game.questTravel(task.id);
   else if (task.kind === 'gather') started = game.startGatherPicks(task.skill, { area: task.area });
   else if (task.kind === 'work') {
     const obj = game.world.objectAt(task.x, task.y);

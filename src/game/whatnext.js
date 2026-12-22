@@ -18,6 +18,7 @@ import { finishResumeTask, resumeTaskText } from './resumetask.js';
 import { betterRoundsInPack } from './rounds.js';
 import { getItem } from '../data/items.js';
 import { QUESTS } from '../data/quests.js';
+import { classJobLine } from './classquests.js';
 import { canWear } from '../data/classes.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { meetsReq } from './gear.js';
@@ -91,8 +92,8 @@ export function firstPackUpgrade(game, want) {
   return r && want(r) ? r : null;
 }
 
-/** A chosen quest stays first even when its next step has a requirement.
- *  Otherwise use the first active quest with a route, then one to start. */
+/** Keep the main quest shortcut explicit. Without a pin, the shortcut
+ *  follows the same order as the Journal, including a blocked first step. */
 export function nextQuest(game) {
   const id = game.primaryQuestId;
   if (id && game.quests[id]?.state === 'active') {
@@ -101,6 +102,12 @@ export function nextQuest(game) {
       const guide = game.questGuide(id);
       return { id, name: main.name, text: guide.text, blocked: guide.kind === 'none' };
     }
+  }
+  const next = game.autoQuestPick?.();
+  if (next && next !== 'slayer') {
+    const quest = QUESTS.find(d => d.id === next) || classJobLine(next);
+    const guide = game.questGuide(next);
+    return { id: next, name: quest?.name || 'Class job', text: guide.text, blocked: guide.kind === 'none' };
   }
   let start = null;
   for (const d of QUESTS) {
@@ -141,8 +148,8 @@ export function bestSource(game, skill, filter = null) {
 // checked tile by tile with all of that as walls (safeRouteCfg), and then walked
 // that way: marking whole regions "reachable" would miss a route that clips a
 // dangerous corner, or spots cut off inside a region (Changi's pomfret).
-// The tap itself may go anywhere safe (riding the MRT where that helps, or is
-// the only safe way); what the mode then does by itself stays close and on foot.
+// The tap itself may go anywhere safe. Later upgrades stay nearby or in the
+// same region. Both may ride the MRT if it saves walking.
 const AUTO_NEAR = 30;   // auto gather's own trips: no further than it ever walked by itself (or across your region)
 const LEAVE = 16;       // standing in a monster's reach already, you may walk this far through it on the way out (safeRouteCfg)
 // Find each tool just once per search, even with hundreds of items in the
@@ -251,7 +258,7 @@ function dangerGrid(game) {
  *  node), you may walk on through it, up to LEAVE tiles, but never nearer its
  *  home than you stand, nor into the reach of another: a pass through every reach
  *  close by walked a woodcutter past a fruit bat's roost, and over a goblin's home. */
-export function safeRouteCfg(game) {
+export function safeRouteCfg(game, area = null) {
   const W = game.world, ok = safeZones(game), danger = dangerGrid(game), w = W.width, p = game.playerTile();
   const S = 2 * LEAVE + 1;
   let pass = null;   // the tiles within LEAVE of you that you may cross (only asked of where there's danger)
@@ -269,7 +276,7 @@ export function safeRouteCfg(game) {
     }
   }
   const crossable = (x, y) => { const i = x - p.x + LEAVE, j = y - p.y + LEAVE; return i >= 0 && j >= 0 && i < S && j < S && pass[j * S + i] === 1; };
-  return { width: W.width, height: W.height, edges: W.cliffEdges || null, isBlocked: (x, y) => W.isBlocked(x, y) || !ok(W.zoneAt(x, y))
+  return { width: W.width, height: W.height, edges: W.cliffEdges || null, isBlocked: (x, y) => (area && !inGatherArea(area, x, y)) || W.isBlocked(x, y) || !ok(W.zoneAt(x, y))
     || (danger[y * w + x] === 1 && !(pass && crossable(x, y))) };
 }
 /** Whether a node stands somewhere safe for you to gather (above). */
@@ -366,13 +373,7 @@ function safeLandNow(game, area = null) {
   const key = `${p.x},${p.y}:${game.fightLevel?.()}:${W._objRev}:${W.tidalRoute?.open}:${bounds}`;
   if (land?.game === game && land.world === W && land.danger === danger && land.key === key
       && land.blocked === W.isBlocked && land.cfg.edges === (W.cliffEdges || null)) return land;
-  const cfg = safeRouteCfg(game);
-  // Constrain the walk itself. A nearby rock across a channel might only
-  // be reachable by leaving the chosen area and walking back in.
-  if (area) {
-    const blocked = cfg.isBlocked;
-    cfg.isBlocked = (x, y) => !inGatherArea(area, x, y) || blocked(x, y);
-  }
+  const cfg = safeRouteCfg(game, area);
   land = { game, world: W, danger, key, cfg, blocked: W.isBlocked, ...safeLand(cfg, p, land?.game === game ? land.bufs : null) };
   return land;
 }
@@ -402,79 +403,78 @@ export function topGatherSource(game, skill, lvl) {
   }
   return null;
 }
-// The search behind both: sources best first; for each, its safe nodes (among
-// `nodes`, if given) within `near` tiles or in your region, the nearest (by `cost`) first,
-// until `reach` finds a way to one. With `wait`, a source whose nodes within
-// `near` that you can get to are spent for now (they grow back in seconds) is
-// waited for, rather than walked across the region for or dropped for a lesser one.
-function bestGather(game, skill, { nodes = null, exclude = null, near = Infinity, wait = false, reach, cost = null }) {
+/** Keep best-source upgrades local. Compare actual routes within that scope,
+ *  including a station on the other side of an otherwise impassable channel. */
+export function bestGatherTrip(game, skill, { exclude = null, onWait } = {}) {
   const p = game.playerTile(), W = game.world, here = W.zoneAt?.(p.x, p.y), safe = safeNodes(game);
-  const access = gatherAccess(game);
-  for (const src of workable(game, skill)) {
-    const ids = new Set(src.objIds), ready = [];
-    let spent = null;
-    for (const o of nodes || nodesOf(W, src.objIds)) {
-      if (!ids.has(o.objId) || specialNode(o)) continue;
-      const d = dist(o, p);
-      if ((d > near && W.zoneAt?.(o.x, o.y) !== here) || !safe(o)) continue;
-      if (access(o, { ignoreDepleted: true })) continue;
-      if (o === exclude || o.depleted) { if (wait && d <= near && !spent && reach(o)) spent = o; continue; }
-      const c = cost ? cost(o) : d;
-      if (c < Infinity) ready.push({ o, d, c });
-    }
-    ready.sort((a, b) => a.c - b.c);
-    for (const { o, d } of ready) {
-      if (wait && spent && d > near) continue;
-      const trip = reach(o);
-      if (trip) return { obj: o, src, trip };
-    }
-    if (wait && spent) return { obj: null, src, waiting: spent };
-  }
-  return null;
-}
-/** Where "the best you can" auto gather goes next by itself: the ready node of
- *  the best source with nodes close by (within AUTO_NEAR tiles, or in your region)
- *  that the fewest steps reach without crossing danger; null while that source's
- *  nodes close by are spent (wait for them to grow back), or when nothing is
- *  close. Never a long trip, never the MRT. */
-export function bestGatherNode(game, skill, { exclude = null, onWait } = {}) {
-  const { steps } = safeLandNow(game), W = game.world, p = game.playerTile(), here = W.zoneAt?.(p.x, p.y);
-  // Only the objects close by are looked at (the world holds thousands).
+  const access = gatherAccess(game), reachable = safeGatherReach(game);
   const nodes = new Set(W.objectsIn(p.x - AUTO_NEAR, p.y - AUTO_NEAR, p.x + AUTO_NEAR, p.y + AUTO_NEAR));
   if (here) for (const o of W.objectsIn(here.x0, here.y0, here.x1, here.y1)) nodes.add(o);
   if (exclude) nodes.add(exclude);
-  const reach = (o) => steps(o) < Infinity;
-  const result = bestGather(game, skill, { nodes, exclude, near: AUTO_NEAR, wait: true, reach, cost: steps });
-  if (result?.waiting?.depleted) onWait?.(result.waiting);
-  return result?.obj || null;
+  for (const src of workable(game, skill)) {
+    const ids = new Set(src.objIds), ready = [];
+    let spent = null;
+    for (const o of nodes) {
+      if (!ids.has(o.objId) || specialNode(o)) continue;
+      const d = dist(o, p);
+      if ((d > AUTO_NEAR && W.zoneAt?.(o.x, o.y) !== here) || !safe(o)) continue;
+      if (access(o, { ignoreDepleted: true })) continue;
+      if (o === exclude || o.depleted) {
+        if (d <= AUTO_NEAR && !spent && reachable(o)) spent = o;
+      } else ready.push(o);
+    }
+    const candidates = spent ? ready.filter(o => dist(o, p) <= AUTO_NEAR) : ready;
+    const trip = gatheringTravel(game, candidates, { preferFastTravel: true });
+    if (trip) return trip;
+    if (spent) {
+      if (spent.depleted) onWait?.(spent);
+      return null;
+    }
+  }
+  return null;
+}
+export function bestGatherNode(game, skill, options) {
+  return bestGatherTrip(game, skill, options)?.goal || null;
 }
 /** A safe trip to this exact node, including a crossing when needed. */
 export function gatheringTrip(game, node, options) {
   return gatheringTravel(game, [node], options);
 }
 
-export function gatheringTravel(game, candidates, { walkLimit = 0, preferFastTravel, fare = true } = {}) {
+export function gatheringTravel(game, candidates, { walkLimit = 0, preferFastTravel, fare = true, area = null } = {}) {
+  if (!candidates.length) return null;
+  const p = game.playerTile();
+  if (!inGatherArea(area, p.x, p.y)) return null;
   const safe = safeNodes(game);
-  return planTravel(game, candidates.filter(safe), { range: 1, cfg: safeRouteCfg(game), walkLimit, preferFastTravel, fare });
+  const allowed = o => inGatherArea(area, o.x, o.y) && safe(o);
+  // Bound every step and transit arrival, not just the resource tile.
+  const stops = area ? (game.world.stations || []).filter(st => inGatherArea(area, st.x, st.y)) : undefined;
+  return planTravel(game, candidates.filter(allowed), { range: 1, cfg: safeRouteCfg(game, area), walkLimit, preferFastTravel, fare,
+    stops, canUseStation: allowed, allowFerries: !area });
 }
 
-/** Keep the recommended source near where you are, then compare routes to it. */
+/** A manual Go favours nearby nodes. Auto Gather compares safe routes to
+ *  every workable node of that kind, including the walk after a ride. */
 export function gatheringPickFor(game, ids, { checkAccess = false } = {}) {
-  const safe = safeNodes(game), cfg = safeRouteCfg(game), here = game.playerTile();
   const access = checkAccess ? gatherAccess(game) : null;
+  const safe = safeNodes(game);
   const candidates = nodesOf(game.world, [...new Set(ids)]).filter((o) => !o.depleted && !specialNode(o) && safe(o) && (!access || !access(o)));
   if (!candidates.length) return null;
-  const closest = candidates.reduce((a, b) => dist(here, b) < dist(here, a) ? b : a);
-  const opts = { range: 1, cfg };
-  const trip = planTravel(game, [closest], opts) || planTravel(game, candidates, opts);
+  let trip;
+  if (checkAccess) trip = gatheringTravel(game, candidates, { preferFastTravel: true });
+  else {
+    const here = game.playerTile(), opts = { range: 1, cfg: safeRouteCfg(game) };
+    const closest = candidates.reduce((a, b) => dist(here, b) < dist(here, a) ? b : a);
+    trip = planTravel(game, [closest], opts) || planTravel(game, candidates, opts);
+  }
   return trip ? { obj: trip.goal, trip } : null;
 }
-/** Whether the mode may go to `node` by itself: somewhere safe, and a safe walk away. */
+/** Whether the node can be reached safely on foot, without a ride. */
 export function safeToGather(game, node) {
   return !!node && safeGatherReach(game)(node);
 }
 
-/** Reuse the same safe distances that chose the node, even for long walks. */
+/** Walking-only approach for callers that explicitly need one. */
 export function safeGatherWalk(game, node, area = null) {
   const p = game.playerTile();
   if (!node || !inGatherArea(area, p.x, p.y) || !inGatherArea(area, node.x, node.y) || !safeNodes(game)(node)) return null;
@@ -484,52 +484,55 @@ export function safeGatherWalk(game, node, area = null) {
 /** Share the safe walking distances across a batch of candidate nodes. */
 export function safeGatherReach(game) {
   const safe = safeNodes(game);
+  const p = game.playerTile();
   let steps;
-  return (node) => safe(node) && (steps ||= safeLandNow(game).steps)(node) < Infinity;
+  return (node) => safe(node) && (dist(p, node) <= 1 || (steps ||= safeLandNow(game).steps)(node) < Infinity);
 }
 
-/** Start at the nearest safe pick, then give each selected kind a turn.
- *  Compare walking steps, since a rock across a channel can look close. */
-export function nextPickedGatherNode(game, kinds, current, { exclude, onWait, differentOnly = false, area = null } = {}) {
+/** Start at the quickest safe pick, then give each selected kind a turn.
+ *  Compare the whole trip before dismissing a rock across a channel. */
+export function nextPickedGatherTrip(game, kinds, current, { exclude, onWait, differentOnly = false, area = null } = {}) {
   const p = game.playerTile();
   if (!inGatherArea(area, p.x, p.y)) return null;
   const access = gatherAccess(game), safe = safeNodes(game);
   const start = kinds.indexOf(current);
   const ticksPerStep = game.player.stepMul * game.player.runMul;
-  let nearest = null, nearestDist = Infinity;
+  const first = [], options = { area, preferFastTravel: true };
   let steps, waiting = null, waitDist = Infinity;
   for (let offset = 1; offset <= kinds.length; offset++) {
     const id = kinds[(start + offset) % kinds.length];
     if (differentOnly && id === current) continue;
-    let best = null, distance = Infinity, localWait = false, restock = Infinity;
+    const ready = start < 0 ? first : [], spent = [];
     for (const node of nodesOf(game.world, [id])) {
       if (!inGatherArea(area, node.x, node.y) || specialNode(node) || !safe(node) || access(node, { ignoreDepleted: true })) continue;
-      const walk = (steps ||= safeLandNow(game, area).steps)(node);
-      if (!Number.isFinite(walk)) continue;
-      if (node.depleted) {
-        if (walk < waitDist) { waiting = node; waitDist = walk; }
-        if (walk <= AUTO_NEAR) {
-          localWait = true;
-          if (node.respawnTimer > 0) restock = Math.min(restock, node.respawnTimer + walk * ticksPerStep);
-        }
-      } else if (node !== exclude && walk < distance) {
-        best = node;
-        distance = walk;
-      }
+      if (node.depleted) spent.push(node);
+      else if (node !== exclude) ready.push(node);
     }
-    if (!best) continue;
-    if (start < 0) {
-      if (distance < nearestDist) { nearest = best; nearestDist = distance; }
-      continue;
+    const trip = start < 0 ? null : gatheringTravel(game, ready, options);
+    if (trip && (area || trip.distance <= AUTO_NEAR || !spent.length)) return trip;
+    let localWait = false, restock = Infinity;
+    for (const node of spent) {
+      const walk = dist(node, p) <= 1 ? 0 : (steps ||= safeLandNow(game, area).steps)(node);
+      if (!Number.isFinite(walk)) continue;
+      if (walk < waitDist) { waiting = node; waitDist = walk; }
+      if (walk <= AUTO_NEAR) {
+        localWait = true;
+        if (node.respawnTimer > 0) restock = Math.min(restock, node.respawnTimer + walk * ticksPerStep);
+      }
     }
     // When a nearby Gem will return sooner than we could reach a distant
     // one, keep working other picks here and try Gem again next turn.
-    if (!area && distance > AUTO_NEAR && localWait && (id === current || restock <= distance * ticksPerStep)) continue;
-    return best;
+    if (trip && !(localWait && (id === current || restock <= trip.distance * ticksPerStep))) return trip;
   }
-  if (nearest) return nearest;
+  if (first.length) {
+    const trip = gatheringTravel(game, first, options);
+    if (trip) return trip;
+  }
   if (waiting) onWait?.(waiting);
   return null;
+}
+export function nextPickedGatherNode(game, kinds, current, options) {
+  return nextPickedGatherTrip(game, kinds, current, options)?.goal || null;
 }
 /** The first pick for a Life skills shortcut: the nearest ready node of the
  *  best source you can get to safely, anywhere, with that source and the trip

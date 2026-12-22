@@ -43,8 +43,7 @@ export function regionQuestState() {
   return Object.fromEntries(QUEST_LINES.map((l) => [l.id, { state: 'notStarted', step: 0, n: 0 }]));
 }
 
-/** Auto quest's start and hand-in actions: one action does whichever is due. */
-export const REGION_AUTO_ACTIONS = Object.fromEntries(QUEST_LINES.map((l) => [l.id, [`rq:auto:${l.id}`, `rq:auto:${l.id}`]]));
+export { REGION_AUTO_ACTIONS } from './questOrder.js';
 
 // ---------------- Placing the givers ----------------
 /** Stand each giver on the free tile nearest its spot, inside its region. */

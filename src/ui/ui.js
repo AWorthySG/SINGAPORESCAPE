@@ -37,6 +37,8 @@ import { installStoryUI } from './storyui.js';
 import { installOverheadHud } from './overheadhud.js';
 import { openConversation } from './dialogueui.js';
 import { renderQuestJournal } from './questjournal.js';
+import { restoreQueueEdit } from './questqueue.js';
+import { classJobLine } from '../game/classquests.js';
 import { deferSlotArt, placeSlots, rememberViewportRows, showViewportRows, watchBagWindow } from './slotgrid.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { displayGearTier, gearLevelText, gearSlotLabel, openGearComparison, openGearSlot } from './gearcompareui.js';
@@ -725,7 +727,7 @@ export class UI {
     const abilities = () => this._coalesce('abilities', drawAbilities);
     for (const event of ['ability', 'adrenaline', 'equipment', 'profession']) this.bus.on(event, abilities);
     onRedraw(this, 'autobattle', () => this.renderAutoBattle());
-    onRedraw(this, 'autoquest', () => { this.renderQuestPanel(); this.renderAutoBattle(); });
+    onRedraw(this, 'autoquest', () => { this.renderQuestPanel(); this.renderAutoBattle(); this._trackerSoon(); });
     onRedraw(this, 'autogather', () => this.renderAutoBattle());
     this.bus.on('auto-upgrades', (changed) => {
       if (this.modal?.kind !== 'improve') return;
@@ -1226,12 +1228,14 @@ export class UI {
     const event = g.worldEvents?.current?.();
     const streak = g.gathering?.streak;
     const prior = this._trkSnapshot;
+    const slayerAuto = g.autoQuest && g.autoQuestId === 'slayer';
+    const autoId = slayerAuto ? 'slayer' : g.autoQuestQueue?.[0] || g.autoQuestId || (g.autoQuest && g._autoQuestCurrent);
     // Pointers can move while the player stands still. Refresh those, boss
     // status and event timers every tick while shown. A stationary quest or
     // recipe waits for its inputs, a selection, or a new goal suggestion.
     if (fromTick && prior && !this._trkDirty && prior.suggestion === this._wnTrack &&
         prior.boss === g.bossTrack && prior.plan === g.craftingProject && prior.event === event?.id &&
-        prior.main === g.primaryQuestId && prior.auto === g.autoQuestId &&
+        prior.main === g.primaryQuestId && prior.auto === autoId && prior.running === g.autoQuest &&
         prior.zones === g.zonesVisited?.size && prior.streak === streak && prior.count === streak?.count &&
         !(prior.inputs && this._trkInputsChanged) && (!prior.live || this._trkFolded) &&
         prior.folded === !!(this._trkFolded || this.compactHud?.foldObjectives(this._trkVisible, prior.starter))) return;
@@ -1276,7 +1280,9 @@ export class UI {
     const starter = !plan && !bossId && !!this._starterHud && goal?.kind === 'journey';
     if (starter) add(`next:${goal.key}`, 'Your first quest', next);
     const activeQuests = QUESTS.filter((q) => g.quests[q.id]?.state === 'active');
-    activeQuests.sort((a, b) => Number(b.id === g.autoQuestId) - Number(a.id === g.autoQuestId));
+    const job = autoId && autoId === g.classJobs?.active?.id && classJobLine(autoId);
+    if (job) activeQuests.push(job);
+    activeQuests.sort((a, b) => Number(b.id === autoId) - Number(a.id === autoId));
     for (const quest of activeQuests) {
       let guide, text;
       const progress = () => {
@@ -1286,8 +1292,9 @@ export class UI {
         }
         return text;
       };
-      add(`quest:${quest.id}`, quest.name, row => {
-        const display = quest.id === g.primaryQuestId ? { ...quest, name: `Main · ${quest.name}` } : quest;
+      add(`${quest === job ? 'job' : 'quest'}:${quest.id}`, quest.name, row => {
+        const prefix = quest.id === g.primaryQuestId ? 'Main' : g.autoQuest && quest.id === autoId ? 'Auto' : '';
+        const display = prefix ? { ...quest, name: `${prefix} · ${quest.name}` } : quest;
         const html = questTrackerRow(g, display, progress(), guide);
         if (guide.kind !== 'none') row.go = () => g.questTravel(quest.id);
         return html;
@@ -1310,11 +1317,16 @@ export class UI {
     // A new route or recipe adds to the objectives already on the HUD.
     const saved = this._trkChoices ?? loadTrackerSelection();
     const available = new Set(rows.map(({ id }) => id));
+    // A running queue gets a temporary lead row. Keep the player's other
+    // pins (including the Next quest shortcut) intact when the order changes.
+    const running = slayerAuto ? `slayer:${g.slayer?.task?.family}` : `${job ? 'job' : 'quest'}:${autoId}`;
+    const lead = g.autoQuest && (slayerAuto || g.autoQuestQueue?.length) && available.has(running) ? running : null;
+    if (lead) rows.unshift(...rows.splice(rows.findIndex(row => row.id === lead), 1));
     const choices = new Set([...saved].filter((id) => available.has(id)));
     const pins = [[bossId, this._trkBoss], [planId, this._trkPlan]].filter(([id, old]) =>
       id && id !== old && (old !== undefined || !saved.size));
     if (pins.length) {
-      for (const { id } of this._trkVisible || []) if (id !== mainId && available.has(id)) choices.add(id);
+      for (const { id } of this._trkVisible || []) if (id !== mainId && id !== this._trkAutoLead && available.has(id)) choices.add(id);
       for (const [id] of pins) choices.add(id);
     }
     this._trkBoss = bossId;
@@ -1322,9 +1334,10 @@ export class UI {
     if (choices.size !== saved.size || [...choices].some((id) => !saved.has(id))) saveTrackerSelection(choices);
     this._trkChoices = choices;
     this._trkObjectives = rows;
+    this._trkAutoLead = lead;
     // The main quest follows the character save. Keep the device's other
     // selected objectives intact when this player switches or clears it.
-    this._trkVisible = choices.size ? rows.filter(({ id }) => id === mainId || choices.has(id)) : rows.slice(0, 1);
+    this._trkVisible = choices.size || lead ? rows.filter(({ id }) => id === mainId || id === lead || choices.has(id)) : rows.slice(0, 1);
     const starterCard = starter && rows.length === 1;
 
     // Tap the header to fold it to one line; remembered on this device (hudease.js).
@@ -1351,9 +1364,9 @@ export class UI {
     const folded = this._trkFolded || this.compactHud?.foldObjectives(this._trkVisible, starterCard);
     this._trkSnapshot = {
       suggestion: this._wnTrack, boss: g.bossTrack, plan: g.craftingProject, event: event?.id,
-      main: g.primaryQuestId, auto: g.autoQuestId, zones: g.zonesVisited?.size, streak, count: streak?.count,
+      main: g.primaryQuestId, auto: autoId, running: g.autoQuest, zones: g.zonesVisited?.size, streak, count: streak?.count,
       starter: starterCard, folded: !!folded,
-      inputs: !this._trkFolded && this._trkVisible.some(({ id }) => /^(quest|craft):/.test(id)),
+      inputs: !this._trkFolded && this._trkVisible.some(({ id }) => /^(quest|job|craft):/.test(id)),
       live: this._trkVisible.some(({ id }) => /^(boss|event|bounty|pest|slayer):/.test(id)),
     };
     // When folded, trackerHTML reads only the number of visible rows.
@@ -1390,7 +1403,7 @@ export class UI {
           const selected = tracked.has(button.dataset.objective);
           const main = button.dataset.objective === `quest:${g.primaryQuestId}`;
           button.setAttribute('aria-pressed', String(selected));
-          button.setAttribute('aria-disabled', String(main || (selected && tracked.size === 1)));
+          button.setAttribute('aria-disabled', String(main || button.dataset.objective === this._trkAutoLead || (selected && tracked.size === 1)));
         }
       };
       const quests = this._trkObjectives.filter(({ id }) => id.startsWith('quest:'));
@@ -1400,7 +1413,7 @@ export class UI {
       }).join('');
       const main = options ? `<label class="trk-main-choice">Main quest
         <select><option value="">First available quest</option>${options}</select>
-        <small>Your main quest sets the Next quest shortcut and directs Auto quest. The buttons below only change what appears on the HUD.</small></label>` : '';
+        <small>Your main quest sets the Next quest shortcut and moves to the front of your queue. Track other objectives below without changing the order.</small></label>` : '';
       body.innerHTML = main + '<div class="objective-choices">' + this._trkObjectives.map(({ id, label }) => {
         return `<button type="button" data-objective="${escapeHtml(id)}">${escapeHtml(label)}</button>`;
       }).join('') + '</div><div class="dialogue-options trk-picker-actions"><button type="button" class="dialogue-option" data-objective-done>Done</button></div>';
@@ -1412,7 +1425,7 @@ export class UI {
       body.onclick = (event) => {
         if (event.target.closest?.('[data-objective-done]')) { this.closeModal(); return; }
         const id = event.target.closest?.('[data-objective]')?.dataset.objective;
-        if (!id || id === `quest:${g.primaryQuestId}`) return;
+        if (!id || id === this._trkAutoLead || id === `quest:${g.primaryQuestId}`) return;
         if (!this._trkObjectives.some((row) => row.id === id)) { render(body); return; }
         const tracked = new Set(this._trkVisible.map((row) => row.id));
         if (tracked.has(id)) {
@@ -1421,6 +1434,7 @@ export class UI {
         } else tracked.add(id);
         const primary = `quest:${g.primaryQuestId}`;
         if (!this._trkChoices.has(primary)) tracked.delete(primary);
+        if (!this._trkChoices.has(this._trkAutoLead)) tracked.delete(this._trkAutoLead);
         this._trkChoices = tracked;
         saveTrackerSelection(tracked);
         this.renderTracker();
@@ -6399,6 +6413,7 @@ export class UI {
     this._questStale = false;
     renderQuestJournal(this, this.el.questPanel);
     this._filterPanelList('quests', this.el.questPanel, '.journal-card');
+    restoreQueueEdit(this, this.el.questPanel);
   }
 
   // ---------------- Achievements / collection log ----------------

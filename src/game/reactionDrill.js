@@ -1,6 +1,6 @@
 import { TICK_MS } from '../config.js';
 import { BOSS_MECHANICS } from '../data/bossMechanics.js';
-import { PERFECT_MS, catchBlow, counterDamage, finishResponseTick, react, reactionCue } from './battleTiming.js';
+import { catchBlow, counterDamage, finishResponseTick, react, reactionCue, reactionWindow } from './battleTiming.js';
 import { startQuickStep } from './quickStep.js';
 
 export const DRILL_FOES = { guard: 'macaque_alpha', dodge: 'merlion', interrupt: 'reservoir_serpent' };
@@ -19,7 +19,8 @@ export function drillPlan(shuffle, random = Math.random) {
 // One throwaway encounter per round. Never pass in a world player, NPC,
 // event bus or clock. The cast, guard and step all use normal combat rules.
 export function drillRound({ kind, lead }, cls, mode) {
-  const impact = lead + PERFECT_MS;
+  const duration = reactionWindow(kind);
+  const impact = lead + duration;
   const player = { x: 2, y: 0, fx: 2, fy: 0, alive: true, _clear: () => true, speed: () => 0, stopNow() {} };
   const foe = { name: DRILL_FOES[kind], alive: true, target: player, x: kind === 'guard' ? 3 : 5, y: 0, attackCooldown: 1 };
   player.target = foe;
@@ -62,7 +63,7 @@ export function drillRound({ kind, lead }, cls, mode) {
     g.tickAcc = TICK_MS - (impact - ms);
     if (counterWindow && !reactionCue(g)) return finish('missedCounter');
     if (pressedAt != null && !counterWindow) {
-      return { phase: 'committed', progress: (impact - ms) / PERFECT_MS, x: player.fx };
+      return { phase: 'committed', progress: (impact - ms) / duration, x: player.fx };
     }
     if (input) {
       if (ms < lead) return finish('early');
@@ -75,10 +76,10 @@ export function drillRound({ kind, lead }, cls, mode) {
         if (counterWindow) return finish('countered', true, counterDamage(g, foe, 100));
       }
       pressedAt = ms;
-      return { phase: 'committed', progress: (impact - ms) / PERFECT_MS, x: player.fx };
+      return { phase: 'committed', progress: (impact - ms) / duration, x: player.fx };
     }
     if (counterWindow) return { phase: 'counter', progress: reactionCue(g).left / counterWindow };
     if (ms < lead) return { phase: 'wait', progress: 1 - ms / lead };
-    return { phase: kind, progress: (impact - ms) / PERFECT_MS };
+    return { phase: kind, progress: (impact - ms) / duration };
   };
 }

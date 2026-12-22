@@ -27,6 +27,7 @@ import { readFieldRecords } from './fieldrecords.js';
 import { syncFieldSites } from './fieldweather.js';
 import { resetWeatherChanges } from './weatherChanges.js';
 import { captureGatherRound, captureResumeTask, readResumeTask } from './resumetask.js';
+import { readQuestQueue } from './questOrder.js';
 import { GATHER_RANGES } from './gatherarea.js';
 import { PICK_SKILLS } from './skillguide.js';
 import { activeLifeAuto } from './quickbar.js';
@@ -202,7 +203,11 @@ export function captureAwayWork(game) {
   if (game.trainingPlan?.active) return { ...base, kind: 'plan' };
   if (game.autoQuest && !game._autoBattleStoppedByMove) {
     const id = game.autoQuestPick();
-    if (id) return { ...base, kind: 'quest', id };
+    // A locked step must not fall through into an unrelated fight or batch.
+    if (!id || (id !== 'slayer' && !game.canQueueQuest(id)) || game.questGuide(id).kind === 'none') return;
+    const suggested = !game._chosenQuest();
+    if (!suggested && !game.autoQuestQueue.length && game.quests[id]?.state === 'notStarted') return;
+    return { ...base, kind: 'quest', id, ...(suggested ? { suggested: true } : {}) };
   }
   if (game.autoBattle) return { ...base, kind: 'battle' };
   const site = (obj) => ({ id: obj.objId, x: obj.x, y: obj.y });
@@ -311,6 +316,7 @@ function captureSnapshot(game, reuseSlots) {
     tradeReceipts: readTradeReceipts(game),
     quests: game.quests,
     primaryQuestId: game.primaryQuestId,
+    autoQuestQueue: [...game.autoQuestQueue],
     achievements: [...game.achievements],
     totalKills: game.totalKills,
     bossKills: game.bossKills,
@@ -1347,6 +1353,7 @@ function loadFields(game, data) {
   }
   // Class jobs (older saves have none: nothing running, nothing waiting).
   game.classJobs = readClassJobs(data.classJobs);
+  game.autoQuestQueue = readQuestQueue(game, data.autoQuestQueue);
   // Codex mastery extras, Pest Control contracts and Stewardship (older saves have none).
   game.culling = loadCulling(data.culling);
   // Spent stat points (older saves have none).

@@ -1,5 +1,30 @@
 import { QUESTS } from '../data/quests.js';
-import { classJobLine } from './classquests.js';
+import { classJobLine, isClassJob } from './classquests.js';
+import { QUEST_LINES } from '../data/regionQuests.js';
+
+// A regional quest uses one action for both start and hand-in.
+export const REGION_AUTO_ACTIONS = Object.fromEntries(QUEST_LINES.map((l) => [l.id, [`rq:auto:${l.id}`, `rq:auto:${l.id}`]]));
+
+// Auto quest: the dialogue actions that start and hand in each quest it can
+// do ([start, hand-in]; Pest Control completes itself on the last rat). The
+// karma quests are missing on purpose: that choice is the player's.
+export const AUTO_QUEST_ACTIONS = {
+  life_skills: ['lifeStart', 'lifeTurnIn'], life_skills_adv: ['lifeAdvStart', 'lifeAdvTurnIn'], life_skills_wild: ['lifeWildStart', 'lifeWildTurnIn'],
+  bone_collector: ['questStart', 'questTurnIn'], pest_control: ['pestStart', null], pillars: ['pillarsStart', 'pillarsTurnIn'],
+  smith_apprentice: ['smithStart', 'smithTurnIn'], island_defender: ['defenderStart', 'defenderTurnIn'], big_game_hunter: ['bigGameStart', 'bigGameTurnIn'],
+  mystic_trial: ['mysticStart', 'mysticTurnIn'], island_provisions: ['provisionsStart', 'provisionsTurnIn'], champion: ['championStart', 'championTurnIn'],
+  ...REGION_AUTO_ACTIONS,
+};
+export function canQueueQuest(game, id) {
+  if (typeof id !== 'string') return false;
+  if (isClassJob(id)) {
+    const job = game.classJobs?.active, line = classJobLine(id);
+    // Accepted jobs can load before the optional class data arrives.
+    return job?.id === id && job.state === 'active' && (!line || line.cls === game.jobClass);
+  }
+  const state = game.quests?.[id]?.state;
+  return Object.hasOwn(AUTO_QUEST_ACTIONS, id) && (state === 'active' || state === 'notStarted');
+}
 
 /** A saved queue contains only unfinished journal quests and at most one
  * already accepted job. Keep the first occurrence of each selection. */
@@ -43,6 +68,11 @@ export function suggestedQuest(game) {
   for (const q of QUESTS) if (game.quests[q.id]?.state === 'active') consider(q, true);
   if (job && job.cls === game.jobClass) consider(job, true);
   if (bestRank < 8) return best;
-  for (const q of QUESTS) if (game.quests[q.id]?.state === 'notStarted') consider(q, false);
+  for (const q of QUESTS) {
+    if (game.quests[q.id]?.state !== 'notStarted') continue;
+    consider(q, false);
+    // No other new quest outranks the introductory course.
+    if (best === 'life_skills') break;
+  }
   return best;
 }

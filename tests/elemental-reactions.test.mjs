@@ -99,7 +99,7 @@ test('a last-second dodge earns one manually activated counter on the original a
   assert.equal(counterDamage(g, foe, 100), 100);
   assert.equal(react(g), true);
   assert.equal(counterDamage(g, enemy(1, 1), 100), 100);
-  assert.equal(counterDamage(g, foe, 100), 160);
+  assert.equal(counterDamage(g, foe, 100), 170);
   assert.equal(counterDamage(g, foe, 100), 100);
 });
 

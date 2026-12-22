@@ -16,10 +16,11 @@ export function legalMrtDeparture(world, x, y) {
   return !zone?.wilderness && !zone?.instance;
 }
 
-function stationLinks(game, fare, guard) {
+function stationLinks(game, fare, guard, canUseStation, stops = game.world.stations) {
   return fare && hasMrtFareAndClearance(game)
-    ? game.world.stations.map(station => ({ station, arrival: game._nearestFree(station.x, station.y) }))
-      .filter(({ arrival }) => arrival && (!guard || !deadlyAt(game, arrival.x, arrival.y)))
+    ? stops.map(station => ({ station, arrival: game._nearestFree(station.x, station.y) }))
+      .filter(({ station, arrival }) => arrival && (!guard || !deadlyAt(game, arrival.x, arrival.y))
+        && (!canUseStation || canUseStation(arrival, station)))
     : [];
 }
 
@@ -91,7 +92,8 @@ export function prepareTravelPreview(game, points, itinerary, ready) {
 /** Build the network from the current map. Transit uses its real arrival
  *  tiles, including the dry fallback if an entrance has become blocked. */
 export function planTravel(game, goals, { range = 0, cfg = game.pathCfg(), from = game.playerTile(), fare = true,
-  details = false, walkLimit = 0, preferFastTravel = !!game._autoTrip, maxNodes, confirming = false } = {}) {
+  details = false, walkLimit = 0, preferFastTravel = false, maxNodes, confirming = false,
+  canUseStation, stops, allowFerries = true } = {}) {
   // Auto battle and auto quest's own trips never go to, or ride into, a region
   // far above you (autoflow.js deadlyZone); one you tap for yourself still can.
   const guard = game._autoTrip && (game.autoBattle || game.autoQuest);
@@ -113,22 +115,22 @@ export function planTravel(game, goals, { range = 0, cfg = game.pathCfg(), from 
   }
   if (!goals.length) return null;
   const { world } = game;
-  const mrtStations = () => stationLinks(game, fare, guard);
+  const mrtStations = () => stationLinks(game, fare, guard, canUseStation, stops);
   // Explicit short-walk preferences still apply when there is no rail option.
   // With rail available, automated trips compare it against the whole walk.
-  const fastStations = preferFastTravel && walkLimit > 0 ? mrtStations() : null;
+  const fastStations = (game._autoTrip || preferFastTravel) && walkLimit > 0 ? mrtStations() : null;
   if (walkLimit > 0 && !fastStations?.length) {
     const nearby = goals.filter((o) => Math.max(Math.abs(o.x - from.x), Math.abs(o.y - from.y)) <= walkLimit + range);
     const walk = findTravelRoute(cfg, from, nearby, { range, details, maxNodes });
     if (walk && walk.path.length <= walkLimit) return walk;
   }
   const stations = fastStations ?? mrtStations();
-  const ferries = ferryLinks(game, guard);
+  const ferries = allowFerries ? ferryLinks(game, guard) : [];
   if (confirming && details && maxNodes === MAP_ROUTE_SEARCH_LIMIT && !game._autoTrip && !range &&
       goals.length === 1 && cfg === game.pathCfg() && sameTile(from, game.playerTile())) {
     const preview = usePreview(game, goals[0], stations, ferries);
     if (preview) return preview;
   }
   const canBoardMrtAt = (x, y) => legalMrtDeparture(world, x, y);
-  return findTravelRoute(cfg, from, goals, { range, stations, ferries, canBoardMrtAt, details, maxNodes });
+  return findTravelRoute(cfg, from, goals, { range, stations, ferries, canBoardMrtAt, details, maxNodes, preferMrt: !!game._autoTrip || preferFastTravel });
 }
