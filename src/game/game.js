@@ -91,6 +91,7 @@ import { Player, STICK_DEAD } from './player.js';
 import { characterAtRest } from './character.js';
 import { NPC, CHAMPION_XP_MULT, DISTANT_IDLE_TICKS, WANDER_VIEW, naturalSpawn, npcMovementCfg } from './npc.js';
 import { NpcIndex } from './npcindex.js';
+import { noteOverseasKill, noteOverseasGather, followOverseasGoal } from './overseasQuests.js';
 import { Camera } from '../engine/camera.js';
 import { Cinematics } from './cinematics.js';
 import { leafArt } from '../render/fxart.js';
@@ -676,6 +677,8 @@ export class Game extends GameFields {
     this.worldSelection = null;
     this.actionPulse = null;
     this.currentZoneName = null;
+    this.overseasQuests = {};
+    this.overseasVisits = {};
     this.wildLevel = 0;
     this.playerStun = 0;
     this.hasTemps = false;
@@ -1882,13 +1885,15 @@ export class Game extends GameFields {
     Play.tickPlay(this);
     tickBossMechanics(this);   // each boss's interactive mechanic (bossmech.js)
     this.player.stepMul = this.playerStepMul() * (this._onRoad() ? ROAD_PACE : 1);   // Agility quickens your steps, and so do roads
-    this._tickWorldBoss();
-    this.waves.tick();
-    this.worldEvents.tick();
-    this.festivals.tick();
-    this._tickTownGuards();
-    this._tickGreetings();
-    Life.tickLife(this);   // routines, chats, remarks, reputation (npclife.js)
+    if (!this.world.country) {
+      this._tickWorldBoss();
+      this.waves.tick();
+      this.worldEvents.tick();
+      this.festivals.tick();
+      this._tickTownGuards();
+      this._tickGreetings();
+      Life.tickLife(this);   // routines, chats, remarks, reputation (npclife.js)
+    }
     this.cine.tick(this);   // fight push-in, and a boss's entrance the first time it engages
     if (this.killStreak && this.tickCount - this._lastKillTick > STREAK_WINDOW_TICKS) {
       this.msg(`Your kill streak of ${this.killStreak} ends.`, 'system');
@@ -1943,8 +1948,10 @@ export class Game extends GameFields {
     }
     // Big moments (a class picked, a quest done, anything with a banner) save on
     // the next tick rather than waiting up to 30s for the autosave.
-    syncFieldSites(this);
-    syncWeatherChanges(this);
+    if (!this.world.country) {
+      syncFieldSites(this);
+      syncWeatherChanges(this);
+    }
     // Not before a brand-new player has picked a class: a classless save would
     // reload as an old character and skip the starting kit.
     // In a big fight the Collection log and loot banners ask nearly every tick,
@@ -1958,8 +1965,8 @@ export class Game extends GameFields {
     }
     // Catch wealth / collection milestones that don't fire a dedicated event.
     if (this.tickCount % 10 === 0) this.checkAchievements();
-    updateTripArrival(this);
-    const bossTrackChange = bossTrackTick(this);
+    if (!this.world.country) updateTripArrival(this);
+    const bossTrackChange = !this.world.country && bossTrackTick(this);
     if (bossTrackChange) this.bus.emit('bosstrack', bossTrackChange);
     if (this.timedGuard || this.counterOffer || this.armedCounter || this.timedStep) finishResponseTick(this);
     this.bus.emit('tick', this.tickCount);
@@ -2321,6 +2328,7 @@ export class Game extends GameFields {
       }
     }
     const productive = gather && this.gathering.onGather(a, obj, before);   // streaks, lucky finds, contracts (gathering.js)
+    if (productive && this.world.country) noteOverseasGather(this, obj);
     if (gather) {
       // Each resolver logs its own haul. The level bonus comes afterwards.
       const extraItem = levelHaul(this, a, obj, before);
@@ -2341,7 +2349,7 @@ export class Game extends GameFields {
           this.collection.onGather(a.type, id, got);   // rare finds for the Collection log
         }
       }
-      this.worldEvents.onGather(obj, before, after);   // event nodes' bonus, weekly region challenge
+      if (!this.world.country) this.worldEvents.onGather(obj, before, after);
       if (gathered && !going && obj.depleted && a.type !== 'fish') this.bus.emit('skillpose', { action: a, target: obj });
     }
     // Remember what we're gathering, so auto gather can pick it up again after
@@ -6361,6 +6369,7 @@ export class Game extends GameFields {
     if (this.killStreak > 1 && this.killStreak % 5 === 0) this.msg(`Kill streak ${this.killStreak}! Combat XP +${Math.round(Math.min(STREAK_MAX_BONUS, this.killStreak * STREAK_XP_PER_KILL) * 100)}%.`, 'level');
     this.bus.emit('xpbonus');
     this.kills[npc.npcId] = (this.kills[npc.npcId] || 0) + 1;
+    if (this.world.country) noteOverseasKill(this, npc);
     if (npc.def.boss) recordTrophyClear(this, npc);
     if (npc.npcId === 'rat') updateFirstJourney(this);
     if (!byAlly) { this._gainAdrenaline(this._adrenTrait('kill')); Bless.faithGain(this, 'kill'); }   // kill adrenaline (Gladiators, Berserkers, Sorcerers), and Faith
@@ -6413,7 +6422,7 @@ export class Game extends GameFields {
     }
     if (highlight) this._showDropHighlight(highlight);
     Culling.onKill(this, npc);   // codex mastery, Pest Control contracts, Stewardship, Hunter
-    this.worldEvents.onKill(npc, byAlly);   // world event credit, weekly region challenge
+    if (!this.world.country) this.worldEvents.onKill(npc, byAlly);
     this._refundRunes(npc);
     this._recoverArrows(npc);
     npc.die();
@@ -6424,9 +6433,9 @@ export class Game extends GameFields {
     // Auto battle moves straight on to the next fight (right after this attack
     // resolves) instead of idling until the next world tick.
     if (this.autoBattle) { this._autoLast = null; this._autoRetarget = true; }
-    RQ.onRegionKill(this, npc);
+    if (!this.world.country) RQ.onRegionKill(this, npc);
     if (this._questFoe === npc) this._questFoe = this._questTarget = null;
-    this.story.onKill(npc);   // lore page drops, lore guardians (story.js)
+    if (!this.world.country) this.story.onKill(npc);   // lore page drops, lore guardians (story.js)
     const pc = this.quests.pest_control;
     if (pc.state === 'active' && npc.npcId === 'rat') {
       pc.kills++;
@@ -6582,7 +6591,7 @@ export class Game extends GameFields {
   // ---------------- Region / Wilderness ----------------
   updateRegion(arrivalStationId) {
     const z = this.world.zoneAt(this.player.x, this.player.y);
-    const name = z ? z.name : 'Singapore';
+    const name = z ? z.name : this.world.country || 'Singapore';
     const wild = !!(z && z.wilderness);
     const lvl = this.wildernessLevel();   // same level the XP bonus uses
     // A crowded entrance can land the passenger beside the platform.
@@ -7227,6 +7236,7 @@ export class Game extends GameFields {
   // ---------------- Treasure trails (clue scrolls) ----------------
   /** Read a clue scroll: start its trail, re-show the riddle, or dig if on the spot. */
   readClue(index) {
+    if (this.world.country) return this.msg('Return to Singapore to follow this treasure trail.', 'system');
     const s = this.inventory.slotAt(index);
     if (!s || !s.id.startsWith('clue_scroll_')) return;
     const tierKey = s.id.replace('clue_scroll_', '');
@@ -7250,6 +7260,7 @@ export class Game extends GameFields {
   }
 
   digClue() {
+    if (this.world.country) return this.msg('This treasure is in Singapore.', 'system');
     if (!this.clue) return;
     this.spawnPoof(this.player.x * TILE + TILE / 2, this.player.y * TILE + TILE / 2 + 4, '#caa15a');
     this.bus.emit('sfx', 'pickup');
@@ -7994,8 +8005,8 @@ export class Game extends GameFields {
     Play.onDeath(this);   // a gravestone holds part of your pack until you walk back for it
     // Falling in the Endless Gate: you rise by its shrine a little later, and the run goes on (waves.js).
     this._respawnAt = this.waves.onDeath();
-    this.worldEvents.onDeath();   // a world event is called off (and packed away)
-    this.story.onDeath();   // ...and so is a story event or scene
+    if (!this.world.country) this.worldEvents.onDeath();
+    if (!this.world.country) this.story.onDeath();   // ...and so is a story event or scene
     this.ui?.closeModal();
   }
 
@@ -9564,6 +9575,7 @@ export class Game extends GameFields {
   }
 
   defaultObjectAction(obj) {
+    if (this.world.country && obj.overseasTown) return this.ui?.openWorldMap(obj.overseasTown);
     if (obj.communityShop && this.ui?.openCommunityShop) return this.ui.openCommunityShop(obj);
     const t = obj.def.type;
     const tgt = { x: obj.x, y: obj.y };
@@ -10969,6 +10981,7 @@ export class Game extends GameFields {
   }
 
   toggleAutoQuest(on = !this.autoQuest, why = '') {
+    if (on && this.world.country) return followOverseasGoal(this);
     if (on && !this.autoQuest) {
       if (this._autoLife?.fieldFind) this.toggleAutoGather(false);
       this.ui?.releaseMovementKeys?.();

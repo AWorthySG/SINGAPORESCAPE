@@ -191,7 +191,9 @@ export function drawTravelPost(ctx, kind, cx, foot, size) {
   return true;
 }
 
+const NO_DISTRICTS = { scenery: [], floors: [], regional: [], places: [], courts: [], errands: [] };
 function sceneryFor(world) {
+  if (world.country) return NO_DISTRICTS;
   const cached = byWorld.get(world);
   if (cached && cached.terrain === world.terrain && cached.stations === world.stations) return cached;
   const scenery = VISTAS.map(([objId, x, y, scale]) => ({
@@ -252,7 +254,7 @@ export function districtGardens(world, npcs = []) {
 /** Resolve only in-view details. Leave travel lanes and occupied tiles clear. */
 export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [], quests = null) {
   out.length = 0;
-  if (!world.terrainAt) return out;
+  if (world.country || !world.terrainAt) return out;
   const view = districtGardens(world, npcs);
   // Only the geometry is cached. Occupancy, shorelines and quest state can
   // change without any camera movement, including on worlds without _objRev.
@@ -292,6 +294,7 @@ export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [
 }
 
 export function drawDistrictFloors(ctx, world, ox, oy, vw, vh, deckImage, batchedTiles) {
+  if (world.country) return;
   const view = sceneryFor(world);
   const { floors, courts } = districtWindow(view, ox / TILE, oy / TILE, (ox + vw) / TILE, (oy + vh) / TILE);
   if (courts) drawEstatePaths(ctx, courts, ox, oy, vw, vh);
@@ -574,6 +577,7 @@ export function collectCoastalBackdrop(drawables, getCtx, world, ox, oy, vw, vh,
 }
 
 function marinaSkyline(world, ox, oy, vw, vh, waterDrop) {
+  if (world.country) return;
   const { x, y } = sceneryFor(world).skyline;
   const px = (x + .5) * TILE - ox, py = (y + .25) * TILE - oy + waterDrop;
   const left = px - SKYLINE_WIDTH / 2;

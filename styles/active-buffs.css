@@ -2,7 +2,9 @@
 #game-root #desk-effects:not([hidden]) {
   display: grid;
   gap: 5px;
-  width: clamp(244px, 20vw, 312px);
+  --effect-title: 18px;
+  --effect-copy: 16px;
+  width: clamp(275px, 24vw, 358px);
   grid-template-columns: minmax(0, 1fr);
   pointer-events: auto;
 }
@@ -13,10 +15,10 @@ body.title-on #game-root #desk-effects,
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  row-gap: 3px;
+  row-gap: 5px;
   min-width: 0;
-  padding: 7px 10px;
-  font: 900 max(14px, var(--read-hud))/1.25 var(--font);
+  padding: 9px 12px;
+  font: 900 var(--effect-title)/1.25 var(--font);
   text-align: left;
   color: #fffaf0;
   border: 2px solid var(--ho-ink);
@@ -41,12 +43,13 @@ body.title-on #game-root #desk-effects,
 }
 #game-root #desk-effects button em {
   grid-column: 1 / -1;
-  font-style: normal;
-  font-weight: 700;
+  font: 750 var(--effect-copy)/1.35 var(--font);
+  overflow-wrap: anywhere;
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 #game-root #desk-effects button[aria-expanded="true"] em { display: none; }
 #game-root #desk-effects :focus-visible { outline: 3px solid #ffca58; outline-offset: 2px; }
@@ -70,7 +73,7 @@ body.title-on #game-root #desk-effects,
 }
 #game-root #combat-panel .buff-list { margin-top: 5px; }
 #game-root #desk-effects .buff-list {
-  max-height: min(32vh, 380px);
+  max-height: min(calc(34dvh / var(--hud-z, 1)), 380px);
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -86,7 +89,7 @@ body.title-on #game-root #desk-effects,
   background: #fffaf0;
   text-align: start;
   color: #172937;
-  font: 800 max(15px, var(--fs-sm))/1.32 var(--font);
+  font: 800 max(16px, var(--effect-copy, var(--fs-sm)))/1.38 var(--font);
 }
 #game-root .buff-list:empty::before {
   content: 'No active buffs';
@@ -111,7 +114,7 @@ body.title-on #game-root #desk-effects,
   background: #d2f1df;
   color: #164c42;
   white-space: nowrap;
-  font: 900 max(14px, var(--fs-sm))/1.2 var(--font);
+  font: 900 max(15px, var(--effect-copy, var(--fs-sm)))/1.2 var(--font);
   font-variant-numeric: tabular-nums;
 }
 #game-root .buff-list .expires-soon span { color: #863417; background: #ffe3ba; }
@@ -123,15 +126,44 @@ body.title-on #game-root #desk-effects,
   color: #374f58;
 }
 
+/* Match the minimap's large-screen scale. The desktop layout manager
+   measures the zoomed box and retains customised HUD positions. */
+@media (min-width: 541px) and (hover: hover) and (pointer: fine) {
+  #game-root #desk-effects:not([hidden]) { zoom: var(--hud-z, 1); }
+  #game-root #desk-effects button span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+  }
+  #game-root #desk-effects button time {
+    padding: .08em .34em;
+    background: #102934;
+    border-radius: .45em;
+  }
+  body.menu-big #game-root #desk-effects:not([hidden]) {
+    --effect-title: 20px;
+    --effect-copy: 18px;
+    width: clamp(295px, 26vw, 395px);
+  }
+}
+@media (max-height: 660px) and (pointer: fine) {
+  #game-root #desk-effects button em { -webkit-line-clamp: 2; line-clamp: 2; }
+  #game-root #desk-effects:has(.buff-list:not([hidden])) button em { display: none; }
+}
+#game-root #desk-effects .buff-list b { font-size: var(--effect-title); }
+#game-root #combat-panel .buff-list b { font-size: max(17px, var(--fs-md)); }
+#game-root #combat-panel .cb-buffs summary { font-size: max(17px, var(--fs-md)); }
+
 /* Finger-size buttons sit beside the list, keeping the map and stick clear. */
 @media (max-width: 540px), (hover: none), (pointer: coarse) {
   #game-root #desk-effects:not([hidden]) {
+    --effect-title: 16px;
     position: absolute;
     z-index: 21;
     top: 42%;
     left: max(8px, env(safe-area-inset-left));
     width: max-content;
-    max-width: 112px;
+    max-width: 122px;
     transform-origin: left center;
   }
   #game-root #desk-effects button {
@@ -148,11 +180,11 @@ body.title-on #game-root #desk-effects,
     position: absolute;
     left: calc(100% + 6px);
     top: 0;
-    width: min(330px, 100vw - 140px - env(safe-area-inset-left));
+    width: min(370px, 100vw - 145px - env(safe-area-inset-left) - env(safe-area-inset-right));
     max-height: 38vh;
   }
 }
-@media (max-width: 390px) {
+@media (max-width: 455px) {
   #game-root #desk-effects .buff-list li { grid-template-columns: minmax(0,1fr) auto; padding: 7px; }
   #game-root #desk-effects .buff-list li img { display: none; }
   #game-root #desk-effects .buff-list li p { grid-column: 1 / -1; }

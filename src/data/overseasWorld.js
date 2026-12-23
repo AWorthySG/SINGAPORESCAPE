@@ -1,0 +1,303 @@
+// Native, independent tile worlds. Scale the ports and the route together so
+// a crossing on the travel chart also leads to the right town on foot.
+import { TERRAIN as T } from './terrain.js';
+import { TOWN_RAIDS } from './townRaids.js';
+import { mulberry32 } from './world.js';
+
+const WIDTH = 300, HEIGHT = 204;
+const tile = n => Math.round(n * 0.3);
+const index = (x, y) => y * WIDTH + x;
+const rect = (x, y, w, h) => ({ x0: x - w, y0: y - h, x1: x + w, y1: y + h });
+
+// The peninsular spine and Penang, or Sumatra, Batam, Bintan and the
+// smaller islands along the two crossings. Each shore has a playable beach.
+const LANDS = {
+  Malaysia: [
+    [49, 60, 33, 36], [125, 48, 39, 45], [150, 76, 53, 49],
+    [146, 118, 39, 34], [193, 111, 47, 43], [232, 158, 40, 37],
+  ],
+  Indonesia: [
+    [35, 113, 39, 48], [52, 161, 50, 39], [88, 174, 34, 25],
+    [101, 119, 11, 9], [129, 71, 39, 37], [176, 86, 8, 7],
+    [237, 95, 46, 37], [248, 60, 38, 31],
+  ],
+};
+
+// A district supplies its own crops, buildings, wildlife and early boss.
+// Its second boss is the local raid guardian, fought here in the open world.
+const DISTRICTS = {
+  johor_bahru: {
+    street: 'shophouse_row_mint', hall: 'hawker_centre', stall: 'hawker_stall_noodle',
+    grove: 'Danga', timber: 'rain_tree', ore: 'limestone_rock', crop: 'coconut_garden',
+    mobs: ['rat', 'chicken'], boss: 'jago_rooster_king',
+  },
+  melaka: {
+    street: 'shophouse_row_peach', hall: 'chinese_temple', stall: 'lantern_post',
+    grove: 'Bukit Cina', timber: 'teak', ore: 'silver_rock', crop: 'palm_garden',
+    mobs: ['goblin', 'mud_crab'], boss: 'goblin_warchief',
+  },
+  george_town: {
+    street: 'shophouse_row_butter', hall: 'stilt_house', stall: 'trishaw',
+    grove: 'Penang Hill', timber: 'mahogany', ore: 'granite_rock', crop: 'nutmeg_garden',
+    mobs: ['macaque', 'fruit_bat'], boss: 'kenyalang_ubin',
+  },
+  batam: {
+    street: 'shophouse_row_lilac', hall: 'gantry_crane', stall: 'fish_stall',
+    grove: 'Sekupang', timber: 'sea_apple_tree', ore: 'coal_rock', crop: 'coffee_garden',
+    mobs: ['rat', 'swamp_slime'], boss: 'datin_berang',
+  },
+  tanjung_pinang: {
+    street: 'stilt_house', hall: 'lighthouse', stall: 'dried_goods',
+    grove: 'Bintan', timber: 'mangrove', ore: 'laterite_rock', crop: 'coconut_garden',
+    mobs: ['mud_crab', 'kingfisher'], boss: 'sergeant_ketam',
+  },
+  pekanbaru: {
+    street: 'shophouse_row_mint', hall: 'golden_dome_hall', stall: 'rice_sacks',
+    grove: 'Siak', timber: 'meranti_tree', ore: 'gold_rock', crop: 'cacao_garden',
+    mobs: ['wild_boar', 'civet'], boss: 'boar_king',
+  },
+};
+
+function coast(country) {
+  const terrain = new Uint8Array(WIDTH * HEIGHT).fill(T.WATER);
+  for (const [cx, cy, rx, ry] of LANDS[country]) {
+    for (let y = Math.max(3, cy - ry - 4); y <= Math.min(HEIGHT - 4, cy + ry + 4); y++) {
+      for (let x = Math.max(3, cx - rx - 4); x <= Math.min(WIDTH - 4, cx + rx + 4); x++) {
+        const i = index(x, y);
+        const edge = (1 - Math.hypot((x - cx) / rx, (y - cy) / ry)) * Math.min(rx, ry)
+          + Math.sin(x / 5 + y / 8) * 2 + Math.cos(y / 4 - x / 7);
+        if (edge < 0) continue;
+        if (edge < 3) {
+          if (terrain[i] === T.WATER) terrain[i] = T.SAND;
+          continue;
+        }
+        const cover = Math.sin(x / 8) + Math.cos(y / 6) + Math.sin((x + y) / 10);
+        terrain[i] = cover > 0.45 ? T.DARKGRASS : cover < -1.8 ? T.STONE : T.GRASS;
+      }
+    }
+  }
+  return terrain;
+}
+
+// Interpolate every tile, including diagonals, with a three-tile crossing.
+// Repainting a junction must not turn part of a timber bridge into dirt.
+function route(terrain, points) {
+  for (let i = 1; i < points.length; i++) {
+    const [x, y] = points[i - 1], [tx, ty] = points[i];
+    const length = Math.max(Math.abs(tx - x), Math.abs(ty - y));
+    for (let step = 0; step <= length; step++) {
+      const cx = Math.round(x + (tx - x) * step / length);
+      const cy = Math.round(y + (ty - y) * step / length);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        const at = index(cx + dx, cy + dy);
+        terrain[at] = terrain[at] === T.WATER || terrain[at] === T.WOOD ? T.WOOD : T.PATH;
+      }
+    }
+  }
+}
+
+const FOREST = ['oak', 'bamboo', 'willow', 'teak', 'rain_tree', 'tembusu', 'mahogany', 'nyatoh_tree',
+  'seraya_tree', 'keruing_tree', 'meranti_tree', 'magic_tree', 'moonlit_kapok', 'empyrean_fig'];
+const QUARRY = ['iron_rock', 'coal_rock', 'gold_rock', 'silver_rock', 'gem_rock', 'mithril_rock',
+  'runite_rock', 'jade_seam', 'moonstone_vein', 'empyrean_lode'];
+const TRAILS = ['squirrel_trap', 'quail_covey', 'lizard_snare', 'mousedeer_trail', 'boar_pit', 'python_trap',
+  'roselle_thicket', 'coastal_herb_bank', 'lemon_myrtle_verge', 'moon_jasmine_bower'];
+// Reuse the full water-site tables so lure, weather, gear and level rules
+// match the fishing guide. All four banks of a pool share the same habitat.
+const TOWN_WATERS = {
+  johor_bahru: ['ubin_coast', 'Danga Bay tidal channel'],
+  melaka: ['kampong_pond', 'Melaka town pond'],
+  george_town: ['changi_coast', 'Chew Jetty waters'],
+  batam: ['ubin_quarry', 'Batam quarry lake'],
+  tanjung_pinang: ['sentosa_coast', 'Penyengat reef'],
+  pekanbaru: ['mandai_streams', 'Siak River tributary'],
+};
+function coastalWater(country, x, y) {
+  if (country === 'Malaysia') {
+    if (x < 85) return ['coney_coast', 'Penang sand flats'];
+    if (y > 146) return ['sungei_buloh', 'Johor mangroves'];
+    if (x > y + 100) return y < 75 ? ['shadow_pools', 'South China Sea trench'] : ['southern_islands', 'East coast reef edge'];
+    return ['marina_coast', 'Strait of Malacca'];
+  }
+  if (x < 90 || y > 120) return ['sungei_buloh', 'Riau mangroves'];
+  if (x < 168) return ['tuas_harbour', 'Batam harbour'];
+  if (x < 205) return ['shadow_pools', 'Riau deep channel'];
+  return y < 70 ? ['southern_islands', 'Riau reef edge'] : ['hantu_lagoon', 'Bintan reef lagoon'];
+}
+const REEFS = ['shell_shallows', 'oyster_bed', 'sea_glass_cove', 'coral_garden', 'pearl_oyster_reef', 'dragon_coral_reef'];
+
+// Each mountain or headland has a hand-picked encounter and access trail.
+const OUTPOSTS = {
+  Malaysia: [
+    ['Perak Highlands', 121, 38, 'rain_tree_stag', 'prism_owl'],
+    ['Titiwangsa Ridge', 166, 64, 'granite_tusker', 'kilnback_beetle'],
+    ['Endau Forest', 213, 105, 'banyan_matriarch', 'bluecoat_mantis'],
+  ],
+  Indonesia: [
+    ['Siak Wetlands', 30, 94, 'pepper_viper', 'cauldron_toad'],
+    ['Bintan Highlands', 258, 52, 'cinnabar_kiln', 'ember_thread'],
+    ['Riau Lowlands', 93, 174, 'orchid_mirage', 'nectar_shade'],
+  ],
+};
+
+export function buildOverseasWorld(country, chart) {
+  const random = mulberry32(country === 'Malaysia' ? 0x4d59 : 0x4944);
+  const pick = list => list[Math.floor(random() * list.length)];
+  const terrain = coast(country);
+  const points = chart.points.map(([x, y, id]) => [tile(x), tile(y), id]);
+  const towns = TOWN_RAIDS.filter(place => place.country === country).map(({ id, name }) => {
+    const [x, y] = points.find(p => p[2] === id);
+    // World consumers unpack town bounds as an array. Map pins and travel
+    // also need its public identity and a clear arrival tile in the square.
+    return Object.assign([x - 10, y - 8, x + 10, y + 8], { id, name, x, y });
+  });
+  route(terrain, points);
+  const objects = [], npcSpawns = [], zones = [], resourceZones = [];
+  const occupied = new Set();
+  const put = (objId, x, y, extra) => {
+    objects.push({ objId, x, y, ...extra });
+    occupied.add(index(x, y));
+  };
+  const spawn = (npcId, x, y, wander = 0, opts) => {
+    npcSpawns.push({ npcId, x, y, wander, opts });
+    occupied.add(index(x, y));
+  };
+  const passive = { aggressive: false, habitatOnly: true };
+  const pack = (id, x, y) => {
+    for (const [dx, dy] of [[-2, 0], [0, -2], [1, 1], [3, -1]]) {
+      spawn(id, x + dx, y + dy, 2, passive);
+    }
+  };
+
+  for (const [name, x, y, boss, monster] of OUTPOSTS[country]) {
+    // Join the nearest leg of the coastal road without cutting across a town.
+    const nearest = points.reduce((a, b) =>
+      Math.hypot(a[0] - x, a[1] - y) < Math.hypot(b[0] - x, b[1] - y) ? a : b);
+    route(terrain, [nearest, [x, y]]);
+    spawn(boss, x, y, 0, passive);
+    pack(monster, x - 5, y - 3);
+    pack(monster, x + 5, y + 4);
+    put('sign', x + 2, y + 1, { sign: name });
+    zones.push({ name, ...rect(x, y, 19, 17) });
+  }
+
+  for (const { id, name, x, y } of towns) {
+    const d = DISTRICTS[id];
+    const place = TOWN_RAIDS.find(p => p.id === id);
+    const side = id === 'pekanbaru' ? -1 : 1;
+    const add = (key, dx, dy, extra) => put(key, x + dx, y + dy, extra);
+    zones.unshift({ name, town: true, ...rect(x, y, 10, 8) }, { name, ...rect(x, y, 23, 23) });
+    for (let dx = -10; dx <= 10; dx++) for (let dy = -7; dy <= 7; dy++) {
+      terrain[index(x + dx, y + dy)] = Math.abs(dy) <= 1 || Math.abs(dx) <= 1
+        ? T.PATH : d.street === 'stilt_house' || d.hall === 'gantry_crane' ? T.WOOD : T.STONE;
+    }
+    // The artwork stands on its front-left tile. Leave the path below
+    // the sign and the local quest giver clear, including the arrival tile.
+    add('wet_market', -2, -3, { overseasTown: id, displayName: name });
+    add('sign', -2, -1, { sign: name, overseasTown: id });
+    spawn('villager', x + 2, y - 1, 0, { overseasTown: id });
+    add(d.street, -9, -4);
+    add(d.hall, 5, -4);
+    add('bank_booth', -5, -2);
+    add('mascot_statue', 5, -2);
+    spawn('shopkeeper', x - 7, y - 2);
+    spawn('hawker', x + 7, y - 2);
+    add('heritage_lamp', -4, 2);
+    add('bougainvillea_pot', 4, 2);
+    add('furnace', -9, 4);
+    add('anvil', -7, 4);
+    add('crafting_table', -5, 5);
+    add('fletching_bench', -3, 5);
+    add('range', 3, 5);
+    add('surplus_tray', 5, 5);
+    add(d.stall, 7, 4);
+    add('kopitiam_table', 9, 4);
+    add('hawker_counter', 7, 2);
+    add('pottery_wheel', -7, 2);
+    add('tea_counter', 9, 6);
+    add('paper_press', -9, 6);
+    for (const dx of [-10, 10]) {
+      add(d.timber, dx, -2);
+      add('bamboo', dx, 7);
+    }
+
+    // Every port supports the basic gathering loop without requiring a
+    // return journey or a specific tool tier. The two worksites flank town.
+    const site = (title, skill, dx, nodes) => {
+      const cx = x + dx, cy = y + 13;
+      const offsets = [[-4,-2], [-1,-3], [2,-2], [4,0], [-3,1], [-1,3], [2,3], [4,4]];
+      nodes.forEach((objId, i) => put(objId, cx + offsets[i][0], cy + offsets[i][1]));
+      const name = d.grove + ' ' + title;
+      put('sign', cx, cy, { sign: name });
+      resourceZones.push({ id: id + '_' + skill, name, skill, cx, cy,
+        count: nodes.length, ...rect(cx, cy, 5, 5) });
+    };
+    site('Grove', 'woodcutting', -14, ['tree', 'bamboo', 'tree', d.timber, 'tree', 'bamboo', d.timber, d.timber]);
+    site('Quarry', 'mining', 14, ['tin_rock', 'copper_rock', 'iron_rock', d.ore, 'copper_rock', 'tin_rock', d.ore, 'iron_rock']);
+    add('bird_snare', -6, 11);
+    add('bird_snare', -3, 14);
+    add('squirrel_trap', 3, 12);
+    add(d.crop, 6, 14);
+    add('mint_verge', 6, 10);
+    add('mint_verge', 1, 15);
+    add('coffee_garden', -5 * side, -11);
+    add('coconut_garden', -8 * side, -13);
+
+    // Inlet with a fishable tile on each bank. Keep the water away from
+    // the road and put the shore creatures on the dry side of the bank.
+    const lx = 15 * side;
+    for (let a = -5; a <= 5; a++) for (let b = -4; b <= 4; b++) {
+      const distance = Math.hypot(a / 4, b / 3);
+      if (distance <= 1.35) terrain[index(x + lx + a, y - 13 + b)] = distance <= 1 ? T.WATER : T.SAND;
+    }
+    const [water, displayName] = TOWN_WATERS[id];
+    for (const [dx, dy] of [[0, 3], [-4, 0], [0, -3], [4, 0]]) {
+      add(water, lx + dx, -13 + dy, { displayName });
+    }
+    if (['johor_bahru', 'george_town', 'tanjung_pinang'].includes(id)) add('shell_shallows', lx + 2 * side, -11);
+    add('kelong_dig', lx - 5 * side, -10);
+    add('clay_rock', lx + 5 * side, -9);
+    pack(d.mobs[0], x - side * 17, y - 11);
+    pack(d.mobs[1], x + lx, y - 6);
+    spawn(d.boss, x + 1, y + 20, 1, passive);
+    spawn(place.mini[0], x + 4 * side, y - 20, 0, passive);
+  }
+
+  // The wilds use single-tile nodes only. An empty ring around each node
+  // keeps paths to resources and the last walkable shore tile open.
+  const beach = ['mud_crab', 'giant_crab', 'horseshoe_crab', 'sea_turtle'];
+  const jungle = country === 'Malaysia'
+    ? ['hornbill', 'pangolin', 'sambar_deer', 'jungle_spider', 'forest_drake', 'praying_mantis']
+    : ['flying_fox', 'monitor_lizard', 'king_cobra', 'reticulated_python', 'tarantula', 'jungle_wraith'];
+  const around = [-1, 1, -WIDTH, WIDTH];
+  const neighbours = [...around, -WIDTH - 1, -WIDTH + 1, WIDTH - 1, WIDTH + 1];
+  for (let y = 2; y < HEIGHT - 2; y++) for (let x = 2; x < WIDTH - 2; x++) {
+    const i = index(x, y), ground = terrain[i];
+    if (ground === T.PATH || ground === T.WOOD || occupied.has(i)) continue;
+    if (towns.some(town => Math.abs(x - town.x) <= 22 && Math.abs(y - town.y) <= 22)) continue;
+    if (ground === T.WATER) {
+      if (around.some(d => terrain[i + d] === T.SAND) && random() < 0.065) {
+        if (random() < 0.4) put(pick(REEFS), x, y);
+        else {
+          const [water, displayName] = coastalWater(country, x, y);
+          put(water, x, y, { displayName });
+        }
+      }
+      continue;
+    }
+    if (neighbours.some(d => occupied.has(i + d))) continue;
+    if (random() < 0.017) {
+      const mob = ground === T.SAND ? pick(beach) : ground === T.STONE ? 'stone_golem' : pick(jungle);
+      spawn(mob, x, y, 3);
+    } else if (!neighbours.some(d => terrain[i + d] === T.WATER) && random() < (ground === T.DARKGRASS ? 0.16 : 0.06)) {
+      if (ground === T.STONE) put(pick(QUARRY), x, y);
+      else if (ground === T.SAND) put(pick(['sea_apple_tree', 'mangrove', 'coastal_herb_bank']), x, y);
+      else put(pick(random() < 0.65 ? FOREST : TRAILS), x, y);
+    }
+  }
+  zones.push({ name: chart.region, x0: 0, y0: 0, x1: WIDTH - 1, y1: HEIGHT - 1 });
+  const spawnPoint = { x: towns[0].x, y: towns[0].y };
+  return { layout: 'overseas', country, width: WIDTH, height: HEIGHT, mapHeight: HEIGHT,
+    terrain, objects, npcSpawns, zones, resourceZones, towns, stations: [],
+    townName: towns[0].name, spawnPoint, respawnPoint: { ...spawnPoint } };
+}

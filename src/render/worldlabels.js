@@ -112,9 +112,13 @@ export function objectLabelVisible(game, o, mode = labelMode(game)) {
  *  would wear a name.) */
 export function questNpcIds(game) {
   const memo = game._questNpcLabels;
-  if (memo && memo.tick === game.tickCount) return memo.ids;
+  const country = game.world?.country;
+  if (memo && memo.tick === game.tickCount && memo.country === country) return memo.ids;
   const ids = new Set();
-  if (game.quests && game.questGuide) {
+  // Each overseas town has exactly one villager, its named quest contact.
+  // Show them on arrival and never run Singapore guides on a foreign map.
+  if (country) ids.add('villager');
+  else if (game.quests && game.questGuide) {
     for (const id of Object.keys(game.quests)) {
       const st = game.quests[id]?.state;
       if (st !== 'active') continue;
@@ -124,7 +128,7 @@ export function questNpcIds(game) {
       } catch { /* a guide that can't be worked out just gets no label */ }
     }
   }
-  game._questNpcLabels = { tick: game.tickCount, ids };
+  game._questNpcLabels = { tick: game.tickCount, country, ids };
   return ids;
 }
 

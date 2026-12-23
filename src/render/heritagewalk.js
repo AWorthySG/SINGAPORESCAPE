@@ -25,7 +25,9 @@ const locationsByWorld = new WeakMap();
 
 /** Resolve the authored details once per world, as individual tiles so the
  *  inlay can cross the edge of a district. */
+const NO_HERITAGE_WALK = { bank: { x: -1, y: -1 }, market: { x: -1, y: -1 }, inlays: [], photos: [] };
 export function heritageLocations(world) {
+  if (world.country) return NO_HERITAGE_WALK;
   const cached = locationsByWorld.get(world);
   if (cached && cached.terrain === world.terrain) return cached;
   const resolve = (point) => world.authoredTile?.(point) || point;

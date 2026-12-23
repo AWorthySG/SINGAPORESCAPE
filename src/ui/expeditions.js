@@ -6,7 +6,7 @@ import { openCountryMap } from './countryMap.js';
 import { drawRide, hasCab } from '../render/vehicleRide.js';
 import { expeditionReward, expeditionQuality } from '../data/expeditionRewards.js';
 import {
-  TRAITS, entryIssue, expeditionStats, startExpedition, answerLock, enterChamber,
+  TRAITS, travelIssue, entryIssue, expeditionStats, startExpedition, answerLock, enterChamber,
   expeditionAction, advanceExpedition, dangerAt, payExpedition, expeditionCoins, capturedDistrict,
 } from '../game/expeditions.js';
 import { qualityName } from '../game/loot.js';
@@ -81,14 +81,22 @@ export function openOverseas(ui, back = null) {
   openExpeditions(ui, back, true);
 }
 
-export function openExpeditions(ui, back = null, overseas = false) {
+export function openTownRaid(ui, townId) {
+  return openExpeditions(ui, null, false, townId);
+}
+
+export function openExpeditions(ui, back = null, overseas = false, townId = null) {
   const g = ui.game;
-  // Only the raid record persists. A country visit keeps the Singapore
-  // scene parked while the traveller moves between towns.
+  const raid = TOWN_RAIDS.find(t => t.id === townId);
+  if (g.world.country && !raid) return ui.openWorldMap();
+  if (raid) {
+    const issue = entryIssue(g, raid, 0);
+    if (issue) { g.msg(issue, 'system'); return; }
+  }
   function departures() {
-    screen(ui, 'Overseas · Town raids', overseas ? back : directory, root => {
-      line(root, 'banner', 'assets/world/obj-home_chest.webp', 'Departing Singapore · Solo raids',
-        'Choose a country', 'Travel to a town and raid its stronghold. Each first clear earns local gear. Your return trip is free.');
+    screen(ui, 'Overseas travel', overseas ? back : directory, root => {
+      line(root, 'banner', 'assets/world/obj-home_chest.webp', 'Departing Singapore · Solo exploration',
+        'Choose a country', 'Roam freely, gather resources, hunt bosses and take town quests. Open the local map to find a raid or return home for free.');
       const options = el(root, 'div', 'routes');
       const alert = el(root, 'p', 'alert');
       alert.setAttribute('role', 'status');
@@ -96,36 +104,33 @@ export function openExpeditions(ui, back = null, overseas = false) {
         const towns = TOWN_RAIDS.filter(town => town.country === country);
         const clears = towns.reduce((n, town) => n + (g.expeditions?.[town.id]?.length || 0), 0);
         const go = button(options, '', () => {
-          const issue = entryIssue(g, towns[0], 0);
+          const issue = travelIssue(g);
           if (issue) { alert.textContent = issue; return; }
           g.releaseAttack?.();
           g.player.stick = null;
-          visit(country);
+          openCountryMap(ui, country, departures);
         }, 'departure');
         const strip = el(go, 'span', 'scenes');
         for (const town of towns) art(strip, siteArt(town), 'town');
         el(go, 'b', '', country);
         el(go, 'small', '', towns.map(t => t.name).join(' · '));
         el(go, 'small', '', clears + ' / ' + towns.length * EXPEDITION_TIERS.length + ' cleared');
-        el(go, 'span', 'depart', 'Travel to ' + country);
+        el(go, 'span', 'depart', (g.overseasVisits?.[country] ? 'Resume in ' : 'Travel to ') + country);
       }
-      alert.textContent = entryIssue(g, TOWN_RAIDS[0], 0);
-      el(root, 'p', 'hint', 'Take all three districts and defeat the boss to win a raid. Only completed raids are saved. Your character returns to the same spot in Singapore.');
+      alert.textContent = travelIssue(g);
+      el(root, 'p', 'hint', 'Each country remembers your last position. Reloading the game brings you back to your departure point in Singapore with your loot and quest progress.');
     });
   }
-  function visit(country, town) {
-    openCountryMap(ui, country, departures, place => {
-      const cleared = g.expeditions?.[place.id]?.length || 0;
-      preview(place, Math.min(cleared, EXPEDITION_TIERS.length - 1));
-    }, town);
-  }
-  const goBack = place => place.country ? () => visit(place.country, place.id) : directory;
+  const goBack = place => place.country ? () => {
+    ui.modal.locked = false;
+    ui.closeModal();
+  } : directory;
   function directory() {
     screen(ui, 'Singapore dungeons', back, root => {
       const cleared = EXPEDITIONS.reduce((sum, p) => sum + (g.expeditions?.[p.id]?.length || 0), 0);
       line(root, 'banner', 'assets/world/obj-home_chest.webp', 'Solo expeditions · ' + cleared + ' / 40 cleared',
         'Choose your next descent', 'Solve the lock, beat the sentry and choose a route to the boss. Each first clear earns a piece of gear.');
-      button(root, 'Overseas town raids · Malaysia & Indonesia', departures, 'primary');
+      button(root, 'Overseas · Malaysia & Indonesia', departures, 'primary');
       const list = el(root, 'div', 'routes');
       for (const place of EXPEDITIONS) {
         const count = g.expeditions?.[place.id]?.length || 0;
@@ -230,7 +235,8 @@ export function openExpeditions(ui, back = null, overseas = false) {
       button(root, 'Leave run · No rewards', exit, 'exit');
     }, active || !!place.country);
   }
-  if (overseas) departures();
+  if (raid) preview(raid, Math.min(g.expeditions?.[raid.id]?.length || 0, EXPEDITION_TIERS.length - 1));
+  else if (overseas) departures();
   else directory();
 }
 

@@ -149,6 +149,7 @@ function stamp(kind, phase) {
 // All placement is relative to the same authored landmarks in both layouts.
 const SQUARE = { x: 46, y: 46 }, BEACH = { x: 0, y: 83 };
 export function visitDistrictInlays(world, x0, y0, x1, y1, visit) {
+  if (world.country) return;
   const area = (start, width, height, name, paint) => {
     const origin = world.authoredTile?.(start) || start;
     const endX = Math.min(x1, origin.x + width), endY = Math.min(y1, origin.y + height);

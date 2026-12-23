@@ -109,15 +109,18 @@ the system.
 
 ## Overseas travel
 
-Open **Map → Overseas** or **Combat → Dungeons → Overseas town raids** outside
-combat. Choose Malaysia or Indonesia. Each country loads a separate travel
-map. Tap a town, click the route, use the arrow keys or press 1–3 to travel.
-Select **View raid** on arrival. In the final fight, hit the boss from each
-of the three named districts to secure the town. Guard against attacks that
-cover all lanes. A first clear on each difficulty earns local gear.
+Open **Map → Overseas** or **Combat → Dungeons → Overseas** outside combat.
+Choose Malaysia or Indonesia to load a separate playable world. Use the usual
+movement and combat controls, gather resources and speak to the local guide
+in each town. Complete the local errand to unlock a boss hunt. The country
+map shows towns, bosses, monsters and resources. Choose a destination to walk
+there. Within 12 tiles of town, choose **Raid** to challenge its stronghold.
 
-These solo trips pause the Singapore world. Return to Singapore to resume at
-your departure point. Your raid records and rewards carry over between trips.
+These solo trips pause the Singapore world. Use **Map → Return to Singapore**
+outside combat to go back to your departure point. The same character keeps
+gear, loot, skills and quest progress. Reloading starts in Singapore. Choose
+the country again to resume at its last saved position. Each country has its
+own respawn point and gravestone.
 
 ## Professions and quests
 

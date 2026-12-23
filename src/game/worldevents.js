@@ -628,6 +628,7 @@ export class WorldEvents {
 
   /** Resolve a control from the announcement or tracker to its live event. */
   current(id = this.active?.id) {
+    if (this.game.world.country) return null;
     const ev = this.active;
     return ev && ev.id === id && this.game.tickCount < ev.endTick ? ev : null;
   }

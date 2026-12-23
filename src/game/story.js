@@ -163,7 +163,7 @@ export class Story {
   // ---------------- The tick ----------------
   tick() {
     const g = this.game;
-    if (!this._ready || g.pendingStyleChoice || g.pendingClassChoice) return;   // not while the class picker is up
+    if (g.world?.country || !this._ready || g.pendingStyleChoice || g.pendingClassChoice) return;   // not while the class picker is up
     this._watchLines();
     this._checkChapters(false);
     this._tickEvent();

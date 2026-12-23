@@ -416,6 +416,7 @@ const MARINA_PROMENADE = [[184, 168.8, 0], [186.5, 169.07, 0.96], [188.2, 169.07
 const PROMENADE_JOINTS = { ink: '#857a68', light: '#fff9e9', across: 32, down: 16, strength: 0.85 };
 
 export function marinaPromenadePlan(world, tx0, ty0, tx1, ty1) {
+  if (world.country) return null;
   const anchor = { x: 184, y: 168 };
   const at = world.authoredTile?.(anchor) || anchor;
   const dx = at.x - anchor.x, dy = at.y - anchor.y;

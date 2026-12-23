@@ -1,3 +1,8 @@
+import { openOverseasAtlas } from './overseasAtlas.js';
+import { openOverseasQuests } from './overseasQuests.js';
+import { overseasQuestHint, followOverseasGoal } from '../game/overseasQuests.js';
+import { openTownRaid } from './expeditions.js';
+import { returnToSingapore } from './countryMap.js';
 import { clearGameTimer, gameNow, realNow, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
 import { unwrapChristmasGift } from '../game/christmas.js';
 import { awakeningCue } from '../game/awakenings.js';
@@ -494,7 +499,8 @@ export class UI {
     // A new size or a turned phone may show the hover line again (setHoverText).
     window.addEventListener('resize', () => {
       if (this._hoverHidden) { this._hoverHidden = false; this._hoverRecheck(); }
-      if (!this._touchLayout?.matches || !this._itemAnchor) return;
+      if (!this._cardOpen && !this.el.tooltip.classList.contains('hidden')) this.hideTooltip();
+      if (!this._itemAnchor) return;
       const popup = this._cardOpen ? this.el.tooltip : this.el.contextMenu;
       if (!popup.classList.contains('hidden')) this._placeItemPopup(popup, this._itemAnchor);
     });
@@ -1238,6 +1244,35 @@ export class UI {
     const el = this.el.tracker;
     if (!el) return;
     const g = this.game;
+    // Tap the header to fold it to one line; remembered on this device (hudease.js).
+    if (this._trkFolded === undefined) {
+      this._trkFolded = loadTrackerFolded();
+      el.addEventListener?.('click', (e) => {
+        const countryAction = e.target.closest?.('[data-country-go]')?.dataset.countryGo;
+        if (countryAction && this.game.world.country) {
+          if (countryAction === 'quests') return openOverseasQuests(this);
+          if (countryAction === 'go') return followOverseasGoal(this.game);
+          if (countryAction === 'map') return this.openWorldMap();
+          return this.openTownRaid(countryAction);
+        }
+        const go = e.target.closest?.('.trk-direct-go');
+        if (go) {
+          const id = go.closest?.('[data-trk-id]')?.dataset.trkId;
+          this._trkVisible.find((row) => row.id === id)?.go?.();
+          return;
+        }
+        const eventGo = e.target.closest?.('.trk-event-go');
+        if (eventGo) { runWorldEventNotice(this, eventGo.dataset.act); return; }
+        if (e.target.closest?.('.trk-craft-plan')) { this.openFeature(import('./craftingtrackerui.js'), 'openCraftingTracker'); return; }
+        if (e.target.closest?.('.trk-more')) { this.openObjectivePicker(); return; }
+        if (!e.target.closest?.('.trk-fold')) return;
+        this._trkFolded = !el.classList.contains('folded');
+        if (this.compactHud) this.compactHud.trackerPinned = !this._trkFolded;
+        saveTrackerFolded(this._trkFolded);
+        this.renderTracker();
+      });
+    }
+    if (g.world?.country) return this._countryTracker(g);
     if (this._starterHud && !g.jobClass) { el.classList.add('hidden'); return; }
     const goal = nextTrackerGoal(this);
     const event = g.worldEvents?.current?.();
@@ -1355,27 +1390,6 @@ export class UI {
     this._trkVisible = choices.size || lead ? rows.filter(({ id }) => id === mainId || id === lead || choices.has(id)) : rows.slice(0, 1);
     const starterCard = starter && rows.length === 1;
 
-    // Tap the header to fold it to one line; remembered on this device (hudease.js).
-    if (this._trkFolded === undefined) {
-      this._trkFolded = loadTrackerFolded();
-      el.addEventListener?.('click', (e) => {
-        const go = e.target.closest?.('.trk-direct-go');
-        if (go) {
-          const id = go.closest?.('[data-trk-id]')?.dataset.trkId;
-          this._trkVisible.find((row) => row.id === id)?.go?.();
-          return;
-        }
-        const eventGo = e.target.closest?.('.trk-event-go');
-        if (eventGo) { runWorldEventNotice(this, eventGo.dataset.act); return; }
-        if (e.target.closest?.('.trk-craft-plan')) { this.openFeature(import('./craftingtrackerui.js'), 'openCraftingTracker'); return; }
-        if (e.target.closest?.('.trk-more')) { this.openObjectivePicker(); return; }
-        if (!e.target.closest?.('.trk-fold')) return;
-        this._trkFolded = !el.classList.contains('folded');
-        if (this.compactHud) this.compactHud.trackerPinned = !this._trkFolded;
-        saveTrackerFolded(this._trkFolded);
-        this.renderTracker();
-      });
-    }
     const folded = this._trkFolded || this.compactHud?.foldObjectives(this._trkVisible, starterCard);
     this._trkSnapshot = {
       suggestion: this._wnTrack, boss: g.bossTrack, plan: g.craftingProject, event: event?.id,
@@ -1384,6 +1398,24 @@ export class UI {
       inputs: !this._trkFolded && this._trkVisible.some(({ id }) => /^(quest|job|craft):/.test(id)),
       live: this._trkVisible.some(({ id }) => /^(boss|event|bounty|pest|slayer):/.test(id)),
     };
+    this._paintTracker(rows, folded, mainId, starterCard);
+  }
+
+  _countryTracker(g) {
+    const town = g.world.towns.find(t => Math.max(Math.abs(g.player.x - t.x), Math.abs(g.player.y - t.y)) <= 12);
+    const hint = overseasQuestHint(g);
+    const action = (id, label) => '<button type="button" data-country-go="' + id + '">' + label + '</button>';
+    const html = '<div class="cm-goals"><b>' + escapeHtml(g.world.country) + '</b><span>' + escapeHtml(hint)
+      + '</span><div>' + (hint === 'All local quests complete' ? '' : action('go', 'Go'))
+      + action('quests', 'Quests') + action('map', 'Map') + (town ? action(town.id, 'Raid') : '') + '</div></div>';
+    this._trkSnapshot = null;
+    this._trkVisible = [{ id: 'country', html }];
+    const folded = this._trkFolded || this.compactHud?.foldObjectives(this._trkVisible, false);
+    this._paintTracker(this._trkVisible, folded, null, false);
+  }
+
+  _paintTracker(rows, folded, mainId, starterCard) {
+    const el = this.el.tracker;
     // When folded, trackerHTML reads only the number of visible rows.
     const visible = folded ? this._trkVisible : this._trkVisible.map(({ id, html }) => `<div data-trk-id="${escapeHtml(id)}"${id === mainId ? ' class="trk-primary"' : ''}>${html}</div>`);
     const html = trackerHTML(rows, folded, { visible, starter: starterCard });
@@ -6659,6 +6691,7 @@ export class UI {
       menu.appendChild(item);
     }
     menu.classList.remove('hidden');
+    menu.scrollTop = 0;
     this._placeItemPopup(menu, { x, y });
     if (opener) menu.querySelector('.ctx-item')?.focus({ preventScroll: true });
   }
@@ -6676,7 +6709,9 @@ export class UI {
     this._lastSkillTip = null;
     t.innerHTML = html;
     t.classList.remove('hidden');
+    t.scrollTop = 0;
     clearGameTimer(this._tipLinger);
+    this._tipLingerArmed = false;
     this._tipOwner = owner;
     this.moveTooltip(e);
     if (!this._tipGuard) {
@@ -6689,6 +6724,13 @@ export class UI {
       this._tipGuard = (ev) => {
         const o = this._tipOwner;
         if (this._cardOpen || t.classList.contains('hidden')) return;
+        // Long comparisons accept wheel and scrollbar input. Keep the tip
+        // open while crossing the gap from the item and reading inside it.
+        if (ev.type !== 'blur' && ev.type !== 'keydown' && ev.target?.nodeType && t.contains(ev.target)) {
+          clearGameTimer(this._tipLinger);
+          this._tipLingerArmed = false;
+          return;
+        }
         // A scroll closes it only if it moves the item: its own list, or the
         // page. (The chat log scrolls itself as lines arrive while you gather,
         // which used to close the tip with the mouse still resting on the item.)
@@ -6702,7 +6744,7 @@ export class UI {
         const host = ev.target?.closest?.('[data-tip-host]');
         if (host && o && !o.isConnected && host._tipGet) {   // the item was redrawn under the pointer
           const h = host._tipGet();
-          if (h) { t.innerHTML = h; this._tipOwner = host; clearGameTimer(this._tipLinger); return; }
+          if (h) { this.showTooltip(ev, h, host); return; }
         }
         if (host && host !== o) return;   // another item: its own hover shows its tip
         this._lingerHide();
@@ -6718,10 +6760,16 @@ export class UI {
 
   moveTooltip(e) {
     const t = this.el.tooltip;
-    // Beside the pointer, kept on screen: never past the far edges, and never
-    // above or left of the window when the tip is large.
-    t.style.left = Math.max(8, Math.min(e.clientX + 14, window.innerWidth - t.offsetWidth - 8)) + 'px';
-    t.style.top = Math.max(8, Math.min(e.clientY + 14, window.innerHeight - t.offsetHeight - 8)) + 'px';
+    // Flip the card at the far edges so it never covers the pointer when
+    // it needs its own scrollbar. Short tips still let clicks pass through.
+    const place = (pointer, size, edge) => {
+      const start = pointer + 14 + size <= edge - 8 ? pointer + 14 : pointer - size - 14;
+      return Math.max(8, Math.min(start, edge - size - 8)) + 'px';
+    };
+    const parent = t.offsetParent;
+    t.style.left = place(e.clientX, t.offsetWidth, parent?.clientWidth || window.innerWidth);
+    t.style.top = place(e.clientY, t.offsetHeight, parent?.clientHeight || window.innerHeight);
+    t.classList.toggle('tip-scroll', t.scrollHeight > t.clientHeight);
   }
 
   /** Close every item pop-up: the hover tip and a held-open touch card. */
@@ -7321,6 +7369,7 @@ export class UI {
 
   // MRT fast travel ----------------------------------------------------
   openWayfinding(obj) {
+    if (this.game.world.country) return this.openWorldMap(obj.overseasTown || obj);
     const sign = wayfindingInfo(this.game.world, obj);
     if (!sign) return;
     const type = obj.def.type;
@@ -7342,6 +7391,7 @@ export class UI {
   }
 
   openTransport(obj, back = null) {
+    if (this.game.world.country) return openOverseasAtlas(this, back);
     const { player, world } = this.game;
     const here = obj ? this._nearestStation(obj) : world.stations.find(s => s.x === player.x && s.y === player.y)?.id;
     // Station gates can be used under attack. A ride from the directory on
@@ -7369,6 +7419,7 @@ export class UI {
 
   // Dialogue -----------------------------------------------------------
   openDialogue(npc, given = null, questId = null) {   // `given`: a ready tree (a quest choice, pathui.js)
+    if (this.game.world.country && npc._spawnOpts?.overseasTown) return openOverseasQuests(this, null, npc._spawnOpts.overseasTown);
     if (npc.def.dialogue === 'slayer') return this.openSlayerMaster(npc);
     if (npc.def.dialogue === 'pest') return openPestOfficer(this, npc);   // Pest Control contracts (cullingui.js)
     if (npc.def.dialogue === 'museum') return this.openFeature(import('./museumui.js'), 'openMuseum', npc);   // Archaeology's museum (museumui.js)
@@ -7496,7 +7547,11 @@ export class UI {
     return !!started;
   }
 
+  openTownRaid(townId) { return openTownRaid(this, townId); }
+  returnToSingapore() { return returnToSingapore(this); }
+
   openWorldMap(focus = null, { back, view, local = false, returnTask } = {}) {
+    if (this.game.world.country) return openOverseasAtlas(this, back, focus);
     const game = this.game, world = game.world;
     const filters = this._mapFilters ??= new Set(['mrt', 'ferry', 'boss', 'bank', 'shop', 'monument']);
     let selected = focus && Number.isFinite(focus.x) && Number.isFinite(focus.y) ? focus : null;
@@ -7891,7 +7946,7 @@ export class UI {
     }
     // Other players use a mint centre and white rim. The gold selection
     // ring sits above other visitors, below quest pins and your own arrow.
-    const visitors = game.sharedIsland?.visible();
+    const visitors = !game.world.country && game.sharedIsland?.visible();
     if (visitors?.length) {
       for (const selected of [false, true]) for (const player of visitors) {
         const dx = player.x - px, dy = player.y - py;
@@ -7904,7 +7959,7 @@ export class UI {
       }
     }
     // Treasure-trail dig spot (pulsing gold).
-    if (game.clue) {
+    if (game.clue && !game.world.country) {
       const spot = game.clue.spots[game.clue.step];
       if (spot) {
         const dx = spot.x - px, dy = spot.y - py;
@@ -7915,7 +7970,7 @@ export class UI {
         }
       }
     }
-    drawEventMarker(ctx, game, W, H, px, py, radius, scale, MR - 6);   // a world event: here, or which way (inside the ring)
+    if (!game.world.country) drawEventMarker(ctx, game, W, H, px, py, radius, scale, MR - 6);
     drawBossLairs(ctx, game, W, H, px, py, radius, scale, MR - 6, dpr, pulse);   // dead bosses' lairs, and the boss you track (bossfinderui.js)
     // Quest markers on top: a gold diamond with a navy edge in a gently
     // pulsing glow.

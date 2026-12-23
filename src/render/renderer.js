@@ -428,6 +428,39 @@ class FrameDrawList {
   }
 }
 
+// The town centre uses the same illustrated skyline as its atlas pin. Keep
+// the footprint, fade and draw order of a building, including while loading.
+const townArt = new Map();
+function drawTownCentre(ctx, o, x, y, fade) {
+  if (typeof Image === 'undefined') return false;
+  let art = townArt.get(o.overseasTown);
+  if (!art) {
+    art = new Image();
+    art.src = 'assets/overseas/' + o.overseasTown + '.webp';
+    townArt.set(o.overseasTown, art);
+  }
+  if (!art.complete || !art.naturalWidth) return false;
+  const size = o.def.footprint[0] * TILE, foot = y + TILE / 2;
+  ctx.save();
+  ctx.globalAlpha *= fade;
+  ctx.fillStyle = 'rgba(24,43,45,.28)';
+  ctx.beginPath();
+  ctx.ellipse(x, foot - 5, size * .48, size * .09, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.drawImage(art, x - size / 2, foot - size, size, size);
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#142c38';
+  ctx.fillStyle = '#fff5d7';
+  ctx.strokeText(o.def.name, x, foot - 5, size);
+  ctx.fillText(o.def.name, x, foot - 5, size);
+  ctx.restore();
+  return true;
+}
+
 export class Renderer {
   constructor(game, canvas, ctx) {
     this.game = game;
@@ -438,6 +471,7 @@ export class Renderer {
     // is too big for one canvas (phones cap canvas size), so it's baked in
     // chunks of TERRAIN_CHUNK tiles, built as they come into view.
     this.terrainCanvas = this._buildTerrainCache();
+    this._renderWorld = game.world;
     this._vig = null; // cached vignette (rebuilt on resize)
     // Atmosphere and life (see ambience.js / critters.js): the region's colour
     // mood easing toward the current one, objects reacting to you, critters.
@@ -566,11 +600,35 @@ export class Renderer {
     return box;
   }
 
+  // Canvas chunks are keyed by tile coordinates. Two countries can share
+  // those coordinates, even when their terrain and inhabitants differ.
+  _rebindWorld(world) {
+    if (this._renderWorld === world) return;
+    this._renderWorld = world;
+    if (this.terrainCanvas) {
+      this.terrainCanvas.chunks.clear();
+      this.terrainCanvas.order.length = 0;
+    }
+    this._visChunks = this._warmCanvasView = null;
+    this._travelPreview = this._routeArt = null;
+    this._travelForecast.reset();
+    this._meal = this._nextServe = null;
+    this._foeWait = 0;
+    this._hpShown = -1;
+    this.tfx = new TerrainFx();
+    this.react = new ObjectReactions();
+    this.clearance = new InteractionClearance();
+    this.critters = new Critters();
+    this.amb = new AmbientLife();
+    this.postcards = new RegionPostcards();
+  }
+
   // Visual time stops during a pause. The warm-up budget uses actual work time.
   render(timeMs, frameStart = performance.now(), sampleDepth = true) {
     const { game } = this;
     const W = game.world;
-    const gateMonument = gateShrineObject(game);
+    this._rebindWorld(W);
+    const gateMonument = !W.country && gateShrineObject(game);
     const tallMonuments = gateMonument ? [gateMonument] : game.townMonuments || [];
     if (!gateMonument) this._gateMonumentAlpha = 1;
     if (this._ctxMain && this.ctx === this.depth.g) this.ctx = this._ctxMain;   // a frame that failed mid-ground
@@ -764,9 +822,11 @@ export class Renderer {
       this.depth.relief = W.relief;   // things on raised ground cast from where they stand (relief.js)
       this.depth.castShadows(ctx, casters, W.landmarks, ox, oy, vw, vh, dayPhase, timeMs, ground ? this.depth.G : dpr, sky, lean);
     }
-    drawHomeAlbum(ctx, game, ox, oy, vw, vh);
-    drawHomeTextile(ctx, game, ox, oy, vw, vh);
-    const service = game.player.alive && heritageService(game.world, game.player);
+    if (!W.country) {
+      drawHomeAlbum(ctx, game, ox, oy, vw, vh);
+      drawHomeTextile(ctx, game, ox, oy, vw, vh);
+    }
+    const service = !W.country && game.player.alive && heritageService(game.world, game.player);
     if (service && game.hover?.obj !== service) drawHeritageServiceCue(ctx, service, ox, oy);
     // Where each fire's warmth reaches (firewarmth.js), on the ground under everyone.
     drawWarmthAreas(ctx, W, ox, oy, vw, vh, timeMs, !!game.lowFx, calm);
@@ -785,7 +845,7 @@ export class Renderer {
     const queue = this._drawList ||= new FrameDrawList();
     const drawables = queue.begin();
     this._travelHitCount = 0;
-    if (!collectMarinaSkyline(drawables, () => ctx, W, ox, oy, vw, vh, waterDrop)) {
+    if (!W.country && !collectMarinaSkyline(drawables, () => ctx, W, ox, oy, vw, vh, waterDrop)) {
       collectCoastalBackdrop(drawables, () => ctx, W, ox, oy, vw, vh, waterDrop);
     }
     this.critters.collectStanding(main, W, ox, oy, drawables);
@@ -843,7 +903,7 @@ export class Renderer {
       queue.add(sortY, prop.mounted ? 1.1 : 1, lf, drawProp, prop, 0,
         !prop.scene && !!(prop.art || prop.design || prop.def?.type === 'scenery'));
     }
-    collectHomecomingArt(game, ctx, drawables, x0, y0, x1, y1, ox, oy);
+    if (!W.country) collectHomecomingArt(game, ctx, drawables, x0, y0, x1, y1, ox, oy);
     this.fest.collect(game, () => this.ctx, x0, y0, x1, y1, ox, oy, timeMs, trim || calm, drawables);   // festival strings and poles
     collectBoardwalkRails(drawables, () => this.ctx, W, x0, y0, x1, y1, ox, oy);
     // Shared painters read the current frame's light, camera, fades and
@@ -975,7 +1035,10 @@ export class Renderer {
       queue.add(o.y + 0.4, 1, 0, () => {
         const cover = this.clearance.objectAlpha(ctx, o, cx, cy, timeMs);
         if (cover < 1) { ctx.save(); ctx.globalAlpha *= cover; }
-        drawObjectSprite(ctx, o, cx, cy, timeMs, false, false, Math.min(1, fade / cover), buildingLight);
+        const alpha = Math.min(1, fade / cover);
+        if (!o.overseasTown || !drawTownCentre(ctx, o, cx, cy, alpha)) {
+          drawObjectSprite(ctx, o, cx, cy, timeMs, false, false, alpha, buildingLight);
+        }
         if (cover < 1) ctx.restore();
       }, o, riseMark);
     }
@@ -1258,7 +1321,7 @@ export class Renderer {
     }
     // Visitors share the scene's depth pass but never enter the NPC index.
     // Paint before the hero at equal depth so standing together stays clear.
-    const visitors = game.sharedIsland?.visible();
+    const visitors = W.country ? null : game.sharedIsland?.visible();
     if (visitors?.length || this._islandPlayers?.rows.length) {
       const players = this._islandPlayers ||= new IslandPlayers();
       const hero = heroSprite && (dive || heroTile.renderCenter());
@@ -1768,7 +1831,7 @@ export class Renderer {
 
   // A bobbing golden ✕ over the current treasure-trail dig spot.
   _drawClueMarker(ox, oy, vw, vh, t) {
-    const clue = this.game.clue;
+    const clue = !this.game.world.country && this.game.clue;
     if (!clue) return;
     const spot = clue.spots[clue.step];
     if (!spot) return;

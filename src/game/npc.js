@@ -8,6 +8,7 @@ import { creatureRestDue, creatureTick } from './creaturelife.js';
 import { nearWater, waterRange } from './habitats.js';
 import { MECH_LEAVE, MECH_RANGE } from './bossmech.js';
 import { resetParts } from './bossParts.js';
+import { OVERSEAS_BOARDS } from '../data/overseasQuests.js';
 
 // Build a per-instance def from the shared registry entry plus spawn overrides.
 // Supported opts: { aggressive:false } pacifies a mob, { aggressive:true } makes
@@ -17,6 +18,12 @@ import { resetParts } from './bossParts.js';
 // keeps it aggroing even against a player who's normally "too strong" for it to bother.
 function applySpawnOpts(base, opts) {
   const def = { ...base };
+  const board = OVERSEAS_BOARDS[opts.overseasTown];
+  if (board) {
+    def.name = board.giver;
+    def.examine = board.giver + ' has work for adventurers in ' + board.name + '.';
+    def.wander = 0;
+  }
   if (opts.aggressive === false) { def.aggressive = false; def.aggroRange = 0; }
   else if (opts.aggressive === true) { def.aggressive = true; def.aggroRange = base.aggroRange || 4; }
   if (opts.ignoreLevelGate) def.ignoreLevelGate = true;

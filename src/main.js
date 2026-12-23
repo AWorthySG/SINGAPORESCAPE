@@ -1011,6 +1011,7 @@ if (returningToPlay && title.active && game.jobClass && !game.pendingStyleChoice
 splash && splash.addEventListener('click', (e) => { if (e.target === splash) hideSplash(); });
 
 game.sharedIsland = new SharedIsland(game, cloudSync, () => !title.active && !leavingSession &&
+  !game.world.country &&
   cloudSync.canPlay && !cloudSync.choice && !cloudSync._handingOff && !document.body.inert && !gameRoot.inert &&
   !background.running && !game.backgroundProgress && (!game.pvpScene || game.pvpScene.format === 'island-raid' ||
     game.pvpScene.format === 'island-exchange') &&

@@ -19,10 +19,10 @@ test('each separate travel chart reaches every town in that country exactly once
   }
 });
 
-function traveller() {
+function traveller(place = TOWN_RAIDS[0]) {
   const bag = [];
   return {
-    jobClass: 'knight', player: { alive: true }, world: { zoneAt: () => null }, _inCombat: () => false,
+    jobClass: 'knight', player: { alive: true, x: 9, y: 9 }, world: { country: place.country, towns: [{ id: place.id, x: 9, y: 9 }], zoneAt: () => null }, _inCombat: () => false,
     bag, inventory: { add: (...args) => bag.push(args) }, msg() {},
   };
 }
@@ -109,7 +109,7 @@ test('an ordinary guard, a sentry fight and an island boss never capture distric
 test('all six towns can be taken cleanly on every tier and each awards its own gear once per tier', () => {
   const rewards = new Set();
   for (const place of TOWN_RAIDS) {
-    const g = traveller();
+    const g = traveller(place);
     assert.equal(new Set(place.districts).size, 3);
     assert.ok(place.districts.every(name => name.length > 0 && name.length < 11));
     for (const tier of EXPEDITION_TIERS.keys()) {
