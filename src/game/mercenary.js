@@ -208,7 +208,7 @@ export function allyCleave(game, target, dmg, byPlayer = false) {
     const d = Math.min(o.hp, Math.max(1, Math.round(dmg * share)));
     if (byPlayer) game._damageFoeFromAttack(o, d); else o.takeDamage(d);
     allySplat(game, o, d, '#ffb347');
-    allyXp(game, d);
+    allyXp(game, o, d);
     if (!o.target) o.target = game.player;
     if (o.hp <= 0) game.killNpc(o, { byAlly: true });
     hit++;
@@ -284,7 +284,7 @@ export function mercTick(game, m) {
           game.bus.emit('sfx', impactCue(target.def, target.npcId, critX > 0), target);
           allyCleave(game, target, dmg);   // the coins scatter into foes beside the target
           // Every hit by the Merchant's allies earns the Merchant the full combat XP.
-          allyXp(game, dmg);
+          allyXp(game, target, dmg);
         }
       }
       if (!target.target) target.target = p;
@@ -350,11 +350,12 @@ function allySplat(game, n, d, tint, critX = 0) {
 
 /** Ally XP is pooled and handed over once a tick: every XP gain redraws the
  *  Skills panel, so hundreds of small gains a tick froze the page. */
-function allyXp(game, dmg) {
+function allyXp(game, foe, dmg) {
   game._allyNews = game._allyNews || { spawned: 0, xp: {} };
   const pool = game._allyNews.xp;
   // Allies throw coins, so every hit they land trains Ranged (with Defence and Hitpoints).
-  for (const x of combatXpRanged(game.player.style, dmg)) pool[x.skill] = (pool[x.skill] || 0) + x.xp * game.combatXpMult();
+  const mult = game.combatXpMult(foe);
+  for (const x of combatXpRanged(game.player.style, dmg)) pool[x.skill] = (pool[x.skill] || 0) + x.xp * mult;
 }
 
 /** Once a tick (from the game tick): give the pooled XP and post one line

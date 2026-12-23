@@ -118,7 +118,7 @@ function landFollowUp(game, npc, damage, tint) {
   game.addHitsplat(npc, d, { tint });
   // Say so now and then, not on every follow-up (casts come quickly).
   if (!(npc._circledUntil > game.tickCount)) { npc._circledUntil = game.tickCount + 10; game.addHitsplat(npc, 0, { text: 'Circling back!' }); }
-  const m = game.combatXpMult();
+  const m = game.combatXpMult(npc);
   for (const x of magicXp(d)) game.skills.addXp(x.skill, x.xp * m);
   if (!npc.target) npc.target = game.player;
   if (npc.hp <= 0) game.killNpc(npc);
@@ -177,7 +177,7 @@ function brandFoe(game, npc, dmg, raw, spell) {
   game.addHitsplat(npc, d, { tint: ELEMENTS[spell.element].splat, crit: true });
   game.addHitsplat(npc, 0, { text: 'Brands burst!' });
   fx(game, 'flare', npc, 560);
-  const m = game.combatXpMult();
+  const m = game.combatXpMult(npc);
   for (const x of magicXp(d)) game.skills.addXp(x.skill, x.xp * m);
   if (!npc.target) npc.target = game.player;
   if (npc.hp <= 0) game.killNpc(npc);

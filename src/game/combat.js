@@ -36,6 +36,19 @@ export function combatLevelXpMult(level) {
   const { from, to, max } = COMBAT_LEVEL_XP;
   return 1 + (max - 1) * Math.min(1, Math.max(0, ((level || 1) - from) / (to - from)));
 }
+
+// Bonus percentage for fighting above your level. Up to 2×, the bonus
+// matches the level gap (1.25× → +25%, 1.5× → +50%). Taper through
+// 5× → +200% and 10× → +300%. Pay the same tenth that the HUD shows.
+export function bossLevelXpPercent(fightLevel, def) {
+  if (!def?.boss || !(fightLevel > 0) || !(def.level > fightLevel)) return 0;
+  const ratio = def.level / fightLevel;
+  if (ratio >= 10) return 300;
+  const bonus = ratio <= 2 ? (ratio - 1) * 100
+    : ratio <= 5 ? 100 + (ratio - 2) * 100 / 3
+      : 200 + (ratio - 5) * 20;
+  return Math.min(299.9, Math.max(.1, Math.round(bonus * 10) / 10));
+}
 const spread = (skill, amount) => [
   { skill, xp: amount * (skill === 'magic' ? RATES.magic : RATES.skill) },
   { skill: 'defence', xp: amount * RATES.defence },

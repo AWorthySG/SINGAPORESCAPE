@@ -39,19 +39,22 @@ export const wizardPlaystyle = {
     const power = damage * (target.def.hpScale || 1) * 0.6;
     const foes = foesAround(game, target, RUNE_RADIUS, target);
     if (isFoe(target)) foes.unshift(target);
-    let struck = 0, dealt = 0;
+    let struck = 0, xpDamage = 0;
     for (const foe of foes) {
       if (foe !== target && game._aoeSpares(foe)) continue;
       const hit = Math.max(1, Math.round(power / (foe.def.hpScale || 1)));
-      dealt += game._applyAttackDot(foe, hit, RUNE_TINT);
+      // One burst can hit both a boss and ordinary foes. Weight only the
+      // boss's share, keeping the single XP payout after the last hit.
+      const dealt = game._applyAttackDot(foe, hit, RUNE_TINT);
+      xpDamage += dealt * (foe.def.boss ? game.bossLevelXpMult(foe) : 1);
       if (!foe.target) foe.target = game.player;
       // The attack in progress handles the primary target's death.
       if (foe !== target && foe.hp <= 0) game.killNpc(foe);
       if (++struck >= RUNE_FOES) break;
     }
-    if (dealt > 0) {
+    if (xpDamage > 0) {
       const mult = game.combatXpMult();
-      for (const { skill, xp } of magicXp(dealt)) game.skills.addXp(skill, xp * mult);
+      for (const { skill, xp } of magicXp(xpDamage)) game.skills.addXp(skill, xp * mult);
     }
   },
 

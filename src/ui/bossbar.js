@@ -22,7 +22,7 @@ import { ALL_BOSS_IDS, rankOf } from '../data/npcs.js';
 import { RACES } from '../data/races.js';
 import { setText } from './uifx.js';
 import { hudFlag } from './hudflags.js';
-import { bossTypeOf } from '../game/combat.js';
+import { bossLevelXpPercent, bossTypeOf } from '../game/combat.js';
 import { debuffCaption, debuffTooltip, foeDebuffs } from '../game/debuffs.js';
 import { reactionStatus } from '../game/elementalReactions.js';
 
@@ -125,6 +125,10 @@ const FOE_KIND_LABELS = { boss: 'Boss', champion: 'Champion', normal: 'Normal mo
 /** Everything the bar shows for `boss`, as plain data. */
 export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
   const def = boss.def || {};
+  const kind = foeKind(boss);
+  // Threat is cached for several ticks, but a level-up can change XP now.
+  const fightLevel = kind === 'boss' ? game.fightLevel?.() : null;
+  const bonus = fightLevel ? bossLevelXpPercent(fightLevel, def) : null;
   const armour = bossTypeOf(def);
   const target = battleBarTarget(game, boss);
   const debuffs = foeDebuffs(game, boss);
@@ -140,10 +144,15 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
     });
   }
   return {
-    kind: foeKind(boss),
+    kind,
     name: `${boss.champion ? '★ ' : ''}${boss.name}`,
     rank: rankOf(def),   // its rank badge before the name ('dire'), or '' for none
     level: `Lv ${def.level || 1}`,
+    levelXp: bonus == null ? null : {
+      label: `Level gap +${bonus}% XP`,
+      detail: `Your fight level is ${fightLevel}. You earn +${bonus}% combat XP for damaging and defeating this level ${def.level || 1} boss. `
+        + (bonus ? 'This stacks with your other XP bonuses.' : 'Target a boss above your fight level for a bonus.'),
+    },
     life: lifeText(boss.hp, boss.maxHp),
     pct: Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100)),
     phase: def.boss ? bossPhase(boss) : null,
@@ -173,6 +182,12 @@ function parts(ui) {
   const rank = nameEl.querySelector('.bb-rank');
   rank.addEventListener('error', () => { rank.hidden = true; });
   const race = q('#boss-bar-race'), raceArt = race?.querySelector('img'), raceFallback = race?.querySelector('.bb-race-fallback');
+  const levelXp = race?.ownerDocument?.createElement('span');
+  if (levelXp) {
+    levelXp.className = 'bb-level-xp';
+    levelXp.hidden = true;
+    race.appendChild(levelXp);
+  }
   raceArt?.addEventListener('load', () => { raceArt.hidden = false; raceFallback.hidden = true; });
   raceArt?.addEventListener('error', () => { raceArt.hidden = true; raceFallback.hidden = false; });
   ui._bb = {
@@ -192,7 +207,7 @@ function parts(ui) {
     life: q('#boss-bar-life'),
     cast: q('#boss-bar-cast'),
     info: q('#boss-bar-info'),
-    raceArt, raceFallback, raceName: race?.querySelector('.bb-race-name'),
+    raceArt, raceFallback, raceName: race?.querySelector('.bb-race-name'), levelXp,
     threat: null, threatAt: -99, castFor: null, sig: '',
   };
   return ui._bb;
@@ -386,6 +401,12 @@ export function renderBossBar(ui, boss) {
     if (m.rank) { b.rank.src = rankBadgeSrc(m.rank); b.rank.title = m.rank.charAt(0).toUpperCase() + m.rank.slice(1); }
   }
   setText(b.lvl, m.level);
+  if (b.levelXp) {
+    if (b.levelXp.hidden === Boolean(m.levelXp)) b.levelXp.hidden = !m.levelXp;
+    setText(b.levelXp, m.levelXp?.label ?? '');
+    const detail = m.levelXp?.detail ?? '';
+    if (b.levelXp.title !== detail) b.levelXp.title = detail;
+  }
   setText(b.life, m.life);
   renderPhase(b, boss, m.phase, g);
   const target = battleBarTarget(g, boss);
@@ -413,7 +434,7 @@ export function renderBossBar(ui, boss) {
     'Phase ' + m.phase.number + ' of ' + m.phase.total, m.phase.name, m.phase.hint,
     m.phase.nextAt == null ? 'Final phase' : 'Next phase at ' + m.phase.nextAt + '% HP',
   ].join(' · ');
-  const details = [info, m.armourType?.hint, phaseNote].filter(Boolean).join(' · ');
+  const details = [info, m.levelXp?.detail, m.armourType?.hint, phaseNote].filter(Boolean).join(' · ');
   if (b.info) setText(b.info, details);
   if (b.raceArt) {
     const tag = targetTagParts(g, boss);
@@ -465,15 +486,15 @@ export function renderBossBar(ui, boss) {
   }
   // The portrait: set once per foe (it only changes when the foe does).
   const pe = b.portrait;
-  if (pe) {
-    const title = [m.name, m.level, details, 'Open Monster Codex'].filter(Boolean).join(' · ');
-    if (pe.title !== title) pe.title = title;
-  }
   if (ui._bossPortraitFor !== boss) {
     ui._bossPortraitFor = boss;
     ui._bossPortraitHp = undefined;
     pe?.classList.remove('hit', 'hit2');
     if (pe) renderPortrait(pe, boss, () => ui._bossPortraitFor);
+  }
+  if (pe) {
+    const title = [m.name, m.level, details, 'Open Monster Codex'].filter(Boolean).join(' · ');
+    if (pe.title !== title) pe.title = title;
   }
   // A flash on the portrait when the foe takes a hit. Two classes with the same
   // keyframes take turns: switching the animation's name restarts it, where

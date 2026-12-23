@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { Game } from '../src/game/game.js';
+import { bossLevelXpPercent } from '../src/game/combat.js';
 import { saveGame, clearSave } from '../src/game/save.js';
 import { SAVE_KEY, TICK_MS } from '../src/config.js';
 import { hudNumber, chebyshev } from '../src/core/utils.js';
@@ -43,6 +44,56 @@ function bossBeside(g, id) {
   boss._combatAI = () => {};
   return boss;
 }
+
+test('boss level XP follows the ratio between milestones, caps at 10× and ignores non-bosses', () => {
+  for (const [level, pct] of [[50, 0], [100, 0], [125, 25], [150, 50], [200, 100],
+    [300, 133.3], [500, 200], [750, 250], [1000, 300], [80000, 300]]) {
+    assert.equal(bossLevelXpPercent(100, { boss: true, level }), pct);
+  }
+  assert.equal(bossLevelXpPercent(100, { level: 80000, champion: true }), 0);
+  assert.equal(bossLevelXpPercent(0, { boss: true, level: 80000 }), 0);
+});
+
+test('mixed area damage pays the boss bonus on only its share, without increasing healing', () => {
+  const game = freshGame();
+  game.fightLevel = () => 100;
+  const boss = bossBeside(game, 'chilli_crab');
+  boss.def = { ...boss.def, level: 200, hpScale: 1 };
+  const mob = { x: boss.x, y: boss.y, hp: 100, alive: true, attackable: true, target: game.player,
+    def: { level: 400 }, takeDamage(n) { this.hp -= n; } };
+  game._actionNpcs = () => [boss, mob];
+  game._aoeCrit = dmg => ({ dmg });
+  const rate = game.combatXpMult();
+  assert.equal(game.combatXpMult(mob), rate);
+  assert.equal(game.combatXpMult(boss), 2 * rate);
+  let xp = 0;
+  game.skills.addXp = (skill, amount) => { if (skill === 'magic') xp += amount; };
+  game.spawnHitSparks = game.addHitsplat = () => {};
+  const dealt = game._spellSplash({ x: boss.x, y: boss.y }, 10, { element: 'wind' }, false);
+  assert.equal(dealt, 20);
+  assert.ok(Math.abs(xp - 30 * .75 * rate) < 1e-8);
+});
+
+test('boss progress is paid once and the kill bonus uses the same rate as the remaining HP reward', () => {
+  const game = freshGame(), boss = bossBeside(game, 'chilli_crab');
+  boss.def = { ...boss.def, level: 200, hpScale: 1, siege: 1 };
+  game.fightLevel = () => 100;
+  const attack = [];
+  game.skills.addXp = (skill, amount) => {
+    if (skill === 'attack') attack.push(amount);
+    if (attack.length === 2) game.fightLevel = () => 200;
+    return amount;
+  };
+  boss.eliteLowestHp = boss.hp = 5000;
+  game._payEliteProgress(boss);
+  game._payEliteProgress(boss);
+  assert.equal(boss.eliteXpPaid, 1500);
+  assert.deepEqual(attack, [1500 * 4 * game.combatXpMult() * 2]);
+  game.killNpc(boss);
+  const rate = game.combatXpMult() * 2; // includes the new kill streak
+  assert.equal(attack[1], (10000 * 3 - 1500 * 4) * rate);
+  assert.equal(attack[2], Math.round(200 * 4000 * rate));
+});
 
 test('hudNumber: short HUD numbers with one decimal once shortened', () => {
   assert.equal(hudNumber(0), '0');

@@ -118,7 +118,7 @@ import {
   playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, hitRollMin, skillDamageBoost, activeStrikeDamage, scaleSkillRoll, ultimateHitScale, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
   playerRangedVsNpc, arrowShot, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, critMultiplier, expectedCritMultiplier, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
-  playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
+  playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, bossLevelXpPercent, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
   bossTypeOf, bossTypeDmgMult, bossGrazeMult, bossBreakMult, staggerFoe, expireDamageStacks } from './combat.js';
 import { ABILITY_BY_ID, abilitiesFor, vehiclePassive, AWORTHY_RESOLVE, CLASS_TECHNIQUES, CLASS_TECHNIQUE_SHORTCUT, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
@@ -274,6 +274,14 @@ const STREAK_WINDOW_TICKS = 50;
 // the amount, and the gear, rare-table and upgrade-material rolls are richer.
 const BOSS_XP_PER_LEVEL = 4000;
 const ELITE_XP_PROGRESS = 0.30;
+
+// Pay one hit at one rate even if its fighting skill levels up before the
+// Defence and Hitpoints grants. Area attacks can reuse their common rate.
+function grantDamageXp(game, npc, rewards, sharedRate) {
+  const rate = game.combatXpMult(npc, sharedRate);
+  for (const { skill, xp } of rewards) game.skills.addXp(skill, xp * rate);
+}
+
 const ABILITY_QUEUE_TICKS = 2;
 export { COIN_LOOT_MULT } from '../data/combatDrops.js';
 // Whip ricochet: bounces after each landed lash (one more at full Rhythm), and their share of the hit.
@@ -3490,7 +3498,10 @@ export class Game extends GameFields {
       raw += dmg;
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
       this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), strike });
-      if (dmg > 0) { this.spawnHitSparks(npc, (c.crit || fancy) ? '#ffd24a' : '#fff2b0', this.jobClass, strike); for (const x of combatXp(this.player.style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult()); }
+      if (dmg > 0) {
+        this.spawnHitSparks(npc, (c.crit || fancy) ? '#ffd24a' : '#fff2b0', this.jobClass, strike);
+        grantDamageXp(this, npc, combatXp(this.player.style, dmg));
+      }
       total += dmg;
     }
     const primaryRaw = raw;
@@ -3532,7 +3543,7 @@ export class Game extends GameFields {
     const ranged = this.combatMode() === 'ranged';
     if (dmg > 0) {
       this.spawnHitSparks(npc, !ranged && c.crit ? '#ffd24a' : '#e6f2ff', this.jobClass, strike);
-      for (const x of (ranged ? combatXpRanged : combatXp)(ranged ? this.player.rangedStyle : this.player.style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
+      grantDamageXp(this, npc, (ranged ? combatXpRanged : combatXp)(ranged ? this.player.rangedStyle : this.player.style, dmg));
     }
     // Area hits that follow (cleave, ricochet) stay with the main hand's crit chance.
     this._aoeCritCh = mods.critCh;
@@ -4937,7 +4948,7 @@ export class Game extends GameFields {
         this._applyPlayerHit(t, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax) });
         if (dmg > 0) {
           this.spawnHitSparks(t, (c.crit || fancy) ? '#ffd24a' : '#ffb0d8');
-          for (const x of combatXpDance(style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
+          grantDamageXp(this, t, combatXpDance(style, dmg));
           this.danceRhythm = Math.min(RHYTHM_MAX, this.danceRhythm + 1);
         } else if (t === npc) this.danceRhythm = 0;
         total += dmg;
@@ -4998,7 +5009,7 @@ export class Game extends GameFields {
       }
       this.addHitsplat(o, d, { aoe: true, tint: '#ffe28a', critX: c.critX, strike });
       this.spawnHitSparks(o, '#ffe28a', this.jobClass, strike);
-      for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * m);
+      grantDamageXp(this, o, combatXpRanged(style, d), m);
       if (!o.target) o.target = p;
       if (o.hp <= 0) this.killNpc(o);
     }
@@ -5032,7 +5043,7 @@ export class Game extends GameFields {
       const d = Math.min(o.hp, c.dmg);
       this._damageFoeFromAttack(o, d);
       this.addHitsplat(o, d, { aoe: true, tint: '#d9c45a', critX: c.critX });
-      for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * m);
+      grantDamageXp(this, o, combatXpRanged(style, d), m);
       if (!o.target) o.target = p;
       if (o.hp <= 0) this.killNpc(o);
     }
@@ -5093,7 +5104,7 @@ export class Game extends GameFields {
         this._projectile(o, tint, shot, 0, !!c.critX, { ammo, landed: first && d > 0, burst: 1 }, release);
         this._damageFoeFromAttack(o, d);
         this.addHitsplat(o, d, { aoe: true, noMerge: true, tint: '#d9c45a', critX: c.critX });
-        for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * m);
+        grantDamageXp(this, o, combatXpRanged(style, d), m);
         if (!o.target) o.target = p;
         if (o.hp <= 0) this.killNpc(o);
       }
@@ -5120,7 +5131,7 @@ export class Game extends GameFields {
       if (reelIn(this, o)) this._knock(o, p, true);
       this.addHitsplat(o, d, { aoe: true, tint: '#7bd9e8', critX: c.critX });
       this.spawnHitSparks(o, '#b2e8ee');
-      for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * xp);
+      grantDamageXp(this, o, combatXpRanged(style, d), xp);
       if (!o.target) o.target = p;
       if (o.hp <= 0) this.killNpc(o);
       if (++struck === FISHER_SPLASH_FOES) break;
@@ -5162,7 +5173,7 @@ export class Game extends GameFields {
       this.spawnHitSparks(o, '#ffd9a0');
       const xp = mode === 'ranged' ? combatXpRanged(p.style, d) : mode === 'magic'
         ? magicXp(d) : mode === 'dance' ? combatXpDance(p.danceStyle, d) : combatXp(p.style, d);
-      for (const x of xp) this.skills.addXp(x.skill, x.xp * m);
+      grantDamageXp(this, o, xp, m);
       if (!o.target) o.target = p;
       if (o.hp <= 0) this.killNpc(o);
     }
@@ -5194,7 +5205,7 @@ export class Game extends GameFields {
       this._damageFoeFromAttack(next, d);
       this.addHitsplat(next, d, { aoe: true, tint: '#ff8ac0', critX: c.critX });
       this.spawnHitSparks(next, '#ffb0d8');
-      for (const x of combatXpDance(p.danceStyle, d)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
+      grantDamageXp(this, next, combatXpDance(p.danceStyle, d));
       if (stun && next.hp > 0) this._stunFoe(next, stun * 2);
       if (!next.target) next.target = p;
       if (next.hp <= 0) this.killNpc(next);
@@ -5256,7 +5267,7 @@ export class Game extends GameFields {
       const d = Math.min(o.hp, c.dmg);
       this._damageFoeFromAttack(o, d);
       // Cleave damage earns combat XP like any other hit.
-      for (const x of combatXp(this.player.style, d)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
+      grantDamageXp(this, o, combatXp(this.player.style, d));
       this.addHitsplat(o, d, { aoe: true, tint: '#ffb347', critX: c.critX });
       this.spawnHitSparks(o, '#ffd9a0');
       hitFoes.push(o);
@@ -5462,7 +5473,7 @@ export class Game extends GameFields {
       if (dmg > 0) {
         // Arrows and profession shots paint their own impact on arrival.
         if (!professionShot && shot !== 'arrow') this.spawnHitSparks(npc, '#cfe0a0', this.jobClass, strike);
-        for (const x of combatXpRanged(style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
+        grantDamageXp(this, npc, combatXpRanged(style, dmg));
       }
       total += dmg;
       // Gunslinger weaves two real pistol shots into the burst. The usual
@@ -5525,7 +5536,7 @@ export class Game extends GameFields {
         const d = Math.min(o.hp, c.dmg);
         this._damageFoeFromAttack(o, d);
         this.addHitsplat(o, d, { aoe: true, tint: '#cfd8e6', critX: c.critX });
-        for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
+        grantDamageXp(this, o, combatXpRanged(style, d));
         if (!o.target) o.target = p;
         if (o.hp <= 0) this.killNpc(o);
       }
@@ -5571,7 +5582,8 @@ export class Game extends GameFields {
       if (ELEMENTS[spell.element]?.shatter && d > 0) this._shatterFoe(o, ELEMENTS[spell.element].shatter);
       if (ELEMENTS[spell.element]?.hex && d > 0) this._hexFoe(o, ELEMENTS[spell.element].hex);   // Dark's Hex
       this.spawnHitSparks(o, spell.tint);
-      xp += d;
+      // Only weight XP. Blood's healing still uses the damage dealt.
+      xp += d * (o.def.boss ? this.bossLevelXpMult(o) : 1);
       real += d * (o.def?.hpScale || 1);
       if (!o.target) o.target = p;
       if (o.hp <= 0) this.killNpc(o);
@@ -5625,8 +5637,14 @@ export class Game extends GameFields {
     const tint = mods.race === 'strong' ? '#f5b82e' : mods.race === 'weak' ? '#9aa3b2' : ELEMENTS[spell.element]?.splat;
     ClassEl.markFoe(this, npc, spell, true);
     this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), tint, strike });
-    this.skills.addXp('magic', spell.xp * this.combatXpMult());
-    if (dmg > 0) { const m = this.combatXpMult(); this.spawnHitSparks(npc, spell.tint, this.jobClass, strike); for (const x of magicXp(dmg)) this.skills.addXp(x.skill, x.xp * m); }
+    // Casting has its own XP. Only the damage gets the boss bonus.
+    const castRate = this.combatXpMult();
+    const damageRate = this.combatXpMult(npc, castRate);
+    this.skills.addXp('magic', spell.xp * castRate);
+    if (dmg > 0) {
+      this.spawnHitSparks(npc, spell.tint, this.jobClass, strike);
+      for (const x of magicXp(dmg)) this.skills.addXp(x.skill, x.xp * damageRate);
+    }
     // A skill's lifesteal (Soul Siphon, Dark Pact's bolt) heals a share of the
     // spell's hit, as it does for blows and arrows (spells used to skip this).
     if (mods.heal && dmg > 0 && this.player.alive) {
@@ -5727,11 +5745,10 @@ export class Game extends GameFields {
       const copied = Math.min(npc.hp, Math.round(dmg * this.stackBuffs.shadow_clone.mirror));
       npc.takeDamage(copied);
       this.addHitsplat(npc, copied, { tint: '#9262cf', aoe: true });
-      const mult = this.combatXpMult();
-      for (const x of combatXpRanged(this.player.rangedStyle, copied)) this.skills.addXp(x.skill, x.xp * mult);
+      grantDamageXp(this, npc, combatXpRanged(this.player.rangedStyle, copied));
     }
     if (magic || style) {
-      const mult = this.combatXpMult();
+      const mult = this.combatXpMult(npc);
       if (magic) for (const x of magicXp(magic)) this.skills.addXp(x.skill, x.xp * mult);
       if (style) for (const x of this._styleXp(style)) this.skills.addXp(x.skill, x.xp * mult);
     }
@@ -6356,8 +6373,9 @@ export class Game extends GameFields {
     const total = lost * (npc.def.hpScale || 1) * ELITE_XP_PROGRESS * (npc.champion ? CHAMPION_XP_MULT : 1);
     const delta = total - (npc.eliteXpPaid || 0);
     if (!(delta > 0)) return;
+    // Track unboosted progress so changing level or healing can't pay it twice.
     npc.eliteXpPaid = total;
-    const skill = CLASS_SKILL[this.combatMode()] || 'attack', mult = this.combatXpMult();
+    const skill = CLASS_SKILL[this.combatMode()] || 'attack', mult = this.combatXpMult(npc);
     // Divide the XP from one unit of life so a small hit can pay a fractional share.
     for (const x of killXp(skill, 1)) this.skills.addXp(x.skill, x.xp * (delta / KILL_XP_SHARE) * mult);
   }
@@ -6419,26 +6437,30 @@ export class Game extends GameFields {
     }
     // The kill reward: most of a monster's combat XP comes when it dies, worth
     // its full life, in the style you fight with (see killXp in combat.js).
-    { const mode = this.combatMode(), m = this.combatXpMult();
+    // Snapshot both parts of this kill before either can level the player.
+    const levelBonus = npc.def.boss ? bossLevelXpPercent(this.fightLevel(), npc.def) : 0;
+    const killRate = this.combatXpMult() * (1 + levelBonus / 100);
+    { const mode = this.combatMode();
       const skill = CLASS_SKILL[mode] || 'attack';
       // Life is shown smaller on big monsters (hpScale), so the reward is worked out on
       // its real size, plus the per-hit share that the smaller hits no longer pay.
       const hs = npc.def.hpScale || 1, real = npc.maxHp * hs;
       const xpMultiplier = npc.champion ? CHAMPION_XP_MULT : 1;
       const owed = (real * xpMultiplier - npc.maxHp * DAMAGE_XP_SHARE - (npc.eliteXpPaid || 0)) / KILL_XP_SHARE;
-      if (owed > 0) for (const x of killXp(skill, owed)) this.skills.addXp(x.skill, x.xp * m); }
+      if (owed > 0) for (const x of killXp(skill, owed)) this.skills.addXp(x.skill, x.xp * killRate); }
     if (npc.def.boss) {
       this.bossKills++;
       this.bossRecord.beat[npc.npcId] = true;   // auto battle will take it on again
       delete this.bossRecord.lost[npc.npcId];
       // A boss kill is a big payday: bonus XP in your combat style and Hitpoints.
       // A late boss's siege (npcs.js bossSiegeScale) lasts longer, so its bonus grows to match.
-      const xp = Math.round((npc.def.level || 1) * BOSS_XP_PER_LEVEL * (npc.def.siege || 1) * this.combatXpMult());
+      const xp = Math.round((npc.def.level || 1) * BOSS_XP_PER_LEVEL * (npc.def.siege || 1) * killRate);
       const skill = CLASS_SKILL[this.combatMode()] || 'attack';
       // The line names what each skill really gained (rested XP, golden hours and all).
       const gain = (s, n) => `+${xpText(this.skills.addXp(s, n))} ${SKILL_BY_ID[s].name}`;
       const a = gain(skill, xp), h = gain('hitpoints', Math.round(xp / 3));
-      this.msg(`Boss slain! ${a} and ${h} XP.`, 'level');
+      const gap = levelBonus ? ` Level gap +${levelBonus}% XP included.` : '';
+      this.msg(`Boss slain! ${a} and ${h} XP.${gap}`, 'level');
     }
     if ((npc.def.boss && this.quests.island_defender.state === 'active') ||
         this.quests.big_game_hunter.state === 'active') this.bus.emit('quest');
@@ -6549,12 +6571,16 @@ export class Game extends GameFields {
   /** true from dusk through dawn (used to gate lamp glow / firefly ambience). */
   isNight() { return this.daylightFactor() < 0.4; }
 
-  /** Night hunt: combat XP is worth 25% more after dark. */
-  // Combat XP multipliers, all stacking: night hunt x1.5, Wilderness level
-  // (x1.5 at level 1 up to x6 at level 10), and kill streak (+10% per kill, up to +50%).
-  // On top, every combat XP gain is paid at COMBAT_XP_RATE (xpBreakdown shows only the bonuses),
-  // grown by your fighting level so the climb past the 70s doesn't stall (combatLevelXpMult).
-  combatXpMult() { return this.xpBreakdown().total * COMBAT_XP_RATE * combatLevelXpMult(this.fightingLevel()) * this.waves.xpMult(); }
+  /** The level gap belongs to the foe that took the hit, even in an area attack. */
+  bossLevelXpMult(npc) {
+    return npc?.def?.boss ? 1 + bossLevelXpPercent(this.fightLevel(), npc.def) / 100 : 1;
+  }
+  // Area attacks can share the ordinary rate (night, Wilderness, streak,
+  // fighting level and gate). Apply the boss bonus separately per foe.
+  combatXpMult(npc = null, sharedRate = null) {
+    const rate = sharedRate ?? (this.xpBreakdown().total * COMBAT_XP_RATE * combatLevelXpMult(this.fightingLevel()) * this.waves.xpMult());
+    return npc ? rate * this.bossLevelXpMult(npc) : rate;
+  }
   get killStreakTicksLeft() {
     return this.killStreak ? Math.max(0, this._lastKillTick + STREAK_WINDOW_TICKS + 1 - this.tickCount) : 0;
   }
