@@ -106,3 +106,21 @@
   #game-root .oa-detail { flex-wrap:wrap; }
   #game-root .oa-challenge { flex:1 0 100%; grid-template-columns:1fr 1fr; }
 }
+
+#game-root .oa-root .oa-plan {
+  margin: 7px 0 0;
+  border: var(--oa-line);
+  border-radius: 14px;
+  background: #fff8e8;
+  overflow-wrap: anywhere;
+  font: 750 var(--fs-sm)/1.35 var(--font);
+}
+#game-root .oa-plan-label { cursor: pointer; font-weight: 900; color: #19474a; padding: 11px; }
+#game-root .oa-plan-body { padding: 0 12px 12px; display: grid; gap: 8px; }
+#game-root .oa-plan-body p { margin: 0; font-size: inherit; }
+#game-root .oa-street { display: grid; border-inline-start: 4px solid #289c82; padding-left: 9px; }
+#game-root .oa-street-name { color: #184c44; }
+#game-root .oa-plan-body .oa-phase { color: #803315; font-weight: 900; }
+@media (max-width: 760px) {
+  #game-root .oa-root .oa-filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+}

@@ -169,7 +169,8 @@ function roster(node, fighters, users, seat) {
   });
 }
 
-export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto = false, practice = false, priority = 'nearest' }) {
+export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto = false, practice = false, priority = 'nearest',
+  bindSkillHover, hideSkillHover }) {
   const brief = window.matchMedia?.('(pointer: coarse)').matches
     ? 'Tap for the gold ring. Hold to preview and drag to aim.'
     : 'Click for the gold ring. Hold to preview and drag to aim, or use hotkeys.';
@@ -353,6 +354,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     setText(hint, brief);
   }
   function release() {
+    hideSkillHover?.();
     lock.clear();
     sent = null;
     keys.clear();
@@ -560,6 +562,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   }
   function startAim(e, key) {
     if (!playing() || e.button !== 0) return;
+    hideSkillHover?.();
     e.preventDefault();
     if (key === 'G') { clearDrag(); fire('G'); return; }
     if (drag) return;
@@ -621,15 +624,22 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     const label = button.querySelector('b');
     label.textContent = key === 'Z' ? 'Attack' : key === 'G' ? 'Guard' : name;
     const timing = passive || key === 'G' ? '' : releaseLabel(key, windup);
-    const tip = [name, timing, liveSkillText(cls, key)].filter(Boolean).join(' · ');
+    const effect = liveSkillText(cls, key);
+    const tip = [name, timing, effect].filter(Boolean).join(' · ');
     const slot = { button, label, name, timing, passive, cost, cooldown, hint: tip, cd: button.querySelector('.lb-cd') };
     controls.set(key, slot);
     strip.appendChild(button);
+    // Keep the compact footer for touch and aiming. Mouse users can read
+    // the full Arena effect without shifting the controls under their hand.
+    const note = passive ? 'Passive · Always on'
+      : [key, cost + ' SP', duration(cooldown) + ' cooldown', timing].filter(Boolean).join(' · ');
+    bindSkillHover?.(button, () => drag ? null : { name, effect, note });
     const describe = () => setText(hint, tip);
     listen(button, 'pointerenter', describe);
     if (passive) {
       button.classList.add('lb-passive');
-      button.title = tip;
+      button.setAttribute('aria-label', tip);
+      if (!bindSkillHover) button.title = tip;
       return;
     }
     button.type = 'button';

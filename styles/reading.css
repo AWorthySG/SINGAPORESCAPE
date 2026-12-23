@@ -137,9 +137,9 @@ body:not(.menu-big) #game-root #modal-window { --terrain-label-extra: 1; }
   overflow: hidden auto;
 }
 #game-root #tooltip.tip-scroll:not(.touch-card) { pointer-events: auto; }
-/* Keep item details legible even when the HUD shrinks in a small window.
+/* Keep item and skill details legible even when the HUD shrinks in a small window.
    Leave the action buttons on touch cards at their usual size. */
-#game-root #tooltip.item-hover:not(.touch-card) {
+#game-root #tooltip:is(.item-hover, .skill-hover):not(.touch-card) {
   --item-scale: calc(var(--read-scale) * clamp(1, var(--hud-z, 1), 1.25));
   --item-heading: calc(clamp(24px, 2.35vw, 27px) * var(--item-scale));
   --item-body: calc(clamp(20px, 2vw, 23px) * var(--item-scale));
@@ -148,9 +148,29 @@ body:not(.menu-big) #game-root #modal-window { --terrain-label-extra: 1; }
   --fs-xs: var(--item-note);
   font-variant-numeric: tabular-nums;
 }
-#game-root #tooltip.item-hover:not(.touch-card) > b:first-child {
+#game-root #tooltip:is(.item-hover, .skill-hover):not(.touch-card) > b:first-child {
   font-size: var(--item-heading);
   line-height: 1.25;
+}
+#game-root #tooltip.skill-hover:not(.touch-card) {
+  line-height: 1.42;
+  color: var(--sv-ink);
+}
+#game-root #tooltip.above-skill:not(.touch-card) {
+  max-width: min(25em, calc(100% - 16px));
+  max-height: var(--skill-space);
+}
+#game-root #tooltip.skill-hover:not(.touch-card) :is(small, i, .sk-timing, kbd) {
+  font: 750 var(--item-note)/1.4 var(--font);
+}
+#game-root #tooltip.skill-hover:not(.touch-card) :is(.sk-cost, .sk-timing, small) {
+  display: block;
+  color: var(--wk-petrol);
+}
+/* The full-screen Arena hides the world HUD, including ordinary hover cards. */
+#game-root.pvp-scene > #tooltip.arena-hover:not(.touch-card) {
+  visibility: visible;
+  z-index: 91;
 }
 @media (max-width: 559px) {
   #game-root #tooltip:not(.touch-card) {

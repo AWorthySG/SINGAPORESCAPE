@@ -446,6 +446,8 @@ export const townArt = () => new Set(TOWN_ART);
 const FLOATERS = new Set(['ghost', 'wisp', 'bat', 'jellyfish', 'insect']);
 // Some species use an archetype for combat but have a different body plan.
 const FAMILY_MOTION = {
+  my_jetty_roller: { puppet: 'wings' },
+  my_resin_stag: { puppet: 'scuttle', grounded: true },
   batik_sunbird: { puppet: 'wings' },
   lantern_snail: { puppet: 'slither', grounded: true },
   rainveil_colugo: { puppet: 'wings' },
@@ -3343,8 +3345,8 @@ const MRT_ROOF_MOUNTS = {
   'obj-mrt-tropical': [5, 1],
 };
 const WORLD_ART = {
-  ...Object.fromEntries(PORT_RESOURCES.filter(r => r.node.type === 'forage' || r.node.type === 'hunt')
-    .map(r => [`obj-${r.id}`, [48, 43, 14]])),
+  ...Object.fromEntries(PORT_RESOURCES.filter(r => !['tree', 'rock'].includes(r.node.type))
+    .map(({ id, node }) => [`obj-${id}`, node.type === 'dive' ? DIVE_BED_BOX : node.type === 'dig' ? DIG_SITE_BOX : [48, 43, 14]])),
   ...Object.fromEntries(Object.keys(STATION_MOUNTS).map(key => [key, [120, 80, 16]])),
   ...Object.fromEntries(Object.keys(HERITAGE_FACADES).map(id => [`obj-${id}`, [128, 128, 16]])),
   ...Object.fromEntries(TREE_IDS.flatMap((t) => [[`tree-${t}`, [66, 74, 15]], [`stump-${t}`, [34, 28, 14]]])),

@@ -3,7 +3,7 @@ import { openOverseasQuests } from './overseasQuests.js';
 import { overseasQuestHint, followOverseasGoal } from '../game/overseasQuests.js';
 import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { raidSupplyState } from '../game/raidSupplies.js';
-import { goToRaidFoe, stopTownRaid } from '../game/townRaid.js';
+import { goToRaidFoe, goToRaidObjective, stopTownRaid } from '../game/townRaid.js';
 import { openTownRaid, openRaidSupplies } from './expeditions.js';
 import { returnToSingapore } from './countryMap.js';
 import { clearGameTimer, gameNow, realNow, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
@@ -877,11 +877,7 @@ export class UI {
       btn.setAttribute('aria-label', ab.name);
       // Our own hover card (the browser's title tip didn't show: the button redraws
       // every tick as its cooldown counts down). Mouse only: a touch uses the skill.
-      btn.dataset.tipHost = '';
-      btn._tipGet = () => this._skillTipHTML(ab);
-      btn.addEventListener('mouseenter', (e) => { if (!this._touchUsed && !this._cancelSkillAim) this.showTooltip(e, this._skillTipHTML(ab), btn); });
-      btn.addEventListener('mousemove', (e) => { if (!this._touchUsed && !this._cancelSkillAim) { clearGameTimer(this._tipLinger); this._tipLingerArmed = false; this.moveTooltip(e); } });
-      btn.addEventListener('mouseleave', () => this._lingerHide());
+      this.bindSkillHover(btn, () => this._skillTipHTML(ab));
       if (ab.kind === 'passive') {
         // Keep the slot in place on touch layouts. It opens the ride guide
         // and never aims, arms, queues or takes a shortcut.
@@ -1199,11 +1195,7 @@ export class UI {
       }
       if (parts.profession) setText(parts.profession, `${professionPoints(g)}/${PROFESSION_MAX}`);
       if (this._tipOwner === btn && this.el.tooltip && !this.el.tooltip.classList.contains('hidden')) {
-        const tip = this._skillTipHTML(ab);
-        if (this._lastSkillTip !== tip) {
-          this._lastSkillTip = tip;
-          this.el.tooltip.innerHTML = tip;
-        }
+        this.refreshSkillHover(btn);
       }
       // Written only when the countdown shown changes (every tenth of a
       // second), not on every redraw: each write restyles the button.
@@ -1281,6 +1273,7 @@ export class UI {
             // Leave button becomes Stay, so a double tap can't end a raid.
             const confirming = this._raidExitFor === raid.foe;
             this._raidExitFor = null;
+            if (countryAction === 'secure') return goToRaidObjective(this.game);
             if (countryAction === 'engage') return goToRaidFoe(this.game);
             if (countryAction === 'raid-fold') this._raidFolded = !this._raidFolded;
             if (countryAction === 'leave') this._raidExitFor = raid.foe;
@@ -1444,12 +1437,24 @@ export class UI {
     this._trkSnapshot = null;
     const action = (id, label) => '<button type="button" data-country-go="' + id + '">' + label + '</button>';
     if (g.townRaid) {
-      const { place, tier, district, foe } = g.townRaid;
+      const { place, tier, district, foe, objective, secured, rally } = g.townRaid;
       const progress = `${district + 1}/${place.districts.length}`;
       const area = escapeHtml(place.districts[district]);
       const title = escapeHtml(place.name) + ' · ' + EXPEDITION_TIERS[tier].name;
       const confirming = this._raidExitFor === foe;
       const goal = confirming ? 'Leave without raid rewards?' : `${area} · Defeat ${escapeHtml(foe.name)}`;
+      let bonus = '';
+      if (!confirming && objective) {
+        const label = objective.done ? (secured === 3 ? 'Double cargo secured' : 'Cargo secured')
+          : objective.entered !== null ? 'Stay on the mark' : objective.instruction;
+        const guide = objective.entered !== null ? Math.round(100 * objective.progress) + '%' : 'Go to mark';
+        const count = `<b>${secured}/3</b>`;
+        bonus = objective.done ? `<span class="oq-secured">${label} ${count}</span>`
+          : `<button type="button" class="oq-secure" data-country-go="secure">
+              <span>${escapeHtml(objective.name)} · ${label}</span>${count}
+              <span>${escapeHtml(objective.effect)} · ${guide}</span></button>`;
+      }
+      const phase = !confirming && rally ? `<b class="oq-rally">${escapeHtml(rally)}</b>` : '';
       const controls = confirming ? action('abandon', 'End raid') + action('stay', 'Stay')
         : action('engage', 'Engage') + action('leave', 'Leave raid');
       // The live objective replaces the ordinary header to fit above the
@@ -1458,7 +1463,7 @@ export class UI {
       const header = `<button type="button" class="trk-fold oq-raid-head" data-country-go="raid-fold"
         aria-expanded="${!folded}" aria-label="${title}, district ${progress}. ${folded ? 'Show' : 'Hide'} raid controls">
         <span>${folded ? area : title}</span><b>${progress}</b></button>`;
-      const html = `<div class="cm-goals oq-raid"><span aria-live="polite">${goal}</span><div>${controls}</div></div>`;
+      const html = `<div class="cm-goals oq-raid"><span aria-live="polite">${goal}</span>${phase}${bonus}<div>${controls}</div></div>`;
       this._trkVisible = [{ id: 'raid', html }];
       return this._paintTracker(this._trkVisible, folded, null, false, header);
     }
@@ -4418,6 +4423,7 @@ export class UI {
         const hasGuide = !!SKILL_GUIDES[sk.id];
         const cell = document.createElement(hasGuide ? 'button' : 'div');
         cell.className = 'skill-cell';
+        cell.dataset.skillHover = '';
         cell.dataset.search = `${sk.name} ${sk.desc || ''}`;
         if (sk.id === 'agility') cell.dataset.search += ' obstacle XP movement speed attack speed casting speed dance dodge';
         cell.dataset.group = grp.id;
@@ -5510,6 +5516,20 @@ export class UI {
     const focusKey = focused?.closest('summary')?.parentElement?.dataset.passiveDisclosure;
     mount._passivesHTML = html;
     mount.innerHTML = html;
+    const next = mount.querySelector('.class-passives-next');
+    if (next?.querySelector('span')) this.bindSkillHover(next, () => {
+      const [label, level, effect] = next.querySelectorAll('span');
+      return { name: next.querySelector('strong').textContent, effect: effect.textContent,
+        note: label.textContent + ' · ' + level.textContent };
+    });
+    for (const row of mount.querySelectorAll('.cp-row')) {
+      const copy = row.querySelector('.class-passives-copy');
+      if (!copy) continue;
+      this.bindSkillHover(row, () => {
+        const notes = [...copy.querySelectorAll('.cb-passive-status, .class-passives-level')].map(el => el.textContent);
+        return { name: copy.querySelector('b').textContent, effect: copy.querySelector('p').textContent, note: notes.join(' · ') };
+      });
+    }
     const guide = mount.querySelector('[data-passive-class]');
     const nextClass = guide?.dataset.passiveClass;
     const state = disclosures.get(nextClass);
@@ -5552,6 +5572,7 @@ export class UI {
     const guide = play ? `<p class="cp-head"><b>Playing as ${escapeHtml(cls.name)}</b> · ${escapeHtml(play)}</p>` : '';
     const readingCombos = panel.querySelector('.mc-guide')?.open;
     panel.innerHTML = guide + this._skillsSection(cls);
+    this._bindSkillRows(panel);
     if (readingCombos) panel.querySelector('.mc-guide')?.setAttribute('open', '');
     this._combatGuidePoints = panel.querySelector('[data-current-sp]');
   }
@@ -5572,7 +5593,9 @@ export class UI {
         + '<div id="class-detail-passives-panel" role="tabpanel" aria-labelledby="class-detail-passives" data-class-details="passives"><div data-combat-passives></div></div>'
         + (classId === this.game.jobClass ? '<div class="dialogue-options"><button type="button" class="dialogue-option cb-signature-finder">Find my signature drops</button></div>' : '')
         + '</div>';
-      bindSkillPreviews(body.querySelector('[data-class-details="skills"]'), this.game);
+      const skills = body.querySelector('[data-class-details="skills"]');
+      this._bindSkillRows(skills);
+      bindSkillPreviews(skills, this.game);
       const points = body.querySelector('[data-current-sp]');
       if (points) this.modal.refreshSkillPoints = () => setText(points, skillPointLabel(this.game));
       const tabs = [...body.querySelectorAll('[data-class-page]')];
@@ -5670,7 +5693,7 @@ export class UI {
       const weapon = own && set.includes(ab) ? g.weaponType() : cls.weapon;
       const key = !passive && shortcutLabel(g.shortcutBindings, ab.key);
       return `<div class="cp-row sk-row${locked ? ' locked' : ''}"><span class="cp-ic">${abilityIconHTML(ab.id, 28)}</span>`
-        + `<span><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta sk-cost">${escapeHtml(bits.join(' · '))}</i>${timing}${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}${own ? mutationTip(g, ab) : ''}`
+        + `<span><span class="sk-copy"><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta sk-cost">${escapeHtml(bits.join(' · '))}</i>${timing}${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}${own ? mutationTip(g, ab) : ''}</span>`
         + `<button type="button" class="skill-play" data-preview-class="${cls.id}" data-preview-skill="${ab.id}" aria-label="Preview ${escapeHtml(ab.name)}" aria-expanded="false">Preview</button></span></div>`;
     };
     const gear = set.find((ab) => ab.setSkill);
@@ -5695,9 +5718,19 @@ export class UI {
     return tactic + manualComboGuide(g, cls) + timing + meter + mounted + skills + classSkill + subjects + setSkill + cast + note;
   }
 
+  _bindSkillRows(panel) {
+    // Use the class being browsed, including its own weapon, costs and timings.
+    // Leave Preview and its playback controls outside the hover targets.
+    for (const copy of panel.querySelectorAll('.sk-copy')) {
+      const details = () => copy.innerHTML;
+      this.bindSkillHover(copy, details);
+      this.bindSkillHover(copy.closest('.sk-row').querySelector('.cp-ic'), details);
+    }
+  }
+
   /** A skill button's hover card: name, key, cost, cooldown and what it does. */
   _skillTipHTML(ab) {
-    if (ab.kind === 'passive') return `<b>${escapeHtml(ab.name)}</b> · Passive · Always on<br>${escapeHtml(ab.desc)}<br><i>View class skills</i>`;
+    if (ab.kind === 'passive') return skillDescription(ab.name, ab.desc, 'Passive · Always on · View class skills');
     const g = this.game, cd = g.abilityCd[ab.id] || 0;
     const key = shortcutLabel(g.shortcutBindings, ab.key);
     const time = abilityTimeLabel(abilityTimeLeft(cd));
@@ -5712,10 +5745,10 @@ export class UI {
       : g.skillPoints < timing.sp ? `Need ${Math.ceil(timing.sp - g.skillPoints)} more SP`
       : g.lifeCostBlocked(ab) ? 'Life too low to use' : !g.canAffordAbility(ab) ? 'Not enough coins'
       : g.abilityQueueCandidate?.(ab) ? 'Press to queue after your basic attack' : 'Ready';
-    return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br><b>${escapeHtml(g.abilityCostText(ab))} · ${timingSummary(timing)}</b>`
-      + `<br>SP ${skillPointLabel(g)} · Skill Haste ${hasteLabel(g)}${details}${timing.castMs ? '<br>Stand still to cast. Spend SP on release.' : ''}<br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}`
-      + (this._jobNext === ab.id ? `<br><b>Combo · ${escapeHtml(this._jobStatus)}</b>` : '')
-      + `<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${mutationTip(g, ab)}${manualComboTip(g, ab, manualComboCue(g))}${awakeningTip(g, ab)}`
+    return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}`
+      + `<small><b>${escapeHtml(g.abilityCostText(ab))} · ${timingSummary(timing)}</b><br>SP ${skillPointLabel(g)} · Skill Haste ${hasteLabel(g)}${details}${timing.castMs ? '<br>Stand still to cast. Spend SP on release.' : ''}</small>`
+      + (this._jobNext === ab.id ? `<b>Combo · ${escapeHtml(this._jobStatus)}</b><br>` : '')
+      + `<i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${mutationTip(g, ab)}${manualComboTip(g, ab, manualComboCue(g))}${awakeningTip(g, ab)}`
       + `<br><i>Hold to preview${ab.kind === 'attack' || ab.strike ? ' · Drag to aim' : ''} · Slide back or Esc to cancel</i>${autoSkillTip(g, ab)}`;
   }
 
@@ -6785,18 +6818,67 @@ export class UI {
   }
 
   // ---------------- Tooltip ----------------
+  /** Hover only. A press still belongs to the skill, its preview or its drag. */
+  bindSkillHover(el, read) {
+    el.dataset.skillHover = '';
+    el.dataset.tipHost = '';
+    el._tipGet = () => {
+      const info = read();
+      return info && typeof info !== 'string' ? skillDescription(info.name, info.effect, info.note) : info;
+    };
+    el.addEventListener('pointerenter', e => {
+      if (e.pointerType !== 'mouse' || e.buttons || this._cancelSkillAim || this._cardOpen) return;
+      const html = el._tipGet();
+      if (html) this.showTooltip(e, html, el);
+      else this.hideTooltip();
+    });
+    el.addEventListener('pointerdown', () => {
+      if (this._tipOwner === el) this.hideTooltip();
+    });
+    el.addEventListener('pointerleave', () => {
+      if (this._tipOwner !== el) return;
+      // Keep a long card stationary and reachable across the gap to its scrollbar.
+      if (this.el.tooltip.classList.contains('tip-scroll')) this._lingerHide();
+      else this.hideTooltip();
+    });
+  }
+
+  refreshSkillHover(el) {
+    if (this._tipOwner !== el || this._cardOpen) return;
+    const html = el._tipGet();
+    if (!html) return this.hideTooltip();
+    if (html === this._lastSkillTip) return;
+    this._lastSkillTip = html;
+    const t = this.el.tooltip, top = t.scrollTop;
+    t.innerHTML = html;
+    this.moveTooltip(this._skillTipPoint);
+    t.scrollTop = top;
+  }
+
   showTooltip(e, html, owner = null) {
     const t = this.el.tooltip;
-    this._lastSkillTip = null;
+    const skill = owner?.dataset?.skillHover != null;
+    this._lastSkillTip = skill ? html : null;
+    // Keep scrollable cards clear of adjacent skill buttons. On a very short
+    // screen use the usual side placement instead of a sliver above the bar.
+    let point = e;
+    if (skill) {
+      const top = owner.closest('#ability-buttons, #desk-bar, .lb-keys')?.getBoundingClientRect().top;
+      point = this._skillTipPoint = { clientX: e.clientX, clientY: e.clientY, above: top >= 180 ? top - 8 : 0 };
+      if (point.above) t.style.setProperty('--skill-space', (point.above - 8) + 'px');
+    }
     t.innerHTML = html;
     // Choose the reading size before measuring, including custom ammo and shop tips.
     t.classList.toggle('item-hover', !!owner?.matches?.(ITEM_SLOTS));
+    t.classList.toggle('skill-hover', skill);
+    t.classList.toggle('above-skill', !!point.above);
+    t.classList.toggle('arena-hover', skill && owner.matches('.lb-skill'));
     t.classList.remove('hidden');
     t.scrollTop = 0;
     clearGameTimer(this._tipLinger);
     this._tipLingerArmed = false;
     this._tipOwner = owner;
-    this.moveTooltip(e);
+    this.moveTooltip(point);
     if (!this._tipGuard) {
       // A hover tip can outlive its item: the bag and equipment panels redraw
       // as you fight or gather, and a removed item never sends "mouse left".
@@ -6825,7 +6907,7 @@ export class UI {
         if (ev.type !== 'mousemove') { this.hideTooltip(); return; }
         if (o && o.isConnected && o.contains(ev.target)) { clearGameTimer(this._tipLinger); return; }
         const host = ev.target?.closest?.('[data-tip-host]');
-        if (host && o && !o.isConnected && host._tipGet) {   // the item was redrawn under the pointer
+        if (host && o && !o.isConnected && host._tipGet && !ev.buttons) {   // the item was redrawn under the pointer
           const h = host._tipGet();
           if (h) { this.showTooltip(ev, h, host); return; }
         }
@@ -6850,8 +6932,11 @@ export class UI {
       return Math.max(8, Math.min(start, edge - size - 8)) + 'px';
     };
     const parent = t.offsetParent;
-    t.style.left = place(e.clientX, t.offsetWidth, parent?.clientWidth || window.innerWidth);
-    t.style.top = place(e.clientY, t.offsetHeight, parent?.clientHeight || window.innerHeight);
+    const width = parent?.clientWidth || window.innerWidth;
+    t.style.left = e.above ? Math.max(8, Math.min(e.clientX - t.offsetWidth / 2, width - t.offsetWidth - 8)) + 'px'
+      : place(e.clientX, t.offsetWidth, width);
+    t.style.top = e.above ? (e.above - t.offsetHeight) + 'px'
+      : place(e.clientY, t.offsetHeight, parent?.clientHeight || window.innerHeight);
     t.classList.toggle('tip-scroll', t.scrollHeight > t.clientHeight);
   }
 
@@ -8130,6 +8215,10 @@ function abilityTimeLeft(ticks) {
 function abilityTimeLabel(ms) {
   if (!ms) return '';
   return `${ms < 100000 ? Math.ceil(ms / 100 - 1e-9) / 10 : Math.ceil(ms / 1000)}s`;
+}
+
+function skillDescription(name, effect, note) {
+  return `<b>${escapeHtml(name)}</b><br>${escapeHtml(effect)}` + (note ? `<small>${escapeHtml(note)}</small>` : '');
 }
 
 function itemTipTitle(id, q, mark = '') {

@@ -57,9 +57,13 @@ export function openMutations(ui) {
       select.value = cls;
       selected = (entries.find(e => e.skill.id === selected)
         || entries.find(e => e.skill.id === 'fan_the_hammer') || entries[0]).skill.id;
-      slots.innerHTML = entries.map(({ skill }) => `<button type="button" data-id="${skill.id}" title="${escape(skill.name)}"
+      slots.innerHTML = entries.map(({ skill }) => `<button type="button" data-id="${skill.id}"
         aria-label="${escape(skill.name)}">${abilityIconHTML(skill.id, 32)}
         <span>${escape(shortcutLabel(g.shortcutBindings, skill.key) || skill.key)}</span></button>`).join('');
+      entries.forEach(({ skill }, i) => ui.bindSkillHover(slots.children[i], () => {
+        const branch = cls === g.jobClass && mutationFor(g, skill);
+        return { name: skill.name, effect: skill.desc, note: branch && branch.name + ' · ' + branch.text };
+      }));
       showSkill();
     }
     select.addEventListener('change', () => { cls = select.value; selected = null; showClass(); });

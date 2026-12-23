@@ -9,7 +9,7 @@ import Malaysia from '../src/data/travelMalaysia.js';
 import Indonesia from '../src/data/travelIndonesia.js';
 import { Game } from '../src/game/game.js';
 import { prepareCountry, changeCountry } from '../src/game/overseasTravel.js';
-import { payExpedition } from '../src/game/expeditions.js';
+import { payExpedition, readExpeditions } from '../src/game/expeditions.js';
 import { raidCargo } from '../src/game/raidSupplies.js';
 import { startTownRaid, stopTownRaid, defeatRaidFoe, tickTownRaid, goToRaidFoe } from '../src/game/townRaid.js';
 
@@ -102,4 +102,60 @@ test('leaving, dying or cancelling removes targets and prevents stale hits payin
     assert.equal(defeatRaidFoe(g, foe), false);
     assert.equal(g.expeditions?.[place.id], undefined);
   }
+});
+
+test('the three optional street objectives apply once and only pay on victory', () => {
+  const g = traveller('Malaysia'), place = TOWN_RAIDS[0];
+  const visit = ({ x, y }) => {
+    Object.assign(g.player, { x, y, tx: x, ty: y, fx: x, fy: y });
+    g.tickCount++;
+    tickTownRaid(g);
+  };
+  const finishStreet = () => {
+    const { foe } = g.townRaid;
+    foe.takeDamage(foe.hp);
+    g.killNpc(foe);
+  };
+  const bonus = raidCargo(place, 0, 3);
+  const before = bonus.map(([id]) => g.inventory.count(id));
+  const coins = g.inventory.count('coins');
+  assert.ok(startTownRaid(g, place, 0));
+  const raid = g.townRaid;
+  const other = { npc: {} };
+  g.hazards.push(other, { npc: raid.foe });
+  visit(raid.objective);
+  visit(raid.objective);
+  assert.equal(raid.secured, 1);
+  assert.deepEqual(g.hazards, [other]);
+  finishStreet();
+
+  const original = raid.foe.def.defence;
+  visit(raid.objective);
+  assert.equal(raid.secured, 1);
+  visit(raid.objective);
+  assert.equal(raid.secured, 2);
+  assert.equal(raid.foe.def.defence, Math.max(1, Math.round(original * .65)));
+  finishStreet();
+
+  const boss = raid.foe, wild = g.npcs.find(n => n.npcId === boss.npcId && n !== boss);
+  const originalMove = wild.def.ability;
+  boss.hp = Math.floor(boss.maxHp / 2);
+  visit(raid.objective);
+  assert.equal(raid.rally, 'Chain sweep');
+  assert.notEqual(boss.def.ability, originalMove);
+  assert.equal(wild.def.ability, originalMove);
+  visit(raid.town);
+  assert.equal(raid.objective.entered, null);
+  visit(raid.objective);
+  visit(raid.objective);
+  assert.equal(raid.secured, 2);
+  visit(raid.objective);
+  assert.equal(raid.secured, 3);
+  assert.ok(boss.stunTicks > 0);
+  assert.deepEqual(bonus.map(([id]) => g.inventory.count(id)), before);
+  finishStreet();
+  assert.equal(g.inventory.count('coins') - coins, Math.round(1.6 * EXPEDITION_TIERS[0].coins));
+  for (const [i, [id, qty]] of bonus.entries()) assert.equal(g.inventory.count(id) - before[i], qty);
+  assert.equal(readExpeditions(g.expeditions)[place.id][0].secured, 3);
+  assert.equal(payExpedition(g, raid), null);
 });

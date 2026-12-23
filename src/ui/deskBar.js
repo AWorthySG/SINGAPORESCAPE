@@ -197,6 +197,7 @@ export function installDeskBar(ui) {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.index = i;
+    ui.bindSkillHover(b, () => b._skillTip);
     b.innerHTML = '<span class="db-art" aria-hidden="true"></span><kbd aria-hidden="true"></kbd><small aria-hidden="true"></small>';
     el.appendChild(b);
     return b;
@@ -270,8 +271,17 @@ export function installDeskBar(ui) {
       b.classList.toggle('unavailable', muted);
       b.classList.toggle('mc-next', follow);
       const name = a?.label || 'Assign slot ' + (i + 1);
-      const detail = (note && !note.endsWith(' SP') ? ' · ' + note : '') + slotHint(a) + (skillHint ? ' · ' + skillHint : '');
-      b.title = name + (key ? ' (' + key + ')' : '') + detail + ' · Right-click to edit';
+      const details = [note && !note.endsWith(' SP') ? note : '', a?.hint, skillHint].filter(Boolean);
+      const detail = details.length ? ' · ' + details.join(' · ') : '';
+      const title = name + (key ? ' (' + key + ')' : '');
+      if (a?.ability) {
+        b.removeAttribute('title');
+        b._skillTip = { name: title, effect: a.ability.desc, note: [...details, 'Right-click to edit'].join(' · ') };
+      } else {
+        b._skillTip = null;
+        b.title = title + detail + ' · Right-click to edit';
+      }
+      ui.refreshSkillHover(b);
       b.setAttribute('aria-label', name + detail + (on ? ' · Active' : ''));
     });
   }

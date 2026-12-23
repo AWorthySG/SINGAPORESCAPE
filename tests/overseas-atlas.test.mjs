@@ -38,6 +38,9 @@ for (const [country, chart] of [['Malaysia', malaysia], ['Indonesia', indonesia]
     assert.ok(bosses.length && monsters.length);
     assert.ok(bosses.every(({ at }) => game.npcs.includes(at) && at.def.boss));
     assert.ok(monsters.every(({ at }) => game.npcs.includes(at) && at.def.attackable && !at.def.boss));
+    const local = overseasPlaces(game, 'Local finds');
+    assert.equal(local.length, 10);
+    assert.ok(local.every(entry => entry.picture?.src && entry.obj.def.skill));
     const resources = overseasPlaces(game, 'Resources');
     assert.ok(resources.some(({ obj }) => obj.def.skill === 'fishing'));
     assert.ok(resources.every(({ obj }) => world.objects.includes(obj)));

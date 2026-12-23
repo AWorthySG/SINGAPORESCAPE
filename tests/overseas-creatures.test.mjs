@@ -19,7 +19,7 @@ import { actorPortrait, bossPortraitSrc, travelArtPaths } from '../src/render/sp
 
 test('all overseas paintings are distinct from each other and outside the Singapore encounter pools', () => {
   const paintings = new Set();
-  assert.equal(Object.keys(OVERSEAS_CREATURES).length, 36);
+  assert.equal(Object.keys(OVERSEAS_CREATURES).length, 48);
   for (const [id, creature] of Object.entries(OVERSEAS_CREATURES)) {
     assert.ok(!ALL_BOSS_IDS.includes(id) && !ALL_MONSTER_IDS.includes(id), id);
     const def = getNpc(id);
@@ -33,11 +33,11 @@ test('all overseas paintings are distinct from each other and outside the Singap
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
     paintings.add(bytes.toString('base64'));
   }
-  assert.equal(paintings.size, 36);
+  assert.equal(paintings.size, 48);
 });
 
 for (const [country, chart] of Object.entries({ Malaysia, Indonesia })) {
-  test(country + ' has six native species, twelve bosses and dedicated outpost rewards', () => {
+  test(country + ' has twelve native species, twelve bosses and dedicated outpost rewards', () => {
     const { world, _npcIndex } = prepareCountry({ overseasVisits: {} }, buildOverseasWorld(country, chart));
     const npcs = _npcIndex.roster;
     const game = { world, npcs, player: world.spawnPoint, bus: { emit() {} }, msg() {} };
@@ -70,7 +70,7 @@ for (const [country, chart] of Object.entries({ Malaysia, Indonesia })) {
         }
       }
     }
-    assert.equal(animals.size, 6);
+    assert.equal(animals.size, 12);
     assert.equal(bosses.size, 12);
     assert.equal(trophies.size, 3);
     assert.equal(packs.size, 3);
