@@ -1055,7 +1055,13 @@ export class UI {
       row('Targets', tHelp, [[true, 'Champs & bosses first'], ['only', 'Champs & bosses only'], ['normal', 'Normal monsters first'], [false, 'Nearest']],
         normalFirst || cfg.priority === 'only' ? cfg.priority : cfg.priority !== false, (v) => { cfg.priority = v; g.refreshAutoTargets(); });
       row('Boss attacks', cfg.dodge !== false ? 'step out of the red ground markers for you' : 'stand your ground: dodging is left to you', [[true, 'Auto dodge'], [false, 'Off']], cfg.dodge !== false, (v) => { cfg.dodge = v; });
-      row('Skills', 'use skills, set up class combos and renew buffs', [[true, 'Use them'], [false, 'Leave them to me']], cfg.abilities, (v) => { cfg.abilities = v; });
+      const autoSkills = cfg.abilities !== false;
+      row('Skills', 'use enabled skills and renew buffs', [[true, 'Use them'], [false, 'Leave them to me']], autoSkills, (v) => { cfg.abilities = v; g.saveSoon = true; });
+      const comboHelp = !autoSkills ? 'set Skills to “Use them” to enable Auto'
+        : cfg.combos === false ? 'you control each combo step while Auto Battle keeps attacking'
+        : 'start combos or continue yours with enabled skills';
+      row('Class combos', comboHelp, [[true, 'Auto'], [false, 'Manual']], cfg.combos !== false,
+        (v) => { cfg.combos = v; g.saveSoon = true; }, !autoSkills);
       body.appendChild(list);
       mountAutoSkills(this, body, () => render(body));
       // Auto gather: the kinds ticked in the skill guides, and a way to untick them all.
@@ -1064,7 +1070,7 @@ export class UI {
         body.querySelector('[data-untick]')?.addEventListener('click', () => { g.clearGatherPicks(); render(body); });
       }
       const hint = document.createElement('div'); hint.className = 'modal-hint';
-      hint.textContent = 'Auto Battle braces against heavy blows, picks your strongest spell, puts your specialisation combo and its amplification first, and can dodge boss attack markers. Change Auto use above or right-click a skill. Hold a skill to preview it, drag to aim, then release to cast. Drag back to cancel. Each dodge trains Agility. Moving manually turns Auto Battle off. Press T to start it again.';
+      hint.textContent = 'With skills enabled, Auto Battle prioritises survival and your specialisation combo, including its amplification. Class combos can also earn boosted finishes when you meet their conditions. Change Auto use above or right-click a skill. Hold a skill to preview it, drag to aim, then release to cast. Drag back to cancel. Each dodge trains Agility. Moving manually turns Auto Battle off. Press T to start it again.';
       body.appendChild(hint);
     };
     this.openModal('Auto Battle', render);
@@ -1173,7 +1179,7 @@ export class UI {
         const cue = queued ? 'queued, press again to cancel' : queueable ? 'press to queue' : state.toLowerCase();
         const name = `${ab.name}${key ? ` (${key})` : ''}, ${g.abilityCostText(ab)}${cue ? `, ${cue}` : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
         const branch = payoff ? ', ' + (option.boosted ? 'boosted ' : '') + payoff.text : '';
-        setAttr(btn, 'aria-label', name + (next ? ', next awakening skill' : '') + (follow ? ', manual combo choice' + branch : ''));
+        setAttr(btn, 'aria-label', name + (next ? ', next awakening skill' : '') + (follow ? ', class combo choice' + branch : ''));
         setText(parts.state, state);
         setHidden(parts.state, !state);
       }

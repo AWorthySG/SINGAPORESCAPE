@@ -64,7 +64,7 @@ export function mountAutoSkills(ui, body, rerender) {
   wrap.className = 'auto-skills' + (master ? '' : ' master-off');
   const offCount = choices.filter((ab) => !autoSkillAllowed(g, ab)).length;
   wrap.innerHTML = `<div class="ask-head"><div><b>Auto-use skills</b><span>${master
-    ? 'Switch off any skill you want to press yourself. Your own presses always work.'
+    ? 'Switch off any skill you want to save for yourself. You can still use it manually, including during a combo.'
     : 'Skills are set to “Leave them to me” above, so Auto Battle uses none of these.'}</span></div>`
     + `<button type="button" class="ask-all"${offCount ? '' : ' disabled'}>All on</button></div>`;
   const off = comboSkillsOff(g);

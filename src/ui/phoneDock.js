@@ -115,7 +115,7 @@ function abilityWheel(ui) {
         b.classList.toggle('mc-next', follow);
         b.classList.toggle('aw-next', next);
         if (caption === status.textContent) continue;
-        b.setAttribute('aria-label', ab.name + ' · ' + g.abilityCostText(ab) + ' · ' + label + (follow ? ' · Manual combo' : ''));
+        b.setAttribute('aria-label', ab.name + ' · ' + g.abilityCostText(ab) + ' · ' + label + (follow ? ' · Class combo' : ''));
         status.textContent = caption;
         b.disabled = !moving && locked;
         b.classList.toggle('pd-ready', label === 'Ready');

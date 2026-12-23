@@ -33,11 +33,12 @@ export function manualComboGuide(game, cls) {
     <div class="mc-earned">After both · ${escape(row.reward)}</div>
     <div class="mc-forks">${row.finishes.map(finish).join('')}</div>
   </section>`;
-  return `<details class="mc-guide"><summary class="mc-toggle">Manual combos <span>${rows.reduce((n, r) => n + r.finishes.length, 0)} finishes</span></summary>
+  return `<details class="mc-guide"><summary class="mc-toggle">Class combos <span>${rows.reduce((n, r) => n + r.finishes.length, 0)} finishes</span></summary>
     <p>Use the first two skills in order, then choose one finish. Each step gives you <b>${seconds}s</b> to fire the next skill. Meet the condition when your last skill fires for a stronger effect and <b>10 extra SP</b>.</p>
+    <p><b>Auto Battle</b> can start these combos or follow your lead against monsters. Set Skills to <b>Use them</b>, set Class combos to <b>Auto</b> and enable each step. It tries for boosted finishes when the conditions are met. Survival and specialisation combos come first.</p>
     <p>A boosted finish can open a different pair. Follow the lit skills to keep chaining. Release a boosted finish within two seconds of the second skill for a perfect finish and a short extra bonus.</p>
     ${style}${rows.map(route).join('')}
-    <p>In world combat, only skills you use yourself count. Auto Battle keeps attacking and leaves skills to you for ${seconds}s after each of the first two steps. Passives, Second Wind and armour skills stay outside the combo.</p>
+    <p>Choose <b>Manual</b> to control each combo step while Auto Battle keeps attacking. Passives, Second Wind and armour skills stay outside the combo.</p>
   </details>`;
 }
 
@@ -52,7 +53,7 @@ export function manualComboTip(game, ab, cue) {
   if (!game.jobClass || ab.key === 'V' || ab.setSkill) return '';
   const links = comboGuide(game).filter(row => row.opener.id === ab.id)
     .map(row => escape(row.link.name));
-  return links.length ? `<br><b>Manual combo</b> · Follow with ${links.join(' or ')} within ${MANUAL_COMBO_MS / 1000}s.` : '';
+  return links.length ? `<br><b>Class combo</b> · Follow with ${links.join(' or ')} within ${MANUAL_COMBO_MS / 1000}s.` : '';
 }
 
 function availability(game, ab) {

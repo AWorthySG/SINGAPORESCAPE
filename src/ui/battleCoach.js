@@ -142,7 +142,7 @@ export function openBattleCoach(ui) {
         <p><b>Interrupt</b> In the final ${PERFECT_MS / 1000}s of an interruptible boss cast, the same button breaks the spell without spending SP.</p>
         <p><b>Dodge${stepKey ? ' · ' + stepKey : ''}</b> Step clear of an incoming blow or red marker in the final ${PERFECT_MS / 1000}s for +15% crit chance for 3s. You must land outside the danger area.</p>
         <p><b>Last-second dodge</b> Start that step in the final ${DODGE_COUNTER_MS} ms and get clear before impact. The attacker slows for ${seconds(DODGE_SLOW_TICKS * TICK_MS)}. Tap ${counter} within ${seconds(COUNTER_MS)} to fight back.</p>
-        <p><b>Perfect finish</b> Meet a manual combo’s bonus condition and release its last skill within 2s of the second skill for an extra 3.6s combat bonus.</p>
+        <p><b>Perfect finish</b> Meet a class combo’s bonus condition and release its last skill within 2s of the second skill for an extra 3.6s combat bonus.</p>
       </details>${elementalGuide(g)}`;
     const drill = document.createElement('button');
     drill.type = 'button';

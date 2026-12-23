@@ -18,7 +18,10 @@ import { fakeStorage, seedRandom } from './common.mjs';
 import { Game } from '../../src/game/game.js';
 import { clearSave } from '../../src/game/save.js';
 import { NPC } from '../../src/game/npc.js';
+import { TERRAIN } from '../../src/data/world.js';
 import { ITEMS, getItem } from '../../src/data/items.js';
+import { equipmentPower, supplyAtLevel } from '../../src/data/dropEquipment.js';
+import { isBowId, isGunId, roundsForClass } from '../../src/game/rounds.js';
 import { getNpc, ALL_MONSTER_IDS } from '../../src/data/npcs.js';
 import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON } from '../../src/data/classes.js';
 import { offenceFirstScore, swingBeats } from '../../src/game/gear.js';
@@ -64,12 +67,27 @@ function wildSpot(g) {
 }
 
 /** A character of class `cls` kitted out at level L (see the notes above). */
-export function setupClass(cls, L, seed = 20261112, layout) {
+export function setupClass(cls, L, seed = 20261112, layout, { matched = false } = {}) {
   const C = CLASS_BY_ID[cls], style = C.style;
   seedRandom(seed);
   globalThis.localStorage = fakeStorage();
   clearSave();
-  const g = new Game(layout ? { layout } : undefined); g.start(); g.chooseClass(cls);
+  const g = new Game({ layout, deferWorld: matched });
+  if (matched) {
+    // A flat range with its own actor state and no unrelated spawn rolls.
+    // Stop after actor setup, before placing island shops and resource nodes.
+    const center = { x: 64, y: 64 };
+    const island = {
+      arranged: true, country: 'range', width: 128, height: 128, townName: 'Range',
+      spawnPoint: center, respawnPoint: center, terrain: new Uint8Array(128 * 128).fill(TERRAIN.GRASS),
+      objects: [], npcSpawns: [], stations: [], zones: [],
+    };
+    for (const _ of g._worldSlices({ layout: 'singapore', island })) if (g.starterGiven === false) break;
+    g.regionalMonsters = new Map();
+    g.autosaveCounter = -Infinity;
+    g._savedTick = Infinity;
+  }
+  g.start(); g.chooseClass(cls);
   g.ui = new Proxy({}, { get: () => () => {} });
   g.msg = () => {};
   // Class against class: the Prayer Burst (which fires by itself in any fight
@@ -79,7 +97,7 @@ export function setupClass(cls, L, seed = 20261112, layout) {
   // a Dancer's Agility follows it too, so a level-L fighter really is level L.
   const x = skillXpForLevel(g.skills, 'attack', L), sx = g.skills.xp;
   for (const k of ['defence', 'hitpoints', 'prayer']) sx[k] = x;
-  sx.agility = skillXpForLevel(g.skills, 'agility', L) / 2;
+  sx.agility = skillXpForLevel(g.skills, 'agility', L) / (matched ? 1 : 2);
   if (style === 'melee') { sx.attack = x; if ('strength' in sx) sx.strength = x; }
   else if (style === 'ranged') sx.ranged = x;
   else if (style === 'magic') sx.magic = x;
@@ -90,6 +108,7 @@ export function setupClass(cls, L, seed = 20261112, layout) {
   for (const [id, it] of Object.entries(ITEMS)) {
     const e = it.equip;
     if (!e || it.tool || isBossGear(id) || !g._canEquipNow(id)) continue;
+    if (matched && (it.bossReward || it.sidegrade || equipmentPower(id) > L)) continue;
     if (e.slot === 'weapon' && e.weaponType === SECONDARY_WEAPON[cls]) seconds.push(id);
     if (e.slot === 'weapon' && e.weaponType !== C.weapon) continue;
     (cands[e.slot] ||= []).push(id);
@@ -107,7 +126,10 @@ export function setupClass(cls, L, seed = 20261112, layout) {
   g.inventory.slots = g.inventory.slots.map(() => null);
   // Enough for a few minutes' fighting. (Not millions: slots hold 999 each, and
   // counting runes across thousands of slots every cast made casters crawl.)
-  if (style === 'ranged' && !getItem(w).equip.noAmmo) g.equipment.setAmmo(arrowFor(L), 3e4);   // bows fire from the ammo slot
+  if (matched && (isGunId(w) || isBowId(w))) {
+    const supply = isGunId(w) ? roundsForClass('empyrean_rounds', cls) : 'empyrean_arrow';
+    g.equipment.setAmmo(supplyAtLevel(supply, L), 3e4);
+  } else if (style === 'ranged' && !getItem(w).equip.noAmmo) g.equipment.setAmmo(arrowFor(L), 3e4);
   if (style === 'magic') {
     for (const r of new Set(SPELLS.flatMap((s) => Object.keys(s.runes || {})))) g.inventory.add(r, 3e4);
     g.player.spellAuto = true;
@@ -117,7 +139,7 @@ export function setupClass(cls, L, seed = 20261112, layout) {
   g.skills.addXp = () => 0;   // freeze progress
   g.player.hp = g.maxHp();
   g._perkCache?.clear();
-  const spot = wildSpot(g);
+  const spot = matched ? g.world.spawnPoint : wildSpot(g);
   g.player.x = g.player.tx = spot.x; g.player.y = g.player.ty = spot.y; g.player.path = [];
   // Seed the dice again now the world is built, so the fights don't depend on how
   // many rolls building it took (one new townsperson used to reshuffle every fight).

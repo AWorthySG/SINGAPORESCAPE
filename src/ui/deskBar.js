@@ -261,7 +261,7 @@ export function installDeskBar(ui) {
         note = count > 999 ? '999+' : String(count);
         on = count > 0 && tackleForItem(a.item) === game.fishingTackle;
       } else if (a?.action) on = !!a.action.on?.(game);
-      if (follow) skillHint += ' · Manual combo choice';
+      if (follow) skillHint += ' · Class combo choice';
       const sig = [value, key, note, on, muted, skillHint].join(':');
       if (sig === b._state) return;
       b._state = sig;

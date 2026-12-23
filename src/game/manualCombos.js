@@ -118,6 +118,16 @@ export function manualComboPending(game) {
   return !!s && (s.stage === 'link' || s.rows.length > 0) && !game.backgroundProgress;
 }
 
+export function autoClassCombos(game) {
+  return game.autoBattle && game.autoCfg.abilities && game.autoCfg.combos !== false
+    && !game.arenaDuel && !game.pvpScene;
+}
+
+// Catch-up advances the same paid skills and windows as live Auto Battle.
+// Manual-only chains still clear when the player leaves the game.
+const inactive = game => game.arenaDuel || game.pvpScene || !game.player.alive
+  || (game.backgroundProgress && !autoClassCombos(game));
+
 function openings(game, ab, previous = null) {
   // A boosted finish can double as the opener of a different pair.
   // Don't offer an extension if its second action can't recover in time.
@@ -130,7 +140,7 @@ function openings(game, ab, previous = null) {
 export function elapseManualCombo(game, ms) {
   const s = game.manualCombo;
   if (!s) return false;
-  if (game.backgroundProgress || game.arenaDuel || !game.player.alive || s.cls !== game.jobClass) {
+  if (inactive(game) || s.cls !== game.jobClass) {
     resetManualCombo(game);
     return true;
   }
@@ -145,9 +155,9 @@ export function elapseManualCombo(game, ms) {
 }
 
 // Only a paid use counts. The strike on a guard, additional projectiles,
-// off-hand hits and automatic skill decisions cannot advance a second time.
+// off-hand hits and Auto Battle's previews cannot advance a second time.
 export function advanceManualCombo(game, ab, foe) {
-  if (game.backgroundProgress || game.arenaDuel || !game.player.alive || ab.kind === 'passive') return;
+  if (inactive(game) || ab.kind === 'passive') return;
   const cls = game.jobClass, kit = AWAKENINGS[cls]?.[0];
   if (!kit || kit.style !== game.combatMode() || ab.key === 'V' || kit.skills[ab.key]?.id !== ab.id) return;
   const s = game.manualCombo?.cls === cls ? game.manualCombo : null;
@@ -161,7 +171,7 @@ export function advanceManualCombo(game, ab, foe) {
       const rows = boosted ? openings(game, ab, s.row) : [];
       game.manualCombo = { cls, stage: 'finish', at: game.playMs, ms: rows.length ? MANUAL_COMBO_MS : 2400,
         rows, skill: ab, label: finish.name, boosted, reward: effect.text };
-      if (!game.skipPresentation) {
+      if (!game.skipPresentation && !game.backgroundProgress) {
         if (boosted) game.bus.emit('comboBoost');
         game.addHitsplat(game.player, 0, { text: (boosted ? '★ ' : '') + finish.name, tint: boosted ? '#ffd24a' : '#77edcd' });
         game.msg(finish.name + ' · ' + effect.text, 'combat');

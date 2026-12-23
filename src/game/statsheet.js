@@ -12,6 +12,7 @@ import { signatureCondition, signatureRewards } from './awakeningSignatures.js';
 // same way, step for step; tests/statsheet.test.mjs checks them against real
 // attacks so the two can't drift apart unnoticed.
 import { gunShotStr } from './rounds.js';
+import { classDamageFactor } from './classDamage.js';
 import { AUTO_RECOVERY_BEATS, autoAttackPower, pacedAttackBeats } from './attackPace.js';
 import { TICK_MS, COMBAT_BEAT_MS } from '../config.js';
 import { shortNumber } from '../core/utils.js';
@@ -160,6 +161,7 @@ export function damageMult(game, mode = game.combatMode(), { npc = null, boss = 
   mul(1 + game.buffMod('dmg'), 'Class buff');
   mul(merchantPower(game), 'Merchant power');
   mul(CLASS_POWER, 'Class power');
+  mul(classDamageFactor(game, mode, def), def ? 'Class bonus vs this foe' : 'Class bonus vs equal level');
   // A Priest's or Zealot's own element: its path's power, Verdict, stored Wrath, Sacrifice (classelements.js).
   if (mode === 'magic') mul(castMult(game, npc, spell.element), `${ELEMENTS[spell.element].name} (its own effect)`);
   if (npc && game.onSlayerTask(npc)) mul(1 + game.slayerBonus().dmg / 100, 'Slayer task');

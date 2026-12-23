@@ -1522,6 +1522,7 @@ function loadFields(game, data) {
       eatAt: [0, 0.25, 0.4, 0.6].includes(ac.eatAt) ? ac.eatAt : 0.4,
       target: (targetDef?.boss ? targetDef.fieldParent : null) || target,
       abilities: ac.abilities !== false,
+      combos: ac.combos !== false,
       bosses: ac.bosses !== false,
       champions: ac.champions !== false,
       priority: ac.priority === 'only' || ac.priority === 'normal' ? ac.priority : ac.priority !== false,

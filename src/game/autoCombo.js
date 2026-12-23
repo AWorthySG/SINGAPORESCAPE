@@ -9,12 +9,87 @@
 import { COMBO_TICKS, FINISHER_TICKS } from '../data/awakenings.js';
 import { amplificationKey, awakeningCue, selectedPath } from './awakenings.js';
 import { autoSkillAllowed } from './autoSkillPrefs.js';
+import { comboGuide, MANUAL_COMBO_MS } from './manualCombos.js';
 import { SP_REGEN, skillCost } from './skillTiming.js';
 import { TICK_MS } from '../config.js';
 
 const SP_PER_TICK = SP_REGEN * TICK_MS / 1000;
 // A combo step this close to ready holds every other SP-costing skill.
 const HOLD_TICKS = 2;
+
+// Class guide routes and specialisation chains can overlap. Only consider
+// guide steps which leave the awakening planner's resources intact. Never
+// invent a move, switch targets or walk into danger to satisfy a condition.
+const offensive = new Set(['power', 'pierce', 'precision', 'haste', 'recycle']);
+
+// Budget for high-impact offensive buffs and for kits where a purely
+// defensive C would otherwise displace the next damage buff entirely.
+export function sustainedSetup(abilities) {
+  const x = abilities.find(ab => ab.key === 'X');
+  if (!x?.buff) return null;
+  const utility = abilities.find(ab => ab.key === 'C');
+  return x.buff.dmg >= .45 || x.buff.haste >= 80 || (utility && !utility.strike && utility.kind !== 'attack')
+    ? x : null;
+}
+
+export function nextClassStep(game, foe, { ready, enabled, spare, burst, plan }) {
+  const state = game.manualCombo;
+  const finishing = state?.stage === 'link';
+  const continuing = finishing || !!state?.rows?.length;
+  const rows = finishing ? [state.row] : continuing ? state.rows : comboGuide(game);
+  if (!rows.length || rows[0].opener.mode !== game.combatMode()) return null;
+
+  const usable = ab => enabled(ab) && !game.lifeCostBlocked(ab)
+    && !(ab.kind === 'guard' && game.braceTicks > 0)
+    && !(ab.kind === 'buff' && game.abilityActive(ab.id));
+  const readyIn = ab => (game.abilityCd[ab.id] || 0) * TICK_MS + game.abilityTiming(ab).castMs;
+  const window = continuing ? state.ms : MANUAL_COMBO_MS;
+  let best = null, high = -Infinity, pending = false;
+  for (const row of rows) {
+    if (!finishing && (!usable(row.link) || (!continuing && !usable(row.opener)))) continue;
+    for (const finish of row.finishes) {
+      if (!usable(finish.skill)) continue;
+      const next = finishing ? finish.skill : continuing ? row.link : row.opener;
+      const press = ready(next.key);
+      if (!press) {
+        // Let an imminent finisher recover between basics. Never hold
+        // the rotation for a disabled, unaffordable or expired choice.
+        if (finishing && game.abilityCd[next.id] > 0 && readyIn(next) < Math.min(window, TICK_MS * 1.5)
+          && spare(next) && game.canAffordAbility(next)) pending = true;
+        continue;
+      }
+      if (press.id !== next.id || !spare(press) || readyIn(press) >= window) continue;
+      // Don't open a route whose later steps are disabled or still cooling
+      // down when the windows close. A repeated opener needs a fresh cooldown.
+      const steps = finishing ? [press] : continuing ? [press, finish.skill] : [press, row.link, finish.skill];
+      if (steps.some(ab => plan && !plan.spare(ab))) continue;
+      if (steps.length === 3 && readyIn(row.link) >= MANUAL_COMBO_MS) continue;
+      if (steps.length > 1 && readyIn(finish.skill) >= (steps.length - 1) * MANUAL_COMBO_MS) continue;
+      if (steps.length === 3 && next.id === finish.skill.id && game.abilityTiming(next).cdMs >= 2 * MANUAL_COMBO_MS) continue;
+      const cost = steps.reduce((sum, ab) => sum + skillCost(ab), 0);
+      if (cost > game.skillPoints + (finishing ? 0 : row.effect.sp)) continue;
+      if (game.jobClass === 'merchant' && steps.reduce((sum, ab) => sum + game.abilityCoinCost(ab), 0) > game.inventory.count('coins')) continue;
+
+      // Prefer routing into a ready ultimate and an empowered finish.
+      // Check the real condition again at payment, including after a cast.
+      const boosted = finishing && finish.check(game, state, foe);
+      const score = (steps.includes(burst) ? 8 : 0) + (boosted ? 6 : 0)
+        + (!continuing && (press.buff?.dmg || press.buff?.haste) ? 5 : 0)
+        + (offensive.has(finish.normal.type) ? 4 : 0)
+        + (!finishing && offensive.has(row.effect.type) ? 2 : 0)
+        + (steps.some(ab => ab.key === 'X') ? 1 : 0)
+        - (steps.length === 3 && next.id === finish.skill.id ? 3 : 0);
+      if (score > high) { high = score; best = { press }; }
+    }
+  }
+  // If the chosen sequence would leave a large offensive setup unused,
+  // put it up before the chain. Never interrupt a chain already in flight.
+  if (best && !continuing) {
+    const setup = ready('X');
+    if ((setup?.buff?.dmg >= .5 || setup?.buff?.haste >= 50) && usable(setup) && spare(setup)) return { press: setup };
+  }
+  return best || (pending ? { press: null } : null);
+}
 
 /** The path's skill on that key, as the action bar has it right now. */
 function pathSkill(bar, path, key) {
