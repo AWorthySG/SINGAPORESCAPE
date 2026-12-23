@@ -125,7 +125,7 @@ import { hotOffer, TAP_HINT, HOT_HINT } from './shrinehot.js';
 import { monumentPrayerSection, shrineGoodsSection, askGoods, shrineMaxButton } from './shrineui.js';
 import { goodsKind } from '../game/offerings.js';
 import { ATTRS, ATTR_NAMES, attrSummary, attrForMode, MAX_STAT_POINTS, RESET_COST_PER_POINT, holdRepeatDelay } from '../game/attributes.js';
-import { STAT_LABELS, STAT_HELP, baseAttackSeconds, compareGear, deltaText, effectiveRating, gearBySlot, gearRating, meetsReq, weaponStyle } from '../game/gear.js';
+import { STAT_LABELS, STAT_HELP, baseAttackSeconds, compareGear, deltaText, effectiveRating, gearBonusText, gearBySlot, gearRating, gearStatValue, meetsReq, weaponStyle } from '../game/gear.js';
 import { autoAttackPower } from '../game/attackPace.js';
 import { COMBAT_BEAT_MS, TILE, LEARNING_ENABLED, TICK_MS } from '../config.js';
 import { cancelMapPaint, mapPaintBusy, requestMapPaint } from '../render/mapWorker.js';
@@ -3081,11 +3081,11 @@ export class UI {
       (() => { const dm = this.game.dualMaxHits?.(); return dm ? `<div class="row dual-hits"><span>Max hit (each weapon its own)</span><span>Main hand ${dm.main} · Off-hand ${dm.off}</span></div>` : ''; })() +
       (b.ranged ? `<div class="row"><span>Ranged bonus</span><span>+${b.ranged}</span></div>` : '') +
       (b.magic ? `<div class="row"><span>Magic attack</span><span>+${b.magic}</span></div>` : '') +
-      (b.crit ? `<div class="row"><span>Crit chance</span><span>+${b.crit}%</span></div>` : '') +
+      (b.crit ? `<div class="row"><span>Crit chance</span><span>${gearStatValue('crit', b.crit, true)}</span></div>` : '') +
       (b.hp ? `<div class="row"><span>Bonus HP</span><span>+${b.hp}</span></div>` : '') +
       // The extra offensive stats, from armour families and gear.
       [['atkPct', 'Physical damage bonus'], ['magPct', 'Magic bonus'], ['pierce', 'Armour pierce'], ['critDmg', 'Crit damage'], ['haste', 'Gear attack speed (ASPD)'], ['lifesteal', 'Lifesteal'], ['bossDmg', 'Boss damage'], ['mobDmg', 'Monster damage']]
-        .map(([k, l]) => (b[k] ? `<div class="row off-stat"><span>${l}</span><span>+${b[k]}%</span></div>` : '')).join('') +
+        .map(([k, l]) => (b[k] ? `<div class="row off-stat"><span>${l}</span><span>${gearStatValue(k, b[k], true)}</span></div>` : '')).join('') +
       // What your fighting levels add on top of your gear (see levelBonuses).
       (() => { const lb = levelBonuses({ attack: this.game.skills.attack, ranged: this.game.skills.ranged, magic: this.game.skills.magic, agility: this.game.skills.agility });
         const sk = this.game.skills;
@@ -3336,7 +3336,7 @@ export class UI {
   _gearStats(id, base = false, copy = 'main', q = null, notes = null) {
     const eq = getItem(id).equip;
     const b = base ? this.game.equipment.baseBonuses(id) : this.game.equipment.itemBonuses(id, copy, q);
-    const chips = Object.keys(STAT_LABELS).filter((k) => b[k]).map((k) => `+${Math.round(b[k] * 10) / 10} ${STAT_LABELS[k]}`
+    const chips = Object.keys(STAT_LABELS).filter((k) => b[k]).map((k) => gearBonusText(k, b[k])
       + (notes?.[k] ? ` <span class="gt-worth">(${notes[k]})</span>` : ''));
     if (eq.slot === 'weapon') chips.push(`${capitalize(weaponStyle(id))}, ${Number(baseAttackSeconds(id).toFixed(3))}s base attack`);
     if (eq.range) chips.push(`${eq.range}-tile range`);
@@ -3796,7 +3796,7 @@ export class UI {
         const base = this.game.equipment.baseBonuses(id);
         const gain = refinedBonuses(base, {}, next), had = refinedBonuses(base, {}, lv);
         const add = (k) => Math.round(((gain[k] || 0) - (had[k] || 0)) * 10) / 10;
-        const chips = Object.keys(STAT_LABELS).filter((k) => add(k) > 0).map((k) => `+${add(k)} ${STAT_LABELS[k]}`);
+        const chips = Object.keys(STAT_LABELS).filter((k) => add(k) > 0).map((k) => gearBonusText(k, add(k)));
         html += `<div class="ench-head">Next: ${refineTag(next)}</div>`
           + `<div class="gear-stats refine-gain">${refineTag(next)} ${chips.length ? `adds ${chips.join(' · ')}` : 'gives no stat increase after rounding'}</div>`
           + `<div class="gear-stats">${pct(o.success)} success` + (o.fail ? ` · ${pct(o.fail)} fail` : '')

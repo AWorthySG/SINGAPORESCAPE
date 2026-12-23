@@ -114,7 +114,7 @@ function reason(game, { binding, gear, socket }, gain, hp, hits) {
     return `Precision gives you ${round(after * 100)}% crit chance.${effect} Estimated ${estimate}.`;
   }
   const stat = {
-    sunder: () => `${round((game.equipment.bonuses('main').pierce || 0) + game.buffMod('pierce') + (game.enchanting.power().sunder || 0) * FX.sunder.per)} armour pierce`,
+    sunder: () => `${round((game.equipment.bonuses('main').pierce || 0) + game.buffMod('pierce') + (game.enchanting.power().sunder || 0) * FX.sunder.per)}% armour pierce`,
     gale: () => `${round(hits)} hits/s now`,
   };
   const saved = round(gain * 60);

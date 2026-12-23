@@ -30,7 +30,7 @@ import { forYouHTML } from './foryouui.js';
 import { searchHTML, searchResultsHTML, noteRecent, shopPageHTML } from './searchui.js';
 import { correctQuery } from '../game/lookup.js';
 import { isTackleBox } from '../game/equipment.js';
-import { STAT_LABELS, baseAttackSeconds, meetsReq, compareGear, deltaText, weaponStyle } from '../game/gear.js';
+import { STAT_LABELS, baseAttackSeconds, meetsReq, compareGear, deltaText, gearStatValue, weaponStyle } from '../game/gear.js';
 import { baseGearGame } from '../game/gearscore.js';
 import { gearMarker } from '../game/gearmark.js';
 import { gearMarkIcon } from './gearmarkui.js';
@@ -165,7 +165,7 @@ export function gearFactsHTML(game, id) {
   if (!eq || it.tool) return '';
   const tier = game?.equipment?.signatureTier?.(id);
   const stats = Object.entries(tier ? game.equipment.baseBonuses(id) : eq.bonuses || {}).filter(([k, v]) => v && STAT_LABELS[k])
-    .map(([k, v]) => [`${v > 0 ? '+' : '−'}${formatNumber(Math.abs(v))}`, STAT_LABELS[k]]);
+    .map(([k, v]) => [gearStatValue(k, v, true), STAT_LABELS[k]]);
   if (eq.slot === 'weapon') stats.push([`${Number(baseAttackSeconds(id).toFixed(3))}s`, 'base attack time']);
   const t = displayGearTier(id);
   const tackle = isTackleBox(id);

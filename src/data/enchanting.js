@@ -285,7 +285,7 @@ export function fxText(kind, power, chance) {
     case 'renewal': return `Restore ${regen()} of max HP per second in combat`;
     case 'leech': return `${pc(F.per * P)} of the damage you deal heals you`;
     case 'precision': return `+${pc(F.per * P)} critical hit chance`;
-    case 'sunder': return `+${Math.round(F.per * P * 100) / 100} armour pierce`;
+    case 'sunder': return `+${Math.round(F.per * P * 100) / 100}% armour pierce`;
     case 'gale': return `${pc(F.per * P / 100)} faster attacks and casts`;
     case 'bulwark': return `${pc(F.per * P)} less damage from bosses and champions`;
     case 'tide': return `Restore ${regen()} of your Faith per second in combat`;

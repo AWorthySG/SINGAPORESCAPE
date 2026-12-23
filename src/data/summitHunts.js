@@ -1,5 +1,5 @@
 // Fixed encounter levels. Each hunt borrows a body plan for its joints,
-// while its own ID selects the moves, break effects, colours and crest.
+// while its own ID selects the moves, break effects, colours and ground art.
 const hunt = (id, name, level, art, color, zone, x, y, habitat, hue, lore) =>
   ({ id, name, level, art, color, zone, site: [x, y], habitat, lore,
     tint: 'hue-rotate(' + hue + 'deg) saturate(1.23) brightness(1.08)' });

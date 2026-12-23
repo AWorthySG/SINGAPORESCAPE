@@ -380,7 +380,7 @@ export function statSheet(game) {
   const critOff = dual ? critNow(game, mode, 'off') : crit;
   const factor = critChanceFactor(crit.total), offFactor = critChanceFactor(critOff.total);
   const conversion = 'At 100% every hit crits. At 150% both normal crits and mega-crits deal 1.5 times their usual damage.';
-  offence.push(handRow('crit', 'Crit chance %', crit.total * 100, critOff.total * 100, [
+  offence.push(handRow('crit', 'Crit chance', crit.total * 100, critOff.total * 100, [
     ['Fighting level', fracPct(crit.levelPart)], ...bonusParts(cp),
     ...perkLines(perks.get('crit')), ['Maths mastery', fracPct(crit.learn)], ['Blessings', fracPct(crit.pray)],
     ['Class buff', fracPct(crit.buff)], ['Intelligence', fracPct(crit.int)], ['Wind: Gale', fracPct(crit.gale)],
@@ -398,7 +398,7 @@ export function statSheet(game) {
     offence.push(handRow('critOverflow', 'Multiplier from crit chance', factor, offFactor, critValues,
       'Each hand applies its multiplier after adding crit damage from gear and buffs.', critTimes));
   }
-  offence.push(handRow('critdmg', 'Crit damage bonus %', mainCd, offCd,
+  offence.push(handRow('critdmg', 'Crit damage bonus', mainCd, offCd,
     [...bonusParts(cd), ...(cdBuff ? [['Class buff', pct(cdBuff)]] : []), ...critValues],
     `One in ${Math.round(1 / MEGA_CRIT_CHANCE)} critical hits is a mega-crit. Both multipliers include your bonus.`));
   const gp = (k, id, label) => {
@@ -408,12 +408,12 @@ export function statSheet(game) {
   {
     const pierce = part('pierce', 'main'), glyph = glyphMod(game, 'sunder'), buff = game.buffMod('pierce');
     const main = pierce.total + glyph + buff, off = part('pierce', 'off').total + glyph + buff;
-    if (main || off) offence.push(handRow('pierce', 'Armour pierce %', main, off, [
+    if (main || off) offence.push(handRow('pierce', 'Armour pierce', main, off, [
       ...bonusParts(pierce), ...(glyph ? [['Sunder glyphs', pct(glyph)]] : []), ...(buff ? [['Class buff', pct(buff)]] : []),
     ], 'Cancels monster armour first, with any left over adding damage.'));
   }
-  if (mode === 'magic') gp('magPct', 'magpct', 'Magic damage bonus %');
-  else gp('atkPct', 'atkpct', 'Physical damage bonus %');
+  if (mode === 'magic') gp('magPct', 'magpct', 'Magic damage bonus');
+  else gp('atkPct', 'atkpct', 'Physical damage bonus');
   // Damage % from passive perks, potions, meals, English mastery, your stat points and a class buff.
   {
     const d = perks.get('dmg'), learn = game.learning.perks().dmg, attr = attrForMode(mode), ap = (game.attrs?.[attr] || 0) * DMG_PER_POINT, buff = game.buffMod('dmg');
@@ -424,11 +424,11 @@ export function statSheet(game) {
   {
     const p = part('bossDmg', 'main'), pb = perks.get('boss');
     const main = p.total + pb.total * 100, off = part('bossDmg', 'off').total + pb.total * 100;
-    if (main || off) offence.push(handRow('boss', 'Boss & champion damage %', main, off, [...bonusParts(p), ...perkLines(pb)]));
+    if (main || off) offence.push(handRow('boss', 'Boss & champion damage', main, off, [...bonusParts(p), ...perkLines(pb)]));
   }
-  gp('mobDmg', 'mob', 'Damage vs normal monsters %');
+  gp('mobDmg', 'mob', 'Damage vs normal monsters');
   const aoe = part('aoe');
-  if (aoe.total) offence.push(row('aoe', 'Area damage %', pct(aoe.total), bonusParts(aoe), 'Cleaves, splashes and ricochets land this much harder.'));
+  if (aoe.total) offence.push(row('aoe', 'Area damage', pct(aoe.total), bonusParts(aoe), 'Cleaves, splashes and ricochets land this much harder.'));
   if (hr.extra) {
     const rule = mode === 'magic' ? 'Each 100% repeats the spell’s damage without spending more runes.'
       : hr.arrows > 1 ? `Each 100% adds another spread of ${hr.arrows} arrows.` : 'Each 100% adds one main-hand attack.';
@@ -441,19 +441,19 @@ export function statSheet(game) {
     const leech = glyphMod(game, 'leech') * 100;   // Leech glyphs (enchanting.js)
     const shared = pl.total * 100 + buff + priest + leech;
     const main = p.total + shared, off = part('lifesteal', 'off').total + shared;
-    if (main || off) offence.push(handRow('lifesteal', 'Lifesteal %', main, off, [...bonusParts(p), ...perkLines(pl), ...(buff ? [['Class buff', pct(buff)]] : []),
+    if (main || off) offence.push(handRow('lifesteal', 'Lifesteal', main, off, [...bonusParts(p), ...perkLines(pl), ...(buff ? [['Class buff', pct(buff)]] : []),
       ...(priest ? [['Healing spells (Priest)', pct(priest)]] : []), ...(leech ? [['Leech glyphs', pct(leech)]] : [])],
       'Heals this share of the damage you deal.', (v) => pct(v, false)));
   }
   const splash = perks.get('splash');
-  if (splash.total) offence.push(row('splash', 'Chance to hit a second monster %', fracPct(splash.total, false), perkLines(splash)));
+  if (splash.total) offence.push(row('splash', 'Chance to hit a second monster', fracPct(splash.total, false), perkLines(splash)));
   const stun = perks.get('stun');
-  if (stun.total) offence.push(row('stun', 'Stun chance %', fracPct(stun.total, false), perkLines(stun)));
+  if (stun.total) offence.push(row('stun', 'Stun chance', fracPct(stun.total, false), perkLines(stun)));
   offence.push(row('range', 'Attack range', `${game.attackRange()} tiles`,
     mode === 'ranged' && perks.get('range').total ? [['Long Shot perks', `+${Math.floor(perks.get('range').total)}`]] : []));
   if (game.slayer?.task) {
     const s = game.slayerBonus();
-    offence.push(row('slayer', 'Slayer task damage %', pct(s.dmg), [['Slayer level', pct(s.dmg - s.helm)], ...(s.helm ? [['Slayer helmet', pct(s.helm)]] : [])],
+    offence.push(row('slayer', 'Slayer task damage', pct(s.dmg), [['Slayer level', pct(s.dmg - s.helm)], ...(s.helm ? [['Slayer helmet', pct(s.helm)]] : [])],
       `Against ${game.slayer.task.name} (${game.slayer.task.remaining} left).`));
   }
 
@@ -473,16 +473,16 @@ export function statSheet(game) {
     const { protect, brace, buff, total } = hitReductionNow(game), pr = perks.get('reduce');
     const parts = [...(protect ? [[game.burstWard > 0 ? 'Burst ward' : 'Protect blessing', fracPct(protect)]] : []),
       ...(brace ? [['Bracing now', fracPct(brace)]] : []), ...(buff ? [['Class buff', fracPct(buff)]] : []), ...perkLines(pr)];
-    defence.push(row('reduce', 'Damage reduction %', fracPct(total, false), parts, 'Each source reduces the damage that is left. Perks and potions stop at 60%.'));
+    defence.push(row('reduce', 'Damage reduction', fracPct(total, false), parts, 'Each source reduces the damage that is left. Perks and potions stop at 60%.'));
     const br = perks.get('bossReduce');
-    if (br.total) defence.push(row('bossreduce', 'Damage reduction vs bosses %', fracPct(hitReductionNow(game, true).total, false),
+    if (br.total) defence.push(row('bossreduce', 'Damage reduction vs bosses', fracPct(hitReductionNow(game, true).total, false),
       [...parts, ...perkLines(br).map(([label, value]) => [`${label} against bosses`, value])]));
   }
   {
     const dance = mode === 'dance' ? danceEvade(sk.agility, game.player.danceStyle) : 0;
     const pd = perks.get('dodge'), buff = game.buffMod('dodge'), monk = Monk.dodge(game);
     const tot = 1 - (1 - dance) * (1 - Math.min(1, pd.total + buff + monk));
-    if (tot > 0) defence.push(row('dodge', 'Dodge chance %', fracPct(tot, false),
+    if (tot > 0) defence.push(row('dodge', 'Dodge chance', fracPct(tot, false),
       [...(dance ? [['Dance evasion (Agility)', fracPct(dance)]] : []), ...perkLines(pd), ...(buff ? [['Class buff', fracPct(buff)]] : []),
         ...(monk ? [['Light on your feet (Monk)', fracPct(monk)]] : [])],
       'Each dodge chance is halved against heavy, telegraphed blows.'));
@@ -492,9 +492,9 @@ export function statSheet(game) {
     if (rg.total) defence.push(row('regen', 'Life regen', `${num(rg.total * 1000 / TICK_MS)} / s`, perkLines(rg, (v) => `${num(v * 1000 / TICK_MS)}/s`)));
   }
   const thorns = defPerks.get('thorns');
-  if (thorns.total) defence.push(row('thorns', 'Thorns %', fracPct(thorns.total, false), perkLines(thorns), 'Attackers take this share of the damage they deal.'));
+  if (thorns.total) defence.push(row('thorns', 'Thorns', fracPct(thorns.total, false), perkLines(thorns), 'Attackers take this share of the damage they deal.'));
   const dot = defPerks.get('dotReduce');
-  if (dot.total) defence.push(row('dot', 'Poison, burn & bleed reduction %', fracPct(dot.total, false), perkLines(dot)));
+  if (dot.total) defence.push(row('dot', 'Poison, burn & bleed reduction', fracPct(dot.total, false), perkLines(dot)));
   // Glyphs bound onto your gear and a charm (Enchanting, enchanting.js): a row per kind at work.
   for (const g of game.enchanting?.summary() || []) {
     (g.side === 'offence' ? offence : defence).push(row(`glyph-${g.kind}`, `${g.name} glyphs`, `power ${Math.round(g.power * 10) / 10}${g.capped ? ' (max)' : ''}`,
@@ -503,7 +503,7 @@ export function statSheet(game) {
 
   // ---- Utility ----
   const agi = game.agilitySpeed(), swift = glyphMod(game, 'swiftfoot');   // and Swiftfoot glyphs (enchanting.js)
-  utility.push(row('move', 'Movement speed bonus %', pct(agi + swift), [['Agility level', num(sk.agility)], ...(swift ? [['Swiftfoot glyphs', pct(swift)]] : [])],
+  utility.push(row('move', 'Movement speed bonus', pct(agi + swift), [['Agility level', num(sk.agility)], ...(swift ? [['Swiftfoot glyphs', pct(swift)]] : [])],
     'Roads and bridges are a third quicker on top.'));
   utility.push(row('run', 'Run speed', `${r1(1000 / (TICK_MS * game.playerStepMul() * game.player.runMul))} tiles/s`));
   {
@@ -517,7 +517,7 @@ export function statSheet(game) {
       .filter(([, v]) => v !== 1).map(([l, v]) => [l, times(v)]);
     utility.push(row('xp', 'Combat XP bonus', times(x.total), parts));
   }
-  if (sk.level('slayer') > 1 || game.slayer?.task) utility.push(row('slayerloot', 'Slayer task loot bonus %', pct(game.slayerBonus().loot)));
+  if (sk.level('slayer') > 1 || game.slayer?.task) utility.push(row('slayerloot', 'Slayer task loot bonus', pct(game.slayerBonus().loot)));
   // Culling (culling.js): codex mastery so far, and Stewardship's gentle perks.
   {
     const [t1, t2, t3] = masterySummary(game);

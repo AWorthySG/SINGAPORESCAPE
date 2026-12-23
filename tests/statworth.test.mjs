@@ -143,8 +143,8 @@ test('item tooltips note what each offensive stat is worth to you, and the swap 
   const g = newGame('swordsman');
   const ui = { game: g, _gearStats: UI.prototype._gearStats };
   const html = UI.prototype._gearTip.call(ui, 'bronze_dagger');
-  assert.match(html, /Crit damage %\s*<span class="gt-worth">\(≈ \+[\d.]+% dmg\)<\/span>/, html);
-  assert.match(html, /Attack speed %\s*<span class="gt-worth">\(≈ \+[\d.]+% dmg\)/);
+  assert.match(html, /\+[\d.]+% Crit damage\s*<span class="gt-worth">\(≈ \+[\d.]+% dmg\)<\/span>/, html);
+  assert.match(html, /\+[\d.]+% Attack speed\s*<span class="gt-worth">\(≈ \+[\d.]+% dmg\)/);
   assert.ok(!/NaN|undefined/.test(html));
   const notes = gearWorthNotes(g, 'bronze_dagger');
   assert.ok(notes.critDmg && notes.haste && !notes.attack, 'only offensive stats get a note');

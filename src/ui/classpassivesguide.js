@@ -92,7 +92,7 @@ function weaponGroup(cls, type, wornType) {
   const period = baseAttackSeconds(id, cls.id);
   const rows = [row('Starter weapon stats', `Reaches ${range} tiles and attacks every ${Number(period.toFixed(3))}s. Attack speed${cls.style === 'magic' ? ' and spell choice' : ''} can change the interval.`)];
   const crit = eq.bonuses?.crit;
-  if (crit) rows.push(row('Weapon critical chance', `The starter weapon adds ${number(crit)} percentage ${crit === 1 ? 'point' : 'points'} to your critical hit chance.`));
+  if (crit) rows.push(row('Weapon critical chance', `The starter weapon gives +${number(crit)}% critical hit chance.`));
   if (canDualWield(id, cls.id)) {
     const pair = cls.id === 'monk' ? 'Pair monk knuckles with monk gloves, or equip two weapons of the same kind.' : 'Equip a weapon of this type in each hand.';
     rows.push(row('Dual wield', `${pair} Your off-hand strike deals ${pct(OFFHAND_SHARE)} damage using that weapon’s own stats.`));
@@ -130,7 +130,7 @@ function classTraits(cls, level, own) {
   if (cls.id === 'brawler') add('Open Wounds', `Each stack makes that foe take +${pct(OPEN_WOUNDS.per)} damage from you. Gain at most one stack per ${number(OPEN_WOUNDS.everyMs / 1000)}s per foe, up to ${OPEN_WOUNDS.max} stacks (+${pct(OPEN_WOUNDS.per * OPEN_WOUNDS.max)}). Your hits refresh the stacks, which fade after about ${seconds(OPEN_WOUNDS.fadeTicks)}.`);
   if (cls.id === 'monk') {
     add('Chi', `Gain 1 Chi from direct hits, at most once per game tick. Each point adds ${pct(CHI.per)} damage to both hands. At ${CHI.max} Chi, recover ${pct(CHI.heal)} of maximum life and return to ${CHI.keep} Chi. Chi fades after about ${seconds(CHI.fadeTicks)} without a direct hit.`);
-    add('Light Feet', `Adds ${number(MONK_DODGE * 100)} percentage points to your dodge chance, or ${number(MONK_DODGE * 50)} against heavy blows.`);
+    add('Light Feet', `Gain +${pct(MONK_DODGE)} dodge chance, or +${pct(MONK_DODGE / 2)} against heavy blows.`);
   }
   if (cls.id === 'dancer') {
     add('Rhythm', `Landed dance strikes build Rhythm, up to ${RHYTHM_MAX} stacks. Each stack adds +${pct(RHYTHM_DMG)} damage. It fades after about ${seconds(4)} without attacking.`);

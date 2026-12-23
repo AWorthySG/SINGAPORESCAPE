@@ -4,20 +4,19 @@ import { getItem } from '../data/items.js';
 import { getNpc } from '../data/npcs.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { TROPHY_CLEARS_PER_CREDIT } from '../game/bossexchange.js';
-import { STAT_LABELS } from '../game/gear.js';
+import { STAT_LABELS, gearStatValue } from '../game/gear.js';
 import { signatureBonuses, signatureSteps } from '../game/signaturetiers.js';
 import { signatureBosses, signaturePlan, upgradeSignature } from '../game/signatureupgrade.js';
 import { itemIconSVG } from '../render/icons.js';
 
 const esc = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-const amount = n => Math.round(n * 10) / 10;
 const row = (name, value, missing) => `<div${missing ? ' class="recipe-missing"' : ''}><dt>${name}</dt><dd>${value}</dd></div>`;
 
 function statGains(id, current, next) {
   const from = signatureBonuses(id, current?.level);
   const to = signatureBonuses(id, next.level);
   return Object.entries(STAT_LABELS).filter(([k]) => to[k] > (from[k] || 0))
-    .map(([k, label]) => row(label, `${amount(from[k] || 0)} → ${amount(to[k])}`)).join('');
+    .map(([k, label]) => row(label, `${gearStatValue(k, from[k] || 0)} → ${gearStatValue(k, to[k])}`)).join('');
 }
 
 export function openSignatureUpgrade(ui, id) {

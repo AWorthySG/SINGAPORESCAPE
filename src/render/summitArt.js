@@ -1,109 +1,6 @@
-// Enamel and gilt crests behind the summit bosses. The lower tips tuck
-// underneath the head or shoulders. The sprite, damage marks and aim
-// indicator are painted over them, so none of the ornaments are targets.
-const ink = '#19273e', bronze = '#d88334', gold = '#ffd46a', ivory = '#fff6d3';
-
-// Right half of the setting, mirrored at the hinge. Each pair describes
-// the silhouette and the incised edge on its face.
-const tusk = ['M1 3 Q12 4 15 -2 Q14 6 6 7 L3 10 Z', 'M6 5 Q11 4 13 2'];
-const frond = ['M1 3 Q5 -1 13 -2 L10 1 L15 1 Q11 6 7 6 L5 9 Z', 'M4 5 Q7 2 11 0 M8 3 L11 3'];
-const wing = ['M1 3 Q6 2 16 -3 Q15 0 12 2 L14 2 Q12 5 8 5 L10 6 L5 8 Z', 'M5 4 L12 1 M6 5 L10 4'];
-const fork = ['M2 3 Q8 2 8 -2 L10 1 L13 -3 L13 1 L16 0 Q14 4 10 4 L5 8 Z', 'M5 4 L10 2 L12 1'];
-const swell = ['M2 2 Q6 4 10 0 C14 -4 18 3 13 4 Q14 1 11 3 Q8 6 5 7 Z', 'M6 4 Q9 3 11 1'];
-const steel = ['M2 2 L7 0 L13 0 L15 2 L11 3 L12 5 L7 5 L5 8 Z', 'M6 3 L9 1.6 L12 1.6'];
-const flare = ['M2 2 Q6 3 9 -2 L9 1 Q12 1 15 -3 Q15 2 11 4 L13 4 Q10 7 6 7 Z', 'M5 5 Q10 4 12 1'];
-const lace = ['M2 3 L11 -2 Q10 2 15 3 Q10 4 9 8 L5 6 Z', 'M4 3 L12 3 M7 2 L9 6'];
-const scroll = ['M1 3 L5 1 C16 -5 17 5 11 5 Q8 5 10 2 C7 2 8 7 5 8 Z', 'M5 3 Q12 -1 12 2'];
-const shard = ['M2 2 L13 -2 L10 2 L16 1 L11 5 L7 5 L5 9 Z', 'M6 2 L10 .5 M8 4 L12 3'];
-const palm = ['M1 3 Q4 -2 9 -3 L8 0 Q11 -2 15 0 L12 2 L16 4 Q11 6 7 4 L5 8 Z', 'M5 3 Q9 1 13 3 M6 2 L8 -1'];
-const pennant = ['M2 2 L7 0 L14 0 L12 3 L15 6 L8 5 L5 8 Z', 'M6 3 L10 2 L11 4'];
-
-// Four-phase fights need room for a third stone on either shoulder. The
-// three pairs of coordinates follow the curve of each setting as it opens.
-const chimes = ['M1 3 Q7 3 12 -2 L16 -3 L15 1 L16 4 L13 6 L11 4 L9 8 L6 6 L4 9 Z',
-  'M5 4 Q10 3 14 -1 M12 3 L14 4 M8 5 L9 6', [6, 3.8, 9.6, 2.6, 13.2, .8]];
-const teeth = ['M2 2 Q9 3 16 -3 L15 3 L12 7 L12 3 L8 8 L8 5 L4 8 Z',
-  'M5 3 Q11 3 15 0 M10 3 L9 5 M14 2 L13 4', [6, 3.4, 9.6, 2.9, 13.2, 1]];
-const kilnRoof = ['M1 3 L8 -2 L8 0 Q13 1 16 -3 L15 2 L12 4 L14 6 L8 5 L4 8 Z',
-  'M5 3 L7 1 Q11 3 14 .5 M7 4 L11 4', [6, 2.3, 9.6, 2.7, 13.2, 1.4]];
-const plumage = ['M2 3 Q6 -4 9 -3 L9 0 C14 -6 18 -3 15 1 Q17 6 11 5 Q10 9 5 7 Z',
-  'M5 5 C14 -5 17 -1 12 2 Q10 4 5 5 M6 2 L8 -1 M9 5 L13 4', [6, 2.1, 9.6, 2.5, 13.2, -.1]];
-const gale = ['M1 2 L9 -2 L8 0 L16 -3 L13 1 L16 2 L9 5 L11 7 L4 6 Z',
-  'M5 2 L10 1 L8 3 L13 2 M5 4 L8 5', [5.8, 2.8, 9.4, 1.9, 12.8, .5]];
-const fins = ['M1 3 Q7 -2 12 -2 L11 0 L16 -1 L14 2 L16 4 L11 5 L12 7 Q6 7 3 5 Z',
-  'M6 3 L10 0 M7 4 L13 2 M6 5 L10 5', [6, 2.4, 9.6, 1.4, 13.2, 2]];
-const shell = ['M1 3 Q5 -4 9 -1 C10 -5 16 -5 14 0 C18 1 16 6 12 5 Q11 9 6 7 Z',
-  'M5 4 L8 1 M6 5 L12 -1 M8 5 L14 3', [6, 2.5, 9.6, 1.7, 13.2, 2.3]];
-const rivets = ['M1 3 L4 0 H7 V-2 H11 V0 H13 V-3 H16 V3 L13 5 H9 L7 7 H4 Z',
-  'M5 2 H14 V0 M6 4 H11 M9 0 V1', [5.8, 2.7, 9.4, 1.6, 13.2, 2]];
-const roots = ['M1 3 C5 -4 11 2 14 -3 Q17 -1 15 2 L16 6 L13 4 L11 8 L10 4 Q9 9 5 9 L6 5 Z',
-  'M5 3 Q13 3 14 0 M8 3 L7 6 M12 2 L11 5', [5.9, 2.7, 9.5, 2.4, 13.1, 1.2]];
-const links = ['M1 3 L6 0 H9 L12 -3 H16 L15 0 L16 2 L12 5 H9 L7 7 H4 Z',
-  'M5 3 Q3 6 7 5 L10 3 Q12 0 8 1 Z M9 4 L13 1 L14 -1', [5.9, 3.7, 9.6, 2.4, 13.3, .4]];
-const ribbons = ['M1 3 C6 -5 10 5 16 -3 L15 1 L16 3 Q13 6 9 5 Q11 8 15 7 Q9 12 5 6 Z',
-  'M5 2 Q10 5 14 1 M7 5 Q8 8 11 8', [6, 2.5, 9.6, 3, 13.2, 2.1]];
-const horizon = ['M1 3 L7 -2 L8 0 L12 -4 L12 0 L16 -2 Q16 5 10 5 Q7 5 5 8 Z',
-  'M5 3 C9 -1 12 6 14 1 M8 4 L10 3 M10 0 L11 -1', [6, 2.3, 9.6, 1.5, 13.2, 2]];
-
-// Each individual centrepiece has a different outline and inner engraving.
-// Keep broad shapes so they still read at phone scale.
-const crests = {
-  granite_tusker: [tusk, 'M-5 3 L-4 -1 L0 -4 L4 -1 L5 3 L0 5 Z', 'M-3 -1 L0 1 L3 -1 M0 1 V4'],
-  kelp_cavalier: [frond, 'M-4 -2 Q-1 -2 0 -4 Q1 -2 4 -2 V1 Q4 4 0 6 Q-4 4 -4 1 Z', 'M-2 0 L0 2 L2 0 M0 -2 V2'],
-  orchid_mirage: [lace, 'M0 -2 C-3 -7 -6 -3 -4 0 C-8 2 -3 5 -1 3 Q0 7 2 3 C7 4 7 -2 4 0 C6 -4 2 -5 0 -2 Z', 'M-3 -1 L0 1 L3 -1 M0 1 V3'],
-  monsoon_herald: [wing, 'M0 -4 L4 -4 L1 0 H4 L-2 6 L-1 2 H-4 Z', 'M1 -2 L-1 0'],
-  banyan_matriarch: [palm, 'M-2 4 L-1 1 C-7 2 -6 -3 -3 -2 Q0 -7 3 -2 C7 -3 7 2 1 1 L3 5 L0 4 L-3 5 Z', 'M0 3 V-2 M0 1 L-3 -1 M0 0 L2 -1'],
-  pepper_viper: [tusk, 'M-2 -4 Q-3 -2 0 -2 C6 -4 5 4 -3 5 Q0 2 -2 1 Q-5 0 -2 -4 Z', 'M-2 -1 L0 0 L2 -1 M2 1 Q1 3 0 3'],
-  harvest_moon: [frond, 'M2 -4 C-6 -5 -6 5 0 5 Q4 5 5 1 C1 4 -3 -1 2 -4 Z', 'M-3 -1 Q-4 2 -1 3'],
-  glass_tide: [swell, 'M-5 -1 L-3 -3 H3 L5 -1 L0 5 Z', 'M-4 -1 H4 M-2 -2 L0 4 L2 -2'],
-  ashen_huntsman: [flare, 'M-5 -3 L-1 -1 H1 L5 -3 L4 2 L0 5 L-4 2 Z', 'M-3 0 L-1 1 M3 0 L1 1 M-1 3 H1'],
-  railstorm: [steel, 'M-4 3 L-3 -3 H3 L4 3 L2 3 L4 5 H-4 L-2 3 Z', 'M-2 -1 H2 M-2 1 H-1 M1 1 H2'],
-  rain_tree_stag: [fork, 'M0 -4 C2 -2 6 3 0 5 C-6 3 -2 -2 0 -4 Z', 'M-1 0 Q-2 2 0 3'],
-  moonlit_siren: [swell, 'M-2 5 C-3 2 -7 -1 -4 -2 Q-2 -5 0 -3 Q2 -5 4 -2 C7 -1 3 2 2 5 Z', 'M-3 -1 L0 4 L3 -1 M0 3 V-2'],
-  obsidian_smith: [steel, 'M-5 -2 H-1 V-3 H4 V0 L2 1 V3 L4 5 H-3 L-1 3 V1 Q-4 1 -5 -2 Z', 'M-2 -1 H2 M0 2 H1'],
-  brass_widow: [lace, 'M-4 -3 H4 L2 0 L4 4 H-4 L-2 0 Z', 'M-2 -2 L0 0 L2 -2 M-2 3 L0 1 L2 3'],
-  hungry_typhoon: [scroll, 'M-5 0 Q-3 -5 2 -3 L1 -2 Q6 -2 5 2 L3 1 Q1 6 -4 4 L-2 3 Q-6 3 -5 0 Z', 'M-3 0 C0 -3 4 0 1 2 Q-2 3 -1 0'],
-  beacon_keeper: [flare, 'M-2 5 L-1 0 H-3 L-2 -2 L0 -4 L2 -2 L3 0 H1 L2 5 Z', 'M-1 -1 H1 M-1 2 L1 1'],
-  quarry_king: [steel, 'M-5 3 L-2 -2 L0 0 L2 -4 L6 3 L0 5 Z', 'M0 2 L2 -2 L3 0 M-4 2 L-2 0'],
-  ink_emperor: [scroll, 'M0 -4 Q8 0 3 4 L1 2 L0 6 L-1 2 L-3 4 Q-8 0 0 -4 Z', 'M-2 0 L0 2 L2 0'],
-  twelve_oaks: [palm, 'M-4 -1 Q0 -4 1 -4 V-3 Q5 -2 4 0 L3 0 Q3 3 0 5 Q-3 3 -3 0 H-4 Z', 'M-3 0 H3 M-1 1 Q-1 2 0 3'],
-  titan_of_the_strait: [pennant, 'M-1 -1 C-4 -4 4 -4 1 -1 H3 V0 H1 V3 L4 1 L3 0 L6 0 L5 3 L4 2 L0 6 L-4 2 L-5 3 L-6 0 H-3 L-4 1 L-1 3 V0 H-3 V-1 Z', 'M0 0 V3'],
-  eclipse_hydra: [tusk, 'M-5 1 L-7 0 L-4 -1 C-2 -6 2 -6 4 -1 L7 0 L5 1 Q0 8 -5 1 Z', 'M-4 0 H4 M-2 -1 Q0 -4 2 -1'],
-  sunken_crown: [swell, 'M-5 -2 L-2 0 L0 -4 L2 0 L5 -2 L3 4 H-3 Z', 'M-3 2 H3 M0 -1 V1'],
-  ruby_garuda: [wing, 'M-4 -1 L0 -4 L4 -1 L2 3 L0 5 L-2 3 Z', 'M-3 -1 L0 -2 L3 -1 L0 3 Z'],
-  last_astrologer: [pennant, 'M0 -5 L1 -1 L5 0 L1 1 L0 5 L-1 1 L-5 0 L-1 -1 Z', 'M0 -2 V2 M-2 0 H2'],
-  void_jaws: [shard, 'M-5 -2 Q0 -4 5 -2 L3 4 L1 0 L0 2 L-1 0 L-3 4 Z', 'M-3 -1 Q0 -2 3 -1'],
-  thousand_lamps: [scroll, 'M0 -4 L2 -2 Q6 0 2 3 H1 V5 H-1 V3 H-2 Q-6 0 -2 -2 Z', 'M-2 -2 H2 M-2 2 H2 M0 -1 V1'],
-  seven_suns: [flare, 'M-3 3 Q-5 0 -3 -2 L-2 0 Q0 -1 0 -5 Q2 -4 2 -1 L4 -2 Q5 3 0 5 Z', 'M-1 3 L0 0 L1 3'],
-  starfall_lion: [wing, 'M0 -4 L1 -1 H5 L2 1 L3 5 L0 3 L-3 5 L-2 1 L-5 -1 H-1 Z', 'M0 -2 V1 M-2 0 L0 1 L2 0'],
-  keeper_of_midnight: [shard, 'M-4 -1 Q0 -5 4 -1 Q6 3 0 5 Q-6 3 -4 -1 Z', 'M-2 -1 L0 -2 L2 -1 M0 -1 V1 L2 2'],
-  dragon_of_first_light: [fork, 'M-5 3 L-3 1 L-5 -2 L-1 -1 L0 -5 L1 -1 L5 -2 L3 1 L5 3 Z', 'M-3 2 Q0 -2 3 2 M-1 2 H1'],
-  jade_bellkeeper: [chimes, 'M-5 3 Q-3 1 -3 -1 Q-3 -3 -1 -3 Q0 -6 1 -3 Q3 -3 3 -1 Q3 1 5 3 H2 Q0 6 -2 3 Z',
-    'M-3 1 H3 M-1 -2 L-2 0 M0 3 V4'],
-  lantern_maw: [teeth, 'M-5 1 Q-4 -3 -1 -3 Q1 -6 4 -3 L2 -2 L5 1 L3 5 L2 2 H-2 L-3 5 Z',
-    'M-3 1 Q0 -3 3 1 M0 -2 V0'],
-  cinnabar_kiln: [kilnRoof, 'M-4 -3 H4 L3 -1 Q7 2 3 5 H-3 Q-7 2 -3 -1 Z',
-    'M-3 -1 H3 M-2 3 Q-2 1 0 0 Q3 2 1 3 M0 3 V2'],
-  orchid_duchess: [plumage, 'M0 -2 Q0 -5 2 -5 Q4 -4 3 -1 Q7 -2 5 1 L2 2 Q3 4 0 6 Q-3 4 -2 2 L-5 1 Q-7 -2 -3 -1 Q-4 -4 -2 -5 Q0 -5 0 -2 Z',
-    'M-2 -2 Q0 1 2 -2 M-3 0 L0 2 L3 0 M0 2 V4'],
-  black_squall: [gale, 'M-5 -4 L-1 -2 H1 L5 -4 V1 L3 1 L4 3 L0 5 L-4 3 L-3 1 H-5 Z',
-    'M-3 -1 L-1 0 M3 -1 L1 0 M-1 2 H1 L0 3 Z'],
-  crown_of_currents: [fins, 'M-6 -2 L-3 0 L-3 -4 L0 -1 L3 -4 L3 0 L6 -2 L4 3 L0 5 L-4 3 Z',
-    'M-4 1 Q-2 3 0 1 Q2 3 4 1 M-1 3 L0 4 L1 3'],
-  pearl_diviner: [shell, 'M-3 0 C-5 -6 5 -6 3 0 L6 -1 Q5 4 0 5 Q-5 4 -6 -1 Z',
-    'M-2 -1 Q-2 -3 0 -3 M-4 0 Q0 4 4 0 M0 2 V4'],
-  iron_rain: [rivets, 'M-4 -3 H4 L5 1 L2 4 L0 6 L-2 4 L-5 1 Z',
-    'M-3 -1 H3 L0 3 Z M0 0 V2 M-4 1 L-2 2 M4 1 L2 2'],
-  banyan_wraith: [roots, 'M-5 -3 Q-2 -2 0 -5 Q2 -2 5 -3 L4 2 L2 1 L3 5 L0 3 L-3 5 L-2 1 L-4 2 Z',
-    'M-3 -1 L-1 0 M3 -1 L1 0 M0 -3 V2'],
-  chainbreaker: [links, 'M-4 1 Q-6 -4 0 -4 Q6 -4 4 1 L2 2 V5 H-2 V2 Z',
-    'M-3 -1 L-1 0 L-3 1 Z M3 -1 L1 0 L3 1 Z M0 2 V4'],
-  silk_of_night: [ribbons, 'M-5 -2 Q-1 0 0 -5 Q1 0 5 -2 L3 1 Q0 3 4 5 Q0 6 -2 3 Z',
-    'M-3 0 Q0 2 2 0 M0 -2 V0 M-1 2 L1 4'],
-  equinox_merlion: [horizon, 'M-5 0 L-3 -1 L-4 -4 L-1 -3 L0 -5 L1 -3 L4 -4 L3 -1 L5 0 L3 2 L4 4 L0 5 L-4 4 L-3 2 Z',
-    'M0 -3 C5 1 -5 0 0 4 M-2 -1 V0 M2 1 V2'],
-};
-
+// Paint the Summit bosses' effects on the ground behind their feet. The
+// head, break targets and area above the sprite stay clear at every phase.
+const ink = '#19273e';
 const paths = new Map();
 function path(d) {
   let p = paths.get(d);
@@ -111,64 +8,129 @@ function path(d) {
   return p;
 }
 
-function enamel(c, outline, colour, carving, detail) {
-  const face = path(outline);
-  c.strokeStyle = ink; c.lineWidth = 1.25; c.stroke(face);
-  c.fillStyle = colour; c.fill(face);
-  if (detail) {
-    // An offset pale bevel over a dark cut gives the enamel a raised lip.
-    const edge = path(carving);
-    c.strokeStyle = '#502c40'; c.lineWidth = .8; c.stroke(edge);
-    c.translate(0, -.34);
-    c.strokeStyle = ivory; c.lineWidth = .45; c.stroke(edge);
-    c.translate(0, .34);
-  }
-}
+// Each brush shape has a body and a smaller lit face. Its origin is the
+// contact point with the ground, nine units out from the boss's centre.
+const spray = [
+  'M-4 0 Q0 0 2 -4 C3 -7 7 -8 8 -4 Q5 -6 5 -3 Q7 -4 9 -3 Q7 -3 6 -1 Q4 2 -4 0Z',
+  'M-1 0 Q2 -1 3 -4 Q4 -7 7 -5 Q4 -6 4 -3 Q4 -1 -1 0Z M4 0 Q5 -2 7 -2 Q6 0 4 0Z',
+];
+const shale = [
+  'M-4 0 L-1 -5 L2 -6 L3 -2 L5 -4 L8 -3 L6 0 L1 1Z M4 -6 L5 -8 L7 -7 L6 -5Z',
+  'M-1 -5 L2 -6 L1 -2 L-3 0Z M5 -4 L8 -3 L5 -2 L3 -2Z M4 -6 L5 -8 L6 -7Z',
+];
+const leaf = [
+  'M-4 0 Q-1 -1 1 -5 Q3 -8 7 -8 Q7 -4 3 -2 Q6 -3 9 -2 Q6 2 1 0Z',
+  'M-2 0 Q1 -1 2 -4 L6 -7 Q4 -3 -2 0Z M2 0 Q5 -2 8 -2 Q6 0 2 0Z',
+];
+const petals = [
+  'M-2 -1 C-4 -6 1 -7 2 -3 C6 -9 10 -4 5 -2 C9 -1 5 2 1 0Z M6 -7 Q5 -10 9 -9 Q9 -7 6 -7Z',
+  'M-1 -4 Q2 -3 1 0Z M2 -1 Q4 -5 7 -4 Q4 -4 2 -1Z M2 -1 Q4 -2 6 -1Z M6 -7 L8 -9 L7 -7Z',
+];
+const fire = [
+  'M-4 0 Q0 -1 -1 -5 L1 -4 C3 -5 2 -7 5 -9 Q4 -6 6 -5 L7 -6 Q8 -3 5 -2 L8 -2 Q6 1 1 1Z',
+  'M-1 0 Q2 -1 2 -3 L3 -2 L4 -6 Q7 -3 4 -1 L6 -1 Q3 1 -1 0Z',
+];
+const wind = [
+  'M-4 0 Q4 0 6 -4 Q8 -7 4 -6 Q9 -9 9 -5 Q9 0 -4 0Z M-2 -2 Q2 -3 4 -7 Q4 -3 -2 -2Z',
+  'M1 -1 Q8 -3 8 -6 Q9 -3 1 -1Z M-1 -2 L3 -5 Q2 -3 -1 -2Z',
+];
+const arc = [
+  'M-4 0 L2 -4 L1 -6 L9 -9 L4 -5 L6 -3Z M3 0 L7 -2 L9 -1Z',
+  'M-2 0 L4 -4 L3 -5 L7 -8 L2 -6 L3 -4Z M4 0 L7 -2 L8 -1Z',
+];
+const mist = [
+  'M-5 0 Q-2 -3 1 -2 C6 -2 2 -8 8 -8 C5 -6 9 -3 4 -2 Q7 -3 9 -1 Q5 -2 3 0 Q1 1 -5 0Z',
+  'M-3 0 Q-1 -2 2 -2 Q6 -2 6 -6 Q6 -2 3 -1Z',
+];
+const plumage = [
+  'M-3 0 Q1 -1 2 -5 L2 -3 Q6 -4 8 -9 Q8 -5 5 -3 L8 -4 Q7 -1 3 -1 L5 0 Q3 1 -3 0Z',
+  'M-1 0 Q4 -2 7 -6 Q5 -2 -1 0Z M3 -1 L7 -3 L5 -1Z',
+];
 
-export function drawSummitRegalia(c, boss, opts, t) {
-  const design = crests[boss?.id];
-  if (!design || opts.pet || typeof Path2D === 'undefined') return;
-  const [setting, face, carving] = design, sockets = setting[2];
+// Separate silhouettes keep related hunts recognisable even when still.
+export const SUMMIT_WAKES = {
+  granite_tusker: [shale, shale, '#dffaff'],
+  kelp_cavalier: [leaf, spray, '#cdfd9d'],
+  orchid_mirage: [petals, wind, '#fff3c5'],
+  monsoon_herald: [wind, arc, '#c8f7ff'],
+  banyan_matriarch: [leaf, leaf, '#e7ff96'],
+  pepper_viper: [fire, leaf, '#ffde74'],
+  harvest_moon: [wind, petals, '#fff8c2'],
+  glass_tide: [spray, shale, '#e9ffff'],
+  ashen_huntsman: [mist, fire, '#ffd4ca'],
+  railstorm: [shale, arc, '#ffe4a2'],
+  rain_tree_stag: [spray, leaf, '#e8ffa0'],
+  moonlit_siren: [mist, spray, '#e0faff'],
+  obsidian_smith: [shale, fire, '#ffcd6c'],
+  brass_widow: [arc, mist, '#fff2ad'],
+  hungry_typhoon: [wind, spray, '#e4ffff'],
+  beacon_keeper: [fire, mist, '#fff9dc'],
+  quarry_king: [shale, wind, '#ffda70'],
+  ink_emperor: [spray, mist, '#e9cfff'],
+  twelve_oaks: [leaf, wind, '#fff6a9'],
+  titan_of_the_strait: [arc, spray, '#8bfff9'],
+  eclipse_hydra: [mist, arc, '#fbd7ff'],
+  sunken_crown: [spray, plumage, '#ffea91'],
+  ruby_garuda: [plumage, fire, '#ffdf89'],
+  last_astrologer: [arc, wind, '#fff6b8'],
+  void_jaws: [mist, shale, '#c8d5ff'],
+  thousand_lamps: [fire, petals, '#fff4b0'],
+  seven_suns: [fire, plumage, '#fff499'],
+  starfall_lion: [plumage, arc, '#d8fdff'],
+  keeper_of_midnight: [mist, mist, '#dfa4ff'],
+  dragon_of_first_light: [fire, arc, '#ffffda'],
+  jade_bellkeeper: [shale, leaf, '#fff9a8'],
+  lantern_maw: [spray, fire, '#fff2ae'],
+  cinnabar_kiln: [fire, shale, '#ffc45c'],
+  orchid_duchess: [petals, plumage, '#ffefc9'],
+  black_squall: [wind, mist, '#c3e8ff'],
+  crown_of_currents: [spray, spray, '#dbfff8'],
+  pearl_diviner: [spray, petals, '#fff7ed'],
+  iron_rain: [arc, shale, '#e2eeff'],
+  banyan_wraith: [leaf, mist, '#eaffaf'],
+  chainbreaker: [arc, fire, '#fff5b8'],
+  silk_of_night: [mist, wind, '#ffe5ff'],
+  equinox_merlion: [spray, arc, '#fffadf'],
+};
+
+export function drawSummitWake(c, boss, opts, t) {
+  const shape = SUMMIT_WAKES[boss.id];
+  if (!shape || opts.pet || typeof Path2D === 'undefined') return;
   const quiet = opts.calm || opts.still || opts.low || opts.trim;
-  const damage = opts.partArt?.marks;
-  const stage = opts.entity?.phaseNumber || 1;
-  const spent = damage?.[2].broken;
-  const cast = !quiet && !spent && opts.castK > 0 ? Math.sin(opts.castK * Math.PI) : 0;
-  const lift = quiet ? 0 : .24 * Math.sin(t * .0028) + .65 * cast;
+  const marks = opts.partArt?.marks;
+  const phase = Math.max(0, Math.min(3, (opts.entity?.phaseNumber || 1) - 1));
+  const faded = marks?.[2]?.broken;
+  const cast = !quiet && !faded && opts.castK > 0 ? Math.sin(opts.castK * Math.PI) : 0;
+  const time = quiet ? 0 : t * .003;
   c.save();
-  c.lineCap = c.lineJoin = 'round';
-  c.translate(0, -22.2 - lift + (damage?.[0].broken ? .95 : 0));
-  // Two hinged shoulders fan out as a spell gathers and fold in on a break.
-  for (let side = -1; side <= 1; side += 2) {
+  c.lineJoin = 'round';
+  c.lineWidth = .85;
+  c.strokeStyle = ink;
+  for (let i = 0; i < 2; i++) {
+    const [body, light] = shape[i];
+    const pulse = quiet ? 0 : Math.sin(time + i * 2.4);
+    const height = (.68 + phase * .09 + pulse * .07 + cast * .32) * (marks?.[i]?.broken ? .52 : 1);
     c.save();
-    c.scale(side, 1);
-    c.rotate((damage?.[1].broken ? .19 : 0) - cast * .12 - (stage - 1) * .085);
-    const moon = boss.id === 'equinox_merlion' && side < 0;
-    enamel(c, setting[0], damage?.[0].broken ? bronze : moon ? '#a7c4ff' : gold, setting[1], !opts.low && !opts.trim);
-    // One inset stone per crossed HP threshold, even in a still frame.
-    for (let i = 1; i < stage; i++) {
-      c.save();
-      if (sockets) c.translate(sockets[i * 2 - 2], sockets[i * 2 - 1]);
-      else c.translate(5 + 3.5 * i, 1);
-      c.scale(.75, 1);
-      c.rotate(Math.PI / 4);
-      c.fillStyle = ink;
-      c.fillRect(-1.7, -1.7, 3.4, 3.4);
-      c.fillStyle = i === 1 ? boss.color : i === 2 ? '#ff5238' : ivory;
-      c.fillRect(-1, -1, 2, 2);
-      c.restore();
+    c.scale(i ? 1 : -1, 1);
+    c.translate(9.4 + i * .45, 12.8 - i * .45);
+    c.globalAlpha *= faded ? .46 : .82;
+    c.save();
+    c.scale(.92 + cast * .08, height);
+    c.stroke(path(body));
+    c.fillStyle = !i && boss.id === 'equinox_merlion' ? '#83caff' : boss.color;
+    c.fill(path(body));
+    c.fillStyle = cast > .7 ? '#fff' : shape[2];
+    c.fill(path(light));
+    c.restore();
+    // One glint per crossed health threshold, clear of the target ring.
+    c.fillStyle = shape[2];
+    for (let j = 0; j < phase; j++) {
+      const x = 8.7 - j * 1.65, y = -height * (4 + j * 2.9) - .4 * pulse;
+      c.beginPath();
+      c.moveTo(x, y - 1.18); c.lineTo(x + .74, y); c.lineTo(x, y + 1.18); c.lineTo(x - .74, y);
+      c.closePath(); c.stroke(); c.fill();
     }
     c.restore();
-  }
-  c.fillStyle = ink;
-  c.fill(path('M-3 2 H3 L2 11 H-2 Z'));
-  c.fillStyle = gold;
-  c.fill(path('M-2 2 H2 L1 10 H-1 Z'));
-  enamel(c, face, spent ? '#83939e' : boss.color, carving, true);
-  if (!quiet && cast > 0) {
-    c.globalAlpha *= cast * .5;
-    c.fillStyle = ivory;
-    c.fill(path(face));
   }
   c.restore();
 }

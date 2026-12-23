@@ -779,7 +779,7 @@ export const CHAPTERS = [
           'Tap one of the three buttons under a world boss’s life bar. Mint marks your aim. Tap again to stop, or switch parts and keep your progress. The arrow beside the break count opens tactics, exact progress and material rewards.',
           'Break **two** parts on a boss or **one** on a champion. Each bar measures direct hits against a share of the enemy’s maximum life. Damage to healed life, splash and damage over time give no progress. Each broken part awards one material when you win.',
           { list: [
-            `**Armour** (${pct(PART_COSTS[ARMOUR])}) gives +${PIERCE} armour pierce. Strike after a swing, a stagger or a successful ground dodge.`,
+            `**Armour** (${pct(PART_COSTS[ARMOUR])}) gives +${PIERCE}% armour pierce. Strike after a swing, a stagger or a successful ground dodge.`,
             `**Weapon** (${pct(PART_COSTS[WEAPON])}) reduces incoming blows by ${BLOW_REDUCTION}%. Break it while the foe winds up to stop that swing.`,
             `**Special source** (${pct(PART_COSTS[SOURCE])}) can interrupt a cast in progress. Otherwise it blocks one signature attack, or one heavy blow from a champion. Keep dodging red ground attacks and dealing with healers.`,
           ] },

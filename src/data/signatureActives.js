@@ -167,7 +167,7 @@ function describe(spec, classId) {
   else lines.push(`Instantly deal ${hits === 1 ? 'one main-hand hit' : `${hits} main-hand hits`} at ${dmg}× base damage per hit.`);
   if (guaranteed) lines.push('Each of these hits rolls in the upper half of its damage range.');
   if (crit) lines.push('These direct hits always crit.');
-  if (pierce) lines.push(`Gain ${pierce} armour pierce on these hits.`);
+  if (pierce) lines.push(`Gain +${pierce}% armour pierce on these hits.`);
   if (execute) lines.push(`Deal ${pct(execute)} more damage if the target starts below ${pct(EXECUTE_BELOW)} life.`);
   if (heal) lines.push(`Recover life equal to ${pct(heal)} of the direct damage dealt.`);
   if (bleed) lines.push(`For 4 seconds, each later hit on the target adds ${pct(bleed)} of the first hit’s damage as bleeding.`);

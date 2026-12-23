@@ -1,7 +1,7 @@
 import { COMBAT_BEAT_MS } from '../config.js';
 import { ITEMS, getItem } from '../data/items.js';
 import { classSpell, ELEMENTS } from '../data/magic.js';
-import { DEFAULT_WEAPON_SPEED, EQUIP_SLOTS, MELEE_SPEED_MULT, QUICK_TYPES, canDualPair } from './equipment.js';
+import { DEFAULT_WEAPON_SPEED, EQUIP_SLOTS, MELEE_SPEED_MULT, OFFENCE_KEYS, QUICK_TYPES, canDualPair } from './equipment.js';
 import { pacedAttackBeats } from './attackPace.js';
 import { gearScore } from './gearscore.js';
 
@@ -10,11 +10,26 @@ import { gearScore } from './gearscore.js';
 
 export const STAT_LABELS = {
   attack: 'Attack', strength: 'Melee power', defence: 'Defence', ranged: 'Ranged',
-  magic: 'Magic', magicStr: 'Magic dmg', dance: 'Dance', crit: 'Crit %', hp: 'Bonus HP',
-  pierce: 'Armour pierce %', critDmg: 'Crit damage %', haste: 'Attack speed %', lifesteal: 'Lifesteal %', bossDmg: 'Boss damage %',
-  mobDmg: 'Monster damage %', atkPct: 'Physical damage bonus %', magPct: 'Magic bonus %', prayer: 'Faith',
+  magic: 'Magic', magicStr: 'Magic dmg', dance: 'Dance', crit: 'Crit chance', hp: 'Bonus HP',
+  pierce: 'Armour pierce', critDmg: 'Crit damage', haste: 'Attack speed', lifesteal: 'Lifesteal', bossDmg: 'Boss damage',
+  mobDmg: 'Monster damage', atkPct: 'Physical damage bonus', magPct: 'Magic bonus', prayer: 'Faith',
+  aoe: 'Area damage', extra: 'Extra strike chance',
 };
 const STAT_KEYS = Object.keys(STAT_LABELS);
+
+// Gear stores percentage points. A roll of 20 already means 20%.
+// Keep the unit on the value, including in before/after columns and chat.
+export function gearStatUnit(key) {
+  if (key === 'speed') return 's';
+  return key === 'crit' || key === 'aoe' || key === 'extra' || OFFENCE_KEYS.includes(key) ? '%' : '';
+}
+const gearNumber = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
+export function gearStatValue(key, value, signed = false) {
+  const amount = key === 'speed' ? Math.abs(value) : gearNumber.format(Math.abs(value));
+  const sign = value < 0 ? '−' : signed && value > 0 ? '+' : '';
+  return sign + amount + gearStatUnit(key);
+}
+export const gearBonusText = (key, value) => gearStatValue(key, value, true) + ' ' + STAT_LABELS[key];
 
 export const STAT_HELP = [
   ['Attack', 'melee attack: a quarter of it adds to Melee power'],
@@ -23,7 +38,7 @@ export const STAT_HELP = [
   ['Dance', 'damage with whips, war fans and delivery bags'],
   ['Defence', 'how often enemies miss you'],
   ['Speed', 'base time between attacks in seconds — lower is faster'],
-  ['Armour pierce', 'extra damage on every hit, as a % (plate armour)'],
+  ['Armour pierce', 'cancels monster armour point for point. Excess pierce adds damage.'],
   ['Crit damage', 'makes critical hits (x2, or x4 on a mega crit) bigger still (scout leather)'],
   ['Attack speed', 'increases your attack rate. At high speeds, more of the bonus goes into each hit.'],
   ['Physical damage bonus', 'more damage from melee and ranged hits (bows, pistols, shurikens, swords, hide)'],
@@ -229,5 +244,5 @@ export function tierOf(id) {
 
 /** "+12 Defence, −2 Attack" style summary. */
 export function deltaText(deltas) {
-  return deltas.map((d) => `${d.delta > 0 ? '+' : '−'}${Math.abs(d.delta)}${d.key === 'speed' ? 's' : ''} ${d.label}`).join(', ');
+  return deltas.map(d => gearStatValue(d.key, d.delta, true) + ' ' + d.label).join(', ');
 }

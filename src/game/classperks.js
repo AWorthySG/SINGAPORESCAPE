@@ -44,7 +44,7 @@ const SIGNATURE = {
   sniper: `A rifle shot deals ${RANGED_TYPE_DMG.rifle}× damage and can pierce foes up to 10 tiles beyond the target. You can load rounds for extra damage or fire without ammunition.`,
   pistoler: 'Equip a pistol in each hand to fire twice. Loaded rounds add damage. You can still fire without them.',
   ninja: `Throw a shuriken from each hand without ammo. Each can bounce for ${pct(Volley.RICOCHET.shuriken.share)}% damage. Use Shadow Clone before Thousand Blades to double every hit. Drop Smoke Bomb at your feet for cover.`,
-  monk: `Punch with monk knuckles and palm-strike with monk gloves. Hits build Chi, adding ${pct(CHI.per)}% damage per point. At ${CHI.max} Chi you recover ${pct(CHI.heal)}% of max life and return to ${CHI.keep} Chi. You also gain ${pct(MONK_DODGE)} percentage points of dodge chance, halved against heavy blows.`,
+  monk: `Punch with monk knuckles and palm-strike with monk gloves. Hits build Chi, adding ${pct(CHI.per)}% damage per point. At ${CHI.max} Chi you recover ${pct(CHI.heal)}% of max life and return to ${CHI.keep} Chi. You also gain +${pct(MONK_DODGE)}% dodge chance, halved against heavy blows.`,
   merchant: `Throw coins with a cane to hit your target and up to ${Mercs.ALLY_SCATTER_FOES} nearby foes for ${pct(Mercs.ALLY_SCATTER)}% damage each. You can hire up to ${Mercs.MAX_MERCS} mercenaries for ${Mercs.MERC_TICKS * TICK_MS / 1000}s. Your attacks have a ${pct(Mercs.FOLLOWER_CHANCE)}% chance to summon an A-Worthling that fights alongside you.`,
 };
 
@@ -101,7 +101,7 @@ export function classPerks(classId) {
   if (canDualWield(w, classId)) out.push({ icon: '⚔️', label: 'Dual wield', text: DUAL_LINE[classId] || `Equip a second ${weaponTypeName(type)} for an off-hand strike.` });
   const sec = SECONDARY_WEAPON[classId];
   if (sec && !DUAL_LINE[classId]) out.push({ icon: '🔁', label: 'Second weapon', text: `Can also wield ${WEAPON_TYPE_NAMES[sec]}` });
-  if (eq.bonuses?.crit) out.push({ icon: '💥', label: 'Critical', text: `+${eq.bonuses.crit} percentage points of critical hit chance on every ${PAIRED.has(type) ? 'pair of ' : ''}${weaponTypeName(type)}`, chip: `+${eq.bonuses.crit} pp` });
+  if (eq.bonuses?.crit) out.push({ icon: '💥', label: 'Critical', text: `+${eq.bonuses.crit}% critical hit chance on every ${PAIRED.has(type) ? 'pair of ' : ''}${weaponTypeName(type)}`, chip: `+${eq.bonuses.crit}%` });
   const vs = WEAPON_VS_RACE[type];
   if (vs?.strong.length) out.push({ icon: '🎯', label: 'Strong against', text: raceList(vs.strong) });
   const fam = ARMOUR_FAMILIES[ARMOUR_FAMILY[classId]];

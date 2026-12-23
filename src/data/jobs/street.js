@@ -2,7 +2,7 @@
 // apply only to Pop Quiz and Full Marks, including a saved subject.
 export const tuitionSubjects = [
   { id: 'english', name: 'English', bonus: { sunder: .08 }, effect: 'The target takes 8% more damage from you for 6s.' },
-  { id: 'maths', name: 'Maths', bonus: { pierce: 14 }, effect: 'Gain 14 armour pierce for this attack.' },
+  { id: 'maths', name: 'Maths', bonus: { pierce: 14 }, effect: 'Gain +14% armour pierce for this attack.' },
   { id: 'science', name: 'Science', bonus: { slowTicks: 4 }, effect: 'Slow the target and weaken its attacks for 2.4s.' },
   { id: 'socialstudies', name: 'Social Studies', bonus: { lifesteal: .12 }, effect: 'Heal for 12% of the damage you deal.' },
 ];
@@ -64,7 +64,7 @@ export const kits = {
     },
     X: {
       id: 'unpick_seam', name: 'Unpick Seam', icon: '🧵', dmgMul: 1.61, sunder: 0.04, professionSpend: 0.06, professionSunder: 0.024,
-      desc: 'Leave a loose thread and weaken armour by 4% for 6s. Spend all Stitches. Each adds 6% damage and increases the armour break by 2.4 percentage points.',
+      desc: 'Leave a loose thread and weaken armour by 4% for 6s. Spend all Stitches. Each grants +6% damage and adds +2.4% to the armour break.',
     },
     C: {
       id: 'double_lining', name: 'Double Lining', icon: '🪡', cd: 11, kind: 'buff', ticks: 7, buff: { reduce: 0.3 }, strike: { dmgMul: 1.26, professionGain: 1 },
@@ -91,7 +91,7 @@ export const kits = {
     },
     C: {
       id: 'wet_weather_gear', name: 'Wet Weather Gear', icon: '🧥', kind: 'buff', cd: 11, ticks: 6, buff: { dodge: 0.35 }, strike: { dmgMul: 1.26, professionGain: 1 },
-      desc: 'Raise your dodge chance by 35 percentage points for 3.6s. Heavy attacks halve this bonus. On hit, gain 1 extra Momentum and extend an active Express Delivery boost by 1.8s.',
+      desc: 'Gain +35% dodge chance for 3.6s. Heavy attacks halve this bonus. On hit, gain 1 extra Momentum and extend an active Express Delivery boost by 1.8s.',
     },
     B: {
       id: 'last_delivery', name: 'Scooter Duty', icon: '🛴', kind: 'passive', ride: { speed: 1.85, execute: .28, firstHit: .3 },
@@ -179,7 +179,7 @@ export const kits = {
     },
     X: {
       id: 'precision_fire', name: 'Precision Fire', icon: '🔭', dmgMul: 1.61, pierce: 12, professionSpend: 0.09,
-      desc: 'Pierce 12 points of armour and spend all Focus for 9% more damage per point. If your aim is steady, use it to guarantee a critical hit.',
+      desc: 'Gain +12% armour pierce and spend all Focus for 9% more damage per point. If your aim is steady, use it to guarantee a critical hit.',
     },
     C: {
       id: 'field_dressing', name: 'Field Dressing', icon: '🩹', kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.26, professionGain: 1 },
@@ -191,7 +191,7 @@ export const kits = {
     },
     technique: {
       name: 'Mark the Target', kind: 'buff', ticks: 5, buff: { pierce: 12 }, strike: { dmgMul: 1.3, professionGain: 1 },
-      desc: 'Gain 12 armour pierce for 3s. On hit, gain 1 extra Focus and steady your aim immediately.',
+      desc: 'Gain +12% armour pierce for 3s. On hit, gain 1 extra Focus and steady your aim immediately.',
     },
   },
 };
