@@ -1,3 +1,4 @@
+import { RAID_VILLAGES } from './raidVillages.js';
 import { OVERSEAS_CREATURES } from './overseasCreatures.js';
 
 const foe = id => [id, OVERSEAS_CREATURES[id].name];
@@ -48,3 +49,18 @@ export const TOWN_RAIDS = [
     mini: foe('id_ferry_drummer'), defender: foe('id_rattan_bear'), boss: foe('id_songket_weaver'),
   },
 ];
+
+// Villages share the nearby port's guard roster and trade goods. Wins,
+// difficulty unlocks and reconstruction are recorded per settlement.
+export const VILLAGE_RAIDS = RAID_VILLAGES.map(village => {
+  const port = TOWN_RAIDS.find(p => p.id === village.port);
+  return {
+    ...village, districts: ['Market lane', 'Village green', 'Landing'],
+    mini: port.defender, defender: port.mini, boss: port.boss,
+    hook: 'Break through the market, take the village green and raid the landing for cargo.',
+  };
+});
+export const SETTLEMENT_RAIDS = [...TOWN_RAIDS, ...VILLAGE_RAIDS];
+export function raidSettlement(world, place) {
+  return (place.port ? world.villages : world.towns)?.find(t => t.id === place.id);
+}

@@ -588,6 +588,7 @@ export class DepthView {
       one(o, o.x * TILE + TILE / 2 - ox, o.y * TILE + TILE / 2 - oy - tileLift(this.relief, o.x, o.y), 2);
     }
     for (const o of landmarks || []) {
+      if (o.siege?.hp === 0 || o.siege?.rebuilding) continue;
       const fw = o.def.footprint[0];
       one(o, o.x * TILE + fw * TILE / 2 - ox, o.y * TILE + TILE / 2 - oy, 3);
     }

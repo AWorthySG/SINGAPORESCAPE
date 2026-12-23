@@ -14,6 +14,7 @@ import { waveK } from '../game/townlife.js';
 import { buildingSun } from './streetdepth.js';
 import { collectBoardwalkRails, drawBoardwalkSurface } from './boardwalk.js';
 import { gameNow } from '../core/loop-controller.js';
+import { drawSiegeStrike } from './siegeStrike.js';
 import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 54000 -> "54K"
 import { drawRaidMarker } from './raidMarker.js';
 import { MONUMENT_ART_BOX, TILE, TICK_MS } from '../config.js';
@@ -1028,7 +1029,7 @@ export class Renderer {
         const cover = this.clearance.objectAlpha(ctx, o, cx, cy, timeMs);
         if (cover < 1) { ctx.save(); ctx.globalAlpha *= cover; }
         const alpha = Math.min(1, fade / cover);
-        drawObjectSprite(ctx, o, cx, cy, timeMs, false, false, alpha, buildingLight);
+        drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, false, alpha, buildingLight);
         if (cover < 1) ctx.restore();
       }, o, riseMark);
     }
@@ -1496,6 +1497,7 @@ export class Renderer {
     if (kite) applyScreen(ctx, pj);
     this._drawParticles(ox, oy, sprites, effects);
     this._drawProjectiles(ox, oy, calm);
+    if (game.townRaid?.strike && !game.photoMode) drawSiegeStrike(ctx, game.townRaid.strike, ox, oy, pj, calm);
     if (game.arenaDuel) drawGhostShots(ctx, game, ox, oy, pj, !trim, calm);
     drawClassAuras(ctx, game, ox, oy, timeMs, pj, dive);   // a Grace ward, stored Wrath, Holy Fire's brands
     if (pj) applyScreen(ctx, pj);

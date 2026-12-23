@@ -2,13 +2,15 @@ import { formatNumber } from '../core/utils.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { GATHER_SKILLS, PICK_SKILLS } from '../game/skillguide.js';
 import { methodKeywords, resourceCatalogue } from '../game/resourceCatalogue.js';
+import { extraFindAt } from '../game/extraFinds.js';
 import { xpText } from '../game/skillset.js';
 import { hunterXpMult } from '../game/culling.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { catalogueNodeArt } from '../render/sprites.js';
-import { mountGallery } from './skillGallery.js';
+import { mountGallery, originBadges } from './skillGallery.js';
 import { nodeOddsHTML, oddsToolKey, recipeOddsHTML, sourceOdds } from './skillOdds.js';
 import { dropPercent } from '../game/codex.js';
+import { RESOURCE_COUNTRIES, resourceCountries, resourceCountry, resourceCountryTabs, resourcePlaces } from './resourceCountries.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const page = 36;
@@ -19,6 +21,21 @@ const guideLabels = {
   orchids: 'Orchid guide', firemaking: 'Logs & fires',
 };
 const gathering = skill => GATHER_SKILLS.includes(skill) || skill === 'orchids';
+
+// A gem, herb or field find can be earned at many different sites. Match
+// countries to the source rather than inferring them from the item name.
+function methodCountries(method) {
+  if (method.node) return resourceCountries(method.node.key);
+  if (method.sites?.length) {
+    return RESOURCE_COUNTRIES.filter(country => method.sites.some(site => resourceCountries(site.key).includes(country)));
+  }
+  return resourceCountries(method.recipe?.stations?.[0]);
+}
+
+function methodAt(game, method, country) {
+  if (country === 'all' || !method.sites?.length) return method;
+  return extraFindAt(game, method, method.sites.find(site => resourceCountries(site.key).includes(country)));
+}
 
 export function resourceNavigation(view) {
   const { skill } = view;
@@ -74,58 +91,89 @@ function methodText(game, m, odds) {
     ${m.note ? `<span>${esc(m.note)}</span>` : ''}`;
 }
 
-export function resourcePortrait(game, skill, id, index) {
+export function resourcePortrait(game, skill, id, index, country = 'all') {
   const row = resourceCatalogue(game, skill).find(r => r.id === id);
   if (!row) return '';
-  const method = row.methods[index] || row.methods[0];
+  const selected = row.methods[index] || row.methods[0];
+  const method = methodAt(game, selected, country);
   const odds = sourceOdds(game, skill);
   // The normal item page already lists every node and recipe with directions.
   // Include secondary harvests, cache rewards and other independent finds here.
-  const extras = row.methods.filter(m => m !== method && !m.node && (m.bonus || !m.recipe));
+  const extras = row.methods.filter(m => m !== selected && !m.node && (m.bonus || !m.recipe)
+    && (country === 'all' || methodCountries(m).includes(country))).map(m => methodAt(game, m, country));
+  const places = resourcePlaces(method.node?.key, country);
   return `<div class="sg-gallery-portrait">${art(skill, method, 240)}
-    <div><b>${esc(row.name)}</b>${methodText(game, method, odds)}</div></div>`
+    <div><b>${esc(row.name)}</b>${gathering(skill) ? originBadges(methodCountries(method)) : ''}
+    ${methodText(game, method, odds)}${places.length ? `<span>${esc(places.join(' · '))}</span>` : ''}</div></div>`
     + (extras.length ? `<details class="sg-gallery-extras"><summary>More ways to find this item (${extras.length})</summary>
       ${extras.map(m => `<div>${methodText(game, m, odds)}</div>`).join('')}</details>` : '');
 }
 
-function card(game, skill, { row, method, locked, found }, tracks, odds) {
+function card(game, skill, { row, method, index, locked, found, origins, count, place }, tracks, odds) {
   const level = `<span class="sg-gallery-level${locked ? ' locked' : ''}">${locked ? 'Locked · ' : ''}Lv ${formatNumber(method.level)}</span>`;
-  const count = row.methods.length - 1;
-  return `<button type="button" class="sg-gallery-card" data-item="${row.id}" data-catalogue-skill="${skill}" data-method="${row.methods.indexOf(method)}">
+  return `<button type="button" class="sg-gallery-card" data-item="${row.id}" data-catalogue-skill="${skill}" data-method="${index}">
     ${art(skill, method, 160, level, tracks)}
     <b>${found ? '<i class="sg-found" aria-label="Discovered">✓</i> ' : ''}${esc(tracks ? method.source : row.name)}</b>
-    <span>${esc(tracks ? row.name : method.source)}${count ? ` · +${count} more` : ''}</span>
+    ${originBadges(origins, true)}
+    <span>${esc(tracks ? row.name : method.source)}${count ? ` · +${count} more` : ''}${place ? `<br>${esc(place)}` : ''}</span>
     ${shared(method) ? `<span class="sg-shared">${method.offerChance ? dropPercent(method.offerChance) + ' chance' : 'Bonus'} · No extra XP</span>` : ''}
     ${locked ? '' : methodOdds(game, method, odds)}
     <strong>${rewardText(method)}</strong></button>`;
 }
 
-export function resourceGallery(game, skill, { text = '', filter = 'all', order = 'level', shown } = {}, all = resourceCatalogue(game, skill)) {
+export function resourceGallery(game, skill, { text = '', filter = 'all', order = 'level', shown, country = 'all' } = {}, all = resourceCatalogue(game, skill)) {
   const level = game.skills.level(skill);
+  const regional = gathering(skill);
+  if (!regional || !RESOURCE_COUNTRIES.includes(country)) country = 'all';
+  const scopes = regional ? ['all', ...RESOURCE_COUNTRIES] : ['all'];
+  const counts = Object.fromEntries(scopes.map(id => [id, 0]));
   const tracks = skill === 'hunter' && filter === 'tracks';
-  if (tracks) all = all.filter(row => row.methods.some(m => m.node?.tracking && !m.bonus));
   const terms = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const list = [];
-  let discovered = 0;
+  let discovered = 0, count = 0;
   for (const row of all) {
     const found = game.discovery?.hasItem?.(row.id);
-    if (found && row.id !== 'coins') discovered++;
-    if (filter === 'missing' && (found || row.id === 'coins')) continue;
     const words = terms.filter(term => !row.name.toLowerCase().includes(term));
-    let methods = row.methods;
-    if (filter === 'main') methods = methods.filter(m => !m.bonus);
-    if (tracks) methods = methods.filter(m => m.node?.tracking && !m.bonus);
-    if (filter === 'bonus') methods = methods.filter(m => m.bonus);
-    if (words.length) methods = methods.filter(m => words.every(word => methodKeywords(m).includes(word)));
+    let methods = tracks ? row.methods.filter(m => m.node?.tracking && !m.bonus) : row.methods;
     if (!methods.length) continue;
-    // Prefer a direct source at the player's level. A locked gem rock
-    // mustn't hide the same gem already available from an ordinary rock.
-    const available = methods.filter(m => m.level <= level);
-    const locked = !available.length;
-    if (filter === 'level' && locked || filter === 'locked' && !locked) continue;
-    if (!locked) methods = available;
-    const method = methods.find(m => !m.bonus) || methods[0];
-    list.push({ row, method, locked, found });
+    const origins = new Map();
+    if (regional) for (const m of methods) origins.set(m, methodCountries(m));
+    if (row.id !== 'coins' && (country === 'all' || methods.some(m => origins.get(m).includes(country)))) {
+      count++;
+      if (found) discovered++;
+    }
+    if (filter === 'missing' && (found || row.id === 'coins')) continue;
+    if (filter === 'main') methods = methods.filter(m => !m.bonus);
+    if (filter === 'bonus') methods = methods.filter(m => m.bonus);
+    if (words.length) methods = methods.filter(m => {
+      const keywords = methodKeywords(m);
+      if (words.every(word => keywords.includes(word))) return true;
+      if (!regional) return false;
+      const matching = origins.get(m).filter(id => {
+        const locations = [id, ...resourcePlaces(m.node?.key, id)].join(' ').toLowerCase();
+        return words.every(word => keywords.includes(word) || locations.includes(word));
+      });
+      origins.set(m, matching);
+      return matching.length > 0;
+    });
+    if (!methods.length) continue;
+    // Count each item once per country. A Singapore source at the player's
+    // level mustn't unlock a higher level source on another map.
+    const countries = regional ? RESOURCE_COUNTRIES.filter(id => methods.some(m => origins.get(m).includes(id))) : [];
+    for (const scope of scopes) {
+      const local = scope === 'all' ? methods : methods.filter(m => origins.get(m).includes(scope));
+      if (!local.length) continue;
+      const available = local.filter(m => methodAt(game, m, scope).level <= level);
+      const locked = !available.length;
+      if (filter === 'level' && locked || filter === 'locked' && !locked) continue;
+      counts[scope]++;
+      if (scope !== country) continue;
+      const candidates = locked ? local : available;
+      const selected = candidates.find(m => !m.bonus) || candidates[0];
+      const method = methodAt(game, selected, country);
+      const place = resourcePlaces(method.node?.key, country)[0];
+      list.push({ row, method, index: row.methods.indexOf(selected), locked, found, origins: countries, count: local.length - 1, place });
+    }
   }
   list.sort((a, b) => (order === 'name' ? 0 : order === 'xp'
     ? b.method.xp - a.method.xp : a.method.level - b.method.level || Number(!!a.method.bonus) - Number(!!b.method.bonus))
@@ -133,8 +181,8 @@ export function resourceGallery(game, skill, { text = '', filter = 'all', order 
   const odds = sourceOdds(game, skill);
   const cards = list.slice(0, shown || page).map(item => card(game, skill, item, tracks, odds));
   const left = list.length - cards.length;
-  const count = all.filter(row => row.id !== 'coins').length;
-  return `<div class="sg-gallery-count" role="status"><b>${cards.length} of ${list.length} shown</b>
+  return (regional ? resourceCountryTabs(country, counts) : '')
+    + `<div class="sg-gallery-count" role="status"><b>${cards.length} of ${list.length} shown</b>
     <span>${discovered} / ${count} discovered</span></div>`
     + (cards.length ? `<div class="sg-gallery-grid">${cards.join('')}</div>`
       : '<div class="sg-gallery-empty">No matches. <button type="button" data-reset-gallery>Show all resources</button></div>')
@@ -146,9 +194,13 @@ export function mountResourceGallery(ui, body, view) {
   const filters = { all: 'All resources', level: 'At my level', locked: 'Locked', missing: 'Undiscovered' };
   if (skill === 'hunter') filters.tracks = 'Wildlife tracks';
   let rows = resourceCatalogue(game, skill);
+  if (gathering(skill)) {
+    const here = resourceCountry(game);
+    view.country ??= rows.some(row => row.methods.some(m => methodCountries(m).includes(here))) ? here : 'all';
+  }
   if (rows.some(row => row.methods.some(m => m.bonus))) Object.assign(filters, { main: 'Main yields', bonus: 'Bonus finds' });
   mountGallery(ui, body, view, {
-    label: 'Resource catalogue', searchBy: gathering(skill) ? 'Item, source or tool' : 'Item or ingredient',
+    label: 'Resource catalogue', searchBy: gathering(skill) ? 'Item, source, place or tool' : 'Item or ingredient',
     plural: 'resources', filters,
     hint: 'XP includes quiz bonuses. Golden Hours, rested XP, streaks and Focus apply separately.',
     // Searching and paging a large workshop should only filter its rows.

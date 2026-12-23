@@ -1,11 +1,12 @@
 import { EXPEDITIONS, EXPEDITION_TIERS } from '../data/expeditions.js';
-import { TOWN_RAIDS } from '../data/townRaids.js';
+import { SETTLEMENT_RAIDS, raidSettlement } from '../data/townRaids.js';
 import { expeditionReward, expeditionQuality } from '../data/expeditionRewards.js';
 import { getItem } from '../data/items.js';
-import { raidCargo, RAID_COIN_BONUS, raidSupplyState } from './raidSupplies.js';
+import { siegeRemaining } from './siege.js';
+import { raidCargo, RAID_COIN_BONUS, PILLAGE_COIN_BONUS, raidSupplyState } from './raidSupplies.js';
 import { dpsNow, hitReductionNow } from './statsheet.js';
 
-const destinations = new Set([...EXPEDITIONS, ...TOWN_RAIDS]);
+const destinations = new Set([...EXPEDITIONS, ...SETTLEMENT_RAIDS]);
 
 // The trophy book stores completed runs. No timers, borrowed health or
 // unfinished fights survive a reload. A tier requires every earlier one.
@@ -27,12 +28,14 @@ export function readExpeditions(raw) {
   return book;
 }
 
-export function entryIssue(g, place, tier) {
+export function entryIssue(g, place, tier, pillage = false) {
   if (!destinations.has(place) || !Number.isInteger(tier) || !EXPEDITION_TIERS[tier]) return 'Choose a destination and difficulty.';
+  if (typeof pillage !== 'boolean' || (place.port && !pillage) || (pillage && !place.country)) return 'Choose a valid raid mode.';
   if (g.townRaid) return 'Finish or leave your current town raid first.';
   if (tier > (g.expeditions?.[place.id]?.length || 0)) return 'Clear ' + EXPEDITION_TIERS[tier - 1].name + ' here first.';
   if (place.country) {
-    const town = g.world.towns?.find(t => t.id === place.id);
+    if (pillage && siegeRemaining(g, place.id)) return place.name + ' is still rebuilding.';
+    const town = raidSettlement(g.world, place);
     if (g.world.country !== place.country || !town ||
         !(Math.max(Math.abs(g.player.x - town.x), Math.abs(g.player.y - town.y)) <= 12)) {
       return 'Travel to ' + place.name + ' to start this raid.';
@@ -206,8 +209,10 @@ export function payExpedition(g, run) {
   // The last blow is still in combat. Use the actual three cleared
   // districts and active scene, not the out-of-combat travel gate.
   if (run.place.country) {
-    if (run !== g.townRaid || !TOWN_RAIDS.includes(run.place) || run.world !== g.world || run.place.country !== g.world.country
-        || !g.world.towns.includes(run.town) || run.town.id !== run.place.id
+    if (run !== g.townRaid || !SETTLEMENT_RAIDS.includes(run.place) || run.world !== g.world || run.place.country !== g.world.country
+        || !run.town || raidSettlement(g.world, run.place) !== run.town || (run.place.port && !run.pillage)
+        || (run.pillage && (run.razed !== 3 || run.buildings?.length !== 3 ||
+          run.buildings.some(obj => obj.portTown !== run.place.id || obj.siege?.hp !== 0)))
         || !g.player.alive || !(g.player.hp > 0) || run.district !== 2 || run.cleared !== 3
         || !run.foe?.townRaid || run.foe.alive || run.foe.hp !== 0 || run.foe.npcId !== run.place.boss[0]
         || !Number.isInteger(run.tier) || !EXPEDITION_TIERS[run.tier] || run.rules !== EXPEDITION_TIERS[run.tier]
@@ -220,16 +225,17 @@ export function payExpedition(g, run) {
   const time = Math.max(1, Math.round(run.elapsed));
   const best = Math.min(time, old?.best ?? Infinity);
   const secured = run.place.country && Number.isInteger(run.secured) && run.secured >= 1 && run.secured <= 3 ? run.secured : 0;
-  const coins = secured ? Math.round(run.rules.coins * (1 + secured * RAID_COIN_BONUS / 100)) : expeditionCoins(run.rules, run.risk);
+  const bonus = secured * RAID_COIN_BONUS + (run.pillage ? PILLAGE_COIN_BONUS : 0);
+  const coins = run.place.country ? Math.round(run.rules.coins * (1 + bonus / 100)) : expeditionCoins(run.rules, run.risk);
   const item = old ? null : expeditionReward(id);
   const quality = expeditionQuality(run.tier);
   rows[run.tier] = { wins: Math.min(999999, (old?.wins || 0) + 1), best, clean: !!old?.clean || !run.wounds };
   const top = Math.max(secured, old?.secured || 0);
   if (top) rows[run.tier].secured = top;
-  const cargo = raidCargo(run.place, run.tier, secured);
+  const cargo = raidCargo(run.place, run.tier, secured, run.pillage);
   if (cargo.length) {
     const quest = raidSupplyState(g);
-    const stamp = quest.active && !quest.pending && !quest.claimed.includes(run.place.country);
+    const stamp = !run.place.port && quest.active && !quest.pending && !quest.claimed.includes(run.place.country);
     if (stamp) g.raidSupplies = { ...quest, pending: id };
     for (const [resource, qty] of cargo) g.inventory.add(resource, qty);
     const receipt = cargo.map(([resource, qty]) => qty + ' × ' + getItem(resource).name).join(', ');

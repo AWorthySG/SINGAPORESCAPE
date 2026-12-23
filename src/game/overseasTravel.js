@@ -1,6 +1,7 @@
 // One live character and one active World. Inactive scenes keep their own
 // object timers, NPC index, loot, hazards and map pins until the session ends.
 import { World } from './world.js';
+import { refreshRuins } from './siege.js';
 import { stopTownRaid } from './townRaid.js';
 import { NPC } from './npc.js';
 import { monsterAtLevel } from '../data/npcs.js';
@@ -135,6 +136,9 @@ export function changeCountry(g, destination = null) {
     delete g._overseasScenes[scene.world.country];
   }
   for (const field of fields) g[field] = scene[field];
+  // The guide's map of object IDs to regions belongs to the previous world.
+  g._objRegions = undefined;
+  if (destination) refreshRuins(g, true);
   g.play.grave = scene.grave || null;
   setActiveRelief(g.world.relief);
   const at = openTile(g.world, scene.at) ? scene.at : g.world.respawnPoint;

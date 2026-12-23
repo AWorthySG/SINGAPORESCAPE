@@ -41,7 +41,7 @@ export const RAID_PLANS = {
 };
 
 export function raidTask(place, district) {
-  const [kind, name] = RAID_PLANS[place.id].tasks[district];
+  const [kind, name] = RAID_PLANS[place.port || place.id].tasks[district];
   return { kind, name, ...tasks[kind] };
 }
 
@@ -53,7 +53,7 @@ export function streetObjective(raid) {
 
 function rally(g, raid) {
   const { foe, tier, place } = raid;
-  const { phase, hazards, hint } = RAID_PLANS[place.id];
+  const { phase, hazards, hint } = RAID_PLANS[place.port || place.id];
   raid.rally = phase;
   // Keep the first phase's telegraphs intact. Never fire the new pattern
   // through an existing warning or a player's successful interruption.

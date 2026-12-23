@@ -1,6 +1,6 @@
 import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { questPayout } from '../data/questRewards.js';
-import { TOWN_RAIDS } from '../data/townRaids.js';
+import { SETTLEMENT_RAIDS, TOWN_RAIDS } from '../data/townRaids.js';
 import { PORT_BY_TOWN, PORT_EXTRAS } from '../data/portResources.js';
 import { awardQuestPayout } from './questRewards.js';
 
@@ -16,14 +16,23 @@ const cargo = {
 };
 
 export const RAID_COIN_BONUS = 20;
+export const PILLAGE_COIN_BONUS = 50;
 
-export function raidCargo(place, tier, secured = 0) {
-  if (!TOWN_RAIDS.includes(place) || !Number.isInteger(tier) || !EXPEDITION_TIERS[tier]) return [];
-  const { drop, count = 1 } = PORT_BY_TOWN[place.id];
+export function raidCargo(place, tier, secured = 0, pillage = false) {
+  if (!SETTLEMENT_RAIDS.includes(place) || !Number.isInteger(tier) || !EXPEDITION_TIERS[tier]) return [];
+  const port = place.port ? TOWN_RAIDS.find(t => t.id === place.port) : place;
+  const { drop, count = 1 } = PORT_BY_TOWN[port.id];
   const multiplier = (tier + 1) * (secured === 3 ? 2 : 1);
-  const haul = [...cargo[place.id], [drop, count]].map(([id, quantity]) => [id, quantity * multiplier]);
+  const goods = new Map([...cargo[port.id], [drop, count]]);
+  if (pillage) {
+    const [timber, ore] = place.country === 'Malaysia'
+      ? ['resak_logs', 'jonker_cassiterite'] : ['kempas_logs', 'barelang_malachite'];
+    goods.set(timber, (goods.get(timber) || 0) + 5);
+    goods.set(ore, (goods.get(ore) || 0) + 4);
+  }
+  const haul = Array.from(goods, ([id, quantity]) => [id, quantity * multiplier]);
   if (Number.isInteger(secured) && secured > 0 && secured <= 3) {
-    const local = PORT_EXTRAS.find(r => r.country === place.country && r.location === place.name);
+    const local = PORT_EXTRAS.find(r => r.country === place.country && r.location === port.name);
     // One usable recipe batch for each objective. A perfect run doubles
     // the original manifest, independently of the new local harvest.
     haul.push([local.drop, (local.count || 1) * secured * (tier + 1)]);

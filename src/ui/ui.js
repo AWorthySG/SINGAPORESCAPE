@@ -3,6 +3,7 @@ import { openOverseasQuests } from './overseasQuests.js';
 import { overseasQuestHint, followOverseasGoal } from '../game/overseasQuests.js';
 import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { raidSupplyState } from '../game/raidSupplies.js';
+import { orderSiege } from '../game/siege.js';
 import { goToRaidFoe, goToRaidObjective, stopTownRaid } from '../game/townRaid.js';
 import { openTownRaid, openRaidSupplies } from './expeditions.js';
 import { returnToSingapore } from './countryMap.js';
@@ -1273,6 +1274,7 @@ export class UI {
             // Leave button becomes Stay, so a double tap can't end a raid.
             const confirming = this._raidExitFor === raid.foe;
             this._raidExitFor = null;
+            if (countryAction === 'ram' || countryAction === 'torch') return orderSiege(this.game, countryAction);
             if (countryAction === 'secure') return goToRaidObjective(this.game);
             if (countryAction === 'engage') return goToRaidFoe(this.game);
             if (countryAction === 'raid-fold') this._raidFolded = !this._raidFolded;
@@ -1284,6 +1286,7 @@ export class UI {
           if (countryAction === 'quests') return openOverseasQuests(this);
           if (countryAction === 'go') return followOverseasGoal(this.game);
           if (countryAction === 'map') return this.openWorldMap();
+          if (countryAction.startsWith('pillage-')) return this.openWorldMap({ pillage: countryAction.slice(8) });
           if (this.game.world.towns.some(t => t.id === countryAction)) return this.openTownRaid(countryAction);
           return;
         }
@@ -1437,14 +1440,23 @@ export class UI {
     this._trkSnapshot = null;
     const action = (id, label) => '<button type="button" data-country-go="' + id + '">' + label + '</button>';
     if (g.townRaid) {
-      const { place, tier, district, foe, objective, secured, rally } = g.townRaid;
+      const { place, tier, district, foe, objective, secured, rally, structure, guardDown } = g.townRaid;
       const progress = `${district + 1}/${place.districts.length}`;
       const area = escapeHtml(place.districts[district]);
       const title = escapeHtml(place.name) + ' · ' + EXPEDITION_TIERS[tier].name;
       const confirming = this._raidExitFor === foe;
-      const goal = confirming ? 'Leave without raid rewards?' : `${area} · Defeat ${escapeHtml(foe.name)}`;
+      const goal = confirming ? 'Leave without raid rewards?' : `${area} · ${guardDown ? 'Guard defeated' : 'Defeat ' + escapeHtml(foe.name)}`;
+      let siege = '';
+      if (!confirming && structure) {
+        const { hp, burning } = structure.siege;
+        const state = hp ? (burning ? 'Burning · ' : '') + hp + '%' : 'Razed';
+        const ram = g.player.action?.type === 'siege' && g.player.action.method === 'ram';
+        const controls = hp ? '<div>' + action('ram', ram ? 'Ramming…' : 'Ram') + (burning ? '' : action('torch', 'Throw torch')) + '</div>' : '';
+        siege = `<section class="oq-siege"><strong>${escapeHtml(structure.def.name)} · ${state}</strong>
+          <meter aria-label="Building health" min="0" max="100" value="${hp}"></meter>${controls}</section>`;
+      }
       let bonus = '';
-      if (!confirming && objective) {
+      if (!confirming && !guardDown && objective) {
         const label = objective.done ? (secured === 3 ? 'Double cargo secured' : 'Cargo secured')
           : objective.entered !== null ? 'Stay on the mark' : objective.instruction;
         const guide = objective.entered !== null ? Math.round(100 * objective.progress) + '%' : 'Go to mark';
@@ -1454,28 +1466,31 @@ export class UI {
               <span>${escapeHtml(objective.name)} · ${label}</span>${count}
               <span>${escapeHtml(objective.effect)} · ${guide}</span></button>`;
       }
-      const phase = !confirming && rally ? `<b class="oq-rally">${escapeHtml(rally)}</b>` : '';
+      const phase = !confirming && !guardDown && rally ? `<b class="oq-rally">${escapeHtml(rally)}</b>` : '';
       const controls = confirming ? action('abandon', 'End raid') + action('stay', 'Stay')
-        : action('engage', 'Engage') + action('leave', 'Leave raid');
+        : (guardDown ? '' : action('engage', 'Engage')) + action('leave', 'Leave raid');
       // The live objective replaces the ordinary header to fit above the
       // joystick. A raid folds independently of the player's quest settings.
       const folded = !!this._raidFolded;
       const header = `<button type="button" class="trk-fold oq-raid-head" data-country-go="raid-fold"
         aria-expanded="${!folded}" aria-label="${title}, district ${progress}. ${folded ? 'Show' : 'Hide'} raid controls">
         <span>${folded ? area : title}</span><b>${progress}</b></button>`;
-      const html = `<div class="cm-goals oq-raid"><span aria-live="polite">${goal}</span>${phase}${bonus}<div>${controls}</div></div>`;
+      const html = `<div class="cm-goals oq-raid"><span aria-live="polite">${goal}</span>${phase}${siege}${bonus}<div>${controls}</div></div>`;
       this._trkVisible = [{ id: 'raid', html }];
       return this._paintTracker(this._trkVisible, folded, null, false, header);
     }
     this._raidFolded = false;
     this._raidExitFor = null;
-    const town = g.world.towns.find(t => Math.max(Math.abs(g.player.x - t.x), Math.abs(g.player.y - t.y)) <= 12);
+    const nearby = t => Math.max(Math.abs(g.player.x - t.x), Math.abs(g.player.y - t.y)) <= 12;
+    const town = g.world.towns.find(nearby);
+    const settlement = town || g.world.villages?.find(nearby);
+    const pillage = settlement ? action('pillage-' + settlement.id, 'Pillage') : '';
     const hint = overseasQuestHint(g);
     const supply = g.raidSupplies?.active && raidSupplyState(g);
     const guide = supply?.active ? action('supplies', supply.pending ? 'Report' : 'Raid guide') : '';
     const html = '<div class="cm-goals"><div class="oq-country"><b>' + escapeHtml(g.world.country) + '</b>' + guide + '</div><span>' + escapeHtml(hint)
       + '</span><div>' + (hint === 'All local quests complete' ? '' : action('go', 'Go'))
-      + action('quests', 'Quests') + action('map', 'Map') + (town ? action(town.id, 'Raid') : '') + '</div></div>';
+      + action('quests', 'Quests') + action('map', 'Map') + (town ? action(town.id, 'Raid') : '') + pillage + '</div></div>';
     this._trkVisible = [{ id: 'country', html }];
     // Keep the first return prompt available even as combat winds down.
     const folded = this._trkFolded || (!supply?.pending && this.compactHud?.foldObjectives(this._trkVisible, false));
@@ -7715,7 +7730,7 @@ export class UI {
     return !!started;
   }
 
-  openTownRaid(townId, tier = 0) { return openTownRaid(this, townId, tier); }
+  openTownRaid(townId, tier = 0, pillage = false) { return openTownRaid(this, townId, tier, pillage); }
   openRaidSupplies() { if (!this.modal?.locked) return openRaidSupplies(this); }
   returnToSingapore() { return returnToSingapore(this); }
 

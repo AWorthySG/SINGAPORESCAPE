@@ -166,3 +166,18 @@
 #game-root #quest-tracker .oq-secure span:last-child { font-weight: 750; }
 #game-root #quest-tracker .oq-raid .oq-secured { color: #165844; }
 #game-root #quest-tracker .oq-raid .oq-rally { color: #a33718; font-size: 1em; }
+
+#game-root #quest-tracker .oq-siege {
+  display: grid;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 8px;
+  background: #ffebca;
+  color: #66321d;
+  overflow-wrap: anywhere;
+}
+#game-root #quest-tracker .oq-siege meter { width: 100%; height: 10px; }
+#game-root #quest-tracker .oq-siege > div { display: flex; gap: 5px; }
+#game-root #quest-tracker .oq-siege button { flex: 1 1 auto; }
+#game-root #quest-tracker [data-country-go="torch"],
+#game-root #quest-tracker [data-country-go^="pillage-"] { background: #ffbf7b; color: var(--oc-ink); }

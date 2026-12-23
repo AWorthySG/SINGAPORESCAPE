@@ -1,7 +1,7 @@
 import { cancelGameFrame, requestGameFrame } from '../core/loop-controller.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { EXPEDITIONS, EXPEDITION_TIERS } from '../data/expeditions.js';
-import { TOWN_RAIDS } from '../data/townRaids.js';
+import { TOWN_RAIDS, SETTLEMENT_RAIDS } from '../data/townRaids.js';
 import { OVERSEAS_CREATURES } from '../data/overseasCreatures.js';
 import { getItem } from '../data/items.js';
 import { startTownRaid, goToRaidFoe } from '../game/townRaid.js';
@@ -84,14 +84,14 @@ export function openOverseas(ui, back = null) {
   openExpeditions(ui, back, true);
 }
 
-export function openTownRaid(ui, townId, tier = 0) {
+export function openTownRaid(ui, townId, tier = 0, pillage = false) {
   const g = ui.game;
-  const place = TOWN_RAIDS.find(t => t.id === townId);
-  const issue = entryIssue(g, place, tier);
+  const place = SETTLEMENT_RAIDS.find(t => t.id === townId);
+  const issue = entryIssue(g, place, tier, pillage);
   if (issue) { g.msg(issue, 'system'); return false; }
-  if (!startTownRaid(g, place, tier)) return false;
+  if (!startTownRaid(g, place, tier, pillage)) return false;
   ui.closeModal();
-  goToRaidFoe(g);
+  if (!pillage) goToRaidFoe(g);
   return true;
 }
 
@@ -111,6 +111,7 @@ export function openRaidSupplies(ui, back = null, receipt = '') {
       complete ? 'You can raid any town again for cargo and coins. Clear higher difficulties for larger hauls.'
         : 'Singapore’s stallholders need fresh supplies. Clear one town in each country and report each shipment in Singapore. Keep the goods for your own recipes and gear.');
     el(root, 'p', 'hint', 'On each street, use Go to mark or move onto the mint square before the foe falls. Each objective adds local materials and +' + RAID_COIN_BONUS + '% coins on victory. Secure all three to double the base cargo. Watch for a new attack pattern at half boss HP.');
+    el(root, 'p', 'hint', 'Choose Pillage on the country map to attack buildings with a ram or torch for extra coins, timber and ore. Each district falls when its guard and building are down. Ruins rebuild five minutes after you leave. Only towns earn shipment stamps.');
     if (receipt) el(root, 'p', 'hint', 'Shipment reported · ' + receipt).setAttribute('role', 'status');
     if (complete) {
       button(root, country ? 'Local map' : 'Overseas travel', () => country ? ui.openWorldMap() : openOverseas(ui), 'primary');
@@ -131,7 +132,8 @@ export function openRaidSupplies(ui, back = null, receipt = '') {
       return;
     }
     if (g.townRaid) {
-      button(root, 'Engage ' + g.townRaid.foe.name, () => { ui.closeModal(); goToRaidFoe(g); }, 'primary');
+      if (g.townRaid.pillage) button(root, 'Return to pillage', () => ui.closeModal(), 'primary');
+      else button(root, 'Engage ' + g.townRaid.foe.name, () => { ui.closeModal(); goToRaidFoe(g); }, 'primary');
       return;
     }
     if (shipment && !country) {

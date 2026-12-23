@@ -1,4 +1,5 @@
 import { chooseAutoStrike } from './autoRotation.js';
+import { orderSiege, refreshRuins, siegeAction } from './siege.js';
 import { tickTownRaid, stopTownRaid, defeatRaidFoe } from './townRaid.js';
 import { classDamageFactor } from './classDamage.js';
 import { awardFieldFind } from './fieldwork.js';
@@ -691,6 +692,7 @@ export class Game extends GameFields {
     this.overseasQuests = {};
     this.raidSupplies = undefined;
     this.townRaid = null;
+    this.siegeRuins = {};
     this.overseasVisits = {};
     this.wildLevel = 0;
     this.playerStun = 0;
@@ -1875,6 +1877,7 @@ export class Game extends GameFields {
   doTick(frameAdvanced = false) {
     if (!frameAdvanced) this._advanceSkillClocks(TICK_MS);
     this.tickCount++;
+    if (this.world.country) refreshRuins(this);
     if (this.townRaid) tickTownRaid(this);
     if (this.trainingPlan?.active || this.trainingRetreat || (this.trainingSafety && this.autoBattle)) {
       this._autoRun(() => trainingTick(this));
@@ -2132,6 +2135,7 @@ export class Game extends GameFields {
 
     switch (a.type) {
       case 'attack': return this._tickAttack(a);
+      case 'siege': return siegeAction(this, a);
       case 'firemake': {
         if (!resolveFiremake(this, a)) p.clearAction();
         return;
@@ -2536,7 +2540,8 @@ export class Game extends GameFields {
 
   _gatherPicksFor(skill) {
     // Garden beds and planted plots share a level. Only beds can join a gathering round.
-    return [...this.gatherPicks].filter((id) => OBJECTS[id]?.type !== 'farm' && (!skill || OBJECTS[id]?.skill === skill));
+    return [...this.gatherPicks].filter(id => this.world.gatheringTypes.has(id) &&
+      OBJECTS[id]?.type !== 'farm' && (!skill || OBJECTS[id]?.skill === skill));
   }
 
   gatherRange(skill) {
@@ -2961,8 +2966,9 @@ export class Game extends GameFields {
           .some((o) => o.objId === this.lastGatherObjId && !specialNode(o));
       const changedWater = recent && OBJECTS[this.lastGatherObjId]?.water && gatherAccess(this)(OBJECTS[this.lastGatherObjId])
         && this._gatherPicksFor('fishing').length;
-      const skills = new Set(this._gatherPicksFor().map((id) => OBJECTS[id]?.skill).filter(Boolean));
-      const chosen = changedWater ? 'fishing' : this.gatherPicks.has(this.lastGatherObjId) ? OBJECTS[this.lastGatherObjId]?.skill
+      const localPicks = this._gatherPicksFor();
+      const skills = new Set(localPicks.map((id) => OBJECTS[id]?.skill).filter(Boolean));
+      const chosen = changedWater ? 'fishing' : localPicks.includes(this.lastGatherObjId) ? OBJECTS[this.lastGatherObjId]?.skill
         : skills.size === 1 ? [...skills][0] : null;
       if (obj || (recent && !chosen && !skills.size)) {
         const id = obj?.objId || this.lastGatherObjId;
@@ -5941,7 +5947,7 @@ export class Game extends GameFields {
     if (!p.autoRetaliate || this._lockSearch) return false;
     if (this._fleeing || this._retreatingFromAutoBattle) return false;
     const t = p.action?.type;
-    return !t || (t !== 'attack' && !LIFE_SKILL_ACTIONS.has(t));
+    return !t || (t !== 'attack' && t !== 'siege' && !LIFE_SKILL_ACTIONS.has(t));
   }
 
   _knock(victim, from, inward = false) {
@@ -9683,6 +9689,7 @@ export class Game extends GameFields {
   }
 
   defaultObjectAction(obj) {
+    if (obj.siege?.active && this.townRaid?.structure === obj) return orderSiege(this, 'ram');
     if (this.world.country && obj.overseasTown) return this.ui?.openWorldMap(obj.overseasTown);
     if (this.world.country && obj.def.portFacade) return this.ui?.openWorldMap(obj);
     if (obj.communityShop && this.ui?.openCommunityShop) return this.ui.openCommunityShop(obj);
