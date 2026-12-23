@@ -76,7 +76,7 @@ export function createAutoPilot({ seat = 0, seed, difficulty = AUTO_DIFFICULTY, 
       // Switched-off slots: the brain picks something else (read each time,
       // so a change in the lobby applies to the next match at once).
       const skipped = skip || (cls ? autoSkipFor(cls) : null);
-      const input = practiceInput(state, seat, now, { pad, difficulty, skip: skipped?.size ? skipped : null });
+      const input = practiceInput(state, seat, now, { pad, difficulty, auto: true, skip: skipped?.size ? skipped : null });
       if (input.key && skipped?.has(input.key)) input.key = null;
       return { ...input, auto: true };
     },

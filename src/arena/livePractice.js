@@ -17,7 +17,7 @@
 // All randomness comes from a seeded generator per pad, so a match played
 // with the same seeds and inputs is repeatable.
 import { MAX_CHARGE, MAX_HP, PROFILES, moveKeysFor } from './rules.js';
-import { canLiveCast, liveAim, liveFocus, liveRange, liveRingAt, liveTiming, reachFor } from './liveCombat.js';
+import { canLiveCast, liveAim, liveFocus, livePower, liveRange, liveRingAt, liveTiming, reachFor, LIVE_SP, SP_REGEN } from './liveCombat.js';
 import { coverSpot, getLiveMap, lineOfSight, navigate } from './liveMap.js';
 import { idleInput as idle } from './liveInput.js';
 
@@ -112,9 +112,40 @@ function incoming(state, me, now) {
   return null;
 }
 
+// The optional player pilot uses the room's damage scale. Keep the
+// practice difficulty presets, seeded decisions and manual inputs separate.
+function autoScore(rules, me, foe, key, effect, timing, now, inReach, threat, reserve) {
+  const tenth = n => Math.round(n * 10) / 10;
+  const power = rules.tuned ? livePower(me.cls) : 1;
+  const scale = rules.damage * power;
+  const { windup, recovery, cost } = timing;
+  const at = now + windup;
+  const guard = foe.guardUntil > at;
+  const hit = inReach && effect.hit ? Math.round(effect.hit) + (foe.exposeUntil > at ? foe.expose : 0) : 0;
+  const block = foe.blockUntil > at ? foe.block : 0;
+  const blocked = Math.max(0, Math.min(hit, block) - (effect.pierce || 0));
+  const damage = tenth((hit - blocked) * scale);
+  const recoil = tenth((effect.recoil || 0) * rules.damage);
+  const health = f => f.hp + (f.armourUntil > at ? f.armour : 0);
+  if (recoil >= health(me)) return 0;
+  // Finish with the quickest, cheapest lethal option. A pickup shield
+  // absorbs scaled damage, while a guard blocks raw damage before scaling.
+  if (damage >= health(foe)) return 1000 - windup / 10 - cost - recovery / 100;
+  const heal = Math.min(MAX_HP - me.hp, tenth((effect.heal || 0) * rules.heal * power));
+  const setup = Math.min(effect.gain || 0, MAX_CHARGE - me.charge) * 2
+    + (effect.mark && effect.mark !== me.mark ? 2 : 0);
+  const status = damage && !guard ? (effect.burn || 0) + (effect.expose || 0) * .7 + (effect.root ? 3 : 0) : 0;
+  if (!damage && !threat && !heal && !setup) return 0;
+  const utility = (effect.block || 0) * (threat ? 1 : .12) + setup + status;
+  // Compare in kit units per second so scoring also works in the original court.
+  const value = (damage + heal - recoil) / scale + utility;
+  const delaysBurst = key !== 'B' && cost && me.sp - cost < reserve && !threat && !heal;
+  return value * 1000 / (windup + recovery) - cost * (delaysBurst ? .7 : .08);
+}
+
 // Evaluate the class's real moves against observable movement, marks and
 // defences. A technique can be worth using for its setup, healing or block.
-function chooseSkill(me, foe, distance, now, motion, threat, secondsLeft, level, random, skip = null) {
+function chooseSkill(me, foe, distance, now, motion, threat, secondsLeft, level, random, skip, rules) {
   const kit = PROFILES[me.cls];
   const toward = direction(foe.x - me.x, foe.y - me.y);
   const visible = ({ hp, mark, charge, last, lastStep, burn, expose, rootUntil }) =>
@@ -126,6 +157,9 @@ function chooseSkill(me, foe, distance, now, motion, threat, secondsLeft, level,
     reply: foe.guardUntil > now ? 'G' : foe.cast?.key,
     round: secondsLeft, // The karaoke host keeps time with the visible countdown.
   };
+  const wait = me.cd.B - now;
+  const reserve = rules && !kit.B.passive && !skip?.has('B') && wait > 0 && wait <= 2000 && wait < secondsLeft * 1000
+    ? LIVE_SP.B - SP_REGEN * wait / 1000 : 0;
   let best = null, high = 0;
   for (const key of moveKeysFor(me.cls)) {
     if (key === 'G' || skip?.has(key) || !canLiveCast(me, key, now)) continue;
@@ -135,8 +169,14 @@ function chooseSkill(me, foe, distance, now, motion, threat, secondsLeft, level,
     const effect = kit.B.passive ? kit.B.passive(ctx, action) : action;
     const { hit = 0, recoil = 0, heal = 0, gain = 0, block = 0, pierce = 0, spend = 0 } = effect;
     const inReach = distance <= reachFor(me.cls, key);
-    if ((!inReach && hit && (key === 'Z' || (!block && !heal))) || recoil >= me.hp) continue;
+    if (!inReach && hit && (key === 'Z' || (!block && !heal))) continue;
     const timing = liveTiming(me.cls, key);
+    if (rules) {
+      const score = autoScore(rules, me, foe, key, effect, timing, now, inReach, threat, reserve);
+      if (score > high) { best = key; high = score; }
+      continue;
+    }
+    if (recoil >= me.hp) continue;
     const defended = foe.guardUntil > now + timing.windup || foe.blockUntil > now + timing.windup;
     const damage = inReach ? Math.max(0, hit - (defended ? Math.max(0, foe.block - pierce) : 0)) : 0;
     const setup = Math.min(gain, MAX_CHARGE - me.charge) * 1.7 + (effect.mark && effect.mark !== me.mark ? 2 : 0);
@@ -269,7 +309,8 @@ export function practiceInput(state, seat, now, options = {}) {
   }
   const clear = seen || !level.holdFire;
   if (!key && clear && !me.cast && me.guardUntil <= now && foe.dodgeUntil <= now && random() < level.skillChance) {
-    key = chooseSkill(me, foe, distance, now, motion, threat, Math.ceil((state.end - now) / 1000), level, random, skip);
+    key = chooseSkill(me, foe, distance, now, motion, threat, Math.ceil((state.end - now) / 1000), level, random, skip,
+      options.auto ? state.rules : null);
   }
   // Aim at what the bot can see now: the rival, or where a shot will meet
   // them for a bot that leads. Both sticks persist between decisions, the

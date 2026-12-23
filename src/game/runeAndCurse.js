@@ -1,5 +1,6 @@
 import { chebyshev } from '../core/utils.js';
 import { CLASS_TECHNIQUE_SHORTCUT } from '../data/abilities.js';
+import { autoSkillAllowed } from './autoSkillPrefs.js';
 import { magicXp } from './combat.js';
 
 const ARCANE_POWER = 'arcane_power';
@@ -137,14 +138,14 @@ export const sorcererPlaystyle = {
 
   autoAllow(game, target, ability) {
     if (ability.id !== SOUL_SIPHON && ability.id !== CHAOS_STORM) return true;
-    if (activeCurse(game, target)) return true;
+    if (!autoSkillAllowed(game, HEX) || activeCurse(game, target)) return true;
     return ability.id === SOUL_SIPHON && emergencyDrain(game, target);
   },
 
   autoPriority(game, target) {
     const marked = activeCurse(game, target);
     if (emergencyDrain(game, target) || (marked && game.player.hp < game.maxHp() * SIPHON_EMERGENCY_LIFE)) return AUTO_DRAIN_FIRST;
-    if (!marked) return AUTO_CURSE_FIRST;
+    if (!marked && autoSkillAllowed(game, HEX)) return AUTO_CURSE_FIRST;
     return null;
   },
 

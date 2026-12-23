@@ -102,12 +102,12 @@ function playstyle(cls, job, base = {}) {
         text: `${PROFESSION_RESOURCE[cls]} ${ctx.points}/${PROFESSION_MAX} · ${gated.name} at level ${gated.unlock}`,
       };
     },
-    autoPriority(game, target) {
+    autoPriority(game, target, explicitOnly = false) {
       if (game.combatMode() !== ultimate.mode) return null;
-      // Z can be ready every tick. A setup puts it before the skills to
-      // hold, which must still be in the list for a primed awakening.
+      // A job can script its setup without prescribing every fallback.
+      // Auto Battle ranks the remaining moves against the live target.
       const order = job.priority?.(context(game, target)) ?? base.autoPriority?.(game, target);
-      if (!order || order.length >= orderKeys.length) return order;
+      if (explicitOnly || !order || order.length >= orderKeys.length) return order;
       return order.concat(orderKeys.filter(key => !order.includes(key)));
     },
   };

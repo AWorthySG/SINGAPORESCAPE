@@ -117,8 +117,13 @@ export function beginProfessionStrike(game, target, ability) {
   const full = !!ability?.professionFull && spent >= PROFESSION_MAX;
   s.strike = { target, gain: ability?.professionGain || 0, pull: ability?.professionPull && spent >= 2,
     slow: ability?.slowTicks || 0, viral: ability?.viral && spent >= 3 ? ability.viral : 0, full, burn: ability?.burn || 0 };
+  return professionStrike(ability, spent, game.tickCount - (s.since ?? game.tickCount));
+}
+
+// Shared by a real spend and the read-only estimates used to choose a skill.
+export function professionStrike(ability, spent, investedTicks = 0) {
   // Compound Interest: a little more for every tick spent invested in this foe.
-  const compound = ability?.compound ? Math.min(COMPOUND.max, (game.tickCount - (s.since ?? game.tickCount)) * COMPOUND.perTick) : 0;
+  const compound = ability?.compound ? Math.min(COMPOUND.max, investedTicks * COMPOUND.perTick) : 0;
   if (!spent && !compound) return ability;
   if (!spent) return { ...ability, dmgMul: (ability.dmgMul || 1) * (1 + compound) };
   // Hockey-Stick Growth: the bonus grows with the square of the Runway spent.
