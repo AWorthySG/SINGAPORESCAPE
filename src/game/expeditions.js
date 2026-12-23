@@ -1,10 +1,12 @@
+import { defenceCleared } from './raidDefence.js';
 import { EXPEDITIONS, EXPEDITION_TIERS } from '../data/expeditions.js';
 import { SETTLEMENT_RAIDS, raidSettlement } from '../data/townRaids.js';
 import { expeditionReward, expeditionQuality } from '../data/expeditionRewards.js';
 import { getItem } from '../data/items.js';
 import { siegeRoles } from '../data/raidDistricts.js';
 import { siegeRemaining } from './siege.js';
-import { raidCargo, RAID_COIN_BONUS, PILLAGE_COIN_BONUS, raidSupplyState } from './raidSupplies.js';
+import { raidCargo, raidSupplyState } from './raidSupplies.js';
+import { raidCampaign, raidCoins } from './raidCampaign.js';
 import { dpsNow, hitReductionNow } from './statsheet.js';
 
 const destinations = new Set([...EXPEDITIONS, ...SETTLEMENT_RAIDS]);
@@ -22,6 +24,7 @@ export function readExpeditions(raw) {
           !Number.isSafeInteger(row.best) || row.best < 1) break;
       const record = { wins: Math.min(row.wins, 999999), best: row.best, clean: row.clean === true };
       if (country && Number.isInteger(row.secured) && row.secured > 0 && row.secured <= 3) record.secured = row.secured;
+      if (country && row.pillaged === true) record.pillaged = true;
       records.push(record);
     }
     if (records.length) book[id] = records;
@@ -211,7 +214,7 @@ export function payExpedition(g, run) {
   // districts and active scene, not the out-of-combat travel gate.
   if (run.place.country) {
     const roles = run.pillage ? siegeRoles(run.place) : [];
-    if (run !== g.townRaid || !SETTLEMENT_RAIDS.includes(run.place) || run.world !== g.world || run.place.country !== g.world.country
+    if (run !== g.townRaid || !defenceCleared(run) || !SETTLEMENT_RAIDS.includes(run.place) || run.world !== g.world || run.place.country !== g.world.country
         || !run.town || raidSettlement(g.world, run.place) !== run.town || (run.place.port && !run.pillage)
         || (run.pillage && (run.razed !== roles.length || run.buildings?.length !== roles.length ||
           run.buildings.some((obj, i) => obj.portTown !== run.place.id || obj.sight !== roles[i] || obj.siege?.hp !== 0)))
@@ -227,11 +230,12 @@ export function payExpedition(g, run) {
   const time = Math.max(1, Math.round(run.elapsed));
   const best = Math.min(time, old?.best ?? Infinity);
   const secured = run.place.country && Number.isInteger(run.secured) && run.secured >= 1 && run.secured <= 3 ? run.secured : 0;
-  const bonus = secured * RAID_COIN_BONUS + (run.pillage ? PILLAGE_COIN_BONUS : 0);
-  const coins = run.place.country ? Math.round(run.rules.coins * (1 + bonus / 100)) : expeditionCoins(run.rules, run.risk);
+  const before = run.place.country && raidCampaign(g);
+  const coins = before ? raidCoins(g, run.tier, secured, run.pillage) : expeditionCoins(run.rules, run.risk);
   const item = old ? null : expeditionReward(id);
   const quality = expeditionQuality(run.tier);
   rows[run.tier] = { wins: Math.min(999999, (old?.wins || 0) + 1), best, clean: !!old?.clean || !run.wounds };
+  if (run.place.country && (run.pillage || old?.pillaged)) rows[run.tier].pillaged = true;
   const top = Math.max(secured, old?.secured || 0);
   if (top) rows[run.tier].secured = top;
   const cargo = raidCargo(run.place, run.tier, secured, run.pillage);
@@ -248,5 +252,12 @@ export function payExpedition(g, run) {
   if (item) g.inventory.add(item, 1, quality);
   g.saveSoon = true;
   g.msg(run.place.name + ' · ' + run.rules.name + ' cleared! ' + coins + ' coins' + (item ? ' and new expedition gear.' : '.'), 'level');
+  if (before) {
+    const { rank, marks, maximum } = raidCampaign(g);
+    if (marks > before.marks) {
+      const promotion = rank !== before.rank ? ' · Promoted to ' + rank.name + '! +' + rank.bonus + '% coins on future raids.' : '';
+      g.msg('Raid campaign · ' + marks + '/' + maximum + ' marks' + promotion, 'level');
+    }
+  }
   return { best, record: !old || time < old.best, coins, item, quality, ...(cargo.length ? { cargo } : {}) };
 }

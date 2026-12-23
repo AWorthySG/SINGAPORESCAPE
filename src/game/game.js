@@ -1,3 +1,4 @@
+import { tickResidentGreetings } from './residentGreetings.js';
 import { chooseAutoStrike } from './autoRotation.js';
 import { RAID_PRIORITIES, focusBuilding, pillageTarget, refreshRuins, siegeAction } from './siege.js';
 import { tickTownRaid, stopTownRaid, defeatRaidFoe, defeatRaidBuilding, goToRaidBuilding } from './townRaid.js';
@@ -693,6 +694,7 @@ export class Game extends GameFields {
     this.raidSupplies = undefined;
     this.townRaid = null;
     this.siegeRuins = {};
+    this.settlementMemory = {};
     this.overseasVisits = {};
     this.wildLevel = 0;
     this.playerStun = 0;
@@ -1879,6 +1881,7 @@ export class Game extends GameFields {
     this.tickCount++;
     if (this.world.country) refreshRuins(this);
     if (this.townRaid) tickTownRaid(this);
+    else if (this.world.country) tickResidentGreetings(this);
     if (this.trainingPlan?.active || this.trainingRetreat || (this.trainingSafety && this.autoBattle)) {
       this._autoRun(() => trainingTick(this));
     }
@@ -4689,7 +4692,7 @@ export class Game extends GameFields {
    *  it would wake a boss you never chose to fight (or that auto battle judged
    *  too strong), and it would then hunt you down. */
   _aoeSpares(o) {
-    if (o.target === this.player || (o.townRaid && this.townRaid?.pillage)) return false;
+    if (o.target === this.player || (o.townRaid && this.townRaid)) return false;
     // A champion, or a monster far above your level, isn't dragged in either:
     // a new character's cleave into a starter pack used to wake its level 59
     // Dire and level 111 Elder packmates, which then killed them.
@@ -4813,7 +4816,7 @@ export class Game extends GameFields {
       if (this.player.hp <= 0) this.playerDeath();
     }
     if (aim) BossParts.strikePart(this, npc, dmg, aim, opts.strike || opts.skillShot);
-    this._damageFoeFromAttack(npc, dmg);
+    dmg = this._damageFoeFromAttack(npc, dmg);
     // Resolve profession follow-ups against the life left after the main
     // hit. The normal attack cleanup still owns the kill and its rewards.
     const professionPull = dmg > 0 && !opts.aoe && this._hand !== 'off' && professionHit(this, npc, dmg);
@@ -4863,8 +4866,8 @@ export class Game extends GameFields {
       if (echoes && npc.hp > 0) {
         const d = this._lastHitDmg;
         for (let i = 0; i < echoes && npc.hp > 0; i++) {
-          this._damageFoeFromAttack(npc, d);
-          this.addHitsplat(npc, d, { tint: '#9a52ad', strike });
+          const landedDamage = this._damageFoeFromAttack(npc, d);
+          this.addHitsplat(npc, landedDamage, { tint: '#9a52ad', strike });
         }
         this.spawnSparkle(npc, '#c890f0', 6);
         delegatedQuip(this, npc);
@@ -5017,13 +5020,13 @@ export class Game extends GameFields {
       if (this._aoeSpares(o)) continue;   // bosses aren't dragged in
       const c = this._aoeCrit(raw);
       const d = Math.min(o.hp, c.dmg);
-      this._damageFoeFromAttack(o, d);
+      const landedDamage = this._damageFoeFromAttack(o, d);
       const strike = this._handStrike(o);
       if (strike) {
         strike.shot = shot;
         strike.contactMs = shot.maxLife * Math.max(0, along - len) / RIFLE_PIERCE_TILES;
       }
-      this.addHitsplat(o, d, { aoe: true, tint: '#ffe28a', critX: c.critX, strike });
+      this.addHitsplat(o, landedDamage, { aoe: true, tint: '#ffe28a', critX: c.critX, strike });
       this.spawnHitSparks(o, '#ffe28a', this.jobClass, strike);
       grantDamageXp(this, o, combatXpRanged(style, d), m);
       if (!o.target) o.target = p;
@@ -5057,8 +5060,8 @@ export class Game extends GameFields {
     for (const [, o] of hits) {
       const c = this._aoeCrit(this._aoeShare(raw * LONGBOW_PIERCE_SHARE, target, o));
       const d = Math.min(o.hp, c.dmg);
-      this._damageFoeFromAttack(o, d);
-      this.addHitsplat(o, d, { aoe: true, tint: '#d9c45a', critX: c.critX });
+      const landedDamage = this._damageFoeFromAttack(o, d);
+      this.addHitsplat(o, landedDamage, { aoe: true, tint: '#d9c45a', critX: c.critX });
       grantDamageXp(this, o, combatXpRanged(style, d), m);
       if (!o.target) o.target = p;
       if (o.hp <= 0) this.killNpc(o);
@@ -5118,8 +5121,8 @@ export class Game extends GameFields {
         // the skill rolls several waves of damage against that target.
         const release = first && this._instantSkill && !this.skipPresentation && !this.backgroundProgress ? {} : null;
         this._projectile(o, tint, shot, 0, !!c.critX, { ammo, landed: first && d > 0, burst: 1 }, release);
-        this._damageFoeFromAttack(o, d);
-        this.addHitsplat(o, d, { aoe: true, noMerge: true, tint: '#d9c45a', critX: c.critX });
+        const landedDamage = this._damageFoeFromAttack(o, d);
+        this.addHitsplat(o, landedDamage, { aoe: true, noMerge: true, tint: '#d9c45a', critX: c.critX });
         grantDamageXp(this, o, combatXpRanged(style, d), m);
         if (!o.target) o.target = p;
         if (o.hp <= 0) this.killNpc(o);
@@ -5143,9 +5146,9 @@ export class Game extends GameFields {
       if (this._aoeSpares(o)) continue;
       const c = this._aoeCrit(this._aoeShare(splash, target, o));
       const d = Math.min(o.hp, c.dmg);
-      this._damageFoeFromAttack(o, d);
+      const landedDamage = this._damageFoeFromAttack(o, d);
       if (reelIn(this, o)) this._knock(o, p, true);
-      this.addHitsplat(o, d, { aoe: true, tint: '#7bd9e8', critX: c.critX });
+      this.addHitsplat(o, landedDamage, { aoe: true, tint: '#7bd9e8', critX: c.critX });
       this.spawnHitSparks(o, '#b2e8ee');
       grantDamageXp(this, o, combatXpRanged(style, d), xp);
       if (!o.target) o.target = p;
@@ -5184,8 +5187,8 @@ export class Game extends GameFields {
         this._projectile(o, quiz.tint, 'quiz_paper', 0, false,
           { origin: quiz.origin, follows: quiz.shot, shotDelay: quiz.flight + papers++ * 35, landed: true }, {});
       }
-      this._damageFoeFromAttack(o, d);
-      this.addHitsplat(o, d, { aoe: true, tint: '#ffb347', critX: c.critX });
+      const landedDamage = this._damageFoeFromAttack(o, d);
+      this.addHitsplat(o, landedDamage, { aoe: true, tint: '#ffb347', critX: c.critX });
       this.spawnHitSparks(o, '#ffd9a0');
       const xp = mode === 'ranged' ? combatXpRanged(p.style, d) : mode === 'magic'
         ? magicXp(d) : mode === 'dance' ? combatXpDance(p.danceStyle, d) : combatXp(p.style, d);
@@ -5218,8 +5221,8 @@ export class Game extends GameFields {
       const c = this._aoeCrit(Math.max(1, Math.round(raw * RICOCHET_SHARE)));
       const d = Math.min(next.hp, c.dmg);
       this._lash(next, '#ff8ac0', prev);
-      this._damageFoeFromAttack(next, d);
-      this.addHitsplat(next, d, { aoe: true, tint: '#ff8ac0', critX: c.critX });
+      const landedDamage = this._damageFoeFromAttack(next, d);
+      this.addHitsplat(next, landedDamage, { aoe: true, tint: '#ff8ac0', critX: c.critX });
       this.spawnHitSparks(next, '#ffb0d8');
       grantDamageXp(this, next, combatXpDance(p.danceStyle, d));
       if (stun && next.hp > 0) this._stunFoe(next, stun * 2);
@@ -5281,10 +5284,10 @@ export class Game extends GameFields {
       if (this._aoeSpares(o)) continue;     // bosses aren't dragged in
       const c = this._aoeCrit(this._aoeShare(dmg * share, target, o));
       const d = Math.min(o.hp, c.dmg);
-      this._damageFoeFromAttack(o, d);
+      const landedDamage = this._damageFoeFromAttack(o, d);
       // Cleave damage earns combat XP like any other hit.
       grantDamageXp(this, o, combatXp(this.player.style, d));
-      this.addHitsplat(o, d, { aoe: true, tint: '#ffb347', critX: c.critX });
+      this.addHitsplat(o, landedDamage, { aoe: true, tint: '#ffb347', critX: c.critX });
       this.spawnHitSparks(o, '#ffd9a0');
       hitFoes.push(o);
       if (!o.target) o.target = this.player;
@@ -5332,8 +5335,8 @@ export class Game extends GameFields {
         x: follows.ex, y: follows.ey, ex: end.x, ey: end.y - 8, color: '#ffe28a', roundId,
         landed: true, crit: c.crit, life: 135, maxLife: 135, arc: 0 });
     }
-    this._damageFoeFromAttack(other, dmg);
-    this.addHitsplat(other, dmg, { aoe: true, tint: '#f5b82e', critX: c.critX });
+    const landedDamage = this._damageFoeFromAttack(other, dmg);
+    this.addHitsplat(other, landedDamage, { aoe: true, tint: '#f5b82e', critX: c.critX });
     this.spawnHitSparks(other, '#ffe89a');
     if (!other.target) other.target = this.player;
     if (other.hp <= 0) this.killNpc(other);
@@ -5550,8 +5553,8 @@ export class Game extends GameFields {
         hit.add(o);
         const c = this._aoeCrit(Math.max(1, Math.round((raw + offRaw) * rc.share)));
         const d = Math.min(o.hp, c.dmg);
-        this._damageFoeFromAttack(o, d);
-        this.addHitsplat(o, d, { aoe: true, tint: '#cfd8e6', critX: c.critX });
+        const landedDamage = this._damageFoeFromAttack(o, d);
+        this.addHitsplat(o, landedDamage, { aoe: true, tint: '#cfd8e6', critX: c.critX });
         grantDamageXp(this, o, combatXpRanged(style, d));
         if (!o.target) o.target = p;
         if (o.hp <= 0) this.killNpc(o);
@@ -5589,9 +5592,13 @@ export class Game extends GameFields {
       if (chebyshev(o.x, o.y, target.x, target.y) > radius) continue;
       if (this._aoeSpares(o)) continue;   // bosses aren't dragged in
       const c = this._aoeCrit(dmg);
-      const d = Math.min(o.hp, c.dmg);
+      let d = Math.min(o.hp, c.dmg);
       ClassEl.markFoe(this, o, spell);   // Dazzle, Ash's mark, Consecrate's count
-      if (triggerDots) this._damageFoeFromAttack(o, d); else o.takeDamage(d);
+      if (triggerDots) d = this._damageFoeFromAttack(o, d);
+      else {
+        o.takeDamage(d);
+        if (o.raidResident && d > 0) d = o.lastHit;
+      }
       this.addHitsplat(o, d, { aoe: true, tint: spell.tint, critX: c.critX });
       if (ELEMENTS[spell.element]?.slowTicks) this._slowFoe(o, ELEMENTS[spell.element].slowTicks);
       if (ELEMENTS[spell.element]?.ignite && d > 0) this._igniteFoe(o, dmg, ELEMENTS[spell.element].ignite);   // from the hit before its crit (see _magicAttack)
@@ -5723,7 +5730,10 @@ export class Game extends GameFields {
   _damageFoeFromAttack(npc, dmg) {
     if (npc.ignite || npc.wounds) this._expireAttackDots(npc);
     npc.takeDamage(dmg);
-    if (dmg <= 0 || npc.hp <= 0) return;
+    // Record the primary hit after guard protection, before wounds or
+    // echoes overwrite lastHit. Only the life actually lost can heal us.
+    if (npc.raidResident && dmg > 0) dmg = npc.lastHit;
+    if (dmg <= 0 || npc.hp <= 0) return dmg;
 
     // A larger hit already feeds stronger stacks. Trigger each only once.
     let magic = 0, style = 0;
@@ -5760,7 +5770,7 @@ export class Game extends GameFields {
     if (npc.hp > 0 && this.shadowCloneActive()) {
       const copied = Math.min(npc.hp, Math.round(dmg * this.stackBuffs.shadow_clone.mirror));
       npc.takeDamage(copied);
-      this.addHitsplat(npc, copied, { tint: '#9262cf', aoe: true });
+      this.addHitsplat(npc, npc.raidResident ? npc.lastHit : copied, { tint: '#9262cf', aoe: true });
       grantDamageXp(this, npc, combatXpRanged(this.player.rangedStyle, copied));
     }
     if (magic || style) {
@@ -5768,12 +5778,14 @@ export class Game extends GameFields {
       if (magic) for (const x of magicXp(magic)) this.skills.addXp(x.skill, x.xp * mult);
       if (style) for (const x of this._styleXp(style)) this.skills.addXp(x.skill, x.xp * mult);
     }
+    return dmg;
   }
 
   _applyAttackDot(npc, damage, tint, critX = 0) {
-    const dealt = Math.min(npc.hp, damage);
+    let dealt = Math.min(npc.hp, damage);
     if (!(dealt > 0)) return 0;
     npc.takeDamage(dealt);
+    if (npc.raidResident) dealt = npc.lastHit;
     this.addHitsplat(npc, dealt, { tint, critX, aoe: true, periodic: true });
     this.spawnSparkle(npc, tint, 2);
     return dealt;
@@ -8218,12 +8230,12 @@ export class Game extends GameFields {
       this._lastAutoSpecId = null;
     }
     this.msg(this.autoBattle
-      ? this.townRaid?.pillage
+      ? this.townRaid
         ? 'Auto Battle · ' + RAID_PRIORITIES[this.townRaid.priority] + '. Pick a target to override.'
         : 'Auto Battle is on. Move manually to turn it off.'
       : 'Auto battle off.', 'system');
     this.bus.emit('autobattle');
-    if (this.townRaid?.pillage) this.bus.emit('quest');
+    if (this.townRaid) this.bus.emit('quest');
   }
 
   // Runs each world tick while auto battle is on: keep yourself fed, counter a
@@ -8348,7 +8360,7 @@ export class Game extends GameFields {
     // you, and never wanders off to "monsters of your level" or to bosses.
     // In the Endless Gate: fight the wave, and nothing else. There is no way out
     // on foot, so no trips to quests, bosses or monsters of your level elsewhere.
-    if (this.waves.active || this.townRaid?.pillage) return this._engageAutoPick();
+    if (this.waves.active || this.townRaid) return this._engageAutoPick();
     if (this.autoQuest && !this._autoQuestFight) {
       const att = this.nearbyNpcs().find((n) => n.alive && n.attackable && !n.ally && n.target === p
         && chebyshev(p.x, p.y, n.x, n.y) <= Math.max(2, this.attackRange() + 1));
@@ -8377,7 +8389,7 @@ export class Game extends GameFields {
   // Only consider targets we can hit without plotting a route. The chase
   // and world tick can both ask on the same frame, so scan at most once.
   _tryStandingShot(a) {
-    if (this.townRaid?.pillage || !this.autoBattle || !a?.npc || a.shotTick === this.tickCount || !this._holdsGround()
+    if (this.townRaid || !this.autoBattle || !a?.npc || a.shotTick === this.tickCount || !this._holdsGround()
       || this.waves.active || this._questBoss || this._followingBossTrip() || this._dodging
       || this._classStepActive() || a.npc.mech || a.npc.mechHealer || this._autoTargetBusy()
       || (this.autoQuest && !this._autoQuestFight)
@@ -8392,7 +8404,7 @@ export class Game extends GameFields {
   }
 
   _autoSwitchFight(tgt) {
-    if (this.townRaid?.pillage && tgt.townRaid) return false;
+    if (this.townRaid && tgt.townRaid) return false;
     // Hold the chosen boss through ordinary retargets. Emergency retreats
     // and healer mechanics run before this point and keep their priority.
     if (this.worldSelection?.locked && this.selectedWorldTarget()?.ref === tgt) return false;
@@ -8449,7 +8461,7 @@ export class Game extends GameFields {
 
   _engageAutoPick() {
     const p = this.player;
-    if (this.townRaid?.pillage) {
+    if (this.townRaid) {
       const target = this._autoPickTarget();
       if (target) {
         this._autoLast = target;
@@ -9193,7 +9205,7 @@ export class Game extends GameFields {
   _autoPickTarget({ inReachOnly = false } = {}) {
     this._autoPickPending = false;
     this._autoPickedRoute = null;
-    if (this.townRaid?.pillage) {
+    if (this.townRaid) {
       return pillageTarget(this, this.townRaid, this.selectedWorldTarget()?.ref, inReachOnly);
     }
     // Nothing a fight-time estimate reads changes while a pick weighs its

@@ -384,7 +384,9 @@ export class NPC extends Character {
 
     if (this.target) {
       // Drop target if it's gone, dead, or we've been led too far from home.
-      const leash = this.wander + AGGRO_FORGET_TILES;
+      // Raid participants are already bounded by the settlement perimeter.
+      // A post leash would turn responders back halfway across the square.
+      const leash = this.townRaid ? Infinity : this.wander + AGGRO_FORGET_TILES;
       if (!this.target.alive || chebyshev(this.x, this.y, this.spawnX, this.spawnY) > leash) {
         this.target = null;
         this.arrowsIn = undefined;   // it got away: the arrows in it are lost

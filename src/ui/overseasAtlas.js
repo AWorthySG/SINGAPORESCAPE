@@ -6,6 +6,9 @@ import { PORT_SIGHTS, portArtKey, portArtSrc } from '../data/portArchitecture.js
 import { siegeRoles } from '../data/raidDistricts.js';
 import { SETTLEMENT_RAIDS } from '../data/townRaids.js';
 import { raidCargo, RAID_COIN_BONUS, PILLAGE_COIN_BONUS } from '../game/raidSupplies.js';
+import { raidDefenceStatus, raidWavePlan } from '../game/raidDefence.js';
+import { campaignMarks, difficultyBonus, raidCampaign, raidCoins } from '../game/raidCampaign.js';
+import { settlementMemory, restitutionIssue, payRestitution } from '../game/settlementMemory.js';
 import { OVERSEAS_RESIDENTS } from '../data/overseasResidents.js';
 import { buildingLoot, residentLoot } from '../game/buildingLoot.js';
 import { siegeRemaining } from '../game/siege.js';
@@ -96,6 +99,62 @@ function icon(parent, place) {
   if (place.picture.tint) image.style.filter = place.picture.tint;
 }
 
+// Each settlement remembers a separate offence. Keep the amount and the
+// town together through both taps, including if combat starts on the map.
+function standingCard(board, game) {
+  const card = node(board, 'section', 'standing');
+  const line = node(card, 'div', 'standing-line');
+  icon(line, { picture: { src: 'assets/icons/skill-defence.webp' } });
+  const rank = node(line, 'strong', 'local-rank');
+  const witness = node(line, 'span', 'witness');
+  const effect = node(card, 'span', 'consequence');
+  const actions = node(card, 'div', 'payment');
+  const note = node(actions, 'span', 'cost');
+  note.setAttribute('role', 'status');
+  const confirm = button(actions, 'confirm', '', () => {
+    const quote = pending;
+    pending = null;
+    if (quote && quote.place === place && quote.bounty === settlementMemory(game, place).bounty &&
+        payRestitution(game, place)) receipt = quote.bounty;
+    update(place);
+  });
+  const pay = button(actions, 'pay', '', () => {
+    if (pending) pending = null;
+    else if (!restitutionIssue(game, place)) pending = { place, bounty: settlementMemory(game, place).bounty };
+    update(place);
+  });
+  let place, pending, receipt;
+  function update(next) {
+    if (next !== place) {
+      place = next;
+      pending = receipt = null;
+    }
+    card.hidden = !place;
+    if (!place) return;
+    const { heat, name, bounty, witness: who } = settlementMemory(game, place);
+    const issue = bounty ? restitutionIssue(game, place) : '';
+    if (pending && (pending.bounty !== bounty || issue)) pending = null;
+    const text = (el, value) => { if (el.textContent !== value) el.textContent = value; };
+    card.classList.toggle('oa-wanted', !!heat);
+    text(rank, name + ' · Heat ' + heat + '/3');
+    text(witness, who ? 'Witness · ' + who : '');
+    text(effect, heat ? 'Next pillage · Reinforcements have ' + (heat * 10) + '% more HP and arrive ' + (heat * .6).toFixed(1)
+      + 's sooner.' + (place.port ? '' : ' Win a regular raid here to lower heat by 1.')
+      : 'Attacking residents or razing buildings raises local heat.');
+    actions.hidden = !bounty && !receipt;
+    confirm.hidden = !pending;
+    pay.hidden = !bounty;
+    if (bounty) {
+      pay.disabled = !!issue;
+      text(note, pending ? 'Spend ' + bounty + ' coins from your bag to clear heat in ' + place.name + '?'
+        : 'Bounty · ' + bounty + ' coins' + (issue ? '. ' + issue : ''));
+      text(confirm, 'Confirm · ' + bounty + ' coins');
+      text(pay, pending ? 'Cancel' : 'Pay restitution');
+    } else if (receipt) text(note, 'Paid ' + receipt + ' coins. Local heat cleared.');
+  }
+  return update;
+}
+
 function pillageDrops(row, loot) {
   if (!loot) return;
   const list = node(row, 'ul', 'drops');
@@ -131,7 +190,7 @@ function siegeCatalogue(parent, place, buildings, tier, focus, attack = null, re
     const rows = [];
     if (people) {
       group.classList.add('oa-people');
-      node(group, 'p', 'pickup', 'Optional opponents. Each carries supplies from their trade. They return to work when Pillage ends.');
+      node(group, 'p', 'pickup', 'Residents carry trade supplies and return to work after Pillage. Attacking one calls nearby guards. A guard within 3 tiles halves the damage the resident takes. Stun the guard or draw them away.');
     }
     for (const key of keys) {
       const site = buildings.get(key);
@@ -145,7 +204,7 @@ function siegeCatalogue(parent, place, buildings, tier, focus, attack = null, re
       node(row, 'strong', 'street-name', name);
       const actor = person && residents.find(n => n.npcId === key);
       const target = () => person ? actor : site.siege?.target;
-      const location = person ? person.occupation : type + ' · ' +
+      const location = person ? person.occupation : type + (key === 'watchtower' ? ' · Delay waves by 3s' : '') + ' · ' +
         (site.x + Math.floor((site.def.footprint?.[0] || 1) / 2)) + ', ' + (site.y + 1);
       node(row, 'span', 'site-at', location);
       pillageDrops(row, person ? residentLoot(key, tier) : buildingLoot(place.id, key, tier));
@@ -197,11 +256,52 @@ function siegeCatalogue(parent, place, buildings, tier, focus, attack = null, re
     for (const { target, hit, name, people } of targets) {
       const n = target();
       const hp = n?.alive ? Math.ceil(n.hp * 100 / n.maxHp) : 0;
-      const text = hp ? 'Attack · ' + hp + '%' : people ? 'Defeated' : 'Razed';
+      const text = hp ? (n.protectedBy ? 'Attack · Guarded · ' : 'Attack · ') + hp + '%' : people ? 'Defeated' : 'Razed';
       if (hit.textContent === text) continue;
       hit.disabled = !hp;
       hit.textContent = text;
       hit.setAttribute('aria-label', name + ' · ' + text);
+    }
+  };
+}
+
+// Reinforcements can arrive while Targets is open. Bind each attack button
+// to an individual guard even when a later wave wears the same uniform.
+function watchRoster(root, g, raid, attack) {
+  const roster = node(root, 'details', 'sites');
+  const title = node(roster, 'summary', 'sites-label');
+  const rows = new Map();
+  roster.open = !!g.player.target?.raidWatch || raid.razed === raid.buildings.length;
+  return () => {
+    const { incoming, seconds, remaining } = raidDefenceStatus(g, raid);
+    const live = raid.watch.filter(n => n.alive && n.hp > 0);
+    const count = live.length - remaining;
+    const eta = incoming ? ' · ' + incoming + ' incoming' + (seconds > 0 ? ' · Next in ' + seconds + 's' : '') : '';
+    const label = 'Reinforcements · ' + remaining + ' left' + eta + (count ? ' · ' + count + ' patrol' : '');
+    if (title.textContent !== label) title.textContent = label;
+    roster.hidden = !incoming && !live.length;
+    for (const [guard, { row }] of rows) {
+      if (guard.alive && guard.hp > 0) continue;
+      row.remove();
+      rows.delete(guard);
+    }
+    for (const guard of live) {
+      if (!rows.has(guard)) {
+        const row = node(roster, 'div', 'street');
+        icon(row, { picture: actorPortrait(guard) });
+        node(row, 'strong', 'street-name', guard.name);
+        const info = node(row, 'span', 'site-at');
+        const hit = button(row, 'hit', 'Attack', () => attack(guard));
+        hit.setAttribute('aria-label', 'Attack ' + guard.name);
+        rows.set(guard, { row, info, hit });
+      }
+      const { info, hit } = rows.get(guard);
+      const tiles = distance(guard, g.player);
+      const aid = guard.respondingTo?.alive ? ' · Helping ' + guard.respondingTo.name : '';
+      const target = (guard.reinforcement ? 'Required' : 'Patrol · Optional') + ' · ' + tiles + (tiles === 1 ? ' tile' : ' tiles') + aid;
+      const hp = 'Attack · ' + Math.ceil(100 * guard.hp / guard.maxHp) + '%';
+      if (info.textContent !== target) info.textContent = target;
+      if (hit.textContent !== hp) hit.textContent = hp;
     }
   };
 }
@@ -218,18 +318,21 @@ function openPillageTargets(ui, raid) {
     const buildings = new Map(raid.buildings.map(site => [site.sight, site]));
     const focus = g.player.target?.raidResident ? g.player.target.npcId
       : raid.priority === 2 || !raid.structure ? raid.residents[0]?.npcId : raid.structure.sight;
-    const update = siegeCatalogue(root, raid.place, buildings, raid.tier, focus, target => {
+    const attack = target => {
       if (g.townRaid !== raid || !target?.alive || !target.hp) return;
       ui.closeModal();
-      if (target.raidResident) goToRaidPerson(g, target);
+      if (target.raidResident || target.raidWatch) goToRaidPerson(g, target);
       else goToRaidBuilding(g, target);
-    }, raid.residents);
+    };
+    const updateWatch = watchRoster(root, g, raid, attack);
+    const update = siegeCatalogue(root, raid.place, buildings, raid.tier, focus, attack, raid.residents);
     const refresh = () => {
       if (g.townRaid !== raid) return ui.closeModal();
-      const progress = raid.razed === buildings.size ? 'All buildings razed. Defeat the remaining guards.'
+      const progress = raid.razed === buildings.size ? 'All buildings razed. Defeat the remaining guards and reinforcements.'
         : raid.razed + '/' + buildings.size + ' razed';
       const label = EXPEDITION_TIERS[raid.tier].name + ' · ' + progress;
       if (header.textContent !== label) header.textContent = label;
+      updateWatch();
       update();
     };
     ui.modal.leaveArena = g.bus.on('tick', refresh);
@@ -310,6 +413,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       if (issue) { hint.textContent = issue; return; }
       ui.openTownRaid(place.id, difficulty.selectedIndex, pillage);
     });
+    const updateStanding = standingCard(board, game);
     const plan = node(board, 'details', 'plan');
     const planLabel = node(plan, 'summary', 'plan-label');
     const planBody = node(plan, 'div', 'plan-body');
@@ -329,25 +433,38 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       raid.classList.toggle('oa-razing', pillage);
       const tier = difficulty.selectedIndex;
       const goods = raidCargo(place, tier, 0, pillage).map(([id, qty]) => qty + ' × ' + getItem(id).name);
-      const coins = EXPEDITION_TIERS[tier].coins;
-      goods.unshift(Math.round(coins * (pillage ? 1 + PILLAGE_COIN_BONUS / 100 : 1)) + ' coins');
+      goods.unshift(raidCoins(game, tier, 0, pillage) + ' coins');
       const reward = expeditionReward(place.id);
       if (reward && !game.expeditions?.[place.id]?.[tier]) goods.push('First clear · ' + getItem(reward).name);
       cargo.textContent = (pillage ? 'On victory · ' : '') + goods.join(' · ');
       const record = game.expeditions?.[place.id]?.[tier];
       const best = record ? ' · Best ' + (record.secured || 0) + '/3 · ' + (record.best / 1000).toFixed(1) + 's' : '';
-      const max = 3 * RAID_COIN_BONUS + (pillage ? PILLAGE_COIN_BONUS : 0);
-      planLabel.textContent = (pillage ? 'Siege plan & loot · ' + EXPEDITION_TIERS[tier].name : 'Optional objectives') + ' · Up to ' + Math.round(coins * (1 + max / 100)) + ' coins' + best;
+      planLabel.textContent = (pillage ? 'Siege plan & loot' : 'Raid plan & objectives') + ' · ' + EXPEDITION_TIERS[tier].name + ' · Up to ' + raidCoins(game, tier, 3, pillage) + ' coins' + best;
       planBody.replaceChildren();
+      const { rank, marks, maximum } = raidCampaign(game);
+      node(planBody, 'p', 'reward', rank.name + ' · ' + marks + '/' + maximum + ' campaign marks · ' + campaignMarks(place, record)
+        + '/2 earned here at this difficulty. Rank adds ' + rank.bonus + '% and difficulty adds ' + difficultyBonus(tier)
+        + '% of base coins.' + (pillage ? ' Pillage adds ' + PILLAGE_COIN_BONUS + '%.' : ''));
       if (place.port) {
         const role = focus?.portTown === place.id ? focus.sight : 'street';
         const [building, story] = place.buildings[role] || place.buildings.street;
         node(planBody, 'p', 'lore', building + ' · ' + story);
       }
+      const waves = raidWavePlan(place, tier, pillage);
+      const forces = waves.reduce((sum, wave) => sum + wave.count, 0);
+      node(planBody, 'strong', 'street-name', 'Reinforcements · Defeat all ' + forces + ' to win');
+      const schedule = node(planBody, 'ol', 'waves');
+      for (const [index, { at, count }] of waves.entries()) {
+        const wave = node(schedule, 'li', 'wave');
+        node(wave, 'strong', 'wave-label', 'Wave ' + (index + 1));
+        node(wave, 'span', 'wave-at', pillage ? at + ' razed' : 'After street ' + at);
+        node(wave, 'strong', 'wave-count', count + (count === 1 ? ' guard' : ' guards'));
+      }
       const buildings = new Map();
       if (pillage) {
         for (const obj of world.objects) if (obj.portTown === place.id && obj.sight) buildings.set(obj.sight, obj);
-        node(planBody, 'p', 'tactics', 'Attack any building with weapons, skills, rams or torches. Bring down the current guard’s building to stun it for 3 seconds. Auto Battle can prioritise guards, buildings or residents. Patrol members and residents are optional.');
+        node(planBody, 'p', 'tactics', 'Destroy the watchtower, ' + buildings.get('watchtower').def.name + ', to delay reinforcements by 3 seconds. Raze a street guard’s post to stun that guard for 3 seconds. Use weapons, skills, rams or torches.');
+        node(planBody, 'p', 'tactics', 'Residents call nearby guards for help. The original patrol and residents are optional. Choose guards, buildings or residents as your Auto Battle priority.');
         node(planBody, 'p', 'pickup', 'Keep loot from buildings and residents even if you withdraw. Collecting either starts a 5-minute cooldown for this settlement.');
         siegeCatalogue(planBody, place, buildings, tier, focus?.portTown === place.id && focus.sight);
         node(planBody, 'strong', 'street-name', 'Guard order & optional objectives');
@@ -364,9 +481,9 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       }
       const { phase, hint: dodge } = RAID_PLANS[place.port || place.id];
       node(planBody, 'p', 'phase', place.boss[1] + ' at 50% HP · ' + phase + '. ' + dodge);
-      hint.textContent = pillage
-        ? (place.port ? 'Pillage · +' + PILLAGE_COIN_BONUS + '% coins. ' : '') + 'Defeat three guards and raze all ' + buildings.size + ' buildings in any order. Stay within 24 tiles of the centre.'
-        : 'Defeat three foes within 16 tiles of town centre. Reach the mint marks before each victory for extra cargo.';
+      hint.textContent = 'Defeat 3 street guards and ' + forces + ' reinforcements in ' + waves.length + ' waves. '
+        + (pillage ? 'Raze all ' + buildings.size + ' buildings. Stay within 24 tiles of the centre.'
+          : 'Stay within 16 tiles of the centre. Reach the mint marks for extra cargo.');
     }
     difficulty.onchange = previewRaid;
     const goal = button(board, 'goal', '', () => showQuest(selected.town?.id));
@@ -391,6 +508,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
         painted = background;
       }
       const { at, town, obj } = selected;
+      updateStanding(!game.townRaid && town ? raidFor(town) : null);
       targets.hidden = !game.townRaid?.pillage;
       const zone = world.zoneAt(player.x, player.y)?.name || world.country;
       here.textContent = zone + ' · ' + player.x + ', ' + player.y;
@@ -535,9 +653,14 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
     // Village signs open by ID, while their buildings pass the world object.
     // Both lead directly to the same pillage briefing.
     const village = world.villages?.find(v => v.id === focus?.portTown);
-    if (village || focus?.pillage) plan.open = true;
-    show(!village && focus?.sight ? 'Landmarks' : settlements, village?.id || focus?.pillage || focus);
+    if (village || focus?.pillage || focus?.campaignTown) plan.open = true;
+    show(!village && focus?.sight ? 'Landmarks' : settlements, village?.id || focus?.pillage || focus?.campaignTown || focus);
     if (focus?.pillage && selected.town?.id === focus.pillage) chooseMode(true);
+    if (focus?.campaignTown && selected.town?.id === focus.campaignTown && Number.isInteger(focus.tier)
+        && difficulty.options[focus.tier] && !difficulty.options[focus.tier].disabled) {
+      difficulty.selectedIndex = focus.tier;
+      previewRaid();
+    }
     const timer = setGameInterval(refresh, 500);
     ui.modal.leaveArena = () => clearGameTimer(timer);
   }, { back });

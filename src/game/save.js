@@ -11,6 +11,7 @@ import { readHunterGoal } from './hunterGuide.js';
 import { readGames } from './neighbourhoodGames.js';
 import { readMutations } from './skillMutations.js';
 import { readSiegeRuins } from './siege.js';
+import { readSettlementMemory } from './settlementMemory.js';
 import { readExpeditions } from './expeditions.js';
 import { raidSupplyState } from './raidSupplies.js';
 import { readOverseasQuests } from './overseasQuests.js';
@@ -290,6 +291,7 @@ function captureSnapshot(game, reuseSlots) {
     passport: game.passport && readPassport(game.passport),
     neighbourhoodGames: game.neighbourhoodGames && readGames(game.neighbourhoodGames),
     siegeRuins: readSiegeRuins(game.siegeRuins),
+    settlementMemory: readSettlementMemory(game.settlementMemory, game.townRaid),
     expeditions: game.expeditions && readExpeditions(game.expeditions),
     raidSupplies: game.raidSupplies && raidSupplyState(game),
     overseasQuests: readOverseasQuests(game.overseasQuests),
@@ -995,6 +997,7 @@ export function restoreSnapshot(game, data) {
   game.passport = data.passport ? readPassport(data.passport) : undefined;
   game.neighbourhoodGames = data.neighbourhoodGames ? readGames(data.neighbourhoodGames) : undefined;
   game.siegeRuins = readSiegeRuins(data.siegeRuins);
+  game.settlementMemory = readSettlementMemory(data.settlementMemory);
   game.expeditions = data.expeditions ? readExpeditions(data.expeditions) : undefined;
   game.raidSupplies = data.raidSupplies ? raidSupplyState({ raidSupplies: data.raidSupplies, expeditions: game.expeditions }) : undefined;
   game.overseasQuests = readOverseasQuests(data.overseasQuests);

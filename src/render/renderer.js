@@ -17,7 +17,7 @@ import { gameNow } from '../core/loop-controller.js';
 import { drawSiegeStrike } from './siegeStrike.js';
 import { drawSiegeFocus } from './siegeArt.js';
 import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 54000 -> "54K"
-import { drawRaidMarker } from './raidMarker.js';
+import { drawRaidDefence, drawRaidMarker } from './raidMarker.js';
 import { MONUMENT_ART_BOX, TILE, TICK_MS } from '../config.js';
 import { drawBossGlow } from './hazardart.js';
 import { drawAimArrow, drawMarker } from './markerart.js';
@@ -3727,7 +3727,7 @@ export class Renderer {
       if (moral || n.telegraph > 0) {
         this._overheadRow(y + 12);
         if (n.telegraph > 0) {
-          this._place(x, y + yo - 17, 12);
+          this._place(x, y + yo - 17, 12, n.townRaid ? 12 : PILL_ROW / 2);
           drawDangerMark(ctx, x, y + yo - 17);
         } else {
           const py = y + yo - 8 + Math.sin(now * 0.005) * 1.5;
@@ -3822,8 +3822,9 @@ export class Renderer {
       drawGatherNotices(ctx, layout, pc.x - ox, pc.y - oy, this._gatherRows, calm);
     }
     if (game.peekLabels && !game.photoMode) game.peekNearby?.(this, ox, oy, objs);
-    if (pc && !game.photoMode && game.townRaid?.foe?.alive && game.townRaid.foe.hp > 0) {
-      this._drawRaidFlag(game.townRaid, pc, ox, oy);
+    if (pc && !game.photoMode && game.townRaid) {
+      if (game.townRaid.foe?.alive && game.townRaid.foe.hp > 0) this._drawRaidFlag(game.townRaid, pc, ox, oy);
+      drawRaidDefence(this, npcs, pc, ox, oy, calm);
     }
     this._drawNodeLabels(ox, oy, objs);
     drawIslandLabels(this, this._islandPlayers?.rows, mode, pc, ox, oy, calm);

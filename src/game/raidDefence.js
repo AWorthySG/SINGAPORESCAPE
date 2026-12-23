@@ -1,0 +1,127 @@
+import { recordIncident } from './settlementMemory.js';
+// The defence clock advances only with the active settlement's simulation.
+// Street changes must never reset a called wave or a resident's alarm.
+import { TICK_MS } from '../config.js';
+import { chebyshev } from '../core/utils.js';
+import { siegeRoles } from '../data/raidDistricts.js';
+import { covers, deployReserve, standing, tickWatch } from './raidWatch.js';
+
+const distance = (a, b) => chebyshev(a.x, a.y, b.x, b.y);
+
+export function raidWavePlan(place, tier, pillage) {
+  const size = pillage ? siegeRoles(place).length : 3;
+  return Array.from({ length: pillage ? 3 : 2 }, (_, i) => ({
+    at: pillage ? Math.ceil(size * (i + 1) / 4) : i + 1,
+    count: i + 1 + Number(tier >= 2),
+  }));
+}
+
+export function prepareDefence(raid) {
+  raid.watch = [];
+  raid.defence = {
+    plan: raidWavePlan(raid.place, raid.tier, raid.pillage),
+    wave: 0, queue: [], caller: null, towerDown: false,
+  };
+}
+
+export function raiseAlarm(g, raid, person) {
+  if (g.townRaid !== raid || !standing(person) || !raid.residents.includes(person) ||
+      person.alertUntil > g.tickCount) return;
+  person.alertUntil = g.tickCount + 22;
+  person.callUntil = g.tickCount + 6;
+  raid.defence.caller = person;
+  recordIncident(g, raid, person);
+  const guards = raid.watch.filter(standing).sort((a, b) => distance(a, person) - distance(b, person));
+  // Send the closest free patrol, plus a second responder within earshot.
+  // An area attack mustn't keep changing the first guard's assignment.
+  const free = guards.filter(n => !standing(n.respondingTo));
+  const escort = free[0];
+  const backup = free[1];
+  if (escort) escort.respond(g, person, true);
+  if (backup && distance(backup, person) <= 16) backup.respond(g, person, false);
+  const message = escort ? escort.name + ' is responding.' :
+    guards.length ? 'The patrols are already engaged.' : 'No patrol can answer.';
+  g.msg(person.name + ' calls for help! ' + message, 'combat');
+  g.bus.emit('sfx', 'ability:windup');
+  g.bus.emit('quest');
+}
+
+export function guardCover(raid, person) {
+  return raid.watch.find(n => covers(n, person)) || null;
+}
+
+// Every collapse, including a torch or a simultaneous splash kill, goes
+// through here exactly once. Space waves even when several thresholds fall
+// in the same tick. Destroying the bell delays pending and future arrivals.
+export function muster(g, raid, fallen = null) {
+  const d = raid.defence;
+  if (fallen?.sight === 'watchtower' && !d.towerDown) {
+    d.towerDown = true;
+    for (const order of d.queue) order.due += 5;
+    if (d.wave < d.plan.length) g.msg('Watchtower down! Reinforcements delayed by 3 seconds.', 'combat');
+  }
+  const progress = raid.pillage ? raid.razed : raid.cleared;
+  let number = d.wave + d.queue.length;
+  while (number < d.plan.length && progress >= d.plan[number].at) {
+    const count = d.plan[number].count;
+    const delay = 8 - raid.tier - raid.heat + (d.towerDown ? 5 : 0);
+    const due = Math.max(g.tickCount, d.queue.at(-1)?.due || 0) + delay;
+    d.queue.push({ number: ++number, count, sent: 0, due });
+    g.msg('Wave ' + number + ' called! ' + count + (count === 1 ? ' guard' : ' guards') +
+      ' arriving in ' + Math.ceil((due - g.tickCount) * TICK_MS / 1000) + 's.', 'combat');
+    g.bus.emit('sfx', 'ability:windup');
+    g.bus.emit('quest');
+  }
+}
+
+export function defenceCleared(raid) {
+  const d = raid.defence;
+  return !!d && d.wave === d.plan.length && !d.queue.length &&
+    raid.watch.filter(n => n.reinforcement && !n.alive && n.hp === 0).length ===
+      d.plan.reduce((sum, wave) => sum + wave.count, 0);
+}
+
+export function raidDefenceStatus(g, raid) {
+  const d = raid.defence;
+  const active = raid.watch.filter(standing);
+  const reserves = active.filter(n => n.reinforcement);
+  const order = d.queue[0];
+  const priority = (reserves.length ? reserves : active).sort((a, b) =>
+    Number(!!b.respondingTo) - Number(!!a.respondingTo) || distance(a, g.player) - distance(b, g.player))[0];
+  return {
+    wave: d.wave, total: d.plan.length, remaining: reserves.length,
+    nextAt: d.plan[d.wave + d.queue.length]?.at || 0,
+    waiting: !!order && order.due <= g.tickCount && reserves.length >= 4 + raid.tier,
+    incoming: d.queue.reduce((sum, o) => sum + o.count - o.sent, 0),
+    seconds: order ? Math.max(0, Math.ceil((order.due - g.tickCount) * TICK_MS / 1000)) : 0,
+    caller: d.caller?.callUntil > g.tickCount ? d.caller : null,
+    protectedCount: raid.residents.filter(n => standing(n) && n.protectedBy).length,
+    priority: priority || null,
+  };
+}
+
+export function tickDefence(g, raid) {
+  tickWatch(g, raid);
+  const d = raid.defence, order = d.queue[0];
+  if (!order || g.tickCount < order.due) return;
+  // Deploy only a bounded number at once. The rest wait for a vacancy.
+  let slots = 4 + raid.tier - raid.watch.filter(n => n.reinforcement && standing(n)).length;
+  const before = order.sent;
+  while (slots-- > 0 && order.sent < order.count) {
+    const guard = deployReserve(g, raid, order.number, order.sent);
+    if (!guard) break; // Try a new street next tick if the arrival lane is occupied.
+    const person = raid.residents.find(n => n.alertUntil > g.tickCount && standing(n) &&
+      !raid.watch.some(w => standing(w) && w.respondingTo === n));
+    if (person) guard.respond(g, person, true);
+    order.sent++;
+  }
+  if (order.sent === before) return;
+  if (order.sent === order.count) {
+    d.wave = order.number;
+    d.queue.shift();
+    if (d.queue.length) d.queue[0].due = Math.max(d.queue[0].due, g.tickCount + 4);
+  }
+  g.msg('Wave ' + order.number + ' · ' + (order.sent - before) + ' joined the fight. Defeat the reinforcements to clear the raid.', 'combat');
+  g.bus.emit('sfx', 'hurt:heavy');
+  g.bus.emit('quest');
+}

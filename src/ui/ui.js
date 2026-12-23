@@ -3,6 +3,7 @@ import { openOverseasQuests } from './overseasQuests.js';
 import { overseasQuestHint, followOverseasGoal } from '../game/overseasQuests.js';
 import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { raidSupplyState } from '../game/raidSupplies.js';
+import { raidDefenceStatus } from '../game/raidDefence.js';
 import { RAID_PRIORITIES, nextBuilding, orderSiege } from '../game/siege.js';
 import { goToRaidBuilding, goToRaidFoe, goToRaidObjective, goToRaidPerson, stopTownRaid } from '../game/townRaid.js';
 import { openTownRaid, openRaidSupplies } from './expeditions.js';
@@ -1291,11 +1292,9 @@ export class UI {
               this.game.autoNextFoe = null;
               if (this.game.autoBattle) this.game.msg('Next Auto Battle target · ' + RAID_PRIORITIES[raid.priority], 'system');
             }
-            if (raid.pillage && countryAction === 'patrol') {
-              const { x, y } = this.game.player;
-              const distance = n => Math.max(Math.abs(n.x - x), Math.abs(n.y - y));
-              const nearest = raid.watch.filter(n => n.alive && n.hp > 0).sort((a, b) => distance(a) - distance(b))[0];
-              if (nearest) return goToRaidPerson(this.game, nearest);
+            if (countryAction === 'patrol') {
+              const guard = raidDefenceStatus(this.game, raid).priority;
+              if (guard) return goToRaidPerson(this.game, guard);
             }
             if (countryAction === 'ram' || countryAction === 'torch') return orderSiege(this.game, countryAction);
             if (countryAction === 'secure') return goToRaidObjective(this.game);
@@ -1464,16 +1463,29 @@ export class UI {
     const action = (id, label) => '<button type="button" data-country-go="' + id + '">' + label + '</button>';
     if (g.townRaid) {
       const { place, tier, district, foe, objective, secured, rally, structure, guardDown } = g.townRaid;
-      const { pillage, buildings, razed, priority, watch, lootedResidents } = g.townRaid;
-      const progress = pillage ? `${razed}/${buildings.length} razed` : `${district + 1}/${place.districts.length}`;
+      const { pillage, buildings, razed, priority, lootedResidents } = g.townRaid;
+      const { wave, total, remaining, nextAt, incoming, seconds, waiting, caller, protectedCount, priority: patrol } = raidDefenceStatus(g, g.townRaid);
+      const progress = pillage ? `${razed}/${buildings.length} razed` : `Street ${district + 1}/${place.districts.length}`;
       const area = escapeHtml(place.districts[district]);
       const title = escapeHtml(place.name) + ' · ' + EXPEDITION_TIERS[tier].name;
       const confirming = this._raidExitFor === foe;
       const exit = razed || lootedResidents ? 'Leave now? You keep your loot but forfeit the victory rewards.' : 'Leave without raid rewards?';
-      const guardGoal = pillage && guardDown ? buildings[district].siege.active
-        ? 'Raze ' + escapeHtml(buildings[district].def.name) : 'Raze the remaining buildings'
-        : 'Defeat ' + escapeHtml(foe.name);
-      const goal = confirming ? exit : (pillage ? 'Guard ' + (district + 1) + '/3' : area) + ' · ' + guardGoal;
+      const lastStand = guardDown && (!pillage || razed === buildings.length);
+      const goal = confirming ? exit : lastStand ? (remaining ? 'Defeat all reinforcements' : 'Wait for reinforcements')
+        : guardDown ? (buildings[district].siege.active ? 'Raze ' + escapeHtml(buildings[district].def.name) : 'Raze the remaining buildings')
+          : (pillage ? 'Guard ' + (district + 1) + '/3' : area) + ' · Defeat ' + escapeHtml(foe.name);
+      // Surface the alarm even when the player has folded the controls.
+      const eta = incoming ? (seconds > 0 ? 'in ' + seconds + 's' : 'queued') : '';
+      const alarm = incoming ? `Wave ${wave + 1}/${total}`
+        : caller ? 'Help called' : remaining ? remaining + ' to defeat' : '';
+      const next = nextAt ? (pillage ? 'At ' + nextAt + ' razed' : 'After street ' + nextAt) : 'All waves clear';
+      const warning = incoming ? `<strong>${alarm} ${eta}</strong><span>${remaining ? remaining + ' here' : incoming + ' called'}</span>`
+        : `<strong>Wave ${remaining ? wave : Math.min(total, wave + 1)}/${total}</strong><span>${remaining ? remaining + ' to defeat' : next}</span>`;
+      const call = caller ? escapeHtml(caller.name) + ' called for help' : '';
+      const shelter = protectedCount ? protectedCount + ' guarded · 50% less damage' : '';
+      const alert = [call, shelter].filter(Boolean).join(' · ');
+      const defence = confirming ? '' : `<section class="oq-defence${incoming || caller ? ' oq-alarm' : ''}" role="status">
+        ${warning}${alert ? '<span class="oq-call">' + alert + '</span>' : ''}</section>`;
       let siege = '';
       if (!confirming && structure) {
         const { hp, burning } = structure.siege;
@@ -1502,17 +1514,17 @@ export class UI {
         siege += '<div class="oq-auto">' + action('raid-auto', g.autoBattle ? 'Stop Auto' : 'Auto Battle')
           + action('priority', RAID_PRIORITIES[priority]) + action('raid-targets', 'Targets') + '</div>';
       }
-      const patrol = pillage && !confirming ? watch.filter(n => n.alive).length : 0;
+      const intercept = patrol && (!lastStand || patrol.reinforcement)
+        ? `<button type="button" data-country-go="patrol" title="Attack ${escapeHtml(patrol.name)}">${patrol.reinforcement ? 'Intercept' : 'Patrol'}</button>` : '';
       const controls = confirming ? action('abandon', 'End raid') + action('stay', 'Stay')
-        : (guardDown ? '' : action('engage', pillage ? 'Attack guard' : 'Engage'))
-          + (patrol ? action('patrol', 'Patrol · ' + patrol) : '') + action('leave', 'Leave raid');
+        : (guardDown ? '' : action('engage', 'Engage')) + intercept + action('leave', 'Leave');
       // The live objective replaces the ordinary header to fit above the
       // joystick. A raid folds independently of the player's quest settings.
       const folded = !!this._raidFolded;
       const header = `<button type="button" class="trk-fold oq-raid-head" data-country-go="raid-fold"
-        aria-expanded="${!folded}" aria-label="${title}, ${progress}. ${folded ? 'Show' : 'Hide'} raid controls">
-        <span>${folded ? area : title}</span><b>${progress}</b></button>`;
-      const html = `<div class="cm-goals oq-raid"><span aria-live="polite">${goal}</span>${phase}${siege}${bonus}<div>${controls}</div></div>`;
+        aria-expanded="${!folded}" aria-label="${title}, ${progress}. ${alarm ? alarm + ' ' + eta + '. ' : ''}${folded ? 'Show' : 'Hide'} raid controls">
+        <span>${folded ? alarm || area : title}</span><b>${folded && eta ? eta : progress}</b></button>`;
+      const html = `<div class="cm-goals oq-raid">${defence}<span aria-live="polite">${goal}</span>${phase}<div>${controls}</div>${siege}${bonus}</div>`;
       this._trkVisible = [{ id: 'raid', html }];
       return this._paintTracker(this._trkVisible, folded, null, false, header);
     }
@@ -1560,7 +1572,8 @@ export class UI {
         (scope?.querySelector(`.${focused}`) || el.querySelector('.trk-fold'))?.focus({ preventScroll: true });
       } else if (raidFocus) {
         // Restore keyboard focus to the safe choice after the prompt opens.
-        (el.querySelector('[data-country-go="stay"]') || el.querySelector('[data-country-go="engage"]'))?.focus({ preventScroll: true });
+        (el.querySelector('[data-country-go="stay"]') || el.querySelector(`[data-country-go="${raidFocus}"]`)
+          || el.querySelector('[data-country-go="engage"]') || el.querySelector('.trk-fold'))?.focus({ preventScroll: true });
       }
     }
     el.classList.toggle('hidden', rows.length === 0);
@@ -5130,6 +5143,7 @@ export class UI {
       <button type="button" class="cb-growth">${playIconHTML('skill-smithing', 30)}<span>Weapon growth<small>Forge lasting bonuses</small></span></button>
       <button type="button" class="cb-simulator">${playIconHTML('ui-report', 30)}<span>Simulator<small>Compare two builds</small></span></button>
     </nav>
+    <button type="button" class="cb-nav cb-overseas"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('skill-sailing', 40)}</span>Raid campaign</button>
     <button type="button" class="cb-nav cb-arena"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Arena · Live PvP</button>
     <section class="cb-active-skills combat-card" hidden aria-label="Skills for your equipped weapon"></section>
     <dl class="cb-metrics combat-card">
@@ -5185,7 +5199,7 @@ export class UI {
     bindSkillPreviews(panel.querySelector('.cb-active-skills'), this.game);
     panel.querySelector('.cb-arena').addEventListener('click', () => this.openArena());
     panel.querySelector('.cb-mutations')?.addEventListener('click', () => openMutations(this));
-    for (const key of ['growth', 'simulator', 'dungeons']) {
+    for (const key of ['growth', 'simulator', 'dungeons', 'overseas']) {
       panel.querySelector('.cb-' + key).addEventListener('click', () => openCombatTool(this, key));
     }
     this._awakenButton = panel.querySelector('.cb-awakening');
@@ -6723,13 +6737,13 @@ export class UI {
     const game = this.game;
     if (this.modal) return;
     const tile = game.camera.screenToTile(x, y, game.world.relief);
-    const raidHit = game.townRaid?.pillage && game.world.inBounds(tile.x, tile.y)
+    const raidHit = game.townRaid && game.world.inBounds(tile.x, tile.y)
       && game._projectedWorldTarget(x, y, tile.x, tile.y, game.nearbyNpcs())?.ref;
     const n = raidHit?.raidWatch || raidHit?.raidResident ? raidHit : raidHit?.siege?.target || monsterAtScreen(game, x, y, TILE);
     const r = game.input?.canvas?.getBoundingClientRect?.() || { left: 0, top: 0 };
     if (n?.raidWatch || n?.raidResident) {
       this.showContextMenu(r.left + x, r.top + y, [
-        { label: n.raidResident ? 'Attack ' + n.def.occupation : 'Attack patrol', fn: () => goToRaidPerson(game, n) },
+        { label: n.raidResident ? 'Attack ' + n.def.occupation : n.reinforcement ? 'Attack reinforcement' : 'Attack patrol', fn: () => goToRaidPerson(game, n) },
         { label: 'Examine', fn: () => game.msg(n.def.examine, 'system') },
       ], n.name);
       return;
