@@ -4,6 +4,7 @@ import { TERRAIN as T } from './terrain.js';
 import { PORT_SIGHTS, PORT_BOXES, PORT_REEFS, portArtKey, worksiteArt, worksiteKey } from './portArchitecture.js';
 import { PORT_EXTRAS, PORT_RESOURCES } from './portResources.js';
 import { TOWN_RAIDS } from './townRaids.js';
+import { siegeRoles } from './raidDistricts.js';
 import { RAID_VILLAGES } from './raidVillages.js';
 import { mulberry32 } from './world.js';
 import { DISTRICTS, TOWN_WATERS, COAST_WATERS } from './portSites.js';
@@ -92,6 +93,23 @@ const OUTPOSTS = {
   ],
 };
 
+// Trading streets branch out around the original quest hubs. Reuse the
+// existing *collision shapes*, never the art. Each lot is anchored at
+// its front-left corner and has a clear approach immediately below it.
+const portLots = [
+  ['watchtower', -16, -4], ['warehouse', -17, 4], ['smithy', -16, 8],
+  ['boathouse', 13, -3], ['inn', 13, 4], ['market', 14, 8],
+];
+const islandLots = [
+  ['street', -9, -4], ['hall', 5, -5], ['feature', 7, 6],
+  ['warehouse', -16, 4], ['watchtower', -15, -5], ['inn', -8, 10],
+  ['smithy', 3, 12], ['market', -5, -10], ['boathouse', 14, 4],
+];
+function lotType(role) {
+  if (role === 'warehouse' || role === 'inn' || role === 'hall') return 'port_hall';
+  return role === 'street' ? 'port_street' : 'port_feature';
+}
+
 export function buildOverseasWorld(country, chart) {
   const random = mulberry32(country === 'Malaysia' ? 0x4d59 : 0x4944);
   const pick = list => list[Math.floor(random() * list.length)];
@@ -101,7 +119,7 @@ export function buildOverseasWorld(country, chart) {
     const [x, y] = points.find(p => p[2] === id);
     // World consumers unpack town bounds as an array. Map pins and travel
     // also need its public identity and a clear arrival tile in the square.
-    return Object.assign([x - 10, y - 8, x + 10, y + 8], { id, name, x, y });
+    return Object.assign([x - 19, y - 8, x + 19, y + 9], { id, name, x, y });
   });
   route(terrain, points);
   const objects = [], npcSpawns = [], zones = [], resourceZones = [];
@@ -144,22 +162,39 @@ export function buildOverseasWorld(country, chart) {
   for (const { id, name, x, y } of towns) {
     const d = DISTRICTS[id];
     const place = TOWN_RAIDS.find(p => p.id === id);
+    const roles = siegeRoles(place);
     const side = id === 'pekanbaru' ? -1 : 1;
     const add = (key, dx, dy, extra) => {
       const role = key === 'mascot_statue' ? 'rest' : key.replace(/^port_/, '');
       const localArt = PORT_BOXES[role] ? { portTown: id, art: portArtKey(id, role) } : {};
       const sight = PORT_SIGHTS[id][role];
+      if (roles.includes(role)) localArt.sight = role;
       if (sight) {
-        localArt.sight = role;
         localArt.displayName = sight[0];
         localArt.examine = sight[1] + (role === 'rest' ? ' Rest here to recover health and run energy.' : '');
       }
       put(key, x + dx, y + dy, { ...localArt, ...extra });
     };
-    zones.unshift({ name, town: true, ...rect(x, y, 10, 8) }, { name, ...rect(x, y, 23, 23) });
-    for (let dx = -10; dx <= 10; dx++) for (let dy = -7; dy <= 7; dy++) {
-      terrain[index(x + dx, y + dy)] = Math.abs(dy) <= 1 || Math.abs(dx) <= 1
-        ? T.PATH : id === 'tanjung_pinang' || id === 'batam' ? T.WOOD : T.STONE;
+    zones.unshift({ name, town: true, ...rect(x, y, 19, 9) }, { name, ...rect(x, y, 23, 23) });
+    const paving = id === 'tanjung_pinang' || id === 'batam' ? T.WOOD : T.STONE;
+    for (let dx = -19; dx <= 19; dx++) for (let dy = -7; dy <= 9; dy++) {
+      const u = Math.abs(dx), entry = Math.abs(dy) <= 1 || u <= 1;
+      const alley = u === 12 || u === 18 || dy === 9 || (u > 10 && (dy === 5 || dy === -2));
+      const verge = !entry && !alley && (u === 19 || (u >= 11 && dy <= -6) || (u < 11 && dy === 8));
+      terrain[index(x + dx, y + dy)] = entry || alley ? T.PATH : verge ? T.GRASS : paving;
+    }
+    // At Pekanbaru the inlet is west of the square. Mirror the entire
+    // footprint to keep the slipway by the water and clear of the fish.
+    for (const [role, dx, dy] of portLots) {
+      const key = lotType(role), width = key === 'port_hall' ? 4 : 3;
+      put(key, x + (side > 0 ? dx : -dx - width + 1), y + dy, {
+        portTown: id, sight: role, art: portArtKey(id, role),
+        displayName: PORT_SIGHTS[id][role][0], examine: PORT_SIGHTS[id][role][1],
+      });
+    }
+    for (const dir of [-1, 1]) {
+      add('heritage_lamp', dir * 17, -2);
+      add('bougainvillea_pot', dir * 11, 4);
     }
     // The artwork stands on its front-left tile. Leave the path below
     // the sign and the local quest giver clear, including the arrival tile.
@@ -323,13 +358,18 @@ export function buildOverseasWorld(country, chart) {
   const villages = RAID_VILLAGES.filter(v => v.country === country);
   for (const { id, port, name, x, y, landing, buildings } of villages) {
     const paving = country === 'Malaysia' ? T.STONE : T.WOOD;
-    for (let dy = -13; dy <= 13; dy++) for (let dx = -16; dx <= 16; dx++) {
+    for (let dy = -17; dy <= 17; dy++) for (let dx = -21; dx <= 21; dx++) {
       const i = index(x + dx, y + dy);
-      const radius = Math.hypot(dx / 16, dy / 13) + 0.04 * Math.sin((x + dx) / 3 + dy / 2);
+      const radius = Math.hypot(dx / 21, dy / 17) + 0.04 * Math.sin((x + dx) / 3 + dy / 2);
       if (radius > 1 || terrain[i] !== T.WATER || occupied.has(i)) continue;
       const street = Math.abs(dx) <= 1 || Math.abs(dy) <= 1
-        || (dx >= -9 && dx <= -6 && dy >= -3 && dy < 0)
-        || (dx >= 5 && dx <= 8 && dy >= -4 && dy <= 3);
+        || (dy === -9 && dx >= -4 && dx < 0)
+        || (dy === -3 && dx >= -15 && dx <= 9)
+        || (Math.abs(dx) === 11 && dy >= -3 && dy <= 6)
+        || (dy === 5 && Math.abs(dx) >= 11 && Math.abs(dx) <= 16)
+        || (dy === 7 && dx > 0 && dx <= 9)
+        || (dy === 11 && dx >= -8 && dx <= 0)
+        || (dy === 13 && dx > 0 && dx <= 5);
       terrain[i] = street ? T.PATH : radius > 0.83 ? T.SAND : radius > 0.7 ? T.DARKGRASS : T.GRASS;
     }
     // A timber pier links each island to its own coast without painting
@@ -340,18 +380,24 @@ export function buildOverseasWorld(country, chart) {
       const i = index(x + vx * step + vy * lane, y + vy * step + vx * lane);
       if (terrain[i] === T.WATER && !occupied.has(i)) terrain[i] = T.WOOD;
     }
-    for (const [role, dx, dy] of [['street', -9, -4], ['hall', 5, -5], ['feature', 7, 6]]) {
+    for (const [role, dx, dy] of islandLots) {
       const [displayName, examine] = buildings[role];
-      for (let row = -2; row <= 1; row++) for (let col = -1; col <= 4; col++) {
-        terrain[index(x + dx + col, y + dy + row)] = paving;
+      const key = lotType(role), width = key === 'port_feature' ? 3 : 4;
+      for (let row = -2; row <= 1; row++) for (let col = -1; col <= width; col++) {
+        const i = index(x + dx + col, y + dy + row);
+        if (terrain[i] !== T.PATH && !occupied.has(i)) terrain[i] = row === 1 ? T.PATH : paving;
       }
-      put('port_' + role, x + dx, y + dy, {
+      put(key, x + dx, y + dy, {
         portTown: id, sight: role, art: portArtKey(id, role), displayName, examine,
       });
     }
     put('sign', x - 2, y - 2, { sign: name, overseasTown: id, art: portArtKey(port, 'sign'),
       displayName: name, examine: 'Open the map of ' + name + '.' });
-    zones.push({ name, ...rect(x, y, 15, 12) });
+        for (const dir of [-1, 1]) {
+      put('heritage_lamp', x + dir * 10, y + 3, { art: portArtKey(port, 'heritage_lamp') });
+      put('bougainvillea_pot', x + dir * 3, y + 5, { art: portArtKey(port, 'bougainvillea_pot') });
+    }
+    zones.push({ name, ...rect(x, y, 20, 16) });
   }
 
   zones.push({ name: chart.region, x0: 0, y0: 0, x1: WIDTH - 1, y1: HEIGHT - 1 });

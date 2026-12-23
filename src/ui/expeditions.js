@@ -111,8 +111,9 @@ export function openRaidSupplies(ui, back = null, receipt = '') {
       complete ? 'You can raid any town again for cargo and coins. Clear higher difficulties for larger hauls.'
         : 'Singapore’s stallholders need fresh supplies. Clear one town in each country and report each shipment in Singapore. Keep the goods for your own recipes and gear.');
     el(root, 'p', 'hint', 'On each street, use Go to mark or move onto the mint square before the foe falls. Each objective adds local materials and +' + RAID_COIN_BONUS + '% coins on victory. Secure all three to double the base cargo. Watch for a new attack pattern at half boss HP.');
-    el(root, 'p', 'hint', 'Choose Pillage on the map and open Siege plan & loot to see what each building drops. Use Attack building to start auto attacks, then fire off your skills. Rams and torches are optional. You collect each building’s loot as it falls.');
-    el(root, 'p', 'hint', 'Defeat all three guards and destroy their buildings to earn extra coins, timber and ore. Ruins rebuild five minutes after you leave. Only towns earn shipment stamps.');
+    el(root, 'p', 'hint', 'Choose Pillage on the map. Open Siege plan & loot to search by building or item. Attack any building with your weapons, skills, ram or torch. You keep each building’s drops even if you leave early.');
+    el(root, 'p', 'hint', 'Open Targets to attack a specific building. With Auto Battle, switch between Buildings first and Guards first. Defeat all three guards and raze every building to earn extra coins, timber and ore. Fighting the human patrol is optional. Stay within 24 tiles of the centre during Pillage.');
+    el(root, 'p', 'hint', 'Ruins rebuild five minutes after you leave. Only towns earn shipment stamps.');
     if (receipt) el(root, 'p', 'hint', 'Shipment reported · ' + receipt).setAttribute('role', 'status');
     if (complete) {
       button(root, country ? 'Local map' : 'Overseas travel', () => country ? ui.openWorldMap() : openOverseas(ui), 'primary');
@@ -163,7 +164,7 @@ export function openRaidSupplies(ui, back = null, receipt = '') {
       button(root, 'Return to Singapore', () => travel('Singapore'), 'primary');
       return;
     }
-    el(root, 'p', 'hint', 'Pick one town. Follow the gold marker or tap Engage. Defeat all three defenders using your own skills, health and supplies. Stay within 16 tiles of the town centre.');
+    el(root, 'p', 'hint', 'For a regular town raid, follow the gold marker or tap Engage. Defeat the three guards and stay within 16 tiles of the town centre.');
     for (const town of g.world.towns) {
       const place = TOWN_RAIDS.find(t => t.id === town.id);
       const nearby = Math.max(Math.abs(town.x - g.player.x), Math.abs(town.y - g.player.y)) <= 12;

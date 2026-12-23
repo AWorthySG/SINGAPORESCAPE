@@ -110,9 +110,11 @@ function encounterWarning(game, boss) {
 
 /** Keep the guard's warnings when the player switches to the building. */
 export function battleBarTarget(game, foe) {
-  const building = game.townRaid?.buildingTarget;
-  if (foe === game.townRaid?.foe && building?.alive && building.hp > 0
-      && (game.player.target === building || game.worldSelection?.ref === building)) return building;
+  if (game.townRaid?.pillage && foe === game.townRaid.foe) {
+    for (const n of [game.player.target, game.worldSelection?.ref]) {
+      if ((n?.siegeBuilding || n?.raidWatch) && n.alive && n.hp > 0) return n;
+    }
+  }
   const phase = foe?.mech;
   if (!foe?.def?.boss || phase?.type !== 'adds' || phase.until <= game.tickCount) return null;
   const isHealer = (n) => n?.alive && n.hp > 0 && n.attackable && phase.adds.includes(n);
@@ -128,8 +130,9 @@ const FOE_KIND_LABELS = { boss: 'Boss', champion: 'Champion', normal: 'Normal mo
 function levelXpBadge(fightLevel, foe, selected = false) {
   if (foe?.siegeBuilding) return {
     label: selected ? 'Building · ' + Math.ceil(100 * foe.hp / foe.maxHp) + '%' : 'Pillage',
-    detail: 'Buildings count as constructs. Use auto attacks and active skills to destroy them. Destroy this building first to stun its guard for 3 seconds.',
+    detail: 'Buildings count as constructs. Use auto attacks and active skills to destroy them. Razing the current guard’s post stuns them for 3 seconds.',
   };
+  if (foe?.raidWatch) return { label: 'Town patrol', detail: foe.def.examine };
   if (foe?.townRaid) return {
     label: 'Raid · Cargo',
     detail: 'Defeat all three raid opponents to earn supplies and coins. Raid opponents give no damage or kill XP.',
@@ -355,8 +358,8 @@ function fullPortrait(img, foe, owner) {
 function renderPortrait(button, foe, owner) {
   const kind = foeKind(foe);
   button.dataset.foeKind = foe.siegeBuilding ? 'building' : kind;
-  button.title = foe.siegeBuilding ? 'Attack building' : `${FOE_KIND_LABELS[kind]} · Open in the Monster Codex`;
-  button.setAttribute('aria-label', foe.siegeBuilding ? 'Attack ' + foe.name : `${foe.name}, ${FOE_KIND_LABELS[kind]}. Open in the Monster Codex.`);
+  button.title = foe.raidWatch ? 'Attack patrol' : foe.siegeBuilding ? 'Attack building' : `${FOE_KIND_LABELS[kind]} · Open in the Monster Codex`;
+  button.setAttribute('aria-label', foe.siegeBuilding || foe.raidWatch ? 'Attack ' + foe.name : `${foe.name}, ${FOE_KIND_LABELS[kind]}. Open in the Monster Codex.`);
   if (kind === 'boss') button.dataset.bossArmour = foe.def.armourType || 'thick';
   else delete button.dataset.bossArmour;
   if (kind === 'boss' && foe.def.color) button.style.setProperty('--boss-portrait-identity', foe.def.color);
@@ -525,7 +528,7 @@ export function renderBossBar(ui, boss) {
     if (pe) renderPortrait(pe, boss, () => ui._bossPortraitFor);
   }
   if (pe) {
-    const title = [m.name, m.level, details, boss.siegeBuilding ? 'Attack building' : 'Open Monster Codex'].filter(Boolean).join(' · ');
+    const title = [m.name, m.level, details, boss.raidWatch ? 'Attack patrol' : boss.siegeBuilding ? 'Attack building' : 'Open Monster Codex'].filter(Boolean).join(' · ');
     if (pe.title !== title) pe.title = title;
   }
   // A flash on the portrait when the foe takes a hit. Two classes with the same

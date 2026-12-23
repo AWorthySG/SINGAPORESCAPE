@@ -155,8 +155,9 @@ export function drawBossLairs(ctx, game, W, H, px, py, radius, scale, rim, dpr =
   // Follow the live district defender or the selected building. Keep the
   // last standing objective visible without replacing a saved boss hunt.
   const raid = game.townRaid;
-  const foe = raid?.buildingTarget?.alive && (raid.guardDown || game.player.target === raid.buildingTarget)
-    ? raid.buildingTarget : raid?.foe;
+  const foe = raid?.pillage && game.player.target?.townRaid ? game.player.target
+    : raid?.buildingTarget?.alive && (raid.guardDown || raid.buildingsFirst || game.worldSelection?.ref === raid.buildingTarget)
+      ? raid.buildingTarget : raid?.foe;
   const raiding = foe?.alive && foe.hp > 0;
   const t = raiding ? foe : game.bossTrack && trackInfo(game);
   if (!t) return;

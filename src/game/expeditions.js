@@ -2,6 +2,7 @@ import { EXPEDITIONS, EXPEDITION_TIERS } from '../data/expeditions.js';
 import { SETTLEMENT_RAIDS, raidSettlement } from '../data/townRaids.js';
 import { expeditionReward, expeditionQuality } from '../data/expeditionRewards.js';
 import { getItem } from '../data/items.js';
+import { siegeRoles } from '../data/raidDistricts.js';
 import { siegeRemaining } from './siege.js';
 import { raidCargo, RAID_COIN_BONUS, PILLAGE_COIN_BONUS, raidSupplyState } from './raidSupplies.js';
 import { dpsNow, hitReductionNow } from './statsheet.js';
@@ -37,7 +38,7 @@ export function entryIssue(g, place, tier, pillage = false) {
     if (pillage && siegeRemaining(g, place.id)) return place.name + ' is still rebuilding.';
     const town = raidSettlement(g.world, place);
     if (g.world.country !== place.country || !town ||
-        !(Math.max(Math.abs(g.player.x - town.x), Math.abs(g.player.y - town.y)) <= 12)) {
+        !(Math.max(Math.abs(g.player.x - town.x), Math.abs(g.player.y - town.y)) <= (pillage ? 20 : 12))) {
       return 'Travel to ' + place.name + ' to start this raid.';
     }
   } else if (g.world.country) return 'Return to Singapore for this dungeon.';
@@ -209,10 +210,11 @@ export function payExpedition(g, run) {
   // The last blow is still in combat. Use the actual three cleared
   // districts and active scene, not the out-of-combat travel gate.
   if (run.place.country) {
+    const roles = run.pillage ? siegeRoles(run.place) : [];
     if (run !== g.townRaid || !SETTLEMENT_RAIDS.includes(run.place) || run.world !== g.world || run.place.country !== g.world.country
         || !run.town || raidSettlement(g.world, run.place) !== run.town || (run.place.port && !run.pillage)
-        || (run.pillage && (run.razed !== 3 || run.buildings?.length !== 3 ||
-          run.buildings.some(obj => obj.portTown !== run.place.id || obj.siege?.hp !== 0)))
+        || (run.pillage && (run.razed !== roles.length || run.buildings?.length !== roles.length ||
+          run.buildings.some((obj, i) => obj.portTown !== run.place.id || obj.sight !== roles[i] || obj.siege?.hp !== 0)))
         || !g.player.alive || !(g.player.hp > 0) || run.district !== 2 || run.cleared !== 3
         || !run.foe?.townRaid || run.foe.alive || run.foe.hp !== 0 || run.foe.npcId !== run.place.boss[0]
         || !Number.isInteger(run.tier) || !EXPEDITION_TIERS[run.tier] || run.rules !== EXPEDITION_TIERS[run.tier]

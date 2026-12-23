@@ -22,8 +22,8 @@ for (const [country, chart] of [['Malaysia', malaysia], ['Indonesia', indonesia]
     const towns = overseasPlaces(game, 'Towns');
     assert.equal(towns.length, 3);
     const sights = overseasPlaces(game, 'Landmarks');
-    assert.equal(sights.length, 18);
-    assert.equal(new Set(sights.map(entry => entry.picture.src)).size, 18);
+    assert.equal(sights.length, 36);
+    assert.equal(new Set(sights.map(entry => entry.picture.src)).size, 36);
     for (const { at, sight, picture } of sights) {
       assert.equal(world.isBlocked(at.x, at.y), false);
       assert.equal(picture.src, 'assets/overseas/' + sight.portTown + '/' + sight.sight + '.webp');
