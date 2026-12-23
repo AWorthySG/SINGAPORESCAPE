@@ -10,6 +10,7 @@ import { NPC } from './npc.js';
 import { rollBuildingLoot } from './buildingLoot.js';
 import { siegeRoles } from '../data/raidDistricts.js';
 
+export const RAID_PRIORITIES = ['Guards first', 'Buildings first', 'Residents first'];
 const REBUILD_MS = 5 * 60 * 1000;
 const SCAFFOLD_MS = 60 * 1000;
 const state = hp => ({ hp, active: false, burning: false, lastHit: null, fallenAt: null, rebuilding: false });
@@ -25,7 +26,11 @@ export function readSiegeRuins(raw) {
     const roles = siegeRoles(place);
     const fallen = Array.isArray(entry.fallen) ? roles.filter(role => entry.fallen.includes(role))
       : Number.isInteger(entry.count) && entry.count > 0 && entry.count <= 3 ? roles.slice(0, entry.count) : [];
-    if (fallen.length) ruins[place.id] = { count: fallen.length, fallen, until: Math.min(entry.until, now + REBUILD_MS) };
+    // Resident-only withdrawals also use the five-minute cooldown.
+    if (fallen.length || entry.residentLoot === true) {
+      ruins[place.id] = { count: fallen.length, fallen, residentLoot: entry.residentLoot === true,
+        until: Math.min(entry.until, now + REBUILD_MS) };
+    }
   }
   return ruins;
 }
@@ -71,7 +76,9 @@ export function preparePillage(g, raid) {
   raid.buildings = sites;
   raid.razed = 0;
   raid.watch = [];
-  raid.buildingsFirst = false;
+  raid.residents = [];
+  raid.lootedResidents = 0;
+  raid.priority = 0;
   raid.targets = sites.map((obj, i) => {
     const target = new BuildingTarget(raid, obj, i);
     obj.siege = { ...state(100), active: true, target };
@@ -82,10 +89,10 @@ export function preparePillage(g, raid) {
   return true;
 }
 
-function remember(g, raid) {
-  if (!raid.razed) return;
+export function rememberPillage(g, raid) {
+  if (!raid.razed && !raid.lootedResidents) return;
   const fallen = raid.buildings.filter(o => o.siege?.hp === 0).map(o => o.sight);
-  (g.siegeRuins ??= {})[raid.place.id] = { count: fallen.length, fallen, until: Date.now() + REBUILD_MS };
+  (g.siegeRuins ??= {})[raid.place.id] = { count: fallen.length, fallen, residentLoot: raid.lootedResidents > 0, until: Date.now() + REBUILD_MS };
   g.saveSoon = true;
 }
 
@@ -98,7 +105,7 @@ export function leavePillage(g, raid) {
     if (obj.siege.hp > 0) delete obj.siege;
     else { obj.siege.active = false; delete obj.siege.target; }
   }
-  remember(g, raid);
+  rememberPillage(g, raid);
   refreshRuins(g, true);
 }
 
@@ -198,10 +205,15 @@ export function pillageTarget(g, raid, picked, inReachOnly = false) {
   const available = n => n?.alive && n.hp > 0 && n !== g._pickSkip &&
     (g._autoSkip.get(n.entityId) || 0) <= g.tickCount && (!inReachOnly || distance(n) <= g.attackRange());
   if (picked?.townRaid && available(picked) &&
-      (picked === raid.foe || raid.targets.includes(picked) || raid.watch.includes(picked))) return picked;
+      (picked === raid.foe || raid.targets.includes(picked) || raid.watch.includes(picked) || raid.residents.includes(picked))) return picked;
   const nearest = list => list.filter(available).sort((a, b) => distance(a) - distance(b))[0];
+  // Residents are optional. Only seek them out on an explicit order.
+  if (raid.priority === 2) {
+    const resident = nearest(raid.residents);
+    if (resident) return resident;
+  }
   const building = nearest(raid.targets);
-  if (raid.buildingsFirst && building) return building;
+  if (raid.priority === 1 && building) return building;
   const threat = nearest(raid.watch.filter(n => n.target === g.player));
   if (threat && distance(threat) <= Math.max(3, g.attackRange())) return threat;
   if (available(raid.foe)) return raid.foe;
@@ -280,7 +292,7 @@ export function collapseBuilding(g, raid, target) {
   delete site.target;
   if (raid.strike?.obj === obj) raid.strike = null;
   raid.razed++;
-  remember(g, raid);
+  rememberPillage(g, raid);
   // All killing blows converge here. Mark the building as fallen before
   // notifying loot listeners, including when a torch and a skill overlap.
   const drops = rollBuildingLoot(raid.place.id, obj.sight, raid.tier);

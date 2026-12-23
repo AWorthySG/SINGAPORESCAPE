@@ -115,9 +115,9 @@ export function changeCountry(g, destination = null) {
   if (from ? !g._singapore || destination : !destination?.world.country) return false;
   const scene = from ? g._singapore : destination;
   if (g.townRaid) stopTownRaid(g, 'Raid ended when you left the country.');
-  // A player can sail home while the last building's loot is still in
+  // A player can sail home while the last pillage drop is still in
   // flight. Collect before parking the world and clearing the effects.
-  if (from && previous.groundItems.some(item => item.fromBuilding)) g.collectLoot(true);
+  if (from && previous.groundItems.some(item => item.pillageSource)) g.collectLoot(true);
   stopTravel(g);
   if (from) {
     g.overseasVisits[from] = currentVisit(g);

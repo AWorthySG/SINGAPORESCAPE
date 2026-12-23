@@ -105,6 +105,15 @@ const islandLots = [
   ['warehouse', -16, 4], ['watchtower', -15, -5], ['inn', -8, 10],
   ['smithy', 3, 12], ['market', -5, -10], ['boathouse', 14, 4],
 ];
+// In order of the village's street, guild hall and local industry.
+const villageTrades = {
+  johor_bahru: ['grower', 'tapper', 'sawyer'],
+  melaka: ['potter', 'clerk', 'kilner'],
+  george_town: ['spicer', 'tea_picker', 'miller'],
+  batam: ['shipwright', 'weaver', 'mechanic'],
+  tanjung_pinang: ['angler', 'netmaker', 'salter'],
+  pekanbaru: ['roaster', 'basketmaker', 'miller'],
+};
 function lotType(role) {
   if (role === 'warehouse' || role === 'inn' || role === 'hall') return 'port_hall';
   return role === 'street' ? 'port_street' : 'port_feature';
@@ -207,6 +216,11 @@ export function buildOverseasWorld(country, chart) {
     add('mascot_statue', 4, -2);
     spawn(id + '_shop', x - 7, y - 2);
     spawn(id + '_hawker', x + 7, y - 2);
+    // Keep the fronts free for melee approaches and dropped cargo.
+    // The forge and warehouse change sides on the Siak waterfront.
+    spawn(id + '_smith', x - 13 * side, y + 8);
+    spawn(id + '_carpenter', x - 5, y + 7);
+    spawn(id + '_porter', x - 13 * side, y + 4);
     add('heritage_lamp', -4, 2);
     add('bougainvillea_pot', 4, 2);
     add('furnace', -9, 4);
@@ -393,7 +407,11 @@ export function buildOverseasWorld(country, chart) {
     }
     put('sign', x - 2, y - 2, { sign: name, overseasTown: id, art: portArtKey(port, 'sign'),
       displayName: name, examine: 'Open the map of ' + name + '.' });
-        for (const dir of [-1, 1]) {
+    const [streetWorker, hallWorker, yardWorker] = villageTrades[port];
+    spawn(id + '_' + streetWorker, x - 8, y - 2);
+    spawn(id + '_' + hallWorker, x + 8, y - 3);
+    spawn(id + '_' + yardWorker, x + 7, y + 8);
+    for (const dir of [-1, 1]) {
       put('heritage_lamp', x + dir * 10, y + 3, { art: portArtKey(port, 'heritage_lamp') });
       put('bougainvillea_pot', x + dir * 3, y + 5, { art: portArtKey(port, 'bougainvillea_pot') });
     }

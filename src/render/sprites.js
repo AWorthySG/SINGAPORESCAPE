@@ -1245,7 +1245,7 @@ export function warmCreatureArt(npcId, def, decode = false) {
 
 /** The same painted body and fit used to draw an actor, for its cast shadow. */
 export function creatureCastArt(npcId, def, out) {
-  const town = !def.attackable && townImage(npcId);
+  const town = (!def.attackable || OVERSEAS_RESIDENTS[npcId]) && townImage(npcId);
   const img = town?.naturalWidth ? town : creatureCastImage(npcId, def);
   if (!img?.complete || !img.naturalWidth) return null;
   out.img = img;

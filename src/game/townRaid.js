@@ -6,7 +6,9 @@ import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { SETTLEMENT_RAIDS, raidSettlement } from '../data/townRaids.js';
 import { entryIssue, payExpedition } from './expeditions.js';
 import { advanceStreet, streetObjective } from './raidObjectives.js';
-import { collapseBuilding, leavePillage, nextBuilding, preparePillage, tickPillage } from './siege.js';
+import { collapseBuilding, leavePillage, nextBuilding, preparePillage, rememberPillage, tickPillage } from './siege.js';
+import { deployResidents, restoreResidents } from './raidResidents.js';
+import { rollResidentLoot } from './buildingLoot.js';
 import { deployWatch, tickWatch } from './raidWatch.js';
 import { dpsNow } from './statsheet.js';
 
@@ -93,10 +95,11 @@ export function startTownRaid(g, place, tier, pillage = false) {
   });
   if (deploy(g, raid)) {
     if (pillage) {
+      deployResidents(g, raid);
       deployWatch(g, raid);
       if (resumeBattle) g.toggleAutoBattle(true);
       g.bus.emit('quest');
-      g.msg('Pillage · Destroy all ' + raid.buildings.length + ' buildings in any order. Fight the three street guards and watch for patrols. Stay within 24 tiles of the square.', 'system');
+      g.msg('Pillage · Destroy all ' + raid.buildings.length + ' buildings in any order. Defeat three street guards. Use Targets to inspect residents and their goods. Stay within 24 tiles of the square.', 'system');
     }
     return true;
   }
@@ -142,7 +145,8 @@ export function stopTownRaid(g, reason) {
   raid.unwatch();
   if (!raid.paid && !raid.guardDown) removeFoe(g, raid.foe);
   if (raid.pillage) {
-    for (const npc of [...raid.targets, ...raid.watch]) if (npc.alive) removeFoe(g, npc);
+    for (const npc of [...raid.targets, ...raid.watch, ...raid.residents]) if (npc.alive) removeFoe(g, npc);
+    restoreResidents(g, raid);
     raid.strike = null;
     g._lockSearch = null;
     leavePillage(g, raid);
@@ -190,6 +194,14 @@ export function goToRaidFoe(g) {
   return g.attackNpc(raid.foe, { manualLock: true });
 }
 
+export function goToRaidPerson(g, target) {
+  const raid = g.townRaid;
+  if (!raid?.pillage || !onSite(g, raid) || !target?.alive || target.hp <= 0 || !g.hasNpc(target)
+      || !(raid.residents.includes(target) || raid.watch.includes(target))) return false;
+  g.worldSelection = null;
+  return g.attackNpc(target, { manualLock: true });
+}
+
 export function goToRaidBuilding(g, target = g.townRaid?.buildingTarget) {
   const raid = g.townRaid;
   if (!raid?.pillage || !raid.targets.includes(target)) return false;
@@ -221,15 +233,24 @@ export function defeatRaidFoe(g, foe) {
   const raid = g.townRaid;
   if (!raid || !foe?.townRaid || !foe.alive || foe.hp !== 0 || raid.paid) return false;
   const watch = raid.pillage && raid.watch.includes(foe);
-  if (!watch && raid.foe !== foe) return false;
+  const resident = raid.pillage && raid.residents.includes(foe);
+  if (!resident && !watch && raid.foe !== foe) return false;
   if (!onSite(g, raid) || !g.hasNpc(foe)) {
     stopTownRaid(g, 'Raid ended outside the town.');
     return false;
   }
-  if (!watch) raid.guardDown = true;
+  if (!resident && !watch) raid.guardDown = true;
   removeFoe(g, foe);
   g._refundRunes(foe);
   g._recoverArrows(foe);
+  if (resident) {
+    const drops = rollResidentLoot(foe.npcId, raid.tier);
+    raid.lootedResidents++;
+    rememberPillage(g, raid);
+    if (drops.length) g._autoLoot(drops, foe.x, foe.y, false, foe.name + ' · ' + foe.def.occupation);
+    g.bus.emit('quest');
+    return true;
+  }
   if (watch) {
     g.msg(foe.name + ' defeated. ' + raid.watch.filter(n => n.alive).length + ' patrol members remain.', 'combat');
     g.bus.emit('quest');

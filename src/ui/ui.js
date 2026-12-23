@@ -3,8 +3,8 @@ import { openOverseasQuests } from './overseasQuests.js';
 import { overseasQuestHint, followOverseasGoal } from '../game/overseasQuests.js';
 import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { raidSupplyState } from '../game/raidSupplies.js';
-import { nextBuilding, orderSiege } from '../game/siege.js';
-import { goToRaidBuilding, goToRaidFoe, goToRaidObjective, stopTownRaid } from '../game/townRaid.js';
+import { RAID_PRIORITIES, nextBuilding, orderSiege } from '../game/siege.js';
+import { goToRaidBuilding, goToRaidFoe, goToRaidObjective, goToRaidPerson, stopTownRaid } from '../game/townRaid.js';
 import { openTownRaid, openRaidSupplies } from './expeditions.js';
 import { returnToSingapore } from './countryMap.js';
 import { clearGameTimer, gameNow, realNow, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
@@ -595,10 +595,7 @@ export class UI {
     const inspectTarget = (foe, region) => {
       if (!foe) return;
       if (foe.siegeBuilding) return goToRaidBuilding(this.game, foe);
-      if (foe.raidWatch) {
-        if (foe.alive && this.game.townRaid?.watch?.includes(foe)) return this.game.attackNpc(foe, { manualLock: true });
-        return;
-      }
+      if (foe.raidWatch || foe.raidResident) return goToRaidPerson(this.game, foe);
       return this.openBestiary(foe.npcId, region);
     };
     watchBossBarSize(this.el.bossBar);
@@ -1290,18 +1287,15 @@ export class UI {
             }
             if (raid.pillage && countryAction === 'raid-auto') this.game.toggleAutoBattle();
             if (raid.pillage && countryAction === 'priority') {
-              raid.buildingsFirst = !raid.buildingsFirst;
-              if (this.game.autoBattle) this.game.msg('Next Auto Battle target · ' +
-                (raid.buildingsFirst ? 'Buildings first' : 'Guards first'), 'system');
+              raid.priority = (raid.priority + 1) % RAID_PRIORITIES.length;
+              this.game.autoNextFoe = null;
+              if (this.game.autoBattle) this.game.msg('Next Auto Battle target · ' + RAID_PRIORITIES[raid.priority], 'system');
             }
             if (raid.pillage && countryAction === 'patrol') {
               const { x, y } = this.game.player;
               const distance = n => Math.max(Math.abs(n.x - x), Math.abs(n.y - y));
               const nearest = raid.watch.filter(n => n.alive && n.hp > 0).sort((a, b) => distance(a) - distance(b))[0];
-              if (nearest) {
-                this.game.worldSelection = null;
-                return this.game.attackNpc(nearest, { manualLock: true });
-              }
+              if (nearest) return goToRaidPerson(this.game, nearest);
             }
             if (countryAction === 'ram' || countryAction === 'torch') return orderSiege(this.game, countryAction);
             if (countryAction === 'secure') return goToRaidObjective(this.game);
@@ -1470,12 +1464,12 @@ export class UI {
     const action = (id, label) => '<button type="button" data-country-go="' + id + '">' + label + '</button>';
     if (g.townRaid) {
       const { place, tier, district, foe, objective, secured, rally, structure, guardDown } = g.townRaid;
-      const { pillage, buildings, razed, buildingsFirst, watch } = g.townRaid;
+      const { pillage, buildings, razed, priority, watch, lootedResidents } = g.townRaid;
       const progress = pillage ? `${razed}/${buildings.length} razed` : `${district + 1}/${place.districts.length}`;
       const area = escapeHtml(place.districts[district]);
       const title = escapeHtml(place.name) + ' · ' + EXPEDITION_TIERS[tier].name;
       const confirming = this._raidExitFor === foe;
-      const exit = g.townRaid.razed ? 'Leave now? You keep building loot but forfeit the victory rewards.' : 'Leave without raid rewards?';
+      const exit = razed || lootedResidents ? 'Leave now? You keep your loot but forfeit the victory rewards.' : 'Leave without raid rewards?';
       const guardGoal = pillage && guardDown ? buildings[district].siege.active
         ? 'Raze ' + escapeHtml(buildings[district].def.name) : 'Raze the remaining buildings'
         : 'Defeat ' + escapeHtml(foe.name);
@@ -1506,8 +1500,7 @@ export class UI {
       const phase = !confirming && !guardDown && rally ? `<b class="oq-rally">${escapeHtml(rally)}</b>` : '';
       if (!confirming && pillage) {
         siege += '<div class="oq-auto">' + action('raid-auto', g.autoBattle ? 'Stop Auto' : 'Auto Battle')
-          + action('priority', buildingsFirst ? 'Buildings first' : 'Guards first')
-          + (structure ? action('raid-targets', 'Targets') : '') + '</div>';
+          + action('priority', RAID_PRIORITIES[priority]) + action('raid-targets', 'Targets') + '</div>';
       }
       const patrol = pillage && !confirming ? watch.filter(n => n.alive).length : 0;
       const controls = confirming ? action('abandon', 'End raid') + action('stay', 'Stay')
@@ -6732,11 +6725,11 @@ export class UI {
     const tile = game.camera.screenToTile(x, y, game.world.relief);
     const raidHit = game.townRaid?.pillage && game.world.inBounds(tile.x, tile.y)
       && game._projectedWorldTarget(x, y, tile.x, tile.y, game.nearbyNpcs())?.ref;
-    const n = raidHit?.raidWatch ? raidHit : raidHit?.siege?.target || monsterAtScreen(game, x, y, TILE);
+    const n = raidHit?.raidWatch || raidHit?.raidResident ? raidHit : raidHit?.siege?.target || monsterAtScreen(game, x, y, TILE);
     const r = game.input?.canvas?.getBoundingClientRect?.() || { left: 0, top: 0 };
-    if (n?.raidWatch) {
+    if (n?.raidWatch || n?.raidResident) {
       this.showContextMenu(r.left + x, r.top + y, [
-        { label: 'Attack patrol', fn: () => { if (n.alive && game.townRaid?.watch?.includes(n)) game.attackNpc(n, { manualLock: true }); } },
+        { label: n.raidResident ? 'Attack ' + n.def.occupation : 'Attack patrol', fn: () => goToRaidPerson(game, n) },
         { label: 'Examine', fn: () => game.msg(n.def.examine, 'system') },
       ], n.name);
       return;
@@ -7664,6 +7657,13 @@ export class UI {
   // Dialogue -----------------------------------------------------------
   openDialogue(npc, given = null, questId = null) {   // `given`: a ready tree (a quest choice, pathui.js)
     if (this.game.world.country && npc._spawnOpts?.overseasTown) return openOverseasQuests(this, null, npc._spawnOpts.overseasTown);
+    if (!given && npc.def.settlement && npc.def.occupation && npc.def.dialogue === 'villager') {
+      return openConversation(this, npc, { start: {
+        speaker: npc.name + ' · ' + npc.def.occupation,
+        text: npc.def.examine,
+        options: [{ label: 'See you around.', next: 'end' }],
+      } });
+    }
     if (npc.def.dialogue === 'slayer') return this.openSlayerMaster(npc);
     if (npc.def.dialogue === 'pest') return openPestOfficer(this, npc);   // Pest Control contracts (cullingui.js)
     if (npc.def.dialogue === 'museum') return this.openFeature(import('./museumui.js'), 'openMuseum', npc);   // Archaeology's museum (museumui.js)
