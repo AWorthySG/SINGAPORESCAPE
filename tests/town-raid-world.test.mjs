@@ -2,10 +2,12 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { raceOf } from '../src/data/races.js';
+import { getItem } from '../src/data/items.js';
+import { buildingLoot, rollBuildingLoot } from '../src/game/buildingLoot.js';
 import { EXPEDITION_TIERS } from '../src/data/expeditions.js';
 import { expeditionQuality, expeditionReward } from '../src/data/expeditionRewards.js';
 import { orderSiege, readSiegeRuins, refreshRuins, siegeRemaining } from '../src/game/siege.js';
-import { TOWN_RAIDS, VILLAGE_RAIDS } from '../src/data/townRaids.js';
+import { SETTLEMENT_RAIDS, TOWN_RAIDS, VILLAGE_RAIDS } from '../src/data/townRaids.js';
 import { buildOverseasWorld } from '../src/data/overseasWorld.js';
 import Malaysia from '../src/data/travelMalaysia.js';
 import Indonesia from '../src/data/travelIndonesia.js';
@@ -23,6 +25,47 @@ function traveller(country) {
   const scene = buildOverseasWorld(country, { Malaysia, Indonesia }[country]);
   assert.ok(changeCountry(g, prepareCountry(g, scene)));
   return g;
+}
+
+test('each building previews its own valid drops and the bonus roll matches the preview on every tier', () => {
+  const profiles = new Set();
+  for (const { id } of SETTLEMENT_RAIDS) {
+    for (const role of ['street', 'hall', 'feature']) {
+      const normal = buildingLoot(id, role, 0);
+      const items = [...normal.goods, normal.bonus].map(([item]) => item);
+      assert.equal(new Set(items).size, 3, id + ' ' + role);
+      for (const item of items) assert.ok(item !== 'coins' && getItem(item).name);
+      profiles.add(items.sort().join('|'));
+      for (const tier of EXPEDITION_TIERS.keys()) {
+        const { goods, bonus, chance } = buildingLoot(id, role, tier);
+        assert.equal(chance, .2);
+        const scale = ([item, qty]) => [item, qty * (tier + 1)];
+        assert.deepEqual(goods, normal.goods.map(scale));
+        assert.deepEqual(bonus, scale(normal.bonus));
+        for (const [, qty] of [...goods, bonus]) assert.ok(Number.isSafeInteger(qty) && qty > 0);
+        const guaranteed = goods.map(([item, qty]) => [item, qty, 'common']);
+        assert.deepEqual(rollBuildingLoot(id, role, tier, () => chance), guaranteed);
+        assert.deepEqual(rollBuildingLoot(id, role, tier, () => 0), [...guaranteed, [...bonus, 'rare']]);
+      }
+    }
+  }
+  assert.equal(profiles.size, SETTLEMENT_RAIDS.length * 3);
+  assert.deepEqual(rollBuildingLoot('missing', 'hall', 0), []);
+  assert.deepEqual(rollBuildingLoot(TOWN_RAIDS[0].id, 'bank', 0), []);
+  assert.deepEqual(rollBuildingLoot(TOWN_RAIDS[0].id, 'street', -1), []);
+});
+
+// Compare the actual loose stacks to both possible rolls without replacing
+// the game's random source. The guard and any late hit must add nothing.
+function assertBuildingDrops(g, obj, before) {
+  const drops = g.world.groundItems.slice(before);
+  const expected = rollBuildingLoot(obj.portTown, obj.sight, 0, () => drops.length === 3 ? 0 : .99);
+  assert.deepEqual(drops.map(d => [d.id, d.qty, d.rarity]), expected, obj.def.name);
+  for (const d of drops) {
+    assert.equal(d.x, obj.x + Math.floor(obj.def.footprint[0] / 2));
+    assert.equal(d.y, obj.y + 1);
+    assert.ok(d.fromKill && Number.isFinite(d.lootAt));
+  }
 }
 
 test('each raid takes three distinct streets on the current map and pays once per clear', () => {
@@ -67,6 +110,7 @@ test('each raid takes three distinct streets on the current map and pays once pe
             assert.equal(player.target, null);
           }
           assert.equal(g.townRaid, null);
+          assert.equal(world.groundItems.length, 0);
           assert.equal(npcs.length, count);
           assert.equal(payExpedition(g, raid), null);
           assert.equal(g.expeditions[place.id][tier].wins, pass);
@@ -174,7 +218,8 @@ test('pillage accepts either attack order, pays once and leaves temporary ruins'
       assert.ok(startTownRaid(g, place, 0, true), place.id);
       const raid = g.townRaid;
       for (let i = 0; i < 3; i++) {
-        const { structure, foe } = raid;
+        const { structure, foe, buildingTarget } = raid;
+        const before = world.groundItems.length;
         assert.equal(raid.district, i);
         assert.equal(structure.siege.hp, 100);
         const defeat = () => { foe.takeDamage(foe.hp); g.killNpc(foe); };
@@ -192,6 +237,8 @@ test('pillage accepts either attack order, pays once and leaves temporary ruins'
           assert.ok(foe.stunTicks > 0);
           defeat();
         }
+        assert.equal(g.killNpc(buildingTarget), false);
+        assertBuildingDrops(g, structure, before);
       }
       assert.equal(g.townRaid, null);
       assert.equal(payExpedition(g, raid), null);
@@ -231,18 +278,22 @@ test('a town building takes repeated basic attacks and a village building takes 
     assert.ok(goToRaidBuilding(g));
     assert.equal(player.action.type, 'attack');
     assert.equal(player.target, target);
-    const hp = target.hp;
     if (place.port) {
       // Aim at the left corner of the market, outside the cone of a
-      // single-tile actor. A recovering basic attack cannot cause this hit.
+      // single-tile actor. Finish a burning building before its next burn.
+      structure.siege.burning = true;
+      target.takeDamage(target.hp - 1);
       const dir = { x: -2 / Math.sqrt(5), y: -1 / Math.sqrt(5) };
       const aim = g.previewSkill('lance_thrust', dir, 1);
       assert.equal(aim.foe, target);
       g.releaseSkill('lance_thrust', aim);
       assert.ok(g.abilityCd.lance_thrust > 0);
-      assert.ok(target.hp < hp);
+      assert.equal(target.hp, 0);
+      assert.equal(structure.siege.burning, false);
+      g.tickCount++;
+      tickTownRaid(g);
     }
-    // Advance just the weapon clock. No torch, ram, or second command.
+    // The town building falls to basic attacks alone.
     for (let beat = 0; beat < 180 && target.alive; beat++) g._combatBeat();
     assert.equal(target.alive, false);
     assert.equal(g.hasNpc(target), false);
@@ -259,7 +310,8 @@ test('a town building takes repeated basic attacks and a village building takes 
     assert.deepEqual(g.skills.xp, xp);
     assert.equal(g.kills[target.npcId] || 0, 0);
     assert.equal(g.inventory.count('coins'), coins);
-    assert.equal(world.groundItems.length, drops);
+    assert.equal(g.killNpc(target), false);
+    assertBuildingDrops(g, structure, drops);
     stopTownRaid(g);
     assert.equal(g.npcs.length, count);
     assert.equal(g.npcs.some(n => n.siegeBuilding), false);
@@ -272,11 +324,32 @@ test('leaving a siege keeps only fallen buildings and preserves the regular town
   const raid = g.townRaid;
   raid.structure.siege.burning = true;
   for (let i = 0; i < 13; i++) { g.tickCount++; tickTownRaid(g); }
+  assertBuildingDrops(g, raid.structure, 0);
+  const kept = g.world.groundItems.map(d => [d.id, g.inventory.count(d.id) + d.qty]);
   stopTownRaid(g);
+  g.tickCount += 2;
+  g.collectLoot();
+  assert.equal(g.world.groundItems.length, 0);
+  for (const [id, qty] of kept) assert.equal(g.inventory.count(id), qty);
   assert.equal(g.siegeRuins[place.id].count, 1);
   assert.equal(g.expeditions?.[place.id], undefined);
   assert.ok(startTownRaid(g, place, 0));
   stopTownRaid(g);
+});
+
+test('leaving the country immediately after a collapse keeps loose building loot exactly once', () => {
+  const g = traveller('Malaysia'), place = TOWN_RAIDS[0];
+  assert.ok(startTownRaid(g, place, 0, true));
+  const { world, townRaid: { buildingTarget, structure } } = g;
+  buildingTarget.takeDamage(buildingTarget.hp);
+  g.killNpc(buildingTarget);
+  assertBuildingDrops(g, structure, 0);
+  const kept = world.groundItems.map(d => [d.id, g.inventory.count(d.id) + d.qty]);
+  assert.ok(changeCountry(g));
+  assert.equal(world.groundItems.length, 0);
+  assert.equal(g.killNpc(buildingTarget), false);
+  for (const [id, qty] of kept) assert.equal(g.inventory.count(id), qty);
+  assert.equal(g.expeditions?.[place.id], undefined);
 });
 
 test('Auto Battle stays on the chosen pillage target and follows the remaining objective', () => {

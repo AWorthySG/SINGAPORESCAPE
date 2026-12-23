@@ -1450,7 +1450,8 @@ export class UI {
       const area = escapeHtml(place.districts[district]);
       const title = escapeHtml(place.name) + ' · ' + EXPEDITION_TIERS[tier].name;
       const confirming = this._raidExitFor === foe;
-      const goal = confirming ? 'Leave without raid rewards?' : `${area} · ${guardDown ? 'Guard defeated' : 'Defeat ' + escapeHtml(foe.name)}`;
+      const exit = g.townRaid.razed ? 'Leave now? You keep building loot but forfeit the victory rewards.' : 'Leave without raid rewards?';
+      const goal = confirming ? exit : `${area} · ${guardDown ? 'Guard defeated' : 'Defeat ' + escapeHtml(foe.name)}`;
       let siege = '';
       if (!confirming && structure) {
         const { hp, burning } = structure.siege;

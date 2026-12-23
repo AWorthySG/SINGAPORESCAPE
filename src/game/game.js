@@ -1975,7 +1975,10 @@ export class Game extends GameFields {
     // and each save writes the whole character (tens of KB with a full bag), so
     // they come at most every SAVE_SOON_GAP ticks. (Leaving the page saves at once.)
     const soon = this.saveSoon && this.tickCount - this._savedTick >= SAVE_SOON_GAP;
-    if ((++this.autosaveCounter >= AUTOSAVE_TICKS || soon) && !this.pendingStyleChoice) {
+    // Loose drops aren't saved. Let the short pickup animation finish so
+    // the next autosave records the ruins and their loot together.
+    if ((++this.autosaveCounter >= AUTOSAVE_TICKS || soon) && !this.pendingStyleChoice &&
+        !(this.world.country && this.world.groundItems.some(item => item.fromBuilding && item.lootAt > this.tickCount))) {
       const first = this._savedTick === -Infinity;
       this.autosaveCounter = 0; this.saveSoon = false; this._savedTick = this.tickCount;
       autosave(this, first);
@@ -6998,7 +7001,10 @@ export class Game extends GameFields {
   }
 
   /** Fan out the drops briefly before automatic collection shows them flying to the pack. */
-  _autoLoot(loot, x, y, recovered = false) {
+  _autoLoot(loot, x, y, recovered = false, building = null) {
+    // Keep a building's bundles together through the bonus beam so the
+    // pickup log can show a single receipt with the source and actual roll.
+    const buildingDelay = building && Math.max(...loot.map(([, , rarity]) => lootDelay(rarity)));
     let best = 'common';
     loot.forEach(([id, qty, rarity = 'common', q], i) => {
       const gi = this.world.addGroundItem(id, qty, x, y);
@@ -7009,7 +7015,8 @@ export class Game extends GameFields {
       gi.born = gameNow();
       gi.fromKill = true;
       gi.rarity = rarity;
-      gi.lootAt = this.tickCount + lootDelay(rarity);       // rare drops linger so you see the beam
+      if (building) gi.fromBuilding = building;
+      gi.lootAt = this.tickCount + (buildingDelay || lootDelay(rarity));       // rare drops linger so you see the beam
       if (RARITY[rarity].rank > RARITY[best].rank) best = rarity;
     });
     if (best !== 'common') {
@@ -7024,7 +7031,7 @@ export class Game extends GameFields {
     const p = this.player;
     const got = [], back = [];   // back: your own arrows, picked back up from a kill
     let quantity = 0, backQty = 0;
-    let special = false;
+    let special = false, buildingReceipts;
     // The bag is told once, after the sweep: a busy fight's dozens of drops a
     // tick each had every bag listener rescan the whole (late-game, huge) pack.
     const held = this.inventory.hold();
@@ -7037,7 +7044,12 @@ export class Game extends GameFields {
         if (added <= 0) continue;
         const rar = RARITY[gi.rarity];
         if (gi.recovered) { backQty += added; back.push(`${added} ${Rounds.ammoName(gi.id, added)}`); }
-        else {
+        else if (gi.fromBuilding) {
+          buildingReceipts ??= new Map();
+          if (!buildingReceipts.has(gi.fromBuilding)) buildingReceipts.set(gi.fromBuilding, []);
+          const bonus = gi.rarity === 'rare' ? ' (bonus)' : '';
+          buildingReceipts.get(gi.fromBuilding).push(`${added} × ${getItem(gi.id).name}${bonus}`);
+        } else {
           quantity += added;
           if (rar && rar.rank > 0) special = true;
           got.push(`${added > 1 ? added + ' x ' : ''}${qualityName(gi.id, gi.q)}${rar && rar.rank > 0 && !gi.q ? ` (${rar.label})` : ''}`);
@@ -7050,10 +7062,14 @@ export class Game extends GameFields {
         else gi.qty -= added;
       }
     } finally { if (held) this.inventory.release(); }
+    if (buildingReceipts) {
+      for (const [name, items] of buildingReceipts) this.msg(`${name} · Looted ${items.join(', ')}.`, 'level');
+      this.saveSoon = true;
+    }
     if (got.length) {
       this.msg(`You loot: ${got.join(', ')}.`, special ? 'level' : 'game', special ? undefined : { kind: 'loot', quantity });
-      this.bus.emit('sfx', 'pickup');
     }
+    if (got.length || buildingReceipts) this.bus.emit('sfx', 'pickup');
     // Folded into the loot row with the drops, so auto battle's kills stay quiet.
     if (back.length) this.msg(`You pick up ${back.join(', ')}.`, 'game', { kind: 'loot', quantity: backQty });
   }

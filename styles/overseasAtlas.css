@@ -171,6 +171,30 @@
 #game-root .oa-street:has(.oa-image) { grid-template-columns:clamp(48px,7vw,76px) 1fr; column-gap:10px; border-color:#cf6833; }
 #game-root .oa-street .oa-image { grid-row:span 2; height:auto; align-self:center; max-height:72px; }
 #game-root .oa-street-name { color: #184c44; }
+#game-root .oa-plan-body .oa-pickup { color: #184c44; font-weight: 900; }
+#game-root .oa-street .oa-drops {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 5px;
+  margin: 6px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+#game-root .oa-drops .oa-drop {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  align-content: center;
+  column-gap: 6px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #def3e7;
+  line-height: 1.22;
+}
+#game-root .oa-drops .oa-drop-art { grid-row: span 2; align-self: center; display: grid; }
+#game-root .oa-drops .oa-drop-rate { font-weight: 900; color: #165947; }
+#game-root .oa-drops .oa-bonus { background: #ffe9b8; }
+#game-root .oa-drops .oa-bonus .oa-drop-rate { color: #85351b; }
 #game-root .oa-plan-body .oa-phase { color: #803315; font-weight: 900; }
 @media (max-width: 760px) {
   #game-root .oa-root .oa-filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
