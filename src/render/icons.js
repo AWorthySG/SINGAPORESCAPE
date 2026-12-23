@@ -18,6 +18,7 @@ import { SONGBIRDS } from '../data/songbirds.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '../data/accessories.js';
 import { BOSS_REWARDS } from '../data/bossRewards.js';
 import { SUMMIT_REWARDS, OUTPOST_REWARDS } from '../data/summitGear.js';
+import { RAID_TREASURES } from '../data/raidTreasures.js';
 import { EXPANDED_SIGS } from '../data/bossWeapons.js';
 import { CHAMPION_GEAR } from '../data/championGear.js';
 import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
@@ -611,10 +612,12 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   const rewardGear = [
     ...[...CRAFTED_ACCESSORIES, ...RESTORED_ACCESSORIES, ...TEXTILE_ACCESSORIES].map(([id, , slot]) => [id, slot]),
     ...Object.values({ ...BOSS_REWARDS, ...SUMMIT_REWARDS, ...OUTPOST_REWARDS }).flat().map(({ id, equip }) => [id, equip.slot]),
+    ...Object.entries(RAID_TREASURES).map(([id, item]) => [id, item.equip.slot]),
     ...CHAMPION_GEAR.map(({ id, slot }) => [id, slot]),
   ];
   const rewardFallback = {
     ring: I.gold_ring, amulet: I.amulet_of_power, cape: capeIcon(C.coral, C.gold),
+    head: helm(C.gold, C.goldHi), hands: gloves(C.bronze, C.bronzeHi), feet: boots(C.fishDk, C.fishHi),
     body: plate(C.steel, C.steelHi), weapon: blade(C.steel, C.steelHi),
   };
   for (const [id, slot] of rewardGear) {
@@ -1092,6 +1095,14 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     const borrowed = borrowedArt(id);
     if (!borrowed) return svg(I[id] || I.coins, size, cls);
     const image = artImg(`item-${borrowed.file}`, size, cls, borrowed.tint, itemArtRevision(borrowed.file));
+    if (ITEMS[id]?.raidTreasure && ITEMS[id].fieldBase) {
+      const width = Math.max(9, Math.min(24, Math.round(size * .4)));
+      return `<span class="fieldwork-item-icon" style="position:relative;display:inline-grid;vertical-align:middle;flex:none">${image}
+        <svg aria-hidden="true" viewBox="0 0 18 18" style="width:${width}px;height:${width}px;position:absolute;right:0;bottom:0;pointer-events:none">
+          <circle cx="9" cy="9" r="8" fill="#ffdc83" stroke="${OL}" stroke-width="1.5"/>
+          <path d="M5 13Q2 5 14 4Q14 15 5 13ZM4 15L11 8" fill="#65c695" stroke="${OL}" stroke-width="1.5" stroke-linecap="round"/>
+        </svg></span>`;
+    }
     // Keep the role badge on borrowed rod pictures too.
     const badge = rodBadge(ITEMS[id], size);
     return badge ? `<span class="rod-item-icon" style="position:relative;display:inline-grid;vertical-align:middle;flex:none">${image}${badge}</span>` : image;
@@ -1421,7 +1432,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   /** An icon for a long grid (the bank's hundreds of slots): fetched only as its
    *  row nears the screen, and decoded off the main thread, so opening the
    *  window doesn't wait on every picture in it. Vector icons pass through. */
-  export const lazyIcon = (html) => html.replace(/^(<span class="(?:aworthy-icon|rod-item-icon)"[^>]*>)?<img /, '$1<img loading="lazy" decoding="async" ');
+  export const lazyIcon = (html) => html.replace(/^(<span class="(?:aworthy-icon|rod-item-icon|fieldwork-item-icon)"[^>]*>)?<img /, '$1<img loading="lazy" decoding="async" ');
   /** Every picture in a hidden panel's markup (the Journal, Blessings): a lazy
    *  image in a closed tab is not fetched, so the tab costs nothing until it
    *  opens. On-screen HUD icons stay eager; don't pass them through this. */
@@ -1499,6 +1510,14 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // the pearl amulet's (artFrom, below) instead of asking for a missing file.
   const UNPAINTED_FITTINGS = new Set(['marina_nacre_pendant', 'fieldwork_marina_nacre_pendant_kit']);
   for (const [id, it] of Object.entries(ITEMS)) if ((it.sidegrade || it.fieldBase || it.tags?.includes('field_find')) && !UNPAINTED_FITTINGS.has(id)) {
+    // Keep the local relic visible underneath the fieldwork seal. The
+    // canvas and URL-only callers also resolve to the same painted base.
+    if (it.raidTreasure && it.fieldBase) {
+      BORROW_ID[id] = it.fieldBase;
+      BORROW_TINT[id] = 'hue-rotate(12deg) saturate(1.15)';
+      I[id] = I[it.fieldBase];
+      continue;
+    }
     ITEM_ART.add(id);
     if (it.monsoonBoss || it.lanternMarket || it.christmas) repaintedItems.add(id);
     I[id] ||= I[it.fieldBase] || (it.artFrom && I[it.artFrom[0]]) || I.coins;

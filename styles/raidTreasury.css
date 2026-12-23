@@ -1,0 +1,150 @@
+/* A single shelf in the campaign. Only the selected details take space. */
+#game-root .ex-page .rt-treasury {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  padding: 0 9px 11px;
+  background: #fbf0de;
+  color: var(--ex-ink);
+  border: var(--ex-border);
+  border-radius: 16px;
+  container-type: inline-size;
+  box-shadow: var(--ex-shadow);
+}
+#game-root .rt-treasury .rt-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-inline: -9px;
+  padding: 7px 10px;
+  gap: 7px;
+  border-bottom: var(--ex-border);
+  border-radius: 14px 14px 0 0;
+  background: var(--wk-strip);
+  color: var(--ex-paper);
+}
+#game-root .rt-treasury .rt-heading h3 { font-size: var(--fs-lead); margin: 0; }
+#game-root .rt-treasury .rt-balance,
+#game-root .rt-treasury .rt-reward,
+#game-root .rt-treasury .rt-earned {
+  background: #fde9b6;
+  color: #7a5200;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font: 950 var(--fs-sm)/1.22 var(--font);
+  justify-self: start;
+}
+#game-root .rt-treasury .rt-balance { flex: none; border: var(--ex-border); }
+#game-root .rt-treasury .rt-earned { background: #e4f3e9; color: #174a41; }
+#game-root .rt-treasury .rt-shelf {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+#game-root .rt-treasury button.rt-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 2px;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 52% 42%, #fffaf0 25%, #fde9b6);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 20%);
+}
+#game-root .rt-treasury .rt-tile .rt-image {
+  width: 100%;
+  height: clamp(36px, 12cqi, 66px);
+  filter: drop-shadow(0 2px 1px rgb(20 32 43 / 18%));
+}
+#game-root .rt-treasury .rt-tile[data-state="locked"] { background: #fffaf0; border-color: #807663; }
+#game-root .rt-treasury .rt-tile[data-state="collected"] { background: #e4f3e9; }
+#game-root .rt-treasury .rt-tile[data-state="collected"]::before,
+#game-root .rt-treasury .rt-tile[data-state="collected"]::after {
+  content: "";
+  border: var(--ex-border);
+  position: absolute;
+  bottom: -3px;
+  right: -3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ex-mint);
+  z-index: 1;
+}
+#game-root .rt-treasury .rt-tile[data-state="collected"]::after {
+  bottom: 4px;
+  right: 3px;
+  width: 4px;
+  height: 7px;
+  border-width: 0 2px 2px 0;
+  border-radius: 0;
+  transform: rotate(42deg);
+}
+#game-root .rt-treasury .rt-links { display: grid; grid-template-columns: 1.8fr 1fr; gap: 6px; }
+#game-root .rt-treasury .rt-links button { border-radius: 12px; padding: 5px; }
+#game-root .rt-treasury button.rt-weekly { background: #fde9b6; }
+#game-root .rt-treasury button[aria-expanded="true"] { background: #1f4a4f; color: var(--ex-paper); }
+#game-root .rt-treasury button.rt-tile[aria-expanded="true"] { box-shadow: inset 0 0 0 2px #f5c451; }
+#game-root .rt-treasury button:hover:enabled { background-color: #e4f3e9; color: var(--ex-ink); }
+#game-root .rt-treasury button:focus-visible { outline: 3px solid var(--ex-mint); box-shadow: 0 0 0 6px var(--ex-ink); }
+#game-root .rt-treasury :is(.rt-detail, .rt-confirm, .rt-route) {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 9px;
+  border: var(--ex-border);
+  background: var(--ex-paper);
+  border-radius: 12px;
+}
+#game-root .rt-treasury .rt-detail[hidden],
+#game-root .rt-treasury .rt-confirm[hidden],
+#game-root .rt-treasury .rt-actions[hidden],
+#game-root .rt-treasury .rt-receipt:empty { display: none; }
+#game-root .rt-treasury .rt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+#game-root .rt-treasury .rt-actions button { flex: auto; }
+#game-root .rt-treasury button.rt-go { background: var(--ex-mint); }
+#game-root .rt-treasury .rt-confirm { background: #fde9b6; }
+#game-root .rt-treasury .rt-receipt { font-weight: 900; color: #174a41; }
+#game-root .rt-treasury .rt-banner {
+  display: grid;
+  grid-template-columns: min(26%, 86px) minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+  color: #183c40;
+  font: 950 var(--fs-lead)/1.2 var(--font);
+}
+#game-root .rt-treasury .rt-banner .rt-image {
+  width: 100%;
+  aspect-ratio: 1;
+  border: var(--ex-border);
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 35%, #fffaf0 10%, #fde9b6 78%);
+}
+#game-root .rt-treasury .rt-banner small { margin-top: 3px; color: #475a56; }
+#game-root .rt-treasury .rt-stats { display: flex; flex-wrap: wrap; gap: 4px; }
+#game-root .rt-treasury .rt-stats span {
+  color: #174a41;
+  background: #e4f3e9;
+  font: 900 var(--fs-xs)/1.25 var(--font);
+  padding: 4px 7px;
+  border-radius: 8px;
+}
+#game-root .rt-treasury .rt-rates {
+  width: 100%;
+  font-size: var(--fs-sm);
+  border-collapse: collapse;
+  text-align: center;
+  line-height: 1.2;
+}
+#game-root .rt-treasury .rt-rates :is(th,td) { padding: 6px 2px; }
+#game-root .rt-treasury .rt-rates th:first-child { text-align: left; padding-left: 6px; }
+#game-root .rt-treasury .rt-rates thead { background: #1f4a4f; color: var(--ex-paper); }
+#game-root .rt-treasury .rt-rates tbody tr:nth-child(odd) { background: #e4f3e9; }
+#game-root .rt-treasury .rt-rates small { color: #7a5200; }
+#game-root .rt-treasury .rt-routes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr)); gap: 8px; }
+#game-root .rt-treasury .rt-route { grid-template-rows: auto auto 1fr auto auto; background: #fbf0de; }
+#game-root .rt-treasury .rt-twist { color: #85351b; }
+@container (max-width: 288px) {
+  #game-root .rt-treasury .rt-shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #game-root .rt-treasury .rt-heading { flex-wrap: wrap; }
+}

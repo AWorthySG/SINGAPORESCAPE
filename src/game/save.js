@@ -1,3 +1,4 @@
+import { readRaidTreasury } from './raidTreasury.js';
 import { restoreIslandLife } from './islandlife.js';
 import { readNeighbourhoods } from '../data/townProjects.js';
 import { MAX_SP } from './skillTiming.js';
@@ -291,6 +292,7 @@ function captureSnapshot(game, reuseSlots) {
     passport: game.passport && readPassport(game.passport),
     neighbourhoodGames: game.neighbourhoodGames && readGames(game.neighbourhoodGames),
     siegeRuins: readSiegeRuins(game.siegeRuins),
+    raidTreasury: readRaidTreasury(game.raidTreasury),
     settlementMemory: readSettlementMemory(game.settlementMemory, game.townRaid),
     expeditions: game.expeditions && readExpeditions(game.expeditions),
     raidSupplies: game.raidSupplies && raidSupplyState(game),
@@ -997,6 +999,7 @@ export function restoreSnapshot(game, data) {
   game.passport = data.passport ? readPassport(data.passport) : undefined;
   game.neighbourhoodGames = data.neighbourhoodGames ? readGames(data.neighbourhoodGames) : undefined;
   game.siegeRuins = readSiegeRuins(data.siegeRuins);
+  game.raidTreasury = readRaidTreasury(data.raidTreasury);
   game.settlementMemory = readSettlementMemory(data.settlementMemory);
   game.expeditions = data.expeditions ? readExpeditions(data.expeditions) : undefined;
   game.raidSupplies = data.raidSupplies ? raidSupplyState({ raidSupplies: data.raidSupplies, expeditions: game.expeditions }) : undefined;

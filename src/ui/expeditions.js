@@ -119,6 +119,7 @@ export function openRaidSupplies(ui, back = null, receipt = '') {
       'Supply routes · ' + claimed.length + '/2 reported', goal,
       complete ? 'You can raid any town again for cargo and coins. Clear higher difficulties for larger hauls.'
         : 'Singapore’s stallholders need fresh supplies. Clear one town in each country and report each shipment in Singapore. Keep the goods for your own recipes and gear.');
+    el(root, 'p', 'hint', 'Open Combat → Raid campaign to see the weekly raids and Mythic rewards. Each victory gives raid seals. Clear a port or its village once to unlock its relic in the treasury.');
     el(root, 'p', 'hint', 'On each street, use Go to mark or move onto the mint square before the foe falls. Each objective adds local materials and +' + RAID_COIN_BONUS + '% coins on victory. Secure all three to double the base cargo. Watch for a new attack pattern at half boss HP.');
     el(root, 'p', 'hint', 'Choose Pillage on the map. Open Siege plan & loot to search by building or item. Attack any building with your weapons, skills, ram or torch. You keep each building’s drops even if you leave early.');
     el(root, 'p', 'hint', 'Defeat the three street guards and every reinforcement. Town raids have two waves. Pillage has three, called when a quarter, half and three quarters of the buildings fall. Raze the watchtower early to delay them. Nightmare and Mythic add a guard to each wave.');

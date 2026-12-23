@@ -1,3 +1,4 @@
+import { raidTreasuryPanel } from './raidTreasury.js';
 import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { SETTLEMENT_RAIDS } from '../data/townRaids.js';
 import { portArtKey, portArtSrc } from '../data/portArchitecture.js';
@@ -68,6 +69,7 @@ export function raidCampaignPanel(ui, root, departures) {
       add(notices, 'p', place.name + ' · ' + name + ' · ' + bounty + ' coins' + (witness ? ' · Seen by ' + witness : ''));
     }
   }
+  raidTreasuryPanel(ui, root, departures);
   if (!next) return;
 
   const offers = [...new Set(SETTLEMENT_RAIDS.map(p => p.country))]

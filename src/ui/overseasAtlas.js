@@ -1,3 +1,5 @@
+import { raidTreasureId } from '../data/raidTreasures.js';
+import { featuredRaids, treasureChance, victorySeals } from '../game/raidTreasury.js';
 import { setGameInterval, clearGameTimer } from '../core/loop-controller.js';
 import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { expeditionReward } from '../data/expeditionRewards.js';
@@ -433,7 +435,8 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       raid.classList.toggle('oa-razing', pillage);
       const tier = difficulty.selectedIndex;
       const goods = raidCargo(place, tier, 0, pillage).map(([id, qty]) => qty + ' × ' + getItem(id).name);
-      goods.unshift(raidCoins(game, tier, 0, pillage) + ' coins');
+      const seals = victorySeals(tier, pillage);
+      goods.unshift(raidCoins(game, tier, 0, pillage) + ' coins', seals + (seals === 1 ? ' seal' : ' seals'));
       const reward = expeditionReward(place.id);
       if (reward && !game.expeditions?.[place.id]?.[tier]) goods.push('First clear · ' + getItem(reward).name);
       cargo.textContent = (pillage ? 'On victory · ' : '') + goods.join(' · ');
@@ -441,6 +444,18 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       const best = record ? ' · Best ' + (record.secured || 0) + '/3 · ' + (record.best / 1000).toFixed(1) + 's' : '';
       planLabel.textContent = (pillage ? 'Siege plan & loot' : 'Raid plan & objectives') + ' · ' + EXPEDITION_TIERS[tier].name + ' · Up to ' + raidCoins(game, tier, 3, pillage) + ' coins' + best;
       planBody.replaceChildren();
+      const relic = raidTreasureId(place);
+      const weekly = featuredRaids(game).find(row => row.place === place);
+      if (weekly) {
+        node(planBody, 'strong', 'street-name', weekly.title + (weekly.complete ? ' · Bonus claimed' : ' · +' + weekly.bonus + ' seals this week'));
+        node(planBody, 'p', 'tactics', weekly.twist + (weekly.complete ? '' : ' ' + weekly.goal));
+      }
+      const treasure = node(planBody, 'div', 'street');
+      treasure.classList.add('oa-treasure');
+      const image = node(treasure, 'span', 'image');
+      image.innerHTML = itemIconSVG(relic, 48);
+      node(treasure, 'strong', 'street-name', 'Mythic ' + getItem(relic).name);
+      node(treasure, 'span', 'site-at', treasureChance(tier, pillage) + '% chance on victory · Level 1,000 Defence to equip');
       const { rank, marks, maximum } = raidCampaign(game);
       node(planBody, 'p', 'reward', rank.name + ' · ' + marks + '/' + maximum + ' campaign marks · ' + campaignMarks(place, record)
         + '/2 earned here at this difficulty. Rank adds ' + rank.bonus + '% and difficulty adds ' + difficultyBonus(tier)
