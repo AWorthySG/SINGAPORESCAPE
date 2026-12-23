@@ -632,7 +632,7 @@ function combatGearRows(game, tier, lvl) {
   }).join('');
 }
 
-/** A fighting skill's guide: perks, gear by level, its extra list, and where to train. */
+/** Expand the recommended hunting ground so the player can see its attack warnings. */
 function summitPacksHTML(game, spots, best) {
   const packs = spots.filter(s => s.ground);
   if (!packs.length) return '';
@@ -653,6 +653,7 @@ function summitPacksHTML(game, spots, best) {
   return '<div class="skill-group">Summit packs</div><div class="sgx-intro">Choose a hunting ground to see the monsters and how to dodge their attacks.</div>' + rows;
 }
 
+/** A fighting skill's guide: perks, gear by level, its extra list, and where to train. */
 export function combatGuideHTML(game, skill) {
   const lvl = game.skills.level(skill);
   let html = '';
@@ -672,6 +673,7 @@ export function combatGuideHTML(game, skill) {
     html += `<div class="skill-group">Train at fight level ${cl}</div>` + spotRow(best, best.near, 'Try ');
     if (next) html += spotRow(next, next.ids, 'Next up · ');
   }
+  if (best?.ground) html += summitPacksHTML(game, spots, best);
   const perks = perkLadder(skill);
   if (perks.length) {
     html += `<div class="skill-group">Passive perks <small>(one every 20 levels; past 200 they rank up)</small></div>`
@@ -690,8 +692,8 @@ export function combatGuideHTML(game, skill) {
   }
   if (skill === 'prayer') html += `<div class="skill-group">Bones</div>` + recipesFor('prayer').map((r) => recipeRowHTML(game, r)).join('');
   if (spots.length) html += '<div class="skill-group">Every region <small>Boss levels vary</small></div>'
-    + spots.filter(s => !s.ground).map(s => spotRow(s, s.ids, s.wild ? 'Wilderness · ' : s.optional ? 'Via the Wilderness · ' : '')).join('')
-    + summitPacksHTML(game, spots, best);
+    + spots.filter(s => !s.ground).map(s => spotRow(s, s.ids, s.wild ? 'Wilderness · ' : s.optional ? 'Via the Wilderness · ' : '')).join('');
+  if (!best?.ground) html += summitPacksHTML(game, spots, best);
   return html;
 }
 
