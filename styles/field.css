@@ -47,6 +47,70 @@
 #open-wardrobe { margin: 5px 0; }
 
 /* Fieldwork shares the equipment palette and the adjustable menu type. */
+.fw-summary {
+  display: block;
+  margin-block: 2px;
+  color: inherit;
+  font: 850 max(14px, var(--fs-sm))/1.3 var(--font);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#game-root #equipment-bonuses .eq-row .fw-summary { color: var(--sv-petrol); }
+.fw-status {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  margin-block: 4px;
+  font-size: max(14px, 1em);
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+.fw-status > b { font-weight: 900; }
+.fw-fitted {
+  padding: 7px 9px;
+  border-radius: 10px;
+  color: #143b36;
+  background: #e4f5ea;
+  text-shadow: none;
+}
+.fw-effect strong { margin-inline-end: 3px; font-weight: 850; }
+.fw-value { color: #125842; font-weight: 800; }
+.fw-value.fw-loss { color: #973c30; }
+.fw-value.fw-inactive { color: #665229; }
+#game-root #modal-body .fw-view :is(.fw-current, .fw-preview) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  padding: 10px;
+  border-radius: 15px;
+  border: 2px solid var(--wk-petrol);
+  background: #e4f5ea;
+}
+#game-root #modal-body .fw-view .fw-current .fw-status { margin: 0; padding: 0; font-size: inherit; }
+#game-root #modal-body .fw-current .fw-status > b { font-size: var(--fs-lead); color: #153e38; }
+#game-root #modal-body .fw-view .fw-current p { color: #344f49; font-size: max(14px, var(--fs-sm)); }
+#game-root #modal-body .fw-equipped {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+#game-root #modal-body .fw-view .fw-preview { border-color: #ba7b2e; background: #fff4d9; }
+#game-root #modal-body .fw-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: var(--fs-lead);
+  color: #764309;
+}
+#game-root #modal-body .fw-view .fw-preview-heading button { width: auto; }
+#game-root #modal-body .fw-view .fw-actions .fw-find {
+  justify-content: center;
+  background: var(--wk-mint);
+  text-align: center;
+}
 #game-root #modal-body .fw-view {
   display: grid;
   gap: 10px;

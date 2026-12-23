@@ -19,6 +19,32 @@ import { Inventory } from '../src/game/inventory.js';
 import { Equipment, isQuiver } from '../src/game/equipment.js';
 import { itemSources } from '../src/game/skillguide.js';
 import { portraitFor } from '../src/render/sprites.js';
+import { fieldworkEffects, fieldworkLabel, fieldworkStatus, fieldworkSummary } from '../src/ui/fieldworkStatus.js';
+
+test('Fieldwork distinguishes an original, a basic fitting and the actual find on a piece', () => {
+  const game = { equipment: new Equipment(null) };
+  const original = 'bronze_sword', basic = fieldGearId(original), find = 'field_find_bamboo';
+  const named = materialGearId(original, find);
+  assert.equal(fieldworkLabel('coins'), '');
+  assert.equal(fieldworkLabel(original), 'None');
+  assert.equal(fieldworkLabel(basic), 'Basic fitting');
+  assert.match(fieldworkStatus(game, basic), /No field find attached/);
+  assert.equal(fieldworkLabel(named), ITEMS[find].name);
+  assert.ok(fieldworkSummary(game, named).includes(ITEMS[find].name));
+  assert.match(fieldworkStatus(game, named), /% Armour pierce/);
+  assert.match(fieldworkStatus(game, named), /% Attack speed/);
+  assert.match(fieldworkStatus(game, named), /−[\d,]+ Melee power/);
+});
+
+test('separate find and fitting effects even when both improve Defence', () => {
+  const equipment = new Equipment(null);
+  const id = materialGearId('bronze_sword', 'field_find_logs');
+  equipment.enchants[id] = [{ stat: 'defence', value: 20 }];
+  const defence = fieldworkEffects({ equipment }, id).filter(e => e.key === 'defence');
+  assert.deepEqual(defence.map(e => e.fromFind), [false, true]);
+  assert.equal(defence.reduce((sum, e) => sum + e.amount, 0),
+    equipment.baseBonuses(id).defence - (equipment.baseBonuses('bronze_sword').defence || 0));
+});
 
 test('the field catalogues pair gear and preserve the original field roster alongside new hunts', () => {
   // 344 since #1186: sea grapes, kelp, abalone and sea sapphire finds, two
