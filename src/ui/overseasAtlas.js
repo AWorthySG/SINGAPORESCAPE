@@ -2,9 +2,10 @@ import { setGameInterval, clearGameTimer } from '../core/loop-controller.js';
 import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { expeditionReward } from '../data/expeditionRewards.js';
 import { getItem } from '../data/items.js';
-import { portArtSrc } from '../data/portArchitecture.js';
-import { TOWN_RAIDS } from '../data/townRaids.js';
-import { raidCargo, RAID_COIN_BONUS } from '../game/raidSupplies.js';
+import { portArtKey, portArtSrc } from '../data/portArchitecture.js';
+import { SETTLEMENT_RAIDS } from '../data/townRaids.js';
+import { raidCargo, RAID_COIN_BONUS, PILLAGE_COIN_BONUS } from '../game/raidSupplies.js';
+import { siegeRemaining } from '../game/siege.js';
 import { RAID_PLANS, raidTask } from '../game/raidObjectives.js';
 import { PORT_BY_NODE } from '../data/portResources.js';
 import { entryIssue } from '../game/expeditions.js';
@@ -14,12 +15,23 @@ import { actorPortrait, catalogueNodeArt } from '../render/sprites.js';
 import { openOverseasQuests } from './overseasQuests.js';
 
 const distance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-const layers = ['Towns', 'Landmarks', 'Bosses', 'Monsters', 'Resources', 'Local finds'];
+const settlements = 'Towns & villages';
+const layers = [settlements, 'Landmarks', 'Bosses', 'Monsters', 'Resources', 'Local finds'];
 const directions = 'The blue dot is you. Tap the map to mark a destination.';
+const raidFor = town => SETTLEMENT_RAIDS.find(place => place.id === town?.id);
+
+function recoveryTime(ms) {
+  const seconds = Math.ceil(ms / 1000);
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}
 
 // Map entries retain their real targets. A monster can wander and a tree can
 // regrow while the map is open. Prefer an available target over a closer wait.
 export function overseasPlaces({ world, player, npcs }, layer) {
+  if (layer === settlements) return [...overseasPlaces({ world }, 'Towns'), ...overseasPlaces({ world }, 'Villages')];
+  if (layer === 'Villages') return (world.villages || []).map(town => ({
+    town, at: town, name: town.name, picture: { src: portArtSrc(portArtKey(town.id, 'hall')) },
+  }));
   if (layer === 'Towns') return world.towns.map(town => ({
     town, at: town, name: town.name, picture: { src: 'assets/overseas/' + town.id + '.webp' },
   }));
@@ -91,7 +103,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
     const here = node(bar, 'strong', 'here');
     button(bar, 'quests', 'Town quests', () => {
       const restore = selected.sight || selected.town?.id || { x: selected.at.x, y: selected.at.y, label: selected.name };
-      openOverseasQuests(ui, () => openOverseasAtlas(ui, back, restore), selected.town?.id || selected.sight?.portTown || selected.questId);
+      openOverseasQuests(ui, () => openOverseasAtlas(ui, back, restore), selected.town?.port || selected.town?.id || selected.sight?.portTown || selected.questId);
     });
     button(bar, 'return', 'Return to Singapore', () => ui.returnToSingapore());
 
@@ -115,6 +127,13 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
     const me = node(chart, 'span', 'player');
     me.title = 'You are here';
     const hint = node(board, 'p', 'hint', directions);
+    const modes = node(board, 'div', 'modes');
+    modes.setAttribute('role', 'group');
+    modes.setAttribute('aria-label', 'Choose raid type');
+    let pillage = false;
+    const normal = button(modes, 'normal', 'Town raid', () => chooseMode(false));
+    const sack = button(modes, 'pillage', 'Pillage · +' + PILLAGE_COIN_BONUS + '% coins', () => chooseMode(true));
+    const recovery = node(board, 'p', 'recovery');
     const detail = node(board, 'div', 'detail');
     const portrait = node(detail, 'img', 'portrait');
     portrait.alt = '';
@@ -132,46 +151,79 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
     });
     const controls = node(detail, 'div', 'challenge');
     const difficulty = node(controls, 'select', 'tier');
-    difficulty.setAttribute('aria-label', 'Town raid difficulty');
+    difficulty.setAttribute('aria-label', 'Raid difficulty');
     const cargo = node(caption, 'span', 'cargo');
     const raid = button(controls, 'raid', 'Start raid', () => {
       if (game.world !== world || !selected.town) return;
-      const place = TOWN_RAIDS.find(t => t.id === selected.town.id);
-      const issue = entryIssue(game, place, difficulty.selectedIndex);
+      const place = raidFor(selected.town);
+      const issue = entryIssue(game, place, difficulty.selectedIndex, pillage);
       if (issue) { hint.textContent = issue; return; }
-      ui.openTownRaid(place.id, difficulty.selectedIndex);
+      ui.openTownRaid(place.id, difficulty.selectedIndex, pillage);
     });
     const plan = node(board, 'details', 'plan');
     const planLabel = node(plan, 'summary', 'plan-label');
     const planBody = node(plan, 'div', 'plan-body');
+    function chooseMode(attackBuildings) {
+      pillage = attackBuildings;
+      previewRaid();
+      refresh();
+    }
     function previewRaid() {
-      const place = TOWN_RAIDS.find(t => t.id === selected.town?.id);
+      const place = raidFor(selected.town);
       plan.hidden = cargo.hidden = !place || !!game.townRaid;
+      modes.hidden = cargo.hidden || !!place?.port;
       if (cargo.hidden) return;
+      normal.setAttribute('aria-pressed', String(!pillage));
+      sack.setAttribute('aria-pressed', String(pillage));
+      raid.textContent = pillage ? 'Start pillage' : 'Start raid';
+      raid.classList.toggle('oa-razing', pillage);
       const tier = difficulty.selectedIndex;
-      const goods = raidCargo(place, tier).map(([id, qty]) => qty + ' × ' + getItem(id).name);
-      goods.push(EXPEDITION_TIERS[tier].coins + ' coins');
-      if (!game.expeditions?.[place.id]?.[tier]) goods.push('First clear · ' + getItem(expeditionReward(place.id)).name);
+      const goods = raidCargo(place, tier, 0, pillage).map(([id, qty]) => qty + ' × ' + getItem(id).name);
+      const coins = EXPEDITION_TIERS[tier].coins;
+      goods.unshift(Math.round(coins * (pillage ? 1 + PILLAGE_COIN_BONUS / 100 : 1)) + ' coins');
+      const reward = expeditionReward(place.id);
+      if (reward && !game.expeditions?.[place.id]?.[tier]) goods.push('First clear · ' + getItem(reward).name);
       cargo.textContent = goods.join(' · ');
       const record = game.expeditions?.[place.id]?.[tier];
       const best = record ? ' · Best ' + (record.secured || 0) + '/3 · ' + (record.best / 1000).toFixed(1) + 's' : '';
-      planLabel.textContent = 'Optional objectives · Up to +' + (3 * RAID_COIN_BONUS) + '% coins' + best;
+      const max = 3 * RAID_COIN_BONUS + (pillage ? PILLAGE_COIN_BONUS : 0);
+      planLabel.textContent = (pillage ? 'Siege plan' : 'Optional objectives') + ' · Up to ' + Math.round(coins * (1 + max / 100)) + ' coins' + best;
       planBody.replaceChildren();
+      if (place.port) {
+        const role = focus?.portTown === place.id ? focus.sight : 'street';
+        const [building, story] = place.buildings[role] || place.buildings.street;
+        node(planBody, 'p', 'lore', building + ' · ' + story);
+      }
+      if (pillage) {
+        node(planBody, 'p', 'tactics', 'Ram up close for heavy blows or use Torch from range to burn a building over time. Raze a building first to stun its guard for 3 seconds. Buildings return after 5 minutes.');
+      }
       const [drop, amount] = raidCargo(place, tier, 1).at(-1);
-      node(planBody, 'p', 'reward', 'Each objective earns ' + amount + ' × ' + getItem(drop).name +
-        ' and +' + RAID_COIN_BONUS + '% coins on victory. Secure all three to double the base cargo too.');
+      node(planBody, 'p', 'reward', 'Reach each mint mark before its guard falls for ' + amount + ' × ' + getItem(drop).name +
+        ' and +' + RAID_COIN_BONUS + '% of base coins on victory. Secure all three to double the base cargo too.');
       for (const [district, foe] of [place.mini, place.defender, place.boss].entries()) {
         const task = raidTask(place, district);
         const row = node(planBody, 'div', 'street');
-        node(row, 'strong', 'street-name', (district + 1) + ' · ' + place.districts[district] + ' · ' + foe[1]);
+        let target = place.districts[district];
+        if (pillage) {
+          const role = ['street', 'hall', 'feature'][district];
+          const building = world.landmarks.find(o => o.portTown === place.id && o.sight === role);
+          if (building) {
+            target = building.def.name;
+            icon(row, { picture: { src: portArtSrc(building.art) } });
+          }
+        }
+        node(row, 'strong', 'street-name', (district + 1) + ' · ' + target + ' · ' + foe[1]);
         node(row, 'span', 'task', task.name + ' · ' + task.instruction + '. ' + task.effect + '.');
       }
-      const { phase, hint: dodge } = RAID_PLANS[place.id];
+      const { phase, hint: dodge } = RAID_PLANS[place.port || place.id];
       node(planBody, 'p', 'phase', place.boss[1] + ' at 50% HP · ' + phase + '. ' + dodge);
-      hint.textContent = 'Defeat three foes within 16 tiles of town centre. Reach the mint marks before each victory for extra cargo.';
+      hint.textContent = pillage
+        ? (place.port ? 'Pillage · +' + PILLAGE_COIN_BONUS + '% coins. ' : '') + 'Defeat three guards and raze their buildings. Stay within 16 tiles of the centre.'
+        : 'Defeat three foes within 16 tiles of town centre. Reach the mint marks before each victory for extra cargo.';
     }
     difficulty.onchange = previewRaid;
     const goal = button(board, 'goal', '', () => showQuest(selected.town?.id));
+    const raidLink = button(board, 'goal', 'View town raids', () => show(settlements, selected.sight.portTown));
     const list = node(root, 'div', 'list');
     list.setAttribute('role', 'group');
     list.setAttribute('aria-label', 'Destinations');
@@ -199,7 +251,21 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
         position(entry.pin, entry.at);
         const n = distance(player, entry.at);
         entry.distance.textContent = n ? n + (n === 1 ? ' tile' : ' tiles') : 'Here';
+        if (entry.town) {
+          const active = game.townRaid?.place.id === entry.town.id;
+          const left = active && game.townRaid.pillage ? 0 : siegeRemaining(game, entry.town.id);
+          entry.pin.classList.toggle('oa-rebuilding', left > 0);
+          entry.status.textContent = (entry.town.port ? 'Village' : 'Town') +
+            (active ? ' · Raid in progress' : left > 0 ? ' · Rebuilding ' + recoveryTime(left) : entry.town.port ? ' · Pillage' : '');
+        }
       }
+      const remaining = town && siegeRemaining(game, town.id);
+      recovery.hidden = !remaining || !!game.townRaid;
+      if (!recovery.hidden) {
+        recovery.textContent = 'Rebuilding · Pillage available in ' + recoveryTime(remaining)
+          + (town.port ? '.' : '. You can still start a town raid.');
+      }
+      raid.disabled = !!(pillage && remaining);
       const step = overseasGoal(game, selected.questId);
       quest.hidden = !step;
       if (step) {
@@ -223,14 +289,15 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       const inTown = town && distance(player, town) <= 12;
       controls.hidden = !inTown || !!game.townRaid;
       walk.hidden = !!inTown;
-      walk.textContent = selected.sight ? 'Visit' : obj ? 'Go to resource' : 'Walk here';
+      walk.textContent = selected.sight ? 'Visit' : obj ? 'Go to resource' : town?.port ? 'Walk to village' : 'Walk here';
       const loc = world.zoneAt(at.x, at.y)?.name || world.country;
       const def = at.def;
       const local = obj && PORT_BY_NODE[obj.objId];
       const level = def?.level || def?.catches?.[0]?.level || 1;
       const info = selected.district || (!def ? loc : (obj ? SKILL_BY_ID[def.skill]?.name || def.skill : def.boss ? 'Boss' : 'Monster')
         + ' · Lv ' + level + (local ? ' · ' + local.name : '') + ((obj ? at.depleted : !at.alive) ? ' · Respawning' : ''));
-      summary.textContent = (town ? inTown ? 'In town' : 'Enter town to raid' : info) + ' · ' + at.x + ', ' + at.y;
+      const type = town?.port ? 'village' : 'town';
+      summary.textContent = (town ? (inTown ? 'In ' + type : 'Enter ' + type + ' to raid') : info) + ' · ' + at.x + ', ' + at.y;
     }
 
     function choose(place) {
@@ -245,11 +312,13 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       marker.hidden = !!place.pin;
       portrait.hidden = !place.sight;
       if (place.sight) portrait.src = place.picture.src;
-      const step = place.town && overseasGoal(game, place.town.id);
+      const step = place.town && !place.town.port && overseasGoal(game, place.town.id);
       goal.hidden = !step;
       if (step) goal.textContent = 'Show quest · ' + step.text;
+      raidLink.hidden = !place.sight?.portTown || !!game.townRaid;
       const local = place.obj && PORT_BY_NODE[place.obj.objId];
       hint.textContent = local ? local.use : place.sight?.def.examine || directions;
+      pillage = !!place.town?.port;
       if (place.town) {
         difficulty.replaceChildren();
         const cleared = game.expeditions?.[place.town.id]?.length || 0;
@@ -292,9 +361,11 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
         const { town, name } = entry;
         const row = entry.row = button(list, 'row', '', () => choose(entry));
         icon(row, entry);
-        node(row, 'span', 'label', name);
+        const text = node(row, 'span', 'label', name);
+        if (town) entry.status = node(text, 'small', 'status');
         entry.distance = node(row, 'distance');
         const pin = entry.pin = button(pins, town ? 'town' : 'pin', '', () => choose(entry));
+        if (town?.port) pin.classList.add('oa-village');
         pin.title = name;
         pin.tabIndex = -1; // All the same destinations are keyboard accessible in the list.
         pin.setAttribute('aria-label', name);
@@ -306,14 +377,19 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
         || entries.find(entry => entry.sight && entry.sight === initial);
       if (target) {
         choose(target);
-        if (target.sight) list.scrollTop = target.row.offsetTop - list.offsetTop;
+        list.scrollTop = target.row.offsetTop - list.offsetTop;
       }
       else if (initial && Number.isInteger(initial.x) && Number.isInteger(initial.y) && world.inBounds(initial.x, initial.y)) selectTile(initial);
       else choose(entries.reduce((best, item) => !best || distance(item.at, player) < distance(best.at, player) ? item : best, null)
         || { at: player, name: 'Current position' });
     }
 
-    show(focus?.sight ? 'Landmarks' : 'Towns', focus);
+    // Village signs open by ID, while their buildings pass the world object.
+    // Both lead directly to the same pillage briefing.
+    const village = world.villages?.find(v => v.id === focus?.portTown);
+    if (village || focus?.pillage) plan.open = true;
+    show(!village && focus?.sight ? 'Landmarks' : settlements, village?.id || focus?.pillage || focus);
+    if (focus?.pillage && selected.town?.id === focus.pillage) chooseMode(true);
     const timer = setGameInterval(refresh, 500);
     ui.modal.leaveArena = () => clearGameTimer(timer);
   }, { back });

@@ -41,6 +41,56 @@
   --mg-lift: 0 2px 0 rgb(20 32 43 / 20%);
 }
 
+/* Country navigation is shared by the node list and the picture galleries. */
+#game-root #modal-body .sg-country-nav { container: source-countries / inline-size; }
+#game-root #modal-body .sg-country-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+}
+#game-root #modal-body .sg-country-tabs button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 4px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 12px;
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+  box-shadow: var(--mg-lift);
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+  cursor: pointer;
+}
+#game-root #modal-body .sg-country-tabs button:hover { background: var(--mg-mint-soft); }
+#game-root #modal-body .sg-country-tabs button[aria-pressed="true"] {
+  color: var(--mg-on-petrol);
+  background: var(--mg-petrol-band);
+}
+#game-root #modal-body .sg-country-tabs span {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--mg-sky-soft);
+  color: var(--mg-ink);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .sg-country-tabs [aria-pressed="true"] span { background: var(--mg-mint); }
+#game-root #modal-body .sg-country-help {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: 9px 12px; border-radius: 12px;
+  color: var(--mg-ink); background: var(--mg-sky-soft);
+  font: 800 var(--fs-xs) / 1.4 var(--font);
+}
+#game-root #modal-body .sg-country-help > span { flex: 1 1 14em; }
+@container source-countries (max-width: 490px) {
+  #game-root #modal-body .sg-country-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .sgx-fish-more { margin-top: 4px; }
 .sgx-fish-more summary { cursor: pointer; font-size: var(--fs-xs); font-weight: 800; }
 .sgx-gives .sgx-fish { max-width: 100%; flex-wrap: wrap; }
@@ -175,6 +225,31 @@
   font-variant-numeric: tabular-nums;
 }
 #game-root #modal-body .sg-gallery-count span { color: var(--mg-petrol); font-weight: 900; }
+#game-root #modal-body .sg-resource-origins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+}
+#game-root #modal-body .sg-gallery-card > .sg-resource-origins { justify-content: center; }
+#game-root #modal-body .sg-resource-origin {
+  padding: 2px 6px;
+  color: #20544c;
+  background: #dcf6e4;
+  border: 1px solid #87bfa6;
+  border-radius: 8px;
+  font: 900 max(14px, var(--fs-xs))/1.15 var(--font);
+}
+#game-root #modal-body .sg-resource-origin[data-origin="Malaysia"] {
+  color: #20446b;
+  background: #dfedff;
+  border-color: #99b8dd;
+}
+#game-root #modal-body .sg-resource-origin[data-origin="Indonesia"] {
+  color: #843d2e;
+  background: #ffe6dc;
+  border-color: #ddaa9b;
+}
 #game-root #modal-body .sg-gallery-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr));

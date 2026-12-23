@@ -57,6 +57,7 @@ export class World {
     this.npcSpawns = data.npcSpawns;
     this.zones = data.zones || [];
     this.towns = data.towns || [];   // [x0, y0, x1, y1] of each outer town
+    this.villages = data.villages || [];   // Raidable settlements outside town safe zones
     this.resourceZones = data.resourceZones || [];   // { id, name, skill, cx, cy, x0..y1 } (world.js, resourcezones.js)
     this.groves = data.groves || [];   // patches thick with one kind of tree, { id, name, objId, region, cx, cy, x0..y1, count } (groves.js)
     const stations = data.stations ?? (forward ? STATIONS.map((station) => this.authoredTile({ ...station, access: GEOGRAPHIC_PLACE_BY_ID[station.id]?.access })) : STATIONS);
@@ -73,6 +74,9 @@ export class World {
     this._embers = this._oix = null;
     this.objectByTile = new Map();
     this._gatheringOrigins = new Map();
+    // Keep the saved pick list across trips, but only route to resources on
+    // this map. Depletion and respawning do not change a site's country.
+    this.gatheringTypes = new Set();
     this.landmarks = [];   // the multi-tile set pieces, drawn by their own short list (renderer.js)
     this.groundItems = [];
     this.baseBlocked = new Uint8Array(this.width * this.height);
@@ -252,6 +256,7 @@ export class World {
   addObject(objId, x, y, extra = {}) {
     const def = getObject(objId);
     const inst = { uid: uid(), objId, def, x, y, respawnTimer: 0, ...extra };
+    if (def.skill) this.gatheringTypes.add(objId);
     if (def.waterRoots && this.terrainAt(x, y) === TERRAIN.WATER) inst.waterRoots = true;
     if (def.type === 'fire') inst.lifetime = FIRE_LIFETIME_TICKS;
     this._timers.attach(inst);

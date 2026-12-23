@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EXPEDITION_TIERS } from '../src/data/expeditions.js';
 import { expeditionQuality, expeditionReward } from '../src/data/expeditionRewards.js';
-import { TOWN_RAIDS } from '../src/data/townRaids.js';
+import { orderSiege, readSiegeRuins, refreshRuins, siegeRemaining } from '../src/game/siege.js';
+import { TOWN_RAIDS, VILLAGE_RAIDS } from '../src/data/townRaids.js';
 import { buildOverseasWorld } from '../src/data/overseasWorld.js';
 import Malaysia from '../src/data/travelMalaysia.js';
 import Indonesia from '../src/data/travelIndonesia.js';
@@ -158,4 +159,65 @@ test('the three optional street objectives apply once and only pay on victory', 
   for (const [i, [id, qty]] of bonus.entries()) assert.equal(g.inventory.count(id) - before[i], qty);
   assert.equal(readExpeditions(g.expeditions)[place.id][0].secured, 3);
   assert.equal(payExpedition(g, raid), null);
+});
+
+test('pillage accepts either attack order, pays once and leaves temporary ruins', () => {
+  for (const country of ['Malaysia', 'Indonesia']) {
+    const g = traveller(country), { world, player } = g;
+    for (const place of [...TOWN_RAIDS, ...VILLAGE_RAIDS].filter(p => p.country === country)) {
+      const { x, y } = (place.port ? world.villages : world.towns).find(t => t.id === place.id);
+      const stand = (x, y) => Object.assign(player, { x, y, tx: x, ty: y, fx: x, fy: y });
+      stand(x, y);
+      const coins = g.inventory.count('coins');
+      if (place.port) assert.equal(startTownRaid(g, place, 0), false);
+      assert.ok(startTownRaid(g, place, 0, true), place.id);
+      const raid = g.townRaid;
+      for (let i = 0; i < 3; i++) {
+        const { structure, foe } = raid;
+        assert.equal(raid.district, i);
+        assert.equal(structure.siege.hp, 100);
+        const defeat = () => { foe.takeDamage(foe.hp); g.killNpc(foe); };
+        if (i !== 1) defeat();
+        assert.equal(payExpedition(g, raid), null);
+        stand(structure.x + 1, structure.y + 1);
+        assert.ok(orderSiege(g, i === 1 ? 'ram' : 'torch'));
+        for (let step = 0; step < 15 && structure.siege.hp; step++) {
+          g.resolvePlayerAction();
+          g.tickCount++;
+          tickTownRaid(g);
+        }
+        assert.equal(structure.siege.hp, 0);
+        if (i === 1) {
+          assert.ok(foe.stunTicks > 0);
+          defeat();
+        }
+      }
+      assert.equal(g.townRaid, null);
+      assert.equal(payExpedition(g, raid), null);
+      assert.equal(g.inventory.count('coins'), coins + Math.round(EXPEDITION_TIERS[0].coins * 1.5));
+      assert.equal(readExpeditions(g.expeditions)[place.id][0].wins, 1);
+      assert.equal(readSiegeRuins(g.siegeRuins)[place.id].count, 3);
+      assert.ok(siegeRemaining(g, place.id));
+      assert.equal(startTownRaid(g, place, 0, true), false);
+      g.siegeRuins[place.id].until = Date.now() + 30000;
+      refreshRuins(g, true);
+      assert.ok(raid.buildings.every(b => b.siege.rebuilding));
+      g.siegeRuins[place.id].until = Date.now() - 1;
+      refreshRuins(g, true);
+      assert.ok(raid.buildings.every(b => !b.siege));
+    }
+  }
+});
+
+test('leaving a siege keeps only fallen buildings and preserves the regular town raid', () => {
+  const g = traveller('Malaysia'), place = TOWN_RAIDS[0];
+  assert.ok(startTownRaid(g, place, 0, true));
+  const raid = g.townRaid;
+  raid.structure.siege.burning = true;
+  for (let i = 0; i < 13; i++) { g.tickCount++; tickTownRaid(g); }
+  stopTownRaid(g);
+  assert.equal(g.siegeRuins[place.id].count, 1);
+  assert.equal(g.expeditions?.[place.id], undefined);
+  assert.ok(startTownRaid(g, place, 0));
+  stopTownRaid(g);
 });

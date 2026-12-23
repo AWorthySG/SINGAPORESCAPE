@@ -9,6 +9,7 @@ import { STATION_MOUNTS } from './rail/roofMounts.js';
 import { stationArtSrc } from '../data/transport.js';
 import { drawStreetArt } from './streetArt.js';
 import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
+import { drawSiegeBuilding } from './siegeArt.js';
 import { drawFoliage, foliageArt, foliageKind, resourceArt, FOLIAGE_BASE_PIXELS } from './foliage.js';
 import { resourceBounds, resourceLook, tileHash } from './resourceLooks.js';
 import { rasterDensity } from './raster.js';
@@ -54,6 +55,7 @@ import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
 import { COMMUNITY_GARDENS, FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { ISLAND_GATHERING } from '../data/islandGathering.js';
 import { PORT_RESOURCES } from '../data/portResources.js';
+import { RAID_VILLAGES } from '../data/raidVillages.js';
 import { GENERATION_ONLY_SCENERY, HERITAGE_FACADES, OBJECTS } from '../data/objects.js';
 import { PORT_SIGHTS, PORT_BOXES, PORT_TREES, PORT_ORES, PORT_REEFS, PORT_CROPS, COUNTRY_PLANTS,
   portArtKey, portArtSrc, worksiteKey } from '../data/portArchitecture.js';
@@ -3466,6 +3468,9 @@ const WORLD_ART = {
 for (const town of Object.keys(PORT_SIGHTS)) {
   for (const [role, box] of Object.entries(PORT_BOXES)) WORLD_ART[portArtKey(town, role)] = box;
 }
+for (const { id, buildings } of RAID_VILLAGES) {
+  for (const role of Object.keys(buildings)) WORLD_ART[portArtKey(id, role)] = PORT_BOXES[role];
+}
 for (const id of PORT_TREES) WORLD_ART[worksiteKey(id)] = [72, 80, 15];
 for (const id of PORT_ORES) WORLD_ART[worksiteKey(id)] = [42, 36, 14];
 for (const id of PORT_REEFS) WORLD_ART[worksiteKey(id)] = DIVE_BED_BOX;
@@ -3972,6 +3977,12 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
     return;
   }
   if (readyArt(art)) {
+    if (obj.siege && (obj.siege.active || obj.siege.hp < 100 || obj.siege.burning || obj.siege.rebuilding)) {
+      sprites?.flush();
+      drawSiegeBuilding(ctx, obj.siege, worldCutout(art), key, artRect(art, key, cx, cy),
+        time, low || still, upperAlpha, light, cachedBitmap);
+      return;
+    }
     const r = t === 'pen' || t === 'waupole' || t === 'birdhook' ? artRect(art, key, cx, cy) : null;
     if (t === 'birdhook') hookBird(ctx, obj, r, low ? 0 : time, false);   // behind the cage's bars
     if ((t === 'forage' || t === 'garden' || t === 'reclaim') && obj.depleted) {
