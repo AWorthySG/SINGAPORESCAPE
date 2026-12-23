@@ -14,6 +14,7 @@ import { christmasCrafts } from './christmas.js';
 import { lanternGearRecipes } from './lanternMarket.js';
 import { monsoonGearRecipes } from './monsoonGear.js';
 import { ISLAND_GATHERING } from './islandGathering.js';
+import { PORT_RESOURCES } from './portResources.js';
 import { alignResourceXp, spaceWorkshop, workshopTier } from './resourcelevels.js';
 
 // Keep the original level 425 XP rate for finished gear. Making one of the
@@ -184,6 +185,9 @@ export const CRAFT = [
   ...spaceWorkshop(ISLAND_GATHERING.map(({ tier, logs, stone, result, craftXp }) => ({
     result, level: tier, xp: craftXp, tool: 'chisel', inputs: [{ id: logs, qty: 2 }, { id: stone, qty: 1 }],
   }))),
+  ...PORT_RESOURCES.map(({ drop, count = 1, result, qty }) => ({
+    result, qty, level: 1, xp: 6, inputs: [{ id: drop, qty: count }], overseasMaterial: true,
+  })),
 ];
 alignResourceXp(CRAFT, 'xp', 'level', { tierOf: workshopTier });
 CRAFT.push(...monsoonGearRecipes(CRAFT));

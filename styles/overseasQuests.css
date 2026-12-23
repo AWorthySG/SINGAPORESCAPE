@@ -90,3 +90,60 @@
   color: #fff9eb;
   border-radius: 12px;
 }
+
+/* The overworld objective uses the existing space above the movement pad.
+   Keep the raid controls inside that scroll area on short screens. */
+#game-root #quest-tracker .cm-goals { padding: 0; gap: 4px; min-width: 0; }
+#game-root #quest-tracker .cm-goals button { pointer-events: auto; padding-inline: 4px; }
+#game-root #quest-tracker .oq-country { align-items: center; justify-content: space-between; }
+#game-root #quest-tracker .oq-country button {
+  flex: 0 1 auto;
+  background: var(--oc-gold-soft);
+  font-size: var(--fs-xs);
+}
+#game-root #quest-tracker .oq-raid-head {
+  justify-content: space-between;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  line-height: 1.16;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+#game-root #quest-tracker .oq-raid-head b {
+  flex: none;
+  margin-inline-start: auto;
+  padding: 2px 6px;
+  background: var(--oc-gold-soft);
+  color: var(--oc-ink);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+#game-root #quest-tracker .oq-raid-head::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin: 0 4px 3px 2px;
+}
+#game-root #quest-tracker .oq-raid-head[aria-expanded="false"]::after { transform: rotate(-45deg); margin-bottom: 0; }
+#game-root #quest-tracker .oq-raid {
+  font: 800 var(--fs-xs) / 1.2 var(--font);
+  color: var(--oc-ink);
+  text-wrap: pretty;
+}
+#game-root #quest-tracker .oq-raid > div { flex-wrap: nowrap; }
+#game-root #quest-tracker .oq-raid button {
+  min-width: 0;
+  font: 900 var(--fs-xs) / 1.1 var(--font);
+  overflow-wrap: anywhere;
+}
+#game-root #quest-tracker .oq-raid :is([data-country-go="engage"], [data-country-go="stay"]) { background: var(--oc-mint); }
+#game-root #quest-tracker .oq-raid [data-country-go="abandon"] { background: var(--oc-rose-soft); }
+@media (pointer: coarse) {
+  #game-root #quest-tracker .cm-goals { pointer-events: auto; }
+  #game-root #quest-tracker .oq-raid button { position: relative; min-height: 30px; }
+  #game-root #quest-tracker .oq-raid button::before { content: ""; position: absolute; inset: -7px 0; }
+}

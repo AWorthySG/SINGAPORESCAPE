@@ -903,7 +903,8 @@ test('every boss and champion-able monster has a battle-bar portrait', async () 
     if (!d.attackable) continue;
     const pr = portraitFor(id, d);
     assert.match(pr?.src || '', /\.webp\?v=\d+$/, `${id} has a versioned portrait`);
-    if (d.boss) assert.ok(pr.src.includes('/bosses/'), `${id} uses boss art`);
+    if (d.country) assert.equal(pr.src.split('?')[0], 'assets/creatures/overseas/' + id + '.webp');
+    else if (d.boss) assert.ok(pr.src.includes('/bosses/'), `${id} uses boss art`);
   }
 });
 

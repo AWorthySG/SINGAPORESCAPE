@@ -66,6 +66,12 @@
 #game-root .oa-name { font-size:var(--fs-lg); }
 #game-root .oa-summary { font-size:var(--fs-sm); }
 #game-root .oa-detail .oa-walk { background:#97e1b5; }
+#game-root .oa-cargo { color:#ffdf9a; font:800 var(--fs-sm)/1.35 var(--font); }
+#game-root .oa-challenge { display:grid; gap:6px; flex:0 1 155px; }
+#game-root .oa-tier {
+  width:100%; font:900 var(--fs-sm)/1.2 var(--font); padding:7px; min-height:44px;
+  border:var(--oa-line); border-radius:12px; background:var(--wk-cream-hi); color:var(--wk-ink);
+}
 #game-root .oa-detail .oa-raid { background:#ffdb88; }
 #game-root .oa-root .oa-goal { width:100%; margin-top:7px; background:#ffecbe; }
 #game-root .oa-list {
@@ -87,5 +93,7 @@
   #game-root .oa-bar button { flex:auto; padding-inline:4px; }
   #game-root .oa-root .oa-list { contain:none; max-height:34dvh; }
   #game-root .oa-town-name { font-size:12px; }
-  #game-root .oa-root .oa-detail button { max-width:40%; }
+  #game-root .oa-root .oa-detail > button { max-width:40%; }
+  #game-root .oa-detail { flex-wrap:wrap; }
+  #game-root .oa-challenge { flex:1 0 100%; grid-template-columns:1fr 1fr; }
 }

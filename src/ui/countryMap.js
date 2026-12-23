@@ -82,7 +82,7 @@ export function returnToSingapore(ui) {
 
 // The modal pauses the simulation only during the crossing. It is removed
 // before gameplay resumes, leaving the normal canvas, controls and HUD.
-export function openCountryMap(ui, country, back = null) {
+export function openCountryMap(ui, country, back = null, onArrival = null) {
   const game = ui.game, origin = game.world;
   const returning = country === 'Singapore';
   if (returning !== !!origin.country || (!returning && !Object.hasOwn(charts, country))) return;
@@ -117,6 +117,7 @@ export function openCountryMap(ui, country, back = null) {
       if (origin !== game.world || !changeCountry(game, scene)) return close();
       close();
       game.msg(returning ? 'Welcome back to Singapore.' : 'Welcome to ' + country + '. Speak to a town guide for quests. Open Map to find your way home.', 'system');
+      onArrival?.();
     }).catch(error => {
       if (signal.aborted || ui.modal !== modal) return;
       console.error('Travel interrupted', error);
@@ -124,7 +125,7 @@ export function openCountryMap(ui, country, back = null) {
       root.replaceChildren(card);
       el(card, 'h2', '', 'Travel interrupted');
       el(card, 'p', '', 'Current map · ' + (game.world.country || 'Singapore'));
-      if (origin === game.world) button(card, 'back', 'Try again', () => openCountryMap(ui, country, back));
+      if (origin === game.world) button(card, 'back', 'Try again', () => openCountryMap(ui, country, back, onArrival));
       button(card, 'back', 'Resume playing', close);
     });
   }, { locked: true });

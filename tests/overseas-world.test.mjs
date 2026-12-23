@@ -2,10 +2,12 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/game/world.js';
+import { townPortrait } from '../src/render/sprites.js';
 import { NPCS } from '../src/data/npcs.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { TOWN_RAIDS } from '../src/data/townRaids.js';
 import { OVERSEAS_BOARDS } from '../src/data/overseasQuests.js';
+import { PORT_RESOURCES } from '../src/data/portResources.js';
 import { buildOverseasWorld } from '../src/data/overseasWorld.js';
 import malaysia from '../src/data/travelMalaysia.js';
 import indonesia from '../src/data/travelIndonesia.js';
@@ -37,6 +39,21 @@ for (const [country, chart] of [['Malaysia', malaysia], ['Indonesia', indonesia]
     assert.equal(world.stations.length, 0);
     assert.deepEqual(world.towns.map(t => t.id), TOWN_RAIDS.filter(t => t.country === country).map(t => t.id));
     const distance = walkingDistance(world);
+    const local = PORT_RESOURCES.filter(r => r.country === country);
+    assert.deepEqual(local.map(r => r.node.skill).sort(), ['foraging', 'hunter', 'mining', 'woodcutting']);
+    for (const { id, country: origin, drop } of PORT_RESOURCES) {
+      const nodes = world.objects.filter(o => o.objId === id);
+      if (country !== origin) {
+        assert.equal(nodes.length, 0, id + ' belongs to ' + origin);
+        continue;
+      }
+      assert.ok(nodes.length >= 3, id + ' has several gathering sites');
+      const def = nodes[0].def;
+      assert.equal(def.level, 1);
+      assert.equal(def.type === 'hunt' ? def.gives[0].id : def.gives, drop);
+      assert.ok(nodes.some(o => Math.min(distance(o.x + 1, o.y), distance(o.x - 1, o.y),
+        distance(o.x, o.y + 1), distance(o.x, o.y - 1)) < Infinity), id + ' can be reached');
+    }
     for (const o of world.objects) {
       assert.ok(OBJECTS[o.objId], o.objId);
       if (o.def.type === 'fishing') {
@@ -54,7 +71,15 @@ for (const [country, chart] of [['Malaysia', malaysia], ['Indonesia', indonesia]
       const near = at => Math.max(Math.abs(at.x - x), Math.abs(at.y - y)) <= 22;
       assert.ok(world.landmarks.some(o => near(o) && o.overseasTown === id));
       assert.ok(world.objects.some(o => near(o) && o.def.type === 'fishing' && o.def.level === 1));
-      assert.ok(data.npcSpawns.some(s => near(s) && s.opts?.overseasTown === id && !s.wander));
+      const giver = data.npcSpawns.find(s => near(s) && s.opts?.overseasTown === id && !s.wander);
+      assert.equal(giver.npcId, id + '_guide');
+      assert.equal(NPCS[giver.npcId].name, OVERSEAS_BOARDS[id].giver);
+      for (const role of ['guide', 'shop', 'hawker']) {
+        const resident = id + '_' + role;
+        assert.ok(data.npcSpawns.some(s => near(s) && s.npcId === resident));
+        assert.equal(NPCS[resident].shop, { shop: 'general', hawker: 'hawker' }[role]);
+        assert.equal(townPortrait(resident).src, 'assets/creatures/townsfolk/' + resident + '.webp');
+      }
       assert.ok(data.npcSpawns.some(s => near(s) && NPCS[s.npcId].boss));
       for (const { tasks } of OVERSEAS_BOARDS[id].quests) {
         for (const { kind, target } of tasks) {

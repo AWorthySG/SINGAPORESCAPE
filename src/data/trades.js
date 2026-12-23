@@ -6,6 +6,7 @@
 //   Hunter     work traps and trails out in the wild for feathers, meat and hides.
 
 import { PROFESSION_FLETCH } from './professions.js';
+import { PORT_RESOURCES, portNode } from './portResources.js';
 import { EMPYREAN_LEVEL, TOOL_TIERS, TOOL_LOGS, TOOL_BAR_XP, toolId } from './tooltiers.js';
 import { BEE_POTIONS } from './beekeeping.js';
 import { COMMUNITY_GARDENS, TRADE_CROPS } from './islandTrades.js';
@@ -411,6 +412,9 @@ export const HUNT = {
     gives: [{ id: 'moon_hare_fluff' }], color: '#c1ccff',
     examine: 'Silver prints skip across the grass. Tiny clouds of moon hare fluff catch in the clover.' },
 };
+for (const resource of PORT_RESOURCES) {
+  if (resource.node.type === 'hunt') HUNT[resource.id] = portNode(resource);
+}
 spaceResources(Object.values(HUNT));
 
 // Authored sites for the new grounds, in the original world coordinates.

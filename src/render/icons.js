@@ -17,6 +17,7 @@ import { WAU_KITES } from '../data/wau.js';
 import { SONGBIRDS } from '../data/songbirds.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '../data/accessories.js';
 import { BOSS_REWARDS } from '../data/bossRewards.js';
+import { SUMMIT_REWARDS, OUTPOST_REWARDS } from '../data/summitGear.js';
 import { EXPANDED_SIGS } from '../data/bossWeapons.js';
 import { CHAMPION_GEAR } from '../data/championGear.js';
 import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
@@ -24,6 +25,7 @@ import { PROFESSION_BY_ID, PROFESSIONS } from '../data/professions.js';
 import { RECLAIM_ITEMS } from '../data/freeganism.js';
 import { ISLAND_TRADES, TRADE_ITEM_ART } from '../data/islandTrades.js';
 import { ISLAND_GATHERING } from '../data/islandGathering.js';
+import { PORT_RESOURCES } from '../data/portResources.js';
 import { NEW_FISH } from '../data/freshCatches.js';
 import { TRAILS } from '../data/hiddenTrails.js';
 import { MONSOON_RELICS } from '../data/monsoonRelics.js';
@@ -608,7 +610,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   I.holy_beads = I.temple_pendant = I.starlit_pendant = I.pearl_amulet = I.amulet_of_power;
   const rewardGear = [
     ...[...CRAFTED_ACCESSORIES, ...RESTORED_ACCESSORIES, ...TEXTILE_ACCESSORIES].map(([id, , slot]) => [id, slot]),
-    ...Object.values(BOSS_REWARDS).flat().map(({ id, equip }) => [id, equip.slot]),
+    ...Object.values({ ...BOSS_REWARDS, ...SUMMIT_REWARDS, ...OUTPOST_REWARDS }).flat().map(({ id, equip }) => [id, equip.slot]),
     ...CHAMPION_GEAR.map(({ id, slot }) => [id, slot]),
   ];
   const rewardFallback = {
@@ -1097,6 +1099,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
+    ...PORT_RESOURCES.map(r => r.drop),
     ...ISLAND_GATHERING.flatMap(({ logs, stone, result }) => [logs, stone, result]),
     ...TRAILS.map(t => t.item),
     ...Object.keys(PARADE_LIGHTS),

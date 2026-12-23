@@ -316,7 +316,7 @@ export function bulkPicks(game, filters = {}, exclude = null) {
     if (!s || s.id === exclude || !isSalvageable(s.id) || out.some((o) => o.id === s.id)) continue;
     if (exclude && !sameKind(exclude, s.id)) continue;
     const item = getItem(s.id);
-    if (isUniqueGear(s.id) || item.championGear || item.classEquipment || item.aworthy || item.highTier) continue;
+    if (isUniqueGear(s.id) || item.championGear || item.classEquipment || item.aworthy || item.highTier || item.bossReward) continue;
     if ((oc || bt) && !((oc && offClass(game, s.id)) || (bt && belowWornTier(game, s.id)))) continue;
     // Never a copy better than what you wear: each copy is weighed with its
     // own quality, and only the plainest copies up to the first such one are

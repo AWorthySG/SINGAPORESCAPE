@@ -1,12 +1,14 @@
 import { EXPEDITIONS, EXPEDITION_TIERS } from '../data/expeditions.js';
 import { TOWN_RAIDS } from '../data/townRaids.js';
 import { expeditionReward, expeditionQuality } from '../data/expeditionRewards.js';
+import { getItem } from '../data/items.js';
+import { raidCargo, raidSupplyState } from './raidSupplies.js';
 import { dpsNow, hitReductionNow } from './statsheet.js';
 
 const destinations = new Set([...EXPEDITIONS, ...TOWN_RAIDS]);
 
-// Only the trophy book survives a reload. No timers, borrowed health or
-// pending prizes are ever part of a save. A tier requires every earlier one.
+// The trophy book stores completed runs. No timers, borrowed health or
+// unfinished fights survive a reload. A tier requires every earlier one.
 export function readExpeditions(raw) {
   const book = {};
   for (const { id } of destinations) {
@@ -25,6 +27,7 @@ export function readExpeditions(raw) {
 
 export function entryIssue(g, place, tier) {
   if (!destinations.has(place) || !Number.isInteger(tier) || !EXPEDITION_TIERS[tier]) return 'Choose a destination and difficulty.';
+  if (g.townRaid) return 'Finish or leave your current town raid first.';
   if (tier > (g.expeditions?.[place.id]?.length || 0)) return 'Clear ' + EXPEDITION_TIERS[tier - 1].name + ' here first.';
   if (place.country) {
     const town = g.world.towns?.find(t => t.id === place.id);
@@ -63,7 +66,7 @@ export function expeditionStats(g) {
 }
 
 export function startExpedition(g, place, tier, random = Math.random) {
-  if (entryIssue(g, place, tier)) return null;
+  if (place?.country || entryIssue(g, place, tier)) return null;
   const stats = expeditionStats(g);
   const choices = [0, 1, 2];
   for (let i = 2; i > 0; i--) {
@@ -73,7 +76,7 @@ export function startExpedition(g, place, tier, random = Math.random) {
   return {
     place, tier, rules: EXPEDITION_TIERS[tier], stats, choices, cls: g.jobClass,
     stage: 'puzzle', hp: stats.hp, elapsed: 0, wounds: 0, guards: 0, dodges: 0,
-    risk: false, solved: false, paid: false, captured: 0,
+    risk: false, solved: false, paid: false,
   };
 }
 
@@ -88,12 +91,6 @@ const ALL = 7;
 const flag = n => 1 << n;
 const except = n => ALL ^ flag(n);
 export const dangerAt = (run, lane) => Boolean(run.danger & flag(lane));
-export const capturedDistrict = (run, lane) => Number.isInteger(lane) && lane >= 0 && lane < 3 && Boolean(run.captured & flag(lane));
-
-function districtHint(run) {
-  const missing = run.place.districts.findIndex((_, lane) => !capturedDistrict(run, lane));
-  return 'Strike from ' + run.place.districts[missing] + ' to capture it.';
-}
 
 function telegraph(run) {
   const { place, lane } = run;
@@ -128,7 +125,6 @@ export function enterChamber(run, risk = false) {
   const health = !run.final ? 195 : risk ? 485 : 390;
   run.foeHp = run.foeMax = Math.round(health * run.rules.hp);
   run.lane = 1;
-  run.captured = 0;
   run.hitAt = run.hurtAt = -Infinity;
   run.damage = 0;
   run.lastStrike = run.elapsed - run.stats.speed;
@@ -139,23 +135,9 @@ export function enterChamber(run, risk = false) {
   run.danger = 0;
   run.next = run.elapsed + 950;
   run.notice = run.final ? run.place.move + ' · Watch the lanes.' : 'Tap Strike to attack.';
-  if (run.final && run.place.districts) run.notice = 'Land a hit from each district to take the town.';
 }
 
 function hurtFoe(run, damage) {
-  // The sentry never claims territory. Only a landed strike, burst or
-  // melee counter in the final chamber can take the current district.
-  if (run.final && run.place.districts && damage > 0) {
-    const fresh = !capturedDistrict(run, run.lane);
-    run.captured |= flag(run.lane);
-    const held = run.captured !== ALL && damage >= run.foeHp;
-    if (held) damage = run.foeHp - 1;
-    // Don't hide a live movement or Guard warning behind a capture.
-    if (!run.danger || run.guarding) {
-      if (held) run.notice = districtHint(run);
-      else if (fresh) run.notice = run.place.districts[run.lane] + ' captured!';
-    }
-  }
   run.foeHp = Math.max(0, run.foeHp - damage);
   run.damage = damage;
   run.hitAt = run.elapsed;
@@ -212,17 +194,23 @@ export function advanceExpedition(run, ms) {
   run.previous = run.danger;
   run.danger = 0;
   run.guarding = false;
-  if (run.final && run.place.districts && run.foeHp === 1 && run.captured !== ALL && run.stage === 'fight') {
-    run.notice = districtHint(run);
-  }
   run.next = run.elapsed + (run.fury ? 550 : 780);
 }
 
 export const expeditionCoins = (rules, risk) => Math.round(rules.coins * (risk ? 1.5 : 1));
 
 export function payExpedition(g, run) {
-  if (run.stage !== 'won' || run.paid || run.cls !== g.jobClass || entryIssue(g, run.place, run.tier)) return null;
-  if (run.place.districts && (!run.final || run.captured !== ALL || run.foeHp !== 0 || !(run.hp > 0))) return null;
+  if (run.paid || run.cls !== g.jobClass) return null;
+  // The last blow is still in combat. Use the actual three cleared
+  // districts and active scene, not the out-of-combat travel gate.
+  if (run.place.country) {
+    if (run !== g.townRaid || !TOWN_RAIDS.includes(run.place) || run.world !== g.world || run.place.country !== g.world.country
+        || !g.world.towns.includes(run.town) || run.town.id !== run.place.id
+        || !g.player.alive || !(g.player.hp > 0) || run.district !== 2 || run.cleared !== 3
+        || !run.foe?.townRaid || run.foe.alive || run.foe.hp !== 0 || run.foe.npcId !== run.place.boss[0]
+        || !Number.isInteger(run.tier) || !EXPEDITION_TIERS[run.tier] || run.rules !== EXPEDITION_TIERS[run.tier]
+        || run.tier > (g.expeditions?.[run.place.id]?.length || 0)) return null;
+  } else if (run.stage !== 'won' || entryIssue(g, run.place, run.tier)) return null;
   run.paid = true;
   const id = run.place.id;
   const rows = (g.expeditions ||= {})[id] ||= [];
@@ -233,9 +221,19 @@ export function payExpedition(g, run) {
   const item = old ? null : expeditionReward(id);
   const quality = expeditionQuality(run.tier);
   rows[run.tier] = { wins: Math.min(999999, (old?.wins || 0) + 1), best, clean: !!old?.clean || !run.wounds };
+  const cargo = raidCargo(run.place, run.tier);
+  if (cargo.length) {
+    const quest = raidSupplyState(g);
+    const stamp = quest.active && !quest.pending && !quest.claimed.includes(run.place.country);
+    if (stamp) g.raidSupplies = { ...quest, pending: id };
+    for (const [resource, qty] of cargo) g.inventory.add(resource, qty);
+    const receipt = cargo.map(([resource, qty]) => qty + ' × ' + getItem(resource).name).join(', ');
+    g.msg('Raid cargo · ' + receipt + (stamp ? '. Return to Singapore to claim your shipment reward.' : '.'), 'level');
+    if (stamp) g.bus.emit('quest');
+  }
   g.inventory.add('coins', coins);
   if (item) g.inventory.add(item, 1, quality);
   g.saveSoon = true;
   g.msg(run.place.name + ' · ' + run.rules.name + ' cleared! ' + coins + ' coins' + (item ? ' and new expedition gear.' : '.'), 'level');
-  return { best, record: !old || time < old.best, coins, item, quality };
+  return { best, record: !old || time < old.best, coins, item, quality, ...(cargo.length ? { cargo } : {}) };
 }

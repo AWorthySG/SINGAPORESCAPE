@@ -40,8 +40,8 @@ export function combatLevelXpMult(level) {
 // Bonus percentage for fighting above your level. Up to 2×, the bonus
 // matches the level gap (1.25× → +25%, 1.5× → +50%). Taper through
 // 5× → +200% and 10× → +300%. Pay the same tenth that the HUD shows.
-export function bossLevelXpPercent(fightLevel, def) {
-  if (!def?.boss || !(fightLevel > 0) || !(def.level > fightLevel)) return 0;
+export function foeLevelXpPercent(fightLevel, def) {
+  if (!(fightLevel > 0) || !(def?.level > fightLevel)) return 0;
   const ratio = def.level / fightLevel;
   if (ratio >= 10) return 300;
   const bonus = ratio <= 2 ? (ratio - 1) * 100

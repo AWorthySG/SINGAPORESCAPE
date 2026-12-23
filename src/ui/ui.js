@@ -1,7 +1,10 @@
 import { openOverseasAtlas } from './overseasAtlas.js';
 import { openOverseasQuests } from './overseasQuests.js';
 import { overseasQuestHint, followOverseasGoal } from '../game/overseasQuests.js';
-import { openTownRaid } from './expeditions.js';
+import { EXPEDITION_TIERS } from '../data/expeditions.js';
+import { raidSupplyState } from '../game/raidSupplies.js';
+import { goToRaidFoe, stopTownRaid } from '../game/townRaid.js';
+import { openTownRaid, openRaidSupplies } from './expeditions.js';
 import { returnToSingapore } from './countryMap.js';
 import { clearGameTimer, gameNow, realNow, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
 import { unwrapChristmasGift } from '../game/christmas.js';
@@ -1257,10 +1260,24 @@ export class UI {
       el.addEventListener?.('click', (e) => {
         const countryAction = e.target.closest?.('[data-country-go]')?.dataset.countryGo;
         if (countryAction && this.game.world.country) {
+          const raid = this.game.townRaid;
+          if (raid) {
+            // The second tap must refer to the same encounter. The original
+            // Leave button becomes Stay, so a double tap can't end a raid.
+            const confirming = this._raidExitFor === raid.foe;
+            this._raidExitFor = null;
+            if (countryAction === 'engage') return goToRaidFoe(this.game);
+            if (countryAction === 'raid-fold') this._raidFolded = !this._raidFolded;
+            if (countryAction === 'leave') this._raidExitFor = raid.foe;
+            if (countryAction === 'abandon' && confirming) stopTownRaid(this.game, 'Raid abandoned.');
+            return this.renderTracker();
+          }
+          if (countryAction === 'supplies') return this.openRaidSupplies();
           if (countryAction === 'quests') return openOverseasQuests(this);
           if (countryAction === 'go') return followOverseasGoal(this.game);
           if (countryAction === 'map') return this.openWorldMap();
-          return this.openTownRaid(countryAction);
+          if (this.game.world.towns.some(t => t.id === countryAction)) return this.openTownRaid(countryAction);
+          return;
         }
         const go = e.target.closest?.('.trk-direct-go');
         if (go) {
@@ -1409,27 +1426,54 @@ export class UI {
   }
 
   _countryTracker(g) {
+    this._trkSnapshot = null;
+    const action = (id, label) => '<button type="button" data-country-go="' + id + '">' + label + '</button>';
+    if (g.townRaid) {
+      const { place, tier, district, foe } = g.townRaid;
+      const progress = `${district + 1}/${place.districts.length}`;
+      const area = escapeHtml(place.districts[district]);
+      const title = escapeHtml(place.name) + ' · ' + EXPEDITION_TIERS[tier].name;
+      const confirming = this._raidExitFor === foe;
+      const goal = confirming ? 'Leave without raid rewards?' : `${area} · Defeat ${escapeHtml(foe.name)}`;
+      const controls = confirming ? action('abandon', 'End raid') + action('stay', 'Stay')
+        : action('engage', 'Engage') + action('leave', 'Leave raid');
+      // The live objective replaces the ordinary header to fit above the
+      // joystick. A raid folds independently of the player's quest settings.
+      const folded = !!this._raidFolded;
+      const header = `<button type="button" class="trk-fold oq-raid-head" data-country-go="raid-fold"
+        aria-expanded="${!folded}" aria-label="${title}, district ${progress}. ${folded ? 'Show' : 'Hide'} raid controls">
+        <span>${folded ? area : title}</span><b>${progress}</b></button>`;
+      const html = `<div class="cm-goals oq-raid"><span aria-live="polite">${goal}</span><div>${controls}</div></div>`;
+      this._trkVisible = [{ id: 'raid', html }];
+      return this._paintTracker(this._trkVisible, folded, null, false, header);
+    }
+    this._raidFolded = false;
+    this._raidExitFor = null;
     const town = g.world.towns.find(t => Math.max(Math.abs(g.player.x - t.x), Math.abs(g.player.y - t.y)) <= 12);
     const hint = overseasQuestHint(g);
-    const action = (id, label) => '<button type="button" data-country-go="' + id + '">' + label + '</button>';
-    const html = '<div class="cm-goals"><b>' + escapeHtml(g.world.country) + '</b><span>' + escapeHtml(hint)
+    const supply = g.raidSupplies?.active && raidSupplyState(g);
+    const guide = supply?.active ? action('supplies', supply.pending ? 'Report' : 'Raid guide') : '';
+    const html = '<div class="cm-goals"><div class="oq-country"><b>' + escapeHtml(g.world.country) + '</b>' + guide + '</div><span>' + escapeHtml(hint)
       + '</span><div>' + (hint === 'All local quests complete' ? '' : action('go', 'Go'))
       + action('quests', 'Quests') + action('map', 'Map') + (town ? action(town.id, 'Raid') : '') + '</div></div>';
-    this._trkSnapshot = null;
     this._trkVisible = [{ id: 'country', html }];
-    const folded = this._trkFolded || this.compactHud?.foldObjectives(this._trkVisible, false);
+    // Keep the first return prompt available even as combat winds down.
+    const folded = this._trkFolded || (!supply?.pending && this.compactHud?.foldObjectives(this._trkVisible, false));
     this._paintTracker(this._trkVisible, folded, null, false);
   }
 
-  _paintTracker(rows, folded, mainId, starterCard) {
+  _paintTracker(rows, folded, mainId, starterCard, raidHeader = '') {
     const el = this.el.tracker;
     // When folded, trackerHTML reads only the number of visible rows.
     const visible = folded ? this._trkVisible : this._trkVisible.map(({ id, html }) => `<div data-trk-id="${escapeHtml(id)}"${id === mainId ? ' class="trk-primary"' : ''}>${html}</div>`);
-    const html = trackerHTML(rows, folded, { visible, starter: starterCard });
+    const html = raidHeader
+      ? raidHeader + (folded ? '' : `<div class="trk-rows" id="tracked-objectives">${visible[0]}</div>`)
+      : trackerHTML(rows, folded, { visible, starter: starterCard });
     if (html !== this._trkHTML) {
       const active = el.ownerDocument?.activeElement;
       const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-multiple', 'trk-next', 'trk-craft-plan', 'trk-boss', 'bt-stop', 'trk-event-go', 'trk-direct-go'].find((cls) => active.classList.contains(cls));
       const focusId = focused && active.closest?.('[data-trk-id]')?.dataset.trkId;
+      const raidFocus = raidHeader && el.contains?.(active) && active?.dataset?.countryGo;
       const openedFromPicker = this._modalOpener?.classList.contains('trk-more') && el.contains(this._modalOpener);
       const scroll = el.querySelector?.('.trk-rows')?.scrollTop || 0;
       this._trkHTML = html;
@@ -1441,6 +1485,9 @@ export class UI {
       if (focused) {
         const scope = focusId ? [...el.querySelectorAll('[data-trk-id]')].find((row) => row.dataset.trkId === focusId) : el;
         (scope?.querySelector(`.${focused}`) || el.querySelector('.trk-fold'))?.focus({ preventScroll: true });
+      } else if (raidFocus) {
+        // Restore keyboard focus to the safe choice after the prompt opens.
+        (el.querySelector('[data-country-go="stay"]') || el.querySelector('[data-country-go="engage"]'))?.focus({ preventScroll: true });
       }
     }
     el.classList.toggle('hidden', rows.length === 0);
@@ -7256,7 +7303,7 @@ export class UI {
     return this.openFeature(import('./trainingui.js'), 'openTrainingPlan');
   }
   openBank() { return this._openLazy(TRADE_WINDOWS, (m) => m.openBank(this)); }
-  openShop(shopId) { return this._openLazy(TRADE_WINDOWS, (m) => m.openShop(this, shopId)); }
+  openShop(shopId, vendorId) { return this._openLazy(TRADE_WINDOWS, (m) => m.openShop(this, shopId, vendorId)); }
 
   openCookMenu(obj) { openCooking(this, obj); }
   openSmeltMenu(obj) { openSmelting(this, obj); }
@@ -7557,7 +7604,8 @@ export class UI {
     return !!started;
   }
 
-  openTownRaid(townId) { return openTownRaid(this, townId); }
+  openTownRaid(townId, tier = 0) { return openTownRaid(this, townId, tier); }
+  openRaidSupplies() { if (!this.modal?.locked) return openRaidSupplies(this); }
   returnToSingapore() { return returnToSingapore(this); }
 
   openWorldMap(focus = null, { back, view, local = false, returnTask } = {}) {

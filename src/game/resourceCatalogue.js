@@ -1,5 +1,6 @@
 import { ITEMS } from '../data/items.js';
 import { OBJECTS } from '../data/objects.js';
+import { PORT_BY_NODE } from '../data/portResources.js';
 import { PARTS, DISASSEMBLE } from '../data/tinkering.js';
 import { harvestEntries } from './harvestCatalogue.js';
 import { extraFinds } from './extraFinds.js';
@@ -86,6 +87,7 @@ export function resourceCatalogue(game, skill) {
 
 export function methodKeywords(method) {
   const { node, recipe, source } = method;
-  return [source, node?.name, TOOL_NAMES[node?.tool || recipe?.tool],
+  const port = PORT_BY_NODE[node?.key];
+  return [source, node?.name, port?.country, port?.location, TOOL_NAMES[node?.tool || recipe?.tool],
     ...(recipe?.inputs || []).map(input => ITEMS[input.id]?.name)].join(' ').toLowerCase();
 }

@@ -21,7 +21,7 @@ function applySpawnOpts(base, opts) {
   const board = OVERSEAS_BOARDS[opts.overseasTown];
   if (board) {
     def.name = board.giver;
-    def.examine = board.giver + ' has work for adventurers in ' + board.name + '.';
+    def.examine = base.examine + ' Ask about work in ' + board.name + '.';
     def.wander = 0;
   }
   if (opts.aggressive === false) { def.aggressive = false; def.aggroRange = 0; }

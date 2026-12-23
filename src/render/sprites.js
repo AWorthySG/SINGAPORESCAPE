@@ -2,6 +2,7 @@
 // replacing the old emoji rendering. Everything is drawn relative to a centre
 // point (cx, cy) with the entity's "feet" near cy + 13.
 import { BESTIARY_ART_REVISION, MONUMENT_ART_BOX } from '../config.js';
+import { OVERSEAS_CREATURES } from '../data/overseasCreatures.js';
 import { ArtCache, SourceArtCache, memoryLimit } from './artCache.js';
 import { SHOPFRONTS } from './shopfronts.js';
 import { STATION_MOUNTS } from './rail/roofMounts.js';
@@ -46,11 +47,13 @@ import { bakeBudget } from './governor.js';
 import { REGION_GIVERS } from '../data/regionQuests.js';
 import { RESIDENTS } from '../data/consequences.js';
 import { TOWN_RESIDENTS } from '../data/townResidents.js';
+import { OVERSEAS_RESIDENTS } from '../data/overseasResidents.js';
 import { CREATURE_FITS, PORTRAIT_CROPS } from '../data/portraitcrops.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES } from '../data/bestiary.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
 import { COMMUNITY_GARDENS, FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { ISLAND_GATHERING } from '../data/islandGathering.js';
+import { PORT_RESOURCES } from '../data/portResources.js';
 import { GENERATION_ONLY_SCENERY, HERITAGE_FACADES, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
@@ -196,7 +199,14 @@ function monsterArtRevision(id) {
   return BESTIARY_ART_REVISION;
 }
 
+// The overseas roster uses the same original picture for portraits, shadows
+// and actors. Keep its cache key and revision consistent on all three paths.
+function creatureArtSrc(group, id) {
+  return (OVERSEAS_CREATURES[id]?.art || `assets/creatures/${group}/${id}.webp`) + monsterArtRevision(id);
+}
+
 export function bossPortraitSrc(id) {
+  if (OVERSEAS_CREATURES[id]) return creatureArtSrc('bosses', id);
   const revision = SHOWCASE_BOSSES_V8.has(id) ? '?v=3' : monsterArtRevision(id);
   return `assets/creatures/boss-portraits/${id}.webp${revision}`;
 }
@@ -300,7 +310,7 @@ const SPECIES_TINT = {};
 // The bestiary expansion's species (bestiary.js) borrow this way until their art arrives.
 const slugName = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 for (const b of BESTIARY_SPECIES) { const f = slugName(b.name); if (!SPECIES_ART.has(f)) { SPECIES_ALIAS[f] = b.borrow; SPECIES_TINT[f] = b.tint; } }
-const speciesFile = (family) => (SPECIES_ART.has(family) ? family : SPECIES_ALIAS[family] || null);
+const speciesFile = (family) => (SPECIES_ART.has(family) || OVERSEAS_CREATURES[family] ? family : SPECIES_ALIAS[family] || null);
 // The species a monster (a def, or drawCreature's options) is drawn as: a variant's
 // own painting and parts (def.artFamily) where it has them, else its family's.
 const artFamilyOf = (d) => d.artFamily || d.family;
@@ -311,7 +321,7 @@ function speciesImage(family, priority = 'high') {
   const hit = _speciesImg.get(file);
   if (hit) return hit;
   if (typeof Image === 'undefined') return null;
-  return scenePicture(_speciesImg, file, `assets/creatures/species/${file}.webp${monsterArtRevision(file)}`, priority);
+  return scenePicture(_speciesImg, file, creatureArtSrc('species', file), priority);
 }
 export const speciesArt = () => new Set(SPECIES_ART);
 
@@ -350,7 +360,7 @@ const FIELD_BOSS_RIG = Object.fromEntries(FIELD_BOSS_IDS.filter((id) => !FIELD_B
 for (const [id, base] of Object.entries(FIELD_BOSS_RIG)) {
   BOSS_ALIAS[id] = BOSS_ART.has(base) ? base : BOSS_ALIAS[base];
 }
-const bossFile = (id) => (BOSS_ART.has(id) ? id : BOSS_ALIAS[id] || null);
+const bossFile = (id) => (BOSS_ART.has(id) || OVERSEAS_CREATURES[id]?.boss ? id : BOSS_ALIAS[id] || null);
 /** The CSS filter a borrowed picture is drawn with (none once a creature has its own art). */
 const artTint = (npcId, def) => def.fieldTint || (def.boss && bossFile(npcId) ? (BOSS_ART.has(npcId) ? null : BOSS_TINT[npcId])
   : SPECIES_ART.has(artFamilyOf(def)) ? null : SPECIES_TINT[artFamilyOf(def)]) || null;
@@ -361,13 +371,14 @@ function bossImage(id, priority = 'high') {
   const hit = _bossImg.get(file);
   if (hit) return hit;
   if (typeof Image === 'undefined') return null;
-  return scenePicture(_bossImg, file, `assets/creatures/bosses/${file}.webp${monsterArtRevision(file)}`, priority);
+  return scenePicture(_bossImg, file, creatureArtSrc('bosses', file), priority);
 }
 export const bossArt = () => new Set(BOSS_ART);
 
 // Painted art for townsfolk roles (assets/creatures/townsfolk/<npcId>.webp),
 // used in place of the drawn mascot + prop when present.
 const TOWN_ART = new Set([
+  ...Object.keys(OVERSEAS_RESIDENTS),
   'banker', 'fletcher', 'guide', 'hawker', 'light_priestess', 'mage', 'shopkeeper', 'slayer_master',
   'skills_tutor', 'shadow_broker', 'farmer', 'villager',
   'mercenary_sellsword', 'mercenary_bruiser', 'mercenary_spear_guard', 'mercenary_duellist',
@@ -1246,7 +1257,8 @@ export function portraitFor(npcId, def) {
   }
   if (!file) return null;
   const key = `${boss ? 'bosses' : 'species'}/${file}`;
-  const src = `assets/creatures/${key}.webp${monsterArtRevision(file)}`;
+  const src = creatureArtSrc(boss ? 'bosses' : 'species', file);
+  if (OVERSEAS_CREATURES[file]) return { src, pos: '50% 50%', size: 'contain', tint: null };
   const tint = artTint(npcId, def);
   return { src, ...portraitFrame(key, def), tint };
 }
@@ -3290,9 +3302,11 @@ const CACHED_OBJECTS = new Set(['tree', 'anvil', 'craft', 'bank', 'rest', 'agili
 const TREE_IDS = ['tree', 'oak', 'willow', 'rain_tree', 'yew_tree', 'magic_tree', 'bamboo', 'angsana', 'teak', 'mangrove', 'mahogany', 'tembusu',
   'seraya_tree', 'meranti_tree', 'chengal_tree', 'starfall_banyan', 'moonlit_kapok', 'keramat_tree', 'gelam_tree', 'sea_apple_tree', 'simpoh_tree', 'nyatoh_tree',
   'jelutong_tree', 'keruing_tree', 'empyrean_fig', 'rhu_tree', 'damar_tree', 'paper_mulberry',
+  ...PORT_RESOURCES.filter(r => r.node.type === 'tree').map(r => r.id),
   ...ISLAND_GATHERING.map(row => row.tree)];
 const ORDINARY_ROCK_IDS = ['copper', 'tin', 'iron', 'coal', 'mithril', 'adamantite', 'runite', 'gold', 'clay', 'limestone', 'silver', 'sandstone', 'gem', 'granite', 'laterite', 'quartz', 'shale', 'quartzite'].map((o) => `${o}_rock`);
 const ROCK_IDS = [...ORDINARY_ROCK_IDS,
+  ...PORT_RESOURCES.filter(r => r.node.type === 'rock').map(r => r.id),
   ...ISLAND_GATHERING.map(row => row.rock),
   'obsidian_vein', 'orichalcum_rock', 'jade_seam', 'fallen_star', 'skyglass_crystal', 'eternal_lode',
   'ochre_clay_bank', 'moonstone_vein', 'empyrean_lode', 'brine_clay_seam', 'mandai_garnet_seam',
@@ -3327,6 +3341,8 @@ const MRT_ROOF_MOUNTS = {
   'obj-mrt-tropical': [5, 1],
 };
 const WORLD_ART = {
+  ...Object.fromEntries(PORT_RESOURCES.filter(r => r.node.type === 'forage' || r.node.type === 'hunt')
+    .map(r => [`obj-${r.id}`, [48, 43, 14]])),
   ...Object.fromEntries(Object.keys(STATION_MOUNTS).map(key => [key, [120, 80, 16]])),
   ...Object.fromEntries(Object.keys(HERITAGE_FACADES).map(id => [`obj-${id}`, [128, 128, 16]])),
   ...Object.fromEntries(TREE_IDS.flatMap((t) => [[`tree-${t}`, [66, 74, 15]], [`stump-${t}`, [34, 28, 14]]])),
@@ -3868,6 +3884,10 @@ export function travelArtPaths(objects, npcs) {
     const npc = npcs[i];
     if (!npc.alive || !npc.def) continue;
     const id = npc.artId || npc.npcId;
+    if (OVERSEAS_CREATURES[id]) {
+      paths.add(OVERSEAS_CREATURES[id].art);
+      continue;
+    }
     const town = townFile(id), boss = npc.def.boss && bossFile(id);
     const species = !town && !boss && speciesFile(artFamilyOf(npc.def));
     const path = town ? 'townsfolk/' + town : boss ? 'bosses/' + boss : species && 'species/' + species;

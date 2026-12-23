@@ -22,7 +22,7 @@ import { ALL_BOSS_IDS, rankOf } from '../data/npcs.js';
 import { RACES } from '../data/races.js';
 import { setText } from './uifx.js';
 import { hudFlag } from './hudflags.js';
-import { bossLevelXpPercent, bossTypeOf } from '../game/combat.js';
+import { foeLevelXpPercent, bossTypeOf } from '../game/combat.js';
 import { debuffCaption, debuffTooltip, foeDebuffs } from '../game/debuffs.js';
 import { reactionStatus } from '../game/elementalReactions.js';
 
@@ -122,15 +122,33 @@ export function battleBarTarget(game, foe) {
 const foeKind = (foe) => foe.champion ? 'champion' : foe.def?.boss ? 'boss' : 'normal';
 const FOE_KIND_LABELS = { boss: 'Boss', champion: 'Champion', normal: 'Normal monster' };
 
+function levelXpBadge(fightLevel, foe, selected = false) {
+  if (foe?.townRaid) return {
+    label: 'Raid · Cargo',
+    detail: 'Defeat all three raid opponents to earn supplies and coins. Raid opponents give no damage or kill XP.',
+  };
+  if (!fightLevel || !foe?.def?.level) return null;
+  const bonus = foeLevelXpPercent(fightLevel, foe.def);
+  const label = selected ? foe.name : 'Level gap';
+  return {
+    label: `${label} +${bonus}% XP`,
+    detail: `Your fight level is ${fightLevel}. You earn +${bonus}% combat XP for damaging and defeating ${foe.name} (Lv ${foe.def.level}). `
+      + (bonus ? 'This stacks with your other XP bonuses.' : 'Target an enemy above your fight level for a bonus.'),
+  };
+}
+
 /** Everything the bar shows for `boss`, as plain data. */
 export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
   const def = boss.def || {};
   const kind = foeKind(boss);
   // Threat is cached for several ticks, but a level-up can change XP now.
-  const fightLevel = kind === 'boss' ? game.fightLevel?.() : null;
-  const bonus = fightLevel ? bossLevelXpPercent(fightLevel, def) : null;
+  const fightLevel = game.fightLevel?.();
   const armour = bossTypeOf(def);
   const target = battleBarTarget(game, boss);
+  // Keep encounter warnings visible when attacking a different monster.
+  // Name the second target so its bonus is never attributed to the boss.
+  const picked = game.worldSelection?.kind === 'npc' && game.worldSelection.ref;
+  const selected = target || (picked?.alive && picked.attackable ? picked : game.player?.target);
   const debuffs = foeDebuffs(game, boss);
   const mark = reactionStatus(game, boss);
   if (mark) {
@@ -148,11 +166,9 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
     name: `${boss.champion ? '★ ' : ''}${boss.name}`,
     rank: rankOf(def),   // its rank badge before the name ('dire'), or '' for none
     level: `Lv ${def.level || 1}`,
-    levelXp: bonus == null ? null : {
-      label: `Level gap +${bonus}% XP`,
-      detail: `Your fight level is ${fightLevel}. You earn +${bonus}% combat XP for damaging and defeating this level ${def.level || 1} boss. `
-        + (bonus ? 'This stacks with your other XP bonuses.' : 'Target a boss above your fight level for a bonus.'),
-    },
+    levelXp: levelXpBadge(fightLevel, boss),
+    selectedXp: selected !== boss && selected?.alive && selected.hp > 0 && selected.attackable
+      ? levelXpBadge(fightLevel, selected, true) : null,
     life: lifeText(boss.hp, boss.maxHp),
     pct: Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100)),
     phase: def.boss ? bossPhase(boss) : null,
@@ -172,6 +188,14 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
 const THREATS = ['easy', 'even', 'danger'];
 const KINDS = ['circle', 'adds', 'cast', 'heavy', 'hazard', 'exposed'];
 
+function renderXpBadge(el, bonus) {
+  if (!el) return;
+  if (el.hidden !== !bonus) el.hidden = !bonus;
+  if (!bonus) return;
+  setText(el, bonus.label);
+  if (el.title !== bonus.detail) el.title = bonus.detail;
+}
+
 /** Build the bar's inner parts once (index.html holds the shell). */
 function parts(ui) {
   if (ui._bb) return ui._bb;
@@ -182,12 +206,14 @@ function parts(ui) {
   const rank = nameEl.querySelector('.bb-rank');
   rank.addEventListener('error', () => { rank.hidden = true; });
   const race = q('#boss-bar-race'), raceArt = race?.querySelector('img'), raceFallback = race?.querySelector('.bb-race-fallback');
-  const levelXp = race?.ownerDocument?.createElement('span');
-  if (levelXp) {
-    levelXp.className = 'bb-level-xp';
-    levelXp.hidden = true;
-    race.appendChild(levelXp);
-  }
+  const xpBadge = () => {
+    const el = race?.ownerDocument?.createElement('span');
+    if (!el) return null;
+    el.className = 'bb-level-xp';
+    el.hidden = true;
+    race.appendChild(el);
+    return el;
+  };
   raceArt?.addEventListener('load', () => { raceArt.hidden = false; raceFallback.hidden = true; });
   raceArt?.addEventListener('error', () => { raceArt.hidden = true; raceFallback.hidden = false; });
   ui._bb = {
@@ -207,7 +233,7 @@ function parts(ui) {
     life: q('#boss-bar-life'),
     cast: q('#boss-bar-cast'),
     info: q('#boss-bar-info'),
-    raceArt, raceFallback, raceName: race?.querySelector('.bb-race-name'), levelXp,
+    raceArt, raceFallback, raceName: race?.querySelector('.bb-race-name'), levelXp: xpBadge(), selectedXp: xpBadge(),
     threat: null, threatAt: -99, castFor: null, sig: '',
   };
   return ui._bb;
@@ -401,12 +427,8 @@ export function renderBossBar(ui, boss) {
     if (m.rank) { b.rank.src = rankBadgeSrc(m.rank); b.rank.title = m.rank.charAt(0).toUpperCase() + m.rank.slice(1); }
   }
   setText(b.lvl, m.level);
-  if (b.levelXp) {
-    if (b.levelXp.hidden === Boolean(m.levelXp)) b.levelXp.hidden = !m.levelXp;
-    setText(b.levelXp, m.levelXp?.label ?? '');
-    const detail = m.levelXp?.detail ?? '';
-    if (b.levelXp.title !== detail) b.levelXp.title = detail;
-  }
+  renderXpBadge(b.levelXp, m.levelXp);
+  renderXpBadge(b.selectedXp, m.selectedXp);
   setText(b.life, m.life);
   renderPhase(b, boss, m.phase, g);
   const target = battleBarTarget(g, boss);
@@ -434,7 +456,7 @@ export function renderBossBar(ui, boss) {
     'Phase ' + m.phase.number + ' of ' + m.phase.total, m.phase.name, m.phase.hint,
     m.phase.nextAt == null ? 'Final phase' : 'Next phase at ' + m.phase.nextAt + '% HP',
   ].join(' · ');
-  const details = [info, m.levelXp?.detail, m.armourType?.hint, phaseNote].filter(Boolean).join(' · ');
+  const details = [info, m.levelXp?.detail, m.selectedXp?.detail, m.armourType?.hint, phaseNote].filter(Boolean).join(' · ');
   if (b.info) setText(b.info, details);
   if (b.raceArt) {
     const tag = targetTagParts(g, boss);

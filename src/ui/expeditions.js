@@ -2,12 +2,16 @@ import { cancelGameFrame, requestGameFrame } from '../core/loop-controller.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { EXPEDITIONS, EXPEDITION_TIERS } from '../data/expeditions.js';
 import { TOWN_RAIDS } from '../data/townRaids.js';
+import { OVERSEAS_CREATURES } from '../data/overseasCreatures.js';
+import { getItem } from '../data/items.js';
+import { startTownRaid, goToRaidFoe } from '../game/townRaid.js';
+import { raidCargo, startRaidSupplies, claimRaidSupplies, raidSupplyState, raidSupplyReward } from '../game/raidSupplies.js';
 import { openCountryMap } from './countryMap.js';
 import { drawRide, hasCab } from '../render/vehicleRide.js';
 import { expeditionReward, expeditionQuality } from '../data/expeditionRewards.js';
 import {
   TRAITS, travelIssue, entryIssue, expeditionStats, startExpedition, answerLock, enterChamber,
-  expeditionAction, advanceExpedition, dangerAt, payExpedition, expeditionCoins, capturedDistrict,
+  expeditionAction, advanceExpedition, dangerAt, payExpedition, expeditionCoins,
 } from '../game/expeditions.js';
 import { qualityName } from '../game/loot.js';
 import { itemArtSrc } from '../render/icons.js';
@@ -72,7 +76,6 @@ function howTo(root, stats, place) {
   el(rules, 'p', '', 'Tap Strike or press Z. Three hits charge Burst (X). Tap a safe lane or use 1, 2, 3 to move. A sidestep in the last 0.36 seconds gives an extra charge.');
   el(rules, 'p', '', 'Guard (C) during a warning to block one attack and earn a charge. It takes 2.5 seconds to recover. Save it for attacks that cover every lane.');
   el(rules, 'p', '', place.hint);
-  if (place.country) el(rules, 'p', '', 'In the final fight, land a Strike, Burst or melee counter in each district. A tick marks a captured district. The boss holds at 1 HP until you take all three.');
   el(rules, 'p', '', 'Your current damage per second, life and defence set your expedition stats. Expeditions have their own HP and do not spend ammo or supplies. Only time in battle counts towards your record.');
   if (stats) el(rules, 'b', '', TRAITS[stats.mode]);
 }
@@ -81,22 +84,113 @@ export function openOverseas(ui, back = null) {
   openExpeditions(ui, back, true);
 }
 
-export function openTownRaid(ui, townId) {
-  return openExpeditions(ui, null, false, townId);
+export function openTownRaid(ui, townId, tier = 0) {
+  const g = ui.game;
+  const place = TOWN_RAIDS.find(t => t.id === townId);
+  const issue = entryIssue(g, place, tier);
+  if (issue) { g.msg(issue, 'system'); return false; }
+  if (!startTownRaid(g, place, tier)) return false;
+  ui.closeModal();
+  goToRaidFoe(g);
+  return true;
 }
 
-export function openExpeditions(ui, back = null, overseas = false, townId = null) {
+export function openRaidSupplies(ui, back = null, receipt = '') {
   const g = ui.game;
-  const raid = TOWN_RAIDS.find(t => t.id === townId);
-  if (g.world.country && !raid) return ui.openWorldMap();
-  if (raid) {
-    const issue = entryIssue(g, raid, 0);
-    if (issue) { g.msg(issue, 'system'); return; }
-  }
+  const { active, claimed, pending, complete } = raidSupplyState(g);
+  const country = g.world.country;
+  const shipment = TOWN_RAIDS.find(t => t.id === pending);
+  const remaining = [...new Set(TOWN_RAIDS.map(t => t.country))].filter(c => !claimed.includes(c));
+  const showGuide = () => openRaidSupplies(ui, g.world.country === country ? back : null);
+  screen(ui, 'Supplies Across the Straits', back, root => {
+    const chapter = claimed.length + 1;
+    const goal = complete ? 'Both routes are open!' : shipment ? 'Report the ' + shipment.name + ' shipment'
+      : active ? 'Win a town raid in ' + remaining.join(' or ') : 'Help stock the morning stalls';
+    line(root, 'banner', shipment ? siteArt(shipment) : 'assets/icons/skill-sailing.webp',
+      'Supply routes · ' + claimed.length + '/2 reported', goal,
+      complete ? 'You can raid any town again for cargo and coins. Clear higher difficulties for larger hauls.'
+        : 'Singapore’s stallholders need fresh supplies. Clear one town in each country and report each shipment in Singapore. Keep the goods for your own recipes and gear.');
+    if (receipt) el(root, 'p', 'hint', 'Shipment reported · ' + receipt).setAttribute('role', 'status');
+    if (complete) {
+      button(root, country ? 'Local map' : 'Overseas travel', () => country ? ui.openWorldMap() : openOverseas(ui), 'primary');
+      return;
+    }
+    const { coins, xp } = raidSupplyReward(claimed.length);
+    line(root, 'loot', itemArtSrc('coins'), 'Chapter ' + chapter + ' · Report reward',
+      number(coins) + ' coins', number(xp.combat) + ' combat XP · ' + number(xp.sailing) + ' Sailing XP before bonuses');
+    const alert = el(root, 'p', 'alert');
+    alert.setAttribute('role', 'status');
+    if (!active) {
+      button(root, 'Start the supply run', () => {
+        if (!startRaidSupplies(g)) { alert.textContent = 'Choose a class and return to life first.'; return; }
+        ui._journalView = 'active';
+        showGuide();
+      }, 'primary');
+      el(root, 'p', 'hint', 'Choose either country first. Only new victories count. Report your first shipment before collecting the next.');
+      return;
+    }
+    if (g.townRaid) {
+      button(root, 'Engage ' + g.townRaid.foe.name, () => { ui.closeModal(); goToRaidFoe(g); }, 'primary');
+      return;
+    }
+    if (shipment && !country) {
+      button(root, 'Report shipment and collect reward', () => {
+        const gains = claimRaidSupplies(g);
+        if (!gains) { alert.textContent = 'You must be alive in Singapore to report a shipment.'; return; }
+        ui._journalView = raidSupplyState(g).complete ? 'done' : 'active';
+        openRaidSupplies(ui, back, gains);
+      }, 'primary');
+      return;
+    }
+    const travel = dest => {
+      const issue = travelIssue(g);
+      if (issue) { alert.textContent = issue; return; }
+      openCountryMap(ui, dest, country ? null : showGuide, showGuide);
+    };
+    if (!country) {
+      for (const dest of remaining) {
+        const towns = TOWN_RAIDS.filter(t => t.country === dest);
+        const go = button(root, 'Travel to ' + dest, () => travel(dest), 'primary');
+        el(go, 'small', '', towns[0].travel);
+      }
+      return;
+    }
+    if (shipment || !remaining.includes(country)) {
+      button(root, 'Return to Singapore', () => travel('Singapore'), 'primary');
+      return;
+    }
+    el(root, 'p', 'hint', 'Pick one town. Follow the gold marker or tap Engage. Defeat all three defenders using your own skills, health and supplies. Stay within 16 tiles of the town centre.');
+    for (const town of g.world.towns) {
+      const place = TOWN_RAIDS.find(t => t.id === town.id);
+      const nearby = Math.max(Math.abs(town.x - g.player.x), Math.abs(town.y - g.player.y)) <= 12;
+      const cargo = raidCargo(place, 0).map(([id, qty]) => qty + ' × ' + getItem(id).name).join(' · ');
+      const card = el(root, 'article', 'shipment');
+      line(card, 'hero', siteArt(place), place.name + ' · Normal cargo', cargo, place.hook);
+      const streets = el(card, 'ol', 'streets');
+      [place.mini, place.defender, place.boss].forEach(([id, foe], i) => {
+        const district = el(streets, 'li');
+        art(district, OVERSEAS_CREATURES[id].art);
+        el(district, 'b', '', place.districts[i]);
+        el(district, 'small', '', foe);
+      });
+      button(card, nearby ? 'Start Normal raid · ' + town.name : 'Find ' + town.name + ' on map', () => {
+        if (!nearby) return ui.openWorldMap(town.id, { back: showGuide });
+        const issue = entryIssue(g, place, 0);
+        if (issue) { alert.textContent = issue; return; }
+        openTownRaid(ui, town.id);
+      }, nearby ? 'primary' : '');
+    }
+  });
+}
+
+export function openExpeditions(ui, back = null, overseas = false) {
+  const g = ui.game;
+  if (g.world.country) return ui.openWorldMap();
   function departures() {
     screen(ui, 'Overseas travel', overseas ? back : directory, root => {
       line(root, 'banner', 'assets/world/obj-home_chest.webp', 'Departing Singapore · Solo exploration',
         'Choose a country', 'Roam freely, gather resources, hunt bosses and take town quests. Open the local map to find a raid or return home for free.');
+      button(root, 'Supplies Across the Straits · Raid guide', () => openRaidSupplies(ui, departures), 'primary');
       const options = el(root, 'div', 'routes');
       const alert = el(root, 'p', 'alert');
       alert.setAttribute('role', 'status');
@@ -121,10 +215,6 @@ export function openExpeditions(ui, back = null, overseas = false, townId = null
       el(root, 'p', 'hint', 'Each country remembers your last position. Reloading the game brings you back to your departure point in Singapore with your loot and quest progress.');
     });
   }
-  const goBack = place => place.country ? () => {
-    ui.modal.locked = false;
-    ui.closeModal();
-  } : directory;
   function directory() {
     screen(ui, 'Singapore dungeons', back, root => {
       const cleared = EXPEDITIONS.reduce((sum, p) => sum + (g.expeditions?.[p.id]?.length || 0), 0);
@@ -146,13 +236,9 @@ export function openExpeditions(ui, back = null, overseas = false, townId = null
   }
   function preview(place, tier) {
     const rules = EXPEDITION_TIERS[tier], wins = g.expeditions?.[place.id];
-    screen(ui, place.name, goBack(place), root => {
+    screen(ui, place.name, directory, root => {
       root.style.setProperty('--ex-tint', place.tint);
       line(root, 'banner', bossArt(place.boss[0]), place.mini[1] + ' → ' + place.boss[1], place.move, place.hook);
-      if (place.country) {
-        line(root, 'hero', siteArt(place), place.country + ' · Town raid', place.districts.join(' · '),
-          'Strike from all three districts before defeating the boss. Watch for the tick on each one.');
-      }
       const tabs = el(root, 'div', 'options');
       for (const [index, rule] of EXPEDITION_TIERS.entries()) {
         const locked = index > (wins?.length || 0);
@@ -171,7 +257,7 @@ export function openExpeditions(ui, back = null, overseas = false, townId = null
       howTo(root, stats, place);
       const message = el(root, 'span', 'alert', entryIssue(g, place, tier));
       message.setAttribute('role', 'status');
-      button(root, (place.country ? 'Raid ' + place.name + ' · ' : 'Enter ') + rules.name + ' · Solo', () => {
+      button(root, 'Enter ' + rules.name + ' · Solo', () => {
         const run = startExpedition(g, place, tier);
         if (!run) { message.textContent = entryIssue(g, place, tier); return; }
         g.releaseAttack?.();
@@ -179,8 +265,7 @@ export function openExpeditions(ui, back = null, overseas = false, townId = null
         room(run);
       }, 'primary');
       el(root, 'small', '', 'Clear each difficulty to unlock the next. Your local world pauses during a run.');
-      if (place.country) button(root, 'Back to ' + place.country, goBack(place));
-    }, !!place.country);
+    });
   }
   function room(run) {
     const { place, tier, stage } = run;
@@ -207,9 +292,7 @@ export function openExpeditions(ui, back = null, overseas = false, townId = null
         button(root, 'Fight the sentry', () => { enterChamber(run); rerender(); }, 'primary');
       } else if (stage === 'fork') {
         line(root, 'banner', bossArt(place.boss[0]), 'Room 3 / 4 · ' + run.hp + ' / ' + run.stats.hp + ' HP left', 'Two paths to ' + place.boss[1], place.hint);
-        el(root, 'p', 'hint', place.country
-          ? 'Move between all three districts and land a hit in each one. Choose your route to begin.'
-          : 'Both paths earn the same first-clear gear. Your choice starts the boss fight.');
+        el(root, 'p', 'hint', 'Both paths earn the same first-clear gear. Your choice starts the boss fight.');
         for (const risk of [false, true]) {
           const pick = button(root, '', () => { enterChamber(run, risk); rerender(); }, risk ? 'risk' : 'primary');
           el(pick, 'b', '', risk ? place.risk : place.shelter);
@@ -220,7 +303,7 @@ export function openExpeditions(ui, back = null, overseas = false, townId = null
         const won = stage === 'won';
         const prize = won ? payExpedition(g, run) : null;
         line(root, 'banner', bossArt((run.final ? place.boss : place.mini)[0]), run.rules.name + ' · ' + seconds(run.elapsed),
-          won ? place.country ? place.name + ' secured!' : run.wounds ? 'Dungeon cleared!' : 'Flawless clear!' : 'Expedition ended',
+          won ? run.wounds ? 'Dungeon cleared!' : 'Flawless clear!' : 'Expedition ended',
           number(run.guards) + ' blocks · ' + number(run.dodges) + ' dodges · ' + number(run.wounds) + ' hits taken');
         if (prize) {
           const next = EXPEDITION_TIERS[tier + 1];
@@ -229,14 +312,13 @@ export function openExpeditions(ui, back = null, overseas = false, townId = null
           if (next) button(root, 'Try ' + next.name, () => preview(place, tier + 1), 'primary');
         } else el(root, 'p', 'hint', won ? 'Return to the open island to earn rewards.' : 'You kept your items and life. ' + place.hint);
         button(root, 'Retry ' + run.rules.name, exit, won ? '' : 'primary');
-        button(root, place.country ? 'Back to ' + place.country : 'All dungeons', goBack(place));
+        button(root, 'All dungeons', directory);
         return;
       }
       button(root, 'Leave run · No rewards', exit, 'exit');
-    }, active || !!place.country);
+    }, active);
   }
-  if (raid) preview(raid, Math.min(g.expeditions?.[raid.id]?.length || 0, EXPEDITION_TIERS.length - 1));
-  else if (overseas) departures();
+  if (overseas) departures();
   else directory();
 }
 
@@ -249,19 +331,17 @@ function fight(ui, root, modal, run, done, leave) {
   root.classList.add('ex-fight');
   if (reduce) root.classList.add('ex-still');
   const stage = el(root, 'div', 'scene');
-  if (place.country) stage.classList.add('ex-raid');
   stage.style.setProperty('--ex-ground', 'url("assets/world/ground-' + place.floor + '.webp")');
   const foe = el(stage, 'div', 'foe');
   art(foe, siteArt(place), 'backdrop');
   art(foe, bossArt(sprite), 'enemy');
   const foeDamage = el(foe, 'b', 'damage');
   const lanes = el(stage, 'div', 'lanes');
-  const districts = run.final && place.districts;
-  const tiles = (districts || ['Left', 'Centre', 'Right']).map((label, i) => {
+  const tiles = ['Left', 'Centre', 'Right'].map((label, i) => {
     const tile = button(lanes, '', () => input(i), 'lane');
     tile.setAttribute('aria-label', label + ' lane');
-    const title = el(tile, 'b', '', label);
-    return { tile, note: el(tile, 'span'), title };
+    el(tile, 'b', '', label);
+    return { tile, note: el(tile, 'span') };
   });
   const mounted = hasCab(run.cls) || run.cls === 'delivery_rider';
   const hero = mounted ? el(lanes, 'canvas', 'runner') : art(lanes, heroArt(run.cls), 'runner');
@@ -296,7 +376,7 @@ function fight(ui, root, modal, run, done, leave) {
   const strike = control('Strike', 'strike'), burst = control('Burst', 'burst'), guard = control('Guard', 'guard');
   const rest = el(root, 'section', 'rest');
   rest.hidden = true;
-  el(rest, 'h3', '', place.country ? 'Raid paused' : 'Expedition paused');
+  el(rest, 'h3', '', 'Expedition paused');
   el(rest, 'p', '', place.hint);
   el(rest, 'p', '', 'Tap a lane or press 1–3 to move. Strike with Z, Burst with X, Guard with C. Escape pauses and resumes.');
   const resume = button(rest, 'Resume', () => {
@@ -321,8 +401,7 @@ function fight(ui, root, modal, run, done, leave) {
     if (run.stage !== 'fight') { done(); return; }
     enemyHP(run.foeHp, run.foeMax);
     playerHP(run.hp, run.stats.hp);
-    text(room, districts ? (run.fury ? 'Enraged · ' : '') + districts.filter((_, i) => capturedDistrict(run, i)).length + '/3 districts'
-      : run.fury ? 'Enraged · ' + place.move : run.final ? '4 / 4 · ' + place.move : '2 / 4 · Sentry');
+    text(room, run.fury ? 'Enraged · ' + place.move : run.final ? '4 / 4 · ' + place.move : '2 / 4 · Sentry');
     text(call, run.notice);
     call.classList.toggle('urgent', run.danger === 7);
     timer.style.transform = 'scaleX(' + (run.danger ? (run.next - run.elapsed) / run.windup : 0) + ')';
@@ -335,15 +414,7 @@ function fight(ui, root, modal, run, done, leave) {
     hero.classList.toggle('hurt', run.elapsed - run.hurtAt < 200);
     foe.classList.toggle('struck', run.elapsed - run.hitAt < 230);
     text(foeDamage, run.damage ? '−' + run.damage : '');
-    for (const [i, { tile, note, title }] of tiles.entries()) {
-      if (districts) {
-        const taken = capturedDistrict(run, i);
-        if (taken !== tile.classList.contains('captured')) {
-          tile.classList.toggle('captured', taken);
-          text(title, (taken ? '✓ ' : '') + districts[i]);
-          tile.setAttribute('aria-label', districts[i] + (taken ? ' captured' : ' open'));
-        }
-      }
+    for (const [i, { tile, note }] of tiles.entries()) {
       const danger = dangerAt(run, i);
       tile.classList.toggle('danger', danger);
       tile.classList.toggle('chosen', i === run.lane);

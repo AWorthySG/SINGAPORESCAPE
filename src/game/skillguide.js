@@ -11,6 +11,7 @@ import { TRAIL_BY_ITEM } from '../data/hiddenTrails.js';
 // own. Kept free of the DOM: src/ui/skillguideui.js draws it, and the tests
 // check it headlessly (tests/skillguide.test.mjs).
 import { OBJECTS } from '../data/objects.js';
+import { PORT_BY_NODE } from '../data/portResources.js';
 import { TACKLE, WATER_SITES, fishingPool, selectCatches, siteLevel, tackleForItem, tackleReason, weightedFishXp } from '../data/fishingWaters.js';
 import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem } from '../data/items.js';
@@ -268,7 +269,11 @@ export function gatherSources(game) {
   if (game) return gatherSources().map((s) => s.skill === 'fishing' ? fishingSource(game, s) : s);
   if (_gather) return _gather;
   const out = [];
-  const add = (s) => out.push({ min: 1, ...s, level: s.level || 1 });
+  const add = (s) => {
+    const region = PORT_BY_NODE[s.key];
+    if (region) s.note = [region.country, s.note].filter(Boolean).join(' · ');
+    out.push({ min: 1, ...s, level: s.level || 1 });
+  };
   for (const [id, d] of Object.entries(OBJECTS)) {
     if (d.type === 'tree') {
       add({ key: id, skill: 'woodcutting', name: d.name, level: d.level, xp: d.xp, tool: 'axe', respawn: d.respawn, lasts: d.depleteChance ? (TREE_LOGS_MIN + TREE_LOGS_MAX) / 2 : 0, objIds: [id],
@@ -682,7 +687,11 @@ export function digSiteList(game) {
 /** Regions for several object kinds together, without repeats. */
 export function regionsOf(game, objIds = []) {
   const map = objectRegions(game), seen = new Set();
-  for (const id of objIds) for (const z of map.get(id) || []) seen.add(z);
+  for (const id of objIds) {
+    const port = PORT_BY_NODE[id];
+    if (port && game?.world?.country !== port.country) seen.add(port.location + ', ' + port.country);
+    else for (const z of map.get(id) || []) seen.add(z);
+  }
   return [...seen];
 }
 /** The nearest placed object of these kinds, or null: { x, y, dist, objId }. */
@@ -891,6 +900,13 @@ export function itemSources(id, game) {
   for (const r of madeBy.get(id) || []) out.push({ kind: 'recipe', recipe: r });
   for (const p of index.patterns.get(id) || []) out.push({ kind: 'textileOrder', name: p.name, level: p.level });
   for (const d of drops.map.get(id) || []) out.push({ kind: 'drop', ...d });
+  // The discovery index covers Singapore. A trophy from another country
+  // still needs its actual boss, travel destination and independent roll.
+  const npcId = ITEMS[id]?.bossReward;
+  const owner = npcId && NPCS[npcId];
+  const overseas = owner?.country && owner.trophyDrops?.find(d => d.id === id);
+  if (overseas) out.push({ kind: 'drop', npcId, name: owner.name, level: owner.level, boss: true,
+    region: owner.zone, country: owner.country, chance: overseas.chance, min: 1, max: 1 });
   const rare = index.rare.get(id);
   if (rare) {
     const chance = combatDropChance(share(RARE_DROP_TABLE, rare), id);

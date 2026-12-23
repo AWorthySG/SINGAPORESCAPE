@@ -4,6 +4,7 @@ import { getItem } from '../data/items.js';
 import { dropRarity, qualityName } from '../game/loot.js';
 import { isKept } from '../game/bankkeep.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
+import { OVERSEAS_RESIDENTS } from '../data/overseasResidents.js';
 import { getShop } from '../data/shops.js';
 import { BANK_AMOUNT_SHORTCUTS, DEPOSIT_LOOT_SHORTCUT } from '../data/keyboard.js';
 import { openEntry } from './encyclopediaui.js';
@@ -432,7 +433,8 @@ export function openSaleReview(ui, shopId, rows, trigger, bulk = false) {
   ui.el.modalBody.scrollTop = 0;
 }
 
-export function openShop(ui, shopId) {
+export function openShop(ui, shopId, vendorId) {
+  const vendor = OVERSEAS_RESIDENTS[vendorId];
   const game = ui.game;
   const shop = getShop(shopId);
   const cls = CLASS_BY_ID[game.jobClass];
@@ -453,6 +455,11 @@ export function openShop(ui, shopId) {
 
   function build(body) {
     const frame = tradeView(body, ['Buy', 'Sell'], ['Coins in backpack']);
+    if (vendor) {
+      const header = frame.root.querySelector('.trade-stats');
+      header.style.setProperty('--vendor-picture', 'url("assets/creatures/townsfolk/' + vendorId + '.webp")');
+      header.title = vendor.examine;
+    }
     const [buy, sell] = frame.sides;
     addSearch(buy, 'stock', filters.buy, (text) => { filters.buy = text; fill(); });
     addSearch(sell, 'backpack', filters.sell, (text) => { filters.sell = text; fill(); });
@@ -563,7 +570,8 @@ export function openShop(ui, shopId) {
     }
   }
 
-  ui.openModal(shop.name, (body) => {
+  const title = vendor ? vendor.name + (shopId === 'hawker' ? ' · Food stall' : ' · General store') : shop.name;
+  ui.openModal(title, (body) => {
     if (!view) view = build(body);
     else if (!body.contains(view.root)) body.replaceChildren(view.root);
     fill();

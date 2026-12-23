@@ -3,7 +3,7 @@ import { shortcutLabel } from '../data/keyboard.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { ITEMS } from '../data/items.js';
 import { questXpHTML } from './questXp.js';
-import { renderOverseasJournal } from './overseasQuests.js';
+import { raidJournalCard, renderOverseasJournal, wireRaidJournal } from './overseasQuests.js';
 import { glyphArtHTML, itemIconSVG, lazyIcons, tabIconSVG } from '../render/icons.js';
 import { shortNumber } from '../core/utils.js';
 import { streakMult } from '../game/bounty.js';
@@ -146,14 +146,19 @@ export function renderQuestJournal(ui, panel) {
   }
   const lists = { active: [], notStarted: [], done: [], classJobs: classJobsList(game) };
   for (const d of QUESTS) (lists[game.quests[d.id]?.state] || lists.notStarted).push(d);
+  // The raid guide has its own progress and manual battles. Count its
+  // visible card in the filters, but keep island quests and Auto separate.
+  const raid = raidJournalCard(game);
+  const count = key => lists[key].length + (key === raid.state ? 1 : 0);
+  const hasActive = count('active') > 0;
   // The class jobs arrive just after startup (classquests.js): draw them once they do.
   if (!ui._journalJobsWait) ui._journalJobsWait = classJobsReady.then(() => ui.renderQuestPanel?.());
-  const view = VIEWS.find(([id]) => id === ui._journalView) || VIEWS[lists.active.length ? 0 : 1];
+  const view = VIEWS.find(([id]) => id === ui._journalView) || VIEWS[hasActive ? 0 : 1];
   const [id, , heading, empty] = view;
   const done = lists.done.length, aq = game.autoQuestPick();
   const goals = (ui._wnGoals = whatNext(game)).filter((g) => g.kind !== 'quest' || game.quests[g.quest]?.state !== 'active');
   const advice = whatNextHTML(game, goals, {
-    disclosure: ui._journalViewport?.matches && !lists.active.length,
+    disclosure: ui._journalViewport?.matches && !hasActive,
     open: panel.querySelector('.journal-recommendations')?.open,
   });
   const jobs = id === 'classJobs';
@@ -167,14 +172,18 @@ export function renderQuestJournal(ui, panel) {
   const extrasOpen = panel.querySelector('.journal-extras')?.open;
   const cards = jobs ? classJobsParts(game, openBriefs, game.autoQuest && aq) : inOrder.map(({ d, guide }) =>
     questCard(game, d, id, guide, openBriefs.has(d.id), game.autoQuest && d.id === aq));
+  if (id === raid.state) {
+    if (id === 'done') cards.push(raid.html);
+    else cards.unshift(raid.html);
+  }
   const points = game.questPoints(), awards = game.achievements?.size || 0;
   // The summary banner: quests done (with a meter), quest points and awards.
   const stats = pictures(`<div class="journal-tally"><span class="jt-art" aria-hidden="true">${tabIconSVG('quests', 44)}</span>
-    <span class="jt-main"><span class="jt-label">Quests</span><span class="jt-count"><b data-journal-done>${done}</b> / ${QUESTS.length}</span></span>
+    <span class="jt-main"><span class="jt-label">Island quests</span><span class="jt-count"><b data-journal-done>${done}</b> / ${QUESTS.length}</span></span>
     <progress class="journal-meter" aria-label="Quests completed" value="${done}" max="${QUESTS.length}"></progress>
     <span class="jt-stats"><span>Quest points <b data-journal-points>${points}</b></span><span>Awards <b data-journal-awards>${awards}</b> / ${ACHIEVEMENTS.length}</span></span></div>`);
   const filters = VIEWS.map(([key, name]) => `<button type="button" data-journal-view="${key}" data-journal-focus="view-${key}" aria-pressed="${key === id}">
-    ${name} <span>${lists[key].length}</span></button>`).join('');
+    ${name} <span>${count(key)}</span></button>`).join('');
   // The list in pieces (one per card), so a redraw swaps only the pieces
   // that changed: a step ticking over on one quest used to rebuild every
   // card, picture and button in the journal. Joined, they are the whole list.
@@ -182,10 +191,10 @@ export function renderQuestJournal(ui, panel) {
     ? '<p class="jp-quest-shortcut">XP shown includes your current bonuses. Rewards use the bonuses active when you finish.</p>' : '';
   const order = panel.querySelector('.jp-queue details');
   const queue = queuePanelHTML(game, order?.open ?? true, jobs);
-  const parts = [autoQuestHTML(game, aq), queue, lists.active.length || jobs ? '' : advice, `
+  const parts = [autoQuestHTML(game, aq), queue, hasActive || jobs ? '' : advice, `
     <h3 class="journal-heading">${heading}</h3>`, previewHint, shortcut, ...(cards.length ? cards : [`<p class="journal-empty">${empty}</p>`]), `
     <details class="journal-extras"${extrasOpen ? ' open' : ''}><summary data-journal-focus="activities"><span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-objective', '&#127919;', 28)}</span><span class="jp-row-label">Other goals and bounties</span>${game.worldEvents?.active ? ' <span class="q-chip active">Event live</span>' : ''}</summary>
-    ${lists.active.length ? advice : ''}${pathJournalHTML(ui)}${activitiesHTML(game)}</details>`].map(pictures);
+    ${hasActive ? advice : ''}${pathJournalHTML(ui)}${activitiesHTML(game)}</details>`].map(pictures);
   const html = parts.join('');
   // The "What next?" rows read the latest goals when tapped, so a row kept
   // from an earlier draw (its text unchanged) runs today's goal, not a stale copy.
@@ -226,7 +235,7 @@ export function renderQuestJournal(ui, panel) {
     for (const b of panel.querySelectorAll('[data-journal-view]')) {
       const view = b.dataset.journalView, pressed = String(view === id);
       if (b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed);
-      put(b.querySelector('span'), lists[view].length);
+      put(b.querySelector('span'), count(view));
     }
     if (html === ui._journalHTML) return;
     const focused = content.ownerDocument.activeElement;
@@ -246,6 +255,7 @@ export function renderQuestJournal(ui, panel) {
   ui._journalHTML = html;
   // Listeners go on what was just made; a piece kept from the last draw has its own.
   const wire = (root) => {
+    wireRaidJournal(ui, root);
     wireQuestQueue(ui, root);
     for (const b of root.querySelectorAll('[data-main-quest]')) {
       b.addEventListener('click', () => {

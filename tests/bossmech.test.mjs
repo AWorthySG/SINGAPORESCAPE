@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
-import { ALL_BOSS_IDS, FIELD_BOSS_IDS, NPCS } from '../src/data/npcs.js';
+import { ALL_BOSS_IDS, NPCS } from '../src/data/npcs.js';
 import { BOSS_MECHANICS, MECH_KINDS, mechanicHowTo } from '../src/data/bossMechanics.js';
 import {
   startMechanic, clearMechanic, tickBossMechanics, mechAutoFight, mechLabel, inHazard,
@@ -53,7 +53,7 @@ function setup(id, { live = false, gap = 2 } = {}) {
 
 test('every boss has one mechanic, the three kinds are all used, and each is explained', () => {
   const kinds = new Set();
-  const bossIds = [...ALL_BOSS_IDS, ...FIELD_BOSS_IDS];
+  const bossIds = Object.keys(NPCS).filter(id => NPCS[id].boss);
   for (const id of bossIds) {
     const m = BOSS_MECHANICS[id];
     assert.ok(m && m.name, `${id} has a mechanic`);
