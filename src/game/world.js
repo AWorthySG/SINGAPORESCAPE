@@ -44,6 +44,7 @@ export class World {
 
   build(data, { forward, reverse } = {}) {
     this.layout = data.layout || 'legacy';
+    this.country = data.country || null;
     this._forward = forward;
     this._reverse = reverse;
     this.width = data.width;
@@ -58,7 +59,7 @@ export class World {
     this.towns = data.towns || [];   // [x0, y0, x1, y1] of each outer town
     this.resourceZones = data.resourceZones || [];   // { id, name, skill, cx, cy, x0..y1 } (world.js, resourcezones.js)
     this.groves = data.groves || [];   // patches thick with one kind of tree, { id, name, objId, region, cx, cy, x0..y1, count } (groves.js)
-    const stations = forward ? STATIONS.map((station) => this.authoredTile({ ...station, access: GEOGRAPHIC_PLACE_BY_ID[station.id]?.access })) : STATIONS;
+    const stations = data.stations ?? (forward ? STATIONS.map((station) => this.authoredTile({ ...station, access: GEOGRAPHIC_PLACE_BY_ID[station.id]?.access })) : STATIONS);
     this.stations = stations.filter((station) => !station.access);
     this._stationById = new Map(stations.map((station) => [station.id, station]));
     this.ferryLinks = data.ferryLinks || [];
@@ -84,9 +85,13 @@ export class World {
     const stopsByTile = new Map(stations.map((station) => [this.idx(station.x, station.y), station]));
     for (const o of data.objects) {
       const extra = {};
+      if (o.overseasTown) extra.overseasTown = o.overseasTown;
       if (o.sign) extra.sign = o.sign;
       if (o.art) extra.art = o.art;
-      if (o.displayName) extra.def = { ...getObject(o.objId), name: o.displayName };
+      if (o.displayName) {
+        const def = getObject(o.objId);
+        extra.def = { ...def, name: o.displayName, examine: def.examine?.replace(def.name, o.displayName) };
+      }
       const station = o.objId === 'mrt_station' && stopsByTile.get(this.idx(o.x, o.y));
       if (station?.access) this.addObject('sign', o.x, o.y, { sign: station.name });
       else {
@@ -110,7 +115,7 @@ export class World {
     }
     // These water tiles have a walkable deck above them. Their water is still
     // rendered and remains the underlying terrain for the shoreline systems.
-    this.boardwalk = bulohBoardwalk(this);
+    this.boardwalk = this.country ? null : bulohBoardwalk(this);
     if (this.boardwalk) for (const i of this.boardwalk.cells) this.baseBlocked[i] = 0;
   }
 

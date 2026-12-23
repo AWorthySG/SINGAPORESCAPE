@@ -1,9 +1,9 @@
 /* Content of the side menus, including views moved into desktop windows.
    Keep titles, supporting copy and numeric readouts on the shared scale. */
 #game-root #sidepanel .panel-view {
-  --view-label: max(14px, var(--fs-xs));
-  --view-note: max(13px, var(--fs-cap));
-  --view-action: max(15px, var(--fs-sm));
+  --view-label: max(15px, var(--fs-sm));
+  --view-note: max(14px, var(--fs-xs));
+  --view-action: max(16px, var(--fs-md));
   --view-line: rgb(20 32 43 / 23%);
 }
 #game-root #sidepanel .panel-view :is(.skill-group, .journal-heading, .quest-head, .eq-head, .bl-heading, .set-group > .set-section) {

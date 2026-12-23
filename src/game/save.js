@@ -11,6 +11,8 @@ import { readHunterGoal } from './hunterGuide.js';
 import { readGames } from './neighbourhoodGames.js';
 import { readMutations } from './skillMutations.js';
 import { readExpeditions } from './expeditions.js';
+import { readOverseasQuests } from './overseasQuests.js';
+import { changeCountry, readOverseasVisits, savedVisits } from './overseasTravel.js';
 import { readCraftingProject, readSavedCraftingProject } from './craftingtracker.js';
 import { readTrip } from './tripplanner.js';
 import { LANDMARK_LIMIT, readDestinations, readLandmarks } from './destinations.js';
@@ -193,6 +195,7 @@ export function clearSave() {
 // A live activity is separate from the optional "resume my trip" prompt.
 // Never serialise callbacks, NPCs, recipes or reward amounts into an away job.
 export function captureAwayWork(game) {
+  if (game.world?.country) return;
   if (!game.awayEnabled || !game.backgroundEnabled || !game.player.alive || !game.jobClass ||
       game.pendingStyleChoice || game.pendingClassChoice || game.story?.scene || game.waves?.active ||
       game.worldEvents?.ownsTravel?.() || game._respawnAt) return;
@@ -263,17 +266,21 @@ function readTradeReceipts(data) {
 // Only internal writes can borrow the detached slot arrays. An exported
 // snapshot belongs to its caller and may be edited before being restored.
 function captureSnapshot(game, reuseSlots) {
+  // Singapore remains the boot map. Its pins, farms and player coordinates
+  // must never be interpreted in another world's (much smaller) grid.
+  const home = game._singapore;
+  const map = home || game;
   // Saved while dead (closing the tab during the respawn wait): store the
   // respawn spot and full health, so reloading can't skip the trip back to town.
   const dead = !game.player.alive;
   const rp = game.world.respawnPoint;
   // Saved mid-run in the Endless Gate: the run isn't kept, so store the way back out.
-  const at = game.waves?.active && game.waves.ret ? game.waves.ret : game.player;
+  const at = home?.at ?? (game.waves?.active && game.waves.ret ? game.waves.ret : game.player);
   return {
     version: VERSION,
-    worldLayout: game.world.layout === GEOGRAPHIC_LAYOUT ? GEOGRAPHIC_LAYOUT : undefined,
+    worldLayout: map.world.layout === GEOGRAPHIC_LAYOUT ? GEOGRAPHIC_LAYOUT : undefined,
     savedAt: Date.now(),
-    awayWork: captureAwayWork(game),
+    awayWork: home ? undefined : captureAwayWork(game),
     trainingPlan: game.trainingPlan ? trainingSnapshot(game) : undefined,
     trainingSafety: game.trainingSafety,
     firstJourney: game.firstJourney || undefined,
@@ -281,24 +288,26 @@ function captureSnapshot(game, reuseSlots) {
     passport: game.passport && readPassport(game.passport),
     neighbourhoodGames: game.neighbourhoodGames && readGames(game.neighbourhoodGames),
     expeditions: game.expeditions && readExpeditions(game.expeditions),
+    overseasQuests: readOverseasQuests(game.overseasQuests),
+    overseasVisits: savedVisits(game),
     phonePins: game.phonePins?.length ? readPhonePins(game.phonePins) : undefined,
     hunterGoal: game.hunterGoal ? { ...game.hunterGoal } : undefined,
     craftingProject: readCraftingProject(game.craftingProject) || undefined,
-    tripStops: game.tripStops?.length ? readTrip(game.world, game.tripStops) : undefined,
-    personalLandmarks: game.personalLandmarks?.length ? readLandmarks(game.world, game.personalLandmarks) : undefined,
-    destinations: game.destinations?.favourites?.length || game.destinations?.recents?.length
-      ? readDestinations(game.world, game.destinations) : undefined,
+    tripStops: map.tripStops?.length ? readTrip(map.world, map.tripStops) : undefined,
+    personalLandmarks: map.personalLandmarks?.length ? readLandmarks(map.world, map.personalLandmarks) : undefined,
+    destinations: map.destinations?.favourites?.length || map.destinations?.recents?.length
+      ? readDestinations(map.world, map.destinations) : undefined,
     appearance: game.appearance,
     personal: game.personal,
     trophyExchange: game.trophyExchange,
     fieldRecords: game.fieldRecords,
     lastRaincapSlot: game.lastRaincapSlot,
-    weatherMarks: game.weatherMarks ? { ...game.weatherMarks } : undefined,
+    weatherMarks: map.weatherMarks ? { ...map.weatherMarks } : undefined,
     islandLife: game.islandLife || undefined,
-    resumeTask: captureResumeTask(game) || undefined,
+    resumeTask: home ? undefined : captureResumeTask(game) || undefined,
     player: {
-      x: dead ? rp.x : at.x,
-      y: dead ? rp.y : at.y,
+      x: dead && !home ? rp.x : at.x,
+      y: dead && !home ? rp.y : at.y,
       hp: dead ? game.maxHp() : game.player.hp,
       style: game.player.style,
       rangedStyle: game.player.rangedStyle,
@@ -344,7 +353,7 @@ function captureSnapshot(game, reuseSlots) {
     prayerPoints: Math.round(game.prayerPoints * 100) / 100,   // Faith
     bossRecord: game.bossRecord,
     waveBest: game.waves?.best || 0,
-    play: serializePlay(game),   // Focus, rested pool and gravestone (playbalance.js)
+    play: home ? { ...serializePlay(game), grave: home.grave } : serializePlay(game),
     waveBestByClass: game.waves?.bestByClass || {},
     waveMods: [...(game.waves?.mods || [])],
     collection: game.collection?.serialize(),
@@ -382,7 +391,7 @@ function captureSnapshot(game, reuseSlots) {
     deliveryRiderMelee: game.jobClass === 'delivery_rider' ? true : undefined,
     potions: game.potions,
     // The farm tick already tracks the patch list. Home changes invalidate it.
-    farms: (game._farms || game.world.objects).filter((o) => o.def.type === 'farm' && o.crop)
+    farms: (map._farms || map.world.objects).filter((o) => o.def.type === 'farm' && o.crop)
       .map((o) => ({ x: o.x, y: o.y, crop: o.crop, left: o.growLeft, total: o.growTotal })),
     home: game.home?.serialize(),   // the kampong home (home.js)
     hawker: game.hawker?.serialize(),   // your hawker stall: rented, reputation, totals (hawkerstall.js)
@@ -960,6 +969,8 @@ export function loadGame(game) {
 // a different player's save or suppresses saves for subsequent requests.
 export function restoreSnapshot(game, data) {
   if (data?.version !== VERSION) return false;
+  if (game._singapore) changeCountry(game);
+  game._overseasScenes = {};
   if (game.world.layout === GEOGRAPHIC_LAYOUT && (data.worldLayout == null || data.worldLayout === 'legacy')) {
     migrateMapCoordinates(game, data);
   }
@@ -980,6 +991,8 @@ export function restoreSnapshot(game, data) {
   game.passport = data.passport ? readPassport(data.passport) : undefined;
   game.neighbourhoodGames = data.neighbourhoodGames ? readGames(data.neighbourhoodGames) : undefined;
   game.expeditions = data.expeditions ? readExpeditions(data.expeditions) : undefined;
+  game.overseasQuests = readOverseasQuests(data.overseasQuests);
+  game.overseasVisits = readOverseasVisits(data.overseasVisits);
   game.phonePins = readPhonePins(data.phonePins);
   game.hunterGoal = readHunterGoal(data.hunterGoal);
   if (saveUsesLegacySkillXp(data)) rebaseQuestXp(game, data.skills);

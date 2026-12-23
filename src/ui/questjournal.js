@@ -3,6 +3,7 @@ import { shortcutLabel } from '../data/keyboard.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { ITEMS } from '../data/items.js';
 import { questXpHTML } from './questXp.js';
+import { renderOverseasJournal } from './overseasQuests.js';
 import { glyphArtHTML, itemIconSVG, lazyIcons, tabIconSVG } from '../render/icons.js';
 import { shortNumber } from '../core/utils.js';
 import { streakMult } from '../game/bounty.js';
@@ -135,6 +136,7 @@ function activitiesHTML(game) {
 
 export function renderQuestJournal(ui, panel) {
   const { game } = ui;
+  if (game.world?.country) return renderOverseasJournal(ui, panel);
   // The journal is first built at startup behind a closed tab. Its pictures
   // (one per quest card and reward) then load only once the tab opens.
   const pictures = ui._panelHidden?.(panel) ? lazyIcons : (html) => html;

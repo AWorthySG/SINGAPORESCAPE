@@ -1,0 +1,91 @@
+/* The map and its keyboard-accessible destination list share a selection. */
+#game-root #modal-window:has(.oa-root) { width:min(1100px,98vw); max-width:98vw; max-height:97dvh; }
+#game-root #modal-window:has(.oa-root) #modal-body { padding:clamp(5px,1vw,14px); overscroll-behavior:contain; }
+#game-root .oa-root {
+  --oa-line:2px solid var(--wk-ink); --oa-sea:#214e52;
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(260px,27vw,320px); gap:10px;
+  color:var(--wk-ink); text-align:left; font:800 var(--fs-md)/1.22 var(--font); font-variant-numeric:tabular-nums;
+}
+#game-root .oa-root * { box-sizing:border-box; min-width:0; }
+#game-root .oa-root [hidden] { display:none !important; }
+#game-root .oa-root button {
+  background:var(--wk-cream-hi); color:var(--wk-ink); border:var(--oa-line);
+  border-radius:15px; padding:8px 12px; height:auto; min-height:44px; margin:0;
+  box-shadow:var(--wk-pill-shadow); cursor:pointer; touch-action:manipulation;
+  font:950 var(--fs-sm)/1.13 var(--font); text-align:center; white-space:normal;
+}
+#game-root .oa-root button:focus-visible { outline:3px solid #257ebb; outline-offset:2px; }
+#game-root .oa-root button:hover { background:#daefda; }
+#game-root .oa-bar, #game-root .oa-filters { grid-column:1/-1; display:flex; gap:6px; align-items:center; }
+#game-root .oa-here { flex:1; }
+#game-root .oa-here::before {
+  content:''; display:inline-block; width:10px; height:10px; border:var(--oa-line);
+  border-radius:50%; background:#69c3ff; margin-right:6px;
+}
+#game-root .oa-root .oa-quests { background:#ffe3a0; }
+#game-root .oa-root .oa-filter { flex:1; padding-inline:3px; }
+#game-root .oa-root :is(.oa-filter,.oa-row)[aria-pressed=true] { color:#fff7dd; background:var(--oa-sea); }
+#game-root .oa-chart { position:relative; isolation:isolate; }
+#game-root .oa-land {
+  display:block; width:100%; height:auto; cursor:crosshair; border-radius:16px;
+  outline:var(--oa-line); outline-offset:-2px; touch-action:manipulation;
+}
+#game-root .oa-pins { position:absolute; inset:0; pointer-events:none; }
+#game-root .oa-root :is(.oa-town,.oa-pin) {
+  position:absolute; transform:translate(-50%,-50%); width:clamp(30px,4.3vw,50px); padding:2px;
+  aspect-ratio:1; border-radius:50%; min-height:0; background:#fff1c6;
+  pointer-events:auto; display:grid; place-items:center; box-shadow:0 3px 0 #19354b61;
+}
+#game-root .oa-root .oa-pin { width:clamp(26px,3.3vw,40px); }
+#game-root .oa-root .oa-quest-pin {
+  position:absolute; z-index:3; padding:0; width:30px; height:30px; min-height:30px;
+  border-radius:50% 50% 50% 5px; transform:translate(3px,-125%); background:#ffda66;
+  font-size:21px; line-height:1;
+}
+#game-root .oa-root :is(.oa-town,.oa-pin):is(:hover,[aria-pressed=true]) {
+  box-shadow:0 0 0 3px #ffda66,0 0 0 4px #71463b; z-index:1;
+}
+#game-root .oa-town-name {
+  position:absolute; top:calc(100% + 3px); white-space:nowrap; font:900 var(--fs-sm)/1.1 var(--font);
+  background:#1e3840; color:#fff4da; border-radius:8px; padding:3px 6px;
+}
+#game-root .oa-town[aria-pressed=true] .oa-town-name { color:#182d3d; background:#ffda66; }
+#game-root .oa-image { width:100%; height:100%; object-fit:contain; }
+#game-root .oa-player, #game-root .oa-target {
+  position:absolute; transform:translate(-50%,-50%); pointer-events:none;
+  z-index:2; border:2px solid white; box-shadow:0 0 0 2px #183d52; border-radius:50%;
+}
+#game-root .oa-player { width:13px; height:13px; background:#158cee; }
+#game-root .oa-target { width:21px; height:21px; border:4px solid #ffda66; }
+#game-root .oa-root .oa-hint { font:800 var(--fs-sm)/1.3 var(--font); text-align:center; margin:7px 0; }
+#game-root .oa-detail {
+  display:flex; align-items:center; gap:8px; padding:10px; color:#fff6dc;
+  border:var(--oa-line); background:var(--oa-sea); border-radius:16px;
+}
+#game-root .oa-caption { flex:1; display:grid; gap:3px; }
+#game-root .oa-name { font-size:var(--fs-lg); }
+#game-root .oa-summary { font-size:var(--fs-sm); }
+#game-root .oa-detail .oa-walk { background:#97e1b5; }
+#game-root .oa-detail .oa-raid { background:#ffdb88; }
+#game-root .oa-root .oa-goal { width:100%; margin-top:7px; background:#ffecbe; }
+#game-root .oa-list {
+  contain:size; min-height:0; display:flex; flex-direction:column;
+  gap:7px; padding:4px 5px; overflow:auto; overscroll-behavior:contain;
+}
+#game-root .oa-root .oa-row {
+  display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; gap:6px;
+  text-align:left; padding:5px 8px; flex:none; font-size:var(--fs-md);
+}
+#game-root .oa-row .oa-image { width:42px; height:42px; }
+#game-root .oa-row .oa-symbol { font-size:24px; text-align:center; }
+#game-root .oa-distance { font-size:var(--fs-sm); }
+@media (max-width:760px) {
+  #game-root .oa-root { grid-template-columns:1fr; gap:7px; }
+  #game-root .oa-root button.oa-filter { font-size:clamp(13px,3vw,17px); }
+  #game-root .oa-bar { flex-wrap:wrap; }
+  #game-root .oa-here { flex-basis:100%; }
+  #game-root .oa-bar button { flex:auto; padding-inline:4px; }
+  #game-root .oa-root .oa-list { contain:none; max-height:34dvh; }
+  #game-root .oa-town-name { font-size:12px; }
+  #game-root .oa-root .oa-detail button { max-width:40%; }
+}

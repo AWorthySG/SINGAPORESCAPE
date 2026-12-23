@@ -230,7 +230,7 @@ export class FestivalFx {
   }
 
   /** The festival on now (game.festivals caches it a minute), or null. */
-  festival(game) { return game.festivals?.current?.() || null; }
+  festival(game) { return game.world?.country ? null : game.festivals?.current?.() || null; }
 
   _spansIn(game, look, x0, y0, x1, y1, fn) {
     const lay = festivalLayout(game.world);

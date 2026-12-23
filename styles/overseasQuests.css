@@ -1,0 +1,92 @@
+/* Same board in the Journal sidebar and in a conversation window. */
+#game-root .oq-board {
+  --oq-ink: #14202b;
+  --oq-jade: #1b504c;
+  --oq-mint: #97dfb7;
+  max-width: 38rem;
+  margin-inline: auto;
+  color: var(--oq-ink);
+  font: 700 var(--fs-sm) / 1.35 var(--font);
+  overflow-wrap: anywhere;
+}
+#game-root .oq-summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: #523c67;
+  color: #fff9eb;
+  font-size: var(--fs-md);
+}
+#game-root .oq-summary b { color: #ffe3a0; font-variant-numeric: tabular-nums; }
+#game-root .oq-summary progress { grid-column: 1 / -1; width: 100%; accent-color: var(--oq-mint); }
+#game-root .oq-card {
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 1.5px solid var(--oq-ink);
+  border-radius: 14px;
+  color: var(--oq-ink);
+  background: #fbf1dd;
+  box-shadow: 0 2px 0 #14202b38;
+}
+#game-root .oq-head { display: flex; gap: 10px; align-items: center; }
+#game-root .oq-head img {
+  flex: none;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #fffaf0;
+  border: 1.5px solid var(--oq-ink);
+}
+#game-root .oq-head span { color: var(--oq-jade); font-size: var(--fs-xs); }
+#game-root .oq-head strong {
+  display: block;
+  font: 900 var(--fs-lead) / 1.15 var(--font-display);
+}
+#game-root .oq-card p { margin: 8px 0; }
+#game-root .oq-phase { margin-top: 8px; color: #593d69; font-weight: 900; }
+#game-root .oq-steps { list-style: none; margin: 8px 0; padding: 0; }
+#game-root .oq-steps li {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 6px 8px;
+  background: #fffaf0;
+  border-radius: 7px;
+  margin-bottom: 3px;
+}
+#game-root .oq-steps li[aria-current] { color: white; background: var(--oq-jade); }
+#game-root .oq-steps b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#game-root .oq-pay { font-size: var(--fs-xs); margin-block: 10px; }
+#game-root .oq-pay > b { background: #ffe1a0; border-radius: 8px; padding: 2px 6px; }
+#game-root .oq-pay .jp-xp { display: grid; grid-template-columns: max-content 1fr; gap: 4px 8px; margin-top: 7px; }
+#game-root .oq-pay .jp-xp-row { display: contents; }
+#game-root .oq-pay .jp-xp-row > b { align-self: center; color: var(--oq-jade); }
+#game-root .oq-pay .jp-xp-skill { display: inline-flex; align-items: center; gap: 5px; }
+#game-root .oq-pay .jp-xp-skill :is(img,svg) { flex: none; width: 22px; height: 22px; }
+#game-root .oq-board .oq-action {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 2px solid var(--oq-ink);
+  border-radius: 13px;
+  box-shadow: 0 2px 0 var(--oq-ink);
+  background: var(--oq-mint);
+  color: var(--oq-ink);
+  font: 900 var(--fs-md) / 1.2 var(--font);
+  cursor: pointer;
+}
+#game-root .oq-board .oq-action[data-action="claim"] { background: #ffd575; }
+#game-root .oq-board .oq-action:hover { filter: brightness(1.05); }
+#game-root .oq-board .oq-action:active { transform: translateY(1px); box-shadow: none; }
+#game-root .oq-hint { font-size: var(--fs-xs); }
+#game-root .oq-receipt {
+  margin: 0 0 10px;
+  padding: 10px;
+  background: var(--oq-jade);
+  color: #fff9eb;
+  border-radius: 12px;
+}

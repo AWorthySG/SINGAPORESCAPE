@@ -29,7 +29,7 @@ const EDGE_SHADE = 0.86;
 // The flat backing depends only on the tile grid. Decorated pictures also
 // include mutable world objects, so this comparison cannot validate them.
 export function sameMinimapTerrain(a, b) {
-  if (!a || !b || a.width !== b.width || a.height !== b.height) return false;
+  if (!a || !b || (a.country ?? null) !== (b.country ?? null) || a.width !== b.width || a.height !== b.height) return false;
   const left = a.terrain, right = b.terrain, count = a.width * a.height;
   if (left?.length !== count || right?.length !== count) return false;
   if (left === right) return true;
@@ -58,6 +58,7 @@ export const MINIMAP_DOT = { foe: '#E5484D', friend: '#FFF4D6', quest: '#FFD24A'
  *  or 'friend' (townsfolk, shopkeepers, bankers...). */
 export function minimapNpcKind(game, n) {
   if (n.attackable) return 'foe';
+  if (game.world?.country) return n._spawnOpts?.overseasTown ? 'quest' : 'friend';
   if (game.moralPending?.(n) || questNpcIds(game).has(n.npcId)) return 'quest';
   return 'friend';
 }

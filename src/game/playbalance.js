@@ -182,13 +182,17 @@ export function loadPlay(game, data, savedAt, now = Date.now()) {
   if (data && typeof data === 'object') {
     if (typeof data.focus === 'number' && data.focus >= 0) pl.focus = Math.min(FOCUS_MAX_MS, data.focus);
     if (typeof data.rested === 'number' && data.rested > 0) pl.rested = Math.min(RESTED_CAP_MS, data.rested);
-    const g = data.grave;
-    if (g && typeof g === 'object' && Number.isFinite(g.x) && Number.isFinite(g.y) && Number.isFinite(g.left) && g.left > 0) {
-      const items = Array.isArray(g.items) ? g.items.filter((e) => e && typeof e.id === 'string' && e.qty > 0 && safeItem(e.id)) : [];
-      pl.grave = { x: g.x, y: g.y, left: Math.floor(g.left), coins: Math.max(0, Math.floor(Number(g.coins) || 0)), items: items.map((e) => ({ id: e.id, qty: Math.floor(e.qty) })) };
-    }
+    pl.grave = readGrave(data.grave);
   }
   if (typeof savedAt === 'number' && savedAt > 0) applyAway(game, now - savedAt);
+}
+
+export function readGrave(g) {
+  if (g && typeof g === 'object' && Number.isFinite(g.x) && Number.isFinite(g.y) && Number.isFinite(g.left) && g.left > 0) {
+    const items = Array.isArray(g.items) ? g.items.filter((e) => e && typeof e.id === 'string' && e.qty > 0 && safeItem(e.id)) : [];
+    return { x: g.x, y: g.y, left: Math.floor(g.left), coins: Math.max(0, Math.floor(Number(g.coins) || 0)), items: items.map((e) => ({ id: e.id, qty: Math.floor(e.qty) })) };
+  }
+  return null;
 }
 
 function safeItem(id) { try { return !!getItem(id); } catch { return false; } }

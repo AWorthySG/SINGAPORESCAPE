@@ -26,6 +26,17 @@ export function readExpeditions(raw) {
 export function entryIssue(g, place, tier) {
   if (!destinations.has(place) || !Number.isInteger(tier) || !EXPEDITION_TIERS[tier]) return 'Choose a destination and difficulty.';
   if (tier > (g.expeditions?.[place.id]?.length || 0)) return 'Clear ' + EXPEDITION_TIERS[tier - 1].name + ' here first.';
+  if (place.country) {
+    const town = g.world.towns?.find(t => t.id === place.id);
+    if (g.world.country !== place.country || !town ||
+        !(Math.max(Math.abs(g.player.x - town.x), Math.abs(g.player.y - town.y)) <= 12)) {
+      return 'Travel to ' + place.name + ' to start this raid.';
+    }
+  } else if (g.world.country) return 'Return to Singapore for this dungeon.';
+  return travelIssue(g);
+}
+
+export function travelIssue(g) {
   if (!g.jobClass) return 'Choose a class before setting out.';
   if (!g.player?.alive || g.pvpScene || g.arenaDuel || g.story?.scene || g.waves?.active ||
       g.backgroundProgress || g.world.zoneAt(g.player.x, g.player.y)?.instance) return 'Return to the open island first.';

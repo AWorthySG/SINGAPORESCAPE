@@ -103,11 +103,67 @@ body:not(.menu-big) #game-root #modal-window { --terrain-label-extra: 1; }
   --fs-badge: var(--fs-xs);
   --fs-cap: var(--fs-sm);
 }
-#game-root #context-menu .ctx-title { font: 900 var(--fs-lead)/1.25 var(--font); }
-#game-root #context-menu .ctx-item { font: 750 var(--fs-sm)/1.35 var(--font); }
-@media (pointer: coarse) {
-  #game-root #context-menu .ctx-item { min-height: 44px; }
+/* Item descriptions and actions use the same reading size, including the
+   Bigger menu text preference. Keep enough room for a full equipment name. */
+#game-root :is(#context-menu, #tooltip) {
+  --item-scale: calc(var(--read-scale) * min(var(--hud-z, 1), 1.25));
+  --item-body: calc(clamp(17px, 1.8vw, 19px) * var(--item-scale));
+  --item-heading: calc(clamp(20px, 2vw, 22px) * var(--item-scale));
+  --item-note: calc(clamp(16px, 1.6vw, 17px) * var(--item-scale));
+  box-sizing: border-box;
+  font-size: var(--item-body);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
 }
+#game-root #context-menu {
+  width: max-content;
+  max-width: min(23em, calc(100% - var(--sa-l, 0px) - var(--sa-r, 0px) - 8px));
+  max-height: calc(100% - var(--sa-t, 0px) - var(--sa-b, 0px) - 8px);
+}
+#game-root #context-menu .ctx-title { font: 900 var(--item-heading)/1.25 var(--font); }
+#game-root #context-menu .ctx-item {
+  min-height: 44px;
+  padding: 8px 12px;
+  font: 800 var(--item-body)/1.32 var(--font);
+}
+@media (max-height: 420px) {
+  #game-root #context-menu .ctx-title { position: static; }
+}
+#game-root #tooltip:not(.touch-card) {
+  width: max-content;
+  /* Leave the pointer free on either side of a long, scrollable comparison. */
+  max-width: min(25em, calc(50% - 22px));
+  max-height: calc(100% - 16px);
+  overflow: hidden auto;
+}
+#game-root #tooltip.tip-scroll:not(.touch-card) { pointer-events: auto; }
+@media (max-width: 559px) {
+  #game-root #tooltip:not(.touch-card) {
+    max-width: calc(100% - 16px);
+    max-height: calc(50% - 22px);
+  }
+}
+#game-root #tooltip .item-tip-title .tt-name {
+  font-size: var(--item-heading);
+  overflow-wrap: anywhere;
+}
+#game-root #tooltip .item-tip-examine {
+  font-size: var(--item-body);
+  line-height: 1.45;
+  color: var(--sv-ink);
+}
+#game-root #tooltip :is(.gt-tier, .gt-deltas, .gt-grip, .gt-worth, .gt-worth-all, .gm-tag, .bag-item-type) {
+  font-size: var(--item-note);
+  white-space: normal;
+}
+#game-root #tooltip.touch-card {
+  max-width: min(23em, calc(100% - var(--sa-l, 0px) - var(--sa-r, 0px) - 16px));
+  max-height: calc(100% - var(--sa-t, 0px) - var(--sa-b, 0px) - 16px);
+  overflow-y: auto;
+}
+#game-root #tooltip.touch-card .tc-details .item-tip-title { margin: 0 0 8px; }
+#game-root #tooltip.touch-card .tc-actions > button { font-size: var(--item-note); }
 #game-root #modal-window .dw-strip { font-weight: 750; }
 #game-root #modal-window .dw-strip select { font-size: 15px; background: #fffaf0; }
 #game-root #modal-body .class-fact { font-size: var(--fs-xs); }
@@ -145,7 +201,7 @@ body > .away-card :is(.away-summary li, p) { font-size: var(--fs-sm); line-heigh
   padding-inline-start: 4px;
 }
 #game-root #sidepanel #panel-head :is(#panel-pin, #panel-expand, #panel-find) {
-  font: 850 14px/1.1 var(--font);
+  font: 850 clamp(15px, var(--fs-sm), 19px)/1.15 var(--font);
   border-radius: 12px;
   box-shadow: 0 1px 0 #14202b;
 }
@@ -162,7 +218,7 @@ body > .away-card :is(.away-summary li, p) { font-size: var(--fs-sm); line-heigh
 }
 #game-root #sidepanel #panel-tabs .tab-btn:not(.active) .tab-label { color: #fff6e4; }
 #game-root #sidepanel #panel-tabs .tab-btn .tab-label {
-  font: 850 clamp(12px, 3.25cqi, 18px)/1.17 var(--font);
+  font: 850 clamp(13px, 3.65cqi, 21px)/1.17 var(--font);
   letter-spacing: -.01em;
   white-space: nowrap;
   max-width: 100%;
@@ -172,8 +228,8 @@ body > .away-card :is(.away-summary li, p) { font-size: var(--fs-sm); line-heigh
   box-shadow: inset 0 -3px var(--panel-edge), inset 0 0 0 1px #fffaf0;
 }
 @media (hover: hover) and (pointer: fine) {
-  #game-root #sidepanel.collapsed #panel-tabs .tab-btn .tab-label { font-size: clamp(13px, 5.3cqi, 19px); }
-  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn .tab-label { font-size: clamp(12px, 3.28cqi, 18px); }
+  #game-root #sidepanel.collapsed #panel-tabs .tab-btn .tab-label { font-size: clamp(14px, 6.05cqi, 21px); }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn .tab-label { font-size: clamp(13px, 3.7cqi, 22px); }
   #game-root #sidepanel #panel-tabs .tab-btn:not(.active):hover { background: #34585c; }
   #game-root #sidepanel #panel-head.dw-has-float { padding-inline: 8px; gap: 6px; }
 }
@@ -188,7 +244,7 @@ body > .away-card :is(.away-summary li, p) { font-size: var(--fs-sm); line-heigh
 @media (pointer: coarse) and (max-width: 540px) {
   #game-root #sidepanel:not(.collapsed) { border-radius: 16px 16px 0 0; border-bottom: 0; }
   #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn .tab-label,
-  #game-root #sidepanel.collapsed #panel-tabs .tab-btn .tab-label { font-size: clamp(12px, 3.45cqi, 15px); }
+  #game-root #sidepanel.collapsed #panel-tabs .tab-btn .tab-label { font-size: clamp(12px, 3.7cqi, 16px); }
 }
 
 /* The row and its sticky filters share the same geometry. The tab strip
@@ -219,7 +275,7 @@ body > .away-card :is(.away-summary li, p) { font-size: var(--fs-sm); line-heigh
   border: 1.5px solid #53616a;
   border-radius: 12px;
   box-shadow: 0 1px 0 #14202b33;
-  font: 850 clamp(14px, 4cqi, max(17px, var(--fs-md)))/1.18 var(--font);
+  font: 850 clamp(14px, 4.55cqi, max(19px, var(--fs-md)))/1.18 var(--font);
   letter-spacing: -.01em;
 }
 #game-root #sidepanel #panel-subtabs[data-tab] .subtab-btn[aria-selected="true"] {
@@ -232,13 +288,13 @@ body > .away-card :is(.away-summary li, p) { font-size: var(--fs-sm); line-heigh
   min-width: 1.25em;
   margin: 0;
   padding-inline: 2px;
-  font: 800 var(--read-key)/1.24 var(--font);
+  font: 800 clamp(12px, 3.15cqi, 16px)/1.24 var(--font);
   box-shadow: none;
 }
 #game-root #sidepanel #panel-subtabs[data-tab="combat"] .subtab-btn { min-height: 48px; }
 #game-root #sidepanel #panel-subtabs[data-tab] .subtab-label { font: inherit; }
 #game-root #sidepanel #panel-subtabs[data-tab="combat"] .subtab-btn[data-view="stats"] { flex-grow: .79; }
-@container (max-width: 368px) {
+@container (max-width: 426px) {
   #game-root #sidepanel #panel-subtabs[data-tab] .subtab-btn .panel-key { display: none; }
 }
 @media (pointer: coarse) {
