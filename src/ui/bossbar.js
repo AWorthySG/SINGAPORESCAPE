@@ -128,7 +128,7 @@ const FOE_KIND_LABELS = { boss: 'Boss', champion: 'Champion', normal: 'Normal mo
 function levelXpBadge(fightLevel, foe, selected = false) {
   if (foe?.siegeBuilding) return {
     label: selected ? 'Building · ' + Math.ceil(100 * foe.hp / foe.maxHp) + '%' : 'Pillage',
-    detail: 'Use auto attacks and active skills to destroy the building. Raze it before defeating its guard to stun the guard for 3 seconds.',
+    detail: 'Buildings count as constructs. Use auto attacks and active skills to destroy them. Destroy this building first to stun its guard for 3 seconds.',
   };
   if (foe?.townRaid) return {
     label: 'Raid · Cargo',

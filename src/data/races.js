@@ -36,6 +36,7 @@ const RACE_BY_SPRITE = {
 };
 // Creatures whose body type doesn't tell their story (by family or boss id).
 const RACE_OVERRIDE = {
+  raid_building: 'construct',                                           // siege weapon matchups and impact sounds
   toyol: 'spirit', orang_minyak: 'spirit', spirit_of_badang: 'spirit',   // folklore spirits
   the_garuda: 'avian', celestial_garuda: 'avian',                        // great birds, not dragons
   celestial_qilin: 'dragon',                                             // a dragon-kin of the heavens

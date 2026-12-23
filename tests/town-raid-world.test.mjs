@@ -1,6 +1,7 @@
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { raceOf } from '../src/data/races.js';
 import { EXPEDITION_TIERS } from '../src/data/expeditions.js';
 import { expeditionQuality, expeditionReward } from '../src/data/expeditionRewards.js';
 import { orderSiege, readSiegeRuins, refreshRuins, siegeRemaining } from '../src/game/siege.js';
@@ -221,6 +222,7 @@ test('a town building takes repeated basic attacks and a village building takes 
     assert.ok(startTownRaid(g, place, 0, true));
     const raid = g.townRaid, { buildingTarget: target, structure, foe } = raid;
     assert.equal(target.siegeBuilding, structure);
+    assert.equal(raceOf(target.def, target.npcId), 'construct');
     assert.equal(g.combatXpMult(target), 0);
     const defeatGuard = () => { foe.takeDamage(foe.hp); g.killNpc(foe); };
     if (place.port) defeatGuard();

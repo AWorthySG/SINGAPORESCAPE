@@ -102,7 +102,7 @@ class BuildingTarget extends NPC {
     this.maxHp = this.hp = Math.round(health / hpScale);
     this.def = {
       name: obj.def.name, examine: 'Attack with weapons or skills to raze this building.',
-      level: raid.level, attackable: true, noDice: true, aggressive: false, dropTable: [],
+      level: raid.level, family: this.npcId, attackable: true, noDice: true, aggressive: false, dropTable: [],
       maxHp: this.maxHp, hpScale, defence: 1, attack: 0, strength: 0, maxHit: 0,
     };
     this.toolRemainder = 0;
