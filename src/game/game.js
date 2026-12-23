@@ -1,4 +1,5 @@
 import { chooseAutoStrike } from './autoRotation.js';
+import { tickTownRaid, stopTownRaid, defeatRaidFoe } from './townRaid.js';
 import { classDamageFactor } from './classDamage.js';
 import { awardFieldFind } from './fieldwork.js';
 import { changeBlock, newGuide } from './newcomer.js';
@@ -118,7 +119,7 @@ import {
   playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, hitRollMin, skillDamageBoost, activeStrikeDamage, scaleSkillRoll, ultimateHitScale, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
   playerRangedVsNpc, arrowShot, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, critMultiplier, expectedCritMultiplier, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
-  playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, bossLevelXpPercent, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
+  playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, foeLevelXpPercent, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
   bossTypeOf, bossTypeDmgMult, bossGrazeMult, bossBreakMult, staggerFoe, expireDamageStacks } from './combat.js';
 import { ABILITY_BY_ID, abilitiesFor, vehiclePassive, AWORTHY_RESOLVE, CLASS_TECHNIQUES, CLASS_TECHNIQUE_SHORTCUT, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
@@ -688,6 +689,8 @@ export class Game extends GameFields {
     this.actionPulse = null;
     this.currentZoneName = null;
     this.overseasQuests = {};
+    this.raidSupplies = undefined;
+    this.townRaid = null;
     this.overseasVisits = {};
     this.wildLevel = 0;
     this.playerStun = 0;
@@ -1872,6 +1875,7 @@ export class Game extends GameFields {
   doTick(frameAdvanced = false) {
     if (!frameAdvanced) this._advanceSkillClocks(TICK_MS);
     this.tickCount++;
+    if (this.townRaid) tickTownRaid(this);
     if (this.trainingPlan?.active || this.trainingRetreat || (this.trainingSafety && this.autoBattle)) {
       this._autoRun(() => trainingTick(this));
     }
@@ -2244,7 +2248,7 @@ export class Game extends GameFields {
         return tickIslandAuto(this, a);
       case 'islandworkshop': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu(a.obj.def.skill, a.obj), 'interact:workbench');
       case 'homemenu': return this._tickArrival(a, a.target, true, () => this.bus.emit('homeopen', a.obj.def.room ? `${a.obj.def.homeTab}:${a.obj.def.room}` : a.obj.def.homeTab), 'interact:home');   // homeui.js (a piece of furniture opens its room)
-      case 'openshop': return this._tickArrival(a, a.target, true, () => this.ui?.openShop(a.shop), 'interact:shop');
+      case 'openshop': return this._tickArrival(a, a.target, true, () => this.ui?.openShop(a.shop, a.vendorId), 'interact:shop');
       case 'talk': return this._tickArrival(a, a.target, true, () => this.ui?.openDialogue(a.npc, null, a.questId), 'interact:talk');
       case 'storyobj': return this._tickArrival(a, a.target, true, () => this.story.useObject(a.obj));
       case 'questtalk': return this._tickArrival(a, a.target, true, () => {
@@ -5583,7 +5587,7 @@ export class Game extends GameFields {
       if (ELEMENTS[spell.element]?.hex && d > 0) this._hexFoe(o, ELEMENTS[spell.element].hex);   // Dark's Hex
       this.spawnHitSparks(o, spell.tint);
       // Only weight XP. Blood's healing still uses the damage dealt.
-      xp += d * (o.def.boss ? this.bossLevelXpMult(o) : 1);
+      xp += d * this.foeLevelXpMult(o);
       real += d * (o.def?.hpScale || 1);
       if (!o.target) o.target = p;
       if (o.hp <= 0) this.killNpc(o);
@@ -5637,7 +5641,7 @@ export class Game extends GameFields {
     const tint = mods.race === 'strong' ? '#f5b82e' : mods.race === 'weak' ? '#9aa3b2' : ELEMENTS[spell.element]?.splat;
     ClassEl.markFoe(this, npc, spell, true);
     this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), tint, strike });
-    // Casting has its own XP. Only the damage gets the boss bonus.
+    // Casting has its own XP. Only the damage gets the level-gap bonus.
     const castRate = this.combatXpMult();
     const damageRate = this.combatXpMult(npc, castRate);
     this.skills.addXp('magic', spell.xp * castRate);
@@ -6025,7 +6029,7 @@ export class Game extends GameFields {
    *  a point or more floats up beside "Dodged!" as "+N Agility". */
   _dodgeXp(npc, mult = 1) {
     if (this.awakeningSignature) this.awakeningSignature.dodged = true;
-    if (!npc?.def) return;
+    if (!npc?.def || npc.townRaid) return;
     const base = (o) => {
       const { max } = npcAttackVsPlayer(o.def, this.skills, this.equipment, this.player.style);
       return Math.max(Math.max(1, max) * DODGE_AGILITY_XP, (o.maxHp || o.def.hp || 1) * 3 * (o.def.boss ? DODGE_BOSS_SHARE : DODGE_KILL_SHARE));
@@ -6369,6 +6373,7 @@ export class Game extends GameFields {
   }
 
   _payEliteProgress(npc) {
+    if (npc.townRaid) return;
     const lost = Math.min(npc.maxHp, npc.maxHp - npc.eliteLowestHp);
     const total = lost * (npc.def.hpScale || 1) * ELITE_XP_PROGRESS * (npc.champion ? CHAMPION_XP_MULT : 1);
     const delta = total - (npc.eliteXpPaid || 0);
@@ -6381,6 +6386,7 @@ export class Game extends GameFields {
   }
 
   killNpc(npc, { byAlly = false } = {}) {
+    if (npc.townRaid) return defeatRaidFoe(this, npc);
     clearElement(npc);
     if (!byAlly && this.player.alive) classPlaystyle(this)?.kill?.(this, npc);
     // Alignment: heroism vs cruelty. Bosses are heroic to slay (+5 good) and
@@ -6400,6 +6406,10 @@ export class Game extends GameFields {
     juiceKill(this, npc);   // it alone freezes for a beat before it falls
     this.bus.emit('kill', { npcId: npc.npcId, boss: !!npc.def.boss, champion: !!npc.champion });   // (ui/haptics.js)
     ClassEl.onKill(this, npc);   // Ash's Cinders
+    // Use the same gap for the log and both parts of the kill reward,
+    // even if the first payout raises a fighting skill.
+    const levelBonus = foeLevelXpPercent(this.fightLevel(), npc.def);
+    const gap = levelBonus ? ` Level gap +${levelBonus}% XP included.` : '';
     if (npc.def.boss) {
       this.msg(`You have slain ${npc.name}!`, 'combat');
       if (!this.bossRecord.beat[npc.npcId] && !this.kills[npc.npcId]) {
@@ -6408,10 +6418,10 @@ export class Game extends GameFields {
       } else this.banner(`<span class="big">${npc.name} defeated!</span>The spoils are yours.`);
       this.cine.bossDown(this);   // slow motion and a flash as it falls
     } else if (npc.champion) {
-      this.msg(`You have defeated the ${npc.name}! Champions drop extra loot.`, 'level');
+      this.msg(`You have defeated the ${npc.name}! Champions drop extra loot.${gap}`, 'level');
       this.addShake(3.5, 260);
     } else {
-      this.msg(`You have defeated the ${npc.name}.`, 'combat');
+      this.msg(`You have defeated the ${npc.name}.${gap}`, 'combat');
     }
     this.totalKills++;
     professionKillQuip(this, npc);   // follower counts and portfolio notes
@@ -6437,8 +6447,6 @@ export class Game extends GameFields {
     }
     // The kill reward: most of a monster's combat XP comes when it dies, worth
     // its full life, in the style you fight with (see killXp in combat.js).
-    // Snapshot both parts of this kill before either can level the player.
-    const levelBonus = npc.def.boss ? bossLevelXpPercent(this.fightLevel(), npc.def) : 0;
     const killRate = this.combatXpMult() * (1 + levelBonus / 100);
     { const mode = this.combatMode();
       const skill = CLASS_SKILL[mode] || 'attack';
@@ -6459,7 +6467,6 @@ export class Game extends GameFields {
       // The line names what each skill really gained (rested XP, golden hours and all).
       const gain = (s, n) => `+${xpText(this.skills.addXp(s, n))} ${SKILL_BY_ID[s].name}`;
       const a = gain(skill, xp), h = gain('hitpoints', Math.round(xp / 3));
-      const gap = levelBonus ? ` Level gap +${levelBonus}% XP included.` : '';
       this.msg(`Boss slain! ${a} and ${h} XP.${gap}`, 'level');
     }
     if ((npc.def.boss && this.quests.island_defender.state === 'active') ||
@@ -6572,14 +6579,15 @@ export class Game extends GameFields {
   isNight() { return this.daylightFactor() < 0.4; }
 
   /** The level gap belongs to the foe that took the hit, even in an area attack. */
-  bossLevelXpMult(npc) {
-    return npc?.def?.boss ? 1 + bossLevelXpPercent(this.fightLevel(), npc.def) / 100 : 1;
+  foeLevelXpMult(npc) {
+    if (npc.townRaid) return 0; // Temporary, scaled enemies pay out at the end of the raid.
+    return 1 + foeLevelXpPercent(this.fightLevel(), npc.def) / 100;
   }
   // Area attacks can share the ordinary rate (night, Wilderness, streak,
-  // fighting level and gate). Apply the boss bonus separately per foe.
+  // fighting level and gate). Apply the level-gap bonus separately per foe.
   combatXpMult(npc = null, sharedRate = null) {
     const rate = sharedRate ?? (this.xpBreakdown().total * COMBAT_XP_RATE * combatLevelXpMult(this.fightingLevel()) * this.waves.xpMult());
-    return npc ? rate * this.bossLevelXpMult(npc) : rate;
+    return npc ? rate * this.foeLevelXpMult(npc) : rate;
   }
   get killStreakTicksLeft() {
     return this.killStreak ? Math.max(0, this._lastKillTick + STREAK_WINDOW_TICKS + 1 - this.tickCount) : 0;
@@ -7750,7 +7758,7 @@ export class Game extends GameFields {
     const squares = this._hazardSquares(pattern, npc, this.playerTile());
     // Multiple marked tiles form one attack. Resolve its whole footprint
     // once, including overlapping meteors. Chase has three separate beats.
-    const wave = npc.def.summit && squares.length > 1 && pattern !== 'chase' ? { squares, resolved: false } : null;
+    const wave = (npc.def.summit || npc.townRaid) && squares.length > 1 && pattern !== 'chase' ? { squares, resolved: false } : null;
     const now = gameNow();
     squares.forEach((sq, i) => {
       const delay = sq.delay ?? (pattern === 'quake' ? 4 : 3);
@@ -8001,6 +8009,7 @@ export class Game extends GameFields {
       this.bus.emit('hp'); this.bus.emit('potions');
       return;
     }
+    if (this.townRaid) stopTownRaid(this, 'Raid ended when you fell in battle.');
     this._cancelCast();
     this._attackMotion = null;
     this._autoAfterBasic = false;
@@ -9629,7 +9638,7 @@ export class Game extends GameFields {
     if (npc.attackable) return this.attackNpc(npc, { manualLock: true });
     if (npc.def.role === 'mark') return this.startPickpocket(npc);   // a Thieving mark has nothing to say
     const at = Life.holdNpc(this, npc);   // they stop and turn to you (npclife.js)
-    if (npc.def.role === 'shop') return this.beginAction({ type: 'openshop', shop: npc.def.shop, target: at }, at, true);
+    if (npc.def.role === 'shop') return this.beginAction({ type: 'openshop', shop: npc.def.shop, vendorId: npc.npcId, target: at }, at, true);
     if (npc.def.role === 'bank') return this.beginAction({ type: 'openbank', target: at }, at, true);
     return this.beginAction({ type: 'talk', npc, target: at, ...(questId ? { questId } : {}) }, at, true);
   }

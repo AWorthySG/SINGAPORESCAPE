@@ -3348,6 +3348,19 @@ export class Renderer {
 
   _drawGroundDecals(ox, oy, timeMs = gameNow(), cueContext = this.ctx) {
     const { ctx, game } = this;
+    // The raid ring stays on the ground, outside the red lock-on marker.
+    // Aim guides and hazard warnings still draw over it.
+    const raidFoe = game.townRaid?.foe;
+    if (raidFoe?.alive && raidFoe.hp > 0 && game.player.alive && !game.photoMode) {
+      const c = raidFoe.renderCenter(this._actorCenter ||= {});
+      const sc = worldCreatureScale(raidFoe.def), radius = Math.max(24, 24 * sc);
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(c.x - ox, c.y - oy + creatureFoot(raidFoe.def, sc), radius, radius * .42, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = '#14202b'; ctx.lineWidth = 5; ctx.stroke();
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.restore();
+    }
     if (game.aim) this._drawAim(cueContext, ox, oy);
     if (game.input && game.input.inside) {
       const tile = game.camera.screenToTile(game.input.mx, game.input.my, game.world?.relief);
@@ -3804,8 +3817,46 @@ export class Renderer {
       drawGatherNotices(ctx, layout, pc.x - ox, pc.y - oy, this._gatherRows, calm);
     }
     if (game.peekLabels && !game.photoMode) game.peekNearby?.(this, ox, oy, objs);
+    if (pc && !game.photoMode && game.townRaid?.foe?.alive && game.townRaid.foe.hp > 0) {
+      this._drawRaidFlag(game.townRaid, pc, ox, oy);
+    }
     this._drawNodeLabels(ox, oy, objs);
     drawIslandLabels(this, this._islandPlayers?.rows, mode, pc, ox, oy, calm);
+  }
+
+  /** Keep the district number upright beside the enemy. Try the side away
+   *  from the player first and yield to health bars, nameplates and casts. */
+  _drawRaidFlag({ foe, district }, player, ox, oy) {
+    const { ctx, game } = this;
+    const c = foe.renderCenter(this._actorCenter ||= {}), sc = worldCreatureScale(foe.def);
+    this._overheadRow(c.y - oy + 12);
+    const zoom = (game.camera.zoom || 1) * this._overhead.row.a;
+    const size = Math.min(2, Math.max(.8, 1.15 / zoom));
+    const dx = Math.max(24, 24 * sc) + 11 * size;
+    const y = c.y - oy + creatureFoot(foe.def, sc) - 15 * size;
+    const hw = 15 * size, hh = 16 * size;
+    let side = c.x < player.x ? -1 : 1;
+    for (let i = 0; i < 2; i++, side = -side) {
+      const x = c.x - ox + side * dx;
+      const clear = this._openLabelY(x, y, hw, hh, -1, 2);
+      if (clear == null) continue;
+      this._place(x, clear, hw, hh);
+      ctx.save();
+      ctx.translate(x, clear);
+      ctx.scale(side * size, size);
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#14202b'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-11, 13); ctx.lineTo(-11, -13); ctx.stroke();
+      ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-11, -11); ctx.lineTo(13, -11);
+      ctx.lineTo(9, -2); ctx.lineTo(13, 7); ctx.lineTo(-11, 7); ctx.closePath();
+      ctx.fillStyle = '#ffd24a'; ctx.fill();
+      ctx.strokeStyle = '#14202b'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.scale(side, 1);
+      drawStamp(ctx, textStamp(STAMP_LOOKS.danger, String(district + 1), stampRes(this._pillRes * size)), 0, -2);
+      ctx.restore();
+      break;
+    }
   }
 
   _drawAimLabel(aim, x, y) {

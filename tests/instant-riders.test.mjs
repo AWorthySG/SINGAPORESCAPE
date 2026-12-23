@@ -22,7 +22,10 @@ function arena(foes) {
     _applyAttackDot: Game.prototype._applyAttackDot,
     addHitsplat(target, damage) { hits.push([target, damage]); },
     spawnSparkle() {},
-    combatXpMult: () => 2, _styleXp: (damage) => [{ skill: 'attack', xp: damage }],
+    fightLevel: () => 100,
+    foeLevelXpMult: Game.prototype.foeLevelXpMult,
+    combatXpMult(npc) { return Game.prototype.combatXpMult.call(this, npc, 2); },
+    _styleXp: (damage) => [{ skill: 'attack', xp: damage }],
     skills: { addXp(skill, xp) { awards.push([skill, xp]); } },
   };
 }
@@ -53,6 +56,22 @@ test('Arcane Power hits nearby foes even on a lethal bolt and leaves the primary
   }
 });
 
+test('Arcane Power weights each surviving or defeated target separately and excludes raid damage from XP', () => {
+  const main = foe(0), small = foe(1, 3), elite = foe(-1), raid = foe(2);
+  main.def.level = 100;
+  small.def.level = 200;
+  elite.champion = true;
+  elite.def.level = 150;
+  raid.townRaid = true;
+  raid.def.level = 200;
+  const game = arena([main, small, elite, raid]);
+  wizardPlaystyle.land(game, main, 10, ABILITY_BY_ID.arcane_power);
+  assert.deepEqual(game.hits, [[main, 6], [small, 3], [elite, 6], [raid, 6]]);
+  assert.deepEqual(game.kills, [small]);
+  const weighted = 6 + 3 * 2 + 6 * 1.5;
+  assert.deepEqual(game.awards, magicXp(weighted).map(({ skill, xp }) => [skill, xp * 2]));
+});
+
 test('Feel the Burn rounds four 6% shares separately and awards XP only for remaining life', () => {
   for (const [life, bonus] of [[100, 8], [3, 3], [0, 0]]) {
     const target = foe(0, life), game = arena([target]);
@@ -66,4 +85,14 @@ test('Feel the Burn rounds four 6% shares separately and awards XP only for rema
     assert.deepEqual(game.awards, bonus ? [['attack', bonus * 2]] : []);
     assert.equal(game.kills.length, 0);
   }
+});
+
+test('Feel the Burn applies its victim’s gap to XP without inflating damage', () => {
+  const target = foe(0), game = arena([target]);
+  target.def.level = 150;
+  game.jobClass = 'personal_trainer';
+  beginProfessionStrike(game, target, ABILITY_BY_ID.feel_the_burn);
+  professionHit(game, target, 26);
+  assert.deepEqual(game.hits, [[target, 8]]);
+  assert.deepEqual(game.awards, [['attack', 8 * 2 * 1.5]]);
 });

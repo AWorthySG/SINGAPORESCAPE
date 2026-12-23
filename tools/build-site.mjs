@@ -109,7 +109,7 @@ export function writeContentPack(out, maxPartBytes = 4 * 1024 * 1024) {
   // Each pack is an exact prefix ending at a verified part boundary.
   // Standard carries the world and creatures. The full pack adds the
   // individual rig parts, catalogue artwork, story scenes and sound.
-  const worldArt = path => /^assets\/(?:creatures\/(?:species|bosses|townsfolk|pets)\/(?!rig\/)|world\/|maps\/|overseas\/|places\/|trails\/|awakenings\/|fx\/)/.test(path);
+  const worldArt = path => /^assets\/(?:creatures\/(?:species|bosses|overseas|townsfolk|pets)\/(?!rig\/)|world\/|maps\/|overseas\/|places\/|trails\/|awakenings\/|fx\/)/.test(path);
   const rest = paths.filter(path => !isCore(path));
   const standard = [...core, ...rest.filter(worldArt)];
   let worldBytes = 0;

@@ -152,7 +152,11 @@ export function drawBossLairs(ctx, game, W, H, px, py, radius, scale, rim, dpr =
     }
     ctx.globalAlpha = 1;
   }
-  const t = game.bossTrack && trackInfo(game);
+  // Follow the live district defender during a town raid, including the
+  // earlier guards that don't have boss badges. Leave any saved hunt intact.
+  const foe = game.townRaid?.foe;
+  const raiding = foe?.alive && foe.hp > 0;
+  const t = raiding ? foe : game.bossTrack && trackInfo(game);
   if (!t) return;
   const dx = t.x - px, dy = t.y - py;
   ctx.save();
@@ -166,7 +170,7 @@ export function drawBossLairs(ctx, game, W, H, px, py, radius, scale, rim, dpr =
     const a = Math.atan2(dy, dx), r = rim - pulse * 1.5;
     ctx.translate(W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r);
     ctx.rotate(a);
-    ctx.fillStyle = '#E2574C'; ctx.strokeStyle = '#22304a'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
+    ctx.fillStyle = raiding ? '#ffd24a' : '#E2574C'; ctx.strokeStyle = '#22304a'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-4.5, -6); ctx.lineTo(-1.5, 0); ctx.lineTo(-4.5, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   ctx.restore();

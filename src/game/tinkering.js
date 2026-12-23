@@ -20,7 +20,6 @@
 //
 // Kept out of game.js: the game makes one Tinkering, like Home and HawkerStall.
 import { getItem, ITEMS } from '../data/items.js';
-import { BOSS_REWARDS } from '../data/bossRewards.js';
 import { HOME_W, HOME_H } from './home.js';
 import { gearWorth, isSalvageable, isUniqueGear, bulkPicks } from './salvage.js';
 import { makeXp } from './skilling.js';
@@ -79,8 +78,7 @@ export function placeTinkerBenches(game) {
 }
 
 // Boss gear: a boss unique, a signature weapon or a boss's reward drop.
-const BOSS_GEAR = new Set(Object.values(BOSS_REWARDS).flat().map((r) => r.id));
-export const isBossGear = (id) => isUniqueGear(id) || BOSS_GEAR.has(id) || !!ITEMS[id]?.signature;
+export const isBossGear = (id) => isUniqueGear(id) || !!ITEMS[id]?.bossReward;
 
 /** What taking a copy of `id` (quality `q`) apart gives: { scrap, fine, boss: [lo, hi], xp } (XP as listed). */
 export function partsOf(id, q = 'plain') {

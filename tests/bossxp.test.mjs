@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { Game } from '../src/game/game.js';
-import { bossLevelXpPercent } from '../src/game/combat.js';
+import { foeLevelXpPercent } from '../src/game/combat.js';
+import { CHAMPION_XP_MULT } from '../src/game/npc.js';
 import { saveGame, clearSave } from '../src/game/save.js';
 import { SAVE_KEY, TICK_MS } from '../src/config.js';
 import { hudNumber, chebyshev } from '../src/core/utils.js';
@@ -33,49 +34,85 @@ function freshGame() {
   g.ui = new Proxy({}, { get: () => () => {} });
   return g;
 }
-// A boss beside the player, fighting it, frozen so only its mechanic runs.
-function bossBeside(g, id) {
+// An enemy beside the player, frozen so only its scripted mechanic runs.
+function foeBeside(g, id) {
   const p = g.player;
   g.npcs = g.npcs.filter((n) => chebyshev(n.x, n.y, p.x, p.y) > 20);
   const t = g._nearestFree(p.x + 2, p.y);
-  const boss = g.spawnNpc(id, t.x, t.y, { wander: 0 });
-  boss.hp = boss.maxHp = 10000;
-  boss.target = p;
-  boss._combatAI = () => {};
-  return boss;
+  const foe = g.spawnNpc(id, t.x, t.y, { wander: 0 });
+  foe.hp = foe.maxHp = 10000;
+  foe.target = p;
+  foe._combatAI = () => {};
+  return foe;
 }
 
-test('boss level XP follows the ratio between milestones, caps at 10× and ignores non-bosses', () => {
+test('regular monsters, champions and bosses share the same level-gap curve and 10× cap', () => {
   for (const [level, pct] of [[50, 0], [100, 0], [125, 25], [150, 50], [200, 100],
     [300, 133.3], [500, 200], [750, 250], [1000, 300], [80000, 300]]) {
-    assert.equal(bossLevelXpPercent(100, { boss: true, level }), pct);
+    for (const kind of [{}, { champion: true }, { boss: true }]) {
+      assert.equal(foeLevelXpPercent(100, { ...kind, level }), pct);
+    }
   }
-  assert.equal(bossLevelXpPercent(100, { level: 80000, champion: true }), 0);
-  assert.equal(bossLevelXpPercent(0, { boss: true, level: 80000 }), 0);
+  assert.equal(foeLevelXpPercent(10000, { level: 10001 }), .1);
+  assert.equal(foeLevelXpPercent(10000, { level: 99999 }), 299.9);
+  assert.equal(foeLevelXpPercent(0, { level: 80000 }), 0);
+  assert.equal(foeLevelXpPercent(100, {}), 0);
 });
 
-test('mixed area damage pays the boss bonus on only its share, without increasing healing', () => {
+test('area damage uses each foe’s own bonus, excluding raid XP and leaving healing unchanged', () => {
   const game = freshGame();
   game.fightLevel = () => 100;
-  const boss = bossBeside(game, 'chilli_crab');
+  const boss = foeBeside(game, 'chilli_crab');
   boss.def = { ...boss.def, level: 200, hpScale: 1 };
-  const mob = { x: boss.x, y: boss.y, hp: 100, alive: true, attackable: true, target: game.player,
-    def: { level: 400 }, takeDamage(n) { this.hp -= n; } };
-  game._actionNpcs = () => [boss, mob];
+  const mob = (level, props = {}) => ({
+    x: boss.x, y: boss.y, hp: 100, alive: true, attackable: true, target: game.player,
+    def: { level }, takeDamage(n) { this.hp -= n; }, ...props,
+  });
+  const foes = [boss, mob(150), mob(50), mob(300, { champion: true }), mob(900, { townRaid: true })];
+  game._actionNpcs = () => foes;
   game._aoeCrit = dmg => ({ dmg });
   const rate = game.combatXpMult();
-  assert.equal(game.combatXpMult(mob), rate);
-  assert.equal(game.combatXpMult(boss), 2 * rate);
+  for (const [i, factor] of [2, 1.5, 1, 2.333, 0].entries()) {
+    assert.ok(Math.abs(game.combatXpMult(foes[i], rate) - rate * factor) < 1e-8);
+  }
   let xp = 0;
   game.skills.addXp = (skill, amount) => { if (skill === 'magic') xp += amount; };
   game.spawnHitSparks = game.addHitsplat = () => {};
   const dealt = game._spellSplash({ x: boss.x, y: boss.y }, 10, { element: 'wind' }, false);
-  assert.equal(dealt, 20);
-  assert.ok(Math.abs(xp - 30 * .75 * rate) < 1e-8);
+  assert.equal(dealt, 50);
+  assert.ok(Math.abs(xp - (20 + 15 + 10 + 23.33) * .75 * rate) < 1e-8);
+});
+
+test('regular and champion kills pay the gap once on each part of the reward, including elite progress', () => {
+  for (const champion of [false, true]) {
+    const game = freshGame(), foe = foeBeside(game, 'goblin');
+    game.fightLevel = () => 100;
+    foe.def = { ...foe.def, level: 150, hpScale: 1 };
+    foe.champion = champion;
+    const attack = [], log = [];
+    game.msg = text => log.push(text);
+    game.skills.addXp = (skill, amount) => {
+      if (skill === 'attack') attack.push(amount);
+      return amount;
+    };
+    const multiplier = champion ? CHAMPION_XP_MULT : 1;
+    const advanced = champion ? 5000 * .3 * multiplier : 0;
+    if (champion) {
+      foe.eliteLowestHp = foe.hp = 5000;
+      game._payEliteProgress(foe);
+      game._payEliteProgress(foe);
+      assert.equal(foe.eliteXpPaid, advanced);
+      assert.deepEqual(attack, [advanced * 4 * game.combatXpMult(foe)]);
+    }
+    game.killNpc(foe);
+    const owed = (10000 * multiplier - 2500 - advanced) * 4;
+    assert.ok(Math.abs(attack[champion ? 1 : 0] - owed * game.combatXpMult() * 1.5) < 1e-8);
+    assert.ok(log.some(line => line.includes('Level gap +50% XP')));
+  }
 });
 
 test('boss progress is paid once and the kill bonus uses the same rate as the remaining HP reward', () => {
-  const game = freshGame(), boss = bossBeside(game, 'chilli_crab');
+  const game = freshGame(), boss = foeBeside(game, 'chilli_crab');
   boss.def = { ...boss.def, level: 200, hpScale: 1, siege: 1 };
   game.fightLevel = () => 100;
   const attack = [];
@@ -122,7 +159,7 @@ test('lifeText: short life and a percent that never rounds to 0 or 100 while it 
 
 test('boss bar model: name, level, life and a threat; no mechanic badge in a plain fight', () => {
   const g = freshGame();
-  const boss = bossBeside(g, 'chilli_crab');
+  const boss = foeBeside(g, 'chilli_crab');
   boss.hp = 7500;
   const m = bossBarModel(g, boss);
   assert.equal(m.kind, 'boss');
@@ -136,7 +173,7 @@ test('boss bar model: name, level, life and a threat; no mechanic badge in a pla
 
 test('boss bar badge: healers, the safe circle and a cast with its timing (no boss shields any more)', () => {
   const g = freshGame();
-  const crab = bossBeside(g, 'chilli_crab');   // once a style shield, now a safe circle
+  const crab = foeBeside(g, 'chilli_crab');   // once a style shield, now a safe circle
   startMechanic(g, crab);
   const sc = mechBadge(g, crab);
   assert.equal(sc.kind, 'circle');
@@ -144,7 +181,7 @@ test('boss bar badge: healers, the safe circle and a cast with its timing (no bo
   assert.equal(sc.seconds, Math.ceil((crab.mech.until - g.tickCount) * TICK_MS / 1000));
 
   const g2 = freshGame();
-  const chief = bossBeside(g2, 'goblin_warchief');
+  const chief = foeBeside(g2, 'goblin_warchief');
   startMechanic(g2, chief);
   const ad = mechBadge(g2, chief);
   assert.equal(ad.kind, 'adds');
@@ -181,13 +218,13 @@ test('boss bar badge: healers, the safe circle and a cast with its timing (no bo
   assert.equal(bossBarModel(g2, chief).target, null, 'the healer portrait expires with the phase');
 
   const g3 = freshGame();
-  const boar = bossBeside(g3, 'boar_king');
+  const boar = foeBeside(g3, 'boar_king');
   startMechanic(g3, boar);
   assert.equal(mechBadge(g3, boar).kind, 'circle');
   assert.equal(bossBarModel(g3, boar).warning.kind, 'circle', 'the safe spot gives its own instruction');
 
   const g4 = freshGame();
-  const snake = bossBeside(g4, 'reservoir_serpent');
+  const snake = foeBeside(g4, 'reservoir_serpent');
   startMechanic(g4, snake);
   const c = mechBadge(g4, snake);
   assert.equal(c.kind, 'cast');
@@ -217,7 +254,7 @@ test('threat: green well below you, gold near you, red for a boss you could not 
   assert.equal(foeThreat(g, foe(1)), cl > 6 ? 'easy' : 'even');
   assert.equal(foeThreat(g, foe(cl)), 'even');
   assert.equal(foeThreat(g, foe(cl + 200)), 'danger');
-  const boss = bossBeside(g, 'chilli_crab');
+  const boss = foeBeside(g, 'chilli_crab');
   boss.def = { ...boss.def, level: cl + 500 };
   assert.equal(foeThreat(g, boss), 'danger', 'auto battle would not take it on');
 });

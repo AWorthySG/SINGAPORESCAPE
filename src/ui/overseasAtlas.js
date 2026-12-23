@@ -1,4 +1,10 @@
 import { setGameInterval, clearGameTimer } from '../core/loop-controller.js';
+import { EXPEDITION_TIERS } from '../data/expeditions.js';
+import { expeditionReward } from '../data/expeditionRewards.js';
+import { getItem } from '../data/items.js';
+import { TOWN_RAIDS } from '../data/townRaids.js';
+import { raidCargo } from '../game/raidSupplies.js';
+import { entryIssue } from '../game/expeditions.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { overseasGoal, followOverseasGoal } from '../game/overseasQuests.js';
 import { actorPortrait } from '../render/sprites.js';
@@ -19,11 +25,11 @@ export function overseasPlaces({ world, player, npcs }, layer) {
   for (const at of gathering ? world.objects : npcs) {
     const def = at.def;
     if (gathering ? !def.skill : !def.attackable || at.temporary || at.ally || !!def.boss !== (layer === 'Bosses')) continue;
-    const key = gathering ? at.objId : at.npcId;
+    const key = gathering ? at.objId : at._homeProfile ? at.npcId + ':' + at._homeProfile.zone : at.npcId;
     const waiting = gathering ? !!at.depleted : !at.alive;
     const old = nearest.get(key);
     if (old && (old.waiting !== waiting ? waiting : distance(player, old.at) <= distance(player, at))) continue;
-    nearest.set(key, { at, waiting, name: def.name, obj: gathering ? at : null });
+    nearest.set(key, { at, waiting, name: !gathering && at._homeProfile ? def.name + " · Lv " + def.level : def.name, obj: gathering ? at : null });
   }
   return [...nearest.values()].sort((a, b) => distance(player, a.at) - distance(player, b.at))
     .map(place => ({ ...place, picture: gathering ? null : actorPortrait(place.at) }));
@@ -105,9 +111,29 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       const { at, name: label, obj } = selected;
       if (!ui.startMapTravel({ x: at.x, y: at.y, label, obj })) hint.textContent = 'No route here. Choose a nearby open tile.';
     });
-    const raid = button(detail, 'raid', 'Town raid', () => {
-      if (game.world === world && selected.town && distance(player, selected.town) <= 12) ui.openTownRaid(selected.town.id);
+    const controls = node(detail, 'div', 'challenge');
+    const difficulty = node(controls, 'select', 'tier');
+    difficulty.setAttribute('aria-label', 'Town raid difficulty');
+    const cargo = node(caption, 'span', 'cargo');
+    const raid = button(controls, 'raid', 'Start raid', () => {
+      if (game.world !== world || !selected.town) return;
+      const place = TOWN_RAIDS.find(t => t.id === selected.town.id);
+      const issue = entryIssue(game, place, difficulty.selectedIndex);
+      if (issue) { hint.textContent = issue; return; }
+      ui.openTownRaid(place.id, difficulty.selectedIndex);
     });
+    function previewRaid() {
+      const place = TOWN_RAIDS.find(t => t.id === selected.town?.id);
+      cargo.hidden = !place || !!game.townRaid;
+      if (cargo.hidden) return;
+      const tier = difficulty.selectedIndex;
+      const goods = raidCargo(place, tier).map(([id, qty]) => qty + ' × ' + getItem(id).name);
+      goods.push(EXPEDITION_TIERS[tier].coins + ' coins');
+      if (!game.expeditions?.[place.id]?.[tier]) goods.push('First clear · ' + getItem(expeditionReward(place.id)).name);
+      cargo.textContent = goods.join(' · ');
+      hint.textContent = 'Defeat three marked foes using your own HP and supplies. Stay within 16 tiles of ' + place.name + '.';
+    }
+    difficulty.onchange = previewRaid;
     const goal = button(board, 'goal', '', () => showQuest(selected.town?.id));
     const list = node(root, 'div', 'list');
     list.setAttribute('role', 'group');
@@ -146,7 +172,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       }
       if (selected.questId) {
         walk.hidden = !step;
-        raid.hidden = true;
+        controls.hidden = cargo.hidden = true;
         walk.textContent = 'Go to quest';
         if (step) {
           selected.at = step;
@@ -158,7 +184,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       }
       position(marker, at);
       const inTown = town && distance(player, town) <= 12;
-      raid.hidden = !inTown;
+      controls.hidden = !inTown || !!game.townRaid;
       walk.hidden = !!inTown;
       walk.textContent = obj ? 'Go to resource' : 'Walk here';
       const loc = world.zoneAt(at.x, at.y)?.name || world.country;
@@ -180,6 +206,16 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       goal.hidden = !step;
       if (step) goal.textContent = 'Show quest · ' + step.text;
       hint.textContent = directions;
+      if (place.town) {
+        difficulty.replaceChildren();
+        const cleared = game.expeditions?.[place.town.id]?.length || 0;
+        for (const [tier, rule] of EXPEDITION_TIERS.entries()) {
+          const option = node(difficulty, 'option', 'difficulty', rule.name + (tier > cleared ? ' · Locked' : ''));
+          option.disabled = tier > cleared;
+        }
+        difficulty.selectedIndex = 0;
+      }
+      previewRaid();
       refresh();
     }
 

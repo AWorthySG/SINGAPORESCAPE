@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { EventBus } from '../src/core/events.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
+import { PORT_RESOURCES } from '../src/data/portResources.js';
 import { BAIT_XP } from '../src/game/culling.js';
 import { LUCKY_XP_MULT } from '../src/game/gathering.js';
 import { harvestEntries } from '../src/game/harvestCatalogue.js';
@@ -33,7 +34,9 @@ test('Wildlife tracks shows each habitat with a painted find and a crafting use'
   const tracks = gatherSources().filter(s => s.skill === 'hunter' && s.tracking);
   const gallery = resourceGallery(g, 'hunter', { filter: 'tracks' });
   const recipes = recipesFor('crafting');
-  assert.equal(tracks.length, 12);
+  assert.equal(tracks.length, 14);
+  assert.ok(tracks.some(s => s.key === 'perak_argus'));
+  assert.ok(tracks.some(s => s.key === 'siak_roost'));
   for (const spot of tracks) {
     const item = spot.gives[0].id;
     assert.ok(gallery.includes(`obj-${spot.key}.webp`), spot.key);
@@ -41,6 +44,25 @@ test('Wildlife tracks shows each habitat with a painted find and a crafting use'
     assert.ok(recipes.some(r => r.inputs.some(i => i.id === item)), item);
   }
   assert.ok(!gallery.includes('obj-bird_snare.webp'));
+});
+
+test('regional materials have country search, a gather source and a level-one workshop use', () => {
+  const g = player();
+  const recipes = recipesFor('crafting');
+  assert.equal(new Set(PORT_RESOURCES.map(r => r.drop)).size, 8);
+  for (const { node, id, drop, country, location, count = 1, result, qty } of PORT_RESOURCES) {
+    const row = atNode(resourceCatalogue(g, node.skill), drop, id);
+    assert.ok(row.xp > 0 && !row.bonus, drop);
+    for (const text of [country, location]) {
+      const html = resourceGallery(g, node.skill, { text, filter: 'main' });
+      assert.ok(html.includes(`data-item="${drop}"`), text + ' · ' + drop);
+      assert.ok(html.includes(`item-${drop}.webp`), drop);
+    }
+    const recipe = recipes.find(r => r.inputs.some(i => i.id === drop) && r.output.id === result);
+    assert.equal(recipe.level, 1, drop);
+    assert.equal(recipe.inputs[0].qty, count);
+    assert.equal(recipe.output.qty, qty);
+  }
 });
 
 test('search keeps XP paired with its source and shows full-size locked art', () => {

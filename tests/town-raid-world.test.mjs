@@ -1,0 +1,105 @@
+import './seed.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EXPEDITION_TIERS } from '../src/data/expeditions.js';
+import { expeditionQuality, expeditionReward } from '../src/data/expeditionRewards.js';
+import { TOWN_RAIDS } from '../src/data/townRaids.js';
+import { buildOverseasWorld } from '../src/data/overseasWorld.js';
+import Malaysia from '../src/data/travelMalaysia.js';
+import Indonesia from '../src/data/travelIndonesia.js';
+import { Game } from '../src/game/game.js';
+import { prepareCountry, changeCountry } from '../src/game/overseasTravel.js';
+import { payExpedition } from '../src/game/expeditions.js';
+import { raidCargo } from '../src/game/raidSupplies.js';
+import { startTownRaid, stopTownRaid, defeatRaidFoe, tickTownRaid, goToRaidFoe } from '../src/game/townRaid.js';
+
+function traveller(country) {
+  const g = new Game({ wildTrees: false });
+  g.newGame();
+  g.chooseClass('knight');
+  g.ui = new Proxy({}, { get: () => () => {} });
+  const scene = buildOverseasWorld(country, { Malaysia, Indonesia }[country]);
+  assert.ok(changeCountry(g, prepareCountry(g, scene)));
+  return g;
+}
+
+test('each raid takes three distinct streets on the current map and pays once per clear', () => {
+  const rewards = new Set();
+  for (const country of ['Malaysia', 'Indonesia']) {
+    const g = traveller(country), { world, player, npcs } = g;
+    for (const place of TOWN_RAIDS.filter(p => p.country === country)) {
+      const { x, y } = world.towns.find(t => t.id === place.id);
+      Object.assign(player, { x, y, tx: x, ty: y, fx: x, fy: y });
+      const item = expeditionReward(place.id), count = npcs.length;
+      rewards.add(item);
+      assert.equal(startTownRaid(g, place, 1), false);
+      for (const tier of EXPEDITION_TIERS.keys()) {
+        const q = expeditionQuality(tier);
+        const cargo = raidCargo(place, tier);
+        const before = cargo.map(([id]) => g.inventory.count(id));
+        const gear = g.inventory.countQ(item, q);
+        for (let pass = 1; pass <= 2; pass++) {
+          assert.ok(startTownRaid(g, place, tier));
+          const raid = g.townRaid;
+          assert.equal(startTownRaid(g, place, tier), false);
+          for (const [district, [dx, dy]] of [[-6, 0], [6, 0], [0, 3]].entries()) {
+            const { foe } = raid;
+            assert.equal(g.world, world);
+            assert.equal(g.player, player);
+            assert.equal(raid.district, district);
+            assert.equal(npcs.length, count + 1);
+            assert.equal(world.isBlocked(foe.x, foe.y), false);
+            assert.equal(foe.x, x + dx);
+            assert.equal(foe.y, y + dy);
+            assert.ok(foe.temporary && foe.townRaid && !foe.def.summit);
+            assert.equal(foe.def.level, g.fightLevel());
+            assert.equal(g.combatXpMult(foe), 0);
+            assert.equal(defeatRaidFoe(g, foe), false);
+            assert.equal(payExpedition(g, raid), null);
+            foe.target = player;
+            player.setAction({ type: 'attack', npc: foe });
+            foe.takeDamage(foe.hp);
+            g.killNpc(foe);
+            assert.equal(g.hasNpc(foe), false);
+            assert.equal(defeatRaidFoe(g, foe), false);
+            assert.equal(player.target, null);
+          }
+          assert.equal(g.townRaid, null);
+          assert.equal(npcs.length, count);
+          assert.equal(payExpedition(g, raid), null);
+          assert.equal(g.expeditions[place.id][tier].wins, pass);
+          assert.equal(g.inventory.countQ(item, q), gear + 1);
+          for (const [i, [id, qty]] of cargo.entries()) assert.equal(g.inventory.count(id), before[i] + pass * qty);
+        }
+      }
+      assert.equal(g.kills[place.boss[0]] || 0, 0);
+      assert.equal(g.bossKills, 0);
+    }
+  }
+  assert.equal(rewards.size, TOWN_RAIDS.length);
+});
+
+test('leaving, dying or cancelling removes targets and prevents stale hits paying out', () => {
+  const g = traveller('Malaysia'), place = TOWN_RAIDS[0];
+  const { x, y } = g.player;
+  for (const action of ['cancel', 'retreat', 'dead', 'return']) {
+    Object.assign(g.player, { x, y, tx: x, ty: y, hp: g.maxHp() });
+    assert.ok(startTownRaid(g, place, 0));
+    const { foe } = g.townRaid;
+    assert.ok(goToRaidFoe(g));
+    assert.equal(g.player.action.npc, foe);
+    g.hazards.push({ npc: foe });
+    if (action === 'cancel') stopTownRaid(g, 'Cancelled');
+    if (action === 'retreat') g.player.x += 17;
+    if (action === 'dead') g.player.hp = 0;
+    if (action === 'return') assert.ok(changeCountry(g));
+    tickTownRaid(g);
+    assert.equal(g.townRaid, null);
+    assert.equal(g.hazards.some(h => h.npc === foe), false);
+    assert.equal(g.player.target, null);
+    assert.equal(foe.alive, false);
+    assert.equal(g.hasNpc(foe), false);
+    assert.equal(defeatRaidFoe(g, foe), false);
+    assert.equal(g.expeditions?.[place.id], undefined);
+  }
+});

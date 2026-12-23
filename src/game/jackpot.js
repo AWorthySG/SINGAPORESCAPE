@@ -97,6 +97,7 @@ export function tallyWhole(id, n) { const m = WHOLE_HAUL.got; if (m && n > 0) m.
 export const HUNT_STOCK = [1, 14];
 // What each trap springs on all at once ("Whole nest!"); a trap not listed: a flock.
 export const HUNT_CROWD = {
+  perak_argus: 'flock', siak_roost: 'flock',
   bird_snare: 'flock', squirrel_trap: 'nest', quail_covey: 'covey', lizard_snare: 'nest', mousedeer_trail: 'herd', boar_pit: 'herd',
   python_trap: 'nest', civet_trail: 'family', crocodile_trap: 'nest', hornbill_nest: 'flock', qilin_trail: 'herd', pangolin_burrow: 'warren',
   colugo_trap: 'family', tiger_trail: 'family', garuda_nest: 'flock', naga_track: 'nest', sunbird_nest: 'nest', phoenix_roost: 'flock', simurgh_perch: 'flock',

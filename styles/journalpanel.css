@@ -301,6 +301,10 @@
 #game-root #quest-panel .journal-next .q-next > b { color: var(--jp-muted); font-size: var(--fs-cap); font-weight: 800; }
 #game-root #quest-panel .journal-card .q-go { min-width: 64px; }
 
+/* The two-country tutorial also appears on the overseas quest board. */
+#game-root #quest-panel .jp-raid .q-go { min-height: 44px; }
+#game-root #quest-panel .jp-raid .q-next { overflow-wrap: anywhere; }
+
 /* A quest you haven't started, or finished: a compact row, its step in a
    muted line rather than a box. */
 #game-root #quest-panel .journal-card:not([data-state="active"]) { padding-block: 8px; }

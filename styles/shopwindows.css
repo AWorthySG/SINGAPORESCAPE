@@ -203,7 +203,7 @@
   position: absolute;
   inset: 50% auto auto 12px;
   translate: 0 -50%;
-  background: var(--sw-cream) url('../assets/icons/item-coins.webp') no-repeat 50% 50% / 44px 44px;
+  background: var(--sw-cream) var(--vendor-picture, url('../assets/icons/item-coins.webp')) no-repeat 50% 50% / 44px 44px;
 }
 #game-root #modal-window .trade-stats > div {
   display: grid;

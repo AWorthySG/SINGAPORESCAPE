@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import Malaysia from '../src/data/travelMalaysia.js';
 import Indonesia from '../src/data/travelIndonesia.js';
 import { buildOverseasWorld } from '../src/data/overseasWorld.js';
+import { PORT_BY_TOWN } from '../src/data/portResources.js';
 import { NPC } from '../src/game/npc.js';
 import {
   acceptOverseasQuest, claimOverseasQuest, followOverseasGoal, localBoard, localGiver,
@@ -35,6 +36,9 @@ for (const country of ['Malaysia', 'Indonesia']) {
       assert.equal(giver.name, board.giver);
       assert.equal(giver.wander, 0);
       assert.equal(board.quests.length, 2);
+      const local = PORT_BY_TOWN[id];
+      assert.equal(board.quests[0].tasks.find(t => t.kind === 'gather').target, local.id);
+      assert.ok(board.quests[0].payout.xp[local.node.skill] > 0);
       for (const quest of board.quests) {
         game.player.x = 0;
         assert.equal(acceptOverseasQuest(game, id), false);
@@ -80,20 +84,23 @@ test('progress is local, ordered and independent of Singapore or a second overse
   Object.assign(game.player, { x: giver.x - 1, y: giver.y });
   acceptOverseasQuest(game, id);
   const tree = overseasGoal(game).target;
+  assert.equal(tree.objId, 'danga_resak');
   tree.depleted = true;
   assert.notEqual(overseasGoal(game).target, tree);
-  const rat = game.npcs.find(n => n.npcId === 'rat' && Math.abs(n.x - giver.x) < 22 && Math.abs(n.y - giver.y) < 22);
-  noteOverseasKill(game, rat);
-  noteOverseasGather(game, { objId: 'tree', x: 0, y: 0 });
+  tree.depleted = false;
+  const thief = game.npcs.find(n => n.npcId === 'my_bakery_binturong' && Math.abs(n.x - giver.x) < 22 && Math.abs(n.y - giver.y) < 22);
+  noteOverseasKill(game, thief);
+  noteOverseasGather(game, { objId: 'tree', x: tree.x, y: tree.y });
+  noteOverseasGather(game, { objId: tree.objId, x: 0, y: 0 });
   const other = visit('Indonesia');
   other.overseasQuests = game.overseasQuests;
   noteOverseasGather(other, tree);
   noteOverseasGather({ ...other, world: {} }, tree);
   assert.equal(localBoard(game, id).record.count, 0);
   for (let i = 0; i < 3; i++) noteOverseasGather(game, tree);
-  noteOverseasKill(game, { npcId: 'rat', x: rat.x, y: rat.y, temporary: true });
+  noteOverseasKill(game, { npcId: thief.npcId, x: thief.x, y: thief.y, temporary: true });
   assert.equal(localBoard(game, id).record.count, 0);
-  noteOverseasKill(game, rat);
+  noteOverseasKill(game, thief);
   assert.equal(localBoard(game, id).record.count, 1);
 });
 

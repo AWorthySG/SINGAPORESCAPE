@@ -18,6 +18,7 @@ import { openBossPractice } from './bosspracticeui.js';
 import { gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { getNpc, rankOf } from '../data/npcs.js';
+import { OVERSEAS_CREATURES } from '../data/overseasCreatures.js';
 import { regionalMonster } from '../game/regionalLevels.js';
 import { gearSignature, getItem, wearLevel } from '../data/items.js';
 import { RACES, raceOf } from '../data/races.js';
@@ -82,7 +83,7 @@ function artHTML(id, cls, seen) {
   return `<span class="cx-thumb cx-lazy-thumb"><span aria-hidden="true">${fallback}</span>${image}</span>`;
 }
 const codexRaceId = (id) => raceOf(getNpc(id), id);
-const CODEX_SET = new Set(CODEX_IDS);
+const CODEX_SET = new Set([...CODEX_IDS, ...Object.keys(OVERSEAS_CREATURES)]);
 
 /** A progress bar: "12 / 593". The label word has its own span, so a banner
  *  can set it over the count (styles/codexwindows.css). */
@@ -225,9 +226,10 @@ export function codexEntryHTML(game, id, region) {
   const e = codexEntry(game, id, region);
   const trainsHunter = e.discovered && isHarmless({ def: regionalMonster(game, id, e.region) });
   const choose = e.zones.length > 1 ? '<select class="cx-select" data-habitat aria-label="Region and monster level">'
-    + e.zones.map(z => `<option value="${esc(z)}"${z === e.region ? ' selected' : ''}>Lvl ${formatNumber(regionalMonster(game, id, z).level)} · ${esc(z)}</option>`).join('')
+    + e.zones.map(z => `<option value="${esc(z)}"${z === e.region ? ' selected' : ''}>Lvl ${formatNumber(e.homeLevels?.get(z) ?? regionalMonster(game, id, z).level)} · ${esc(z)}</option>`).join('')
     + '</select>' : '';
-  const where = e.region ? `<span class="cx-zone" role="button" tabindex="0" data-ency="region:${esc(e.region)}">${choose ? 'View region' : esc(e.region)}</span>` : '<span class="cx-zone">Unknown</span>';
+  const where = e.homeLevels ? `<span class="cx-zone">${esc(OVERSEAS_CREATURES[id].country)}${choose ? '' : ' · ' + esc(e.region)}</span>`
+    : e.region ? `<span class="cx-zone" role="button" tabindex="0" data-ency="region:${esc(e.region)}">${choose ? 'View region' : esc(e.region)}</span>` : '<span class="cx-zone">Unknown</span>';
   const habitat = districtArtwork(e.region);
   const palette = habitat ? ` style="--district-ink:${habitat.ink};--district-paper:${habitat.paper}"` : '';
   const scene = habitat?.scenery ? `<img class="cx-habitat-scene" src="${esc(habitat.scenery)}" alt="" loading="lazy" decoding="async">` : '';

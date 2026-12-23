@@ -8,6 +8,7 @@
 import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, rankOf, rankLootRolls } from '../data/npcs.js';
 import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
 import { MONSTER_DESCRIPTIONS } from '../data/monsterDescriptions.js';
+import { OVERSEAS_CREATURES } from '../data/overseasCreatures.js';
 import { BOSS_DESCRIPTIONS } from '../data/bossDescriptions.js';
 import { getItem } from '../data/items.js';
 import { RACES, raceOf, weaponsFor, weaponTypeName } from '../data/races.js';
@@ -158,9 +159,31 @@ export function codexProgress(game) {
   return { seen, total: CODEX_IDS.length, regions: [...counts.values()] };
 }
 
+// Overseas maps can share a species between town and outpost but have a
+// different set of levels each. Look up only the live map when a player
+// inspects a portrait, leaving the Singapore discovery totals untouched.
+function overseasHomes(game, id) {
+  const homes = new Map();
+  if (game?.world?.country === OVERSEAS_CREATURES[id].country) {
+    for (const n of game.npcs || []) {
+      if (n.npcId !== id || !permanentSpawn(n)) continue;
+      const zone = game.world.zoneAt?.(n.spawnX ?? n.x, n.spawnY ?? n.y)?.name;
+      if (zone && !homes.has(zone)) homes.set(zone, n._homeProfile || getNpc(id));
+    }
+  }
+  if (!homes.size) homes.set(getNpc(id).zone, getNpc(id));
+  return homes;
+}
+
 /** The first matching home drives the row, the entry, its loot and its Go.
  *  A level filter can pick a stronger population even with All regions on. */
 export function codexRegion(game, id, f = {}) {
+  if (OVERSEAS_CREATURES[id]) {
+    const zones = overseasHomes(game, id);
+    if (zones.has(f.region)) return f.region;
+    const spot = nearestSpawn(game, id);
+    return (spot && game.world?.zoneAt?.(spot.x, spot.y)?.name) || zones.keys().next().value;
+  }
   const homes = codexHabitats(game).get(id) || [];
   if (f.region && f.region !== 'all') return homes.includes(f.region) ? f.region : null;
   const lo = Math.max(f.type === 'champion' ? 3 : 0, Number.isFinite(f.minLevel) ? f.minLevel : 0);
@@ -328,9 +351,10 @@ function creatureDescription(d, id) {
  *  the boss's signature move are only filled in once it is discovered; so are
  *  an ordinary creature's drops, but a boss shows its drops from the start. */
 export function codexEntry(game, id, region) {
-  const zones = codexHabitats(game).get(id) || [];
-  if (!zones.includes(region)) region = zones[0];
-  const d = regionalMonster(game, id, region);
+  const profiles = OVERSEAS_CREATURES[id] && overseasHomes(game, id);
+  const zones = profiles ? [...profiles.keys()] : codexHabitats(game).get(id) || [];
+  if (!zones.includes(region)) region = profiles ? codexRegion(game, id) : zones[0];
+  const d = profiles?.get(region) || regionalMonster(game, id, region);
   const kills = killsOf(game, id), seen = kills > 0;
   const rid = raceOf(d, id), race = RACES[rid];
   const tier = armourTierOf(d);
@@ -342,6 +366,7 @@ export function codexEntry(game, id, region) {
     race: { id: rid, name: race.name, icon: race.icon, desc: race.desc },
     championCapable: championCapable(d),
   };
+  if (profiles) e.homeLevels = new Map([...profiles].map(([zone, def]) => [zone, def.level]));
   if (d.groundMove) e.groundMove = d.groundMove;
   // A boss's armour type, like its mechanic, is shown from the start: it says who should take it on.
   const bt = bossTypeOf(d);

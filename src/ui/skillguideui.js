@@ -1,5 +1,6 @@
 import { previewXpRate } from '../game/playbalance.js';
 import { TOWN_RAIDS } from '../data/townRaids.js';
+import { PORT_BY_NODE } from '../data/portResources.js';
 import { openCombatTool } from './combatWorkshop.js';
 import { GATHER_RANGES } from '../game/gatherarea.js';
 import { gatherAccess } from '../game/gatheraccess.js';
@@ -209,10 +210,18 @@ function fishAvailability(game, s, g) {
   return parts.join(' · ');
 }
 
+function departureLink(game, s) {
+  const port = PORT_BY_NODE[s.key];
+  if (!port || port.country === game.world?.country) return '';
+  const label = game.world?.country ? 'Travel map' : 'Departures';
+  return `<button type="button" class="wm-go" data-overseas="1" title="Travel to ${port.country} via Singapore">${label}</button>`;
+}
+
 function sourceRowHTML(game, s, st, bonusOdds) {
   const lvl = game.skills.level(s.skill);
   const fish = s.skill === 'fishing';
-  const ok = lvl >= s.level && (!fish || s.available);
+  const departure = departureLink(game, s);
+  const ok = !departure && lvl >= s.level && (!fish || s.available);
   const picking = PICK_SKILLS.has(s.skill) && s.objIds && (ok || fish && s.objIds.some((id) => game.gatherPicks.has(id)));
   const ticked = picking && s.objIds.every((id) => game.gatherPicks.has(id));
   const def = s.objIds && OBJECTS[s.objIds[0]];
@@ -247,8 +256,8 @@ function sourceRowHTML(game, s, st, bonusOdds) {
     + (gives ? `<span class="sgx-gives">${gives}</span>` : '')
     + (hidden ? `<details class="sgx-fish-more"><summary>Other catches (${other.length})</summary><span class="sgx-gives">${other.map(catchHTML).join('')}</span></details>` : '')
     + (where ? `<span class="sgx-where">&#128205; ${regionsText(where)}</span>` : '') + '</span>'
-    + `<span class="sgx-btns">${ticked && ok ? `<button type="button" class="wm-go" data-start-at="${esc(s.objIds[0])}" aria-label="Start Auto Gather at ${esc(s.name)}">Start here</button>` : ''}${s.objIds ? `<button type="button" class="wm-go" data-go="${esc(s.objIds.join(','))}"${ok ? '' : ' disabled'}>Go</button><button type="button" class="wm-go cx-map" data-map="${esc(s.objIds.join(','))}" data-label="${esc(s.name)}">Map</button>`
-      : s.npcId ? `<button type="button" class="wm-go" data-npc="${esc(s.npcId)}">Go</button>` : ''}</span></div>`;
+    + `<span class="sgx-btns">${ticked && ok ? `<button type="button" class="wm-go" data-start-at="${esc(s.objIds[0])}" aria-label="Start Auto Gather at ${esc(s.name)}">Start here</button>` : ''}${departure || (s.objIds ? `<button type="button" class="wm-go" data-go="${esc(s.objIds.join(','))}"${ok ? '' : ' disabled'}>Go</button><button type="button" class="wm-go cx-map" data-map="${esc(s.objIds.join(','))}" data-label="${esc(s.name)}">Map</button>`
+      : s.npcId ? `<button type="button" class="wm-go" data-npc="${esc(s.npcId)}">Go</button>` : '')}</span></div>`;
 }
 
 function sourceObjectButtons(ids, label, { unlocked = true, tool, preview = '' } = {}) {
@@ -589,10 +598,10 @@ export function skillListHTML(game, skill, st) {
   } else if (GATHER_SKILLS.includes(skill) && !CHECKIN_SKILLS.has(skill) && st.filter !== 'restore') {
     let list = gatherSources(skill === 'fishing' ? game : null).filter((s) => s.skill === skill);
     if (skill === 'fishing') list.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
-    if (t) list = list.filter((s) => s.name.toLowerCase().includes(t) || s.water?.includes(t)
+    if (t) list = list.filter((s) => s.name.toLowerCase().includes(t) || s.water?.includes(t) || PORT_BY_NODE[s.key]?.country.toLowerCase().includes(t)
       || s.gives.some((g) => (skill !== 'fishing' || st.filter !== 'now' || g.chance) && iname(g.id).toLowerCase().includes(t))
       || regionsOf(game, s.objIds || []).some((z) => z.toLowerCase().includes(t)));
-    if (st.filter === 'now') list = list.filter((s) => s.available !== false && s.level <= lvl && (!s.tool || game.hasTool(s.tool)));
+    if (st.filter === 'now') list = list.filter((s) => !departureLink(game, s) && s.available !== false && s.level <= lvl && (!s.tool || game.hasTool(s.tool)));
     if (st.filter === 'next') list = list.filter((s) => s.level > lvl || (skill === 'fishing' && s.gives.some((g) => g.level > lvl)));
     rows = list.map((s) => () => sourceRowHTML(game, s, st, bonusOdds));
   } else {
@@ -773,7 +782,7 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
       return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${xp}${chance < 0.999 ? ` · ${give.offer ? dropPercent(chance) : chanceText(chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpMinuteBadge(game, s)}</b>`
         + (reward.bonus ? '' : nodeOddsHTML(s, sourceOdds(game, s.skill)))
         + `<span>${s.tool ? `Needs ${esc(TOOL_NAMES[s.tool] || s.tool)} · ` : ''}&#128205; ${regionsText(zs)}</span></span>`
-        + `${s.objIds ? sourceObjectButtons(s.objIds, s.name, { unlocked: ok, tool: s.tool }) : s.npcId ? sourceNpcButtons(s.npcId, s.name) : ''}</div>`;
+        + `${departureLink(game, s) || (s.objIds ? sourceObjectButtons(s.objIds, s.name, { unlocked: ok, tool: s.tool }) : s.npcId ? sourceNpcButtons(s.npcId, s.name) : '')}</div>`;
     }).join('');
   }
   for (const { crossing } of by('voyage')) {
@@ -837,11 +846,14 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
       + list.slice(0, shownN).map((d) => {
         const who = d.classIds?.includes(game.jobClass) ? 'your class' : d.classIds?.map((id) => CLASS_BY_ID[id].name).join(', ');
         const conversion = d.convertedFrom ? ` · converts from ${iname(d.convertedFrom)}` : '';
-        const where = d.region || (hab.get(d.npcId) || []).slice(0, 2).join(', ');
+        const where = d.country ? d.region + ', ' + d.country : d.region || (hab.get(d.npcId) || []).slice(0, 2).join(', ');
+        const travel = d.country && d.country !== game.world?.country
+          ? '<button type="button" class="wm-go" data-overseas="1">Travel map</button>'
+          : sourceNpcButtons(d.npcId, d.name, !!(d.championStyle || d.champion), d.region);
         const amount = d.max > 1 ? (d.min === d.max ? formatNumber(d.min) : `${formatNumber(d.min)}–${formatNumber(d.max)}`) : '';
         const chance = who ? '' : `<i>${amount ? `${amount} per pick · ` : ''}${describeChance(d.chance)}</i>`;
         return `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)}${where ? ` · ${esc(where)}` : ''}${who ? ` · for ${esc(who + conversion)}` : ''}</small></span>${chance}`
-          + sourceNpcButtons(d.npcId, d.name, !!(d.championStyle || d.champion), d.region) + '</div>';
+          + travel + '</div>';
       }).join('')
       + '</div>' + (list.length > shownN ? `<button type="button" class="cx-more" data-all="${key}">Show all ${formatNumber(list.length)}</button>` : '');
   };

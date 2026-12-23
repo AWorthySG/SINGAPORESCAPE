@@ -1,7 +1,9 @@
 // One live character and one active World. Inactive scenes keep their own
 // object timers, NPC index, loot, hazards and map pins until the session ends.
 import { World } from './world.js';
+import { stopTownRaid } from './townRaid.js';
 import { NPC } from './npc.js';
+import { monsterAtLevel } from '../data/npcs.js';
 import { NpcIndex } from './npcindex.js';
 import { setActiveRelief } from './relief.js';
 import { clearResponses } from './battleTiming.js';
@@ -59,7 +61,13 @@ export function prepareCountry(g, data) {
   const grave = visit?.grave;
   if (grave && !openTile(world, grave)) Object.assign(grave, world.respawnPoint);
   return {
-    world, at, grave, _npcIndex: new NpcIndex(data.npcSpawns.map(s => new NPC(s.npcId, s.x, s.y, s.wander, s.opts, true))),
+    world, at, grave, _npcIndex: new NpcIndex(data.npcSpawns.map(s => {
+      const actor = new NPC(s.npcId, s.x, s.y, s.wander, s.opts, true);
+      // Outpost packs have the same species as the towns, but higher combat
+      // levels. Rebuild both their stats and loot and keep them on respawn.
+      if (s.opts?.level) actor.setHomeProfile(monsterAtLevel(s.npcId, s.opts.level, s.opts.zone));
+      return actor;
+    })),
     townMonuments: world.objects.filter(o => o.objId === 'shrine'),
     foodCounters: [], reclaimSites: [], hazards: [], hasTemps: false,
     tripStops: [], personalLandmarks: [], destinations: { recents: [], favourites: [] },
@@ -105,6 +113,7 @@ export function changeCountry(g, destination = null) {
   const previous = g.world, from = previous.country;
   if (from ? !g._singapore || destination : !destination?.world.country) return false;
   const scene = from ? g._singapore : destination;
+  if (g.townRaid) stopTownRaid(g, 'Raid ended when you left the country.');
   stopTravel(g);
   if (from) {
     g.overseasVisits[from] = currentVisit(g);

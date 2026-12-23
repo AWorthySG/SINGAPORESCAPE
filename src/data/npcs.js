@@ -1,6 +1,6 @@
 import { BOSS_REWARDS } from './bossRewards.js';
 import { balanceBossEquipment } from './bossEquipment.js';
-import { equipmentTable, gearAtLevel, minimumDropLevel, withWorkshopDrops } from './dropEquipment.js';
+import { equipmentTable, gearAtLevel, minimumDropLevel, supplyAtLevel, withWorkshopDrops } from './dropEquipment.js';
 import { combatDropChance, lootTier } from './combatDrops.js';
 import { AWORTHY_CREST, AWORTHY_CREST_REWARDS, HIGH_TIERS } from './aworthyEquipment.js';
 import { MONSTER_SEED_CROPS } from './trades.js';
@@ -12,11 +12,14 @@ import { PROFESSIONS } from './professions.js';
 import { boneForTier, bossBoneQty } from './bones.js';
 import { REGION_GIVER_DEFS } from './regionQuests.js';
 import { TOWN_RESIDENTS } from './townResidents.js';
+import { OVERSEAS_RESIDENTS } from './overseasResidents.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES, BESTIARY_FORMS } from './bestiary.js';
 import { bossTypeFor } from './bossTypes.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from './monsoonHunts.js';
 import { FIRST_SUMMIT_CEILING, SUMMIT_BOSSES, SUMMIT_MONSTERS } from './summitHunts.js';
+import { SUMMIT_REWARDS, OUTPOST_REWARDS } from './summitGear.js';
+import { OVERSEAS_CREATURES } from './overseasCreatures.js';
 import { MONSOON_MOVES } from './monsoonCombat.js';
 import { PARADE_MONSTERS, PARADE_BOSSES } from './paradeHunts.js';
 import { PARADE_BY_NPC, PARADE_OUTFITS } from './parade.js';
@@ -459,7 +462,7 @@ for (const [bn, sprite, color, zone, aggro, levels, extra] of MORE_BASES) {
 // Bosses come back in a little over half the time they used to (about 20-33s,
 // down from 40-60s) at the owner's request, so camping one pays more often.
 export const BOSS_RESPAWN_MULT = 0.55;
-function makeBoss(id, name, sprite, color, level, zone, scale, drops) {
+function makeBoss(id, name, sprite, color, level, zone, scale, drops, supplyLevel = level) {
   return { name, level, attackable: true, boss: true, sprite, color, scale, zone,
     maxHp: Math.round((level * 4.5 + 30) * BOSS_TOUGHNESS.hp),
     attack: Math.round(level * 1.05), strength: Math.round(level * 1.05), defence: Math.round(level * 0.95 * BOSS_TOUGHNESS.defence),
@@ -468,7 +471,7 @@ function makeBoss(id, name, sprite, color, level, zone, scale, drops) {
     // Once engaged they still fight back and chase normally.
     aggressive: false, aggroRange: 0, respawn: Math.round(Math.min(100, 60 + level / 8) * BOSS_RESPAWN_MULT), wander: 3,   // about 20-33s
     examine: `${name} — a fearsome boss (level ${level}).`,
-    alwaysDrop: [{ id: 'titan_bones', ...bossBoneQty(level) }, { id: 'coins', min: level * 8, max: level * 32 }],
+    alwaysDrop: [{ id: 'titan_bones', ...bossBoneQty(supplyLevel) }, { id: 'coins', min: supplyLevel * 8, max: supplyLevel * 32 }],
     dropTable: drops };
 }
 
@@ -748,6 +751,7 @@ for (const [i, b] of SUMMIT_BOSSES.entries()) {
     defence: Math.round(b.level * .95 * BOSS_TOUGHNESS.defence),
     maxHit: Math.round(1500 + 1300 * Math.min(1, progress) + 620 * Math.max(0, progress - 1)),
     examine: b.lore + ' (level ' + b.level + ')',
+    trophyDrops: SUMMIT_REWARDS[b.id],
     victoryDrops: [
       { id: HIGH_TIERS[i % HIGH_TIERS.length].material, qty: 1 + Math.floor(i / 10) },
       { id: AWORTHY_CREST, qty: 1 + Math.floor(i / 6) },
@@ -896,7 +900,7 @@ for (const { boss, material } of HIGH_TIERS) {
   (BOSS_DEFS[boss].victoryDrops ||= []).push({ id: material, qty: 1 });
 }
 for (const id of ALL_BOSS_IDS) NPCS[id] = BOSS_DEFS[id];
-Object.assign(NPCS, TOWNSFOLK);
+Object.assign(NPCS, TOWNSFOLK, OVERSEAS_RESIDENTS);
 Object.assign(NPCS, REGION_GIVER_DEFS);   // the region quest givers (regionQuests.js)
 for (const [id, r] of Object.entries(TOWN_RESIDENTS)) {
   NPCS[id] = { name: r.name, level: 0, attackable: false, role: 'dialogue', noDice: true, examine: r.examine,
@@ -941,6 +945,42 @@ for (const d of Object.values(NPCS)) {
   }
 }
 
+// Register after fitting the Singapore ladder. The other maps have their own
+// spawn lists, so these never enter Singapore's field rolls, lairs or Slayer
+// jobs. The common equipment, siege, hit and HP rules below apply once.
+const overseasBossIds = [];
+for (const [id, m] of Object.entries(OVERSEAS_CREATURES)) {
+  const { name, sprite, color, level, zone } = m;
+  const outpost = level > BASE_BOSS_TOP;
+  const tier = outpost ? 460 + Math.floor((level - 10000) / 2500) * 10 : level;
+  const def = m.boss
+    ? makeBoss(id, name, sprite, color, level, zone, level < 60 ? 1.75 : outpost ? 2.5 : 2.1, tierGear(tier, 1), tier)
+    : makeMob(id, name, sprite, color, level, zone, false, id);
+  NPCS[id] = Object.assign(def, {
+    country: m.country, family: id, tierLevel: tier, examine: m.lore + ' (level ' + level + ')',
+  });
+  if (!m.boss) continue;
+  overseasBossIds.push(id);
+  def.armourType = bossTypeFor(def, id);
+  def.wander = 0;
+  def.starter = level < 60;
+  def.specialEvery = outpost ? 7 : 9;
+  def.ability = BOSS_ABILITIES[id] = m.ability;
+  BOSS_MECHANICS[id] = { type: ['nova', 'ring', 'rain', 'quake'].includes(m.ability.hazards[0]) ? 'circle' : 'cast', name: m.ability.name };
+  const prize = supplyAtLevel(m.prize, lootTier(level, true));
+  def.victoryDrops = [{ id: prize, qty: 1 + Math.floor(tier / 250) }];
+  if (outpost) {
+    // Keep the highlands on the same life curve and player damage cap as
+    // the late Singapore bosses. Each outpost awards its own trophy.
+    const progress = (level - BASE_BOSS_TOP) / (FIRST_SUMMIT_CEILING - BASE_BOSS_TOP);
+    def.maxHp = Math.round(def.maxHp * (1.12 + .27 * progress));
+    def.summitLife = summitLifeScale(level);
+    def.maxHit = Math.round(1500 + 1300 * Math.min(1, progress) + 620 * Math.max(0, progress - 1));
+    def.victoryDrops.push({ id: AWORTHY_CREST, qty: 1 + Math.floor((tier - 460) / 60) });
+    def.trophyDrops = OUTPOST_REWARDS[id];
+  }
+}
+
 // Build equipment only after stretching monster levels and fitting the boss
 // ladder. Supplies can be reduced to fit. Field encounters inherit
 // the finished tables, including the correct fieldwork counterparts.
@@ -962,8 +1002,8 @@ for (const d of Object.values(NPCS)) {
   if (d.monsoon) addHarvest(d);
   d.dropTable = monsterTable(d);
 }
-for (const [index, id] of ALL_BOSS_IDS.entries()) {
-  const b = BOSS_DEFS[id];
+for (const [index, id] of [...ALL_BOSS_IDS, ...overseasBossIds].entries()) {
+  const b = NPCS[id];
   if (b.trophyDrops) b.trophyDrops = b.trophyDrops.filter(drop => minimumDropLevel(drop.id, true) <= b.level);
   if (b.victoryDrops) b.victoryDrops = b.victoryDrops.filter(drop => minimumDropLevel(drop.id, true) <= b.level);
   const lvl = b.tierLevel, level = lootTier(b.level, true);

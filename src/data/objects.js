@@ -10,6 +10,7 @@
 
 import { HUNT, RAINCAP } from './trades.js';
 import { DIVE_SPOTS, DIVE_TAG } from './diving.js';
+import { PORT_RESOURCES, portNode } from './portResources.js';
 import { DIG_SITES, DIG_TAG } from './archaeology.js';
 import { APIARIES, HOME_HIVE } from './beekeeping.js';
 import { PHOTO_ASSIGNMENTS } from './islandlife.js';
@@ -1054,6 +1055,10 @@ for (const [id, [name, examine]] of Object.entries(PROPS)) {
 }
 OBJECTS.laundry_pole = { name: 'Laundry pole', type: 'scenery', emoji: '👕', blocking: true, frames: 4, frameMs: 240, examine: 'Washing flapping in the breeze.' };
 OBJECTS.five_foot_lantern = { name: 'Lantern', type: 'scenery', emoji: '🏮', blocking: false, overhead: true, frames: 4, frameMs: 320, examine: 'A red lantern swaying over the five-foot way.' };
+
+for (const resource of PORT_RESOURCES) {
+  if (resource.node.type !== 'hunt') OBJECTS[resource.id] = portNode(resource);
+}
 
 // Hunter traps and trails (definitions in trades.js).
 for (const [id, h] of Object.entries(HUNT)) {

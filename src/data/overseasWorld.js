@@ -1,6 +1,7 @@
 // Native, independent tile worlds. Scale the ports and the route together so
 // a crossing on the travel chart also leads to the right town on foot.
 import { TERRAIN as T } from './terrain.js';
+import { PORT_RESOURCES } from './portResources.js';
 import { TOWN_RAIDS } from './townRaids.js';
 import { mulberry32 } from './world.js';
 
@@ -23,38 +24,38 @@ const LANDS = {
   ],
 };
 
-// A district supplies its own crops, buildings, wildlife and early boss.
-// Its second boss is the local raid guardian, fought here in the open world.
+// Both the story quarry and a second local species live just outside town.
+// Raid foes also have permanent, independent open-world encounters.
 const DISTRICTS = {
   johor_bahru: {
     street: 'shophouse_row_mint', hall: 'hawker_centre', stall: 'hawker_stall_noodle',
     grove: 'Danga', timber: 'rain_tree', ore: 'limestone_rock', crop: 'coconut_garden',
-    mobs: ['rat', 'chicken'], boss: 'jago_rooster_king',
+    mobs: ['my_bakery_binturong', 'my_danga_skipper'],
   },
   melaka: {
     street: 'shophouse_row_peach', hall: 'chinese_temple', stall: 'lantern_post',
     grove: 'Bukit Cina', timber: 'teak', ore: 'silver_rock', crop: 'palm_garden',
-    mobs: ['goblin', 'mud_crab'], boss: 'goblin_warchief',
+    mobs: ['my_bell_civet', 'my_porcelain_myna'],
   },
   george_town: {
     street: 'shophouse_row_butter', hall: 'stilt_house', stall: 'trishaw',
     grove: 'Penang Hill', timber: 'mahogany', ore: 'granite_rock', crop: 'nutmeg_garden',
-    mobs: ['macaque', 'fruit_bat'], boss: 'kenyalang_ubin',
+    mobs: ['my_paint_langur', 'my_nutmeg_glider'],
   },
   batam: {
     street: 'shophouse_row_lilac', hall: 'gantry_crane', stall: 'fish_stall',
     grove: 'Sekupang', timber: 'sea_apple_tree', ore: 'coal_rock', crop: 'coffee_garden',
-    mobs: ['rat', 'swamp_slime'], boss: 'datin_berang',
+    mobs: ['id_spark_slug', 'id_sekupang_ray'],
   },
   tanjung_pinang: {
     street: 'stilt_house', hall: 'lighthouse', stall: 'dried_goods',
     grove: 'Bintan', timber: 'mangrove', ore: 'laterite_rock', crop: 'coconut_garden',
-    mobs: ['mud_crab', 'kingfisher'], boss: 'sergeant_ketam',
+    mobs: ['id_pier_fiddler', 'id_bintan_lory'],
   },
   pekanbaru: {
     street: 'shophouse_row_mint', hall: 'golden_dome_hall', stall: 'rice_sacks',
     grove: 'Siak', timber: 'meranti_tree', ore: 'gold_rock', crop: 'cacao_garden',
-    mobs: ['wild_boar', 'civet'], boss: 'boar_king',
+    mobs: ['id_sago_boar', 'id_siak_whiskers'],
   },
 };
 
@@ -96,12 +97,6 @@ function route(terrain, points) {
   }
 }
 
-const FOREST = ['oak', 'bamboo', 'willow', 'teak', 'rain_tree', 'tembusu', 'mahogany', 'nyatoh_tree',
-  'seraya_tree', 'keruing_tree', 'meranti_tree', 'magic_tree', 'moonlit_kapok', 'empyrean_fig'];
-const QUARRY = ['iron_rock', 'coal_rock', 'gold_rock', 'silver_rock', 'gem_rock', 'mithril_rock',
-  'runite_rock', 'jade_seam', 'moonstone_vein', 'empyrean_lode'];
-const TRAILS = ['squirrel_trap', 'quail_covey', 'lizard_snare', 'mousedeer_trail', 'boar_pit', 'python_trap',
-  'roselle_thicket', 'coastal_herb_bank', 'lemon_myrtle_verge', 'moon_jasmine_bower'];
 // Reuse the full water-site tables so lure, weather, gear and level rules
 // match the fishing guide. All four banks of a pool share the same habitat.
 const TOWN_WATERS = {
@@ -129,14 +124,14 @@ const REEFS = ['shell_shallows', 'oyster_bed', 'sea_glass_cove', 'coral_garden',
 // Each mountain or headland has a hand-picked encounter and access trail.
 const OUTPOSTS = {
   Malaysia: [
-    ['Perak Highlands', 121, 38, 'rain_tree_stag', 'prism_owl'],
-    ['Titiwangsa Ridge', 166, 64, 'granite_tusker', 'kilnback_beetle'],
-    ['Endau Forest', 213, 105, 'banyan_matriarch', 'bluecoat_mantis'],
+    ['Perak Highlands', 121, 38, 'my_perak_hornbill', 'my_porcelain_myna', 12000],
+    ['Titiwangsa Ridge', 166, 64, 'my_cloud_leopard', 'my_nutmeg_glider', 5000],
+    ['Endau Forest', 213, 105, 'my_endau_tapir', 'my_paint_langur', 8000],
   ],
   Indonesia: [
-    ['Siak Wetlands', 30, 94, 'pepper_viper', 'cauldron_toad'],
-    ['Bintan Highlands', 258, 52, 'cinnabar_kiln', 'ember_thread'],
-    ['Riau Lowlands', 93, 174, 'orchid_mirage', 'nectar_shade'],
+    ['Siak Wetlands', 30, 94, 'id_swamp_gavial', 'id_siak_whiskers', 8750],
+    ['Bintan Highlands', 258, 52, 'id_bauxite_guard', 'id_bintan_lory', 43000],
+    ['Riau Lowlands', 93, 174, 'id_rafflesia_matron', 'id_sago_boar', 6500],
   ],
 };
 
@@ -153,6 +148,7 @@ export function buildOverseasWorld(country, chart) {
   });
   route(terrain, points);
   const objects = [], npcSpawns = [], zones = [], resourceZones = [];
+  const local = Object.fromEntries(PORT_RESOURCES.filter(r => r.country === country).map(r => [r.node.type, r.id]));
   const occupied = new Set();
   const put = (objId, x, y, extra) => {
     objects.push({ objId, x, y, ...extra });
@@ -163,20 +159,21 @@ export function buildOverseasWorld(country, chart) {
     occupied.add(index(x, y));
   };
   const passive = { aggressive: false, habitatOnly: true };
-  const pack = (id, x, y) => {
+  const pack = (id, x, y, opts = passive) => {
     for (const [dx, dy] of [[-2, 0], [0, -2], [1, 1], [3, -1]]) {
-      spawn(id, x + dx, y + dy, 2, passive);
+      spawn(id, x + dx, y + dy, 2, opts);
     }
   };
 
-  for (const [name, x, y, boss, monster] of OUTPOSTS[country]) {
+  for (const [name, x, y, boss, monster, level] of OUTPOSTS[country]) {
     // Join the nearest leg of the coastal road without cutting across a town.
     const nearest = points.reduce((a, b) =>
       Math.hypot(a[0] - x, a[1] - y) < Math.hypot(b[0] - x, b[1] - y) ? a : b);
     route(terrain, [nearest, [x, y]]);
     spawn(boss, x, y, 0, passive);
-    pack(monster, x - 5, y - 3);
-    pack(monster, x + 5, y + 4);
+    const outpost = { ...passive, level, zone: name };
+    pack(monster, x - 5, y - 3, outpost);
+    pack(monster, x + 5, y + 4, outpost);
     put('sign', x + 2, y + 1, { sign: name });
     zones.push({ name, ...rect(x, y, 19, 17) });
   }
@@ -195,13 +192,13 @@ export function buildOverseasWorld(country, chart) {
     // the sign and the local quest giver clear, including the arrival tile.
     add('wet_market', -2, -3, { overseasTown: id, displayName: name });
     add('sign', -2, -1, { sign: name, overseasTown: id });
-    spawn('villager', x + 2, y - 1, 0, { overseasTown: id });
+    spawn(id + '_guide', x + 2, y - 1, 0, { overseasTown: id });
     add(d.street, -9, -4);
     add(d.hall, 5, -4);
     add('bank_booth', -5, -2);
     add('mascot_statue', 5, -2);
-    spawn('shopkeeper', x - 7, y - 2);
-    spawn('hawker', x + 7, y - 2);
+    spawn(id + '_shop', x - 7, y - 2);
+    spawn(id + '_hawker', x + 7, y - 2);
     add('heritage_lamp', -4, 2);
     add('bougainvillea_pot', 4, 2);
     add('furnace', -9, 4);
@@ -232,14 +229,15 @@ export function buildOverseasWorld(country, chart) {
       resourceZones.push({ id: id + '_' + skill, name, skill, cx, cy,
         count: nodes.length, ...rect(cx, cy, 5, 5) });
     };
-    site('Grove', 'woodcutting', -14, ['tree', 'bamboo', 'tree', d.timber, 'tree', 'bamboo', d.timber, d.timber]);
-    site('Quarry', 'mining', 14, ['tin_rock', 'copper_rock', 'iron_rock', d.ore, 'copper_rock', 'tin_rock', d.ore, 'iron_rock']);
+    site('Grove', 'woodcutting', -14, [local.tree, 'bamboo', 'tree', local.tree, 'tree', 'bamboo', d.timber, local.tree]);
+    site('Quarry', 'mining', 14, ['tin_rock', 'copper_rock', local.rock, d.ore, local.rock, 'tin_rock', local.rock, 'iron_rock']);
     add('bird_snare', -6, 11);
-    add('bird_snare', -3, 14);
-    add('squirrel_trap', 3, 12);
+    add(local.hunt, -3, 14);
+    add(local.hunt, 3, 12);
     add(d.crop, 6, 14);
-    add('mint_verge', 6, 10);
-    add('mint_verge', 1, 15);
+    add(local.forage, 6, 10);
+    add(local.forage, 1, 15);
+    add('mint_verge', -2, 10);
     add('coffee_garden', -5 * side, -11);
     add('coconut_garden', -8 * side, -13);
 
@@ -259,16 +257,20 @@ export function buildOverseasWorld(country, chart) {
     add('clay_rock', lx + 5 * side, -9);
     pack(d.mobs[0], x - side * 17, y - 11);
     pack(d.mobs[1], x + lx, y - 6);
-    spawn(d.boss, x + 1, y + 20, 1, passive);
+    spawn(place.defender[0], x + 1, y + 20, 1, passive);
     spawn(place.mini[0], x + 4 * side, y - 20, 0, passive);
+    spawn(place.boss[0], x - 20 * side, y + 3, 0, passive);
   }
 
   // The wilds use single-tile nodes only. An empty ring around each node
   // keeps paths to resources and the last walkable shore tile open.
-  const beach = ['mud_crab', 'giant_crab', 'horseshoe_crab', 'sea_turtle'];
+  const beach = country === 'Malaysia'
+    ? ['my_danga_skipper', 'my_porcelain_myna']
+    : ['id_pier_fiddler', 'id_sekupang_ray', 'id_siak_whiskers'];
   const jungle = country === 'Malaysia'
-    ? ['hornbill', 'pangolin', 'sambar_deer', 'jungle_spider', 'forest_drake', 'praying_mantis']
-    : ['flying_fox', 'monitor_lizard', 'king_cobra', 'reticulated_python', 'tarantula', 'jungle_wraith'];
+    ? ['my_bakery_binturong', 'my_bell_civet', 'my_paint_langur', 'my_nutmeg_glider']
+    : ['id_bintan_lory', 'id_sago_boar'];
+  const rock = country === 'Malaysia' ? 'my_nutmeg_glider' : 'id_spark_slug';
   const around = [-1, 1, -WIDTH, WIDTH];
   const neighbours = [...around, -WIDTH - 1, -WIDTH + 1, WIDTH - 1, WIDTH + 1];
   for (let y = 2; y < HEIGHT - 2; y++) for (let x = 2; x < WIDTH - 2; x++) {
@@ -287,12 +289,14 @@ export function buildOverseasWorld(country, chart) {
     }
     if (neighbours.some(d => occupied.has(i + d))) continue;
     if (random() < 0.017) {
-      const mob = ground === T.SAND ? pick(beach) : ground === T.STONE ? 'stone_golem' : pick(jungle);
+      const mob = ground === T.SAND ? pick(beach) : ground === T.STONE ? rock : pick(jungle);
       spawn(mob, x, y, 3);
     } else if (!neighbours.some(d => terrain[i + d] === T.WATER) && random() < (ground === T.DARKGRASS ? 0.16 : 0.06)) {
-      if (ground === T.STONE) put(pick(QUARRY), x, y);
-      else if (ground === T.SAND) put(pick(['sea_apple_tree', 'mangrove', 'coastal_herb_bank']), x, y);
-      else put(pick(random() < 0.65 ? FOREST : TRAILS), x, y);
+      // The rock shelves, beach, canopy and tracks have different yields.
+      // Preserve the number of seeded draws so pack positions stay stable.
+      if (ground === T.STONE) put(pick([local.rock, local.rock, local.hunt]), x, y);
+      else if (ground === T.SAND) put(pick([local.forage, local.forage, local.hunt]), x, y);
+      else put(pick(random() < 0.65 ? [local.tree, local.tree, local.rock] : [local.hunt, local.forage]), x, y);
     }
   }
   zones.push({ name: chart.region, x0: 0, y0: 0, x1: WIDTH - 1, y1: HEIGHT - 1 });

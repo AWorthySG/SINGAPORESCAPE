@@ -16,9 +16,14 @@ export function readOverseasQuests(raw) {
     const cleared = bounded(saved.cleared, quests.length);
     const quest = quests[cleared];
     const active = !!quest && saved.active === true;
-    const step = active ? bounded(saved.step, quest.tasks.length) : 0;
+    // Step one of the old single-guardian bounty was already payable. A
+    // current bounty records the second hunt explicitly so saving between
+    // the two fights neither skips the last boss nor resets the first kill.
+    const oldHandIn = active && cleared === 1 && saved.step === 1 && !saved.finalHunt;
+    const step = oldHandIn ? quest.tasks.length : active ? bounded(saved.step, quest.tasks.length) : 0;
     const task = active && quest.tasks[step];
     records[id] = { cleared, active, step, count: task ? bounded(saved.count, task.amount - 1) : 0 };
+    if (task && cleared === 1 && step === 1) records[id].finalHunt = true;
   }
   return records;
 }
@@ -97,7 +102,7 @@ export function claimOverseasQuest(game, id) {
 // neither steals credit from its town nor counts for a second town.
 function matches({ task, town }, source) {
   if (task.kind === 'hunt'
-    ? source.npcId !== task.target || source.temporary || source.ally || source.wave
+    ? source.npcId !== task.target || source.temporary || source.townRaid || source.ally || source.wave
     : source.objId !== task.target) return false;
   return chebyshev(town.x, town.y, source.spawnX ?? source.x, source.spawnY ?? source.y) <= 22;
 }
@@ -113,6 +118,7 @@ function credit(game, kind, source) {
     if (next.count >= row.task.amount) {
       next.count = 0;
       const task = row.quest.tasks[++next.step];
+      if (task && next.cleared === 1) next.finalHunt = true;
       message = row.quest.title + ' · ' + (task ? task.text : 'Return to ' + row.board.giver + ' in ' + row.board.name);
     }
     update(game, id, next, message);

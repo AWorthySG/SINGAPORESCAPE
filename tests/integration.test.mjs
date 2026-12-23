@@ -2688,7 +2688,7 @@ test('Dodging trains Agility and Summit hunts extend the original boss ladder', 
   const bossLevels = Object.values(NPCS).filter((d) => d.boss && d.attackable).map((d) => d.level);
   assert.equal(Math.max(...bossLevels), BOSS_TOP_LEVEL);
   assert.equal(BOSS_TOP_LEVEL, 120000);
-  assert.equal(Math.max(...Object.values(NPCS).filter(d => d.boss && d.attackable && !d.summit).map(d => d.level)), 9999);
+  assert.equal(Math.max(...Object.values(NPCS).filter(d => d.boss && d.attackable && !d.summit && !d.country).map(d => d.level)), 9999);
   assert.ok(Math.min(...bossLevels) < 100, 'the first boss stays low');
   globalThis.localStorage = fakeStorage();
   clearSave();
@@ -3703,6 +3703,7 @@ test('new life skills: Farming, Herblore, Fletching and Hunter exist, with stati
   const { SKILL_BY_ID } = await import('../src/data/skills.js');
   const { ITEMS } = await import('../src/data/items.js');
   const { CROPS, POTIONS, FLETCH, HUNT, HIDE_CRAFT } = await import('../src/data/trades.js');
+  const { PORT_BY_NODE } = await import('../src/data/portResources.js');
   const { SHOPS } = await import('../src/data/shops.js');
   const { itemIconSVG, skillIconSVG } = await import('../src/render/icons.js');
   const fallback = itemIconSVG('coins');
@@ -3728,7 +3729,10 @@ test('new life skills: Farming, Herblore, Fletching and Hunter exist, with stati
   game.start();
   const count = (id) => game.world.objects.filter((o) => o.objId === id).length;
   assert.ok(count('farm_patch') >= 20 && count('apothecary_table') >= 4 && count('fletching_bench') >= 4);
-  for (const id of Object.keys(HUNT)) assert.ok(count(id) >= 3, `${id} traps are placed`);
+  for (const id of Object.keys(HUNT)) {
+    if (PORT_BY_NODE[id]) assert.equal(count(id), 0, `${id} only appears overseas`);
+    else assert.ok(count(id) >= 3, `${id} traps are placed`);
+  }
   assert.ok(game.npcs.some((n) => n.npcId === 'farmer' && Math.abs(n.x - 58) < 10 && Math.abs(n.y - 60) < 10), 'a farmer by Kampong Glam');
 });
 

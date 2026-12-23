@@ -68,15 +68,23 @@
   display:block; padding:10px 5px; border-radius:10px; text-align:center;
   background:var(--ex-mint); border:var(--ex-border);
 }
-#game-root .ex-page .ex-raid img.ex-backdrop { width:100%; height:100%; left:0; object-fit:cover; opacity:.58; }
-#game-root .ex-page button.ex-lane.captured b { background:#a0efc5; color:#133f39; }
+#game-root .ex-page .ex-shipment {
+  display:grid; gap:10px; padding:10px; background:var(--ex-paper);
+  border:var(--ex-border); border-radius:18px;
+}
+#game-root .ex-page .ex-streets {
+  list-style:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  margin:0; padding:0; gap:6px; text-align:center; font:800 var(--fs-sm)/1.2 var(--font);
+}
+#game-root .ex-page .ex-streets li { overflow-wrap:anywhere; }
+#game-root .ex-page .ex-streets img { width:100%; height:66px; margin-bottom:6px; }
+#game-root .ex-page .ex-streets small { display:block; margin-top:4px; color:#295d52; }
 #game-root .ex-page .ex-runner { pointer-events:none; object-fit:contain; }
 @media (max-width:580px) {
   #game-root #modal-body .wm-view-switch:has(.wm-mrt) {
     display:grid; grid-template-columns:1fr 1fr; border-radius:17px;
   }
   #game-root #modal-body .wm-view-switch:has(.wm-mrt) button { padding-inline:5px; min-width:0; }
-  #game-root .ex-page .ex-raid button.ex-lane b { padding-inline:2px; line-height:1.05; }
 }
 #game-root .ex-page .ex-token { width:100%; border-radius:50%; background:#fde9b6; border:1px solid #7a520073; }
 #game-root .ex-page .ex-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(105px,100%),1fr)); gap:8px; }

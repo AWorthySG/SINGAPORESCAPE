@@ -1,4 +1,5 @@
 import { addFieldworkItems, fieldGearId } from './fieldMaterials.js';
+import { PORT_RESOURCES } from './portResources.js';
 import { withFieldFittings } from './fieldFittings.js';
 import { NEW_FISH } from './freshCatches.js';
 import { CHRISTMAS_GEAR } from './christmas.js';
@@ -40,6 +41,7 @@ import { tinkerItems } from './tinkering.js';
 import { wauItems } from './wau.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from './accessories.js';
 import { BOSS_REWARDS } from './bossRewards.js';
+import { SUMMIT_REWARDS, OUTPOST_REWARDS } from './summitGear.js';
 import { CHAMPION_GEAR } from './championGear.js';
 import { CLASS_EQUIPMENT } from './classEquipment.js';
 import { KOPITIAM_ITEMS, TRADE_ITEMS } from './islandTrades.js';
@@ -1016,6 +1018,12 @@ for (const [id, [name, icon, value, heal, healPct, artFrom]] of Object.entries(T
 Object.assign(RAW.bilimbi_cooler, { drink: true, examine: 'Frosty mint and sharp bilimbi juice. Drink it to recover health.' });
 Object.assign(RAW.tampoi_punch, { drink: true, examine: 'Sweet tampoi with a kick of wild ginger. Drink it to recover health.' });
 Object.assign(RAW.mulberry_log, { tags: ['log'], firemaking: 22, fmXp: 47 });
+for (const { node, drop, name, icon, value, use, country, location } of PORT_RESOURCES) {
+  const timber = node.type === 'tree';
+  RAW[drop] = { name, icon, value, stackable: true,
+    ...(timber ? { tags: ['log'], firemaking: 1, fmXp: 30 } : {}),
+    examine: `${location}, ${country} · ${node.name}. At a crafting table, choose Overseas materials. ${use}${timber ? ' You can also burn these logs.' : ''}` };
+}
 for (const row of ISLAND_GATHERING) {
   const stone = `Rough ${row.mineralName.toLowerCase()}`;
   const recipe = `Bring two ${row.treeName.toLowerCase()} logs, one ${stone.toLowerCase()} and a chisel to a crafting table. Choose “${row.name}” under Singapore souvenirs.`;
@@ -1344,8 +1352,8 @@ for (const [id, item] of Object.entries(_SIG.items)) {
   item.spec = signatureActiveFor(id);
 }
 Object.assign(RAW, _SIG.items);
-const TROPHY_ICONS = { ring: '💍', amulet: '📿', body: '🛡️', weapon: '⚔️' };
-for (const [bossId, rewards] of Object.entries(BOSS_REWARDS)) {
+const TROPHY_ICONS = { ring: '💍', amulet: '📿', cape: '🧣', body: '🛡️', weapon: '⚔️' };
+for (const [bossId, rewards] of Object.entries({ ...BOSS_REWARDS, ...SUMMIT_REWARDS, ...OUTPOST_REWARDS })) {
   for (const { id, name, value, equip, examine } of rewards) {
     RAW[id] = { name, value, icon: TROPHY_ICONS[equip.slot], examine, bossReward: bossId, equip: { ...equip } };
   }
@@ -1682,7 +1690,7 @@ for (const it of Object.values(RAW)) {
 // Work from the finished equipment records so style, hands, speed and range
 // carry over. The grip in each two-handed weapon is already in the base stats.
 RAW[AWORTHY_CREST] = { name: 'A-Worthy crest', icon: '🏅', value: 900000, stackable: true,
-  examine: `Earned from the Eternal Wyrm, Singa of Temasek, the Jade Emperor’s Dragon, Summit bosses and level 10,000+ boss waves in the Endless Gate. Use at a crafting table for A-Worthy equipment. (Crafting ${workshopLevel(AWORTHY_CRAFT_LEVEL)})` };
+  examine: `Earned from the Eternal Wyrm, Singa of Temasek, the Jade Emperor’s Dragon, Summit bosses, overseas outpost bosses and level 10,000+ boss waves in the Endless Gate. Use at a crafting table for A-Worthy equipment. (Crafting ${workshopLevel(AWORTHY_CRAFT_LEVEL)})` };
 for (const tier of HIGH_TIERS) {
   RAW[tier.material] = { name: tier.materialName, icon: '💎', value: 500 * tier.level, stackable: true,
     highTier: tier.key,
