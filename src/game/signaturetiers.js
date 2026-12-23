@@ -2,6 +2,7 @@ import { COMBAT_METALS, ITEMS, gearSignature, wearLevel } from '../data/items.js
 import { AWORTHY_EQUIPMENT, HIGH_TIERS, highGearId } from '../data/aworthyEquipment.js';
 import { equipmentPower, gearAtLevel } from '../data/dropEquipment.js';
 import { fieldGearId } from '../data/fieldMaterials.js';
+import { fittedStats } from '../data/fieldFittings.js';
 
 // The two early signature bands end at Obsidian. A fieldwork fitting changes
 // the stats, but both versions advance the same underlying design.
@@ -78,5 +79,6 @@ export function signatureBonuses(id, level) {
   const item = ITEMS[id];
   const step = level > 0 && signatureSteps(id).find(s => s.level === level);
   if (!step) return item?.equip?.bonuses || noBonuses;
+  if (item.fieldMaterial) return fittedStats(item.fieldMaterial, step.fittedBonuses);
   return item.fieldBase ? step.fittedBonuses : step.bonuses;
 }

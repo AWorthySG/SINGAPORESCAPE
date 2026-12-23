@@ -980,6 +980,8 @@ export const CHAPTERS = [
           'Each class has a piece of equipment at fighting skill 60 and a Gilded version at 165. Find both under **Class equipment** at a crafting table, or defeat bosses and champions in the appropriate tier for a chance at your class’s piece. Look up the item in the Item Encyclopedia to see its current sources.',
           `Workshop sets range from **${HIGH_TIERS[0].name}** at Crafting ${num(workshopLevel(HIGH_TIERS[0].level))} to **${HIGH_TIERS.at(-1).name}** at Crafting ${num(workshopLevel(HIGH_TIERS.at(-1).level))}. Open a tier at a crafting table to see its material and the gear your class can use. Turn off **Ready only** to browse locked recipes. You can make the materials from Empyrean resources or earn them from bosses. See [[empyrean-life-skills]] for the recipes and bosses.`,
           'Wear the head, body and leg pieces from the same workshop set to earn its stat bonus. Fieldwork fittings count towards the set.',
+          'Open **Gear → Fieldwork** to rework worn gear or an item in your bag. Choose two identical field finds. Each find adds its own pair of bonuses to the fitting. Search by stat or material, then compare the gains and losses before confirming.',
+          'You keep the item’s quality. Each fitting has separate refinement and enchantments. Replacing a fitting removes the previous bonuses. You can restore the original for free, but spent finds are gone.',
           `**A-Worthy equipment** has its own section at the crafting table. Defeat the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon for crests. Bring the crests and the listed materials at **Crafting ${num(workshopLevel(AWORTHY_CRAFT_LEVEL))}**. Wearing the gear requires level **${num(AWORTHY_WEAR_LEVEL)}** in the relevant skill.`,
           `Wear the matching head, body and leg pieces of an A-Worthy set to unlock **${AWORTHY_RESOLVE.name}** on the action bar (${AWORTHY_RESOLVE.key} by default). ${AWORTHY_RESOLVE.desc} All five sets share a 60-second cooldown.`,
         ],
@@ -1588,7 +1590,7 @@ export const CHAPTERS = [
           'Find **Cape gooseberry** in Resources. At Foraging 53, gather five berries and their husks. At Papermaking 53, press two husks with one paper reed to make three pleated paper lanterns.',
           'At Crafting 60, bring two lanterns, the three remaining husks, an iron bar and a chisel to the crafting table. Open **Lantern Market** and make a **Red Lantern mantle**. Every class can wear it at Combat 15 and Defence 15. The table shows only gear your class can use.',
           'For jewellery, fire your fibre into clay at the pottery wheel. Use the chisel at the crafting table to cut a setting from one piece. Take a spare to the tea counter and use a paper craft to wrap kueh at the steamer.',
-          { tip: 'Open a collection and tap an illustration for the item guide. The last three pieces show the fieldwork versions. Rework a piece in your backpack with two matching field finds to trade some power or defence for health.' },
+          { tip: 'Open a collection and tap an illustration for the item guide. The last three pieces show the fieldwork versions. In Gear → Fieldwork, choose a piece and compare the bonuses from different pairs of matching finds.' },
           ...LANTERN_COLLECTIONS.map(({ level, patch, pick, fibre, paper, pottery, tea, kueh, gear }, i) => () => ({
             collection: { title: patch.name, open: !i, preview: gear[0], gather: num(level),
               craft: num(CRAFT.find(r => r.result === gear[0]).level) },

@@ -53,7 +53,12 @@ export async function arenaCall(action, extra = {}) {
 /** Your fighter card: what a ghost of you needs, as the stat sheet works it out. */
 export function fighterCard(game) {
   const gear = {};
-  for (const slot of EQUIP_SLOTS) { const id = game.equipment.get(slot); if (id) gear[slot] = id; }
+  for (const slot of EQUIP_SLOTS) {
+    const id = game.equipment.get(slot);
+    // The arena accepts 48 characters for appearance IDs. Combat stats
+    // below still use the actual fitted copy, even for longer material IDs.
+    if (id) gear[slot] = id.length > 48 && ITEMS[id]?.fieldTemplate ? ITEMS[id].fieldBase : id;
+  }
   return {
     cls: game.jobClass, style: game.combatMode(), lvl: game.fightLevel(), hp: game.maxHp(),
     dps: Math.round(dpsNow(game).perSec * 10) / 10, hit: maxHitNow(game).max,

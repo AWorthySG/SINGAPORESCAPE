@@ -1,4 +1,5 @@
-import { addFieldworkItems } from './fieldMaterials.js';
+import { addFieldworkItems, fieldGearId } from './fieldMaterials.js';
+import { withFieldFittings } from './fieldFittings.js';
 import { NEW_FISH } from './freshCatches.js';
 import { CHRISTMAS_GEAR } from './christmas.js';
 import { PARADE_LIGHTS } from './parade.js';
@@ -1739,9 +1740,9 @@ for (const { equip } of [...Object.values(MONSOON_GEAR), ...Object.values(LANTER
 }
 addFieldworkItems(RAW);
 
-export const ITEMS = Object.fromEntries(
+export const ITEMS = withFieldFittings(Object.fromEntries(
   Object.entries(RAW).map(([id, def]) => [id, Object.freeze({ id, ...def })])
-);
+), fieldGearId);
 
 export function getItem(id) {
   const item = ITEMS[id];

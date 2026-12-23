@@ -297,7 +297,7 @@ export function installPhoneDock(ui) {
     }
   }
   const actions = {
-    equipment: () => [preview, button('Compare gear', shortcuts.equipment)],
+    equipment: () => [preview, button('Fieldwork', () => ui.openFieldwork()), button('Compare gear', shortcuts.equipment)],
     skills: () => [button('Life skills', shortcuts.skills), ...[
       ['mining', 'Mine'], ['woodcutting', 'Chop'], ['fishing', 'Fish'], ['diving', 'Dive'],
       ['farming', 'Garden'], ['hunter', 'Hunt'], ['archaeology', 'Dig'],

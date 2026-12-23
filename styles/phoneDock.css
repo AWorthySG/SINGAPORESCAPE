@@ -98,7 +98,11 @@
   gap: 6px;
   margin: 0 0 9px;
 }
-#game-root #sidepanel.desk-shortcuts .pd-tools[data-tab="combat"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#game-root #sidepanel.desk-shortcuts .pd-tools:is([data-tab="combat"], [data-tab="equipment"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#game-root #sidepanel .pd-tools[data-tab="equipment"] button { padding-inline: 4px; overflow-wrap: anywhere; }
+#game-root #sidepanel .pd-tools[data-tab="equipment"] .pd-preview { flex-direction: column; gap: 0; }
+#game-root #sidepanel .pd-tools[data-tab="equipment"] canvas { width: 36px; height: 36px; }
+#game-root #sidepanel .pd-tools[data-tab="equipment"] button:nth-child(2) { background: var(--sv-mint); }
 #game-root #sidepanel.desk-shortcuts .pd-tools[data-tab="skills"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 #game-root #sidepanel.desk-shortcuts .pd-tools button {
   min-width: 0;

@@ -58,10 +58,8 @@ import { bindSkillPreviews } from './skillPreview.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
 import { mountClassTrial } from './classtrial.js';
 import { installMatch, confirmBeginnerChange, openNewcomer } from './newcomer.js';
-import { gearSignature, getItem } from '../data/items.js';
+import { ITEMS, gearSignature, getItem } from '../data/items.js';
 import { signatureDesign } from '../game/signaturetiers.js';
-import { FIELDWORK_COST, fieldGearId } from '../data/fieldMaterials.js';
-import { reworkGear } from '../game/fieldwork.js';
 import { canImproveQuality } from '../game/gearquality.js';
 import { bagItemType } from './inventorytypes.js';
 import { CROP_BY_SEED } from '../data/trades.js';
@@ -2867,6 +2865,8 @@ export class UI {
     if (this._bagSelection) return [{ label: this._bagSelection.has(s.id) ? 'Deselect' : 'Select', fn: () => this._invDefault(i) }];
     const item = getItem(s.id);
     const opts = [];
+    if (item.tags?.includes('field_find')) opts.push({ label: 'Preview Fieldwork…', target: item.name,
+      fn: () => this.openFieldwork(null, null, null, s.id) });
     const tackle = tackleForItem(s.id);
     if (tackle) {
       opts.push({ label: 'Use for fishing', target: item.name, fn: () => this.game.setFishingTackle(tackle) });
@@ -2891,7 +2891,7 @@ export class UI {
       if (signatureDesign(s.id)) opts.push({ label: 'Upgrade signature…', target: item.name, fn: () => this.openSignatureUpgrade(s.id) });
       if (canImproveQuality(s.id, s.q)) opts.push({ label: 'Improve quality…', target: item.name,
         fn: () => this.openFeature(import('./gearqualityui.js'), 'openGearQuality', s.id, s.q ?? null) });
-      opts.push({ label: item.fieldBase ? 'Restore original…' : 'Rework gear…', target: item.name,
+      opts.push({ label: item.fieldBase ? 'Refit or restore…' : 'Rework gear…', target: item.name,
         fn: () => this.openFieldwork(s.id, s.q ?? null) });
       if (item.equip.bonuses && !item.tool) {
         opts.push({ label: 'Refine…', target: item.name, fn: () => this.openRefine(s.id, 'main', s.q ?? null) });
@@ -2945,29 +2945,8 @@ export class UI {
     return opts;
   }
 
-  openFieldwork(id, quality) {
-    const item = getItem(id), bag = this.game.inventory;
-    const output = getItem(item.fieldBase || fieldGearId(id));
-    this.openModal('Fieldwork fitting', (body) => {
-      const undo = Boolean(item.fieldBase);
-      const choices = [...new Set(bag.slots.filter((s) => s && getItem(s.id).tags?.includes('field_find') && bag.has(s.id, FIELDWORK_COST)).map((s) => s.id))];
-      const label = undo ? 'Restore original' : 'Rework gear';
-      body.innerHTML = `<div class="feature-intro">${itemIconSVG(output.id, 52)}<div class="feature-intro-copy"><b>${escapeHtml(output.name)}</b><div>${escapeHtml(output.examine)}</div></div></div>`
-        + '<p class="modal-hint">Keeps the item’s quality. Each fitting has its own refining and enchantments.</p>'
-        + (undo ? '' : '<label class="field-form">Use two of one field find <select class="fieldwork-material"></select></label>')
-        + `<button type="button" class="wm-go fieldwork-go">${label}</button>`;
-      const select = body.querySelector('.fieldwork-material'), go = body.querySelector('.fieldwork-go');
-      if (select) {
-        if (!choices.length) select.add(new Option('Gather two matching field finds', ''));
-        for (const mat of choices) select.add(new Option(`${getItem(mat).name} (${formatNumber(bag.count(mat))})`, mat));
-        select.disabled = !choices.length;
-      }
-      go.disabled = !undo && !choices.length;
-      go.addEventListener('click', () => {
-        if (reworkGear(this.game, id, quality, select?.value)) this.closeModal();
-        else this.game.msg('That copy or its materials are no longer in your pack.', 'system');
-      });
-    });
+  openFieldwork(id = null, quality = null, slot = null, material) {
+    return this.openFeature(import('./fieldworkui.js'), 'openFieldwork', id, quality, slot, material);
   }
 
   // ---------------- Equipment ----------------
@@ -3068,6 +3047,7 @@ export class UI {
         // Keep the direct actions on hold and right-click, including this copy's upgrades.
         const gear = !!item.equip?.bonuses && !item.tool;
         const acts = () => [{ label: 'Swap', target: item.name, fn: choose },
+          { label: 'Fieldwork…', target: item.name, fn: () => this.openFieldwork(id, q, slot) },
           { label: 'Unequip', target: item.name, fn: () => this.game.unequip(slot) },
           ...(signatureDesign(id) ? [{ label: 'Upgrade signature…', target: item.name, fn: () => this.openSignatureUpgrade(id) }] : []),
           ...(gear ? [{ label: 'Refine…', target: item.name, fn: () => this.openRefine(id, copy, q) }, { label: 'Enchant…', target: item.name, fn: () => this.openEnchant(id, null, copy, q) }] : [])];
@@ -3181,7 +3161,10 @@ export class UI {
         upgrade.addEventListener('click', () => this.openSignatureUpgrade(id));
         detail.appendChild(upgrade);
       }
-      detail.append(swap, off);
+      const fit = document.createElement('button');
+      fit.className = 'eq-swap'; fit.type = 'button'; fit.textContent = 'Fieldwork';
+      fit.addEventListener('click', () => this.openFieldwork(id, q, slot));
+      detail.append(swap, fit, off);
       list.appendChild(row);
     }
     this.el.equipBonuses.prepend(list);
@@ -4051,7 +4034,10 @@ export class UI {
         tabs.appendChild(b);
       }
       body.appendChild(tabs);
-      let ids = bySlot[slot] || [];
+      // Show owned material-specific fittings alongside the base catalogue.
+      const owned = new Set(Object.values(g.equipment.slots));
+      for (const stack of [...g.inventory.slots, ...g.bank.items]) if (stack) owned.add(stack.id);
+      let ids = [...(bySlot[slot] || []), ...[...owned].filter(id => ITEMS[id]?.fieldTemplate && ITEMS[id].equip.slot === slot)];
       const myCls = CLASS_BY_ID[g.jobClass];
       if (myCls) ids = ids.filter((id) => !getItem(id).equip.classId || getItem(id).equip.classId === myCls.id);
       if (slot === 'shield' && (g.jobClass === 'fisher' || tomeOnly(g.jobClass))) ids = ids.filter((id) => canWear(g.jobClass, id));

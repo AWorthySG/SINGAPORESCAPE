@@ -1073,7 +1073,10 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     const width = Math.max(8, Math.min(20, Math.round(size * .42)));
     return `<svg class="rod-role-${role}" aria-hidden="true" viewBox="0 0 16 16" style="width:${width}px;height:${width}px;position:absolute;right:0;bottom:0;pointer-events:none;z-index:1">${ROD_BADGE[role]}</svg>`;
   }
+  // Material variants share their fitting's painted sticker and canvas cache.
+  const itemArtId = id => ITEMS[id]?.fieldTemplate || id;
   export function itemIconSVG(id, size = 28, cls) {
+    id = itemArtId(id);
     if (ITEM_ART.has(id)) {
       const revision = itemArtRevision(id);
       const image = artImg(`item-${id}`, size, cls, undefined, revision);
@@ -1406,6 +1409,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     ITEM_ART.add(`encrusted_${id}`);
   }
   export function itemArtSrc(id) {
+    id = itemArtId(id);
     const source = ITEM_ART.has(id) ? id : borrowedArt(id)?.file;
     return source ? `assets/icons/item-${source}.webp${itemArtRevision(source)}` : null;
   }
@@ -1628,12 +1632,13 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // the rest keep their stickered vector until artwork exists.
   const TAB_ART = new Set(['inventory', 'equipment', 'skills', 'combat', 'prayer', 'quests', 'achievements', 'settings']);
   export const tabIconSVG = (id, size = 24, cls) => (TAB_ART.has(id) ? artImg(`tab-${id}`, size, cls) : svg(T[id] || T.inventory, size, cls));
-  export const hasIcon = (id) => !!I[id];
+  export const hasIcon = (id) => !!I[itemArtId(id)];
 
   // Rasterised <img> cache for drawing item icons onto the world canvas
   // (ground item drops). Returns an HTMLImageElement that may still be loading.
   const _imgCache = new ArtCache(192);
   export function itemIconImage(id) {
+    id = itemArtId(id);
     const cached = _imgCache.get(id);
     if (cached !== undefined) return cached;
     if (typeof Image === 'undefined') return null;

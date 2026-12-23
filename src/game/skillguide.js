@@ -1,4 +1,5 @@
 import { FIELD_BY_HARVEST, FIELD_FIND_CHANCE, FIELD_MATERIALS, fieldGearId } from '../data/fieldMaterials.js';
+import { fieldEffect } from '../data/fieldFittings.js';
 import { fieldRecipes } from '../data/fieldRecipes.js';
 import { PARADE_LIGHTS } from '../data/parade.js';
 import { TRAIL_BY_ITEM } from '../data/hiddenTrails.js';
@@ -946,7 +947,7 @@ export function itemOtherUses(id) {
   if (TRAIL_BY_ITEM.has(id)) add('trail', it.examine);
   const rig = TACKLE[tackleForItem(id)];
   if (rig) add('fishing', `Fishing · ${rig.consumable ? 'Uses one per cast' : 'Wears with use. Carry spares for automatic replacement'}. ${rig.description}`);
-  if (it.tags?.includes('field_find')) add('fieldwork', 'Use two matching field finds to rework a piece of equipment in your backpack.');
+  if (it.tags?.includes('field_find')) add('fieldwork', `Use two in Gear → Fieldwork for ${fieldEffect(id).label}. Preview the changes before spending them.`);
   if (it.tags?.includes('rescued')) add('share', 'Open Neighbourhood requests in Freeganism to share this find for local reputation.');
   if (it.roundKind) add('ammo', `+${it.roundStr} shot power for ${it.roundKind === 'pistol' ? 'Pistolers' : 'Snipers and NS Regulars'}. Tap the stack in your bag to load it.`);
   if (it.healPct) add('eat', `Eat: heals ${Math.round(it.healPct * 100)}% of your life`);

@@ -31,10 +31,11 @@ export function gearSlotLabel(slot, classId, fallback = SLOT_NAMES[slot], itemId
 
 /** Rank tackle boxes and other off-hand gear within their own progression. */
 export function displayGearTier(id) {
-  if (getItem(id).equip?.slot !== 'shield') return tierOf(id);
+  const item = getItem(id);
+  if (item.equip?.slot !== 'shield') return tierOf(id);
   const isBox = isTackleBox(id);
   const list = gearBySlot().shield.filter((piece) => isTackleBox(piece) === isBox);
-  return { rank: list.indexOf(id) + 1, of: list.length };
+  return { rank: list.indexOf(item.fieldTemplate || id) + 1, of: list.length };
 }
 
 /** Show all required levels together. On detail views, point out each shortfall. */
@@ -174,6 +175,14 @@ export function openGearSlot(ui, slot) {
       };
       current.appendChild(remove);
       root.appendChild(current);
+      if (!ammo) {
+        const fit = document.createElement('button');
+        fit.type = 'button';
+        fit.className = 'wm-go';
+        fit.textContent = 'Fieldwork';
+        fit.onclick = () => ui.openFieldwork(worn, wornQ, slot);
+        root.appendChild(fit);
+      }
     }
     const heading = document.createElement('h3');
     heading.textContent = rows.length ? (worn ? 'Swap from your bag' : 'In your bag') : 'No matching items in your bag';
