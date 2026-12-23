@@ -422,7 +422,7 @@ export class NPC extends Character {
             this.attackCooldown = Math.max(this.attackCooldown, speed);
           } else if (heavyEvery > 0 && ++this.heavyCount >= heavyEvery) {
             this.heavyCount = 0;                  // wind up: warn this tick, strike next
-            if (this.def.groundMove && !this.temporary && !this.champion) {
+            if (this.def.groundMove && (!this.temporary || this.def.gateCaster) && !this.champion) {
               game.monsterHazard(this);
               this.groundMoveUntil = game.tickCount + this.def.groundMove.delay + 1;
               this.attackCooldown = this.def.groundMove.delay + speed;

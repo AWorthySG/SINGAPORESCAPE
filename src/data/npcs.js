@@ -725,6 +725,13 @@ for (const b of PARADE_BOSSES) {
 export const SUMMIT_BOSS_IDS = SUMMIT_BOSSES.map(b => b.id);
 const BASE_BOSS_TOP = 9999;
 export const BOSS_TOP_LEVEL = SUMMIT_BOSSES.at(-1).level;
+// Give the later HP phases room to play out. Keep this independent of siege,
+// which also determines the coin, material and separate boss XP rewards.
+function summitLifeScale(level) {
+  const first = SUMMIT_BOSSES[0].level;
+  if (level <= FIRST_SUMMIT_CEILING) return 2 + 2 * (level - first) / (FIRST_SUMMIT_CEILING - first);
+  return 4 + 2 * (level - FIRST_SUMMIT_CEILING) / 40000;
+}
 for (const [i, b] of SUMMIT_BOSSES.entries()) {
   const body = BOSS_DEFS[b.art];
   const progress = (b.level - BASE_BOSS_TOP) / (FIRST_SUMMIT_CEILING - BASE_BOSS_TOP);
@@ -734,7 +741,7 @@ for (const [i, b] of SUMMIT_BOSSES.entries()) {
   // Defence and Hitpoints still end at 9,999. Above the original summit,
   // put more of the challenge in phase changes than in basic hit size.
   Object.assign(boss, {
-    summit: true, noDice: true, wander: 0, habitat: b.habitat, fieldTint: b.tint,
+    summit: true, summitLife: summitLifeScale(b.level), noDice: true, wander: 0, habitat: b.habitat, fieldTint: b.tint,
     tierLevel: tier, level: b.level, ladderLevel: b.level,
     maxHp: Math.round((4.5 * b.level + 30) * BOSS_TOUGHNESS.hp * (1.12 + .27 * progress)),
     attack: Math.round(b.level * 1.05), strength: Math.round(b.level * 1.05),
@@ -1082,6 +1089,7 @@ for (const d of Object.values(NPCS)) {
   d.hpScale = hpScaleFor(d.level);
   const life = Math.max(1, Math.round(d.maxHp / d.hpScale));
   d.maxHp = Math.ceil(life * (d.boss ? BOSS_LIFE : ENCOUNTER_LIFE));
+  if (d.summitLife) d.maxHp = Math.round(d.maxHp * d.summitLife);
 }
 
 // Everything the bestiary lists, including local encounters outside the procedural pools.

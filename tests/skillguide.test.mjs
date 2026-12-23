@@ -461,7 +461,8 @@ test('a node guide can start Auto Gather with or without saved picks', (t) => {
   g._autoLife = { kind: 'gather', objId: 'tree' };
   openNodeGuide(ui, body, 'woodcutting');
   assert.match(body.innerHTML, /Auto Gather active on one type/);
-  assert.match(body.innerHTML, /data-gather-range="20" aria-pressed="true"/);
+  assert.match(body.innerHTML, /data-gather-range="auto" aria-pressed="true"/);
+  assert.match(body.innerHTML, /data-gather-range="20" aria-pressed="false"/);
   assert.match(body.innerHTML, /data-gather-range="0" aria-pressed="false">Anywhere/);
   assert.match(body.innerHTML, /Press Start Auto Gather to use 1 saved type\./, 'only picks for the current skill count');
   g.autoGatherBest = 'woodcutting';

@@ -1,5 +1,7 @@
 import { previewXpRate } from '../game/playbalance.js';
 import { GATHER_RANGES } from '../game/gatherarea.js';
+import { gatherAccess } from '../game/gatheraccess.js';
+import { gatheringTravel, specialNode } from '../game/whatnext.js';
 import { agilityMarkChance, stallRestockTicks } from '../game/lifespecialties.js';
 import { thiefPurseHTML } from './economyui.js';
 import { openIslandSkill } from './islandlifeui.js';
@@ -91,10 +93,12 @@ export function gatherPicksHTML(game) {
 
 function gatherRangeHTML(game, skill) {
   const radius = game.gatherRange(skill);
-  const help = radius
-    ? `Auto Gather stays within ${radius} tiles of your starting tile and waits for respawns. Changing range centres the area on you again.`
-    : 'Auto Gather can travel across the map to find your picks.';
-  const choices = GATHER_RANGES.map((r) => `<button type="button" class="sgx-chip${r === radius ? ' on' : ''}" data-gather-range="${r}" aria-pressed="${r === radius}">${r ? r + ' tiles' : 'Anywhere'}</button>`);
+  const selected = game.gatherRanges?.[skill] ?? 'auto';
+  const help = !radius ? 'Auto Gather can travel across the map to find your picks.'
+    : selected === 'auto'
+      ? `On start, travel if needed and then stay within ${radius} tiles. Choose a distance to stay near your current spot.`
+      : `Stay within ${radius} tiles of your starting spot and wait for respawns. Use Start here on a ticked resource to move the search area.`;
+  const choices = ['auto', ...GATHER_RANGES].map((r) => `<button type="button" class="sgx-chip${r === selected ? ' on' : ''}" data-gather-range="${r}" aria-pressed="${r === selected}">${r === 'auto' ? 'Automatic start' : r ? r + ' tiles' : 'Anywhere'}</button>`);
   return `<div class="sg-gather-range" role="group" aria-labelledby="sg-range-title" aria-describedby="sg-range-help">`
     + `<b id="sg-range-title">Gather range</b><div class="sg-range-choices">${choices.join('')}</div>`
     + `<div id="sg-range-help">${help}</div></div>`;
@@ -111,15 +115,16 @@ function startAutoGatherHTML(game, skill) {
     && (!beds || (current?.type !== 'farm' && job?.kind !== 'farm'));
   const usingPicks = active && job?.picks === skill;
   const total = `${formatNumber(count)} saved ${count === 1 ? 'type' : 'types'}`;
-  const mode = usingPicks ? 'Auto Gather active with your picks.'
+  const pause = usingPicks && game.autoGatherPause?.();
+  const mode = pause ? esc(pause.message) : usingPicks ? 'Auto Gather active with your picks.'
     : !active ? '' : game.autoGatherBest === skill ? 'Auto Gather active at the best source.' : 'Auto Gather active on one type.';
   const help = !count ? 'Starts at the best source you can reach. Tick types below to choose your own.'
-    : usingPicks ? `Uses ${total}. Change your picks below.` : `Press Start Auto Gather to use ${total}.`;
+    : usingPicks ? `Uses ${total}. Choose Start here to switch spots.` : `Press Start Auto Gather to use ${total}.`;
   const plan = lifeAutoPlan(game, skill);
   const running = plan.active;
   const requirement = plan.blocked ? ` <b>${esc(plan.detail || plan.hint)}</b>` : '';
   const stop = running ? '<button type="button" class="wm-go" data-stop-gather="1">Stop Auto</button>' : '';
-  const start = !running || !active || (count && !usingPicks) ? `<button type="button" class="wm-go" data-start="1" aria-describedby="sg-gather-plan${count ? ' sg-range-help' : ''}">Start Auto Gather</button>` : '';
+  const start = !running || !active || (count && !usingPicks) || pause?.code === 'route' || pause?.code === 'area' ? `<button type="button" class="wm-go" data-start="1" aria-describedby="sg-gather-plan${count ? ' sg-range-help' : ''}">Start Auto Gather</button>` : '';
   return `<div class="sgx-howto sg-picks">${stop}${start}`
     + `<span id="sg-gather-plan">${beds ? '<b>Shared beds.</b> ' : ''}${mode ? `<b>${mode}</b> ` : ''}${help}${requirement}</span>`
     + (count ? gatherRangeHTML(game, skill) : '') + '</div>';
@@ -240,7 +245,7 @@ function sourceRowHTML(game, s, st, bonusOdds) {
     + (gives ? `<span class="sgx-gives">${gives}</span>` : '')
     + (hidden ? `<details class="sgx-fish-more"><summary>Other catches (${other.length})</summary><span class="sgx-gives">${other.map(catchHTML).join('')}</span></details>` : '')
     + (where ? `<span class="sgx-where">&#128205; ${regionsText(where)}</span>` : '') + '</span>'
-    + `<span class="sgx-btns">${s.objIds ? `<button type="button" class="wm-go" data-go="${esc(s.objIds.join(','))}"${ok ? '' : ' disabled'}>Go</button><button type="button" class="wm-go cx-map" data-map="${esc(s.objIds.join(','))}" data-label="${esc(s.name)}">Map</button>`
+    + `<span class="sgx-btns">${ticked && ok ? `<button type="button" class="wm-go" data-start-at="${esc(s.objIds[0])}" aria-label="Start Auto Gather at ${esc(s.name)}">Start here</button>` : ''}${s.objIds ? `<button type="button" class="wm-go" data-go="${esc(s.objIds.join(','))}"${ok ? '' : ' disabled'}>Go</button><button type="button" class="wm-go cx-map" data-map="${esc(s.objIds.join(','))}" data-label="${esc(s.name)}">Map</button>`
       : s.npcId ? `<button type="button" class="wm-go" data-npc="${esc(s.npcId)}">Go</button>` : ''}</span></div>`;
 }
 
@@ -1305,7 +1310,8 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     }
     if (PICK_SKILLS.has(sk)) {
       body.insertAdjacentHTML('beforeend', startAutoGatherHTML(game, sk));
-      let running = activeLifeAuto(game) === sk;
+      const gatherState = () => activeLifeAuto(game) === sk ? game.autoGatherPause?.()?.code || 'active' : 'off';
+      let running = gatherState();
       const syncRig = sk === 'fishing' ? watchRig(game, body, changedRig => {
         if (changedRig) return render(body);
         drawList();
@@ -1325,8 +1331,9 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
       if (ui.modal) ui.modal.syncLifeAuto = () => {
         if (top() !== v || !body.querySelector('.sg-picks')) return;
         syncRig?.();
-        if (running === (activeLifeAuto(game) === sk)) return;
-        running = !running;
+        const state = gatherState();
+        if (running === state) return;
+        running = state;
         body.querySelector('.sg-picks').outerHTML = startAutoGatherHTML(game, sk);
       };
     } else if (sk !== 'parenting' && !COMBAT_SKILLS.includes(sk)) {
@@ -1428,6 +1435,16 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const t = ev.target.closest?.('button, input[type="checkbox"]');
     if (!t || !body || !body.contains(t) || ui.modal?.kind !== 'skillguide') return;
     const v = top(), d = t.dataset;
+    const showIssue = message => {
+      const parent = t.closest?.('.sgx-row, .sgx-spot, .sg-picks') || t.parentElement;
+      if (!parent) return;
+      body.querySelector('.sg-gather-issue')?.remove();
+      const note = document.createElement('span');
+      note.className = 'sg-gather-issue';
+      note.setAttribute('role', 'status');
+      note.textContent = message;
+      (parent.querySelector('.sgx-text, .sgx-spot-txt') || parent).append(note);
+    };
     if (d.hawker && v.skill === 'hawkering') ui.bus.emit('hawkeropen', d.hawker, ui.rememberModal(t));
     else if (d.trails) openTrails(ui, { skill: d.trails, back: ui.rememberModal(t) });
     else if (d.fishView && v.skill === 'fishing') {
@@ -1474,16 +1491,21 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     }
     else if (d.untick) { game.clearGatherPicks(); const sc = body.scrollTop; render(body); body.scrollTop = sc; }
     else if (d.gatherRange !== undefined && PICK_SKILLS.has(v.skill)) {
-      const radius = Number(d.gatherRange);
+      const radius = d.gatherRange === 'auto' ? null : Number(d.gatherRange);
       if (!game.setGatherRange(v.skill, radius)) return;
       const scroll = body.scrollTop;
       render(body);
       body.scrollTop = scroll;
-      body.querySelector(`[data-gather-range="${radius}"]`)?.focus({ preventScroll: true });
+      body.querySelector(`[data-gather-range="${d.gatherRange}"]`)?.focus({ preventScroll: true });
     }
-    else if (d.start) {
+    else if (d.start || d.startAt) {
       const modal = ui.modal;
-      if (game.startGatheringFromGuide(v.skill) && ui.modal === modal) ui.closeModal();
+      if (game.startGatheringFromGuide(v.skill, { startAt: d.startAt, onBlocked: showIssue })) {
+        if (ui.modal === modal) ui.closeModal();
+      } else if (ui.modal === modal && !body.querySelector('.sg-gather-issue')) {
+        const plan = lifeAutoPlan(game, v.skill);
+        showIssue(plan?.blocked && (plan.detail || plan.hint) || 'No safe route is available right now.');
+      }
     }
     else if (d.tend || d.harvest || d.plant) {
       const patches = patchToTend(game);
@@ -1531,13 +1553,18 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     else if (d.pick) { game.toggleGatherPick(d.pick.split(',')); const sc = body.scrollTop; render(body); body.scrollTop = sc; }
     else if (d.skilltp) { if (skillTeleport(game, d.skilltp)) ui.closeModal(); }
     else if (d.grove || d.gmap) {
-      // A grove's trees stand on every other tile from its corner (x0, y0); Go heads for the nearest one.
+      // A straight-line nearest trunk might be a stump or across a cliff.
       const g = (game.world.groves || []).find((x) => x.id === (d.grove || d.gmap));
       if (g && d.gmap) ui.openWorldMap({ x: g.cx, y: g.cy, label: g.name }, { back: ui.rememberModal?.(t), returnTask: ui.modal?.returnTask });
       else if (g) {
-        const here = game.playerTile(), mine = game.world.objects.filter((o) => o.objId === g.objId && o.x >= g.x0 && o.x <= g.x1 && o.y >= g.y0 && o.y <= g.y1);
-        const o = mine.sort((a, b) => Math.hypot(a.x - here.x, a.y - here.y) - Math.hypot(b.x - here.x, b.y - here.y))[0];
-        if (o) game.goToObject(o);
+        const access = gatherAccess(game);
+        const reason = access(OBJECTS[g.objId]);
+        if (reason) return showIssue(reason.message);
+        const ready = game.world.objectsIn(g.x0, g.y0, g.x1, g.y1)
+          .filter(o => o.objId === g.objId && !specialNode(o) && !access(o));
+        if (!ready.length) return showIssue(`Waiting for ${g.name} to replenish. Try again shortly.`);
+        const trip = gatheringTravel(game, ready, { preferFastTravel: true });
+        if (!trip || !game.goToObject(trip.goal, null, trip, { safe: true })) showIssue(`No safe route to ${g.name} right now.`);
       }
     }
     else handleItemSourceAction(ui, d, { trigger: t });
