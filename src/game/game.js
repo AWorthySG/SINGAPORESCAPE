@@ -1,4 +1,5 @@
 import { chooseAutoStrike } from './autoRotation.js';
+import { classDamageFactor } from './classDamage.js';
 import { awardFieldFind } from './fieldwork.js';
 import { changeBlock, newGuide } from './newcomer.js';
 import { abilityTiming, skillHaste, skillCost, MAX_SP, SP_REGEN } from './skillTiming.js';
@@ -11,8 +12,8 @@ import { aimStillValid, aimTile, validAttackPick, withinReach, worldAim, worldAt
 import { reactToElement, clearElement } from './elementalReactions.js';
 import * as BossParts from './bossParts.js';
 import { noteWeaponKill } from './weaponGrowth.js';
-import { autoComboPlan } from './autoCombo.js';
-import { advanceManualCombo, elapseManualCombo, manualComboPending, resetManualCombo } from './manualCombos.js';
+import { autoComboPlan, nextClassStep, sustainedSetup } from './autoCombo.js';
+import { advanceManualCombo, autoClassCombos, elapseManualCombo, manualComboPending, resetManualCombo } from './manualCombos.js';
 import { autoSkillAllowed } from './autoSkillPrefs.js';
 import { signatureDefence, signatureHit } from './awakeningSignatures.js';
 import { installFoodCounters } from './foodCounters.js';
@@ -649,7 +650,7 @@ export class Game extends GameFields {
     // fight only one monster type (null = anything), use attack skills.
     // Bosses start off for new games (auto battle used to walk new players into
     // bosses far above them); saves keep whatever the player chose.
-    this.autoCfg = { eatAt: 0.4, target: null, abilities: true, bosses: false, champions: true, priority: true, dodge: true };
+    this.autoCfg = { eatAt: 0.4, target: null, abilities: true, combos: true, bosses: false, champions: true, priority: true, dodge: true };
     this.particles = [];
     this._impacts = new ImpactPool();
     this.cine = new Cinematics();   // camera lead/push-in, boss entrances, region title cards
@@ -4331,13 +4332,13 @@ export class Game extends GameFields {
     const sp = skillCost(ab);
     return [sp && `${sp} SP`, coins && `${coins} coins`, life].filter(Boolean).join(' and ') || 'free';
   }
-  // Both immediate skills and released attacks pay exactly once. Only
-  // deliberate inputs can branch, even if auto battle is also running.
+  // Immediate skills and released attacks share one payment and one combo
+  // step, even when the player takes over a chain started by Auto Battle.
   _commitSkill(ab, target, manual) {
     this._payAbility(ab);
     this._startSkillCooldown(ab);
     const previous = this.manualCombo;
-    if (manual) advanceManualCombo(this, ab, target);
+    if (manual || (autoClassCombos(this) && autoSkillAllowed(this, ab))) advanceManualCombo(this, ab, target);
     castMutation(this, ab, previous !== this.manualCombo ? this.manualCombo : null);
     if (this.awakening) advanceAwakening(this, ab, target);
   }
@@ -4492,6 +4493,7 @@ export class Game extends GameFields {
       interval: armourType.glance ? rawBeats : 0,
     });
     dmgM *= CLASS_POWER;   // every class 20% stronger
+    dmgM *= classDamageFactor(this, mode, npc.def);
     // Both hands share the recovery. A special replaces the normal swing.
     // Class abilities keep their own coefficients and use the stronger
     // basic attack as the reference for their existing damage floor.
@@ -8693,6 +8695,7 @@ export class Game extends GameFields {
     max *= 1 + (mode === 'magic' ? gb.magPct : gb.atkPct) / 100;
     max *= 1 + this.buffMod('dmg');
     max *= Mercs.merchantPower(this);   // 1 for every class but the Merchant
+    max *= classDamageFactor(this, mode, def);
     const baseBeats = this.baseAttackInterval(sp);
     max *= autoAttackPower(iv, baseBeats);
     const swingSecs = pacedAttackBeats(iv, baseBeats) * COMBAT_BEAT_MS / 1000;
@@ -8959,7 +8962,8 @@ export class Game extends GameFields {
   /** One strike between motions. Support moves can share this decision,
    * but cannot spend the resources reserved for the next combo or burst. */
   _autoSkills(tgt, { reposition = false, reserveBasic = false } = {}) {
-    if (this.aim?.skill || this.casting || this.arenaDuel || manualComboPending(this) || !this.autoCfg.abilities
+    const chains = autoClassCombos(this);
+    if (this.aim?.skill || this.casting || this.arenaDuel || (!chains && manualComboPending(this)) || !this.autoCfg.abilities
       || !tgt?.alive || !this.player.alive || this.playerStun > 0 || this.queuedAbility || this._queuedAbilityArm) return;
     const p = this.player, playstyle = classPlaystyle(this);
     const abilities = this.currentAbilities();
@@ -8995,6 +8999,7 @@ export class Game extends GameFields {
     // For ordinary attacks, save enough SP to release a nearly ready
     // ultimate. A disabled, unusable or passive B never claims a reserve.
     const burst = abilities.find(ab => ab.key === 'B' && enabled(ab));
+    const sustain = chains && sustainedSetup(abilities);
     const burstReserve = ab => {
       if (!burst || burst === ab || this.lifeCostBlocked(burst) || this.abilityActive(burst.id)) return 0;
       const wait = this.abilityCd[burst.id] || 0;
@@ -9007,9 +9012,14 @@ export class Game extends GameFields {
       if (plan) return plan.press !== ab && plan.spare(ab);
       if (!skillCost(ab)) return true;
       let reserve = burstReserve(ab);
-      // A routine defence must leave enough for an available X setup as
-      // well as its follow-up. Immediate danger bypasses this budget.
-      if (routine && ab.key !== 'X' && ab !== burst) {
+      // Keep X running during longer chains. Count only SP which won't
+      // regenerate before it can be used again. Emergency moves bypass this.
+      if (sustain && ab !== sustain && ab !== burst && enabled(sustain) && !this.lifeCostBlocked(sustain)
+        && playstyle?.autoAllow?.(this, tgt, sustain) !== false
+        && (this.jobClass !== 'merchant' || this.inventory.count('coins') >= this.abilityCoinCost(sustain))) {
+        const wait = Math.max(this.abilityCd[sustain.id] || 0, (this.stackBuffs[sustain.id]?.until || 0) - this.tickCount);
+        reserve += Math.max(0, skillCost(sustain) - Math.floor(wait) * SP_REGEN * TICK_MS / 1000);
+      } else if (routine && ab.key !== 'X' && ab !== burst) {
         const setup = ready('X');
         if (setup && !this.abilityActive(setup.id)) reserve += skillCost(setup);
       }
@@ -9028,11 +9038,24 @@ export class Game extends GameFields {
       } else if (ab.kind === 'guard' && (!ab.strike || dangerGuard(ab))) {
         threats ??= this.nearbyNpcs().filter(n => n.alive && !n.ally && n.target === p);
         if (hurt || threats.some(n => n.windup > 0)) use(ab, true);
-        else if (spare(ab, true) && (threats.some(n => n.def.maxHit > 0) || playstyle?.autoUseGuard?.(this, tgt, ab))) use(ab);
+        else if ((!chains || !manualComboPending(this)) && spare(ab, true)
+          && (threats.some(n => n.def.maxHit > 0) || playstyle?.autoUseGuard?.(this, tgt, ab))) use(ab);
       }
       if (stopped()) return;
     }
     if (!canStrike) return;
+
+    // Work off the same live chain the player sees. A survival reaction or
+    // an awakening step can itself have opened a route. Re-evaluate after
+    // each instant support move, without borrowing the basic attack's slot.
+    if (chains && !plan?.press && !(playstyle?.normalBonus?.(this, tgt) > 0)) {
+      for (let i = 0; i < 3; i++) {
+        const step = nextClassStep(this, tgt, { ready, enabled, spare, burst, plan });
+        if (!step) break;
+        if (!step.press || !use(step.press) || stopped() || strikeUsed || plan?.press) return;
+        if (this.manualCombo?.stage === 'finish') return;
+      }
+    }
 
     // Buffs with no hit do not need the strike slot. Apply them before
     // damage so the first blow benefits too. Buffs with a hit compete for
@@ -9075,7 +9098,7 @@ export class Game extends GameFields {
   }
 
   _autoAbility(filter, biggestFirst = false) {
-    if (this.aim?.skill || this.casting || this.arenaDuel || manualComboPending(this)) return false;
+    if (this.aim?.skill || this.casting || this.arenaDuel || (!autoClassCombos(this) && manualComboPending(this))) return false;
     const queued = this.queuedAbility || this._queuedAbilityArm;
     if (queued && !ABILITY_BY_ID[queued.id]?.alternate) return false;
     // A queued alternate can be waiting for a foe while Auto Battle rests.

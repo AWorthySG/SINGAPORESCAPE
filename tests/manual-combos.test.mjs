@@ -7,6 +7,7 @@ import { CLASSES } from '../src/data/classes.js';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { comboGuide, manualComboCue } from '../src/game/manualCombos.js';
+import { setAutoSkillAllowed } from '../src/game/autoSkillPrefs.js';
 
 function fight(cls = 'swordsman') {
   const game = new Game({ wildTrees: false });
@@ -63,13 +64,8 @@ test('all class guides offer six different routes using real, playable skills', 
   }
 });
 
-test('automatic skills, cancelled arms and expired openers earn no manual link', () => {
+test('cancelled arms and expired openers earn no combo link', () => {
   const game = fight();
-  game.activateAbility(parry.id);
-  game.activateAbility(riposte.id);
-  assert.equal(manualComboCue(game), null);
-  assert.ok(!game.stackBuffs.manualLink);
-  advance(game, 6000);
   const foe = game.player.target;
   game.player.clearAction();
   game.requestAbility(riposte);
@@ -176,16 +172,75 @@ test('a well-timed High Guard can link a second combo without casting it twice',
   assert.equal(manualComboCue(game).label, 'Sword Catch');
 });
 
-test('Auto Battle leaves the choice open and off-style gear clears temporary effects', () => {
+for (const manualStart of [false, true]) {
+  test('Auto Battle earns Reversal after ' + (manualStart ? 'a player Parry' : 'a windup triggers Parry'), () => {
+    const game = fight();
+    game.autoBattle = game.autoCfg.abilities = true;
+    setAutoSkillAllowed(game, focus.id, false);
+    setAutoSkillAllowed(game, CLASS_TECHNIQUES.swordsman.id, false);
+    const foe = game.player.target;
+    if (manualStart) game.requestAbility(parry);
+    else {
+      foe.target = game.player;
+      foe.windup = 2;
+    }
+    // A guard can share a decision with the first strike. The second
+    // strike needs a fresh motion, even when both attacks are ready.
+    for (let i = 0; i < 3 && !game.stackBuffs.manualFinish; i++) {
+      game._autoSkills(foe);
+      if (game._attackMotion) advance(game, game._attackMotion.ms);
+    }
+    const done = manualComboCue(game);
+    assert.equal(done?.stage, 'finish');
+    assert.equal(done.label, 'Reversal');
+    assert.equal(done.boosted, true);
+    assert.ok(game.stackBuffs.manualLink.thorns > 0);
+    assert.ok(game.stackBuffs.manualFinish.dmg > 0);
+    for (const ab of [parry, riposte, ultimate]) assert.ok(game.abilityCd[ab.id] > 0, ab.id);
+    assert.ok(!game.abilityCd[focus.id]);
+  });
+}
+
+test('catch-up advances paid Auto Battle steps with the HUD hidden', () => {
   const game = fight();
-  game.autoBattle = true;
-  game.requestAbility(parry);
-  game._autoSkills(game.player.target);
-  assert.equal(game.abilityCd[riposte.id], undefined);
-  game.requestAbility(riposte);
+  game.autoBattle = game.autoCfg.abilities = game.backgroundProgress = true;
+  game.activateAbility(parry.id);
+  advance(game, TICK_MS);
+  game.activateAbility(riposte.id);
   assert.ok(game.stackBuffs.manualLink);
-  game.equipment.set('weapon', 'shortbow');
-  game.bus.emit('equipment');
   assert.equal(manualComboCue(game), null);
-  assert.ok(!game.stackBuffs.manualLink);
+  game.backgroundProgress = false;
+  assert.equal(manualComboCue(game)?.stage, 'link');
 });
+
+test('a disabled finisher stays available to the player while Auto Battle is on', () => {
+  const game = fight();
+  game.autoBattle = game.autoCfg.abilities = true;
+  for (const ab of [focus, ultimate, CLASS_TECHNIQUES.swordsman]) setAutoSkillAllowed(game, ab.id, false);
+  game.requestAbility(parry);
+  game.requestAbility(riposte);
+  advance(game, game._attackMotion.ms);
+  game._autoSkills(game.player.target);
+  assert.equal(manualComboCue(game)?.stage, 'link');
+  assert.ok(!game.abilityCd[ultimate.id] && !game.abilityCd[focus.id]);
+  game.requestAbility(ultimate);
+  assert.equal(manualComboCue(game)?.label, 'Reversal');
+});
+
+for (const option of ['abilities', 'combos']) {
+  test('disabling auto ' + option + ' leaves a player combo alone until an off-style swap', () => {
+    const game = fight();
+    game.autoBattle = true;
+    game.autoCfg[option] = false;
+    game.requestAbility(parry);
+    game._autoSkills(game.player.target);
+    assert.equal(game.abilityCd[riposte.id], undefined);
+    assert.equal(manualComboCue(game)?.stage, 'open');
+    game.requestAbility(riposte);
+    assert.ok(game.stackBuffs.manualLink);
+    game.equipment.set('weapon', 'shortbow');
+    game.bus.emit('equipment');
+    assert.equal(manualComboCue(game), null);
+    assert.ok(!game.stackBuffs.manualLink);
+  });
+}

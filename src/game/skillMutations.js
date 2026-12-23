@@ -27,7 +27,7 @@ function skillEntry(cls, skill, routes) {
     const sequence = [row.opener, row.link, skill].map(s => s.name).join(' → ');
     branches[2] = {
       id: 'combo', name: finish.name, chain: { stat, value },
-      text: `Play ${sequence} manually for ${label} for 3s. Double this bonus on a boosted finish (${finish.condition}).`,
+      text: `Chain ${sequence} for ${label} for 3s. Double this bonus on a boosted finish (${finish.condition}).`,
     };
     break;
   }
