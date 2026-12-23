@@ -194,7 +194,7 @@ function partPreviewHTML(e) {
   const names = anatomy ? [anatomy[0], anatomy[2], anatomy[4]] : ['Armour', 'Striking limb', 'Special source'];
   const guard = def.ability || def.mechanic ? e.ability?.name || 'the next special' : 'the next blow';
   const source = e.mechanic?.type === 'cast' ? `Interrupt a cast in range or block ${guard} once` : `Block ${guard} once`;
-  const effects = [`+${PIERCE} armour pierce`, `−${BLOW_REDUCTION}% damage from blows`,
+  const effects = [`+${PIERCE}% armour pierce`, `−${BLOW_REDUCTION}% damage from blows`,
     source];
   const parts = [ARMOUR, WEAPON, SOURCE];
   const choices = parts.map(i => `<label>

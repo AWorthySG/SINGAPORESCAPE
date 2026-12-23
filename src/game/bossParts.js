@@ -54,7 +54,7 @@ export function partPlan(game, npc) {
   const block = def.summit ? 'Block next signature attack'
     : signature ? 'Block next ' + (def.ability?.name || def.mechanic || 'special')
     : boss ? 'Block next blow' : 'Block next heavy blow';
-  const effects = ['+' + PIERCE + ' armour pierce', '−' + BLOW_REDUCTION + '% damage from blows', block];
+  const effects = ['+' + PIERCE + '% armour pierce', '−' + BLOW_REDUCTION + '% damage from blows', block];
   const parts = PART_COSTS.map((fraction, i) => {
     const material = body[2 * i + 1];
     const item = supplyAtLevel(material, tier) || 'bones';
@@ -230,7 +230,7 @@ export function strikePart(game, npc, dmg, aim = aimedStrike(game, npc, false), 
   } else {
     plan.followUntil = 0;
     const pair = plan.combo = breakPair(plan.first, aim.index);
-    if (pair.pierce) plan.parts[ARMOUR].effect = '+' + pair.pierce + ' armour pierce';
+    if (pair.pierce) plan.parts[ARMOUR].effect = '+' + pair.pierce + '% armour pierce';
     if (pair.reduction) plan.parts[WEAPON].effect = '−' + pair.reduction + '% damage from blows';
     if (pair.stagger && alive) staggerFoe(npc, pair.stagger);
   }

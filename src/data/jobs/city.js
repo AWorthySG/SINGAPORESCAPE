@@ -22,14 +22,14 @@ export const kits = {
     },
     technique: {
       name: 'Close-Up', kind: 'buff', ticks: 5, buff: { crit: 0.18 }, strike: { dmgMul: 1.3 },
-      desc: 'Raise your critical hit chance by 18 percentage points for 3 seconds. Gain 1 viewer on hit, or 2 if no other foe is within 2 tiles of your target. You can have up to 3 viewers.',
+      desc: 'Gain +18% critical hit chance for 3 seconds. Gain 1 viewer on hit, or 2 if no other foe is within 2 tiles of your target. You can have up to 3 viewers.',
     },
   },
   financial_advisor: {
     summary: 'Keep hitting one foe to build Interest. Use Compound Interest to turn it into savings, then spend them on damage with Past Performance or healing with Emergency Fund.',
     Z: {
       id: 'dollar_cost_averaging', name: 'Dollar-Cost Averaging', icon: '🧮', dmgMul: 1.45, guaranteed: true, professionGain: 1,
-      desc: 'Deal at least half your maximum damage and gain 1 extra Interest. Ignore 2 armour per point of savings. Switching targets resets Interest but keeps your savings.',
+      desc: 'Deal at least half your maximum damage and gain 1 extra Interest. Gain +2% armour pierce per point of savings. Switching targets resets Interest but keeps your savings.',
     },
     X: {
       id: 'compound_interest', name: 'Compound Interest', icon: '📈', dmgMul: 1.53, compound: true, professionSpend: 0.1,
@@ -109,7 +109,7 @@ export const kits = {
     C: {
       id: 'pivot', name: 'Pivot', icon: '🔄', kind: 'buff', cd: 11, ticks: 6, buff: { dodge: 0.35 },
       overhead: 'Totally planned', strike: { dmgMul: 1.25 },
-      desc: 'Raise your dodge chance by 35 percentage points for 3.6 seconds. Hit with 0 or 1 Runway to gain 3 extra Runway. You always meant to do this.',
+      desc: 'Gain +35% dodge chance for 3.6 seconds. Hit with 0 or 1 Runway to gain 3 extra Runway. You always meant to do this.',
     },
     B: {
       id: 'series_a', name: 'Series A', icon: '🦄', dmgMul: 3.15, guaranteed: true, crit: true,
@@ -117,7 +117,7 @@ export const kits = {
     },
     technique: {
       name: 'Launch Window', kind: 'buff', ticks: 5, buff: { pierce: 9 }, strike: { dmgMul: 1.26, guaranteed: true, crit: true },
-      desc: 'Land a critical hit and ignore 9 armour for 3 seconds. At 4 or more Runway, fire twice at 65% power per shot.',
+      desc: 'Land a critical hit and gain +9% armour pierce for 3 seconds. At 4 or more Runway, fire twice at 65% power per shot.',
     },
   },
   personal_trainer: {

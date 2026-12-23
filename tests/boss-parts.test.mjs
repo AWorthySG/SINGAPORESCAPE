@@ -48,6 +48,7 @@ test('part targeting is optional, reversible and limited to two boss breaks', ()
   choosePart(game, npc, 0);
   hit(1);
   assert.equal(brokenPierce(npc), 12);
+  assert.equal(plan.parts[0].effect, '+12% armour pierce');
   assert.equal(plan.active, null);
   choosePart(game, npc, 0);
   assert.equal(plan.active, null);
@@ -171,6 +172,8 @@ test('recovery, counter and follow-up progress use just the strongest active boo
   hit(10);
   assert.equal(plan.combo.name, 'Off balance');
   assert.equal(brokenPierce(npc), 20);
+  assert.equal(plan.parts[0].effect, '+20% armour pierce');
+  assert.match(plan.combo.effect, /^\+20% total armour pierce/);
   assert.equal(npc.stunTicks, 4);
 });
 

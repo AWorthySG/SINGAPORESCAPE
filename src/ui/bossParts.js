@@ -215,7 +215,7 @@ export function renderBossParts(ui, npc) {
       ? ` · Follow-up ${FOLLOW_BOOST}× for ${seconds(outlook.followSeconds)}` : '';
     const totals = partTotals(npc);
     const active = totals && [
-      totals.pierce && '+' + totals.pierce + ' pierce',
+      totals.pierce && '+' + totals.pierce + '% armour pierce',
       totals.damage && '+' + totals.damage + '% direct damage',
       totals.reduction && '−' + totals.reduction + '% damage from blows',
     ].filter(Boolean).join(' · ');

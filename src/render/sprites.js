@@ -64,7 +64,7 @@ import { FIELD_BOSS_ART, FIELD_SPECIES_ART } from '../data/fieldEncounters.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from '../data/monsoonHunts.js';
 import { PARADE_BOSSES, PARADE_MONSTERS } from '../data/paradeHunts.js';
 import { SUMMIT_BOSSES, SUMMIT_BY_ID } from '../data/summitHunts.js';
-import { SUMMIT_TRAITS, drawSummitRegalia, drawSummitTraits } from './summitArt.js';
+import { SUMMIT_TRAITS, drawSummitWake, drawSummitTraits } from './summitArt.js';
 import { drawWindsock, drawWauBench, drawKitePole, drawWau } from './wauart.js';
 import { drawBirdHook, drawBirdCorner, drawHookBird, drawHookNote } from './birdart.js';
 import { drawReclaimSite } from './reclaimart.js';
@@ -1541,12 +1541,15 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
   const quiet = opts.calm || opts.still;
   const partTime = quiet ? sd * 7 : opts.boss ? t : t + sd * 7;
   if (opts.boss || opts.castK > 0) opts.sprites?.flush();
-  if (opts.boss && !opts.pet) bossAura(c, quiet ? 0 : t, col);   // a pet (pets.js) is a boss in miniature, without the menace
+  const summit = opts.boss && SUMMIT_BY_ID[npcId];
+  if (opts.boss && !opts.pet) {
+    bossAura(c, quiet ? 0 : t, col);
+    // Keep the accents planted while the creature lunges or recoils.
+    if (summit) drawSummitWake(c, summit, opts, t);
+  }
   if (opts.castK > 0) castBurst(c, opts.castK, opts.castCol || col, !opts.low && !opts.trim, quiet, opts.boss);
   creaturePose(c, opts, t, sd);
-  const summit = opts.boss && SUMMIT_BY_ID[npcId];
   const trait = !opts.boss && !opts.pet && SUMMIT_TRAITS[npcId];
-  if (summit) drawSummitRegalia(c, summit, opts, t);
   // Apply the same correction to every pose, before choosing a rig or a
   // sticker. Rigs already have their own measured ground line.
   const fit = !opts.pet && monsterFit(npcId, opts);
@@ -1581,7 +1584,7 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
       opts.sprites?.flush();
       drawBossAccents(c, rigId, opts, t, RIGS[rigId], _rigPose.a, tint);
     }
-    if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);   // a species' parts have no crown of their own
+    if (opts.boss && !summit && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);
     return;
   }
   const painted = pimg?.complete && pimg.naturalWidth;
@@ -1667,7 +1670,7 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
     paintPartCues(c, opts);
   }
   if (opts.boss) opts.sprites?.flush();
-  if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);  // insignia unless the boss art has its own crown
+  if (opts.boss && !summit && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);
 }
 
 // Monsters render via colour-tinted archetypes (def.sprite + def.color). Townsfolk

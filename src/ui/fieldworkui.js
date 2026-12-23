@@ -7,7 +7,7 @@ import { EQUIP_SLOTS } from '../game/equipment.js';
 import { previewFieldwork, reworkGear } from '../game/fieldwork.js';
 import { fieldworkAdvice, fieldworkPick } from '../game/fieldworkAdvice.js';
 import { fieldGatherOptions, fieldGatherPlan, startFieldGather } from '../game/fieldGather.js';
-import { STAT_LABELS } from '../game/gear.js';
+import { STAT_LABELS, gearBonusText, gearStatValue } from '../game/gear.js';
 import { qualityName } from '../game/loot.js';
 import { itemIconSVG } from '../render/icons.js';
 import { boundGlyphsHTML, gearSlotLabel } from './gearcompareui.js';
@@ -16,9 +16,7 @@ import { openItemSourcePanel } from './skillguideui.js';
 const PAGE = 6;
 const esc = value => String(value).replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const label = k => STAT_LABELS[k].replace(/ %$/, '');
-const number = (k, v) => (Math.round(v * 10) / 10).toLocaleString('en-GB') + (STAT_LABELS[k].endsWith('%') ? '%' : '');
-const bonusText = bonus => Object.entries(bonus).map(([k, v]) => '+' + number(k, v) + ' ' + label(k)).join(' · ');
+const bonusText = bonus => Object.entries(bonus).map(([k, v]) => gearBonusText(k, v)).join(' · ');
 
 function pieces(game) {
   const eq = game.equipment, out = [], seen = new Set();
@@ -43,8 +41,8 @@ export function fieldworkChanges({ before, after }, title = 'Item bonuses') {
   for (const k of Object.keys(STAT_LABELS)) {
     const a = before[k] || 0, b = after[k] || 0, delta = Math.round((b - a) * 10) / 10;
     if (!delta) continue;
-    rows.push(`<tr><th scope="row">${label(k)}</th><td>${number(k, a)}</td><td><b>${number(k, b)}</b></td>`
-      + `<td><strong class="${delta > 0 ? 'fw-plus' : 'fw-minus'}">${delta > 0 ? '+' : '−'}${number(k, Math.abs(delta))}</strong></td></tr>`);
+    rows.push(`<tr><th scope="row">${STAT_LABELS[k]}</th><td>${gearStatValue(k, a)}</td><td><b>${gearStatValue(k, b)}</b></td>`
+      + `<td><strong class="${delta > 0 ? 'fw-plus' : 'fw-minus'}">${gearStatValue(k, delta, true)}</strong></td></tr>`);
   }
   if (!rows.length) return '';
   return `<div class="fw-grid"><table><caption>${title}</caption><thead><tr><th>Stat</th><th>Before</th><th>After</th><th>Change</th></tr></thead>`

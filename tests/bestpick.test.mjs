@@ -12,7 +12,7 @@ import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { AWORTHY_WEAR_LEVEL } from '../src/data/aworthyEquipment.js';
 import { GLYPH_TIERS, glyphId } from '../src/data/enchanting.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
-import { compareGear, statDeltas } from '../src/game/gear.js';
+import { compareGear, deltaText, gearBonusText, statDeltas } from '../src/game/gear.js';
 import { packUpgrades } from '../src/game/whatnext.js';
 import { GEAR_PURPOSES, pickGain, wouldWear, upgradeSlots, wornSnapshot, wornChanges } from '../src/game/bestpick.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
@@ -467,6 +467,14 @@ test('the chat: no "Downgrade:" for a swap the carry makes better, and the verdi
 
 test('stat changes are rounded to one decimal', () => {
   const d = statDeltas({ haste: 15.4 }, { haste: 17.8 }, 'jade_full_helm', 'jade_full_helm');
-  assert.deepEqual(d, [{ key: 'haste', label: 'Attack speed %', delta: -2.4 }]);
+  assert.deepEqual(d, [{ key: 'haste', label: 'Attack speed', delta: -2.4 }]);
+  assert.equal(deltaText(d), '−2.4% Attack speed');
+  assert.equal(gearBonusText('pierce', 20), '+20% Armour pierce');
+  for (const key of ['crit', 'critDmg', 'haste', 'lifesteal', 'mobDmg', 'bossDmg', 'magPct', 'atkPct', 'extra', 'aoe']) {
+    assert.match(gearBonusText(key, 2.5), /^\+2\.5% [^%]+$/);
+  }
+  assert.equal(gearBonusText('hp', 20), '+20 Bonus HP');
+  assert.equal(gearBonusText('magicStr', 20), '+20 Magic dmg');
+  assert.equal(deltaText([{ key: 'speed', delta: -.125, label: 'Speed' }]), '−0.125s Speed');
   assert.deepEqual(statDeltas({ crit: 1.04 }, { crit: 1 }, 'jade_ring', 'jade_ring'), [], 'a change that rounds to nothing is left out');
 });

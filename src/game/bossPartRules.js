@@ -15,7 +15,7 @@ export const DISARM_REDUCTION = 40;
 export const BREACH_BONUS = 12;
 export const STAGGER_TICKS = 4;
 
-const offBalance = { name: 'Off balance', effect: '+' + BROKEN_PIERCE + ' total pierce and ' + STAGGER_TICKS * TICK_MS / 1000 + 's stagger',
+const offBalance = { name: 'Off balance', effect: '+' + BROKEN_PIERCE + '% total armour pierce and ' + STAGGER_TICKS * TICK_MS / 1000 + 's stagger',
   pierce: BROKEN_PIERCE, stagger: STAGGER_TICKS };
 const breach = { name: 'Breach', effect: '+' + BREACH_BONUS + '% direct damage', damage: BREACH_BONUS };
 const disarm = { name: 'Disarmed', effect: '−' + DISARM_REDUCTION + '% damage from blows in total', reduction: DISARM_REDUCTION };

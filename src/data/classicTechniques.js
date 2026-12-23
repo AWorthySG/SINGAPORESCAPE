@@ -31,7 +31,7 @@ export const CLASSIC_TECHNIQUES = {
   },
   gladiator: {
     name: 'Ringcraft', kind: 'buff', ticks: 7, buff: { dodge: 0.23, reduce: 0.16 },
-    desc: 'Take 16% less damage from attacks for 4.2 seconds. During that time, gain 23 percentage points of dodge chance. Heavy attacks halve the dodge bonus.',
+    desc: 'Take 16% less damage from attacks for 4.2 seconds. During that time, gain +23% dodge chance. Heavy attacks halve the dodge bonus.',
   },
   lancer: {
     name: 'Spearwall', kind: 'guard', guardTicks: 4, healFrac: 0.05,
@@ -43,7 +43,7 @@ export const CLASSIC_TECHNIQUES = {
   },
   samurai: {
     name: 'Scabbard Check', kind: 'guard', cd: 14, guardTicks: 3, unlock: 1, art: 'brace',
-    desc: 'Take half damage from attacks for 1.8 seconds. After your first block, use Iaijutsu on that attacker within 3.6 seconds for 20% more damage and 12 extra armour pierce.',
+    desc: 'Take half damage from attacks for 1.8 seconds. After your first block, use Iaijutsu on that attacker within 3.6 seconds for 20% more damage and +12% armour pierce.',
   },
   halberdier: {
     name: 'Hook the Rank', kind: 'attack', cd: 14, dmgMul: 1.25, cleave: 1.35,
@@ -63,7 +63,7 @@ export const CLASSIC_TECHNIQUES = {
   },
   ranger: {
     name: 'Watch the Treeline', kind: 'buff', ticks: 8, buff: { reduce: 0.23, crit: 0.08 },
-    desc: 'Take 23% less damage from attacks for 4.8 seconds. During that time, gain 8 percentage points of critical hit chance.',
+    desc: 'Take 23% less damage from attacks for 4.8 seconds. During that time, gain +8% critical hit chance.',
   },
   pistoler: {
     name: 'Take Cover', kind: 'guard', cd: 11, guardTicks: 4,
@@ -95,6 +95,6 @@ export const CLASSIC_TECHNIQUES = {
   },
   dancer: {
     name: 'Find Your Feet', kind: 'buff', ticks: 6, rhythm: 2, buff: { dodge: 0.17 },
-    desc: 'Gain 2 Rhythm immediately. Raise your dodge chance by 17 percentage points for 3.6 seconds. Heavy attacks halve the dodge bonus.',
+    desc: 'Gain 2 Rhythm immediately. Gain +17% dodge chance for 3.6 seconds. Heavy attacks halve the dodge bonus.',
   },
 };

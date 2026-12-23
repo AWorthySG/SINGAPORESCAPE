@@ -9,7 +9,7 @@ const finish = { damage: 9, when: low, text: '+9% direct damage at 40% boss HP o
 const inside = { damage: 6, when: near, text: '+6% direct damage within 1 tile' };
 const range = { damage: 8, when: (npc, player) => !near(npc, player), text: '+8% direct damage from 2+ tiles' };
 const stun = { damage: 12, when: npc => npc.stunTicks > 0, text: '+12% direct damage while the boss is staggered' };
-const pierce = { pierce: 5, text: '+5 extra armour pierce' };
+const pierce = { pierce: 5, text: '+5% armour pierce' };
 const guard = { reduction: 7, text: '−7% damage from blows' };
 const tire = { reduction: 12, when: high, text: '−12% damage from blows above 50% boss HP' };
 const fade = { reduction: 14, when: low, text: '−14% damage from blows at 40% boss HP or less' };
@@ -17,7 +17,7 @@ const shield = { reduction: 24, charges: 2, text: '−24% damage from the next 2
 
 // Summit breaks reward timing around the middle and closing phases,
 // or staying within reach of the boss after damaging its weapon.
-const fracture = { pierce: 8, when: high, text: '+8 extra armour pierce above 50% boss HP' };
+const fracture = { pierce: 8, when: high, text: '+8% armour pierce above 50% boss HP' };
 const pressure = { damage: 10, when: npc => npc.hp > npc.maxHp * .25 && npc.hp <= npc.maxHp * .75,
   text: '+10% direct damage above 25% and up to 75% boss HP' };
 const clinch = { reduction: 11, when: near, text: '−11% damage from blows within 1 tile' };

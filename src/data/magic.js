@@ -14,7 +14,7 @@ const neighbourhoodElements = NEIGHBOURHOOD_PROFESSIONS.filter(({ spells }) => s
     const runes = [{}, { water_rune: 1 }, { earth_rune: 2 }, { nature_rune: 1 }];
     const effects = [
       { castSpeed: 0.86, effect: 'Cast time is 14% shorter.' },
-      { pierce: 16, effect: 'Adds 16 points of armour pierce.' },
+      { pierce: 16, effect: 'Gain +16% armour pierce.' },
       { siphon: 0.10, effect: 'Heals you for 10% of the damage dealt.' },
       { dazzle: { ticks: 4, miss: 0.20 }, effect: 'For 2.4 seconds, enemies you hit have a 25% chance to miss. Heavy attacks have half that chance.' },
     ];
@@ -127,11 +127,11 @@ export const LIGHT_POWER = 0.85, FLAME_POWER = 0.7, BLOOD_POWER = 0.5;
 const PATH_BURN = { share: 0.15, secs: 5, max: 20 };
 export const ELEMENTS = {
   wind:  { name: 'Wind',  icon: '🌪️', splat: '#2f9a6a', strong: ['avian', 'spirit', 'bug'], weak: ['construct', 'dragon'],
-    effect: 'Gale. Cast time is 40% shorter. Adds 15 percentage points to your critical hit chance.', castSpeed: 0.6, crit: 0.15 },
+    effect: 'Gale. Cast time is 40% shorter. Gain +15% critical hit chance.', castSpeed: 0.6, crit: 0.15 },
   water: { name: 'Water', icon: '💧', splat: '#2a7fc0', strong: ['dragon', 'demon', 'construct'], weak: ['aquatic', 'flora'],
     effect: 'Chill. Cast 40% more often. For 3 seconds, enemies you hit move and attack less often and deal 25% less damage.', castSpeed: 1 / 1.4, slowTicks: 5, chill: 0.25 },
   earth: { name: 'Earth', icon: '🪨', splat: '#8a6a3a', strong: ['beast', 'reptile', 'humanoid', 'aquatic'], weak: ['avian', 'spirit'],
-    effect: 'Quake and Shatter. Hit foes within 5 tiles of the target. Each hit adds 6 points of armour pierce against that foe for 6 seconds, up to 30 points.', aoeRadius: 5, shatter: { per: 6, max: 5, ticks: 10 } },
+    effect: 'Quake and Shatter. Hit foes within 5 tiles of the target. Each hit grants +6% armour pierce against that foe for 6 seconds, up to +30%.', aoeRadius: 5, shatter: { per: 6, max: 5, ticks: 10 } },
   fire:  { name: 'Fire',  icon: '🔥', splat: '#e0602a', strong: ['flora', 'undead', 'bug'], weak: ['aquatic', 'dragon', 'demon'],
     effect: 'Ignite. Each hit leaves a burn for 5 seconds, up to 20 burns per target. Follow-up hits trigger every active burn for 15% of the damage that applied it. Burns can crit.', ignite: { share: 0.15, secs: 5, max: 20 } },
   chaos: { name: 'Chaos', icon: '✴️', splat: '#a43ad0', strong: ['construct', 'dragon', 'spirit'], weak: ['demon', 'flora'],
@@ -166,7 +166,7 @@ export const ELEMENTS = {
   english: { name: 'English', icon: '📖', splat: '#a62a3c', strong: ['humanoid', 'spirit', 'avian'], weak: ['construct', 'dragon'],
     effect: 'Quick Reading. Cast time is a third shorter.', castSpeed: 1 / 1.5 },
   maths: { name: 'Maths', icon: '🧮', splat: '#3669a2', strong: ['construct', 'dragon', 'reptile'], weak: ['spirit', 'flora'],
-    effect: 'Show Your Working. Adds 35 points of armour pierce.', pierce: 35 },
+    effect: 'Show Your Working. Gain +35% armour pierce.', pierce: 35 },
   science: { name: 'Science', icon: '⚗️', splat: '#357951', strong: ['flora', 'bug', 'aquatic'], weak: ['undead', 'demon'],
     effect: 'Class Experiment. Hit foes within 4 tiles of the target.', aoeRadius: 4 },
   socialstudies: { name: 'Social Studies', icon: '🗺️', splat: '#8c5826', strong: ['humanoid', 'undead', 'demon'], weak: ['avian', 'bug'],
@@ -176,7 +176,7 @@ export const ELEMENTS = {
   coldpack: { name: 'Cold Pack', icon: '❄️', splat: '#316b9a', strong: ['dragon', 'reptile', 'demon'], weak: ['aquatic', 'construct'],
     effect: 'Chill. For 1.8 seconds, enemies you hit move and attack less often and deal 25% less damage.', slowTicks: 3 },
   compress: { name: 'Compression', icon: '🧻', splat: '#816027', strong: ['construct', 'humanoid', 'aquatic'], weak: ['spirit', 'flora'],
-    effect: 'Firm Wrap. Adds 18 points of armour pierce.', pierce: 18 },
+    effect: 'Firm Wrap. Gain +18% armour pierce.', pierce: 18 },
   aftercare: { name: 'Aftercare', icon: '💜', splat: '#81438e', strong: ['spirit', 'demon', 'flora'], weak: ['avian', 'dragon'],
     effect: 'Recovery. Heal for 12% of all damage dealt, including splash damage.', siphon: 0.12 },
   petals: { name: 'Orchid Petals', icon: '🌸', splat: '#b0457b', strong: ['spirit', 'undead', 'avian'], weak: ['construct', 'reptile'],
@@ -192,7 +192,7 @@ export const ELEMENTS = {
   chart: { name: 'Quick Chart', icon: '📊', splat: '#9a7414', strong: ['demon', 'dragon', 'avian'], weak: ['undead', 'flora'],
     effect: 'For 3 seconds, enemies you hit have a 25% chance to miss. Heavy attacks have half that chance.', dazzle: { ticks: 5, miss: 0.25 } },
   fineprint: { name: 'Fine Print', icon: '📜', splat: '#58626d', strong: ['construct', 'reptile', 'aquatic'], weak: ['spirit', 'bug'],
-    effect: 'Terms and Conditions. Adds 18 points of armour pierce.', pierce: 18 },
+    effect: 'Terms and Conditions. Gain +18% armour pierce.', pierce: 18 },
   dividend: { name: 'Dividend', icon: '💹', splat: '#2a7247', strong: ['spirit', 'undead', 'flora'], weak: ['avian', 'demon'],
     effect: 'Payout. Heal for 12% of all damage dealt, including splash damage.', siphon: 0.12 },
   // The Middle Manager's action items. What Circle Back and Offline do in a
@@ -200,7 +200,7 @@ export const ELEMENTS = {
   quicksync: { name: 'Quick Sync', icon: '⏱️', splat: '#c93a3a', strong: ['humanoid', 'bug', 'avian'], weak: ['construct', 'undead'],
     effect: 'Cast time is 20% shorter.', castSpeed: 0.8 },
   lastemail: { name: 'Per My Last Email', icon: '📧', splat: '#335f9e', strong: ['construct', 'demon', 'humanoid'], weak: ['spirit', 'flora'],
-    effect: 'Adds 24 points of armour pierce.', pierce: 24 },
+    effect: 'Gain +24% armour pierce.', pierce: 24 },
   circleback: { name: 'Let’s Circle Back', icon: '🔁', splat: '#a8681a', strong: ['spirit', 'undead', 'aquatic'], weak: ['beast', 'dragon'],
     effect: 'Follow-Up. Hit again for 40% of the first hit’s damage before crits. The second hit lands immediately for active skills and after 1.8 seconds for ordinary casts.', circleBack: { ticks: 3, share: 0.4 } },
   offline: { name: 'Let’s Take This Offline', icon: '📵', splat: '#5a4b9e', strong: ['beast', 'reptile', 'dragon'], weak: ['bug', 'avian'],

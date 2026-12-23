@@ -44,7 +44,7 @@ export const kits = {
     Z: { dmgMul: 1.45, guaranteed: true, professionGain: 1,
       desc: 'Gain 1 extra Coupon and issue a ticket that expires in 1.8 seconds. The timer restarts when your target moves. Hitting the same target again keeps the timer running.' },
     X: { dmgMul: 1.62, pierce: 12, professionSpend: .08, sunder: .05,
-      desc: 'Spend all Coupons for 8% more damage each. Ignore 12 armour and close the ticket. Later hits deal 5% more damage for 6 seconds. An expired ticket raises this to 15% and stuns the foe for 1.2 seconds.' },
+      desc: 'Spend all Coupons for 8% more damage each. Gain +12% armour pierce and close the ticket. Later hits deal 5% more damage for 6 seconds. An expired ticket raises this to 15% and stuns the foe for 1.2 seconds.' },
     C: { kind: 'buff', ticks: 7, buff: { haste: 25 }, strike: { dmgMul: 1.28, professionGain: 1 },
       desc: 'Attack 25% faster for 4.2 seconds. During this time, the ticket timer keeps running even if your target moves. Gain 1 extra Coupon on hit.' },
     B: { dmgMul: 3.8, guaranteed: true,
@@ -76,7 +76,7 @@ export const kits = {
     B: { dmgMul: .83, hits: 4, guaranteed: true, crit: true,
       desc: 'Fire four critical shots without spending Exposure. Fire six if you hit the same target within 4.8 seconds of a successful new angle or group shot.' },
     technique: { name: 'Wide Angle', kind: 'buff', ticks: 5, buff: { dodge: .35 }, strike: { dmgMul: 1.28, aoe: 1 },
-      desc: 'Raise your dodge chance by 35 percentage points for 3 seconds. Hit foes within 1 tile. From a new angle, catch at least 2 other foes within 2 tiles to hit that whole area and boost Burst Mode for 4.8 seconds.' },
+      desc: 'Gain +35% dodge chance for 3 seconds. Hit foes within 1 tile. From a new angle, catch at least 2 other foes within 2 tiles to hit that whole area and boost Burst Mode for 4.8 seconds.' },
   },
   bubble_tea_barista: {
     summary: 'Choose Less Ice for healing or Ice Shake for protection, then spend your Pearls on Extra Pearls. Use Lunch Queue to repeat the last ice choice for free.',

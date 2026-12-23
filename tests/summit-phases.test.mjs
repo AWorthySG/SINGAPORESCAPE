@@ -3,9 +3,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getNpc, SUMMIT_BOSS_IDS } from '../src/data/npcs.js';
 import { SUMMIT_PHASES } from '../src/data/summitCombat.js';
+import { SUMMIT_WAKES } from '../src/render/summitArt.js';
 import { NPC } from '../src/game/npc.js';
 import { bossPhase } from '../src/game/bossPhases.js';
 import { tickBossMechanics } from '../src/game/bossmech.js';
+
+test('every Summit boss has its own pair of ground accents', () => {
+  assert.deepEqual(Object.keys(SUMMIT_WAKES).sort(), [...SUMMIT_BOSS_IDS].sort());
+  const shapes = SUMMIT_BOSS_IDS.map(id => JSON.stringify(SUMMIT_WAKES[id].slice(0, 2)));
+  assert.equal(new Set(shapes).size, SUMMIT_BOSS_IDS.length);
+});
 
 test('each Summit fight changes the counter and signature at every HP threshold', () => {
   assert.equal(SUMMIT_BOSS_IDS.length, 42);

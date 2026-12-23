@@ -275,8 +275,8 @@ function describe({ condition, value, damage, crit, pierce }) {
   const effects = [];
   if (damage) effects.push(`deal ${damage}% more damage`);
   const bonuses = [];
-  if (crit) bonuses.push(`${crit} percentage ${crit === 1 ? 'point' : 'points'} of critical hit chance`);
-  if (pierce) bonuses.push(`${pierce} armour pierce`);
+  if (crit) bonuses.push(`+${crit}% critical hit chance`);
+  if (pierce) bonuses.push(`+${pierce}% armour pierce`);
   if (bonuses.length) effects.push(`gain ${bonuses.join(' and ')}`);
   return `${CONDITIONS[condition][1](value)}, ${effects.join(' and ')}.`;
 }

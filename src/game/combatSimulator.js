@@ -19,7 +19,7 @@ import { castMutation, mutatedAbility } from './skillMutations.js';
 export const ROUND_SECONDS = 30;
 export const TRIAL_BONUSES = {
   none: 'No bonus', crit: '+20% crit chance', critDmg: '+20% crit damage',
-  extra: '+20% extra strike', haste: '+20% attack speed', pierce: '+20 armour pierce',
+  extra: '+20% extra strike', haste: '+20% attack speed', pierce: '+20% armour pierce',
   damage: '+20% damage', bossDmg: '+20% boss damage',
 };
 

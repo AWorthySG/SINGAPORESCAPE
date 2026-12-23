@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
-import { ROUND_SECONDS, simulateCombat, trialOutfits, trialSkills } from '../src/game/combatSimulator.js';
+import { ROUND_SECONDS, TRIAL_BONUSES, simulateCombat, trialOutfits, trialSkills } from '../src/game/combatSimulator.js';
 import { captureLoadout } from '../src/game/loadouts.js';
 import { critNow } from '../src/game/statsheet.js';
 import { selectMutation } from '../src/game/skillMutations.js';
@@ -22,6 +22,12 @@ function character(cls) {
   for (const skill of ['attack', 'ranged', 'magic', 'hitpoints', 'defence']) game.skills.addXp(skill, 3_000_000);
   return game;
 }
+
+test('simulator trial bonuses label the amount as a percentage', () => {
+  for (const [key, label] of Object.entries(TRIAL_BONUSES)) {
+    if (key !== 'none') assert.match(label, /^\+20% /, key);
+  }
+});
 
 const dummy = { boss: false, armour: 20, weak: false };
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8 * Math.max(1, Math.abs(b)), `${a} ≠ ${b}`);

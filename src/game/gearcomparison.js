@@ -3,7 +3,7 @@ import { ITEMS, getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { planCarry } from './carry.js';
 import { canDualPair, isTackleBox, isTwoHanded, offhandBlocked } from './equipment.js';
-import { STAT_LABELS, baseAttackSeconds, compareGear, gearLevelRequirements, gearSkillLevel, weaponStyle } from './gear.js';
+import { STAT_LABELS, baseAttackSeconds, compareGear, gearLevelRequirements, gearSkillLevel, gearStatUnit, weaponStyle } from './gear.js';
 import { baseGearGame, dpsWith, stowsOffhand } from './gearscore.js';
 import { validQuality } from './loot.js';
 import { glyphLabel } from './enchanting.js';
@@ -51,7 +51,7 @@ function compareStats(id, worn, next, current, slot) {
   }
   for (const [key, label] of Object.entries(STAT_LABELS)) {
     const from = current[key] || 0, to = next[key] || 0;
-    if (from || to) add(key, label.replace(/ %$/, ''), from, to, label.endsWith('%') ? '%' : '');
+    if (from || to) add(key, label, from, to, gearStatUnit(key));
   }
   if (slot === 'weapon') {
     const swing = (id) => getItem(id).equip?.slot === 'weapon' ? baseAttackSeconds(id) : null;
