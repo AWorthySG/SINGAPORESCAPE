@@ -220,10 +220,11 @@ export function gearBySlot() {
 
 /** Rank within its slot (weapons: within their style): { rank: 1 = best, of: how many }. */
 export function tierOf(id) {
-  const slot = getItem(id).equip?.slot;
+  const item = getItem(id), slot = item.equip?.slot;
   let list = gearBySlot()[slot] || [];
   if (slot === 'weapon') list = list.filter((w) => weaponStyle(w) === weaponStyle(id));
-  return { rank: list.indexOf(id) + 1, of: list.length };
+  // Only the template appears in the catalogue, once for all its materials.
+  return { rank: list.indexOf(item.fieldTemplate || id) + 1, of: list.length };
 }
 
 /** "+12 Defence, −2 Attack" style summary. */

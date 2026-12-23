@@ -5,14 +5,15 @@ import { ITEMS } from '../src/data/items.js';
 import { FIELD_BOSS_ART, FIELD_SPECIES_ART } from '../src/data/fieldEncounters.js';
 import { PARADE_BOSSES, PARADE_MONSTERS } from '../src/data/paradeHunts.js';
 import { FIELD_MATERIALS, FIELDWORK_COST, fieldGearId } from '../src/data/fieldMaterials.js';
+import { materialGearId } from '../src/data/fieldFittings.js';
 import { ALL_BOSS_IDS, ALL_MONSTER_IDS, FIELD_BOSS_IDS, FIELD_MONSTER_IDS, getNpc } from '../src/data/npcs.js';
 import { CLASSES, canWear, canWield } from '../src/data/classes.js';
 import { BOSS_ABILITIES } from '../src/data/bossAbilities.js';
 import { BOSS_MECHANICS } from '../src/data/bossMechanics.js';
-import { awardFieldFind, reworkGear } from '../src/game/fieldwork.js';
+import { awardFieldFind, previewFieldwork, reworkGear } from '../src/game/fieldwork.js';
 import { Game } from '../src/game/game.js';
 import { Inventory } from '../src/game/inventory.js';
-import { isQuiver } from '../src/game/equipment.js';
+import { Equipment, isQuiver } from '../src/game/equipment.js';
 import { itemSources } from '../src/game/skillguide.js';
 import { portraitFor } from '../src/render/sprites.js';
 
@@ -51,7 +52,7 @@ test('the field catalogues pair gear and preserve the original field roster alon
 
 test('reworking gear checks supplies and the exact quality, and restoring gives the original copy back', () => {
   const game = { inventory: new Inventory(null), msg() {} };
-  const bag = game.inventory, base = 'bronze_sword', fitting = fieldGearId(base), material = 'field_find_logs';
+  const bag = game.inventory, base = 'bronze_sword', material = 'field_find_logs', fitting = materialGearId(base, material);
   bag.add(base, 1);
   bag.add(base, 1, 'epic');
   assert.ok(!awardFieldFind(game, 'logs', undefined, () => .9));
@@ -66,6 +67,59 @@ test('reworking gear checks supplies and the exact quality, and restoring gives 
   assert.ok(reworkGear(game, fitting, 'epic'));
   assert.equal(bag.countQ(base, 'epic'), 1);
   assert.equal(bag.count(fitting), 0);
+});
+
+test('each find gives different stats on the same gear without inflating the catalogue', () => {
+  const ids = Object.keys(ITEMS), stats = new Set();
+  for (const find of FIELD_MATERIALS) {
+    const id = materialGearId('bronze_sword', find.id);
+    assert.ok(Object.hasOwn(ITEMS, id));
+    const item = ITEMS[id];
+    assert.equal(item.fieldBase, 'bronze_sword');
+    assert.equal(item.fieldMaterial, find.id);
+    assert.equal(item.fieldTemplate, fieldGearId('bronze_sword'));
+    stats.add(JSON.stringify(Object.entries(item.equip.bonuses).sort()));
+  }
+  assert.equal(stats.size, FIELD_MATERIALS.length);
+  assert.deepEqual(Object.keys(ITEMS), ids);
+  assert.equal(ITEMS.fw_999_bronze_sword, undefined);
+  assert.equal(ITEMS.fw_001_coins, undefined);
+});
+
+test('preview, refitting and restoring worn equipment preserve quality and exact upgrade records', () => {
+  const eq = new Equipment(null), bag = new Inventory(null);
+  const game = { equipment: eq, inventory: bag, msg() {} };
+  const id = 'bronze_sword', bark = 'field_find_oak_logs', bamboo = 'field_find_bamboo';
+  const fitted = materialGearId(id, bark), next = materialGearId(id, bamboo);
+  eq.set('weapon', id, 'epic');
+  eq.refines[id] = 3;
+  eq.enchants[fitted] = [{ stat: 'haste', value: 2 }];
+  bag.add(bark, 2);
+  bag.add(bamboo, 2);
+  const plan = previewFieldwork(game, id, 'epic', bark, 'weapon');
+  assert.deepEqual(plan.before, eq.itemBonuses(id, 'main', 'epic'));
+  assert.equal(bag.count(bark), 2);
+  assert.equal(eq.get('weapon'), id);
+  assert.ok(!reworkGear(game, id, 'fine', bark, 'weapon'));
+  assert.ok(reworkGear(game, id, 'epic', bark, 'weapon'));
+  assert.deepEqual(eq.itemBonuses(eq.get('weapon'), 'main', eq.qualityIn('weapon')), plan.after);
+  assert.equal(bag.count(bark), 0);
+  assert.ok(!reworkGear(game, id, 'epic', bamboo, 'weapon'));
+  assert.equal(bag.count(bamboo), 2);
+  assert.ok(reworkGear(game, fitted, 'epic', bamboo, 'weapon'));
+  assert.equal(eq.get('weapon'), next);
+  assert.equal(eq.qualityIn('weapon'), 'epic');
+  const saved = new Equipment(null);
+  saved.load(JSON.parse(JSON.stringify(eq.serialize())));
+  assert.equal(saved.get('weapon'), next);
+  assert.deepEqual(saved.bonuses(), eq.bonuses());
+  assert.ok(reworkGear(game, next, 'epic', null, 'weapon'));
+  assert.equal(eq.get('weapon'), id);
+  assert.deepEqual(eq.itemBonuses(id, 'main', 'epic'), plan.before);
+  assert.equal(bag.count(bamboo), 0);
+  bag.add(fieldGearId(id), 1);
+  assert.ok(reworkGear(game, fieldGearId(id)));
+  assert.equal(bag.countQ(id, null), 1);
 });
 
 test('field monsters have accessible spawns and retired boss definitions remain for old records', () => {

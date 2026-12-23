@@ -9,6 +9,7 @@ import { searchArticles } from '../src/data/compendium.js';
 import { compendiumArticleHTML } from '../src/ui/compendiumui.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { fieldGearId, FIELDWORK_COST } from '../src/data/fieldMaterials.js';
+import { materialGearId } from '../src/data/fieldFittings.js';
 import { ITEMS } from '../src/data/items.js';
 import { xpForLevel, maxXpFor } from '../src/data/xp.js';
 import { Game } from '../src/game/game.js';
@@ -87,8 +88,9 @@ test('all 72 Christmas designs can be made at their unlock and reworked back and
     bag.add(id, 1, 'epic');
     bag.add('field_find_logs', FIELDWORK_COST);
     assert.ok(reworkGear(game, id, 'epic', 'field_find_logs'), id);
-    assert.equal(bag.countQ(kit, 'epic'), 1);
-    assert.ok(reworkGear(game, kit, 'epic'));
+    const fitted = materialGearId(id, 'field_find_logs');
+    assert.equal(bag.countQ(fitted, 'epic'), 1);
+    assert.ok(reworkGear(game, fitted, 'epic'));
     assert.equal(bag.countQ(id, 'epic'), 1);
   }
 });

@@ -45,6 +45,92 @@
   background: radial-gradient(ellipse at 50% 65%, #fff9e8, #e1eadd);
 }
 #open-wardrobe { margin: 5px 0; }
+
+/* Fieldwork shares the equipment palette and the adjustable menu type. */
+#game-root #modal-body .fw-view {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--wk-ink);
+  font: 700 var(--fs-md)/1.3 var(--font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .fw-view :is(select, button, input[type="search"]) {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  padding: 7px 10px;
+  color: var(--wk-ink);
+  background: var(--wk-cream-hi);
+  border: 2px solid var(--wk-ink);
+  border-radius: 14px;
+  font: 850 max(16px, var(--fs-sm))/1.25 var(--font);
+  white-space: normal;
+}
+#game-root #modal-body .fw-view select { padding-inline-end: 28px; white-space: nowrap; }
+#game-root #modal-body .fw-view :focus-visible { outline: 3px solid var(--wk-petrol); outline-offset: 2px; }
+#game-root #modal-body .fw-view button { box-shadow: var(--wk-pill-shadow); cursor: var(--cur-pointer); }
+#game-root #modal-body .fw-view button:disabled { opacity: .62; cursor: default; }
+#game-root #modal-body .fw-view button:hover:not(:disabled) { background: #fff6e4; }
+#game-root #modal-body .fw-view :is(.fw-result, .fw-choices button, .fw-find) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px;
+  text-align: start;
+}
+#game-root #modal-body .fw-view .fw-result {
+  border: 2px solid var(--wk-ink);
+  border-radius: 14px;
+  background: var(--wk-strip);
+  color: var(--wk-cream-hi);
+}
+#game-root #modal-body .fw-view :is(.fw-result, .fw-choices button, .fw-find) > :first-child { flex: none; }
+#game-root #modal-body .fw-view :is(.fw-result, .fw-choices button, .fw-find) > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  font: 700 var(--fs-sm)/1.25 var(--font);
+}
+#game-root #modal-body .fw-view b { font-weight: 900; }
+#game-root #modal-body .fw-view .fw-result b { font-size: var(--fs-lead); }
+#game-root #modal-body .fw-view :is(.fw-find strong, .fw-plus, .fw-minus) {
+  padding: 2px 6px;
+  border-radius: 9px;
+  background: #e4f3e9;
+  color: #185743;
+  font-size: var(--fs-xs);
+  font-weight: 900;
+}
+#game-root #modal-body .fw-find strong { max-width: 5em; text-align: center; }
+#game-root #modal-body .fw-view .fw-minus { background: #fbe1da; color: #9a3f33; }
+#game-root #modal-body .fw-view :is(p, small) { margin: 0; font-size: var(--fs-xs); color: #56656b; }
+#game-root #modal-body .fw-view p[role="status"] { background: #fde9b6; color: #7a5200; padding: 8px; border-radius: 9px; }
+#game-root #modal-body .fw-grid {
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 2px solid var(--wk-ink);
+  background: var(--wk-cream-hi);
+}
+#game-root #modal-body .fw-grid + .fw-grid { margin-top: 8px; }
+#game-root #modal-body .fw-grid table { border-collapse: collapse; width: 100%; text-align: end; font-size: var(--fs-sm); }
+#game-root #modal-body .fw-grid caption { padding: 6px 9px; background: var(--wk-petrol); color: var(--wk-cream-hi); text-align: start; font-weight: 900; }
+#game-root #modal-body .fw-grid :is(th, td) { padding: 6px 4px; border-bottom: 1px solid rgb(20 32 43 / 14%); text-align: end; }
+#game-root #modal-body .fw-grid :is(td, thead th) { white-space: nowrap; }
+#game-root #modal-body .fw-grid thead { font-size: var(--fs-xs); background: var(--wk-cream); }
+#game-root #modal-body .fw-grid th:first-child { text-align: start; padding-inline-start: 8px; }
+#game-root #modal-body .fw-view :is(.fw-pages, .fw-controls, .fw-actions) { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+#game-root #modal-body .fw-view :is(.fw-pages, .fw-actions) button { flex: 1 1 96px; }
+#game-root #modal-body .fw-view .fw-actions .fieldwork-go { background: var(--wk-mint); flex-grow: 2; }
+#game-root #modal-body .fw-view .fw-actions .fieldwork-go:hover:not(:disabled) { background: #a9e7c0; }
+#game-root #modal-body .fw-pages span { font-size: var(--fs-xs); }
+#game-root #modal-body .fw-view .fw-controls input[type="search"] { flex: 1 1 160px; }
+#game-root #modal-body .fw-controls label { display: flex; align-items: center; min-height: 44px; gap: 6px; font-size: var(--fs-sm); }
+#game-root #modal-body .fw-controls input[type="checkbox"] { width: 19px; height: 19px; accent-color: var(--wk-petrol); }
+#game-root #modal-body .fw-choices { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 214px), 1fr)); }
+#game-root #modal-body .fw-choices button[aria-pressed="true"] { background: #e4f3e9; border-color: var(--wk-petrol); }
 .layout-preview {
   position: relative; margin-inline: auto; width: min(100%, 330px);
   height: 160px; border: 1px solid #a5ab85; border-radius: 12px;

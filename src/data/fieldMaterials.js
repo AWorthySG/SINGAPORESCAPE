@@ -4,6 +4,7 @@ import { DIG_SITES, POTTERY_DIG_IDS } from './archaeology.js';
 import { ORCHIDS } from './orchids.js';
 import { APIARIES } from './beekeeping.js';
 import { DURIAN_CULTIVARS } from './trades.js';
+import { fieldEffect } from './fieldFittings.js';
 
 const rows = [];
 function add(art, data) {
@@ -197,7 +198,7 @@ export function addFieldworkItems(items) {
     items[find.id] = {
       name: find.name, icon: source.icon, value: Math.max(4, Math.round(source.value * 0.3)),
       stackable: true, tags: ['field_find'],
-      examine: `Gathered alongside ${source.name.toLowerCase()}. See Used in for its workshop recipe, or use two matching finds to rework gear in your backpack.`,
+      examine: `Gathered alongside ${source.name.toLowerCase()}. Two of these add ${fieldEffect(find.id).label} in Gear → Fieldwork. See Used in for its workshop recipe.`,
     };
   }
   for (const [id, item] of equipment) {
