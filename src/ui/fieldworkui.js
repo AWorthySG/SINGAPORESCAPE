@@ -11,6 +11,7 @@ import { STAT_LABELS, gearBonusText, gearStatValue } from '../game/gear.js';
 import { qualityName } from '../game/loot.js';
 import { itemIconSVG } from '../render/icons.js';
 import { boundGlyphsHTML, gearSlotLabel } from './gearcompareui.js';
+import { fieldworkLabel, fieldworkStatus } from './fieldworkStatus.js';
 import { openItemSourcePanel } from './skillguideui.js';
 
 const PAGE = 6;
@@ -161,11 +162,13 @@ function chooseFind(ui, body, piece, selected, done) {
   const choices = FIELD_MATERIALS.map(f => ({ ...f, count: bag.count(f.id), bonus: bonusText(fieldBonus(f.id, base)) }))
     .sort((a, b) => Number(b.count >= FIELDWORK_COST) - Number(a.count >= FIELDWORK_COST) || b.count - a.count || a.name.localeCompare(b.name));
   let page = 0;
-  body.innerHTML = `<div class="fw-view"><div class="fw-controls"><input type="search" placeholder="Find a material or stat" aria-label="Find a material or stat">`
+  body.innerHTML = `<div class="fw-view"><b>Current Fieldwork · ${esc(fieldworkLabel(piece.id))}</b>`
+    + `<p>Choose a find to preview its effect on ${esc(qualityName(piece.id, piece.quality))}. Fitting it costs ${FIELDWORK_COST} of the same find.</p>`
+    + '<div class="fw-controls"><input type="search" placeholder="Find a material or stat" aria-label="Find a material or stat">'
     + '<label><input type="checkbox"> Ready only</label></div>'
     + '<div class="fw-choices"></div><div class="fw-pages"><button type="button" data-prev>Previous</button>'
     + '<span role="status"></span><button type="button" data-next>Next</button></div>'
-    + '<button type="button" data-cancel>Back to preview</button></div>';
+    + '<button type="button" data-cancel>Back to Fieldwork</button></div>';
   const search = body.querySelector('[type="search"]'), ready = body.querySelector('[type="checkbox"]');
   const list = body.querySelector('.fw-choices'), prev = body.querySelector('[data-prev]'), next = body.querySelector('[data-next]');
   const draw = () => {
@@ -194,11 +197,49 @@ function chooseFind(ui, body, piece, selected, done) {
   body.scrollTop = 0;
 }
 
+function currentHTML(game, piece) {
+  const item = getItem(piece.id);
+  const hint = item.fieldBase
+    ? 'These changes are relative to the original item, before upgrades. A new fitting replaces this one. Restoring is free, but spent finds are never refunded.'
+    : `Gather ${FIELDWORK_COST} of the same field find to rework this item. A fitting can raise some stats and lower others.`;
+  return `<section class="fw-current" aria-label="Current Fieldwork">`
+    + `<div class="fw-equipped">${itemIconSVG(item.fieldMaterial || piece.id, 48)}${fieldworkStatus(game, piece.id)}</div>`
+    + `<p>${hint}</p></section>`;
+}
+
+function previewHTML(g, piece, material, plan) {
+  const { id, quality, slot } = piece, item = getItem(id);
+  const restore = material === null, count = restore ? 0 : g.inventory.count(material);
+  const target = restore ? 'Original gear' : getItem(material).name;
+  const detail = restore ? 'No Fieldwork bonuses · Free to restore' : bonusText(plan.bonus);
+  const cost = restore ? '' : `<small>${count} in bag · Uses ${plan.cost}</small>`;
+  const action = restore ? 'Confirm restoration' : item.fieldBase ? 'Replace fitting' : 'Apply fitting';
+  const changes = fieldworkChanges(plan) || '<p>No change in item stats.</p>';
+  const off = plan.otherHand ? fieldworkChanges(plan.otherHand, 'Off-hand bonuses') : '';
+  const oldGlyphs = boundGlyphsHTML(g.enchanting?.on(id)), newGlyphs = boundGlyphsHTML(g.enchanting?.on(plan.output));
+  const glyphs = oldGlyphs || newGlyphs
+    ? `<div><b>Glyphs before</b> ${oldGlyphs || 'None'}<br><b>Glyphs after</b> ${newGlyphs || 'None'}</div>` : '';
+  const style = g.equipment.styleFits(id) ? '' :
+    `<p role="status">This accessory needs a ${esc(item.equip.style)} weapon for its offensive percentage bonuses to apply.</p>`;
+  return `<section class="fw-preview" aria-label="Preview only"><div class="fw-preview-heading"><b>Preview only</b><button type="button" data-clear>Cancel preview</button></div>`
+    + `<div class="fw-result">${itemIconSVG(plan.output, 48)}<span><b>${esc(qualityName(plan.output, quality))}</b>`
+    + `<span>${slot ? 'Stays equipped' : 'Stays in your bag'} · Quality kept</span></span></div>`
+    + `<button type="button" class="fw-find">${itemIconSVG(material || plan.output, 42)}<span><b>${esc(target)}</b><span>${detail}</span>${cost}</span>`
+    + '<strong>Change</strong></button>'
+    + `<div aria-live="polite">${changes}${off}</div>${style}${glyphs}`
+    + '<p>Each fitting keeps its own refinements, enchantments and glyphs. Check the item totals and glyphs before confirming.</p>'
+    + (!plan.ready ? `<p role="status">You need ${plan.cost - count} more × ${esc(target)} in your bag.</p>` : '')
+    + '<div class="fw-actions">' + (restore ? '' : `<button type="button" data-source>${plan.ready ? 'Where to get' : 'Find &amp; gather'}</button>`)
+    + `<button type="button" class="fieldwork-go"${plan.ready ? '' : ' disabled'}>${action}${restore ? '' : ' · Use ' + plan.cost}</button></div></section>`;
+}
+
 export function openFieldwork(ui, id = null, quality = null, slot = null, initialFind) {
   const g = ui.game, bag = g.inventory;
-  const options = pieces(g);
+  let options = pieces(g);
   let piece = id ? options.find(p => p.id === id && p.quality === quality && p.slot === slot)
     : options.find(p => p.slot === 'weapon') || options[0];
+  // undefined is inspection, null is an explicit restore preview. Opening
+  // from a field find is the only entry point that preselects a material.
   let material = initialFind;
   ui.openModal('Fieldwork', body => {
     if (!piece) {
@@ -209,41 +250,21 @@ export function openFieldwork(ui, id = null, quality = null, slot = null, initia
     let advice, advicePiece, version = 0;
     const draw = (notice = '') => {
       const { id, quality, slot } = piece, item = getItem(id);
-      if (material === undefined || (material === null && !item.fieldBase) || material === item.fieldMaterial) {
-        material = item.fieldBase ? null : FIELD_MATERIALS.find(f => bag.has(f.id, FIELDWORK_COST))?.id
-          || FIELD_MATERIALS.find(f => bag.count(f.id))?.id || FIELD_MATERIALS[0].id;
-      }
-      const plan = previewFieldwork(g, id, quality, material, slot);
-      if (!plan) {
+      if (material === item.fieldMaterial || (material === null && !item.fieldBase)) material = undefined;
+      const plan = material === undefined ? null : previewFieldwork(g, id, quality, material, slot);
+      const owned = slot ? g.equipment.get(slot) === id && g.equipment.qualityIn(slot) === quality : bag.countQ(id, quality);
+      if (!owned || (material !== undefined && !plan)) {
         body.innerHTML = '<p role="status">This piece has moved. Reopen Fieldwork to choose your gear again.</p>';
         return;
       }
-      const restore = !material, count = restore ? 0 : bag.count(material);
       const gear = options.map((p, i) => `<option value="${i}"${piece === p ? ' selected' : ''}>${esc(p.where)} · ${esc(qualityName(p.id, p.quality))}</option>`).join('');
-      const target = restore ? 'Original fitting' : getItem(material).name;
-      const detail = restore ? 'Free to restore · spent finds stay used' : bonusText(plan.bonus);
-      const cost = restore ? '' : `<small>${count} in bag · uses ${plan.cost}</small>`;
-      const action = restore ? 'Restore original' : item.fieldBase ? 'Replace fitting' : 'Rework gear';
-      const changes = fieldworkChanges(plan) || '<p>No change in item stats.</p>';
-      const off = plan.otherHand ? fieldworkChanges(plan.otherHand, 'Off-hand bonuses') : '';
-      const oldGlyphs = boundGlyphsHTML(g.enchanting?.on(id)), newGlyphs = boundGlyphsHTML(g.enchanting?.on(plan.output));
-      const glyphs = oldGlyphs || newGlyphs
-        ? `<div><b>Glyphs before</b> ${oldGlyphs || 'None'}<br><b>Glyphs after</b> ${newGlyphs || 'None'}</div>` : '';
-      const style = g.equipment.styleFits(id) ? '' :
-        `<p role="status">This accessory needs a ${esc(item.equip.style)} weapon for its offensive percentage bonuses to apply.</p>`;
       body.innerHTML = `<div class="fw-view"><label class="field-form">Equipment<select class="fw-piece">${gear}</select></label>`
-        + '<section class="fw-advice" aria-label="Recommended fittings" aria-live="polite" aria-busy="true"><p>Comparing offensive and defensive fittings…</p></section>'
-        + `<div class="fw-result">${itemIconSVG(plan.output, 54)}<span><b>${esc(qualityName(plan.output, quality))}</b>`
-        + `<span>${slot ? 'Stays equipped' : 'Stays in your bag'} · Quality kept</span></span></div>`
-        + `<button type="button" class="fw-find">${itemIconSVG(material || id, 42)}<span><b>${esc(target)}</b><span>${detail}</span>${cost}</span>`
-        + `<strong>${restore ? 'Choose find' : 'Change'}</strong></button>`
-        + (item.fieldBase && !restore ? '<button type="button" data-restore>Preview free restoration</button>' : '')
-        + `<div aria-live="polite">${changes}${off}</div>${style}${glyphs}`
-        + '<p>Refinements, enchantments and glyphs stay with each fitting. Changing or removing a fitting replaces its bonuses. Spent finds are never refunded.</p>'
         + (notice ? `<p role="status">${esc(notice)}</p>` : '')
-        + (!plan.ready ? `<p role="status">You need ${plan.cost - count} more × ${esc(target)} in your bag.</p>` : '')
-        + '<div class="fw-actions">' + (restore ? '' : '<button type="button" data-source>Where to get</button>')
-        + `<button type="button" class="fieldwork-go"${plan.ready ? '' : ' disabled'}>${action}${restore ? '' : ' · Use ' + plan.cost}</button></div></div>`;
+        + currentHTML(g, piece)
+        + (plan ? previewHTML(g, piece, material, plan) : '<div class="fw-actions"><button type="button" class="fw-find">Browse field finds</button>'
+          + (item.fieldBase ? '<button type="button" data-restore>Preview restoration</button>' : '') + '</div>'
+          + '<p>Pick a find below or browse all finds. Nothing changes until you confirm.</p>')
+        + '<section class="fw-advice" aria-label="Recommended fittings" aria-live="polite" aria-busy="true"><p>Comparing offensive and defensive fittings…</p></section></div>';
       const choose = body.querySelector('.fw-piece');
       const panel = body.querySelector('.fw-advice');
       if (piece !== advicePiece || notice) {
@@ -272,14 +293,15 @@ export function openFieldwork(ui, id = null, quality = null, slot = null, initia
           }
           draw();
           body.querySelector('.fw-find')?.focus({ preventScroll: true });
-          body.querySelector('.fw-result')?.scrollIntoView({ block: 'start' });
+          body.scrollTop = 0;
         };
       }).catch(() => {
         panel.setAttribute('aria-busy', 'false');
-        panel.textContent = 'Recommendations are unavailable. You can still compare finds below.';
+        panel.textContent = 'Recommendations are unavailable. You can still browse and compare finds.';
       });
       choose.onchange = () => {
         piece = options[Number(choose.value)];
+        material = initialFind;
         draw();
         body.querySelector('.fw-piece').focus({ preventScroll: true });
       };
@@ -291,6 +313,13 @@ export function openFieldwork(ui, id = null, quality = null, slot = null, initia
       });
       const undo = body.querySelector('[data-restore]');
       if (undo) undo.onclick = () => { material = null; draw(); };
+      if (!plan) return;
+      body.querySelector('[data-clear]').onclick = () => {
+        material = undefined;
+        draw();
+        body.scrollTop = 0;
+        body.querySelector('.fw-find').focus({ preventScroll: true });
+      };
       const source = body.querySelector('[data-source]');
       if (source) source.onclick = () => !bag.has(material, FIELDWORK_COST)
         ? openFindTrip(ui, piece, material) : openItemSourcePanel(ui, material, {
@@ -308,7 +337,15 @@ export function openFieldwork(ui, id = null, quality = null, slot = null, initia
         go.disabled = true;
         if (!reworkGear(g, id, quality, material, slot)) return draw('Your gear or supplies changed.');
         g.bus.emit('sfx', 'interact:equip');
-        ui.closeModal();
+        options = pieces(g);
+        piece = options.find(p => p.id === plan.output && p.quality === quality && p.slot === slot);
+        if (!piece) { ui.closeModal(); return; }
+        const message = material ? `${getItem(material).name} fitted. Used ${plan.cost} finds.` : 'Original gear restored.';
+        material = undefined;
+        initialFind = undefined;
+        draw(message);
+        body.scrollTop = 0;
+        body.querySelector('.fw-piece').focus({ preventScroll: true });
       };
     };
     draw();

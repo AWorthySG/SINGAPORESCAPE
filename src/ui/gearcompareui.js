@@ -15,6 +15,7 @@ import { signatureAbilitiesHTML } from './signatureui.js';
 import { gearMarker } from '../game/gearmark.js';
 import { gearMarkIcon } from './gearmarkui.js';
 import { glyphEffectHTML } from './glyphguide.js';
+import { fieldworkSummary } from './fieldworkStatus.js';
 
 const SLOT_NAMES = {
   head: 'Head', cape: 'Cape', amulet: 'Amulet', weapon: 'Main hand', body: 'Body',
@@ -68,10 +69,11 @@ export function gearCompareButton(ui, id, source) {
   return button;
 }
 
-function gearCard(label, id, q, suffix = '') {
+function gearCard(game, label, id, q, suffix = '') {
   const art = id ? `<span class="item-plate-art">${lazyIcon(itemIconSVG(id, 42))}</span>` : '';
   return `<div class="gc-piece item-plate">${art}<div class="item-plate-copy"><span class="gc-piece-label">${label}</span>
-    <strong class="item-plate-title">${id ? esc(qualityName(id, q)) : 'Empty slot'}</strong>${suffix ? `<small>${suffix}</small>` : ''}</div></div>`;
+    <strong class="item-plate-title">${id ? esc(qualityName(id, q)) : 'Empty slot'}</strong>
+    ${id ? fieldworkSummary(game, id) : ''}${suffix ? `<small>${suffix}</small>` : ''}</div></div>`;
 }
 
 /** Use the actual socket records so empowered glyphs show their full effect.
@@ -159,7 +161,9 @@ export function openGearSlot(ui, slot) {
       const stats = ammo ? isRound(id) ? `+${item.roundStr} shot power` : `+${Math.round((item.arrowDmg || 0) * 100)}% Ranged damage`
         : ui._gearStats(id, false, eq.copyFor(id, slot), q);
       return `<span class="eq-picker-art">${lazyIcon(itemIconSVG(id, 44))}</span><span class="eq-picker-copy">`
-        + `<b>${esc(qualityName(id, q))}${ammo ? ` × ${number.format(qty)}` : ''}</b><small title="${esc(stats)}">${esc(stats)}</small></span>`
+        + `<b>${esc(qualityName(id, q))}${ammo ? ` × ${number.format(qty)}` : ''}</b>`
+        + (ammo ? '' : fieldworkSummary(game, id))
+        + `<small title="${esc(stats)}">${esc(stats)}</small></span>`
         + (ammo ? '' : boundGlyphsHTML(game.enchanting?.on(id)));
     }
     if (worn) {
@@ -246,10 +250,10 @@ export function damageHTML(dmg) {
   return `<p class="gc-dps ${pct > 0 ? 'gc-gain' : 'gc-loss'}">Damage with base stats: <b>${text}</b> per second</p>`;
 }
 
-function detailsHTML(data, source) {
+function detailsHTML(game, data, source) {
   const { slot, quality, worn, wornQuality, checks, carry, stowed, ready, stats } = data;
   const suffix = source === 'boss' ? 'Plain drop preview' : data.twoHanded ? 'Two-handed' : '';
-  const items = `<div class="gc-items">${gearCard('Equipped', worn, wornQuality)}${gearCard('Compared item', data.id, quality, suffix)}</div>`;
+  const items = `<div class="gc-items">${gearCard(game, 'Equipped', worn, wornQuality)}${gearCard(game, 'Compared item', data.id, quality, suffix)}</div>`;
   const status = `<p class="gc-status ${ready ? 'gc-met' : 'gc-locked'}">${ready ? 'Equip requirements met' : 'Equip requirements unmet'}</p>`;
   const blockers = checks.filter(({ met }) => !met);
   const needed = blockers.length ? `<ul class="gc-blockers">${blockers.map(({ label, detail }) =>
@@ -344,7 +348,7 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
         picker.removeAttribute('aria-label');
         picker.textContent = slotLabel(data.slot);
       }
-      details.innerHTML = detailsHTML(data, source);
+      details.innerHTML = detailsHTML(ui.game, data, source);
       // One tap to put it on, when you carry this copy and can wear it: the
       // comparison used to end in "Back", then a hunt through the bag for it.
       const worn = data.worn === id && (data.wornQuality || null) === (data.quality || null);

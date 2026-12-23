@@ -48,6 +48,7 @@ import { classJobLine } from '../game/classquests.js';
 import { deferSlotArt, placeSlots, rememberViewportRows, showViewportRows, watchBagWindow } from './slotgrid.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { displayGearTier, gearLevelText, gearSlotLabel, openGearComparison, openGearSlot } from './gearcompareui.js';
+import { fieldworkLabel, fieldworkStatus, fieldworkSummary } from './fieldworkStatus.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { craftingChecklist, craftingPlan } from '../game/craftingtracker.js';
 import { installPathUI } from './pathui.js';   // your path, Crossroads, quest choices
@@ -3077,7 +3078,8 @@ export class UI {
         cell.className = 'equip-slot filled' + (info ? ' eq-levelled' : '');
         const label = gearSlotLabel(slot, this.game.jobClass);
         const description = info ? `${item.name}. ${info.description}` : `${qualityName(id, q)}.`;
-        cell.setAttribute('aria-label', `${label}, ${description} Swap or unequip`);
+        const fitting = fieldworkLabel(id);
+        cell.setAttribute('aria-label', `${label}, ${description}${fitting ? ' Fieldwork · ' + fitting + '.' : ''} Swap or unequip`);
         const copy = info?.copy || equipment.copyIn(slot);
         if (info && QUALITY[q]) cell.style.setProperty('--eq-ring', QUALITY[q].color);
         // Keep the art first for the equip animation and the A-Worthy glint.
@@ -3165,13 +3167,14 @@ export class UI {
       row.className = 'eq-row';
       row.dataset.slot = slot;
       const slotLabel = gearSlotLabel(slot, this.game.jobClass, slot === 'shield' && this.game.equipment.isDualWielding() ? 'Off-hand' : capitalize(slot));
-      row.dataset.search = `${getItem(id).name} ${slotLabel} ${info?.description || q || ''}`;
+      row.dataset.search = `${getItem(id).name} ${slotLabel} ${info?.description || q || ''} Fieldwork ${fieldworkLabel(id)}`;
       row.open = openDetails.has(slot);
       // Its stats sit on the row itself, so every worn piece shows what it gives
       // without a tap (the open row hides its own copy: .eq-detail .gt-stats).
       row.innerHTML = `<summary class="item-plate"><span class="eq-ic item-plate-art">${itemIconSVG(id, 44)}</span>`
         + `<span class="eq-txt item-plate-copy"><span class="eq-slot-line"><span class="eq-slot">${slotLabel}</span>${info?.grade || ''}${fam}</span>`
         + `<b class="eq-name item-plate-title">${info ? escapeHtml(getItem(id).name) : qualityNameHTML(id, q, escapeHtml)}</b>${info?.summary || ''}`
+        + fieldworkSummary(this.game, id)
         + `<span class="eq-stats">${stats.get(slot)}</span></span></summary>`
         + '<div class="eq-detail"><div></div></div>';
       // Gear comparisons can be expensive. Build them on expansion and
@@ -3396,6 +3399,7 @@ export class UI {
     const sig = gearSignature(item);
     const tier = sig && this.game.equipment.signatureTier(id);
     let html = (req.ok ? '' : reqLine)
+      + fieldworkStatus(this.game, id)
       + (sig ? `<div class="gt-sig">${escapeHtml(CLASS_BY_ID[sig.classId].name)} signature weapon · Inspired by ${escapeHtml(getNpc(sig.boss).name)}</div>` : '')
       + (signatureDesign(id) ? `<div class="gt-up">${tier ? 'Signature Lv ' + tier : 'Original signature'} · ${tier === 900 ? 'Fully upgraded' : 'Upgrade with Trophy Exchange credit'}</div>` : '')
       + signatureAbilitiesHTML(item)
