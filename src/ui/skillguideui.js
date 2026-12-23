@@ -34,6 +34,7 @@ import { SKILLS } from '../data/skills.js';
 import { OBJECTS } from '../data/objects.js';
 import { formatNumber, shortNumber, AOrAn } from '../core/utils.js';
 import { itemIconSVG, skillIconSVG, playIconHTML, lazyIcon } from '../render/icons.js';
+import { portraitFor } from '../render/sprites.js';
 import { fishNavigation, fishPortrait, mountFishGallery, speciesXp } from './fishCatalogue.js';
 import { hasResourceCatalogue, nodeReward } from '../game/resourceCatalogue.js';
 import { mountResourceGallery, resourceNavigation, resourcePortrait } from './resourceCatalogue.js';
@@ -631,6 +632,27 @@ function combatGearRows(game, tier, lvl) {
   }).join('');
 }
 
+/** Expand the recommended hunting ground so the player can see its attack warnings. */
+function summitPacksHTML(game, spots, best) {
+  const packs = spots.filter(s => s.ground);
+  if (!packs.length) return '';
+  const tells = { single: 'Step off the marked tile', blast: 'Leave the blast zone',
+    nova: 'Back away from the creature', tracking: 'Keep moving until it lands' };
+  const rows = packs.map(s => {
+    const entries = s.ids.map(id => {
+      const d = game.regionalMonsters.get(s.region).get(id);
+      const art = portraitFor(id, d);
+      const image = art ? `<img alt="" loading="lazy" width="44" height="44" src="${esc(art.src)}" style="filter:${esc(art.tint || 'none')}">` : '';
+      return `<div class="sgx-drop">${image}<span><b>${esc(d.name)} · Lv ${formatNumber(d.level)}</b>`
+        + `<small>${esc(d.groundMove.name)} · ${tells[d.groundMove.pattern]}</small></span>`
+        + sourceNpcButtons(id, d.name, false, s.region) + '</div>';
+    }).join('');
+    return `<details class="sg-summit"${s.ground === best?.ground ? ' open' : ''}><summary><b>${esc(s.ground)}</b> · Lv ${s.label}`
+      + `<small>${esc(s.region)}</small></summary>${entries}</details>`;
+  }).join('');
+  return '<div class="skill-group">Summit packs</div><div class="sgx-intro">Choose a hunting ground to see the monsters and how to dodge their attacks.</div>' + rows;
+}
+
 /** A fighting skill's guide: perks, gear by level, its extra list, and where to train. */
 export function combatGuideHTML(game, skill) {
   const lvl = game.skills.level(skill);
@@ -641,7 +663,7 @@ export function combatGuideHTML(game, skill) {
     const gap = id => Math.abs(defs.get(id).level - cl);
     const pick = ids.reduce((a, b) => gap(b) < gap(a) ? b : a);
     const d = defs.get(pick);
-    return `<div class="sg-row"><span class="sg-lvl">${s.lo}</span><span class="sg-text"><b>${esc(s.region)} · Lv ${s.label}</b><span>${note}${esc(d.name)} (Lv ${d.level})</span></span>`
+    return `<div class="sg-row"><span class="sg-lvl">${s.ground ? '★' : s.lo}</span><span class="sg-text"><b>${esc(s.ground || s.region)} · Lv ${s.label}</b><span>${note}${esc(d.name)} (Lv ${formatNumber(d.level)})</span></span>`
       + `<span class="sgx-btns"><button type="button" class="wm-go" data-npc="${esc(pick)}" data-region="${esc(s.region)}">Go</button></span></div>`;
   };
   const [best] = bestSpotsFor(game, cl, 1);
@@ -651,6 +673,7 @@ export function combatGuideHTML(game, skill) {
     html += `<div class="skill-group">Train at fight level ${cl}</div>` + spotRow(best, best.near, 'Try ');
     if (next) html += spotRow(next, next.ids, 'Next up · ');
   }
+  if (best?.ground) html += summitPacksHTML(game, spots, best);
   const perks = perkLadder(skill);
   if (perks.length) {
     html += `<div class="skill-group">Passive perks <small>(one every 20 levels; past 200 they rank up)</small></div>`
@@ -669,7 +692,8 @@ export function combatGuideHTML(game, skill) {
   }
   if (skill === 'prayer') html += `<div class="skill-group">Bones</div>` + recipesFor('prayer').map((r) => recipeRowHTML(game, r)).join('');
   if (spots.length) html += '<div class="skill-group">Every region <small>Boss levels vary</small></div>'
-    + spots.map(s => spotRow(s, s.ids, s.wild ? 'Wilderness · ' : s.optional ? 'Via the Wilderness · ' : '')).join('');
+    + spots.filter(s => !s.ground).map(s => spotRow(s, s.ids, s.wild ? 'Wilderness · ' : s.optional ? 'Via the Wilderness · ' : '')).join('');
+  if (!best?.ground) html += summitPacksHTML(game, spots, best);
   return html;
 }
 

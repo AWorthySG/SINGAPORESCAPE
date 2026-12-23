@@ -37,9 +37,10 @@ export const XP_RATE = 20;         // global experience multiplier (doubled from
 // paid at this share of XP_RATE: at the full rate a new character reached level
 // 99 in about a minute of auto battle. Life skills keep the full XP_RATE.
 export const COMBAT_XP_RATE = 0.014;
-// Life skills (every skill outside combat) earn this much more on top: the owner
-// asked for them to level a little faster (x1.25), then about 25% faster again.
-export const LIFE_XP_BOOST = 1.5625;
+// All life training gains another 25%, including Agility courses and
+// rewards sized in levels. Ordinary life skills keep their earlier boosts.
+export const LIFE_TRAINING_MULT = 1.25;
+export const LIFE_XP_BOOST = 1.5625 * LIFE_TRAINING_MULT;
 // Gathering and production actions only. Quest rewards and other XP grants
 // keep the normal life skill rate.
 export const RESOURCE_XP_MULT = 1.20;

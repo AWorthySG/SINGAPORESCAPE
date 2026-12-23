@@ -1,4 +1,5 @@
-import { DAY_CYCLE_MS, TICK_MS } from '../config.js';
+import { DAY_CYCLE_MS, TICK_MS, LIFE_TRAINING_MULT } from '../config.js';
+import { LIFE_SKILLS } from '../data/xp.js';
 import { CLASS_BY_ID, classGatheringRate, classProductionXpRate } from '../data/classes.js';
 import { GOLDEN, SKILL_HOURS, goldenMult } from '../data/skillhours.js';
 import { ATTR_NAMES, attrForMode } from '../game/attributes.js';
@@ -21,9 +22,12 @@ export function trainingXpBreakdown(game, id, hour = game.gameHour()) {
   // often the award is earned, so it gets a separate line on the card.
   const production = classProductionXpRate(game.jobClass, id);
   const gatheringSpeed = classGatheringRate(game.jobClass, id);
-  const total = production * (1 + family / 100) * (1 + quiz / 100) * golden * (rested * focus) * (streak * trail);
+  // This breakdown describes the award. xpAtLevel already includes the
+  // permanent training rate, just as it includes class and family bonuses.
+  const training = LIFE_SKILLS.has(id) ? LIFE_TRAINING_MULT : 1;
+  const total = training * production * (1 + family / 100) * (1 + quiz / 100) * golden * (rested * focus) * (streak * trail);
   const classId = production > 1 || gatheringSpeed > 1 ? game.jobClass : null;
-  const bonuses = { quiz, golden, rested, streak, trail, family, focus, production, gatheringSpeed, classId, total };
+  const bonuses = { training, quiz, golden, rested, streak, trail, family, focus, production, gatheringSpeed, classId, total };
   bonuses.timers = bonusTimers(game, id, hour, bonuses);
   return bonuses;
 }
@@ -54,6 +58,7 @@ function bonusTimers(game, id, hour, b) {
     const left = game.gathering.trails.tracks[id].boost;
     labels.trail = `${left} gather${left === 1 ? '' : 's'} left`;
   }
+  if (b.training > 1) labels.training = 'Permanent';
   if (b.family) labels.family = 'Permanent';
   if (b.production > 1) labels.production = 'Permanent';
   if (b.focus < 1) labels.focus = 'Until Focus refills or Auto stops';
@@ -81,6 +86,7 @@ export function trainingXpHTML(id, b) {
   return `<span class="sk-bonus-total${state}">${heading} <b>${percent(extra(b.total))}</b>`
     + `<span>${+b.total.toFixed(4)}× XP</span></span>`
     + '<span class="sk-sources">'
+    + (b.training > 1 ? source('Life skills', extra(b.training), 'training', b.timers) : '')
     + source('Quiz', b.quiz, 'quiz', b.timers) + source('Golden Hours', extra(b.golden), 'golden', b.timers)
     + source('Rested XP', extra(b.rested), 'rested', b.timers) + source('Gathering streak', extra(b.streak), 'streak', b.timers)
     + (b.trail > 1 ? source('Hidden Trails', extra(b.trail), 'trail', b.timers) : '')

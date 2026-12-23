@@ -54,12 +54,28 @@ export function trainingSpots(game) {
   for (const z of game.world.zones) {
     const defs = profiles.get(z.name);
     if (!defs?.size) continue;
-    const ids = [...defs.keys()].sort((a, b) => defs.get(a).level - defs.get(b).level);
-    const quartile = f => defs.get(ids[Math.round((ids.length - 1) * f)]).level;
-    spots.push({ region: z.name, ...trainingBand(z), wild: !!z.wilderness, ids,
-      // Reaching the Wraith Run course also takes you through Pulau Hantu.
-      optional: !!z.wilderness || z.name === 'Wraith Run, Pulau Hantu',
-      p25: quartile(.25), p75: quartile(.75) });
+    // Summit packs share a district with the ordinary residents but have
+    // their own recommendations. Keep its old level range and quartiles.
+    const groups = new Map();
+    for (const [id, def] of defs) {
+      const key = def.summitGround || '';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(id);
+    }
+    for (const [ground, ids] of groups) {
+      ids.sort((a, b) => defs.get(a).level - defs.get(b).level);
+      if (ground) {
+        const lo = defs.get(ids[0]).level, hi = defs.get(ids.at(-1)).level;
+        spots.push({ region: z.name, ground, ids, lo, hi, label: lo.toLocaleString('en-SG') + '–' + hi.toLocaleString('en-SG'),
+          wild: !!z.wilderness, optional: !!z.wilderness, p25: lo, p75: hi });
+        continue;
+      }
+      const quartile = f => defs.get(ids[Math.round((ids.length - 1) * f)]).level;
+      spots.push({ region: z.name, ...trainingBand(z), wild: !!z.wilderness, ids,
+        // Reaching the Wraith Run course also takes you through Pulau Hantu.
+        optional: !!z.wilderness || z.name === 'Wraith Run, Pulau Hantu',
+        p25: quartile(.25), p75: quartile(.75) });
+    }
   }
   spots.sort((a, b) => a.lo - b.lo);
   trainingByWorld.set(profiles, spots);
@@ -83,7 +99,7 @@ export function bestSpotsFor(game, level, n = 5) {
     const near = s.ids.filter(id => defs.get(id).level >= lo && defs.get(id).level <= hi);
     if (!near.length) continue;
     const spot = { ...s, near };
-    if (here === s.region) out.unshift(spot);
+    if (here === s.region && out[0]?.region !== here) out.unshift(spot);
     else out.push(spot);
   }
   return out.slice(0, n);

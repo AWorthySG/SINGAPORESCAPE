@@ -21,13 +21,15 @@ import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { maxLevelFor, skillXpForLevel } from '../data/xp.js';
 import { awardQuestPayout } from './questRewards.js';
+import { LIFE_TRAINING_MULT } from '../config.js';
 
 /** Play time before a finished class job can be taken again: 10 minutes. */
 export const CLASS_JOB_COOLDOWN_MS = 10 * 60 * 1000;
 
 // The pay, in levels' worth of XP at your current level (see classJobPayout).
 export const COMBAT_LEVELS_PAID = 1.5;
-export const LIFE_LEVELS_PAID = 0.5;
+// The payout backs out xpAtLevel, so apply the increase to the target itself.
+export const LIFE_LEVELS_PAID = 0.5 * LIFE_TRAINING_MULT;
 
 let DATA = null;
 /** Resolves once the class job data has loaded (tests await it). */

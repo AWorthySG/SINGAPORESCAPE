@@ -7,18 +7,19 @@ import { NPC } from '../src/game/npc.js';
 import { bossPhase } from '../src/game/bossPhases.js';
 import { tickBossMechanics } from '../src/game/bossmech.js';
 
-test('each Summit fight changes the counter and signature at both HP thresholds', () => {
-  assert.equal(SUMMIT_BOSS_IDS.length, 30);
+test('each Summit fight changes the counter and signature at every HP threshold', () => {
+  assert.equal(SUMMIT_BOSS_IDS.length, 42);
   let last = 9999;
   for (const id of SUMMIT_BOSS_IDS) {
     const npc = new NPC(id, 2, 3);
     assert.ok(npc.def.level > last, id);
     last = npc.def.level;
     const stages = SUMMIT_PHASES[id];
-    assert.equal(stages.length, 3);
+    const count = last > 80000 ? 4 : 3;
+    assert.equal(stages.length, count);
     assert.equal(stages[0].at, 100);
-    assert.equal(new Set(stages.map(s => s.name)).size, 3);
-    assert.equal(new Set(stages.map(s => s.ability.name)).size, 3);
+    assert.equal(new Set(stages.map(s => s.name)).size, count);
+    assert.equal(new Set(stages.map(s => s.ability.name)).size, count);
     npc.maxHp = npc.hp = 1000;
     for (const [i, stage] of stages.entries()) {
       assert.ok(stage.hint && stage.at > 0 && stage.ability.fx.length && stage.ability.hazards.length, id);
@@ -34,11 +35,11 @@ test('each Summit fight changes the counter and signature at both HP thresholds'
       assert.equal(bossPhase(npc).nextAt, stages[i + 1]?.at ?? null);
     }
     npc.hp = npc.maxHp;
-    assert.equal(bossPhase(npc).number, 3, 'healing cannot repeat a phase');
+    assert.equal(bossPhase(npc).number, count, 'healing cannot repeat a phase');
     npc.respawn();
     assert.equal(bossPhase(npc).number, 1);
   }
-  assert.equal(last, 80000);
+  assert.equal(last, 120000);
   assert.equal(bossPhase(new NPC('jade_dragon', 2, 3)), null);
 });
 

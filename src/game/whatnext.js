@@ -577,16 +577,21 @@ export function nearUnlock(game, skill) {
 export function fightTarget(game) {
   const cl = game.fightLevel(), p = game.playerTile();
   const spots = bestSpotsFor(game, cl);
-  const regions = new Map(spots.map((s, index) => [s.region, { index, ids: new Set(s.near) }]));
+  // A district may host two recommended packs at different levels.
+  const regions = new Map();
+  for (const [index, s] of spots.entries()) {
+    if (!regions.has(s.region)) regions.set(s.region, new Map());
+    for (const id of s.near) regions.get(s.region).set(id, index);
+  }
   let best = null, priority = Infinity, distance = Infinity;
   for (const n of game.npcs) {
-    const spot = regions.get(n.def.zone);
-    if (!spot || spot.index > priority || !spot.ids.has(n.npcId)) continue;
+    const index = regions.get(n.def.zone)?.get(n.npcId);
+    if (index == null || index > priority) continue;
     if (!n.alive || !n.attackable || n.temporary || n.rqFoe || n.loreGuard || n.wave || n.def.boss || n.def.fixed || n.champion || n.ally) continue;
     const d = dist(n, p);
-    if (spot.index < priority || d < distance) {
+    if (index < priority || d < distance) {
       best = n;
-      priority = spot.index;
+      priority = index;
       distance = d;
     }
   }

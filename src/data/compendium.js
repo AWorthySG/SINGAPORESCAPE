@@ -749,8 +749,9 @@ export const CHAPTERS = [
         body: [
           `There are **${ALL_BOSS_IDS.length} bosses** across the island. Watch for signature moves, red ground markers and special [[boss-mechanics|mechanics]]. The Monster Codex previews a boss’s opening mechanic.`,
           { list: [
-            'Open **Boss Finder → Summit hunts** for 30 bosses from level 10,000 to 80,000. Choose **Phase guide** to plan a fight or **Go** to reach its lair.',
-            'Each Summit boss has three phases. Marks on its health bar show when its attacks change. Watch for the new instruction. Healing never rolls a phase back and broken parts stay broken.',
+            'Open **Boss Finder → Summit hunts** for 42 bosses from level 10,000 to 120,000. Choose **Phase guide** to plan a fight or **Go** to reach its lair.',
+            'Summit ranks 1–30 have three phases. Ranks 31–42 have four. Marks on the health bar show when attacks change. Healing never rolls a phase back and broken parts stay broken.',
+            'For regular training, open a combat skill and look under **Summit packs**. The eight hunting grounds run from the level 5,600 Kilnback Beetle to the level 99,999 Zenith Firebird.',
             'Interrupt a cast with a skill, take out the linked healers or stay in each green refuge. Success exposes the boss for extra damage. Keep an attack ready for that opening.',
             'Regular bosses start at their listed difficulty. After beating a repeatable boss, choose **Scaled rematch** in Boss Finder for a tougher next fight. The challenge is set when you choose it, and you can cancel before engaging.',
             'At twice the listed boss level or higher, a scaled rematch at its permanent lair earns **three clears** towards your chosen trophy in the Collection log. You still get one kill and one set of drops.',

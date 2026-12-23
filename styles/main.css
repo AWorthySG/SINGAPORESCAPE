@@ -3060,6 +3060,14 @@ body.cb-safe #hp-orb.low::after {
 .sgx-ul { margin: 2px 0; padding-left: 18px; font-size: var(--fs-sm); }
 .sgx-nouse { padding: 8px 10px; border-radius: var(--r1); background: var(--aw-muted); border: 2px dashed var(--aw-ink-faint); font-weight: 700; font-size: var(--fs-sm); }
 .sgx-intro { margin: 2px 0 4px; }
+.sg-summit { margin: 6px 0; border: 1px solid var(--aw-ink-faint); border-radius: var(--r1); }
+.sg-summit summary { cursor: pointer; padding: 9px 12px; background: var(--aw-muted); border-radius: inherit; font-weight: 700; }
+.sg-summit small { display: block; color: var(--aw-text-sec); font-size: var(--fs-sm); }
+.sg-summit .sgx-drop { padding: 7px; flex-wrap: wrap; }
+.sg-summit .sgx-drop img { object-fit: contain; }
+.sg-summit .sgx-drop > span:first-of-type { flex: 1 1 130px; }
+.sg-summit .sgx-drop .sgx-btns { flex: none; margin-left: auto; }
+.sg-summit .sgx-drop:last-child { border-bottom: none; }
 /* (Its own prelude: tests/layout.test.mjs reads the last plain (pointer: coarse) block.) */
 @media (pointer: coarse) and (hover: none) {
   /* Finger-sized: 16px text stops iOS zooming into the search box. */

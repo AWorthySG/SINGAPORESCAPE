@@ -403,7 +403,7 @@ test('endgame Agility XP an hour (marks included): each course well ahead of the
       gain += g.skills.xp.agility - base; g.skills.xp.agility = base;
       marks += g.inventory.count('mark_of_grace'); g.inventory.remove('mark_of_grace', g.inventory.count('mark_of_grace'));
     }
-    return (gain + marks * g.markOfGraceXp() * 20) * 6000 / TICKS;
+    return (gain + marks * g.skills.xpAtLevel('agility', g.markOfGraceXp(), 'course')) * 6000 / TICKS;
   };
   let prev = 'agility_balance';
   for (const c of COURSES) {

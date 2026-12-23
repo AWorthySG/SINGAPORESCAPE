@@ -64,7 +64,7 @@ import { FIELD_BOSS_ART, FIELD_SPECIES_ART } from '../data/fieldEncounters.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from '../data/monsoonHunts.js';
 import { PARADE_BOSSES, PARADE_MONSTERS } from '../data/paradeHunts.js';
 import { SUMMIT_BOSSES, SUMMIT_BY_ID } from '../data/summitHunts.js';
-import { drawSummitRegalia } from './summitArt.js';
+import { SUMMIT_TRAITS, drawSummitRegalia, drawSummitTraits } from './summitArt.js';
 import { drawWindsock, drawWauBench, drawKitePole, drawWau } from './wauart.js';
 import { drawBirdHook, drawBirdCorner, drawHookBird, drawHookNote } from './birdart.js';
 import { drawReclaimSite } from './reclaimart.js';
@@ -1545,6 +1545,7 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
   if (opts.castK > 0) castBurst(c, opts.castK, opts.castCol || col, !opts.low && !opts.trim, quiet, opts.boss);
   creaturePose(c, opts, t, sd);
   const summit = opts.boss && SUMMIT_BY_ID[npcId];
+  const trait = !opts.boss && !opts.pet && SUMMIT_TRAITS[npcId];
   if (summit) drawSummitRegalia(c, summit, opts, t);
   // Apply the same correction to every pose, before choosing a rig or a
   // sticker. Rigs already have their own measured ground line.
@@ -1574,6 +1575,7 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
     // parsed and resolved through the page's styles every frame for every
     // tinted monster in view (filteredart.js).
     const tint = 'filter' in c ? opts.fieldTint || summit?.tint || null : null;
+    if (trait) drawSummitTraits(c, trait, RIGS[rigId], partTime, opts);
     drawRig(c, rigId, rig, opts, partTime, flash, flashCol, face, tint);
     if (opts.boss) {
       opts.sprites?.flush();
@@ -1588,7 +1590,7 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
   // Only the procedural turtle poses its legs during the bake.
   const pose = !painted && opts.sprite === 'turtle' ? Math.round(_anim.stride * 2) : 0;
   const look = bimg ? `boss:${npcId}` : simg ? `species:${art}` : `${opts.sprite}|${col}|${pimg ? 'p' : 'v'}`;
-  const key = `${look}|${pose}|${opts.fieldTint || ''}`;
+  const key = `${look}|${pose}|${opts.fieldTint || ''}${trait ? '|' + npcId : ''}`;
   const res = stickerResolution(c, painted ? pimg : null, opts);
   const screen = c;
   const batch = opts.partArt ? null : opts.sprites;
@@ -1605,6 +1607,8 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
   let sticker = cacheKey && _stickers.get(cacheKey)?.img;
   if (!sticker) {
     const drawBody = (g) => {
+      // Bake the pack's details once so low-graphics crowds stay batched.
+      if (trait) drawSummitTraits(g, trait);
       if (painted) {
         const tint = simg ? artTint(npcId, { boss: !!bimg, family: art, fieldTint: opts.fieldTint }) : null;
         // A borrowed picture, recoloured: drawn from its tinted copy (tintedArt,

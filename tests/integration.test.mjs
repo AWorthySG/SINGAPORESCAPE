@@ -2687,7 +2687,7 @@ test('Dodging trains Agility and Summit hunts extend the original boss ladder', 
   const { NPCS, BOSS_TOP_LEVEL } = await import('../src/data/npcs.js');
   const bossLevels = Object.values(NPCS).filter((d) => d.boss && d.attackable).map((d) => d.level);
   assert.equal(Math.max(...bossLevels), BOSS_TOP_LEVEL);
-  assert.equal(BOSS_TOP_LEVEL, 80000);
+  assert.equal(BOSS_TOP_LEVEL, 120000);
   assert.equal(Math.max(...Object.values(NPCS).filter(d => d.boss && d.attackable && !d.summit).map(d => d.level)), 9999);
   assert.ok(Math.min(...bossLevels) < 100, 'the first boss stays low');
   globalThis.localStorage = fakeStorage();
@@ -2696,8 +2696,8 @@ test('Dodging trains Agility and Summit hunts extend the original boss ladder', 
   game.start();
   game.chooseStartingStyle('melee');
   const lairs = game.npcs.filter(n => n.def.summit);
-  assert.equal(new Set(lairs.map(n => n.npcId)).size, 30);
-  assert.equal(new Set(lairs.map(n => n.spawnX + ',' + n.spawnY)).size, 30);
+  assert.equal(new Set(lairs.map(n => n.npcId)).size, 42);
+  assert.equal(new Set(lairs.map(n => n.spawnX + ',' + n.spawnY)).size, 42);
   for (const n of lairs) {
     assert.equal(game.world.zoneAt(n.spawnX, n.spawnY).name, n.def.zone, n.npcId);
     assert.ok(!n.def.aggressive && !game.world.isBlocked(n.spawnX, n.spawnY), n.npcId);
@@ -5676,7 +5676,7 @@ test('agility obstacles give 5x their XP, growing with Agility level up to 99, t
   // A fresh lap each time, so the beam can be crossed again.
   const gain = () => { g._agilityLap.clear(); const x0 = g.skills.xp.agility; g.resolveAgility(beam); return g.skills.xp.agility - x0; };
   const lvl = g.skills.level('agility');
-  const expect = (L) => 22 * AGILITY_XP_MULT * (1 + Math.min(L, 99) / AGILITY_XP_DIV) * pastCapXpMult(L) * XP_RATE;
+  const expect = (L) => 22 * AGILITY_XP_MULT * (1 + Math.min(L, 99) / AGILITY_XP_DIV) * pastCapXpMult(L) * XP_RATE * 1.25;
   assert.ok(Math.abs(gain() - expect(lvl)) < 1, 'a low-level beam crossing gives 5x+ its listed XP');
   g.skills.xp.agility = (await import('../src/data/xp.js')).skillXpForLevel(g.skills, 'agility', 99);
   assert.ok(Math.abs(gain() - expect(99)) < 1, 'and about 11x at level 99');
@@ -5699,7 +5699,7 @@ test('Marks of grace trade for Agility XP (the whole stack, a fixed amount each)
   const x0 = g.skills.xp.agility;
   g.useMarkOfGrace(idx);
   assert.equal(g.inventory.count('mark_of_grace'), 0, 'the whole stack is traded');
-  assert.ok(Math.abs(g.skills.xp.agility - x0 - each * 5 * XP_RATE) < 1, 'for Agility XP');
+  assert.ok(Math.abs(g.skills.xp.agility - x0 - each * 5 * XP_RATE * 1.25) < 1, 'for Agility XP');
   // The same at any Agility level (scaling it with level used to double course XP).
   g.skills.xp.agility = (await import('../src/data/xp.js')).skillXpForLevel(g.skills, 'agility', 300);
   assert.equal(g.markOfGraceXp(), each);
@@ -6603,7 +6603,7 @@ test('dodging pays Agility XP in step with the monster; boss markers pay more', 
   const w = gain(() => game._dodgeXp(weak)), t = gain(() => game._dodgeXp(tough));
   assert.ok(t > w * 20, `a tougher monster pays far more (${w} vs ${t})`);
   // (the skill set applies the game's XP rate on top, so compare like with like)
-  const killShare = gain(() => game.skills.addXp('agility', 10000 * 3 * DODGE_KILL_SHARE * mult));
+  const killShare = gain(() => game.skills.addXp('agility', 10000 * 3 * DODGE_KILL_SHARE * mult, 'combat'));
   assert.ok(Math.abs(t - killShare) < 1e-6, 'a share of its kill XP');
   const h = gain(() => game._dodgeXp(tough, HAZARD_DODGE_MULT));
   assert.ok(Math.abs(h / t - HAZARD_DODGE_MULT) < 0.01, `a boss-marker dodge pays ${HAZARD_DODGE_MULT}x (${t} vs ${h})`);

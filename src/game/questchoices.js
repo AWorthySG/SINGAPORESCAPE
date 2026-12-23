@@ -26,7 +26,7 @@ import { SKILL_BY_ID } from '../data/skills.js';
 import { getItem } from '../data/items.js';
 import { getNpc } from '../data/npcs.js';
 import { xpText } from './skillset.js';
-import { XP_RATE } from '../config.js';
+import { XP_RATE, LIFE_TRAINING_MULT } from '../config.js';
 
 export const SUN = '☀️', MOON = '🌙', SCALES = '⚖️';
 // Every choice, in journal order: the chapters, then the region lines.
@@ -49,9 +49,12 @@ export function payMoral(game, c, side) {
   if (side === 'good') game.addGood(c.karma); else game.addEvil(c.karma);
   const gains = [`${c.karma} ${side} karma`], fl = game.fightLevel();
   if (c.skill && c.xp) {
-    // Keep the level-scaled award on its original XP schedule.
+    // Back out the original life curve only. The new training rate is
+    // applied by addXp after the level-based grant has been rounded.
     const lvl = game.skills.level(c.skill), need = legacyXpForLevel(lvl + 1) - legacyXpForLevel(lvl);
-    const xp = Math.max(1, Math.round(need * c.xp / XP_RATE / game.skills.lifeXpMult(c.skill)));
+    const curve = c.skill === 'agility' || SKILL_BY_ID[c.skill]?.group === 'combat'
+      ? 1 : game.skills.lifeXpMult(c.skill) / LIFE_TRAINING_MULT;
+    const xp = Math.max(1, Math.round(need * c.xp / XP_RATE / curve));
     gains.push(`${xpText(game.skills.addXp(c.skill, xp))} ${SKILL_BY_ID[c.skill]?.name || c.skill} XP`);
   }
   if (c.coins) { const n = moralCoins(c.coins, fl); game.inventory.add('coins', n); gains.push(`${n} coins`); }
