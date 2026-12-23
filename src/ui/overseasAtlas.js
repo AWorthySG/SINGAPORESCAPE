@@ -5,6 +5,7 @@ import { getItem } from '../data/items.js';
 import { portArtKey, portArtSrc } from '../data/portArchitecture.js';
 import { SETTLEMENT_RAIDS } from '../data/townRaids.js';
 import { raidCargo, RAID_COIN_BONUS, PILLAGE_COIN_BONUS } from '../game/raidSupplies.js';
+import { buildingLoot } from '../game/buildingLoot.js';
 import { siegeRemaining } from '../game/siege.js';
 import { RAID_PLANS, raidTask } from '../game/raidObjectives.js';
 import { PORT_BY_NODE } from '../data/portResources.js';
@@ -12,6 +13,7 @@ import { entryIssue } from '../game/expeditions.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { overseasGoal, followOverseasGoal } from '../game/overseasQuests.js';
 import { actorPortrait, catalogueNodeArt } from '../render/sprites.js';
+import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { openOverseasQuests } from './overseasQuests.js';
 
 const distance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -89,6 +91,23 @@ function icon(parent, place) {
   image.alt = '';
   image.src = place.picture.src;
   if (place.picture.tint) image.style.filter = place.picture.tint;
+}
+
+function buildingDrops(row, loot) {
+  if (!loot) return;
+  const list = node(row, 'ul', 'drops');
+  list.setAttribute('aria-label', 'Loot on destruction');
+  const item = ([id, qty], bonus = false) => {
+    const drop = node(list, 'li', 'drop');
+    if (bonus) drop.classList.add('oa-bonus');
+    const art = node(drop, 'span', 'drop-art');
+    art.setAttribute('aria-hidden', 'true');
+    art.innerHTML = lazyIcon(itemIconSVG(id, 30));
+    node(drop, 'strong', 'drop-rate', bonus ? Math.round(loot.chance * 100) + '% bonus' : 'Guaranteed');
+    node(drop, 'span', 'drop-item', qty + ' × ' + getItem(id).name);
+  };
+  for (const goods of loot.goods) item(goods);
+  item(loot.bonus, true);
 }
 
 export function openOverseasAtlas(ui, back = null, focus = null) {
@@ -183,11 +202,11 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       goods.unshift(Math.round(coins * (pillage ? 1 + PILLAGE_COIN_BONUS / 100 : 1)) + ' coins');
       const reward = expeditionReward(place.id);
       if (reward && !game.expeditions?.[place.id]?.[tier]) goods.push('First clear · ' + getItem(reward).name);
-      cargo.textContent = goods.join(' · ');
+      cargo.textContent = (pillage ? 'On victory · ' : '') + goods.join(' · ');
       const record = game.expeditions?.[place.id]?.[tier];
       const best = record ? ' · Best ' + (record.secured || 0) + '/3 · ' + (record.best / 1000).toFixed(1) + 's' : '';
       const max = 3 * RAID_COIN_BONUS + (pillage ? PILLAGE_COIN_BONUS : 0);
-      planLabel.textContent = (pillage ? 'Siege plan' : 'Optional objectives') + ' · Up to ' + Math.round(coins * (1 + max / 100)) + ' coins' + best;
+      planLabel.textContent = (pillage ? 'Siege plan & loot · ' + EXPEDITION_TIERS[tier].name : 'Optional objectives') + ' · Up to ' + Math.round(coins * (1 + max / 100)) + ' coins' + best;
       planBody.replaceChildren();
       if (place.port) {
         const role = focus?.portTown === place.id ? focus.sight : 'street';
@@ -195,7 +214,8 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
         node(planBody, 'p', 'lore', building + ' · ' + story);
       }
       if (pillage) {
-        node(planBody, 'p', 'tactics', 'Select Attack building to start auto attacks. Use your active skills on the same target. You can also ram it up close or throw a torch to burn it. Raze it first to stun its guard for 3 seconds. Buildings return after 5 minutes.');
+        node(planBody, 'p', 'tactics', 'Use Attack building, active skills, a ram or a torch. Destroy the building first to stun its guard for 3 seconds. Buildings return after 5 minutes.');
+        node(planBody, 'p', 'pickup', 'Each building drops its own loot when it falls. Your character collects it automatically, even before you win the raid.');
       }
       const [drop, amount] = raidCargo(place, tier, 1).at(-1);
       node(planBody, 'p', 'reward', 'Reach each mint mark before its guard falls for ' + amount + ' × ' + getItem(drop).name +
@@ -203,9 +223,9 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       for (const [district, foe] of [place.mini, place.defender, place.boss].entries()) {
         const task = raidTask(place, district);
         const row = node(planBody, 'div', 'street');
+        const role = ['street', 'hall', 'feature'][district];
         let target = place.districts[district];
         if (pillage) {
-          const role = ['street', 'hall', 'feature'][district];
           const building = world.landmarks.find(o => o.portTown === place.id && o.sight === role);
           if (building) {
             target = building.def.name;
@@ -213,7 +233,8 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
           }
         }
         node(row, 'strong', 'street-name', (district + 1) + ' · ' + target + ' · ' + foe[1]);
-        node(row, 'span', 'task', task.name + ' · ' + task.instruction + '. ' + task.effect + '.');
+        node(row, 'span', 'task', (pillage ? 'Optional · ' : '') + task.name + ' · ' + task.instruction + '. ' + task.effect + '.');
+        if (pillage) buildingDrops(row, buildingLoot(place.id, role, tier));
       }
       const { phase, hint: dodge } = RAID_PLANS[place.port || place.id];
       node(planBody, 'p', 'phase', place.boss[1] + ' at 50% HP · ' + phase + '. ' + dodge);

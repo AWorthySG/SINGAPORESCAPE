@@ -7,6 +7,7 @@ import { chebyshev } from '../core/utils.js';
 import { findPath } from '../engine/pathfinding.js';
 import { staggerFoe } from './combat.js';
 import { NPC } from './npc.js';
+import { rollBuildingLoot } from './buildingLoot.js';
 
 const ROLES = ['street', 'hall', 'feature'];
 const REBUILD_MS = 5 * 60 * 1000;
@@ -216,12 +217,18 @@ export function tickPillage(g, raid) {
 
 export function collapseBuilding(g, raid) {
   const obj = raid.structure, site = obj.siege;
+  if (g.townRaid !== raid || !site?.active || raid.buildingTarget?.hp !== 0) return;
   site.hp = 0;
   site.active = site.burning = false;
   site.fallenAt = gameNow();
   raid.strike = null;
   raid.razed++;
   remember(g, raid);
+  // All killing blows converge here. Mark the building as fallen before
+  // notifying loot listeners, including when a torch and a skill overlap.
+  const drops = rollBuildingLoot(raid.place.id, obj.sight, raid.tier);
+  const door = front(obj);
+  if (drops.length) g._autoLoot(drops, door.x, door.y + 1, false, obj.def.name);
   if (g.player.action?.type === 'siege') {
     g.player.stop();
     g.player.clearAction();
