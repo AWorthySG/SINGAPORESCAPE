@@ -95,6 +95,7 @@ import { stackLabel, capitalize, formatNumber, shortNumber, hudNumber, aOrAn } f
 import { RHYTHM_MAX, levelBonuses, playerMagicVsNpc, ultimateHitScale } from '../game/combat.js';
 import { CHI, chiStacks } from '../game/monk.js';
 import { PROFESSION_MAX, PROFESSION_RESOURCE, professionPoints } from '../game/professionCombat.js';
+import { JOB_TIPS } from '../game/jobs/tips.js';
 import { classPassivesGuideHTML, professionMeterGuide } from './classpassivesguide.js';
 import { AOE_RADIUS, ELEMENTS, ELEMENT_MATCHUP, spellsFor, classSpell } from '../data/magic.js';
 import { buildBlessingsPanel, renderBlessingsPanel, renderFaithOrb } from './blessingsui.js';
@@ -156,7 +157,7 @@ import { WindowMemory, initWindowEase, toggleTapClose, focusSoon } from './windo
 import { autoSkillTip, bindAutoSkillToggle, mountAutoSkills, paintAutoSkillBadges } from './autoSkillsui.js';
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
 import { rankBadgeHTML } from '../render/rankart.js';   // a ranked monster's badge (Young to Divine)
-import { abilitiesFor, ACTIVE_STRIKE_NOTE, AWORTHY_RESOLVE, CLASS_TECHNIQUES, vehiclePassive } from '../data/abilities.js';
+import { ABILITY_BY_ID, abilitiesFor, ACTIVE_STRIKE_NOTE, AWORTHY_RESOLVE, CLASS_TECHNIQUES, vehiclePassive } from '../data/abilities.js';
 import { SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG } from '../game/volleys.js';
 import { weaknessOf, armourTierOf, ARMOUR_TIERS, levelFlatDmg } from '../game/combat.js';
 import { isBone } from '../data/bones.js';
@@ -1235,12 +1236,26 @@ export class UI {
     const status = this._battleCardFoe && this.game.classPlaystyleStatus?.(this._battleCardFoe);
     const combo = this._battleCardFoe && this.game.awakening && awakeningStatus(this.game);
     const warning = this.game.arenaDuel?.ghost?.arenaGhost?.warning;
-    const text = [warning, status?.text, combo].filter(Boolean).join(' · ');
+    const game = this.game;
+    const key = String(status?.readyKey ?? '').toUpperCase();
+    const button = this._abilityByKey?.get(key);
+    const ready = button?.classList.contains('ready') ? button : null;
+    const action = ready && ABILITY_BY_ID[ready.dataset.ability];
+    const job = !!action && action.cls === game.jobClass && !!JOB_TIPS[game.jobClass];
+    const shortcut = job && !this._touchLayout?.matches && shortcutLabel(game.shortcutBindings, action.key);
+    const next = job && !status.text.includes(action.name) ? action.name : '';
+    const prompt = [next, shortcut && '(' + shortcut + ')'].filter(Boolean).join(' ');
+    const text = [warning, status?.text, prompt, combo].filter(Boolean).join(' · ');
     setText(cue, text);
     setHidden(cue, !text);
-    const key = String(status?.readyKey ?? '').toUpperCase();
-    const button = text ? this._abilityByKey?.get(key) : null;
-    const ready = button?.classList.contains('ready') ? button : null;
+    // The visible clock ticks independently of the live region's text, so
+    // screen readers don't announce an unchanged combo every 600 ms.
+    const left = status?.until - game.tickCount;
+    const timer = left > 0 ? (left * TICK_MS / 1000).toFixed(1) + 's' : '';
+    if (cue.dataset.window !== timer) cue.dataset.window = timer;
+    cue.classList.toggle('job-ready', !!job);
+    this._jobNext = job ? action.id : null;
+    this._jobStatus = job ? status.text : '';
     if (this._classReadyButton === ready) return;
     this._classReadyButton?.classList.remove('playstyle-ready');
     this._classReadyButton?.removeAttribute('aria-describedby');
@@ -5017,7 +5032,7 @@ export class UI {
     panel.innerHTML = `<section class="cb-hero cb-level combat-card">
       <div class="cb-hero-main">
         <span class="cb-class-icon" aria-hidden="true"></span>
-        <div class="cb-identity"><h2 class="cb-class"></h2><p class="cb-style-label"></p><p class="cb-resource" hidden></p></div>
+        <div class="cb-identity"><h2 class="cb-class"></h2><p class="cb-style-label"></p><p class="cb-resource" hidden></p><span class="cb-job-points" hidden aria-hidden="true">${'<i></i>'.repeat(PROFESSION_MAX)}</span></div>
         <div class="cb-combat-level"><b></b><span>Combat level</span></div>
       </div>
       <dl class="cb-pace">
@@ -5347,6 +5362,12 @@ export class UI {
     const resourceLine = panel.querySelector('.cb-resource');
     resourceLine.textContent = resource;
     resourceLine.hidden = !resource;
+    const points = panel.querySelector('.cb-job-points');
+    points.hidden = !profession;
+    if (profession) {
+      const current = professionPoints(g);
+      for (let i = 0; i < points.children.length; i++) points.children[i].classList.toggle('filled', i < current);
+    }
     panel.querySelector('.cb-combat-level b').textContent = formatNumber(g.skills.combatLevel());
     const weaponIcon = itemIconSVG(weapon || 'bronze_sword', 48);
     if (this._combatWeaponIcon !== weaponIcon) { this._combatWeaponIcon = weaponIcon; panel.querySelector('.cb-weapon-icon').innerHTML = weaponIcon; }
@@ -5669,7 +5690,9 @@ export class UI {
     const cast = '<p class="cp-head"><b>Casting</b> · Stand still and keep your target in range. You spend SP and start the cooldown when the skill fires. Press the same skill again to cancel for free. Moving, getting stunned, losing your target or changing weapons, spells or targets also cancels the cast. You can use Second Wind safely. Other ready skills interrupt the cast.</p>';
     const note = `<div class="cp-head"><b>Skill damage</b> · Before critical hits, a full skill strike beats your strongest normal attack. ${escapeHtml(ACTIVE_STRIKE_NOTE)}</div>`;
     const subjects = cls.id === 'tuition_teacher' ? tuitionGuideHTML() : '';
-    return manualComboGuide(g, cls) + timing + meter + mounted + skills + classSkill + subjects + setSkill + cast + note;
+    const tip = JOB_TIPS[cls.id];
+    const tactic = tip ? `<aside class="cp-job-tip"><b>Try this in PvE</b> ${escapeHtml(tip)}</aside>` : '';
+    return tactic + manualComboGuide(g, cls) + timing + meter + mounted + skills + classSkill + subjects + setSkill + cast + note;
   }
 
   /** A skill button's hover card: name, key, cost, cooldown and what it does. */
@@ -5691,6 +5714,7 @@ export class UI {
       : g.abilityQueueCandidate?.(ab) ? 'Press to queue after your basic attack' : 'Ready';
     return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br><b>${escapeHtml(g.abilityCostText(ab))} · ${timingSummary(timing)}</b>`
       + `<br>SP ${skillPointLabel(g)} · Skill Haste ${hasteLabel(g)}${details}${timing.castMs ? '<br>Stand still to cast. Spend SP on release.' : ''}<br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}`
+      + (this._jobNext === ab.id ? `<br><b>Combo · ${escapeHtml(this._jobStatus)}</b>` : '')
       + `<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${mutationTip(g, ab)}${manualComboTip(g, ab, manualComboCue(g))}${awakeningTip(g, ab)}`
       + `<br><i>Hold to preview${ab.kind === 'attack' || ab.strike ? ' · Drag to aim' : ''} · Slide back or Esc to cancel</i>${autoSkillTip(g, ab)}`;
   }

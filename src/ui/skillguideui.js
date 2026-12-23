@@ -476,13 +476,22 @@ function mountSharingBoard(ui, body) {
   };
 }
 
+export function hawkerArt(game, centre = false) {
+  if (game.world?.country) {
+    const key = game.hawker.obj?.art;
+    return key ? `assets/${key}.webp` : 'assets/icons/skill-hawkering.webp';
+  }
+  return centre ? 'assets/world/obj-hawker_centre.webp' : 'assets/world/obj-hawker_counter.webp?v=2';
+}
+
 function hawkerGuideHTML(game) {
   const h = game.hawker;
+  const title = game.world?.country ? h.location + ' hawker stall' : 'Marina Bay hawker centre';
   const intro = h.rented ? 'Stock dishes in your bag or bank. Serve quickly for bigger tips.'
     : `Rent once for ${formatNumber(STALL_RENT)} coins. Cook a dish and serve your first customer for coins and XP.`;
   return `<section class="hwk-guide">
-    <div class="hwk-order"><img src="assets/world/obj-hawker_centre.webp" alt="">
-      <div><b>Marina Bay hawker centre</b><small>${intro}</small></div></div>
+    <div class="hwk-order"><img src="${esc(hawkerArt(game, true))}" alt="">
+      <div><b>${esc(title)}</b><small>${intro}</small></div></div>
     <div class="hwk-controls">
       <button class="wm-go" type="button" data-hawker="stall">Your stall</button>
       <button class="hwk-pill" type="button" data-hawker="wok">${itemIconSVG('kaya_toast', 30)} Wok</button>

@@ -688,9 +688,9 @@ body.reduce-motion #game-root #boss-bar.enraged :is(#boss-bar-name, #boss-bar-po
   content: '';
   position: absolute;
   inset: 2px;
-  border: 2px solid #d9f999;
+  border: 3px solid #ffdc73;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px #365133;
+  box-shadow: 0 0 0 1px #5d421c, inset 0 0 0 1px #624a21;
   pointer-events: none;
 }
 #game-root #boss-bar #boss-bar-race { color: #e6efe9; }
@@ -739,4 +739,11 @@ body.reduce-motion #game-root #boss-bar.enraged :is(#boss-bar-name, #boss-bar-po
   body.boss-on #game-root #quest-tracker.starter-objective .trk-next .trk-ic { grid-row: 1 / span 2; }
   body.boss-on #game-root #quest-tracker.starter-objective .trk-next-text { grid-column: 2; overflow-wrap: normal; word-break: normal; }
   body.boss-on #game-root #quest-tracker.starter-objective span.trk-go { grid-column: 2; justify-self: start; margin: 0; }
+}
+
+#game-root #boss-bar #class-playstyle-cue.job-ready { border-color:#f5d479; color:#fff2cb; }
+#game-root #boss-bar #class-playstyle-cue[data-window]:not([data-window=""])::after {
+  content:attr(data-window); display:inline-block; margin-inline-start:5px; padding:1px 5px;
+  border-radius:6px; background:#ffe193; color:#1d3139;
+  font-weight:950; font-variant-numeric:tabular-nums;
 }

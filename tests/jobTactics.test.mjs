@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { abilitiesFor, CLASS_TECHNIQUES } from '../src/data/abilities.js';
+import { JOB_TIPS } from '../src/game/jobs/tips.js';
+import { jobPosition } from '../src/game/jobs/index.js';
 import { JOB_KITS } from '../src/data/jobs/index.js';
 import { PROFESSIONS } from '../src/data/professions.js';
 import { classPlaystyle } from '../src/game/classTactics.js';
@@ -40,10 +42,12 @@ test('each job has a playstyle guide, a complete set of moves and its own tactic
     assert.equal(typeof rules.status, 'function', id);
     assert.equal(typeof rules.autoPriority, 'function', id);
     assert.ok(JOB_KITS[id].summary, id);
+    assert.ok(JOB_TIPS[id], id);
     descriptions.add(JOB_KITS[id].summary);
     styles.add(rules);
   }
   assert.equal(descriptions.size, PROFESSIONS.length);
+  assert.equal(new Set(Object.values(JOB_TIPS)).size, PROFESSIONS.length);
   assert.equal(styles.size, PROFESSIONS.length);
 });
 
@@ -133,4 +137,30 @@ test('MRT signals depend on the distance at Platform Signal and clear after disp
   foe.x = 1;
   assert.equal(strike('X').hits, 2);
   assert.ok(!prepare('X').hits);
+});
+
+test('the pickup marker, preview and drop-off agree at both edges of the driving band', () => {
+  const { game, foe, rules, strike, prepare } = encounter('grab_driver');
+  game.player.action = { type: 'attack', npc: foe };
+  strike('Z');
+  const expiry = rules.status(game, foe).until;
+  for (const [distance, ready] of [[1, false], [2, true], [6, true], [7, false]]) {
+    game.player.x = distance;
+    assert.equal(jobPosition(game).ready, ready);
+    assert.equal(prepare('X').pierce === 16, ready);
+  }
+  game.tickCount = expiry;
+  assert.equal(jobPosition(game), null);
+  assert.notEqual(prepare('X').pierce, 16);
+});
+
+test('alternating ice orders widens the next Extra Pearls only', () => {
+  const { game, foe, rules, moves, prepare, strike } = encounter('bubble_tea_barista');
+  rules.land(game, foe, 10, moves.C);
+  strike('X');
+  rules.land(game, foe, 10, CLASS_TECHNIQUES.bubble_tea_barista);
+  assert.equal(prepare('X').aoe, 2);
+  assert.equal(prepare('X').dmgMul, moves.X.dmgMul * 1.1);
+  strike('X');
+  assert.equal(prepare('X').dmgMul, moves.X.dmgMul);
 });

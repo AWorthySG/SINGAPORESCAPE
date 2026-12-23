@@ -267,7 +267,7 @@ export function lifeShortcutPlan(game, skill) {
     return { action: 'Train birds', hint, detail: `${hint} · ${carried(birds.kindOf(bird).feed)}` };
   }
   if (skill === 'hawkering') {
-    if (!game.hawker?.rented) return { action: 'Visit stall', hint: 'Rent your stall at Marina Bay' };
+    if (!game.hawker?.rented) return { action: 'Visit stall', hint: `Rent your stall in ${game.hawker?.location || 'town'}` };
     const count = game.hawker.menu().length;
     if (!count) return check('Nothing to sell yet', 'Cook dishes to sell');
     return { action: 'Open stall', hint: 'Open your stall, auto-serve on', detail: `Auto-serve · Sells dishes from bag and bank · ${count} ${count === 1 ? 'dish' : 'dishes'} on the menu` };
@@ -307,8 +307,7 @@ export function startLifeSkill(game, skill, ui = game.ui) {
   if (game.autoQuest) game.toggleAutoQuest(false, `you went to train ${skillName(skill)}.`);
   if (patch) return game.goToObject(patch);
   if (skill === 'hawkering') {
-    // To your stall at Marina Bay: open up there with auto-serve on (or, not
-    // rented yet, its window, to rent it).
+    // Walk to the local stall to auto-serve or rent it.
     const h = game.hawker;
     if (!h?.obj) return false;
     if (h.rented && !h.menu().length) { game.msg('You have nothing to sell: cook some dishes first (your stall\'s Menu says what customers order).', 'system'); return false; }
@@ -410,7 +409,8 @@ function autoChoice(game, skill) {
   if (PICK_SKILLS.has(skill)) return gatherPlan(game, skill);
   if (skill === 'hawkering') {
     const stall = game.hawker;
-    if (!stall?.obj || !stall.rented) return autoBlocked('Rent the Marina Bay stall first.');
+    if (!stall?.obj) return autoBlocked('No hawker stall nearby.');
+    if (!stall.rented) return autoBlocked(`Rent a stall in ${stall.location} first.`);
     const count = stall.menu().length;
     return count ? { action: 'Auto-sell', hint: 'Sell eligible dishes from your bag and bank until sold out.', detail: count + (count === 1 ? ' dish' : ' dishes') + ' on the menu' }
       : autoBlocked('Cook dishes for your stall first.');

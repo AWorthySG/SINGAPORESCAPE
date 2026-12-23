@@ -1,6 +1,7 @@
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PORT_SIGHTS } from '../src/data/portArchitecture.js';
 import { buildOverseasWorld } from '../src/data/overseasWorld.js';
 import malaysia from '../src/data/travelMalaysia.js';
 import indonesia from '../src/data/travelIndonesia.js';
@@ -20,8 +21,15 @@ for (const [country, chart] of [['Malaysia', malaysia], ['Indonesia', indonesia]
       ({ npcId, x, y, wander, opts }) => new NPC(npcId, x, y, wander, opts)) };
     const towns = overseasPlaces(game, 'Towns');
     assert.equal(towns.length, 3);
+    const sights = overseasPlaces(game, 'Landmarks');
+    assert.equal(sights.length, 18);
+    assert.equal(new Set(sights.map(entry => entry.picture.src)).size, 18);
+    for (const { at, sight, picture } of sights) {
+      assert.equal(world.isBlocked(at.x, at.y), false);
+      assert.equal(picture.src, 'assets/overseas/' + sight.portTown + '/' + sight.sight + '.webp');
+    }
     for (const { town, picture } of towns) {
-      assert.ok(world.landmarks.some(o => o.overseasTown === town.id && o.def.name === town.name));
+      assert.ok(world.landmarks.some(o => o.overseasTown === town.id && o.def.name === PORT_SIGHTS[town.id].centre[0]));
       assert.equal(picture.src, 'assets/overseas/' + town.id + '.webp');
       assert.equal(world.isBlocked(town.x, town.y), false);
     }

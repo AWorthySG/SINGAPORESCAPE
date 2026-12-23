@@ -2,6 +2,7 @@ import { setGameInterval, clearGameTimer } from '../core/loop-controller.js';
 import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { expeditionReward } from '../data/expeditionRewards.js';
 import { getItem } from '../data/items.js';
+import { portArtSrc } from '../data/portArchitecture.js';
 import { TOWN_RAIDS } from '../data/townRaids.js';
 import { raidCargo } from '../game/raidSupplies.js';
 import { entryIssue } from '../game/expeditions.js';
@@ -11,7 +12,7 @@ import { actorPortrait } from '../render/sprites.js';
 import { openOverseasQuests } from './overseasQuests.js';
 
 const distance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-const layers = ['Towns', 'Bosses', 'Monsters', 'Resources'];
+const layers = ['Towns', 'Landmarks', 'Bosses', 'Monsters', 'Resources'];
 const directions = 'The blue dot is you. Tap the map to mark a destination.';
 
 // Map entries retain their real targets. A monster can wander and a tree can
@@ -20,6 +21,17 @@ export function overseasPlaces({ world, player, npcs }, layer) {
   if (layer === 'Towns') return world.towns.map(town => ({
     town, at: town, name: town.name, picture: { src: 'assets/overseas/' + town.id + '.webp' },
   }));
+  if (layer === 'Landmarks') {
+    // Keep each town together. Walk to the frontage, without automatically
+    // starting a shift at the counter or resting at a monument.
+    const sights = world.objects.filter(o => o.sight);
+    return [...world.towns].sort((a, b) => distance(player, a) - distance(player, b)).flatMap(town =>
+      sights.filter(o => o.portTown === town.id).map(sight => {
+        const width = sight.def.footprint?.[0] || 1;
+        const at = { x: sight.x + Math.floor(width / 2), y: sight.y + 1 };
+        return { at, sight, district: town.name, name: sight.def.name, picture: { src: portArtSrc(sight.art) } };
+      }));
+  }
   const nearest = new Map();
   const gathering = layer === 'Resources';
   for (const at of gathering ? world.objects : npcs) {
@@ -32,7 +44,9 @@ export function overseasPlaces({ world, player, npcs }, layer) {
     nearest.set(key, { at, waiting, name: !gathering && at._homeProfile ? def.name + " · Lv " + def.level : def.name, obj: gathering ? at : null });
   }
   return [...nearest.values()].sort((a, b) => distance(player, a.at) - distance(player, b.at))
-    .map(place => ({ ...place, picture: gathering ? null : actorPortrait(place.at) }));
+    .map(place => ({ ...place, picture: gathering
+      ? place.at.art?.startsWith('overseas/') ? { src: portArtSrc(place.at.art) } : null
+      : actorPortrait(place.at) }));
 }
 
 function node(parent, tag, kind, text) {
@@ -73,8 +87,8 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
     const bar = node(root, 'div', 'bar');
     const here = node(bar, 'strong', 'here');
     button(bar, 'quests', 'Town quests', () => {
-      const restore = selected.town?.id || { x: selected.at.x, y: selected.at.y, label: selected.name };
-      openOverseasQuests(ui, () => openOverseasAtlas(ui, back, restore), selected.town?.id || selected.questId);
+      const restore = selected.sight || selected.town?.id || { x: selected.at.x, y: selected.at.y, label: selected.name };
+      openOverseasQuests(ui, () => openOverseasAtlas(ui, back, restore), selected.town?.id || selected.sight?.portTown || selected.questId);
     });
     button(bar, 'return', 'Return to Singapore', () => ui.returnToSingapore());
 
@@ -99,6 +113,8 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
     me.title = 'You are here';
     const hint = node(board, 'p', 'hint', directions);
     const detail = node(board, 'div', 'detail');
+    const portrait = node(detail, 'img', 'portrait');
+    portrait.alt = '';
     const caption = node(detail, 'div', 'caption');
     const name = node(caption, 'strong', 'name');
     const summary = node(caption, 'span', 'summary');
@@ -186,11 +202,11 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       const inTown = town && distance(player, town) <= 12;
       controls.hidden = !inTown || !!game.townRaid;
       walk.hidden = !!inTown;
-      walk.textContent = obj ? 'Go to resource' : 'Walk here';
+      walk.textContent = selected.sight ? 'Visit' : obj ? 'Go to resource' : 'Walk here';
       const loc = world.zoneAt(at.x, at.y)?.name || world.country;
       const def = at.def;
-      const info = !def ? loc : (obj ? SKILL_BY_ID[def.skill]?.name || def.skill : def.boss ? 'Boss' : 'Monster')
-        + ' · Lv ' + (def.level || 1) + ((obj ? at.depleted : !at.alive) ? ' · Respawning' : '');
+      const info = selected.district || (!def ? loc : (obj ? SKILL_BY_ID[def.skill]?.name || def.skill : def.boss ? 'Boss' : 'Monster')
+        + ' · Lv ' + (def.level || 1) + ((obj ? at.depleted : !at.alive) ? ' · Respawning' : ''));
       summary.textContent = (town ? inTown ? 'In town' : 'Enter town to raid' : info) + ' · ' + at.x + ', ' + at.y;
     }
 
@@ -200,12 +216,16 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       for (const entry of entries) {
         entry.row.setAttribute('aria-pressed', String(place === entry));
         entry.pin.setAttribute('aria-pressed', String(place === entry));
+        // Six sights would stack on the same square at country scale.
+        if (entry.sight) entry.pin.hidden = entry !== place;
       }
       marker.hidden = !!place.pin;
+      portrait.hidden = !place.sight;
+      if (place.sight) portrait.src = place.picture.src;
       const step = place.town && overseasGoal(game, place.town.id);
       goal.hidden = !step;
       if (step) goal.textContent = 'Show quest · ' + step.text;
-      hint.textContent = directions;
+      hint.textContent = place.sight?.def.examine || directions;
       if (place.town) {
         difficulty.replaceChildren();
         const cleared = game.expeditions?.[place.town.id]?.length || 0;
@@ -239,7 +259,12 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       list.replaceChildren();
       list.scrollTop = 0;
       entries = overseasPlaces(game, layer);
+      let district;
       for (const entry of entries) {
+        if (entry.district && district !== entry.district) {
+          district = entry.district;
+          node(list, 'h3', 'district', district);
+        }
         const { town, name } = entry;
         const row = entry.row = button(list, 'row', '', () => choose(entry));
         icon(row, entry);
@@ -253,14 +278,18 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
         if (town) node(pin, 'span', 'town-name', name);
       }
       if (!entries.length) node(list, 'p', 'empty', 'No destinations in this category.');
-      const target = entries.find(entry => entry.town && entry.town.id === initial);
-      if (target) choose(target);
+      const target = entries.find(entry => entry.town && entry.town.id === initial)
+        || entries.find(entry => entry.sight && entry.sight === initial);
+      if (target) {
+        choose(target);
+        if (target.sight) list.scrollTop = target.row.offsetTop - list.offsetTop;
+      }
       else if (initial && Number.isInteger(initial.x) && Number.isInteger(initial.y) && world.inBounds(initial.x, initial.y)) selectTile(initial);
       else choose(entries.reduce((best, item) => !best || distance(item.at, player) < distance(best.at, player) ? item : best, null)
         || { at: player, name: 'Current position' });
     }
 
-    show('Towns', focus);
+    show(focus?.sight ? 'Landmarks' : 'Towns', focus);
     const timer = setGameInterval(refresh, 500);
     ui.modal.leaveArena = () => clearGameTimer(timer);
   }, { back });

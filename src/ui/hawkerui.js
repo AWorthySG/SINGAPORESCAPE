@@ -8,7 +8,7 @@ import { itemIconSVG, lazyIcon, skillIconSVG } from '../render/icons.js';
 import { townPortrait } from '../render/sprites.js';
 import { ORDERS, SIGNATURE, SIGNATURE_IDS, STALL_RENT, VIP_LEVEL, SERVICE, REP_MAX } from '../data/hawkering.js';
 import { TICK_MS } from '../config.js';
-import { itemSourceButtonHTML, mountItemSourcePanel } from './skillguideui.js';
+import { hawkerArt, itemSourceButtonHTML, mountItemSourcePanel } from './skillguideui.js';
 import { recipeDetails } from './stationui.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -68,8 +68,8 @@ function ticket(c, game) {
 
 function mountCounter(panel, game) {
   const h = game.hawker;
-  panel.innerHTML = `<div class="hwk-sign"><img src="assets/world/obj-hawker_counter.webp" alt="">
-      <div><b>Marina Bay</b><span data-rep class="hwk-stars"></span><small data-pace></small></div>
+  panel.innerHTML = `<div class="hwk-sign"><img alt="">
+      <div><b data-town></b><span data-rep class="hwk-stars"></span><small data-pace></small></div>
     </div>
     <div class="hwk-controls"></div>
     <div class="hwk-bill"></div>
@@ -78,10 +78,15 @@ function mountCounter(panel, game) {
   const controls = panel.querySelector('.hwk-controls'), bill = panel.querySelector('.hwk-bill');
   const waiting = panel.querySelector('[data-waiting]'), queue = panel.querySelector('.hwk-queue');
   const empty = panel.querySelector('.hwk-empty'), tickets = new Map();
-  let lastControls, lastBill, lastEmpty;
+  let lastControls, lastBill, lastEmpty, lastCounter;
   return () => {
     const open = h.isOpen(), near = here(game), svc = h.service();
     const coins = game.inventory.count('coins'), auto = game.autoGather;
+    if (lastCounter !== h.obj) {
+      lastCounter = h.obj;
+      panel.querySelector('.hwk-sign img').src = hawkerArt(game);
+      text(panel.querySelector('[data-town]'), h.location);
+    }
     text(panel.querySelector('[data-rep]'), `${stars(h.stars())} · ${fmt(Math.round(h.rep))}/${REP_MAX} reputation`);
     text(panel.querySelector('[data-pace]'), `Level ${fmt(h.level)} · ${svc.counters} counters · ${seconds(svc.ticks)} per order`);
     const actions = !near ? visiting
@@ -294,8 +299,8 @@ export function openHawker(ui, tab = 'stall', back, restore) {
       } else if (d.batches) view.batches = d.batches;
       else if (d.visit && h.obj) {
         // Arrive at the chosen recipe without silently opening service.
-        const resume = () => openHawker(ui, view.tab, null, view);
-        game.goToObject(h.obj, () => game.beginAction({ type: 'resume-recipe', target: h.obj, resume }, h.obj, true));
+        const obj = h.obj, resume = () => openHawker(ui, view.tab, null, view);
+        game.goToObject(obj, () => game.beginAction({ type: 'resume-recipe', target: obj, resume }, obj, true));
         return;
       } else if (here(game)) {
         if (d.rent) h.rent();

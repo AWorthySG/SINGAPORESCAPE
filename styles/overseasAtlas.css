@@ -85,7 +85,16 @@
 #game-root .oa-row .oa-image { width:42px; height:42px; }
 #game-root .oa-row .oa-symbol { font-size:24px; text-align:center; }
 #game-root .oa-distance { font-size:var(--fs-sm); }
+#game-root .oa-portrait {
+  width:clamp(90px,12vw,150px); height:clamp(82px,10vw,124px); object-fit:contain;
+  filter:drop-shadow(0 3px 2px #081f2e66);
+}
+#game-root .oa-district { margin:6px 0 0; font-size:var(--fs-lg); }
 @media (max-width:760px) {
+  #game-root .oa-filters { flex-wrap:wrap; }
+  #game-root .oa-root .oa-filter { flex:1 0 max-content; padding-inline:6px; }
+  #game-root .oa-portrait:not([hidden]) + .oa-caption { flex:1 1 110px; }
+
   #game-root .oa-root { grid-template-columns:1fr; gap:7px; }
   #game-root .oa-root button.oa-filter { font-size:clamp(13px,3vw,17px); }
   #game-root .oa-bar { flex-wrap:wrap; }

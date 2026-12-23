@@ -1,6 +1,7 @@
 // Native, independent tile worlds. Scale the ports and the route together so
 // a crossing on the travel chart also leads to the right town on foot.
 import { TERRAIN as T } from './terrain.js';
+import { PORT_SIGHTS, PORT_BOXES, PORT_REEFS, portArtKey, worksiteArt, worksiteKey } from './portArchitecture.js';
 import { PORT_RESOURCES } from './portResources.js';
 import { TOWN_RAIDS } from './townRaids.js';
 import { mulberry32 } from './world.js';
@@ -28,32 +29,26 @@ const LANDS = {
 // Raid foes also have permanent, independent open-world encounters.
 const DISTRICTS = {
   johor_bahru: {
-    street: 'shophouse_row_mint', hall: 'hawker_centre', stall: 'hawker_stall_noodle',
     grove: 'Danga', timber: 'rain_tree', ore: 'limestone_rock', crop: 'coconut_garden',
     mobs: ['my_bakery_binturong', 'my_danga_skipper'],
   },
   melaka: {
-    street: 'shophouse_row_peach', hall: 'chinese_temple', stall: 'lantern_post',
     grove: 'Bukit Cina', timber: 'teak', ore: 'silver_rock', crop: 'palm_garden',
     mobs: ['my_bell_civet', 'my_porcelain_myna'],
   },
   george_town: {
-    street: 'shophouse_row_butter', hall: 'stilt_house', stall: 'trishaw',
     grove: 'Penang Hill', timber: 'mahogany', ore: 'granite_rock', crop: 'nutmeg_garden',
     mobs: ['my_paint_langur', 'my_nutmeg_glider'],
   },
   batam: {
-    street: 'shophouse_row_lilac', hall: 'gantry_crane', stall: 'fish_stall',
     grove: 'Sekupang', timber: 'sea_apple_tree', ore: 'coal_rock', crop: 'coffee_garden',
     mobs: ['id_spark_slug', 'id_sekupang_ray'],
   },
   tanjung_pinang: {
-    street: 'stilt_house', hall: 'lighthouse', stall: 'dried_goods',
     grove: 'Bintan', timber: 'mangrove', ore: 'laterite_rock', crop: 'coconut_garden',
     mobs: ['id_pier_fiddler', 'id_bintan_lory'],
   },
   pekanbaru: {
-    street: 'shophouse_row_mint', hall: 'golden_dome_hall', stall: 'rice_sacks',
     grove: 'Siak', timber: 'meranti_tree', ore: 'gold_rock', crop: 'cacao_garden',
     mobs: ['id_sago_boar', 'id_siak_whiskers'],
   },
@@ -119,7 +114,6 @@ function coastalWater(country, x, y) {
   if (x < 205) return ['shadow_pools', 'Riau deep channel'];
   return y < 70 ? ['southern_islands', 'Riau reef edge'] : ['hantu_lagoon', 'Bintan reef lagoon'];
 }
-const REEFS = ['shell_shallows', 'oyster_bed', 'sea_glass_cove', 'coral_garden', 'pearl_oyster_reef', 'dragon_coral_reef'];
 
 // Each mountain or headland has a hand-picked encounter and access trail.
 const OUTPOSTS = {
@@ -151,7 +145,8 @@ export function buildOverseasWorld(country, chart) {
   const local = Object.fromEntries(PORT_RESOURCES.filter(r => r.country === country).map(r => [r.node.type, r.id]));
   const occupied = new Set();
   const put = (objId, x, y, extra) => {
-    objects.push({ objId, x, y, ...extra });
+    const art = extra?.art || worksiteArt(country, objId);
+    objects.push({ objId, x, y, ...(art && { art }), ...extra });
     occupied.add(index(x, y));
   };
   const spawn = (npcId, x, y, wander = 0, opts) => {
@@ -174,7 +169,9 @@ export function buildOverseasWorld(country, chart) {
     const outpost = { ...passive, level, zone: name };
     pack(monster, x - 5, y - 3, outpost);
     pack(monster, x + 5, y + 4, outpost);
-    put('sign', x + 2, y + 1, { sign: name });
+    const nearbyTown = towns.reduce((a, b) =>
+      Math.hypot(a.x - x, a.y - y) < Math.hypot(b.x - x, b.y - y) ? a : b);
+    put('sign', x + 2, y + 1, { sign: name, art: portArtKey(nearbyTown.id, 'sign') });
     zones.push({ name, ...rect(x, y, 19, 17) });
   }
 
@@ -182,21 +179,31 @@ export function buildOverseasWorld(country, chart) {
     const d = DISTRICTS[id];
     const place = TOWN_RAIDS.find(p => p.id === id);
     const side = id === 'pekanbaru' ? -1 : 1;
-    const add = (key, dx, dy, extra) => put(key, x + dx, y + dy, extra);
+    const add = (key, dx, dy, extra) => {
+      const role = key === 'mascot_statue' ? 'rest' : key.replace(/^port_/, '');
+      const localArt = PORT_BOXES[role] ? { portTown: id, art: portArtKey(id, role) } : {};
+      const sight = PORT_SIGHTS[id][role];
+      if (sight) {
+        localArt.sight = role;
+        localArt.displayName = sight[0];
+        localArt.examine = sight[1] + (role === 'rest' ? ' Rest here to recover health and run energy.' : '');
+      }
+      put(key, x + dx, y + dy, { ...localArt, ...extra });
+    };
     zones.unshift({ name, town: true, ...rect(x, y, 10, 8) }, { name, ...rect(x, y, 23, 23) });
     for (let dx = -10; dx <= 10; dx++) for (let dy = -7; dy <= 7; dy++) {
       terrain[index(x + dx, y + dy)] = Math.abs(dy) <= 1 || Math.abs(dx) <= 1
-        ? T.PATH : d.street === 'stilt_house' || d.hall === 'gantry_crane' ? T.WOOD : T.STONE;
+        ? T.PATH : id === 'tanjung_pinang' || id === 'batam' ? T.WOOD : T.STONE;
     }
     // The artwork stands on its front-left tile. Leave the path below
     // the sign and the local quest giver clear, including the arrival tile.
-    add('wet_market', -2, -3, { overseasTown: id, displayName: name });
-    add('sign', -2, -1, { sign: name, overseasTown: id });
+    add('port_centre', -2, -3, { overseasTown: id });
+    add('sign', -2, -1, { sign: name, overseasTown: id, displayName: name, examine: 'Open the map of ' + name + '.' });
     spawn(id + '_guide', x + 2, y - 1, 0, { overseasTown: id });
-    add(d.street, -9, -4);
-    add(d.hall, 5, -4);
+    add('port_street', -9, -4);
+    add('port_hall', 5, -5);
     add('bank_booth', -5, -2);
-    add('mascot_statue', 5, -2);
+    add('mascot_statue', 4, -2);
     spawn(id + '_shop', x - 7, y - 2);
     spawn(id + '_hawker', x + 7, y - 2);
     add('heritage_lamp', -4, 2);
@@ -207,11 +214,11 @@ export function buildOverseasWorld(country, chart) {
     add('fletching_bench', -3, 5);
     add('range', 3, 5);
     add('surplus_tray', 5, 5);
-    add(d.stall, 7, 4);
-    add('kopitiam_table', 9, 4);
+    add('port_feature', 7, 6);
+    add('kopitiam_table', 9, 2);
     add('hawker_counter', 7, 2);
     add('pottery_wheel', -7, 2);
-    add('tea_counter', 9, 6);
+    add('tea_counter', 5, 7);
     add('paper_press', -9, 6);
     for (const dx of [-10, 10]) {
       add(d.timber, dx, -2);
@@ -225,7 +232,7 @@ export function buildOverseasWorld(country, chart) {
       const offsets = [[-4,-2], [-1,-3], [2,-2], [4,0], [-3,1], [-1,3], [2,3], [4,4]];
       nodes.forEach((objId, i) => put(objId, cx + offsets[i][0], cy + offsets[i][1]));
       const name = d.grove + ' ' + title;
-      put('sign', cx, cy, { sign: name });
+      put('sign', cx, cy, { sign: name, art: portArtKey(id, 'sign') });
       resourceZones.push({ id: id + '_' + skill, name, skill, cx, cy,
         count: nodes.length, ...rect(cx, cy, 5, 5) });
     };
@@ -250,7 +257,7 @@ export function buildOverseasWorld(country, chart) {
     }
     const [water, displayName] = TOWN_WATERS[id];
     for (const [dx, dy] of [[0, 3], [-4, 0], [0, -3], [4, 0]]) {
-      add(water, lx + dx, -13 + dy, { displayName });
+      add(water, lx + dx, -13 + dy, { displayName, art: worksiteKey(country + '_fish') });
     }
     if (['johor_bahru', 'george_town', 'tanjung_pinang'].includes(id)) add('shell_shallows', lx + 2 * side, -11);
     add('kelong_dig', lx - 5 * side, -10);
@@ -279,10 +286,10 @@ export function buildOverseasWorld(country, chart) {
     if (towns.some(town => Math.abs(x - town.x) <= 22 && Math.abs(y - town.y) <= 22)) continue;
     if (ground === T.WATER) {
       if (around.some(d => terrain[i + d] === T.SAND) && random() < 0.065) {
-        if (random() < 0.4) put(pick(REEFS), x, y);
+        if (random() < 0.4) put(pick(PORT_REEFS), x, y);
         else {
           const [water, displayName] = coastalWater(country, x, y);
-          put(water, x, y, { displayName });
+          put(water, x, y, { displayName, art: worksiteKey(country + '_fish') });
         }
       }
       continue;

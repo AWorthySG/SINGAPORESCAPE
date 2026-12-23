@@ -1,5 +1,5 @@
-// Your hawker stall (Hawkering, src/data/hawkering.js): the counter in front
-// of the Marina Bay hawker centre, the queue of customers, and serving them.
+// Your hawker stall (Hawkering, src/data/hawkering.js): the local counter,
+// the queue of customers, and serving them.
 //
 // The counter is placed at run time on a free tile in front of the hawker
 // centre landmark (as the kampong home and the lumber yards are), so world.js
@@ -25,6 +25,14 @@ import { runSkillAction, unlockFx } from './skillunlocks.js';
 
 const VIP_DOUBLE_CHANCE = 0.5;
 const ARRIVAL_DELAY_CHANCE = 0.3;
+const PORT_REGULARS = {
+  johor_bahru: 'I’ve got another batch of banana cakes in the oven. I can wait.',
+  melaka: 'I’ll take mine along for the trishaw ride to Dutch Square.',
+  george_town: 'Time for a break. I’ve been painting at the jetty all morning.',
+  batam: 'The shipyard lights are working again. I’ll eat here today.',
+  tanjung_pinang: 'The sampan’s tied up at the pier. Take your time.',
+  pekanbaru: 'The river’s quiet today. I’ll eat down by the quay.',
+};
 
 // Hawkering pays each serve's listed XP times this multiple at your tier,
 // eased between the listed tiers on a log scale (as the making skills' are,
@@ -81,7 +89,32 @@ export class HawkerStall {
     this.lastTick = -1e9;   // the game tick the stall last ran (a gap means it was closed)
     this.today = { served: 0, coins: 0, tips: 0, walked: 0 };   // this session (not saved)
     const at = game.world?.addObject ? findStallSpot(game.world) : null;
-    this.obj = at ? game.world.addObject('hawker_counter', at.x, at.y) : null;
+    this._homeCounter = at ? game.world.addObject('hawker_counter', at.x, at.y) : null;
+  }
+
+  // The rental follows the player. Only scan the scene on arrival, then
+  // compare the three local counters as the player moves between ports.
+  get obj() {
+    const { world, player } = this.game;
+    if (!world?.country) return this._homeCounter;
+    if (this._portObjects !== world.objects) {
+      this._portObjects = world.objects;
+      this._counters = world.objects.filter(o => o.objId === 'hawker_counter');
+    }
+    let nearest = null, distance = Infinity;
+    for (const o of this._counters) {
+      if (o === player.action?.obj) return o;
+      const d = Math.max(Math.abs(o.x - player.x), Math.abs(o.y - player.y));
+      if (d < distance) { distance = d; nearest = o; }
+    }
+    return nearest;
+  }
+
+  get location() {
+    const world = this.game.world;
+    if (!world?.country) return 'Marina Bay';
+    const town = this.obj?.portTown;
+    return world.towns?.find(t => t.id === town)?.name || world.country;
   }
 
   get level() { return this.game.skills.level('hawkering'); }
@@ -127,7 +160,7 @@ export class HawkerStall {
     if (g.inventory.count('coins') < STALL_RENT) { g.msg(`Renting the stall costs ${STALL_RENT.toLocaleString('en-GB')} coins.`); return false; }
     g.inventory.remove('coins', STALL_RENT);
     this.rented = true;
-    g.msg('You rent a stall at the Marina Bay hawker centre. Stand at the counter and open up!', 'level');
+    g.msg(`You rent a stall in ${this.location}. Stand at the counter and open up!`, 'level');
     g.bus.emit('hawker');
     g.saveSoon = true;
     return true;
@@ -135,10 +168,11 @@ export class HawkerStall {
 
   /** Walk to the counter and open up (the 'hawk' action). */
   open() {
-    const g = this.game;
-    if (!this.obj) return false;
+    const g = this.game, obj = this.obj;
+    if (!obj) return false;
     if (!this.rented) { g.msg(`Rent the stall first (${STALL_RENT.toLocaleString('en-GB')} coins).`); return false; }
-    g.beginAction({ type: 'hawk', obj: this.obj }, { x: this.obj.x, y: this.obj.y }, true);
+    if (this._servingAt !== obj) this.queue = [];   // hide the previous town's tickets before the first tick
+    g.beginAction({ type: 'hawk', obj }, { x: obj.x, y: obj.y }, true);
     return true;
   }
 
@@ -148,7 +182,10 @@ export class HawkerStall {
     if (!g._isReached({ x: o.x, y: o.y }, true)) { if (!g.player.isMoving) g.player.clearAction(); return; }
     g.player.stop();
     const now = g.tickCount || 0;
-    if (now - this.lastTick > 2) this._reopen();   // it was closed: a fresh queue
+    if (this._servingAt !== o || now - this.lastTick > 2) {
+      this._servingAt = o;
+      this._reopen();
+    }
     this.lastTick = now;
     this.t++;
     this._arrivals();
@@ -185,7 +222,10 @@ export class HawkerStall {
     else if (r() < 0.25) order = menu[Math.floor(r() * menu.length)];
     const left = this.have(order.id) - (held.get(order.id) || 0);
     const qty = vip && left >= 2 && r() < VIP_DOUBLE_CHANCE ? 2 : 1;
-    const who = vip ? VIPS[Math.floor(r() * VIPS.length)] : { id: CUSTOMERS[Math.floor(r() * CUSTOMERS.length)] };
+    const port = this._servingAt?.portTown;
+    let who;
+    if (port) who = vip ? { id: port + '_guide', line: PORT_REGULARS[port] } : { id: port + (r() < 0.5 ? '_shop' : '_hawker') };
+    else who = vip ? VIPS[Math.floor(r() * VIPS.length)] : { id: CUSTOMERS[Math.floor(r() * CUSTOMERS.length)] };
     const max = PATIENCE * (vip ? 2 : 1);
     let name = RESIDENTS[who.id]?.name || 'Customer';   // a resident of the living world, or a townsperson
     if (!RESIDENTS[who.id]) try { name = getNpc(who.id).name; } catch { /* a missing townsperson: a plain customer */ }
