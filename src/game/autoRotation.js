@@ -6,27 +6,43 @@ import { armourOf, weaknessOf, bossBreakMult } from './combat.js';
 import { attackForecast } from './attackForecast.js';
 import { previewStrike } from './worldAim.js';
 import { skillCost } from './skillTiming.js';
+import { SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG, SHORTBOW_FAN_FOES, SHORTBOW_FAN_SHARE, SHORTBOW_FAN_TILES } from './volleys.js';
 
 // Do not call _aoeSpares during planning. It records newly awakened foes.
 // Convert neighbours' HP to the primary target's damage units.
 function splash(game, target, move, damage) {
-  const radius = move.sweep ? game.attackRange() : move.aoe;
-  if (!radius) return 0;
+  const radius = move.sweep ? game.attackRange() : move.aoe || 0;
+  const fan = game.weaponType() === 'shortbow' ? [] : null;
+  const reach = fan ? Math.max(radius, SHORTBOW_FAN_TILES) : radius;
+  if (!reach) return 0;
   const hpScale = target.def.hpScale || 1;
   const share = damage * (1 + (game.equipment.bonuses().aoe || 0) / 100);
   const origin = move.smoke || move.sweep ? game.player : target;
   let room, total = 0;
-  for (const n of game._actionNpcs(origin.x, origin.y, radius)) {
+  for (const n of game._actionNpcs(origin.x, origin.y, reach)) {
     if (n === target || !n.alive || !n.attackable || n.ally || n.temporaryAlly || n.hp <= 0) continue;
     const x = n.x - origin.x, y = n.y - origin.y;
-    if (move.smoke ? x*x + y*y > radius*radius : Math.max(Math.abs(x), Math.abs(y)) > radius) continue;
+    const distance = Math.max(Math.abs(x), Math.abs(y));
+    const inArea = radius && (move.smoke ? x*x + y*y <= radius*radius : distance <= radius);
+    const inFan = fan && !n.temporary && distance <= SHORTBOW_FAN_TILES;
+    if (!inArea && !inFan) continue;
     if (n.target !== game.player) {
       if (n.def.fixed || n.def.boss || n.champion || game._farAbove(n)) continue;
       room ??= game._autoSplashRoom();
       if (room <= 0) continue;
       room--;
     }
-    total += Math.min(share, n.hp * (n.def.hpScale || 1) / hpScale);
+    const hp = n.hp * (n.def.hpScale || 1) / hpScale;
+    const area = inArea ? Math.min(share, hp) : 0;
+    total += area;
+    if (inFan) fan.push({ distance, remaining: hp - area });
+  }
+  if (fan?.length) {
+    // The closest two take a single side arrow per volley, even on
+    // skills without a native area. Never count the same life twice.
+    const side = share * SHORTBOW_FAN_SHARE / (SHORTBOW_ARROWS * SHORTBOW_ARROW_DMG);
+    fan.sort((a, b) => a.distance - b.distance);
+    for (const n of fan.slice(0, SHORTBOW_FAN_FOES)) total += Math.min(side, n.remaining);
   }
   return total;
 }

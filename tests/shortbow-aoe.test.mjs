@@ -13,6 +13,8 @@ import { NPC } from '../src/game/npc.js';
 import { SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG, SHORTBOW_FAN_TILES, SHORTBOW_FAN_FOES, SHORTBOW_FAN_SHARE } from '../src/game/game.js';
 import { classPerks } from '../src/game/classperks.js';
 import { CLASSES } from '../src/data/classes.js';
+import { maxHitNow, statSheet } from '../src/game/statsheet.js';
+import { statsPanelHTML } from '../src/ui/statspanel.js';
 
 /** A monster that stands still and never hits back, with plenty of life. */
 function dummy(g, dx, dy, { id = 'goblin', hp = 1e5, boss = false } = {}) {
@@ -141,4 +143,52 @@ test('a spread still costs one arrow, and each fanned arrow flies to its own foe
 test('the Archer perk text and class description tell of the fanned arrows', () => {
   assert.match(classPerks('archer')[0].text, /extra arrow/i);
   assert.match(CLASSES.find((c) => c.id === 'archer').desc, /extra arrow/i);
+});
+
+test('the shortbow overview totals the three arrows and Eagle Eye pierces armour for nine seconds', () => {
+  const g = setupClass('archer', 50);
+  const target = dummy(g, 2, 0);
+  g.npcs = [target];
+  g.player.setAction({ type: 'attack', npc: target });
+  g.player.attackCooldown = 100;
+  assert.equal(SHORTBOW_ARROW_DMG, .6);
+  assert.equal(SHORTBOW_FAN_SHARE, .36);
+  const sheet = statSheet(g);
+  const rows = sheet.sections.flatMap(s => s.rows);
+  const hit = maxHitNow(g);
+  assert.equal(rows.find(r => r.id === 'volley').text, String(hit.max * hit.arrows));
+  assert.ok(statsPanelHTML(sheet).split('data-sec="offence"')[0].includes('data-stat="volley"'));
+  const pierce = g.buffMod('pierce');
+  g.activateAbility('eagle_eye');
+  assert.equal(g.buffMod('pierce'), pierce + 15);
+  g.tickCount += 15;
+  assert.equal(g.buffMod('pierce'), pierce);
+});
+
+test('Arrow Rain completes its paid volleys on the outer ring after a lethal first arrow', t => {
+  function rain(hp, supply, idleBoss = false) {
+    const g = setupClass('archer', 80);
+    g.skills.combatLevel = () => 80;
+    g.inventory.slots.fill(null);
+    g.equipment.setAmmo('bronze_arrow', supply);
+    const target = dummy(g, 2, 0, { hp });
+    const other = dummy(g, 5, 0, { hp: 1e8, boss: idleBoss });
+    g.npcs = [target, other];
+    g.player.setAction({ type: 'attack', npc: target });
+    g.player.attackCooldown = 100;
+    const spend = t.mock.method(g, '_spendArrow');
+    const primary = t.mock.method(g, '_applyPlayerHit');
+    const random = Math.random;
+    Math.random = () => .999999;
+    try { g.activateAbility('arrow_rain'); } finally { Math.random = random; }
+    return { damage: other.maxHp - other.hp, spent: spend.mock.callCount(), hits: primary.mock.callCount() };
+  }
+  const full = rain(1e8, 6);
+  assert.ok(full.damage > 0);
+  assert.equal(full.hits, 18);
+  assert.deepEqual(rain(1, 6), { damage: full.damage, spent: 6, hits: 1 });
+  const partial = rain(1, 2);
+  assert.equal(partial.spent, 2);
+  assert.ok(partial.damage > 0 && partial.damage < full.damage);
+  assert.deepEqual(rain(1, 6, true), { damage: 0, spent: 1, hits: 1 });
 });

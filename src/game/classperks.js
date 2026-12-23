@@ -34,7 +34,7 @@ const SIGNATURE = {
   brawler: `Claw attacks build Open Wounds. Gain up to one stack per second, each adding ${pct(OPEN_WOUNDS.per)}% damage against that foe, up to ${OPEN_WOUNDS.max} stacks.`,
   samurai: 'Block a blow with Scabbard Check, then use Iaijutsu on the same foe for extra damage and armour pierce.',
   halberdier: 'A halberd strikes from 3 tiles away and sweeps through nearby foes.',
-  archer: `Each shortbow shot uses one arrow and fires ${Volley.SHORTBOW_ARROWS} at the target. It also fires an extra arrow at up to ${Volley.SHORTBOW_FAN_FOES} other foes within ${Volley.SHORTBOW_FAN_TILES} tiles, for ${pct(Volley.SHORTBOW_FAN_SHARE)}% damage each.`,
+  archer: `One arrow from your quiver fires ${Volley.SHORTBOW_ARROWS} arrows at the target for ${pct(Volley.SHORTBOW_ARROW_DMG)}% damage each. An extra arrow hits up to ${Volley.SHORTBOW_FAN_FOES} other foes within ${Volley.SHORTBOW_FAN_TILES} tiles for ${pct(Volley.SHORTBOW_FAN_SHARE)}% damage each.`,
   ranger: `A longbow shot hits ${pct(RANGED_TYPE_DMG.longbow - 1)}% harder and pierces through the target into foes in line behind it. Each takes ${pct(Volley.LONGBOW_PIERCE_SHARE)}% of the shot. Hit one extra foe at first, two at Ranged 40 and three at Ranged 70.`,
   wizard: 'Arcane Power instantly bursts a rune under up to four foes. Meteor stuns the main target. An elemental staff supplies runes of its own element.',
   sorcerer: 'Hex a foe to make Soul Siphon stronger. Chaos Storm or a kill can spread the curse to nearby foes.',

@@ -36,8 +36,8 @@ function glyphsHTML(sheet, open) {
 function overviewHTML(sheet, open) {
   const rows = new Map(sheet.sections.flatMap(({ rows }) => rows.map((row) => [row.id, row])));
   const metrics = OVERVIEW_ROWS.map(([id, label]) => {
-    const row = rows.get(id);
-    return row ? `<div class="st-metric" data-stat="${id}"><dt>${esc(label || row.label)}</dt><dd>${esc(row.text)}</dd></div>` : '';
+    const row = id === 'maxhit' && rows.has('volley') ? rows.get('volley') : rows.get(id);
+    return row ? `<div class="st-metric" data-stat="${row.id}"><dt>${esc(label || row.label)}</dt><dd>${esc(row.text)}</dd></div>` : '';
   }).join('');
   return `<section class="st-overview" aria-label="Combat overview">
     <div class="st-overview-top"><h3>Combat overview</h3><span class="st-mode" title="Fighting style">${esc(sheet.modeName)}</span></div>

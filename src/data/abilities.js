@@ -243,9 +243,9 @@ const CLASS_ABILITIES = [
   { ...B, id: 'hostile_takeover', cls: 'merchant', mode: 'ranged', name: 'More Money More Money', icon: '📈', dmgMul: 4.6, guaranteed: true, instant: true, summon: 4, groundAim: true, desc: 'Rain coins on the foe nearest your aim point and others nearby. Summon up to four A-Worthlings. Drag the skill button to aim or point at the ground and press the skill key.' },
   // Archer: shortbows. Builds a little with every arrow.
   { ...Z, id: 'quick_volley', cls: 'archer', mode: 'ranged', name: 'Quick Volley', icon: '🏹', build: 10, hits: 2, dmgMul: 0.9, desc: 'Fire two volleys at one target. With a shortbow, each volley also hits up to two nearby foes.' },
-  { ...BF, id: 'eagle_eye', cls: 'archer', mode: 'ranged', name: 'Eagle Eye', icon: '🦅', buff: { haste: 60, crit: 0.1 }, strike: { hits: 2, dmgMul: 0.92, guaranteed: true }, desc: 'Fire two volleys. For 9 seconds, attack 60% faster and gain +10% critical hit chance.' },
+  { ...BF, id: 'eagle_eye', cls: 'archer', mode: 'ranged', name: 'Eagle Eye', icon: '🦅', buff: { haste: 60, crit: 0.1, pierce: 15 }, strike: { hits: 2, dmgMul: 0.92, guaranteed: true }, desc: 'Fire two volleys. Gain +15% armour pierce, +60% attack speed and +10% critical chance for 9 seconds, starting with these shots.' },
   { ...C, id: 'disengage', cls: 'archer', mode: 'ranged', name: 'Disengage', icon: '🍃', kind: 'buff', ticks: 6, buff: { dodge: 0.4, haste: 30 }, strike: { dmgMul: 1.5, guaranteed: true }, desc: 'Fire a powerful shot and attack 30% faster for 3.6 seconds. During that time, gain +40% dodge chance, or +20% against heavy blows.' },
-  { ...B, id: 'arrow_rain', cls: 'archer', mode: 'ranged', name: 'Arrow Rain', icon: '🌧️', hits: 6, dmgMul: 1, guaranteed: true, instant: true, desc: 'Rain six volleys on your target and the foes around it.' },
+  { ...B, id: 'arrow_rain', cls: 'archer', mode: 'ranged', name: 'Arrow Rain', icon: '🌧️', hits: 6, dmgMul: 1, guaranteed: true, instant: true, desc: 'Rain six volleys on your target and nearby foes. With arrows remaining, the rain continues on the group even if the target falls.' },
   // Ranger: longbows. Patient shots; crits build. Every Ranger skill is a timed
   // damage buff, not a strike (the owner's call): each runs alongside the others
   // (`stack`, see Game.activateAbility), so the Ranger keeps them all up and

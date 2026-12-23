@@ -40,11 +40,10 @@ import { glyphMod } from './enchanting.js';
 import { warmthBonus, warmthChip } from './bonfire.js';
 import { regionPerks } from './regionquests.js';
 import { merchantPower } from './mercenary.js';
+import { SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG } from './volleys.js';
 
 // The same set as game.js (not exported there): the Holy path smites these races.
 const UNHOLY_RACES = new Set(['undead', 'spirit', 'demon']);
-// Shortbows loose a spread of 3 arrows, each at half an arrow's damage (game.js).
-const SHORTBOW_ARROWS = 3, SHORTBOW_ARROW_DMG = 0.5;
 const MODE_NAMES = { melee: 'Melee', ranged: 'Ranged', magic: 'Magic', dance: 'Dance' };
 
 // ---- Small formatters (plain text; the panel escapes nothing it doesn't need to) ----
@@ -328,6 +327,9 @@ export function statSheet(game) {
   offence.push(row('maxhit', `Max hit${unit}`, num(mh.max),
     [['Base hit (levels, gear, weapon)', num(mh.base)], ...mh.parts],
     `Against a normal monster, before its armour.${mh.arrows > 1 ? ` Each shot looses ${mh.arrows} arrows.` : ''} Weakness, race and Slayer tasks add more.`));
+  if (mh.arrows > 1) offence.push(row('volley', 'Max damage per volley', num(mh.arrows * mh.max),
+    [['Arrows per volley', num(mh.arrows)], ['Max hit per arrow', num(mh.max)]],
+    'One basic shot costs one arrow from your quiver. This total is for the main target before armour, critical hits and extra attacks.'));
   if (mh.off) offence.push(row('offhand', 'Off-hand max hit', num(mh.off), [['Off-hand weapon base hit', num(mh.offBase)], ['Off-hand share', `${OFFHAND_SHARE * 100}%`], ...mh.offParts],
     'Dual wielding: the off-hand strikes again after every swing, with its own weapon\'s stats and its own crit roll.'));
   if (mhBoss.max !== mh.max) offence.push(row('maxhitboss', 'Max hit vs bosses & champions', num(mhBoss.max), mhBoss.parts));
