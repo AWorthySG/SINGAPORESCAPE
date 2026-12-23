@@ -2,11 +2,13 @@ import { setGameInterval, clearGameTimer } from '../core/loop-controller.js';
 import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { expeditionReward } from '../data/expeditionRewards.js';
 import { getItem } from '../data/items.js';
-import { portArtKey, portArtSrc } from '../data/portArchitecture.js';
+import { PORT_SIGHTS, portArtKey, portArtSrc } from '../data/portArchitecture.js';
+import { siegeRoles } from '../data/raidDistricts.js';
 import { SETTLEMENT_RAIDS } from '../data/townRaids.js';
 import { raidCargo, RAID_COIN_BONUS, PILLAGE_COIN_BONUS } from '../game/raidSupplies.js';
 import { buildingLoot } from '../game/buildingLoot.js';
 import { siegeRemaining } from '../game/siege.js';
+import { goToRaidBuilding } from '../game/townRaid.js';
 import { RAID_PLANS, raidTask } from '../game/raidObjectives.js';
 import { PORT_BY_NODE } from '../data/portResources.js';
 import { entryIssue } from '../game/expeditions.js';
@@ -40,7 +42,7 @@ export function overseasPlaces({ world, player, npcs }, layer) {
   if (layer === 'Landmarks') {
     // Keep each town together. Walk to the frontage, without automatically
     // starting a shift at the counter or resting at a monument.
-    const sights = world.objects.filter(o => o.sight);
+    const sights = world.objects.filter(o => o.sight && PORT_SIGHTS[o.portTown]?.[o.sight]);
     return [...world.towns].sort((a, b) => distance(player, a) - distance(player, b)).flatMap(town =>
       sights.filter(o => o.portTown === town.id).map(sight => {
         const width = sight.def.footprint?.[0] || 1;
@@ -110,9 +112,120 @@ function buildingDrops(row, loot) {
   item(loot.bonus, true);
 }
 
+// Match by trade as well as local name, so searching "smithy" also finds
+// the Bastion brassworks. A search reveals loot even in a folded section.
+function siegeCatalogue(parent, place, buildings, tier, focus, attack = null) {
+  const roles = siegeRoles(place);
+  const search = node(parent, 'input', 'search');
+  search.type = 'search';
+  search.placeholder = 'Find a building or drop';
+  search.setAttribute('aria-label', 'Search ' + place.name + ' buildings and loot');
+  const groups = [], targets = [], totals = [];
+  const types = { street: 'First guard', hall: 'Second guard', feature: 'Final guard', rest: 'Rest site', range: 'Cooking range' };
+  function section(label, keys) {
+    if (!keys.length) return;
+    const group = node(parent, 'details', 'sites');
+    const summary = node(group, 'summary', 'sites-label');
+    const rows = [];
+    for (const role of keys) {
+      const site = buildings.get(role);
+      if (!site) continue;
+      const row = node(group, 'div', 'street');
+      icon(row, { picture: { src: portArtSrc(site.art) } });
+      node(row, 'strong', 'street-name', site.def.name);
+      const x = site.x + Math.floor((site.def.footprint?.[0] || 1) / 2);
+      const kind = role.replaceAll('_', ' ');
+      const type = types[role] || kind[0].toUpperCase() + kind.slice(1);
+      node(row, 'span', 'site-at', type + ' · ' + x + ', ' + (site.y + 1));
+      buildingDrops(row, buildingLoot(place.id, role, tier));
+      rows.push({ row, site, terms: kind + ' ' + row.textContent.toLowerCase() });
+      if (attack) {
+        const hit = button(row, 'hit', 'Attack', () => attack(site));
+        targets.push({ site, hit });
+      }
+    }
+    const initial = keys.includes(focus || 'street');
+    const updateCount = () => {
+      let visible = 0, standing = 0;
+      for (const { row, site } of rows) {
+        if (row.hidden) continue;
+        visible++;
+        if (site.siege?.active) standing++;
+      }
+      const count = attack ? standing + '/' + visible + ' standing' : visible;
+      const title = label + ' · ' + count;
+      if (summary.textContent !== title) summary.textContent = title;
+      return visible;
+    };
+    if (attack) totals.push(updateCount);
+    groups.push(query => {
+      for (const { row, terms } of rows) row.hidden = !terms.includes(query);
+      const count = updateCount();
+      group.hidden = !count;
+      group.open = query ? count > 0 : initial;
+      return count;
+    });
+  }
+  section('Guarded sites', roles.slice(0, 3));
+  section('Outer streets', roles.slice(3, 9));
+  section('Landmarks & workstations', roles.slice(9));
+  const empty = node(parent, 'p', 'empty', 'No matching buildings or drops here.');
+  empty.setAttribute('role', 'status');
+  search.oninput = () => {
+    const query = search.value.trim().toLowerCase();
+    let count = 0;
+    for (const filter of groups) count += filter(query);
+    empty.hidden = count > 0;
+  };
+  search.oninput();
+  // The fight continues while the catalogue is open. Update only the
+  // buttons so a collapse can't reset the search, scroll or keyboard focus.
+  return () => {
+    for (const updateCount of totals) updateCount();
+    for (const { site, hit } of targets) {
+      const hp = site.siege?.active ? Math.ceil(site.siege.hp) : 0;
+      const text = hp ? 'Attack · ' + hp + '%' : 'Razed';
+      if (hit.textContent === text) continue;
+      hit.disabled = !hp;
+      hit.textContent = text;
+      hit.setAttribute('aria-label', site.def.name + ' · ' + text);
+    }
+  };
+}
+
+function openPillageTargets(ui, raid) {
+  const g = ui.game;
+  ui.openModal(raid.place.name + ' · Pillage targets', body => {
+    if (ui.modal.pillageTargets) return;
+    ui.modal.pillageTargets = true;
+    body.replaceChildren();
+    const root = node(body, 'section', 'root');
+    root.classList.add('oa-picker');
+    const header = node(root, 'strong', 'street-name');
+    const buildings = new Map(raid.buildings.map(site => [site.sight, site]));
+    const update = siegeCatalogue(root, raid.place, buildings, raid.tier, raid.structure?.sight, site => {
+      const target = site.siege?.target;
+      if (g.townRaid !== raid || !target?.alive || !target.hp) return;
+      ui.closeModal();
+      goToRaidBuilding(g, target);
+    });
+    const refresh = () => {
+      if (g.townRaid !== raid) return ui.closeModal();
+      const progress = raid.razed === buildings.size ? 'All buildings razed. Defeat the remaining guards.'
+        : raid.razed + '/' + buildings.size + ' razed';
+      const label = EXPEDITION_TIERS[raid.tier].name + ' · ' + progress;
+      if (header.textContent !== label) header.textContent = label;
+      update();
+    };
+    ui.modal.leaveArena = g.bus.on('tick', refresh);
+    refresh();
+  });
+}
+
 export function openOverseasAtlas(ui, back = null, focus = null) {
   const { game } = ui, { world, player } = game;
   if (!world.country || !world.towns?.length) return;
+  if (game.townRaid?.pillage && focus?.pillage === game.townRaid.place.id) return openPillageTargets(ui, game.townRaid);
   ui.openModal(world.country + ' map', body => {
     if (ui.modal.overseasAtlas) return;
     ui.modal.overseasAtlas = true;
@@ -120,6 +233,9 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
     const root = node(body, 'section', 'root');
     const bar = node(root, 'div', 'bar');
     const here = node(bar, 'strong', 'here');
+    const targets = button(bar, 'targets', 'Pillage targets', () => {
+      if (game.townRaid?.pillage) openPillageTargets(ui, game.townRaid);
+    });
     button(bar, 'quests', 'Town quests', () => {
       const restore = selected.sight || selected.town?.id || { x: selected.at.x, y: selected.at.y, label: selected.name };
       openOverseasQuests(ui, () => openOverseasAtlas(ui, back, restore), selected.town?.port || selected.town?.id || selected.sight?.portTown || selected.questId);
@@ -213,9 +329,13 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
         const [building, story] = place.buildings[role] || place.buildings.street;
         node(planBody, 'p', 'lore', building + ' · ' + story);
       }
+      const buildings = new Map();
       if (pillage) {
-        node(planBody, 'p', 'tactics', 'Use Attack building, active skills, a ram or a torch. Destroy the building first to stun its guard for 3 seconds. Buildings return after 5 minutes.');
-        node(planBody, 'p', 'pickup', 'Each building drops its own loot when it falls. Your character collects it automatically, even before you win the raid.');
+        for (const obj of world.objects) if (obj.portTown === place.id && obj.sight) buildings.set(obj.sight, obj);
+        node(planBody, 'p', 'tactics', 'Attack any building with weapons, skills, rams or torches. Bring down the current guard’s building to stun it for 3 seconds. Auto Battle can prioritise buildings or guards. You can fight or evade the three human patrol members.');
+        node(planBody, 'p', 'pickup', 'You automatically collect each building’s loot, even if you leave early. Buildings return after 5 minutes.');
+        siegeCatalogue(planBody, place, buildings, tier, focus?.portTown === place.id && focus.sight);
+        node(planBody, 'strong', 'street-name', 'Guard order & optional objectives');
       }
       const [drop, amount] = raidCargo(place, tier, 1).at(-1);
       node(planBody, 'p', 'reward', 'Reach each mint mark before its guard falls for ' + amount + ' × ' + getItem(drop).name +
@@ -223,23 +343,14 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       for (const [district, foe] of [place.mini, place.defender, place.boss].entries()) {
         const task = raidTask(place, district);
         const row = node(planBody, 'div', 'street');
-        const role = ['street', 'hall', 'feature'][district];
-        let target = place.districts[district];
-        if (pillage) {
-          const building = world.landmarks.find(o => o.portTown === place.id && o.sight === role);
-          if (building) {
-            target = building.def.name;
-            icon(row, { picture: { src: portArtSrc(building.art) } });
-          }
-        }
+        const target = buildings.get(siegeRoles(place)[district])?.def.name || place.districts[district];
         node(row, 'strong', 'street-name', (district + 1) + ' · ' + target + ' · ' + foe[1]);
         node(row, 'span', 'task', (pillage ? 'Optional · ' : '') + task.name + ' · ' + task.instruction + '. ' + task.effect + '.');
-        if (pillage) buildingDrops(row, buildingLoot(place.id, role, tier));
       }
       const { phase, hint: dodge } = RAID_PLANS[place.port || place.id];
       node(planBody, 'p', 'phase', place.boss[1] + ' at 50% HP · ' + phase + '. ' + dodge);
       hint.textContent = pillage
-        ? (place.port ? 'Pillage · +' + PILLAGE_COIN_BONUS + '% coins. ' : '') + 'Defeat three guards and destroy their buildings with attacks and skills. Stay within 16 tiles of the centre.'
+        ? (place.port ? 'Pillage · +' + PILLAGE_COIN_BONUS + '% coins. ' : '') + 'Defeat three guards and raze all ' + buildings.size + ' buildings in any order. Stay within 24 tiles of the centre.'
         : 'Defeat three foes within 16 tiles of town centre. Reach the mint marks before each victory for extra cargo.';
     }
     difficulty.onchange = previewRaid;
@@ -265,6 +376,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
         painted = background;
       }
       const { at, town, obj } = selected;
+      targets.hidden = !game.townRaid?.pillage;
       const zone = world.zoneAt(player.x, player.y)?.name || world.country;
       here.textContent = zone + ' · ' + player.x + ', ' + player.y;
       position(me, player);
@@ -307,7 +419,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
         return;
       }
       position(marker, at);
-      const inTown = town && distance(player, town) <= 12;
+      const inTown = town && distance(player, town) <= (pillage ? 20 : 12);
       controls.hidden = !inTown || !!game.townRaid;
       walk.hidden = !!inTown;
       walk.textContent = selected.sight ? 'Visit' : obj ? 'Go to resource' : town?.port ? 'Walk to village' : 'Walk here';
@@ -327,7 +439,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       for (const entry of entries) {
         entry.row.setAttribute('aria-pressed', String(place === entry));
         entry.pin.setAttribute('aria-pressed', String(place === entry));
-        // Six sights would stack on the same square at country scale.
+        // Nearby sights would stack on the same square at country scale.
         if (entry.sight) entry.pin.hidden = entry !== place;
       }
       marker.hidden = !!place.pin;

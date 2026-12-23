@@ -174,9 +174,9 @@ export function worldAim(g, ab, dir, fraction, pressedTarget) {
   const picked = !manual && (pressedTarget || (g.worldSelection?.kind === 'npc' && g.worldSelection.ref) || p.target);
   let spot = ground ? g.aimSpot(dir, fraction) : null;
   let radius = ground ? strikeArea(g, ab, null) : 0;
-  const building = g.townRaid?.buildingTarget;
-  if (spot && building?.siegeBuilding && withinReach(p, building, reach)
-      && g.world.objectAt(spot.x, spot.y) === building.siegeBuilding) {
+  const building = spot && g.townRaid?.pillage && g.world.inBounds(spot.x, spot.y)
+    && g.world.objectAt(spot.x, spot.y)?.siege?.target;
+  if (building && withinReach(p, building, reach)) {
     spot = { x: building.x, y: building.y };
   }
   const foe = picked ? (withinReach(p, picked, reach) && g.hasNpc(picked) ? picked : null)

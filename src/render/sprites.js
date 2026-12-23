@@ -3,6 +3,7 @@
 // point (cx, cy) with the entity's "feet" near cy + 13.
 import { BESTIARY_ART_REVISION, MONUMENT_ART_BOX } from '../config.js';
 import { OVERSEAS_CREATURES } from '../data/overseasCreatures.js';
+import { WATCH_ART } from '../data/raidWatch.js';
 import { ArtCache, SourceArtCache, memoryLimit } from './artCache.js';
 import { SHOPFRONTS } from './shopfronts.js';
 import { STATION_MOUNTS } from './rail/roofMounts.js';
@@ -206,7 +207,7 @@ function monsterArtRevision(id) {
 // The overseas roster uses the same original picture for portraits, shadows
 // and actors. Keep its cache key and revision consistent on all three paths.
 function creatureArtSrc(group, id) {
-  return (OVERSEAS_CREATURES[id]?.art || `assets/creatures/${group}/${id}.webp`) + monsterArtRevision(id);
+  return (WATCH_ART[id] || OVERSEAS_CREATURES[id]?.art || `assets/creatures/${group}/${id}.webp`) + monsterArtRevision(id);
 }
 
 export function bossPortraitSrc(id) {
@@ -314,7 +315,7 @@ const SPECIES_TINT = {};
 // The bestiary expansion's species (bestiary.js) borrow this way until their art arrives.
 const slugName = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 for (const b of BESTIARY_SPECIES) { const f = slugName(b.name); if (!SPECIES_ART.has(f)) { SPECIES_ALIAS[f] = b.borrow; SPECIES_TINT[f] = b.tint; } }
-const speciesFile = (family) => (SPECIES_ART.has(family) || OVERSEAS_CREATURES[family] ? family : SPECIES_ALIAS[family] || null);
+const speciesFile = (family) => (SPECIES_ART.has(family) || OVERSEAS_CREATURES[family] || WATCH_ART[family] ? family : SPECIES_ALIAS[family] || null);
 // The species a monster (a def, or drawCreature's options) is drawn as: a variant's
 // own painting and parts (def.artFamily) where it has them, else its family's.
 const artFamilyOf = (d) => d.artFamily || d.family;
@@ -1264,7 +1265,7 @@ export function portraitFor(npcId, def) {
   if (!file) return null;
   const key = `${boss ? 'bosses' : 'species'}/${file}`;
   const src = creatureArtSrc(boss ? 'bosses' : 'species', file);
-  if (OVERSEAS_CREATURES[file]) return { src, pos: '50% 50%', size: 'contain', tint: null };
+  if (OVERSEAS_CREATURES[file] || WATCH_ART[file]) return { src, pos: '50% 50%', size: 'contain', tint: null };
   const tint = artTint(npcId, def);
   return { src, ...portraitFrame(key, def), tint };
 }
@@ -3913,8 +3914,8 @@ export function travelArtPaths(objects, npcs) {
     const npc = npcs[i];
     if (!npc.alive || !npc.def || npc.siegeBuilding) continue;
     const id = npc.artId || npc.npcId;
-    if (OVERSEAS_CREATURES[id]) {
-      paths.add(OVERSEAS_CREATURES[id].art);
+    if (OVERSEAS_CREATURES[id] || WATCH_ART[id]) {
+      paths.add(WATCH_ART[id] || OVERSEAS_CREATURES[id].art);
       continue;
     }
     const town = townFile(id), boss = npc.def.boss && bossFile(id);

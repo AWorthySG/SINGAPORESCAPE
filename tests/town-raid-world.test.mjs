@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { raceOf } from '../src/data/races.js';
 import { getItem } from '../src/data/items.js';
+import { siegeRoles } from '../src/data/raidDistricts.js';
 import { buildingLoot, rollBuildingLoot } from '../src/game/buildingLoot.js';
 import { EXPEDITION_TIERS } from '../src/data/expeditions.js';
 import { expeditionQuality, expeditionReward } from '../src/data/expeditionRewards.js';
@@ -29,8 +30,9 @@ function traveller(country) {
 
 test('each building previews its own valid drops and the bonus roll matches the preview on every tier', () => {
   const profiles = new Set();
-  for (const { id } of SETTLEMENT_RAIDS) {
-    for (const role of ['street', 'hall', 'feature']) {
+  for (const place of SETTLEMENT_RAIDS) {
+    const { id } = place;
+    for (const role of siegeRoles(place)) {
       const normal = buildingLoot(id, role, 0);
       const items = [...normal.goods, normal.bonus].map(([item]) => item);
       assert.equal(new Set(items).size, 3, id + ' ' + role);
@@ -49,7 +51,7 @@ test('each building previews its own valid drops and the bonus roll matches the 
       }
     }
   }
-  assert.equal(profiles.size, SETTLEMENT_RAIDS.length * 3);
+  assert.equal(profiles.size, SETTLEMENT_RAIDS.reduce((n, place) => n + siegeRoles(place).length, 0));
   assert.deepEqual(rollBuildingLoot('missing', 'hall', 0), []);
   assert.deepEqual(rollBuildingLoot(TOWN_RAIDS[0].id, 'bank', 0), []);
   assert.deepEqual(rollBuildingLoot(TOWN_RAIDS[0].id, 'street', -1), []);
@@ -62,7 +64,7 @@ function assertBuildingDrops(g, obj, before) {
   const expected = rollBuildingLoot(obj.portTown, obj.sight, 0, () => drops.length === 3 ? 0 : .99);
   assert.deepEqual(drops.map(d => [d.id, d.qty, d.rarity]), expected, obj.def.name);
   for (const d of drops) {
-    assert.equal(d.x, obj.x + Math.floor(obj.def.footprint[0] / 2));
+    assert.equal(d.x, obj.x + Math.floor((obj.def.footprint?.[0] || 1) / 2));
     assert.equal(d.y, obj.y + 1);
     assert.ok(d.fromKill && Number.isFinite(d.lootAt));
   }
@@ -217,6 +219,10 @@ test('pillage accepts either attack order, pays once and leaves temporary ruins'
       if (place.port) assert.equal(startTownRaid(g, place, 0), false);
       assert.ok(startTownRaid(g, place, 0, true), place.id);
       const raid = g.townRaid;
+      assert.equal(raid.targets.length, place.port ? 9 : 23);
+      assert.equal(raid.watch.length, 3);
+      assert.ok(raid.watch.every(n => n.attackable && raceOf(n.def, n.npcId) === 'humanoid'));
+      assert.ok(raid.targets.every(n => n.attackable && n.siegeBuilding.siege.target === n));
       for (let i = 0; i < 3; i++) {
         const { structure, foe, buildingTarget } = raid;
         const before = world.groundItems.length;
@@ -240,11 +246,23 @@ test('pillage accepts either attack order, pays once and leaves temporary ruins'
         assert.equal(g.killNpc(buildingTarget), false);
         assertBuildingDrops(g, structure, before);
       }
+      assert.equal(g.townRaid, raid);
+      assert.equal(payExpedition(g, raid), null);
+      // Outlying businesses are independent, including when a skill
+      // destroys several buildings in an order other than the HUD order.
+      for (const target of raid.targets.slice(3).reverse()) {
+        const before = world.groundItems.length;
+        target.takeDamage(target.hp);
+        g.killNpc(target);
+        assertBuildingDrops(g, target.siegeBuilding, before);
+        assert.equal(g.killNpc(target), false);
+      }
       assert.equal(g.townRaid, null);
+      assert.ok(raid.watch.every(n => !g.hasNpc(n)));
       assert.equal(payExpedition(g, raid), null);
       assert.equal(g.inventory.count('coins'), coins + Math.round(EXPEDITION_TIERS[0].coins * 1.5));
       assert.equal(readExpeditions(g.expeditions)[place.id][0].wins, 1);
-      assert.equal(readSiegeRuins(g.siegeRuins)[place.id].count, 3);
+      assert.deepEqual(readSiegeRuins(g.siegeRuins)[place.id].fallen, siegeRoles(place));
       assert.ok(siegeRemaining(g, place.id));
       assert.equal(startTownRaid(g, place, 0, true), false);
       g.siegeRuins[place.id].until = Date.now() + 30000;
@@ -306,7 +324,7 @@ test('a town building takes repeated basic attacks and a village building takes 
     }
     assert.equal(raid.district, 1);
     assert.notEqual(raid.buildingTarget, target);
-    assert.equal(g.npcs.filter(n => n.siegeBuilding).length, 1);
+    assert.equal(g.npcs.filter(n => n.siegeBuilding).length, raid.targets.length - 1);
     assert.deepEqual(g.skills.xp, xp);
     assert.equal(g.kills[target.npcId] || 0, 0);
     assert.equal(g.inventory.count('coins'), coins);
@@ -324,7 +342,7 @@ test('leaving a siege keeps only fallen buildings and preserves the regular town
   const raid = g.townRaid;
   raid.structure.siege.burning = true;
   for (let i = 0; i < 13; i++) { g.tickCount++; tickTownRaid(g); }
-  assertBuildingDrops(g, raid.structure, 0);
+  assertBuildingDrops(g, raid.buildings[0], 0);
   const kept = g.world.groundItems.map(d => [d.id, g.inventory.count(d.id) + d.qty]);
   stopTownRaid(g);
   g.tickCount += 2;
@@ -385,5 +403,33 @@ test('Auto Battle stays on the chosen pillage target and follows the remaining o
   stopTownRaid(g);
   assert.equal(g.autoBattle, false);
   assert.equal(g.player.target, null);
+  assert.equal(g.npcs.some(n => n.townRaid), false);
+});
+
+
+test('buildings first, human patrols and out-of-order ruins are independent of street progress', () => {
+  const g = traveller('Malaysia'), place = TOWN_RAIDS[0];
+  g.ui = null;
+  assert.ok(startTownRaid(g, place, 0, true));
+  const raid = g.townRaid;
+  raid.buildingsFirst = true;
+  g.toggleAutoBattle(true);
+  g._engageAutoPick();
+  assert.ok(g.player.target?.siegeBuilding);
+  const scout = raid.watch[1];
+  scout.takeDamage(scout.hp);
+  g.killNpc(scout);
+  assert.equal(raid.guardDown, false);
+  assert.equal(raid.district, 0);
+  const market = raid.targets.find(n => n.siegeBuilding.sight === 'market');
+  assert.equal(g._raidPick({ kind: 'obj', ref: market.siegeBuilding }).ref, market);
+  market.takeDamage(market.hp);
+  g.killNpc(market);
+  assert.equal(raid.razed, 1);
+  assert.ok(raid.targets[0].alive);
+  stopTownRaid(g);
+  assert.deepEqual(readSiegeRuins(g.siegeRuins)[place.id].fallen, ['market']);
+  const old = { [place.id]: { count: 2, until: Date.now() + 30000 } };
+  assert.deepEqual(readSiegeRuins(old)[place.id].fallen, ['street', 'hall']);
   assert.equal(g.npcs.some(n => n.townRaid), false);
 });

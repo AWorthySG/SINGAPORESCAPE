@@ -950,6 +950,9 @@ export class Renderer {
       const closeFishing = type === 'fishing' && W.zoneAt(o.x, o.y)?.name === 'Sentosa Beach'
         && (W.objectAt(o.x - 1, o.y)?.def.type === 'fishing' || W.objectAt(o.x + 1, o.y)?.def.type === 'fishing');
       drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? Math.min(1, fade / alpha) : 1, buildingLight, lean, trim || !sway, closeFishing, sprites);
+      if (o.siege?.active && !game.photoMode) {
+        drawSiegeFocus(ctx, game, o, cx, cy, worldArtBox(o, timeMs, this._siegeBox ||= {}), timeMs, calm || trim);
+      }
       if (atGateMonument) drawGateShrineHit(ctx, game, cx, cy, calm);
       if (alpha < 1) ctx.restore();
       if (keepsClear(o)) this.clearance.protectObject(ctx, o, cx, cy, timeMs);

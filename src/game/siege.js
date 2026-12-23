@@ -1,5 +1,5 @@
-// Only the three district facades are siege targets. A fallen building keeps
-// its footprint, so restoring it can never trap a player or cut a route.
+// Each facade has its own PvE actor. Ruins retain the original footprint,
+// so rebuilding never traps a player or cuts off a route.
 import { TILE } from '../config.js';
 import { SETTLEMENT_RAIDS } from '../data/townRaids.js';
 import { gameNow } from '../core/loop-controller.js';
@@ -8,28 +8,32 @@ import { findPath } from '../engine/pathfinding.js';
 import { staggerFoe } from './combat.js';
 import { NPC } from './npc.js';
 import { rollBuildingLoot } from './buildingLoot.js';
+import { siegeRoles } from '../data/raidDistricts.js';
 
-const ROLES = ['street', 'hall', 'feature'];
 const REBUILD_MS = 5 * 60 * 1000;
 const SCAFFOLD_MS = 60 * 1000;
 const state = hp => ({ hp, active: false, burning: false, lastHit: null, fallenAt: null, rebuilding: false });
 export const siegeRemaining = (g, id) => Math.max(0, (g.siegeRuins?.[id]?.until || 0) - Date.now());
 
-// The count is sufficient because districts always fall in order. No
-// projectiles, enemies, partial HP or unclaimed cargo survive a reload.
+// Older saves only stored a count because streets always fell in order.
+// Keep exact role IDs now so an outlying ruin stays on the right lot.
 export function readSiegeRuins(raw) {
   const ruins = {}, now = Date.now();
-  for (const { id } of SETTLEMENT_RAIDS) {
-    const entry = raw?.[id];
-    if (!Number.isInteger(entry?.count) || entry.count < 1 || entry.count > ROLES.length ||
-        !Number.isSafeInteger(entry.until) || entry.until <= now) continue;
-    ruins[id] = { count: entry.count, until: Math.min(entry.until, now + REBUILD_MS) };
+  for (const place of SETTLEMENT_RAIDS) {
+    const entry = raw?.[place.id];
+    if (!Number.isSafeInteger(entry?.until) || entry.until <= now) continue;
+    const roles = siegeRoles(place);
+    const fallen = Array.isArray(entry.fallen) ? roles.filter(role => entry.fallen.includes(role))
+      : Number.isInteger(entry.count) && entry.count > 0 && entry.count <= 3 ? roles.slice(0, entry.count) : [];
+    if (fallen.length) ruins[place.id] = { count: fallen.length, fallen, until: Math.min(entry.until, now + REBUILD_MS) };
   }
   return ruins;
 }
 
-function facades(world, id) {
-  return ROLES.map(role => world.landmarks?.find(o => o.portTown === id && o.sight === role));
+function facades(world, id, roles) {
+  const byRole = new Map();
+  for (const obj of world.objects) if (obj.portTown === id && obj.sight) byRole.set(obj.sight, obj);
+  return roles.map(role => byRole.get(role));
 }
 
 export function refreshRuins(g, force = false) {
@@ -38,7 +42,7 @@ export function refreshRuins(g, force = false) {
   if (!force && !(g.world.rebuildAt <= now)) return;
   // Returning from another country may restore a parked scene whose
   // records expired while it was off screen.
-  if (force) for (const obj of g.world.landmarks || []) {
+  if (force) for (const obj of g.world.objects || []) {
     if (obj.siege && !g.siegeRuins?.[obj.portTown] && g.townRaid?.place.id !== obj.portTown) delete obj.siege;
   }
   let next = Infinity;
@@ -47,7 +51,7 @@ export function refreshRuins(g, force = false) {
     const left = record.until - now;
     if (left <= 0) delete g.siegeRuins[id];
     if (!SETTLEMENT_RAIDS.some(place => place.id === id && place.country === g.world.country)) continue;
-    for (const obj of facades(g.world, id).slice(0, record.count)) {
+    for (const obj of facades(g.world, id, record.fallen)) {
       if (!obj) continue;
       if (left <= 0) delete obj.siege;
       else {
@@ -62,17 +66,26 @@ export function refreshRuins(g, force = false) {
 }
 
 export function preparePillage(g, raid) {
-  const sites = facades(g.world, raid.place.id);
+  const sites = facades(g.world, raid.place.id, siegeRoles(raid.place));
   if (sites.some(obj => !obj)) return false;
   raid.buildings = sites;
   raid.razed = 0;
-  for (const obj of sites) obj.siege = state(100);
+  raid.watch = [];
+  raid.buildingsFirst = false;
+  raid.targets = sites.map((obj, i) => {
+    const target = new BuildingTarget(raid, obj, i);
+    obj.siege = { ...state(100), active: true, target };
+    return target;
+  });
+  g.npcs.push(...raid.targets);
+  g.hasTemps = true;
   return true;
 }
 
 function remember(g, raid) {
   if (!raid.razed) return;
-  (g.siegeRuins ??= {})[raid.place.id] = { count: raid.razed, until: Date.now() + REBUILD_MS };
+  const fallen = raid.buildings.filter(o => o.siege?.hp === 0).map(o => o.sight);
+  (g.siegeRuins ??= {})[raid.place.id] = { count: fallen.length, fallen, until: Date.now() + REBUILD_MS };
   g.saveSoon = true;
 }
 
@@ -83,7 +96,7 @@ export function leavePillage(g, raid) {
   }
   for (const obj of raid.buildings) {
     if (obj.siege.hp > 0) delete obj.siege;
-    else obj.siege.active = false;
+    else { obj.siege.active = false; delete obj.siege.target; }
   }
   remember(g, raid);
   refreshRuins(g, true);
@@ -93,12 +106,15 @@ export function leavePillage(g, raid) {
 // effects and cooldowns. A structure occupies one combat slot for exactly
 // one district. Only its artwork and the HUD use rounded percentages.
 class BuildingTarget extends NPC {
-  constructor(raid, obj) {
+  constructor(raid, obj, index) {
     const { x, y } = front(obj);
     super('raid_building', x, y, 0, { definition: { noDice: true } });
     this.siegeBuilding = obj;
     this.temporary = this.townRaid = true;
-    const health = Math.max(12, Math.round(raid.dps * [4, 6, 8][raid.district] * raid.rules.hp));
+    // The three guard posts take the longest. A bench or stall is a
+    // much quicker target than a warehouse or watchtower.
+    const seconds = [4, 6, 8][index] ?? (obj.def.footprint ? 3.5 : 1.5);
+    const health = Math.max(12, Math.round(raid.dps * seconds * raid.rules.hp));
     const hpScale = Math.max(1, Math.ceil(health / 100000));
     this.maxHp = this.hp = Math.round(health / hpScale);
     this.def = {
@@ -121,7 +137,7 @@ class BuildingTarget extends NPC {
   renderCenter(out) {
     const point = super.renderCenter(out);
     const obj = this.siegeBuilding;
-    point.x = (obj.x + obj.def.footprint[0] / 2) * TILE;
+    point.x = (obj.x + (obj.def.footprint?.[0] || 1) / 2) * TILE;
     return point;
   }
 
@@ -145,17 +161,57 @@ class BuildingTarget extends NPC {
   }
 }
 
-export function openStreet(g, raid) {
-  raid.structure = raid.buildings[raid.district];
-  raid.structure.siege.active = true;
-  raid.buildingTarget = new BuildingTarget(raid, raid.structure);
-  g.npcs.push(raid.buildingTarget);
-  g.hasTemps = true;
-  raid.strike = null;
+export function focusBuilding(g, target) {
+  const raid = g.townRaid;
+  if (!raid?.pillage || !target?.alive || target.hp <= 0 || !raid.targets.includes(target)) return false;
+  if (raid.buildingTarget !== target) {
+    if (raid.structure?.siege) raid.structure.siege.focused = false;
+    raid.buildingTarget = target;
+    raid.structure = target.siegeBuilding;
+    raid.structure.siege.focused = true;
+    g.bus.emit('quest');
+  }
+  return true;
+}
+
+export function nextBuilding(g, raid, cycle = false) {
+  const current = raid.targets.indexOf(raid.buildingTarget);
+  if (cycle) {
+    for (let i = 1; i <= raid.targets.length; i++) {
+      if (focusBuilding(g, raid.targets[(current + i) % raid.targets.length])) return;
+    }
+  }
+  if (focusBuilding(g, raid.targets[raid.district])) return;
+  let nearest = null, best = Infinity;
+  for (const target of raid.targets) {
+    if (!target.alive || target.hp <= 0) continue;
+    const distance = chebyshev(g.player.x, g.player.y, target.x, target.y);
+    if (distance < best) { nearest = target; best = distance; }
+  }
+  if (!focusBuilding(g, nearest)) raid.structure = raid.buildingTarget = null;
+}
+
+// A pillage has its own closed target pool. Do not chase wilderness
+// monsters or use the normal boss-travel route when a street is empty.
+export function pillageTarget(g, raid, picked, inReachOnly = false) {
+  const distance = n => chebyshev(g.player.x, g.player.y, n.x, n.y);
+  const available = n => n?.alive && n.hp > 0 && n !== g._pickSkip &&
+    (g._autoSkip.get(n.entityId) || 0) <= g.tickCount && (!inReachOnly || distance(n) <= g.attackRange());
+  if (picked?.townRaid && available(picked) &&
+      (picked === raid.foe || raid.targets.includes(picked) || raid.watch.includes(picked))) return picked;
+  const nearest = list => list.filter(available).sort((a, b) => distance(a) - distance(b))[0];
+  const building = nearest(raid.targets);
+  if (raid.buildingsFirst && building) return building;
+  const threat = nearest(raid.watch.filter(n => n.target === g.player));
+  if (threat && distance(threat) <= Math.max(3, g.attackRange())) return threat;
+  if (available(raid.foe)) return raid.foe;
+  const post = raid.targets[raid.district];
+  if (available(post)) return post;
+  return threat || building || nearest(raid.watch);
 }
 
 function front(obj) {
-  return { x: obj.x + Math.floor(obj.def.footprint[0] / 2), y: obj.y };
+  return { x: obj.x + Math.floor((obj.def.footprint?.[0] || 1) / 2), y: obj.y };
 }
 
 // A siege order uses normal movement. A new movement command or attacking
@@ -164,7 +220,7 @@ export function orderSiege(g, method) {
   const raid = g.townRaid, obj = raid?.structure, site = obj?.siege;
   if (!site?.active || !site.hp || raid.paid || !g.player.alive || raid.world !== g.world ||
       g.backgroundProgress || !['ram', 'torch'].includes(method)) return false;
-  if (method === 'torch' && (site.burning || raid.strike?.method === 'torch')) return false;
+  if (method === 'torch' && (site.burning || (raid.strike?.obj === obj && raid.strike.method === 'torch'))) return false;
   const range = method === 'ram' ? 1 : 5;
   const target = front(obj), start = g.playerTile();
   const path = findPath(g.pathCfg(), start, target, { range, maxNodes: 2400 });
@@ -182,23 +238,23 @@ export function orderSiege(g, method) {
 export function siegeAction(g, action) {
   const p = g.player, raid = g.townRaid;
   const { obj, target, range, method } = action;
-  if (raid?.structure !== obj || !obj.siege?.active || !p.alive || g.backgroundProgress) return p.clearAction();
+  if (!raid?.pillage || !raid.buildings.includes(obj) || !obj.siege?.active || !p.alive || g.backgroundProgress) return p.clearAction();
   if (p.isMoving) return;
   if (chebyshev(p.x, p.y, target.x, target.y) > range) return p.clearAction();
   if (raid.strike || g.casting || g.playerStun > 0 || g.tickCount < raid.readyAt) return;
   if (method === 'torch' && obj.siege.burning) return p.clearAction();
   g._swingToward(p, target, null, true);
   const c = p.renderCenter();
-  raid.strike = { method, at: gameNow(), tick: g.tickCount, x: c.x, y: c.y - 10,
+  raid.strike = { obj, method, at: gameNow(), tick: g.tickCount, x: c.x, y: c.y - 10,
     tx: (target.x + .5) * TILE, ty: (target.y + .5) * TILE - (method === 'torch' ? 38 : 8) };
   raid.readyAt = g.tickCount + (method === 'ram' ? 2 : 1);
   if (method === 'torch') p.clearAction();
 }
 
-export function tickPillage(g, raid) {
-  const obj = raid.structure, site = obj.siege;
+export function tickPillage(g, raid, target) {
+  const obj = target.siegeBuilding, site = obj.siege;
   if (!site.active) return;
-  const impact = raid.strike && g.tickCount > raid.strike.tick ? raid.strike.method : null;
+  const impact = raid.strike?.obj === obj && g.tickCount > raid.strike.tick ? raid.strike.method : null;
   if (!impact && !site.burning) return;
   if (impact) raid.strike = null;
   // Ram hits are quicker at close range. Pitch keeps eating into the
@@ -206,22 +262,23 @@ export function tickPillage(g, raid) {
   let damage = site.burning ? 8 : 0;
   if (impact === 'torch') { site.burning = true; damage += 12; }
   if (impact === 'ram') damage += 38 - raid.tier * 4;
-  raid.buildingTarget.damageFromTool(damage);
+  target.damageFromTool(damage);
   if (impact) {
     site.lastHit = gameNow();
     g.bus.emit('sfx', impact === 'ram' ? 'hurt:heavy' : 'ability:windup');
     if (impact === 'ram') g.addShake(1.5, 130);
   }
-  if (raid.buildingTarget.hp > 0) g.bus.emit('quest');
+  if (target.hp > 0 && raid.structure === obj) g.bus.emit('quest');
 }
 
-export function collapseBuilding(g, raid) {
-  const obj = raid.structure, site = obj.siege;
-  if (g.townRaid !== raid || !site?.active || raid.buildingTarget?.hp !== 0) return;
+export function collapseBuilding(g, raid, target) {
+  const obj = target.siegeBuilding, site = obj.siege;
+  if (g.townRaid !== raid || !site?.active || site.target !== target || target.hp !== 0) return;
   site.hp = 0;
   site.active = site.burning = false;
   site.fallenAt = gameNow();
-  raid.strike = null;
+  delete site.target;
+  if (raid.strike?.obj === obj) raid.strike = null;
   raid.razed++;
   remember(g, raid);
   // All killing blows converge here. Mark the building as fallen before
@@ -229,11 +286,12 @@ export function collapseBuilding(g, raid) {
   const drops = rollBuildingLoot(raid.place.id, obj.sight, raid.tier);
   const door = front(obj);
   if (drops.length) g._autoLoot(drops, door.x, door.y + 1, false, obj.def.name);
-  if (g.player.action?.type === 'siege') {
+  if (g.player.action?.type === 'siege' && g.player.action.obj === obj) {
     g.player.stop();
     g.player.clearAction();
   }
-  const stagger = !raid.guardDown && raid.foe.hp > 0;
+  if (raid.buildingTarget === target) nextBuilding(g, raid);
+  const stagger = obj === raid.buildings[raid.district] && !raid.guardDown && raid.foe.hp > 0;
   if (stagger) {
     staggerFoe(raid.foe, 5);
     raid.foe.windup = 0;
@@ -243,5 +301,5 @@ export function collapseBuilding(g, raid) {
   }
   g.addShake(3, 260);
   g.bus.emit('sfx', 'hurt:heavy');
-  g.msg(obj.def.name + ' fell! ' + raid.razed + '/3 razed.' + (stagger ? ' The collapse stunned the guard for 3s.' : ''), 'combat');
+  g.msg(obj.def.name + ' fell! ' + raid.razed + '/' + raid.buildings.length + ' razed.' + (stagger ? ' The collapse stunned the guard for 3s.' : ''), 'combat');
 }

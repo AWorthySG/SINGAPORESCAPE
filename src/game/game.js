@@ -1,5 +1,5 @@
 import { chooseAutoStrike } from './autoRotation.js';
-import { refreshRuins, siegeAction } from './siege.js';
+import { focusBuilding, pillageTarget, refreshRuins, siegeAction } from './siege.js';
 import { tickTownRaid, stopTownRaid, defeatRaidFoe, defeatRaidBuilding, goToRaidBuilding } from './townRaid.js';
 import { classDamageFactor } from './classDamage.js';
 import { awardFieldFind } from './fieldwork.js';
@@ -3994,9 +3994,9 @@ export class Game extends GameFields {
   aimSkillAt(id, spot) {
     const ab = ABILITY_BY_ID[id];
     if (!ab || !this.player.alive || !this._canUseClassTechnique(ab, true)) return;
-    const building = this.townRaid?.buildingTarget;
-    if (building?.alive && this.world.inBounds(spot.x, spot.y) &&
-        this.world.objectAt(spot.x, spot.y) === building.siegeBuilding) spot = building;
+    const building = this.townRaid?.pillage && this.world.inBounds(spot.x, spot.y)
+      && this.world.objectAt(spot.x, spot.y)?.siege?.target;
+    if (building?.alive) spot = building;
     const foe = this.foeNearSpot(spot, ab.aoe || 3);
     if (!foe) { this.msg('There is nothing there to hit.', 'system'); return; }
     this._aimSpot = { id, x: spot.x, y: spot.y, tick: this.tickCount };
@@ -8218,9 +8218,12 @@ export class Game extends GameFields {
       this._lastAutoSpecId = null;
     }
     this.msg(this.autoBattle
-      ? 'Auto Battle is on. Move manually to turn it off.'
+      ? this.townRaid?.pillage
+        ? 'Auto Battle · ' + (this.townRaid.buildingsFirst ? 'Buildings first' : 'Guards first') + '. Pick any building or defender to override.'
+        : 'Auto Battle is on. Move manually to turn it off.'
       : 'Auto battle off.', 'system');
     this.bus.emit('autobattle');
+    if (this.townRaid?.pillage) this.bus.emit('quest');
   }
 
   // Runs each world tick while auto battle is on: keep yourself fed, counter a
@@ -8447,13 +8450,8 @@ export class Game extends GameFields {
   _engageAutoPick() {
     const p = this.player;
     if (this.townRaid?.pillage) {
-      // Respect a deliberate selection. Otherwise clear the guard first,
-      // then attack the undefended structure before the next district.
-      const raid = this.townRaid;
-      const picked = this.selectedWorldTarget()?.ref;
-      const target = picked?.alive && picked === raid.buildingTarget ? picked
-        : raid.guardDown ? raid.buildingTarget : raid.foe;
-      if (target?.alive && target.hp > 0 && (this._autoSkip.get(target.entityId) || 0) <= this.tickCount) {
+      const target = this._autoPickTarget();
+      if (target) {
         this._autoLast = target;
         this.attackNpc(target);
       }
@@ -9195,6 +9193,9 @@ export class Game extends GameFields {
   _autoPickTarget({ inReachOnly = false } = {}) {
     this._autoPickPending = false;
     this._autoPickedRoute = null;
+    if (this.townRaid?.pillage) {
+      return pillageTarget(this, this.townRaid, this.selectedWorldTarget()?.ref, inReachOnly);
+    }
     // Nothing a fight-time estimate reads changes while a pick weighs its
     // candidates, so each monster's is worked out once per pick (see
     // _autoFightTimes): weighing a dozen champions asked for every attacker's
@@ -9654,6 +9655,7 @@ export class Game extends GameFields {
 
   attackNpc(npc, { swingNow = true, approach, manualLock = false } = {}) {
     if (!this.player.alive || !npc?.alive || !npc.attackable) { this.msg("You can't attack that."); return false; }
+    if (npc.siegeBuilding && !focusBuilding(this, npc)) return false;
     if (this._followingBossTrip()) {
       // A one-hit encounter can finish before the tracker sees an attack target.
       this.bossTrack.fought = true;
@@ -9723,7 +9725,11 @@ export class Game extends GameFields {
   }
 
   defaultObjectAction(obj) {
-    if (obj.siege?.active && this.townRaid?.structure === obj) return goToRaidBuilding(this);
+    if (obj.siege?.active) return goToRaidBuilding(this, obj.siege.target);
+    if (obj.siege?.hp === 0 && this.townRaid?.place.id === obj.portTown) {
+      this.msg(obj.def.name + ' has already fallen.', 'system');
+      return false;
+    }
     if (this.world.country && obj.overseasTown) return this.ui?.openWorldMap(obj.overseasTown);
     if (this.world.country && obj.def.portFacade) return this.ui?.openWorldMap(obj);
     if (obj.communityShop && this.ui?.openCommunityShop) return this.ui.openCommunityShop(obj);
@@ -12137,7 +12143,7 @@ export class Game extends GameFields {
       picked = { kind, ref }; front = depth; nearest = across;
     };
     const objectHit = (o, outside = false) => {
-      if (!o.def.verb || o.depleted) return;
+      if ((!o.def.verb && !o.siege?.active) || o.depleted) return;
       const fit = worldArtMax(o, this.playMs);
       if (!fit && !contacts) return;
       const [mw, mh, mf] = fit || [TILE, TILE, TILE / 2];
@@ -12185,9 +12191,8 @@ export class Game extends GameFields {
   // The footprint and the painted roof represent the same combat target.
   // When a street falls, its scenery resumes its ordinary View action.
   _raidPick(pick) {
-    const building = this.townRaid?.buildingTarget;
-    return pick?.kind === 'obj' && building?.alive && building.siegeBuilding === pick.ref
-      ? { kind: 'npc', ref: building } : pick;
+    const building = pick?.kind === 'obj' && pick.ref.siege?.target;
+    return building?.alive && building.hp > 0 ? { kind: 'npc', ref: building } : pick;
   }
 
   // A target menu may outlive a creature or resource. Never apply the old
@@ -12201,6 +12206,7 @@ export class Game extends GameFields {
     const locked = !!(this._targetControls(mouse)?.lockBoss && kind === 'npc' && ref.attackable && (ref.def.boss || ref.worldBoss));
     const whileSteering = !this._driving && Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD;
     this.worldSelection = { kind, ref, locked, at: this.playMs, whileSteering };
+    if (ref.siegeBuilding) focusBuilding(this, ref);
     if (mouse) this.worldSelection.mouse = true;
     this.actionPulse = null;
     this.updateHover();
@@ -12234,13 +12240,14 @@ export class Game extends GameFields {
       const npc = near.find((n) => n.alive && !n.ally && !n.temporaryAlly && n.x === tx && n.y === row);
       if (npc) return { kind: 'npc', ref: npc };
       const obj = this.world.objectAt(tx, row);
-      return obj?.def.verb && !obj.depleted ? { kind: 'obj', ref: obj } : null;
+      return (obj?.def.verb || obj?.siege?.active) && !obj.depleted ? { kind: 'obj', ref: obj } : null;
     };
     // Give occupied tiles the direct tap. Painted overlap (and the old
     // neighbouring-row allowance for procedural art) also counts on open tiles.
     const picked = this._raidPick(at(ty) || this._projectedWorldTarget(x, y, tx, ty, near) || at(ty + 1));
     if (picked) {
       this.worldSelection = { ...picked, at: this.playMs, whileSteering: steering && !this._driving };
+      if (picked.ref.siegeBuilding) focusBuilding(this, picked.ref);
       this.actionPulse = null;
       if (touch && this.selectedWorldTarget()) {
         this.updateHover();

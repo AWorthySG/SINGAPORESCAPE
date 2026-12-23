@@ -200,15 +200,15 @@ function targetBar(c, w, hp) {
 // A creature's lock ring would sit behind the doorway. Frame the full
 // building instead, with the same cyan preview and red lock as combat.
 export function drawSiegeFocus(c, game, obj, cx, cy, box, time, calm) {
-  const target = game.townRaid?.buildingTarget;
+  const target = obj.siege?.target;
   if (!target?.alive || target.siegeBuilding !== obj) return;
   const preview = !game.aim?.cancel && game.aim?.foe === target;
   const locked = game.player.target === target;
   const hover = game.hover?.npc === target || game.hover?.obj === obj || game.worldSelection?.ref === target;
   if (!preview && !locked && !hover) return;
   const colour = preview ? (game.aim.invalid ? '#ff786f' : '#64f4ef') : locked ? '#ff5445' : GOLD;
-  const w = box?.w ?? obj.def.footprint[0] * TILE;
-  const h = box?.h ?? obj.def.footprint[1] * TILE;
+  const w = box?.w ?? (obj.def.footprint?.[0] || 1) * TILE;
+  const h = box?.h ?? (obj.def.footprint?.[1] || 1) * TILE;
   const gap = calm ? 2 : 2 + 1.8 * Math.sin(time * .008);
   c.save();
   c.translate(cx, cy + (box?.foot ?? TILE / 2) - h / 2);
@@ -237,7 +237,7 @@ export function drawSiegeBuilding(c, siege, img, key, { x, y, w, h }, time, calm
   const t = (calm ? 0 : time / 1000) + seed;
   const facade = bakedFacade(cache, key, img, w, h, stage, seed);
   c.save(); c.translate(x, y); c.lineCap = c.lineJoin = 'round';
-  if (active && standing) {
+  if (active && standing && (siege.focused || hp < 100)) {
     oval(c, '#f77b244d', w / 2, h * .88, w * .51, h * .14);
     stroke(c, '#922e22', 5); stroke(c, GOLD, 2.4 + .5 * Math.sin(t * 5));
   }
@@ -252,6 +252,17 @@ export function drawSiegeBuilding(c, siege, img, key, { x, y, w, h }, time, calm
   if (burning && !rebuilding) fire(c, w, h, stage, t, calm);
   if (fall < 1 || hit < 1) splinters(c, w, h, Math.min(hit, fall), seed);
   c.restore();
-  if (active && standing) targetBar(c, w, hp);
+  // One large readout for the selected target. Keep the street legible
+  // when several stalls are on screen or caught in the same blast.
+  if (active && standing) {
+    if (siege.focused) targetBar(c, w, hp);
+    else if (hp < 100) {
+      c.fillStyle = INK; c.fillRect(w / 2 - 18, -7, 36, 6);
+      c.fillStyle = GOLD; c.fillRect(w / 2 - 17, -6, .34 * hp, 4);
+    } else {
+      shape(c, INK, [w/2-6,-9, w/2+6,-9, w/2,0]);
+      shape(c, GOLD, [w/2-4,-8, w/2+4,-8, w/2,-2]);
+    }
+  }
   c.restore();
 }

@@ -1,3 +1,5 @@
+import { districtSights } from './raidDistricts.js';
+
 // Town roles have stable interaction points while their architecture, portraits
 // and field notes belong to the individual town. Never resolve a missing port
 // picture through a Singapore building with the same gameplay action.
@@ -52,7 +54,11 @@ export const PORT_SIGHTS = {
   },
 };
 
+for (const [id, sights] of Object.entries(PORT_SIGHTS)) Object.assign(sights, districtSights(id));
+
 export const PORT_BOXES = {
+  warehouse: [132, 115, 16], watchtower: [96, 131, 16], inn: [132, 124, 16],
+  smithy: [98, 91, 16], market: [100, 90, 16], boathouse: [100, 90, 16],
   centre: [164, 136, 16], hall: [129, 121, 16], street: [125, 111, 16], feature: [96, 90, 16],
   rest: [60, 76, 15], hawker_counter: [64, 58, 15], bank_booth: [60, 64, 15],
   sign: [48, 43, 15], heritage_lamp: [31, 58, 15], bougainvillea_pot: [38, 39, 15],

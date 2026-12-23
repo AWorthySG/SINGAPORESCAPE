@@ -1,7 +1,9 @@
+import { districtSights } from './raidDistricts.js';
+
 // Fictional trading villages along the six port routes. Each village has its
 // own map position and buildings. It shares the port's supply specialities.
 const village = (port, country, name, x, y, landing, street, hall, feature) => ({
-  id: 'village_' + port, port, country, name, x, y, landing, buildings: { street, hall, feature },
+  id: 'village_' + port, port, country, name, x, y, landing, buildings: { street, hall, feature, ...districtSights('village_' + port) },
 });
 
 export const RAID_VILLAGES = [

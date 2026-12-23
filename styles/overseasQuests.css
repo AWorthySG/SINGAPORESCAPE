@@ -192,3 +192,20 @@
 /* A structure has no creature race, even if the previous portrait's art
    finishes loading while the building is targeted. */
 #game-root #boss-bar.siege-building #boss-bar-race :is(img, .bb-race-fallback) { display: none; }
+
+#game-root #quest-tracker .oq-siege > div:first-child { align-items: center; justify-content: space-between; }
+#game-root #quest-tracker .oq-siege [data-country-go="next-building"] { flex: 0 0 auto; }
+#game-root #quest-tracker .oq-auto button { flex: 1 1 0; }
+#game-root #quest-tracker .oq-auto [data-country-go="raid-auto"] { background: var(--oc-mint); }
+#game-root #quest-tracker .oq-auto [data-country-go="priority"] { background: var(--oc-gold-soft); }
+#game-root #quest-tracker .oq-auto [data-country-go="priority"]::after { content: " ⇄"; }
+#game-root #quest-tracker .oq-raid [data-country-go="patrol"] { background: #ffe6ad; }
+#game-root #quest-tracker .oq-auto [data-country-go="priority"] { flex-grow: 1.4; }
+#game-root #quest-tracker .oq-auto [data-country-go="raid-targets"] { flex: 0 1 auto; }
+#game-root #quest-tracker:has(.oq-raid) .trk-rows {
+  max-height: min(44dvh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
