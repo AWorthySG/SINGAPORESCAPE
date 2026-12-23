@@ -9,7 +9,9 @@ import { advanceStreet, streetObjective } from './raidObjectives.js';
 import { collapseBuilding, leavePillage, nextBuilding, preparePillage, rememberPillage, tickPillage } from './siege.js';
 import { deployResidents, restoreResidents } from './raidResidents.js';
 import { rollResidentLoot } from './buildingLoot.js';
-import { deployWatch, tickWatch } from './raidWatch.js';
+import { deployWatch } from './raidWatch.js';
+import { prepareDefence, tickDefence, muster, defenceCleared } from './raidDefence.js';
+import { settlementMemory, recordIncident, finishReputation } from './settlementMemory.js';
 import { dpsNow } from './statsheet.js';
 
 // The central crossroads and the road south of it are open in all six
@@ -17,10 +19,13 @@ import { dpsNow } from './statsheet.js';
 const streets = [[-6, 0], [6, 0], [0, 3]];
 function streetTile(g, town, district) {
   const [dx, dy] = streets[district];
-  for (const [u, v] of [[0, 0], [0, 1], [1, 0], [-1, 0], [0, -1]]) {
-    const x = town.x + dx + u, y = town.y + dy + v;
-    if (g.world.isBlocked(x, y) || g.world.objectAt(x, y) || (g.player.x === x && g.player.y === y)) continue;
-    if (!g.npcsNearTile(x, y, 0).some(n => n.alive)) return { x, y };
+  for (let r = 0; r <= 3; r++) {
+    for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) {
+      if (Math.max(Math.abs(u), Math.abs(v)) !== r) continue;
+      const x = town.x + dx + u, y = town.y + dy + v;
+      if (g.world.isBlocked(x, y) || g.world.objectAt(x, y) || (g.player.x === x && g.player.y === y)) continue;
+      if (!g.npcsNearTile(x, y, 0).some(n => n.alive)) return { x, y };
+    }
   }
   return null;
 }
@@ -34,15 +39,15 @@ function deploy(g, raid) {
   // Retain the silhouette and portrait, never the wild boss’s HP,
   // loot, phases or summons. Scale against one snapshot of the player's kit.
   const { sprite, color, family, race, boss, ability } = foe.def;
-  const effectiveHp = Math.max(12, Math.round(dps * [5, 8, 14][district] * rules.hp));
+  const effectiveHp = Math.max(36, Math.round(dps * [13, 20, 34][district] * rules.hp));
   const hpScale = Math.max(1, Math.ceil(effectiveHp / 100000));
   const maxHp = Math.round(effectiveHp / hpScale);
-  const power = Math.max(1, Math.round(level * (.8 + .1 * district + .12 * raid.tier)));
-  const maxHit = Math.max(1, Math.round(life * (.08 + .03 * district) * rules.hit / EXPEDITION_TIERS[0].hit));
+  const power = Math.max(1, Math.round(level * (1.25 + .15 * district + .18 * raid.tier)));
+  const maxHit = Math.max(1, Math.round(life * (.12 + .03 * district) * rules.hit / EXPEDITION_TIERS[0].hit));
   foe.def = {
-    name, sprite, color, family, race, boss, ability, aoeEvery: 10 - raid.tier, scale: [1.55, 1.4, 2][district],
+    name, sprite, color, family, race, boss, ability, aoeEvery: 8 - raid.tier, scale: [1.55, 1.4, 2][district],
     level, maxHp, hpScale, attack: power, strength: power, defence: power, maxHit,
-    attackable: true, aggressive: true, aggroRange: raid.pillage ? 12 : 4, ignoreLevelGate: true,
+    attackable: true, aggressive: true, aggroRange: raid.pillage ? 14 : 9, ignoreLevelGate: true,
     attackSpeed: 5, noDice: true, dropTable: [],
     examine: `Defeat ${name} to secure ${place.districts[district]} in the ${place.name} raid.`,
   };
@@ -51,7 +56,9 @@ function deploy(g, raid) {
   foe.hp = foe.maxHp = maxHp;
   // Keep each opponent’s distinct ground patterns and dodge windows.
   // Leave direct special attacks and scripted wild phases off the streets.
-  foe.heavyEvery = district === 2 ? 3 : 4;
+  foe.heavyEvery = district === 2 ? 2 : 3;
+  foe.stepMul = district === 2 ? 1.3 : 1.15;
+  foe.target = g.player;
   foe.aoeCooldown = 5;
   foe.specialCooldown = foe._mechCd = Infinity;
   raid.foe = foe;
@@ -74,8 +81,10 @@ export function startTownRaid(g, place, tier, pillage = false) {
     place, tier, rules: EXPEDITION_TIERS[tier], cls: g.jobClass, world: g.world,
     town: raidSettlement(g.world, place), pillage, district: 0, cleared: 0, foe: null,
     level: g.fightLevel(), dps: Math.max(1, dpsNow(g).perSec), life: g.maxHp(),
+    heat: pillage ? settlementMemory(g, place).heat : 0, residents: [], priority: 0,
     started: g.tickCount, wounds: 0, paid: false, secured: 0, rally: null,
   };
+  prepareDefence(raid);
   const resumeBattle = pillage && g.autoBattle;
   if (pillage && !preparePillage(g, raid)) return false;
   // A pending trip or auto-gather route would immediately lead the player
@@ -99,7 +108,10 @@ export function startTownRaid(g, place, tier, pillage = false) {
       deployWatch(g, raid);
       if (resumeBattle) g.toggleAutoBattle(true);
       g.bus.emit('quest');
-      g.msg('Pillage · Destroy all ' + raid.buildings.length + ' buildings in any order. Defeat three street guards. Use Targets to inspect residents and their goods. Stay within 24 tiles of the square.', 'system');
+      g.msg('Pillage · Raze all ' + raid.buildings.length + ' buildings. Defeat the street guards and three waves of reinforcements. Stay within 24 tiles of the square.', 'system');
+      if (raid.heat) g.msg('The watch recognises you! Reserves arrive ' + (raid.heat * .6).toFixed(1) + 's earlier with +' + raid.heat * 10 + '% life.', 'combat');
+    } else {
+      g.msg('Raid · The first two streets call reinforcements when cleared. Defeat them and all three street guards within 16 tiles of the square.', 'system');
     }
     return true;
   }
@@ -116,16 +128,16 @@ function onSite(g, raid) {
 
 function removeFoe(g, foe) {
   if (!foe) return;
-  const pillage = g.townRaid?.pillage;
+  const active = g.townRaid;
   if (g.player.target === foe || g.player.action?.npc === foe) {
     g.player.stop();
-    if (pillage && g.player.action?.combatLock && !g.autoBattle) g._loseCombatLock();
+    if (active && g.player.action?.combatLock && !g.autoBattle) g._loseCombatLock();
     else g.player.clearAction();
   }
   if (g.casting?.target === foe) g._cancelCast();
   if (g.queuedAbility?.target === foe || g._queuedAbilityArm?.target === foe) g.cancelQueuedAbility();
   if (g._autoLast === foe) g._autoLast = null;
-  if (pillage && g.autoBattle) g._autoRetarget = true;
+  if (active && g.autoBattle) g._autoRetarget = true;
   if (g._autoResume === foe) g._autoResume = null;
   if (g.player.action?.resumeLock === foe) g.player.action.resumeLock = null;
   if (g._autoFight?.npc === foe) g._autoFight = null;
@@ -141,18 +153,20 @@ function removeFoe(g, foe) {
 export function stopTownRaid(g, reason) {
   const raid = g.townRaid;
   if (!raid) return false;
+  finishReputation(g, raid);
   g.townRaid = null;
   raid.unwatch();
   if (!raid.paid && !raid.guardDown) removeFoe(g, raid.foe);
+  for (const guard of raid.watch) if (guard.alive) removeFoe(g, guard);
   if (raid.pillage) {
-    for (const npc of [...raid.targets, ...raid.watch, ...raid.residents]) if (npc.alive) removeFoe(g, npc);
+    for (const npc of [...raid.targets, ...raid.residents]) if (npc.alive) removeFoe(g, npc);
     restoreResidents(g, raid);
     raid.strike = null;
-    g._lockSearch = null;
     leavePillage(g, raid);
-    // Never send the player hunting wildlife after a win or withdrawal.
-    if (g.autoBattle) g.toggleAutoBattle(false);
   }
+  // Never send the player hunting wildlife after a win or withdrawal.
+  g._lockSearch = null;
+  if (g.autoBattle) g.toggleAutoBattle(false);
   if (reason) g.msg(reason, 'system');
   g.bus.emit('quest');
   return true;
@@ -166,8 +180,9 @@ export function tickTownRaid(g) {
     return;
   }
   if (raid.paid) return;
+  if (raid.watch.some(n => n.alive && !g.hasNpc(n))) return stopTownRaid(g, 'Raid ended. A defender left the settlement.');
+  tickDefence(g, raid);
   if (raid.pillage) {
-    tickWatch(g, raid);
     for (const target of raid.targets) {
       if (!target.alive) continue;
       if (!g.hasNpc(target)) return stopTownRaid(g, 'Raid building unavailable.');
@@ -196,7 +211,7 @@ export function goToRaidFoe(g) {
 
 export function goToRaidPerson(g, target) {
   const raid = g.townRaid;
-  if (!raid?.pillage || !onSite(g, raid) || !target?.alive || target.hp <= 0 || !g.hasNpc(target)
+  if (!raid || !onSite(g, raid) || !target?.alive || target.hp <= 0 || !g.hasNpc(target)
       || !(raid.residents.includes(target) || raid.watch.includes(target))) return false;
   g.worldSelection = null;
   return g.attackNpc(target, { manualLock: true });
@@ -222,6 +237,8 @@ export function defeatRaidBuilding(g, target) {
   g._refundRunes(target);
   g._recoverArrows(target);
   collapseBuilding(g, raid, target);
+  recordIncident(g, raid, target);
+  muster(g, raid, target.siegeBuilding);
   if (raid.guardDown && !raid.buildings[raid.district].siege.active) return finishStreet(g, raid);
   g.bus.emit('quest');
   return true;
@@ -232,7 +249,7 @@ export function defeatRaidBuilding(g, target) {
 export function defeatRaidFoe(g, foe) {
   const raid = g.townRaid;
   if (!raid || !foe?.townRaid || !foe.alive || foe.hp !== 0 || raid.paid) return false;
-  const watch = raid.pillage && raid.watch.includes(foe);
+  const watch = raid.watch.includes(foe);
   const resident = raid.pillage && raid.residents.includes(foe);
   if (!resident && !watch && raid.foe !== foe) return false;
   if (!onSite(g, raid) || !g.hasNpc(foe)) {
@@ -252,7 +269,9 @@ export function defeatRaidFoe(g, foe) {
     return true;
   }
   if (watch) {
-    g.msg(foe.name + ' defeated. ' + raid.watch.filter(n => n.alive).length + ' patrol members remain.', 'combat');
+    g.msg(foe.name + ' defeated.', 'combat');
+    if (foe.reinforcement && raid.cleared === 3 && defenceCleared(raid) &&
+        (!raid.pillage || raid.razed === raid.buildings.length)) return finishStreet(g, raid);
     g.bus.emit('quest');
     return true;
   }
@@ -268,6 +287,7 @@ export function defeatRaidFoe(g, foe) {
 // Either target can fall first. Advance once both have been defeated.
 function finishStreet(g, raid) {
   raid.cleared = raid.district + 1;
+  if (!raid.pillage) muster(g, raid);
   if (raid.cleared < 3) {
     raid.district = raid.cleared;
     if (deploy(g, raid)) return true;
@@ -278,6 +298,12 @@ function finishStreet(g, raid) {
   // The final collapse can arrive through a torch, splash or direct attack.
   if (raid.pillage && raid.razed < raid.buildings.length) {
     if (!raid.structure?.siege.active) nextBuilding(g, raid);
+    g.bus.emit('quest');
+    return true;
+  }
+  if (!defenceCleared(raid)) {
+    if (!raid.lastStand) g.msg('Last stand! Defeat all remaining reinforcements to secure the cargo.', 'combat');
+    raid.lastStand = true;
     g.bus.emit('quest');
     return true;
   }

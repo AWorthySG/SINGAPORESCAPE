@@ -1,4 +1,5 @@
 import './seed.mjs';
+import { finishWaves } from './raid-wave-helper.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EXPEDITIONS, EXPEDITION_TIERS } from '../src/data/expeditions.js';
@@ -30,6 +31,7 @@ function win(g, place) {
     foe.takeDamage(foe.maxHp);
     assert.ok(defeatRaidFoe(g, foe));
   }
+  finishWaves(g);
 }
 
 test('each town adds a local material to its two staples on every clear, growing with difficulty', () => {

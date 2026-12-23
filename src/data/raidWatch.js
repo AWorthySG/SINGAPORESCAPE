@@ -1,11 +1,11 @@
 // Each post has its own named defender and painted uniform. The three posts
 // are independent of the quest givers, vendors and permanent monster roster.
 export const WATCH_ROLES = [
-  { key: 'warden', name: 'Shield warden', post: 'watchtower', life: 3.3, armour: .78, hit: .035, speed: 6, heavy: 3,
+  { key: 'warden', name: 'Shield warden', post: 'watchtower', life: 11, armour: 1.2, hit: .084, speed: 6, heavy: 3,
     tip: 'Holds the tower approach with a shield. Step back when the spear rises.' },
-  { key: 'scout', name: 'Blade scout', post: 'market', life: 1.9, armour: .45, hit: .022, speed: 4, heavy: 0,
+  { key: 'scout', name: 'Blade scout', post: 'market', life: 7, armour: .75, hit: .05, speed: 4, heavy: 4,
     tip: 'Patrols the market with a short blade. Hits quickly but wears light armour.' },
-  { key: 'boat', name: 'Boat guard', post: 'boathouse', life: 2.6, armour: .58, hit: .043, speed: 7, heavy: 2,
+  { key: 'boat', name: 'Boat guard', post: 'boathouse', life: 9, armour: .95, hit: .105, speed: 7, heavy: 2,
     tip: 'Guards the boats. The iron-bound staff swings slowly and every second blow is heavy.' },
 ];
 

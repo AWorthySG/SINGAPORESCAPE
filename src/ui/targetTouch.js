@@ -74,8 +74,8 @@ function describe({ kind, ref }) {
     const skill = SKILL_BY_ID[d.skill]?.name;
     return [d.name, [d.verb, skill && (skill + (d.level ? ' Lv ' + d.level : ''))].filter(Boolean).join(' · ')];
   }
-  if (ref.raidResident) return [ref.name, d.occupation + ' · ' + hudNumber(Math.ceil(ref.hp)) + ' HP'];
-  if (ref.raidWatch) return [ref.name, 'Patrol · ' + hudNumber(Math.ceil(ref.hp)) + ' HP'];
+  if (ref.raidResident) return [ref.name, d.occupation + (ref.protectedBy ? ' · Guarded' : '') + ' · ' + hudNumber(Math.ceil(ref.hp)) + ' HP'];
+  if (ref.raidWatch) return [ref.name, (ref.reinforcement ? 'Reinforcement' : 'Patrol') + ' · ' + hudNumber(Math.ceil(ref.hp)) + ' HP'];
   if (ref.siegeBuilding) return [ref.name, 'Building · ' + hudNumber(Math.ceil(ref.hp)) + ' HP'];
   if (!ref.attackable) return [ref.name, d.role === 'shop' ? 'Trade' : d.role === 'bank' ? 'Bank' : d.role === 'mark' ? 'Pickpocket' : 'Talk'];
   const rank = d.boss || ref.worldBoss ? 'Boss · ' : ref.champion ? 'Champion · ' : '';

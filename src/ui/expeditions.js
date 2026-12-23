@@ -1,3 +1,4 @@
+import { raidCampaignPanel } from './raidCampaign.js';
 import { cancelGameFrame, requestGameFrame } from '../core/loop-controller.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { EXPEDITIONS, EXPEDITION_TIERS } from '../data/expeditions.js';
@@ -81,7 +82,15 @@ function howTo(root, stats, place) {
 }
 
 export function openOverseas(ui, back = null) {
-  openExpeditions(ui, back, true);
+  const g = ui.game;
+  if (!g.world.country) return openExpeditions(ui, back, true);
+  if (g.townRaid) return ui.openWorldMap(g.townRaid.pillage ? { pillage: g.townRaid.place.id } : null);
+  const itinerary = () => screen(ui, 'Raid campaign · ' + g.world.country, back, root => {
+    raidCampaignPanel(ui, root, itinerary);
+    button(root, 'Towns & villages', () => ui.openWorldMap(), 'primary');
+    button(root, 'Raid guide', () => openRaidSupplies(ui, itinerary));
+  });
+  itinerary();
 }
 
 export function openTownRaid(ui, townId, tier = 0, pillage = false) {
@@ -112,7 +121,11 @@ export function openRaidSupplies(ui, back = null, receipt = '') {
         : 'Singapore’s stallholders need fresh supplies. Clear one town in each country and report each shipment in Singapore. Keep the goods for your own recipes and gear.');
     el(root, 'p', 'hint', 'On each street, use Go to mark or move onto the mint square before the foe falls. Each objective adds local materials and +' + RAID_COIN_BONUS + '% coins on victory. Secure all three to double the base cargo. Watch for a new attack pattern at half boss HP.');
     el(root, 'p', 'hint', 'Choose Pillage on the map. Open Siege plan & loot to search by building or item. Attack any building with your weapons, skills, ram or torch. You keep each building’s drops even if you leave early.');
-    el(root, 'p', 'hint', 'Open Targets to attack a specific building. With Auto Battle, choose Guards first, Buildings first or Residents first. Defeat all three guards and raze every building to earn extra coins, timber and ore. Patrols and residents are optional. Search Targets by name, occupation or drop. Stay within 24 tiles of the centre during Pillage.');
+    el(root, 'p', 'hint', 'Defeat the three street guards and every reinforcement. Town raids have two waves. Pillage has three, called when a quarter, half and three quarters of the buildings fall. Raze the watchtower early to delay them. Nightmare and Mythic add a guard to each wave.');
+    el(root, 'p', 'hint', 'During Pillage, raze every building and stay within 24 tiles of the centre. Targets shows guards, residents and loot. With Auto Battle, choose Guards first, Buildings first or Residents first.');
+    el(root, 'p', 'hint', 'Residents and the original patrols are optional. An injured resident calls guards for help. Stun responding guards or lure them more than 3 tiles away to break their protection.');
+    el(root, 'p', 'hint', 'Wave leaders mark the ground. Dodge the scout’s second aim, leave the boat guard’s marked tile or step away from a shield sweep.');
+    el(root, 'p', 'hint', 'Harming residents or destroying property earns a local bounty. Repeat pillages bring faster, tougher reserves. Win a regular town raid to lower your bounty by one level or pay restitution from the map near the settlement.');
     el(root, 'p', 'hint', 'Ruins rebuild five minutes after you leave. Only towns earn shipment stamps.');
     if (receipt) el(root, 'p', 'hint', 'Shipment reported · ' + receipt).setAttribute('role', 'status');
     if (complete) {
@@ -134,7 +147,7 @@ export function openRaidSupplies(ui, back = null, receipt = '') {
       return;
     }
     if (g.townRaid) {
-      if (g.townRaid.pillage) button(root, 'Return to pillage', () => ui.closeModal(), 'primary');
+      if (g.townRaid.pillage || g.townRaid.guardDown) button(root, g.townRaid.pillage ? 'Return to pillage' : 'Return to raid', () => ui.closeModal(), 'primary');
       else button(root, 'Engage ' + g.townRaid.foe.name, () => { ui.closeModal(); goToRaidFoe(g); }, 'primary');
       return;
     }
@@ -164,7 +177,7 @@ export function openRaidSupplies(ui, back = null, receipt = '') {
       button(root, 'Return to Singapore', () => travel('Singapore'), 'primary');
       return;
     }
-    el(root, 'p', 'hint', 'For a regular town raid, follow the gold marker or tap Engage. Defeat the three guards and stay within 16 tiles of the town centre.');
+    el(root, 'p', 'hint', 'In a town raid, follow the gold marker or tap Engage. Use Intercept to attack reinforcements. Stay within 16 tiles of the centre.');
     for (const town of g.world.towns) {
       const place = TOWN_RAIDS.find(t => t.id === town.id);
       const nearby = Math.max(Math.abs(town.x - g.player.x), Math.abs(town.y - g.player.y)) <= 12;
@@ -196,6 +209,7 @@ export function openExpeditions(ui, back = null, overseas = false) {
       line(root, 'banner', 'assets/world/obj-home_chest.webp', 'Departing Singapore · Solo exploration',
         'Choose a country', 'Roam freely, gather resources, hunt bosses and take town quests. Open the local map to find a raid or return home for free.');
       button(root, 'Supplies Across the Straits · Raid guide', () => openRaidSupplies(ui, departures), 'primary');
+      raidCampaignPanel(ui, root, departures);
       const options = el(root, 'div', 'routes');
       const alert = el(root, 'p', 'alert');
       alert.setAttribute('role', 'status');
@@ -225,7 +239,7 @@ export function openExpeditions(ui, back = null, overseas = false) {
       const cleared = EXPEDITIONS.reduce((sum, p) => sum + (g.expeditions?.[p.id]?.length || 0), 0);
       line(root, 'banner', 'assets/world/obj-home_chest.webp', 'Solo expeditions · ' + cleared + ' / 40 cleared',
         'Choose your next descent', 'Solve the lock, beat the sentry and choose a route to the boss. Each first clear earns a piece of gear.');
-      button(root, 'Overseas · Malaysia & Indonesia', departures, 'primary');
+      button(root, 'Overseas raids · Malaysia & Indonesia', departures, 'primary');
       const list = el(root, 'div', 'routes');
       for (const place of EXPEDITIONS) {
         const count = g.expeditions?.[place.id]?.length || 0;

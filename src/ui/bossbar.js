@@ -110,7 +110,7 @@ function encounterWarning(game, boss) {
 
 /** Keep the guard's warnings when the player switches to the building. */
 export function battleBarTarget(game, foe) {
-  if (game.townRaid?.pillage && foe === game.townRaid.foe) {
+  if (game.townRaid && foe === game.townRaid.foe) {
     for (const n of [game.player.target, game.worldSelection?.ref]) {
       if ((n?.siegeBuilding || n?.raidWatch || n?.raidResident) && n.alive && n.hp > 0) return n;
     }
@@ -132,11 +132,18 @@ function levelXpBadge(fightLevel, foe, selected = false) {
     label: selected ? 'Building · ' + Math.ceil(100 * foe.hp / foe.maxHp) + '%' : 'Pillage',
     detail: 'Buildings count as constructs. Use auto attacks and active skills to destroy them. Razing the current guard’s post stuns them for 3 seconds.',
   };
-  if (foe?.raidResident) return { label: foe.def.occupation, detail: 'Optional · Open Targets for occupation loot.' };
-  if (foe?.raidWatch) return { label: 'Town patrol', detail: foe.def.examine };
+  if (foe?.raidResident) {
+    const cover = foe.protectedBy;
+    return cover ? { label: 'Guarded · −50% damage', detail: cover.name + ' protects this resident. Stun the guard or draw them more than 3 tiles away.' }
+      : { label: foe.def.occupation, detail: 'Optional · Attacking calls nearby guards. Open Targets for occupation loot.' };
+  }
+  if (foe?.raidWatch) return {
+    label: foe.reinforcement ? 'Reinforcement' : 'Town patrol',
+    detail: (foe.reinforcement ? 'Defeat this guard to win. ' : 'Optional. ') + foe.def.examine,
+  };
   if (foe?.townRaid) return {
     label: 'Raid · Cargo',
-    detail: 'Defeat all three raid opponents to earn supplies and coins. Raid opponents give no damage or kill XP.',
+    detail: 'Defeat the three street guards and all reinforcements for cargo and coins. During Pillage, raze every building too.',
   };
   if (!fightLevel || !foe?.def?.level) return null;
   const bonus = foeLevelXpPercent(fightLevel, foe.def);
@@ -356,10 +363,17 @@ function fullPortrait(img, foe, owner) {
   });
 }
 
+function attackLabel(foe) {
+  if (foe.raidResident) return 'Attack ' + foe.def.occupation;
+  if (foe.raidWatch) return foe.reinforcement ? 'Attack reinforcement' : 'Attack patrol';
+  if (foe.siegeBuilding) return 'Attack building';
+  return '';
+}
+
 function renderPortrait(button, foe, owner) {
   const kind = foeKind(foe);
   button.dataset.foeKind = foe.siegeBuilding ? 'building' : kind;
-  button.title = foe.raidResident ? 'Attack ' + foe.def.occupation : foe.raidWatch ? 'Attack patrol' : foe.siegeBuilding ? 'Attack building' : `${FOE_KIND_LABELS[kind]} · Open in the Monster Codex`;
+  button.title = attackLabel(foe) || `${FOE_KIND_LABELS[kind]} · Open in the Monster Codex`;
   button.setAttribute('aria-label', foe.siegeBuilding || foe.raidWatch || foe.raidResident ? 'Attack ' + foe.name : `${foe.name}, ${FOE_KIND_LABELS[kind]}. Open in the Monster Codex.`);
   if (kind === 'boss') button.dataset.bossArmour = foe.def.armourType || 'thick';
   else delete button.dataset.bossArmour;
@@ -529,7 +543,7 @@ export function renderBossBar(ui, boss) {
     if (pe) renderPortrait(pe, boss, () => ui._bossPortraitFor);
   }
   if (pe) {
-    const title = [m.name, m.level, details, boss.raidResident ? 'Attack ' + boss.def.occupation : boss.raidWatch ? 'Attack patrol' : boss.siegeBuilding ? 'Attack building' : 'Open Monster Codex'].filter(Boolean).join(' · ');
+    const title = [m.name, m.level, details, attackLabel(boss) || 'Open Monster Codex'].filter(Boolean).join(' · ');
     if (pe.title !== title) pe.title = title;
   }
   // A flash on the portrait when the foe takes a hit. Two classes with the same

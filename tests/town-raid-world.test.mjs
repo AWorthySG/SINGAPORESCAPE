@@ -1,4 +1,8 @@
 import './seed.mjs';
+import { finishWaves } from './raid-wave-helper.mjs';
+import { raidCampaign, raidCoins } from '../src/game/raidCampaign.js';
+import { raidDefenceStatus, raidWavePlan } from '../src/game/raidDefence.js';
+import { payRestitution, readSettlementMemory, settlementMemory } from '../src/game/settlementMemory.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { raceOf } from '../src/data/races.js';
@@ -112,6 +116,7 @@ test('each raid takes three distinct streets on the current map and pays once pe
             assert.equal(defeatRaidFoe(g, foe), false);
             assert.equal(player.target, null);
           }
+          finishWaves(g);
           assert.equal(g.townRaid, null);
           assert.equal(world.groundItems.length, 0);
           assert.equal(npcs.length, count);
@@ -203,6 +208,7 @@ test('the three optional street objectives apply once and only pay on victory', 
   assert.ok(boss.stunTicks > 0);
   assert.deepEqual(bonus.map(([id]) => g.inventory.count(id)), before);
   finishStreet();
+  finishWaves(g);
   assert.equal(g.inventory.count('coins') - coins, Math.round(1.6 * EXPEDITION_TIERS[0].coins));
   for (const [i, [id, qty]] of bonus.entries()) assert.equal(g.inventory.count(id) - before[i], qty);
   assert.equal(readExpeditions(g.expeditions)[place.id][0].secured, 3);
@@ -217,6 +223,7 @@ test('pillage accepts either attack order, pays once and leaves temporary ruins'
       const stand = (x, y) => Object.assign(player, { x, y, tx: x, ty: y, fx: x, fy: y });
       stand(x, y);
       const coins = g.inventory.count('coins');
+      const prize = raidCoins(g, 0, 0, true);
       if (place.port) assert.equal(startTownRaid(g, place, 0), false);
       assert.ok(startTownRaid(g, place, 0, true), place.id);
       const raid = g.townRaid;
@@ -261,11 +268,12 @@ test('pillage accepts either attack order, pays once and leaves temporary ruins'
         assertBuildingDrops(g, target.siegeBuilding, before);
         assert.equal(g.killNpc(target), false);
       }
+      finishWaves(g);
       assert.equal(g.townRaid, null);
       assert.ok(raid.watch.every(n => !g.hasNpc(n)));
       assert.ok(locals.every(n => g.hasNpc(n) && !n.attackable));
       assert.equal(payExpedition(g, raid), null);
-      assert.equal(g.inventory.count('coins'), coins + Math.round(EXPEDITION_TIERS[0].coins * 1.5));
+      assert.equal(g.inventory.count('coins'), coins + prize);
       assert.equal(readExpeditions(g.expeditions)[place.id][0].wins, 1);
       assert.deepEqual(readSiegeRuins(g.siegeRuins)[place.id].fallen, siegeRoles(place));
       assert.ok(siegeRemaining(g, place.id));
@@ -474,7 +482,7 @@ test('residents only change for the local pillage, pay once and return to work',
   assert.ok(g._autoPickTarget().raidResident);
   const target = raid.residents.find(n => n.npcId === local.npcId);
   assert.ok(goToRaidPerson(g, target));
-  target.takeDamage(target.hp);
+  target.takeDamage(target.hp * 2);
   assert.ok(g.killNpc(target));
   const items = g.world.groundItems;
   const first = items.length;
@@ -492,4 +500,84 @@ test('residents only change for the local pillage, pay once and return to work',
   assert.equal(startTownRaid(g, place, 0, true), false);
   assert.ok(changeCountry(g));
   assert.equal(items.length, 0);
+});
+
+test('a local alarm brings a guard, protection breaks on stun and restitution stays local', () => {
+  const g = traveller('Malaysia'), place = TOWN_RAIDS[0];
+  assert.ok(startTownRaid(g, place, 0, true));
+  const raid = g.townRaid;
+  const [person, second] = raid.residents;
+  const guard = raid.watch[0];
+  for (const n of raid.watch) n.stunTicks = 2;
+  Object.assign(guard, { x: person.x + 1, y: person.y, stunTicks: 0 });
+  const hp = person.hp;
+  person.takeDamage(0);
+  assert.equal(raidDefenceStatus(g, raid).caller, null);
+  person.takeDamage(4);
+  assert.equal(guard.respondingTo, person);
+  assert.equal(guard.target, g.player);
+  assert.equal(person.protectedBy, guard);
+  assert.equal(person.hp, hp - 2);
+  assert.equal(raidDefenceStatus(g, raid).caller, person);
+  guard.stunTicks = 3;
+  person.takeDamage(4);
+  assert.equal(person.hp, hp - 6);
+  assert.equal(settlementMemory(g, place).heat, 1);
+  second.takeDamage(2);
+  assert.equal(settlementMemory(g, place).heat, 2);
+  assert.equal(settlementMemory(g, TOWN_RAIDS[1]).heat, 0);
+  g.inventory.add('coins', 1000);
+  assert.equal(payRestitution(g, place), false);
+  stopTownRaid(g);
+  g.settlementMemory = readSettlementMemory(g.settlementMemory);
+  const before = g.inventory.count('coins');
+  const { bounty, witness } = settlementMemory(g, place);
+  assert.equal(witness, person.name);
+  assert.ok(payRestitution(g, place));
+  assert.equal(payRestitution(g, place), false);
+  assert.equal(g.inventory.count('coins'), before - bounty);
+  assert.equal(settlementMemory(g, place).heat, 0);
+  person.takeDamage(5);
+  assert.equal(settlementMemory(g, place).heat, 0);
+});
+
+test('watchtower loss delays the pending wave and withdrawal cancels all arrivals', () => {
+  const g = traveller('Indonesia'), place = TOWN_RAIDS[3];
+  g.ui = null;
+  assert.ok(startTownRaid(g, place, 0, true));
+  const raid = g.townRaid;
+  const raze = n => { n.takeDamage(n.hp); assert.ok(g.killNpc(n)); };
+  const tower = raid.targets.find(n => n.siegeBuilding.sight === 'watchtower');
+  const [first] = raidWavePlan(place, 0, true);
+  for (const target of raid.targets.filter(n => n !== tower).slice(0, first.at)) raze(target);
+  const due = raid.defence.queue[0].due;
+  raze(tower);
+  assert.equal(raid.defence.queue[0].due, due + 5);
+  g.tickCount = due;
+  tickTownRaid(g);
+  assert.equal(raidDefenceStatus(g, raid).remaining, 0);
+  g.tickCount += 5;
+  tickTownRaid(g);
+  const reserve = raidDefenceStatus(g, raid).priority;
+  assert.ok(reserve.reinforcement);
+  assert.equal(g._autoPickTarget(), reserve);
+  assert.ok(goToRaidPerson(g, reserve));
+  stopTownRaid(g);
+  g.tickCount += 50;
+  tickTownRaid(g);
+  assert.ok(!g.hasNpc(reserve) && !g.npcs.some(n => n.townRaid));
+  assert.equal(raidCampaign(g).marks, 0);
+});
+
+test('campaign marks count each tier once, with old village wins proving a pillage', () => {
+  const row = { wins: 17, best: 1, clean: false };
+  const g = { expeditions: readExpeditions({
+    [TOWN_RAIDS[0].id]: [row, { ...row, pillaged: true }],
+    [VILLAGE_RAIDS[0].id]: [row],
+  }) };
+  const campaign = raidCampaign(g);
+  assert.equal(campaign.maximum, 96);
+  assert.equal(campaign.marks, 5);
+  assert.equal(campaign.rank.bonus, 5);
+  assert.equal(raidCoins(g, 3), EXPEDITION_TIERS[3].coins * 1.8);
 });

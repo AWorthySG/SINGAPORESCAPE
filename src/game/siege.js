@@ -75,10 +75,7 @@ export function preparePillage(g, raid) {
   if (sites.some(obj => !obj)) return false;
   raid.buildings = sites;
   raid.razed = 0;
-  raid.watch = [];
-  raid.residents = [];
   raid.lootedResidents = 0;
-  raid.priority = 0;
   raid.targets = sites.map((obj, i) => {
     const target = new BuildingTarget(raid, obj, i);
     obj.siege = { ...state(100), active: true, target };
@@ -205,8 +202,10 @@ export function pillageTarget(g, raid, picked, inReachOnly = false) {
   const available = n => n?.alive && n.hp > 0 && n !== g._pickSkip &&
     (g._autoSkip.get(n.entityId) || 0) <= g.tickCount && (!inReachOnly || distance(n) <= g.attackRange());
   if (picked?.townRaid && available(picked) &&
-      (picked === raid.foe || raid.targets.includes(picked) || raid.watch.includes(picked) || raid.residents.includes(picked))) return picked;
+      (picked === raid.foe || raid.targets?.includes(picked) || raid.watch.includes(picked) || raid.residents.includes(picked))) return picked;
   const nearest = list => list.filter(available).sort((a, b) => distance(a) - distance(b))[0];
+  const reserves = nearest(raid.watch.filter(n => n.reinforcement));
+  if (!raid.pillage) return reserves || (available(raid.foe) ? raid.foe : null);
   // Residents are optional. Only seek them out on an explicit order.
   if (raid.priority === 2) {
     const resident = nearest(raid.residents);
@@ -216,6 +215,7 @@ export function pillageTarget(g, raid, picked, inReachOnly = false) {
   if (raid.priority === 1 && building) return building;
   const threat = nearest(raid.watch.filter(n => n.target === g.player));
   if (threat && distance(threat) <= Math.max(3, g.attackRange())) return threat;
+  if (reserves) return reserves;
   if (available(raid.foe)) return raid.foe;
   const post = raid.targets[raid.district];
   if (available(post)) return post;

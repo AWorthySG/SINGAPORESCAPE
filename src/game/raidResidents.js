@@ -1,22 +1,43 @@
 // During a pillage a resident keeps their name, picture and position. Park
 // the service actor so late hits cannot damage a shopkeeper after the raid.
+import { guardCover, raiseAlarm } from './raidDefence.js';
 import { NPC } from './npc.js';
 import { chebyshev } from '../core/utils.js';
 import { findPath } from '../engine/pathfinding.js';
 import { OVERSEAS_RESIDENTS } from '../data/overseasResidents.js';
 
 class ResidentTarget extends NPC {
-  constructor(person, raid) {
+  constructor(g, person, raid) {
     const { name, occupation, examine } = person.def;
-    const health = Math.max(6, Math.round(raid.dps * 1.6 * raid.rules.hp));
+    const health = Math.max(20, Math.round(raid.dps * 7.5 * raid.rules.hp));
     const hpScale = Math.max(1, Math.ceil(health / 100000));
     const definition = {
       name, occupation, examine, level: raid.level, sprite: 'humanoid', family: person.npcId,
-      maxHp: Math.round(health / hpScale), hpScale, defence: 1, maxHit: 0,
+      maxHp: Math.round(health / hpScale), hpScale, defence: Math.max(1, Math.round(raid.level * .7)), maxHit: 0,
       attackable: true, noDice: true, aggressive: false, dropTable: [],
     };
     super(person.npcId, person.x, person.y, 0, { definition });
+    this.game = g;
+    this.raid = raid;
+    this.callUntil = this.alertUntil = 0;
     this.temporary = this.townRaid = this.raidResident = true;
+  }
+
+  get protectedBy() {
+    return this.alive && this.alertUntil > this.game.tickCount ? guardCover(this.raid, this) : null;
+  }
+
+  // All damaging attacks arrive here, including splashes, companions and
+  // damage over time. Alert before applying even a lethal first blow.
+  takeDamage(damage) {
+    if (!this.alive || this.hp <= 0 || this.game.townRaid !== this.raid || !(damage > 0)) return this.hp;
+    raiseAlarm(this.game, this.raid, this);
+    if (this.protectedBy) {
+      const reduced = damage / 2 + (this.half || 0);
+      damage = Math.floor(reduced);
+      this.half = reduced - damage;
+    }
+    return super.takeDamage(damage);
   }
 
   // A taunt or a landed blow can't turn a bystander into a guard. On the
@@ -45,7 +66,7 @@ class ResidentTarget extends NPC {
 export function deployResidents(g, raid) {
   const locals = g.npcs.filter(n => n.alive && !n.temporary && !n.attackable &&
     OVERSEAS_RESIDENTS[n.npcId]?.settlement === raid.place.id);
-  raid.residents = locals.map(person => new ResidentTarget(person, raid));
+  raid.residents = locals.map(person => new ResidentTarget(g, person, raid));
   raid.locals = locals;
   g._npcIndex.sync().remove(new Set(locals));
   if (locals.includes(g.worldSelection?.ref)) g.worldSelection = null;
