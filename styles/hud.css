@@ -418,6 +418,7 @@ body #boss-bar:not(.hidden) {
 
 #boss-bar-race {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   min-height: calc(17px * var(--boss-card-scale));
@@ -427,6 +428,26 @@ body #boss-bar:not(.hidden) {
 }
 #boss-bar-race img { flex: none; width: calc(17px * var(--boss-card-scale)); height: auto; object-fit: contain; }
 #boss-bar-race [hidden] { display: none; }
+/* Use the race row so the bonus never crowds out the name or warning.
+   On a narrow phone card the whole badge wraps under the race. */
+#boss-bar-race .bb-level-xp {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-inline-start: auto;
+  padding: 2px 7px;
+  border-radius: 9px;
+  color: #153438;
+  background: var(--ho-gold, #ffdc8d);
+  font-weight: 900;
+  font-size: max(12px, 1em);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: none;
+}
+@media (hover: hover) {
+  #boss-bar-race .bb-level-xp { pointer-events: auto; cursor: help; }
+}
 
 #game-root #ability-buttons .ability-btn.queued {
   outline: 2px solid #ffdc8d;

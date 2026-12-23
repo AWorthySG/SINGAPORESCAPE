@@ -94,7 +94,7 @@ function strike(g, foe, damage, tint, aoe) {
   const dealt = Math.min(foe.hp, Math.max(1, Math.round(damage)));
   foe.takeDamage(dealt);
   g.addHitsplat(foe, dealt, { tint, aoe });
-  const mult = g.combatXpMult();
+  const mult = g.combatXpMult(foe);
   for (const { skill, xp } of g._styleXp(dealt)) g.skills.addXp(skill, xp * mult);
   return dealt;
 }

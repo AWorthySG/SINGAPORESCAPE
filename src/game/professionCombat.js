@@ -163,7 +163,7 @@ export function professionHit(game, target, dmg = 0) {
     const per = Math.max(1, Math.round(dmg * strike.burn));
     const dealt = game._applyAttackDot(target, BURN.shares * per, BURN.tint);
     if (dealt > 0) {
-      const mult = game.combatXpMult();
+      const mult = game.combatXpMult(target);
       for (const { skill, xp } of game._styleXp(dealt)) game.skills.addXp(skill, xp * mult);
     }
   }
