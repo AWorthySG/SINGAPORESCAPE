@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { raceOf } from '../src/data/races.js';
 import { getItem } from '../src/data/items.js';
 import { siegeRoles } from '../src/data/raidDistricts.js';
-import { buildingLoot, rollBuildingLoot } from '../src/game/buildingLoot.js';
+import { OVERSEAS_RESIDENTS } from '../src/data/overseasResidents.js';
+import { buildingLoot, rollBuildingLoot, residentLoot, rollResidentLoot } from '../src/game/buildingLoot.js';
 import { EXPEDITION_TIERS } from '../src/data/expeditions.js';
 import { expeditionQuality, expeditionReward } from '../src/data/expeditionRewards.js';
 import { orderSiege, readSiegeRuins, refreshRuins, siegeRemaining } from '../src/game/siege.js';
@@ -16,7 +17,7 @@ import { Game } from '../src/game/game.js';
 import { prepareCountry, changeCountry } from '../src/game/overseasTravel.js';
 import { payExpedition, readExpeditions } from '../src/game/expeditions.js';
 import { raidCargo } from '../src/game/raidSupplies.js';
-import { startTownRaid, stopTownRaid, defeatRaidFoe, tickTownRaid, goToRaidFoe, goToRaidBuilding } from '../src/game/townRaid.js';
+import { startTownRaid, stopTownRaid, defeatRaidFoe, tickTownRaid, goToRaidFoe, goToRaidBuilding, goToRaidPerson } from '../src/game/townRaid.js';
 
 function traveller(country) {
   const g = new Game({ wildTrees: false });
@@ -221,6 +222,9 @@ test('pillage accepts either attack order, pays once and leaves temporary ruins'
       const raid = g.townRaid;
       assert.equal(raid.targets.length, place.port ? 9 : 23);
       assert.equal(raid.watch.length, 3);
+      assert.equal(raid.residents.length, place.port ? 3 : 6);
+      assert.ok(raid.residents.every(n => n.attackable && n.raidResident));
+      const locals = raid.locals.slice();
       assert.ok(raid.watch.every(n => n.attackable && raceOf(n.def, n.npcId) === 'humanoid'));
       assert.ok(raid.targets.every(n => n.attackable && n.siegeBuilding.siege.target === n));
       for (let i = 0; i < 3; i++) {
@@ -259,6 +263,7 @@ test('pillage accepts either attack order, pays once and leaves temporary ruins'
       }
       assert.equal(g.townRaid, null);
       assert.ok(raid.watch.every(n => !g.hasNpc(n)));
+      assert.ok(locals.every(n => g.hasNpc(n) && !n.attackable));
       assert.equal(payExpedition(g, raid), null);
       assert.equal(g.inventory.count('coins'), coins + Math.round(EXPEDITION_TIERS[0].coins * 1.5));
       assert.equal(readExpeditions(g.expeditions)[place.id][0].wins, 1);
@@ -412,7 +417,7 @@ test('buildings first, human patrols and out-of-order ruins are independent of s
   g.ui = null;
   assert.ok(startTownRaid(g, place, 0, true));
   const raid = g.townRaid;
-  raid.buildingsFirst = true;
+  raid.priority = 1;
   g.toggleAutoBattle(true);
   g._engageAutoPick();
   assert.ok(g.player.target?.siegeBuilding);
@@ -432,4 +437,59 @@ test('buildings first, human patrols and out-of-order ruins are independent of s
   const old = { [place.id]: { count: 2, until: Date.now() + 30000 } };
   assert.deepEqual(readSiegeRuins(old)[place.id].fallen, ['street', 'hall']);
   assert.equal(g.npcs.some(n => n.townRaid), false);
+});
+
+
+test('occupation drops match every resident and scale with difficulty', () => {
+  for (const [id, person] of Object.entries(OVERSEAS_RESIDENTS)) {
+    assert.ok(person.occupation && person.settlement);
+    const stock = residentLoot(id, 0);
+    assert.equal(stock.chance, .2);
+    assert.equal(stock.goods.length, 2);
+    for (const [item, qty] of [...stock.goods, stock.bonus]) {
+      assert.ok(getItem(item).name && Number.isSafeInteger(qty) && qty > 0);
+    }
+    for (const tier of EXPEDITION_TIERS.keys()) {
+      const scale = ([item, qty]) => [item, qty * (tier + 1)];
+      const guaranteed = stock.goods.map(pair => [...scale(pair), 'common']);
+      assert.deepEqual(rollResidentLoot(id, tier, () => .2), guaranteed);
+      assert.deepEqual(rollResidentLoot(id, tier, () => 0), [...guaranteed, [...scale(stock.bonus), 'rare']]);
+    }
+  }
+});
+
+test('residents only change for the local pillage, pay once and return to work', () => {
+  const g = traveller('Malaysia'), place = TOWN_RAIDS[0];
+  g.ui = null;
+  const local = g.npcs.find(n => n.npcId === place.id + '_shop');
+  const other = g.npcs.find(n => n.npcId === 'village_melaka_potter');
+  assert.ok(startTownRaid(g, place, 0));
+  assert.ok(g.hasNpc(local) && !local.attackable);
+  stopTownRaid(g);
+  assert.ok(startTownRaid(g, place, 0, true));
+  const raid = g.townRaid;
+  assert.ok(g.hasNpc(other) && !other.attackable);
+  assert.ok(!g.hasNpc(local));
+  raid.priority = 2;
+  assert.ok(g._autoPickTarget().raidResident);
+  const target = raid.residents.find(n => n.npcId === local.npcId);
+  assert.ok(goToRaidPerson(g, target));
+  target.takeDamage(target.hp);
+  assert.ok(g.killNpc(target));
+  const items = g.world.groundItems;
+  const first = items.length;
+  const expected = rollResidentLoot(target.npcId, 0, () => first === 3 ? 0 : 1);
+  assert.deepEqual(items.map(d => [d.id, d.qty, d.rarity]), expected);
+  assert.equal(g.killNpc(target), false);
+  assert.equal(items.length, first);
+  assert.equal(raid.lootedResidents, 1);
+  assert.equal(raid.razed, 0);
+  assert.equal(raid.guardDown, false);
+  stopTownRaid(g);
+  assert.equal(goToRaidPerson(g, target), false);
+  assert.ok(g.hasNpc(local) && !local.attackable && local.def.shop === 'general');
+  assert.ok(readSiegeRuins(g.siegeRuins)[place.id].residentLoot);
+  assert.equal(startTownRaid(g, place, 0, true), false);
+  assert.ok(changeCountry(g));
+  assert.equal(items.length, 0);
 });

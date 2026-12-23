@@ -6,15 +6,16 @@ import { PORT_SIGHTS, portArtKey, portArtSrc } from '../data/portArchitecture.js
 import { siegeRoles } from '../data/raidDistricts.js';
 import { SETTLEMENT_RAIDS } from '../data/townRaids.js';
 import { raidCargo, RAID_COIN_BONUS, PILLAGE_COIN_BONUS } from '../game/raidSupplies.js';
-import { buildingLoot } from '../game/buildingLoot.js';
+import { OVERSEAS_RESIDENTS } from '../data/overseasResidents.js';
+import { buildingLoot, residentLoot } from '../game/buildingLoot.js';
 import { siegeRemaining } from '../game/siege.js';
-import { goToRaidBuilding } from '../game/townRaid.js';
+import { goToRaidBuilding, goToRaidPerson } from '../game/townRaid.js';
 import { RAID_PLANS, raidTask } from '../game/raidObjectives.js';
 import { PORT_BY_NODE } from '../data/portResources.js';
 import { entryIssue } from '../game/expeditions.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { overseasGoal, followOverseasGoal } from '../game/overseasQuests.js';
-import { actorPortrait, catalogueNodeArt } from '../render/sprites.js';
+import { actorPortrait, catalogueNodeArt, townPortrait } from '../render/sprites.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { openOverseasQuests } from './overseasQuests.js';
 
@@ -95,10 +96,10 @@ function icon(parent, place) {
   if (place.picture.tint) image.style.filter = place.picture.tint;
 }
 
-function buildingDrops(row, loot) {
+function pillageDrops(row, loot) {
   if (!loot) return;
   const list = node(row, 'ul', 'drops');
-  list.setAttribute('aria-label', 'Loot on destruction');
+  list.setAttribute('aria-label', 'Possible loot');
   const item = ([id, qty], bonus = false) => {
     const drop = node(list, 'li', 'drop');
     if (bonus) drop.classList.add('oa-bonus');
@@ -114,45 +115,55 @@ function buildingDrops(row, loot) {
 
 // Match by trade as well as local name, so searching "smithy" also finds
 // the Bastion brassworks. A search reveals loot even in a folded section.
-function siegeCatalogue(parent, place, buildings, tier, focus, attack = null) {
+function siegeCatalogue(parent, place, buildings, tier, focus, attack = null, residents = []) {
   const roles = siegeRoles(place);
   const search = node(parent, 'input', 'search');
   search.type = 'search';
-  search.placeholder = 'Find a building or drop';
-  search.setAttribute('aria-label', 'Search ' + place.name + ' buildings and loot');
+  search.placeholder = 'Find a building, person, trade or drop';
+  search.setAttribute('aria-label', 'Search ' + place.name + ' buildings, residents and loot');
   const groups = [], targets = [], totals = [];
   const types = { street: 'First guard', hall: 'Second guard', feature: 'Final guard', rest: 'Rest site', range: 'Cooking range' };
-  function section(label, keys) {
+  const residentIds = Object.keys(OVERSEAS_RESIDENTS).filter(id => OVERSEAS_RESIDENTS[id].settlement === place.id);
+  function section(label, keys, people = false) {
     if (!keys.length) return;
     const group = node(parent, 'details', 'sites');
     const summary = node(group, 'summary', 'sites-label');
     const rows = [];
-    for (const role of keys) {
-      const site = buildings.get(role);
-      if (!site) continue;
+    if (people) {
+      group.classList.add('oa-people');
+      node(group, 'p', 'pickup', 'Optional opponents. Each carries supplies from their trade. They return to work when Pillage ends.');
+    }
+    for (const key of keys) {
+      const site = buildings.get(key);
+      const person = people && OVERSEAS_RESIDENTS[key];
+      if (!site && !person) continue;
       const row = node(group, 'div', 'street');
-      icon(row, { picture: { src: portArtSrc(site.art) } });
-      node(row, 'strong', 'street-name', site.def.name);
-      const x = site.x + Math.floor((site.def.footprint?.[0] || 1) / 2);
-      const kind = role.replaceAll('_', ' ');
-      const type = types[role] || kind[0].toUpperCase() + kind.slice(1);
-      node(row, 'span', 'site-at', type + ' · ' + x + ', ' + (site.y + 1));
-      buildingDrops(row, buildingLoot(place.id, role, tier));
-      rows.push({ row, site, terms: kind + ' ' + row.textContent.toLowerCase() });
+      const name = person ? person.name : site.def.name;
+      const kind = key.replaceAll('_', ' ');
+      const type = types[key] || kind[0].toUpperCase() + kind.slice(1);
+      icon(row, { picture: person ? townPortrait(key) : { src: portArtSrc(site.art) } });
+      node(row, 'strong', 'street-name', name);
+      const actor = person && residents.find(n => n.npcId === key);
+      const target = () => person ? actor : site.siege?.target;
+      const location = person ? person.occupation : type + ' · ' +
+        (site.x + Math.floor((site.def.footprint?.[0] || 1) / 2)) + ', ' + (site.y + 1);
+      node(row, 'span', 'site-at', location);
+      pillageDrops(row, person ? residentLoot(key, tier) : buildingLoot(place.id, key, tier));
+      rows.push({ row, target, terms: (person ? '' : kind + ' ') + row.textContent.toLowerCase() });
       if (attack) {
-        const hit = button(row, 'hit', 'Attack', () => attack(site));
-        targets.push({ site, hit });
+        const hit = button(row, 'hit', 'Attack', () => attack(target()));
+        targets.push({ target, hit, name, people });
       }
     }
     const initial = keys.includes(focus || 'street');
     const updateCount = () => {
       let visible = 0, standing = 0;
-      for (const { row, site } of rows) {
+      for (const { row, target } of rows) {
         if (row.hidden) continue;
         visible++;
-        if (site.siege?.active) standing++;
+        if (target()?.alive) standing++;
       }
-      const count = attack ? standing + '/' + visible + ' standing' : visible;
+      const count = attack ? standing + '/' + visible + (people ? ' available' : ' standing') : visible;
       const title = label + ' · ' + count;
       if (summary.textContent !== title) summary.textContent = title;
       return visible;
@@ -166,10 +177,11 @@ function siegeCatalogue(parent, place, buildings, tier, focus, attack = null) {
       return count;
     });
   }
+  section(place.port ? 'Villagers' : 'Townsfolk', residentIds, true);
   section('Guarded sites', roles.slice(0, 3));
   section('Outer streets', roles.slice(3, 9));
   section('Landmarks & workstations', roles.slice(9));
-  const empty = node(parent, 'p', 'empty', 'No matching buildings or drops here.');
+  const empty = node(parent, 'p', 'empty', 'No matching buildings, residents or drops here.');
   empty.setAttribute('role', 'status');
   search.oninput = () => {
     const query = search.value.trim().toLowerCase();
@@ -182,13 +194,14 @@ function siegeCatalogue(parent, place, buildings, tier, focus, attack = null) {
   // buttons so a collapse can't reset the search, scroll or keyboard focus.
   return () => {
     for (const updateCount of totals) updateCount();
-    for (const { site, hit } of targets) {
-      const hp = site.siege?.active ? Math.ceil(site.siege.hp) : 0;
-      const text = hp ? 'Attack · ' + hp + '%' : 'Razed';
+    for (const { target, hit, name, people } of targets) {
+      const n = target();
+      const hp = n?.alive ? Math.ceil(n.hp * 100 / n.maxHp) : 0;
+      const text = hp ? 'Attack · ' + hp + '%' : people ? 'Defeated' : 'Razed';
       if (hit.textContent === text) continue;
       hit.disabled = !hp;
       hit.textContent = text;
-      hit.setAttribute('aria-label', site.def.name + ' · ' + text);
+      hit.setAttribute('aria-label', name + ' · ' + text);
     }
   };
 }
@@ -203,12 +216,14 @@ function openPillageTargets(ui, raid) {
     root.classList.add('oa-picker');
     const header = node(root, 'strong', 'street-name');
     const buildings = new Map(raid.buildings.map(site => [site.sight, site]));
-    const update = siegeCatalogue(root, raid.place, buildings, raid.tier, raid.structure?.sight, site => {
-      const target = site.siege?.target;
+    const focus = g.player.target?.raidResident ? g.player.target.npcId
+      : raid.priority === 2 || !raid.structure ? raid.residents[0]?.npcId : raid.structure.sight;
+    const update = siegeCatalogue(root, raid.place, buildings, raid.tier, focus, target => {
       if (g.townRaid !== raid || !target?.alive || !target.hp) return;
       ui.closeModal();
-      goToRaidBuilding(g, target);
-    });
+      if (target.raidResident) goToRaidPerson(g, target);
+      else goToRaidBuilding(g, target);
+    }, raid.residents);
     const refresh = () => {
       if (g.townRaid !== raid) return ui.closeModal();
       const progress = raid.razed === buildings.size ? 'All buildings razed. Defeat the remaining guards.'
@@ -332,8 +347,8 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       const buildings = new Map();
       if (pillage) {
         for (const obj of world.objects) if (obj.portTown === place.id && obj.sight) buildings.set(obj.sight, obj);
-        node(planBody, 'p', 'tactics', 'Attack any building with weapons, skills, rams or torches. Bring down the current guard’s building to stun it for 3 seconds. Auto Battle can prioritise buildings or guards. You can fight or evade the three human patrol members.');
-        node(planBody, 'p', 'pickup', 'You automatically collect each building’s loot, even if you leave early. Buildings return after 5 minutes.');
+        node(planBody, 'p', 'tactics', 'Attack any building with weapons, skills, rams or torches. Bring down the current guard’s building to stun it for 3 seconds. Auto Battle can prioritise guards, buildings or residents. Patrol members and residents are optional.');
+        node(planBody, 'p', 'pickup', 'Keep loot from buildings and residents even if you withdraw. Collecting either starts a 5-minute cooldown for this settlement.');
         siegeCatalogue(planBody, place, buildings, tier, focus?.portTown === place.id && focus.sight);
         node(planBody, 'strong', 'street-name', 'Guard order & optional objectives');
       }

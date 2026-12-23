@@ -112,7 +112,7 @@ export function openRaidSupplies(ui, back = null, receipt = '') {
         : 'Singapore’s stallholders need fresh supplies. Clear one town in each country and report each shipment in Singapore. Keep the goods for your own recipes and gear.');
     el(root, 'p', 'hint', 'On each street, use Go to mark or move onto the mint square before the foe falls. Each objective adds local materials and +' + RAID_COIN_BONUS + '% coins on victory. Secure all three to double the base cargo. Watch for a new attack pattern at half boss HP.');
     el(root, 'p', 'hint', 'Choose Pillage on the map. Open Siege plan & loot to search by building or item. Attack any building with your weapons, skills, ram or torch. You keep each building’s drops even if you leave early.');
-    el(root, 'p', 'hint', 'Open Targets to attack a specific building. With Auto Battle, switch between Buildings first and Guards first. Defeat all three guards and raze every building to earn extra coins, timber and ore. Fighting the human patrol is optional. Stay within 24 tiles of the centre during Pillage.');
+    el(root, 'p', 'hint', 'Open Targets to attack a specific building. With Auto Battle, choose Guards first, Buildings first or Residents first. Defeat all three guards and raze every building to earn extra coins, timber and ore. Patrols and residents are optional. Search Targets by name, occupation or drop. Stay within 24 tiles of the centre during Pillage.');
     el(root, 'p', 'hint', 'Ruins rebuild five minutes after you leave. Only towns earn shipment stamps.');
     if (receipt) el(root, 'p', 'hint', 'Shipment reported · ' + receipt).setAttribute('role', 'status');
     if (complete) {

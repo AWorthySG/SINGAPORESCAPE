@@ -1,5 +1,5 @@
 import { chooseAutoStrike } from './autoRotation.js';
-import { focusBuilding, pillageTarget, refreshRuins, siegeAction } from './siege.js';
+import { RAID_PRIORITIES, focusBuilding, pillageTarget, refreshRuins, siegeAction } from './siege.js';
 import { tickTownRaid, stopTownRaid, defeatRaidFoe, defeatRaidBuilding, goToRaidBuilding } from './townRaid.js';
 import { classDamageFactor } from './classDamage.js';
 import { awardFieldFind } from './fieldwork.js';
@@ -1978,7 +1978,7 @@ export class Game extends GameFields {
     // Loose drops aren't saved. Let the short pickup animation finish so
     // the next autosave records the ruins and their loot together.
     if ((++this.autosaveCounter >= AUTOSAVE_TICKS || soon) && !this.pendingStyleChoice &&
-        !(this.world.country && this.world.groundItems.some(item => item.fromBuilding && item.lootAt > this.tickCount))) {
+        !(this.world.country && this.world.groundItems.some(item => item.pillageSource && item.lootAt > this.tickCount))) {
       const first = this._savedTick === -Infinity;
       this.autosaveCounter = 0; this.saveSoon = false; this._savedTick = this.tickCount;
       autosave(this, first);
@@ -7001,10 +7001,10 @@ export class Game extends GameFields {
   }
 
   /** Fan out the drops briefly before automatic collection shows them flying to the pack. */
-  _autoLoot(loot, x, y, recovered = false, building = null) {
-    // Keep a building's bundles together through the bonus beam so the
+  _autoLoot(loot, x, y, recovered = false, pillageSource = null) {
+    // Keep each pillage target's bundles together through the bonus beam so the
     // pickup log can show a single receipt with the source and actual roll.
-    const buildingDelay = building && Math.max(...loot.map(([, , rarity]) => lootDelay(rarity)));
+    const pillageDelay = pillageSource && Math.max(...loot.map(([, , rarity]) => lootDelay(rarity)));
     let best = 'common';
     loot.forEach(([id, qty, rarity = 'common', q], i) => {
       const gi = this.world.addGroundItem(id, qty, x, y);
@@ -7015,8 +7015,8 @@ export class Game extends GameFields {
       gi.born = gameNow();
       gi.fromKill = true;
       gi.rarity = rarity;
-      if (building) gi.fromBuilding = building;
-      gi.lootAt = this.tickCount + (buildingDelay || lootDelay(rarity));       // rare drops linger so you see the beam
+      if (pillageSource) gi.pillageSource = pillageSource;
+      gi.lootAt = this.tickCount + (pillageDelay || lootDelay(rarity));       // rare drops linger so you see the beam
       if (RARITY[rarity].rank > RARITY[best].rank) best = rarity;
     });
     if (best !== 'common') {
@@ -7031,7 +7031,7 @@ export class Game extends GameFields {
     const p = this.player;
     const got = [], back = [];   // back: your own arrows, picked back up from a kill
     let quantity = 0, backQty = 0;
-    let special = false, buildingReceipts;
+    let special = false, pillageReceipts;
     // The bag is told once, after the sweep: a busy fight's dozens of drops a
     // tick each had every bag listener rescan the whole (late-game, huge) pack.
     const held = this.inventory.hold();
@@ -7044,11 +7044,11 @@ export class Game extends GameFields {
         if (added <= 0) continue;
         const rar = RARITY[gi.rarity];
         if (gi.recovered) { backQty += added; back.push(`${added} ${Rounds.ammoName(gi.id, added)}`); }
-        else if (gi.fromBuilding) {
-          buildingReceipts ??= new Map();
-          if (!buildingReceipts.has(gi.fromBuilding)) buildingReceipts.set(gi.fromBuilding, []);
+        else if (gi.pillageSource) {
+          pillageReceipts ??= new Map();
+          if (!pillageReceipts.has(gi.pillageSource)) pillageReceipts.set(gi.pillageSource, []);
           const bonus = gi.rarity === 'rare' ? ' (bonus)' : '';
-          buildingReceipts.get(gi.fromBuilding).push(`${added} × ${getItem(gi.id).name}${bonus}`);
+          pillageReceipts.get(gi.pillageSource).push(`${added} × ${getItem(gi.id).name}${bonus}`);
         } else {
           quantity += added;
           if (rar && rar.rank > 0) special = true;
@@ -7062,14 +7062,14 @@ export class Game extends GameFields {
         else gi.qty -= added;
       }
     } finally { if (held) this.inventory.release(); }
-    if (buildingReceipts) {
-      for (const [name, items] of buildingReceipts) this.msg(`${name} · Looted ${items.join(', ')}.`, 'level');
+    if (pillageReceipts) {
+      for (const [name, items] of pillageReceipts) this.msg(`${name} · Looted ${items.join(', ')}.`, 'level');
       this.saveSoon = true;
     }
     if (got.length) {
       this.msg(`You loot: ${got.join(', ')}.`, special ? 'level' : 'game', special ? undefined : { kind: 'loot', quantity });
     }
-    if (got.length || buildingReceipts) this.bus.emit('sfx', 'pickup');
+    if (got.length || pillageReceipts) this.bus.emit('sfx', 'pickup');
     // Folded into the loot row with the drops, so auto battle's kills stay quiet.
     if (back.length) this.msg(`You pick up ${back.join(', ')}.`, 'game', { kind: 'loot', quantity: backQty });
   }
@@ -8219,7 +8219,7 @@ export class Game extends GameFields {
     }
     this.msg(this.autoBattle
       ? this.townRaid?.pillage
-        ? 'Auto Battle · ' + (this.townRaid.buildingsFirst ? 'Buildings first' : 'Guards first') + '. Pick any building or defender to override.'
+        ? 'Auto Battle · ' + RAID_PRIORITIES[this.townRaid.priority] + '. Pick a target to override.'
         : 'Auto Battle is on. Move manually to turn it off.'
       : 'Auto battle off.', 'system');
     this.bus.emit('autobattle');

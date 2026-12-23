@@ -74,6 +74,7 @@ function describe({ kind, ref }) {
     const skill = SKILL_BY_ID[d.skill]?.name;
     return [d.name, [d.verb, skill && (skill + (d.level ? ' Lv ' + d.level : ''))].filter(Boolean).join(' · ')];
   }
+  if (ref.raidResident) return [ref.name, d.occupation + ' · ' + hudNumber(Math.ceil(ref.hp)) + ' HP'];
   if (ref.raidWatch) return [ref.name, 'Patrol · ' + hudNumber(Math.ceil(ref.hp)) + ' HP'];
   if (ref.siegeBuilding) return [ref.name, 'Building · ' + hudNumber(Math.ceil(ref.hp)) + ' HP'];
   if (!ref.attackable) return [ref.name, d.role === 'shop' ? 'Trade' : d.role === 'bank' ? 'Bank' : d.role === 'mark' ? 'Pickpocket' : 'Talk'];
@@ -179,7 +180,7 @@ export function installTouchTargeting(game, ui, input, title) {
     const { kind, ref } = first;
     if (preview && kind !== 'loot') {
       if (ref.def.examine) sheet.append(node('p', 'tt-hint', ref.def.examine));
-      const monster = kind === 'npc' && ref.attackable && !ref.siegeBuilding && !ref.raidWatch;
+      const monster = kind === 'npc' && ref.attackable && !ref.siegeBuilding && !ref.raidWatch && !ref.raidResident;
       const fishing = kind === 'obj' && ref.def.type === 'fishing';
       if (monster || fishing) {
         const more = node('button', 'tt-more', monster ? 'Monster Codex' : 'Choose bait or lure');
