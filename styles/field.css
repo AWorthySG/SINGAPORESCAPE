@@ -182,6 +182,24 @@
 #game-root #modal-body .fw-defence .fw-purpose { background: #dcedff; color: #1c4875; }
 #game-root #modal-body .fw-advice .fw-name { justify-content: start; }
 #game-root #modal-body .fw-advice .fw-name b { flex: 1 1 78px; }
+#game-root #modal-body .fw-advice .fw-where {
+  color: var(--wk-petrol);
+  font-weight: 900;
+  font-size: var(--fs-xs);
+}
+#game-root #modal-body .fw-trip .fw-place {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  background: var(--wk-cream-hi);
+  border-radius: 14px;
+  border: 2px solid var(--wk-ink);
+  font-size: var(--fs-sm);
+}
+#game-root #modal-body .fw-trip .fw-place > div { display: flex; align-items: center; gap: 9px; }
+#game-root #modal-body .fw-trip .fw-place > div > :first-child { flex: none; }
+#game-root #modal-body .fw-trip .fw-place button { background: #dcedff; }
+#game-root #modal-body .fw-trip label { display: grid; gap: 6px; min-width: 0; }
 #game-root #modal-body .fw-view .fw-advice button[aria-pressed="true"] {
   background: #e4f3e9;
   border-color: var(--wk-petrol);

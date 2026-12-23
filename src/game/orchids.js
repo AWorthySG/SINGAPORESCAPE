@@ -223,7 +223,8 @@ export class OrchidHouse {
   /** After a job: with auto gather on, straight on to the next in the house (or wait there); else stop. */
   _after(a) {
     const g = this.game;
-    if (!g.autoGather) { g.player.clearAction(); return; }
+    // A Fieldwork order chooses its own flower, including when to stop.
+    if (!g.autoGather || g._autoLife?.fieldTend) { g.player.clearAction(); return; }
     const next = this.nextJob(a.obj.house);
     if (next) this.start(next.pot, next.job, next.kind);
     else g.player.setAction({ type: 'orchid', obj: a.obj, job: 'wait', t: 0 });

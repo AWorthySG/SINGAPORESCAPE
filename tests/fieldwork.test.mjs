@@ -12,6 +12,8 @@ import { BOSS_ABILITIES } from '../src/data/bossAbilities.js';
 import { BOSS_MECHANICS } from '../src/data/bossMechanics.js';
 import { awardFieldFind, previewFieldwork, reworkGear } from '../src/game/fieldwork.js';
 import { fieldworkAdvice, fieldworkPick } from '../src/game/fieldworkAdvice.js';
+import { fieldGatherOptions, fieldGatherPlan, startFieldGather } from '../src/game/fieldGather.js';
+import { captureAwayWork } from '../src/game/save.js';
 import { Game } from '../src/game/game.js';
 import { Inventory } from '../src/game/inventory.js';
 import { Equipment, isQuiver } from '../src/game/equipment.js';
@@ -162,6 +164,54 @@ test('Fieldwork suggests an available pair only when it improves on keeping or r
   assert.deepEqual(fieldworkPick(advice, 'offence', bag), { best: bamboo, ready: bark, free: current });
   bag.add(bamboo.material, 2);
   assert.deepEqual(fieldworkPick(advice, 'defence', bag), { best: bark, ready: null, free: restore });
+});
+
+test('a Fieldwork trip tracks actual finds, stops at the pair and leaves manual selections alone', () => {
+  const g = new Game({ layout: 'singapore', wildTrees: false });
+  g.newGame();
+  g.chooseClass('swordsman');
+  const bag = g.inventory, material = 'field_find_logs';
+  bag.add('bronze_axe', 1);
+  bag.add(material, 1);
+  g.gatherPicks.add('tree');
+  g.gatherPicks.add('oak_tree');
+  g.lastGatherObjId = 'oak_tree';
+  const picks = [...g.gatherPicks];
+  const option = fieldGatherOptions(g, material).find(o => o.key === 'tree');
+  assert.equal(fieldGatherPlan(g, material, option).missing, 1);
+  assert.equal(startFieldGather(g, material, option.key), '');
+  assert.equal(g._autoLife.fieldFind, material);
+  assert.equal(g._autoLife.picks, undefined);
+  g.awayEnabled = g.backgroundEnabled = true;
+  assert.equal(captureAwayWork(g), undefined);
+  bag.add('logs', 10);
+  assert.equal(awardFieldFind(g, 'logs', 0, () => .2), false);
+  g._autoLifeTick();
+  assert.ok(g.autoGather);
+  assert.equal(awardFieldFind(g, 'logs', 1, () => .2), true);
+  assert.equal(awardFieldFind(g, 'logs', 1, () => .2), false);
+  g._autoLifeTick();
+  assert.equal(bag.count(material), FIELDWORK_COST);
+  assert.equal(g.autoGather, false);
+  assert.equal(g.player.action, null);
+  assert.equal(g.lastGatherObjId, 'oak_tree');
+  assert.deepEqual([...g.gatherPicks], picks);
+  assert.equal(fieldGatherPlan(g, material, option).missing, 0);
+  assert.ok(startFieldGather(g, material, option.key));
+  assert.equal(g.autoGather, false);
+});
+
+test('Fieldwork sources distinguish timed harvests, tackle requirements and durian seeds', () => {
+  const g = new Game({ layout: 'singapore', wildTrees: false });
+  const kinds = id => fieldGatherOptions(g, 'field_find_' + id);
+  assert.ok(kinds('raincap_mushroom').some(o => o.kind === 'raincap'));
+  assert.ok(kinds('beeswax').some(o => o.kind === 'hive'));
+  assert.ok(kinds('egg').some(o => o.kind === 'pen'));
+  const fish = kinds('raw_anchovy');
+  assert.ok(fish.length && fish.every(o => o.harvest === 'raw_anchovy'));
+  const farms = kinds('durian').filter(o => o.kind === 'farm');
+  assert.ok(farms.length > 1);
+  assert.equal(new Set(farms.map(o => o.key)).size, farms.length);
 });
 
 test('field monsters have accessible spawns and retired boss definitions remain for old records', () => {

@@ -101,7 +101,7 @@ export class FishSchools {
 
   _autoFollow(s) {
     const g = this.game, a = g.player.action;
-    if (!g.autoGather || g.autoQuest || a?.type !== 'fish' || a.releaseCatch || !a.obj
+    if (!g.autoGather || g.autoQuest || g._autoLife?.fieldFind || a?.type !== 'fish' || a.releaseCatch || !a.obj
       || a.obj.worldEvent || a.obj === s.obj || a.obj.objId !== s.obj.objId || this.at(a.obj)) return;
     const p = g.playerTile();
     if (chebyshev(p.x, p.y, s.obj.x, s.obj.y) > SCHOOL_AUTO) return;

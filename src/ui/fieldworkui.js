@@ -2,9 +2,11 @@ import { requestGameFrame } from '../core/loop-controller.js';
 import { FIELD_MATERIALS, FIELDWORK_COST, fieldGearId } from '../data/fieldMaterials.js';
 import { fieldBonus, fieldEffect } from '../data/fieldFittings.js';
 import { getItem } from '../data/items.js';
+import { SKILL_BY_ID } from '../data/skills.js';
 import { EQUIP_SLOTS } from '../game/equipment.js';
 import { previewFieldwork, reworkGear } from '../game/fieldwork.js';
 import { fieldworkAdvice, fieldworkPick } from '../game/fieldworkAdvice.js';
+import { fieldGatherOptions, fieldGatherPlan, startFieldGather } from '../game/fieldGather.js';
 import { STAT_LABELS } from '../game/gear.js';
 import { qualityName } from '../game/loot.js';
 import { itemIconSVG } from '../render/icons.js';
@@ -71,6 +73,7 @@ function adviceHTML(game, piece, advice, selected) {
     const label = keep ? (find ? getItem(find).name + ' fitted' : 'No stronger fitting') :
       find ? bonusText(fieldBonus(find, stats)) : 'Free to restore';
     const supply = find && !keep ? ` · ${bag.count(find)}/${FIELDWORK_COST} in bag` : '';
+    const hint = !keep && find && !bag.has(find, FIELDWORK_COST) ? '<span class="fw-where">Find &amp; gather →</span>' : '';
     const gain = keep ? 'Best as is' : gainText(current[side], pick[side]);
     const alternative = ready || (pick !== best && best !== current ? best :
       pick === best && free !== current && !bag.has(find, FIELDWORK_COST) ? free : null);
@@ -81,14 +84,75 @@ function adviceHTML(game, piece, advice, selected) {
       + (keep ? ' disabled' : ` data-recommend="${find || ''}" aria-pressed="${selected === find}"`) + '>'
       + `<span class="fw-purpose">${title}<b>${gain}</b></span>`
       + `<span class="fw-name">${itemIconSVG(find || piece.id, 34)}<b>${esc(name)}</b></span>`
-      + `<small>${esc(label)}</small><small>${metric}${supply}</small></button>${extra}</div>`;
+      + `<small>${esc(label)}</small><small>${metric}${supply}</small>${hint}</button>${extra}</div>`;
   }
   return `<div class="fw-heading"><span><b>Recommended for ${esc(className || 'Adventurer')}</b><br><small>${context} · Tap to preview</small></span><button type="button" data-refresh>Refresh</button></div>`
     + (requirement ? `<p>Preview only · Requires ${esc(requirement)} to equip.</p>` : '')
     + `<div class="fw-picks">${card('offence', 'Offence', 'Attack damage')}${card('defence', 'Defence', 'Effective HP')}</div>`
     + '<details><summary>How are these picks ranked?</summary>'
     + `<p>We compare this piece as it is now with every fitting in the same slot. Offence estimates sustained attack damage. Defence weighs HP, protection and the chance of being hit by ${esc(foe)}. Lifesteal breaks defensive ties.</p>`
-    + '<p>Tap a find to preview it. Only confirming spends finds. Refresh after your stats or target change.</p></details>';
+    + '<p>Tap a missing find for locations and Auto Gather. Only confirming a rework spends finds. Refresh after your stats or target change.</p></details>';
+}
+
+function openFindTrip(ui, piece, material, preferred) {
+  const game = ui.game, find = FIELD_MATERIALS.find(f => f.id === material);
+  const preview = () => openFieldwork(ui, piece.id, piece.quality, piece.slot, material);
+  const returnTask = {
+    label: 'Return to Fieldwork', detail: find.name,
+    resume(done, current) { if (current()) { done(); preview(); } },
+  };
+  ui.openModal('Find & gather', body => {
+    const options = fieldGatherOptions(game, material);
+    const zone = spot => spot && game.world.zoneAt(spot.x, spot.y)?.name;
+    const draw = (selected, notice = '') => {
+      const option = options.find(o => o.key === selected) || options[0];
+      const { missing, spot, reason, waiting } = fieldGatherPlan(game, material, option);
+      const count = game.inventory.count(material);
+      const location = zone(spot) || 'Map location';
+      const choices = options.map(o => {
+        const place = zone(o.spot);
+        const text = [o.name, place, o.reason ? 'Unavailable' : ''].filter(Boolean).join(' · ');
+        return `<option value="${esc(o.key)}"${option === o ? ' selected' : ''}>${esc(text)}</option>`;
+      }).join('');
+      const odds = option?.chance ? (option.chance * 100).toLocaleString('en-GB', { maximumSignificantDigits: 3 }) + '% per eligible harvest' : '';
+      const method = option ? [SKILL_BY_ID[option.skill]?.name, 'Lv ' + option.level, odds].filter(Boolean).join(' · ') : '';
+      const back = () => openFindTrip(ui, piece, material, option?.key);
+      body.innerHTML = '<div class="fw-view fw-trip">'
+        + `<div class="fw-result">${itemIconSVG(material, 54)}<span><b>${esc(find.name)}</b><span>${count} of ${FIELDWORK_COST} in bag · ${missing ? missing + ' more needed' : 'Ready'}</span></span></div>`
+        + `<p>For ${esc(qualityName(piece.id, piece.quality))}</p>`
+        + (options.length > 1 ? `<label>Gathering source<select class="fw-spot">${choices}</select></label>` : '')
+        + `<div class="fw-place"><div>${itemIconSVG(find.source, 44)}<span>Collect alongside <b>${esc(getItem(find.source).name)}</b></span></div>`
+        + (option ? `<b>${esc(option.name)}</b><span>${esc(method)}</span>` : '')
+        + (spot ? `<button type="button" data-map>Map · ${esc(location)} (${spot.x}, ${spot.y})</button>` : '')
+        + (option?.note && option.note !== reason ? `<p>${esc(option.note)}</p>` : '')
+        + (waiting || option?.waiting ? '<p>Auto Gather will wait for this source to be ready.</p>' : '') + '</div>'
+        + (notice || reason ? `<p role="status">${esc(notice || reason)}</p>` : '')
+        + (option?.skill === 'fishing' ? '<button type="button" data-rig>Choose fishing tackle</button>' : '')
+        + (missing ? `<p>Stops when you have ${FIELDWORK_COST} × ${esc(find.name)} in your bag. Normal gathering costs and travel fares apply. Your equipment stays unchanged.</p>` : '')
+        + '<div class="fw-actions"><button type="button" data-preview>Preview fitting</button>'
+        + (missing ? `<button type="button" class="fieldwork-go"${reason ? ' disabled' : ''}>Auto Gather ${missing} more</button>` : '')
+        + '</div></div>';
+      const select = body.querySelector('.fw-spot');
+      if (select) select.onchange = () => {
+        draw(select.value);
+        body.querySelector('.fw-spot').focus({ preventScroll: true });
+      };
+      const map = body.querySelector('[data-map]');
+      if (map) map.onclick = () => ui.openWorldMap({ x: spot.x, y: spot.y, label: option.name }, { back, returnTask });
+      const tackle = body.querySelector('[data-rig]');
+      if (tackle) tackle.onclick = () => ui.openFishingTackle(null, { back, siteId: option.key, targetId: find.source });
+      body.querySelector('[data-preview]').onclick = preview;
+      const go = body.querySelector('.fieldwork-go');
+      if (go) go.onclick = () => {
+        go.disabled = true;
+        const issue = startFieldGather(game, material, option.key);
+        if (issue) { draw(option.key, issue); return; }
+        ui.closeModal();
+        ui.setSourceReturn(returnTask);
+      };
+    };
+    draw(preferred);
+  }, { back: preview, backLabel: 'Fieldwork' });
 }
 
 // Browse by effect even when a player doesn't yet have a matching pair.
@@ -204,6 +268,10 @@ export function openFieldwork(ui, id = null, quality = null, slot = null, initia
             return;
           }
           material = button.dataset.recommend || null;
+          if (material && !bag.has(material, FIELDWORK_COST)) {
+            openFindTrip(ui, piece, material);
+            return;
+          }
           draw();
           body.querySelector('.fw-find')?.focus({ preventScroll: true });
           body.querySelector('.fw-result')?.scrollIntoView({ block: 'start' });
@@ -226,7 +294,8 @@ export function openFieldwork(ui, id = null, quality = null, slot = null, initia
       const undo = body.querySelector('[data-restore]');
       if (undo) undo.onclick = () => { material = null; draw(); };
       const source = body.querySelector('[data-source]');
-      if (source) source.onclick = () => openItemSourcePanel(ui, material, {
+      if (source) source.onclick = () => !bag.has(material, FIELDWORK_COST)
+        ? openFindTrip(ui, piece, material) : openItemSourcePanel(ui, material, {
         backLabel: 'Fieldwork', onBack: () => openFieldwork(ui, id, quality, slot, material),
       });
       const go = body.querySelector('.fieldwork-go');
