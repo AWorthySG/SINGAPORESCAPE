@@ -15,6 +15,8 @@
 // Chapters are played in order: the next one opens when the one before is done.
 // A quest finished early still counts, so a chapter can open already complete.
 
+import { questPayout } from './questRewards.js';
+
 export const STORY_NAME = 'The Shadow Rift';
 
 export const CHAPTERS = [
@@ -188,7 +190,7 @@ export const CHAPTERS = [
     ],
     reward: { coins: 1800000, items: [['elixir_of_temasek', 12], ['refine_scroll', 30], ['upgrade_stone', 450], ['aworthy_crest', 3]], xp: { combat: 450000, enchanting: 50000 }, title: 'Light of Singapura', badge: '⭐' },
   },
-];
+].map(chapter => ({ ...chapter, reward: questPayout(chapter.reward) }));
 
 export const CHAPTER_BY_ID = Object.fromEntries(CHAPTERS.map((c) => [c.id, c]));
 

@@ -454,7 +454,7 @@ const upgradeKey = (game, purpose) => { const { context, bag } = upgradeKeyParts
 
 // Run the real selection on a private copy of the worn gear and bag. A main
 // hand swap can return the very weapon that fills the off-hand next.
-function previewView(game) {
+export function previewView(game) {
   const view = Object.create(game), bus = new EventBus();
   view.bus = bus;
   view.msg = () => {};

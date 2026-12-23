@@ -1,6 +1,14 @@
-// Listed XP before the player's rates. Combat follows the player's class.
+// Scale the rounded base award once, before the Journal and hand-in apply
+// the player's rates. Combat follows the player's class.
+export const QUEST_XP_MULT = 3;
+
+export function questPayout(base) {
+  const xp = Object.fromEntries(Object.entries(base.xp).map(([skill, amount]) => [skill, amount * QUEST_XP_MULT]));
+  return { ...base, xp };
+}
+
 // Each quest also trains a trade involved in the work.
-export const QUEST_PAYOUTS = {
+const basePayouts = {
   bone_collector: { coins: 3200, xp: { combat: 1200, archaeology: 600, prayer: 1500 }, items: [['amulet_of_strength', 1], ['healing_potion', 5]] },
   pest_control: { coins: 2600, xp: { combat: 1200, hunter: 600 }, items: [['healing_potion', 8]] },
   pillars: { coins: 6500, xp: { combat: 2000, archaeology: 1000, prayer: 2400, defence: 1600 }, items: [['worthy_sigil', 1], ['upgrade_stone', 12]] },
@@ -14,13 +22,15 @@ export const QUEST_PAYOUTS = {
   champion: { coins: 85000, xp: { combat: 20000, hunter: 10000, hitpoints: 14000, defence: 11000 }, items: [['champions_cape', 1], ['refine_scroll', 8], ['upgrade_stone', 100]] },
 };
 
+export const QUEST_PAYOUTS = Object.fromEntries(Object.entries(basePayouts).map(([id, base]) => [id, questPayout(base)]));
+
 /** Graduation is separate from the individual lessons. Use the same bundle
  * for the Journal and the final hand-in, including the advanced cape. */
 export function courseQuestPayout(course) {
   const xp = { combat: Math.round(course.xp * 1.5) };
   for (const skill of course.skills) xp[skill] = course.xp;
   const items = course.item ? [...course.items, [course.item, 1]] : course.items;
-  return { ...course, xp, items };
+  return questPayout({ ...course, xp, items });
 }
 
 export function regionQuestPayout(line) {
@@ -28,7 +38,7 @@ export function regionQuestPayout(line) {
   if (line.townErrand) {
     // All errands unlock at level 1. Their purses reflect the work involved.
     const combat = Math.round(line.coins / 3);
-    return { coins: line.coins, items: [['healing_potion', 2]], xp: { combat, [line.life]: Math.round(combat / 2) } };
+    return questPayout({ coins: line.coins, items: [['healing_potion', 2]], xp: { combat, [line.life]: Math.round(combat / 2) } });
   }
   const coins = line.coins ?? 1800 + Math.round(200 * level + 0.16 * level ** 2);
   const items = level < 15
@@ -37,5 +47,5 @@ export function regionQuestPayout(line) {
   const combat = Math.round(700 + 85 * level + 0.08 * level ** 2);
   // Life skills already grow with the player's level past 99. Keep their
   // listed award linear even at the highest regional fight requirements.
-  return { coins, items, xp: { combat, [line.life]: 350 + 14 * level } };
+  return questPayout({ coins, items, xp: { combat, [line.life]: 350 + 14 * level } });
 }

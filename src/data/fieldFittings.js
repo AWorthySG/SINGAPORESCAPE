@@ -431,8 +431,12 @@ export function fittedStats(material, base) {
 // at startup. Resolve just the requested designs, including first access by
 // Object.hasOwn when loading a save. Keep them out of the normal loot lists.
 export function withFieldFittings(items, fieldGearId) {
+  // Browsing recommendations touches every find for each piece. Keep a
+  // few sets hot without permanently expanding the catalogue as you browse.
+  const cache = new Map();
   function resolve(id) {
     if (typeof id !== 'string' || !id.startsWith('fw_') || id.length > 90) return;
+    if (cache.has(id)) return cache.get(id);
     const match = /^fw_(\d{3})_([a-z0-9_]+)$/.exec(id);
     if (!match) return;
     const effect = byCode.get(match[1]), base = match[2];
@@ -445,15 +449,18 @@ export function withFieldFittings(items, fieldGearId) {
       examine: `${template.examine} ${find.name} adds ${effect.label}.`,
       equip: { ...template.equip, bonuses: fittedStats(effect.material, template.equip.bonuses) },
     });
-    Object.defineProperty(items, id, { value: item, enumerable: false });
+    if (cache.size >= 1024) cache.delete(cache.keys().next().value);
+    cache.set(id, item);
     return item;
   }
   return new Proxy(items, {
     get: (target, id) => target[id] ?? resolve(id),
     has: (target, id) => id in target || !!resolve(id),
     getOwnPropertyDescriptor(target, id) {
-      if (!Object.hasOwn(target, id)) resolve(id);
-      return Object.getOwnPropertyDescriptor(target, id);
+      const own = Object.getOwnPropertyDescriptor(target, id);
+      if (own) return own;
+      const item = resolve(id);
+      if (item) return { value: item, enumerable: false, configurable: true };
     },
   });
 }

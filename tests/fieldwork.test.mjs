@@ -11,6 +11,7 @@ import { CLASSES, canWear, canWield } from '../src/data/classes.js';
 import { BOSS_ABILITIES } from '../src/data/bossAbilities.js';
 import { BOSS_MECHANICS } from '../src/data/bossMechanics.js';
 import { awardFieldFind, previewFieldwork, reworkGear } from '../src/game/fieldwork.js';
+import { fieldworkAdvice, fieldworkPick } from '../src/game/fieldworkAdvice.js';
 import { Game } from '../src/game/game.js';
 import { Inventory } from '../src/game/inventory.js';
 import { Equipment, isQuiver } from '../src/game/equipment.js';
@@ -120,6 +121,47 @@ test('preview, refitting and restoring worn equipment preserve quality and exact
   bag.add(fieldGearId(id), 1);
   assert.ok(reworkGear(game, fieldGearId(id)));
   assert.equal(bag.countQ(id, null), 1);
+});
+
+test('Fieldwork scores every fitting against the selected copy without equipping it or spending finds', async () => {
+  const g = new Game({ wildTrees: false });
+  g.newGame();
+  g.chooseClass('swordsman');
+  const gear = { id: 'bronze_sword', quality: 'epic', slot: null };
+  g.inventory.add(gear.id, 1, gear.quality);
+  const bag = g.inventory.serialize(), worn = g.equipment.serialize();
+  const advice = await fieldworkAdvice(g, gear);
+  assert.equal(advice.className, 'Swordsman');
+  assert.equal(advice.finds.length, FIELD_MATERIALS.length);
+  assert.deepEqual(g.inventory.serialize(), bag);
+  assert.deepEqual(g.equipment.serialize(), worn);
+  for (const side of ['offence', 'defence']) {
+    const { best } = fieldworkPick(advice, side, g.inventory);
+    assert.equal(best[side], Math.max(...advice.finds.map(find => find[side])));
+    assert.ok(Number.isFinite(best[side]) && best[side] > 0);
+    assert.ok(previewFieldwork(g, gear.id, gear.quality, best.material));
+  }
+  const pick = fieldworkPick(advice, 'defence', g.inventory).best;
+  const fitted = materialGearId(gear.id, pick.material);
+  g.equipment.set('weapon', fitted, gear.quality);
+  const again = await fieldworkAdvice(g, { ...gear, id: fitted, slot: 'weapon' });
+  assert.equal(again.current.defence, pick.defence);
+  assert.equal(again.restore.defence, advice.current.defence);
+  assert.equal(fieldworkPick(again, 'defence', g.inventory).best, again.current);
+});
+
+test('Fieldwork suggests an available pair only when it improves on keeping or restoring', () => {
+  const bag = new Inventory(null);
+  const current = { offence: 10, defence: 10 }, restore = { offence: 9, defence: 14 };
+  const bamboo = { material: 'field_find_bamboo', offence: 15, defence: 11 };
+  const bark = { material: 'field_find_logs', offence: 12, defence: 16 };
+  const advice = { current, restore, finds: [bamboo, bark] };
+  bag.add(bark.material, 1);
+  assert.equal(fieldworkPick(advice, 'offence', bag).ready, null);
+  bag.add(bark.material, 1);
+  assert.deepEqual(fieldworkPick(advice, 'offence', bag), { best: bamboo, ready: bark, free: current });
+  bag.add(bamboo.material, 2);
+  assert.deepEqual(fieldworkPick(advice, 'defence', bag), { best: bark, ready: null, free: restore });
 });
 
 test('field monsters have accessible spawns and retired boss definitions remain for old records', () => {

@@ -21,6 +21,7 @@ import { REGION_LINES } from '../data/regionQuests.js';
 import { MORAL_EVENTS, MORAL_BY_ID, moralCoins, BLESS_MS, BLESS_XP } from '../data/moralEvents.js';
 import { ALIGN_TIERS, alignmentTier } from '../data/alignment.js';
 import { QUESTS } from '../data/quests.js';
+import { QUEST_XP_MULT } from '../data/questRewards.js';
 import { legacyXpForLevel } from '../data/xp.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { getItem } from '../data/items.js';
@@ -45,7 +46,7 @@ export const choiceLabel = (c, side) => (side === 'good' ? `${SUN} ${c.good.labe
 // ---------------- Paying out ----------------
 /** Pay one side of a moral moment (an encounter or a quest choice): its karma,
  *  then the lopsided rewards. Returns what was gained, for the chat. */
-export function payMoral(game, c, side) {
+export function payMoral(game, c, side, xpMult = 1) {
   if (side === 'good') game.addGood(c.karma); else game.addEvil(c.karma);
   const gains = [`${c.karma} ${side} karma`], fl = game.fightLevel();
   if (c.skill && c.xp) {
@@ -54,7 +55,7 @@ export function payMoral(game, c, side) {
     const lvl = game.skills.level(c.skill), need = legacyXpForLevel(lvl + 1) - legacyXpForLevel(lvl);
     const curve = c.skill === 'agility' || SKILL_BY_ID[c.skill]?.group === 'combat'
       ? 1 : game.skills.lifeXpMult(c.skill) / LIFE_TRAINING_MULT;
-    const xp = Math.max(1, Math.round(need * c.xp / XP_RATE / curve));
+    const xp = Math.max(1, Math.round(need * c.xp / XP_RATE / curve)) * xpMult;
     gains.push(`${xpText(game.skills.addXp(c.skill, xp))} ${SKILL_BY_ID[c.skill]?.name || c.skill} XP`);
   }
   if (c.coins) { const n = moralCoins(c.coins, fl); game.inventory.add('coins', n); gains.push(`${n} coins`); }
@@ -99,7 +100,7 @@ export function chooseQuest(game, key, side) {
   if (!c || !s || (side !== 'good' && side !== 'evil') || !choicePending(game, key)) return false;
   s.picks[key] = side;
   s.open.delete(key);
-  const gains = payMoral(game, c[side], side);
+  const gains = payMoral(game, c[side], side, QUEST_XP_MULT);
   game.msg(`${c.title}: ${side === 'good' ? 'a good deed' : 'an evil deed'}. +${gains.join(', +')}.`, 'level');
   game.spawnSparkle?.(game.player, side === 'good' ? '#ffd24a' : '#9a5ad8', 14);
   game.bus.emit('sfx', side === 'good' ? 'level' : 'hurt');

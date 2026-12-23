@@ -251,7 +251,9 @@ function attackBlows(game, mode, { purpose, extra }) {
   return [mode === 'magic' ? main + extra : main * (1 + extra), off];
 }
 
-function measureDps(game, purpose) {
+// For one-pass comparisons (Fieldwork) there is no benefit to serialising
+// and memoising every possible outfit. Score as if supplied for battle.
+export function measureDps(game, purpose) {
   const mode = game.combatMode();
   const context = damageContext(game, mode, purpose), mh = maxHitNow(game, { boss: purpose === 'bosses' });
   const [packMain, packOff] = attackBlows(game, mode, context);
