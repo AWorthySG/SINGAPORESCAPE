@@ -1,5 +1,8 @@
 import { previewXpRate } from '../game/playbalance.js';
-import { TOWN_RAIDS } from '../data/townRaids.js';
+import { TOWN_RAIDS, VILLAGE_RAIDS } from '../data/townRaids.js';
+import { RAID_TREASURE_COST } from '../data/raidTreasures.js';
+import { EXPEDITION_TIERS } from '../data/expeditions.js';
+import { treasureChance } from '../game/raidTreasury.js';
 import { resourceCountries, resourceCountry, resourceCountryTabs, resourcePlaces } from './resourceCountries.js';
 import { originBadges } from './skillGallery.js';
 import { openCombatTool } from './combatWorkshop.js';
@@ -794,13 +797,14 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
   let html = '';
   if (!hideHeader) {
     const bag = game.inventory?.count?.(id) || 0, bank = game.bank?.count?.(id) || 0;
-    const locked = it.equip?.combatLevel && game.skills && !meetsReq(id, game.skills).ok;
+    const showLevel = it.equip?.combatLevel || it.raidTreasure;
+    const locked = showLevel && game.skills && !meetsReq(id, game.skills).ok;
     const portrait = !sourcesOnly && st.catalogueSkill ? resourcePortrait(game, st.catalogueSkill, id, st.method, st.country)
       : species && fishPortrait(species, game, st.country);
     html = (portrait ? portrait + '<div class="sgx-item-head"><div>'
       : `<div class="sgx-item-head">${itemIconSVG(id, 56)}<div><b>${esc(e.name)}</b>`)
       + (glyph ? '' : `<span class="cx-examine">${esc(it.examine || '')}</span>`)
-      + (it.equip?.combatLevel ? `<span class="${locked ? 'gear-tag lock' : 'cx-note'}">Needs ${esc(gearLevelText(it.equip, game.skills))}</span>` : '')
+      + (showLevel ? `<span class="${locked ? 'gear-tag lock' : 'cx-note'}">Needs ${esc(gearLevelText(it.equip, game.skills))}</span>` : '')
       + `<span class="cx-note">${esc(RESOURCE_CATS.find((c) => c.id === e.cat)?.name || '')} · you have ${formatNumber(bag)}${bank ? `, ${formatNumber(bank)} in the bank` : ''}${it.value ? ` · worth ${formatNumber(it.value)} coins` : ''}</span></div></div>`;
     if (glyph) html += glyphUsageHTML(id);
     if (it.equip) html += boundGlyphsHTML(game.enchanting?.on(id));
@@ -855,6 +859,14 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
     const town = TOWN_RAIDS.find(p => p.name === s.place);
     from += `<h4>${town ? 'Town raid · ' + esc(town.country) : 'Expeditions'} · ${esc(s.place)}</h4><p class="modal-hint">Earn one on your first clear of each difficulty. Normal awards Superior gear, Hard awards Epic, Nightmare awards Legendary and Mythic awards Mythic.</p>`;
     if (town) from += `<button type="button" class="wm-go" data-overseas="1">Open overseas departures</button>`;
+  }
+  for (const s of by('raidTreasure')) {
+    const town = TOWN_RAIDS.find(p => p.id === s.port);
+    const village = VILLAGE_RAIDS.find(p => p.port === s.port);
+    const odds = pillage => treasureChance(0, pillage) + '–' + treasureChance(EXPEDITION_TIERS.length - 1, pillage) + '%';
+    from += `<h4>Mythic raid treasure · ${esc(town.country)}</h4>`
+      + `<p class="modal-hint">Win a town raid at ${esc(town.name)} for a ${odds(false)} chance to find this relic. A successful Pillage there or at ${esc(village.name)} gives a ${odds(true)} chance. Higher difficulties improve the odds. After winning at either settlement, you can also choose it for ${RAID_TREASURE_COST} raid seals in the campaign treasury.</p>`
+      + '<button type="button" class="wm-go" data-overseas="1">Open overseas travel</button>';
   }
   for (const s of by('christmasGift')) {
     from += `<h4>Christmas on Orchard</h4><div class="sgx-drop"><span>Unwrap ${itemBtn(s.from, '', 22)} in your backpack.</span></div>`;

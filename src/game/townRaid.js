@@ -12,6 +12,7 @@ import { rollResidentLoot } from './buildingLoot.js';
 import { deployWatch } from './raidWatch.js';
 import { prepareDefence, tickDefence, muster, defenceCleared } from './raidDefence.js';
 import { settlementMemory, recordIncident, finishReputation } from './settlementMemory.js';
+import { startContract, tickContract, contractDefeat, settleTreasury } from './raidTreasury.js';
 import { dpsNow } from './statsheet.js';
 
 // The central crossroads and the road south of it are open in all six
@@ -103,6 +104,7 @@ export function startTownRaid(g, place, tier, pillage = false) {
     hp = g.player.hp;
   });
   if (deploy(g, raid)) {
+    startContract(g, raid);
     if (pillage) {
       deployResidents(g, raid);
       deployWatch(g, raid);
@@ -192,6 +194,7 @@ export function tickTownRaid(g) {
     }
   }
   if (!raid.guardDown && raid.foe.hp > 0) advanceStreet(g, raid);
+  tickContract(g, raid);
 }
 
 export function goToRaidObjective(g) {
@@ -256,6 +259,7 @@ export function defeatRaidFoe(g, foe) {
     stopTownRaid(g, 'Raid ended outside the town.');
     return false;
   }
+  contractDefeat(g, raid, foe);
   if (!resident && !watch) raid.guardDown = true;
   removeFoe(g, foe);
   g._refundRunes(foe);
@@ -309,7 +313,19 @@ function finishStreet(g, raid) {
   }
   raid.elapsed = Math.max(1, g.tickCount - raid.started) * TICK_MS;
   const prize = payExpedition(g, raid);
+  const reward = prize && settleTreasury(g, raid);
   stopTownRaid(g, prize ? null : 'Raid ended without a reward.');
-  if (prize) g.banner(`<span class="big">${raid.place.name} ${raid.pillage ? 'pillaged' : 'secured'}!</span>${raid.secured}/3 objectives · ${prize.coins} coins + cargo`);
+  if (reward) {
+    const victory = raid.place.name + (raid.pillage ? ' pillaged!' : ' secured!');
+    const bonus = reward.weekly ? ' · Weekly goal met' : '';
+    const haul = prize.coins + ' coins + cargo · +' + reward.seals + (reward.seals === 1 ? ' seal' : ' seals');
+    const time = (raid.elapsed / 1000).toFixed(1) + 's' + (prize.record ? ' · New best' : '');
+    g.bus.emit('celebration', {
+      title: victory + bonus,
+      name: reward.name ? 'Mythic ' + reward.name : haul,
+      itemId: reward.id || prize.item || 'coins',
+      detail: reward.name ? haul : raid.secured + '/3 objectives · ' + time,
+    });
+  }
   return !!prize;
 }

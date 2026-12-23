@@ -288,3 +288,13 @@
   #game-root .oa-sites .oa-drop-art { grid-row: auto; }
   #game-root .oa-sites .oa-drop-rate { grid-column: 3; grid-row: 1; max-width: 7em; text-align: right; }
 }
+
+#game-root .oa-plan-body .oa-treasure {
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 2px 8px;
+  padding: 8px;
+  background: #fde9b6;
+  border-color: #ad7324;
+  border-radius: 9px;
+}
+#game-root .oa-treasure .oa-street-name { color: #7a5200; }

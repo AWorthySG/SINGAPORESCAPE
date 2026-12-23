@@ -142,6 +142,7 @@ function postGuard(g, raid, role, at, wave = 0, slot = 0) {
   guard.reinforcement = wave > 0;
   if (wave) {
     if (!slot) {
+      guard.leaderAt = g.tickCount;
       guard.def.groundMove = techniques[role.key];
       guard.techniqueAt = g.tickCount + 2;
     }

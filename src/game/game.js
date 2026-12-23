@@ -1,3 +1,4 @@
+import { recordGroundHit } from './raidTreasury.js';
 import { tickResidentGreetings } from './residentGreetings.js';
 import { chooseAutoStrike } from './autoRotation.js';
 import { RAID_PRIORITIES, focusBuilding, pillageTarget, refreshRuins, siegeAction } from './siege.js';
@@ -695,6 +696,7 @@ export class Game extends GameFields {
     this.townRaid = null;
     this.siegeRuins = {};
     this.settlementMemory = {};
+    this.raidTreasury = undefined;
     this.overseasVisits = {};
     this.wildLevel = 0;
     this.playerStun = 0;
@@ -7786,13 +7788,15 @@ export class Game extends GameFields {
 
   /** Boss area attack: mark the ground now, strike in 3 ticks (~1.8s). Alternates
    *  between a 3x3 blast on the player and a 5x5 nova around the boss. */
-  bossHazard(npc) {
+  bossHazard(npc, pattern = null) {
     const p = this.player;
     if (!p.alive) return;
     // Each boss cycles through its own ground patterns (the default is blast / nova).
-    const list = (bossPhase(npc)?.ability || npc.def.ability)?.hazards || ['blast', 'nova'];
-    npc._hzi = ((npc._hzi ?? -1) + 1) % list.length;
-    const pattern = list[npc._hzi];
+    if (!pattern) {
+      const list = (bossPhase(npc)?.ability || npc.def.ability)?.hazards || ['blast', 'nova'];
+      npc._hzi = ((npc._hzi ?? -1) + 1) % list.length;
+      pattern = list[npc._hzi];
+    }
     const squares = this._hazardSquares(pattern, npc, this.playerTile());
     // Multiple marked tiles form one attack. Resolve its whole footprint
     // once, including overlapping meteors. Chase has three separate beats.
@@ -8017,6 +8021,7 @@ export class Game extends GameFields {
         if (prot) dmg = Math.floor(dmg * (1 - prot));
         if (this.braceTicks > 0) dmg = Math.floor(dmg * 0.5);
         dmg = Math.min(p.hp, this._perkReduce(dmg, h.npc));
+        if (this.townRaid) recordGroundHit(this, h.npc, dmg);
         p.takeDamage(dmg); this.addHitsplat(p, dmg, { crit: true, attacker: h.npc, move: h.kind + ' ground attack', cause: 'ground', pattern: h.kind }); this.spawnHitSparks(p, '#ff5a3a');
         this.bus.emit('sfx', 'hurt:hazard'); this.bus.emit('hp');
         this.msg(`${h.npc.name}'s attack hits you for ${dmg}!`, 'combat');

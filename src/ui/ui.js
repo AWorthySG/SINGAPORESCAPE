@@ -1,3 +1,4 @@
+import { contractLabel } from '../game/raidTreasury.js';
 import { openOverseasAtlas } from './overseasAtlas.js';
 import { openOverseasQuests } from './overseasQuests.js';
 import { overseasQuestHint, followOverseasGoal } from '../game/overseasQuests.js';
@@ -1483,7 +1484,10 @@ export class UI {
         : `<strong>Wave ${remaining ? wave : Math.min(total, wave + 1)}/${total}</strong><span>${remaining ? remaining + ' to defeat' : next}</span>`;
       const call = caller ? escapeHtml(caller.name) + ' called for help' : '';
       const shelter = protectedCount ? protectedCount + ' guarded · 50% less damage' : '';
-      const alert = [call, shelter].filter(Boolean).join(' · ');
+      const weekly = g.townRaid.contract;
+      const challenge = weekly && !weekly.complete && !weekly.failed
+        ? contractLabel(g, g.townRaid) + ' · +' + weekly.bonus + ' seals' : '';
+      const alert = [call, shelter].filter(Boolean).join(' · ') || challenge;
       const defence = confirming ? '' : `<section class="oq-defence${incoming || caller ? ' oq-alarm' : ''}" role="status">
         ${warning}${alert ? '<span class="oq-call">' + alert + '</span>' : ''}</section>`;
       let siege = '';
