@@ -442,7 +442,7 @@ export function resolveCook(game, action) {
 // A hot crucible's extra bar and flawless work's extra piece: the same chance
 // at a Smithing level, certain from level 970. Kept out here, not made in the
 // resolvers, as a batch runs them thousands of times in one tick.
-const smithExtraChance = (lvl) => 0.03 + lvl * 0.001;
+export const smithExtraChance = (lvl) => 0.03 + lvl * 0.001;
 
 export function resolveSmelt(game, action) {
   const r = action.recipe;

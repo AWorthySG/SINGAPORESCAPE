@@ -2429,17 +2429,21 @@ export class Game extends GameFields {
 
   /** Follow the actual winning route. Re-plan the same node after boarding,
    *  a crossing, or regaining MRT clearance without restarting the round. */
-  _gatherAt(node, trip = null, air = null) {
+  _gatherAt(node, trip = null, air = null, travellingToStart = false) {
     if (this.autoQuest || gatherAccess(this)(node)) return false;
     const job = this._autoLife, area = job?.area;
     if (job?.picks && !this.gatherPicks.has(node.objId)) return false;
-    trip ??= gatheringTrip(this, node, { area, preferFastTravel: true });
+    // The first trip can start outside the new work area. Keep the destination
+    // fixed through MRT/ferry transfers. Later picks always use the boundary.
+    const routeArea = travellingToStart ? null : area;
+    trip ??= gatheringTrip(this, node, { area: routeArea, preferFastTravel: true });
     if (!trip) return false;
     const resume = () => this.autoGather && this._autoLife === job && job?.area === area
-      && !this.autoBattle && !this.waves.active && this._gatherAt(node, null, air);
+      && !this.autoBattle && !this.waves.active && this._gatherAt(node, null, air, travellingToStart);
     if (!this._autoRun(() => this._travelAction(trip, () => this.defaultObjectAction(node), resume))) return false;
+    if (job) delete job.noRoute;
     const a = this.player.action;
-    if (a && this.player.isMoving) a.avoidTile = safeRouteCfg(this, area).isBlocked;
+    if (a && this.player.isMoving) a.avoidTile = safeRouteCfg(this, routeArea).isBlocked;
     if (a?.type === 'travelboard' || a?.type === 'ferry') {
       a.autoLifeSkill = job?.picks || this.autoGatherBest || node.def.skill;
       a.gatherDestination = node.objId;
@@ -2505,8 +2509,9 @@ export class Game extends GameFields {
   }
 
   setGatherRange(skill, radius) {
-    if (!SKILL_BY_ID[skill] || !GATHER_RANGES.includes(radius) || radius === this.gatherRange(skill)) return false;
-    this.gatherRanges[skill] = radius;
+    if (!SKILL_BY_ID[skill] || (radius !== null && !GATHER_RANGES.includes(radius)) || radius === (this.gatherRanges[skill] ?? null)) return false;
+    if (radius === null) delete this.gatherRanges[skill];
+    else this.gatherRanges[skill] = radius;
     const job = this._autoLife, a = this.player.action;
     if (job?.picks === skill) {
       job.area = this._newGatherArea(skill);
@@ -2579,8 +2584,8 @@ export class Game extends GameFields {
     if (removed.includes(this.lastGatherObjId)) this._rememberGather(this._autoLife?.objId || null);
   }
 
-  startGatheringFromGuide(skill) {
-    return this._gatherPicksFor(skill).length ? this.startGatherPicks(skill) : this.startBestGathering(skill);
+  startGatheringFromGuide(skill, options) {
+    return this._gatherPicksFor(skill).length ? this.startGatherPicks(skill, options) : this.startBestGathering(skill);
   }
 
   /** A deliberate gathering start takes priority over combat and quest automation. */
@@ -2631,40 +2636,60 @@ export class Game extends GameFields {
   /** Capture the chosen mode and centre before a ride changes the player tile. */
   _startGatherTrip(trip, options) {
     const modal = this.ui?.modal;
+    if (options.travellingToStart) {
+      const { x, y } = trip.goal;
+      options = { ...options, area: { x, y, radius: this.gatherRange(options.picks) } };
+    }
     this._startGatheringJob(trip.goal.objId, options);
-    if (!this._gatherAt(trip.goal, trip)) return false;
+    if (!this._gatherAt(trip.goal, trip, null, options.travellingToStart)) return false;
     this.msg(`You head for the ${trip.goal.def.name.toLowerCase()}.`, 'system');
     if (!this._autoTrip && this.ui?.modal === modal) this.ui?.closeModal();
     return true;
   }
 
   /** Y and the skill guide follow the same rules as the rest of the round. */
-  startGatherPicks(skill, { area } = {}) {
+  startGatherPicks(skill, { area, startAt, onBlocked } = {}) {
     const picks = new Set(this._gatherPicksFor(skill));
-    if (!this.player.alive || !picks.size) return false;
+    const block = (message) => {
+      this.msg(message, 'system');
+      onBlocked?.(message);
+      return false;
+    };
+    if (!this.player.alive) return block('Wait for respawn to start gathering.');
+    if (!picks.size || (startAt && !picks.has(startAt))) return block('Select a resource to gather first.');
     if (!skill) {
       const skills = new Set([...picks].map((id) => OBJECTS[id]?.skill));
       if (skills.size !== 1) { this.msg('Choose a skill in Life skills to start its round.', 'system'); return false; }
       skill = [...skills][0];
     }
+    // A saved round and a player-set radius are always local. On a fresh
+    // default start, allow one trip to a distant grove if there is no local
+    // work. "Start here" on a resource explicitly chooses a new centre.
+    const allowTrip = !area && (startAt || this.gatherRanges[skill] == null);
     area ??= this._newGatherArea(skill);
+    const kinds = startAt ? [startAt] : [...picks];
     if (skill === 'fishing') {
-      const reason = fishingBlocker(this, picks);
-      if (reason) { this.msg(reason.message, 'system'); return false; }
+      const reason = fishingBlocker(this, kinds);
+      if (reason) return block(reason.message);
     }
     if (area && !validGatherArea(this.world, area)) return false;
     let waiting;
-    const trip = nextPickedGatherTrip(this, [...picks], null, { area, onWait: (o) => { waiting = o; } });
+    let trip = nextPickedGatherTrip(this, kinds, null, { area, onWait: (o) => { waiting = o; } });
+    let travellingToStart = !!(startAt && area && trip);
+    if (!trip && !waiting && area && allowTrip) {
+      trip = gatheringPickFor(this, kinds, { checkAccess: true })?.trip;
+      travellingToStart = !!trip;
+    }
     if (!trip && !waiting) {
-      const access = gatherAccess(this), blockers = [...picks].map((id) => access(OBJECTS[id]));
+      const access = gatherAccess(this), blockers = kinds.map((id) => access(OBJECTS[id]));
       const reason = blockers.every(Boolean) && blockers[0];
-      this.msg(reason?.message || (area
-        ? `No selected spot is safely reachable within ${area.radius} tiles. Move closer or change the range in Skills.`
-        : 'None of the kinds you ticked are ready and reachable yet.'), 'system');
-      return false;
+      return block(reason?.message || (area && !allowTrip
+        ? `No safe spot within ${area.radius} tiles. Use Start here on a selected resource to travel to it.`
+        : 'No selected spot is ready and safe to reach. Wait for regrowth or try another location.'));
     }
     this._cancelGatherApproach(this.player.action);
-    if (trip) return this._startGatherTrip(trip, { picks: skill, area });
+    if (trip) return this._startGatherTrip(trip, { picks: skill, area, travellingToStart })
+      || block('The route changed. Try starting Auto Gather again.');
     this._startGatheringJob(waiting.objId, { picks: skill, area, waiting });
     this.msg('Auto Gather is waiting for your picked nodes to restock.', 'system');
     return true;
@@ -2745,6 +2770,8 @@ export class Game extends GameFields {
       // Resume a manual kind or advance to the next ready pick in this skill.
       if (this.inventory.freeSlots() <= 0 || this._autoFishingBlocker()) return;
       const trip = this._nextGatherTrip(job.objId);
+      if (job.picks && !trip && !this._gatherWaitingNode) job.noRoute = true;
+      else delete job.noRoute;
       if (trip) this._gatherAt(trip.goal, trip);
       return;
     }
@@ -2827,12 +2854,13 @@ export class Game extends GameFields {
         if (reason) { this.msg(reason.message, 'system'); return; }
         const picks = this.gatherPicks.has(node.objId) ? skill : null;
         const area = picks ? this._newGatherArea(skill) : null;
-        const trip = gatheringTrip(this, node, { area, preferFastTravel: true });
+        const travellingToStart = !!area && this.gatherRanges[skill] == null && !inGatherArea(area, node.x, node.y);
+        const trip = gatheringTrip(this, node, { area: travellingToStart ? null : area, preferFastTravel: true });
         if (!trip) {
           this.msg(area ? `No safe route to that spot within ${area.radius} tiles.` : 'No safe route to that gathering spot.', 'system');
           return;
         }
-        if (this._startGatherTrip(trip, { picks, area })) this.worldSelection = null;
+        if (this._startGatherTrip(trip, { picks, area, travellingToStart })) this.worldSelection = null;
         return;
       }
       if (pending && this.autoGatherPause()?.code === 'resume-gather') return this.resumeSavedGather();
@@ -2930,10 +2958,17 @@ export class Game extends GameFields {
       const reason = access(waiting);
       if (reason?.code === 'depleted') return reason;
     }
-    if (!held && OBJECTS[job?.objId]?.water) return this._autoFishingBlocker();
+    if (!held && OBJECTS[job?.objId]?.water) {
+      const reason = this._autoFishingBlocker();
+      if (reason) return reason;
+    }
     const kinds = job?.picks ? this._gatherPicksFor(job.picks) : [job?.objId];
     const blocked = held ? [access(held)] : kinds.map((id) => OBJECTS[id] && access(OBJECTS[id]));
-    if (!blocked.length || blocked.some((reason) => !reason)) return null;
+    if (!blocked.length || blocked.some((reason) => !reason)) {
+      if (!held && job?.noRoute) return { code: 'route', message: job.area
+        ? 'No reachable picks in this area. Choose Start here in Skills.' : 'No safe route to your picks.' };
+      return null;
+    }
     const reason = blocked.find((r) => r.code === 'capacity') || blocked[0];
     if (reason.code === 'level') return { ...reason, message: `Need ${SKILL_BY_ID[reason.skill]?.name || reason.skill} ${reason.level}` };
     return reason.code === 'capacity' ? { ...reason, message: 'Pack full' } : reason;
@@ -8488,9 +8523,8 @@ export class Game extends GameFields {
     if (lost && cl < lost + BOSS_RETRY_LEVELS) return false;
     if ((def.level || 1) > Math.max(cl + 5, Math.round(cl * 1.25))) return false;
     const t = this._autoFightTimes(n);
-    // A late boss's siege (npcs.js bossSiegeScale) is meant to take that many times
-    // longer, so it gets that much more time: the same call as before sieges.
-    return !!t && t.myTime <= 1800 * (def.siege || 1) && t.theirTime >= 20;
+    // Deliberately longer boss fights get the same increase in allowed time.
+    return !!t && t.myTime <= 1800 * (def.siege || 1) * (def.summitLife || 1) && t.theirTime >= 20;
   }
 
   /** Rough seconds for you to empty this monster's life, and for its average

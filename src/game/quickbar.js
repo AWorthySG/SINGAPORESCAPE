@@ -191,6 +191,7 @@ function startKeeping(game) {
 
 function pickRangeLabel(game, skill) {
   const radius = game.gatherRange(skill);
+  if (radius && game.gatherRanges?.[skill] == null && game._autoLife?.picks !== skill) return `Travel if needed, then stay within ${radius} tiles`;
   return radius ? `Within ${radius} tiles of start` : 'Anywhere';
 }
 

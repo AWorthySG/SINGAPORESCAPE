@@ -1680,7 +1680,7 @@ for (const it of Object.values(RAW)) {
 // Work from the finished equipment records so style, hands, speed and range
 // carry over. The grip in each two-handed weapon is already in the base stats.
 RAW[AWORTHY_CREST] = { name: 'A-Worthy crest', icon: '🏅', value: 900000, stackable: true,
-  examine: `Earned from the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon. Bring it to a crafting table to make A-Worthy equipment. (Crafting ${workshopLevel(AWORTHY_CRAFT_LEVEL)})` };
+  examine: `Earned from the Eternal Wyrm, Singa of Temasek, the Jade Emperor’s Dragon, Summit bosses and level 10,000+ boss waves in the Endless Gate. Use at a crafting table for A-Worthy equipment. (Crafting ${workshopLevel(AWORTHY_CRAFT_LEVEL)})` };
 for (const tier of HIGH_TIERS) {
   RAW[tier.material] = { name: tier.materialName, icon: '💎', value: 500 * tier.level, stackable: true,
     highTier: tier.key,

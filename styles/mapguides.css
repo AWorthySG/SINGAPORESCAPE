@@ -180,6 +180,43 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr));
   gap: 12px;
 }
+#game-root #modal-body [data-skill-odds]:empty { display: none; }
+#game-root #modal-body .sg-odds-panel {
+  display: grid;
+  gap: 7px;
+  margin-block: 8px;
+  padding: 10px 12px;
+  background: var(--mg-mint-soft);
+  color: var(--mg-ink);
+  border-radius: 12px;
+  font: 650 var(--fs-sm)/1.35 var(--font);
+}
+#game-root #modal-body .sg-odds-panel div > b {
+  display: block;
+  color: var(--mg-petrol);
+  font-weight: 900;
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .sg-odds-extras { display: flex; flex-wrap: wrap; gap: 5px; }
+#game-root #modal-body .sg-odds,
+#game-root #modal-body .sg-gallery-card > span.sg-odds {
+  display: inline-block;
+  align-self: center;
+  width: fit-content;
+  max-width: 94%;
+  padding: 3px 8px;
+  background: #fff0c7;
+  color: #694510;
+  border: 1px solid #deb772;
+  border-radius: 10px;
+  font: 750 max(14px, var(--fs-sm))/1.25 var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .sgx-text > .sg-odds { align-self: flex-start; margin-block: 3px; }
+#game-root #modal-body .sg-odds > b { display: inline; color: inherit; font: inherit; font-weight: 950; }
 #game-root #modal-body .sg-gallery-card {
   display: flex;
   flex-direction: column;
@@ -1082,6 +1119,24 @@
   margin: 6px 0 10px;
 }
 #game-root #modal-body .sg-range-choices .sgx-chip[data-gather-range] { min-height: 44px; padding-inline: 4px; }
+#game-root #modal-body .sg-range-choices [data-gather-range="auto"] { grid-column: 1 / -1; }
+#game-root #modal-body .sgx-btns [data-start-at] {
+  white-space: normal;
+  padding: 6px 8px;
+  max-width: 7em;
+  line-height: 1.15;
+}
+#game-root #modal-body span.sg-gather-issue {
+  display: block;
+  flex: 1 0 100%;
+  margin-top: 4px;
+  padding: 7px 9px;
+  color: #773515;
+  background: #ffe9c4;
+  border-radius: 8px;
+  font-weight: 800;
+  white-space: normal;
+}
 @container (max-width: 27em) {
   #game-root #modal-body .sg-range-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

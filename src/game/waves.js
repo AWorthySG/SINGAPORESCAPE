@@ -13,6 +13,8 @@
 import { NPC, CHAMPION_HP_MULT, normalMonsterDef } from './npc.js';
 import { ARENA, gateArenaLayout } from '../data/gate-arena.js';
 import { getNpc, ALL_MONSTER_IDS, ALL_BOSS_IDS } from '../data/npcs.js';
+import { AWORTHY_CREST } from '../data/aworthyEquipment.js';
+import { SUMMIT_BOSSES } from '../data/summitHunts.js';
 import { gearRetention, minimumDropLevel, waveDropTable } from '../data/dropEquipment.js';
 import { TERRAIN } from '../data/world.js';
 import { chebyshev, weightedPick, randInt } from '../core/utils.js';
@@ -38,13 +40,15 @@ export const FIRST_WAVE_TICKS = 1;  // ...and from stepping in to the first wave
 export const CHAMPION_EVERY = 1;    // every wave brings a champion...
 export const BOSS_EVERY = 5;        // ...and every 5th wave a boss instead
 export const MILESTONE_EVERY = 10;  // every 10th wave's chest is a bigger one
-// The owner asked for the gate to pay more: +50% combat XP inside a run, and
-// wave bonuses and boss chests pay double coins and half as many stones and scrolls again.
-export const GATE_XP = 1.5;
-const more = (n) => Math.ceil(n * 1.5);
+// Combat XP stacks with Fasting. Swift multiplies guaranteed prizes, and
+// Elite adds another independent cache draw, even on milestone waves.
+export const GATE_XP = 2;
+export const CREST_LEVEL = SUMMIT_BOSSES[0].level;
+export const gateCacheRolls = n => n <= 0 || n % BOSS_EVERY ? 0 : n % MILESTONE_EVERY ? 1 : 2;
 // A wave boss is a boss scaled to the wave the way _scaleBoss scales bosses to
 // you (f x its hits and defence), but its life is set from the wave's own
-// monsters: WAVE_BOSS_LIFE of them. Its own life (f^2 x a boss's) made a wave
+// monsters, with extra life for milestones and Summit bosses. Its own life
+// (f^2 x a boss's) made a wave
 // 10 boss a 20-minute siege for a level 30 Archer, and it would move with every
 // change to boss life out in the world.
 export const WAVE_BOSS_LIFE = 11;
@@ -56,7 +60,7 @@ export const WAVE_BOSS_HIT = 0.8;
 // the owner wanted the gate to be a real test. Before this a level-matched
 // fighter cleared every ordinary wave at full life (they barely hit it), and
 // only the champion every 5th wave could kill it.
-export const GATE_HP = 1.5;    // x life
+export const GATE_HP = 1.8;    // x life
 export const GATE_HIT = 1.8;   // x max hit
 export const GATE_ACC = 1.3;   // x attack (they land more of those hits)
 // A champion in the gate leads every wave, so it has only this share of a
@@ -114,7 +118,7 @@ export const GATE_RESPAWN_TICKS = 8;
 // Rewards stop growing with the wave past this one (deep waves would otherwise
 // pay hundreds of stones a wave), and a wave's coin purse is capped.
 export const REWARD_WAVE_CAP = 100;
-export const COIN_CAP = 50000000;
+export const COIN_CAP = 100000000;
 // The squared terms of the wave curves turn into straight lines from this wave
 // on (the tangent), so waves 200 or 500 are very hard but never absurd.
 export const CURVE_KNEE = 100;
@@ -139,22 +143,27 @@ export const waveMight = (n) => ({ hp: 1 + 0.06 * (n - 1) + 0.003 * sq(n - 1), h
  *  wave, enhancement stones from wave 5, refine scrolls on even waves from 10,
  *  and a ward every 5th wave from 15. A boss wave adds its chest (see bossChest). */
 export function waveBonus(n, level) {
-  n = Math.min(n, REWARD_WAVE_CAP);
-  const out = [['coins', Math.min(COIN_CAP, Math.round((50 + 5 * level) * n * 2))]];
-  if (n >= 5) out.push(['upgrade_stone', more(Math.floor(n / 5))]);
-  if (n >= 10 && n % 2 === 0) out.push(['refine_scroll', more(1 + Math.floor((n - 10) / 20))]);
-  if (n >= 15 && n % 5 === 0) out.push(['upgrade_ward', 1]);
+  // Cap quantities only. Wave 101 is still an odd, non-boss wave.
+  const tier = Math.min(n, REWARD_WAVE_CAP);
+  const out = [['coins', Math.min(COIN_CAP, Math.round((50 + 5 * level) * tier * 3))]];
+  if (n >= 5) out.push(['upgrade_stone', 2 * Math.floor(tier / 5)]);
+  if (n >= 10 && n % 2 === 0) out.push(['refine_scroll', 2 * (1 + Math.floor((tier - 10) / 20))]);
+  if (n >= 15 && n % BOSS_EVERY === 0) out.push(['upgrade_ward', 1]);
   return out;
 }
-/** A boss wave's guaranteed chest: a big purse, refine scrolls, stones and a ward.
- *  Every MILESTONE_EVERY-th wave it is a milestone chest: half as much again,
- *  and another ward. (Bosses come twice as often as they did, every 5th wave
- *  rather than every 10th, so the plain chest pays as before and the milestone more.) */
+/** Guaranteed prizes scale with the wave. A crest requires defeating the
+ *  entire escort at Summit level, even if a higher-level species scaled down. */
 export function bossChest(n, level) {
-  const big = n % MILESTONE_EVERY === 0 ? 1.5 : 1;
-  n = Math.min(n, REWARD_WAVE_CAP);
-  return [['coins', Math.min(COIN_CAP, Math.round((50 + 5 * level) * n * 6 * big))], ['refine_scroll', Math.ceil(more(2 + Math.floor(n / 20)) * big)],
-    ['upgrade_stone', Math.ceil(more(5 + Math.floor(n / 2)) * big)], ['upgrade_ward', 1 + Math.floor(n / 30) + (big > 1 ? 1 : 0)]];
+  const big = n % MILESTONE_EVERY === 0 ? 2 : 1;
+  const tier = Math.min(n, REWARD_WAVE_CAP);
+  const out = [
+    ['coins', Math.min(COIN_CAP, Math.round((50 + 5 * level) * tier * 9 * big))],
+    ['refine_scroll', 2 * (2 + Math.floor(tier / 20)) * big],
+    ['upgrade_stone', 2 * (5 + Math.floor(tier / 2)) * big],
+    ['upgrade_ward', (1 + Math.floor(tier / 30)) * big],
+  ];
+  if (level >= CREST_LEVEL) out.push([AWORTHY_CREST, big]);
+  return out;
 }
 
 // ---------------- Gate modifiers ----------------
@@ -178,7 +187,7 @@ export function modEffects(ids) {
   }
   return fx;
 }
-// A reward roll (Elite waves) draws one prize from the gate's cache.
+// Boss chests and Elite waves draw from the same level-appropriate cache.
 export const GATE_CACHE = [
   { id: 'upgrade_stone', min: 3, max: 8, weight: 40 }, { id: 'refine_scroll', min: 1, max: 2, weight: 25 },
   { id: 'upgrade_ward', weight: 12 }, { id: 'diamond', weight: 12 }, { id: 'amulet_of_glory', weight: 10 },
@@ -194,7 +203,7 @@ export function gateCacheFor(wave, level) {
 }
 
 /** Everything a run can pay out (bar coins), for the Collection log's gate page. */
-export const GATE_LOOT = [...new Set([...waveBonus(30, 100), ...bossChest(30, 100)].map(([id]) => id)
+export const GATE_LOOT = [...new Set([...waveBonus(30, CREST_LEVEL), ...bossChest(30, CREST_LEVEL)].map(([id]) => id)
   .concat(GATE_CACHE.map((e) => e.id)).filter((id) => id !== 'coins'))];
 
 /** Grow the built world by ARENA_ROWS rows of sea and raise the walled arena in
@@ -278,7 +287,10 @@ const realLife = (d) => d.maxHp * (d.hpScale || 1);
 export function waveBossDef(id, n, L, mob = gateMobDef(waveKinds(n, L)[0], n, L)) {
   const base = getNpc(id), f = L / Math.max(1, base.level), m = waveMight(n);
   const s = (v, k) => Math.max(1, Math.round((v || 1) * k));
-  return { ...base, level: L, dropTable: waveDropTable(base, L), maxHp: s(realLife(mob) * WAVE_BOSS_LIFE / (base.hpScale || 1), 1), attack: s(base.attack, f), strength: s(base.strength, f),
+  // The wave already scales with fight level and depth. Temper the Summit
+  // multiplier here so a long siege doesn't leave the monument undefendable.
+  const life = Math.sqrt(base.summitLife || 1) * (n % MILESTONE_EVERY === 0 ? 1.25 : 1);
+  return { ...base, level: L, dropTable: waveDropTable(base, L), maxHp: s(realLife(mob) * WAVE_BOSS_LIFE / (base.hpScale || 1), life), attack: s(base.attack, f), strength: s(base.strength, f),
     defence: s(base.defence, f), maxHit: s(base.maxHit, f * m.hit * WAVE_BOSS_HIT), aggressive: true, aggroRange: GATE_AGGRO, ignoreLevelGate: true, wave: true,
     siege: 1 };   // its life is the wave's, not a siege boss's (npcs.js bossSiegeScale), so neither are its rewards
 }
@@ -296,14 +308,21 @@ export function wavePlan(n, base, previousBoss = null) {
   if (n % BOSS_EVERY === 0) {
     const id = waveBoss(n, L, previousBoss);
     out.push({ id, def: waveBossDef(id, n, L, gateMobDef(kinds[0], n, L)) });
-    count = Math.min(12, 4 + Math.floor(n / 10));   // a boss brings an escort (was 2), not a full wave
+    count = Math.min(16, 5 + Math.floor(n / 10) + (n % MILESTONE_EVERY === 0 ? 2 : 0));
   } else {
     const champs = n >= THIRD_CHAMPION_FROM ? 3 : n >= SECOND_CHAMPION_FROM ? 2 : 1;
     for (let i = 0; i < champs; i++) out.push({ id: kinds[i % kinds.length], def: gateMobDef(kinds[i % kinds.length], n, L), champion: true });
   }
+  // A single Summit escort can telegraph its signature attack. Allowing
+  // the whole horde to cast at once would cover the monument in markers.
+  let canCast = n % BOSS_EVERY === 0;
   for (let i = 0; i < count; i++) {
     const id = kinds[i % kinds.length], d = gateMobDef(id, n, L);
     const horde = { ...d, maxHp: Math.max(1, Math.round(d.maxHp * HORDE_LIFE)) };
+    if (canCast && d.summitGround && d.groundMove) {
+      horde.gateCaster = true;
+      canCast = false;
+    }
     out.push({ id, def: normalMonsterDef(horde) });
   }
   return out;
@@ -684,9 +703,10 @@ export class Waves {
     // Modifiers: Swift foes doubles the bonus, each extra reward roll adds a cache prize.
     const fx = this.fx;
     if (fx.loot !== 1) for (const e of got) e[1] = Math.round(e[1] * fx.loot);
-    if (fx.rolls) {
+    const rolls = gateCacheRolls(n) + fx.rolls;
+    if (rolls) {
       const cache = gateCacheFor(n, L);
-      for (let r = 0; r < fx.rolls; r++) {
+      for (let r = 0; r < rolls; r++) {
         const pick = weightedPick(cache);
         got.push([pick.id, pick.min ? randInt(pick.min, pick.max) : 1]);
       }
@@ -701,7 +721,8 @@ export class Waves {
     const list = [...sum].map(([id, q]) => `${q.toLocaleString('en-GB')} ${names[id] || getItem(id).name}`).join(', ');
     const chest = n % BOSS_EVERY !== 0 ? '' : n % MILESTONE_EVERY === 0 ? 'Milestone chest' : 'Boss chest';
     g.msg(`Wave ${n} cleared! ${chest || 'Bonus'}: ${list}.`, 'level');
-    g.banner(`<span class="big">Wave ${n} cleared!</span>${chest ? `${chest} opened. ` : ''}Next wave in ${Math.round(NEXT_WAVE_TICKS * 0.6)}s`, 'waves');
+    const prizes = [chest, rolls ? `${rolls} cache ${rolls === 1 ? 'prize' : 'prizes'}` : '', sum.has(AWORTHY_CREST) ? `${sum.get(AWORTHY_CREST)} × A-Worthy crest` : ''].filter(Boolean);
+    g.banner(`<span class="big">Wave ${n} cleared!</span>${prizes.length ? prizes.join(' · ') : `Next wave in ${Math.round(NEXT_WAVE_TICKS * 0.6)}s`}`, 'waves');
     g.bus.emit('sfx', n % BOSS_EVERY === 0 ? 'dropepic' : 'droprare');
     g.spawnConfetti?.(g.player.renderCenter().x, g.player.renderCenter().y - 18, n % BOSS_EVERY === 0 ? 46 : 22);
     this.nextAt = g.tickCount + NEXT_WAVE_TICKS;

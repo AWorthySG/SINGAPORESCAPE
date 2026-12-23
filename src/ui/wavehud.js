@@ -5,7 +5,7 @@
 // ui.js, which only creates this and forwards to it.
 
 import { onRedraw } from './uifx.js';
-import { GATE_NAME, BOSS_EVERY, GATE_MODS, GATE_MOD_IDS, waveLevel } from '../game/waves.js';
+import { GATE_NAME, BOSS_EVERY, MILESTONE_EVERY, GATE_MODS, GATE_MOD_IDS, GATE_XP, CREST_LEVEL, modEffects, gateCacheRolls, waveLevel } from '../game/waves.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { getItem } from '../data/items.js';
 import { playIconHTML } from '../render/icons.js';
@@ -49,10 +49,12 @@ export class WaveHud {
     const cd = w.countdown();
     const next = w.wave + 1;
     const bossWave = w.wave > 0 && w.wave % BOSS_EVERY === 0;
+    const nextLabel = next % MILESTONE_EVERY === 0 ? 'Milestone' : next % BOSS_EVERY === 0 ? 'Boss wave' : `Wave ${next}`;
+    const tag = w.wave % MILESTONE_EVERY === 0 ? 'Milestone' : 'Boss';
     const rows = [
       this._shrineHTML(w),
-      cd ? `<div class="wv-status"><span class="wv-next">${next % BOSS_EVERY === 0 ? 'Boss wave' : `Wave ${next}`} in <b>${cd}s</b></span></div>`
-        : `<div class="wv-status"><span class="wv-wave">Wave <b>${w.wave || 1}</b>${bossWave ? ' <span class="wv-tag">Boss</span>' : ''}</span>`
+      cd ? `<div class="wv-status"><span class="wv-next">${nextLabel} in <b>${cd}s</b></span></div>`
+        : `<div class="wv-status"><span class="wv-wave">Wave <b>${w.wave || 1}</b>${bossWave ? ` <span class="wv-tag">${tag}</span>` : ''}</span>`
           + `<span class="wv-left"><b>${w.left()}</b> left${w.level ? ` <span class="wv-dim">(level ${w.level})</span>` : ''}</span></div>`,
       !cd ? this._threatHTML(w) : '',
       !cd && w.leader && w.mobs.some((m) => m.alive && (m.champion || m.def.boss)) ? `<div class="wv-lead">Led by <b>${w.leader}</b></div>` : '',
@@ -67,6 +69,7 @@ export class WaveHud {
   openGate() {
     const g = this.game, w = g.waves;
     const lvl = g.fightLevel();
+    const fx = modEffects(w.mods);
     this.ui.openModal(GATE_NAME, (body) => {
       if (!w.active && g.player.alive) g.bus.emit('warm-portal', w.arena.start);
       body.innerHTML = `<div class="feature-intro">${playIconHTML('ui-endless-gate', 70, 'feature-intro-art')}`
@@ -74,8 +77,11 @@ export class WaveHud {
         + ` &middot; as ${CLASS_BY_ID[g.jobClass]?.name || 'your class'}: <b>${w.classBest() ? `wave ${w.classBest()}` : 'not yet tried'}</b>`
         + `<div>Wave 1 for you: level ${waveLevel(1, lvl)} monsters</div></div></div>`
         + '<div class="dialogue"><b>Defend the A-Worthy Monument.</b> Attack monsters as they advance down the lanes. The run ends if they destroy it. '
-        + `Waves get tougher as you go. Champions lead the regular waves, and a boss appears every ${BOSS_EVERY}th wave. Each wave you clear earns a bonus. `
-        + 'If you fall, you rise beside the monument a few seconds later. You keep everything you earned.</div>'
+        + 'If you fall, you revive beside it. You keep all your rewards.</div>'
+        + `<div class="wv-summary"><div class="wv-modhead">${GATE_XP * fx.xp}× combat XP · ${fx.loot}× guaranteed rewards</div><ul>`
+        + `<li>Every ${BOSS_EVERY}th wave brings a boss, a chest and ${gateCacheRolls(BOSS_EVERY) + fx.rolls} cache ${fx.rolls ? 'prizes' : 'prize'}.</li>`
+        + `<li>Every ${MILESTONE_EVERY}th wave brings a tougher boss with more guards, a larger chest and ${gateCacheRolls(MILESTONE_EVERY) + fx.rolls} cache prizes.</li>`
+        + `<li>Clear a level ${CREST_LEVEL.toLocaleString('en-GB')}+ boss wave for ${fx.loot} A-Worthy ${fx.loot === 1 ? 'crest' : 'crests'} or ${2 * fx.loot} on milestones.</li></ul></div>`
         + this._modsHTML(w);
       for (const b of body.querySelectorAll('.wv-mod')) b.addEventListener('click', () => { w.toggleMod(b.dataset.mod); this.openGate(); });
       const opts = document.createElement('div');

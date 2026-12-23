@@ -10,7 +10,7 @@ import { findPath } from '../src/engine/pathfinding.js';
 import { ARENA, GATE, START, EXIT, NEXT_WAVE_TICKS, FIRST_WAVE_TICKS, MAX_ALIVE, BOSS_EVERY, MILESTONE_EVERY, inArena, wavePlan, waveCount, waveLevel,
   waveKinds, waveMobDef, gateMobDef, waveBossDef, bossChest, waveBonus, waveLeader, waveCurve, waveMight, GATE_HP, GATE_HIT, GATE_ACC, WAVE_BOSS_LIFE, GATE_CHAMPION_LIFE,
   SECOND_CHAMPION_FROM, THIRD_CHAMPION_FROM, HORDE_LIFE, SHRINE, SHRINE_LIFE, SHRINE_MEND, SPAWN_POINTS, GATE_RESPAWN_TICKS, GATE_FORGET, MAX_WAVE_COUNT,
-  COIN_CAP, shrineChip, GATE_LOOT, gateDodgeMult, GATE_DODGE_MAX, DODGE_CAP_WAVE } from '../src/game/waves.js';
+  COIN_CAP, shrineChip, GATE_LOOT, gateCacheRolls, GATE_XP, gateDodgeMult, GATE_DODGE_MAX, DODGE_CAP_WAVE } from '../src/game/waves.js';
 import { killXp, npcAttackVsPlayer } from '../src/game/combat.js';
 import { HAZARD_DODGE_MULT, DODGE_AGILITY_XP, DODGE_BOSS_SHARE, DODGE_KILL_SHARE } from '../src/game/game.js';
 import { damageNumber } from '../src/core/utils.js';
@@ -399,8 +399,7 @@ test('every wave is led by a champion or a boss, and bosses come every 5th wave'
 });
 
 test('the Gate applies its existing life and damage factors to the shared monster baseline', () => {
-  // Pinned so a change to them is a choice: life x1.5, max hit x1.8, attack x1.3.
-  assert.deepEqual([GATE_HP, GATE_HIT, GATE_ACC], [1.5, 1.8, 1.3]);
+  assert.deepEqual([GATE_HP, GATE_HIT, GATE_ACC], [1.8, 1.8, 1.3]);
   const near = (a, b) => Math.abs(a - b) <= 1;
   let checked = 0;
   for (const id of ALL_MONSTER_IDS) {
@@ -455,7 +454,32 @@ test('milestone chests every 10th wave pay more than a plain boss chest', () => 
   const get = (n, id) => bossChest(n, 100).find((e) => e[0] === id)[1];
   assert.equal(get(5, 'upgrade_ward'), 1);
   assert.equal(get(10, 'upgrade_ward'), 2, 'a milestone adds a ward');
-  assert.ok(get(10, 'coins') > get(5, 'coins') * 2, 'and half as much again on a bigger purse');
+  assert.equal(get(10, 'coins'), get(5, 'coins') * 4, 'double the chest at twice the depth');
+});
+
+test('Gate payouts use the actual level and wave even after quantities stop growing', () => {
+  assert.equal(GATE_XP, 2);
+  assert.deepEqual([101, 105, 110].map(gateCacheRolls), [0, 1, 2]);
+  const bonus = n => Object.fromEntries(waveBonus(n, 100));
+  assert.equal(bonus(101).upgrade_stone, bonus(100).upgrade_stone);
+  assert.equal(bonus(101).refine_scroll, undefined);
+  assert.equal(bonus(101).upgrade_ward, undefined);
+  assert.equal(bonus(102).refine_scroll, bonus(100).refine_scroll);
+  assert.equal(bonus(105).upgrade_ward, 1);
+  assert.equal(Object.fromEntries(bossChest(10, 9999)).aworthy_crest, undefined);
+  assert.equal(Object.fromEntries(bossChest(5, 10000)).aworthy_crest, 1);
+  assert.equal(Object.fromEntries(bossChest(10, 10000)).aworthy_crest, 2);
+  assert.ok(GATE_LOOT.includes('aworthy_crest'));
+});
+
+test('Summit Gate bosses inherit part of the world health increase and a milestone premium', () => {
+  const id = 'granite_tusker', level = getNpc(id).level;
+  const mob = gateMobDef(waveKinds(5, level)[0], 5, level);
+  const life = mob.maxHp * (mob.hpScale || 1) * WAVE_BOSS_LIFE / getNpc(id).hpScale;
+  assert.equal(waveBossDef(id, 5, level, mob).maxHp, Math.round(life * Math.sqrt(2)));
+  assert.equal(waveBossDef(id, 10, level, mob).maxHp, Math.round(life * (Math.sqrt(2) * 1.25)));
+  const escorts = wavePlan(10, 99999).slice(1);
+  assert.equal(escorts.filter(e => e.def.gateCaster).length, 1);
 });
 
 test('a boss wave\'s boss, champions and markers are cleaned up on leaving, when the shrine falls and when cleared', () => {

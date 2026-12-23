@@ -69,7 +69,7 @@ import {
   FOCUS_MAX_MS, unattendedMs, TIRED_MULT, RESTED_MULT, RESTED_RATE, RESTED_CAP_MS,
   GRAVE_TICKS, GRAVE_COIN_SHARE, GRAVE_STACKS, GRAVE_FEE_SHARE, GRAVE_FEE_MIN,
 } from '../game/playbalance.js';
-import { GATE_MODS, BOSS_EVERY, MILESTONE_EVERY, SECOND_CHAMPION_FROM, THIRD_CHAMPION_FROM } from '../game/waves.js';
+import { GATE_MODS, GATE_XP, CREST_LEVEL, BOSS_EVERY, MILESTONE_EVERY, SECOND_CHAMPION_FROM, THIRD_CHAMPION_FROM } from '../game/waves.js';
 import { HOME_PRICE, HOME_UPGRADES } from '../game/home.js';
 import { STALL_RENT, VIP_LEVEL, ORDER_BY_ID } from './hawkering.js';
 import { LANDMARKS, BACK_LANE_LEVEL, COLLECTOR_LEVEL, SILVER_STEP, SILVER_MAX, MARKET_OFF_STEP, MARKET_OFF_MAX } from './economy.js';
@@ -1763,9 +1763,10 @@ export const CHAPTERS = [
           'Enter the **Endless Gate** in Kampong Glam and defend the **A-Worthy Monument**. Monsters march in from the edge of the arena. Move into a lane and attack them on the way in, or fight beside the Monument when enemies reach it.',
           'If the Monument falls or you choose to leave, you return to the entrance with everything you earned. If you fall while the Monument still stands, you rise beside it and can keep defending.',
           { list: [
-            `Gate monsters are tougher than the same monsters outside: more life, harder and surer hits.`,
-            `Champion waves have one champion, two from wave ${SECOND_CHAMPION_FROM}, and three from wave ${THIRD_CHAMPION_FROM}. Every ${BOSS_EVERY}th wave brings a boss with a guaranteed chest. Every ${MILESTONE_EVERY}th wave awards a larger milestone chest.`,
-            'Clearing a wave pays coins, and from later waves upgrade stones, refine scrolls and wards.',
+            `Gate monsters have more life and hit harder and more often. You earn **${GATE_XP}× combat XP** before modifiers.`,
+            `Champion waves have one champion, two from wave ${SECOND_CHAMPION_FROM}, and three from wave ${THIRD_CHAMPION_FROM}. Every ${BOSS_EVERY}th wave brings a boss with a chest and one cache prize. Every ${MILESTONE_EVERY}th wave has a tougher boss, a larger chest and two cache prizes.`,
+            'A Summit escort can mark the ground for an attack. Dodge the marked area while keeping the other guards away from the Monument.',
+            `Clear waves for coins, enhancement stones, refine scrolls and wards. Boss waves at level **${CREST_LEVEL.toLocaleString('en-GB')} or higher** also pay one A-Worthy crest, or two on milestones. Swift foes doubles guaranteed rewards, including crests. Elite adds one cache prize each wave.`,
           ] },
           'Before a run you can pick **modifiers**. They stack, each making the run harder and paying for it:',
           () => ({ table: { head: ['Modifier', 'Harder', 'Reward'], rows: gateModRows() } }),
