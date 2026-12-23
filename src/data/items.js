@@ -1163,6 +1163,7 @@ for (const { k, n, ra, m, v } of _METALS) {
     first_aid_kit: { magic: r(4.7 * m + 2), magicStr: Math.floor(ra / 15), speed: 5 },
     service_spanner: { attack: r(6.4 * m), strength: r(7.3 * m), speed: 5 },
     steering_wheel: { attack: r(6.3 * m), strength: r(7.1 * m), defence: r(2.8 * m), speed: 5 },
+    phv_key: { attack: r(6.6 * m), strength: r(7 * m), speed: 5 },
     barber_shears: { attack: r(6.3 * m), strength: r(5.6 * m), speed: 4 },
     flower_basket: { magic: r(4.6 * m + 2), magicStr: Math.floor(ra / 15), speed: 5 },
     rescue_net: { ranged: r(10.6 * m), speed: 5 },
@@ -1452,7 +1453,7 @@ export const QUIVER_BOW_TYPES = new Set(['shortbow', 'longbow']);
 // NO_SHIELD_CLASSES in classes.js), so their own weapon carries the same grip
 // a two-handed one does. Each type belongs to one class only.
 export const FREE_HAND_TYPES = new Set(['barber_shears', 'wok', 'delivery_bag', 'folding_umbrella', 'service_spanner',
-  'open_house_sign', 'kettlebell', 'steering_wheel', 'cane', 'rescue_hose', 'rescue_net', 'selfie_stick', 'laptop']);
+  'open_house_sign', 'kettlebell', 'steering_wheel', 'cane', 'rescue_hose', 'rescue_net', 'selfie_stick', 'laptop', 'phv_key']);
 const _metalOf = (id, eq) => _METALS.find((M) => id.startsWith(M.k + '_'))
   || _METALS.reduce((best, M) => (Math.abs(M.rd - reqOf(eq)) < Math.abs(best.rd - reqOf(eq)) ? M : best));
 /** The grip bonus a two-handed weapon of metal tier M gets. */

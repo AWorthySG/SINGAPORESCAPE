@@ -691,11 +691,11 @@ export const CHAPTERS = [
           'Check each skill’s cost and cooldown in **Combat**. Some skills use SP, coins or life. Different buffs can run together.',
           { list: [
             '**Z** uses your first active skill. It has a 4-second cooldown. Rangers boost their shots with Focused Draw. Your regular attacks keep their own timing.',
-            '**X** activates a buff or spends your class resource on a powerful hit. For Bus Captains and Delivery Riders, this is your strongest attack.',
+            '**X** activates a buff or spends your class resource on a powerful hit. For Bus Captains, Grab PHV Drivers and Delivery Riders, this is your strongest attack.',
             '**C**: your class\'s own basic skill.',
             `**${CLASS_TECHNIQUE_SHORTCUT}**: your extra class technique, available alongside **C** from combat level ${CLASS_TECHNIQUE_LEVEL} for most classes. The Samurai starts with Scabbard Check.`,
             '**V**: Second Wind, a heal.',
-            '**B** activates your ultimate from combat level 45 for your biggest burst of damage. Count every hit in a flurry. All active ultimates are instant, including magic ultimates. Rangers empower their shots with Deadeye. Bus Captains and Delivery Riders have a permanent vehicle passive instead.',
+            '**B** activates your ultimate from combat level 45 for your biggest burst of damage. Count every hit in a flurry. All active ultimates are instant, including magic ultimates. Rangers empower their shots with Deadeye. Bus Captains, Grab PHV Drivers and Delivery Riders have a permanent vehicle passive from level 1.',
           ] },
           'The skills on the bar swap with your weapon. You can queue a skill during a basic attack. It waits for the swing to finish. Each skill keeps its own cooldown.',
           'Tap **Special** or press **Q** to use your weapon Special immediately. Without a foe in range it stays armed until you engage one. Choose between equipped Specials in the **Combat** panel. Special energy refills by 1% a tick.',

@@ -1,5 +1,5 @@
 // The free-hand classes (the owner's ask: a Barber should not be holding a
-// shield, nor a Firefighter an arrow quiver). Thirteen classes keep their other
+// shield, nor a Firefighter an arrow quiver). These classes keep their other
 // hand free: no shield, buckler, quiver or tome. Their own weapon carries a
 // grip that gives what the off-hand gave, so none of them is weaker for it.
 import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
@@ -12,11 +12,11 @@ import { ITEMS, FREE_HAND_TYPES } from '../src/data/items.js';
 import { CLASSES, CLASS_BY_ID, NO_SHIELD_CLASSES, canWear, classesForType, noShieldMsg } from '../src/data/classes.js';
 
 const FREE_HAND = ['barber', 'hawker', 'delivery_rider', 'unemployed', 'estate_technician', 'property_agent',
-  'personal_trainer', 'bus_captain', 'merchant', 'firefighter', 'wildlife_rescuer', 'social_influencer', 'startup_founder'];
+  'personal_trainer', 'bus_captain', 'merchant', 'firefighter', 'wildlife_rescuer', 'social_influencer', 'startup_founder', 'grab_driver'];
 const OFF_HANDS = ['rune_kiteshield', 'rune_sq_shield', 'rune_buckler', 'rune_quiver', 'arcane_tome'];
 const classWeapon = (cls, metal) => `${metal}_${CLASS_BY_ID[cls].weapon}`;
 
-test('the thirteen free-hand classes hold no shield, buckler, quiver or tome; the shield classes keep theirs', () => {
+test('free-hand classes hold no shield, buckler, quiver or tome; the shield classes keep theirs', () => {
   assert.deepEqual(CLASSES.filter((c) => FREE_HAND_TYPES.has(c.weapon)).map((c) => c.id).sort(), [...FREE_HAND].sort());
   for (const cls of FREE_HAND) {
     assert.ok(NO_SHIELD_CLASSES.has(cls), cls);

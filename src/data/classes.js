@@ -96,6 +96,7 @@ const NO_SHIELD_MSGS = { monk: 'Monks fight with knuckles and gloves, one on eac
   property_agent: 'Property Agents keep the other hand on the phone: no shields. Open house signboards make up for it.',
   personal_trainer: 'Personal Trainers keep the other hand for the protein shake: no shields. Kettlebells make up for it.',
   bus_captain: 'Bus Captains keep both hands on the wheel: no shields. Steering wheels make up for it.',
+  grab_driver: 'Grab PHV Drivers need both hands on the wheel. Car key fobs include the bonuses of a shield.',
   merchant: 'Merchants keep the other hand on the purse: no shields or quivers. Canes make up for it.',
   firefighter: 'Firefighters need the other hand on the hose: no shields or quivers. Rescue hoses make up for it.',
   wildlife_rescuer: 'Wildlife Rescuers keep the other hand free for the animals: no shields or quivers. Rescue nets make up for it.',
@@ -241,6 +242,7 @@ export const CLEAVE_SHARE = {
   knuckles: 0.25, monk_gloves: 0.35,   // the Monk's: quick knuckle jabs sweep little, heavier palm strikes a bit more
   kettlebell: 0.5,   // the Personal Trainer's: a heavy, slow swing through the crowd
   queue_stanchion: 0.4, durian_crate: 0.46, salvage_sack: 0.42,
+  phv_key: 0.42,
 };
 export const WEAPON_TYPE_NAMES = {
   dagger: 'daggers', sword: 'swords', scimitar: 'scimitars', mace: 'maces', longsword: 'longswords', battleaxe: 'battleaxes',

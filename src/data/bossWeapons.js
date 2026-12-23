@@ -219,6 +219,8 @@ export const LATE_SIGS = [
   ['personal_trainer', 'spirit_of_badang'], ['personal_trainer', 'tuas_crane_colossus'], ['personal_trainer', 'abyssal_oarfish'],
   ['personal_trainer', 'krait_matriarch'], ['personal_trainer', 'kranji_buffalo_king'], ['personal_trainer', 'kenyalang_ubin'],
   ...NEIGHBOURHOOD_PROFESSIONS.flatMap(({ id, bosses }) => bosses.slice(0, -1).map((boss) => [id, boss])),
+  ['grab_driver', 'jade_dragon'], ['grab_driver', 'rift_tyrant'], ['grab_driver', 'shadow_panther'],
+  ['grab_driver', 'changi_phantom'], ['grab_driver', 'merlion'], ['grab_driver', 'sand_scorpion_king'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 // One additional signature weapon per class, from a boss in the early or
 // middle tiers. Keep these assignments stable because players can own them.
@@ -240,6 +242,7 @@ export const EXPANDED_SIGS = [
   ['property_agent', 'slag_titan'], ['middle_manager', 'hantu_tinggi'],
   ['startup_founder', 'bellroot_warden'], ['personal_trainer', 'kopitiam_roach_queen'],
   ...NEIGHBOURHOOD_PROFESSIONS.map(({ id, bosses }) => [id, bosses.at(-1)]),
+  ['grab_driver', 'datin_berang'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 
 const EXTRA_SIGS = [...ASCENDED, ...LATE_SIGS, ...EXPANDED_SIGS];
@@ -372,6 +375,7 @@ const NOUNS = {
   rescue_hose: ['Rescue Hose', 'Response Hose'], first_aid_kit: ['First-aid Kit', 'Rescue Kit'],
   service_spanner: ['Service Spanner', 'Maintenance Spanner'],
   steering_wheel: ['Steering Wheel', 'Driver’s Wheel'], barber_shears: ['Barber Shears', 'Finishing Shears'],
+  phv_key: ['Car Key Fob', 'Ignition Key'],
   flower_basket: ['Flower Basket', 'Bouquet Basket'], rescue_net: ['Rescue Net', 'Field Net'],
   selfie_stick: ['Gold-plated Selfie Stick', 'Ring-lit Selfie Stick'], calculator: ['Premium Calculator', 'Executive Calculator'],
   open_house_sign: ['Open House Sign', 'Showflat Signboard'], laser_pointer: ['Laser Pointer', 'Presentation Pointer'],

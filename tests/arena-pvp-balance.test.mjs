@@ -2,7 +2,7 @@
 // Hard bots on the battleground, a handful of archetypes in both seat orders:
 // the summary must stay inside wide bands, so a change that makes one style
 // unbeatable, or lets every duel run out the clock, fails here before the
-// full lab is rerun. The full 56x56 table takes minutes; this takes seconds.
+// full lab is rerun. The full table takes minutes; this takes seconds.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ARENA_CLASSES, duelJobs, runMatch, summarise, teamJobs } from '../tools/balance/pvpLab.mjs';
@@ -14,8 +14,8 @@ import { VALID_CLASSES } from '../src/arena/rules.js';
 const SAMPLE = ['swordsman', 'knight', 'delivery_rider', 'priest', 'sniper', 'wizard'];
 
 test('the lab plays the whole field and repeats a seeded match exactly', () => {
-  assert.equal(ARENA_CLASSES.length, 56);
-  assert.equal(duelJobs(ARENA_CLASSES, { seeds: 2 }).length, 56 * 56 * 2);
+  assert.equal(ARENA_CLASSES.length, 57);
+  assert.equal(duelJobs(ARENA_CLASSES, { seeds: 2 }).length, ARENA_CLASSES.length ** 2 * 2);
   assert.equal(teamJobs(ARENA_CLASSES, { games: 10 }).every(j => new Set(j.classes).size === 4), true);
   assert.deepEqual(runMatch(['rogue', 'archer'], { seed: 4 }), runMatch(['rogue', 'archer'], { seed: 4 }));
 });

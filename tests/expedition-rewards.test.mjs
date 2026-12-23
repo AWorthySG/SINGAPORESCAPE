@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EXPEDITIONS, EXPEDITION_TIERS } from '../src/data/expeditions.js';
+import { TOWN_RAIDS } from '../src/data/townRaids.js';
 import { expeditionQuality, expeditionReward } from '../src/data/expeditionRewards.js';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { getItem } from '../src/data/items.js';
@@ -11,8 +12,8 @@ import { itemSources } from '../src/game/skillguide.js';
 import { itemArtSrc } from '../src/render/icons.js';
 
 test('each expedition awards distinct gear with its own normal and fieldwork art', () => {
-  const ids = EXPEDITIONS.map(d => expeditionReward(d.id));
-  assert.equal(new Set(ids).size, EXPEDITIONS.length);
+  const ids = [...EXPEDITIONS, ...TOWN_RAIDS].map(d => expeditionReward(d.id));
+  assert.equal(new Set(ids).size, EXPEDITIONS.length + TOWN_RAIDS.length);
   assert.equal(expeditionReward('unknown'), null);
   const art = new Set();
   for (const id of ids) {
@@ -34,7 +35,7 @@ test('each new difficulty gives a stronger copy even after fieldwork fitting', (
   const qualities = EXPEDITION_TIERS.map((_, i) => expeditionQuality(i));
   assert.deepEqual(qualities, ['superior', 'epic', 'legendary', 'mythic']);
   assert.equal(expeditionQuality(qualities.length), null);
-  for (const { id } of EXPEDITIONS) {
+  for (const { id } of [...EXPEDITIONS, ...TOWN_RAIDS]) {
     const reward = expeditionReward(id);
     for (const variant of [reward, fieldGearId(reward)]) {
       const base = getItem(variant).equip.bonuses;

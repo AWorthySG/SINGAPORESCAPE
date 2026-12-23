@@ -105,6 +105,7 @@ export const FOLLOW_UPS = {
   staff_nurse: ['B', { T: 'Use dressing', X: 'Heal below half' }],
   estate_technician: ['T', { Z: 'Remove bolt', B: 'Pierce exposed foe' }],
   bus_captain: ['Z', { X: 'Spend stop to pull', C: 'Add a stop' }],
+  grab_driver: ['Z', { X: 'Drop off and push', C: 'Block for Fare' }],
   barber: ['Z', { C: 'Build on burn', B: 'Close cuts' }],
   florist: ['Z', { X: 'Spend orchid', C: 'Add jasmine' }],
   wildlife_rescuer: ['Z', { C: 'Tighten net', X: 'Collect tight net' }],

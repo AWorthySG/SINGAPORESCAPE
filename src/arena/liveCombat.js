@@ -70,6 +70,7 @@ const STATS = {
   tuition_teacher: [1450, 20], civil_servant: [1250, 10], policeman: [1300, 15], ns_regular: [1450, 10],
   unemployed: [1250, 10], firefighter: [1350, 15], staff_nurse: [1450, 15], estate_technician: [1350, 15],
   bus_captain: [1350, 20], barber: [1150, 5], florist: [1450, 20], wildlife_rescuer: [1400, 15],
+  grab_driver: [1300, 10],
   social_influencer: [1350, 10], financial_advisor: [1450, 20], property_agent: [1300, 10],
   middle_manager: [1500, 15], startup_founder: [1350, 10], personal_trainer: [1300, 10],
   kopitiam_barista: [1400, 15], mrt_controller: [1450, 20], queue_marshal: [1350, 15],
@@ -154,7 +155,7 @@ const PROJECTILE_REACH = {
 const SHOT_SPEED = { sniper: 2100, pistoler: 1700, ns_regular: 1750, archer: 1250, ranger: 1450, ninja: 1300 };
 const MELEE_REACH = {
   rogue: 125, brawler: 125, monk: 130, knight: 170, juggernaut: 165,
-  lancer: 215, halberdier: 205, dancer: 245, bus_captain: 185, delivery_rider: 150,
+  lancer: 215, halberdier: 205, dancer: 245, bus_captain: 185, grab_driver: 165, delivery_rider: 150,
   queue_marshal: 185, property_agent: 175,
 };
 
@@ -295,7 +296,7 @@ function move(s, f, stick, now) {
   const aiming = cast?.attack && now <= cast.hit;
   const winding = aiming && cast.start < cast.hit;
   const ranged = !!PROJECTILE_REACH[f.cls];
-  const speed = f.cls === 'delivery_rider' ? 270 : f.cls === 'bus_captain' ? 240 : ranged ? 190 : 225;
+  const speed = f.cls === 'delivery_rider' ? 270 : f.cls === 'grab_driver' ? 255 : f.cls === 'bus_captain' ? 240 : ranged ? 190 : 225;
   const map = fieldOf(s);
   const wading = map.water.length && inWater(map, f.x, f.y) ? WATER_SLOW : 1;
   const rate = speed * (winding ? (ranged ? 0.5 : 0.85) : 1);
@@ -305,10 +306,11 @@ function move(s, f, stick, now) {
   } else if (f.dash && now <= f.dash.end) {
     vx = f.dash.x * f.dash.speed;
     vy = f.dash.y * f.dash.speed;
-  } else if (winding && f.cls === 'bus_captain' && cast.key === 'Z') {
-    // A deliberate ram commits the bus to its steering direction.
-    vx += cast.ax * 250;
-    vy += cast.ay * 250;
+  } else if (winding && (f.cls === 'bus_captain' || f.cls === 'grab_driver') && cast.key === 'Z') {
+    // A deliberate ram commits the vehicle to its steering direction.
+    const ram = f.cls === 'bus_captain' ? 250 : 210;
+    vx += cast.ax * ram;
+    vy += cast.ay * ram;
   }
   // Wading through the canal slows every kind of movement.
   const next = place(s, f.x + vx * wading * STEP / SECOND, f.y + vy * wading * STEP / SECOND);
@@ -592,7 +594,8 @@ function impact(s, { seat, target, key, effect }, shifts) {
 function separate(s, shifts) {
   const fighters = s.fighters.filter(f => !f.outAt);
   const delta = s.fighters.map(() => ({ x: 0, y: 0 }));
-  const gapOf = (a, b) => (a.cls === 'bus_captain' || b.cls === 'bus_captain') ? 80 : 50;
+  const gapOf = (a, b) => (a.cls === 'bus_captain' || b.cls === 'bus_captain') ? 80
+    : (a.cls === 'grab_driver' || b.cls === 'grab_driver') ? 65 : 50;
   const axisOf = (a, b) => dist(a, b) ? unit(a.x - b.x, a.y - b.y) : { x: a.seat < b.seat ? -1 : 1, y: 0 };
   const push = (f, axis, amount) => {
     delta[f.seat].x += axis.x * amount;

@@ -2,12 +2,13 @@
 // A running game can outlive the on-demand files from its original release.
 import { openWeaponGrowth } from './weaponGrowth.js';
 import { openCombatSimulator } from './combatSimulator.js';
-import { openExpeditions } from './expeditions.js';
+import { openExpeditions, openOverseas } from './expeditions.js';
 
 const tools = {
   growth: { name: 'Weapon growth', open: openWeaponGrowth },
   simulator: { name: 'Simulator', open: openCombatSimulator },
   dungeons: { name: 'Dungeons', open: openExpeditions },
+  overseas: { name: 'Overseas', open: openOverseas },
 };
 
 export function openCombatTool(ui, key, back) {

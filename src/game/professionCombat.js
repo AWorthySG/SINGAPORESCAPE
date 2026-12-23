@@ -12,6 +12,7 @@ export const PROFESSION_RESOURCE = {
   policeman: 'Composure', ns_regular: 'Focus', unemployed: 'Ingenuity',
   firefighter: 'Pressure', staff_nurse: 'Readiness', estate_technician: 'Torque',
   bus_captain: 'Control', barber: 'Precision', florist: 'Arrangements', wildlife_rescuer: 'Patience',
+  grab_driver: 'Fare',
   social_influencer: 'Hype', financial_advisor: 'Interest',
   property_agent: 'Urgency', middle_manager: 'Agenda',
   startup_founder: 'Runway', personal_trainer: 'Reps',

@@ -1679,7 +1679,7 @@ export class Game extends GameFields {
     this._keepChasing();
     this._advanceAttackCooldown(dt / COMBAT_BEAT_MS);
     this._advanceSkillClocks(dt);
-    if (driver.vehicleRide?.cls === 'bus_captain' && driver.stick) steeringRam(this, fromX, fromY);
+    if (driver.vehicleRide?.ram && driver.stick) steeringRam(this, fromX, fromY);
     this.tickAcc += dt;
     let guard = 0;
     while (this.tickAcc >= TICK_MS && guard++ < 5) {

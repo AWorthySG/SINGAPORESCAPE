@@ -41,7 +41,7 @@ test('rated class decks announce attacks, bound raw damage and restore card stat
         assert.ok(warning, cls);
         assert.doesNotMatch(warning, /undefined/, cls);
         const { heavy, max } = hits.at(-1);
-        if (cls === 'bus_captain' || cls === 'delivery_rider') {
+        if (['bus_captain', 'delivery_rider', 'grab_driver'].includes(cls)) {
           assert.equal(heavy, false, 'mounted ghosts have no active ultimate');
           assert.equal(ai.mounted, true);
         }

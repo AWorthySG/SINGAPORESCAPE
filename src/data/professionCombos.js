@@ -67,6 +67,11 @@ export const PROFESSION_COMBOS = {
     ['ZX', 'focus', 'C', 'Emergency Brake', 'thorns', 'near', 'T', 'Transfer Ticket', 'precision', 'switch'],
     ['CT', 'recycle', 'Z', 'Skip Stop', 'special', 'moved', 'X', 'Interchange Loop', 'pierce', 'near'],
   ],
+  grab_driver: [
+    ['ZC', 'evade', 'X', 'Five-Star Trip', 'power', 'same', 'T', 'New Booking', 'focus', 'switch'],
+    ['ZX', 'precision', 'C', 'Cruise Control', 'ward', 'moved', 'T', 'Back-to-Back Rides', 'recycle', 'quick'],
+    ['CT', 'haste', 'X', 'Surge Pricing', 'pierce', 'same', 'Z', 'Pooling Lane', 'leech', 'hurt'],
+  ],
   barber: [
     ['ZX', 'haste', 'C', 'Hot Towel', 'evade', 'near', 'B', 'Razor Finish', 'power', 'same'],
     ['ZC', 'focus', 'X', 'Clean Fade', 'leech', 'quick', 'T', 'Final Trim', 'precision', 'wounded'],

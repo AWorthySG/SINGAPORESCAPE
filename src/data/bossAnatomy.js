@@ -172,7 +172,7 @@ const anatomy = {
   monsoon_herald: ['Rain plumes', 'simurgh_pinions', 'Storm bill', 'starmetal_ore', 'Thunder crest', 'sapphire'],
   banyan_matriarch: ['Star bark', 'starwood_logs', 'Fused boughs', 'eternal_heartwood', 'Aerial roots', 'empyrean_logs'],
   pepper_viper: ['Pepper scales', 'python_skin', 'Ember fangs', 'ruby', 'Spice gland', 'chilli'],
-  harvest_moon: ['Moon fleece', 'moon_hare_fluff', 'Reaping paws', 'weaver_fibre', 'Harvest pestle', 'moonwood_logs'],
+  harvest_moon: ['Moon fleece', 'moon_hare_fluff', 'Reaping paws', 'weaver_fibre', 'Harvest sheaf', 'moonwood_logs'],
   glass_tide: ['Glass shell', 'prism_glass', 'Shard beak', 'diamond', 'Tide ridge', 'empyrean_nacre'],
   ashen_huntsman: ['Ash stripes', 'ghost_ash', 'Charred claws', 'obsidian_shard', 'Smoke whiskers', 'tiger_whisker'],
   railstorm: ['Rail casing', 'orichalcum_ore', 'Coupling hook', 'starmetal_bar', 'Live cable', 'celestial_crystal'],
@@ -189,13 +189,30 @@ const anatomy = {
   eclipse_hydra: ['Dusk scales', 'naga_scale', 'Black fangs', 'obsidian_shard', 'Eclipse crest', 'empyrean_ash'],
   sunken_crown: ['Salt coat', 'empyrean_nacre', 'Reef cutlass', 'eternal_bar', 'Powder fuse', 'eternal_ash'],
   ruby_garuda: ['Ruby plumage', 'ruby', 'Raking talons', 'diamond', 'Flight feathers', 'garuda_plume'],
-  last_astrologer: ['Atlas spine', 'empyrean_logs', 'Comet quill', 'simurgh_pinions', 'Sky map', 'dawn_silk_paper'],
+  last_astrologer: ['Atlas spine', 'empyrean_logs', 'Astrolabe', 'simurgh_pinions', 'Sky map', 'dawn_silk_paper'],
   void_jaws: ['Abyss scales', 'naga_scale', 'Void teeth', 'empyrean_ore', 'Rift fin', 'celestial_crystal'],
   thousand_lamps: ['Lamp veil', 'dawn_silk', 'Torch hand', 'phoenix_ember', 'Halo crown', 'prism_glass'],
   seven_suns: ['Sun feathers', 'sunbird_feather', 'Blazing talons', 'eternal_ore', 'Solar heart', 'phoenix_ember'],
   starfall_lion: ['Comet mane', 'star_ash', 'Meteor claws', 'starmetal_ore', 'Roar chamber', 'celestial_crystal'],
   keeper_of_midnight: ['Night mantle', 'empyrean_ash', 'Shade claws', 'empyrean_bar', 'Midnight crown', 'diamond'],
   dragon_of_first_light: ['Dawn scales', 'empyrean_ore', 'Gilded talons', 'dragon_bones', 'First flame', 'phoenix_ember'],
+};
+
+// These later bosses keep the existing species rewards for each break,
+// with target names that match their individual paintings.
+const summitTargets = {
+  jade_bellkeeper: ['Jade brow', 'Quarry foot', 'Bell'],
+  lantern_maw: ['Deep hide', 'Saw teeth', 'Lure'],
+  cinnabar_kiln: ['Kiln tiles', 'Clay claws', 'Furnace'],
+  orchid_duchess: ['Tail fan', 'Gilded beak', 'Orchid crest'],
+  black_squall: ['Storm coat', 'Rain claws', 'Thunder jaws'],
+  crown_of_currents: ['River scales', 'Barbels', 'Tail fin'],
+  pearl_diviner: ['Clam shell', 'Spirit hand', 'Seeing pearl'],
+  iron_rain: ['Shoulder plate', 'Magnet fist', 'Magnetic core'],
+  banyan_wraith: ['Root mantle', 'Branch claws', 'Wooden mask'],
+  chainbreaker: ['Ribcage', 'Shackled fist', 'Horned skull'],
+  silk_of_night: ['Silver scales', 'Needle jaws', 'Ribbon fin'],
+  equinox_merlion: ['Sun mane', 'Roaring jaws', 'Moon tail'],
 };
 
 // A field lair has its own signature pattern. Keep the original anatomy
@@ -206,6 +223,8 @@ export function bossAnatomy(id, def) {
   const base = def.fieldParent || id;
   const body = anatomy[base] || anatomy[def.sprite] || anatomy[raceOf(def, base)] || anatomy.beast;
   const aspect = def.boss && def.fieldParent && fieldAspects[def.ability?.hazards?.[0]];
+  const targets = summitTargets[base];
+  if (targets) return [targets[0], body[1], targets[1], body[3], targets[2], body[5]];
   if (!aspect) return body;
   const field = body.slice();
   field[4] = aspect + ' ' + body[4].toLowerCase();

@@ -4,9 +4,24 @@ import assert from 'node:assert/strict';
 import { getNpc, SUMMIT_BOSS_IDS } from '../src/data/npcs.js';
 import { SUMMIT_PHASES } from '../src/data/summitCombat.js';
 import { SUMMIT_WAKES } from '../src/render/summitArt.js';
+import { bossArt, bossPortraitSrc, portraitFor, rigParts } from '../src/render/sprites.js';
+import { SUMMIT_JOINTS } from '../src/render/summitJoints.js';
 import { NPC } from '../src/game/npc.js';
 import { bossPhase } from '../src/game/bossPhases.js';
 import { tickBossMechanics } from '../src/game/bossmech.js';
+
+test('every Summit boss uses its own full painting, close-up and moving parts', () => {
+  const paintings = bossArt();
+  assert.deepEqual(Object.keys(SUMMIT_JOINTS).sort(), [...SUMMIT_BOSS_IDS].sort());
+  for (const id of SUMMIT_BOSS_IDS) {
+    const portrait = portraitFor(id, getNpc(id));
+    assert.ok(paintings.has(id), id);
+    assert.equal(portrait.src.split('?')[0], 'assets/creatures/bosses/' + id + '.webp');
+    assert.equal(portrait.tint, null);
+    assert.equal(bossPortraitSrc(id).split('?')[0], 'assets/creatures/boss-portraits/' + id + '.webp');
+    assert.deepEqual(rigParts(id).sort(), ['base', 'head', 'limb']);
+  }
+});
 
 test('every Summit boss has its own pair of ground accents', () => {
   assert.deepEqual(Object.keys(SUMMIT_WAKES).sort(), [...SUMMIT_BOSS_IDS].sort());

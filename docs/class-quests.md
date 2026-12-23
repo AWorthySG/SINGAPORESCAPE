@@ -28,7 +28,7 @@ Pilots written so far: `delivery_rider`, `hawker` (street.js), `swordsman`
 | `fantasyMelee.js` | rogue, swordsman, corsair, paladin, knight, berserker, juggernaut, gladiator, lancer, brawler, samurai, halberdier, monk |
 | `fantasyRanged.js` | merchant, archer, ranger, pistoler, sniper, ninja, wizard, sorcerer, priest, zealot, dancer |
 | `street.js` | hawker, fisher, tailor, delivery_rider, tuition_teacher, civil_servant, policeman, ns_regular |
-| `service.js` | unemployed, firefighter, staff_nurse, estate_technician, bus_captain, barber, florist, wildlife_rescuer |
+| `service.js` | unemployed, firefighter, staff_nurse, estate_technician, bus_captain, grab_driver, barber, florist, wildlife_rescuer |
 | `city.js` | social_influencer, financial_advisor, property_agent, middle_manager, startup_founder, personal_trainer, kopitiam_barista, mrt_controller |
 | `neighbourhood.js` | queue_marshal, durian_seller, wedding_emcee, carpark_attendant, karung_guni, event_photographer, bubble_tea_barista, karaoke_host |
 

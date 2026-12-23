@@ -3,6 +3,7 @@
 import { LINK_MS, RAID_BOSSES, RAID_HINTS, RAID_COOLDOWNS, raidKit, raidPair } from '../arena/islandRaid.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { classAttackArt } from '../data/classAttackArt.js';
+import { vehiclePassive } from '../data/abilities.js';
 import { NPCS } from '../data/npcs.js';
 import { abilityIconHTML } from '../render/icons.js';
 import { drawCreature, bossPortraitSrc } from '../render/sprites.js';
@@ -134,7 +135,7 @@ function fighter(ctx, frame, slot, p, index) {
   const { layout: l, raid, time, mine, calm, now } = frame;
   const { actor, el } = slot;
   let [x, y] = l.point(index);
-  const mounted = p.cls === 'bus_captain' || p.cls === 'delivery_rider';
+  const mounted = !!vehiclePassive(p.cls);
   const scale = l.size / (mounted ? 80 : 54);
   const target = raid.warning?.targets.includes(p.id);
   const guard = p.guardUntil > now;

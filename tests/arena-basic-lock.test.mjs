@@ -212,7 +212,7 @@ test('a defensive retreat faces the rival without leading, while Guard and vehic
   s.fighters[1].vy = 150;
   assert.deepEqual(lockedSkillAim(s, 0, 'C', 1), { seat: 1, ax: 1, ay: 0 });
   assert.equal(lockedSkillAim(s, 0, 'G', 1), null);
-  for (const cls of ['bus_captain', 'delivery_rider']) {
+  for (const cls of ['bus_captain', 'delivery_rider', 'grab_driver']) {
     const match = court(cls);
     put(match.fighters[1], 400, 200);
     assert.ok(lockedSkillAim(match, 0, 'X', 1));

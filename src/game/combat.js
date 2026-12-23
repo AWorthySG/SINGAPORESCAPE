@@ -376,6 +376,7 @@ export const WEAPON_DMG_MULT = {
   laptop: 4.65, kettlebell: 3.1,   // tuned with tools/balance/classes.mjs into the middle of their style's professions
   kopi_sock: 0.72, signal_paddle: 4.4, queue_stanchion: 2.35, durian_crate: 2.4, emcee_microphone: 0.71,
   parking_coupon_book: 4.45, salvage_sack: 2.43, flash_camera: 4.4, pearl_shaker: 0.73, karaoke_remote: 0.7,
+  phv_key: 2.37,
   // The Zealot's censer: an orb's pace, with its holy fire (game.js WOUNDS) adding a
   // share of every hit and Fervour more as the Zealot's life runs low (zealot.js).
   // Tuned with tools/balance/classes.mjs: the Zealot deals 112% of the Wizard's

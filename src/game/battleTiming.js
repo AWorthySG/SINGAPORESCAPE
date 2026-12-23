@@ -38,6 +38,7 @@ function incoming(g, n) {
 
 export function reactionStyle(g) {
   if (g.jobClass === 'bus_captain') return ['Brake', 'Ram', MELEE_COUNTER];
+  if (g.jobClass === 'grab_driver') return ['Veer', 'Overtake', MELEE_COUNTER];
   if (g.jobClass === 'delivery_rider') return ['Swerve', 'Sling', MELEE_COUNTER];
   if (g.jobClass === 'samurai') return ['Deflect', 'Riposte', MELEE_COUNTER];
   if (g.jobClass === 'sniper') return ['Slip', 'Re-aim', RANGED_COUNTER];

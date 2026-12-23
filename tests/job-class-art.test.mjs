@@ -1,4 +1,4 @@
-// The six job send-up classes' painted art (December 2026): every file sits
+// The job classes' painted art (December 2026): every file sits
 // at the stand-in's old path with the stand-in's size, so nothing else needed
 // rewiring. Heroes at 256 high, front and back bodies on one 236-high canvas,
 // the fallback rig on the portrait's canvas, weapons and gear at 160, ability
@@ -29,6 +29,7 @@ const CLASSES = {
     spells: ['quicksync', 'lastemail', 'circleback', 'offline'] },
   startup_founder: { weapon: 'laptop', abilities: ['disrupt', 'hockey_stick_growth', 'pivot', 'series_a'] },
   personal_trainer: { weapon: 'kettlebell', abilities: ['one_more_rep', 'feel_the_burn', 'protein_shake', 'never_skip_leg_day'] },
+  grab_driver: { weapon: 'phv_key', abilities: ['phv_pickup', 'phv_dropoff', 'phv_slip_road', 'phv_on_duty'] },
 };
 const METALS = ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'dragon', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal'];
 const ICONS = readdirSync(new URL('assets/icons/', ROOT));

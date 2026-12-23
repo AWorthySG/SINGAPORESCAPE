@@ -39,6 +39,7 @@ const opener = {
   staff_nurse: 'heal Triage|ward Scrub in|piercing Fine gauge',
   estate_technician: 'boss Heavy wrench|counter Live wire|focus Reset switch',
   bus_captain: 'wide Bendy bus|first Express service|ward Safety belt',
+  grab_driver: 'first Early pick-up|wide Shared ride|dodge Blind spot',
   barber: 'finish Close shave|rend Straight razor|haste Speed trim',
   florist: 'ward Flower wall|heal Herbal bouquet|counter Rose thorns',
   wildlife_rescuer: 'wide Cast net|dodge Quiet steps|focus Rescue kit',

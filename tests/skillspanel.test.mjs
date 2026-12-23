@@ -47,7 +47,7 @@ test('the skill list shows both class skills, and the tooltip shows the shorter 
 });
 
 test('vehicles appear once as always-on passives without a hotkey or cooldown', () => {
-  for (const cls of CLASSES.filter(c => c.id === 'bus_captain' || c.id === 'delivery_rider')) {
+  for (const cls of CLASSES.filter(c => ['bus_captain', 'delivery_rider', 'grab_driver'].includes(c.id))) {
     const game = {
       jobClass: cls.id, currentAbilities: () => [...abilitiesFor(cls.style, cls.id), CLASS_TECHNIQUES[cls.id]],
       weaponType: () => cls.weapon, abilityUnlocked: () => true, abilityCostText: () => 'free',

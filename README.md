@@ -107,9 +107,26 @@ an item's backpack actions. A fieldwork fitting trades some offence for
 defence on weapons, or protection for health on armour. Every class can use
 the system.
 
+## Overseas travel
+
+Open **Map → Overseas** or **Combat → Dungeons → Overseas town raids** outside
+combat. Choose Malaysia or Indonesia. Each country loads a separate travel
+map. Tap a town, click the route, use the arrow keys or press 1–3 to travel.
+Select **View raid** on arrival. In the final fight, hit the boss from each
+of the three named districts to secure the town. Guard against attacks that
+cover all lanes. A first clear on each difficulty earns local gear.
+
+These solo trips pause the Singapore world. Return to Singapore to resume at
+your departure point. Your raid records and rewards carry over between trips.
+
 ## Professions and quests
 
-Choose from **56 playable classes**. Ten neighbourhood professions bring
+Choose from **57 playable classes**. The Grab PHV Driver starts with **On Duty**,
+an always-on car that moves 70% faster than walking. Use **Pick-up** to mark a
+foe, then **Drop-off** on that foe within six seconds to spend Fare on a wider
+hit. Equip car key fobs and scout leather for this melee class.
+
+Ten neighbourhood professions bring
 their own combat resources, skills, weapons and boss signatures. Try a
 Kopitiam Barista, MRT Station Controller, Queue Marshal, Durian Seller,
 Wedding Emcee, Carpark Attendant, Karung Guni Collector, Event Photographer,

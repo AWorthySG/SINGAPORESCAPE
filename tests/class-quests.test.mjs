@@ -20,7 +20,7 @@ import { SAVE_KEY } from '../src/config.js';
 
 // The final integrator flips this once every class has its three jobs.
 const REQUIRE_ALL_CLASSES = true;
-const PILOTS = ['delivery_rider', 'swordsman', 'wizard', 'hawker', 'rogue', 'monk', 'archer', 'dancer', 'tuition_teacher', 'policeman', 'firefighter', 'wildlife_rescuer', 'property_agent', 'personal_trainer', 'queue_marshal', 'karung_guni'];
+const PILOTS = ['delivery_rider', 'swordsman', 'wizard', 'hawker', 'rogue', 'monk', 'archer', 'dancer', 'tuition_teacher', 'policeman', 'firefighter', 'wildlife_rescuer', 'property_agent', 'personal_trainer', 'queue_marshal', 'karung_guni', 'grab_driver'];
 
 function fakeStorage() {
   const m = new Map();

@@ -187,7 +187,7 @@ test('every class has its strongest direct burst on B or, for permanent rides, X
       }
       continue;
     }
-    const ride = cls.id === 'bus_captain' || cls.id === 'delivery_rider';
+    const ride = ['bus_captain', 'delivery_rider', 'grab_driver'].includes(cls.id);
     assert.equal(ultimate.kind === 'passive', ride, cls.id);
     const finisher = ride ? skills.find(s => s.key === 'X') : ultimate;
     for (const extra of [0, 4]) for (const chance of [0, 1.5]) {

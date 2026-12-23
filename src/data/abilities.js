@@ -45,6 +45,7 @@ export const CLASS_ADRENALINE = {
   policeman: { hit: 1, hurt: 3 }, ns_regular: { hit: 2 }, unemployed: { hit: 2 },
   firefighter: { hit: 2 }, staff_nurse: { hit: 2 }, estate_technician: { hit: 1, hurt: 3 },
   bus_captain: { hit: 1, hurt: 3 }, barber: { hit: 2 }, florist: { hit: 2 }, wildlife_rescuer: { hit: 2 },
+  grab_driver: { hit: 2 },
   social_influencer: { hit: 2 }, financial_advisor: { hit: 2 },
   property_agent: { hit: 2 }, middle_manager: { hit: 2 },
   startup_founder: { hit: 2 }, personal_trainer: { hit: 1, hurt: 3 },

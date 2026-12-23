@@ -54,7 +54,7 @@ export function mountClassTrial(body, classId, { still, onBack }) {
   const dummy = trial.querySelector('.class-trial-dummy');
   const marker = trial.querySelector('.class-trial-mark');
   const status = trial.querySelector('.class-trial-status');
-  if (passive) status.textContent = classId === 'bus_captain'
+  if (passive) status.textContent = classId !== 'delivery_rider'
     ? 'Drive up to the dummy and attack to ram it.'
     : 'Ride up to the dummy and attack to swing your delivery bag.';
   const percent = (x) => `${x / LANE_TILES * 100}%`;

@@ -30,6 +30,7 @@ export const LIFE_SPECIALTIES = {
   staff_nurse: xp('Herblore', 'brew-healing', 'brewing healing potions'),
   estate_technician: xp('Construction', 'saw-plank', 'sawing planks'),
   bus_captain: xp('Agility', 'finish-lap', 'completing full obstacle courses'),
+  grab_driver: xp('Agility', 'finish-lap', 'completing full obstacle courses'),
   barber: xp('Crafting', 'make-woollens', 'making blankets, shawls and quilts'),
   florist: xp('Orchid Breeding', 'tend-orchids', 'potting and cutting orchids'),
   social_influencer: xp('Photography', 'take-photo', 'completing photo assignments and walks (pics or it didn’t happen)'),

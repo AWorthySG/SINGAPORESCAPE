@@ -1,5 +1,5 @@
 // Class jobs for the service professions (src/data/jobs/service.js): unemployed,
-// firefighter, staff_nurse, estate_technician, bus_captain, barber, florist,
+// firefighter, staff_nurse, estate_technician, bus_captain, grab_driver, barber, florist,
 // wildlife_rescuer. Format: index.js; writing guide: docs/class-quests.md.
 export const CLASS_QUESTS = {
   // Odd jobs, a job interview and a day's labour: every job is a step closer to the next one.
@@ -260,6 +260,57 @@ export const CLASS_QUESTS = {
           { kind: 'foe', npc: 'sand_scorpion', name: 'Bench Sitter', where: 'Sentosa Beach', text: 'Clear the Bench Sitter, the sand scorpion living under the shuttle shelter' },
           { kind: 'talk', text: 'Tell Darren the shuttle stop is clear', reply: 'The shelter is clear and the shuttle is running.',
             say: 'Great. Here come the tourists. Smile, captain, and mind the sandy feet.' },
+        ],
+      },
+    ],
+  },
+
+  // A pin at the wrong entrance, a lost property run and the last ride home.
+  grab_driver: {
+    life: 'agility',
+    quests: [
+      {
+        id: 'cq_grab_driver_wrong_lobby', name: 'Wrong Lobby, Right Car', giver: 'rq_wei_jie',
+        desc: 'Find Jolene at the other entrance and get her to a fitting in Kampong Glam.',
+        offer: 'The map puts both hotel entrances at my desk. Your passenger has a blue dress bag and a rehearsal in an hour. Try the side entrance and take her to Hana in Kampong Glam.',
+        thanks: 'Jolene left you five stars. The sixth was for the hanger behind the headrest.',
+        steps: [
+          { kind: 'talk', to: 'town_marina_jolene', text: 'Confirm Jolene’s booking at Marina Bay', reply: 'Car ending in 28, going to see Hana?',
+            say: 'That’s me! Could you hang this up? I’ve just spent forty minutes ironing it.' },
+          { kind: 'talk', to: 'town_kampong_hana', text: 'Drive Jolene to Hana in Kampong Glam', reply: 'One passenger and a freshly pressed dress.',
+            say: 'Perfect timing. Jolene, come in and let me see that hem in the daylight.' },
+          { kind: 'talk', text: 'Send Wei Jie the right pick-up pin', reply: 'Use the side entrance opposite the taxi stand.',
+            say: 'I’ve put a photo of that door in the booking instructions.' },
+        ],
+      },
+      {
+        id: 'cq_grab_driver_lost_property', name: 'Under the Passenger Seat', giver: 'town_chinatown_xiu', effort: 1.25,
+        desc: 'Trace a lost pouch to Punggol and return it to the passenger who can describe its contents.',
+        offer: 'A little red pouch rolled out when you opened the door. I think the last passenger dropped it. Han Wei booked the ride for someone at the market. Ask him before you give it back.',
+        thanks: 'Good thing you checked the name first. There must be a hundred red pouches in that market.',
+        steps: [
+          { kind: 'talk', to: 'town_punggol_han', text: 'Ask Han Wei in Punggol about the previous booking', reply: 'Who got in at the market this morning?',
+            say: 'Meena. She went back to look for something, but those dogs have her cornered behind the stall.' },
+          { kind: 'kill', family: 'stray_dog', qty: 3, text: 'Chase the stray dogs away from the stall' },
+          { kind: 'talk', to: 'town_punggol_meena', text: 'Check Meena’s description before returning the pouch', reply: 'What did you leave in the back seat?',
+            say: 'A red pouch with a child’s drawing of a peacock inside. You found it! My granddaughter made that.' },
+          { kind: 'talk', text: 'Tell Xiu Lan who claimed the pouch', reply: 'It belonged to Meena. She knew what was inside.',
+            say: 'People remember little kindnesses like that.' },
+        ],
+      },
+      {
+        id: 'cq_grab_driver_last_mile', name: 'One More Before Going Offline', giver: 'rq_darren', effort: 1.35,
+        desc: 'Clear the beach pick-up point and get a lifeguard back to his quarters after the trains stop.',
+        offer: 'I’ve closed the beach, missed the last train and booked a ride home. There’s just one problem. That scorpion has parked itself right on the pick-up pin.',
+        thanks: 'Five stars for the quiet ride. And five for getting that scorpion out of the way.',
+        steps: [
+          { kind: 'foe', npc: 'sand_scorpion', name: 'Double Parker', where: 'Sentosa Beach', text: 'Move Double Parker off the pick-up point at Sentosa Beach' },
+          { kind: 'talk', text: 'Collect Darren from the beach', reply: 'The coast is clear. Ready to head home?',
+            say: 'Please. Stop at the hotel first so I can leave my spare radio with Wei Jie.' },
+          { kind: 'talk', to: 'rq_wei_jie', text: 'Make Darren’s extra stop at the Marina Bay hotel', reply: 'Darren has a radio for tomorrow’s shift.',
+            say: 'I’ll pass it to the morning crew. Looks like he’s already asleep.' },
+          { kind: 'talk', text: 'Return to Sentosa and wake Darren at the lifeguard quarters', reply: 'We’re here. Remember to take your bag.',
+            say: 'Home already? I slept through every turn.' },
         ],
       },
     ],

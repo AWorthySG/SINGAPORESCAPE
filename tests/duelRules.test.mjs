@@ -13,7 +13,7 @@ test('every playable class has PvP instructions and an effect for each available
   for (const id of ids) {
     const profile = PROFILES[id];
     for (const field of ['role', 'plan', 'counter', 'line', 'resource']) assert.ok(profile[field], id + ' ' + field);
-    const mounted = id === 'bus_captain' || id === 'delivery_rider';
+    const mounted = ['bus_captain', 'delivery_rider', 'grab_driver'].includes(id);
     assert.equal(moveKeysFor(id).length, mounted ? 5 : 6);
     assert.equal(!!profile.B.passive, mounted);
     assert.ok(profile.B.text);

@@ -733,7 +733,7 @@ function summitLifeScale(level) {
   return 4 + 2 * (level - FIRST_SUMMIT_CEILING) / 40000;
 }
 for (const [i, b] of SUMMIT_BOSSES.entries()) {
-  const body = BOSS_DEFS[b.art];
+  const body = BOSS_DEFS[b.bodyPlan];
   const progress = (b.level - BASE_BOSS_TOP) / (FIRST_SUMMIT_CEILING - BASE_BOSS_TOP);
   const tier = 460 + i * 10;
   const boss = makeBoss(b.id, b.name, body.sprite, b.color, tier, b.zone,
@@ -741,7 +741,7 @@ for (const [i, b] of SUMMIT_BOSSES.entries()) {
   // Defence and Hitpoints still end at 9,999. Above the original summit,
   // put more of the challenge in phase changes than in basic hit size.
   Object.assign(boss, {
-    summit: true, summitLife: summitLifeScale(b.level), noDice: true, wander: 0, habitat: b.habitat, fieldTint: b.tint,
+    summit: true, summitLife: summitLifeScale(b.level), noDice: true, wander: 0, habitat: b.habitat,
     tierLevel: tier, level: b.level, ladderLevel: b.level,
     maxHp: Math.round((4.5 * b.level + 30) * BOSS_TOUGHNESS.hp * (1.12 + .27 * progress)),
     attack: Math.round(b.level * 1.05), strength: Math.round(b.level * 1.05),

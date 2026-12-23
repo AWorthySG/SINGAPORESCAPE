@@ -45,6 +45,7 @@ const SHAPES = {
   staff_nurse: ['Recovery', 43, 148, 1, { heal: 0.18 }],
   estate_technician: ['Seized Bolt', 45, 155, 1, { sunder: 0.06 }],
   bus_captain: ['Full Turn', 45, 158, 1, { aoe: 1 }],
+  grab_driver: ['Green Wave', 43, 83, 2, { pierce: 9 }],
   barber: ['Scissor Work', 42, 87, 2, { bleed: 0.04 }],
   florist: ['Petal Shower', 44, 150, 1, { aoe: 1 }],
   wildlife_rescuer: ['Net Sweep', 43, 154, 1, { stun: 1 }],
