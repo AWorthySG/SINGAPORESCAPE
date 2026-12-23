@@ -7,6 +7,7 @@ import { paintDiveShoreInlay, visitDiveShoreTiles } from './diveart.js';
 import { visitDryDistrictFloors } from './districtscenery.js';
 import { heritageTiles, landmarkPhotoTiles, paintHeritageInlay, paintPhotoInlay } from './heritagewalk.js';
 import { GROUND_CHUNK, ISLAND_WATER_DROP } from './island-mesh.js';
+import { PORT_CELL, portCell, portPage } from './port-ground.js';
 
 const ATLAS_SIZE = 512;
 const STAMP_SCALE = 2;
@@ -116,6 +117,26 @@ export class GroundSpriteBatch {
   }
 
   prepare(world, pj, ox, oy) {
+    const page = world.country ? portPage(world) : null;
+    if (page !== (this.page || null) || page?.ready !== this.pageReady) {
+      // Reuse the same GPU allocation, but discard old views, pending
+      // compression and every stamp from the previous country's atlas.
+      this.compression.cancel();
+      this.world = null;
+      this.page = page;
+      this.pageReady = page?.ready;
+      this.stamps.clear();
+      if (this.atlas) {
+        this.g.setTransform(1, 0, 0, 1, 0, 0);
+        this.g.clearRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
+      }
+      if (this.pageReady) {
+        if (!this.atlas) this._open();
+        // Row zero stays free for the animated ripple stamp.
+        this.g.drawImage(page.image, 0, PORT_CELL);
+        this.atlasDirty = true;
+      }
+    }
     const x0 = viewStart(ox), y0 = viewStart(oy);
     const x1 = viewEnd(ox + pj.fw, world.width), y1 = viewEnd(oy + pj.fh, world.height);
     if (this.world === world && this.terrain === world.terrain && this.revision === world._objRev) {
@@ -139,6 +160,18 @@ export class GroundSpriteBatch {
     this.pavingTiles.clear();
     const vertices = [];
     const add = (x, y, id, paint) => this._addQuad(vertices, x, y, id, paint);
+    if (this.pageReady) this._portPaving(vertices, world, x0, y0, x1, y1);
+    if (!page) this._districtPaving(add, world, x0, y0, x1, y1);
+
+    this._ripples(vertices, world, x0, y0, x1, y1);
+    this._upload(vertices);
+    this.world = world;
+    this.terrain = world.terrain;
+    this.revision = world._objRev;
+    this.x0 = x0; this.x1 = x1; this.y0 = y0; this.y1 = y1;
+  }
+
+  _districtPaving(add, world, x0, y0, x1, y1) {
     visitDistrictInlays(world, x0, y0, x1, y1, add);
     for (const { x, y, horizontal, kind } of heritageTiles(world, x0, y0, x1, y1)) {
       add(x, y, `heritage-${horizontal}-${kind || 'grout'}`, (g, px, py) => paintHeritageInlay(g, px, py, horizontal, kind));
@@ -153,8 +186,23 @@ export class GroundSpriteBatch {
       this.paving.push({ x, y, id });
       this.pavingTiles.add(y * world.width + x);
     });
+  }
 
-    this._ripples(vertices, world, x0, y0, x1, y1);
+  // Ground is flat in both port worlds. Bake the atlas UVs on a chunk
+  // change only, in the same vertex buffer and draw as water highlights.
+  _portPaving(vertices, world, x0, y0, x1, y1) {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const t = world.terrainAt(x, y);
+      if (t !== TERRAIN.PATH && t !== TERRAIN.STONE && t !== TERRAIN.WOOD) continue;
+      const cell = portCell(world, t, x, y);
+      const u = (cell % 4) * PORT_CELL + (x * TILE) % PORT_CELL;
+      const v = (1 + Math.floor(cell / 4)) * PORT_CELL + (y * TILE) % PORT_CELL;
+      this._quad(vertices, x, y, (u + .5) / ATLAS_SIZE, (v + .5) / ATLAS_SIZE,
+        (u + TILE - .5) / ATLAS_SIZE, (v + TILE - .5) / ATLAS_SIZE);
+    }
+  }
+
+  _upload(vertices) {
     if (vertices.length) {
       const gl = this.gl;
       this.buffer ||= gl.createBuffer();
@@ -184,10 +232,6 @@ export class GroundSpriteBatch {
       this.buffer = null;
     }
     this.count = vertices.length / 24;
-    this.world = world;
-    this.terrain = world.terrain;
-    this.revision = world._objRev;
-    this.x0 = x0; this.x1 = x1; this.y0 = y0; this.y1 = y1;
   }
 
   _open() {
@@ -226,6 +270,10 @@ export class GroundSpriteBatch {
 
   _addQuad(vertices, tx, ty, id, paint) {
     const { u0, v0, u1, v1 } = this._stamp(id, paint);
+    this._quad(vertices, tx, ty, u0, v0, u1, v1);
+  }
+
+  _quad(vertices, tx, ty, u0, v0, u1, v1) {
     const x = tx * TILE, y = ty * TILE, right = x + TILE, bottom = y + TILE;
     vertices.push(x, y, u0, v0, right, y, u1, v0, x, bottom, u0, v1,
       x, bottom, u0, v1, right, y, u1, v0, right, bottom, u1, v1);

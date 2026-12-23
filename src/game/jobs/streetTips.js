@@ -1,0 +1,20 @@
+// Use skill names here so these also work with touch controls and remapped keys.
+export const streetTips = {
+  unemployed: 'With two raindrops, land Umbrella Jab while guarding. Within 3s, hit the soaked foe with Make It Work to regain 2 Ingenuity or Weather the Storm for 15% damage reduction.',
+  firefighter: 'Sweep the Line on a chilled foe. Catch other attackers to reduce incoming damage, or isolate one foe and hit it with Deluge within 3.6s for 14% more damage.',
+  staff_nurse: 'Store excess First Aid healing. While wounded but still at half life or above, use Triage Screen to apply it and take 12% less damage for 4.8s. Save it instead for an automatic emergency heal.',
+  estate_technician: 'Hit broken armour with Spanner Tap. Tap again to shorten cooldowns, or land Preventive Maintenance and use Overtime on that foe within 4.2s for 18% extra armour pierce.',
+  bus_captain: 'Block with Brake Check, then U-turn into the first attacker you blocked within 3s. Keep your stop and build towards a three-stop ram.',
+  grab_driver: 'After Pick-up or Priority Booking, drive 2–6 tiles from the pick-up spot. Land Drop-off on the same foe within 6s to pierce 16% more armour and earn 1 Fare.',
+  barber: 'Land Cape Flick on a bleeding foe, then use Finishing Cut within 3s. Get 1 Precision back for each cut still active, up to 3.',
+  florist: 'With all three flowers, the last one picked changes Bouquet Burst. Petal Toss widens it to 4 tiles, Fresh Arrangement adds healing over time and Thorn Arrangement adds 16% armour pierce.',
+  wildlife_rescuer: 'Let a netted foe move or pull it with Rescue Line. Collect the net with Soft Capture for 2 Patience or Rescue Sweep for 1 extra tile of reach.',
+  hawker: 'Spend at least 3 Heat on Wok Sweep, then season the stir-fry with Spatula Tap. In the final 1.8s, use Dinner Rush for 16% armour pierce or Wok Lid for 12% damage reduction.',
+  fisher: 'Land Flick Cast from at least 4 tiles away, then close to 2 tiles within 5.4s. Reel In pierces 18% more armour or Steady Footing adds 18% reflection.',
+  tailor: 'Use Running Stitch on a loose thread from Unpick Seam. The knot lets Seam Ripper leave an 8% bleed or Double Lining reflect 15% damage.',
+  delivery_rider: 'Hit the same foe after each of two short moves in different directions. Turn a corner within 2.4s and Express Delivery swings the bag into nearby enemies too.',
+  tuition_teacher: 'Use Worked Example, then Red-Pen Corrections. Repeat that subject with Pop Quiz for 2 Revision or Full Marks for 14% extra armour pierce. Switch subjects for 10% more damage instead.',
+  civil_servant: 'Log Case, then block that foe’s heavy attack with Service Counter. For 3.6s, Case Closed adds 18% armour pierce or Final Approval reaches 1 tile farther.',
+  policeman: 'Use Baton Check on a stunned foe. Within 3.6s, hit that foe with Clear the Square for 18% extra armour pierce or Clear the Way for 2 extra Composure.',
+  ns_regular: 'Fire Section Burst with steady aim. Sidestep 1–3 tiles and use Precision Fire on the same target within 3.6s for a guaranteed critical hit with 14% extra armour pierce.',
+};

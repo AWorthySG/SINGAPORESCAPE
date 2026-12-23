@@ -233,7 +233,7 @@
   font-size: var(--fs-xs);
   font-weight: 900;
 }
-#game-root #combat-panel .cb-resource { margin: 4px 0 0; color: #d9efe2; font-size: var(--fs-xs); font-weight: 750; }
+#game-root #combat-panel .cb-resource { margin: 4px 0 0; color: #d9efe2; font-size: var(--fs-sm); font-weight: 750; }
 #game-root #combat-panel .cb-combat-level { align-self: stretch; align-content: center; padding-left: 12px; border-left: 1.5px solid rgb(255 243 223 / 38%); }
 #game-root #combat-panel .cb-combat-level b { color: #fff3df; font-size: min(var(--fs-xl), 8.2cqi); font-weight: 900; }
 #game-root #combat-panel .cb-combat-level span { color: #cfe9da; font-size: min(var(--fs-xs), 5cqi); }
@@ -633,3 +633,17 @@
   accent-color: #24605a;
   cursor: ew-resize;
 }
+
+#game-root #combat-panel .cb-job-points:not([hidden]) {
+  display:flex; gap:3px; margin-top:5px; max-width:140px;
+}
+#game-root #combat-panel .cb-job-points i {
+  flex:1; height:8px; border-radius:3px; background:#0d2d36; border:1px solid #80a99f;
+}
+#game-root #combat-panel .cb-job-points i.filled { background:#ffce64; border-color:#ffe8b0; }
+#game-root :is(#combat-panel, #modal-body) .cp-job-tip {
+  margin:8px 0; padding:10px 12px; border-radius:12px;
+  border:1.5px solid #30585b; background:#dff4e7; color:#19363c;
+  font:750 var(--fs-sm)/1.4 var(--font); text-align:left;
+}
+#game-root .cp-job-tip b { display:block; font-size:var(--fs-md); margin-bottom:3px; }

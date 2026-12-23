@@ -26,6 +26,12 @@ import { SUPERMARKETS } from './supermarkets.js';
 import { RECLAIM_SITES } from './freeganism.js';
 
 export const OBJECTS = {
+  // The town supplies the name, illustration and field notes at placement.
+  port_centre: { name: 'Town centre', type: 'scenery', verb: 'View', portFacade: true, blocking: true, footprint: [5, 3], emoji: '🏛️' },
+  port_street: { name: 'Heritage street', type: 'scenery', verb: 'View', portFacade: true, blocking: true, footprint: [4, 3], emoji: '🏘️' },
+  port_hall: { name: 'Landmark', type: 'scenery', verb: 'View', portFacade: true, blocking: true, footprint: [4, 3], emoji: '🏛️' },
+  port_feature: { name: 'Local sight', type: 'scenery', verb: 'View', portFacade: true, blocking: true, footprint: [3, 2], emoji: '📍' },
+
   ...Object.fromEntries(Object.entries(FOOD_COUNTERS).map(([chain, [name]]) => [`counter_${chain}`, {
     name, label: name, type: 'foodcounter', blocking: false, shop: `counter_${chain}`, chain,
     ...(SUPERMARKETS[chain]

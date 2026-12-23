@@ -103,6 +103,7 @@ import { divePose, drawDiver } from './diver.js';
 import { DIG_SITE_BOX, drawDigGround } from './digart.js';
 import { drawSkyKite } from './wauart.js';
 import { drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
+import { drawJobPositions } from './jobPositions.js';
 import { drawClassField, drawConcealedFeet } from './classFieldFx.js';
 import { trackProfessionShotTarget } from './professionShots.js';
 import { fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, shotContactMs, spellPose } from './fxdepth.js';
@@ -117,6 +118,7 @@ import { bakeRelief, reliefTouches, rimOver, traceGroundTile, RELIEF_SPILL } fro
 import { MAX_LEVEL, RELIEF_STEP, tileLift } from '../game/relief.js';
 import { DepthView, DepthGuard, depthTarget, easeTilt, shadowVec } from './depthview.js';
 import { arrivalGroundOrigin, IslandGround } from './island-ground.js';
+import { portCell, portPage, portSwatch } from './port-ground.js';
 import { foliageKind } from './foliage.js';
 import { resourceLook } from './resourceLooks.js';
 import { IslandWater } from './island-water.js';
@@ -428,39 +430,6 @@ class FrameDrawList {
   }
 }
 
-// The town centre uses the same illustrated skyline as its atlas pin. Keep
-// the footprint, fade and draw order of a building, including while loading.
-const townArt = new Map();
-function drawTownCentre(ctx, o, x, y, fade) {
-  if (typeof Image === 'undefined') return false;
-  let art = townArt.get(o.overseasTown);
-  if (!art) {
-    art = new Image();
-    art.src = 'assets/overseas/' + o.overseasTown + '.webp';
-    townArt.set(o.overseasTown, art);
-  }
-  if (!art.complete || !art.naturalWidth) return false;
-  const size = o.def.footprint[0] * TILE, foot = y + TILE / 2;
-  ctx.save();
-  ctx.globalAlpha *= fade;
-  ctx.fillStyle = 'rgba(24,43,45,.28)';
-  ctx.beginPath();
-  ctx.ellipse(x, foot - 5, size * .48, size * .09, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.drawImage(art, x - size / 2, foot - size, size, size);
-  ctx.font = 'bold 13px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = '#142c38';
-  ctx.fillStyle = '#fff5d7';
-  ctx.strokeText(o.def.name, x, foot - 5, size);
-  ctx.fillText(o.def.name, x, foot - 5, size);
-  ctx.restore();
-  return true;
-}
-
 export class Renderer {
   constructor(game, canvas, ctx) {
     this.game = game;
@@ -530,6 +499,15 @@ export class Renderer {
    *  terrain so the painted ground replaces the drawn one. */
   _loadGroundTextures() {
     if (typeof Image === 'undefined' || !this.terrainCanvas) return null;
+    const page = this.game?.world?.country && portPage(this.game.world);
+    if (page) {
+      if (!page.ready) page.image.addEventListener('load', () => {
+        if (this.groundTex !== page) return;
+        this.terrainCanvas.chunks.clear();
+        this.terrainCanvas.order.length = 0;
+      }, { once: true });
+      return page;
+    }
     const tex = { variants: {}, region: {} }, ids = Object.keys(GROUND_TEX);
     const own = Object.entries(REGION_GROUND).flatMap(([z, r]) => Object.entries(r).map(([t, e]) => [`${z}|${t}`, e.tex]));
     let left = groundTextures().size;
@@ -541,6 +519,7 @@ export class Renderer {
       img.onload = img.onerror = () => {
         if (--left > 0) return;
         tex.ready = true;
+        if (this.groundTex && this.groundTex !== tex) return;
         this.terrainCanvas.chunks.clear(); this.terrainCanvas.order.length = 0;
       };
       img.src = `assets/world/ground-${name}.webp${UPDATED_GROUND.has(name) ? '?v=2' : ''}`;
@@ -558,6 +537,13 @@ export class Renderer {
     const tex = this.groundTex;
     if (!tex?.ready) return false;
     const k = GROUND_TEX_PX / TILE;
+    if (tex.image) {
+      const cell = portCell(this.game.world, t, x, y);
+      if (cell == null) return false;
+      g.drawImage(tex.image, (cell % 4 * k + x % k) * TILE, (Math.floor(cell / 4) * k + y % k) * TILE,
+        TILE, TILE, sx, sy, span, span);
+      return true;
+    }
     let img = tex[t];
     const vs = tex.variants[t];
     const zone = REGION_TERRAINS.has(t) ? this.game?.world?.zoneAt?.(x, y) : null;
@@ -604,6 +590,10 @@ export class Renderer {
   // those coordinates, even when their terrain and inhabitants differ.
   _rebindWorld(world) {
     if (this._renderWorld === world) return;
+    if (this._renderWorld?.country !== world.country) {
+      this.groundTex = undefined;
+      this._groundPats = null;
+    }
     this._renderWorld = world;
     if (this.terrainCanvas) {
       this.terrainCanvas.chunks.clear();
@@ -877,6 +867,7 @@ export class Renderer {
     this.amb.drawDistrictGround(ctx, visObjs, ox, oy);
     this.fest.drawGround(ctx, game, x0, y0, x1, y1, ox, oy, timeMs, trim || calm);   // kolam and oil lamps (festivalfx.js)
     drawClassField(ctx, game.classField, game.tickCount, W.relief, ox, oy, vw, vh);
+    drawJobPositions(ctx, game, ox, oy);
     const cues = ground && island && groundRasterScale < 1 && (game.aim || game.hazards?.length)
       ? this._beginCombatCues(pj, ox, oy) : null;
     this._drawGroundDecals(ox, oy, timeMs, cues || ctx);
@@ -935,7 +926,7 @@ export class Renderer {
       const lean = trim || calm || !sway ? 0 : (this.react.skew(o, timeMs) + this.amb.lean(o, timeMs)) * sway;
       // A spot's fish stops leaping while a school swirls there (fishCalm keeps when).
       const still = type === 'fishing' && (calm || fishCalm(o, game.fishSchools?.at(o), timeMs));
-      const route = (o.sign || type === 'transport' || type === 'ferry') && wayfindingInfo(W, o);
+      const route = !o.art?.startsWith('overseas/') && (o.sign || type === 'transport' || type === 'ferry') && wayfindingInfo(W, o);
       const row = sortY * TILE + 12 - oy - lf;
       if (type !== 'transport' && o.sign && route && this._drawWayfindingSign(o, route, cx, cy, row)) return;
       if (type === 'scenery' && route?.kind && !route.warning && drawTravelPost(ctx, route.kind, cx, cy + 13, 33)) return;
@@ -1036,9 +1027,7 @@ export class Renderer {
         const cover = this.clearance.objectAlpha(ctx, o, cx, cy, timeMs);
         if (cover < 1) { ctx.save(); ctx.globalAlpha *= cover; }
         const alpha = Math.min(1, fade / cover);
-        if (!o.overseasTown || !drawTownCentre(ctx, o, cx, cy, alpha)) {
-          drawObjectSprite(ctx, o, cx, cy, timeMs, false, false, alpha, buildingLight);
-        }
+        drawObjectSprite(ctx, o, cx, cy, timeMs, false, false, alpha, buildingLight);
         if (cover < 1) ctx.restore();
       }, o, riseMark);
     }
@@ -2736,9 +2725,9 @@ export class Renderer {
   /** The fill for ground type t: its painted texture as a repeating pattern, or its plain colour. */
   _groundFill(g, t) {
     const tex = this.groundTex;
-    if (tex && tex.ready && tex[t] && tex[t].naturalWidth !== 0 && g.createPattern) {
+    if (tex?.ready && (tex.image ? GROUND_TEX[t] : tex[t] && tex[t].naturalWidth !== 0) && g.createPattern) {
       const pats = this._groundPats || (this._groundPats = {});
-      const p = pats[t] || (pats[t] = g.createPattern(tex[t], 'repeat'));
+      const p = pats[t] || (pats[t] = g.createPattern(tex.image ? portSwatch(tex, portCell(this.game.world, t)) : tex[t], 'repeat'));
       if (p) return p;
     }
     const c = TERRAIN_RGB[t] || TERRAIN_RGB[TERRAIN.GRASS];

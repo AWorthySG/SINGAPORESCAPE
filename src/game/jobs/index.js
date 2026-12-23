@@ -16,6 +16,40 @@ const defaultOrder = ['B', 'X', 'C', CLASS_TECHNIQUE_SHORTCUT, 'Z'];
 // another. Target-bound meters still disappear with their owner. Reading
 // the HUD or planning a rotation never starts or refreshes either clock.
 const fights = new WeakMap();
+
+// A ground cue must never create, extend or clear a fight. Return only the
+// tile and outcome needed to paint it, never a mutable combat-state record.
+export function jobPosition(game) {
+  const { player, jobClass, tickCount: now } = game;
+  if (jobClass !== 'grab_driver' && jobClass !== 'event_photographer' && jobClass !== 'mrt_controller') return null;
+  const fight = fights.get(player);
+  if (!fight || fight.cls !== jobClass || now >= fight.until || !player.alive || player.hp <= 0) return null;
+  const action = player.action;
+  if (action && action.type !== 'attack') return null;
+  // A manual step can clear the attack while keeping the selected foe.
+  // A selection by itself, with no fighting or movement, is insufficient.
+  const target = action?.npc || (player.stick || player.isMoving || player.path?.length
+    ? game._classAbilityTarget?.() : null);
+  if (!target?.alive || target.hp <= 0 || target.ally || target.attackable === false
+      || (player.target && player.target !== target)) return null;
+  const s = fight.state;
+  if (game.combatMode() !== CLASS_TECHNIQUES[jobClass]?.mode) return null;
+  if (jobClass === 'grab_driver' && s.booking === target && now < s.dropBy) {
+    const d = chebyshev(s.pickX, s.pickY, player.x, player.y);
+    return { kind: 'pickup', x: s.pickX, y: s.pickY, ready: d >= 2 && d <= 6, inward: d > 6 };
+  }
+  if (jobClass === 'event_photographer' && s.subject === target && now < s.printUntil
+      && game.abilityUnlocked(ABILITY_BY_ID.event_photographer_b)) {
+    return { kind: 'tripod', x: s.tripodX, y: s.tripodY, ready: player.x === s.tripodX && player.y === s.tripodY };
+  }
+  if (jobClass === 'mrt_controller' && s.platform === target && now < s.departure && s.signal) {
+    const close = chebyshev(target.x, target.y, player.x, player.y) <= 2;
+    const inward = s.signal === 'Green';
+    return { kind: 'signal', x: target.x, y: target.y, inward, ready: close === inward };
+  }
+  return null;
+}
+
 function context(game, target, ab, active = false) {
   const { player, tickCount: now, jobClass } = game;
   let fight = fights.get(player);

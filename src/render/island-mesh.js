@@ -6,6 +6,7 @@ import { meadowStrength } from './meadow-paint.js';
 import { paintGateGround } from './gate-ground.js';
 import { districtFade, hasTransitDivider, isLaidPath, isTransitRoad, TRANSIT_DIVIDER } from './district-ground.js';
 import { regionalGroundProfile, TRANSIT_ASPHALT } from './region-ground.js';
+import { portProfile } from './port-ground.js';
 
 export const GROUND_CHUNK = 16;
 // Water is unwalkable here. The small drop makes banks read in silhouette and
@@ -171,8 +172,9 @@ function surface(world, x, z) {
   const rise = [ramp === RAMP.N || ramp === RAMP.W, ramp === RAMP.N || ramp === RAMP.E,
     ramp === RAMP.S || ramp === RAMP.E, ramp === RAMP.S || ramp === RAMP.W];
   const zone = world.zoneAt?.(x, z);
-  const profile = zone ? regionalGroundProfile(world, zone, x, z) : undefined;
-  const base = groundColour(zone, profile, x, z, terrain);
+  const port = portProfile(world);
+  const profile = port || (zone ? regionalGroundProfile(world, zone, x, z) : undefined);
+  const base = port ? colour(port.colour[terrain] ?? TOP[T.GRASS]) : groundColour(zone, profile, x, z, terrain);
   const natural = grassy(terrain) || terrain === T.SAND || (terrain === T.STONE && profile?.paving === 'natural');
   return { terrain, ramp, floor, base, natural, water: isWater ? base : null,
     zone, profile, heights: rise.map((edge) => floor + (edge ? RELIEF_STEP : 0)) };
@@ -412,7 +414,7 @@ export function buildGroundChunk(world, cx, cy, grassQuads = null) {
       const waterCorners = tile.water ? [water[j][i], water[j][i + 1], water[j + 1][i + 1], water[j + 1][i]] : null;
       // Only the two triangles of the grass surface take the repeating
       // meadow glaze. Leave raised leaves, cliff faces and paving clean.
-      if (grassQuads && grassy(tile.terrain) && !tile.ramp) {
+      if (grassQuads && !world.country && grassy(tile.terrain) && !tile.ramp) {
         const amount = meadowStrength(tile.profile?.grass, tile.terrain === T.DARKGRASS);
         if (amount) grassQuads.push(out.length / 6, amount);
       }

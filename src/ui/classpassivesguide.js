@@ -1,3 +1,4 @@
+import { JOB_TIPS } from '../game/jobs/tips.js';
 import { JOB_KITS } from '../data/jobs/index.js';
 import { vehiclePassive } from '../data/abilities.js';
 import { TICK_MS } from '../config.js';
@@ -123,6 +124,7 @@ function classTraits(cls, level, own) {
   if (ride) add(ride.name + ' · Always on', ride.desc);
   const profession = PROFESSION_RESOURCE[cls.id];
   if (profession) add(profession, professionMeterGuide(cls.id));
+  if (JOB_TIPS[cls.id]) add('PvE combo', JOB_TIPS[cls.id]);
   if (cls.id === 'fisher') {
     const wound = WOUNDS.fisherBleed;
     add('Barbed Hook', `A direct hit with a combat rod adds a bleed stack. Each stack deals ${pct(wound.share)} of its original hit’s damage when you hit that foe again. Each hit refreshes all stacks for ${wound.secs}s, up to ${wound.stacks} stacks.`);

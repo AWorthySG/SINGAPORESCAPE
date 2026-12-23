@@ -86,11 +86,15 @@ export class World {
     for (const o of data.objects) {
       const extra = {};
       if (o.overseasTown) extra.overseasTown = o.overseasTown;
+      if (o.portTown) extra.portTown = o.portTown;
+      if (o.sight) extra.sight = o.sight;
       if (o.sign) extra.sign = o.sign;
       if (o.art) extra.art = o.art;
       if (o.displayName) {
         const def = getObject(o.objId);
-        extra.def = { ...def, name: o.displayName, examine: def.examine?.replace(def.name, o.displayName) };
+        extra.def = { ...def, name: o.displayName,
+          examine: o.examine || def.examine?.replace(def.name, o.displayName),
+          ...(o.sight && { label: o.displayName, backdrop: false }) };
       }
       const station = o.objId === 'mrt_station' && stopsByTile.get(this.idx(o.x, o.y));
       if (station?.access) this.addObject('sign', o.x, o.y, { sign: station.name });

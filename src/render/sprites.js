@@ -55,6 +55,8 @@ import { COMMUNITY_GARDENS, FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } fr
 import { ISLAND_GATHERING } from '../data/islandGathering.js';
 import { PORT_RESOURCES } from '../data/portResources.js';
 import { GENERATION_ONLY_SCENERY, HERITAGE_FACADES, OBJECTS } from '../data/objects.js';
+import { PORT_SIGHTS, PORT_BOXES, PORT_TREES, PORT_ORES, PORT_REEFS, PORT_CROPS, COUNTRY_PLANTS,
+  portArtKey, portArtSrc, worksiteKey } from '../data/portArchitecture.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
 import { drawOrchidPot, orchidStage, ORCHID_ART_ANCHOR_X, ORCHID_PAINT_BOUNDS } from './orchidart.js';
@@ -3430,7 +3432,7 @@ const WORLD_ART = {
   ...Object.fromEntries([0, 1].map((i) => [`obj-raincap_patch-${i}`, [36, 24, 13]])),
   // Landmarks (landmarks.js): drawn across their footprint, a little wider than it.
   ...Object.fromEntries([
-    ...Object.entries(OBJECTS).filter(([id, d]) => d.footprint && !GENERATION_ONLY_SCENERY.has(id)),
+    ...Object.entries(OBJECTS).filter(([id, d]) => d.footprint && !d.portFacade && !GENERATION_ONLY_SCENERY.has(id)),
     ['ubin_kampong_house', OBJECTS.stilt_house], ['changi_hawker_front', OBJECTS.stilt_house],
     ['temasek_conservation_house', OBJECTS.stilt_house], ['transit_road_flats', OBJECTS.hdb_block],
   ].map(([id, d]) => [`obj-${id}`, [d.footprint[0] * 32 * (d.artScale || 1.1), 999, 16]])),
@@ -3458,6 +3460,22 @@ const WORLD_ART = {
   'obj-orchid_board': [40, 48, 15], 'obj-kite_field': [36, 64, 15], 'obj-wau_bench': [52, 46, 16], 'obj-wau_pole': [30, 72, 15],
   'obj-bird_hook': [40, 64, 15], 'obj-bird_corner': [40, 48, 15], 'obj-enchanting_table': [50, 50, 16], 'obj-tinker_bench': [52, 46, 16],
 };
+// Register dimensions without requesting any pictures until travel.
+for (const town of Object.keys(PORT_SIGHTS)) {
+  for (const [role, box] of Object.entries(PORT_BOXES)) WORLD_ART[portArtKey(town, role)] = box;
+}
+for (const id of PORT_TREES) WORLD_ART[worksiteKey(id)] = [72, 80, 15];
+for (const id of PORT_ORES) WORLD_ART[worksiteKey(id)] = [42, 36, 14];
+for (const id of PORT_REEFS) WORLD_ART[worksiteKey(id)] = DIVE_BED_BOX;
+for (const id of PORT_CROPS) WORLD_ART[worksiteKey(id)] = [46, 50, 15];
+WORLD_ART[worksiteKey('stump')] = [34, 28, 15];
+WORLD_ART[worksiteKey('kelong_dig')] = [36, 25, 14];
+WORLD_ART[worksiteKey('bird_snare')] = [40, 34, 15];
+for (const country of ['Malaysia', 'Indonesia']) {
+  WORLD_ART[worksiteKey(country + '_fish')] = [42, 32, 12];
+  for (const id of COUNTRY_PLANTS) WORLD_ART[worksiteKey(country + '_' + id)] = id === 'bamboo' ? [70, 78, 15] : [50, 52, 15];
+}
+
 const FIRE_FRAME_MS = 110;
 /** A farm patch's growth stage: 0 empty, 1 planted, 2 sprouting, 3 growing, 4 ripe. */
 function farmStage(obj) {
@@ -3472,6 +3490,7 @@ const EVENT_KEYS = new Set(Object.values(EVENT_ART));
 /** The painted-art key for a world object, or null to keep its drawn sprite. */
 function worldArtKey(obj, time = 0) {
   const t = obj.def.type;
+  if (obj.art?.startsWith('overseas/')) return t === 'tree' && obj.depleted ? worksiteKey('stump') : obj.art;
   if (t === 'fire') return `obj-fire-${Math.floor(time / FIRE_FRAME_MS + obj.x * 3 + obj.y) % 4}`;   // each fire on its own beat
   if (t === 'farm') return farmArtFrames(obj.crop)[farmStage(obj)];
   if (t === 'orchid') return ORCHID_POT_KEYS[orchidStage(obj)];
@@ -3543,6 +3562,7 @@ const harvestArt = new Set([
   ...['calamansi', 'lemon_balm'].flatMap(id => farmArtFrames(id).slice(2)),
 ]);
 function worldArtSrc(key) {
+  if (key.startsWith('overseas/')) return portArtSrc(key);
   if (STATION_MOUNTS[key]) return stationArtSrc(key);
   const version = key === 'obj-shrine' ? '?v=6' : harvestArt.has(key) ? '?v=4'
     : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
@@ -3573,6 +3593,7 @@ const readyArt = (img) => img?.complete && img.naturalWidth;
 
 /** Use a loaded stand-in while the requested variant or frame decodes. */
 function readyWorldArtKey(obj, key) {
+  if (key?.startsWith('overseas/')) return key;
   const type = obj.def.type;
   if (obj.objId === 'mrt_station' && key !== MRT_FALLBACK) return readyArt(worldImage(key)) ? key : MRT_FALLBACK;
   if (type === 'farm') {
@@ -3607,7 +3628,7 @@ function readyWorldArtKey(obj, key) {
   }
   return null;
 }
-export const worldArt = () => new Set(Object.keys(WORLD_ART));
+export const worldArt = () => new Set(Object.keys(WORLD_ART).filter(key => !key.startsWith('overseas/')));
 function worldLook(obj) {
   return obj.def.type === 'scenery' && BED_LOOKS[obj.objId] ? bedLook(obj) : resourceLook(obj);
 }
@@ -3897,7 +3918,8 @@ export function travelArtPaths(objects, npcs) {
 }
 
 export function warmRegionArt(path, decode) {
-  const key = path?.match(/^assets\/world\/([\w-]+)\.webp(?:\?v=[\w.-]+)?$/)?.[1];
+  const key = path?.match(/^assets\/world\/([\w-]+)\.webp(?:\?v=[\w.-]+)?$/)?.[1]
+    || path?.match(/^assets\/(overseas\/[\w-]+\/[\w-]+)\.webp$/)?.[1];
   return !!key && warmCachedArt(_worldImg, key, worldImage, key, decode);
 }
 
@@ -3965,6 +3987,7 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
     } else if (t === 'birdhook') hookBird(ctx, obj, r, low ? 0 : time, true);
     return;
   }
+  if (obj.art?.startsWith('overseas/')) return;
   sprites?.flush();   // procedural stand-in while the picture loads
   if (obj.def.footprint) return;   // a landmark has no drawn stand-in: it appears once its picture loads
   const look = (t === 'tree' || obj.objId === 'forest_tree') && resourceLook(obj);

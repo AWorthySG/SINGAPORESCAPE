@@ -9684,6 +9684,7 @@ export class Game extends GameFields {
 
   defaultObjectAction(obj) {
     if (this.world.country && obj.overseasTown) return this.ui?.openWorldMap(obj.overseasTown);
+    if (this.world.country && obj.def.portFacade) return this.ui?.openWorldMap(obj);
     if (obj.communityShop && this.ui?.openCommunityShop) return this.ui.openCommunityShop(obj);
     const t = obj.def.type;
     const tgt = { x: obj.x, y: obj.y };
