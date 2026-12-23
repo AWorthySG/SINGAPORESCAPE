@@ -16,7 +16,7 @@ import { BESTIARY_SPECIES, BESTIARY_BOSSES, BESTIARY_FORMS } from './bestiary.js
 import { bossTypeFor } from './bossTypes.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from './monsoonHunts.js';
-import { SUMMIT_BOSSES } from './summitHunts.js';
+import { FIRST_SUMMIT_CEILING, SUMMIT_BOSSES } from './summitHunts.js';
 import { MONSOON_MOVES } from './monsoonCombat.js';
 import { PARADE_MONSTERS, PARADE_BOSSES } from './paradeHunts.js';
 import { PARADE_BY_NPC, PARADE_OUTFITS } from './parade.js';
@@ -727,7 +727,7 @@ const BASE_BOSS_TOP = 9999;
 export const BOSS_TOP_LEVEL = SUMMIT_BOSSES.at(-1).level;
 for (const [i, b] of SUMMIT_BOSSES.entries()) {
   const body = BOSS_DEFS[b.art];
-  const progress = (b.level - BASE_BOSS_TOP) / (BOSS_TOP_LEVEL - BASE_BOSS_TOP);
+  const progress = (b.level - BASE_BOSS_TOP) / (FIRST_SUMMIT_CEILING - BASE_BOSS_TOP);
   const tier = 460 + i * 10;
   const boss = makeBoss(b.id, b.name, body.sprite, b.color, tier, b.zone,
     Math.min(2.95, (body.scale || 2.2) + .22), tierGear(tier, 1));
@@ -739,7 +739,7 @@ for (const [i, b] of SUMMIT_BOSSES.entries()) {
     maxHp: Math.round((4.5 * b.level + 30) * BOSS_TOUGHNESS.hp * (1.12 + .27 * progress)),
     attack: Math.round(b.level * 1.05), strength: Math.round(b.level * 1.05),
     defence: Math.round(b.level * .95 * BOSS_TOUGHNESS.defence),
-    maxHit: Math.round(1500 + 1300 * progress),
+    maxHit: Math.round(1500 + 1300 * Math.min(1, progress) + 620 * Math.max(0, progress - 1)),
     examine: b.lore + ' (level ' + b.level + ')',
     victoryDrops: [
       { id: HIGH_TIERS[i % HIGH_TIERS.length].material, qty: 1 + Math.floor(i / 10) },

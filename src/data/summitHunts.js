@@ -4,6 +4,9 @@ const hunt = (id, name, level, art, color, zone, x, y, habitat, hue, lore) =>
   ({ id, name, level, art, color, zone, site: [x, y], habitat, lore,
     tint: 'hue-rotate(' + hue + 'deg) saturate(1.23) brightness(1.08)' });
 
+// The original health and damage curve is anchored here even as later
+// ranks are appended. Quest and collection progress uses the stable IDs.
+export const FIRST_SUMMIT_CEILING = 80000;
 export const SUMMIT_BOSSES = [
   hunt('granite_tusker', 'Granite Tusker', 10000, 'boar_king', '#78d4ec', 'Pulau Ubin', 165, 54, 'meadow', 165,
     'A quarry worker carved a boar to watch over his tools. The stone tusks still carry the marks of his chisel.'),
@@ -65,6 +68,30 @@ export const SUMMIT_BOSSES = [
     'The watchman has kept a single minute of midnight in his cloak since the island was young.'),
   hunt('dragon_of_first_light', 'Dragon of First Light', 80000, 'eternal_wyrm', '#ffe479', 'The Celestial Peaks', 528, 313, 'sky', 34,
     'The first light to reach Singapore runs along this dragon’s spine. For one breath the whole strait shines like gold.'),
+  hunt('jade_bellkeeper', 'Jade Bellkeeper', 82000, 'ubin_stone_frog', '#60e4b3', 'Pulau Ubin', 188, 40, 'meadow', 106,
+    'A bell fell into the quarry at Pekan. These days it rings whenever the frog takes a breath.'),
+  hunt('lantern_maw', 'Lantern Maw', 84500, 'sentosa_megalodon', '#ffc461', 'Southern Islands', 72, 257, 'shore', 184,
+    'Fishermen count the lanterns on the horizon before setting out. The pair that travels against the tide belongs to a shark.'),
+  hunt('cinnabar_kiln', 'Cinnabar Kiln', 87000, 'dragon_kiln_wyrm', '#ff6f50', 'Tekong Badlands', 272, 184, 'stone', -34,
+    'The potter left a dragon in the kiln overnight. At dawn her bowls lay in a long line of red footprints.'),
+  hunt('orchid_duchess', 'Orchid Duchess', 90000, 'great_argus_monarch', '#ef8af8', 'Gardens by the Bay', 337, 87, 'sky', -96,
+    'A spray of orchids opens on her tail each morning. The garden staff have stopped trying to put a label on it.'),
+  hunt('black_squall', 'Black Squall', 93000, 'shadow_panther', '#86bafa', 'Mandai Rainforest', 469, 255, 'forest', -52,
+    'The cat leaps from one patch of shadow to the next. The rain only falls where its paws touch down.'),
+  hunt('crown_of_currents', 'Crown of Currents', 96000, 'arowana_emperor', '#4ce7cb', 'Punggol Waterway', 512, 43, 'wetland', 132,
+    'Each scale reflects a different bend in the waterway. Follow the golden ones to find the river’s old mouth.'),
+  hunt('pearl_diviner', 'Pearl Diviner', 99000, 'pulau_hantu_djinn', '#ffd9a3', 'Southern Islands', 115, 227, 'sky', 159,
+    'The diver asked to see tomorrow. The spirit opened a pearl and showed him his own boat coming home empty.'),
+  hunt('iron_rain', 'Iron Rain', 102000, 'slag_titan', '#95bdf7', 'Tuas Docklands', 34, 308, 'stone', 171,
+    'The shipyard magnet rose out of its frame one night. Every loose bolt in Tuas followed it up.'),
+  hunt('banyan_wraith', 'Banyan Wraith', 106000, 'strangler_fig_mother', '#ab96ff', 'Jurong Forest', 145, 181, 'forest', 161,
+    'A single strand of aerial root taps on the footbridge. Answer it and a hundred more reach down.'),
+  hunt('chainbreaker', 'Chainbreaker', 110000, 'bone_colossus', '#ff9367', 'Temasek Ruins', 256, 333, 'stone', -33,
+    'A giant broke free of the old harbour chain. One link still hangs on each wrist, heavy enough to sink a barge.'),
+  hunt('silk_of_night', 'Silk of Night', 115000, 'abyssal_oarfish', '#a98afa', 'The Shadow Rift', 290, 256, 'shore', 71,
+    'A ribbon of silver runs along the edge of the Rift. Each night the oarfish draws it tight to stitch the darkness shut.'),
+  hunt('equinox_merlion', 'Equinox Merlion', 120000, 'merlion', '#ffce55', 'The Celestial Peaks', 476, 319, 'sky', 192,
+    'Twice a year the sun rises between its jaws. For a moment, every fountain on the island runs backwards.'),
 ];
 
 export const SUMMIT_BY_ID = Object.fromEntries(SUMMIT_BOSSES.map(b => [b.id, b]));
