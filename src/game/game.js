@@ -5049,13 +5049,28 @@ export class Game extends GameFields {
   _shortbowFan(target, n) {
     const near = [];
     for (const o of this._actionNpcs(target.x, target.y, SHORTBOW_FAN_TILES)) {
-      if (o === target || !o.alive || !o.attackable || o.ally || o.temporary || o.hp <= 0) continue;
+      if (o === target || !o.alive || !o.attackable || o.ally || o.temporary || o.temporaryAlly || o.hp <= 0) continue;
       const d = chebyshev(o.x, o.y, target.x, target.y);
       if (d > SHORTBOW_FAN_TILES || this._aoeSpares(o)) continue;
       near.push([d, o]);
     }
     near.sort((a, b) => a[0] - b[0]);
     return near.slice(0, n).map((e) => e[1]);
+  }
+
+  // A shortbow skill can outlast its primary target. Choose a living
+  // recipient for arrow recovery without retargeting the player's aim.
+  _remainingVolleyTarget(target, fan) {
+    const neighbour = fan.find(o => o.alive && o.hp > 0);
+    if (neighbour) return neighbour;
+    const radius = this._abAoe;
+    if (!radius) return null;
+    const at = this._abAoeAt || target;
+    for (const o of this._actionNpcs(at.x, at.y, radius)) {
+      if (o === target || !o.alive || !o.attackable || o.ally || o.temporaryAlly || o.hp <= 0) continue;
+      if (chebyshev(at.x, at.y, o.x, o.y) <= radius && !this._aoeSpares(o)) return o;
+    }
+    return null;
   }
 
   /** A shortbow's fanned arrows: for each of the spreads, every foe in
@@ -5364,8 +5379,7 @@ export class Game extends GameFields {
         life, maxLife: life });
     }
     let total = 0, raw = 0;   // raw: before crits, for the ricochet
-    // A shortbow looses a spread of three arrows each shot, each at SHORTBOW_ARROW_DMG
-    // of a full arrow (half its old reach is the trade, see items.js).
+    // A shortbow rolls each arrow separately and pays once per volley.
     const spread = wpn.weaponType === 'shortbow' ? SHORTBOW_ARROWS : 1;
     const arrowDmg = spread > 1 ? SHORTBOW_ARROW_DMG : 1;
     const shots = mods.hits * spread;
@@ -5393,7 +5407,13 @@ export class Game extends GameFields {
     let firstFlight, firstHitRound, firstHitShot, firstArrow;
     const burst = mods.ability?.mutation;
     this._shotAmmo = arrowId;
-    for (let i = 0; i < shots && npc.hp > 0; i++) {
+    let secondary = null;
+    for (let i = 0; i < shots; i++) {
+      if (npc.hp <= 0 && !secondary) {
+        if (spread === 1 || !mods.ability) break;
+        secondary = this._remainingVolleyTarget(npc, fan);
+        if (!secondary) break;
+      }
       // A shortbow's spread of three costs one arrow, as a single shot did before
       // spreads: paying for all three ran a new Archer's 999 arrows dry within
       // a few minutes, and auto battle then stopped for good.
@@ -5402,12 +5422,17 @@ export class Game extends GameFields {
         if (!ammo) break;
         this._shotAmmo = ammo;
         fanAmmo?.push(ammo);
-        this._spendArrow(npc);
+        this._spendArrow(secondary || npc);
       }
+      // Fan damage is rolled separately below. Only area skills also
+      // need the remaining main-arrow rolls for their shared damage.
+      if (secondary && !this._abAoe) continue;
       const roundId = gun ? Rounds.spendRound(this, wpn.weaponType) : null;
       let dmg = activeStrikeDamage((mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost, mods);
       if (burst === 'execution') dmg = Math.round(dmg * (1 + .16 * Math.min(i, 5)));
       raw += dmg;
+      // No further on-hit effects, XP or healing from the fallen foe.
+      if (secondary) continue;
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
       const shotCrit = c.crit || (!fisherRod && !!fancy);
       const offset = shots > 1 ? i % (spread > 1 ? spread : shots) - ((spread > 1 ? spread : shots) - 1) / 2 : 0;

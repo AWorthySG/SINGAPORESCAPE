@@ -10,16 +10,16 @@ export const DANCE_RICOCHET = 2;
 export const RICOCHET_SHARE = 0.6;
 // Thrown weapons that bounce on: extra foes and the share of the hit each takes.
 export const RICOCHET = { shuriken: { hits: 1, share: 0.6 } };
-// Shortbows fire this many arrows a shot, each at this share of a full arrow's
-// damage: about half as much again as one arrow, for half the old reach.
+// One arrow from the quiver produces three independent rolls. Keep the
+// coefficients here for combat, equipment comparisons and damage previews.
 export const SHORTBOW_ARROWS = 3;
-export const SHORTBOW_ARROW_DMG = 0.5;
+export const SHORTBOW_ARROW_DMG = 0.6;
 // Each spread also flings an extra arrow into up to SHORTBOW_FAN_FOES other foes
 // within SHORTBOW_FAN_TILES of the target, each at SHORTBOW_FAN_SHARE of a full
 // arrow; the target still takes the whole spread.
 export const SHORTBOW_FAN_TILES = 2;
 export const SHORTBOW_FAN_FOES = 2;
-export const SHORTBOW_FAN_SHARE = 0.3;
+export const SHORTBOW_FAN_SHARE = 0.36;
 export const FISHER_SPLASH_TILES = 2;
 export const FISHER_SPLASH_FOES = 3;
 export const FISHER_SPLASH_SHARE = 0.4;

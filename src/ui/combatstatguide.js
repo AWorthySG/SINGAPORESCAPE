@@ -106,7 +106,7 @@ export function combatStatGuideHTML(game) {
   const rateLabel = hit.mode === 'magic' ? 'Casts per second' : hit.mode === 'ranged' ? 'Shots per second' : 'Swings per second';
   const pace = `${Number(speed.secs.toFixed(3))} s`;
   const damageNotes = [
-    ...(hit.arrows > 1 ? [['Arrows in a basic spread', n(hit.arrows)]] : []),
+    ...(hit.arrows > 1 ? [['Arrows in a basic spread', n(hit.arrows)], ['Max damage per volley', n(hit.arrows * hit.max)]] : []),
     ...(off ? [['Off-hand hit range', hitRange(hit.off)], ['Off-hand share of its own weapon power', fractionPct(OFFHAND_SHARE)]] : []),
     ...(element?.chaos ? [['Chaos roll multiplier', `×${n(element.chaos.min)}–${n(element.chaos.max)}`]] : []),
     ...hit.parts,
