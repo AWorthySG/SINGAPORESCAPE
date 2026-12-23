@@ -125,11 +125,20 @@ function mountMinimap(field, seat) {
   field.appendChild(canvas);
   const ctx = canvas.getContext('2d');
   const base = document.createElement('canvas');
-  let map = null, sizeKey = '';
+  // The board edits several HUD elements immediately before each minimap
+  // update. Take the CSS size from layout once it is ready, instead of
+  // forcing the browser to recalculate that layout ten times a second.
+  let width, height;
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(([entry]) => {
+    width = Math.round(entry.contentRect.width);
+    height = Math.round(entry.contentRect.height);
+  }) : null;
+  observer?.observe(canvas);
+  let sizeKey = '', order;
   function update(state, now, view) {
     if (!ctx) return;
-    map = getLiveMap(state.map);
-    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const map = getLiveMap(state.map);
+    const w = width ?? canvas.clientWidth, h = height ?? canvas.clientHeight;
     if (!w || !h) return;
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
     const key = map.id + w + 'x' + h + '@' + dpr;
@@ -176,7 +185,9 @@ function mountMinimap(field, seat) {
     }
     const seen = visibleSeats(state, seat);
     // Draw rivals first and yourself last, on top.
-    const order = state.fighters.map((_, i) => i).sort((a, b) => (a === seat) - (b === seat));
+    if (order?.length !== state.fighters.length) {
+      order = state.fighters.map((_, i) => i).sort((a, b) => (a === seat) - (b === seat));
+    }
     for (const i of order) {
       const f = state.fighters[i];
       if (!seen.has(i) || !standing(f)) continue;
@@ -186,7 +197,7 @@ function mountMinimap(field, seat) {
       ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.stroke();
     }
   }
-  return { update, destroy() { canvas.remove(); base.width = base.height = 0; } };
+  return { update, destroy() { observer?.disconnect(); canvas.remove(); base.width = base.height = 0; } };
 }
 
 export function mountLiveHud(field, { seat, users = [], practice = false, viewRect } = {}) {
@@ -203,25 +214,35 @@ export function mountLiveHud(field, { seat, users = [], practice = false, viewRe
   const minimap = mountMinimap(field, seat);
   const seen = { id: -1, out: null };
   let rows = null, painted = 0;
-  function update(state, now) {
+  // Ring danger and points use confirmed positions. The minimap follows
+  // the same interpolated markers and camera that the player sees.
+  function update(state, now, view = state) {
     // The old flat court has no objective, ring or cover to report.
     if (!getLiveMap(state.map).solids.length) { root.hidden = true; return; }
-    setText(mode, (LIVE_MODES[state.mode]?.name || 'Match') + (practice ? ' · Practice' : ''));
     setText(time, clock(state.end - Math.max(now, state.start)));
     time.classList.toggle('lb-urgent', state.end - now <= 30000);
-    const list = pointRows(state, seat, users);
+    // Sides and seat names are fixed for this match. Only the score and
+    // the current holder change as the simulated snapshots arrive.
     if (!rows) {
-      rows = list.map(row => {
+      setText(mode, (LIVE_MODES[state.mode]?.name || 'Match') + (practice ? ' · Practice' : ''));
+      rows = pointRows(state, seat, users).map(row => {
         const li = document.createElement('li');
         li.dataset.side = row.side;
         chips.appendChild(li);
-        return li;
+        return { li, label: row.label, team: row.team };
       });
     }
-    list.forEach((row, i) => {
-      setText(rows[i], row.label + ' ' + row.points);
-      rows[i].classList.toggle('lb-holding', row.holding);
-    });
+    for (const row of rows) {
+      const points = state.points?.[row.team] || 0, holding = state.holder === row.team;
+      if (points !== row.points) {
+        row.points = points;
+        setText(row.li, row.label + ' ' + points);
+      }
+      if (holding !== row.holding) {
+        row.holding = holding;
+        row.li.classList.toggle('lb-holding', holding);
+      }
+    }
     for (const line of feedLines(state, seat, users, seen)) {
       const li = document.createElement('li');
       li.dataset.side = line.side;
@@ -237,7 +258,7 @@ export function mountLiveHud(field, { seat, users = [], practice = false, viewRe
     setHidden(warn, !notice);
     warn.classList.toggle('lb-danger', notice.startsWith('Outside'));
     // The minimap needs no more than ten frames a second.
-    if (now - painted >= 100 || now < painted) { minimap.update(state, now, viewRect?.()); painted = now; }
+    if (now - painted >= 100 || now < painted) { minimap.update(view, now, viewRect?.()); painted = now; }
   }
   return { update, destroy() { minimap.destroy(); root.remove(); } };
 }

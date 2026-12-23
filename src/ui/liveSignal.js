@@ -37,10 +37,3 @@ export function signalLabel({ state, rtt }) {
   const tone = rtt < 120 ? 'good' : rtt < 250 ? 'slow' : 'lost';
   return [rtt + ' ms', tone, 'Arena round trip · ' + rtt + ' milliseconds'];
 }
-
-// Only interpolate between positions the room has already confirmed. Catch
-// up rapidly on a burst of packets and snap on recovery after a long gap.
-export function blendWindow(arrivalGap, serverGap) {
-  if (arrivalGap >= 200 || serverGap >= 200 || serverGap <= 0) return 0;
-  return Math.min(75, serverGap, Math.max(18, arrivalGap));
-}

@@ -1,5 +1,5 @@
-// The service owns movement, hit tests, effects and cooldowns. Interpolation
-// below is only for drawing the fighters between snapshots.
+// The room owns movement, hits and cooldowns. Only rendering and pointer
+// hit areas use the smoothed positions. Attack validation uses state.
 import { MAX_HP, MAX_CHARGE, MOVE_KEYS, PROFILES } from '../arena/rules.js';
 import { MAX_SP, SP_REGEN, canLiveCast, liveAim, liveFocus, liveRange, liveSkillText, liveStats, liveTiming } from '../arena/liveCombat.js';
 import { CLASS_BY_ID } from '../data/classes.js';
@@ -14,8 +14,9 @@ import { heldSkillPreview } from './liveSkillPreview.js';
 import { createBasicLock, dragBasicTarget, lockedSkillAim, LOCK_FRESH_MS } from '../arena/liveLock.js';
 import { lookLine } from '../arena/liveLook.js';
 import { mountLiveHud } from './liveHud.js';
-import { FOLLOW_UPS, FOLLOW_WINDOW, afterLockedBasic, buttonAim, canFollow, followAim, followState } from './liveFollowUp.js';
-import { blendWindow, signalLabel, SIGNAL_STALE_MS } from './liveSignal.js';
+import { FOLLOW_UPS, READY_WINDOW, awaitingCast, buttonAim, followAim, followState, planFollow } from './liveFollowUp.js';
+import { liveMotion } from './liveMotion.js';
+import { signalLabel, SIGNAL_STALE_MS } from './liveSignal.js';
 
 const directions = { W: [0,-1], A: [-1,0], S: [0,1], D: [1,0],
   ARROWUP: [0,-1], ARROWLEFT: [-1,0], ARROWDOWN: [0,1], ARROWRIGHT: [1,0] };
@@ -39,7 +40,7 @@ export const manualControls = `
   <p><b>Skill buttons</b> · Tap or click to aim at the rival in the gold ring. Without a lock, a tap uses your last aim. Hold to preview, drag to steer and release to cast. Drag back to cancel.</p>
   <p><b>Aiming</b> · The dashed ring shows maximum range. Arrows point along the shot or swing. The first rival caught in the shaded area takes the hit. A red cross marks cover. Mint arrows show your dash or retreat.</p>
   <p><b>Touch</b> · Move with the stick while aiming with your other thumb. Tap a rival to switch targets. With Lock off, tap the field to attack that spot.</p>
-  <p><b>Combo</b> · Queue a skill during a locked basic attack or in the final ${FOLLOW_WINDOW / 1000}s of another move. A queued tap tracks that rival until casting starts. A queued drag keeps its direction. Tap again or press Esc to cancel.</p>
+  <p><b>Combo</b> · Queue one skill during an attack or up to ${READY_WINDOW / 1000}s before its cooldown ends. Guard always acts immediately. A queued tap tracks that rival until casting starts. A queued drag keeps its direction. Tap again or press Esc to cancel.</p>
   <p><b>Defend</b> · Tap Guard or press G to block. Press it while moving to dodge. Both cancel an unfinished wind-up or recovery. Released shots keep flying. Missed and interrupted attacks still spend SP and start their cooldown.</p>`;
 
 export function liveStatsText(cls) {
@@ -218,15 +219,16 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   const listen = (el, type, fn, capture = false) =>
     el.addEventListener(type, fn, { capture, signal: abort.signal });
   let cards, hud, state, view, frame, received, serverTime, drawTime = 0, lastPaint = 0;
-  let blendMs = 0, from, stale = false, closed = false;
+  const motion = liveMotion(seat);
+  let rtt = 0, renderedAt, stale = false, closed = false;
   let reconnecting = false;
   let stick = null, drag = null, point = null, sentAt = -Infinity;
-  let next = null, comboUntil = 0, pendingBasicUntil = 0, statLine;
+  let next = null, sent = null, comboUntil = 0, statLine;
   let aim = { ax: seat === 0 ? 1 : -1, ay: 0 };
   let last = { x: 0, y: 0, ...aim };
-  const playing = () => !closed && !stale && !document.hidden && state && state.winner == null
+  const playing = () => !closed && focused && !stale && !document.hidden && state && state.winner == null
     && guide.hidden && realNow() - received < SIGNAL_STALE_MS;
-  const clockNow = () => Math.max(drawTime, serverTime + Math.min(SIGNAL_STALE_MS, realNow() - received));
+  const clockNow = () => serverTime + Math.min(SIGNAL_STALE_MS, realNow() - received);
   function canTarget(now) {
     return manualLock() && focused && playing() && realNow() - received <= LOCK_FRESH_MS
       && now >= state.start && now < state.end && state.fighters[seat].hp > 0 && !state.fighters[seat].outAt;
@@ -236,7 +238,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       lock.clear();
       return null;
     }
-    return lock.update(state, now, tap);
+    return lock.update(state, now, tap && { ...tap, displayed: view.fighters });
   }
 
   function axes(arrows) {
@@ -280,17 +282,20 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     if (key) {
       const now = clockNow();
       lock.sent(now);
-      pendingBasicUntil = key === 'Z' && manualLock() ? now + LOCK_FRESH_MS : 0;
+      const me = state.fighters[seat];
+      sent = { key, time: now, until: now + Math.min(500, Math.max(LOCK_FRESH_MS, rtt + 100)),
+        previous: me.cast?.start ?? -1, cooldown: me.cd[key] };
+      lastPaint = 0;
       // An immediate receipt for the button press, even with a slow link.
       // Only room snapshots can mark it as casting or start its cooldown.
       const slot = controls.get(key);
-      slot.sentUntil = sentAt + 160;
+      slot.sentUntil = sentAt + Math.min(350, Math.max(160, rtt + 50));
       slot.button.classList.add('lb-sent');
     }
   }
 
-  // Only the last deliberate tap can follow the current move. Never hold
-  // Guard or send an early key to the room.
+  // Keep a single deliberate follow-up. Impossible casts leave it intact.
+  // Guard is never buffered and can interrupt a confirmed action.
   function fire(key, { tap = null, button = false, dragged = false } = {}) {
     if (!playing()) return;
     const now = clockNow(), f = state.fighters[seat], slot = controls.get(key);
@@ -306,21 +311,28 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       if (!next) setText(hint, 'Locked on · ' + users[locked.seat]);
       return;
     }
-    const cancel = !dragged && next?.key === key;
-    next = null;
-    if (cancel) { setText(hint, 'Follow-up cancelled'); return; }
-    // Keep hotkeys on the mouse/arrow aim. A basic tap follows the live
-    // lock as before, while a dragged basic uses its release direction.
+    if (!dragged && next?.key === key) {
+      next = null;
+      lastPaint = 0;
+      setText(hint, 'Follow-up cancelled');
+      return;
+    }
     const direction = button && (dragged || key !== 'Z')
       ? buttonAim(state, seat, key, locked, aim, dragged) : null;
-    if (manualLock()) next = afterLockedBasic(f, key, now, pendingBasicUntil);
-    if (!autoOn && f.cast?.end < state.end && canFollow(f, key, now, manualLock())) {
-      next = { key, start: f.cast.start, from: f.cast.key, at: f.cast.end };
+    if (button && !dragged && locked && key !== 'Z' && direction?.seat == null && liveAim(state, seat, key).attack) {
+      setText(hint, 'Out of reach · Move closer or drag to aim');
+      return;
     }
-    if (next) {
-      next.direction = direction;
+    const queued = !autoOn && planFollow(f, key, now, sent);
+    if (queued && (queued.pending || queued.at < state.end)) {
+      next = { ...queued, direction };
+      lastPaint = 0;
       const mode = direction?.seat != null ? 'Tracking ' + users[direction.seat] : direction ? 'Aim set' : 'Aim now';
       setText(hint, slot.name + ' next · ' + mode + ' · Tap again to cancel');
+      return;
+    }
+    if (awaitingCast(f, sent, now) && (key !== 'G' || sent.key === 'G')) {
+      setText(hint, key === sent.key ? slot.name + ' already sent' : 'Waiting for your last move');
       return;
     }
     if (!canLiveCast(f, key, now)) {
@@ -329,6 +341,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       setText(hint, slot.name + ' · ' + reason);
       return;
     }
+    next = null;
     setText(hint, slot.hint);
     output(key, direction || locked || aim);
   }
@@ -341,7 +354,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   }
   function release() {
     lock.clear();
-    pendingBasicUntil = 0;
+    sent = null;
     keys.clear();
     if (next) setText(hint, brief);
     next = null;
@@ -358,6 +371,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   }
   function link(info) {
     if (closed || !signal) return;
+    rtt = info.rtt ?? 0;
     const [text, quality, title] = signalLabel(info);
     setText(signal, text);
     setAttr(signal, 'data-quality', quality);
@@ -389,7 +403,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
   function showLock() {
     if (drag?.key === 'Z') { aim = drag.initial; clearDrag(); }
     lock.clear();
-    pendingBasicUntil = 0;
+    if (next?.direction?.seat != null || next?.key === 'Z') next = null;
     lockButton.disabled = autoOn;
     setAttr(lockButton, 'aria-pressed', manualLock());
   }
@@ -405,6 +419,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     next = null;
     comboUntil = 0;
     autoOn = !autoOn;
+    sent = null;
     showLock();
     setAttr(autoButton, 'aria-pressed', autoOn);
     setText(hint, autoOn ? 'Auto is fighting for you. Press a skill or move to take over.' : brief);
@@ -438,7 +453,13 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     e.stopPropagation();
     if (!playing() || controls.get(key)?.passive) return;
     if (!down) {
-      if (keys.delete(key) && directions[key] && !key.startsWith('ARROW')) output();
+      if (keys.delete(key) && directions[key]) {
+        if (key.startsWith('ARROW') && !drag) {
+          const { x, y } = axes(true);
+          aimAt(x, y);
+        }
+        output();
+      }
       return;
     }
     if (e.repeat || keys.has(key)) return;
@@ -475,7 +496,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     // limit. The first push and a return to centre take effect immediately.
     setStyle(knob, 'transform', 'translate(' + stick.x * 68 + '%, ' + stick.y * 68 + '%)');
     if ((speed && !stick.pushed) || (!speed && (last.x || last.y))) output();
-    if (speed) stick.pushed = true;
+    stick.pushed = !!speed;
   }
   function capture(e) {
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the window also tracks releases */ }
@@ -651,6 +672,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     if (manual && me.cast?.key === opener) comboUntil = me.cast.end + 2200;
     const suggest = manual && now < comboUntil && (me.cast?.key || me.last) === opener;
     const options = suggest && !next ? [] : null;
+    const waiting = awaitingCast(me, sent, now);
     for (const [key, slot] of controls) {
       if (slot.passive) continue;
       if (slot.sentUntil && (stale || realNow() >= slot.sentUntil)) {
@@ -658,10 +680,12 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
         slot.sentUntil = 0;
       }
       const remaining = Math.max(0, (me.cd[key] || 0) - now);
-      const ready = !stale && countdown <= 0 && now < state.end && canLiveCast(me, key, now);
+      const ready = !stale && countdown <= 0 && now < state.end && canLiveCast(me, key, now)
+        && (!waiting || (key === 'G' && sent.key !== 'G'));
       const low = me.sp < slot.cost;
       const queued = next?.key === key;
-      const buffer = manual && me.cast?.end < state.end && canFollow(me, key, now, manualLock());
+      const plan = manual && !ready && planFollow(me, key, now, sent);
+      const buffer = plan && (plan.pending || plan.at < state.end);
       const option = options && choices[key] && (ready || buffer);
       if (option) options.push(key);
       const timer = queued ? 'Next' : remaining ? seconds(remaining) : low ? 'Low SP' : '';
@@ -681,7 +705,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     const detail = selecting ? (drag.choice ? 'Select · ' + users[drag.choice.seat] : 'Aim at a rival in range') : held?.detail;
     setText(stats, drag?.cancel ? 'Drag out to aim again' : detail
       ? detail
-      : next ? `Next · ${next.key} · ${seconds(Math.max(0, next.at - now))}`
+      : next ? 'Next · ' + controls.get(next.key).name + (next.pending ? '' : ' · ' + seconds(Math.max(0, next.at - now)))
       : combo || (locked ? 'Locked on · ' + users[locked.seat] : statLine));
   }
 
@@ -693,18 +717,21 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       if (!practice) link({ state: 'syncing' });
       else { release(); stale = true; lastPaint = 0; }
     }
-    // A late packet must not rewind a cast already shown on screen.
-    const now = drawTime = Math.max(drawTime, serverTime + Math.min(SIGNAL_STALE_MS, elapsed));
+    const now = serverTime + Math.min(SIGNAL_STALE_MS, elapsed);
     if (!stale) {
-      const ratio = blendMs ? Math.min(1, elapsed / blendMs) : 1;
-      for (let i = 0; i < state.fighters.length; i++) {
-        const target = state.fighters[i], f = view.fighters[i];
-        // Show one's own confirmed movement faster, without extrapolating
-        // across cover or simulating a hit before the server resolves it.
-        const t = i === seat ? Math.min(1, ratio * 2) : ratio;
-        f.x = from[i].x + (target.x - from[i].x) * t;
-        f.y = from[i].y + (target.y - from[i].y) * t;
+      // Smooth small packet-time corrections on the animation clock only.
+      // A late frame can never make a cast or projectile run backwards.
+      const dt = stamp - renderedAt;
+      if (!drawTime || !Number.isFinite(dt) || dt >= 200) drawTime = Math.max(drawTime, now);
+      else {
+        const drift = now - drawTime - dt;
+        drawTime += dt + Math.max(-dt * .25, Math.min(dt * .25, drift));
       }
+      renderedAt = stamp;
+      const movement = playing() && axes(false);
+      motion.draw(view, stamp, movement && (!autoOn || movement.x || movement.y) ? movement : null, rtt);
+      const me = state.fighters[seat];
+      if (!awaitingCast(me, sent, now)) sent = null;
       if (point) aimAtPoint();
       const locked = target(now);
       if (drag?.choice) {
@@ -730,7 +757,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       }
       // Manual gestures and queued skills always go first. The room still
       // owns the attack interval, recovery and the actual collision.
-      const tracking = locked && !drag && !next;
+      const tracking = locked && !drag && !next && !sent;
       if (tracking && lock.ready(state, now)) output('Z', locked);
       // Keep previews responsive at the display rate, but limit analogue
       // updates to 25 per second. Taps always send the latest direction.
@@ -740,10 +767,14 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
         drag.preview = !drag.cancel && view.fighters[seat].hp > 0 && view.winner == null
           ? heldSkillPreview(view, seat, drag.key, preview) : null;
       }
-      stage.update(view, now, { ax: preview.ax, ay: preview.ay, lockSeat: locked?.seat, choiceSeat: drag?.choice?.seat,
+      stage.update(view, drawTime, { ax: preview.ax, ay: preview.ay, lockSeat: locked?.seat, choiceSeat: drag?.choice?.seat,
         key: drag?.key || next?.key || 'Z', held: drag?.preview, cancel: drag?.cancel });
     }
-    if (stamp - lastPaint >= 50 || !lastPaint) { paint(now); hud?.update(view, now); lastPaint = stamp; }
+    if (stamp - lastPaint >= 50 || !lastPaint) {
+      paint(now);
+      hud?.update(state, now, view);
+      lastPaint = stamp;
+    }
     frame = requestGameFrame(tick);
   }
 
@@ -769,9 +800,13 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       }
       frame = requestGameFrame(tick);
     }
-    blendMs = state && !stale ? blendWindow(stamp - received, now - serverTime) : 0;
-    from = blendMs ? view.fighters : next.fighters;
-    view = { ...next, fighters: next.fighters.map(f => ({ ...f })) };
+    const reset = !state || stale || stamp - received >= SIGNAL_STALE_MS;
+    if (reset) {
+      if (state && !stale) release();
+      renderedAt = stamp;
+      drawTime = now;
+    }
+    view = motion.receive(next, now, stamp, reset);
     state = next;
     serverTime = now;
     received = stamp;

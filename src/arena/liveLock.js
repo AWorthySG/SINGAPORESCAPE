@@ -34,7 +34,10 @@ export function basicTarget(state, seat, now, current = null, tap = null, priori
       preferred = foe; best = score; nearest = d;
     }
     if (tap) {
-      const gap = Math.hypot(tap.x - foe.x, tap.y - foe.y);
+      // Rank the bodies seen under the finger. Eligibility and aim still
+      // come entirely from the latest confirmed room snapshot.
+      const shown = tap.displayed?.[foe.seat] || foe;
+      const gap = Math.hypot(tap.x - shown.x, tap.y - shown.y);
       if (gap < tapDistance) { chosen = foe; tapDistance = gap; }
     }
   }

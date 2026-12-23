@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceLiveMatch, createLiveMatch, liveTiming, reachFor } from '../src/arena/liveCombat.js';
 import { basicTarget, createBasicLock, dragBasicTarget, lockedSkillAim, LOCK_FRESH_MS } from '../src/arena/liveLock.js';
-import { afterLockedBasic, canFollow, followState } from '../src/ui/liveFollowUp.js';
+import { planFollow, canFollow, followState } from '../src/ui/liveFollowUp.js';
 import { liveClientPoint, livePoint } from '../src/ui/liveStage.js';
 
 const court = (cls = 'sniper') => createLiveMatch([cls, 'swordsman'], 1800000000037);
@@ -242,12 +242,12 @@ test('a sent manual skill holds off basic attacks through acknowledgement and ca
 
 test('a manual follow-up sent before acknowledgement waits for the actual locked basic', () => {
   const s = court(), f = s.fighters[0], at = s.start;
-  const next = afterLockedBasic(f, 'X', at + 20, at + LOCK_FRESH_MS);
-  assert.equal(afterLockedBasic(f, 'G', at + 20, at + LOCK_FRESH_MS), null);
+  const sent = { key: 'Z', time: at, until: at + LOCK_FRESH_MS, previous: -1, cooldown: f.cd.Z };
+  const next = planFollow(f, 'X', at + 20, sent);
+  assert.equal(planFollow(f, 'G', at + 20, sent), null);
   assert.equal(followState(f, next, at + 40), 'wait');
   advanceLiveMatch(s, [{ key: 'Z', ax: 1, ay: 0 }], at + 50);
-  assert.equal(canFollow(f, 'X', at + 50), false);
-  assert.equal(canFollow(f, 'X', at + 50, true), true);
+  assert.equal(canFollow(f, 'X', at + 50), true);
   assert.equal(followState(f, next, at + 50), 'wait');
   assert.equal(next.at, f.cast.end);
   assert.equal(followState(f, next, f.cast.end), 'send');
@@ -277,4 +277,18 @@ test('repeated basics follow the class attack interval even if the rival leaves 
     assert.equal(me.cast.start, readyAt);
     assert.equal(me.cd.Z, readyAt + liveTiming(cls, 'Z').cooldown);
   }
+});
+
+test('a tap picks the visible rival while range and aim still use the room positions', () => {
+  const s = four('ffa4'), [me, a, b, far] = s.fighters;
+  put(me, 300, 200);
+  put(a, 410, 185);
+  put(b, 410, 215);
+  put(far, 990, 200);
+  const tap = { x: 410, y: 185, displayed: [me, b, a, far] };
+  const target = basicTarget(s, 0, s.start, null, tap);
+  assert.equal(target.seat, 2);
+  assert.ok(target.ay > 0);
+  put(b, 999, 390);
+  assert.equal(basicTarget(s, 0, s.start, null, tap).seat, 1);
 });

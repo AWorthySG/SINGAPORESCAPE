@@ -203,13 +203,23 @@ export function createLiveArt(mapId, { sx, sy, feet, detail = true, calm = false
   if (!map.solids.length || typeof document === 'undefined' || typeof Image === 'undefined') return null;
   const doc = document;
   const images = {};
+  const ok = img => img?.complete && img.naturalWidth > 0;
+  // Cover and pickups draw straight from their images. Their arrival should
+  // never repaint the entire estate and all of its blurred shadows.
+  const groundKeys = new Set(['grass', 'darkgrass', 'path', 'paving', 'tiles', 'water', 'wood',
+    'tree0', 'tree1', 'tree2', 'bush0', 'bush1', 'bush2']);
+  if (detail) for (const key of ['tuft', 'tuftDark', 'flower0', 'flower1', 'flower2', 'pebble']) groundKeys.add(key);
+  let pending = groundKeys.size, groundRevision = 0;
   for (const [key, src] of Object.entries(LIVE_ART)) {
     const img = new Image();
     img.decoding = 'async';
+    if (groundKeys.has(key)) img.onload = img.onerror = () => {
+      pending--;
+      if (ok(img)) groundRevision++;
+    };
     img.src = src;
     images[key] = img;
   }
-  const ok = img => img?.complete && img.naturalWidth > 0;
   const layout = coverLayout(map, sx, sy);
   const bridges = canalBridges(map), rows = viaducts(map);
   const pillars = new Map();
@@ -273,13 +283,14 @@ export function createLiveArt(mapId, { sx, sy, feet, detail = true, calm = false
       g.fillRect(x, y, (row.x1 - row.x0 + 60) * sx, (row.h + 16) * sy);
     }
     // Canals: a stone bank, the painted water, then a wooden bridge.
+    const waterTile = textured(g, images.water, 48, '#5aa6c9');
     for (const r of map.water) {
       const [x, y, w, h] = rect(r);
       g.fillStyle = '#c9c3b8';
       g.fillRect(x - 7, y, w + 14, h);
       g.fillStyle = INK;
       g.fillRect(x - 7, y, 2, h); g.fillRect(x + w + 5, y, 2, h);
-      g.fillStyle = textured(g, images.water, 48, '#5aa6c9');
+      g.fillStyle = waterTile;
       g.fillRect(x, y, w, h);
       const deep = g.createLinearGradient(x, 0, x + w, 0);
       deep.addColorStop(0, '#0d3b5266'); deep.addColorStop(.25, '#0d3b5200');
@@ -287,11 +298,12 @@ export function createLiveArt(mapId, { sx, sy, feet, detail = true, calm = false
       g.fillStyle = deep;
       g.fillRect(x, y, w, h);
     }
+    const woodTile = textured(g, images.wood, 40, '#c89b62');
     for (const b of bridges) {
       const [x, y, w, h] = rect({ x: b.x - 12, y: b.y, w: b.w + 24, h: b.h });
       g.fillStyle = '#14202b40';
       g.fillRect(x + 4, y + h, w, 6);
-      g.fillStyle = textured(g, images.wood, 40, '#c89b62');
+      g.fillStyle = woodTile;
       g.fillRect(x, y, w, h);
       g.strokeStyle = INK; g.lineWidth = 2;
       g.strokeRect(x, y, w, h);
@@ -362,30 +374,36 @@ export function createLiveArt(mapId, { sx, sy, feet, detail = true, calm = false
 
   function rebake(resolution) {
     const scale = detail ? Math.min(resolution, 1.1) : Math.min(resolution, .7);
-    const now = Date.now();
-    const count = loaded();
     // Images arrive one by one: repaint at most twice a second until all are in.
-    if (bake && scale === bakeScale && (count === bakedWith || (now - lastBake < 500 && count < Object.keys(images).length))) return;
+    if (bake && scale === bakeScale && (groundRevision === bakedWith || (pending && Date.now() - lastBake < 500))) return;
     const W = fieldW + PAD.l + PAD.r, H = fieldH + PAD.t + PAD.b;
     bake ??= doc.createElement('canvas');
-    bake.width = Math.ceil(W * scale);
-    bake.height = Math.ceil(H * scale);
+    // Keep the backing store while the textures stream in. The first fill
+    // covers the full scene, so only a real size change needs a resize.
+    const w = Math.ceil(W * scale), h = Math.ceil(H * scale);
+    if (bake.width !== w) bake.width = w;
+    if (bake.height !== h) bake.height = h;
     const g = bake.getContext('2d');
     if (!g) return;
     g.setTransform(scale, 0, 0, scale, 0, 0);
     paintGround(g);
     bakeScale = scale;
-    bakedWith = count;
-    lastBake = now;
+    bakedWith = groundRevision;
+    lastBake = Date.now();
   }
 
   // The ground under the camera. ox, oy: the screen point of field (0, 0).
   function ground(ctx, ox, oy, viewW, viewH, resolution) {
     rebake(resolution);
-    ctx.fillStyle = '#2f5d4f';
-    ctx.fillRect(0, 0, viewW, viewH);
-    if (!bake?.width) return;
     const left = ox - PAD.l, top = oy + feet - PAD.t;
+    // The baked lawn is opaque. Only clear the viewport when its edge
+    // could show around the lawn, including a pixel for sampling.
+    if (!bake?.width || left > -1 || top > -1 || left + fieldW + PAD.l + PAD.r < viewW + 1
+        || top + fieldH + PAD.t + PAD.b < viewH + 1) {
+      ctx.fillStyle = '#2f5d4f';
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
+    if (!bake?.width) return;
     // Copy only the visible part, at whole bake pixels.
     const sx0 = Math.max(0, -left), sy0 = Math.max(0, -top);
     const sw = Math.min(bake.width / bakeScale - sx0, viewW - Math.max(0, left));
@@ -419,9 +437,9 @@ export function createLiveArt(mapId, { sx, sy, feet, detail = true, calm = false
 
   function pillarArt(r) {
     const hawker = !/viaduct/i.test(r.name || '');
-    const w = r.w * sx, key = (hawker ? 'h' : 'v') + Math.round(w);
-    if (!pillars.has(key)) pillars.set(key, pillarSticker(doc, w, hawker));
-    return { img: pillars.get(key), ...pillarShape(w, hawker) };
+    const w = r.w * sx, key = hawker ? -w : w;
+    if (!pillars.has(key)) pillars.set(key, { img: pillarSticker(doc, w, hawker), ...pillarShape(w, hawker) });
+    return pillars.get(key);
   }
 
   // Each piece of cover as a drawable for the stage's depth sort. `fade`
@@ -499,6 +517,7 @@ export function createLiveArt(mapId, { sx, sy, feet, detail = true, calm = false
   return {
     map, layout, ground, water, cover, height, pickup, loaded,
     destroy() {
+      for (const key of groundKeys) images[key].onload = images[key].onerror = null;
       if (bake) bake.width = bake.height = 0;
       bake = null;
       pillars.clear();
