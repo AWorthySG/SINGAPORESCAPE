@@ -95,7 +95,7 @@ import { smooth, seg, arc as arcUp, turnFacing, turnWidth } from './motionkit.js
 import { drawGrave } from './grave.js';
 import { drawFishSchool } from './fishschoolfx.js';
 import { drawGhostShots, ghostSkillFrame, releaseGhostShots } from './skills/ghost.js';
-import { drawRide } from './vehicleRide.js';
+import { drawRide, hasCab, rideHeight } from './vehicleRide.js';
 import { IslandPlayers, drawIslandPlayer, drawIslandShadow, drawIslandLabels } from './islandPlayers.js';
 import { playerBarVisible, drawPlayerHp } from './playerhp.js';
 import { DIVE_WATER_Y, drawBreathBar, drawDiveMarker, paintDiveShoreTiles } from './diveart.js';
@@ -1132,7 +1132,7 @@ export class Renderer {
       const hl = n.heroLook;
       if (hl && n.arenaGhost?.mounted) {
         const anim = ghostSkillFrame(n, game.playMs, calm, game.lowFx);
-        drawRide(ctx, hl.jobClass, cx + offX, cy + 13 + offY, hl.jobClass === 'bus_captain' ? 51 : 43,
+        drawRide(ctx, hl.jobClass, cx + offX, cy + 13 + offY, rideHeight(hl.jobClass),
           n.faceX, timeMs, !calm && n.animMove > 0, anim, rideAim(anim, n, game.player));
       } else if (hl && !n._heroLookFailed) {
         try {
@@ -1293,7 +1293,7 @@ export class Renderer {
       const off = player.renderOffset ? player.renderOffset() : { x: 0, y: 0 };
       const concealed = heroSprite.concealed;
       const ride = player.vehicleRide;
-      const bus = ride?.cls === 'bus_captain';
+      const cab = hasCab(ride?.cls);
       const shadowClone = game.jobClass === 'ninja' && game.shadowCloneActive?.();
       const al = !concealed && game.alignmentStyle ? game.alignmentStyle() : null;
       const anim = heroAnim;
@@ -1306,7 +1306,7 @@ export class Renderer {
       const footCentre = (reverse ? -1 : 1) * (anim?.ch?.step || 0) * .5 * (1 - (player.animMove || 0));
       const sx = cx + off.x + face * ((anim?.ch.bx ?? 0) * (1 - plant) + footCentre), sy = cy + 13 + off.y;
       if (ride) {
-        drawSunShadow(ctx, cx, sy, bus ? 42 : 18, bus ? 7 : 4, null, 0, 0);
+        drawSunShadow(ctx, cx, sy, cab ? 42 : 18, cab ? 7 : 4, null, 0, 0);
       } else if (!concealed) {
         const posing = worldSun?.on && !calm ? heroShadowPose(anim?.ch, this._heroShadowPose ||= {}) : null;
         if (posing && plant && reverse) posing.lean *= -1;
@@ -1325,7 +1325,7 @@ export class Renderer {
         batchable: !ride && !!characterLight && !concealed && !shadowClone && !al?.aura && !heat && !constrained && heroSprite.swingK < 0,
         draw: (_, sprites) => {
         if (ride) {
-          drawRide(ctx, ride.cls, cx + off.x, sy, bus ? 51 : 43, anim?.look?.faceX ?? faceX, timeMs,
+          drawRide(ctx, ride.cls, cx + off.x, sy, rideHeight(ride.cls), anim?.look?.faceX ?? faceX, timeMs,
             !calm && player.animMove > 0, anim, rideAim(anim, player, anim?.rideTarget), heroSprite?.weaponForms?.[game.weaponType()]);
           return;
         }

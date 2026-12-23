@@ -4516,7 +4516,7 @@ test('every class has its own four abilities including a finisher or vehicle pas
     const buffsOnly = c.id === 'ranger';
     assert.equal(by.Z.kind, buffsOnly ? 'buff' : 'attack', `${c.name}: Z is a damage skill`);
     assert.equal(by.X.kind, by.X.professionSpend ? 'attack' : 'buff', `${c.name}: X is a threshold finisher or buff`);
-    const mounted = c.id === 'bus_captain' || c.id === 'delivery_rider';
+    const mounted = ['bus_captain', 'delivery_rider', 'grab_driver'].includes(c.id);
     if (mounted) assert.equal(by.B.kind, 'passive', c.id);
     else assert.ok(buffsOnly ? by.B.kind === 'buff' && by.B.buff.dmg > 0 : by.B.aoe || by.B.sweep, `${c.name}: B hits an area`);
     assert.ok(by.Z.cost === 0 && by.Z.build > 0, `${c.name}: Z is a free builder`);

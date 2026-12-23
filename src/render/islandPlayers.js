@@ -7,7 +7,8 @@ import { canDualWield, starterOffhand } from '../game/equipment.js';
 import { onGround, TURN_MS } from '../game/character.js';
 import { HERO_CLIPS, attachFishing, blendHeroFrame, drawFishingGear, sampleHeroClip, weaponClipId } from './heroanim.js';
 import { drawPlayer } from './sprites.js';
-import { drawRide } from './vehicleRide.js';
+import { drawRide, hasCab, rideHeight } from './vehicleRide.js';
+import { vehiclePassive } from '../data/abilities.js';
 import { drawSunShadow, footfall } from './shadows.js';
 import { rowBoxOff, rowTransform } from './projection.js';
 import { namePill, drawPill } from './namepill.js';
@@ -104,8 +105,8 @@ function update(s, p, frame) {
   opts.low = s.clip.low = trim;
   opts.anim = blendHeroFrame(s.blend, motion(s), time);
   opts.swingK = opts.anim.kind === 'combat' ? opts.anim.u : -1;
-  s.mounted = opts.anim.kind !== 'skill' && (p.cls === 'bus_captain' || p.cls === 'delivery_rider');
-  s.bus = s.mounted && p.cls === 'bus_captain';
+  s.mounted = opts.anim.kind !== 'skill' && !!vehiclePassive(p.cls);
+  s.cab = s.mounted && hasCab(p.cls);
 }
 
 // CSS pixel bounds use the very same upright row as the sprite and its name.
@@ -138,7 +139,7 @@ export class IslandPlayers {
     if (hero) {
       const x = hero.x - ox, y = hero.y - oy;
       const row = pj ? rowTransform(pj, y + 12) : FLAT;
-      bounds(this.local, row, zoom, x, y - 11, frame.ride === 'bus_captain' ? 45 : frame.ride ? 26 : 16, 26);
+      bounds(this.local, row, zoom, x, y - 11, hasCab(frame.ride) ? 45 : frame.ride ? 26 : 16, 26);
     }
     for (const p of people) {
       if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Object.hasOwn(CLASS_BY_ID, p.cls)) continue;
@@ -160,7 +161,7 @@ export class IslandPlayers {
       s.hasLabel = false;
       update(s, p, frame);
       const row = pj ? rowTransform(pj, cy + 12, 0, s.transform) : FLAT;
-      s.hw = s.bus ? 44 : s.mounted ? 24 : 14;
+      s.hw = s.cab ? 44 : s.mounted ? 24 : 14;
       s.hh = s.mounted ? 26 : 24;
       bounds(s.body, row, zoom, cx, cy - 11, s.hw, s.hh);
       const shared = hero && Math.abs(s.body.x - this.local.x) < s.body.hw + this.local.hw &&
@@ -184,13 +185,13 @@ export class IslandPlayers {
 }
 
 export function drawIslandShadow(ctx, s, sun) {
-  const { cx, cy, bus, mounted, selected, opts } = s;
+  const { cx, cy, cab, mounted, selected, opts } = s;
   const { gait, anim } = opts;
-  if (mounted) drawSunShadow(ctx, cx, cy + 13, bus ? 42 : 18, bus ? 7 : 4, null, 0, 0);
+  if (mounted) drawSunShadow(ctx, cx, cy + 13, cab ? 42 : 18, cab ? 7 : 4, null, 0, 0);
   else drawSunShadow(ctx, cx, cy + 13, 10, 4.5, sun, footfall(gait.phase, gait.move > 0) * gait.move * .5, Math.max(0, -anim.ch.by));
   if (!selected) return;
   ctx.save();
-  ctx.beginPath(); ctx.ellipse(cx, cy + 13, bus ? 46 : mounted ? 24 : 17, bus ? 10 : 7, 0, 0, Math.PI * 2);
+  ctx.beginPath(); ctx.ellipse(cx, cy + 13, cab ? 46 : mounted ? 24 : 17, cab ? 10 : 7, 0, 0, Math.PI * 2);
   ctx.strokeStyle = '#21354a'; ctx.lineWidth = 4; ctx.stroke();
   ctx.strokeStyle = '#ffe18b'; ctx.lineWidth = 2; ctx.stroke();
   ctx.restore();
@@ -201,7 +202,7 @@ export function drawIslandPlayer(ctx, s) {
   ctx.save();
   ctx.globalAlpha *= s.alpha;
   if (s.mounted) {
-    drawRide(ctx, opts.jobClass, cx, cy + 13, s.bus ? 51 : 43, opts.fx, opts.time, opts.moving && !opts.calm, opts.anim);
+    drawRide(ctx, opts.jobClass, cx, cy + 13, rideHeight(opts.jobClass), opts.fx, opts.time, opts.moving && !opts.calm, opts.anim);
   } else {
     drawPlayer(ctx, cx, cy - 2, opts);
     if (opts.anim.fish) drawFishingGear(ctx, opts.anim, cx, cy);
@@ -271,7 +272,7 @@ export function drawIslandLabels(r, rows, mode, hero, ox, oy, calm) {
   if (hero) {
     const x = hero.x - ox, y = hero.y - oy, ride = game.player.vehicleRide;
     r._overheadRow(y + 12);
-    r._place(x, y - 11, ride?.cls === 'bus_captain' ? 45 : ride ? 26 : 16, 26);
+    r._place(x, y - 11, hasCab(ride?.cls) ? 45 : ride ? 26 : 16, 26);
     if (REACTIONS.includes(local)) reaction(r, x, y - (ride ? 59 : 53), local, calm);
   }
   if (!rows?.length) return;

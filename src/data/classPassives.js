@@ -200,6 +200,11 @@ export const CLASS_PASSIVES = {
     { name: 'Peak Service', mods: { splash: 0.07, dmg: 0.02 } },
     { name: 'On Schedule', mods: { crit: 0.04, dmg: 0.03 } },
   ],
+  grab_driver: [
+    { name: 'Fast Match', mods: { extra: 0.03, crit: 0.02 } },
+    { name: 'Rush Hour', mods: { splash: 0.05, dmg: 0.03 } },
+    { name: 'Platinum Partner', mods: { boss: 0.05, crit: 0.03 } },
+  ],
   barber: [
     { name: 'Sharp Edge', mods: { crit: 0.04, dmg: 0.02 } },
     { name: 'Quick Trim', mods: { extra: 0.04, dmg: 0.02 } },

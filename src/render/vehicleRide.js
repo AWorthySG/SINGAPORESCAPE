@@ -3,11 +3,13 @@ import { heroLit } from './herolight.js';
 import { drawWeaponInlay } from './weaponGrowth.js';
 import { seg, smooth, easeOut } from './motionkit.js';
 
-// Both vehicles use a 100-unit high drawing, viewed from the kerb. Wheel
+// Vehicles use a 100-unit high drawing, viewed from the kerb. Wheel
 // contact stays fixed while the sprung body and the rider's knees give.
 const ink = '#192238';
 const cream = '#fff6ce';
 const heads = new Map();
+export const hasCab = cls => cls === 'bus_captain' || cls === 'grab_driver';
+export const rideHeight = cls => cls === 'bus_captain' ? 51 : cls === 'grab_driver' ? 45 : 43;
 
 function shade(ctx, top, bottom, ...colours) {
   const paint = ctx.createLinearGradient?.(0, top, 0, bottom);
@@ -50,7 +52,7 @@ function panel(ctx, x, y, w, h, r, fill, stroke = ink, width = 2.5) {
 }
 
 export function rideHead(cls) {
-  if (cls !== 'bus_captain' && cls !== 'delivery_rider') return null;
+  if (!hasCab(cls) && cls !== 'delivery_rider') return null;
   if (!heads.has(cls) && typeof Image !== 'undefined') {
     const image = new Image();
     image.src = professionRigSrc(cls, 'head');
@@ -63,7 +65,8 @@ function driver(ctx, cls, x, y, height) {
   // The rig layers are full-height transparent sheets. Only the painted
   // head rectangle belongs in the windscreen or above the rider's jacket.
   const bus = cls === 'bus_captain';
-  const sw = bus ? 131 : 141, sh = bus ? 116 : 132;
+  const car = cls === 'grab_driver';
+  const sw = car ? 168 : bus ? 131 : 141, sh = car ? 154 : bus ? 116 : 132;
   const image = rideHead(cls);
   if (image?.complete && image.naturalWidth) {
     ctx.drawImage(heroLit(image), 0, 0, sw, sh, x, y, height * sw / sh, height);
@@ -73,7 +76,7 @@ function driver(ctx, cls, x, y, height) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(height / 40, height / 40);
-  oval(ctx, 22, 20, 20, 19, bus ? '#503446' : '#78d730');
+  oval(ctx, 22, 20, 20, 19, car ? '#00ac73' : bus ? '#503446' : '#78d730');
   oval(ctx, 25, 24, 17, 15, '#ffdbab');
   for (const eye of [19, 33]) path(ctx, [eye - 3, 23, eye, 20, eye + 3, 23], null);
   path(ctx, [21, 27, 26, 32, 31, 27], '#fa7161', ink, 2);
@@ -249,6 +252,97 @@ function bus(ctx, t, facing, attack, form) {
   ctx.restore();
   wheel(ctx, 21 * along, 80 + 21 * slope, 13, roll);
   wheel(ctx, 63 * along, 81 + 63 * slope, 13, roll, steer);
+}
+
+// A compact hatchback, seen over the right front wing. Keep the tyres on
+// the road as the sprung cabin dives under braking and lifts on take-off.
+function phv(ctx, t, attack, form) {
+  const { skill, phase, drive, wind, brace, pitch, dx, dy, weight } = attack || parked;
+  const drop = skill === 'phv_dropoff', slip = skill === 'phv_slip_road';
+  const priority = skill === 'grab_driver_technique', pickup = skill === 'phv_pickup';
+  const arc = drop ? 24 : slip ? -32 : priority ? 10 : pickup ? -6 : 0;
+  const swerve = Math.sin(phase * Math.PI) * weight;
+  const steer = Math.max(-1, Math.min(1, Math.sin(t * .007) * .055 + swerve * arc / 24 + pitch * drive * weight));
+  // Reach the target at phase 1. The return traces the opposite side
+  // of the turn, conserving the direction of the wheels through contact.
+  const run = Math.max(6, Math.min(90, dx - 68));
+  const x = (run * drive - wind * (drop ? 22 : 12)) * weight;
+  const y = Math.max(-103, Math.min(103, dy - 14 * pitch)) * drive * weight + swerve * arc;
+  const roll = t * .022 + (x + pitch * y) / 15;
+  const brake = brace * weight, yaw = steer * .13;
+  ctx.translate(x, y);
+  ctx.translate(80, 76);
+  ctx.transform(1 - Math.abs(yaw) * .64, yaw, 0, 1, 0, 0);
+  ctx.translate(-80, -76);
+  oval(ctx, 80, 88, 75, 10, '#14213b54', null);
+  if (attack?.fx && drive > .2) {
+    const length = 58 * drive;
+    for (const h of [74, 89]) {
+      path(ctx, [30 - length, h - 4, 31, h], null, '#173a4890', 5);
+      path(ctx, [38 - length, h - 5, 32, h - 1], null, '#baffe6', 1.8);
+    }
+  }
+  wheel(ctx, 140, 75, 14, roll, steer);
+  ctx.save();
+  ctx.translate(80, 70 + Math.sin(t * .023) * .65 + brake);
+  ctx.rotate(brake * (pickup ? .084 : .054) - wind * weight * .045);
+  ctx.translate(-80, -70);
+  // Rear hatch, roof and unbroken shoulder line. The white upper body
+  // catches the sky above a deep emerald door panel.
+  path(ctx, [5, 49, 19, 21, 30, 13, 73, 8, 108, 10, 120, 16, 140, 44, 154, 52,
+    158, 64, 156, 79, 144, 85, 94, 88, 10, 80, 3, 71], shade(ctx, 8, 88, '#ffffff', '#d5ffff', '#89d5d4', '#138874'), ink, 3.6);
+  path(ctx, [23, 21, 34, 15, 73, 11, 109, 13, 77, 17], '#ffffff', null);
+  path(ctx, [10, 46, 24, 23, 31, 20, 68, 18, 80, 48], ink);
+  const glass = shade(ctx, 16, 49, '#9de9f8', '#457793', '#1c374f');
+  path(ctx, [15, 43, 27, 25, 36, 23, 35, 44], glass, null);
+  path(ctx, [40, 44, 41, 23, 65, 21, 74, 46], glass, null);
+  path(ctx, [42, 38, 55, 22, 61, 22, 44, 44, 42, 44], '#cefcff80', null);
+  path(ctx, [69, 18, 111, 14, 119, 20, 136, 44, 83, 49], glass, ink, 3);
+  path(ctx, [111, 17, 115, 19, 122, 30, 113, 42, 103, 44], '#ebffff59', null);
+  panel(ctx, 118, 35, 10, 7, 1, '#60bdff', ink, 1.2);
+  path(ctx, [120, 38, 125, 38], null, cream, 1.4);
+  // Seat, driver and hands follow the actual steering angle.
+  panel(ctx, 83, 32, 24, 15, 6, '#345376');
+  driver(ctx, 'grab_driver', 73 + 3 * steer, 13 + 2 * brake, 34);
+  ctx.save();
+  ctx.translate(96, 45);
+  ctx.scale(1, .55);
+  ctx.rotate(steer * .88);
+  oval(ctx, 0, 0, 10, 10, null, ink, 4);
+  path(ctx, [-10, 0, 10, 0, 0, 0, 0, 10], null, ink, 3);
+  for (const h of [-9, 9]) oval(ctx, h, -1, 3.5, 5.5, '#ffdeac', ink, 2);
+  ctx.restore();
+  path(ctx, [4, 46, 82, 49, 137, 44, 155, 54, 158, 68, 155, 80, 140, 85, 102, 88, 12, 80, 3, 72],
+    shade(ctx, 43, 88, '#8bffe1', '#0bb379', '#047654', '#074656'), ink, 3.5);
+  path(ctx, [82, 49, 137, 44, 154, 54, 147, 59, 109, 63], '#9affdb', null);
+  path(ctx, [97, 52, 130, 48, 144, 53, 117, 57], '#ddfff0', null);
+  path(ctx, [37, 48, 38, 71, 76, 75, 77, 48], null, '#06584f', 2);
+  path(ctx, [5, 64, 24, 65, 44, 53, 79, 54], null, '#95fbd7', 2);
+  path(ctx, [5, 70, 23, 71, 43, 59, 79, 60], null, '#defff4', 2);
+  for (const h of [26, 43]) panel(ctx, h, 49, 8, 3, 1, '#d4ffe7', ink, 1.2);
+  // Map pin on the passenger door.
+  path(ctx, [56, 71, 48, 60, 48, 55, 52, 51, 60, 51, 64, 55, 64, 60], cream, ink, 1.8);
+  oval(ctx, 56, 58, 3.6, 3.6, '#0e9870', null);
+  panel(ctx, 2, 49, 8, 13, 3, brake > .3 ? '#ffde5c' : '#e84d55', ink, 2);
+  for (const ax of [24, 87]) oval(ctx, ax, ax === 24 ? 75 : 80, 16, 17, ink, '#20bb8b', 1.5);
+  path(ctx, [100, 63, 156, 58, 157, 72, 150, 82, 108, 85, 102, 77], shade(ctx, 58, 84, '#39cf9c', '#048a6a', '#024155'));
+  path(ctx, [106, 64, 153, 60, 143, 71, 118, 73], '#22394b', ink, 2);
+  path(ctx, [115, 66, 132, 69, 148, 63], null, '#8bacc9', 2);
+  path(ctx, [110, 78, 150, 75], null, ink, 5);
+  panel(ctx, 121, 74, 18, 7, 1, cream, ink, 1.8);
+  for (const h of [125, 129, 133]) path(ctx, [h, 76, h, 79], null, ink, 1.3);
+  for (const [hx, hy] of [[105, 64], [151, 60]]) {
+    panel(ctx, hx - 8, hy - 4, 15, 8, 3, '#ffd36c', ink, 2);
+    oval(ctx, hx, hy, 5, 2.9, '#ffffef', null);
+    if (attack?.fx && drive > .6) path(ctx, [hx, hy, hx + 22, hy - 4, hx + 20, hy + 5], '#fff9b991', null);
+  }
+  panel(ctx, 64, 42, 16, 8, 4, '#0cc594', ink, 2.5);
+  path(ctx, [67, 44, 74, 44], null, '#c0ffe9', 1.8);
+  drawWeaponInlay(ctx, form, 131, 67, 0, 1.9);
+  ctx.restore();
+  wheel(ctx, 24, 76, 15, roll);
+  wheel(ctx, 87, 82, 16, roll, steer);
+  if (attack?.fx && phase >= 1 && phase < 1.26) pop(ctx, 154, 68, (phase - 1) / .26);
 }
 
 function courierBag(ctx) {
@@ -427,7 +521,7 @@ function arm(ctx, sx, sy, ex, ey, hx, hy) {
 // Keep a rising swing clear of the helmet. At rest the same sling stays
 // hooked at the shoulder while the near hand holds the handlebar.
 const bagReach = pitch => 66 - (pitch < 0 ? 18 : 35) * pitch * pitch;
-const parked = { phase: 0, wind: 0, pitch: 0, weight: 0, fx: false };
+const parked = { phase: 0, wind: 0, pitch: 0, weight: 0, drive: 0, brace: 0, dx: 0, dy: 0, fx: false };
 
 function scooter(ctx, t, attack, form) {
   let flex = 1.2 * Math.sin(t * .023), lean = 0, roll = t * .023;
@@ -483,18 +577,19 @@ function scooter(ctx, t, attack, form) {
 }
 
 export function drawRide(ctx, cls, x, y, size, facing, timeMs = 0, moving = true, anim = null, aim = null, form = null) {
-  const isBus = cls === 'bus_captain';
-  if (!isBus && cls !== 'delivery_rider') return false;
+  const cab = hasCab(cls);
+  if (!cab && cls !== 'delivery_rider') return false;
   const face = facing < 0 ? -1 : 1;
   const t = moving && !anim?.calm ? timeMs : 0;
   const attack = stroke(anim, aim, size);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(face * size / 100, size / 100);
-  ctx.translate(isBus ? -81 : -51, -100);
+  ctx.translate(cab ? -81 : -51, -100);
   ctx.lineJoin = ctx.lineCap = 'round';
   ctx.imageSmoothingEnabled = true;
-  if (isBus) bus(ctx, t, face, attack, form);
+  if (cls === 'grab_driver') phv(ctx, t, attack, form);
+  else if (cab) bus(ctx, t, face, attack, form);
   else scooter(ctx, t, attack, form);
   ctx.restore();
   return true;

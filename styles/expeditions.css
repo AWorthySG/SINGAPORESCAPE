@@ -51,6 +51,33 @@
   background-image:radial-gradient(circle at -12% 52%,var(--ex-tint) 0 31%,transparent 31.5%);
 }
 #game-root .ex-page .ex-route small { color:#295d52; margin-top:5px; }
+/* The passport opens before a country loads. Show its three stops in route order. */
+#game-root .ex-page button.ex-departure {
+  display:grid; grid-template-rows:auto auto 1fr auto auto; align-items:center; gap:7px;
+  padding:8px; border-radius:16px; color:var(--ex-ink); text-align:left;
+}
+#game-root .ex-page .ex-departure :is(b,small) { padding-inline:5px; }
+#game-root .ex-page .ex-departure b { font:950 var(--fs-lg)/1.1 var(--font); }
+#game-root .ex-page .ex-departure small { color:#22494b; line-height:1.35; }
+#game-root .ex-page .ex-scenes {
+  display:grid; grid-template-columns:repeat(3,1fr); gap:2px; overflow:hidden;
+  border:var(--ex-border); border-radius:10px; background:#214852;
+}
+#game-root .ex-page img.ex-town { width:100%; aspect-ratio:1; object-fit:cover; }
+#game-root .ex-page .ex-depart {
+  display:block; padding:10px 5px; border-radius:10px; text-align:center;
+  background:var(--ex-mint); border:var(--ex-border);
+}
+#game-root .ex-page .ex-raid img.ex-backdrop { width:100%; height:100%; left:0; object-fit:cover; opacity:.58; }
+#game-root .ex-page button.ex-lane.captured b { background:#a0efc5; color:#133f39; }
+#game-root .ex-page .ex-runner { pointer-events:none; object-fit:contain; }
+@media (max-width:580px) {
+  #game-root #modal-body .wm-view-switch:has(.wm-mrt) {
+    display:grid; grid-template-columns:1fr 1fr; border-radius:17px;
+  }
+  #game-root #modal-body .wm-view-switch:has(.wm-mrt) button { padding-inline:5px; min-width:0; }
+  #game-root .ex-page .ex-raid button.ex-lane b { padding-inline:2px; line-height:1.05; }
+}
 #game-root .ex-page .ex-token { width:100%; border-radius:50%; background:#fde9b6; border:1px solid #7a520073; }
 #game-root .ex-page .ex-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(105px,100%),1fr)); gap:8px; }
 #game-root .ex-page .ex-options button { padding-inline:4px; border-radius:13px; }

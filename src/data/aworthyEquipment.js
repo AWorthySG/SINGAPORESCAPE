@@ -44,6 +44,7 @@ const weapon = [
   ['open_house_sign', 'Prime District open house signboard'], ['laser_pointer', 'Corner Office laser pointer'],
   ['laptop', 'Unicorn laptop'], ['kettlebell', 'Personal Best kettlebell'],
   ...NEIGHBOURHOOD_PROFESSIONS.map(({ weapon, aworthy }) => [weapon, aworthy]),
+  ['phv_key', 'Midnight Express key fob'],
 ];
 const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'fan', 'whip', 'casting_rod', 'clipboard', 'folding_umbrella', 'flower_basket', 'rescue_net']);
 const armour = [
@@ -111,6 +112,7 @@ const WEAPON_DAMAGE_MULT = {
   aworthy_selfie_stick: 1.28, aworthy_calculator: 1.3,
   aworthy_open_house_sign: 1.26, aworthy_laser_pointer: 1.3,
   aworthy_laptop: 1.28, aworthy_kettlebell: 1.26,
+  aworthy_phv_key: 1.25,
 };
 export function aworthyBonuses(group, base, id) {
   if (group === 'tome') return { magic: 390, magicStr: 60, defence: 126, magPct: 18, prayer: 16 };

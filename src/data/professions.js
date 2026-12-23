@@ -64,6 +64,9 @@ export const PROFESSIONS = [
   { id: 'personal_trainer', name: 'Personal Trainer', weapon: 'kettlebell', style: 'melee', armour: 'leather',
     weaponName: 'kettlebells', icon: '🏋️', starterNote: 'One session: 120 coins. The ten-session package is much better value (it is 1,200 coins).', desc: 'Swing a heavy kettlebell to build Reps, then make the foe feel the burn. Protein shakes between sets, and never, ever skip leg day. One more rep. Okay, five more.' },
   ...NEIGHBOURHOOD_PROFESSIONS,
+  { id: 'grab_driver', name: 'Grab PHV Driver', weapon: 'phv_key', style: 'melee', armour: 'leather',
+    weaponLabel: 'car key fob', weaponName: 'car key fobs', icon: '🚗', starterNote: 'One spare key, just in case.',
+    desc: 'Drive your private-hire car at +70% movement speed. Mark a foe with Pick-up, build Fare and spend it on Drop-off to hit the group around them.' },
 ];
 
 export const PROFESSION_BY_ID = Object.fromEntries(PROFESSIONS.map((p) => [p.id, p]));
@@ -77,6 +80,7 @@ const materials = {
   open_house_sign: ['reed_paper', 2], laser_pointer: ['wool', 2],
   ...Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ weapon, material }) => [weapon, [material, 3]])),
   laptop: ['reed_paper', 2],   // the stickers (kettlebells are forged: smithing.js)
+  phv_key: ['wool', 2],       // the woven loop on the key fob
 };
 const PROFESSION_METALS = TOOL_TIERS.filter(({ craftOnly }) => !craftOnly);
 export const PROFESSION_CRAFT = spaceWorkshop(PROFESSION_METALS.flatMap(({ metal, level }, i) =>

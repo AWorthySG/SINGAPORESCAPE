@@ -124,6 +124,10 @@ const MARKS = {
   wrench: ['M-20 12 L-14 18 L6 -2 Q16 0 21 -10 L12 -7 L7 -12 L8 -20 Q-3 -15 0 -8 Z', 'M-14 11 L0 -2'],
   gear: ['M-5 -15 L5 -15 L7 -10 L11 -11 L16 -5 L13 -1 L17 3 L15 10 L9 9 L7 15 H-4 L-6 11 L-12 13 L-17 6 L-14 1 L-17 -4 L-13 -10 L-8 -9 Z M-5 0 A5 5 0 1 1 5 0 A5 5 0 1 1 -5 0', 'M-22 0 H-18 M18 0 H22 M0 -21 V-17 M0 17 V21'],
   wheel: ['M-16 0 A16 16 0 1 1 16 0 A16 16 0 1 1 -16 0 M0 0 L-13 -9 M0 0 L13 -9 M0 0 V15', 'M-4 0 A4 4 0 1 1 4 0 A4 4 0 1 1 -4 0'],
+  pickupPin: ['M0 15 Q-12 3 -12 -6 A12 12 0 0 1 12 -6 Q12 3 0 15 Z', 'M-4 -6 A4 4 0 1 1 4 -6 A4 4 0 1 1 -4 -6 M-12 12 Q-17 19 0 19 Q17 19 12 12'],
+  finishFlag: ['M-15 17 L-9 -16 Q-3 -19 5 -15 Q11 -12 19 -15 L15 3 Q9 7 1 3 Q-6 0 -12 3', 'M-1 -16 L-4 1 M9 -13 L6 4 M-10 -7 Q-4 -10 2 -6 Q10 -3 17 -6'],
+  hatchback: ['M-19 11 V-1 L-14 -5 L-10 -14 H10 L14 -5 L19 -1 V11 Z M-14 -5 H14 M-16 11 V15 H-10 V11 M10 11 V15 H16 V11', 'M-14 1 H-9 M9 1 H14 M-6 5 H6'],
+  booking: ['M-11 -17 H11 V17 H-11 Z M-5 12 H5', 'M0 6 L-3 0 L-7 -4 L-2 -5 L0 -11 L3 -5 L7 -4 L3 0 Z M15 -10 L20 -15 M16 -4 H22'],
   bus: ['M-22 9 V-8 Q-21 -13 -15 -13 H15 Q21 -13 22 -7 V9 Z M-14 9 V14 H-6 V9 M8 9 V14 H16 V9 M-20 -6 H18 V1 H-20', 'M-7 -6 V1 M5 -6 V1 M-17 5 H-14 M13 5 H16'],
   bell: ['M-17 8 Q-10 0 -10 -7 Q-10 -13 0 -15 Q10 -13 10 -7 Q10 0 17 8 Z M-5 13 Q0 18 5 13', 'M-16 -8 L-19 -12 M16 -8 L19 -12 M-19 -1 L-23 -3 M19 -1 L23 -3'],
   flash: ['M0 -18 L4 -7 L18 -10 L10 0 L22 5 L8 7 L8 18 L0 10 L-9 18 L-8 7 L-22 5 L-10 0 L-18 -10 L-4 -7 Z', 'M-7 0 H7 M0 -7 V7'],
@@ -185,6 +189,8 @@ group('spin', ['gear', 'wheel', 'shuriken', 'aperture', 'drain', 'orb', 'rune'])
 group('toss', ['coins', 'fruit', 'eggs', 'bandage', 'paper', 'ticket', 'envelope', 'durian', 'pearls', 'ice', 'petal', 'fish', 'bobber', 'hook', 'wok']);
 group('rise', ['smoke', 'afterimage', 'flame', 'pillar', 'flower', 'sun', 'wings', 'notes', 'pitch', 'pour', 'wave', 'ribbon', 'route', 'chart', 'train', 'bus']);
 group('focus', ['sight', 'eagleEye', 'focus', 'hex', 'camera', 'flash', 'net', 'links', 'pulse', 'ring', 'ripple']);
+group('rise', ['hatchback', 'finishFlag']);
+group('focus', ['pickupPin', 'booking']);
 group('guard', ['guard', 'shieldWall', 'palm', 'barrier', 'lane', 'ward', 'lid', 'umbrella', 'scabbard', 'stanchion', 'tracks', 'mute']);
 const VECTORS = new Map();
 

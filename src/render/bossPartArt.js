@@ -7,6 +7,7 @@ import { BOSS_ANCHORS_AK } from './bossAnchorsAK.js';
 import { BOSS_ANCHORS_LZ } from './bossAnchorsLZ.js';
 import { BOSS_PAINT_ANCHORS } from './bossPaintAnchors.js';
 import { BOSS_BREAK_STYLES } from './bossBreakStyles.js';
+import { SUMMIT_JOINTS } from './summitJoints.js';
 
 const field = { cross: ['#54e6ff', 'water'], ring: ['#a5faff', 'glass'], meteors: ['#ffa058', 'fire'],
   quake: ['#ffcc83', 'plate'], chase: ['#beacff', 'spark'] };
@@ -73,7 +74,7 @@ export function preparePartArt(game, npc, plan) {
 export function placeParts(art, id, rigged, x, y, w, h) {
   const table = rigged ? BOSS_ANCHORS_AK[id] || BOSS_ANCHORS_LZ[id] : BOSS_PAINT_ANCHORS[id];
   for (const m of art.marks) {
-    const a = table?.[m.index] || m.fallback;
+    const a = SUMMIT_JOINTS[id]?.[m.index + 2] || table?.[m.index] || m.fallback;
     const i = typeof a[0] === 'string' ? 1 : 0;
     m.layer = i ? a[0] : null;
     m.x = m.homeX = x + w * a[i] / 100;

@@ -120,6 +120,7 @@ test('the new classes keep their own weapon families and have starter, craftable
     ['staff_nurse', 'first_aid_kit', 'robes', 'Intelligence', 'treatment_toss', CRAFT, 'brew-healing'],
     ['estate_technician', 'service_spanner', 'leather', 'Strength', 'spanner_swing', SMITH, 'saw-plank'],
     ['bus_captain', 'steering_wheel', 'plate', 'Strength', 'wheel_turn', CRAFT, 'finish-lap'],
+    ['grab_driver', 'phv_key', 'leather', 'Strength', 'wheel_turn', CRAFT, 'finish-lap'],
     ['barber', 'barber_shears', 'leather', 'Strength', 'shears_thrust', SMITH, 'make-woollens'],
     ['florist', 'flower_basket', 'robes', 'Intelligence', 'flower_cast', CRAFT, 'tend-orchids'],
     ['wildlife_rescuer', 'rescue_net', 'hide', 'Dexterity', 'net_throw', CRAFT],

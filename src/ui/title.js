@@ -13,7 +13,7 @@
 // hero drawing) is plain code the tests drive headlessly.
 import { requestGameFrame, setGameTimeout, clearGameTimer } from '../core/loop-controller.js';
 import { drawPlayer, drawShadow, heroArtSrc } from '../render/sprites.js';
-import { drawRide, rideHead } from '../render/vehicleRide.js';
+import { drawRide, hasCab, rideHead } from '../render/vehicleRide.js';
 import { vehiclePassive } from '../data/abilities.js';
 import { FISHER_FLIP_FLOP_ART, loadMascotBody, mascotBodySrc } from '../render/mascotHero.js';
 import { CIVIL_SERVANT_SHIRT_ART, FISHER_VEST_ART } from '../render/professionArt.js';
@@ -239,9 +239,9 @@ export function drawClassHero(ctx, actor, x, y, now, calm = false) {
   }
   if (!frame) frame = sampleHeroClip('idle', (((now + (actor.phase || 0)) % IDLE_MS) + IDLE_MS) % IDLE_MS / IDLE_MS, { kind: 'pose', ...held });
   // The picker, practice lane and duel board use the same contact frame
-  // as the player's bus or scooter. The wheels already cast a shadow.
+  // as the player's vehicle. The wheels already cast a shadow.
   if (vehiclePassive(actor.classId)) {
-    const size = actor.rideSize ?? (actor.classId === 'bus_captain' ? 38 : 44);
+    const size = actor.rideSize ?? (hasCab(actor.classId) ? 38 : 44);
     return drawRide(ctx, actor.classId, x, y, size, actor.fx, now, !!actor.gait?.move && !held.calm, frame, actor.rideAim);
   }
   actor.blend ??= { id: null, u: 0, t0: 0, from: null, out: null };
@@ -760,7 +760,7 @@ export class TitleScreen {
       try {
         ctx.scale(2, 2);
         if (vehiclePassive(game.jobClass)) {
-          drawRide(ctx, game.jobClass, 40, 63, game.jobClass === 'bus_captain' ? 45 : 54, 1, 0, false);
+          drawRide(ctx, game.jobClass, 40, 63, hasCab(game.jobClass) ? 45 : 54, 1, 0, false);
           return;
         }
         drawShadow(ctx, 40, 63);

@@ -24,7 +24,7 @@ test('each class gets its own rig, weapon and combat clip without writing to the
     assert.equal(opts.jobClass, c.id);
     assert.equal(opts.anim.weapon, c.weapon);
     assert.equal(opts.anim.kind, 'combat');
-    assert.equal(mounted, ['bus_captain', 'delivery_rider'].includes(c.id));
+    assert.equal(mounted, ['bus_captain', 'delivery_rider', 'grab_driver'].includes(c.id));
     assert.notEqual(opts.entity, all[i]);
   }
   const pistoler = players.actors.get('pistoler').opts;

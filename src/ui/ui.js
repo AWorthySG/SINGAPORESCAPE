@@ -7538,6 +7538,12 @@ export class UI {
       mrt.innerHTML = playIconHTML('ui-mrt', 24) + 'MRT';
       mrt.onclick = () => this.openTransport(null, this.rememberModal(mrt));
       switcher.appendChild(mrt);
+      const overseas = document.createElement('button');
+      overseas.type = 'button';
+      overseas.textContent = 'Overseas';
+      overseas.title = 'Travel to Malaysia or Indonesia for town raids';
+      overseas.onclick = () => openCombatTool(this, 'overseas', this.rememberModal(overseas));
+      switcher.appendChild(overseas);
       const header = document.createElement('div');
       header.className = 'wm-map-header';
       header.appendChild(switcher);

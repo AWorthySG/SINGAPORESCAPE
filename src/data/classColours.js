@@ -35,6 +35,7 @@ const COLOURS = {
   property_agent: '#e3a92b', middle_manager: '#6b7a99',
   startup_founder: '#5d7194', personal_trainer: '#f07c2a',
   ...Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ id, colour }) => [id, colour])),
+  grab_driver: '#009758',
 };
 
 function paint(colour) {

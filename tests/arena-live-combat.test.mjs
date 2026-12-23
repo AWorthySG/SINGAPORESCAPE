@@ -253,8 +253,8 @@ test('attack speed governs Z independently of haste on other casts', () => {
   }
 });
 
-test('all 56 classes use the advertised SP and cooldowns for their playable buttons', () => {
-  assert.equal(CLASSES.length, 56);
+test('all classes use the advertised SP and cooldowns for their playable buttons', () => {
+  assert.equal(CLASSES.length, 57);
   assert.deepEqual(new Set(CLASSES.map(c => c.id)), VALID_CLASSES);
   const costs = { Z: 0, X: 24, C: 18, T: 30, B: 45, G: 0 };
   for (const { id, style } of CLASSES) {
@@ -319,8 +319,8 @@ test('practice uses movement, aim and single presses without a held attack flag'
   }
 });
 
-test('bus and scooter speed are always on and B cannot be cast even after the ultimate unlock time', () => {
-  for (const [id, speed] of [['bus_captain', 240], ['delivery_rider', 270]]) {
+test('vehicle speed is always on and B cannot be cast even after the ultimate unlock time', () => {
+  for (const [id, speed] of [['bus_captain', 240], ['delivery_rider', 270], ['grab_driver', 255]]) {
     const s = match(id), [me, rival] = s.fighters;
     assert.equal(reachFor(id, 'B'), 0);
     assert.ok(!('B' in me.cd));
@@ -332,6 +332,21 @@ test('bus and scooter speed are always on and B cannot be cast even after the ul
     assert.equal(rival.hp, 100);
     assert.equal(s.seq, 0);
   }
+});
+
+test('the Grab driver can take a booking and spend Fare on a live Drop-off', () => {
+  const s = match('grab_driver'), [driver, target] = s.fighters;
+  target.x = 420;
+  at(s, 0, tap('Z'));
+  advanceLiveMatch(s, [], driver.cast.end);
+  assert.equal(driver.mark, 'Booked');
+  assert.equal(driver.charge, 2);
+  const before = target.x, life = target.hp;
+  advanceLiveMatch(s, [tap('X')], s.now + 50);
+  assert.equal(life - target.hp, 23);
+  assert.ok(target.x > before);
+  assert.equal(driver.mark, null);
+  assert.equal(driver.charge, 0);
 });
 
 test('the third stop empowers one bus ram and slingbag damage scales below 35 life', () => {

@@ -20,7 +20,7 @@ function road(cls) {
   return { game, foe, walking };
 }
 
-for (const [cls, id, speed] of [['bus_captain', 'last_bus', 1.5], ['delivery_rider', 'last_delivery', 1.85]]) {
+for (const [cls, id, speed] of [['bus_captain', 'last_bus', 1.5], ['delivery_rider', 'last_delivery', 1.85], ['grab_driver', 'phv_on_duty', 1.7]]) {
   test(cls + ' rides from class selection through interruptions and reloads', () => {
     const { game, walking } = road(cls);
     const passive = vehiclePassive(cls);
@@ -70,8 +70,9 @@ for (const [cls, id, speed] of [['bus_captain', 'last_bus', 1.5], ['delivery_rid
   });
 }
 
-test('steering only rams an attacker in the lane, once per normal attack cooldown', () => {
-  const { game, foe } = road('bus_captain');
+for (const cls of ['bus_captain', 'grab_driver']) test(cls + ' only rams an attacker in the lane, once per normal attack cooldown', () => {
+  const { game, foe } = road(cls);
+  assert.equal(game.player.vehicleRide.ram, true);
   const p = game.player;
   p.stick = { x: 1, y: 0 };
   const drive = () => steeringRam(game, p.fx - .25, p.fy);
@@ -141,8 +142,8 @@ function pose(cls, facing, u, ability) {
   return transforms;
 }
 
-test('the ram and slingbag swing animate on both sides for normal and skill attacks', () => {
-  for (const cls of ['bus_captain', 'delivery_rider']) {
+test('vehicle attacks animate on both sides for normal and skill attacks', () => {
+  for (const cls of ['bus_captain', 'delivery_rider', 'grab_driver']) {
     const skills = [...abilitiesFor('melee', cls), CLASS_TECHNIQUES[cls]].filter(a => a.kind === 'attack' || a.strike);
     for (const facing of [-1, 1]) {
       const idle = pose(cls, facing);
@@ -170,6 +171,19 @@ test('a Delivery Rider\'s first strike on each foe deals 30% more, and again aft
     foe.respawn();
     assert.ok(Math.abs(game._offensiveMods(foe, 'melee').dmgM / second - 1.3) < 1e-9, 'a respawned foe is surprised again');
   } finally { Math.random = random; }
+});
+
+test('the PHV has a distinct steering path for each skill and a centred finish', () => {
+  const abilities = ['phv_pickup', 'phv_dropoff', 'phv_slip_road', 'grab_driver_technique'];
+  for (const side of [-1, 1]) {
+    const drive = id => pose('grab_driver', side, .25, id);
+    const paths = new Set([undefined, ...abilities].map(id => JSON.stringify(drive(id))));
+    assert.equal(paths.size, abilities.length + 1);
+    // Round away sub-pixel error at sin(2π) on returning to the kerb.
+    const frame = (u, id) => pose('grab_driver', side, u, id).map(([op, ...values]) =>
+      [op, ...values.map(v => Math.round(v * 1e9) || 0)]);
+    for (const id of abilities) for (const u of [0, 1]) assert.deepEqual(frame(u, id), frame(null));
+  }
 });
 
 test('the Bus Captain\'s ride has no first-strike bonus', () => {

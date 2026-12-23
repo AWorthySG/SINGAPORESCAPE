@@ -371,6 +371,17 @@ export const AWAKENING_MOTIONS = {
     }
     b.line(0, y-8, 0,y+1,2);
   },
+  grab_driver(b, p, q, s) {
+    // Route line draws itself under a moving car and ends at the map pin.
+    const x = -24 + 43 * q, y = 4 - 12 * s;
+    b.bend(-24, 6, x - 8, y + 12, x, y + 6, 4);
+    b.shape([x-11,y+2,x-7,y-6,x+3,y-6,x+8,y-1,x+12,y,x+12,y+5,x-11,y+5]);
+    b.shape([x-6,y-1,x-4,y-4,x+2,y-4,x+5,y-1], LIGHT);
+    for (const h of SIDES) b.disc(x + 7*h,y+5,2.5,INK);
+    b.shape([18,-9,14,-16,22,-16], GOLD);
+    b.disc(18,-18,5,GOLD);
+    b.disc(18,-18,2,LIGHT);
+  },
   barber(b, p, q) {
     const gap = .09+Math.abs(sin(p*TAU*1.5))*.56;
     for (const h of SIDES) {

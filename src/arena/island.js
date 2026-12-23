@@ -259,6 +259,24 @@ export const profiles = {
     },
   },
 
+  grab_driver: {
+    role: 'Booking skirmisher', resource: 'Fare',
+    line: 'At the pick-up point, next to the gantry!',
+    plan: 'Start a booking with Pick-up or Priority Booking. Use Slip Road to build Fare and Drop-off to push your rival back.',
+    counter: 'Dodge Pick-up to deny the booking. When you see Booked, guard against Drop-off.',
+    Z: move('Ram for 13 on contact, gain 2 Fare and start a booking.', { hit: 13, gain: 2, mark: 'Booked' }),
+    X: move('Hit 15 plus 2 per Fare spent. Spend all. A booking adds 4 damage and pushes your rival back.', ({ me }) =>
+      ({ hit: 15 + 2 * me.charge, spend: me.charge, mark: null })),
+    C: move('Hit 5 and block 12. Gain 2 Fare if booked.', ({ me }) =>
+      ({ hit: 5, block: 12, gain: me.mark === 'Booked' ? 2 : 0 })),
+    T: move('Hit 16, gain 2 Fare and start a booking. Expose your rival for 3.', { hit: 16, gain: 2, mark: 'Booked', expose: 3 }),
+    B: {
+      text: 'Always drive your private-hire car. A booking powers one Drop-off for 4 extra damage and a push.',
+      passive: ({ me, move }, attack) => move === 'X' && me.mark === 'Booked'
+        ? { ...attack, hit: attack.hit + 4, shift: 1, label: 'Trip complete' } : attack,
+    },
+  },
+
   barber: {
     role: 'Bleed specialist', resource: 'Precision',
     line: 'A little off the top?',

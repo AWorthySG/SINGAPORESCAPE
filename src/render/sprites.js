@@ -65,6 +65,7 @@ import { MONSOON_BOSSES, MONSOON_MONSTERS } from '../data/monsoonHunts.js';
 import { PARADE_BOSSES, PARADE_MONSTERS } from '../data/paradeHunts.js';
 import { SUMMIT_BOSSES, SUMMIT_BY_ID } from '../data/summitHunts.js';
 import { SUMMIT_TRAITS, drawSummitWake, drawSummitTraits } from './summitArt.js';
+import { SUMMIT_JOINTS } from './summitJoints.js';
 import { drawWindsock, drawWauBench, drawKitePole, drawWau } from './wauart.js';
 import { drawBirdHook, drawBirdCorner, drawHookBird, drawHookNote } from './birdart.js';
 import { drawReclaimSite } from './reclaimart.js';
@@ -196,7 +197,6 @@ function monsterArtRevision(id) {
 }
 
 export function bossPortraitSrc(id) {
-  id = SUMMIT_BY_ID[id]?.art || id;
   const revision = SHOWCASE_BOSSES_V8.has(id) ? '?v=3' : monsterArtRevision(id);
   return `assets/creatures/boss-portraits/${id}.webp${revision}`;
 }
@@ -318,6 +318,7 @@ export const speciesArt = () => new Set(SPECIES_ART);
 // Painted art for individual bosses (assets/creatures/bosses/<npcId>.webp).
 // It already wears its own crown, so the drawn crown insignia is skipped.
 const BOSS_ART = new Set([
+  ...SUMMIT_BOSSES.map(b => b.id),
   ...MONSOON_BOSSES.map(b => b.id),
   ...PARADE_BOSSES.map(b => b.id),
   ...FIELD_BOSS_ART,
@@ -346,10 +347,6 @@ const BOSS_ALIAS = {};
 const BOSS_TINT = {};
 for (const b of BESTIARY_BOSSES) { BOSS_ALIAS[b.id] = b.borrow; BOSS_TINT[b.id] = b.tint; }
 const FIELD_BOSS_RIG = Object.fromEntries(FIELD_BOSS_IDS.filter((id) => !FIELD_BOSS_ART.has(id)).map((id) => [id, getNpc(id).fieldParent]));
-for (const { id, art, tint } of SUMMIT_BOSSES) {
-  FIELD_BOSS_RIG[id] = art;
-  BOSS_TINT[id] = tint;
-}
 for (const [id, base] of Object.entries(FIELD_BOSS_RIG)) {
   BOSS_ALIAS[id] = BOSS_ART.has(base) ? base : BOSS_ALIAS[base];
 }
@@ -573,6 +570,14 @@ const atkPhase = swingBeats;
 // (near-front with far-back), in step with the ground covered, settling as it stops (creatureRigs.js).
 const leg = (pair, amp = 0.42) => stride(pair, amp);
 const RIGS = {
+  // The neck and striking joint are cut to each painting. Short arcs keep
+  // the pieces seated during the wind-up and follow-through.
+  ...Object.fromEntries(Object.entries(SUMMIT_JOINTS).map(([id, [neck, joint]]) => [
+    id, bossRig(id, {
+      order: ['base', 'limb', 'head'], amp: { head: .62, limb: .32 },
+      piv: { base: [.5, .8], head: neck.map(n => n / 100), limb: joint.map(n => n / 100) },
+    }),
+  ])),
   // Monster species with moving parts (assets/creatures/species/rig/<family>_<part>.webp).
   rat: {
     kind: 'species', fit: 1,
@@ -1577,7 +1582,7 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
     // accents' colours), never as a filter on the screen's canvas: that one was
     // parsed and resolved through the page's styles every frame for every
     // tinted monster in view (filteredart.js).
-    const tint = 'filter' in c ? opts.fieldTint || summit?.tint || null : null;
+    const tint = 'filter' in c ? opts.fieldTint || null : null;
     if (trait) drawSummitTraits(c, trait, RIGS[rigId], partTime, opts);
     drawRig(c, rigId, rig, opts, partTime, flash, flashCol, face, tint);
     if (opts.boss) {

@@ -45,6 +45,11 @@ export const CITY_PATHS = {
     ['Express Driver', 'Overtaking Lane', '#1b9c92'],
     ['Night Rider', 'Homeward Bound', '#7466d7'],
   ],
+  grab_driver: [
+    ['Airport Express', 'Terminal Dash', '#0a9564'],
+    ['Heartland Shuttle', 'Neighbourhood Loop', '#ed9a28'],
+    ['Night Shift', 'Midnight Detour', '#5865d9'],
+  ],
   barber: [
     ['Master Barber', 'Grand Opening', '#d94859'],
     ['Fade Artist', 'Lightning Part', '#2f98b9'],
@@ -119,6 +124,11 @@ export const CITY_KITS = {
     ['TX', 'dmg', 'reduce', 'haste', 'double', 'splash', 'cdX'], // Door Chime stops a foe for U-turn. A second hit catches another passenger.
     ['ZX', 'crit', 'dodge', 'pierce', 'switch', 'resource', 'stun'], // Take a Smooth Turn into U-turn, then change targets to regain Control.
     ['CT', 'thorns', 'crit', 'lifesteal', 'skill', 'ward', 'cdC'], // Sound Door Chime after Brake Check to cover the interval between stops.
+  ],
+  grab_driver: [
+    ['ZX', 'pierce', 'critDmg', 'dmg', 'repeat', 'surge', 'cdX'],
+    ['TX', 'haste', 'pierce', 'crit', 'chilled', 'resource', 'splash'],
+    ['ZC', 'dodge', 'lifesteal', 'reduce', 'dodge', 'ward', 'cdC'],
   ],
   barber: [
     ['XZ', 'critDmg', 'haste', 'pierce', 'wounded', 'sunder', 'resource'], // Quick Snip follows the wound from Close Shave and restores Precision.

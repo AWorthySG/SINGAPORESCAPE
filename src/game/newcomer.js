@@ -70,7 +70,7 @@ const guards = new Set(['knight', 'juggernaut', 'swordsman', 'halberdier', 'samu
   'policeman', 'bus_captain', 'queue_marshal', 'estate_technician', 'firefighter']);
 const sustain = new Set(['priest', 'paladin', 'monk', 'sorcerer', 'staff_nurse', 'florist',
   'merchant', 'kopitiam_barista', 'wedding_emcee', 'karaoke_host']);
-const agile = new Set(['rogue', 'pistoler', 'ninja', 'delivery_rider', 'event_photographer', 'samurai',
+const agile = new Set(['rogue', 'pistoler', 'ninja', 'delivery_rider', 'grab_driver', 'event_photographer', 'samurai',
   'fisher', 'brawler', 'dancer', 'swordsman', 'barber', 'halberdier', 'lancer', 'sniper', 'queue_marshal', 'ranger']);
 const paceLabels = ['Simple opening', 'Short combinations', 'Precise timing'];
 

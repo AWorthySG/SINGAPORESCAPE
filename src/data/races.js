@@ -94,6 +94,7 @@ export const WEAPON_VS_RACE = {
   first_aid_kit: { strong: ['spirit', 'undead'],         weak: [] },
   service_spanner: { strong: ['construct', 'aquatic'],  weak: [] },
   steering_wheel: { strong: ['construct', 'humanoid'],   weak: [] },
+  phv_key:     { strong: ['construct', 'beast'],        weak: [] },
   barber_shears: { strong: ['flora', 'beast'],           weak: [] },
   flower_basket: { strong: ['spirit', 'undead'],         weak: [] },
   rescue_net: { strong: ['avian', 'beast'],              weak: [] },
@@ -138,5 +139,5 @@ export function weaponsFor(race) {
 }
 
 /** A friendly name for a weapon type id. */
-const TYPE_NAME = { '2h_sword': 'two-handed sword', knuckles: 'monk knuckles', monk_gloves: 'monk gloves' };
+const TYPE_NAME = { '2h_sword': 'two-handed sword', knuckles: 'monk knuckles', monk_gloves: 'monk gloves', phv_key: 'car key fob' };
 export const weaponTypeName = (w) => TYPE_NAME[w] || w;

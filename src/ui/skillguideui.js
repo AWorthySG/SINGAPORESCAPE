@@ -1,4 +1,6 @@
 import { previewXpRate } from '../game/playbalance.js';
+import { TOWN_RAIDS } from '../data/townRaids.js';
+import { openCombatTool } from './combatWorkshop.js';
 import { GATHER_RANGES } from '../game/gatherarea.js';
 import { gatherAccess } from '../game/gatheraccess.js';
 import { gatheringTravel, specialNode } from '../game/whatnext.js';
@@ -786,7 +788,9 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
         + `<button type="button" class="wm-go cx-map" data-dock-map="${from}">Map</button></span></div>`).join('');
   }
   for (const s of by('expedition')) {
-    from += `<h4>Expeditions · ${esc(s.place)}</h4><p class="modal-hint">Earn one on your first clear of each difficulty. Normal awards Superior gear, Hard awards Epic, Nightmare awards Legendary and Mythic awards Mythic.</p>`;
+    const town = TOWN_RAIDS.find(p => p.name === s.place);
+    from += `<h4>${town ? 'Town raid · ' + esc(town.country) : 'Expeditions'} · ${esc(s.place)}</h4><p class="modal-hint">Earn one on your first clear of each difficulty. Normal awards Superior gear, Hard awards Epic, Nightmare awards Legendary and Mythic awards Mythic.</p>`;
+    if (town) from += `<button type="button" class="wm-go" data-overseas="1">Open overseas departures</button>`;
   }
   for (const s of by('christmasGift')) {
     from += `<h4>Christmas on Orchard</h4><div class="sgx-drop"><span>Unwrap ${itemBtn(s.from, '', 22)} in your backpack.</span></div>`;
@@ -921,6 +925,7 @@ export function handleItemSourceAction(ui, d, { trigger, showStatus, returnTask 
     } else showStatus?.('There is no route to this source right now. Check its location on the map.');
   };
   if (d.fishingTackle) ui.openFishingTackle?.(null, { back: ui.rememberModal?.(trigger) });
+  else if (d.overseas) openCombatTool(ui, 'overseas', ui.rememberModal?.(trigger));
   else if (d.gosrc) travel(() => goToSource(game, d.gosrc));
   else if (d.questgo) travel(() => game.questTravel(d.questgo));
   else if (d.go) {

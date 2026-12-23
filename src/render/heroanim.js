@@ -1239,6 +1239,7 @@ export const WEAPON_CLIP = {
   patrol_baton: 'baton_swing', service_carbine: 'carbine', folding_umbrella: 'umbrella_sweep',
   rescue_hose: 'hose_brace', first_aid_kit: 'treatment_toss', service_spanner: 'spanner_swing',
   steering_wheel: 'wheel_turn', barber_shears: 'shears_thrust', flower_basket: 'flower_cast', rescue_net: 'net_throw',
+  phv_key: 'wheel_turn',
   selfie_stick: 'selfie_snap', calculator: 'calculator_tap',
   open_house_sign: 'sign_slam', laser_pointer: 'pointer_flick',
   laptop: 'laptop_pitch', kettlebell: 'kettlebell_swing',

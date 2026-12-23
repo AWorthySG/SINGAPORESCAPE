@@ -41,6 +41,7 @@ const ATTACK_ART = {
   staff_nurse: profile('#3eb899', '#dcfff0', 'bandage', 'pulse', 'mend', 'pulse', 'guard'),
   estate_technician: profile('#97ab3f', '#f4ffc5', 'wrench', 'gear', 'guard', 'gear', 'wrench'),
   bus_captain: profile('#ad5f8c', '#f8d9ed', 'wheel', 'route', 'barrier', 'bus', 'bell'),
+  grab_driver: profile('#00ae73', '#baffeb', 'pickupPin', 'finishFlag', 'route', 'hatchback', 'booking'),
   barber: profile('#b65f9b', '#fadcf2', 'shears', 'slash', 'ribbon', 'shears', 'shears'),
   florist: profile('#d96ea3', '#ffe2f1', 'petal', 'flower', 'flower', 'flower', 'stitch'),
   wildlife_rescuer: profile('#6aab76', '#d8ffe0', 'net', 'net', 'guard', 'net', 'hook'),
@@ -97,6 +98,7 @@ const STRIKE_IMPACT = {
   wok_lid: 'spatula', steady_footing: 'hook', double_lining: 'needle', wet_weather_gear: 'parcel', study_break: 'book',
   patrol_guard: 'baton', field_dressing: 'rounds', take_shelter: 'umbrellaJab', protective_gear: 'jet',
   nurse_first_aid: 'pulse', safety_check: 'wrench', brake_check: 'wheel', cape_flick: 'shears',
+  phv_slip_road: 'hatchback', grab_driver_technique: 'booking',
   fresh_arrangement: 'thorn', field_gloves: 'net', sponsored_content: 'flash', diversify: 'coins',
   viewing_by_appointment: 'key', out_of_office: 'envelope', pivot: 'bolt', protein_shake: 'kettlebell',
   kopitiam_barista_c: 'pour', mrt_controller_c: 'train', wedding_emcee_c: 'soundwave',
@@ -111,6 +113,7 @@ const STRIKE_IMPACT = {
 };
 
 const WEAPON_MOTIF = {
+  phv_key: 'hatchback',
   dagger: 'daggers', katana: 'iaijutsu', claws: 'claws',
   sword: 'sword', longsword: 'sword', '2h_sword': 'sword', scimitar: 'slash',
   mace: 'mace', warhammer: 'hammer', battleaxe: 'axe', halberd: 'halberd', spear: 'spear',

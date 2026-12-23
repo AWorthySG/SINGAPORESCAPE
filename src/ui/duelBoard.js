@@ -2,6 +2,7 @@
 // is the player's choice. Only completed rounds appear in the replay.
 import { legal, MAX_CHARGE, MAX_HP, MAX_ROUNDS, moveKeysFor, PROFILES } from '../arena/rules.js';
 import { vehiclePassive } from '../data/abilities.js';
+import { hasCab } from '../render/vehicleRide.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { abilityIconHTML, skillIconSVG } from '../render/icons.js';
 import { arenaPlayback } from '../render/skills/arenaFx.js';
@@ -30,7 +31,7 @@ function stageAt(canvas, pair, range) {
   const actors = pair.map(({ cls }, i) => ({
     classId: cls, fx: i ? -1 : 1, phase: i * 701, attackMs: 540,
     gait: { phase: 0, move: 0, run: false }, rideSize: 35,
-    padding: cls === 'bus_captain' ? 16 : cls === 'delivery_rider' ? 6 : 0,
+    padding: hasCab(cls) ? 16 : cls === 'delivery_rider' ? 6 : 0,
   }));
   // Leave room for the body of each vehicle at every range. The attack
   // closes the remaining gap, with the bumper or bag doing the last part.

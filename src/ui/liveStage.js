@@ -7,6 +7,7 @@ import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { classAttackArt, skillFlourish } from '../data/classAttackArt.js';
 import { canDualWield } from '../game/equipment.js';
 import { drawClassAttack } from '../render/classAttackFx.js';
+import { hasCab } from '../render/vehicleRide.js';
 import { sampleActiveSkill } from '../render/heroanim.js';
 import { arenaShot, arenaVolley, captureArenaHands } from '../render/skills/arenaFx.js';
 import { drawFlight } from '../render/skills/flight.js';
@@ -462,8 +463,8 @@ function meleeRelease(ctx, actor, c, age) {
   ctx.scale(1, actor.fx);
   ctx.globalAlpha *= (1 - t * t) * (c.key === 'Z' ? .64 : .92);
   // A spear, punch or ram drives straight through the lane.
-  if (actor.classId === 'lancer' || actor.classId === 'monk' || actor.classId === 'bus_captain') {
-    const gap = actor.classId === 'bus_captain' ? 46 : 19;
+  if (actor.classId === 'lancer' || actor.classId === 'monk' || hasCab(actor.classId)) {
+    const gap = hasCab(actor.classId) ? 46 : 19;
     for (const side of [-1, 1]) {
       const y = gap * side;
       ctx.beginPath();
@@ -601,7 +602,7 @@ function selectionBrackets(ctx, actor, f) {
 function paintFighter(ctx, actor, f, now, calm, targeted) {
   const x = X(f.x), y = Y(f.y);
   const dodging = f.dodgeUntil > now, shield = (f.block && f.blockUntil > now) || f.guardUntil > now;
-  const width = f.cls === 'bus_captain' ? 53 : 35;
+  const width = hasCab(f.cls) ? 53 : 35;
   ctx.save();
   ctx.translate(x, y);
   if (dodging && !calm && f.dash) {
@@ -987,7 +988,7 @@ export function mountLiveStage(canvas, seat, users = []) {
       mine: i === seat,
       tag: nameTag(i === seat ? 'You' : users[i], fighters[i].look),
       tint: i === seat ? HOME : (fighters[i].team ?? i) === (fighters[seat].team ?? seat) ? ALLY : AWAY,
-      rideSize: cls === 'bus_captain' ? 41 : cls === 'delivery_rider' ? 48 : null,
+      rideSize: hasCab(cls) ? 41 : cls === 'delivery_rider' ? 48 : null,
       skills: Object.fromEntries(moveKeysFor(cls).map(k => [k, duelSkill(cls, k)])),
     }));
     if (canvas.width !== width || canvas.height !== height) {

@@ -52,6 +52,8 @@ const designs = [
   ['startup_founder', 'Founder lanyard', 'amulet', 'ranged', { haste: 3, bossDmg: 3 }, 'A conference lanyard that says FOUNDER in very large letters. Also CEO, CTO and Head of Snacks.'],
   ['personal_trainer', 'Trainer’s stopwatch', 'amulet', 'melee', { crit: 3, lifesteal: 2 }, 'A stopwatch on a lanyard. Your rest time is up. It was up before you started.'],
   ...NEIGHBOURHOOD_PROFESSIONS.map(({ id, style, gear: [name, slot, traits], desc }) => [id, name, slot, style, traits, desc]),
+  ['grab_driver', 'Five-star driver pendant', 'amulet', 'melee', { haste: 3, crit: 3 },
+    'A jade map pin with five tiny stars. The passenger who left it on the back seat rated the ride six out of five.'],
 ];
 
 export const CLASS_EQUIPMENT_DROP_CHANCE = combatDropChance(0.16);

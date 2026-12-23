@@ -1,10 +1,12 @@
 import { buff, cue, gain, heal } from './helpers.js';
+import { TICK_MS } from '../../config.js';
 import { chebyshev } from '../../core/utils.js';
 import { CLASS_TECHNIQUE_SHORTCUT as T } from '../../data/keyboard.js';
 
 const hurt = game => game.player.hp < game.maxHp() / 2;
 const broken = ({ target, now }) => target?.sunderUntil > now;
 const hint = (text, readyKey) => ({ text, readyKey });
+const booked = ({ s, target, now }) => s.booking === target && now < s.dropBy;
 
 function advance(game, id) {
   if (!(game.abilityCd[id] > 0)) return;
@@ -211,6 +213,39 @@ export const tactics = {
     priority({ points }) {
       if (points >= 3) return ['X', 'C', T, 'Z'];
       return ['C', T, 'Z'];
+    },
+  },
+
+  grab_driver: {
+    prepare(ctx, ab) {
+      // The mark belongs to the primary foe. Splashing it from a nearby
+      // target cannot collect the fare or finish that booking.
+      if (ctx.key === 'X' && booked(ctx)) return { ...ab, dmgMul: ab.dmgMul * 1.2, aoe: 2 };
+      return ab;
+    },
+    land(ctx) {
+      const { s, key, target, now } = ctx;
+      if (key === 'Z' || key === T) {
+        s.booking = target;
+        s.dropBy = now + 10;
+        cue(ctx, 'Picked up!');
+      } else if (key === 'C' && booked(ctx)) {
+        gain(ctx, 1);
+      } else if (key === 'X' && booked(ctx)) {
+        s.booking = null;
+        cue(ctx, 'Dropped off!');
+      }
+    },
+    kill({ s, target }) {
+      if (s.booking === target) s.booking = null;
+    },
+    status(ctx) {
+      if (!booked(ctx)) return hint('Pick up this foe', 'Z');
+      return hint('Drop-off +20% · ' + Math.ceil((ctx.s.dropBy - ctx.now) * TICK_MS / 1000) + 's', 'X');
+    },
+    priority(ctx) {
+      if (!booked(ctx)) return ['Z', T, 'C', 'X'];
+      return ctx.points >= 3 || ctx.s.dropBy - ctx.now <= 2 ? ['X', 'C', T, 'Z'] : ['C', 'X', T, 'Z'];
     },
   },
 

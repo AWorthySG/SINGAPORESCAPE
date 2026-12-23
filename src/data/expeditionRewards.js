@@ -22,6 +22,18 @@ const designs = {
     'The little green signal flashes just before a phantom train leaves the platform.'],
   timah: ['Bukit Timah Lost Temple', 'Summit lotus ring', 'ring', '🪷', { defence: 9, hp: 6, aoe: 7 },
     'A pink tourmaline blooms from the petals of a golden lotus.'],
+  johor_bahru: ['Johor Bahru', 'Causeway keeper’s ring', 'ring', '💍', { defence: 9, haste: 4, pierce: 4 },
+    'A tiny gold star hangs above a bridge of blue glass. Tap it to hear the last bus cross.'],
+  melaka: ['Melaka', 'Red Fort mantle', 'cape', '🧣', { defence: 12, hp: 8, bossDmg: 4 },
+    'Cream scallops line the brick-red cloth. A miniature of the old Portuguese gate fastens the collar.'],
+  george_town: ['George Town', 'Shophouse slippers', 'feet', '🥿', { defence: 8, crit: 3, haste: 3 },
+    'Pink peonies bloom across turquoise beadwork. Their petals turn towards the nearest mural.'],
+  batam: ['Batam', 'Barelang gauntlets', 'hands', '🧤', { defence: 11, pierce: 6, critDmg: 5 },
+    'Orange cables span each blue steel knuckle like the stays of the Barelang bridge.'],
+  tanjung_pinang: ['Tanjung Pinang', 'Gonggong pendant', 'amulet', '🐚', { defence: 9, hp: 5, lifesteal: 2, prayer: 4 },
+    'A pink pearl rests in the ivory spiral of a sea snail shell. It glows whenever a sampan comes home.'],
+  pekanbaru: ['Pekanbaru', 'Siak songket cap', 'head', '👑', { defence: 10, mobDmg: 5, aoe: 6 },
+    'Red and gold diamonds run along the folds of a black tanjak. Its golden crest points upriver.'],
 };
 
 export const expeditionReward = id => Object.hasOwn(designs, id) ? `expedition_${id}` : null;

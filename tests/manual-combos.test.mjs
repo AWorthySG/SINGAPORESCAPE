@@ -28,9 +28,9 @@ function advance(game, ms) {
 
 const { parry, riposte, battle_focus: focus, heroic_strike: ultimate } = ABILITY_BY_ID;
 
-test('all 56 class guides offer six different routes using real, playable skills', () => {
+test('all class guides offer six different routes using real, playable skills', () => {
   const game = fight();
-  assert.equal(CLASSES.length, 56);
+  assert.equal(CLASSES.length, 57);
   for (const { id, style } of CLASSES) {
     const skills = [...abilitiesFor(style, id), CLASS_TECHNIQUES[id]];
     const pairs = new Set(), paths = new Set();

@@ -47,6 +47,29 @@ test('each job has a playstyle guide, a complete set of moves and its own tactic
   assert.equal(styles.size, PROFESSIONS.length);
 });
 
+test('a Grab booking rewards the marked foe once and expires after six seconds', () => {
+  const { game, rules, foe, moves, strike, prepare } = encounter('grab_driver');
+  assert.equal(rules.autoPriority(game, foe)[0], 'Z');
+  strike('Z');
+  assert.equal(prepare('X').aoe, 2);
+  assert.equal(rules.previewStrike(game, { ...foe }, moves.X).aoe, 1);
+  assert.equal(rules.status(game, foe).readyKey, 'X');
+  rules.land(game, foe, 10, moves.C);
+  assert.equal(professionPoints(game), 3);
+  assert.equal(rules.autoPriority(game, foe)[0], 'X');
+  const drop = strike('X');
+  assert.equal(drop.professionSpent, 3);
+  assert.equal(drop.dmgMul, moves.X.dmgMul * 1.2 * 1.24);
+  assert.equal(prepare('X').aoe, 1);
+  rules.land(game, foe, 10, CLASS_TECHNIQUES.grab_driver);
+  assert.equal(prepare('X').aoe, 2);
+  game.tickCount += 10;
+  assert.equal(prepare('X').aoe, 1);
+  strike('Z');
+  rules.kill(game, foe);
+  assert.equal(prepare('X').aoe, 1);
+});
+
 test('a stir-fry can fuel crowd attacks or be served for life, but not both afterwards', () => {
   const { game, rules, moves, foe, strike, prepare } = encounter('hawker');
   strike('Z'); strike('Z'); strike('X');
