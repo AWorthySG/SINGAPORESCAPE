@@ -6,6 +6,10 @@
 // the Compendium (compendium.js) then read salvage.js before it was ready,
 // which crashed anything that reached the shrine or the quick bar before the
 // game. game.js re-exports them for the code and tests that read them there.
+// Summons are excluded from secondary hits. A raid's guard and building
+// are temporary only because their district lasts for one encounter.
+export const takesSecondaryHit = foe => !foe.temporary || !!foe.townRaid;
+
 export const DANCE_RICOCHET = 2;
 export const RICOCHET_SHARE = 0.6;
 // Thrown weapons that bounce on: extra foes and the share of the hit each takes.

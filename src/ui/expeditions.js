@@ -111,7 +111,7 @@ export function openRaidSupplies(ui, back = null, receipt = '') {
       complete ? 'You can raid any town again for cargo and coins. Clear higher difficulties for larger hauls.'
         : 'Singapore’s stallholders need fresh supplies. Clear one town in each country and report each shipment in Singapore. Keep the goods for your own recipes and gear.');
     el(root, 'p', 'hint', 'On each street, use Go to mark or move onto the mint square before the foe falls. Each objective adds local materials and +' + RAID_COIN_BONUS + '% coins on victory. Secure all three to double the base cargo. Watch for a new attack pattern at half boss HP.');
-    el(root, 'p', 'hint', 'Choose Pillage on the country map to attack buildings with a ram or torch for extra coins, timber and ore. Each district falls when its guard and building are down. Ruins rebuild five minutes after you leave. Only towns earn shipment stamps.');
+    el(root, 'p', 'hint', 'Choose Pillage for extra coins, timber and ore. Use Attack building to start auto attacks, then fire off your skills. Rams and torches are optional. Defeat the guard and destroy the building in each district. Ruins rebuild five minutes after you leave. Only towns earn shipment stamps.');
     if (receipt) el(root, 'p', 'hint', 'Shipment reported · ' + receipt).setAttribute('role', 'status');
     if (complete) {
       button(root, country ? 'Local map' : 'Overseas travel', () => country ? ui.openWorldMap() : openOverseas(ui), 'primary');

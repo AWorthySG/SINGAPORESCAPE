@@ -118,7 +118,10 @@ export class NPC extends Character {
     this._overworld = overworld;
     this._homeProfile = null;
     this._normalMonsterBase = null;
-    this.def = opts ? applySpawnOpts(getNpc(npcId), opts) : getNpc(npcId);
+    // Raid structures supply a local definition without registering an
+    // extra monster in the bestiary or the permanent spawn tables.
+    const base = opts?.definition ?? getNpc(npcId);
+    this.def = opts ? applySpawnOpts(base, opts) : base;
     this._waterRange = this.def.attackable ? waterRange(npcId) : 0;
     this.spawnX = x;
     this.spawnY = y;

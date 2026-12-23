@@ -1,6 +1,7 @@
 // Port raids use the town's own painted facade throughout. Cache only the
 // discrete damage states in the regular sprite cache, never the moving parts.
 import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
+import { TILE } from '../config.js';
 
 const INK = '#302533', GOLD = '#ffdb77', FALL_MS = 680;
 
@@ -193,6 +194,35 @@ function targetBar(c, w, hp) {
   c.fillStyle = '#fff7df'; c.font = '900 12px Nunito,sans-serif';
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(Math.ceil(hp) + '%', 24, .8);
   shape(c, GOLD, [-5,9, 5,9, 0,14]);
+  c.restore();
+}
+
+// A creature's lock ring would sit behind the doorway. Frame the full
+// building instead, with the same cyan preview and red lock as combat.
+export function drawSiegeFocus(c, game, obj, cx, cy, box, time, calm) {
+  const target = game.townRaid?.buildingTarget;
+  if (!target?.alive || target.siegeBuilding !== obj) return;
+  const preview = !game.aim?.cancel && game.aim?.foe === target;
+  const locked = game.player.target === target;
+  const hover = game.hover?.npc === target || game.hover?.obj === obj || game.worldSelection?.ref === target;
+  if (!preview && !locked && !hover) return;
+  const colour = preview ? (game.aim.invalid ? '#ff786f' : '#64f4ef') : locked ? '#ff5445' : GOLD;
+  const w = box?.w ?? obj.def.footprint[0] * TILE;
+  const h = box?.h ?? obj.def.footprint[1] * TILE;
+  const gap = calm ? 2 : 2 + 1.8 * Math.sin(time * .008);
+  c.save();
+  c.translate(cx, cy + (box?.foot ?? TILE / 2) - h / 2);
+  c.lineJoin = c.lineCap = 'round';
+  c.beginPath();
+  for (let dx = -1; dx <= 1; dx += 2) {
+    for (let dy = -1; dy <= 1; dy += 2) {
+      const x = dx * (w / 2 + gap), y = dy * (h / 2 + gap);
+      c.moveTo(x - dx * 15, y);
+      c.lineTo(x, y);
+      c.lineTo(x, y - dy * 15);
+    }
+  }
+  stroke(c, INK, 7); stroke(c, colour, 4); stroke(c, '#fff9e6', 1);
   c.restore();
 }
 

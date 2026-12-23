@@ -1,3 +1,4 @@
+import { takesSecondaryHit } from './volleys.js';
 import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 // A temporary combat resource for each profession. The same hit pipeline
 // handles all four styles, and a multi-hit skill or volley counts once.
@@ -174,7 +175,7 @@ function spreadTrend(game, target, sunder) {
   const near = game.nearbyNpcs?.() || [];
   let shared = 0;
   for (const n of near) {
-    if (n === target || !n.alive || !n.attackable || n.temporary || n.hp <= 0 || game._aoeSpares?.(n)) continue;
+    if (n === target || !n.alive || !n.attackable || !takesSecondaryHit(n) || n.hp <= 0 || game._aoeSpares?.(n)) continue;
     if (Math.max(Math.abs(n.x - target.x), Math.abs(n.y - target.y)) > VIRAL_RADIUS) continue;
     game._applyRider(n, 0, { sunder });
     shared++;

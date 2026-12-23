@@ -1,6 +1,7 @@
 // World skills use tile reach, including both diagonal corners. The same
 // point, actor and area feed the preview and the release of a gesture.
 import { chebyshev } from '../core/utils.js';
+import { TILE } from '../config.js';
 import { pickAttackTarget, priorityScore } from '../core/attackTarget.js';
 import { classSpell, ELEMENTS, AOE_RADIUS } from '../data/magic.js';
 import { FISHER_SPLASH_TILES, LONGBOW_PIERCE_TILES, LONGBOW_PIERCE_WIDTH, SHORTBOW_FAN_TILES, RICOCHET } from './volleys.js';
@@ -43,8 +44,20 @@ export function worldAttackAim(g, drag, previous) {
     if (!attackCandidate(g, n, reach)) continue;
     const at = screenPoint(camera, n);
     if (!visible(camera, at)) continue;
-    candidates.push({ id: n, x: at.x + left, y: at.y + top,
-      range: chebyshev(p.x, p.y, n.x, n.y) / reach });
+    const range = chebyshev(p.x, p.y, n.x, n.y) / reach;
+    candidates.push({ id: n, x: at.x + left, y: at.y + top, range });
+    // A facade is several tiles wide. Each tile is a handle on the same
+    // lock, so touching the roof never creates extra combat targets.
+    if (n.siegeBuilding && !drag.follow) {
+      const tile = camera.screenToTile(drag.x + dx - left, drag.y + dy - top, g.world.relief);
+      if (g.world.inBounds(tile.x, tile.y) && g.world.objectAt(tile.x, tile.y) === n.siegeBuilding) {
+        candidates.push({ id: n, x: drag.x + dx, y: drag.y + dy, range });
+      }
+      for (const [x, y] of g.world.footprint(n.siegeBuilding)) {
+        const point = camera.worldToScreen((x + .5) * TILE, (y + .5) * TILE);
+        if (visible(camera, point)) candidates.push({ id: n, x: point.x + left, y: point.y + top, range });
+      }
+    }
   }
   const pick = drag.follow ? candidates[0] : pickAttackTarget(candidates, { ...drag, origin }, previous);
   const foe = pick?.id ?? null;
@@ -65,9 +78,21 @@ export function validAttackPick(g, aim) {
     && visible(g.camera, screenPoint(g.camera, aim.foe));
 }
 
-function alignment(p, n, dir) {
-  const dx = n.x - p.x, dy = n.y - p.y;
+function cosine(dx, dy, dir) {
   return dx || dy ? (dx * dir.x + dy * dir.y) / Math.hypot(dx, dy) : 1;
+}
+
+// Preview and queued release both accept a direction through any occupied
+// tile. Weapon reach and the actual damage still use one combat anchor.
+function alignment(g, n, dir) {
+  const p = g.player;
+  let best = cosine(n.x - p.x, n.y - p.y, dir);
+  if (n.siegeBuilding) {
+    for (const [x, y] of g.world.footprint(n.siegeBuilding)) {
+      best = Math.max(best, cosine(x - p.x, y - p.y, dir));
+    }
+  }
+  return best;
 }
 const MIN_ALIGNMENT = Math.cos(Math.PI / 6);
 
@@ -79,7 +104,7 @@ export function aimStillValid(g, aim) {
   const p = g.player, reach = g.attackRange();
   if (!withinReach(p, foe, reach) || !g.hasNpc(foe)) return false;
   if (ground) return chebyshev(p.x, p.y, spot.x, spot.y) <= reach && chebyshev(foe.x, foe.y, spot.x, spot.y) <= radius;
-  return !manual || alignment(p, foe, dir) >= MIN_ALIGNMENT;
+  return !manual || alignment(g, foe, dir) >= MIN_ALIGNMENT;
 }
 
 // Never acquire an unengaged story boss implicitly. Manual picks can
@@ -99,7 +124,7 @@ export function worldFoe(game, reach, dir = null, spot = null, radius = 0, autom
       if (offset > radius) continue;
       rank = offset * (2 * reach + 1) + distance;
     } else if (dir) {
-      const cos = alignment(p, n, dir);
+      const cos = alignment(game, n, dir);
       if (cos < MIN_ALIGNMENT) continue;
       // Prefer a precise line over a close bystander. Break ties by range.
       rank += 12 * reach * (1 - cos);
@@ -149,6 +174,11 @@ export function worldAim(g, ab, dir, fraction, pressedTarget) {
   const picked = !manual && (pressedTarget || (g.worldSelection?.kind === 'npc' && g.worldSelection.ref) || p.target);
   let spot = ground ? g.aimSpot(dir, fraction) : null;
   let radius = ground ? strikeArea(g, ab, null) : 0;
+  const building = g.townRaid?.buildingTarget;
+  if (spot && building?.siegeBuilding && withinReach(p, building, reach)
+      && g.world.objectAt(spot.x, spot.y) === building.siegeBuilding) {
+    spot = { x: building.x, y: building.y };
+  }
   const foe = picked ? (withinReach(p, picked, reach) && g.hasNpc(picked) ? picked : null)
     : worldFoe(g, reach, dir, spot, radius);
   if (!foe && !manual && ab.strike && !picked) {

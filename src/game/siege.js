@@ -6,6 +6,7 @@ import { gameNow } from '../core/loop-controller.js';
 import { chebyshev } from '../core/utils.js';
 import { findPath } from '../engine/pathfinding.js';
 import { staggerFoe } from './combat.js';
+import { NPC } from './npc.js';
 
 const ROLES = ['street', 'hall', 'feature'];
 const REBUILD_MS = 5 * 60 * 1000;
@@ -87,9 +88,68 @@ export function leavePillage(g, raid) {
   refreshRuins(g, true);
 }
 
-export function openStreet(raid) {
+// Let the existing PvE pipeline resolve weapon rolls, projectiles, skill
+// effects and cooldowns. A structure occupies one combat slot for exactly
+// one district. Only its artwork and the HUD use rounded percentages.
+class BuildingTarget extends NPC {
+  constructor(raid, obj) {
+    const { x, y } = front(obj);
+    super('raid_building', x, y, 0, { definition: { noDice: true } });
+    this.siegeBuilding = obj;
+    this.temporary = this.townRaid = true;
+    const health = Math.max(12, Math.round(raid.dps * [4, 6, 8][raid.district] * raid.rules.hp));
+    const hpScale = Math.max(1, Math.ceil(health / 100000));
+    this.maxHp = this.hp = Math.round(health / hpScale);
+    this.def = {
+      name: obj.def.name, examine: 'Attack with weapons or skills to raze this building.',
+      level: raid.level, family: this.npcId, attackable: true, noDice: true, aggressive: false, dropTable: [],
+      maxHp: this.maxHp, hpScale, defence: 1, attack: 0, strength: 0, maxHit: 0,
+    };
+    this.toolRemainder = 0;
+  }
+
+  // A hit can provoke a normal NPC. Even a taunt cannot make a building
+  // chase, retaliate or count as an attacker for crowd-based skills.
+  get target() { return null; }
+  set target(_) {}
+  tick() {
+    if (this.combatLatch > 0) this.combatLatch--;
+    if (this.stunTicks > 0) this.stunTicks--;
+  }
+
+  renderCenter(out) {
+    const point = super.renderCenter(out);
+    const obj = this.siegeBuilding;
+    point.x = (obj.x + obj.def.footprint[0] / 2) * TILE;
+    return point;
+  }
+
+  takeDamage(damage) {
+    const site = this.siegeBuilding.siege;
+    if (!this.alive || !site?.active || !this.hp || !(damage > 0)) return this.hp;
+    super.takeDamage(damage);
+    // The death handler owns the transition to 0% and the collapse, even
+    // when a single area attack finishes both the guard and the building.
+    site.hp = Math.max(1, Math.ceil(this.hp * 100 / this.maxHp));
+    site.lastHit = gameNow();
+    return this.hp;
+  }
+
+  damageFromTool(percent) {
+    // Keep fractions from small hits so a torch still burns through 100%
+    // of a low-level building in exactly the same time as a large one.
+    const damage = this.maxHp * percent + this.toolRemainder;
+    this.toolRemainder = damage % 100;
+    this.takeDamage(Math.floor(damage / 100));
+  }
+}
+
+export function openStreet(g, raid) {
   raid.structure = raid.buildings[raid.district];
   raid.structure.siege.active = true;
+  raid.buildingTarget = new BuildingTarget(raid, raid.structure);
+  g.npcs.push(raid.buildingTarget);
+  g.hasTemps = true;
   raid.strike = null;
 }
 
@@ -140,38 +200,41 @@ export function tickPillage(g, raid) {
   const impact = raid.strike && g.tickCount > raid.strike.tick ? raid.strike.method : null;
   if (!impact && !site.burning) return;
   if (impact) raid.strike = null;
-  const before = site.hp;
   // Ram hits are quicker at close range. Pitch keeps eating into the
   // structure while the raider fights the guard or secures the objective.
   let damage = site.burning ? 8 : 0;
   if (impact === 'torch') { site.burning = true; damage += 12; }
   if (impact === 'ram') damage += 38 - raid.tier * 4;
-  site.hp = Math.max(0, before - damage);
+  raid.buildingTarget.damageFromTool(damage);
   if (impact) {
     site.lastHit = gameNow();
     g.bus.emit('sfx', impact === 'ram' ? 'hurt:heavy' : 'ability:windup');
     if (impact === 'ram') g.addShake(1.5, 130);
   }
-  if (!site.hp) {
-    site.active = site.burning = false;
-    site.fallenAt = gameNow();
-    raid.strike = null;
-    raid.razed++;
-    remember(g, raid);
-    if (g.player.action?.type === 'siege') {
-      g.player.stop();
-      g.player.clearAction();
-    }
-    if (!raid.guardDown) {
-      staggerFoe(raid.foe, 5);
-      raid.foe.windup = 0;
-      raid.foe.groundMoveUntil = g.tickCount + 5;
-      raid.foe.stop();
-      g.addHitsplat(raid.foe, 0, { text: 'Staggered!' });
-    }
-    g.addShake(3, 260);
-    g.bus.emit('sfx', 'hurt:heavy');
-    g.msg(obj.def.name + ' fell! ' + raid.razed + '/3 razed.' + (raid.guardDown ? '' : ' The collapse stunned the guard for 3s.'), 'combat');
+  if (raid.buildingTarget.hp > 0) g.bus.emit('quest');
+}
+
+export function collapseBuilding(g, raid) {
+  const obj = raid.structure, site = obj.siege;
+  site.hp = 0;
+  site.active = site.burning = false;
+  site.fallenAt = gameNow();
+  raid.strike = null;
+  raid.razed++;
+  remember(g, raid);
+  if (g.player.action?.type === 'siege') {
+    g.player.stop();
+    g.player.clearAction();
   }
-  g.bus.emit('quest');
+  const stagger = !raid.guardDown && raid.foe.hp > 0;
+  if (stagger) {
+    staggerFoe(raid.foe, 5);
+    raid.foe.windup = 0;
+    raid.foe.groundMoveUntil = g.tickCount + 5;
+    raid.foe.stop();
+    g.addHitsplat(raid.foe, 0, { text: 'Staggered!' });
+  }
+  g.addShake(3, 260);
+  g.bus.emit('sfx', 'hurt:heavy');
+  g.msg(obj.def.name + ' fell! ' + raid.razed + '/3 razed.' + (stagger ? ' The collapse stunned the guard for 3s.' : ''), 'combat');
 }

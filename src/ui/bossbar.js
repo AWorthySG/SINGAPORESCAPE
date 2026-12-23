@@ -108,8 +108,11 @@ function encounterWarning(game, boss) {
   } : null;
 }
 
-/** Only a live healer from this boss's current phase gets a second portrait. */
+/** Keep the guard's warnings when the player switches to the building. */
 export function battleBarTarget(game, foe) {
+  const building = game.townRaid?.buildingTarget;
+  if (foe === game.townRaid?.foe && building?.alive && building.hp > 0
+      && (game.player.target === building || game.worldSelection?.ref === building)) return building;
   const phase = foe?.mech;
   if (!foe?.def?.boss || phase?.type !== 'adds' || phase.until <= game.tickCount) return null;
   const isHealer = (n) => n?.alive && n.hp > 0 && n.attackable && phase.adds.includes(n);
@@ -123,6 +126,10 @@ const foeKind = (foe) => foe.champion ? 'champion' : foe.def?.boss ? 'boss' : 'n
 const FOE_KIND_LABELS = { boss: 'Boss', champion: 'Champion', normal: 'Normal monster' };
 
 function levelXpBadge(fightLevel, foe, selected = false) {
+  if (foe?.siegeBuilding) return {
+    label: selected ? 'Building · ' + Math.ceil(100 * foe.hp / foe.maxHp) + '%' : 'Pillage',
+    detail: 'Buildings count as constructs. Use auto attacks and active skills to destroy them. Destroy this building first to stun its guard for 3 seconds.',
+  };
   if (foe?.townRaid) return {
     label: 'Raid · Cargo',
     detail: 'Defeat all three raid opponents to earn supplies and coins. Raid opponents give no damage or kill XP.',
@@ -165,7 +172,7 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
     kind,
     name: `${boss.champion ? '★ ' : ''}${boss.name}`,
     rank: rankOf(def),   // its rank badge before the name ('dire'), or '' for none
-    level: `Lv ${def.level || 1}`,
+    level: boss.siegeBuilding ? 'Building' : `Lv ${def.level || 1}`,
     levelXp: levelXpBadge(fightLevel, boss),
     selectedXp: selected !== boss && selected?.alive && selected.hp > 0 && selected.attackable
       ? levelXpBadge(fightLevel, selected, true) : null,
@@ -347,9 +354,9 @@ function fullPortrait(img, foe, owner) {
 
 function renderPortrait(button, foe, owner) {
   const kind = foeKind(foe);
-  button.dataset.foeKind = kind;
-  button.title = `${FOE_KIND_LABELS[kind]} · Open in the Monster Codex`;
-  button.setAttribute('aria-label', `${foe.name}, ${FOE_KIND_LABELS[kind]}. Open in the Monster Codex.`);
+  button.dataset.foeKind = foe.siegeBuilding ? 'building' : kind;
+  button.title = foe.siegeBuilding ? 'Attack building' : `${FOE_KIND_LABELS[kind]} · Open in the Monster Codex`;
+  button.setAttribute('aria-label', foe.siegeBuilding ? 'Attack ' + foe.name : `${foe.name}, ${FOE_KIND_LABELS[kind]}. Open in the Monster Codex.`);
   if (kind === 'boss') button.dataset.bossArmour = foe.def.armourType || 'thick';
   else delete button.dataset.bossArmour;
   if (kind === 'boss' && foe.def.color) button.style.setProperty('--boss-portrait-identity', foe.def.color);
@@ -451,14 +458,17 @@ export function renderBossBar(ui, boss) {
   }
   ui.el.bossBarFill.style.width = `${m.pct}%`;
   // Race, weakness, armour and wounds are available from the portrait.
-  const info = boss.attackable ? foeDetails(g, boss) : '';
+  const info = boss.attackable && !boss.siegeBuilding ? foeDetails(g, boss) : '';
   const phaseNote = m.phase && [
     'Phase ' + m.phase.number + ' of ' + m.phase.total, m.phase.name, m.phase.hint,
     m.phase.nextAt == null ? 'Final phase' : 'Next phase at ' + m.phase.nextAt + '% HP',
   ].join(' · ');
   const details = [info, m.levelXp?.detail, m.selectedXp?.detail, m.armourType?.hint, phaseNote].filter(Boolean).join(' · ');
   if (b.info) setText(b.info, details);
-  if (b.raceArt) {
+  bar.classList.toggle('siege-building', !!boss.siegeBuilding);
+  if (boss.siegeBuilding) {
+    setText(b.raceName, boss.siegeBuilding.siege?.burning ? 'Burning' : 'Auto attacks & skills');
+  } else if (b.raceArt) {
     const tag = targetTagParts(g, boss);
     const race = RACES[tag.race];
     const src = raceBadgeSrc(tag.race);
@@ -515,7 +525,7 @@ export function renderBossBar(ui, boss) {
     if (pe) renderPortrait(pe, boss, () => ui._bossPortraitFor);
   }
   if (pe) {
-    const title = [m.name, m.level, details, 'Open Monster Codex'].filter(Boolean).join(' · ');
+    const title = [m.name, m.level, details, boss.siegeBuilding ? 'Attack building' : 'Open Monster Codex'].filter(Boolean).join(' · ');
     if (pe.title !== title) pe.title = title;
   }
   // A flash on the portrait when the foe takes a hit. Two classes with the same
