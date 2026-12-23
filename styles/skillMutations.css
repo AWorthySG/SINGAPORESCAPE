@@ -17,7 +17,16 @@
   color: var(--combat-control-ink);
   font: 900 var(--fs-sm)/1.15 var(--font);
   text-align: start;
+  white-space: normal;
   overflow-wrap: anywhere;
+}
+#game-root #combat-panel .cb-workshop button > span { min-width: 0; }
+#game-root #combat-panel .cb-workshop small {
+  display: block;
+  margin-top: 3px;
+  font-size: max(13px, .9em);
+  font-weight: 650;
+  line-height: 1.25;
 }
 #game-root #combat-panel .cb-workshop button:hover { background: var(--combat-control-hover); }
 #game-root .mu-book {

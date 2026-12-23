@@ -81,7 +81,7 @@ function results(a, b) {
 
 /** Recompute only on input. Keep both sets of controls mounted for keyboards
  *  and screen readers. Closing the modal leaves no timer or combat state. */
-export function openCombatSimulator(ui) {
+export function openCombatSimulator(ui, back = null) {
   const game = ui.game;
   ui.openModal('Combat simulator', body => {
     const panel = document.createElement('section');
@@ -102,7 +102,7 @@ export function openCombatSimulator(ui) {
         <p>The dummy stays in reach with unlimited life. Armour is the final percentage you pick. Boss enables boss damage bonuses. A weak target takes the style bonus and uses half its armour.</p>
         <p>Each build uses your levels, its own gear and blessings, and any trial bonus you choose. Trial bonuses are temporary examples. Starting crit chance and extra strikes refer to the main hand. Fractional counts are averages, including critical echoes.</p>
         <p>Mixed skills starts with full SP and ready cooldowns. Each basic can be followed by one available strike. Priority goes to the ultimate, X skill, class technique, Z, C and V. Other modes repeat a single skill or use basics only. The round includes cast time, recovery, SP regeneration and direct skill buffs.</p>
-        <p>Weapon evolution and direct mutation effects apply, including boss bonuses, temporary buffs and extra pistol shots. The dummy has no health thresholds or distance bonuses. Supplies are unlimited.</p>
+        <p>Weapon growth and direct mutation effects apply, including boss bonuses, temporary buffs and extra pistol shots. The dummy has no health thresholds or distance bonuses. Supplies are unlimited.</p>
         <p>The estimate leaves out incoming attacks, active class buffs carried in from the field, special attacks, combos, allies, splash and damage over time. Live fights can play out differently.</p>
       </details>`;
     body.replaceChildren(panel);
@@ -131,5 +131,5 @@ export function openCombatSimulator(ui) {
     panel.onchange = run;
     panel.querySelector('.cs-run button').onclick = run;
     run();
-  });
+  }, { back });
 }

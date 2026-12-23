@@ -3,6 +3,7 @@ import { unwrapChristmasGift } from '../game/christmas.js';
 import { awakeningCue } from '../game/awakenings.js';
 import { awakeningTip, awakeningStatus, openAwakenings, paintAwakening } from './awakeningui.js';
 import { mutationTip, openMutations } from './skillMutations.js';
+import { openCombatTool } from './combatWorkshop.js';
 import { renderBossParts } from './bossParts.js';
 import { manualComboCue } from '../game/manualCombos.js';
 import { comboOption, manualComboGuide, manualComboTip, paintManualCombo } from './manualComboUI.js';
@@ -4975,10 +4976,10 @@ export class UI {
     <div class="round-hint" hidden></div>
     <button type="button" class="cb-awakening aw-link">Class awakening</button>
     <nav class="cb-workshop" aria-label="Customise and practise combat">
-      <button type="button" class="cb-mutations">${playIconHTML('ui-perks', 30)} Skill mutations</button>
-      <button type="button" class="cb-dungeons">${playIconHTML('ui-places', 30)} Dungeons</button>
-      <button type="button" class="cb-growth">${playIconHTML('skill-smithing', 30)} Weapon growth</button>
-      <button type="button" class="cb-simulator">${playIconHTML('ui-report', 30)} Simulator</button>
+      <button type="button" class="cb-mutations">${playIconHTML('ui-perks', 30)}<span>Skill mutations<small>Choose skill upgrades</small></span></button>
+      <button type="button" class="cb-dungeons">${playIconHTML('ui-places', 30)}<span>Dungeons<small>Solo fights for gear</small></span></button>
+      <button type="button" class="cb-growth">${playIconHTML('skill-smithing', 30)}<span>Weapon growth<small>Forge lasting bonuses</small></span></button>
+      <button type="button" class="cb-simulator">${playIconHTML('ui-report', 30)}<span>Simulator<small>Compare two builds</small></span></button>
     </nav>
     <button type="button" class="cb-nav cb-arena"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Arena · Live PvP</button>
     <section class="cb-active-skills combat-card" hidden aria-label="Skills for your equipped weapon"></section>
@@ -5035,9 +5036,9 @@ export class UI {
     bindSkillPreviews(panel.querySelector('.cb-active-skills'), this.game);
     panel.querySelector('.cb-arena').addEventListener('click', () => this.openArena());
     panel.querySelector('.cb-mutations')?.addEventListener('click', () => openMutations(this));
-    panel.querySelector('.cb-growth')?.addEventListener('click', () => this.openFeature(import('./weaponGrowth.js'), 'openWeaponGrowth'));
-    panel.querySelector('.cb-simulator')?.addEventListener('click', () => this.openFeature(import('./combatSimulator.js'), 'openCombatSimulator'));
-    panel.querySelector('.cb-dungeons')?.addEventListener('click', () => this.openFeature(import('./expeditions.js'), 'openExpeditions'));
+    for (const key of ['growth', 'simulator', 'dungeons']) {
+      panel.querySelector('.cb-' + key).addEventListener('click', () => openCombatTool(this, key));
+    }
     this._awakenButton = panel.querySelector('.cb-awakening');
     this._awakenButton?.addEventListener('click', () => openAwakenings(this));
     cb.addEventListener('change', () => { this.game.player.autoRetaliate = cb.checked; });

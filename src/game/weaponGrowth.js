@@ -84,7 +84,7 @@ export function noteWeaponKill(game, npc) {
     const next = SETTINGS[state.forms[type]?.rank || 0];
     if (next && kills >= next.kills && bosses >= next.bosses &&
         (kills === next.kills || (boss && bosses === next.bosses))) {
-      game.msg(`Weapon evolution · Your ${WEAPON_TYPE_NAMES[type]} have earned the ${next.name} setting. Open Weapon evolution to forge it.`, 'level');
+      game.msg(`Weapon growth · Your ${WEAPON_TYPE_NAMES[type]} have earned the ${next.name} setting. Open Combat → Weapon growth to forge it.`, 'level');
       game.saveSoon = true;
     }
   }
