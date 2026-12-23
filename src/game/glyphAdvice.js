@@ -16,7 +16,7 @@ const tick = TICK_MS / 1000;
 const round = n => Math.round(n * 100) / 100;
 
 // Use an actual monster near your level when you haven't picked a fight.
-function incoming(game, target) {
+export function adviceFoe(game, target) {
   let foe = target?.def;
   if (!foe) {
     const level = game.fightLevel();
@@ -25,6 +25,11 @@ function incoming(game, target) {
       if (!foe || Math.abs(def.level - level) < Math.abs(foe.level - level)) foe = def;
     }
   }
+  return foe;
+}
+
+function incoming(game, target) {
+  const foe = adviceFoe(game, target);
   const { atkRoll, defRoll, max } = npcAttackVsPlayer(foe, game.skills, game.equipment, game.player.style);
   const hit = hitChance(atkRoll, defRoll * game.prayerMult().def);
   const evade = game.combatMode() === 'dance' ? danceEvade(game.skills.agility, game.player.danceStyle) : 0;

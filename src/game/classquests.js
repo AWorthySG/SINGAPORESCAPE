@@ -20,13 +20,14 @@ import { getNpc } from '../data/npcs.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { maxLevelFor, skillXpForLevel } from '../data/xp.js';
+import { QUEST_XP_MULT } from '../data/questRewards.js';
 import { awardQuestPayout } from './questRewards.js';
 import { LIFE_TRAINING_MULT } from '../config.js';
 
 /** Play time before a finished class job can be taken again: 10 minutes. */
 export const CLASS_JOB_COOLDOWN_MS = 10 * 60 * 1000;
 
-// The pay, in levels' worth of XP at your current level (see classJobPayout).
+// Base pay in levels' worth of XP, before effort and the quest multiplier.
 export const COMBAT_LEVELS_PAID = 1.5;
 // The payout backs out xpAtLevel, so apply the increase to the target itself.
 export const LIFE_LEVELS_PAID = 0.5 * LIFE_TRAINING_MULT;
@@ -112,24 +113,14 @@ function levelCost(game, skill) {
   return skillXpForLevel(s, skill, L + 1) - skillXpForLevel(s, skill, L);
 }
 
-/** What a job pays you now. `xp` is what you will gain ({ skill: XP }); `raw`
- *  is the amount handed to skills.addXp, which multiplies by the XP rate and
- *  your bonuses, so it is divided back out here.
- *
- *  The rule: the class's fighting skill gets COMBAT_LEVELS_PAID levels' worth
- *  of XP at your current level, the life skill LIFE_LEVELS_PAID, both times the
- *  job's effort (0.5-2). A level's cost grows with the level, so the jobs stay
- *  worth doing at any level without ever outpacing plain training: a fighting
- *  level near 99 takes a minute or two of auto battle (tools/balance/xp.mjs
- *  --geared: ~160M XP an hour against ~2M a level), and a job takes several
- *  minutes, with the kills on the way paying their own XP as usual. Coins are
- *  a small tip (150 + 3 a fight level) plus the shop price of anything you
- *  had to buy for the job. */
+/** The Journal uses `xp` before timed bonuses. For `raw`, divide out the
+ *  player's rates because skills.addXp applies them at hand-in. Round the
+ *  level-based award before applying the quest multiplier. */
 export function classJobPayout(game, l) {
   const effort = l.effort || 1;
   const xp = {}, raw = {};
   for (const [skill, share] of [[l.combat, COMBAT_LEVELS_PAID], [l.life, LIFE_LEVELS_PAID]]) {
-    const want = Math.round(levelCost(game, skill) * share * effort);
+    const want = Math.round(levelCost(game, skill) * share * effort) * QUEST_XP_MULT;
     const per = game.skills.xpAtLevel(skill, 1);
     if (want > 0 && per > 0) { xp[skill] = want; raw[skill] = want / per; }
   }

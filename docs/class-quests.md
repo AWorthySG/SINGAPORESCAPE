@@ -109,23 +109,17 @@ A `foe` needs `where`, a place where `npc` lives (check the region quests in
 `src/data/regionQuests.js` for kinds and places they already use, such as a
 `goblin` on Bukit Timah).
 
-## The pay (and why it is not an exploit)
+## Job rewards
 
-Pay is worked out when the job is handed in (`classJobPayout` in
-`src/game/classquests.js`), from the player's levels at that moment:
+`classJobPayout` in `src/game/classquests.js` uses the player's levels at
+hand-in. The base award is 1.5 levels' worth of fighting XP and half a
+level's worth of life skill XP scaled by the life training rate. Each
+amount is multiplied by `effort`, rounded, then **tripled**. Golden hours
+and other timed bonuses apply on top. Kills along the way pay their usual XP.
 
-- **Fighting skill**: 1.5 levels' worth of XP at the current level, times `effort`.
-- **Life skill**: 0.5 of a level's worth at the current level, times `effort`.
-- **Coins**: (150 + 3 × fight level) × `effort`, plus the shop price of
-  anything the job had to buy.
-
-A level costs more as you go up, so the jobs stay worth doing late, but they
-can never beat plain training: a fighting level near 99 takes a minute or two
-of auto battle (`node tools/balance/xp.mjs --geared`: about 160M XP an hour
-against about 2M a level), and a job takes several minutes. The kills on the
-way pay their own XP as usual. Golden hours and other XP bonuses apply on top,
-as for every reward. Set `effort` honestly: 1 for three quick steps, up to 1.5
-for a cross-island run or a named foe.
+Coins are (150 + 3 × fight level) × `effort`, plus the shop price of
+anything the player had to buy. Use an `effort` of 1 for three quick steps
+and up to 1.5 for a cross-island run or a named foe.
 
 ## Repeating
 

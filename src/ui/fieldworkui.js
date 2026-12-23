@@ -1,8 +1,10 @@
+import { requestGameFrame } from '../core/loop-controller.js';
 import { FIELD_MATERIALS, FIELDWORK_COST, fieldGearId } from '../data/fieldMaterials.js';
 import { fieldBonus, fieldEffect } from '../data/fieldFittings.js';
 import { getItem } from '../data/items.js';
 import { EQUIP_SLOTS } from '../game/equipment.js';
 import { previewFieldwork, reworkGear } from '../game/fieldwork.js';
+import { fieldworkAdvice, fieldworkPick } from '../game/fieldworkAdvice.js';
 import { STAT_LABELS } from '../game/gear.js';
 import { qualityName } from '../game/loot.js';
 import { itemIconSVG } from '../render/icons.js';
@@ -47,8 +49,49 @@ export function fieldworkChanges({ before, after }, title = 'Item bonuses') {
     + `<tbody>${rows.join('')}</tbody></table></div>`;
 }
 
+function gainText(before, after) {
+  if (before <= 0) return 'New bonus';
+  const gain = (after / before - 1) * 100;
+  if (!gain) return 'No change';
+  const value = Math.abs(gain);
+  return (gain > 0 ? '+' : '−') + (value < .01 ? '&lt;0.01' : value.toLocaleString('en-GB', { maximumFractionDigits: 2 })) + '%';
+}
+
+function adviceHTML(game, piece, advice, selected) {
+  if (advice.unavailable) return `<p>Cannot wear this piece yet · ${esc(advice.unavailable)}</p>`;
+  const { current, purpose, foe, className, requirement } = advice;
+  const bag = game.inventory, item = getItem(piece.id);
+  const stats = game.equipment.baseBonuses(fieldGearId(item.fieldBase || item.id));
+  const context = purpose === 'bosses' ? 'Bosses' : purpose === 'packs' ? 'Monster packs' : 'Mixed fights';
+  function card(side, title, metric) {
+    const { best, ready, free } = fieldworkPick(advice, side, bag);
+    const pick = best[side] > free[side] ? best : free;
+    const keep = pick === current, find = pick.material;
+    const name = keep ? 'Keep current' : find ? getItem(find).name : 'Restore original';
+    const label = keep ? (find ? getItem(find).name + ' fitted' : 'No stronger fitting') :
+      find ? bonusText(fieldBonus(find, stats)) : 'Free to restore';
+    const supply = find && !keep ? ` · ${bag.count(find)}/${FIELDWORK_COST} in bag` : '';
+    const gain = keep ? 'Best as is' : gainText(current[side], pick[side]);
+    const alternative = ready || (pick !== best && best !== current ? best :
+      pick === best && free !== current && !bag.has(find, FIELDWORK_COST) ? free : null);
+    const mode = ready ? 'In bag' : alternative === free ? 'Free' : 'Top find';
+    const extra = alternative ? `<button type="button" class="fw-alt" data-recommend="${alternative.material || ''}" aria-pressed="${selected === alternative.material}">`
+      + `<small>${mode} · ${gainText(current[side], alternative[side])}</small>${alternative.material ? esc(getItem(alternative.material).name) : 'Restore original'}</button>` : '';
+    return `<div class="fw-side fw-${side}"><button type="button" class="fw-pick"`
+      + (keep ? ' disabled' : ` data-recommend="${find || ''}" aria-pressed="${selected === find}"`) + '>'
+      + `<span class="fw-purpose">${title}<b>${gain}</b></span>`
+      + `<span class="fw-name">${itemIconSVG(find || piece.id, 34)}<b>${esc(name)}</b></span>`
+      + `<small>${esc(label)}</small><small>${metric}${supply}</small></button>${extra}</div>`;
+  }
+  return `<div class="fw-heading"><span><b>Recommended for ${esc(className || 'Adventurer')}</b><br><small>${context} · Tap to preview</small></span><button type="button" data-refresh>Refresh</button></div>`
+    + (requirement ? `<p>Preview only · Requires ${esc(requirement)} to equip.</p>` : '')
+    + `<div class="fw-picks">${card('offence', 'Offence', 'Attack damage')}${card('defence', 'Defence', 'Effective HP')}</div>`
+    + '<details><summary>How are these picks ranked?</summary>'
+    + `<p>We compare this piece as it is now with every fitting in the same slot. Offence estimates sustained attack damage. Defence weighs HP, protection and the chance of being hit by ${esc(foe)}. Lifesteal breaks defensive ties.</p>`
+    + '<p>Tap a find to preview it. Only confirming spends finds. Refresh after your stats or target change.</p></details>';
+}
+
 // Browse by effect even when a player doesn't yet have a matching pair.
-// Only paint one page of finds and construct a gear variant on selection.
 function chooseFind(ui, body, piece, selected, done) {
   const g = ui.game, bag = g.inventory, current = getItem(piece.id);
   const template = fieldGearId(current.fieldBase || piece.id);
@@ -100,6 +143,8 @@ export function openFieldwork(ui, id = null, quality = null, slot = null, initia
       body.innerHTML = '<p class="modal-hint">Choose a piece of gear you are wearing or carrying. It needs to be in your bag or equipped.</p>';
       return;
     }
+    const opening = ui.modal;
+    let advice, advicePiece, version = 0;
     const draw = (notice = '') => {
       const { id, quality, slot } = piece, item = getItem(id);
       if (material === undefined || (material === null && !item.fieldBase) || material === item.fieldMaterial) {
@@ -125,6 +170,7 @@ export function openFieldwork(ui, id = null, quality = null, slot = null, initia
       const style = g.equipment.styleFits(id) ? '' :
         `<p role="status">This accessory needs a ${esc(item.equip.style)} weapon for its offensive percentage bonuses to apply.</p>`;
       body.innerHTML = `<div class="fw-view"><label class="field-form">Equipment<select class="fw-piece">${gear}</select></label>`
+        + '<section class="fw-advice" aria-label="Recommended fittings" aria-live="polite" aria-busy="true"><p>Comparing offensive and defensive fittings…</p></section>'
         + `<div class="fw-result">${itemIconSVG(plan.output, 54)}<span><b>${esc(qualityName(plan.output, quality))}</b>`
         + `<span>${slot ? 'Stays equipped' : 'Stays in your bag'} · Quality kept</span></span></div>`
         + `<button type="button" class="fw-find">${itemIconSVG(material || id, 42)}<span><b>${esc(target)}</b><span>${detail}</span>${cost}</span>`
@@ -137,6 +183,35 @@ export function openFieldwork(ui, id = null, quality = null, slot = null, initia
         + '<div class="fw-actions">' + (restore ? '' : '<button type="button" data-source>Where to get</button>')
         + `<button type="button" class="fieldwork-go"${plan.ready ? '' : ' disabled'}>${action}${restore ? '' : ' · Use ' + plan.cost}</button></div></div>`;
       const choose = body.querySelector('.fw-piece');
+      const panel = body.querySelector('.fw-advice');
+      if (piece !== advicePiece || notice) {
+        advicePiece = piece;
+        const run = ++version;
+        advice = fieldworkAdvice(g, piece, () => new Promise(resolve => {
+          requestGameFrame(() => resolve(run === version && ui.modal === opening));
+        }));
+      }
+      advice.then(result => {
+        if (!result || ui.modal !== opening || !panel.isConnected) return;
+        panel.innerHTML = adviceHTML(g, piece, result, material);
+        panel.setAttribute('aria-busy', 'false');
+        panel.onclick = event => {
+          const button = event.target.closest('button');
+          if (!button || button.disabled) return;
+          if (button.hasAttribute('data-refresh')) {
+            advicePiece = null;
+            draw();
+            return;
+          }
+          material = button.dataset.recommend || null;
+          draw();
+          body.querySelector('.fw-find')?.focus({ preventScroll: true });
+          body.querySelector('.fw-result')?.scrollIntoView({ block: 'start' });
+        };
+      }).catch(() => {
+        panel.setAttribute('aria-busy', 'false');
+        panel.textContent = 'Recommendations are unavailable. You can still compare finds below.';
+      });
       choose.onchange = () => {
         piece = options[Number(choose.value)];
         draw();

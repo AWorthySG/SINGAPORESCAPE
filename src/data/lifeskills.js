@@ -10,6 +10,12 @@
 //                          turn-in item, e.g. Firemaking). The baseline is taken
 //                          when the stage begins.
 import { resourceLevel } from './resourcelevels.js';
+import { QUEST_XP_MULT } from './questRewards.js';
+
+function lesson(stage) {
+  const { reward } = stage;
+  return { ...stage, reward: { ...reward, xp: reward.xp * QUEST_XP_MULT } };
+}
 
 export const LIFE_STAGES = [
   {
@@ -48,7 +54,7 @@ export const LIFE_STAGES = [
     need: { item: 'anchovy', qty: 5 },
     reward: { xp: 400, coins: 250 },
   },
-];
+].map(lesson);
 
 // Graduation bonus paid out when the whole line is finished.
 export const LIFE_GRAD = {
@@ -97,7 +103,7 @@ export const LIFE_STAGES_ADV = [
     need: { item: 'trout', qty: 5 },
     reward: { xp: 1100, coins: 700 },
   },
-];
+].map(lesson);
 
 export const LIFE_GRAD_ADV = {
   skills: ['woodcutting', 'firemaking', 'mining', 'smithing', 'fishing', 'cooking'],
@@ -141,7 +147,7 @@ export const LIFE_STAGES_WILD = [
     need: { item: 'plank', qty: 5 },
     reward: { xp: 400, coins: 250 },
   },
-];
+].map(lesson);
 
 export const LIFE_GRAD_WILD = {
   skills: ['farming', 'herblore', 'fletching', 'hunter', 'construction'],

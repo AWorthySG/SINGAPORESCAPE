@@ -9,7 +9,7 @@ import { Game } from '../src/game/game.js';
 import { clearSave, saveGame, loadGame } from '../src/game/save.js';
 import { CLASSES } from '../src/data/classes.js';
 import { NPCS } from '../src/data/npcs.js';
-import { LIFE_SKILLS } from '../src/data/xp.js';
+import { LIFE_SKILLS, skillXpForLevel } from '../src/data/xp.js';
 import {
   CLASS_QUESTS, CLASS_QUESTS_BY_CLASS, CLASS_GROUPS, TODO_CLASSES, QUESTS_PER_CLASS, validateClassQuests, combatSkillFor,
 } from '../src/data/classQuests/index.js';
@@ -180,7 +180,7 @@ for (const classId of PILOTS) {
   });
 }
 
-test('the pay grows with your levels and is never more than a couple of levels', async () => {
+test('job XP grows with level and triples both rounded base awards', async () => {
   await CQ.classJobsReady;
   const g = newGame('swordsman');
   const l = CQ.classJobsFor(g)[0];
@@ -190,11 +190,12 @@ test('the pay grows with your levels and is never more than a couple of levels',
   const high = CQ.classJobPayout(g, l);
   assert.ok(high.xp.attack > low.xp.attack * 100 && high.xp[l.life] > low.xp[l.life] * 100, 'late jobs stay worth doing');
   assert.ok(high.coins > low.coins);
-  // In levels: the fighting skill gets 1.5 levels' worth, the life skill half a level.
   for (const [skill, levels] of [['attack', CQ.COMBAT_LEVELS_PAID], [l.life, CQ.LIFE_LEVELS_PAID]]) {
     const L = g.skills.level(skill), x0 = g.skills.xp[skill];
+    const cost = skillXpForLevel(g.skills, skill, L + 1) - skillXpForLevel(g.skills, skill, L);
+    assert.equal(high.xp[skill], Math.round(cost * levels * l.effort) * 3);
     g.skills.addXp(skill, high.raw[skill]);
-    assert.ok(g.skills.level(skill) - L <= Math.ceil(levels * l.effort), `${skill}: at most ${levels} levels a job`);
+    assert.ok(g.skills.level(skill) - L <= Math.ceil(levels * l.effort * 3), `${skill}: within the level allowance`);
     g.skills.xp[skill] = x0;
   }
 });
