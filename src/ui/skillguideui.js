@@ -38,6 +38,7 @@ import { portraitFor } from '../render/sprites.js';
 import { fishNavigation, fishPortrait, mountFishGallery, speciesXp } from './fishCatalogue.js';
 import { hasResourceCatalogue, nodeReward } from '../game/resourceCatalogue.js';
 import { mountResourceGallery, resourceNavigation, resourcePortrait } from './resourceCatalogue.js';
+import { nodeOddsHTML, oddsToolKey, recipeOddsHTML, skillOddsHTML, sourceOdds } from './skillOdds.js';
 import { activityLink } from './lifePlay.js';
 import { glyphAdviceHTML, glyphEffectHTML, glyphUsageHTML } from './glyphguide.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
@@ -201,7 +202,7 @@ function fishAvailability(game, s, g) {
   return parts.join(' · ');
 }
 
-function sourceRowHTML(game, s, st) {
+function sourceRowHTML(game, s, st, bonusOdds) {
   const lvl = game.skills.level(s.skill);
   const fish = s.skill === 'fishing';
   const ok = lvl >= s.level && (!fish || s.available);
@@ -215,7 +216,6 @@ function sourceRowHTML(game, s, st) {
     fish && ok && esc(castPaceText(game, def, s.tackle)), s.tool && `needs ${TOOL_NAMES[s.tool] || s.tool}`,
     respawn !== undefined && s.objIds && s.skill !== 'agility' && (respawn ? `${reclaim ? 'restocks' : 'respawns'} in ${Math.round(respawn * 0.6)}s` : 'never runs dry'),
     s.lasts > 1 && (reclaim ? `${s.lasts} searches per site` : `about ${s.lasts} a node`),
-    ok && odds?.seam > 0 && `${dropPercent(odds.seam)} whole seam`,
     ok && odds?.gem > 0 && `${dropPercent(odds.gem)} bonus gem`].filter(Boolean).join(' · ');
   const catchHTML = (g) => {
     const details = fishAvailability(game, s, g);
@@ -236,6 +236,7 @@ function sourceRowHTML(game, s, st) {
   return `<div class="sg-row sgx-row${ok ? '' : ' locked'}">`
     + (picking ? `<label class="sg-pick" title="Auto gather this"><input type="checkbox" aria-label="Auto gather ${esc(s.name)}" data-pick="${esc(s.objIds.join(','))}"${ticked ? ' checked' : ''}></label>` : '')
     + `<span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${spot} ${sourceXpBadge(game, s)}${xpMinuteBadge(game, s)}</b><span>${facts}${s.note && !s.spot && !fish ? ` · ${esc(s.note)}` : ''}</span>`
+    + (ok ? nodeOddsHTML(s, bonusOdds) : '')
     + (gives ? `<span class="sgx-gives">${gives}</span>` : '')
     + (hidden ? `<details class="sgx-fish-more"><summary>Other catches (${other.length})</summary><span class="sgx-gives">${other.map(catchHTML).join('')}</span></details>` : '')
     + (where ? `<span class="sgx-where">&#128205; ${regionsText(where)}</span>` : '') + '</span>'
@@ -300,6 +301,7 @@ function recipeRowHTML(game, r, { showSkill = false, sourceActions = false, outp
     : stations?.length ? sourceObjectButtons(stations, OBJECTS[stations[0]]?.name || 'Recipe station') : '';
   return `<div class="sg-row sgx-row${c.levelOk ? '' : ' locked'}${glyph ? ' sgx-glyph' : ''}"><span class="sg-lvl">${formatNumber(r.level)}</span>`
     + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${recipeXpBadge(game, r)}${status}</span>${effect}`
+    + recipeOddsHTML(game, r)
     + (facts ? `<span>${esc(facts)}</span>` : '')
     + `<span class="sgx-ins">${r.kind === 'farm' || r.kind === 'burn' || r.kind === 'bury' ? '' : '<small>From</small>'}${ins}</span></span>${actions}</div>`;
 }
@@ -561,6 +563,7 @@ function toolbarHTML(st, chips, placeholder) {
 export function skillListHTML(game, skill, st) {
   const t = (st.search || '').trim().toLowerCase();
   const lvl = game.skills.level(skill);
+  const bonusOdds = sourceOdds(game, skill);
   let rows;
   if (skill === 'farming') {
     // One ladder, one search, one page limit. A ripe crop can be picked
@@ -575,7 +578,7 @@ export function skillListHTML(game, skill, st) {
       }
       return !t || [label, detail, ...regionsOf(game, objIds), ...(source?.gives || []).map((g) => iname(g.id)),
         ...(recipe ? ['Seeded crops', iname(recipe.output.id)] : ['Shared beds'])].some((word) => word.toLowerCase().includes(t));
-    }).map(({ source, recipe }) => () => source ? sourceRowHTML(game, source, st) : recipeRowHTML(game, recipe, { patches }));
+    }).map(({ source, recipe }) => () => source ? sourceRowHTML(game, source, st, bonusOdds) : recipeRowHTML(game, recipe, { patches }));
   } else if (GATHER_SKILLS.includes(skill) && !CHECKIN_SKILLS.has(skill) && st.filter !== 'restore') {
     let list = gatherSources(skill === 'fishing' ? game : null).filter((s) => s.skill === skill);
     if (skill === 'fishing') list.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
@@ -584,7 +587,7 @@ export function skillListHTML(game, skill, st) {
       || regionsOf(game, s.objIds || []).some((z) => z.toLowerCase().includes(t)));
     if (st.filter === 'now') list = list.filter((s) => s.available !== false && s.level <= lvl && (!s.tool || game.hasTool(s.tool)));
     if (st.filter === 'next') list = list.filter((s) => s.level > lvl || (skill === 'fishing' && s.gives.some((g) => g.level > lvl)));
-    rows = list.map((s) => () => sourceRowHTML(game, s, st));
+    rows = list.map((s) => () => sourceRowHTML(game, s, st, bonusOdds));
   } else {
     // Let players search for a find and see ready alternatives without
     // repeating a recipe dozens of times in the normal unlock list.
@@ -761,6 +764,7 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
       const reward = nodeReward(game, s, give);
       const xp = `${reward.extra ? '+' : ''}${xpText(reward.xp)} xp ${reward.unit}` + (reward.bonus && !reward.extra ? ' · No extra XP' : '');
       return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${xp}${chance < 0.999 ? ` · ${give.offer ? dropPercent(chance) : chanceText(chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpMinuteBadge(game, s)}</b>`
+        + (reward.bonus ? '' : nodeOddsHTML(s, sourceOdds(game, s.skill)))
         + `<span>${s.tool ? `Needs ${esc(TOOL_NAMES[s.tool] || s.tool)} · ` : ''}&#128205; ${regionsText(zs)}</span></span>`
         + `${s.objIds ? sourceObjectButtons(s.objIds, s.name, { unlocked: ok, tool: s.tool }) : s.npcId ? sourceNpcButtons(s.npcId, s.name) : ''}</div>`;
     }).join('');
@@ -1239,8 +1243,28 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     body.innerHTML = '';
     listEl = null;
     if (v.view === 'skill') {
+      if (ui.modal) ui.modal.syncLifeAuto = null;
       renderSkill(body, v);
       if (v.skill === 'freeganism') mountSharingBoard(ui, body);
+      const summary = body.querySelector('[data-skill-odds]');
+      if (summary && ui.modal) {
+        const syncView = ui.modal.syncLifeAuto;
+        const stamp = () => [game.skills.level(v.skill), oddsToolKey(game, v.skill), game.jobClass].join('|');
+        let previous = stamp();
+        ui.modal.syncLifeAuto = () => {
+          syncView?.();
+          if (top() !== v || !body.contains(summary)) return;
+          const current = stamp();
+          if (current === previous) return;
+          previous = current;
+          summary.innerHTML = skillOddsHTML(game, v.skill);
+          const banner = body.querySelector('.sgx-head');
+          if (banner) banner.outerHTML = headHTML(game, v.skill, v.showCatalogue || v.skill === 'hawkering');
+          // Galleries watch level and tool changes themselves. Keep the
+          // search controls and scroll position when updating a source list.
+          if (listEl) drawList();
+        };
+      }
     } else if (v.view === 'resources') {
       body.insertAdjacentHTML('beforeend', '<div class="modal-hint sgx-intro">Every material and product in the game. Tap one to see where it comes from and what it makes.</div>'
         + toolbarHTML(v, [], 'Search resources…').replace('<button type="button" class="wm-go sgx-res" data-resources="1">Resources</button>', '')
@@ -1266,6 +1290,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const fold = foldsFor(sk);
     const navigation = sk === 'fishing' ? fishNavigation(v) : hasResourceCatalogue(sk) ? resourceNavigation(v) : '';
     body.insertAdjacentHTML('beforeend', headHTML(game, sk, v.showCatalogue || sk === 'hawkering') + navigation);
+    if (!COMBAT_SKILLS.includes(sk)) body.insertAdjacentHTML('beforeend', `<div data-skill-odds>${skillOddsHTML(game, sk)}</div>`);
     if (sk === 'hawkering') body.insertAdjacentHTML('beforeend', hawkerGuideHTML(game));
     if (v.showCatalogue) {
       activityLink(ui, body, sk);

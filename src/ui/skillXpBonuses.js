@@ -7,6 +7,7 @@ import { STREAK_GAP_TICKS } from '../game/gathering.js';
 import { focusXpFactor, restedXpFactor } from '../game/playbalance.js';
 import { countdown } from './bonusTimers.js';
 import { setText } from './uifx.js';
+import { skillCardOdds } from './skillOdds.js';
 
 // Compare training with and without the player's current bonuses, at the
 // same level and doing the same activity. Calling Skills.timeMult here would
@@ -102,8 +103,10 @@ export function trainingXpHTML(id, b) {
 export function updateTrainingXp(row, game, hour) {
   const b = trainingXpBreakdown(game, row.id, hour);
   const old = row.bonuses;
+  const previousOdds = row.oddsLine;
+  const odds = skillCardOdds(game, row);
   row.bonuses = b;
-  if (old && old.quiz === b.quiz && old.golden === b.golden && old.rested === b.rested
+  if (old && previousOdds === row.oddsLine && old.quiz === b.quiz && old.golden === b.golden && old.rested === b.rested
     && old.streak === b.streak && old.trail === b.trail && old.family === b.family && old.focus === b.focus
     && old.classId === b.classId && old.production === b.production && old.gatheringSpeed === b.gatheringSpeed
     && !!old.timers.golden === !!b.timers.golden) {
@@ -112,7 +115,7 @@ export function updateTrainingXp(row, game, hour) {
     }
     return;
   }
-  row.bonus.innerHTML = trainingXpHTML(row.id, b);
+  row.bonus.innerHTML = trainingXpHTML(row.id, b) + odds;
   row.timerNodes = {};
   for (const key in b.timers) row.timerNodes[key] = row.bonus.querySelector('.sk-time-' + key);
 }
