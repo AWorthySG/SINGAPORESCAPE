@@ -297,7 +297,7 @@ export function mechAutoFight(game, tgt, fight) {
   // A skill that goes off at once (a guard, heal or buff, or an instant strike)
   // interrupts straight away; an armed strike only when its hit lands.
   if (m.type === 'cast' && game.autoCfg?.abilities !== false && !game.armedAbility) {
-    game._autoAbility((ab) => ab.kind !== 'attack' || ab.instant) || game._autoAbility(() => true);
+    game._autoAbility((ab) => !game.abilityTiming(ab).castMs) || game._autoAbility(() => true);
   }
   if (m.type === 'adds' && !tgt.mechHealer) {
     const p = game.player;

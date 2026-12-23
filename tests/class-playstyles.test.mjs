@@ -58,13 +58,15 @@ test('Wizard Auto Battle can use Meteor and Arcane Power without a charging dela
 
   game._autoSkills(boss);
   assert.equal(game.casting, null);
-  assert.ok(game.abilityCd.wizard_meteor > 0, 'Meteor can open a fight');
+  assert.ok(game.abilityCd.arcane_power > 0, 'Arcane Power sets up Meteor on a durable single target');
+  assert.ok(!game.abilityCd.wizard_meteor);
   const life = boss.hp;
   assert.ok(life < boss.maxHp);
   game._advanceSkillClocks(game._attackMotion.ms);
   game._autoSkills(boss);
   assert.equal(game.casting, null);
-  assert.ok(game.abilityCd.arcane_power > 0);
+  assert.ok(game.abilityCd.wizard_meteor > 0);
+  assert.ok(game.abilityActive('arcane_power'));
   assert.ok(boss.hp < life);
   assert.ok(!game.classField, 'the burst leaves no charging rune');
   assert.match(game.classPlaystyleStatus(boss)?.text, /instantly/);

@@ -4,7 +4,7 @@ import { chebyshev } from '../core/utils.js';
 import { pickAttackTarget, priorityScore } from '../core/attackTarget.js';
 import { classSpell, ELEMENTS, AOE_RADIUS } from '../data/magic.js';
 import { FISHER_SPLASH_TILES, LONGBOW_PIERCE_TILES, LONGBOW_PIERCE_WIDTH, SHORTBOW_FAN_TILES, RICOCHET } from './volleys.js';
-import { professionArea, professionPoints } from './professionCombat.js';
+import { professionStrike, professionPoints } from './professionCombat.js';
 import { classPlaystyle } from './classTactics.js';
 import { mutatedAbility } from './skillMutations.js';
 
@@ -119,14 +119,22 @@ export function aimTile(p, reach, dir, fraction) {
   return { x: Math.round(p.x + dir.x * length), y: Math.round(p.y + dir.y * length) };
 }
 
-// Only read the part of strike preparation that affects geometry. Do not
-// spend resources, open a profession fight or consume a counter on a hold.
-function strikeArea(g, ab, foe) {
+// Share the same read-only move for aiming and Auto Battle. Never use
+// prepare() here, since that can consume class resources or a counter.
+export function previewStrike(g, ab, foe) {
   let move = ab.strike ? { id: ab.id, kind: 'attack', ...ab.strike } : ab;
-  if (move.smoke) return move.aoe; // _inSmoke uses the field's own radius
+  if (move.smoke) return move;
   if (foe) move = classPlaystyle(g)?.previewStrike?.(g, foe, move) ?? move;
-  if (move.professionSpend) move = professionArea(move, professionPoints(g, foe));
-  return mutatedAbility(g, move, foe).aoe || 0;
+  if (move.professionSpend || move.compound) {
+    const state = g.professionCombat;
+    const age = state?.target === foe ? g.tickCount - (state.since ?? g.tickCount) : 0;
+    move = professionStrike(move, move.professionSpend ? professionPoints(g, foe) : 0, age);
+  }
+  return mutatedAbility(g, move, foe);
+}
+
+function strikeArea(g, ab, foe) {
+  return previewStrike(g, ab, foe).aoe || 0;
 }
 
 export function worldAim(g, ab, dir, fraction, pressedTarget) {

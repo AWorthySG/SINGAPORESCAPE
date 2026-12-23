@@ -1,10 +1,11 @@
+import { chooseAutoStrike } from './autoRotation.js';
 import { awardFieldFind } from './fieldwork.js';
 import { changeBlock, newGuide } from './newcomer.js';
 import { abilityTiming, skillHaste, skillCost, MAX_SP, SP_REGEN } from './skillTiming.js';
 import { steeringRam } from './vehicleRide.js';
 import { stepBlocked } from './quickStep.js';
 import { catchBlow, clearResponses, counterDamage, finishResponseTick } from './battleTiming.js';
-import { advanceAwakening, awakeningCue, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
+import { advanceAwakening, resetAwakening, selectedPath } from './awakenings.js';
 import { castMutation, mutatedAbility } from './skillMutations.js';
 import { aimStillValid, aimTile, validAttackPick, withinReach, worldAim, worldAttackAim, worldFoe } from './worldAim.js';
 import { reactToElement, clearElement } from './elementalReactions.js';
@@ -4646,6 +4647,14 @@ export class Game extends GameFields {
     return { dmg, critX: 0 };
   }
 
+  // Preview only. The real attack records each new aggressor in _aoeSpares.
+  _autoSplashRoom() {
+    if (this.player.hp < this.maxHp() * CROWD_HURT) return 0;
+    let room = CROWD_BASE + Math.floor(this.skills.hitpoints / CROWD_PER_LIFE);
+    for (const n of this.nearbyNpcs()) if (n.alive && n.target === this.player && --room <= 0) return 0;
+    return room;
+  }
+
   /** Area hits (cleave, splash, ricochet, sweeps, pierces) leave alone any boss
    *  that isn't already fighting you: a stray share of a hit on a monster beside
    *  it would wake a boss you never chose to fight (or that auto battle judged
@@ -8223,9 +8232,13 @@ export class Game extends GameFields {
         this._autoRetarget = !bossTrip;
         return;
       }
+      // Changing target or spell can interrupt a cast or erase the
+      // player's aimed skill, even when the new target is a boss healer.
+      if (this._autoTargetBusy()) return;
       // A boss mechanic: interrupt its cast, turn on its healers (bossmech.js).
       const heal = mechAutoFight(this, tgt, f);
       if (heal) { this._autoFight = null; this._autoLast = heal; this.attackNpc(heal); return; }
+      if (this.casting) return;
       if (!bossTrip && this._autoSwitchFight(tgt)) return;
       // Casters always throw the strongest spell they can afford.
       // Casters on 'Auto' get the element that suits the target; a chosen element is kept.
@@ -8266,12 +8279,16 @@ export class Game extends GameFields {
     this._engageAutoPick();
   }
 
+  _autoTargetBusy() {
+    return this.casting || this.aim?.skill || this.queuedAbility?.targeted || this._queuedAbilityArm?.targeted;
+  }
+
   // Only consider targets we can hit without plotting a route. The chase
   // and world tick can both ask on the same frame, so scan at most once.
   _tryStandingShot(a) {
     if (!this.autoBattle || !a?.npc || a.shotTick === this.tickCount || !this._holdsGround()
       || this.waves.active || this._questBoss || this._followingBossTrip() || this._dodging
-      || this._classStepActive() || a.npc.mech || a.npc.mechHealer || this.queuedAbility?.targeted
+      || this._classStepActive() || a.npc.mech || a.npc.mechHealer || this._autoTargetBusy()
       || (this.autoQuest && !this._autoQuestFight)
       || (this.worldSelection?.locked && this.selectedWorldTarget()?.ref === a.npc)) return false;
     a.shotTick = this.tickCount;
@@ -8914,79 +8931,104 @@ export class Game extends GameFields {
     return this.autoBattle && this.player.isMoving && this._classStepPath === this.player.path;
   }
 
-  /** Use ready skills in any fight. Every buff skill goes up whenever it is
-   *  ready and its last buff has run out (buffs all run side by side); attacks
-   *  and counters as before, while next-hit effects take turns. */
+  /** One strike between motions. Support moves can share this decision,
+   * but cannot spend the resources reserved for the next combo or burst. */
   _autoSkills(tgt, { reposition = false, reserveBasic = false } = {}) {
-    if (this.aim?.skill || this.casting || this.arenaDuel || manualComboPending(this) || !this.autoCfg.abilities || !tgt?.alive || !this.player.alive || this.playerStun > 0
-      || this.queuedAbility || this._queuedAbilityArm) return;
-    const p = this.player;
+    if (this.aim?.skill || this.casting || this.arenaDuel || manualComboPending(this) || !this.autoCfg.abilities
+      || !tgt?.alive || !this.player.alive || this.playerStun > 0 || this.queuedAbility || this._queuedAbilityArm) return;
+    const p = this.player, playstyle = classPlaystyle(this);
     const abilities = this.currentAbilities();
-    const playstyle = classPlaystyle(this);
-    const available = (key) => abilities.find((ab) => ab.kind !== 'passive' && ab.key === key && (this.abilityCd[ab.id] || 0) <= 0
-      && this.abilityUnlocked(ab) && this.canAffordAbility(ab) && autoSkillAllowed(this, ab));
-    const ready = (key) => {
+    const enabled = ab => ab.kind !== 'passive' && !ab.setSkill && this.abilityUnlocked(ab) && autoSkillAllowed(this, ab);
+    const available = key => abilities.find(ab => ab.key === key && !(this.abilityCd[ab.id] > 0)
+      && enabled(ab) && this.canAffordAbility(ab));
+    const ready = key => {
       const ab = available(key);
       return ab && playstyle?.autoAllow?.(this, tgt, ab) !== false ? ab : null;
     };
     const inRange = chebyshev(p.x, p.y, tgt.x, tgt.y) <= this.attackRange();
     const canStrike = inRange && !this._driving && !this._dodging && !this._classStepActive();
-    const usesStrike = (ab) => ab.kind === 'attack' || !!ab.strike;
-    const dangerGuard = (ab) => ab.alternate && ab.kind === 'guard' && ab.strike;
-    const maxHp = this.maxHp();
-    let threatened;
-    const incoming = () => threatened ??= this.nearbyNpcs()
-      .some((n) => n.alive && !n.ally && n.target === p && (n.windup > 0 || n.def.maxHit > 0));
-    let strikeUsed = !!(reserveBasic || this._attackMotion || this.armedAbility || this._strikeAb || this.specArmed);
+    const usesStrike = ab => ab.kind === 'attack' || !!ab.strike;
+    const dangerGuard = ab => ab.alternate && ab.kind === 'guard' && ab.strike;
+    let strikeUsed = !!(reserveBasic || this._attackMotion || this._waitForBasic()
+      || this.armedAbility || this._strikeAb || this.specArmed);
+    const stopped = () => this.casting || !tgt.alive || !p.alive;
+    let plan = autoComboPlan(this, available);
     const use = (ab, emergency = false, combo = false) => {
-      // A later buff in the same rotation must not cancel a wind-up.
-      if (this.casting) return;
-      // (A guard that opens the specialisation combo is worth it under a brace.)
-      if (ab.kind === 'guard' && this.braceTicks > 0 && !combo) return;
-      if (usesStrike(ab) && (strikeUsed || (!canStrike && !emergency))) return;
+      if (stopped() || (ab.kind === 'guard' && this.braceTicks > 0 && !combo)) return false;
+      if (usesStrike(ab) && (strikeUsed || (!canStrike && !emergency))) return false;
       this.activateAbility(ab.id);
       if (usesStrike(ab)) strikeUsed = true;
+      if (this.awakening && !stopped()) plan = autoComboPlan(this, available);
+      return true;
     };
-    // The chosen specialisation's combo and amplification come before other
-    // skills, which may only spend SP the combo can spare (autoCombo.js).
-    let plan = autoComboPlan(this, available);
-    const spare = (ab) => !plan || plan.spare(ab);
+    const maxHp = this.maxHp();
+    if (p.hp < maxHp * .35) {
+      const heal = ready('V');
+      if (heal) use(heal, true);
+    }
 
-    if (p.hp < maxHp * 0.35) {
-      const v = ready('V');
-      if (v) use(v);
-    }
-    // Hold a closer until its opener lands. Emergency skills retain priority.
-    const path = selectedPath(this);
-    const hold = canStrike && awakeningCue(this, path)?.stage === 'start' && ready(path.opener) ? path.closer : null;
-    if (canStrike && this.jobClass === 'ninja' && hold !== 'X' && !this.shadowCloneActive()) {
-      const clone = ready('X');
-      if (clone?.buff?.mirror && spare(clone)) use(clone);
-    }
-    // Keep low-life recovery and guards against incoming blows available. A
-    // healthy fighter keeps a stronger non-stacking threshold buff in place.
+    // For ordinary attacks, save enough SP to release a nearly ready
+    // ultimate. A disabled, unusable or passive B never claims a reserve.
+    const burst = abilities.find(ab => ab.key === 'B' && enabled(ab));
+    const burstReserve = ab => {
+      if (!burst || burst === ab || this.lifeCostBlocked(burst) || this.abilityActive(burst.id)) return 0;
+      const wait = this.abilityCd[burst.id] || 0;
+      if (wait > 3 || playstyle?.autoAllow?.(this, tgt, burst) === false) return 0;
+      if (this.jobClass === 'merchant' && this.inventory.count('coins') < this.abilityCoinCost(burst)) return 0;
+      const regen = Math.floor(wait) * SP_REGEN * TICK_MS / 1000;
+      return Math.max(0, skillCost(burst) - regen);
+    };
+    const spare = (ab, routine = false) => {
+      if (plan) return plan.press !== ab && plan.spare(ab);
+      if (!skillCost(ab)) return true;
+      let reserve = burstReserve(ab);
+      // A routine defence must leave enough for an available X setup as
+      // well as its follow-up. Immediate danger bypasses this budget.
+      if (routine && ab.key !== 'X' && ab !== burst) {
+        const setup = ready('X');
+        if (setup && !this.abilityActive(setup.id)) reserve += skillCost(setup);
+      }
+      return this.skillPoints - skillCost(ab) + 1e-9 >= reserve;
+    };
+
+    // An actual wind-up or low life outranks DPS. Merely being targeted
+    // must not drain SP on every available guard before a finisher.
+    let threats;
     for (const key of CLASS_UTILITY_KEYS) {
       const ab = ready(key);
-      if (!ab) continue;
-      const hurt = p.hp < maxHp * 0.5;
-      if (!hurt && hold === key) continue;
-      if (dangerGuard(ab)) {
-        if (hurt || incoming()) use(ab, true);
-        continue;
+      if (!ab || (ab.kind === 'buff' && this.abilityActive(ab.id))) continue;
+      const hurt = p.hp < maxHp * .5;
+      if (hurt && (ab.healFrac || ab.buff?.lifesteal || ab.buff?.reduce || ab.buff?.dodge)) {
+        use(ab, true);
+      } else if (ab.kind === 'guard' && (!ab.strike || dangerGuard(ab))) {
+        threats ??= this.nearbyNpcs().filter(n => n.alive && !n.ally && n.target === p);
+        if (hurt || threats.some(n => n.windup > 0)) use(ab, true);
+        else if (spare(ab, true) && (threats.some(n => n.def.maxHit > 0) || playstyle?.autoUseGuard?.(this, tgt, ab))) use(ab);
       }
-      const emergency = hurt && (ab.healFrac || ab.buff?.lifesteal || ab.buff?.reduce || ab.buff?.dodge);
-      const prepareGuard = ab.kind === 'guard' && !ab.strike
-        && (hurt || incoming() || playstyle?.autoUseGuard?.(this, tgt, ab));
-      if (emergency || (prepareGuard && spare(ab))) use(ab, emergency);
+      if (stopped()) return;
     }
-    if (plan?.press && !this.casting) {
-      use(plan.press, false, true);
-      if (!tgt.alive || !p.alive) return;
-      plan = autoComboPlan(this, available);
+    if (!canStrike) return;
+
+    // Buffs with no hit do not need the strike slot. Apply them before
+    // damage so the first blow benefits too. Buffs with a hit compete for
+    // that slot below, with the value of their follow-up included.
+    const support = () => {
+      for (const key of AUTO_SKILL_KEYS) {
+        const ab = ready(key);
+        if (!ab || usesStrike(ab) || !spare(ab, true) || this.abilityActive(ab.id)) continue;
+        if (ab.kind === 'buff' || ab.summon || ab.chi || ab.faith || ab.rhythm) use(ab);
+        if (stopped()) return;
+      }
+    };
+    support();
+    // Only the planner can authorise a reserved step. A HUD cue alone
+    // says nothing about the remaining cooldown or the cost of the pair.
+    for (let i = 0; i < 3 && plan?.press && !stopped(); i++) {
+      const step = plan.press;
+      if (!use(step, false, true) || plan?.press === step) break;
     }
-    // Leave one normal swing free to cash in all three bus stops.
-    if (!canStrike || playstyle?.normalBonus?.(this, tgt) > 0) return;
-    if (reposition && !strikeUsed && !p.isMoving && this.playerRoot <= 0 && !this.hazardAt(p.x, p.y)) {
+    if (stopped() || strikeUsed || playstyle?.normalBonus?.(this, tgt) > 0) return;
+    if (reposition && !p.isMoving && this.playerRoot <= 0 && !this.hazardAt(p.x, p.y)) {
       const step = playstyle?.autoMove?.(this, tgt, available);
       if (step) {
         p.setPath([step], this.canRun());
@@ -8995,42 +9037,25 @@ export class Game extends GameFields {
       }
     }
 
-    const order = playstyle?.autoPriority?.(this, tgt) || AUTO_SKILL_KEYS;
-    for (const key of this.awakening ? awakeningOrder(this, order, ready) : order) {
-      const ab = ready(key), b = ab?.buff;
-      if (!ab) continue;
-      const cue = path && awakeningCue(this, path);
-      if (key === hold && cue?.stage === 'start') continue;
-      // A selected pair may explicitly call for a guard or a heal.
-      if (cue?.key === key && (cue.stage === 'primed' || cue.stage === 'start' && ready(path.closer))) {
-        use(ab);
-        if (!tgt.alive || !p.alive) break;
-        continue;
-      }
-      if (dangerGuard(ab) || !spare(ab)) continue;
-      // A buff skill (any buff, attack or defence): up again as soon as it's
-      // ready and the last one has run out (the owner's ask).
-      if (ab.kind === 'buff') {
-        if (!this.abilityActive(ab.id)) use(ab);
-        if (!tgt.alive || !p.alive) break;
-        continue;
-      }
-      const offensive = usesStrike(ab) || b?.dmg > 0 || b?.haste > 0 || b?.crit > 0 || b?.pierce > 0
-        || b?.bless > 0 || ab.summon > 0 || ab.chi > 0 || ab.faith > 0 || ab.rhythm > 0
-        || ((ab.counter > 0 || b?.thorns > 0) && incoming());
-      if (!offensive) continue;
-      use(ab);
-      if (!tgt.alive || !p.alive) break;
+    const choices = [];
+    for (const key of AUTO_SKILL_KEYS) {
+      const ab = ready(key);
+      if (!ab || !usesStrike(ab) || dangerGuard(ab) || !spare(ab)) continue;
+      if (ab.kind === 'guard' && this.braceTicks > 0) continue;
+      choices.push(ab);
     }
+    const priority = playstyle?.autoPriority?.(this, tgt, true);
+    const next = chooseAutoStrike(this, tgt, choices, priority);
+    if (next) use(next);
   }
 
   _autoAbility(filter, biggestFirst = false) {
-    if (this.casting || this.arenaDuel || manualComboPending(this)) return false;
+    if (this.aim?.skill || this.casting || this.arenaDuel || manualComboPending(this)) return false;
     const queued = this.queuedAbility || this._queuedAbilityArm;
     if (queued && !ABILITY_BY_ID[queued.id]?.alternate) return false;
     // A queued alternate can be waiting for a foe while Auto Battle rests.
     // Healing without a strike leaves the player's queued attack intact.
-    const ready = this.currentAbilities().filter((ab) => ab.kind !== 'passive' && filter(ab) && autoSkillAllowed(this, ab) && (!queued || (ab.kind === 'heal' && !ab.strike))
+    const ready = this.currentAbilities().filter((ab) => ab.kind !== 'passive' && !ab.setSkill && filter(ab) && autoSkillAllowed(this, ab) && (!queued || (ab.kind === 'heal' && !ab.strike))
       && (!(ab.kind === 'attack' || ab.strike) || (!this._attackMotion && !this._waitForBasic()))
       && (ab.kind !== 'guard' || this.braceTicks <= 0)
       && (!ab.strike || (!this._strikeAb && !this.armedAbility)) && this.abilityUnlocked(ab)
