@@ -7,8 +7,8 @@ import { drawWeaponInlay } from '../render/weaponGrowth.js';
 const bonus = ({ step, stat }, rank) => `+${step * rank}% ${GROWTH_LABEL[stat]}`;
 const setting = (rank, path) => rank ? `${INSETS[path].name} ${SETTINGS[rank - 1].name}` : 'Unforged';
 
-export function openWeaponGrowth(ui) {
-  const game = ui.game, back = ui.rememberModal?.();
+export function openWeaponGrowth(ui, back = ui.rememberModal?.()) {
+  const game = ui.game;
   let family, pick, feedback = '';
   const render = body => {
     const hands = ['weapon', 'shield'].map(slot => weaponTypeOf(game.equipment.get(slot)));
@@ -16,7 +16,7 @@ export function openWeaponGrowth(ui) {
     if (!types.includes(family)) { family = types[0]; pick = null; }
     const plan = growthPlan(game, family);
     if (!plan) {
-      body.textContent = 'Equip a weapon to start its evolution. Defeat monsters with it to unlock your first inlay.';
+      body.textContent = `Equip a weapon and defeat ${SETTINGS[0].kills} monsters with it to unlock your first inlay. Forged bonuses stay with that weapon type when you swap gear.`;
       return;
     }
     const { id, rank, path, next } = plan;
@@ -108,5 +108,5 @@ export function openWeaponGrowth(ui) {
     };
     update();
   };
-  ui.openModal('Weapon evolution', render, { back });
+  ui.openModal('Weapon growth', render, { back });
 }
