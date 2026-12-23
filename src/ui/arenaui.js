@@ -82,6 +82,8 @@ export function openArena(ui, tab = 'live', notice = '', kept = null, invitation
       const lobbyTab = tab;
       const scene = {
         open: (info) => openPvpScene(ui, info),
+        bindSkillHover: (button, read) => ui.bindSkillHover(button, read),
+        hideSkillHover: () => ui.hideTooltip(),
         closeWindow: () => { if (ui.modal === modal) ui.closeModal(); },
         back: (text) => openArena(ui, lobbyTab, text, picks),
       };

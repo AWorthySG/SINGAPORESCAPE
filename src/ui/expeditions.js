@@ -5,7 +5,7 @@ import { TOWN_RAIDS } from '../data/townRaids.js';
 import { OVERSEAS_CREATURES } from '../data/overseasCreatures.js';
 import { getItem } from '../data/items.js';
 import { startTownRaid, goToRaidFoe } from '../game/townRaid.js';
-import { raidCargo, startRaidSupplies, claimRaidSupplies, raidSupplyState, raidSupplyReward } from '../game/raidSupplies.js';
+import { raidCargo, RAID_COIN_BONUS, startRaidSupplies, claimRaidSupplies, raidSupplyState, raidSupplyReward } from '../game/raidSupplies.js';
 import { openCountryMap } from './countryMap.js';
 import { drawRide, hasCab } from '../render/vehicleRide.js';
 import { expeditionReward, expeditionQuality } from '../data/expeditionRewards.js';
@@ -110,6 +110,7 @@ export function openRaidSupplies(ui, back = null, receipt = '') {
       'Supply routes · ' + claimed.length + '/2 reported', goal,
       complete ? 'You can raid any town again for cargo and coins. Clear higher difficulties for larger hauls.'
         : 'Singapore’s stallholders need fresh supplies. Clear one town in each country and report each shipment in Singapore. Keep the goods for your own recipes and gear.');
+    el(root, 'p', 'hint', 'On each street, use Go to mark or move onto the mint square before the foe falls. Each objective adds local materials and +' + RAID_COIN_BONUS + '% coins on victory. Secure all three to double the base cargo. Watch for a new attack pattern at half boss HP.');
     if (receipt) el(root, 'p', 'hint', 'Shipment reported · ' + receipt).setAttribute('role', 'status');
     if (complete) {
       button(root, country ? 'Local map' : 'Overseas travel', () => country ? ui.openWorldMap() : openOverseas(ui), 'primary');

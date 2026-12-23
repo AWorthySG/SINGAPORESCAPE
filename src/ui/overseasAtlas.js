@@ -4,15 +4,17 @@ import { expeditionReward } from '../data/expeditionRewards.js';
 import { getItem } from '../data/items.js';
 import { portArtSrc } from '../data/portArchitecture.js';
 import { TOWN_RAIDS } from '../data/townRaids.js';
-import { raidCargo } from '../game/raidSupplies.js';
+import { raidCargo, RAID_COIN_BONUS } from '../game/raidSupplies.js';
+import { RAID_PLANS, raidTask } from '../game/raidObjectives.js';
+import { PORT_BY_NODE } from '../data/portResources.js';
 import { entryIssue } from '../game/expeditions.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { overseasGoal, followOverseasGoal } from '../game/overseasQuests.js';
-import { actorPortrait } from '../render/sprites.js';
+import { actorPortrait, catalogueNodeArt } from '../render/sprites.js';
 import { openOverseasQuests } from './overseasQuests.js';
 
 const distance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-const layers = ['Towns', 'Landmarks', 'Bosses', 'Monsters', 'Resources'];
+const layers = ['Towns', 'Landmarks', 'Bosses', 'Monsters', 'Resources', 'Local finds'];
 const directions = 'The blue dot is you. Tap the map to mark a destination.';
 
 // Map entries retain their real targets. A monster can wander and a tree can
@@ -33,9 +35,10 @@ export function overseasPlaces({ world, player, npcs }, layer) {
       }));
   }
   const nearest = new Map();
-  const gathering = layer === 'Resources';
+  const gathering = layer === 'Resources' || layer === 'Local finds';
   for (const at of gathering ? world.objects : npcs) {
     const def = at.def;
+    if (layer === 'Local finds' && !PORT_BY_NODE[at.objId]) continue;
     if (gathering ? !def.skill : !def.attackable || at.temporary || at.ally || !!def.boss !== (layer === 'Bosses')) continue;
     const key = gathering ? at.objId : at._homeProfile ? at.npcId + ':' + at._homeProfile.zone : at.npcId;
     const waiting = gathering ? !!at.depleted : !at.alive;
@@ -45,7 +48,7 @@ export function overseasPlaces({ world, player, npcs }, layer) {
   }
   return [...nearest.values()].sort((a, b) => distance(player, a.at) - distance(player, b.at))
     .map(place => ({ ...place, picture: gathering
-      ? place.at.art?.startsWith('overseas/') ? { src: portArtSrc(place.at.art) } : null
+      ? place.at.art?.startsWith('overseas/') ? { src: portArtSrc(place.at.art) } : catalogueNodeArt(place.at.objId)
       : actorPortrait(place.at) }));
 }
 
@@ -138,16 +141,34 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       if (issue) { hint.textContent = issue; return; }
       ui.openTownRaid(place.id, difficulty.selectedIndex);
     });
+    const plan = node(board, 'details', 'plan');
+    const planLabel = node(plan, 'summary', 'plan-label');
+    const planBody = node(plan, 'div', 'plan-body');
     function previewRaid() {
       const place = TOWN_RAIDS.find(t => t.id === selected.town?.id);
-      cargo.hidden = !place || !!game.townRaid;
+      plan.hidden = cargo.hidden = !place || !!game.townRaid;
       if (cargo.hidden) return;
       const tier = difficulty.selectedIndex;
       const goods = raidCargo(place, tier).map(([id, qty]) => qty + ' × ' + getItem(id).name);
       goods.push(EXPEDITION_TIERS[tier].coins + ' coins');
       if (!game.expeditions?.[place.id]?.[tier]) goods.push('First clear · ' + getItem(expeditionReward(place.id)).name);
       cargo.textContent = goods.join(' · ');
-      hint.textContent = 'Defeat three marked foes using your own HP and supplies. Stay within 16 tiles of ' + place.name + '.';
+      const record = game.expeditions?.[place.id]?.[tier];
+      const best = record ? ' · Best ' + (record.secured || 0) + '/3 · ' + (record.best / 1000).toFixed(1) + 's' : '';
+      planLabel.textContent = 'Optional objectives · Up to +' + (3 * RAID_COIN_BONUS) + '% coins' + best;
+      planBody.replaceChildren();
+      const [drop, amount] = raidCargo(place, tier, 1).at(-1);
+      node(planBody, 'p', 'reward', 'Each objective earns ' + amount + ' × ' + getItem(drop).name +
+        ' and +' + RAID_COIN_BONUS + '% coins on victory. Secure all three to double the base cargo too.');
+      for (const [district, foe] of [place.mini, place.defender, place.boss].entries()) {
+        const task = raidTask(place, district);
+        const row = node(planBody, 'div', 'street');
+        node(row, 'strong', 'street-name', (district + 1) + ' · ' + place.districts[district] + ' · ' + foe[1]);
+        node(row, 'span', 'task', task.name + ' · ' + task.instruction + '. ' + task.effect + '.');
+      }
+      const { phase, hint: dodge } = RAID_PLANS[place.id];
+      node(planBody, 'p', 'phase', place.boss[1] + ' at 50% HP · ' + phase + '. ' + dodge);
+      hint.textContent = 'Defeat three foes within 16 tiles of town centre. Reach the mint marks before each victory for extra cargo.';
     }
     difficulty.onchange = previewRaid;
     const goal = button(board, 'goal', '', () => showQuest(selected.town?.id));
@@ -188,7 +209,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       }
       if (selected.questId) {
         walk.hidden = !step;
-        controls.hidden = cargo.hidden = true;
+        controls.hidden = plan.hidden = cargo.hidden = true;
         walk.textContent = 'Go to quest';
         if (step) {
           selected.at = step;
@@ -205,8 +226,10 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       walk.textContent = selected.sight ? 'Visit' : obj ? 'Go to resource' : 'Walk here';
       const loc = world.zoneAt(at.x, at.y)?.name || world.country;
       const def = at.def;
+      const local = obj && PORT_BY_NODE[obj.objId];
+      const level = def?.level || def?.catches?.[0]?.level || 1;
       const info = selected.district || (!def ? loc : (obj ? SKILL_BY_ID[def.skill]?.name || def.skill : def.boss ? 'Boss' : 'Monster')
-        + ' · Lv ' + (def.level || 1) + ((obj ? at.depleted : !at.alive) ? ' · Respawning' : ''));
+        + ' · Lv ' + level + (local ? ' · ' + local.name : '') + ((obj ? at.depleted : !at.alive) ? ' · Respawning' : ''));
       summary.textContent = (town ? inTown ? 'In town' : 'Enter town to raid' : info) + ' · ' + at.x + ', ' + at.y;
     }
 
@@ -225,7 +248,8 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       const step = place.town && overseasGoal(game, place.town.id);
       goal.hidden = !step;
       if (step) goal.textContent = 'Show quest · ' + step.text;
-      hint.textContent = place.sight?.def.examine || directions;
+      const local = place.obj && PORT_BY_NODE[place.obj.objId];
+      hint.textContent = local ? local.use : place.sight?.def.examine || directions;
       if (place.town) {
         difficulty.replaceChildren();
         const cleared = game.expeditions?.[place.town.id]?.length || 0;

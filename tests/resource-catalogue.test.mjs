@@ -49,7 +49,7 @@ test('Wildlife tracks shows each habitat with a painted find and a crafting use'
 test('regional materials have country search, a gather source and a level-one workshop use', () => {
   const g = player();
   const recipes = recipesFor('crafting');
-  assert.equal(new Set(PORT_RESOURCES.map(r => r.drop)).size, 8);
+  assert.equal(new Set(PORT_RESOURCES.map(r => r.drop)).size, 20);
   for (const { node, id, drop, country, location, count = 1, result, qty } of PORT_RESOURCES) {
     const row = atNode(resourceCatalogue(g, node.skill), drop, id);
     assert.ok(row.xp > 0 && !row.bonus, drop);

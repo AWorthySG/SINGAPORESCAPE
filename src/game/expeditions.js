@@ -2,7 +2,7 @@ import { EXPEDITIONS, EXPEDITION_TIERS } from '../data/expeditions.js';
 import { TOWN_RAIDS } from '../data/townRaids.js';
 import { expeditionReward, expeditionQuality } from '../data/expeditionRewards.js';
 import { getItem } from '../data/items.js';
-import { raidCargo, raidSupplyState } from './raidSupplies.js';
+import { raidCargo, RAID_COIN_BONUS, raidSupplyState } from './raidSupplies.js';
 import { dpsNow, hitReductionNow } from './statsheet.js';
 
 const destinations = new Set([...EXPEDITIONS, ...TOWN_RAIDS]);
@@ -11,14 +11,16 @@ const destinations = new Set([...EXPEDITIONS, ...TOWN_RAIDS]);
 // unfinished fights survive a reload. A tier requires every earlier one.
 export function readExpeditions(raw) {
   const book = {};
-  for (const { id } of destinations) {
+  for (const { id, country } of destinations) {
     const rows = raw?.[id];
     if (!Array.isArray(rows)) continue;
     const records = [];
     for (const row of rows.slice(0, EXPEDITION_TIERS.length)) {
       if (!Number.isSafeInteger(row?.wins) || row.wins < 1 ||
           !Number.isSafeInteger(row.best) || row.best < 1) break;
-      records.push({ wins: Math.min(row.wins, 999999), best: row.best, clean: row.clean === true });
+      const record = { wins: Math.min(row.wins, 999999), best: row.best, clean: row.clean === true };
+      if (country && Number.isInteger(row.secured) && row.secured > 0 && row.secured <= 3) record.secured = row.secured;
+      records.push(record);
     }
     if (records.length) book[id] = records;
   }
@@ -217,18 +219,21 @@ export function payExpedition(g, run) {
   const old = rows[run.tier];
   const time = Math.max(1, Math.round(run.elapsed));
   const best = Math.min(time, old?.best ?? Infinity);
-  const coins = expeditionCoins(run.rules, run.risk);
+  const secured = run.place.country && Number.isInteger(run.secured) && run.secured >= 1 && run.secured <= 3 ? run.secured : 0;
+  const coins = secured ? Math.round(run.rules.coins * (1 + secured * RAID_COIN_BONUS / 100)) : expeditionCoins(run.rules, run.risk);
   const item = old ? null : expeditionReward(id);
   const quality = expeditionQuality(run.tier);
   rows[run.tier] = { wins: Math.min(999999, (old?.wins || 0) + 1), best, clean: !!old?.clean || !run.wounds };
-  const cargo = raidCargo(run.place, run.tier);
+  const top = Math.max(secured, old?.secured || 0);
+  if (top) rows[run.tier].secured = top;
+  const cargo = raidCargo(run.place, run.tier, secured);
   if (cargo.length) {
     const quest = raidSupplyState(g);
     const stamp = quest.active && !quest.pending && !quest.claimed.includes(run.place.country);
     if (stamp) g.raidSupplies = { ...quest, pending: id };
     for (const [resource, qty] of cargo) g.inventory.add(resource, qty);
     const receipt = cargo.map(([resource, qty]) => qty + ' × ' + getItem(resource).name).join(', ');
-    g.msg('Raid cargo · ' + receipt + (stamp ? '. Return to Singapore to claim your shipment reward.' : '.'), 'level');
+    g.msg((secured === 3 ? 'Double cargo · ' : 'Raid cargo · ') + receipt + (stamp ? '. Return to Singapore to claim your shipment reward.' : '.'), 'level');
     if (stamp) g.bus.emit('quest');
   }
   g.inventory.add('coins', coins);

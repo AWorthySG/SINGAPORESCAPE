@@ -67,7 +67,7 @@ export const portArtSrc = key => 'assets/' + key + '.webp';
 export const worksiteKey = id => 'overseas/worksites/' + id;
 
 // Shared activities keep their real node IDs and tool/loot rules. The
-// existing eight regional specialties already have their own bespoke art.
+// regional specialities have their own artwork in the resource catalogue.
 export const PORT_TREES = ['rain_tree', 'teak', 'mahogany', 'sea_apple_tree', 'mangrove', 'meranti_tree', 'tree'];
 export const PORT_ORES = ['tin_rock', 'copper_rock', 'iron_rock', 'limestone_rock', 'silver_rock', 'granite_rock', 'coal_rock', 'laterite_rock', 'gold_rock', 'clay_rock'];
 export const PORT_REEFS = ['shell_shallows', 'oyster_bed', 'sea_glass_cove', 'coral_garden', 'pearl_oyster_reef', 'dragon_coral_reef'];

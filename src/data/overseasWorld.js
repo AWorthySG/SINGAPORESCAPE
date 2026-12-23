@@ -2,7 +2,7 @@
 // a crossing on the travel chart also leads to the right town on foot.
 import { TERRAIN as T } from './terrain.js';
 import { PORT_SIGHTS, PORT_BOXES, PORT_REEFS, portArtKey, worksiteArt, worksiteKey } from './portArchitecture.js';
-import { PORT_RESOURCES } from './portResources.js';
+import { PORT_EXTRAS, PORT_RESOURCES } from './portResources.js';
 import { TOWN_RAIDS } from './townRaids.js';
 import { mulberry32 } from './world.js';
 
@@ -25,31 +25,31 @@ const LANDS = {
   ],
 };
 
-// Both the story quarry and a second local species live just outside town.
+// Each town has two low-level encounters and a stronger local pack.
 // Raid foes also have permanent, independent open-world encounters.
 const DISTRICTS = {
   johor_bahru: {
-    grove: 'Danga', timber: 'rain_tree', ore: 'limestone_rock', crop: 'coconut_garden',
+    native: 'my_kaya_otter', grove: 'Danga', timber: 'rain_tree', ore: 'limestone_rock', crop: 'coconut_garden',
     mobs: ['my_bakery_binturong', 'my_danga_skipper'],
   },
   melaka: {
-    grove: 'Bukit Cina', timber: 'teak', ore: 'silver_rock', crop: 'palm_garden',
+    native: 'my_tile_terrapin', grove: 'Bukit Cina', timber: 'teak', ore: 'silver_rock', crop: 'palm_garden',
     mobs: ['my_bell_civet', 'my_porcelain_myna'],
   },
   george_town: {
-    grove: 'Penang Hill', timber: 'mahogany', ore: 'granite_rock', crop: 'nutmeg_garden',
+    native: 'my_jetty_roller', grove: 'Penang Hill', timber: 'mahogany', ore: 'granite_rock', crop: 'nutmeg_garden',
     mobs: ['my_paint_langur', 'my_nutmeg_glider'],
   },
   batam: {
-    grove: 'Sekupang', timber: 'sea_apple_tree', ore: 'coal_rock', crop: 'coffee_garden',
+    native: 'id_welder_gecko', grove: 'Sekupang', timber: 'sea_apple_tree', ore: 'coal_rock', crop: 'coffee_garden',
     mobs: ['id_spark_slug', 'id_sekupang_ray'],
   },
   tanjung_pinang: {
-    grove: 'Bintan', timber: 'mangrove', ore: 'laterite_rock', crop: 'coconut_garden',
+    native: 'id_reef_puffer', grove: 'Bintan', timber: 'mangrove', ore: 'laterite_rock', crop: 'coconut_garden',
     mobs: ['id_pier_fiddler', 'id_bintan_lory'],
   },
   pekanbaru: {
-    grove: 'Siak', timber: 'meranti_tree', ore: 'gold_rock', crop: 'cacao_garden',
+    native: 'id_durian_bat', grove: 'Siak', timber: 'meranti_tree', ore: 'gold_rock', crop: 'cacao_garden',
     mobs: ['id_sago_boar', 'id_siak_whiskers'],
   },
 };
@@ -118,14 +118,14 @@ function coastalWater(country, x, y) {
 // Each mountain or headland has a hand-picked encounter and access trail.
 const OUTPOSTS = {
   Malaysia: [
-    ['Perak Highlands', 121, 38, 'my_perak_hornbill', 'my_porcelain_myna', 12000],
-    ['Titiwangsa Ridge', 166, 64, 'my_cloud_leopard', 'my_nutmeg_glider', 5000],
-    ['Endau Forest', 213, 105, 'my_endau_tapir', 'my_paint_langur', 8000],
+    ['Perak Highlands', 121, 38, 'my_perak_hornbill', 'my_porcelain_myna', 12000, 'my_gold_frog'],
+    ['Titiwangsa Ridge', 166, 64, 'my_cloud_leopard', 'my_nutmeg_glider', 5000, 'my_cloud_serow'],
+    ['Endau Forest', 213, 105, 'my_endau_tapir', 'my_paint_langur', 8000, 'my_resin_stag'],
   ],
   Indonesia: [
-    ['Siak Wetlands', 30, 94, 'id_swamp_gavial', 'id_siak_whiskers', 8750],
-    ['Bintan Highlands', 258, 52, 'id_bauxite_guard', 'id_bintan_lory', 43000],
-    ['Riau Lowlands', 93, 174, 'id_rafflesia_matron', 'id_sago_boar', 6500],
+    ['Siak Wetlands', 30, 94, 'id_swamp_gavial', 'id_siak_whiskers', 8750, 'id_pitcher_maw'],
+    ['Bintan Highlands', 258, 52, 'id_bauxite_guard', 'id_bintan_lory', 43000, 'id_ore_butterfly'],
+    ['Riau Lowlands', 93, 174, 'id_rafflesia_matron', 'id_sago_boar', 6500, 'id_peat_elephant'],
   ],
 };
 
@@ -142,7 +142,10 @@ export function buildOverseasWorld(country, chart) {
   });
   route(terrain, points);
   const objects = [], npcSpawns = [], zones = [], resourceZones = [];
-  const local = Object.fromEntries(PORT_RESOURCES.filter(r => r.country === country).map(r => [r.node.type, r.id]));
+  // The original four regional resources still populate the wilderness.
+  // Town and outpost specialities only grow at their own marked sites.
+  const local = Object.fromEntries(PORT_RESOURCES
+    .filter(r => r.country === country && !PORT_EXTRAS.includes(r)).map(r => [r.node.type, r.id]));
   const occupied = new Set();
   const put = (objId, x, y, extra) => {
     const art = extra?.art || worksiteArt(country, objId);
@@ -306,6 +309,51 @@ export function buildOverseasWorld(country, chart) {
       else put(pick(random() < 0.65 ? [local.tree, local.tree, local.rock] : [local.hunt, local.forage]), x, y);
     }
   }
+  // Fill unused tiles after the seeded pass. Existing hunting grounds,
+  // paths and gathering routes stay in place when a new site is added.
+  function fieldSite(name, species, cx, cy, mx, my) {
+    const resource = PORT_EXTRAS.find(r => r.country === country && r.location === name);
+    const { id, node } = resource;
+    const dive = node.type === 'dive';
+    const open = i => !occupied.has(i) && terrain[i] !== T.WATER;
+    const nearby = (x, y, radius) => {
+      const points = [];
+      for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+        const i = index(x + dx, y + dy);
+        if (occupied.has(i) || terrain[i] === T.PATH || terrain[i] === T.WOOD) continue;
+        points.push({ x: x + dx, y: y + dy, i, d: dx * dx + dy * dy });
+      }
+      return points.sort((a, b) => a.d - b.d);
+    };
+    let count = 0;
+    for (const point of nearby(cx, cy, 5)) {
+      const { i } = point;
+      // Diving is done from a dry bank. Other nodes leave an open ring
+      // for the gatherer, even when the resource itself blocks movement.
+      const usable = dive ? terrain[i] === T.WATER && around.some(d => open(i + d))
+        : open(i) && neighbours.every(d => open(i + d));
+      if (!usable) continue;
+      put(id, point.x, point.y);
+      if (++count === 8) break;
+    }
+    resourceZones.push({ id, name: name + ' · ' + node.name, skill: node.skill, cx, cy, count, ...rect(cx, cy, 5, 5) });
+    let animals = 0;
+    for (const point of nearby(mx, my, 4)) {
+      if (!open(point.i) || !around.every(d => open(point.i + d))) continue;
+      spawn(species, point.x, point.y, 2, passive);
+      if (++animals === 4) break;
+    }
+  }
+  for (const { id, name, x, y } of towns) {
+    const side = id === 'pekanbaru' ? -1 : 1;
+    const inlet = id === 'tanjung_pinang';
+    fieldSite(name, DISTRICTS[id].native, x + (inlet ? 15 : -11 * side), y - (inlet ? 13 : 17),
+      x + 12 * side, y - 20);
+  }
+  for (const [name, x, y, , , , species] of OUTPOSTS[country]) {
+    fieldSite(name, species, x - 9, y + 6, x + 7, y - 6);
+  }
+
   zones.push({ name: chart.region, x0: 0, y0: 0, x1: WIDTH - 1, y1: HEIGHT - 1 });
   const spawnPoint = { x: towns[0].x, y: towns[0].y };
   return { layout: 'overseas', country, width: WIDTH, height: HEIGHT, mapHeight: HEIGHT,

@@ -1,7 +1,7 @@
 import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { questPayout } from '../data/questRewards.js';
 import { TOWN_RAIDS } from '../data/townRaids.js';
-import { PORT_BY_TOWN } from '../data/portResources.js';
+import { PORT_BY_TOWN, PORT_EXTRAS } from '../data/portResources.js';
 import { awardQuestPayout } from './questRewards.js';
 
 // Normal hauls. The two arrival ports give ingredients a beginner can use
@@ -15,10 +15,20 @@ const cargo = {
   pekanbaru: [['cacao_pod', 2], ['tapioca', 2]],
 };
 
-export function raidCargo(place, tier) {
+export const RAID_COIN_BONUS = 20;
+
+export function raidCargo(place, tier, secured = 0) {
   if (!TOWN_RAIDS.includes(place) || !Number.isInteger(tier) || !EXPEDITION_TIERS[tier]) return [];
   const { drop, count = 1 } = PORT_BY_TOWN[place.id];
-  return [...cargo[place.id], [drop, count]].map(([id, quantity]) => [id, quantity * (tier + 1)]);
+  const multiplier = (tier + 1) * (secured === 3 ? 2 : 1);
+  const haul = [...cargo[place.id], [drop, count]].map(([id, quantity]) => [id, quantity * multiplier]);
+  if (Number.isInteger(secured) && secured > 0 && secured <= 3) {
+    const local = PORT_EXTRAS.find(r => r.country === place.country && r.location === place.name);
+    // One usable recipe batch for each objective. A perfect run doubles
+    // the original manifest, independently of the new local harvest.
+    haul.push([local.drop, (local.count || 1) * secured * (tier + 1)]);
+  }
+  return haul;
 }
 
 const countries = new Set(TOWN_RAIDS.map(town => town.country));

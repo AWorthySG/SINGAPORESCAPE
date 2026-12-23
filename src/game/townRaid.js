@@ -5,6 +5,7 @@ import { chebyshev } from '../core/utils.js';
 import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { TOWN_RAIDS } from '../data/townRaids.js';
 import { entryIssue, payExpedition } from './expeditions.js';
+import { advanceStreet, streetObjective } from './raidObjectives.js';
 import { dpsNow } from './statsheet.js';
 
 // The central crossroads and the road south of it are open in all six
@@ -50,7 +51,11 @@ function deploy(g, raid) {
   foe.aoeCooldown = 5;
   foe.specialCooldown = foe._mechCd = Infinity;
   raid.foe = foe;
+  raid.objective = streetObjective(raid);
+  raid.silencedUntil = 0;
   g.msg(`${place.name} · ${district + 1}/3 · Defeat ${name} at ${place.districts[district]}.`, 'system');
+  const { name: task, instruction, effect } = raid.objective;
+  g.msg(`Optional · ${task}. ${instruction} before defeating ${name}. ${effect} and earn bonus cargo on victory.`, 'system');
   g.bus.emit('quest');
   return true;
 }
@@ -61,7 +66,7 @@ export function startTownRaid(g, place, tier) {
     place, tier, rules: EXPEDITION_TIERS[tier], cls: g.jobClass, world: g.world,
     town: g.world.towns.find(t => t.id === place.id), district: 0, cleared: 0, foe: null,
     level: g.fightLevel(), dps: Math.max(1, dpsNow(g).perSec), life: g.maxHp(),
-    started: g.tickCount, wounds: 0, paid: false,
+    started: g.tickCount, wounds: 0, paid: false, secured: 0, rally: null,
   };
   // A pending trip or auto-gather route would immediately lead the player
   // away from the three streets. Normal controls remain available.
@@ -124,7 +129,17 @@ export function tickTownRaid(g) {
   if (!raid) return;
   if (!onSite(g, raid) || !raid.foe?.alive || !g.hasNpc(raid.foe)) {
     stopTownRaid(g, 'Raid ended. Return to ' + raid.place.name + ' to try again.');
+    return;
   }
+  if (!raid.paid && raid.foe.hp > 0) advanceStreet(g, raid);
+}
+
+export function goToRaidObjective(g) {
+  const raid = g.townRaid;
+  if (!raid || raid.paid || raid.objective.done || !onSite(g, raid) ||
+      !raid.foe.alive || raid.foe.hp <= 0 || !g.hasNpc(raid.foe)) return false;
+  const { x, y } = raid.objective;
+  return g.walkTo({ x, y });
 }
 
 export function goToRaidFoe(g) {
@@ -155,6 +170,6 @@ export function defeatRaidFoe(g, foe) {
   raid.elapsed = Math.max(1, g.tickCount - raid.started) * TICK_MS;
   const prize = payExpedition(g, raid);
   stopTownRaid(g, prize ? null : 'Raid ended without a reward.');
-  if (prize) g.banner(`<span class="big">${raid.place.name} secured!</span>Raid cargo added to your Bag`);
+  if (prize) g.banner(`<span class="big">${raid.place.name} secured!</span>${raid.secured}/3 objectives · ${prize.coins} coins + cargo`);
   return !!prize;
 }

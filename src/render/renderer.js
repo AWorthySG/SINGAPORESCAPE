@@ -15,6 +15,7 @@ import { buildingSun } from './streetdepth.js';
 import { collectBoardwalkRails, drawBoardwalkSurface } from './boardwalk.js';
 import { gameNow } from '../core/loop-controller.js';
 import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 54000 -> "54K"
+import { drawRaidMarker } from './raidMarker.js';
 import { MONUMENT_ART_BOX, TILE, TICK_MS } from '../config.js';
 import { drawBossGlow } from './hazardart.js';
 import { drawAimArrow, drawMarker } from './markerart.js';
@@ -3341,6 +3342,7 @@ export class Renderer {
     // Aim guides and hazard warnings still draw over it.
     const raidFoe = game.townRaid?.foe;
     if (raidFoe?.alive && raidFoe.hp > 0 && game.player.alive && !game.photoMode) {
+      drawRaidMarker(ctx, game.townRaid.objective, ox, oy);
       const c = raidFoe.renderCenter(this._actorCenter ||= {});
       const sc = worldCreatureScale(raidFoe.def), radius = Math.max(24, 24 * sc);
       ctx.save();

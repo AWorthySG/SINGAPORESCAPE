@@ -355,6 +355,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     }
     run.board = mountLiveBoard(host, {
       priority,
+      bindSkillHover: scene?.bindSkillHover, hideSkillHover: scene?.hideSkillHover,
       seat: room.seat, users: room.users, practice, onLeave: leave, auto: !!run.connection?.auto,
       onAuto: on => { if (session === run) run.connection?.setAuto(on); },
       send: (...args) => { if (session === run) run.connection?.send(...args); },

@@ -7,7 +7,8 @@ import { NPCS } from '../src/data/npcs.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { TOWN_RAIDS } from '../src/data/townRaids.js';
 import { OVERSEAS_BOARDS } from '../src/data/overseasQuests.js';
-import { PORT_RESOURCES } from '../src/data/portResources.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
+import { PORT_EXTRAS, PORT_RESOURCES } from '../src/data/portResources.js';
 import { buildOverseasWorld } from '../src/data/overseasWorld.js';
 import malaysia from '../src/data/travelMalaysia.js';
 import indonesia from '../src/data/travelIndonesia.js';
@@ -40,8 +41,9 @@ for (const [country, chart] of [['Malaysia', malaysia], ['Indonesia', indonesia]
     assert.deepEqual(world.towns.map(t => t.id), TOWN_RAIDS.filter(t => t.country === country).map(t => t.id));
     const distance = walkingDistance(world);
     const local = PORT_RESOURCES.filter(r => r.country === country);
-    assert.deepEqual(local.map(r => r.node.skill).sort(), ['foraging', 'hunter', 'mining', 'woodcutting']);
-    for (const { id, country: origin, drop } of PORT_RESOURCES) {
+    assert.equal(local.length, 10);
+    assert.deepEqual(local.filter(r => !PORT_EXTRAS.includes(r)).map(r => r.node.skill).sort(), ['foraging', 'hunter', 'mining', 'woodcutting']);
+    for (const { id, country: origin, drop, node } of PORT_RESOURCES) {
       const nodes = world.objects.filter(o => o.objId === id);
       if (country !== origin) {
         assert.equal(nodes.length, 0, id + ' belongs to ' + origin);
@@ -49,8 +51,9 @@ for (const [country, chart] of [['Malaysia', malaysia], ['Indonesia', indonesia]
       }
       assert.ok(nodes.length >= 3, id + ' has several gathering sites');
       const def = nodes[0].def;
-      assert.equal(def.level, 1);
-      assert.equal(def.type === 'hunt' ? def.gives[0].id : def.gives, drop);
+      if (PORT_EXTRAS.some(r => r.id === id)) assert.equal(nodes.length, 8, id);
+      assert.equal(def.catches?.[0].level ?? def.level, resourceLevel(node.level ?? 1));
+      assert.equal(def.catches?.[0].id ?? (def.type === 'hunt' ? def.gives[0].id : def.gives), drop);
       assert.ok(nodes.some(o => Math.min(distance(o.x + 1, o.y), distance(o.x - 1, o.y),
         distance(o.x, o.y + 1), distance(o.x, o.y - 1)) < Infinity), id + ' can be reached');
     }
