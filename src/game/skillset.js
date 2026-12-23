@@ -1,7 +1,7 @@
 import { SKILL_IDS, SKILL_BY_ID, startLevel } from '../data/skills.js';
 import { skillLevelForXp, skillXpForLevel, maxLevelFor, maxXpFor, pastCapXpMult,
   legacyEquivalentXp, legacyLevelForXp, migrateSkillXp, SKILL_XP_REVISION } from '../data/xp.js';
-import { XP_RATE, LIFE_XP_BOOST, RESOURCE_XP_MULT } from '../config.js';
+import { XP_RATE, LIFE_TRAINING_MULT, LIFE_XP_BOOST, RESOURCE_XP_MULT } from '../config.js';
 
 // Only opt in at the action that actually gathers or processes resources.
 // Shared guide rows also cover non-resource activities like Prayer and Agility.
@@ -43,10 +43,15 @@ export class Skills {
   /** Life skills (everything outside the Combat group) earn more past 99, at the
    *  rate each level's cost grows, so a level past 99 takes about as long as
    *  98->99 did. Combat skills, Prayer and Slayer keep their combat pace.
-   *  Agility is left out: Dance combat XP goes into it, so its courses
-   *  and Marks of grace apply pastCapXpMult themselves (Game.resolveAgility). */
-  lifeXpMult(id) {
-    return SKILL_BY_ID[id]?.group !== 'combat' && id !== 'agility' ? pastCapXpMult(this.level(id)) * LIFE_XP_BOOST : 1;
+   *  Agility courses apply their own level scaling before the shared
+   *  increase. Dance attacks and dodges keep their original combat XP. */
+  lifeXpMult(id, source) {
+    if (SKILL_BY_ID[id]?.group === 'combat') return 1;
+    if (id === 'agility') {
+      if (source === 'combat' || (source !== 'course' && this.agilityOnly())) return 1;
+      return LIFE_TRAINING_MULT;
+    }
+    return pastCapXpMult(this.level(id)) * LIFE_XP_BOOST;
   }
 
   // Share the exact family and quiz eligibility rules with the Skills tab.
@@ -72,7 +77,7 @@ export class Skills {
     // its preview. Quest rewards and lamps have their own XP sources.
     const mult = source === 'resource' ? resourceXpMult(id) * (this.classProductionXpRate?.(id) ?? 1) : 1;
     const { family, quiz } = this.trainingBonuses(id, source);
-    return amount * XP_RATE * this.lifeXpMult(id) * mult * (1 + family / 100) * (1 + quiz / 100);
+    return amount * XP_RATE * this.lifeXpMult(id, source) * mult * (1 + family / 100) * (1 + quiz / 100);
   }
 
   /** Add experience; fires events; returns the XP really added (after the

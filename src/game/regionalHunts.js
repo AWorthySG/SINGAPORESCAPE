@@ -1,10 +1,11 @@
 import { chebyshev } from '../core/utils.js';
 import { fieldMonsterId } from '../data/fieldEncounters.js';
+import { getNpc } from '../data/npcs.js';
 import { reachableFrom } from '../data/gatheringLayout.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from '../data/monsoonHunts.js';
 import { PARADE_BOSSES, PARADE_MONSTERS } from '../data/paradeHunts.js';
-import { SUMMIT_BOSSES } from '../data/summitHunts.js';
+import { SUMMIT_BOSSES, SUMMIT_MONSTERS } from '../data/summitHunts.js';
 import { TERRAIN } from '../data/world.js';
 import { placementStep } from './bakedPlacements.js';
 import { canInhabit } from './habitats.js';
@@ -22,7 +23,7 @@ export function installRegionalHunts(game, { parade = false, summit = false, exp
   const { world } = game;
   // A prepared island already knows each hunt's tile (bakedPlacements.js),
   // so the clearances the search reads are kept only when it runs.
-  const step = placementStep(world, summit ? 'summitHunts' : parade ? 'paradeHunts' : expansion ? 'regionalHuntsExpansion' : 'regionalHunts');
+  const step = placementStep(world, summit ? 'summitHuntsAndPacks' : parade ? 'paradeHunts' : expansion ? 'regionalHuntsExpansion' : 'regionalHunts');
   const searching = !step.replaying;
   const stations = [...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
   const workSites = searching && !expansion ? world.objects.filter((o) => o.def.skill && !o.wild) : [];
@@ -65,7 +66,7 @@ export function installRegionalHunts(game, { parade = false, summit = false, exp
     const at = world.authoredTile({ x, y });
     // A crowded district or narrow beach may need a smaller clearing.
     // Extend the search across the same district, never into another habitat.
-    const area = expansion && (compact || boss) && world.zones.find(z => z.name === zone);
+    const area = expansion && (summit || compact || boss) && world.zones.find(z => z.name === zone);
     // Some authored shore tiles move across a district boundary on the
     // north-up map. Start inside the requested hunting ground in either atlas.
     if (summit && area) {
@@ -118,8 +119,18 @@ export function installRegionalHunts(game, { parade = false, summit = false, exp
     if (!expansion) for (const tree of world.objectsIn(at.x - radius, at.y - radius, at.x + radius, at.y + radius)) {
       if (isExtraTree(tree)) world.removeObject(tree);
     }
-    const wander = summit ? 0 : WANDER;
-    game.spawnNpc(npcId, at.x, at.y, { wander, overworld: !boss });
+    const wander = summit ? (boss ? 0 : 1) : WANDER;
+    const npc = game.spawnNpc(npcId, at.x, at.y, { wander, overworld: !boss });
+    if (summit && !boss) {
+      // Ordinary district levels were settled earlier. Register these
+      // fixed-level packs without moving a single existing training band.
+      const def = getNpc(npcId);
+      const kinds = game.regionalMonsters.get(zone) || new Map();
+      kinds.set(npcId, def);
+      game.regionalMonsters.set(zone, kinds);
+      game.firstHabitat.set(npcId, def);
+      npc.setHomeProfile(def);
+    }
     world.npcSpawns.push({ npcId, ...at, wander });
     reserveResident(at.x, at.y);
     if (boss) lairs.push(at);
@@ -130,6 +141,10 @@ export function installRegionalHunts(game, { parade = false, summit = false, exp
   // only these lairs need a fresh search. The published island replays it.
   if (summit) {
     for (const b of SUMMIT_BOSSES) put(b.id, ...b.site, b.zone, true);
+    // Give each species a first choice before filling out small groups.
+    for (const side of [0, -1, 1]) for (const m of SUMMIT_MONSTERS) {
+      put(m.id, m.site[0] + side * 3, m.site[1] + side * 2, m.zone);
+    }
     return;
   }
   // Run after the last harvest placements, so even the new lairs cannot

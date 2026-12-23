@@ -10,7 +10,7 @@ import { clearSave } from '../src/game/save.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { TOOL_TIERS } from '../src/data/tooltiers.js';
 import { xpForLevel, pastCapXpMult } from '../src/data/xp.js';
-import { XP_RATE, LIFE_XP_BOOST } from '../src/config.js';
+import { XP_RATE, LIFE_XP_BOOST, LIFE_TRAINING_MULT } from '../src/config.js';
 import { SKILLS } from '../src/data/skills.js';
 import { classProductionXpRate } from '../src/data/classes.js';
 import { chebyshev } from '../src/core/utils.js';
@@ -42,6 +42,25 @@ function standBy(g, obj) {
 }
 const gained = (g, skill, fn) => { const x0 = g.skills.xp[skill]; fn(); return g.skills.xp[skill] - x0; };
 
+test('every life skill awards and previews 25% more over its earlier rate, without raising combat XP', () => {
+  const g = newGame();
+  g.skills.timeMult = () => 1;
+  for (const { id, group } of SKILLS) {
+    if (id === 'strength') continue;
+    const combat = group === 'combat';
+    const oldRate = combat || id === 'agility' ? 1 : 1.5625;
+    const expected = 16 * XP_RATE * oldRate * (combat ? 1 : 1.25);
+    assert.equal(g.skills.xpAtLevel(id, 16), expected, id + ' preview');
+    assert.equal(g.skills.addXp(id, 16), expected, id + ' award');
+  }
+  for (const cls of ['swordsman', 'dancer']) {
+    g.jobClass = cls;
+    assert.equal(g.skills.addXp('agility', 16, 'course'), 16 * XP_RATE * 1.25);
+    assert.equal(g.skills.addXp('agility', 16, 'combat'), 16 * XP_RATE);
+  }
+  assert.equal(g.skills.addXp('agility', 16), 16 * XP_RATE, 'Dance attacks are combat XP');
+});
+
 test('resource awards and previews gain 20% only for gathering and production', () => {
   const g = newGame();
   assert.equal(classProductionXpRate(g.jobClass, 'smithing'), 1.5, 'a Melee class, so the class rate is checked too');
@@ -72,7 +91,7 @@ test('life skills earn 1 + (L-99)/150 more XP past 99; combat skills, Prayer, Sl
   }
   for (const s of ['attack', 'defence', 'hitpoints', 'ranged', 'magic', 'prayer', 'slayer', 'agility']) {
     setLevel(g, s, 249);
-    assert.equal(gained(g, s, () => g.skills.addXp(s, 10)), 10 * XP_RATE, `${s} keeps its pace`);
+    assert.equal(gained(g, s, () => g.skills.addXp(s, 10, 'combat')), 10 * XP_RATE, `${s} keeps its combat pace`);
   }
   // So a level past 99 takes about as long as 98->99 at the same activity.
   const lvlCost = (L) => xpForLevel(L + 1) - xpForLevel(L);
@@ -91,7 +110,7 @@ test('agility: a course obstacle waits for the rest of the lap, and a full lap p
   g.inventory.remove('mark_of_grace', g.inventory.count('mark_of_grace'));
   const scale = g.agilityXpScale(g.skills.level('agility'));
   const zip = gained(g, 'agility', () => g.resolveAgility(find('agility_zip')));
-  assert.ok(Math.abs(zip - 60 * scale * XP_RATE - Math.round(60 * 0.6 * scale) * XP_RATE) < 1, 'the zip-line plus the lap bonus');
+  assert.ok(Math.abs(zip - (60 * scale + Math.round(60 * 0.6 * scale)) * XP_RATE * LIFE_TRAINING_MULT) < 1, 'the zip-line plus the lap bonus');
   assert.ok(g.inventory.has('mark_of_grace'), 'a full lap always finds a mark');
   assert.ok(gained(g, 'agility', () => g.resolveAgility(beam)) > 0, 'a new lap: the beam pays again');
   // Below the zip-line's level the lap is just the obstacles you can use, with no bonus.
@@ -115,7 +134,7 @@ test('agility: a lap run in the world walks from obstacle to obstacle, and 9999 
   for (let i = 0; i < T; i++) { g.update(600); gain += g.skills.xp.agility - base; g.skills.xp.agility = base; g.runEnergy = 100; }
   const marks = g.inventory.count('mark_of_grace');
   assert.ok(marks >= 10, `laps keep going with auto gather on (${marks} marks)`);
-  const perHour = gain * 6000 / T + marks * g.markOfGraceXp() * XP_RATE * 6000 / T;
+  const perHour = (gain + marks * g.skills.xpAtLevel('agility', g.markOfGraceXp(), 'course')) * 6000 / T;
   // From 99 every level takes about the same time, so 99 -> 9999 is ~9900 level-99 levels.
   const hours = 9900 * (xpForLevel(99) - xpForLevel(98)) / perHour;
   assert.ok(hours > 30, `Agility 99 -> 9999 takes ${hours.toFixed(1)} h (it was ~15 h)`);

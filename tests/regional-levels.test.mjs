@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { trainingBand } from '../src/data/trainingBands.js';
+import { SUMMIT_MONSTERS, SUMMIT_PACK_BY_ID } from '../src/data/summitHunts.js';
 import { getNpc, hpScaleFor } from '../src/data/npcs.js';
 import { minimumDropLevel } from '../src/data/dropEquipment.js';
 import { regionalMonster } from '../src/game/regionalLevels.js';
@@ -23,7 +24,13 @@ for (const layout of ['singapore', 'legacy']) {
       const band = trainingBand(zone);
       const def = regionalMonster(game, n.npcId, zone.name);
       const key = zone.name + ' · ' + n.npcId;
-      assert.ok(band && n.def.level >= band.lo && n.def.level <= band.hi, key);
+      const pack = SUMMIT_PACK_BY_ID[n.npcId];
+      if (pack) {
+        assert.equal(n.def.level, pack.level, key);
+        assert.equal(n.def.summitGround, pack.ground, key);
+        assert.equal(n.def.aggressive, false, key);
+        assert.ok(n.def.groundMove.name && !game.world.isBlocked(n.spawnX, n.spawnY), key);
+      } else assert.ok(band && n.def.level >= band.lo && n.def.level <= band.hi, key);
       assert.equal(n.def.level, def.level, key);
       assert.equal(n.def.zone, zone.name, key);
       assert.equal(n.def.hpScale, hpScaleFor(n.def.level), key);
@@ -35,7 +42,12 @@ for (const layout of ['singapore', 'legacy']) {
       }
     }
     const spots = trainingSpots(game);
-    assert.equal(spots.length, counts.size);
+    assert.equal(spots.filter(s => !s.ground).length, counts.size);
+    const packs = spots.filter(s => s.ground);
+    assert.equal(packs.length, 8);
+    assert.equal(SUMMIT_MONSTERS.length, 24);
+    assert.deepEqual(packs.flatMap(s => s.ids), SUMMIT_MONSTERS.map(m => m.id));
+    assert.equal(new Set(SUMMIT_MONSTERS.map(m => m.groundMove.name)).size, 24);
     const route = spots.filter(s => !s.optional);
     for (let i = 1; i < route.length; i++) {
       assert.ok(route[i - 1].hi < route[i].lo, route[i].region);
@@ -43,7 +55,7 @@ for (const layout of ['singapore', 'legacy']) {
     }
     assert.ok(counts.size >= 22 && checked.size > 1500);
     assert.deepEqual(stray, []);
-    for (const level of [1, 2, 3, 5, 9, 10, 16, 20, 30, 52, 70, 100, 130, 179, 260, 405, 650, 920, 1500, 2600, 3950, 4950, 10000]) {
+    for (const level of [1, 2, 3, 5, 9, 10, 16, 20, 30, 52, 70, 100, 130, 179, 260, 405, 650, 920, 1500, 2600, 3950, 4950, 5600, 10000, 30000, 55500, 79500, 99999]) {
       game.fightLevel = () => level;
       const [best] = bestSpotsFor(game, level);
       assert.ok(best && !best.optional && best.lo <= level, 'safe choice at ' + level);
@@ -51,7 +63,7 @@ for (const layout of ['singapore', 'legacy']) {
       assert.equal(pin?.label, best.region, 'map at ' + level);
       const target = fightTarget(game);
       assert.ok(target && !target.champion && !target.def.boss && !game.world.zoneAt(target.spawnX, target.spawnY).wilderness, 'fight at ' + level);
-      assert.ok(target.def.level >= Math.floor(Math.min(4950, level) * .75) && target.def.level <= level + 20, 'suitable at ' + level);
+      assert.ok(target.def.level >= Math.floor(level * .75) && target.def.level <= level + 20, 'suitable at ' + level);
     }
   });
 }

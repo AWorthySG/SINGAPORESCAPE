@@ -203,14 +203,19 @@ test('Skills previews the same combined bonus as a real award without consuming 
   t.after(() => { GOLDEN.on = golden; GATHER_FUN.on = gathering; });
   GOLDEN.on = GATHER_FUN.on = true;
   game.gameHour = () => 10;
-  const base = game.skills.xpAtLevel(skill, 1, 'resource');
+  // The catalogue already includes the 25% permanent bonus. Compare the
+  // full Skills breakdown against the same action before that bonus.
+  const base = game.skills.xpAtLevel(skill, 1, 'resource') / 1.25;
   game.play.rested = 3 * TICK_MS;
   game.play.xpTick = false;
   game.lifePlay.setMode(skill, 'active');
   game.lifePlay.finish(skill, 'active', 1);
   game.gathering.streak = { skill, count: 25, tick: game.tickCount };
   const preview = trainingXpBreakdown(game, skill);
-  assert.equal(preview.total, 4.5 * 1.02);
+  assert.equal(preview.training, 1.25);
+  assert.equal(preview.timers.training, 'Permanent');
+  assert.match(trainingXpHTML(skill, preview), /Life skills<\/span> <b>\+25%<\/b>/);
+  assert.ok(Math.abs(preview.total - 4.5 * 1.02 * 1.25) < 1e-9);
   assert.equal(preview.timers.quiz, '1:00 left');
   assert.equal(preview.timers.golden, '4:10 left');
   assert.equal(preview.timers.rested, '0:02 of training');
@@ -220,7 +225,7 @@ test('Skills previews the same combined bonus as a real award without consuming 
   game.gathering.streak.tick -= 50;
   assert.equal(trainingXpBreakdown(game, skill).timers.streak, '0:01 to gather again');
   game.gathering.streak.tick = game.tickCount;
-  assert.equal(trainingXpBreakdown(game, 'mining').total, 1.5, 'Golden Hours and quiz bonuses are skill-specific');
+  assert.equal(trainingXpBreakdown(game, 'mining').total, 1.5 * 1.25, 'Golden Hours and quiz bonuses are skill-specific');
   assert.equal(game.play.xpTick, false);
   Play.tickPlay(game);
   assert.equal(game.play.rested, 3 * TICK_MS);

@@ -95,3 +95,72 @@ export const SUMMIT_BOSSES = [
 ];
 
 export const SUMMIT_BY_ID = Object.fromEntries(SUMMIT_BOSSES.map(b => [b.id, b]));
+
+// Three ordinary species per training ground. Their exact combat levels
+// sit above the district's normal band and never rescale its residents.
+const pack = (id, name, level, art, sprite, color, hue, habitat, x, y, attack, pattern, delay, lore) => ({
+  id, name, level, art, sprite, color, habitat, site: [x, y], lore,
+  tint: `hue-rotate(${hue}deg) saturate(1.3) brightness(1.08)`,
+  groundMove: { name: attack, pattern, delay },
+});
+const ground = (name, zone, ...packs) => packs.map(m => ({ ...m, ground: name, zone }));
+
+export const SUMMIT_MONSTERS = [
+  ...ground('Furnace Row', 'Tuas Docklands',
+    pack('kilnback_beetle', 'Kilnback Beetle', 5600, 'goldshell_lantern_beetle', 'insect', '#ff8657', -38, 'stone', 39, 345,
+      'Coal Flick', 'single', 3, 'It rolls a live coal between its feet until the shell glows cherry red.'),
+    pack('copper_kite', 'Copper Kite', 6400, 'white_bellied_sea_eagle', 'fowl', '#ffbe73', 138, 'sky', 67, 307,
+      'Wire Snare', 'tracking', 5, 'Its nest of discarded copper wire whistles when the sea breeze rises.'),
+    pack('brassclaw', 'Brassclaw', 7300, 'excavator_crab', 'crab', '#ffc856', 25, 'settlement', 100, 354,
+      'Piston Drop', 'blast', 4, 'A loose watch spring in its claw ticks faster just before it snaps.')),
+  ...ground('Ash Barracks', 'Tekong Badlands',
+    pack('cauldron_toad', 'Cauldron Toad', 8300, 'bullfrog', 'beast', '#57e4b7', 88, 'stone', 235, 144,
+      'Boiling Over', 'nova', 4, 'The puddle on its back bubbles long after the rain has stopped.'),
+    pack('ember_thread', 'Ember Thread', 9500, 'banded_krait', 'serpent', '#ff7046', -66, 'wilds', 254, 188,
+      'Red Stitch', 'single', 3, 'One strand of the old camp flag slithers through the grass at night.'),
+    pack('smogwing', 'Smogwing', 10800, 'bunker_bat', 'bat', '#cca7ff', 68, 'sky', 294, 136,
+      'Smoke Trail', 'tracking', 5, 'Its wings leave two trails of smoke in the abandoned bunkers.')),
+  ...ground('Orchid Walk', 'Coney Island',
+    pack('prism_owl', 'Prism Owl', 12300, 'spotted_wood_owl', 'fowl', '#80e3ff', 163, 'sky', 342, 153,
+      'Splinter Shower', 'blast', 5, 'A turn of its head splits the light into seven narrow beams.'),
+    pack('bluecoat_mantis', 'Bluecoat Mantis', 14000, 'orchid_mantis', 'insect', '#63b0ff', -114, 'forest', 365, 133,
+      'Scissor Point', 'single', 3, 'It folds its forelegs so neatly that cyclists mistake it for a blue flower.'),
+    pack('nectar_shade', 'Nectar Shade', 16000, 'casuarina_dryad', 'plant', '#ff99ca', -147, 'forest', 395, 182,
+      'Perfume Cloud', 'nova', 4, 'It collects the last drop of nectar from every flower on the trail.')),
+  ...ground('Canopy Ridge', 'Mandai Rainforest',
+    pack('mossback', 'Mossback', 18000, 'ironroot_pangolin', 'beast', '#99d665', 64, 'forest', 441, 201,
+      'Boulder Roll', 'tracking', 5, 'Ferns sprout between its scales. When it rolls up, the ferns tuck themselves in.'),
+    pack('glasshorn_stag', 'Glasshorn Stag', 20500, 'sambar_deer', 'beast', '#81dbff', 165, 'forest', 480, 223,
+      'Crystal Crown', 'nova', 5, 'Each fork in its antlers echoes the call of a different forest bird.'),
+    pack('nightjar_lynx', 'Nightjar Lynx', 23500, 'clouded_leopard', 'hound', '#c997ff', -106, 'forest', 516, 208,
+      'Silent Landing', 'blast', 4, 'It mimics a nightjar to lure curious animals out of the brush.')),
+  ...ground('Sea Glass Shoal', 'Southern Islands',
+    pack('stormglass_ray', 'Stormglass Ray', 26500, 'estuarine_stingray', 'seacreature', '#78d8ff', 48, 'shore', 52, 250,
+      'Lightning Barb', 'single', 3, 'Blue sparks skip along its tail before a storm reaches the strait.'),
+    pack('anchorback', 'Anchorback', 30000, 'hawksbill_turtle', 'turtle', '#ffc179', 136, 'shore', 82, 212,
+      'Mooring Chain', 'nova', 5, 'An anchor lodged in its shell has come to serve as a rudder.'),
+    pack('tideweaver', 'Tideweaver', 34000, 'dusky_reef_squid', 'seacreature', '#67f1d4', -97, 'shore', 113, 257,
+      'Foam Net', 'tracking', 5, 'It spins threads of white foam between the mooring posts at low tide.')),
+  ...ground('Fort Gate', 'Temasek Ruins',
+    pack('shard_lancer', 'Shard Lancer', 38500, 'todak', 'seacreature', '#8ee2fa', 54, 'shore', 219, 370,
+      'Spear Cast', 'single', 3, 'Its bill bears chips of glass from an ancient sea wall.'),
+    pack('bronze_oath', 'Bronze Oath', 43500, 'majapahit_revenant', 'skeleton', '#edaf57', 96, 'wilds', 268, 311,
+      'Shield Echo', 'blast', 4, 'An oath scratched into the shield keeps this sentry at the ruined gate.'),
+    pack('kiln_sentinel', 'Kiln Sentinel', 49500, 'stone_golem', 'golem', '#88bfff', 144, 'stone', 309, 331,
+      'Porcelain Burst', 'nova', 5, 'On its back, the blue glaze traces streets that vanished centuries ago.')),
+  ...ground('Comet Pass', 'The Celestial Peaks',
+    pack('comet_hare', 'Comet Hare', 55500, 'jade_hare', 'rodent', '#ff9cb5', -139, 'sky', 410, 347,
+      'Star Skip', 'tracking', 5, 'It bounds from peak to peak, leaving pink sparks in the clouds.'),
+    pack('dawncarver', 'Dawncarver', 62500, 'hornbill', 'fowl', '#ffe36f', 33, 'sky', 432, 308,
+      'Sun Chisel', 'single', 3, 'Its golden bill cuts a slit in the horizon for the first ray of sun.'),
+    pack('cloudspinner', 'Cloudspinner', 70500, 'atlas_moth', 'insect', '#a5caff', 184, 'sky', 452, 337,
+      'Silken Squall', 'blast', 4, 'The fine blue threads it leaves on the ridge keep the clouds from drifting apart.')),
+  ...ground('Zenith Terrace', 'The Celestial Peaks',
+    pack('solstice_koi', 'Solstice Koi', 79500, 'cloud_koi', 'seacreature', '#ffb568', 119, 'sky', 480, 361,
+      'Halo Ripple', 'nova', 5, 'It swims one full circle around the sun each year.'),
+    pack('moonwake_drake', 'Moonwake Drake', 89500, 'rift_wyvern', 'drake', '#89ddff', -76, 'sky', 511, 337,
+      'Lunar Pursuit', 'tracking', 5, 'The silver wake behind its wings reveals the moon even through a storm.'),
+    pack('zenith_firebird', 'Zenith Firebird', 99999, 'phoenix_chick', 'fowl', '#fff4ae', 39, 'sky', 533, 355,
+      'White Sun', 'blast', 4, 'Only the summit wind can cool the white flame at the tip of its tail.')),
+];
+export const SUMMIT_PACK_BY_ID = Object.fromEntries(SUMMIT_MONSTERS.map(m => [m.id, m]));

@@ -320,7 +320,7 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
     const intro = document.createElement('p');
     intro.className = 'modal-hint bf-intro';
     intro.textContent = st.summit
-      ? 'Level 10,000–80,000. Each boss counts once. Open Phase guide to plan your fight, then choose Go to travel to the lair.'
+      ? 'Levels 10,000–120,000. Ranks 31–42 have four phases. Open Phase guide to see the HP thresholds, then choose Go to reach the lair.'
       : 'Choose Scaled rematch after defeating a lair boss. At twice its listed level or higher, a win counts as three clears towards your chosen trophy.';
     body.appendChild(intro);
     // One tap to the boss that suits you best (or, for a new hero, the first

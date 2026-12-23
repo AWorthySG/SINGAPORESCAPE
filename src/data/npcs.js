@@ -16,7 +16,7 @@ import { BESTIARY_SPECIES, BESTIARY_BOSSES, BESTIARY_FORMS } from './bestiary.js
 import { bossTypeFor } from './bossTypes.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from './monsoonHunts.js';
-import { FIRST_SUMMIT_CEILING, SUMMIT_BOSSES } from './summitHunts.js';
+import { FIRST_SUMMIT_CEILING, SUMMIT_BOSSES, SUMMIT_MONSTERS } from './summitHunts.js';
 import { MONSOON_MOVES } from './monsoonCombat.js';
 import { PARADE_MONSTERS, PARADE_BOSSES } from './paradeHunts.js';
 import { PARADE_BY_NPC, PARADE_OUTFITS } from './parade.js';
@@ -731,8 +731,8 @@ for (const [i, b] of SUMMIT_BOSSES.entries()) {
   const tier = 460 + i * 10;
   const boss = makeBoss(b.id, b.name, body.sprite, b.color, tier, b.zone,
     Math.min(2.95, (body.scale || 2.2) + .22), tierGear(tier, 1));
-  // Defence and Hitpoints still end at 9,999. Raise pressure through more
-  // frequent specials and larger openings, without an 80k one-shot.
+  // Defence and Hitpoints still end at 9,999. Above the original summit,
+  // put more of the challenge in phase changes than in basic hit size.
   Object.assign(boss, {
     summit: true, noDice: true, wander: 0, habitat: b.habitat, fieldTint: b.tint,
     tierLevel: tier, level: b.level, ladderLevel: b.level,
@@ -850,6 +850,24 @@ for (const m of PARADE_MONSTERS) {
   mob.groundMove = paradeMove(m.id);
   mob.alwaysDrop.push({ id: PARADE_BY_NPC.get(m.id).light });
   mob.examine = `${m.lore} (level ${m.level})`;
+  NPCS[m.id] = mob;
+}
+// A high combat level should not produce similarly huge piles of supplies.
+// Build the ordinary drop table at workshop tiers before applying exact
+// combat stats. The shared health and damage scaling below still runs once.
+for (const [i, m] of SUMMIT_MONSTERS.entries()) {
+  const tier = 455 + i * 15;
+  const mob = makeMob(m.id, m.name, m.sprite, m.color, tier, m.zone, false, m.id);
+  const progress = (m.level - 4950) / (99999 - 4950);
+  const power = { single: .90, blast: 1.05, tracking: .98, nova: 1.12 }[m.groundMove.pattern];
+  Object.assign(mob, statsFor(m.level), {
+    tierLevel: tier, level: m.level, noDice: true, lootRank: '', summitGround: m.ground,
+    habitat: m.habitat, artFamily: m.art, fieldTint: m.tint, groundMove: m.groundMove,
+    maxHit: Math.round((460 + 950 * Math.sqrt(progress)) * power),
+    attackSpeed: m.groundMove.pattern === 'single' ? 4 : m.groundMove.pattern === 'nova' ? 6 : 5,
+    respawn: 12, wander: 1, examine: `${m.lore} (level ${m.level})`,
+  });
+  mob.dropTable.push({ id: HIGH_TIERS[Math.floor(i / 3) % HIGH_TIERS.length].material, weight: 9 });
   NPCS[m.id] = mob;
 }
 for (const [id, name, sprite, color, level, family, examine, drop] of TRANSIT_MONSTERS) {
@@ -1083,7 +1101,8 @@ export const FIELD_BOSS_IDS = ALL_BOSS_IDS.filter(id => !NPCS[id].monsoon && !NP
   return def.id;
 });
 // Each of the regional additions has a single painting and home.
-ALL_MONSTER_IDS.push(...FIELD_MONSTER_IDS, ...MONSOON_MONSTERS.map(m => m.id), ...PARADE_MONSTERS.map(m => m.id));
+ALL_MONSTER_IDS.push(...FIELD_MONSTER_IDS, ...MONSOON_MONSTERS.map(m => m.id), ...PARADE_MONSTERS.map(m => m.id),
+  ...SUMMIT_MONSTERS.map(m => m.id));
 export { MONSTER_IDS, BOSS_IDS, EXTRA_MONSTER_IDS, EXTRA_BOSS_IDS, ALL_MONSTER_IDS, ALL_BOSS_IDS, MORE_MONSTER_IDS, MORE_BOSS_IDS };
 export { BESTIARY_MONSTER_IDS, BESTIARY_BOSS_IDS, STARTER_BOSS_IDS };
 
