@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { cloud } from '../src/game/cloud.js';
 import { clickSecondFingerTaps } from '../src/engine/input.js';
 import { connectLive } from '../src/ui/liveConnection.js';
-import { LiveSignal, blendWindow, signalLabel, SIGNAL_STALE_MS } from '../src/ui/liveSignal.js';
+import { liveMotion } from '../src/ui/liveMotion.js';
+import { createLiveMatch } from '../src/arena/liveCombat.js';
+import { LiveSignal, signalLabel, SIGNAL_STALE_MS } from '../src/ui/liveSignal.js';
 
 test('an untagged pong can only complete one probe and cannot make an old frame fresh', () => {
   const signal = new LiveSignal();
@@ -26,12 +28,42 @@ test('an untagged pong can only complete one probe and cannot make an old frame 
   assert.equal(signalLabel({ state: 'syncing', rtt: 10 })[0], 'Syncing');
 });
 
-test('jitter smoothing stays between snapshots and skips an interrupted stream', () => {
-  assert.equal(blendWindow(50, 50), 50);
-  assert.ok(blendWindow(3, 50) < 50);
-  assert.equal(blendWindow(100, 100), 75);
-  assert.equal(blendWindow(1200, 50), 0);
-  assert.equal(blendWindow(50, 1000), 0);
+test('rivals stay between confirmed positions even in bursts and snap on recovery', () => {
+  const motion = liveMotion(0);
+  const frame = (time, x, stamp) => {
+    const s = createLiveMatch(['archer', 'rogue'], 0);
+    s.now = s.start + time;
+    s.fighters[1].x = x;
+    return motion.receive(s, s.now, stamp);
+  };
+  frame(0, 500, 0);
+  const view = frame(50, 510, 50);
+  motion.draw(view, 55, null);
+  const first = view.fighters[1].x;
+  assert.ok(first > 500 && first < 510);
+  const burst = frame(100, 520, 56);
+  motion.draw(burst, 67, null);
+  assert.ok(burst.fighters[1].x >= first && burst.fighters[1].x < 520);
+  motion.draw(burst, 180, null);
+  assert.equal(burst.fighters[1].x, 520);
+  assert.equal(frame(1200, 800, 1200).fighters[1].x, 800);
+});
+
+test('manual movement is responsive without mutating a packet or stepping through cover', () => {
+  const motion = liveMotion(0);
+  const s = createLiveMatch(['archer', 'rogue'], 0, { map: 'battleground' });
+  s.now = s.start;
+  Object.assign(s.fighters[0], { x: 355, y: 210 });
+  const view = motion.receive(s, s.now, 0);
+  motion.draw(view, 16, { x: 1, y: 0 });
+  assert.ok(view.fighters[0].x > 355);
+  motion.draw(view, 48, { x: 1, y: 0 });
+  assert.ok(view.fighters[0].x <= 358);
+  assert.equal(s.fighters[0].x, 355);
+  s.fighters[0].rootUntil = s.now + 500;
+  const rooted = motion.receive(s, s.now, 50, true);
+  motion.draw(rooted, 66, { x: -1, y: 0 });
+  assert.equal(rooted.fighters[0].x, 355);
 });
 
 test('the synthetic second-finger click fallback skips live combat and keeps menu taps', () => {

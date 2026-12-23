@@ -103,8 +103,7 @@ body:not(.menu-big) #game-root #modal-window { --terrain-label-extra: 1; }
   --fs-badge: var(--fs-xs);
   --fs-cap: var(--fs-sm);
 }
-/* Item descriptions and actions use the same reading size, including the
-   Bigger menu text preference. Keep enough room for a full equipment name. */
+/* Shared popup sizes also respect the Bigger menu text preference. */
 #game-root :is(#context-menu, #tooltip) {
   --item-scale: calc(var(--read-scale) * min(var(--hud-z, 1), 1.25));
   --item-body: calc(clamp(17px, 1.8vw, 19px) * var(--item-scale));
@@ -138,6 +137,21 @@ body:not(.menu-big) #game-root #modal-window { --terrain-label-extra: 1; }
   overflow: hidden auto;
 }
 #game-root #tooltip.tip-scroll:not(.touch-card) { pointer-events: auto; }
+/* Keep item details legible even when the HUD shrinks in a small window.
+   Leave the action buttons on touch cards at their usual size. */
+#game-root #tooltip.item-hover:not(.touch-card) {
+  --item-scale: calc(var(--read-scale) * clamp(1, var(--hud-z, 1), 1.25));
+  --item-heading: calc(clamp(24px, 2.35vw, 27px) * var(--item-scale));
+  --item-body: calc(clamp(20px, 2vw, 23px) * var(--item-scale));
+  --item-note: calc(clamp(18px, 1.8vw, 20px) * var(--item-scale));
+  --fs-sm: var(--item-body);
+  --fs-xs: var(--item-note);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #tooltip.item-hover:not(.touch-card) > b:first-child {
+  font-size: var(--item-heading);
+  line-height: 1.25;
+}
 @media (max-width: 559px) {
   #game-root #tooltip:not(.touch-card) {
     max-width: calc(100% - 16px);

@@ -287,6 +287,16 @@ function face(f, input) {
   f.ay = ay / size;
 }
 
+// The client may preview walking, but never a dash, collision impulse or hit.
+export function liveWalkSpeed(cls, winding) {
+  const ranged = !!PROJECTILE_REACH[cls];
+  const speed = cls === 'delivery_rider' ? 270 : cls === 'grab_driver' ? 255 : cls === 'bus_captain' ? 240 : ranged ? 190 : 225;
+  return speed * (winding ? (ranged ? .5 : .85) : 1);
+}
+
+export const liveBodyGap = (a, b) => (a.cls === 'bus_captain' || b.cls === 'bus_captain') ? 80
+    : (a.cls === 'grab_driver' || b.cls === 'grab_driver') ? 65 : 50;
+
 function move(s, f, stick, now) {
   if (!standing(f)) {
     f.vx = f.vy = 0;
@@ -295,11 +305,9 @@ function move(s, f, stick, now) {
   const cast = f.cast;
   const aiming = cast?.attack && now <= cast.hit;
   const winding = aiming && cast.start < cast.hit;
-  const ranged = !!PROJECTILE_REACH[f.cls];
-  const speed = f.cls === 'delivery_rider' ? 270 : f.cls === 'grab_driver' ? 255 : f.cls === 'bus_captain' ? 240 : ranged ? 190 : 225;
   const map = fieldOf(s);
   const wading = map.water.length && inWater(map, f.x, f.y) ? WATER_SLOW : 1;
-  const rate = speed * (winding ? (ranged ? 0.5 : 0.85) : 1);
+  const rate = liveWalkSpeed(f.cls, winding);
   let vx = stick.x * rate, vy = stick.y * rate;
   if (f.rootUntil > now) {
     vx = vy = 0;
@@ -594,8 +602,6 @@ function impact(s, { seat, target, key, effect }, shifts) {
 function separate(s, shifts) {
   const fighters = s.fighters.filter(f => !f.outAt);
   const delta = s.fighters.map(() => ({ x: 0, y: 0 }));
-  const gapOf = (a, b) => (a.cls === 'bus_captain' || b.cls === 'bus_captain') ? 80
-    : (a.cls === 'grab_driver' || b.cls === 'grab_driver') ? 65 : 50;
   const axisOf = (a, b) => dist(a, b) ? unit(a.x - b.x, a.y - b.y) : { x: a.seat < b.seat ? -1 : 1, y: 0 };
   const push = (f, axis, amount) => {
     delta[f.seat].x += axis.x * amount;
@@ -605,7 +611,7 @@ function separate(s, shifts) {
     for (let j = i + 1; j < fighters.length; j++) {
       const a = fighters[i], b = fighters[j];
       if (a.dodgeUntil > s.now || b.dodgeUntil > s.now) continue;
-      const overlap = Math.max(0, gapOf(a, b) - dist(a, b)) / 2;
+      const overlap = Math.max(0, liveBodyGap(a, b) - dist(a, b)) / 2;
       if (!overlap) continue;
       push(a, axisOf(a, b), overlap);
       push(b, axisOf(b, a), overlap);
@@ -615,7 +621,7 @@ function separate(s, shifts) {
   for (const shift of shifts) {
     const victim = s.fighters[shift.to], source = s.fighters[shift.from];
     const pulls = shifts.filter(other => other.amount < 0 && pair(other) === pair(shift)).length;
-    const toward = Math.min(110, Math.max(0, dist(victim, source) - gapOf(victim, source)) / (pulls || 1));
+    const toward = Math.min(110, Math.max(0, dist(victim, source) - liveBodyGap(victim, source)) / (pulls || 1));
     push(victim, axisOf(victim, source), shift.amount * (shift.amount < 0 ? toward : 110));
   }
   for (const f of s.fighters) {

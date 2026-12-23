@@ -37,16 +37,34 @@ let TOP = 90;
 const X = x => OX + SX * x;
 const Y = y => OY + SY * y;
 
-function camera(state, seat) {
+// A fast, bounded follow takes the edge off small network corrections.
+// Apply it to the projection itself so pointers, hazards and the minimap
+// always refer to the identical part of the map. No second render clock.
+function camera(state, seat, track, now, calm) {
   FIELD = getLiveMap(state.map || 'court');
   if (!FIELD.solids.length && FIELD.width <= 1000) {
     SX = .872; SY = .65; OX = 64; OY = 88;
+    track.map = null;
     return;
   }
   SX = .74; SY = .55;
   const me = state.fighters[seat];
   OX = clamp(VW / 2 - SX * me.x, VW - 40 - SX * FIELD.width, 40);
   OY = clamp(VH * .55 - SY * me.y, VH - 50 - SY * FIELD.height, TOP);
+  const dt = now - track.time;
+  if (!calm && track.map === FIELD.id && track.width === VW && track.height === VH
+      && dt >= 0 && dt < 200 && track.alive && me.hp > 0) {
+    const dx = track.x - OX, dy = track.y - OY;
+    const lag = Math.hypot(dx, dy);
+    // Snap on a relocation. Never drag the player far from centre in a dash.
+    if (lag > .035 && lag < 100) {
+      const stay = Math.min(Math.exp(-dt / 50), 15 / lag);
+      OX += dx * stay;
+      OY += dy * stay;
+    }
+  }
+  track.map = FIELD.id; track.width = VW; track.height = VH;
+  track.alive = me.hp > 0; track.x = OX; track.y = OY; track.time = now;
 }
 
 // The part of the field the camera shows, in field units (for the minimap).
@@ -516,7 +534,7 @@ function beginCast(actor, c) {
   if (volley) actor.shot = { at: c.hit, volley, first: hits?.indexOf(contact) > 0 ? 1 : 0 };
   swingActor(actor, c.start, {
     id: skill.id, strike: c.attack, duration: c.end - c.start,
-    start: c.start, contact,
+    start: c.start, key: c.key, contact,
     capture(frame, now) {
       frame.look = { faceX: actor.fx, elevation: actor.elevation };
       // Recover sub-millisecond precision lost to epoch-based timestamps.
@@ -526,30 +544,71 @@ function beginCast(actor, c) {
   });
 }
 
-function pose(actor, f, aim, now) {
+// Use distance actually travelled for footfalls, independent of which way
+// the fighter is aiming. Ease the walk weight separately from stride length.
+// A dash, correction or transient stall must not fast-forward a whole walk.
+function moveActor(actor, f, dt, reset, calm) {
+  const gait = actor.gait;
+  const travel = Math.hypot(f.x - actor.x, f.y - actor.y);
+  actor.x = f.x; actor.y = f.y;
+  const speed = Math.min(270, Math.hypot(f.vx || 0, f.vy || 0));
+  if (reset || !f.hp || travel > 90) {
+    gait.pending = 0;
+    gait.speed = f.hp ? speed : 0;
+    gait.move = Math.min(1, gait.speed / 150);
+    gait.run = !calm && gait.speed > 170;
+    return;
+  }
+  gait.pending += Math.min(travel, dt * .28);
+  const advance = gait.pending * (1 - Math.exp(-dt / 24));
+  gait.pending -= advance;
+  gait.phase = (gait.phase + advance / 31) % 2;
+  // Velocity may be the latest snapshot while the body is still between
+  // two positions. Blend in visible travel and give run/walk a dead band.
+  const observed = dt > 0 ? Math.min(270, travel * 1000 / dt) : speed;
+  const rate = speed * .55 + observed * .45;
+  gait.speed += (rate - gait.speed) * (1 - Math.exp(-dt / 60));
+  gait.run = !calm && gait.speed > (gait.run ? 154 : 178);
+  gait.move = gait.speed < 3 ? 0 : Math.min(1, gait.speed / 150);
+}
+
+function pose(actor, f, aim, now, calm) {
   const c = f.cast?.end > now && now >= f.cast.start ? f.cast : null;
   const { ax, ay } = c?.attack ? c : aim;
   const dx = SX * ax, dy = SY * ay;
-  const move = Math.hypot(f.vx, f.vy);
-  actor.gait.run = move > 170;
-  actor.gait.phase += Math.hypot(f.x - actor.x, f.y - actor.y) / 31;
-  actor.gait.move = Math.min(1, move / 150);
-  actor.x = f.x; actor.y = f.y;
-  if (Math.abs(ax) > .015) actor.fx = Math.sign(ax);
-  actor.heading = Math.atan2(dy, dx);
+  const dt = now - actor.time;
+  const reset = !(dt >= 0 && dt < 200);
+  actor.time = now;
+  moveActor(actor, f, dt, reset, calm);
+  // Near vertical, small left/right input noise must not mirror the whole
+  // sprite. The real attack direction, hand release and telegraph are exact.
+  const heading = Math.atan2(dy, dx);
+  const turn = !reset && !calm && !c?.attack && f.hp > 0;
+  if (turn) {
+    const delta = heading - actor.heading;
+    actor.heading += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt / 34));
+  } else actor.heading = heading;
+  const fx = Math.abs(ax) > (c?.attack ? .015 : .12) ? Math.sign(ax) : actor.fx;
+  const gait = actor.gait;
+  gait.turn = turn ? Math.max(0, gait.turn - dt / 100) : 0;
+  if (turn && fx !== actor.fx && !actor.rideSize) gait.turn = 1 - gait.turn;
+  actor.fx = fx;
   if (c) {
-    if (actor.playback?.start !== c.start) beginCast(actor, c);
+    if (actor.playback?.start !== c.start || actor.playback.key !== c.key) beginCast(actor, c);
     // Instant skills start at the clip's contact pose, then play the full
     // follow-through during recovery. Only a real wind-up has earlier frames.
     const { duration, contact } = actor.playback;
     const u = casting(c, now) ? contact * (now - c.start) / (c.hit - c.start)
       : contact + (1 - contact) * (now - c.hit) / (c.end - c.hit);
-    actor.attackAt = now - u * duration;
+    // A late correction can repeat a frame, but a contact must never play
+    // backwards or release a second copy of the same hand's projectile.
+    actor.playback.progress = Math.max(actor.playback.progress || 0, u);
+    actor.attackAt = now - actor.playback.progress * duration;
     actor.swingWant = null;
     actor.elevation = dy / (Math.hypot(dx, dy) || 1);
     if (actor.rideSize) actor.rideAim = { dx: dx * c.reach / SCALE, dy: dy * c.reach / SCALE };
   } else {
-    actor.attackAt = actor.swingWant = actor.playback = null;
+    actor.attackAt = actor.swingWant = actor.playback = actor.rideAim = null;
   }
 }
 
@@ -774,6 +833,28 @@ function marker(ctx, actor, f, now, offset, targeted, selecting) {
   ctx.restore();
 }
 
+// At grappling distance the depth order can alternate every server tick.
+// Keep the markers in the same order through a small crossover, then ease
+// the offset alone. Life, cast progress and the actual actors remain live.
+function stackLabels(actors, fighters, front, now, calm) {
+  if (fighters.length !== 2) return;
+  const a = fighters[0], b = fighters[1];
+  const overlap = clamp((106 - Math.abs(X(a.x) - X(b.x))) / 28, 0, 1);
+  const dy = Y(a.y) - Y(b.y);
+  if (Math.abs(dy) < 5 && overlap && actors[0].front != null) front = actors[0].front;
+  const spacing = casting(fighters[front].cast, now) ? 38 : 26;
+  const gap = front === 0 ? dy : -dy;
+  const offset = overlap * Math.max(0, spacing - gap);
+  actors[0].front = front;
+  for (const [i, actor] of actors.entries()) {
+    const dt = now - actor.labelTime;
+    const target = (i === front ? .65 : -.35) * offset;
+    actor.labelY = calm || !(dt >= 0 && dt < 200) ? target
+      : target + (actor.labelY - target) * Math.exp(-dt / 42);
+    actor.labelTime = now;
+  }
+}
+
 // The hit test follows the arrow on the ground. The painted arrow can
 // leave a raised bow and travel above it. Beams and falling spells also
 // track that moving point, never the far end of an unspent shot.
@@ -946,6 +1027,13 @@ export function mountLiveStage(canvas, seat, users = []) {
   // screen's own shape, however tall, rather than a letterbox.
   const fill = !!canvas.closest('.pvp-scene');
   const ctx = canvas.getContext('2d');
+  // The previous frame just updated the HUD. Reading clientWidth here
+  // would force a layout before every draw on some mobile browsers.
+  let size;
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(([entry]) => {
+    size = entry.contentRect;
+  }) : null;
+  observer?.observe(canvas);
   const backdrop = canvas.ownerDocument.createElement('canvas');
   const layers = ['skyline-far', 'skyline-mid', 'skyline', 'foreground'].map(slot => {
     const img = new Image();
@@ -953,18 +1041,20 @@ export function mountLiveStage(canvas, seat, users = []) {
     return img;
   });
   let painted = -1, closed = false, actors, art;
+  const track = {};
   function update(state, now, input) {
     if (closed || !ctx) return;
-    const w = canvas.clientWidth;
+    const w = Math.round(size?.width ?? canvas.clientWidth);
+    const h = Math.round(size?.height ?? canvas.clientHeight);
     if (!w) return;
     const court = (state.map || 'court') === 'court';
     VW = court ? 1000 : Math.round(clamp(w * 1.65, 560, 1000));
     // A taller canvas (portrait phones) shows more of the battleground.
-    VH = court ? 400 : Math.round(clamp(VW * (canvas.clientHeight || w * .4) / w, VW * .4, VW * .8));
+    VH = court ? 400 : Math.round(clamp(VW * (h || w * .4) / w, VW * .4, VW * .8));
     if (fill && !court) {
       // A tall phone keeps the same zoom across, up to 1000 units down;
       // past that it zooms in a little so the map never runs out.
-      const ratio = (canvas.clientHeight || w * .4) / w;
+      const ratio = (h || w * .4) / w;
       VH = Math.round(VW * ratio);
       if (VH > 1000) { VH = 1000; VW = Math.round(VH / ratio); }
     }
@@ -972,7 +1062,7 @@ export function mountLiveStage(canvas, seat, users = []) {
     const resolution = clamp(w * (globalThis.devicePixelRatio || 1) / VW, .8, detail ? 2 : 1);
     const width = Math.round(resolution * VW), height = Math.round(resolution * VH);
     const ready = layers.filter(img => img.complete).length;
-    camera(state, seat);
+    camera(state, seat, track, now, calm);
     if (!court && !art) art = createLiveArt(FIELD.id, { sx: SX, sy: SY, feet: FEET, detail, calm });
     if (court && (canvas.width !== width || canvas.height !== height || ready !== painted)) {
       canvas.width = backdrop.width = width;
@@ -1017,7 +1107,7 @@ export function mountLiveStage(canvas, seat, users = []) {
     } else if (preview && !preview.attack && !casting(me.cast, now)) selfAim(ctx, me, HOME);
     for (const [i, actor] of actors.entries()) {
       const f = fighters[i], c = f.cast;
-      pose(actor, f, actor.mine ? aim : facing(f), now);
+      pose(actor, f, actor.mine ? aim : facing(f), now, calm);
       if (casting(c, now)) {
         const progress = (now - c.start) / (c.hit - c.start);
         if (c.attack) telegraph(ctx, f, c, c, actor.tint, progress);
@@ -1080,18 +1170,16 @@ export function mountLiveStage(canvas, seat, users = []) {
     else if (held) heldSight(ctx, me, aim, held);
     else if (preview?.attack) sight(ctx, me, aim, preview.reach);
     // Stack markers when two duellists close to grappling distance.
-    const gap = Math.abs(Y(fighters[0].y) - Y(fighters[1].y));
-    const spacing = casting(fighters[front].cast, now) ? 38 : 26;
-    const offset = fighters.length === 2 && Math.abs(X(fighters[0].x) - X(fighters[1].x)) < 80 ? Math.max(0, spacing - gap) : 0;
+    stackLabels(actors, fighters, front, now, calm);
     const choice = input?.choiceSeat;
     const selected = held && actors[choice]?.tint === AWAY && fighters[choice].hp > 0 && !fighters[choice].outAt ? choice : null;
     for (const [i, actor] of actors.entries()) {
-      if (i !== selected) marker(ctx, actor, fighters[i], now, (i === front ? .65 : -.35) * offset, i === lockSeat, false);
+      if (i !== selected) marker(ctx, actor, fighters[i], now, actor.labelY || 0, i === lockSeat, false);
     }
     if (selected != null) {
       const f = fighters[selected];
       if (selectionBrackets(ctx, actors[selected], f)) {
-        marker(ctx, actors[selected], f, now, (selected === front ? .65 : -.35) * offset, selected === lockSeat, true);
+        marker(ctx, actors[selected], f, now, actors[selected].labelY || 0, selected === lockSeat, true);
       }
     }
     const rows = fighters.map(() => 0);
@@ -1107,6 +1195,7 @@ export function mountLiveStage(canvas, seat, users = []) {
     viewRect,
     destroy() {
       closed = true;
+      observer?.disconnect();
       actors = null;
       art?.destroy();
       art = null;

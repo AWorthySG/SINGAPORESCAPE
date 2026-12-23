@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FOLLOW_UPS, FOLLOW_WINDOW, afterLockedBasic, buttonAim, canFollow, followAim, followState } from '../src/ui/liveFollowUp.js';
+import { FOLLOW_UPS, FOLLOW_WINDOW, READY_WINDOW, planFollow, buttonAim, canFollow, followAim, followState } from '../src/ui/liveFollowUp.js';
 import { basicTarget } from '../src/arena/liveLock.js';
 import { VALID_CLASSES, moveKeysFor } from '../src/arena/rules.js';
 import { canLiveCast, createLiveMatch } from '../src/arena/liveCombat.js';
@@ -19,7 +19,8 @@ test('an active button tap uses the ring, while dragging and an unlocked tap use
 test('a queued drag survives basic acknowledgement, aim changes and retargeting', () => {
   const s = createLiveMatch(['sniper', 'rogue'], 0), f = s.fighters[0];
   const original = { ax: -1, ay: 0 }, locked = basicTarget(s, 0, s.start);
-  const next = afterLockedBasic(f, 'X', s.start, s.start + 300);
+  const next = planFollow(f, 'X', s.start, { key: 'Z', time: s.start,
+    until: s.start + 300, previous: -1, cooldown: f.cd.Z });
   next.direction = buttonAim(s, 0, 'X', locked, original, true);
   f.cast = { key: 'Z', start: s.start + 50, end: s.start + 850 };
   assert.equal(followState(f, next, s.start + 100), 'wait');
@@ -100,4 +101,35 @@ test('passives, cooldowns, low SP, interruption and knockout stop a follow-up', 
   f.cast.key = 'X';
   f.hp = 0;
   assert.equal(followState(f, next, at), 'drop');
+});
+
+test('a second skill waits for its own opener even before the cast is visible', () => {
+  const s = createLiveMatch(['wizard', 'monk'], 0), me = s.fighters[0];
+  const sent = { key: 'X', time: s.start, until: s.start + 300, previous: -1, cooldown: 0 };
+  const next = planFollow(me, 'T', s.start + 15, sent);
+  assert.equal(planFollow(me, 'X', s.start + 15, sent), null);
+  assert.equal(followState(me, next, s.start + 90), 'wait');
+  assert.equal(followState(me, { ...next }, sent.until), 'drop');
+  me.cast = { key: 'X', start: s.start + 50, end: s.start + 950 };
+  assert.equal(followState(me, next, s.start + 120), 'wait');
+  assert.equal(next.at, me.cast.end);
+  assert.equal(followState(me, next, me.cast.end), 'send');
+  me.cast.key = 'G';
+  assert.equal(followState(me, next, me.cast.end), 'drop');
+});
+
+test('cooldown grace buffers one manual skill and never sends before the deadline', () => {
+  const { f, at } = recovering();
+  f.cd.T = at + READY_WINDOW;
+  const next = planFollow(f, 'T', at - 10);
+  assert.equal(followState(f, next, at), 'wait');
+  f.cast = null;
+  f.last = 'X';
+  assert.equal(followState(f, next, f.cd.T), 'send');
+  assert.equal(planFollow(f, 'T', at - 1), null);
+  const free = planFollow(f, 'T', at);
+  assert.equal(followState(f, free, f.cd.T - 1), 'wait');
+  assert.equal(followState(f, free, f.cd.T), 'send');
+  f.sp = 0;
+  assert.equal(followState(f, free, f.cd.T), 'drop');
 });

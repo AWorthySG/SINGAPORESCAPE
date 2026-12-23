@@ -1,9 +1,11 @@
 // One deliberate press, kept on this device only. A room or practice match
 // still receives an ordinary input edge, with the chosen direction at cast time.
-import { canLiveCast, liveAim } from '../arena/liveCombat.js';
+import { canLiveCast, liveAim, liveTiming } from '../arena/liveCombat.js';
 import { lockedSkillAim } from '../arena/liveLock.js';
 
-export const FOLLOW_WINDOW = 650;
+// Covers the full wind-up and recovery of a normal Arena action.
+export const FOLLOW_WINDOW = 1000;
+export const READY_WINDOW = 150;
 
 // A tap records the rival. A drag records the stick direction at release
 // so that a later mouse move or a change of lock cannot turn that cast.
@@ -28,38 +30,64 @@ export function followAim(state, seat, next, locked, manual, lockOn) {
   return key === 'Z' && lockOn ? locked : manual;
 }
 
-export function canFollow(f, key, now, lock = false) {
+// Unlike an attack's recovery, a separate cooldown only buffers in its
+// final 150 ms. An illegal move must not evict a valid queued skill.
+function opening(f, key, end) {
+  const at = Math.max(end, f.cd[key] ?? Infinity);
+  return at <= end + READY_WINDOW && canLiveCast(f, key, at) ? at : null;
+}
+
+export function canFollow(f, key, now) {
   const cast = f.cast;
   return !!cast && key !== 'G' && key !== cast.key && !f.outAt
-    && now < cast.end && ((lock && cast.key === 'Z') || cast.end - now <= FOLLOW_WINDOW)
-    && canLiveCast(f, key, cast.end);
+    && now < cast.end && cast.end - now <= FOLLOW_WINDOW && canLiveCast(f, key, cast.end);
 }
 
-// A manual skill pressed just after a locked attack may beat the room's
-// acknowledgement. Keep that press until the basic is confirmed, then use
-// the normal follow-up rules. Guard always goes straight through.
-export function afterLockedBasic(f, key, now, waitingUntil) {
-  if (key === 'G' || key === 'Z' || now >= waitingUntil || f.outAt ||
-      !canLiveCast(f, 'Z', now) || !canLiveCast(f, key, now)) return null;
-  return { key, from: 'Z', pending: true, at: waitingUntil };
+// A sent button isn't necessarily in the latest snapshot. Never transmit
+// two skills into the same room input slot. Anchor the second to the
+// confirmed cast, and discard it if the opener never appeared.
+export function awaitingCast(f, sent, now) {
+  return !!sent && now < sent.until && !f.outAt && f.hp > 0 &&
+    !(f.cast && f.cast.start > sent.previous) && f.cd[sent.key] === sent.cooldown;
 }
 
-// The original cast can disappear from a snapshot just as recovery ends.
-// A different cast means that the opening was interrupted. Never retry a
-// missed input when a lagging tab catches up with the match.
+export function planFollow(f, key, now, sent = null) {
+  if (key === 'G' || f.outAt || f.hp <= 0) return null;
+  if (awaitingCast(f, sent, now)) {
+    if (sent.key === key) return null;
+    const { windup, recovery } = liveTiming(f.cls, sent.key);
+    if (opening(f, key, sent.time + windup + recovery) == null) return null;
+    return { key, from: sent.key, pending: true, at: sent.until, previous: sent.previous };
+  }
+  const cast = f.cast;
+  if (cast && now < cast.end) {
+    if (cast.key === key || cast.end - now > FOLLOW_WINDOW) return null;
+    const at = canFollow(f, key, now) ? cast.end : opening(f, key, cast.end);
+    return at == null ? null : { key, start: cast.start, from: cast.key, at };
+  }
+  // A tap just before a cooldown clears, while otherwise free to act.
+  if (f.cd[key] > now && opening(f, key, now) != null) {
+    return { key, at: f.cd[key], idle: true, previous: cast?.start ?? -1, last: f.last };
+  }
+  return null;
+}
+
 export function followState(f, next, now) {
-  if (f.outAt || f.hp <= 0 || now > next.at + 150) return 'drop';
+  if (f.outAt || f.hp <= 0 || now > next.at + READY_WINDOW) return 'drop';
   if (next.pending) {
-    if (!f.cast || f.cast.end <= now) {
-      if (now < next.at) return 'wait';
-      return canLiveCast(f, next.key, now) ? 'send' : 'drop';
-    }
-    if (f.cast.key !== 'Z' || !canFollow(f, next.key, now, true)) return 'drop';
+    if (!f.cast || f.cast.start <= next.previous) return now < next.at ? 'wait' : 'drop';
+    if (f.cast.key !== next.from) return 'drop';
+    const at = opening(f, next.key, f.cast.end);
+    if (at == null) return 'drop';
     next.pending = false;
     next.start = f.cast.start;
-    next.at = f.cast.end;
+    next.at = at;
   }
-  if (f.cast ? f.cast.start !== next.start || f.cast.key !== next.from : f.last !== next.from) return 'drop';
+  // A confirmed cast may have disappeared just as its recovery ended.
+  // Another cast, including an interrupting guard, invalidates the queue.
+  if (next.idle) {
+    if ((f.cast && f.cast.start > next.previous) || f.last !== next.last || f.cd[next.key] !== next.at) return 'drop';
+  } else if (f.cast ? f.cast.start !== next.start || f.cast.key !== next.from : f.last !== next.from) return 'drop';
   if (now < next.at) return 'wait';
   return canLiveCast(f, next.key, now) ? 'send' : 'drop';
 }

@@ -365,6 +365,7 @@ const SUBTAB_LABELS = { inventory: 'Bag', equipment: 'Worn gear', combat: 'Abili
 /** The tab that holds a view ('prayer' -> 'combat'). */
 export const tabOfView = (view) => Object.keys(PANEL_TABS).find((t) => PANEL_TABS[t].includes(view)) || null;
 const PANEL_VIEW_ORDER = Object.values(PANEL_TABS).flat();
+const ITEM_SLOTS = '.inv-slot.filled, .equip-slot.filled, .item-cell';
 
 const PRESSABLE = 'button, a, input, select, textarea, label, summary, [role="button"], '
   + '.tab-btn, .inv-slot, .equip-slot, .item-cell, .prayer-cell, .quest-row, .ctx-item, .dialogue-option';
@@ -617,11 +618,10 @@ export class UI {
     // HUD feedback belongs to a deliberate selection, never a panel redraw.
     document.addEventListener('click', (e) => {
       const tabs = '.tab-btn, .subtab-btn, .chat-tab, [role="tab"]';
-      const items = '.inv-slot.filled, .equip-slot.filled, .item-cell';
       const choices = '.ctx-item, .dialogue-option, .dlg-bye, .class-spot-go';
-      const control = e.target.closest?.(`button, .orb, ${tabs}, ${items}, ${choices}`);
+      const control = e.target.closest?.(`button, .orb, ${tabs}, ${ITEM_SLOTS}, ${choices}`);
       if (!control || control.closest(':disabled, [aria-disabled="true"], .mrt-row.current')) return;
-      const kind = control.matches(tabs) ? 'tab' : control.matches(items) ? 'item' : control.matches(choices) ? 'choice' : 'panel';
+      const kind = control.matches(tabs) ? 'tab' : control.matches(ITEM_SLOTS) ? 'item' : control.matches(choices) ? 'choice' : 'panel';
       this.bus.emit('sfx', `ui:${kind}`);
     });
 
@@ -6789,6 +6789,8 @@ export class UI {
     const t = this.el.tooltip;
     this._lastSkillTip = null;
     t.innerHTML = html;
+    // Choose the reading size before measuring, including custom ammo and shop tips.
+    t.classList.toggle('item-hover', !!owner?.matches?.(ITEM_SLOTS));
     t.classList.remove('hidden');
     t.scrollTop = 0;
     clearGameTimer(this._tipLinger);
