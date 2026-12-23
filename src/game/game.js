@@ -16,7 +16,7 @@ import { autoSkillAllowed } from './autoSkillPrefs.js';
 import { signatureDefence, signatureHit } from './awakeningSignatures.js';
 import { installFoodCounters } from './foodCounters.js';
 import { installAdditionalReclaimSites, installEstateReclaimSites, installReclaimSites } from './freeganism.js';
-import { fieldGearId } from '../data/fieldMaterials.js';
+import { fieldGearId, FIELDWORK_COST } from '../data/fieldMaterials.js';
 import { agilityMarkChance, specialtyRate, stallRestockTicks } from './lifespecialties.js';
 import { bossPracticeTip, knownBossMove } from './bosspractice.js';
 import { updateFirstJourney } from './firstjourney.js';
@@ -2093,8 +2093,18 @@ export class Game extends GameFields {
     const p = this.player;
     const a = p.action;
     if (!a) return;
+    const field = this._autoLife;
+    if (field?.fieldFind && this._finishFieldGather()) return;
+    if (field?.harvest && a.type === 'fish') {
+      // A temporary school gives no finds. Wait without spending bait.
+      if (this.fishSchools.at(a.obj)) return;
+      if (!fishingPool(this, a.obj.def).some(c => c.id === field.harvest)) {
+        this._finishFieldGather('Choose suitable tackle for ' + getItem(field.harvest).name + '.');
+        return;
+      }
+    }
     if (LOCAL_GATHER_ACTIONS.has(a.type)) {
-      this._rememberGather(null);
+      if (!field?.fieldFind) this._rememberGather(null);
       if (this._autoLife?.kind !== a.type) this._autoLife = null;
       this.autoGatherBest = null;
     }
@@ -2168,7 +2178,7 @@ export class Game extends GameFields {
       // Songbird Keeping: the bird corner's board opens its window; a session (or a contest round) runs there (songbirds.js).
       case 'birdmenu': return this._tickArrival(a, a.obj, true, () => this.bus.emit('songbirdopen'));
       case 'songbird': return this.songbirds.tickAction(a);
-      case 'farm': return this._tickArrival(a, a.obj, true, () => { this.tendPatch(a.obj, a.seed); if (this.autoGather && !this.autoQuest) this._autoLife = { kind: 'farm' }; });
+      case 'farm': return this._tickArrival(a, a.obj, true, () => { this.tendPatch(a.obj, a.seed); if (this.autoGather && !this.autoQuest && !this._autoLife?.fieldTend) this._autoLife = { kind: 'farm' }; });
       case 'pen': return this.keeping.tickAction(a);   // a few ticks' work at an animal pen (kampongkeeping.js)
       // One-shot arrival actions (open a UI / talk).
       case 'cookmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openCookMenu(a.obj), 'interact:workbench');
@@ -2274,6 +2284,13 @@ export class Game extends GameFields {
 
   _workContinuous(a, obj, resolver, before, casts = 1) {
     const gather = !!before;
+    const find = gather && this._autoLife?.fieldFind;
+    if (find) {
+      // One tick can include multiple swings, bonus casts or unlock rolls.
+      // Stop between actual harvests, then finish the usual XP and log work.
+      const harvest = resolver;
+      resolver = () => !this.inventory.has(find, FIELDWORK_COST) && harvest();
+    }
     const picking = a.type === 'forage' || a.type === 'garden' || a.type === 'reclaim';
     const making = MAKE_FAST.has(a.type);
     const skill = GATHER_SKILL[a.type];
@@ -2329,7 +2346,8 @@ export class Game extends GameFields {
     }
     // Remember what we're gathering, so auto gather can pick it up again after
     // a fight, or once the mined-out rocks and felled trees grow back.
-    if (gather && obj?.objId) {
+    if (find && this._finishFieldGather()) return;
+    if (gather && obj?.objId && !find) {
       if (!specialNode(obj)) this._rememberGather(obj.objId);
     }
     if (gather && this.autoGather && !this.autoQuest && obj?.objId) {
@@ -2343,11 +2361,11 @@ export class Game extends GameFields {
         else this.autoGatherBest = null;
       }
       if (obj.objId !== this._autoLife?.objId) this._gatherWaitSaid = null;
-      this._autoLife = { kind: 'gather', objId: obj.objId };
+      if (!find) this._autoLife = { kind: 'gather', objId: obj.objId };
       if (a.gatherArea) this._autoLife.area = a.gatherArea;
       // A selected node starts or rejoins its skill's round, including a
       // manual Go or Interact. An unselected node remains a manual override.
-      if (!this.autoGatherBest && !this.autoQuest && skill && this.gatherPicks.has(obj.objId) && !specialNode(obj)) {
+      if (!find && !this.autoGatherBest && !this.autoQuest && skill && this.gatherPicks.has(obj.objId) && !specialNode(obj)) {
         this._autoLife.picks = skill;
         // The job is rebuilt every harvest. Automatic actions carry the
         // original centre, while a manual interaction starts a fresh area.
@@ -2603,6 +2621,14 @@ export class Game extends GameFields {
     if (!this.autoGather) this.toggleAutoGather(true);
     this.autoGatherBest = options.best || null;
     this._autoLife = { kind: 'gather', objId };
+    if (options.fieldFind) {
+      this._autoLife.fieldFind = options.fieldFind;
+      if (options.harvest) this._autoLife.harvest = options.harvest;
+      if (options.fieldTend) {
+        this._autoLife.kind = options.fieldTend.kind;
+        this._autoLife.fieldTend = options.fieldTend;
+      }
+    }
     this._gatherWaitingNode = options.waiting ? { job: this._autoLife, node: options.waiting } : null;
     if (validGatherArea(this.world, options.area)) this._autoLife.area = options.area;
     if (options.picks) {
@@ -2610,7 +2636,7 @@ export class Game extends GameFields {
       const area = this._autoLife.area || this._newGatherArea(options.picks);
       if (area) this._autoLife.area = area;
     }
-    this._rememberGather(objId);
+    if (!options.fieldFind) this._rememberGather(objId);
     this._gatherWaitSaid = null;
     this.bus.emit('autogather');
   }
@@ -2706,6 +2732,7 @@ export class Game extends GameFields {
     this._gatherWaitingNode = null;
     const onWait = (node) => { this._gatherWaitingNode = { job: this._autoLife, node }; };
     if (this.autoGatherBest) return bestGatherTrip(this, this.autoGatherBest, { exclude, onWait });
+    if (this._autoLife?.fieldFind) return nextPickedGatherTrip(this, [objId], objId, { exclude, onWait });
     const scope = this._autoLife?.picks;
     if (scope) return nextPickedGatherTrip(this, this._gatherPicksFor(scope), objId, { exclude, onWait, area: this._autoLife.area });
     // A first-time nearby start works just that kind inside its original area.
@@ -2758,6 +2785,17 @@ export class Game extends GameFields {
     return true;
   }
 
+  _finishFieldGather(reason) {
+    const find = this._autoLife?.fieldFind;
+    if (!find) return false;
+    const done = this.inventory.has(find, FIELDWORK_COST);
+    if (!done && !reason) return false;
+    this.toggleAutoGather(false);
+    this.msg(done ? `Fieldwork ready · ${getItem(find).name}. Return to Gear to review the fitting.`
+      : 'Fieldwork stopped · ' + reason, 'system');
+    return true;
+  }
+
   /** Auto gather for Farming and Thieving: once you're idle, carry on by
    *  yourself. Farming harvests ripe patches and replants empty ones with your
    *  best seed, patch after patch nearby; Thieving keeps picking the same
@@ -2765,11 +2803,21 @@ export class Game extends GameFields {
   _autoLifeTick() {
     const job = this._autoLife;
     const p = this.player;
+    if (job?.fieldFind && this._finishFieldGather()) return;
     if (!job || !this.autoGather || this.autoQuest || p.action || p.isMoving || this.autoBattle || this.waves.active || this.ui?.modal?.kind === 'bank') return;
+    if (job.fieldTend) {
+      const issue = job.fieldTend.advance(this, job.fieldTend);
+      if (issue) this._finishFieldGather(issue);
+      return;
+    }
     if (job.kind === 'gather') {
       // Resume a manual kind or advance to the next ready pick in this skill.
       if (this.inventory.freeSlots() <= 0 || this._autoFishingBlocker()) return;
       const trip = this._nextGatherTrip(job.objId);
+      if (job.fieldFind && !trip && !this._gatherWaitingNode) {
+        const blocked = gatherAccess(this)(OBJECTS[job.objId]);
+        return this._finishFieldGather(blocked?.message || 'No safe route to this gathering spot.');
+      }
       if (job.picks && !trip && !this._gatherWaitingNode) job.noRoute = true;
       else delete job.noRoute;
       if (trip) this._gatherAt(trip.goal, trip);
@@ -2871,7 +2919,8 @@ export class Game extends GameFields {
     if (!this.autoGather && action?.gatherArea) delete action.gatherArea;
     const stopNode = resume && !this.autoQuest && !action?.questTrip && GATHER_ACTIONS.has(action?.type)
       && !action.releaseCatch && !action.obj?.worldEvent && !action.contest;
-    if (!this.autoGather && (action?.type === 'islandpractice' || action?.autoLifeSkill || stopNode)) {
+    if (!this.autoGather && (action?.type === 'islandpractice' || action?.autoLifeSkill || stopNode ||
+        (this._autoLife?.fieldFind && (GATHER_ACTIONS.has(action?.type) || action?.type === this._autoLife.kind)))) {
       this.player.stopNow(); this.player.clearAction();
       this.activeRoute = null;
       this.bus.emit('route');
@@ -2978,6 +3027,11 @@ export class Game extends GameFields {
   autoGatherStatus(pause = this.autoGatherPause()) {
     if (!this.autoGather) return 'Off';
     if (pause) return pause.message;
+    const job = this._autoLife;
+    if (job?.fieldFind) {
+      const waiting = job.fieldTend?.waiting || (job.harvest && this.player.action?.type === 'fish' && this.fishSchools.at(this.player.action.obj));
+      return `${waiting ? 'Waiting · ' : ''}${getItem(job.fieldFind).name} · ${this.inventory.count(job.fieldFind)}/${FIELDWORK_COST}`;
+    }
     const a = this.player.action, held = a && GATHER_ACTIONS.has(a.type) && a.obj?.def;
     // (Only while it has a node in hand, or a kind to go back to: never a mode that has stopped.)
     if (this.autoGatherBest && held) return `Best ${SKILL_BY_ID[this.autoGatherBest]?.name || this.autoGatherBest}: ${held.name}`;
@@ -7922,6 +7976,7 @@ export class Game extends GameFields {
     // wake (never further than a region or 30 tiles), as it always has.
     this.autoGatherBest = null;
     // A multi-pick route can span regions. Never walk back from a respawn.
+    if (this._autoLife?.fieldFind) this.toggleAutoGather(false);
     if (this._autoLife?.picks) this._autoLife = null;
     this.banner(`<span class="big">Oh dear, you are dead!</span>${gate ? 'Rising at the Monument...' : 'Respawning in town...'}`);
     const p = this.player;
@@ -7965,6 +8020,9 @@ export class Game extends GameFields {
 
   // ---------------- Begin actions (from input / UI) ----------------
   beginAction(action, target, adjacent, walk) {
+    // A manual change of resource must not inherit a Fieldwork stop target.
+    if (!this._autoTrip && this._autoLife?.fieldFind &&
+        (GATHER_ACTIONS.has(action.type) || LOCAL_GATHER_ACTIONS.has(action.type))) this.toggleAutoGather(false);
     const start = this.playerTile();
     const reached = adjacent
       ? chebyshev(start.x, start.y, target.x, target.y) <= 1
@@ -8016,6 +8074,7 @@ export class Game extends GameFields {
       return;
     }
     if (manual && on) {
+      if (this._autoLife?.fieldFind) this.toggleAutoGather(false);
       this.ui?.releaseMovementKeys?.();
       if (this.autoQuest && !this._autoQuestFight) {
         const id = this.autoQuestPick();
@@ -9310,6 +9369,7 @@ export class Game extends GameFields {
       if (this.worldSelection?.whileSteering) this.worldSelection.whileSteering = false;
       else if (!this.worldSelection?.locked) this.worldSelection = null;
       this._stopOnAttackRelease = false;
+      if (this._autoLife?.fieldFind) this.toggleAutoGather(false);
       this._autoLife = null;   // steering away ends any auto gather loop
       this.autoGatherBest = null;   // ...and "the best you can" (a Life skills shortcut)
       // Drivers keep their target while steering, just like ranged fighters.
@@ -9344,6 +9404,7 @@ export class Game extends GameFields {
 
   walkTo(tile) {
     if (!this.player.alive || !this.world.inBounds(tile.x, tile.y)) return false;
+    if (this._autoLife?.fieldFind) this.toggleAutoGather(false);
     this._autoLife = null;   // walking off yourself ends any auto gather loop
     this.autoGatherBest = null;   // ...and "the best you can" (a Life skills shortcut)
     const approach = this._plannedWalk(tile, 1);
@@ -10909,6 +10970,7 @@ export class Game extends GameFields {
 
   toggleAutoQuest(on = !this.autoQuest, why = '') {
     if (on && !this.autoQuest) {
+      if (this._autoLife?.fieldFind) this.toggleAutoGather(false);
       this.ui?.releaseMovementKeys?.();
       this._cancelAutoWalk('autoBattle');
       this._pauseGatherApproach();
@@ -11444,6 +11506,7 @@ export class Game extends GameFields {
     // of that trip and can carry on with the action it was taking you to.
     if (!hop) {
       this.autoGatherBest = null;
+      if (this._autoLife?.fieldFind) this.toggleAutoGather(false);
       if (this._autoLife?.picks) this._autoLife = null;
     }
     const p = this.player;

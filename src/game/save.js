@@ -210,6 +210,9 @@ export function captureAwayWork(game) {
     return { ...base, kind: 'quest', id, ...(suggested ? { suggested: true } : {}) };
   }
   if (game.autoBattle) return { ...base, kind: 'battle' };
+  // A Fieldwork trip stops at a bag count. Saving its node or tending
+  // action as ordinary away work would turn that trip into an endless one.
+  if (job?.fieldFind) return;
   const site = (obj) => ({ id: obj.objId, x: obj.x, y: obj.y });
   if (a?.type === 'firemake') {
     return { ...base, kind: 'fire', id: a.logId, all: !!a.all, limit: Number.isFinite(a.count) ? a.count : null };
@@ -360,7 +363,8 @@ function captureSnapshot(game, reuseSlots) {
     splitRounds: true,   // both pistol and rifle stacks may now be held deliberately
     gunRoundsGiven: !!game.gunRoundsGiven,   // the one-off rounds for guns from before the ammo slot (rounds.js)
     playMs: Math.floor(game.playMs || 0),   // time played, shown when choosing between a cloud and a device save
-    settings: { running: game.running, autoCfg: game.autoCfg, autoGather: game.autoGather, gatherPicks: [...(game.gatherPicks || [])], knowledgeStrikes: game.knowledgeStrikes, minimalHud: !!game.minimalHud,
+    settings: { running: game.running, autoCfg: game.autoCfg, autoGather: game.autoGather && !game._autoLife?.fieldFind,
+      gatherPicks: [...(game.gatherPicks || [])], knowledgeStrikes: game.knowledgeStrikes, minimalHud: !!game.minimalHud,
       gatherRanges: { ...game.gatherRanges }, lastGatherObjId: game.lastGatherObjId || null,
       autoUpgrade: { refine: game.autoUpgrade?.refine === true, enchant: game.autoUpgrade?.enchant === true },
       worldLabels: game.worldLabels || 'smart', tips: game.tipsOn !== false, tipsSeen: [...(game.tipsSeen || [])],

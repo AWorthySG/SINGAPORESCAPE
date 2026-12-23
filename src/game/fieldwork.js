@@ -13,6 +13,7 @@ function fieldRoll() {
 
 export function awardFieldFind(game, harvest, chance = FIELD_FIND_CHANCE, roll = fieldRoll) {
   const find = FIELD_BY_HARVEST[harvest];
+  if (find && game._autoLife?.fieldFind === find.id && game.inventory.has(find.id, FIELDWORK_COST)) return false;
   if (!find || roll() >= chance || !game.inventory.add(find.id, 1)) return false;
   game.msg(`Field find: ${find.name}.`, 'game');
   return true;

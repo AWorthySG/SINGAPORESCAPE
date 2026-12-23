@@ -198,6 +198,7 @@ export class Beekeeping {
    *  not wandering off to another apiary's nearby. */
   _autoNext(o) {
     const g = this.game;
+    if (g._autoLife?.fieldTend) return;
     if (g.autoGather) { g._autoLife = { kind: 'hive', objId: o.objId }; g.autoGatherBest = null; }
   }
 

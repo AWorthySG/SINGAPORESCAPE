@@ -168,6 +168,7 @@ export class KampongKeeping {
    *  needs you (game.js _autoLifeTick): one farm's six, as a farm's patches. */
   _autoNext(o) {
     const g = this.game;
+    if (g._autoLife?.fieldTend) return;
     if (g.autoGather) { g._autoLife = { kind: 'pen', objId: o.objId }; g.autoGatherBest = null; }
   }
 

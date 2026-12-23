@@ -15,7 +15,7 @@ const copyArea = ({ x, y, radius }) => ({ x, y, radius });
 // During a walk the new target can differ from the last node worked. A
 // manual click has no area and must never inherit the previous round's one.
 export function captureGatherRound(game) {
-  if (!game.autoGather || game.autoGatherBest || game.autoQuest || game.autoBattle) return null;
+  if (!game.autoGather || game.autoGatherBest || game.autoQuest || game.autoBattle || game._autoLife?.fieldFind) return null;
   const action = game.player.action, job = game._autoLife;
   const active = action?.obj && Object.hasOwn(GATHER_SKILL, action.type);
   if (action && !active && action.type !== 'attack') return null;
@@ -39,6 +39,9 @@ export function captureResumeTask(game) {
   if (game.autoQuest && head && game.autoQuestId !== 'slayer') {
     return canQueueQuest(game, head) ? { kind: 'quest', id: head, queued: true } : null;
   }
+  // The limited trip belongs to this session, including its approach and
+  // any wait for regrowth. Do not offer the location as ordinary work.
+  if (game._autoLife?.fieldFind) return null;
   const round = captureGatherRound(game);
   if (round) return round;
   if (obj && WORK.has(obj.def?.type) && !obj.depleted) return { kind: 'work', x: obj.x, y: obj.y, id: obj.objId };
