@@ -37,6 +37,23 @@ function choicesAt(game, x, y, tx, ty) {
   const o = world.objectAt(tx, ty);
   if (o?.def.verb && !o.depleted) offer('obj', o);
 
+  // The attackable facade and its occupied tiles are one target. Prefer
+  // the best hit on either shape so the picker never asks twice.
+  const building = game.townRaid?.buildingTarget;
+  if (building?.alive && building.hp > 0) {
+    const facade = hits.find(h => h.ref === building.siegeBuilding);
+    if (facade) {
+      const actor = hits.find(h => h.ref === building);
+      if (actor) {
+        actor.score = Math.min(actor.score, facade.score);
+        hits.splice(hits.indexOf(facade), 1);
+      } else {
+        facade.kind = 'npc';
+        facade.ref = building;
+      }
+    }
+  }
+
   // A pile fans out when it drops. Show one Collect option for the group.
   let drop;
   const now = gameNow();
@@ -59,6 +76,7 @@ function describe({ kind, ref }) {
     const skill = SKILL_BY_ID[d.skill]?.name;
     return [d.name, [d.verb, skill && (skill + (d.level ? ' Lv ' + d.level : ''))].filter(Boolean).join(' · ')];
   }
+  if (ref.siegeBuilding) return [ref.name, 'Building · ' + hudNumber(Math.ceil(ref.hp)) + ' HP'];
   if (!ref.attackable) return [ref.name, d.role === 'shop' ? 'Trade' : d.role === 'bank' ? 'Bank' : d.role === 'mark' ? 'Pickpocket' : 'Talk'];
   const rank = d.boss || ref.worldBoss ? 'Boss · ' : ref.champion ? 'Champion · ' : '';
   return [ref.name, rank + 'Lv ' + (d.level || 1) + ' · ' + hudNumber(Math.ceil(ref.hp)) + ' HP'];
@@ -162,7 +180,7 @@ export function installTouchTargeting(game, ui, input, title) {
     const { kind, ref } = first;
     if (preview && kind !== 'loot') {
       if (ref.def.examine) sheet.append(node('p', 'tt-hint', ref.def.examine));
-      const monster = kind === 'npc' && ref.attackable;
+      const monster = kind === 'npc' && ref.attackable && !ref.siegeBuilding;
       const fishing = kind === 'obj' && ref.def.type === 'fishing';
       if (monster || fishing) {
         const more = node('button', 'tt-more', monster ? 'Monster Codex' : 'Choose bait or lure');

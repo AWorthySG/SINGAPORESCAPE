@@ -10,6 +10,7 @@
 // for a quarter of the Merchant's own damage, and stays for good. Each of its
 // swings has a 25% chance to split off a smaller A-Worthling (up to MAX_FOLLOWERS). Every A-Worthling, big or small, never misses and rolls
 // its hit like the Merchant does, between a quarter of and its full 25% share of the Merchant's max hit.
+import { takesSecondaryHit } from './volleys.js';
 import { chebyshev, randInt } from '../core/utils.js';
 import { impactCue } from '../audio/impactProfile.js';
 import { TICK_MS, COMBAT_BEAT_MS } from '../config.js';
@@ -202,7 +203,7 @@ export function allyCleave(game, target, dmg, byPlayer = false) {
   let hit = 0;
   for (const o of nearbyFoes(game)) {
     if (hit >= ALLY_SCATTER_FOES) break;
-    if (o === target || o.hp <= 0 || o.temporary || !o.alive) continue;
+    if (o === target || o.hp <= 0 || !takesSecondaryHit(o) || !o.alive) continue;
     if ((o.def.fixed || o.def.boss) && o.target !== game.player) continue;   // bosses aren't dragged in
     if (chebyshev(o.x, o.y, target.x, target.y) > 1) continue;
     const d = Math.min(o.hp, Math.max(1, Math.round(dmg * share)));

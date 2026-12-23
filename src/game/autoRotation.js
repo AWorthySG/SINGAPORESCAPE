@@ -6,7 +6,7 @@ import { armourOf, weaknessOf, bossBreakMult } from './combat.js';
 import { attackForecast } from './attackForecast.js';
 import { previewStrike } from './worldAim.js';
 import { skillCost } from './skillTiming.js';
-import { SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG, SHORTBOW_FAN_FOES, SHORTBOW_FAN_SHARE, SHORTBOW_FAN_TILES } from './volleys.js';
+import { takesSecondaryHit, SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG, SHORTBOW_FAN_FOES, SHORTBOW_FAN_SHARE, SHORTBOW_FAN_TILES } from './volleys.js';
 
 // Do not call _aoeSpares during planning. It records newly awakened foes.
 // Convert neighbours' HP to the primary target's damage units.
@@ -24,9 +24,9 @@ function splash(game, target, move, damage) {
     const x = n.x - origin.x, y = n.y - origin.y;
     const distance = Math.max(Math.abs(x), Math.abs(y));
     const inArea = radius && (move.smoke ? x*x + y*y <= radius*radius : distance <= radius);
-    const inFan = fan && !n.temporary && distance <= SHORTBOW_FAN_TILES;
+    const inFan = fan && takesSecondaryHit(n) && distance <= SHORTBOW_FAN_TILES;
     if (!inArea && !inFan) continue;
-    if (n.target !== game.player) {
+    if (n.target !== game.player && !(n.townRaid && game.townRaid?.pillage)) {
       if (n.def.fixed || n.def.boss || n.champion || game._farAbove(n)) continue;
       room ??= game._autoSplashRoom();
       if (room <= 0) continue;

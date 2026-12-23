@@ -1653,7 +1653,7 @@ export class TerrainFx {
         const { o, width, tiles } = r;
         const landmark = o.def.footprint || o.def.type === 'transport';
         if (reduced && !(landmark ? landmarks : props)) continue;
-        if (o.depleted || w.objectAt(o.x, o.y) !== o) continue;
+        if (o.depleted || o.siege?.hp === 0 || w.objectAt(o.x, o.y) !== o) continue;
         const cx = (o.x + width / 2) * TILE - ox, cy = (o.y + 0.5) * TILE - oy;
         const margin = width * TILE * 0.7 + TILE;
         if (cx < -margin || cx > vw + margin || cy < -5 * TILE || cy > vh) continue;
@@ -1675,6 +1675,7 @@ export class TerrainFx {
       if (reduced && !landmarks && !props) break;
     }
     const reflectPerson = (p, hero) => {
+      if (p.siegeBuilding) return false;
       const c = p.renderCenter();
       const off = hero || p.def?.boss ? p.renderOffset?.() : null;
       const cx = c.x - ox + (off?.x || 0), cy = c.y - oy + (off?.y || 0);

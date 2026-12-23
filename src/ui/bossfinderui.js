@@ -152,9 +152,11 @@ export function drawBossLairs(ctx, game, W, H, px, py, radius, scale, rim, dpr =
     }
     ctx.globalAlpha = 1;
   }
-  // Follow the live district defender during a town raid, including the
-  // earlier guards that don't have boss badges. Leave any saved hunt intact.
-  const foe = game.townRaid?.foe;
+  // Follow the live district defender or the selected building. Keep the
+  // last standing objective visible without replacing a saved boss hunt.
+  const raid = game.townRaid;
+  const foe = raid?.buildingTarget?.alive && (raid.guardDown || game.player.target === raid.buildingTarget)
+    ? raid.buildingTarget : raid?.foe;
   const raiding = foe?.alive && foe.hp > 0;
   const t = raiding ? foe : game.bossTrack && trackInfo(game);
   if (!t) return;

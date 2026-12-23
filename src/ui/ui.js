@@ -4,7 +4,7 @@ import { overseasQuestHint, followOverseasGoal } from '../game/overseasQuests.js
 import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { raidSupplyState } from '../game/raidSupplies.js';
 import { orderSiege } from '../game/siege.js';
-import { goToRaidFoe, goToRaidObjective, stopTownRaid } from '../game/townRaid.js';
+import { goToRaidBuilding, goToRaidFoe, goToRaidObjective, stopTownRaid } from '../game/townRaid.js';
 import { openTownRaid, openRaidSupplies } from './expeditions.js';
 import { returnToSingapore } from './countryMap.js';
 import { clearGameTimer, gameNow, realNow, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
@@ -591,17 +591,21 @@ export class UI {
       const button = e.target.closest?.('button[data-act]');
       if (button && !button.disabled) { runWorldEventNotice(this, button.dataset.act); renderEventHud(this); }
     });
-    // Tap the foe's portrait on the battle bar to look it up in the Monster Codex
-    // (the phone-friendly way to examine a monster; right-click works on desktop).
+    // Keep the portrait useful for a raid building, which has no Monster Codex entry.
+    const inspectTarget = (foe, region) => {
+      if (!foe) return;
+      if (!foe.siegeBuilding) return this.openBestiary(foe.npcId, region);
+      if (this.game.townRaid?.buildingTarget === foe) return goToRaidBuilding(this.game);
+    };
     watchBossBarSize(this.el.bossBar);
     const portrait = this.el.bossBar?.querySelector?.('#boss-bar-portrait');
     if (portrait) {
       portrait.title = 'Look it up in the Monster Codex';
-      portrait.addEventListener('click', () => { if (this._bossPortraitFor) this.openBestiary(this._bossPortraitFor.npcId); });
+      portrait.addEventListener('click', () => inspectTarget(this._bossPortraitFor));
     }
     const targetPortrait = this.el.bossBar?.querySelector?.('#boss-bar-target-portrait');
     targetPortrait?.addEventListener('click', () => {
-      if (this._targetPortraitFor) this.openBestiary(this._targetPortraitFor.npcId, this._targetPortraitFor.def.zone);
+      inspectTarget(this._targetPortraitFor, this._targetPortraitFor?.def.zone);
     });
     for (const button of this.el.bossBar?.querySelectorAll?.('.bb-debuffs') || []) {
       button.addEventListener('click', () => {
@@ -1274,6 +1278,7 @@ export class UI {
             // Leave button becomes Stay, so a double tap can't end a raid.
             const confirming = this._raidExitFor === raid.foe;
             this._raidExitFor = null;
+            if (countryAction === 'building') return goToRaidBuilding(this.game);
             if (countryAction === 'ram' || countryAction === 'torch') return orderSiege(this.game, countryAction);
             if (countryAction === 'secure') return goToRaidObjective(this.game);
             if (countryAction === 'engage') return goToRaidFoe(this.game);
@@ -1449,9 +1454,11 @@ export class UI {
       let siege = '';
       if (!confirming && structure) {
         const { hp, burning } = structure.siege;
-        const state = hp ? (burning ? 'Burning · ' : '') + hp + '%' : 'Razed';
+        const state = hp ? (burning ? 'Burning · ' : '') + Math.ceil(hp) + '%' : 'Razed';
+        const attacking = g.player.target?.siegeBuilding === structure;
         const ram = g.player.action?.type === 'siege' && g.player.action.method === 'ram';
-        const controls = hp ? '<div>' + action('ram', ram ? 'Ramming…' : 'Ram') + (burning ? '' : action('torch', 'Throw torch')) + '</div>' : '';
+        const controls = hp ? '<div>' + action('building', attacking ? 'Attacking…' : 'Attack building')
+          + action('ram', ram ? 'Ramming…' : 'Ram') + (burning ? '' : action('torch', 'Throw torch')) + '</div>' : '';
         siege = `<section class="oq-siege"><strong>${escapeHtml(structure.def.name)} · ${state}</strong>
           <meter aria-label="Building health" min="0" max="100" value="${hp}"></meter>${controls}</section>`;
       }
@@ -1468,7 +1475,7 @@ export class UI {
       }
       const phase = !confirming && !guardDown && rally ? `<b class="oq-rally">${escapeHtml(rally)}</b>` : '';
       const controls = confirming ? action('abandon', 'End raid') + action('stay', 'Stay')
-        : (guardDown ? '' : action('engage', 'Engage')) + action('leave', 'Leave raid');
+        : (guardDown ? '' : action('engage', structure ? 'Attack guard' : 'Engage')) + action('leave', 'Leave raid');
       // The live objective replaces the ordinary header to fit above the
       // joystick. A raid folds independently of the player's quest settings.
       const folded = !!this._raidFolded;
@@ -6691,6 +6698,13 @@ export class UI {
       if (!game.world.inBounds(tile.x, tile.y)) return;
       const direct = game.world.objectAt(tile.x, tile.y);
       const spot = direct?.def.type === 'fishing' ? direct : game._projectedWorldTarget(x, y, tile.x, tile.y, [])?.ref;
+      const building = game.townRaid?.buildingTarget;
+      if (building?.alive && (spot === building || spot === building.siegeBuilding || direct === building.siegeBuilding)) {
+        this.showContextMenu(r.left + x, r.top + y, [
+          { label: 'Attack building', fn: () => { if (game.townRaid?.buildingTarget === building) goToRaidBuilding(game); } },
+        ], building.name);
+        return;
+      }
       if (spot?.def.type !== 'fishing') return;
       this.showContextMenu(r.left + x, r.top + y, [
         { label: 'Choose bait or lure', fn: () => this.openFishingTackle(spot) },

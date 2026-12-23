@@ -195,7 +195,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
         node(planBody, 'p', 'lore', building + ' · ' + story);
       }
       if (pillage) {
-        node(planBody, 'p', 'tactics', 'Ram up close for heavy blows or use Torch from range to burn a building over time. Raze a building first to stun its guard for 3 seconds. Buildings return after 5 minutes.');
+        node(planBody, 'p', 'tactics', 'Select Attack building to start auto attacks. Use your active skills on the same target. You can also ram it up close or throw a torch to burn it. Raze it first to stun its guard for 3 seconds. Buildings return after 5 minutes.');
       }
       const [drop, amount] = raidCargo(place, tier, 1).at(-1);
       node(planBody, 'p', 'reward', 'Reach each mint mark before its guard falls for ' + amount + ' × ' + getItem(drop).name +
@@ -218,7 +218,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       const { phase, hint: dodge } = RAID_PLANS[place.port || place.id];
       node(planBody, 'p', 'phase', place.boss[1] + ' at 50% HP · ' + phase + '. ' + dodge);
       hint.textContent = pillage
-        ? (place.port ? 'Pillage · +' + PILLAGE_COIN_BONUS + '% coins. ' : '') + 'Defeat three guards and raze their buildings. Stay within 16 tiles of the centre.'
+        ? (place.port ? 'Pillage · +' + PILLAGE_COIN_BONUS + '% coins. ' : '') + 'Defeat three guards and destroy their buildings with attacks and skills. Stay within 16 tiles of the centre.'
         : 'Defeat three foes within 16 tiles of town centre. Reach the mint marks before each victory for extra cargo.';
     }
     difficulty.onchange = previewRaid;

@@ -1271,6 +1271,7 @@ export function portraitFor(npcId, def) {
 
 /** A live actor can wear a class portrait or borrow another NPC's painted art. */
 export function actorPortrait(npc) {
+  if (npc.siegeBuilding?.art) return { src: portArtSrc(npc.siegeBuilding.art), pos: '50% 50%', size: 'contain', tint: null };
   const hero = !npc._heroLookFailed && heroArtSrc(npc.heroLook?.jobClass);
   if (hero) return { src: hero, tint: null };
   const id = npc.artId || npc.npcId;
@@ -3910,7 +3911,7 @@ export function travelArtPaths(objects, npcs) {
   }
   for (let i = 0; i < npcs.length && i < 24; i++) {
     const npc = npcs[i];
-    if (!npc.alive || !npc.def) continue;
+    if (!npc.alive || !npc.def || npc.siegeBuilding) continue;
     const id = npc.artId || npc.npcId;
     if (OVERSEAS_CREATURES[id]) {
       paths.add(OVERSEAS_CREATURES[id].art);

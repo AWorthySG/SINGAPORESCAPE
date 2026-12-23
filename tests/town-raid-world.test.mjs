@@ -12,7 +12,7 @@ import { Game } from '../src/game/game.js';
 import { prepareCountry, changeCountry } from '../src/game/overseasTravel.js';
 import { payExpedition, readExpeditions } from '../src/game/expeditions.js';
 import { raidCargo } from '../src/game/raidSupplies.js';
-import { startTownRaid, stopTownRaid, defeatRaidFoe, tickTownRaid, goToRaidFoe } from '../src/game/townRaid.js';
+import { startTownRaid, stopTownRaid, defeatRaidFoe, tickTownRaid, goToRaidFoe, goToRaidBuilding } from '../src/game/townRaid.js';
 
 function traveller(country) {
   const g = new Game({ wildTrees: false });
@@ -209,6 +209,61 @@ test('pillage accepts either attack order, pays once and leaves temporary ruins'
   }
 });
 
+test('a town building takes repeated basic attacks and a village building takes an aimed class skill', () => {
+  for (const place of [TOWN_RAIDS[0], VILLAGE_RAIDS.find(v => v.country === 'Indonesia')]) {
+    const g = traveller(place.country), { player, world } = g;
+    g.ui = null; // The travel stub would make the skill release think a modal is open.
+    const stand = (x, y) => Object.assign(player, { x, y, tx: x, ty: y, fx: x, fy: y });
+    const centre = (place.port ? world.villages : world.towns).find(t => t.id === place.id);
+    stand(centre.x, centre.y);
+    const count = g.npcs.length, xp = { ...g.skills.xp }, coins = g.inventory.count('coins');
+    const drops = world.groundItems.length;
+    assert.ok(startTownRaid(g, place, 0, true));
+    const raid = g.townRaid, { buildingTarget: target, structure, foe } = raid;
+    assert.equal(target.siegeBuilding, structure);
+    assert.equal(g.combatXpMult(target), 0);
+    const defeatGuard = () => { foe.takeDamage(foe.hp); g.killNpc(foe); };
+    if (place.port) defeatGuard();
+    stand(target.x, target.y + 1);
+    player.attackCooldown = 2;
+    assert.ok(goToRaidBuilding(g));
+    assert.equal(player.action.type, 'attack');
+    assert.equal(player.target, target);
+    const hp = target.hp;
+    if (place.port) {
+      // Aim at the left corner of the market, outside the cone of a
+      // single-tile actor. A recovering basic attack cannot cause this hit.
+      const dir = { x: -2 / Math.sqrt(5), y: -1 / Math.sqrt(5) };
+      const aim = g.previewSkill('lance_thrust', dir, 1);
+      assert.equal(aim.foe, target);
+      g.releaseSkill('lance_thrust', aim);
+      assert.ok(g.abilityCd.lance_thrust > 0);
+      assert.ok(target.hp < hp);
+    }
+    // Advance just the weapon clock. No torch, ram, or second command.
+    for (let beat = 0; beat < 180 && target.alive; beat++) g._combatBeat();
+    assert.equal(target.alive, false);
+    assert.equal(g.hasNpc(target), false);
+    assert.equal(structure.siege.hp, 0);
+    assert.equal(raid.razed, 1);
+    if (!place.port) {
+      assert.equal(raid.district, 0);
+      assert.ok(foe.alive && foe.stunTicks > 0);
+      defeatGuard();
+    }
+    assert.equal(raid.district, 1);
+    assert.notEqual(raid.buildingTarget, target);
+    assert.equal(g.npcs.filter(n => n.siegeBuilding).length, 1);
+    assert.deepEqual(g.skills.xp, xp);
+    assert.equal(g.kills[target.npcId] || 0, 0);
+    assert.equal(g.inventory.count('coins'), coins);
+    assert.equal(world.groundItems.length, drops);
+    stopTownRaid(g);
+    assert.equal(g.npcs.length, count);
+    assert.equal(g.npcs.some(n => n.siegeBuilding), false);
+  }
+});
+
 test('leaving a siege keeps only fallen buildings and preserves the regular town raid', () => {
   const g = traveller('Malaysia'), place = TOWN_RAIDS[0];
   assert.ok(startTownRaid(g, place, 0, true));
@@ -220,4 +275,40 @@ test('leaving a siege keeps only fallen buildings and preserves the regular town
   assert.equal(g.expeditions?.[place.id], undefined);
   assert.ok(startTownRaid(g, place, 0));
   stopTownRaid(g);
+});
+
+test('Auto Battle stays on the chosen pillage target and follows the remaining objective', () => {
+  const g = traveller('Malaysia');
+  g.ui = null;
+  assert.ok(startTownRaid(g, TOWN_RAIDS[0], 0, true));
+  const raid = g.townRaid, { buildingTarget, foe } = raid;
+  g.worldSelection = { kind: 'npc', ref: buildingTarget, at: g.playMs };
+  g.toggleAutoBattle(true);
+  g._engageAutoPick();
+  assert.equal(g.player.target, buildingTarget);
+  assert.equal(g._autoSwitchFight(buildingTarget), false);
+  buildingTarget.takeDamage(1);
+  const hp = buildingTarget.hp;
+  buildingTarget.target = g.player;
+  buildingTarget.tick(g);
+  assert.equal(buildingTarget.target, null);
+  assert.equal(buildingTarget.hp, hp);
+  buildingTarget.takeDamage(hp);
+  g.killNpc(buildingTarget);
+  assert.equal(raid.razed, 1);
+  g._engageAutoPick();
+  assert.equal(g.player.target, foe);
+  foe.takeDamage(foe.hp);
+  g.killNpc(foe);
+  assert.equal(raid.district, 1);
+  g._engageAutoPick();
+  assert.equal(g.player.target, raid.foe);
+  raid.foe.takeDamage(raid.foe.hp);
+  g.killNpc(raid.foe);
+  g._engageAutoPick();
+  assert.equal(g.player.target, raid.buildingTarget);
+  stopTownRaid(g);
+  assert.equal(g.autoBattle, false);
+  assert.equal(g.player.target, null);
+  assert.equal(g.npcs.some(n => n.townRaid), false);
 });

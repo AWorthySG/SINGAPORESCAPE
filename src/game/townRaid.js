@@ -6,7 +6,7 @@ import { EXPEDITION_TIERS } from '../data/expeditions.js';
 import { SETTLEMENT_RAIDS, raidSettlement } from '../data/townRaids.js';
 import { entryIssue, payExpedition } from './expeditions.js';
 import { advanceStreet, streetObjective } from './raidObjectives.js';
-import { leavePillage, openStreet, preparePillage, tickPillage } from './siege.js';
+import { collapseBuilding, leavePillage, openStreet, preparePillage, tickPillage } from './siege.js';
 import { dpsNow } from './statsheet.js';
 
 // The central crossroads and the road south of it are open in all six
@@ -53,7 +53,7 @@ function deploy(g, raid) {
   foe.specialCooldown = foe._mechCd = Infinity;
   raid.foe = foe;
   raid.guardDown = false;
-  if (raid.pillage) openStreet(raid);
+  if (raid.pillage) openStreet(g, raid);
   raid.objective = streetObjective(raid);
   raid.silencedUntil = 0;
   const order = raid.pillage ? ' and raze ' + raid.structure.def.name : '';
@@ -102,13 +102,19 @@ function onSite(g, raid) {
 
 function removeFoe(g, foe) {
   if (!foe) return;
+  const pillage = g.townRaid?.pillage;
   if (g.player.target === foe || g.player.action?.npc === foe) {
     g.player.stop();
-    g.player.clearAction();
+    if (pillage && g.player.action?.combatLock && !g.autoBattle) g._loseCombatLock();
+    else g.player.clearAction();
   }
   if (g.casting?.target === foe) g._cancelCast();
   if (g.queuedAbility?.target === foe || g._queuedAbilityArm?.target === foe) g.cancelQueuedAbility();
   if (g._autoLast === foe) g._autoLast = null;
+  if (pillage && g.autoBattle) g._autoRetarget = true;
+  if (g._autoResume === foe) g._autoResume = null;
+  if (g.player.action?.resumeLock === foe) g.player.action.resumeLock = null;
+  if (g._autoFight?.npc === foe) g._autoFight = null;
   if (g.armedCounter?.foe === foe) g.armedCounter = null;
   if (g.interactTarget?.ref === foe) g.interactTarget = null;
   if (g.worldSelection?.ref === foe) g.worldSelection = null;
@@ -124,7 +130,14 @@ export function stopTownRaid(g, reason) {
   g.townRaid = null;
   raid.unwatch();
   if (!raid.paid && !raid.guardDown) removeFoe(g, raid.foe);
-  if (raid.pillage) leavePillage(g, raid);
+  if (raid.pillage) {
+    if (raid.buildingTarget?.alive) removeFoe(g, raid.buildingTarget);
+    g._lockSearch = null;
+    leavePillage(g, raid);
+    // Auto Battle was off on entry. Don't send the player out hunting
+    // after the settlement is won or abandoned.
+    if (g.autoBattle) g.toggleAutoBattle(false);
+  }
   if (reason) g.msg(reason, 'system');
   g.bus.emit('quest');
   return true;
@@ -138,12 +151,13 @@ export function tickTownRaid(g) {
     return;
   }
   if (raid.paid) return;
-  if (raid.pillage) tickPillage(g, raid);
-  if (raid.guardDown) {
-    if (raid.structure.siege.hp === 0) finishStreet(g, raid);
-    return;
+  if (raid.pillage && raid.structure.siege.active) {
+    const target = raid.buildingTarget;
+    if (!target?.alive || !g.hasNpc(target)) return stopTownRaid(g, 'Raid building unavailable.');
+    tickPillage(g, raid);
+    if (target.hp <= 0) return defeatRaidBuilding(g, target);
   }
-  if (raid.foe.hp > 0) advanceStreet(g, raid);
+  if (!raid.guardDown && raid.foe.hp > 0) advanceStreet(g, raid);
 }
 
 export function goToRaidObjective(g) {
@@ -157,7 +171,32 @@ export function goToRaidObjective(g) {
 export function goToRaidFoe(g) {
   const raid = g.townRaid;
   if (!raid || !onSite(g, raid) || !raid.foe?.alive || raid.foe.hp <= 0 || !g.hasNpc(raid.foe)) return false;
+  g.worldSelection = null;
   return g.attackNpc(raid.foe, { manualLock: true });
+}
+
+export function goToRaidBuilding(g) {
+  const raid = g.townRaid, target = raid?.buildingTarget;
+  if (!target?.alive || target.hp <= 0 || !onSite(g, raid) || !g.hasNpc(target)) return false;
+  g.worldSelection = null;
+  return g.attackNpc(target, { manualLock: true });
+}
+
+export function defeatRaidBuilding(g, target) {
+  const raid = g.townRaid;
+  if (!raid?.pillage || raid.buildingTarget !== target || !target.alive || target.hp !== 0 ||
+      raid.paid || !raid.structure.siege.active) return false;
+  if (!onSite(g, raid) || !g.hasNpc(target)) {
+    stopTownRaid(g, 'Raid ended outside the settlement.');
+    return false;
+  }
+  removeFoe(g, target);
+  g._refundRunes(target);
+  g._recoverArrows(target);
+  collapseBuilding(g, raid);
+  if (raid.guardDown) return finishStreet(g, raid);
+  g.bus.emit('quest');
+  return true;
 }
 
 // Called instead of killNpc's ordinary loot, boss records and quest hooks.
@@ -174,7 +213,7 @@ export function defeatRaidFoe(g, foe) {
   g._refundRunes(foe);
   g._recoverArrows(foe);
   if (raid.pillage && raid.structure.siege.hp > 0) {
-    g.msg('Guard defeated. Raze ' + raid.structure.def.name + ' with the ram or torch.', 'system');
+    g.msg('Guard defeated. Raze ' + raid.structure.def.name + ' with attacks, skills, a ram or a torch.', 'system');
     g.bus.emit('quest');
     return true;
   }

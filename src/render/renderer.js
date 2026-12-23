@@ -15,6 +15,7 @@ import { buildingSun } from './streetdepth.js';
 import { collectBoardwalkRails, drawBoardwalkSurface } from './boardwalk.js';
 import { gameNow } from '../core/loop-controller.js';
 import { drawSiegeStrike } from './siegeStrike.js';
+import { drawSiegeFocus } from './siegeArt.js';
 import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 54000 -> "54K"
 import { drawRaidMarker } from './raidMarker.js';
 import { MONUMENT_ART_BOX, TILE, TICK_MS } from '../config.js';
@@ -1031,6 +1032,11 @@ export class Renderer {
         const alpha = Math.min(1, fade / cover);
         drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, false, alpha, buildingLight);
         if (cover < 1) ctx.restore();
+        if (o.siege?.active && !game.photoMode) {
+          // Use this landmark's own tilt and scale for the targeting marks.
+          const box = worldArtBox(o, timeMs, this._siegeBox ||= {});
+          drawSiegeFocus(ctx, game, o, cx, cy, box, timeMs, calm || trim);
+        }
       }, o, riseMark);
     }
     const endScenery = drawables.length;
@@ -1099,6 +1105,9 @@ export class Renderer {
     lightBosses.length = 0;
     for (let i = 0; i < npcs.length; i++) {
       const n = npcs[i];
+      // A building's fighting target shares the landmark's art and HP
+      // bar. Projectiles and hitsplats still follow its render centre.
+      if (n.siegeBuilding) continue;
       if (!n.alive && !(n.deathT > 0)) continue;
       // Even a boss whose body is off screen can cast light into the view.
       if (n.alive && n.def?.boss) lightBosses.push(n);
@@ -2950,7 +2959,7 @@ export class Renderer {
       const o = job.objects[job.obj++];
       if (o && warmObjectArt(o, decode)) requests--;
       const n = requests && (!decode || canWarmTravelArt()) && job.npcs[job.npc++];
-      if (n?.alive && n.x >= left && n.x <= right && n.y >= top && n.y <= bottom && warmCreatureArt(n.artId || n.npcId, n.def, decode)) requests--;
+      if (n?.alive && !n.siegeBuilding && n.x >= left && n.x <= right && n.y >= top && n.y <= bottom && warmCreatureArt(n.artId || n.npcId, n.def, decode)) requests--;
       if (job.obj >= job.objects.length && job.npc >= job.npcs.length) break;
     }
   }
@@ -3366,7 +3375,7 @@ export class Renderer {
     const last = game.actionPulse;
     const intent = selected || (last && game.playMs - last.at < 460 ? last : null);
     const hv = intent ? (intent.kind === 'npc' ? { npc: intent.ref } : { obj: intent.ref }) : game.hover;
-    if (hv) {
+    if (hv && !hv.npc?.siegeBuilding && !hv.obj?.siege?.active) {
       const still = !motionOK(game);
       const emphasis = intent ? Math.max(0, 1 - (game.playMs - intent.at) / 460) : 0;
       const pulse = still ? 1 + (intent ? 0.2 : 0) : intent
@@ -3635,7 +3644,7 @@ export class Renderer {
     this._pillRes = pillRes(game.camera);
     const vw = this._vw || game.camera.viewW, vh = this._vh || game.camera.viewH, pj = this._pj;
     if (!npcs) {
-      const near = game.nearbyNpcs?.() || game.npcs;
+      const near = (game.nearbyNpcs?.() || game.npcs).filter(n => !n.siegeBuilding);
       visible ??= this._npcsInView || near;
       npcs = near.filter((n) => {
         if (!n.alive) return false;
@@ -3906,7 +3915,7 @@ export class Renderer {
       }
     }
     // Draw last so the committed lock cannot cover the candidate at close range.
-    if (candidate) {
+    if (candidate && !candidate.siegeBuilding) {
       const c = candidate.renderCenter(this._actorCenter ||= {});
       this._overheadRow(c.y - oy + 12);
       drawAttackCandidate(ctx, c.x - ox, c.y - oy, candidate.def);

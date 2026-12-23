@@ -178,6 +178,17 @@
 }
 #game-root #quest-tracker .oq-siege meter { width: 100%; height: 10px; }
 #game-root #quest-tracker .oq-siege > div { display: flex; gap: 5px; }
-#game-root #quest-tracker .oq-siege button { flex: 1 1 auto; }
+#game-root #quest-tracker .oq-siege button { flex: 1 1 0; }
+#game-root #quest-tracker .oq-siege [data-country-go="building"] {
+  flex-grow: 1.6;
+  background: var(--oc-mint);
+  color: var(--oc-ink);
+}
+#game-root #quest-tracker .oq-siege [data-country-go="ram"] { flex-grow: .85; }
+#game-root #quest-tracker .oq-siege button:is(:hover,:focus-visible) { border-color: #29695f; }
 #game-root #quest-tracker [data-country-go="torch"],
 #game-root #quest-tracker [data-country-go^="pillage-"] { background: #ffbf7b; color: var(--oc-ink); }
+
+/* A structure has no creature race, even if the previous portrait's art
+   finishes loading while the building is targeted. */
+#game-root #boss-bar.siege-building #boss-bar-race :is(img, .bb-race-fallback) { display: none; }

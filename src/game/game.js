@@ -1,6 +1,6 @@
 import { chooseAutoStrike } from './autoRotation.js';
-import { orderSiege, refreshRuins, siegeAction } from './siege.js';
-import { tickTownRaid, stopTownRaid, defeatRaidFoe } from './townRaid.js';
+import { refreshRuins, siegeAction } from './siege.js';
+import { tickTownRaid, stopTownRaid, defeatRaidFoe, defeatRaidBuilding, goToRaidBuilding } from './townRaid.js';
 import { classDamageFactor } from './classDamage.js';
 import { awardFieldFind } from './fieldwork.js';
 import { changeBlock, newGuide } from './newcomer.js';
@@ -230,7 +230,7 @@ import { GameFields } from './gamefields.js';   // the fields a Game gains in pl
 // Blows that reach past their target (volleys.js, shared with Equip best's estimate).
 import { DANCE_RICOCHET, RICOCHET_SHARE, RICOCHET, SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG, SHORTBOW_FAN_TILES, SHORTBOW_FAN_FOES,
   SHORTBOW_FAN_SHARE, FISHER_SPLASH_TILES, FISHER_SPLASH_FOES, FISHER_SPLASH_SHARE, LONGBOW_PIERCE_SHARE, LONGBOW_PIERCE_TILES,
-  LONGBOW_PIERCE_WIDTH, LONGBOW_PIERCE_LEVELS, longbowPierceFoes } from './volleys.js';
+  LONGBOW_PIERCE_WIDTH, LONGBOW_PIERCE_LEVELS, longbowPierceFoes, takesSecondaryHit } from './volleys.js';
 export { DANCE_RICOCHET, RICOCHET_SHARE, RICOCHET, SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG, SHORTBOW_FAN_TILES, SHORTBOW_FAN_FOES,
   SHORTBOW_FAN_SHARE, FISHER_SPLASH_FOES, FISHER_SPLASH_SHARE, LONGBOW_PIERCE_SHARE, LONGBOW_PIERCE_TILES,
   LONGBOW_PIERCE_WIDTH, LONGBOW_PIERCE_LEVELS, longbowPierceFoes };
@@ -3991,6 +3991,9 @@ export class Game extends GameFields {
   aimSkillAt(id, spot) {
     const ab = ABILITY_BY_ID[id];
     if (!ab || !this.player.alive || !this._canUseClassTechnique(ab, true)) return;
+    const building = this.townRaid?.buildingTarget;
+    if (building?.alive && this.world.inBounds(spot.x, spot.y) &&
+        this.world.objectAt(spot.x, spot.y) === building.siegeBuilding) spot = building;
     const foe = this.foeNearSpot(spot, ab.aoe || 3);
     if (!foe) { this.msg('There is nothing there to hit.', 'system'); return; }
     this._aimSpot = { id, x: spot.x, y: spot.y, tick: this.tickCount };
@@ -4683,7 +4686,7 @@ export class Game extends GameFields {
    *  it would wake a boss you never chose to fight (or that auto battle judged
    *  too strong), and it would then hunt you down. */
   _aoeSpares(o) {
-    if (o.target === this.player) return false;
+    if (o.target === this.player || (o.townRaid && this.townRaid?.pillage)) return false;
     // A champion, or a monster far above your level, isn't dragged in either:
     // a new character's cleave into a starter pack used to wake its level 59
     // Dire and level 111 Elder packmates, which then killed them.
@@ -4942,7 +4945,7 @@ export class Game extends GameFields {
     this.bus.emit('sfx', `atk:${this.weaponType() || 'whip'}`);
     const range = this.attackRange();
     const targets = mods.ability?.sweep
-      ? [npc, ...this._actionNpcs(p.x, p.y, range).filter((n) => n !== npc && n.alive && n.attackable && !n.temporary && n.hp > 0 && chebyshev(p.x, p.y, n.x, n.y) <= range && !this._aoeSpares(n))]
+      ? [npc, ...this._actionNpcs(p.x, p.y, range).filter((n) => n !== npc && n.alive && n.attackable && takesSecondaryHit(n) && n.hp > 0 && chebyshev(p.x, p.y, n.x, n.y) <= range && !this._aoeSpares(n))]
       : [npc];
     let total = 0, raw = 0;   // raw: the main target's damage before crits, for the ricochet
     for (const t of targets) {
@@ -5036,7 +5039,7 @@ export class Game extends GameFields {
     const reach = len + LONGBOW_PIERCE_TILES + LONGBOW_PIERCE_WIDTH + 1;   // nothing further from you is on the line
     for (const o of this._actionNpcs(p.x, p.y, reach)) {
       if (Math.abs(o.x - p.x) > reach || Math.abs(o.y - p.y) > reach) continue;
-      if (o === target || !o.alive || !o.attackable || o.ally || o.temporary || o.hp <= 0) continue;
+      if (o === target || !o.alive || !o.attackable || o.ally || !takesSecondaryHit(o) || o.hp <= 0) continue;
       const ox = o.x - p.x, oy = o.y - p.y;
       const along = ox * ux + oy * uy - len;          // how far past the target
       const off = Math.abs(ox * uy - oy * ux);        // how far to the side of the line
@@ -5072,7 +5075,7 @@ export class Game extends GameFields {
   _shortbowFan(target, n) {
     const near = [];
     for (const o of this._actionNpcs(target.x, target.y, SHORTBOW_FAN_TILES)) {
-      if (o === target || !o.alive || !o.attackable || o.ally || o.temporary || o.temporaryAlly || o.hp <= 0) continue;
+      if (o === target || !o.alive || !o.attackable || o.ally || !takesSecondaryHit(o) || o.temporaryAlly || o.hp <= 0) continue;
       const d = chebyshev(o.x, o.y, target.x, target.y);
       if (d > SHORTBOW_FAN_TILES || this._aoeSpares(o)) continue;
       near.push([d, o]);
@@ -5127,7 +5130,7 @@ export class Game extends GameFields {
     const p = this.player, xp = this.combatXpMult(), splash = raw * FISHER_SPLASH_SHARE;
     const nearby = [];
     for (const o of this._actionNpcs(at.x, at.y, FISHER_SPLASH_TILES)) {
-      if (o === target || !o.alive || !o.attackable || o.ally || o.temporary || o.hp <= 0) continue;
+      if (o === target || !o.alive || !o.attackable || o.ally || !takesSecondaryHit(o) || o.hp <= 0) continue;
       const distance = chebyshev(o.x, o.y, at.x, at.y);
       if (distance <= FISHER_SPLASH_TILES) nearby.push({ o, distance });
     }
@@ -5202,7 +5205,7 @@ export class Game extends GameFields {
       let next = null, bd = Infinity;
       for (const n of this._actionNpcs(prev.x, prev.y, 3)) {
         if (Math.abs(n.x - prev.x) > 3 || Math.abs(n.y - prev.y) > 3) continue;   // (out of reach: skip the rest)
-        if (hit.has(n) || !n.alive || !n.attackable || n.ally || n.temporary || n.hp <= 0) continue;
+        if (hit.has(n) || !n.alive || !n.attackable || n.ally || !takesSecondaryHit(n) || n.hp <= 0) continue;
         const d = chebyshev(n.x, n.y, prev.x, prev.y);
         if (d > 3 || d >= bd || this._aoeSpares(n)) continue;   // bosses aren't dragged in
         bd = d; next = n;
@@ -5252,7 +5255,7 @@ export class Game extends GameFields {
     const far = style === 'pierce' ? vlen + 4 : reach + (CLEAVE_WIDE[type]?.around || 1);
     for (const o of this._actionNpcs(p.x, p.y, far)) {
       if (Math.abs(o.x - p.x) > far || Math.abs(o.y - p.y) > far) continue;
-      if (o === target || !o.alive || !o.attackable || o.ally || o.temporary || o.hp <= 0) continue;
+      if (o === target || !o.alive || !o.attackable || o.ally || !takesSecondaryHit(o) || o.hp <= 0) continue;
       const dt = chebyshev(o.x, o.y, target.x, target.y), dp = chebyshev(o.x, o.y, p.x, p.y);
       if (style === 'pierce') {
         const ux = o.x - p.x, uy = o.y - p.y;
@@ -5312,7 +5315,7 @@ export class Game extends GameFields {
     let other = null, bd = Infinity;
     for (const n of this._actionNpcs(from.x, from.y, 4)) {
       if (Math.abs(n.x - from.x) > 4 || Math.abs(n.y - from.y) > 4) continue;   // (well out of it: skip the rest)
-      if (n === from || !n.alive || !n.attackable || n.ally || n.temporary || n.hp <= 0) continue;
+      if (n === from || !n.alive || !n.attackable || n.ally || !takesSecondaryHit(n) || n.hp <= 0) continue;
       const d = chebyshev(n.x, n.y, from.x, from.y) - (n.target === this.player ? 0.5 : 0);
       if (d > 3 || d >= bd || this._aoeSpares(n)) continue;
       bd = d; other = n;
@@ -5537,7 +5540,7 @@ export class Game extends GameFields {
       const p = this.player;
       const hit = new Set([npc]);
       for (let k = 0; k < rc.hits; k++) {
-        const o = this._actionNpcs(npc.x, npc.y, 3).find((n) => !hit.has(n) && n.alive && n.attackable && !n.temporary && n.hp > 0
+        const o = this._actionNpcs(npc.x, npc.y, 3).find((n) => !hit.has(n) && n.alive && n.attackable && takesSecondaryHit(n) && n.hp > 0
           && chebyshev(n.x, n.y, npc.x, npc.y) <= 3 && chebyshev(n.x, n.y, p.x, p.y) <= this.attackRange() + 3
           && !this._aoeSpares(n));
         if (!o) break;
@@ -6392,6 +6395,7 @@ export class Game extends GameFields {
   }
 
   killNpc(npc, { byAlly = false } = {}) {
+    if (npc.siegeBuilding) return defeatRaidBuilding(this, npc);
     if (npc.townRaid) return defeatRaidFoe(this, npc);
     clearElement(npc);
     if (!byAlly && this.player.alive) classPlaystyle(this)?.kill?.(this, npc);
@@ -8325,7 +8329,7 @@ export class Game extends GameFields {
     // you, and never wanders off to "monsters of your level" or to bosses.
     // In the Endless Gate: fight the wave, and nothing else. There is no way out
     // on foot, so no trips to quests, bosses or monsters of your level elsewhere.
-    if (this.waves.active) return this._engageAutoPick();
+    if (this.waves.active || this.townRaid?.pillage) return this._engageAutoPick();
     if (this.autoQuest && !this._autoQuestFight) {
       const att = this.nearbyNpcs().find((n) => n.alive && n.attackable && !n.ally && n.target === p
         && chebyshev(p.x, p.y, n.x, n.y) <= Math.max(2, this.attackRange() + 1));
@@ -8354,7 +8358,7 @@ export class Game extends GameFields {
   // Only consider targets we can hit without plotting a route. The chase
   // and world tick can both ask on the same frame, so scan at most once.
   _tryStandingShot(a) {
-    if (!this.autoBattle || !a?.npc || a.shotTick === this.tickCount || !this._holdsGround()
+    if (this.townRaid?.pillage || !this.autoBattle || !a?.npc || a.shotTick === this.tickCount || !this._holdsGround()
       || this.waves.active || this._questBoss || this._followingBossTrip() || this._dodging
       || this._classStepActive() || a.npc.mech || a.npc.mechHealer || this._autoTargetBusy()
       || (this.autoQuest && !this._autoQuestFight)
@@ -8369,6 +8373,7 @@ export class Game extends GameFields {
   }
 
   _autoSwitchFight(tgt) {
+    if (this.townRaid?.pillage && tgt.townRaid) return false;
     // Hold the chosen boss through ordinary retargets. Emergency retreats
     // and healer mechanics run before this point and keep their priority.
     if (this.worldSelection?.locked && this.selectedWorldTarget()?.ref === tgt) return false;
@@ -8425,6 +8430,19 @@ export class Game extends GameFields {
 
   _engageAutoPick() {
     const p = this.player;
+    if (this.townRaid?.pillage) {
+      // Respect a deliberate selection. Otherwise clear the guard first,
+      // then attack the undefended structure before the next district.
+      const raid = this.townRaid;
+      const picked = this.selectedWorldTarget()?.ref;
+      const target = picked?.alive && picked === raid.buildingTarget ? picked
+        : raid.guardDown ? raid.buildingTarget : raid.foe;
+      if (target?.alive && target.hp > 0 && (this._autoSkip.get(target.entityId) || 0) <= this.tickCount) {
+        this._autoLast = target;
+        this.attackNpc(target);
+      }
+      return;
+    }
     const waves = this.waves.active;
     let target = this._autoPickTarget();
     if (this._autoPickPending) { this._deferAutoPick(); return; }
@@ -9689,7 +9707,7 @@ export class Game extends GameFields {
   }
 
   defaultObjectAction(obj) {
-    if (obj.siege?.active && this.townRaid?.structure === obj) return orderSiege(this, 'ram');
+    if (obj.siege?.active && this.townRaid?.structure === obj) return goToRaidBuilding(this);
     if (this.world.country && obj.overseasTown) return this.ui?.openWorldMap(obj.overseasTown);
     if (this.world.country && obj.def.portFacade) return this.ui?.openWorldMap(obj);
     if (obj.communityShop && this.ui?.openCommunityShop) return this.ui.openCommunityShop(obj);
@@ -11733,6 +11751,7 @@ export class Game extends GameFields {
       this._interactBox = { x: at.x, y: at.y, objects: w.objects, length: w.objects.length, rev: w._objRev };
     }
     for (const o of this._interactObjs) {
+      if (o.siege?.active) continue;
       if (o.sign) consider('sign', o, o.x, o.y, 1);
       if (!o.def.verb || (o.depleted && (o.def.type === 'tree' || o.def.type === 'rock'))) continue;
       consider('obj', o, o.x, o.y, 2);
@@ -12130,7 +12149,7 @@ export class Game extends GameFields {
       if (o?.def.type === 'transport') objectHit(o, true);
     }
     for (const n of near) {
-      if (!n.alive || n.ally || n.temporaryAlly) continue;
+      if (!n.alive || n.ally || n.temporaryAlly || n.siegeBuilding) continue;
       const size = worldCreatureScale(n.def);
       if (Math.abs(n.x - tx) > 2 + size * 2 || Math.abs(n.y - ty) > 2 + size * 2) continue;
       const c = n.renderCenter(), off = n.renderOffset?.();
@@ -12147,9 +12166,18 @@ export class Game extends GameFields {
     return mouse && this.computerControls ? this.computerControls : this.touchControls;
   }
 
+  // The footprint and the painted roof represent the same combat target.
+  // When a street falls, its scenery resumes its ordinary View action.
+  _raidPick(pick) {
+    const building = this.townRaid?.buildingTarget;
+    return pick?.kind === 'obj' && building?.alive && building.siegeBuilding === pick.ref
+      ? { kind: 'npc', ref: building } : pick;
+  }
+
   // A target menu may outlive a creature or resource. Never apply the old
   // button to a different object that has since occupied the same tile.
-  selectTouchTarget({ kind, ref }, mouse = false) {
+  selectTouchTarget(pick, mouse = false) {
+    const { kind, ref } = this._raidPick(pick);
     if (!this.player.alive || this.ui?.modal || chebyshev(this.player.x, this.player.y, ref.x, ref.y) > 12) return false;
     if (kind === 'npc') {
       if (!ref.alive || ref.ally || ref.temporaryAlly || !this.nearbyNpcs().includes(ref)) return false;
@@ -12194,7 +12222,7 @@ export class Game extends GameFields {
     };
     // Give occupied tiles the direct tap. Painted overlap (and the old
     // neighbouring-row allowance for procedural art) also counts on open tiles.
-    const picked = at(ty) || this._projectedWorldTarget(x, y, tx, ty, near) || at(ty + 1);
+    const picked = this._raidPick(at(ty) || this._projectedWorldTarget(x, y, tx, ty, near) || at(ty + 1));
     if (picked) {
       this.worldSelection = { ...picked, at: this.playMs, whileSteering: steering && !this._driving };
       this.actionPulse = null;
