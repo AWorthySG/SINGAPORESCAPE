@@ -1,7 +1,7 @@
 import { raidTreasureId } from '../data/raidTreasures.js';
 import { featuredRaids, treasureChance, victorySeals } from '../game/raidTreasury.js';
 import { setGameInterval, clearGameTimer } from '../core/loop-controller.js';
-import { EXPEDITION_TIERS } from '../data/expeditions.js';
+import { EXPEDITION_TIERS, PILLAGE_DEFENDER_HP, PILLAGE_KILL_XP_PERCENT, PILLAGE_REWARD_PERCENT } from '../data/expeditions.js';
 import { expeditionReward } from '../data/expeditionRewards.js';
 import { getItem } from '../data/items.js';
 import { PORT_SIGHTS, portArtKey, portArtSrc } from '../data/portArchitecture.js';
@@ -161,14 +161,14 @@ function pillageDrops(row, loot) {
   if (!loot) return;
   const list = node(row, 'ul', 'drops');
   list.setAttribute('aria-label', 'Possible loot');
-  const item = ([id, qty], bonus = false) => {
+  const item = ([id, qty, extra], bonus = false) => {
     const drop = node(list, 'li', 'drop');
     if (bonus) drop.classList.add('oa-bonus');
     const art = node(drop, 'span', 'drop-art');
     art.setAttribute('aria-hidden', 'true');
     art.innerHTML = lazyIcon(itemIconSVG(id, 30));
     node(drop, 'strong', 'drop-rate', bonus ? Math.round(loot.chance * 100) + '% bonus' : 'Guaranteed');
-    node(drop, 'span', 'drop-item', qty + ' × ' + getItem(id).name);
+    node(drop, 'span', 'drop-item', qty + ' × ' + getItem(id).name + (extra ? ' · ' + extra + '% for +1' : ''));
   };
   for (const goods of loot.goods) item(goods);
   item(loot.bonus, true);
@@ -387,7 +387,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
     modes.setAttribute('aria-label', 'Choose raid type');
     let pillage = false;
     const normal = button(modes, 'normal', 'Town raid', () => chooseMode(false));
-    const sack = button(modes, 'pillage', 'Pillage · +' + PILLAGE_COIN_BONUS + '% coins', () => chooseMode(true));
+    const sack = button(modes, 'pillage', 'Pillage · Extra loot', () => chooseMode(true));
     const recovery = node(board, 'p', 'recovery');
     const detail = node(board, 'div', 'detail');
     const portrait = node(detail, 'img', 'portrait');
@@ -459,7 +459,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       const { rank, marks, maximum } = raidCampaign(game);
       node(planBody, 'p', 'reward', rank.name + ' · ' + marks + '/' + maximum + ' campaign marks · ' + campaignMarks(place, record)
         + '/2 earned here at this difficulty. Rank adds ' + rank.bonus + '% and difficulty adds ' + difficultyBonus(tier)
-        + '% of base coins.' + (pillage ? ' Pillage adds ' + PILLAGE_COIN_BONUS + '%.' : ''));
+        + '% of base coins.' + (pillage ? ' Pillage adds ' + PILLAGE_COIN_BONUS + '% of base coins, then boosts the total by ' + PILLAGE_REWARD_PERCENT + '%.' : ''));
       if (place.port) {
         const role = focus?.portTown === place.id ? focus.sight : 'street';
         const [building, story] = place.buildings[role] || place.buildings.street;
@@ -478,6 +478,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       const buildings = new Map();
       if (pillage) {
         for (const obj of world.objects) if (obj.portTown === place.id && obj.sight) buildings.set(obj.sight, obj);
+        node(planBody, 'p', 'reward', 'Guards and residents have ' + Math.round((PILLAGE_DEFENDER_HP - 1) * 100) + '% more HP. On victory, earn ' + PILLAGE_KILL_XP_PERCENT + '% of standard kill XP for each one you defeated.');
         node(planBody, 'p', 'tactics', 'Destroy the watchtower, ' + buildings.get('watchtower').def.name + ', to delay reinforcements by 3 seconds. Raze a street guard’s post to stun that guard for 3 seconds. Use weapons, skills, rams or torches.');
         node(planBody, 'p', 'tactics', 'Residents call nearby guards for help. The original patrol and residents are optional. Choose guards, buildings or residents as your Auto Battle priority.');
         node(planBody, 'p', 'pickup', 'Keep loot from buildings and residents even if you withdraw. Collecting either starts a 5-minute cooldown for this settlement.');

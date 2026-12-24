@@ -1,6 +1,7 @@
 // During a pillage a resident keeps their name, picture and position. Park
 // the service actor so late hits cannot damage a shopkeeper after the raid.
 import { guardCover, raiseAlarm } from './raidDefence.js';
+import { defenderHealth } from './raidWatch.js';
 import { NPC } from './npc.js';
 import { chebyshev } from '../core/utils.js';
 import { findPath } from '../engine/pathfinding.js';
@@ -9,11 +10,9 @@ import { OVERSEAS_RESIDENTS } from '../data/overseasResidents.js';
 class ResidentTarget extends NPC {
   constructor(g, person, raid) {
     const { name, occupation, examine } = person.def;
-    const health = Math.max(20, Math.round(raid.dps * 7.5 * raid.rules.hp));
-    const hpScale = Math.max(1, Math.ceil(health / 100000));
     const definition = {
       name, occupation, examine, level: raid.level, sprite: 'humanoid', family: person.npcId,
-      maxHp: Math.round(health / hpScale), hpScale, defence: Math.max(1, Math.round(raid.level * .7)), maxHit: 0,
+      ...defenderHealth(raid, 7.5, 20), defence: Math.max(1, Math.round(raid.level * .7)), maxHit: 0,
       attackable: true, noDice: true, aggressive: false, dropTable: [],
     };
     super(person.npcId, person.x, person.y, 0, { definition });
