@@ -144,6 +144,7 @@ function controller(ui) {
     let down = 0;
     for (let i = 0; i < 16; i++) if (pad.buttons[i]?.pressed) down |= 1 << i;
     let pressed = down & ~buttons;
+    if (game.jobClass !== 'merchant' || game.pvpScene) pressed &= ~(1 << 10);
     // A click on the right stick has no action for a mounted class.
     if (pressed & (1 << 11) && vehiclePassive(game.jobClass)) pressed &= ~(1 << 11);
     buttons = down;
@@ -178,6 +179,7 @@ function controller(ui) {
     else if (pressed & 4) game.attackNearest();
     else if (pressed & 8) game.nextTarget();
     else if (pressed & (1 << 8)) quickUse(game);
+    else if (pressed & (1 << 10)) game.cycleCompanionCommand();
     else {
       const skill = skills.findIndex(n => pressed & (1 << n));
       if (skill >= 0) game.activateAbilityKey(ABILITY_KEYS[skill]);
