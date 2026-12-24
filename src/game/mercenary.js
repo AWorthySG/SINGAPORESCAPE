@@ -31,7 +31,7 @@ export const MAX_MERCS = 3;               // hired mercenaries on contract at on
 
 // One order for the entire company, including new hires and mirror images.
 export const COMPANION_COMMANDS = [
-  { id: 'focus', name: 'Focus Fire', detail: 'Only your attack or siege target. No splash.' },
+  { id: 'focus', name: 'Focus Fire', detail: 'All aim at your target. Coins splash nearby foes.' },
   { id: 'defend', name: 'Defend', detail: 'Only enemies attacking you, even for splash.' },
   { id: 'aggressive', name: 'Aggressive', detail: 'Pick nearby foes, including villagers in raids.' },
   { id: 'hold', name: 'Hold Fire', detail: 'Follow without attacking. Pause auto-hiring.' },
@@ -255,7 +255,8 @@ function pickTarget(game, m) {
 export function allyCleave(game, target, dmg, byPlayer = false) {
   // The cane shares this routine, but orders only restrict companions.
   const order = byPlayer ? 'aggressive' : game.companionCommand;
-  if (order === 'focus' || order === 'hold') return;
+  // Focus Fire locks the primary throw in pickTarget. Its coins still scatter.
+  if (order === 'hold') return;
   const defending = order === 'defend';
   const share = ALLY_SCATTER;
   let hit = 0;
