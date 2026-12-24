@@ -2710,7 +2710,7 @@ test('Dodging trains Agility and Summit hunts extend the original boss ladder', 
   assert.ok((game.skills.xp.agility || 0) > xp0, 'dodging earned Agility XP');
 });
 
-test('Hybrid combat XP: a trickle per hit, most of it as a kill reward worth the monster\'s full life', async () => {
+test('Hybrid combat XP pays the remaining reward after the damage share', async () => {
   const { killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE } = await import('../src/game/combat.js');
   assert.equal(DAMAGE_XP_SHARE + KILL_XP_SHARE, 1);
   assert.equal(killXp('attack', 100).find((x) => x.skill === 'attack').xp, 300, '3 XP per point of life on the kill');
@@ -2721,13 +2721,12 @@ test('Hybrid combat XP: a trickle per hit, most of it as a kill reward worth the
   game.start();
   game.chooseStartingStyle('melee');
   const npc = game.npcs.find((n) => n.def.attackable && n.alive && !n.def.boss && n.maxHp >= 20);
-  // A one-shot still pays the whole monster: the kill reward is its full life,
-  // and the damage trickle comes on top.
+  // A one-shot still pays the kill portion of the encounter.
   const { XP_RATE } = await import('../src/config.js');
   const xp0 = game.skills.xp.attack;
   game.killNpc(npc);
-  const gained = game.skills.xp.attack - xp0, expect = npc.maxHp * 3 * game.combatXpMult() * XP_RATE;
-  assert.ok(gained >= expect - 1, `kill reward ${gained} >= 3 x ${npc.maxHp} life (${expect})`);
+  const expect = npc.maxHp * (1.10 / 1.20 - DAMAGE_XP_SHARE) * 4 * game.combatXpMult() * XP_RATE;
+  assert.ok(game.skills.xp.attack - xp0 >= expect - 1, 'pays the balance after damage XP');
 });
 
 test('Auto Battle uses offensive skills on any foe and still answers heavy blows', async () => {
@@ -3038,21 +3037,23 @@ test('Refine scrolls: rare from monsters, likelier from champions, always a few 
   for (const sh of Object.values(SHOPS)) assert.ok(!(sh.stock || []).some((s) => s.id === R.SCROLL), 'not sold in shops');
 });
 
-test('Every monster drops four times the coins its table says', async () => {
+test('Monster coin piles increase by 10% and round to whole coins', async () => {
   const { COIN_LOOT_MULT } = await import('../src/game/game.js');
-  assert.equal(COIN_LOOT_MULT, 4);
+  assert.equal(COIN_LOOT_MULT, 4.4);
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start();
   g.ui = new Proxy({}, { get: () => () => {} });
-  const n = g.npcs.find((x) => x.def.attackable && !x.def.boss && (x.def.dropTable || []).some((d) => d.id === 'coins'));
-  const entry = n.def.dropTable.find((d) => d.id === 'coins');
-  // Force the coin roll: every table roll lands on coins.
-  n.def = { ...n.def, dropTable: [entry], alwaysDrop: [] };
+  const n = g.spawnNpc('goblin', g.player.x + 1, g.player.y, { wander: 0, statMul: 1 });
+  n.def = { ...n.def, dropTable: [{ id: 'coins', min: 12, max: 12, weight: 1 }], alwaysDrop: [] };
   let got = null; const orig = g._autoLoot.bind(g);
   g._autoLoot = (loot) => { got = loot.filter((l) => l[0] === 'coins').reduce((a, l) => a + l[1], 0); };
-  g.rollDrops(n);
+  const previousRandom = Math.random;
+  try {
+    Math.random = () => .9; // no bonus rare roll
+    g.rollDrops(n);
+  } finally { Math.random = previousRandom; }
   g._autoLoot = orig;
-  assert.ok(got >= entry.min * 4 && got <= entry.max * 4, `coins x4 (${got} within ${entry.min * 4}-${entry.max * 4})`);
+  assert.equal(got, 53);
 });
 
 test('Stats: Strength, Intelligence and Dexterity points from your fighting level, each boosting its style, saved', async () => {
@@ -4465,7 +4466,7 @@ test('boss rewards scale with their 100x health: big kill bonus, hoards of loot'
   const xp0 = g.skills.xp.attack;
   boss.hp = 0; g.npcs.push(boss);
   g.killNpc(boss);
-  assert.ok(g.skills.xp.attack - xp0 >= boss.def.level * 4000 * siege * XP_RATE * COMBAT_XP_RATE * 0.99, 'the kill bonus is 100x what it was (at the combat XP rate)');
+  assert.ok(g.skills.xp.attack - xp0 >= boss.def.level * 4400 * siege * XP_RATE * COMBAT_XP_RATE * 0.99, 'the larger boss kill bonus scales with siege');
 });
 
 test('auto gather for Farming: plants and harvests patch after patch by itself', () => {
@@ -6607,7 +6608,7 @@ test('dodging pays Agility XP in step with the monster; boss markers pay more', 
   const w = gain(() => game._dodgeXp(weak)), t = gain(() => game._dodgeXp(tough));
   assert.ok(t > w * 20, `a tougher monster pays far more (${w} vs ${t})`);
   // (the skill set applies the game's XP rate on top, so compare like with like)
-  const killShare = gain(() => game.skills.addXp('agility', 10000 * 3 * DODGE_KILL_SHARE * mult, 'combat'));
+  const killShare = gain(() => game.skills.addXp('agility', 10000 * (1.10 / 1.20) * 3 * DODGE_KILL_SHARE * mult, 'combat'));
   assert.ok(Math.abs(t - killShare) < 1e-6, 'a share of its kill XP');
   const h = gain(() => game._dodgeXp(tough, HAZARD_DODGE_MULT));
   assert.ok(Math.abs(h / t - HAZARD_DODGE_MULT) < 0.01, `a boss-marker dodge pays ${HAZARD_DODGE_MULT}x (${t} vs ${h})`);

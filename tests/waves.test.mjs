@@ -577,7 +577,7 @@ test('dodging in the gate pays Agility XP that grows with the wave, up to a cap'
 
 const npcMax = (g, npc) => npcAttackVsPlayer(npc.def, g.skills, g.equipment, g.player.style).max;
 
-test('outside the gate a dodge pays exactly what it always did', () => {
+test('outside the gate a dodge uses the base encounter reward without a wave bonus', () => {
   const g = newGame();
   const p = g.player;
   const boss = g.spawnNpc('sand_scorpion_king', p.x + 60, p.y, { wander: 0 });
@@ -590,7 +590,7 @@ test('outside the gate a dodge pays exactly what it always did', () => {
     // The formula before the gate bonus, through the same addXp.
     g.skills.xp.agility = xp0;
     g.skills.addXp('agility', Math.max(Math.max(1, npcMax(g, npc)) * DODGE_AGILITY_XP,
-      (npc.maxHp || npc.def.hp || 1) * 3 * (npc.def.boss ? DODGE_BOSS_SHARE : DODGE_KILL_SHARE)) * mult * g.combatXpMult(), 'combat');
+      (npc.maxHp || npc.def.hp || 1) * (1.10 / 1.20) * 3 * (npc.def.boss ? DODGE_BOSS_SHARE : DODGE_KILL_SHARE)) * mult * g.combatXpMult(), 'combat');
     assert.ok(got > 0 && Math.abs(got - (g.skills.xp.agility - xp0)) < 1e-6, `${npc.def.id}: ${got}`);
   }
 });

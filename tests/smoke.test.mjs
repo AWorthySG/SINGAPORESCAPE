@@ -447,6 +447,8 @@ test('monster levels stretch out above 15; stats follow; the old level stays for
 });
 
 test('monsters and bosses are tougher, but the first town monsters stay easy', async () => {
+  assert.equal(ENCOUNTER_LIFE, 1.5 * 1.20);
+  assert.equal(BOSS_LIFE, 1.35 * 1.20);
   // Full toughness from level 15: 22.4x the base health.
   const lizard = getNpc('monitor_lizard');   // level 14: nearly full
   assert.ok(lizard.maxHp >= Math.round((14 * 1.7 + 2) * 20), `monitor lizard hp ${lizard.maxHp}`);

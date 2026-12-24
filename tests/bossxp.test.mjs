@@ -96,16 +96,19 @@ test('regular and champion kills pay the gap once on each part of the reward, in
       return amount;
     };
     const multiplier = champion ? CHAMPION_XP_MULT : 1;
-    const advanced = champion ? 5000 * .3 * multiplier : 0;
+    // A former 10,000 HP fight now has 12,000 HP and pays for 11,000.
+    foe.hp = foe.maxHp = 12000;
+    const advanced = champion ? 5500 * .3 * multiplier : 0;
     if (champion) {
-      foe.eliteLowestHp = foe.hp = 5000;
+      foe.eliteLowestHp = foe.hp = 6000;
       game._payEliteProgress(foe);
       game._payEliteProgress(foe);
-      assert.equal(foe.eliteXpPaid, advanced);
-      assert.deepEqual(attack, [advanced * 4 * game.combatXpMult(foe)]);
+      assert.ok(Math.abs(foe.eliteXpPaid - advanced) < 1e-8);
+      assert.equal(attack.length, 1);
+      assert.ok(Math.abs(attack[0] - advanced * 4 * game.combatXpMult(foe)) < 1e-8);
     }
     game.killNpc(foe);
-    const owed = (10000 * multiplier - 2500 - advanced) * 4;
+    const owed = (11000 * multiplier - 3000 - advanced) * 4;
     assert.ok(Math.abs(attack[champion ? 1 : 0] - owed * game.combatXpMult() * 1.5) < 1e-8);
     assert.ok(log.some(line => line.includes('Level gap +50% XP')));
   }
@@ -121,15 +124,17 @@ test('boss progress is paid once and the kill bonus uses the same rate as the re
     if (attack.length === 2) game.fightLevel = () => 200;
     return amount;
   };
-  boss.eliteLowestHp = boss.hp = 5000;
+  boss.maxHp = 12000;
+  boss.eliteLowestHp = boss.hp = 6000;
   game._payEliteProgress(boss);
   game._payEliteProgress(boss);
-  assert.equal(boss.eliteXpPaid, 1500);
-  assert.deepEqual(attack, [1500 * 4 * game.combatXpMult() * 2]);
+  assert.ok(Math.abs(boss.eliteXpPaid - 1650) < 1e-8);
+  assert.equal(attack.length, 1);
+  assert.ok(Math.abs(attack[0] - 1650 * 4 * game.combatXpMult() * 2) < 1e-8);
   game.killNpc(boss);
   const rate = game.combatXpMult() * 2; // includes the new kill streak
-  assert.equal(attack[1], (10000 * 3 - 1500 * 4) * rate);
-  assert.equal(attack[2], Math.round(200 * 4000 * rate));
+  assert.ok(Math.abs(attack[1] - (11000 - 3000 - 1650) * 4 * rate) < 1e-8);
+  assert.equal(attack[2], Math.round(200 * 4400 * rate));
 });
 
 test('hudNumber: short HUD numbers with one decimal once shortened', () => {

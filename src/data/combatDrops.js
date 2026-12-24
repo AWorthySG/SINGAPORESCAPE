@@ -24,7 +24,10 @@ export const CHAMPION_ACCESSORY_DROP_CHANCE = combatDropChance(0.5);
 export const CHAMPION_WARD_CHANCE = combatDropChance(0.2);
 export const BOSS_LOOT_ROLLS = 10;
 export const CHAMPION_LOOT_KILLS = 30;
-export const COIN_LOOT_MULT = 4;
+// More coins per successful pick and more XP for the whole fight. Keep
+// equipment odds and the number of rolls per enemy independent of this.
+export const ENCOUNTER_REWARD_MULT = 1.10;
+export const COIN_LOOT_MULT = 4 * ENCOUNTER_REWARD_MULT;
 const BOSS_STACK_MULT = 100;
 
 // One successful pick, before combining repeats. Upgrade supplies already

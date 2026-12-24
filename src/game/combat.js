@@ -13,10 +13,8 @@ export const STYLES = {
   balanced: { name: 'Balanced', skill: 'attack', atk: 2, str: 2, def: 2 },
 };
 const BAL = STYLES.balanced;
-// Combat XP is a hybrid: a quarter of it trickles in with every point of
-// damage you deal (DAMAGE_XP_SHARE), and the rest comes as a reward when a
-// monster dies (killXp), worth its full life. So overkill and one-shots no
-// longer waste XP, and splash damage can't farm more than the kills it makes.
+// Hits pay a quarter of the base rate per point of damage. Game.killNpc
+// settles the fight's XP budget after the damage share and elite progress.
 export const DAMAGE_XP_SHARE = 0.25;
 export const KILL_XP_SHARE = 1 - DAMAGE_XP_SHARE;
 // XP per point of damage (or of a monster's life, for the kill reward), before
@@ -58,7 +56,7 @@ const spread = (skill, amount) => [
 const fightXp = (skill, damage) => spread(skill, damage * DAMAGE_XP_SHARE);
 /** Magic XP for spell damage (on top of the spell's own XP per cast). */
 export function magicXp(damage) { return fightXp('magic', damage); }
-/** The kill reward for a monster with `maxHp` life, in a fighting skill. */
+/** Convert the remaining reward life to XP in the current fighting skill. */
 export function killXp(skill, maxHp) { return spread(skill, Math.max(1, maxHp || 1) * KILL_XP_SHARE); }
 
 export const STYLE_ORDER = ['balanced'];
