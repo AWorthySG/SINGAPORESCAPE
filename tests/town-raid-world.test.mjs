@@ -9,6 +9,9 @@ import { raceOf } from '../src/data/races.js';
 import { getItem } from '../src/data/items.js';
 import { siegeRoles } from '../src/data/raidDistricts.js';
 import { OVERSEAS_RESIDENTS } from '../src/data/overseasResidents.js';
+import { BUILDING_LOOT } from '../src/data/buildingLoot.js';
+import { RESIDENT_LOOT } from '../src/data/residentLoot.js';
+import { defenderHealth } from '../src/game/raidWatch.js';
 import { buildingLoot, rollBuildingLoot, residentLoot, rollResidentLoot } from '../src/game/buildingLoot.js';
 import { EXPEDITION_TIERS } from '../src/data/expeditions.js';
 import { expeditionQuality, expeditionReward } from '../src/data/expeditionRewards.js';
@@ -33,6 +36,40 @@ function traveller(country) {
   return g;
 }
 
+test('pillage increases defender life before compression and pays the extra coins after all bonuses', () => {
+  const rules = EXPEDITION_TIERS[0];
+  const raid = { dps: 100, rules };
+  assert.deepEqual(defenderHealth(raid, 13, 36), { maxHp: 1300, hpScale: 1 });
+  raid.pillage = true;
+  assert.deepEqual(defenderHealth(raid, 13, 36), { maxHp: 1560, hpScale: 1 });
+  assert.deepEqual(defenderHealth(raid, 7.5, 20), { maxHp: 900, hpScale: 1 });
+  raid.dps = 1;
+  assert.deepEqual(defenderHealth(raid, 7.5, 20), { maxHp: 24, hpScale: 1 });
+  raid.dps = 9000;
+  assert.deepEqual(defenderHealth(raid, 11, 24), { maxHp: 59400, hpScale: 2 });
+  assert.equal(raidCoins({}, 0), 180);
+  assert.equal(raidCoins({}, 0, 0, true), 297);
+  assert.equal(raidCoins({}, 0, 3, true), 416);
+});
+
+function assertStock(stock, tier, preview, roll) {
+  const { goods, bonus, chance } = preview;
+  assert.equal(chance, .2);
+  const base = [...stock.goods, stock.bonus];
+  const stacks = [...goods, bonus];
+  assert.equal(stacks.length, 3);
+  for (const [i, [id, min, extra]] of stacks.entries()) {
+    assert.equal(id, base[i][0]);
+    assert.ok(Number.isSafeInteger(min) && min > 0);
+    assert.ok(Number.isInteger(extra) && extra >= 0 && extra < 100);
+    assert.equal(min * 100 + extra, base[i][1] * (tier + 1) * 110);
+  }
+  assert.deepEqual(roll(() => .99), goods.map(([id, qty]) => [id, qty, 'common']));
+  assert.equal(roll(() => .2).length, 2);
+  assert.deepEqual(roll(() => 0), stacks.map(([id, qty, extra], i) =>
+    [id, qty + Number(extra > 0), i === 2 ? 'rare' : 'common']));
+}
+
 test('each building previews its own valid drops and the bonus roll matches the preview on every tier', () => {
   const profiles = new Set();
   for (const place of SETTLEMENT_RAIDS) {
@@ -44,15 +81,8 @@ test('each building previews its own valid drops and the bonus roll matches the 
       for (const item of items) assert.ok(item !== 'coins' && getItem(item).name);
       profiles.add(items.sort().join('|'));
       for (const tier of EXPEDITION_TIERS.keys()) {
-        const { goods, bonus, chance } = buildingLoot(id, role, tier);
-        assert.equal(chance, .2);
-        const scale = ([item, qty]) => [item, qty * (tier + 1)];
-        assert.deepEqual(goods, normal.goods.map(scale));
-        assert.deepEqual(bonus, scale(normal.bonus));
-        for (const [, qty] of [...goods, bonus]) assert.ok(Number.isSafeInteger(qty) && qty > 0);
-        const guaranteed = goods.map(([item, qty]) => [item, qty, 'common']);
-        assert.deepEqual(rollBuildingLoot(id, role, tier, () => chance), guaranteed);
-        assert.deepEqual(rollBuildingLoot(id, role, tier, () => 0), [...guaranteed, [...bonus, 'rare']]);
+        assertStock(BUILDING_LOOT[id][role], tier, buildingLoot(id, role, tier),
+          random => rollBuildingLoot(id, role, tier, random));
       }
     }
   }
@@ -62,12 +92,21 @@ test('each building previews its own valid drops and the bonus roll matches the 
   assert.deepEqual(rollBuildingLoot(TOWN_RAIDS[0].id, 'street', -1), []);
 });
 
-// Compare the actual loose stacks to both possible rolls without replacing
-// the game's random source. The guard and any late hit must add nothing.
+function assertGroundStock(drops, stock) {
+  assert.ok(drops.length === 2 || drops.length === 3);
+  const stacks = [...stock.goods, stock.bonus];
+  for (const [i, drop] of drops.entries()) {
+    const [id, min, extra] = stacks[i];
+    assert.equal(drop.id, id);
+    assert.equal(drop.rarity, i === 2 ? 'rare' : 'common');
+    assert.ok(drop.qty === min || (extra > 0 && drop.qty === min + 1));
+  }
+}
+
+// The guard and any late hit must add nothing to the building drops.
 function assertBuildingDrops(g, obj, before) {
   const drops = g.world.groundItems.slice(before);
-  const expected = rollBuildingLoot(obj.portTown, obj.sight, 0, () => drops.length === 3 ? 0 : .99);
-  assert.deepEqual(drops.map(d => [d.id, d.qty, d.rarity]), expected, obj.def.name);
+  assertGroundStock(drops, buildingLoot(obj.portTown, obj.sight, 0));
   for (const d of drops) {
     assert.equal(d.x, obj.x + Math.floor((obj.def.footprint?.[0] || 1) / 2));
     assert.equal(d.y, obj.y + 1);
@@ -268,8 +307,10 @@ test('pillage accepts either attack order, pays once and leaves temporary ruins'
         assertBuildingDrops(g, target.siegeBuilding, before);
         assert.equal(g.killNpc(target), false);
       }
+      const beforeXp = g.skills.xp.attack;
       finishWaves(g);
       assert.equal(g.townRaid, null);
+      assert.ok(g.skills.xp.attack > beforeXp);
       assert.ok(raid.watch.every(n => !g.hasNpc(n)));
       assert.ok(locals.every(n => g.hasNpc(n) && !n.attackable));
       assert.equal(payExpedition(g, raid), null);
@@ -458,10 +499,7 @@ test('occupation drops match every resident and scale with difficulty', () => {
       assert.ok(getItem(item).name && Number.isSafeInteger(qty) && qty > 0);
     }
     for (const tier of EXPEDITION_TIERS.keys()) {
-      const scale = ([item, qty]) => [item, qty * (tier + 1)];
-      const guaranteed = stock.goods.map(pair => [...scale(pair), 'common']);
-      assert.deepEqual(rollResidentLoot(id, tier, () => .2), guaranteed);
-      assert.deepEqual(rollResidentLoot(id, tier, () => 0), [...guaranteed, [...scale(stock.bonus), 'rare']]);
+      assertStock(RESIDENT_LOOT[id], tier, residentLoot(id, tier), random => rollResidentLoot(id, tier, random));
     }
   }
 });
@@ -486,8 +524,8 @@ test('residents only change for the local pillage, pay once and return to work',
   assert.ok(g.killNpc(target));
   const items = g.world.groundItems;
   const first = items.length;
-  const expected = rollResidentLoot(target.npcId, 0, () => first === 3 ? 0 : 1);
-  assert.deepEqual(items.map(d => [d.id, d.qty, d.rarity]), expected);
+  assertGroundStock(items, residentLoot(target.npcId, 0));
+  assert.equal(raid.defeatedLife, target.maxHp * target.def.hpScale);
   assert.equal(g.killNpc(target), false);
   assert.equal(items.length, first);
   assert.equal(raid.lootedResidents, 1);

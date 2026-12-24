@@ -6,6 +6,12 @@ export const EXPEDITION_TIERS = [
   { name: 'Mythic', hp: 1.88, hit: 35, warning: 1100, coins: 800 },
 ];
 
+// Pillage modifiers are separate from the shared tier rules. A higher
+// tier still scales buildings, ordinary town raids and dungeons as before.
+export const PILLAGE_DEFENDER_HP = 1.20;
+export const PILLAGE_REWARD_PERCENT = 10;
+export const PILLAGE_KILL_XP_PERCENT = 10;
+
 // A room's pattern repeats, switching to its second sequence at half health.
 // The first answer is correct. The room shuffles the tiles on each visit.
 export const EXPEDITIONS = [

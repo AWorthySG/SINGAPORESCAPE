@@ -2,14 +2,18 @@
 // Only a completed raid enters the expedition book. No raid actors are saved.
 import { TICK_MS } from '../config.js';
 import { chebyshev } from '../core/utils.js';
-import { EXPEDITION_TIERS } from '../data/expeditions.js';
+import { EXPEDITION_TIERS, PILLAGE_KILL_XP_PERCENT } from '../data/expeditions.js';
+import { CLASS_SKILL } from '../data/classPassives.js';
+import { SKILL_BY_ID } from '../data/skills.js';
+import { killXp } from './combat.js';
+import { xpText } from './skillset.js';
 import { SETTLEMENT_RAIDS, raidSettlement } from '../data/townRaids.js';
 import { entryIssue, payExpedition } from './expeditions.js';
 import { advanceStreet, streetObjective } from './raidObjectives.js';
 import { collapseBuilding, leavePillage, nextBuilding, preparePillage, rememberPillage, tickPillage } from './siege.js';
 import { deployResidents, restoreResidents } from './raidResidents.js';
 import { rollResidentLoot } from './buildingLoot.js';
-import { deployWatch } from './raidWatch.js';
+import { defenderHealth, deployWatch } from './raidWatch.js';
 import { prepareDefence, tickDefence, muster, defenceCleared } from './raidDefence.js';
 import { settlementMemory, recordIncident, finishReputation } from './settlementMemory.js';
 import { startContract, tickContract, contractDefeat, settleTreasury } from './raidTreasury.js';
@@ -32,7 +36,7 @@ function streetTile(g, town, district) {
 }
 
 function deploy(g, raid) {
-  const { district, place, town, rules, level, dps, life } = raid;
+  const { district, place, town, rules, level, life } = raid;
   const at = streetTile(g, town, district);
   if (!at) return false;
   const [id, name] = [place.mini, place.defender, place.boss][district];
@@ -40,9 +44,7 @@ function deploy(g, raid) {
   // Retain the silhouette and portrait, never the wild boss’s HP,
   // loot, phases or summons. Scale against one snapshot of the player's kit.
   const { sprite, color, family, race, boss, ability } = foe.def;
-  const effectiveHp = Math.max(36, Math.round(dps * [13, 20, 34][district] * rules.hp));
-  const hpScale = Math.max(1, Math.ceil(effectiveHp / 100000));
-  const maxHp = Math.round(effectiveHp / hpScale);
+  const { maxHp, hpScale } = defenderHealth(raid, [13, 20, 34][district], 36);
   const power = Math.max(1, Math.round(level * (1.25 + .15 * district + .18 * raid.tier)));
   const maxHit = Math.max(1, Math.round(life * (.12 + .03 * district) * rules.hit / EXPEDITION_TIERS[0].hit));
   foe.def = {
@@ -83,7 +85,7 @@ export function startTownRaid(g, place, tier, pillage = false) {
     town: raidSettlement(g.world, place), pillage, district: 0, cleared: 0, foe: null,
     level: g.fightLevel(), dps: Math.max(1, dpsNow(g).perSec), life: g.maxHp(),
     heat: pillage ? settlementMemory(g, place).heat : 0, residents: [], priority: 0,
-    started: g.tickCount, wounds: 0, paid: false, secured: 0, rally: null,
+    started: g.tickCount, wounds: 0, paid: false, secured: 0, rally: null, defeatedLife: 0,
   };
   prepareDefence(raid);
   const resumeBattle = pillage && g.autoBattle;
@@ -260,6 +262,8 @@ export function defeatRaidFoe(g, foe) {
     return false;
   }
   contractDefeat(g, raid, foe);
+  // Count each defeated defender once. Structures have their own handler.
+  if (raid.pillage) raid.defeatedLife += foe.maxHp * foe.def.hpScale;
   if (!resident && !watch) raid.guardDown = true;
   removeFoe(g, foe);
   g._refundRunes(foe);
@@ -288,6 +292,19 @@ export function defeatRaidFoe(g, foe) {
   return finishStreet(g, raid);
 }
 
+// Scaled actors give no per-hit XP. Pay a share of ordinary kill XP only
+// after a validated clear, so restarting at the first guard cannot farm XP.
+function awardPillageXp(g, raid) {
+  const skill = CLASS_SKILL[g.combatMode()] || 'attack';
+  const rate = g.combatXpMult() * PILLAGE_KILL_XP_PERCENT / 100;
+  const gains = [];
+  for (const { skill: id, xp } of killXp(skill, raid.defeatedLife)) {
+    const amount = g.skills.addXp(id, xp * rate, 'combat');
+    if (amount > 0) gains.push('+' + xpText(amount) + ' ' + SKILL_BY_ID[id].name);
+  }
+  if (gains.length) g.msg('Pillage XP · ' + gains.join(' · '), 'level');
+}
+
 // Either target can fall first. Advance once both have been defeated.
 function finishStreet(g, raid) {
   raid.cleared = raid.district + 1;
@@ -313,6 +330,7 @@ function finishStreet(g, raid) {
   }
   raid.elapsed = Math.max(1, g.tickCount - raid.started) * TICK_MS;
   const prize = payExpedition(g, raid);
+  if (prize && raid.pillage && raid.defeatedLife > 0) awardPillageXp(g, raid);
   const reward = prize && settleTreasury(g, raid);
   stopTownRaid(g, prize ? null : 'Raid ended without a reward.');
   if (reward) {

@@ -1,4 +1,4 @@
-import { EXPEDITION_TIERS } from '../data/expeditions.js';
+import { EXPEDITION_TIERS, PILLAGE_REWARD_PERCENT } from '../data/expeditions.js';
 import { SETTLEMENT_RAIDS } from '../data/townRaids.js';
 import { RAID_COIN_BONUS, PILLAGE_COIN_BONUS } from './raidSupplies.js';
 
@@ -42,5 +42,6 @@ export const difficultyBonus = tier => tier * 25;
 export function raidCoins(g, tier, secured = 0, pillage = false) {
   const bonus = raidCampaign(g).rank.bonus + difficultyBonus(tier)
     + secured * RAID_COIN_BONUS + (pillage ? PILLAGE_COIN_BONUS : 0);
-  return Math.round(EXPEDITION_TIERS[tier].coins * (100 + bonus) / 100);
+  const coins = Math.round(EXPEDITION_TIERS[tier].coins * (100 + bonus) / 100);
+  return pillage ? Math.round(coins * (100 + PILLAGE_REWARD_PERCENT) / 100) : coins;
 }

@@ -1,8 +1,17 @@
 import { chebyshev } from '../core/utils.js';
 import { WATCH_NAMES, WATCH_ROLES, watchId } from '../data/raidWatch.js';
-import { EXPEDITION_TIERS } from '../data/expeditions.js';
+import { EXPEDITION_TIERS, PILLAGE_DEFENDER_HP } from '../data/expeditions.js';
 import { findPath } from '../engine/pathfinding.js';
 import { NPC } from './npc.js';
+
+// Street guards, the watch and residents share the same difficulty snapshot.
+// Scale the minimum too, before large HP pools and incoming hits are compressed.
+export function defenderHealth(raid, seconds, minimum) {
+  const base = Math.max(minimum, Math.round(raid.dps * seconds * raid.rules.hp));
+  const health = raid.pillage ? Math.round(base * PILLAGE_DEFENDER_HP) : base;
+  const hpScale = Math.max(1, Math.ceil(health / 100000));
+  return { maxHp: Math.round(health / hpScale), hpScale };
+}
 
 // Start each patrol on a reachable street by its own post. Never overlap
 // the arrival square, a permanent resident, a workstation or another post.
@@ -123,9 +132,8 @@ function postGuard(g, raid, role, at, wave = 0, slot = 0) {
   const id = watchId(place.id, role);
   const i = WATCH_ROLES.indexOf(role);
   const name = wave ? 'Wave ' + wave + (slot ? ' · ' : ' leader · ') + role.name : WATCH_NAMES[place.id][i] + ' · ' + role.name;
-  const effective = Math.max(24, Math.round(raid.dps * role.life * rules.hp * (1 + wave * .1) * (wave ? 1 + raid.heat * .1 : 1)));
-  const hpScale = Math.max(1, Math.ceil(effective / 100000));
-  const maxHp = Math.round(effective / hpScale);
+  const seconds = role.life * (1 + wave * .1) * (wave ? 1 + raid.heat * .1 : 1);
+  const { maxHp, hpScale } = defenderHealth(raid, seconds, 24);
   const power = Math.max(1, Math.round(level * (1.15 + .15 * raid.tier + .1 * wave)));
   const maxHit = Math.max(1, Math.round(raid.life * role.hit * rules.hit / EXPEDITION_TIERS[0].hit));
   const definition = {
