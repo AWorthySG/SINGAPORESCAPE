@@ -202,13 +202,13 @@ test('elite XP pays once for new damage progress', () => {
   const pay = Game.prototype._payEliteProgress.bind(game);
   pay(enemy);
   const paid = enemy.eliteXpPaid;
-  assert.equal(paid, 36);
+  assert.ok(Math.abs(paid - 33) < 1e-8);
   enemy.hp = 80;
   pay(enemy);
   assert.equal(xp.length, 3);
   enemy.hp = enemy.eliteLowestHp = 20;
   pay(enemy);
-  assert.equal(enemy.eliteXpPaid, 48);
+  assert.ok(Math.abs(enemy.eliteXpPaid - 44) < 1e-8);
   assert.equal(xp.length, 6);
 });
 

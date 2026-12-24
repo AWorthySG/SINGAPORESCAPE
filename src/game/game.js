@@ -163,7 +163,7 @@ import { finishResumeTask } from './resumetask.js';
 import * as Play from './playbalance.js';
 import { getShop } from '../data/shops.js';
 import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
-import { RARE_DROP_TABLE, rollRankLoot, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS } from '../data/npcs.js';
+import { RARE_DROP_TABLE, rollRankLoot, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS, ENCOUNTER_HP_MULT } from '../data/npcs.js';
 import { MORAL_EVENTS, MORAL_BY_ID, moralCoins, BLESS_MS, BLESS_XP } from '../data/moralEvents.js';
 import { alignmentTier, alignmentStyle, greetingFor } from '../data/alignment.js';
 import { tickBossMechanics, mechAbilityUsed, mechAutoFight, inHazard } from './bossmech.js';
@@ -175,7 +175,7 @@ import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear
 import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { rollBossReward } from '../data/bossRewards.js';
 import { recordTrophyClear, trophyClearValue } from './bossexchange.js';
-import { BOSS_LOOT_ROLLS, CHAMPION_LOOT_KILLS, CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE,
+import { BOSS_LOOT_ROLLS, CHAMPION_LOOT_KILLS, CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, ENCOUNTER_REWARD_MULT,
   combatDropChance, combatDropQuantity, keepCombatDrop, lootTier, rewardLevel } from '../data/combatDrops.js';
 import { nextJob, jobKey, makeBatch, batched } from './autoprocess.js';
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
@@ -276,8 +276,14 @@ const STREAK_WINDOW_TICKS = 50;
 // Bosses are 100x tankier (BOSS_TOUGHNESS), so their rewards scale with them:
 // the kill bonus is 100x, stackable loot (coins, runes, arrows...) comes in 100x
 // the amount, and the gear, rare-table and upgrade-material rolls are richer.
-const BOSS_XP_PER_LEVEL = 4000;
+const BOSS_XP_PER_LEVEL = 4000 * ENCOUNTER_REWARD_MULT;
 const ELITE_XP_PROGRESS = 0.30;
+
+// The larger health pool already pays more damage XP. Budget the whole
+// encounter at +10% instead of +20%, then settle the outstanding balance
+// on death. Arena opponents have their own player-derived health.
+const XP_LIFE_MULT = ENCOUNTER_REWARD_MULT / ENCOUNTER_HP_MULT;
+const rewardLife = (npc, hp) => npc.arenaGhost ? hp : hp * XP_LIFE_MULT;
 
 // Pay one hit at one rate even if its fighting skill levels up before the
 // Defence and Hitpoints grants. Area attacks can reuse their common rate.
@@ -6058,7 +6064,8 @@ export class Game extends GameFields {
     if (!npc?.def || npc.townRaid) return;
     const base = (o) => {
       const { max } = npcAttackVsPlayer(o.def, this.skills, this.equipment, this.player.style);
-      return Math.max(Math.max(1, max) * DODGE_AGILITY_XP, (o.maxHp || o.def.hp || 1) * 3 * (o.def.boss ? DODGE_BOSS_SHARE : DODGE_KILL_SHARE));
+      const life = rewardLife(o, o.maxHp || o.def.hp || 1);
+      return Math.max(Math.max(1, max) * DODGE_AGILITY_XP, life * 3 * (o.def.boss ? DODGE_BOSS_SHARE : DODGE_KILL_SHARE));
     };
     // Deep in the Endless Gate, no more than the same monster at wave 20 (waves.dodgeRef).
     const ref = this.waves.dodgeRef(npc);
@@ -6401,7 +6408,7 @@ export class Game extends GameFields {
   _payEliteProgress(npc) {
     if (npc.townRaid) return;
     const lost = Math.min(npc.maxHp, npc.maxHp - npc.eliteLowestHp);
-    const total = lost * (npc.def.hpScale || 1) * ELITE_XP_PROGRESS * (npc.champion ? CHAMPION_XP_MULT : 1);
+    const total = rewardLife(npc, lost) * (npc.def.hpScale || 1) * ELITE_XP_PROGRESS * (npc.champion ? CHAMPION_XP_MULT : 1);
     const delta = total - (npc.eliteXpPaid || 0);
     if (!(delta > 0)) return;
     // Track unboosted progress so changing level or healing can't pay it twice.
@@ -6472,14 +6479,13 @@ export class Game extends GameFields {
         if (heal > 0) { this.player.hp += heal; this.bus.emit('hp'); }
       }
     }
-    // The kill reward: most of a monster's combat XP comes when it dies, worth
-    // its full life, in the style you fight with (see killXp in combat.js).
+    // Award the rest of the fight's XP in the style used for the kill.
     const killRate = this.combatXpMult() * (1 + levelBonus / 100);
     { const mode = this.combatMode();
       const skill = CLASS_SKILL[mode] || 'attack';
-      // Life is shown smaller on big monsters (hpScale), so the reward is worked out on
-      // its real size, plus the per-hit share that the smaller hits no longer pay.
-      const hs = npc.def.hpScale || 1, real = npc.maxHp * hs;
+      // Restore compressed life for the total. Hits still pay on displayed
+      // damage and elite progress was already credited at the reward rate.
+      const real = rewardLife(npc, npc.maxHp) * (npc.def.hpScale || 1);
       const xpMultiplier = npc.champion ? CHAMPION_XP_MULT : 1;
       const owed = (real * xpMultiplier - npc.maxHp * DAMAGE_XP_SHARE - (npc.eliteXpPaid || 0)) / KILL_XP_SHARE;
       if (owed > 0) for (const x of killXp(skill, owed)) this.skills.addXp(x.skill, x.xp * killRate); }
@@ -6796,9 +6802,10 @@ export class Game extends GameFields {
       const q = pick.min ? randInt(pick.min, pick.max) : 1;
       const drop = [pick.id, q, dropRarity(pick.id, 'rare')];
       loot.push(drop);
-      const nm = getItem(pick.id).name;
-      this.msg(`A rare drop! ${q > 1 ? q + ' x ' : ''}${nm}.`, 'level');
-      if (getItem(pick.id).value >= 5000) consider(drop, 'Rare drop', pick.weight <= 2 ? 30 : 1);
+      const item = getItem(pick.id);
+      const quantity = combatDropQuantity(def, pick.id, q, item.stackable);
+      this.msg(`A rare drop! ${quantity > 1 ? quantity + ' x ' : ''}${item.name}.`, 'level');
+      if (item.value >= 5000) consider(drop, 'Rare drop', pick.weight <= 2 ? 30 : 1);
     }
     // Bonus accessories and class picks use the same tier odds as the main table.
     if (def.boss || (npc.champion && Math.random() < CHAMPION_ACCESSORY_DROP_CHANCE)) {
@@ -8713,7 +8720,7 @@ export class Game extends GameFields {
   /** Could you beat this boss, so auto battle (or a quest's boss step) may pick
    *  the fight? First the quick check: no more than about a quarter above your
    *  fight level. Then a rough time-to-kill from both sides: your average hits
-   *  must empty its life within about 30 minutes (boss fights are long), and its
+   *  must empty its life within about 36 minutes before siege scaling, and its
    *  average hits must take at least 20 seconds to empty yours, which healing,
    *  lifesteal and food then hold off. Both sides are rough (specials and heals
    *  are left out) and lean towards leaving a boss alone. */
@@ -8728,7 +8735,7 @@ export class Game extends GameFields {
     if ((def.level || 1) > Math.max(cl + 5, Math.round(cl * 1.25))) return false;
     const t = this._autoFightTimes(n);
     // Deliberately longer boss fights get the same increase in allowed time.
-    return !!t && t.myTime <= 1800 * (def.siege || 1) * (def.summitLife || 1) && t.theirTime >= 20;
+    return !!t && t.myTime <= 1800 * ENCOUNTER_HP_MULT * (def.siege || 1) * (def.summitLife || 1) && t.theirTime >= 20;
   }
 
   /** Rough seconds for you to empty this monster's life, and for its average
