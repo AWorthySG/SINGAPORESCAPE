@@ -649,7 +649,7 @@ export class Game extends GameFields {
     // is granted. Never set for a loaded save.
     this.pendingStyleChoice = false;
     this.jobClass = null;            // one free switch for a beginner, see newcomer.js
-    this.companionCommand = 'aggressive';
+    this.companionCommand = Mercs.DEFAULT_COMPANION_COMMAND;
     this.awakening = null;
     this.mutations = null;
     this.awakeningChain = null;
@@ -9695,6 +9695,7 @@ export class Game extends GameFields {
     this._lockSearch = null;
     if (manualLock) this._markCombatLock(npc);
     this._tickAttack(p.action, approach);   // walk only as far as weapon reach
+    if (this.jobClass === 'merchant' && this.companionCommand === 'focus') Mercs.syncCompanionTargets(this);
     if (p.action?.npc !== npc) return false;
     this._retreatingFromAutoBattle = false;
     const queued = this.queuedAbility;
