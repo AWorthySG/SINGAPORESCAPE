@@ -126,6 +126,11 @@ export function handleGameShortcut(e, game, ui) {
     return true;
   }
 
+  if (!dialog && game.jobClass === 'merchant' && (e.code === 'Backquote' || key === '`')) {
+    e.preventDefault();
+    game.cycleCompanionCommand(e.shiftKey ? -1 : 1);
+    return true;
+  }
   if (!dialog && ui._partChooser?.shortcut?.(bound)) {
     e.preventDefault();
     return true;

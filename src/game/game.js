@@ -649,6 +649,7 @@ export class Game extends GameFields {
     // is granted. Never set for a loaded save.
     this.pendingStyleChoice = false;
     this.jobClass = null;            // one free switch for a beginner, see newcomer.js
+    this.companionCommand = 'aggressive';
     this.awakening = null;
     this.mutations = null;
     this.awakeningChain = null;
@@ -7648,9 +7649,12 @@ export class Game extends GameFields {
 
   /** Merchant: hire a mercenary for coins (see mercenary.js). */
   hireMercenary() { return Mercs.hire(this); }
+  setCompanionCommand(id) { return Mercs.setCompanionCommand(this, id); }
+  cycleCompanionCommand(direction) { return Mercs.cycleCompanionCommand(this, direction); }
   /** Auto battle's hiring: only to keep the contracts filled up to the cap, and
    *  only while a reserve of three hires' worth of coins is left. */
   _autoHire() {
+    if (this.companionCommand === 'hold') return null;
     if (Mercs.activeMercs(this).length >= Mercs.MAX_MERCS || this.inventory.count('coins') < Mercs.hireCost(this) * 3) return null;
     return this.hireMercenary();
   }

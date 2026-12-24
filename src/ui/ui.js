@@ -116,7 +116,7 @@ import { installPhoneVitals } from './phoneVitals.js';
 import { installActiveBuffHud } from './activeBuffHud.js';
 import { enrichBuffs } from './activeBuffEffects.js';
 import { bindQuickStep } from './quickStep.js';
-import { installDesktopCombat } from './desktopCombat.js';
+import { installDesktopCombat, companionChoices } from './desktopCombat.js';
 import { bindSkillAim } from './skillAim.js';
 import { installMobilePlay } from './mobileplay.js';
 import { computerControlRows } from './computerControls.js';
@@ -1109,6 +1109,7 @@ export class UI {
   }
 
   renderAbilities() {
+    this.refreshCompanionOrders?.();
     this.modal?.phoneWheel?.();
     this.modal?.refreshAwakening?.();
     const g = this.game;
@@ -5164,8 +5165,10 @@ export class UI {
       <div class="style-row spells cb-spell-list"></div>
     </section>
     <section class="cb-contracts combat-card" hidden aria-labelledby="combat-contract-title">
-      <div class="cb-card-head"><h3 id="combat-contract-title">Mercenary contracts</h3><span class="cb-contract-count"></span></div>
-      <p class="cb-contract-note"></p>
+      <div class="cb-card-head"><h3 id="combat-contract-title">Companions</h3><span class="cb-contract-count"></span></div>
+      <p class="cb-contract-note">Orders apply to A-Worthlings and mercenaries. Your own coin throws still splash.</p>
+      ${companionChoices(this.game)}
+      <p class="cb-contract-note cb-hire-note"></p>
       <button type="button" class="wm-go merc-hire" aria-describedby="combat-contract-status"></button>
       <p class="cb-contract-status" id="combat-contract-status"></p>
     </section>
@@ -5211,6 +5214,10 @@ export class UI {
     cb.addEventListener('change', () => { this.game.player.autoRetaliate = cb.checked; });
     panel.querySelector('.cb-signature-finder').addEventListener('click', () => this.openBossFinder?.({ signatureOnly: true }));
     panel.querySelector('.cb-debuff-guide').addEventListener('click', () => openCompendium(this, 'combat-debuffs'));
+    panel.querySelector('.companion-choices').addEventListener('click', e => {
+      const button = e.target.closest('[data-companion]');
+      if (button) this.game.setCompanionCommand(button.dataset.companion);
+    });
     panel.querySelector('.merc-hire').addEventListener('click', () => { this.game.hireMercenary(); this.renderCombatPanel(); });
     this._styleRow.addEventListener('click', (e) => {
       const button = e.target.closest('[data-spell]');
@@ -5541,7 +5548,7 @@ export class UI {
     const cost = Mercs.hireCost(g), short = cost - g.inventory.count('coins');
     const btn = box.querySelector('.merc-hire');
     box.querySelector('.cb-contract-count').textContent = `${count} / ${Mercs.MAX_MERCS} on contract`;
-    box.querySelector('.cb-contract-note').textContent = `Each hire lasts ${Mercs.MERC_TICKS * TICK_MS / 1000} seconds.${followers ? ` ${followers} A-Worthling${followers === 1 ? '' : 's'} alongside you.` : ''}`;
+    box.querySelector('.cb-hire-note').textContent = `Each hire lasts ${Mercs.MERC_TICKS * TICK_MS / 1000} seconds.${followers ? ` ${followers} A-Worthling${followers === 1 ? '' : 's'} alongside you.` : ''}`;
     const status = !g.player.alive ? 'You can hire once you revive.'
       : count >= Mercs.MAX_MERCS ? 'All contracts filled.'
         : short > 0 ? `${formatNumber(short)} more coins needed.` : '';
@@ -6338,7 +6345,7 @@ export class UI {
       const guide = group.appendChild(document.createElement('p'));
       guide.className = 'set-hint';
       const fifth = vehiclePassive(this.game.jobClass) ? 'Your vehicle is always active.' : 'Click the right stick for skill 5.';
-      guide.textContent = `Pair a standard controller, press a button and release it. Move with the left stick or D-pad. A interacts, B goes back, X attacks and Y changes target. LB, RB, LT and RT use skills 1–4. ${fifth} Select uses the quick slot. Start toggles the menu. Use touch or mouse inside menus.`;
+      guide.textContent = `Pair a standard controller, press a button and release it. Move with the left stick or D-pad. A interacts, B goes back, X attacks and Y changes target. LB, RB, LT and RT use skills 1–4. ${fifth} Merchants can click the left stick to cycle companion commands. Select uses the quick slot. Start toggles the menu. Use touch or mouse inside menus.`;
     }
     // Tapping the dim space around a window closes it (windowease.js); some prefer the ✕ alone.
     row('Tap outside a window to close it', () => this.game.tapClose !== false, () => toggleTapClose(this.game));

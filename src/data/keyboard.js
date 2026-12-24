@@ -46,6 +46,7 @@ export const KEYBOARD_GROUPS = [
     ['Target boss armour', BOSS_PART_KEYS[0]], ['Target boss weapon', BOSS_PART_KEYS[1]],
     ['Target boss special source', BOSS_PART_KEYS[2]], ['Boss part details', BOSS_DETAILS_KEY],
     ['Attack nearest enemy', 'G'], ['Next enemy (while focused on the world)', 'Tab'],
+    ['Merchant companions · next / previous command', 'Backtick', 'Shift+Backtick'],
     ['Use food or healing potion', 'F'], ['Toggle special attack', 'Q'],
     ['Drink assigned combat potion', COMBAT_POTION_SHORTCUT],
     ['Faith Burst', 'L'], ['Abilities', ...ABILITY_KEYS.map((key) => key.toUpperCase())],

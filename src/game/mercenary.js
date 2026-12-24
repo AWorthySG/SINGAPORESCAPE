@@ -1,8 +1,7 @@
 // Mercenaries: the Merchant hires fighters with coins, up to MAX_MERCS at a
 // time (an unlimited crowd let a rich Merchant out-damage every other class
-// many times over). Each one follows the Merchant for a contract of 90 seconds, closes to
-// within the Merchant's attack range (allyReach) of the closest monster and pelts it with coins, like the
-// Merchant does, and then heads home. All their XP goes to Ranged.
+// many times over). Each one follows the Merchant's orders for 90 seconds,
+// throws coins within allyReach and then heads home. Their hits train Ranged.
 // Monsters don't fight back against mercenaries: the Merchant pays them to
 // take no risks.
 // A-Worthlings: every time the Merchant attacks there is a 25% chance a
@@ -29,6 +28,34 @@ export const MAX_FOLLOWERS = 6;
 export const MERGE_AT = MAX_FOLLOWERS;
 export const MERGE_TO = MAX_FOLLOWERS / 2;  // ...until this many are left
 export const MAX_MERCS = 3;               // hired mercenaries on contract at once
+
+// One order for the entire company, including new hires and mirror images.
+export const COMPANION_COMMANDS = [
+  { id: 'focus', name: 'Focus Fire', detail: 'Only your attack or siege target. No splash.' },
+  { id: 'defend', name: 'Defend', detail: 'Only enemies attacking you, even for splash.' },
+  { id: 'aggressive', name: 'Aggressive', detail: 'Pick nearby foes, including villagers in raids.' },
+  { id: 'hold', name: 'Hold Fire', detail: 'Follow without attacking. Pause auto-hiring.' },
+];
+const commands = new Map(COMPANION_COMMANDS.map(order => [order.id, order]));
+export const normaliseCompanionCommand = id => commands.has(id) ? id : 'aggressive';
+export const companionOrder = game => commands.get(normaliseCompanionCommand(game.companionCommand));
+
+export function setCompanionCommand(game, id) {
+  if (game.jobClass !== 'merchant' || game.pvpScene || !commands.has(id)) return false;
+  if (game.companionCommand === id) return true;
+  game.companionCommand = id;
+  for (const ally of game.alliedNpcs()) ally.allyTarget = null;
+  game._allyFoes = null;
+  game.saveSoon = true;
+  game.bus.emit('companionCommand', id);
+  return true;
+}
+
+export function cycleCompanionCommand(game, direction = 1) {
+  const index = COMPANION_COMMANDS.indexOf(companionOrder(game));
+  const count = COMPANION_COMMANDS.length;
+  return setCompanionCommand(game, COMPANION_COMMANDS[(index + (direction < 0 ? -1 : 1) + count) % count].id);
+}
 export const SPLIT_CHANCE = 0.25;         // per A-Worthling swing: a smaller A-Worthling splits off
 // ...and, fighting or not, each A-Worthling has this chance every tick to split
 // off another (the owner's ask: they always have a passive chance to spawn).
@@ -161,8 +188,9 @@ function allyPace(m) { m.stepMul = 0.7; m.runMul = 0.4; }
  *  above the Merchant's level (the ones area hits leave alone, see
  *  Game._aoeSpares) only once the fight with them has started: allies used to
  *  pelt a level 59 packmate beside a new Merchant's target, and it killed them. */
-function fairGame(game, n) {
-  if (!n.alive || !n.attackable || n.ally) return false;
+function fairGame(game, n, defending) {
+  if (!n.alive || !n.attackable || n.ally || n.temporaryAlly) return false;
+  if (defending) return n.target === game.player;
   const a = game.player.action;
   if (n.target === game.player || (a && a.type === 'attack' && a.npc === n)) return true;
   return !game._aoeSpares(n);
@@ -170,39 +198,70 @@ function fairGame(game, n) {
 
 /** Monsters near the Merchant that allies may fight, found once a tick and
  *  shared by every ally (scanning the whole world per ally was the big cost). */
-function nearbyFoes(game) {
-  if (game._allyFoesTick === game.tickCount && game._allyFoes) return game._allyFoes;
+function nearbyFoes(game, defending = false) {
+  if (game._allyFoesTick === game.tickCount && game._allyFoes && game._allyFoesWorld === game.world &&
+      game._allyDefending === defending) return game._allyFoes;
   const p = game.player, out = [];
   // Wide enough for an ally standing beside the Merchant to reach a foe at its full range.
   const leash = Math.max(LEASH, allyReach(game) + STAY_NEAR);
   for (const n of game.nearbyNpcs?.() ?? game.npcs) {
-    if (Math.abs(n.x - p.x) > leash || Math.abs(n.y - p.y) > leash || !fairGame(game, n)) continue;
+    if (Math.abs(n.x - p.x) > leash || Math.abs(n.y - p.y) > leash || !fairGame(game, n, defending)) continue;
     out.push(n);
   }
   game._allyFoesTick = game.tickCount;
+  game._allyFoesWorld = game.world;
+  game._allyDefending = defending;
   game._allyFoes = out;
   return out;
 }
 
-/** The ally's foe: always the closest monster (ties keep the one it's already on). */
+// A manually aimed skill may briefly use a different foe. Honour the basic
+// lock, including a retarget queued mid-cast. A highlighted map entry alone
+// is never an attack order. A thrown torch clears the action before impact.
+function focusTarget(game) {
+  const action = game.player.action;
+  const valid = n => n?.alive && n.hp > 0 && n.attackable && !n.ally && !n.temporaryAlly && game.hasNpc(n);
+  if (action?.type === 'attack') {
+    if (valid(action.resumeLock)) return action.resumeLock;
+    return valid(action.npc) ? action.npc : null;
+  }
+  if (!game.townRaid?.pillage) return null;
+  const obj = action?.type === 'siege' ? action.obj : !action && game.townRaid.strike?.obj;
+  const target = obj?.siege?.target;
+  return obj?.siege?.active && valid(target) ? target : null;
+}
+
+/** No fallback to a nearby enemy when a focused foe dies or leaves range. */
 function pickTarget(game, m) {
+  const command = game.companionCommand;
+  if (command === 'hold') return null;
+  if (command === 'focus') {
+    const n = focusTarget(game);
+    return n && chebyshev(n.x, n.y, m.x, m.y) <= allyReach(game) ? n : null;
+  }
   let best = null, bd = Infinity;
   const seek = allyReach(game);
-  for (const n of nearbyFoes(game)) {
+  const defending = command === 'defend';
+  for (const n of nearbyFoes(game, defending)) {
+    if (defending && n.target !== game.player) continue;
     if (!n.alive || n.hp <= 0 || Math.abs(n.x - m.x) > seek || Math.abs(n.y - m.y) > seek) continue;
     const d = chebyshev(n.x, n.y, m.x, m.y);
     if (d < bd || (d === bd && n === m.allyTarget)) { bd = d; best = n; }
   }
-  m.allyTarget = best;
   return best;
 }
 
 /** Ally cleave: a share of the hit (ALLY_SCATTER) sweeps into up to ALLY_SCATTER_FOES foes beside the target. */
 export function allyCleave(game, target, dmg, byPlayer = false) {
+  // The cane shares this routine, but orders only restrict companions.
+  const order = byPlayer ? 'aggressive' : game.companionCommand;
+  if (order === 'focus' || order === 'hold') return;
+  const defending = order === 'defend';
   const share = ALLY_SCATTER;
   let hit = 0;
-  for (const o of nearbyFoes(game)) {
+  for (const o of nearbyFoes(game, defending)) {
     if (hit >= ALLY_SCATTER_FOES) break;
+    if (defending && o.target !== game.player) continue;
     if (o === target || o.hp <= 0 || !takesSecondaryHit(o) || !o.alive) continue;
     if ((o.def.fixed || o.def.boss) && o.target !== game.player) continue;   // bosses aren't dragged in
     if (chebyshev(o.x, o.y, target.x, target.y) > 1) continue;
@@ -219,6 +278,8 @@ export function allyCleave(game, target, dmg, byPlayer = false) {
 /** One game tick of a mercenary or A-Worthling (called from NPC.tick for allies). */
 export function mercTick(game, m) {
   const p = game.player;
+  // A class switch may have happened while this map was parked overseas.
+  if (game.jobClass !== 'merchant') { m.alive = false; return; }
   // A mercenary's contract ends on time, or if the Merchant falls. A-Worthlings
   // never leave: they just wait while the Merchant is down.
   if (game.tickCount >= m.allyUntil || (!p.alive && !m.follower)) {
@@ -242,8 +303,8 @@ export function mercTick(game, m) {
     const spot = game._nearestFree(p.x + randInt(-2, 2), p.y + randInt(-2, 2));
     if (spot) { m.stopNow(); m.x = m.tx = spot.x; m.y = m.ty = spot.y; m._goal = null; }
   }
-  // Throw coins at the closest monster in sight.
   const target = pickTarget(game, m);
+  m.allyTarget = target;
   if (target) {
     if (chebyshev(m.x, m.y, target.x, target.y) <= allyReach(game)) {
       m.stop?.();
