@@ -1,6 +1,7 @@
 // Account access before the game starts, then the Account window on the
 // title screen and in Settings. Both share the save comparison and controls.
 import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
+import { privateEdition } from '../core/privateEdition.js';
 import { cloud, STATUS_TEXT } from '../game/cloud.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { glyphArtHTML } from '../render/icons.js';
@@ -149,34 +150,39 @@ function summaryCard(title, s, extra = '') {
     <dt>Saved</dt><dd>${agoText(s.savedAt)}</dd></dl>${extra}</div>`;
 }
 
+const localHint = privateEdition
+  ? '<p class="acct-lead acct-private"><strong>Private 3D edition</strong>Profiles stay on this computer. First visit? Create a local account with a new password. Your live account is separate.</p>' : '';
+const copyName = privateEdition ? 'profile' : 'cloud';
+const deviceName = privateEdition ? 'browser' : 'device';
+
 const VIEWS = {
   checking: () => `${heading('Getting ready')}
     <p class="acct-lead" role="status">Checking your account and save…</p>`,
 
   retry: (c) => `${heading('Unable to connect')}
-    <p class="acct-lead" role="alert">We couldn’t verify the account and save for <b>${esc(c.account?.username)}</b>. Check your connection and try again.</p>
+    <p class="acct-lead" role="alert">We couldn’t verify the account and save for <b>${esc(c.account?.username)}</b>. ${privateEdition ? 'Keep the launcher open and try again.' : 'Check your connection and try again.'}</p>
     ${c.detail ? `<p class="acct-warn">${esc(c.detail)}</p>` : ''}
     <div class="acct-actions"><button class="acct-primary" data-retry>Retry</button>
     <button data-switch>Switch account</button></div>`,
 
-  login: (c) => `${heading('Log in to play')}
+  login: (c) => `${heading(privateEdition ? 'Open a local profile' : 'Log in to play')}${localHint}
     ${c.status === 'signedOut' ? `<p class="acct-warn" role="alert">${esc(STATUS_TEXT.signedOut)}</p>` : ''}
     <form class="acct-form" method="post">
       ${field('username', 'Username', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" required')}
       ${field('password', 'Password', 'password', 'autocomplete="current-password" required')}
       <p class="acct-error" role="alert"></p>
       <div class="acct-actions"><button class="acct-primary" type="submit">Log in</button>
-      <button type="button" data-go="signup">Create account</button></div>
+      <button type="button" data-go="signup">${privateEdition ? 'Create local account' : 'Create account'}</button></div>
     </form>
     <button class="acct-link" type="button" data-go="recover">Forgot your password?</button>
     ${gate ? '<button class="acct-practice" type="button" data-practice>Try 57 classes in 3D<small>Practice only · No account or saved progress</small></button>' : ''}`,
 
-  signup: () => `${heading('Create an account')}
+  signup: () => `${heading(privateEdition ? 'Create a local account' : 'Create an account')}${localHint}
     <p class="acct-lead">If this device has a character without an account, the first account used here will inherit that character.</p>
     <form class="acct-form" method="post">
       ${field('username', 'Username <small>(3–20 letters, numbers or _)</small>', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required')}
       ${field('password', 'Password <small>(at least 8 characters)</small>', 'password', 'autocomplete="new-password" minlength="8" required')}
-      ${field('email', 'Email <small>(optional, only shown to you)</small>', 'email', 'autocomplete="email"')}
+      ${privateEdition ? '' : field('email', 'Email <small>(optional, only shown to you)</small>', 'email', 'autocomplete="email"')}
       <p class="acct-error" role="alert"></p>
       <div class="acct-actions"><button class="acct-primary" type="submit">Create account</button><button type="button" data-go="login">Back to login</button></div>
     </form>`,
@@ -198,24 +204,24 @@ const VIEWS = {
     <label class="acct-check"><input type="checkbox" data-kept> I have saved my recovery code</label>
     <div class="acct-actions"><button class="acct-primary" data-done disabled>Continue</button></div>`,
 
-  account: (c) => `${heading('Account')}
+  account: (c) => `${heading(privateEdition ? 'Local profile' : 'Account')}
     <p class="acct-lead">Signed in as <b>${esc(c.account?.username)}</b>${c.account?.email ? ` <small>(${esc(c.account.email)})</small>` : ''}.</p>
     <p class="acct-status" data-s="${esc(c.status)}">${esc(c.statusText())}</p>
-    ${c.last ? `<p class="acct-small">Last cloud save ${agoText(c.last.savedAt)}</p>` : ''}
-    <div class="acct-actions"><button class="acct-primary" data-sync>Save to cloud now</button>
+    ${c.last ? `<p class="acct-small">Last ${copyName} save ${agoText(c.last.savedAt)}</p>` : ''}
+    <div class="acct-actions"><button class="acct-primary" data-sync>Save to ${copyName} now</button>
     <button data-logout>Log out</button></div>
     <p class="acct-small">Logging out returns you to the login screen.</p>`,
 
-  choose: (c, d) => c.choice?.cloud?.deleted ? `${heading('Character deleted in the cloud')}
+  choose: (c, d) => c.choice?.cloud?.deleted ? `${heading(privateEdition ? 'Character deleted from this profile' : 'Character deleted in the cloud')}
     <p class="acct-lead">This device has progress that was never synced. Keep it to restore this character, or start over to discard this copy too.</p>
-    ${summaryCard('On this device', c.choice.local, '<button class="acct-primary" data-keep="device">Restore device save</button>')}
+    ${summaryCard('On this ' + deviceName, c.choice.local, '<button class="acct-primary" data-keep="device">Restore device save</button>')}
     <div class="acct-actions"><button data-keep="cloud">Discard device save and start over</button></div>
     <p class="acct-error" role="alert">${esc(d.error)}</p>
     ${gate ? '<button class="acct-link" data-switch>Switch account</button>' : ''}` : `${heading('Which save do you want to keep?')}
     <p class="acct-lead">Both saves have changed. The one you keep will replace the other.</p>
-    <div class="acct-saves">${summaryCard('On this device', c.choice?.local, '<button class="acct-primary" data-keep="device">Keep device save</button>')}
-    ${summaryCard('In the cloud', c.choice?.cloud?.summary, '<button class="acct-primary" data-keep="cloud">Keep cloud save</button>')}</div>
-    <p class="acct-small">If you choose the cloud save, this browser keeps a backup of the device save.${gate ? '' : ' The game will reload.'}</p>
+    <div class="acct-saves">${summaryCard('On this ' + deviceName, c.choice?.local, '<button class="acct-primary" data-keep="device">Keep device save</button>')}
+    ${summaryCard(privateEdition ? 'Local profile' : 'In the cloud', c.choice?.cloud?.summary, '<button class="acct-primary" data-keep="cloud">Keep ' + copyName + ' save</button>')}</div>
+    <p class="acct-small">If you choose the ${copyName} save, this browser keeps a backup of the ${deviceName} save.${gate ? '' : ' The game will reload.'}</p>
     <p class="acct-error" role="alert">${esc(d.error)}</p>
     ${gate ? '<button class="acct-link" data-switch>Switch account</button>' : ''}`,
 };
@@ -310,7 +316,7 @@ export function openDeleteCharacter(ui) {
   ui.openModal('Delete character?', body => {
     body.innerHTML = `<section class="recipe-card">
       <h4>${esc(name)} · ${esc(account?.username)}</h4>
-      <p>This permanently deletes your character and progress from this device and your cloud save. You’ll keep your account and choose a new class. Export a save first if you want a backup.</p>
+      <p>This permanently deletes your character and progress from this ${deviceName} and your ${copyName} save. You’ll keep your account and choose a new class. Export a save first if you want a backup.</p>
       <p role="status" hidden></p>
       <footer class="recipe-card-actions">
         <button type="button" class="recipe-make" data-cancel>Keep character</button>

@@ -5,25 +5,48 @@ No server is started. Each piece of artwork is stored only once.
 """
 import argparse
 import json
+import sys
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'tools' / 'desktop-3d'))
+sys.dont_write_bytecode = True
+from runtimes import include
+
 FOLDER = "A-Worthy Adventure 3D/"
 
 MAC = """#!/bin/sh
 cd "$(dirname "$0")" || exit 1
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-if ! command -v node >/dev/null; then
+case "$(uname -m)" in
+  arm64) bundled="./runtime/darwin-arm64/node" ;;
+  x86_64) bundled="./runtime/darwin-x64/node" ;;
+  *) bundled="" ;;
+esac
+if [ -n "$bundled" ] && [ -x "$bundled" ]; then
+  runner="$bundled"
+elif command -v node >/dev/null; then
+  runner="$(command -v node)"
+else
   echo 'Please install Node.js 22 or newer from nodejs.org, then reopen this launcher.'
   read -r answer
   exit 1
 fi
-node Play.mjs
+"$runner" Play.mjs
 if [ "$?" -ne 0 ]; then read -r answer; fi
 """
-WINDOWS = """@echo off
+WINDOWS = r"""@echo off
+setlocal
 cd /d "%~dp0"
+set "runtime=win-x64"
+if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "runtime=win-arm64"
+if /i "%PROCESSOR_ARCHITEW6432%"=="ARM64" set "runtime=win-arm64"
+if exist ".\runtime\%runtime%\node.exe" (
+  ".\runtime\%runtime%\node.exe" Play.mjs
+  if errorlevel 1 pause
+  exit /b
+)
 where node >nul 2>nul
 if errorlevel 1 (
   echo Please install Node.js 22 or newer from nodejs.org, then reopen this launcher.
@@ -34,13 +57,8 @@ node Play.mjs
 if errorlevel 1 pause
 """
 
-NOTICE = """<style>
-#account-overlay .acct-card #acct-title::after, .acct-card #acct-title::after {
-content:"Private 3D edition · Create a separate local account. Use a new password.";
-display:block; color:#164236; background:#d7f5e0; padding:.65rem; border-radius:12px;
-margin:.65rem 0 .2rem; font:800 1rem/1.35 Nunito,sans-serif; letter-spacing:normal;
-}
-</style>"""
+NOTICE = '<meta name="aw-edition" content="private-3d">'
+
 
 START = """A-Worthy Adventure
 Private 3D edition
@@ -53,7 +71,7 @@ computer. You do not need your live credentials or a hosted game account.
    You can also open a terminal in this folder and run node Play.mjs
 3. The game opens in your browser at http://127.0.0.1:8273/?view=3d
    Choose Create account the first time. Pick a local name and a new
-   password. Email is optional. Keep your recovery code somewhere safe.
+   password. Keep your recovery code somewhere safe.
 4. Keep the terminal window open while you play. After saving, close the
    game tab and use Ctrl+C in the terminal to stop the local service.
 
@@ -69,16 +87,20 @@ Progress
 Your browser's game saves and the account service both stay on this
 computer. The service writes its files under .a-worthy-adventure-3d in
 your home folder. Keep that folder private. Copy it only when the game
-is stopped. Wording such as Cloud in the game refers to the copy on this
-computer. Nothing syncs to the live game. Online arenas, shared islands,
-remote trades and hosted away-play services require the hosted game.
+is stopped. The browser and local profile have separate copies of the save.
+Nothing syncs to the live game. Online arenas, shared islands, remote trades
+and hosted away-play services require the hosted game.
+
+You can make a backup in Settings → Export save. Only use Import save on
+a character you want to replace. The same ownership rules apply to items
+received through trading. Keep your save code and recovery code private.
 
 For a shorter practice session with all classes available right away,
 visit http://127.0.0.1:8273/preview-3d/index.html while this app is running.
 """
 
 
-def package(site, output):
+def package(site, output, system='portable', runtimes=None):
     manifest = json.loads((site / 'content-pack-files.json').read_text())
     art = {item['url'] for item in manifest['files']}
     with ZipFile(output, 'w', compression=ZIP_DEFLATED, compresslevel=6) as out:
@@ -89,9 +111,24 @@ def package(site, output):
             info.compress_type = ZIP_DEFLATED
             out.writestr(info, body)
 
-        put('Read me first.txt', START)
-        put('Play.command', MAC, True)
-        put('Play.cmd', WINDOWS.replace('\n', '\r\n'))
+        start = START
+        if system != 'portable':
+            platform = 'Mac' if system == 'mac' else 'Windows'
+            launcher = 'Play.command' if system == 'mac' else 'Play.cmd'
+            start = start.replace('Use Node.js 22 or newer from nodejs.org.',
+                                  'A private copy of Node.js is included for ' + platform + '.')
+            start = start.replace('Open Play.command on a Mac or Play.cmd on Windows.',
+                                  'Open ' + launcher + ' inside the extracted folder.')
+            start = start.replace('   You can also open a terminal in this folder and run node Play.mjs',
+                                  '   The launcher is unsigned. Your OS may ask for confirmation.\n'
+                                  '   Alternatively, if you already use Node.js 22 or newer, run\n'
+                                  '   node Play.mjs from this folder.')
+            include(put, runtimes, system)
+        put('Read me first.txt', start)
+        if system != 'windows':
+            put('Play.command', MAC, True)
+        if system != 'mac':
+            put('Play.cmd', WINDOWS.replace('\n', '\r\n'))
         put('Play.mjs', (ROOT / 'tools' / 'desktop-3d' / 'Play.mjs').read_bytes())
         put('package.json', '{"private":true,"type":"module","engines":{"node":">=22"}}')
         for name in ['accounts.js', 'http.js', 'store.js', 'security.js']:
@@ -111,5 +148,9 @@ if __name__ == '__main__':
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument('site', type=Path)
     args.add_argument('output', type=Path)
+    args.add_argument('--system', choices=['portable', 'mac', 'windows'], default='portable')
+    args.add_argument('--runtimes', type=Path)
     options = args.parse_args()
-    package(options.site.resolve(), options.output)
+    if options.system != 'portable' and not options.runtimes:
+        args.error('Supply the directory of official Node.js releases using --runtimes')
+    package(options.site.resolve(), options.output, options.system, options.runtimes)

@@ -14,6 +14,7 @@
 //
 // Nothing here runs unless main.js calls it, so headless tests never touch it,
 // and every call answers "unavailable" when there is no API (npm start).
+import { privateEdition } from '../core/privateEdition.js';
 import { SAVE_KEY } from '../config.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { Skills } from './skillset.js';
@@ -191,7 +192,13 @@ export class CloudSync {
     this.status = status; this.detail = detail;
     if (changed) for (const fn of this._listeners) { try { fn(this); } catch (e) { console.error(e); } }
   }
-  statusText() { return this.detail && this.status !== 'synced' ? this.detail : STATUS_TEXT[this.status] || ''; }
+  statusText() {
+    const text = this.detail && this.status !== 'synced' ? this.detail : STATUS_TEXT[this.status] || '';
+    if (!privateEdition) return text;
+    return ({ synced: 'Saved to this computer ✓', checking: 'Reading your local profile…', pending: 'Saving to your local profile…',
+      offline: 'Launcher offline · Saved in this browser', conflict: 'The two local copies differ. Choose which to keep.' })[this.status]
+      || text.replace(/cloud/gi, 'local profile');
+  }
 
   localSave(raw = storage()?.getItem(SAVE_KEY)) {
     if (!raw) return null;
@@ -588,7 +595,7 @@ export class CloudSync {
    *  back off). Cheap: reads one string, no JSON parse unless uploading. */
   tick() {
     if (this.tradePending || this._paused || !this.account || this._busy || this._handingOff || this.choice || this.status === 'checking' ||
-        globalThis.navigator?.onLine === false) return false;
+        (!privateEdition && globalThis.navigator?.onLine === false)) return false;
     const last = this.last;
     const gap = this._fails ? this.retryDelay() : (last ? UPLOAD_EVERY_MS : 0);
     if (this.now() - this._lastTry < gap) return false;

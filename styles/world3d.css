@@ -481,3 +481,10 @@ body:not(.account-required) #splash.ready .launch-practice,
 #game-root #modal-body .relief-rail select { min-width:0; flex:1 1 135px; max-width:100%; border-left:8px solid var(--track); text-overflow:ellipsis; }
 #game-root #modal-body .relief-rail button { min-width:40px; font-size:22px; }
 #game-root #modal-body :is(.rm-closed .relief-rail,.relief-rail[hidden],.relief-rail [hidden]) { display:none !important; }
+
+#acct-overlay .acct-card .acct-private {
+  color:#164236; background:#d7f5e0; padding:10px 14px; border-radius:13px;
+  font:750 var(--fs-md)/1.36 var(--font); letter-spacing:normal;
+}
+#acct-overlay .acct-card .acct-private strong { display:block; font-weight:950; }
+#acct-overlay .acct-card:has(.acct-private) [data-go="signup"] { color:#123437; background:#ffdf94; }

@@ -28,6 +28,7 @@ import { BackgroundProgress, hasBackgroundWork } from './game/background.js';
 import { createBackgroundCatchup } from './ui/backgroundCatchup.js';
 import { handsOn } from './game/playbalance.js';
 import { receiveTransfer, forwardToNewHome } from './game/transfer.js';
+import { privateEdition } from './core/privateEdition.js';
 import { initPwa, installAppNavigation } from './pwa.js';
 import { SharedIsland } from './game/sharedIsland.js';
 import { recoverTrade } from './game/tradeCheckpoint.js';
@@ -78,7 +79,7 @@ if (forwardToNewHome()) await new Promise(() => {});
 const transferHash = location.hash.startsWith('#transfer=') ? location.hash : '';
 if (transferHash) history.replaceState(null, '', location.pathname + location.search);
 // Artwork is cacheable. Opening a session always needs the account service.
-const workerRegistered = initPwa();
+const workerRegistered = privateEdition ? Promise.resolve(false) : initPwa();
 warmIsland();
 
 const loop = new LoopController();
@@ -181,12 +182,12 @@ loop.onPress = event => {
     (event.type === 'keydown' && !keyboardBlocked(ui, game)))) stats.press(event.timeStamp, now());
 };
 ui.noteControllerInput = () => loop._input();
-ui.continueOnServer = () => handOff(game, cloudSync, loop);
+if (!privateEdition) ui.continueOnServer = () => handOff(game, cloudSync, loop);
 ui.setBackgroundEnabled = (on) => {
   game.backgroundEnabled = on;
   try { localStorage.setItem(BACKGROUND_KEY, on ? '1' : '0'); } catch { /* just this visit */ }
 };
-const returningToPlay = initAutoAway(game, ui, cloudSync);
+const returningToPlay = !privateEdition && initAutoAway(game, ui, cloudSync);
 installScreenWake(game, ui, loop, title);
 installLinks(ui);   // names in the chat, quests and Codex open their entry (links.js)
 installCinematicUI(game);   // first-visit title cards and boss letterboxing (cinematicui.js)
@@ -957,7 +958,7 @@ async function returnFromServer() {
   showAwayReport(true);
   return true;
 }
-installAutoAway(game, cloudSync, loop, background, title, sessionCurrent, () => !!endBackgroundSaves?.isCurrent(), returnFromServer,
+if (!privateEdition) installAutoAway(game, cloudSync, loop, background, title, sessionCurrent, () => !!endBackgroundSaves?.isCurrent(), returnFromServer,
   ({ awayMs, waitMs }) => {
     const focus = Date.now() - waitMs;
     returning = { left: focus - (awayMs ?? 0), focus, source: 'server' };
@@ -978,7 +979,7 @@ watchForImports(() => {
 // Title / splash screen dismissal.
 const splash = document.getElementById('splash');
 const splashEnter = document.getElementById('splash-enter');
-const removeInstallOffer = !desktop && title.active ? mountInstallOffer(splash) : null;
+const removeInstallOffer = !privateEdition && !desktop && title.active ? mountInstallOffer(splash) : null;
 let watchingPack = false;
 function startContentPack() {
   // Keep the pack off the critical path for the title and the first playable frame.

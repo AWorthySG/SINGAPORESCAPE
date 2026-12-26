@@ -203,6 +203,7 @@ import { desktopControls } from './deskPerformance.js';
 import { isInstalled } from '../pwa.js';
 import { mountInstallSetting } from './installation.js';
 import { settingCommand, SETTING_NOTES, deviceProfileControl, graphicsControl, contentPackSettings, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
+import { privateEdition } from '../core/privateEdition.js';
 import { mountAwayPush } from './awayPush.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
@@ -5916,7 +5917,7 @@ export class UI {
 
   // ---------------- Settings ----------------
   startContentPack() {
-    return this._contentPackSettings.startAutoDownload();
+    return this._contentPackSettings?.startAutoDownload();
   }
 
   /** Search only reveals a setting. Even a result like Import save still
@@ -6188,25 +6189,27 @@ export class UI {
       try { localStorage.setItem('awa-gpu-effects', enabled ? '1' : '0'); } catch { /* Just this session. */ }
     });
     mk('Island phone', () => this.openPhone?.());
-    mk('Shared island', () => this.openSharedIsland?.());
-    mk('App updates', () => this.openAppUpdates?.());
+    if (!privateEdition) mk('Shared island', () => this.openSharedIsland?.());
+    if (!privateEdition) mk('App updates', () => this.openAppUpdates?.());
     const wakeRow = this.toggleScreenWake && row('Keep screen awake', () => !!this.game.keepScreenOn, () => this.toggleScreenWake());
     const backgroundRow = row('Background progress', () => this.game.backgroundEnabled !== false, () => {
       this.setBackgroundEnabled?.(this.game.backgroundEnabled === false);
       if (!this.game.backgroundEnabled && this.game.autoAway) this.toggleAutoAway?.();
-      autoRow.refresh();
+      autoRow?.refresh();
       refreshDevice?.();
     });
-    const autoRow = row('Automatic server handoff', () => !!this.game.autoAway && !!this.game.backgroundEnabled,
+    const autoRow = privateEdition ? null : row('Automatic server handoff', () => !!this.game.autoAway && !!this.game.backgroundEnabled,
       () => this.toggleAutoAway?.());
     mk('Training plan', () => this.openTrainingPlan());
-    mk('Last away report', () => this.openAwayReport?.());
-    mk('Continue on server', () => this.continueOnServer?.()).classList.add('set-wide');
+    if (!privateEdition) mk('Last away report', () => this.openAwayReport?.());
+    if (!privateEdition) mk('Continue on server', () => this.continueOnServer?.()).classList.add('set-wide');
     const awayHint = group.appendChild(document.createElement('p'));
     awayHint.className = 'set-hint';
-    awayHint.textContent = 'Start an automatic activity or a batch, then hand it over before closing the game. Your character can work for up to 8 hours.';
+    awayHint.textContent = privateEdition
+      ? 'Private edition · Leave the launcher running and the game tab open for background progress.'
+      : 'Start an automatic activity or a batch, then hand it over before closing the game. Your character can work for up to 8 hours.';
     this._pushCleanup?.();
-    this._pushCleanup = mountAwayPush(this, group, index);
+    this._pushCleanup = privateEdition ? null : mountAwayPush(this, group, index);
     // The tilted 2.5D camera (render/depthview.js). Its label says when it is
     // not showing although on: paused to keep a slow moment smooth, flat in
     // Automatic's lean step (phonePerformance.js autoLean), or Low graphics.
@@ -6262,7 +6265,7 @@ export class UI {
     this._refreshDisplaySettings = () => {
       refreshDevice?.();
       backgroundRow.refresh();
-      autoRow.refresh(); wakeRow?.refresh();
+      autoRow?.refresh(); wakeRow?.refresh();
       immersiveRow?.refresh();
       profiles.refresh();
       refreshDesktop?.();
@@ -6344,9 +6347,11 @@ export class UI {
     const vibHint = group.appendChild(document.createElement('div'));
     vibHint.className = 'set-hint';
     vibHint.textContent = 'Available in supported browsers. Safari on iPhone does not support vibration.';
-    heading('Downloads');
-    group.appendChild(this._contentPackSettings ||= contentPackSettings(undefined, this.game));
-    index('Downloadable content pack', this._contentPackSettings);
+    if (!privateEdition) {
+      heading('Downloads');
+      group.appendChild(this._contentPackSettings ||= contentPackSettings(undefined, this.game));
+      index('Downloadable content pack', this._contentPackSettings);
+    }
 
     // ---- Gameplay ----
     sec('Gameplay');
