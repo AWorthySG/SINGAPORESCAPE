@@ -9,6 +9,7 @@ import { elevation } from './view.js';
 import { growth, grove, outcrop, shoal, seedOf } from './groves.js';
 import { fieldModel } from './field/index.js';
 import { customers } from './city/queue.js';
+import { vista } from './city/vistas.js';
 import { stationModel } from './rail/index.js';
 import { portModel } from './ports/index.js';
 import { siegeDetails, shudder } from './ports/siege.js';
@@ -53,7 +54,7 @@ function drawObject(scene,o,decor) {
   const field=!decor&&id&&type?fieldModel(o,game,lod):null;
   const port=portModel(o,lod,field);
   const rail=!port&&stationModel(o,lod,game.world);
-  const model=port||rail||(!field&&id&&type?place(o,lod,game):null);
+  const model=port||rail||(decor&&vista(o,lod))||(!field&&id&&type?place(o,lod,game):null);
   if (type==='tree') {
     const key=growthKey(o),[height,r]=growth(key);
     const s=.9+.034*((o.x*5+o.y*7)%6);
@@ -94,13 +95,14 @@ function drawObject(scene,o,decor) {
     const [bake,width,height,scale=1,cache=id,motion]=model;
     const ratio=decor&&o.scale?o.scale:1;
     h=height*ratio; w=width*ratio;
-    cut=hidden(w,h,def.backdrop?Math.max(fd,w*.576):fd);
+    cut=hidden(w,h,def.backdrop||decor?Math.max(fd,w*.576):fd);
     if (cut) { w*=.46; h*=.46; }
     const size=scale*ratio*(cut?.46:1),cx=x+shudder(o,now,scene.calm);
     instances.put('place/'+cache,bake,cx,y,z,0,size);
     if(motion)scene.figures.group(cx,y,z,0,()=>motion(scene.figures,scene.calm?0:clock),size);
     if (o.siege?.burning)flames(mesh,cx,y+h*.613,z,w,scene.calm?0:clock);
-    shadows.at(x,z,w*.65,fd*(cut?.25:.65));
+    if(!o.offshore)shadows.at(x,z,w*.65,fd*(cut?.25:.65));
+    if(o.scene==='rift-fixture'||o.scene==='pagoda-gathering')overlay.light(view.project(x,z,h*.717),1.218);
     if (id==='lamp'||id==='heritage_lamp'||id==='bollard_light'||id?.includes('lantern')||id==='home_altar'||type==='gate'||type==='gate_shrine'||type==='furnace'||type==='kiln') overlay.light(view.project(x,z,h*.63),.81);
   } else if (o.sign&&route&&type!=='transport') {
     w=.47; h=1.09;

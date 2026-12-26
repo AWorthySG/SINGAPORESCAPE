@@ -11,13 +11,13 @@ export function ripple(m,x,z,w,d,lod=false) {
     m.ellipsoid(x+w*.704*Math.sin(a),.074,z+d*.694*Math.cos(a),w*.132,.018,d*.043,0xa3eded,7,4);
   }
 }
-function piles(m,x,z,y,r=.09,lod=false) {
+export function piles(m,x,z,y,r=.09,lod=false) {
   m.frustum(x,y*.5-.043,z,r,r*.949,y+.103,teak,9);
   m.frustum(x,y-.035,z,r*.965,r*.952,.224,cedar,9);
   m.frustum(x,y+.086,z,r*.916,r*.804,.019,sand,9);
   for(let i=0;i<(lod?1:3);i++)m.frustum(x,y-.178+i*.046,z,r+.022,r+.021,.041,rope,9);
 }
-function dock(m,x,y,z,w,d,lod,corner=false) {
+export function dock(m,x,y,z,w,d,lod,corner=false) {
   const count=lod?5:9;
   if(corner){
     m.box(x,y-.053,z+.201*d,w,.123,d*.59,teak);
@@ -187,7 +187,7 @@ export function container(m,x,y,z,w,h,d,c,lod) {
     if(!lod)for(let j=-3;j<=3;j++)m.box(x+w*.121*j,y+h*.5,z+b*d*.501,.051,h*.801,.036,shade(c,.729));
   }
 }
-function crane(m,lod) {
+export function crane(m,lod) {
   for(const s of sides){
     m.box(-.419,.069,.809*s,1.672,.134,.233,steel);
     for(const d of sides){
