@@ -488,3 +488,8 @@ body:not(.account-required) #splash.ready .launch-practice,
 }
 #acct-overlay .acct-card .acct-private strong { display:block; font-weight:950; }
 #acct-overlay .acct-card:has(.acct-private) [data-go="signup"] { color:#123437; background:#ffdf94; }
+
+/* A compact turntable leaves space for the tackle selector and cast odds. */
+#game-root .fish-choices .model-gear { gap:.39em; padding:.5em; margin:.38em 0; }
+#game-root .fish-choices .model-gear canvas { height:clamp(104px,17vh,172px); }
+#game-root .fish-choices .model-caption { text-align:center; margin:0; }

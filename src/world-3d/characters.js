@@ -3,6 +3,7 @@ import { nightLantern } from './city/service.js';
 import { condition } from './aura.js';
 import { contactPose } from './beats.js';
 import { rival } from './rival.js';
+import { workingGear } from './items/working.js';
 import { divePose } from '../render/diver.js';
 import { obstaclePose } from '../preview-3d/models/activities.js';
 import { gearFor } from './kit.js';
@@ -65,7 +66,7 @@ export function prepareHero(scene,frame,dt) {
   const obstacle=work?.startsWith('agility_')?obstaclePose(work.slice(8),phase,scene.calm):null;
   const diving=scene.renderer._divePose=divePose(game,frame,scene.now,scene.renderer._divePose);
   const state={x,y,z,yaw,scale,step,phase,obstacle,diving,time:scene.calm&&!walk?0:clock,walk,travel,skillId,classId,kit,
-    prop:frame?.tool,serve:work==='serve'&&menuItem(frame.tool)?serveDish:null,gather:work,reach:work&&reach!=null?reach/scale:reach,bank:(bank||0)/scale,kite:p.action?.kite,
+    implement:workingGear(game,work,frame?.tool),prop:frame?.tool,serve:work==='serve'&&menuItem(frame.tool)?serveDish:null,gather:work,reach:work&&reach!=null?reach/scale:reach,bank:(bank||0)/scale,kite:p.action?.kite,
     wind:p.action?.type==='wau'&&p.action.obj?game.wau?.wind(p.action.obj):undefined,vehicle,dodge,caught:frame?.fish?.id,bend:frame?.ch?.bend,hurt:hurtOf(p),...pose};
   if(vehicle&&prev?.vehicle&&dist<2&&!scene.calm&&dt>0) {
     const turn=yaw-prev.yaw;

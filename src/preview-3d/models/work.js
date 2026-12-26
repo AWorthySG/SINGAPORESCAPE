@@ -5,12 +5,12 @@ import { loop, steel, silver, ink, gold, pearl, leather, brass, sides, stroke } 
 import { basket } from './tools.js';
 
 function hand(m,p,side,at) { arm(m,side,at,p.trim); return at; }
-function pick(m,kind) {
+function pick(m,kind,edge) {
   m.frustum(0,.291,0,.044,.032,.918,leather,8);
   m.frustum(0,.661,0,.058,.056,.14,gold,8);
   if (kind==='mine'||kind==='excavate'||kind==='farm_dig') {
     for (const d of sides) {
-      m.rod(0,.718,0,0,.681,d*.194,.058,steel,7);
+      m.rod(0,.718,0,0,.681,d*.194,.058,edge||steel,7);
       m.group(0,.642,.251*d,0,()=>m.frustum(0,0,0,.063,.009,.187,silver,6),1,1.996*d);
     }
   } else {
@@ -21,6 +21,7 @@ function pick(m,kind) {
 }
 function fishing(m,p) {
   const {work:id,release:q,ready:a,phase:t}=p;
+  const c=p.implement?.colour;
   const caught=(x,y,z,size,pitch=0)=>{
     if(!p.caught)return;
     m.group(x,y,z,-1.12,()=>catchModel(m,p.caught,t*2.06,true),size,pitch,.19*Math.sin(t*12));
@@ -34,7 +35,8 @@ function fishing(m,p) {
   if (id.includes('harpoon')) {
     m.group(...root,0,()=>{
       m.frustum(0,.318,0,.034,.029,1.421,leather,7);
-      m.frustum(0,1.138,0,.064,.001,.291,silver,6);
+      m.frustum(0,1.138,0,.064,.001,.291,c||silver,6);
+      for(const d of sides)m.sweep([[0,1.147,0,.034,c||steel],[.081*d,1.044,0,.029],[.119*d,.994,0,.003]]);
       if(t>.49)caught(0,1.192,0,.378);
     },1,down+.47);
     return;
@@ -45,7 +47,7 @@ function fishing(m,p) {
     m.group(0,lift,0,0,()=>{
       if(haul)caught(0,.195,d,.281);
       m.rod(root[0],root[1]-lift,root[2],0,.241,d,.013,leather,5);
-      for (let i=0;i<3;i++) m.frustum(0,.095+.107*i,d,.242,.208,.029,brass,9);
+      for (let i=0;i<3;i++) m.frustum(0,.095+.107*i,d,.242,.208,.029,c||brass,9);
       for (let i=0;i<7;i++) {
         const x=Math.sin(.898*i)*.216,z=Math.cos(.898*i)*.216;
         m.rod(x,.086,d+z,x,.328,d+z,.022,0x4a575c,5);
@@ -56,7 +58,7 @@ function fishing(m,p) {
   if (id.includes('net')) {
     m.group(...root,0,()=>{
       m.frustum(0,.163,0,.034,.033,.632,leather,7);
-      loop(m,0,.753,0,.309,.312,.026,gold,12);
+      loop(m,0,.753,0,.309,.312,.026,c||gold,12);
       if(haul)caught(0,.756,-.133,.329);
       for (let i=-2;i<=2;i++) {
         const a=i*.113,b=Math.sqrt(.31*.31-a*a);
@@ -71,7 +73,7 @@ function fishing(m,p) {
   const a1=[root[0],y+.794*h,root[2]+.794*z];
   const tip=[root[0],a1[1]+.588*h-.178*flex,a1[2]+.588*z-.042*flex];
   m.rod(...root,...a1,.026,leather,7);
-  m.rod(...a1,...tip,.018,steel,6);
+  m.rod(...a1,...tip,.021,c||steel,6);
   m.rod(...a1,a1[0],a1[1]+.052*h,a1[2]+.052*z,.03,gold,7);
   m.rod(-.239,y+.014,.538,-.117,y+.014,.538,.089,ink,9);
   const distance=Math.max(.671,p.reach||1.626);
@@ -80,6 +82,10 @@ function fishing(m,p) {
   stroke(m,[tip,[(tip[0]+end[0])/2,(tip[1]+end[1])*.468,(tip[2]+end[2])/2],end],.008,0xd2ebe4,4);
   m.ellipsoid(...end,.051,.081,.048,0xea4741,7,4);
   m.frustum(end[0],end[1]-.038,end[2],.047,.056,.054,pearl,7);
+  if(p.implement?.hook&&(!haul||!p.caught)&&k<.917){
+    m.rod(...end,end[0],end[1]-.16,end[2],.009,steel,4);
+    m.group(end[0],end[1]-.211,end[2],1.387+.491*Math.cos(t*8),()=>m.append(p.implement.hook),.217,0,-.79);
+  }
   if(haul)caught(end[0],end[1]-.226,end[2],.372,-1.534+.263*Math.sin(t*12));
 }
 
@@ -92,7 +98,7 @@ export function work(m,p) {
     const high=/mine|farm_dig|excavate/.test(id);
     const pos=hand(m,p,-1,[-.421+.254*q,.586+.523*a-.077*q,.276+.259*q]);
     hand(m,p,1,[.41-.264*q,.519+.073*a,.366+.061*q]);
-    m.group(...pos,.04,()=>pick(m,id),1,.758-1.022*a+q*(high?1.313:.947));
+    m.group(...pos,.04,()=>pick(m,id,p.implement?.colour),1,.758-1.022*a+q*(high?1.313:.947));
   } else if (id==='saw'||id==='fletch'||id==='craft'||id==='restore') {
     hand(m,p,1,[.181,.562,.595]);
     m.rod(.354,.56,.615,-.241,.56,.55,.061,brass,7);
@@ -115,12 +121,22 @@ export function work(m,p) {
     m.rod(...end,.087+.061*Math.cos(t*6.28),.57,.594+.081*Math.sin(t*6.28),.024,leather,6);
   } else if (id==='dive'||id==='dive_surface') {
     for (const d of sides) hand(m,p,d,[d*(.642-.434*q),.6+.171*a,.211+.447*q]);
-    m.frustum(0,.893,-.421,.141,.12,.712,steel,10);
+    const gear=p.implement?.id||'',c=p.implement?.colour||0x2776ab;
+    const visor=gear.includes('helm')||gear.includes('rebreather');
+    m.frustum(0,.893,-.421,.141,.12,.712,visor?c:steel,10);
     m.frustum(0,1.223,-.421,.125,.097,.096,gold,8);
     for (const d of sides) {
-      loop(m,.166*d,1.052,.372,.154,.123,.021,steel,12);
+      loop(m,.166*d,1.052,.372,.154,.123,visor?.034:.024,c,12);
       m.rod(.313*d,1.059,.362,.417*d,1.041,-.041,.019,ink);
-      m.ellipsoid(.144*d,.082,.211,.15,.058,.246,0x2776ab,9,5);
+      const fin=gear==='swim_fins'?gold:c;
+      m.ellipsoid(.144*d,.082,.211,.15,.058,.246,fin,9,5);
+      m.rod(.189*d,.118,.161,.233*d,.109,.425,.012,pearl,5);
+      if(visor)m.curve([[.217*d,.928,.361,.031,c],[.446*d,.821,.208,.035,ink],[.489*d,.843,-.151,.041],[.09*d,.993,-.416,.032]]);
+      if(gear.includes('suit'))m.ellipsoid(.419*d,.662,.03,.087,.129,.108,c,8,4);
+    }
+    if(gear==='snorkel'){
+      m.curve([[.177,.838,.328,.033,c],[.387,.902,.291,.031],[.451,1.348,.122,.031],[.434,1.671,-.056,.036]]);
+      m.frustum(.434,1.684,-.056,.044,.041,.072,0xff5c36);
     }
   } else if (id==='photo_frame'||id==='photo_snap') {
     const grade={fine_camera_rig:1,master_camera_rig:2,grand_camera_rig:3}[p.prop]||0;

@@ -56,7 +56,7 @@ export function hero(m, p = {}) {
         const start=m.count,kit=p.gather?null:p.kit;
         const grip=kit?.grip||id;
         hands(m, {id:grip, kit, time, skill:skillId, t:swing, ready, release, active, stride, tuck,
-          work:p.gather,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:p.bank,
+          work:p.gather,implement:p.implement,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:p.bank,
           side, both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[kit?.outfit||id][2]});
         if (kit?.main && !['rogue','pistoler','corsair','brawler','ninja','monk'].includes(grip)) metal(m,start,kit.main);
       }, 1, lean, -.047 * stride * (1-active));

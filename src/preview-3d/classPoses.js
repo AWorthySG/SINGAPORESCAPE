@@ -19,14 +19,14 @@ function panel(m, a, b, c, d, colour) {
   m.tri(a, c, d, colour);
 }
 
-function blade(m, axe) {
+function blade(m, axe, edge) {
   m.frustum(0, axe ? .38 : .028, 0, .038, .033, axe ? 1.07 : .35, leather, 7);
   m.ellipsoid(0, -.136, 0, .062, .055, .062, gold, 6, 4);
   if (axe) {
-    m.box(0, .815, -.03, .15, .19, .2, steel);
+    m.box(0, .815, -.03, .15, .19, .2, edge||steel);
     for (const d of sides) {
       const x = .066 * d;
-      panel(m, [x, .74, .036], [x, .904, .036], [x * .65, .983, .231], [x * .65, .607, .231], 0x527692);
+      panel(m, [x, .74, .036], [x, .904, .036], [x * .65, .983, .231], [x * .65, .607, .231], edge||0x527692);
       panel(m, [x * .65, .607, .231], [x * .65, .983, .231], [0, .981, .281], [0, .606, .281], silver);
     }
     for (const [y, t] of [[.74,.607],[.904,.983]]) {
@@ -46,7 +46,7 @@ function blade(m, axe) {
   }
 }
 
-function sword(m, {t, ready, release, active, stride, tuck, axe, skill, trim, kit}) {
+function sword(m, {t, ready, release, active, stride, tuck, axe, skill, trim, kit, implement}) {
   const guard = !axe && (skill==='parry' || skill==='swordsman_technique');
   const block = guard ? active : skill==='riposte' ? ready : 0;
   const high = skill==='swordsman_technique' ? block : 0;
@@ -62,7 +62,7 @@ function sword(m, {t, ready, release, active, stride, tuck, axe, skill, trim, ki
   arm(m,-1,hand,trim);
   const yaw = overhead ? -.15+.24*strike : thrust ? -.23+.34*strike : -.38-.84*lift+.49*strike+1.29*arc;
   const pitch = .716-(overhead ? 1.01 : .23)*lift+.796*strike+.52*chop+.52*arc-.513*block;
-  m.group(...hand,yaw,()=>blade(m,axe),1,pitch*(1-tuck),.105*(1-strike)-.516*block);
+  m.group(...hand,yaw,()=>blade(m,axe,implement?.colour),1,pitch*(1-tuck),.105*(1-strike)-.516*block);
   const shield = [.482+.086*arc-.362*block, .583+.19*block+.179*high+.093*lift, .267-.111*strike-.078*stride+.36*block];
   arm(m,1,shield,trim);
   if (axe||kit?.shield===false) return;

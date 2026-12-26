@@ -121,8 +121,11 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   else if(s.type==='furniture')furniturePiece(m,s.id,time);
   else if(s.type==='gear'){
     const current=s.mode==='worn'?s.worn:s.id;
-    if(s.current!==current){s.current=current;s.bounds=null;}
-    replica(m,current);
+    const damage=s.mode==='fresh'?0:(s.damage||0);
+    if(s.current!==current||s.showDamage!==damage){
+      s.current=current;s.showDamage=damage;s.bounds=null;
+    }
+    replica(m,current,damage);
   }
   else if(s.type==='catch'&&hasCatchModel(s.id))catchModel(m,s.id,time);
   if(!m.count)return null;

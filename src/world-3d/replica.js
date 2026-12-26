@@ -13,6 +13,7 @@ import { badge, bead, stroke, pearl, loop, ink, leather, gleam, gold, silver, st
 import { shade } from './creatures/shapes.js';
 import { pigment,seedOf } from './groves.js';
 import { finish } from './kit.js';
+import { supply, supplyKind } from './items/stock.js';
 
 const grips=new Map(CLASSES.map(c=>[c.weapon,c.id]));
 const gems=[0x27ddea,0xb841ce,0x1bb276,0xff5458,0x3b6cef,0xffa341,0x58ccaf];
@@ -214,9 +215,9 @@ function cartridges(m,rifle,c,accent) {
 
 export const canDisplayItem=id=>{
   const it=ITEMS[id];
-  return !!(TRAIL_BY_ITEM.has(id)||it?.equip||it?.roundKind||it?.tags?.includes('ammo'));
+  return !!(TRAIL_BY_ITEM.has(id)||it?.equip||it?.roundKind||it?.tags?.includes('ammo')||(it&&supplyKind(id,it)));
 };
-function make(id){
+function make(id,damage){
   const item=ITEMS[id],eq=item?.equip;
   if(!canDisplayItem(id))return;
   const m=new Mesh();
@@ -226,6 +227,7 @@ function make(id){
   const trail=TRAIL_BY_ITEM.get(id);
   if(trail)keepsake(m,trail.id);
   else if(item.roundKind) cartridges(m,item.roundKind==='rifle',c,gem);
+  else if(!eq&&supplyKind(id,item)) supply(m,id,item,supplyKind(id,item),damage);
   else if(!eq||eq.slot==='ammo'||id.includes('quiver'))arrows(m,id.includes('quiver'),c,gem);
   else if(eq.slot==='weapon')trophyWeapon(m,eq,c,gem);
   else armour(m,id,eq,c,gem);
@@ -245,11 +247,12 @@ function make(id){
 }
 const models=new Map();
 let count=0;
-export function itemShape(id) {
-  let shape=models.get(id);
-  if(shape)models.delete(id);
+export function itemShape(id,damage=0) {
+  const key=damage?id+'@'+damage:id;
+  let shape=models.get(key);
+  if(shape)models.delete(key);
   else{
-    shape=make(id);
+    shape=make(id,damage);
     if(!shape)return false;
     count+=shape.length;
     while(models.size&&(count>1240000||models.size>=64)){
@@ -257,10 +260,10 @@ export function itemShape(id) {
       count-=models.get(first).length;models.delete(first);
     }
   }
-  models.set(id,shape);return shape;
+  models.set(key,shape);return shape;
 }
-export function replica(m,id) {
-  const shape=itemShape(id);
+export function replica(m,id,damage=0) {
+  const shape=itemShape(id,damage);
   if(!shape)return false;
   m.append(shape);
   return true;

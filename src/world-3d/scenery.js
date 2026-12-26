@@ -205,7 +205,7 @@ export function scenery(scene) {
       const count=g.qty>1?' ×'+g.qty.toLocaleString('en-GB'):'';
       scene.overlay.tag(view.onScreen(x,h+.654,z),(ITEMS[g.id]?.name||'Drop')+count,6,'quest');
     }
-    const shape=canDisplayItem(g.id)&&itemShape(g.id);
+    const shape=g.id!=='coins'&&canDisplayItem(g.id)&&itemShape(g.id);
     if(g.id==='coins'){
       const coins=1+Math.min(4,Math.floor(Math.log10(Math.max(1,g.qty||1))));
       scene.instances.put('coin/'+coins,m=>{
