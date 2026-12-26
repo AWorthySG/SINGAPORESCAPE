@@ -1,3 +1,5 @@
+import {patternFor} from './items/patterns.js';
+import {revolver,scopeRifle,serviceCarbine} from '../preview-3d/models/firearms.js';
 // Replicas live on their own mesh. They cannot change either hand or the
 // character's saved outfit. Reuse the action rig at rest, leaving off arms.
 import { CLASSES } from '../data/classRoster.js';
@@ -27,10 +29,13 @@ function medallion(m,x,y,z,r,colour,n=6) {
   m.ellipsoid(x,y,z+r*.232,r*.718,r*.721,r*.495,colour,n,4);
   bead(m,x-.229*r,y+.223*r,z+.666*r,.113*r,pearl);
 }
-function trophyWeapon(m,eq,c,g) {
+function trophyWeapon(m,eq,c,g,pattern) {
   const cls=eq.weaponType==='fan'?'dancer':eq.weaponType==='monk_gloves'?'monk':grips.get(eq.weaponType);
   if(!cls)return false;
-  if(cls==='grab_driver'){
+  const gun={pistoler:revolver,sniper:scopeRifle,ns_regular:serviceCarbine}[cls];
+  if(gun){
+    m.group(0,0,0,1.561,()=>gun(m,pattern),1,cls==='pistoler'?-.127:-.23);
+  }else if(cls==='grab_driver'){
     loop(m,0,.26,0,.076,.092,.017,gold);
     m.block(0,.058,0,.212,.271,.111,ink,.032);
     for(const y of [.012,.096])m.block(0,y,.066,.149,.052,.024,0x45c982,.01);
@@ -48,7 +53,7 @@ function trophyWeapon(m,eq,c,g) {
     m.box(0,-.212,.219,.616,.051,.021,pearl);
     badge(m,0,.028,.224,.121,pearl);
   }else{
-    const p={id:cls,kit:{dual:false,armed:true,shield:false,weaponType:eq.weaponType},trim:g,time:0,t:0,
+    const p={id:cls,kit:{main:c,pattern,dual:false,armed:true,shield:false,weaponType:eq.weaponType},trim:g,time:0,t:0,
       ready:0,release:0,active:0,stride:0,tuck:0,hit:0,total:1,side:-1,slot:null};
     if(CLASSES.find(x=>x.id===cls)?.weaponName||['merchant','priest','zealot'].includes(cls))
       implementInHand(m,cls,p);
@@ -224,16 +229,17 @@ function make(id,damage){
   if(!canDisplayItem(id))return;
   const m=new Mesh();
   m.rack=true;
+  const pattern=patternFor(id);
   const c=finish(id)||pigment(item.color,family[eq?.family]||steel);
   const find=finds.get(item.fieldMaterial);
-  const gem=find?findColour(find):gemColour(item.fieldBase||id);
+  const gem=pattern?.gem||(find?findColour(find):gemColour(item.fieldBase||id));
   const trail=TRAIL_BY_ITEM.get(id);
   if(trail)keepsake(m,trail.id);
   else if(item.roundKind) cartridges(m,item.roundKind==='rifle',c,gem);
   else if(!eq&&supplyKind(id,item)) supply(m,id,item,supplyKind(id,item),damage);
   else if(!eq||eq.slot==='ammo'||id.includes('quiver'))arrows(m,id.includes('quiver'),c,gem);
   else if(item.tool)toolArt(m,item.fieldBase||id,item);
-  else if(eq.slot==='weapon')trophyWeapon(m,eq,c,gem);
+  else if(eq.slot==='weapon')trophyWeapon(m,eq,c,gem,pattern);
   else armour(m,id,eq,c,gem);
   if(!m.count)return;
   if(item.fieldBase)setInlay(m,item);

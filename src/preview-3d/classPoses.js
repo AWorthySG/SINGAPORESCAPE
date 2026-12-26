@@ -1,3 +1,4 @@
+import {revolver,scopeRifle} from './models/firearms.js';
 import { freeHand, metal } from './models/finish.js';
 import { jobPose, outlets } from './models/professions.js';
 import { martial } from './models/arms.js';
@@ -156,16 +157,6 @@ function bow(m, {id,kit,skill,t,trim,stride,tuck,ready,active,hit,total}) {
   },1,pitch,tilt);
 }
 
-function revolver(m) {
-  m.rod(0,-.118,-.057,0,.083,.015,.055,leather,6);
-  m.box(0,.096,.087,.114,.107,.274,dark);
-  m.rod(0,.091,.044,0,.091,.201,.081,brass,8);
-  m.rod(0,.113,.171,0,.113,.491,.051,steel,8);
-  m.rod(0,.113,.436,0,.113,.51,.061,dark,8);
-  m.box(0,.173,.46,.026,.044,.049,gold);
-  m.box(0,.036,.259,.058,.046,.165,dark);
-}
-
 function pistols(m,p) {
   const {t,trim,side,skill,hit,total,stride,tuck,active}=p;
   const cover = skill==='pistoler_technique';
@@ -177,7 +168,6 @@ function pistols(m,p) {
   const recoil = ease(t,.53,.654)-ease(t,.654,.889);
   for (const d of sides) {
     if (d>0&&p.kit?.dual===false) { freeHand(m,p,d); continue; }
-    const start=m.count;
     const kick = (p.both||d===side) && !cover ? recoil : 0;
     const aim = cover ? 0 : lift;
     const brace = cover ? active : 0;
@@ -185,13 +175,15 @@ function pistols(m,p) {
       .526+.251*aim+.065*kick+.27*brace-(d!==side && fan ? .049*aim : 0),
       .254+.336*aim-.089*kick+.076*stride*(1-aim)+.23*brace];
     arm(m,d,hand,trim);
-    m.group(...hand,d*(.139-.201*aim+.78*brace),()=>revolver(m),
+    const index=p.both||d===side?ease(t,.336,.51):0;
+    const cock=index*(1-ease(t,.504,.542));
+    const pattern=d===1?p.kit?.otherPattern:p.kit?.pattern;
+    m.group(...hand,d*(.139-.201*aim+.78*brace),()=>revolver(m,pattern,index,cock),
       1,.687*(1-aim)-.376*kick-1.64*brace-.98*tuck,d*(fan ? .206 : .066)*aim);
-    metal(m,start,d===1?p.kit?.second:p.kit?.main);
   }
 }
 
-function rifle(m, {t,skill,trim,tuck,stride}) {
+function rifle(m, {t,skill,trim,tuck,stride,kit}) {
   const brace = skill==='hold_breath' || skill==='collateral';
   const lift = ease(t,0,brace ? .279 : .407)-ease(t,.756,1);
   const kick = (ease(t,.53,.621)-ease(t,.621,.893))*(skill==='collateral' ? 1.31 : skill==='sniper_technique' ? .78 : 1);
@@ -212,24 +204,7 @@ function rifle(m, {t,skill,trim,tuck,stride}) {
   grip[0]-=.096*cycle;
   arm(m,-1,grip,trim);
   arm(m,1,hand(.604,.121),trim);
-  m.group(x,y,z,yaw,()=>{
-    m.box(0,-.056,.126,.12,.151,.279,leather);
-    m.box(0,-.052,.014,.14,.182,.044,ink);
-    m.box(0,-.017,.447,.127,.127,.53,dark);
-    m.box(0,-.065,.611,.125,.077,.295,leather);
-    m.rod(0,0,.672,0,0,1.32,.042,steel,8);
-    m.rod(0,0,1.246,0,0,1.389,.063,ink,8);
-    m.rod(0,0,1.273,0,0,1.302,.066,gold,8);
-    for (const d of [.185,.401]) m.box(0,.088,d,.061,.164,.049,brass);
-    m.rod(0,.205,.061,0,.205,.498,.064,ink,10);
-    for (const d of [.03,.506]) m.rod(0,.205,d,0,.205,d+.083,.091,dark,10);
-    m.rod(0,.205,.58,0,.205,.59,.072,0x41cde1,10);
-    m.rod(0,.205,.034,0,.205,.022,.071,0x287990,10);
-    m.box(0,.276,.314,.067,.052,.072,gold);
-    const bolt = .236-.096*cycle;
-    m.rod(-.045,.019,bolt,-.137,-.023,bolt,.019,steel,6);
-    m.ellipsoid(-.14,-.026,bolt,.03,.03,.03,ink,6,4);
-  },1,pitch);
+  m.group(x,y,z,yaw,()=>scopeRifle(m,kit?.pattern,cycle),1,pitch);
 }
 
 function focus(m, wizard, trim, time) {

@@ -1,3 +1,4 @@
+import {serviceCarbine} from './firearms.js';
 import { bead, badge, brass, gold, gleam, ink, leather, loop, pearl, sides, silver, steel, stroke } from './figure.js';
 import { flower, leaves } from './headwear.js';
 
@@ -122,15 +123,7 @@ export function implementInHand(m,id,p) {
       m.rod(0,.201,0,0,.201,-.204,.035,ink);
       m.frustum(0,.648,0,.051,.044,.084,silver);
       return;
-    case 'ns_regular':
-      m.block(0,.041,-.106,.102,.119,.364,0x495638,.017);
-      m.block(0,.076,.179,.117,.134,.359,ink,.02);
-      m.block(0,-.067,.206,.079,.184,.086,0x445339,.018);
-      m.rod(0,.097,.27,0,.097,.814,.041,black);
-      m.rod(0,.097,.334,0,.097,.563,.081,0x4f663b);
-      m.block(0,.169,.666,.029,.123,.029,steel);
-      m.rod(0,.193,.066,0,.193,.249,.05,steel);
-      return;
+    case 'ns_regular':return serviceCarbine(m,p.kit?.pattern);
     case 'unemployed': {
       handle(m,.861,steel,.023);
       const opened=slot==='C'||slot==='B'||slot==='T';

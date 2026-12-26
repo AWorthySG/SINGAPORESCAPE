@@ -1,0 +1,137 @@
+// A pattern belongs to the item. Both hands, the fitting room, and the
+// loose model on the ground resolve it through the same entry.
+import {ITEMS} from '../../data/items.js';
+import {NPCS} from '../../data/npcs.js';
+import {MONSOON_BOSSES} from '../../data/monsoonHunts.js';
+import {MONSOON_COLLECTIONS} from '../../data/monsoonTrades.js';
+import {LANTERN_COLLECTIONS} from '../../data/lanternMarket.js';
+import {wardrobes} from '../../preview-3d/models/wardrobe.js';
+import {finds,findColour,finishInlay} from './inlay.js';
+import {collection,winterGlaze} from './collections.js';
+import {tone,shade,pigment,seedOf,gold,silver} from './materials.js';
+
+// Metal, ferrule, stone, wire pattern. A change in profile as well as
+// surface finish makes consecutive tiers legible under warm evening light.
+const metals={
+  bronze:[0xc47340,0x88402a,0x2cd9ad,'bar'],
+  iron:[0x69758d,0xc9dcdb,0xd64945,'rivets'],
+  steel:[0xa4bed0,0x385986,0x27d6f0,'reed'],
+  mithril:[0x396eca,0xd0dfef,0x95f5ec,'wave'],
+  adamant:[0x409056,0x194b46,0xe2ef61,'leaf'],
+  rune:[0x23bfcb,0x334c96,0xf4d156,'knot'],
+  dragon:[0xc52234,0xf9a133,0x48ded3,'scales'],
+  obsidian:[0x452957,0xbd709d,0xff528b,'fang'],
+  orichalcum:[0xef7350,0x87385b,0x41e6eb,'wings'],
+  jade:[0x43c88a,0xffd45d,0x146975,'reed'],
+  starmetal:[0x5062c7,0x9edefe,0xef5eda,'stars'],
+  celestial:[0xb779e7,0xf8d968,0x4e6acb,'moon'],
+  eternal:[0xeaad36,0x9c4460,0x88ffe6,'knot'],
+  empyrean:[0x98d7f9,0x4861a9,0xe559a2,'wings'],
+  sunstone:[0xeb772b,0xffe560,0xa61b3f,'sun'],
+  tempest:[0x336ad3,0x67e4fd,0xffeb64,'bolt'],
+  verdant:[0x67bd55,0x126c57,0xffc133,'leaf'],
+  eclipse:[0x702ccc,0xf1ae4e,0xff436c,'moon'],
+  aurora:[0x47dce4,0x7256c7,0xff76bf,'wave'],
+  aworthy:[0xffc335,0xaa2a39,0x36e7de,'stars'],
+};
+const grades=Object.keys(metals);
+const wood={oak:'iron',willow:'adamant',maple:'orichalcum',yew:'bronze',magic:'starmetal',teak:'bronze',
+  rattan:'bronze',serpent:'jade',coral:'orichalcum',orchid:'celestial',dark:'obsidian',twisted:'eclipse',crystal:'empyrean'};
+const workshops={
+  charcoal_wok:[0x363345,0xdc6426,0xffbe55,'sun'],
+  ochre_tooth_dagger:[0xdb9147,0x73412e,0xfff7d6,'fang'],
+  pontoon_spear:[0x437e86,0xdf8129,0x4bdce1,'reed'],
+  saltline_longbow:[0x25798b,0xb3eef5,0xdf5329,'wave'],
+  mangrove_orb:[0x27856e,0xa27135,0xb9ff66,'leaf'],
+  monsoon_pistol:[0x245a83,0x61d7bb,0xffb95d,'rain'],
+  kilnheart_censer:[0xb54b2b,0xeb9947,0x46d196,'sun'],
+  peranakan_lattice_fan:[0x21767d,0xf7689e,0xf2d568,'flower'],
+  rainridge_katana:[0x56689a,0x2dcccf,0xf1cb53,'rain'],
+  starwell_staff:[0x493785,0xe6b353,0xa9eafa,'stars'],
+  tarnline_casting_rod:[0x0e6e6b,0xf3bd58,0xf87978,'wave'],
+  merlion_blade:[0xd7eef5,0xe5a83e,0x0d938a,'wave'],
+  worthy_sigil:[0xbc1e4c,0xffc639,0x6fead4,'stars'],
+  seraph_blade:[0xfbdf9d,0xd68b38,0x36c8e8,'wings'],
+  void_blade:[0x49306c,0x1d224f,0xf054c5,'moon'],
+  leviathan_trident:[0x1486ab,0xf7ca5a,0x33ddc6,'wave'],
+  cursed_cutlass:[0x7585b2,0x3d235b,0x57e6a9,'fang'],
+  apprentice_wand:[0x98492b,0xffb52c,0x2bdfc7,'reed'],
+  master_wand:[0x6d429a,0xe5b959,0xd76bcc,'stars'],
+  air_staff:[0xa7c6de,0x3e76a7,0xe7ffff,'wings'],
+  water_staff:[0x2695c7,0x1d3e78,0x44f9fd,'wave'],
+  earth_staff:[0x874f2a,0x508542,0xe5b146,'reed'],
+  nature_staff:[0x338356,0x784123,0xb7f747,'leaf'],
+  chaos_staff:[0xda5947,0x942750,0xfac436,'bolt'],
+  death_staff:[0x343144,0xe2dbbe,0x8ef4b3,'fang'],
+  blood_staff:[0xa81631,0x472347,0xff6452,'scales'],
+};
+const monsoon=new Map(MONSOON_BOSSES.map((b,i)=>[b.id,collection(MONSOON_COLLECTIONS[i]?.paper)]));
+const lantern=new Map(LANTERN_COLLECTIONS.map(r=>[r.key,collection(r.paper)]));
+const family={plate:0x6684ab,robes:0x643ea4,leather:0xad643b,hide:0x297961,dancewear:0xcc365e};
+const marks=['wave','bolt','knot','sun','leaf','scales','stars','fang','wings','moon'];
+function hueColour(h){
+  const channel=offset=>Math.round(48+178*Math.max(0,Math.min(1,Math.abs(((h/60+offset)%6)-3)-1)));
+  return channel(0)<<16|channel(4)<<8|channel(2);
+}
+function jewel(key,defaultStone){
+  if(/ruby|garnet|fire|blood/.test(key))return 0xea2646;
+  if(/jade|emerald/.test(key))return 0x1bd790;
+  if(/sapphire|sea|water/.test(key))return 0x258be7;
+  if(/diamond|ice|frost/.test(key))return 0x92eeff;
+  return defaultStone;
+}
+function design(id,item) {
+  const base=item.fieldBase||id,raw=ITEMS[base]||item;
+  const key=base.split('_')[0],eq=raw.equip,seed=seedOf(base);
+  const sig=raw.signature,boss=sig?.boss||raw.bossReward;
+  const job=eq?.classId&&wardrobes[eq.classId];
+  const festival=raw.christmas ? winterGlaze(raw.christmas) : null;
+  const order=monsoon.get(raw.monsoonBoss)||(key==='lantern'&&lantern.get(base.split('_')[1]));
+  const layer=grades.indexOf(key);
+  let rank=layer<0?1:Math.floor(layer/4),kind='crafted',line=metals[key];
+  if(boss){
+    const hue=sig?.hue??(seedOf(boss)%360);
+    const tint=pigment(NPCS[boss]?.color,hueColour(hue));
+    const edge=sig?.ascended?0xffce5a:hueColour(hue+54);
+    line=[tint,edge,hueColour(hue+175),marks[seedOf(boss)%marks.length]];
+    rank=sig?.ascended?5:4;
+    kind='trophy';
+  } else if(festival){
+    line=[festival[1],gold,festival[2],festival[0]];rank=3;kind='christmas';
+  } else if(order){
+    line=[order.c,gold,order.accent,order.motif];rank=3;kind=order.series;
+  } else if(job&&base.includes('class_gear_')){
+    const gilded=key==='gilded';
+    line=[job[1],gilded?gold:job[0],job[2],marks[seedOf(eq.classId)%marks.length]];
+    rank=gilded?4:2;kind='class';
+  } else if(workshops[base]){
+    line=workshops[base];rank=3;kind='workshop';
+  } else if(line)kind='forge';
+  else if(wood[key]){
+    const tier=metals[wood[key]];
+    line=[tone(key,tier[0]),...tier.slice(1)];rank=Math.floor(grades.indexOf(wood[key])/4);
+  } else {
+    const c=pigment(raw.color,tone(base,family[eq?.family]));
+    line=[c,eq?.family==='robes'?silver:gold,jewel(base,hueColour(seed%360)),marks[seed%marks.length]];
+    rank=raw.sidegrade?3:Math.min(4,Math.floor(Math.max(0,...Object.values(eq?.req||{}))/65));
+  }
+  const [metal,edge,stone,mark]=line;
+  const find=finds.get(item.fieldMaterial);
+  const gem=find?findColour(find):stone;
+  const c=finishInlay(item,metal);
+  return {id,base,seed,rank,kind,c,edge,gem,mark,shadow:shade(c,.54),shine:shade(c,1.42),
+    field:!!item.fieldBase,boss,season:raw.christmas,job:eq?.classId,type:eq?.weaponType,family:eq?.family,
+    tome:eq?.tome,box:eq?.tackleBox,quiver:base.includes('quiver')};
+}
+const cache=new Map();
+export function patternFor(id){
+  if(!id||!ITEMS[id]?.equip)return null;
+  if(!cache.has(id)){
+    if(cache.size>=1024)cache.delete(cache.keys().next().value);
+    cache.set(id,design(id,ITEMS[id]));
+  }
+  return cache.get(id);
+}
+export function overpaint(pattern,c){
+  return pattern?{...pattern,c,shadow:shade(c,.54),shine:shade(c,1.42),id:pattern.id+'~'+c}:pattern;
+}
