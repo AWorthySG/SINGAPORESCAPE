@@ -92,15 +92,16 @@ function drawObject(scene,o,decor) {
     if (type==='range'||type==='fire'||type==='enchant') overlay.light(view.project(x,z,h*.6),.824);
   } else if (port||(model&&!o.portTown&&!o.art?.startsWith('overseas/'))) {
     const [bake,width,height,scale=1,cache=id,motion]=model;
-    h=height; w=width;
-    cut=hidden(w,h,fd);
+    const ratio=decor&&o.scale?o.scale:1;
+    h=height*ratio; w=width*ratio;
+    cut=hidden(w,h,def.backdrop?Math.max(fd,w*.576):fd);
     if (cut) { w*=.46; h*=.46; }
-    const size=scale*(cut?.46:1),cx=x+shudder(o,now,scene.calm);
+    const size=scale*ratio*(cut?.46:1),cx=x+shudder(o,now,scene.calm);
     instances.put('place/'+cache,bake,cx,y,z,0,size);
     if(motion)scene.figures.group(cx,y,z,0,()=>motion(scene.figures,scene.calm?0:clock),size);
     if (o.siege?.burning)flames(mesh,cx,y+h*.613,z,w,scene.calm?0:clock);
     shadows.at(x,z,w*.65,fd*(cut?.25:.65));
-    if (id==='heritage_lamp'||id==='home_altar'||type==='gate'||type==='gate_shrine'||type==='furnace'||type==='kiln') overlay.light(view.project(x,z,h*.63),.81);
+    if (id==='lamp'||id==='heritage_lamp'||id==='bollard_light'||id?.includes('lantern')||id==='home_altar'||type==='gate'||type==='gate_shrine'||type==='furnace'||type==='kiln') overlay.light(view.project(x,z,h*.63),.81);
   } else if (o.sign&&route&&type!=='transport') {
     w=.47; h=1.09;
     instances.put('signpost',m=>{

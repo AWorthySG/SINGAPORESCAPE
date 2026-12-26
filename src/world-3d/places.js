@@ -1,7 +1,10 @@
 import { mosque, shophouse, arch } from '../preview-3d/architecture.js';
-import { lamp, bench, planter, fountain } from '../preview-3d/garden.js';
+import { lamp, planter, fountain } from '../preview-3d/garden.js';
 import { archway, mascot } from './city/gates.js';
 import { marketplace } from './city/market.js';
+import { street, streetFit } from './city/street.js';
+import { plaza } from './city/plaza.js';
+import { heritage } from './city/heritage.js';
 import { parkModels } from './city/parks.js';
 import { bayModels } from './city/bay.js';
 import { shoreModel } from './city/shore.js';
@@ -171,7 +174,7 @@ const structures={
   hawker_centre:[m=>hall(m,false),4,2.55],wet_market:[m=>hall(m,true),4,2.55],
   celestial_pavilion:[pavilion,2.85,3.4],stilt_house:[stilt,2.89,2.9],
   temasek_gate:[arch,3.96,3.4,.8],
-  heritage_lamp:[lamp,.41,2.17,.801],void_deck_bench:[bench,1.26,.77,.72],
+  heritage_lamp:[lamp,.41,2.17,.801],
   bougainvillea_pot:[planter,1.167,.7,.655],kopitiam_table:[table,1,.862],
   bank_booth:[vault,1.126,1.54],shrine:[shrine,1.22,1.77],fountain:[fountain,3,1.66],
 };
@@ -183,10 +186,16 @@ export function place(o,lod=false,game=null) {
   if(id.startsWith('home_'))return furniture(o,game,lod);
   if(t==='gate'||t==='gate_shrine')return archway(id,game,lod);
   if(id==='mascot_statue')return [m=>mascot(m,lod),1.46,1.894,1,id+'/'+Number(lod)];
-  const civic=bayModels[id]||parkModels[id];
+  const civic=bayModels[id]||parkModels[id]||heritage[id]||street[id]||plaza[id];
   if (civic){
     const [draw,w,h,s=1,move]=civic;
-    return [m=>{draw(m,lod);if(lod&&move)move(m,0);},w,h,s,id+'/'+Number(lod),lod?null:move];
+    const fit=street[id]&&streetFit(o,game?.world);
+    const selected=fit?.[1]||draw,variant=id+'/'+Number(lod)+(fit?'/'+(fit[2]||'ns'):'');
+    return [m=>{
+      if(fit?.[0])m.group(0,0,0,fit[0],()=>selected(m,lod));
+      else selected(m,lod);
+      if(lod&&move)move(m,0);
+    },w,h,s,variant,lod?null:move];
   }
   if (structures[id]) return structures[id];
   if (t==='anvil') return [forge,1.36,.98];

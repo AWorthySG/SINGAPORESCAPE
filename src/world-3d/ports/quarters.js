@@ -3,14 +3,14 @@ import { sides, corners, base, stairs, plank, roof, templeRoof, pillar, archWind
   stone, ink, cedar, badge, loop, crate, bead, rosette, blossom } from './masonry.js';
 import { rail, hull, awning, basket, cask } from './trade.js';
 
-function wheel(m,x,y,z,r,c=teak) {
+export function wheel(m,x,y,z,r,c=teak) {
   loop(m,x,y,z,r,r,.031,c,13);
   bead(m,x,y,z,r*.169,brass);
   for(let i=0;i<4;i++)m.group(x,y,z,0,()=>m.box(0,0,0,.033,r*1.99,.027,gold),1,0,i*.7854);
 }
-function cycle(m,x,y,z,made=false) {
+export function cycle(m,x,y,z,made=false,colour=null) {
   m.group(x,y,z,.138,()=>{
-    const col=made?red:navy;
+    const col=colour??(made?red:navy);
     for(const d of sides) {
       wheel(m,d*.51,.301,0,.285);
       m.rod(.051,.287,0,.42*d,.696,0,.049,col,6);
