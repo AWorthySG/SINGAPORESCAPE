@@ -1,3 +1,4 @@
+import {orb,censer} from './foci.js';
 import {serviceCarbine} from './firearms.js';
 import { bead, badge, brass, gold, gleam, ink, leather, loop, pearl, sides, silver, steel, stroke } from './figure.js';
 import { flower, leaves } from './headwear.js';
@@ -58,13 +59,6 @@ function reel(m) {
   m.rod(-.068,.119,.036,.078,.119,.036,.074,steel,10);
   m.rod(-.079,.119,.037,-.093,.119,.037,.059,gold,9);
 }
-function lamp(m) {
-  m.rod(0,.131,0,0,.31,0,.043,brass);
-  m.frustum(0,.32,0,.106,.166,.134,gold,9);
-  m.frustum(0,.443,0,.166,.052,.14,leather,9);
-  for (let i=0;i<7;i++) bead(m,Math.sin(i*.898)*.139,.386,Math.cos(i*.898)*.139,.037,0xff8939);
-}
-
 // Tools are modelled around the palm, with +Y along a shaft and +Z
 // facing out of a camera, book or display.
 export function implementInHand(m,id,p) {
@@ -76,15 +70,8 @@ export function implementInHand(m,id,p) {
       bead(m,0,.567,0,.107,0xe89224);
       badge(m,0,.564,.102,.066,gleam);
       return;
-    case 'priest':
-      m.ellipsoid(0,.204+.069*active,0,.137,.137,.137,cyan);
-      loop(m,0,.205+.069*active,0,.173,.173,.019,gold);
-      badge(m,0,.21+.069*active,.142,.079,gleam,6);
-      return;
-    case 'zealot':
-      for (const d of sides) m.rod(0,0,0,d*.107,.344,0,.012,gold,5);
-      lamp(m);
-      return;
+    case 'priest':return orb(m,time,active,p.kit?.pattern);
+    case 'zealot':return censer(m,time,active,p.kit?.pattern);
     case 'hawker':
       m.rod(0,0,0,0,0,.25,.045,leather);
       m.group(0,.013,.438,0,()=>{

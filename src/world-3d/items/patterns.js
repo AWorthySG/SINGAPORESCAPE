@@ -65,6 +65,18 @@ const workshops={
   cursed_cutlass:[0x7585b2,0x3d235b,0x57e6a9,'fang'],
   apprentice_wand:[0x98492b,0xffb52c,0x2bdfc7,'reed'],
   master_wand:[0x6d429a,0xe5b959,0xd76bcc,'stars'],
+  staff:[0xb07447,0xeaad47,0x27bcb2,'bar'],
+  mystic_staff:[0x365eb1,0xeac178,0x53d3d7,'stars'],
+  ancient_staff:[0x9b8675,0x67403a,0xb333da,'fang'],
+  mystic_wand:[0x6b3284,0xefb745,0xef4aab,'moon'],
+  imperial_staff:[0xcf3b2d,0xffcf57,0x44e7cb,'sun'],
+  lion_sun_wand:[0xd89026,0xdac457,0xf35531,'sun'],
+  damar_resin_wand:[0xa54f28,0x60783a,0xffbc26,'leaf'],
+  shortbow:[0x995631,0xc5814a,0xf2cb7c,'bar'],
+  longbow:[0x62321c,0xd1a559,0x45b9a3,'reed'],
+  rhu_shortbow:[0x9c653f,0x5e8f4f,0xfbcc5d,'leaf'],
+  supertree_canopy_longbow:[0x993fa3,0x644c9b,0x87ebb8,'wings'],
+  fire_staff:[0xcc3318,0xf58218,0xffce2b,'sun'],
   air_staff:[0xa7c6de,0x3e76a7,0xe7ffff,'wings'],
   water_staff:[0x2695c7,0x1d3e78,0x44f9fd,'wave'],
   earth_staff:[0x874f2a,0x508542,0xe5b146,'reed'],
@@ -113,7 +125,7 @@ function design(id,item) {
     line=[job[1],gilded?gold:job[0],job[2],marks[seedOf(eq.classId)%marks.length]];
     rank=gilded?4:2;kind='class';
   } else if(workshops[base]){
-    line=workshops[base];rank=3;kind='workshop';
+    line=workshops[base];rank=['staff','shortbow','longbow','apprentice_wand','leather_whip'].includes(base)?0:3;kind='workshop';
   } else if(line)kind='forge';
   else if(wood[key]){
     const tier=metals[wood[key]];

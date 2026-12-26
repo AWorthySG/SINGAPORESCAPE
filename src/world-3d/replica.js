@@ -1,3 +1,5 @@
+import {focus,orb,censer} from '../preview-3d/models/foci.js';
+import {archedBow} from '../preview-3d/models/bows.js';
 import {fan,shuriken,gauntlet} from '../preview-3d/models/handwear.js';
 import {heavyWeapon} from '../preview-3d/models/blades.js';
 import {patternFor} from './items/patterns.js';
@@ -40,13 +42,19 @@ function trophyWeapon(m,eq,c,g,pattern) {
   }else if(['rogue','corsair','swordsman','knight','samurai','gladiator','berserker','juggernaut','paladin','lancer','halberdier'].includes(cls)){
     const profile=['berserker','juggernaut','halberdier'].includes(cls);
     m.group(0,0,0,profile?1.446:.199,()=>heavyWeapon(m,cls,pattern),1,profile?-.561:0,profile?0:.79);
+  }else if(cls==='archer'||cls==='ranger'){
+    m.group(0,0,0,1.697,()=>archedBow(m,cls==='ranger',.352,.045,cls==='ranger'?-.314:-.289,pattern),1,-.561);
   }else if(eq.weaponType==='fan'){
     m.group(0,0,0,.114,()=>fan(m,1.274,pattern),1,-.092,.168);
   }else if(cls==='ninja'){
     m.group(0,0,0,.376,()=>shuriken(m,.26,pattern),1,1.278,.307);
   }else if(cls==='monk'||cls==='brawler'){
     m.group(0,0,0,1.133,()=>gauntlet(m,1,eq.weaponType,false,pattern),1,-.341);
-  }else if(cls==='grab_driver'){
+  }else if(cls==='wizard'||cls==='sorcerer'){
+    m.group(0,0,0,.264,()=>focus(m,cls==='wizard',1.2,pattern),1,-.144,.658);
+  }else if(cls==='priest')orb(m,1.2,0,pattern);
+  else if(cls==='zealot')censer(m,.242,0,pattern);
+  else if(cls==='grab_driver'){
     loop(m,0,.26,0,.076,.092,.017,gold);
     m.block(0,.058,0,.212,.271,.111,ink,.032);
     for(const y of [.012,.096])m.block(0,y,.066,.149,.052,.024,0x45c982,.01);

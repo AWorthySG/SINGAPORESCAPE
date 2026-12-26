@@ -1,3 +1,6 @@
+import {focus} from './models/foci.js';
+import {archedBow,nockPoint} from './models/bows.js';
+import {ABILITY_BY_ID} from '../data/abilities.js';
 import {blade} from './models/blades.js';
 import {revolver,scopeRifle} from './models/firearms.js';
 import { freeHand } from './models/finish.js';
@@ -11,9 +14,8 @@ export const releasePoint = { ...outlets,
   archer: [.17,.97,1.35], ranger: [.17,1.02,1.49], pistoler: [-.31,.89,1.10],
   sniper: [-.146,.9,1.76], wizard: [-.26,1.04,1.40], sorcerer: [-.22,.96,1.25],
 };
-const ink = 0x302438, cream = 0xffefce;
 const gold = 0xffbc3e, glint = 0xffed92, steel = 0x9cb9cf, silver = 0xe8f5ff;
-const leather = 0x7a3b2c, brass = 0xbb6b2b;
+const leather = 0x7a3b2c;
 const sides = [-1, 1];
 
 function panel(m, a, b, c, d, colour) {
@@ -88,51 +90,46 @@ function knives(m,p) {
 // Longbows have a longer pull and thicker limbs. The Ranger's self buffs
 // ready the bow without nocking a phantom arrow.
 function bow(m, {id,kit,skill,t,trim,stride,tuck,ready,active,hit,total}) {
-  const long = id==='ranger', buff = long && !!skill;
+  const long = id==='ranger', buff = ABILITY_BY_ID[skill]?.kind==='buff';
   const rain = skill==='arrow_rain';
   const aimed = skill==='archer_technique' || skill==='eagle_eye';
   const lift = (hit>0 ? 1 : ease(t,0,aimed ? .21 : .28)) - (hit+1===total ? ease(t,.69,1) : 0);
-  const tension = buff ? 0 : ease(t,.125,.49)-ease(t,.51,.559);
+  const tension = buff ? 0 : ease(t,.168,.48)-ease(t,.53,.579);
   const [bx,by,bz] = releasePoint[id];
-  const x = .478+(bx-.478)*lift, y = (long ? .779 : .647)+(by-.045-(long ? .779 : .647))*lift;
-  const z = .308+((long ? .931 : .843)-.308)*lift-.046*stride*(1-lift);
-  const pitch = rain ? -1.005*lift : 0;
-  const tilt = .319*(1-lift)+.74*tuck + (skill==='disengage' ? .51*ready : skill==='quick_volley' ? .31*lift : 0);
+  const x = .478+((rain?.307:bx)-.478)*lift;
+  const y = (long ? .779 : .647)+((rain?1.335:by-.045)-(long ? .779 : .647))*lift;
+  const z = .308+((rain?.781:long ? .931 : .843)-.308)*lift-.046*stride*(1-lift);
+  const pitch = rain ? -.814*lift : 0;
+  const tilt = .319*(1-lift)+.74*tuck + (rain?-.743*lift:skill==='disengage' ? .51*ready : skill==='quick_volley' ? .31*lift : 0);
   const string = -.207-(long ? .293 : .207)*tension;
   const arrowLength = bz-(long ? .931 : .843)+(long ? .50 : .414);
   const nockY = .045;
   const pull = buff ? 0 : ease(t,0,.183)-ease(t,.532,.954);
-  const drawZ = z+string;
-  const free = skill==='ranger_technique' ? [-.25,1.209,.388] :
+  const yaw=-.71*(1-lift);
+  const free = skill==='eagle_eye' ? [-.185,1.237,.433] :
+    skill==='disengage' ? [-.717,.817,.128] :
+    skill==='ranger_technique' ? [-.25,1.209,.388] :
     skill==='steady_aim' ? [.045,.719,.543] :
     skill==='deadeye' ? [-.305,.999,.394] :
     skill==='camouflage' ? [-.332,.638,.395] : [x,.917,z-.207];
-  const draw = [x-Math.sin(tilt)*nockY, y+Math.cos(tilt)*Math.cos(pitch)*nockY-Math.sin(pitch)*string,
-    pitch ? z+Math.sin(pitch)*nockY+Math.cos(pitch)*string : drawZ];
+  const draw=nockPoint(x,y,z,nockY,string,yaw,pitch,tilt);
+  // Fingers relax past the cheek after release instead of following the
+  // string back to the riser as the limbs straighten.
+  if(t>=.53&&!buff){
+    const relax=ease(t,.53,.614);
+    const release=nockPoint(x,y,z,nockY,-(long?.5:.414),yaw,pitch,tilt);
+    draw[0]=release[0]-.177*relax;
+    draw[1]=release[1]-.037*relax;
+    draw[2]=release[2]-.085*relax;
+  }
   const blend = buff ? active : pull;
   const hand = [-.472,.572,.204].map((v,i)=>v+((buff ? free : draw)[i]-v)*blend);
   hand[2] += .21*Math.sin(Math.PI*blend);
-  arm(m,1,[x,y,z],trim);
-  arm(m,-1,hand,trim);
-  m.group(x,y,z,-.71*(1-lift),()=>{
-    const length = long ? .723 : .525;
-    m.rod(0,-.136,0,0,.136,0,.037,leather,6);
-    for (const d of sides) {
-      const tip = [0,d*(length-.058*tension),-.201-.088*tension];
-      const joint = [0,d*length*.629,-.033-.03*tension];
-      m.rod(0,d*.114,0,...joint,long ? .041 : .034,kit?.main||(long ? 0x804423 : brass),6);
-      m.rod(...joint,...tip,.025,kit?.enamel||gold,6);
-      m.rod(...tip,0,nockY,string,.009,cream,4);
-      m.rod(0,d*.082,0,0,d*.143,0,.045,gold,8);
-      m.ellipsoid(0,joint[1],joint[2],.049,.067,.046,long?0x54cfc8:glint,8,5);
-      if (long) m.rod(...tip,0,tip[1]+.058*d,tip[2]+.027,.017,glint,5);
-    }
-    if (!buff && t>.177 && t<.53) {
-      const head=string+arrowLength;
-      m.rod(0,nockY,string,0,nockY,head-.076,.014,leather,5);
-      m.group(0,nockY,head-.066,0,()=>m.frustum(0,0,0,.049,0,.132,silver,6),1,Math.PI/2);
-    }
-  },1,pitch,tilt);
+  const raising=buff?0:pull;
+  arm(m,1,[x,y,z],trim,[.511-.116*lift,.505+(rain?.535:.322)*lift,.219+.24*lift]);
+  arm(m,-1,hand,trim,[-.521+.073*raising,.457+.488*raising,.184+.177*raising]);
+  m.group(x,y,z,yaw,()=>archedBow(m,long,tension,nockY,string,kit?.pattern,
+    !buff&&t>.177&&t<.53?arrowLength:0),1,pitch,tilt);
 }
 
 function pistols(m,p) {
@@ -185,25 +182,7 @@ function rifle(m, {t,skill,trim,tuck,stride,kit}) {
   m.group(x,y,z,yaw,()=>scopeRifle(m,kit?.pattern,cycle),1,pitch);
 }
 
-function focus(m, wizard, trim, time) {
-  const wood = wizard ? leather : ink;
-  const tail = wizard ? -.483 : -.137, tip = wizard ? .748 : .604;
-  m.frustum(0,(tail+tip)*.5,0,.035,.029,tip-tail,wood,7);
-  m.frustum(0,tail,0,.048,.046,.079,gold,7);
-  m.frustum(0,tip-.113,0,.052,.063,.048,gold,7);
-  // The prongs cradle a slowly turning crystal. The wizard's staff has a
-  // larger crown, the sorcerer's wand carries a diamond between two horns.
-  for (const d of sides) {
-    m.rod(0,tip-.108,0,d*.141,tip+.024,0,.029,gold,6);
-    m.rod(d*.141,tip+.024,0,d*.113,tip+.142,0,.023,glint,6);
-  }
-  m.group(0,tip+.058,0,time*2.6,()=>{
-    m.frustum(0,-.066,0,0,.092,.132,trim,5);
-    m.frustum(0,.066,0,.092,0,.132,wizard ? 0xbeeeff : 0xff99ed,5);
-  });
-}
-
-function cast(m, {id,skill,t,time,ready,release,active,stride,tuck,trim}) {
+function cast(m, {id,kit,skill,t,time,ready,release,active,stride,tuck,trim}) {
   const wizard = id==='wizard';
   const sky = skill==='wizard_meteor' || skill==='chaos_storm';
   const defend = skill==='mana_shield' || skill==='wizard_technique';
@@ -217,7 +196,7 @@ function cast(m, {id,skill,t,time,ready,release,active,stride,tuck,trim}) {
   ];
   arm(m,-1,grip,trim);
   const pitch = .283*(1-active)+Math.PI*.5*thrust-.272*ready+.611*tuck;
-  m.group(...grip,0,()=>focus(m,wizard,trim,time),1,pitch,.129*(1-thrust));
+  m.group(...grip,0,()=>focus(m,wizard,time,kit?.pattern,release),1,pitch,.129*(1-thrust));
   // Conjuring gathers above the head. A siphon curls back into the palm,
   // while a ward fans out from the chest and closes in front of the face.
   const wide = skill==='arcane_power' || skill==='hex' ? .183 :

@@ -1,0 +1,82 @@
+// The nock is expressed in bow coordinates. Apply the same roll, pitch and
+// yaw as the riser to place the drawing hand even during a tilted volley.
+import {gold,leather,pearl,silver,sides,rigid,bead} from './figure.js';
+import {inlay,petal,binding} from './etching.js';
+
+const shortwood={c:0xad592c,shadow:leather,edge:gold,shine:0xd48941,gem:0xf6db7b,rank:1,mark:'leaf'};
+const yew={...shortwood,c:0x79472d,shine:0xcd7e45,gem:0x22b5bc,mark:'wings'};
+export function nockPoint(x,y,z,nock,string,yaw,pitch,roll) {
+  const up=nock*Math.cos(roll),across=-nock*Math.sin(roll);
+  const forward=string*Math.cos(pitch)+up*Math.sin(pitch);
+  return [x+across*Math.cos(yaw)+forward*Math.sin(yaw),
+    y+up*Math.cos(pitch)-string*Math.sin(pitch),
+    z-across*Math.sin(yaw)+forward*Math.cos(yaw)];
+}
+function riser(m,p,long){
+  binding(m,0,0,0,.043,.209,p);
+  for(const d of sides){
+    m.sweep([[0,d*.095,0,.036,p.edge],[0,d*.126,.003,.052,p.c],
+      [0,d*.173,.014,.042],[0,d*.238,.008,.04]],8);
+    for(const f of sides)m.group(f*.043,d*.152,.008,f*Math.PI*.5,()=>{
+      inlay(m,0,0,0,.039,p);
+      if(p.rank>=3)petal(m,0,d*.063,0,.024,.095,p.edge,d===1?-.16:3.295);
+    });
+  }
+  if(long)m.block(-.033,.024,0,.066,.016,.049,p.edge,.006);
+}
+function limb(m,d,tension,p,long) {
+  const l=long?.739:.536;
+  const u=l-.051*tension,k=.219+.096*tension;
+  const mid=[0,d*u*.651,-.039-.054*tension];
+  const elbow=[0,d*u*.861,-k*.627];
+  const tip=[0,d*u,-k];
+  // Longbows bend through most of the limb. Recurved shortbow tips turn
+  // forward again at the end. Both string hooks meet the moving string.
+  const end=[0,tip[1]+(long?.052:.081)*d,tip[2]+(long?.015:.064)];
+  const w=long?.038:.033;
+  m.curve([[0,d*.214,.012,w,p.c],[...mid,w*.904,p.c],[...elbow,w*.73,p.edge],
+    [...tip,.021,p.shadow],[...end,.011]],8);
+  // A second strip of horn follows the arched back of each limb.
+  m.curve([[0,d*.226,.044,.011,p.shine],[0,mid[1]+d*.013,mid[2]+w*.748,.009],
+    [0,elbow[1]+d*.017,elbow[2]+w*.529,.006]],5);
+  m.ellipsoid(...mid,.047,.058,.045,p.edge,8,5);
+  for(const f of sides)m.group(.045*f,mid[1],mid[2],f*Math.PI*.5,()=>{
+    inlay(m,0,0,.001,.037,p);
+    if(p.rank>1){
+      const wings=p.mark==='wings'||p.mark==='leaf'||p.mark==='wave'||p.mark==='stars'||p.kind==='trophy';
+      for(let j=0;j<(wings?3:1);j++){
+        petal(m,-.026*f,-.017*d,0,.022,(.121-.021*j)*(long?1.1:.84),j===1?p.gem:p.edge,
+          (d===1?0:Math.PI)+d*f*(.53+j*.413));
+      }
+    }
+  });
+  if(p.rank>2){
+    const at=(v)=>mid.map((a,i)=>a*(1-v)+elbow[i]*v);
+    for(let i=0;i<p.rank-1;i++)m.rod(...at(.306+.179*i),...at(.375+.179*i),.034,i%2?p.gem:p.edge,7);
+  }
+  if(p.mark==='moon'||p.base==='twisted_bow'){
+    m.curve([[0,mid[1],mid[2],.027,p.edge],[0,mid[1]+d*.084,mid[2]+.057,.019],
+      [0,mid[1]+d*.193,mid[2]+.011,.015],[0,elbow[1]+d*.017,elbow[2],.011]],6);
+  }
+  bead(m,...tip,.026,p.gem);
+  return tip;
+}
+export function archedBow(m,long,tension,nock,string,pattern,arrowLength=0){
+  const p=pattern||(long?yew:shortwood);
+  rigid(m,'bow-grip:'+long+':'+p.id,m=>riser(m,p,long));
+  for(const d of sides){
+    const tip=limb(m,d,tension,p,long);
+    m.rod(...tip,0,nock,string,.006,pearl,5);
+  }
+  if(arrowLength>0){
+    const head=string+arrowLength;
+    m.rod(0,nock,string,0,nock,head-.069,.012,leather,6);
+    m.rod(0,nock,string,0,nock,string+.06,.015,p.edge,6);
+    m.group(0,nock,string,0,()=>{
+      for(let j=0;j<3;j++)m.group(0,0,0,0,()=>{
+        m.quad([0,.009,.03],[0,.009,.169],[0,.046,.108],[0,.056,.024],j===0?pearl:p.gem);
+      },1,0,j*Math.PI*2/3);
+    });
+    m.sweep([[0,nock,head-.137,.013,p.edge],[0,nock,head-.101,.038,silver],[0,nock,head,0]],5);
+  }
+}

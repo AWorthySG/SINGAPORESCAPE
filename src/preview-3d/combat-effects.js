@@ -127,7 +127,7 @@ export function projectile(m, shot) {
   const t=rain && hitIndex>0 ? .47+shot.t*.53 : shot.t;
   const dx=to.x-from.x, dz=to.z-from.z, distance=Math.hypot(dx,dz);
   const yaw=from.yaw ?? Math.atan2(dx,dz);
-  const [hand, height, reach]=rain ? [.17,1.38,1.08] : releasePoint[cls] || releasePoint.archer;
+  const [hand, height, reach]=rain ? [.338,1.727,1.153] : releasePoint[cls] || releasePoint.archer;
   const scale=from.scale??1;
   const side=shot.direct?0:rain && hitIndex ? (hitIndex%2 ? 1 : -1)*(.62+.23*hitIndex) :
     (cls==='pistoler'||cls==='ninja') && hitIndex%2 ? -hand*scale : hand*scale;
