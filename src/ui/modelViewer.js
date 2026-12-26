@@ -116,6 +116,15 @@ export function showModel(after,game,subject,opts={}) {
   key(bar,'Front',()=>spin.face(0),'Face forward');
   key(bar,'↷',()=>spin.turn(Math.PI/6),'Turn right');
   back.classList.add('model-turn');
+  if(subject.type==='gear'){
+    const zoom=key(bar,'Detail',()=>{
+      subject.zoom=!subject.zoom;
+      zoom.setAttribute('aria-pressed',!!subject.zoom);
+      zoom.textContent=subject.zoom?'Fit':'Detail';
+      draw();
+    });
+    zoom.setAttribute('aria-pressed','false');
+  }
   if(opts.animate) {
     const play=key(bar,running?'Pause':'Play',()=>{
       running=!running;

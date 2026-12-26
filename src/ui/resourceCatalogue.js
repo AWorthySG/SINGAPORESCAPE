@@ -4,6 +4,7 @@ import { GATHER_SKILLS, PICK_SKILLS } from '../game/skillguide.js';
 import { CON_TIERS } from '../data/construction.js';
 import { OBJECTS } from '../data/objects.js';
 import { ORCHID_BY_ITEM } from '../data/orchids.js';
+import { showItemModel, chooseItemModel } from './itemModel.js';
 import { showModel } from './modelViewer.js';
 import { methodKeywords, resourceCatalogue } from '../game/resourceCatalogue.js';
 import { extraFindAt } from '../game/extraFinds.js';
@@ -98,7 +99,7 @@ function methodText(game, m, odds) {
 export function showResourceModel(page,game,view) {
   if (!game.camera?.view3d?.portrait) return;
   const header = page.querySelector('.sg-gallery-portrait');
-  if (!header) return;
+  if (!header) return showItemModel(page.querySelector('.sgx-item-head'),game,view.id);
   if (CON_TIERS.some(row=>row.furniture===view.id)) {
     const name=header.querySelector('b')?.textContent||'Furniture';
     showModel(header,game,{type:'furniture',id:view.id,name},
@@ -106,30 +107,24 @@ export function showResourceModel(page,game,view) {
     return;
   }
   if (!view.catalogueSkill) {
-    if (view.id.startsWith('raw_')) {
-      const name = header.querySelector('b')?.textContent||'Catch';
-      const flat = /ray|crab|lobster/.test(view.id);
-      showModel(header,game,{type:'catch',id:view.id,name},{
-        angle:flat?-.392:-1.221,tilt:flat?.748:.204,animate:true});
-    }
-    return;
+    return showItemModel(header,game,view.id);
   }
   const row = resourceCatalogue(game,view.catalogueSkill).find(r=>r.id===view.id);
-  if (!row) return;
+  if (!row) return showItemModel(header,game,view.id);
   const {node,recipe} = methodAt(game,row.methods[view.method]||row.methods[0],view.country||'all');
   const farm = recipe?.kind==='farm', orchid = recipe?.kind==='orchid';
   const id = farm?'farm_patch':orchid?'orchid_pot':node?.objIds?.[0]||recipe?.stations?.[0];
   const def = OBJECTS[id];
-  if (!def) return;
+  if (!def) return showItemModel(header,game,view.id);
   const modes = farm||orchid ? [['ready','Mature'],['sprout','Growing'],['empty','Empty']]
     : ['rock','tree','garden','forage','hunt','reclaim'].includes(def.type)&&!def.endless ?
       [['ready','Ready'],['empty',def.type==='tree'?'Stump':'Depleted']] : null;
-  showModel(header,game,{type:'source',name:def.name,id,mode:'ready',modes,
+  return chooseItemModel(header,game,view.id,after=>showModel(after,game,{type:'source',name:def.name,id,mode:'ready',modes,
     kind:orchid?ORCHID_BY_ITEM[recipe.output.id]?.id:null,
     crop:farm?recipe.output.id:null},{
       tilt:.369,animate:!['tree','rock','forage','garden','farm','orchid','reclaim'].includes(def.type),
       caption:def.name+' · Drag to rotate',
-    });
+    }));
 }
 
 export function resourcePortrait(game, skill, id, index, country = 'all') {

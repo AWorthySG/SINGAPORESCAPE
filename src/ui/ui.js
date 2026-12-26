@@ -3118,7 +3118,8 @@ export class UI {
     opts.push({ label: favourite ? 'Remove from favourites' : '★ Add to favourites', fn: () => this.setBagFavourites([s.id], !favourite) });
     opts.push({ label: 'Discard', target: item.name, fn: () => this.game.discardItem(i, (n) => typeof confirm === 'function'
       && confirm(`Permanently discard ${n.toLocaleString('en-GB')} × ${qualityName(s.id, s.q)}?`)) });
-    opts.push({ label: 'Where to get', target: item.name, fn: () => openItemSourcePanel(this, s.id) });
+    const inspect=this.game.camera?.view3d?.itemType?.(s.id);
+    opts.push({ label: inspect?'Inspect in 3D & find':'Where to get', target: item.name, fn: () => openItemSourcePanel(this, s.id) });
     opts.push({ label: 'Examine', target: item.name, fn: () => this.game.msg(item.examine, 'system') });
     return opts;
   }

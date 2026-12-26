@@ -131,7 +131,7 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   if(!m.count)return null;
   const {r,mid:centre,h}=s.bounds??=bounds(m,tilt);
   const mid=s.host?centre+.184*h:centre;
-  const gain=s.type==='animal'?.806:.913;
+  const gain=s.type==='animal'?.806:s.type==='gear'&&s.zoom?1.334:.913;
   const focal=s.host?height*1.423/h:gain*Math.min(width/(r*2),height/h);
   const c=Math.cos(tilt),v=Math.sin(tilt);
   const a=Math.cos(yaw),b=Math.sin(yaw);

@@ -38,6 +38,7 @@ import { glyphTipHTML } from './enchantui.js';
 import { glyphEffectHTML, glyphUsageHTML } from './glyphguide.js';
 import { displayGearTier, gearCompareButtonHTML, gearLevelText, openGearComparison } from './gearcompareui.js';
 import { modalReturnTask } from './taskreturn.js';
+import { showItemModel } from './itemModel.js';
 import { watchListArt } from './slotgrid.js';
 
 export const ITEM_PAGE = 40;
@@ -252,6 +253,9 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
   const wrap = body.querySelector?.('.ency-wrap');
   if (!wrap) return;
   if (view === 'places') showLandmarkArt(body, wrap);
+  if (view==='items'&&st.items.id&&game.discovery?.items?.has(st.items.id)) {
+    showItemModel(wrap.querySelector('.ency-item-top'),game,st.items.id);
+  }
   const watchIcons = (results, start) => {
     if (results) watchListArt(body, results, (row, art) => {
       art.innerHTML = itemIcon(row.dataset.item, 36, !row.classList.contains('unseen'));

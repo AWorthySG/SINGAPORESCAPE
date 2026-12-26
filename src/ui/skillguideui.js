@@ -46,6 +46,7 @@ import { itemIconSVG, skillIconSVG, playIconHTML, lazyIcon } from '../render/ico
 import { portraitFor } from '../render/sprites.js';
 import { fishNavigation, fishPortrait, mountFishGallery, speciesXp } from './fishCatalogue.js';
 import { hasResourceCatalogue, nodeReward } from '../game/resourceCatalogue.js';
+import { showItemModel } from './itemModel.js';
 import { mountResourceGallery, resourceNavigation, resourcePortrait, showResourceModel } from './resourceCatalogue.js';
 import { nodeOddsHTML, oddsToolKey, recipeOddsHTML, skillOddsHTML, sourceOdds } from './skillOdds.js';
 import { activityLink } from './lifePlay.js';
@@ -1075,6 +1076,7 @@ export function mountItemSourcePanel(ui, body, itemId, { backLabel = 'Recipe', o
     updateTitle();
     root.innerHTML = '<div class="item-source-status" role="status"></div>' + itemPageHTML(ui.game, top().id, top(), { sourcesOnly: true });
     if (root.parentNode !== body) body.replaceChildren(root);
+    if(ui.game.camera?.view3d?.portrait)showItemModel(root.querySelector('.sgx-item-head'),ui.game,top().id);
   };
   const restore = () => {
     if (standalone) { onBack?.(); return; }

@@ -493,3 +493,9 @@ body:not(.account-required) #splash.ready .launch-practice,
 #game-root .fish-choices .model-gear { gap:.39em; padding:.5em; margin:.38em 0; }
 #game-root .fish-choices .model-gear canvas { height:clamp(104px,17vh,172px); }
 #game-root .fish-choices .model-caption { text-align:center; margin:0; }
+#game-root .model-switch { display:flex; gap:.28em; margin:.5em 0 -.32em; border-radius:1em; background:#c2d9cb; padding:.23em; }
+#game-root .model-switch button {
+  flex:1; min-height:42px; background:#fff8e7; color:#26434c;
+  border:2px solid #26434c; border-radius:.86em; font:inherit; font-weight:850; cursor:pointer;
+}
+#game-root .model-switch button[aria-pressed=true] { background:#235355; color:#fff9e8; }
