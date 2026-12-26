@@ -1,3 +1,5 @@
+import { islandTides } from './creatures/shores.js';
+import { islandGrove } from './creatures/straits.js';
 import { parade } from './creatures/parade.js';
 import { hog, stagBeetle } from './creatures/rooters.js';
 import { drake } from './creatures/drakes.js';
@@ -127,9 +129,14 @@ add(parade,0.973,1.032,'parade_crumb parade_puff parade_mint parade_cocoa parade
 add(parade,1.124,1.287,'parade_waffle parade_bauble parade_jelly parade_lantern parade_choir parade_train parade_kite parade_rocker');
 add(parade,1.346,1.253,'parade_sleigh parade_comet');
 
+const islandSpecies={...islandGrove,...islandTides};
+for (const [key,model] of Object.entries(islandSpecies)) model.key=key;
+
 export function speciesFor(n) {
   const person=townModel(n.artId||n.npcId);
   if (person) return person;
+  const visitor=n.artId||n.def.family||n.npcId;
+  if(Object.hasOwn(islandSpecies,visitor)) return islandSpecies[visitor];
   if (n.def.boss||n.def.worldBoss) return bossModel(n.npcId)||bossModel(n.def.fieldParent);
   if (n.artId&&n.artId!==n.npcId||n.townRaid||n.raidResident||n.raidWatch) return;
   const key=n.def.family||n.npcId;

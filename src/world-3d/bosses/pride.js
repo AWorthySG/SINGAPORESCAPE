@@ -59,7 +59,8 @@ function cat(m,p) {
   const {key,c,k,t,step,beat,drive,prep,maim,spent}=p;
   const fish=key==='merlion'||key==='equinox_merlion',clock=key==='parade_clockwork';
   const royal=/lion|singa|jasper|nian|clockwork/.test(key);
-  const tiger=/tiger|harimau|huntsman/.test(key);
+  const sultan=key==='my_gambier_sultan',cloud=key==='my_cloud_leopard';
+  const tiger=sultan||/tiger|harimau|huntsman/.test(key);
   const jade=key==='jasper_dharma',spirit=key==='shadow_panther'||key==='black_squall';
   const bites=key==='merlion'||key==='equinox_merlion'||key==='iron_dune_jackal'||key==='nian_beast'||key==='lion_of_light';
   const jewel=key==='harimau_jadian'||key==='rattan_matron'||key==='iron_dune_jackal';
@@ -71,6 +72,13 @@ function cat(m,p) {
     if(tiger) for(let i=0;i<4;i++) {
       const z=.097-i*.122;
       for(const d of sides) if(!chipped||d<0||i!==2) m.sweep([[0,high+.263,z,.033,k],[.16*d,high+.214,z+.038,.046,k],[d*.239,high+.067,z-.019,.008,k]],6);
+    }
+    if(cloud) for(const d of sides) for(let i=0;i<5;i++){
+      if(chipped&&d>0&&i===2) continue;
+      const a=.085-.098*i,u=.194+.046*Math.sin(i*.79);
+      m.ellipsoid(d*u,high+.058,a,.065,.091,.065,k,7,5);
+      m.ellipsoid(d*(u+.026),high+.058,a,.059,.053,.047,0xb85e31,7,4);
+      bead(m,d*.11,high+.226,a,.034,k);
     }
     if(!royal&&(jewel||spirit)) {
       for(let i=0;i<5;i++) {
@@ -110,6 +118,11 @@ function cat(m,p) {
     const claws=chipped=>{
       m.rod(.177*d,high-.036,.205*u-.067,x,y,z,.089,c,7);
       toe(m,x,y,z,.117,c,chipped?shade(c,.772):royal?gold:spirit?p.light:pearl);
+      if(cloud&&!spent) {
+        const q=.126*step*d;
+        m.curve([[x,y,z,.04,ice],[x+d*.157,y+.047,z-.082,.047,cream],[x+d*.145,y+.158+q,z-.226,.032,ice],
+          [x+d*.07,y+.208+q,z-.237,.012,cream]],7);
+      }
       if(key==='iron_dune_jackal') m.frustum(x,y+.089,z,.119,.106,.086,slate,8);
       if(attack&&jade&&!chipped) bead(m,x,y+.061,z+.127,.096,gold);
       if(clock)m.frustum(x,y+.069,z,.129,.108,.044,teal,8);
@@ -147,6 +160,15 @@ function cat(m,p) {
     if(tiger)for(let i=-1;i<=1;i++) m.rod(i*.074,.218,.093,i*.047,.104,.221,.021,k,6);
     eyes(m,.129,.047,.221,clock?.066:.051,!clock,spirit?p.light:null);
     if(clock) for(const d of sides)arc(m,d*.131,.053,.224,.097,gold);
+    if(sultan)joint(m,p,2,0,.279,.056,.131,chipped=>{
+      if(chipped) return;
+      crown(m,0,.218,.069,.153,gold,teal,6);
+      for(let j=-2;j<=2;j++)spike(m,.051*j,.262,.076,.041,.171-.014*j*j,gleam,-.325,-j*.438);
+    });
+    if(cloud)for(const d of sides){
+      for(let i=0;i<3;i++)bead(m,d*(.196+.016*i),.109-.061*i,.143,.028,k);
+      for(let i=0;i<2;i++)bead(m,d*(.033+.063*i),.153,.191-.016*i,.025,k);
+    }
     if(key==='singa_of_temasek') crown(m,0,.408,.146,.198,gold,red);
     if(key==='iron_dune_jackal') {
       m.frustum(0,.113,0,.283,.245,.084,slate,11);
@@ -170,7 +192,7 @@ function cat(m,p) {
       badge(m,0,.191,.171,.073,p.light,4);
     }
     if(bites)joint(m,p,1,0,-.064,.293,.121,chipped=>chin(m,p,chipped,true,pearl));
-    else if(!['shadow_panther','parade_clockwork','harimau_jadian','rattan_matron'].includes(key))
+    else if(!sultan&&!['shadow_panther','parade_clockwork','harimau_jadian','rattan_matron'].includes(key))
       joint(m,p,2,0,-.061,.289,.132,chipped=>chin(m,p,chipped,false,pearl));
     else chin(m,p,false,false,pearl);
     if(key==='merlion') joint(m,p,2,0,-.116,.404,.082,chipped=>{
@@ -184,6 +206,8 @@ function cat(m,p) {
 }
 
 export const prideBosses={
+  my_gambier_sultan:rig(cat,1.094,1.291,0xf38827,0x412b33,teal),
+  my_cloud_leopard:rig(cat,1.143,1.15,0xf7c363,0x563041,ice),
   merlion:rig(cat,1.172,1.242,0xe7f4ff,0xbad5ee,ice),
   equinox_merlion:rig(cat,1.176,1.266,0xffe9bc,0xffaa2f,0xa586ff),
   nian_beast:rig(cat,1.131,1.294,0xe15230,0xc12823,gold),

@@ -1,3 +1,5 @@
+import { crossingsBosses } from './crossings.js';
+import { outpostsBosses } from './outposts.js';
 import { folkloreBosses } from './folklore.js';
 import { lordsBosses } from './lords.js';
 import { foundryBosses } from './foundry.js';
@@ -12,6 +14,8 @@ import { prideBosses } from './pride.js';
 // The six named lair bosses use the same family IDs as common animals.
 // Always choose the boss's own model by NPC ID before applying a family.
 const models={
+  ...crossingsBosses,
+  ...outpostsBosses,
   ...folkloreBosses,
   ...lordsBosses,
   ...foundryBosses,

@@ -21,6 +21,27 @@ function pincer(m,p,d,c,colour,size,i) {
   m.group(x,y,z,-d*.435,()=>{
     joint(m,p,i,0,.062,.018,.149,chipped=>{
       m.ellipsoid(0,0,0,.147,.141,.143,c,9,6);
+      if(key==='my_tidal_admiral'){
+        m.group(0,.033,.073,0,()=>{
+          m.frustum(0,.067,0,.112,.093,.231,slate,10);
+          m.frustum(0,.026,0,.117,.113,.044,gold,10);
+          m.frustum(0,.193,0,.102,.111,.041,chipped?brass:gold,10);
+          m.frustum(0,.217,0,.077,.071,.022,!chipped&&prep>.35?ice:dark,9);
+          if(reach>.46&&!chipped) bead(m,0,.233+.187*reach,0,.067,ice);
+        },1,1.426-reach*1.073);
+        return;
+      }
+      if(key==='id_ropecutter'){
+        const n=chipped?2:4;
+        for(const b of sides) for(let j=0;j<n;j++){
+          const h=.064+.061*j;
+          m.group((.14-.008*j*j)*b,.023+h,.043,0,()=>{
+            m.ellipsoid(0,0,0,.086,.094,.077,[pink,teal,gold,red][j],7,5);
+            spike(m,-.027*b,.011,.036,.039,.097,cream,0,1.265*b);
+          },1,0,b*(.391-.507*reach));
+        }
+        return;
+      }
       const length=chipped?.138:.274;
       m.sweep([[.059*d,.027,0,.091,c],[.131*d,length*.493,0,.069,c],
         [.108*d,length*.867,.014,.043,colour],[.061*d,length,.029,.004,pearl]],7);
@@ -51,6 +72,28 @@ function crustacean(m,p) {
       else if(clay||coral) m.group(x,y+.143,z,a,()=>spike(m,0,.027,0,.056,.14,k,.644),1);
       else if(hot||float) bead(m,x,y+.153,z,.047,j%2?accent:k);
     }
+    if(key==='my_slipway_lobster'||key==='id_ropecutter'){
+      const bright=key==='id_ropecutter';
+      const bands=[teal,0x594899,red,gold,teal,amethyst];
+      for(let j=0;j<6;j++) {
+        const r=.274-.021*j;
+        m.ellipsoid(.06*j,y+.016*j,-.229-.055*j,r,.193-.011*j,.147,bright?bands[j]:j%2?c:0xff6d2a,9,5);
+      }
+      for(const d of sides) m.curve([[d*.152,y+.193,.162,.023,accent],[d*.206,y+.417,.234,.021,c],
+        [d*.388,y+.514,.161,.012,c],[d*.493,y+.317+.047*beat,.04,.005,k]],6);
+      if(!chipped) for(let j=-2;j<=2;j++) bead(m,j*.119,y+.281-.017*j*j,.081,.045,bright?bands[j+2]:teal);
+    }
+    if(key==='my_tidal_admiral'){
+      m.group(0,y+.294,-.018,0,()=>{
+        m.lathe([[-.066,0,0,gold],[-.046,.376,.274,0x223762],[-.007,.401,.304,gold],
+          [.116,.286,.216,0x2e3e79],[.201,.173,.127,0x203466],[.207,0,0]],8);
+        if(!chipped){
+          badge(m,0,.076,.261,.088,gold,5);
+          m.curve([[.052,.154,0,.06,cream],[-.069,.287,-.076,.067,cream],
+            [-.206,.279,-.14,.044,pearl],[-.239,.21,-.207,.01,pearl]],7);
+        }
+      });
+    }
     if (sand||sergeant) crown(m,0,y+.297,.09,.126,sergeant?0x9ad3ea:gold,red);
     if (clay||coral) for(const d of sides) {
       m.sweep([[.121*d,y+.216,-.046,.044,red],[.164*d,y+.379,-.133,.028,red],[.119*d,y+.483,-.126,.022,pink]],6);
@@ -60,7 +103,7 @@ function crustacean(m,p) {
   m.ellipsoid(0,y-.024,.132,.294,.186,.218,k,9,6);
   eyes(m,.147,y+.047,.312,.053,!sergeant&&!float);
   m.ellipsoid(0,y-.051,.343,.07,.024,.019,dark,7,4);
-  const twin=sergeant||coral||kelp;
+  const twin=sergeant||coral||kelp||key==='my_slipway_lobster'||key==='my_tidal_admiral'||key==='id_ropecutter';
   pincer(m,p,-1,c,accent,coral?.83:1.06,1);
   pincer(m,p,1,kelp?teal:c,kelp?ice:k,coral?1.34:.92,twin?2:-1);
   if(twin)return;
@@ -220,6 +263,9 @@ function flutter(m,p) {
 }
 
 export const armourBosses={
+  my_slipway_lobster:rig(crustacean,1.527,1.061,0xef4025,0x56d3d5,gold),
+  my_tidal_admiral:rig(crustacean,1.563,1.163,0x3b6097,0x92c4df,ice),
+  id_ropecutter:rig(crustacean,1.605,1.16,0x2f9ba0,0x7ceba6,pink),
   chilli_crab:rig(crustacean,1.339,.826,0xec4821,0xff982a,0xffcc35),
   kelong_king_crab:rig(crustacean,1.363,.846,0xcd3b1d,0xf48a41,pearl),
   sand_scorpion_king:rig(crustacean,1.336,1.051,0xf0a51a,gleam,brass),

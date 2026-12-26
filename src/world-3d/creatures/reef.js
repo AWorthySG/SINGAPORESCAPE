@@ -88,7 +88,7 @@ export function shoal(m,p) {
 }
 
 export function ray(m,p) {
-  const {t,hit,key}=p,glass=key==='stormglass_ray',c=glass?0x299eb7:0xeeb26e,spots=glass?0x9bfcff:0xb16a36;
+  const {t,hit,key}=p,glass=key==='stormglass_ray',jetty=key==='id_sekupang_ray',c=jetty?p.c:glass?0x299eb7:0xeeb26e,spots=jetty?p.k:glass?0x9bfcff:0xb16a36;
   m.group(0,.463+.052*Math.sin(4*t),hit*.177,0,()=>{
     const tail=.157*Math.sin(t*6);
     m.ellipsoid(0,0,0,.247,.12,.399,c,10,6);
@@ -105,6 +105,7 @@ export function ray(m,p) {
       }
       eye(m,d*.111,.071,.235,.046);
       cheek(m,d*.154,.04,.221,.026);
+      if(jetty) m.curve([[...tip,.03,c],[d*.765,tip[1]+.087,-.14,.024,c],[d*.712,tip[1]+.139,-.25,.004,spots]],5);
       if(glass) m.group(...tip,0,()=>m.frustum(0,.06,0,.035,0,.161,0xd3ffff,4),1,-.44,-.71*d);
     }
     swoop(m,[[0,0,-.289],[tail*.481,.096,-.547],[tail,.305+hit*.156,-.574],[tail,.447,-.416+hit*.47]],.044,c);

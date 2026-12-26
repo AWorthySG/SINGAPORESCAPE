@@ -16,6 +16,10 @@ function coils(m,p) {
       const colour=(rice||pepper)&&i%6<3?k:i%4?c:shade(c,1.13);
       path.push([x,y,z,r*Math.min(1,(i+1)*.34)*(chipped&&i>=13&&i<16?.68:1),colour]);
       if(i%2===0&&rock) m.ellipsoid(x,y+.049,z,.13,.096,.118,i%4?c:k,7,5);
+      if(key==='my_jetty_serpent'&&i%3===0) {
+        m.ellipsoid(x,y+.112,z,.067,.018,.036,gold,7,4);
+        bead(m,x,y+.127,z,.024,moss);
+      }
       if(i%4===0&&shadeCoil) bead(m,x,y+.11,z,.028,pink);
       if(i%7===2&&pepper&&!p.spent) {
         leaf(m,x,y+.105,z,angle,.121,moss,.69);
@@ -66,6 +70,11 @@ function hood(m,p,root,x,y,z,main,n) {
     if(main&&moon)joint(m,p,0,0,.014,.259,.136,chipped=>{
       for(const d of sides)if(!chipped||d<0)spike(m,d*.138,.143,.026,.052,.199,cream,-.644,-.478*d);
     });
+    if(main&&key==='my_jetty_serpent') joint(m,p,2,0,.127,.143,.091,chipped=>{
+      if(chipped)return;
+      gem(m,0,.139,.164,.067,gold);
+      for(const d of sides) m.curve([[.056*d,.134,.113,.014,gold],[.152*d,.108,.091,.018,gold],[.189*d,.091,.003,.004,gold]]);
+    });
     if(main&&(hydra||snake||moon||grain||pepper))joint(m,p,2,0,.167,.007,.116,chipped=>{
       if(grain||pepper) {
         gem(m,0,.118,.181,.053,chipped?slate:accent);
@@ -107,7 +116,14 @@ function serpent(m,p) {
 
 function bronzework(m,p,broken) {
   const {key,light,t}=p;
-  if(key==='censer_wyrm') {
+  if(key==='id_songket_weaver'){
+    if(!broken)for(let i=-1;i<=1;i++) {
+      const w=Math.sin(t*4+i)*.034;
+      m.curve([[-.23,.379+.044*i,.17,.012,gold],[-.109,.251+.047*i+w,.377,.013,gold],
+        [.11,.259-.047*i+w,.393,.011,gold],[.26,.391-.044*i,.17,.012,gleam]],6);
+      bead(m,.147*i,.288,.386,.036,i?gold:cream);
+    }
+  } else if(key==='censer_wyrm') {
     m.frustum(0,.281,.417,.109,.157,.137,brass,9);
     m.frustum(0,.358,.417,.171,.166,.046,gold,10);
     if(!broken)for(let j=0;j<3;j++)bead(m,.066*Math.cos(t*4+j),.393+j*.067,.414,.048,cream);
@@ -129,7 +145,7 @@ function bronzework(m,p,broken) {
 
 function dragon(m,p) {
   const {key,t,c,k,beat,drive,step,prep,rage}=p;
-  const long=/zenith|eternal|censer|parade|first_light/.test(key),golden=key==='dragon_of_first_light';
+  const long=/zenith|eternal|censer|parade|first_light|songket/.test(key),golden=key==='dragon_of_first_light';
   const kiln=/kiln/.test(key),brick=key==='cinnabar_kiln',rift=key==='rift_tyrant';
   const leafed=key==='jade_dragon',crag=key==='timah_drake',basilisk=key==='glasshouse_basilisk';
   const y=.319+.048*Math.abs(step)+.017*beat;
@@ -166,6 +182,8 @@ function dragon(m,p) {
     }
     if(!long)m.sweep([[0,y,.046,.161,c],[0,y+.049,.171,.188,c],[.088,y+.117,.207,.161,c],
       [.093,headY-.047,headZ-.051,.141,k],[0,headY,headZ,.106,c]],9);
+    if(key==='id_songket_weaver') for(const d of sides) for(let j=0;j<4;j++)
+      m.rod(.117*d,y+.217,.131-.104*j,.288*d,y+.016,.035-.097*j,.017,gold,5);
     if(brick)for(const d of sides) {
       m.frustum(.115*d,y+.372,-.163,.082,.085,.319,brass,8);
       m.frustum(.115*d,y+.501,-.163,.098,.105,.061,red,8);
@@ -223,6 +241,8 @@ function dragon(m,p) {
 }
 
 export const serpentsBosses={
+  my_jetty_serpent:rig(serpent,1.176,1.107,0x1b8043,0xb1d531,gold),
+  id_songket_weaver:rig(dragon,1.351,1.391,0x159683,0xf9c447,cream),
   reservoir_serpent:rig(serpent,1.105,1.16,0x71b035,0xc1e34a,pink),
   mangrove_hydra:rig(serpent,1.18,1.203,0x749a2c,0xbad44c,gold),
   eclipse_hydra:rig(serpent,1.193,1.201,0x521d59,0x9755bc,pink),

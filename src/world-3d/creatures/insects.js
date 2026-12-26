@@ -87,7 +87,7 @@ export function chitin(m,p) {
 }
 export function moth(m,p) {
   const {key,c,t,hit}=p;
-  const wing=key==='common_birdwing'?0x332434:c,tip=/lantern|ember|batik|birdwing/.test(key)?gold:shade(wing,1.492);
+  const wing=key==='common_birdwing'?0x332434:c,tip=key==='id_ore_butterfly'?p.k:/lantern|ember|batik|birdwing/.test(key)?gold:shade(wing,1.492);
   const h=.667+.114*Math.sin(t*6.46)-hit*.233;
   const fast=/darter|hornet/.test(key);
   const power=Math.sin(t*(fast?29:14))*.747;
@@ -112,6 +112,8 @@ export function moth(m,p) {
           m.group(d*long*.724,.138*j,-.079,-d*.19,()=>{
             m.ellipsoid(0,0,0,long,width,.047,darken,11,5);
             m.ellipsoid(.017*d,0,0,long*.887,width*.816,.057,wings,9,5);
+            if (key==='id_ore_butterfly') for(let n=-1;n<=1;n++)
+              m.ellipsoid(d*(.219-.023*n*n),n*.079,.041,.043,.036,.019,n?gold:0x55ffff,6,4);
             if (!fast) {
               m.ellipsoid(d*.087,0,0,.122,.096,.067,tip,8,5);
               m.ellipsoid(d*.091,0,0,.062,.057,.072,darken,8,4);

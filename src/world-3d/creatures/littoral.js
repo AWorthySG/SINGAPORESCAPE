@@ -1,3 +1,4 @@
+import { bead } from '../../preview-3d/models/figure.js';
 // Intertidal species. A scuttling gait, separately hinged pincers and
 // chelipeds reaching toward the actual hit give the tiny silhouettes weight.
 import { eye, cheek, pearl, gold, dark, sides, shade, swoop } from './shapes.js';
@@ -58,7 +59,7 @@ export function shellback(m,p) {
   const {t,hit,key}=p;
   const tile=key==='tilechip_crab', sun=key==='sunbutton_crab', wave=key==='seafoam_box_crab';
   const tank=key==='excavator_crab'||key==='brassclaw', iron=key==='rivet_claw', shell=key==='hermit_crab';
-  const coconut=key==='coconut_crab', ghost=key==='ghost_crab', fiddler=key==='sampan_fiddler';
+  const coconut=key==='coconut_crab', ghost=key==='ghost_crab', fiddler=key==='sampan_fiddler'||key==='id_pier_fiddler';
   const c=key==='brassclaw'?0xbb6533:tank?0xffbd12:iron?0x414b64:wave?0x389686:coconut?0xa54e9c:sun?0xfba634:shell?0xeb6832:tile?0xd9742e:p.c;
   const rim=tile||sun||iron?gold:ghost||wave||coconut?pearl:shade(c,1.473);
   const y=.327+.029*Math.sin(t*5)+Math.abs(p.step)*.038;
@@ -74,6 +75,7 @@ export function shellback(m,p) {
         eye(m,d*.152,.335,.231,.051,ghost);
       } else eye(m,d*.126,.029,.294,.049,iron||tank);
       m.rod(0,-.062,.315,.061*d,-.033,.312,.011,dark,5);
+      if(key==='id_pier_fiddler') for (let j=0;j<3;j++) bead(m,d*(.22-j*.034),.211,.078-j*.099,.032,j%2?pearl:gold);
       if (tank&&d>0) continue;
       const large=(ghost||iron||fiddler)&&d>0;
       const reach=large?hit*.361:hit*.192;

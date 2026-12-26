@@ -56,8 +56,9 @@ export function terrapin(m,p) {
   const {t,hit,step,key}=p;
   const wave=key==='tideline_terrapin',sail=key==='sailcloth_turtle',sky=key==='cloudstep_tortoise',anchor=key==='anchorback';
   const tea=key==='blacktea_terrapin',reef=key==='rose_reef_turtle',cress=key==='watercress_terrapin';
-  const sea=sail||reef||anchor||key==='hawksbill_turtle', cap=sky?0xaccdee:reef?0xc73f61:wave?0xdca74a:tea?0x763822:sail?0x25538e:anchor?0x29465c:sea?0xaf532e:0x6c9337;
-  const c=sky?0x88c2e5:reef?0xeb909c:sail?0x69c0ca:sea?0xdba244:p.c,rim=sky||sail||reef?pearl:shade(cap,1.505);
+  const tiled=key==='my_tile_terrapin';
+  const sea=sail||reef||anchor||key==='hawksbill_turtle', cap=tiled?p.k:sky?0xaccdee:reef?0xc73f61:wave?0xdca74a:tea?0x763822:sail?0x25538e:anchor?0x29465c:sea?0xaf532e:0x6c9337;
+  const c=sky?0x88c2e5:reef?0xeb909c:sail?0x69c0ca:sea?0xdba244:p.c,rim=tiled?gold:sky||sail||reef?pearl:shade(cap,1.505);
   const y=.246+.02*Math.sin(t*4)+Math.abs(step)*.052;
   m.group(0,y,.064*hit,0,()=>{
     m.ellipsoid(0,.011,.026,.378,.166,.422,c,10,6);
@@ -67,6 +68,9 @@ export function terrapin(m,p) {
       const a=.7854*j,r=j===8?0:.319;
       m.group(r*Math.sin(a),j===8?.306:.188,r*Math.cos(a),a,()=>{
         m.ellipsoid(0,0,0,.127,sky?.147:.056,.154,sky?0xfaf4e9:shade(cap,1.176+.1*(j%2)),7,5);
+        if (tiled) m.group(0,.047,0,0,()=>{
+          blossom(m,0,0,0,.098,j%2?0xff779e:0x99ded2,gold);
+        },1,-1.571);
         if (sky) bead(m,0,.097,.06,.063,pearl);
         if (wave) bead(m,0,.041,.068,.035,j%2?0x71b0af:pearl);
         if (cress&&j<8) leaf(m,0,0,0,.094,.158,0x60962b,1.768,.46);

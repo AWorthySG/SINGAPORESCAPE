@@ -3,12 +3,18 @@ import { rig, joint, bead, gem, crown, eyes, spike, shade, arc, badge, bell,
 
 function tentacles(m,p) {
   const {key,t,c,k,beat,drive,prep}=p;
-  const ink=key==='ink_emperor';
+  const ink=key==='ink_emperor',artist=key==='my_mural_kraken';
   const y=.576+beat*.053-.097*drive;
   joint(m,p,0,0,y+.148,-.113,.211,chipped=>{
     m.ellipsoid(0,y,0,.352,.349,.315,c,12,7);
     m.ellipsoid(0,y-.136,.069,.306,.222,.262,k,10,6);
-    if(!chipped&&ink) {
+    if(artist){
+      m.group(-.061,y+.282,-.006,.02,()=>{
+        m.ellipsoid(0,.038,.003,.297,.111,.269,0x332766,10,5);
+        bead(m,0,.163,0,.041,red);
+        if(!chipped) for(let j=-1;j<=1;j++)bead(m,.112*j,.054,.228-.026*j*j,.038,[ice,gold,red][j+1]);
+      },1,0,.26);
+    } else if(!chipped&&ink) {
       m.block(0,y+.31,-.039,.481,.182,.446,slate,.019);
       m.box(0,y+.431,-.022,.572,.07,.519,gold);
       for(const d of sides)m.rod(.254*d,y+.413,.06,.293*d,y+.059,.002,.021,gold,6);
@@ -28,6 +34,14 @@ function tentacles(m,p) {
         const points=[[0,.086,0,.131,c],[.024,-.061,.133,.111,c],[.072,.241-y,len*.726,.094,c],
           [.112,h,len+.13*stretch,.076,c]];
         if(!chipped) points.push([.014,h+.089,len+.197*stretch,.054,k],[-.063,h-.014,len+.231*stretch,.026,c]);
+        if(artist&&!chipped){
+          const colour=[pink,teal,amethyst,gold,ice,0xe86a42,0x304bbc,red][j];
+          points[4][4]=colour;
+          points[5][4]=colour;
+          const end=points[4];
+          bead(m,end[0],end[1],end[2],.067,colour);
+          if(lash&&drive>.42) bead(m,end[0],end[1]+.027,end[2]+.143*drive,.03,colour);
+        }
         m.curve(points,8);
         if(!chipped)for(let j=1;j<4;j++){
           const [x,y,z]=points[j];
@@ -39,7 +53,15 @@ function tentacles(m,p) {
     },1,0,.091*wave);
   }
   joint(m,p,2,.161,.319,.378,.123,chipped=>{
-    if(ink) {
+    if(artist) {
+      m.group(.141,.294,.364,0,()=>{
+        m.rod(0,-.122,0,0,.301,0,.029,brass,7);
+        if(!chipped) {
+          m.frustum(0,.309,0,.046,.057,.106,gold,8);
+          m.sweep([[0,.354,0,.053,pearl],[0,.428,0,.058,red],[.067,.498,0,.008,pink]],7);
+        }
+      },1,.159+drive,-.676);
+    } else if(ink) {
       m.frustum(0,.194,.372,.119,.09,.141,slate,8);
       m.frustum(0,.272,.372,.099,.103,.041,gold,8);
       if(!chipped) {
@@ -199,6 +221,7 @@ function ribbon(m,p) {
 }
 
 export const pelagicBosses={
+  my_mural_kraken:rig(tentacles,1.357,1.243,0x3353bd,0x73dfed,pink),
   sentosa_kraken:rig(tentacles,1.169,1.209,0xe83c50,0xff9b8c,gold),
   ink_emperor:rig(tentacles,1.223,1.157,0x53215d,0xa55193,gold),
   coral_leviathan:rig(reef,1.16,.996,0x48abda,pearl,pink),
