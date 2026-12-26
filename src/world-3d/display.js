@@ -148,6 +148,9 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
     else animal(m,{id:s.id,mode:'attack'},time);
     if(s.current!==s.mode){s.current=s.mode;s.bounds=null;}
   }
+  else if(s.type==='treasure'){
+    replica(m,s.mode==='scroll'?s.item:s.mode==='casket'?s.casket:s.mode);
+  }
   else if(s.type==='carving'){
     if(s.mode==='carving')souvenir(m,s.id,time);
     else source(game,m,{id:s[s.mode]},time);

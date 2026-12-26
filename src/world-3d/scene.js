@@ -85,6 +85,11 @@ export class WorldScene {
       if(game.skipPresentation||game.backgroundProgress||!this.now)return;
       this.served={id,at:this.now};
     });
+    this.offCasket=this.game.bus?.on('casketOpened',event=>{
+      const game=this.game;
+      if(game.skipPresentation||game.backgroundProgress||!this.now)return;
+      this.treasure={...event,world:game.world,at:this.now};
+    });
     this.view.itemSeries=itemSeries;
     this.view.itemType=id=>hasCatchModel(id)&&(id==='koi'||id.startsWith('raw_'))?'catch':hasRelative(id)?'bycatch':canDisplayItem(id)?'gear':null;
     this.view.portrait=(ctx,pose)=>{
@@ -210,7 +215,7 @@ export class WorldScene {
     } finally { g.restore(); }
   }
   dispose() {
-    this.offConsumed?.();
+    this.offConsumed?.();this.offCasket?.();
     this.view.itemSeries=this.view.itemType=this.view.arena=this.view.portrait=this.view.stage=null;
     this.canvas.removeEventListener('webglcontextlost',this.onLost);
     this.ground?.clear();

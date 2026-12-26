@@ -1,3 +1,4 @@
+import { casket } from './items/treasure.js';
 import { canDisplayItem, replica } from './replica.js';
 import { catchModel, hasCatchModel } from '../preview-3d/models/catches.js';
 import { pulse } from './items/pulse.js';
@@ -111,6 +112,23 @@ export function effectLayer(scene) {
       const [dx,,dz]=view.right,k=scene.calm?1:Math.sin(t*Math.PI)**.442;
       const h=p.y+1.23+(scene.calm?0:t*.42);
       scene.instances.put('drop/'+id,part=>replica(part,id),p.x-.462*dx,h,p.z-.462*dz,view.angle,.437*k);
+    }
+  }
+  if(scene.treasure){
+    const {at,casket:id,prizes,world}=scene.treasure,t=(now-at)/1757;
+    if(t<0||t>=1||game.world!==world)scene.treasure=null;
+    else if(!game.photoMode&&!game.lowFx){
+      const [dx,,dz]=view.right;
+      const k=scene.calm?1:Math.min(1,t*8,(1-t)*5);
+      const x=p.x+.874*dx,z=p.z+.874*dz;
+      m.group(x,p.y+.081,z,view.angle-.247,()=>casket(m,id,scene.calm?1:Math.min(1,t*3.5)),k*.877);
+      if(scene.calm||t>.23)for(const [i,key] of prizes.entries()){
+        const d=(i-(prizes.length-1)/2)*.461;
+        const u=scene.calm?1:Math.min(1,Math.max(0,(t-.23-i*.04)*4.2));
+        if(!u)continue;
+        scene.instances.put('drop/'+key,part=>replica(part,key),x+d*dx*u,p.y+.334+u*.571+
+          (scene.calm?0:.336*Math.sin(Math.PI*u)),z+d*dz*u,view.angle-.416+.272*u,.421*k*u);
+      }
     }
   }
   playerAuras(scene);

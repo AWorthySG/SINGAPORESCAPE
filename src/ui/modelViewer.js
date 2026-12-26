@@ -153,6 +153,20 @@ export function showModel(after,game,subject,opts={}) {
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',modes[i][0]===subject.mode));
   }
   const caption=element(root,'p','caption',opts.caption||'Drag to rotate');
+  if(subject.choices?.length){
+    const row=element(root,'div','controls');
+    const select=element(row,'select');
+    select.setAttribute('aria-label',subject.choiceLabel||'Preview contents or source');
+    for(const [key,label] of subject.choices)select.add(new Option(label,key));
+    select.value=subject.mode;
+    select.onchange=()=>{
+      subject.mode=select.value;
+      subject.bounds=null;
+      caption.textContent=subject.captions[subject.mode];
+      canvas.setAttribute('aria-label',caption.textContent+' in 3D. Drag to turn.');
+      draw();
+    };
+  }
   if(subject.type==='series'){
     const row=element(root,'div','controls');
     const pieces=subject.pieces;

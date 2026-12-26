@@ -268,6 +268,17 @@ export class IslandView extends Camera {
     }
     // Use exactly the same local pathfinding, movement settings and cost
     // limits as a ground tap. Never spend a ferry fare on a marker.
+    if(kind==='dig'){
+      const {clue,player}=game;
+      if(game.world.country||!clue||clue.spots[clue.step]!==ref)return true;
+      if(Math.max(Math.abs(player.x-ref.x),Math.abs(player.y-ref.y))>1)game.walkOnTap(ref.x,ref.y,mouse);
+      else{
+        const i=game.inventory.slots.findIndex(row=>row?.id===clue.item);
+        if(i>=0)game.readClue(i);
+        else game.msg('Carry the matching clue scroll in your bag to dig.','system');
+      }
+      return true;
+    }
     if(kind==='walk')game.walkOnTap(ref.x,ref.y,mouse);
     return true;
   }

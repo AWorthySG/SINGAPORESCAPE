@@ -1,5 +1,6 @@
 // Clocks, tiles and eligibility come from the live simulation. These marks
 // are presentation only and disappear when the underlying activity ends.
+import { digMarker } from './items/treasure.js';
 import { TICK_MS } from '../config.js';
 import { catchModel, catchPigment } from '../preview-3d/models/catches.js';
 import { getItem } from '../data/items.js';
@@ -144,11 +145,14 @@ export function activities(scene){
   const clue=!game.world.country&&game.clue;
   const spot=clue&&clue.spots[clue.step];
   if(spot) {
-    const x=spot.x+.5,z=spot.y+.5,at=view.project(x,z,.616+pulse);
+    const x=spot.x+.5,z=spot.y+.5,at=view.project(x,z,1.04+pulse);
     if(view.inFrame(at,2)){
       marks.ring(x,z,.478+pulse,gold,.067);
-      for(const s of [-1,1])marks.line(x-.196,z-.196*s,x+.196,z+.196*s,.089,gold);
-      overlay.tag(at,'Clue '+(clue.step+1)+' / '+clue.spots.length,8,'quest',null,null,null,{kind:'walk',ref:spot});
+      instances.put('trail-spade',digMarker,x,elevation(game.world,x,z),z,view.angle);
+      const near=Math.max(Math.abs(game.player.x-spot.x),Math.abs(game.player.y-spot.y))<=1;
+      const carry=near&&game.inventory.count(clue.item)>0;
+      const label=carry?'Dig':near?'Bring scroll':'Clue';
+      overlay.tag(at,label+' · '+(clue.step+1)+' / '+clue.spots.length,8,'quest',null,null,null,{kind:'dig',ref:spot});
     }
   }
   const track=game.bossTrack&&trackInfo(game);

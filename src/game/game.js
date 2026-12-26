@@ -7403,21 +7403,24 @@ export class Game extends GameFields {
   openCasket(index) {
     const s = this.inventory.slotAt(index);
     if (!s || !s.id.startsWith('reward_casket_')) return;
-    const tier = CLUE_TIERS[s.id.replace('reward_casket_', '')];
+    const casket = s.id;
+    const tier = CLUE_TIERS[casket.replace('reward_casket_', '')];
     if (!tier) return;
     this.inventory.removeAt(index, 1);
-    const won = [];
+    const won = [], prizes = [];
     for (let i = 0; i < (tier.rolls || 2); i++) {
       const pick = weightedPick(tier.reward);
       const q = pick.min ? randInt(pick.min, pick.max) : 1;
       const id = Rounds.roundsForClass(pick.id, this.jobClass);
       this.inventory.add(id, q);
-      this.collection.record(`clue:${s.id.replace('reward_casket_', '')}`, pick.id, q);
+      this.collection.record(`clue:${casket.replace('reward_casket_', '')}`, pick.id, q);
+      prizes.push(id);
       won.push(`${q > 1 ? q + ' x ' : ''}${getItem(id).name}`);
     }
     this.spawnSparkle(this.player, '#ffd24a', 16);
     this.msg(`The casket contained: ${won.join(', ')}.`, 'level');
     this.banner(`<span class="big">Casket loot!</span>${won.join(', ')}`);
+    this.bus.emit('casketOpened', { casket, prizes });
     this.bus.emit('clue');
   }
 

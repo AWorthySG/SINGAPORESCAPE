@@ -4,6 +4,8 @@ import {getItem} from '../data/items.js';
 import {glyphDetails,GLYPH_TIERS,CHARM_GRADES,charmId,glyphId} from '../data/enchanting.js';
 import {gadgetFxText,GRADES,GADGET_KINDS} from '../data/tinkering.js';
 import {ISLAND_GATHERING} from '../data/islandGathering.js';
+import {CLUE_TIERS} from '../data/clues.js';
+import {roundsForClass} from '../game/rounds.js';
 import {CRAFT} from '../data/crafting.js';
 import {MONSOON_BOSSES} from '../data/monsoonHunts.js';
 import {COOKING} from '../data/cooking.js';
@@ -36,6 +38,28 @@ export function showItemModel(anchor,game,id,opts={}){
     const modes=[['active',labels[0]],['idle',labels[1]]];
     return showModel(anchor,game,{type:'appliance',id,name,mode:'active',modes},
       {angle:-.413,tilt:.349,caption:name+' · Preview only'});
+  }
+  const tier=/^(clue_scroll|reward_casket)_/.test(id)&&CLUE_TIERS[id.split('_').at(-1)];
+  if(tier){
+    const active=game.clue?.item===tier.item&&game.clue;
+    const hint=active?.spots?.[active.step]?.hint;
+    const captions={
+      scroll:hint?'Step '+(active.step+1)+' / '+active.spots.length+' · '+hint:tier.steps+' steps · Read the scroll in Singapore to begin.',
+      casket:tier.rolls+' draws from this list. Previewing leaves the casket in your bag.',
+    };
+    const choices=[['scroll','Clue scroll'],['casket','Casket']];
+    const sum=tier.reward.reduce((a,b)=>a+b.weight,0);
+    for(const row of tier.reward){
+      const key=roundsForClass(row.id,game.jobClass);
+      if(!game.camera.view3d.itemType(key))continue;
+      const prize=getItem(key).name;
+      const odds=(100*row.weight/sum).toLocaleString('en-GB',{maximumFractionDigits:2})+'% per draw';
+      choices.push([key,prize]);
+      captions[key]=prize+' · '+(row.min?row.min+'–'+row.max+' × · ':'')+odds;
+    }
+    const mode=id===tier.item?'scroll':'casket';
+    return showModel(anchor,game,{type:'treasure',item:tier.item,casket:tier.casket,name,mode,choices,captions},
+      {angle:-.272,tilt:.281,caption:captions[mode]});
   }
   const carving=ISLAND_GATHERING.find(o=>o.result===id);
   if(carving){
