@@ -8,6 +8,7 @@ import { clamp } from '../preview-3d/camera.js';
 import { elevation } from './view.js';
 import { growth, grove, outcrop, shoal, seedOf } from './groves.js';
 import { fieldModel } from './field/index.js';
+import { stationModel } from './rail/index.js';
 import { portModel } from './ports/index.js';
 import { siegeDetails, shudder } from './ports/siege.js';
 import { place, fallen } from './places.js';
@@ -50,7 +51,8 @@ function drawObject(scene,o,decor) {
   let w=1,h=1.1,box,cut=false;
   const field=!decor&&id&&type?fieldModel(o,game,lod):null;
   const port=portModel(o,lod,field);
-  const model=port||(!field&&id&&type?place(o):null);
+  const rail=!port&&stationModel(o,lod,game.world);
+  const model=port||rail||(!field&&id&&type?place(o):null);
   if (type==='tree') {
     const key=growthKey(o),[height,r]=growth(key);
     const s=.9+.034*((o.x*5+o.y*7)%6);
@@ -144,7 +146,7 @@ function drawObject(scene,o,decor) {
   const width=box?.w||w*base.scale;
   const height=Math.max(front.y-top.y,base.scale*Math.min(.68,w));
   if (def.verb||o.siege?.active) {
-    if (def.footprint||building) view.building(o,x,y,z,w,h,Math.min(fd,w)*(cut?.465:1));
+    if (def.footprint||building||rail) view.building(o,x,y,z,w,h,Math.min(rail?1.86:fd,w)*(cut?.465:1));
     else view.hit('obj',o,front,width,height);
   }
   if(o.siege)siegeDetails(scene,o,x,y,z,w,h,fw,fd,top,hot,target);

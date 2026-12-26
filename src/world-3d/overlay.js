@@ -47,23 +47,25 @@ export class Overlay {
   route(ref,route,at,d) {
     if (d>15&&route.kind!=='mrt'&&route.kind!=='ferry') return;
     const rail=route.kind==='mrt';
-    let prefix=rail?'M ':route.kind==='ferry'?'⚓ ':'';
-    if (rail&&route.station?.codes?.length)
-      prefix=Array.isArray(route.station.codes)?route.station.codes.join(' · ')+'  ':route.station.codes+'  ';
-    this.tag(at,prefix+route.label,rail?6:4,route.warning?'danger':rail?'mrt':'sign',null,ref);
+    const badges=rail?route.station?.badges:null;
+    const prefix=rail&&!badges?.length?'M ':route.kind==='ferry'?'⚓ ':'';
+    this.tag(at,prefix+route.label,rail?6:4,route.warning?'danger':rail?'mrt':'sign',null,ref,badges);
   }
-  tag(at,text,priority=0,style='resource',ratio=null,sign=null) {
+  tag(at,text,priority=0,style='resource',ratio=null,sign=null,badges=null) {
     if (!fallsIn(at,this.scene.view)||!text&&ratio==null) return;
-    this.labels.push({at,text,priority,style,ratio,sign});
+    this.labels.push({at,text,priority,style,ratio,sign,badges});
   }
   place(g,row) {
-    const {at,text,priority,style,ratio,sign}=row, {view}=this.scene;
+    const {at,text,priority,style,ratio,sign,badges}=row, {view}=this.scene;
     const [bg,fg]=styles[style]||styles.friend;
     const bar=Number.isFinite(ratio);
     const size=this.size+(priority>7?1:0);
     g.font=font(size);
     const labelH=text?size+9:0;
-    const labelW=text?Math.min(g.measureText(text).width+17,view.width*.83,336):0;
+    const maxW=Math.min(view.width*.88,354);
+    const badgeW=badges?.length?Math.min(size*3.04,(maxW-106)/badges.length):0;
+    const inset=badgeW>0?badgeW*badges.length:0;
+    const labelW=text?Math.min(g.measureText(text).width+17+inset,maxW):0;
     const barW=clamp(at.scale*.98,42,87),barH=bar?8:0;
     const h=labelH+(bar?barH+3:0),w=Math.max(labelW,bar?barW:0);
     const x=clamp(Math.round(at.x),w/2+2,view.width-w/2-2);
@@ -84,8 +86,19 @@ export class Overlay {
     if (text) {
       g.globalAlpha=priority<5?.922:1;
       panel(g,x-labelW/2,y,labelW,labelH,sign?5:labelH/2,bg,style==='select'||style==='quest'?ink:'#ffedcc');
+      if(inset){
+        g.font=font(size-1);
+        for(let i=0;i<badges.length;i++){
+          const {code,colour,text:colourText,preview}=badges[i];
+          const bx=left+4+i*badgeW;
+          panel(g,bx,y+3,badgeW-2,labelH-6,4,colour,preview?gold:null);
+          g.fillStyle=colourText;
+          g.fillText(code,bx+badgeW*.5-1,y+labelH*.5+.5,badgeW-6);
+        }
+        g.font=font(size);
+      }
       g.fillStyle=fg;
-      g.fillText(text,x,y+labelH/2+.56,labelW-11);
+      g.fillText(text,x+inset*.5,y+labelH/2+.56,labelW-inset-11);
       if (sign) view.signs.push({ref:sign,x,y:y+labelH*.5,w:labelW,h:labelH});
       g.globalAlpha=1;
     }
