@@ -1,4 +1,4 @@
-import { motionOK } from '../render/juice.js';
+import { motionOK, shakeAllowed } from '../render/juice.js';
 import { TILE } from '../config.js';
 import { surfaceAt, MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
 import { Camera, clamp } from '../preview-3d/camera.js';
@@ -108,6 +108,14 @@ export class IslandView extends Camera {
     const low=clamp((.649-this.tilt)/.388,0,1);
     const centre=this.game.photoMode?.803:.49-d*.048+low*(.372+d*.104);
     this.eye=[x+d*s*v,this.level+centre+d*u,z+d*c*v];
+    // Shift the eye, not the finished canvas. Picking, health bars and
+    // ground warnings then follow the same brief recoil as the weapon.
+    const g=this.game;
+    if(g.shakeT>0&&g.shakeDur>0&&!g.photoMode&&!g.aim&&shakeAllowed(g)) {
+      const amp=Math.min(4.5,g.shakeMag)*(g.shakeT/g.shakeDur)**2*d/this.focal;
+      const a=Math.sin(g.playMs*.11)*amp,b=Math.cos(g.playMs*.137)*amp;
+      for(let i=0;i<3;i++)this.eye[i]+=this.right[i]*a+this.up[i]*b;
+    }
     this.interactions.length=this.tickets.length=this.hits.length=this.visitors.length=this.signs.length=0;
     this.actorPoints.clear();
     this.radius=Math.min(43,Math.ceil(d*1.65+9));

@@ -10,7 +10,8 @@ import { hero } from '../preview-3d/actors.js';
 import { shadowPoint, shadowTwin, worthling } from '../preview-3d/models/company.js';
 import { clamp } from '../preview-3d/camera.js';
 import { HERO_CLIPS } from '../render/heroanim.js';
-import { HURT_MS, worldCreatureScale } from '../render/creatureanim.js';
+import { spawnFx } from '../render/combatfx.js';
+import { HURT_MS, spawnPose, worldCreatureScale } from '../render/creatureanim.js';
 import { labelMode, npcNameVisible, questNpcIds } from '../render/worldlabels.js';
 import { speciesFor, creature } from './wildlife.js';
 import { partFrame, projectParts } from './bossParts.js';
@@ -124,7 +125,13 @@ function locals(scene,n) {
   const walk=active&&n.isMoving?1:0;
   const hurt=clamp((scene.renderer._heldHurt(n,scene.now)||0)/HURT_MS,0,1);
   const dying=n.alive?0:clamp(1-n.deathT/420,0,1);
-  const show=scale*Math.max(.03,1-dying*dying);
+  const spawning=n.spawnT>0&&!scene.calm;
+  if (spawning&&!(scene.now-n._puffT<400)) {
+    n._puffT=scene.now;
+    spawnFx(game,n);
+  }
+  const entry=spawning?spawnPose(1-n.spawnT/350,n._spawnPose??={}):null;
+  const show=scale*Math.max(.03,1-dying*dying)*(entry?Math.sqrt(entry.sx*entry.sy):1);
   let yaw=yawOf(n.facing);
   const focus=n.allyTarget||n.target;
   if (focus&&!walk) {

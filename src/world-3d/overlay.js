@@ -1,3 +1,4 @@
+import { impactLabels } from './impact.js';
 import { drawBreathBar } from '../render/diveart.js';
 import { damageNumber } from '../core/utils.js';
 import { splatMotion } from '../render/juice.js';
@@ -147,13 +148,14 @@ export class Overlay {
       glow.addColorStop(1,'rgba(255,193,68,0)');
       g.fillStyle=glow; g.fillRect(x-r,y-r,r*2,r*2);
     }
-    for(const art of this.parts) drawParts(g,this.scene,art);
     if (game.photoMode) return;
+    for(const art of this.parts) drawParts(g,this.scene,art);
     g.textAlign='center'; g.textBaseline='middle'; g.lineJoin='round';
     drawOrders(g,this);
     this.labels.sort((a,b)=>b.priority-a.priority||b.at.scale-a.at.scale);
     for (const row of this.labels) this.place(g,row);
     this.hits(g);
+    impactLabels(g,this.scene);
     if (game.player.action?.type==='dive') {
       const p=this.scene.heroPos;
       const at=this.scene.view.onScreen(p.x,p.y+1.56+p.life,p.z);

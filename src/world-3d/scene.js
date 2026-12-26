@@ -18,6 +18,7 @@ import { Marks } from './marks.js';
 import { scenery } from './scenery.js';
 import { characters, drawHero, prepareHero } from './characters.js';
 import { companions } from './companions.js';
+import { impacts } from './impact.js';
 import { effectLayer } from './effects.js';
 import { arenaLayer } from './arena.js';
 import { Portrait, stage } from './portrait.js';
@@ -137,6 +138,8 @@ export class WorldScene {
     scenery(this);
     figures.coarse=0;
     drawHero(this);
+    game.cfx.update(game.hitStop>0?dt*.12:dt);
+    impacts(this);
     effectLayer(this);
     if(figures.count){
       gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
