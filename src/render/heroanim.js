@@ -1026,6 +1026,7 @@ function supportGesture(game, frame) {
     weight = frame.ability ? .45 : .65;
   }
   frame.supportId = id;
+  frame.supportProgress = u;
   poseSkill(frame.ch, keys, u, frame, null, weight, hands);
   if (frame.kind === 'combat') {
     frame.ch.bx = Math.max(-4.6, Math.min(4.6, frame.ch.bx));

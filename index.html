@@ -201,6 +201,7 @@
   <link rel="stylesheet" href="styles/weaponGrowth.css" />
   <link rel="stylesheet" href="styles/bossParts.css" />
   <link rel="stylesheet" href="styles/desktopCombat.css" />
+  <link rel="stylesheet" href="styles/world3d.css" />
   <!-- island preload: the prepared island's download, started early (src/data/launchIsland.js) -->
   <script>
   // The published game reads its island from a ready-made file, which
@@ -1103,6 +1104,17 @@
       <canvas id="minimap-canvas" width="160" height="160"></canvas>
       <button type="button" id="minimap-zoom" title="Change minimap zoom" aria-label="Change minimap zoom, currently 100%">1×</button>
       <div id="minimap-compass">N</div>
+      <button id="view-3d" type="button" aria-controls="view-actions" aria-expanded="false" title="Play in 3D">3D</button>
+      <section id="view-actions" aria-label="3D camera" hidden>
+        <button type="button" id="view-orbit" title="Drag to rotate or tap to turn 45°">Drag to turn</button>
+        <button type="button" data-view="out" aria-label="Zoom out">−</button>
+        <button type="button" data-view="in" aria-label="Zoom in">+</button>
+        <button type="button" data-view="lower">Lower</button>
+        <button type="button" data-view="higher">Higher</button>
+        <button type="button" data-view="north">Reset</button>
+        <button type="button" data-view="close">Close</button>
+        <button type="button" id="view-switch" style="grid-column:span 2">Back to 2.5D</button>
+      </section>
       <div id="daynight-badge" title="">
         <span id="daynight-sun" class="dn-icon"></span>
         <span id="daynight-moon" class="dn-icon"></span>

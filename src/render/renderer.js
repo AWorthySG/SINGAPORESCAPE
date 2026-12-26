@@ -646,6 +646,16 @@ export class Renderer {
     const rawDt = this._lastT ? timeMs - this._lastT : 0;   // (unclamped: the depth guard tells hitches apart)
     const fdt = this._lastT ? Math.max(0, Math.min(100, rawDt)) : 16;
     this._lastT = timeMs;
+    if (this.three && cam.screenW && cam.screenH) {
+      try {
+        const pose = game.player.alive ? heroAnimFrame(game, timeMs) : null;
+        this._holdForStrike(timeMs, game.hitStop > 0 ? fdt * .12 : fdt);
+        this.three.draw(main, timeMs, fdt, pose);
+        return;
+      } catch (error) {
+        this.leave3D(error);
+      }
+    }
     // The camera's zoom eases a little in fights (cinematics.js): draw at it.
     if (cam.screenW) ctx.setTransform(cam.dpr * cam.zoom, 0, 0, cam.dpr * cam.zoom, 0, 0);
     // Snap the camera origin to whole pixels. The camera still tracks the player
@@ -3557,6 +3567,7 @@ export class Renderer {
   /** Use the last painted CSS pixel bounds. A name is an explicit selection,
    *  while a body can be covered by a nearer station, tree or creature. */
   islandPlayerAt(x, y) {
+    if (this.three) return this.three.view.match(this.three.view.visitors, x, y, 6);
     const hit = this._islandPlayers?.pick(x, y);
     if (!hit || this.game.photoMode || this.wayfindingAt(x, y, true)) return null;
     if (hit.label) return hit.id;
@@ -3574,6 +3585,7 @@ export class Renderer {
   }
 
   wayfindingAt(x, y, faceOnly = false) {
+    if (this.three) return this.three.view.match(this.three.view.signs, x, y, faceOnly ? 0 : 7);
     let best = null, distance = Infinity;
     for (let i = 0; i < this._travelHitCount; i++) {
       const hit = this._travelHits[i], dx = x - hit.x, dy = y - hit.y;

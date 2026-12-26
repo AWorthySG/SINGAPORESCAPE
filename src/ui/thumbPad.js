@@ -33,6 +33,7 @@ export function thumbDirection(game, dx, dy) {
   const { camera, player } = game;
   const length = Math.hypot(dx, dy);
   if (!length) return { x: 0, y: 0 };
+  if (camera?.view3d && !game.pvpScene) return camera.view3d.aimDirection(dx, dy);
   if (camera?.proj?.()) {
     const c = player.renderCenter();
     const a = camera.worldToScreen(c.x, c.y);

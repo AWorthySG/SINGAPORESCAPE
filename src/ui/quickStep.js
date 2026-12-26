@@ -68,7 +68,7 @@ export function bindQuickStep(game, doc = document) {
       }
       const fx = game.player.fx + step.x * step.remaining, fy = game.player.fy + step.y * step.remaining;
       const c = onGround({ x: (fx + .5) * TILE, y: (fy + .5) * TILE });
-      const pt = game.camera.worldToScreen(c.x, c.y);
+      const pt = game.camera.worldToScreen(c.x, c.y + (game.camera.view3d ? c.lift || 0 : 0));
       const unsafe = game.hazardAt(Math.round(fx), Math.round(fy));
       landing.hidden = false;
       landing.classList.toggle('unsafe', unsafe);

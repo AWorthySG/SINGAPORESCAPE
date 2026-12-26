@@ -6138,7 +6138,10 @@ export class UI {
     });
     group.appendChild(profiles);
     index('Graphics', profiles.querySelector('select'));
-    mk('Explore Kampong Glam in 3D', async () => {
+    this.viewSwitch = mk(this.game.camera.view3d ? 'Switch to 2.5D' : 'Play this character in 3D',
+      () => this.setWorldView?.(!this.game.camera.view3d));
+    this.viewSwitch.classList.add('set-wide');
+    mk('Practise all classes in 3D', async () => {
       // Checkpoint the active character before leaving the normal world.
       const saved = await import('../game/save.js').then(m => m.saveGame(this.game)).catch(() => false);
       if (saved) window.location.assign('preview-3d/index.html?class='+encodeURIComponent(this.game.jobClass||''));
@@ -6146,7 +6149,7 @@ export class UI {
     }).classList.add('set-wide');
     const trialNote = document.createElement('p');
     trialNote.className = 'set-hint';
-    trialNote.textContent = 'Try eight classes in 3D. Start as your current class if available, or as a Swordsman. Use Q to switch. Practice progress stays in the preview.';
+    trialNote.textContent = 'Play in 3D keeps your character and progress. Drag the camera button or middle mouse to orbit. Practice opens a separate Kampong Glam session. Press Q there to try any class.';
     group.appendChild(trialNote);
     mk('Reset performance learning', () => {
       this.resetPerformanceLearning?.();

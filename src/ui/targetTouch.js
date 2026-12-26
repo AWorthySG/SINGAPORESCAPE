@@ -20,7 +20,7 @@ const node = (tag, cls, text) => {
 
 function choicesAt(game, x, y, tx, ty) {
   const { world, camera } = game;
-  if (!world.inBounds(tx, ty)) return [];
+  if (!world.inBounds(tx, ty)&&!camera.view3d) return [];
   const near = game.nearbyNpcs();
   const hits = [];
   game._projectedWorldTarget(x, y, tx, ty, near, hits);
@@ -34,7 +34,7 @@ function choicesAt(game, x, y, tx, ty) {
   for (const n of near) {
     if (n.alive && !n.ally && !n.temporaryAlly && n.x === tx && n.y === ty) offer('npc', n);
   }
-  const o = world.objectAt(tx, ty);
+  const o = world.inBounds(tx, ty) && world.objectAt(tx, ty);
   if ((o?.def.verb || o?.siege?.active) && !o.depleted) offer('obj', o);
 
   // The attackable facade and its occupied tiles are one target. Prefer
@@ -56,10 +56,13 @@ function choicesAt(game, x, y, tx, ty) {
   let drop;
   const now = gameNow();
   for (const item of world.groundItems) {
-    if (Math.abs(item.x - tx) > 2 || Math.abs(item.y - ty) > 3 || item.born > now) continue;
+    const span = camera.view3d ? 6 : 2;
+    if (Math.abs(item.x - tx) > span || Math.abs(item.y - ty) > span + 1 || item.born > now) continue;
     const arc = dropArc(item.born == null ? 1000 : now - item.born);
-    const p = camera.worldToScreen((item.x + .5) * TILE + (item.ox || 0) * arc.k,
+    const p = camera.view3d ? camera.view3d.project(item.x+.5+(item.ox||0)*arc.k/TILE,
+      item.y+.62+(item.oy||0)*arc.k/TILE,arc.h/TILE+.23) : camera.worldToScreen((item.x + .5) * TILE + (item.ox || 0) * arc.k,
       (item.y + .62) * TILE - tileLift(world.relief, item.x, item.y) + (item.oy || 0) * arc.k - arc.h);
+    if (!p) continue;
     const score = Math.hypot(p.x - x, p.y - y) / 22;
     if (score <= 1 && (!drop || score < drop.score)) drop = { kind: 'loot', ref: item, score };
   }

@@ -1,0 +1,120 @@
+// Keep the main game alive during a view change. No navigation, save write,
+// extra simulation clock or second input surface is involved.
+export function installWorldView(renderer,ui,movepad,redraw) {
+  const {game}=renderer;
+  const launcher=document.getElementById('view-3d'), menu=document.getElementById('view-actions');
+  const orbit=document.getElementById('view-orbit'), switcher=document.getElementById('view-switch');
+  const key='aw-adventure-view';
+  let wanted=false,loading=false,gesture=null;
+  function refresh() {
+    launcher.hidden=!!game.photoMode;
+    launcher.disabled=loading;
+    launcher.textContent=loading?'…':renderer.three?'↻':'3D';
+    launcher.title=renderer.three?'Camera controls · Drag to orbit':'Play in 3D';
+    launcher.setAttribute('aria-label',launcher.title);
+    launcher.setAttribute('aria-expanded',String(!menu.hidden));
+    if (ui.viewSwitch) {
+      ui.viewSwitch.disabled=loading;
+      ui.viewSwitch.textContent=loading?'Preparing the 3D world…':renderer.three?'Switch to 2.5D':'Play this character in 3D';
+    }
+  }
+  function changed() {
+    movepad.refreshDirection();
+    redraw();
+  }
+  function flat() {
+    const previous=renderer.three;
+    renderer.three=null;
+    game.camera.view3d=null;
+    menu.hidden=true;
+    previous?.dispose();
+    changed();
+  }
+  function prefer(on) {
+    try { localStorage.setItem(key,on?'3d':'2d'); } catch { /* Session only. */ }
+  }
+  renderer.leave3D=error=>{
+    wanted=loading=false;
+    flat(); prefer(false); refresh();
+    if (error) {
+      console.warn('3D view unavailable',error);
+      game.msg('3D needs WebGL and hardware acceleration. Your game continues in 2.5D.','system');
+    }
+  };
+  ui.setWorldView=async function(on,remember=true) {
+    wanted=on;
+    if (!on) {
+      if (remember) prefer(false);
+      flat(); refresh(); return;
+    }
+    if (renderer.three || loading) return;
+    loading=true; refresh();
+    try {
+      const { WorldScene }=await import('../world-3d/scene.js');
+      if (!wanted) return;
+      const scene=new WorldScene(renderer,changed);
+      renderer.three=scene;
+      game.camera.panX=game.camera.panY=game.camera.tilt=0;
+      game.camera.view3d=scene.view;
+      scene.view.update(0);
+      if (remember) prefer(true);
+      game.msg('3D view · Drag ↻ or the middle mouse button to turn. Tap ↻ for zoom and 2.5D.','system');
+      changed();
+    } catch (error) { renderer.leave3D(error); }
+    finally { loading=false; refresh(); }
+  };
+  function showOptions() {
+    if (!renderer.three) ui.setWorldView(true);
+    else { menu.hidden=!menu.hidden; refresh(); }
+  }
+  function start(e) {
+    if (!renderer.three||e.button!==0||gesture?.id!=null) return;
+    gesture={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function drag(e) {
+    if (!gesture||e.pointerId!==gesture.id) return;
+    const dx=e.clientX-gesture.x, dy=e.clientY-gesture.y;
+    if (!gesture.moved && Math.hypot(dx,dy)<4) return;
+    gesture.moved=true;
+    renderer.three?.view.orbit(dx,dy);
+    gesture.x=e.clientX; gesture.y=e.clientY;
+  }
+  for (const btn of [launcher,orbit]) {
+    btn.onpointerdown=start;
+    btn.onpointermove=drag;
+    btn.onpointercancel=()=>{gesture=null;};
+    btn.onclick=e=>{
+      const moved=gesture?.moved;
+      gesture=null;
+      if (moved && e.detail) return;
+      if (btn===launcher) showOptions();
+      else renderer.three?.view.orbit(-Math.PI/.036,0);
+    };
+    btn.onpointerup=e=>{
+      if (gesture?.id===e.pointerId) gesture.id=null;
+    };
+  }
+  switcher.onclick=()=>ui.setWorldView(false);
+  menu.addEventListener('click',e=>{
+    const action=e.target.closest('button')?.dataset.view;
+    const view=renderer.three?.view;
+    if (!action||!view) return;
+    if (action==='north') view.reset();
+    if (action==='in'||action==='out') view.magnify(action==='in'?.82:1.22);
+    if (action==='higher'||action==='lower') view.orbit(0,action==='higher'?26:-26);
+    if (action==='close') { menu.hidden=true; refresh(); launcher.focus(); }
+  });
+  document.addEventListener('pointerdown',e=>{
+    if (menu.hidden||launcher.contains(e.target)||menu.contains(e.target)) return;
+    menu.hidden=true; refresh();
+  },true);
+  window.addEventListener('blur',()=>{ gesture=null; });
+  refresh();
+  return ()=>{
+    let mode=new URLSearchParams(location.search).get('view');
+    const fromLink=!!mode;
+    if (!mode) try { mode=localStorage.getItem(key); } catch { /* Optional. */ }
+    if (mode==='3d') ui.setWorldView(true,!fromLink);
+  };
+}

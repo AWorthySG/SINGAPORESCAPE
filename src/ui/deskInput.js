@@ -117,6 +117,7 @@ export function installDeskInput(ui) {
     }, 2600);
   }
   function reset() {
+    camera.view3d?.reset();
     camera.setUserZoom(1);
     camera.panX = camera.panY = 0;
     refreshHint();
@@ -134,6 +135,7 @@ export function installDeskInput(ui) {
     const units = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
     // Trackpads report many small deltas, while wheels often report 100px.
     const delta = Math.max(-150, Math.min(150, e.deltaY * units));
+    if (camera.view3d) return camera.view3d.magnify(Math.exp(delta / 800));
     camera.setUserZoom(camera.userZoom * Math.exp(-delta / 1000));
     camera.panBy(0, 0, game.world);
     refreshHint();
@@ -157,6 +159,11 @@ export function installDeskInput(ui) {
     if (!(e.buttons & 4) || blocked()) return stopDrag();
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
     drag.moved = true;
+    if (camera.view3d) {
+      camera.view3d.orbit(e.clientX - drag.x, e.clientY - drag.y);
+      drag.x = e.clientX; drag.y = e.clientY;
+      return;
+    }
     const box = canvas.getBoundingClientRect();
     const before = camera.screenToWorld(drag.x - box.left, drag.y - box.top);
     const after = camera.screenToWorld(e.clientX - box.left, e.clientY - box.top);

@@ -12146,6 +12146,7 @@ export class Game extends GameFields {
   /** Match the upright picture on either side of its tile, or above where the
    *  old one-row allowance ends. Closer pictures cover the ones behind them. */
   _projectedWorldTarget(x, y, tx, ty, near, contacts = null) {
+    if (this.camera.view3d) return this.camera.view3d.pick(x, y, contacts);
     const world = this.world, cam = this.camera, pj = cam.proj();
     const art = {};
     let picked, front = -Infinity, nearest = Infinity;
@@ -12258,7 +12259,10 @@ export class Game extends GameFields {
       if (this.ui?.readWayfindingAt?.(x, y, true) || this.ui?.modal) return;
     }
     const { x: tx, y: ty } = this.camera.screenToTile(x, y, this.world.relief);
-    if (!this.world.inBounds(tx, ty)) { if (!steering) this.ui?.readWayfindingAt?.(x, y); return; }
+    if (!this.world.inBounds(tx, ty) && !this.camera.view3d?.pick(x, y)) {
+      if (!steering) this.ui?.readWayfindingAt?.(x, y);
+      return;
+    }
     if ((touch || mouse) && this.ui?.touchTargeting?.begin) {
       this.ui.touchTargeting.begin(x, y, tx, ty, steering, mouse);
       return;
@@ -12273,7 +12277,9 @@ export class Game extends GameFields {
     };
     // Give occupied tiles the direct tap. Painted overlap (and the old
     // neighbouring-row allowance for procedural art) also counts on open tiles.
-    const picked = this._raidPick(at(ty) || this._projectedWorldTarget(x, y, tx, ty, near) || at(ty + 1));
+    const picked = this._raidPick(this.camera.view3d
+      ? this.camera.view3d.pick(x, y) || at(ty)
+      : at(ty) || this._projectedWorldTarget(x, y, tx, ty, near) || at(ty + 1));
     if (picked) {
       this.worldSelection = { ...picked, at: this.playMs, whileSteering: steering && !this._driving };
       if (picked.ref.siegeBuilding) focusBuilding(this, picked.ref);
@@ -12292,6 +12298,7 @@ export class Game extends GameFields {
   }
 
   walkOnTap(tx, ty, mouse = false) {
+    if (this.camera.view3d && !this.world.inBounds(tx, ty)) return;
     if (!this._targetControls(mouse)?.tapToMove || !this.player.alive || this.ui?.modal || this._driving ||
         Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD) return;
     const near = this.nearbyNpcs();

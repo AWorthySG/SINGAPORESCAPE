@@ -1,0 +1,214 @@
+import { gearFor } from './kit.js';
+import { TILE } from '../config.js';
+import { hero } from '../preview-3d/actors.js';
+import { shadowPoint, shadowTwin, worthling } from '../preview-3d/models/company.js';
+import { clamp } from '../preview-3d/camera.js';
+import { HERO_CLIPS } from '../render/heroanim.js';
+import { HURT_MS, worldCreatureScale } from '../render/creatureanim.js';
+import { labelMode, npcNameVisible, questNpcIds } from '../render/worldlabels.js';
+import { speciesFor, creature } from './wildlife.js';
+import { elevation } from './view.js';
+
+// renderCenter already includes the old isometric elevation. Recover true
+// map coordinates before sampling the height in 3D, including moving targets.
+export function position(actor) {
+  const c=actor.renderCenter?.();
+  if (c) return {x:c.x/TILE,z:(c.y+(c.lift||0))/TILE};
+  return {x:(actor.fx??actor.x)+.5,z:(actor.fy??actor.y)+.5};
+}
+const yawOf=face=>Math.atan2(face?.dx||0,face?.dy||0);
+const interpolate=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
+const hurtOf=actor=>actor.strikeWait>0?0:clamp((actor.hurt||0)/HURT_MS,0,1);
+
+export function contactPose(u,beats) {
+  // A pair of weapons has two real contacts in one combat clock. Select
+  // the correct wrist and map its exact hit time to the pose's release.
+  let i=0;
+  if (!beats?.length) beats=[.53];
+  while (i+1<beats.length && u>(beats[i]+beats[i+1])/2) i++;
+  const start=i===0?0:(beats[i-1]+beats[i])/2;
+  const end=i===beats.length-1?1:(beats[i]+beats[i+1])/2;
+  const swing=u<=beats[i]?.53*(u-start)/Math.max(.0001,beats[i]-start):
+    .53+.47*(u-beats[i])/Math.max(.0001,end-beats[i]);
+  return {swing:clamp(swing,0,1),hitIndex:i,hitCount:beats.length};
+}
+
+export function prepareHero(scene,frame,dt) {
+  const {game,clock}=scene,p=game.player;
+  const {x,z}=position(p),y=elevation(game.world,x,z);
+  const prev=scene.heroPos;
+  const dist=prev?Math.hypot(prev.x-x,prev.z-z):0;
+  const work=frame?.kind==='skill'?frame.id:null;
+  const fighting=frame?.kind==='combat';
+  const target=work?p.action?.obj:fighting?frame.rideTarget||p.swingAim?.target||p.target:p.isMoving?null:p.target;
+  let yaw=yawOf(frame?.look?.facing||p.facing),reach;
+  if (target) {
+    const pos=position(target);
+    reach=Math.hypot(pos.x-x,pos.z-z);
+    if (reach>.001) yaw=Math.atan2(pos.x-x,pos.z-z);
+  }
+  if (p.quickStep) yaw=Math.atan2(p.quickStep.x,p.quickStep.y);
+  const pose=contactPose(frame?.u||0,work?[HERO_CLIPS[work]?.beat??.63]:frame?.hits);
+  if (!work&&!fighting) pose.swing=frame?.supportProgress||0;
+  if (frame?.preparing) pose.swing=Math.min(.28,pose.swing);
+  const finish=fighting?Math.min(1,dt/46):1-Math.exp(-dt/68);
+  if (prev&&dist<2&&!scene.calm) yaw=interpolate(prev.yaw,yaw,finish);
+  const travel=(prev?.travel||0)+(dist<2?dist:0);
+  const step=p.quickStep;
+  if (step!==prev?.step) scene.rollDist=step?.remaining||0;
+  const dodge=step&&scene.rollDist&&!scene.calm?1-step.remaining/scene.rollDist:0;
+  const skillId=fighting?frame.ability:frame?.supportId;
+  const classId=frame?.jobClass||game.jobClass||'novice';
+  const kit=gearFor(game,classId);
+  const vehicle=!work&&['grab_driver','bus_captain','delivery_rider'].includes(classId);
+  const scale=vehicle?.8:.853;
+  const walk=p.animMove??(p.isMoving?1:0);
+  const state={x,y,z,yaw,scale,step,time:scene.calm&&!walk?0:clock,walk,travel,skillId,classId,kit,
+    gather:work,reach,vehicle,dodge,caught:frame?.fish?.id,bend:frame?.ch?.bend,hurt:hurtOf(p),...pose};
+  state.life=work&&/^agility_(jump|hop|zip|rope)/.test(work)?.45*Math.sin(Math.PI*frame.u):0;
+  scene.heroPos=state;
+  scene.locations.set(p,state);
+}
+export function drawHero(scene) {
+  const {game,heroPos:p,figures,view,shadows,overlay}=scene;
+  const {x,y,z,yaw,scale}=p;
+  if (!game.player.alive) return;
+  const riding=p.vehicle&&p.classId!=='delivery_rider';
+  shadows.at(x,z,riding?.94:.488,riding?.78:.345,.45);
+  figures.group(x,y+p.life,z,yaw,()=>hero(figures,p),scale);
+  if (game.shadowCloneActive()&&!p.gather) {
+    const a=shadowPoint(p);
+    figures.group(a.x,y+p.life,a.z,a.yaw,()=>shadowTwin(figures,()=>hero(figures,p)),a.scale);
+    shadows.at(a.x,a.z,.419,.305,.34);
+  }
+  if (game.photoMode) return;
+  const status=game.playerStun>0?'Stunned':game.playerRoot>0?'Rooted':game.casting?'Casting':'';
+  if (game.player.hp<game.maxHp()||status||game.player.target) {
+    overlay.actor(view.onScreen(x,y+(riding?1.83:1.67)+p.life,z),game.player,
+      {ratio:game.player.hp/game.maxHp(),priority:12,self:true,status});
+  }
+}
+
+function locals(scene,n) {
+  const {game,view,art,instances,figures,shadows,overlay,clock,heroPos,locations}=scene;
+  if (n.siegeBuilding||!n.alive&&!(n.deathT>0)||!n.def) return;
+  const {x,z}=position(n);
+  const scale=worldCreatureScale(n.def)*(n.champion?1.1:1);
+  const pt=view.project(x,z);
+  if (!view.inFrame(pt,2.14*scale)) return;
+  const d=Math.hypot(heroPos.x-x,heroPos.z-z);
+  const isTarget=game.player.target===n||game.worldSelection?.ref===n||game.aim?.foe===n;
+  const focused=isTarget||game.hover?.npc===n;
+  const boss=!!(n.def.boss||n.worldBoss||n.def.worldBoss);
+  const heroAlly=n.ally&&(n.follower||n.npcId==='mercenary_duellist');
+  const active=n.alive&&!n.stunTicks;
+  const swing=active?clamp(n.swingProgress?.()||0,0,1):0;
+  const walk=active&&n.isMoving?1:0, hurt=hurtOf(n);
+  const dying=n.alive?0:clamp(1-n.deathT/420,0,1);
+  const show=scale*Math.max(.03,1-dying*dying);
+  let yaw=yawOf(n.facing);
+  const focus=n.allyTarget||n.target;
+  if (focus&&!walk) {
+    const p=position(focus);
+    if (Math.abs(x-p.x)+Math.abs(z-p.z)>.02) yaw=Math.atan2(p.x-x,p.z-z);
+  }
+  const old=scene.facing.get(n);
+  if (old!=null&&!scene.calm) yaw=interpolate(old,yaw,1-Math.exp(-scene.dt/73));
+  scene.facing.set(n,yaw);
+  const y=elevation(game.world,x,z);
+  const t=scene.calm&&!walk?0:clock+(n.x*7+n.y*5)%13;
+  const model=speciesFor(n);
+  const moving=walk||swing||hurt||dying||focused;
+  const detail=focused||(d<7&&scene.detail++<(game.lowFx?6:18));
+  let w=show,h=show,box;
+  if (model||heroAlly) {
+    const s=heroAlly?show*.762:show;
+    w=(model?.w||1.04)*s; h=(model?.h||1.65)*s;
+    const build=m=>{
+      if (heroAlly&&n.follower) worthling(m,{time:t,walk,swing,hurt});
+      else if (heroAlly) hero(m,{classId:'corsair',time:t,walk,swing,hurt});
+      else creature(m,model,n,t,walk,swing,hurt);
+    };
+    if (detail||moving&&d<10||heroAlly&&swing) {
+      figures.group(x,y,z,yaw,()=>build(figures),s,-hurt*.135,dying*1.35);
+    } else {
+      const family=heroAlly?n.npcId:n.def.family||n.npcId;
+      const key='npc/'+family+'/'+n.def.color+'/'+(n.def.fieldTint||'');
+      const bob=scene.calm?0:walk?.043*Math.abs(Math.sin(t*11)):.013*Math.sin(t*3.6);
+      instances.put(key,m=>{
+        if (heroAlly&&n.follower) worthling(m,{});
+        else if (heroAlly) hero(m,{classId:'corsair'});
+        else creature(m,model,n,0,0,0,0);
+      },x,y+bob,z,yaw,s);
+    }
+  } else {
+    const pic=art.npc(n,game);
+    const bob=scene.calm?0:(walk?.065*Math.abs(Math.sin(t*11)):.018*Math.sin(t*4));
+    const jump=.096*Math.sin(swing*Math.PI);
+    if (pic&&!pic.blank) {
+      const size=n.attackable?1.207:1.34;
+      const fit=size*show/Math.max(pic.h,.96*pic.w);
+      h=pic.h*fit; w=pic.w*fit;
+      const lunge=.207*Math.sin(swing*Math.PI);
+      const mx=x+Math.sin(yaw)*lunge,mz=z+Math.cos(yaw)*lunge;
+      box=art.stand(pic,mx,y+bob+jump+.026,mz,w,h,{
+        flip:Math.sin(yaw-view.angle)<-.04,
+        tint:hurt>.35?0xffbbbb:n.stunTicks?0xc4e6ff:0xffffff,
+      });
+    } else {
+      w=.78*show; h=show;
+      figures.ellipsoid(x,y+h*.5,z,w*.5,h*.5,w*.51,0x64b9ad,9,6);
+    }
+  }
+  const top=box?.top||view.onScreen(x,y+h,z);
+  if (!top) return;
+  const radius=clamp(Math.max(w,h*.59)*.494,.221,2.62);
+  locations.set(n,{x,y,z,yaw,w,h,top,base:pt});
+  shadows.at(x,z,radius*1.14,radius*.799,.419);
+  if (!n.alive) return;
+  const ground=box?.base||{...pt,y:pt.y+radius*.59*pt.scale};
+  const height=Math.max(ground.y-top.y,pt.scale*radius);
+  view.hit('npc',n,ground,box?.w||w*pt.scale,height);
+  if (game.photoMode) return;
+  if (focused) scene.ring(x,z,Math.max(.485,radius*1.23),n.attackable?0xf44438:0xffd053,.063);
+  const enemy=n.attackable, quest=!enemy&&questNpcIds(game).has(n.npcId);
+  const threat=enemy&&(n.target===game.player||n.windup);
+  const damaged=enemy&&n.hp<n.maxHp;
+  const label=focused||quest||boss||n.champion||npcNameVisible(game,n)
+    ||labelMode(game)==='all'||(!enemy&&!heroAlly&&d<3.33&&labelMode(game)!=='off');
+  if (label||damaged||threat||n.stunTicks) {
+    overlay.actor(top,n,{
+      name:label?n.name||n.def.name:'',enemy,quest,champion:n.champion,boss,target:isTarget,
+      ratio:enemy&&(focused||damaged||threat||boss)?n.hp/n.maxHp:null,
+      status:n.stunTicks?'Stunned':n.windup?'Winding up':n.raidResident&&n.protectedBy?'Guarded':'',
+      priority:focused?11:boss?9:quest?8:n.windup?6:threat?4:2,
+    });
+  }
+}
+export function characters(scene) {
+  const {game,view,shadows,figures,overlay}=scene;
+  const near=game.viewportNpcs?game.viewportNpcs(...scene.bounds):game.nearbyNpcs();
+  scene.detail=0;
+  for (const n of near) locals(scene,n);
+  const visitors=!game.world.country&&game.sharedIsland?.visible();
+  if (!visitors?.length) return;
+  for (const p of visitors) {
+    const x=p.x+.5,z=p.y+.5;
+    if (!Number.isFinite(x+z)) continue;
+    const base=view.project(x,z);
+    if (!view.inFrame(base,2)) continue;
+    const y=elevation(game.world,x,z),t=scene.clock;
+    const swing=p.activity==='fight'?t/.9%1:0;
+    const work=({mine:'mine',chop:'woodcut',fish:'fish_rod',gather:'forage'})[p.activity];
+    const s=.803,yaw=yawOf(p);
+    shadows.at(x,z,.481,.314);
+    const draw=m=>hero(m,{time:t,classId:p.cls,walk:p.activity==='walk'?1:0,
+      swing:work?t/.63%1:swing,gather:work,travel:t*2});
+    if (p.selected||scene.detail++<24) figures.group(x,y,z,yaw,()=>draw(figures),s);
+    else scene.instances.put('friend/'+p.cls,m=>hero(m,{classId:p.cls}),x,y,z,yaw,s);
+    const top=view.onScreen(x,y+s*1.75,z);
+    if (!top) continue;
+    view.visitors.push({ref:p.id,x:base.x,y:(top.y+base.y)*.5,w:Math.max(35,base.scale*.86),h:Math.max(44,base.y-top.y)});
+    if (!game.photoMode) overlay.tag(top,[p.name,p.emote].filter(Boolean).join(' · '),p.selected?10:3,'friend');
+  }
+}

@@ -1,4 +1,5 @@
 import { showResumeNotice } from './ui/journeyui.js';
+import { installWorldView } from './ui/worldView.js';
 import { Game } from './game/game.js';
 import { captureWorldListeners, restoreWorld, reopenView } from './ui/returnWorld.js';
 import { warmIsland, launchIsland } from './data/launchIsland.js';
@@ -207,6 +208,7 @@ ui.readWayfindingAt = (x, y, faceOnly = false) => {
   return false;
 };
 game.input = input;
+const enterWorldView = installWorldView(renderer, ui, movepad, redraw);
 installTouchTargeting(game, ui, input, title);
 game.audio = new Sfx(game.bus);
 // The ambience beds follow the region you're in and the hour.
@@ -997,6 +999,7 @@ function hideSplash() {
   // Hand the camera back and open the class picker when needed.
   title.exit(() => {
     removeInstallOffer?.();
+    enterWorldView();
     if (game.pendingStyleChoice || game.pendingClassChoice) ui.openStyleChoice();
     else if (!showAwayReport()) showResumeNotice(ui);
     ui.refreshScreenWake?.();
