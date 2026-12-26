@@ -29,6 +29,7 @@ import { stationModel } from './rail/index.js';
 import { dollhouse } from './city/room.js';
 import { furniturePiece } from './city/decor.js';
 import { paradeTree,treeHit } from './winter/tree.js';
+import { highTier } from './items/pinnacle.js';
 import { souvenir } from './items/carvings.js';
 import { monsoonRelic } from './items/relics.js';
 import { movingItem } from './items/series.js';
@@ -147,6 +148,11 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
     else if(s.mode==='lamp')replica(m,s.light);
     else animal(m,{id:s.id,mode:'attack'},time);
     if(s.current!==s.mode){s.current=s.mode;s.bounds=null;}
+  }
+  else if(s.type==='pinnacle'){
+    if(s.mode===s.id)highTier(m,s.id,time);
+    else if(s.sources.includes(s.mode))animal(m,{id:s.mode,mode:'attack'},time);
+    else replica(m,s.mode);
   }
   else if(s.type==='treasure'){
     replica(m,s.mode==='scroll'?s.item:s.mode==='casket'?s.casket:s.mode);

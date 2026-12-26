@@ -7,6 +7,8 @@ import {monsoonRelic} from './relics.js';
 import {carved,woodenBird,souvenir} from './carvings.js';
 import {chartType,casket,scroll} from './treasure.js';
 import {excavated,antiquity} from './antiquities.js';
+import {campGoods,campItem} from './camp.js';
+import {pinnacle,highTier} from './pinnacle.js';
 import {light} from '../winter/lights.js';
 import {dessert} from '../winter/bakery.js';
 import {folded} from '../winter/paper.js';
@@ -47,6 +49,8 @@ function kind(id,item){
   if(piece)return piece;
   if(Object.hasOwn(MONSOON_RELICS,id))return 'bossrelic';
   if(chartType(id))return chartType(id);
+  if(pinnacle(id))return 'pinnacle';
+  if(campGoods(id))return 'camp';
   if(excavated(id))return 'antique';
   if(carved(id))return 'carved';
   if(id==='bamboo_decoy')return 'decoy';
@@ -112,6 +116,8 @@ export function supply(m,id,item,kind,damage=0){
     case 'bossrelic':return monsoonRelic(m,id);
     case 'scroll':return scroll(m,id);
     case 'casket':return casket(m,id);
+    case 'pinnacle':return highTier(m,id);
+    case 'camp':return campItem(m,id);
     case 'antique':return antiquity(m,id);
     case 'carved':return souvenir(m,id);
     case 'decoy':return woodenBird(m,true);

@@ -3,6 +3,8 @@
 import {getItem} from '../data/items.js';
 import {glyphDetails,GLYPH_TIERS,CHARM_GRADES,charmId,glyphId} from '../data/enchanting.js';
 import {gadgetFxText,GRADES,GADGET_KINDS} from '../data/tinkering.js';
+import {AWORTHY_CREST,AWORTHY_CREST_REWARDS,HIGH_TIERS} from '../data/aworthyEquipment.js';
+import {NPCS} from '../data/npcs.js';
 import {ISLAND_GATHERING} from '../data/islandGathering.js';
 import {CLUE_TIERS} from '../data/clues.js';
 import {roundsForClass} from '../game/rounds.js';
@@ -60,6 +62,30 @@ export function showItemModel(anchor,game,id,opts={}){
     const mode=id===tier.item?'scroll':'casket';
     return showModel(anchor,game,{type:'treasure',item:tier.item,casket:tier.casket,name,mode,choices,captions},
       {angle:-.272,tilt:.281,caption:captions[mode]});
+  }
+  const material=HIGH_TIERS.find(o=>o.material===id);
+  if(material||id===AWORTHY_CREST){
+    const recipe=material&&CRAFT.find(o=>o.result===id);
+    const sources=material?[material.boss]:Object.keys(AWORTHY_CREST_REWARDS);
+    const gear=CRAFT.filter(o=>o.inputs?.some(p=>p.id===id));
+    const held=game.equipment?.get('weapon');
+    const type=held&&getItem(held)?.equip?.weaponType;
+    const choices=[[id,name]],captions={[id]:recipe?'Crafting '+recipe.level+' · '+recipe.inputs.map(o=>o.qty+
+      ' × '+getItem(o.id).name).join(', '):'Earn from bosses, overseas outposts and the Endless Gate.'};
+    for(const key of sources){
+      if(!NPCS[key])continue;
+      const count=material?1:AWORTHY_CREST_REWARDS[key];
+      choices.push([key,'Boss · '+NPCS[key].name]);
+      captions[key]=NPCS[key].name+' · '+count+' × '+name;
+    }
+    if(type)gear.sort((a,b)=>Number(getItem(b.result).equip?.weaponType===type)-Number(getItem(a.result).equip?.weaponType===type));
+    for(const {result,inputs,level} of gear){
+      if(!game.camera.view3d.itemType(result))continue;
+      choices.push([result,'Craft · '+getItem(result).name]);
+      captions[result]='Crafting '+level+' · '+inputs.map(o=>o.qty+' × '+getItem(o.id).name).join(', ');
+    }
+    return showModel(anchor,game,{type:'pinnacle',name,id,mode:id,captions,choices,sources,
+      choiceLabel:'Explore the material, boss and workshop recipes'},{animate:true,angle:-.277,tilt:.262,caption:captions[id]});
   }
   const carving=ISLAND_GATHERING.find(o=>o.result===id);
   if(carving){

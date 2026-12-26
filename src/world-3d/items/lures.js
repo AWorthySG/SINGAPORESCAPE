@@ -2,7 +2,7 @@ import {catchModel} from '../../preview-3d/models/catches.js';
 import {shade,gold,brass,ink,pearl,steel,silver,amber,red,slate,berry,glass,sky,jade,pink,night,
   sides,tau,loop,stroke,bead} from './materials.js';
 
-function hook(m,x,y,z,scale=1,prongs=3,bent=false){
+export function hook(m,x,y,z,scale=1,prongs=3,bent=false){
   m.group(x,y,z,0,()=>{
     loop(m,0,0,0,.033,.033,.011,steel,8);
     m.rod(0,-.03,0,0,-.196,0,.014,slate,6);
