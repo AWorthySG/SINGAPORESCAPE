@@ -139,7 +139,9 @@ function buildPreview(out, dir) {
   const file = `preview-${hash8(script)}.js`;
   mkdirSync(join(out, dir));
   cpSync(join(ROOT, dir, 'preview.css'), join(out, dir, 'preview.css'));
-  if (dir === 'preview-3d') cpSync(join(ROOT, dir, 'markers.css'), join(out, dir, 'markers.css'));
+  if (dir === 'preview-3d') {
+    for (const file of ['markers.css', 'opening.webp']) cpSync(join(ROOT, dir, file), join(out, dir, file));
+  }
   writeFileSync(join(out, dir, file), script);
   writeFileSync(join(out, dir, 'index.html'), html.replace(tag, `<script type="module" src="${file}"></script>`));
 }

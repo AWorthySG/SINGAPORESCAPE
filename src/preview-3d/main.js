@@ -7,6 +7,7 @@ import { drawLiving } from './live.js';
 import { buildTown } from './town.js';
 
 const byId = id => document.getElementById(id);
+const preview=byId('district-preview');
 const canvas=byId('world'), panel=byId('panel'), overlay=byId('markers');
 const camera=new Camera(), game=new Adventure(event);
 const pins=new Map(), numbers=[];
@@ -154,14 +155,14 @@ canvas.addEventListener('pointermove',e=>{
   if (e.pointerType==='mouse' && !e.buttons) canvas.classList.toggle('aim',!!pick(e.clientX,e.clientY));
 });
 
-function frame(_time,delta) {
+function paint(delta=0) {
   if (lost) return;
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if (!w || !h) return;
   const density=Math.min(2,window.devicePixelRatio||1,Math.sqrt(2200000/(w*h)));
   const width=Math.round(w*density), height=Math.round(h*density);
   if (canvas.width!==width || canvas.height!==height) { canvas.width=width; canvas.height=height; }
-  if (!panel.open) {
+  if (delta>0 && !panel.open) {
     const dt=Math.min(.075,delta/1000), movement=input.sample(dt);
     const steps=Math.max(1,Math.ceil(dt*60));
     for (let i=0;i<steps && !panel.open;i++) game.tick(dt/steps,movement);
@@ -173,6 +174,23 @@ function frame(_time,delta) {
   renderer.draw(camera,game.player);
   syncHud();
   projectPins();
+  if (preview.classList.contains('loading')) {
+    if (renderer.gl.isContextLost() || renderer.gl.getError()!==renderer.gl.NO_ERROR) {
+      throw Error('Could not render the opening scene');
+    }
+    preview.classList.remove('loading');
+  }
+}
+
+function unavailable(err) {
+  if (err) console.error(err);
+  lost=true;
+  input.reset();
+  preview.classList.add('loading');
+  byId('error').hidden=false;
+}
+function frame(_time,delta) {
+  try { paint(delta); } catch (err) { unavailable(err); }
 }
 
 const loop=new LoopController({
@@ -186,16 +204,23 @@ function start() {
     renderer=new DistrictRenderer(canvas);
     renderer.setTown(buildTown(game));
     lost=false; byId('error').hidden=true;
+    // An embedded document can be visible without keyboard focus. Render
+    // its opening view before the clock decides whether gameplay can run.
+    paint();
     loop.start(); loop.invalidate();
   } catch (err) {
-    console.error(err); lost=true;
-    byId('error').hidden=false;
+    unavailable(err);
   }
 }
 canvas.addEventListener('webglcontextlost',e=>{
-  e.preventDefault(); lost=true; input.reset();
-  byId('error').hidden=false;
+  e.preventDefault(); unavailable();
 });
 canvas.addEventListener('webglcontextrestored',start);
-window.addEventListener('resize',()=>loop.invalidate());
+function resize() {
+  if (!renderer || lost) return;
+  if (loop.active) loop.invalidate();
+  else frame(0,0);
+}
+window.addEventListener('resize',resize);
+if (typeof ResizeObserver!=='undefined') new ResizeObserver(resize).observe(canvas);
 start();

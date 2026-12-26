@@ -64,6 +64,7 @@ export function controls(canvas, camera, game, tap, help) {
   },{passive:false});
   canvas.addEventListener('contextmenu',e=>e.preventDefault());
   canvas.addEventListener('pointerdown',e=>{
+    canvas.focus({preventScroll:true});
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,drag:e.button!==0});
     if (pointers.size>1) for (const p of pointers.values()) p.drag=true;

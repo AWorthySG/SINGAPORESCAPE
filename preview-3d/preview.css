@@ -42,10 +42,34 @@ main {
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-#world, #markers { position: absolute; inset: 0; width: 100%; height: 100%; }
+#world, #markers, .opening { position: absolute; inset: 0; width: 100%; height: 100%; }
 #world { display: block; touch-action: none; cursor: grab; }
+#world:focus-visible { outline: 3px solid var(--mint); outline-offset: -3px; }
 #world:active { cursor: grabbing; }
 #markers { pointer-events: none; }
+/* Document viewers can display the scene even if scripts never run. Keep
+   the canvas measurable and the controls inactive until the first draw. */
+.opening { object-fit: cover; object-position: 50% 44%; }
+main.loading #world { visibility: hidden; }
+main.loading :is(.actions, .tools, .vitals, #stick, #markers, #objective, #notice, #controls),
+main:not(.loading) :is(.opening, #launch-hint), #error:not([hidden]) + #launch-hint { display: none; }
+main.loading .district { width: max-content; max-width: calc(100% - var(--left) - var(--right)); }
+#launch-hint {
+  position: absolute;
+  bottom: var(--bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - var(--left) - var(--right));
+  padding: 10px 18px;
+  border: var(--edge);
+  border-radius: 18px;
+  background: var(--teal);
+  box-shadow: var(--lift);
+  color: var(--paper);
+  text-align: center;
+  text-wrap: balance;
+}
 h1, h2, p { margin: 0; }
 h1, h2 { font-size: 22px; font-weight: 950; line-height: 1.1; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -291,7 +315,7 @@ button:disabled { cursor: default; filter: grayscale(.6) brightness(.82); }
 }
 
 /* Keep the title and close action available in short landscape dialogues. */
-#panel, #error, noscript {
+#panel, #error {
   width: min(420px, calc(100% - var(--left) - var(--right)));
   max-height: calc(100% - var(--top) - var(--bottom));
   overflow: auto;
@@ -319,11 +343,11 @@ button:disabled { cursor: default; filter: grayscale(.6) brightness(.82); }
 #panelActions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 17px; }
 #panelActions button, #error a { flex: auto; padding: 6px 17px; }
 #panelActions button:first-child, #error a { background: var(--mint); }
-#error, noscript {
+#error {
   position: fixed;
   z-index: 5;
-  inset: 0;
-  margin: auto;
+  inset: auto 0 var(--bottom);
+  margin: 0 auto;
   height: fit-content;
   text-align: center;
   padding: 20px;

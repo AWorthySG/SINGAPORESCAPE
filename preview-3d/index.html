@@ -9,8 +9,9 @@
   <link rel="stylesheet" href="markers.css">
 </head>
 <body>
-  <main aria-label="A-Worthy Adventure">
-    <canvas id="world" aria-label="Explore Kampong Glam in 3D" aria-describedby="controls"></canvas>
+  <main id="district-preview" class="loading" aria-label="A-Worthy Adventure">
+    <img class="opening" src="opening.webp" alt="The A-Worthling and guide in Kampong Glam’s market square, facing the fountain and gold dome.">
+    <canvas id="world" tabindex="0" aria-label="Explore Kampong Glam in 3D" aria-describedby="controls"></canvas>
     <div id="markers"></div>
 
     <header class="district">
@@ -147,7 +148,7 @@
       <p>This preview needs WebGL. Enable hardware acceleration or try another browser.</p>
       <a href="../">Return to the 2.5D game</a>
     </section>
-    <noscript>Enable JavaScript to explore Kampong Glam.</noscript>
+    <p id="launch-hint" role="status">Still preview · Open in a browser with JavaScript and WebGL to play.</p>
   </main>
   <script type="module" src="../src/preview-3d/main.js"></script>
 </body>

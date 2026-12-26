@@ -105,7 +105,7 @@ test('the site build makes one entry bundle and leaves no src/ modules in the pa
     const market = readFileSync(join(district, 'index.html'), 'utf8');
     const bundle = market.match(/<script type="module" src="(preview-[a-f0-9]{8}\.js)">/);
     assert.ok(bundle && existsSync(join(district, bundle[1])));
-    for (const name of ['markers.css', 'preview.css']) assert.ok(existsSync(join(district, name)));
+    for (const name of ['markers.css', 'preview.css', 'opening.webp']) assert.ok(existsSync(join(district, name)));
     assert.doesNotMatch(html + sw, /preview-3d\//, 'the 3D scene loads only when requested');
   } finally {
     rmSync(out, { recursive: true, force: true });
