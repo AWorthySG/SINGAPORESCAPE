@@ -1,6 +1,7 @@
 // One family of glazes and reliefs from a market plant through its paper,
 // ceramics, sweets and drinks. Resolve through the crafting collections so
 // the same pair of ingredients consistently leads to the same design.
+import {CHRISTMAS_COLLECTIONS} from '../../data/christmas.js';
 import {LANTERN_COLLECTIONS} from '../../data/lanternMarket.js';
 import {MONSOON_COLLECTIONS} from '../../data/monsoonTrades.js';
 import {tone,shade,ink,brass,gold,pine,grape,jade,red,sky,jute,silver,wood} from './materials.js';
@@ -31,6 +32,22 @@ const monsoon=[
   ['lamp',0xe1491d,0xe6bc23],['rabbit',0x6663a1,0xe7af4b],['phoenix',0xbf314c,0xfa9e1d],
   ['prism',0x248e9a,0xb252be],['moon',0x4d2c78,0xe68537],['dragon',0x14688f,0xf0993d],
 ];
+// A glaze, ribbon and tiny motif shared by the six pieces in a parcel.
+const yuletide={
+  santa:['bud',0xb71730,0xf6bf4a],reindeer:['fox',0x934222,0xe52337],
+  elf:['leaf',0x128b61,0xde2731],snowman:['cloud',0x347ba5,0xc32e46],
+  gingerbread:['house',0xb85124,0x2b8d65],peppermint:['spinner',0xd72543,0x299d81],
+  nutcracker:['compass',0x95203a,0xe49c26],holly:['leaf',0x125739,0xc51236],
+  bauble:['lamp',0xad173e,0xebbc5a],sleigh:['sail',0x772948,0xeb9c17],
+  robin:['song',0x85432b,0xe54026],snowflake:['prism',0x3d88bf,0x83daed],
+  pudding:['seeds',0x6b3325,0xd03c35],cracker:['kite',0x71379d,0xe4a626],
+  poinsettia:['flower',0xcd0b34,0x367c43],carousel:['spots',0x0e8895,0xd6455e],
+  penguin:['bird',0x183352,0xf99831],post:['house',0xba252b,0x1f7956],
+  choir:['rain',0x73428b,0xfeb738],evergreen:['reed',0x086640,0xe24332],
+  polar:['rabbit',0x286796,0xe44a69],globe:['cloud',0x414583,0x6ecadd],
+  bells:['lamp',0xd78212,0xb72333],star:['compass',0xd77323,0xffbe27],
+};
+export const winterGlaze=key=>yuletide[key];
 const groups=new Map();
 const add=(def,line,series,fields)=>{
   const [motif,c,accent]=line;
@@ -40,6 +57,8 @@ for(const row of LANTERN_COLLECTIONS)if(lantern[row.key])
   add(row,lantern[row.key],'lantern',['pick','fibre','paper','pottery','tea','kueh']);
 for(const [index,row] of MONSOON_COLLECTIONS.entries())if(monsoon[index])
   add(row,monsoon[index],'monsoon',['herb','fibre','filling','spice','paper','pottery','tea','kueh','kopi']);
+for(const row of CHRISTMAS_COLLECTIONS)if(yuletide[row.key])
+  add(row,yuletide[row.key],'christmas',['gift','ornament','paper','ceramic','drink','treat']);
 export const collection=id=>groups.get(id);
 const workshop={
   pot:[wood,brass,'wave'],bowl:[0x995932,wood,'reed'],jug:[0xb76b49,jute,'bud'],

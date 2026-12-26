@@ -5,7 +5,7 @@ import {shade,bead,loop,hoop,sides,tau,gold,brass,teak,wood,pearl,jute,jade,ink,
 import {collection} from './collections.js';
 import {imprint} from './imprints.js';
 
-function fold(m,from,to,width,c) {
+export function fold(m,from,to,width,c) {
   const [x,y,z]=from,[u,v,w]=to;
   const length=Math.hypot(u-x,v-y);
   if(length<.001)return;
@@ -28,7 +28,7 @@ function tassel(m,x,y,z,c,r=.095) {
   m.frustum(x,y-.066,z,.046,.024,r,c,7);
   for(let i=0;i<6;i++)m.rod(x,y-.081,z,x+.039*Math.sin(tau*i/6),y-r-.095,z+.039*Math.cos(tau*i/6),.007,c,4);
 }
-function wheel(m,line,t){
+export function wheel(m,line,t){
   const {c,accent:a,def:{key:k}}=line;
   const spinner=k==='windmill',compass=k==='compass';
   const n=spinner?5:compass?8:k==='seashell'?17:14;
