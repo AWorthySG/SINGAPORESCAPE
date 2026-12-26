@@ -1,5 +1,6 @@
 import {Mesh} from '../../preview-3d/mesh.js';
 import {collection,studioPot,glazeFor} from './collections.js';
+import {chinaForm,extraLids,holidayPot,holidayLid} from '../winter/china.js';
 import {imprint} from './imprints.js';
 import {shade,seedOf,bead,hoop,loop,sides,tau,gold,brass,wood,pearl,jute,ink,teak} from './materials.js';
 
@@ -22,9 +23,10 @@ const alias={otter:'mug',qilin:'tripod',ferry:'saucer',kite:'cup',sunbird:'flask
   compass:'saucer',lotus:'cup',pineapple:'caddy',orchid:'bowl',bamboo:'tumbler',
   koi:'pitcher',rabbit:'bowl',butterfly:'gaiwan',lantern:'caddy'};
 const lidded=new Set(['pot','teapot','gaiwan','kettle','censer','tureen','caddy','jar','chest']);
-export const ceramic=id=>studioPot(id)||collection(id)?.role==='pottery';
+export const ceramic=id=>studioPot(id)||['pottery','ceramic'].includes(collection(id)?.role);
 function shape(id){
   const line=collection(id);
+  if(line?.series==='christmas')return chinaForm(line);
   if(line?.series==='lantern')return alias[line.def.key];
   if(id==='rhodonite_pot'||id.includes('pouring_pot'))return 'teapot';
   const word=id.split('_').at(-1);
@@ -126,6 +128,7 @@ function handle(m,form,w,h,c,a) {
   }
 }
 function lid(m,profile,r,form) {
+  if(profile.series==='christmas')return holidayLid(m,profile,r);
   const {c,accent,motif}=profile;
   const knob=form==='gaiwan'?.066:.052;
   m.lathe([[-.017,0,0,c],[-.017,r*.858,r*.858,c],[.008,r,r,accent],
@@ -178,7 +181,7 @@ export function pottery(m,id,open=false){
   const funnel=form==='flask';
   const faceted=id.includes('prism')||id.includes('fluorite')||id.includes('bamboo');
   const segments=faceted?10:23;
-  m.group(0,/tripod|censer/.test(form)?.115:0,0,0,()=>{
+  const draw=()=>m.group(0,/tripod|censer/.test(form)?.115:0,0,0,()=>{
     if(form==='gaiwan'||id==='porcelain_tea_cup'){
       m.lathe([[0,0,0,c],[.019,.173,.173,linen],[.064,.36,.36,c],[.081,.364,.364,linen],
         [.034,.127,.127,linen],[.024,0,0,linen]],20);
@@ -195,8 +198,8 @@ export function pottery(m,id,open=false){
       [height*shoulder,upperRadius-.023,upperRadius-.023,linen],[y-.014,r-.026,r-.026,linen],
       [.082,base*.912,base*.912,linen],[.077,0,0,linen]];
     m.lathe(rows,segments,!faceted);
-    if(form==='ewer'||form==='teapot'||form==='kettle')spout(m,form,r,height,c,a);
-    handle(m,form,r,height,c,a);
+    if((form==='ewer'&&profile.def?.key!=='bauble')||form==='teapot'||form==='kettle')spout(m,form,r,height,c,a);
+    if(profile.def?.key!=='pudding'&&profile.def?.key!=='bauble')handle(m,form,r,height,c,a);
     if(form==='jug'||form==='pitcher'){
       m.sweep([[w-.042,height-.088,0,.061,c],[w+.031,height-.041,0,.046],
         [w+.103,height+.007,0,.017,edge]],7);
@@ -209,10 +212,13 @@ export function pottery(m,id,open=false){
       }
     }
     if(broad&&!radial)hoop(m,0,height*.936,0,w*.979,.008,c,segments);
-    if(!unglazed)belly(m,form,height,profile,rows.slice(3,8));
+    const carved=profile.series==='christmas'&&['snowman','penguin','polar','snowflake','post','santa','pudding','bauble','cracker','globe'].includes(profile.def.key);
+    if(!unglazed&&!carved)belly(m,form,height,profile,rows.slice(3,8));
     if(lidded.has(form))m.group(0,height+.006,0,0,()=>{
       m.group(open?w+.214:0,open?.161:0,0,0,()=>lid(m,profile,w*1.054,form),1,open?.297:0,open?-.491:0);
     });
   });
+  if(profile.series==='christmas')holidayPot(m,profile,height,open,draw);
+  else draw();
 }
-export const removableLid=id=>ceramic(id)&&lidded.has(shape(id));
+export const removableLid=id=>ceramic(id)&&(lidded.has(shape(id))||extraLids.has(collection(id)?.def.key));

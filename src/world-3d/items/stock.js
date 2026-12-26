@@ -2,6 +2,7 @@
 // replica normalises them once, for a drop and for the interactive turntable.
 import {tackleForItem} from '../../data/fishingWaters.js';
 import {collection} from './collections.js';
+import {dessert} from '../winter/bakery.js';
 import {folded} from '../winter/paper.js';
 import {parcel} from '../winter/parcels.js';
 import {ornament} from '../winter/ornaments.js';
@@ -39,6 +40,7 @@ function kind(id,item){
   const piece=collectible(id,item);
   if(piece)return piece;
   if(item.christmasGift)return 'gift';
+  if(item.christmas && collection(id)?.role==='treat')return 'dessert';
   if(item.christmas && collection(id)?.role==='paper')return 'card';
   if(item.christmas && collection(id)?.role==='ornament')return 'ornament';
   if(bottled(id,item))return 'bottle';
@@ -95,6 +97,7 @@ export function supply(m,id,item,kind,damage=0){
   const c=tone(id);
   switch(kind){
     case 'dish':case 'kite':case 'orchid':case 'furniture':case 'relic':return collected(m,id,item,kind);
+    case 'dessert':return dessert(m,collection(id));
     case 'card':return folded(m,collection(id));
     case 'gift':return parcel(m,collection(id));
     case 'ornament':return ornament(m,collection(id));

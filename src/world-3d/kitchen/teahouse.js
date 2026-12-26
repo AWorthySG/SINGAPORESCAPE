@@ -1,3 +1,4 @@
+import {winterDrink,garnish} from '../winter/cafe.js';
 import {plate,herbs,lime,porcelain,coffee,toast,pea} from './table.js';
 import {glass} from './coffee.js';
 import {collection} from '../items/collections.js';
@@ -19,7 +20,8 @@ export function drinkWare(m,id,item,custom){
   const info=collection(id),s=seedOf(id),name=item.name.toLowerCase();
   const line=info||custom||{motif:ordinary[id]?.[1]||'flower',c:ordinary[id]?.[0]||tone(id),accent:gold};
   const {c,accent}=line;
-  const bubble=/pearl|bubble|sago/.test(name),iced=/cooler|chilled|iced|spritz|slush|punch|fizz|bandung|shake/.test(name);
+  const festive=info?.series==='christmas'?info.def.key:null;
+  const bubble=/pearl|bubble|sago/.test(name),iced=/cooler|chilled|iced|spritz|slush|punch|fizz|bandung|shake|soda|float/.test(name);
   const brew=/kopi|coffee|latte|mocha|cocoa/.test(name);
   const cream=/milk|latte|tarik|cream|chai|bandung|milkshake|bubble/.test(name)||brew&&!/dark|kopi o|sock/.test(name);
   const herb=/mint|leaf|pandan|shoot|screw pine|bilimbi|citron|starfruit|bamboo/.test(name);
@@ -36,9 +38,9 @@ export function drinkWare(m,id,item,custom){
     /nectarine|persimmon|anise|star gooseberry|kumquat|nutmeg|chai|sailor|fig|sunfruit/.test(name)?0xdf802c:
     /jasmine|honey|lotus|lychee|melon|kaffir|almond/.test(name)?0xf1bb52:/roselle|crimson|berry|plum|dragonfruit/.test(name)?0xc73040:
     /rose|pink|jambu|guava|peach/.test(name)?0xf0717d:herb?0x6e9b39:citrus?0xf39a21:shade(c,.923);
-  const tea=brew?(cream?shade(0x945028,.871+.047*(s%9)):0x3e231c):
+  const tea=festive?winterDrink[festive]:brew?(cream?shade(0x945028,.871+.047*(s%9)):0x3e231c):
     cream?(herb?0x96b55a:pale?0xffedba:blossom?0xec8588:0xb76537):hue;
-  const foam=cream?(herb?0xbede7e:0xffdfb2):pale?0xfff4c9:shade(tea,1.181);
+  const foam=festive&&/milk|white|vanilla|float|snow/.test(name)?0xffefcb:cream?(herb?0xbede7e:0xffdfb2):pale?0xfff4c9:shade(tea,1.181);
   const r=cup?.33:.273;
   const h=cup?.514:coldbrew?.916:.719;
   plate(m,c,false);
@@ -101,6 +103,7 @@ export function drinkWare(m,id,item,custom){
       m.frustum(0,h+.005,0,.249,.249,.018,foam,22);
       m.group(0,h+.021,0,0,()=>imprint(m,{...line,c:coffee,accent:tea},0,0,0,.216),1,-1.571);
     }else for(let j=0;j<3;j++)leaf(m,-.038,h+.018,0,2.14*j,.183,jade,.037,.202);
+    if(festive)garnish(m,festive,h);
   });
   if(!coldbrew){
     if(brew&&/cloud|cream|latte|mocha/.test(name)){
