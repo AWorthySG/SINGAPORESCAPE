@@ -1,6 +1,7 @@
 import { formatNumber } from '../core/utils.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { GATHER_SKILLS, PICK_SKILLS } from '../game/skillguide.js';
+import { CON_TIERS } from '../data/construction.js';
 import { OBJECTS } from '../data/objects.js';
 import { ORCHID_BY_ITEM } from '../data/orchids.js';
 import { showModel } from './modelViewer.js';
@@ -98,6 +99,12 @@ export function showResourceModel(page,game,view) {
   if (!game.camera?.view3d?.portrait) return;
   const header = page.querySelector('.sg-gallery-portrait');
   if (!header) return;
+  if (CON_TIERS.some(row=>row.furniture===view.id)) {
+    const name=header.querySelector('b')?.textContent||'Furniture';
+    showModel(header,game,{type:'furniture',id:view.id,name},
+      {tilt:.31,animate:view.id==='heartwood_rocking_chair'||view.id==='moonwood_wayang_stage'});
+    return;
+  }
   if (!view.catalogueSkill) {
     if (view.id.startsWith('raw_')) {
       const name = header.querySelector('b')?.textContent||'Catch';

@@ -11,6 +11,8 @@ import { growthKey, grove, outcrop, shoal } from './groves.js';
 import { fieldModel } from './field/index.js';
 import { portModel } from './ports/index.js';
 import { stationModel } from './rail/index.js';
+import { dollhouse } from './city/room.js';
+import { furniturePiece } from './city/decor.js';
 import { replica } from './replica.js';
 import { place } from './places.js';
 
@@ -84,6 +86,8 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   if(s.type==='animal')animal(m,s,time);
   else if(s.type==='pet')pet(m,s,time);
   else if(s.type==='source')source(game,m,s,time);
+  else if(s.type==='room')dollhouse(m,s,time,yaw);
+  else if(s.type==='furniture')furniturePiece(m,s.id,time);
   else if(s.type==='gear'){
     const current=s.mode==='worn'?s.worn:s.id;
     if(s.current!==current){s.current=current;s.bounds=null;}
@@ -98,6 +102,23 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   const a=Math.cos(yaw),b=Math.sin(yaw);
   const right=[a,0,b],up=[v*b,c,-v*a],forward=[b*c,-v,-a*c];
   const eye=up.map((n,i)=>mid*n-forward[i]*9);
+  if(s.type==='room') {
+    const {dx,dz}=s.footprint;
+    s.hit=(u,w)=>{
+      const right=(u-.5)*width/focal,top=(.5-w)*height/focal+mid;
+      const cross=(top-.083*c)/v;
+      const x=a*right+b*cross,z=b*right-a*cross;
+      let nearest=.651,index=null;
+      for(const node of s.nodes){
+        const rx=a*node.x+b*node.z;
+        const ry=v*(b*node.x-a*node.z)+c*.477;
+        const score=Math.hypot(rx-right,(ry-top)*.864);
+        if(score<nearest){nearest=score;index=node.i;}
+      }
+      const inside=Math.abs(x)<=dx*.5+.624&&Math.abs(z)<=dz*.5+.505;
+      return {x:50+100*x/dx,y:50+100*z/dz,inside,index};
+    };
+  }
   const pin=s.anchor;
   s.point=pin?{
     x:.5+(a*pin.x+b*pin.z)*focal/width,

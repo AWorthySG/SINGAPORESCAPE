@@ -96,3 +96,9 @@
 #game-root .model-controls button:disabled { opacity:.58; cursor:default; }
 #game-root .model-controls .model-play { background:#a3ebbe; }
 #game-root .model-caption { font-weight:750; line-height:1.38; color:#28525c; margin:.16em 0; }
+#game-root .model-view[hidden], #game-root .ps-scene[hidden] { display:none; }
+#game-root .model-room .model-stage { background:linear-gradient(154deg, #d9f5ee, #96cfc6); }
+#game-root .model-room canvas { max-height:clamp(220px,48vh,456px); }
+#game-root .model-catch .model-stage {
+  background:radial-gradient(ellipse at 60% 10%, #cbf6eb, #84d3de 53%,#4386ad);
+}

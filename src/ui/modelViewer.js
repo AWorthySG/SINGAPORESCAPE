@@ -61,7 +61,7 @@ export function showModel(after,game,subject,opts={}) {
   canvas.setAttribute('aria-label',subject.name+' in 3D. Drag to turn.');
   let angle=home,time=0,last=0,pending=false,running=!!opts.animate&&!calm;
   const ctx=canvas.getContext('2d');
-  const interval=game.lowFx||game.desktopEco?83:40;
+  const interval=opts.interval||(game.lowFx||game.desktopEco?83:40);
   function draw() {
     if(!view.portrait?.(ctx,{subject,yaw:angle,tilt,time})){
       root.remove();
@@ -72,13 +72,33 @@ export function showModel(after,game,subject,opts={}) {
     return true;
   }
   if(!ctx||!draw())return;
-  const spin=turnModel(canvas,home,n=>{angle=n;draw();});
+  const spin=turnModel(canvas,home,n=>{angle=n;opts.onTurn?.(n);draw();});
+  if(opts.onTap) {
+    let down;
+    canvas.addEventListener('pointerdown',e=>{
+      if(e.button===0)down={id:e.pointerId,x:e.clientX,y:e.clientY};
+    });
+    canvas.addEventListener('pointermove',e=>{
+      if(down?.id===e.pointerId&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)down=null;
+    });
+    canvas.addEventListener('pointercancel',()=>{down=null;});
+    canvas.addEventListener('pointerup',e=>{
+      if(down?.id!==e.pointerId)return;
+      down=null;
+      // Account for the letterbox inside object-fit:contain on wide screens.
+      const r=canvas.getBoundingClientRect(),k=Math.min(r.width/canvas.width,r.height/canvas.height);
+      if(!(k>0))return;
+      const x=.5+(e.clientX-r.left-r.width*.5)/(k*canvas.width);
+      const y=.5+(e.clientY-r.top-r.height*.5)/(k*canvas.height);
+      if(x>=0&&x<=1&&y>=0&&y<=1)opts.onTap(subject.hit?.(x,y));
+    });
+  }
   function tick(now) {
     pending=false;
     if(!root.isConnected||!running||!view.portrait)return;
     if(now-last>=interval){
       const rect=canvas.getBoundingClientRect();
-      if(rect.height&&rect.bottom>0&&rect.top<innerHeight){
+      if(!root.hidden&&rect.height&&rect.bottom>0&&rect.top<innerHeight){
         time+=Math.min(now-last,100)*.001;
         draw();
       }

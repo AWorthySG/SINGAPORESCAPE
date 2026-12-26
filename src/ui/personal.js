@@ -43,9 +43,21 @@ function item(root, id, size = 42) {
   a.innerHTML = itemIconSVG(id, size);
   a.setAttribute('aria-hidden', 'true');
 }
-function room(root, { p, t }, choose, pick, place) {
+function room(root, { p, t }, game, view, choose, pick, place) {
   const [name, , cap, colour, district] = PROPERTIES[p];
   el(root, 'h3', '', district + ' · ' + name);
+  const model=showModel(root.lastElementChild,game,{type:'room',room:{p,t},name,pick},{
+    tilt:.612,angle:view?.angle??-.524,
+    animate:t.some(([id])=>id.startsWith('raw_')||id==='heartwood_rocking_chair'||id==='moonwood_wayang_stage'),
+    interval:game.lowFx?142:80,
+    caption:t.length+'/'+cap+' displays · '+(place?'Tap a piece or the floor. Drag to rotate.':'Drag to rotate.'),
+    onTurn:angle=>{if(view)view.angle=angle;},
+    onTap:place?hit=>{
+      if(!hit)return;
+      if(hit.index!=null&&hit.index!==pick&&typeof pick!=='string')choose(hit.index);
+      else if(hit.inside)place(clamp(hit.x),clamp(hit.y));
+    }:null,
+  });
   const scene = el(root, 'div', 'scene');
   scene.style.setProperty('--ps-wall', colour);
   const window = el(scene, 'div', 'window');
@@ -61,6 +73,20 @@ function room(root, { p, t }, choose, pick, place) {
     node.setAttribute('aria-label', node.title);
     item(node, id, 66);
   });
+  if(model) {
+    let flat=!!view?.flat;
+    const toggle=button(root,'',()=>{
+      flat=!flat;
+      if(view)view.flat=flat;
+      update();
+    });
+    function update(){
+      model.root.hidden=flat;
+      scene.hidden=!flat;
+      toggle.textContent=flat?'Show 3D room':'Show floor plan';
+    }
+    update();
+  }
   if (place) floor.onclick = e => {
     if (e.target.closest('.ps-piece')) return;
     const r = map.getBoundingClientRect();
@@ -77,7 +103,7 @@ function decorate(root, g, view, refresh) {
     if (typeof pick === 'string') view.pick = rows.length - 1;
     refresh('Placed. Tap the floor again to move it.');
   };
-  room(root, shareRoom(g), choose, pick, place);
+  room(root, shareRoom(g), g, view, choose, pick, place);
   if (SPORTS.some(sport => g.neighbourhoodGames?.[sport.id]?.venue)) {
     const shelf = el(root, 'details', 'trophies');
     const tier = cupTier(g);
@@ -363,7 +389,7 @@ export function installPersonal(ui) {
       body.replaceChildren();
       const root = el(body,'section','panel');
       el(root,'strong','',String(name).slice(0,16) + ' shared this home');
-      room(root,snapshot);
+      room(root,snapshot,g);
       el(root,'p','',snapshot.t.map(([id]) => ITEMS[id].name).join(' · ') || 'Ready to decorate');
       button(root,'My city home',() => ui.openPersonal('home'));
     });
