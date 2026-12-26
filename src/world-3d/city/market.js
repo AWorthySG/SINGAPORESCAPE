@@ -1,0 +1,181 @@
+import { base, sides, tau, gold, brass, cream, wood, teak, jade, sea, red, white, glass, plank,
+  sand, navy, brick, clay, steel, stone, slate, shade, roof, bead, badge, lantern, loop, crate } from '../ports/masonry.js';
+import { awning, basket, hull, cask } from '../ports/trade.js';
+import { chest } from './home.js';
+import { letters } from './letters.js';
+import { cup } from './shops.js';
+const purple=0x6e4185,pear=0x95c743,blue=0x2680aa,orange=0xfb8523;
+const counters={
+  stall_food:[red,'meal'],stall_market:[jade,'market'],stall_gem:[blue,'gem'],stall_spice:[orange,'spices'],
+  stall_textile:[purple,'cloth'],stall_produce:[pear,'fruit'],stall_seafood:[sea,'fish'],stall_goldsmith:[sea,'gold'],
+  hawker_counter:[clay,'hawker'],hawker_stall_noodle:[sea,'noodles'],hawker_stall_satay:[orange,'satay'],
+  hawker_stall_drinks:[gold,'drinks'],hawker_stall_fruit:[jade,'fruit'],fish_stall:[red,'fish']
+};
+
+export function fish(m,x,y,z,c,scale) {
+  m.group(x,y,z,0,()=>{
+    m.ellipsoid(0,0,0,.241,.064,.107,c,9,5);
+    m.tri([.123,.016,0],[.329,0,.131],[.329,0,-.131],shade(c,.744));
+    bead(m,-.151,.048,.018,.024,navy);
+    m.rod(-.079,.039,-.075,-.079,.044,.078,.013,white,5);
+  },scale);
+}
+export function noodles(m,x,y,z,r=1) {
+  m.group(x,y,z,0,()=>{
+    m.frustum(0,.051,0,.096,.205,.135,white,10);
+    m.frustum(0,.095,0,.187,.211,.047,blue,10);
+    m.frustum(0,.126,0,.183,.187,.018,orange,10);
+    for(let j=-1;j<=1;j++) {
+      m.ellipsoid(j*.103,.157,.019,.04,.047,.103,j===0?red:j===1?jade:cream,7,4);
+      if(j)m.rod(.064+.046*j,.134,-.047,.141+.064*j,.472,-.128,.013,teak,6);
+    }
+  },r);
+}
+
+function food(m,kind,lod) {
+  switch(kind) {
+    case 'fish':
+      m.box(0,.846,.109,1.489,.119,.703,0xc3edee);
+      for(let j=-1;j<=1;j++){
+        fish(m,-.315,.918,.111+j*.191,j?glass:blue,.841);
+        if(!lod)for(let k=0;k<4;k++)bead(m,.165+.138*k,.961,.094+j*.153,(k%2?.081:.068),j%2?orange:clay);
+      }
+      m.rod(.577,1.184,-.163,.577,1.709,-.163,.021,steel,5);
+      loop(m,.578,1.181,-.139,.125,.127,.032,white,9);
+      break;
+    case 'fruit':
+    case 'market':
+    case 'spices': {
+      const spice=kind==='spices';
+      for(let i=-1;i<=1;i++){
+        const c=(spice?[brick,orange,sand]:kind==='fruit'?[pear,red,gold]:[sea,red,jade])[i+1];
+        basket(m,.466*i,.805,.197,.208,c,lod);
+        if(spice)m.frustum(.469*i,1.072,.193,.171,.021,.199,c,10);
+        else if(i!==0)basket(m,.451*i,.967,-.173,.179,i<0?jade:orange,lod);
+      }
+      if(kind==='market')m.frustum(.126,1.267,-.173,.091,.133,.209,sea,7);
+      break;
+    }
+    case 'cloth':
+      for(let i=-3;i<=3;i++){
+        m.group(i*.197,.797,.175,0,()=>{
+          m.frustum(0,.218,0,.089,.091,.494,[gold,blue,clay,red][Math.abs(i)],9);
+          m.frustum(0,.487,0,.046,.046,.054,white,7);
+          m.frustum(0,.237,0,.094,.094,.081,cream,9);
+        },1,-.31,0);
+      }
+      break;
+    case 'gold': case 'gem':
+      for(let i=-1;i<=1;i++){
+        const x=.451*i;
+        m.block(x,.853,.196,.401,.143,.403,brick,.025);
+        if(kind==='gold') {
+          m.group(x,.948,.182,0,()=>loop(m,0,0,0,.146,.134,.023,gold,12),1,-1.42);
+          bead(m,x,.984,.316,.049,i===0?white:gold);
+        } else {
+          const c=i===0?red:i===1?jade:blue;
+          m.frustum(x,1.009,.208,.034,.179,.183,c,6);
+          m.frustum(x,1.141,.208,.179,.104,.096,shade(c,1.721),6);
+        }
+      }
+      break;
+    case 'drinks':
+      for(let i=-2;i<=2;i++){
+        const x=i*.263,c=[glass,red,gold,pear,white][i+2];
+        m.frustum(x,1.015,.125,.118,.11,.381,c,9);
+        m.frustum(x,1.184,.125,.117,.115,.076,white,9);
+        m.frustum(x,1.31,.125,.048,.048,.217,c,7);
+      }
+      cup(m,-.571,.814,.406,cream);
+      break;
+    case 'satay':
+      m.box(0,.879,.131,1.312,.152,.562,slate);
+      for(let i=-4;i<=4;i++){
+        const x=i*.133;
+        m.rod(x,.98,-.213,x,.942,.496,.014,sand,5);
+        for(let j=0;j<3;j++)m.block(x,1,-.052+j*.141,.097,.099,.114,(i+j)%2?clay:brick,.016);
+      }
+      break;
+    default:
+      m.frustum(-.414,.972,.103,.243,.267,.308,kind==='hawker'?navy:steel,12);
+      m.frustum(-.414,1.117,.103,.279,.283,.051,cream,12);
+      m.frustum(-.414,1.145,.103,.231,.234,.022,orange,12);
+      noodles(m,.171,.816,.297,.951);noodles(m,.529,.817,.028,.879);
+      if(kind==='meal')cup(m,.009,.819,-.113,red,true);
+  }
+}
+function kiosk(m,kind,c,lod,empty,stars,active) {
+  const hawk=kind==='hawker',iron=kind==='fish'||kind==='satay';
+  const body=iron?steel:teak;
+  m.box(0,.424,0,1.59,.671,.724,body);
+  m.box(0,.757,.052,1.642,.111,.894,iron?glass:sand);
+  for(const d of sides) {
+    m.box(d*.749,.91,-.186,.074,1.723,.079,body);
+    m.box(d*.77,.112,.02,.078,.203,.791,body);
+    m.box(0,.427,.369*d,1.481,.502,.052,empty?stone:hawk?jade:shade(c,.793));
+    for(let j=-3;j<=3;j++)m.box(j*.197,.429,.396*d,.026,.491,.034,body);
+  }
+  if(!empty)food(m,kind,lod);
+  if(hawk){
+    m.box(0,1.105,-.396,1.444,1.194,.069,wood);
+    roof(m,1.755,1.972,1.093,.257,clay,brick,.287,lod);
+    m.block(0,1.834,.254,1.278,.397,.104,sea,.041);
+    if(!lod)letters(m,0,1.872,.318,1.14,.17,active?'SERVING':'HAWKER',white);
+    for(let j=0;j<5;j++)badge(m,(j-2)*.172,1.732,.324,.066,j<stars?gold:steel,5);
+    m.frustum(.922,.375,.554,.067,.046,.578,red,8);
+    m.frustum(.922,.653,.553,.252,.252,.101,red,9);
+  }
+  awning(m,0,hawk?1.672:1.819,-.291,1.847,hawk?.661:.914,empty?stone:c,lod);
+  if(!lod)for(const d of sides) {
+    if(iron)loop(m,d*.509,.214,.424,.197,.197,.032,navy,9);
+    else if(hawk||!['drinks','noodles'].includes(kind))lantern(m,d*.78,1.209,.312,.101,c);
+  }
+  if(empty)for(let j=0;j<3;j++)m.box(0,.854+j*.071,.081,1.134,.063,.411,j%2?teak:wood);
+}
+function steam(m,t) {
+  for(let j=0;j<4;j++){
+    const k=(t*.864+j/4)%1;
+    const x=-.409+.082*Math.sin(t*3+j);
+    m.ellipsoid(x,1.19+k*.628,.241+k*.346,.068*(1-k),.085*(1-k),.063*(1-k),white,6,4);
+  }
+}
+
+function safe(m,id,lod,empty) {
+  const arcane=id==='rift_treasury',sky=id==='observatory_chest';
+  const c=arcane?0x6a3377:sky?navy:stone;
+  if(id==='smugglers_hold'){
+    crate(m,-.169,0,-.048,.769,teak);
+    cask(m,.461,0,.208,.191);
+    if(!empty)badge(m,-.136,.426,.436,.158,red,5);
+  } else {
+    chest(m,c,empty?slate:sky?gold:brass,empty?steel:gold,false);
+    if(id==='temple_vault'){
+      for(const s of sides)m.box(.574*s,.42,0,.115,.791,.77,stone);
+      roof(m,.796,1.384,1.055,.213,brick,brass,.5,lod);
+    }
+    if(!empty&&sky)for(let j=0;j<5;j++)badge(m,j*.191-.382,.952+.116*Math.sin(j*.886),0,.112,gold,4);
+    if(arcane)for(const d of sides){
+      m.frustum(.457*d,.895,-.18,.109,.006,.431,empty?stone:0xd169ef,5);
+      m.frustum(.55*d,.771,.142,.109,.006,.659,empty?stone:0x702dce,6);
+    }
+  }
+}
+export function marketplace(o,lod,game){
+  const id=o.objId,empty=!!o.depleted;
+  if(id==='seal_cargo_crate')return [m=>{
+    crate(m,0,0,0,.912);
+    m.box(0,.423,.537,.481,.314,.052,navy);
+    letters(m,0,.429,.571,.372,.264,'XII',white);
+  },1,.892];
+  if(counters[id]){
+    const [c,kind]=counters[id],hawk=kind==='hawker';
+    const active=hawk&&game?.player?.action?.obj===o&&!!game?.hawker?.isOpen();
+    const stars=hawk?game?.hawker?.stars()||0:0;
+    const scale=hawk?1.075:o.def.type==='scenery'?.76:.886;
+    const smoke=!lod&&!empty&&(kind==='noodles'||kind==='satay'||active);
+    return [m=>kiosk(m,kind,c,lod,empty,stars,active),1.914*scale,(hawk?2.073:1.885)*scale,scale,
+      [id,Number(lod),Number(empty),stars,Number(active)].join('/'),smoke?steam:null];
+  }
+  if(o.def.type==='stall')return [m=>safe(m,id,lod,empty),1.379,1.1,1,[id,Number(lod),Number(empty)].join('/')];
+  return null;
+}

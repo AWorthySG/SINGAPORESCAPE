@@ -16,6 +16,7 @@ export class IslandView extends Camera {
     this.changed=changed;
     this.hits=[];
     this.actorPoints=new Map();
+    this.tickets=[];
     this.signs=[];
     this.visitors=[];
   }
@@ -50,7 +51,7 @@ export class IslandView extends Camera {
     // Keep the character and its movement indicator above the command deck.
     const centre=.49-d*.048;
     this.eye=[x+d*s*v,this.level+centre+d*u,z+d*c*v];
-    this.hits.length=this.visitors.length=this.signs.length=0;
+    this.tickets.length=this.hits.length=this.visitors.length=this.signs.length=0;
     this.actorPoints.clear();
     this.radius=Math.min(43,Math.ceil(d*1.65+9));
   }
@@ -169,6 +170,17 @@ export class IslandView extends Camera {
       if (value<score && h.kind!=='loot') { best=hit; score=value; }
     }
     return best;
+  }
+  serveAt(x,y) {
+    if(!this.tickets.length)return false;
+    const order=this.match(this.tickets,x,y);
+    if(!order)return false;
+    const h=this.game.hawker;
+    // An auto-serve or timeout can remove a ticket between frames.
+    // Never serve the new occupant of its old queue position.
+    const index=h?.queue.indexOf(order)??-1;
+    if(index>=0&&h.isOpen()&&this.game._isReached(h.obj,true))h.serve(index);
+    return true;
   }
   match(rows,x,y,slop=0) {
     let picked=null,best=Infinity;

@@ -1,6 +1,10 @@
-import { mosque, shophouse, arch, stall } from '../preview-3d/architecture.js';
+import { mosque, shophouse, arch } from '../preview-3d/architecture.js';
 import { lamp, bench, planter, fountain } from '../preview-3d/garden.js';
-import { seedOf } from './groves.js';
+import { archway, mascot } from './city/gates.js';
+import { marketplace } from './city/market.js';
+import { shoreModel } from './city/shore.js';
+import { shopModel } from './city/shops.js';
+import { furniture } from './city/home.js';
 
 const cream=0xffedc5,plaster=0xffcf89,brass=0xd8892c,gold=0xffc447,teal=0x228587,
   blue=0x376183,glass=0x629cbb,ink=0x253348,tiles=0xcf5035,red=0x9e3b39,
@@ -181,13 +185,17 @@ const structures={
   bougainvillea_pot:[planter,1.167,.7,.655],kopitiam_table:[table,1,.862],
   bank_booth:[vault,1.126,1.54],shrine:[shrine,1.22,1.77],fountain:[fountain,3,1.66],
 };
-export function place(o) {
+export function place(o,lod=false,game=null) {
   const id=o.objId,t=o.def.type;
+  const market=shoreModel(o,lod)||marketplace(o,lod,game);
+  if(market)return market;
+  if(t==='foodcounter')return shopModel(o,lod);
+  if(id.startsWith('home_'))return furniture(o,game,lod);
+  if(t==='gate'||t==='gate_shrine')return archway(id,game,lod);
+  if(id==='mascot_statue')return [m=>mascot(m,lod),1.46,1.894,1,id+'/'+Number(lod)];
   if (structures[id]) return structures[id];
   if (t==='anvil') return [forge,1.36,.98];
   if (t==='furnace'||t==='kiln') return [brazier,1.13,1.52];
-  if (id?.startsWith('hawker_stall_')||id==='fish_stall'||t==='stall'||t==='hawkstall')
-    return [m=>stall(m,seedOf(id)%5),1.76,1.65,.68];
   return null;
 }
 export function fallen(m,w,d,rebuild) {

@@ -3,6 +3,7 @@ import { damageNumber } from '../core/utils.js';
 import { splatMotion } from '../render/juice.js';
 import { clamp } from '../preview-3d/camera.js';
 import { position } from './characters.js';
+import { drawOrders } from './city/queue.js';
 import { drawParts } from './bossParts.js';
 
 const ink='#1c2334', cream='#fffae8', gold='#ffdf77';
@@ -24,11 +25,11 @@ function fallsIn(pt,view) {
 }
 export class Overlay {
   constructor() {
-    this.labels=[]; this.taken=[]; this.illumination=[]; this.parts=[];
+    this.orders=[]; this.labels=[]; this.taken=[]; this.illumination=[]; this.parts=[];
   }
   begin(scene) {
     this.scene=scene;
-    this.labels.length=this.illumination.length=this.taken.length=this.parts.length=0;
+    this.orders.length=this.labels.length=this.illumination.length=this.taken.length=this.parts.length=0;
     this.size=scene.view.width<590?13:scene.view.height>875?16:14;
   }
   light(pt,r) {
@@ -148,6 +149,7 @@ export class Overlay {
     for(const art of this.parts) drawParts(g,this.scene,art);
     if (game.photoMode) return;
     g.textAlign='center'; g.textBaseline='middle'; g.lineJoin='round';
+    drawOrders(g,this);
     this.labels.sort((a,b)=>b.priority-a.priority||b.at.scale-a.at.scale);
     for (const row of this.labels) this.place(g,row);
     this.hits(g);

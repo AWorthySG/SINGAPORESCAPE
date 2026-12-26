@@ -8,6 +8,7 @@ import { clamp } from '../preview-3d/camera.js';
 import { elevation } from './view.js';
 import { growth, grove, outcrop, shoal, seedOf } from './groves.js';
 import { fieldModel } from './field/index.js';
+import { customers } from './city/queue.js';
 import { stationModel } from './rail/index.js';
 import { portModel } from './ports/index.js';
 import { siegeDetails, shudder } from './ports/siege.js';
@@ -52,7 +53,7 @@ function drawObject(scene,o,decor) {
   const field=!decor&&id&&type?fieldModel(o,game,lod):null;
   const port=portModel(o,lod,field);
   const rail=!port&&stationModel(o,lod,game.world);
-  const model=port||rail||(!field&&id&&type?place(o):null);
+  const model=port||rail||(!field&&id&&type?place(o,lod,game):null);
   if (type==='tree') {
     const key=growthKey(o),[height,r]=growth(key);
     const s=.9+.034*((o.x*5+o.y*7)%6);
@@ -99,7 +100,7 @@ function drawObject(scene,o,decor) {
     if(motion)scene.figures.group(cx,y,z,0,()=>motion(scene.figures,scene.calm?0:clock),size);
     if (o.siege?.burning)flames(mesh,cx,y+h*.613,z,w,scene.calm?0:clock);
     shadows.at(x,z,w*.65,fd*(cut?.25:.65));
-    if (id==='heritage_lamp'||type==='furnace'||type==='kiln') overlay.light(view.project(x,z,h*.63),.81);
+    if (id==='heritage_lamp'||id==='home_altar'||type==='gate'||type==='gate_shrine'||type==='furnace'||type==='kiln') overlay.light(view.project(x,z,h*.63),.81);
   } else if (o.sign&&route&&type!=='transport') {
     w=.47; h=1.09;
     instances.put('signpost',m=>{
@@ -138,6 +139,7 @@ function drawObject(scene,o,decor) {
     }
   }
   if (decor) return;
+  if(type==='hawkstall')customers(scene,o,x,y,z);
   const top=box?.top||view.onScreen(x,y+h,z);
   if (!top) return;
   // A standing model has depth as well as height. Include the near edge
@@ -146,11 +148,16 @@ function drawObject(scene,o,decor) {
   const width=box?.w||w*base.scale;
   const height=Math.max(front.y-top.y,base.scale*Math.min(.68,w));
   if (def.verb||o.siege?.active) {
-    if (def.footprint||building||rail) view.building(o,x,y,z,w,h,Math.min(rail?1.86:fd,w)*(cut?.465:1));
+    if (def.footprint||building||rail||type==='foodcounter') view.building(o,x,y,z,w,h,Math.min(rail?1.86:type==='foodcounter'?w*.672:fd,w)*(cut?.465:1));
     else view.hit('obj',o,front,width,height);
   }
   if(o.siege)siegeDetails(scene,o,x,y,z,w,h,fw,fd,top,hot,target);
   if (game.photoMode) return;
+  if(id==='gate_shrine'&&game.waves?.active){
+    const pct=game.waves.shrinePct();
+    overlay.tag(top,'Monument '+pct+'%',10,pct<=25?'danger':'friend',pct/100);
+    return;
+  }
   if (route) overlay.route(o,route,top,d);
   if (!o.siege?.active&&!route&&(hot||(!cut&&objectLabelAlpha(game,o)>.3))) {
     overlay.tag(top,def.label||def.name,hot?8:1,hot?'select':'resource');
