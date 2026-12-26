@@ -1,3 +1,4 @@
+import { finishInlay } from './items/inlay.js';
 import { outfitOptions } from '../game/personal.js';
 import { PATTERNS } from '../data/islandlife.js';
 import { ITEMS } from '../data/items.js';
@@ -24,7 +25,8 @@ export function finish(id) {
   if (!finishes.has(id)) {
     const item=ITEMS[id],key=(item?.fieldBase||id).split('_')[0];
     const base=metals[key]??pigment(item?.fieldTint||item?.color,null);
-    finishes.set(id,base);
+    if(finishes.size>=1024)finishes.delete(finishes.keys().next().value);
+    finishes.set(id,finishInlay(item,base));
   }
   return finishes.get(id);
 }

@@ -13,6 +13,8 @@ import { badge, bead, stroke, pearl, loop, ink, leather, gleam, gold, silver, st
 import { shade } from './creatures/shapes.js';
 import { pigment,seedOf } from './groves.js';
 import { finish } from './kit.js';
+import { toolArt } from './items/tools.js';
+import { finds, findColour, setInlay } from './items/inlay.js';
 import { supply, supplyKind } from './items/stock.js';
 
 const grips=new Map(CLASSES.map(c=>[c.weapon,c.id]));
@@ -223,15 +225,18 @@ function make(id,damage){
   const m=new Mesh();
   m.rack=true;
   const c=finish(id)||pigment(item.color,family[eq?.family]||steel);
-  const gem=gemColour(id);
+  const find=finds.get(item.fieldMaterial);
+  const gem=find?findColour(find):gemColour(item.fieldBase||id);
   const trail=TRAIL_BY_ITEM.get(id);
   if(trail)keepsake(m,trail.id);
   else if(item.roundKind) cartridges(m,item.roundKind==='rifle',c,gem);
   else if(!eq&&supplyKind(id,item)) supply(m,id,item,supplyKind(id,item),damage);
   else if(!eq||eq.slot==='ammo'||id.includes('quiver'))arrows(m,id.includes('quiver'),c,gem);
+  else if(item.tool)toolArt(m,item.fieldBase||id,item);
   else if(eq.slot==='weapon')trophyWeapon(m,eq,c,gem);
   else armour(m,id,eq,c,gem);
   if(!m.count)return;
+  if(item.fieldBase)setInlay(m,item);
   // Normalise a copy for a shared display case. A pike and a signet have
   // very different origins in their hand coordinates.
   const a=m.buffer;

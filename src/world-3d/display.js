@@ -120,7 +120,7 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   else if(s.type==='room')dollhouse(m,s,time,yaw);
   else if(s.type==='furniture')furniturePiece(m,s.id,time);
   else if(s.type==='gear'){
-    const current=s.mode==='worn'?s.worn:s.id;
+    const current=s.mode==='worn'?s.worn:s.mode==='find'?s.find:s.id;
     const damage=s.mode==='fresh'?0:(s.damage||0);
     if(s.current!==current||s.showDamage!==damage){
       s.current=current;s.showDamage=damage;s.bounds=null;

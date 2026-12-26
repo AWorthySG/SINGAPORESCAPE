@@ -181,6 +181,29 @@ function tinder(m){
   m.block(0,.174,.245,.146,.118,.033,brass);
   badge(m,0,.177,.274,.061,red);
 }
+function axe(m,c,t,pick){
+  handle(m,.896,t,c);
+  m.frustum(0,.771,0,.077,.094,.214,shade(c,.82),9);
+  trim(m,t,c,.594,.069);
+  if(pick){
+    for(const d of sides){
+      m.sweep([[0,.819,0,.089,c],[.182*d,.809,0,.075],[.312*d,.758,0,.067],
+        [.393*d,.678,0,.039,silver],[.475*d,.553,0,.003]]);
+    }
+    return;
+  }
+  m.block(-.074,.8,0,.264,.186,.155,shade(c,.841));
+  for(const d of sides){
+    const a=[0,.718,.071*d],b=[0,.891,.073*d],r=[.232,.979,.046*d],l=[.225,.606,.051*d],e=[.281,.792,.064*d];
+    m.quad(a,b,r,l,c);
+    m.tri(l,r,e,shade(c,.879));
+    m.quad(l,e,[.373,.796,0],[.298,.557,0],silver);
+    m.quad(e,r,[.319,1.021,0],[.373,.796,0],pearl);
+    stroke(m,[a,l,[.298,.557,0]],.018,c);
+    stroke(m,[b,r,[.319,1.021,0]],.018,c);
+    badge(m,.134,.809,.081*d,.071,t>6?gold:brass,4+t%3);
+  }
+}
 export function toolArt(m,id,item){
   const t=Math.max(0,TOOL_TIERS.findIndex(row=>id.startsWith(row.metal+'_')));
   const c=tone(TOOL_TIERS[t].metal);
@@ -191,7 +214,8 @@ export function toolArt(m,id,item){
   if(kind==='lobster_pot')return pot(m,c,t);
   const angle=kind==='rod'?.348:-.49;
   m.group(kind==='rod'?.052:-.213,.026,0,-.106,()=>{
-    if(kind==='rod')rod(m,c,t);
+    if(kind==='axe'||kind==='pickaxe')axe(m,c,t,kind==='pickaxe');
+    else if(kind==='rod')rod(m,c,t);
     else if(kind==='net')net(m,c,t);
     else if(kind==='harpoon')harpoon(m,c,t);
     else if(kind==='trowel')spade(m,c,t);

@@ -137,7 +137,10 @@ export function showModel(after,game,subject,opts={}) {
     const modesBar=element(root,'div','controls');
     const buttons=modes.map(([id,label])=>key(modesBar,label,()=>{
       subject.mode=id;
-      if(subject.captions?.[id])caption.textContent=subject.captions[id];
+      if(subject.captions?.[id]){
+        caption.textContent=subject.captions[id];
+        canvas.setAttribute('aria-label',caption.textContent+' in 3D. Drag to turn.');
+      }
       time=id==='attack'&&!running?1.369:0;
       update();
     }));
