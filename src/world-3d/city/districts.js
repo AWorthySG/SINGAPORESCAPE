@@ -197,7 +197,7 @@ function eagle(m,lod){
   m.group(.846,0,.729,-.463,()=>dock(m,0,.481,0,1.746,.654,lod));
   bank(m,1.18,-.347,.596,lod);
 }
-function farm(m,lod) {
+export function farm(m,lod) {
   green(m,lod);
   m.group(-.036,0,-.419,0,()=>farmhouse(m,lod),.719);
   for(let i=-1;i<=1;i++){
@@ -230,7 +230,6 @@ function boats(m,lod){
   ripple(m,0,0,1.903,1.194,lod);
   dock(m,.809,.393,.009,.879,2.132,lod);
   for(const s of sides)m.group(.764+.389*s,.449,0,Math.PI/2,()=>rail(m,0,0,0,1.926,teak,sand,false,lod));
-  if(lod)sail(m,0);
 }
 function sail(m,t){
   m.group(-.659,.111+.04*Math.sin(t*1.447),-.093,.163,()=>{

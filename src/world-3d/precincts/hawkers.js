@@ -160,7 +160,6 @@ function windmill(m,lod) {
   m.frustum(-.769,1.067,.166,.798,.441,1.935,plaster,10);
   m.frustum(-.762,2.266,.166,.612,0,.52,clay,10);
   archWindow(m,-.747,.154,.913,.43,.681,teak,white,true,lod);
-  if(lod)blades(m,0);
 }
 function blades(m,t) {
   m.group(-.758,2.197,.849,0,()=>{

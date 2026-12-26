@@ -112,7 +112,6 @@ function cableway(m,lod) {
     m.rod(1.628*s,2.18+s*.193,-.457,s*1.628,2.18+s*.193,.457,.069,steel,7);
     m.rod(-1.75,1.967,.361*s,1.75,2.387,.361*s,.031,navy,6);
   }
-  if(lod)cars(m,0);
 }
 function cars(m,t){
   for(const s of sides){
@@ -221,7 +220,6 @@ function kayaks(m,lod){
     bank(m,x,-.646,.572,lod);
     if(!lod)rosette(m,x,.269,-.736,.583,teal,7,1.105);
   }
-  if(lod)paddles(m,0);
 }
 function paddles(m,t){
   for(const s of sides)m.group(.332*s,.079+.028*Math.sin(t*2+s),.283+.414*s,
