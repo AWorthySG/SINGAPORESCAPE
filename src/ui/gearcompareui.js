@@ -1,3 +1,4 @@
+import { showModel } from './modelViewer.js';
 import { getItem } from '../data/items.js';
 import { glyphId } from '../data/enchanting.js';
 import { SKILL_BY_ID } from '../data/skills.js';
@@ -349,6 +350,21 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
         picker.textContent = slotLabel(data.slot);
       }
       details.innerHTML = detailsHTML(ui.game, data, source);
+      root.querySelector('.model-view')?.remove();
+      if(ui.game.camera?.view3d?.portrait) {
+        const item=getItem(id);
+        const other=data.worn&&data.worn!==id?data.worn:null;
+        const modes=other?[['candidate','Comparing'],['worn','Equipped']]:null;
+        const viewer=showModel(picker,ui.game,{type:'gear',mode:'candidate',id,worn:other,name:item.name,modes},
+          {angle:item.equip?.slot==='weapon'?-.918:-.463,caption:item.name+' · Drag to rotate'});
+        if(viewer&&other){
+          viewer.root.addEventListener('click',()=>{
+            const title=getItem(viewer.subject.mode==='worn'?other:id).name;
+            viewer.root.querySelector('.model-caption').textContent=title+' · Drag to rotate';
+            viewer.canvas.setAttribute('aria-label',title+' in 3D');
+          });
+        }
+      }
       // One tap to put it on, when you carry this copy and can wear it: the
       // comparison used to end in "Back", then a hunt through the bag for it.
       const worn = data.worn === id && (data.wornQuality || null) === (data.quality || null);

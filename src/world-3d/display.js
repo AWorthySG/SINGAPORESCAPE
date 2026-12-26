@@ -11,6 +11,7 @@ import { growthKey, grove, outcrop, shoal } from './groves.js';
 import { fieldModel } from './field/index.js';
 import { portModel } from './ports/index.js';
 import { stationModel } from './rail/index.js';
+import { replica } from './replica.js';
 import { place } from './places.js';
 
 function animal(m,s,t) {
@@ -83,6 +84,11 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   if(s.type==='animal')animal(m,s,time);
   else if(s.type==='pet')pet(m,s,time);
   else if(s.type==='source')source(game,m,s,time);
+  else if(s.type==='gear'){
+    const current=s.mode==='worn'?s.worn:s.id;
+    if(s.current!==current){s.current=current;s.bounds=null;}
+    replica(m,current);
+  }
   else if(s.type==='catch'&&hasCatchModel(s.id))catchModel(m,s.id,time);
   if(!m.count)return null;
   const {r,mid,h}=s.bounds??=bounds(m,tilt);

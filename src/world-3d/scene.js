@@ -71,7 +71,7 @@ export class WorldScene {
       } catch(error) {
         // A lost menu surface must not strand the player on a modal.
         console.warn('Using illustrated portraits',error);
-        this.view.portrait=this.view.stage=null;
+        if(!pose?.subject)this.view.portrait=this.view.stage=null;
         return false;
       }
     };

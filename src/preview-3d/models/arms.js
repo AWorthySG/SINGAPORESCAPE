@@ -147,7 +147,7 @@ function hew(m,p) {
   }
   // Move the guard up the handle so the forward hand remains on the grip.
   m.group(x,y,z,yaw,()=>m.group(0,two?.213:0,0,0,()=>weapon(m,id)),1,pitch,roll);
-  if (id==='samurai') {
+  if (id==='samurai'&&!m.rack) {
     m.rod(.335,.579,.304,.678,.356,-.657,.051,ink,9);
     m.rod(.333,.581,.311,.38,.556,.22,.06,gold,9);
   }
@@ -203,6 +203,16 @@ function paired(m,p) {
         .803-.501*wind+.761*push+.288*across-.67*wide,d*(.66*block-.133));
     } else {
       m.group(...hand,d*(.239*(1-push)-(claws?.487:.236)*push),()=>{
+        const glove=(d===1?p.kit?.offType:p.kit?.weaponType)==='monk_gloves';
+        if(glove){
+          const colour=(d===1?p.kit.second:p.kit.main)||0xc54333;
+          m.ellipsoid(0,.028,.082,.143,.139,.135,colour,12,7);
+          m.ellipsoid(-.116*d,-.027,.053,.061,.089,.098,colour,9,5);
+          m.rod(0,0,-.038,0,0,-.117,.116,leather,9);
+          m.rod(0,0,-.062,0,0,-.074,.124,gold,9);
+          badge(m,0,.046,.211,.052,pearl);
+          return;
+        }
         m.ellipsoid(0,0,.026,.123,.126,.121,claws?0x983721:0xbd7224,10,5);
         if (palm) m.ellipsoid(0,.071,.102,.101,.156,.057,pearl);
         for (let i=-1;i<=1;i++) {
@@ -216,6 +226,19 @@ function paired(m,p) {
     metal(m,start,d===1?p.kit?.second:p.kit?.main);
   }
 }
+function fan(m,spread,col) {
+  const at=(angle,r,depth)=>[r*Math.sin(angle),r*Math.cos(angle),depth];
+  const accent=col||0xc12864;
+  for(let i=0;i<12;i++) {
+    const a=(i/6-1)*spread,b=((i+1)/6-1)*spread,z=i%2?.034:0;
+    m.quad(at(a,.155,z),at(a,.538,z),at(b,.538,.034-z),at(b,.155,.034-z),i%2?accent:0xff7e9c);
+    m.rod(0,-.062,0,...at(a,.583,z),.013,leather,5);
+    m.rod(...at(a,.538,z),...at(b,.538,.034-z),.011,gold,6);
+    if(i%3===0)bead(m,...at(a,.442,z),.025,pearl);
+  }
+  m.rod(0,-.063,0,...at(spread,.586,.034),.014,leather,5);
+  bead(m,0,0,0,.054,gold);
+}
 function ribbon(m,p) {
   const {trim,t,ready:r,release:k,slot,side,active}=p;
   const folding=slot==='C',high=slot==='X'||slot==='T';
@@ -224,6 +247,12 @@ function ribbon(m,p) {
   const hand=[-.498-.194*r+.246*k,.594+.299*r+(high?.558:.238)*k,.283+.283*k];
   arm(m,-1,hand,trim);
   arm(m,1,[.484+.211*k,.646+.332*k,.21+.357*r],trim);
+  if(p.kit?.weaponType==='fan'){
+    const spread=1.092-.844*r+.367*k-(folding?.681*v:0);
+    m.group(...hand,.453-r*.81+v*1.167,()=>fan(m,Math.max(.141,spread),p.kit.main),
+      1,.421-.21*r+.883*k,.63-u*1.67);
+    return;
+  }
   m.group(...hand,0,()=>{
     m.rod(0,0,0,0,.202,.142,.048,leather);
     bead(m,0,.202,.142,.069,gold);

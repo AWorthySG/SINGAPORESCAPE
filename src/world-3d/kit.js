@@ -19,7 +19,7 @@ const scarves=new Map(PATTERNS.map(p=>[p.id,[...p.colours.map(c=>pigment(c)),p.a
 const enamels=[null,0x2cca99,0xb95af8,0xffbc28,0xd4e8f3,0xf34638,0xed793d,0x3294ec,0xff65a9];
 const styles=new Map(CLASSES.map(c=>[c.weapon,c.id]));
 const finishes=new Map();
-function finish(id) {
+export function finish(id) {
   if (!id) return null;
   if (!finishes.has(id)) {
     const item=ITEMS[id],key=(item?.fieldBase||id).split('_')[0];
@@ -48,7 +48,7 @@ export function materialKit(gear,cls,eq) {
   const type=ITEMS[weaponId]?.equip?.weaponType;
   const grip=styles.get(type)||cls;
   return {
-    grip,dual:dualWield,shield:!!shieldId,armed:!!weaponId,
+    grip,weaponType:type,offType:ITEMS[offhandWeaponId]?.equip?.weaponType,dual:dualWield,shield:!!shieldId,armed:!!weaponId,
     main:finish(weaponId),second:finish(offhandWeaponId),guard:finish(shieldId),
     trim:finish(eq?.get('body')),cape:finish(eq?.get('cape')),helm:finish(eq?.get('head')),
   };

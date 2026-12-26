@@ -6,6 +6,7 @@ export function ease(t, a, b) {
 }
 
 export function arm(m, side, hand, trim) {
+  if(m.rack)return;
   // Bring the elbow out when a hand crosses in front of the body. This keeps
   // the supporting arm visible under the bowstring and the rifle fore-end.
   const [x,y,z] = hand;

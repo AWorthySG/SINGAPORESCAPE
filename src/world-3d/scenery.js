@@ -1,5 +1,8 @@
 import { TILE } from '../config.js';
 import { visibleDistrictScenery } from '../render/districtscenery.js';
+import { ITEMS } from '../data/items.js';
+import { canDisplayItem, itemShape } from './replica.js';
+import { catchModel, hasCatchModel } from '../preview-3d/models/catches.js';
 import { dropArc } from '../render/combatfx.js';
 import { objectLabelAlpha } from '../render/worldlabels.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
@@ -170,7 +173,9 @@ function drawObject(scene,o,decor) {
     return;
   }
   if (route) overlay.route(o,route,top,d);
-  if (!schoolHere&&!o.siege?.active&&!route&&(hot||(!cut&&objectLabelAlpha(game,o)>.3))) {
+  const peek=game.peekLabels&&!game.ui?.modal&&!o.depleted&&def.verb&&
+    Math.max(Math.abs(game.player.x-o.x),Math.abs(game.player.y-o.y))<=6;
+  if (!schoolHere&&!o.siege?.active&&!route&&(hot||peek||(!cut&&objectLabelAlpha(game,o)>.3))) {
     overlay.tag(top,def.label||def.name,hot?8:1,hot?'select':'resource');
   }
   if (hot&&!building) scene.ring(x,z,Math.max(.44,fw*.54),target?0xf25336:0xffd45b);
@@ -192,10 +197,33 @@ export function scenery(scene) {
     const pt=view.project(x,z);
     if (!view.inFrame(pt,1.3)) continue;
     const floor=elevation(world,x,z),h=floor+arc.h/TILE+.047;
-    const item=art.loot(g.id);
-    const size=g.id==='coins'?.4:.49;
-    if (item&&!item.blank) art.stand(item,x,h,z,size,Math.min(.66,size*item.h/item.w));
-    else mesh.frustum(x,h+.092,z,.135,.126,.165,0xffc132,8);
+    const nearby=Math.max(Math.abs(game.player.x-g.x),Math.abs(game.player.y-g.y))<=6;
+    const show=nearby&&game.peekLabels&&!game.photoMode&&!game.ui?.modal;
+    if(show){
+      const count=g.qty>1?' ×'+g.qty.toLocaleString('en-GB'):'';
+      scene.overlay.tag(view.onScreen(x,h+.654,z),(ITEMS[g.id]?.name||'Drop')+count,6,'quest');
+    }
+    const shape=canDisplayItem(g.id)&&itemShape(g.id);
+    if(g.id==='coins'){
+      const coins=1+Math.min(4,Math.floor(Math.log10(Math.max(1,g.qty||1))));
+      scene.instances.put('coin/'+coins,m=>{
+        for(let j=0;j<coins;j++){
+          m.frustum(0,.033+j*.048,0,.144,.144,.052,0xffb72d,11);
+          m.frustum(0,.056+j*.048,0,.122,.127,.014,0xffed73,11);
+        }
+        m.box(0,.037+coins*.048,0,.082,.031,.066,0xe18a1e);
+      },x,h,z);
+    }else if(shape){
+      // Keep the centre on the same tile as the touch collect action.
+      const yaw=view.angle-1.036+(scene.calm?0:.396*Math.sin(clock*2.06));
+      scene.instances.put('drop/'+g.id,m=>m.append(shape),x,h+.285,z,yaw,.515);
+    }else if(hasCatchModel(g.id)){
+      scene.instances.put('catch/'+g.id,m=>catchModel(m,g.id,.16,true),x,h+.132,z,view.angle-1.196,.431);
+    }else{
+      const item=art.loot(g.id);
+      if (item&&!item.blank) art.stand(item,x,h,z,.49,Math.min(.66,.49*item.h/item.w));
+      else mesh.frustum(x,h+.092,z,.135,.126,.165,0xffc132,8);
+    }
     shadows.at(x,z,.241,.121,.32);
     if (g.rarity&&g.rarity!=='common'&&g.rarity!==1) {
       const color=({uncommon:0x71ee8b,rare:0x59dcfc,epic:0xd89afe,legendary:0xffbb28})[g.rarity]||0xffefaa;
