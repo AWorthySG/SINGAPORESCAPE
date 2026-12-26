@@ -3,6 +3,8 @@
 import {getItem} from '../data/items.js';
 import {glyphDetails,GLYPH_TIERS,CHARM_GRADES,charmId,glyphId} from '../data/enchanting.js';
 import {gadgetFxText,GRADES,GADGET_KINDS} from '../data/tinkering.js';
+import {CRAFT} from '../data/crafting.js';
+import {MONSOON_BOSSES} from '../data/monsoonHunts.js';
 import {COOKING} from '../data/cooking.js';
 import {healOf} from '../game/quickuse.js';
 import {potionLabel} from './activeBuffEffects.js';
@@ -33,6 +35,21 @@ export function showItemModel(anchor,game,id,opts={}){
     const modes=[['active',labels[0]],['idle',labels[1]]];
     return showModel(anchor,game,{type:'appliance',id,name,mode:'active',modes},
       {angle:-.413,tilt:.349,caption:name+' · Preview only'});
+  }
+  if(id.startsWith('relic_')){
+    const boss=MONSOON_BOSSES.find(o=>o.id===id.slice(6));
+    if(boss){
+      const mode='relic',modes=[[mode,'Relic'],['boss','Boss']];
+      const captions={relic:name+' · '+boss.name+' · '+boss.zone,boss:boss.name+' · '+boss.zone};
+      for(const {inputs,result,level} of CRAFT){
+        if(!inputs?.some(p=>p.id===id)||!game.camera.view3d.itemType(result))continue;
+        const piece=getItem(result);
+        modes.push([result,piece.name]);
+        captions[result]='Crafting '+level+' · '+inputs.map(o=>o.qty+' × '+getItem(o.id).name).join(', ');
+      }
+      return showModel(anchor,game,{type:'relic',id,name,boss:boss.id,mode,captions,modes},
+        {animate:true,angle:-.234,tilt:.349,caption:captions.relic});
+    }
   }
   const line=game.camera.view3d.itemSeries?.(id);
   if(line){
