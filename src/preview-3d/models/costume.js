@@ -1,34 +1,12 @@
+import { tailoring } from './tailoring.js';
+import { backQuiver, fieldGear } from './fieldGear.js';
+import { hatTrim } from './millinery.js';
+import { mantle } from './mantles.js';
 import { metal } from './finish.js';
 import { bead, badge, gold, gleam, ink, leather, pearl, rigid, sides, silver, stroke } from './figure.js';
 import { flower, leaves, headwear } from './headwear.js';
 import { wardrobes } from './wardrobe.js';
 
-function quiver(m,long) {
-  m.group(0,.64,-.473,0,()=>{
-    m.frustum(0,0,0,.095,.135,.66,leather,10);
-    for (const y of [-.31,.304]) m.frustum(0,y,0,.125,.147,.04,gold,10);
-    for (let i=-1;i<=1;i++) {
-      const x=i*.061,tip=(long?.74:.626)-Math.abs(i)*.062;
-      m.rod(x,.297,0,x*1.38,tip,0,.014,pearl,5);
-      m.rod(x*1.25,tip-.139,0,x*1.38,tip-.015,0,.034,long?0xbbe346:0xff7843,4);
-    }
-  },1,-.107,.723);
-}
-function cape(m,time,walk,dark,main,trim) {
-  const end=-.476-.125*walk+.021*Math.sin(time*5);
-  const y=(x,low)=>low?.205+.094*x*x+.029*Math.sin(7*time+2*x)*walk:.742;
-  const cloth=(x,low)=>[x*(low?.43:.378),y(x,low),(low?end:-.452)+x*x*.132+.017*Math.cos(4*Math.PI*x)];
-  for (let i=-8;i<8;i++) {
-    const a=i/8,b=(i+1)/8;
-    m.quad(cloth(a,true),cloth(a,false),cloth(b,false),cloth(b,true),Math.cos(i*1.57)<-.7?dark:main);
-    m.rod(...cloth(a,true),...cloth(b,true),.017,trim,5);
-  }
-  const back=(end-.452)*.5-.059;
-  m.group(0,.49,back,Math.PI,()=>{
-    badge(m,0,0,0,.158,trim);
-    badge(m,0,0,.039,.067,main);
-  },1,(end+.452)*1.85);
-}
 function strap(m,side,c,back=false) {
   const dir=back?-1:1;
   const path=[[-.323*side,.782,.313*dir],[-.165*side,.65,.398*dir],[0,.546,.412*dir],
@@ -202,7 +180,7 @@ function jacket(m,id,[dark,main,edge,,cut,detail]) {
     }
     if (detail==='ticket') for (let i=0;i<3;i++) bead(m,0,.441+.103*i,.474,.021,gold);
   }
-  if (detail==='quiver') quiver(m,id==='ranger');
+  if (detail==='quiver') strap(m,-1,leather,true);
 }
 
 // The knot and both tails sit to one side of the quiver and the backpack.
@@ -292,14 +270,20 @@ function specialTrim(m,look) {
     }
   }
 }
-export function costume(m,id,time,walk,kit) {
+export function costume(m,id,time,walk,kit,motion={}) {
   const look=kit?.costume||0;
   if(kit?.outfit&&wardrobes[kit.outfit])id=kit.outfit;
   const palette=fabric[look]||wardrobes[id];
   const [dark,cloth,edge,,cut,detail]=palette;
-  rigid(m,'suit/'+id+'/'+look,part=>{
+  const trailing=cut==='mantle'||cut==='robe'||cut==='cuirass'||detail==='jewel';
+  const covered=!!(kit?.cape||trailing)&&!['quiver','tank','delivery'].includes(detail);
+  rigid(m,'suit/'+id+'/'+look+'/'+covered,part=>{
     jacket(part,id,palette);
     if(look) specialTrim(part,look);
+    else {
+      if(!covered)fieldGear(part,id,palette);
+      tailoring(part,id,palette,covered);
+    }
   });
   rigid(m,'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
     if(look===7) {
@@ -307,10 +291,15 @@ export function costume(m,id,time,walk,kit) {
         [.252,1.613,0,.09,cloth],[.427,1.474,0,.03,cloth]],18);
       for(let i=0;i<18;i++)bead(part,.306*Math.sin(i*.349),1.347,.259*Math.cos(i*.349),.07,pearl);
       bead(part,.437,1.441,0,.101,pearl);
-    } else headwear(part,id,palette);
+    } else {
+      headwear(part,id,palette);
+      hatTrim(part,id,palette);
+    }
     metal(part,0,kit?.helm);
   });
+  if (detail==='quiver') backQuiver(m,id,{time,walk,...motion});
   if (kit?.scarf) scarf(m,kit.scarf,time,walk);
-  if (cut==='mantle'||detail==='cloak'||detail==='jewel'||cut==='robe'||(kit?.cape&&detail!=='quiver'&&detail!=='tank'))
-    cape(m,time,walk,dark,kit?.cape||cloth,cut==='mantle'?gold:edge);
+  if(covered){
+    mantle(m,id,{time,walk,...motion},dark,kit?.cape||cloth,cut==='mantle'?gold:edge);
+  }
 }

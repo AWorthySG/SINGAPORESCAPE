@@ -64,6 +64,14 @@ export function prepareHero(scene,frame,dt) {
   const diving=scene.renderer._divePose=divePose(game,frame,scene.now,scene.renderer._divePose);
   const state={x,y,z,yaw,scale,step,phase,obstacle,diving,time:scene.calm&&!walk?0:clock,walk,travel,skillId,classId,kit,
     prop:frame?.tool,gather:work,reach:work&&reach!=null?reach/scale:reach,bank:(bank||0)/scale,kite:p.action?.kite,vehicle,dodge,caught:frame?.fish?.id,bend:frame?.ch?.bend,hurt:hurtOf(p),...pose};
+  if(vehicle&&prev?.vehicle&&dist<2&&!scene.calm&&dt>0) {
+    const turn=yaw-prev.yaw;
+    const velocity=Math.atan2(Math.sin(turn),Math.cos(turn))*1000/dt;
+    const aim=clamp(velocity*.093,-.56,.56)*walk;
+    state.steer=aim+((prev.steer||0)-aim)*Math.exp(-dt/76);
+    state.brakeTime=prev.walk-walk>.063?.19:Math.max(0,(prev.brakeTime||0)-dt*.001);
+    state.braking=state.brakeTime>0;
+  }
   state.life=obstacle?.h||0;
   if (diving) {
     state.x=diving.x/TILE;

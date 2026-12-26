@@ -1,3 +1,4 @@
+import { shoe } from './models/shoes.js';
 import { metal } from './models/finish.js';
 import { vehicle } from './models/vehicles.js';
 import { wield, ease } from './classPoses.js';
@@ -23,7 +24,7 @@ export function hero(m, p = {}) {
   const release = ease(swing,.28,.53)-ease(swing,.58,1);
   const active = ready+release;
   if (!axe && !p.gather && ['bus_captain','grab_driver','delivery_rider'].includes(id)) {
-    return vehicle(m,{id,time,walk,hurt,t:swing,ready,release,slot:skill?.alternate?'T':skill?.key,travel:p.travel,kit:p.kit});
+    return vehicle(m,{id,time,walk,hurt,t:swing,ready,release,slot:skill?.alternate?'T':skill?.key,travel:p.travel,steer:p.steer,braking:p.braking,kit:p.kit});
   }
   const defence = skill && (skill.kind==='heal' || skill.kind==='guard');
   const power = skill?.key==='B' || skillId==='assassinate';
@@ -46,10 +47,11 @@ export function hero(m, p = {}) {
   // at both ends. The weapon and cape travel with their own hand and collar.
   m.group(slip, .785 + .14 * tuck + .189*Math.sin(dive*Math.PI), lunge - .066 * hurt, 0, () => {
     m.group(0, -.785, 0, 0, () => {
-      boots(m, stride, p.obstacle?.foot??Math.cos(pace) * walk,p.kit?.costume===3);
+      boots(m, stride, p.obstacle?.foot??Math.cos(pace)*walk,p.kit?.costume===3,
+        side=>shoe(m,side,p.kit?.outfit||id,p.kit?.costume));
       m.group(0, bob, 0, 0, () => {
         smile(m, hurt);
-        costume(m, id, time, walk,p.kit);
+        costume(m, id, time, walk,p.kit,{stride,release,tuck});
         const hands=p.gather&&!axe?work:wield;
         const start=m.count,kit=p.gather?null:p.kit;
         const grip=kit?.grip||id;

@@ -1,3 +1,5 @@
+import { fittings, indicators, deliveryTrim } from './coachwork.js';
+import { shoe } from './shoes.js';
 import { arm, ease } from './joints.js';
 import { bead, badge, boots, gold, gleam, ink, loop, pearl, rigid, silver, sides, smile, stroke } from './figure.js';
 import { costume } from './costume.js';
@@ -18,6 +20,7 @@ function wheel(m,x,y,z,r,t,side,steer=0) {
   });
 }
 function chassis(m,bus) {
+  fittings(m,bus);
   const paint=bus?busPaint:fleet, length=bus?2.48:1.986, end=length*.5;
   m.block(0,.359,0,1.22,.384,length,paint,.096);
   m.block(0,.241,0,1.18,.12,length+.042,navy,.038);
@@ -82,6 +85,7 @@ function chassis(m,bus) {
 
 function scooter(m,p,turn,spin) {
   const {id,walk,time,hurt,release:k,ready:r,t,slot}=p;
+  deliveryTrim(m,turn);
   const wide=slot==='X', cover=slot==='C';
   m.block(0,.148,0,.262,.079,.937,navy,.039);
   m.block(0,.186,0,.242,.039,.771,busPaint,.017);
@@ -89,7 +93,7 @@ function scooter(m,p,turn,spin) {
   m.rod(0,.16,.476,0,.882,.376,.052,navy);
   m.rod(0,.325,.459,0,.783,.396,.055,busPaint);
   m.group(0,.206,-.083,0,()=>{
-    boots(m,0,0);
+    boots(m,0,0,false,side=>shoe(m,side,id));
     smile(m,hurt); costume(m,id,time,walk,p.kit);
     const end=ease(t,.53,.763)-ease(t,.763,1);
     const yaw=turn*.74;
@@ -119,17 +123,20 @@ export function vehicle(m,p) {
   const cut=slot==='C'&&!bus;
   const follow=ease(t,.53,.717)-ease(t,.717,1);
   const turn=(slot==='T'?.127:slot==='Z'?.271:.159)*(r-follow)+
-    (cut?-.468:bend?.603:.062)*k+.036*walk*Math.sin(time*3);
+    (cut?-.468:bend?.603:.062)*k;
+  const steer=Math.max(-.64,Math.min(.64,(p.steer||0)+turn));
   const ram=brake?.085:cycle?.122:slot==='X'?.52:slot==='T'?.21:.364;
   const spin=(p.travel??time*walk*3.2)/(cycle?.133:.219)+(ram*k-.051*r)*5;
   // Steering enters the turn before translation. Roll is applied to the
   // sprung body only. Both axles stay in contact with the ground.
   m.group(turn*.314,.025*Math.abs(enter(turn)),k*ram-.073*r,turn,()=>{
-    if (cycle) return scooter(m,p,turn,spin);
-    for (const d of sides) for (const f of sides) wheel(m,.556*d,.211,axleZ*f,.207,spin,d,f>0?turn*.65:0);
+    if (cycle) return scooter(m,p,steer,spin);
+    for (const d of sides) for (const f of sides) wheel(m,.556*d,.211,axleZ*f,.207,spin,d,f>0?steer*.86:0);
     m.group(0,.014*Math.sin(time*12.9)*walk,0,0,()=>{
       rigid(m,'car/'+id,part=>chassis(part,bus));
-      m.group(0,bus?.493:.412,bus?.481:.007,-turn*.374,()=>{
+      indicators(m,bus,(brake&&k>.14)||p.braking,steer,slot==='T'?.392*r+.85*k:0,
+        (Math.abs(steer)>.131||slot==='T')&&Math.sin(time*11.4)>-.25);
+      m.group(0,bus?.493:.412,bus?.481:.007,-steer*.374,()=>{
         smile(m,hurt);
         costume(m,id,time,walk,p.kit);
         m.group(0,.609,.557,0,()=>{
@@ -139,15 +146,14 @@ export function vehicle(m,p) {
             m.rod(0,0,0,.306*Math.cos(a),.306*Math.sin(a),0,.027,silver);
           }
           bead(m,0,0,0,.089,navy);
-        },1,-.508,-turn*1.58);
+        },1,-.508,-steer*1.58);
         for (const d of sides) {
-          const angle=.333*d-turn*1.58;
+          const angle=.333*d-steer*1.58;
           const y=d*.31*Math.sin(angle);
           arm(m,d,[d*.31*Math.cos(angle),.609+y*.874,.557-y*.486],bus?0xb878b4:fleet);
         }
       },bus?.675:.759,.086*r-.115*k);
-      if (brake && k>.14) for (const d of sides) m.block(d*.45,.4,-1.284,.194,.131,.032,0xff8272);
-    },1,.014*r+(brake?.072:-.018)*k+.023*follow,-turn*.069);
+    },1,.014*r+(brake?.072:-.018)*k+.023*follow,-steer*.093);
   });
 }
 const enter=a=>Math.min(.6,Math.abs(a));

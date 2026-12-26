@@ -1,3 +1,4 @@
+import { stetson } from './millinery.js';
 import { badge, bead, brass, gleam, gold, ink, leather, loop, pearl, sides, silver, steel, stroke } from './figure.js';
 
 const leaf=0x6caa34, pale=0xd6f360, red=0xe12236, hair=0x412431, white=0xfff8e9;
@@ -152,7 +153,8 @@ function cap(m,id,hat,dark,main,edge) {
   const brim=officer?ink:woven?brass:industrial?0xdf7017:dark;
   const radius=wide?.562:industrial?.435:.375;
   const depth=wide?.522:industrial?.391:.355;
-  m.lathe([[1.264,.29,.283,brim,0,-.082],[1.28,radius,depth,brim,0,-.069],
+  if (hat==='western') stetson(m);
+  else m.lathe([[1.264,.29,.283,brim,0,-.082],[1.28,radius,depth,brim,0,-.069],
     [1.313,radius,depth,colour,0,-.069],[1.36,.376,.341,colour,0,-.044],
     [1.39,.35,.318,conical?0xfdbb58:officer?edge:colour],
     [1.424,conical?.299:.351,conical?.283:.311,colour],

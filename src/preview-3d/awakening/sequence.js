@@ -34,7 +34,7 @@ export function awaken(m,e,source,hit,age,c,view,calm=false,light=false) {
   const sy=source.y??0,dy=(dst.y??0)-sy;
   const yaw=local?(source.yaw||0):Math.atan2(dx,dz);
   const phase=calm?.62:age,start=local?.18:.37;
-  const turn=view.angle||0,tilt=view.tilt??.401;
+  const turn=view.angle||0,tilt=view.pitch??view.tilt??.401;
   const size=e.ultimate?1.168:1;
   if(!calm&&phase<start+.063) {
     const u=unit(phase/start);
