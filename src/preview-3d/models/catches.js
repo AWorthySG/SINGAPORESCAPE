@@ -113,8 +113,10 @@ function blade(m,a,b,c,tint,edge,detail) {
     m.rod(...a,...b.map((v,j)=>v*(1-f)+c[j]*f),.0047,edge,4);
   }
 }
-function swimmers(m,key,t,lod) {
-  const [plan,base,back,fin,mark,accent]=fish[key];
+// A field find may be a smaller relative of the catch, with different
+// proportions, markings and colours. Share the swimming joints only.
+export function swimmers(m,key,t,lod,description=fish[key]) {
+  const [plan,base,back,fin,mark,accent]=description;
   let [rx,ry,nose,root,span,crest]=lengths[plan];
   const eel=plan==='eel',shark=plan==='shark',bill=plan==='bill';
   const front=plan==='cat'||plan==='goby'||plan==='bass';

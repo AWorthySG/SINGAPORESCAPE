@@ -8,6 +8,10 @@ import {bark,timber,plankStack,resin} from './timber.js';
 import {diveGear} from './diving.js';
 import {toolArt} from './tools.js';
 import {lureArt,baitArt} from './lures.js';
+import {findArt} from './finds.js';
+import {wildItem} from './wilds.js';
+import {coral,glassPieces,beads,shell,weed} from './shore.js';
+import {seeds} from './botany.js';
 
 const cuts={ruby:[8,1],diamond:[12,1],emerald:[6,.813],sapphire:[9,.838],raw_jade:[7,.907]};
 const supplyKinds=new Map();
@@ -15,17 +19,25 @@ function kind(id,item){
   if(!item||item.equip||item.roundKind||item.tags?.includes('ammo')||hasCatchModel(id))return '';
   if(item.tool)return item.tool==='divegear'?'dive':'tool';
   if(tackleForItem(id))return item.tags?.includes('bait')?'bait':'lure';
-  if(item.tags?.includes('field_find'))return '';
+  if(item.tags?.includes('field_find'))return 'find';
+  if(item.tags?.some(tag=>tag==='bone'||tag==='hide')||
+    /^(feather|egg|duck_egg|boar_tusk|hornbill_casque|qilin_mane|pangolin_scales|colugo_fur|tiger_whisker|garuda_plume|naga_scale|sunbird_feather|wool|angora_wool|cloud_fleece|peacock_feather|phoenix_down|simurgh_pinions|argus_plume|siak_plume|stork_plume)$/.test(id))return 'wild';
+  if(item.tags?.includes('seed'))return 'seed';
+  if(['seashell','oyster_shell','cowrie_shell','mother_of_pearl','abyssal_nacre','moon_shell','abalone_shell','eternal_conch','empyrean_nacre'].includes(id))return 'shell';
+  if(['seed_pearl','lustrous_pearl','golden_pearl','perfect_pearl'].includes(id))return 'beads';
+  if(['sea_glass','star_glass','prism_glass','penyengat_sea_glass'].includes(id))return 'glass';
+  if(['sea_lettuce','sea_grapes','kombu_frond'].includes(id))return 'weed';
+  if(id==='coral_fragment'||id.endsWith('_coral'))return 'coral';
   if(id==='coins')return 'coins';
   if(id.endsWith('_bar'))return 'bar';
-  if(id.endsWith('_ore')||['coal','jonker_cassiterite','barelang_malachite','granite','limestone','sandstone','laterite','jasper_nodule','rhodonite_chunk'].includes(id))return 'ore';
+  if(id.endsWith('_ore')||['coal','jonker_cassiterite','barelang_malachite','shale','quartzite','granite','limestone','sandstone','laterite','jasper_nodule','rhodonite_chunk'].includes(id))return 'ore';
   if(Object.hasOwn(cuts,id))return 'cut';
-  if(id.startsWith('rough_')||['quartz','obsidian_shard','celestial_crystal','azurite_cluster','fluorite_prism'].includes(id))return 'crystal';
+  if(id.startsWith('rough_')||['sea_sapphire','quartz','obsidian_shard','celestial_crystal','azurite_cluster','fluorite_prism'].includes(id))return 'crystal';
   if(/(^|_)(kaolin|clay)$/.test(id))return 'tile';
   if(id==='pearl')return 'pearl';
   if(id==='fine_ash'||id.endsWith('_ashes'))return 'ash';
   if(id.endsWith('_plank'))return 'board';
-  if(['bamboo','drift_bamboo','eternal_heartwood','logs'].includes(id)||id.endsWith('_logs'))return 'log';
+  if(['bamboo','drift_bamboo','eternal_heartwood','mulberry_log','logs'].includes(id)||id.endsWith('_logs'))return 'log';
   if(id==='golden_bark')return 'bark';
   if(id==='damar_resin')return 'resin';
   return '';
@@ -37,6 +49,14 @@ export function supplyKind(id,item){
 export function supply(m,id,item,kind,damage=0){
   const c=tone(id);
   switch(kind){
+    case 'find':return findArt(m,id);
+    case 'wild':return wildItem(m,id);
+    case 'seed':return seeds(m,id,c,true);
+    case 'shell':return shell(m,id);
+    case 'beads':return beads(m,id);
+    case 'glass':return glassPieces(m,id,c);
+    case 'weed':return weed(m,id);
+    case 'coral':return coral(m,id);
     case 'dive':return diveGear(m,id);
     case 'tool':return toolArt(m,id,item);
     case 'lure':return lureArt(m,tackleForItem(id),damage);

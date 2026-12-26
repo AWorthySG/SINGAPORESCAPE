@@ -1,4 +1,5 @@
 import { canDisplayItem } from './replica.js';
+import { hasRelative } from './items/bycatch.js';
 import { hasCatchModel } from '../preview-3d/models/catches.js';
 import { Reflection } from './reflection.js';
 // One presentation of the live Adventure. The 2.5D and 3D views share the
@@ -78,7 +79,7 @@ export class WorldScene {
     } catch (error) {
       this.dispose(); throw error;
     }
-    this.view.itemType=id=>hasCatchModel(id)?'catch':canDisplayItem(id)?'gear':null;
+    this.view.itemType=id=>hasCatchModel(id)?'catch':hasRelative(id)?'bycatch':canDisplayItem(id)?'gear':null;
     this.view.portrait=(ctx,pose)=>{
       try {
         this.portrait??=new Portrait(this);

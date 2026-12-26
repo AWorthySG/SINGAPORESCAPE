@@ -1,6 +1,8 @@
+import {APIARIES} from '../../data/beekeeping.js';
+import {ORCHID_BY_ITEM} from '../../data/orchids.js';
 import {FIELD_MATERIALS} from '../../data/fieldMaterials.js';
 import {fieldEffect} from '../../data/fieldFittings.js';
-import {ink,gold,pearl,slate,glass,teak,amber,berry,silver,brass,pink,jade,grape,sides,tau,bead,badge,loop,shade,seedOf,tone} from './materials.js';
+import {ink,gold,pearl,slate,glass,teak,amber,berry,silver,brass,pink,jade,grape,sides,tau,bead,badge,loop,shade,seedOf,tone,pigment} from './materials.js';
 
 export const finds=new Map(FIELD_MATERIALS.map(f=>[f.id,f]));
 const hues={
@@ -13,6 +15,8 @@ const hues={
 const sockets={hp:0xd84e5c,defence:0x2870bd,prayer:0xc88adf,crit:0xf47425,critDmg:0xe8405c,
   haste:0x23c4af,lifesteal:berry,pierce:0x6984cf,magPct:0xac5af8,atkPct:0xeb752c,mobDmg:0x459a44,bossDmg:0x931d55};
 export function findColour(find){
+  if(find.art==='capsule')return pigment(ORCHID_BY_ITEM[find.source]?.petal,grape);
+  if(find.art==='comb')return pigment(APIARIES.find(a=>a.honey===find.source)?.color,amber);
   const n=seedOf(find.source);
   const hue=tone(find.source,hues[find.art]);
   return shade(hue,.83+.039*(n%11));

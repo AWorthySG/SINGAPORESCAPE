@@ -9,6 +9,8 @@ export function showItemModel(anchor,game,id,opts={}){
   const type=game.camera?.view3d?.itemType?.(id);
   if(!anchor||!type)return;
   const item=getItem(id),name=item.name;
+  if(type==='bycatch')return showModel(anchor,game,{type,id,name},
+    {angle:-.333,tilt:.202,animate:true,caption:name+' · Drag to rotate'});
   if(type==='catch'){
     const ray=/ray|crab|lobster/.test(id);
     return showModel(anchor,game,{type,id,name},{angle:ray?-.392:-1.221,tilt:ray?.748:.204,
