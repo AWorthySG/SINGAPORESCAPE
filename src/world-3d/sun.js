@@ -1,7 +1,7 @@
 // A camera-relative sun atlas. Project along the same light vector used
 // by the figure painter. A texel records the highest point along its ray,
 // so trees can shade a staircase or a boat on a different water level.
-import { program, uniforms, bindMesh } from '../preview-3d/paint.js';
+import { program, uniforms, bindMesh, placeInWorld } from '../preview-3d/paint.js';
 
 export const sampleVertex=`
   uniform vec3 sunGrid;
@@ -34,11 +34,10 @@ export const sampleFragment=`
 `;
 const vertex=`
   attribute vec3 position,origin;
-  attribute vec2 turn;
+  ${placeInWorld}
   ${sampleVertex}
   void main() {
-    vec3 pos=vec3(turn.x*position.x+turn.y*position.z,length(turn)*position.y,
-      -turn.y*position.x+turn.x*position.z)+origin;
+    vec3 pos=posed(position);
     sunlight=sunUV(pos);
     gl_Position=vec4(sunlight.xy*2.-1.,1.-2.*sunlight.z,1.);
   }`;

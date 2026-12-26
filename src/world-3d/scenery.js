@@ -65,7 +65,7 @@ function drawObject(scene,o,decor) {
     else if (cut) { h*=.4; w*=.47; }
     const size=o.depleted?1:cut?s*.43:s;
     instances.put(o.depleted?'stump':'tree/'+key+'/'+lod,o.depleted?stump:m=>grove(m,key,lod),
-      x+sway,y,z,yaw,size);
+      x+sway,y,z,yaw,size,o.depleted?0:scene.renderer.amb.lean(o,now));
     shadows.at(x,z,w*.54,w*.39,.39);
     shadows.at(x+.048,z-.024,.31,.238,.45);
   } else if (type==='rock') {
@@ -89,7 +89,7 @@ function drawObject(scene,o,decor) {
     cut=hidden(w,h,fd);
     const scale=cut?.523:1;
     w*=scale; h*=scale;
-    instances.put('field/'+id+'/'+state+'/'+Number(lod),bake,x+sway,y,z,0,scale);
+    instances.put('field/'+id+'/'+state+'/'+Number(lod),bake,x+sway,y,z,0,scale,o.depleted?0:scene.renderer.amb.lean(o,now));
     if (motion) scene.figures.group(x+sway,y,z,0,()=>motion(scene.figures,scene.calm?0:clock+(x+z*7)%11),scale);
     if (type!=='dive') shadows.at(x,z,w*.534,w*.388,.381);
     if (type==='range'||type==='fire'||type==='enchant') overlay.light(view.project(x,z,h*.6),.824);

@@ -20,7 +20,7 @@ export const CRITTER_CAP_LOW = 4;    // ...in low graphics
 const MARGIN = 40;                   // px past the view edge before one is dropped
 const BIRD_FLEE = TILE * 3;          // birds take off when you come this close
 const GECKO_FLEE = TILE * 1.5;
-const BUTTERFLY = 0, FIREFLY = 1, BIRD = 2, GECKO = 3;
+export const BUTTERFLY = 0, FIREFLY = 1, BIRD = 2, GECKO = 3;
 const WINGS = ['#F5B82E', '#EF476F', '#5FAEE3', '#FFFFFF', '#B98AE8', '#FF9F6A'];
 const JUNGLE = new Set(['Bukit Timah', 'Jurong Forest', 'Mandai Rainforest', 'Sungei Buloh Wetlands',
   'MacRitchie Reservoir', 'Pulau Ubin', 'Kranji Farmlands', 'Gardens by the Bay', 'Punggol Waterway']);
@@ -112,7 +112,7 @@ export class Critters {
     if (kind < 0) return null;
     const c = this._free();
     if (!c) return null;
-    c.on = true; c.kind = kind; c.t = 0; c.flee = false; c.phase = this.rnd() * 6.28; c.next = 0; c.hop = 0;
+    c.on = true; c.kind = kind; c.t = 0; c.flee = false; c.liftOff = null; c.phase = this.rnd() * 6.28; c.next = 0; c.hop = 0;
     c.vx = 0; c.vy = 0; c.sp = ''; c.perch = kind === GECKO ? o : null;
     if (kind === BUTTERFLY) {
       c.x = wx + (this.rnd() - 0.5) * 16; c.y = wy - 10; c.max = c.life = 9000 + this.rnd() * 6000;

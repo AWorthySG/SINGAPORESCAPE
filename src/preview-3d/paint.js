@@ -33,22 +33,33 @@ export function bindMesh(gl,buffer) {
   }
 }
 
+// The third component is the local gust at the plant. A two-component
+// constant supplied by a rigid actor has a zero there by WebGL convention.
+// Use the same displacement in the sun atlas so shadows follow the leaves.
+export const placeInWorld=`
+  attribute vec3 turn;
+  vec3 posed(vec3 p) {
+    vec3 q=vec3(turn.x*p.x+turn.y*p.z,length(turn.xy)*p.y,-turn.y*p.x+turn.x*p.z);
+    q.xz+=vec2(.929,.369)*turn.z*max(q.y-.064,0.);
+    return q+origin;
+  }
+`;
 const vertex=sun=>`
   attribute vec3 position, normal, colour;
   attribute vec3 origin;
-  attribute vec2 turn;
+  ${placeInWorld}
   uniform vec3 eye, right, up, forward;
   ${sun?.vertex||''}
   uniform float parallelView;
   uniform vec2 focal, outline;
   varying mediump vec3 paint, n, view;
   void main() {
-    vec3 p=vec3(turn.x*position.x+turn.y*position.z,length(turn)*position.y,
-      -turn.y*position.x+turn.x*position.z)+origin-eye;
+    vec3 p=posed(position)-eye;
     ${sun?'sunlight=sunUV(p+eye);':''}
     float d=dot(p,forward);
-    vec3 nrm=vec3(turn.x*normal.x+turn.y*normal.z,length(turn)*normal.y,
+    vec3 nrm=vec3(turn.x*normal.x+turn.y*normal.z,length(turn.xy)*normal.y,
       -turn.y*normal.x+turn.x*normal.z);
+    nrm.y-=dot(nrm.xz,vec2(.929,.369))*turn.z;
     vec3 N=nrm*inversesqrt(max(dot(nrm,nrm),1.e-16));
     vec2 edge=vec2(dot(N,right),dot(N,up));
     vec2 xy=focal*vec2(dot(p,right),dot(p,up));
