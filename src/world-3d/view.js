@@ -116,6 +116,42 @@ export class IslandView extends Camera {
     const actor=kind==='npc'?ref:ref.siege?.target;
     if (actor) this.actorPoints.set(actor,hit);
   }
+  // Tall lots and their names can cover the doorway at the opposite
+  // bearing. Project all eight corners for the pointer bounds, then clip
+  // the actual pointer ray so empty corners remain walkable.
+  building(ref,x,y,z,w,h,d) {
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity,scale=0;
+    const min=[x-w*.5,y,z-d*.5],max=[x+w*.5,y+h,z+d*.5];
+    for(const a of [min[0],max[0]]) for(const b of [min[1],max[1]]) for(const c of [min[2],max[2]]) {
+      const p=this.onScreen(a,b,c);
+      if(!p)continue;
+      left=Math.min(left,p.x);right=Math.max(right,p.x);
+      top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);
+      scale=Math.max(scale,p.scale);
+    }
+    if(!scale)return;
+    const hit={kind:'obj',ref,x:(left+right)/2,y:(top+bottom)/2,hw:(right-left)/2,
+      hh:(bottom-top)/2,scale,min,max};
+    this.hits.push(hit);
+    if(ref.siege?.target)this.actorPoints.set(ref.siege.target,hit);
+  }
+  intersects(hit,x,y,slop) {
+    const a=(x-this.width/2)/this.focal,b=(this.height/2-y)/this.focal;
+    const pad=slop/hit.scale;
+    let near=.01,far=Infinity;
+    for(let i=0;i<3;i++) {
+      const dir=this.forward[i]+a*this.right[i]+b*this.up[i],eye=this.eye[i];
+      const lo=hit.min[i]-pad-eye,hi=hit.max[i]+pad-eye;
+      if(Math.abs(dir)<.000001) {
+        if(lo>0||hi<0)return false;
+        continue;
+      }
+      near=Math.max(near,(dir>0?lo:hi)/dir);
+      far=Math.min(far,(dir>0?hi:lo)/dir);
+      if(near>far)return false;
+    }
+    return true;
+  }
   pick(x,y,contacts) {
     let best=null,score=Infinity;
     for (const h of this.hits) {
@@ -125,8 +161,9 @@ export class IslandView extends Camera {
       const hw=Math.max(r,h.hw+2),hh=Math.max(r,h.hh+2);
       if (dx>hw || dy>hh) continue;
       const d=Math.hypot(dx/hw,dy/hh);
-      if (d>1.18) continue;
-      const value=d*.52+Math.min(.16,5/h.scale);
+      if (h.min?!this.intersects(h,x,y,contacts?9:2):d>1.18) continue;
+      // Preserve the ability to pick a person at the door of a large lot.
+      const value=d*.52+Math.min(.16,5/h.scale)+(h.min?.092:0);
       const hit={kind:h.kind,ref:h.ref,score:value};
       if (contacts && h.kind!=='loot') contacts.push(hit);
       if (value<score && h.kind!=='loot') { best=hit; score=value; }

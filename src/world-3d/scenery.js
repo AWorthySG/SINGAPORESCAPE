@@ -8,6 +8,8 @@ import { clamp } from '../preview-3d/camera.js';
 import { elevation } from './view.js';
 import { growth, grove, outcrop, shoal, seedOf } from './groves.js';
 import { fieldModel } from './field/index.js';
+import { portModel } from './ports/index.js';
+import { siegeDetails, shudder } from './ports/siege.js';
 import { place, fallen } from './places.js';
 
 function growthKey(o) {
@@ -37,7 +39,7 @@ function drawObject(scene,o,decor) {
   const hover=game.hover?.obj===o, building=o.siege?.target;
   const target=building&&(game.player.target===building||game.worldSelection?.ref===building);
   const selected=target||game.worldSelection?.ref===o||game.player.action?.obj===o;
-  const hot=selected||hover;
+  const hot=selected||hover||!!(building&&(game.hover?.npc===building||game.aim?.foe===building));
   const route=!decor&&!o.art?.startsWith('overseas/')&&(o.sign||type==='transport'||type==='ferry')&&wayfindingInfo(game.world,o);
   const lod=!hot&&(d>12||base.scale<25||game.lowFx&&d>5);
   const sway=!game.reduceMotion&&o.shakeT>0?.055*Math.sin(o.shakeT*.09)*Math.min(1,o.shakeT/280):0;
@@ -47,7 +49,8 @@ function drawObject(scene,o,decor) {
   const hidden=(w,h,depth)=>h>.86&&view.obstructs({x,z,w,d:depth,h:h+y-heroPos.y},heroPos);
   let w=1,h=1.1,box,cut=false;
   const field=!decor&&id&&type?fieldModel(o,game,lod):null;
-  const model=!field&&id&&type?place(o):null;
+  const port=portModel(o,lod,field);
+  const model=port||(!field&&id&&type?place(o):null);
   if (type==='tree') {
     const key=growthKey(o),[height,r]=growth(key);
     const s=.9+.034*((o.x*5+o.y*7)%6);
@@ -74,7 +77,7 @@ function drawObject(scene,o,decor) {
     w=fw; h=o.siege.rebuilding?2:.61;
     instances.put('ruins/'+fw+'/'+fd+'/'+o.siege.rebuilding,m=>fallen(m,fw,fd,o.siege.rebuilding),x,y,z);
     shadows.at(x,z,fw*.61,fd*.6);
-  } else if (field) {
+  } else if (field&&!port) {
     const [bake,width,height,state,motion]=field;
     w=width; h=height;
     cut=hidden(w,h,fd);
@@ -84,12 +87,15 @@ function drawObject(scene,o,decor) {
     if (motion) scene.figures.group(x+sway,y,z,0,()=>motion(scene.figures,scene.calm?0:clock+(x+z*7)%11),scale);
     if (type!=='dive') shadows.at(x,z,w*.534,w*.388,.381);
     if (type==='range'||type==='fire'||type==='enchant') overlay.light(view.project(x,z,h*.6),.824);
-  } else if (model&&!o.portTown&&!o.art?.startsWith('overseas/')) {
-    const [bake,width,height,scale=1]=model;
+  } else if (port||(model&&!o.portTown&&!o.art?.startsWith('overseas/'))) {
+    const [bake,width,height,scale=1,cache=id,motion]=model;
     h=height; w=width;
     cut=hidden(w,h,fd);
     if (cut) { w*=.46; h*=.46; }
-    instances.put('place/'+id,bake,x,y,z,0,scale*(cut?.46:1));
+    const size=scale*(cut?.46:1),cx=x+shudder(o,now,scene.calm);
+    instances.put('place/'+cache,bake,cx,y,z,0,size);
+    if(motion)scene.figures.group(cx,y,z,0,()=>motion(scene.figures,scene.calm?0:clock),size);
+    if (o.siege?.burning)flames(mesh,cx,y+h*.613,z,w,scene.calm?0:clock);
     shadows.at(x,z,w*.65,fd*(cut?.25:.65));
     if (id==='heritage_lamp'||type==='furnace'||type==='kiln') overlay.light(view.project(x,z,h*.63),.81);
   } else if (o.sign&&route&&type!=='transport') {
@@ -137,15 +143,17 @@ function drawObject(scene,o,decor) {
   const front=box?.base||{...base,y:base.y+Math.min(w,fd)*base.scale*.35*Math.sin(view.tilt)};
   const width=box?.w||w*base.scale;
   const height=Math.max(front.y-top.y,base.scale*Math.min(.68,w));
-  if (def.verb||o.siege?.active) view.hit('obj',o,front,width,height);
+  if (def.verb||o.siege?.active) {
+    if (def.footprint||building) view.building(o,x,y,z,w,h,Math.min(fd,w)*(cut?.465:1));
+    else view.hit('obj',o,front,width,height);
+  }
+  if(o.siege)siegeDetails(scene,o,x,y,z,w,h,fw,fd,top,hot,target);
   if (game.photoMode) return;
   if (route) overlay.route(o,route,top,d);
-  if (o.siege?.active) {
-    overlay.actor(top,building,{name:building?.name||def.name,ratio:o.siege.hp/100,target,enemy:true,priority:target?10:5});
-  } else if (!route&&(hot||(!cut&&objectLabelAlpha(game,o)>.3))) {
+  if (!o.siege?.active&&!route&&(hot||(!cut&&objectLabelAlpha(game,o)>.3))) {
     overlay.tag(top,def.label||def.name,hot?8:1,hot?'select':'resource');
   }
-  if (hot) scene.ring(x,z,Math.max(.44,fw*.54),target?0xf25336:0xffd45b);
+  if (hot&&!building) scene.ring(x,z,Math.max(.44,fw*.54),target?0xf25336:0xffd45b);
 }
 
 export function scenery(scene) {
