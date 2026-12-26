@@ -4,6 +4,11 @@ import { estates,streetName } from './estates.js';
 import { attractions } from './attractions.js';
 import { districtModels } from './districts.js';
 
+import { highStreet } from '../precincts/hawkers.js';
+import { residential } from '../precincts/residential.js';
+import { retail } from '../precincts/malls.js';
+
+const landmarks={...retail,...residential,...highStreet};
 const designs={...estates,...attractions,...districtModels};
 const ready=new Map();
 
@@ -12,7 +17,7 @@ export function neighbourhood(o,lod) {
   if(!key)return null;
   const cache='neighbourhood/'+key+'/'+Number(lod);
   if(ready.has(cache))return ready.get(cache);
-  const design=street?[(m,l)=>streetName(m,street,l),2.175,1.575]:designs[key];
+  const design=street?[(m,l)=>streetName(m,street,l),2.175,1.575]:key.startsWith('landmark-')?landmarks[key.slice(9)]:designs[key];
   if(!design)return null;
   const [draw,w,h,s=1,motion]=design;
   const model=[m=>draw(m,lod),w,h,s,cache,lod?null:motion];
