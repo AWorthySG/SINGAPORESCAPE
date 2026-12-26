@@ -1,6 +1,8 @@
 // Replicas live on their own mesh. They cannot change either hand or the
 // character's saved outfit. Reuse the action rig at rest, leaving off arms.
 import { CLASSES } from '../data/classRoster.js';
+import { TRAIL_BY_ITEM } from '../data/hiddenTrails.js';
+import { keepsake } from './trails/finds.js';
 import { ITEMS } from '../data/items.js';
 import { isTome } from '../data/classes.js';
 import { wield } from '../preview-3d/classPoses.js';
@@ -212,7 +214,7 @@ function cartridges(m,rifle,c,accent) {
 
 export const canDisplayItem=id=>{
   const it=ITEMS[id];
-  return !!(it?.equip||it?.roundKind||it?.tags?.includes('ammo'));
+  return !!(TRAIL_BY_ITEM.has(id)||it?.equip||it?.roundKind||it?.tags?.includes('ammo'));
 };
 function make(id){
   const item=ITEMS[id],eq=item?.equip;
@@ -221,7 +223,9 @@ function make(id){
   m.rack=true;
   const c=finish(id)||pigment(item.color,family[eq?.family]||steel);
   const gem=gemColour(id);
-  if(item.roundKind) cartridges(m,item.roundKind==='rifle',c,gem);
+  const trail=TRAIL_BY_ITEM.get(id);
+  if(trail)keepsake(m,trail.id);
+  else if(item.roundKind) cartridges(m,item.roundKind==='rifle',c,gem);
   else if(!eq||eq.slot==='ammo'||id.includes('quiver'))arrows(m,id.includes('quiver'),c,gem);
   else if(eq.slot==='weapon')trophyWeapon(m,eq,c,gem);
   else armour(m,id,eq,c,gem);

@@ -38,6 +38,7 @@ export function activityModel(game,original,subject,opts={}) {
       stop();return false;
     }
     last=now;
+    opts.onDraw?.(subject,canvas);
     if(!calm&&!pending&&time<limit){
       pending=true;
       requestGameFrame(step);
