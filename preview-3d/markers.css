@@ -1,0 +1,40 @@
+/* A small selection of projected nameplates keeps the street readable. */
+#markers { overflow: hidden; }
+#markers .pin, #markers .pop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font: 900 clamp(13px, 1vw, 16px)/1.2 Nunito, system-ui, sans-serif;
+}
+#markers .pin {
+  padding: 5px 10px;
+  max-width: 46vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #173c41ed;
+  color: #fff7df;
+  border: 1.5px solid #fff1be;
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: 0 2px 3px #17353e55;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#markers .pin.goal { color: #173c41; background: #ffdc84; border-color: #493128; }
+#markers .pin.lock { border-color: #ffc55b; background: #652e32; color: #fffcec; }
+#markers .pin b { display: block; height: 5px; margin: 3px 0 1px; border-radius: 6px; background: linear-gradient(to right,#9af6ad var(--left-hp),#281d29 var(--left-hp)); }
+#markers .pin b[hidden] { display: none; }
+#markers .pop {
+  color: #fff3ae;
+  font-size: 22px;
+  font-weight: 1000;
+  text-shadow: 1.5px 1.5px #462427,1.5px -1.5px #462427,-1.5px 1.5px #462427,-1.5px -1.5px #462427,0 3px 2px #30121b55;
+}
+#markers .pop.hurt { color: #ff998e; }
+#roll:disabled, #swap:disabled { opacity: .57; cursor: default; }
+#world.aim { cursor: pointer; }
+#needle { transform-origin: center; }
+@media (max-height:500px) {
+  #markers .pin { padding: 4px 7px; }
+}

@@ -36,7 +36,6 @@ const PRELOAD_START = '<!-- modulepreload: the whole static import graph (node t
 const PRELOAD_END = '<!-- /modulepreload -->';
 const ENTRY_TAG = '<script type="module" src="src/main.js"></script>';
 const STYLE_LINK = /^[ \t]*<link rel="stylesheet" href="(styles\/[\w.-]+\.css)" \/>\r?\n/gm;
-const PREVIEW_TAG = '<script type="module" src="../src/preview-25d/main.js"></script>';
 // index.html's island preload (see src/data/launchIsland.js), which asks for nothing until it names a file.
 const ISLAND_FILE = "const islandFile = '';";
 const PACK_VERSION_MARKER = '__AWA_CONTENT_PACK_VERSION__';
@@ -131,17 +130,18 @@ export function writeContentPack(out, maxPartBytes = 4 * 1024 * 1024) {
   return version;
 }
 
-function buildPreview(out) {
-  const dir = 'preview-25d';
+function buildPreview(out, dir) {
+  const tag = `<script type="module" src="../src/${dir}/main.js"></script>`;
   const html = readFileSync(join(ROOT, dir, 'index.html'), 'utf8');
-  if (!html.includes(PREVIEW_TAG)) throw new Error(`preview-25d/index.html has no ${PREVIEW_TAG}`);
-  const script = esbuild(['src/preview-25d/main.js', '--bundle', '--format=esm', '--minify',
+  if (!html.includes(tag)) throw new Error(`${dir}/index.html has no ${tag}`);
+  const script = esbuild([`src/${dir}/main.js`, '--bundle', '--format=esm', '--minify',
     '--legal-comments=none', '--log-level=warning']);
   const file = `preview-${hash8(script)}.js`;
   mkdirSync(join(out, dir));
   cpSync(join(ROOT, dir, 'preview.css'), join(out, dir, 'preview.css'));
+  if (dir === 'preview-3d') cpSync(join(ROOT, dir, 'markers.css'), join(out, dir, 'markers.css'));
   writeFileSync(join(out, dir, file), script);
-  writeFileSync(join(out, dir, 'index.html'), html.replace(PREVIEW_TAG, `<script type="module" src="${file}"></script>`));
+  writeFileSync(join(out, dir, 'index.html'), html.replace(tag, `<script type="module" src="${file}"></script>`));
 }
 
 /** Builds the site into `out` and returns what it wrote (paths relative to `out`). */
@@ -249,7 +249,8 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
   sw = sw.replace('const RELEASE_FILES = [];', 'const RELEASE_FILES = ' + JSON.stringify(published) + ';');
   writeFileSync(join(out, 'sw.js'), sw);
 
-  buildPreview(out);
+  buildPreview(out, 'preview-25d');
+  buildPreview(out, 'preview-3d');
 
   const size = (f) => readFileSync(join(out, f)).length;
   const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
