@@ -1,6 +1,7 @@
 // Read-only models for the field guide. A subject belongs to one open page,
 // never to a creature in the world. No attacks, target locks or item changes.
 import { travelModel } from './travel.js';
+import { squad } from './squad.js';
 import { rehearsal } from './rehearsal.js';
 import { catchModel, hasCatchModel } from '../preview-3d/models/catches.js';
 import { NPCS } from '../data/npcs.js';
@@ -23,7 +24,7 @@ function animal(m,s,t) {
   const def=s.def||NPCS[id];
   if(!def)return;
   const age=(t%2.4)/2.4;
-  const n={npcId:id,artId:s.artId,def,hp:100,maxHp:100,phaseNumber:phase+1,
+  const n={npcId:id,artId:s.artId,def,hp:100,maxHp:100,phaseNumber:phase+1,enraged:phase>0,
     windup:mode==='attack'&&age>.17&&age<.369};
   const model=speciesFor(n);
   if(!model)return;
@@ -85,6 +86,7 @@ function bounds(m,tilt) {
 export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   const s=subject;
   m.reset();
+  if(s.type==='squad')return squad(game,m,s,time,width,height);
   if(s.type==='drill')return rehearsal(game,m,s,time,width,height);
   if(s.type==='animal')animal(m,s,time);
   else if(s.type==='pet')pet(m,s,time);

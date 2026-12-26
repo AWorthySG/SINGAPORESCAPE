@@ -67,7 +67,7 @@ export class Portrait {
     const width=Math.max(1,Math.round(w*fit)),height=Math.max(1,Math.round(h*fit));
     if(subject){
       const cam=displayModel(game,this.mesh,subject,time,yaw,tilt,width,height);
-      return !!cam&&this.copy(ctx,cam,subject.floor||0,this.mesh.count);
+      return !!cam&&this.copy(ctx,cam,subject.floor||0,subject.actorsEnd??this.mesh.count);
     }
     const focal=height*zoom;
     const c=Math.cos(tilt),s=Math.sin(tilt);

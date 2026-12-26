@@ -57,7 +57,7 @@ function battleScene(ui, island, minimise) {
   const view = createRaidView(dialog.querySelector('.is-board'), action => {
     const id = island.social.raid?.id;
     if (!id || !island.command({ op: 'raid.act', id, action })) notice('Reconnecting…');
-  });
+  }, game);
   return {
     notice,
     update(frame) {

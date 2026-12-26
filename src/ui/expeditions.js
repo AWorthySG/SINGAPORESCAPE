@@ -1,3 +1,4 @@
+import { expeditionModels } from './combatModels.js';
 import { raidCampaignPanel } from './raidCampaign.js';
 import { cancelGameFrame, requestGameFrame } from '../core/loop-controller.js';
 import { CLASS_BY_ID } from '../data/classes.js';
@@ -367,6 +368,7 @@ function fight(ui, root, modal, run, done, leave) {
   const hero = mounted ? el(lanes, 'canvas', 'runner') : art(lanes, heroArt(run.cls), 'runner');
   if (mounted) { hero.width = 240; hero.height = 128; }
   const driver = mounted && hero.getContext('2d');
+  const models = expeditionModels(ui.game,stage,run,sprite,reduce);
   const panel = el(root, 'div', 'panel');
   const top = el(panel, 'div', 'tools');
   const room = el(top, 'strong');
@@ -426,7 +428,8 @@ function fight(ui, root, modal, run, done, leave) {
     call.classList.toggle('urgent', run.danger === 7);
     timer.style.transform = 'scaleX(' + (run.danger ? (run.next - run.elapsed) / run.windup : 0) + ')';
     hero.style.left = (run.lane * 100 / 3) + '%';
-    if (driver) {
+    const rendered = models?.draw();
+    if (!rendered && driver) {
       driver.clearRect(0, 0, hero.width, hero.height);
       drawRide(driver, run.cls, 120, 116, 104, 1, run.elapsed, !reduce);
     }
@@ -451,7 +454,9 @@ function fight(ui, root, modal, run, done, leave) {
   }
   function input(action) {
     if (!active() || paused || action == null) return;
+    const previous=run.lastStrike;
     expeditionAction(run, action);
+    models?.action(action,previous);
     draw();
   }
   function pause() {

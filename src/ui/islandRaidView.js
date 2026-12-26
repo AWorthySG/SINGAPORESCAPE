@@ -12,6 +12,7 @@ import { arenaFlightProgress, arenaShot, arenaVolley, captureArenaHands } from '
 import { drawFlight } from '../render/skills/flight.js';
 import { duelSkill } from './duelSkills.js';
 import { drawClassHero, swingActor } from './title.js';
+import { strikeInfo } from './combatModels.js';
 import { motionReduced } from './uifx.js';
 
 const moves = ['attack', 'skill', 'guard', 'aid'];
@@ -46,6 +47,7 @@ function formation(width, height, count) {
   const boss = Math.min(width * (wide ? .28 : .49), height * (wide ? .64 : .35), 310);
   const size = Math.max(18, Math.min(cell * .59, height * (wide && single ? .43 : .24), 110));
   return {
+    width, height,
     x: width * (wide ? .78 : .5), y: height * (wide ? .54 : .262), boss, size,
     point(i) {
       if (!wide) return [(width - span) / 2 + (i + .5) * cell, height * .77 + Math.sin((i + .5) / count * Math.PI) * height * .055];
@@ -178,6 +180,22 @@ function fighter(ctx, frame, slot, p, index) {
   }
   const tx = (l.x - x) / scale, ty = (l.y - y) / scale;
   actor.elevation = (ty + 17) / (Math.hypot(tx, ty + 17) || 1);
+  if (frame.subject) {
+    const u = age / (actor.playback?.duration || 475);
+    const active = u < 1 && p.hp > 0;
+    const next = slot.incoming?.at;
+    if (active) a.model ??= strikeInfo(p.cls, a.skill.id, actor.swings, a.attack, a.volley);
+    const elapsed = time - slot.changed;
+    frame.subject.team.push({
+      x, y, size:l.size, classId:p.cls, mine:p.id === mine, down:p.hp <= 0, guard,
+      hurt:slot.delta < 0 ? ratio(235-elapsed,235) : 0,
+      walk:active && a.close && (age < 160 || age > 323) && !calm ? 1 : 0,
+      ...(active ? { ...a.model, u } : null),
+      incoming:next && now <= next && target ? ratio(370-(next-now),370) : 0,
+    });
+    if (slot.delta && elapsed < 880) frame.subject.numbers.push([slot.delta,x,y-l.size*.87-(calm?0:elapsed/44),l.size]);
+    return;
+  }
   ctx.save();
   ctx.translate(x, y); ctx.scale(scale, scale);
   if (p.hp <= 0) ctx.globalAlpha = .4;
@@ -297,12 +315,26 @@ function paint(ctx, frame, slots, boss) {
   const tone = warning ? danger : raid.phase === 2 ? '#ffbe77' : '#fff1c5';
   ring(ctx, l.x, y, l.boss * .56, tone);
   if (warning) ring(ctx, l.x, y, l.boss * .63, gold, ratio(warning.hitsAt - now, warning.hitsAt - warning.startedAt));
-  drawCreature(ctx, raid.bossId, l.x, l.y, {
+  const { subject, view, layer } = frame;
+  if (subject) subject.foe = {
+    id:raid.bossId, x:l.x, y, size:l.boss*.901, hp:raid.hp, maxHp:raid.maxHp,
+    attack:attack>=0 && attack<=1 ? attack : 0, windup:!!warning, phase:raid.phase,
+    hurt:boss.delta < 0 ? ratio(240-(time-boss.changed),240) : 0,
+  };
+  else drawCreature(ctx, raid.bossId, l.x, l.y, {
     boss: true, sprite: def.sprite, family: def.family, color: def.color, scale: l.boss / 36,
     fx: -1, time, calm, windup: !!warning, windAge: now - warning?.startedAt,
     attackK: attack >= 0 && attack <= 1 ? attack : -1,
   });
   raid.players.forEach((p, i) => fighter(ctx, frame, slots.get(p.id), p, i));
+  if (subject) {
+    if (!view.portrait(layer,{subject,time:calm ? 0 : time/1000})) {
+      ctx.clearRect(0,0,l.width,l.height);
+      return paint(ctx,{...frame,subject:null},slots,boss);
+    }
+    ctx.drawImage(layer.canvas,0,0,l.width,l.height);
+    for (const number of subject.numbers) value(ctx,...number);
+  }
   if (raid.combo && !calm) tandem(ctx, frame);
   if (boss.delta && time - boss.changed < 650) value(ctx, boss.delta, l.x, l.y - l.boss * .39, l.boss);
 }
@@ -353,7 +385,7 @@ export function raidPrompt(raid, me, now) {
   return [event ? raid.event.text : 'Keep attacking', raidKit(me.cls).description];
 }
 
-export function createRaidView(parent, send) {
+export function createRaidView(parent, send, game = null) {
   const root = document.createElement('section');
   root.className = 'ir-view';
   root.setAttribute('aria-label', 'Party boss battle');
@@ -375,6 +407,7 @@ export function createRaidView(parent, send) {
   parent.appendChild(root);
   const find = selector => root.querySelector(selector);
   const stage = find('.ir-stage'), canvas = find('canvas'), ctx = canvas.getContext('2d');
+  const layer = document.createElement('canvas').getContext('2d');
   const tray = find('.ir-actions'), count = find('.ir-clock b');
   const tell = find('.ir-tell'), alert = tell.querySelector('strong'), detail = tell.querySelector('span');
   const bar = tell.querySelector('i'), notice = find('.ir-announce');
@@ -468,7 +501,10 @@ export function createRaidView(parent, send) {
     }
     if (!layout || !ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    paint(ctx, { raid, time, now, mine, layout, calm }, slots, boss);
+    const view = game?.camera?.view3d;
+    const subject = layer && view?.portrait ? { type:'squad', width:layout.width, height:layout.height,
+      calm, team:[], numbers:[] } : null;
+    paint(ctx, { raid, time, now, mine, layout, calm, subject, layer, view }, slots, boss);
   }
   function size() {
     if (!raid) return;
@@ -477,6 +513,7 @@ export function createRaidView(parent, send) {
     const pixel = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2200000 / (w * h)));
     canvas.width = Math.round(w * pixel); canvas.height = Math.round(h * pixel);
     ctx?.setTransform(pixel, 0, 0, pixel, 0, 0);
+    if (layer) { layer.canvas.width=canvas.width; layer.canvas.height=canvas.height; }
     layout = formation(w, h, raid.players.length);
     calm = motionReduced();
   }
