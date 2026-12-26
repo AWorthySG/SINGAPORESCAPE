@@ -4,6 +4,7 @@ import {tackleForItem} from '../../data/fishingWaters.js';
 import {collection} from './collections.js';
 import {MONSOON_RELICS} from '../../data/monsoonRelics.js';
 import {monsoonRelic} from './relics.js';
+import {carved,woodenBird,souvenir} from './carvings.js';
 import {light} from '../winter/lights.js';
 import {dessert} from '../winter/bakery.js';
 import {folded} from '../winter/paper.js';
@@ -43,6 +44,8 @@ function kind(id,item){
   const piece=collectible(id,item);
   if(piece)return piece;
   if(Object.hasOwn(MONSOON_RELICS,id))return 'bossrelic';
+  if(carved(id))return 'carved';
+  if(id==='bamboo_decoy')return 'decoy';
   if(item.parade)return 'bulb';
   if(item.christmasGift)return 'gift';
   if(item.christmas && collection(id)?.role==='treat')return 'dessert';
@@ -103,6 +106,8 @@ export function supply(m,id,item,kind,damage=0){
   switch(kind){
     case 'dish':case 'kite':case 'orchid':case 'furniture':case 'relic':return collected(m,id,item,kind);
     case 'bossrelic':return monsoonRelic(m,id);
+    case 'carved':return souvenir(m,id);
+    case 'decoy':return woodenBird(m,true);
     case 'bulb':return light(m,id);
     case 'dessert':return dessert(m,collection(id));
     case 'card':return folded(m,collection(id));

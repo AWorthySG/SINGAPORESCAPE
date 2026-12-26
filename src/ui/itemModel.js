@@ -3,6 +3,7 @@
 import {getItem} from '../data/items.js';
 import {glyphDetails,GLYPH_TIERS,CHARM_GRADES,charmId,glyphId} from '../data/enchanting.js';
 import {gadgetFxText,GRADES,GADGET_KINDS} from '../data/tinkering.js';
+import {ISLAND_GATHERING} from '../data/islandGathering.js';
 import {CRAFT} from '../data/crafting.js';
 import {MONSOON_BOSSES} from '../data/monsoonHunts.js';
 import {COOKING} from '../data/cooking.js';
@@ -35,6 +36,20 @@ export function showItemModel(anchor,game,id,opts={}){
     const modes=[['active',labels[0]],['idle',labels[1]]];
     return showModel(anchor,game,{type:'appliance',id,name,mode:'active',modes},
       {angle:-.413,tilt:.349,caption:name+' · Preview only'});
+  }
+  const carving=ISLAND_GATHERING.find(o=>o.result===id);
+  if(carving){
+    const recipe=CRAFT.find(o=>o.result===id);
+    const modes=[['carving','Carving'],['tree',carving.treeName],['rock',carving.mineralName]];
+    const stock=key=>(game.inventory?.count?.(key)||0)+' carried';
+    const captions={
+      carving:name+' · Crafting '+recipe.level+' · Chisel',
+      tree:carving.treeName+' · 2 × '+getItem(carving.logs).name+' · '+stock(carving.logs),
+      rock:carving.mineralName+' · 1 × '+getItem(carving.stone).name+' · '+stock(carving.stone),
+    };
+    const animate=id==='saga_gasing'||id==='trumpet_kebaya_fan'||id==='pulai_lantern';
+    return showModel(anchor,game,{type:'carving',name,id,mode:'carving',modes,captions,
+      tree:carving.tree,rock:carving.rock},{angle:-.231,tilt:.277,animate,caption:captions.carving});
   }
   if(id.startsWith('relic_')){
     const boss=MONSOON_BOSSES.find(o=>o.id===id.slice(6));

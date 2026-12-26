@@ -29,6 +29,7 @@ import { stationModel } from './rail/index.js';
 import { dollhouse } from './city/room.js';
 import { furniturePiece } from './city/decor.js';
 import { paradeTree,treeHit } from './winter/tree.js';
+import { souvenir } from './items/carvings.js';
 import { monsoonRelic } from './items/relics.js';
 import { movingItem } from './items/series.js';
 import { pottery } from './items/pottery.js';
@@ -145,6 +146,11 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
     if(s.mode==='fir')paradeTree(m,s,time);
     else if(s.mode==='lamp')replica(m,s.light);
     else animal(m,{id:s.id,mode:'attack'},time);
+    if(s.current!==s.mode){s.current=s.mode;s.bounds=null;}
+  }
+  else if(s.type==='carving'){
+    if(s.mode==='carving')souvenir(m,s.id,time);
+    else source(game,m,{id:s[s.mode]},time);
     if(s.current!==s.mode){s.current=s.mode;s.bounds=null;}
   }
   else if(s.type==='relic'){
