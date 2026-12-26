@@ -46,8 +46,8 @@ export function monkey(m,p) {
 
 export function mammal(m,p) {
   const {c,k,t,step,hit,key}=p;
-  const rat=key==='rat',otter=key==='smooth_otter',hound=key.includes('dog'),deer=key==='sambar_deer';
-  const long=otter||rat||key==='civet',h=deer?.478:long?.281:.397;
+  const rat=key.endsWith('rat'),otter=key.endsWith('otter'),hound=key.includes('dog'),deer=key==='sambar_deer';
+  const long=otter||rat||key.endsWith('civet'),h=deer?.478:long?.281:.397;
   const head=h+(deer?.483:long?.15:.254)-hit*.131;
   const reach=.35+.106*hit;
   const tail=.171*Math.sin(t*5);
@@ -63,7 +63,7 @@ export function mammal(m,p) {
   m.ellipsoid(0,head,reach,.274,.256,.241,c,11,6);
   if (rat||otter) ears(m,.218,head+.18,reach-.046,rat?.146:.071,c,rat?rose:k);
   for (const d of sides) {
-    if (hound||deer||key==='civet') {
+    if (hound||deer||key.endsWith('civet')) {
       m.group(d*.2,head+.168,reach-.066,0,()=>{
         m.frustum(0,0,0,.123,.026,.269,c,6);
         m.tri([-.079,-.047,.076],[.071,-.047,.076],[0,.112,.034],rose);
@@ -79,7 +79,7 @@ export function mammal(m,p) {
       m.rod(x,h,z,x,.096,foot,long?.066:.071,c,6);
       m.ellipsoid(x,.068,foot+.029,.085,.063,.104,deer?dark:rat?rose:k,7,4);
     }
-    if (key==='civet') m.ellipsoid(.119*d,head+.025,reach+.178,.123,.099,.061,dark,7,4);
+    if (key.endsWith('civet')) m.ellipsoid(.119*d,head+.025,reach+.178,.123,.099,.061,dark,7,4);
     eye(m,.119*d,head+.03,reach+.216,.046,hound);
     if (!hound) cheek(m,d*.186,head-.034,reach+.162,.045);
     m.ellipsoid(.055*d,head-.076,reach+.205,.111,.096,.115,k,8,4);

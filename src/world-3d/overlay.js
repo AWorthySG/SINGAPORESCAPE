@@ -1,3 +1,4 @@
+import { drawBreathBar } from '../render/diveart.js';
 import { damageNumber } from '../core/utils.js';
 import { splatMotion } from '../render/juice.js';
 import { clamp } from '../preview-3d/camera.js';
@@ -135,5 +136,14 @@ export class Overlay {
     this.labels.sort((a,b)=>b.priority-a.priority||b.at.scale-a.at.scale);
     for (const row of this.labels) this.place(g,row);
     this.hits(g);
+    if (game.player.action?.type==='dive') {
+      const p=this.scene.heroPos;
+      const at=this.scene.view.onScreen(p.x,p.y+1.56+p.life,p.z);
+      if (at) {
+        g.save(); g.translate(at.x,at.y-19); g.scale(1.275,1.275);
+        drawBreathBar(g,game,0,0,this.scene.now);
+        g.restore();
+      }
+    }
   }
 }

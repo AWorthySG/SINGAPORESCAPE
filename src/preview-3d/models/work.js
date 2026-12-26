@@ -1,3 +1,4 @@
+import { obstacleHands, tradeHands } from './activities.js';
 import { arm } from './joints.js';
 import { loop, steel, silver, ink, gold, pearl, leather, brass, sides, stroke } from './figure.js';
 import { basket } from './tools.js';
@@ -33,7 +34,7 @@ function fishing(m,p) {
     return;
   }
   if (id.includes('cage')) {
-    const d=.814-.55*q*(haul?1:0);
+    const d=Math.max(.706,p.reach||.912)*(1-(haul?.48*q:0));
     m.rod(...root,0,.241,d,.013,leather,5);
     for (let i=0;i<3;i++) m.frustum(0,.095+.107*i,d,.242,.208,.029,brass,9);
     for (let i=0;i<7;i++) {
@@ -64,7 +65,7 @@ function fishing(m,p) {
   m.rod(-.239,y+.014,.538,-.117,y+.014,.538,.089,ink,9);
   const distance=Math.max(.671,p.reach||1.626);
   const k=throwing?Math.min(1,t*1.61):haul?1-t:1;
-  const end=[root[0]*(1-k),.071+(1-k)*(.478+Math.sin(t*3.14)*.13),tip[2]*(1-k)+distance*k];
+  const end=[root[0]*(1-k),.071+(p.bank||0)*k+(1-k)*(.478+Math.sin(t*3.14)*.13),tip[2]*(1-k)+distance*k];
   stroke(m,[tip,[(tip[0]+end[0])/2,(tip[1]+end[1])*.468,(tip[2]+end[2])/2],end],.008,0xd2ebe4,4);
   m.ellipsoid(...end,.051,.081,.048,0xea4741,7,4);
   m.frustum(end[0],end[1]-.038,end[2],.047,.056,.054,pearl,7);
@@ -77,9 +78,9 @@ function fishing(m,p) {
 export function work(m,p) {
   const {work:id,t,ready:a,release:q}=p;
   if (id.startsWith('fish_')) return fishing(m,p);
-  if (id.startsWith('agility_')) {
-    for (const d of sides) hand(m,p,d,[d*(.728-.259*a),.669+.237*d*Math.sin(6.28*t),.188+q*.32]);
-  } else if (/mine|smith|build|farm_dig|excavate/.test(id)) {
+  if (id.startsWith('agility_')) return obstacleHands(m,p);
+  if (tradeHands(m,p)) return;
+  if (/mine|smith|build|farm_dig|excavate/.test(id)) {
     const high=/mine|farm_dig|excavate/.test(id);
     const pos=hand(m,p,-1,[-.421+.254*q,.586+.523*a-.077*q,.276+.259*q]);
     hand(m,p,1,[.41-.264*q,.519+.073*a,.366+.061*q]);
@@ -95,7 +96,7 @@ export function work(m,p) {
     },1,.157);
   } else if (id==='pray'||id==='rest'||id==='offer'||id==='bury') {
     for (const d of sides) hand(m,p,d,[d*(.292-.181*q),.568+.176*q,.427]);
-  } else if (id==='cook'||id==='stir'||id==='herb'||id==='smelt'||id==='serve'||id==='kiln'||id==='firemake') {
+  } else if (id==='cook'||id==='stir'||id==='herb'||id==='smelt'||id==='kiln'||id==='firemake') {
     const pot=hand(m,p,1,[.27,.448,.482]);
     m.group(...pot,0,()=>{
       m.frustum(-.182,.022,.106,.151,.246,.171,id==='kiln'?0xbb5f34:ink,10);
@@ -108,10 +109,16 @@ export function work(m,p) {
     for (const d of sides) hand(m,p,d,[d*(.642-.434*q),.6+.171*a,.211+.447*q]);
     m.frustum(0,.893,-.421,.141,.12,.712,steel,10);
     m.frustum(0,1.223,-.421,.125,.097,.096,gold,8);
-  } else if (id==='photo_frame') {
+    for (const d of sides) {
+      loop(m,.166*d,1.052,.372,.154,.123,.021,steel,12);
+      m.rod(.313*d,1.059,.362,.417*d,1.041,-.041,.019,ink);
+      m.ellipsoid(.144*d,.082,.211,.15,.058,.246,0x2776ab,9,5);
+    }
+  } else if (id==='photo_frame'||id==='photo_snap') {
     for (const d of sides) hand(m,p,d,[d*.218,.811,.444]);
     m.block(0,.894,.518,.392,.235,.201,ink);
     m.rod(0,.881,.598,0,.881,.758,.099,steel,10);
+    if (id==='photo_snap'&&q>.628) m.ellipsoid(.131,1.01,.651,.049,.059,.074,pearl,7,4);
   } else {
     const pt=hand(m,p,1,[.361,.434,.352]);
     m.group(...pt,0,()=>basket(m),.767);

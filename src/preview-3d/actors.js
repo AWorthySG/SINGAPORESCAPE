@@ -17,7 +17,7 @@ export function hero(m, p = {}) {
   const id = Object.hasOwn(wardrobes,p.classId) ? p.classId : p.tool==='bow' || p.tool==='shortbow' ? 'archer' : 'swordsman';
   const axe = p.tool==='axe'||p.gather==='woodcut', melee = axe || !!p.gather || (CLASS_BY_ID[id]?.style||'melee')==='melee';
   const skill=ABILITY_BY_ID[skillId];
-  const pace = time * 13, stride = Math.sin(pace) * walk;
+  const pace = p.pace??time * 13, stride = p.obstacle?.step??Math.sin(pace) * walk;
   const tuck = Math.sin(dodge * Math.PI);
   const ready = ease(swing,0,.28)-ease(swing,.28,.53);
   const release = ease(swing,.28,.53)-ease(swing,.58,1);
@@ -28,7 +28,7 @@ export function hero(m, p = {}) {
   const defence = skill && (skill.kind==='heal' || skill.kind==='guard');
   const power = skill?.key==='B' || skillId==='assassinate';
   const side = p.hitIndex % 2 && p.kit?.dual!==false ? 1 : -1;
-  const lunge = melee && !defence ? release * (power ? .16 : .087) : 0;
+  const lunge = melee && !defence && !p.obstacle ? release * (power ? .16 : .087) : 0;
   // Keep the sight line fixed while the trigger breaks. A crouch translates
   // both the eye and stock, and the boots stay planted through the recoil.
   const dip = skillId==='ghillie' ? .11 : skillId==='dive_roll' ? .1 :
@@ -46,7 +46,7 @@ export function hero(m, p = {}) {
   // at both ends. The weapon and cape travel with their own hand and collar.
   m.group(slip, .785 + .14 * tuck + .189*Math.sin(dive*Math.PI), lunge - .066 * hurt, 0, () => {
     m.group(0, -.785, 0, 0, () => {
-      boots(m, stride, Math.cos(pace) * walk);
+      boots(m, stride, p.obstacle?.foot??Math.cos(pace) * walk);
       m.group(0, bob, 0, 0, () => {
         smile(m, hurt);
         costume(m, id, time, walk,p.kit);
@@ -54,7 +54,7 @@ export function hero(m, p = {}) {
         const start=m.count,kit=p.gather?null:p.kit;
         const grip=kit?.grip||id;
         hands(m, {id:grip, kit, time, skill:skillId, t:swing, ready, release, active, stride, tuck,
-          work:p.gather,bend:p.bend,reach:p.reach,caught:p.caught,
+          work:p.gather,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,bank:p.bank,
           side, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[id][2]});
         if (kit?.main && !['rogue','pistoler','corsair','brawler','ninja','monk'].includes(grip)) metal(m,start,kit.main);
       }, 1, lean, -.047 * stride * (1-active));

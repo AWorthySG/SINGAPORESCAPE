@@ -1787,11 +1787,13 @@ export function heroAnimFrame(game, now) {
       if (!p.isMoving) faceWork(p, cross.target);
     }
     frame = sampleHeroClip(cross.id, crossAge / dur(crossClip), { kind: 'skill', ...held });
+    frame.workTarget = cross.target;
     st.one = null;
   } else if (cuePlaying) {
     workCue.start ??= now;
     faceWork(p, workCue.target);
     frame = sampleHeroClip(workCue.id, workAge / dur(workClip), { kind: 'skill', tool: workCue.prop, ...held });
+    frame.workTarget = workCue.target;
     st.one = null;
   } else if (working) {
     st.prevAt = true;

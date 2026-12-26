@@ -1,3 +1,5 @@
+import { divePose } from '../render/diver.js';
+import { obstaclePose } from '../preview-3d/models/activities.js';
 import { gearFor } from './kit.js';
 import { TILE } from '../config.js';
 import { hero } from '../preview-3d/actors.js';
@@ -40,11 +42,12 @@ export function prepareHero(scene,frame,dt) {
   const dist=prev?Math.hypot(prev.x-x,prev.z-z):0;
   const work=frame?.kind==='skill'?frame.id:null;
   const fighting=frame?.kind==='combat';
-  const target=work?p.action?.obj:fighting?frame.rideTarget||p.swingAim?.target||p.target:p.isMoving?null:p.target;
-  let yaw=yawOf(frame?.look?.facing||p.facing),reach;
+  const target=work?frame.workTarget||p.action?.obj:fighting?frame.rideTarget||p.swingAim?.target||p.target:p.isMoving?null:p.target;
+  let yaw=yawOf(frame?.look?.facing||p.facing),reach,bank;
   if (target) {
     const pos=position(target);
     reach=Math.hypot(pos.x-x,pos.z-z);
+    if (work&&reach>0) bank=elevation(game.world,pos.x,pos.z)-y;
     if (reach>.001) yaw=Math.atan2(pos.x-x,pos.z-z);
   }
   if (p.quickStep) yaw=Math.atan2(p.quickStep.x,p.quickStep.y);
@@ -63,9 +66,18 @@ export function prepareHero(scene,frame,dt) {
   const vehicle=!work&&['grab_driver','bus_captain','delivery_rider'].includes(classId);
   const scale=vehicle?.8:.853;
   const walk=p.animMove??(p.isMoving?1:0);
-  const state={x,y,z,yaw,scale,step,time:scene.calm&&!walk?0:clock,walk,travel,skillId,classId,kit,
-    gather:work,reach,vehicle,dodge,caught:frame?.fish?.id,bend:frame?.ch?.bend,hurt:hurtOf(p),...pose};
-  state.life=work&&/^agility_(jump|hop|zip|rope)/.test(work)?.45*Math.sin(Math.PI*frame.u):0;
+  const phase=clamp(frame?.u||0,0,1);
+  const obstacle=work?.startsWith('agility_')?obstaclePose(work.slice(8),phase,scene.calm):null;
+  const diving=scene.renderer._divePose=divePose(game,frame,scene.now,scene.renderer._divePose);
+  const state={x,y,z,yaw,scale,step,phase,obstacle,diving,time:scene.calm&&!walk?0:clock,walk,travel,skillId,classId,kit,
+    gather:work,reach:work&&reach!=null?reach/scale:reach,bank:(bank||0)/scale,kite:p.action?.kite,vehicle,dodge,caught:frame?.fish?.id,bend:frame?.ch?.bend,hurt:hurtOf(p),...pose};
+  state.life=obstacle?.h||0;
+  if (diving) {
+    state.x=diving.x/TILE;
+    state.z=(diving.y+diving.lift)/TILE;
+    state.y=elevation(game.world,state.x,state.z);
+    state.life=diving.hop/TILE-.118-.173*diving.depth;
+  }
   scene.heroPos=state;
   scene.locations.set(p,state);
 }
@@ -75,7 +87,21 @@ export function drawHero(scene) {
   if (!game.player.alive) return;
   const riding=p.vehicle&&p.classId!=='delivery_rider';
   shadows.at(x,z,riding?.94:.488,riding?.78:.345,.45);
-  figures.group(x,y+p.life,z,yaw,()=>hero(figures,p),scale);
+  const a=p.obstacle;
+  if (a||p.diving) {
+    const h=p.diving?.depth||0,pitch=a?.pitch??h*1.064;
+    const offset=a?.z||0;
+    figures.group(x+Math.sin(yaw)*offset,y+p.life+.681*scale,z+Math.cos(yaw)*offset,yaw,()=>{
+      figures.group(0,-.681,0,0,()=>hero(figures,p));
+    },scale,pitch,a?.roll||0);
+    if (p.diving) {
+      scene.ring(x,z,.481+.029*Math.sin(p.time*6),0xa4e4eb,.022);
+      for (let i=0;i<4;i++) {
+        const f=(p.time*1.136+i*.25)%1;
+        figures.ellipsoid(x+.096*Math.sin(6*f)+.302,y+.298+f*.651,z-.164,.027,.031,.027,0xcefaff,6,4);
+      }
+    }
+  } else figures.group(x,y+p.life,z,yaw,()=>hero(figures,p),scale);
   if (game.shadowCloneActive()&&!p.gather) {
     const a=shadowPoint(p);
     figures.group(a.x,y+p.life,a.z,a.yaw,()=>shadowTwin(figures,()=>hero(figures,p)),a.scale);
@@ -127,7 +153,7 @@ function locals(scene,n) {
     w=(model?.w||1.04)*s; h=(model?.h||1.65)*s;
     const build=m=>{
       if (heroAlly) worthling(m,{time:t,walk,swing,hurt});
-      else creature(m,model,n,t,walk,swing,hurt);
+      else creature(m,model,n,t,walk,swing,hurt,calling);
     };
     if (detail||moving&&d<10||heroAlly&&swing) {
       figures.group(x,y,z,yaw,()=>build(figures),s,-hurt*.135,dying*1.35);

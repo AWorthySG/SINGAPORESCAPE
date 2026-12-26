@@ -7,6 +7,7 @@ import { stump } from '../preview-3d/garden.js';
 import { clamp } from '../preview-3d/camera.js';
 import { elevation } from './view.js';
 import { growth, grove, outcrop, shoal, seedOf } from './groves.js';
+import { fieldModel } from './field/index.js';
 import { place, fallen } from './places.js';
 
 function growthKey(o) {
@@ -45,7 +46,8 @@ function drawObject(scene,o,decor) {
   // interactions remain available, even at the lowest orbit angle.
   const hidden=(w,h,depth)=>h>.86&&view.obstructs({x,z,w,d:depth,h:h+y-heroPos.y},heroPos);
   let w=1,h=1.1,box,cut=false;
-  const model=id&&def.type?place(o):null;
+  const field=!decor&&id&&type?fieldModel(o,game,lod):null;
+  const model=!field&&id&&type?place(o):null;
   if (type==='tree') {
     const key=growthKey(o),[height,r]=growth(key);
     const s=.9+.034*((o.x*5+o.y*7)%6);
@@ -72,6 +74,16 @@ function drawObject(scene,o,decor) {
     w=fw; h=o.siege.rebuilding?2:.61;
     instances.put('ruins/'+fw+'/'+fd+'/'+o.siege.rebuilding,m=>fallen(m,fw,fd,o.siege.rebuilding),x,y,z);
     shadows.at(x,z,fw*.61,fd*.6);
+  } else if (field) {
+    const [bake,width,height,state,motion]=field;
+    w=width; h=height;
+    cut=hidden(w,h,fd);
+    const scale=cut?.523:1;
+    w*=scale; h*=scale;
+    instances.put('field/'+id+'/'+state+'/'+Number(lod),bake,x+sway,y,z,0,scale);
+    if (motion) scene.figures.group(x+sway,y,z,0,()=>motion(scene.figures,scene.calm?0:clock+(x+z*7)%11),scale);
+    if (type!=='dive') shadows.at(x,z,w*.534,w*.388,.381);
+    if (type==='range'||type==='fire'||type==='enchant') overlay.light(view.project(x,z,h*.6),.824);
   } else if (model&&!o.portTown&&!o.art?.startsWith('overseas/')) {
     const [bake,width,height,scale=1]=model;
     h=height; w=width;
