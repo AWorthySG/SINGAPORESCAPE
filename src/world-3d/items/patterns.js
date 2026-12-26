@@ -38,6 +38,8 @@ const grades=Object.keys(metals);
 const wood={oak:'iron',willow:'adamant',maple:'orichalcum',yew:'bronze',magic:'starmetal',teak:'bronze',
   rattan:'bronze',serpent:'jade',coral:'orichalcum',orchid:'celestial',dark:'obsidian',twisted:'eclipse',crystal:'empyrean'};
 const workshops={
+  leather_whip:[0x813f27,0xa9632b,0xf3ce8f,'bar'],
+  studded_whip:[0x654039,0x95704f,0xceced6,'rivets'],
   charcoal_wok:[0x363345,0xdc6426,0xffbe55,'sun'],
   ochre_tooth_dagger:[0xdb9147,0x73412e,0xfff7d6,'fang'],
   pontoon_spear:[0x437e86,0xdf8129,0x4bdce1,'reed'],

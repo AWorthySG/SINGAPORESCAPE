@@ -1,7 +1,8 @@
 import {blade,heavyWeapon} from './blades.js';
-import { metal } from './finish.js';
+import {fan,shuriken,gauntlet} from './handwear.js';
+export {shuriken};
 import { arm, ease } from './joints.js';
-import { badge, bead, brass, gleam, gold, ink, leather, pearl, sides, silver, steel, stroke } from './figure.js';
+import { badge, bead, gold, ink, leather, pearl, sides } from './figure.js';
 
 // Z X C B and the alternate technique each have a different point of
 // leverage. Even the very heavy grips follow the exact shaft between palms.
@@ -72,18 +73,6 @@ function hew(m,p) {
   }
 }
 
-export function shuriken(m,size=.145) {
-  m.group(0,0,0,0,()=>{
-    for (let i=0;i<4;i++) m.group(0,0,0,i*Math.PI/2,()=>{
-      for (const d of sides) {
-        m.tri([-.071,0,.027],[0,d*.027,.049],[.063,0,.18],steel);
-        m.tri([0,d*.027,.049],[.082,0,.036],[.063,0,.18],silver);
-      }
-    });
-    m.frustum(0,0,0,.047,.047,.061,ink,9);
-    m.frustum(0,0,0,.025,.025,.063,gold,9);
-  },size/.18);
-}
 function paired(m,p) {
   const {id,t,side,slot:key,ready:r,release:k,stride,trim,active}=p;
   const corsair=id==='corsair', ninja=id==='ninja', claws=id==='brawler';
@@ -105,10 +94,10 @@ function paired(m,p) {
     const hand=[x,y,z];
     arm(m,d,hand,trim);
     if (d===1 && p.kit?.dual===false) continue;
-    const start=m.count;
+    const pat=d===1?p.kit?.otherPattern:p.kit?.pattern;
     if (ninja) {
       if (!(primary&&t>=.53&&t<.897&&key!=='X'&&key!=='C')) {
-        m.group(...hand,0,()=>shuriken(m,.226),1,.633-.396*push,d*.71);
+        m.group(...hand,0,()=>shuriken(m,.226,pat),1,.633-.396*push,d*.71);
       }
     } else if (drink&&d===1) {
       m.group(...hand,0,()=>{
@@ -118,45 +107,15 @@ function paired(m,p) {
       },1,-.696*high,.413*high);
     } else if (corsair) {
       const across=primary?follow:0;
-      m.group(...hand,d*(.336+.959*wind-.277*push-1.3*across),()=>blade(m,id,d,d===1?p.kit?.otherPattern:p.kit?.pattern),.924,
+      m.group(...hand,d*(.336+.959*wind-.277*push-1.3*across),()=>blade(m,id,d,pat),.924,
         .803-.501*wind+.761*push+.288*across-.67*wide,d*(.66*block-.133));
     } else {
       m.group(...hand,d*(.239*(1-push)-(claws?.487:.236)*push),()=>{
-        const glove=(d===1?p.kit?.offType:p.kit?.weaponType)==='monk_gloves';
-        if(glove){
-          const colour=(d===1?p.kit.second:p.kit.main)||0xc54333;
-          m.ellipsoid(0,.028,.082,.143,.139,.135,colour,12,7);
-          m.ellipsoid(-.116*d,-.027,.053,.061,.089,.098,colour,9,5);
-          m.rod(0,0,-.038,0,0,-.117,.116,leather,9);
-          m.rod(0,0,-.062,0,0,-.074,.124,gold,9);
-          badge(m,0,.046,.211,.052,pearl);
-          return;
-        }
-        m.ellipsoid(0,0,.026,.123,.126,.121,claws?0x983721:0xbd7224,10,5);
-        if (palm) m.ellipsoid(0,.071,.102,.101,.156,.057,pearl);
-        for (let i=-1;i<=1;i++) {
-          if (claws) {
-            m.rod(i*.071,.087,.061,i*.083,.089,.221,.022,silver,5);
-            m.tri([i*.083-.027,.09,.212],[i*.083+.027,.11,.212],[i*.101,.044,.313],pearl);
-          } else bead(m,.069*i,.018,.131,.036,gold);
-        }
+        const type=(d===1?p.kit?.offType:p.kit?.weaponType)||(claws?'claws':'knuckles');
+        gauntlet(m,d,type,palm,pat);
       },1,.219-.238*push,d*(claws?-.67*k:.175));
     }
-    if(!corsair)metal(m,start,d===1?p.kit?.second:p.kit?.main);
   }
-}
-function fan(m,spread,col) {
-  const at=(angle,r,depth)=>[r*Math.sin(angle),r*Math.cos(angle),depth];
-  const accent=col||0xc12864;
-  for(let i=0;i<12;i++) {
-    const a=(i/6-1)*spread,b=((i+1)/6-1)*spread,z=i%2?.034:0;
-    m.quad(at(a,.155,z),at(a,.538,z),at(b,.538,.034-z),at(b,.155,.034-z),i%2?accent:0xff7e9c);
-    m.rod(0,-.062,0,...at(a,.583,z),.013,leather,5);
-    m.rod(...at(a,.538,z),...at(b,.538,.034-z),.011,gold,6);
-    if(i%3===0)bead(m,...at(a,.442,z),.025,pearl);
-  }
-  m.rod(0,-.063,0,...at(spread,.586,.034),.014,leather,5);
-  bead(m,0,0,0,.054,gold);
 }
 function ribbon(m,p) {
   const {trim,t,ready:r,release:k,slot,side,active}=p;
@@ -168,14 +127,16 @@ function ribbon(m,p) {
   arm(m,1,[.484+.211*k,.646+.332*k,.21+.357*r],trim);
   if(p.kit?.weaponType==='fan'){
     const spread=1.092-.844*r+.367*k-(folding?.681*v:0);
-    m.group(...hand,.453-r*.81+v*1.167,()=>fan(m,Math.max(.141,spread),p.kit.main),
+    m.group(...hand,.453-r*.81+v*1.167,()=>fan(m,Math.max(.141,spread),p.kit.pattern),
       1,.421-.21*r+.883*k,.63-u*1.67);
     return;
   }
   m.group(...hand,0,()=>{
+    const leatherwork=p.kit?.pattern;
+    const primary=leatherwork?.c||0xe72f71,edge=leatherwork?.edge||gold;
     m.rod(0,0,0,0,.202,.142,.048,leather);
-    bead(m,0,.202,.142,.069,gold);
-    let last=[0,.202,.142];
+    bead(m,0,.202,.142,.069,edge);
+    const lash=[[0,.202,.142,.042,primary]];
     for (let i=1;i<=25;i++) {
       const f=i/25,a=side*(angle*(u-.48)-f*.898);
       const w=folding?.132:high?.76:2.285;
@@ -184,11 +145,12 @@ function ribbon(m,p) {
       const x=-.157+.158*Math.cos(curve)+Math.sin(a)*release;
       const y=.202+.271*Math.sin(curve)-.366*f+.187*r+(high?.921:.277)*v*Math.sin(3.14*f);
       const z=.142+.206*Math.sin(f*Math.PI)+.24*f+Math.cos(a)*release;
-      const next=[x,y,z];
-      m.rod(...last,...next,.043-.03*f,i%5===0?gold:0xe72f71,6);
-      last=next;
+      lash.push([x,y,z,.043-.03*f,i%5===0?edge:primary]);
+      if(leatherwork?.rank>=2&&i%5===0)bead(m,x,y,z,.048-.031*f,leatherwork.gem);
     }
-    bead(m,...last,.045,gold);
+    m.sweep(lash,7);
+    const [x,y,z]=lash.at(-1);
+    bead(m,x,y,z,.045,edge);
   },1,0,.245*(1-active));
 }
 
