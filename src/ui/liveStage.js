@@ -531,10 +531,14 @@ function beginCast(actor, c) {
   if (instant) actor.blend = null;
   // A guard can cancel the recovery without retracting a shot in flight.
   // Dual wielders can lead with either hand, even on consecutive casts.
-  if (volley) actor.shot = { at: c.hit, volley, first: hits?.indexOf(contact) > 0 ? 1 : 0 };
+  if (volley) {
+    const dual = hits?.length > 1;
+    const delay = dual ? Math.max(0, Math.round((Math.max(...hits) - contact) * (c.end - c.hit) / Math.max(1 - contact, .001))) : 0;
+    actor.shot = { at: c.hit, volley, first: hits?.indexOf(contact) > 0 ? 1 : 0, dual, delay };
+  }
   swingActor(actor, c.start, {
     id: skill.id, strike: c.attack, duration: c.end - c.start,
-    start: c.start, key: c.key, contact,
+    start: c.start, key: c.key, contact, hits,
     capture(frame, now) {
       frame.look = { faceX: actor.fx, elevation: actor.elevation };
       // Recover sub-millisecond precision lost to epoch-based timestamps.
@@ -562,6 +566,7 @@ function moveActor(actor, f, dt, reset, calm) {
   gait.pending += Math.min(travel, dt * .28);
   const advance = gait.pending * (1 - Math.exp(-dt / 24));
   gait.pending -= advance;
+  actor.travel3d = (actor.travel3d || 0) + advance * SX / 49;
   gait.phase = (gait.phase + advance / 31) % 2;
   // Velocity may be the latest snapshot while the body is still between
   // two positions. Blend in visible travel and give run/walk a dead band.
@@ -658,12 +663,13 @@ function selectionBrackets(ctx, actor, f) {
   return true;
 }
 
-function paintFighter(ctx, actor, f, now, calm, targeted) {
+function paintFighter(ctx, actor, f, now, calm, targeted, pass = 0) {
   const x = X(f.x), y = Y(f.y);
   const dodging = f.dodgeUntil > now, shield = (f.block && f.blockUntil > now) || f.guardUntil > now;
   const width = hasCab(f.cls) ? 53 : 35;
   ctx.save();
   ctx.translate(x, y);
+  if (pass === 2) { paintConditions(ctx, actor, f, now, calm, dodging, shield, width); ctx.restore(); return; }
   if (dodging && !calm && f.dash) {
     ctx.save();
     ctx.rotate(Math.atan2(f.dash.y * SY, f.dash.x * SX));
@@ -691,11 +697,17 @@ function paintFighter(ctx, actor, f, now, calm, targeted) {
   ctx.moveTo(15, 0); ctx.lineTo(-1, -9); ctx.lineTo(-1, 9); ctx.closePath();
   ctx.fillStyle = actor.tint; ctx.fill(); stroke(ctx, INK, 3);
   ctx.restore();
+  if (pass === 1) { ctx.restore(); return; }
   ctx.save();
   if (dodging || !f.hp) ctx.globalAlpha *= .64;
   ctx.translate(0, FEET); ctx.scale(SCALE, SCALE);
   drawClassHero(ctx, actor, 0, 0, now, calm);
   ctx.restore();
+  paintConditions(ctx, actor, f, now, calm, dodging, shield, width);
+  ctx.restore();
+}
+
+function paintConditions(ctx, actor, f, now, calm, dodging, shield, width) {
   if (shield || dodging) {
     const colour = dodging ? '#e4ffff' : '#94e8ff';
     oval(ctx, 0, 0, width + 13, 48, '#9cf3ff25', '#163854ab', 6);
@@ -728,7 +740,6 @@ function paintFighter(ctx, actor, f, now, calm, targeted) {
         5 - 3 * t, 8 - 4 * t, GOLD, '#c54220', 2.5);
     }
   }
-  ctx.restore();
 }
 
 // A solid ring and down arrow always mark the local player. Opponents
@@ -958,7 +969,7 @@ function impactAngle(actor, event, cast, events) {
   return Math.atan2(SY * (event.y - actor.y), SX * (event.x - actor.x));
 }
 
-function impact(ctx, actor, event, age, calm, detail, angle = 0) {
+function impact(ctx, actor, event, age, calm, detail, angle = 0, guardOnly = false) {
   const { key, type } = event;
   const stage = type === 'hit' ? 'hit' : 'support';
   const skill = actor.skills[key], cls = actor.classId;
@@ -989,7 +1000,7 @@ function impact(ctx, actor, event, age, calm, detail, angle = 0) {
     ctx.restore();
   }
   ctx.scale(2, 2);
-  if (!event.blocked || event.damage) drawClassAttack(ctx, mark, 0, -5, age / 310, !detail, calm);
+  if (!guardOnly && (!event.blocked || event.damage)) drawClassAttack(ctx, mark, 0, -5, age / 310, !detail, calm);
   ctx.restore();
 }
 
@@ -1020,7 +1031,7 @@ function number(ctx, event, age, calm, compact, row) {
 // users: each seat's display name. A fighter may carry an optional `look`
 // ({ title, badge, outfit, frame } strings, the cosmetics a player brings
 // from the world); the title, badge and frame go on the name pill.
-export function mountLiveStage(canvas, seat, users = []) {
+export function mountLiveStage(canvas, seat, users = [], arena3D) {
   if (typeof Image === 'undefined') return { update() {}, destroy() {}, viewRect };
   const calm = motionReduced(), detail = !canvas.closest('.low-fx');
   // On the full-screen battleground scene (pvpScene.js) the field takes the
@@ -1040,7 +1051,7 @@ export function mountLiveStage(canvas, seat, users = []) {
     img.src = titleArtSrc(slot);
     return img;
   });
-  let painted = -1, closed = false, actors, art;
+  let painted = -1, closed = false, actors, art, flatOnly = false;
   const track = {};
   function update(state, now, input) {
     if (closed || !ctx) return;
@@ -1135,25 +1146,41 @@ export function mountLiveStage(canvas, seat, users = []) {
       }
       scene.sort((a, b) => a.y - b.y);
     }
+    let layer = null;
+    if (!flatOnly && arena3D) {
+      try {
+        layer = arena3D()?.({ actors, fighters, scene, now, calm, detail, events, projectiles,
+          w: VW, h: VH, sx: SX, sy: SY, ox: OX, oy: OY + FEET, resolution });
+      } catch (error) {
+        // The live match, inputs and network clock continue on a lost context.
+        flatOnly = true;
+        console.warn('Match rendering continued in 2.5D', error);
+      }
+    }
     for (const item of scene) {
+      if (item.piece && layer) continue;
       if (item.piece) { art.cover(ctx, item.piece, X, Y, item.fade); continue; }
       const i = item.i, f = fighters[i], c = f.cast;
       const actor = actors[i];
-      if (detail && !calm && c && f.hp > 0) {
+      if (!layer && detail && !calm && c && f.hp > 0) {
         if (casting(c, now) && c.key !== 'Z') castSeal(ctx, actor, f, c, now);
         if (c.attack && !c.projectile && now >= c.hit) meleeRelease(ctx, actor, c, now - c.hit);
       }
-      paintFighter(ctx, actor, f, now, calm, i === lockSeat);
-      if (c && !c.attack && c.key !== 'G' && now >= c.hit && now < c.hit + 310) {
+      paintFighter(ctx, actor, f, now, calm, i === lockSeat, layer ? 1 : 0);
+      if ((!layer || calm || !detail) && c && !c.attack && c.key !== 'G' && now >= c.hit && now < c.hit + 310) {
         impact(ctx, actor, { type: 'support', key: c.key, x: f.x, y: f.y }, now - c.hit, calm, detail);
       }
     }
-    for (const p of projectiles) projectile(ctx, actors[p.seat], p, now, calm, detail);
+    if (layer) {
+      ctx.drawImage(layer, 0, 0, VW, VH);
+      for (const i of order) paintFighter(ctx, actors[i], fighters[i], now, calm, false, 2);
+    } else for (const p of projectiles) projectile(ctx, actors[p.seat], p, now, calm, detail);
     for (let i = events.length - 1; i >= 0; --i) {
       const event = events[i], age = now - event.at;
       if (age < 0 || age >= 780) continue;
       const actor = actors[event.seat];
       if (event.type === 'launch') {
+        if (layer) continue;
         if (age < 135 && !projectiles.some(p => p.id === event.id)) shortFlight(ctx, actor, event, now, calm, detail);
         // The second pistol or star often leaves after the first has
         // already landed. Its clock belongs to the other hand's marker.
@@ -1162,7 +1189,7 @@ export function mountLiveStage(canvas, seat, users = []) {
         if (second && now - second.at < 135) shortFlight(ctx, actor, event, now, calm, detail, second);
       } else if (event.type === 'hit' && age < 310 && actor) {
         const angle = impactAngle(actor, event, fighters[event.seat].cast, events);
-        impact(ctx, actor, event, age, calm, detail, angle);
+        impact(ctx, actor, event, age, calm, detail, angle, !!layer && !calm && detail && event.key !== 'Z');
       }
     }
     // Keep the manual sight and life/cast bars above all contact effects.

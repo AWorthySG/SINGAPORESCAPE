@@ -14,6 +14,7 @@ import { scenery } from './scenery.js';
 import { characters, drawHero, prepareHero } from './characters.js';
 import { companions } from './companions.js';
 import { effectLayer } from './effects.js';
+import { arenaLayer } from './arena.js';
 import { Overlay } from './overlay.js';
 
 const css=rgb=>'rgb('+rgb.map(n=>Math.min(255,Math.round(n*255))).join(',')+')';
@@ -33,6 +34,7 @@ export class WorldScene {
     this.game=renderer.game;
     this.renderer=renderer;
     this.view=new IslandView(renderer.game,changed);
+    this.view.arena=frame=>arenaLayer(this,frame);
     const canvas=this.canvas=document.createElement('canvas');
     const gl=this.gl=canvas.getContext('webgl',{alpha:true,antialias:!this.game.lowFx,stencil:true,
       depth:true,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'high-performance'});
@@ -140,6 +142,7 @@ export class WorldScene {
     } finally { g.restore(); }
   }
   dispose() {
+    this.view.arena=null;
     this.canvas.removeEventListener('webglcontextlost',this.onLost);
     this.ground?.clear();
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();

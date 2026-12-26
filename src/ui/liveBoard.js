@@ -169,7 +169,7 @@ function roster(node, fighters, users, seat) {
   });
 }
 
-export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto = false, practice = false, priority = 'nearest',
+export function mountLiveBoard(box, { arena3D, seat, users, send, onLeave, onAuto, auto = false, practice = false, priority = 'nearest',
   bindSkillHover, hideSkillHover }) {
   const brief = window.matchMedia?.('(pointer: coarse)').matches
     ? 'Tap for the gold ring. Hold to preview and drag to aim.'
@@ -208,7 +208,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     </div>`;
   box.replaceChildren(root);
   const find = selector => root.querySelector(selector);
-  const canvas = find('canvas'), stage = mountLiveStage(canvas, seat, users);
+  const canvas = find('canvas'), stage = mountLiveStage(canvas, seat, users, arena3D);
   const notice = find('.lb-notice'), time = find('time'), range = find('.lb-clock b'), band = find('.lb-clock span');
   const guide = find('.lb-guide'), help = find('.lb-help'), hint = find('.lb-foot span');
   const stats = find('.lb-stats'), signal = find('.lb-link');

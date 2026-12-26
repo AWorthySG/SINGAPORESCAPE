@@ -5,6 +5,8 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   const launcher=document.getElementById('view-3d'), menu=document.getElementById('view-actions');
   const orbit=document.getElementById('view-orbit'), switcher=document.getElementById('view-switch');
   const key='aw-adventure-view';
+  game.input.cameraGesture=()=>!ui.modal&&!game.story?.scene&&!game.cine?.held&&!game.pvpScene&&!game.photoMode
+    &&renderer.three?.view;
   let wanted=false,loading=false,gesture=null;
   function refresh() {
     launcher.hidden=!!game.photoMode;
@@ -58,7 +60,9 @@ export function installWorldView(renderer,ui,movepad,redraw) {
       game.camera.view3d=scene.view;
       scene.view.update(0);
       if (remember) prefer(true);
-      game.msg('3D view · Drag ↻ or the middle mouse button to turn. Tap ↻ for zoom and 2.5D.','system');
+      game.msg(matchMedia('(pointer:coarse)').matches
+        ?'3D view · Drag two fingers to turn or tilt. Pinch to zoom. Tap ↻ for camera options.'
+        :'3D view · Middle drag or drag ↻ to turn. Scroll to zoom. Tap ↻ to return to 2.5D.','system');
       changed();
     } catch (error) { renderer.leave3D(error); }
     finally { loading=false; refresh(); }

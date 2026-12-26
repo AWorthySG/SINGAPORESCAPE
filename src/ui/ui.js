@@ -8147,6 +8147,25 @@ export class UI {
       ctx.fillStyle = `rgba(20,30,70,${Math.min(0.16, night * 0.2).toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
     }
+    // Keep the map north-up for travel. The pale fan points towards the
+    // top of the playfield while the small arrow shows the hero's facing.
+    const view3d = game.camera.view3d;
+    if (view3d && !game.pvpScene) {
+      const r = Math.min(MR - 7, Math.max(22, scale * view3d.zoom * .82));
+      const arc = Math.atan2(view3d.width, 2 * view3d.focal);
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(-Math.PI / 2 - view3d.angle);
+      const fade = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      fade.addColorStop(0, 'rgba(255,255,219,.53)');
+      fade.addColorStop(1, 'rgba(247,255,224,.095)');
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, -arc, arc); ctx.closePath();
+      ctx.fillStyle = fade; ctx.fill();
+      ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(255,255,231,.88)'; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(r + 2.5, 0); ctx.lineTo(r - 4, 4.2); ctx.lineTo(r - 4, -4.2); ctx.closePath();
+      ctx.fillStyle = '#ffda74'; ctx.fill(); ctx.strokeStyle = '#15353b'; ctx.stroke();
+      ctx.restore();
+    }
     const destination = game.travelDestination();
     if (walkingRoute(game.player, destination)) {
       drawWalkingRoute(ctx, game.player, (x) => W / 2 + (x - px) * scale, (y) => H / 2 + (y - py) * scale, 2.5, destination);

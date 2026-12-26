@@ -25,12 +25,11 @@ export class IslandView extends Camera {
     this.zoom=13.5;
     this.changed?.();
   }
-  orbit(dx,dy) {
+  orbit(dx,dy) { this.transform(dx,dy,1); }
+  magnify(factor) { this.transform(0,0,factor); }
+  transform(dx,dy,factor) {
     this.angle=(this.angle-dx*.009)%(Math.PI*2);
     this.tilt=clamp(this.tilt+dy*.006,.38,1.312);
-    this.changed();
-  }
-  magnify(factor) {
     this.zoom=clamp(this.zoom*factor,5.5,24);
     this.changed();
   }

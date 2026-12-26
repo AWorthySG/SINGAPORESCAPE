@@ -172,6 +172,13 @@ export function projectile(m, shot) {
   const loft=rain ? 10.8+hitIndex*.72 : bow ? Math.min(2.1,.268*distance) : gun ? 0 : .71;
   const bearing=Math.atan2(vx,vz);
   const tip=[x+t*vx,y-drop*t+loft*t*(1-t),z+t*vz];
+  // In an arena the server moves the projectile from the fighter's centre.
+  // Let it clear the muzzle, then follow that path through cover and dodges.
+  if (shot.trackFlight) {
+    const handoff=Math.min(1,t*distance/Math.max(1.4,forward*2.3));
+    tip[0]+=(from.x-x)*(1-t)*handoff;
+    tip[2]+=(from.z-z)*(1-t)*handoff;
+  }
   if (cls==='fisher'||cls==='firefighter'||cls==='event_photographer'||shot.kind==='laser_dot') {
     const jet=cls==='firefighter',fish=cls==='fisher';
     let a=[x,y,z];

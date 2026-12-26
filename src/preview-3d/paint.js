@@ -37,6 +37,7 @@ const vertex=`
   attribute vec3 position, normal, colour;
   uniform vec3 eye, right, up, forward, origin;
   uniform vec2 turn;
+  uniform float parallelView;
   uniform vec2 focal, outline;
   varying mediump vec3 paint, n, view;
   void main() {
@@ -50,6 +51,12 @@ const vertex=`
     vec2 xy=focal*vec2(dot(p,right),dot(p,up));
     gl_Position=vec4(xy+edge*outline*d,d*1.002-.19,d);
     n=N; paint=colour; view=-p;
+    if (parallelView>0.5) {
+      // The match board uses parallel projection. A round's ground contact
+      // must stay under the same pointer at every depth on the court.
+      gl_Position=vec4(xy+edge*outline,d/64.,1.);
+      view=-forward;
+    }
   }`;
 const fragment=`
   precision mediump float;
@@ -81,13 +88,14 @@ export class Painter {
     this.gl=gl;
     this.p=program(gl,vertex,fragment);
     this.stencil=gl.getContextAttributes().stencil;
-    this.u=uniforms(gl,this.p,'eye right up forward focal outline ink tint origin turn');
+    this.u=uniforms(gl,this.p,'eye right up forward focal outline ink tint origin turn parallelView');
   }
   begin(cam,tint) {
     const {gl,u}=this;
     gl.useProgram(this.p);
     viewpoint(gl,u,cam);
     gl.uniform3fv(u.tint,tint);
+    gl.uniform1f(u.parallelView,cam.parallelView?1:0);
   }
   draw(cam,start,count,width=1.3,tint=[1,1,1]) {
     if (!count) return;

@@ -33,7 +33,7 @@ export class Illustrations {
     if (this.world!==view.world) { this.world=view.world; this.slots.clear(); }
     this.frame++;
     this.now=now;
-    this.budget=8;
+    this.budget=view.game.lowFx?4:9;
     this.mesh.reset();
   }
   sprite(key,stamp,w,h,draw) {
@@ -45,7 +45,8 @@ export class Illustrations {
       entry.frame=this.frame;
       if (entry.stamp===stamp && entry.retry>now || this.budget<=0) return entry;
       index=entry.index;
-    } else if (slots.size<columns*columns) index=slots.size;
+    } else if (this.budget<=0) return null;
+    else if (slots.size<columns*columns) index=slots.size;
     else {
       const [k,old]=slots.entries().next().value;
       if (old.frame===this.frame) return null;
