@@ -32,7 +32,7 @@ function shot(scene,e,t) {
   }
   a.started=e.maxLife-e.life;
   const into=e.target?.alive&&locations.get(e.target);
-  const to=into?{x:into.x,z:into.z,y:into.y+(into.h||1)*.54}: {...a.end,y:a.end.y+.55};
+  const to=into?(into.aim||{x:into.x,z:into.z,y:into.y+(into.h||1)*.54}): {...a.end,y:a.end.y+.55};
   if (!Number.isFinite(to.x+to.y+to.z)) return;
   const count=Math.min(e.burst||e.count||1,7);
   for (let i=0;i<count;i++) {

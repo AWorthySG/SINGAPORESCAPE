@@ -9,6 +9,7 @@ export class Instances {
     this.gl=painter.gl;
     this.painter=painter;
     this.bake=new Mesh();
+    this.bake.coarse=true;
     this.list=[];
     this.items=new Map();
     this.bytes=0;

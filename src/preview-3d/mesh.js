@@ -107,6 +107,18 @@ export class Mesh {
   // A smooth swept taper. Carry the previous radial axis along the path
   // to avoid a visible seam where a neck, cable or tail turns upright.
   // Each row holds x, y, z, radius and colour to the next ring.
+  curve(rows,n=8) {
+    if (this.coarse) return this.sweep(rows,Math.min(n,7));
+    // Midpoints of a Catmull–Rom spline. Preserve the original joint and
+    // its colour at every knot, including the contact end of a tentacle.
+    const path=[rows[0]];
+    for(let i=1;i<rows.length;i++) {
+      const a=rows[i-2]||rows[0],b=rows[i-1],c=rows[i],d=rows[i+1]||c;
+      const mid=j=>(9*(b[j]+c[j])-a[j]-d[j])*.0625;
+      path.push([mid(0),mid(1),mid(2),Math.max(0,mid(3)),b[4]],c);
+    }
+    this.sweep(path,n);
+  }
   sweep(rows,n=8) {
     let a=1,b=0,c=0,prev=null;
     for(let i=0;i<rows.length;i++) {

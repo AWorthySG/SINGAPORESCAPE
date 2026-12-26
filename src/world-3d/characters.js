@@ -9,6 +9,7 @@ import { HERO_CLIPS } from '../render/heroanim.js';
 import { HURT_MS, worldCreatureScale } from '../render/creatureanim.js';
 import { labelMode, npcNameVisible, questNpcIds } from '../render/worldlabels.js';
 import { speciesFor, creature } from './wildlife.js';
+import { partFrame, projectParts } from './bossParts.js';
 import { elevation } from './view.js';
 
 // renderCenter already includes the old isometric elevation. Recover true
@@ -144,21 +145,22 @@ function locals(scene,n) {
   const y=elevation(game.world,x,z);
   const t=scene.calm&&!walk?0:clock+(n.x*7+n.y*5)%13;
   const model=speciesFor(n);
+  const parts=(boss||n.champion)?partFrame(scene,n):null;
   const calling=n.raidResident&&n.callUntil>game.tickCount;
   const moving=walk||swing||hurt||dying||focused||calling||n.windup;
-  const detail=focused||(d<7&&scene.detail++<(game.lowFx?6:18));
+  const detail=focused||parts||boss&&d<12||(d<7&&scene.detail++<(game.lowFx?6:18));
   let w=show,h=show,box;
   if (model||heroAlly) {
     const s=heroAlly?show*.762:show;
     w=(model?.w||1.04)*s; h=(model?.h||1.65)*s;
     const build=m=>{
       if (heroAlly) worthling(m,{time:t,walk,swing,hurt});
-      else creature(m,model,n,t,walk,swing,hurt,calling);
+      else creature(m,model,n,t,walk,swing,hurt,calling,parts);
     };
     if (detail||moving&&d<10||heroAlly&&swing) {
       figures.group(x,y,z,yaw,()=>build(figures),s,-hurt*.135,dying*1.35);
     } else {
-      const family=model?.name||n.def.family||n.npcId;
+      const family=model?.name||model?.key||n.def.family||n.npcId;
       const key='npc/'+family+'/'+n.def.color+'/'+(n.def.fieldTint||'');
       const bob=scene.calm?0:walk?.043*Math.abs(Math.sin(t*11)):.013*Math.sin(t*3.6);
       instances.put(key,m=>{
@@ -188,7 +190,9 @@ function locals(scene,n) {
   const top=box?.top||view.onScreen(x,y+h,z);
   if (!top) return;
   const radius=clamp(Math.max(w,h*.59)*.494,.221,2.62);
-  locations.set(n,{x,y,z,yaw,w,h,top,base:pt});
+  const loc={x,y,z,yaw,w,h,top,base:pt};
+  if(parts) projectParts(scene,n,parts,loc);
+  locations.set(n,loc);
   shadows.at(x,z,radius*1.14,radius*.799,.419);
   if (!n.alive) return;
   const ground=box?.base||{...pt,y:pt.y+radius*.59*pt.scale};

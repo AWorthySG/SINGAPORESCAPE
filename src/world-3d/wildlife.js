@@ -11,6 +11,9 @@ import { moth, mantis, chitin, segmented } from './creatures/insects.js';
 import { avian } from './creatures/aviary.js';
 import { prowler, pasture, burrower, groveMammal } from './creatures/forest.js';
 import { townModel } from './town/residents.js';
+import { anatomyAnchors } from './bosses/joints.js';
+import { bossPhase } from '../game/bossPhases.js';
+import { bossModel } from './bosses/index.js';
 import { chicken, boar, guide } from '../preview-3d/actors.js';
 import { pigment } from './groves.js';
 import { shade, wing } from './creatures/shapes.js';
@@ -127,15 +130,18 @@ add(parade,1.346,1.253,'parade_sleigh parade_comet');
 export function speciesFor(n) {
   const person=townModel(n.artId||n.npcId);
   if (person) return person;
-  if (n.def.boss||n.def.worldBoss||n.artId&&n.artId!==n.npcId||n.townRaid||n.raidResident||n.raidWatch) return;
+  if (n.def.boss||n.def.worldBoss) return bossModel(n.npcId)||bossModel(n.def.fieldParent);
+  if (n.artId&&n.artId!==n.npcId||n.townRaid||n.raidResident||n.raidWatch) return;
   const key=n.def.family||n.npcId;
   return Object.hasOwn(species,key)?species[key]:null;
 }
-export function creature(m,model,n,time,walk,swing,hurt,calling=false) {
-  const key=n.def.family||n.npcId;
+export function creature(m,model,n,time,walk,swing,hurt,calling=false,parts=null) {
+  const key=model.key||n.def.family||n.npcId;
   const tint=pigment(n.def.fieldTint,pigment(n.def.color,0x916748));
   const c=hurt>.4?shade(tint,1.37):shade(tint,1.069);
   const hit=Math.max(0,1-Math.abs(swing-.54)*3.16);
-  model.draw(m,{time,t:time,c,k:shade(c,1.492),key,step:Math.sin(time*14)*walk,walk,swing,hurt,hit,windup:!!n.windup,
-    calling});
+  const p={time,t:time,c,k:shade(c,1.492),key,step:Math.sin(time*14)*walk,walk,swing,hurt,hit,
+    windup:!!(n.windup||n.cast),calling,parts,phase:n.def.summit?bossPhase(n)?.number||1:n.enraged?2:1};
+  model.draw(m,p);
+  if (parts) anatomyAnchors(m,p,model.w,model.h);
 }

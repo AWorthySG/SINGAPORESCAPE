@@ -120,11 +120,11 @@ export function ribbon(m,p) {
   const rows=[[.029,0,0,c,.021,0,-.001],[.12,r*.723,r,c,.01,0,.127],[.264,r,r,c,-.014,0,.145+a*.288],
     [.491,r*.91,r*1.181,c,.016,0,-.076-a*.41],[.639-hit*.163,r*.971,r*1.174,c,z*.479,0,-.164-a*.47],
     [y,r,r,k,z,0,x],[y+.016,0,0,k,z,0,x]];
-  m.sweep(rows.map(([y,r,,color,z,,x])=>[x,y,z,r,color]),10);
+  m.curve(rows.map(([y,r,,color,z,,x])=>[x,y,z,r,color]),10);
   const tail=[[.145,.167,.013],[.093,.101,.017],[-.161,.091,.01],[-.306,.142,.012],[-.373,.268,-.078]];
   if(seahorse) tail.push([-.294,.312,-.116],[-.196,.268,-.112],[-.194,.211,-.04]);
   else tail.push([-.376+a,.366,-.19]);
-  m.sweep(tail.map((v,i)=>[...v,.103*(1-i/tail.length),c]),8);
+  m.curve(tail.map((v,i)=>[...v,.103*(1-i/tail.length),c]),8);
   for(let i=2;i<rows.length-1;i++) {
     const [b,w,h,,q,,l]=rows[i],r2=rows[i+1];
     const u=[l,b,q-h],v=[r2[6],r2[0],r2[4]-r2[2]];
