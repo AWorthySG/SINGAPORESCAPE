@@ -390,3 +390,41 @@ body:not(.account-required) #splash.ready .launch-practice,
   #game-root #modal-body .sim-cinema .sim-bar { gap:3px; }
   #game-root #modal-body .sim-cinema .sim-bar > * { padding:3px 2px; }
 }
+
+#game-root #modal-body .curator {
+  padding:9px; margin:12px 0; border-radius:20px; container-type:inline-size;
+  color:#fff8e7; border:2px solid #102d38; background:linear-gradient(145deg,#235f61,#193d46);
+  display:grid; gap:7px; font-size:clamp(15px,1.37vw,18px); line-height:1.32;
+}
+#game-root #modal-body .curator :is(button,select) {
+  font-family:inherit; font-size:clamp(15px,3cqw,18px); font-weight:850;
+  padding:6px; white-space:normal; min-width:0; overflow-wrap:anywhere; cursor:pointer;
+  border-radius:11px; border:2px solid #102a32; background:#fff6df; color:#192a36; min-height:43px;
+}
+#game-root #modal-body .curator-top { display:grid; grid-template-columns:47px minmax(0,1fr) 47px; gap:4px; }
+#game-root #modal-body .curator-top button { font-size:25px; }
+#game-root #modal-body .curator select { width:100%; text-align:center; text-overflow:ellipsis; }
+#game-root #modal-body .curator-scene {
+  border-radius:15px; display:grid; justify-items:center;
+  background:radial-gradient(ellipse at 50% 50%,#fff1cd 18%,#e9bd79);
+}
+#game-root #modal-body .curator canvas { object-fit:contain; width:100%; height:auto; max-height:min(343px,38dvh); }
+#game-root #modal-body .curator-shelf { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+#game-root #modal-body .curator-shelf button { display:flex; flex-direction:column; align-items:center; gap:6px; line-height:1.14; }
+#game-root #modal-body .curator-shelf button[aria-pressed=true] { background:#ffdc8b; border-color:#fff6dc; }
+#game-root #modal-body .curator-shelf small {
+  display:block; border-radius:8px; color:#fffefa; background:#42586a; padding:4px 6px; line-height:1.16;
+  font-size:max(13px,.83em); margin-top:auto;
+}
+#game-root #modal-body .curator-shelf small.given { background:#156144; }
+#game-root #modal-body .curator-shelf small.carried { background:#864a28; }
+#game-root #modal-body .curator-description { padding:4px 6px; }
+#game-root #modal-body .curator-description h3 { font-size:1.14em; color:#ffdf8f; margin:0 0 5px; }
+#game-root #modal-body .curator-description p { font:inherit; color:inherit; margin:0 0 5px; }
+#game-root #modal-body .curator-description small { font-size:max(.9em,14px); font-weight:750; color:#a1ecc9; }
+#game-root #modal-body .curator-actions { display:flex; gap:4px; flex-wrap:wrap; }
+#game-root #modal-body .curator-actions button { flex:1 1 128px; background:#b2efcc; }
+#game-root #modal-body .curator-actions button:first-child { background:#fff3d8; }
+#game-root #modal-body .curator :is([role=status]:empty,[hidden]) { display:none !important; }
+#game-root #modal-body .curator button:disabled { opacity:.74; }
+#game-root #modal-body .mu-look { margin-top:7px; min-height:39px; font-size:max(15px,.97em); }
