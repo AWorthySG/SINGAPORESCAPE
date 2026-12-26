@@ -30,6 +30,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     game.camera.view3d=null;
     menu.hidden=true;
     previous?.dispose();
+    ui.phoneDock?.gear?.();
     changed();
   }
   function prefer(on) {
@@ -59,6 +60,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
       game.camera.panX=game.camera.panY=game.camera.tilt=0;
       game.camera.view3d=scene.view;
       scene.view.update(0);
+      ui.phoneDock?.gear?.();
       if (remember) prefer(true);
       game.msg(matchMedia('(pointer:coarse)').matches
         ?'3D view · Drag two fingers to turn or tilt. Pinch to zoom. Tap ↻ for camera options.'

@@ -108,7 +108,7 @@ function knives(m,p) {
 // Draw, anchor, then release. The fingers stay on the string until release.
 // Longbows have a longer pull and thicker limbs. The Ranger's self buffs
 // ready the bow without nocking a phantom arrow.
-function bow(m, {id,skill,t,trim,stride,tuck,ready,active,hit,total}) {
+function bow(m, {id,kit,skill,t,trim,stride,tuck,ready,active,hit,total}) {
   const long = id==='ranger', buff = long && !!skill;
   const rain = skill==='arrow_rain';
   const aimed = skill==='archer_technique' || skill==='eagle_eye';
@@ -141,8 +141,8 @@ function bow(m, {id,skill,t,trim,stride,tuck,ready,active,hit,total}) {
     for (const d of sides) {
       const tip = [0,d*(length-.058*tension),-.201-.088*tension];
       const joint = [0,d*length*.629,-.033-.03*tension];
-      m.rod(0,d*.114,0,...joint,long ? .041 : .034,long ? 0x804423 : brass,6);
-      m.rod(...joint,...tip,.025,gold,6);
+      m.rod(0,d*.114,0,...joint,long ? .041 : .034,kit?.main||(long ? 0x804423 : brass),6);
+      m.rod(...joint,...tip,.025,kit?.enamel||gold,6);
       m.rod(...tip,0,nockY,string,.009,cream,4);
       m.rod(0,d*.082,0,0,d*.143,0,.045,gold,8);
       m.ellipsoid(0,joint[1],joint[2],.049,.067,.046,long?0x54cfc8:glint,8,5);

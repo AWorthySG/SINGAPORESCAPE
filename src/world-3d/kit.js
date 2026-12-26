@@ -1,3 +1,4 @@
+import { outfitOptions } from '../game/personal.js';
 import { PATTERNS } from '../data/islandlife.js';
 import { ITEMS } from '../data/items.js';
 import { equippedWeaponAppearance } from '../game/appearance.js';
@@ -14,6 +15,8 @@ const metals={
   oak:0xbe7435,willow:0x6f9161,maple:0xb9562d,yew:0x844428,magic:0x6187ca,
 };
 const scarves=new Map(PATTERNS.map(p=>[p.id,[...p.colours.map(c=>pigment(c)),p.art||p.id]]));
+// Same order as the wardrobe's original finish, five dyes and three Games medals.
+const enamels=[null,0x2cca99,0xb95af8,0xffbc28,0xd4e8f3,0xf34638,0xed793d,0x3294ec,0xff65a9];
 const styles=new Map(CLASSES.map(c=>[c.weapon,c.id]));
 const finishes=new Map();
 function finish(id) {
@@ -29,7 +32,15 @@ export function gearFor(game,cls) {
   const eq=game.equipment;
   const gear=equippedWeaponAppearance(eq,cls);
   const kit=materialKit(gear,cls,eq);
+  const outfit=outfitOptions(game);
+  kit.outfit=outfit.outfitClass;
+  kit.costume=outfit.costume;
   kit.scarf=scarves.get(game.islandLife?.scarf);
+  const enamel=outfit.weaponTint&&enamels[game.personal.finish];
+  if (enamel&&gear.weaponId) {
+    kit.enamel=kit.main=enamel;
+    if(gear.offhandWeaponId)kit.second=enamel;
+  }
   return kit;
 }
 export function materialKit(gear,cls,eq) {

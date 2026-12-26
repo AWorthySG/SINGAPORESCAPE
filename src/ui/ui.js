@@ -7308,7 +7308,7 @@ export class UI {
         if (still) close(); else setGameTimeout(close, 900);
       };
       const spot = this._classSpotlight(shelf, still, choose, (id) => {
-        if (!chosen) mountClassTrial(body, id, { still, onBack: () => spot.tryClass.focus({ preventScroll: true }) });
+        if (!chosen) mountClassTrial(body, id, { still, camera:g.camera, onBack: () => spot.tryClass.focus({ preventScroll: true }) });
       });
       const preview = (c, swing = true) => {
         if (chosen) return;
@@ -7364,7 +7364,7 @@ export class UI {
             + '<span class="class-preview-mark" aria-hidden="true">✓</span>';
           // The card's hero idles on its little stage (each a step out of time with the next).
           const actor = { classId: c.id, phase: (n++) * 431 };
-          new HeroStage(card.querySelector('canvas'), (w, h) => [{ actor, x: w / 2, y: h - 6, scale: Math.min(w / 68, h / 68) }], { fps: 24, still });
+          new HeroStage(card.querySelector('canvas'), (w, h) => [{ actor, x: w / 2, y: h - 6, scale: Math.min(w / 68, h / 68) }], { fps: 24, still, camera:g.camera, mode:'card' });
           card.addEventListener('click', (event) => {
             if (chosen) return;
             preview(c);
@@ -7379,7 +7379,7 @@ export class UI {
         picker.appendChild(sec);
       }
       installMatch(body, changing ? g.jobClass : null, preview,
-        (id, onBack) => mountClassTrial(body, id, { still, onBack }));
+        (id, onBack) => mountClassTrial(body, id, { still, camera:g.camera, onBack }));
       preview(changing ? CLASS_BY_ID[g.jobClass] : CLASSES[0], false);
     };
     this.openModal(changing ? 'Change your class' : 'Choose Your Class', render,
@@ -7410,7 +7410,7 @@ export class UI {
       if (!still && now > next) { swingActor(actor, now); next = now + 2300; }
       // Fit the tallest wind-up and the longest follow-through on the stage.
       return [{ actor, x: w * 0.4, y: h * 0.81, scale: Math.min(w / 122, h / 92) }];
-    }, { fps: 40, still });
+    }, { fps: 40, still, camera:this.game.camera, mode:'spot' });
     const show = (id, swing = false, picked = false) => {
       const c = CLASS_BY_ID[id];
       if (!c) return;

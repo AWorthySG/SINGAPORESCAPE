@@ -1,6 +1,7 @@
 // A player can study a move without equipping another class, using an
 // ability, spending supplies, or starting a fight. Use the world renderer
 // directly so scrubbing backwards never creates gameplay events.
+import { turnModel } from './turnModel.js';
 import { requestGameFrame } from '../core/loop-controller.js';
 import { ABILITY_BY_ID, vehiclePassive } from '../data/abilities.js';
 import { classAttackArt, skillFlourish } from '../data/classAttackArt.js';
@@ -45,6 +46,7 @@ function preview(button, game, skill, cls) {
   const canvas = view.querySelector('canvas'), ctx = canvas.getContext('2d');
   const control = view.querySelector('button'), slider = view.querySelector('input');
   const gear = loadout(game, cls, skill);
+  const equippedHere = game.jobClass === cls && game.currentAbilities().includes(skill);
   const mounted = vehiclePassive(cls);
   const demo = mounted?.id === skill.id;
   const calm = game.reduceMotion || prefersReducedMotion();
@@ -118,8 +120,25 @@ function preview(button, game, skill, cls) {
     }));
   }
 
+  let angle = demo ? 1.17 : kind ? 1.259 : attacks ? .804 : -.312;
+  if (game.camera?.view3d?.portrait) {
+    canvas.removeAttribute('aria-hidden');
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label',skill.name + ' in 3D. Drag or press the arrow keys to rotate.');
+    turnModel(canvas,angle,value=>{ angle=value; paintSoon(); });
+  }
   function draw() {
     const anim = sampleActiveSkill(skill.id, u, info);
+    slider.value = String(Math.round(1000 * u));
+    const label = playing ? 'Pause' : u >= 1 ? 'Replay' : 'Play';
+    if (control.textContent !== label) control.textContent = label;
+    const scene = game.camera?.view3d;
+    if (scene?.portrait && scene.portrait(ctx, { classId: cls, frame: anim, skillId: demo ? null : skill.id,
+      shot: kind && { kind, element: spell?.el, form: spell?.form, color: spell?.color, roundId, ammo,
+        burst: burstSize(info.weapon, skill, info.dual, false) },
+      worn: equippedHere, gear, time: u * duration / 1000, walk: demo && !calm ? 1 : 0,
+      zoom: mounted ? .306 : kind ? .333 : .362, x: demo ? .31 + u * .34 : .5 - Math.sin(angle) * (kind ? .265 : attacks ? .158 : 0),
+      y: .817, yaw: angle, podium: !demo, range: kind ? 3.29 : 1.32 })) return;
     const time = u * duration;
     if (kind) {
       // Paired clips may lead with the far hand. Keep the weapon's own
@@ -163,9 +182,6 @@ function preview(button, game, skill, cls) {
         }
       });
     }
-    slider.value = String(Math.round(1000 * u));
-    const label = playing ? 'Pause' : u >= 1 ? 'Replay' : 'Play';
-    if (control.textContent !== label) control.textContent = label;
   }
 
   function tick(now) {
@@ -176,7 +192,7 @@ function preview(button, game, skill, cls) {
       control.textContent = 'Play';
       return;
     }
-    if (!heroReady(cls)) return paintSoon();
+    if (!game.camera?.view3d?.portrait && !heroReady(cls)) return paintSoon();
     if (playing && last != null) {
       u = Math.min(1, u + Math.min(75, now - last) / duration);
       if (u >= 1) playing = false;

@@ -124,5 +124,10 @@ export function makeClassDrill(classId, dummy, { say, strike, mark }) {
         return mark('spread', dummy, 'Curse spread');
     }
   };
-  return { ...drill, use, watch };
+  const restart = () => {
+    phase = origin = deadline = 0;
+    cycleStart = undefined;
+    windingUp = false;
+  };
+  return { ...drill, use, watch, restart };
 }

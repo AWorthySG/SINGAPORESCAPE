@@ -239,14 +239,75 @@ function scarf(m,[cloth,resist,print],time,walk) {
   }
 }
 
+// The numbered trims follow OUTFITS in game/personal. The two training
+// looks share a base but have different hems, footwear and embroidery.
+const fabric={
+  1:[0x273e6a,0xfbf1db,0x355386,'pencil','tunic','school'],
+  3:[0x243651,0xf6cf55,pearl,'tuft','jersey','shorts'],
+  5:[0x90223c,0xe9353e,pearl,'tuft','jersey','lions'],
+  6:[0x293861,0x366584,0xffdb8c,'flower','apron','batik'],
+  7:[0x832f46,0xcb273f,pearl,'winter','winter','fir'],
+  8:[0x153d51,0x197c69,0xb7f57b,'visor','cuirass','hydra'],
+};
+function specialTrim(m,look) {
+  if (look===1) {
+    m.frustum(0,.591,.478,.055,.034,.246,0x324979,5);
+    bead(m,0,.587,.527,.021,gold);
+    badge(m,.199,.651,.454,.048,gold,6);
+  } else if (look===3) {
+    m.lathe([[.192,.286,.275,ink],[.259,.382,.329,0x202e51],
+      [.417,.437,.395,0x263151],[.454,.442,.401,pearl]],20);
+    for(const d of sides)m.rod(.413*d,.442,.113,.347*d,.246,.116,.021,pearl,5);
+  } else if (look===5) {
+    for(const d of sides) {
+      m.group(0,0,0,d===1?0:Math.PI,()=>{
+        for(const a of sides)m.rod(a*.275,.746,.372,0,.631,.474,.029,pearl);
+        // Sew 65 into each face of the shirt.
+        for(const a of sides) {
+          const x=.077*a;
+          for(const y of [.371,.462,.553])m.box(x,y,.433,.109,.024,.026,pearl);
+          m.box(x-.048,.51,.433,.026,.113,.026,pearl);
+          m.box(x+.048,.416,.433,.026,.105,.026,pearl);
+          if(a<0)m.box(x-.048,.416,.433,.026,.105,.026,pearl);
+        }
+      });
+    }
+  } else if (look===6) {
+    for(const [x,y] of [[-.16,.563],[.12,.437],[.194,.664]])
+      flower(m,x,y,.456,.079,0xff93b6);
+  } else if (look===7) {
+    for(let i=0;i<20;i++){
+      const a=i*.31416;
+      bead(m,.451*Math.cos(a),.69,.425*Math.sin(a),.074,pearl);
+    }
+    m.lathe([[.364,.412,.362,leather],[.457,.444,.402,ink],[.465,.404,.372]],20);
+    m.block(0,.409,.406,.131,.113,.038,gold,.014);
+    m.box(0,.41,.429,.081,.058,.016,ink);
+  } else if (look===8) {
+    m.ellipsoid(0,.584,.449,.21,.163,.046,0x115644,14,7);
+    for(let i=-1;i<=1;i++) {
+      const h=.596-.045*Math.abs(i),x=i*.11;
+      bead(m,x,h,.481,.066,0xb5ee58);
+      bead(m,x,h+.019,.536,.021,ink);
+    }
+  }
+}
 export function costume(m,id,time,walk,kit) {
-  const palette=wardrobes[id];
+  const look=kit?.costume||0;
+  if(kit?.outfit&&wardrobes[kit.outfit])id=kit.outfit;
+  const palette=fabric[look]||wardrobes[id];
   const [dark,cloth,edge,,cut,detail]=palette;
-  rigid(m,'suit/'+id,part=>{
+  rigid(m,'suit/'+id+'/'+look,part=>{
     jacket(part,id,palette);
+    if(look) specialTrim(part,look);
   });
-  rigid(m,'cap/'+id+'/'+(kit?.helm||0),part=>{
-    headwear(part,id,palette);
+  rigid(m,'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
+    if(look===7) {
+      part.curve([[0,1.351,0,.304,cloth],[.045,1.553,0,.183,cloth],
+        [.252,1.613,0,.09,cloth],[.427,1.474,0,.03,cloth]],18);
+      for(let i=0;i<18;i++)bead(part,.306*Math.sin(i*.349),1.347,.259*Math.cos(i*.349),.07,pearl);
+      bead(part,.437,1.441,0,.101,pearl);
+    } else headwear(part,id,palette);
     metal(part,0,kit?.helm);
   });
   if (kit?.scarf) scarf(m,kit.scarf,time,walk);

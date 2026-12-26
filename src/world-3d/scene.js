@@ -17,6 +17,7 @@ import { characters, drawHero, prepareHero } from './characters.js';
 import { companions } from './companions.js';
 import { effectLayer } from './effects.js';
 import { arenaLayer } from './arena.js';
+import { Portrait, stage } from './portrait.js';
 import { Overlay } from './overlay.js';
 
 const css=rgb=>'rgb('+rgb.map(n=>Math.min(255,Math.round(n*255))).join(',')+')';
@@ -61,6 +62,18 @@ export class WorldScene {
     } catch (error) {
       this.dispose(); throw error;
     }
+    this.view.portrait=(ctx,pose)=>{
+      try {
+        this.portrait??=new Portrait(this);
+        return this.portrait.draw(ctx,pose);
+      } catch(error) {
+        // A lost menu surface must not strand the player on a modal.
+        console.warn('Using illustrated portraits',error);
+        this.view.portrait=this.view.stage=null;
+        return false;
+      }
+    };
+    this.view.stage=(...args)=>stage(this.view,...args);
     this.facing=new WeakMap(); this.flights=new WeakMap();
     this.objects=[]; this.decor=[];
     this.locations=new Map();
@@ -165,7 +178,7 @@ export class WorldScene {
     } finally { g.restore(); }
   }
   dispose() {
-    this.view.arena=null;
+    this.view.arena=this.view.portrait=this.view.stage=null;
     this.canvas.removeEventListener('webglcontextlost',this.onLost);
     this.ground?.clear();
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();

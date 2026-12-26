@@ -8,6 +8,7 @@ import { arenaPlayback } from '../render/skills/arenaFx.js';
 import { baseAttackSeconds } from '../game/gear.js';
 import { HeroStage, heroReady, swingActor } from './title.js';
 import { gameNow } from '../core/loop-controller.js';
+import { laneCombos } from './laneCombos.js';
 import { makeClassDrill } from './classtrial-drills.js';
 
 const LANE_TILES = 17;
@@ -19,7 +20,7 @@ const MOVEMENT_KEYS = { arrowleft: -1, a: -1, arrowright: 1, d: 1 };
 const limit = (x) => Math.max(1, Math.min(LANE_TILES - 1, x));
 
 /** A practice lane with its own actor and input, kept outside the live character. */
-export function mountClassTrial(body, classId, { still, onBack }) {
+export function mountClassTrial(body, classId, { still, onBack, camera }) {
   const cls = CLASS_BY_ID[classId];
   const passive = vehiclePassive(classId);
   const speed = SPEED * (passive?.ride.speed ?? 1);
@@ -68,7 +69,7 @@ export function mountClassTrial(body, classId, { still, onBack }) {
   const skills = [...abilitiesFor(cls.style, classId), CLASS_TECHNIQUES[classId]];
   const showFlight = !still && (cls.style === 'ranged' || cls.style === 'magic');
   const strike = (now, key, hit = true) => {
-    if (!heroReady(classId)) return;
+    if (!camera?.view3d?.stage && !heroReady(classId)) { say('Loading this class…'); return false; }
     actor.fx = x <= DUMMY_TILE ? 1 : -1;
     destination = x;
     const skill = skills.find(a => a?.key?.toLowerCase() === key);
@@ -88,6 +89,7 @@ export function mountClassTrial(body, classId, { still, onBack }) {
         return flight?.capture(frame, at);
       },
     });
+    return true;
   };
   const mark = (kind, at, label = '') => {
     if (field.dataset.drillMark === kind && marker.textContent === label) return;
@@ -112,27 +114,32 @@ export function mountClassTrial(body, classId, { still, onBack }) {
         field.appendChild(other);
       }
     }
-    const buttons = body.ownerDocument.createElement('div');
-    buttons.className = 'class-trial-skills';
-    for (const [key, label] of drill.buttons) {
-      const button = body.ownerDocument.createElement('button');
-      button.type = 'button';
-      button.innerHTML = `<kbd>${key.toUpperCase().replace('SHIFT+', 'Shift+')}</kbd> ${label}`;
-      button.addEventListener('click', () => useDrill(key));
-      buttons.appendChild(button);
-    }
-    trial.querySelector('.class-trial-buttons').after(buttons);
   }
-
-  const useDrill = (key) => {
-    attackQueued = false;
-    hitAt = 0;
-    drill.use(key, x, gameNow());
-  };
+  const coach=laneCombos(trial,cls,skills,drill,{
+    say,
+    reset(guided){
+      drill?.restart();
+      attackQueued=false; hitAt=0; lastHit=0; nextAttack=0;
+      actor.playback=actor.attackAt=actor.swingWant=null;
+      mark('');
+      x=destination=DUMMY_TILE-(guided?drill.distance:Math.min(reach*.876,DUMMY_TILE-START_TILE));
+      actor.fx=1;
+    },
+    play(now,key,guided,skill) {
+      attackQueued=false; hitAt=0;
+      if(guided)return drill.use(key,x,now);
+      const hit=skill.kind==='attack'||!!skill.strike;
+      if(hit&&!inReach()){
+        say('Move closer to the dummy to use '+skill.name+'.');
+        return false;
+      }
+      return strike(now,key,hit);
+    },
+  });
 
   const attack = (now = gameNow()) => {
     if (now < nextAttack || hitAt) { attackQueued = true; return; }
-    if (!heroReady(classId)) { say('Loading this class…'); attackQueued = true; return; }
+    if (!camera?.view3d?.stage && !heroReady(classId)) { say('Loading this class…'); attackQueued = true; return; }
     attackQueued = false;
     actor.fx = x <= DUMMY_TILE ? 1 : -1;
     destination = x;
@@ -151,7 +158,7 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     if (step) actor.fx = Math.sign(step);
     actor.gait.phase += Math.abs(step);
     actor.gait.move = Number(!!step);
-    drill?.watch(now, x);
+    coach.watch(now, x);
     if (hitAt && now >= hitAt) {
       hitAt = 0;
       lastHit = now;
@@ -165,8 +172,10 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     const centre = Math.max(margin, Math.min(w - margin, x / LANE_TILES * w));
     const targetX = DUMMY_TILE / LANE_TILES * w;
     if (actor.rideAim) actor.rideAim.dx = Math.max(1, Math.abs(targetX - centre) / scale);
-    return [{ actor, x: centre, y: h * .83, scale, targetX }];
-  }, { fps: 40 });
+    return [{ actor, x: centre, y: h * .83, scale, targetX, inReach:inReach(),
+      targets:classId==='sorcerer'?[-3,1.2].map(i=>(DUMMY_TILE+i)*w/LANE_TILES):[],
+      hurt:lastHit&&!still?Math.max(0,1-(now-lastHit)/192):0,mark:field.dataset.drillMark }];
+  }, { fps: 40, camera, mode:'trial' });
 
   const move = (direction, repeat = false) => {
     attackQueued = false;
@@ -195,10 +204,11 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     const key = event.key.toLowerCase();
     const direction = Object.hasOwn(MOVEMENT_KEYS, key) && MOVEMENT_KEYS[key];
     const skillKey = shortcutChord(event).toLowerCase();
-    if (drill?.buttons.some(([shortcut]) => shortcut === skillKey)) {
+    if(event.target.tagName==='SELECT')return;
+    if (coach.handles(skillKey)) {
       event.preventDefault();
       event.stopPropagation();
-      if (!event.repeat) useDrill(skillKey);
+      if (!event.repeat) coach.use(skillKey);
       return;
     }
     if (!direction && key !== 'escape' && (key !== ' ' || event.target !== field)) return;
