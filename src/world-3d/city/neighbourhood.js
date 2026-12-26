@@ -9,8 +9,10 @@ import { residential } from '../precincts/residential.js';
 import { retail } from '../precincts/malls.js';
 import { parkLandmarks } from '../precincts/reserves.js';
 import { waterways } from '../precincts/waterways.js';
+import { works,ports } from '../precincts/industry.js';
+import { arenas } from '../precincts/arenas.js';
 
-const landmarks={...waterways,...parkLandmarks,...retail,...residential,...highStreet};
+const landmarks={...arenas,...works,...ports,...waterways,...parkLandmarks,...retail,...residential,...highStreet};
 const designs={...estates,...attractions,...districtModels};
 const ready=new Map();
 
