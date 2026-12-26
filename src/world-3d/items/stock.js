@@ -16,6 +16,8 @@ import {coral,glassPieces,beads,shell,weed} from './shore.js';
 import {harvest,harvested} from './harvest.js';
 import {reclaimed} from './recoveries.js';
 import {pottery,ceramic} from './pottery.js';
+import {paperCraft} from './folds.js';
+import {sheet,fibre,paperKind} from './paper.js';
 import {durian} from './durian.js';
 import {seeds} from './botany.js';
 import {rune,seal} from './sigils.js';
@@ -43,6 +45,8 @@ function kind(id,item){
   if(tackleForItem(id))return item.tags?.includes('bait')?'bait':'lure';
   if(id==='rescue_durian'||(item.tags?.includes('crop')&&id.endsWith('durian')))return 'durian';
   if(ceramic(id))return 'pottery';
+  const paper=paperKind(id);
+  if(paper)return paper;
   if(harvested(id))return 'harvest';
   if(id==='bread'||item.tags?.includes('rescued'))return 'reclaimed';
   if(item.tags?.includes('field_find'))return 'find';
@@ -81,6 +85,9 @@ export function supply(m,id,item,kind,damage=0){
     case 'joint':return joint(m,id);
     case 'reclaimed':return reclaimed(m,id);
     case 'pottery':return pottery(m,id);
+    case 'fold':return paperCraft(m,id);
+    case 'sheet':return sheet(m,id);
+    case 'thread':return fibre(m,id,item);
     case 'harvest':return harvest(m,id);
     case 'durian':return durian(m,id);
     case 'rune':return rune(m,id);

@@ -1,3 +1,4 @@
+import {movingPaper} from './folds.js';
 import {collection} from './collections.js';
 import {removableLid} from './pottery.js';
 import {canDisplayItem} from '../replica.js';
@@ -9,7 +10,7 @@ const labels={
 };
 export function itemSeries(id) {
   const line=collection(id);
-  const piece=(key,role)=>({id:key,label:labels[role],open:removableLid(key)});
+  const piece=(key,role)=>({id:key,label:labels[role],open:removableLid(key),motion:movingPaper(key)});
   if(!line)return removableLid(id)?{pieces:[piece(id,'pottery')]}:null;
   const title=({lantern:'Lantern Market',monsoon:'Monsoon',christmas:'Star of Orchard Road'})[line.series];
   const pieces=[];

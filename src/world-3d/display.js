@@ -28,6 +28,7 @@ import { portModel } from './ports/index.js';
 import { stationModel } from './rail/index.js';
 import { dollhouse } from './city/room.js';
 import { furniturePiece } from './city/decor.js';
+import { paperCraft } from './items/folds.js';
 import { pottery } from './items/pottery.js';
 import { sharing } from './items/sharing.js';
 import { reclaimed } from './items/recoveries.js';
@@ -135,7 +136,8 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
     if(s.current!==s.mode){s.current=s.mode;s.bounds=null;}
   }
   else if(s.type==='series'){
-    if(s.open)pottery(m,s.mode,true);
+    if(s.motion)paperCraft(m,s.mode,time);
+    else if(s.open)pottery(m,s.mode,true);
     else replica(m,s.mode);
   }
   else if(s.type==='sharing')sharing(m,s,yaw);

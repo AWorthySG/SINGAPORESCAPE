@@ -107,7 +107,7 @@ export function showModel(after,game,subject,opts={}) {
     queue();
   }
   function queue(){
-    if(!running||pending)return;
+    if(!running||pending||subject.motion===false)return;
     pending=true;
     requestGameFrame(tick);
   }
@@ -125,13 +125,15 @@ export function showModel(after,game,subject,opts={}) {
     });
     zoom.setAttribute('aria-pressed','false');
   }
+  let play;
   if(opts.animate) {
-    const play=key(bar,running?'Pause':'Play',()=>{
+    play=key(bar,running?'Pause':'Play',()=>{
       running=!running;
       play.textContent=running?'Pause':'Play';last=0;
       queue();
     });
     play.classList.add('model-play');
+    play.hidden=subject.motion===false;
   }
   if(modes?.length){
     const modesBar=element(root,'div','controls');
@@ -163,8 +165,12 @@ export function showModel(after,game,subject,opts={}) {
       caption.textContent=piece.id===subject.id?opts.caption:'Collection preview · '+piece.name;
       canvas.setAttribute('aria-label',caption.textContent+' in 3D. Drag to turn.');
       subject.mode=piece.id;
+      subject.motion=piece.motion;
+      if(play)play.hidden=!piece.motion;
       subject.bounds=null;
+      time=0;
       draw();
+      queue();
     };
     if(pieces.length>1){
       const pick=element(row,'select');
