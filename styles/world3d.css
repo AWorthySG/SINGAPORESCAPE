@@ -249,3 +249,42 @@ body:not(.account-required) #splash.ready .launch-practice,
   #game-root #modal-body .nursery-scene:has(.activity-nursery) { grid-template-columns:minmax(0,1fr); gap:4px; }
   #game-root #modal-body .nursery canvas.activity-nursery { max-width:171px; justify-self:center; }
 }
+
+/* A single persistent turntable above the normal activity controls. */
+#game-root #modal-body .life-model {
+  --light:#ffe9bc;
+  display:flex; flex-direction:column; align-items:stretch; min-width:0;
+  padding:7px; margin:5px 0 9px; gap:5px; border:2px solid #203c46;
+  border-radius:17px; background:radial-gradient(ellipse at 45% 48%,#fffcee 6%,var(--light) 100%);
+  color:#163744; box-shadow:inset 0 -3px 0 #47291f16;
+}
+#game-root #modal-body .life-model[data-model=orchids] { --light:#b0e8c3; }
+#game-root #modal-body .life-model[data-model=wau] { --light:#9be1f6; }
+#game-root #modal-body .life-model.live { --light:#a4f5bf; border-color:#08735d; box-shadow:inset 0 0 0 3px #fff4a1; }
+#game-root #modal-body .life-model-nav { display:flex; gap:6px; align-items:stretch; min-width:0; }
+#game-root #modal-body .life-model-nav > * {
+  border:1.5px solid #23404e; color:inherit;
+  font-family:inherit; font-weight:800; line-height:1.21; border-radius:11px;
+  background:#fffdf1; min-height:39px; padding:3px; cursor:pointer;
+}
+#game-root #modal-body .life-model-nav button { flex:0 0 42px; font-size:25px; }
+#game-root #modal-body .life-model-nav select {
+  flex:1; min-width:0; font-size:clamp(15px,1.5vw,18px); text-align:center; text-overflow:ellipsis;
+}
+#game-root #modal-body .life-model-nav select:disabled { opacity:1; pointer-events:none; appearance:none; }
+#game-root #modal-body .life-model [hidden] { display:none !important; }
+#game-root #modal-body .life-model-art { display:flex; align-items:center; justify-content:center; }
+#game-root #modal-body .life-model-art canvas {
+  display:block; max-width:100%; width:auto; height:clamp(100px,24dvh,216px);
+  object-fit:contain; aspect-ratio:582/305; border:none; background:transparent;
+}
+#game-root #modal-body .life-model figcaption {
+  margin:0; color:inherit; font-size:clamp(15px,1.25vw,17px); line-height:1.3;
+  font-weight:700; text-align:center; text-wrap:pretty;
+}
+#game-root #modal-body .life-model .life-model-action {
+  width:100%; min-height:41px; white-space:normal; font-size:17px;
+}
+@media(max-height:560px),(max-width:540px) {
+  #game-root #modal-body .life-model-art canvas { height:clamp(78px,19dvh,155px); }
+}

@@ -1,4 +1,4 @@
-import { BIRD_BY_ID } from '../../data/songbirds.js';
+import { bird } from '../life/birds.js';
 import { kite } from '../../preview-3d/models/kite.js';
 import { FARM_BY_ID } from '../../data/kampongkeeping.js';
 import { avian } from '../creatures/aviary.js';
@@ -95,7 +95,7 @@ function beeFlight(m,t,state) {
     });
   }
 }
-function display(m,o,t) {
+function display(m,o,t,game) {
   const type=o.def.type;
   m.frustum(0,.791,0,.054,.036,1.582,wood,8);
   m.frustum(0,.144,0,.19,.112,.271,teak,7);
@@ -112,9 +112,11 @@ function display(m,o,t) {
         m.rod(x,.053,z,x,.442,z,.009,jute,5);
         m.rod(x,.442,z,0,.603,0,.013,gold,6);
       }
-      const [c,b,w]=BIRD_BY_ID[o.bird]?.colours||[];
-      m.group(0,.143,0,.091*Math.sin(t*5),()=>avian(m,{key:o.bird,c:pigment(c,jade),belly:pigment(b,pearl),
-        plume:pigment(w,ocean),hit:0,step:0,t}),.373);
+      const action=game?.player?.action;
+      const i=action?.obj===o?game.songbirds.pauseOpen(action):-1;
+      const state=i<0?'sing':action.answered.includes(i)?'answer':'pause';
+      m.rod(-.218,.19,.071,.218,.19,.071,.015,teak);
+      m.group(0,.203,.071,.28+.151*Math.sin(t*5),()=>bird(m,o.bird,t,state,false),.319);
       bead(m,0,.609,0,.05,gold);
     });
   } else if (type==='kitefield') {
@@ -124,9 +126,9 @@ function display(m,o,t) {
         m.frustum(0,0,0,.142-i*.015,.129-i*.015,.148,i%2?pearl:red,9);
       },1,0,-1.409+.218*Math.cos(a));
     }
-  } else if (o.kite) m.group(0,1.262,.076,0,()=>kite(m,o.kite,.083*Math.sin(t*4)));
+  } else if (o.kite) m.group(0,1.262,.076,0,()=>kite(m,o.kite,.083*Math.sin(t*4),t,.17));
 }
-export function husbandry(o,lod) {
+export function husbandry(o,lod,game) {
   const type=o.def.type;
   if (type==='pen') {
     const id=o.def.farm||o.animal||'hens';
@@ -150,6 +152,6 @@ export function husbandry(o,lod) {
       rosette(m,.42*d,.251,.178,.21,jade);
     }
   },1.252,1.213,'board'];
-  return [m=>{ if (lod) display(m,o,0); else stones(m,.15,5); },type==='kitefield'?1.26:1.146,1.687,o.kite||o.bird||'empty',
-    lod?null:(m,t)=>display(m,o,t)];
+  return [m=>{ if (lod) display(m,o,0,game); else stones(m,.15,5); },type==='kitefield'?1.26:1.146,1.687,o.kite||o.bird||'empty',
+    lod?null:(m,t)=>display(m,o,t,game)];
 }

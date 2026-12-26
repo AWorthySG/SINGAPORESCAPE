@@ -2,6 +2,9 @@
 // never to a creature in the world. No attacks, target locks or item changes.
 import { awakeningTrial } from './awakeningTrial.js';
 import { travelModel } from './travel.js';
+import { orchidBench } from './life/orchids.js';
+import { flight } from './life/flight.js';
+import { birdStand } from './life/birds.js';
 import { nursery } from './life/nursery.js';
 import { sport } from './sport/index.js';
 import { squad } from './squad.js';
@@ -95,6 +98,9 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   if(s.type==='squad')return squad(game,m,s,time,width,height);
   if(s.type==='drill')return rehearsal(game,m,s,time,width,height);
   if(s.type==='nursery')nursery(m,s,time);
+  else if(s.type==='songbird')birdStand(m,s,time);
+  else if(s.type==='orchids')orchidBench(m,s,time);
+  else if(s.type==='wau')flight(m,s,time);
   else if(s.type==='animal'||s.type==='speaker')animal(m,s,time);
   else if(s.type==='pet')pet(m,s,time);
   else if(s.type==='source')source(game,m,s,time);

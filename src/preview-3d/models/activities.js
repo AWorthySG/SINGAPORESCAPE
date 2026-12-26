@@ -80,7 +80,7 @@ export function tradeHands(m,p) {
       const pull=id==='wau_tug'?q:.19*Math.sin(time*4);
       const end=[.33+.493*Math.sin(time*1.922)*launch,.711+launch*(1.566+.108*Math.sin(time*2)-.29*pull),
         .802+launch*(1.539-.361*pull)];
-      m.group(...end,0,()=>kite(m,p.kite,.338*Math.sin(time*3)),1.36,-.287);
+      m.group(...end,0,()=>kite(m,p.kite,.338*Math.sin(time*3),time,p.wind),1.36,-.287);
       stroke(m,[[0,pt[1],.569],[end[0]*.5,(end[1]+pt[1])*.448,end[2]*.67],end],.009,pearl,4);
     }
   } else if (id==='throw_pot') {

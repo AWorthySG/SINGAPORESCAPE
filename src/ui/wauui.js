@@ -7,6 +7,7 @@
 //          how worn the one in hand is; fly a chosen one, or hang one at home.
 //   Make   to the nearest kite-maker's bench (the shared recipe menu there).
 // Redraws on the game's 'wau' event. Does nothing without a DOM.
+import { activityRack } from './activityRack.js';
 import { setGameTimeout } from '../core/loop-controller.js';
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG, skillIconSVG } from '../render/icons.js';
@@ -58,13 +59,46 @@ function kitesHTML(game, obj) {
   }).join('') + '</div>';
 }
 
+function kiteModels(game,rack,body,tab,obj){
+  const W=game.wau,a=game.player.action,wind=W.wind(obj);
+  const flying=tab==='fly'&&a?.type==='wau'&&a.obj===obj&&a.t>0&&KITE_BY_ID[a.kite];
+  const best=W.bestKite(obj);
+  const list=flying?[flying]:tab==='fly'&&best?[best]:WAU_KITES;
+  const entries=list.map(k=>{
+    const gust=flying?W.gustOpen(a):-1;
+    const open=gust>=0&&!a.tugged.includes(gust);
+    const state=open?'gust':gust>=0?'tug':'float';
+    const row={name:k.name,key:k.id,subject:{type:'wau',id:k.id,wind,state,flying:!!flying,
+      progress:flying?a.t/FLIGHT_TICKS:0},hint:k.examine};
+    if(flying){
+      row.hint=open?'Tap the kite to catch this gust':gust>=0?'String taut!':'Watch for a gust';
+      if(open){
+        row.label='Tug the string';
+        row.run=()=>body.querySelector('[data-tug]')?.click();
+        row.tap=true;
+      }
+    }else{
+      const own=game.inventory.count(k.id);
+      row.hint='Wind '+Math.round(100*wind)+' / '+Math.round(100*k.wind)+' needed · '+
+        (own?KITE_FLIGHTS-(W.wear[k.id]||0)+' flights left · ':'')+(k.perk?.text||k.examine);
+      const fly=body.querySelector('[data-flyk="'+k.id+'"]');
+      if(fly&&!fly.disabled){row.label='Fly '+k.name;row.run=()=>fly.click();}
+    }
+    return row;
+  });
+  rack(body,flying?'in-air':tab,entries,best?.id,{yaw:-.197,tilt:.086,after:flying?'.wau-tug':null});
+}
+
 /** Open the kite field window for a field's windsock. */
 export function openWau(ui, obj, tab = 'fly') {
   const game = ui.game;
+  const rack=activityRack(game);
   let cur = tab;
   const render = (body) => {
+    rack.remember();
     body.innerHTML = `<div class="sgx-chips home-tabs">${TABS.map((t) => `<button type="button" class="sgx-chip${t.id === cur ? ' on' : ''}" data-tab="${t.id}">${t.name}</button>`).join('')}</div>`
       + `<div class="home-body">${cur === 'kites' ? kitesHTML(game, obj) : flyHTML(game, obj)}</div>`;
+    if(game.camera?.view3d) kiteModels(game,rack,body,cur,obj);
     body.onclick = (ev) => {
       const b = ev.target.closest?.('button');
       if (!b || ui.modal?.kind !== 'wau') return;

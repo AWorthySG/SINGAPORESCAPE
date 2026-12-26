@@ -12,7 +12,7 @@ export function fieldModel(o,game,lod) {
     case 'forage': case 'garden': case 'farm': case 'orchid': case 'raincap':
       return plot(o,game,lod);
     case 'hive': case 'pen': case 'birdhook': case 'birdcorner': case 'orchidboard':
-    case 'waupole': case 'kitefield': return husbandry(o,lod);
+    case 'waupole': case 'kitefield': return husbandry(o,lod,game);
     case 'hunt': return hunt(o,lod);
     case 'reclaim': return reclaim(o,lod);
     case 'craft': case 'build': case 'herblore': case 'fletch': case 'waubench': case 'homebench':

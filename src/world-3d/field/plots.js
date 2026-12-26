@@ -1,9 +1,9 @@
 import { CROP_BY_ID, farmProgress } from '../../data/trades.js';
-import { ORCHID_BY_ID } from '../../data/orchids.js';
+import { orchid } from '../life/orchids.js';
 import { orchidStage } from '../../render/orchidart.js';
 import { fieldForecast } from '../../game/fieldweather.js';
 import { sides, tau, gold, pearl, wood, jade, lime, red, pink,
-  badge, stroke, shade, bed, plantPot, blossom, rosette, stones, leaf, seedOf, pigment } from './details.js';
+  badge, stroke, shade, bed, blossom, rosette, stones, leaf, seedOf, pigment } from './details.js';
 
 const cropColors=[
   [/berry|chilli|guava|roselle|torch|rambutan|coffee|liberica|tamarillo|peach|cherry|jambu|lychee/,0xea4547],
@@ -156,29 +156,13 @@ function herbBed(m,o,id,stage,lod) {
   }
 }
 
-function orchid(m,o,stage,lod) {
-  const kind=ORCHID_BY_ID[o.kind];
-  const petal=pigment(kind?.petal,pearl),lip=pigment(kind?.lip,pink);
-  m.block(0,.092,0,.799,.132,.653,wood);
-  plantPot(m,0,.147,0,.297);
-  if (!stage) return;
-  rosette(m,0,.468,0,.426,0x378444,lod?5:8,.36);
-  if (stage<2) return;
-  const pts=[[0,.472,0],[.058,.873,.064],[-.075,1.104,.097],[-.28,1.19,0],[-.417,1.141,.083]];
-  stroke(m,pts,.022,0x497231,6,true);
-  for (const [x,y,z] of pts.slice(1)) {
-    if (stage===3) blossom(m,x,y,z,.146,petal,lip,5);
-    else m.ellipsoid(x,y,z,.054,.072,.046,0xabce4e,7,4);
-  }
-}
-
 // Explicit state keys keep a new crop, hybrid, or change in readiness from
 // inheriting the previous occupant's GPU buffer.
 export function plot(o,game,lod) {
   const t=o.def.type;
   if (t==='orchid') {
     const stage=orchidStage(o);
-    return [m=>orchid(m,o,stage,lod),1.071,[.48,.866,1.23,1.341][stage],o.kind+'/'+stage];
+    return [m=>orchid(m,o,stage,lod),1.231,[.48,.908,1.353,1.574][stage],o.kind+'/'+stage];
   }
   const farm=t==='farm';
   const id=farm?o.crop||'soil':o.objId;
