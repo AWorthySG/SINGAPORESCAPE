@@ -1,7 +1,8 @@
+import {slingBag,keyFob,steeringWheel,fleetTrim} from './driverGear.js';
 import { fittings, indicators, deliveryTrim } from './coachwork.js';
 import { shoe } from './shoes.js';
 import { arm, ease } from './joints.js';
-import { bead, badge, boots, gold, gleam, ink, loop, pearl, rigid, silver, sides, smile, stroke } from './figure.js';
+import { badge, boots, gold, gleam, ink, pearl, rigid, silver, sides, smile } from './figure.js';
 import { costume } from './costume.js';
 
 const rubber=0x1c2434,windowBlue=0x245372,navy=0x19304a,sky=0x79cacc,red=0xf54b3c;
@@ -104,15 +105,10 @@ function scooter(m,p,turn,spin) {
     });
     arm(m,1,[.322*Math.cos(yaw),.765,.516-.322*Math.sin(yaw)],fleet);
     const reach=cover?.1:wide?.39:.231;
-    const hand=[-.563-r*.176+k*reach,.617+.247*r+(cover?.296:.151)*k,.081+.493*k-.219*r+.246*end];
+    const through=Math.max(0,Math.sin(t*Math.PI));
+    const hand=[-.563-r*.176+k*reach-.112*through,.617+.247*r+(cover?.339:.244)*k,.081+.493*k-.219*r+.246*end];
     arm(m,-1,hand,fleet);
-    m.group(...hand,-.698*r+(wide?1.053:.791)*end,()=>{
-      for (const d of sides) m.rod(0,0,0,d*.17,-.187,0,.026,ink);
-      m.block(0,-.337,0,.473,.382,.338,0x0a674b,.044);
-      m.block(0,-.303,0,.493,.297,.346,fleet,.044);
-      m.block(0,-.232,.164,.464,.06,.031,cream);
-      badge(m,0,-.35,.179,.088,gleam);
-    },1,-(cover?.786:1.61)*k-(wide?1.214:.52)*end,.16-.704*r);
+    m.group(...hand,-.698*r+(wide?1.053:.791)*end,()=>slingBag(m,p.kit?.pattern),1,-(cover?.786:1.61)*k-(wide?1.214:.52)*end,.16-.704*r);
   },.884,0,-.224*turn);
 }
 
@@ -134,19 +130,16 @@ export function vehicle(m,p) {
     for (const d of sides) for (const f of sides) wheel(m,.556*d,.211,axleZ*f,.207,spin,d,f>0?steer*.86:0);
     m.group(0,.014*Math.sin(time*12.9)*walk,0,0,()=>{
       rigid(m,'car/'+id,part=>chassis(part,bus));
+      fleetTrim(m,bus,p.kit?.pattern);
       indicators(m,bus,(brake&&k>.14)||p.braking,steer,slot==='T'?.392*r+.85*k:0,
         (Math.abs(steer)>.131||slot==='T')&&Math.sin(time*11.4)>-.25);
       m.group(0,bus?.493:.412,bus?.481:.007,-steer*.374,()=>{
         smile(m,hurt);
         costume(m,id,time,walk,p.kit);
-        m.group(0,.609,.557,0,()=>{
-          loop(m,0,0,0,.321,.321,.034,ink);
-          for (let i=0;i<3;i++) {
-            const a=i*2.094;
-            m.rod(0,0,0,.306*Math.cos(a),.306*Math.sin(a),0,.027,silver);
-          }
-          bead(m,0,0,0,.089,navy);
-        },1,-.508,-steer*1.58);
+        m.group(0,.609,.557,0,()=>steeringWheel(m,bus?p.kit?.pattern:null),1,-.508,-steer*1.58);
+        if(!bus&&p.kit?.pattern)m.group(.194,.548,.577,.262,()=>{
+          m.group(0,-.254,0,0,()=>keyFob(m,p.kit.pattern));
+        },.282,-.346*k+.051*Math.sin(time*3),steer*.773);
         for (const d of sides) {
           const angle=.333*d-steer*1.58;
           const y=d*.31*Math.sin(angle);

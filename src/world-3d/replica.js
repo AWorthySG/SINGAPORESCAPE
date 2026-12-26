@@ -1,3 +1,4 @@
+import {slingBag,keyFob,steeringWheel} from '../preview-3d/models/driverGear.js';
 import {focus,orb,censer} from '../preview-3d/models/foci.js';
 import {archedBow} from '../preview-3d/models/bows.js';
 import {fan,shuriken,gauntlet} from '../preview-3d/models/handwear.js';
@@ -56,24 +57,10 @@ function trophyWeapon(m,eq,c,g,pattern) {
     m.group(0,0,0,.264,()=>focus(m,cls==='wizard',1.2,pattern),1,-.144,.658);
   }else if(cls==='priest')orb(m,1.2,0,pattern);
   else if(cls==='zealot')censer(m,.242,0,pattern);
-  else if(cls==='grab_driver'){
-    loop(m,0,.26,0,.076,.092,.017,gold);
-    m.block(0,.058,0,.212,.271,.111,ink,.032);
-    for(const y of [.012,.096])m.block(0,y,.066,.149,.052,.024,0x45c982,.01);
-    m.box(.027,-.251,0,.075,.368,.043,silver);
-    for(let i=0;i<3;i++)m.box(-.031,-.398+i*.051,0,.071,.023,.038,steel);
-  }else if(cls==='bus_captain'){
-    loop(m,0,0,0,.35,.35,.046,ink,24);
-    for(let i=0;i<3;i++)m.group(0,0,0,0,()=>m.block(0,-.194,0,.104,.293,.078,steel,.02),1,0,i*tau/3);
-    m.ellipsoid(0,0,.019,.149,.137,.071,ink,12,6);
-    badge(m,0,0,.097,.075,gold);
-  }else if(cls==='delivery_rider'){
-    m.block(0,0,0,.662,.589,.418,0x26a44a,.047);
-    for(const d of sides)stroke(m,[[.291*d,.13,0],[.227*d,.46,0],[0,.54,0]],.027,ink,6);
-    m.block(0,.227,0,.688,.123,.452,0x99d83a,.021);
-    m.box(0,-.212,.219,.616,.051,.021,pearl);
-    badge(m,0,.028,.224,.121,pearl);
-  }else{
+  else if(cls==='grab_driver')keyFob(m,pattern);
+  else if(cls==='bus_captain')steeringWheel(m,pattern);
+  else if(cls==='delivery_rider')slingBag(m,pattern);
+  else{
     const p={id:cls,kit:{main:c,pattern,dual:false,armed:true,shield:false,weaponType:eq.weaponType},trim:g,time:0,t:0,
       ready:0,release:0,active:0,stride:0,tuck:0,hit:0,total:1,side:-1,slot:null};
     if(CLASSES.find(x=>x.id===cls)?.weaponName||['merchant','priest','zealot'].includes(cls))
