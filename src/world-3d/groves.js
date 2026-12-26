@@ -168,3 +168,9 @@ export function shoal(m,o,t) {
     }
   }
 }
+
+export function growthKey(o) {
+  if (o.art?.includes('palm')) return 'palm';
+  if (o.objId.includes('trumpet')) return o.objId;
+  return o.def.borrow||o.objId;
+}

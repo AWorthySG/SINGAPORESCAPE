@@ -1,0 +1,169 @@
+import { requestGameFrame } from '../core/loop-controller.js';
+import { turnModel } from './turnModel.js';
+
+function element(parent,tag,cls,text) {
+  const el=document.createElement(tag);
+  if(cls)el.className='model-'+cls;
+  if(text!=null)el.textContent=text;
+  parent.appendChild(el);
+  return el;
+}
+function key(root,label,run,title) {
+  const b=element(root,'button','button',label);
+  b.type='button';b.onclick=run;
+  if(title){b.title=title;b.setAttribute('aria-label',title);}
+  return b;
+}
+
+// The projection in display.js uses the same units as the model's joints.
+// Draw the focus mark last so a partly obscured joint is still identifiable.
+function mark(ctx,subject) {
+  const {point,break:broken}=subject;
+  if(!point)return;
+  const {width,height}=ctx.canvas;
+  ctx.save();
+  ctx.translate(width*point.x,height*point.y);
+  ctx.lineJoin=ctx.lineCap='round';
+  const r=height*point.radius;
+  for(let i=0;i<2;i++){
+    ctx.lineWidth=i?4:10;
+    ctx.strokeStyle=i?(broken?'#ffa28e':'#ffef83'):'#292130';
+    ctx.beginPath();
+    for(let j=0;j<4;j++){
+      const a=j*Math.PI/2;
+      ctx.moveTo(Math.cos(a-.51)*r,Math.sin(a-.51)*r);
+      ctx.arc(0,0,r,a-.51,a+.51);
+      ctx.moveTo(Math.cos(a)*r*.77,Math.sin(a)*r*.77);
+      ctx.lineTo(Math.cos(a)*r*1.15,Math.sin(a)*r*1.15);
+    }
+    if(broken){
+      ctx.moveTo(-r*.28,-r*.28);ctx.lineTo(r*.28,r*.28);
+      ctx.moveTo(r*.28,-r*.28);ctx.lineTo(-r*.28,r*.28);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Keep the original illustration in the header and never allocate another
+// GL context. Only a page opened in 3D mounts a single interactive model.
+export function showModel(after,game,subject,opts={}) {
+  const view=game.camera?.view3d;
+  if(!after||!view?.portrait)return;
+  const {modes,phases,parts}=subject;
+  const home=opts.angle??-.379,tilt=opts.tilt??.217;
+  const calm=game.reduceMotion||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const root=document.createElement('figure');
+  root.className='model-view model-'+subject.type;
+  const stage=element(root,'div','stage');
+  const canvas=element(stage,'canvas');
+  canvas.width=704;canvas.height=414;
+  canvas.setAttribute('aria-label',subject.name+' in 3D. Drag to turn.');
+  let angle=home,time=0,last=0,pending=false,running=!!opts.animate&&!calm;
+  const ctx=canvas.getContext('2d');
+  const interval=game.lowFx||game.desktopEco?83:40;
+  function draw() {
+    if(!view.portrait?.(ctx,{subject,yaw:angle,tilt,time})){
+      root.remove();
+      running=false;
+      return false;
+    }
+    mark(ctx,subject);
+    return true;
+  }
+  if(!ctx||!draw())return;
+  const spin=turnModel(canvas,home,n=>{angle=n;draw();});
+  function tick(now) {
+    pending=false;
+    if(!root.isConnected||!running||!view.portrait)return;
+    if(now-last>=interval){
+      const rect=canvas.getBoundingClientRect();
+      if(rect.height&&rect.bottom>0&&rect.top<innerHeight){
+        time+=Math.min(now-last,100)*.001;
+        draw();
+      }
+      last=now;
+    }
+    queue();
+  }
+  function queue(){
+    if(!running||pending)return;
+    pending=true;
+    requestGameFrame(tick);
+  }
+  const bar=element(root,'figcaption','controls');
+  const back=key(bar,'↶',()=>spin.turn(-Math.PI/6),'Turn left');
+  key(bar,'Front',()=>spin.face(0),'Face forward');
+  key(bar,'↷',()=>spin.turn(Math.PI/6),'Turn right');
+  back.classList.add('model-turn');
+  if(opts.animate) {
+    const play=key(bar,running?'Pause':'Play',()=>{
+      running=!running;
+      play.textContent=running?'Pause':'Play';last=0;
+      queue();
+    });
+    play.classList.add('model-play');
+  }
+  if(modes?.length){
+    const modesBar=element(root,'div','controls');
+    const buttons=modes.map(([id,label])=>key(modesBar,label,()=>{
+      subject.mode=id;
+      time=id==='attack'&&!running?1.369:0;
+      update();
+    }));
+    function update(){
+      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',modes[i][0]===subject.mode));
+      draw();
+    }
+    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',modes[i][0]===subject.mode));
+  }
+  const caption=element(root,'p','caption',opts.caption||'Drag to rotate');
+  if(parts) {
+    const row=element(root,'div','controls');
+    const toggle=key(row,'Preview break',()=>{subject.break=!subject.break;update();});
+    const choose=element(row,'select');
+    choose.setAttribute('aria-label','Inspect a target on '+subject.name);
+    choose.add(new Option('Whole boss','-1'));
+    parts.forEach((name,i)=>choose.add(new Option(name,String(i))));
+    row.prepend(choose);
+    const panel=after.closest('.cx-entry')?.querySelector('.cx-parts fieldset');
+    const update=()=>{
+      subject.part=Number(choose.value);
+      toggle.disabled=subject.part<0;
+      toggle.setAttribute('aria-pressed',!!subject.break);
+      toggle.textContent=subject.break?'Show intact':'Preview break';
+      caption.textContent=subject.part<0?'Choose a part to see where to aim.':
+        parts[subject.part]+(subject.break?' · Broken':' · Intact')
+        +(opts.bonuses?.[subject.part]?' · '+opts.bonuses[subject.part].text:'');
+      draw();
+    };
+    choose.onchange=()=>{
+      subject.break=false;
+      const radio=panel?.querySelector('input[value="'+choose.value+'"]');
+      if(radio&&!radio.checked){
+        radio.checked=true;
+        radio.dispatchEvent(new Event('change',{bubbles:true}));
+      }else update();
+    };
+    panel?.addEventListener('change',e=>{
+      choose.value=e.target.value;
+      subject.break=false;update();
+    });
+    update();
+  }
+  if(phases?.length) {
+    const row=element(root,'div','controls');
+    const select=element(row,'select');
+    select.setAttribute('aria-label','Preview HP phase');
+    phases.forEach((phase,i)=>select.add(new Option('Phase '+(i+1)+' · '+phase.at+'% HP · '+phase.name,String(i))));
+    const hint=element(root,'p','caption',phases[0].hint);
+    select.onchange=()=>{
+      subject.phase=Number(select.value);
+      hint.textContent=phases[subject.phase].hint;
+      draw();
+    };
+  }
+  after.after(root);
+  queue();
+  return {root,canvas,spin,draw,subject};
+}

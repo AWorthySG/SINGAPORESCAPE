@@ -6,7 +6,7 @@ import { wayfindingInfo } from '../game/wayfinding.js';
 import { stump } from '../preview-3d/garden.js';
 import { clamp } from '../preview-3d/camera.js';
 import { elevation } from './view.js';
-import { growth, grove, outcrop, shoal, seedOf } from './groves.js';
+import { growth, growthKey, grove, outcrop, shoal, seedOf } from './groves.js';
 import { fieldModel } from './field/index.js';
 import { school } from './activities.js';
 import { services, ticketWindow } from './city/service.js';
@@ -18,12 +18,6 @@ import { stationModel } from './rail/index.js';
 import { portModel } from './ports/index.js';
 import { siegeDetails, shudder } from './ports/siege.js';
 import { place, fallen } from './places.js';
-
-function growthKey(o) {
-  if (o.art?.includes('palm')) return 'palm';
-  if (o.objId.includes('trumpet')) return o.objId;
-  return o.def.borrow||o.objId;
-}
 
 function flames(m,x,y,z,w,t) {
   for (let j=0;j<7;j++) {

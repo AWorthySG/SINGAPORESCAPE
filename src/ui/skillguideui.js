@@ -46,7 +46,7 @@ import { itemIconSVG, skillIconSVG, playIconHTML, lazyIcon } from '../render/ico
 import { portraitFor } from '../render/sprites.js';
 import { fishNavigation, fishPortrait, mountFishGallery, speciesXp } from './fishCatalogue.js';
 import { hasResourceCatalogue, nodeReward } from '../game/resourceCatalogue.js';
-import { mountResourceGallery, resourceNavigation, resourcePortrait } from './resourceCatalogue.js';
+import { mountResourceGallery, resourceNavigation, resourcePortrait, showResourceModel } from './resourceCatalogue.js';
 import { nodeOddsHTML, oddsToolKey, recipeOddsHTML, skillOddsHTML, sourceOdds } from './skillOdds.js';
 import { activityLink } from './lifePlay.js';
 import { glyphAdviceHTML, glyphEffectHTML, glyphUsageHTML } from './glyphguide.js';
@@ -1372,6 +1372,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
       page.className = 'cx-entry sgx-page';
       page.innerHTML = itemPageHTML(game, v.id, v);
       body.appendChild(page);
+      showResourceModel(page,game,v);
       if (ui.modal && page.querySelector('[data-rig-count]')) {
         ui.modal.syncLifeAuto = watchRig(game, page, () => render(body));
       }

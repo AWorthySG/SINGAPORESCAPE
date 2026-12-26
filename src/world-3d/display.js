@@ -1,0 +1,100 @@
+// Read-only models for the field guide. A subject belongs to one open page,
+// never to a creature in the world. No attacks, target locks or item changes.
+import { NPCS } from '../data/npcs.js';
+import { OBJECTS } from '../data/objects.js';
+import { petArtAlias } from '../render/petsprite.js';
+import { stump } from '../preview-3d/garden.js';
+import { creature, speciesFor } from './wildlife.js';
+import { petModel, hasPetModel } from './creatures/pets.js';
+import { growthKey, grove, outcrop, shoal } from './groves.js';
+import { fieldModel } from './field/index.js';
+import { portModel } from './ports/index.js';
+import { stationModel } from './rail/index.js';
+import { place } from './places.js';
+
+function animal(m,s,t) {
+  const {id,part=-1,parts,phase=0,mode}=s;
+  const def=NPCS[id];
+  if(!def)return;
+  const age=(t%2.4)/2.4;
+  const n={npcId:id,def,hp:100,maxHp:100,phaseNumber:phase+1,
+    windup:mode==='attack'&&age>.17&&age<.369};
+  const model=speciesFor(n);
+  if(!model)return;
+  const info=parts&&{marks:parts.map((name,index)=>({
+    part:{name},index,selected:part===index,visible:part===index,
+    broken:part===index&&!!s.break,
+  }))};
+  const swing=mode==='attack'?Math.min(1,Math.max(0,(age-.37)*2.64)):0;
+  creature(m,model,n,t,mode==='walk'?1:0,swing,0,false,info);
+  s.anchor=info?.marks[part]?.point;
+}
+function pet(m,s,t) {
+  const {pal,level,pattern}=s;
+  const key=pal.id.slice(4);
+  const id=hasPetModel(key)?key:petArtAlias[pal.id]?.slice(4);
+  if(!hasPetModel(id))return animal(m,s,t);
+  const coat=pal.id==='pet_community_gardening'&&!pal.coat?{...pal,coat:3}:pal;
+  petModel(m,id,t,s.mode==='walk'?Math.sin(16*t):0,coat,level,pattern);
+}
+function source(game,m,s,t) {
+  const {id,crop,kind,art,stationId}=s;
+  const def=OBJECTS[id];
+  if(!def)return;
+  const depleted=s.mode==='empty';
+  const o={def,objId:id,art,stationId,x:0,y:0,depleted,kind,crop,
+    growTotal:100,growLeft:depleted?100:s.mode==='sprout'?70:0};
+  if (depleted) { o.crop=null; o.kind=null; }
+  switch(def.type) {
+    case 'tree': return depleted?stump(m):grove(m,growthKey(o),false);
+    case 'rock': return outcrop(m,o,false);
+    case 'fishing': return shoal(m,o,t);
+  }
+  const field=fieldModel(o,game,false);
+  const model=portModel(o,false,field)||stationModel(o,false,game.world)||(!field&&place(o,false,game));
+  if(model){
+    model[0](m);
+    model[5]?.(m,t);
+  } else if(field) {
+    field[0](m);
+    field[4]?.(m,t);
+  }
+}
+
+function bounds(m,tilt) {
+  // Frame a full revolution, then retain it through the entire motion.
+  // A harvested stump consequently looks small next to the original tree.
+  let r=.05,top=-Infinity,bottom=Infinity;
+  const c=Math.cos(tilt),s=Math.sin(tilt);
+  for(let i=0;i<m.count*9;i+=9){
+    const x=m.data[i],y=m.data[i+1],z=m.data[i+2];
+    const radius=Math.sqrt(x*x+z*z);
+    r=Math.max(r,radius);
+    top=Math.max(top,c*y+s*radius);
+    bottom=Math.min(bottom,c*y-s*radius);
+  }
+  return {r,mid:(top+bottom)*.5,h:Math.max(.12,top-bottom)};
+}
+
+export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
+  const s=subject;
+  m.reset();
+  if(s.type==='animal')animal(m,s,time);
+  else if(s.type==='pet')pet(m,s,time);
+  else if(s.type==='source')source(game,m,s,time);
+  if(!m.count)return null;
+  const {r,mid,h}=s.bounds??=bounds(m,tilt);
+  const gain=s.type==='animal'?.806:.913;
+  const focal=gain*Math.min(width/(r*2),height/h);
+  const c=Math.cos(tilt),v=Math.sin(tilt);
+  const a=Math.cos(yaw),b=Math.sin(yaw);
+  const right=[a,0,b],up=[v*b,c,-v*a],forward=[b*c,-v,-a*c];
+  const eye=up.map((n,i)=>mid*n-forward[i]*9);
+  const pin=s.anchor;
+  s.point=pin?{
+    x:.5+(a*pin.x+b*pin.z)*focal/width,
+    y:.5-(up[0]*pin.x+c*pin.y+up[2]*pin.z-mid)*focal/height,
+    radius:Math.max(.055,Math.min(.191,Math.max(pin.rx,pin.ry)*focal/height)),
+  }:null;
+  return {parallelView:true,width,height,focal,eye,right,up,forward};
+}

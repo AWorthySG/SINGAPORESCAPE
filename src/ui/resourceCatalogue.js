@@ -1,6 +1,9 @@
 import { formatNumber } from '../core/utils.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { GATHER_SKILLS, PICK_SKILLS } from '../game/skillguide.js';
+import { OBJECTS } from '../data/objects.js';
+import { ORCHID_BY_ITEM } from '../data/orchids.js';
+import { showModel } from './modelViewer.js';
 import { methodKeywords, resourceCatalogue } from '../game/resourceCatalogue.js';
 import { extraFindAt } from '../game/extraFinds.js';
 import { xpText } from '../game/skillset.js';
@@ -89,6 +92,28 @@ function methodText(game, m, odds) {
     ${methodOdds(game, m, odds)}
     <strong>${rewardText(m)}</strong>${shared(m) ? '<span>Bonus item · No extra XP</span>' : ''}
     ${m.note ? `<span>${esc(m.note)}</span>` : ''}`;
+}
+
+export function showResourceModel(page,game,view) {
+  if (!view.catalogueSkill || !game.camera?.view3d?.portrait) return;
+  const header = page.querySelector('.sg-gallery-portrait');
+  if (!header) return;
+  const row = resourceCatalogue(game,view.catalogueSkill).find(r=>r.id===view.id);
+  if (!row) return;
+  const {node,recipe} = methodAt(game,row.methods[view.method]||row.methods[0],view.country||'all');
+  const farm = recipe?.kind==='farm', orchid = recipe?.kind==='orchid';
+  const id = farm?'farm_patch':orchid?'orchid_pot':node?.objIds?.[0]||recipe?.stations?.[0];
+  const def = OBJECTS[id];
+  if (!def) return;
+  const modes = farm||orchid ? [['ready','Mature'],['sprout','Growing'],['empty','Empty']]
+    : ['rock','tree','garden','forage','hunt','reclaim'].includes(def.type)&&!def.endless ?
+      [['ready','Ready'],['empty',def.type==='tree'?'Stump':'Depleted']] : null;
+  showModel(header,game,{type:'source',name:def.name,id,mode:'ready',modes,
+    kind:orchid?ORCHID_BY_ITEM[recipe.output.id]?.id:null,
+    crop:farm?recipe.output.id:null},{
+      tilt:.369,animate:!['tree','rock','forage','garden','farm','orchid','reclaim'].includes(def.type),
+      caption:def.name+' · Drag to rotate',
+    });
 }
 
 export function resourcePortrait(game, skill, id, index, country = 'all') {

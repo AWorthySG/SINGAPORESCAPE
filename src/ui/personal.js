@@ -4,6 +4,7 @@ import { districtArtwork } from '../data/districtVisuals.js';
 import { MEDALS, SPORTS, cupTier, medalName, sportArt } from '../game/neighbourhoodGames.js';
 import { PET_BY_ID } from '../game/pets.js';
 import { itemIconSVG } from '../render/icons.js';
+import { showModel } from './modelViewer.js';
 import { drawWardrobe } from './wardrobeui.js';
 import { loadCutoutPortraits } from '../render/worldcutout.js';
 import { petArt } from './collectionui.js';
@@ -254,6 +255,9 @@ function nursery(root, g, view, refresh) {
   el(copy,'strong','','Bond ' + p.bond + '/100');
   const bar = el(copy,'progress'); bar.max = 100; bar.value = p.bond; bar.setAttribute('aria-label','Bond');
   el(copy,'small','',stage(p) === 2 ? 'Fully evolved' : stage(p) ? 'Guardian at 80' : 'Grown at 30');
+  showModel(card,g,{type:'pet',name:name(p),id:PET_BY_ID[p.id].npcId,pal:p,
+    pattern:s.young.includes(p)?p.pattern:0,level:stage(p),mode:'idle',
+    modes:[['idle','Rest'],['walk','Walk']]},{animate:true});
   const follow = el(root,'div','row');
   button(follow, active === p ? 'Send home' : 'Follow me', () => {
     if (active === p) g.pets.dismiss();

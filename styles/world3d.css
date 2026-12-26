@@ -65,3 +65,34 @@
 .lane-time span { min-width:4ch; font-weight:900; font-variant-numeric:tabular-nums; color:#17464a; }
 #modal-body .lane-combos .lane-next { background:#ffdd85; border-color:#744f1c; box-shadow:0 2px #815529; }
 .lane-combos .lane-lesson { font-weight:690; margin:0; line-height:1.4; color:#33535c; }
+
+/* The field guide, pets, travel and room planner borrow one viewport from
+   the game. Controls keep a full thumb target on narrow phones. */
+#game-root .model-view {
+  display:grid; gap:.55em; min-width:0; margin:.64em 0; padding:.64em;
+  background:#fff9e8; color:#193644; border:2px solid #285057; border-radius:1em;
+  font-size:max(15px,.96em); text-align:left; box-shadow:0 3px #20334626;
+}
+#game-root .model-stage {
+  background:radial-gradient(ellipse at 50% 45%,#fffde6,#f8ecc5 40%,#cce9cf 76%,#7cc0b4 112%);
+  border-radius:.7em; overflow:hidden; position:relative; min-width:0;
+}
+#game-root .model-animal .model-stage {
+  background:radial-gradient(ellipse at 50% 49%,#ddf2cc,#c0ded4 41%,#76afbf 85%,#41889f 115%);
+}
+#game-root .model-view canvas {
+  width:100%; max-height:clamp(156px,33vh,310px); object-fit:contain;
+  display:block; margin:0 auto; aspect-ratio:704/414;
+}
+#game-root .model-controls { display:flex; flex-wrap:wrap; align-items:stretch; gap:.4em; min-width:0; }
+#game-root .model-controls :is(button,select) {
+  flex:1 1 auto; min-width:0; min-height:42px; font:inherit; font-weight:850;
+  color:inherit; padding:.31em .64em; border:2px solid #284651;
+  background:#fff8eb; border-radius:.69em; cursor:pointer; box-shadow:0 2px #22434e42;
+}
+#game-root .model-controls select { flex:1 1 12em; }
+#game-root .model-controls :is(button,select):hover { background:#ffe6a8; }
+#game-root .model-controls button[aria-pressed=true] { background:#22505a; color:#fffadc; }
+#game-root .model-controls button:disabled { opacity:.58; cursor:default; }
+#game-root .model-controls .model-play { background:#a3ebbe; }
+#game-root .model-caption { font-weight:750; line-height:1.38; color:#28525c; margin:.16em 0; }

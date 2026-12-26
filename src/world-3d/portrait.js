@@ -1,6 +1,7 @@
 // Borrow a small viewport of the world canvas after it has been composited.
 // Each consumer keeps a 2D copy, so opening a roster of 57 cards never
 // creates 57 WebGL contexts or 57 additional animation loops.
+import { displayModel } from './display.js';
 import { dummy } from '../preview-3d/dummy.js';
 import { arenaVolley } from '../render/skills/arenaFx.js';
 import { Painter, bindMesh } from '../preview-3d/paint.js';
@@ -53,9 +54,9 @@ export class Portrait {
     this.painter=new Painter(scene.gl);
     this.mesh=new Mesh();
   }
-  draw(ctx,{classId,frame=null,skillId=null,shot=null,gear=null,worn=false,yaw=-.364,walk=0,time=0,
+  draw(ctx,{subject=null,classId,frame=null,skillId=null,shot=null,gear=null,worn=false,yaw=-.364,walk=0,time=0,
     x=.5,y=.829,zoom=.40,tilt=.206,range=0,podium=true,lane=null}) {
-    const {gl,canvas,stream,game}=this.scene;
+    const {gl,canvas,game}=this.scene;
     if(!ctx||gl.isContextLost()||!canvas.width||!canvas.height)return false;
     classId=CLASS_BY_ID[classId]?classId:'novice';
     const cab=classId==='bus_captain'||classId==='grab_driver',ride=cab||classId==='delivery_rider';
@@ -64,6 +65,10 @@ export class Portrait {
     if(!(w&&h))return false;
     const fit=Math.min(1,canvas.width/w,canvas.height/h);
     const width=Math.max(1,Math.round(w*fit)),height=Math.max(1,Math.round(h*fit));
+    if(subject){
+      const cam=displayModel(game,this.mesh,subject,time,yaw,tilt,width,height);
+      return !!cam&&this.copy(ctx,cam,0,this.mesh.count);
+    }
     const focal=height*zoom;
     const c=Math.cos(tilt),s=Math.sin(tilt);
     // In parallel projection the mark under the boots stays fixed while turning.
@@ -91,6 +96,13 @@ export class Portrait {
     m.group(0,0,0,yaw,()=>hero(m,p));
     const body=m.count;
     if(frame&&range)effects(m,p,frame,range,shot);
+    return this.copy(ctx,cam,pre,body);
+  }
+  copy(ctx,cam,pre,body) {
+    const {width,height}=cam;
+    const {width:w,height:h}=ctx.canvas;
+    const {gl,canvas,stream}=this.scene;
+    const m=this.mesh;
     gl.enable(gl.SCISSOR_TEST);
     try {
       gl.scissor(0,0,width,height);
