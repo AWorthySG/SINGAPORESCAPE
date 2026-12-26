@@ -46,6 +46,7 @@ import { itemIconSVG, skillIconSVG, playIconHTML, lazyIcon } from '../render/ico
 import { portraitFor } from '../render/sprites.js';
 import { fishNavigation, fishPortrait, mountFishGallery, speciesXp } from './fishCatalogue.js';
 import { hasResourceCatalogue, nodeReward } from '../game/resourceCatalogue.js';
+import { showModel } from './modelViewer.js';
 import { showItemModel } from './itemModel.js';
 import { mountResourceGallery, resourceNavigation, resourcePortrait, showResourceModel } from './resourceCatalogue.js';
 import { nodeOddsHTML, oddsToolKey, recipeOddsHTML, skillOddsHTML, sourceOdds } from './skillOdds.js';
@@ -466,6 +467,28 @@ function mountSharingBoard(ui, body) {
     const reward = row.querySelector('strong'), button = row.querySelector('.wm-go');
     const status = row.querySelector('[role="status"]'), counts = row.querySelectorAll('small');
     let shared = 0, earned = 0;
+    let shelf;
+    const packed = () => request.items.map(id => game.inventory.count(id) > 0);
+    if (game.camera?.view3d?.portrait) {
+      const inspect = body.ownerDocument.createElement('button');
+      inspect.type = 'button';
+      inspect.textContent = 'See pair in 3D';
+      inspect.className = 'model-button';
+      inspect.setAttribute('aria-expanded', 'false');
+      button.before(inspect);
+      inspect.addEventListener('click', () => {
+        if (shelf) {
+          shelf.root.remove();
+          shelf = undefined;
+        } else {
+          shelf = showModel(inspect, game, {
+            type: 'sharing', name: request.name, items: request.items, packed: packed(),
+          }, { angle: -.16, tilt: .299, caption: 'A tick means you have it in your bag.' });
+        }
+        inspect.textContent = shelf ? 'Hide pair' : 'See pair in 3D';
+        inspect.setAttribute('aria-expanded', !!shelf);
+      });
+    }
     button.addEventListener('click', () => {
       const gain = shareRescue(game, index);
       if (gain) {
@@ -484,6 +507,13 @@ function mountSharingBoard(ui, body) {
         counts[i].classList.toggle('missing', !count);
         if (!count) ready = false;
       });
+      if (shelf) {
+        const next = packed();
+        if (next.some((v, i) => v !== shelf.subject.packed[i])) {
+          shelf.subject.packed = next;
+          shelf.draw();
+        }
+      }
       setText(reward, gain ? `+${gain} reputation` : 'Max reputation');
       if (button.disabled !== !ready) button.disabled = !ready;
       return ready;

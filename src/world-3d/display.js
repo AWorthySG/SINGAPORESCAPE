@@ -28,6 +28,8 @@ import { portModel } from './ports/index.js';
 import { stationModel } from './rail/index.js';
 import { dollhouse } from './city/room.js';
 import { furniturePiece } from './city/decor.js';
+import { sharing } from './items/sharing.js';
+import { reclaimed } from './items/recoveries.js';
 import { durian } from './items/durian.js';
 import { seal } from './items/sigils.js';
 import { gadgetArt } from './items/machines.js';
@@ -130,6 +132,13 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
       m.group(0,0,0,flat?-.26:1.274,()=>catchModel(m,s.raw,time),1,flat?-.218:0,flat?0:-.394);
     }
     if(s.current!==s.mode){s.current=s.mode;s.bounds=null;}
+  }
+  else if(s.type==='sharing')sharing(m,s,yaw);
+  else if(s.type==='appliance'){
+    reclaimed(m,s.id,s.mode==='active');
+    // Keep the hinge, feet and switch in place as the lid opens.
+    if(s.id==='rescue_laptop')s.bounds={r:.646,h:1.106,mid:.365};
+    if(s.id==='rescue_rice_cooker')s.bounds={r:.709,h:1.479,mid:.629};
   }
   else if(s.type==='durian'){
     durian(m,s.id,s.mode);

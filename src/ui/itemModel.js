@@ -25,6 +25,12 @@ export function showItemModel(anchor,game,id,opts={}){
     return showModel(anchor,game,{type:'durian',id,name,mode:'whole',modes,captions},
       {angle:-.112,tilt:.319,caption:captions.whole});
   }
+  if(/^rescue_(laptop|rice_cooker|tv|power_bank|console)$/.test(id)){
+    const labels=id==='rescue_rice_cooker'?['Lid closed','Lid open']:id==='rescue_laptop'?['Open','Closed']:['On','Off'];
+    const modes=[['active',labels[0]],['idle',labels[1]]];
+    return showModel(anchor,game,{type:'appliance',id,name,mode:'active',modes},
+      {angle:-.413,tilt:.349,caption:name+' · Preview only'});
+  }
   if(item.tags?.includes('furniture')){
     const animate=id==='heartwood_rocking_chair'||id==='moonwood_wayang_stage';
     return showModel(anchor,game,{type:'furniture',id,name},{animate,angle:-.465,tilt:.313,caption:name});

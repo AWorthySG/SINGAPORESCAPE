@@ -14,6 +14,7 @@ import {findArt} from './finds.js';
 import {wildItem} from './wilds.js';
 import {coral,glassPieces,beads,shell,weed} from './shore.js';
 import {harvest,harvested} from './harvest.js';
+import {reclaimed} from './recoveries.js';
 import {durian} from './durian.js';
 import {seeds} from './botany.js';
 import {rune,seal} from './sigils.js';
@@ -41,6 +42,7 @@ function kind(id,item){
   if(tackleForItem(id))return item.tags?.includes('bait')?'bait':'lure';
   if(id==='rescue_durian'||(item.tags?.includes('crop')&&id.endsWith('durian')))return 'durian';
   if(harvested(id))return 'harvest';
+  if(id==='bread'||item.tags?.includes('rescued'))return 'reclaimed';
   if(item.tags?.includes('field_find'))return 'find';
   if(item.tags?.some(tag=>tag==='bone'||tag==='hide')||
     /^(feather|egg|duck_egg|boar_tusk|hornbill_casque|qilin_mane|pangolin_scales|colugo_fur|tiger_whisker|garuda_plume|naga_scale|sunbird_feather|wool|angora_wool|cloud_fleece|peacock_feather|phoenix_down|simurgh_pinions|argus_plume|siak_plume|stork_plume)$/.test(id))return 'wild';
@@ -75,6 +77,7 @@ export function supply(m,id,item,kind,damage=0){
     case 'seal':return seal(m,item.glyph||item.charm);
     case 'catchmeal':return grill(m,id,item);
     case 'joint':return joint(m,id);
+    case 'reclaimed':return reclaimed(m,id);
     case 'harvest':return harvest(m,id);
     case 'durian':return durian(m,id);
     case 'rune':return rune(m,id);

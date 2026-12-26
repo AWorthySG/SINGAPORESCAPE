@@ -33,7 +33,7 @@ const seasoning=new Set(('black_nutmeg nutmeg nutmeg_aril penang_nutmeg vanilla_
   'sea_almond macadamia_nuts pistachio_kernels mountain_almond blue_hazel dawn_pistachio dwarf_cocoa_nibs '+
   'dried_wolfberries roasted_chicory clove_buds constellation_cloves sea_salt_flakes').split(' '));
 const large=new Set(['chilli','lingzhi','raincap_mushroom','rescue_corn','purple_corn','rescue_peppers',
-  'buddha_hand','tender_bamboo_shoot','night_lotus_root','honey_pineapple_slice','rescue_grapes']);
+  'buddha_hand','tender_bamboo_shoot','night_lotus_root','honey_pineapple_slice']);
 function key(id){
   if(id.startsWith('lantern_')&&id.endsWith('_pick'))return market[id.slice(8,-5)]||id;
   if(id.startsWith('monsoon_'))return id.slice(8);
@@ -163,7 +163,6 @@ function oddities(m,k){
 export function harvest(m,id){
   const k=key(id);
   if(orchardFruit(k))return fromOrchard(m,k);
-  if(k==='rescue_grapes')return fromOrchard(m,'grapes');
   if(bunches[k])return flowers(m,k,bunches[k],/ginger|calyx|lily|lotus/.test(k));
   if(stalks.has(k))return stems(m,k,false,green(k));
   if(rhizomes[k])return roots(m,k,rhizomes[k]);
