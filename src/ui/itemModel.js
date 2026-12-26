@@ -3,11 +3,15 @@
 import {getItem} from '../data/items.js';
 import {glyphDetails,GLYPH_TIERS,CHARM_GRADES,charmId,glyphId} from '../data/enchanting.js';
 import {gadgetFxText,GRADES,GADGET_KINDS} from '../data/tinkering.js';
+import {COOKING} from '../data/cooking.js';
 import {CROP_BY_ID} from '../data/trades.js';
 import {tackleForItem} from '../data/fishingWaters.js';
 import {lureCondition} from '../game/lureWear.js';
 import {showModel} from './modelViewer.js';
 
+// Pair the actual cooking recipe with the original catch. These are
+// display actions only. The station handles cooking, levels and XP.
+const sourceFor=new Map(Object.entries(COOKING).map(([id,r])=>[r.result,id]));
 export function showItemModel(anchor,game,id,opts={}){
   const type=game.camera?.view3d?.itemType?.(id);
   if(!anchor||!type)return;
@@ -70,6 +74,18 @@ export function showItemModel(anchor,game,id,opts={}){
     }
     return showModel(anchor,game,{type:'gadget',id,name,kind,mode:grade,captions,modes},
       {animate:true,angle:-.381,tilt:.291,caption:captions[grade]});
+  }
+  const raw=type==='catch'?id:sourceFor.get(id);
+  if(raw&&game.camera.view3d.itemType(raw)==='catch'){
+    const recipe=COOKING[raw];
+    if(recipe&&game.camera.view3d.itemType(recipe.result)){
+      const cooked=getItem(recipe.result),mode=id===raw?'raw':'plate';
+      const captions={raw:getItem(raw).name,plate:cooked.name+' · Cooking '+recipe.level+
+        (cooked.heal?' · '+cooked.heal+' base HP':'')};
+      const modes=[['raw','Catch'],['plate','Cooked']];
+      return showModel(anchor,game,{type:'serving',id,name,raw,plate:recipe.result,mode,captions,modes},
+        {angle:-.241,tilt:.521,animate:true,caption:captions[mode]});
+    }
   }
   if(type==='bycatch')return showModel(anchor,game,{type,id,name},
     {angle:-.333,tilt:.202,animate:true,caption:name+' · Drag to rotate'});

@@ -50,6 +50,7 @@ const fish = {
   golden_snapper:['snapper',0xffd64e,0xe67328,0xfb5627,'tail',0x713931],
   white_pomfret:['disk',0xecf5ff,0x7894a9,0x82a6bc,'edge',0x6296c6],
   tenggiri:['torpedo',0xc5dbed,0x225b97,0x3a74a6,'spots',0x31508e],
+  giant_trevally:['trevally',0x97bacc,0x365b73,0x36485f,'scutes',0x496d83],
   longfin_trevally:['trevally',0xb6d3e6,0x4380a9,0xfcd453,'lateral',0x598ea2],
   diamond_trevally:['disk',0xb1ecfc,0x5170bd,0x263c67,'wedge',0xe8fbff],
   cobia:['pike',0x967f6a,0x383241,0x4b4042,'lateral',0x322a29],
@@ -119,8 +120,9 @@ export function swimmers(m,key,t,lod,description=fish[key]) {
   const [plan,base,back,fin,mark,accent]=description;
   let [rx,ry,nose,root,span,crest]=lengths[plan];
   const eel=plan==='eel',shark=plan==='shark',bill=plan==='bill';
-  const front=plan==='cat'||plan==='goby'||plan==='bass';
+  const front=key==='giant_trevally'||plan==='cat'||plan==='goby'||plan==='bass';
   const round=plan==='disk'||plan==='bream';
+  if(key==='giant_trevally'){rx=.141;ry=.244;span=.284;crest=.149;root=.531;}
   if(key==='dorado')ry=.192;
   if(key==='sailfish')crest=.327;
   if(key==='batfish')crest=.201;
@@ -241,7 +243,15 @@ function detail(m,key,plan,mark,c,point,d,ry) {
     }
     stroke(m,chain,r,c,5);
   };
-  if(mark==='spots'||mark==='rosettes'||mark==='scales'||mark==='pepper') {
+  if(mark==='scutes'){
+    const arc=Array.from({length:16},(_,i)=>point(.398-i*.085,.244+.189*Math.cos(i*.342),d,.005));
+    stroke(m,arc,.008,c,5);
+    for(let j=0;j<7;j++){
+      const f=-.394-j*.079;
+      m.tri(point(f,.181,d,.009),point(f-.081,.073,d,.013),point(f,-.024,d,.008),0xdae0cc);
+    }
+    dot(.476,.422,.018);
+  }else if(mark==='spots'||mark==='rosettes'||mark==='scales'||mark==='pepper') {
     const line=mark==='rosettes',small=mark==='pepper';
     for(let i=0;i<6;i++) for(let j=0;j<3;j++) {
       const f=.274-i*.168-.079*(j%2),a=.689-j*.447+Math.sin(i*4+j)*.144;

@@ -79,7 +79,7 @@ export class WorldScene {
     } catch (error) {
       this.dispose(); throw error;
     }
-    this.view.itemType=id=>hasCatchModel(id)?'catch':hasRelative(id)?'bycatch':canDisplayItem(id)?'gear':null;
+    this.view.itemType=id=>hasCatchModel(id)&&id.startsWith('raw_')?'catch':hasRelative(id)?'bycatch':canDisplayItem(id)?'gear':null;
     this.view.portrait=(ctx,pose)=>{
       try {
         this.portrait??=new Portrait(this);

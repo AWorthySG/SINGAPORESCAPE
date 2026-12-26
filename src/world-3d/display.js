@@ -123,6 +123,14 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   else if(s.type==='address')travelModel(game,m,s,time);
   else if(s.type==='room')dollhouse(m,s,time,yaw);
   else if(s.type==='furniture')furniturePiece(m,s.id,time);
+  else if(s.type==='serving'){
+    if(s.mode==='plate')replica(m,s.plate);
+    else {
+      const flat=/ray|crab|lobster/.test(s.raw);
+      m.group(0,0,0,flat?-.26:1.274,()=>catchModel(m,s.raw,time),1,flat?-.218:0,flat?0:-.394);
+    }
+    if(s.current!==s.mode){s.current=s.mode;s.bounds=null;}
+  }
   else if(s.type==='durian'){
     durian(m,s.id,s.mode);
     if(s.current!==s.mode){s.current=s.mode;s.bounds=null;}
