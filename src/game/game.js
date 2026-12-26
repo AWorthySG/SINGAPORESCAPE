@@ -12256,7 +12256,10 @@ export class Game extends GameFields {
     if (!steering) {
       this.worldSelection = null;
       this.actionPulse = null;
-      if (!this.pvpScene && !this.photoMode && this.camera.view3d?.serveAt?.(x, y)) return;
+      if (!this.pvpScene && !this.photoMode && !this.arenaDuel) {
+        const view = this.camera.view3d;
+        if (view?.serveAt?.(x, y) || view?.activityAt?.(x, y, mouse)) return;
+      }
       if (this.ui?.readWayfindingAt?.(x, y, true) || this.ui?.modal) return;
     }
     const { x: tx, y: ty } = this.camera.screenToTile(x, y, this.world.relief);

@@ -17,6 +17,7 @@ export class IslandView extends Camera {
     this.hits=[];
     this.actorPoints=new Map();
     this.tickets=[];
+    this.interactions=[];
     this.signs=[];
     this.visitors=[];
   }
@@ -51,7 +52,7 @@ export class IslandView extends Camera {
     // Keep the character and its movement indicator above the command deck.
     const centre=.49-d*.048;
     this.eye=[x+d*s*v,this.level+centre+d*u,z+d*c*v];
-    this.tickets.length=this.hits.length=this.visitors.length=this.signs.length=0;
+    this.interactions.length=this.tickets.length=this.hits.length=this.visitors.length=this.signs.length=0;
     this.actorPoints.clear();
     this.radius=Math.min(43,Math.ceil(d*1.65+9));
   }
@@ -170,6 +171,24 @@ export class IslandView extends Camera {
       if (value<score && h.kind!=='loot') { best=hit; score=value; }
     }
     return best;
+  }
+  activityAt(x,y,mouse) {
+    const action=this.match(this.interactions,x,y);
+    if(!action)return false;
+    const {game}=this,{ref,kind}=action;
+    if(game.world!==this.world||game.aim)return false;
+    if(kind==='obj') {
+      if(!ref.depleted&&game.world.objectAt(ref.x,ref.y)===ref&&game.fishSchools?.at(ref)){
+        game.worldSelection={kind,ref,at:game.playMs};
+        game.updateHover();
+        game.ui?.haptics?.play('press');
+      }
+      return true;
+    }
+    // Use exactly the same local pathfinding, movement settings and cost
+    // limits as a ground tap. Never spend a ferry fare on a marker.
+    if(kind==='walk')game.walkOnTap(ref.x,ref.y,mouse);
+    return true;
   }
   serveAt(x,y) {
     if(!this.tickets.length)return false;

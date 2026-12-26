@@ -10,6 +10,7 @@ import { Instances, Shadows } from './instances.js';
 import { Surfaces } from './surface.js';
 import { Ground } from './ground.js';
 import { Illustrations } from './illustrations.js';
+import { activities } from './activities.js';
 import { Marks } from './marks.js';
 import { scenery } from './scenery.js';
 import { characters, drawHero, prepareHero } from './characters.js';
@@ -109,8 +110,9 @@ export class WorldScene {
     mesh.reset(); figures.reset(); this.locations.clear();
     art.begin(view,now); shadows.begin(game.world); overlay.begin(this); marks.begin(this);
     prepareHero(this,frame,dt);
-    marks.prepare();
     characters(this);
+    activities(this);
+    marks.prepare();
     companions(this);
     figures.coarse=game.lowFx||game.fxTrim||this.small?1:0;
     scenery(this);
@@ -153,7 +155,13 @@ export class WorldScene {
       g.fillStyle=sky; g.fillRect(0,0,w,h);
       g.drawImage(this.canvas,0,0,w,h);
       r.weather.drawAir(g,view.x*TILE,view.z*TILE,w,h,this.now,this.dt,game.lowFx||game.fxTrim);
+      r.fest.drawSky(g,game,w,h,this.dt,game.lowFx||game.fxTrim||this.calm);
       this.overlay.draw(g);
+      if (!game.photoMode) {
+        r._drawHurtFlash(w,h,this.now);
+        if (!this.calm) game.cfx.drawPulse(g,w,h);
+        r._drawCinematics(w,h);
+      }
     } finally { g.restore(); }
   }
   dispose() {

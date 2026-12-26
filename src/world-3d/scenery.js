@@ -8,6 +8,7 @@ import { clamp } from '../preview-3d/camera.js';
 import { elevation } from './view.js';
 import { growth, grove, outcrop, shoal, seedOf } from './groves.js';
 import { fieldModel } from './field/index.js';
+import { school } from './activities.js';
 import { customers } from './city/queue.js';
 import { neighbourhood } from './city/neighbourhood.js';
 import { vista } from './city/vistas.js';
@@ -51,7 +52,7 @@ function drawObject(scene,o,decor) {
   // Cut down only solids directly on the camera ray. Their bases and all
   // interactions remain available, even at the lowest orbit angle.
   const hidden=(w,h,depth)=>h>.86&&view.obstructs({x,z,w,d:depth,h:h+y-heroPos.y},heroPos);
-  let w=1,h=1.1,box,cut=false;
+  let w=1,h=1.1,box,cut=false,schoolHere=false;
   const field=!decor&&id&&type?fieldModel(o,game,lod):null;
   const port=portModel(o,lod,field);
   const rail=!port&&stationModel(o,lod,game.world);
@@ -75,6 +76,7 @@ function drawObject(scene,o,decor) {
   } else if (type==='fishing') {
     w=1.04; h=.3;
     if (!o.depleted) {
+      schoolHere=school(scene,o,x,y,z,hot);
       if (lod) instances.put('shoal/'+seedOf(id)%3,m=>shoal(m,o,0),x,y,z,yaw+clock*.58);
       else mesh.group(x,y,z,yaw,()=>shoal(mesh,o,game.reduceMotion?0:clock));
     }
@@ -170,7 +172,7 @@ function drawObject(scene,o,decor) {
     return;
   }
   if (route) overlay.route(o,route,top,d);
-  if (!o.siege?.active&&!route&&(hot||(!cut&&objectLabelAlpha(game,o)>.3))) {
+  if (!schoolHere&&!o.siege?.active&&!route&&(hot||(!cut&&objectLabelAlpha(game,o)>.3))) {
     overlay.tag(top,def.label||def.name,hot?8:1,hot?'select':'resource');
   }
   if (hot&&!building) scene.ring(x,z,Math.max(.44,fw*.54),target?0xf25336:0xffd45b);

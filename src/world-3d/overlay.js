@@ -52,9 +52,9 @@ export class Overlay {
     const prefix=rail&&!badges?.length?'M ':route.kind==='ferry'?'⚓ ':'';
     this.tag(at,prefix+route.label,rail?6:4,route.warning?'danger':rail?'mrt':'sign',null,ref,badges);
   }
-  tag(at,text,priority=0,style='resource',ratio=null,sign=null,badges=null) {
+  tag(at,text,priority=0,style='resource',ratio=null,sign=null,badges=null,action=null) {
     if (!fallsIn(at,this.scene.view)||!text&&ratio==null) return;
-    this.labels.push({at,text,priority,style,ratio,sign,badges});
+    this.labels.push({at,text,priority,style,ratio,sign,badges,action});
   }
   place(g,row) {
     const {at,text,priority,style,ratio,sign,badges}=row, {view}=this.scene;
@@ -100,6 +100,7 @@ export class Overlay {
       }
       g.fillStyle=fg;
       g.fillText(text,x+inset*.5,y+labelH/2+.56,labelW-inset-11);
+      if (row.action) view.interactions.push({ref:row.action,x,y:y+labelH*.5,w:labelW,h:labelH});
       if (sign) view.signs.push({ref:sign,x,y:y+labelH*.5,w:labelW,h:labelH});
       g.globalAlpha=1;
     }
