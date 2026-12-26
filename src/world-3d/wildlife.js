@@ -1,3 +1,4 @@
+import { townModel } from './town/residents.js';
 import { chicken, boar, guide } from '../preview-3d/actors.js';
 import { pigment } from './groves.js';
 import { shade, wing } from './creatures/shapes.js';
@@ -36,6 +37,8 @@ add(brute,.961,1.163,'goblin toyol bandit outlaw skeleton imp stone_golem');
 add(pitcher,.814,1.02,'carnivorous_plant');
 
 export function speciesFor(n) {
+  const person=townModel(n.artId||n.npcId);
+  if (person) return person;
   if (n.def.boss||n.def.worldBoss||n.artId&&n.artId!==n.npcId||n.townRaid||n.raidResident||n.raidWatch) return;
   const key=n.def.family||n.npcId;
   return Object.hasOwn(species,key)?species[key]:null;
@@ -45,5 +48,6 @@ export function creature(m,model,n,time,walk,swing,hurt) {
   const tint=pigment(n.def.fieldTint||n.def.color,0x916748);
   const c=hurt>.4?shade(tint,1.37):shade(tint,1.069);
   const hit=Math.max(0,1-Math.abs(swing-.54)*3.16);
-  model.draw(m,{time,t:time,c,k:shade(c,1.492),key,step:Math.sin(time*14)*walk,walk,swing,hurt,hit});
+  model.draw(m,{time,t:time,c,k:shade(c,1.492),key,step:Math.sin(time*14)*walk,walk,swing,hurt,hit,windup:!!n.windup,
+    calling:n.raidResident&&n.callUntil>(n.game?.tickCount??0)});
 }

@@ -12,6 +12,7 @@ import { Illustrations } from './illustrations.js';
 import { Marks } from './marks.js';
 import { scenery } from './scenery.js';
 import { characters, drawHero, prepareHero } from './characters.js';
+import { companions } from './companions.js';
 import { effectLayer } from './effects.js';
 import { Overlay } from './overlay.js';
 
@@ -106,6 +107,7 @@ export class WorldScene {
     prepareHero(this,frame,dt);
     marks.prepare();
     characters(this);
+    companions(this);
     scenery(this);
     drawHero(this);
     effectLayer(this);

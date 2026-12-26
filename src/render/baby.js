@@ -45,7 +45,7 @@ const trails = new WeakMap();
 const steps = [[1,0],[-1,0],[1,1],[-1,1],[0,1],[1,-1],[-1,-1],[0,-1]];
 // Follow a step behind without becoming an NPC, an attack target or a tile
 // blocker. Stay ashore when the hero dives. Never replace the active pet.
-export function babyDrawable(game, ctx, ox, oy, time, calm) {
+export function followBaby(game, time) {
   const p = game.player, b = game.parenting, world = game.world;
   if (!b?.visible || !p?.alive || !world?.isBlocked) return null;
   const pet = game.pets?.follower;
@@ -68,7 +68,14 @@ export function babyDrawable(game, ctx, ox, oy, time, calm) {
     f.px += (f.tx - f.px) * blend; f.py += (f.ty - f.py) * blend;
   }
   f.time = time;
-  const lift = liftPx(world.relief, f.px, f.py);
+  return { f, b, distance };
+}
+
+export function babyDrawable(game, ctx, ox, oy, time, calm) {
+  const baby = followBaby(game, time);
+  if (!baby) return null;
+  const { f, b, distance } = baby;
+  const lift = liftPx(game.world.relief, f.px, f.py);
   const cx = f.px - ox, cy = f.py - oy - lift;
   return { sortY: f.py / TILE - .03, z: 2, lift, draw: () => {
     ctx.save();

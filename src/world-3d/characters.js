@@ -100,7 +100,7 @@ function locals(scene,n) {
   const isTarget=game.player.target===n||game.worldSelection?.ref===n||game.aim?.foe===n;
   const focused=isTarget||game.hover?.npc===n;
   const boss=!!(n.def.boss||n.worldBoss||n.def.worldBoss);
-  const heroAlly=n.ally&&(n.follower||n.npcId==='mercenary_duellist');
+  const heroAlly=n.ally&&n.follower;
   const active=n.alive&&!n.stunTicks;
   const swing=active?clamp(n.swingProgress?.()||0,0,1):0;
   const walk=active&&n.isMoving?1:0, hurt=hurtOf(n);
@@ -118,26 +118,25 @@ function locals(scene,n) {
   const y=elevation(game.world,x,z);
   const t=scene.calm&&!walk?0:clock+(n.x*7+n.y*5)%13;
   const model=speciesFor(n);
-  const moving=walk||swing||hurt||dying||focused;
+  const calling=n.raidResident&&n.callUntil>game.tickCount;
+  const moving=walk||swing||hurt||dying||focused||calling||n.windup;
   const detail=focused||(d<7&&scene.detail++<(game.lowFx?6:18));
   let w=show,h=show,box;
   if (model||heroAlly) {
     const s=heroAlly?show*.762:show;
     w=(model?.w||1.04)*s; h=(model?.h||1.65)*s;
     const build=m=>{
-      if (heroAlly&&n.follower) worthling(m,{time:t,walk,swing,hurt});
-      else if (heroAlly) hero(m,{classId:'corsair',time:t,walk,swing,hurt});
+      if (heroAlly) worthling(m,{time:t,walk,swing,hurt});
       else creature(m,model,n,t,walk,swing,hurt);
     };
     if (detail||moving&&d<10||heroAlly&&swing) {
       figures.group(x,y,z,yaw,()=>build(figures),s,-hurt*.135,dying*1.35);
     } else {
-      const family=heroAlly?n.npcId:n.def.family||n.npcId;
+      const family=model?.name||n.def.family||n.npcId;
       const key='npc/'+family+'/'+n.def.color+'/'+(n.def.fieldTint||'');
       const bob=scene.calm?0:walk?.043*Math.abs(Math.sin(t*11)):.013*Math.sin(t*3.6);
       instances.put(key,m=>{
-        if (heroAlly&&n.follower) worthling(m,{});
-        else if (heroAlly) hero(m,{classId:'corsair'});
+        if (heroAlly) worthling(m,{});
         else creature(m,model,n,0,0,0,0);
       },x,y+bob,z,yaw,s);
     }
@@ -176,11 +175,11 @@ function locals(scene,n) {
   const damaged=enemy&&n.hp<n.maxHp;
   const label=focused||quest||boss||n.champion||npcNameVisible(game,n)
     ||labelMode(game)==='all'||(!enemy&&!heroAlly&&d<3.33&&labelMode(game)!=='off');
-  if (label||damaged||threat||n.stunTicks) {
+  if (label||damaged||threat||n.stunTicks||calling) {
     overlay.actor(top,n,{
       name:label?n.name||n.def.name:'',enemy,quest,champion:n.champion,boss,target:isTarget,
       ratio:enemy&&(focused||damaged||threat||boss)?n.hp/n.maxHp:null,
-      status:n.stunTicks?'Stunned':n.windup?'Winding up':n.raidResident&&n.protectedBy?'Guarded':'',
+      status:n.stunTicks?'Stunned':calling?'Help!':n.windup?'Winding up':n.raidResident&&n.protectedBy?'Guarded':'',
       priority:focused?11:boss?9:quest?8:n.windup?6:threat?4:2,
     });
   }
