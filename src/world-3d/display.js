@@ -40,6 +40,7 @@ import { durian } from './items/durian.js';
 import { seal } from './items/sigils.js';
 import { gadgetArt } from './items/machines.js';
 import { findArt } from './items/finds.js';
+import { modelOutfit } from './fitting.js';
 import { replica } from './replica.js';
 import { place } from './places.js';
 
@@ -197,7 +198,11 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
     if(dim)s.bounds={r:dim[0],mid:dim[1],h:dim[2]};
   }
   else if(s.type==='bycatch')findArt(m,s.id,time);
-  else if(s.type==='gear'){
+  else if(s.type==='gear'&&s.fit){
+    tilt=.167;
+    modelOutfit(m,s,time,tilt);
+  }else if(s.type==='gear'){
+    s.floor=0;
     const current=s.mode==='worn'?s.worn:s.mode==='find'?s.find:s.id;
     const damage=s.mode==='fresh'?0:(s.damage||0);
     if(s.current!==current||s.showDamage!==damage){

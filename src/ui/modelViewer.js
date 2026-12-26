@@ -51,6 +51,9 @@ export function showModel(after,game,subject,opts={}) {
   const view=game.camera?.view3d;
   if(!after||!view?.portrait)return;
   const {modes,phases,parts}=subject;
+  const fitting=subject.type==='gear'&&view.fitting?.(subject.id,subject.slot);
+  let fitMode;
+  if(fitting)subject.motion=false;
   const home=opts.angle??-.379,tilt=opts.tilt??.217;
   const calm=game.reduceMotion||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const root=document.createElement('figure');
@@ -59,7 +62,7 @@ export function showModel(after,game,subject,opts={}) {
   const canvas=element(stage,'canvas');
   canvas.width=704;canvas.height=opts.square?704:414;
   canvas.setAttribute('aria-label',subject.name+' in 3D. Drag to turn.');
-  let angle=home,time=0,last=0,pending=false,running=!!opts.animate&&!calm;
+  let angle=home,time=0,last=0,pending=false,running=!!(opts.animate||fitting)&&!calm;
   const ctx=canvas.getContext('2d');
   const interval=opts.interval||(game.lowFx||game.desktopEco?83:40);
   function draw() {
@@ -95,7 +98,7 @@ export function showModel(after,game,subject,opts={}) {
   }
   function tick(now) {
     pending=false;
-    if(!root.isConnected||!running||!view.portrait)return;
+    if(!root.isConnected||!running||subject.motion===false||!view.portrait)return;
     if(now-last>=interval){
       const rect=canvas.getBoundingClientRect();
       if(!root.hidden&&rect.height&&rect.bottom>0&&rect.top<innerHeight){
@@ -123,10 +126,11 @@ export function showModel(after,game,subject,opts={}) {
       zoom.textContent=subject.zoom?'Fit':'Detail';
       draw();
     });
+    zoom.classList.add('model-zoom');
     zoom.setAttribute('aria-pressed','false');
   }
   let play;
-  if(opts.animate) {
+  if(opts.animate||fitting) {
     play=key(bar,running?'Pause':'Play',()=>{
       running=!running;
       play.textContent=running?'Pause':'Play';last=0;
@@ -139,6 +143,11 @@ export function showModel(after,game,subject,opts={}) {
     const modesBar=element(root,'div','controls');
     const buttons=modes.map(([id,label])=>key(modesBar,label,()=>{
       subject.mode=id;
+      if(fitMode){
+        fitMode(false);
+        buttons.forEach((b,i)=>b.setAttribute('aria-pressed',modes[i][0]===subject.mode));
+        return;
+      }
       if(subject.captions?.[id]){
         caption.textContent=subject.captions[id];
         canvas.setAttribute('aria-label',caption.textContent+' in 3D. Drag to turn.');
@@ -153,6 +162,63 @@ export function showModel(after,game,subject,opts={}) {
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',modes[i][0]===subject.mode));
   }
   const caption=element(root,'p','caption',opts.caption||'Drag to rotate');
+  if(fitting){
+    const switcher=element(root,'div','controls');
+    switcher.classList.add('model-fitting');
+    switcher.setAttribute('role','group');
+    switcher.setAttribute('aria-label','Outfit preview');
+    const current=()=>subject.mode==='worn'?subject.worn:subject.mode==='find'?null:subject.id;
+    const original=caption.textContent;
+    let trying=false;
+    const button=key(switcher,'Try on',()=>{trying=!trying;fitMode(true);});
+    const action=element(switcher,'select');
+    action.setAttribute('aria-label','Action in the fitting preview');
+    const reverse=key(switcher,'Back view',()=>spin.face(Math.PI),'Show the back of the outfit');
+    const poses=new Map([[subject.id,fitting]]);
+    const poseTime=()=>running?0:subject.action==='attack'||subject.action==='work'?.565:.755;
+    action.onchange=()=>{
+      subject.action=action.value;
+      time=poseTime();last=0;
+      draw();queue();
+    };
+    fitMode=resetAngle=>{
+      const id=current();
+      if(id&&!poses.has(id))poses.set(id,view.fitting?.(id,subject.slot));
+      const pose=poses.get(id);
+      const active=!!(trying&&pose);
+      const previous=subject.fit;
+      subject.fit=active?pose:null;
+      subject.motion=active;
+      subject.current=null;
+      subject.bounds=null;
+      switcher.hidden=!pose;
+      button.textContent=active?'Item only':'Try on';
+      button.setAttribute('aria-pressed',active);
+      reverse.hidden=action.hidden=play.hidden=!active;
+      if(active){
+        if(pose!==previous){
+          action.replaceChildren();
+          for(const [key,name] of pose.actions)action.add(new Option(name,key));
+          if(!previous||!pose.actions.some(o=>o[0]===subject.action))subject.action=pose.initial;
+          action.value=subject.action;
+        }
+        caption.textContent=pose.item+' · '+pose.name+' · Preview only';
+      }else caption.textContent=subject.captions?.[subject.mode]||original;
+      root.classList.toggle('is-fitting',active);
+      canvas.setAttribute('aria-label',caption.textContent+' in 3D. Drag to turn.');
+      if(resetAngle||active!==!!previous){
+        time=poseTime();last=0;subject.zoom=false;
+        const zoom=bar.querySelector('.model-zoom');
+        zoom.textContent='Detail';zoom.setAttribute('aria-pressed','false');
+        spin.face(active?pose.angle:home);
+      }else draw();
+      queue();
+    };
+    switcher.hidden=!current();
+    action.hidden=reverse.hidden=true;
+    button.setAttribute('aria-pressed','false');
+    caption.before(switcher);
+  }
   if(subject.choices?.length){
     const row=element(root,'div','controls');
     const select=element(row,'select');

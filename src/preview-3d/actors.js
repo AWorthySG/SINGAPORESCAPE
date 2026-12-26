@@ -29,7 +29,7 @@ function dressedHero(m,p) {
   const ready = ease(swing,0,.28)-ease(swing,.28,.53);
   const release = ease(swing,.28,.53)-ease(swing,.58,1);
   const active = ready+release;
-  if (!axe && !p.gather && ['bus_captain','grab_driver','delivery_rider'].includes(id)) {
+  if (!p.onFoot && !axe && !p.gather && ['bus_captain','grab_driver','delivery_rider'].includes(id)) {
     return vehicle(m,{id,time,walk,hurt,t:swing,ready,release,slot:skill?.alternate?'T':skill?.key,travel:p.travel,steer:p.steer,braking:p.braking,kit:p.kit});
   }
   const defence = skill && (skill.kind==='heal' || skill.kind==='guard');

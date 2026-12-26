@@ -1,3 +1,4 @@
+import { fitting } from './fitting.js';
 import { canDisplayItem } from './replica.js';
 import { hasRelative } from './items/bycatch.js';
 import { itemSeries } from './items/series.js';
@@ -91,6 +92,7 @@ export class WorldScene {
       this.treasure={...event,world:game.world,at:this.now};
     });
     this.view.itemSeries=itemSeries;
+    this.view.fitting=(id,slot)=>fitting(this.game,id,slot);
     this.view.itemType=id=>hasCatchModel(id)&&(id==='koi'||id.startsWith('raw_'))?'catch':hasRelative(id)?'bycatch':canDisplayItem(id)?'gear':null;
     this.view.portrait=(ctx,pose)=>{
       try {
@@ -216,7 +218,7 @@ export class WorldScene {
   }
   dispose() {
     this.offConsumed?.();this.offCasket?.();
-    this.view.itemSeries=this.view.itemType=this.view.arena=this.view.portrait=this.view.stage=null;
+    this.view.fitting=this.view.itemSeries=this.view.itemType=this.view.arena=this.view.portrait=this.view.stage=null;
     this.canvas.removeEventListener('webglcontextlost',this.onLost);
     this.ground?.clear();
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();

@@ -521,3 +521,16 @@ body:not(.account-required) #splash.ready .launch-practice,
 #game-root #modal-body .parade .model-caption { color:#fff1c3; }
 #game-root #modal-body .parade-tree[hidden],
 #game-root #modal-body .parade-hint[hidden] { display:none; }
+
+/* Worn comparisons keep the control bar in the same place for each item. */
+#game-root .model-fitting { align-items:stretch; }
+#game-root .model-gear .model-controls [hidden],
+#game-root .model-gear .model-controls[hidden] { display:none; }
+#game-root .model-fitting button:first-child { background:#acf0c7; color:#183844; }
+#game-root .model-fitting select { max-width:100%; min-width:min(100%,10em); }
+#game-root .model-fitting button:first-child[aria-pressed=true] { background:#22505a; color:#fffadc; }
+#game-root .model-gear.is-fitting .model-stage {
+  background:radial-gradient(ellipse at 50% 69%,#fffbed 4%,#f7ecc9 39%,#d8f0ed 77%,#95c9c0);
+}
+#game-root .model-gear.is-fitting canvas { max-height:clamp(189px,39vh,394px); }
+#game-root .model-gear.is-fitting .model-caption { font-size:max(15px,.96em); }
