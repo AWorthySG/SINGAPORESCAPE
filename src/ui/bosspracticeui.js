@@ -1,3 +1,4 @@
+import { drillCamera } from './drillCamera.js';
 import { TICK_MS } from '../config.js';
 import { gameNow, setGameTimeout } from '../core/loop-controller.js';
 import { getNpc } from '../data/npcs.js';
@@ -70,7 +71,9 @@ export function openBossPractice(ui, id) {
     const bossCell = cells[PRACTICE_BOSS.y * PRACTICE_SIZE + PRACTICE_BOSS.x].cell;
     bossCell.appendChild(bossMarker);
     let position = PRACTICE_START, squares = [], running = false, caught = false, movedAt = -Infinity;
-    const draw = () => {
+    const stage = drillCamera(board, ui.game, id, boss, PRACTICE_START);
+    const draw = (burst, reset = false) => {
+      stage?.(position, squares, caught, burst, reset);
       const playerCell = cells[position.y * PRACTICE_SIZE + position.x].cell;
       if (playerMarker.parentElement !== playerCell) playerCell.appendChild(playerMarker);
       bossMarker.hidden = playerCell === bossCell;
@@ -114,7 +117,7 @@ export function openBossPractice(ui, id) {
       const due = squares.filter((s) => s.delay <= elapsed);
       caught ||= practiceHit(due, position);
       squares = squares.filter((s) => s.delay > elapsed);
-      draw();
+      draw(due);
       if (squares.length) {
         setGameTimeout(() => finish(elapsed + 1), TICK_MS);
       } else {
@@ -133,7 +136,7 @@ export function openBossPractice(ui, id) {
       start.disabled = select.disabled = true;
       squares = makePracticeDrill(ui.game, select.value);
       status.textContent = 'Move out of the marked tiles before the attack lands.';
-      draw();
+      draw([], true);
       board.focus();
       setGameTimeout(() => finish(1), TICK_MS);
     });

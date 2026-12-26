@@ -1,5 +1,6 @@
 // Read-only models for the field guide. A subject belongs to one open page,
 // never to a creature in the world. No attacks, target locks or item changes.
+import { rehearsal } from './rehearsal.js';
 import { catchModel, hasCatchModel } from '../preview-3d/models/catches.js';
 import { NPCS } from '../data/npcs.js';
 import { OBJECTS } from '../data/objects.js';
@@ -83,6 +84,7 @@ function bounds(m,tilt) {
 export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   const s=subject;
   m.reset();
+  if(s.type==='drill')return rehearsal(game,m,s,time,width,height);
   if(s.type==='animal')animal(m,s,time);
   else if(s.type==='pet')pet(m,s,time);
   else if(s.type==='source')source(game,m,s,time);
