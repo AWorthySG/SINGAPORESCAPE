@@ -1,3 +1,4 @@
+import {heavyWeapon} from '../preview-3d/models/blades.js';
 import {patternFor} from './items/patterns.js';
 import {revolver,scopeRifle,serviceCarbine} from '../preview-3d/models/firearms.js';
 // Replicas live on their own mesh. They cannot change either hand or the
@@ -35,6 +36,9 @@ function trophyWeapon(m,eq,c,g,pattern) {
   const gun={pistoler:revolver,sniper:scopeRifle,ns_regular:serviceCarbine}[cls];
   if(gun){
     m.group(0,0,0,1.561,()=>gun(m,pattern),1,cls==='pistoler'?-.127:-.23);
+  }else if(['rogue','corsair','swordsman','knight','samurai','gladiator','berserker','juggernaut','paladin','lancer','halberdier'].includes(cls)){
+    const profile=['berserker','juggernaut','halberdier'].includes(cls);
+    m.group(0,0,0,profile?1.446:.199,()=>heavyWeapon(m,cls,pattern),1,profile?-.561:0,profile?0:.79);
   }else if(cls==='grab_driver'){
     loop(m,0,.26,0,.076,.092,.017,gold);
     m.block(0,.058,0,.212,.271,.111,ink,.032);

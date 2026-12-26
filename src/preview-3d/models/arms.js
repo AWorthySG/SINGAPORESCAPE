@@ -1,88 +1,7 @@
+import {blade,heavyWeapon} from './blades.js';
 import { metal } from './finish.js';
 import { arm, ease } from './joints.js';
 import { badge, bead, brass, gleam, gold, ink, leather, pearl, sides, silver, steel, stroke } from './figure.js';
-
-const steelBlue=0x6ca3cb;
-function edge(m,length,width,curve,tip,ridge) {
-  const row=i=>{
-    const f=i/5, w=width*(1-.176*f);
-    const y=.176+length*f,x=curve*f*f;
-    return [[x-w,y,0],[x,y,w*.34],[x+w,y,0],[x,y,-w*.34]];
-  };
-  let prev=row(0);
-  for (let i=1;i<=5;i++) {
-    const points=row(i);
-    for (let j=0;j<4;j++) m.quad(prev[j],prev[(j+1)%4],points[(j+1)%4],points[j],j%2?ridge:silver);
-    prev=points;
-  }
-  for (let j=0;j<4;j++) m.tri(prev[j],prev[(j+1)%4],[curve*1.4,tip,0],j%2?silver:pearl);
-}
-function sword(m,id,d) {
-  const katana=id==='samurai',cutlass=id==='corsair',big=id==='gladiator';
-  m.frustum(0,-.056,0,.039,.042,.456,katana?ink:leather,9);
-  for (let i=-3;i<=1;i++) m.frustum(0,i*.069,0,.043,.046,.021,katana?0xff4643:brass,8);
-  bead(m,0,-.285,0,.056,gold);
-  if (katana) {
-    m.frustum(0,.158,0,.124,.117,.043,gold,10);
-    edge(m,1.01,.047,-.145,1.29,steelBlue);
-    return;
-  }
-  m.block(0,.154,0,.394,.069,.114,gold,.021);
-  bead(m,0,.166,.064,.057,big?0x9e2452:0x16bad5);
-  if (cutlass) {
-    stroke(m,[[0,-.144,0],[d*.117,-.146,0],[d*.183,-.061,0],[d*.164,.136,0]],.031,gold);
-    edge(m,.532,.069,.129*d,.857,steelBlue);
-  } else edge(m,big?1.114:.924,big?.132:.092,0,big?1.54:1.307,steel);
-}
-function axe(m,d) {
-  for (const f of sides) {
-    const a=[f*.061,.736,.014], b=[f*.061,.961,.014];
-    const h=[f*.041,1.086,d*.267], l=[f*.041,.592,d*.267];
-    m.quad(a,b,h,l,steel);
-    m.quad(h,l,[0,.566,d*.34],[0,1.131,d*.34],silver);
-    m.quad(a,b,[0,.962,0],[0,.717,0],ink);
-  }
-  for (const f of sides) {
-    const y=f>0?.961:.736,tip=f>0?1.086:.592;
-    m.quad([-.061,y,.014],[.061,y,.014],[.041,tip,d*.267],[-.041,tip,d*.267],0x496a95);
-    m.tri([-.041,tip,d*.267],[.041,tip,d*.267],[0,f>0?1.131:.566,d*.34],pearl);
-  }
-}
-function weapon(m,id) {
-  if (id==='samurai'||id==='knight'||id==='gladiator') return sword(m,id);
-  const pole=id==='lancer'||id==='halberdier';
-  const tail=pole?-.589:-.255, top=pole?1.37:.937;
-  m.frustum(0,(tail+top)*.5,0,.043,.036,top-tail,leather,9);
-  for (const y of [tail,top-.24,top-.203,top]) m.frustum(0,y,0,.059,.057,.041,gold,10);
-  if (pole) {
-    m.frustum(0,1.388,0,.059,.123,.141,steelBlue,6);
-    m.frustum(0,1.604,0,.123,0,.291,silver,6);
-    if (id==='halberdier') m.group(0,.481,0,0,()=>axe(m,1),.866);
-    else {
-      for (const d of sides) m.tri([0,1.27,0],[.257*d,1.157,0],[.064*d,1.304,0],gold);
-      m.quad([0,1.18,0],[.284,1.019,0],[.317,1.107,0],[0,1.301,0],0x2c9de2);
-    }
-  } else if (id==='berserker') {
-    for (const d of sides) axe(m,d);
-    m.frustum(0,.854,0,.107,.101,.268,0x24324e,8);
-    bead(m,0,.856,.042,.107,0xff942d);
-  } else if (id==='juggernaut') {
-    m.block(0,.838,0,.338,.323,.478,steel,.044);
-    for (const d of sides) {
-      m.block(0,.838,d*.259,.374,.351,.092,silver,.026);
-      m.block(0,.838,d*.316,.279,.253,.029,ink,.013);
-      badge(m,0,.838,d*.333,.102,gold);
-    }
-    m.frustum(0,1.011,0,.138,.098,.073,gold,8);
-  } else {
-    m.ellipsoid(0,.799,0,.157,.194,.156,gold,10,6);
-    for (let i=0;i<6;i++) m.group(0,.794,0,i*Math.PI/3,()=>{
-      m.ellipsoid(0,0,.122,.051,.203,.092,pearl,7,5);
-    });
-    badge(m,0,.81,.21,.071,gold);
-    m.frustum(0,.986,0,.078,0,.184,gold,7);
-  }
-}
 
 // Z X C B and the alternate technique each have a different point of
 // leverage. Even the very heavy grips follow the exact shaft between palms.
@@ -146,7 +65,7 @@ function hew(m,p) {
     },1,-.11*wall);
   }
   // Move the guard up the handle so the forward hand remains on the grip.
-  m.group(x,y,z,yaw,()=>m.group(0,two?.213:0,0,0,()=>weapon(m,id)),1,pitch,roll);
+  m.group(x,y,z,yaw,()=>m.group(0,two?.213:0,0,0,()=>heavyWeapon(m,id,p.kit?.pattern)),1,pitch,roll);
   if (id==='samurai'&&!m.rack) {
     m.rod(.335,.579,.304,.678,.356,-.657,.051,ink,9);
     m.rod(.333,.581,.311,.38,.556,.22,.06,gold,9);
@@ -199,7 +118,7 @@ function paired(m,p) {
       },1,-.696*high,.413*high);
     } else if (corsair) {
       const across=primary?follow:0;
-      m.group(...hand,d*(.336+.959*wind-.277*push-1.3*across),()=>sword(m,id,d),.924,
+      m.group(...hand,d*(.336+.959*wind-.277*push-1.3*across),()=>blade(m,id,d,d===1?p.kit?.otherPattern:p.kit?.pattern),.924,
         .803-.501*wind+.761*push+.288*across-.67*wide,d*(.66*block-.133));
     } else {
       m.group(...hand,d*(.239*(1-push)-(claws?.487:.236)*push),()=>{
@@ -223,7 +142,7 @@ function paired(m,p) {
         }
       },1,.219-.238*push,d*(claws?-.67*k:.175));
     }
-    metal(m,start,d===1?p.kit?.second:p.kit?.main);
+    if(!corsair)metal(m,start,d===1?p.kit?.second:p.kit?.main);
   }
 }
 function fan(m,spread,col) {

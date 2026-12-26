@@ -1,5 +1,6 @@
+import {blade} from './models/blades.js';
 import {revolver,scopeRifle} from './models/firearms.js';
-import { freeHand, metal } from './models/finish.js';
+import { freeHand } from './models/finish.js';
 import { jobPose, outlets } from './models/professions.js';
 import { martial } from './models/arms.js';
 import { arm, ease } from './models/joints.js';
@@ -10,9 +11,9 @@ export const releasePoint = { ...outlets,
   archer: [.17,.97,1.35], ranger: [.17,1.02,1.49], pistoler: [-.31,.89,1.10],
   sniper: [-.146,.9,1.76], wizard: [-.26,1.04,1.40], sorcerer: [-.22,.96,1.25],
 };
-const ink = 0x302438, skin = 0xffe2aa, cream = 0xffefce;
+const ink = 0x302438, cream = 0xffefce;
 const gold = 0xffbc3e, glint = 0xffed92, steel = 0x9cb9cf, silver = 0xe8f5ff;
-const leather = 0x7a3b2c, brass = 0xbb6b2b, dark = 0x384363;
+const leather = 0x7a3b2c, brass = 0xbb6b2b;
 const sides = [-1, 1];
 
 function panel(m, a, b, c, d, colour) {
@@ -20,31 +21,20 @@ function panel(m, a, b, c, d, colour) {
   m.tri(a, c, d, colour);
 }
 
-function blade(m, axe, edge) {
-  m.frustum(0, axe ? .38 : .028, 0, .038, .033, axe ? 1.07 : .35, leather, 7);
+function woodAxe(m,edge) {
+  m.frustum(0, .38, 0, .038, .033, 1.07, leather, 7);
   m.ellipsoid(0, -.136, 0, .062, .055, .062, gold, 6, 4);
-  if (axe) {
-    m.box(0, .815, -.03, .15, .19, .2, edge||steel);
-    for (const d of sides) {
-      const x = .066 * d;
-      panel(m, [x, .74, .036], [x, .904, .036], [x * .65, .983, .231], [x * .65, .607, .231], edge||0x527692);
-      panel(m, [x * .65, .607, .231], [x * .65, .983, .231], [0, .981, .281], [0, .606, .281], silver);
-    }
-    for (const [y, t] of [[.74,.607],[.904,.983]]) {
-      panel(m, [-.066,y,.036], [.066,y,.036], [.043,t,.231], [-.043,t,.231], steel);
-      m.tri([-.043,t,.231], [.043,t,.231], [0,t,.281], silver);
-    }
-    m.frustum(0, .704, 0, .057, .057, .052, gold, 6);
-    return;
+  m.box(0, .815, -.03, .15, .19, .2, edge||steel);
+  for (const d of sides) {
+    const x = .066 * d;
+    panel(m, [x, .74, .036], [x, .904, .036], [x * .65, .983, .231], [x * .65, .607, .231], edge||0x527692);
+    panel(m, [x * .65, .607, .231], [x * .65, .983, .231], [0, .981, .281], [0, .606, .281], silver);
   }
-  m.box(0, .18, 0, .37, .061, .079, gold);
-  m.ellipsoid(0, .18, 0, .07, .078, .061, 0x1cafd4, 7, 4);
-  // The ridge runs all the way from the guard up into the point.
-  for (const d of sides) for (const s of sides) {
-    const colour = d === s ? silver : steel;
-    panel(m, [d * .071, .204, 0], [0, .204, s * .03], [0, .886, s * .025], [d * .065, .886, 0], colour);
-    m.tri([d * .065, .886, 0], [0, .886, s * .025], [0, 1.067, 0], colour);
+  for (const [y, t] of [[.74,.607],[.904,.983]]) {
+    panel(m, [-.066,y,.036], [.066,y,.036], [.043,t,.231], [-.043,t,.231], steel);
+    m.tri([-.043,t,.231], [.043,t,.231], [0,t,.281], silver);
   }
+  m.frustum(0, .704, 0, .057, .057, .052, gold, 6);
 }
 
 function sword(m, {t, ready, release, active, stride, tuck, axe, skill, trim, kit, implement}) {
@@ -63,7 +53,7 @@ function sword(m, {t, ready, release, active, stride, tuck, axe, skill, trim, ki
   arm(m,-1,hand,trim);
   const yaw = overhead ? -.15+.24*strike : thrust ? -.23+.34*strike : -.38-.84*lift+.49*strike+1.29*arc;
   const pitch = .716-(overhead ? 1.01 : .23)*lift+.796*strike+.52*chop+.52*arc-.513*block;
-  m.group(...hand,yaw,()=>blade(m,axe,implement?.colour),1,pitch*(1-tuck),.105*(1-strike)-.516*block);
+  m.group(...hand,yaw,()=>axe?woodAxe(m,implement?.colour):blade(m,'swordsman',-1,kit?.pattern),1,pitch*(1-tuck),.105*(1-strike)-.516*block);
   const shield = [.482+.086*arc-.362*block, .583+.19*block+.179*high+.093*lift, .267-.111*strike-.078*stride+.36*block];
   arm(m,1,shield,trim);
   if (axe||kit?.shield===false) return;
@@ -81,7 +71,6 @@ function knives(m,p) {
   const cross = p.both||skill==='vanish' || skill==='rogue_technique';
   for (const d of sides) {
     if (d>0&&p.kit?.dual===false) { freeHand(m,p,d); continue; }
-    const start=m.count;
     const cut = d===side || cross;
     const wind = cut ? ready : 0, hit = cut ? release : 0;
     const sweep = !cut || thrust ? 0 : ease(t,.53,.683)-ease(t,.683,1);
@@ -90,19 +79,8 @@ function knives(m,p) {
       .281+.08*d*stride-.219*wind+(thrust ? .512 : .411)*hit+.172*sweep];
     arm(m,d,hand,trim);
     const yaw = d*(.43+.84*wind-(cross ? .83 : .64)*hit-1.13*sweep);
-    m.group(...hand,yaw,()=>{
-      m.frustum(0,0,0,.04,.04,.291,dark,6);
-      m.box(0,.131,0,.248,.041,.06,gold);
-      m.ellipsoid(0,-.14,0,.051,.051,.051,trim,6,3);
-      for (const s of sides) for (const f of sides) {
-        const shoulder = [s*.084,.154,0], mid = [s*.055,.378,0];
-        const bevel = [0,.153,f*.036];
-        const colour = f===s ? silver : steel;
-        m.tri(shoulder,bevel,mid,colour);
-        m.tri(mid,bevel,[.06*d,.556,0],colour);
-      }
-    },1,.74+.809*hit-.59*wind+.516*sweep,-d*.245);
-    metal(m,start,d===1?p.kit?.second:p.kit?.main);
+    m.group(...hand,yaw,()=>blade(m,'rogue',d,d===1?p.kit?.otherPattern:p.kit?.pattern),
+      1,.74+.809*hit-.59*wind+.516*sweep,-d*.245);
   }
 }
 
