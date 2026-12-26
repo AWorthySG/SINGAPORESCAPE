@@ -149,3 +149,21 @@
   font-variant-numeric:tabular-nums;
 }
 .drill-beat.near { --beat:#ffac82; }
+
+#game-root .stop-card, #game-root .atlas-card:not([hidden]) {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px;
+}
+#game-root .stop-card .mrt-row { width:100%; }
+#game-root .stop-card .model-view, #game-root .atlas-card .model-view {
+  grid-column:1/-1; margin:0 auto 6px; width:100%; max-width:100%;
+}
+#game-root .atlas-card:not([hidden]) { padding:5px 9px; background:#fff6de; border-radius:14px; }
+#game-root .atlas-card span { font:800 var(--fs-sm)/1.25 var(--font); color:#19343b; }
+#game-root .model-address .model-stage { background:linear-gradient(#a9dfef,#fff5c7 64%,#f4e5ca); }
+#game-root .open-destination {
+  align-self:stretch; border-radius:13px; padding:.24em .48em; min-height:44px;
+  min-width:46px; cursor:pointer; background:#bff2d5; color:#143b42; font:950 16px/1.2 Nunito,sans-serif;
+  border:2px solid #1b3345; box-shadow:inset 0 -3px #3056551f;
+}
+#game-root .open-destination[aria-expanded=true] { background:#20444f; color:#fff9cf; }
+#game-root .open-destination:focus-visible {outline:3px solid #f2a233;}

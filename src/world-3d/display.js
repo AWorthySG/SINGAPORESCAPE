@@ -1,5 +1,6 @@
 // Read-only models for the field guide. A subject belongs to one open page,
 // never to a creature in the world. No attacks, target locks or item changes.
+import { travelModel } from './travel.js';
 import { rehearsal } from './rehearsal.js';
 import { catchModel, hasCatchModel } from '../preview-3d/models/catches.js';
 import { NPCS } from '../data/npcs.js';
@@ -19,10 +20,10 @@ import { place } from './places.js';
 
 function animal(m,s,t) {
   const {id,part=-1,parts,phase=0,mode}=s;
-  const def=NPCS[id];
+  const def=s.def||NPCS[id];
   if(!def)return;
   const age=(t%2.4)/2.4;
-  const n={npcId:id,def,hp:100,maxHp:100,phaseNumber:phase+1,
+  const n={npcId:id,artId:s.artId,def,hp:100,maxHp:100,phaseNumber:phase+1,
     windup:mode==='attack'&&age>.17&&age<.369};
   const model=speciesFor(n);
   if(!model)return;
@@ -88,6 +89,7 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   if(s.type==='animal')animal(m,s,time);
   else if(s.type==='pet')pet(m,s,time);
   else if(s.type==='source')source(game,m,s,time);
+  else if(s.type==='address')travelModel(game,m,s,time);
   else if(s.type==='room')dollhouse(m,s,time,yaw);
   else if(s.type==='furniture')furniturePiece(m,s.id,time);
   else if(s.type==='gear'){

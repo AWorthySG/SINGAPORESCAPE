@@ -1,3 +1,4 @@
+import { selectedView } from './destinationModel.js';
 import { raidTreasureId } from '../data/raidTreasures.js';
 import { featuredRaids, treasureChance, victorySeals } from '../game/raidTreasury.js';
 import { setGameInterval, clearGameTimer } from '../core/loop-controller.js';
@@ -390,6 +391,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
     const sack = button(modes, 'pillage', 'Pillage · Extra loot', () => chooseMode(true));
     const recovery = node(board, 'p', 'recovery');
     const detail = node(board, 'div', 'detail');
+    const model = selectedView(detail, game);
     const portrait = node(detail, 'img', 'portrait');
     portrait.alt = '';
     const caption = node(detail, 'div', 'caption');
@@ -584,6 +586,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
 
     function choose(place) {
       selected = place;
+      model?.(place);
       name.textContent = place.name;
       for (const entry of entries) {
         entry.row.setAttribute('aria-pressed', String(place === entry));

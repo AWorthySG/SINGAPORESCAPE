@@ -1,3 +1,4 @@
+import { stopView } from './destinationModel.js';
 import { formatNumber } from '../core/utils.js';
 import { MRT_FARE, MRT_LINES, MRT_STATION_ART, MRT_STATION_SIGNS, stationArtSrc } from '../data/transport.js';
 import { ENTRANCES } from '../render/rail/entrances.js';
@@ -151,12 +152,13 @@ export function mountMrtDirectory(body, game, here, ride, warning) {
     const key = normalise(input.value);
     for (const st of page) {
       const shopping = supermarkets || matchesMarket(st.supermarket, key);
-      list.appendChild(stationRow(game, st, st.id === here, legacy, ride, warning, shopping));
+      const row = stationRow(game, st, st.id === here, legacy, ride, warning, shopping);
+      list.appendChild(stopView(game, row, st, shopping));
     }
     const left = matches.length - list.childElementCount;
     more.hidden = !left;
     more.textContent = `Show ${Math.min(PAGE, left)} more`;
-    if (start) list.children[start].focus();
+    if (start) (list.children[start].querySelector('.mrt-row') || list.children[start]).focus();
   }
   function filter() {
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.mrtLine === line));

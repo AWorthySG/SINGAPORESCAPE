@@ -128,6 +128,7 @@ export function showModel(after,game,subject,opts={}) {
     const modesBar=element(root,'div','controls');
     const buttons=modes.map(([id,label])=>key(modesBar,label,()=>{
       subject.mode=id;
+      if(subject.captions?.[id])caption.textContent=subject.captions[id];
       time=id==='attack'&&!running?1.369:0;
       update();
     }));
