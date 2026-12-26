@@ -28,7 +28,7 @@ export function controls(canvas, camera, game, tap, help, openClasses) {
   bind('objective',()=>game.objective());
   bind('help',help); bind('centre',home);
   bind('closer',()=>camera.magnify(.83)); bind('farther',()=>camera.magnify(1.2));
-  const shortcuts={e:act,' ':act,shift:roll,q:openClasses,p:()=>game.practice(),r:home,'?':help,escape:()=>game.stop(),
+  const shortcuts={e:act,' ':act,shift:roll,q:openClasses,p:()=>game.practice(),f:()=>game.drill.cycle(),r:home,'?':help,escape:()=>game.stop(),
     '+':()=>camera.magnify(.87), '=':()=>camera.magnify(.87), '-':()=>camera.magnify(1.15)};
   const motion=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','z','x']);
   window.addEventListener('keydown',e=>{

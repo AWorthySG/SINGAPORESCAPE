@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Adventure } from '../src/preview-3d/adventure.js';
+import { CLASSES } from '../src/data/classes.js';
 import { ROSTER } from '../src/preview-3d/classes.js';
 import { abilitiesFor, CLASS_TECHNIQUES } from '../src/data/abilities.js';
 import { abilityTiming } from '../src/game/skillTiming.js';
@@ -79,7 +80,7 @@ function training(id) {
 }
 
 test('3D loadouts use the world skills, technique, SP and cooldown timing',()=>{
-  assert.deepEqual(ROSTER.map(j=>j.id),['swordsman','rogue','archer','ranger','pistoler','sniper','wizard','sorcerer']);
+  assert.deepEqual(ROSTER.map(j=>j.id),CLASSES.map(c=>c.id));
   for (const job of ROSTER) {
     const core=[...abilitiesFor(job.style,job.id),CLASS_TECHNIQUES[job.id]];
     assert.equal(core.length,6);
@@ -90,6 +91,12 @@ test('3D loadouts use the world skills, technique, SP and cooldown timing',()=>{
       assert.equal(job.skills[i].cooldown,timing.cdMs/1000);
       const g=training(job.id), mesh=new Mesh(), cam=new Camera();
       cam.follow(g.player,1200,720);
+      if (skill.kind==='passive') {
+        assert.equal(g.useSkill(i),false);
+        assert.deepEqual(job.ride,skill.ride);
+        assert.equal(g.sp,100);
+        continue;
+      }
       assert.equal(g.useSkill(i),true);
       assert.equal(g.useSkill(i),false);
       assert.equal(g.sp,100-timing.sp);

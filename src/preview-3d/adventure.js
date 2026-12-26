@@ -1,7 +1,8 @@
 import { findPath } from '../engine/pathfinding.js';
 import { layout } from './town.js';
 import { MAX_SP } from '../game/skillTiming.js';
-import { jobById, ROSTER } from './classes.js';
+import { jobById } from './classes.js';
+import { Drill } from './tactics.js';
 import { requestSkill, startSwing, advanceSwing, cancelSwing, enemyBlow, tickCombat } from './combat.js';
 
 export const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
@@ -21,7 +22,7 @@ export class Adventure {
   constructor(emit=()=>{},classId) {
     const {props,entities,walls}=layout();
     Object.assign(this,{props,entities,walls,emit});
-    this.job=jobById(classId)||ROSTER[0];
+    this.job=jobById(classId)||jobById('swordsman');
     this.weapon=this.job.weapon;
     this.player={...spawn,yaw:0,hp:24,max:24,walk:0,swing:0,dodge:0,hurt:0,
       classId:this.job.id,tool:this.weapon,skillId:null,hitIndex:0,hitCount:1};
@@ -30,6 +31,7 @@ export class Adventure {
     this.time=0; this.ready=0; this.rollReady=0;
     this.bank={coins:0,logs:0}; this.bag={coins:0,logs:0}; this.done=new Set();
     this.shots=[]; this.bursts=[]; this.path=[]; this.target=null;
+    this.drill=new Drill(this);
     const grid=new Uint8Array(65*65);
     for (let y=0;y<65;y++) for (let x=0;x<65;x++) grid[y*65+x]=+this.blocked((x-32)/2,(y-32)/2);
     this.grid={width:65,height:65,grid};
@@ -66,6 +68,7 @@ export class Adventure {
   }
   get focus() {
     if (this.target?.active) return this.target;
+    if (this.chosen) return this.chosen;
     const nearby=this.nearest();
     if (nearby && distance(this.player,nearby)<2.25) return nearby;
     const foe=this.nearest('chicken'), boar=this.nearest('boar');
@@ -83,10 +86,14 @@ export class Adventure {
     this.done.add(kind);
     if (!this.goal) this.emit('complete');
   }
-  stop() { this.path=[]; this.target=null; this.destination=null; this.queuedSkill=null; }
+  get chosen() { return this.lastFoe?.active && distance(this.player,this.lastFoe)<12?this.lastFoe:null; }
+  stop(keepFoe=false) {
+    this.path=[]; this.target=null; this.destination=null; this.queuedSkill=null;
+    if (!keepFoe) this.lastFoe=null;
+  }
   walkTo(b) {
     if (!b || this.blocked(b.x,b.z)) return this.emit('notice','Choose an open spot on the street.');
-    this.stop();
+    this.stop(true);
     this.path=this.pathTo(this.player,b,0);
     this.destination=this.path.length ? b : null;
   }
@@ -95,6 +102,7 @@ export class Adventure {
     if (e===this.target) return;
     this.stop();
     this.target=e;
+    this.lastFoe=e.enemy?e:null;
     this.repath=0;
     this.emit('notice',e.name);
   }
@@ -108,6 +116,7 @@ export class Adventure {
     this.job=job; this.weapon=job.weapon;
     this.player.classId=id;
     this.buffs={}; this.combo=null;
+    this.drill=new Drill(this);
     cancelSwing(this);
     this.emit('notice',job.name+' · Choose a skill or target');
     return true;
@@ -124,7 +133,7 @@ export class Adventure {
     if (this.time<this.rollReady) return;
     if (Math.hypot(move.x,move.z)>.1) p.yaw=Math.atan2(move.x,move.z);
     else if (this.target?.enemy) p.yaw=facing(this.target,p);
-    this.stop(); cancelSwing(this);
+    this.stop(true); cancelSwing(this);
     this.rollReady=this.time+1.75; p.dodge=.001;
     this.burst(p,'dodge');
   }
@@ -164,7 +173,7 @@ export class Adventure {
         this.repath=this.time+.35;
       }
       if (!this.path.length) { this.stop(); this.emit('notice','Try approaching from the front.'); return; }
-      this.advance(p,this.path,dt*4.3);
+      this.advance(p,this.path,dt*4.3*(this.job.ride?.speed||1));
       return;
     }
     this.path=[];
@@ -181,7 +190,7 @@ export class Adventure {
     }
     if (this.queuedSkill || this.time>=this.ready) startSwing(this,e);
   }
-  hit(e,dmg,critical=false) {
+  hit(e,dmg,critical=false,source=this.drill) {
     if (!e.active) return;
     const tree=e.kind==='tree';
     e.hp=Math.max(0,e.hp-dmg);
@@ -194,6 +203,7 @@ export class Adventure {
       return;
     }
     if (e.hp) { if (e.enemy) e.alert=true; return; }
+    if (e.enemy && source===this.drill) this.drill.kill(e);
     e.active=false; e.back=this.time+(tree?24:16);
     if (this.target===e) this.stop();
     if (tree) {
@@ -237,7 +247,7 @@ export class Adventure {
       e.path=this.pathTo(e,dest,e.alert?1:0);
       e.repath=this.time+.55;
     }
-    this.advance(e,e.path,dt*(e.alert?2.6:1.9));
+    this.advance(e,e.path,dt*(e.alert?2.6:1.9)*(e.slowUntil>this.time?.53:1));
   }
   tick(dt,move) {
     this.time+=dt;
@@ -251,19 +261,21 @@ export class Adventure {
       p.dodge+=dt/.42;
       if (p.dodge>=1) p.dodge=0;
     } else if (Math.hypot(move.x,move.z)>.03) {
-      this.stop();
+      this.stop(true);
       if (!this.attack) p.yaw=Math.atan2(move.x,move.z);
       p.walk=1;
-      this.move(p,move.x*dt*4.3,move.z*dt*4.3);
+      this.move(p,move.x*dt*4.3*(this.job.ride?.speed||1),move.z*dt*4.3*(this.job.ride?.speed||1));
     } else if (!this.attack) {
       if (this.target) this.approach(dt);
-      else if (this.path.length) this.advance(p,this.path,dt*4.3);
+      else if (this.path.length) this.advance(p,this.path,dt*4.3*(this.job.ride?.speed||1));
       if (!this.path.length) this.destination=null;
     }
     for (const e of this.entities) {
       e.hurt=Math.max(0,e.hurt-4*dt);
       if (!e.active && this.time>=e.back) {
-        Object.assign(e,{...e.home,hp:e.max,swing:0,alert:false,active:true,path:[]});
+        this.drill.enemies.delete(e);
+        Object.assign(e,{...e.home,hp:e.max,swing:0,alert:false,active:true,path:[],
+          curseUntil:0,slowUntil:0,stunUntil:0,sunderUntil:0,bleedUntil:0});
         if (!e.enemy) this.emit('trees');
       }
       if (e.active && e.enemy) this.enemy(e,dt);
@@ -273,6 +285,7 @@ export class Adventure {
       Object.assign(p,spawn,{hp:p.max,hurt:0,dodge:0});
       this.stop(); cancelSwing(this);
       this.shots=[]; this.delayedShots=[]; this.buffs={}; this.combo=null;
+      this.drill=new Drill(this);
       for (const e of this.entities) if (e.enemy) Object.assign(e,e.home,{alert:false,swing:0,path:[]});
       this.emit('notice','Back in the square · your finds are safe.');
     }

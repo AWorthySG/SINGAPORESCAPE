@@ -1,3 +1,4 @@
+import { program, Painter } from './paint.js';
 import { Mesh } from './mesh.js';
 
 // Directional light in a fixed orthographic volume around the district.
@@ -84,24 +85,11 @@ const sceneFragment = `
     gl_FragColor=vec4(rgb,1.);
   }`;
 
-function program(gl, vs, fs) {
-  const p=gl.createProgram();
-  for (const [stage,source] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]) {
-    const shader=gl.createShader(stage);
-    gl.shaderSource(shader,source); gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
-    gl.attachShader(p,shader); gl.deleteShader(shader);
-  }
-  ['position','normal','colour'].forEach((name,i)=>gl.bindAttribLocation(p,i,name));
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
-  return p;
-}
-
 export class DistrictRenderer {
   constructor(canvas) {
     const gl=this.gl=canvas.getContext('webgl',{antialias:true,alpha:true,stencil:true,powerPreference:'high-performance'});
     if (!gl) throw Error('WebGL unavailable');
+    this.painter=new Painter(gl);
     this.scene=program(gl,sceneVertex,sceneFragment);
     this.depth=program(gl,shadowVertex,shadowFragment);
     if (gl.getContextAttributes().stencil) {
@@ -194,6 +182,10 @@ export class DistrictRenderer {
       gl.disable(gl.STENCIL_TEST);
       gl.useProgram(this.scene);
     }
-    gl.drawArrays(gl.TRIANGLES,0,this.moving.count);
+    const {firstActor,actorCount,count}=this.moving;
+    gl.drawArrays(gl.TRIANGLES,0,firstActor);
+    this.painter.draw(cam,firstActor,actorCount,Math.min(1.8,.74+6/cam.zoom));
+    gl.useProgram(this.scene);
+    gl.drawArrays(gl.TRIANGLES,firstActor+actorCount,count-firstActor-actorCount);
   }
 }

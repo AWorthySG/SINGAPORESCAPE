@@ -651,3 +651,81 @@ button:disabled { cursor: default; filter: grayscale(.6) brightness(.82); }
 @media (prefers-reduced-motion: reduce) {
   #hpfill, #spfill { transition: none; }
 }
+
+/* Keep the 57-class catalogue independent of the selected skill page. */
+#classPicker { display: flex; flex-direction: column; min-height: 0; background: #eedfc8; }
+#classBook:not([hidden]) { grid-template-columns: clamp(198px,27vw,255px) minmax(0,1fr); }
+.filters {
+  display:grid; grid-template-columns: minmax(0,1fr) auto; gap:6px;
+  padding:10px 10px 6px; align-items:center; box-shadow:0 2px 0 #70492433;
+  font-size:14px; font-weight:850; z-index:1;
+}
+.filters input, .filters select {
+  font:inherit; font-size:16px; color:var(--ink); background:var(--paper); min-width:0;
+  padding:6px 8px; border-radius:11px; border:1.5px solid #82796e;
+}
+.filters input { grid-column: 1/-1; }
+#classList { flex:auto; min-height:0; }
+#classList button { text-align:left; white-space:normal; line-height:1.13; }
+#classList button[hidden] { display:none; }
+#classTotal { color:var(--petrol); }
+#classDetails { min-width:0; }
+#classDetails summary { cursor:pointer; font-weight:900; font-size:16px; }
+#classDetails details p { font-size:15px; margin-top:6px; }
+#classDetails details strong { display:inline; }
+#classDetails .editPose {
+  background:linear-gradient(#c6e8ed,#fff3cf); border-radius:16px; border:2px solid #16464d;
+  display:grid; flex:none; position:relative; overflow:hidden;
+}
+.editPose canvas { display:block; width:166px; height:156px; touch-action:pan-y; cursor:grab; }
+.editPose canvas:active { cursor:grabbing; }
+.editPose button { font-size:14px; border:0; border-radius:0; min-height:30px; background:#20464a; color:#fffbe8; }
+.skillList .previewMove { display:flex; flex-direction:column; align-items:stretch; text-align:left; width:100%; font-size:16px; }
+.skillList .previewMove[aria-pressed=true] { box-shadow:0 0 0 2px #258779 inset; background:#ecfff2; }
+#classList img { flex:none; }
+#swap #weapon { overflow-wrap:anywhere; }
+@media(max-width:800px) {
+  #classBook:not([hidden]) { grid-template-columns: 184px minmax(0,1fr); }
+  .classHero { align-items:flex-start; }
+  .editPose canvas { width:120px; height:128px; }
+}
+@media(max-width:580px) {
+  #classBook:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); overflow:hidden; }
+  #classPicker { max-height: min(186px,27dvh); }
+  .filters { grid-template-columns:minmax(0,1fr) auto auto; padding:6px; }
+  .filters input { grid-column:auto; }
+  #classList, #classDetails { overflow:auto; }
+  #classList { display:flex; overflow-y:hidden; scroll-snap-type:x proximity; }
+  #classList button { flex:none; width:130px; scroll-snap-align:start; }
+  #classDetails { min-height:0; }
+  .classHero { display:block; }
+  #classDetails .editPose { float:right; margin:0 0 8px 8px; }
+  #classDetails .classHero:after { display:block; content:''; clear:both; }
+}
+@media(max-height:470px) and (min-width:581px) {
+  .editPose canvas { width:100px; height:98px; }
+  .filters { padding:4px; }
+}
+.tryMove { color:var(--petrol); font-size:15px; padding-top:10px; }
+.previewMove { cursor:pointer; }
+.previewMove:hover, .previewMove:focus-visible { outline:2px solid #217267; }
+
+/* Keep tactical advice and the next key in the same line of sight. */
+#tactic:not([hidden]) {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+  gap:3px 10px; padding:6px 11px; color:#fff7df; background:#123a40f5;
+  border:var(--edge); border-radius:16px; box-shadow:var(--lift);
+  font-size:clamp(14px,1.24vw,17px); line-height:1.23;
+}
+#momentum { color:#94f6d2; font-weight:950; }
+#momentum:empty, #suggestion:empty { display:none; }
+#nextOrder:not([hidden]) {
+  display:block; min-height:36px; padding:5px 11px; background:#ffdf8e; color:var(--ink);
+  font:inherit; font-weight:900; pointer-events:auto; border:var(--edge); border-radius:12px;
+}
+#skillSlots button.opening { box-shadow:0 0 0 3px var(--mint); }
+#skillBar:has(#skillTip:not([hidden])) .messages { visibility:hidden; }
+@media(max-height:510px) {
+  #tactic:not([hidden]) { padding:3px 7px; gap:2px 5px; }
+  .messages:has(#tactic:not([hidden])) #notice:not([hidden]) ~ #skillCue:not(:empty) + #tactic #suggestion { display:none; }
+}

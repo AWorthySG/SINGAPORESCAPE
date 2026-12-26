@@ -1,0 +1,220 @@
+import { metal } from './finish.js';
+import { bead, badge, gold, gleam, ink, leather, pearl, rigid, sides, silver, stroke } from './figure.js';
+import { flower, leaves, headwear } from './headwear.js';
+import { wardrobes } from './wardrobe.js';
+
+function quiver(m,long) {
+  m.group(0,.64,-.473,0,()=>{
+    m.frustum(0,0,0,.095,.135,.66,leather,10);
+    for (const y of [-.31,.304]) m.frustum(0,y,0,.125,.147,.04,gold,10);
+    for (let i=-1;i<=1;i++) {
+      const x=i*.061,tip=(long?.74:.626)-Math.abs(i)*.062;
+      m.rod(x,.297,0,x*1.38,tip,0,.014,pearl,5);
+      m.rod(x*1.25,tip-.139,0,x*1.38,tip-.015,0,.034,long?0xbbe346:0xff7843,4);
+    }
+  },1,-.107,.723);
+}
+function cape(m,time,walk,dark,main,trim) {
+  const end=-.476-.125*walk+.021*Math.sin(time*5);
+  const y=(x,low)=>low?.205+.094*x*x+.029*Math.sin(7*time+2*x)*walk:.742;
+  const cloth=(x,low)=>[x*(low?.43:.378),y(x,low),(low?end:-.452)+x*x*.132+.017*Math.cos(4*Math.PI*x)];
+  for (let i=-8;i<8;i++) {
+    const a=i/8,b=(i+1)/8;
+    m.quad(cloth(a,true),cloth(a,false),cloth(b,false),cloth(b,true),Math.cos(i*1.57)<-.7?dark:main);
+    m.rod(...cloth(a,true),...cloth(b,true),.017,trim,5);
+  }
+  const back=(end-.452)*.5-.059;
+  m.group(0,.49,back,Math.PI,()=>{
+    badge(m,0,0,0,.158,trim);
+    badge(m,0,0,.039,.067,main);
+  },1,(end+.452)*1.85);
+}
+function strap(m,side,c,back=false) {
+  const dir=back?-1:1;
+  const path=[[-.323*side,.782,.313*dir],[-.165*side,.65,.398*dir],[0,.546,.412*dir],
+    [.161*side,.434,.377*dir],[.279*side,.347,.258*dir]];
+  stroke(m,path,.046,c,7,true);
+  m.group(0,.54,dir*.438,0,()=>{
+    m.block(0,0,0,.139,.116,.031,gold,.009);
+    m.block(0,0,dir*.019,.089,.067,.017,leather,.006);
+  },1,0,-side*.59);
+}
+function pockets(m,dark,cloth,edge) {
+  for (const d of sides) m.group(d*.215,.549,.349,d*.479,()=>{
+    m.block(0,0,0,.18,.169,.067,dark,.024);
+    m.block(0,-.01,.012,.162,.138,.066,cloth,.021);
+    m.block(0,.042,.052,.165,.044,.021,dark,.009);
+    bead(m,0,.017,.068,.016,edge);
+  });
+}
+function pass(m,strap,colour) {
+  for (const d of sides) m.rod(.16*d,.805,.431,.03*d,.569,.473,.019,strap,5);
+  m.block(0,.507,.429,.17,.135,.041,ink,.016);
+  m.block(0,.508,.452,.155,.115,.019,pearl,.007);
+  m.block(-.037,.512,.466,.052,.07,.014,colour,.005);
+  for (const i of [-1,1]) m.box(.033,.514+i*.019,.464,.05,.014,.013,ink);
+}
+function jacket(m,id,[dark,main,edge,,cut,detail]) {
+  const long=cut==='robe'||cut==='mantle',waist=cut==='wrap'||cut==='sash';
+  const seam=long?gold:edge;
+  m.lathe([[long?.166:.229,long?.399:.266,long?.368:.259,ink],
+    [long?.187:.26,long?.415:.317,long?.369:.284,dark],[.333,.385,.336,main],
+    [.485,.435,.393,main],[.66,.473,.418,main],[.738,.471,.422,dark,0,.072],
+    [.777,.477,.426,seam,0,.093],[.812,.465,.417,dark,0,.099],
+    [.812,.421,.382]],24,true);
+  if (cut==='cuirass'||cut==='plates'||cut==='coat'||cut==='vest') {
+    m.lathe([[.334,.394,.354,dark],[.358,.408,.366,leather],[.423,.434,.393,seam],[.436,.428,.39]],24);
+    if (cut==='plates') {
+      for (let i=0;i<3;i++) {
+        const y=.378+i*.129,r=.437+Math.min(1,i)*.039;
+        m.lathe([[y,r,r*.911,dark,0,.049],[y+.031,r+.008,r*.916,main,0,.049],
+          [y+.108,r+.004,r*.91,detail==='studs'?0xf89036:edge,0,.052],[y+.124,r,r*.907]],20);
+        for (const d of sides) for (const s of sides) bead(m,s*.261,y+.064,d*(r*.913-.069),.027,edge);
+      }
+    } else {
+      for (let i=0;i<2;i++) {
+        const y=.514+.119*i;
+        if (detail==='ties'||detail==='frogs') for (const d of sides)
+          m.rod(-.15,y-.047*d,.407,.15,y+.047*d,.407,.018,gold,6);
+        else bead(m,0,y,.421,.039,gold);
+      }
+      if (detail==='sapphire'||detail==='medal'||detail==='lance') {
+        for (const d of sides) m.rod(.327*d,.734,.322,.106*d,.613,.429,.027,edge,6);
+        badge(m,0,.609,.457,.121,detail==='sapphire'?0x167bd8:gold,detail==='medal'?8:4);
+      }
+    }
+    if (cut==='vest') for (const d of sides) m.rod(d*.129,.689,.413,d*.129,.323,.354,.032,0xe0974b,7);
+    if (detail==='bandolier') {
+      for (const d of sides) {
+        m.rod(.26*d,.777,.359,.304*d,.482,.305,.029,edge,7);
+        strap(m,d,leather,true);
+      }
+    }
+  }
+  if (waist) {
+    for (const d of sides) m.group(0,.651,0,0,()=>{
+      m.lathe([[-.082,.472,.419,dark],[-.052,.487,.438,d>0?main:edge],[.058,.479,.43,dark],[.078,.471,.418]],24);
+    },1,0,d*.207);
+    if (detail==='quiver'||detail==='patch'||detail==='leaf') strap(m,-1,leather);
+    if (detail==='knot') {
+      bead(m,.241,.545,.413,.079,main);
+      for (const d of sides) m.group(.25,.545,.401,0,()=>m.ellipsoid(0,-.079,0,.047,.139,.038,edge,9,4),1,0,d*.564);
+    }
+    if (detail==='jewel') badge(m,0,.546,.456,.104,gold);
+    if (detail==='leaf') leaves(m,-.219,.403,.362,1.15);
+    if (detail==='patch') m.block(.238,.57,.369,.143,.133,.028,0xf7bc74);
+    if (detail==='flowers') flower(m,0,.634,.45,.094,gleam);
+    if (detail==='mala') for (let i=-6;i<=6;i++) {
+      const a=i*.238;
+      bead(m,.454*Math.sin(a),.58+.211*(1-Math.cos(a)),.437*Math.cos(a),.057,i%2?leather:0xac5324);
+    }
+    if (detail==='mala') m.frustum(0,.467,.428,.073,.024,.131,gold,9);
+  }
+  if (long) {
+    for (const d of sides) {
+      stroke(m,[[0,.694,.447],[d*.11,.437,.414],[d*.252,.192,.301]],.021,gold);
+      if (cut==='robe') {
+        m.block(d*.209,.471,.353,.118,.398,.053,gold,.025);
+        m.block(d*.209,.491,.377,.087,.363,.027,pearl,.01);
+        m.block(d*.209,.507,.401,.031,.113,.014,gold,.006);
+        m.block(d*.209,.53,.404,.073,.024,.013,gold,.006);
+      }
+    }
+    if (detail==='moon') {
+      const pt=i=>[.09*Math.cos(i*.49),.669+.09*Math.sin(i*.49),.47];
+      for (let i=2;i<11;i++) m.rod(...pt(i),...pt(i+1),.014+.027*Math.sin((i-2)*Math.PI/8),gold,6);
+    } else if (detail==='sun') {
+      m.block(0,.565,.448,.055,.224,.039,gold,.018);
+      m.block(0,.595,.458,.18,.053,.035,gold,.017);
+    } else badge(m,0,.659,.465,.114,gold,detail==='star'?5:4);
+  }
+  if (cut==='fur') {
+    for (let i=-9;i<9;i++) {
+      const a=i*Math.PI/9;
+      m.ellipsoid(.417*Math.sin(a),.771-.081*Math.cos(a),.381*Math.cos(a),.116,.093,.103,i%2?pearl:0xffd9a4,8,5);
+    }
+    for (const d of sides) for (const y of [.37,.489]) m.rod(.096*d,y,.419,-.095*d,y+.112,.419,.019,gold);
+  }
+  if (cut==='apron') {
+    for (const d of sides) {
+      m.rod(.244*d,.796,.364,.184*d,.477,.38,.031,detail==='tape'&&d>0?edge:dark);
+      bead(m,d*.181,.608,.409,.025,gold);
+      m.rod(.293*d,.78,-.315,-.182*d,.428,-.386,.028,dark);
+    }
+    m.block(0,.487,.388,.37,.312,.077,detail==='scarf'?pearl:main,.035);
+    m.block(0,.445,.433,.239,.131,.031,dark,.014);
+    m.block(0,.439,.449,.215,.097,.021,detail==='scarf'?pearl:main,.008);
+    if (detail==='tea') for (const i of [-1,0,1]) bead(m,i*.069,.436,.477,.023,ink);
+    if (detail==='blooms') flower(m,0,.482,.477,.062,gold);
+    if (detail==='scarf') bead(m,.139,.724,.424,.063,0xde1931);
+    if (detail==='tape') for (let i=0;i<6;i++) m.box(.217,.738-i*.051,.407,.045,.012,.019,ink);
+    if (detail==='stripes') for (const d of sides) for (let i=0;i<3;i++)
+      m.rod(d*.279,.673,.347,d*(.142+.047*i),.773,.383,.012,pearl);
+  }
+  if (cut==='zip') {
+    m.rod(0,.704,.432,0,.281,.319,.013,pearl,6);
+    m.block(0,.666,.457,.048,.091,.026,silver,.012);
+    for (const d of sides) {
+      m.rod(.134*d,.73,.418,.154*d,.524,.412,.009,edge,6);
+      bead(m,.154*d,.519,.418,.019,pearl);
+      m.rod(.229*d,.505,.36,.277*d,.412,.309,.013,dark);
+    }
+    m.ellipsoid(0,.714,-.385,.315,.184,.115,dark,14,7);
+    if (id==='delivery_rider') {
+      m.block(0,.625,-.454,.543,.519,.27,dark,.047);
+      m.block(0,.654,-.501,.52,.453,.228,main,.039);
+      m.block(0,.773,-.611,.487,.054,.019,pearl);
+    }
+    if (detail==='heart') for (const d of sides) bead(m,.184+.023*d,.538,.4,.031,0xff99b8);
+    if (detail==='driver'||detail==='badge') m.block(.217,.547,.405,.112,.082,.024,edge,.009);
+    if (detail==='founder') badge(m,-.222,.582,.394,.066,edge);
+  }
+  if (cut==='tunic'||cut==='suit'||cut==='field') {
+    m.tri([-.218,.792,.426],[0,.54,.461],[.218,.792,.426],pearl);
+    for (const d of sides) {
+      m.tri([.272*d,.784,.366],[.162*d,.573,.397],[0,.523,.461],dark);
+      m.rod(.247*d,.786,.394,0,.532,.469,.018,detail==='pass'?edge:pearl,6);
+    }
+    if (cut==='field') {
+      pockets(m,dark,main,edge);
+      if (detail==='camo'||detail==='leaves') {
+        for (const d of sides) for (let i=0;i<4;i++)
+          m.ellipsoid(d*.259,.337+i*.11,-.259-i*.034,.109,.047,.057,i%2?dark:edge,7,4);
+      }
+      if (detail==='lens'||detail==='bobber') strap(m,1,leather,true);
+      if (detail==='silver'||detail==='signal') badge(m,.189,.678,.402,.05,edge,6);
+    }
+    if (detail==='pass'||detail==='driver'||detail==='medic') pass(m,dark,detail==='medic'?0xf75863:main);
+    else if (detail==='bow') {
+      for (const d of sides) m.ellipsoid(d*.072,.716,.435,.064,.048,.035,dark,9,4);
+      bead(m,0,.715,.462,.034,ink);
+    } else if (cut==='suit') {
+      m.group(0,.651,.442,0,()=>m.frustum(0,0,0,.052,.026,.17,detail==='sound'?gold:dark,4),1,0,.144);
+    }
+    if (cut!=='field') for (let i=0;i<2;i++) bead(m,0,.392+.083*i,.4,.025,gold);
+  }
+  if (cut==='reflector') {
+    for (const y of [.407,.632]) m.frustum(0,y,0,y>.5?.47:.424,y>.5?.479:.443,.068,edge,20);
+    m.block(0,.542,.445,.092,.364,.037,dark,.015);
+    if (id==='firefighter') for (const d of sides) {
+      m.frustum(.127*d,.624,-.437,.115,.108,.513,0xf3ca37,12);
+      m.frustum(.127*d,.639,-.437,.122,.122,.081,ink,12);
+    }
+    if (detail==='ticket') for (let i=0;i<3;i++) bead(m,0,.441+.103*i,.474,.021,gold);
+  }
+  if (detail==='quiver') quiver(m,id==='ranger');
+}
+
+export function costume(m,id,time,walk,kit) {
+  const palette=wardrobes[id];
+  const [dark,cloth,edge,,cut,detail]=palette;
+  rigid(m,'suit/'+id,part=>{
+    jacket(part,id,palette);
+  });
+  rigid(m,'cap/'+id+'/'+(kit?.helm||0),part=>{
+    headwear(part,id,palette);
+    metal(part,0,kit?.helm);
+  });
+  if (cut==='mantle'||detail==='cloak'||detail==='jewel'||cut==='robe'||(kit?.cape&&detail!=='quiver'&&detail!=='tank'))
+    cape(m,time,walk,dark,kit?.cape||cloth,cut==='mantle'?gold:edge);
+}

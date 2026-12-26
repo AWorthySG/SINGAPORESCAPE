@@ -1,5 +1,7 @@
 import { ABILITY_BY_ID } from '../data/abilities.js';
 import { classAttackArt } from '../data/classAttackArt.js';
+import { roundLook } from '../data/roundLooks.js';
+import { jobShot, signature } from './skill-art.js';
 import { releasePoint } from './actors.js';
 
 const tau = Math.PI * 2;
@@ -53,20 +55,23 @@ function arrow(m, cls, id, paint, enchanted) {
   }
 }
 
-function round(m, rifle, id, t, flight) {
+function round(m, rifle, id, t, flight,roundId) {
+  const metal=roundId?roundLook(roundId):null;
+  const tracer=metal?parseInt(metal.colour.slice(1),16):null;
   // A compact round nose and a longer pointed rifle projectile, separately
   // sized from their thin tracers so even short flights remain visible.
   const r = rifle ? .036 : .031, length = rifle ? .242 : .122;
   const nose = rifle ? .134 : .038;
   m.group(0, 0, 0, 0, () => {
-    m.frustum(0, -(length+nose)/2, 0, r, r, length-nose, gold, 7);
+    m.frustum(0, -(length+nose)/2, 0, r, r, length-nose, tracer??gold, 7);
     if (rifle) m.frustum(0, -nose/2, 0, r, 0, nose, 0xff9750, 7);
     else m.ellipsoid(0, -nose, 0, r, nose, r, 0xff9954, 8, 4);
     const trail = Math.min(t * flight, rifle ? 1.92 : .61);
     if (trail > .01) {
       const colour = id === 'collateral' ? ember : id === 'bullet_hell' ? 0x76ffe1 :
         id === 'sniper_technique' || id === 'quickdraw' ? 0x9bf6ff : ivory;
-      m.frustum(0, -length-trail/2, 0, .002, r*.76, trail, colour, 5);
+      m.frustum(0, -length-trail/2, 0, .002, r*.76, trail, tracer??colour, 5);
+      if (metal) m.frustum(0,-length-.007,0,r*1.15,r*1.09,.021,parseInt(metal.light.slice(1),16),6);
     }
   }, 1, Math.PI / 2);
 }
@@ -82,9 +87,11 @@ function flash(m, rifle, t) {
   m.frustum(0, size*.51, 0, .079, 0, size, ivory, 6);
 }
 
-function spell(m, cls, id, t, paint) {
+function spell(m, cls, id, t, paint,shot) {
   const dark = cls === 'sorcerer', fire = !dark && (!id || id === 'elemental_bolt');
-  const c = fire ? ember : dark ? violet : 0x479bff;
+  const element=({fire:ember,water:0x34caff,earth:0xadc455,air:0xc2f6ee,wind:0x91f4ca,
+    lightning:0xffeb4d,ice:0x75e1fc})[shot.element];
+  const c = element??(/^#[\da-f]{6}$/i.test(shot.color)?parseInt(shot.color.slice(1),16):fire ? ember : dark ? violet : 0x479bff);
   const core = fire ? ivory : paint.light;
   const scale = id ? 1 : .69;
   m.group(0, 0, 0, 0, () => {
@@ -140,10 +147,10 @@ export function projectile(m, shot) {
   const { from, to, skillId:id, classId:cls='archer', hitIndex=0 }=shot;
   if (shot.t < 0 || shot.t >= 1) return;
   if (id==='wizard_meteor' || id==='chaos_storm') {
-    m.group(to.x, 0, to.z, 0, () => id==='wizard_meteor' ? meteor(m,shot.t) : storm(m,shot.t));
+    m.group(to.x, Math.max(0,(to.y||0)-.5), to.z, 0, () => id==='wizard_meteor' ? meteor(m,shot.t) : storm(m,shot.t));
     return;
   }
-  const rifle=cls==='sniper', gun=rifle || cls==='pistoler', bow=cls==='ranger' || cls==='archer';
+  const rifle=cls==='sniper'||cls==='ns_regular', gun=rifle || cls==='pistoler', bow=cls==='ranger' || cls==='archer';
   const rain=id==='arrow_rain';
   // The Archer makes one upward release. The follow-up volleys enter
   // from above even if the archer has since moved or changed class.
@@ -151,23 +158,34 @@ export function projectile(m, shot) {
   const dx=to.x-from.x, dz=to.z-from.z, distance=Math.hypot(dx,dz);
   const yaw=from.yaw ?? Math.atan2(dx,dz);
   const [hand, height, reach]=rain ? [.17,1.38,1.08] : releasePoint[cls] || releasePoint.archer;
-  const side=rain && hitIndex ? (hitIndex%2 ? 1 : -1)*(.62+.23*hitIndex) :
-    cls==='pistoler' && hitIndex%2 ? -hand : hand;
-  const y=height-(id==='dive_roll' ? .1 : id==='ghillie' ? .11 : 0);
-  const forward=Math.min(reach,distance*.79);
+  const scale=from.scale??1;
+  const side=shot.direct?0:rain && hitIndex ? (hitIndex%2 ? 1 : -1)*(.62+.23*hitIndex) :
+    (cls==='pistoler'||cls==='ninja') && hitIndex%2 ? -hand*scale : hand*scale;
+  const y=(from.y||0)+scale*(shot.direct?.54:height)-(id==='dive_roll' ? .1 : id==='ghillie' ? .11 : 0);
+  const forward=shot.direct?0:Math.min(reach*scale,distance*.79);
   const x=from.x+forward*Math.sin(yaw)+side*Math.cos(yaw);
   const z=from.z+forward*Math.cos(yaw)-side*Math.sin(yaw);
   const vx=to.x-x, vz=to.z-z, flight=Math.hypot(vx,vz);
-  const drop=y-(to.kind==='dummy' ? .95 : to.kind==='boar' ? .61 : .47);
+  const drop=y-(to.y??(to.kind==='dummy' ? .95 : to.kind==='boar' ? .61 : .47));
   // Follow the tangent of the flight path, including each successive
   // lofted volley. The nose meets the target exactly when damage resolves.
   const loft=rain ? 10.8+hitIndex*.72 : bow ? Math.min(2.1,.268*distance) : gun ? 0 : .71;
   const bearing=Math.atan2(vx,vz);
-  if (gun && t<.36) m.group(x,y,z,bearing,()=>flash(m,rifle,t),1,Math.PI/2+Math.atan2(drop,flight));
-  m.group(x+t*vx, y-drop*t+loft*t*(1-t), z+t*vz, bearing, () => {
-    if (gun) round(m,rifle,id,t,flight);
+  const tip=[x+t*vx,y-drop*t+loft*t*(1-t),z+t*vz];
+  if (cls==='fisher'||cls==='firefighter'||cls==='event_photographer'||shot.kind==='laser_dot') {
+    const jet=cls==='firefighter',fish=cls==='fisher';
+    let a=[x,y,z];
+    for (let i=1;i<=6;i++) {
+      const u=t*i/6,b=[x+vx*u,y-drop*u+loft*u*(1-u),z+vz*u];
+      m.rod(...a,...b,jet?.049:fish?.009:.017,jet?0x77e8ff:fish?0xfff2cf:0xffd37f,5);
+      a=b;
+    }
+  }
+  if (gun && !shot.direct && t<.36) m.group(x,y,z,bearing,()=>flash(m,rifle,t),1,Math.PI/2+Math.atan2(drop,flight));
+  m.group(...tip,bearing,()=>{
+    if (gun) round(m,rifle,id,t,flight,shot.roundId);
     else if (bow) arrow(m,cls,id,art(cls,id),shot.critical || shot.power>shot.job?.damage);
-    else spell(m,cls,id,t,art(cls,id));
+    else if (!jobShot(m,shot,art(cls,id))) spell(m,cls,id,t,art(cls,id),shot);
   }, cls==='ranger' ? 1.13 : 1, Math.atan2(drop-loft*(1-2*t), flight));
 }
 
@@ -346,11 +364,14 @@ function impact(m,id,t,paint) {
 export function skillEffect(m, event, player) {
   const {x,z,yaw=0,t,skillId:id,classId:cls,phase}=event;
   if (!(t>0 && t<1)) return;
-  const paint=art(cls,id,phase);
+  const base=art(cls,id,phase);
+  const paint=event.motif?{...base,motif:event.motif}:base;
   const hitting=phase==='hit';
   m.group(x,.069,z,yaw+(hitting ? .62*t : 0),()=>{
+    const accent=signature(m,paint,ABILITY_BY_ID[id],t,hitting);
     if (hitting) impact(m,id,t,paint);
-    else cast(m,id,t,paint);
+    else if (!accent) cast(m,id,t,paint);
+    else arc(m,0,tau,.55+.43*t,.047*Math.sin(t*Math.PI),paint,false);
   });
   // Soul Siphon returns to the caster even when they move after release.
   if (hitting && cls===player.classId && (id==='soul_siphon' || id==='dark_pact')) {

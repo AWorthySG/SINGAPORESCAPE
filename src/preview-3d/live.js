@@ -1,5 +1,6 @@
 import { hero, guide, chicken, boar } from './actors.js';
 import { dummy } from './dummy.js';
+import { shadowPoint, shadowTwin, worthling } from './models/company.js';
 import { combatStatus, fleck, pierce, projectile, skillEffect } from './combat-effects.js';
 
 // Only moving geometry goes into the frame's shared stream. Keep markers
@@ -106,7 +107,25 @@ export function drawLiving(m, game, camera) {
       ring(m, .024, .089, .078, 0x179375);
     });
   }
-  if (target?.active) selection(m, target, time);
+  if (target?.active||game.chosen) selection(m, target||game.chosen, time);
+  const {position:pos,field}=game.drill.summary();
+  if (pos) {
+    const col=pos.ready?0x58ffd6:0xffd55c;
+    m.group(pos.x,0,pos.y,0,()=>{
+      ring(m,.031,.51,.066,col,true);
+      if (pos.kind!=='tripod') ring(m,.028,2,.052,col,true);
+    });
+  }
+  if (field?.kind==='queue'&&field.until>game.drill.tickCount) {
+    for (const [x,z] of [[field.x,field.y],[field.x2,field.y2]]) {
+      m.frustum(x,.206,z,.048,.041,.393,0x814b29,8);
+      m.frustum(x,.047,z,.174,.119,.075,0xeda332,9);
+      m.ellipsoid(x,.466,z,.092,.092,.092,0xffcf63,8,4);
+    }
+    m.rod(field.x,.37,field.y,field.x2,.37,field.y2,.039,0xde3951,7);
+  }
+  const {smoke}=game.drill;
+  if (smoke?.until>time) m.group(smoke.x,0,smoke.z,-time*.34,()=>ring(m,.039,3,.083,0xb891ff,true));
   for (const entity of entities) if (entity.active && entity.enemy && entity.kind !== 'dummy') warning(m, entity);
   m.firstActor = m.count;
   for (const entity of entities) {
@@ -122,6 +141,14 @@ export function drawLiving(m, game, camera) {
       contact(m, entity.kind);
       draw(m, { ...entity, time, swing });
     });
+  }
+  for (const c of game.drill.crew) m.group(c.x,0,c.z,c.yaw,()=>{
+    contact(m,'hero',0);
+    worthling(m,{...c,time:time+c.slot*.22});
+  },.58);
+  if (game.buffs.shadow_clone?.until>time) {
+    const a=shadowPoint(player);
+    m.group(a.x,0,a.z,a.yaw,()=>shadowTwin(m,()=>hero(m,{...player,time})),a.scale);
   }
   m.group(player.x, 0, player.z, player.yaw, () => {
     contact(m, 'hero', player.dodge);

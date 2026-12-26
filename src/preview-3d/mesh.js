@@ -53,6 +53,78 @@ export class Mesh {
     d[i+8] = (col & 255) / 255;
   }
 
+  // Reuse rigid submeshes (coat, headgear, face) while keeping the joints
+  // independent. A packed copy can also be used by several nearby players.
+  append(data) {
+    const a=this.mat, end=this.count*9+data.length;
+    if (end>this.data.length) {
+      const d=new Float32Array(Math.max(this.data.length*2,end));
+      d.set(this.data); this.data=d;
+    }
+    let out=this.count*9;
+    this.count=end/9;
+    const dst=this.data;
+    if (a===identity) { dst.set(data,out); return; }
+    for (let i=0;i<data.length;i+=9) {
+      const x=data[i],y=data[i+1],z=data[i+2],u=data[i+3],v=data[i+4],w=data[i+5];
+      dst[out++]=x*a[0]+y*a[3]+z*a[6]+a[9];
+      dst[out++]=x*a[1]+y*a[4]+z*a[7]+a[10];
+      dst[out++]=x*a[2]+y*a[5]+z*a[8]+a[11];
+      dst[out++]=u*a[0]+v*a[3]+w*a[6];
+      dst[out++]=u*a[1]+v*a[4]+w*a[7];
+      dst[out++]=u*a[2]+v*a[5]+w*a[8];
+      dst[out++]=data[i+6]; dst[out++]=data[i+7]; dst[out++]=data[i+8];
+    }
+  }
+
+  // Smooth elliptical lathe. Each ring supplies y/radii, the paint up
+  // to the next ring, and optional depth, front dip and lateral offset.
+  // Bevels keep separate normals at hard folds, domes blend across rows.
+  lathe(rows,n=20,smooth=false) {
+    const around=ring(n);
+    const slope=(a,b)=>Math.atan2(a[1]-b[1],b[0]-a[0]);
+    const edge=rows.slice(1).map((r,i)=>slope(rows[i],r));
+    const centres=rows.map((r,i)=>{
+      const a=edge[i-1]??edge[i], b=edge[i]??a;
+      if (!r[1]) return i===0?-Math.PI/2:Math.PI/2;
+      return Math.abs(a-b)<1.1?(a+b)*.5:null;
+    });
+    for (let j=0;j<edge.length;j++) {
+      const lo=rows[j],hi=rows[j+1],colour=lo[3];
+      const point=(k,i)=>{
+        const [y,rx,rz,,z=0,dip=0,x=0]=rows[k];
+        const [u,v]=around[i],a=smooth?centres[k]??edge[j]:edge[j];
+        const c=Math.cos(a);
+        this.vertex(x+rx*u,y-dip*Math.max(0,1-Math.min(i,n-i)*4/n),z+rz*v,
+          u*c,Math.sin(a),v*c*(rz?rx/rz:1),colour);
+      };
+      for (let i=0;i<n;i++) {
+        if (lo[1]) { point(j,i); point(j,i+1); point(j+1,i+1); }
+        if (hi[1]) { point(j,i); point(j+1,i+1); point(j+1,i); }
+      }
+    }
+  }
+  // Bevelled rectangular profile for leather goods, armour and bodywork.
+  block(x,y,z,w,h,d,col,r=.035) {
+    r=Math.min(r,w*.48,h*.48,d*.48);
+    const u=w*.5,v=h*.5,k=d*.5;
+    const corners=[[-1,1],[1,1],[1,-1],[-1,-1]];
+    const loop=(yy,a,b,c)=>corners.flatMap(([i,j])=>{
+      const front=[x+i*(a-c),y+yy,z+j*b], side=[x+i*a,y+yy,z+j*(b-c)];
+      return i===j?[front,side]:[side,front];
+    });
+    const layers=[loop(-v,u-r,k-r,0),loop(-v+r,u,k,r),loop(v-r,u,k,r),loop(v,u-r,k-r,0)];
+    for (let j=1;j<4;j++) for (let i=0;i<8;i++) {
+      const a=layers[j-1],b=layers[j],q=(i+1)%8;
+      if (j!==1 || i%2) this.tri(a[i],a[q],b[q],col);
+      if (j!==3 || i%2) this.tri(a[i],b[q],b[i],col);
+    }
+    for (const j of [0,3]) {
+      const [a,,b,,c,,d]=layers[j];
+      if (j) this.quad(a,b,c,d,col); else this.quad(d,c,b,a,col);
+    }
+  }
+
   tri(a, b, c, col) {
     const x = b[0]-a[0], y = b[1]-a[1], z = b[2]-a[2];
     const u = c[0]-a[0], v = c[1]-a[1], w = c[2]-a[2];

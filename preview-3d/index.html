@@ -110,6 +110,11 @@
       <div class="messages">
         <p id="notice" role="status" aria-live="polite"></p>
         <p id="skillCue"></p>
+        <div id="tactic" hidden>
+          <strong id="momentum"></strong>
+          <span id="suggestion"></span>
+          <button type="button" id="nextOrder" aria-keyshortcuts="f" hidden></button>
+        </div>
       </div>
       <div id="skillTip" role="tooltip" hidden></div>
     </section>
@@ -150,7 +155,21 @@
       <p id="panelText"></p>
       <div id="panelActions"></div>
       <div id="classBook" hidden>
-        <div id="classList" role="group" aria-label="Preview a class"></div>
+        <div id="classPicker">
+          <div class="filters">
+            <input id="findClass" type="search" aria-label="Find a class or skill" placeholder="Find a class or skill" autocomplete="off">
+            <select id="classType" aria-label="Filter classes">
+              <option value="">All styles</option>
+              <option value="melee">Melee</option>
+              <option value="ranged">Ranged</option>
+              <option value="magic">Magic</option>
+              <option value="dance">Dance</option>
+              <option value="ride">Drivers</option>
+            </select>
+            <span id="classTotal" role="status"></span>
+          </div>
+          <div id="classList" role="group" aria-label="Preview a class"></div>
+        </div>
         <section id="classDetails" aria-labelledby="className" tabindex="0"></section>
       </div>
       <div id="classActions" hidden>

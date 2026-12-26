@@ -1,5 +1,7 @@
 import { ROSTER } from './classes.js';
-import { CLASSIC_COMBOS } from '../data/classicCombos.js';
+import { moves } from './combos.js';
+import { prize } from '../data/comboRewards.js';
+import { showcase } from './showcase.js';
 import { MAX_SP } from '../game/skillTiming.js';
 
 const byId=id=>document.getElementById(id);
@@ -13,7 +15,11 @@ function update(node,value) {
   if (node.textContent!==value) node.textContent=value;
 }
 const seconds=n=>+(n.toFixed(2))+'s';
-const stats=skill=>skill.costSP+' SP · '+seconds(skill.cooldown)+' cooldown';
+const stats=skill=>skill.kind==='passive'?'Passive · Always active':
+  skill.costSP+' SP · '+seconds(skill.cooldown)+' cooldown'+(skill.cast?' · '+seconds(skill.cast)+' cast':'');
+const conditions={quick:'within 2s',moved:'after moving',still:'while standing still',near:'within 2 m',far:'from 3 m away',
+  wounded:'against a foe at half life or less',healthy:'with at least 75% life',hurt:'with 60% life or less',
+  danger:'during a wind-up',guard:'while guarding',same:'on the same target',switch:'after switching targets'};
 const timer=n=>n>=1 ? Math.ceil(n)+'s' : (Math.ceil(n*10)/10)+'s';
 
 // The downloadable preview embeds these same paintings so it also works offline.
@@ -28,9 +34,27 @@ export function classUI(game,panel,reset) {
   }
   const icon=skill=>picture(file('icons/ability-'+(skill.art || skill.id)+'.webp'));
   const slots=byId('skillSlots'), tip=byId('skillTip'), cue=byId('skillCue');
+  const tactic=byId('tactic'), resource=byId('momentum'), advice=byId('suggestion'), order=byId('nextOrder');
+  order.onclick=()=>{ game.drill.cycle(); order.blur(); };
   const book=byId('classBook'), list=byId('classList'), details=byId('classDetails');
   const actions=byId('classActions'), play=byId('playClass');
-  let current, selected, buttons, press;
+  let current, selected, buttons, press, viewer;
+  const search=byId('findClass'), filter=byId('classType');
+  function narrow() {
+    const term=search.value.trim().toLowerCase();
+    let visible=0;
+    for (const button of list.children) {
+      button.hidden=!!((filter.value && !button.dataset.style.split(' ').includes(filter.value)) ||
+        (term && !button.dataset.terms.includes(term)));
+      if (!button.hidden) visible++;
+    }
+    update(byId('classTotal'),visible+' of '+ROSTER.length);
+    list.scrollTop=list.scrollLeft=0;
+  }
+  filter.onchange=search.oninput=narrow;
+  search.onkeydown=e=>{
+    if (e.key==='Enter') { e.preventDefault(); list.querySelector('button:not([hidden])')?.click(); }
+  };
 
   function describe(skill) {
     tip.replaceChildren(element('strong','',skill.name),element('span','cost',stats(skill)),skill.desc);
@@ -64,14 +88,14 @@ export function classUI(game,panel,reset) {
       suppress=false;
     };
     slots.append(button);
-    const cost=skill.costSP+' SP';
-    return combo=>{
+    const cost=skill.kind==='passive'?'On':skill.costSP+' SP';
+    return (combo,ready)=>{
       const cd=game.cooldowns[skill.id]-game.time;
       const active=game.buffs[skill.id]?.until-game.time;
       const queued=skill.id===game.queuedSkill?.id;
       const follow=combo?.next.includes(skill.id);
       const cls=(skill.alternate?'technique ':'')+(active>0?'buff ':'')+
-        (game.sp<skill.costSP?'short ':'')+(queued?'queued':follow?'follow':'');
+        (game.sp<skill.costSP?'short ':'')+(queued?'queued':follow?'follow':ready===skill.key&&!(cd>0)?'opening':'');
       if (button.className!==cls) button.className=cls;
       update(counter,cd>0?timer(cd):'');
       update(state,queued?'Queued':active>0?'↑ '+timer(active):cost);
@@ -94,7 +118,19 @@ export function classUI(game,panel,reset) {
       byId('spfill').style.width=(100*sp/MAX_SP)+'%';
     }
     const combo=game.combo?.until>game.time ? game.combo : null;
-    for (const refresh of buttons) refresh(combo);
+    const drill=game.drill, info=drill.summary();
+    const orderName=current.id==='tuition_teacher'?drill.subject.name:current.id==='merchant'?drill.order.name:null;
+    let gauge=info.resource?info.resource+' '+info.points+'/'+info.max:'';
+    if (current.id==='monk') gauge='Chi '+drill.chi+'/10';
+    if (current.id==='dancer') gauge='Rhythm '+drill.rhythm+'/5';
+    if (current.id==='merchant') gauge='Crew '+drill.crew.length+'/6';
+    const hint=info.cue?.text||'';
+    tactic.hidden=!(gauge||hint||orderName);
+    order.hidden=!orderName;
+    if (orderName) update(order,orderName+' ↻');
+    update(resource,gauge);
+    update(advice,hint);
+    for (const refresh of buttons) refresh(combo,info.cue?.readyKey);
     const notices=[];
     if (combo) {
       const next=current.skills.filter(s=>combo.next.includes(s.id)).map(s=>s.slot);
@@ -116,10 +152,24 @@ export function classUI(game,panel,reset) {
     title.id='className';
     title.append(element('span','',job.style));
     summary.append(title,element('p','',job.desc));
-    heading.append(picture(portrait(job)),summary);
+    viewer?.select(job);
+    heading.append(viewer?.node||picture(portrait(job)),summary);
     const skills=element('div','skillList');
     job.skills.forEach((skill,i)=>{
       const item=element('article'), top=element('header'), name=element('div');
+      if (viewer) {
+        item.className='previewMove';
+        item.tabIndex=0;
+        item.setAttribute('role','button');
+        item.setAttribute('aria-label','Preview '+skill.name+'. '+stats(skill)+'. '+skill.desc);
+        item.setAttribute('aria-pressed','false');
+        item.onclick=()=>{
+          viewer.select(job,skill);
+          for (const move of skills.children) move.setAttribute('aria-pressed',String(move===item));
+          if (heading.getBoundingClientRect().bottom<details.getBoundingClientRect().top+100) details.scrollTop=0;
+        };
+        item.onkeydown=e=>{ if (e.key===' '||e.key==='Enter') { e.preventDefault(); item.click(); } };
+      }
       const art=element('span',skill.alternate?'art technique':'art');
       art.append(icon(skill),element('kbd','',String(i+1)));
       name.append(element('h4','',skill.name),element('span','cost',stats(skill)));
@@ -127,14 +177,26 @@ export function classUI(game,panel,reset) {
       item.append(top,element('p','',skill.desc));
       skills.append(item);
     });
-    // Use the branch with a distinct third skill so a new player can
-    // immediately try the example without waiting for the first cooldown.
-    const [opener,,,,,,finish,comboName]=CLASSIC_COMBOS[job.id][0];
-    const path=[...opener,finish].map(k=>job.skills.find(s=>s.code===k));
-    const combo=element('p','comboExample');
-    combo.append(element('strong','',comboName+' combo'),path.map(s=>s.slot+' · '+s.name).join(' → '));
+    const combo=element('details','comboExample');
+    const routes=moves[job.id];
+    const find=k=>job.skills.find(s=>s.code===k);
+    const row=routes[0], i=row[0].includes(row[6])?2:6;
+    combo.append(element('summary','',row[i+1]+' · '+[...row[0],row[i]].map(k=>find(k).slot).join(' → ')+' · All combos'));
+    for (const r of routes) {
+      const pair=[...r[0]].map(k=>find(k).slot+' '+find(k).name).join(' → ');
+      const p=element('p');
+      p.append(element('strong','',pair+' · '+prize(r[1],0).text));
+      combo.append(p);
+      for (const j of [2,6]) {
+        const move=find(r[j]), type=r[j+2]==='special'?'focus':r[j+2];
+        combo.append(element('p','','→ '+move.slot+' '+move.name+' · '+r[j+1]+' · '+prize(type,1).text+
+          '. Finish '+conditions[r[j+3]]+' for '+prize(type,2).text+'.'));
+      }
+    }
     const note=element('p','switchNote','Switching clears your target and active buffs. Your health, SP and cooldowns carry over.');
-    details.replaceChildren(heading,combo,skills,note);
+    details.replaceChildren(heading,combo);
+    if (viewer) details.append(element('p','tryMove','Select a skill to preview it. Drag the model to rotate.'));
+    details.append(skills,note);
     details.scrollTop=0;
     update(play,job===game.job?'Resume as '+job.name:'Play as '+job.name);
     update(byId('classWarning'),'');
@@ -151,7 +213,7 @@ export function classUI(game,panel,reset) {
   play.onclick=()=>begin(false);
   byId('practise').onclick=()=>begin(true);
   panel.addEventListener('keydown',e=>{
-    if (book.hidden || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.key.toLowerCase()!=='p') return;
+    if (e.target===search || e.target===filter || book.hidden || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.key.toLowerCase()!=='p') return;
     e.preventDefault();
     e.stopPropagation();
     begin(true);
@@ -166,16 +228,23 @@ export function classUI(game,panel,reset) {
     reset();
     dismiss();
     update(byId('panelTitle'),'Classes & skills');
+    if (viewer===undefined) {
+      try { viewer=showcase(); } catch { viewer=null; }
+    }
     update(byId('panelText'),'Choose a class, then play or practise on the training targets.');
     byId('panelActions').replaceChildren();
     if (!list.children.length) for (const job of ROSTER) {
       const button=element('button');
       button.type='button';
       button.dataset.id=job.id;
+      button.dataset.style=job.style+(job.ride?' ride':'');
+      button.dataset.terms=[job.name,job.weapon.replaceAll('_',' '),...job.skills.map(s=>s.name)].join(' ').toLowerCase();
       button.append(picture(portrait(job)),job.name);
       button.onclick=()=>choose(job);
       list.append(button);
     }
+    search.value=filter.value='';
+    narrow();
     choose(game.job);
     panel.classList.add('choosing');
     book.hidden=actions.hidden=false;
@@ -183,5 +252,5 @@ export function classUI(game,panel,reset) {
     book.scrollTop=0;
     list.querySelector('[aria-pressed="true"]').scrollIntoView({block:'nearest'});
   }
-  return {sync,open};
+  return {sync,open,showing:()=>!book.hidden && !!viewer,frame:now=>viewer?.frame(now)};
 }

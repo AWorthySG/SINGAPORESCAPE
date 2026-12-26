@@ -1,18 +1,18 @@
+import { freeHand, metal } from './models/finish.js';
+import { jobPose, outlets } from './models/professions.js';
+import { martial } from './models/arms.js';
+import { arm, ease } from './models/joints.js';
+export { ease };
 // The same local +Z forward axis as the player. Shot effects start at the
 // muzzle, nocked arrowhead or crystal when the hands reach the release beat.
-export const releasePoint = {
+export const releasePoint = { ...outlets,
   archer: [.17,.97,1.35], ranger: [.17,1.02,1.49], pistoler: [-.31,.89,1.10],
   sniper: [-.146,.9,1.76], wizard: [-.26,1.04,1.40], sorcerer: [-.22,.96,1.25],
 };
-const ink = 0x302438, skin = 0xffd692, cream = 0xffe5b4;
+const ink = 0x302438, skin = 0xffe2aa, cream = 0xffefce;
 const gold = 0xffbc3e, glint = 0xffed92, steel = 0x9cb9cf, silver = 0xe8f5ff;
 const leather = 0x7a3b2c, brass = 0xbb6b2b, dark = 0x384363;
 const sides = [-1, 1];
-
-export function ease(t, a, b) {
-  const v = Math.min(1, Math.max(0, (t - a) / (b - a)));
-  return v * v * (3 - 2 * v);
-}
 
 function panel(m, a, b, c, d, colour) {
   m.tri(a, b, c, colour);
@@ -46,19 +46,7 @@ function blade(m, axe) {
   }
 }
 
-function arm(m, side, hand, trim) {
-  // Bring the elbow out when a hand crosses in front of the body. This keeps
-  // the supporting arm visible under the bowstring and the rifle fore-end.
-  const [x,y,z] = hand;
-  const elbow = [side*(.434+.057*(1-z)), .437+.44*(y-.51), .095+.405*z];
-  m.rod(.396 * side, .669, .021, ...elbow, .083, trim, 6);
-  m.rod(...elbow, x,y,z, .069, leather, 6);
-  m.ellipsoid(side*.397,.715,.027,.139,.125,.157,trim,8,4);
-  m.ellipsoid(side*.399,.72,.181,.034,.034,.022,gold,6,3);
-  m.ellipsoid(x,y,z,.099,.102,.095,skin,8,4);
-}
-
-function sword(m, {t, ready, release, active, stride, tuck, axe, skill, trim}) {
+function sword(m, {t, ready, release, active, stride, tuck, axe, skill, trim, kit}) {
   const guard = !axe && (skill==='parry' || skill==='swordsman_technique');
   const block = guard ? active : skill==='riposte' ? ready : 0;
   const high = skill==='swordsman_technique' ? block : 0;
@@ -77,19 +65,22 @@ function sword(m, {t, ready, release, active, stride, tuck, axe, skill, trim}) {
   m.group(...hand,yaw,()=>blade(m,axe),1,pitch*(1-tuck),.105*(1-strike)-.516*block);
   const shield = [.482+.086*arc-.362*block, .583+.19*block+.179*high+.093*lift, .267-.111*strike-.078*stride+.36*block];
   arm(m,1,shield,trim);
-  if (axe) return;
+  if (axe||kit?.shield===false) return;
   m.group(...shield,.57+.33*strike-.57*block,()=>{
     m.ellipsoid(0,0,.102,.235,.264,.08,gold,10,5);
-    m.ellipsoid(0,0,.122,.202,.224,.082,0x315478,10,5);
+    m.ellipsoid(0,0,.122,.202,.224,.082,kit?.guard||0x315478,10,5);
     m.box(0,0,.202,.041,.276,.023,glint);
     m.box(0,.044,.203,.17,.041,.024,glint);
   },1,-.44*high);
 }
 
-function knives(m, {side, skill, t, trim, stride, ready, release}) {
+function knives(m,p) {
+  const {side, skill, t, trim, stride, ready, release}=p;
   const thrust = skill==='backstab' || skill==='shadow_step';
   const cross = skill==='vanish' || skill==='rogue_technique';
   for (const d of sides) {
+    if (d>0&&p.kit?.dual===false) { freeHand(m,p,d); continue; }
+    const start=m.count;
     const cut = d===side || cross;
     const wind = cut ? ready : 0, hit = cut ? release : 0;
     const sweep = !cut || thrust ? 0 : ease(t,.53,.683)-ease(t,.683,1);
@@ -110,6 +101,7 @@ function knives(m, {side, skill, t, trim, stride, ready, release}) {
         m.tri(mid,bevel,[.06*d,.556,0],colour);
       }
     },1,.74+.809*hit-.59*wind+.516*sweep,-d*.245);
+    metal(m,start,d===1?p.kit?.second:p.kit?.main);
   }
 }
 
@@ -126,7 +118,7 @@ function bow(m, {id,skill,t,trim,stride,tuck,ready,active,hit,total}) {
   const x = .478+(bx-.478)*lift, y = (long ? .779 : .647)+(by-.045-(long ? .779 : .647))*lift;
   const z = .308+((long ? .931 : .843)-.308)*lift-.046*stride*(1-lift);
   const pitch = rain ? -1.005*lift : 0;
-  const tilt = .22*(1-lift)+.74*tuck + (skill==='disengage' ? .51*ready : skill==='quick_volley' ? .31*lift : 0);
+  const tilt = .319*(1-lift)+.74*tuck + (skill==='disengage' ? .51*ready : skill==='quick_volley' ? .31*lift : 0);
   const string = -.207-(long ? .293 : .207)*tension;
   const arrowLength = bz-(long ? .931 : .843)+(long ? .50 : .414);
   const nockY = .045;
@@ -143,7 +135,7 @@ function bow(m, {id,skill,t,trim,stride,tuck,ready,active,hit,total}) {
   hand[2] += .21*Math.sin(Math.PI*blend);
   arm(m,1,[x,y,z],trim);
   arm(m,-1,hand,trim);
-  m.group(x,y,z,0,()=>{
+  m.group(x,y,z,-.71*(1-lift),()=>{
     const length = long ? .723 : .525;
     m.rod(0,-.136,0,0,.136,0,.037,leather,6);
     for (const d of sides) {
@@ -151,7 +143,9 @@ function bow(m, {id,skill,t,trim,stride,tuck,ready,active,hit,total}) {
       const joint = [0,d*length*.629,-.033-.03*tension];
       m.rod(0,d*.114,0,...joint,long ? .041 : .034,long ? 0x804423 : brass,6);
       m.rod(...joint,...tip,.025,gold,6);
-      m.rod(...tip,0,nockY,string,.007,cream,4);
+      m.rod(...tip,0,nockY,string,.009,cream,4);
+      m.rod(0,d*.082,0,0,d*.143,0,.045,gold,8);
+      m.ellipsoid(0,joint[1],joint[2],.049,.067,.046,long?0x54cfc8:glint,8,5);
       if (long) m.rod(...tip,0,tip[1]+.058*d,tip[2]+.027,.017,glint,5);
     }
     if (!buff && t>.177 && t<.53) {
@@ -172,7 +166,8 @@ function revolver(m) {
   m.box(0,.036,.259,.058,.046,.165,dark);
 }
 
-function pistols(m, {t,trim,side,skill,hit,total,stride,tuck,active}) {
+function pistols(m,p) {
+  const {t,trim,side,skill,hit,total,stride,tuck,active}=p;
   const cover = skill==='pistoler_technique';
   const fan = skill==='fan_the_hammer' || skill==='bullet_hell';
   // Keep both barrels facing downrange through a burst. Only the firing
@@ -181,6 +176,8 @@ function pistols(m, {t,trim,side,skill,hit,total,stride,tuck,active}) {
     (hit+1===total ? ease(t,.728,1) : 0);
   const recoil = ease(t,.53,.654)-ease(t,.654,.889);
   for (const d of sides) {
+    if (d>0&&p.kit?.dual===false) { freeHand(m,p,d); continue; }
+    const start=m.count;
     const kick = d===side && !cover ? recoil : 0;
     const aim = cover ? 0 : lift;
     const brace = cover ? active : 0;
@@ -190,6 +187,7 @@ function pistols(m, {t,trim,side,skill,hit,total,stride,tuck,active}) {
     arm(m,d,hand,trim);
     m.group(...hand,d*(.139-.201*aim+.78*brace),()=>revolver(m),
       1,.687*(1-aim)-.376*kick-1.64*brace-.98*tuck,d*(fan ? .206 : .066)*aim);
+    metal(m,start,d===1?p.kit?.second:p.kit?.main);
   }
 }
 
@@ -197,13 +195,13 @@ function rifle(m, {t,skill,trim,tuck,stride}) {
   const brace = skill==='hold_breath' || skill==='collateral';
   const lift = ease(t,0,brace ? .279 : .407)-ease(t,.756,1);
   const kick = (ease(t,.53,.621)-ease(t,.621,.893))*(skill==='collateral' ? 1.31 : skill==='sniper_technique' ? .78 : 1);
-  const pitch = .275*(1-lift)-.147*kick-.392*tuck;
+  const pitch = .214*(1-lift)-.147*kick-.392*tuck;
   const yaw = 1.14*(1-lift);
   // Pivot the rifle at the shoulder. The scope's eyepiece centres on the
   // left arc of the smile at full lift. The face itself stays unchanged.
   const x = -.425+.279*lift;
-  const y = .731+.169*lift+.03*kick+.017*stride*(1-lift);
-  const z = .276+.095*lift-.073*kick;
+  const y = .561+.339*lift+.03*kick+.017*stride*(1-lift);
+  const z = .327+.044*lift-.073*kick;
   const hand = (distance,drop) => {
     const forward = distance*Math.cos(pitch)-drop*Math.sin(pitch);
     return [x+Math.sin(yaw)*forward,y-distance*Math.sin(pitch)-drop*Math.cos(pitch),z+Math.cos(yaw)*forward];
@@ -280,6 +278,10 @@ function cast(m, {id,skill,t,time,ready,release,active,stride,tuck,trim}) {
 
 export function wield(m,p) {
   if (p.axe) return sword(m,p);
+  if (p.id==='novice'||p.kit?.armed===false) {
+    for (const d of sides) freeHand(m,p,d);
+    return;
+  }
   if (p.skill==='second_wind') {
     // Bring both palms to the chest to recover, then return to ready.
     for (const d of sides) arm(m,d,[d*(.459-.356*p.active),.566+.06*p.active,.292+.19*p.active],p.trim);
@@ -293,6 +295,10 @@ export function wield(m,p) {
     case 'sniper': return rifle(m,p);
     case 'sorcerer':
     case 'wizard': return cast(m,p);
-    default: return sword(m,p);
+    case 'lancer': case 'halberdier': case 'samurai': case 'juggernaut':
+    case 'knight': case 'berserker': case 'gladiator': case 'paladin':
+    case 'dancer': case 'brawler': case 'ninja': case 'monk': case 'corsair': return martial(m,p);
+    case 'swordsman': return sword(m,p);
+    default: return jobPose(m,p);
   }
 }

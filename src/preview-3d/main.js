@@ -39,6 +39,7 @@ function help() {
     'Tap a character, tree or nameplate to interact. E picks a nearby target. Attacks continue until you move or press Esc.',
     'Press Q or tap your class to see its moves and try another. Press P to practise on three wooden targets. Press Esc to stop.',
     'Use 1–6 or tap a skill. Gold edges mark combo follow-ups. Each step gives you 4.8 seconds. Attacks wait for the current swing to finish. You regain 6 SP each second.',
+    'Mint edges mark an opening for your class. Tap your subject or order, or press F, to change lessons as a Tuition Teacher or direct the Merchant’s crew. The square supplies training ammunition and coins.',
     'Press Shift or tap Dodge to roll clear before a red circle fills. Training weapons have unlimited ammunition.',
     'This is a practice district. Leaving resets the preview, including its bank. Your main character keeps their own progress.',
   ].join('\n\n'),[['Continue']]);
@@ -155,7 +156,7 @@ const input=controls(canvas,camera,game,(x,y)=>{
   if (e) game.select(e);
   else game.walkTo(camera.ground(x,y));
 },help,()=>classes.open());
-const classes=classUI(game,panel,input.reset);
+const classes=classUI(game,panel,()=>{input.reset();loop.invalidate();});
 byId('close').onclick=()=>panel.close();
 panel.onclose=()=>{ document.activeElement?.blur(); loop.invalidate(); };
 canvas.addEventListener('pointermove',e=>{
@@ -197,12 +198,15 @@ function unavailable(err) {
   byId('error').hidden=false;
 }
 function frame(_time,delta) {
-  try { paint(delta); } catch (err) { unavailable(err); }
+  try {
+    if (panel.open && classes.showing()) classes.frame(_time);
+    else paint(delta);
+  } catch (err) { unavailable(err); }
 }
 
 const loop=new LoopController({
   onFrame:frame,
-  wantsFrame:()=>!lost && !panel.open,
+  wantsFrame:()=>!lost && (!panel.open || classes.showing()),
   onPause:input.reset,
 });
 useLoopController(loop);

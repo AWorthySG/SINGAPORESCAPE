@@ -1,9 +1,11 @@
 import { TICK_MS } from '../config.js';
 import { CLASSIC_COMBOS } from '../data/classicCombos.js';
+import { PROFESSION_COMBOS } from '../data/professionCombos.js';
 import { MANUAL_COMBO_MS, prize } from '../data/comboRewards.js';
 import { MAX_SP } from '../game/skillTiming.js';
 
 const windowSeconds=MANUAL_COMBO_MS/1000;
+export const moves={...CLASSIC_COMBOS,...PROFESSION_COMBOS};
 const codeFor=(job,key)=>job.skills.find(skill=>skill.code===key);
 
 function boosted(g,s,e,trigger) {
@@ -16,6 +18,7 @@ function boosted(g,s,e,trigger) {
     case 'far': return e && distance>=3;
     case 'wounded': return e && e.hp<=e.max*.5;
     case 'hurt': return p.hp<=p.max*.6;
+    case 'healthy': return p.hp>=p.max*.75;
     case 'danger': return e?.swing>0 && e.swing<.65;
     case 'guard': return Object.values(g.buffs).some(b=>b.guard);
     case 'same': return e && e===s.foe;
@@ -30,6 +33,12 @@ function reward(g,name,type,rank,opener) {
   if (stat) {
     const value=stat==='pierce'||stat==='haste'?amount:amount/100;
     g.buffs[rank?'manualFinish':'manualLink']={name,until:g.time+ticks*TICK_MS/1000,[stat]:value};
+  }
+  if (type==='mend') {
+    const p=g.player;
+    const hp=Math.min(p.max-p.hp,Math.max(1,Math.round(p.max*amount/100)));
+    p.hp+=hp;
+    if (hp) g.emit('float',{e:p,text:'+'+hp});
   }
   if (type==='recycle') {
     const id=codeFor(g.job,opener).id;
@@ -76,6 +85,6 @@ export function chain(g,skill,foe) {
       return;
     }
   }
-  const routes=CLASSIC_COMBOS[job.id].filter(r=>r!==previous && r[0][0]===key);
+  const routes=moves[job.id].filter(r=>r!==previous && r[0][0]===key);
   g.combo=routes.length?open('Chain',routes.map(r=>r[0][1]),{routes}):null;
 }
