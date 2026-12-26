@@ -1,3 +1,4 @@
+import { reliefMap } from './reliefMap.js';
 import { selectedView } from './destinationModel.js';
 import { raidTreasureId } from '../data/raidTreasures.js';
 import { featuredRaids, treasureChance, victorySeals } from '../game/raidTreasury.js';
@@ -509,7 +510,11 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
     const list = node(root, 'div', 'list');
     list.setAttribute('role', 'group');
     list.setAttribute('aria-label', 'Destinations');
-    let selected, entries = [];
+    let selected, entries = [], relief;
+    const questMarker = () => {
+      const step = overseasGoal(game, selected?.questId);
+      return step && { at: step, name: step.title, questId: step.id };
+    };
 
     function position(el, { x, y }) {
       el.style.left = (100 * (x + .5) / world.width) + '%';
@@ -518,6 +523,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
 
     function refresh() {
       if (game.world !== world || !selected) return;
+      relief?.travel();
       const background = ui._mapBase || ui._minimapTerrain();
       if (background && painted !== background) {
         terrain.width = background.width;
@@ -586,6 +592,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
 
     function choose(place) {
       selected = place;
+      relief?.refresh(false);
       model?.(place);
       name.textContent = place.name;
       for (const entry of entries) {
@@ -637,6 +644,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       list.replaceChildren();
       list.scrollTop = 0;
       entries = overseasPlaces(game, layer);
+      relief?.refresh();
       let district;
       for (const entry of entries) {
         if (entry.district && district !== entry.district) {
@@ -644,7 +652,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
           node(list, 'h3', 'district', district);
         }
         const { town, name } = entry;
-        const row = entry.row = button(list, 'row', '', () => choose(entry));
+        const row = entry.row = button(list, 'row', '', () => { choose(entry); relief?.centre(entry); });
         icon(row, entry);
         const text = node(row, 'span', 'label', name);
         if (town) entry.status = node(text, 'small', 'status');
@@ -680,7 +688,18 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       difficulty.selectedIndex = focus.tier;
       previewRaid();
     }
-    const timer = setGameInterval(refresh, 500);
-    ui.modal.leaveArena = () => clearGameTimer(timer);
+    relief = reliefMap(game, chart, {
+      selected: () => selected, read: () => entries, countryWide: !focus,
+      choose: p => p.at ? choose(p) : selectTile(p), selectTile,
+      goal: () => game.travelDestination(), event: questMarker,
+      enter: () => { if (!walk.hidden && !walk.disabled) walk.click(); },
+    });
+    let timer = setGameInterval(refresh, 500);
+    ui.modal.leaveArena = () => { clearGameTimer(timer); timer = null; relief?.destroy(); };
+    ui.modal.resume = () => {
+      if (timer == null) timer = setGameInterval(refresh, 500);
+      relief?.resume();
+      refresh();
+    };
   }, { back });
 }

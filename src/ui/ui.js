@@ -7839,7 +7839,7 @@ export class UI {
     const filters = this._mapFilters ??= new Set(['mrt', 'ferry', 'boss', 'bank', 'shop', 'monument']);
     let selected = focus && Number.isFinite(focus.x) && Number.isFinite(focus.y) ? focus : null;
     const showRoute = !view && !!game.travelDestination();
-    let mode = selected || showRoute ? 'terrain' : view || this._mapMode || 'atlas';
+    let mode = selected || showRoute ? 'terrain' : view || this._mapMode || (game.camera?.view3d?.portrait ? 'terrain' : 'atlas');
     const onTravel = (target, ride, fare) => this.startMapTravel(target, ride, fare);
     const terrain = () => {
       if (this._mapBase) return this._mapBase;

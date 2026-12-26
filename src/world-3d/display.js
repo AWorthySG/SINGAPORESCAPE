@@ -1,5 +1,6 @@
 // Read-only models for the field guide. A subject belongs to one open page,
 // never to a creature in the world. No attacks, target locks or item changes.
+import { table } from './atlas/table.js';
 import { diorama } from './trails/index.js';
 import { tour } from './museum/gallery.js';
 import { simLane } from './simLane.js';
@@ -98,6 +99,7 @@ function bounds(m,tilt) {
 export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   const s=subject;
   m.reset();
+  if(s.type==='atlas')return table(game,m,s,width,height,source,animal);
   if(s.type==='trail')return diorama(m,s,time,yaw,tilt,width,height);
   if(s.type==='museum')return tour(m,s,time,yaw,tilt,width,height);
   if(s.type==='simulator')return simLane(m,s,time,yaw,tilt,width,height);
