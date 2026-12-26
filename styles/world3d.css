@@ -499,3 +499,9 @@ body:not(.account-required) #splash.ready .launch-practice,
   border:2px solid #26434c; border-radius:.86em; font:inherit; font-weight:850; cursor:pointer;
 }
 #game-root .model-switch button[aria-pressed=true] { background:#235355; color:#fff9e8; }
+#game-root .tk-row [data-machine] {
+  margin-top:.4em; font:inherit; font-weight:800; min-height:42px; color:#17394b;
+  background:#fff6de; padding:.33em .71em; border-radius:.8em; border:2px solid #365456;
+}
+#game-root .tk-row [data-machine][aria-expanded=true] { background:#8fe5be; }
+#game-root .model-gadget .model-caption { line-height:1.4; font-weight:800; }

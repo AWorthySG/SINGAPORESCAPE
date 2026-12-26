@@ -12,11 +12,17 @@ import {findArt} from './finds.js';
 import {wildItem} from './wilds.js';
 import {coral,glassPieces,beads,shell,weed} from './shore.js';
 import {seeds} from './botany.js';
+import {gadgetArt} from './machines.js';
+import {nails,components,fieldBox} from './workshop.js';
 
 const cuts={ruby:[8,1],diamond:[12,1],emerald:[6,.813],sapphire:[9,.838],raw_jade:[7,.907]};
 const supplyKinds=new Map();
 function kind(id,item){
   if(!item||item.equip||item.roundKind||item.tags?.includes('ammo')||hasCatchModel(id))return '';
+  if(item.gadget)return 'gadget';
+  if(id==='repair_kit')return 'repair';
+  if(id.endsWith('_nails'))return 'nails';
+  if(id.endsWith('_cogs')||item.tags?.includes('parts'))return 'parts';
   if(item.tool)return item.tool==='divegear'?'dive':'tool';
   if(tackleForItem(id))return item.tags?.includes('bait')?'bait':'lure';
   if(item.tags?.includes('field_find'))return 'find';
@@ -49,6 +55,10 @@ export function supplyKind(id,item){
 export function supply(m,id,item,kind,damage=0){
   const c=tone(id);
   switch(kind){
+    case 'gadget':return gadgetArt(m,item.gadget,.751);
+    case 'parts':return components(m,id);
+    case 'nails':return nails(m,id);
+    case 'repair':return fieldBox(m,0xc55045);
     case 'find':return findArt(m,id);
     case 'wild':return wildItem(m,id);
     case 'seed':return seeds(m,id,c,true);

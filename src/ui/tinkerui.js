@@ -5,6 +5,7 @@
 //   Your gadgets  the gadgets you carry, what each does for which skill, and
 //                 how much wear is left before it needs a repair kit.
 // One card a row (the gear window's row style), finger-sized buttons.
+import { showItemModel } from './itemModel.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { itemIconSVG } from '../render/icons.js';
@@ -69,6 +70,7 @@ export function gadgetsHTML(game) {
       + `<div class="gear-stats">${esc(x.text)}</div>`
       + (x.wears ? `<div class="mastery-bar tk-wear"><span style="width:${pct}%"></span></div>`
       + `<div class="gear-stats">${x.left > 0 ? `${num(x.left)} of ${num(x.grade.uses)} uses left` : 'Worn out: carry a repair kit and it patches itself up'}</div>` : '<div class="gear-stats">Never wears out</div>')
+      + (game.camera?.view3d?.itemType?'<button type="button" data-machine="'+esc(x.id)+'" aria-expanded="false">Inspect &amp; compare grades</button>':'')
       + '</div></div>';
   });
   return `<div class="modal-hint">Carry a gadget and it helps the skill it serves (the best one of each skill counts). Each use wears it; worn out, it takes a repair kit from your pack by itself.</div>`
@@ -80,6 +82,21 @@ export function openGadgets(ui, object = null) {
   const g = ui.game;
   ui.openModal('Your gadgets', (body) => {
     body.innerHTML = gadgetsHTML(g) + backTo(ui, object);
+    let active,model;
+    if(g.camera?.view3d?.itemType)for(const button of body.querySelectorAll('[data-machine]')){
+      button.onclick=()=>{
+        const close=active===button;
+        model?.root.remove();
+        active?.setAttribute('aria-expanded','false');
+        active=null;
+        if(close)return;
+        model=showItemModel(button.closest('.tk-row'),g,button.dataset.machine);
+        if(!model)return;
+        active=button;
+        button.setAttribute('aria-expanded','true');
+        button.scrollIntoView?.({block:'nearest'});
+      };
+    }
     body.onclick = (e) => { if (e.target.closest('[data-back]')) ui.openRecipeMenu('tinkering', object); };
   });
   ui.modal.kind = 'gadgets';

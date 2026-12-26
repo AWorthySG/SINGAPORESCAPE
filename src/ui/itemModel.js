@@ -1,6 +1,7 @@
 // Ask the active scene for a display type. Opening a 2D item page must not
 // fetch the mesh library or initialise a WebGL context.
 import {getItem} from '../data/items.js';
+import {gadgetFxText,GRADES,GADGET_KINDS} from '../data/tinkering.js';
 import {tackleForItem} from '../data/fishingWaters.js';
 import {lureCondition} from '../game/lureWear.js';
 import {showModel} from './modelViewer.js';
@@ -9,6 +10,21 @@ export function showItemModel(anchor,game,id,opts={}){
   const type=game.camera?.view3d?.itemType?.(id);
   if(!anchor||!type)return;
   const item=getItem(id),name=item.name;
+  if(item.gadget){
+    const {kind,grade}=item.gadget;
+    const def=GADGET_KINDS[kind];
+    const modes=GRADES.map(g=>[g.id,g.name]);
+    const captions={};
+    for(const g of GRADES){
+      const owned=g.id===grade&&game.inventory?.count?.(id);
+      const uses=owned?game.tinkering?.usesLeft(id):null;
+      const wear=def.noWear?'No wear':uses!=null?uses+' / '+g.uses+' uses left':g.uses+' uses';
+      const unlock=owned?'Carried':'Tinkering '+g.level;
+      captions[g.id]=[g.name+' '+def.name,unlock,gadgetFxText(def.fx,g.fx[def.fx],def.skills[0]),wear].join(' · ');
+    }
+    return showModel(anchor,game,{type:'gadget',id,name,kind,mode:grade,captions,modes},
+      {animate:true,angle:-.381,tilt:.291,caption:captions[grade]});
+  }
   if(type==='bycatch')return showModel(anchor,game,{type,id,name},
     {angle:-.333,tilt:.202,animate:true,caption:name+' · Drag to rotate'});
   if(type==='catch'){

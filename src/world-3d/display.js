@@ -28,6 +28,7 @@ import { portModel } from './ports/index.js';
 import { stationModel } from './rail/index.js';
 import { dollhouse } from './city/room.js';
 import { furniturePiece } from './city/decor.js';
+import { gadgetArt } from './items/machines.js';
 import { findArt } from './items/finds.js';
 import { replica } from './replica.js';
 import { place } from './places.js';
@@ -120,6 +121,14 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   else if(s.type==='address')travelModel(game,m,s,time);
   else if(s.type==='room')dollhouse(m,s,time,yaw);
   else if(s.type==='furniture')furniturePiece(m,s.id,time);
+  else if(s.type==='gadget'){
+    gadgetArt(m,{kind:s.kind,grade:s.mode},time+.147);
+    // Include the fully extended piston, lid, trap and turning rotors in
+    // the first frame's composition. Breathing room also keeps it steady.
+    const dim={toolkit:[.99,.49,1.55],spring_trap:[.59,.349,.979],pollinator_drone:[.719,.465,1.004],
+      bellows_pump:[.552,.472,1.161]}[s.kind];
+    if(dim)s.bounds={r:dim[0],mid:dim[1],h:dim[2]};
+  }
   else if(s.type==='bycatch')findArt(m,s.id,time);
   else if(s.type==='gear'){
     const current=s.mode==='worn'?s.worn:s.mode==='find'?s.find:s.id;
