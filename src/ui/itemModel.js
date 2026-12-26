@@ -11,6 +11,23 @@ export function showItemModel(anchor,game,id,opts={}){
   const type=game.camera?.view3d?.itemType?.(id);
   if(!anchor||!type)return;
   const item=getItem(id),name=item.name;
+  if(item.tags?.includes('furniture')){
+    const animate=id==='heartwood_rocking_chair'||id==='moonwood_wayang_stage';
+    return showModel(anchor,game,{type:'furniture',id,name},{animate,angle:-.465,tilt:.313,caption:name});
+  }
+  if(item.kite)return showModel(anchor,game,{type:'wau',id,name,wind:.391},
+    {animate:true,angle:-.185,tilt:.114,caption:name});
+  if(item.artefact||id.startsWith('encrusted_')){
+    const dug=id.startsWith('encrusted_'),other=dug?id.slice(10):'encrusted_'+id;
+    const known=game.discovery?.items.has(other)||game.inventory?.count?.(other)||game.bank?.count?.(other);
+    if(known){
+      const dirty=dug?'current':'worn',clean=dug?'worn':'current';
+      const modes=[[dirty,'As found'],[clean,'Restored']];
+      const captions={current:name,worn:getItem(other).name};
+      return showModel(anchor,game,{type,id,name,mode:'current',worn:other,modes,captions},
+        {angle:-.325,tilt:.261,caption:name});
+    }
+  }
   if(item.glyph||item.charm){
     const gem=item.glyph||item.charm;
     const rows=item.charm?CHARM_GRADES:GLYPH_TIERS;

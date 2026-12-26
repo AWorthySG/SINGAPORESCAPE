@@ -1,7 +1,6 @@
 import { CON_TIERS, CON_WOOD } from '../../data/construction.js';
 import { ITEMS } from '../../data/items.js';
 import { catchModel, hasCatchModel } from '../../preview-3d/models/catches.js';
-import { replica } from '../replica.js';
 import { pigment } from '../groves.js';
 
 import { white, cream, jade, sea, navy, ink, brick, red, teak, glass, indigo, steel, gold, brass,
@@ -223,7 +222,7 @@ function aquarium(m,id,time) {
     bead(m,.384+.032*Math.sin(a*14),.368+.466*a,-.193,.028-.021*a,white);
   }
 }
-export function roomPiece(m,id,time=0) {
+export function roomPiece(m,id,time,replica) {
   if(furnishing(id))return furniturePiece(m,id,time);
   if(hasCatchModel(id))return aquarium(m,id,time);
   const gear=ITEMS[id]?.equip;

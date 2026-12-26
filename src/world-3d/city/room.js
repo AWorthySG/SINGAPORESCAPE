@@ -2,6 +2,7 @@ import { PROPERTIES } from '../../game/personal.js';
 import { pigment } from '../groves.js';
 import { white, cream, teak, wood, cedar, red, jade, sea, glass, brass, gold, navy, indigo, stone,
   sides, tau, badge, bead, loop, plank, plantPot, rosette, blossom, shade, lantern } from '../ports/masonry.js';
+import { replica } from '../replica.js';
 import { roomPiece } from './decor.js';
 
 // The same 0..100 floor plan is shared with the flat editor and with friends.
@@ -156,7 +157,7 @@ export function dollhouse(m,subject,time,yaw) {
     const selected=pick===i;
     m.ellipsoid(x,.072,z,.43,.018,.247,selected?gold:0xa4876c,14,4);
     if(selected)m.group(x,.103,z,0,()=>loop(m,0,0,0,.529,.449,.033,0xffcc36,18),1,1.571);
-    m.group(x,.083,z,0,()=>roomPiece(m,id,time),.971);
+    m.group(x,.083,z,0,()=>roomPiece(m,id,time,replica),.971);
     return {x,z,i};
   });
 }

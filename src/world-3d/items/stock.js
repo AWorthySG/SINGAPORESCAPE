@@ -8,6 +8,7 @@ import {bark,timber,plankStack,resin} from './timber.js';
 import {diveGear} from './diving.js';
 import {toolArt} from './tools.js';
 import {lureArt,baitArt} from './lures.js';
+import {collected,collectible} from './collectibles.js';
 import {findArt} from './finds.js';
 import {wildItem} from './wilds.js';
 import {coral,glassPieces,beads,shell,weed} from './shore.js';
@@ -20,6 +21,8 @@ const cuts={ruby:[8,1],diamond:[12,1],emerald:[6,.813],sapphire:[9,.838],raw_jad
 const supplyKinds=new Map();
 function kind(id,item){
   if(!item||item.equip||item.roundKind||item.tags?.includes('ammo')||hasCatchModel(id))return '';
+  const piece=collectible(id,item);
+  if(piece)return piece;
   if(item.glyph||item.charm)return 'seal';
   if(item.tags?.includes('rune'))return 'rune';
   if(item.tags?.includes('ash'))return 'ash';
@@ -61,6 +64,7 @@ export function supplyKind(id,item){
 export function supply(m,id,item,kind,damage=0){
   const c=tone(id);
   switch(kind){
+    case 'dish':case 'kite':case 'orchid':case 'furniture':case 'relic':return collected(m,id,item,kind);
     case 'seal':return seal(m,item.glyph||item.charm);
     case 'rune':return rune(m,id);
     case 'gadget':return gadgetArt(m,item.gadget,.751);

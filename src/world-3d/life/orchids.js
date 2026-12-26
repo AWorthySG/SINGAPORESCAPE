@@ -160,3 +160,35 @@ export function orchidBench(m,s,t) {
   orchid(m,{kind:s.id},s.stage,false,t);
   s.bounds={r:s.cross?1.41:.686,mid:.756,h:1.813};
 }
+
+// Loose cut sprays retain the lip, sepal pattern and habit of the exact
+// cultivar in the nursery. Seedlings travel in a small wrapped root plug.
+export function orchidStock(m,id,seedling,time=0){
+  const def=ORCHID_BY_ID[id];
+  if(!def)return;
+  const [shape,kind,n,r,foliage]=habit[id]||habit.pigeon_orchid;
+  const petal=pigment(def.petal,pearl),lip=pigment(def.lip,0xe55236);
+  if(seedling){
+    m.frustum(0,.161,0,.121,.193,.305,wood,9);
+    m.frustum(0,.301,0,.199,.206,.071,0xe9bd7a,9);
+    m.frustum(0,.338,0,.17,.171,.037,0x452a2c,9);
+    for(let j=0;j<6;j++){
+      leaf(m,0,.344,0,j*2.39,.4-j*.026,shade(foliage,1-.058*j),.891+.414*(j%2),shape==='reed'?.14:.273);
+    }
+    m.rod(.104,.332,-.094,.232,.747,-.167,.017,wood);
+    m.block(.217,.68,-.142,.158,.184,.036,petal,.017);
+    badge(m,.217,.678,-.121,.062,lip);
+    return;
+  }
+  const a=shape==='reed'||shape==='tower'?.066:.267;
+  m.group(-.139,.017,0,-.274,()=>{
+    for(const d of sides){
+      m.rod(.014*d,0,.02*d,0,.466,0,.02,foliage,6);
+      leaf(m,0,.237,0,d*1.676,.307,shade(foliage,1+.108*d),1.108,.187);
+    }
+    m.frustum(0,.177,0,.054,.052,.081,lip);
+    m.ellipsoid(0,.181,.061,.036,.038,.035,gold,7,4);
+    for(const d of sides)m.ellipsoid(.07*d,.181,.051,.064,.031,.029,petal,7,4);
+    spray(m,shape,kind,n,r,petal,lip,false,false,0,time);
+  },.854,0,-a*.313);
+}
