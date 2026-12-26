@@ -1,3 +1,4 @@
+import {mantle} from '../preview-3d/models/mantles.js';
 import {jewellery} from '../preview-3d/models/jewels.js';
 import {shield} from '../preview-3d/models/shields.js';
 import {jacketShape,hem,pairOfGloves,pairOfBoots} from '../preview-3d/models/apparel.js';
@@ -20,8 +21,7 @@ import {quiverRack} from '../preview-3d/models/fieldGear.js';
 import { wield } from '../preview-3d/classPoses.js';
 import { Mesh } from '../preview-3d/mesh.js';
 import { implementInHand } from '../preview-3d/models/tools.js';
-import { badge, bead, stroke, pearl, loop, ink, leather, gleam, gold, silver, steel, sides, tau } from '../preview-3d/models/figure.js';
-import { shade } from './creatures/shapes.js';
+import { leather, gold, steel, sides } from '../preview-3d/models/figure.js';
 import { pigment,seedOf } from './groves.js';
 import { finish } from './kit.js';
 import { toolArt } from './items/tools.js';
@@ -33,11 +33,6 @@ const gems=[0x27ddea,0xb841ce,0x1bb276,0xff5458,0x3b6cef,0xffa341,0x58ccaf];
 const family={plate:0x6684ab,robes:0x7c42b6,leather:0xb4714a,hide:0x308569,dancewear:0xde4768};
 const gemColour=id=>/ruby|garnet|fire|blood/.test(id)?0xf53945:/jade|emerald/.test(id)?0x2ee18b:
   /sapphire|sea|water/.test(id)?0x248cec:/diamond|ice|frost/.test(id)?0x96f6ff:gems[seedOf(id)%gems.length];
-function medallion(m,x,y,z,r,colour,n=6) {
-  m.ellipsoid(x,y,z,r,r,r*.431,gold,n,5);
-  m.ellipsoid(x,y,z+r*.232,r*.718,r*.721,r*.495,colour,n,4);
-  bead(m,x-.229*r,y+.223*r,z+.666*r,.113*r,pearl);
-}
 function trophyWeapon(m,eq,c,g,pattern) {
   const cls=eq.weaponType==='fan'?'dancer':eq.weaponType==='monk_gloves'?'monk':grips.get(eq.weaponType);
   if(!cls)return false;
@@ -74,10 +69,7 @@ function trophyWeapon(m,eq,c,g,pattern) {
   }
   return !!m.count;
 }
-function armour(m,id,eq,c,g) {
-  const dark=shade(c,.53),bright=shade(c,1.367);
-  const plate=eq.family==='plate';
-  const edge=plate?gold:bright;
+function armour(m,id,eq) {
   switch(eq.slot) {
     case 'head':return headpiece(m,patternFor(id));
     case 'body':return jacketShape(m,patternFor(id),true);
@@ -93,16 +85,11 @@ function armour(m,id,eq,c,g) {
     }
     case 'ring':
     case 'amulet': return jewellery(m,patternFor(id),eq.slot==='ring');
-    case 'cape':
-      for(let j=0;j<9;j++){
-        const x=j-4,h=.819-.016*x*x;
-        const z=.027*Math.cos(j*2);
-        m.quad([x*.073,.365,z],[(x+1)*.073,.365,z],[(x+1)*.093,.365-h,z+.089],[x*.093,.365-h,z+.104],j%2?c:dark);
-        m.rod(x*.093,.365-h,z+.104,(x+1)*.093,.365-h,z+.089,.019,edge,6);
-      }
-      stroke(m,[[-.315,.396,.019],[0,.286,.093],[.361,.396,.019]],.034,edge,6);
-      badge(m,0,-.056,.15,.19,edge,5);
-      medallion(m,0,.292,.124,.081,g);
+    case 'cape': {
+      const p=patternFor(id);
+      return m.group(0,0,0,Math.PI,()=>mantle(m,'novice',{time:1,walk:0},p.shadow,p.c,p.edge,p));
+    }
+
   }
 }
 
@@ -150,7 +137,7 @@ function make(id,damage){
   else if(!eq||eq.slot==='ammo')arrows(m,c,gem);
   else if(item.tool)toolArt(m,item.fieldBase||id,item);
   else if(eq.slot==='weapon')trophyWeapon(m,eq,c,gem,pattern);
-  else armour(m,id,eq,c,gem);
+  else armour(m,id,eq);
   if(!m.count)return;
   if(item.fieldBase)setInlay(m,item);
   // Normalise a copy for a shared display case. A pike and a signet have

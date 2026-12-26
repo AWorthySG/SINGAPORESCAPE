@@ -1,3 +1,5 @@
+import {embroidery,tied,wings} from './embroidery.js';
+import {inlay} from './etching.js';
 import { gold, gleam, pearl, sides, tau } from './figure.js';
 
 // Coordinates of the needle follow the cloth. A rigid ornament attached to
@@ -16,7 +18,14 @@ function needle(m,point,silk,shade,inlay) {
     for (let i=1;i<path.length;i++) {
       const [x,y]=path[i-1],[u,v]=path[i],scale=width/Math.max(.001,Math.hypot(u-x,v-y));
       const dx=(v-y)*scale,dy=(x-u)*scale;
-      panel([[x-dx,y-dy],[u-dx,v-dy],[u+dx,v+dy],[x+dx,y+dy]],col,h);
+      // A long chord would disappear inside the centre of a billowing
+      // cape. Follow each of the major folds instead.
+      const steps=Math.ceil(Math.max(Math.abs(u-x)/.112,Math.abs(v-y)/.21));
+      for(let j=0;j<steps;j++){
+        const a=x+(u-x)*j/steps,b=y+(v-y)*j/steps;
+        const c=x+(u-x)*(j+1)/steps,d=y+(v-y)*(j+1)/steps;
+        panel([[a-dx,b-dy],[c-dx,d-dy],[c+dx,d+dy],[a+dx,b+dy]],col,h);
+      }
     }
   }
   function gem(x,y,size,n=4,c=silk,h=.019) {
@@ -110,20 +119,39 @@ function crest(id,{panel,ribbon,gem,rays,shade,inlay}) {
 
 // The shoulder line stays put. The hem lags the strides, drifts sideways
 // at rest, and lifts through a dodge or the follow-through of an attack.
-export function mantle(m,id,motion,dark,main,trim) {
+export function mantle(m,id,motion,dark,main,trim,p=null) {
+  const base=p?.base||'';
+  if(p){
+    if(base==='garuda_wings')return wings(m,p,motion);
+    if(base.endsWith('_sash'))return tied(m,p,motion);
+    dark=p.shadow;main=p.c;trim=p.edge;
+  }
+  const torn=/warlord|revenant|banyan_wraith|fire_cape|ember_mantle/.test(base);
+  const scallop=/shadow_cloak|siren|seven_suns|orchid_mirage|hornbill/.test(base);
+  const pennant=p?.job==='lancer';
+  const cloak=p&&(/cloak|moon|mantle|banyan/.test(base)||p.rank>=4);
+  const plume=p?.job==='ranger'||base.includes('hornbill');
+  const festive=!!p?.season;
   const {time,walk,stride=0,release=0,tuck=0}=motion;
   const flutter=.05+.53*walk+.4*release+.31*tuck;
   const wind=Math.sin(3.57*time)*.017-.055*stride;
-  const rogue=id==='rogue', pointed=rogue||id==='swordsman'||id==='knight';
-  const short=id==='lancer'||id==='gladiator';
-  const length=short?.451:rogue?.52:.566;
+  const rogue=p?base==='shadow_cloak':id==='rogue';
+  const pointed=p?pennant||p.job==='knight'||p.mark==='stars':rogue||id==='swordsman'||id==='knight';
+  const short=p?plume:id==='lancer'||id==='gladiator';
+  const length=pennant?.65:short?.466:cloak?.63:rogue?.52:.566;
+  const width=pennant?.68:plume?.941:1;
   const point=(u,t,h=0)=>{
-    const w=t*t, a=Math.abs(u),rim=rogue?.137*(a-.63)**2:pointed?.129*a:.081*a*a;
+    const w=t*t, a=Math.abs(u);
+    let rim=rogue?.137*(a-.63)**2:pointed?(pennant?.273:.143)*a:.081*a*a;
+    if(torn)rim+=.115*(1-Math.abs(Math.cos(6*u*Math.PI)))*w*w;
+    if(scallop)rim+=.071*(1-Math.cos(4*u*Math.PI))*w;
+    if(festive)rim+=.039*(1-Math.cos(6*u*Math.PI))*w;
+    if(plume)rim+=.044*Math.sin(4*u*Math.PI)*w;
     const ripple=.017*Math.cos(3.33*Math.PI*u+.357*t)*(.58+a+t*.37);
     return [
-      u*(.356+t*.067)+wind*w,
+      width*u*(.356+t*.067)+wind*w,
       .761-(length-rim)*t+w*(.062*flutter+.021*flutter*Math.sin(7*time+3*u)),
-      -.462+.149*u*u-(.042+.186*flutter)*t-.026*Math.sin(t*Math.PI)
+      -.462+.149*u*u*width-(.042+.186*flutter)*t-.026*Math.sin(t*Math.PI)
         +ripple+.018*w*Math.sin(time*4.1+u*3.25)-h
     ];
   };
@@ -133,16 +161,29 @@ export function mantle(m,id,motion,dark,main,trim) {
     let p=point(a,0),q=point(b,0);
     for(let j=1;j<steps.length;j++) {
       const t=steps[j],r=point(b,t),s=point(a,t);
-      const c=j===1||j===9||j===7||i===-12||i===11?trim:
+      const c=festive&&j===9?pearl:j===1||j===9||j===7||i===-12||i===11?trim:
         j===8||Math.cos(3.33*Math.PI*(a+b)*.5+.357*t)>.837?dark:main;
       m.quad(p,q,r,s,c);
       p=s;q=r;
     }
   }
   const pen=needle(m,point,trim,dark,main);
-  crest(id,pen);
+  if(!p||!embroidery(p,pen))crest(p?.job||id,pen);
+  if(p){
+    m.group(...point(0,.061,.018),Math.PI,()=>{
+      m.ellipsoid(0,0,0,.095,.045,.023,dark,9,5);
+      inlay(m,0,0,.021,.044,p);
+      if(base==='raid_ember_mantle'){
+        m.sweep([[0,.003,.044,.022,0xfc6427],[-.006,.033,.041,.014],[.022,.071,.046,0]],7);
+      }
+    });
+    if(festive){
+      for(let j=-9;j<=9;j++)m.ellipsoid(...point(j/9,.05,.019),.031,.029,.022,pearl,7,4);
+    }
+  }
   for(const d of sides) {
-    pen.gem(.698*d,.392,.064);
+    if(p?.job==='karung_guni'||p?.base==='mosquito_net_cape')continue;
+    pen.gem(.698*d,.392,.064,4,p?.gem||trim);
     pen.ribbon([[d*.747,.211],[d*.746,-.247],[d*.576,-.421]],.016);
   }
 }

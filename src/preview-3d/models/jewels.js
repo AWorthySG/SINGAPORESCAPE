@@ -1,6 +1,6 @@
 // A pendant has a bail, a setting and the actual stone. The full chain is
 // shown in the collection. On the hero it follows the curve of the coat.
-import {badge,bead,brass,gleam,gold,ink,leather,loop,pearl,rigid,sides,silver,stroke,tau} from './figure.js';
+import {badge,bead,gleam,gold,ink,leather,loop,pearl,rigid,sides,stroke,tau} from './figure.js';
 import {crest,inlay,petal} from './etching.js';
 import {stitch} from './apparel.js';
 import {jobCharm,jobSignet} from './insignia.js';
@@ -120,7 +120,38 @@ function shell(m,p){
 }
 function bosses(m,p){
   const b=p.base;
-  if(/granite_tusker|void_jaws|kelong_claw|boar_tusk|swamp_gavial/.test(b)){
+  if(b==='djinn_lamp'){
+    m.ellipsoid(0,-.027,0,.131,.079,.082,p.c,12,6);
+    m.frustum(0,-.106,0,.101,.058,.047,p.edge,12);
+    m.frustum(0,.047,0,.101,.046,.033,p.edge,10);
+    bead(m,0,.074,0,.024,p.gem);
+    loop(m,.124,.006,0,.052,.049,.014,p.edge,10);
+    m.sweep([[-.073,-.053,0,.047,p.c],[-.132,-.011,0,.024],[-.164,.057,0,.026],[-.195,.074,0,.017]],7);
+    m.curve([[-.189,.07,0,.005,p.gem],[-.201,.12,0,.026],[-.143,.139,0,.013],[-.093,.19,0,.002]],7);
+    inlay(m,0,-.039,.079,.044,p);
+  }else if(b==='merdeka_medallion'){
+    cabochon(m,p,18);
+    m.curve([[-.004,.107,.047,.003,pearl],[-.077,.069,.047,.023],
+      [-.092,-.011,.047,.027],[-.067,-.073,.047,.019],[-.006,-.101,.047,.002]],7);
+    for(let j=0;j<5;j++)badge(m,.027+.054*Math.sin(tau*j/5),.054*Math.cos(tau*j/5),.048,.021,pearl,5);
+  }else if(b==='merlion_amulet'){
+    for(let i=-2;i<=2;i++)petal(m,0,.022,0,.054,.142,gold,-i*.687);
+    m.ellipsoid(0,.034,.021,.097,.089,.052,pearl,11,5);
+    for(const d of sides)bead(m,d*.037,.055,.073,.014,p.shadow);
+    inlay(m,0,.016,.073,.025,{...p,gem:gold});
+    for(let j=0;j<2;j++)m.curve([[-.137,-.131+.043*j,0,.013,p.c],[-.024,-.093+.043*j,0,.034],
+      [.086,-.111+.043*j,0,.026],[.135,-.064+.043*j,0,.004]],7);
+    m.rod(0,-.013,.069,0,-.093,.027,.011,0x77daef);
+  }else if(b==='ring_of_kampong'){
+    cabochon(m,p);
+    imprint(m,{motif:'house',c:pearl,accent:p.gem},0,0,.051,.125);
+  }else if(b==='slayer_ring'){
+    cabochon(m,p,7);
+    for(let j=0;j<7;j++)m.group(0,0,.041,0,()=>{
+      stroke(m,[[-.023,.065,0],[0,.114,0],[.017,.059,0],[-.016,.09,0]],.008,p.edge);
+    },1,0,j*tau/7);
+    inlay(m,0,0,.053,.048,p);
+  }else if(/granite_tusker|void_jaws|kelong_claw|boar_tusk|swamp_gavial/.test(b)){
     for(const d of sides){
       const t=b==='boar_tusk'?1:-1;
       m.sweep([[.119*d,.074*t,0,.045,p.edge],[.123*d,0,.023,.047,pearl],
