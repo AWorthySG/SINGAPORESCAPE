@@ -999,7 +999,6 @@ function hideSplash() {
   // Hand the camera back and open the class picker when needed.
   title.exit(() => {
     removeInstallOffer?.();
-    enterWorldView();
     if (game.pendingStyleChoice || game.pendingClassChoice) ui.openStyleChoice();
     else if (!showAwayReport()) showResumeNotice(ui);
     ui.refreshScreenWake?.();
@@ -1024,6 +1023,10 @@ game.sharedIsland = new SharedIsland(game, cloudSync, () => !title.active && !le
 installIslandPanel(ui, game.sharedIsland);
 installIslandPhone(ui);
 installAppNavigation(ui, title, cloudSync, sessionCurrent, hideSplash);
+// Begin preparing the selected presentation while the title is up. A
+// returning character's portrait and the class picker share its context.
+ui.redrawLaunchPortrait=()=>title.redrawCharacter?.();
+enterWorldView();
 
 // Expose for debugging in the console.
 window.SS = { game, ui, renderer, movepad, title, loop };

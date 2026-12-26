@@ -6,6 +6,9 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   const orbit=document.getElementById('view-orbit'), switcher=document.getElementById('view-switch');
   const key='aw-adventure-view', cameraKey='aw-adventure-camera';
   const presets=menu.querySelectorAll('[data-camera]');
+  const atLaunch=document.querySelectorAll('#splash [data-world-view]');
+  const note=document.getElementById('view-note');
+  let unavailable=false;
   let last=null;
   function rememberCamera() {
     const view=renderer.three?.view;
@@ -23,6 +26,13 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   let wanted=false,loading=false,gesture=null;
   function refresh() {
     markPreset();
+    const choice=renderer.three||loading&&wanted?'3d':'2d';
+    for(const b of atLaunch) b.setAttribute('aria-pressed',String(b.dataset.worldView===choice));
+    if (note) {
+      note.hidden=(!loading||!wanted)&&!unavailable;
+      note.textContent=unavailable?'WebGL unavailable. Continuing in 2.5D.':loading?'Preparing the 3D world…':'';
+    }
+    ui.redrawLaunchPortrait?.();
     launcher.hidden=!!game.photoMode;
     launcher.disabled=loading;
     launcher.textContent=loading?'…':renderer.three?'↻':'3D';
@@ -52,6 +62,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     try { localStorage.setItem(key,on?'3d':'2d'); } catch { /* Session only. */ }
   }
   renderer.leave3D=error=>{
+    unavailable=!!error;
     wanted=loading=false;
     flat(); prefer(false); refresh();
     if (error) {
@@ -60,12 +71,13 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     }
   };
   ui.setWorldView=async function(on,remember=true) {
+    unavailable=false;
     wanted=on;
     if (!on) {
       if (remember) prefer(false);
       flat(); refresh(); return;
     }
-    if (renderer.three || loading) return;
+    if (renderer.three || loading) { refresh(); return; }
     loading=true; refresh();
     try {
       const { WorldScene }=await import('../world-3d/scene.js');
@@ -86,6 +98,11 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     } catch (error) { renderer.leave3D(error); }
     finally { loading=false; refresh(); }
   };
+  for (const b of atLaunch) b.addEventListener('click',()=>{
+    const on=b.dataset.worldView==='3d';
+    if (!!renderer.three===on&&!loading) { prefer(on);unavailable=false;refresh(); }
+    else ui.setWorldView(on);
+  });
   function showOptions() {
     if (!renderer.three) ui.setWorldView(true);
     else { menu.hidden=!menu.hidden; refresh(); }

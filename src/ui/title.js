@@ -784,6 +784,11 @@ export class TitleScreen {
     if (!ctx) return;
     const draw = () => {
       if (!this.active || this.leaving || !this.keyArtActive || !canvas.isConnected) return;
+      const cab = hasCab(game.jobClass);
+      if (game.camera?.view3d?.portrait?.(ctx, {
+        classId:game.jobClass,worn:true,zoom:cab?.307:.416,tilt:cab?.233:.139,yaw:.423,
+        time:.675,y:cab?.747:.861,
+      })) return;
       ctx.clearRect(0, 0, 160, 160);
       ctx.save();
       try {
@@ -800,6 +805,7 @@ export class TitleScreen {
         });
       } finally { ctx.restore(); }
     };
+    this.redrawCharacter=draw;
     // First let the world request the same hero assets. Repaint only while
     // the card is still on screen, with a bounded retry for cold artwork.
     this.later(() => {
