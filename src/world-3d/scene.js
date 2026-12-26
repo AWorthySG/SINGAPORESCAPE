@@ -10,6 +10,7 @@ import { Instances, Shadows } from './instances.js';
 import { Surfaces } from './surface.js';
 import { Ground } from './ground.js';
 import { Illustrations } from './illustrations.js';
+import { footsteps } from './footsteps.js';
 import { seasonalDecor } from './city/festive.js';
 import { activities } from './activities.js';
 import { Marks } from './marks.js';
@@ -125,6 +126,7 @@ export class WorldScene {
     art.begin(view,now); shadows.begin(game.world); overlay.begin(this); marks.begin(this);
     prepareHero(this,frame,dt);
     characters(this);
+    footsteps(this);
     seasonalDecor(this);
     activities(this);
     marks.prepare();

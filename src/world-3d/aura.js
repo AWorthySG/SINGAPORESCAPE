@@ -2,6 +2,7 @@ import { badge, bead, stroke, gold, pearl, sides, tau } from '../preview-3d/mode
 import { reactionWindow, reactionCue } from '../game/battleTiming.js';
 import { AWAKENINGS } from '../data/awakenings.js';
 import { classAttackArt } from '../data/classAttackArt.js';
+import { classSignals } from './combatCues.js';
 import { signature } from '../preview-3d/skill-art.js';
 import { pigment } from './groves.js';
 
@@ -19,6 +20,7 @@ function shield(m,x,y,z,c,r) {
 export function playerAuras(scene) {
   const {mesh:m,heroPos:p,game,locations,clock,calm}=scene;
   if(!game.player.alive||game.photoMode)return;
+  classSignals(scene);
   const c=game.burstWard>0?cyan:game.player.ward>0?jade:game.burstZeal>0?gold:0;
   if(c) {
     const a=calm?0:clock*.843,r=p.vehicle?.989:.61;

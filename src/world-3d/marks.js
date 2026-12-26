@@ -3,6 +3,7 @@ import { bindMesh, program, uniforms, viewpoint } from '../preview-3d/paint.js';
 import { inHazard } from '../game/bossmech.js';
 import { jobPosition } from '../game/jobs/index.js';
 import { skillPreviewLabel } from '../render/skillPreview.js';
+import { directions } from './directions.js';
 import { elevation } from './view.js';
 
 const edge=0x1e253c, sun=0xffdf66, mint=0x6bffd5, cyan=0x80edff, red=0xff5244;
@@ -138,6 +139,7 @@ export class Marks {
       this.tile(x,y,edge,.63,.5-r-.032);
       this.tile(x,y,sun,.951,.5-r);
     }
+    directions(this.scene);
     if (game.hover?.x!=null&&game.hover?.y!=null&&!game.aim)
       this.square(game.hover.x,game.hover.y,0,sun,.038,.064);
     const f=game.classField;

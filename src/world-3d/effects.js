@@ -1,3 +1,4 @@
+import { bossSignals } from './combatCues.js';
 import { toolContact } from '../preview-3d/skill-art.js';
 import { shaft, contactSpark } from '../preview-3d/munitions.js';
 import { awakening, classBurst, finish, playerAuras } from './aura.js';
@@ -27,7 +28,7 @@ function shot(scene,e,t) {
     const caster=(e.fromCaster||e.type==='shadowVolley')&&Math.hypot(start.x-heroPos.x,start.z-heroPos.z)<2.8;
     const source=caster?{x:heroPos.x,z:heroPos.z,y:heroPos.y,yaw:heroPos.yaw,scale:heroPos.scale}:start;
     const cls=e.kind==='coin'?'merchant':e.kind==='shuriken'||e.type==='shadowVolley'?'ninja':
-      e.gun==='rifle'?(e.jobClass==='ns_regular'?'ns_regular':'sniper'):e.gun==='pistol'?'pistoler':e.jobClass;
+      e.gun==='rifle'?(e.jobClass==='ns_regular'?'ns_regular':'sniper'):e.gun==='pistol'?'pistoler':e.kind==='arrow'&&e.jobClass!=='ranger'?'archer':e.jobClass;
     a={source,attackSerial:e.attackSerial,cls,started:0,twin:caster&&e.shadowClone?shadowPoint(heroPos):null,
       id:e.ability||e.skillId||e.skill||(caster&&e.skillFlight?heroPos.skillId:null),
       end:ground(scene,e.ex,e.ey,8),direct:!caster};
@@ -99,6 +100,7 @@ function blast(scene,pt,e,t,col) {
 export function effectLayer(scene) {
   const {game,now,heroPos:p,view,mesh:m}=scene;
   playerAuras(scene);
+  bossSignals(scene);
   let cost=0;
   for (const e of game.effects) {
     if (e.life<=0||e._showAt>now||!e.maxLife||e.type==='hitsplat') continue;

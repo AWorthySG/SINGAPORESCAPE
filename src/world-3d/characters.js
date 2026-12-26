@@ -100,7 +100,7 @@ export function drawHero(scene) {
     shadows.at(a.x,a.z,.419,.305,.34);
   }
   if (game.photoMode) return;
-  const status=game.playerStun>0?'Stunned':game.playerRoot>0?'Rooted':game.casting?'Casting':'';
+  const status=game.playerStun>0?'Stunned':game.playerRoot>0?'Rooted':game.casting?'Casting':game.jobClass==='ninja'&&game.ninjaConcealed()?'Concealed':'';
   if (game.player.hp<game.maxHp()||status||game.player.target) {
     overlay.actor(view.onScreen(x,y+(riding?1.83:1.67)+p.life,z),game.player,
       {ratio:game.player.hp/game.maxHp(),priority:12,self:true,status});
