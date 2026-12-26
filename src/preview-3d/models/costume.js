@@ -205,6 +205,40 @@ function jacket(m,id,[dark,main,edge,,cut,detail]) {
   if (detail==='quiver') quiver(m,id==='ranger');
 }
 
+// The knot and both tails sit to one side of the quiver and the backpack.
+// Curve the hem away from the coat as the hero picks up speed.
+function scarf(m,[cloth,resist,print],time,walk) {
+  rigid(m,'batik/'+cloth,part=>{
+    part.lathe([[.711,.458,.428,cloth],[.741,.49,.456,resist],
+      [.758,.493,.459,cloth],[.806,.481,.444,cloth],[.824,.458,.414,resist]],24,true);
+    part.ellipsoid(-.368,.778,-.293,.124,.084,.098,cloth,10,6);
+    for(const side of sides) {
+      part.group(.285*side,.778,.375,.54*side,()=>{
+        if(print==='sireh') badge(part,0,0,0,.055,resist,6);
+        else if(print==='pandan') {
+          for(const d of sides)part.rod(0,-.023,0,d*.058,.022,0,.016,resist,5);
+        } else {
+          for(const d of sides)for(const s of sides)bead(part,.022*s,.019*d,0,.022,resist);
+          bead(part,0,0,.018,.017,gold);
+        }
+      });
+    }
+  });
+  for(const d of sides) {
+    const length=d===1?.465:.35;
+    const edge=(t,side)=>{
+      const wind=Math.sin(time*5.13-4*t+d)*(.019+.035*walk);
+      return [-.341+.084*d*t+.059*side+wind*t,.766-length*t+walk*.177*t*t+.021*side*d*t,
+        -.313-(.165+walk*.264)*t+.035*side*t-.036*Math.sin(t*4)];
+    };
+    const rows=[0,.33,.63,.77,.853,.908,1];
+    for(let i=1;i<rows.length;i++){
+      const a=rows[i-1],b=rows[i];
+      m.quad(edge(a,-1),edge(a,1),edge(b,1),edge(b,-1),i===4||i===6?resist:cloth);
+    }
+  }
+}
+
 export function costume(m,id,time,walk,kit) {
   const palette=wardrobes[id];
   const [dark,cloth,edge,,cut,detail]=palette;
@@ -215,6 +249,7 @@ export function costume(m,id,time,walk,kit) {
     headwear(part,id,palette);
     metal(part,0,kit?.helm);
   });
+  if (kit?.scarf) scarf(m,kit.scarf,time,walk);
   if (cut==='mantle'||detail==='cloak'||detail==='jewel'||cut==='robe'||(kit?.cape&&detail!=='quiver'&&detail!=='tank'))
     cape(m,time,walk,dark,kit?.cape||cloth,cut==='mantle'?gold:edge);
 }

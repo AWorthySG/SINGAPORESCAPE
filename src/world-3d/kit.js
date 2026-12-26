@@ -1,3 +1,4 @@
+import { PATTERNS } from '../data/islandlife.js';
 import { ITEMS } from '../data/items.js';
 import { equippedWeaponAppearance } from '../game/appearance.js';
 import { CLASSES } from '../data/classRoster.js';
@@ -12,6 +13,7 @@ const metals={
   verdant:0x76ce69,eclipse:0x8137dc,aurora:0x61e4e7,aworthy:0xffcc41,
   oak:0xbe7435,willow:0x6f9161,maple:0xb9562d,yew:0x844428,magic:0x6187ca,
 };
+const scarves=new Map(PATTERNS.map(p=>[p.id,[...p.colours.map(c=>pigment(c)),p.art||p.id]]));
 const styles=new Map(CLASSES.map(c=>[c.weapon,c.id]));
 const finishes=new Map();
 function finish(id) {
@@ -26,7 +28,9 @@ function finish(id) {
 export function gearFor(game,cls) {
   const eq=game.equipment;
   const gear=equippedWeaponAppearance(eq,cls);
-  return materialKit(gear,cls,eq);
+  const kit=materialKit(gear,cls,eq);
+  kit.scarf=scarves.get(game.islandLife?.scarf);
+  return kit;
 }
 export function materialKit(gear,cls,eq) {
   const {weaponId,shieldId,offhandWeaponId,dualWield}=gear;

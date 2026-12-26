@@ -90,7 +90,7 @@ function scooter(m,p,turn,spin) {
   m.rod(0,.325,.459,0,.783,.396,.055,busPaint);
   m.group(0,.206,-.083,0,()=>{
     boots(m,0,0);
-    smile(m,hurt); costume(m,id,time,walk);
+    smile(m,hurt); costume(m,id,time,walk,p.kit);
     const end=ease(t,.53,.763)-ease(t,.763,1);
     const yaw=turn*.74;
     m.group(0,.765,.516,yaw,()=>{
@@ -131,7 +131,7 @@ export function vehicle(m,p) {
       rigid(m,'car/'+id,part=>chassis(part,bus));
       m.group(0,bus?.493:.412,bus?.481:.007,-turn*.374,()=>{
         smile(m,hurt);
-        costume(m,id,time,walk);
+        costume(m,id,time,walk,p.kit);
         m.group(0,.609,.557,0,()=>{
           loop(m,0,0,0,.321,.321,.034,ink);
           for (let i=0;i<3;i++) {

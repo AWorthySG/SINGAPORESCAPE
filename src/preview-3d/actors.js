@@ -23,7 +23,7 @@ export function hero(m, p = {}) {
   const release = ease(swing,.28,.53)-ease(swing,.58,1);
   const active = ready+release;
   if (!axe && !p.gather && ['bus_captain','grab_driver','delivery_rider'].includes(id)) {
-    return vehicle(m,{id,time,walk,hurt,t:swing,ready,release,slot:skill?.alternate?'T':skill?.key,travel:p.travel});
+    return vehicle(m,{id,time,walk,hurt,t:swing,ready,release,slot:skill?.alternate?'T':skill?.key,travel:p.travel,kit:p.kit});
   }
   const defence = skill && (skill.kind==='heal' || skill.kind==='guard');
   const power = skill?.key==='B' || skillId==='assassinate';

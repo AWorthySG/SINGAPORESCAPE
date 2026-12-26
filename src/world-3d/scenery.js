@@ -9,6 +9,7 @@ import { elevation } from './view.js';
 import { growth, grove, outcrop, shoal, seedOf } from './groves.js';
 import { fieldModel } from './field/index.js';
 import { school } from './activities.js';
+import { displays, trophies } from './city/keepsakes.js';
 import { customers } from './city/queue.js';
 import { neighbourhood } from './city/neighbourhood.js';
 import { vista } from './city/vistas.js';
@@ -153,6 +154,7 @@ function drawObject(scene,o,decor) {
     return;
   }
   if(type==='hawkstall')customers(scene,o,x,y,z);
+  if(id==='home_trophy'&&!cut)trophies(scene,x,y,z);
   const top=box?.top||view.onScreen(x,y+h,z);
   if (!top) return;
   // A standing model has depth as well as height. Include the near edge
@@ -184,6 +186,7 @@ export function scenery(scene) {
   const props=visibleDistrictScenery(world,l,t,r,b,scene.decor,game.npcs,game.quests);
   for (const obj of world.objectsIn(l-4,t-1,r+1,b+4,scene.objects)) drawObject(scene,obj,false);
   for (const prop of props) drawObject(scene,prop,true);
+  displays(scene);
   for (const g of world.groundItems) {
     if (g.x<l||g.x>r||g.y<t||g.y>b) continue;
     const age=g.born==null?1e6:now-g.born;

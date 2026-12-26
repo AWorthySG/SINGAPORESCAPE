@@ -20,14 +20,17 @@ export function drawHomeAlbum(g, game, ox, oy, width, height) {
   const t = game.home.tile(4, 3);
   const px = (t.x + .5) * TILE - ox, py = (t.y + .5) * TILE - oy;
   if (px < -26 || px > width + 26 || py < -26 || py > height + 26) return;
-  const thumb = photoThumbnail(game, display.id);
-  const capture = thumb && printImage(`${display.id}:capture`, thumb);
-  const img = capture?.complete && capture.naturalWidth ? capture : printImage(display.id, islandPhotoArt(display));
+  const img = homePrint(game, display);
   g.fillStyle = '#836348';
   g.fillRect(px - 12, py - 9, 24, 18);
   g.fillStyle = '#fbebc9';
   g.fillRect(px - 10, py - 7, 20, 14);
   if (img?.complete && img.naturalWidth) g.drawImage(img, px - 9, py - 7, 18, 13);
+}
+export function homePrint(game, display) {
+  const thumb = photoThumbnail(game, display.id);
+  const capture = thumb && printImage(`${display.id}:capture`, thumb);
+  return capture?.complete && capture.naturalWidth ? capture : printImage(display.id, islandPhotoArt(display));
 }
 const prints = new Map();
 const scarves = new Map();
