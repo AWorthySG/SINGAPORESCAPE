@@ -3,6 +3,7 @@ import { base, sides, tau, gold, brass, cream, wood, teak, jade, sea, red, white
 import { awning, basket, hull, cask } from '../ports/trade.js';
 import { chest } from './home.js';
 import { letters } from './letters.js';
+import { shutterAt } from '../../game/townlife.js';
 import { cup } from './shops.js';
 const purple=0x6e4185,pear=0x95c743,blue=0x2680aa,orange=0xfb8523;
 const counters={
@@ -104,7 +105,7 @@ function food(m,kind,lod) {
       if(kind==='meal')cup(m,.009,.819,-.113,red,true);
   }
 }
-function kiosk(m,kind,c,lod,empty,stars,active) {
+function kiosk(m,kind,c,lod,empty,stars,active,slats) {
   const hawk=kind==='hawker',iron=kind==='fish'||kind==='satay';
   const body=iron?steel:teak;
   m.box(0,.424,0,1.59,.671,.724,body);
@@ -116,6 +117,13 @@ function kiosk(m,kind,c,lod,empty,stars,active) {
     for(let j=-3;j<=3;j++)m.box(j*.197,.429,.396*d,.026,.491,.034,body);
   }
   if(!empty)food(m,kind,lod);
+  if(slats) {
+    for(let i=0;i<slats;i++) {
+      m.box(0,1.337-.059*i,.355,1.394,.059,.057,0xc3cdd9);
+      m.box(0,1.361-.059*i,.389,1.392,.011,.01,steel);
+    }
+    m.box(0,1.348-.059*slats,.366,1.398,.043,.072,navy);
+  }
   if(hawk){
     m.box(0,1.105,-.396,1.444,1.194,.069,wood);
     roof(m,1.755,1.972,1.093,.257,clay,brick,.287,lod);
@@ -173,8 +181,9 @@ export function marketplace(o,lod,game){
     const stars=hawk?game?.hawker?.stars()||0:0;
     const scale=hawk?1.075:o.def.type==='scenery'?.76:.886;
     const smoke=!lod&&!empty&&(kind==='noodles'||kind==='satay'||active);
-    return [m=>kiosk(m,kind,c,lod,empty,stars,active),1.914*scale,(hawk?2.073:1.885)*scale,scale,
-      [id,Number(lod),Number(empty),stars,Number(active)].join('/'),smoke?steam:null];
+    const slats=o.def.type==='stall'&&game?.gameHour?Math.round(5*shutterAt(game.gameHour())):0;
+    return [m=>kiosk(m,kind,c,lod,empty,stars,active,slats),1.914*scale,(hawk?2.073:1.885)*scale,scale,
+      [id,Number(lod),Number(empty),stars,Number(active),slats].join('/'),smoke?steam:null];
   }
   if(o.def.type==='stall')return [m=>safe(m,id,lod,empty),1.379,1.1,1,[id,Number(lod),Number(empty)].join('/')];
   return null;

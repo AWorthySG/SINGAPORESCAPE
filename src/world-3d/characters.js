@@ -1,3 +1,4 @@
+import { nightLantern } from './city/service.js';
 import { condition } from './aura.js';
 import { contactPose } from './beats.js';
 import { rival } from './rival.js';
@@ -192,6 +193,7 @@ function locals(scene,n) {
   if (!top) return;
   const radius=clamp(Math.max(w,h*.59)*.494,.221,2.62);
   const loc={x,y,z,yaw,w,h,top,base:pt};
+  if(!game.world.country)nightLantern(scene,n,loc);
   if(parts) projectParts(scene,n,parts,loc);
   locations.set(n,loc);
   shadows.at(x,z,radius*1.14,radius*.799,.419);
