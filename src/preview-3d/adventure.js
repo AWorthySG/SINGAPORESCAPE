@@ -30,6 +30,7 @@ export class Adventure {
     this.queuedSkill=null; this.delayedShots=[];
     this.time=0; this.ready=0; this.rollReady=0;
     this.bank={coins:0,logs:0}; this.bag={coins:0,logs:0}; this.done=new Set();
+    this.specialisations=new Map();
     this.shots=[]; this.bursts=[]; this.path=[]; this.target=null;
     this.drill=new Drill(this);
     const grid=new Uint8Array(65*65);
@@ -113,6 +114,7 @@ export class Adventure {
     // Leave airborne projectiles with the class that fired them. Preserve
     // SP, cooldowns, health and the patrol when trying another weapon.
     this.stop();
+    this.bursts=this.bursts.filter(b=>b.kind!=='awakening');
     this.job=job; this.weapon=job.weapon;
     this.player.classId=id;
     this.buffs={}; this.combo=null;
@@ -135,6 +137,7 @@ export class Adventure {
     else if (this.target?.enemy) p.yaw=facing(this.target,p);
     this.stop(true); cancelSwing(this);
     this.rollReady=this.time+1.75; p.dodge=.001;
+    this.drill.pathDodge();
     this.burst(p,'dodge');
   }
   move(actor,dx,dz) {

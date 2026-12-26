@@ -1,3 +1,7 @@
+import { AWAKENINGS, COMBO_TICKS } from '../data/awakenings.js';
+import { TICK_MS } from '../config.js';
+import { sequenceSkills } from './awakening/timeline.js';
+import { practiceCondition, practiceReward } from './awakening/practice.js';
 import { ROSTER } from './classes.js';
 import { moves } from './combos.js';
 import { prize } from '../data/comboRewards.js';
@@ -38,6 +42,7 @@ export function classUI(game,panel,reset) {
   order.onclick=()=>{ game.drill.cycle(); order.blur(); };
   const book=byId('classBook'), list=byId('classList'), details=byId('classDetails');
   const actions=byId('classActions'), play=byId('playClass');
+  const activePaths=new Map();
   let current, selected, buttons, press, viewer;
   const search=byId('findClass'), filter=byId('classType');
   function narrow() {
@@ -89,13 +94,14 @@ export function classUI(game,panel,reset) {
     };
     slots.append(button);
     const cost=skill.kind==='passive'?'On':skill.costSP+' SP';
-    return (combo,ready)=>{
+    return (combo,ready,path)=>{
       const cd=game.cooldowns[skill.id]-game.time;
       const active=game.buffs[skill.id]?.until-game.time;
       const queued=skill.id===game.queuedSkill?.id;
       const follow=combo?.next.includes(skill.id);
       const cls=(skill.alternate?'technique ':'')+(active>0?'buff ':'')+
-        (game.sp<skill.costSP?'short ':'')+(queued?'queued':follow?'follow':ready===skill.key&&!(cd>0)?'opening':'');
+        (game.sp<skill.costSP?'short ':'')+(queued?'queued':follow?'follow':ready===skill.key&&!(cd>0)?'opening':'')+
+        (path?.key===skill.key?' pathCue':'');
       if (button.className!==cls) button.className=cls;
       update(counter,cd>0?timer(cd):'');
       update(state,queued?'Queued':active>0?'↑ '+timer(active):cost);
@@ -124,13 +130,16 @@ export function classUI(game,panel,reset) {
     if (current.id==='monk') gauge='Chi '+drill.chi+'/10';
     if (current.id==='dancer') gauge='Rhythm '+drill.rhythm+'/5';
     if (current.id==='merchant') gauge='Crew '+drill.crew.length+'/6';
-    const hint=info.cue?.text||'';
+    const path=drill.pathCue();
+    const hint=path?.text||info.cue?.text||'';
+    if(path&&info.cue?.text)tactic.title=info.cue.text;
+    else if(tactic.title)tactic.title='';
     tactic.hidden=!(gauge||hint||orderName);
     order.hidden=!orderName;
     if (orderName) update(order,orderName+' ↻');
     update(resource,gauge);
     update(advice,hint);
-    for (const refresh of buttons) refresh(combo,info.cue?.readyKey);
+    for (const refresh of buttons) refresh(combo,info.cue?.readyKey,path);
     const notices=[];
     if (combo) {
       const next=current.skills.filter(s=>combo.next.includes(s.id)).map(s=>s.slot);
@@ -147,6 +156,9 @@ export function classUI(game,panel,reset) {
 
   function choose(job) {
     selected=job;
+    const paths=AWAKENINGS[job.id];
+    if(!activePaths.has(job))activePaths.set(job,paths[game.specialisations.get(job.id)?.path]||null);
+    const equipped=activePaths.get(job);
     for (const btn of list.children) btn.setAttribute('aria-pressed',String(btn.dataset.id===job.id));
     const heading=element('div','classHero'), summary=element('div'), title=element('h3','',job.name);
     title.id='className';
@@ -164,6 +176,7 @@ export function classUI(game,panel,reset) {
         item.setAttribute('aria-label','Preview '+skill.name+'. '+stats(skill)+'. '+skill.desc);
         item.setAttribute('aria-pressed','false');
         item.onclick=()=>{
+          heading.classList.remove('trialHeading');
           viewer.select(job,skill);
           for (const move of skills.children) move.setAttribute('aria-pressed',String(move===item));
           if (heading.getBoundingClientRect().bottom<details.getBoundingClientRect().top+100) details.scrollTop=0;
@@ -193,8 +206,46 @@ export function classUI(game,panel,reset) {
           '. Finish '+conditions[r[j+3]]+' for '+prize(type,2).text+'.'));
       }
     }
+    const picker=element('details','comboExample pathPicker');
+    const legend=element('summary');
+    const group=element('div','pathButtons');
+    const outcome=element('div','pathOutcome');
+    picker.append(legend,group,outcome);
+    picker.open=!!equipped;
+    function specialise(path,show){
+      activePaths.set(job,path);
+      update(legend,'Awakening · '+(path?.name||'Choose a path'));
+      for(const [i,node] of [...group.children].entries()){
+        node.setAttribute('aria-pressed',String(i===0?!path:i===path?.path+1));
+      }
+      if(show&&viewer){
+        heading.classList.toggle('trialHeading',!!path);
+        viewer.select(job,null,path);
+        for(const move of skills.children)move.setAttribute('aria-pressed','false');
+        details.scrollTop=0;
+      }
+      outcome.replaceChildren();
+      if(!path){
+        outcome.append(element('p','','Choose one of three paths to try its passive, finisher and signature on the practice targets.'));
+        return;
+      }
+      const flow=sequenceSkills(path).map(a=>job.skills.find(s=>s.id===a.id));
+      const step=i=>flow[i].slot+' '+flow[i].name;
+      outcome.append(element('p','','Passive · '+path.talent),
+        element('p','comboLine',step(0)+' → '+step(1)+' within '+seconds(COMBO_TICKS*TICK_MS/1000)),
+        element('p','',path.finisher+' · '+path.effect),
+        element('p','',practiceCondition(path)+' · '+practiceReward(path)),
+        element('p','','Amplify with '+step(2)+' · '+path.enhancedEffect));
+    }
+    for(const p of [null,...paths]){
+      const option=element('button','',p?.name||'No path');
+      option.type='button';
+      option.onclick=()=>specialise(p,true);
+      group.append(option);
+    }
+    specialise(equipped,!!equipped);
     const note=element('p','switchNote','Switching clears your target and active buffs. Your health, SP and cooldowns carry over.');
-    details.replaceChildren(heading,combo);
+    details.replaceChildren(heading,picker,combo);
     if (viewer) details.append(element('p','tryMove','Select a skill to preview it. Drag the model to rotate.'));
     details.append(skills,note);
     details.scrollTop=0;
@@ -207,6 +258,7 @@ export function classUI(game,panel,reset) {
       update(byId('classWarning'),'Unable to switch right now.');
       return;
     }
+    game.drill.specialise(activePaths.get(selected));
     panel.close();
     if (practice) game.practice();
   }
@@ -227,6 +279,7 @@ export function classUI(game,panel,reset) {
     if (panel.open) return;
     reset();
     dismiss();
+    activePaths.clear();
     update(byId('panelTitle'),'Classes & skills');
     if (viewer===undefined) {
       try { viewer=showcase(); } catch { viewer=null; }
@@ -238,7 +291,8 @@ export function classUI(game,panel,reset) {
       button.type='button';
       button.dataset.id=job.id;
       button.dataset.style=job.style+(job.ride?' ride':'');
-      button.dataset.terms=[job.name,job.weapon.replaceAll('_',' '),...job.skills.map(s=>s.name)].join(' ').toLowerCase();
+      button.dataset.terms=[job.name,job.weapon.replaceAll('_',' '),...job.skills.map(s=>s.name),
+        ...AWAKENINGS[job.id].flatMap(p=>[p.name,p.finisher])].join(' ').toLowerCase();
       button.append(picture(portrait(job)),job.name);
       button.onclick=()=>choose(job);
       list.append(button);

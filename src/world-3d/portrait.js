@@ -7,10 +7,9 @@ import { arenaVolley } from '../render/skills/arenaFx.js';
 import { bindMesh } from '../preview-3d/paint.js';
 import { hero } from '../preview-3d/actors.js';
 import { Mesh } from '../preview-3d/mesh.js';
-import { projectile, skillEffect } from '../preview-3d/combat-effects.js';
+import { effects } from '../preview-3d/awakening/studio.js';
 import { wardrobes } from '../preview-3d/models/wardrobe.js';
 import { CLASS_BY_ID } from '../data/classRoster.js';
-import { SHORTBOW_ARROWS } from '../game/volleys.js';
 import { contactPose } from './beats.js';
 import { gearFor, materialKit } from './kit.js';
 
@@ -21,31 +20,6 @@ function base(m,cls,cab) {
     [-.105,.92*r,.92*r,cloth],[-.082,.91*r,.91*r,dark],[-.041,.977*r,.977*r,edge],
     [-.023,.977*r,.977*r,cloth],[-.009,.865*r,.865*r,0xffefc1],[-.009,0,0]],42,true);
   m.ellipsoid(0,-.009,0,r*.532,.01,r*(cab?.822:.345),0xb4a891,24,4);
-}
-
-function effects(m,p,frame,range,shot) {
-  const {yaw,classId,skillId}=p;
-  const u=frame.u;
-  const aim={x:Math.sin(yaw)*range,z:Math.cos(yaw)*range,y:.86};
-  const e={x:0,z:0,yaw,classId,skillId,t:u,phase:'cast'};
-  if(skillId)skillEffect(m,e,p);
-  if(frame.kind!=='combat')return;
-  const contacts=frame.hits?.length?frame.hits:[.53];
-  for(let i=0;i<contacts.length;i++) {
-    const at=contacts[i],flight=shot?Math.min(.263,(1-at)*.674):0;
-    const elapsed=u-at;
-    if(shot&&elapsed>=0&&elapsed<flight) {
-      const n=classId==='archer'?SHORTBOW_ARROWS:1;
-      const burst=shot.burst||1;
-      for(let j=0;j<n;j++)for(let b=0;b<burst;b++){
-        const delta=(j-(n-1)/2)*.216;
-        projectile(m,{...shot,classId,skillId,from:e,hitIndex:i,
-          to:{...aim,y:aim.y+delta},t:(elapsed/flight)*(1+.1*(burst-1))-.1*b});
-      }
-    }
-    const hit=(elapsed-flight)/Math.max(.001,Math.min(.25,1-at-flight));
-    if(skillId&&hit>0&&hit<1)skillEffect(m,{...e,...aim,phase:'hit',t:hit},p);
-  }
 }
 
 export class Portrait {

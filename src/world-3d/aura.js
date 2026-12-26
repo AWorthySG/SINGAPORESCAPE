@@ -1,10 +1,7 @@
+import { awaken } from '../preview-3d/awakening/sequence.js';
 import { badge, bead, stroke, gold, pearl, sides, tau } from '../preview-3d/models/figure.js';
 import { reactionWindow, reactionCue } from '../game/battleTiming.js';
-import { AWAKENINGS } from '../data/awakenings.js';
-import { classAttackArt } from '../data/classAttackArt.js';
 import { classSignals } from './combatCues.js';
-import { signature } from '../preview-3d/skill-art.js';
-import { pigment } from './groves.js';
 
 const jade=0x5affd4,cyan=0x62dfff,pink=0xfa5066;
 function shield(m,x,y,z,c,r) {
@@ -92,33 +89,6 @@ export function finish(m,t,c,boosted) {
   });
 }
 
-// Each awakening uses its own closer and path colour from the player's
-// specialization, including the secondary class technique.
 export function awakening(scene,e,t,c,end) {
-  const {heroPos:p,mesh:m}=scene;
-  const path=AWAKENINGS[e.cls]?.[e.path],move=path?.skills[path.closer];
-  const a=classAttackArt(e.cls,move,'hit');
-  const paint={ink:c,light:pigment(a.bright,pearl),motif:a.motif};
-  const angle=Math.atan2(end.x-p.x,end.z-p.z);
-  const kind=e.path%3,phase=Math.min(1,t*2.1),distance=Math.hypot(end.x-p.x,end.z-p.z);
-  if(t<.51)m.group(p.x,p.y+.106,p.z,angle,()=>{
-    finish(m,phase,c,e.ultimate);
-    if(distance>.91)for(const d of sides){
-      const z=distance*phase,x=d*.565*Math.sin(Math.PI*phase);
-      m.rod(x*.813,.28,z-.277,x,.293,z,.046,c,6);
-      badge(m,x,.313,z,.136,pearl,4+kind);
-    }
-  });
-  if(t<.36)return;
-  const u=(t-.36)/.64;
-  m.group(end.x,end.y+.067,end.z,angle,()=>{
-    if(move)signature(m,paint,move,u,true);
-    for(let i=0;i<3+kind;i++) m.group(0,0,0,i*tau/(3+kind)+u*(1+kind),()=>{
-      const f=Math.sin(u*Math.PI);
-      const r=.876+u*.396;
-      if(kind===2)shield(m,0,.67*f,r,c,1.87*f);
-      else if(kind===1)badge(m,0,.81*f,r,.254*f,c,6);
-      else m.frustum(0,.604*f,r,.122*f,0,1.214*f,i?c:gold,5);
-    });
-  },e.ultimate?1.26:1);
+  awaken(scene.mesh,e,scene.heroPos,end,t,c,scene.view,scene.calm,scene.game.lowFx);
 }

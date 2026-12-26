@@ -1,6 +1,7 @@
 // The optional downloadable drill does not keep a save. Its small continuous
 // arena still uses Adventure's real profession callbacks. Keep stable identities
 // while an enemy moves, but retire each wrapper when that individual respawns.
+import { PracticePaths } from './awakening/practice.js';
 import { TICK_MS } from '../config.js';
 import { CLASS_TECHNIQUES } from '../data/abilities.js';
 import { tuitionSubjects } from '../data/jobs/street.js';
@@ -19,7 +20,7 @@ const remaining=(until,now)=>Math.max(0,Math.ceil(((until||0)-now)/seconds));
 
 function fighter(g,e,match,player=false) {
   return {
-    e,def:{fixed:e.kind==='dummy'},attackable:!player,wounds:{},
+    e,def:{fixed:e.kind==='dummy',boss:e.kind==='dummy'},champion:!!e.champion,attackable:!player,wounds:{},
     get x() { return Math.round(e.x); },
     get y() { return Math.round(e.z); },
     get moving() { return !!e.walk; },
@@ -46,9 +47,9 @@ function fighter(g,e,match,player=false) {
   };
 }
 
-export class Drill {
+export class Drill extends PracticePaths {
   constructor(g) {
-    this.g=g;
+    super(g);
     this.jobClass=g.job.id;
     this.style=styles.get(this.jobClass);
     this.player=fighter(g,g.player,this,true);
@@ -130,7 +131,7 @@ export class Drill {
   addHitsplat(n,dmg,{text}={}) { if (n?.e) this.g.emit('float',{e:n.e,text:text||'−'+dmg}); }
   stackBuffUp(id) { return this.stackBuffs[id]?.until>this.tickCount||this.g.buffs[id]?.until>this.g.time; }
   buffMod(key) {
-    let value=0;
+    let value=this.pathBonus(key);
     for (const b of Object.values(this.g.buffs)) if (b.until>this.g.time) value+=b[key]||0;
     return value;
   }
@@ -142,6 +143,7 @@ export class Drill {
     this.style?.activate?.(this,skill,this.foe(e));
     if (skill.attack?.smoke) this.smoke={x:g.player.x,z:g.player.z,until:g.time+skill.ticks*seconds};
     if (skill.summon) this.summon(skill.summon);
+    this.pathCast(skill,e);
   }
   summon(count) {
     const {player:p,time}=this.g;

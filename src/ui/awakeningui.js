@@ -1,3 +1,4 @@
+import { awakeningReplay } from './awakeningReplay.js';
 import { TICK_MS } from '../config.js';
 import { gameNow, requestGameFrame } from '../core/loop-controller.js';
 import { CLASSES, CLASS_BY_ID } from '../data/classes.js';
@@ -59,6 +60,7 @@ export function paintAwakening(ui, cue) {
 // Replay the actual renderer on an isolated canvas. No attacks, game effects
 // or timers survive closing the window or selecting a different class.
 function preview(game, button, path) {
+  if (awakeningReplay(game, button, path)) return;
   const canvas = button.querySelector('canvas'), ctx = canvas.getContext('2d');
   const calm = !motionOK(game);
   const e = { cls: path.cls, path: path.path, colour: path.colour, crest: button.querySelector('img'),
@@ -90,7 +92,7 @@ function card(game, path, current) {
     <button type="button" class="aw-art" data-preview="${i}" aria-label="Preview ${path.finisher}">
       <img width="104" height="104" src="${art}" alt="">
       <canvas width="360" height="256" aria-hidden="true"></canvas>
-      <span>▶ Preview</span>
+      <span>▶ ${game.camera?.view3d ? '3D combo' : 'Preview'}</span>
     </button>
     <div class="aw-copy">
       <h3>${name}</h3><div class="aw-talent">Passive · ${path.talent}</div>
@@ -135,7 +137,7 @@ export function openAwakenings(ui, cls = ui.game.jobClass, back = null) {
         const reason = awakeningBlock(game, cls);
         if (lastReason !== reason) {
           lastReason = reason;
-          note.textContent = reason || `${CLASS_BY_ID[cls].name} · Switch for free between fights. Use your class’s combat style for bonuses.`;
+          note.textContent = reason || `${CLASS_BY_ID[cls].name} · Switch for free when no skill is readied. Use your class’s combat style for bonuses.`;
           picks.forEach((b, i) => { b.disabled = !!reason || i === current?.path; });
         }
         records.forEach((r, i) => {

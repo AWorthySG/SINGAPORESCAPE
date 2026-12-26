@@ -729,3 +729,19 @@ button:disabled { cursor: default; filter: grayscale(.6) brightness(.82); }
   #tactic:not([hidden]) { padding:3px 7px; gap:2px 5px; }
   .messages:has(#tactic:not([hidden])) #notice:not([hidden]) ~ #skillCue:not(:empty) + #tactic #suggestion { display:none; }
 }
+
+/* Opt-in practice specialisations. The mint inset can share a slot with
+   the gold outer rim of the regular class combo. */
+#skillSlots .pathCue:after {
+  content:''; position:absolute; inset:1px; pointer-events:none;
+  border-radius:inherit; border:3px solid #40ffce;
+  box-shadow:0 0 0 1.5px #145057 inset,0 0 0 1px #0b4749;
+}
+#classDetails .trialHeading { display:flex; flex-direction:column; align-items:stretch; }
+#classDetails .editPose.pathPreview { width:100%; margin:0; float:none; }
+.pathPreview canvas { width:100%; height:clamp(152px,26dvh,328px); touch-action:pan-y; }
+.pathBeat { background:var(--paper); color:var(--ink); text-align:center; padding:5px 6px; font-size:16px; }
+.pathButtons { margin-top:8px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.pathButtons button { min-width:0; min-height:42px; white-space:normal; font-size:15px; padding:6px; }
+.pathButtons [aria-pressed=true] { color:#fffce4; background:#16454b; border-color:#0f2a3f; }
+.pathOutcome .comboLine { color:#134344; background:#c1f5d3; padding:7px 10px; border-radius:10px; }

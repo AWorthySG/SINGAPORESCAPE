@@ -410,3 +410,6 @@ export function toolContact(m,e,u) {
     }
   },grow*fade,-.581);
 }
+
+// The same props are wielded, thrown and enlarged during a specialisation.
+export { disc, star, paper, stitch, staves, net, firstAid, bubble, signal, cameraFlash, heart, rocket };

@@ -11,9 +11,7 @@ const facing=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 const point=({x,z})=>({x,z});
 
 function mod(g,key) {
-  let value=0;
-  for (const b of Object.values(g.buffs)) if (b.until>g.time) value+=b[key]||0;
-  return value;
+  return g.drill.buffMod(key);
 }
 
 function heal(g,amount) {
@@ -225,8 +223,9 @@ function strikeFoe(g,hit,e,primary,scale) {
   const defence=1-Math.max(0,armour-hit.pierce/100);
   const sunder=e.sunderUntil>g.drill.tickCount?1+e.sunder:1;
   const value=hit.power*scale*(soul?1.25:1)*defence*sunder;
-  const damage=Math.max(1,Math.round(value+(!hit.copy&&drill===g.drill?drill.bonus(e):0)));
+  let damage=Math.max(1,Math.round(value+(!hit.copy&&drill===g.drill?drill.bonus(e):0)));
   if (hit.skillId==='hex') { e.curseUntil=g.time+6; e.spread=false; }
+  if (primary && drill===g.drill && !hit.crew) damage=drill.pathHit(e,hit,damage);
   if ((hit.skillId==='chaos_storm' && primary) || damage>=e.hp) spread(g,e);
   // Released projectiles retain their original damage and class, but cannot
   // grant a new class the previous one's healing after a switch.
@@ -348,6 +347,7 @@ export function enemyBlow(g,e,heavy) {
   const outside=smoke?.until>g.time && distance(p,smoke)>3;
   const dodge=Math.max(0,mod(g,'dodge')-(outside?.6:0))*(heavy ? .5 : 1);
   if (p.dodge || (dodge>0 && Math.random()<dodge)) {
+    g.drill.pathDodge();
     g.emit('float',{e:p,text:'Dodged!'});
     return;
   }
@@ -355,7 +355,7 @@ export function enemyBlow(g,e,heavy) {
   const raw=(heavy?7:2)*(e.slowUntil>g.time?.72:1);
   const reflected=mod(g,'thorns')+(g.drill.braceTicks&&!mod(g,'guard')?g.drill.braceCounter:0);
   const resistance=Math.min(.85,mod(g,'reduce'));
-  const damage=Math.max(1,Math.round(raw*(1-resistance)*(g.drill.braceTicks||mod(g,'guard') ? .5 : 1)));
+  const damage=g.drill.pathDefence(Math.max(1,Math.round(raw*(1-resistance)*(g.drill.braceTicks||mod(g,'guard') ? .5 : 1))));
   p.hp=Math.max(0,p.hp-damage); p.hurt=1;
   g.emit('float',{e:p,text:'−'+damage});
   g.burst(p,'hit');
@@ -381,5 +381,5 @@ export function tickCombat(g,dt) {
     if (shot.t>=1) impact(g,shot);
   }
   if (g.shots.length) g.shots=g.shots.filter(shot=>shot.t<1);
-  g.bursts=g.bursts.filter(b=>(b.t+=dt/(b.kind==='skill' ? .55 : .4))<1);
+  g.bursts=g.bursts.filter(b=>(b.t+=dt/(b.kind==='awakening'?1.05:b.kind==='skill'?.55:.4))<1);
 }

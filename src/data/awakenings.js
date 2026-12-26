@@ -3,7 +3,7 @@ import { SKY_PATHS, SKY_KITS } from './awakeningSky.js';
 import { CITY_PATHS, CITY_KITS } from './awakeningCity.js';
 import { TOWN_PATHS, TOWN_KITS } from './awakeningTown.js';
 import { CLASS_TECHNIQUE_LEVEL, CLASS_TECHNIQUE_SHORTCUT, CLASS_TECHNIQUES, abilitiesFor } from './abilities.js';
-import { CLASS_BY_ID } from './classes.js';
+import { CLASS_BY_ID } from './classRoster.js';
 
 export const AWAKEN_LEVEL = CLASS_TECHNIQUE_LEVEL;
 export const COMBO_TICKS = 10;

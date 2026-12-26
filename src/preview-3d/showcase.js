@@ -1,3 +1,5 @@
+import { replay } from './awakening/studio.js';
+import { duration, beats, sequenceSkills, sequenceStep } from './awakening/timeline.js';
 import { gameNow } from '../core/loop-controller.js';
 import { Mesh } from './mesh.js';
 import { hero } from './actors.js';
@@ -8,15 +10,16 @@ import { Painter, bindMesh } from './paint.js';
 // clock and pose code, but cannot mutate combat, cooldowns or the real hero.
 export function showcase() {
   const node=document.createElement('div'), canvas=document.createElement('canvas');
-  const reset=document.createElement('button');
+  const reset=document.createElement('button'), info=document.createElement('span');
+  info.className='pathBeat'; info.hidden=true;
   node.className='editPose';
   reset.type='button'; reset.textContent='Turn around';
   canvas.setAttribute('role','img');
-  node.append(canvas,reset);
+  node.append(canvas,info,reset);
   const gl=canvas.getContext('webgl',{antialias:true,alpha:true,stencil:true});
   if (!gl) return null;
   const m=new Mesh();
-  let painter, stream, last=0, rotation=-.16, job, skill, start, dragging, opposite=false;
+  let trial, painter, stream, last=0, rotation=-.16, job, skill, start, dragging, opposite=false;
   function setup() {
     painter=new Painter(gl);
     stream=gl.createBuffer();
@@ -36,10 +39,13 @@ export function showcase() {
     rotation=opposite?Math.PI-.31:-.16;
     reset.textContent=opposite?'Face front':'Turn around';
   };
-  function select(next,move=null) {
+  function select(next,move=null,path=null) {
+    trial=path?{path}:null;
+    node.classList.toggle('pathPreview',!!trial);
+    info.hidden=!trial;
     if (job!==next) { rotation=-.16; opposite=false; reset.textContent='Turn around'; }
     job=next; skill=move; start=gameNow(); last=0;
-    canvas.setAttribute('aria-label',job.name+' · '+(skill?.name||'Ready pose')+'. Drag to rotate.');
+    canvas.setAttribute('aria-label',job.name+' · '+(path?.finisher||skill?.name||'Ready pose')+'. Drag to rotate.');
   }
   const calm=matchMedia('(prefers-reduced-motion: reduce)');
   function frame(now) {
@@ -52,6 +58,16 @@ export function showcase() {
       gl.viewport(0,0,canvas.width,canvas.height);
     }
     const time=(now-start)/1000;
+    if(trial) {
+      m.reset();
+      const at=calm.matches?beats[1]+1.043:time%(duration+.421);
+      const step=sequenceStep(at),ab=sequenceSkills(trial.path)[step];
+      const label=['Open','Finish','Amplify'][step]+' · '+ab.name;
+      if(info.textContent!==label)info.textContent=label;
+      const cam=replay(m,trial,at,rotation,.336,width,height);
+      paint(cam,trial.floor,trial.actorsEnd);
+      return;
+    }
     const ride=skill?.kind==='passive';
     const hits=skill?.id==='quickdraw'?3:skill?.attack?.hits||1, length=hits>1?.44:.91;
     const progress=time%(length*hits+.96)/length;
@@ -79,6 +95,9 @@ export function showcase() {
     const tilt=.215, c=Math.cos(tilt), s=Math.sin(tilt);
     const cam={width,height,eye:[0,.86+6*s,6*c],right:[1,0,0],up:[0,c,-s],forward:[0,-s,-c],
       focal:Math.min(width,height)*(job.ride?.ram?1.94:skill?2.13:2.55)};
+    paint(cam,pre,body);
+  }
+  function paint(cam,pre,body){
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
     bindMesh(gl,stream);
     gl.bufferData(gl.ARRAY_BUFFER,m.buffer,gl.STREAM_DRAW);

@@ -1,3 +1,4 @@
+import { awaken } from './awakening/sequence.js';
 import { hero, guide, chicken, boar } from './actors.js';
 import { dummy } from './dummy.js';
 import { shadowPoint, shadowTwin, worthling } from './models/company.js';
@@ -159,7 +160,8 @@ export function drawLiving(m, game, camera) {
   combatStatus(m, game);
   for (const shot of game.shots) projectile(m, shot);
   for (const effect of game.bursts) {
-    if (effect.kind === 'skill') skillEffect(m, effect, player);
+    if (effect.kind === 'awakening') awaken(m,effect,game.job.ride?{...player,vehicle:true}:player,effect.end,effect.t,effect.c,camera,game.calm);
+    else if (effect.kind === 'skill') skillEffect(m, effect, player);
     else if (effect.kind === 'pierce') pierce(m, effect);
     else burst(m, effect);
   }
