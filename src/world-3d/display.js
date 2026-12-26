@@ -1,5 +1,6 @@
 // Read-only models for the field guide. A subject belongs to one open page,
 // never to a creature in the world. No attacks, target locks or item changes.
+import { simLane } from './simLane.js';
 import { awakeningTrial } from './awakeningTrial.js';
 import { travelModel } from './travel.js';
 import { plateModel } from './kitchen/menu.js';
@@ -95,6 +96,7 @@ function bounds(m,tilt) {
 export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   const s=subject;
   m.reset();
+  if(s.type==='simulator')return simLane(m,s,time,yaw,tilt,width,height);
   if(s.type==='awakening')return awakeningTrial(game,m,s,time,yaw,tilt,width,height);
   if(s.type==='sport')return sport(game,m,s,width,height);
   if(s.type==='squad')return squad(game,m,s,time,width,height);

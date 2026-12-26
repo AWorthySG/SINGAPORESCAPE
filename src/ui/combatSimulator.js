@@ -3,6 +3,7 @@ import { ITEMS } from '../data/items.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { itemIconSVG, abilityIconHTML } from '../render/icons.js';
 import { ROUND_SECONDS, TRIAL_BONUSES, simulateCombat, trialOutfits, trialSkills } from '../game/combatSimulator.js';
+import { simulatorReplay } from './simulatorReplay.js';
 import { shortNumber } from '../core/utils.js';
 
 const escape = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -124,9 +125,13 @@ export function openCombatSimulator(ui, back = null) {
       return () => ({ outfit: sets[gear.value], bonus: bonus.value, rotation: rotation.value });
     });
     const output = panel.querySelector('.cs-results');
+    const replay=simulatorReplay(game,output);
     function run() {
       const target = { boss: control(panel, 'target').value === 'boss', armour: Number(control(panel, 'armour').value), weak: control(panel, 'match').value === 'weak' };
-      output.innerHTML = results(...builds.map(build => simulateCombat(game, build(), target)));
+      const traces=replay?[{},{}]:null;
+      const rounds=builds.map((build,i)=>simulateCombat(game,build(),target,traces?.[i]));
+      output.innerHTML=results(...rounds);
+      replay?.(traces,rounds);
     }
     panel.onchange = run;
     panel.querySelector('.cs-run button').onclick = run;
