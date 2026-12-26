@@ -1,3 +1,4 @@
+import {jacketShape,hem,pairOfGloves,pairOfBoots} from '../preview-3d/models/apparel.js';
 import {headpiece} from '../preview-3d/models/hats/gear.js';
 import {slingBag,keyFob,steeringWheel} from '../preview-3d/models/driverGear.js';
 import {focus,orb,censer} from '../preview-3d/models/foci.js';
@@ -72,61 +73,14 @@ function trophyWeapon(m,eq,c,g,pattern) {
 }
 function armour(m,id,eq,c,g) {
   const dark=shade(c,.53),bright=shade(c,1.367);
-  const plate=eq.family==='plate',robes=eq.family==='robes',dancing=eq.family==='dancewear';
+  const plate=eq.family==='plate';
   const edge=plate?gold:bright;
-  const sidesN=plate?12:17;
   switch(eq.slot) {
     case 'head':return headpiece(m,patternFor(id));
-    case 'body':
-      m.lathe([[-.421,.363,.241,dark],[-.348,.35,.231,c],[-.204,.291,.218,edge],
-        [-.168,.29,.221,c],[.107,.374,.269,c],[.238,.412,.19,bright],
-        [.319,.207,.146,edge],[.32,.163,.129,ink],[.28,.159,.128,ink],[.27,0,0]],sidesN,true);
-      for(const d of sides){
-        m.group(.393*d,.116,0,0,()=>{
-          m.frustum(0,-.049,0,.176,.136,.241,dark,10);
-          m.ellipsoid(0,.071,0,.207,.181,.233,c,9,6);
-          m.frustum(0,-.008,0,.192,.197,.049,edge,11);
-        },1,0,.39*d);
-        stroke(m,[[.245*d,.251,.11],[.185*d,.196,.221],[0,.019,.259]],.023,edge,6);
-      }
-      if(plate)for(const y of [-.064,-.127])m.ellipsoid(0,y,.118,.298,.084,.14,bright,11,4);
-      medallion(m,0,.041,.265,.095,g);
-      break;
-    case 'legs':
-      if(robes||dancing) {
-        m.lathe([[-.363,.427,.312,bright],[-.309,.413,.303,c],[.135,.282,.204,c],
-          [.248,.274,.199,dark],[.319,.285,.205,edge],[.346,0,0]],14);
-        for(let i=0;i<10;i++)m.group(0,0,0,i*tau/10,()=>m.tri([0,.183,.251],[-.066,-.338,.416],[.066,-.338,.416],dark));
-      }else{
-        for(const d of sides){
-          m.frustum(.161*d,-.036,0,.124,.179,.641,c,10);
-          m.ellipsoid(.174*d,-.106,.124,.138,.159,.052,edge,9,5);
-          m.frustum(.161*d,-.291,0,.139,.147,.067,dark,9);
-        }
-        m.block(0,.217,0,.679,.195,.401,c,.057);
-        m.box(0,.283,0,.698,.095,.424,dark);
-      }
-      medallion(m,0,.249,.216,.074,g);
-      break;
-    case 'feet':
-    case 'hands':
-      for(const d of sides) {
-        const boots=eq.slot==='feet';
-        m.group(.197*d,0,0,d*.236,()=>{
-          m.frustum(0,.036,0,.133,.177,.329,c,10);
-          m.frustum(0,.173,0,.188,.185,.082,edge,10);
-          m.ellipsoid(0,-.134,.089,.161,.139,boots?.278:.166,c,10,6);
-          if(boots){
-            m.block(0,-.231,.089,.328,.076,.56,dark,.027);
-            m.ellipsoid(0,-.136,.243,.165,.101,.131,bright,9,5);
-          }else{
-            for(let i=0;i<4;i++)m.ellipsoid(i*.069-.104,-.249,.115,.04,.115,.061,bright,7,4);
-            m.ellipsoid(-.161*d,-.134,.119,.066,.102,.082,dark,7,5);
-          }
-          medallion(m,0,.086,.163,.046,g);
-        });
-      }
-      break;
+    case 'body':return jacketShape(m,patternFor(id),true);
+    case 'legs':return hem(m,patternFor(id),true);
+    case 'feet':return pairOfBoots(m,patternFor(id));
+    case 'hands':return pairOfGloves(m,patternFor(id));
     case 'shield':
       if(isTome(id)) {
         m.block(0,0,0,.481,.604,.115,pearl,.024);

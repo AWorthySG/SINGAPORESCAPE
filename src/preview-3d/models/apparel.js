@@ -1,0 +1,306 @@
+// Garments are cut around the same pear-shaped body as the class costumes.
+// In a display case their sleeves and cuffs sit on an invisible form.
+import {bead,badge,pearl,ink,gold,leather,sides,tau,stroke,rigid} from './figure.js';
+import {inlay,crest,petal} from './etching.js';
+import {imprint} from '../../world-3d/items/imprints.js';
+import {holly,bell,snowCrystal,bow} from '../../world-3d/winter/figures.js';
+
+export function stitch(m,p,x,y,z,r){
+  if(p.season||p.theme||p.kind==='monsoon'){
+    m.ellipsoid(x,y,z,r,r,.119*r,pearl,10,4);
+    imprint(m,{motif:p.mark,c:p.c,accent:p.gem},x,y,z+.12*r,.864*r);
+  }else if(p.field)inlay(m,x,y,z,r,p);
+  else crest(m,x,y,z,r,p);
+}
+const shape=(a,y,r,z=0)=>[r*Math.sin(a),y,.91*r*Math.cos(a)+z];
+function collar(m,p){
+  m.lathe([[.704,.479,.432,p.shadow,0,.047],[.737,.491,.447,p.edge,0,.069],
+    [.766,.491,.447,p.c,0,.079],[.799,.478,.43,p.shadow,0,.069],[.805,.392,.374]],22,true);
+}
+function buckle(m,p){
+  m.lathe([[.33,.398,.367,p.shadow],[.351,.42,.383,leather],[.397,.436,.401,p.edge],[.409,.419,.386]],20);
+  m.block(0,.372,.405,.154,.102,.042,p.edge,.017);
+  m.block(0,.373,.426,.103,.061,.021,p.shadow,.008);
+  inlay(m,0,.373,.441,.028,p);
+}
+function cuirass(m,p,chain){
+  if(chain){
+    for(let j=0;j<4;j++){
+      const h=.448+.066*j,r=.45+.009*j;
+      for(let i=0;i<16;i++)m.group(0,h,0,(i+j*.5)*tau/16,()=>{
+        const u=Math.sin((i+j*.5)*tau/16);
+        const z=r*(.91+.09*u*u);
+        m.ellipsoid(0,0,z,.083,.048,.009,p.shadow,7,4);
+        m.ellipsoid(0,.011,z+.004,.075,.043,.014,(i+j)%2?p.shine:p.c,8,4);
+      });
+    }
+  }else{
+    for(let i=0;i<3;i++){
+      const h=.401+i*.086,r=.457+.016*i;
+      m.lathe([[h,r,.91*r,p.shadow,0,.039],[h+.021,r+.001,.916*r,p.c,0,.039],
+        [h+.076,r-.007,.911*r,p.shine,0,.029],[h+.108,r-.03,.88*r]],20,true);
+      for(const d of sides)bead(m,d*.22,h+.026,r*.819,.019,p.edge);
+    }
+    for(const d of sides)stroke(m,[[d*.318,.706,.351],[d*.14,.594,.449],[0,.505,.451]],.017,p.edge,6);
+  }
+  buckle(m,p);collar(m,p);
+  m.ellipsoid(0,.596,.452,.089,.094,.016,p.shadow,12,5);
+  stitch(m,p,0,.599,.471,.079);
+}
+function wrap(m,p,leatherwear,hide){
+  for(const d of sides){
+    if(leatherwear||hide){
+      m.group(d*.257,.466,.338,d*.622,()=>{
+        m.block(0,0,0,.136,.17,.071,p.shadow,.019);
+        m.block(0,.024,.037,.14,.077,.036,p.c,.016);
+        bead(m,0,.006,.062,.017,p.edge);
+      });
+      m.curve([[.327*d,.761,.32,.021,p.edge],[.133*d,.636,.424,.024],[0,.558,.439,.024],
+        [-.101*d,.459,.415,.022],[-.179*d,.389,.364,.021]],6);
+    }else{
+      m.group(0,.559,0,0,()=>m.lathe([[-.071,.451,.407,p.shadow],
+        [-.048,.461,.417,d<0?p.edge:p.c],[.048,.468,.431,p.shadow],[.069,.475,.43]],22,true),1,0,d*.252);
+      for(let j=0;j<3;j++)petal(m,d*.022,.554,.442,.036,.142-.026*j,
+        j%2?p.gem:p.edge,-d*(.659+.531*j));
+    }
+  }
+  if(hide||leatherwear)buckle(m,p);
+  else m.lathe([[.27,.347,.328,p.shadow],[.309,.389,.344,p.gem],[.329,.386,.341]],21);
+  collar(m,p);
+  stitch(m,p,0,.578,.459,.081);
+}
+function robe(m,p){
+  for(const d of sides){
+    const q=side=>[[d*.334,.734,.323+side],[d*.177,.594,.418+side],[d*.104,.459,.402+side],[d*.228,.261,.29+side]];
+    stroke(m,q(0),.052,p.shadow,7);
+    stroke(m,q(.043),.012,p.edge,5);
+    for(let i=0;i<3;i++)bead(m,d*(.173-.019*i),.598-i*.053,.464,.012,p.gem);
+  }
+  collar(m,p);
+  m.lathe([[.23,.392,.368,p.shadow],[.253,.398,.366,p.edge],[.279,.387,.353]],20,true);
+  stitch(m,p,0,.627,.454,.076);
+}
+function christmasCoat(m,p){
+  switch(p.season){
+    case 'santa':
+      m.lathe([[.696,.472,.426,pearl,0,.068],[.765,.499,.453,pearl,0,.108],[.808,.468,.435,pearl,0,.078],
+        [.811,.418,.384]],22,true);
+      for(let i=0;i<14;i++){
+        const a=tau*i/14;
+        bead(m,...shape(a,.753-.071*Math.max(0,Math.cos(a)),.459),.065,pearl);
+      }
+      m.box(0,.514,.407,.067,.241,.046,pearl);
+      for(const h of [.474,.562])bead(m,0,h,.443,.025,gold);
+      buckle(m,p);
+      holly(m,.166,.685,.431,.236);
+      break;
+    case 'nutcracker':
+      collar(m,p);buckle(m,p);
+      for(let j=0;j<3;j++){
+        const y=.461+.076*j;
+        m.curve([[-.168,y,.399,.013,p.edge],[0,y-.019,.444,.013],[.168,y,.399,.013]],6);
+        for(const d of sides)bead(m,d*.166,y,.411,.024,p.edge);
+      }
+      break;
+    case 'poinsettia':
+      cuirass(m,p,false);
+      for(let j=0;j<10;j++)petal(m,0,.573,.473+.003*j,.026,j%2?.127:.089,j%2?p.c:p.gem,j*tau/10);
+      bead(m,0,.572,.508,.037,p.edge);break;
+    case 'choir':
+      robe(m,p);
+      for(let i=-3;i<=3;i++)bead(m,i*.061,.659+.071*Math.abs(i)/3,.437-.007*i*i,.048,pearl);
+      bow(m,0,.581,.458,.343,gold);break;
+  }
+}
+export function shoulder(m,d,p){
+  const plate=p.family==='plate'||p.season==='poinsettia';
+  if(plate){
+    m.ellipsoid(d*.447,.71,.046,.162,.139,.167,p.c,11,6);
+    m.frustum(d*.447,.687,.046,.169,.163,.041,p.edge,11);
+    m.group(.466*d,.731,.204,.453*d,()=>inlay(m,0,0,0,.041,p));
+    if(p.rank>=3)for(let i=0;i<2;i++)petal(m,d*(.469+i*.048),.759,.089,.032,.112-i*.018,
+      i?p.gem:p.edge,-d*.711);
+  }else{
+    m.ellipsoid(d*.431,.712,.038,.134,.128,.163,p.c,10,5);
+    if(p.season==='nutcracker'){
+      m.ellipsoid(d*.441,.785,.042,.164,.056,.176,p.edge,10,4);
+      for(let i=0;i<5;i++)m.group(.441*d,.755,.042,d*i*.471,()=>m.frustum(0,-.048,.141,.014,.011,.106,p.edge,6));
+    }else if(p.season==='santa'){
+      m.frustum(d*.441,.697,.036,.147,.151,.066,pearl,10);
+    }else{
+      for(let i=0;i<2;i++)bead(m,d*.442,.684+i*.067,.194,.017,p.edge);
+    }
+  }
+}
+export function jacketShape(m,p,rack=false){
+  const family=p.family,long=family==='robes'||p.season==='choir';
+  m.lathe([[.228,long?.384:.304,long?.346:.277,p.shadow],[.27,long?.395:.351,long?.351:.313,p.c],
+    [.38,.41,.371,p.c],[.541,.456,.41,p.c],[.664,.479,.426,p.c],[.743,.474,.427,p.shadow,0,.062],
+    [.792,.467,.423,p.shadow,0,.083],[.794,.413,.369]],22,true);
+  if(p.season)christmasCoat(m,p);
+  else if(family==='plate')cuirass(m,p,p.base.includes('chainbody'));
+  else if(long)robe(m,p);
+  else wrap(m,p,family==='leather',family==='hide');
+  if(p.kind==='lantern'||p.kind==='monsoon'){
+    // On a coat the larger second copy sits between the shoulder blades.
+    m.group(0,.584,-.428,Math.PI,()=>stitch(m,p,0,0,0,.108));
+  }
+  if(rack){
+    for(const d of sides){
+      m.group(.468*d,.597,.048,0,()=>{
+        m.frustum(0,-.033,0,.128,.15,.264,p.c,11);
+        m.frustum(0,-.15,0,.134,.136,.049,p.edge,11);
+        m.frustum(0,-.174,0,.104,.104,.009,ink,11);
+      },1,0,.312*d);
+      shoulder(m,d,p);
+    }
+    m.lathe([[.827,.392,.369,p.shadow,0,.077],[.83,.354,.321,ink,0,.081],
+      [.53,.215,.191,ink],[.526,0,0]],22);
+  }
+}
+export function hem(m,p,rack=false){
+  const skirt=p.family==='robes'||p.family==='dancewear';
+  const plate=p.family==='plate';
+  const bottom=skirt?.119:.183;
+  const w=skirt?.455:.402;
+  m.lathe([[bottom,w,.918*w,p.shadow],[bottom+.022,w+.005,.918*w,p.edge],
+    [bottom+.047,w,.911*w,p.c],[.318,.394,.367,p.shadow],[.342,.407,.375,p.edge],
+    [.379,.416,.39,p.c],[.397,.382,.339]],18);
+  if(skirt||plate||p.season==='holly'){
+    for(let j=0;j<12;j++){
+      const a=j*tau/12,u=shape(a-.24,.336,.409),v=shape(a+.24,.336,.409);
+      const l=shape(a-.225,bottom+.024,w+.011),r=shape(a+.225,bottom+.024,w+.011);
+      const pt=shape(a,bottom-(j%2?.007:.023),w+.008);
+      m.quad(u,l,r,v,j%2?p.shadow:p.c);
+      m.tri(l,pt,r,p.edge);
+      m.rod(...v,...r,.009,p.edge,5);
+      if(plate||p.season==='holly')bead(m,...shape(a,.289,.414),.016,p.gem);
+    }
+  }
+  if(p.season==='elf')for(let j=0;j<3;j++)m.frustum(0,.211+.046*j,0,.406,.399,.021,j%2?p.gem:pearl,16);
+  if(p.season==='holly')holly(m,0,.271,.389,.276);
+  if(p.season==='pudding')for(let j=-4;j<=4;j++)bead(m,...shape(.173*j,.28,.419),.043,pearl);
+  m.block(0,.363,.381,.124,.091,.034,p.shadow,.009);
+  inlay(m,0,.359,.404,.047,p);
+  if(!rack)return;
+  m.frustum(0,.397,0,.381,.374,.016,ink,16);
+  if(!skirt)for(const d of sides){
+    m.frustum(d*.175,.031,0,.137,.161,.372,p.c,12);
+    m.ellipsoid(d*.176,.02,.131,.113,.116,.049,p.shadow,9,6);
+    inlay(m,d*.176,.021,.181,.077,p);
+    m.frustum(d*.175,-.134,0,.144,.148,.046,p.edge,10);
+  }
+}
+
+function fringe(m,p,y,r){
+  for(let i=0;i<9;i++)bead(m,r*Math.sin(i*tau/9),y,r*Math.cos(i*tau/9),.024,pearl);
+}
+function knits(m,p,d,rack){
+  const polar=p.season==='polar',snow=p.season==='snowman';
+  const plate=p.family==='plate',silk=p.family==='dancewear';
+  const wrap=['gladiator','monk','brawler'].includes(p.job);
+  const fur=polar||snow;
+  if(wrap){
+    for(let i=0;i<6;i++)m.group(0,.041*i-.02,0,()=>m.frustum(0,0,0,.107,.111,.045,i%2?p.c:p.shadow,9),1,0,d*.224);
+  }else{
+    m.frustum(0,.131,0,.085,.116,.164,p.c,10);
+    m.frustum(0,.157,0,.108,.117,.053,p.shadow,10);
+    m.frustum(0,.205,0,.124,.119,.038,p.edge,11);
+    if(plate)for(let i=0;i<2;i++)m.frustum(0,.039+i*.054,0,.109,.101,.047,i?p.c:p.shine,9);
+    if(silk)for(let j=0;j<3;j++)m.frustum(0,.083+.025*j,0,.114,.114,.012,j%2?p.c:p.edge,10);
+  }
+  if(fur)fringe(m,p,.206,.11);
+  if(p.season==='cracker')for(let j=0;j<9;j++)m.group(0,0,0,j*tau/9,()=>{
+    m.tri([-.036,.201,.113],[.036,.201,.113],[0,.286,.158],j%2?p.gem:p.c);
+  });
+  const main=polar?pearl:plate?p.shadow:p.c;
+  m.ellipsoid(0,-.012,0,.109,.107,.104,main,11,6);
+  m.ellipsoid(-.086*d,-.033,.046,.045,.067,.052,main,7,5);
+  if(rack||polar){
+    for(let j=0;j<4;j++){
+      const x=j*.048-.072;
+      const y=-(.106-Math.abs(x)*.346);
+      m.ellipsoid(x,y,.017,.029,.066,.042,plate?p.c:main,7,4);
+      if(plate||polar)m.ellipsoid(x,y+.016,.055,.017,.028,.014,polar?0xf0a280:p.shine,6,4);
+    }
+  }
+  if(polar)m.ellipsoid(0,-.019,.095,.051,.041,.012,0xef9d77,8,5);
+  else if(snow)snowCrystal(m,0,-.011,.104,.119,pearl);
+  else if(p.season==='bauble'){
+    bead(m,0,.116,.104,.058,p.gem);
+    badge(m,0,.12,.162,.026,pearl);
+  }else if(p.theme==='phoenix')for(let i=-1;i<=1;i++){
+    m.sweep([[.053*i,-.036,.072,.021,p.edge],[.055*i,-.106,.098,.022],[.067*i,-.212,.059,0]],6);
+  }else if(p.job==='pistoler'||p.job==='archer'){
+    for(const f of sides)m.rod(.047*f,.016,.096,.068*f,.153,.098,.014,p.edge,5);
+    inlay(m,0,.082,.103,.029,p);
+  }else if(p.job==='durian_seller') {
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)bead(m,i*.046,j*.046,.092,.017,p.gem);
+  }else if(p.job==='estate_technician')m.box(0,.081,.104,.139,.041,.017,p.edge);
+  else{
+    m.ellipsoid(0,.109,.101,.067,.063,.015,p.shadow,8,4);
+    stitch(m,p,0,.109,.116,.043);
+  }
+}
+export function handGear(m,d,p,rack=false){
+  rigid(m,'wrist:'+p.id+':'+d+':'+rack,m=>knits(m,p,d,rack));
+}
+export function pairOfGloves(m,p){
+  for(const d of sides)m.group(d*.152,-.006,0,.153*d,()=>handGear(m,d,p,true),1,0,-d*.119);
+}
+
+function footwear(m,d,p){
+  const {season:k,theme:t,job:id}=p;
+  const plate=p.family==='plate'||id==='juggernaut',soft=p.family==='dancewear'||p.family==='robes'||id==='dancer'||id==='ninja';
+  const runner=id==='delivery_rider'||id==='unemployed',hoof=k==='reindeer'||k==='carousel';
+  const main=hoof?p.shadow:t==='rabbit'?pearl:p.c;
+  m.lathe([[-.086,.106,.139,ink,.004],[-.066,.131,.178,runner?pearl:p.shadow,.011],
+    [-.038,.14,.183,main,.012],[-.011,.132,.178,main,.011],[.039,.121,.147,main,-.011],
+    [.068,.108,.11,main,-.038],[.147,.098,.096,p.shadow,-.038],[.16,.092,.091,p.shadow,-.038],[.161,0,0]],14,true);
+  m.frustum(0,.131,-.035,.113,.119,.036,p.edge,12);
+  if(hoof){
+    for(const f of sides)m.ellipsoid(.053*f,-.022,.101,.074,.051,.09,p.c,9,5);
+    if(k==='carousel'){
+      for(const f of sides)petal(m,f*.074,.05,.081,.028,.094,p.gem,-f*.336);
+      m.rod(-.086,.01,.133,.086,.01,.133,.016,gold,7);
+    }else{
+      m.group(0,.112,-.042,0,()=>fringe(m,p,0,.098));
+      holly(m,0,.069,.099,.152);
+    }
+  }else if(k==='sleigh'){
+    for(const f of sides)m.curve([[.106*f,-.057,-.178,.013,gold],[.106*f,-.065,.133,.013],
+      [.097*f,-.037,.207,.011],[.092*f,-.006,.201,.007]],6);
+    inlay(m,0,.071,.093,.036,p);
+  }else if(k==='bells'){
+    m.curve([[0,0,.071,.062,p.c],[0,.001,.172,.036],[0,.041,.214,.016]],7);
+    bell(m,0,.037,.203,.166,p.edge);
+  }else if(t==='rabbit'){
+    for(const f of sides)m.group(.038*f,.067,.079,0,()=>{
+      m.ellipsoid(0,0,0,.022,.069,.022,pearl,7,5);
+      m.ellipsoid(0,0,.017,.013,.046,.009,p.gem,7,4);
+    },1,0,-f*.227);
+    bead(m,0,.057,-.151,.042,pearl);
+  }else if(plate){
+    for(let i=0;i<3;i++){
+      const z=.124-i*.051;
+      m.ellipsoid(0,-.014+i*.021,z,.121,.048,.073,i===1?p.shine:p.c,10,5);
+      m.rod(-.084,.017+i*.016,z,.084,.017+i*.016,z,.009,p.shadow,6);
+    }
+    if(id==='juggernaut')for(let i=-1;i<=1;i++)m.box(.086*i,-.066,.174,.065,.043,.05,p.edge);
+    inlay(m,0,.081,.089,.043,p);
+  }else if(soft){
+    for(const f of sides)m.rod(-f*.099,.025,.081,f*.074,.076,.027,.013,p.edge,5);
+    if(id==='dancer')bow(m,.102*d,.124,.007,.142,p.gem);
+    else inlay(m,0,.066,.092,.031,p);
+  }else{
+    for(let j=0;j<3;j++)m.rod(-.066,.026+.016*j,.135-.034*j,.066,.026+.016*j,.135-.034*j,.01,runner?pearl:p.edge,5);
+    if(t==='kingfisher')for(let i=0;i<3;i++)petal(m,d*.094,.031,.061,.021,.117-.021*i,p.gem,-d*(.361+.328*i));
+    m.group(d*.113,.074,-.022,d*Math.PI/2,()=>stitch(m,p,0,0,0,.043));
+  }
+}
+export function bootShape(m,d,p){
+  rigid(m,'soles:'+p.id+':'+d,m=>footwear(m,d,p));
+}
+export function pairOfBoots(m,p){
+  for(const d of sides)m.group(.169*d,0,0,d*.283,()=>bootShape(m,d,p),1,-.109);
+}

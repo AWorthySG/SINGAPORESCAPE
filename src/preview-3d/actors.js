@@ -12,7 +12,14 @@ export { releasePoint } from './classPoses.js';
 const red=0xcb3044, coral=0xfa4c46, pine=0x224c3d, leaf=0x659d36, lime=0xb7d44a;
 const rings=(m,rows,n)=>m.lathe(rows,n,true);
 
+// The sleeve and hand attachments follow every pose, including vehicle
+// steering, working with a tool and casting. Keep the outfit on this draw.
 export function hero(m, p = {}) {
+  const previous=m.attire;
+  m.attire=p.kit?.costume?null:p.kit;
+  try { dressedHero(m,p); } finally { m.attire=previous; }
+}
+function dressedHero(m,p) {
   const { time = 0, walk = 0, swing = 0, hurt = 0, dodge = 0, skillId } = p;
   const id = Object.hasOwn(wardrobes,p.classId) ? p.classId : p.tool==='bow' || p.tool==='shortbow' ? 'archer' : 'swordsman';
   const axe = p.tool==='axe'||p.gather==='woodcut', melee = axe || !!p.gather || (CLASS_BY_ID[id]?.style||'melee')==='melee';

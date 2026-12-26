@@ -1,3 +1,5 @@
+import {inlay} from './etching.js';
+import {bootShape} from './apparel.js';
 import { rigid, brass, gold, ink, leather, pearl, silver, stroke } from './figure.js';
 import { wardrobes } from './wardrobe.js';
 
@@ -61,6 +63,19 @@ function pair(m,id,cut,kind,side,shade,cloth,trim) {
   }
 }
 export function shoe(m,side,id,look) {
+  const p=m.attire?.greaves;
+  if(p&&p.family!=='robes'&&p.family!=='dancewear'){
+    rigid(m,'shin/'+p.id,part=>{
+      const plate=p.family==='plate';
+      part.frustum(0,.159,-.034,.117,.129,.088,p.c,11);
+      part.frustum(0,.124,-.034,.12,.124,.021,p.edge,11);
+      if(plate){
+        part.ellipsoid(0,.163,.092,.107,.073,.048,p.shadow,10,5);
+        inlay(part,0,.153,.137,.046,p);
+      }
+    });
+  }
+  if(m.attire?.footwear)return bootShape(m,side,m.attire.footwear);
   const [shade,cloth,trim,,cut]=wardrobes[id]||wardrobes.novice;
   const kind=style(id,cut,look);
   rigid(m,'shoe/'+id+'/'+side+'/'+kind,obj=>pair(obj,id,cut,kind,side,shade,cloth,trim));

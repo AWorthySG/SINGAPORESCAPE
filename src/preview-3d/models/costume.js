@@ -1,3 +1,4 @@
+import {jacketShape,hem} from './apparel.js';
 import {headpiece} from './hats/gear.js';
 import { tailoring } from './tailoring.js';
 import { backQuiver, fieldGear } from './fieldGear.js';
@@ -278,14 +279,24 @@ export function costume(m,id,time,walk,kit,motion={}) {
   const [dark,cloth,edge,,cut,detail]=palette;
   const trailing=cut==='mantle'||cut==='robe'||cut==='cuirass'||detail==='jewel';
   const covered=!!(kit?.cape||trailing)&&!['quiver','tank','delivery'].includes(detail);
-  rigid(m,'suit/'+id+'/'+look+'/'+covered,part=>{
-    jacket(part,id,palette);
-    if(look) specialTrim(part,look);
-    else {
+  rigid(m,'suit/'+id+'/'+look+'/'+covered+'/'+(!look&&kit?.mail?.id),part=>{
+    if(kit?.mail&&!look){
+      jacketShape(part,kit.mail);
       if(!covered)fieldGear(part,id,palette);
-      tailoring(part,id,palette,covered);
+      if(id==='firefighter')for(const d of sides){
+        part.frustum(.127*d,.624,-.437,.115,.108,.513,0xf3ca37,12);
+        part.frustum(.127*d,.639,-.437,.122,.122,.081,ink,12);
+      }
+    }else{
+      jacket(part,id,palette);
+      if(look) specialTrim(part,look);
+      else{
+        if(!covered)fieldGear(part,id,palette);
+        tailoring(part,id,palette,covered);
+      }
     }
   });
+  if(!look&&kit?.greaves)rigid(m,'hem/'+kit.greaves.id,part=>hem(part,kit.greaves));
   const fitted=!look&&kit?.helmPattern;
   rigid(m,fitted?'hat/'+fitted.id:'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
     if(fitted)return part.group(0,1.302,0,0,()=>headpiece(part,fitted));
