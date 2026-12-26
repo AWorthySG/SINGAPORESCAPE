@@ -31,7 +31,7 @@ function towards(view,bearing,h){
 
 export function skyPaint(g,scene) {
   const {view,light,game}=scene;
-  const {width:w,height:h,focal,tilt}=view;
+  const {width:w,height:h,focal,pitch:tilt}=view;
   const horizon=h*.5-focal*Math.tan(tilt);
   const {night,mist,wet,clock}=light;
   const dusk=Math.sin(night*Math.PI);
@@ -139,7 +139,7 @@ export class Horizon {
   draw(scene){
     const {view,gl,game,light}=scene;
     const {angle}=view;
-    if(view.tilt>Math.atan(view.height*.5/view.focal)+.188)return;
+    if(view.pitch>Math.atan(view.height*.5/view.focal)+.188)return;
     const m=this.mesh;
     m.reset();
     const home=!game.world.country,malay=game.world.country==='Malaysia';

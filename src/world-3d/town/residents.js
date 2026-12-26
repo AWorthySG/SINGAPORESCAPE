@@ -108,6 +108,11 @@ function body(m,s,p) {
   const fat=!s.skin;
   const wave=calling?Math.sin(t*16)*.13:0;
   const gait=Math.cos(t*14)*walk;
+  const talk=!!p.gesture&&!walk&&!swing&&!calling;
+  const accent=talk?.5-.5*Math.cos(t*4.75):0;
+  const turn=talk?Math.sin(2.8*t)*.058:0;
+  const up=p.gesture==='greet'?.243:p.gesture==='ask'?.109:0;
+  const greeting=calling?[.477,1.206+wave,.246]:talk?[.462+.137*accent,.681+.151*accent+up,.306+.161*accent]:null;
   for (const d of sides) {
     const k=Math.max(0,d*gait)*.087, z=d*step*.139;
     m.rod(.146*d,.336,0,.167*d,.113+k,z,.087,ink,7);
@@ -115,7 +120,7 @@ function body(m,s,p) {
     if (guard) m.frustum(.161*d,.146+k,z,.104,.105,.028,trim,8);
   }
   const bob=.016*Math.sin(t*3.4)+Math.abs(step)*.046;
-  m.group(0,bob,.102*hit,0,()=>{
+  m.group(0,bob,.102*hit,turn,()=>{
     rigid(m,'town/'+s.id,b=>outfit(b,s,guard));
     const arm=(d,hand)=>{
       const shoulder= d*(fat?.388:.319);
@@ -131,16 +136,16 @@ function body(m,s,p) {
     else if (carries(s.trade)) {
       const y=.526+.009*Math.cos(t*2.6),z=fat?.613:.532;
       arm(-1,[-.242,y-.046,z]);
-      arm(1,calling?[.499,1.191+wave,.31]:[.242,y-.046,z]);
-      m.group(calling?-.116:0,y,z,0,()=>rigid(m,'load/'+s.id,g=>cargo(g,s)),1,0,calling?-.194:0);
+      arm(1,greeting||[.242,y-.046,z]);
+      m.group(greeting?-.116:0,y,z,0,()=>rigid(m,'load/'+s.id,g=>cargo(g,s)),1,0,calling?-.194:0);
     } else {
       const a=s.trade==='tarik',salute=s.trade==='salute';
       const hand=[-.494+.163*hit,(a?.891:.605)+.047*step+.091*hit,.322+.327*hit];
       arm(-1,hand);
-      arm(1,calling||salute?[.477,1.206+wave,.246]:[.461,.583-.061*step,.211]);
+      arm(1,greeting||(salute?[.477,1.206+wave,.246]:[.461,.583-.061*step,.211]));
       m.group(...hand,-.317+.563*hit,()=>rigid(m,'prop/'+s.id,b=>tool(b,s)),1,.136*step+1.211*hit,a?-.429:-.073);
     }
-  },1,.136*hit-.137*hurt,calling?.071:0);
+  },1,.136*hit-.137*hurt+accent*.027,calling?.071:talk&&p.gesture==='ask'?-.062*accent:0);
 }
 
 const actors=new Map();

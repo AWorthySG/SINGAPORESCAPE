@@ -21,7 +21,7 @@ import { place } from './places.js';
 
 function animal(m,s,t) {
   const {id,part=-1,parts,phase=0,mode}=s;
-  const def=s.def||NPCS[id];
+  const def=s.def?.family||s.def?.boss?s.def:NPCS[id]||s.def;
   if(!def)return;
   const age=(t%2.4)/2.4;
   const n={npcId:id,artId:s.artId,def,hp:100,maxHp:100,phaseNumber:phase+1,enraged:phase>0,
@@ -33,7 +33,8 @@ function animal(m,s,t) {
     broken:part===index&&!!s.break,
   }))};
   const swing=mode==='attack'?Math.min(1,Math.max(0,(age-.37)*2.64)):0;
-  creature(m,model,n,t,mode==='walk'?1:0,swing,0,false,info);
+  if(s.type==='speaker')s.host=!!model.name||id==='guide';
+  creature(m,model,n,t,mode==='walk'?1:0,swing,0,false,info,s.speaking?s.gesture:null);
   s.anchor=info?.marks[part]?.point;
 }
 function pet(m,s,t) {
@@ -88,7 +89,7 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   m.reset();
   if(s.type==='squad')return squad(game,m,s,time,width,height);
   if(s.type==='drill')return rehearsal(game,m,s,time,width,height);
-  if(s.type==='animal')animal(m,s,time);
+  if(s.type==='animal'||s.type==='speaker')animal(m,s,time);
   else if(s.type==='pet')pet(m,s,time);
   else if(s.type==='source')source(game,m,s,time);
   else if(s.type==='address')travelModel(game,m,s,time);
@@ -101,9 +102,10 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   }
   else if(s.type==='catch'&&hasCatchModel(s.id))catchModel(m,s.id,time);
   if(!m.count)return null;
-  const {r,mid,h}=s.bounds??=bounds(m,tilt);
+  const {r,mid:centre,h}=s.bounds??=bounds(m,tilt);
+  const mid=s.host?centre+.184*h:centre;
   const gain=s.type==='animal'?.806:.913;
-  const focal=gain*Math.min(width/(r*2),height/h);
+  const focal=s.host?height*1.423/h:gain*Math.min(width/(r*2),height/h);
   const c=Math.cos(tilt),v=Math.sin(tilt);
   const a=Math.cos(yaw),b=Math.sin(yaw);
   const right=[a,0,b],up=[v*b,c,-v*a],forward=[b*c,-v,-a*c];

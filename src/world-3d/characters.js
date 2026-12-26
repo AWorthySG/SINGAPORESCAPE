@@ -35,7 +35,7 @@ export function prepareHero(scene,frame,dt) {
   const dist=prev?Math.hypot(prev.x-x,prev.z-z):0;
   const work=frame?.kind==='skill'?frame.id:null;
   const fighting=frame?.kind==='combat';
-  const target=work?frame.workTarget||p.action?.obj:fighting?frame.rideTarget||p.swingAim?.target||p.target:p.isMoving?null:p.target;
+  const target=work?frame.workTarget||p.action?.obj:fighting?frame.rideTarget||p.swingAim?.target||p.target:p.isMoving?null:scene.speaker||p.target;
   let yaw=yawOf(frame?.look?.facing||p.facing),reach,bank;
   if (target) {
     const pos=position(target);
@@ -133,7 +133,8 @@ function locals(scene,n) {
   const entry=spawning?spawnPose(1-n.spawnT/350,n._spawnPose??={}):null;
   const show=scale*Math.max(.03,1-dying*dying)*(entry?Math.sqrt(entry.sx*entry.sy):1);
   let yaw=yawOf(n.facing);
-  const focus=n.allyTarget||n.target;
+  const speaking=n===scene.speaker;
+  const focus=speaking?game.player:n.allyTarget||n.target;
   if (focus&&!walk) {
     const p=position(focus);
     if (Math.abs(x-p.x)+Math.abs(z-p.z)>.02) yaw=Math.atan2(p.x-x,p.z-z);
@@ -147,7 +148,7 @@ function locals(scene,n) {
   const parts=(boss||n.champion)?partFrame(scene,n):null;
   const calling=n.raidResident&&n.callUntil>game.tickCount;
   const moving=walk||swing||hurt||dying||calling||n.windup;
-  const essential=focused||parts||n.arenaGhost||heroAlly&&swing;
+  const essential=speaking||focused||parts||n.arenaGhost||heroAlly&&swing;
   const detail=essential||(d<(moving||boss?11:6.6)&&scene.detail<scene.actorBudget&&figures.count<scene.vertexBudget);
   if(detail)scene.detail++;
   let w=show,h=show,box;
@@ -161,7 +162,7 @@ function locals(scene,n) {
     w=(model?.w||1.04)*s; h=(model?.h||1.65)*s;
     const build=m=>{
       if (heroAlly) worthling(m,{time:t,walk,swing,hurt});
-      else creature(m,model,n,t,walk,swing,hurt,calling,parts);
+      else creature(m,model,n,t,walk,swing,hurt,calling,parts,speaking&&!scene.calm?'speak':null);
     };
     if (detail) {
       figures.coarse=essential?0:scene.small||game.lowFx||game.fxTrim||d>4.35?1:0;

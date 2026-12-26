@@ -348,6 +348,11 @@ export class Story {
   scenePause() { if (this.scene?.togglePause()) this.game.bus.emit('storyscene'); }
   sceneSkip() { if (this.scene?.skip()) this.game.bus.emit('storyscene'); }
 
+  get focusedSpeaker() {
+    return this.scene && !this.scene.letter && this._focusFor===this.scene.i && this._focusNpc?.alive
+      ? this._focusNpc : null;
+  }
+
   /** Per frame (game.update): run the scene's clock and lean the camera toward
    *  the speaker, halfway, so you stay in shot. Returns the point to follow. */
   camera(base, dt) {

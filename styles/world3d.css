@@ -177,3 +177,14 @@
 #game-root .ex-page .ex-models :is(.ex-enemy,.ex-runner) { visibility:hidden; }
 #game-root .ex-page .ex-models :is(.ex-damage,.ex-lane span,.ex-lane b) { position:relative; z-index:2; }
 #game-root .ex-page .ex-models .ex-damage { position:absolute; }
+
+#game-root :is(.dlg-portrait,.ss-portrait).model-on img { display:none; }
+#game-root .speaker-model {
+  display:block; width:100%; height:auto; aspect-ratio:1; pointer-events:none;
+  filter:drop-shadow(0 2px 1px #12293133);
+}
+#game-root .talk-line .dlg-portrait.model-on {
+  align-self:start; border-radius:42% 46% 21% 25%; overflow:hidden;
+  background:radial-gradient(ellipse at 45% 47%,#ffffe1,#f9d893 70%,#dfab7d);
+  box-shadow:0 2px 0 #724a3459; padding:0;
+}

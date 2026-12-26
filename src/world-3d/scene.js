@@ -128,6 +128,7 @@ export class WorldScene {
     this.instances.begin(this);
     mesh.reset(); figures.reset(); this.locations.clear();
     art.begin(view,now); shadows.begin(game.world); overlay.begin(this); marks.begin(this);
+    this.speaker=game.story?.focusedSpeaker||(game.ui?.modal?.kind==='dialogue'?game.ui.modal.speaker:null);
     prepareHero(this,frame,dt);
     characters(this);
     neighbours(this);

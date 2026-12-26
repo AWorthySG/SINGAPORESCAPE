@@ -1,3 +1,4 @@
+import { introCurve } from '../game/cinematics.js';
 import { motionOK, shakeAllowed } from '../render/juice.js';
 import { TILE } from '../config.js';
 import { surfaceAt, MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
@@ -98,15 +99,31 @@ export class IslandView extends Camera {
     const y=elevation(world,x,z);
     this.level=this.world!==world || this.level==null?y:y+(this.level-y)*Math.exp(-dt/120);
     this.world=world;
-    const c=Math.cos(this.angle),s=Math.sin(this.angle),u=Math.sin(this.tilt),v=Math.cos(this.tilt);
+    // Use the story's existing pan clock and halfway point. Keep both
+    // actors visible in portrait orientation and never rotate movement.
+    const story=this.game.story,intro=this.game.cine?.intro;
+    const subject=story?.focusedSpeaker||intro?.npc;
+    let shot=0,range=0;
+    if(subject&&!this.game.photoMode&&!this.game.aim&&motionOK(this.game)){
+      const origin=this.game.player.renderCenter(),end=subject.renderCenter();
+      const a=(origin.x-end.x)/TILE,b=(origin.y-end.y)/TILE;
+      const across=Math.abs(a*Math.cos(this.angle)-b*Math.sin(this.angle));
+      range=Math.max((intro?6.7:4.46)+.961*Math.hypot(a,b),(across+(intro?4.622:2.669))*Math.min(h/w,1.66)*1.23);
+      shot=story?.focusedSpeaker?story.scene.pan:introCurve(intro.t).pan*.575;
+    }
+    // Limit the pitch change in an already close street view.
+    const pitch=this.pitch=this.tilt+(clamp(this.tilt,.385,.59)-this.tilt)*shot;
+    const c=Math.cos(this.angle),s=Math.sin(this.angle),u=Math.sin(pitch),v=Math.cos(pitch);
     this.right=[c,0,-s];
     this.up=[-s*u,v,-c*u];
     this.forward=[-s*v,-u,-c*v];
-    const d=this.distance=(this.zoom+this.trackZoom)/camera.zoomMul;
+    const standard=(this.zoom+this.trackZoom)/camera.zoomMul;
+    const d=this.distance=standard+(clamp(range,standard*.486,24)-standard)*shot;
     this.focal=Math.min(h*1.018,w*1.47);
     // Keep the character and its movement indicator above the command deck.
-    const low=clamp((.649-this.tilt)/.388,0,1);
-    const centre=this.game.photoMode?.803:.49-d*.048+low*(.372+d*.104);
+    const low=clamp((.649-pitch)/.388,0,1);
+    const natural=.49-d*.048+low*(.372+d*.104);
+    const centre=this.game.photoMode?.803:natural+(.484-natural)*shot;
     this.eye=[x+d*s*v,this.level+centre+d*u,z+d*c*v];
     // Shift the eye, not the finished canvas. Picking, health bars and
     // ground warnings then follow the same brief recoil as the weapon.
