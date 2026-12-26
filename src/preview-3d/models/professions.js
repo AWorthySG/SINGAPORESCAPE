@@ -1,3 +1,5 @@
+import {spellPages} from './offhand.js';
+import {carryGuard} from './shields.js';
 import { gold, stroke } from './figure.js';
 import { arm, ease } from './joints.js';
 import { implementInHand, otherTool } from './tools.js';
@@ -215,7 +217,17 @@ function grip(m,p,motion) {
     hand=[wrist[0]+.428,Math.max(.26,wrist[1]-.387-.163*k),wrist[2]+.109];
   }
   if(textbook)hand=touch(.241-.072*k,.033+.062*k,.162+.071*k);
+  // Keep a supporting hand under a book, crate or second tool. On
+  // one-handed poses the shield takes the place of the loose accessory.
+  if(p.kit?.shield&&!both.has(id)&&!textbook){
+    hand=[.532-(brace?.316:.066)*k,.534+.211*r+.168*k,.246+.308*k];
+    arm(m,1,hand,trim);
+    carryGuard(m,p.kit,hand,.586-.413*k);
+    return;
+  }
+  if(p.kit?.guardPattern?.tome)hand=[Math.max(.316,hand[0]),Math.min(.615,hand[1]),hand[2]];
   arm(m,1,hand,trim);
+  if(spellPages(m,p.kit,hand,p.time,t,a))return;
   if(textbook){
     const tip=touch(.156-.04*k+.029*Math.sin(31*t)*a,.137+.046*k,.114-.013*k);
     const tail=hand.map((n,i)=>n+(n-tip[i])*.77);

@@ -38,6 +38,17 @@ const grades=Object.keys(metals);
 const wood={oak:'iron',willow:'adamant',maple:'orichalcum',yew:'bronze',magic:'starmetal',teak:'bronze',
   rattan:'bronze',serpent:'jade',coral:'orichalcum',orchid:'celestial',dark:'obsidian',twisted:'eclipse',crystal:'empyrean'};
 const workshops={
+  wooden_shield:[0xb27b43,0x804733,0x89ceae,'bar'],
+  treant_shield:[0x347d4c,0xaf5e35,0xbede43,'leaf'],
+  island_aegis:[0x196395,0xf3b035,0x52e9f5,'wave'],
+  granite_shield:[0x656c81,0xb5bbc4,0xdc8844,'rivets'],
+  fluorite_aegis:[0x7060b8,0x86c9ba,0x5efdef,'stars'],
+  pistol_shell_buckler:[0x3f5768,0xc6dde5,0xf48a25,'rivets'],
+  azurite_codex:[0x145ea4,0xebae31,0x65dde9,'reed'],
+  novice_tome:[0x953b1c,0xe99038,0x8fe4e6,'leaf'],
+  arcane_tome:[0x653ca2,0xe9b548,0x67ceff,'stars'],
+  merlion_tome:[0x217c90,0xffefbe,0x4eefe9,'wave'],
+  abyssal_margin_tome:[0x242957,0xdc6682,0x70baff,'moon'],
   leather_whip:[0x813f27,0xa9632b,0xf3ce8f,'bar'],
   studded_whip:[0x654039,0x95704f,0xceced6,'rivets'],
   charcoal_wok:[0x363345,0xdc6426,0xffbe55,'sun'],
@@ -141,7 +152,7 @@ function design(id,item) {
   const c=finishInlay(item,metal);
   return {id,base,seed,rank,kind,c,edge,gem,mark,shadow:shade(c,.54),shine:shade(c,1.42),
     field:!!item.fieldBase,boss,season:raw.christmas,theme:order?.def?.key,job:eq?.classId,type:eq?.weaponType,family:eq?.family,
-    tome:eq?.tome,box:eq?.tackleBox,quiver:base.includes('quiver')};
+    tome:eq?.tome||base.endsWith('_tome'),box:eq?.tackleBox,quiver:base.includes('quiver')};
 }
 const cache=new Map();
 export function patternFor(id){

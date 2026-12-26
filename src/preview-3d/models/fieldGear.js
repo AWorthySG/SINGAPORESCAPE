@@ -1,10 +1,12 @@
 import { badge, bead, brass, gold, gleam, ink, leather, pearl, rigid, sides, silver, steel, stroke } from './figure.js';
+import {stitch} from './apparel.js';
+import {inlay,petal} from './etching.js';
 import { leaves } from './headwear.js';
 
 const pine=0x1d5d4a, cord=0xd18045, wine=0xa41b3b, teal=0x49e6d4;
-function shaft(m,long,i) {
+function shaft(m,long,i,p) {
   const tip=(long?.74:.657)-.067*Math.abs(i);
-  const colour=long?0xaee348:0xef5a29;
+  const colour=p?.gem||(long?0xaee348:0xef5a29);
   m.rod(0,0,0,0,tip-.3,0,.012,pearl,5);
   const a=tip-.3;
   for(const d of sides) {
@@ -32,17 +34,46 @@ function casework(m,long) {
   for(const y of [-.213,.127])bead(m,0,y,-.122,.018,gleam);
   if(long)leaves(m,.067,.229,-.106,.61);
 }
-export function backQuiver(m,id,{stride=0,release=0,time,walk}) {
+function arrowCase(m,p){
+  m.lathe([[-.362,.084,.084,p.shadow],[-.338,.109,.109,p.edge],[-.292,.116,.116,p.c],
+    [-.254,.099,.099,p.shadow],[-.233,.108,.108,p.c],[.173,.134,.134,p.shadow],
+    [.201,.139,.139,p.edge],[.216,.136,.136,p.c],[.281,.143,.143,p.shadow],
+    [.299,.151,.151,p.edge],[.322,.152,.152,gleam],[.33,.125,.125,ink],[.253,.107,.107],[.253,0,0]],14,true);
+  for(const d of sides){
+    m.rod(.078*d,-.232,-.077,.098*d,.199,-.093,.01,p.edge,6);
+    for(let j=0;j<2;j++)m.rod(.069*d,.261-.031*j,-.121,0,.223-.031*j,-.147,.008,j?p.edge:p.gem,5);
+    m.rod(.066*d,-.131,-.095,0,-.189,-.112,.009,p.edge,6);
+    if(p.rank>=2)for(let i=0;i<3;i++)petal(m,.106*d,.197-i*.036,-.083,.022,.101,
+      i===1?p.gem:p.edge,-d*.457);
+    for(const y of [-.167,.143])bead(m,.069*d,y,.092,.02,p.edge);
+  }
+  m.group(0,0,-.127,Math.PI,()=>{
+    m.ellipsoid(0,0,0,.095,.118,.019,p.shadow,11,6);
+    stitch(m,p,0,0,.019,.086);
+    inlay(m,0,.152,.009,.035,p);
+  });
+  m.curve([[-.054,-.163,.099,.021,leather],[.123,-.056,.191,.022],[.147,.236,.131,.022],[.053,.139,.082,.022]],7);
+}
+function arrows(m,id,long,p,walk=0,release=0,time=0,sway=0){
+  for(let i=-1;i<=1;i++) {
+    const spring=Math.sin(9.72*time+i)*.04*walk-.069*release;
+    m.group(i*.064,.301,i?0:-.043,0,()=>{
+      rigid(m,'arrow/'+(p?.id||id)+'/'+i,part=>shaft(part,long,i,p));
+    },1,-.124+spring,-i*.147+sway+spring*.75);
+  }
+}
+export function quiverRack(m,p){
+  m.group(0,0,0,Math.PI,()=>{
+    arrowCase(m,p);
+    arrows(m,null,true,p);
+  },1,-.156,.291);
+}
+export function backQuiver(m,id,{stride=0,release=0,time,walk},p,overCape=false) {
   const long=id==='ranger';
   const sway=Math.sin(time*5.7)*walk*.021;
-  m.group(0,.649,-.479,0,()=>{
-    rigid(m,'quiver/'+id,p=>casework(p,long));
-    for(let i=-1;i<=1;i++) {
-      const spring=Math.sin(9.72*time+i)*.04*walk-.069*release;
-      m.group(i*.064,.301,i?0:-.043,0,()=>{
-        rigid(m,'arrow/'+id+'/'+i,p=>shaft(p,long,i));
-      },1,-.124+spring,-i*.147+sway+spring*.75);
-    }
+  m.group(0,.649,overCape?-.617:-.493,0,()=>{
+    rigid(m,'quiver/'+(p?.id||id),part=>p?arrowCase(part,p):casework(part,long));
+    arrows(m,id,long,p,walk,release,time,sway);
   },1,-.138+sway,.723-.044*stride+.051*release);
 }
 export function satchel(m,x,y,z,w,h,cloth,piping,base=leather) {

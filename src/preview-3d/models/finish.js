@@ -1,3 +1,4 @@
+import {carryGuard} from './shields.js';
 import { arm } from './joints.js';
 import { gold, badge, pearl } from './figure.js';
 
@@ -21,7 +22,7 @@ export function freeHand(m,p,side) {
   const raise=side===p.side?k:0;
   const hand=[side*(.495-.24*raise),.553+.136*a+.067*r,.244+.521*raise+.069*stride*side];
   arm(m,side,hand,trim);
-  if (side===1&&kit?.shield) m.group(...hand,.52-.38*a,()=>{
+  if (side===1&&kit?.shield&&!carryGuard(m,kit,hand,.52-.38*a)) m.group(...hand,.52-.38*a,()=>{
     m.ellipsoid(0,0,.086,.242,.277,.072,gold,12,6);
     m.ellipsoid(0,0,.114,.214,.249,.067,kit.guard||0x344881,12,6);
     badge(m,0,0,.188,.123,pearl,6);

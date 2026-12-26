@@ -40,11 +40,13 @@ export function materialKit(gear,cls,eq) {
   const {weaponId,shieldId,offhandWeaponId,dualWield}=gear;
   const type=ITEMS[weaponId]?.equip?.weaponType;
   const grip=styles.get(type)||cls;
+  const auxiliary=patternFor(shieldId||(!offhandWeaponId&&eq?.get('shield')));
+  const hasShield=!!(shieldId&&auxiliary&&!auxiliary.tome&&!auxiliary.box&&!auxiliary.quiver);
   return {
-    grip,weaponType:type,offType:ITEMS[offhandWeaponId]?.equip?.weaponType,dual:dualWield,shield:!!shieldId,armed:!!weaponId,
+    grip,weaponType:type,offType:ITEMS[offhandWeaponId]?.equip?.weaponType,dual:dualWield??!!offhandWeaponId,shield:hasShield,armed:!!weaponId,
     main:finish(weaponId),second:finish(offhandWeaponId),guard:finish(shieldId),
     pattern:patternFor(weaponId),otherPattern:patternFor(offhandWeaponId),
-    guardPattern:patternFor(shieldId||(!offhandWeaponId&&eq?.get('shield'))),
+    guardPattern:auxiliary,
     mail:patternFor(eq?.get('body')),helmPattern:patternFor(eq?.get('head')),
     cloak:patternFor(eq?.get('cape')),bracers:patternFor(eq?.get('hands')),
     footwear:patternFor(eq?.get('feet')),greaves:patternFor(eq?.get('legs')),

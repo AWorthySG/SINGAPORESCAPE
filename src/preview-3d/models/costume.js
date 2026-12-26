@@ -1,3 +1,4 @@
+import {fishingPack} from './offhand.js';
 import {jacketShape,hem} from './apparel.js';
 import {headpiece} from './hats/gear.js';
 import { tailoring } from './tailoring.js';
@@ -278,11 +279,14 @@ export function costume(m,id,time,walk,kit,motion={}) {
   const palette=fabric[look]||wardrobes[id];
   const [dark,cloth,edge,,cut,detail]=palette;
   const trailing=cut==='mantle'||cut==='robe'||cut==='cuirass'||detail==='jewel';
-  const covered=!!(kit?.cape||trailing)&&!['quiver','tank','delivery'].includes(detail);
-  rigid(m,'suit/'+id+'/'+look+'/'+covered+'/'+(!look&&kit?.mail?.id),part=>{
+  const aux=kit?.guardPattern;
+  const covered=!!(kit?.cape||trailing&&detail!=='quiver')&&!['tank','delivery'].includes(detail);
+  const pack=aux?.box||aux?.quiver;
+  const hidePack=!!(covered||pack);
+  rigid(m,'suit/'+id+'/'+look+'/'+hidePack+'/'+(!look&&kit?.mail?.id),part=>{
     if(kit?.mail&&!look){
       jacketShape(part,kit.mail);
-      if(!covered)fieldGear(part,id,palette);
+      if(!hidePack)fieldGear(part,id,palette);
       if(id==='firefighter')for(const d of sides){
         part.frustum(.127*d,.624,-.437,.115,.108,.513,0xf3ca37,12);
         part.frustum(.127*d,.639,-.437,.122,.122,.081,ink,12);
@@ -291,8 +295,8 @@ export function costume(m,id,time,walk,kit,motion={}) {
       jacket(part,id,palette);
       if(look) specialTrim(part,look);
       else{
-        if(!covered)fieldGear(part,id,palette);
-        tailoring(part,id,palette,covered);
+        if(!hidePack)fieldGear(part,id,palette);
+        tailoring(part,id,palette,hidePack);
       }
     }
   });
@@ -311,7 +315,8 @@ export function costume(m,id,time,walk,kit,motion={}) {
     }
     metal(part,0,kit?.helm);
   });
-  if (detail==='quiver') backQuiver(m,id,{time,walk,...motion});
+  if (detail==='quiver'||aux?.quiver) backQuiver(m,id,{time,walk,...motion},aux?.quiver?aux:null,covered);
+  if(aux?.box)fishingPack(m,aux,motion.stride||0,covered);
   if (kit?.scarf) scarf(m,kit.scarf,time,walk);
   if(covered){
     mantle(m,id,{time,walk,...motion},dark,kit?.cape||cloth,cut==='mantle'?gold:edge);

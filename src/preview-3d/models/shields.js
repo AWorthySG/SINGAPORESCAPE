@@ -1,0 +1,156 @@
+// Origin at the gripping hand. The strap is behind the dome and the
+// escutcheon faces +Z. Keep a physical edge when the face turns away.
+import {badge,bead,brass,gleam,gold,ink,leather,loop,pearl,rigid,sides,stroke,tau} from './figure.js';
+import {inlay,petal} from './etching.js';
+import {stitch} from './apparel.js';
+import {holly,snowCrystal} from '../../world-3d/winter/figures.js';
+
+function grip(m,p){
+  for(const d of sides) {
+    m.rod(.095*d,0,.008,.095*d,0,.146,.026,p.shadow,8);
+    m.ellipsoid(.095*d,0,.108,.053,.083,.019,leather,10,5);
+    for(const f of sides)bead(m,.095*d,.056*f,.093,.013,p.edge);
+  }
+  m.rod(-.109,0,0,.109,0,0,.023,leather,8);
+  for(let i=-2;i<=2;i++)m.rod(.039*i-.006,0,0,.039*i+.006,0,0,.025,brass,8);
+}
+function boss(m,p,r,h){
+  m.ellipsoid(0,.018,h,r,r,.032,p.shadow,13,6);
+  loop(m,0,.018,h+.017,r*.99,r*.99,.014,p.edge);
+  stitch(m,p,0,.018,h+.034,r*.896);
+}
+
+function plate(m,p){
+  const {base,edge,rank,season,theme}=p;
+  const wooden=base==='wooden_shield',granite=base==='granite_shield';
+  const square=wooden||granite||base.includes('_sq_')||season==='post';
+  const house=season==='gingerbread'||theme==='shophouse';
+  const beast=theme==='fox'||theme==='qilin';
+  const top=square?.28:house?.351:beast?.31:.292;
+  // One side of each cut runs from the crown to the bottom point.
+  const side=square?[[0,top],[.156,top],[.216,.265],[.243,.193],[.243,-.193],[.212,-.261],[.153,-.282],[0,-.282]]:
+    house?[[0,top],[.11,.274],[.247,.18],[.222,.161],[.222,-.228],[.192,-.277],[0,-.277]]:
+    beast?[[0,.245],[.133,.224],[.241,top],[.217,.125],[.274,.022],[.222,-.018],[.159,-.183],[0,-.295]]:
+    [[0,top],[.113,.236],[.226,.218],[.256,.133],[.229,-.031],[.168,-.182],[.081,-.274],[0,-.334]];
+  const contour=side.concat(side.slice(1,-1).reverse().map(([x,y])=>[-x,y]));
+  const n=contour.length;
+  const at=(i,s,h)=>{
+    const [x,y]=contour[i%n];
+    return [s*x,s*y,h-.058*(x*s/.26)**2];
+  };
+  for(let i=0;i<n;i++){
+    const j=i+1;
+    m.tri(at(i,1,.132),at(j,1,.132),[0,0,.13],p.shadow);
+    m.quad(at(i,1,.132),at(i,1,.175),at(j,1,.175),at(j,1,.132),p.shadow);
+    m.quad(at(i,1,.175),at(i,.926,.192),at(j,.926,.192),at(j,1,.175),i%4?edge:gleam);
+    m.quad(at(i,.926,.192),at(i,.828,.185),at(j,.828,.185),at(j,.926,.192),i%3?edge:p.shadow);
+    m.tri(at(i,.828,.185),[0,0,.209],at(j,.828,.185),i%n<n/2?p.c:p.shine);
+    if(!house&&!(i%2))bead(m,...at(i,.902,.192),.013,granite?ink:gold);
+  }
+  if(wooden){
+    for(let i=-2;i<=2;i++)m.block(i*.075,0,.194-.009*i*i,.069,.469,.029,i%2?p.c:p.shadow,.008);
+    for(const d of sides){
+      stroke(m,[[-.205,.156*d,.175],[0,.155*d,.224],[.205,.156*d,.175]],.02,brass);
+      for(const f of sides)bead(m,.153*f,.155*d,.198,.017,gold);
+    }
+    inlay(m,0,0,.225,.061,p);
+  }else if(house){
+    const ice=season?pearl:p.gem;
+    stroke(m,[[-.257,.165,.155],[0,.348,.213],[.257,.165,.155]],.027,ice);
+    for(const d of sides){
+      m.group(.122*d,.063,.188,d*.255,()=>{
+        m.block(0,0,0,.082,.119,.024,ice,.006);
+        m.box(0,0,.016,.059,.092,.014,p.gem===ice?pearl:p.gem);
+        m.box(0,0,.025,.011,.089,.007,ice);
+        m.box(0,0,.025,.066,.011,.007,ice);
+      });
+      for(let i=0;i<4;i++)bead(m,.185*d,-.051-i*.051,.169,.024,i%2?pearl:p.gem);
+    }
+    m.block(0,-.142,.211,.124,.181,.031,p.shadow,.019);
+    loop(m,0,-.14,.227,.044,.073,.009,ice,10);
+    bead(m,.031,-.133,.243,.016,p.edge);
+    inlay(m,0,.194,.214,.061,p);
+  }else if(season==='post'){
+    m.block(0,.149,.206,.274,.075,.032,p.edge,.012);
+    m.box(0,.149,.222,.22,.037,.021,ink);
+    m.block(0,-.048,.223,.255,.159,.026,pearl,.012);
+    stroke(m,[[-.12,.027,.244],[0,-.047,.244],[.12,.027,.244]],.008,p.gem);
+    bead(m,0,-.046,.247,.02,p.c);
+    holly(m,.083,-.173,.214,.241);
+  }else{
+    if(rank>=2)for(const d of sides)for(let j=0;j<(rank>=4?3:2);j++){
+      const y=.086-.069*j;
+      m.group(d*.136,y,.192,d*.329,()=>petal(m,0,0,0,.025,.115-.014*j,j===1?p.gem:p.edge,-d*.691));
+    }
+    if(granite)for(const d of sides)for(let i=0;i<5;i++)m.block(.174*d,.159-.077*i,.168,.057,.069,.048,i%2?p.c:p.shadow,.009);
+    if(!square)for(const d of sides)stroke(m,[[0,-.273,.199],[d*.106,-.142,.186],[d*.137,-.062,.186]],.012,edge,6);
+    boss(m,p,beast?.165:granite?.1:.124,.205);
+  }
+}
+function round(m,p){
+  const shell=p.base==='pistol_shell_buckler',tree=p.base==='treant_shield';
+  const globe=p.season==='globe',snow=p.season==='snowflake';
+  const large=snow||globe||tree||p.base.endsWith('aegis');
+  const n=large?24:18,r=large?.279:.218;
+  m.ellipsoid(0,0,.133,r,r,.064,p.edge,n,7);
+  m.ellipsoid(0,0,.152,r*.918,r*.918,.072,p.c,n,7);
+  loop(m,0,0,.159,r*.955,r*.955,.018,tree?leather:p.edge,n);
+  if(tree){
+    for(let i=0;i<13;i++)m.group(0,0,.208,0,()=>{
+      petal(m,0,.098,.009,.052,.214,i%2?0x86c237:p.gem,.182);
+      m.rod(0,.119,.01,0,.204,.016,.011,leather);
+    },1,0,tau*i/13);
+    boss(m,p,.115,.226);
+  }else if(globe){
+    m.ellipsoid(0,0,.207,.227,.231,.058,0x39ace5,16,7);
+    for(let j=0;j<11;j++){
+      const a=tau*j/11;
+      bead(m,.164*Math.sin(a),.164*Math.cos(a),.259,j%2?.013:.022,pearl);
+    }
+    m.ellipsoid(0,-.141,.262,.146,.043,.029,pearl,9,5);
+    for(let i=0;i<3;i++)m.frustum(0,-.054+.066*i,.275,.111-i*.017,.009,.122,i%2?0x106353:0x28835a,8);
+    badge(m,0,.148,.29,.045,gold,5);
+    m.block(0,-.233,.196,.315,.081,.163,p.c,.017);
+  }else if(p.theme==='windmill'){
+    for(let j=0;j<4;j++)m.group(0,0,.231,0,()=>{
+      m.tri([0,0,0],[.107,.107,.011],[-.105,.179,.01],j%2?p.gem:pearl);
+      m.tri([0,0,.006],[-.099,.179,.019],[-.09,.069,.036],j%2?pearl:p.gem);
+    },1,0,tau*j/4);
+    bead(m,0,0,.241,.043,gold);
+  }else if(snow){
+    for(let i=0;i<6;i++)petal(m,0,0,.209,.085,.337,p.gem,i*tau/6);
+    snowCrystal(m,0,0,.228,.312,pearl);
+    inlay(m,0,0,.241,.063,p);
+  }else{
+    const count=shell?6:large?12:8;
+    for(let i=0;i<count;i++)m.group(0,0,0,0,()=>{
+      if(shell){
+        m.rod(0,.143,.183,0,.143,.215,.05,brass,10);
+        m.rod(0,.143,.215,0,.143,.235,.043,gold,10);
+        m.rod(0,.143,.23,0,.143,.242,.021,leather,8);
+        bead(m,0,.143,.242,.014,p.gem);
+      }else{
+        if(p.rank>1||large)petal(m,0,r*.434,.222,.027,r*.38,i%2?p.shadow:p.gem,.09);
+        bead(m,0,r*.83,.191,.014,i%2?gleam:p.edge);
+      }
+    },1,0,tau*i/count);
+    if(large)boss(m,p,.137,.223);
+    else{
+      m.ellipsoid(0,0,.222,.083,.083,.038,p.shadow,11,5);
+      inlay(m,0,0,.262,.078,p);
+    }
+  }
+}
+export function shield(m,p){
+  rigid(m,'shield/'+p.id,part=>{
+    grip(part,p);
+    if(p.base.endsWith('buckler')||p.base.endsWith('aegis')||p.base==='treant_shield'||
+      p.season==='globe'||p.season==='snowflake'||p.theme==='windmill')round(part,p);
+    else plate(part,p);
+  });
+}
+export function carryGuard(m,kit,hand,yaw,pitch=0,scale=1){
+  if(!kit?.shield||!kit.guardPattern)return false;
+  m.group(...hand,yaw,()=>shield(m,kit.guardPattern),scale,pitch);
+  return true;
+}

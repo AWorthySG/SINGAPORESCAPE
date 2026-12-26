@@ -1,3 +1,5 @@
+import {spellPages} from './models/offhand.js';
+import {carryGuard} from './models/shields.js';
 import {focus} from './models/foci.js';
 import {archedBow,nockPoint} from './models/bows.js';
 import {ABILITY_BY_ID} from '../data/abilities.js';
@@ -58,7 +60,7 @@ function sword(m, {t, ready, release, active, stride, tuck, axe, skill, trim, ki
   m.group(...hand,yaw,()=>axe?woodAxe(m,implement?.colour):blade(m,'swordsman',-1,kit?.pattern),1,pitch*(1-tuck),.105*(1-strike)-.516*block);
   const shield = [.482+.086*arc-.362*block, .583+.19*block+.179*high+.093*lift, .267-.111*strike-.078*stride+.36*block];
   arm(m,1,shield,trim);
-  if (axe||kit?.shield===false) return;
+  if (axe||kit?.shield===false||carryGuard(m,kit,shield,.57+.33*strike-.57*block,-.44*high)) return;
   m.group(...shield,.57+.33*strike-.57*block,()=>{
     m.ellipsoid(0,0,.102,.235,.264,.08,gold,10,5);
     m.ellipsoid(0,0,.122,.202,.224,.082,kit?.guard||0x315478,10,5);
@@ -205,7 +207,12 @@ function cast(m, {id,kit,skill,t,time,ready,release,active,stride,tuck,trim}) {
   const hand = [.448-.367*ready+wide*release-.246*pull,
     .529+high*ready+.32*thrust+(sky ? .624 : defend ? .374 : 0)*release,
     .256+.226*ready+.24*release+.175*thrust-.213*pull];
+  if(kit?.guardPattern?.tome){
+    hand[0]=Math.max(.296,hand[0]);
+    hand[1]=Math.min(.614,hand[1]);
+  }
   arm(m,1,hand,trim);
+  spellPages(m,kit,hand,time,t,active);
 }
 
 export function wield(m,p) {
@@ -216,7 +223,11 @@ export function wield(m,p) {
   }
   if (p.skill==='second_wind') {
     // Bring both palms to the chest to recover, then return to ready.
-    for (const d of sides) arm(m,d,[d*(.459-.356*p.active),.566+.06*p.active,.292+.19*p.active],p.trim);
+    for (const d of sides) {
+      const hand=[d*(.459-.356*p.active),.566+.06*p.active,.292+.19*p.active];
+      arm(m,d,hand,p.trim);
+      if(d>0)carryGuard(m,p.kit,hand,.42-.36*p.active);
+    }
     return;
   }
   switch(p.id) {

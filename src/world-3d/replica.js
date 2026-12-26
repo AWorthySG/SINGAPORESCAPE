@@ -1,3 +1,4 @@
+import {shield} from '../preview-3d/models/shields.js';
 import {jacketShape,hem,pairOfGloves,pairOfBoots} from '../preview-3d/models/apparel.js';
 import {headpiece} from '../preview-3d/models/hats/gear.js';
 import {slingBag,keyFob,steeringWheel} from '../preview-3d/models/driverGear.js';
@@ -13,7 +14,8 @@ import { CLASSES } from '../data/classRoster.js';
 import { TRAIL_BY_ITEM } from '../data/hiddenTrails.js';
 import { keepsake } from './trails/finds.js';
 import { ITEMS } from '../data/items.js';
-import { isTome } from '../data/classes.js';
+import {grimoire,creel} from '../preview-3d/models/offhand.js';
+import {quiverRack} from '../preview-3d/models/fieldGear.js';
 import { wield } from '../preview-3d/classPoses.js';
 import { Mesh } from '../preview-3d/mesh.js';
 import { implementInHand } from '../preview-3d/models/tools.js';
@@ -81,26 +83,13 @@ function armour(m,id,eq,c,g) {
     case 'legs':return hem(m,patternFor(id),true);
     case 'feet':return pairOfBoots(m,patternFor(id));
     case 'hands':return pairOfGloves(m,patternFor(id));
-    case 'shield':
-      if(isTome(id)) {
-        m.block(0,0,0,.481,.604,.115,pearl,.024);
-        for(const d of sides)m.block(0,0,.067*d,.53,.649,.036,c,.012);
-        m.block(-.249,0,0,.076,.652,.176,dark,.024);
-        for(const y of [-.223,.223])m.box(.014,y,.087,.504,.031,.013,gold);
-        medallion(m,0,0,.109,.123,g,8);
-      } else if(eq.tackleBox) {
-        m.block(0,0,0,.783,.38,.491,0x2a795e,.037);
-        m.block(0,.178,0,.806,.107,.506,0xfbbb34,.031);
-        m.box(0,.119,.251,.126,.144,.028,silver);
-        stroke(m,[[-.15,.21,0],[-.15,.326,0],[.15,.326,0],[.15,.21,0]],.032,ink,6);
-      } else {
-        m.ellipsoid(0,0,0,.371,.444,.101,gold,12,5);
-        m.ellipsoid(0,0,.031,.337,.409,.107,c,12,5);
-        badge(m,0,0,.139,.27,bright,6);
-        medallion(m,0,0,.162,.123,g);
-        for(let i=0;i<10;i++)bead(m,.315*Math.sin(i*tau/10),.38*Math.cos(i*tau/10),.084,.019,gold);
-      }
-      break;
+    case 'shield': {
+      const p=patternFor(id);
+      if(p.tome)return grimoire(m,p);
+      if(p.box)return creel(m,p);
+      if(p.quiver)return quiverRack(m,p);
+      return shield(m,p);
+    }
     case 'ring':
     case 'amulet': {
       const ring=eq.slot==='ring';
@@ -122,18 +111,13 @@ function armour(m,id,eq,c,g) {
   }
 }
 
-function arrows(m,holder,c,edge) {
+function arrows(m,c,edge) {
   for(let i=-1;i<=1;i++){
     m.group(.106*i,0,0,0,()=>{
       m.frustum(0,0,0,.021,.028,.875,leather,6);
       m.frustum(0,-.452,0,0,.057,.154,c,5);
       for(const d of sides)m.ellipsoid(d*.031,.335,0,.044,.099,.021,edge,6,4);
     },1,0,-.146*i);
-  }
-  if(holder){
-    m.frustum(0,-.126,0,.182,.232,.82,leather,11);
-    for(const y of [-.487,.247])m.frustum(0,y,0,.238,.238,.078,c,11);
-    medallion(m,0,-.116,.19,.126,edge);
   }
 }
 function cartridges(m,rifle,c,accent) {
@@ -168,7 +152,7 @@ function make(id,damage){
   if(trail)keepsake(m,trail.id);
   else if(item.roundKind) cartridges(m,item.roundKind==='rifle',c,gem);
   else if(!eq&&supplyKind(id,item)) supply(m,id,item,supplyKind(id,item),damage);
-  else if(!eq||eq.slot==='ammo'||id.includes('quiver'))arrows(m,id.includes('quiver'),c,gem);
+  else if(!eq||eq.slot==='ammo')arrows(m,c,gem);
   else if(item.tool)toolArt(m,item.fieldBase||id,item);
   else if(eq.slot==='weapon')trophyWeapon(m,eq,c,gem,pattern);
   else armour(m,id,eq,c,gem);

@@ -1,3 +1,4 @@
+import {carryGuard} from './shields.js';
 import {blade,heavyWeapon} from './blades.js';
 import {fan,shuriken,gauntlet} from './handwear.js';
 export {shuriken};
@@ -59,7 +60,7 @@ function hew(m,p) {
     const wall=action==='wall'?k:0;
     const hand=[.52-.366*active-.337*(restore?k:0),.591+.199*active+.191*wall,.238+.374*active+.169*(restore?k:0)];
     arm(m,1,hand,trim);
-    if (p.kit?.shield!==false) m.group(...hand,.441*(1-active),()=>{
+    if (p.kit?.shield!==false&&!carryGuard(m,p.kit,hand,.441*(1-active),-.11*wall)) m.group(...hand,.441*(1-active),()=>{
       m.ellipsoid(0,0,.096,.254,.314,.087,gold,11,6);
       m.ellipsoid(0,0,.126,.217,.271,.081,p.kit?.guard||(id==='knight'?0x2e5caa:pearl),11,6);
       badge(m,0,0,.212,.123,gold,6);
@@ -93,7 +94,10 @@ function paired(m,p) {
       +(open&&id==='monk'?.238*k:0);
     const hand=[x,y,z];
     arm(m,d,hand,trim);
-    if (d===1 && p.kit?.dual===false) continue;
+    if (d===1 && p.kit?.dual===false) {
+      carryGuard(m,p.kit,hand,.553-.453*block);
+      continue;
+    }
     const pat=d===1?p.kit?.otherPattern:p.kit?.pattern;
     if (ninja) {
       if (!(primary&&t>=.53&&t<.897&&key!=='X'&&key!=='C')) {
@@ -124,7 +128,9 @@ function ribbon(m,p) {
   const u=ease(t,.26,.755), v=Math.sin(Math.PI*u);
   const hand=[-.498-.194*r+.246*k,.594+.299*r+(high?.558:.238)*k,.283+.283*k];
   arm(m,-1,hand,trim);
-  arm(m,1,[.484+.211*k,.646+.332*k,.21+.357*r],trim);
+  const spare=[.484+.211*k,.646+.332*k,.21+.357*r];
+  arm(m,1,spare,trim);
+  carryGuard(m,p.kit,spare,.597-.211*k);
   if(p.kit?.weaponType==='fan'){
     const spread=1.092-.844*r+.367*k-(folding?.681*v:0);
     m.group(...hand,.453-r*.81+v*1.167,()=>fan(m,Math.max(.141,spread),p.kit.pattern),
