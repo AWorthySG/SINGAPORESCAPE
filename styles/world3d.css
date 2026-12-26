@@ -505,3 +505,19 @@ body:not(.account-required) #splash.ready .launch-practice,
 }
 #game-root .tk-row [data-machine][aria-expanded=true] { background:#8fe5be; }
 #game-root .model-gadget .model-caption { line-height:1.4; font-weight:800; }
+
+#game-root #modal-body .parade .model-parade {
+  margin:0 0 .45em;
+  background:#142c42;
+  border:1px solid #88c9bd;
+}
+#game-root #modal-body .parade .model-stage {
+  background:radial-gradient(ellipse at 50% 46%,#4e9b91,#214561 72%,#172640);
+}
+#game-root #modal-body .model-parade canvas {
+  aspect-ratio:1;
+  max-height:clamp(240px,48vh,440px);
+}
+#game-root #modal-body .parade .model-caption { color:#fff1c3; }
+#game-root #modal-body .parade-tree[hidden],
+#game-root #modal-body .parade-hint[hidden] { display:none; }

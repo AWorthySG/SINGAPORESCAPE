@@ -10,7 +10,7 @@
 import { showItemModel } from './itemModel.js';
 import { CHRISTMAS_COLLECTIONS, CHRISTMAS_TITLE } from '../data/christmas.js';
 import { PARADE_PAGE } from '../data/parade.js';
-import { paradeHTML, paradeGuestList, paradeClick } from './paradeui.js';
+import { paradeHTML, paradeGuestList, paradeClick, mountParadeTree } from './paradeui.js';
 import { getItem } from '../data/items.js';
 import { hasChristmasOrnament, openWelcomeSack, SANTA_SACK } from '../game/christmas.js';
 import { REGION_LINES } from '../data/regionQuests.js';
@@ -180,6 +180,7 @@ export function renderCompendium(body, st, onSwitch, activeDebuffs, game) {
   body.innerHTML = compendiumPageHTML(st, activeDebuffs, game);
   const wrap = body.querySelector?.('.cp-wrap');
   if (!wrap) return;
+  if(st.id===PARADE_PAGE&&game?.camera?.view3d?.portrait)mountParadeTree(wrap,game);
   // A single turntable follows the open collection. Leave the recipe grid
   // in place, including all the item-guide links. Browsing a present never
   // calls unwrapChristmasGift, even for one the player already owns.

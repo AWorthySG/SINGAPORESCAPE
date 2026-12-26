@@ -57,7 +57,7 @@ export function showModel(after,game,subject,opts={}) {
   root.className='model-view model-'+subject.type;
   const stage=element(root,'div','stage');
   const canvas=element(stage,'canvas');
-  canvas.width=704;canvas.height=414;
+  canvas.width=704;canvas.height=opts.square?704:414;
   canvas.setAttribute('aria-label',subject.name+' in 3D. Drag to turn.');
   let angle=home,time=0,last=0,pending=false,running=!!opts.animate&&!calm;
   const ctx=canvas.getContext('2d');

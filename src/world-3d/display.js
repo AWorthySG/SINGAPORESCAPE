@@ -28,6 +28,7 @@ import { portModel } from './ports/index.js';
 import { stationModel } from './rail/index.js';
 import { dollhouse } from './city/room.js';
 import { furniturePiece } from './city/decor.js';
+import { paradeTree,treeHit } from './winter/tree.js';
 import { movingItem } from './items/series.js';
 import { pottery } from './items/pottery.js';
 import { sharing } from './items/sharing.js';
@@ -139,6 +140,12 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
     if(s.current!==s.mode){s.current=s.mode;s.bounds=null;}
     replica(m,s.mode);
   }
+  else if(s.type==='parade'){
+    if(s.mode==='fir')paradeTree(m,s,time);
+    else if(s.mode==='lamp')replica(m,s.light);
+    else animal(m,{id:s.id,mode:'attack'},time);
+    if(s.current!==s.mode){s.current=s.mode;s.bounds=null;}
+  }
   else if(s.type==='series'){
     if(s.motion)movingItem(m,s.mode,time);
     else if(s.open)pottery(m,s.mode,true);
@@ -203,6 +210,7 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
       return {x:50+100*x/dx,y:50+100*z/dz,inside,index};
     };
   }
+  if(s.type==='parade')treeHit(s,{right,up,forward},mid,width,height,focal);
   const pin=s.anchor;
   s.point=pin?{
     x:.5+(a*pin.x+b*pin.z)*focal/width,
