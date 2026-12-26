@@ -558,7 +558,7 @@ const FX = {
   mend: (v) => `Recover ${fracPct(v, false)} of maximum life every ${TICK_MS / 1000}s`,
   thorns: (v) => `${fracPct(v, false)} of blows struck back`,
 };
-const fxText = (fx, skip = []) => Object.entries(fx || {}).filter(([k]) => !skip.includes(k) && k !== 'heal')
+export const fxText = (fx, skip = []) => Object.entries(fx || {}).filter(([k]) => !skip.includes(k) && k !== 'heal')
   .map(([k, v]) => (FX[k] ? FX[k](v) : `${k} ${v}`)).join(', ');
 
 /** What's running right now, grouped by its source and with time left in ms. */

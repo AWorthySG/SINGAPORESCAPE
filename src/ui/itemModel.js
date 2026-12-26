@@ -4,7 +4,9 @@ import {getItem} from '../data/items.js';
 import {glyphDetails,GLYPH_TIERS,CHARM_GRADES,charmId,glyphId} from '../data/enchanting.js';
 import {gadgetFxText,GRADES,GADGET_KINDS} from '../data/tinkering.js';
 import {COOKING} from '../data/cooking.js';
-import {CROP_BY_ID} from '../data/trades.js';
+import {healOf} from '../game/quickuse.js';
+import {potionLabel} from './activeBuffEffects.js';
+import {CROP_BY_ID,POTIONS,POTION_IDS} from '../data/trades.js';
 import {tackleForItem} from '../data/fishingWaters.js';
 import {lureCondition} from '../game/lureWear.js';
 import {showModel} from './modelViewer.js';
@@ -16,6 +18,7 @@ export function showItemModel(anchor,game,id,opts={}){
   const type=game.camera?.view3d?.itemType?.(id);
   if(!anchor||!type)return;
   const item=getItem(id),name=item.name;
+  const restored=key=>' · Up to '+healOf(game,key).toLocaleString('en-GB')+' HP';
   if(id==='rescue_durian'||(item.tags?.includes('crop')&&id.endsWith('durian'))){
     const cultivar=id==='rescue_durian'?'mao_shan_wang_durian':id;
     const modes=[['whole','Whole'],['split','Inside'],['base','Base']];
@@ -34,7 +37,7 @@ export function showItemModel(anchor,game,id,opts={}){
   const line=game.camera.view3d.itemSeries?.(id);
   if(line){
     const {pieces,title}=line;
-    const caption=title?title+' · '+name:name;
+    const caption=(title?title+' · '+name:name)+(item.heal?restored(id):'');
     const subject={type:'series',name,id,mode:id,open:false,
       motion:pieces.some(q=>q.id===id&&q.motion),pieces:pieces.map(q=>({...q,name:getItem(q.id).name}))};
     return showModel(anchor,game,subject,{animate:pieces.some(q=>q.motion),angle:-.291,tilt:.354,caption});
@@ -55,6 +58,14 @@ export function showItemModel(anchor,game,id,opts={}){
       return showModel(anchor,game,{type,id,name,mode:'current',worn:other,modes,captions},
         {angle:-.325,tilt:.261,caption:name});
     }
+  }
+  if(item.potion&&POTIONS[id]){
+    const brew=POTIONS[id],group=brew.group;
+    const list=POTION_IDS.filter(key=>group?POTIONS[key].group===group:!POTIONS[key].group&&POTIONS[key].fx.heal);
+    const captions=Object.fromEntries(list.map(key=>[key,potionLabel(game,key)]));
+    const modes=list.length>1?list.map(key=>[key,POTIONS[key].name]):null;
+    return showModel(anchor,game,{type:'potion',id,name,mode:id,captions,modes},
+      {angle:-.222,tilt:.211,caption:captions[id]});
   }
   if(item.glyph||item.charm){
     const gem=item.glyph||item.charm;
@@ -95,7 +106,7 @@ export function showItemModel(anchor,game,id,opts={}){
     if(recipe&&game.camera.view3d.itemType(recipe.result)){
       const cooked=getItem(recipe.result),mode=id===raw?'raw':'plate';
       const captions={raw:getItem(raw).name,plate:cooked.name+' · Cooking '+recipe.level+
-        (cooked.heal?' · '+cooked.heal+' base HP':'')};
+        (cooked.heal?restored(recipe.result):'')};
       const modes=[['raw','Catch'],['plate','Cooked']];
       return showModel(anchor,game,{type:'serving',id,name,raw,plate:recipe.result,mode,captions,modes},
         {angle:-.241,tilt:.521,animate:true,caption:captions[mode]});
@@ -113,7 +124,7 @@ export function showItemModel(anchor,game,id,opts={}){
   const damage=wear?.grade||0;
   const captions=damage?{current:wear.damage,fresh:'New lure'}:null;
   const modes=damage?[['current','Current'],['fresh','As new']]:null;
-  const caption=opts.caption||captions?.current||name+' · Drag to rotate';
+  const caption=opts.caption||captions?.current||name+(item.heal?restored(id):' · Drag to rotate');
   const subject={type,id,name,mode:'current',damage,captions,modes,...opts.subject};
   return showModel(anchor,game,subject,{angle:rig?.076:-.437,tilt:rig?.19:.328,caption});
 }

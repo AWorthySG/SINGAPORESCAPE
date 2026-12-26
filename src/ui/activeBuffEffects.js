@@ -4,7 +4,7 @@ import { TICK_MS } from '../config.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
 import { PRAYER_BY_ID, STACK_CAP, STACK_SHARE } from '../data/prayers.js';
 import { POTIONS } from '../data/trades.js';
-import { activeEffects } from '../game/statsheet.js';
+import { activeEffects, fxText } from '../game/statsheet.js';
 import { CHI, chiStacks } from '../game/monk.js';
 import { RHYTHM_MAX, RHYTHM_DMG } from '../game/combat.js';
 import { wrathBonus } from '../game/classelements.js';
@@ -75,6 +75,24 @@ function blessingText(game, entry) {
     bits.push(value > 0 ? '+' + share(value) + ' ' + prayerLabels[key] : prayerLabels[key] + ' capped');
   }
   return join(bits) + (tapered ? ' (stacked)' : '');
+}
+
+// The bottle should read the same way as its buff in the HUD. Here
+// the drink is still in the bag, so include its instant heal as well.
+export function potionLabel(game, id) {
+  const def = POTIONS[id];
+  const effects = activeBuffEffect(game, { kind: 'consumable', name: def.name, detail: fxText(def.fx) });
+  const sibling = def.group && Object.keys(game.potions || {}).find(key => key !== id && POTIONS[key]?.group === def.group);
+  const slot = Object.keys(game.potions || {}).find(key => POTIONS[key]?.covers?.includes(def.group));
+  return join([
+    def.name + ' · Herblore ' + def.level,
+    def.style === 'magic' ? 'Magic only' : def.style === 'ranged' ? 'Ranged only' : '',
+    def.fx.heal && 'Restore ' + share(def.fx.heal) + ' HP immediately',
+    effects,
+    def.ms && Math.round(def.ms / 60000) + ' min',
+    slot && 'Already covered by ' + POTIONS[slot].name,
+    sibling && 'Replaces ' + POTIONS[sibling].name,
+  ]);
 }
 
 export function activeBuffEffect(game, entry) {

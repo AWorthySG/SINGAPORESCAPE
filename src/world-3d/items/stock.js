@@ -1,6 +1,7 @@
 // Small pieces live at their true local origin while they are being built.
 // replica normalises them once, for a drop and for the interactive turntable.
 import {tackleForItem} from '../../data/fishingWaters.js';
+import {isBrew,drinkWare} from '../kitchen/teahouse.js';
 import {grilled,joint,grill} from '../kitchen/grill.js';
 import {hasCatchModel} from '../../preview-3d/models/catches.js';
 import {tone,shade,bead,pearl,gold} from './materials.js';
@@ -18,6 +19,7 @@ import {reclaimed} from './recoveries.js';
 import {pottery,ceramic} from './pottery.js';
 import {paperCraft} from './folds.js';
 import {sheet,fibre,paperKind} from './paper.js';
+import {bottled,bottle} from './apothecary.js';
 import {durian} from './durian.js';
 import {seeds} from './botany.js';
 import {rune,seal} from './sigils.js';
@@ -30,6 +32,8 @@ function kind(id,item){
   if(!item||item.equip||item.roundKind||item.tags?.includes('ammo')||id.startsWith('raw_')&&hasCatchModel(id))return '';
   const piece=collectible(id,item);
   if(piece)return piece;
+  if(bottled(id,item))return 'bottle';
+  if(isBrew(id,item))return 'brew';
   if(grilled(id))return 'catchmeal';
   if(/^(raw_chicken|raw_quail|raw_venison|raw_boar_meat|venison|boar_steak|crunchy_drumstick|cooked_chicken|honey_glazed_chicken)$/.test(id))return 'joint';
   if(item.glyph||item.charm)return 'seal';
@@ -81,6 +85,8 @@ export function supply(m,id,item,kind,damage=0){
   switch(kind){
     case 'dish':case 'kite':case 'orchid':case 'furniture':case 'relic':return collected(m,id,item,kind);
     case 'seal':return seal(m,item.glyph||item.charm);
+    case 'bottle':return bottle(m,id,item);
+    case 'brew':return drinkWare(m,id,item);
     case 'catchmeal':return grill(m,id,item);
     case 'joint':return joint(m,id);
     case 'reclaimed':return reclaimed(m,id);
