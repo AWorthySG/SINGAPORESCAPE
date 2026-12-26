@@ -11,8 +11,10 @@ import { parkLandmarks } from '../precincts/reserves.js';
 import { waterways } from '../precincts/waterways.js';
 import { works,ports } from '../precincts/industry.js';
 import { arenas } from '../precincts/arenas.js';
+import { history } from '../precincts/history.js';
+import { civic,towers,campuses } from '../precincts/skyline.js';
 
-const landmarks={...arenas,...works,...ports,...waterways,...parkLandmarks,...retail,...residential,...highStreet};
+const landmarks={...campuses,...civic,...towers,...history,...arenas,...works,...ports,...waterways,...parkLandmarks,...retail,...residential,...highStreet};
 const designs={...estates,...attractions,...districtModels};
 const ready=new Map();
 
