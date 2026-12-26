@@ -13,7 +13,6 @@ import { ITEMS } from '../data/items.js';
 import { isTome } from '../data/classes.js';
 import { wield } from '../preview-3d/classPoses.js';
 import { Mesh } from '../preview-3d/mesh.js';
-import { metal } from '../preview-3d/models/finish.js';
 import { implementInHand } from '../preview-3d/models/tools.js';
 import { badge, bead, stroke, pearl, loop, ink, leather, gleam, gold, silver, steel, sides, tau } from '../preview-3d/models/figure.js';
 import { shade } from './creatures/shapes.js';
@@ -50,6 +49,9 @@ function trophyWeapon(m,eq,c,g,pattern) {
     m.group(0,0,0,.376,()=>shuriken(m,.26,pattern),1,1.278,.307);
   }else if(cls==='monk'||cls==='brawler'){
     m.group(0,0,0,1.133,()=>gauntlet(m,1,eq.weaponType,false,pattern),1,-.341);
+  }else if(cls==='fisher'||cls==='hawker'||cls==='firefighter'||cls==='policeman'){
+    const tilt=cls==='fisher'?-.487:cls==='policeman'?-.337:cls==='hawker'?.287:-.234;
+    m.group(0,0,0,1.391,()=>implementInHand(m,cls,{kit:{pattern},t:0,ready:0,time:0,active:0,release:0}),1,tilt);
   }else if(cls==='wizard'||cls==='sorcerer'){
     m.group(0,0,0,.264,()=>focus(m,cls==='wizard',1.2,pattern),1,-.144,.658);
   }else if(cls==='priest')orb(m,1.2,0,pattern);
@@ -77,7 +79,6 @@ function trophyWeapon(m,eq,c,g,pattern) {
     if(CLASSES.find(x=>x.id===cls)?.weaponName||['merchant','priest','zealot'].includes(cls))
       implementInHand(m,cls,p);
     else wield(m,p);
-    metal(m,0,c);
   }
   return !!m.count;
 }

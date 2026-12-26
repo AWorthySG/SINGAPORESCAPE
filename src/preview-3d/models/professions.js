@@ -164,14 +164,14 @@ function grip(m,p,motion) {
   if (talking && ['speak','sing','announce','echo'].includes(motion)) {
     px=-.081; py=.806; pz=.543; pitch=-.511;
   }
-  const start=id==='tuition_teacher'?-.174:both.has(id)?-.279:-.518, depth=both.has(id)?.511:.218;
+  const start=id==='tuition_teacher'?-.058:both.has(id)?-.092:-.518, depth=both.has(id)?.511:.218;
   const wrist=[
     start+(px-start)*k-.085*r+.186*spread*follow+offset*k+.053*recoil,
     .587+(py-.587)*k+r*(above+(throwing?.329:.143))+.026*stride*(1-a)+recoil*(shake?.139:.053),
     depth+(pz-depth)*k+(back?.167:throwing?-.121:.131)*r+.068*stride*(1-a),
   ];
   if (id==='startup_founder') {
-    wrist[0]+=.154*(1-k);
+    wrist[0]+=.029*(1-k);
     wrist[1]-=.069;
     wrist[2]+=.067;
   }
@@ -194,24 +194,34 @@ function grip(m,p,motion) {
     const h=b*Math.cos(inclin)-z*Math.sin(inclin), d=b*Math.sin(inclin)+z*Math.cos(inclin);
     return [wrist[0]+a*Math.cos(yaw)+d*Math.sin(yaw),wrist[1]+h,wrist[2]-a*Math.sin(yaw)+d*Math.cos(yaw)];
   };
-  arm(m,-1,laptop?touch(-.241,-.063,.138):id==='tuition_teacher'?touch(-.17,.016,.117):wrist,trim);
+  const textbook=id==='tuition_teacher',florist=id==='florist',crate=id==='durian_seller',weight=id==='personal_trainer';
+  const edge=d=>laptop?touch(.241*d,-.061,.124):textbook?touch(.174*d,.014,.099):
+    florist?touch(.189*d,.021,.018):crate?touch(.267*d,-.031,.022):weight?touch(.099*d,-.01,0):wrist;
+  arm(m,-1,edge(-1),trim);
   m.group(...wrist,yaw,()=>implementInHand(m,id,p),1,inclin,roll);
   let hand=[.498-(count?.489:pay?.426:.22)*k+.067*r,
     .536+(pay?.31:tall?.467:brace?.259:.134)*k+.164*r-recoil*.084,
     .263+(count?.489:.319)*k+.14*r-.054*stride*(1-a)];
-  if (both.has(id)&&!pay) {
-    const dist=id==='personal_trainer'?.144:id==='tuition_teacher'?.362:.247;
-    hand=[wrist[0]+dist*Math.cos(yaw),wrist[1]+dist*Math.sin(roll)+.11*recoil,wrist[2]-.067*arc+.114*(turn?k:0)];
+  if (both.has(id)&&!pay) hand=edge(1);
+  if (id==='fisher'&&!pay) {
+    const angle=t*Math.PI*(p.slot==='X'||p.slot==='B'?4:2);
+    hand=touch(.164,.147+.077*Math.sin(angle),.048+.077*Math.cos(angle));
   }
-  if (id==='fisher'&&!pay) hand=[wrist[0]+.177,wrist[1]+.106+.061*Math.sin(14*t)*a,wrist[2]+.089];
+  if (id==='financial_advisor'&&(count||motion==='press')){
+    const tap=.02*Math.sin(27*t);
+    hand=touch(.146-.103*k,.12+tap,.099+.066*(1-k));
+  }
   if (id==='kopitiam_barista') {
     hand=[wrist[0]+.428,Math.max(.26,wrist[1]-.387-.163*k),wrist[2]+.109];
   }
-  if (id==='startup_founder') {
-    hand=touch(.261,-.053,.121);
-  }
+  if(textbook)hand=touch(.241-.072*k,.033+.062*k,.162+.071*k);
   arm(m,1,hand,trim);
-  if (!both.has(id)||pay||id==='tuition_teacher'||id==='startup_founder')
+  if(textbook){
+    const tip=touch(.156-.04*k+.029*Math.sin(31*t)*a,.137+.046*k,.114-.013*k);
+    const tail=hand.map((n,i)=>n+(n-tip[i])*.77);
+    m.rod(...tail,...tip,.017,0xbe3044,7);
+    m.rod(...hand,...tail,.02,gold,7);
+  }else if(!both.has(id)||pay)
     m.group(...hand,-.222-.31*arc,()=>otherTool(m,id),1,pay?-.733*k:.196+.319*k+.346*recoil,
       (id==='tuition_teacher'?.863:.24)*k);
 }

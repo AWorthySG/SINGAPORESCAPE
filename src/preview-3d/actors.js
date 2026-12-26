@@ -1,5 +1,4 @@
 import { shoe } from './models/shoes.js';
-import { metal } from './models/finish.js';
 import { vehicle } from './models/vehicles.js';
 import { wield, ease } from './classPoses.js';
 import { smile, boots, sides, tau, skin, pearl as cream, gold, gleam as glint, ink, brass, leather } from './models/figure.js';
@@ -53,12 +52,11 @@ export function hero(m, p = {}) {
         smile(m, hurt);
         costume(m, id, time, walk,p.kit,{stride,release,tuck});
         const hands=p.gather&&!axe?work:wield;
-        const start=m.count,kit=p.gather?null:p.kit;
+        const kit=p.gather?null:p.kit;
         const grip=kit?.grip||id;
         hands(m, {id:grip, kit, time, skill:skillId, t:swing, ready, release, active, stride, tuck,
           work:p.gather,implement:p.implement,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:p.bank,
           side, both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[kit?.outfit||id][2]});
-        if (kit?.main && !['ranger','archer','wizard','sorcerer','priest','zealot','dancer','rogue','pistoler','sniper','ns_regular','corsair','brawler','ninja','monk','swordsman','knight','gladiator','samurai','paladin','berserker','juggernaut','lancer','halberdier'].includes(grip)) metal(m,start,kit.main);
       }, 1, lean, -.047 * stride * (1-active));
     });
   }, 1, tau * ease(dodge, 0, 1), roll);
