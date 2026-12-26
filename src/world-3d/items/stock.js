@@ -15,6 +15,7 @@ import {wildItem} from './wilds.js';
 import {coral,glassPieces,beads,shell,weed} from './shore.js';
 import {harvest,harvested} from './harvest.js';
 import {reclaimed} from './recoveries.js';
+import {pottery,ceramic} from './pottery.js';
 import {durian} from './durian.js';
 import {seeds} from './botany.js';
 import {rune,seal} from './sigils.js';
@@ -41,6 +42,7 @@ function kind(id,item){
   if(item.tool)return item.tool==='divegear'?'dive':'tool';
   if(tackleForItem(id))return item.tags?.includes('bait')?'bait':'lure';
   if(id==='rescue_durian'||(item.tags?.includes('crop')&&id.endsWith('durian')))return 'durian';
+  if(ceramic(id))return 'pottery';
   if(harvested(id))return 'harvest';
   if(id==='bread'||item.tags?.includes('rescued'))return 'reclaimed';
   if(item.tags?.includes('field_find'))return 'find';
@@ -78,6 +80,7 @@ export function supply(m,id,item,kind,damage=0){
     case 'catchmeal':return grill(m,id,item);
     case 'joint':return joint(m,id);
     case 'reclaimed':return reclaimed(m,id);
+    case 'pottery':return pottery(m,id);
     case 'harvest':return harvest(m,id);
     case 'durian':return durian(m,id);
     case 'rune':return rune(m,id);

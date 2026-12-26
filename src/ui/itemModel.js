@@ -31,6 +31,14 @@ export function showItemModel(anchor,game,id,opts={}){
     return showModel(anchor,game,{type:'appliance',id,name,mode:'active',modes},
       {angle:-.413,tilt:.349,caption:name+' · Preview only'});
   }
+  const line=game.camera.view3d.itemSeries?.(id);
+  if(line){
+    const {pieces,title}=line;
+    const caption=title?title+' · '+name:name;
+    const subject={type:'series',name,id,mode:id,open:false,
+      pieces:pieces.map(q=>({...q,name:getItem(q.id).name}))};
+    return showModel(anchor,game,subject,{angle:-.291,tilt:.354,caption});
+  }
   if(item.tags?.includes('furniture')){
     const animate=id==='heartwood_rocking_chair'||id==='moonwood_wayang_stage';
     return showModel(anchor,game,{type:'furniture',id,name},{animate,angle:-.465,tilt:.313,caption:name});

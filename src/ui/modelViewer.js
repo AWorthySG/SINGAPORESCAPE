@@ -151,6 +151,32 @@ export function showModel(after,game,subject,opts={}) {
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',modes[i][0]===subject.mode));
   }
   const caption=element(root,'p','caption',opts.caption||'Drag to rotate');
+  if(subject.type==='series'){
+    const row=element(root,'div','controls');
+    const pieces=subject.pieces;
+    let i=pieces.findIndex(p=>p.id===subject.id);
+    const update=()=>{
+      const piece=pieces[i];
+      lift.hidden=!piece.open;
+      lift.textContent=subject.open?'Replace lid':'Lift lid';
+      lift.setAttribute('aria-pressed',subject.open);
+      caption.textContent=piece.id===subject.id?opts.caption:'Collection preview · '+piece.name;
+      canvas.setAttribute('aria-label',caption.textContent+' in 3D. Drag to turn.');
+      subject.mode=piece.id;
+      subject.bounds=null;
+      draw();
+    };
+    if(pieces.length>1){
+      const pick=element(row,'select');
+      pick.setAttribute('aria-label','Preview another piece from the same collection');
+      pieces.forEach((p,j)=>pick.add(new Option((p.id===subject.id?'Selected':p.label)+' · '+p.name,String(j))));
+      pick.value=String(i);
+      pick.onchange=()=>{i=Number(pick.value);subject.open=false;update();};
+    }
+    const lift=key(row,'Lift lid',()=>{subject.open=!subject.open;update();});
+    lift.hidden=!pieces[i].open;
+    lift.setAttribute('aria-pressed',false);
+  }
   if(parts) {
     const row=element(root,'div','controls');
     const toggle=key(row,'Preview break',()=>{subject.break=!subject.break;update();});

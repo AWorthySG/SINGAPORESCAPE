@@ -1,5 +1,6 @@
 import { canDisplayItem } from './replica.js';
 import { hasRelative } from './items/bycatch.js';
+import { itemSeries } from './items/series.js';
 import { hasCatchModel } from '../preview-3d/models/catches.js';
 import { Reflection } from './reflection.js';
 // One presentation of the live Adventure. The 2.5D and 3D views share the
@@ -79,6 +80,7 @@ export class WorldScene {
     } catch (error) {
       this.dispose(); throw error;
     }
+    this.view.itemSeries=itemSeries;
     this.view.itemType=id=>hasCatchModel(id)&&id.startsWith('raw_')?'catch':hasRelative(id)?'bycatch':canDisplayItem(id)?'gear':null;
     this.view.portrait=(ctx,pose)=>{
       try {
@@ -203,7 +205,7 @@ export class WorldScene {
     } finally { g.restore(); }
   }
   dispose() {
-    this.view.itemType=this.view.arena=this.view.portrait=this.view.stage=null;
+    this.view.itemSeries=this.view.itemType=this.view.arena=this.view.portrait=this.view.stage=null;
     this.canvas.removeEventListener('webglcontextlost',this.onLost);
     this.ground?.clear();
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
