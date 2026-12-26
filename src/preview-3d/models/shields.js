@@ -125,10 +125,13 @@ function round(m,p){
     const count=shell?6:large?12:8;
     for(let i=0;i<count;i++)m.group(0,0,0,0,()=>{
       if(shell){
-        m.rod(0,.143,.183,0,.143,.215,.05,brass,10);
-        m.rod(0,.143,.215,0,.143,.235,.043,gold,10);
-        m.rod(0,.143,.23,0,.143,.242,.021,leather,8);
-        bead(m,0,.143,.242,.014,p.gem);
+        // Overlapping cast-off tiger pistol shrimp plates and the
+        // pointed, serrated outer edge described by the armourer.
+        for(let j=0;j<3;j++){
+          m.ellipsoid(0,.105+j*.036,.221-j*.003,.056+j*.008,.034,.026,j===1?0xffd19d:0xe76f51,9,5);
+        }
+        petal(m,0,.169,.234,.048,.106,0xd14e2f,-.244);
+        m.rod(-.068,.173,.21,-.001,.191,.243,.008,pearl,5);
       }else{
         if(p.rank>1||large)petal(m,0,r*.434,.222,.027,r*.38,i%2?p.shadow:p.gem,.09);
         bead(m,0,r*.83,.191,.014,i%2?gleam:p.edge);

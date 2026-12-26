@@ -224,7 +224,14 @@ function knits(m,p,d,rack){
       if(plate||polar)m.ellipsoid(x,y+.016,.055,.017,.028,.014,polar?0xf0a280:p.shine,6,4);
     }
   }
-  if(polar)m.ellipsoid(0,-.019,.095,.051,.041,.012,0xef9d77,8,5);
+  if(p.base==='raid_forge_grips'){
+    for(let i=0;i<3;i++){
+      const y=.136-i*.061;
+      m.block(0,y,.081,.159,.063,.053,i===1?0xa45727:p.edge,.009);
+      for(const f of sides)bead(m,f*.059,y,.112,.011,p.gem);
+    }
+    for(let i=-1;i<=1;i++)m.ellipsoid(i*.055,-.064,.068,.033,.041,.033,p.edge,7,4);
+  }else if(polar)m.ellipsoid(0,-.019,.095,.051,.041,.012,0xef9d77,8,5);
   else if(snow)snowCrystal(m,0,-.011,.104,.119,pearl);
   else if(p.season==='bauble'){
     bead(m,0,.116,.104,.058,p.gem);
@@ -280,6 +287,12 @@ function footwear(m,d,p){
       m.ellipsoid(0,0,.017,.013,.046,.009,p.gem,7,4);
     },1,0,-f*.227);
     bead(m,0,.057,-.151,.042,pearl);
+  }else if(p.base==='raid_tempest_treads'){
+    m.group(d*.104,.041,-.018,d*Math.PI/2,()=>{
+      for(let j=0;j<4;j++)petal(m,0,0,.023,.029,.193-.023*j,j%2?p.gem:p.edge,-d*(.464+j*.379));
+      inlay(m,0,0,.041,.047,p);
+    });
+    stroke(m,[[.031,.138,.067],[-.033,.084,.091],[.019,.076,.111],[-.025,.021,.167]],.014,p.gem);
   }else if(plate){
     for(let i=0;i<3;i++){
       const z=.124-i*.051;

@@ -1,3 +1,4 @@
+import {wornPendant} from './jewels.js';
 import {fishingPack} from './offhand.js';
 import {jacketShape,hem} from './apparel.js';
 import {headpiece} from './hats/gear.js';
@@ -317,6 +318,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
   });
   if (detail==='quiver'||aux?.quiver) backQuiver(m,id,{time,walk,...motion},aux?.quiver?aux:null,covered);
   if(aux?.box)fishingPack(m,aux,motion.stride||0,covered);
+  if(!look&&kit?.pendant)wornPendant(m,kit.pendant,{time,walk,...motion});
   if (kit?.scarf) scarf(m,kit.scarf,time,walk);
   if(covered){
     mantle(m,id,{time,walk,...motion},dark,kit?.cape||cloth,cut==='mantle'?gold:edge);

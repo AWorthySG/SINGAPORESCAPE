@@ -109,6 +109,16 @@ export function headpiece(m,p){
     });
   }else if(p.family==='dancewear'||p.base==='raid_straits_crown'||(p.family==='robes'&&p.kind==='monsoon')){
     royal(m,p,p.base==='raid_straits_crown'?9:6+p.rank);
+    if(p.base==='raid_straits_crown'){
+      m.ellipsoid(0,.076,.404,.103,.122,.032,p.shadow,12,6);
+      m.rod(0,.017,.443,0,.151,.443,.014,p.gem);
+      m.rod(-.052,.101,.443,.052,.101,.443,.012,p.gem);
+      bead(m,0,.153,.443,.022,p.gem);
+      for(const d of sides){
+        m.rod(0,.017,.443,.062*d,.055,.443,.016,p.gem);
+        petal(m,d*.055,.046,.443,.016,.046,p.gem,-.463*d);
+      }
+    }
     if(p.rank>2)for(const d of sides){
       m.rod(d*.342,.037,.163,d*.418,-.092,.153,.009,p.edge,5);
       bead(m,d*.419,-.105,.154,.035,p.gem);

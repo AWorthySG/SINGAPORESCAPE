@@ -1,3 +1,4 @@
+import {jewellery} from '../preview-3d/models/jewels.js';
 import {shield} from '../preview-3d/models/shields.js';
 import {jacketShape,hem,pairOfGloves,pairOfBoots} from '../preview-3d/models/apparel.js';
 import {headpiece} from '../preview-3d/models/hats/gear.js';
@@ -91,13 +92,7 @@ function armour(m,id,eq,c,g) {
       return shield(m,p);
     }
     case 'ring':
-    case 'amulet': {
-      const ring=eq.slot==='ring';
-      loop(m,0,.061,0,ring?.212:.234,ring?.214:.337,ring?.042:.021,gold,21);
-      if(!ring)for(let i=0;i<15;i++)bead(m,.232*Math.sin(tau*i/15),.061+.337*Math.cos(tau*i/15),0,.026,c);
-      medallion(m,0,ring?.274:-.231,0,ring?.11:.159,g,5+seedOf(id)%4);
-      break;
-    }
+    case 'amulet': return jewellery(m,patternFor(id),eq.slot==='ring');
     case 'cape':
       for(let j=0;j<9;j++){
         const x=j-4,h=.819-.016*x*x;

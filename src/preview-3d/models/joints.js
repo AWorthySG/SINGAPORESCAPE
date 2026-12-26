@@ -1,3 +1,4 @@
+import {wornRing} from './jewels.js';
 import {handGear,shoulder} from './apparel.js';
 import { leather, gold, skin } from './figure.js';
 
@@ -19,12 +20,17 @@ export function arm(m, side, hand, trim, pose) {
     m.ellipsoid(side*.421,.715,.027,.139,.125,.157,trim,8,4);
     m.ellipsoid(side*.423,.72,.181,.034,.034,.022,gold,6,3);
   }
-  if(m.attire?.bracers){
+  const ring=side<0&&m.attire?.signet;
+  if(m.attire?.bracers||ring){
     // Local +Y runs from the fist to the elbow. Use the same axes as a
     // forearm segment, including when the hand is above the head.
     const u=elbow[0]-x,v=elbow[1]-y,w=elbow[2]-z;
-    m.group(x,y,z,Math.atan2(u,w),()=>handGear(m,side,m.attire.bracers),1,Math.atan2(Math.hypot(u,w),v));
-  }else{
+    m.group(x,y,z,Math.atan2(u,w),()=>{
+      if(m.attire.bracers)handGear(m,side,m.attire.bracers);
+      if(ring)wornRing(m,ring,side);
+    },1,Math.atan2(Math.hypot(u,w),v));
+  }
+  if(!m.attire?.bracers){
     m.ellipsoid(.73*x+.27*elbow[0],.73*y+.27*elbow[1],.73*z+.27*elbow[2],.088,.086,.085,trim,8,5);
     m.ellipsoid(x,y,z,.104,.105,.101,skin,10,6);
   }
