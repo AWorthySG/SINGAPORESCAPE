@@ -33,16 +33,19 @@ export function bindMesh(gl,buffer) {
   }
 }
 
-const vertex=`
+const vertex=sun=>`
   attribute vec3 position, normal, colour;
-  uniform vec3 eye, right, up, forward, origin;
-  uniform vec2 turn;
+  attribute vec3 origin;
+  attribute vec2 turn;
+  uniform vec3 eye, right, up, forward;
+  ${sun?.vertex||''}
   uniform float parallelView;
   uniform vec2 focal, outline;
   varying mediump vec3 paint, n, view;
   void main() {
     vec3 p=vec3(turn.x*position.x+turn.y*position.z,length(turn)*position.y,
       -turn.y*position.x+turn.x*position.z)+origin-eye;
+    ${sun?'sunlight=sunUV(p+eye);':''}
     float d=dot(p,forward);
     vec3 nrm=vec3(turn.x*normal.x+turn.y*normal.z,length(turn)*normal.y,
       -turn.y*normal.x+turn.x*normal.z);
@@ -58,11 +61,13 @@ const vertex=`
       view=-forward;
     }
   }`;
-const fragment=`
+const fragment=sun=>`
   precision mediump float;
   varying mediump vec3 paint, n, view;
   uniform float ink;
   uniform vec3 tint;
+  ${sun?.fragment||''}
+  ${sun?'uniform vec3 mist; uniform float haze;':''}
   void main() {
     if (ink>0.5) { gl_FragColor=vec4(.105,.091,.168,1.); return; }
     vec3 N=normalize(n), V=normalize(view);
@@ -77,18 +82,25 @@ const fragment=`
     colour+=paint*vec3(.129,.068,.024)*max(0.,-N.y);
     colour+=vec3(.12,.105,.069)*gloss+.21*rim*max(key,0.);
     colour=mix(colour,vec3(.113,.081,.177),.42*rim);
-    gl_FragColor=vec4(colour*tint,1.);
+    vec3 lit=colour*tint;
+    ${sun?`
+      float shade=shadeAt(.00185+.0024*(1.-max(key,0.)));
+      lit*=1.-shade*vec3(.197,.168,.092);
+      float fog=smoothstep(haze+.5,haze+25.,length(view));
+      lit=mix(lit,mist,fog*.93);
+    `:''}
+    gl_FragColor=vec4(lit,1.);
   }`;
 
 // Stamp visible fragments, then inflate the silhouette into untouched pixels.
 // Internal details (fingers, eyes, seams) never receive a second black border.
 // Only bit 1 is borrowed, leaving bit 0 for the moving ground shadows.
 export class Painter {
-  constructor(gl) {
-    this.gl=gl;
-    this.p=program(gl,vertex,fragment);
+  constructor(gl,sun=null) {
+    this.gl=gl; this.sun=sun;
+    this.p=program(gl,vertex(sun),fragment(sun),['position','normal','colour','origin','turn']);
     this.stencil=gl.getContextAttributes().stencil;
-    this.u=uniforms(gl,this.p,'eye right up forward focal outline ink tint origin turn parallelView');
+    this.u=uniforms(gl,this.p,'eye right up forward focal outline ink tint parallelView sunGrid canopy softness mist haze');
   }
   begin(cam,tint) {
     const {gl,u}=this;
@@ -96,6 +108,13 @@ export class Painter {
     viewpoint(gl,u,cam);
     gl.uniform3fv(u.tint,tint);
     gl.uniform1f(u.parallelView,cam.parallelView?1:0);
+    gl.uniform2f(u.outline,0,0);
+    gl.uniform1f(u.ink,0);
+    if(this.sun){
+      this.sun.bind(u,cam);
+      gl.uniform3fv(u.mist,cam.mist||[1,1,1]);
+      gl.uniform1f(u.haze,cam.parallelView?90:cam.distance*.88);
+    }
   }
   draw(cam,start,count,width=1.3,tint=[1,1,1]) {
     if (!count) return;
@@ -104,8 +123,8 @@ export class Painter {
   }
   instance(cam,start,count,width,x=0,y=0,z=0,yaw=0,scale=1) {
     const {gl,u}=this;
-    gl.uniform3f(u.origin,x,y,z);
-    gl.uniform2f(u.turn,Math.cos(yaw)*scale,Math.sin(yaw)*scale);
+    gl.vertexAttrib3f(3,x,y,z);
+    gl.vertexAttrib2f(4,Math.cos(yaw)*scale,Math.sin(yaw)*scale);
     const border=this.stencil && width>0;
     if (border) {
       gl.enable(gl.STENCIL_TEST);
@@ -113,8 +132,6 @@ export class Painter {
       gl.stencilFunc(gl.ALWAYS,2,2);
       gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);
     }
-    gl.uniform2f(u.outline,0,0);
-    gl.uniform1f(u.ink,0);
     gl.drawArrays(gl.TRIANGLES,start,count);
     if (!border) return;
     gl.stencilFunc(gl.EQUAL,0,2);
@@ -126,5 +143,7 @@ export class Painter {
     gl.depthMask(true);
     gl.stencilMask(255);
     gl.disable(gl.STENCIL_TEST);
+    gl.uniform2f(u.outline,0,0);
+    gl.uniform1f(u.ink,0);
   }
 }

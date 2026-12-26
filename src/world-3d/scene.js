@@ -4,6 +4,7 @@ import { TILE } from '../config.js';
 import { motionOK } from '../render/juice.js';
 import { Mesh } from '../preview-3d/mesh.js';
 import { Painter, bindMesh } from '../preview-3d/paint.js';
+import { Sun } from './sun.js';
 import { IslandView } from './view.js';
 import { Instances, Shadows } from './instances.js';
 import { Surfaces } from './surface.js';
@@ -25,7 +26,7 @@ function sunlight(game,clock,weather) {
   const sunset=Math.sin(day*Math.PI);
   const dim=wet*.089;
   const tint=[1-.333*night+.04*sunset-dim,1-.302*night-.055*sunset-dim,1-.127*night-.09*sunset-dim];
-  return {clock,night,tint,mist:[.166+.501*day+.16*sunset,.279+.571*day,.45+.52*day],
+  return {clock,night,tint,wet,mist:[.166+.501*day+.16*sunset,.279+.571*day,.45+.52*day],
     actor:tint.map(c=>.27+.73*c)};
 }
 
@@ -42,8 +43,10 @@ export class WorldScene {
     this.onLost=()=>{ if (renderer.three===this) renderer.leave3D(Error('Lost the 3D graphics context')); };
     canvas.addEventListener('webglcontextlost',this.onLost);
     try {
-      this.painter=new Painter(gl);
-      this.surface=new Surfaces(gl);
+      this.small=this.game.deviceProfile?.detected==='phone';
+      this.sun=new Sun(gl);
+      this.painter=new Painter(gl,this.sun);
+      this.surface=new Surfaces(gl,this.sun);
       this.ground=new Ground(renderer,this.surface);
       this.art=new Illustrations(this.surface);
       this.instances=new Instances(this.painter);
@@ -101,24 +104,36 @@ export class WorldScene {
     const {radius,x,z}=view;
     this.bounds=[Math.floor(x-radius),Math.floor(z-radius),Math.ceil(x+radius),Math.ceil(z+radius)];
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
-    surface.start(view,this.light);
-    this.ground.draw(view);
-    this.instances.begin();
+    view.mist=this.light.mist;
+    this.instances.begin(this);
     mesh.reset(); figures.reset(); this.locations.clear();
     art.begin(view,now); shadows.begin(game.world); overlay.begin(this); marks.begin(this);
     prepareHero(this,frame,dt);
     marks.prepare();
     characters(this);
     companions(this);
+    figures.coarse=game.lowFx||game.fxTrim||this.small?1:0;
     scenery(this);
+    figures.coarse=0;
     drawHero(this);
     effectLayer(this);
+    if(figures.count){
+      gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
+      gl.bufferData(gl.ARRAY_BUFFER,figures.buffer,gl.STREAM_DRAW);
+    }
+    this.instances.prepare();
+    this.sun.cast(this);
+    surface.start(view,this.light);
+    this.ground.draw(view);
     shadows.draw(view);
     marks.draw(view);
     this.instances.draw(view,this.light.tint);
     surface.start(view,this.light);
     art.draw();
-    this.batch(figures,game.lowFx?0:1.37,this.light.actor);
+    if(figures.count){
+      bindMesh(gl,this.stream);
+      this.painter.draw(view,0,figures.count,game.lowFx?0:1.37,this.light.actor);
+    }
     this.batch(mesh,0,[1,1,1]);
     this.present(ctx);
   }

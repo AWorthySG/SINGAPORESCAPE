@@ -81,6 +81,7 @@ export class Mesh {
   // to the next ring, and optional depth, front dip and lateral offset.
   // Bevels keep separate normals at hard folds, domes blend across rows.
   lathe(rows,n=20,smooth=false) {
+    if (this.coarse&&n>10) n=Math.min(n,this.coarse===2?10:16);
     const around=ring(n);
     const slope=(a,b)=>Math.atan2(a[1]-b[1],b[0]-a[0]);
     const edge=rows.slice(1).map((r,i)=>slope(rows[i],r));
@@ -153,6 +154,7 @@ export class Mesh {
   }
   // Bevelled rectangular profile for leather goods, armour and bodywork.
   block(x,y,z,w,h,d,col,r=.035) {
+    if(this.coarse===2||this.coarse&&Math.min(w,h,d)<.045)return this.box(x,y,z,w,h,d,col);
     r=Math.min(r,w*.48,h*.48,d*.48);
     const u=w*.5,v=h*.5,k=d*.5;
     const corners=[[-1,1],[1,1],[1,-1],[-1,-1]];
@@ -189,6 +191,12 @@ export class Mesh {
     this.quad(i,g,p,u,col); this.quad(j,o,e,a,col);
   }
   ellipsoid(x,y,z,rx,ry,rz,col,n=12,stacks=8) {
+    if(!(rx>0&&ry>0&&rz>0))return;
+    if(this.coarse){
+      const small=Math.max(rx,ry,rz)<.086;
+      n=Math.min(n,this.coarse===2?(small?5:8):small?6:12);
+      stacks=Math.min(stacks,this.coarse===2?(small?3:5):small?4:7);
+    }
     const around = ring(n);
     const add = (i,s,c) => {
       const point = around[i], a=point[0]*c, b=point[1]*c;
@@ -205,6 +213,8 @@ export class Mesh {
     }
   }
   frustum(x,y,z,b,t,h,col,n=16) {
+    if(!h)return;
+    if(this.coarse&&n>8)n=Math.min(n,this.coarse===2?8:12);
     const around=ring(n), lo=y-h/2, hi=y+h/2, slope=(b-t)/h;
     const add = (i,r,at,cap=0) => {
       const a=around[i][0], c=around[i][1];
@@ -222,9 +232,10 @@ export class Mesh {
     }
   }
   rod(x,y,z,u,v,w,r,col,n=8) {
+    if(this.coarse&&r<.064)n=Math.min(n,this.coarse===2?4:6);
     const dx=u-x, dy=v-y, dz=w-z, h=Math.hypot(dx,dy,dz);
     if (h<.00001) return;
     this.group((x+u)/2,(y+v)/2,(z+w)/2,Math.atan2(dx,dz),
-      () => this.frustum(0,0,0,r,r,h,col,n), 1, Math.acos(dy/h));
+      () => this.frustum(0,0,0,r,r,h,col,n), 1, Math.acos(Math.max(-1,Math.min(1,dy/h))));
   }
 }

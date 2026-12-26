@@ -124,7 +124,7 @@ export class Illustrations {
     const top=this.view.onScreen(x+ax,y+ay,z+az),base=this.view.onScreen(x,y,z);
     if (!base||!top) return null;
     texturedFace(this.mesh,[x-dx+ax,y+ay,z-dz+az],[x+dx+ax,y+ay,z+dz+az],
-      [x+dx,y,z+dz],[x-dx,y,z-dz],flip?pic.u1:pic.u0,pic.v0,flip?pic.u0:pic.u1,pic.v1,tint);
+      [x+dx,y,z+dz],[x-dx,y,z-dz],flip?pic.u1:pic.u0,pic.v0,flip?pic.u0:pic.u1,pic.v1,tint,tint,-1);
     return {base,top,w:w*Math.max(base.scale,top.scale),h:Math.max(1,base.y-top.y)};
   }
   draw() { this.surface.moving(this.mesh,this.texture); }

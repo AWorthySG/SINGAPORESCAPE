@@ -120,7 +120,8 @@ function locals(scene,n) {
   const heroAlly=n.ally&&n.follower;
   const active=n.alive&&!n.stunTicks;
   const swing=active?clamp(n.swingProgress?.()||0,0,1):0;
-  const walk=active&&n.isMoving?1:0, hurt=hurtOf(n);
+  const walk=active&&n.isMoving?1:0;
+  const hurt=clamp((scene.renderer._heldHurt(n,scene.now)||0)/HURT_MS,0,1);
   const dying=n.alive?0:clamp(1-n.deathT/420,0,1);
   const show=scale*Math.max(.03,1-dying*dying);
   let yaw=yawOf(n.facing);
@@ -137,8 +138,10 @@ function locals(scene,n) {
   const model=speciesFor(n);
   const parts=(boss||n.champion)?partFrame(scene,n):null;
   const calling=n.raidResident&&n.callUntil>game.tickCount;
-  const moving=walk||swing||hurt||dying||focused||calling||n.windup;
-  const detail=focused||parts||boss&&d<12||(d<7&&scene.detail++<(game.lowFx?6:18));
+  const moving=walk||swing||hurt||dying||calling||n.windup;
+  const essential=focused||parts||n.arenaGhost||heroAlly&&swing;
+  const detail=essential||(d<(moving||boss?11:6.6)&&scene.detail<scene.actorBudget&&figures.count<scene.vertexBudget);
+  if(detail)scene.detail++;
   let w=show,h=show,box;
   if(n.heroLook?.jobClass&&n.heroLook.weapon&&n.arenaGhost) {
     const vehicle=n.arenaGhost.mounted;
@@ -152,16 +155,19 @@ function locals(scene,n) {
       if (heroAlly) worthling(m,{time:t,walk,swing,hurt});
       else creature(m,model,n,t,walk,swing,hurt,calling,parts);
     };
-    if (detail||moving&&d<10||heroAlly&&swing) {
+    if (detail) {
+      figures.coarse=essential?0:scene.small||game.lowFx||game.fxTrim||d>4.35?1:0;
       figures.group(x,y,z,yaw,()=>build(figures),s,-hurt*.135,dying*1.35);
+      figures.coarse=0;
     } else {
-      const family=model?.name||model?.key||n.def.family||n.npcId;
+      const family=heroAlly?'worthling':model?.name||model?.key||n.def.family||n.npcId;
       const key='npc/'+family+'/'+n.def.color+'/'+(n.def.fieldTint||'');
       const bob=scene.calm?0:walk?.043*Math.abs(Math.sin(t*11)):.013*Math.sin(t*3.6);
+      const push=scene.calm?0:.156*Math.sin(swing*Math.PI)-.096*hurt;
       instances.put(key,m=>{
         if (heroAlly) worthling(m,{});
         else creature(m,model,n,0,0,0,0);
-      },x,y+bob,z,yaw,s);
+      },x+push*Math.sin(yaw),y+bob,z+push*Math.cos(yaw),yaw,s);
     }
   } else {
     const pic=art.npc(n,game);
@@ -214,7 +220,21 @@ export function characters(scene) {
   const {game,view,shadows,figures,overlay}=scene;
   const near=game.viewportNpcs?game.viewportNpcs(...scene.bounds):game.nearbyNpcs();
   scene.detail=0;
-  for (const n of near) locals(scene,n);
+  scene.actorBudget=game.lowFx?3:game.fxTrim||scene.small?6:game.photoMode?21:13;
+  scene.vertexBudget=game.lowFx?34000:game.fxTrim||scene.small?64000:152000;
+  // Sort a separate list. The simulation's candidate order is also used
+  // by auto-targeting, and must never depend on the camera or quality.
+  const {x:px,z:pz}=scene.heroPos;
+  const priority=n=>{
+    const dx=n.x+.5-px,dz=n.y+.5-pz;
+    return dx*dx+dz*dz-(n.target===game.player||n.allyTarget?38:0)
+      -(n.windup||n.raidResident&&n.callUntil>game.tickCount?28:0)-(n.def?.boss?44:0);
+  };
+  const actors=scene.visibleActors??=[];
+  actors.length=0;
+  for(const n of near)actors.push(n);
+  actors.sort((a,b)=>priority(a)-priority(b));
+  for(const n of actors)locals(scene,n);
   const visitors=!game.world.country&&game.sharedIsland?.visible();
   if (!visitors?.length) return;
   for (const p of visitors) {
@@ -229,7 +249,7 @@ export function characters(scene) {
     shadows.at(x,z,.481,.314);
     const draw=m=>hero(m,{time:t,classId:p.cls,walk:p.activity==='walk'?1:0,
       swing:work?t/.63%1:swing,gather:work,travel:t*2});
-    if (p.selected||scene.detail++<24) figures.group(x,y,z,yaw,()=>draw(figures),s);
+    if (p.selected||scene.detail++<scene.actorBudget+2) figures.group(x,y,z,yaw,()=>draw(figures),s);
     else scene.instances.put('friend/'+p.cls,m=>hero(m,{classId:p.cls}),x,y,z,yaw,s);
     const top=view.onScreen(x,y+s*1.75,z);
     if (!top) continue;

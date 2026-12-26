@@ -46,7 +46,7 @@ export class IslandView extends Camera {
     this.right=[c,0,-s];
     this.up=[-s*u,v,-c*u];
     this.forward=[-s*v,-u,-c*v];
-    const d=this.zoom/camera.zoomMul;
+    const d=this.distance=this.zoom/camera.zoomMul;
     this.focal=Math.min(h*1.018,w*1.47);
     // Keep the character and its movement indicator above the command deck.
     const centre=.49-d*.048;

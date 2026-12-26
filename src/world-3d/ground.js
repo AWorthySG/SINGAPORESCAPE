@@ -23,8 +23,25 @@ function geometry(w,x0,z0,mesh) {
     const p=[[x,E(e,e),z],[x+1,E(1-e,e),z],[x+1,E(1-e,1-e),z+1],[x,E(e,1-e),z+1]];
     const slope=p[3][1]-p[1][1];
     const col=slope>.1?0xe4e4f8:0xffffff;
-    texturedFace(mesh,...p,u,v,u+1/N,v+1/N,col,col,isWater?1:0);
-    if (isWater) continue;
+    if(isWater) {
+      // Shared corner weights keep the shallow-water colour and foam
+      // continuous across patch boundaries. Piers receive a wet edge too.
+      const land=(dx,dz)=>w.terrainAt(x+dx,z+dz)!==TERRAIN.WATER||w.boardwalkAt(x+dx,z+dz);
+      const north=land(0,-1),west=land(-1,0),south=land(0,1),east=land(1,0);
+      const bank=[north||west||land(-1,-1),north||east||land(1,-1),
+        south||east||land(1,1),south||west||land(-1,1)];
+      const point=i=>mesh.vertex(...p[i],u+(i===1||i===2?1/N:0),v+(i>=2?1/N:0),1+Number(bank[i]),col);
+      if(bank.every(Boolean)){
+        for(let i=0;i<4;i++){
+          point(i);point((i+1)%4);
+          mesh.vertex(x+.5,E(.5,.5),z+.5,u+.5/N,v+.5/N,1.382,col);
+        }
+      }else{
+        point(0);point(1);point(2);point(0);point(2);point(3);
+      }
+      continue;
+    }
+    texturedFace(mesh,...p,u,v,u+1/N,v+1/N,col,col);
     for (let i=0;i<4;i++) {
       const a=p[i],b=p[(i+1)%4],dx=b[0]-a[0],dz=b[2]-a[2];
       const nx=x+dz,nz=z-dx;
@@ -98,7 +115,7 @@ export class Ground {
     r.tfx ||= new TerrainFx();
     if (r.groundTex===undefined) r.groundTex=r._loadGroundTextures();
     const desired=r.groundTex?.ready?2:1;
-    const radius=view.radius+6, limit=r.game.lowFx?20:36;
+    const radius=view.radius+6, limit=r.game.lowFx?22:r.game.deviceProfile?.detected==='phone'?27:36;
     const chunks=[];
     for (let z=Math.max(0,Math.floor((view.z-radius)/N)*N);z<Math.min(w.height,view.z+radius);z+=N)
       for (let x=Math.max(0,Math.floor((view.x-radius)/N)*N);x<Math.min(w.width,view.x+radius);x+=N) {
@@ -106,7 +123,7 @@ export class Ground {
         const offset=dx*view.right[0]+dz*view.right[2];
         const forward=dx*view.forward[0]+dz*view.forward[2];
         const d=Math.hypot(dx,dz);
-        if (d>radius+6 || forward<-view.zoom-10 || Math.abs(offset)>(view.zoom+forward)*view.width/(2*view.focal)+16) continue;
+        if (d>radius+6 || forward<-view.distance-10 || Math.abs(offset)>(view.distance+forward)*view.width/(2*view.focal)+16) continue;
         chunks.push({x,z,d});
       }
     chunks.sort((a,b)=>a.d-b.d);
