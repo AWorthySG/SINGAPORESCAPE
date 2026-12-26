@@ -80,7 +80,7 @@ function net(m,lod) {
     if(j%3===0)bead(m,...pt(j,1),.086,clay);
   }
 }
-function kelong(m,lod) {
+export function kelong(m,lod) {
   ripple(m,0,0,2.087,1.573,lod);
   dock(m,0,.719,-.012,3.298,2.156,lod);
   m.box(-.603,1.417,-.154,1.776,1.238,1.309,cedar);
@@ -110,7 +110,7 @@ function hoist(m,t){
     }
   });
 }
-function lifeguard(m,lod) {
+export function lifeguard(m,lod) {
   corners(1.027,.936,(x,z)=>{
     pillar(m,x,z,.033,2.197,.063,clay,cream);
     m.rod(x,.153,z,-x,1.014,z,.047,teak,6);

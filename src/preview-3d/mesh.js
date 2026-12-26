@@ -90,8 +90,10 @@ export class Mesh {
       if (!r[1]) return i===0?-Math.PI/2:Math.PI/2;
       return Math.abs(a-b)<1.1?(a+b)*.5:null;
     });
+    let colour=rows[0][3];
     for (let j=0;j<edge.length;j++) {
-      const lo=rows[j],hi=rows[j+1],colour=lo[3];
+      const lo=rows[j],hi=rows[j+1];
+      colour=lo[3]??colour;
       const point=(k,i)=>{
         const [y,rx,rz,,z=0,dip=0,x=0]=rows[k];
         const [u,v]=around[i],a=smooth?centres[k]??edge[j]:edge[j];
@@ -108,6 +110,7 @@ export class Mesh {
   // A smooth swept taper. Carry the previous radial axis along the path
   // to avoid a visible seam where a neck, cable or tail turns upright.
   // Each row holds x, y, z, radius and colour to the next ring.
+  // As in a lathe, omitted colours carry the last paint along the whole path.
   curve(rows,n=8) {
     if (this.coarse) return this.sweep(rows,Math.min(n,7));
     // Midpoints of a Catmull–Rom spline. Preserve the original joint and
@@ -121,10 +124,11 @@ export class Mesh {
     this.sweep(path,n);
   }
   sweep(rows,n=8) {
-    let a=1,b=0,c=0,prev=null;
+    let a=1,b=0,c=0,prev=null,colour=rows[0][4];
     for(let i=0;i<rows.length;i++) {
       const [x,y,z,r]=rows[i];
       const p=rows[i-1]||rows[i],q=rows[i+1]||rows[i];
+      colour=p[4]??colour;
       const dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2];
       const len=Math.hypot(dx,dy,dz)||1;
       const u=dx/len,v=dy/len,w=dz/len;
@@ -143,10 +147,10 @@ export class Mesh {
       });
       if(prev) for(let t=0;t<n;t++) {
         if(p[3]>0) {
-          this.vertex(...prev[t],p[4]);this.vertex(...prev[t+1],p[4]);this.vertex(...next[t+1],p[4]);
+          this.vertex(...prev[t],colour);this.vertex(...prev[t+1],colour);this.vertex(...next[t+1],colour);
         }
         if(r>0) {
-          this.vertex(...prev[t],p[4]);this.vertex(...next[t+1],p[4]);this.vertex(...next[t],p[4]);
+          this.vertex(...prev[t],colour);this.vertex(...next[t+1],colour);this.vertex(...next[t],colour);
         }
       }
       prev=next;

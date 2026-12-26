@@ -89,7 +89,7 @@ export function terrace(m,lod,x,z,w,d,levels,colour,ledge=white,rounded=false) {
       const y=j*step;
       if(rounded){
         m.group(0,y,0,0,()=>{
-          m.lathe([[-.087,w*.471,d*.47,steel],[-.053,w*.52,d*.52,ledge],[.049,w*.52,d*.52]],lod?8:14);
+          m.lathe([[-.087,w*.471,d*.47,steel],[-.053,w*.52,d*.52,ledge],[.049,w*.52,d*.52,ledge],[.049,0,0]],lod?8:14);
         });
       }else {
         m.box(0,y,0,w,.115,d,ledge);

@@ -1,10 +1,10 @@
 // Thumbnails on the atlas, solid neighbourhoods in the playable view.
 // The district generator owns their placement and approach road names.
 import { estates,streetName } from './estates.js';
-
 import { attractions } from './attractions.js';
+import { districtModels } from './districts.js';
 
-const designs={...estates,...attractions};
+const designs={...estates,...attractions,...districtModels};
 const ready=new Map();
 
 export function neighbourhood(o,lod) {
