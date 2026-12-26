@@ -2,7 +2,7 @@ import { lampAt } from './lanterns.js';
 import { TILE } from '../config.js';
 import { visibleDistrictScenery } from '../render/districtscenery.js';
 import { ITEMS } from '../data/items.js';
-import { canDisplayItem, itemShape } from './replica.js';
+import { canDisplayItem, replica } from './replica.js';
 import { catchModel, hasCatchModel } from '../preview-3d/models/catches.js';
 import { dropArc } from '../render/combatfx.js';
 import { objectLabelAlpha } from '../render/worldlabels.js';
@@ -205,7 +205,11 @@ export function scenery(scene) {
       const count=g.qty>1?' ×'+g.qty.toLocaleString('en-GB'):'';
       scene.overlay.tag(view.onScreen(x,h+.654,z),(ITEMS[g.id]?.name||'Drop')+count,6,'quest');
     }
-    const shape=g.id!=='coins'&&canDisplayItem(g.id)&&itemShape(g.id);
+    // Only build or fetch geometry on a GPU cache miss. A large pile can
+    // easily contain more items than the turntable's small CPU cache.
+    const yaw=view.angle-.483+(scene.calm?0:.396*Math.sin(clock*2.06));
+    const shape=g.id!=='coins'&&canDisplayItem(g.id)&&
+      scene.instances.put('drop/'+g.id,m=>replica(m,g.id),x,h+.285,z,yaw,.515);
     if(g.id==='coins'){
       const coins=1+Math.min(4,Math.floor(Math.log10(Math.max(1,g.qty||1))));
       scene.instances.put('coin/'+coins,m=>{
@@ -215,13 +219,9 @@ export function scenery(scene) {
         }
         m.box(0,.037+coins*.048,0,.082,.031,.066,0xe18a1e);
       },x,h,z);
-    }else if(shape){
-      // Keep the centre on the same tile as the touch collect action.
-      const yaw=view.angle-1.036+(scene.calm?0:.396*Math.sin(clock*2.06));
-      scene.instances.put('drop/'+g.id,m=>m.append(shape),x,h+.285,z,yaw,.515);
-    }else if(hasCatchModel(g.id)){
+    }else if(!shape&&hasCatchModel(g.id)){
       scene.instances.put('catch/'+g.id,m=>catchModel(m,g.id,.16,true),x,h+.132,z,view.angle-1.196,.431);
-    }else{
+    }else if(!shape){
       const item=art.loot(g.id);
       if (item&&!item.blank) art.stand(item,x,h,z,.49,Math.min(.66,.49*item.h/item.w));
       else mesh.frustum(x,h+.092,z,.135,.126,.165,0xffc132,8);

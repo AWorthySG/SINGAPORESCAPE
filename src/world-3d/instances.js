@@ -61,6 +61,7 @@ export class Instances {
       bake.reset();
       bake.coarse=far?2:1;
       draw(bake);
+      if(!bake.count)return false;
       const buffer=gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
       const data=packed(bake);
@@ -76,6 +77,7 @@ export class Instances {
     }
     model.at.push(x,y,z,Math.cos(yaw)*scale,Math.sin(yaw)*scale,lean);
     this.qty++;
+    return true;
   }
   prepare() {
     const {gl,items,frame,compact}=this;

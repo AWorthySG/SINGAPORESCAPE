@@ -9834,6 +9834,7 @@ export class Game extends GameFields {
     this.player.hp = Math.min(this.maxHp(), this.player.hp + heal);
     this.msg(`You ${item.drink ? 'drink' : 'eat'} the ${item.name.toLowerCase()}.`);
     if (item.meal) this._eatMeal(item);
+    this.bus.emit('consumed', s.id);
     this.bus.emit('sfx', 'eat');
     this.bus.emit('hp');
   }
@@ -10551,6 +10552,7 @@ export class Game extends GameFields {
     }
     this.spawnSparkle(this.player, pot.color, 10);
     this.msg(pot.group ? `You drink the ${pot.name.toLowerCase()}. You feel stronger for ${Math.round(pot.ms / 60000)} minutes.` : `You drink the ${pot.name.toLowerCase()}.`);
+    this.bus.emit('consumed', s.id);
     this.bus.emit('sfx', 'interact:potion');
     this.bus.emit('potions');
   }

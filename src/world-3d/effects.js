@@ -1,3 +1,5 @@
+import { canDisplayItem, replica } from './replica.js';
+import { catchModel, hasCatchModel } from '../preview-3d/models/catches.js';
 import { pulse } from './items/pulse.js';
 import { bossSignals } from './combatCues.js';
 import { toolContact } from '../preview-3d/skill-art.js';
@@ -100,6 +102,17 @@ function blast(scene,pt,e,t,col) {
 
 export function effectLayer(scene) {
   const {game,now,heroPos:p,view,mesh:m}=scene;
+  // One short, non-blocking cue. Meals and brews can be used in the same
+  // frame as a release and never take ownership of the weapon animation.
+  if(scene.served){
+    const {id,at}=scene.served,t=(now-at)/631;
+    if(t>=1||t<0)scene.served=null;
+    else if(!game.photoMode&&!game.lowFx&&canDisplayItem(id)){
+      const [dx,,dz]=view.right,k=scene.calm?1:Math.sin(t*Math.PI)**.442;
+      const h=p.y+1.23+(scene.calm?0:t*.42);
+      scene.instances.put('drop/'+id,part=>replica(part,id),p.x-.462*dx,h,p.z-.462*dz,view.angle,.437*k);
+    }
+  }
   playerAuras(scene);
   bossSignals(scene);
   let cost=0;
@@ -135,8 +148,16 @@ export function effectLayer(scene) {
         break;
       }
       case 'lootfly': {
-        const item=scene.art.loot(e.id),x=pt.x+t*(p.x-pt.x),z=pt.z+t*(p.z-pt.z);
-        if (item&&!item.blank) scene.art.stand(item,x,pt.y+.611*t+4*t*(1-t),z,.46,.46);
+        const x=pt.x+t*(p.x-pt.x),z=pt.z+t*(p.z-pt.z);
+        const y=pt.y*(1-t)+p.y*t+.285+t*.456+(scene.calm?0:4*t*(1-t));
+        const size=.501*(1-t*t*t*.731);
+        if(canDisplayItem(e.id)&&scene.instances.put('drop/'+e.id,part=>replica(part,e.id),x,y,z,view.angle-.483+t*1.314,size))break;
+        if(hasCatchModel(e.id)){
+          scene.instances.put('catch/'+e.id,part=>catchModel(part,e.id,.16,true),x,y,z,view.angle-1.196,size*.79);
+          break;
+        }
+        const item=scene.art.loot(e.id);
+        if (item&&!item.blank) scene.art.stand(item,x,y,z,size,size);
         break;
       }
       case 'blast': blast(scene,pt,e,t,colour); break;

@@ -477,7 +477,7 @@ function glyphNote(game,entity,kind) {
   }
   const free=[0,1,2,3].find(i=>(slot&(1<<i))===0);
   if(free==null)return;
-  const fx={type:'glyphNote',entity,kind,slot:free,life:567,maxLife:567};
+  const fx={type:'glyphNote',entity,kind,...center(entity),slot:free,life:567,maxLife:567};
   game.effects.push(fx);
   return fx;
 }
