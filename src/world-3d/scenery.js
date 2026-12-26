@@ -9,6 +9,7 @@ import { elevation } from './view.js';
 import { growth, grove, outcrop, shoal, seedOf } from './groves.js';
 import { fieldModel } from './field/index.js';
 import { customers } from './city/queue.js';
+import { neighbourhood } from './city/neighbourhood.js';
 import { vista } from './city/vistas.js';
 import { stationModel } from './rail/index.js';
 import { portModel } from './ports/index.js';
@@ -54,7 +55,7 @@ function drawObject(scene,o,decor) {
   const field=!decor&&id&&type?fieldModel(o,game,lod):null;
   const port=portModel(o,lod,field);
   const rail=!port&&stationModel(o,lod,game.world);
-  const model=port||rail||(decor&&vista(o,lod))||(!field&&id&&type?place(o,lod,game):null);
+  const model=port||rail||(decor&&(vista(o,lod)||neighbourhood(o,lod)))||(!field&&id&&type?place(o,lod,game):null);
   if (type==='tree') {
     const key=growthKey(o),[height,r]=growth(key);
     const s=.9+.034*((o.x*5+o.y*7)%6);
@@ -141,7 +142,14 @@ function drawObject(scene,o,decor) {
       if (type==='fire'||type==='range'||id==='lantern_post') overlay.light(view.project(x,z,h*.5),1.13);
     }
   }
-  if (decor) return;
+  if (decor) {
+    const label=o.streetName||o.design?.label;
+    if (label&&d<(o.streetName?3.8:4.6)&&!cut&&!game.photoMode) {
+      const pt=view.onScreen(x,y+h,z);
+      if (pt) overlay.tag(pt,label,1,'resource');
+    }
+    return;
+  }
   if(type==='hawkstall')customers(scene,o,x,y,z);
   const top=box?.top||view.onScreen(x,y+h,z);
   if (!top) return;

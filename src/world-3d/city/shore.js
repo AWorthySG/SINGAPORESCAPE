@@ -208,7 +208,7 @@ export function crane(m,lod) {
   if(!lod)for(let j=0;j<10;j++)m.box(-1.075+j*.018,.418+.177*j,.811-j*.024,.281,.029,.073,cream);
   container(m,-.521,.103,-.099,1.118,.671,.573,jade,lod);
 }
-function loading(m,t) {
+export function loading(m,t) {
   const x=.951+.367*Math.cos(t*.656),y=.747+.369*Math.sin(t*1.311);
   m.box(x,2.209,0,.453,.161,.832,navy);
   for(const d of sides)m.rod(x+.176*d,2.235,0,x+.427*d,y+.586,0,.018,slate,5);
