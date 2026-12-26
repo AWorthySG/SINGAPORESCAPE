@@ -271,7 +271,8 @@ export function classUI(game,panel,reset) {
     begin(true);
   });
   panel.addEventListener('close',()=>{
-    if (book.hidden) return;
+    // A completed patrol can open the catalogue in the same input event.
+    if (panel.open||book.hidden) return;
     book.hidden=actions.hidden=true;
     panel.classList.remove('choosing');
   });

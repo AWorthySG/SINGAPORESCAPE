@@ -35,6 +35,18 @@ function dialog(title,body,actions) {
   }
   if (!panel.open) panel.showModal();
 }
+const portable=!!byId('class-art');
+function fullGame() {
+  if(portable) {
+    dialog('Play the full adventure',
+      'This single file is for practice. To visit Singapore, Malaysia and Indonesia in 3D, extract the Adventure desktop edition. Open Play.command on Mac or Play.cmd on Windows.\n\nCreate a separate local account there. Training coins, equipment and progress stay in the practice district until you close it.',
+      [['Continue practising'],['On the web · 2.5D',()=>location.assign('https://adventure.a-worthy.com/?view=2d')]]);
+    return;
+  }
+  dialog('Leave practice?',
+    'The full adventure has its own characters, equipment, quests and saves. Choose the view you want to start in. You can switch views by the minimap.\n\nLeaving resets this patrol and the practice bank.',
+    [['Play in 3D',()=>location.assign('../?view=3d')],['2.5D',()=>location.assign('../?view=2d')],['Stay here']]);
+}
 function help() {
   dialog('Explore Kampong Glam',[
     'Tap the gold objective to walk to your next stop. Or tap the ground, use the thumbstick or move with WASD.',
@@ -45,7 +57,7 @@ function help() {
     'Mint edges mark an opening for your class. Tap your subject or order, or press F, to change lessons as a Tuition Teacher or direct the Merchant’s crew. The square supplies training ammunition and coins.',
     'Press Shift or tap Dodge to roll clear before a red circle fills. Training weapons have unlimited ammunition.',
     'This is a practice district. Leaving resets the preview, including its bank. Your main character keeps their own progress.',
-  ].join('\n\n'),[['Continue']]);
+  ].join('\n\n'),[['Continue'],['Full game',fullGame]]);
 }
 function event(type,data) {
   if (type==='notice') {
@@ -73,7 +85,7 @@ function event(type,data) {
     dialog('Bank of Singapore','In your bag   '+line(bag)+'\nIn the vault   '+line(bank)+'\n\nThis vault lasts until you leave the 3D preview.',
       options.length ? options : [['Return to the square']]);
   } else if (type==='complete') {
-    dialog('Market patrol complete','You helped the guide, gathered timber, defeated both creatures and used the bank.\n\nTry a new class, explore the side streets or return to your 2.5D adventure.',[['Keep exploring']]);
+    dialog('Market patrol complete','You helped the guide, gathered timber, defeated both creatures and used the bank.\n\nTry a different class on the targets or explore three countries with a saved character in the full game.',[['Full game',fullGame],['Try another class',()=>classes.open()],['Keep exploring']]);
   }
 }
 
@@ -160,6 +172,7 @@ const input=controls(canvas,camera,game,(x,y)=>{
   else game.walkTo(camera.ground(x,y));
 },help,()=>classes.open());
 const classes=classUI(game,panel,()=>{input.reset();loop.invalidate();});
+byId('home').onclick=fullGame;
 byId('close').onclick=()=>panel.close();
 panel.onclose=()=>{ document.activeElement?.blur(); loop.invalidate(); };
 canvas.addEventListener('pointermove',e=>{

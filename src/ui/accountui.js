@@ -168,7 +168,8 @@ const VIEWS = {
       <div class="acct-actions"><button class="acct-primary" type="submit">Log in</button>
       <button type="button" data-go="signup">Create account</button></div>
     </form>
-    <button class="acct-link" type="button" data-go="recover">Forgot your password?</button>`,
+    <button class="acct-link" type="button" data-go="recover">Forgot your password?</button>
+    ${gate ? '<button class="acct-practice" type="button" data-practice>Try 57 classes in 3D<small>Practice only · No account or saved progress</small></button>' : ''}`,
 
   signup: () => `${heading('Create an account')}
     <p class="acct-lead">If this device has a character without an account, the first account used here will inherit that character.</p>
@@ -223,6 +224,9 @@ function wire(body, view, c, data) {
   body.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); render(el.dataset.go); }));
   body.querySelector('[data-switch]')?.addEventListener('click', () => { c.logout(); render('login'); });
   body.querySelector('[data-retry]')?.addEventListener('click', verifyAccount);
+  body.querySelector('[data-practice]')?.addEventListener('click', () => {
+    if (!pending && gate) window.location.assign('preview-3d/index.html');
+  });
   const form = body.querySelector('form');
   const err = body.querySelector('.acct-error');
   // Guard both form submissions and decisions while a request is in flight.

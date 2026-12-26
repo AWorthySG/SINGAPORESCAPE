@@ -19,7 +19,7 @@ for (const job of ROSTER) {
 }
 const font='assets/fonts/nunito-latin-wght-normal.woff2';
 const html=source('index.html')
-  .replaceAll('href="../"','href="https://adventure.a-worthy.com/"')
+  .replaceAll('href="../?view=2d"','href="https://adventure.a-worthy.com/?view=2d"')
   .replace('src="opening.webp"','src="'+inline(join(dir,'opening.webp'))+'"')
   .replace('Still preview · Open in a browser with JavaScript and WebGL to play.',
     'Still preview · Download this HTML file and open it in Chrome to play.')

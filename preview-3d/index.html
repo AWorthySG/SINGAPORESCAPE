@@ -30,7 +30,7 @@
           <path d="M30 8v6"/>
         </svg>
         <h1>Kampong Glam</h1>
-        <span class="preview-label">3D preview</span>
+        <span class="preview-label">3D practice</span>
       </div>
       <button id="objective" type="button">
         <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -45,10 +45,10 @@
     </header>
 
     <nav class="tools" aria-label="View controls">
-      <a id="home" href="../" aria-label="Return to the 2.5D game">
+      <button id="home" type="button" aria-haspopup="dialog" aria-label="Full adventure and saves">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5l-7 7 7 7M4 12h16" stroke-width="3"/></svg>
-        <span>2.5D<span class="wide"> game</span></span>
-      </a>
+        <span><span class="wide">Full </span>game</span>
+      </button>
       <button id="help" type="button" aria-label="How to play" title="How to play">?</button>
       <button id="centre" type="button" aria-label="Reset view to north" title="Reset camera">
         <svg id="needle" viewBox="0 0 40 40" aria-hidden="true">
@@ -181,7 +181,7 @@
     <section id="error" role="alert" hidden>
       <h2>3D view unavailable</h2>
       <p>This preview needs WebGL. Enable hardware acceleration or try another browser.</p>
-      <a href="../">Return to the 2.5D game</a>
+      <a href="../?view=2d">Return to the 2.5D game</a>
     </section>
     <p id="launch-hint" role="status">Still preview · Open in a browser with JavaScript and WebGL to play.</p>
   </main>

@@ -218,3 +218,22 @@ body:not(.account-required) #splash.ready .launch-view {
   body:not(.account-required) #splash.ready .launch-view { margin-block:6px 0; }
   #splash .launch-view button { min-height:33px; }
 }
+
+#splash .launch-practice { display:none; }
+body:not(.account-required) #splash.ready .launch-practice,
+#acct-overlay .acct-card button.acct-practice {
+  display:block; width:fit-content; margin:8px auto 0; padding:8px 14px;
+  background:#143a40; border:2px solid #182b3d; border-radius:15px;
+  color:#ffedbd; font:900 clamp(15px,1.24vw,18px)/1.2 var(--font);
+  box-shadow:0 2px 0 #111f2f55, inset 0 1px #fff4ca46;
+  text-align:center; white-space:normal; text-decoration:none; touch-action:manipulation;
+}
+#acct-overlay .acct-card button.acct-practice small {
+  display:block; margin-top:3px; font:800 .86em/1.26 var(--font); color:#b4f2d3;
+}
+#splash .launch-practice:focus-visible, #acct-overlay .acct-practice:focus-visible {
+  outline:3px solid #47e8b8; outline-offset:2px;
+}
+#splash .launch-practice:hover, #acct-overlay .acct-card button.acct-practice:hover {
+  filter:brightness(1.16);
+}
