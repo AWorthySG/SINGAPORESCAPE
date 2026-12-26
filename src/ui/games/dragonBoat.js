@@ -226,7 +226,7 @@ function drawBoat(p, team, x, y, scale, phase, speed, clock, calm) {
   c.restore();
 }
 
-export function createGame({ ctx, controls, finish, announce, signal, seed, reducedMotion }) {
+export function createGame({ ctx, controls, finish, announce, signal, seed, reducedMotion, models }) {
   const random = randomStream(seed);
   const notes = chart(random);
   const rivals = [3.12, 3.72].map((pace, i) => ({
@@ -358,14 +358,17 @@ export function createGame({ ctx, controls, finish, announce, signal, seed, redu
         box(finishX, 128 + i * 8, 8, 8, 0, i % 2 ? ink : cream);
       }
     }
+    const boats=[];
     for (let i = 0; i < rivals.length; i++) {
       const r = rivals[i], scale = i === 0 ? .61 : .74;
       const x = 414 - scale * 126 + 121 * Math.tanh((r.metres - metres) * .105);
       const phase = time < 0 ? 0 : wrap((time - r.pull) / r.period, 1);
-      drawBoat(p, crews[i + 1], x, 166 + i * 54, scale, phase, r.speed, clock, reducedMotion);
+      boats.push({team:crews[i+1],x,y:166+i*54,scale,phase,speed:r.speed});
     }
     const phase = clamp((time - strokeTime) / strokePeriod);
-    drawBoat(p, crews[0], 280, 291, 1.06, phase, speed, clock, reducedMotion);
+    boats.push({team:crews[0],x:280,y:291,scale:1.06,phase,speed});
+    if (!models?.('boat',{boats,clock,calm:reducedMotion}))for(const b of boats)
+      drawBoat(p,b.team,b.x,b.y,b.scale,b.phase,b.speed,clock,reducedMotion);
     if (time < flashUntil) {
       const y = reducedMotion ? 252 : 252 + 7 * (flashUntil - time);
       box(422, y, 190, 38, 19, colour, ink, 2);

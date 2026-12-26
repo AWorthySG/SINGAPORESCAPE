@@ -67,7 +67,7 @@ export class Portrait {
     const width=Math.max(1,Math.round(w*fit)),height=Math.max(1,Math.round(h*fit));
     if(subject){
       const cam=displayModel(game,this.mesh,subject,time,yaw,tilt,width,height);
-      return !!cam&&this.copy(ctx,cam,subject.floor||0,subject.actorsEnd??this.mesh.count);
+      return !!cam&&this.copy(ctx,cam,subject.floor||0,subject.actorsEnd??this.mesh.count,subject.edge);
     }
     const focal=height*zoom;
     const c=Math.cos(tilt),s=Math.sin(tilt);
@@ -98,7 +98,7 @@ export class Portrait {
     if(frame&&range)effects(m,p,frame,range,shot);
     return this.copy(ctx,cam,pre,body);
   }
-  copy(ctx,cam,pre,body) {
+  copy(ctx,cam,pre,body,edge) {
     const {width,height}=cam;
     const {width:w,height:h}=ctx.canvas;
     const {gl,canvas,stream}=this.scene;
@@ -111,7 +111,7 @@ export class Portrait {
       bindMesh(gl,stream);
       gl.bufferData(gl.ARRAY_BUFFER,m.buffer,gl.STREAM_DRAW);
       this.painter.draw(cam,0,pre,0);
-      this.painter.draw(cam,pre,body-pre,Math.min(2.4,Math.max(1,height*.0065)));
+      this.painter.draw(cam,pre,body-pre,edge??Math.min(2.4,Math.max(1,height*.0065)));
       this.painter.draw(cam,body,m.count-body,0);
       ctx.save();
       try {

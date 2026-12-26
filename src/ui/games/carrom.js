@@ -286,7 +286,7 @@ function drawPanel(c, score, shots, power, moving, queenSunk) {
   ring(c, 428 + power * 180, 365, 4, '#fff3b6')
 }
 
-export function createGame({ ctx, controls, finish, announce, signal, seed, reducedMotion }) {
+export function createGame({ ctx, controls, finish, announce, signal, seed, reducedMotion, models }) {
   const discs = newRack(seed)
   const queen = discs[discs.length - 1]
   const striker = { kind: 'striker', mass: 1.35, r: 13, vx: 0, vy: 0, x: CENTRE, y: BASE, sunk: false }
@@ -294,6 +294,7 @@ export function createGame({ ctx, controls, finish, announce, signal, seed, redu
   let angle = Math.atan2(-117, BASE - 118), power = .75
   let shots = SHOTS, score = 0, moving = false, ended = false, shotPoints = 0
   let gesture = null, remainder = 0, settle = 0
+  const spins = new Map()
   const bursts = []
   const held = new Map()
   const buttons = []
@@ -494,6 +495,8 @@ export function createGame({ ctx, controls, finish, announce, signal, seed, redu
       if (bursts[i].life <= 0) bursts.splice(i, 1)
     }
     if (!moving) return
+    if (models && !reducedMotion) for(const p of discs)if(!p.sunk)
+      spins.set(p,(spins.get(p)||0)+dt*(p.vx-p.vy*.362)*.081/p.r)
     remainder += dt
     while (moving && remainder >= STEP) { remainder -= STEP; step() }
   }
@@ -505,7 +508,7 @@ export function createGame({ ctx, controls, finish, announce, signal, seed, redu
     c.drawImage(background, 0, 0, 640, 410)
     drawPanel(c, score, shots, power, moving, queen.sunk)
     if (!moving && !ended) drawGuide(c, discs, striker, angle)
-    for (const p of discs) {
+    if (!models?.('carrom',{discs,spins,calm:reducedMotion}))for (const p of discs) {
       if (!p.sunk) disc(c, p.kind, p.x, p.y, p.r)
     }
     for (const { x, y, life, points } of bursts) {

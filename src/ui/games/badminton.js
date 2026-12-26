@@ -232,7 +232,7 @@ function feather({ c, box, oval, line, poly }, at, a) {
   c.restore();
 }
 
-export function createGame({ ctx, controls, finish, announce, signal, seed, reducedMotion }) {
+export function createGame({ ctx, controls, finish, announce, signal, seed, reducedMotion, models }) {
   const surface = document.createElement('canvas');
   surface.width = 1280; surface.height = 820;
   const bg = surface.getContext('2d');
@@ -354,8 +354,23 @@ export function createGame({ ctx, controls, finish, announce, signal, seed, redu
         X(lane + .48, 1.12), Y(1.12), X(lane - .48, 1.12), Y(1.12));
       oval(x, Y(1), 55, 14, '#ffe88a50', '#ffdf66', 3);
     }
-    athlete(p, false, cpu, run, time, awaySwing, reducedMotion);
-    net(p);
+    let rendered=false;
+    if(models) {
+      const player=(z,dir,pos,running,swing)=>({
+        x:X(pos,z)-dir*33*scale(z),y:Y(z),k:scale(z),running,swing,
+      });
+      let shuttle;
+      if(incoming||phase==='out') {
+        const b=flight(age),prior=flight(Math.max(age-.02,0));
+        shuttle={...b,ground:Y(b.z),angle:Math.atan2(b.y-prior.y,b.x-prior.x)};
+      } else if(phase==='miss')shuttle={...project(lane,1.08,6),ground:Y(1.08),angle:.23};
+      rendered=models('badminton',{cpu:player(0,-1,cpu,run,awaySwing),me:player(1,1,me,step,homeSwing),
+        shuttle,time:reducedMotion?0:time,calm:reducedMotion});
+    }
+    if(!rendered){
+      athlete(p, false, cpu, run, time, awaySwing, reducedMotion);
+      net(p);
+    }
     for (let i = -1; i <= 1; i++) {
       const xx = X(i, 1), chosen = target === i;
       const goal = (incoming || preparing) && lane === i;
@@ -364,11 +379,11 @@ export function createGame({ ctx, controls, finish, announce, signal, seed, redu
       if (goal) poly(GOLD, INK, xx - 12, 348, xx + 12, 348, xx, 362);
       if (chosen) oval(xx - 62, 383, 6, 6, TEAL);
     }
-    if (incoming || phase === 'out') {
+    if (!rendered && (incoming || phase === 'out')) {
       const b = flight(age);
       oval(b.x, Y(b.z), 13 * b.size, 4 * b.size, '#10374880');
     }
-    athlete(p, true, me, step, time, homeSwing, reducedMotion);
+    if(!rendered) athlete(p, true, me, step, time, homeSwing, reducedMotion);
     if (incoming) {
       const size = 24 + clamp((remaining() - .29) * 34, 0, 39);
       oval(x, 274, size, size, lit ? '#ffe05d50' : '#22585a22', '#173342ad', 7);
@@ -391,9 +406,9 @@ export function createGame({ ctx, controls, finish, announce, signal, seed, redu
           }
         }
       }
-      feather(p, b, Math.atan2(b.y - prior.y, b.x - prior.x));
+      if(!rendered) feather(p, b, Math.atan2(b.y - prior.y, b.x - prior.x));
     }
-    if (phase === 'miss') feather(p, project(lane, 1.08, 6), .23);
+    if (!rendered && phase === 'miss') feather(p, project(lane, 1.08, 6), .23);
 
     // Persistent cue high above the net, clear of the touch targets.
     box(10, 8, 159, 39, 16, TEAL, INK);
