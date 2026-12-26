@@ -3,6 +3,7 @@
 import {getItem} from '../data/items.js';
 import {glyphDetails,GLYPH_TIERS,CHARM_GRADES,charmId,glyphId} from '../data/enchanting.js';
 import {gadgetFxText,GRADES,GADGET_KINDS} from '../data/tinkering.js';
+import {CROP_BY_ID} from '../data/trades.js';
 import {tackleForItem} from '../data/fishingWaters.js';
 import {lureCondition} from '../game/lureWear.js';
 import {showModel} from './modelViewer.js';
@@ -11,6 +12,15 @@ export function showItemModel(anchor,game,id,opts={}){
   const type=game.camera?.view3d?.itemType?.(id);
   if(!anchor||!type)return;
   const item=getItem(id),name=item.name;
+  if(id==='rescue_durian'||(item.tags?.includes('crop')&&id.endsWith('durian'))){
+    const cultivar=id==='rescue_durian'?'mao_shan_wang_durian':id;
+    const modes=[['whole','Whole'],['split','Inside'],['base','Base']];
+    const captions={whole:name+' · Drag to turn',split:CROP_BY_ID[cultivar]?.[10]||name+' · Flesh and pith',
+      base:({black_thorn_durian:'D200 · A dark thorn sits at the centre.',
+        mao_shan_wang_durian:'D197 · Look for the five-pointed star.'})[cultivar]||name+' · Blossom end'};
+    return showModel(anchor,game,{type:'durian',id,name,mode:'whole',modes,captions},
+      {angle:-.112,tilt:.319,caption:captions.whole});
+  }
   if(item.tags?.includes('furniture')){
     const animate=id==='heartwood_rocking_chair'||id==='moonwood_wayang_stage';
     return showModel(anchor,game,{type:'furniture',id,name},{animate,angle:-.465,tilt:.313,caption:name});
