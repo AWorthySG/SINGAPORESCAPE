@@ -59,7 +59,7 @@ function shot(scene,e,t) {
     if (phase>=1||phase<0) continue;
     projectile(mesh,{from:a.source,to,t:phase,kind:e.kind,element:e.el,form:e.form,
       roundId:e.roundId,ammo:e.ammo,classId:a.cls||'wizard',skillId:a.id,critical:e.crit,hitIndex,
-      direct:a.direct,color:e.color,offset:e.offset});
+      direct:a.direct,color:e.color,offset:e.offset,lamps:!i&&!scene.calm?scene.lamps:null});
     if (a.twin) projectile(mesh,{from:a.twin,to,t:phase,kind:'shuriken',classId:'ninja',
       skillId:a.id,color:0xbda6ff,hitIndex});
   }
@@ -123,6 +123,7 @@ export function effectLayer(scene) {
     switch (e.type) {
       case 'classAttack': {
         const hit=e.stage==='hit',x=hit?pt.x:p.x,z=hit?pt.z:p.z;
+        if(!scene.calm)scene.lamps.add(x,(hit?pt.y:p.y)+.624,z,e.comboFinish?2.61:1.738,colour,f*(e.comboFinish?.342:.227),false);
         m.group(0,hit?pt.y:p.y,0,0,()=>skillEffect(m,
           {x,z,yaw:e.angle!=null?Math.PI/2-e.angle:p.yaw,t,classId:e.jobClass||p.classId,
             skillId:e.skillId,phase:e.stage,motif:e.motif},p));

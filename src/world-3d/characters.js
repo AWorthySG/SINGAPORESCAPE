@@ -1,3 +1,4 @@
+import { headlights } from './lanterns.js';
 import { nightLantern } from './city/service.js';
 import { condition } from './aura.js';
 import { contactPose } from './beats.js';
@@ -79,6 +80,7 @@ export function prepareHero(scene,frame,dt) {
     state.y=elevation(game.world,state.x,state.z);
     state.life=diving.hop/TILE-.118-.173*diving.depth;
   }
+  if(vehicle&&p.alive)headlights(scene,state);
   scene.heroPos=state;
   scene.locations.set(p,state);
 }

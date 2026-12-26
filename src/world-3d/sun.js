@@ -1,6 +1,7 @@
 // A camera-relative sun atlas. Project along the same light vector used
 // by the figure painter. A texel records the highest point along its ray,
 // so trees can shade a staircase or a boat on a different water level.
+import { Lanterns } from './lanterns.js';
 import { program, uniforms, bindMesh, placeInWorld } from '../preview-3d/paint.js';
 
 export const sampleVertex=`
@@ -12,9 +13,21 @@ export const sampleVertex=`
   }
 `;
 export const sampleFragment=`
-  uniform sampler2D canopy;
+  uniform sampler2D canopy,lamps;
+  uniform float lampGrid;
   uniform vec2 softness;
   varying mediump vec3 sunlight;
+  vec3 lanternLight() {
+    if(lampGrid<=0.)return vec3(0.);
+    float y=sunlight.z*20.-2.;
+    vec2 p=sunlight.xy-vec2(.61546,-.36928)*y*lampGrid;
+    float rim=max(abs(p.x-.5),abs(p.y-.5));
+    if(rim>.493)return vec3(0.);
+    vec4 s=texture2D(lamps,p);
+    float scale=max(.029,max(max(s.r,s.g),s.b));
+    float diff=s.a*5./scale-.15-y;
+    return s.rgb*(1.-smoothstep(.392,.493,rim))/(1.+diff*diff*.42);
+  }
   float blocked(vec2 sampleAt,float height) {
     vec2 high=texture2D(canopy,sampleAt).rg;
     float diff=dot(high,vec2(1.,.00392157))-height;
@@ -53,6 +66,7 @@ const fragment=`
 export class Sun {
   constructor(gl) {
     this.gl=gl;
+    this.lanterns=new Lanterns(gl);
     this.vertex=sampleVertex; this.fragment=sampleFragment;
     this.p=program(gl,vertex,fragment,['position','normal','colour','origin','turn']);
     this.u=uniforms(gl,this.p,'sunGrid');
@@ -86,15 +100,16 @@ export class Sun {
   cast(scene) {
     const {gl,view,stream,figures,game,instances,canvas}=scene;
     this.amount=0;
-    if(game.lowFx||game.desktopEco||game.fxTrim||this.failed||scene.light.night>.957)return;
-    if(!this.map)this.init(scene.small);
-    if(this.failed)return;
-    this.amount=(1-.786*scene.light.night)*(1-(scene.renderer.weather.state.wet||0)*.49);
+    if(game.lowFx||game.desktopEco||game.fxTrim)return;
+    if(!this.map&&!this.failed&&scene.light.night<=.957)this.init(scene.small);
     // Snap to the atlas, independent of view rotation, to avoid visible
     // crawling along window sills and fingers as the camera follows.
     const span=Math.min(46,Math.ceil(view.distance*1.15+4)*2);
-    const step=span/this.size;
+    const step=span/(this.size||768);
     this.grid=[Math.round(view.x/step)*step,Math.round(view.z/step)*step,1/span];
+    this.lanterns.paint(scene,this.grid);
+    if(this.failed||scene.light.night>.957)return;
+    this.amount=(1-.786*scene.light.night)*(1-(scene.renderer.weather.state.wet||0)*.49);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D,null);
     gl.activeTexture(gl.TEXTURE0);
@@ -115,6 +130,7 @@ export class Sun {
   }
   bind(u,view) {
     const gl=this.gl;
+    this.lanterns.bind(u,view);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D,this.tex);
     gl.uniform1i(u.canopy,1);

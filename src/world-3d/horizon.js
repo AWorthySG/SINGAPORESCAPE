@@ -139,6 +139,7 @@ export class Horizon {
   draw(scene){
     const {view,gl,game,light}=scene;
     const {angle}=view;
+    this.layers=null;
     if(view.pitch>Math.atan(view.height*.5/view.focal)+.188)return;
     const m=this.mesh;
     m.reset();
@@ -165,15 +166,24 @@ export class Horizon {
     }
     const start=m.count;
     if(detail)city(m,view,game.world,time);
-    const cam={width:view.width,height:view.height,eye:[0,0,0],
-      right:view.right,forward:view.forward,up:view.up,focal:view.focal};
-    bindMesh(gl,this.stream);
+    gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
     gl.bufferData(gl.ARRAY_BUFFER,m.buffer,gl.STREAM_DRAW);
     const {night}=light;
     const haze=mix([1,1.05,1.11],[.368,.468,.688],night);
-    this.painter.draw(cam,0,sky,0,haze);
-    this.painter.draw(cam,sky,start-sky,0,mix([.934,.974,1],[.227,.33,.538],night));
-    this.painter.draw(cam,start,m.count-start,0,mix(haze,[.53,.74,.826],.44));
+    this.layers=[
+      [0,sky,haze],
+      [sky,start-sky,mix([.934,.974,1],[.227,.33,.538],night)],
+      [start,m.count-start,mix(haze,[.53,.74,.826],.44)]
+    ];
+    this.paint(view);
+  }
+  paint(view){
+    if(!this.layers)return;
+    const gl=this.painter.gl;
+    const cam={width:view.width,height:view.height,eye:[0,0,0],
+      right:view.right,forward:view.forward,up:view.up,focal:view.focal};
+    bindMesh(gl,this.stream);
+    for(const [first,count,tint] of this.layers)this.painter.draw(cam,first,count,0,tint);
     gl.clear(gl.DEPTH_BUFFER_BIT);
   }
 }

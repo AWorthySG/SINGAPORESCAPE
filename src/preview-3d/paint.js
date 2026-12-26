@@ -78,8 +78,9 @@ const fragment=sun=>`
   uniform float ink;
   uniform vec3 tint;
   ${sun?.fragment||''}
-  ${sun?'uniform vec3 mist; uniform float haze;':''}
+  ${sun?'uniform vec3 mist; uniform float haze,clipFloor;':''}
   void main() {
+    ${sun?'if(sunlight.z<clipFloor) discard;':''}
     if (ink>0.5) { gl_FragColor=vec4(.105,.091,.168,1.); return; }
     vec3 N=normalize(n), V=normalize(view);
     if (dot(N,V)<0.) N=-N;
@@ -97,6 +98,8 @@ const fragment=sun=>`
     ${sun?`
       float shade=shadeAt(.00185+.0024*(1.-max(key,0.)));
       lit*=1.-shade*vec3(.197,.168,.092);
+      vec3 nearby=lanternLight();
+      lit+=nearby*(.134+.64*paint)*(.87+.16*max(0.,N.y));
       float fog=smoothstep(haze+.5,haze+25.,length(view));
       lit=mix(lit,mist,fog*.93);
     `:''}
@@ -111,7 +114,7 @@ export class Painter {
     this.gl=gl; this.sun=sun;
     this.p=program(gl,vertex(sun),fragment(sun),['position','normal','colour','origin','turn']);
     this.stencil=gl.getContextAttributes().stencil;
-    this.u=uniforms(gl,this.p,'eye right up forward focal outline ink tint parallelView sunGrid canopy softness mist haze');
+    this.u=uniforms(gl,this.p,'eye right up forward focal outline ink tint parallelView sunGrid canopy softness mist haze clipFloor lamps lampGrid');
   }
   begin(cam,tint) {
     const {gl,u}=this;
@@ -124,6 +127,7 @@ export class Painter {
     if(this.sun){
       this.sun.bind(u,cam);
       gl.uniform3fv(u.mist,cam.mist||[1,1,1]);
+      gl.uniform1f(u.clipFloor,cam.reflectionPlane==null?-32:(cam.reflectionPlane+2.001)*.05);
       gl.uniform1f(u.haze,cam.parallelView?90:cam.distance*.88);
     }
   }

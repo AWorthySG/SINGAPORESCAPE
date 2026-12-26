@@ -1,3 +1,4 @@
+import { Reflection } from './reflection.js';
 // One presentation of the live Adventure. The 2.5D and 3D views share the
 // engine, combat clock, pointer surface, interface, save and network session.
 import { TILE } from '../config.js';
@@ -32,7 +33,12 @@ function sunlight(game,clock,weather) {
   const sunset=Math.sin(day*Math.PI);
   const dim=wet*.089;
   const tint=[1-.333*night+.04*sunset-dim,1-.302*night-.055*sunset-dim,1-.127*night-.09*sunset-dim];
-  return {clock,night,tint,wet,mist:[.166+.501*day+.16*sunset,.279+.571*day,.45+.52*day],
+  const phase=game.dayPhase()*Math.PI*2,moon=night>.51;
+  const az=phase+(moon?Math.PI:0)-.526;
+  const height=.047+Math.abs(Math.cos(phase))*.288;
+  const scale=1/Math.hypot(1,height);
+  const sunRay=[-Math.sin(az)*scale,height*scale,-Math.cos(az)*scale,moon?.19:1];
+  return {clock,night,tint,wet,sunRay,mist:[.166+.501*day+.16*sunset,.279+.571*day,.45+.52*day],
     actor:tint.map(c=>.27+.73*c)};
 }
 
@@ -52,9 +58,11 @@ export class WorldScene {
     try {
       this.small=this.game.deviceProfile?.detected==='phone';
       this.sun=new Sun(gl);
+      this.lamps=this.sun.lanterns;
       this.horizon=new Horizon(gl);
       this.painter=new Painter(gl,this.sun);
-      this.surface=new Surfaces(gl,this.sun);
+      this.reflection=new Reflection(gl);
+      this.surface=new Surfaces(gl,this.sun,this.reflection);
       this.ground=new Ground(renderer,this.surface);
       this.art=new Illustrations(this.surface);
       this.instances=new Instances(this.painter);
@@ -126,6 +134,7 @@ export class WorldScene {
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
     view.mist=this.light.mist;
     this.instances.begin(this);
+    this.lamps.begin(this);
     mesh.reset(); figures.reset(); this.locations.clear();
     art.begin(view,now); shadows.begin(game.world); overlay.begin(this); marks.begin(this);
     this.speaker=game.story?.focusedSpeaker||(game.ui?.modal?.kind==='dialogue'?game.ui.modal.speaker:null);
@@ -151,9 +160,11 @@ export class WorldScene {
     }
     this.instances.prepare();
     this.sun.cast(this);
+    this.ground.prepare(view,this.light.wet);
     this.horizon.draw(this);
+    this.reflection.draw(this);
     surface.start(view,this.light);
-    this.ground.draw(view);
+    this.ground.draw();
     shadows.draw(view);
     marks.draw(view);
     this.instances.draw(view,this.light.tint);

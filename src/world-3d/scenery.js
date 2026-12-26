@@ -1,3 +1,4 @@
+import { lampAt } from './lanterns.js';
 import { TILE } from '../config.js';
 import { visibleDistrictScenery } from '../render/districtscenery.js';
 import { ITEMS } from '../data/items.js';
@@ -143,6 +144,7 @@ function drawObject(scene,o,decor) {
       if (type==='fire'||type==='range'||id==='lantern_post') overlay.light(view.project(x,z,h*.5),1.13);
     }
   }
+  if(!cut)lampAt(scene,o,rail,port,decor,x,y,z,w,h);
   if (decor) {
     const label=o.streetName||o.design?.label;
     if (label&&d<(o.streetName?3.8:4.6)&&!cut&&!game.photoMode) {

@@ -116,6 +116,7 @@ export function projectile(m, shot) {
   const { from, to, skillId:id, classId:cls='archer', hitIndex=0 }=shot;
   if (shot.t < 0 || shot.t >= 1) return;
   if (id==='wizard_meteor' || id==='chaos_storm') {
+    shot.lamps?.add(to.x,to.y||0,to.z,2.7,id==='wizard_meteor'?0xff692c:0x996eff,.448*shot.t,false);
     m.group(to.x, Math.max(0,(to.y||0)-.5), to.z, 0, () => id==='wizard_meteor' ? meteor(m,shot.t) : storm(m,shot.t));
     return;
   }
@@ -136,6 +137,14 @@ export function projectile(m, shot) {
   const z=from.z+forward*Math.cos(yaw)-side*Math.sin(yaw);
   const vx=to.x-x, vz=to.z-z, flight=Math.hypot(vx,vz);
   const drop=y-(to.y??(to.kind==='dummy' ? .95 : to.kind==='boar' ? .61 : .47));
+  if(shot.lamps) {
+    if(gun&&!shot.direct&&t<.36)shot.lamps.add(x,y,z,1.389,0xffb454,.433*(1-t/.36),false);
+    else if(shot.element||cls==='wizard'||cls==='sorcerer'||cls==='priest') {
+      const hue=shot.element==='fire'?0xff803a:shot.element==='ice'?0x69c8ff:cls==='sorcerer'?0xc568ff:
+        cls==='priest'?0xffe881:0x7ef3ff;
+      shot.lamps.add(x+t*vx,y-drop*t,z+t*vz,1.636,hue,.326,false);
+    }
+  }
   if(shot.element&&castPath(m,shot,[x,y,z],[to.x,y-drop,to.z]))return;
   // Follow the tangent of the flight path, including each successive
   // lofted volley. The nose meets the target exactly when damage resolves.

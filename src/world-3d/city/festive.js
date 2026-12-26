@@ -71,6 +71,7 @@ function span(scene,look,a,b) {
     if(id==='flag'||weave||game.lowFx)continue;
     const r=id==='lantern'?.68:id==='fairy'&&!calm?.389+.156*Math.sin(clock*4.2+seed*7+i*3.1):.365;
     overlay.light(view.onScreen(X,Y-(id==='lantern'?.24:.131),Z),r);
+    if(i%2||n===2)scene.lamps.add(X,Y-.217,Z,id==='lantern'?2.34:1.644,c,r*.437);
   }
 }
 

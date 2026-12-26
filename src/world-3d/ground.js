@@ -15,15 +15,19 @@ const colours=['#92c66a','#dbad75','#469dc1','#f2cc8b','#e9ccb1','#b77a4d','#67a
 // Objects stay separate so harvesting or damaging one takes effect at once.
 function geometry(w,x0,z0,mesh) {
   mesh.reset();
+  let shore=0,street=0;
   const endX=Math.min(x0+N,w.width),endZ=Math.min(z0+N,w.height),e=.0001;
   for (let z=z0;z<endZ;z++) for (let x=x0;x<endX;x++) {
     const u=(x-x0)/N,v=(z-z0)/N;
-    const isWater=w.terrainAt(x,z)===TERRAIN.WATER && !w.boardwalkAt(x,z);
+    const terrain=w.terrainAt(x,z);
+    const isWater=terrain===TERRAIN.WATER && !w.boardwalkAt(x,z);
+    const cell=1<<(((x-x0)>>2)+4*((z-z0)>>2));
     const E=(a,b)=>elevation(w,x+a,z+b)-(isWater?.044:0);
     const p=[[x,E(e,e),z],[x+1,E(1-e,e),z],[x+1,E(1-e,1-e),z+1],[x,E(e,1-e),z+1]];
     const slope=p[3][1]-p[1][1];
     const col=slope>.1?0xe4e4f8:0xffffff;
     if(isWater) {
+      shore|=cell;
       // Shared corner weights keep the shallow-water colour and foam
       // continuous across patch boundaries. Piers receive a wet edge too.
       const land=(dx,dz)=>w.terrainAt(x+dx,z+dz)!==TERRAIN.WATER||w.boardwalkAt(x+dx,z+dz);
@@ -41,7 +45,16 @@ function geometry(w,x0,z0,mesh) {
       }
       continue;
     }
-    texturedFace(mesh,...p,u,v,u+1/N,v+1/N,col,col);
+    // Keep upright sprites, cliff walls and lawns dry. Negative weights
+    // identify paved, wood and compacted walking surfaces on one datum.
+    let surface=0;
+    if (!p[0][1]&&!p[1][1]&&!p[2][1]&&!p[3][1]) {
+      if(terrain===TERRAIN.STONE)surface=-1;
+      else if(terrain===TERRAIN.WOOD||terrain===TERRAIN.WATER)surface=-2;
+      else if(terrain===TERRAIN.PATH)surface=-3;
+    }
+    if(surface)street|=cell;
+    texturedFace(mesh,...p,u,v,u+1/N,v+1/N,col,col,surface);
     for (let i=0;i<4;i++) {
       const a=p[i],b=p[(i+1)%4],dx=b[0]-a[0],dz=b[2]-a[2];
       const nx=x+dz,nz=z-dx;
@@ -54,6 +67,19 @@ function geometry(w,x0,z0,mesh) {
         u+.004,v+.004,u+.056,v+.056,shade,0x865a56);
     }
   }
+  return {shore,street};
+}
+
+// Sixteen coarse cells per patch suffice to skip a reflection pass when
+// water is behind the player or the road is outside the current view.
+function visible(view,p,mask) {
+  while(mask) {
+    const slot=31-Math.clz32(mask);
+    mask^=1<<slot;
+    const x=p.x+(slot%4)*4+2,z=p.z+(slot>>2)*4+2;
+    if (view.inFrame(view.onScreen(x,0,z),3.2))return true;
+  }
+  return false;
 }
 
 export class Ground {
@@ -80,11 +106,11 @@ export class Ground {
   }
   patch(w,x,z) {
     const gl=this.gl;
-    geometry(w,x,z,this.mesh);
+    const zones=geometry(w,x,z,this.mesh);
     const buffer=gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.bufferData(gl.ARRAY_BUFFER,this.mesh.buffer,gl.STATIC_DRAW);
-    return {buffer,count:this.mesh.count,x,z,texture:null,quality:-1};
+    return {...zones,buffer,count:this.mesh.count,x,z,texture:null,quality:-1};
   }
   bake(w,p,quality) {
     const {renderer:r}=this, {x,z}=p;
@@ -106,7 +132,12 @@ export class Ground {
     p.texture=this.surface.page(ctx.canvas,p.texture,!!quality);
     p.quality=quality;
   }
-  draw(view) {
+  draw() {
+    for(const p of this.active)this.surface.draw(p.buffer,p.texture,p.count);
+  }
+  prepare(view,wet) {
+    this.active=[];
+    this.shore=this.street=false;
     const {renderer:r,pages}=this,w=r.game.world;
     if (this.world!==w || this.terrain!==w.terrain || this.relief!==w.relief) {
       this.clear();
@@ -135,7 +166,9 @@ export class Ground {
       if (p.quality<desired && (painted<1 || (d<12 && p.quality<0))) {
         this.bake(w,p,desired); painted++;
       } else if (p.quality<0) this.bake(w,p,0);
-      this.surface.draw(p.buffer,p.texture,p.count);
+      this.active.push(p);
+      if(!this.shore&&p.shore)this.shore=visible(view,p,p.shore);
+      if(wet>.039&&!this.street&&p.street)this.street=visible(view,p,p.street);
     }
     while (pages.size>limit) {
       const [key,stale]=pages.entries().next().value;

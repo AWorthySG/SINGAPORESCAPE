@@ -48,6 +48,7 @@ export function nightLantern(scene,n,loc) {
     for(const d of sides)m.frustum(0,d*.083,0,.11,.11,.028,cream,9);
   },u,y+s*(.454+a),v,yaw,s);
   scene.overlay.light(scene.view.onScreen(u,y+s*(.454+a),v),.966);
+  scene.lamps.add(u,y+s*(.454+a),v,1.773,0xffae54,.509);
 }
 
 function plate(scene,dish,x,y,z,r,t) {

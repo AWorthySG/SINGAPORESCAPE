@@ -68,7 +68,10 @@ export function impacts(scene) {
     const pt=view.onScreen(x,y,z);
     if(!view.inFrame(pt,2))continue;
     if(kind===K.GLOW||kind===K.STICKER) {
-      if(count++<limit&&!game.lowFx)ui.push({s,pt});
+      if(count++<limit&&!game.lowFx) {
+        ui.push({s,pt});
+        if(kind===K.GLOW&&!calm)scene.lamps.add(x,y,z,1.742,pigment(s.col,0xffca59),life*.264,false);
+      }
       continue;
     }
     const c=pigment(s.col,0xfff9da);
