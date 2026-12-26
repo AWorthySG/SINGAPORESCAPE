@@ -2,6 +2,8 @@ import { mosque, shophouse, arch } from '../preview-3d/architecture.js';
 import { lamp, bench, planter, fountain } from '../preview-3d/garden.js';
 import { archway, mascot } from './city/gates.js';
 import { marketplace } from './city/market.js';
+import { parkModels } from './city/parks.js';
+import { bayModels } from './city/bay.js';
 import { shoreModel } from './city/shore.js';
 import { shopModel } from './city/shops.js';
 import { furniture } from './city/home.js';
@@ -159,18 +161,6 @@ function shrine(m) {
   m.box(0,1.06,.359,.139,.883,.102,gold);
   m.box(0,1.266,.359,.559,.139,.102,gold);
 }
-function wheel(m) {
-  const y=2.23;
-  for (const a of sides) for (const b of sides) m.rod(a*.92,0,b*.54,0,y,b*.224,.068,cream,7);
-  for (let i=0;i<18;i++) {
-    const a=i*Math.PI/9,u=a+Math.PI/9,x=1.837*Math.sin(a),h=y+1.837*Math.cos(a);
-    m.rod(0,y,0,x,h,0,.021,metal,5);
-    m.rod(x,h,0,1.837*Math.sin(u),y+1.837*Math.cos(u),0,.073,cream,6);
-    m.block(x,h,0,.338,.258,.42,glass,.055);
-    m.box(x,h-.108,0,.374,.072,.436,teal);
-  }
-}
-
 const structures={
   golden_dome_hall:[mosque,4.32,3.45,.424],
   shophouse_row_mint:[m=>shophouse(m,0),2.98,3.44,.681],
@@ -180,7 +170,7 @@ const structures={
   hdb_block:[flats,3.96,4.72], lighthouse:[lighthouse,1.36,3.7],
   hawker_centre:[m=>hall(m,false),4,2.55],wet_market:[m=>hall(m,true),4,2.55],
   celestial_pavilion:[pavilion,2.85,3.4],stilt_house:[stilt,2.89,2.9],
-  observation_wheel:[wheel,4,4.2],temasek_gate:[arch,3.96,3.4,.8],
+  temasek_gate:[arch,3.96,3.4,.8],
   heritage_lamp:[lamp,.41,2.17,.801],void_deck_bench:[bench,1.26,.77,.72],
   bougainvillea_pot:[planter,1.167,.7,.655],kopitiam_table:[table,1,.862],
   bank_booth:[vault,1.126,1.54],shrine:[shrine,1.22,1.77],fountain:[fountain,3,1.66],
@@ -193,6 +183,11 @@ export function place(o,lod=false,game=null) {
   if(id.startsWith('home_'))return furniture(o,game,lod);
   if(t==='gate'||t==='gate_shrine')return archway(id,game,lod);
   if(id==='mascot_statue')return [m=>mascot(m,lod),1.46,1.894,1,id+'/'+Number(lod)];
+  const civic=bayModels[id]||parkModels[id];
+  if (civic){
+    const [draw,w,h,s=1,move]=civic;
+    return [m=>{draw(m,lod);if(lod&&move)move(m,0);},w,h,s,id+'/'+Number(lod),lod?null:move];
+  }
   if (structures[id]) return structures[id];
   if (t==='anvil') return [forge,1.36,.98];
   if (t==='furnace'||t==='kiln') return [brazier,1.13,1.52];
