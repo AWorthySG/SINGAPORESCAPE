@@ -102,3 +102,33 @@
 #game-root .model-catch .model-stage {
   background:radial-gradient(ellipse at 60% 10%, #cbf6eb, #84d3de 53%,#4386ad);
 }
+
+#view-actions:not([hidden]) {
+  width:min(260px,calc(100vw - 186px)); max-height:calc(100vh - 98px);
+  max-height:calc(100dvh - 98px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y:auto; overscroll-behavior:contain;
+}
+#view-actions .camera-angles {
+  grid-column:1/-1; display:grid; grid-template-columns:1.1fr 1fr 1fr;
+  gap:3px; border-radius:14px; padding:3px; background:#132a36;
+}
+#view-actions .camera-angles button {
+  min-width:0; padding:3px; background:transparent; color:white;
+  border:none; box-shadow:none; font-size:16px; border-radius:11px;
+}
+#view-actions .camera-angles button[aria-pressed=true] { background:#a6ebc4; color:#152636; }
+@media(max-width:410px) {
+  #view-actions:not([hidden]) { width:min(242px,calc(100vw - 12px)); right:0; top:105%; max-height:calc(100dvh - 152px); }
+}
+@media(max-height:500px) {
+  #view-actions:not([hidden]) { top:2px; max-height:calc(100dvh - 40px); }
+}
+#photo-mode:not(.pm-spatial) .pm-tools { display:none; }
+#photo-mode.pm-spatial.framing .pm-frame { pointer-events:auto; cursor:grab; touch-action:none; }
+#photo-mode.pm-spatial.framing .pm-frame:active { cursor:grabbing; }
+#photo-mode .pm-tools {
+  display:flex; position:absolute; left:50%; transform:translateX(-50%); align-items:center;
+  justify-content:center; gap:6px; top:max(14px,env(safe-area-inset-top));
+}
+#photo-mode .pm-tools .pm-btn { font-size:16px; padding:6px 10px; min-width:44px; justify-content:center; }
+#photo-mode .pm-tools .pm-btn:nth-child(-n+2) { font-size:22px; }

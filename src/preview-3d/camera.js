@@ -55,6 +55,6 @@ export class Camera {
       near=Math.max(near,Math.min(a,b));
       far=Math.min(far,Math.max(a,b));
     }
-    return near<=far && .48 + near*(this.eye[1]-.48)<bounds.h;
+    return near<=far && .48 + near*(this.eye[1]-(player.y||0)-.48)<bounds.h;
   }
 }

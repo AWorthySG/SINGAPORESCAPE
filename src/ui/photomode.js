@@ -11,6 +11,7 @@
 //
 // Browser only (main.js calls initPhotoMode); the pure helpers below are what
 // the tests drive.
+import { postcardCamera } from './postcardCamera.js';
 import { gameNow, setGameTimeout } from '../core/loop-controller.js';
 import { atIslandSite, islandSiteTile, recordIslandPhoto, RUSHED } from '../game/islandlife.js';
 import { activePhotoWalk, photoDusk, recordPhotoStop, rememberPhotoThumbnail } from '../game/photowalk.js';
@@ -116,6 +117,7 @@ export class PhotoMode {
       </div>`;
     document.body.appendChild(el);
     this.el = el;
+    this.controls = postcardCamera(this);
     const on = (sel, fn) => el.querySelector(sel).addEventListener('click', fn);
     on('.pm-close', () => this.close());
     on('.pm-x', () => this.close());
@@ -159,7 +161,9 @@ export class PhotoMode {
     this.poseTarget = near ? islandSiteTile(this.game.world, active.stop) : null;
     const text = photoWalkHint(active, { near, framed: near && this.framed(active.stop), dusk: active && photoDusk(this.game) });
     const node = this.el.querySelector('.pm-hint');
-    if (node.textContent !== text) node.textContent = text;
+    const hint = !active && this.game.camera?.view3d ?
+      'Drag to turn or tilt. Pinch or scroll to zoom.' : text;
+    if (node.textContent !== hint) node.textContent = hint;
   }
 
   frame() {
@@ -171,6 +175,7 @@ export class PhotoMode {
     document.body.classList.add('photo-on');
     this.el.classList.remove('hidden', 'previewing', 'flashing');
     this.el.classList.add('framing');
+    this.controls.start();
     if (this.walkMode && !activePhotoWalk(this.game)) this.walkMode = false;
     this.updateHint();
   }
@@ -179,6 +184,7 @@ export class PhotoMode {
     this.state = 'off';
     this.capture = null;
     this.game.photoMode = false;
+    this.controls.stop();
     document.body.classList.remove('photo-on');
     this.el.classList.add('hidden');
     this.el.classList.remove('framing', 'previewing', 'flashing');

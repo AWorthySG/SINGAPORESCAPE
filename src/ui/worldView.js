@@ -4,11 +4,25 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   const {game}=renderer;
   const launcher=document.getElementById('view-3d'), menu=document.getElementById('view-actions');
   const orbit=document.getElementById('view-orbit'), switcher=document.getElementById('view-switch');
-  const key='aw-adventure-view';
+  const key='aw-adventure-view', cameraKey='aw-adventure-camera';
+  const presets=menu.querySelectorAll('[data-camera]');
+  let last=null;
+  function rememberCamera() {
+    const view=renderer.three?.view;
+    if(!view)return;
+    last=view.postcard||view.snapshot();
+    try { localStorage.setItem(cameraKey,JSON.stringify(last)); } catch { /* Session only. */ }
+  }
+  window.addEventListener('pagehide',rememberCamera);
+  function markPreset() {
+    for(const el of presets)
+      el.setAttribute('aria-pressed',String(el.dataset.camera===renderer.three?.view.mode));
+  }
   game.input.cameraGesture=()=>!ui.modal&&!game.story?.scene&&!game.cine?.held&&!game.pvpScene&&!game.photoMode
     &&renderer.three?.view;
   let wanted=false,loading=false,gesture=null;
   function refresh() {
+    markPreset();
     launcher.hidden=!!game.photoMode;
     launcher.disabled=loading;
     launcher.textContent=loading?'…':renderer.three?'↻':'3D';
@@ -25,6 +39,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     redraw();
   }
   function flat() {
+    rememberCamera();
     const previous=renderer.three;
     renderer.three=null;
     game.camera.view3d=null;
@@ -59,12 +74,14 @@ export function installWorldView(renderer,ui,movepad,redraw) {
       renderer.three=scene;
       game.camera.panX=game.camera.panY=game.camera.tilt=0;
       game.camera.view3d=scene.view;
+      if(!last)try { last=JSON.parse(localStorage.getItem(cameraKey)); } catch { /* New player. */ }
+      scene.view.restore(last);
       scene.view.update(0);
       ui.phoneDock?.gear?.();
       if (remember) prefer(true);
       game.msg(matchMedia('(pointer:coarse)').matches
         ?'3D view · Drag two fingers to turn or tilt. Pinch to zoom. Tap ↻ for camera options.'
-        :'3D view · Middle drag or drag ↻ to turn. Scroll to zoom. Tap ↻ to return to 2.5D.','system');
+        :'3D view · Middle drag or drag ↻ to turn. Scroll to zoom. Tap ↻ for camera options.','system');
       changed();
     } catch (error) { renderer.leave3D(error); }
     finally { loading=false; refresh(); }
@@ -103,10 +120,12 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   }
   switcher.onclick=()=>ui.setWorldView(false);
   menu.addEventListener('click',e=>{
-    const action=e.target.closest('button')?.dataset.view;
+    const button=e.target.closest('button');
+    const action=button?.dataset.view;
     const view=renderer.three?.view;
-    if (!action||!view) return;
-    if (action==='north') view.reset();
+    if (!button||!view) return;
+    if (button.dataset.camera) { view.preset(button.dataset.camera); markPreset(); }
+    if (action==='north') { view.reset(); markPreset(); }
     if (action==='in'||action==='out') view.magnify(action==='in'?.82:1.22);
     if (action==='higher'||action==='lower') view.orbit(0,action==='higher'?26:-26);
     if (action==='close') { menu.hidden=true; refresh(); launcher.focus(); }

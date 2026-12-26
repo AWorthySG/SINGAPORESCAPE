@@ -4,6 +4,7 @@ import { TILE } from '../config.js';
 import { motionOK } from '../render/juice.js';
 import { Mesh } from '../preview-3d/mesh.js';
 import { Painter, bindMesh } from '../preview-3d/paint.js';
+import { Horizon, skyPaint } from './horizon.js';
 import { Sun } from './sun.js';
 import { IslandView } from './view.js';
 import { Instances, Shadows } from './instances.js';
@@ -22,7 +23,6 @@ import { arenaLayer } from './arena.js';
 import { Portrait, stage } from './portrait.js';
 import { Overlay } from './overlay.js';
 
-const css=rgb=>'rgb('+rgb.map(n=>Math.min(255,Math.round(n*255))).join(',')+')';
 function sunlight(game,clock,weather) {
   const day=game.daylightFactor();
   const night=1-day;
@@ -39,6 +39,7 @@ export class WorldScene {
     this.game=renderer.game;
     this.renderer=renderer;
     this.view=new IslandView(renderer.game,changed);
+    this.view.face=()=>this.heroPos?.yaw||0;
     this.view.arena=frame=>arenaLayer(this,frame);
     const canvas=this.canvas=document.createElement('canvas');
     const gl=this.gl=canvas.getContext('webgl',{alpha:true,antialias:!this.game.lowFx,stencil:true,
@@ -49,6 +50,7 @@ export class WorldScene {
     try {
       this.small=this.game.deviceProfile?.detected==='phone';
       this.sun=new Sun(gl);
+      this.horizon=new Horizon(gl);
       this.painter=new Painter(gl,this.sun);
       this.surface=new Surfaces(gl,this.sun);
       this.ground=new Ground(renderer,this.surface);
@@ -142,6 +144,7 @@ export class WorldScene {
     }
     this.instances.prepare();
     this.sun.cast(this);
+    this.horizon.draw(this);
     surface.start(view,this.light);
     this.ground.draw(view);
     shadows.draw(view);
@@ -157,7 +160,7 @@ export class WorldScene {
     this.present(ctx);
   }
   present(g) {
-    const {game,light,view,renderer:r}=this;
+    const {game,view,renderer:r}=this;
     const {width:w,height:h}=view;
     const dpr=game.camera.dpr||1;
     g.save();
@@ -165,11 +168,7 @@ export class WorldScene {
       g.setTransform(dpr,0,0,dpr,0,0);
       g.globalAlpha=1;
       g.globalCompositeOperation='source-over';
-      const sky=g.createLinearGradient(0,0,0,h);
-      sky.addColorStop(0,css(light.mist));
-      sky.addColorStop(.28,css(light.mist.map((n,i)=>n*[.72,.913,.94][i])));
-      sky.addColorStop(1,css(light.mist.map((n,i)=>n*[.34,.784,.9][i])));
-      g.fillStyle=sky; g.fillRect(0,0,w,h);
+      skyPaint(g,this);
       g.drawImage(this.canvas,0,0,w,h);
       r.weather.drawAir(g,view.x*TILE,view.z*TILE,w,h,this.now,this.dt,game.lowFx||game.fxTrim);
       r.fest.drawSky(g,game,w,h,this.dt,game.lowFx||game.fxTrim||this.calm);

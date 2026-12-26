@@ -4,7 +4,7 @@
 import { displayModel } from './display.js';
 import { dummy } from '../preview-3d/dummy.js';
 import { arenaVolley } from '../render/skills/arenaFx.js';
-import { Painter, bindMesh } from '../preview-3d/paint.js';
+import { bindMesh } from '../preview-3d/paint.js';
 import { hero } from '../preview-3d/actors.js';
 import { Mesh } from '../preview-3d/mesh.js';
 import { projectile, skillEffect } from '../preview-3d/combat-effects.js';
@@ -51,7 +51,7 @@ function effects(m,p,frame,range,shot) {
 export class Portrait {
   constructor(scene) {
     this.scene=scene;
-    this.painter=new Painter(scene.gl);
+    this.painter=scene.horizon.painter;
     this.mesh=new Mesh();
   }
   draw(ctx,{subject=null,classId,frame=null,skillId=null,shot=null,gear=null,worn=false,yaw=-.364,walk=0,time=0,

@@ -63,7 +63,10 @@ const fragment=`
 export class Surfaces {
   constructor(gl,sun) {
     this.gl=gl; this.sun=sun;
-    this.p=program(gl,vertex,fragment);
+    // Older mobile WebGL 1 drivers only support mediump for fragments.
+    const highp=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision;
+    const shader=s=>highp?s:s.replaceAll('highp','mediump');
+    this.p=program(gl,shader(vertex),shader(fragment));
     this.u=uniforms(gl,this.p,'eye right up forward focal page clock tint mist haze wet sunGrid canopy softness');
     this.stream=gl.createBuffer();
   }

@@ -1,8 +1,12 @@
+import { motionOK } from '../render/juice.js';
 import { TILE } from '../config.js';
 import { surfaceAt, MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
 import { Camera, clamp } from '../preview-3d/camera.js';
 
 const step=RELIEF_STEP/TILE;
+const angles={explore:[.827,13.5],street:[.274,7.36],battle:[1.014,15.6]};
+const tau=Math.PI*2;
+function clean(n,fallback) { return Number.isFinite(n)?n:fallback; }
 export function elevation(world,x,z) {
   return surfaceAt(world.relief,x*TILE,z*TILE)*step;
 }
@@ -23,23 +27,74 @@ export class IslandView extends Camera {
   }
   reset() {
     this.angle=0;
-    this.tilt=.827;
-    this.zoom=13.5;
+    this.preset('explore');
+  }
+  preset(name) {
+    if (!Object.hasOwn(angles,name)) return;
+    this.mode=name;
+    [this.tilt,this.zoom]=angles[name];
+    this.trackX=this.trackZ=this.trackZoom=0;
     this.changed?.();
+  }
+  snapshot() {
+    const {angle,tilt,zoom,mode}=this;
+    return {angle,tilt,zoom,mode};
+  }
+  restore(state) {
+    if(!state||!Object.hasOwn(angles,state.mode))return;
+    const {angle,tilt,zoom,mode}=state;
+    this.mode=mode;
+    this.angle=clean(angle,0)%tau;
+    this.tilt=clamp(clean(tilt,angles[mode][0]),.26,1.312);
+    this.zoom=clamp(clean(zoom,angles[mode][1]),5.5,24);
+    this.trackX=this.trackZ=this.trackZoom=0;
+    this.changed?.();
+  }
+  // Keep the player in frame even with bows while leaving aim and movement
+  // relative to the player's chosen bearing. Never orbit to chase a target.
+  frameBattle(dt,x,z,w,h) {
+    const game=this.game;
+    if (this.mode!=='battle'||game.photoMode||!motionOK(game)||game.story?.scene||game.cine?.held) {
+      this.trackX=this.trackZ=this.trackZoom=0; return;
+    }
+    if (game.aim) return;
+    const foe=game.player.target;
+    const p=foe?.alive&&foe.renderCenter?.();
+    let dx=0,dz=0,out=0;
+    if(p) {
+      const a=p.x/TILE-x,b=(p.y+(p.lift||0))/TILE-z;
+      const dist=Math.hypot(a,b);
+      if (dist<18) {
+        const portion=Math.min(.367,2.7/Math.max(.01,dist));
+        dx=portion*a; dz=portion*b;
+        const broad=foe.def?.boss||foe.siegeBuilding;
+        const across=Math.abs(a*Math.cos(this.angle)-b*Math.sin(this.angle));
+        const demand=Math.max(dist*1.69,across*1.98*Math.min(h/w,1.4))+(broad?4.96:1.74);
+        out=clamp(demand-this.zoom,0,Math.min(7.2,24-this.zoom));
+      }
+    }
+    const k=1-Math.exp(-dt/(p?232:360));
+    this.trackX+=k*(dx-this.trackX);
+    this.trackZ+=k*(dz-this.trackZ);
+    this.trackZoom+=k*(out-this.trackZoom);
   }
   orbit(dx,dy) { this.transform(dx,dy,1); }
   magnify(factor) { this.transform(0,0,factor); }
   transform(dx,dy,factor) {
     this.angle=(this.angle-dx*.009)%(Math.PI*2);
-    this.tilt=clamp(this.tilt+dy*.006,.38,1.312);
-    this.zoom=clamp(this.zoom*factor,5.5,24);
+    this.tilt=clamp(this.tilt+dy*.006,this.game.photoMode?.1:.26,1.312);
+    this.zoom=clamp(this.zoom*factor,this.game.photoMode?3.42:5.5,24);
     this.changed();
   }
   update(dt) {
     const {camera,world}=this.game;
     const w=this.width=camera.screenW,h=this.height=camera.screenH;
     const lift=this.game.player.renderCenter().lift||0;
-    const x=this.x=camera.cx/TILE,z=this.z=(camera.cy+lift)/TILE;
+    const cx=camera.cx/TILE,cz=(camera.cy+lift)/TILE;
+    if (this.world!==world||Math.hypot(cx-this.x,cz-this.z)>9)
+      this.trackX=this.trackZ=this.trackZoom=0;
+    this.frameBattle(dt,cx,cz,w,h);
+    const x=this.x=cx+this.trackX,z=this.z=cz+this.trackZ;
     const y=elevation(world,x,z);
     this.level=this.world!==world || this.level==null?y:y+(this.level-y)*Math.exp(-dt/120);
     this.world=world;
@@ -47,10 +102,11 @@ export class IslandView extends Camera {
     this.right=[c,0,-s];
     this.up=[-s*u,v,-c*u];
     this.forward=[-s*v,-u,-c*v];
-    const d=this.distance=this.zoom/camera.zoomMul;
+    const d=this.distance=(this.zoom+this.trackZoom)/camera.zoomMul;
     this.focal=Math.min(h*1.018,w*1.47);
     // Keep the character and its movement indicator above the command deck.
-    const centre=.49-d*.048;
+    const low=clamp((.649-this.tilt)/.388,0,1);
+    const centre=this.game.photoMode?.803:.49-d*.048+low*(.372+d*.104);
     this.eye=[x+d*s*v,this.level+centre+d*u,z+d*c*v];
     this.interactions.length=this.tickets.length=this.hits.length=this.visitors.length=this.signs.length=0;
     this.actorPoints.clear();
