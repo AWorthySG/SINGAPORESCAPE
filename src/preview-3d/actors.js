@@ -1,3 +1,6 @@
+import { wield, ease } from './classPoses.js';
+export { releasePoint } from './classPoses.js';
+
 // A-Worthlings face local +Z. The waist, clothing and expressions are built
 // around the same oval so that the face reads from above as well as head-on.
 const ink = 0x302438, honey = 0xeaa452, skin = 0xffd692, cream = 0xffe5b4;
@@ -7,11 +10,6 @@ const pine = 0x224c3d, leaf = 0x659d36, lime = 0xb7d44a;
 const leather = 0x7a3b2c, sole = 0x39283a, brass = 0xbb6b2b;
 const tau = 2 * Math.PI;
 const sides = [-1, 1];
-
-function ease(t, a, b) {
-  const v = Math.min(1, Math.max(0, (t - a) / (b - a)));
-  return v * v * (3 - 2 * v);
-}
 
 function panel(m, a, b, c, d, colour) {
   m.tri(a, b, c, colour);
@@ -95,15 +93,20 @@ function boots(m, stride, walking, bare = false) {
   }
 }
 
-function costume(m, archer, time, walk) {
-  const dark = archer ? pine : wine, main = archer ? leaf : red;
-  rings(m, [
-    [.28, .327, .297, ink, 0, .044], [.318, .359, .32, dark, 0, .05],
-    [.423, .389, .36, main, 0, .035], [.746, .424, .389, dark, 0, .094],
-    [.784, .433, .398, gold, 0, .095], [.799, .423, .389, ink, 0, .095],
-    [.805, .39, .349, ink, 0, .095],
-  ], 16);
-  // A scalloped cape with a little gold cross on its back.
+// Dark cloth, main cloth and the contrasting edge. These also colour the
+// sleeves and the back of the costume, which faces the camera when running.
+const wardrobes = {
+  swordsman: [wine, red, steel],
+  rogue: [0x3a234c, 0x813976, 0xdd78ac],
+  archer: [0x395031, 0x84a42c, lime],
+  ranger: [0x183935, 0x236248, 0x80ad47],
+  pistoler: [0x17374c, 0x176578, 0xe78338],
+  sniper: [0x41432b, 0x767a40, 0xc5af53],
+  wizard: [0x17265b, 0x325bc3, 0x6acbff],
+  sorcerer: [0x3e205e, 0x7636a2, 0xd265ce],
+};
+
+function cloak(m, time, walk, dark, main) {
   const trail = -.43 - .07 * walk + .024 * Math.sin(5 * time);
   const cloth = (x, low) => [x * (low ? .43 : .315), low ? .225 + .067 * x * x : .74,
     (low ? trail : -.422) + x * x * .132 + .019 * Math.cos(4 * Math.PI * x)];
@@ -115,23 +118,89 @@ function costume(m, archer, time, walk) {
   const back = y => trail + (-.422 - trail) * (y - .225) / .515 - .047;
   m.rod(0, .37, back(.37), 0, .66, back(.66), .026, gold, 5);
   m.rod(-.095, .565, back(.565), .095, .565, back(.565), .026, glint, 5);
-  if (archer) {
-    rings(m, [[.43, .404, .385, leather], [.538, .425, .396]], 16);
-    m.box(0, .485, .395, .183, .138, .05, gold);
-    m.box(0, .485, .423, .103, .075, .012, leather);
-    // The hood tucks under the chin. Its front opening leaves the smile clear.
-    rings(m, [[.70, .43, .405, pine, 0, .079], [.785, .45, .405, leaf, 0, .073],
-      [.849, .437, .399, lime, 0, .057], [.87, .409, .38, leaf, 0, .057]], 16);
-    rings(m, [[1.28, .349, .334, pine, 0, -.059], [1.318, .36, .347, lime, 0, -.05],
-      [1.357, .351, .336, leaf, 0, -.044], [1.49, .2, .207, leaf, -.04],
-      [1.58, 0, 0, leaf, -.125]]);
-    for (const d of sides) {
-      m.group(d * .366, 1.039, -.055, 0, () => {
-        m.ellipsoid(0, 0, 0, .098, .31, .25, leaf, 7, 5);
-      }, 1, 0, d * .23);
+}
+
+function hood(m, dark, main, edge) {
+  // A peaked opening around the forehead leaves the cross and smile visible.
+  rings(m, [[1.22, .396, .376, dark, 0, -.115], [1.27, .406, .387, edge, 0, -.11],
+    [1.3, .399, .379, main, 0, -.113], [1.5, .252, .23, main, -.04],
+    [1.62, 0, 0, main, -.115]]);
+  for (const d of sides) {
+    m.group(d * .361, 1.039, -.045, 0, () => {
+      m.ellipsoid(0, 0, 0, .11, .333, .27, main, 8, 5);
+      m.rod(.018*d, -.222, .19, -.033*d, .218, .197, .025, edge, 5);
+    }, 1, 0, d * .23);
+  }
+  m.ellipsoid(0, 1.083, -.177, .427, .433, .281, dark, 12, 6);
+}
+
+function quiver(m, long) {
+  m.group(0, .64, -.458, 0, () => {
+    m.frustum(0, 0, 0, .095, .135, .66, leather, 8);
+    for (const y of [-.31, .304]) m.frustum(0, y, 0, .125, .147, .04, gold, 8);
+    for (let i = -1; i <= 1; i++) {
+      const x = i * .056, tip = (long ? .74 : .626) - Math.abs(i) * .062;
+      m.rod(x, .297, 0, x*1.38, tip, 0, .014, cream, 5);
+      m.rod(x*1.25, tip-.139, 0, x*1.38, tip-.015, 0, .034, long ? lime : coral, 4);
     }
-    m.ellipsoid(0, 1.048, -.175, .405, .408, .264, pine, 10, 6);
-  } else {
+  }, 1, -.107, .723);
+}
+
+function star(m, x, y, z, size) {
+  const tip = i => {
+    const a = i*tau/10, r = (i%2 ? .475 : 1)*size;
+    return [x+Math.sin(a)*r, y+Math.cos(a)*r, z];
+  };
+  for (let i = 0; i < 10; i++) {
+    const a=tip(i), b=tip(i+1);
+    m.tri(a, b, [x,y,z+size*.32], i%2 ? glint : gold);
+    m.tri(a, b, [x,y,z-size*.32], i%2 ? gold : glint);
+  }
+}
+
+function pointedHat(m, dark, main, edge, wizard, sway) {
+  const d = wizard ? 1 : -1;
+  m.group(0,1.364,0,0,()=>{
+    rings(m,[[-.061,.336,.337,dark],[-.041,.55,.49,edge],[-.008,.566,.496,main],
+      [.047,.356,.329,gold],[.101,.342,.308,main],[.221,.242,.228,main,-.021],
+      [.317,.149,.144,main,-.031],[.356,0,0]],16);
+    // Taper the hat into a bent point that sways as the player walks.
+    m.group(.013*d,.264,-.03,0,()=>{
+      m.ellipsoid(0,.104,0,.144,.217,.125,main,9,5);
+      m.group(0,.211,0,0,()=>m.frustum(0,.115,0,.111,.02,.23,main,9),1,0,-d*.91);
+    },1,0,-d*(1.03+sway));
+    if (wizard) {
+      star(m,.382,.241-sway*.28,.036,.119);
+      star(m,0,-.676,.415,.119);
+    } else {
+      star(m,-.082,.196,.25,.086);
+      // Both horns of a golden crescent curl in towards the throat.
+      const moon=i=>[.091*Math.cos(i*.49),-.668+.091*Math.sin(i*.49),.411];
+      for (let i=2;i<11;i++) m.rod(...moon(i),...moon(i+1),.012+.033*Math.sin((i-2)*Math.PI/8),gold,5);
+    }
+  },1,0,-.045*d);
+}
+
+function costume(m, id, time, walk) {
+  const [dark,main,edge]=wardrobes[id];
+  const guns = id==='pistoler' || id==='sniper';
+  const mage = id==='wizard' || id==='sorcerer';
+  const sway=.057*Math.sin(time*5)*walk;
+  rings(m, [
+    [mage ? .161 : .28, mage ? .404 : .327, mage ? .353 : .297, ink, 0, .044],
+    [mage ? .193 : .318, mage ? .401 : .359, mage ? .359 : .32, dark, 0, .05],
+    [.423, .389, .36, main, 0, .035], [.746, .424, .389, dark, 0, .094],
+    [.784, .433, .398, guns ? edge : gold, 0, .095], [.799, .423, .389, ink, 0, .095],
+    [.805, .39, .349, ink, 0, .095],
+  ], 16);
+  if (id==='swordsman' || id==='rogue' || mage) cloak(m,time,walk,dark,main);
+  if (mage) {
+    for (const side of sides) {
+      m.rod(0,.698,.401,side*.091,.432,.381,.018,gold,5);
+      m.rod(side*.091,.432,.381,side*.231,.18,.305,.018,gold,5);
+    }
+    pointedHat(m,dark,main,edge,id==='wizard',sway);
+  } else if (id==='swordsman') {
     for (const y of [.445, .583]) m.ellipsoid(0, y, .383, .042, .046, .032, gold, 7, 4);
     // Red headband around the steel cap, with two trailing ends at the knot.
     rings(m, [[1.263, .321, .31, ink, 0, -.06], [1.276, .341, .336, red, 0, -.061],
@@ -142,104 +211,95 @@ function costume(m, archer, time, walk) {
       const z = -.325 - .09 * walk, y = 1.25 + d * .129 + Math.sin(time * 6) * .023;
       panel(m, [-.29, 1.26, -.14], [-.346, 1.366, -.09], [-.55, y, z], [-.466, y - .1, z], d === 1 ? coral : red);
     }
-  }
-}
-
-
-function arm(m, side, hand, archer) {
-  m.rod(.396 * side, .669, .021, ...hand, .077, leather, 6);
-  m.ellipsoid(side * .397, .715, .027, .145, .126, .166, archer ? pine : steel, 8, 5);
-  m.ellipsoid(side * .399, .72, .191, .038, .038, .022, gold, 6, 3);
-  m.ellipsoid(...hand, .103, .11, .099, skin, 8, 4);
-}
-
-function blade(m, axe) {
-  m.frustum(0, axe ? .38 : .028, 0, .038, .033, axe ? 1.07 : .35, leather, 7);
-  m.ellipsoid(0, -.136, 0, .062, .055, .062, gold, 6, 4);
-  if (axe) {
-    m.box(0, .815, -.03, .15, .19, .2, steel);
-    for (const d of sides) {
-      const x = .066 * d;
-      panel(m, [x, .74, .036], [x, .904, .036], [x * .65, .983, .231], [x * .65, .607, .231], 0x527692);
-      panel(m, [x * .65, .607, .231], [x * .65, .983, .231], [0, .981, .281], [0, .606, .281], silver);
+  } else {
+    rings(m, [[.42,.404,.383,leather], [.527,.425,.396]], 16);
+    if (guns) {
+      if (id==='pistoler') {
+        m.group(0,1.342,0,0,()=>{
+          rings(m, [[-.065,.324,.315,leather],[-.053,.516,.432,brass],
+            [.015,.551,.458,0x99502b],[-.002,.345,.33,leather],
+            [.097,.336,.305,0xb0592b],[.239,.272,.239,brass],[.218,0,0]],16);
+          m.ellipsoid(0,.05,.328,.063,.063,.03,gold,7,4);
+        },1,0,.109);
+        for (const d of sides) {
+          m.rod(d*.247,.705,.33,d*.282,.44,.287,.032,edge,5);
+          m.rod(d*.274,.696,-.307,-d*.245,.425,-.304,.037,leather,5);
+          m.ellipsoid(0,.524+d*.066,.396,.037,.037,.027,gold,6,4);
+        }
+      } else {
+        rings(m, [[1.3,.334,.321,dark],[1.314,.496,.453,edge],[1.349,.491,.452,main],
+          [1.396,.353,.336,dark],[1.452,.345,.317,main],[1.56,.223,.192,edge],[1.594,0,0]],16);
+        for (const d of sides) {
+          m.group(d*.194,.554,.346,.519*d,()=>{
+            m.box(0,0,0,.194,.158,.062,dark);
+            m.box(0,.036,.031,.197,.077,.024,edge);
+            m.ellipsoid(0,.018,.049,.019,.02,.02,gold,5,3);
+          });
+          m.group(-.294,1.437,.209,0,()=>{
+            m.ellipsoid(0,.048,0,.05,.136,.058,d>0 ? lime : leaf,6,4);
+          },1,0,.625+d*.532);
+          m.box(d*.125,.517,-.379,.189,.311,.128,dark);
+          m.box(d*.125,.586,-.45,.193,.081,.033,edge);
+        }
+      }
+    } else {
+      rings(m, [[.70,.43,.405,dark,0,.079],[.785,.45,.405,main,0,.073],
+        [.849,.437,.399,edge,0,.057],[.87,.409,.38,main,0,.057]],16);
+      if (id==='archer') {
+        // Rust-red field cap with a short brim and a feather.
+        rings(m,[[1.274,.347,.337,wine,0,-.056],[1.314,.369,.347,0xab4527,0,-.056],
+          [1.44,.346,.312,0xcf6038,-.056],[1.538,.217,.176,0xe37147,-.1],[1.573,0,0]],12);
+        m.ellipsoid(0,1.336,.282,.318,.035,.196,0x8b3126,10,4);
+        m.group(-.315,1.468,0,0,()=>m.ellipsoid(0,0,0,.06,.187,.032,gold,6,4),1,0,.519+sway);
+      } else hood(m,dark,main,edge);
+      if (id!=='rogue') quiver(m,id==='ranger');
+      m.group(0,.482,.395,0,()=>{
+        m.box(0,0,0,.169,.136,.05,gold);
+        m.box(0,0,.027,.093,.074,.012,id==='rogue' ? edge : leather);
+      },1,0,id==='rogue' ? .785 : -.19);
     }
-    for (const [y, t] of [[.74,.607],[.904,.983]]) {
-      panel(m, [-.066,y,.036], [.066,y,.036], [.043,t,.231], [-.043,t,.231], steel);
-      m.tri([-.043,t,.231], [.043,t,.231], [0,t,.281], silver);
-    }
-    m.frustum(0, .704, 0, .057, .057, .052, gold, 6);
-    return;
-  }
-  m.box(0, .18, 0, .37, .061, .079, gold);
-  m.ellipsoid(0, .18, 0, .07, .078, .061, 0x1cafd4, 7, 4);
-  // The ridge runs all the way from the guard up into the point.
-  for (const d of sides) for (const s of sides) {
-    const colour = d === s ? silver : steel;
-    panel(m, [d * .071, .204, 0], [0, .204, s * .03], [0, .886, s * .025], [d * .065, .886, 0], colour);
-    m.tri([d * .065, .886, 0], [0, .886, s * .025], [0, 1.067, 0], colour);
   }
 }
 
-function melee(m, t, stride, axe, tuck) {
-  const ready = ease(t, 0, .29) - ease(t, .29, .53);
-  const strike = ease(t, .29, .53) - ease(t, .7, 1);
-  const follow = ease(t, .53, .71) - ease(t, .71, 1);
-  const hand = [-.472 + .298 * strike + (axe ? 0 : .351) * follow,
-    .565 + .404 * ready + .121 * strike - .156 * follow,
-    .219 + .408 * strike - .198 * ready + .066 * stride];
-  arm(m, -1, hand, false);
-  const yaw = axe ? -.14 + .221 * strike : -.38 - .84 * ready + .479 * strike + .785 * follow;
-  const pitch = .716 - (axe ? 1.24 : .23) * ready + .854 * strike + (axe ? .65 : .38) * follow;
-  m.group(...hand, yaw, () => blade(m, axe), 1, pitch * (1 - tuck), .105 * (1 - strike));
-  const guard = [.482 + .103 * follow, .583 + ready * .107, .267 - .124 * strike - .078 * stride];
-  arm(m, 1, guard, false);
-  if (axe) return;
-  m.group(...guard, .57 + .33 * strike, () => {
-    m.ellipsoid(0, 0, .102, .235, .264, .08, gold, 10, 5);
-    m.ellipsoid(0, 0, .122, .202, .224, .082, 0x315478, 10, 5);
-    m.box(0, 0, .202, .041, .276, .023, glint);
-    m.box(0, .044, .203, .17, .041, .024, glint);
-  });
-}
-
-function bow(m, t, stride) {
-  const lift = ease(t, 0, .28) - ease(t, .69, 1);
-  const tension = ease(t, .13, .49) - ease(t, .50, .54);
-  const x = .478 - .31 * lift, y = .6 + .28 * lift, z = .308 + .51 * lift - .046 * stride;
-  const string = z - .179 - .248 * tension;
-  arm(m, 1, [x, y, z], true);
-  arm(m, -1, [-.472 + lift * (x + .46), y + .036 * lift, .204 + lift * (string - .204)], true);
-  for (const d of sides) {
-    const tip = [x, y + d * (.5 - tension * .065), z - .18 - .084 * tension];
-    m.rod(x, y, z, x, y + d * .229, z + .021, .036, brass, 6);
-    m.rod(x, y + d * .229, z + .021, ...tip, .024, gold, 6);
-    m.rod(...tip, x, y + .04, string, .006, cream, 4);
-  }
-  if (t > .18 && t < .53) {
-    m.rod(x, y + .045, string, x, y + .045, string + .779, .013, leather, 5);
-    m.group(x, y + .045, string + .812, 0, () => m.frustum(0, 0, 0, .051, 0, .138, silver, 6), 1, Math.PI / 2);
-  }
-}
-
-export function hero(m, { time = 0, walk = 0, swing = 0, hurt = 0, tool, dodge = 0 } = {}) {
+export function hero(m, p = {}) {
+  const { time = 0, walk = 0, swing = 0, hurt = 0, dodge = 0, skillId } = p;
+  const id = Object.hasOwn(wardrobes,p.classId) ? p.classId : p.tool==='bow' ? 'archer' : 'swordsman';
+  const axe = p.tool==='axe', melee = axe || id==='rogue' || id==='swordsman';
   const pace = time * 13, stride = Math.sin(pace) * walk;
   const tuck = Math.sin(dodge * Math.PI);
-  const lunge = ease(swing, .28, .53) - ease(swing, .58, 1);
-  const bob = .014 * Math.sin(time * 3.1) + .052 * Math.abs(stride) - .045 * lunge;
-  const archer = tool === 'bow';
+  const ready = ease(swing,0,.28)-ease(swing,.28,.53);
+  const release = ease(swing,.28,.53)-ease(swing,.58,1);
+  const active = ready+release;
+  const defence = skillId==='second_wind' || skillId==='parry' || skillId==='swordsman_technique';
+  const power = skillId==='heroic_strike' || skillId==='assassinate';
+  const side = p.hitIndex % 2 ? 1 : -1;
+  const lunge = melee && !defence ? release * (power ? .16 : .087) : 0;
+  // Keep the sight line fixed while the trigger breaks. A crouch translates
+  // both the eye and stock, and the boots stay planted through the recoil.
+  const dip = skillId==='ghillie' ? .11 : skillId==='dive_roll' ? .1 :
+    skillId==='pistoler_technique' || skillId==='vanish' ? .135 :
+    skillId==='camouflage' || defence ? .071 : 0;
+  const bob = (.014 * Math.sin(time * 3.1) + .052 * Math.abs(stride)) * (1-active)
+    - .44 * lunge - dip * active;
+  const lean = .045 * walk * (1-active) + .72 * lunge - .102 * hurt;
+  const slip = skillId==='shadow_step' ? .24*side*ready : skillId==='vanish' ? -.16*side*ready : 0;
+  // Dive Roll turns once between its two releases. Both revolvers are level
+  // at the shot beats, even as the swing clock wraps to the other hand.
+  const dive = skillId==='dive_roll' ? ease((p.hitIndex||0)+swing,.53,1.53) : 0;
+  const roll = skillId==='disengage' ? -.2*ready : dive*tau;
   // Roll about the middle of the body, keeping the boots on the ground
   // at both ends. The weapon and cape travel with their own hand and collar.
-  m.group(0, .785 + .14 * tuck, .082 * lunge - .066 * hurt, 0, () => {
+  m.group(slip, .785 + .14 * tuck + .189*Math.sin(dive*Math.PI), lunge - .066 * hurt, 0, () => {
     m.group(0, -.785, 0, 0, () => {
       boots(m, stride, Math.cos(pace) * walk);
       m.group(0, bob, 0, 0, () => {
         smile(m, hurt);
-        costume(m, archer, time, walk);
-        if (archer) bow(m, swing, stride);
-        else melee(m, swing, stride, tool === 'axe', tuck);
-      }, 1, .045 * walk + .076 * lunge - .102 * hurt, -.047 * stride);
+        costume(m, id, time, walk);
+        wield(m, {id, time, skill:skillId, t:swing, ready, release, active, stride, tuck,
+          side, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, trim:wardrobes[id][2]});
+      }, 1, lean, -.047 * stride * (1-active));
     });
-  }, 1, tau * ease(dodge, 0, 1));
+  }, 1, tau * ease(dodge, 0, 1), roll);
 }
 
 export function guide(m, { time = 0, walk = 0, hurt = 0 } = {}) {

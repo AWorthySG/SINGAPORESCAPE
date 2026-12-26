@@ -5,14 +5,15 @@ import { DistrictRenderer } from './renderer.js';
 import { controls } from './controls.js';
 import { drawLiving } from './live.js';
 import { buildTown } from './town.js';
+import { classUI } from './class-ui.js';
 
 const byId = id => document.getElementById(id);
 const preview=byId('district-preview');
 const canvas=byId('world'), panel=byId('panel'), overlay=byId('markers');
-const camera=new Camera(), game=new Adventure(event);
+const camera=new Camera(), game=new Adventure(event,new URLSearchParams(location.search).get('class'));
 const pins=new Map(), numbers=[];
-const labels={guide:'Talk',bank:'Bank',chicken:'Attack',boar:'Attack',tree:'Chop'};
-const heights={guide:1.72,bank:2.18,boar:1.28,chicken:1.1,tree:3.95};
+const labels={guide:'Talk',bank:'Bank',chicken:'Attack',boar:'Attack',tree:'Chop',dummy:'Practise'};
+const heights={guide:1.72,bank:2.18,boar:1.28,chicken:1.1,tree:3.95,dummy:1.7};
 let renderer, lost=false, noticeUntil=0, updateSun=false;
 
 function text(el,value) {
@@ -36,7 +37,9 @@ function help() {
     'Tap the gold objective to walk to your next stop. Or tap the ground, use the thumbstick or move with WASD.',
     'Drag to orbit and tilt. Pinch or scroll to zoom. Z and X rotate the camera. R faces north.',
     'Tap a character, tree or nameplate to interact. E picks a nearby target. Attacks continue until you move or press Esc.',
-    'Q changes between sword and bow. When a red circle fills up, use Shift or Dodge to roll clear.',
+    'Press Q or tap your class to see its moves and try another. Press P to practise on three wooden targets. Press Esc to stop.',
+    'Use 1–6 or tap a skill. Gold edges mark combo follow-ups. Each step gives you 4.8 seconds. Attacks wait for the current swing to finish. You regain 6 SP each second.',
+    'Press Shift or tap Dodge to roll clear before a red circle fills. Training weapons have unlimited ammunition.',
     'This is a practice district. Leaving resets the preview, including its bank. Your main character keeps their own progress.',
   ].join('\n\n'),[['Continue']]);
 }
@@ -47,9 +50,12 @@ function event(type,data) {
   } else if (type==='float') {
     const el=document.createElement('div');
     el.textContent=data.text;
-    el.className='pop'+(data.e===game.player?' hurt':'');
+    el.className='pop'+(data.text.startsWith('+')?' heal':data.e===game.player?' hurt':'');
     overlay.appendChild(el);
-    numbers.push({el,at:game.time,e:data.e});
+    const lane=numbers.filter(n=>n.e===data.e).length%3;
+    numbers.push({el,at:game.time,e:data.e,offset:[22,-23,0][lane]});
+  } else if (type==='practice') {
+    camera.angle=-1.29; camera.tilt=.47; camera.zoom=11;
   } else if (type==='trees') updateSun=true;
   else if (type==='guide') {
     dialog('Kampung Guide','Welcome to the market! I’ve restored your health.\n\nHelp me gather timber and chase off the wild boars beyond the arch. The bank is under the gold coin sign on the west side of the square.',
@@ -63,7 +69,7 @@ function event(type,data) {
     dialog('Bank of Singapore','In your bag   '+line(bag)+'\nIn the vault   '+line(bank)+'\n\nThis vault lasts until you leave the 3D preview.',
       options.length ? options : [['Return to the square']]);
   } else if (type==='complete') {
-    dialog('Market patrol complete','You helped the guide, gathered timber, defeated both creatures and used the bank.\n\nTry your other weapon, explore the side streets or return to your 2.5D adventure.',[['Keep exploring']]);
+    dialog('Market patrol complete','You helped the guide, gathered timber, defeated both creatures and used the bank.\n\nTry a new class, explore the side streets or return to your 2.5D adventure.',[['Keep exploring']]);
   }
 }
 
@@ -75,7 +81,7 @@ function syncHud() {
   text(byId('logs'),game.bag.logs);
   text(byId('health'),p.hp+'/'+p.max);
   byId('hpfill').style.width=(100*p.hp/p.max)+'%';
-  text(byId('weapon'),game.weapon==='sword'?'Sword':'Bow');
+  classes.sync();
   text(byId('actLabel'),labels[game.focus?.kind] || 'Attack');
   byId('roll').disabled=game.time<game.rollReady;
   byId('needle').style.transform='rotate('+camera.angle+'rad)';
@@ -118,11 +124,11 @@ function projectPins() {
   }
   for (const [e,el] of pins) if (!shown.has(e)) el.hidden=true;
   for (let i=numbers.length-1;i>=0;i--) {
-    const {el,at,e}=numbers[i], age=(game.time-at)/.78;
+    const {el,at,e,offset}=numbers[i], age=(game.time-at)/.78;
     if (age>=1) { el.remove(); numbers.splice(i,1); continue; }
     const pt=camera.onScreen(e.x,e.kind==='chicken' ? .68 : 1.32,e.z);
     el.hidden=!pt;
-    if (pt) position(el,pt.x+22,pt.y-age*58);
+    if (pt) position(el,pt.x+offset,pt.y-age*67);
     el.style.opacity=Math.min(1,3*(1-age));
   }
 }
@@ -148,7 +154,8 @@ const input=controls(canvas,camera,game,(x,y)=>{
   const e=pick(x,y);
   if (e) game.select(e);
   else game.walkTo(camera.ground(x,y));
-},help);
+},help,()=>classes.open());
+const classes=classUI(game,panel,input.reset);
 byId('close').onclick=()=>panel.close();
 panel.onclose=()=>{ document.activeElement?.blur(); loop.invalidate(); };
 canvas.addEventListener('pointermove',e=>{
@@ -223,4 +230,5 @@ function resize() {
 }
 window.addEventListener('resize',resize);
 if (typeof ResizeObserver!=='undefined') new ResizeObserver(resize).observe(canvas);
+event('notice','Choose a class · Q   /   Practise · P');
 start();

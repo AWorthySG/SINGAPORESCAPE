@@ -68,7 +68,7 @@
       </div>
     </nav>
 
-    <section class="vitals" aria-label="Health and bag">
+    <section class="vitals" aria-label="Health, skill points and bag">
       <div class="life">
         <svg viewBox="0 0 32 30" aria-hidden="true">
           <path d="M16 27L5 16C-4 6 10-2 16 7 22-2 36 6 27 16z" fill="#f59ab8"/>
@@ -76,6 +76,11 @@
         </svg>
         <span class="track" aria-hidden="true"><span id="hpfill"></span></span>
         <span class="sr">Health</span><span id="health">24/24</span>
+      </div>
+      <div class="life energy">
+        <span>SP</span>
+        <span class="track" aria-hidden="true"><span id="spfill"></span></span>
+        <span class="sr">Skill points</span><span id="sp">100/100</span>
       </div>
       <div class="bag">
         <span>
@@ -100,16 +105,19 @@
     </section>
     <div id="stick" aria-hidden="true"><div id="knob"></div></div>
 
+    <section id="skillBar" aria-label="Class skills">
+      <div id="skillSlots"></div>
+      <div class="messages">
+        <p id="notice" role="status" aria-live="polite"></p>
+        <p id="skillCue"></p>
+      </div>
+      <div id="skillTip" role="tooltip" hidden></div>
+    </section>
+
     <div class="actions" role="group" aria-label="Actions">
-      <button id="swap" type="button" aria-keyshortcuts="q" title="Switch weapon (Q)">
-        <svg viewBox="0 0 40 40" aria-hidden="true">
-          <path d="M9 28L30 7l7-2-2 8-21 21z" fill="#c3dce5"/>
-          <path d="M14 28L33 9" stroke="#fff"/>
-          <path d="M5 24l12 12 4-4L9 20z" fill="#ffc85a"/>
-          <path d="M9 28l-6 6 4 4 6-6z" fill="#b86338"/>
-          <path d="M6 17Q9 6 20 6l-4-4M34 23Q32 34 22 34l4 4" stroke-width="3"/>
-        </svg>
-        <span class="sr">Switch weapon. Equipped </span><span id="weapon">Sword</span>
+      <button id="swap" type="button" aria-keyshortcuts="q" aria-haspopup="dialog" title="Change class and view skills (Q)">
+        <img id="portrait" alt="">
+        <span><span id="weapon">Swordsman</span><span class="change">Change class</span></span>
         <kbd>Q</kbd>
       </button>
       <button id="roll" type="button" aria-keyshortcuts="Shift" title="Dodge (Shift)">
@@ -130,8 +138,7 @@
         <span id="actLabel">Attack</span><kbd>E</kbd>
       </button>
     </div>
-    <p id="controls">Click to walk <i></i> Drag to orbit <i></i> Scroll or pinch to zoom</p>
-    <p id="notice" role="status" aria-live="polite"></p>
+    <p class="sr" id="controls">Click to walk. Drag to orbit. Scroll or pinch to zoom. Press Q to change class and 1 to 6 for skills. Hold a skill to read its effects.</p>
 
     <dialog id="panel" aria-labelledby="panelTitle" aria-describedby="panelText">
       <div class="heading">
@@ -142,6 +149,15 @@
       </div>
       <p id="panelText"></p>
       <div id="panelActions"></div>
+      <div id="classBook" hidden>
+        <div id="classList" role="group" aria-label="Preview a class"></div>
+        <section id="classDetails" aria-labelledby="className" tabindex="0"></section>
+      </div>
+      <div id="classActions" hidden>
+        <p id="classWarning" role="alert"></p>
+        <button id="playClass" type="button"></button>
+        <button id="practise" type="button" aria-keyshortcuts="p">Practise on targets <kbd>P</kbd></button>
+      </div>
     </dialog>
     <section id="error" role="alert" hidden>
       <h2>3D view unavailable</h2>

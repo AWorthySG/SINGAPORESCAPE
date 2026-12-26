@@ -1,9 +1,11 @@
 import { findPath } from '../engine/pathfinding.js';
 import { layout } from './town.js';
+import { MAX_SP } from '../game/skillTiming.js';
+import { jobById, ROSTER } from './classes.js';
+import { requestSkill, startSwing, advanceSwing, cancelSwing, enemyBlow, tickCombat } from './combat.js';
 
 export const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const facing = (a,b) => Math.atan2(b.x-a.x,b.z-a.z);
-const point = a => ({x:a.x,z:a.z});
 const spawn = {x:0,z:4};
 const cell = v => Math.round(v*2)+32;
 const tile = a => ({x:cell(a.x),y:cell(a.z)});
@@ -16,11 +18,16 @@ const route = [
 // Everything in this short adventure lives in memory. Never open the main
 // save or award permanent items for actions in the experimental scene.
 export class Adventure {
-  constructor(emit=()=>{}) {
+  constructor(emit=()=>{},classId) {
     const {props,entities,walls}=layout();
     Object.assign(this,{props,entities,walls,emit});
-    this.player={...spawn,yaw:0,hp:24,max:24,walk:0,swing:0,dodge:0,hurt:0,tool:'sword'};
-    this.time=0; this.weapon='sword'; this.ready=0; this.rollReady=0;
+    this.job=jobById(classId)||ROSTER[0];
+    this.weapon=this.job.weapon;
+    this.player={...spawn,yaw:0,hp:24,max:24,walk:0,swing:0,dodge:0,hurt:0,
+      classId:this.job.id,tool:this.weapon,skillId:null,hitIndex:0,hitCount:1};
+    this.sp=MAX_SP; this.cooldowns={}; this.buffs={}; this.combo=null;
+    this.queuedSkill=null; this.delayedShots=[];
+    this.time=0; this.ready=0; this.rollReady=0;
     this.bank={coins:0,logs:0}; this.bag={coins:0,logs:0}; this.done=new Set();
     this.shots=[]; this.bursts=[]; this.path=[]; this.target=null;
     const grid=new Uint8Array(65*65);
@@ -76,7 +83,7 @@ export class Adventure {
     this.done.add(kind);
     if (!this.goal) this.emit('complete');
   }
-  stop() { this.path=[]; this.target=null; this.destination=null; }
+  stop() { this.path=[]; this.target=null; this.destination=null; this.queuedSkill=null; }
   walkTo(b) {
     if (!b || this.blocked(b.x,b.z)) return this.emit('notice','Choose an open spot on the street.');
     this.stop();
@@ -85,24 +92,39 @@ export class Adventure {
   }
   select(e) {
     if (!e?.active) return;
+    if (e===this.target) return;
     this.stop();
     this.target=e;
     this.repath=0;
     this.emit('notice',e.name);
   }
-  swap() {
-    // Finish the current swing with its original weapon. Holding the lock
-    // lets the next attack use the new range without skipping recovery.
-    this.weapon=this.weapon==='sword'?'bow':'sword';
-    if (!this.attack) this.player.tool=this.weapon;
-    this.emit('notice',this.weapon==='bow'?'Shortbow equipped · keep your distance':'Sword equipped · strike up close');
+  changeClass(id) {
+    const job=jobById(id);
+    if (!job) return false;
+    if (job===this.job) return true;
+    // Leave airborne projectiles with the class that fired them. Preserve
+    // SP, cooldowns, health and the patrol when trying another weapon.
+    this.stop();
+    this.job=job; this.weapon=job.weapon;
+    this.player.classId=id;
+    this.buffs={}; this.combo=null;
+    cancelSwing(this);
+    this.emit('notice',job.name+' · Choose a skill or target');
+    return true;
+  }
+  useSkill(index) { return requestSkill(this,index); }
+  practice() {
+    const dummy=this.entities.find(e=>e.kind==='dummy');
+    this.select(dummy);
+    this.emit('practice');
+    this.emit('notice','Practice targets · chain the gold skills');
   }
   dodge(move) {
     const p=this.player;
     if (this.time<this.rollReady) return;
     if (Math.hypot(move.x,move.z)>.1) p.yaw=Math.atan2(move.x,move.z);
     else if (this.target?.enemy) p.yaw=facing(this.target,p);
-    this.stop(); this.attack=null; p.swing=0; p.tool=this.weapon;
+    this.stop(); cancelSwing(this);
     this.rollReady=this.time+1.75; p.dodge=.001;
     this.burst(p,'dodge');
   }
@@ -129,14 +151,14 @@ export class Adventure {
     if (!take) this.mark('bank');
     this.emit('notice',take?'Returned to your bag.':'Deposited in the preview vault.');
   }
-  inReach(e,tool) {
-    const range=e.enemy && tool==='bow'?7.5:e.enemy?1.85:e.kind==='tree'?1.8:1.58;
+  inReach(e) {
+    const range=e.enemy?this.job.range:e.kind==='tree'?1.8:1.58;
     return distance(this.player,e)<=range && this.clear(this.player,e,.045,e.wall);
   }
   approach(dt) {
     const e=this.target, p=this.player;
     if (!e?.active) { this.stop(); return; }
-    if (!this.inReach(e,this.weapon)) {
+    if (!this.inReach(e)) {
       if (this.time>=this.repath || !this.path.length) {
         this.path=this.pathTo(p,e,e.kind==='tree'?2:1);
         this.repath=this.time+.35;
@@ -157,33 +179,20 @@ export class Adventure {
       this.emit(e.kind);
       return;
     }
-    if (this.time<this.ready) return;
-    p.tool=e.kind==='tree'?'axe':this.weapon;
-    const length=p.tool==='sword' ? .54:p.tool==='bow' ? .76:.71;
-    this.attack={e,tool:p.tool,length,hit:false};
-    p.swing=.001;
-    this.ready=this.time+length+.1;
+    if (this.queuedSkill || this.time>=this.ready) startSwing(this,e);
   }
-  resolveSwing(dt) {
-    const p=this.player, a=this.attack;
-    p.swing+=dt/a.length;
-    if (!a.hit && p.swing>=.53) {
-      a.hit=true;
-      if (a.e.active && this.inReach(a.e,a.tool)) {
-        if (a.tool==='bow') {
-          this.shots.push({from:point(p),to:point(a.e),enemy:a.e,t:0,length:.09+distance(p,a.e)/23});
-        } else this.hit(a.e,a.tool==='axe'?1:6);
-      }
-    }
-    if (p.swing>=1) { p.swing=0; p.tool=this.weapon; this.attack=null; }
-  }
-  hit(e,dmg) {
+  hit(e,dmg,critical=false) {
     if (!e.active) return;
     const tree=e.kind==='tree';
     e.hp=Math.max(0,e.hp-dmg);
-    this.burst(e,tree?'wood':'hit');
     e.hurt=1;
-    this.emit('float',{e,text:tree?'Chop':'−'+dmg});
+    this.burst(e,tree?'wood':'hit');
+    this.emit('float',{e,text:tree?'Chop':'−'+dmg+(critical?'!':'')});
+    if (e.kind==='dummy') {
+      if (!e.hp) e.hp=e.max;
+      e.resetAt=this.time+4;
+      return;
+    }
     if (e.hp) { if (e.enemy) e.alert=true; return; }
     e.active=false; e.back=this.time+(tree?24:16);
     if (this.target===e) this.stop();
@@ -200,17 +209,16 @@ export class Adventure {
   enemy(e,dt) {
     const p=this.player, d=distance(e,p), big=e.kind==='boar';
     e.walk=0;
+    if (e.kind==='dummy') {
+      if (this.time>e.resetAt) e.hp=e.max;
+      return;
+    }
+    if (e.stunUntil>this.time) return;
     if (e.swing) {
       const prev=e.swing;
       e.swing+=dt/(big?1.12:.84);
       if (prev<.65 && e.swing>=.65 && d<=e.reach && this.clear(e,p)) {
-        if (p.dodge) this.emit('float',{e:p,text:'Dodged!'});
-        else {
-          const damage=big?7:2;
-          p.hp=Math.max(0,p.hp-damage); p.hurt=1;
-          this.emit('float',{e:p,text:'−'+damage});
-          this.burst(p,'hit');
-        }
+        enemyBlow(this,e,big);
       }
       if (e.swing>=1) { e.swing=0; e.rest=this.time+.75; }
       return;
@@ -235,7 +243,9 @@ export class Adventure {
     this.time+=dt;
     const p=this.player;
     p.walk=0; p.hurt=Math.max(0,p.hurt-4*dt);
-    if (this.attack) this.resolveSwing(dt);
+    tickCombat(this,dt);
+    if (this.attack) advanceSwing(this,dt);
+    if (!this.attack && !p.dodge && this.queuedSkill && !this.queuedSkill.attack) startSwing(this,this.target);
     if (p.dodge) {
       this.move(p,Math.sin(p.yaw)*dt*6.6,Math.cos(p.yaw)*dt*6.6);
       p.dodge+=dt/.42;
@@ -250,12 +260,6 @@ export class Adventure {
       else if (this.path.length) this.advance(p,this.path,dt*4.3);
       if (!this.path.length) this.destination=null;
     }
-    for (const shot of this.shots) {
-      shot.t+=dt/shot.length;
-      if (shot.t>=1 && distance(shot.enemy,shot.to)<1.2) this.hit(shot.enemy,5);
-    }
-    this.shots=this.shots.filter(s=>s.t<1);
-    this.bursts=this.bursts.filter(b=>(b.t+=dt/.4)<1);
     for (const e of this.entities) {
       e.hurt=Math.max(0,e.hurt-4*dt);
       if (!e.active && this.time>=e.back) {
@@ -266,8 +270,9 @@ export class Adventure {
       if (e.kind==='guide') e.yaw=facing(e,p);
     }
     if (!p.hp) {
-      Object.assign(p,spawn,{hp:24,hurt:0,dodge:0,swing:0,tool:this.weapon});
-      this.stop(); this.attack=null; this.shots=[];
+      Object.assign(p,spawn,{hp:p.max,hurt:0,dodge:0});
+      this.stop(); cancelSwing(this);
+      this.shots=[]; this.delayedShots=[]; this.buffs={}; this.combo=null;
       for (const e of this.entities) if (e.enemy) Object.assign(e,e.home,{alert:false,swing:0,path:[]});
       this.emit('notice','Back in the square · your finds are safe.');
     }

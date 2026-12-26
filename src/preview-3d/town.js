@@ -47,11 +47,17 @@ export function layout() {
   }
   const wild = (kind,name,x,z,max,reach) => visit(kind,name,x,z,
     {max,hp:max,reach,home:{x,z},yaw:Math.atan2(-x,4-z),enemy:true,rest:0});
-  wild('chicken','Kampung chicken',2.9,4.9,12,1.4);
-  wild('chicken','Kampung chicken',-3,-5.3,12,1.4);
-  wild('chicken','Kampung chicken',-6.6,11.4,12,1.4);
-  wild('boar','Wild boar',3.2,12.5,36,2.1);
-  wild('boar','Wild boar',-11,7.5,36,2.1);
+  wild('chicken','Kampung chicken',2.9,4.9,24,1.4);
+  wild('chicken','Kampung chicken',-3,-5.3,24,1.4);
+  wild('chicken','Kampung chicken',-6.6,11.4,24,1.4);
+  wild('boar','Wild boar',3.2,12.5,86,2.1);
+  wild('boar','Wild boar',-11,7.5,86,2.1);
+  // Space the practice line so one shortbow volley can fan out and a
+  // well-aligned longbow or rifle can pierce all three targets.
+  for (const x of [9.4,10.8,12.2]) {
+    wild('dummy','Target',x,5.5,500,0);
+    entities.at(-1).yaw=-Math.PI/2;
+  }
   return {entities,props,walls};
 }
 

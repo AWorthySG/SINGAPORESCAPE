@@ -32,6 +32,7 @@
   text-shadow: 1.5px 1.5px #462427,1.5px -1.5px #462427,-1.5px 1.5px #462427,-1.5px -1.5px #462427,0 3px 2px #30121b55;
 }
 #markers .pop.hurt { color: #ff998e; }
+#markers .pop.heal { color: #9fffd3; }
 #roll:disabled, #swap:disabled { opacity: .57; cursor: default; }
 #world.aim { cursor: pointer; }
 #needle { transform-origin: center; }

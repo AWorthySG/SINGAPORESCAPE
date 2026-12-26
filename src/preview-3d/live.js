@@ -1,12 +1,14 @@
 import { hero, guide, chicken, boar } from './actors.js';
+import { dummy } from './dummy.js';
+import { combatStatus, fleck, pierce, projectile, skillEffect } from './combat-effects.js';
 
 // Only moving geometry goes into the frame's shared stream. Keep markers
 // on the paving plane so they foreshorten naturally as the camera orbits.
 const tau = Math.PI * 2;
 const circle = Array.from({ length: 41 }, (_, i) => [Math.sin(i * tau / 40), Math.cos(i * tau / 40)]);
 const rim = (i, r, y) => [circle[i][0] * r, y, circle[i][1] * r];
-const models = { guide, chicken, boar };
-const radii = { guide: .58, chicken: .436, boar: .729, tree: .684, bank: .83 };
+const models = { guide, chicken, boar, dummy };
+const radii = { guide: .58, chicken: .436, boar: .729, dummy: .73, tree: .684, bank: .83 };
 const impact = .65;
 
 function ring(m, y, radius, width, colour, dashed = false) {
@@ -59,36 +61,6 @@ function warning(m, enemy) {
   });
 }
 
-function arrow(m, { from, to, t }) {
-  const dx = to.x - from.x, dz = to.z - from.z;
-  const distance = Math.hypot(dx, dz);
-  if (distance < .001) return;
-  // Start at the extended bow hand, then turn the arrow onto the tangent
-  // of its arc. Its tip arrives at the target rather than overflying it.
-  const advance = Math.min(1.21, distance * .57);
-  const startX = from.x + (advance * dx + .17 * dz) / distance;
-  const startZ = from.z + (advance * dz - .17 * dx) / distance;
-  const vx = to.x - startX, vz = to.z - startZ;
-  const arc = Math.min(2.1, .268 * distance);
-  const y = .945 - .461 * t + arc * t * (1 - t);
-  const pitch = Math.atan2(.461 - arc * (1 - 2 * t), Math.hypot(vx, vz));
-  m.group(startX + t * vx, y, startZ + t * vz, Math.atan2(vx, vz), () => {
-    m.rod(0, 0, -.757, 0, 0, -.068, .019, 0xb1632d, 5);
-    m.group(0, 0, -.078, 0, () => m.frustum(0, 0, 0, .063, 0, .156, 0xc2f7ff, 5), 1, Math.PI / 2);
-    for (const d of [-1, 1]) {
-      m.quad([0,0,-.728], [0,d * .068,-.792], [0,d * .048,-.63], [0,0,-.58], 0xffda52);
-      m.tri([0,0,-.749], [d * .07,0,-.766], [0,0,-.572], 0xff8554);
-    }
-  }, 1, pitch);
-}
-
-// Two crossed facets keep a glint legible even at a grazing angle.
-function fleck(m, x, y, z, size, dy, colour) {
-  const top = [x, y + dy, z], foot = [x, y - dy, z];
-  m.quad(foot, [x + size, y, z], top, [x - size, y, z], colour);
-  m.quad(foot, [x, y, z + size], top, [x, y, z - size], colour);
-}
-
 function burst(m, { x, z, t, kind }) {
   if (t >= 1) return;
   const dust = kind === 'dodge', wood = kind === 'wood', loot = kind === 'gold';
@@ -135,7 +107,7 @@ export function drawLiving(m, game, camera) {
     });
   }
   if (target?.active) selection(m, target, time);
-  for (const entity of entities) if (entity.active && entity.enemy) warning(m, entity);
+  for (const entity of entities) if (entity.active && entity.enemy && entity.kind !== 'dummy') warning(m, entity);
   m.firstActor = m.count;
   for (const entity of entities) {
     const draw = models[entity.kind];
@@ -156,6 +128,12 @@ export function drawLiving(m, game, camera) {
     hero(m, { ...player, time });
   });
   m.actorCount = m.count - m.firstActor;
-  for (const shot of game.shots) arrow(m, shot);
-  for (const effect of game.bursts) burst(m, effect);
+  // Glints, spell trails and status markers should never cast actor shadows.
+  combatStatus(m, game);
+  for (const shot of game.shots) projectile(m, shot);
+  for (const effect of game.bursts) {
+    if (effect.kind === 'skill') skillEffect(m, effect, player);
+    else if (effect.kind === 'pierce') pierce(m, effect);
+    else burst(m, effect);
+  }
 }

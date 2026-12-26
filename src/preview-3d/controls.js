@@ -1,6 +1,6 @@
 // One pointer taps or orbits. A second takes over the gesture completely,
 // so lifting a finger after a pinch never sends the player across the map.
-export function controls(canvas, camera, game, tap, help) {
+export function controls(canvas, camera, game, tap, help, openClasses) {
   const byId=id=>document.getElementById(id);
   const stick=byId('stick'), knob=byId('knob'), panel=byId('panel');
   const keys=new Set(), pointers=new Map();
@@ -19,24 +19,24 @@ export function controls(canvas, camera, game, tap, help) {
   }
   const act=()=>game.select(game.focus);
   const roll=()=>game.dodge(move());
-  const swap=()=>game.swap();
   const home=()=>{ camera.reset(); camera.angle=0; };
   function bind(id,fn) {
     const b=byId(id);
     b.addEventListener('click',e=>{ if (e.detail) b.blur(); fn(); });
   }
-  bind('act',act); bind('roll',roll); bind('swap',swap);
+  bind('act',act); bind('roll',roll); bind('swap',openClasses);
   bind('objective',()=>game.objective());
   bind('help',help); bind('centre',home);
   bind('closer',()=>camera.magnify(.83)); bind('farther',()=>camera.magnify(1.2));
-  const shortcuts={e:act,' ':act,shift:roll,q:swap,r:home,'?':help,escape:()=>game.stop(),
+  const shortcuts={e:act,' ':act,shift:roll,q:openClasses,p:()=>game.practice(),r:home,'?':help,escape:()=>game.stop(),
     '+':()=>camera.magnify(.87), '=':()=>camera.magnify(.87), '-':()=>camera.magnify(1.15)};
   const motion=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','z','x']);
   window.addEventListener('keydown',e=>{
     if (panel.open || e.ctrlKey || e.altKey || e.metaKey) return;
     const key=e.key.toLowerCase();
     if (key===' ' && e.target.closest?.('button,a')) return;
-    if (motion.has(key)) { e.preventDefault(); keys.add(key); }
+    if (/^[1-6]$/.test(key)) { e.preventDefault(); if (!e.repeat) game.useSkill(Number(key)-1); }
+    else if (motion.has(key)) { e.preventDefault(); keys.add(key); }
     else if (Object.hasOwn(shortcuts,key)) { e.preventDefault(); if (!e.repeat) shortcuts[key](); }
   });
   window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
