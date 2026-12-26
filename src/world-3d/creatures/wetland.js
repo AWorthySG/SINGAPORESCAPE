@@ -121,7 +121,7 @@ export function jelly(m,p) {
 
 export function bug(m,p) {
   const {c,k,key,t,hit,step}=p;
-  const fly=/mosquito|fly|bee|hornet/.test(key),scorp=key==='sand_scorpion';
+  const fly=/mosquito|fly|bee|hornet/.test(key),scorp=key.includes('scorpion');
   const y=fly?.626+.11*Math.sin(t*7)-.256*hit:.238+.08*hit;
   m.ellipsoid(0,y,-.15,.248,.212,.289,c,9,5);
   m.ellipsoid(0,y,.138,.214,.198,.198,k,8,5);

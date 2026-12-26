@@ -1,3 +1,12 @@
+import { parade } from './creatures/parade.js';
+import { hog, stagBeetle } from './creatures/rooters.js';
+import { drake } from './creatures/drakes.js';
+import { sentry, golem, morsel } from './creatures/wardens.js';
+import { flameSprite, spectre, imp } from './creatures/spirits.js';
+import { bloom, jug, dryad, pondFriend } from './creatures/botanical.js';
+import { frog, gecko, terrapin, snake } from './creatures/river.js';
+import { shoal, ribbon, ray, squid } from './creatures/reef.js';
+import { horseshoe, shellback, shrimp, clam } from './creatures/littoral.js';
 import { moth, mantis, chitin, segmented } from './creatures/insects.js';
 import { avian } from './creatures/aviary.js';
 import { prowler, pasture, burrower, groveMammal } from './creatures/forest.js';
@@ -61,6 +70,59 @@ add(moth,1.26,1.061,'wild_hornet atlas_moth common_birdwing lantern_moth scarlet
 add(mantis,.863,.964,'praying_mantis orchid_mantis bluecoat_mantis jade_leaf_insect paddy_locust');
 add(chitin,.875,.761,'weaver_ant kopitiam_cockroach mosaic_shield_bug canopy_lantern_beetle sugarcane_chafer blueglass_weevil ironwood_borer gong_shell_beetle kilnback_beetle');
 add(segmented,.849,.785,'tunnel_centipede lantern_snail');
+
+add(horseshoe,0.98,0.727,'horseshoe_crab copperback_horseshoe');
+add(shellback,1.231,0.825,'tilechip_crab sunbutton_crab sampan_fiddler seafoam_box_crab rivet_claw coconut_crab ghost_crab');
+add(shellback,1.338,1.1,'excavator_crab hermit_crab');
+add(shrimp,0.926,0.88,'mud_lobster mangrove_fiddler_shrimp bronze_pistol_shrimp');
+add(clam,1.44,0.975,'giant_clam');
+
+add(shoal,0.87,0.849,'mudskipper');
+add(shoal,1.033,0.903,'dugong toman_snakehead archerfish wild_arowana todak sunstripe_halfbeak harbour_scat pandan_gourami shipwake_trevally shard_lancer');
+add(shoal,1.09,1.014,'cloud_koi solstice_koi coral_bannerfish');
+add(ribbon,0.889,1.202,'oarfish spotted_seahorse void_eel');
+add(ray,1.484,0.839,'estuarine_stingray stormglass_ray');
+add(squid,0.867,1.11,'longfin_reef_squid tideweaver');
+add(jelly,0.86,1.11,'moon_jellyfish');
+
+add(frog,1.013,0.822,'bullfrog malayan_flying_frog lemon_tree_frog drainpipe_croaker pinepool_toad moss_cape_frog cauldron_toad');
+add(gecko,1.049,0.713,'changeable_lizard plankwalk_skink shelter_gecko sunstone_agama fern_sail_lizard tessera_gecko');
+add(terrapin,1.023,0.888,'mangrove_terrapin hawksbill_turtle tideline_terrapin watercress_terrapin blacktea_terrapin rose_reef_turtle cloudstep_tortoise anchorback');
+add(terrapin,1.056,1.127,'sailcloth_turtle');
+add(snake,0.957,1.047,'ancient_naga shore_pit_viper paradise_tree_snake oriental_whip_snake spitting_cobra banded_krait pepper_vine_snake cinnamon_kukri sunlit_bronzeback cloudscale_viper porcelain_krait ember_thread');
+add(reptile,1.04,0.74,'water_monitor');
+
+add(bloom,0.927,1.006,'strangler_fig supertree_vine hyacinth_tangle wild_torch_ginger dancing_ixora ghost_gardenia sky_lotus');
+add(jug,0.959,1.123,'pitcher_plant perfume_pitcher');
+add(dryad,0.796,1.062,'casuarina_dryad nectar_shade');
+add(pondFriend,0.857,0.874,'dewdrop_paddler');
+add(pondFriend,0.811,1.139,'radish_raider');
+
+add(flameSprite,0.849,1.104,'penanggal hantu_raya puddle_wisp typhoon_wisp mist_nozzle_sprite signal_box_ghost star_syrup_wisp paper_lantern_wisp rainwindow_spirit keris_spirit minyak_shade kunang_kunang hantu_air hantu_laut');
+add(spectre,0.858,1.136,'pontianak pocong bunian ruin_wraith jinn langsuir mambang_kuning blackwater_ghoul hantu_kum_kum duyung violet_whisper');
+add(imp,0.939,1.219,'jenglot polong bajang pelesit jembalang rift_toyol');
+
+add(sentry,1.008,1.304,'cursed_pirate scarecrow smuggler drowned_sailor temasek_guardian bronze_warrior majapahit_revenant mortar_scribe bronze_oath');
+add(golem,1.092,1.025,'rust_golem sandcastle_golem mud_golem rebar_golem concrete_golem gravel_greeter brickclay_golem saltbolt_golem summit_cairn kiln_sentinel');
+add(morsel,0.916,0.768,'lumpur_slime slag_slime laksa_slime');
+add(bug,0.941,0.821,'forest_scorpion');
+add(prowler,0.935,0.99,'riverbend_fox');
+add(avian,1.175,1.066,'copper_kite');
+add(shellback,1.336,1.137,'brassclaw');
+add(bat,1.17,1.16,'smogwing');
+add(burrower,0.932,0.891,'mossback');
+add(bird,1.176,0.979,'dawncarver');
+
+add(drake,1.42,1.179,'storm_drake rift_wyvern squall_drake comet_mane_drake moonwake_drake');
+add(drake,0.98,1.378,'inkpool_dragon');
+add(drake,1.003,1.057,'merlion_whelp kiln_dragonet chimney_wyrm');
+
+add(hog,1.13,1.076,'verge_boar coconut_rooter mudbath_boar sweetroot_hog granite_rusher gilded_trotter');
+add(stagBeetle,0.929,0.895,'kopi_grinder');
+
+add(parade,0.973,1.032,'parade_crumb parade_puff parade_mint parade_cocoa parade_parcel parade_pandan parade_post parade_truffle parade_holly parade_drum parade_dancer parade_tinsel parade_wreath parade_globe');
+add(parade,1.124,1.287,'parade_waffle parade_bauble parade_jelly parade_lantern parade_choir parade_train parade_kite parade_rocker');
+add(parade,1.346,1.253,'parade_sleigh parade_comet');
 
 export function speciesFor(n) {
   const person=townModel(n.artId||n.npcId);

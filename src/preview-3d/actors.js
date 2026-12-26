@@ -135,12 +135,12 @@ export function chicken(m, { time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
   }, 1, .133 * peck - .16 * hurt);
 }
 
-export function boar(m, { time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
+export function boar(m, { time = 0, walk = 0, swing = 0, hurt = 0, furColour = 0xa65c3c, maneColour = 0x633031 } = {}) {
   const phase = time * 13;
   const brace = ease(swing, 0, .29) - ease(swing, .29, .53);
   const rush = ease(swing, .29, .53) - ease(swing, .58, 1);
-  const fur = hurt > .31 ? 0xef9c69 : 0xa65c3c;
-  const mane = 0x633031;
+  const fur = hurt > .31 ? 0xef9c69 : furColour;
+  const mane = maneColour;
   for (const d of sides) for (const f of sides) {
     const z = f * .296 + f * d * Math.sin(phase) * walk * .165;
     const y = .06 + Math.max(0, f * d * Math.cos(phase)) * walk * .104;

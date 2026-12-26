@@ -90,7 +90,7 @@ export function mammal(m,p) {
 }
 export function bird(m,p) {
   const {c,k,t,hit,step,key}=p;
-  const bill=key==='hornbill',y=.558+.092*Math.sin(t*5)-.19*hit;
+  const bill=key==='hornbill'||key==='dawncarver',y=.558+.092*Math.sin(t*5)-.19*hit;
   m.ellipsoid(0,y,0,.224,.208,.29,c,9,6);
   m.ellipsoid(0,y-.061,.107,.179,.163,.238,bill?pearl:0xf89e4d,8,6);
   m.ellipsoid(0,y+.126,.203,.205,.204,.189,c,9,6);

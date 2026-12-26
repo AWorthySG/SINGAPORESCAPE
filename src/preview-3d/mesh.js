@@ -104,6 +104,41 @@ export class Mesh {
       }
     }
   }
+  // A smooth swept taper. Carry the previous radial axis along the path
+  // to avoid a visible seam where a neck, cable or tail turns upright.
+  // Each row holds x, y, z, radius and colour to the next ring.
+  sweep(rows,n=8) {
+    let a=1,b=0,c=0,prev=null;
+    for(let i=0;i<rows.length;i++) {
+      const [x,y,z,r]=rows[i];
+      const p=rows[i-1]||rows[i],q=rows[i+1]||rows[i];
+      const dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2];
+      const len=Math.hypot(dx,dy,dz)||1;
+      const u=dx/len,v=dy/len,w=dz/len;
+      let l=a*u+b*v+c*w;
+      if(Math.abs(l)>.998) {
+        a=0;b=Math.abs(v)<.8?1:0;c=1-b;
+        l=b*v+c*w;
+      }
+      a-=u*l;b-=v*l;c-=w*l;
+      const f=1/(Math.hypot(a,b,c)||1);
+      a*=f;b*=f;c*=f;
+      const h=v*c-w*b,j=w*a-u*c,k=u*b-v*a,slope=(p[3]-q[3])/len;
+      const next=ring(n).map(([sin,cos])=>{
+        const ex=a*cos+h*sin,ey=b*cos+j*sin,ez=c*cos+k*sin;
+        return [x+ex*r,y+ey*r,z+ez*r,ex+u*slope,ey+v*slope,ez+w*slope];
+      });
+      if(prev) for(let t=0;t<n;t++) {
+        if(p[3]>0) {
+          this.vertex(...prev[t],p[4]);this.vertex(...prev[t+1],p[4]);this.vertex(...next[t+1],p[4]);
+        }
+        if(r>0) {
+          this.vertex(...prev[t],p[4]);this.vertex(...next[t+1],p[4]);this.vertex(...next[t],p[4]);
+        }
+      }
+      prev=next;
+    }
+  }
   // Bevelled rectangular profile for leather goods, armour and bodywork.
   block(x,y,z,w,h,d,col,r=.035) {
     r=Math.min(r,w*.48,h*.48,d*.48);

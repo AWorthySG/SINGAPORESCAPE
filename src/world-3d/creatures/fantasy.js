@@ -30,7 +30,7 @@ export function brute(m,p) {
     m.rod(.207*d,.575,.017,...a,stone?.123:.067,face,7);
     if (stone) m.block(...a,.29,.271,.29,c,.055);
     else m.ellipsoid(...a,.102,.103,.094,face,8,5);
-    if (!stone&&d<0) m.group(...a,.157,()=>{
+    if (!stone&&d<0&&!p.unarmed) m.group(...a,.157,()=>{
       m.frustum(0,.17,0,.041,.038,.564,0x75422b,7);
       m.frustum(0,.426,0,.077,.132,.361,skeletal?0x859da6:0x9a5435,7);
       m.frustum(0,.543,0,.139,.136,.048,gold,7);
