@@ -284,6 +284,8 @@
   border-radius: 12px;
   background: var(--sv-cream-hi);
   background: color-mix(in srgb, var(--sv-discipline, var(--sv-group-edge, var(--sv-cream-hi))) 32%, var(--sv-cream-hi));
+  background-image: var(--sv-item-contact), var(--sv-item-surface);
+  box-shadow: var(--sv-item-bevel);
 }
 #game-root #skills-grid .skill-icon :is(img, svg) { display: block; width: 44px; height: 44px; object-fit: contain; }
 #game-root #skills-grid .skill-text { display: contents; }
@@ -552,6 +554,16 @@
   color: var(--sv-ink);
 }
 
+/* A shared upper-left light for painted items, including the bank and shop.
+   Ground the artwork in the tile itself so counts, glints and quality pips
+   stay crisp and long grids don't need per-image filters. */
+#game-root :is(#sidepanel, #tooltip, #modal-window) {
+  --sv-item-contact: radial-gradient(ellipse 34% 8% at 53% 85%, rgb(28 41 52 / 25%), rgb(28 41 52 / 11%) 52%, transparent);
+  --sv-item-surface: linear-gradient(145deg, #fffb, transparent 48%, rgb(116 76 46 / 14%));
+  --sv-item-bevel: inset 1px 2px 0 rgb(255 255 255 / 85%), inset -1px -3px 0 rgb(75 53 39 / 13%);
+  --sv-item-lift: 0 2px 0 rgb(20 32 43 / 16%);
+}
+
 /* ---------- Gear: the worn slots ---------- */
 /* Cream with an ink edge; an A-Worthy piece keeps its enamel (a background
    image over this colour) and a quality piece its coloured ring. */
@@ -562,7 +574,13 @@
   color: var(--sv-ink);
   box-shadow: 0 2px 0 rgb(20 32 43 / 16%);
 }
-#game-root #sidepanel #equipment-layout .equip-slot:has(> .q-pip) { box-shadow: inset 0 0 0 2.5px var(--qc, transparent), 0 2px 0 rgb(20 32 43 / 16%); }
+#game-root #sidepanel #equipment-layout .equip-slot.filled:where(:not(:has(> .aworthy-icon))) {
+  background-image: var(--sv-item-contact), var(--sv-item-surface);
+  box-shadow: var(--sv-item-bevel), var(--sv-item-lift);
+}
+#game-root #sidepanel #equipment-layout .equip-slot:has(> .q-pip) {
+  box-shadow: inset 0 0 0 2.5px var(--qc, transparent), var(--sv-item-bevel), var(--sv-item-lift);
+}
 #game-root #sidepanel #equipment-layout .equip-slot.empty {
   border: 1.5px dashed rgb(20 32 43 / 35%);
   background-color: var(--sv-cream-hi);
@@ -622,11 +640,13 @@
   #game-root #sidepanel .eq-key { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 #game-root #sidepanel #equipment-layout .equip-slot.eq-levelled {
+  /* The bottom 23% of this slot is reserved for the level badge. */
+  --sv-item-contact: radial-gradient(ellipse 24% 5% at 53% 73%, rgb(28 41 52 / 25%), transparent);
   container-type: inline-size;
   display: grid;
   grid-template: 21% 56% 23% / minmax(0, 1fr);
   place-items: center;
-  box-shadow: inset 0 0 0 2.5px var(--eq-ring, transparent), 0 2px 0 rgb(20 32 43 / 16%);
+  box-shadow: inset 0 0 0 2.5px var(--eq-ring, transparent), var(--sv-item-bevel), var(--sv-item-lift);
 }
 #game-root #sidepanel #equipment-layout .eq-levelled > :is(img, svg, .aworthy-icon, .rod-item-icon) {
   grid-area: 2 / 1;
@@ -763,7 +783,8 @@
   padding: 4px;
   border: 1.5px solid var(--sv-ink);
   border-radius: 12px;
-  background: var(--sv-cream-hi);
+  background: var(--sv-item-contact), var(--sv-item-surface), var(--sv-cream-hi);
+  box-shadow: var(--sv-item-bevel);
 }
 #game-root #equipment-bonuses .eq-row .eq-ic :is(img, svg, .aworthy-icon, .rod-item-icon) { width: 100%; height: 100%; object-fit: contain; }
 #game-root #equipment-bonuses .eq-row .eq-txt { padding-block: 8px; }
@@ -882,24 +903,24 @@
 #game-root #sidepanel #inventory-grid .inv-slot { border-radius: 12px; }
 #game-root #sidepanel #inventory-grid .inv-slot.filled {
   border: 2px solid var(--sv-ink);
-  background: linear-gradient(155deg, var(--sv-cream-hi) 18%, color-mix(in srgb, var(--bag-item-tint, var(--sv-cream)) 62%, var(--sv-cream)) 92%);
-  box-shadow: 0 2px 0 rgb(20 32 43 / 16%);
+  background: var(--sv-item-contact), linear-gradient(155deg, var(--sv-cream-hi) 18%, color-mix(in srgb, var(--bag-item-tint, var(--sv-cream)) 62%, var(--sv-cream)) 92%);
+  box-shadow: var(--sv-item-bevel), var(--sv-item-lift);
 }
 #game-root #sidepanel #inventory-grid .inv-slot:not(.filled) {
   border: 1.5px dashed rgb(20 32 43 / 22%);
   background: var(--sv-cream-hi);
   box-shadow: none;
 }
-#game-root #sidepanel #inventory-grid .inv-slot.filled:has(> .q-pip) { box-shadow: inset 0 0 0 2.5px var(--qc, transparent), 0 2px 0 rgb(20 32 43 / 16%); }
+#game-root #sidepanel #inventory-grid .inv-slot.filled:has(> .q-pip) { box-shadow: inset 0 0 0 2.5px var(--qc, transparent), var(--sv-item-bevel), var(--sv-item-lift); }
 @media (hover: hover) {
   #game-root #sidepanel #inventory-grid .inv-slot.filled:hover {
     border-color: var(--sv-petrol);
-    background: linear-gradient(155deg, var(--sv-hover) 18%, var(--bag-item-tint, var(--sv-cream)) 92%);
+    background: var(--sv-item-contact), linear-gradient(155deg, var(--sv-hover) 18%, var(--bag-item-tint, var(--sv-cream)) 92%);
   }
 }
 #game-root #sidepanel #inventory-grid .inv-slot:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
 #game-root #sidepanel #inventory-grid .inv-slot[data-bag-type="tackle"][aria-pressed="true"] {
-  box-shadow: inset 0 0 0 3px var(--sv-mint), 0 2px 0 rgb(20 32 43 / 16%);
+  box-shadow: inset 0 0 0 3px var(--sv-mint), var(--sv-item-bevel), var(--sv-item-lift);
 }
 #game-root #sidepanel #inventory-grid .inv-slot[data-bag-type="tackle"][aria-pressed="true"]::after {
   content: '✓';
@@ -949,7 +970,8 @@
   padding: 3px;
   border: 1.5px solid var(--sv-ink);
   border-radius: 11px;
-  background: var(--sv-cream-hi);
+  background: var(--sv-item-contact), var(--sv-item-surface), var(--sv-cream-hi);
+  box-shadow: var(--sv-item-bevel);
 }
 #game-root #tooltip .item-tip-title .item-plate-copy { padding: 7px 12px 7px 10px; }
 #game-root #tooltip .item-tip-title .tt-name { color: #fff3df; }

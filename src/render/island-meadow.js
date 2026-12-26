@@ -72,18 +72,25 @@ export function paintMeadowVerge(out, x, z, floor, shades, edge, theme) {
   const dx = edge === 0 ? 1 : edge === 2 ? -1 : 0;
   const dz = edge === 1 ? 1 : edge === 3 ? -1 : 0;
   const ex = ox + dx * TILE, ez = oz + dz * TILE;
-  const depth = [5, 2.5, 2, 4][edge], y = floor + .035;
-  const a = mix(shades[edge], root, .44), b = mix(shades[next], root, .44);
+  const depth = [6.5, 3, 2.5, 5][edge], y = floor + .15;
+  const shade = edge === 0 || edge === 3 ? .59 : .36;
+  const a = mix(shades[edge], root, shade), b = mix(shades[next], root, shade);
   vertex(out, ox, oz, y, a);
   vertex(out, ex, ez, y, b);
   vertex(out, ox - dz * depth, oz + dx * depth, y, shades[edge]);
   vertex(out, ex, ez, y, b);
   vertex(out, ex - dz * depth, ez + dx * depth, y, shades[next]);
   vertex(out, ox - dz * depth, oz + dx * depth, y, shades[edge]);
-  if ((theme !== 'park' && theme !== 'meadow') || noise(x, z, 90 + edge) > .37) return;
+  const tuft = theme === 'park' || theme === 'meadow' ? .37 : theme === 'field' || theme === 'wetland' ? .26 : 0;
+  if (noise(x, z, 90 + edge) >= tuft) return;
   const d = 6 + noise(x, z, 94 + edge) * (TILE - 12);
   const tx = ox + dx * d - dz * 3, tz = oz + dz * d + dx * 3;
   const tip = mix(shades[edge], STYLES[theme].leaf, .74);
+  if (theme === 'wetland') {
+    blade(out, tx, tz, y + .05, -1.1, -.5, 1, 7.2, root, tip, a);
+    blade(out, tx + .7, tz + .5, y + .05, 1.4, .4, .9, 4.8, root, tip, b);
+    return;
+  }
   blade(out, tx, tz, y + .05, -2.6, -.5, 1.4, 3.8, root, tip, a);
   blade(out, tx + .8, tz + .7, y + .05, 2.2, -.7, 1.3, 5.1, root, tip, b);
 }
@@ -167,6 +174,8 @@ export function paintMeadowDetails(out, x, z, floor, base, theme, field) {
   }
   if (theme === 'wetland') {
     const reed = shape > .74 ? style.flowers[0] : leaf;
+    const shade = mix(base, root, .58);
+    chip(out, px + 1, pz + 1, y, 4.5 * size, 1.8, .1, side, shade, shade, base);
     blade(out, px - 1.8, pz + 1, y, -2.45 * size, -.8, 1.05 * size, height * .68, root, leaf, base);
     blade(out, px + .5, pz - .8, y, lean * 1.7, -1, 1.07 * size, height, root, reed, base);
     blade(out, px + 2.6, pz + .8, y, 2.75 * size, .4, 1.34 * size, height * .77, root, leaf, base);
@@ -176,7 +185,11 @@ export function paintMeadowDetails(out, x, z, floor, base, theme, field) {
     const light = theme === 'alpine' ? mix(base, ALPINE_EDGE, .65) : leaf;
     const shade = theme === 'alpine' ? mix(base, ALPINE_SLATE, .68) : root;
     const shallow = theme === 'field';
-    chip(out, px, pz, y, (shallow ? 6.3 : 4.25) * size, 2.3 * size, shallow ? .45 : 2.25 * size, side, shade, light, base);
+    if (shallow) {
+      const underside = mix(base, root, .5);
+      chip(out, px + 1, pz + 1, y, 6.3 * size, 1.9, .1, side, underside, underside, base);
+    }
+    chip(out, px, pz, y, (shallow ? 6.3 : 4.25) * size, 2.3 * size, shallow ? 1.4 * size : 2.25 * size, side, shade, light, base);
     if (shape > .35) blade(out, px + side * 3.1, pz + 2, y, side * 1.9, .5, 1.45 * size, height * .65, root, leaf, base);
     return;
   }

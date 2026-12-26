@@ -1,17 +1,17 @@
 import { ISLAND_OCEAN_RGB } from './island-mesh.js';
-import { actorStops, finishHeroLight, litActor } from './actorlight.js';
+import { actorStops, finishHeroLight, FORM, lightCentre, litActor } from './actorlight.js';
 
 // Share IslandGround's context after its opaque frame has been composited.
 // Only immutable, source-over images stay in the atlas. A composed hero can
 // close a run using one refreshed slot. Other Canvas painters are barriers.
 const LIMIT = 512, MIN_RUN = 18, MAX_PASSES = 2;
-const STRIDE = 6;
+const STRIDE = 7;
 const vertex = `
   attribute vec4 aQuad;
-  attribute vec2 aEffects;
+  attribute vec3 aEffects;
   uniform vec2 uOrigin, uScale;
   varying highp vec2 vUV;
-  varying mediump vec2 vEffects;
+  varying mediump vec3 vEffects;
   void main() {
     gl_Position = vec4((aQuad.xy - uOrigin) * uScale + vec2(-1., 1.), 0., 1.);
     vUV = aQuad.zw;
@@ -21,25 +21,25 @@ const fragment = `
   precision mediump float;
   uniform sampler2D uAtlas;
   varying highp vec2 vUV;
-  varying mediump vec2 vEffects;
+  varying mediump vec3 vEffects;
   uniform vec4 uTop, uShade;
   void main() {
     vec4 ink = texture2D(uAtlas, vUV);
     if (vEffects.y > -15.5) {
-      float t = clamp(vEffects.y, 0., 1.);
-      vec4 clear = vec4(1., 1., 1., 0.);
-      vec4 low = vec4(47. / 255., 60. / 255., 95. / 255., .045);
-      vec4 light = t < .45 ? mix(uTop, clear, t / .45) :
-                   t < .66 ? mix(clear, low, (t - .45) / .21) :
-                   mix(low, uShade, (t - .66) / .34);
+      float t = min(length(vEffects.yz), 1.);
+      const float peak = ${FORM.peak}, mid = ${FORM.clear}, shade = ${FORM.shade};
+      vec4 light = t < mid ? uTop : uShade;
+      light.a *= t < mid ? clamp((mid - t) / (mid - peak), 0., 1.) :
+                 t < shade ? (t - mid) / (shade - mid) :
+                 mix(1., ${FORM.bounce}, (t - shade) / (1. - shade));
       ink.rgb = mix(ink.rgb, light.rgb * ink.a, light.a);
     }
     gl_FragColor = ink * vEffects.x;
   }`;
 
-function corner(data, i, x, y, u, v, alpha, ray) {
+function corner(data, i, x, y, u, v, alpha, lightX, lightY) {
   data[i] = x; data[i + 1] = y; data[i + 2] = u; data[i + 3] = v; data[i + 4] = alpha;
-  data[i + 5] = ray;
+  data[i + 5] = lightX; data[i + 6] = lightY;
 }
 
 export class SpriteBatch {
@@ -203,17 +203,15 @@ export class SpriteBatch {
     cmd.a = a; cmd.b = b; cmd.c = c; cmd.d = d; cmd.e = e; cmd.f = f;
     cmd.alpha = alpha; cmd.top = top; cmd.height = height; cmd.left = sourceX; cmd.width = sourceWidth || uv.w;
     cmd.light = light; cmd.face = face; cmd.hero = !!body;
-    let start = -16, rayX = 0, rayY = 0;
+    let x0 = -16, y0 = 0, x1 = -16, y1 = 0;
     if (stops) {
       this.light = stops;
-      // Project each corner onto the same diagonal as paintLight. The GPU
-      // interpolates the gradient across an unlit, reusable atlas entry.
-      const from = .5 + stops.side * (face < 0 ? -.42 : .42);
-      const dx = (1 - 2 * from) * (body ? body.w : uv.w), dy = body ? body.h : uv.h;
-      const length2 = dx * dx + dy * dy;
-      rayX = (body ? w : uv.w) * dx / length2;
-      rayY = (body ? h : dy) * dy / length2;
-      start = body ? ((x - body.x - from * body.w) * dx + (y - body.y) * dy) / length2 : -from * rayX;
+      // Interpolate distances from the light centre in the same elliptical
+      // space as Canvas. Mirroring a sprite leaves the light in the sky.
+      x0 = ((body ? (x - body.x) / body.w : 0) - lightCentre(stops.side, face)) / FORM.width;
+      y0 = (body ? (y - body.y) / body.h : 0) - FORM.y;
+      x1 = x0 + (body ? w / body.w : 1) / FORM.width;
+      y1 = y0 + (body ? h / body.h : 1);
     }
     const data = this.vertices, i = this.count++ * 4 * STRIDE, size = this.size;
     // Half-texel outer inset prevents neighbouring sprites bleeding into
@@ -221,10 +219,10 @@ export class SpriteBatch {
     const u0 = (uv.x + sourceX + .5) / size, u1 = (uv.x + sourceX + cmd.width - .5) / size;
     const v0 = (uv.y + top + (sourceWidth || !top ? .5 : 0)) / size;
     const v1 = (uv.y + top + (height || uv.h) - (sourceWidth || !height || top + height >= uv.h ? .5 : 0)) / size;
-    corner(data, i, X, Y, u0, v0, alpha, start);
-    corner(data, i + STRIDE, X + ax, Y + ay, u1, v0, alpha, start + rayX);
-    corner(data, i + 2 * STRIDE, X + bx, Y + by, u0, v1, alpha, start + rayY);
-    corner(data, i + 3 * STRIDE, X + ax + bx, Y + ay + by, u1, v1, alpha, start + rayX + rayY);
+    corner(data, i, X, Y, u0, v0, alpha, x0, y0);
+    corner(data, i + STRIDE, X + ax, Y + ay, u1, v0, alpha, x1, y0);
+    corner(data, i + 2 * STRIDE, X + bx, Y + by, u0, v1, alpha, x0, y1);
+    corner(data, i + 3 * STRIDE, X + ax + bx, Y + ay + by, u1, v1, alpha, x1, y1);
     return true;
   }
 
@@ -294,7 +292,7 @@ export class SpriteBatch {
       gl.enableVertexAttribArray(p.Quad);
       gl.enableVertexAttribArray(p.Effects);
       gl.vertexAttribPointer(p.Quad, 4, gl.FLOAT, false, STRIDE * 4, 0);
-      gl.vertexAttribPointer(p.Effects, 2, gl.FLOAT, false, STRIDE * 4, 16);
+      gl.vertexAttribPointer(p.Effects, 3, gl.FLOAT, false, STRIDE * 4, 16);
       gl.enable(gl.BLEND);
       gl.drawElements(gl.TRIANGLES, this.count * 6, gl.UNSIGNED_SHORT, 0);
     } finally {

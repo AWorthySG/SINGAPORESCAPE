@@ -259,6 +259,11 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #f08b3e; }
 #ability-buttons .ab-icon .hud-icon-plate {
   width: 100%; height: 100%;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  border-radius: 8px;
+  background:
+    radial-gradient(ellipse 33% 8% at 53% 86%, rgb(28 41 52 / 24%), transparent),
+    linear-gradient(145deg, #fffa, transparent 45%, rgb(98 65 41 / 14%));
+  box-shadow: inset 1px 1px 0 #fffb, inset -1px -2px 0 rgb(75 53 39 / 12%);
 }
 #ability-buttons .ab-icon :is(img, svg) { width: 100%; height: 100%; object-fit: contain; }
 #ability-buttons .ab-cd { z-index: 1; }

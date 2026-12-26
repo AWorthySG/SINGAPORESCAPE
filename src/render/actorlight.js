@@ -1,27 +1,34 @@
 import { bakeBudget } from './governor.js';
 import { SourceArtCache } from './artCache.js';
 
-// Warm key light and a cooler underside, clipped to the painted silhouette.
-// The sky chooses the palette. The facing controls which side of the source
-// faces the light when the sprite is mirrored.
+// One elliptical light across the volume of each actor. The face keeps
+// its painted colours, with shade rolling around the flanks and a little
+// reflected light below. Everything is clipped to the existing silhouette.
 const LIGHT = {
-  dawn:   ['rgba(255,221,168,0.24)', 'rgba(70,78,122,0.21)', 1],
-  day:    ['rgba(255,241,195,0.20)', 'rgba(53,75,111,0.16)', 0],
-  dusk:   ['rgba(255,200,138,0.25)', 'rgba(82,65,116,0.23)', -1],
-  cloud:  ['rgba(222,239,246,0.18)', 'rgba(47,72,108,0.15)', 0],
-  night:  ['rgba(180,216,255,0.27)', 'rgba(47,54,100,0.22)', -1],
+  dawn:   [[255,221,168,0.21], [61,70,113,0.20], 1],
+  day:    [[255,241,195,0.17], [44,65,103,0.17], 0],
+  dusk:   [[255,200,138,0.22], [74,58,106,0.21], -1],
+  cloud:  [[222,239,246,0.13], [47,72,108,0.12], 0],
+  night:  [[180,216,255,0.24], [47,54,100,0.19], -1],
 };
 
-// The sprite shader uses the same colours as the Canvas fallback.
-const linearStops = {};
-function components(css) {
-  const [r, g, b, alpha] = css.slice(5, -1).split(',').map(Number);
+// Both rendering paths measure the radius in the actor's own coordinates.
+// The hero's extra space for a swinging weapon never moves the key light.
+export const FORM = { width: 0.81, y: 0.16, peak: 0.08, clear: 0.35, shade: 0.82, bounce: 0.42 };
+export const lightCentre = (side, face) => 0.5 + side * (face < 0 ? -0.23 : 0.23);
+const palettes = {};
+function components([r, g, b, alpha]) {
   return new Float32Array([r / 255, g / 255, b / 255, alpha]);
 }
+const rgba = ([r, g, b, a], scale = 1) => `rgba(${r},${g},${b},${a * scale})`;
 export function actorStops(light) {
   if (!light || !LIGHT[light]) return null;
   const [top, shade, side] = LIGHT[light];
-  return linearStops[light] ||= { top: components(top), shade: components(shade), side };
+  return palettes[light] ||= {
+    top: components(top), shade: components(shade), side,
+    key: rgba(top), mid: rgba(top, 0), low: rgba(shade, 0),
+    shadow: rgba(shade), bounce: rgba(shade, FORM.bounce),
+  };
 }
 
 export function actorLight(phase, sky) {
@@ -33,17 +40,32 @@ export function actorLight(phase, sky) {
 }
 
 function paintLight(g, light, face, { x, y, w, h }, bounds = { x, y, w, h }) {
-  const [top, shade, side] = LIGHT[light];
-  const from = 0.5 + side * (face < 0 ? -0.42 : 0.42);
-  const ray = g.createLinearGradient(x + from * w, y, x + (1 - from) * w, y + h);
-  ray.addColorStop(0, top);
-  ray.addColorStop(0.45, 'rgba(255,255,255,0)');
-  ray.addColorStop(0.66, 'rgba(47,60,95,0.045)');
-  ray.addColorStop(1, shade);
+  const stops = actorStops(light);
+  const from = lightCentre(stops.side, face);
+  const rounded = g.createRadialGradient && g.transform && g.save && g.restore;
+  let ray;
+  if (rounded) {
+    g.save();
+    g.transform(w * FORM.width, 0, 0, h, x + from * w, y + FORM.y * h);
+    ray = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  } else {
+    ray = g.createLinearGradient(x + from * w, y, x + (1 - from) * w, y + h);
+  }
+  ray.addColorStop(FORM.peak, stops.key);
+  ray.addColorStop(FORM.clear, stops.mid);
+  ray.addColorStop(FORM.clear, stops.low);
+  ray.addColorStop(FORM.shade, stops.shadow);
+  ray.addColorStop(1, stops.bounce);
   g.globalCompositeOperation = 'source-atop';
   g.fillStyle = ray;
-  g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
-  g.globalCompositeOperation = 'source-over';
+  if (rounded) {
+    const width = w * FORM.width;
+    g.fillRect((bounds.x - x - from * w) / width, (bounds.y - y) / h - FORM.y, bounds.w / width, bounds.h / h);
+    g.restore();
+  } else {
+    g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
+    g.globalCompositeOperation = 'source-over';
+  }
 }
 
 function canvas(w, h) {
