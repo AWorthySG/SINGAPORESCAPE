@@ -28,6 +28,7 @@ import { portModel } from './ports/index.js';
 import { stationModel } from './rail/index.js';
 import { dollhouse } from './city/room.js';
 import { furniturePiece } from './city/decor.js';
+import { seal } from './items/sigils.js';
 import { gadgetArt } from './items/machines.js';
 import { findArt } from './items/finds.js';
 import { replica } from './replica.js';
@@ -121,6 +122,10 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   else if(s.type==='address')travelModel(game,m,s,time);
   else if(s.type==='room')dollhouse(m,s,time,yaw);
   else if(s.type==='furniture')furniturePiece(m,s.id,time);
+  else if(s.type==='binding'){
+    seal(m,s.forms[s.mode],time);
+    s.bounds={r:.476,mid:.421,h:1.134};
+  }
   else if(s.type==='gadget'){
     gadgetArt(m,{kind:s.kind,grade:s.mode},time+.147);
     // Include the fully extended piston, lid, trap and turning rotors in

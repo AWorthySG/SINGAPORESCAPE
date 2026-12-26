@@ -4,6 +4,7 @@
 // filled one can be empowered, lifted out, transmuted or shattered. One card a
 // piece (the gear window's row style), tap a card to open it: on a phone only
 // the piece you are working on is spread out. Buttons are finger-sized.
+import { showModel } from './modelViewer.js';
 import { getItem } from '../data/items.js';
 import { itemIconSVG } from '../render/icons.js';
 import { EQUIP_SLOTS } from '../game/equipment.js';
@@ -155,6 +156,24 @@ export function bindHTML(game, open = null, confirm = null) {
   return head + (worn.length || pack.length ? list('Worn', worn) + list('In your pack', pack) : '<div class="modal-hint">Wear or carry some gear to bind glyphs onto it.</div>');
 }
 
+function showSockets(panel,game,id) {
+  if(!id||!game.camera?.view3d?.portrait)return;
+  const head=panel.querySelector('.gly-row[data-open="'+id+'"]');
+  const worn=game.enchanting.on(id);
+  const forms={},captions={},modes=[];
+  worn.forEach((g,i)=>{
+    if(!g)return;
+    const key=String(i);
+    modes.push([key,'Socket '+(i+1)]);
+    forms[key]={kind:g.k,t:g.t,e:g.e};
+    captions[key]=glyphLabel(g)+' · '+glyphDetails(g).effect;
+  });
+  if(!head||!modes.length)return;
+  const mode=modes[0][0];
+  showModel(head,game,{type:'binding',name:glyphLabel(worn[Number(mode)]),forms,captions,mode,
+    modes:modes.length>1?modes:null},{angle:-.184,tilt:.11,caption:captions[mode]});
+}
+
 export function openGlyphBinding(ui, object = null) {
   const g = ui.game;
   let open = null, confirm = null;
@@ -164,6 +183,7 @@ export function openGlyphBinding(ui, object = null) {
     const panel = document.createElement('div');
     panel.innerHTML = bindHTML(g, open, confirm);
     body.replaceChildren(panel);
+    showSockets(panel,g,open);
     panel.onclick = (e) => {
       const jump = e.target.closest('[data-jump-gear]');
       if (jump) {

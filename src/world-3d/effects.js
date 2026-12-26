@@ -1,3 +1,4 @@
+import { pulse } from './items/pulse.js';
 import { bossSignals } from './combatCues.js';
 import { toolContact } from '../preview-3d/skill-art.js';
 import { shaft, contactSpark } from '../preview-3d/munitions.js';
@@ -121,6 +122,7 @@ export function effectLayer(scene) {
     const colour=pigment(e.color||e.colour,0xff7c32);
     const f=Math.sin(Math.PI*t);
     switch (e.type) {
+      case 'glyphNote':pulse(scene,pt,e,t);break;
       case 'classAttack': {
         const hit=e.stage==='hit',x=hit?pt.x:p.x,z=hit?pt.z:p.z;
         if(!scene.calm)scene.lamps.add(x,(hit?pt.y:p.y)+.624,z,e.comboFinish?2.61:1.738,colour,f*(e.comboFinish?.342:.227),false);

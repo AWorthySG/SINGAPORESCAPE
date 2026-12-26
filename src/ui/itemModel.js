@@ -1,6 +1,7 @@
 // Ask the active scene for a display type. Opening a 2D item page must not
 // fetch the mesh library or initialise a WebGL context.
 import {getItem} from '../data/items.js';
+import {glyphDetails,GLYPH_TIERS,CHARM_GRADES,charmId,glyphId} from '../data/enchanting.js';
 import {gadgetFxText,GRADES,GADGET_KINDS} from '../data/tinkering.js';
 import {tackleForItem} from '../data/fishingWaters.js';
 import {lureCondition} from '../game/lureWear.js';
@@ -10,6 +11,24 @@ export function showItemModel(anchor,game,id,opts={}){
   const type=game.camera?.view3d?.itemType?.(id);
   if(!anchor||!type)return;
   const item=getItem(id),name=item.name;
+  if(item.glyph||item.charm){
+    const gem=item.glyph||item.charm;
+    const rows=item.charm?CHARM_GRADES:GLYPH_TIERS;
+    const forms={},captions={},modes=[];
+    for(const row of rows){
+      const key=row.id??row.t;
+      const piece=item.charm?charmId(gem.kind,row.id):glyphId(gem.kind,row.t);
+      const def=getItem(piece),detail=glyphDetails(piece);
+      forms[key]=def.glyph||def.charm;
+      const n=game.inventory?.count?.(piece)||0;
+      const stock=n?' · '+n+' in bag':'';
+      captions[key]=def.name+' · Enchanting '+detail.level+stock+' · '+detail.effect;
+      modes.push([key,row.name||row.n]);
+    }
+    const mode=gem.grade??gem.t;
+    return showModel(anchor,game,{type:'binding',mode,modes,forms,captions,name},
+      {angle:-.124,tilt:.133,caption:captions[mode],animate:!!item.charm});
+  }
   if(item.gadget){
     const {kind,grade}=item.gadget;
     const def=GADGET_KINDS[kind];

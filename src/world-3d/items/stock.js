@@ -12,6 +12,7 @@ import {findArt} from './finds.js';
 import {wildItem} from './wilds.js';
 import {coral,glassPieces,beads,shell,weed} from './shore.js';
 import {seeds} from './botany.js';
+import {rune,seal} from './sigils.js';
 import {gadgetArt} from './machines.js';
 import {nails,components,fieldBox} from './workshop.js';
 
@@ -19,6 +20,11 @@ const cuts={ruby:[8,1],diamond:[12,1],emerald:[6,.813],sapphire:[9,.838],raw_jad
 const supplyKinds=new Map();
 function kind(id,item){
   if(!item||item.equip||item.roundKind||item.tags?.includes('ammo')||hasCatchModel(id))return '';
+  if(item.glyph||item.charm)return 'seal';
+  if(item.tags?.includes('rune'))return 'rune';
+  if(item.tags?.includes('ash'))return 'ash';
+  if(id==='brick')return 'tile';
+  if(id==='arcane_shard'||id==='rune_essence')return 'crystal';
   if(item.gadget)return 'gadget';
   if(id==='repair_kit')return 'repair';
   if(id.endsWith('_nails'))return 'nails';
@@ -55,6 +61,8 @@ export function supplyKind(id,item){
 export function supply(m,id,item,kind,damage=0){
   const c=tone(id);
   switch(kind){
+    case 'seal':return seal(m,item.glyph||item.charm);
+    case 'rune':return rune(m,id);
     case 'gadget':return gadgetArt(m,item.gadget,.751);
     case 'parts':return components(m,id);
     case 'nails':return nails(m,id);
@@ -74,7 +82,7 @@ export function supply(m,id,item,kind,damage=0){
     case 'ore':return ore(m,id,c);
     case 'bar':return ingot(m,c);
     case 'cut':return jewel(m,c,...cuts[id]);
-    case 'crystal':return crystal(m,id,c);
+    case 'crystal':return crystal(m,id,id==='rune_essence'?0xbc87ee:c);
     case 'board':return plankStack(m,id);
     case 'log':return timber(m,id);
     case 'bark':return bark(m,id,c);
