@@ -28,6 +28,7 @@ const fish = {
   arowana:['bony',0xd6f2fc,0x5392ac,0xf69052,'scales',0x6594bb],
   eel:['eel',0x8eb154,0x37583d,0x80a146,'lateral',0xf6e590],
   moonfish:['disk',0xcadfff,0x6174d3,0x8aa8fa,'crescent',0xfffabc],
+  koi:['carp',0xfff2db,0xf8edd4,0xf4c3a1,'koi',0xe93524],
   lantern_koi:['carp',0xfff3c7,0xe73c2c,0xffbd2a,'koi',0xee4428],
   dragon_arowana:['bony',0xffab2d,0xb92327,0xf04521,'scales',0xffef79],
   anchovy:['minnow',0xa2d8ee,0x387d84,0x81a688,'lateral',0xf4feff],
@@ -283,6 +284,10 @@ function detail(m,key,plan,mark,c,point,d,ry) {
     stripe(.071,-.373,1.46,.059,-.23);
     stripe(-.467,-.611,1.48,.047,.121);
     dot(.491,.576,.043);
+    if(key==='koi'){
+      dot(-.162,.38,.049,ink);dot(.321,.771,.043,ink);
+      dot(-.408,.157,.031,ink);dot(.491,.677,.063,c);
+    }
   } else if(mark==='freckles'){
     for(let i=0;i<6;i++)dot(.214-.186*i,.246,.022-i*.002);
   } else if(mark==='wedge'){

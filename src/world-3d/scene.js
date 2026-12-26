@@ -86,7 +86,7 @@ export class WorldScene {
       this.served={id,at:this.now};
     });
     this.view.itemSeries=itemSeries;
-    this.view.itemType=id=>hasCatchModel(id)&&id.startsWith('raw_')?'catch':hasRelative(id)?'bycatch':canDisplayItem(id)?'gear':null;
+    this.view.itemType=id=>hasCatchModel(id)&&(id==='koi'||id.startsWith('raw_'))?'catch':hasRelative(id)?'bycatch':canDisplayItem(id)?'gear':null;
     this.view.portrait=(ctx,pose)=>{
       try {
         this.portrait??=new Portrait(this);

@@ -1,6 +1,8 @@
 // Small pieces live at their true local origin while they are being built.
 // replica normalises them once, for a drop and for the interactive turntable.
 import {tackleForItem} from '../../data/fishingWaters.js';
+import {fromPantry,pantry} from '../kitchen/pantry.js';
+import {sweet,hasSweet} from '../kitchen/sweets.js';
 import {isBrew,drinkWare} from '../kitchen/teahouse.js';
 import {grilled,joint,grill} from '../kitchen/grill.js';
 import {hasCatchModel} from '../../preview-3d/models/catches.js';
@@ -33,6 +35,7 @@ function kind(id,item){
   const piece=collectible(id,item);
   if(piece)return piece;
   if(bottled(id,item))return 'bottle';
+  if(hasSweet(id))return 'sweet';
   if(isBrew(id,item))return 'brew';
   if(grilled(id))return 'catchmeal';
   if(/^(raw_chicken|raw_quail|raw_venison|raw_boar_meat|venison|boar_steak|crunchy_drumstick|cooked_chicken|honey_glazed_chicken)$/.test(id))return 'joint';
@@ -52,6 +55,7 @@ function kind(id,item){
   const paper=paperKind(id);
   if(paper)return paper;
   if(harvested(id))return 'harvest';
+  if(fromPantry(id))return 'pantry';
   if(id==='bread'||item.tags?.includes('rescued'))return 'reclaimed';
   if(item.tags?.includes('field_find'))return 'find';
   if(item.tags?.some(tag=>tag==='bone'||tag==='hide')||
@@ -69,8 +73,8 @@ function kind(id,item){
   if(id.startsWith('rough_')||['sea_sapphire','quartz','obsidian_shard','celestial_crystal','azurite_cluster','fluorite_prism'].includes(id))return 'crystal';
   if(/(^|_)(kaolin|clay)$/.test(id))return 'tile';
   if(id==='pearl')return 'pearl';
-  if(id==='fine_ash'||id.endsWith('_ashes'))return 'ash';
-  if(id.endsWith('_plank'))return 'board';
+  if(id==='fine_ash'||id==='glaze_ash'||id.endsWith('_ashes'))return 'ash';
+  if(id==='plank'||id.endsWith('_plank'))return 'board';
   if(['bamboo','drift_bamboo','eternal_heartwood','mulberry_log','logs'].includes(id)||id.endsWith('_logs'))return 'log';
   if(id==='golden_bark')return 'bark';
   if(id==='damar_resin')return 'resin';
@@ -86,6 +90,8 @@ export function supply(m,id,item,kind,damage=0){
     case 'dish':case 'kite':case 'orchid':case 'furniture':case 'relic':return collected(m,id,item,kind);
     case 'seal':return seal(m,item.glyph||item.charm);
     case 'bottle':return bottle(m,id,item);
+    case 'pantry':return pantry(m,id);
+    case 'sweet':return sweet(m,id);
     case 'brew':return drinkWare(m,id,item);
     case 'catchmeal':return grill(m,id,item);
     case 'joint':return joint(m,id);
