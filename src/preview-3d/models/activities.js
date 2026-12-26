@@ -160,6 +160,7 @@ export function tradeHands(m,p) {
     for (const d of sides) grip(d,d*.296,.599+.029*q,.514+.235*q);
     m.group(0,.6+.028*q,.529+.234*q,0,()=>{
       m.box(0,0,0,.663,.048,.415,redTray);
+      if(p.serve){m.group(0,.025,0,0,()=>p.serve(m,p.prop),.322);return;}
       m.frustum(0,.076,0,.154,.214,.121,pearl,11);
       m.ellipsoid(0,.144,0,.178,.077,.143,gold,8,4);
       bead(m,.082,.193,0,.043,jade);

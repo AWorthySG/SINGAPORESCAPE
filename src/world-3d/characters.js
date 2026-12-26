@@ -16,6 +16,7 @@ import { HURT_MS, spawnPose, worldCreatureScale } from '../render/creatureanim.j
 import { labelMode, npcNameVisible, questNpcIds } from '../render/worldlabels.js';
 import { speciesFor, creature } from './wildlife.js';
 import { partFrame, projectParts } from './bossParts.js';
+import { menuItem, serveDish } from './kitchen/menu.js';
 import { elevation } from './view.js';
 
 // renderCenter already includes the old isometric elevation. Recover true
@@ -64,7 +65,7 @@ export function prepareHero(scene,frame,dt) {
   const obstacle=work?.startsWith('agility_')?obstaclePose(work.slice(8),phase,scene.calm):null;
   const diving=scene.renderer._divePose=divePose(game,frame,scene.now,scene.renderer._divePose);
   const state={x,y,z,yaw,scale,step,phase,obstacle,diving,time:scene.calm&&!walk?0:clock,walk,travel,skillId,classId,kit,
-    prop:frame?.tool,gather:work,reach:work&&reach!=null?reach/scale:reach,bank:(bank||0)/scale,kite:p.action?.kite,
+    prop:frame?.tool,serve:work==='serve'&&menuItem(frame.tool)?serveDish:null,gather:work,reach:work&&reach!=null?reach/scale:reach,bank:(bank||0)/scale,kite:p.action?.kite,
     wind:p.action?.type==='wau'&&p.action.obj?game.wau?.wind(p.action.obj):undefined,vehicle,dodge,caught:frame?.fish?.id,bend:frame?.ch?.bend,hurt:hurtOf(p),...pose};
   if(vehicle&&prev?.vehicle&&dist<2&&!scene.calm&&dt>0) {
     const turn=yaw-prev.yaw;

@@ -63,6 +63,7 @@ export function activityModel(game,original,subject,opts={}) {
   if(!draw(started))return;
   original.after(canvas);
   original.classList.add('activity-flat');
-  api.orbit=turnModel(canvas,home,next=>{yaw=next;draw(gameNow());});
+  if(opts.rotate!==false)api.orbit=turnModel(canvas,home,next=>{yaw=next;draw(gameNow());});
+  else canvas.setAttribute('aria-hidden','true');
   return api;
 }
