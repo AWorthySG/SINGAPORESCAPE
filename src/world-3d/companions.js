@@ -1,41 +1,10 @@
+import { baby } from './life/nursery.js';
 import { TILE } from '../config.js';
 import { followBaby } from '../render/baby.js';
 import { followPet, petArtAlias } from '../render/petsprite.js';
-import { bead, ink, pearl, sides, stroke } from '../preview-3d/models/figure.js';
 import { hasPetModel, petModel } from './creatures/pets.js';
 import { speciesFor, creature } from './wildlife.js';
 import { elevation } from './view.js';
-
-function baby(m,b,s,moving) {
-  const recent=b.last&&b.cooldown>6;
-  const sleepy=!moving&&(recent?b.last==='nap':b.need==='nap');
-  const happy=recent&&b.lastMatched&&!sleepy;
-  for (const d of sides) {
-    m.ellipsoid(.092*d,.044+.04*Math.max(0,s*d),.057*s*d,.077,.04,.062,pearl,10,6);
-  }
-  m.group(0,0,0,0,()=>{
-    m.lathe([[.054,0,0,0xf2af76],[.087,.136,.112,0xffdfa5],[.172,.202,.171,pearl],[.336,.219,.189,pearl],
-      [.511,.191,.169,pearl],[.632,.136,.114,pearl],[.686,.076,.066,pearl],[.704,0,0]],18,true);
-    m.rod(0,.528,.174,0,.627,.121,.013,ink);
-    m.rod(-.041,.577,.143,.041,.577,.143,.012,ink);
-    for (const d of sides) {
-      const x=.092*d,y=.444;
-      stroke(m,[[x-d*.043,y,.182],[x,y+(sleepy?-.024:.032),.164],[x+d*.04,y,.136]],.011,ink,7,true);
-      m.ellipsoid(.124*d,.388,.149,.039,.036,.018,0xff8199,10,5);
-      const arm=happy?.411:.272+.044*d*s;
-      m.rod(.19*d,.304,.016,.248*d,arm,.069,.036,pearl);
-      bead(m,.25*d,arm,.069,.049,pearl);
-    }
-    if (sleepy) m.ellipsoid(0,.366,.187,.019,.024,.011,ink);
-    else {
-      m.ellipsoid(0,.379,.189,.05,happy?.057:.039,.018,ink);
-      m.ellipsoid(0,.37,.196,.04,happy?.04:.027,.018,0xf67893);
-    }
-    m.lathe([[.091,.14,.123,0xa1daf1],[.144,.194,.174,0xe9f6fe],
-      [.203,.214,.186,0x6ec3e6],[.222,.215,.189,0xabe8f8]],15,true);
-    m.ellipsoid(0,.163,.181,.032,.04,.011,0xffce54,8,4);
-  },1,sleepy?.193:0,.054*s+(sleepy?-.126:0));
-}
 
 // Followers are scenery as far as picking and pathfinding are concerned.
 // Reuse their actual trails, even while viewing another player up close.

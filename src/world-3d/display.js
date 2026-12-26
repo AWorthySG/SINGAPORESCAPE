@@ -2,6 +2,7 @@
 // never to a creature in the world. No attacks, target locks or item changes.
 import { awakeningTrial } from './awakeningTrial.js';
 import { travelModel } from './travel.js';
+import { nursery } from './life/nursery.js';
 import { sport } from './sport/index.js';
 import { squad } from './squad.js';
 import { rehearsal } from './rehearsal.js';
@@ -93,7 +94,8 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   if(s.type==='sport')return sport(game,m,s,width,height);
   if(s.type==='squad')return squad(game,m,s,time,width,height);
   if(s.type==='drill')return rehearsal(game,m,s,time,width,height);
-  if(s.type==='animal'||s.type==='speaker')animal(m,s,time);
+  if(s.type==='nursery')nursery(m,s,time);
+  else if(s.type==='animal'||s.type==='speaker')animal(m,s,time);
   else if(s.type==='pet')pet(m,s,time);
   else if(s.type==='source')source(game,m,s,time);
   else if(s.type==='address')travelModel(game,m,s,time);

@@ -237,3 +237,15 @@ body:not(.account-required) #splash.ready .launch-practice,
 #splash .launch-practice:hover, #acct-overlay .acct-card button.acct-practice:hover {
   filter:brightness(1.16);
 }
+
+#game-root .activity-flat { display:none !important; }
+#game-root #modal-body .nursery-scene:has(.activity-nursery) {
+  grid-template-columns:min(43%,190px) minmax(0,1fr); gap:10px; padding:9px 11px;
+}
+#game-root #modal-body .nursery canvas.activity-nursery {
+  border-radius:16px; background:radial-gradient(ellipse at center,#ffffe5,#fff6d766 74%,transparent);
+}
+@media(max-width:410px) {
+  #game-root #modal-body .nursery-scene:has(.activity-nursery) { grid-template-columns:minmax(0,1fr); gap:4px; }
+  #game-root #modal-body .nursery canvas.activity-nursery { max-width:171px; justify-self:center; }
+}
