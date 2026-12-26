@@ -395,6 +395,8 @@ function captureSnapshot(game, reuseSlots) {
     autoSkillOff: serializeAutoSkillOff(game),
     // Keep the Merchant's order across maps and sessions, never a live NPC target.
     companionCommand: game.jobClass === 'merchant' ? normaliseCompanionCommand(game.companionCommand) : undefined,
+    // Previously every Merchant saved Aggressive even if they never picked it.
+    companionAggressiveChosen: game.jobClass === 'merchant' && game.companionCommand === 'aggressive' ? true : undefined,
     jobClass: game.jobClass,
     newcomer: game.newcomer ? { ...game.newcomer } : undefined,
     awakening: readAwakening(game.awakening, game.jobClass) || undefined,
@@ -1307,7 +1309,8 @@ function bankLockedGear(game) {
 function loadFields(game, data) {
   // Combat level depends on the class's Dance formula and final Melee XP.
   game.jobClass = typeof data.jobClass === 'string' ? data.jobClass : null;
-  game.companionCommand = normaliseCompanionCommand(game.jobClass === 'merchant' ? data.companionCommand : undefined);
+  const oldCompanionDefault = data.companionCommand === 'aggressive' && data.companionAggressiveChosen !== true;
+  game.companionCommand = normaliseCompanionCommand(game.jobClass === 'merchant' && !oldCompanionDefault ? data.companionCommand : undefined);
   game.player.vehicleRide = vehiclePassive(game.jobClass)?.ride ?? null;
   game.skills.loadSave(data);
   if (needsRiderMigration(data)) {

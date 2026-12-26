@@ -333,9 +333,9 @@
     radial-gradient(circle at 89% 22%, transparent 4px, #fff9 5px, transparent 6px),
     radial-gradient(circle at 85% 32%, transparent 2px, #fff9 3px, transparent 4px),
     radial-gradient(circle at 10% 60%, transparent 5px, #fff9 6px, transparent 7px),
-    radial-gradient(ellipse 36% 5% at 50% 88%, #173a5b38 0%, #173a5b00 100%),
-    linear-gradient(115deg, #fff0 26%, #ffffff4d 26%, #fff0 45%, #ffffff47 46%, #fff0 58%),
-    linear-gradient(var(--water-top), var(--water-base));
+    radial-gradient(ellipse 36% 6% at 55% 88%, #173a5b38 0%, #173a5b00 100%),
+    linear-gradient(65deg, #fff0 32%, #ffffff4d 49%, #fff0 50%, #ffffff47 58%, #fff0 59%),
+    linear-gradient(170deg, var(--water-top) 5%, var(--water-base) 80%, color-mix(in srgb, var(--water-base) 78%, #275c77));
 }
 #game-root #modal-body .sg-gallery-art[data-habitat="freshwater"] { --water-top: #effadb; --water-base: #94d9c7; }
 #game-root #modal-body .sg-gallery-art[data-habitat="brackish"] { --water-top: #fff2d7; --water-base: #9bcac3; }
@@ -386,9 +386,11 @@
   --sky: #ecf5ff;
   --ground: #bfb3e1;
   background:
-    radial-gradient(ellipse 35% 6% at 50% 89%, #34234344, transparent),
-    radial-gradient(ellipse 86% 62% at 50% 125%, var(--ground) 80%, transparent 81%),
-    radial-gradient(circle at 70% 28%, #fffa, transparent 44%),
+    radial-gradient(ellipse 35% 7% at 54% 89%, #34234355, transparent),
+    radial-gradient(ellipse 86% 62% at 50% 125%,
+      color-mix(in srgb, var(--ground) 79%, #314559) 40%, var(--ground) 74%,
+      color-mix(in srgb, var(--ground) 68%, #fff8cc) 80%, transparent 81%),
+    radial-gradient(circle at 24% 22%, #fffc, transparent 44%),
     linear-gradient(160deg, var(--sky) 18%, var(--ground));
 }
 #game-root #modal-body .sg-gallery-art:is([data-resource="woodcutting"], [data-resource="foraging"], [data-resource="farming"], [data-resource="herblore"]) {
@@ -417,8 +419,8 @@
   width: min(36%, 70px);
   border: 2px solid var(--mg-ink);
   border-radius: 50%;
-  background: var(--mg-cream-hi);
-  box-shadow: var(--mg-lift);
+  background: linear-gradient(145deg, white, var(--mg-cream-hi) 50%, #efdcbf);
+  box-shadow: inset 1px 2px 0 #fffc, inset -1px -2px 0 #4b352222, var(--mg-lift);
   padding: 3px;
   object-fit: contain;
 }

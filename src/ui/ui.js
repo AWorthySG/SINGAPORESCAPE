@@ -6138,6 +6138,16 @@ export class UI {
     });
     group.appendChild(profiles);
     index('Graphics', profiles.querySelector('select'));
+    mk('Explore Kampong Glam in 3D', async () => {
+      // Checkpoint the active character before leaving the normal world.
+      const saved = await import('../game/save.js').then(m => m.saveGame(this.game)).catch(() => false);
+      if (saved) window.location.assign('preview-3d/index.html?class='+encodeURIComponent(this.game.jobClass||''));
+      else this.game.msg('Could not save your character. Kept your current game open.', 'system');
+    }).classList.add('set-wide');
+    const trialNote = document.createElement('p');
+    trialNote.className = 'set-hint';
+    trialNote.textContent = 'Try eight classes in 3D. Start as your current class if available, or as a Swordsman. Use Q to switch. Practice progress stays in the preview.';
+    group.appendChild(trialNote);
     mk('Reset performance learning', () => {
       this.resetPerformanceLearning?.();
       this.game.msg('Automatic graphics will learn fresh settings on this device as you play.', 'system');

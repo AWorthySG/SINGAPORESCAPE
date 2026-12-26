@@ -207,6 +207,52 @@ function solidRect(out, x, z, heights, left, top, right, bottom, rgb) {
   rect(out, x, z, heights, left, top, right, bottom, [rgb, rgb, rgb, rgb], .24);
 }
 
+// A continuous shoulder where material changes. The dark contact and
+// sunlit lip live in the static mesh, leaving the walk surface alone.
+const SIDES = [[0, 0, 1, 0], [1, 0, 0, 1], [1, 1, -1, 0], [0, 1, 0, -1]];
+function paintShoulders(out, x, z, tile, shades, neighbours, laid) {
+  const wet = !!tile.water;
+  const exposed = n => wet ? !n.water : n.natural && !n.ramp && n.floor === tile.floor;
+  for (let i = 0; i < 4; i++) {
+    const across = neighbours[i];
+    if (!exposed(across)) continue;
+    const next = (i + 1) % 4, prev = (i + 3) % 4;
+    const [sx, sz, dx, dz] = SIDES[i];
+    const ox = (x + sx) * TILE, oz = (z + sz) * TILE;
+    const sand = wet && across.terrain === T.SAND;
+    const hard = wet ? !across.natural : laid;
+    const light = wet ? colour(sand ? 0xffefc6 : 0xc4eee1) : colour(0xfff3cb);
+    const ink = wet ? colour(0x173958) : colour(0x493843);
+    const front = i === (wet ? 0 : 2);
+    const width = hard ? 5 : sand ? 11 : 8;
+    const steps = hard ? 1 : 2;
+    let last;
+    for (let j = 0; j <= steps; j++) {
+      // Neighbours share the same width at each world-space endpoint.
+      // Mitre the two edges of an inside corner so they never overlap.
+      const t = j / steps, u = t * TILE;
+      const ax = ox + dx * u, az = oz + dz * u;
+      const mitre = !j && exposed(neighbours[prev]) ? 1 : j === steps && exposed(neighbours[next]) ? -1 : 0;
+      const depth = width * (hard ? 1 : .64 + hash(ax, az, 203) * .72);
+      const point = (d, lift) => [ax + (dx * mitre - dz) * d, az + (dz * mitre + dx) * d, tile.floor + lift];
+      const surface = blend(shades[i], shades[next], t);
+      const inner = blend(shades[prev], shades[(next + 1) % 4], t);
+      const base = wet || hard ? surface : blend(surface, across.base, .5);
+      const contact = blend(base, ink, sand ? .19 : front ? .44 : .27);
+      const lip = blend(surface, light, hard && !wet ? .52 : sand ? .29 : .15);
+      const row = {
+        edge: point(0, .32), crest: point(depth * .38, wet ? .24 : hard ? 1.05 : .52),
+        end: point(depth, .3), contact, lip, fade: blend(surface, inner, depth / TILE),
+      };
+      if (last) {
+        quad(out, last.edge, row.edge, row.crest, last.crest, [last.contact, contact, lip, last.lip]);
+        quad(out, last.crest, row.crest, row.end, last.end, [last.lip, lip, row.fade, last.fade]);
+      }
+      last = row;
+    }
+  }
+}
+
 function paintTrailWear(out, x, z, floor, shades, profile, north, east, south, west, random) {
   const eastPath = east.terrain === T.PATH, westPath = west.terrain === T.PATH;
   const northPath = north.terrain === T.PATH, southPath = south.terrain === T.PATH;
@@ -236,6 +282,9 @@ function paintTop(out, world, x, z, tile, natural, water, north, east, south, we
   const random = hash(x, z);
   if (water) {
     rect(out, x, z, heights, 0, 0, 1, 1, water, 0, random > .5);
+    if (!north.water || !east.water || !south.water || !west.water) {
+      paintShoulders(out, x, z, tile, water, [north, east, south, west], false);
+    }
     return;
   }
   const paved = terrain === T.STONE || terrain === T.WOOD;
@@ -271,7 +320,6 @@ function paintTop(out, world, x, z, tile, natural, water, north, east, south, we
     // street has a darker edge where it steps down to the grass.
     rect(out, x, z, heights, 0, 0, seams.vertical, 1, [joint, lip, lip, joint], .24);
     rect(out, x, z, heights, 0, 0, 1, seams.horizontal, [joint, joint, lip, lip], .24);
-    if (street && south.natural) rect(out, x, z, heights, 0, .91, 1, 1, [base, base, joint, joint], .24);
     if (!street && random < .32) {
       const split = seams.stagger && z % 2 ? 1 - seams.split : seams.split;
       rect(out, x, z, heights, split, .06, split + .025, .99, [joint, lip, lip, joint], .24);
@@ -327,6 +375,11 @@ function paintTop(out, world, x, z, tile, natural, water, north, east, south, we
     vertex(out, turn ? px + 1 : px - spread, turn ? pz - spread : pz + 1, y, surface);
     vertex(out, turn ? px + 1 : px + spread, turn ? pz + spread : pz + 1, y, lightEdge);
     vertex(out, turn ? px + mark.point : px + bend, turn ? pz + bend : pz + mark.point, y, fleck);
+  }
+  // Port streets have their own full-width painted paving on top of the mesh.
+  if (!ramp && !world.country && (terrain === T.PATH || (terrain === T.STONE && !natural))
+      && (north.natural || east.natural || south.natural || west.natural)) {
+    paintShoulders(out, x, z, tile, shades, path || [north, east, south, west], !path || street);
   }
   if (!ramp && !floor && asphalt && hasTransitDivider(world, x, z)) {
     const strength = districtFade(zone, x, z, 3);

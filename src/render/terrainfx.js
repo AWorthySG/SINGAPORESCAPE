@@ -619,7 +619,9 @@ function ridge(a, centre, width) {
   return t * t * (3 - 2 * t);
 }
 export function bankRelief(a) {
-  return 0.29 * ridge(a, 0.59, 0.36) - 0.24 * ridge(a, 0.23, 0.19);
+  // Keep a broad, cool penumbra below the dry rim with a narrow line
+  // of contact shade. The two widths follow the same feathered outline.
+  return .24 * ridge(a, .59, .36) + .18 * ridge(a, .53, .15) - .32 * ridge(a, .23, .18);
 }
 
 // Where a bank faces the camera (land with water just south of it, so lower
@@ -634,7 +636,7 @@ const QUAYS = new Set(['Marina Bay', 'Tuas Docklands', 'Punggol Waterway', 'Gard
 /** The bank face's three layers at water coverage `a`: the lip's ink line, the face, the water at its foot (alphas 0..1). */
 export const bankLip = (a) => 0.55 * ridge(a, 0.33, 0.07);
 export const bankFace = (a) => 0.9 * ridge(a, 0.47, 0.13);
-export const bankFoot = (a) => 0.34 * ridge(a, 0.74, 0.2);
+export const bankFoot = (a) => .46 * ridge(a, .72, .25);
 /** Which bank face land tile (x, y) shows over water to its south: 'd' earth, 'q' a quay's stone, or null (a beach, or no water). */
 export function bankFaceKind(world, x, y) {
   const t = world.terrainAt(x, y);
@@ -699,7 +701,7 @@ export function kerbPlan(world, tx0, ty0, tx1, ty1) {
 // cream band, the navy hairline on its outside, a faint lip of shade inside.
 const KERB_STROKES = [[4.4, 3, 'rgba(255,248,234,0.97)'], [1.2, 0.65, 'rgba(61,54,66,0.58)'], [1.2, 5.8, 'rgba(120,90,60,0.21)']];
 // The near-facing edge drops below the top, tapering into the side edges.
-const KERB_FACE = [[9, 4, 'rgba(44,61,72,0.10)'], [5, 3.2, '#b3916e']];
+const KERB_FACE = [[11, 4, 'rgba(35,56,72,0.14)'], [5, 3.6, '#806556'], [3, 2.5, '#c5a580']];
 const KERB_COLOURS = {
   [TRANSIT]: ['#c7cec9', '#465961', 'rgba(40,61,68,0.25)'],
   'Kampong Glam': ['#efd6aa', '#744a37', 'rgba(110,64,42,0.24)'],

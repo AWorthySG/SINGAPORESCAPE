@@ -207,7 +207,7 @@ self.addEventListener('fetch', (e) => {
     const revisedArt = islandArt || /^assets\/(?:creatures|cursor|fx)\//.test(path);
     const cacheName = islandArt ? ISLAND_ART_CACHE : revisedArt ? ART_CACHE : CACHE;
     const artRevision = url.searchParams.has('v')
-      && /^assets\/(?:icons\/(?:item|ability)-[\w-]+\.webp|world\/.+\.webp|creatures\/(?:(?:species|bosses|boss-portraits)\/.+\.webp|hero\/(?:(?:rig|mascot)\/)?[\w-]+\.webp|(?:crab|fowl|serpent|spider)\.png))$/.test(path);
+      && /^assets\/(?:icons\/(?:item|ability)-[\w-]+\.webp|(?:world|overseas)\/.+\.webp|creatures\/(?:(?:species|bosses|boss-portraits)\/.+\.webp|hero\/(?:(?:rig|mascot)\/)?[\w-]+\.webp|(?:crab|fowl|serpent|spider)\.png))$/.test(path);
     e.respondWith((async () => {
       if (PACK_ENABLED) {
         const pack = await currentPackCache();

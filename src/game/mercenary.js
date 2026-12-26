@@ -30,21 +30,22 @@ export const MERGE_TO = MAX_FOLLOWERS / 2;  // ...until this many are left
 export const MAX_MERCS = 3;               // hired mercenaries on contract at once
 
 // One order for the entire company, including new hires and mirror images.
+export const DEFAULT_COMPANION_COMMAND = 'focus';
 export const COMPANION_COMMANDS = [
-  { id: 'focus', name: 'Focus Fire', detail: 'All aim at your target. Coins splash nearby foes.' },
+  { id: 'focus', name: 'Focus Fire', detail: 'Follow your Auto Battle or manual target. Coins splash nearby foes.' },
   { id: 'defend', name: 'Defend', detail: 'Only enemies attacking you, even for splash.' },
   { id: 'aggressive', name: 'Aggressive', detail: 'Pick nearby foes, including villagers in raids.' },
   { id: 'hold', name: 'Hold Fire', detail: 'Follow without attacking. Pause auto-hiring.' },
 ];
 const commands = new Map(COMPANION_COMMANDS.map(order => [order.id, order]));
-export const normaliseCompanionCommand = id => commands.has(id) ? id : 'aggressive';
+export const normaliseCompanionCommand = id => commands.has(id) ? id : DEFAULT_COMPANION_COMMAND;
 export const companionOrder = game => commands.get(normaliseCompanionCommand(game.companionCommand));
 
 export function setCompanionCommand(game, id) {
   if (game.jobClass !== 'merchant' || game.pvpScene || !commands.has(id)) return false;
   if (game.companionCommand === id) return true;
   game.companionCommand = id;
-  for (const ally of game.alliedNpcs()) ally.allyTarget = null;
+  syncCompanionTargets(game);
   game._allyFoes = null;
   game.saveSoon = true;
   game.bus.emit('companionCommand', id);
@@ -134,7 +135,7 @@ export function hire(game) {
   // Name and attackability come from the definition (a mercenary's look, a fighter's name).
   m.def = { ...m.def, name: MERC_NAMES[Math.floor(Math.random() * MERC_NAMES.length)], role: null, attackable: false, dialogue: null };
   m.allyUntil = game.tickCount + MERC_TICKS;
-  allyPace(m);
+  joinCompany(game, m);
   m.mercPower = mercPower(game);
   game.spawnSparkle(m, '#3fbf9f', 12);
   game.msg(`You hire ${m.name} for ${cost} coins (90 seconds).`, 'level');
@@ -171,7 +172,7 @@ export function spawnFollower(game, parent = null) {
   f.share = FOLLOWER_SHARE;
   if (parent) f.def = { ...f.def, name: 'Little A-Worthling', scale: Math.max(0.45, (parent.def.scale || 1) * 0.8) };
   f.allyUntil = Infinity;            // A-Worthlings stay for good
-  allyPace(f);
+  joinCompany(game, f);
   if (!parent) game.spawnSparkle(f, '#f5b82e', 10);
   // Chat and the Combat tab are updated at most once a tick (see flushAllies),
   // so a swarm of new A-Worthlings doesn't flood the page.
@@ -181,8 +182,39 @@ export function spawnFollower(game, parent = null) {
   return f;
 }
 
-/** Allies keep the Merchant's pace and run when they move (townsfolk amble otherwise). */
-function allyPace(m) { m.stepMul = 0.7; m.runMul = 0.4; }
+/** New hires and split A-Worthlings join the current fight at the Merchant's pace. */
+function joinCompany(game, m) {
+  m.stepMul = 0.7;
+  m.runMul = 0.4;
+  m.allyTarget = game.companionCommand === 'focus' ? focusTarget(game) : null;
+}
+
+function regroup(m, spot) {
+  m.stopNow();
+  m.x = m.tx = spot.x;
+  m.y = m.ty = spot.y;
+  m._goal = null;
+}
+
+// A switch across the Merchant can strand a companion just outside coin
+// range. Close the gap towards the player, never chase ahead of them.
+function getIntoThrowRange(game, m, target) {
+  const reach = allyReach(game);
+  const inRange = (x, y) => chebyshev(x, y, target.x, target.y) <= reach;
+  if (inRange(m.x, m.y)) return true;
+  const p = game.player;
+  if (game.companionCommand !== 'focus' || !inRange(p.x, p.y)) return false;
+  let x = m.x, y = m.y;
+  for (let step = 0; step < STAY_NEAR; step++) {
+    x += Math.sign(p.x - x);
+    y += Math.sign(p.y - y);
+    if (inRange(x, y) && !game.world.isBlocked(x, y)) {
+      regroup(m, { x, y });
+      return true;
+    }
+  }
+  return false;
+}
 
 /** Is this monster fair game for an ally? Bosses, champions and monsters far
  *  above the Merchant's level (the ones area hits leave alone, see
@@ -219,6 +251,7 @@ function nearbyFoes(game, defending = false) {
 // lock, including a retarget queued mid-cast. A highlighted map entry alone
 // is never an attack order. A thrown torch clears the action before impact.
 function focusTarget(game) {
+  if (!game.player.alive) return null;
   const action = game.player.action;
   const valid = n => n?.alive && n.hp > 0 && n.attackable && !n.ally && !n.temporaryAlly && game.hasNpc(n);
   if (action?.type === 'attack') {
@@ -231,14 +264,19 @@ function focusTarget(game) {
   return obj?.siege?.active && valid(target) ? target : null;
 }
 
-/** No fallback to a nearby enemy when a focused foe dies or leaves range. */
+// Auto Battle can switch after the allies have already taken their turns.
+// Update the whole group's lock together without granting an extra swing.
+export function syncCompanionTargets(game) {
+  const target = game.companionCommand === 'focus' ? focusTarget(game) : null;
+  for (const ally of game.alliedNpcs()) if (ally.alive) ally.allyTarget = target;
+}
+
 function pickTarget(game, m) {
-  const command = game.companionCommand;
+  const command = normaliseCompanionCommand(game.companionCommand);
   if (command === 'hold') return null;
-  if (command === 'focus') {
-    const n = focusTarget(game);
-    return n && chebyshev(n.x, n.y, m.x, m.y) <= allyReach(game) ? n : null;
-  }
+  // Keep the shared lock while approaching. mercTick checks each throw's
+  // range independently and re-reads the live action before attacking.
+  if (command === 'focus') return focusTarget(game);
   let best = null, bd = Infinity;
   const seek = allyReach(game);
   const defending = command === 'defend';
@@ -295,19 +333,19 @@ export function mercTick(game, m) {
   // Left far behind (the Merchant teleported or rode the MRT): jump to them.
   if (chebyshev(m.x, m.y, p.x, p.y) > CATCH_UP) {
     const spot = game._nearestFree(p.x, p.y + 1);
-    if (spot) { m.stopNow(); m.x = m.tx = spot.x; m.y = m.ty = spot.y; m._goal = null; game.spawnSparkle(m, m.follower ? '#f5b82e' : '#3fbf9f', 8); }
+    if (spot) { regroup(m, spot); game.spawnSparkle(m, m.follower ? '#f5b82e' : '#3fbf9f', 8); }
     return;
   }
   // Allies don't walk (path-finding for a crowd of them was the big lag): they
   // stand beside the Merchant and, when left behind, reappear next to them.
   if (chebyshev(m.x, m.y, p.x, p.y) > STAY_NEAR) {
     const spot = game._nearestFree(p.x + randInt(-2, 2), p.y + randInt(-2, 2));
-    if (spot) { m.stopNow(); m.x = m.tx = spot.x; m.y = m.ty = spot.y; m._goal = null; }
+    if (spot) regroup(m, spot);
   }
   const target = pickTarget(game, m);
   m.allyTarget = target;
   if (target) {
-    if (chebyshev(m.x, m.y, target.x, target.y) <= allyReach(game)) {
+    if (getIntoThrowRange(game, m, target)) {
       m.stop?.();
       // Allies swing exactly as fast as the Merchant: an attack interval of N combat
       // beats (0.3s each) means 2/N swings per 0.6s tick, the remainder carried over.

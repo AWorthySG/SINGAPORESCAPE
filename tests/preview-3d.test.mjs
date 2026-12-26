@@ -1,0 +1,167 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Adventure } from '../src/preview-3d/adventure.js';
+import { ROSTER } from '../src/preview-3d/classes.js';
+import { abilitiesFor, CLASS_TECHNIQUES } from '../src/data/abilities.js';
+import { abilityTiming } from '../src/game/skillTiming.js';
+import { Camera } from '../src/preview-3d/camera.js';
+import { buildTown } from '../src/preview-3d/town.js';
+import { Mesh } from '../src/preview-3d/mesh.js';
+import { drawLiving } from '../src/preview-3d/live.js';
+
+const still = {x:0,z:0};
+function advance(game, seconds) {
+  for (let i=0;i<60*seconds;i++) game.tick(1/60,still);
+}
+
+test('ground picking follows the orbit, screen size and camera zoom', () => {
+  const cam=new Camera();
+  for (const angle of [0, .8, Math.PI, -1.5]) for (const [w,h] of [[400,820],[1300,780]]) {
+    cam.angle=angle;
+    cam.follow(still,w,h);
+    const p=cam.onScreen(1,0,-2);
+    const point=cam.ground(p.x,p.y);
+    assert.ok(Math.abs(point.x-1)<1e-6 && Math.abs(point.z+2)<1e-6);
+  }
+});
+
+test('3D field trip has local inventory, a working bank, and regrowing trees', () => {
+  const game=new Adventure();
+  game.objective();
+  advance(game,3);
+  assert.equal(game.goal[0],'tree');
+  const tree=game.nearest('tree');
+  game.objective();
+  advance(game,6);
+  assert.equal(game.bag.logs,1);
+  assert.equal(tree.active,false);
+  game.banking(false);
+  assert.equal(game.bank.logs,1);
+  assert.equal(new Adventure().bank.logs,0);
+  game.banking(true);
+  assert.equal(game.bag.logs,1);
+  advance(game,25);
+  assert.equal(tree.active,true);
+});
+
+test('a bow attack releases one arrow and switching weapons does not cancel its flight', () => {
+  const game=new Adventure(), chicken=game.nearest('chicken');
+  game.changeClass('archer');
+  game.select(chicken);
+  advance(game,.5);
+  assert.equal(game.shots.length,1);
+  game.changeClass('swordsman');
+  game.stop();
+  advance(game,.5);
+  assert.equal(chicken.hp,chicken.max-5);
+  assert.equal(game.player.tool,'sword');
+});
+
+test('static and animated models have complete triangles with finite coordinates', () => {
+  const game=new Adventure(), cam=new Camera(), moving=new Mesh();
+  cam.follow(game.player,1200,720);
+  const {mesh,parts}=buildTown(game);
+  assert.equal(parts.reduce((sum,p)=>sum+p.count,0),mesh.count);
+  assert.ok(parts.some(p=>p.hidden?.()));
+  drawLiving(moving,game,cam);
+  for (const m of [mesh,moving]) {
+    assert.ok(m.count>0);
+    assert.equal(m.count%3,0);
+    assert.ok(m.buffer.every(Number.isFinite));
+  }
+});
+
+function training(id) {
+  const g=new Adventure(undefined,id);
+  Object.assign(g.player,{x:8.1,z:5.5});
+  g.practice();
+  return g;
+}
+
+test('3D loadouts use the world skills, technique, SP and cooldown timing',()=>{
+  assert.deepEqual(ROSTER.map(j=>j.id),['swordsman','rogue','archer','ranger','pistoler','sniper','wizard','sorcerer']);
+  for (const job of ROSTER) {
+    const core=[...abilitiesFor(job.style,job.id),CLASS_TECHNIQUES[job.id]];
+    assert.equal(core.length,6);
+    assert.deepEqual(job.skills.map(s=>s.id),core.map(s=>s.id));
+    for (const [i,skill] of core.entries()) {
+      const timing=abilityTiming(skill);
+      assert.equal(job.skills[i].costSP,timing.sp);
+      assert.equal(job.skills[i].cooldown,timing.cdMs/1000);
+      const g=training(job.id), mesh=new Mesh(), cam=new Camera();
+      cam.follow(g.player,1200,720);
+      assert.equal(g.useSkill(i),true);
+      assert.equal(g.useSkill(i),false);
+      assert.equal(g.sp,100-timing.sp);
+      assert.equal(g.player.skillId,skill.id);
+      for (const seconds of [.1,.2,.2,.2,.3]) {
+        advance(g,seconds);
+        mesh.reset();
+        drawLiving(mesh,g,cam);
+        assert.ok(mesh.actorCount>0 && mesh.buffer.every(Number.isFinite),skill.id);
+      }
+      assert.equal(g.done.size,0);
+      assert.equal(g.bag.coins,0);
+    }
+  }
+});
+
+test('basic attacks keep their contact frame and a buffered strike pays once',()=>{
+  const g=training('swordsman'), e=g.target;
+  advance(g,.1);
+  g.useSkill(1);
+  assert.equal(g.queuedSkill.id,'battle_focus');
+  assert.equal(g.sp,100);
+  advance(g,.3);
+  assert.equal(e.hp,e.max-5);
+  advance(g,.2);
+  assert.equal(g.player.skillId,'battle_focus');
+  assert.equal(g.queuedSkill,null);
+  assert.equal(Math.floor(g.sp),82);
+});
+
+test('the three targets receive a shortbow volley or a lined-up rifle shot',()=>{
+  for (const id of ['archer','sniper']) {
+    const game=training(id);
+    game.useSkill(0);
+    advance(game,.8);
+    assert.ok(game.entities.filter(e=>e.kind==='dummy').every(e=>e.hp<e.max));
+    assert.equal(game.bag.coins,0);
+  }
+});
+
+test('practice class swaps preserve the shared heal cooldown and SP, clearing temporary effects',()=>{
+  const g=training('ranger');
+  g.player.hp=10;
+  g.useSkill(1);
+  g.useSkill(0);
+  assert.ok(g.buffs.steady_aim && g.buffs.aimed_shot);
+  assert.ok(g.combo.next.includes('deadeye'));
+  g.useSkill(4);
+  assert.equal(g.buffs.manualFinish.name,'Full Draw');
+  g.useSkill(3);
+  const {sp}=g;
+  g.changeClass('wizard');
+  assert.equal(g.sp,sp);
+  assert.equal(g.player.hp,17);
+  assert.equal(g.useSkill(3),false);
+  assert.deepEqual(g.buffs,{});
+  assert.equal(g.combo,null);
+  assert.equal(g.target,null);
+  assert.equal(g.changeClass('unknown'),false);
+  assert.equal(new Adventure(undefined,'unknown').job.id,'swordsman');
+});
+
+test('Hex and Chaos Storm spread one curse and Soul Siphon heals its caster',()=>{
+  const g=training('sorcerer');
+  g.player.hp=5;
+  g.useSkill(0);
+  advance(g,.8);
+  assert.ok(g.target.curseUntil>g.time);
+  g.useSkill(2);
+  advance(g,.8);
+  assert.ok(g.player.hp>5);
+  g.useSkill(4);
+  advance(g,1.1);
+  assert.ok(g.entities.filter(e=>e.kind==='dummy').every(e=>e.curseUntil>g.time));
+});
