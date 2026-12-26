@@ -95,9 +95,18 @@ function methodText(game, m, odds) {
 }
 
 export function showResourceModel(page,game,view) {
-  if (!view.catalogueSkill || !game.camera?.view3d?.portrait) return;
+  if (!game.camera?.view3d?.portrait) return;
   const header = page.querySelector('.sg-gallery-portrait');
   if (!header) return;
+  if (!view.catalogueSkill) {
+    if (view.id.startsWith('raw_')) {
+      const name = header.querySelector('b')?.textContent||'Catch';
+      const flat = /ray|crab|lobster/.test(view.id);
+      showModel(header,game,{type:'catch',id:view.id,name},{
+        angle:flat?-.392:-1.221,tilt:flat?.748:.204,animate:true});
+    }
+    return;
+  }
   const row = resourceCatalogue(game,view.catalogueSkill).find(r=>r.id===view.id);
   if (!row) return;
   const {node,recipe} = methodAt(game,row.methods[view.method]||row.methods[0],view.country||'all');

@@ -1,5 +1,6 @@
 // Read-only models for the field guide. A subject belongs to one open page,
 // never to a creature in the world. No attacks, target locks or item changes.
+import { catchModel, hasCatchModel } from '../preview-3d/models/catches.js';
 import { NPCS } from '../data/npcs.js';
 import { OBJECTS } from '../data/objects.js';
 import { petArtAlias } from '../render/petsprite.js';
@@ -82,6 +83,7 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   if(s.type==='animal')animal(m,s,time);
   else if(s.type==='pet')pet(m,s,time);
   else if(s.type==='source')source(game,m,s,time);
+  else if(s.type==='catch'&&hasCatchModel(s.id))catchModel(m,s.id,time);
   if(!m.count)return null;
   const {r,mid,h}=s.bounds??=bounds(m,tilt);
   const gain=s.type==='animal'?.806:.913;

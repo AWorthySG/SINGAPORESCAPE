@@ -1,6 +1,7 @@
 // Clocks, tiles and eligibility come from the live simulation. These marks
 // are presentation only and disappear when the underlying activity ends.
 import { TICK_MS } from '../config.js';
+import { catchModel, catchPigment } from '../preview-3d/models/catches.js';
 import { getItem } from '../data/items.js';
 import { trackInfo } from '../game/bossfinder.js';
 import { inWarmth, warmthPct, warmthRadius } from '../game/bonfire.js';
@@ -54,7 +55,11 @@ export function school(scene,o,x,y,z,hot) {
     const a=t+tau*i/count,r=.61+.17*(i%3);
     const px=x+Math.sin(a)*r,pz=z+Math.cos(a)*r;
     mesh.group(px,y+.05,pz,a+1.571,()=>{
-      mesh.ellipsoid(0,0,0,.063,.049,.137,i%3===0?blue:navy,7,4);
+      if(i<2&&!game.lowFx&&hot) {
+        mesh.group(0,.009,0,0,()=>catchModel(mesh,sc.fishId,t+i,true),.354);
+        return;
+      }
+      mesh.ellipsoid(0,0,0,.063,.049,.137,i%3===0?catchPigment(sc.fishId,blue):navy,7,4);
       mesh.tri([0,0,-.087],[.066,.028,-.208],[-.065,.028,-.208],navy);
       if(!game.lowFx)mesh.ellipsoid(0,.049,.019,.018,.016,.081,cream,5,3);
     });
