@@ -172,7 +172,7 @@ function paired(m,p) {
   const guard=key==='T'||(!corsair&&key==='C'&&!palm);
   const follow=ease(t,.53,.68)-ease(t,.68,1);
   for (const d of sides) {
-    const primary=side===d;
+    const primary=p.both||side===d;
     const push=(primary||palm||key==='Z'&&claws)&&!drink&&!guard&&!open?k:0;
     const wind=primary?r:0;
     const high=drink&&d===1?k:0,block=guard?active:0;

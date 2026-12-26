@@ -360,3 +360,53 @@ export function signature(m,paint,skill,t,hitting) {
   }
   return painted;
 }
+
+// Keep the residue attached for exactly the contact interval of this
+// profession tool. Facing +Z puts writing on the side nearest the camera.
+export function toolContact(m,e,u) {
+  const c=asInk(e.color,water),grow=Math.min(1,.48+u*3.41),fade=Math.min(1,(1-u)*3.34);
+  const kind=e.kind;
+  m.group(0,.33*u,0,0,()=>{
+    if(kind==='marking_pen'||kind==='quiz_paper'){
+      if(kind==='quiz_paper')m.group(0,0,0,0,()=>paper(m,steel),1.94,1.57);
+      for(const s of sides){
+        const t=Math.min(1,Math.max(0,3.1*u+(s<0?.37:-.36)));
+        if(t>0)m.rod(-.19,s*.216,.049,-.19+.38*t,s*.216*(1-2*t),.049,.041,red,6);
+      }
+    }else if(kind==='pitch_slip'||kind==='pitch_deck'||kind==='parking_coupon'){
+      m.block(0,0,0,.57,.488,.053,pearl,.02);
+      if(kind==='parking_coupon'){
+        for(const x of [-.144,0,.144])for(const y of [-.085,.058])bead(m,x,y,.032,.046,x?steel:red);
+        m.box(0,.171,.031,.428,.038,.012,c);
+      }else{
+        for(let i=0;i<4;i++){
+          const h=(.107+i*.076)*grow;
+          m.box(-.17+i*.11,-.169+h*.5,.044,.073,h,.032,i===3?gold:c);
+        }
+        m.box(0,-.166,.031,.473,.031,.026,ink);
+      }
+    }else if(kind==='rescue_mesh')net(m,c,.608);
+    else if(kind==='sewing_needle'){
+      for(const s of sides)stroke(m,[[-.293,s*.18,0],[-.131,-s*.159,.032],[.087,s*.149,0],[.241,-s*.117,.017]],.029,c);
+    }else if(kind==='treatment_pack'){
+      m.box(0,0,0,.489,.123,.048,c);
+      m.box(0,0,0,.123,.489,.048,c);
+      bead(m,0,0,.05,.072,pearl);
+    }else if(kind==='flower_petals'){
+      for(let i=0;i<5;i++) {
+        const a=tau*i/5;
+        flower(m,.35*Math.cos(a),.32*Math.sin(a),0,.114,i%2?gold:c);
+      }
+    }else if(kind==='water_jet'||kind==='rod_hook'){
+      for(let i=0;i<7;i++){
+        const a=tau*i/7,r=.139+u*.386;
+        bead(m,r*Math.cos(a),.257*Math.sin(a),r*Math.sin(a),.079-u*.021,i%2?water:pearl);
+      }
+    }else if(kind==='ring_flash'||kind==='camera_flash')cameraFlash(m,c);
+    else if(kind==='platform_signal')signal(m,c);
+    else {
+      loop(m,0,0,0,.182+.278*u,.182+.278*u,.027,c,14);
+      badge(m,0,0,0,.223,pearl,5);
+    }
+  },grow*fade,-.581);
+}

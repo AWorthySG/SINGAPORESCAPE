@@ -2,10 +2,12 @@
 // authoritative simulation, pointer conversion, prediction, HUD and sight
 // stay in liveStage. This module owns only the meshes above that plane.
 
+import { CLASS_BY_ID } from '../data/classRoster.js';
+import { arenaVolley } from '../render/skills/arenaFx.js';
 import { bindMesh } from '../preview-3d/paint.js';
 import { hero } from '../preview-3d/actors.js';
 import { skillEffect, projectile } from '../preview-3d/combat-effects.js';
-import { contactPose } from './characters.js';
+import { contactPose } from './beats.js';
 import { badge, gold, jute, red, slate, glass, ocean, pearl, teak, jade, sides } from './field/details.js';
 
 const units=49;
@@ -92,7 +94,10 @@ function launches(m,frame,at,poses) {
     const from=at(ox,oy),to=at(tx,ty);
     from.yaw=Math.atan2(tx-ox,ty-oy);
     to.y=.831;
-    projectile(m,{from,to,skillId,classId:actor.classId,hitIndex,t:age/duration,trackFlight:true});
+    const cls=actor.classId;
+    const volley=actor.shot?.at===start&&actor.shot.volley||arenaVolley(cls,CLASS_BY_ID[cls]?.weapon,skillId);
+    projectile(m,{from,to,skillId,classId:cls,hitIndex,t:age/duration,trackFlight:true,kind:volley.kind,
+      element:volley.magic?.el,color:volley.magic?.color,form:volley.magic?.form});
   }
   for (const p of projectiles) {
     const duration=p.end-p.start;

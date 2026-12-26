@@ -26,12 +26,15 @@ function finish(id) {
 export function gearFor(game,cls) {
   const eq=game.equipment;
   const gear=equippedWeaponAppearance(eq,cls);
+  return materialKit(gear,cls,eq);
+}
+export function materialKit(gear,cls,eq) {
   const {weaponId,shieldId,offhandWeaponId,dualWield}=gear;
   const type=ITEMS[weaponId]?.equip?.weaponType;
   const grip=styles.get(type)||cls;
   return {
     grip,dual:dualWield,shield:!!shieldId,armed:!!weaponId,
     main:finish(weaponId),second:finish(offhandWeaponId),guard:finish(shieldId),
-    trim:finish(eq.get('body')),cape:finish(eq.get('cape')),helm:finish(eq.get('head')),
+    trim:finish(eq?.get('body')),cape:finish(eq?.get('cape')),helm:finish(eq?.get('head')),
   };
 }

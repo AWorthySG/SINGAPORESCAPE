@@ -27,7 +27,7 @@ export function hero(m, p = {}) {
   }
   const defence = skill && (skill.kind==='heal' || skill.kind==='guard');
   const power = skill?.key==='B' || skillId==='assassinate';
-  const side = p.hitIndex % 2 && p.kit?.dual!==false ? 1 : -1;
+  const side = (p.hand??p.hitIndex) % 2 && p.kit?.dual!==false ? 1 : -1;
   const lunge = melee && !defence && !p.obstacle ? release * (power ? .16 : .087) : 0;
   // Keep the sight line fixed while the trigger breaks. A crouch translates
   // both the eye and stock, and the boots stay planted through the recoil.
@@ -55,7 +55,7 @@ export function hero(m, p = {}) {
         const grip=kit?.grip||id;
         hands(m, {id:grip, kit, time, skill:skillId, t:swing, ready, release, active, stride, tuck,
           work:p.gather,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,bank:p.bank,
-          side, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[id][2]});
+          side, both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[id][2]});
         if (kit?.main && !['rogue','pistoler','corsair','brawler','ninja','monk'].includes(grip)) metal(m,start,kit.main);
       }, 1, lean, -.047 * stride * (1-active));
     });

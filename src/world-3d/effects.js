@@ -1,3 +1,6 @@
+import { toolContact } from '../preview-3d/skill-art.js';
+import { shaft, contactSpark } from '../preview-3d/munitions.js';
+import { awakening, classBurst, finish, playerAuras } from './aura.js';
 import { TILE } from '../config.js';
 import { shotFlightProgress } from '../render/airdepth.js';
 import { fxProgress } from '../render/fxdepth.js';
@@ -24,24 +27,36 @@ function shot(scene,e,t) {
     const caster=(e.fromCaster||e.type==='shadowVolley')&&Math.hypot(start.x-heroPos.x,start.z-heroPos.z)<2.8;
     const source=caster?{x:heroPos.x,z:heroPos.z,y:heroPos.y,yaw:heroPos.yaw,scale:heroPos.scale}:start;
     const cls=e.kind==='coin'?'merchant':e.kind==='shuriken'||e.type==='shadowVolley'?'ninja':
-      e.gun==='rifle'?'sniper':e.gun==='pistol'?'pistoler':e.jobClass;
+      e.gun==='rifle'?(e.jobClass==='ns_regular'?'ns_regular':'sniper'):e.gun==='pistol'?'pistoler':e.jobClass;
     a={source,attackSerial:e.attackSerial,cls,started:0,twin:caster&&e.shadowClone?shadowPoint(heroPos):null,
-      id:e.ability||e.skillId||(caster&&e.skillFlight?heroPos.skillId:null),
+      id:e.ability||e.skillId||e.skill||(caster&&e.skillFlight?heroPos.skillId:null),
       end:ground(scene,e.ex,e.ey,8),direct:!caster};
     scene.flights.set(e,a);
   }
   a.started=e.maxLife-e.life;
-  const into=e.target?.alive&&locations.get(e.target);
-  const to=into?(into.aim||{x:into.x,z:into.z,y:into.y+(into.h||1)*.54}): {...a.end,y:a.end.y+.55};
+  const target=e.target||e.anchor,into=target?.alive&&locations.get(target);
+  const side=(e.targetOffsetY||0)/TILE;
+  const point=into?(into.aim||{x:into.x,z:into.z+side,y:into.y+(into.h||1)*.54}):{...a.end,y:a.end.y+.55};
+  const to={...point,floor:into?into.y:a.end.y};
   if (!Number.isFinite(to.x+to.y+to.z)) return;
+  if(t>=1&&e.contact>0) {
+    const u=1-e.life/e.contact;
+    if(e.kind==='arrow') {
+      const dx=to.x-a.source.x,dz=to.z-a.source.z,d=Math.hypot(dx,dz);
+      const drop=a.source.y+1-to.y+(a.id==='arrow_rain'?10.8:Math.min(2.1,d*.268));
+      mesh.group(to.x,to.y,to.z,Math.atan2(dx,dz),()=>{
+        shaft(mesh,{ammo:e.ammo,classId:a.cls},{ink:0xffffff},false);
+      },Math.min(1,(1-u)*4),Math.atan2(drop,d));
+    } else mesh.group(to.x,to.y,to.z,scene.view.angle,()=>toolContact(mesh,e,u));
+    return;
+  }
   const count=Math.min(e.burst||e.count||1,7);
   for (let i=0;i<count;i++) {
     const hitIndex=e.type==='shadowVolley'?i:e.shotHand==='off'?1+2*i:2*i;
     const u=(t*(e.maxLife-(e.contact||0))-i*32)/Math.max(1,e.maxLife-(e.contact||0)-(count-1)*32);
     const phase=scene.calm?t:u;
     if (phase>=1||phase<0) continue;
-    const side=(e.targetOffsetY||0)/TILE;
-    projectile(mesh,{from:a.source,to:{...to,z:to.z+side},t:phase,kind:e.kind,element:e.el,
+    projectile(mesh,{from:a.source,to,t:phase,kind:e.kind,element:e.el,form:e.form,
       roundId:e.roundId,ammo:e.ammo,classId:a.cls||'wizard',skillId:a.id,critical:e.crit,hitIndex,
       direct:a.direct,color:e.color,offset:e.offset});
     if (a.twin) projectile(mesh,{from:a.twin,to,t:phase,kind:'shuriken',classId:'ninja',
@@ -83,6 +98,7 @@ function blast(scene,pt,e,t,col) {
 
 export function effectLayer(scene) {
   const {game,now,heroPos:p,view,mesh:m}=scene;
+  playerAuras(scene);
   let cost=0;
   for (const e of game.effects) {
     if (e.life<=0||e._showAt>now||!e.maxLife||e.type==='hitsplat') continue;
@@ -91,11 +107,16 @@ export function effectLayer(scene) {
       shot(scene,e,shotFlightProgress(e));
       continue;
     }
-    const ent=e.entity&&position(e.entity);
+    // Never starve a late release or its contact behind particle clutter.
+    const primary=e.type==='classAttack'||e.type==='roundImpact'||e.type==='awakening'||e.type==='classfx';
+    if(!primary&&cost++>=(game.lowFx?30:84))continue;
+    const anchor=e.type==='roundImpact'||e.stage==='hit'?e.shot?.target||e.anchor:null;
+    const mark=anchor?.alive&&scene.locations.get(anchor);
+    const ent=mark||e.entity&&position(e.entity);
     const pt=ent?{...ent,y:elevation(game.world,ent.x,ent.z)}:
       ground(scene,e.x,e.y,e.type==='classAttack'?9:e.type==='slash'?6:0);
     if (!Number.isFinite(pt.x+pt.z+pt.y)||!view.inFrame(view.project(pt.x,pt.z),6)) continue;
-    const colour=pigment(e.color,0xff7c32);
+    const colour=pigment(e.color||e.colour,0xff7c32);
     const f=Math.sin(Math.PI*t);
     switch (e.type) {
       case 'classAttack': {
@@ -103,6 +124,9 @@ export function effectLayer(scene) {
         m.group(0,hit?pt.y:p.y,0,0,()=>skillEffect(m,
           {x,z,yaw:e.angle!=null?Math.PI/2-e.angle:p.yaw,t,classId:e.jobClass||p.classId,
             skillId:e.skillId,phase:e.stage,motif:e.motif},p));
+        if(e.comboFinish&&(hit||e.stage==='support'))m.group(x,hit?pt.y:p.y,z,p.yaw,()=>{
+          finish(m,t,colour,e.comboFinish==='boosted');
+        });
         break;
       }
       case 'lootfly': {
@@ -117,25 +141,31 @@ export function effectLayer(scene) {
         m.rod(pt.x,pt.y+.7,pt.z,target.x,target.y+.62,target.z,.058*f,colour,6);
         break;
       }
-      case 'awakening': case 'classfx': case 'ring': case 'trailFind':
+      case 'awakening': awakening(scene,e,t,colour,ground(scene,e.ex,e.ey)); break;
+      case 'classfx': {
+        const local=e.kind==='ward'||e.kind==='bloodprice';
+        const a=local?p:ground(scene,e.x,e.y,6);
+        m.group(a.x,a.y,a.z,p.yaw,()=>classBurst(m,e.kind,t));
+        break;
+      }
+      case 'ring': case 'trailFind':
         scene.ring(pt.x,pt.z,((e.r0||4)*(1-t)+(e.r1||46)*t)/TILE,colour,.063*f+.008);
         for (let i=0;i<6;i++) {
           const a=i*1.047+t;
           fleck(m,pt.x+.73*Math.cos(a),pt.y+.11+t*1.068,pt.z+.73*Math.sin(a),.074*f,.192*f,colour);
         }
         break;
-      case 'roundImpact':
-        for (let j=0;j<6;j++) {
-          const a=j*1.047;
-          fleck(m,pt.x+Math.cos(a)*t*.435,pt.y+.619+.368*f,pt.z+Math.sin(a)*t*.435,
-            .047*(1-t),.125*(1-t),j%2?0xffefac:0xff772a);
-        }
+      case 'roundImpact': {
+        const a=mark?.aim||{x:pt.x,y:pt.y+(mark?.h||1)*.54,
+          z:pt.z+(mark?(e.targetOffsetY||0):8)/TILE};
+        m.group(a.x,a.y,a.z,view.angle,()=>contactSpark(m,e.roundId,e.gun,t));
         break;
+      }
     }
-    if (++cost>(game.lowFx?40:124)) break;
   }
   if (scene.calm||game.lowFx) return;
   for (const part of game.particles.slice(-108)) {
+    if(part._showAt>now||part.life<=0)continue;
     const {x,y,z}=ground(scene,part.x,part.y,8);
     if (!Number.isFinite(x+z)||!view.inFrame(view.project(x,z))) continue;
     const r=Math.min(.095,(part.size||2)/TILE);

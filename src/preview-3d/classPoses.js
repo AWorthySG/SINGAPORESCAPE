@@ -77,7 +77,7 @@ function sword(m, {t, ready, release, active, stride, tuck, axe, skill, trim, ki
 function knives(m,p) {
   const {side, skill, t, trim, stride, ready, release}=p;
   const thrust = skill==='backstab' || skill==='shadow_step';
-  const cross = skill==='vanish' || skill==='rogue_technique';
+  const cross = p.both||skill==='vanish' || skill==='rogue_technique';
   for (const d of sides) {
     if (d>0&&p.kit?.dual===false) { freeHand(m,p,d); continue; }
     const start=m.count;
@@ -178,7 +178,7 @@ function pistols(m,p) {
   for (const d of sides) {
     if (d>0&&p.kit?.dual===false) { freeHand(m,p,d); continue; }
     const start=m.count;
-    const kick = d===side && !cover ? recoil : 0;
+    const kick = (p.both||d===side) && !cover ? recoil : 0;
     const aim = cover ? 0 : lift;
     const brace = cover ? active : 0;
     const hand = [d*(.479-.138*aim-.245*brace),

@@ -1,3 +1,6 @@
+import { condition } from './aura.js';
+import { contactPose } from './beats.js';
+import { rival } from './rival.js';
 import { divePose } from '../render/diver.js';
 import { obstaclePose } from '../preview-3d/models/activities.js';
 import { gearFor } from './kit.js';
@@ -22,19 +25,6 @@ export function position(actor) {
 const yawOf=face=>Math.atan2(face?.dx||0,face?.dy||0);
 const interpolate=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 const hurtOf=actor=>actor.strikeWait>0?0:clamp((actor.hurt||0)/HURT_MS,0,1);
-
-export function contactPose(u,beats) {
-  // A pair of weapons has two real contacts in one combat clock. Select
-  // the correct wrist and map its exact hit time to the pose's release.
-  let i=0;
-  if (!beats?.length) beats=[.53];
-  while (i+1<beats.length && u>(beats[i]+beats[i+1])/2) i++;
-  const start=i===0?0:(beats[i-1]+beats[i])/2;
-  const end=i===beats.length-1?1:(beats[i]+beats[i+1])/2;
-  const swing=u<=beats[i]?.53*(u-start)/Math.max(.0001,beats[i]-start):
-    .53+.47*(u-beats[i])/Math.max(.0001,end-beats[i]);
-  return {swing:clamp(swing,0,1),hitIndex:i,hitCount:beats.length};
-}
 
 export function prepareHero(scene,frame,dt) {
   const {game,clock}=scene,p=game.player;
@@ -150,7 +140,12 @@ function locals(scene,n) {
   const moving=walk||swing||hurt||dying||focused||calling||n.windup;
   const detail=focused||parts||boss&&d<12||(d<7&&scene.detail++<(game.lowFx?6:18));
   let w=show,h=show,box;
-  if (model||heroAlly) {
+  if(n.heroLook?.jobClass&&n.heroLook.weapon&&n.arenaGhost) {
+    const vehicle=n.arenaGhost.mounted;
+    const size=show*(vehicle?.80:.853);
+    w=(vehicle?1.96:1.18)*size; h=(vehicle?2.16:1.861)*size;
+    rival(scene,n,{x,y,z,yaw,time:t,scale:size,walk,hurt,fall:dying});
+  } else if (model||heroAlly) {
     const s=heroAlly?show*.762:show;
     w=(model?.w||1.04)*s; h=(model?.h||1.65)*s;
     const build=m=>{
@@ -200,6 +195,7 @@ function locals(scene,n) {
   view.hit('npc',n,ground,box?.w||w*pt.scale,height);
   if (game.photoMode) return;
   if (focused) scene.ring(x,z,Math.max(.485,radius*1.23),n.attackable?0xf44438:0xffd053,.063);
+  if (focused||d<7||boss) condition(scene.mesh,n,t,loc,game.tickCount);
   const enemy=n.attackable, quest=!enemy&&questNpcIds(game).has(n.npcId);
   const threat=enemy&&(n.target===game.player||n.windup);
   const damaged=enemy&&n.hp<n.maxHp;

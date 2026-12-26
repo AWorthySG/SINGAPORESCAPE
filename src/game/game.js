@@ -1740,7 +1740,7 @@ export class Game extends GameFields {
         if (e.contactSound && e._launched && !this.skipPresentation && !this.backgroundProgress) {
           this.bus.emit('sfx', e.contactSound, e.target);
         }
-        this._roundImpact(e.roundId, e.gun, e.ex, e.ey, e.targetOffsetY, -e.life);
+        this._roundImpact(e.roundId, e.gun, e.ex, e.ey, e.targetOffsetY, -e.life, e.target);
       }
     }
     keepLive(this.effects, MAX_EFFECTS, this._impacts.release);   // in place, and capped
@@ -5414,7 +5414,7 @@ export class Game extends GameFields {
       const skill = mods.ability?.id ?? mods.spec?.id;
       const life = skill === 'thousand_blades' ? 340 : 300;
       const from = this.player.renderCenter(), to = npc.renderCenter();
-      this.effects.push({ type: 'shadowVolley', shadowClone: this.shadowCloneActive() ? this.stackBuffs.shadow_clone : null,
+      this.effects.push({ type: 'shadowVolley', anchor: npc, shadowClone: this.shadowCloneActive() ? this.stackBuffs.shadow_clone : null,
         x: from.x, y: from.y - 6, ex: to.x, ey: to.y - 8,
         skill, count: mods.ability?.hits ?? mods.spec?.hits ?? 1, attackSerial: this.player.attackSerial,
         life, maxLife: life });
@@ -5991,10 +5991,10 @@ export class Game extends GameFields {
     return rangedKind(wpn?.weaponType) ?? (wpn?.coins ? 'coin' : 'bolt');
   }
 
-  _roundImpact(roundId, gun, x, y, targetOffsetY = 0, elapsed = 0) {
+  _roundImpact(roundId, gun, x, y, targetOffsetY = 0, elapsed = 0, anchor = null) {
     const maxLife = 240;
     if (this.skipPresentation || this.backgroundProgress || elapsed >= maxLife) return;
-    this.effects.push({ type: 'roundImpact', roundId, gun, x, y, targetOffsetY,
+    this.effects.push({ type: 'roundImpact', roundId, gun, x, y, targetOffsetY, anchor,
       life: maxLife - elapsed, maxLife, instant: this._instantSkill, _showAt: 0 });
   }
 
@@ -6029,7 +6029,7 @@ export class Game extends GameFields {
       || kind === 'rescue_mesh' || kind === 'ring_flash' || kind === 'pitch_deck';
     const contact = !appearance.landed ? 0 : kind === 'arrow' ? ARROW_CONTACT_MS
       : hasContact ? 135 : magicContact(kind);
-    const shot = { type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
+    const shot = { type: 'projectile', kind, jobClass: this.jobClass, anchor: npc, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
       ...(this._instantSkill && { skillFlight: true, ability: skill?.skill?.id, burst }),
       color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,
       attackSerial: this.player.attackSerial, shotHand: this._hand === 'off' ? 'off' : 'main',

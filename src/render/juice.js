@@ -321,7 +321,7 @@ export function classSkillCue(game, skill, stage, target = null, { spot = null, 
   const life = !flourish ? (stage === 'cast' ? 275 : 360)
     : stage === 'cast' ? (ultimate ? 560 : skill.alternate ? 490 : 400)
     : ultimate ? 720 : stage === 'support' ? 640 : skill.alternate ? 580 : 495;
-  game.effects.push({ type: 'classAttack', stage, motif: style.motif, flourish, key: skill.key, skillId: skill.id, weaponType,
+  game.effects.push({ type: 'classAttack', stage, jobClass: game.jobClass, anchor: spot ? null : target, motif: style.motif, flourish, key: skill.key, skillId: skill.id, weaponType,
     ...(game._instantSkill && { instant: true, _showAt: 0 }),
     color: style.color, bright: style.bright, size, comboFinish,
     x: at.x, y: at.y - (stage === 'support' ? 2 : 9), angle: Math.atan2(aim.y - p.y, aim.x - p.x),

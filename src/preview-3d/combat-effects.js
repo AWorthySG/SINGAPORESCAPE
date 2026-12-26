@@ -1,6 +1,7 @@
 import { ABILITY_BY_ID } from '../data/abilities.js';
 import { classAttackArt } from '../data/classAttackArt.js';
-import { roundLook } from '../data/roundLooks.js';
+import { castPath, elementHead, straight } from './spellflight.js';
+import { shaft, tracer } from './munitions.js';
 import { jobShot, signature } from './skill-art.js';
 import { releasePoint } from './actors.js';
 
@@ -42,38 +43,6 @@ export function fleck(m, x, y, z, r, h, colour) {
   const a = [x - r, y, z], b = [x + r, y, z], c = [x, y, z - r], d = [x, y, z + r];
   m.quad(foot, a, tip, b, colour);
   m.quad(foot, c, tip, d, colour);
-}
-
-function arrow(m, cls, id, paint, enchanted) {
-  const long = cls === 'ranger', glow = enchanted || id;
-  m.rod(0, 0, -.757, 0, 0, -.068, .019, long ? 0x54372b : 0xb1632d, 5);
-  m.group(0, 0, -.078, 0, () => m.frustum(0, 0, 0, .063, 0, .156, glow ? ivory : 0xc2f7ff, 5), 1, Math.PI / 2);
-  for (const d of [-1, 1]) {
-    m.quad([0,0,-.728], [0,d*.068,-.792], [0,d*.048,-.63], [0,0,-.58], long ? 0x70ffaa : 0xffda52);
-    m.tri([0,0,-.749], [d*.07,0,-.766], [0,0,-.572], long ? paint.ink : 0xff8554);
-    if (glow) m.tri([d*.078,0,-.55], [d*.03,0,-.67], [d*.11,0,-1.19], d > 0 ? paint.light : paint.ink);
-  }
-}
-
-function round(m, rifle, id, t, flight,roundId) {
-  const metal=roundId?roundLook(roundId):null;
-  const tracer=metal?parseInt(metal.colour.slice(1),16):null;
-  // A compact round nose and a longer pointed rifle projectile, separately
-  // sized from their thin tracers so even short flights remain visible.
-  const r = rifle ? .036 : .031, length = rifle ? .242 : .122;
-  const nose = rifle ? .134 : .038;
-  m.group(0, 0, 0, 0, () => {
-    m.frustum(0, -(length+nose)/2, 0, r, r, length-nose, tracer??gold, 7);
-    if (rifle) m.frustum(0, -nose/2, 0, r, 0, nose, 0xff9750, 7);
-    else m.ellipsoid(0, -nose, 0, r, nose, r, 0xff9954, 8, 4);
-    const trail = Math.min(t * flight, rifle ? 1.92 : .61);
-    if (trail > .01) {
-      const colour = id === 'collateral' ? ember : id === 'bullet_hell' ? 0x76ffe1 :
-        id === 'sniper_technique' || id === 'quickdraw' ? 0x9bf6ff : ivory;
-      m.frustum(0, -length-trail/2, 0, .002, r*.76, trail, tracer??colour, 5);
-      if (metal) m.frustum(0,-length-.007,0,r*1.15,r*1.09,.021,parseInt(metal.light.slice(1),16),6);
-    }
-  }, 1, Math.PI / 2);
 }
 
 function flash(m, rifle, t) {
@@ -167,9 +136,10 @@ export function projectile(m, shot) {
   const z=from.z+forward*Math.cos(yaw)-side*Math.sin(yaw);
   const vx=to.x-x, vz=to.z-z, flight=Math.hypot(vx,vz);
   const drop=y-(to.y??(to.kind==='dummy' ? .95 : to.kind==='boar' ? .61 : .47));
+  if(shot.element&&castPath(m,shot,[x,y,z],[to.x,y-drop,to.z]))return;
   // Follow the tangent of the flight path, including each successive
   // lofted volley. The nose meets the target exactly when damage resolves.
-  const loft=rain ? 10.8+hitIndex*.72 : bow ? Math.min(2.1,.268*distance) : gun ? 0 : .71;
+  const loft=rain ? 10.8+hitIndex*.72 : bow ? Math.min(2.1,.268*distance) : gun||straight(shot.element) ? 0 : .71;
   const bearing=Math.atan2(vx,vz);
   const tip=[x+t*vx,y-drop*t+loft*t*(1-t),z+t*vz];
   // In an arena the server moves the projectile from the fighter's centre.
@@ -190,9 +160,10 @@ export function projectile(m, shot) {
   }
   if (gun && !shot.direct && t<.36) m.group(x,y,z,bearing,()=>flash(m,rifle,t),1,Math.PI/2+Math.atan2(drop,flight));
   m.group(...tip,bearing,()=>{
-    if (gun) round(m,rifle,id,t,flight,shot.roundId);
-    else if (bow) arrow(m,cls,id,art(cls,id),shot.critical || shot.power>shot.job?.damage);
-    else if (!jobShot(m,shot,art(cls,id))) spell(m,cls,id,t,art(cls,id),shot);
+    if (gun) tracer(m,shot,rifle,flight,id==='collateral'?ember:id==='bullet_hell'?0x76ffe1:
+      id==='sniper_technique'||id==='quickdraw'?0x9bf6ff:ivory);
+    else if (bow) shaft(m,shot,art(cls,id),id||shot.critical||shot.power>shot.job?.damage);
+    else if (!elementHead(m,shot)&&!jobShot(m,shot,art(cls,id))) spell(m,cls,id,t,art(cls,id),shot);
   }, cls==='ranger' ? 1.13 : 1, Math.atan2(drop-loft*(1-2*t), flight));
 }
 
@@ -205,8 +176,8 @@ export function pierce(m, { x,z,yaw,reach,t,classId }) {
   m.group(x,.68,z,yaw,()=>{
     m.rod(0,0,t*t*tip, 0,0,tip, .024*(1-t), paint.light,5);
     if (head<tip) m.group(0,0,head,0,()=>{
-      if (rifle) round(m,true,'deadshot',1,reach);
-      else arrow(m,classId,null,paint,true);
+      if (rifle) tracer(m,{t},true,reach,ivory);
+      else shaft(m,{classId},paint,true);
     });
   });
 }
