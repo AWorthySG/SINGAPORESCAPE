@@ -106,7 +106,7 @@ function design(id,item) {
   const sig=raw.signature,boss=sig?.boss||raw.bossReward;
   const job=eq?.classId&&wardrobes[eq.classId];
   const festival=raw.christmas ? winterGlaze(raw.christmas) : null;
-  const order=monsoon.get(raw.monsoonBoss)||(key==='lantern'&&lantern.get(base.split('_')[1]));
+  const order=monsoon.get(raw.monsoonBoss)||(key==='lantern'?lantern.get(base.split('_')[1]):null);
   const layer=grades.indexOf(key);
   let rank=layer<0?1:Math.floor(layer/4),kind='crafted',line=metals[key];
   if(boss){
@@ -140,7 +140,7 @@ function design(id,item) {
   const gem=find?findColour(find):stone;
   const c=finishInlay(item,metal);
   return {id,base,seed,rank,kind,c,edge,gem,mark,shadow:shade(c,.54),shine:shade(c,1.42),
-    field:!!item.fieldBase,boss,season:raw.christmas,job:eq?.classId,type:eq?.weaponType,family:eq?.family,
+    field:!!item.fieldBase,boss,season:raw.christmas,theme:order?.def?.key,job:eq?.classId,type:eq?.weaponType,family:eq?.family,
     tome:eq?.tome,box:eq?.tackleBox,quiver:base.includes('quiver')};
 }
 const cache=new Map();

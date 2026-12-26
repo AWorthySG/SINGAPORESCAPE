@@ -1,3 +1,4 @@
+import {headpiece} from '../preview-3d/models/hats/gear.js';
 import {slingBag,keyFob,steeringWheel} from '../preview-3d/models/driverGear.js';
 import {focus,orb,censer} from '../preview-3d/models/foci.js';
 import {archedBow} from '../preview-3d/models/bows.js';
@@ -75,38 +76,7 @@ function armour(m,id,eq,c,g) {
   const edge=plate?gold:bright;
   const sidesN=plate?12:17;
   switch(eq.slot) {
-    case 'head':
-      if(/halo/.test(id)){
-        m.group(0,0,0,0,()=>loop(m,0,0,0,.38,.38,.034,gold,24),1,1.017);
-        badge(m,0,.11,.273,.089,gleam);
-        break;
-      }
-      if(robes){
-        m.ellipsoid(0,-.166,0,.487,.046,.409,dark,18,5);
-        m.lathe([[-.175,.339,.299,c],[.072,.246,.214,c],[.314,.151,.124,c,-.054],
-          [.441,.107,.071,c,-.179],[.462,0,0,edge,-.329]],16,true);
-        m.frustum(0,-.077,0,.329,.31,.107,gold,14);
-        medallion(m,0,-.062,.309,.077,g);
-      }else if(dancing||/crown|tiara/.test(id)){
-        m.frustum(0,-.125,0,.34,.37,.151,gold,16);
-        for(let i=0;i<9;i++)m.group(0,0,0,i*tau/9,()=>{
-          const h=i?.201:.31;
-          m.frustum(0,-.084+.5*h,.337,.111,0,h,gold,6);
-          bead(m,0,h-.083,.337,.033,g);
-        });
-      }else{
-        m.lathe([[-.16,.336,.314,dark],[-.071,.34,.331,c],[.112,.321,.324,c],[.249,.216,.205,bright],[.292,0,0]],sidesN,true);
-        m.ellipsoid(0,-.082,.258,.267,.094,.078,ink,12,5);
-        for (const d of sides){
-          m.block(.247*d,-.131,.172,.114,.293,.12,c,.035);
-          m.rod(0,.025,.338,.263*d,.057,.231,.031,edge,6);
-        }
-        if(plate){
-          m.box(0,-.067,.327,.077,.212,.056,edge);
-          for(let i=0;i<6;i++)m.ellipsoid(0,.213+.149*Math.cos(i*.521),.167-i*.091,.039,.122,.094,g,7,5);
-        } else medallion(m,0,.093,.334,.068,g);
-      }
-      break;
+    case 'head':return headpiece(m,patternFor(id));
     case 'body':
       m.lathe([[-.421,.363,.241,dark],[-.348,.35,.231,c],[-.204,.291,.218,edge],
         [-.168,.29,.221,c],[.107,.374,.269,c],[.238,.412,.19,bright],

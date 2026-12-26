@@ -1,3 +1,4 @@
+import {headpiece} from './hats/gear.js';
 import { tailoring } from './tailoring.js';
 import { backQuiver, fieldGear } from './fieldGear.js';
 import { hatTrim } from './millinery.js';
@@ -285,7 +286,9 @@ export function costume(m,id,time,walk,kit,motion={}) {
       tailoring(part,id,palette,covered);
     }
   });
-  rigid(m,'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
+  const fitted=!look&&kit?.helmPattern;
+  rigid(m,fitted?'hat/'+fitted.id:'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
+    if(fitted)return part.group(0,1.302,0,0,()=>headpiece(part,fitted));
     if(look===7) {
       part.curve([[0,1.351,0,.304,cloth],[.045,1.553,0,.183,cloth],
         [.252,1.613,0,.09,cloth],[.427,1.474,0,.03,cloth]],18);
