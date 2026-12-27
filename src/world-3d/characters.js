@@ -69,7 +69,7 @@ export function prepareHero(scene,frame,dt) {
   const phase=clamp(frame?.u||0,0,1);
   const obstacle=work?.startsWith('agility_')?obstaclePose(work.slice(8),phase,scene.calm):null;
   const diving=scene.renderer._divePose=divePose(game,frame,scene.now,scene.renderer._divePose);
-  const state={x,y,z,yaw,scale,step,phase,obstacle,diving,time:scene.calm&&!walk?0:clock,walk,travel,skillId,classId,kit,
+  const state={x,y,z,yaw,scale,step,phase,obstacle,diving,trails:!scene.calm,time:scene.calm&&!walk?0:clock,walk,travel,skillId,classId,kit,
     implement:workingGear(game,work,frame?.tool),prop:frame?.tool,serve:work==='serve'&&menuItem(frame.tool)?serveDish:null,gather:work,reach:work&&reach!=null?reach/scale:reach,bank:(bank||0)/scale,kite:p.action?.kite,
     wind:p.action?.type==='wau'&&p.action.obj?game.wau?.wind(p.action.obj):undefined,vehicle,dodge,caught:frame?.fish?.id,bend:frame?.ch?.bend,hurt:hurtOf(p),...pose};
   if(!game.world.country&&game.sharedIsland?.myEmote){

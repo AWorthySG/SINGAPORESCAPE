@@ -1,3 +1,4 @@
+import {edge} from './edge.js';
 import {carryGuard} from './shields.js';
 import {blade,heavyWeapon} from './blades.js';
 import {fan,shuriken,gauntlet} from './handwear.js';
@@ -18,8 +19,8 @@ const swings={
   halberdier:['swing','wide','set','brace','alternate','thrust'],
 };
 const slot={Z:1,X:2,C:3,B:4,T:5};
-function hew(m,p) {
-  const {id,ready:r,release:k,t,trim,hit,stride,tuck}=p;
+function motion(p) {
+  const {id,ready:r,release:k,t,hit,stride,tuck}=p;
   const action=swings[id][slot[p.slot]||0];
   const two=id!=='paladin'&&id!=='knight';
   const sign=hit%2?1:-1;
@@ -38,7 +39,10 @@ function hew(m,p) {
   const push=action==='pierce'?.235:action==='volley'?.115:0;
   const active=anchor?r+k:0;
   const lift=(high?.393*over:drive?-.085:draw?-.079:.163)*r;
-  const rest=1-p.active;
+  // Keep a heavy weapon chambered across the joins in a multi-swing
+  // motion. Leave the first wind-up and the final return to rest intact.
+  const linked=p.total>1&&(p.hit>0&&t<.28||p.hit+1<p.total&&t>.58);
+  const rest=(1-p.active)*(linked?.27:1);
   const x=(two?-.222+.254*rest:-.492)+r*(draw?.488:high?.039:sign*strokeX)
     +k*(roar?-.144:drive?.221:restore?.165:draw?-.089:two?.134:.266)-sign*sweep*.269;
   const y=.596-(two?.165:0)*rest+lift+(roar?(action==='rage'?.617:.473):restore?.117:anchor?.176:.084)*k
@@ -51,6 +55,12 @@ function hew(m,p) {
   const yaw=(two?-.23:-.29)*rest+(drive||high?0:draw?1.097:sign*(wide?1.513:1.26))*r
     +(drive?0:draw?-.29:anchor?.615:high?0:sign*.136)*k-sign*sweep*(wide?1.48:.941);
   const roll=two?.578*rest-(action==='set'?.392:anchor?1.19:.054)*active:-.164*active;
+  return {hand:[x,y,z],yaw,pitch,roll,shift:two?.213:0,action,two,active,restore,swing,drive};
+}
+function hew(m,p){
+  const {id,trim,release:k}=p;
+  const {hand:[x,y,z],yaw,pitch,roll,two,action,active,restore,swing,drive}=motion(p);
+  if(drive||swing)edge(m,p,motion);
   arm(m,two?1:-1,[x,y,z],trim);
   if (two) {
     const grip=.242, h=Math.cos(roll)*grip, l=-Math.sin(roll)*grip;
@@ -74,25 +84,36 @@ function hew(m,p) {
   }
 }
 
-function paired(m,p) {
-  const {id,t,side,slot:key,ready:r,release:k,stride,trim,active}=p;
+function pairedMotion(p,d) {
+  const {id,t,side,slot:key,ready:r,release:k,stride,active}=p;
   const corsair=id==='corsair', ninja=id==='ninja', claws=id==='brawler';
   const open=key==='X', drink=corsair&&key==='C', palm=id==='monk'&&key==='C';
   const guard=key==='T'||(!corsair&&key==='C'&&!palm);
   const follow=ease(t,.53,.68)-ease(t,.68,1);
-  for (const d of sides) {
-    const primary=p.both||side===d;
-    const push=(primary||palm||key==='Z'&&claws)&&!drink&&!guard&&!open?k:0;
-    const wind=primary?r:0;
-    const high=drink&&d===1?k:0,block=guard?active:0;
-    const wide=open&&id!=='monk'?k:0;
-    const x=d*(.487-(key==='B'?.295:.226)*push-(drink?.359:0)*high-.37*block+.141*wide+
-      (corsair?.188:claws?.121:.036)*wind-(open&&id==='monk'?.406*k:0));
-    const y=(corsair?.556:.688)+.035*d*stride+.229*wind+(ninja?.145:claws?.219:0)*block+
-      (open&&ninja?.383:.154)*wide+.294*high+.109*push+(primary&&claws?.101*follow:0);
-    const z=.271+.057*d*stride*(1-active)+.213*block+.186*high+.169*wide+(ninja?.434:.55)*push-.115*wind
-      +(open&&id==='monk'?.238*k:0);
-    const hand=[x,y,z];
+  const primary=p.both||side===d;
+  const push=(primary||palm||key==='Z'&&claws&&p.total===1)&&!drink&&!guard&&!open?k:0;
+  const wind=primary?r:0;
+  const high=drink&&d===1?k:0,block=guard?active:0;
+  const wide=open&&id!=='monk'?k:0;
+  const x=d*(.487-(key==='B'?.295:.226)*push-(drink?.359:0)*high-.37*block+.141*wide+
+    (corsair?.188:claws?.121:.036)*wind-(open&&id==='monk'?.406*k:0));
+  const y=(corsair?.556:.688)+.035*d*stride+.229*wind+(ninja?.145:claws?.219:0)*block+
+    (open&&ninja?.383:.154)*wide+.294*high+.109*push+(primary&&claws?.101*follow:0);
+  const z=.271+.057*d*stride*(1-active)+.213*block+.186*high+.169*wide+(ninja?.434:.55)*push-.115*wind
+    +(open&&id==='monk'?.238*k:0);
+  const hand=[x,y,z];
+  const across=primary?follow:0;
+  return {hand,primary,push,wide,block,high,wind,
+    yaw:d*(.336+.959*wind-.277*push-1.3*across),scale:.924,
+    pitch:.803-.501*wind+.761*push+.288*across-.67*wide,roll:d*(.66*block-.133)};
+}
+
+function paired(m,p) {
+  const {id,t,release:k,slot:key,trim}=p;
+  const corsair=id==='corsair',ninja=id==='ninja',claws=id==='brawler';
+  const drink=corsair&&key==='C',palm=id==='monk'&&key==='C';
+  for(const d of sides){
+    const {hand,primary,push,block,high,yaw,pitch,roll,scale}=pairedMotion(p,d);
     arm(m,d,hand,trim);
     if (d===1 && p.kit?.dual===false) {
       carryGuard(m,p.kit,hand,.553-.453*block);
@@ -110,9 +131,8 @@ function paired(m,p) {
         m.ellipsoid(0,.151,0,.124,.052,.117,pearl);
       },1,-.696*high,.413*high);
     } else if (corsair) {
-      const across=primary?follow:0;
-      m.group(...hand,d*(.336+.959*wind-.277*push-1.3*across),()=>blade(m,id,d,pat),.924,
-        .803-.501*wind+.761*push+.288*across-.67*wide,d*(.66*block-.133));
+      if(primary&&key!=='C'&&key!=='X'&&key!=='T')edge(m,p,pairedMotion,d,pat);
+      m.group(...hand,yaw,()=>blade(m,id,d,pat),scale,pitch,roll);
     } else {
       m.group(...hand,d*(.239*(1-push)-(claws?.487:.236)*push),()=>{
         const type=(d===1?p.kit?.offType:p.kit?.weaponType)||(claws?'claws':'knuckles');

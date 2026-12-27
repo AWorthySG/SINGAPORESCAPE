@@ -104,7 +104,10 @@ export function duet(game,m,s,clock,yaw,tilt,width,height){
   s.floor=m.count;
   const n={npcId:id,def:NPCS[id],hp:100,maxHp:100,windup:false};
   m.group(aim.x,.024,aim.z,-1.068,()=>creature(m,model,n,t,0,0,motion),size);
-  for(const a of pair)m.group(a.x,.024,a.z,a.p.yaw,()=>hero(m,a.p),a.size);
+  for(const a of pair){
+    a.p.trails=s.effects!==false;
+    m.group(a.x,.024,a.z,a.p.yaw,()=>hero(m,a.p),a.size);
+  }
   s.actorsEnd=m.count;
   if(s.effects!==false){
     for(const a of pair)if(a.active)m.group(a.x,.024,a.z,0,()=>effects(m,a.p,a.frame,a.range,a.shot),a.size);

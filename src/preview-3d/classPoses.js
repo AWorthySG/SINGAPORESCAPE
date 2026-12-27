@@ -1,3 +1,4 @@
+import { edge } from './models/edge.js';
 import { socket } from './models/contact.js';
 import {spellPages} from './models/offhand.js';
 import {carryGuard} from './models/shields.js';
@@ -42,7 +43,7 @@ function woodAxe(m,edge) {
   m.frustum(0, .704, 0, .057, .057, .052, gold, 6);
 }
 
-function sword(m, {t, ready, release, active, stride, tuck, axe, skill, trim, kit, implement}) {
+function swordMotion({t, ready, release, active, stride, tuck, axe, skill}) {
   const guard = !axe && (skill==='parry' || skill==='swordsman_technique');
   const block = guard ? active : skill==='riposte' ? ready : 0;
   const high = skill==='swordsman_technique' ? block : 0;
@@ -55,10 +56,17 @@ function sword(m, {t, ready, release, active, stride, tuck, axe, skill, trim, ki
   const hand = [-.472+.33*strike+.363*arc+.085*block,
     .565+(focus ? .166 : .39)*lift+.123*strike-.143*chop+.14*block,
     .219+(thrust ? .53 : .379)*strike-.12*lift+.066*stride+.252*block+.176*arc];
-  arm(m,-1,hand,trim);
   const yaw = overhead ? -.15+.24*strike : thrust ? -.23+.34*strike : -.38-.84*lift+.49*strike+1.29*arc;
   const pitch = .716-(overhead ? 1.01 : .23)*lift+.796*strike+.52*chop+.52*arc-.513*block;
-  m.group(...hand,yaw,()=>axe?woodAxe(m,implement?.colour):blade(m,'swordsman',-1,kit?.pattern),1,pitch*(1-tuck),.105*(1-strike)-.516*block);
+  return {hand,yaw,pitch:pitch*(1-tuck),roll:.105*(1-strike)-.516*block,
+    arc,lift,block,high,strike,guard};
+}
+function sword(m,p) {
+  const {axe,implement,trim,kit,stride}=p;
+  const {hand,yaw,pitch,roll,arc,lift,block,high,strike,guard}=swordMotion(p);
+  if(!guard)edge(m,p,swordMotion);
+  arm(m,-1,hand,trim);
+  m.group(...hand,yaw,()=>axe?woodAxe(m,implement?.colour):blade(m,'swordsman',-1,kit?.pattern),1,pitch,roll);
   const shield = [.482+.086*arc-.362*block, .583+.19*block+.179*high+.093*lift, .267-.111*strike-.078*stride+.36*block];
   arm(m,1,shield,trim);
   if (axe||kit?.shield===false||carryGuard(m,kit,shield,.57+.33*strike-.57*block,-.44*high)) return;
@@ -70,22 +78,27 @@ function sword(m, {t, ready, release, active, stride, tuck, axe, skill, trim, ki
   },1,-.44*high);
 }
 
+function knifeMotion(p,d) {
+  const {side,skill,t,stride,ready,release}=p;
+  const thrust=skill==='backstab'||skill==='shadow_step';
+  const cross=p.both||skill==='vanish'||skill==='rogue_technique';
+  const cut=d===side||cross;
+  const wind=cut?ready:0,hit=cut?release:0;
+  const sweep=!cut||thrust?0:ease(t,.53,.683)-ease(t,.683,1);
+  const hand=[d*(.464+.134*wind-.326*hit-.161*sweep),
+    .537+.292*wind+.162*hit+(cross?d*.142*hit:0)-.144*sweep,
+    .281+.08*d*stride-.219*wind+(thrust?.512:.411)*hit+.172*sweep];
+  const yaw=d*(.43+.84*wind-(cross?.83:.64)*hit-1.13*sweep);
+  return {hand,yaw,pitch:.74+.809*hit-.59*wind+.516*sweep,roll:-d*.245,cut};
+}
 function knives(m,p) {
-  const {side, skill, t, trim, stride, ready, release}=p;
-  const thrust = skill==='backstab' || skill==='shadow_step';
-  const cross = p.both||skill==='vanish' || skill==='rogue_technique';
-  for (const d of sides) {
-    if (d>0&&p.kit?.dual===false) { freeHand(m,p,d); continue; }
-    const cut = d===side || cross;
-    const wind = cut ? ready : 0, hit = cut ? release : 0;
-    const sweep = !cut || thrust ? 0 : ease(t,.53,.683)-ease(t,.683,1);
-    const hand = [d*(.464+.134*wind-.326*hit-.161*sweep),
-      .537+.292*wind+.162*hit+(cross ? d*.142*hit : 0)-.144*sweep,
-      .281+.08*d*stride-.219*wind+(thrust ? .512 : .411)*hit+.172*sweep];
-    arm(m,d,hand,trim);
-    const yaw = d*(.43+.84*wind-(cross ? .83 : .64)*hit-1.13*sweep);
-    m.group(...hand,yaw,()=>blade(m,'rogue',d,d===1?p.kit?.otherPattern:p.kit?.pattern),
-      1,.74+.809*hit-.59*wind+.516*sweep,-d*.245);
+  for(const d of sides){
+    if(d>0&&p.kit?.dual===false){freeHand(m,p,d);continue;}
+    const {hand,yaw,pitch,roll,cut}=knifeMotion(p,d);
+    const pattern=d===1?p.kit?.otherPattern:p.kit?.pattern;
+    if(cut)edge(m,p,knifeMotion,d,pattern);
+    arm(m,d,hand,p.trim);
+    m.group(...hand,yaw,()=>blade(m,'rogue',d,pattern),1,pitch,roll);
   }
 }
 

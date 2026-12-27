@@ -151,7 +151,7 @@ export function drawLiving(m, game, camera) {
     const a=shadowPoint(player);
     m.group(a.x,0,a.z,a.yaw,()=>shadowTwin(m,()=>hero(m,{...player,time})),a.scale);
   }
-  const posture={...player,time};
+  const posture={...player,time,trails:!game.calm};
   m.group(player.x, 0, player.z, player.yaw, () => {
     contact(m, 'hero', player.dodge);
     hero(m, posture);
@@ -162,7 +162,7 @@ export function drawLiving(m, game, camera) {
   for (const shot of game.shots) projectile(m, shot, posture);
   for (const effect of game.bursts) {
     if (effect.kind === 'awakening') awaken(m,effect,game.job.ride?{...player,vehicle:true}:player,effect.end,effect.t,effect.c,camera,game.calm);
-    else if (effect.kind === 'skill') skillEffect(m, effect, player);
+    else if (effect.kind === 'skill') skillEffect(m, effect, posture);
     else if (effect.kind === 'pierce') pierce(m, effect);
     else burst(m, effect);
   }

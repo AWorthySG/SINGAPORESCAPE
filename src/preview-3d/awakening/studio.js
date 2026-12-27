@@ -53,7 +53,7 @@ export function replay(m,s,time,yaw,tilt,width,height,read=practice) {
   const range=cls.style!=='melee'?2.768:vehicle?2.056:1.477;
   const angle=1.332;
   const x=range*Math.sin(angle)/2,z=range*Math.cos(angle)/2;
-  const p={classId:id,skillId:u<1?skill.id:null,time,yaw:angle,tool:cls.weapon,kit,
+  const p={classId:id,trails:s.effects!==false,skillId:u<1?skill.id:null,time,yaw:angle,tool:cls.weapon,kit,
     x:-x,z:-z,y:0,vehicle,...contactPose(u,frame.hits)};
   const aim={x,y:0,z};
   const at=frame.hits?.[0]??.53;

@@ -197,36 +197,6 @@ export function pierce(m, { x,z,yaw,reach,t,classId }) {
   });
 }
 
-// Keep the trail behind the blade. The leading edge reaches the enemy
-// on the same .53 contact beat the battle simulation uses.
-function slash(m, p) {
-  const { classId:cls, skillId:id, swing, hitIndex } = p;
-  if (swing<=.31 || swing>=.77 || p.tool==='axe' || p.dodge) return;
-  if (id==='second_wind' || id==='parry' || id==='swordsman_technique') return;
-  const rogue=cls==='rogue', side=rogue && hitIndex%2 ? -1 : 1;
-  const phase=(swing-.31)/.46, fade=Math.sin(phase*Math.PI);
-  const lead=2.15*(phase-.48), start=lead-.83*fade;
-  const paint=art(cls,id);
-  if (id==='riposte' || id==='backstab' || id==='shadow_step') {
-    const tip=(rogue ? 1.4 : 1.77)*fade;
-    for (const d of [-1,1]) m.tri([d*.09,.62,tip], [d*.21,.7,tip*.53], [d*.11,.64,tip*.29], paint.light);
-    return;
-  }
-  if (id==='heroic_strike') {
-    m.group(0,.68,0,0,()=>arc(m,start,lead,1.78,.29*fade,paint),1,0,-Math.PI/2);
-    return;
-  }
-  const width=(id ? .18 : .073)*fade;
-  const r=rogue ? 1.29 : 1.64;
-  m.group(0,.7,0,0,()=>{
-    arc(m,start*side,lead*side,r,width,paint);
-    if (id==='assassinate' || id==='battle_focus') arc(m,side*(start-.18),lead*side,r-.19,width*.43,paint);
-  },1,0,side*(rogue ? -.47 : -.22));
-  if (id==='vanish' || id==='rogue_technique') {
-    m.group(0,.81,0,0,()=>arc(m,-start*side,-lead*side,r,width,paint),1,0,side*.47);
-  }
-}
-
 function sight(m, paint, r) {
   for (let i=0;i<4;i++) {
     const a=i*tau/4;
@@ -248,7 +218,6 @@ function shield(m, paint, y, scale) {
 export function combatStatus(m, game) {
   const { player:p, time, buffs={}, target }=game;
   m.group(p.x,0,p.z,p.yaw,()=>{
-    if (p.classId==='swordsman' || p.classId==='rogue') slash(m,p);
     if (buffs.mana_shield || buffs.sorcerer_technique) {
       const c=art(p.classId,p.classId==='wizard' ? 'mana_shield' : 'sorcerer_technique');
       for (const d of [-1,1]) m.group(0,.79,0,d*time,()=>arc(m,-1.71,1.71,.86,.067,c),1,.89*d);

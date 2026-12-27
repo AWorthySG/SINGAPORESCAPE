@@ -72,10 +72,12 @@ function stageHero(row,s,m,time,yaw,tilt,width,height){
   const angle=attack?1.056:0;
   const range=projectile?2.866:riding?2.15:cast?.id==='never_skip_leg_day'?.998:1.617;
   const target=s.target&&attack&&frame.kind==='combat';
-  const split=target?.5:attack&&projectile?.239:attack?.092:0;
+  const pole=attack&&(id==='lancer'||id==='halberdier');
+  const long=attack&&(pole||id==='gladiator'||id==='samurai'||id==='juggernaut');
+  const split=target?.5:attack&&projectile?.239:pole?.451:long?.298:attack?.126:0;
   const dx=range*Math.sin(angle),dz=range*Math.cos(angle);
   const r=target?2.51:cab?1.754:riding?1.362:1.036;
-  const pose={time,emote:s.emote,reaction:elapsed,classId:id,skillId:cast&&beat<1?cast.id:null,walk,dodge,
+  const pose={time,trails:s.effects,emote:s.emote,reaction:elapsed,classId:id,skillId:cast&&beat<1?cast.id:null,walk,dodge,
     yaw:angle,x:0,z:0,travel:walk*time,steer:riding&&walk?.176*Math.sin(time*3):0,
     kit:onFoot?{...s.kit,armed:false}:s.kit,onFoot,vehicle:riding,
     ...(attack?contactPose(beat,contacts):{swing:0})};
@@ -97,8 +99,8 @@ function stageHero(row,s,m,time,yaw,tilt,width,height){
   m.group(0,.02,0,angle,()=>hero(m,pose));
   s.actorsEnd=m.count;
   if(attack&&beat<1&&s.effects)effects(m,pose,frame,range,projectile);
-  const w=target?5.682:cab?4.19:riding?3.554:attack&&projectile?4.733:attack?3.786:2.984;
-  const h=target?3.671:cab?3.267:attack?3.151:2.641;
+  const w=target?5.682:cab?4.19:riding?3.554:attack&&projectile?4.733:pole?5.751:long?4.739:attack?3.911:2.984;
+  const h=target?3.671:cab?3.267:pole?4.013:long?3.571:attack?3.151:2.641;
   return space(width,height,yaw,tilt,Math.min(width/w,height/h),.907,dx*split,dz*split);
 }
 export function select(row,look) {

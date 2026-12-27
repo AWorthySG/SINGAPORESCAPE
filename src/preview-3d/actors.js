@@ -75,7 +75,7 @@ function dressedHero(m,p) {
         const hands=p.gather&&!axe?work:wield;
         const kit=p.gather?null:p.kit;
         const grip=kit?.grip||id;
-        hands(m, {id:grip, kit, time, skill:skillId, t:swing, ready, release, active, stride, tuck,
+        hands(m, {id:grip, kit, time, skill:skillId, trails:p.trails!==false, t:swing, ready, release, active, stride, tuck,
           work:p.gather,implement:p.implement,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:p.bank,
           side, both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[kit?.outfit||id][2]});
       }, 1, lean+(gesture?.nod||0), -.047 * stride * (1-active)+(gesture?.tilt||0));

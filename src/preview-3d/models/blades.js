@@ -15,6 +15,17 @@ const lengths={
   gladiator:[.153,-.333,1.531,.131,0],
 };
 const direction=(dir,f)=>dir*(f*f*.737+Math.pow(f,4)*.263);
+export function bladePoint(id,d,p) {
+  const section=lengths[id];
+  if(section){
+    const bend=p?.base==='tiger_kris'?-d*.032*.52:d*section[4];
+    return [bend,section[2],0];
+  }
+  if(id==='lancer'||id==='halberdier')return [0,p?.base==='leviathan_trident'?1.709:1.749,0];
+  if(id==='juggernaut')return [0,.991,.296];
+  if(id==='berserker')return [0,1.082,.272];
+  return [0,1.077,.028];
+}
 function steelwork(m,id,d,p){
   const [h,b,tip,width,curve]=lengths[id];
   const kris=p.base==='tiger_kris',ochre=p.base==='ochre_tooth_dagger';
