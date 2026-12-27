@@ -546,3 +546,36 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
   margin:7px 0 0;min-height:41px;padding:7px 12px;
 }
 #acct-overlay .acct-card .trial-links button.acct-practice {flex:1;padding-inline:6px}
+
+/* The raid briefing and the live picker share the same streets. */
+#game-root .raid-table {
+  display:block; grid-column:1/-1; background:#fff8e9; border:2px solid #19333b;
+  border-radius:17px; padding:0; text-align:left; overflow:hidden;
+  color:#16323c; font:850 clamp(16px,var(--fs-sm),21px)/1.32 var(--font);
+}
+#game-root .raid-table>summary {
+  color:#ffefcb;background:#1b4c52;padding:10px 14px;cursor:pointer;
+  font-size:1.055em;font-weight:1000;
+}
+#game-root .raid-table .rt-inner { display:grid; gap:7px; padding:10px; grid-template-columns:minmax(0,1fr); }
+#game-root .raid-table p { margin:0; font-size:inherit; line-height:inherit; }
+#game-root .raid-table .rt-map { max-width:min(100%,692px); justify-self:center; width:100%; }
+#game-root .raid-table canvas {
+  width:100%;display:block;height:auto;aspect-ratio:928/584;
+  border-radius:13px; background:radial-gradient(ellipse at 48% 38%,#ffffdd,#bcdfce 83%,#83c6c1);
+  outline-offset:-3px; touch-action:none; cursor:grab;
+}
+#game-root .raid-table .rt-tools,#game-root .raid-table .rt-chooser {display:flex;align-items:center;gap:6px}
+#game-root .raid-table .rt-tools { flex-wrap:wrap }
+#game-root .raid-table .rt-tools button { flex:1 1 105px; font-size:1em; }
+#game-root .raid-table .rt-tools button[aria-pressed=true] {background:#a5e8c6}
+#game-root .raid-table .rt-chooser select {
+  display:block;flex:1;border:2px solid #123342;color:#143538;background:#fffaf0;border-radius:13px;
+  font:900 1em/1.15 var(--font);padding:7px 5px;min-height:44px;text-overflow:ellipsis;
+}
+#game-root .raid-table .rt-chooser button { font-size:1.39em;width:42px;line-height:1;padding:5px }
+#game-root .raid-table .rt-legend { font-size:.95em; color:#375966; }
+#game-root .raid-table .rt-info { color:#105e57;font-weight:1000; }
+#game-root .raid-table .rt-engage {color:#fff7e3;background:#963f2d;font-size:1.03em}
+#game-root .raid-table .rt-engage:hover {background:#753120}
+#game-root .raid-table button:disabled {opacity:.52;cursor:default}

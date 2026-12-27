@@ -1,3 +1,4 @@
+import { boardPick,paintBoard } from '../ui/raidBoard.js';
 import { Mesh } from '../preview-3d/mesh.js';
 import { clamp } from '../preview-3d/camera.js';
 import { sequenceSkills, sequenceStep } from '../preview-3d/awakening/timeline.js';
@@ -5,7 +6,7 @@ import { makePainter } from './painter.js';
 import { paintBack,shade } from './backdrop.js';
 import { stage } from './stage.js';
 
-export function viewer(notify) {
+export function viewer(notify,selectSite) {
   const $=id=>document.getElementById(id);
   const canvas=$('stage'),ctx=canvas.getContext('2d'),frame=$('frame'),track=$('progress'),play=$('play');
   const m=new Mesh(),wall=document.createElement('canvas'),background=wall.getContext('2d');
@@ -27,6 +28,7 @@ export function viewer(notify) {
     yaw=row.job?(s.path?-.093:s.action==='idle'?-.384:s.action==='walk'?-.633:s.action==='ride'?-.739:-.139):
       s.fit?s.fit.angle:row.kind==='catch'?1.162:row.section==='rail'?-.329:-.417;
     tilt=row.job?s.path?.287:.222:['trail','rail','work'].includes(row.section)?.36:s.fit?.167:.228;
+    if(row.section==='port'&&!s.face){yaw=0;tilt=.969;}
     zoom=1;
   }
   function display(newRow,subject,keepView=false) {
@@ -69,6 +71,7 @@ export function viewer(notify) {
     }
     shade(target,w,h,key,zoom);
     target.drawImage(model,0,0);
+    if(s.type==='stronghold')paintBoard(s,target,w,h,zoom);
     if(s.point&&s.part>=0){
       const x=.5*w+(s.point.x-.5)*w*zoom,y=.5*h+(s.point.y-.5)*h*zoom;
       const r=s.point.radius*h*zoom;
@@ -129,8 +132,10 @@ export function viewer(notify) {
     const [a,b]=pointers.values();
     return !b?a:{x:(a.x+b.x)/2,y:(a.y+b.y)/2,length:Math.max(15,Math.hypot(a.x-b.x,a.y-b.y))};
   }
+  let tap;
   canvas.onpointerdown=e=>{
     if(e.button!==0||pointers.size>=2)return;
+    tap=pointers.size?null:{id:e.pointerId,x:e.clientX,y:e.clientY};
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   };
@@ -142,6 +147,12 @@ export function viewer(notify) {
     rotate((b.x-a.x)*.013,(b.y-a.y)*.008,b.length?b.length/a.length:1);
   };
   canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{pointers.delete(e.pointerId);request();};
+  canvas.addEventListener('pointerup',e=>{
+    if(s.type!=='stronghold'||!tap||tap.id!==e.pointerId||Math.hypot(tap.x-e.clientX,tap.y-e.clientY)>5)return;
+    const b=canvas.getBoundingClientRect();
+    const site=boardPick(s,(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height,b.width,b.height,zoom);
+    if(site)selectSite(site);
+  });
   canvas.addEventListener('wheel',e=>{
     if(e.ctrlKey||e.metaKey)return;
     e.preventDefault();zoomBy(Math.exp(clamp(-e.deltaY*(e.deltaMode?.046:.00141),-.24,.24)));

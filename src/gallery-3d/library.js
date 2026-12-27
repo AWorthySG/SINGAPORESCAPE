@@ -28,8 +28,9 @@ export function read(key,fallback){
 export function save(key,value){
   try{localStorage.setItem('aw-gallery/'+key,JSON.stringify(value));return true;}catch{return false;}
 }
-const art=JSON.parse($('album-art')?.textContent||'{}');
+let art;
 export function image(root,path){
+  art??=JSON.parse($('album-art')?.textContent||'{}');
   const img=el(root,'img');
   img.alt='';img.decoding='async';
   img.onerror=()=>img.remove();

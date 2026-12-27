@@ -1,5 +1,6 @@
 // Browse the same public catalogues as the game. No save, engine, remote
 // account or content pack is created just to view a figure.
+import { listPorts,portTable } from './ports.js';
 import { ROSTER } from '../preview-3d/classes.js';
 import { wardrobes } from '../preview-3d/models/wardrobe.js';
 import { AWAKENINGS } from '../data/awakenings.js';
@@ -21,7 +22,7 @@ import { SUMMIT_PHASES } from '../data/summitCombat.js';
 
 export const book={
   class:'Classes',work:'Life skills',boss:'Bosses',animal:'Wildlife',people:'Townsfolk',pet:'Pets',
-  rail:'MRT stations',trail:'Hidden trails',armour:'Equipment',stock:'Items',
+  rail:'MRT stations',port:'Towns and villages',guard:'Town guards',trail:'Hidden trails',armour:'Equipment',stock:'Items',
 };
 export const training={world:{station:()=>null},combatMode:()=>null,player:{},playMs:0};
 export const collections=new Map(Object.keys(book).map(key=>[key,[]]));
@@ -76,6 +77,7 @@ export function assemble(){
     const landmark=RAIL_LANDMARKS[stop.id];
     add('rail',stop.id,stop.name,stop.line,stop.blurb,{stop,landmark,keywords:stop.codes.join(' ')+' '+(landmark?.label||'')});
   }
+  listPorts(add);
   for(const t of TRAILS)add('trail',t.id,t.place,human(t.skill),t.intro,{place:t,keywords:t.guests.map(g=>g.name).join(' ')});
   for(const [id,it] of Object.entries(ITEMS)){
     if(!it.name)continue;
@@ -95,11 +97,12 @@ export function assemble(){
 }
 export function subjectOf(row) {
   const {section,id,name,def,stop,landmark}=row;
+  if(section==='port')return portTable(row.place);
   if(section==='rail'){
     const street=landmark?['station','landmark']:['station'];
     return {name,type:'address',stop,landmark,street,mode:street.length>1?'street':'station'};
   }
-  if(section==='animal'||section==='boss'||section==='people'){
+  if(section==='animal'||section==='boss'||section==='people'||section==='guard'){
     const anatomy=def.boss&&bossAnatomy(id,def);
     return {name,type:'animal',id,def,mode:'idle',phase:0,part:-1,phases:SUMMIT_PHASES[id],
       parts:anatomy?[anatomy[0],anatomy[2],anatomy[4]]:null,bonuses:anatomy&&bossPartBonuses(id,def)};

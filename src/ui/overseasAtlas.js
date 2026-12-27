@@ -1,3 +1,4 @@
+import { tableOfStreets } from './raidTable.js';
 import { reliefMap } from './reliefMap.js';
 import { selectedView } from './destinationModel.js';
 import { raidTreasureId } from '../data/raidTreasures.js';
@@ -328,6 +329,7 @@ function openPillageTargets(ui, raid) {
       if (target.raidResident || target.raidWatch) goToRaidPerson(g, target);
       else goToRaidBuilding(g, target);
     };
+    const updatePlan = tableOfStreets(ui,root,raid.place,buildings,raid.tier,{raid,attack,focus});
     const updateWatch = watchRoster(root, g, raid, attack);
     const update = siegeCatalogue(root, raid.place, buildings, raid.tier, focus, attack, raid.residents);
     const refresh = () => {
@@ -336,6 +338,7 @@ function openPillageTargets(ui, raid) {
         : raid.razed + '/' + buildings.size + ' razed';
       const label = EXPEDITION_TIERS[raid.tier].name + ' · ' + progress;
       if (header.textContent !== label) header.textContent = label;
+      updatePlan?.();
       updateWatch();
       update();
     };
@@ -447,6 +450,9 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       const best = record ? ' · Best ' + (record.secured || 0) + '/3 · ' + (record.best / 1000).toFixed(1) + 's' : '';
       planLabel.textContent = (pillage ? 'Siege plan & loot' : 'Raid plan & objectives') + ' · ' + EXPEDITION_TIERS[tier].name + ' · Up to ' + raidCoins(game, tier, 3, pillage) + ' coins' + best;
       planBody.replaceChildren();
+      const buildings = new Map();
+      if(pillage||game.camera?.view3d)for(const obj of world.objects)if(obj.portTown===place.id&&obj.sight)buildings.set(obj.sight,obj);
+      tableOfStreets(ui,planBody,place,buildings,tier,{pillage,focus:focus?.portTown===place.id&&focus.sight});
       const relic = raidTreasureId(place);
       const weekly = featuredRaids(game).find(row => row.place === place);
       if (weekly) {
@@ -478,9 +484,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
         node(wave, 'span', 'wave-at', pillage ? at + ' razed' : 'After street ' + at);
         node(wave, 'strong', 'wave-count', count + (count === 1 ? ' guard' : ' guards'));
       }
-      const buildings = new Map();
       if (pillage) {
-        for (const obj of world.objects) if (obj.portTown === place.id && obj.sight) buildings.set(obj.sight, obj);
         node(planBody, 'p', 'reward', 'Guards and residents have ' + Math.round((PILLAGE_DEFENDER_HP - 1) * 100) + '% more HP. On victory, earn ' + PILLAGE_KILL_XP_PERCENT + '% of standard kill XP for each one you defeated.');
         node(planBody, 'p', 'tactics', 'Destroy the watchtower, ' + buildings.get('watchtower').def.name + ', to delay reinforcements by 3 seconds. Raze a street guard’s post to stun that guard for 3 seconds. Use weapons, skills, rams or torches.');
         node(planBody, 'p', 'tactics', 'Residents call nearby guards for help. The original patrol and residents are optional. Choose guards, buildings or residents as your Auto Battle priority.');
@@ -494,7 +498,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       for (const [district, foe] of [place.mini, place.defender, place.boss].entries()) {
         const task = raidTask(place, district);
         const row = node(planBody, 'div', 'street');
-        const target = buildings.get(siegeRoles(place)[district])?.def.name || place.districts[district];
+        const target = pillage && buildings.get(siegeRoles(place)[district])?.def.name || place.districts[district];
         node(row, 'strong', 'street-name', (district + 1) + ' · ' + target + ' · ' + foe[1]);
         node(row, 'span', 'task', (pillage ? 'Optional · ' : '') + task.name + ' · ' + task.instruction + '. ' + task.effect + '.');
       }

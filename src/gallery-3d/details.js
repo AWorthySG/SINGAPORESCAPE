@@ -1,3 +1,4 @@
+import { portDetails } from './ports.js';
 import { ITEMS } from '../data/items.js';
 import { gearStatValue,STAT_LABELS } from '../game/gear.js';
 import { fitting } from '../world-3d/fitting.js';
@@ -93,6 +94,7 @@ function equipment(root,api){
 }
 export function details(root,api){
   const {row,s,update,viewer}=api;
+  if(row.section==='port')return portDetails(root,api);
   el(root,'h2','',row.name);
   if(row.note)el(root,'p','',row.note);
   if(s.type==='animal')return creature(root,api);

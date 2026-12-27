@@ -1,3 +1,4 @@
+import { selectLot } from './ports.js';
 import { assemble,byKey } from './catalogue.js';
 import { action,select } from './stage.js';
 import { $,library,note,key } from './library.js';
@@ -7,7 +8,7 @@ import { viewer } from './viewer.js';
 
 function openGallery(){
   assemble();
-  const room=viewer(note);
+  const room=viewer(note,row=>selectLot(api,row));
   const api={viewer:room,classId:'pistoler',tab:'skills',slot:'weapon',update,move};
   const tabs=$('tabs'),body=$('body');
   function waypoint(){
