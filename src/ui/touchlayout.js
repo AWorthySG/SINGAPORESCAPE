@@ -51,7 +51,9 @@ function landscapeHeader(span, height) {
   const low = height < 304;
   const tiny = height < 278;
   const split = span - head - rail - 8 < 164;
-  return { head, rail, map, menu, travel, low, tiny, split };
+  // With a second target row the space above Auto is no longer free.
+  const sideOrder = tiny || (split && height < 344);
+  return { head, rail, map, menu, travel, low, tiny, split, sideOrder };
 }
 
 // A single set of bounds for the editor and live HUD. Combat reserves the
@@ -86,8 +88,8 @@ export function touchFrame(mode, width, height, safe = {}) {
     }
   }
   if (compact && safe.merchant) {
-    const offset = header?.tiny ? 112 : 0;
-    const edge = bottom - stick - (header?.tiny ? 9 : 62);
+    const offset = header?.sideOrder ? 112 : 0;
+    const edge = bottom - stick - (header?.sideOrder ? 9 : 62);
     zones.push({ name: 'Companions', left: safe.leftHanded ? right - offset - 106 : left + offset,
       right: safe.leftHanded ? right - offset : left + offset + 106, top: edge - 44, bottom: edge });
   }
@@ -98,9 +100,18 @@ export function touchFrame(mode, width, height, safe = {}) {
       const { map, rail, low, tiny, split } = header;
       const cueLeft = safe.leftHanded ? left : right - rail + 6;
       const cueTop = top + map + 6;
-      if (!tiny) zones.push({ name: 'Parry', left: cueLeft, right: cueLeft + rail - 6, top: cueTop, bottom: cueTop + (low ? 44 : 52) });
-      if (split) zones.push({ name: 'Target details', left: left + (safe.leftHanded ? rail : 0),
-        right: right - (safe.leftHanded ? 0 : rail), top: top + 56, bottom: top + 116 });
+      if (tiny) {
+        const width = Math.max(0, Math.min(162, right - left - pad.width - 98));
+        const side = safe.leftHanded ? right - 90 - width : left + 90;
+        zones.push({ name: 'Parry', left: side, right: side + width, top: bottom - 44, bottom });
+      } else {
+        zones.push({ name: 'Parry', left: cueLeft, right: cueLeft + rail - 6, top: cueTop, bottom: cueTop + (low ? 44 : 52) });
+      }
+      if (split) {
+        const width = Math.min(300, right - left - rail - 6);
+        const side = safe.leftHanded ? right - width : left;
+        zones.push({ name: 'Target details', left: side, right: side + width, top: top + 56, bottom: top + 112 });
+      }
       const mid = (left + right) / 2, radius = Math.min(80, (right - left) * .1);
       zones.push({ name: 'Character', left: mid - radius, right: mid + radius,
         top: top + available * .31, bottom: top + available * .66 });
@@ -182,7 +193,7 @@ export function installTouchLayout(ui) {
       left: px('sa-l'), right: px('sa-r'), top: px('sa-t'), bottom: px('sa-b'),
       dock: 3 * px('pb-pad') + px('pb-vit') + px('pb-adr') + px('pb-tabs'),
     });
-    if (!layouts[mode] && !leftHanded && window.matchMedia('(pointer: coarse)').matches) {
+    if (!ui.phoneField?.active && !layouts[mode] && !leftHanded && window.matchMedia('(pointer: coarse)').matches) {
       for (const [key, id] of [['stick', 'joystick'], ['quick', 'quickbar']]) {
         const r = document.getElementById(id)?.getBoundingClientRect();
         if (r?.width && r.height) frame.defaults[key] = {
@@ -200,7 +211,7 @@ export function installTouchLayout(ui) {
   // normal combat loop never measures or repositions the controls.
   function placeHeader(frame) {
     const head = frame?.header;
-    const shape = head && [head.map, head.menu, head.travel, head.head, head.low, head.tiny, head.split].join('/');
+    const shape = head && [head.map, head.menu, head.travel, head.head, head.low, head.tiny, head.split, head.sideOrder].join('/');
     if (shape === lastHeader) return;
     lastHeader = shape;
     for (const key of ['map', 'menu', 'travel', 'head', 'rail']) {
@@ -209,6 +220,7 @@ export function installTouchLayout(ui) {
       else root.style.removeProperty(prop);
     }
     for (const key of ['low', 'tiny', 'split']) root.classList.toggle('field-' + key, !!head?.[key]);
+    root.classList.toggle('field-side-order', !!head?.sideOrder);
   }
   ui.positionTouchPad = () => { if (slots) positionThumbPad(slots); };
   const apply = () => {
@@ -255,14 +267,17 @@ export function installTouchLayout(ui) {
     if (queued) return;
     queued = true;
     requestGameFrame(() => {
-      ui.syncTouchHud?.();
-      apply();
-      queued = false;
+      try {
+        ui.syncTouchHud?.();
+        apply();
+      } finally {
+        queued = false;
+      }
       ui.lane?.placeSoon?.();
     });
   };
   ui.refitTouchLayout = refit;
-  media.addEventListener('change', refit);
+  media.addEventListener?.('change', refit);
   ui._touchLayout?.addEventListener?.('change', refit);
   window.addEventListener('resize', refit);
   window.visualViewport?.addEventListener?.('resize', refit);
