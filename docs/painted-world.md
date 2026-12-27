@@ -31,3 +31,9 @@ The 1,393 comparison entries include regional versions and different states of t
 - Keep inventory, gear, guide and catalogue drawings in the DOM. Use `menuItemModel` or `menuModel` to offer **Inspect in 3D** for supported entries. The button should disappear if no model can be drawn. The explicit action from a bag slot can open inspection immediately. Dedicated activities, the gallery and boss study still support interactive models.
 
 The comparison album is a separate offline deliverable. The browser game needs only the active version of the models and the existing images.
+
+## Making the models feel alive
+
+Keep the painted silhouettes and expressions recognisable. Work at three distances. A moving creature needs a clear weight shift at field scale. Up close, eyes and rounded forms should catch the light. In a turntable, wood grain, shaped handles, cloth seams and the facets of a gem should stay attached to the model as it turns.
+
+The same object can be lying on the ground, in a character’s hand or in an inspection panel. Use the same material cues in each context. Keep the existing illustrated backpack, optional inspection and saved character appearance.
