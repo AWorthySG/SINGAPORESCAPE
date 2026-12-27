@@ -2,7 +2,7 @@
 // Garden varieties can share the same produce without sharing the same plant.
 const plants={
   bilimbi_thicket:['pod',0x92bf2e,'ridge'],
-  bintan_pandan:['pineapple',0xf17932,'pair'],
+  bintan_pandan:['pandanus',0xf17932,'pair'],
   changi_purslane_bank:['blossom',0xf66990,'creeper'],
   cloud_ginger_terrace:['torch',0xc181f2,'stone'],
   coastal_herb_bank:['grass',0xc8db41,'shell'],

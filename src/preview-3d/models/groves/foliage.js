@@ -15,8 +15,7 @@ export function lance(m,w,h,len,fall,c,d,vein=false) {
 export function frill(m,p,len,count,tilt,seed,veins=false){
   whorl(m,p,len,count,tilt,seed,veins?5:3);
 }
-export function floret(m,r,petal,lip,throat,pink=false) {
-  const sides=pink?5:6;
+export function floret(m,r,petal,lip,throat,pink=false,sides=pink?5:6) {
   // Round folded petals, each rising from a recessed pollen cup.
   for(let j=0;j<sides;j++){
     const a=j*tau/sides;

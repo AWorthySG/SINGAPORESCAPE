@@ -158,7 +158,9 @@ export class Mesh {
   // Each row holds x, y, z, radius and colour to the next ring.
   // As in a lathe, omitted colours carry the last paint along the whole path.
   curve(rows,n=8) {
-    if (this.coarse) return this.sweep(rows,Math.min(n,this.coarse===2?5:7),!!this.paint);
+    const nearby=this.coarse===1&&this.site&&n>=6&&rows.some(row=>row[3]>.029);
+    if (this.coarse&&!nearby) return this.sweep(rows,Math.min(n,this.coarse===2?5:7),!!this.paint);
+    if(nearby)n=Math.min(n,9);
     // Midpoints of a Catmull–Rom spline. Preserve the original joint and
     // its colour at every knot, including the contact end of a tentacle.
     const path=[rows[0]];
@@ -169,7 +171,7 @@ export class Mesh {
     }
     // On painted curves, interpolate neighbouring knots. A hard edge
     // belongs on a stripe or a piece of armour, not halfway up a root.
-    if(this.material&&n>6&&n<14&&rows.some(row=>row[3]>.092))n=14;
+    if(!nearby&&this.material&&n>6&&n<14&&rows.some(row=>row[3]>.092))n=14;
     this.sweep(path,n,!!this.paint);
   }
   bandVertex(d,i,col) {
@@ -284,7 +286,11 @@ export class Mesh {
   ellipsoid(x,y,z,rx,ry,rz,col,n=12,stacks=8) {
     if(!(rx>0&&ry>0&&rz>0))return;
     if(this.coarse){
-      const small=Math.max(rx,ry,rz)<.086;
+      const size=Math.max(rx,ry,rz),small=size<.086;
+      if(this.site&&!small&&this.coarse===1&&n>=7){
+        n=Math.max(n,size>.212?12:10);
+        stacks=Math.max(stacks,size>.212?7:6);
+      }
       n=Math.min(n,this.coarse===2?(small?5:8):small?6:12);
       stacks=Math.min(stacks,this.coarse===2?(small?3:5):small?4:7);
     } else if(this.material&&n>=8&&Math.max(rx,ry,rz)>.105){

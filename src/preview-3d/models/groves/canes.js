@@ -6,7 +6,7 @@ import { mix } from '../../carpentry.js';
 // Broad pinnae near the centre, narrow and more divided towards the tip.
 // Expose the pale central rib between pairs. Offset the split on either
 // side of the rib as it rolls away from the sun.
-function pinnae(m,p,s,width,lod,seed){
+export function pinnae(m,p,s,width,lod,seed){
   const n=lod?6:14;
   const spine=Array.from({length:n+1},(_,i)=>[...s(i/n),.016*(1-.94*i/n),i<n/2?p[4]:p[3]]);
   if(!lod)m.sweep(spine,4,true);
