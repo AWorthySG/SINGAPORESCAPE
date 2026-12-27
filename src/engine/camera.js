@@ -5,6 +5,14 @@ import { edgeLift, MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
 // Camera centred on a world pixel point, with smooth follow.
 const FRAME_MS = 1000 / 60;   // the follow's `smoothing` is per frame at this rate
 const JUMP_PX = TILE * 3;     // a target moving further than this in one frame jumped
+export const MIN_WORLD_ZOOM = .6;
+export const MAX_WORLD_ZOOM = 1.8;
+export const MAX_LENS_ZOOM = 1.6;
+export function boundedZoom(value, max = MAX_WORLD_ZOOM) {
+  if (!Number.isFinite(value)) return 1;
+  const n = Math.min(max, Math.max(MIN_WORLD_ZOOM, value));
+  return Math.abs(n - 1) < 1e-6 ? 1 : n;
+}
 export class Camera {
   constructor() {
     this.cx = 0; // world-pixel x at the centre of the viewport
@@ -22,7 +30,8 @@ export class Camera {
     this.screenH = 0;
     this.baseZoom = 1;
     this.zoomMul = 1;
-    this.userZoom = 1;   // desktop wheel, independent of screen and cinematics
+    this.userZoom = 1;   // 2.5D world scale, independent of the HUD and cinematics
+    this.lensZoom = 1;   // 3D focal length multiplier, independent of camera distance
     this.panX = this.panY = 0;
     this.dpr = 1;      // canvas pixels per CSS pixel, for the renderer's transform
     // The depth view's tilt (0 flat; the renderer eases it, see depthview.js).
@@ -60,8 +69,16 @@ export class Camera {
   }
 
   setUserZoom(multiplier) {
-    this.userZoom = Math.max(.8, Math.min(1.8, multiplier));
+    this.userZoom = boundedZoom(multiplier);
     this._applyZoom();
+  }
+
+  get worldZoom() { return this.view3d ? this.lensZoom : this.userZoom; }
+  get maxWorldZoom() { return this.view3d ? MAX_LENS_ZOOM : MAX_WORLD_ZOOM; }
+
+  setWorldZoom(value) {
+    if (this.view3d) this.lensZoom = boundedZoom(value, MAX_LENS_ZOOM);
+    else this.setUserZoom(value);
   }
 
   // Drag by the difference between two inverse-projected points. Only the

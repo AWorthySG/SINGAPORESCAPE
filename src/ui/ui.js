@@ -1,4 +1,5 @@
 import { adventureGuide, visitStudio } from './adventureGuide.js';
+import { addZoomSetting } from './worldZoom.js';
 import { contractLabel } from '../game/raidTreasury.js';
 import { openOverseasAtlas } from './overseasAtlas.js';
 import { openOverseasQuests } from './overseasQuests.js';
@@ -6148,6 +6149,7 @@ export class UI {
     this.viewSwitch = mk(this.game.camera.view3d ? 'Switch to 2.5D' : 'Play this character in 3D',
       () => this.setWorldView?.(!this.game.camera.view3d));
     this.viewSwitch.classList.add('set-wide');
+    addZoomSetting(this, group, index);
     mk('3D player guide',()=>this.openGuide3D()).classList.add('set-wide');
     mk('Practise all classes in 3D',()=>visitStudio(this,'practice')).classList.add('set-wide');
     mk('Save & open 3D gallery',()=>visitStudio(this,'gallery')).classList.add('set-wide');

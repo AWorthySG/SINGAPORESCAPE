@@ -107,39 +107,27 @@ export function installDeskInput(ui) {
   canvas.parentElement.appendChild(hint);
   let drag = null, hideHint;
   function refreshHint() {
-    const percent = Math.round(camera.userZoom * 100);
-    hint.hidden = percent === 100 && !camera.panX && !camera.panY;
-    const text = percent + '% · Reset view';
+    hint.hidden = !!camera.view3d || (!camera.panX && !camera.panY);
+    const text = 'Centre view';
     if (hint.textContent !== text) hint.textContent = text;
     clearTimeout(hideHint);
     if (!hint.hidden) hideHint = setTimeout(() => {
       if (document.activeElement !== hint && !hint.matches(':hover')) hint.hidden = true;
     }, 2600);
   }
-  function reset() {
-    camera.view3d?.reset();
-    camera.setUserZoom(1);
+  function centre() {
     camera.panX = camera.panY = 0;
     refreshHint();
   }
-  hint.addEventListener('click', reset);
+  function reset() {
+    camera.view3d?.reset();
+    ui.worldZoom?.set(1);
+    centre();
+  }
+  hint.addEventListener('click', centre);
   hint.addEventListener('blur', () => { hint.hidden = true; });
   hint.addEventListener('mouseleave', () => { if (document.activeElement !== hint) hint.hidden = true; });
-  game.bus.on('travel-arrived', () => {
-    camera.panX = camera.panY = 0;
-    refreshHint();
-  });
-  canvas.addEventListener('wheel', e => {
-    if (e.defaultPrevented || !e.deltaY || !desktop.matches || e.ctrlKey || e.metaKey || e.altKey || blocked()) return;
-    e.preventDefault();
-    const units = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
-    // Trackpads report many small deltas, while wheels often report 100px.
-    const delta = Math.max(-150, Math.min(150, e.deltaY * units));
-    if (camera.view3d) return camera.view3d.magnify(Math.exp(delta / 800));
-    camera.setUserZoom(camera.userZoom * Math.exp(-delta / 1000));
-    camera.panBy(0, 0, game.world);
-    refreshHint();
-  }, { passive: false });
+  game.bus.on('travel-arrived', centre);
 
   function stopDrag() {
     const pointer = drag?.pointer;
@@ -191,5 +179,5 @@ export function installDeskInput(ui) {
   function release() { game.peekLabels = false; stopDrag(); hint.hidden = true; }
   window.addEventListener('blur', release);
   document.addEventListener('visibilitychange', release);
-  desktop.addEventListener?.('change', () => { release(); reset(); });
+  desktop.addEventListener?.('change', () => { release(); centre(); });
 }

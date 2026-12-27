@@ -39,7 +39,7 @@ export function installPhoneVitals(ui) {
   const escape = e => {
     if (e.key === 'Escape') { close(); toggle.focus(); }
   };
-  const choose = e => { if (e.target.closest('button') !== toggle) close(); };
+  const choose = e => { if (e.target.closest('button') !== toggle && !e.target.closest('#world-zoom')) close(); };
   const addTravel = () => {
     // Keep the original region caption, Map, teleport and destination
     // controls. Only the space they occupy changes during combat.
@@ -47,7 +47,7 @@ export function installPhoneVitals(ui) {
     toggle.type = 'button';
     toggle.id = 'phone-travel';
     toggle.setAttribute('aria-expanded', 'false');
-    toggle.setAttribute('aria-controls', 'map-btn active-route task-return world-event-hud');
+    toggle.setAttribute('aria-controls', 'map-btn world-zoom active-route task-return world-event-hud');
     toggle.setAttribute('aria-describedby', 'minimap-region');
     toggle.textContent = 'Travel';
     toggle.addEventListener('click', () => {

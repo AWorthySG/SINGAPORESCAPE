@@ -1,4 +1,5 @@
 import { browserEdition } from '../core/privateEdition.js';
+import { installWorldZoom } from './worldZoom.js';
 
 // Keep the main game alive during a view change. No navigation, save write,
 // extra simulation clock or second input surface is involved.
@@ -18,6 +19,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   const cutaway=menu.querySelector('[data-view="sight"]');
   const atLaunch=document.querySelectorAll('#splash [data-world-view]');
   const note=document.getElementById('view-note');
+  installWorldZoom(ui,menu,redraw);
   let unavailable='', rememberChoice=false;
   let last=null;
   function rememberCamera() {
@@ -43,7 +45,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   const glance={
     transform(dx,dy,factor) {
       const c=game.camera;
-      if (factor>0 && factor!==1) c.setUserZoom(c.userZoom/factor);
+      if (factor>0 && factor!==1) ui.worldZoom.scale(1/factor);
       pan ??= {x:c.panX,y:c.panY};
       c.panBy(-dx/c.zoom,-dy/c.zoom,game.world);
       redraw();
@@ -80,6 +82,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   };
   function refresh() {
     markPreset();
+    ui.worldZoom.refresh();
     const choice=renderer.three||loading&&wanted?'3d':'2d';
     for(const b of atLaunch) b.setAttribute('aria-pressed',String(b.dataset.worldView===choice));
     if (note) {
@@ -225,7 +228,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
       view.align(action);menu.hidden=true;refresh();
     }
     if (action==='sight') { view.clearSight=!view.clearSight; markPreset(); rememberCamera(); changed(); }
-    if (action==='north') { view.reset(); markPreset(); }
+    if (action==='north') { view.reset(); ui.worldZoom.set(1); markPreset(); }
     if (action==='in'||action==='out') view.magnify(action==='in'?.82:1.22);
     if (action==='higher'||action==='lower') view.orbit(0,action==='higher'?26:-26);
     if (action==='guide') { menu.hidden=true; refresh(); launcher.focus(); ui.openGuide3D(); }

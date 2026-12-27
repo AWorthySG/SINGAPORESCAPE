@@ -82,6 +82,13 @@ export function keyboardBlocked(ui, game, allowModal = false) {
  *  windows keep their own keys. Held movement is handled by MovePad. */
 export function handleGameShortcut(e, game, ui) {
   if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return false;
+  // Shift with Minus or Equal still belongs to the desktop action bar.
+  if (!e.shiftKey && ui.worldZoom && (e.key === '-' || e.key === '=' || e.key === '+')) {
+    if (typing(e.target) || keyboardBlocked(ui, game) || game.photoMode || game.cine?.held || game.cine?.intro || game.aim) return false;
+    e.preventDefault();
+    ui.worldZoom.step(e.key === '-' ? -1 : 1);
+    return true;
+  }
   if (e.key === 'Tab') {
     if (ui.cmdSearch?.isOpen?.()) return keepTabInDialog(e, ui.cmdSearch.el?.querySelector('.cs-box'));
     if (ui.modal) {

@@ -1118,8 +1118,8 @@
         <button type="button" data-view="front" title="Turn the camera towards your character’s face">Front</button>
         <button type="button" data-view="target" title="Look towards your current target">Face target</button>
         <button type="button" id="view-orbit" title="Drag to rotate or tap to turn 45°">Drag to turn</button>
-        <button type="button" data-view="out" aria-label="Zoom out">−</button>
-        <button type="button" data-view="in" aria-label="Zoom in">+</button>
+        <button type="button" data-view="out" title="Move the 3D camera farther from your character">Farther</button>
+        <button type="button" data-view="in" title="Move the 3D camera closer to your character">Closer</button>
         <button type="button" data-view="lower">Lower</button>
         <button type="button" data-view="higher">Higher</button>
         <button type="button" data-view="sight" aria-pressed="true" title="Look through foreground scenery at your character and target">Clear view · On</button>
@@ -1137,6 +1137,14 @@
         <nav class="hud-map-actions" aria-label="Travel">
           <button type="button" id="map-btn" title="Open world map (M)" aria-keyshortcuts="M"><img class="ui-ic" src="assets/icons/ui-compass.webp" width="18" height="18" alt="" draggable="false" />Map</button>
         </nav>
+        <div id="world-zoom" role="group" aria-label="World zoom">
+          <button type="button" data-zoom="out" aria-label="Zoom out to see more of the world" aria-keyshortcuts="-" title="Zoom out (−)">−</button>
+          <button type="button" data-zoom="reset" aria-label="World zoom 100%. Reset zoom" title="Reset world zoom to 100%">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <span>100%</span>
+          </button>
+          <button type="button" data-zoom="in" aria-label="Zoom in on the world" aria-keyshortcuts="=" title="Zoom in (=)">+</button>
+        </div>
         <div id="world-event-hud" hidden></div>
         <div id="active-route" hidden>
           <button type="button" id="route-destination" title="Show final destination on the map"><strong></strong><small></small></button>

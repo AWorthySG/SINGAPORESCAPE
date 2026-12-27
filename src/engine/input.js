@@ -138,7 +138,21 @@ export class Input {
         else {
           const next = position(list, view);
           if (pair.first === next.first && pair.second === next.second && event.type === 'touchmove') {
-            view.transform(next.x - pair.x, next.y - pair.y, pair.span / next.span);
+            // A pinch often shifts the midpoint as one thumb moves first.
+            // Keep its original bearing and tilt. Two fingers travelling
+            // together still pan or orbit the world.
+            const start = next.start = pair.start || pair;
+            const spanChange = Math.abs(next.span - start.span);
+            const travel = Math.hypot(next.x - start.x, next.y - start.y);
+            next.mode = pair.mode;
+            if (!next.mode) {
+              if (spanChange >= 4 && spanChange >= travel * .65) next.mode = 'pinch';
+              else if (travel >= 8) next.mode = 'pan';
+            }
+            const last = pair.mode ? pair : start;
+            if (next.mode === 'pinch' && this.pinchWorld) this.pinchWorld(next.span / last.span);
+            else if (next.mode === 'pan') view.transform(next.x - last.x, next.y - last.y, 1);
+            else if (next.mode === 'pinch') view.transform(0, 0, last.span / next.span);
           }
           pair = next;
         }
