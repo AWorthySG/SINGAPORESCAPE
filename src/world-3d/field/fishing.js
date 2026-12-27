@@ -1,9 +1,12 @@
+import {surface,finish as F} from '../../preview-3d/surfaces.js';
+import {riffles,reel,bobber,liftNet} from './ripples.js';
 import {fieldArt,paintSite} from '../paint/field.js';
 import {wood,cedar,jute,red,slate,gold,silver,pearl,pink,ink,blossom,badge,rosette,sides} from './details.js';
 
 // Only the school orbits. Keep the peg, net and line planted at the bank.
 function waterline(m,o,lod){
   const art=fieldArt(o),type=o.def?.art;
+  riffles(m,o,art,lod);
   if(art?.startsWith('port_'))return;
   if(art==='event_fishing'){
     for(let i=0;i<4;i++){
@@ -19,18 +22,7 @@ function waterline(m,o,lod){
     blossom(m,.094,.22,-.392,.152,pink);
     for(const d of sides)badge(m,d*.242,.114,.434,.081,gold,5);
   }else if(type==='obj-fishing_spot'){
-    for(const d of sides){
-      m.frustum(d*.415,.199,-.153,.074,.061,.424,wood,9);
-      m.frustum(d*.415,.092,-.153,.115,.088,.131,0xeb6921,9);
-      m.frustum(d*.415,.333,-.153,.077,.078,.052,jute,8);
-    }
-    for(const y of [.133,.342]){
-      m.sweep([[-.426,y,-.153,.019,cedar],[0,y-.069,-.131,.023,jute],[.426,y,-.153,.019,cedar]],6);
-    }
-    if(!lod)for(let j=-3;j<=3;j++){
-      const x=j*.095;
-      for(const d of sides)m.rod(x+.051*d,.094+x*x*.378,-.157,x-.046*d,.287+x*x*.392,-.145,.009,jute,4);
-    }
+    liftNet(m,lod);
   }else if(type==='obj-harpoon_spot'){
     m.rod(.445,.569,-.211,-.147,.158,.038,.033,wood,8);
     m.sweep([[-.111,.187,.026,.034,slate],[-.163,.158,.057,.063,silver],[-.279,.06,.118,.001,slate]],6);
@@ -42,14 +34,22 @@ function waterline(m,o,lod){
     if(sea){
       m.frustum(-.409,.195,-.152,.087,.074,.397,wood,9);
       for(const k of [.108,.165,.334])m.frustum(-.409,k,-.152,.102,.102,.037,jute,9);
-      m.rod(-.231,.411,-.222,-.231,.411,-.038,.065,slate,9);
-      m.rod(-.231,.411,-.047,-.231,.411,-.031,.039,gold,9);
     }
-    m.curve([[-.449,sea?.283:.041,-.136,.041,wood],[-.274,y*.711,-.139,.032,sea?ink:cedar],
-      [.008,y*.938,-.078,.024,jute],[.223,y,0,.013,wood],[.337,y*.911,.031,.01,ink]]);
-    m.rod(.337,y*.911,.031,.337,.112,.031,.006,ink,5);
-    m.ellipsoid(.337,.109,.031,.059,.072,.059,red,8,5);
-    m.frustum(.337,.11,.031,.061,.06,.018,pearl,8);
+    const base=sea?.283:.041;
+    const rod=u=>[-.449+.801*u,base+(y-base)*(2.87*u-1.96*u*u),-.136+.178*u];
+    surface(m,sea?F.zinc:F.cane,()=>{
+      const row=Array.from({length:lod?7:16},(_,i)=>{
+        const u=i/(lod?6:15);
+        return [...rod(u),.036-.028*u,i<2?wood:sea?ink:cedar];
+      });
+      m.sweep(row,8,true);
+      if(!lod)for(const t of [.128,.179,.399,.618,.801,.921]){
+        m.rod(...rod(t),...rod(t+.023),.041-.028*t,sea?gold:jute,7);
+      }
+    });
+    if(sea)reel(m,-.266,.408,-.085,lod);
+    const tip=rod(1);
+    bobber(m,tip[0],tip[2],tip[1],lod);
     m.ellipsoid(-.395,.044,-.114,.173,.075,.153,0x65822b,8,4);
     if(!lod)rosette(m,-.419,.084,-.091,.133,0x8aba32,6);
   }
@@ -61,6 +61,6 @@ export function bankHeight(o){
   return {'obj-fishing_spot':.427,'obj-sea_rod_spot':.748,'obj-arowana_pool':.381}[o.def.art]||.592;
 }
 export function fishBank(m,o,lod){
-  if(!o.objId||fieldArt(o).startsWith('port_'))return;
+  if(!o.objId)return;
   paintSite(m,o,()=>waterline(m,o,lod));
 }

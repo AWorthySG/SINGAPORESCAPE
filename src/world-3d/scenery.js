@@ -87,7 +87,7 @@ function drawObject(scene,o,decor) {
     w=1.121; h=bankHeight(o);
     if (!o.depleted) {
       schoolHere=school(scene,o,x,y,z,hot);
-      if(!fieldArt(o).startsWith('port_'))instances.put('bank/'+fieldArt(o)+'/'+lod,m=>fishBank(m,o,lod),x,y,z,0);
+      instances.put('bank/'+fieldArt(o)+'/'+lod,m=>fishBank(m,o,lod),x,y,z,0);
       const pool=bankPool(game,o,hot);
       if(lod)instances.put('shoal/'+id+'/'+fieldArt(o),m=>shoal(m,o,0,def.catches,0),x,y,z,yaw+(scene.calm?0:clock*.58));
       else {

@@ -6,7 +6,7 @@ import {tone} from './palette.js';
 
 // A prism retains a different value on each plane. The narrow bright
 // bevel travels with the ridge around its tip when the camera rotates.
-function point(m,p,r,h,turn,finish,lod){
+export function point(m,p,r,h,turn,finish,lod){
   surface(m,F.crystal,()=>prism(m,p,r,h,turn,finish,lod));
 }
 function prism(m,p,r,h,turn,finish,lod) {
