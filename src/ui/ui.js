@@ -5653,7 +5653,7 @@ export class UI {
     panel.hidden = !cls;
     if (!cls) return;
     const g = this.game;
-    const key = [cls.id, weapon, mode, g.skills.combatLevel(), g.skillHaste(), cls.id === 'merchant' ? g.skills.ranged : 0,
+    const key = [cls.id, weapon, mode, !!g.camera?.view3d?.portrait, g.skills.combatLevel(), g.skillHaste(), cls.id === 'merchant' ? g.skills.ranged : 0,
       g.equipment.activeAWorthySet()?.id].join('|');
     if (panel._skillsKey === key && panel._mutations === g.mutations) return;
     panel._mutations = g.mutations;
@@ -5784,7 +5784,7 @@ export class UI {
       const key = !passive && shortcutLabel(g.shortcutBindings, ab.key);
       return `<div class="cp-row sk-row${locked ? ' locked' : ''}"><span class="cp-ic">${abilityIconHTML(ab.id, 28)}</span>`
         + `<span><span class="sk-copy"><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta sk-cost">${escapeHtml(bits.join(' · '))}</i>${timing}${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}${own ? mutationTip(g, ab) : ''}</span>`
-        + `<button type="button" class="skill-play" data-preview-class="${cls.id}" data-preview-skill="${ab.id}" aria-label="Preview ${escapeHtml(ab.name)}" aria-expanded="false">Preview</button></span></div>`;
+        + `<button type="button" class="skill-play" data-preview-class="${cls.id}" data-preview-skill="${ab.id}" aria-label="Preview ${escapeHtml(ab.name)}" aria-expanded="false">${g.camera?.view3d?.portrait ? '3D preview' : 'Preview'}</button></span></div>`;
     };
     const gear = set.find((ab) => ab.setSkill);
     const ride = vehiclePassive(cls.id);

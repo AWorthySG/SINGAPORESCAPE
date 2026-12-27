@@ -1,6 +1,7 @@
 // Borrow a small viewport of the world canvas after it has been composited.
 // Each consumer keeps a 2D copy, so opening a roster of 57 cards never
 // creates 57 WebGL contexts or 57 additional animation loops.
+import { stageHero } from './moveStage.js';
 import { displayModel } from './display.js';
 import { dummy } from '../preview-3d/dummy.js';
 import { arenaVolley } from '../render/skills/arenaFx.js';
@@ -34,11 +35,18 @@ export class Portrait {
     if(!ctx||gl.isContextLost()||!canvas.width||!canvas.height)return false;
     classId=CLASS_BY_ID[classId]?classId:'novice';
     const cab=classId==='bus_captain'||classId==='grab_driver',ride=cab||classId==='delivery_rider';
-    const kit=worn?gearFor(game,classId):gear?materialKit(gear,classId):null;
+    const kit=subject?.kit||(worn?gearFor(game,classId):gear?materialKit(gear,classId):null);
     const {width:w,height:h}=ctx.canvas;
     if(!(w&&h))return false;
     const fit=Math.min(1,canvas.width/w,canvas.height/h);
     const width=Math.max(1,Math.round(w*fit)),height=Math.max(1,Math.round(h*fit));
+    if(subject?.type==='lesson'){
+      // Freeze equipment at the opening of a replay, even if auto combat
+      // swaps the weapon or changes ammunition while the player scrubs.
+      subject.kit??=kit;
+      const cam=stageHero(subject,this.mesh,time,yaw,tilt,width,height);
+      return this.copy(ctx,cam,subject.floor,subject.actorsEnd);
+    }
     if(subject){
       const cam=displayModel(game,this.mesh,subject,time,yaw,tilt,width,height);
       return !!cam&&this.copy(ctx,cam,subject.floor||0,subject.actorsEnd??this.mesh.count,subject.edge);

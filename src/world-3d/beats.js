@@ -3,6 +3,10 @@ import { clamp } from '../preview-3d/camera.js';
 // HERO_CLIPS stores the main-hand contacts first, even on the variants
 // that start on the other side. Keep time order separate from hand order.
 // Closely paired blades use one crossing stroke, not two one-frame jerks.
+// A shot has to arrive before the clip finishes, even on the last
+// release of a fast combo. Reactions and study controls share this time.
+export const flightSpan=release=>Math.min(.263,(1-release)*.674);
+
 const rhythms=new WeakMap();
 const normalBeat=[{at:.53,hand:0}];
 function sequence(beats) {

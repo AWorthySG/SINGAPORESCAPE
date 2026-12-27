@@ -6,7 +6,7 @@ import { projectile, skillEffect } from '../combat-effects.js';
 import { CLASS_BY_ID } from '../../data/classRoster.js';
 import { SHORTBOW_ARROWS } from '../../game/volleys.js';
 import { beats, sequenceStep, sequenceSkills } from './timeline.js';
-import { actionBeats,contactPose } from '../../world-3d/beats.js';
+import { actionBeats,contactPose,flightSpan } from '../../world-3d/beats.js';
 import { awaken } from './sequence.js';
 
 // A paired weapon clip can start on either hand. Keep the original hand
@@ -39,7 +39,7 @@ export function effects(m,p,frame,range,shot) {
   if(frame.kind!=='combat')return;
   const contacts=frame.hits?.length?frame.hits:[.53];
   for(let i=0;i<contacts.length;i++) {
-    const at=contacts[i],flight=shot?Math.min(.263,(1-at)*.674):0;
+    const at=contacts[i],flight=shot?flightSpan(at):0;
     const elapsed=u-at;
     if(shot&&elapsed>=0&&elapsed<flight) {
       const n=classId==='archer'?SHORTBOW_ARROWS:1;
@@ -80,7 +80,7 @@ export function replay(m,s,time,yaw,tilt,width,height,read=practice) {
     x:-x,z:-z,y:0,reach:range,vehicle,...contactPose(u,frame.hits)};
   const aim={x,y:0,z};
   const at=frame.hits?.[0]??.53;
-  const delta=u-at-(shot?Math.min(.263,(1-at)*.674):0);
+  const delta=u-at-(shot?flightSpan(at):0);
   const hurt=frame.kind==='combat'&&delta>=0?Math.max(0,1-5.1*delta):0;
   const board=Math.max(2.441,x+1.471);
   m.group(0,0,0,yaw,()=>{
