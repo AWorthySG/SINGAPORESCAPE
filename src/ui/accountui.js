@@ -1,7 +1,8 @@
 // Account access before the game starts, then the Account window on the
 // title screen and in Settings. Both share the save comparison and controls.
 import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
-import { privateEdition } from '../core/privateEdition.js';
+import { browserEdition, privateEdition } from '../core/privateEdition.js';
+import { exportSaveCode, hasSave, importSaveCode, storedSaveCode } from '../game/save.js';
 import { cloud, STATUS_TEXT } from '../game/cloud.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { glyphArtHTML } from '../render/icons.js';
@@ -58,6 +59,7 @@ async function verifyAccount() {
   render('checking');
   let ok = false;
   try { ok = await c.boot(); } catch { /* Keep the account window open for a retry. */ }
+  if (browserEdition && !ok) return render('storage');
   if (!c.signedIn) return render('login');
   if (c.choice) return render('choose');
   if (ok !== true) return render('retry');
@@ -83,7 +85,7 @@ function showOverlay() {
       e.stopPropagation();
       if (e.key === 'Escape') { e.preventDefault(); closeAccount(); }
       if (e.key !== 'Tab') return;
-      const controls = overlay.querySelectorAll('button:not([hidden]):enabled, input:enabled');
+      const controls = overlay.querySelectorAll('button:not([hidden]):enabled, input:enabled, textarea:enabled');
       const first = controls[0], last = controls[controls.length - 1];
       if (!first || e.target === overlay || e.target === (e.shiftKey ? first : last)) {
         e.preventDefault();
@@ -102,7 +104,7 @@ function showOverlay() {
 export function openAccount() {
   if (typeof document === 'undefined' || gate || pending || !sync().signedIn) return;
   showOverlay();
-  render(sync().choice ? 'choose' : 'account');
+  render(browserEdition ? 'browser' : sync().choice ? 'choose' : 'account');
 }
 
 export function closeAccount() {
@@ -120,7 +122,7 @@ function render(view, data = {}) {
     root.classList.toggle('app-launching', view === 'checking');
     if (view === 'checking') {
       const stage = document.querySelector('.app-account-stage');
-      if (stage) stage.textContent = 'Syncing your adventure…';
+      if (stage) stage.textContent = browserEdition ? 'Opening your browser save…' : 'Syncing your adventure…';
     }
   }
   overlay.dataset.view = view;
@@ -157,7 +159,21 @@ const deviceName = privateEdition ? 'browser' : 'device';
 
 const VIEWS = {
   checking: () => `${heading('Getting ready')}
-    <p class="acct-lead" role="status">Checking your account and save…</p>`,
+    <p class="acct-lead" role="status">${browserEdition ? 'Opening your browser save…' : 'Checking your account and save…'}</p>`,
+
+  storage: () => `${heading('Allow browser storage')}
+    <p class="acct-lead" role="alert">This edition saves here on your device. Allow storage for this site and make sure there’s space for a save.</p>
+    <div class="acct-actions"><button class="acct-primary" data-retry>Try again</button>
+    <button data-album>Open 3D gallery</button></div>`,
+
+  browser: () => `${heading('Your browser save')}
+    <p class="acct-lead">Your character stays in this browser. Keep a backup before switching devices or clearing site data.</p>
+    <div class="acct-actions"><button data-backup ${hasSave() ? '' : 'disabled'}>Download backup</button></div>
+    <p class="acct-small">To bring a character here, copy the code from <b>Settings → Export save</b> in the other game. Importing a copy leaves that character and account untouched. Progress won’t sync between editions.</p>
+    <label class="acct-field">Open a backup file<input type="file" data-save-file accept=".txt,text/plain"></label>
+    <label class="acct-field">Or paste a code<textarea rows="3" data-restore spellcheck="false" autocomplete="off" placeholder="Paste your save code"></textarea></label>
+    <p class="acct-error" role="status"></p>
+    <div class="acct-actions"><button class="acct-primary" data-import>Import save</button><button data-close>Back</button></div>`,
 
   retry: (c) => `${heading('Unable to connect')}
     <p class="acct-lead" role="alert">We couldn’t verify the account and save for <b>${esc(c.account?.username)}</b>. ${privateEdition ? 'Keep the launcher open and try again.' : 'Check your connection and try again.'}</p>
@@ -232,6 +248,46 @@ const VIEWS = {
 };
 
 function wire(body, view, c, data) {
+  if (browserEdition && view === 'browser') {
+    const feedback = body.querySelector('.acct-error');
+    const field = body.querySelector('[data-restore]');
+    const restore = body.querySelector('[data-import]');
+    const browse = body.querySelector('[data-save-file]');
+    browse.onchange = async () => {
+      const file = browse.files[0];
+      if (!file) return;
+      feedback.textContent = '';
+      field.value = '';
+      if (file.size > 8 * 1024 * 1024) { feedback.textContent = 'Choose a smaller backup file (up to 8 MB).'; return; }
+      browse.disabled = restore.disabled = field.disabled = true;
+      try {
+        field.value = (await file.text()).trim();
+        if (!field.value) feedback.textContent = 'This file is empty.';
+      } catch { feedback.textContent = 'Unable to read the file. You can paste the code instead.'; }
+      finally { browse.disabled = restore.disabled = field.disabled = false; }
+    };
+    body.querySelector('[data-close]').onclick = closeAccount;
+    body.querySelector('[data-backup]').onclick = () => {
+      const playing = !document.body.classList.contains('title-on');
+      const code = playing && c.game?.jobClass && !c.game.pendingStyleChoice ? exportSaveCode(c.game) : storedSaveCode();
+      if (!code) { feedback.textContent = 'Save your character before downloading a backup.'; return; }
+      const link = document.createElement('a');
+      link.download = 'A-Worthy-Adventure-' + new Date().toISOString().slice(0, 10) + '.txt';
+      link.href = URL.createObjectURL(new Blob([code], { type: 'text/plain' }));
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    };
+    restore.onclick = () => {
+      const code = field.value.trim();
+      if (!code) { feedback.textContent = 'Paste the whole save code first.'; return; }
+      if (!c.ownsCopy()) { feedback.textContent = 'This save changed in another tab. Reload before importing.'; return; }
+      if (hasSave() && !confirm('Replace the character in this browser? Download a backup first if you want to keep both.')) return;
+      const result = importSaveCode(code);
+      if (result.ok) location.reload();
+      else feedback.textContent = result.error;
+    };
+    return;
+  }
   body.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); render(el.dataset.go); }));
   body.querySelector('[data-switch]')?.addEventListener('click', () => { c.logout(); render('login'); });
   body.querySelector('[data-retry]')?.addEventListener('click', verifyAccount);
@@ -327,7 +383,7 @@ export function openDeleteCharacter(ui) {
   ui.openModal('Delete character?', body => {
     body.innerHTML = `<section class="recipe-card">
       <h4>${esc(name)} · ${esc(account?.username)}</h4>
-      <p>This permanently deletes your character and progress from this ${deviceName} and your ${copyName} save. You’ll keep your account and choose a new class. Export a save first if you want a backup.</p>
+      <p>${browserEdition ? 'This permanently deletes the character saved in this browser. Your online character is separate.' : `This permanently deletes your character and progress from this ${deviceName} and your ${copyName} save. You’ll keep your account and choose a new class.`} Export a save first if you want a backup.</p>
       <p role="status" hidden></p>
       <footer class="recipe-card-actions">
         <button type="button" class="recipe-make" data-cancel>Keep character</button>
@@ -362,6 +418,7 @@ export function mountTitleAccount(splash) {
   box.innerHTML = '<button id="splash-account" type="button">Account &amp; saves</button><span class="sa-status" aria-live="polite"></span>';
   (enter.closest('.splash-action') || enter).insertAdjacentElement('afterend', box);
   const btn = box.querySelector('button'), st = box.querySelector('.sa-status');
+  if (browserEdition) btn.textContent = 'Import or back up a save';
   btn.addEventListener('click', (e) => { e.stopPropagation(); openAccount(); });
   const show = (c) => {
     st.textContent = c.signedIn ? c.statusText() : '';
@@ -381,7 +438,7 @@ export function accountSettings(el) {
   const show = (c) => {
     if (!el.isConnected && el.dataset.drawn) { off(); return; }
     el.dataset.drawn = '1';
-    btn.textContent = c.signedIn ? `Account · ${c.account.username}` : 'Account';
+    btn.textContent = browserEdition ? 'Browser save & backups' : c.signedIn ? `Account · ${c.account.username}` : 'Account';
     hint.textContent = c.signedIn ? c.statusText() : '';
   };
   const off = sync().onChange(show);
@@ -416,6 +473,7 @@ export function mountCloudToast() {
 /** Everything at once, from main.js once the UI is up. */
 export function initAccountUi(splash) {
   mountTitleAccount(splash);
+  if (browserEdition) return;
   mountCloudToast();
   if (sync().choice) openAccount();
 }

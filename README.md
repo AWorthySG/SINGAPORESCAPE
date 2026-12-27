@@ -7,13 +7,17 @@ the same location. The camera control beside the minimap switches views.
 
 ## Play in 3D
 
+- **[Play in your browser](https://adventure-3d.a-worthy.com/)**. Select
+  **Begin adventure** or **Import or back up a save**. This edition saves
+  on the device. A character imported from another edition is an independent
+  copy. See the [3D guide](docs/3d-adventure.md) for backup instructions.
 - **For a saved character**, use the game with an [account service](docs/accounts.md)
   or open the private [3D desktop edition](docs/3d-adventure.md). A desktop
   profile and a live account have separate saves.
-- **To try any class**, open [Kampong Glam practice](preview-3d/index.html)
-  through a web server. Use Q to choose from 57 classes and P to practise.
+- **To try any class**, open [Kampong Glam practice](https://adventure-3d.a-worthy.com/preview-3d/).
+  Use Q to choose from 57 classes and P to practise.
 - **To inspect artwork or play on one screen**, open the
-  [Harbour Gallery](gallery-3d/index.html). Choose Local Arena or Party bosses
+  [Harbour Gallery](https://adventure-3d.a-worthy.com/gallery-3d/). Choose Local Arena or Party bosses
   on the welcome screen. These modes need no sign-in.
 
 ## Serve the standalone modes from source
@@ -24,8 +28,8 @@ npm start
 # http://localhost:8080/gallery-3d/
 ```
 
-A static server can deliver the game files. Account creation, saves and
-hosted multiplayer need their corresponding services. See the
+The browser edition uses the dedicated `--static-3d` build. Account creation,
+cloud saves and hosted multiplayer need their corresponding services. See the
 [3D guide and packaging notes](docs/3d-adventure.md) for the local launcher,
 standalone HTML downloads and the requirements of the hosted version.
 

@@ -2,6 +2,7 @@
 //
 //   node tools/build-site.mjs              build _site/ (downloads esbuild once via npx)
 //   node tools/build-site.mjs --out dir    build somewhere else
+//   node tools/build-site.mjs --static-3d --out dir    browser saves, static files only
 //   node tools/build-site.mjs --no-assets  leave assets/ out (quick checks, tests)
 //
 // The source stays plain ES modules: `npm start`, the tests and editing all use
@@ -130,13 +131,24 @@ export function writeContentPack(out, maxPartBytes = 4 * 1024 * 1024) {
   return version;
 }
 
-function buildPreview(out, dir) {
+// The stand-alone site has its own origin, no API and no prefetch of the
+// hosted game. Prevent accidental remote requests even from optional views.
+const browserPolicy = '<meta http-equiv="Content-Security-Policy" content="default-src \'self\' data: blob:; connect-src \'self\' data: blob:; script-src \'self\' \'unsafe-inline\' blob:; style-src \'self\' \'unsafe-inline\'; worker-src \'self\' blob:; form-action \'none\'; object-src \'none\'; base-uri \'none\'">';
+function browserPage(html) {
+  return html.replace(/<!-- old-address forward:[\s\S]*?<!-- \/old-address forward -->/, '')
+    .replace(/<meta charset="[^"]+"\s*\/?>/i, tag => tag + '\n  ' + browserPolicy)
+    .replaceAll('https://adventure.a-worthy.com/', 'https://adventure-3d.a-worthy.com/')
+    .replaceAll('A-Worthy Adventure – your cosy kampong adventure', 'A-Worthy Adventure 3D')
+    .replace('Explore the A-Worthy World, any way you like.', '3D edition · Saves in this browser');
+}
+
+function buildPreview(out, dir, sharedEntry = '') {
   const tag = `<script type="module" src="../src/${dir}/main.js"></script>`;
   let html = readFileSync(join(ROOT, dir, 'index.html'), 'utf8');
   if (!html.includes(tag)) throw new Error(`${dir}/index.html has no ${tag}`);
-  const script = esbuild([`src/${dir}/main.js`, '--bundle', '--format=esm', '--minify',
+  const script = sharedEntry ? null : esbuild([`src/${dir}/main.js`, '--bundle', '--format=esm', '--minify',
     '--legal-comments=none', '--log-level=warning']);
-  const file = `preview-${hash8(script)}.js`;
+  const file = sharedEntry ? '../' + sharedEntry : `preview-${hash8(script)}.js`;
   mkdirSync(join(out, dir));
   const css = join(ROOT, dir, 'preview.css');
   if (dir === 'gallery-3d') {
@@ -149,12 +161,13 @@ function buildPreview(out, dir) {
     for (const file of ['markers.css', 'opening.webp']) cpSync(join(ROOT, dir, file), join(out, dir, file));
   }
   if (dir === 'gallery-3d') cpSync(join(ROOT, dir, 'opening.webp'), join(out, dir, 'opening.webp'));
-  writeFileSync(join(out, dir, file), script);
+  if (sharedEntry) html = browserPage(html);
+  else writeFileSync(join(out, dir, file), script);
   writeFileSync(join(out, dir, 'index.html'), html.replace(tag, `<script type="module" src="${file}"></script>`));
 }
 
 /** Builds the site into `out` and returns what it wrote (paths relative to `out`). */
-export function buildSite({ out = join(ROOT, '_site'), assets = true, log = console.log } = {}) {
+export function buildSite({ out = join(ROOT, '_site'), assets = true, browser3D = false, log = console.log } = {}) {
   out = resolve(out);
   if (out === resolve(ROOT)) throw new Error('refusing to build into the repository root');
   rmSync(out, { recursive: true, force: true });
@@ -183,7 +196,10 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
   }
   // 1. JavaScript: one entry, split only where the source already loads lazily.
   const meta = join(out, '.esbuild-meta.json');
-  esbuild(['src/main.js', '--bundle', '--format=esm', '--splitting', '--minify', '--sourcemap',
+  const extras = browser3D ? ['preview-3d', 'gallery-3d'] : [];
+  esbuild(['src/main.js', ...extras.map(dir => 'src/' + dir + '/main.js'),
+    '--bundle', '--format=esm', '--splitting', '--minify', ...(browser3D ? [] : ['--sourcemap']),
+    '--define:__AWA_BROWSER_3D__=' + browser3D,
     '--define:__AWA_WORKERS__=' + JSON.stringify(workers),
     '--define:__AWA_ISLAND__=' + JSON.stringify(island),
     '--legal-comments=none', '--log-level=warning', `--outdir=${join(out, 'js')}`,
@@ -231,7 +247,7 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
   // loads; its name has this build's hash in it. Without one it stays empty.
   if (!html.includes(ISLAND_FILE)) throw new Error(`index.html has no island preload (${ISLAND_FILE})`);
   if (island) html = html.replace(ISLAND_FILE, `const islandFile = ${JSON.stringify(island.path)};`);
-  writeFileSync(join(out, 'index.html'), html);
+  writeFileSync(join(out, 'index.html'), browser3D ? browserPage(html) : html);
 
   // 4. Publish the media and build the optional pack index from those files.
   cpSync(join(ROOT, 'manifest.webmanifest'), join(out, 'manifest.webmanifest'));
@@ -241,7 +257,24 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
     // and its offline pack use this same selection, including fitted kits.
     const retiredIcon = /[/\\]item-(?:fieldwork_)?[a-z]+_(?:kerambit|parang|toya|chakram|crossbow)(?:_kit)?\.webp$/;
     cpSync(join(ROOT, 'assets'), join(out, 'assets'), { recursive: true, filter: file => !retiredIcon.test(file) });
-    packVersion = writeContentPack(out);
+    if (!browser3D) packVersion = writeContentPack(out);
+  }
+
+  if (browser3D) {
+    // No authentication pages, service worker or duplicate offline art pack.
+    const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.webmanifest'), 'utf8'));
+    manifest.name = 'A-Worthy Adventure 3D';
+    manifest.short_name = 'A-Worthy 3D';
+    manifest.shortcuts = manifest.shortcuts.filter(s => /open=(map|skills)$/.test(s.url));
+    writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify(manifest));
+    // All three pages reuse the same hashed game data and 3D meshes.
+    for (const dir of extras) {
+      const page = Object.keys(outputs).find(k => outputs[k].entryPoint === 'src/' + dir + '/main.js');
+      if (!page) throw new Error('Missing browser entry for ' + dir);
+      buildPreview(out, dir, rel(page));
+    }
+    log(`Static 3D site: ${entry}, ${scripts.length} scripts, ${cssFile}, browser saves`);
+    return { entry, eager, scripts, css: cssFile, sheets };
   }
 
   // 5. The service worker's precache list names the bundle and joined sheet
@@ -272,7 +305,8 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const at = process.argv.indexOf('--out');
   try {
-    buildSite({ out: at > 0 ? process.argv[at + 1] : undefined, assets: !process.argv.includes('--no-assets') });
+    buildSite({ out: at > 0 ? process.argv[at + 1] : undefined, assets: !process.argv.includes('--no-assets'),
+      browser3D: process.argv.includes('--static-3d') });
   } catch (err) {
     console.error(err.message);
     process.exit(1);

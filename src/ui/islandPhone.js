@@ -16,8 +16,9 @@ import { PIN_LIMIT, atStop, currentCase, readPhonePins } from '../game/passport.
 import { currentOuting } from '../game/petWalks.js';
 import { casePrompt } from './passport.js';
 import { SPORTS, sportArt } from '../game/neighbourhoodGames.js';
+import { browserEdition } from '../core/privateEdition.js';
 
-const groups = [
+const allGroups = [
   ['Outings', [
     ['Games', 'cup', 'neighbourhood games sports carrom badminton dragon boats penalties stadium football soccer medals challenge play together', ui => ui.openGames()],
     ['Island Passport', 'item-brass_compass', 'Singapore MRT stamps mystery mysteries clues cases line rewards', ui => ui.openPassport()],
@@ -63,6 +64,11 @@ const groups = [
     ['Hawker stall', 'skill-hawkering', 'solo cooking recipes queue food', ui => ui.bus.emit('hawkeropen', 'stall')],
   ]],
 ];
+const onlineApps = new Set(['Shared island', 'Projects', 'Pasar', 'JobLobang']);
+const groups = browserEdition
+  ? allGroups.map(([name, apps]) => [name, apps.filter(app => !app[4] && !onlineApps.has(app[0]))])
+    .filter(([, apps]) => apps.length)
+  : allGroups;
 const byName = new Map(groups.flatMap(([, apps]) => apps.map(app => [app[0], app])));
 
 // Keep in-progress activities close at hand without adding to the combat HUD.
@@ -135,7 +141,7 @@ function draw(ui, body) {
   const place = node(text, 'strong', '', game.currentZoneName || 'Singapore');
   const now = node(text, 'small');
   const link = node(top, 'button', 'sgphone-status');
-  link.onclick = () => ui.openSharedPeople();
+  link.onclick = browserEdition ? () => ui.openArena() : () => ui.openSharedPeople();
   const tools = node(shell, 'div', 'sgphone-tools');
   const search = node(tools, 'input', 'sgphone-search');
   search.type = 'search';
@@ -183,7 +189,7 @@ function draw(ui, body) {
     }
     sections.push({ section, buttons });
   }
-  const none = node(shell, 'p', '', 'No matches. Try “class”, “trading” or “party”.');
+  const none = node(shell, 'p', '', 'No matches. Try “class”, “games” or “weather”.');
   none.hidden = true;
   function updatePins() {
     const searching = !!search.value.trim();
@@ -225,7 +231,7 @@ function draw(ui, body) {
     const weather = ['Clear', 'Rain', 'Storm'][fieldForecast(game.playMs).wet];
     now.textContent = Math.floor(hour / 60) + ':' + String(hour % 60).padStart(2, '0') + ' · ' + weather;
     const island = game.sharedIsland;
-    link.textContent = island.state === 'online' ? island.population + ' on island' : 'Join island';
+    link.textContent = browserEdition ? 'Practice duel' : island.state === 'online' ? island.population + ' on island' : 'Join island';
     resume(editing || !!search.value.trim());
   }
   updatePins();
@@ -259,10 +265,12 @@ export function installIslandPhone(ui) {
   installNewcomer(ui);
   installBattleCoach(ui);
   installPersonal(ui);
-  installCommunity(ui, island);
-  installKitchen(ui, island);
-  installTownProjects(ui);
-  installResponse(ui, island);
+  if (!browserEdition) {
+    installCommunity(ui, island);
+    installKitchen(ui, island);
+    installTownProjects(ui);
+    installResponse(ui, island);
+  }
   installMrtStories(ui);
   installWeatherChanges(ui);
 }

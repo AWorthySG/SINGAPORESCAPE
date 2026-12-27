@@ -6,6 +6,7 @@ import { buildCarryLook } from '../arena/liveLook.js';
 import { PROFILES, VALID_CLASSES } from '../arena/rules.js';
 import { arenaCall, fighterCard, duelBlocker, startDuel, finishDuel, DUEL_TICKS } from '../game/arena.js';
 import { cloud } from '../game/cloud.js';
+import { browserEdition } from '../core/privateEdition.js';
 import { requireAccount } from './accountui.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { ITEMS, getItem } from '../data/items.js';
@@ -35,6 +36,7 @@ function button(label, cls, onClick) {
 // `notice` is shown in the lobby on opening and `kept` carries the last
 // lobby's choices (both when coming back from a match).
 export function openArena(ui, tab = 'live', notice = '', kept = null, invitation = '') {
+  if (browserEdition) tab = 'practice';
   const game = ui.game;
   const c = cloud();
   const picks = kept || { cls: VALID_CLASSES.has(game.jobClass) ? game.jobClass : 'hawker' };
@@ -62,6 +64,7 @@ export function openArena(ui, tab = 'live', notice = '', kept = null, invitation
     if (game.arenaDuel) return inDuel(root, ui);
     const tabs = el('div', 'arena-tabs');
     for (const [key, label] of [['live', 'Live PvP'], ['practice', 'Practice vs computer'], ['fight', 'Rated ghosts'], ['ladder', 'Ghost ladder']]) {
+      if (browserEdition && key !== 'practice') continue;
       const t = button(label, 'arena-tab', () => { tab = key; render(body); });
       t.setAttribute('aria-pressed', String(tab === key));
       tabs.appendChild(t);

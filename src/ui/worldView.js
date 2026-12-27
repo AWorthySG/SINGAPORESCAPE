@@ -1,3 +1,5 @@
+import { browserEdition } from '../core/privateEdition.js';
+
 // Keep the main game alive during a view change. No navigation, save write,
 // extra simulation clock or second input surface is involved.
 export function installWorldView(renderer,ui,movepad,redraw) {
@@ -186,6 +188,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     let mode=new URLSearchParams(location.search).get('view');
     const fromLink=!!mode;
     if (!mode) try { mode=localStorage.getItem(key); } catch { /* Optional. */ }
+    if (!mode && browserEdition) mode='3d';
     if (mode==='3d') ui.setWorldView(true,!fromLink);
   };
 }

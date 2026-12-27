@@ -1,5 +1,15 @@
 # Play A-Worthy Adventure in 3D
 
+## Play in a browser
+
+Open **[A-Worthy Adventure 3D](https://adventure-3d.a-worthy.com/)** in a normal browser tab. Select **Begin adventure** and choose a class. Come back to the same address in the same browser profile to continue. No password or installer is required. The main world uses WebGL and switches to 2.5D if the browser cannot start 3D.
+
+The browser edition keeps one character per browser profile. **Clearing site data or closing a private browsing session can erase it.** On the title screen, choose **Import or back up a save → Download backup** to keep a text file. During play, **Settings → Export save** also gives you a portable save code.
+
+To bring a character from the [online game](https://adventure.a-worthy.com/), choose **Settings → Export save** there and copy the entire code. On the 3D title screen, choose **Import or back up a save**, paste the code or open your backup file and select **Import save**. Keep a backup of any character you want to replace. Only import codes you trust.
+
+The two characters progress independently. This edition includes the three countries, quests, skills, raids, practice duels and [local multiplayer](https://adventure-3d.a-worthy.com/gallery-3d/#match=arena). Login, cloud sync, online PvP, shared islands, player trading and hosted away play stay on the account service. Leave the tab open for background play.
+
 ## Which version should I open?
 
 | Version | What you can do | What it keeps |
@@ -46,6 +56,14 @@ The main 3D view needs WebGL. If it becomes unavailable, the game keeps playing 
 The 3D renderer uses the existing world coordinates and gameplay rules. Its mesh library includes characters, equipment, monsters, boss parts, work sites, rail landmarks and towns. Related variants share model families. Some scenery and quest objects retain their illustrated cutouts in 3D space. The HUD, item icons and many menus still use the original illustrations. The game uses its existing travel and collision model.
 
 ## Build the editions
+
+### Browser saves on a static host
+
+Run `node tools/build-site.mjs --static-3d --out _site-3d` with a fresh output path. Publish only the generated folder to the **aworthy-adventure-3d** static asset site. Keep the host separate from the account service so the two editions have separate browser storage. The browser build has no server token, API, Worker script, external multiplayer calls or hosted save service. All three entry pages use the same content-hashed modules. Use Cloudflare Workers Static Assets direct upload with an assets-only manifest, automatic trailing slashes and no server fallback. A separate publish is needed after a source merge.
+
+The account game at `adventure.a-worthy.com` stays on its existing Vercel deployment. Automatic Vercel builds are off in `vercel.json` to avoid a second release and metered builds. If a future release specifically calls for the account site, review the cost first. The prior setting for production-only automatic builds was `"deploymentEnabled": { "**": false, "main": true }`.
+
+### Hosted and desktop builds
 
 Use a fresh output directory. The site builder replaces its output folder. The packaging commands produce files only and do not start a server.
 
