@@ -1,3 +1,4 @@
+import {utility,lapels} from './livery.js';
 import {wornPendant} from './jewels.js';
 import {fishingPack} from './offhand.js';
 import {jacketShape,hem} from './apparel.js';
@@ -21,22 +22,15 @@ function strap(m,side,c,back=false) {
     m.block(0,0,dir*.019,.089,.067,.017,leather,.006);
   },1,0,-side*.59);
 }
-function pockets(m,dark,cloth,edge) {
-  for (const d of sides) m.group(d*.215,.549,.349,d*.479,()=>{
-    m.block(0,0,0,.18,.169,.067,dark,.024);
-    m.block(0,-.01,.012,.162,.138,.066,cloth,.021);
-    m.block(0,.042,.052,.165,.044,.021,dark,.009);
-    bead(m,0,.017,.068,.016,edge);
-  });
-}
 function pass(m,strap,colour) {
-  for (const d of sides) m.rod(.16*d,.805,.431,.03*d,.569,.473,.019,strap,5);
+  for (const d of sides) m.rod(.177*d,.753,.441,.033*d,.532,.479,.014,strap,5);
   m.block(0,.507,.429,.17,.135,.041,ink,.016);
   m.block(0,.508,.452,.155,.115,.019,pearl,.007);
   m.block(-.037,.512,.466,.052,.07,.014,colour,.005);
   for (const i of [-1,1]) m.box(.033,.514+i*.019,.464,.05,.014,.013,ink);
 }
-function jacket(m,id,[dark,main,edge,,cut,detail]) {
+function jacket(m,id,palette) {
+  const [dark,main,edge,,cut,detail]=palette;
   const long=cut==='robe'||cut==='mantle',waist=cut==='wrap'||cut==='sash';
   const seam=long?gold:edge;
   m.lathe([[long?.166:.229,long?.399:.266,long?.368:.259,ink],
@@ -151,29 +145,13 @@ function jacket(m,id,[dark,main,edge,,cut,detail]) {
     if (detail==='driver'||detail==='badge') m.block(.217,.547,.405,.112,.082,.024,edge,.009);
     if (detail==='founder') badge(m,-.222,.582,.394,.066,edge);
   }
-  if (cut==='tunic'||cut==='suit'||cut==='field') {
-    m.tri([-.218,.792,.426],[0,.54,.461],[.218,.792,.426],pearl);
-    for (const d of sides) {
-      m.tri([.272*d,.784,.366],[.162*d,.573,.397],[0,.523,.461],dark);
-      m.rod(.247*d,.786,.394,0,.532,.469,.018,detail==='pass'?edge:pearl,6);
-    }
-    if (cut==='field') {
-      pockets(m,dark,main,edge);
-      if (detail==='camo'||detail==='leaves') {
-        for (const d of sides) for (let i=0;i<4;i++)
-          m.ellipsoid(d*.259,.337+i*.11,-.259-i*.034,.109,.047,.057,i%2?dark:edge,7,4);
-      }
-      if (detail==='lens'||detail==='bobber') strap(m,1,leather,true);
-      if (detail==='silver'||detail==='signal') badge(m,.189,.678,.402,.05,edge,6);
-    }
+  if (cut==='field') {
+    utility(m,id,palette);
+    if (detail==='lens'||detail==='bobber') strap(m,1,leather,true);
+  }
+  if (cut==='tunic'||cut==='suit') {
+    lapels(m,id,palette);
     if (detail==='pass'||detail==='driver'||detail==='medic') pass(m,dark,detail==='medic'?0xf75863:main);
-    else if (detail==='bow') {
-      for (const d of sides) m.ellipsoid(d*.072,.716,.435,.064,.048,.035,dark,9,4);
-      bead(m,0,.715,.462,.034,ink);
-    } else if (cut==='suit') {
-      m.group(0,.651,.442,0,()=>m.frustum(0,0,0,.052,.026,.17,detail==='sound'?gold:dark,4),1,0,.144);
-    }
-    if (cut!=='field') for (let i=0;i<2;i++) bead(m,0,.392+.083*i,.4,.025,gold);
   }
   if (cut==='reflector') {
     for (const y of [.407,.632]) m.frustum(0,y,0,y>.5?.47:.424,y>.5?.479:.443,.068,edge,20);

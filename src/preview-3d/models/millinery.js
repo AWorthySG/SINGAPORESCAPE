@@ -79,7 +79,7 @@ function lining(m,id,shade,cloth,edge) {
 }
 
 function sportsCap(m,hat,dark,cloth,edge) {
-  const cycle=hat==='cycle',brim=hat==='western',green=hat==='boonie',service=hat==='officer';
+  const cycle=hat==='cycle',brim=hat==='western',green=hat==='boonie';
   const club=hat==='cap'||cycle||hat==='marshal';
   if (club) {
     for(let i=0;i<6;i++){
@@ -101,7 +101,7 @@ function sportsCap(m,hat,dark,cloth,edge) {
     }
     return;
   }
-  if(!brim&&!green&&!service)return;
+  if(!brim&&!green)return;
   const c=brim?leather:green?0x485725:dark;
   m.lathe([[1.368,.383,.348,c],[1.38,.38,.347,brim?0xce7d35:c],
     [1.392,.369,.34,c],[1.447,.351,.317,brim?gold:edge],[1.457,.344,.311]],24,true);
@@ -110,7 +110,6 @@ function sportsCap(m,hat,dark,cloth,edge) {
     m.group(.361*Math.sin(a),1.411,.328*Math.cos(a),a,()=>{
       if(green) m.block(0,0,0,.039,.101,.03,cloth,.006);
       else if(brim) badge(m,0,0,.011,.031,gold);
-      else if(Math.abs(i)===3) bead(m,0,0,.017,.031,gleam);
     });
   }
   if(brim) {

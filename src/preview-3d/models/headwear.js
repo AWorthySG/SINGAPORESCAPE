@@ -1,3 +1,4 @@
+import {peakCap,forageCap,weave,bikeHelmet} from './workcaps.js';
 import { stetson } from './millinery.js';
 import { badge, bead, brass, gleam, gold, ink, leather, loop, pearl, sides, silver, steel, stroke } from './figure.js';
 
@@ -145,42 +146,36 @@ function helm(m,id,hat,cloth,edge) {
 }
 
 function cap(m,id,hat,dark,main,edge) {
-  const conical=hat==='conical', officer=hat==='officer', boonie=hat==='boonie';
+  if(hat==='officer')return peakCap(m,id,dark,main,edge);
+  if(hat==='beret')return forageCap(m);
+  if(hat==='cycle')return bikeHelmet(m,dark,main,edge);
+  const conical=hat==='conical', boonie=hat==='boonie';
   const woven=hat==='straw'||conical,wide=boonie||woven||hat==='western';
   const industrial=hat==='hardhat'||hat==='rescue';
-  const colour=woven?0xe9a24b:hat==='western'?0x934021:industrial?gold:hat==='beret'?0x70711e:
+  const colour=woven?0xe9a24b:hat==='western'?0x934021:industrial?gold:
     id==='wildlife_rescuer'?0xecc16d:main;
-  const brim=officer?ink:woven?brass:industrial?0xdf7017:dark;
+  const brim=woven?brass:industrial?0xdf7017:dark;
   const radius=wide?.562:industrial?.435:.375;
   const depth=wide?.522:industrial?.391:.355;
   if (hat==='western') stetson(m);
   else m.lathe([[1.264,.29,.283,brim,0,-.082],[1.28,radius,depth,brim,0,-.069],
-    [1.313,radius,depth,colour,0,-.069],[1.36,.376,.341,colour,0,-.044],
-    [1.39,.35,.318,conical?0xfdbb58:officer?edge:colour],
+    [1.313,radius,depth,colour,0,-.069],[1.36,conical?.411:.376,conical?.375:.341,colour,0,-.044],
+    [1.39,.35,.318,conical?0xfdbb58:colour],
     [1.424,conical?.299:.351,conical?.283:.311,colour],
-    [1.553,conical?.123:.268,conical?.115:.24,colour,0,0,hat==='beret'?-.056:0],
+    [1.553,conical?.123:.268,conical?.115:.24,colour],
     [1.612,0,0]],24,true);
-  if (!conical && !industrial && !wide && hat!=='beret' && hat!=='cycle') {
+  if (!conical && !industrial && !wide) {
     m.ellipsoid(0,1.34,.309,.317,.035,.231,brim,16,5);
-    m.ellipsoid(0,1.351,.314,.317,.031,.222,officer?navy:edge,16,5);
+    m.ellipsoid(0,1.351,.314,.317,.031,.222,edge,16,5);
   }
   if (woven) {
-    for (const side of sides) for (let i=0;i<7;i++) {
-      const a=(i+.28)*.452*side;
-      m.rod(Math.cos(a)*.339,1.418,Math.sin(a)*.32,
-        Math.cos(a)*.207,1.545,Math.sin(a)*.208,.007,0xfcd680,4);
-    }
-    m.frustum(0,1.459,0,conical?.287:.346,conical?.239:.328,.025,0xffcd78,20);
+    weave(m,conical);
   } else if (industrial) {
     for (let i=-1;i<=1;i++) m.group(0,1.373,0,i*.645,()=>{
       m.ellipsoid(0,0,0,.039,.261,.35,0xfb9a17,11,7);
     });
     m.block(0,1.46,.322,.154,.164,.052,brim);
     badge(m,0,1.463,.357,.056,gleam);
-  } else if (hat==='cycle') {
-    for (let i=-2;i<=2;i++) m.group(0,1.441,0,i*.46,()=>{
-      m.ellipsoid(0,0,.319,.042,.088,.017,ink,8,5);
-    },1,-.28);
   } else if (id==='grab_driver') {
     m.ellipsoid(0,1.471,.32,.076,.086,.028,gold);
     bead(m,0,1.484,.343,.038,0x076764);
@@ -188,11 +183,11 @@ function cap(m,id,hat,dark,main,edge) {
   } else if (id==='wildlife_rescuer') {
     for (const d of [-1,0,1]) bead(m,d*.043,1.509-Math.abs(d)*.028,.317,.021,ink);
     bead(m,0,1.433,.323,.036,ink);
-  } else if (officer||hat==='beret'||hat==='western') {
+  } else if (hat==='western') {
     m.ellipsoid(0,1.437,.325,.067,.076,.023,edge);
     badge(m,0,1.445,.352,.06,gold,5);
   }
-  if (boonie||id==='durian_seller') leaves(m,-.265,1.383,.233,.87);
+  if (boonie||id==='durian_seller') leaves(m,-.272,1.415,.317,1.03);
 }
 
 export function headwear(m,id,[dark,main,edge,hat]) {
