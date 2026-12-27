@@ -22,7 +22,10 @@ import { pistoler,sniper } from './gunplay.js';
 
 import { dancer,ninja } from './silk.js';
 
+import { wizard,sorcerer } from './arcane.js';
+
 const catalogue={
+  wizard,sorcerer,
   dancer,ninja,
   pistoler,sniper,
   archer,ranger,

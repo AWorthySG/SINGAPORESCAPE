@@ -3,6 +3,7 @@ import { fxImage, fxTinted } from './fxart.js';
 import { textStamp, drawStamp, stampRes, STAMP_LOOKS } from './namepill.js';
 import { classAccent } from '../data/classColours.js';
 import { classAttackArt, skillFlourish } from '../data/classAttackArt.js';
+import { classSpell } from '../data/magic.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
 import { TILE } from '../config.js';
 import { tileLift } from '../game/relief.js';
@@ -323,6 +324,7 @@ export function classSkillCue(game, skill, stage, target = null, { spot = null, 
     : ultimate ? 720 : stage === 'support' ? 640 : skill.alternate ? 580 : 495;
   game.effects.push({ type: 'classAttack', stage, jobClass: game.jobClass, anchor: spot ? null : target, motif: style.motif, flourish, key: skill.key, skillId: skill.id, weaponType,
     ...(game._instantSkill && { instant: true, _showAt: 0 }),
+    ...(game.jobClass==='wizard'&&{spellElement:shot?.el||game._castingSpell?.element||classSpell(game.jobClass,game.player.spell).element}),
     ...(game.jobClass==='mrt_controller'&&target&&{signalDistance:Math.max(Math.abs(game.player.x-target.x),Math.abs(game.player.y-target.y))}),
     color: style.color, bright: style.bright, size, comboFinish,
     x: at.x, y: at.y - (stage === 'support' ? 2 : 9), angle: Math.atan2(aim.y - p.y, aim.x - p.x),

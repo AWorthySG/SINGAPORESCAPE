@@ -335,7 +335,7 @@ export function skillEffect(m, event, player) {
   const skill=ABILITY_BY_ID[id],motion=motionFor(cls,skill);
   m.group(x,.069,z,yaw+(hitting&&!motion ? .62*t : 0),()=>{
     if(motion){
-      motion(m,{skill,id,cls,field:event.field,index:event.hitIndex,total:event.hitCount,slot:skill.alternate?'T':skill.key,hit:hitting,distance:event.distance??player.reach??3,t,v:Math.sin(Math.PI*t),c:paint.ink,l:paint.light});
+      motion(m,{skill,id,cls,field:event.field,element:event.element,index:event.hitIndex,total:event.hitCount,slot:skill.alternate?'T':skill.key,hit:hitting,distance:event.distance??player.reach??3,t,v:Math.sin(Math.PI*t),c:paint.ink,l:paint.light});
       if(hitting&&skill.aoe)arc(m,0,tau,.18+Math.sqrt(t)*(skill.aoe-.18),.088*(1-t),paint,false);
       return;
     }

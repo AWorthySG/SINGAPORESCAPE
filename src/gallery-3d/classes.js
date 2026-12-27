@@ -1,3 +1,4 @@
+import { ELEMENTS, spellsFor } from '../data/magic.js';
 import { partners, duoSteps } from '../arena/teamViews.js';
 import { LINK_MS, RAID_BOSSES } from '../arena/islandRaid.js';
 import { greetings } from '../preview-3d/models/greeting.js';
@@ -172,6 +173,24 @@ export function classDetails(root,api){
   }
   el(root,'h2','',human(row.job.weapon)+' · '+row.group);
   actionButtons(root,api);
+  if(row.job.style==='magic'){
+    const spells=spellsFor(row.id),current=spells.find(sp=>sp.id===s.spell);
+    option(root,'Preview spell',[['','Use skill default'],...spells.map(sp=>[sp.id,sp.name+' · Lv '+sp.level])],
+      current?.id||'',value=>{
+        s.spell=value;
+        if(!s.move?.attack)move('attack');
+        else {api.update();api.viewer.seek(0);}
+      });
+    if(current){
+      const box=el(root,'div','card');
+      const element=ELEMENTS[current.element];
+      el(box,'strong','',current.name);
+      if(element?.effect)el(box,'p','',element.effect);
+      const costs=Object.entries(current.runes||{}).map(([id,n])=>n+' '+(ITEMS[id]?.name||human(id)));
+      el(box,'p','stat',costs.length?'Per cast · '+costs.join(' · '):'No rune cost');
+      el(box,'p','help','This preview spends no runes. Support skills keep their own effects.');
+    }
+  }
   el(root,'h3','','Skills');
   const options=el(root,'div','moves');
   for(const skill of row.job.skills) {

@@ -164,7 +164,7 @@ export function effectLayer(scene) {
         if(!scene.calm)scene.lamps.add(x,(hit?pt.y:p.y)+.624,z,e.comboFinish?2.61:1.738,colour,f*(e.comboFinish?.342:.227),false);
         m.group(0,hit?pt.y:p.y,0,0,()=>skillEffect(m,
           {x,z,yaw:e.angle!=null?Math.PI/2-e.angle:p.yaw,t,classId:e.jobClass||p.classId,
-            skillId:e.skillId,phase:e.stage,motif:e.motif,distance:e.signalDistance,field:scene.game.classField?.kind},p));
+            skillId:e.skillId,phase:e.stage,element:e.shot?.el||e.spellElement,motif:e.motif,distance:e.signalDistance,field:scene.game.classField?.kind},p));
         if(e.comboFinish&&(hit||e.stage==='support'))m.group(x,hit?pt.y:p.y,z,p.yaw,()=>{
           finish(m,t,colour,e.comboFinish==='boosted');
         });

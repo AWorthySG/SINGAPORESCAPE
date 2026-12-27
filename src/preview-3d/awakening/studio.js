@@ -28,7 +28,7 @@ export function effects(m,p,frame,range,shot) {
   const {yaw,classId,skillId}=p;
   const u=frame.u;
   const aim={x:Math.sin(yaw)*range,z:Math.cos(yaw)*range,y:.86};
-  const e={x:0,z:0,yaw,classId,skillId,distance:range,t:u,phase:'cast'};
+  const e={x:0,z:0,yaw,classId,skillId,element:shot?.element,distance:range,t:u,phase:'cast'};
   if(skillId)skillEffect(m,e,p);
   if(skillId==='shadow_clone'&&u>.166&&u<.963){
     const scale=.941*Math.min(1,(u-.166)*4.14,(.963-u)*4.386);

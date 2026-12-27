@@ -53,7 +53,7 @@ function animation(row,s,elapsed){
   const contacts=actionBeats(cast?.id,plan?.hits||HERO_CLIPS[weaponClipId(weapon,dual,s.variant)]?.hits,s.variant?({never_skip_leg_day:2,queue_marshal_b:3,karung_guni_b:5})[cast?.id]:undefined);
   if(plan?.kind==='combat'&&contacts!==plan.hits)plan.hits=contacts;
   const frame=plan||{kind:'combat',u:beat,hits:contacts};
-  const shot=attack&&frame.kind==='combat'?arenaVolley(id,weapon,cast?.id,null):null;
+  const shot=attack&&frame.kind==='combat'?arenaVolley(id,weapon,cast?.id,s.spell||null):null;
   const {kind,magic}=shot||{};
   const projectile=kind?{kind,color:magic?.color,form:magic?.form,element:magic?.el,roundId:s.roundId,ammo:s.ammo,
     burst:cast?burstSize(weapon,cast,dual,false):1}:null;
@@ -101,7 +101,11 @@ function stageHero(row,s,m,time,yaw,tilt,width,height){
   if(attack&&beat<1&&s.effects)effects(m,pose,frame,range,projectile);
   const w=target?5.682:cab?4.19:riding?3.554:attack&&projectile?4.733:pole?5.751:long?4.739:attack?3.911:2.984;
   const h=target?3.671:cab?3.267:pole?4.013:long?3.571:attack?3.151:2.641;
-  return space(width,height,yaw,tilt,Math.min(width/w,height/h),.907,dx*split,dz*split);
+  // Leave headroom for falling stones, arrows, judgement and lightning.
+  // Keep a fixed composition for the entire move, even when scrubbing.
+  const overhead=attack&&s.effects&&['wizard_meteor','chaos_storm','judgement','arrow_rain'].includes(cast?.id);
+  const lift=overhead?(cast.id==='arrow_rain'?.664:1.029):0;
+  return space(width,height,yaw,tilt,Math.min(width/w,height/(h+2*lift)),.907+lift,dx*split,dz*split);
 }
 export function select(row,look) {
   if(row.job)return dress({classId:row.id,action:'idle',variant:0,effects:true,target:true,period:3.2},look);
