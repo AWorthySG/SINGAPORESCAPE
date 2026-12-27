@@ -1,3 +1,4 @@
+import {forks} from './crooks.js';
 import {joint,shade,gem,bead,sides,gold,brass,gleam,cream,red,pink,teal,ice,blossom} from './forms.js';
 import {crown,lance,frill} from '../../preview-3d/models/groves/foliage.js';
 import {tau,sculpture,ink} from './finish.js';
@@ -51,25 +52,10 @@ function lattice(m,chip){
   m.frustum(0,.247,0,.218,.198,.021,0x783a79,14);
   gem(m,0,.251,.067,.068,ice);
 }
-function antlers(m,p,s){
-  const {c}=p;
-  for(const d of sides)for(let j=0;j<3;j++){
-    const x=d*(.104+j*.102),h=.343-.061*j;
-    const b=s.ghost?0x562248:0xae5523;
-    m.curve([[0,-.117,0,.091,c],[d*.113,.033,-.019,.076,c],[x,.128,-.067,.049,b],
-      [x-.061*d,.211,-.093,.042,b],[x+.044*d,h,-.061,.021,b]],9);
-    m.curve([[x,.114,-.071,.041,c],[x+.076*d,.162,-.06,.029,b],[x+.166*d,.169,-.086,.021,b],
-      [x+.203*d,.247,.034,.014,c]],7);
-    for(const i of [0,1]){
-      const X=i?x+.19*d:x+.041*d,y=i?.239:h;
-      m.group(X,y,i?.018:-.061,0,()=>frill(m,s.ghost?deep:lime,i?.137:.154,5,.246,d*j+i,true));
-    }
-  }
-}
 function canopy(m,p,s,chip){
   const {c}=p;
   if(s.pink)return lattice(m,chip);
-  if(s.ghost||s.bell)return antlers(m,p,s);
+  if(s.ghost||s.bell)return forks(m,p,s);
   const big=s.oak||s.banyan, n=big?9:6;
   for(let i=0;i<n;i++){
     if(chip&&i%3===0)continue;

@@ -125,12 +125,14 @@ export class Mesh {
       const mid=j=>(9*(b[j]+c[j])-a[j]-d[j])*.0625;
       path.push([mid(0),mid(1),mid(2),Math.max(0,mid(3)),b[4]],c);
     }
-    this.sweep(path,n);
+    // On painted curves, interpolate neighbouring knots. A hard edge
+    // belongs on a stripe or a piece of armour, not halfway up a root.
+    this.sweep(path,n,!!this.paint);
   }
   bandVertex(d,i,col) {
     this.vertex(d[i],d[i+1],d[i+2],d[i+3],d[i+4],d[i+5],col);
   }
-  sweep(rows,n=8) {
+  sweep(rows,n=8,blend=false) {
     // Only adjacent cross sections contribute to a strip. Reuse their
     // storage for all the ropes, rigging, claws and tails in this frame.
     const around=ring(n),size=around.length*6;
@@ -161,12 +163,14 @@ export class Mesh {
         band[d+3]=ex+u*slope;band[d+4]=ey+v*slope;band[d+5]=ez+w*slope;
       }
       const bandColour=this.paint?.(colour)?.mid??colour;
+      const end=blend&&rows[i][4]!=null?rows[i][4]:colour;
+      const tip=end===colour?bandColour:this.paint?.(end)?.mid??end;
       if(i) for(let t=0;t<size-6;t+=6) {
         if(p[3]>0) {
-          this.bandVertex(band,prev+t,bandColour);this.bandVertex(band,prev+t+6,bandColour);this.bandVertex(band,next+t+6,bandColour);
+          this.bandVertex(band,prev+t,bandColour);this.bandVertex(band,prev+t+6,bandColour);this.bandVertex(band,next+t+6,tip);
         }
         if(r>0) {
-          this.bandVertex(band,prev+t,bandColour);this.bandVertex(band,next+t+6,bandColour);this.bandVertex(band,next+t,bandColour);
+          this.bandVertex(band,prev+t,bandColour);this.bandVertex(band,next+t+6,tip);this.bandVertex(band,next+t,tip);
         }
       }
       prev=next;

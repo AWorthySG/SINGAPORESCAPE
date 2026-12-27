@@ -1,3 +1,4 @@
+import {stormTrain,stormCoat,stormPaw} from './squall.js';
 import {scroll} from './brush.js';
 import {joint,gem,badge,loop,bead,shade,sides,gold,brass,gleam,cream,ice,red,teal,pink,slate} from './forms.js';
 import {pad,tuft,ink,sculpture} from './finish.js';
@@ -9,7 +10,7 @@ function fit(m,p,s,chip) {
   const {c,k,accent}=p;
   const r=s.hunter?.249:s.cat?.298:.277;
   m.ellipsoid(0,0,0,r,.256,.429,c,16,10);
-  m.ellipsoid(0,-.059,.151,r*.834,.203,.316,s.hunter&&!s.ash?k:s.clock?gold:s.royal?c:cream,14,9);
+  m.ellipsoid(0,-.059,.151,r*.834,.203,.316,s.storm?0x333345:s.hunter&&!s.ash?k:s.clock?gold:s.royal?c:cream,14,9);
   if(chip)return;
   if(s.tiger||s.cloud||s.matron){
     for(const d of sides)for(let i=0;i<5;i++) {
@@ -37,8 +38,9 @@ function fit(m,p,s,chip) {
       });
     }
   }
+  if(s.storm)return stormCoat(m);
   if(s.hunter){
-    const hue=s.ash?accent:k,light=s.ash?0xd68bf5:s.storm?0x6e8abd:0xc06af2;
+    const hue=s.ash?accent:k,light=s.ash?0xd68bf5:0xc06af2;
     for(const d of sides)for(let i=0;i<5;i++){
       const z=.189-i*.116;
       m.group(d*(.144+.033*Math.sin(i)),.142,z,0,()=>{
@@ -46,11 +48,9 @@ function fit(m,p,s,chip) {
       },1,-.759-.11*i);
     }
     for(const d of sides)for(let i=0;i<3;i++){
-      const tint=s.storm?0x334062:s.ash?0x874996:0x794399;
+      const tint=s.ash?0x874996:0x794399;
       scroll(m,d*.181,.173-.029*i,.171-.156*i,d,.851,tint,light,-.193*d,d*1.217);
     }
-    if(s.storm)for(const d of sides)m.sweep([[.156*d,.186,-.257,.009,ice],[.227*d,.103,-.13,.014,ice],
-      [.242*d,.078,-.15,.015,ice],[.246*d,.029,-.003,.003,ice]],5);
   }
   if(s.jackal||s.matron||s.jasper||s.clock){
     for(let i=0;i<5;i++) {
@@ -71,6 +71,7 @@ function train(m,p,s,y){
   const {t,c,k,accent,drive,prep,beat}=p;
   const rise=.084*Math.sin(t*3.021),wave=.078*Math.sin(3.021*t-.476);
   const end=[.426+wave,.661+rise-.094*drive,-.397+.094*prep];
+  if(s.storm)return stormTrain(m,p,y,wave);
   if(s.moon){
     m.curve([[0,y,-.138,.259,teal],[.057,.231,-.332,.202,0x237fbb],[.267,.163,-.419,.156,0x64c3ed],
       [.431,.263,-.401,.128,0x4373b6],[.47,.46,-.387,.101,0x53bfdc],[...end,.067,ice]],12);
@@ -129,6 +130,7 @@ function claw(m,p,s,y,d,b){
     const polish=s.jasper||s.nian||s.clock;
     const nail=polish?gold:s.storm?ice:s.shadow?0xde9cff:s.ash?ink:cream;
     pad(m,x,h,z,.122,s.nian||s.moon?cream:c,nail,chip);
+    if(s.storm&&!chip)stormPaw(m,x,h,z,d);
     if(s.jackal||polish||s.harimau){
       const ring=s.jackal?slate:s.clock?teal:s.harimau?red:gold;
       m.frustum(x,h+.093,z-.057,.115,.102,.072,ring,11);
@@ -150,11 +152,8 @@ function claw(m,p,s,y,d,b){
 }
 function neck(m,p,s,y){
   const {c,beat,drive,prep}=p;
-  if(s.shadow||s.storm)for(const d of sides){
-    const wet=s.storm?0x627da4:0x9654c8;
-    scroll(m,d*.178,y+.211,-.232,d,1.04,wet,s.storm?ice:p.accent,d*(.073+.152*p.beat),d*.936);
-    if(s.storm&&!m.coarse)for(let j=0;j<3;j++)
-      m.ellipsoid(d*.339,y+.146+.094*j,-.213-.092*j,.02,.038,.022,ice,7,5);
+  if(s.shadow)for(const d of sides){
+    scroll(m,d*.178,y+.211,-.232,d,1.04,0x9654c8,p.accent,d*(.073+.152*p.beat),d*.936);
   }
   if(s.harimau||s.nian){
     m.frustum(0,y-.029,-.189,.334,.301,.071,red,14);
@@ -212,7 +211,7 @@ export function cat(m,p){
   const {drive,step,beat,prep}=p;
   const pounce=s.hunter?Math.sin(Math.PI*drive)*.069:0;
   const y=(s.hunter?.301:s.cat?.258:.366)+.044*Math.abs(step)-.056*prep+pounce;
-  const h=y+(s.royal?.411:s.hunter?.181:s.cat?.249:.28)+.039*beat-(s.hunter?.048:.029)*drive-.036*prep;
+  const h=y+(s.royal?.411:s.storm?.119:s.hunter?.181:s.cat?.249:.28)+.039*beat-(s.hunter?.048:.029)*drive-.036*prep;
   train(m,p,s,y);
   const body=chip=>m.group(0,y,-.104,0,()=>sculpture(m,'flanks/'+p.key+'/'+p.c+'/'+chip,q=>fit(q,p,s,chip)),
     1,s.hunter?.169+.16*prep-.131*drive:.057);

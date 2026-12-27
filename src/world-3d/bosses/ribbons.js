@@ -1,5 +1,6 @@
+import {glitter,rubyFins,lyre,ribbonHead} from './silverskin.js';
 import {scroll} from './brush.js';
-import {joint,bead,badge,shade,cream,pink,ice,teal,sides,gleam,gold,amethyst} from './forms.js';
+import {joint,bead,shade,pink,ice,sides,gleam,gold,amethyst} from './forms.js';
 import {ink,frown,gaze,blush,tuft,sculpture} from './finish.js';
 import {fin,fangs} from './fins.js';
 import {plume} from './flight.js';
@@ -57,9 +58,9 @@ function skyRay(m,p){
     });
   },1,.226*drive,.093*beat);
 }
-function streamer(m,p,voided,oar,chip){
+function streamer(m,p,chip){
   const {c,k,accent,beat}=p;
-  const rim=oar?0xff656e:voided?0xfc8ded:0xd482fc;
+  const rim=0xfc8ded;
   const span=chip?.113:.339;
   for(const d of sides){
     const rays=[];
@@ -68,18 +69,18 @@ function streamer(m,p,voided,oar,chip){
       const Z=.092-.288*u,X=d*(.103-.019*u);
       rays.push([[X,.064,Z],[X+d*(.043+Math.sin(2.82*u)*.432)*span,h*span*2.449+.054,Z-u*span*1.263]]);
     }
-    fin(m,rays,accent,rim,.012,voided?0x6d289e:oar?0xc92335:0x8d348b);
+    fin(m,rays,accent,rim,.012,0x6d289e);
     if(!chip)for(let i=0;i<(m.coarse?2:5);i++){
       const x=d*(.063+.031*i),a=.041+.102*i;
-      plume(m,x,.078-i*.016,.023,.052,.417-i*.02,voided?0x572895:accent,-d*a,-1.024-i*.103,rim,.212);
+      plume(m,x,.078-i*.016,.023,.052,.417-i*.02,0x572895,-d*a,-1.024-i*.103,rim,.212);
     }
-    if(voided&&!chip){
+    if(!chip){
       m.curve([[.091*d,.087,-.017,.019,accent],[.148*d,.236,-.183,.026,accent],[.177*d,.21,-.311,.014,rim],
         [.211*d,.256,-.409,.003,pink]],6);
     }
   }
 }
-function ribbonFace(m,p,voided,oar,big){
+function ribbonFace(m,p,big){
   const {c,k,accent,drive,beat}=p;
   const front=big?.276:.257;
   sculpture(m,'ribbon/'+p.key+'/'+c,q=>{
@@ -87,33 +88,22 @@ function ribbonFace(m,p,voided,oar,big){
     q.ellipsoid(0,-.066,.028,big?.224:.167,.114,.242,k,12,8);
     for(const d of sides){
       const x=big?.144:.116;
-      gaze(q,d*x,.056,.177,.044,1.29,voided?0x3b123e:ink,.698);
+      gaze(q,d*x,.056,.177,.044,1.29,0x3b123e,.698);
       blush(q,d*(x+.03),-.006,.133,.044,.937);
       q.curve([[d*.039,.066,.21,.012,c],[d*x,.106,.152,.036,shade(c,1.268)],
         [d*(x+.027),.136,.029,.022,accent],[d*(x+.053),.176,-.074,.002,accent]],7);
-      if(voided)for(let i=0;i<3;i++)bead(q,(x+.052)*d,i*.021,-.016-i*.053,.01,pink);
+      for(let i=0;i<3;i++)bead(q,(x+.052)*d,i*.021,-.016-i*.053,.01,pink);
     }
   });
   const jaw=chip=>{
-    if(voided){
-      m.group(0,big?-.026:-.013,.213,0,()=>fangs(m,p,big?.263:.151,chip,big?cream:accent,big),big?1.044:1,big?-.236:0);
-      if(!big&&!chip)for(const d of sides) {
-        const h=.061+.074*beat;
-        m.curve([[.114*d,-.056,.244,.022,accent],[.269*d,-.02,.289,.013,pink],
-          [.304*d,h,.266,.008,pink],[.273*d,h+.039,.196,.001,ice]],6);
-      }
-    }else{
-      frown(m,0,-.016,.262,.07);
-      if(!chip)for(const d of sides){
-        const h=.102*beat-.072*drive;
-        m.curve([[d*.062,-.023,front,.015,ink],[d*.131,-.107,.341,.014,oar?gold:amethyst],
-          [d*.142,-.223,.306,.012,oar?gold:0xc778e2],[d*.262,h-.319,.197,.008,oar?gold:amethyst],
-          [d*.301,h-.273,.049,.001,cream]],7);
-      }
+    m.group(0,big?-.026:-.013,.213,0,()=>fangs(m,p,big?.263:.151,chip,big?0xae497f:accent,big),big?1.044:1,big?-.236:0);
+    if(!big&&!chip)for(const d of sides) {
+      const h=.061+.074*beat;
+      m.curve([[.114*d,-.056,.244,.022,accent],[.269*d,-.02,.289,.013,pink],
+        [.304*d,h,.266,.008,pink],[.273*d,h+.039,.196,.001,ice]],6);
     }
   };
-  if(oar)jaw(false);
-  else joint(m,p,1,0,-.036,front,big?.188:.114,jaw);
+  joint(m,p,1,0,-.036,front,big?.188:.114,jaw);
 }
 
 export function ribbon(m,p) {
@@ -121,44 +111,32 @@ export function ribbon(m,p) {
   const {c,k,t,beat,drive,accent,prep}=p;
   const big=p.key==='void_jaws',oar=p.key==='abyssal_oarfish',voided=big||p.key==='void_eel_leviathan';
   const x=.202+.087*beat,y=.824-.233*drive+.039*prep,z=.148+.368*drive-.138*prep;
-  const flow=Math.sin(t*3.137)*.079;
-  const path=[[-.393+flow,.196,-.306,.026,k],[-.171,.119,-.29,.059,c],
-    [.166+flow,.129,-.151,.083,c],[.273+flow,.231,-.031,.103,c],[.179,.346,.048,.114,c],
-    [-.062,.412,.044,.119,c],[-.238,.506,.006,.128,c],[-.251-flow,.694-.091*drive,-.053,.132,c],
-    [-.116,.819-.166*drive,.018,.141,c],[x,y,z,.14,c]];
+  const flow=Math.sin(t*3.137)*.045;
+  const path=[[-.222+flow,.194,-.319,.047,k],[-.074,.114,-.29,.067,c],
+    [.16+flow,.117,-.181,.08,c],[.298+flow,.256,-.025,.096,c],[.188,.376,.047,.106,c],
+    [-.056,.436,.041,.117,c],[-.259,.536,.017,.118,c],[-.254-flow,.716-.091*drive,-.051,.123,c],
+    [-.111,.839-.166*drive,.016,.124,c],[x,y,z,.117,c]];
   joint(m,p,0,-.244,.592,.066,.149,chip=>{
-    m.curve(path,12);
-    const underside=path.map(([x,y,z,r])=>[x,y-r*.237,z+r*.416,r*.679,voided?shade(k,.847):k]);
-    m.curve(underside,10);
-    if(chip)return;
-    for(let i=1;i<path.length-1;i++){
-      const [x,y,z,r]=path[i];
-      if(voided) {
-        badge(m,x,y-.022,z+r*1.096,.031,i%2?pink:gold,4);
-        if(!m.coarse)for(let j=0;j<3;j++)bead(m,x+(j-1)*.043,y+r*.54,z+r*.847,.009,j%2?cream:ice);
-      } else {
-        m.group(x,y,z,0,()=>{
-          for(let j=-2;j<=2;j++){
-            const a=j*.583;
-            m.ellipsoid(r*.954*Math.sin(a),.011,r*.985*Math.cos(a),r*.314,r*.296,.018,
-              j%2?k:shade(c,1.127),8,6);
-          }
-        },1,0,i*.557);
-      }
-    }
+    glitter(m,path,oar,voided,big,chip);
   });
+  if(!voided){
+    if(oar) joint(m,p,1,path[0][0]-.114,path[0][1],path[0][2],.134,chip=>lyre(m,p,path,chip));
+    else lyre(m,p,path,false);
+    joint(m,p,2,-.133,.913-.171*drive,.057,.184,chip=>rubyFins(m,p,path,oar,chip));
+    m.group(x,y,z,1.057-.846*drive,()=>ribbonHead(m,p,oar),1,.294*drive-.011);
+    return;
+  }
   const end=chip=>{
     if(!chip)for(const d of sides){
-      const dye=voided?0x852fa2:oar?0x654baf:0xbe73dc;
+      const dye=0x852fa2;
       m.curve([[path[0][0]+.114,.147,-.286,.046,k],[path[0][0]-.014,.18,-.303,.066,dye],
         [path[0][0]-.123,.15+.112*d,-.273,.045,dye],
-        [path[0][0]-.223,.139+.112*d+.038*beat,-.33,.008,voided?pink:ice]],8);
+        [path[0][0]-.223,.139+.112*d+.038*beat,-.33,.008,pink]],8);
       plume(m,path[0][0],.213,-.318,.067,.254,d<0?accent:k,-d*.556,-1.097,accent);
-      if(voided)bead(m,path[0][0]+d*.086,.31,-.432,.034,pink);
+      bead(m,path[0][0]+d*.086,.31,-.432,.034,pink);
     }
   };
-  if(oar)joint(m,p,1,path[0][0],.209,-.383,.121,end);
-  else end(false);
+  end(false);
   joint(m,p,2,-.26,.856,.008,.157,chip=>{
     const shapes=path.slice(1,9).map(([x,y,z,r],i)=>{
       const [u,v]=path[i],[a,b]=path[i+2],ang=Math.atan2(b-v,a-u);
@@ -174,14 +152,14 @@ export function ribbon(m,p) {
     }
     if(!chip)for(let i=3;i<9;i++){
       const [a,b,h,r]=path[i],dir=i>6?1:-1;
-      const hue=oar?0xc93859:voided?0x8735be:0xb85aca;
-      const flare=big?.337:oar?.189:.213;
+      const hue=0x8735be;
+      const flare=big?.337:.213;
       m.curve([[a,b,h-.071,.053,hue],[a-.098,b+.059*dir,h-.133,.065,hue],
-        [a-.174,b+dir*(flare-.081),h-.127,.044,oar?0xff7473:voided?accent:0xffb2fb],
-        [a-.268,b+dir*flare,h-.19,.003,oar?0xe24063:voided?pink:cream]],8);
+        [a-.174,b+dir*(flare-.081),h-.127,.044,accent],
+        [a-.268,b+dir*flare,h-.19,.003,pink]],8);
     }
-    fin(m,rays,voided?0x532791:oar?0xc1284b:0xad4cc4,voided?pink:oar?0x832056:0xe4b6ff,.012,voided?accent:oar?0xff8155:k);
-    m.group(x,y,z,.816-.619*drive,()=>streamer(m,p,voided,oar,chip),1,.328*drive-.104);
+    fin(m,rays,0x532791,pink,.012,accent);
+    m.group(x,y,z,.917-.689*drive,()=>streamer(m,p,chip),1,.328*drive-.104);
   });
-  m.group(x,y,z,.816-.619*drive,()=>ribbonFace(m,p,voided,oar,big),1,.328*drive-.104);
+  m.group(x,y,z,.917-.689*drive,()=>ribbonFace(m,p,big),1,.328*drive-.104);
 }

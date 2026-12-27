@@ -101,7 +101,7 @@ export function fangs(m,p,r,chip,hue=cream,fang=false){
       rim.push([x,h,z,.016,hue]);
       if(chip&&(j%2===0||d<0))continue;
       const len=r*(fang?.546:.397)*(j%2?.69:1)*(d>0?1:.792);
-      m.sweep([[x,h,z,.021,hue],[x,h-d*len*.313,z+.007,.018,snow],
+      m.sweep([[x,h,z,.021,fang?0xf7bd65:hue],[x,h-d*len*.313,z+.007,.018,snow],
         [x*.953,h-d*len,z+.019,.001,cream]],7);
     }
     m.curve(rim,7);
