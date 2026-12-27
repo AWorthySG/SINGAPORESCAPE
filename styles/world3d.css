@@ -109,7 +109,7 @@
   overflow-y:auto; overscroll-behavior:contain;
 }
 #view-actions .camera-angles {
-  grid-column:1/-1; display:grid; grid-template-columns:1.1fr 1fr 1fr;
+  grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr;
   gap:3px; border-radius:14px; padding:3px; background:#132a36;
 }
 #view-actions .camera-angles button {
@@ -613,3 +613,18 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
 }
 .island-challenge .activity-textile:active { cursor: grabbing; }
 .island-panel .model-textile { margin: .25rem auto .9rem; }
+
+#view-actions [data-view="target"], #view-actions .camera-guide { grid-column:1/-1; }
+#view-actions .camera-guide {
+  font: 750 15px/1.28 Nunito, sans-serif;
+  color:#fff5d9;
+  margin:.13em .3em .31em;
+}
+@media(max-height:610px) {
+  #view-actions:not([hidden]) { width:min(352px,calc(100vw - 194px)); }
+  #view-actions .camera-angles { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media(max-height:610px) and (max-width:550px) {
+  #view-actions .camera-angles { grid-template-columns:1fr 1fr; }
+  #view-actions:not([hidden]) { width:min(235px,calc(100vw - 106px)); }
+}

@@ -1,3 +1,4 @@
+import { followRoute, lookAt } from './follow.js';
 import { Sightline } from './sightline.js';
 import { introCurve } from '../game/cinematics.js';
 import { motionOK, shakeAllowed } from '../render/juice.js';
@@ -6,7 +7,7 @@ import { surfaceAt, MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
 import { Camera, clamp } from '../preview-3d/camera.js';
 
 const step=RELIEF_STEP/TILE;
-const angles={explore:[.827,13.5],street:[.274,7.36],battle:[1.014,15.6]};
+const angles={explore:[.827,13.5],street:[.274,7.36],follow:[.391,6.323],battle:[1.014,15.6]};
 const tau=Math.PI*2;
 function clean(n,fallback) { return Number.isFinite(n)?n:fallback; }
 export function elevation(world,x,z) {
@@ -36,8 +37,15 @@ export class IslandView extends Camera {
   preset(name) {
     if (!Object.hasOwn(angles,name)) return;
     this.mode=name;
+    this.freeLook=0;
+    if(name==='follow'&&this.game)this.angle=lookAt(this,'route');
     [this.tilt,this.zoom]=angles[name];
     this.trackX=this.trackZ=this.trackZoom=0;
+    this.changed?.();
+  }
+  align(subject) {
+    this.angle=lookAt(this,subject)%tau;
+    this.freeLook=3670;
     this.changed?.();
   }
   snapshot() {
@@ -48,6 +56,7 @@ export class IslandView extends Camera {
     if(!state||!Object.hasOwn(angles,state.mode))return;
     const {angle,tilt,zoom,mode}=state;
     this.mode=mode;
+    this.freeLook=0;
     this.clearSight=state.clearSight!==false;
     this.angle=clean(angle,0)%tau;
     this.tilt=clamp(clean(tilt,angles[mode][0]),.26,1.312);
@@ -55,11 +64,11 @@ export class IslandView extends Camera {
     this.trackX=this.trackZ=this.trackZoom=0;
     this.changed?.();
   }
-  // Keep the player in frame even with bows while leaving aim and movement
-  // relative to the player's chosen bearing. Never orbit to chase a target.
+  // Ease the lens outward for long weapons. This adjustment preserves
+  // the bearing selected by the player or by the Follow preset.
   frameBattle(dt,x,z,w,h) {
     const game=this.game;
-    if (this.mode!=='battle'||game.photoMode||!motionOK(game)||game.story?.scene||game.cine?.held) {
+    if ((this.mode!=='battle'&&this.mode!=='follow')||game.photoMode||!motionOK(game)||game.story?.scene||game.cine?.held) {
       this.trackX=this.trackZ=this.trackZoom=0; return;
     }
     if (game.aim) return;
@@ -70,11 +79,14 @@ export class IslandView extends Camera {
       const a=p.x/TILE-x,b=(p.y+(p.lift||0))/TILE-z;
       const dist=Math.hypot(a,b);
       if (dist<18) {
-        const portion=Math.min(.367,2.7/Math.max(.01,dist));
+        const follow=this.mode==='follow';
+        const portion=follow?Math.min(.19,1.47/Math.max(.01,dist)):Math.min(.367,2.7/Math.max(.01,dist));
         dx=portion*a; dz=portion*b;
         const broad=foe.def?.boss||foe.siegeBuilding;
         const across=Math.abs(a*Math.cos(this.angle)-b*Math.sin(this.angle));
-        const demand=Math.max(dist*1.69,across*1.98*Math.min(h/w,1.4))+(broad?4.96:1.74);
+        const along=a*Math.sin(this.angle)+b*Math.cos(this.angle);
+        const demand=(follow?Math.max(dist*.86,along*2.161,across*1.918*Math.min(h/w,1.4)):
+          Math.max(dist*1.69,across*1.98*Math.min(h/w,1.4)))+(broad?4.96:1.74);
         out=clamp(demand-this.zoom,0,Math.min(7.2,24-this.zoom));
       }
     }
@@ -86,6 +98,7 @@ export class IslandView extends Camera {
   orbit(dx,dy) { this.transform(dx,dy,1); }
   magnify(factor) { this.transform(0,0,factor); }
   transform(dx,dy,factor) {
+    if(dx||dy)this.freeLook=3260;
     this.angle=(this.angle-dx*.009)%(Math.PI*2);
     this.tilt=clamp(this.tilt+dy*.006,this.game.photoMode?.1:.26,1.312);
     this.zoom=clamp(this.zoom*factor,this.game.photoMode?3.42:5.5,24);
@@ -98,6 +111,7 @@ export class IslandView extends Camera {
     const cx=camera.cx/TILE,cz=(camera.cy+lift)/TILE;
     if (this.world!==world||Math.hypot(cx-this.x,cz-this.z)>9)
       this.trackX=this.trackZ=this.trackZoom=0;
+    if(this.mode==='follow'&&motionOK(this.game))followRoute(this,dt);
     this.frameBattle(dt,cx,cz,w,h);
     const x=this.x=cx+this.trackX,z=this.z=cz+this.trackZ;
     const y=elevation(world,x,z);
@@ -148,7 +162,7 @@ export class IslandView extends Camera {
   // Convert a screen bearing into a bearing on the horizontal playfield.
   // Compensate for foreshortening without changing the joystick's strength.
   aimDirection(x,y) {
-    const k=y/Math.sin(this.tilt),d=Math.hypot(x,k)||1;
+    const k=y/Math.sin(this.pitch||this.tilt),d=Math.hypot(x,k)||1;
     return this.direction(x/d,k/d);
   }
   actorPoint(actor) {

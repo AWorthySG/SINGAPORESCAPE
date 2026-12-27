@@ -6,6 +6,13 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   const orbit=document.getElementById('view-orbit'), switcher=document.getElementById('view-switch');
   const key='aw-adventure-view', cameraKey='aw-adventure-camera';
   const presets=menu.querySelectorAll('[data-camera]');
+  const guide=menu.querySelector('.camera-guide');
+  const description={
+    explore:'Look down over the area around you.',
+    street:'See outfits and nearby buildings up close.',
+    follow:'Turn along routes and towards opponents. Steering and aiming hold the view steady.',
+    battle:'Keep your character and target in view without turning.'
+  };
   const cutaway=menu.querySelector('[data-view="sight"]');
   const atLaunch=document.querySelectorAll('#splash [data-world-view]');
   const note=document.getElementById('view-note');
@@ -20,6 +27,9 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   window.addEventListener('pagehide',rememberCamera);
   function markPreset() {
     const clear=renderer.three?.view.clearSight!==false;
+    const mode=renderer.three?.view.mode;
+    const text=description[mode]||'';
+    if(guide.textContent!==text)guide.textContent=text;
     cutaway.textContent=clear?'Clear view · On':'Clear view · Off';
     cutaway.setAttribute('aria-pressed',String(clear));
     for(const el of presets)
@@ -146,11 +156,22 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     const view=renderer.three?.view;
     if (!button||!view) return;
     if (button.dataset.camera) { view.preset(button.dataset.camera); markPreset(); }
+    if (['behind','front','target'].includes(action)){
+      if(action==='target'&&!game.player.target?.alive){
+        game.msg('Select a target to face it.','system');return;
+      }
+      view.align(action);menu.hidden=true;refresh();
+    }
     if (action==='sight') { view.clearSight=!view.clearSight; markPreset(); rememberCamera(); changed(); }
     if (action==='north') { view.reset(); markPreset(); }
     if (action==='in'||action==='out') view.magnify(action==='in'?.82:1.22);
     if (action==='higher'||action==='lower') view.orbit(0,action==='higher'?26:-26);
     if (action==='close') { menu.hidden=true; refresh(); launcher.focus(); }
+  });
+  menu.addEventListener('keydown',e=>{
+    if(e.key!=='Escape')return;
+    e.preventDefault();e.stopPropagation();
+    menu.hidden=true;refresh();launcher.focus();
   });
   document.addEventListener('pointerdown',e=>{
     if (menu.hidden||launcher.contains(e.target)||menu.contains(e.target)) return;

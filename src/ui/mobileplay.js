@@ -71,7 +71,7 @@ function swipeTabs(ui) {
 
 function controller(ui) {
   const game = ui.game;
-  let movement, index = -1, buttons = 0, armed = false, idleTimer;
+  let movement, index = -1, buttons = 0, armed = false, idleTimer, cameraAt = 0;
   const stopIdle = () => {
     if (idleTimer != null) window.clearTimeout(idleTimer);
     idleTimer = null;
@@ -80,6 +80,7 @@ function controller(ui) {
     stopIdle();
     movement?.setController(0, 0);
     index = -1;
+    cameraAt = 0;
     buttons = 0;
     armed = false;
   };
@@ -155,10 +156,16 @@ function controller(ui) {
       y = pad.axes[1] || 0;
       if (x * x + y * y < .04) x = y = 0;
     }
+    // Reserve the click for the fifth ability. A radial dead zone lets
+    // the right stick aim the camera independently of the movement stick.
+    const view = !game.pvpScene && !game.aim && !game.photoMode && game.camera?.view3d;
+    const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0;
+    const tilt = view && !(down & (1 << 11)) ? Math.hypot(rx, ry) : 0;
+    const orbiting = tilt > .22;
     // A button used to pair the device or dismiss a dialog must never
     // spend an item, start a battle or steer the character on return.
-    if (!armed) { armed = !down && !x && !y; return; }
-    if (pressed || x || y) ui.noteControllerInput?.();
+    if (!armed) { armed = !down && !x && !y && !orbiting; return; }
+    if (pressed || x || y || orbiting) ui.noteControllerInput?.();
     if (pressed & 2 && !typing(document.activeElement) && !game.story?.scene && !game.photoMode) {
       if (!closeTopWindow(ui) && !blocked()) game.cancelManualTravel?.();
       movement.setController(0, 0);
@@ -167,9 +174,16 @@ function controller(ui) {
     }
     if (blocked()) {
       movement.setController(0, 0);
-      if (x || y) armed = false;
+      if (x || y || orbiting) armed = false;
+      cameraAt = 0;
       return;
     }
+    if (orbiting) {
+      const now = performance.now(), elapsed = cameraAt ? Math.min(55, now - cameraAt) : 16;
+      const strength = Math.pow(Math.min(1, (tilt - .22) / .78), 1.4) * elapsed / tilt;
+      cameraAt = now;
+      view.orbit(rx * strength * .274, ry * strength * .202);
+    } else cameraAt = 0;
     const scale = Math.max(1, Math.hypot(x, y));
     movement.setController(x / scale, y / scale);
     if (!pressed) return;

@@ -6374,7 +6374,7 @@ export class UI {
       const guide = group.appendChild(document.createElement('p'));
       guide.className = 'set-hint';
       const fifth = vehiclePassive(this.game.jobClass) ? 'Your vehicle is always active.' : 'Click the right stick for skill 5.';
-      guide.textContent = `Pair a standard controller, press a button and release it. Move with the left stick or D-pad. A interacts, B goes back, X attacks and Y changes target. LB, RB, LT and RT use skills 1–4. ${fifth} Merchants can click the left stick to cycle companion commands. Select uses the quick slot. Start toggles the menu. Use touch or mouse inside menus.`;
+      guide.textContent = `Pair a standard controller, press a button and release it. Move with the left stick or D-pad. Tilt the right stick to turn the 3D world camera. A interacts, B goes back, X attacks and Y changes target. LB, RB, LT and RT use skills 1–4. ${fifth} Merchants can click the left stick to cycle companion commands. Select uses the quick slot. Start toggles the menu. Use touch or mouse inside menus.`;
     }
     // Tapping the dim space around a window closes it (windowease.js); some prefer the ✕ alone.
     row('Tap outside a window to close it', () => this.game.tapClose !== false, () => toggleTapClose(this.game));
