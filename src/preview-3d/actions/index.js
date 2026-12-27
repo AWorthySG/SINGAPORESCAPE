@@ -20,7 +20,10 @@ import { archer,ranger } from './archery.js';
 
 import { pistoler,sniper } from './gunplay.js';
 
+import { dancer,ninja } from './silk.js';
+
 const catalogue={
+  dancer,ninja,
   pistoler,sniper,
   archer,ranger,
   brawler,monk,merchant,
@@ -38,6 +41,8 @@ const catalogue={
   firefighter,staff_nurse,wildlife_rescuer,
 };
 export function motionFor(cls,skill){
-  if(!skill||skill.kind==='passive'||skill.cls!==cls||!Object.hasOwn(catalogue,cls))return;
+  if(!skill||skill.kind==='passive'||!Object.hasOwn(catalogue,cls))return;
+  if(!skill.cls&&cls==='dancer'&&['crack','tempo','brace','grand_finale'].includes(skill.id))return dancer;
+  if(skill.cls!==cls)return;
   return catalogue[cls];
 }

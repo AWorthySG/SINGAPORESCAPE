@@ -76,9 +76,9 @@ function stageHero(row,s,m,time,yaw,tilt,width,height){
   const long=attack&&(pole||id==='gladiator'||id==='samurai'||id==='juggernaut');
   const split=target?.5:attack&&projectile?.239:pole?.451:long?.298:attack?.126:0;
   const dx=range*Math.sin(angle),dz=range*Math.cos(angle);
-  const r=target?2.51:cab?1.754:riding?1.362:pole?1.581:long?1.326:1.036;
+  const r=target?2.51:cab?1.754:riding?1.362:cast?.id==='shadow_clone'?1.468:pole?1.581:long?1.326:1.036;
   const pose={time,trails:s.effects,emote:s.emote,reaction:elapsed,classId:id,skillId:cast&&beat<1?cast.id:null,walk,dodge,
-    yaw:angle,x:0,z:0,travel:walk*time,steer:riding&&walk?.176*Math.sin(time*3):0,
+    yaw:angle,x:0,z:0,reach:range,travel:walk*time,steer:riding&&walk?.176*Math.sin(time*3):0,
     kit:onFoot?{...s.kit,armed:false}:s.kit,onFoot,vehicle:riding,
     ...(attack?contactPose(beat,contacts):{swing:0})};
   // The attack, impact and reaction use one timeline, including multi-hit

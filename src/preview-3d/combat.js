@@ -24,7 +24,7 @@ function heal(g,amount) {
 
 function effect(g,at,action,phase) {
   g.bursts.push({...point(at),kind:'skill',classId:action.classId,skillId:action.skillId,
-    yaw:action.from?.yaw??g.player.yaw,t:0,phase});
+    hitIndex:action.hitIndex,hitCount:action.hitCount,yaw:action.from?.yaw??g.player.yaw,t:0,phase});
 }
 
 function nearby(g,centre,radius,exclude) {
@@ -176,7 +176,7 @@ function release(g,a) {
   const ride=job.ride;
   const run=ride?.firstHit&&e.hp===e.max ? 1+ride.firstHit : ride?.execute&&e.hp<=ride.execute*e.max ? 2:1;
   const mastery=1+.03*g.drill.chi+.05*g.drill.rhythm+(prepared?.bonus||0);
-  const hit={job,classId:job.id,skillId,skill,critical,hitIndex:a.index,prepared,
+  const hit={job,classId:job.id,skillId,skill,critical,hitIndex:a.index,hitCount:skillId==='arrow_rain'?strike.hits:a.count,prepared,
     from:{...point(g.player),yaw:g.player.yaw},power:base*crit*reach*run*mastery*(1+mod(g,'dmg'))*(a.execute?2:1),
     leech:mod(g,'lifesteal')+(job.id==='paladin'?.15:job.id==='priest'?.08:0),
     pierce:mod(g,'pierce')+(strike?.pierce||0)};

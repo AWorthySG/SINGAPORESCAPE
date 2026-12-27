@@ -163,14 +163,27 @@ function ribbon(m,p) {
     m.rod(0,0,0,0,.202,.142,.048,leather);
     bead(m,0,.202,.142,.069,edge);
     const lash=[[0,.202,.142,.042,primary]];
+    // A wave unrolls from the grip. At contact the tip meets the actual
+    // reach, with slack in the middle for close targets. Alternate the
+    // lead on each lash of the finale instead of teleporting the rope.
+    const range=Math.min(3.29,Math.max(1.113,p.reach??2.276));
+    const strike=!folding&&slot!=='T';
+    const snap=strike?ease(t,.344,.529)-ease(t,.542,.737):0;
+    const lead=slot==='B'&&p.hit%2?-1:1;
+    const slack=Math.max(.05,2.3-range)*.284;
     for (let i=1;i<=25;i++) {
       const f=i/25,a=side*(angle*(u-.48)-f*.898);
-      const w=folding?.132:high?.76:2.285;
+      const w=folding?.132:high?.76:Math.min(2.285,range*.791);
       const release=f*w*v;
       const curve=5.92*f;
-      const x=-.157+.158*Math.cos(curve)+Math.sin(a)*release;
-      const y=.202+.271*Math.sin(curve)-.366*f+.187*r+(high?.921:.277)*v*Math.sin(3.14*f);
-      const z=.142+.206*Math.sin(f*Math.PI)+.24*f+Math.cos(a)*release;
+      const wave=Math.sin(f*Math.PI),pull=snap*f;
+      const left=lead*Math.sin(a)*release;
+      const x=(-.157+.158*Math.cos(curve)+left)*(1-pull)
+        +(-hand[0]+lead*slack*wave)*pull;
+      const raw=.202+.271*Math.sin(curve)-.366*f+.187*r+(high?.921:.277)*v*wave;
+      const y=raw*(1-pull)+(.871-hand[1]+wave*(slack+.143))*pull;
+      const z=.142+.206*wave+.24*f+Math.cos(a)*release*(1-snap)
+        +f*(range-hand[2]-.382)*snap;
       lash.push([x,y,z,.043-.03*f,i%5===0?edge:primary]);
       if(leatherwork?.rank>=2&&i%5===0)bead(m,x,y,z,.048-.031*f,leatherwork.gem);
     }

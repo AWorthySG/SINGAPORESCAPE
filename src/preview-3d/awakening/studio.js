@@ -1,5 +1,6 @@
 import { ABILITY_BY_ID } from '../../data/abilities.js';
 import { hero } from '../actors.js';
+import { shadowTwin } from '../models/company.js';
 import { dummy } from '../dummy.js';
 import { projectile, skillEffect } from '../combat-effects.js';
 import { CLASS_BY_ID } from '../../data/classRoster.js';
@@ -29,6 +30,12 @@ export function effects(m,p,frame,range,shot) {
   const aim={x:Math.sin(yaw)*range,z:Math.cos(yaw)*range,y:.86};
   const e={x:0,z:0,yaw,classId,skillId,distance:range,t:u,phase:'cast'};
   if(skillId)skillEffect(m,e,p);
+  if(skillId==='shadow_clone'&&u>.166&&u<.963){
+    const scale=.941*Math.min(1,(u-.166)*4.14,(.963-u)*4.386);
+    m.group(0,0,0,yaw,()=>{
+      m.group(-.89,.023,-.21,0,()=>shadowTwin(m,()=>hero(m,{...p,time:p.time-.136,swing:p.swing*.815})),scale);
+    });
+  }
   if(frame.kind!=='combat')return;
   const contacts=frame.hits?.length?frame.hits:[.53];
   for(let i=0;i<contacts.length;i++) {
@@ -70,7 +77,7 @@ export function replay(m,s,time,yaw,tilt,width,height,read=practice) {
   const angle=1.332;
   const x=range*Math.sin(angle)/2,z=range*Math.cos(angle)/2;
   const p={classId:id,trails:s.effects!==false,skillId:u<1?skill.id:null,time,yaw:angle,tool:cls.weapon,kit,
-    x:-x,z:-z,y:0,vehicle,...contactPose(u,frame.hits)};
+    x:-x,z:-z,y:0,reach:range,vehicle,...contactPose(u,frame.hits)};
   const aim={x,y:0,z};
   const at=frame.hits?.[0]??.53;
   const delta=u-at-(shot?Math.min(.263,(1-at)*.674):0);
