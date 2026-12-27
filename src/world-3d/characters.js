@@ -17,7 +17,7 @@ import { HERO_CLIPS } from '../render/heroanim.js';
 import { spawnFx } from '../render/combatfx.js';
 import { HURT_MS, spawnPose, worldCreatureScale } from '../render/creatureanim.js';
 import { labelMode, npcNameVisible, questNpcIds } from '../render/worldlabels.js';
-import { speciesFor, creature } from './wildlife.js';
+import { speciesFor, creature, creaturePhase } from './wildlife.js';
 import { partFrame, projectParts } from './bossParts.js';
 import { menuItem, serveDish } from './kitchen/menu.js';
 import { elevation } from './view.js';
@@ -166,9 +166,12 @@ function locals(scene,row) {
   const model=speciesFor(n);
   const parts=(boss||n.champion)?partFrame(scene,n):null;
   const calling=n.raidResident&&n.callUntil>game.tickCount;
-  const moving=walk||swing||hurt||dying||calling||n.windup;
+  const telegraph=!!(n.windup||n.castT>0||n.mech?.type==='cast');
+  const moving=walk||swing||hurt||dying||calling||telegraph;
   const essential=speaking||focused||parts||n.arenaGhost||heroAlly&&swing;
-  const detail=essential||(d<(moving||boss?11:6.6)&&scene.detail<scene.actorBudget&&figures.count<scene.vertexBudget);
+  const acting=(telegraph||calling||swing||dying)&&d<13&&scene.acting<scene.actorBudget;
+  if(acting)scene.acting++;
+  const detail=essential||acting||(d<(moving||boss?11:6.6)&&scene.detail<scene.actorBudget&&figures.count<scene.vertexBudget);
   if(detail)scene.detail++;
   row.detail=!!detail;
   let w=show,h=show,box;
@@ -190,13 +193,21 @@ function locals(scene,row) {
       figures.coarse=0;
     } else {
       const family=heroAlly?'worthling':model?.name||model?.key||n.def.family||n.npcId;
-      const key='npc/'+family+'/'+n.def.color+'/'+(n.def.fieldTint||'');
-      const bob=scene.calm?0:walk?.043*Math.abs(Math.sin(t*11)):.013*Math.sin(t*3.6);
+      // Never bake a wind-up, alarm or phase into the resting pose shared
+      // by the next member of a flock. Combat states have separate models.
+      const key='npc/'+family+'/'+n.def.color+'/'+(n.def.fieldTint||'')+
+        (telegraph?'/ready':'')+(calling?'/call':'')+'/'+creaturePhase(n);
+      const rate=heroAlly||family==='wild_boar'?13:family==='chicken'?18:family==='guide'?10:14;
+      const stride=t*rate*2/Math.PI;
+      const phase=stride-Math.floor(stride/4)*4;
+      const bob=scene.calm?0:walk?.027*Math.abs(Math.sin(t*rate)):.013*Math.sin(t*3.6);
       const push=scene.calm?0:.156*Math.sin(swing*Math.PI)-.096*hurt;
-      instances.put(key,m=>{
-        if (heroAlly) worthling(m,{});
-        else creature(m,model,n,0,0,0,0);
-      },x+push*Math.sin(yaw),y+bob,z+push*Math.cos(yaw),yaw,s);
+      const render=(m,time=0,pace=0)=>{
+        if(heroAlly)worthling(m,{time,walk:pace});
+        else creature(m,model,n,time,pace,0,0,calling);
+      };
+      const sample=walk&&!scene.calm&&!telegraph&&!calling&&d<20?(m,a)=>render(m,a/rate,1):null;
+      instances.put(key,render,x+push*Math.sin(yaw),y+bob,z+push*Math.cos(yaw),yaw,s,0,0,phase,sample);
     }
   } else {
     const pic=art.npc(n,game);
@@ -249,7 +260,7 @@ function locals(scene,row) {
 export function characters(scene) {
   const {game,view}=scene;
   const near=game.viewportNpcs?game.viewportNpcs(...scene.bounds):game.nearbyNpcs();
-  scene.detail=0;
+  scene.acting=scene.detail=0;
   scene.actorBudget=game.lowFx?3:game.fxTrim||scene.small?6:game.photoMode?21:13;
   scene.vertexBudget=game.lowFx?34000:game.fxTrim||scene.small?64000:152000;
   // Sort a separate list. The simulation's candidate order is also used
@@ -275,7 +286,7 @@ export function characters(scene) {
     // without repeatedly exchanging the last animated-model slot.
     row.priority=row.range2-(row.detail&&scene.now-row.last<125?2.62:0)
       -(n.target===game.player||n.allyTarget?38:0)
-      -(n.windup||n.raidResident&&n.callUntil>game.tickCount?28:0)-(n.def.boss?44:0);
+      -(n.windup||n.castT>0||n.raidResident&&n.callUntil>game.tickCount?28:0)-(n.def.boss?44:0);
     row.last=scene.now;
     actors.push(row);
   }

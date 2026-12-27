@@ -38,16 +38,23 @@ export function bindMesh(gl,buffer) {
 // constant supplied by a rigid actor has a zero there by WebGL convention.
 // Use the same displacement in the sun atlas so shadows follow the leaves.
 export const placeInWorld=`
-  attribute vec4 turn;
+  attribute vec4 turn, origin;
+  attribute vec4 stepX, stepY, stepZ;
   vec3 posed(vec3 p) {
+    // XYZ origins default to a fourth component of one. Only a walking
+    // instance carries a cyclic phase in the interval [2,6).
+    if (origin.w>=2.) {
+      vec4 d=abs(vec4(2.,3.,4.,5.)-origin.w);
+      vec4 mixSteps=max(vec4(0.),vec4(1.)-min(d,4.-d))*.5;
+      p+=vec3(dot(stepX,mixSteps),dot(stepY,mixSteps),dot(stepZ,mixSteps));
+    }
     vec3 q=vec3(turn.x*p.x+turn.y*p.z,length(turn.xy)*p.y,-turn.y*p.x+turn.x*p.z);
     q.xz+=vec2(.929,.369)*turn.z*max(q.y-.064,0.);
-    return q+origin;
+    return q+origin.xyz;
   }
 `;
 const vertex=sun=>`
   attribute vec3 position, normal, colour;
-  attribute vec3 origin;
   ${placeInWorld}
   uniform vec3 eye, right, up, forward;
   ${sun?.vertex||''}
@@ -130,7 +137,7 @@ const fragment=sun=>`
 export class Painter {
   constructor(gl,sun=null) {
     this.gl=gl; this.sun=sun;
-    this.p=program(gl,vertex(sun),fragment(sun),['position','normal','colour','origin','turn']);
+    this.p=program(gl,vertex(sun),fragment(sun),['position','normal','colour','origin','turn','stepX','stepY','stepZ']);
     this.stencil=gl.getContextAttributes().stencil;
     this.u=uniforms(gl,this.p,'eye right up forward focal outline ink tint parallelView sunGrid canopy softness mist haze clipFloor lamps lampGrid leadWindow otherWindow');
   }

@@ -1,3 +1,4 @@
+import { Steps, stepsOn, stepsOff } from './stride.js';
 import { Mesh } from '../preview-3d/mesh.js';
 import { bindMesh, program, uniforms, viewpoint } from '../preview-3d/paint.js';
 import { elevation } from './view.js';
@@ -24,7 +25,7 @@ class StationaryMesh {
     this.small=new Uint16Array(n);
     if(this.wide&&n>65535)this.large=new Uint32Array(n);
   }
-  upload(gl,mesh){
+  upload(gl,mesh,steps){
     const n=mesh.count,raw=mesh.data;
     this.grow(n);
     const {pos,normal,bytes,words,recent}=this;
@@ -42,13 +43,14 @@ class StationaryMesh {
         const slot=(Math.imul(a,16777619)^Math.imul(u,73856093)^Math.imul(w,83492791)^words[k+3])>>>22;
         const old=recent[slot];
         if(old>=0&&a===words[old]&&u===words[old+1]&&w===words[old+2]&&
-          words[k+3]===words[old+3]&&words[k+4]===words[old+4]){
+          words[k+3]===words[old+3]&&words[k+4]===words[old+4]&&(!steps||steps.equal(old/5,v))){
           indices[v]=old/5;
           continue;
         }
         recent[slot]=k;
         indices[v]=out;
       }
+      steps?.move(out,v);
       out++;
     }
     const buffer=gl.createBuffer();
@@ -62,6 +64,7 @@ class StationaryMesh {
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices.subarray(0,n),gl.STATIC_DRAW);
       model.bytes+=indices.BYTES_PER_ELEMENT*n;
     }
+    steps?.upload(gl,model,out);
     return model;
   }
 }
@@ -92,26 +95,36 @@ export class Instances {
     this.frame=0;
     this.ext=gl.getExtension('ANGLE_instanced_arrays');
     this.stream=gl.createBuffer();
-    this.transforms=new Float32Array(7*512);
+    this.transforms=new Float32Array(8*512);
+    this.steps=new Steps();
   }
   begin(scene) {
     this.list.length=0; this.frame++;
     this.view=scene.view;
     this.compact=scene.small||scene.game.lowFx||scene.game.desktopEco;
     this.qty=0;
+    this.bakeSteps=true;
   }
-  put(key,draw,x,y,z,yaw=0,scale=1,lean=0,cut=0) {
+  put(key,draw,x,y,z,yaw=0,scale=1,lean=0,cut=0,phase=0,sample=null) {
     const {gl,items,bake,view}=this;
     const dx=view.x-x,dz=view.z-z;
     const far=dx*dx+dz*dz>(this.compact?88:180);
-    const id=far?'far/'+key:key;
+    let id=far?'far/'+key:key;
+    // Limit the cost of turning towards an entire new crowd. Learn one
+    // stride per frame. Reuse the neutral model until a slot is free.
+    if(sample){
+      const walk='walk/'+id;
+      if(this.bakeSteps||items.has(walk))id=walk;
+      else sample=null;
+    }
     let model=items.get(id);
     if(!model) {
       bake.reset();
       bake.coarse=far?2:1;
       draw(bake);
       if(!bake.count)return false;
-      model=this.packer.upload(gl,bake);
+      if(sample)this.bakeSteps=false;
+      model=this.packer.upload(gl,bake,sample&&this.steps.capture(bake,sample));
       this.bytes+=model.bytes;
     }
     if(model.frame!==this.frame){
@@ -120,7 +133,7 @@ export class Instances {
       model.at.length=0;
       this.list.push(model);
     }
-    model.at.push(x,y,z,Math.cos(yaw)*scale,Math.sin(yaw)*scale,lean,1+cut);
+    model.at.push(x,y,z,model.steps?2+phase:1,Math.cos(yaw)*scale,Math.sin(yaw)*scale,lean,1+cut);
     this.qty++;
     return true;
   }
@@ -134,14 +147,15 @@ export class Instances {
       if(old.frame===frame)break;
       gl.deleteBuffer(old.buffer);
       if(old.faces)gl.deleteBuffer(old.faces);
+      if(old.steps)gl.deleteBuffer(old.steps);
       this.bytes-=old.bytes;
       items.delete(key);
     }
     if(!this.ext)return;
-    if(this.transforms.length<this.qty*7)this.transforms=new Float32Array(this.qty*8);
+    if(this.transforms.length<this.qty*8)this.transforms=new Float32Array(this.qty*10);
     let n=0;
     for(const model of this.list){
-      if(model.at.length<=7)continue;
+      if(model.at.length<=8)continue;
       model.offset=n*4;
       this.transforms.set(model.at,n);
       n+=model.at.length;
@@ -157,32 +171,36 @@ export class Instances {
   render(depth) {
     const {gl,list,ext}=this;
     if(depth) {gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);}
-    for(const {buffer,count,faces,type,at} of list){
-      if(ext&&at.length>7||!count)continue;
+    for(const {buffer,count,faces,type,at,steps} of list){
+      if(ext&&at.length>8||!count)continue;
       bindPacked(gl,buffer,depth);
       if(faces)gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faces);
-      for(let i=0;i<at.length;i+=7){
-        gl.vertexAttrib3f(3,at[i],at[i+1],at[i+2]);
-        gl.vertexAttrib4f(4,at[i+3],at[i+4],at[i+5],at[i+6]);
+      if(steps)stepsOn(gl,steps);
+      for(let i=0;i<at.length;i+=8){
+        gl.vertexAttrib4f(3,at[i],at[i+1],at[i+2],at[i+3]);
+        gl.vertexAttrib4f(4,at[i+4],at[i+5],at[i+6],at[i+7]);
         if(faces)gl.drawElements(gl.TRIANGLES,count,type,0);
         else gl.drawArrays(gl.TRIANGLES,0,count);
       }
+      if(steps)stepsOff(gl);
     }
     if(!ext||this.qty===list.length)return;
     for(let i=3;i<=4;i++){
       gl.enableVertexAttribArray(i);
       ext.vertexAttribDivisorANGLE(i,1);
     }
-    for(const {buffer,count,faces,type,offset,at} of list){
-      if(at.length<=7||!count)continue;
+    for(const {buffer,count,faces,type,offset,at,steps} of list){
+      if(at.length<=8||!count)continue;
       gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
-      gl.vertexAttribPointer(3,3,gl.FLOAT,false,28,offset);
-      gl.vertexAttribPointer(4,4,gl.FLOAT,false,28,offset+12);
+      gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,offset);
+      gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,offset+16);
       bindPacked(gl,buffer,depth);
+      if(steps)stepsOn(gl,steps);
       if(faces){
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faces);
-        ext.drawElementsInstancedANGLE(gl.TRIANGLES,count,type,0,at.length/7);
-      }else ext.drawArraysInstancedANGLE(gl.TRIANGLES,0,count,at.length/7);
+        ext.drawElementsInstancedANGLE(gl.TRIANGLES,count,type,0,at.length/8);
+      }else ext.drawArraysInstancedANGLE(gl.TRIANGLES,0,count,at.length/8);
+      if(steps)stepsOff(gl);
     }
     for(let i=3;i<=4;i++){
       ext.vertexAttribDivisorANGLE(i,0);

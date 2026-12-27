@@ -142,13 +142,15 @@ export function speciesFor(n) {
   const key=n.def.family||n.npcId;
   return Object.hasOwn(species,key)?species[key]:null;
 }
+export const creaturePhase=n=>n.def.summit?bossPhase(n)?.number||1:n.enraged?2:1;
+
 export function creature(m,model,n,time,walk,swing,hurt,calling=false,parts=null,gesture=null) {
   const key=model.key||n.def.family||n.npcId;
   const tint=pigment(n.def.fieldTint,pigment(n.def.color,0x916748));
   const c=hurt>.4?shade(tint,1.37):shade(tint,1.069);
   const hit=Math.max(0,1-Math.abs(swing-.54)*3.16);
   const p={time,t:time,c,k:shade(c,1.492),key,step:Math.sin(time*14)*walk,walk,swing,hurt,hit,
-    windup:!!(n.windup||n.cast),calling,parts,gesture,phase:n.def.summit?bossPhase(n)?.number||1:n.enraged?2:1};
+    windup:!!(n.windup||n.castT>0||n.mech?.type==='cast'),calling,parts,gesture,phase:creaturePhase(n)};
   model.draw(m,p);
   if (parts) anatomyAnchors(m,p,model.w,model.h);
 }

@@ -46,7 +46,7 @@ export const sampleFragment=`
   }
 `;
 const vertex=`
-  attribute vec3 position,origin;
+  attribute vec3 position;
   ${placeInWorld}
   ${sampleVertex}
   void main() {
@@ -68,7 +68,7 @@ export class Sun {
     this.gl=gl;
     this.lanterns=new Lanterns(gl);
     this.vertex=sampleVertex; this.fragment=sampleFragment;
-    this.p=program(gl,vertex,fragment,['position','normal','colour','origin','turn']);
+    this.p=program(gl,vertex,fragment,['position','normal','colour','origin','turn','stepX','stepY','stepZ']);
     this.u=uniforms(gl,this.p,'sunGrid');
     this.tex=gl.createTexture();
     this.grid=[0,0,0];
