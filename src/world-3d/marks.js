@@ -1,7 +1,7 @@
 import { Mesh } from '../preview-3d/mesh.js';
 import { bindMesh, program, uniforms, viewpoint } from '../preview-3d/paint.js';
 import { inHazard } from '../game/bossmech.js';
-import { jobStation,queueField } from './jobFields.js';
+import { jobStation,queueField,manualCue } from './jobFields.js';
 import { jobPosition } from '../game/jobs/index.js';
 import { skillPreviewLabel } from '../render/skillPreview.js';
 import { directions } from './directions.js';
@@ -161,6 +161,7 @@ export class Marks {
       this.ring(at.x+.5,at.y+.5,.316,c,.084);
       jobStation(this.scene,at);
     }
+    if(!at&&!game.aim&&!game.pvpScene&&!game.arenaDuel)manualCue(this.scene);
     for (const h of game.hazards||[]) this.hazard(h);
     if (game.aim&&p.alive) this.aim(game.aim);
   }

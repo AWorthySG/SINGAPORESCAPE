@@ -66,6 +66,17 @@ const nextBeat = ctx => ctx.s.replyAt === ctx.now && onBeat(ctx);
 const replyKey = ctx => ctx.s.note === 'X' ? 'C' : 'X';
 const duet = ctx => nextBeat(ctx) && (ctx.key === 'B' || ctx.key === replyKey(ctx));
 
+// Feed the stage display from the very same beat as the damage resolver.
+export function beatCue(game,s){
+  const now=game.tickCount,ctx={game,s,now};
+  if(!booth(game)&&!(s.songUntil>now))return;
+  const pulse=onBeat(ctx);
+  return {
+    pulse,reply:nextBeat(ctx),soon:now+1===s.replyAt&&(booth(game)||s.songUntil>s.replyAt),
+    booth:booth(game),key:replyKey(ctx),
+  };
+}
+
 export const tactics = {
   // Placement, framing and automatic footwork remain in photoAndQueue.js.
   queue_marshal: {

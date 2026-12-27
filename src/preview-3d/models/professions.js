@@ -233,6 +233,7 @@ function grip(m,p,motion) {
     implementInHand(m,id,p);
     if(id==='fisher')socket(m,id,0,1.276,.145-.276*r+.104*k);
     if(id==='middle_manager')socket(m,id,0,.405,0);
+    if(id==='social_influencer')socket(m,id,0,.637,.034);
   },1,inclin,roll);
   let hand=[.498-(count?.489:pay?.426:.22)*k+.067*r,
     .536+(pay?.31:tall?.467:brace?.259:.134)*k+.164*r-recoil*.084,

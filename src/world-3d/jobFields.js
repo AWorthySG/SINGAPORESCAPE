@@ -1,4 +1,6 @@
-import { holdingLine } from '../game/photoAndQueue.js';
+import { TICK_MS } from '../config.js';
+import { hostBeat } from '../game/jobs/index.js';
+import { holdingLine,framingHints } from '../game/photoAndQueue.js';
 import { barrierPost, tape } from '../preview-3d/actions/patrol.js';
 import { pin, tripod } from '../preview-3d/actions/stations.js';
 import { signal } from '../preview-3d/actions/transit.js';
@@ -64,4 +66,32 @@ export function queueField(scene,field) {
   }
   overlay.tag(view.project(start+dx*.5,end+dz*.5,.716),
     ready?'Holding the line · +Order':'Return within 2 tiles',5,ready?'friend':'mrt');
+}
+
+export function manualCue(scene){
+  const {game,marks,view,overlay,calm,heroPos:p}=scene;
+  if(!p)return;
+  if(game.jobClass==='event_photographer'){
+    const cue=framingHints(game);
+    if(!cue)return;
+    if(cue.ready){
+      overlay.tag(view.project(p.x,p.z,1.962),cue.close?'Close-up lined up':'New angle lined up',7,'friend');
+    }else if(cue.steps.length){
+      for(const a of cue.steps)marks.square(a.x,a.y,0,mint,.061,.171);
+      overlay.tag(view.project(p.x,p.z,1.962),'Step onto a lit tile',7,'friend');
+    }
+    return;
+  }
+  if(game.jobClass!=='karaoke_host')return;
+  const beat=hostBeat(game);
+  if(!beat)return;
+  const phase=Math.max(0,Math.min(1,(game.tickAcc||0)/TICK_MS));
+  const r=calm?.746:beat.pulse?.648+.209*phase:1.129-.481*phase;
+  const c=beat.reply?gold:beat.pulse?mint:0xdcb8ff;
+  marks.ring(p.x,p.z,r,c,.061);
+  marks.ring(p.x,p.z,.586,beat.pulse?c:0xf8dfff,.023);
+  const reply=beat.key==='C'?'Mute Button':'Key Change';
+  const text=beat.reply?'Duet · '+reply:beat.soon?'Next · '+reply:beat.booth?'Booth · on beat':
+    beat.pulse?'On beat':'Get ready';
+  overlay.tag(view.project(p.x,p.z,1.962),text,7,beat.pulse?'friend':'mrt');
 }

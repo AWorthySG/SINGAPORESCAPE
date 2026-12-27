@@ -40,6 +40,30 @@ function changedAngle(frame, at) {
   return lateral >= frame.nearestAxis && lateral >= depth;
 }
 
+// Offer up to one adjacent step on either side of the exposure axis.
+// These are hints only. Like a manual move, they never reserve the bonus.
+export function framingHints(game) {
+  const player=game.player,target=game._photoFrame?.target;
+  if(game.jobClass!=='event_photographer'||!player.alive||player.hp<=0||!foeAlive(target))return;
+  const frame=photoFrame(game,target),world=game.world;
+  if(!frame||player.target&&player.target!==target)return;
+  const reach=game.attackRange();
+  if(distance(player,target)>reach||distance(player,frame)>3)return;
+  if(changedAngle(frame,player))return {ready:true,close:distance(player,target)<=CLOSE_RANGE};
+  const picks=[null,null];
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+    const x=player.x+dx,y=player.y+dy,at={x,y};
+    if((!dx&&!dy)||!world.inBounds(x,y)||world.isBlocked(x,y)||
+      world.stepOk&&!world.stepOk(player.x,player.y,x,y)||
+      !changedAngle(frame,at)||distance(at,target)>reach)continue;
+    const lateral=frame.dx*(y-frame.y)-frame.dy*(x-frame.x);
+    const side=Number(lateral>0);
+    const score=Math.abs(lateral)-.2*(Math.abs(dx)+Math.abs(dy))+(distance(at,target)<=CLOSE_RANGE?.5:0);
+    if(!picks[side]||picks[side].score<score)picks[side]={x,y,score};
+  }
+  return {steps:picks.filter(Boolean)};
+}
+
 function crowdInFrame(game, target) {
   let extras = 0;
   for (const n of game.nearbyNpcs()) {

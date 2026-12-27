@@ -132,7 +132,9 @@ export function projectile(m, shot, actor) {
   const t=rain && hitIndex>0 ? .47+shot.t*.53 : shot.t;
   const dx=to.x-from.x, dz=to.z-from.z, distance=Math.hypot(dx,dz);
   const yaw=from.yaw ?? Math.atan2(dx,dz);
-  const [hand, height, reach]=rain ? [.338,1.727,1.153] : releasePoint[cls] || releasePoint.archer;
+  const optic=cls==='event_photographer'||cls==='social_influencer'||cls==='middle_manager';
+  const lens=optic&&!shot.direct&&release(actor,cls,hitIndex);
+  const [hand, height, reach]=lens|| (rain ? [.338,1.727,1.153] : releasePoint[cls] || releasePoint.archer);
   const scale=from.scale??1;
   const side=shot.direct?0:rain && hitIndex ? (hitIndex%2 ? 1 : -1)*(.62+.23*hitIndex) :
     (cls==='pistoler'||cls==='ninja') && hitIndex%2 ? -hand*scale : hand*scale;
@@ -153,7 +155,7 @@ export function projectile(m, shot, actor) {
   if(shot.element&&castPath(m,shot,[x,y,z],[to.x,y-drop,to.z]))return;
   // Follow the tangent of the flight path, including each successive
   // lofted volley. The nose meets the target exactly when damage resolves.
-  const loft=rain ? 10.8+hitIndex*.72 : bow ? Math.min(2.1,.268*distance) : gun||straight(shot.element) ? 0 : .71;
+  const loft=rain ? 10.8+hitIndex*.72 : bow ? Math.min(2.1,.268*distance) : gun||optic||straight(shot.element) ? 0 : .71;
   const bearing=Math.atan2(vx,vz);
   const tip=[x+t*vx,y-drop*t+loft*t*(1-t),z+t*vz];
   // In an arena the server moves the projectile from the fighter's centre.

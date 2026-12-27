@@ -7,7 +7,7 @@ const blue=0x259bdb,mint=0x5ee4fb,foam=0xdefefb;
 // towards the animated nozzle and continue towards the real contact point.
 export function tether(m,shot,actor,point,tip,loft){
   const {classId:id,hitIndex,t,from,skillId}=shot;
-  const fish=id==='fisher',jet=id==='firefighter',light=id==='event_photographer';
+  const fish=id==='fisher',jet=id==='firefighter',light=id==='event_photographer'||id==='social_influencer';
   if(!jet&&!fish&&!light&&shot.kind!=='laser_dot')return;
   const port=!shot.direct&&release(actor,id,hitIndex);
   const anchor=port&&(actor.x==null||Math.hypot(actor.x-from.x,actor.z-from.z)<1.6);
@@ -24,7 +24,7 @@ export function tether(m,shot,actor,point,tip,loft){
   };
   if(!jet){
     if(!fish){
-      m.rod(...source,...tip,light?.013:.019,light?pearl:0xff443b,6);
+      m.rod(...source,...tip,light?.009:.014,light?pearl:0xff443b,6);
       if(light&&t<.4)bead(m,...source,.118*(1-t/.4),0xffec95);
       return;
     }
