@@ -1,4 +1,6 @@
 import { setupHall } from './hall.js';
+import { openPartyPractice } from '../local-3d/party.js';
+import { openLocalArena } from '../local-3d/arena.js';
 import { greetings } from '../preview-3d/models/greeting.js';
 import { selectLot } from './ports.js';
 import { assemble,byKey } from './catalogue.js';
@@ -74,6 +76,14 @@ function openGallery(){
   };
   const fromHash=()=>{
     const qs=new URLSearchParams(location.hash.slice(1));
+    const play=qs.get('match');
+    if(play==='arena'||play==='party') {
+      choose(byKey.get('hall/party'));
+      const host={viewer:room,lookFor:savedKit};
+      if(play==='arena')openLocalArena(host);
+      else openPartyPractice(host);
+      return;
+    }
     choose(byKey.get(qs.get('piece'))||byKey.get('class/pistoler'),qs.get('action'));
   };
   window.addEventListener('hashchange',fromHash);

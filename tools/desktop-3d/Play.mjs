@@ -98,10 +98,19 @@ const server=createServer(async(req,res)=>{
   if(req.headers.host!==host+':'+port||req.headers.origin&&req.headers.origin!==origin) {
     res.writeHead(403).end();return;
   }
-  let path;
-  try { path=decodeURIComponent(new URL(req.url,origin).pathname).slice(1)||'index.html'; }
+  let path,requested;
+  try {
+    requested=new URL(req.url,origin);
+    path=decodeURIComponent(requested.pathname).slice(1)||'index.html';
+  }
   catch { res.writeHead(400).end();return; }
   try {
+    // Keep a trailing slash in the browser so relative asset links work
+    // equally from the launch page, a bookmark or the terminal.
+    if(path==='preview-3d'||path==='gallery-3d'){
+      res.writeHead(302,{Location:'/'+path+'/'+requested.search}).end();return;
+    }
+    if(path==='preview-3d/'||path==='gallery-3d/')path+='index.html';
     if(routes.has(path)) {
       delete req.headers['x-forwarded-for'];delete req.headers['x-real-ip'];delete req.headers['x-forwarded-host'];
       await routes.get(path)(req,res);
@@ -121,7 +130,12 @@ server.on('error',error=>{
 server.listen(port,host,()=>{
   openProfiles();
   console.log('\nA-Worthy Adventure · Private 3D edition\n'+url+
-    '\nCreate a separate local account to play. Your profiles stay in '+data+
+    '\nCreate a separate local account to save. Your profiles stay in '+data+
+    '\n\nPlay without signing in'+
+    '\n  57 classes    '+origin+'/preview-3d/'+
+    '\n  Gallery       '+origin+'/gallery-3d/'+
+    '\n  Local Arena   '+origin+'/gallery-3d/#match=arena'+
+    '\n  Party bosses  '+origin+'/gallery-3d/#match=party\n'+
     '\nKeep this window open while playing. Press Ctrl+C here to stop.\n');
   const [app,args]=process.platform==='darwin'?['open',[url]]:process.platform==='win32'?['rundll32',['url.dll,FileProtocolHandler',url]]:['xdg-open',[url]];
   execFile(app,args,error=>{if(error)console.log('Open '+url+' in a browser.');});

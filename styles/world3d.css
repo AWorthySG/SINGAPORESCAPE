@@ -546,6 +546,20 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
   margin:7px 0 0;min-height:41px;padding:7px 12px;
 }
 #acct-overlay .acct-card .trial-links button.acct-practice {flex:1;padding-inline:6px}
+body:not(.account-required) #splash.ready .trial-links,#acct-overlay .acct-card .trial-links {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+  width:100%;max-width:422px;margin:8px auto 0;
+}
+body:not(.account-required) #splash.ready .trial-links .launch-practice,
+#acct-overlay .acct-card .trial-links button.acct-practice {
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  margin:0;width:100%;min-width:0;box-sizing:border-box;line-height:1.18;
+}
+#acct-overlay .acct-card .trial-links button[data-match] {background:#28445b}
+@media(max-height:680px) {
+  body:not(.account-required) #splash.ready .splash-inner {max-height:100%;overflow:auto}
+  #acct-overlay .acct-card .trial-links button.acct-practice small {display:none}
+}
 
 /* The raid briefing and the live picker share the same streets. */
 #game-root .raid-table {

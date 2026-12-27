@@ -70,7 +70,7 @@ computer. You do not need your live credentials or a hosted game account.
 2. Open Play.command on a Mac or Play.cmd on Windows.
    You can also open a terminal in this folder and run node Play.mjs
 3. The game opens in your browser at http://127.0.0.1:8273/?view=3d
-   Choose Create account the first time. Pick a local name and a new
+   Choose Create local account the first time. Pick a local name and a new
    password. Keep your recovery code somewhere safe.
 4. Keep the terminal window open while you play. After saving, close the
    game tab and use Ctrl+C in the terminal to stop the local service.
@@ -95,10 +95,22 @@ You can make a backup in Settings → Export save. Only use Import save on
 a character you want to replace. The same ownership rules apply to items
 received through trading. Keep your save code and recovery code private.
 
-For a shorter practice session with all classes available right away,
-visit http://127.0.0.1:8273/preview-3d/index.html while this app is running.
-Inspect the models and save pictures of your favourite outfits in the
-Harbour Gallery at http://127.0.0.1:8273/gallery-3d/index.html.
+Play without signing in
+These modes appear on the welcome screen. None changes your adventure save.
+You can also use these links while the launcher is running.
+
+Practise in 3D  http://127.0.0.1:8273/preview-3d/
+Try all 57 classes in Kampong Glam. Use WASD to move, drag to look around
+and scroll to zoom. Open Help to see the current skill shortcuts.
+
+3D gallery      http://127.0.0.1:8273/gallery-3d/
+Browse models and abilities. Keep outfits for practice and save pictures.
+
+Local Arena     http://127.0.0.1:8273/gallery-3d/#match=arena
+Fight friends on one screen or choose computer opponents.
+
+Party bosses    http://127.0.0.1:8273/gallery-3d/#match=party
+Choose up to four players or computer allies and a raid boss to face.
 """
 
 
