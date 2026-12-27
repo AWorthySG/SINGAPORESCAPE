@@ -1,3 +1,4 @@
+import { swingTool } from './swingTool.js';
 import { fishing } from './angling.js';
 import { obstacleHands, tradeHands } from './activities.js';
 import { arm } from './joints.js';
@@ -24,8 +25,9 @@ export function work(m,p) {
   if (id.startsWith('fish_')) return fishing(m,p);
   if (id.startsWith('agility_')) return obstacleHands(m,p);
   if (tradeHands(m,p)) return;
-  if (/mine|smith|build|farm_dig|excavate/.test(id)) {
-    const high=/mine|farm_dig|excavate/.test(id);
+  if (id==='mine') return swingTool(m,p,()=>pick(m,id,p.implement?.colour));
+  if (/smith|build|farm_dig|excavate/.test(id)) {
+    const high=/farm_dig|excavate/.test(id);
     const pos=hand(m,p,-1,[-.421+.254*q,.586+.523*a-.077*q,.276+.259*q]);
     hand(m,p,1,[.41-.264*q,.519+.073*a,.366+.061*q]);
     m.group(...pos,.04,()=>pick(m,id,p.implement?.colour),1,.758-1.022*a+q*(high?1.313:.947));

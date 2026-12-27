@@ -1,3 +1,4 @@
+import { swingTool } from './models/swingTool.js';
 import { edge } from './models/edge.js';
 import { socket } from './models/contact.js';
 import {spellPages} from './models/offhand.js';
@@ -231,6 +232,7 @@ function cast(m, {id,kit,skill,t,time,ready,release,active,stride,tuck,trim}) {
 }
 
 export function wield(m,p) {
+  if (p.work==='woodcut') return swingTool(m,p,()=>woodAxe(m,p.implement?.colour));
   if (p.axe) return sword(m,p);
   if (p.id==='novice'||p.kit?.armed===false) {
     for (const d of sides) freeHand(m,p,d);

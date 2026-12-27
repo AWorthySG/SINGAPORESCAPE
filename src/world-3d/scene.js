@@ -1,5 +1,6 @@
 import { fitting } from './fitting.js';
 import { canDisplayItem } from './replica.js';
+import { collected,noteGathering } from './gathered.js';
 import { hasRelative } from './items/bycatch.js';
 import { itemSeries } from './items/series.js';
 import { hasCatchModel } from '../preview-3d/models/catches.js';
@@ -82,6 +83,7 @@ export class WorldScene {
     } catch (error) {
       this.dispose(); throw error;
     }
+    this.offGathered=this.game.bus?.on('skill-yield',row=>noteGathering(this,row));
     this.offConsumed=this.game.bus?.on('consumed',id=>{
       const game=this.game;
       if(game.skipPresentation||game.backgroundProgress||!this.now)return;
@@ -179,6 +181,7 @@ export class WorldScene {
     stallCats(this);
     figures.coarse=0;
     drawHero(this);
+    collected(this);
     game.cfx.update(game.hitStop>0?dt*.12:dt);
     impacts(this);
     effectLayer(this);
@@ -229,6 +232,7 @@ export class WorldScene {
     } finally { g.restore(); }
   }
   dispose() {
+    this.offGathered?.();
     this.offConsumed?.();this.offCasket?.();
     this.view.fitting=this.view.itemSeries=this.view.itemType=this.view.arena=this.view.portrait=this.view.stage=null;
     this.canvas.removeEventListener('webglcontextlost',this.onLost);

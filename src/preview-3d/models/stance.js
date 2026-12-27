@@ -22,11 +22,11 @@ export function fightingStance(id,p,skill,side,melee,ready,release,tuck,stride){
   const plant=((next?1:ease(t,0,.346))-(last?ease(t,.689,1):0))*(1-tuck);
   let lead=1,turn=0,step=0,widen=0,bend=0,trail=0,pivot=0,kick=null;
   if(work){
-    const chop=work==='woodcut'||work==='mine'||work==='dig';
+    const chop=work==='woodcut'||work==='mine'||work==='excavate';
     if(chop){
       turn=(.222*release-.291*ready+.103*follow)*(1-tuck);
       step=.086;widen=.041;bend=.042*ready;
-    }else if(work==='fish'||work==='hunt'){
+    }else if((work==='fish'||work.startsWith('fish_'))||work==='hunt'){
       turn=-.251*active+.17*follow;step=.052;widen=.029;
     }else if(!workbench.has(work)){
       turn=.08*release-.06*ready;step=.029;
