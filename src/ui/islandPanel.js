@@ -81,6 +81,9 @@ function createPanel() {
         </div>
         <p class="is-connection" role="status"></p>
         <section class="is-live" hidden>
+          <label class="is-costume"><input type="checkbox" class="is-wear">
+            <span>Show my outfit and moves in 3D<small>Nearby players can see equipped designs and skill motions until you leave.</small></span>
+          </label>
           <div class="is-switch">
             <button class="is-chat">Friends</button>
             <button class="is-finder">Find a party</button>
@@ -193,6 +196,8 @@ export function installIslandPanel(ui, island) {
   const form = find('form'), name = find('#island-name'), code = find('.is-code');
   const rally = find('select'), link = find('.is-link'), feedback = find('.is-feedback');
   const muted = find('.is-muted'), list = find('.is-peers'), game = ui.game;
+  const costumes=find('.is-wear');
+  costumes.onchange=()=>island.shareOutfit(costumes.checked);
   const hasShortcut = () => keyOwner(game.shortcutBindings, shortcut) === shortcut;
   const blocked = () => game.photoMode || game.pvpScene || game.arenaDuel || game.story?.scene || ui.modal;
   let byCode = false, selected, mutedKey, refreshTimer, noticeTimer, opener, invite;
@@ -292,6 +297,7 @@ export function installIslandPanel(ui, island) {
     form.hidden = !off;
     find('.is-session').hidden = off;
     find('.is-live').hidden = !online;
+    costumes.checked=!!island.showOutfit;
     find('.is-leave').textContent = island.state === 'error' ? 'Back' : 'Leave';
     find('.is-me').textContent = island.name;
     find('.is-channel').textContent = (online ? 'Sharing · ' : '') +

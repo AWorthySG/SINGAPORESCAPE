@@ -1,3 +1,4 @@
+import { greetings } from '../preview-3d/models/greeting.js';
 import { ITEMS } from '../data/items.js';
 import { ammoKind, ofKind } from '../game/rounds.js';
 import { sequenceSkills, beats } from '../preview-3d/awakening/timeline.js';
@@ -15,6 +16,8 @@ function actionButtons(root,api) {
   for(const id of rider?['idle','ride','foot','attack']:['idle','walk','dodge','attack']){
     key(p,id==='ride'&&row.id==='delivery_rider'?'Ride':poseNames[id],()=>move(id),s.action===id);
   }
+  const social=el(root,'div','pillset');
+  for(const [name,tag] of Object.entries(greetings))key(social,tag,()=>move('greet/'+name),s.emote===name);
 }
 function effectKeys(root,api,path=false) {
   const {s,update}=api;
@@ -138,7 +141,10 @@ export function classDetails(root,api){
     b.title=skill.desc;
   }
   const info=el(root,'div','card');
-  if(s.move){
+  if(s.emote){
+    el(info,'strong','',greetings[s.emote]+' · Shared island');
+    el(info,'p','','Use this greeting in the People tab when you meet someone. A driver steps out here for the portrait.');
+  }else if(s.move){
     const a=s.move;
     el(info,'strong','',a.name);
     el(info,'p','stat',a.kind==='passive'?'Always active':[

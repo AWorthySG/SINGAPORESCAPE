@@ -61,7 +61,7 @@ function stageHero(row,s,m,time,yaw,tilt,width,height){
   const id=row.id;
   const elapsed=(time%s.period)/s.period;
   const vehicle=['grab_driver','bus_captain','delivery_rider'].includes(id);
-  const onFoot=s.action==='foot';
+  const onFoot=s.action==='foot'||!!s.emote;
   const riding=vehicle&&!onFoot;
   const cab=riding&&id!=='delivery_rider';
   const walk=s.action==='walk'||s.action==='ride'||s.action==='foot'||s.move?.kind==='passive'?1:0;
@@ -73,7 +73,7 @@ function stageHero(row,s,m,time,yaw,tilt,width,height){
   const split=target?.5:attack&&projectile?.239:attack?.092:0;
   const dx=range*Math.sin(angle),dz=range*Math.cos(angle);
   const r=target?2.51:cab?1.754:riding?1.362:1.036;
-  const pose={time,classId:id,skillId:cast&&beat<1?cast.id:null,walk,dodge,
+  const pose={time,emote:s.emote,reaction:elapsed,classId:id,skillId:cast&&beat<1?cast.id:null,walk,dodge,
     yaw:angle,x:0,z:0,travel:walk*time,steer:riding&&walk?.176*Math.sin(time*3):0,
     kit:onFoot?{...s.kit,armed:false}:s.kit,onFoot,vehicle:riding,
     ...(attack?contactPose(beat,contacts):{swing:0})};
@@ -103,9 +103,10 @@ export function select(row,look) {
 }
 export function action(row,s,key){
   s.action=key;
+  s.emote=key.startsWith('greet/')?key.slice(6):null;
   s.path=key.startsWith('path/')?row.paths[Number(key.slice(5))]:null;
   s.move=row.job.skills.find(a=>a.id===key);
-  s.period=s.path?duration:s.move&&s.move.kind!=='passive'?2.1:key==='attack'?1.55:key==='dodge'?1.3:Math.PI*18/13;
+  s.period=s.emote?2:s.path?duration:s.move&&s.move.kind!=='passive'?2.1:key==='attack'?1.55:key==='dodge'?1.3:Math.PI*18/13;
 }
 export function stage(m,row,s,time,yaw,tilt,width,height) {
   if(row.job&&!s.path)return stageHero(row,s,m,time,yaw,tilt,width,height);

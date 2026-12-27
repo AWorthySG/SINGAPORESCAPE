@@ -1,5 +1,5 @@
 import { patternFor, overpaint } from './items/patterns.js';
-import { outfitOptions } from '../game/personal.js';
+import { outfitOptions, OUTFITS } from '../game/personal.js';
 import { PATTERNS } from '../data/islandlife.js';
 import { ITEMS } from '../data/items.js';
 import { equippedWeaponAppearance } from '../game/appearance.js';
@@ -22,10 +22,13 @@ export function gearFor(game,cls) {
   const gear=equippedWeaponAppearance(eq,cls);
   const kit=materialKit(gear,cls,eq);
   const outfit=outfitOptions(game);
-  kit.outfit=outfit.outfitClass;
-  kit.costume=outfit.costume;
-  kit.scarf=scarves.get(game.islandLife?.scarf);
-  const enamel=outfit.weaponTint&&enamels[game.personal.finish];
+  return finishKit(gear,kit,outfit.costume,outfit.weaponTint?game.personal.finish:0,game.islandLife?.scarf);
+}
+export function finishKit(gear,kit,costume,finishIndex,scarf) {
+  kit.outfit=OUTFITS[costume]?.[1];
+  kit.costume=costume;
+  kit.scarf=scarves.get(scarf);
+  const enamel=enamels[finishIndex];
   if (enamel&&gear.weaponId) {
     kit.enamel=kit.main=enamel;
     kit.pattern=overpaint(kit.pattern,enamel);

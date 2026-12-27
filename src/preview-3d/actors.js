@@ -1,3 +1,4 @@
+import { greeting, greetingPose, signal } from './models/greeting.js';
 import { fightingStance } from './models/stance.js';
 import { sleeveStyle } from './models/sleeves.js';
 import { shoe } from './models/shoes.js';
@@ -33,7 +34,11 @@ function dressedHero(m,p) {
   const ready = ease(swing,0,.28)-ease(swing,.28,.53);
   const release = ease(swing,.28,.53)-ease(swing,.58,1);
   const active = ready+release;
-  if (!p.onFoot && !axe && !p.gather && ['bus_captain','grab_driver','delivery_rider'].includes(id)) {
+  const riding=!p.onFoot&&!axe&&!p.gather&&['bus_captain','grab_driver','delivery_rider'].includes(id);
+  const busy=riding||p.gather||p.obstacle||p.diving||skillId||swing||dodge||hurt||p.busy;
+  const gesture=!busy&&p.emote?greetingPose(p):null;
+  if(p.emote&&busy)signal(m,p.emote,p.reaction,id==='bus_captain'&&riding?2.436:2.018);
+  if (riding) {
     return vehicle(m,{id,time,walk,hurt,t:swing,ready,release,slot:skill?.alternate?'T':skill?.key,travel:p.travel,steer:p.steer,braking:p.braking,kit:p.kit});
   }
   const defence = skill && (skill.kind==='heal' || skill.kind==='guard');
@@ -57,20 +62,21 @@ function dressedHero(m,p) {
   const roll = skillId==='disengage' ? -.2*ready : dive*tau;
   // Roll about the middle of the body, keeping the boots on the ground
   // at both ends. The weapon and cape travel with their own hand and collar.
-  m.group(slip, .785 + .14 * tuck + .189*Math.sin(dive*Math.PI), lunge - .066 * hurt, 0, () => {
+  m.group(slip, .785 + (gesture?.jump||0) + .14 * tuck + .189*Math.sin(dive*Math.PI), lunge - .066 * hurt, 0, () => {
     m.group(0, -.785, 0, 0, () => {
       boots(m, stride, p.obstacle?.foot??Math.cos(pace)*walk,p.kit?.costume===3,
         side=>shoe(m,side,p.kit?.outfit||id,p.kit?.costume));
       m.group(0,bob,-(stance?.trail||0),0,()=>{
         smile(m, hurt);
         m.group(0,0,0,turn,()=>costume(m,id,time,walk,p.kit,{turn,stride,release,tuck}));
+        if(gesture)return greeting(m,p.emote,p.reaction,p.kit?.trim||wardrobes[p.kit?.outfit||id][2]);
         const hands=p.gather&&!axe?work:wield;
         const kit=p.gather?null:p.kit;
         const grip=kit?.grip||id;
         hands(m, {id:grip, kit, time, skill:skillId, t:swing, ready, release, active, stride, tuck,
           work:p.gather,implement:p.implement,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:p.bank,
           side, both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[kit?.outfit||id][2]});
-      }, 1, lean, -.047 * stride * (1-active));
+      }, 1, lean+(gesture?.nod||0), -.047 * stride * (1-active)+(gesture?.tilt||0));
     });
   }, 1, tau * ease(dodge, 0, 1), roll);
 }

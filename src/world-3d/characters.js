@@ -1,3 +1,5 @@
+import { visiting, callout } from './social/island.js';
+import { myReaction } from './social/guests.js';
 import { headlights } from './lanterns.js';
 import { nightLantern } from './city/service.js';
 import { condition } from './aura.js';
@@ -68,6 +70,10 @@ export function prepareHero(scene,frame,dt) {
   const state={x,y,z,yaw,scale,step,phase,obstacle,diving,time:scene.calm&&!walk?0:clock,walk,travel,skillId,classId,kit,
     implement:workingGear(game,work,frame?.tool),prop:frame?.tool,serve:work==='serve'&&menuItem(frame.tool)?serveDish:null,gather:work,reach:work&&reach!=null?reach/scale:reach,bank:(bank||0)/scale,kite:p.action?.kite,
     wind:p.action?.type==='wau'&&p.action.obj?game.wau?.wind(p.action.obj):undefined,vehicle,dodge,caught:frame?.fish?.id,bend:frame?.ch?.bend,hurt:hurtOf(p),...pose};
+  if(!game.world.country&&game.sharedIsland?.myEmote){
+    Object.assign(state,myReaction(game.sharedIsland,scene.calm));
+    state.busy=!!(game.casting||fighting||game.playerStun);
+  }
   if(vehicle&&prev?.vehicle&&dist<2&&!scene.calm&&dt>0) {
     const turn=yaw-prev.yaw;
     const velocity=Math.atan2(Math.sin(turn),Math.cos(turn))*1000/dt;
@@ -108,6 +114,7 @@ export function drawHero(scene) {
       }
     }
   } else figures.group(x,y+p.life,z,yaw,()=>hero(figures,p),scale);
+  callout(scene,x,z,p);
   if (game.shadowCloneActive()&&!p.gather) {
     const a=shadowPoint(p);
     figures.group(a.x,y+p.life,a.z,a.yaw,()=>shadowTwin(figures,()=>hero(figures,p)),a.scale);
@@ -240,7 +247,7 @@ function locals(scene,n) {
   }
 }
 export function characters(scene) {
-  const {game,view,shadows,figures,overlay}=scene;
+  const {game,view}=scene;
   const near=game.viewportNpcs?game.viewportNpcs(...scene.bounds):game.nearbyNpcs();
   scene.detail=0;
   scene.actorBudget=game.lowFx?3:game.fxTrim||scene.small?6:game.photoMode?21:13;
@@ -258,25 +265,5 @@ export function characters(scene) {
   for(const n of near)actors.push(n);
   actors.sort((a,b)=>priority(a)-priority(b));
   for(const n of actors)locals(scene,n);
-  const visitors=!game.world.country&&game.sharedIsland?.visible();
-  if (!visitors?.length) return;
-  for (const p of visitors) {
-    const x=p.x+.5,z=p.y+.5;
-    if (!Number.isFinite(x+z)) continue;
-    const base=view.project(x,z);
-    if (!view.inFrame(base,2)) continue;
-    const y=elevation(game.world,x,z),t=scene.clock;
-    const swing=p.activity==='fight'?t/.9%1:0;
-    const work=({mine:'mine',chop:'woodcut',fish:'fish_rod',gather:'forage'})[p.activity];
-    const s=.803,yaw=yawOf(p);
-    shadows.at(x,z,.481,.314);
-    const draw=m=>hero(m,{time:t,classId:p.cls,walk:p.activity==='walk'?1:0,
-      swing:work?t/.63%1:swing,gather:work,travel:t*2});
-    if (p.selected||scene.detail++<scene.actorBudget+2) figures.group(x,y,z,yaw,()=>draw(figures),s);
-    else scene.instances.put('friend/'+p.cls,m=>hero(m,{classId:p.cls}),x,y,z,yaw,s);
-    const top=view.onScreen(x,y+s*1.75,z);
-    if (!top) continue;
-    view.visitors.push({ref:p.id,x:base.x,y:(top.y+base.y)*.5,w:Math.max(35,base.scale*.86),h:Math.max(44,base.y-top.y)});
-    if (!game.photoMode) overlay.tag(top,[p.name,p.emote].filter(Boolean).join(' · '),p.selected?10:3,'friend');
-  }
+  visiting(scene);
 }

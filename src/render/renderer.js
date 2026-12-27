@@ -649,6 +649,7 @@ export class Renderer {
     if (this.three && cam.screenW && cam.screenH) {
       try {
         const pose = game.player.alive ? heroAnimFrame(game, timeMs) : null;
+        game.sharedIsland?.recordMotion?.(pose);
         this._holdForStrike(timeMs, game.hitStop > 0 ? fdt * .12 : fdt);
         this.three.draw(main, timeMs, fdt, pose);
         return;
@@ -704,6 +705,7 @@ export class Renderer {
     const stillWater = trim || calm;
     // Sample once so the hero and the reflection act on the same clock.
     const heroAnim = game.player.alive ? heroAnimFrame(game, timeMs) : null;
+    game.sharedIsland?.recordMotion?.(heroAnim);
     if (heroAnim) {
       // An active Brace lifts the shield, then lets the off hand settle.
       // The same pose reaches the reflection so it moves with the actor.

@@ -1,3 +1,4 @@
+import { greetings } from '../preview-3d/models/greeting.js';
 import { selectLot } from './ports.js';
 import { assemble,byKey } from './catalogue.js';
 import { action,select } from './stage.js';
@@ -50,7 +51,7 @@ function openGallery(){
     const s=api.s=select(row,row.job?savedKit(row.id):null);
     if(row.job){
       api.classId=row.id;
-      const moves=['idle','attack','walk','ride','foot','dodge','path/0','path/1','path/2',...row.job.skills.map(a=>a.id)];
+      const moves=['idle','attack','walk','ride','foot','dodge','path/0','path/1','path/2',...Object.keys(greetings).map(k=>'greet/'+k),...row.job.skills.map(a=>a.id)];
       if(moves.includes(pose)){
         action(row,s,pose);
         if(s.path)api.tab='paths';
