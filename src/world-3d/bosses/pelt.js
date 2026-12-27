@@ -84,6 +84,14 @@ function muzzle(m,p,s,chip){
     }
   }
   m.ellipsoid(0,-.039,.292,.047,.029,.023,s.storm||s.shadow?0x251931:ink,10,7);
+  if(s.cloud&&!chip){
+    for(const d of sides){
+      const u=.041*beat;
+      m.curve([[.177*d,-.224,.144,.009,ice],[.287*d,-.263,.179,.021,0xbfcedd],
+        [.343*d,-.179+u,.121,.032,cream],[.366*d,-.133+u,.091,.009,ice],
+        [.334*d,-.133+u,.121,.001,ice]],7);
+    }
+  }
   if(s.cloud&&!chip&&drive>.29){
     for(const d of sides){
       const x=d*.13*drive;
@@ -95,7 +103,15 @@ function muzzle(m,p,s,chip){
 export function catFace(m,p,s){
   sculpture(m,'coat/'+p.key+'/'+p.c,q=>tigerFace(q,p,s));
   if(s.sultan)joint(m,p,2,0,.281,.129,.147,chip=>{
-    if(!chip)m.group(0,.224,.041,0,()=>coronet(m,.172,0x1cba86));
+    if(!chip)m.group(0,.213,.013,0,()=>{
+      m.frustum(0,0,0,.176,.18,.046,brass,13);
+      for(let i=-2;i<=2;i++)m.group(0,.009,0,.778*i,()=>{
+        m.curve([[0,0,.089,.036,brass],[-.01,.052,.126,.051,gold],[0,.128,.132,.004,gleam]],7);
+      });
+      blossom(m,-.073,.086,.16,.102,gold,0xff9433,7);
+      blossom(m,.098,.063,.159,.081,0xff9126,0xffe288,6);
+      gem(m,0,.016,.197,.038,0x13ac72);
+    });
   });
   const chin=chip=>muzzle(m,p,s,chip);
   if(s.jackal)joint(m,p,1,0,-.073,.281,.094,chin);

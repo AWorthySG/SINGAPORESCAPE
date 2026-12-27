@@ -102,6 +102,16 @@ export function tentacles(m,p) {
     joint(m,p,0,0,.229,.083,.214,chip=>sculpture(m,key+'/head/'+c+'/'+chip,q=>{
       q.ellipsoid(0,0,0,.375,.358,.339,c,17,11);
       q.ellipsoid(0,-.161,.041,.349,.202,.293,shade(c,1.138),15,9);
+      if(artist&&!chip)for(const d of sides){
+        q.curve([[.284*d,-.058,.124,.013,brass],[.22*d,-.146,.284,.018,gold],
+          [.043*d,-.206,.34,.016,brass]],6);
+        q.group(d*.213,-.223,.372,0,()=>{
+          q.frustum(0,0,0,.064,.077,.111,brass,10);
+          q.frustum(0,.01,0,.066,.076,.073,d<0?red:teal,10);
+          q.frustum(0,.059,0,.077,.074,.014,gold,11);
+          q.ellipsoid(0,.061,0,.062,.014,.063,d<0?pink:ice,9,5);
+        });
+      }
       if(!chip)q.group(0,.286,-.019,0,()=>headdress(q,p,artist,emperor));
       for(const d of sides){
         gaze(q,d*.151,.033,.309,.059,1.25,ink,.421);

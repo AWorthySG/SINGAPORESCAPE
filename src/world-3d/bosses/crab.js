@@ -4,7 +4,7 @@ import {cape,trim,cobalt,glaze,juice} from './reef.js';
 import {pincer} from './pincer.js';
 
 const shore={
-  my_slipway_lobster:{long:1,twin:1},
+  my_slipway_lobster:{long:1,twin:1,coil:1},
   my_tidal_admiral:{admiral:1,twin:1},
   id_ropecutter:{long:1,shear:1,twin:1},
   chilli_crab:{hot:1},
@@ -68,6 +68,30 @@ function body(m,p,s,broken){
   if(broken){
     m.curve([[-.018,.284,-.044,.006,dark],[-.06,.258,.111,.012,ink],
       [-.019,.232,.129,.01,dark],[-.11,.202,.217,.004,ink]],6);
+  }
+  if(!broken&&(s.coil||s.shear||s.admiral)){
+    for(const d of sides){
+      if(s.coil) {
+        for(let j=0;j<3;j++){
+          m.curve([[d*.382,.119,-.159,.022,0x178595],[d*(.381-.018*j),-.061+j*.022,.176,.027,0x1db5be],
+            [d*.217,-.113+j*.021,.312,.029,0x31bcc3],[d*.021,-.123+.018*j,.36,.023,0x69ebdf]],8);
+        }
+        loop(m,d*.071,-.138,.391,.068,.054,.023,0x329da8,11);
+        m.curve([[0,-.122,.399,.017,0x238e96],[d*.067,-.204,.371,.031,0x58d6dc],
+          [d*.141,-.221,.336,.024,0x2da4b7]],8);
+      }
+      if(s.shear)for(let j=0;j<4;j++){
+        m.group(d*(.103+.054*j),.209-.044*j,-.061*j,0,()=>{
+          m.sweep([[0,0,-.01,.053,gold],[0,.09,.043,.041,[0xff4249,0xee6741,0xed4baf,0x712abc][j]],
+            [0,.149,.086,.001,cream]],6);
+        },1,-.816,-.61*d);
+      }
+      if(s.admiral){
+        m.ellipsoid(.309*d,.138,.069,.159,.056,.108,gold,12,6);
+        for(let j=-2;j<=2;j++)m.rod(d*(.323+.048*j),.149,.151,d*(.323+.053*j),.033,.187,.017,j%2?brass:gold,6);
+        for(let j=0;j<3;j++)m.ellipsoid(d*.043,-.071-.043*j,.376-.013*j,.079,.031,.038,cream,10,6);
+      }
+    }
   }
   cape(m,p,s,broken);
 }

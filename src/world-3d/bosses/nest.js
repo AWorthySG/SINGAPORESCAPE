@@ -13,7 +13,7 @@ function cushion(m,p,s,chip) {
     const x=Math.sin(a)*d,z=Math.cos(a)*d*.851;
     const y=r+.244*f*f+.024*Math.sin(a+.765);
     const patch=chip&&j>n*.62&&j<n*.74;
-    const tone=s.krait||s.chilli?(Math.floor(f*21)%2?c:k):s.jade&&j%3===0?k:c;
+    const tone=s.krait||s.chilli?(Math.floor(f*21)%2?c:k):s.jade&&j%3===0?0x298644:c;
     const size=r*(1+.065*Math.cos(a*2+.931))*Math.min(1,.011+f*12.11,.009+(1-f)*9.418);
     rows.push([x,y,z,size*(patch?.719:1),patch?shade(c,.61):tone]);
     if(m.coarse||j%2||f<.071||f>.915||patch||s.krait)continue;
@@ -22,6 +22,12 @@ function cushion(m,p,s,chip) {
         m.ellipsoid(0,.078,.049,.118,.098,.107,j%4===0?k:c,7,4);
         if(!(j%8))rosette(m,-.016,.151,.042,.129,0x94ba25,6,.118);
         for(let i=0;i<4;i++)bead(m,.045-.021*i,.151+.007*(i%2),.071,.009,slate);
+      }else if(s.jade){
+        m.curve([[-.071,.01,.119,.004,cream],[-.043,.037,.123,.012,gold],[.036,.033,.121,.013,gold],
+          [.074,.001,.119,.006,gold]],6);
+        m.curve([[-.047,.028,.121,.014,gold],[-.032,-.021,.123,.009,gold],
+          [.024,-.047,.113,.002,gleam]],6);
+        bead(m,-.023,.071,.107,.014,gold);
       }else if(s.wire){
         m.curve([[-.049,.072,.011,.005,ice],[-.013,.069,.039,.009,ice],[.056,.076,.046,.001,ice]],5);
       }else if(s.chilli){

@@ -46,7 +46,13 @@ function crest(m,p,s,hurt){
     for(const d of sides)whisker(m,d,hurt);
     return;
   }
-  if(s.krait||s.jade){
+  if(s.jade&&!hurt){
+    for(const d of sides){
+      m.curve([[0,.131,.177,.019,gold],[d*.104,.15,.132,.018,brass],[d*.18,.14,.061,.021,gold],
+        [d*.217,.173,0,.001,gleam]],6);
+      gem(m,d*.109,.148,.141,.031,gold);
+    }
+  }else if(s.krait){
     m.group(0,.159,.01,0,()=>coronet(m,hurt?.079:.131,s.jade?0x179765:0xb70886));
   }else if(s.hydra){
     if(!hurt){

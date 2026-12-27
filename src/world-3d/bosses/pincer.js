@@ -74,28 +74,32 @@ export function pincer(m,p,s,d,y) {
   const hit=Math.max(0,1-Math.abs(p.swing-(positive?.606:.487))*4.589);
   const reach=(broken?.297:1)*(positive&&s.hot?.017:hit);
   const lift=.05*d*p.beat;
-  const stretch=s.hot&&d<0||s.queen||s.kelp;
-  const x=(stretch?.393:.493)*d-d*reach*.154;
-  const h=y+(stretch?-.081:.119)+lift+.181*p.prep+.089*reach;
+  const stretch=s.hot&&d<0||s.queen||s.kelp||s.shear;
+  const x=(s.shear?.433:stretch?.393:.493)*d-d*reach*.154;
+  const h=y+(s.shear?.047:stretch?-.081:.119)+lift+.181*p.prep+.089*reach;
   const z=(stretch?.398:.146)+.331*reach-.101*p.prep;
   const elbow=[.427*d,h-.122,.047+.217*reach];
   m.curve([[d*.264,y-.061,.075,.07,c],elbow.concat(.073,c),[x,h,z,.068,c]],9);
   softened(m,...elbow,s.pearls?teal:s.cap?gold:c);
-  const ratio=(s.coral?(positive?1.227:.819):s.pearls?1.167:s.sand?.891:s.hot&&!positive?1.207:s.queen?1.221:s.kelp?1.134:1.057)*(broken?.818:1);
+  const ratio=(s.shear?1.244:s.coil?1.116:s.coral?(positive?1.227:.819):s.pearls?1.167:s.sand?.891:s.hot&&!positive?1.207:s.queen?1.221:s.kelp?1.134:1.057)*(broken?.818:1);
   m.group(x,h,z,-d*.218,()=>{
     const draw=chip=>{
       if(s.admiral){cannon(m,chip,reach);return;}
-      sculpture(m,p.key+'/pincer/'+c+'/'+d+'/'+chip,q=>grip(q,s,d,c,chip));
+      sculpture(m,p.key+'/pincer/'+c+'/'+d+'/'+chip,q=>grip(q,s,d,s.shear?0xfa9838:c,chip));
       const snap=chip?.42:1-.82*reach;
       m.group(-d*.046,.004,.031,0,()=>{
         m.curve([[.02*d,-.059,-.03,.061,shade(c,.711)],[-d*.027,.021,-.007,.073,c],
-          [-d*.048,.089,.001,.046,s.kelp?gold:c],[-d*.029,.147,.015,.023,s.kelp?gleam:shade(c,1.294)],
+          [-d*.048,.089,.001,.046,s.kelp?gold:s.shear?0xff4c7c:c],[-d*.029,.147,.015,.023,s.kelp?gleam:shade(c,1.294)],
           [0,.168,.029,.002,s.kelp?gold:c]].slice(0,chip?3:5),10);
         if(s.shear&&!chip)for(let i=0;i<3;i++)bead(m,.017*d,.119-i*.031,.016,.022,cream);
       },1,0,d*(.412*snap+.273*p.prep));
+      if(!chip&&s.shear){
+        m.sweep([[.079*d,.053,.083,.037,0x9938ca],[.091*d,.116,.088,.038,0xed356c],
+          [.051*d,.198,.08,.029,0xff9819],[.017*d,.241,.069,.004,gold]],6);
+      }
       if(s.hot&&positive&&!chip)bread(m);
     };
     if(s.twin||d<0)joint(m,p,asset,0,.081,0,.163,draw);
     else draw(broken);
-  },ratio,(stretch?.603:.097)+reach*.896-p.prep*.334,d*(stretch?(s.hot?1.267:.736):.143)+.164*p.beat);
+  },ratio,(stretch?.603:.097)+reach*.896-p.prep*.334,d*(s.shear?.395:stretch?(s.hot?1.267:.736):.143)+.164*p.beat);
 }

@@ -69,7 +69,14 @@ function bird(m,p) {
       feather(q,j*.084,.536,.247-j*j*.023,.066,.246-j*j*.016,scarf,3.142+j*.221,-.19,shade(scarf,1.279));
       if(!q.coarse)feather(q,j*.078,.454,.291-j*j*.02,.057,.171-j*j*.012,scarf,3.142+j*.18,-.186,shade(scarf,1.319));
     }
-    if(!chip&&(/garuda/.test(key)||fanBird||sun||key==='cloister_sentinel')){
+    if(!chip&&key==='my_perak_hornbill')for(const d of sides){
+      q.curve([[d*.267,.59,-.081,.048,brass],[d*.19,.511,.204,.059,red],
+        [d*.051,.404,.318,.054,0xb22923]],8);
+      q.sweep([[d*.038,.431,.343,.037,gold],[d*.087,.332,.357,.059,red],
+        [d*.194,.246,.296,.042,gold]],7);
+      q.ellipsoid(.071*d,.393,.366,.059,.054,.024,brass,10,7);
+    }
+    if(!chip&&(/garuda/.test(key)||fanBird||sun||key==='my_perak_hornbill'||key==='cloister_sentinel')){
       for(let i=-4;i<=4;i++){
         const a=i*.318;
         bead(q,.266*Math.sin(a),.465+.114*(1-Math.cos(a)),.301*Math.cos(a),.043,gold);

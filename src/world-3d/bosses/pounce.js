@@ -25,6 +25,17 @@ function fit(m,p,s,chip) {
       }
     }
   }
+  if(s.cloud)for(const d of sides){
+    m.curve([[d*.083,.198,-.311,.012,ice],[d*.179,.236,-.276,.029,cream],
+      [d*.288,.183,-.213,.041,0xc4cde7],[d*.361,.258,-.297,.019,cream],
+      [d*.371,.303,-.301,.009,cream],[d*.303,.286,-.241,.001,cream]],7);
+    for(let i=0;i<4;i++){
+      m.group(d*.267,-.021,.136-.109*i,d*1.571,()=>{
+        loop(m,0,0,0,.042,.062,.011,k,9);
+        bead(m,0,0,0,.014,brass);
+      });
+    }
+  }
   if(s.hunter){
     const hue=s.ash?accent:k,light=s.ash?0xd68bf5:s.storm?0x6e8abd:0xc06af2;
     for(const d of sides)for(let i=0;i<5;i++){

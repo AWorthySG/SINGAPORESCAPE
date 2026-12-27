@@ -96,6 +96,13 @@ function wish(m,p,s,chip){
   if(s.night)return bellFace(m,p,chip);
   if(chip)return;
   if(s.song){
+    for(const d of sides){
+      const x=.312*d;
+      m.curve([[x,.369,.219,.013,gold],[x+.032*d,.263,.193,.012,gleam],
+        [x+.044*d,.189,.233+.049*p.beat,.016,gold]],7);
+      bead(m,x+.044*d,.196,.229+.049*p.beat,.029,gold);
+      m.frustum(x+.044*d,.137,.232+.049*p.beat,.049,.017,.099,0xf29b32,9);
+    }
     for(let i=-2;i<=2;i++){
       const n=.032*Math.sin(3.79*p.t+i);
       const y=.323+.041*i;
