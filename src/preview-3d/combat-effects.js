@@ -1,3 +1,4 @@
+import { lastTrain } from './actions/transit.js';
 import { motionFor } from './actions/index.js';
 import { release } from './models/contact.js';
 import { tether } from './actions/stream.js';
@@ -118,6 +119,7 @@ function storm(m, t) {
 export function projectile(m, shot, actor) {
   const { from, to, skillId:id, classId:cls='archer', hitIndex=0 }=shot;
   if (shot.t < 0 || shot.t >= 1) return;
+  if(cls==='mrt_controller'&&id==='mrt_controller_b')return lastTrain(m,shot);
   if (id==='wizard_meteor' || id==='chaos_storm') {
     shot.lamps?.add(to.x,to.y||0,to.z,2.7,id==='wizard_meteor'?0xff692c:0x996eff,.448*shot.t,false);
     m.group(to.x, Math.max(0,(to.y||0)-.5), to.z, 0, () => id==='wizard_meteor' ? meteor(m,shot.t) : storm(m,shot.t));
@@ -359,7 +361,7 @@ export function skillEffect(m, event, player) {
   const skill=ABILITY_BY_ID[id],motion=motionFor(cls,skill);
   m.group(x,.069,z,yaw+(hitting&&!motion ? .62*t : 0),()=>{
     if(motion){
-      motion(m,{skill,id,cls,slot:skill.alternate?'T':skill.key,hit:hitting,t,v:Math.sin(Math.PI*t),c:paint.ink,l:paint.light});
+      motion(m,{skill,id,cls,slot:skill.alternate?'T':skill.key,hit:hitting,distance:event.distance??player.reach??3,t,v:Math.sin(Math.PI*t),c:paint.ink,l:paint.light});
       if(hitting&&skill.aoe)arc(m,0,tau,.18+Math.sqrt(t)*(skill.aoe-.18),.088*(1-t),paint,false);
       return;
     }

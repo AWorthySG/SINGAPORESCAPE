@@ -11,7 +11,7 @@ export function effects(m,p,frame,range,shot) {
   const {yaw,classId,skillId}=p;
   const u=frame.u;
   const aim={x:Math.sin(yaw)*range,z:Math.cos(yaw)*range,y:.86};
-  const e={x:0,z:0,yaw,classId,skillId,t:u,phase:'cast'};
+  const e={x:0,z:0,yaw,classId,skillId,distance:range,t:u,phase:'cast'};
   if(skillId)skillEffect(m,e,p);
   if(frame.kind!=='combat')return;
   const contacts=frame.hits?.length?frame.hits:[.53];
