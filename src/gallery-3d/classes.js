@@ -1,4 +1,4 @@
-import { partners, duoSteps } from '../world-3d/social/duet.js';
+import { partners, duoSteps } from '../arena/teamViews.js';
 import { LINK_MS, RAID_BOSSES } from '../arena/islandRaid.js';
 import { greetings } from '../preview-3d/models/greeting.js';
 import { ITEMS } from '../data/items.js';

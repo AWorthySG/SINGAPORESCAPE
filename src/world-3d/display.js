@@ -1,5 +1,6 @@
 // Read-only models for the field guide. A subject belongs to one open page,
 // never to a creature in the world. No attacks, target locks or item changes.
+import { lineup } from './social/lineup.js';
 import { duet } from './social/duet.js';
 import { plan } from './ports/plan.js';
 import { table } from './atlas/table.js';
@@ -128,6 +129,7 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   if(s.type==='simulator')return simLane(m,s,time,yaw,tilt,width,height);
   if(s.type==='awakening')return awakeningTrial(game,m,s,time,yaw,tilt,width,height);
   if(s.type==='sport')return sport(game,m,s,width,height);
+  if(s.type==='lineup')return lineup(game,m,s,time,yaw,tilt,width,height);
   if(s.type==='duet')return duet(game,m,s,time,yaw,tilt,width,height);
   if(s.type==='squad')return squad(game,m,s,time,width,height);
   if(s.type==='drill')return rehearsal(game,m,s,time,width,height);

@@ -1,4 +1,4 @@
-import { duoLabel } from '../world-3d/social/duet.js';
+import { duoLabel } from '../arena/teamViews.js';
 import { boardPick,paintBoard } from '../ui/raidBoard.js';
 import { Mesh } from '../preview-3d/mesh.js';
 import { clamp } from '../preview-3d/camera.js';

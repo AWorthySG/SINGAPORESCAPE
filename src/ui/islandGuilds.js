@@ -1,3 +1,4 @@
+import { guildPortrait } from './islandModels.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { heroArtSrc } from '../render/sprites.js';
 
@@ -104,7 +105,7 @@ function invites(code, request) {
   return box;
 }
 
-function hall(guild, send) {
+function hall(guild, send, game, memory) {
   const { members, name, rank, points } = guild;
   const self = members.find(m => m.self);
   const page = el('div', 'ig-stack');
@@ -118,6 +119,7 @@ function hall(guild, send) {
   bar.setAttribute('aria-label', next);
   progress.append(bar, el('strong', '', next));
   page.append(crest, progress, el('small', '', 'Each guildmate who contributes to a boss victory earns one guild point.'));
+  guildPortrait(game,page,guild,memory);
   if (!self) return page;
 
   // Ask at the point of action. A fresh roster drops stale confirmations.
@@ -175,7 +177,8 @@ function hall(guild, send) {
   return page;
 }
 
-export function createGuildView(parent, send) {
+export function createGuildView(parent, send, game) {
+  const memory={};
   const root = el('section', 'is-guild');
   parent.append(root);
   let signature;
@@ -184,7 +187,7 @@ export function createGuildView(parent, send) {
       const key = JSON.stringify(guild || null);
       if (key === signature) return;
       signature = key;
-      root.replaceChildren(guild ? hall(guild, send) : entry(send));
+      root.replaceChildren(guild ? hall(guild, send, game, memory) : entry(send));
     },
     destroy() { root.remove(); },
   };

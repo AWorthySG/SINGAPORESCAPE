@@ -2,7 +2,7 @@
 // the raid. A synthetic clock drives just the figures. No game input or
 // party command is sent when someone changes partners or scrubs the replay.
 import { CLASS_TECHNIQUES } from '../../data/abilities.js';
-import { CLASS_BY_ID, CLASSES } from '../../data/classRoster.js';
+import { CLASS_BY_ID } from '../../data/classRoster.js';
 import { NPCS } from '../../data/npcs.js';
 import { burstSize } from '../../data/rangedShots.js';
 import { hero } from '../../preview-3d/actors.js';
@@ -11,7 +11,7 @@ import { ease } from '../../preview-3d/models/joints.js';
 import { rigid } from '../../preview-3d/models/figure.js';
 import { arenaVolley } from '../../render/skills/arenaFx.js';
 import { sampleActiveSkill } from '../../render/heroanim.js';
-import { raidKit, raidPair, RAID_BOSSES } from '../../arena/islandRaid.js';
+import { duoDuration, duoSteps } from '../../arena/teamViews.js';
 import { gearFor } from '../kit.js';
 import { contactPose } from '../beats.js';
 import { bossModel } from '../bosses/index.js';
@@ -19,38 +19,6 @@ import { creature } from '../wildlife.js';
 import { gold, shade, pearl, glass, tau, hoop } from '../items/materials.js';
 import { teamLink } from './bonds.js';
 import { sharedKit } from './guests.js';
-
-export const duoDuration=4.75;
-export const duoSteps=[.482,1.753,2.596];
-const regular=new Set(['Second wind','Hold the line','Quick change','Open flank','Guard crusher','Double strike']);
-const duos=new Map();
-export function partners(cls){
-  if(!duos.has(cls)){
-    const choices=[];
-    for(const {id,name} of CLASSES){
-      const skill=raidPair(cls,id);
-      if(skill)choices.push({id,name,skill,special:!regular.has(skill.name)});
-    }
-    choices.sort((a,b)=>Number(b.special)-Number(a.special)||a.name.localeCompare(b.name));
-    duos.set(cls,choices);
-  }
-  return duos.get(cls);
-}
-export function linked(a,b,bossId='merlion'){
-  const pair=raidPair(a?.cls,b?.cls);
-  if(!pair)return null;
-  const members=[a,b];
-  const boss=Object.hasOwn(RAID_BOSSES,bossId)?RAID_BOSSES[bossId]:RAID_BOSSES.merlion;
-  return {type:'duet',pair,boss,members,period:duoDuration,
-    steps:[raidKit(a.cls),raidKit(b.cls),pair],name:pair.name};
-}
-export function duoLabel(s,t){
-  const v=t%duoDuration;
-  if(v<duoSteps[0])return s.boss.name;
-  if(v<duoSteps[1])return s.steps[0].name;
-  if(v<duoSteps[2])return s.steps[1].name;
-  return s.pair.name;
-}
 
 const colors={
   merlion:[0x24536a,0x4099a8,0xf4d396,0xb88f60],

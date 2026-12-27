@@ -1,4 +1,4 @@
-import { linked, partners } from '../world-3d/social/duet.js';
+import { linked, partners } from '../arena/teamViews.js';
 import { hero } from '../preview-3d/actors.js';
 import { dummy } from '../preview-3d/dummy.js';
 import { effects } from '../preview-3d/awakening/studio.js';

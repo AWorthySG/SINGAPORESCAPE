@@ -1,3 +1,4 @@
+import { partyPortrait } from './islandModels.js';
 import { LINK_MS, RAID_BOSSES, raidKit, raidPair } from '../arena/islandRaid.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { heroArtSrc } from '../render/sprites.js';
@@ -98,7 +99,10 @@ function memberRow(player, isMe, isLeader, active, remove) {
   return row;
 }
 
-export function createPartyView(parent, send) {
+export function createPartyView(parent, send, game) {
+  const memory={};
+  let exhibit;
+  const stop=game?.sharedIsland?.listen?.('wardrobe',()=>exhibit?.refresh());
   const root = element('div', 'ip-party');
   parent.append(root);
   let key, preview = bosses[0], confirmation;
@@ -135,6 +139,7 @@ export function createPartyView(parent, send) {
       preview = bossFor(id);
       render(null, invite, null, id);
     }));
+    exhibit=partyPortrait(game,root,null,null,preview,memory);
   }
 
   function roster(party, myId) {
@@ -152,6 +157,7 @@ export function createPartyView(parent, send) {
       members.append(memberRow(p, p.id === myId, p.id === party.leader, party.active, remove));
     }
     root.append(members);
+    if(!party.active)exhibit=partyPortrait(game,root,party,myId,boss,memory);
     if (party.active) {
       root.append(encounter(boss), button('Return to battle', 'resume', () => send({ op: 'party.resume' }), 'is-primary'));
       return;
@@ -194,6 +200,7 @@ export function createPartyView(parent, send) {
   let lastResult;
   function render(party, invite, myId, nextFocus) {
     const focus = nextFocus || (root.contains(document.activeElement) && document.activeElement.dataset.partyControl);
+    exhibit?.remove();exhibit=null;
     root.replaceChildren();
     confirmation = null;
     if (lastResult && !party?.active) root.append(resultCard(lastResult));
@@ -214,6 +221,6 @@ export function createPartyView(parent, send) {
       lastResult = result;
       render(party, invite, myId);
     },
-    destroy() { root.remove(); },
+    destroy() { stop?.();exhibit?.remove();root.remove(); },
   };
 }

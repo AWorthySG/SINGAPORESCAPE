@@ -113,12 +113,14 @@ export class SharedIsland {
     if (!peer) return;
     peer.selected = false;
     this.hiddenPeers.set(id, { id, name: peer.name, channel: this.channel });
+    this.publish('wardrobe',id);
     this.command({ op: 'social.mute', target: id, muted: true });
     this.refresh();
   }
   unmute(id) {
     if (this.hiddenPeers.delete(id)) {
       this.command({ op: 'social.mute', target: id, muted: false });
+      this.publish('wardrobe',id);
       this.refresh();
     }
   }
@@ -274,7 +276,10 @@ export class SharedIsland {
           this.population = msg.count;
           this.notify();
         } else if (msg?.type === 'pose') this.receive(msg.player, Date.now());
-        else if (msg?.type === 'gone' && this.peers.delete(msg.id)) this.refresh();
+        else if (msg?.type === 'gone' && this.peers.delete(msg.id)) {
+          this.publish('wardrobe',msg.id);
+          this.refresh();
+        }
       };
     } catch { if (this.generation === generation) this.retry(); }
   }
@@ -296,6 +301,7 @@ export class SharedIsland {
     if(peer.cue!==(pose.cue||0))peer.cueAt=now;
     peer.cue=pose.cue||0;
     const style=pose.wear?.join('/')||'';
+    const wardrobeChanged=style!==(peer.visual||'');
     if(style!==peer.visual){
       peer.visual=style;
       peer.wear=pose.wear;peer.outfit3d=null;
@@ -309,5 +315,6 @@ export class SharedIsland {
       if (this.hiddenPeers.has(id)) this.command({ op: 'social.mute', target: id, muted: true });
       this.refresh();
     }
+    if(wardrobeChanged)this.publish('wardrobe',id);
   }
 }
