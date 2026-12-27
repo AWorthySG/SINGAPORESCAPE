@@ -116,7 +116,7 @@ export class Illustrations {
   loot(id) {
     return this.sprite('i:'+id,'pending',48,46,ctx=>drawGroundItem(ctx,id,0,0));
   }
-  stand(pic,x,y,z,w,h,{flip=false,tint=0xffffff,slope=.81}={}) {
+  stand(pic,x,y,z,w,h,{flip=false,tint=0xffffff,slope=.81,cut=0}={}) {
     if (!pic||pic.blank) return null;
     const {right,up}=this.view;
     const dx=right[0]*w*.5,dz=right[2]*w*.5;
@@ -124,7 +124,7 @@ export class Illustrations {
     const top=this.view.onScreen(x+ax,y+ay,z+az),base=this.view.onScreen(x,y,z);
     if (!base||!top) return null;
     texturedFace(this.mesh,[x-dx+ax,y+ay,z-dz+az],[x+dx+ax,y+ay,z+dz+az],
-      [x+dx,y,z+dz],[x-dx,y,z-dz],flip?pic.u1:pic.u0,pic.v0,flip?pic.u0:pic.u1,pic.v1,tint,tint,-1);
+      [x+dx,y,z+dz],[x-dx,y,z-dz],flip?pic.u1:pic.u0,pic.v0,flip?pic.u0:pic.u1,pic.v1,tint,tint,-1-cut);
     return {base,top,w:w*Math.max(base.scale,top.scale),h:Math.max(1,base.y-top.y)};
   }
   draw() { this.surface.moving(this.mesh,this.texture); }

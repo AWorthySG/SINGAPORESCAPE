@@ -1,3 +1,4 @@
+import { sightFragment, sightUniforms } from './sight.js';
 // Hand-painted lighting for the pose viewer, the district and the adventure.
 // Keep the lit colours in sRGB like the inventory illustrations. A cool
 // underside, warm key, narrow cinched edge and a second soft bounce give the
@@ -37,7 +38,7 @@ export function bindMesh(gl,buffer) {
 // constant supplied by a rigid actor has a zero there by WebGL convention.
 // Use the same displacement in the sun atlas so shadows follow the leaves.
 export const placeInWorld=`
-  attribute vec3 turn;
+  attribute vec4 turn;
   vec3 posed(vec3 p) {
     vec3 q=vec3(turn.x*p.x+turn.y*p.z,length(turn.xy)*p.y,-turn.y*p.x+turn.x*p.z);
     q.xz+=vec2(.929,.369)*turn.z*max(q.y-.064,0.);
@@ -50,12 +51,13 @@ const vertex=sun=>`
   ${placeInWorld}
   uniform vec3 eye, right, up, forward;
   ${sun?.vertex||''}
+  ${sun?'varying mediump float cut;':''}
   uniform float parallelView;
   uniform vec2 focal, outline;
   varying mediump vec3 paint, n, view;
   void main() {
     vec3 p=posed(position)-eye;
-    ${sun?'sunlight=sunUV(p+eye);':''}
+    ${sun?'sunlight=sunUV(p+eye); cut=turn.w-1.;':''}
     float d=dot(p,forward);
     vec3 nrm=vec3(turn.x*normal.x+turn.y*normal.z,length(turn.xy)*normal.y,
       -turn.y*normal.x+turn.x*normal.z);
@@ -78,9 +80,10 @@ const fragment=sun=>`
   uniform float ink;
   uniform vec3 tint;
   ${sun?.fragment||''}
+  ${sun?'varying mediump float cut;'+sightFragment:''}
   ${sun?'uniform vec3 mist; uniform float haze,clipFloor;':''}
   void main() {
-    ${sun?'if(sunlight.z<clipFloor) discard;':''}
+    ${sun?'if(sunlight.z<clipFloor) discard; reveal(cut);':''}
     if (ink>0.5) { gl_FragColor=vec4(.105,.091,.168,1.); return; }
     vec3 N=normalize(n), V=normalize(view);
     if (dot(N,V)<0.) N=-N;
@@ -114,7 +117,7 @@ export class Painter {
     this.gl=gl; this.sun=sun;
     this.p=program(gl,vertex(sun),fragment(sun),['position','normal','colour','origin','turn']);
     this.stencil=gl.getContextAttributes().stencil;
-    this.u=uniforms(gl,this.p,'eye right up forward focal outline ink tint parallelView sunGrid canopy softness mist haze clipFloor lamps lampGrid');
+    this.u=uniforms(gl,this.p,'eye right up forward focal outline ink tint parallelView sunGrid canopy softness mist haze clipFloor lamps lampGrid leadWindow otherWindow');
   }
   begin(cam,tint) {
     const {gl,u}=this;
@@ -126,6 +129,7 @@ export class Painter {
     gl.uniform1f(u.ink,0);
     if(this.sun){
       this.sun.bind(u,cam);
+      sightUniforms(gl,u,cam);
       gl.uniform3fv(u.mist,cam.mist||[1,1,1]);
       gl.uniform1f(u.clipFloor,cam.reflectionPlane==null?-32:(cam.reflectionPlane+2.001)*.05);
       gl.uniform1f(u.haze,cam.parallelView?90:cam.distance*.88);
@@ -136,10 +140,10 @@ export class Painter {
     this.begin(cam,tint);
     this.instance(cam,start,count,width);
   }
-  instance(cam,start,count,width,x=0,y=0,z=0,yaw=0,scale=1) {
+  instance(cam,start,count,width,x=0,y=0,z=0,yaw=0,scale=1,cut=0) {
     const {gl,u}=this;
     gl.vertexAttrib3f(3,x,y,z);
-    gl.vertexAttrib2f(4,Math.cos(yaw)*scale,Math.sin(yaw)*scale);
+    gl.vertexAttrib4f(4,Math.cos(yaw)*scale,Math.sin(yaw)*scale,0,1+cut);
     const border=this.stencil && width>0;
     if (border) {
       gl.enable(gl.STENCIL_TEST);

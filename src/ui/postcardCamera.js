@@ -19,6 +19,7 @@ export function postcardCamera(photo) {
       if(view)action(view);
     };
     tools.appendChild(b);
+    return b;
   };
   button('−','Zoom out',v=>v.magnify(1.176));
   button('+','Zoom in',v=>v.magnify(.85));
@@ -26,7 +27,16 @@ export function postcardCamera(photo) {
     v.angle=v.face(); v.zoom=4.51; v.tilt=.149;
     v.changed();
   });
-  button('Reset','Restore the angle from before the postcard',v=>v.restore(v.postcard));
+  const clear=button('Clear view','Show your character through nearby scenery',v=>{
+    v.clearSight=!v.clearSight;
+    label(v);
+    v.changed();
+  });
+  function label(v){
+    clear.setAttribute('aria-pressed',String(v.clearSight));
+    clear.textContent=v.clearSight?'Clear view ✓':'Clear view';
+  }
+  button('Reset','Restore the angle from before the postcard',v=>{v.restore(v.postcard); label(v);});
   function measure(){
     const [a,b]=fingers.values();
     return b?{x:(b.x+a.x)/2,y:(b.y+a.y)/2,len:Math.max(16,Math.hypot(b.x-a.x,b.y-a.y))}:a;
@@ -67,6 +77,7 @@ export function postcardCamera(photo) {
     start() {
       const view=game.camera?.view3d;
       if(view&&!view.postcard)view.postcard=view.snapshot();
+      if(view)label(view);
       el.classList.toggle('pm-spatial',!!view);
       fingers.clear();
     },

@@ -43,7 +43,7 @@ export class Instances {
     this.frame=0;
     this.ext=gl.getExtension('ANGLE_instanced_arrays');
     this.stream=gl.createBuffer();
-    this.transforms=new Float32Array(6*512);
+    this.transforms=new Float32Array(7*512);
   }
   begin(scene) {
     this.list.length=0; this.frame++;
@@ -51,7 +51,7 @@ export class Instances {
     this.compact=scene.small||scene.game.lowFx||scene.game.desktopEco;
     this.qty=0;
   }
-  put(key,draw,x,y,z,yaw=0,scale=1,lean=0) {
+  put(key,draw,x,y,z,yaw=0,scale=1,lean=0,cut=0) {
     const {gl,items,bake,view}=this;
     const dx=view.x-x,dz=view.z-z;
     const far=dx*dx+dz*dz>(this.compact?88:180);
@@ -75,7 +75,7 @@ export class Instances {
       model.at.length=0;
       this.list.push(model);
     }
-    model.at.push(x,y,z,Math.cos(yaw)*scale,Math.sin(yaw)*scale,lean);
+    model.at.push(x,y,z,Math.cos(yaw)*scale,Math.sin(yaw)*scale,lean,1+cut);
     this.qty++;
     return true;
   }
@@ -92,10 +92,10 @@ export class Instances {
       items.delete(key);
     }
     if(!this.ext)return;
-    if(this.transforms.length<this.qty*6)this.transforms=new Float32Array(this.qty*8);
+    if(this.transforms.length<this.qty*7)this.transforms=new Float32Array(this.qty*8);
     let n=0;
     for(const model of this.list){
-      if(model.at.length<=6)continue;
+      if(model.at.length<=7)continue;
       model.offset=n*4;
       this.transforms.set(model.at,n);
       n+=model.at.length;
@@ -112,11 +112,11 @@ export class Instances {
     const {gl,list,ext}=this;
     if(depth) {gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);}
     for(const {buffer,count,at} of list){
-      if(ext&&at.length>6||!count)continue;
+      if(ext&&at.length>7||!count)continue;
       bindPacked(gl,buffer,depth);
-      for(let i=0;i<at.length;i+=6){
+      for(let i=0;i<at.length;i+=7){
         gl.vertexAttrib3f(3,at[i],at[i+1],at[i+2]);
-        gl.vertexAttrib3f(4,at[i+3],at[i+4],at[i+5]);
+        gl.vertexAttrib4f(4,at[i+3],at[i+4],at[i+5],at[i+6]);
         gl.drawArrays(gl.TRIANGLES,0,count);
       }
     }
@@ -126,12 +126,12 @@ export class Instances {
       ext.vertexAttribDivisorANGLE(i,1);
     }
     for(const {buffer,count,offset,at} of list){
-      if(at.length<=6||!count)continue;
+      if(at.length<=7||!count)continue;
       gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
-      gl.vertexAttribPointer(3,3,gl.FLOAT,false,24,offset);
-      gl.vertexAttribPointer(4,3,gl.FLOAT,false,24,offset+12);
+      gl.vertexAttribPointer(3,3,gl.FLOAT,false,28,offset);
+      gl.vertexAttribPointer(4,4,gl.FLOAT,false,28,offset+12);
       bindPacked(gl,buffer,depth);
-      ext.drawArraysInstancedANGLE(gl.TRIANGLES,0,count,at.length/6);
+      ext.drawArraysInstancedANGLE(gl.TRIANGLES,0,count,at.length/7);
     }
     for(let i=3;i<=4;i++){
       ext.vertexAttribDivisorANGLE(i,0);

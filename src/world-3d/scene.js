@@ -76,6 +76,7 @@ export class WorldScene {
       this.overlay=new Overlay();
       this.mesh=new Mesh();
       this.figures=new Mesh();
+      this.foreground=[];
       this.stream=gl.createBuffer();
       this.limit=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
     } catch (error) {
@@ -126,12 +127,19 @@ export class WorldScene {
       gl.viewport(0,0,width,height);
     }
   }
-  batch(mesh,border,tint) {
+  covering(mask,normal) {
+    if(!mask)return normal;
+    const m=this.foreground[mask]??=new Mesh();
+    m.coarse=normal.coarse;
+    return m;
+  }
+  batch(mesh,border,tint,cut=0) {
     if (!mesh.count) return;
     const {gl,painter,stream,view}=this;
     bindMesh(gl,stream);
     gl.bufferData(gl.ARRAY_BUFFER,mesh.buffer,gl.STREAM_DRAW);
-    painter.draw(view,0,mesh.count,border,tint);
+    painter.begin(view,tint);
+    painter.instance(view,0,mesh.count,border,0,0,0,0,1,cut);
   }
   draw(ctx,now,dt,frame) {
     const {gl,view,renderer:r,game,art,overlay,surface,mesh,figures,marks,shadows}=this;
@@ -165,6 +173,8 @@ export class WorldScene {
     marks.prepare();
     companions(this);
     figures.coarse=game.lowFx||game.fxTrim||this.small?1:0;
+    view.sight.frame(this);
+    this.foreground.forEach(m=>m.reset());
     scenery(this);
     stallCats(this);
     figures.coarse=0;
@@ -192,6 +202,7 @@ export class WorldScene {
       bindMesh(gl,this.stream);
       this.painter.draw(view,0,figures.count,game.lowFx?0:1.37,this.light.actor);
     }
+    this.foreground.forEach((m,cut)=>this.batch(m,0,this.light.actor,cut));
     this.batch(mesh,0,[1,1,1]);
     this.present(ctx);
   }

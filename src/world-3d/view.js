@@ -1,3 +1,4 @@
+import { Sightline } from './sightline.js';
 import { introCurve } from '../game/cinematics.js';
 import { motionOK, shakeAllowed } from '../render/juice.js';
 import { TILE } from '../config.js';
@@ -19,6 +20,8 @@ export class IslandView extends Camera {
     super();
     this.game=game;
     this.changed=changed;
+    this.sight=new Sightline();
+    this.clearSight=true;
     this.hits=[];
     this.actorPoints=new Map();
     this.tickets=[];
@@ -39,12 +42,13 @@ export class IslandView extends Camera {
   }
   snapshot() {
     const {angle,tilt,zoom,mode}=this;
-    return {angle,tilt,zoom,mode};
+    return {angle,tilt,zoom,mode,clearSight:this.clearSight};
   }
   restore(state) {
     if(!state||!Object.hasOwn(angles,state.mode))return;
     const {angle,tilt,zoom,mode}=state;
     this.mode=mode;
+    this.clearSight=state.clearSight!==false;
     this.angle=clean(angle,0)%tau;
     this.tilt=clamp(clean(tilt,angles[mode][0]),.26,1.312);
     this.zoom=clamp(clean(zoom,angles[mode][1]),5.5,24);
@@ -246,7 +250,8 @@ export class IslandView extends Camera {
       const d=Math.hypot(dx/hw,dy/hh);
       if (h.min?!this.intersects(h,x,y,contacts?9:2):d>1.18) continue;
       // Preserve the ability to pick a person at the door of a large lot.
-      const value=d*.52+Math.min(.16,5/h.scale)+(h.min?.092:0);
+      const through=h.kind==='obj'&&this.sight.through(h.ref,x,y);
+      const value=d*.52+Math.min(.16,5/h.scale)+(h.min?.092:0)+(through?1:0);
       const hit={kind:h.kind,ref:h.ref,score:value};
       if (contacts && h.kind!=='loot') contacts.push(hit);
       if (value<score && h.kind!=='loot') { best=hit; score=value; }

@@ -1,3 +1,4 @@
+import { sightFragment, sightUniforms } from '../preview-3d/sight.js';
 import { sampleVertex, sampleFragment } from './sun.js';
 import { program, uniforms, viewpoint, bindMesh } from '../preview-3d/paint.js';
 
@@ -27,6 +28,7 @@ const vertex=`
 const fragment=`
   precision highp float;
   ${sampleFragment}
+  ${sightFragment}
   uniform sampler2D page;
   uniform vec3 tint,mist;
   uniform float clock,haze,wet;
@@ -57,6 +59,7 @@ const fragment=`
   void main() {
     vec4 tex=texture2D(page,uv.xy);
     if (tex.a<.36) discard;
+    if(uv.z< -1.5)reveal(-uv.z-1.);
     vec3 lit=tex.rgb*paint*tint;
     float water=uv.z;
     float detail=1.-smoothstep(10.,36.,depth);
@@ -108,7 +111,7 @@ export class Surfaces {
     const highp=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision;
     const shader=s=>highp?s:s.replaceAll('highp','mediump');
     this.p=program(gl,shader(vertex),shader(fragment));
-    this.u=uniforms(gl,this.p,'eye right up forward focal page clock tint mist haze wet sunGrid canopy softness mirror reflectMap sunRay lamps lampGrid');
+    this.u=uniforms(gl,this.p,'eye right up forward focal page clock tint mist haze wet sunGrid canopy softness mirror reflectMap sunRay lamps lampGrid leadWindow otherWindow');
     this.stream=gl.createBuffer();
   }
   start(view,light) {
@@ -116,6 +119,7 @@ export class Surfaces {
     gl.useProgram(this.p);
     viewpoint(gl,u,view);
     this.sun.bind(u,view);
+    sightUniforms(gl,u,view);
     this.reflection.bind(u);
     gl.uniform4fv(u.sunRay,light.sunRay);
     gl.uniform1i(u.page,0);

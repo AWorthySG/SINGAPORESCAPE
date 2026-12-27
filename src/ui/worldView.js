@@ -6,6 +6,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   const orbit=document.getElementById('view-orbit'), switcher=document.getElementById('view-switch');
   const key='aw-adventure-view', cameraKey='aw-adventure-camera';
   const presets=menu.querySelectorAll('[data-camera]');
+  const cutaway=menu.querySelector('[data-view="sight"]');
   const atLaunch=document.querySelectorAll('#splash [data-world-view]');
   const note=document.getElementById('view-note');
   let unavailable=false;
@@ -18,6 +19,9 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   }
   window.addEventListener('pagehide',rememberCamera);
   function markPreset() {
+    const clear=renderer.three?.view.clearSight!==false;
+    cutaway.textContent=clear?'Clear view · On':'Clear view · Off';
+    cutaway.setAttribute('aria-pressed',String(clear));
     for(const el of presets)
       el.setAttribute('aria-pressed',String(el.dataset.camera===renderer.three?.view.mode));
   }
@@ -142,6 +146,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     const view=renderer.three?.view;
     if (!button||!view) return;
     if (button.dataset.camera) { view.preset(button.dataset.camera); markPreset(); }
+    if (action==='sight') { view.clearSight=!view.clearSight; markPreset(); rememberCamera(); changed(); }
     if (action==='north') { view.reset(); markPreset(); }
     if (action==='in'||action==='out') view.magnify(action==='in'?.82:1.22);
     if (action==='higher'||action==='lower') view.orbit(0,action==='higher'?26:-26);
