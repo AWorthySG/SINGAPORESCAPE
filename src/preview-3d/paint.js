@@ -90,13 +90,28 @@ const fragment=sun=>`
     float key=dot(N,vec3(-.50,.8124,.30));
     float light=.40*smoothstep(-.22,.2,key)+.60*max(0.,key);
     float facing=clamp(dot(N,V),0.,1.);
-    float gloss=pow(max(0.,dot(N,normalize(vec3(-.5,.8124,.3)+V))),36.);
+    vec3 H=vec3(-.5,.8124,.3)+V;
+    H*=inversesqrt(max(dot(H,H),.001));
+    float spec=max(0.,dot(N,H));
+    // Narrow gold and steel highlights. Dyed fabric and the face get
+    // a wider, dimmer reflection so a key light cannot erase the smile.
+    float gold=smoothstep(.15,.44,paint.r-paint.b)*smoothstep(.41,.64,paint.g);
+    float steel=smoothstep(.021,.093,paint.b-paint.r)*smoothstep(.441,.763,paint.r);
+    float metal=max(gold,steel);
+    float gloss=pow(spec,26.+29.*metal)*(.51+.79*metal);
     float rim=pow(1.-facing,3.);
-    vec3 fill=vec3(.756,.755,.837)+.085*max(0.,N.y);
+    vec3 fill=vec3(.741,.746,.831)+.092*max(0.,N.y);
     vec3 colour=paint*(fill+vec3(.36,.307,.192)*light);
     colour+=paint*vec3(.129,.068,.024)*max(0.,-N.y);
-    colour+=vec3(.12,.105,.069)*gloss+.21*rim*max(key,0.);
-    colour=mix(colour,vec3(.113,.081,.177),.42*rim);
+    float back=smoothstep(.08,.94,dot(N,vec3(.604,.488,-.63)));
+    colour+=vec3(.172,.155,.12)*gloss+.17*rim*max(key,0.);
+    colour+=vec3(.142,.19,.207)*(1.-facing)*back;
+    // Curve the upper values towards paper white instead of clipping
+    // warm cream cloth, gold thread and direct sun to the same white.
+    vec3 peak=max(colour-.891,vec3(0.));
+    vec3 span=vec3(.162,.151,.139);
+    colour=min(colour,vec3(.891))+span*peak/(peak+span);
+    colour=mix(colour,vec3(.113,.081,.177),.381*rim);
     vec3 lit=colour*tint;
     ${sun?`
       float shade=shadeAt(.00185+.0024*(1.-max(key,0.)));

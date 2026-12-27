@@ -1,3 +1,4 @@
+import { wash } from './wash.js';
 import { Mesh } from '../mesh.js';
 
 export const ink=0x211b32, skin=0xffedc2, pearl=0xfff8e5, brass=0xad592c, gold=0xffbd32, gleam=0xffed95;
@@ -13,6 +14,7 @@ export function rigid(m,key,draw) {
   if (!data) {
     const part=new Mesh();
     draw(part);
+    wash(part,key);
     data=part.buffer.slice();
     floats+=data.length;
     while (floats>3200000 && parts.size) {
@@ -62,8 +64,21 @@ function dot(m,x,y,a,b,c,z=.012) {
   const pt=i=>face(x+Math.cos(i*tau/16)*a,y+Math.sin(i*tau/16)*b,z);
   for (let i=0;i<16;i++) m.tri(face(x,y,z+.003),pt(i),pt(i+1),c);
 }
-function expression(m,hurt) {
+function expression(m,hurt,brim) {
   m.lathe(shape,28,true);
+  // Warmth where the little face meets the collar and the soft cast
+  // shadow immediately below a hat. Leave the eyes and smile untouched.
+  const v=m.data;
+  for(let i=0;i<m.count*9;i+=9){
+    const x=Math.abs(v[i]),y=v[i+1];
+    const collar=Math.max(0,1-Math.abs(y-.776)*5.35);
+    const side=Math.max(0,Math.min(1,(x-.174)*4.1));
+    const top=Math.max(0,Math.min(1,(y-1.057)*3.94));
+    const shade=brim*(.14*top+.076*side)+.123*collar;
+    v[i+6]*=1-.81*shade;
+    v[i+7]*=1-shade-.036*side;
+    v[i+8]*=1-.66*shade-.035*side;
+  }
   const fill=hurt?0xff7659:0xff9c9c;
   stroke(m,[face(0,1.184),face(0,1.25),face(0,1.307)],.023,ink,7,true);
   stroke(m,[face(-.058,1.251),face(.058,1.251)],.021,ink,7,true);
@@ -97,7 +112,10 @@ function expression(m,hurt) {
   dot(m,-.021,.932,.018,.008,0xffbbad,.036);
 }
 export function smile(m,hurt=0) {
-  rigid(m,hurt>.15?'blush':'smile',part=>expression(part,hurt>.15));
+  const p=m.sleeve;
+  const brim=m.attire?.helmPattern||p?.cut==='field'||p?.ceremonial||p?.id==='pistoler'?1:
+    p?.id==='novice'||p?.id==='monk'||!p?0:.65;
+  rigid(m,(hurt>.15?'blush/':'smile/')+brim,part=>expression(part,hurt>.15,brim));
 }
 
 export function boots(m,stride,walking,bare=false,draw=null) {
