@@ -225,3 +225,7 @@ body.wide #hint{display:none}
   #guide{min-height:208px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#body .duo-name {display:grid;gap:3px;line-height:1.21;text-align:left;white-space:normal}
+#body .duo-name small {font-size:.944em;font-weight:740;color:#4b5360}
+#body .duo-name strong {font-size:1.04em}
+@media(max-width:375px){#tabs button{min-width:0;padding:4px;font-size:.918rem}}

@@ -1,5 +1,8 @@
 // All positions are the footprints of the existing formation. Project them
 // to one ground plane so a warning keeps its target through a resize.
+import { sharedKit } from './social/guests.js';
+import { teamLink } from './social/bonds.js';
+import { raidPair } from '../arena/islandRaid.js';
 import { CLASS_BY_ID } from '../data/classRoster.js';
 import { NPCS } from '../data/npcs.js';
 import { hero } from '../preview-3d/actors.js';
@@ -87,7 +90,10 @@ function retaliation(m,id,t,d) {
 function pose(game,p,time,calm) {
   const {classId,u,skillId,hits,walk=0}=p;
   const cls=CLASS_BY_ID[classId];
-  return {classId,skillId,walk,tool:cls?.weapon,kit:p.mine?gearFor(game,classId):null,
+  const island=game.sharedIsland;
+  const guest=p.visitor&&!p.mine&&!island?.hiddenPeers?.has(p.visitor)?island?.peers?.get(p.visitor):null;
+  const kit=p.mine?gearFor(game,classId):guest?.cls===classId?sharedKit(guest):null;
+  return {classId,skillId,walk,tool:cls?.weapon,kit,
     x:0,z:0,time,hurt:p.hurt||0,travel:time*2.63,...contactPose(calm||p.down?0:u||0,hits)};
 }
 function effects(m,p,rig,x,z,yaw,h) {
@@ -155,6 +161,17 @@ export function squad(game,m,s,time,width,height) {
         if(p.incoming)m.group(0,0,0,p.dir,()=>retaliation(m,f.id,p.incoming,length));
       }
     },size);
+  }
+  if(!calm&&s.combo){
+    const {from,to,elapsed}=s.combo;
+    const pair=[from,to].map(key=>team.find(p=>p.visitor===key));
+    if(pair.every(Boolean)){
+      const effect=raidPair(pair[0].classId,pair[1].classId);
+      const point=p=>({x:p.xyz[0],z:p.xyz[1],h:p.xyz[2]*.773});
+      const size=(pair[0].xyz[2]+pair[1].xyz[2])*.5;
+      teamLink(m,effect,pair.map(point),{x:bx,z:bz,h:scale*model.h*.535},
+        elapsed,size,team.filter(p=>!p.down).map(point));
+    }
   }
   return {width,height,parallelView:true,focal:height*unit/s.height,
     right:[1,0,0],up:[0,cs,-sn],forward:[0,-sn,-cs],eye:[0,sn*10,cs*10]};

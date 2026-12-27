@@ -187,7 +187,7 @@ function fighter(ctx, frame, slot, p, index) {
     if (active) a.model ??= strikeInfo(p.cls, a.skill.id, actor.swings, a.attack, a.volley);
     const elapsed = time - slot.changed;
     frame.subject.team.push({
-      x, y, size:l.size, classId:p.cls, mine:p.id === mine, down:p.hp <= 0, guard,
+      x, y, size:l.size, classId:p.cls, visitor:p.id, mine:p.id === mine, down:p.hp <= 0, guard,
       hurt:slot.delta < 0 ? ratio(235-elapsed,235) : 0,
       walk:active && a.close && (age < 160 || age > 323) && !calm ? 1 : 0,
       ...(active ? { ...a.model, u } : null),
@@ -328,6 +328,11 @@ function paint(ctx, frame, slots, boss) {
   });
   raid.players.forEach((p, i) => fighter(ctx, frame, slots.get(p.id), p, i));
   if (subject) {
+    if (raid.combo && !calm) {
+      const { from, to, at } = raid.combo;
+      const elapsed = (now - at) / 920;
+      if (elapsed > 0 && elapsed < 1) subject.combo = { from, to, elapsed };
+    }
     if (!view.portrait(layer,{subject,time:calm ? 0 : time/1000})) {
       ctx.clearRect(0,0,l.width,l.height);
       return paint(ctx,{...frame,subject:null},slots,boss);
@@ -335,7 +340,7 @@ function paint(ctx, frame, slots, boss) {
     ctx.drawImage(layer.canvas,0,0,l.width,l.height);
     for (const number of subject.numbers) value(ctx,...number);
   }
-  if (raid.combo && !calm) tandem(ctx, frame);
+  if (raid.combo && !calm && !subject) tandem(ctx, frame);
   if (boss.delta && time - boss.changed < 650) value(ctx, boss.delta, l.x, l.y - l.boss * .39, l.boss);
 }
 

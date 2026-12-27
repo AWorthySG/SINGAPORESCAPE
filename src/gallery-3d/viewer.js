@@ -1,3 +1,4 @@
+import { duoLabel } from '../world-3d/social/duet.js';
 import { boardPick,paintBoard } from '../ui/raidBoard.js';
 import { Mesh } from '../preview-3d/mesh.js';
 import { clamp } from '../preview-3d/camera.js';
@@ -49,6 +50,7 @@ export function viewer(notify,selectSite) {
     yaw=row.job?(s.path?-.093:s.action==='idle'?-.384:s.action==='walk'?-.633:s.action==='ride'?-.739:-.139):
       s.fit?s.fit.angle:row.kind==='catch'?1.162:row.section==='rail'?-.329:-.417;
     tilt=row.job?s.path?.287:.222:['trail','rail','work'].includes(row.section)?.36:s.fit?.167:.228;
+    if(s.duet){yaw=.065;tilt=.412;}
     if(row.section==='port'&&!s.face){yaw=0;tilt=.969;}
     zoom=1;offsetX=offsetY=0;panning=false;tap=null;
     panState();
@@ -132,6 +134,10 @@ export function viewer(notify,selectSite) {
       const text=(index+1)+' / 3  ·  '+move.name;
       if(label.textContent!==text)label.textContent=text;
       label.hidden=false;
+    }else if(s.duet){
+      label.hidden=false;
+      const text=duoLabel(s.duet,elapsed);
+      if(label.textContent!==text)label.textContent=text;
     }else if(s.face?.replay){
       const t=elapsed%s.period;
       label.hidden=false;

@@ -18,14 +18,15 @@ function openGallery(){
     try{history.replaceState(null,'','#'+qs);}catch{/* A sandbox can restrict history. */}
   }
   function move(id){
-    action(api.row,api.s,id);
+    action(api.row,api.s,id,savedKit);
     room.display(api.row,api.s);
     waypoint();update();
   }
   function switchTo(value){
     api.tab=value;
     if(value==='paths'&&!api.s.path)move('path/0');
-    else if(value!=='paths'&&api.s.path)move('idle');
+    else if(value==='team'&&!api.s.duet)move('team/');
+    else if(value!=='paths'&&api.s.path||value!=='team'&&api.s.duet)move('idle');
     else update();
     body.scrollTop=0;
   }
@@ -37,7 +38,7 @@ function openGallery(){
     tabs.hidden=!row.job;
     tabs.replaceChildren();body.replaceChildren();
     if(row.job){
-      for(const [k,label] of [['skills','Moves'],['paths','Paths'],['outfit','Outfit']]){
+      for(const [k,label] of [['skills','Moves'],['paths','Paths'],['team','Team'],['outfit','Outfit']]){
         key(tabs,label,()=>switchTo(k),tab===k);
       }
       classDetails(body,api);
@@ -52,8 +53,9 @@ function openGallery(){
     if(row.job){
       api.classId=row.id;
       const moves=['idle','attack','walk','ride','foot','dodge','path/0','path/1','path/2',...Object.keys(greetings).map(k=>'greet/'+k),...row.job.skills.map(a=>a.id)];
-      if(moves.includes(pose)){
-        action(row,s,pose);
+      if(moves.includes(pose)||pose?.startsWith('team/')){
+        action(row,s,pose,savedKit);
+        if(s.duet)api.tab='team';
         if(s.path)api.tab='paths';
       }
     }

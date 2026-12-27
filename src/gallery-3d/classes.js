@@ -1,3 +1,5 @@
+import { partners, duoSteps } from '../world-3d/social/duet.js';
+import { LINK_MS, RAID_BOSSES } from '../arena/islandRaid.js';
 import { greetings } from '../preview-3d/models/greeting.js';
 import { ITEMS } from '../data/items.js';
 import { ammoKind, ofKind } from '../game/rounds.js';
@@ -98,8 +100,45 @@ function classKit(root,api){
   find.oninput=()=>showPage();
   showPage();
 }
+function teamSkills(root,api){
+  const {row,s,move,viewer}=api;
+  const {boss,pair,steps,members}=s.duet;
+  const cls=members[1].cls;
+  const options=partners(row.id);
+  const member=options.find(o=>o.id===cls);
+  const names=[row.name,member.name];
+  el(root,'h2','','Team skills');
+  option(root,'Partner',options.map(o=>[o.id,(o.special?'★ ':'')+o.name+' · '+o.skill.name]),cls,id=>move('team/'+id+'/'+boss.id));
+  option(root,'Raid boss',Object.values(RAID_BOSSES).map(b=>[b.id,b.name+' · '+b.difficulty]),boss.id,id=>move('team/'+cls+'/'+id));
+  const card=el(root,'div','card');
+  el(card,'strong','',(member.special?'★ ':'')+pair.name);
+  el(card,'p','stat',pair.detail);
+  el(card,'p','','Use both techniques within '+LINK_MS/1000+' seconds. Either class can go first.');
+  const order=el(root,'div','moves');
+  for(const [i,step] of steps.entries()){
+    const label=i===2?'Team bonus':names[i];
+    const b=key(order,null,()=>viewer.seek(duoSteps[i]+[.567,.63,.869][i]),undefined,'btn-row');
+    const text=el(b,'span','duo-name');
+    el(text,'small','',label);
+    el(text,'strong','',step.name);
+    b.title=step.description||step.detail;
+  }
+  const group=el(root,'div','pillset');
+  key(group,'Swap order',()=>api.visit(byKey.get('class/'+cls),'team/'+row.id+'/'+boss.id));
+  key(group,'Replay',()=>viewer.preview());
+  effectKeys(root,api,true);
+  const notes=el(root,'div','card');
+  el(notes,'strong','',boss.name);
+  el(notes,'p','',boss.tactic);
+  for(let i=0;i<2;i++){
+    el(notes,'strong','',names[i]+' · '+steps[i].role);
+    el(notes,'p','',steps[i].description);
+  }
+  el(root,'p','help','Stars mark a signature pairing. Use the slider to study the timing. Both characters wear your saved gallery outfits.');
+}
 export function classDetails(root,api){
   const {row,s,move,tab}=api;
+  if(tab==='team'&&s.duet)return teamSkills(root,api);
   if(tab==='outfit')return classKit(root,api);
   if(tab==='paths'){
     el(root,'h2','','Specialisations');
