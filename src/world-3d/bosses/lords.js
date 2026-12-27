@@ -1,140 +1,102 @@
-import { rig, joint, bead, gem, crown, eyes, spike, shade, arc, badge, bell, rosette, leaf, flame,
-  sides, dark, red, gold, brass, pink, teal, cream, ice, pearl, slate, amethyst, moss, wood } from './forms.js';
-function scimitar(m,c,chipped) {
-  m.frustum(0,.004,0,.031,.029,.214,wood,8);
-  m.rod(-.106,.094,0,.111,.094,0,.027,gold);
-  const edge=[[-.038,.116,0,.041,c],[-.023,.236,.037,.049,c],[.024,.336,.068,.05,c]];
-  if(!chipped)edge.push([.093,.414,.067,.046,cream],[.218,.463,.025,.004,cream]);
-  m.curve(edge,6);
+import {rig,joint,bead,gem,badge,loop,shade,sides,gold,brass,red,teal,cream,ice,gleam,slate} from './forms.js';
+import {ink,pad,sculpture,tau} from './finish.js';
+import {captain,house} from './tricorn.js';
+import {atlas,sleeve} from './regalia.js';
+
+function cape(m,p,s){
+  const {beat,drive,prep,k}=p;
+  const hue=s.war||s.bake?0xaf223a:s.navy?0x185779:s.goblin?red:k;
+  for(const d of sides){
+    const edges=[];
+    for(let i=0;i<=7;i++){
+      const a=(i*.279+.27)*d,f=.311+.042*Math.sin(i*4.134+beat);
+      const x=f*Math.sin(a),z=-f*Math.cos(a);
+      const sweep=.141*drive+.049*beat;
+      edges.push([[.184*Math.sin(a),.165,-.167*Math.cos(a)],
+        [x,-.047,z-.054],[x*1.266,-.324-.027*(i%2)+.059*prep,z*1.19-.083-sweep]]);
+      if(!i)continue;
+      const [u,v,w]=edges[i-1],[a1,b,c]=edges[i];
+      const pigment=i%2?hue:shade(hue,1.218);
+      m.quad(u,a1,b,v,pigment);m.quad(v,b,c,w,pigment);
+      m.rod(...w,...c,.013,s.navy?ice:s.bake?cream:gold,6);
+      if(i===7){
+        m.rod(...a1,...b,.017,gold,6);m.rod(...b,...c,.014,brass,6);
+      }
+    }
+  }
 }
-function book(m,c,k,mark=true) {
-  for(const d of sides)m.group(.107*d,0,0,-d*.424,()=>{
-    m.block(0,0,0,.212,.261,.053,c,.013);
-    m.box(0,.014,-.023,.191,.268,.043,pearl);
-    if(mark)badge(m,0,0,.031,.071,k,5);
-  });
+function vest(m,p,s,chip){
+  const {c,k}=p;
+  const bright=s.bake?cream:s.war?brass:gold;
+  const fabric=s.war?slate:s.bake?c:s.band?0x65352c:s.bear?0x5a2944:k;
+  const wide=s.mage||s.black?.351:s.war?.314:.269;
+  m.lathe([[-.266,0,0,fabric],[-.223,wide,.217,bright],[-.198,wide,.213,fabric],[-.129,.242,.193,fabric],
+    [-.074,.217,.184,brass],[-.019,.217,.184,fabric],[.097,.253,.193,shade(fabric,1.236)],
+    [.169,.218,.162,fabric],[.189,.178,.127,fabric],[.207,0,0]],15,true);
+  m.frustum(0,-.061,0,.229,.224,.047,s.band?red:s.bake?cream:ink,13);
+  if(chip)return;
+  for(const d of sides){
+    if(s.bake){
+      m.ellipsoid(.091*d,.056,.181,.109,.057,.053,teal,11,7);
+      m.curve([[0,-.121,.204,.008,cream],[d*.071,-.156,.202,.013,cream],[d*.128,-.129,.177,.013,cream],
+        [.196*d,-.166,.153,.011,cream],[d*.233,-.136,.087,.009,cream]],6);
+      continue;
+    }
+    const trim=s.goblin?red:s.black?0xe9a2ff:s.bear?0xef5846:bright;
+    m.curve([[.184*d,.181,.108,.033,trim],[d*.137,.096,.169,.028,trim],[.077*d,-.031,.19,.014,trim],
+      [d*.139,-.198,.194,.018,trim]],8);
+    for(let i=0;i<3;i++){
+      const x=d*(.063+.033*i);
+      if(s.mage||s.black)badge(m,d*.199,-.186+.074*i,.144,.028,gleam,4);
+      if(s.navy||s.band)bead(m,d*.112,.103-.056*i,.166,.016,gold);
+      if(s.war||s.bear)m.block(x,-.149,.177-.019*i,.049,.121,.033,i%2?brass:slate,.007);
+    }
+  }
+  if(s.goblin||s.war){
+    m.ellipsoid(0,.012,.207,.066,.063,.034,cream,10,6);
+    for(const d of sides)bead(m,.021*d,.011,.236,.015,ink);
+    m.block(0,-.036,.211,.073,.039,.041,cream,.007);
+  }else gem(m,0,s.bake?.062:-.057,.204,s.bake?.063:.056,s.bake||s.band?red:s.reef?ice:gold);
+}
+function boots(m,p,s,d,y){
+  const {c,k,step,drive,prep}=p;
+  const x=d*(.136+.043*drive),z=d*(.142*step-.076*drive);
+  const h=.086+.089*Math.max(0,d*step)+Math.max(0,-d)*.042*prep;
+  m.curve([[d*.116,y-.136,0,.093,k],[d*.156,.186,z+.026,.099,s.bake?c:slate],[x,h,z,.079,c]],8);
+  if(s.bake||s.goblin||s.bear)pad(m,x,h,z,.109,c,s.bake?null:cream);
+  else{
+    m.block(x,h,z+.034,.203,.137,.247,ink,.033);
+    m.block(x,h-.044,z+.034,.214,.049,.261,0x28152a,.018);
+    m.ellipsoid(x,h-.009,z+.111,.106,.064,.099,s.war?slate:0x5c3742,10,7);
+    if(s.war||s.band||s.navy)gem(m,x,h+.041,z+.146,.036,gold);
+  }
+  m.frustum(x,h+.069,z,.118,.119,.043,s.bake?cream:brass,10);
 }
 function crew(m,p) {
-  const {key,c,k,accent,beat,t,step,drive,prep}=p;
-  const band=key==='bedok_bandit_lord',bear=key==='bandit_kingpin',goblin=key==='goblin_warchief';
-  const blue=key==='drowned_admiral',reef=key==='sunken_crown',navy=blue||reef;
-  const war=key==='wilderness_warlord',bake=key==='parade_marzipan',mage=key==='last_astrologer';
-  const black=key==='keeper_of_midnight';
-  const y=.484+.043*Math.abs(step)+beat*.017-.056*prep;
-  for(const d of sides) {
-    const x=d*.137,z=.153*step*d,h=.093+Math.max(0,d*step)*.094;
-    m.rod(x,y-.121,0,x,h,z,.081,bake?c:k,7);
-    m.block(x,h,z+.047,.206,.171,.253,bake?c:dark,.044);
-    m.frustum(x,h+.046,z,.117,.119,.046,bake?cream:brass,8);
-  }
-  m.group(0,y,.112*drive,0,()=>{
-    const vest=chipped=>{
-      m.lathe([[-.26,0,0,k],[-.227,.281,.203,accent],[-.197,.277,.211,k],[-.087,.191,.159,brass],
-        [-.021,.197,.166,bake?c:k],[.088,.244,.179,k],[.188,.193,.154,accent],[.21,0,0]],11);
-      if(!chipped) {
-        m.rod(-.163,.121,.123,.106,-.187,.199,.023,accent);
-        m.rod(.163,.121,.123,-.106,-.187,.199,.023,accent);
-        if(black||mage||band||war) m.lathe([[-.327,0,0,k,-.296],[-.258,.361,.157,k,-.236],[.127,.224,.081,k,-.179],[.149,0,0]],8);
-        if(mage)m.group(-.097,.011,.201,0,()=>book(m,k,gold),.89);
-      }
-      if(!mage)gem(m,0,-.054,.161,.073,bake?red:gold);
-      if(bake)for(const d of sides)m.ellipsoid(.124*d,.084,.164,.127,.064,.054,red,7,4);
-    };
-    if(band||goblin)vest(false); else joint(m,p,0,0,.026,.142,.151,vest);
-    for(const d of sides) {
-      const right=d>0, lift=right?.069*beat:prep*.221;
-      const hand=[(right?.318:.414)*d,lift-.01+.044*step*d,.113+(right?.073:.279)*drive];
-      m.rod(d*.193,.114,0,...hand,.077,k,8);
-      m.ellipsoid(.213*d,.111,.011,.136,.094,.138,war?brass:k,9,5);
-      if (band) joint(m,p,right?-1:0,.267*d,.046,.076,.082,chipped=>{
-        if(!chipped)m.frustum(.267*d,.038,.081,.101,.094,.105,brass,9);
-      });
-      m.group(...hand,d*.249,()=>{
-        const swing=chipped=>{
-          bead(m,0,0,0,.091,c);
-          m.frustum(0,.049,0,.094,.097,.038,bake?pearl:accent,8);
-          if(black||war) {
-            m.block(0,0,.043,.213,.193,.167,black?k:slate,.042);
-            if(!chipped)for(let j=-1;j<2;j++)spike(m,j*.069,.073,.082,.04,.136,black?amethyst:gold,.217);
-          } else if(mage) {
-            arc(m,0,.224,0,.151,gold);
-            m.rod(0,.039,0,0,.207,0,.023,brass);
-            if(!chipped)for(const a of sides) m.group(0,.224,0,a*.821,()=>arc(m,0,0,0,.119,brass));
-          } else if(!bake)scimitar(m,reef?ice:0xc4dbdf,chipped);
-        };
-        if(!right||bear)joint(m,p,right?2:1,0,war||bake?.021:.218,.031,.12,swing);
-        else {
-          bead(m,0,0,0,.084,c);
-          if(!war&&!black&&!mage)joint(m,p,2,0,.142,.112,.106,chipped=>{
-            if(bake) {
-              m.frustum(0,.161,.029,.104,.021,.266,cream,8);
-              m.frustum(0,.257,.029,.042,.022,.081,chipped?wood:red,7);
-            } else if(goblin) {
-              m.curve([[0,0,0,.061,wood],[.066,.147,.083,.067,gold],[.009,.224,.182,.101,brass]],7);
-              if(!chipped) m.ellipsoid(.009,.224,.192,.073,.063,.019,dark,7,5);
-            } else if(navy) {
-              m.rod(0,0,-.092,0,.187,.291,.092,brass,8);
-              if(!chipped)flame(m,.029,.107,.089,.167,0xff8421,t);
-            } else {
-              m.ellipsoid(0,.049,.074,.092,.128,.103,wood,7,5);
-              if(!chipped)for(let i=0;i<3;i++)bead(m,.042*Math.sin(t*5+i),.163+i*.062,.084,.054,pearl);
-            }
-          });
-          if (black)m.group(0,-.217,.031,0,()=>bell(m,0,0,0,.099,gold));
-        }
-      },1,right?.367:.247+drive*1.247-prep*.494,-d*.697);
+  const {key,c,beat,step,drive,prep}=p,s=house(key);
+  const y=.462+.036*Math.abs(step)+beat*.012-.048*prep;
+  for(const d of sides)boots(m,p,s,d,y);
+  m.group(0,y,.101*drive-.026*prep,.216*drive-.171*prep,()=>{
+    cape(m,p,s);
+    const body=chip=>sculpture(m,key+'/coat/'+c+'/'+chip,q=>vest(q,p,s,chip));
+    if(s.goblin||s.band||s.mage)body(false);
+    else joint(m,p,0,0,.031,.167,.163,body);
+    if(s.mage){
+      m.group(.068,.039+.043*beat,.319,.07,()=>{
+        joint(m,p,0,0,-.014,.021,.123,chip=>atlas(m,p,s,chip));
+        joint(m,p,2,.097,.058,.066,.089,chip=>{
+          if(!chip)m.group(.108,0,.067,0,()=>{
+            loop(m,0,0,0,.064,.064,.005,gold,13);
+            badge(m,0,0,.009,.041,gleam,5);
+          },1,.033,p.t*.319);
+        });
+      },1,.403-.312*prep,.14*beat);
     }
-    m.group(0,.368+.016*beat,.044+drive*.031,step*.106,()=>{
-      m.ellipsoid(0,0,0,.264,.22,.239,c,11,7);
-      if(bear||band) {
-        for(const d of sides)bead(m,d*.211,.113,.017,.089,wood);
-        m.ellipsoid(0,-.073,.187,.153,.089,.091,0xffc888,8,5);
-        bead(m,0,-.044,.274,.038,dark);
-      }
-      if(goblin) for(const d of sides) {
-        spike(m,.194*d,.02,.009,.111,.264,c,0,-d*1.289);
-        spike(m,.068*d,-.117,.164,.032,.111,cream,.426);
-      }
-      if(navy||mage) for(let j=-2;j<=2;j++){
-        const x=j*.071;
-        m.curve([[x,-.037,.183,.068,navy?reef?teal:ice:pearl],[x*1.046,-.162,.238,.055,navy?c:cream],
-          [x*1.343+.021*beat,-.298+.029*j*j,.219,.011,navy?reef?teal:ice:pearl]],7);
-      }
-      const cap=chipped=>{
-        if(navy||band) {
-          m.frustum(0,.137,0,.277,.401,.124,k,5);
-          m.frustum(0,.208,0,.409,.397,.027,accent,5);
-          if(blue) m.group(-.227,.164,.033,0,()=>{
-            m.ellipsoid(0,.149,0,.069,.183,.054,ice,8,6);
-          },1,-.231,.631);
-          m.ellipsoid(0,.216,-.03,.279,.147,.258,k,8,6);
-          if(reef) for(let j=-2;j<=2;j++)spike(m,j*.083,.261,.067,.043,.216-.014*j*j,red,-.103,-.216*j);
-          badge(m,0,.204,.359,.078,pearl,5);
-        } else if(black||war) {
-          m.ellipsoid(0,.096,-.029,.298,.243,.268,k,11,6);
-          if(!chipped)for(const d of sides) {
-            m.ellipsoid(.206*d,-.019,.042,.077,.211,.104,k,8,5);
-            m.curve([[.193*d,.086,-.021,.081,brass],[.334*d,.244,-.035,.061,gold],[.281*d,.368,.009,.013,pearl]],8);
-          }
-          m.frustum(0,.117,0,.31,.228,.079,dark,11);
-          if(black&&!chipped)gem(m,0,.168,.248,.069,amethyst);
-        } else if(mage) {
-          m.ellipsoid(0,.164,-.03,.242,.171,.224,k,10,6);
-          m.frustum(0,.161,0,.31,.264,.052,brass,11);
-          if(!chipped)for(let i=-1;i<=1;i++)badge(m,i*.109,.193,.187,.048,gold,5);
-        } else if(!chipped)crown(m,0,.218,.011,bake?.241:.167,gold,bake?teal:red);
-      };
-      if(war||black||mage||goblin)joint(m,p,goblin?0:2,0,.188,.111,.179,cap);
-      else cap(false);
-      eyes(m,.116,.031,.214,.046,!bake&&!mage,black||war?gold:null);
-      if(bake) {
-        for(const d of sides)m.rod(0,-.104,.213,.078*d,-.07,.212,.016,cream);
-        bead(m,0,-.022,.246,.041,red);
-      }
-    });
-  },1,.151*drive);
+    for(const d of sides)sleeve(m,p,s,d);
+    m.group(0,.347+.015*beat,.039+.047*drive,step*.109-.215*drive,()=>captain(m,p,s),
+      s.bake?1.172:1.042,.046*drive-.141*prep,s.black?.123*beat:0);
+  },1,.132*drive);
 }
-
 export const lordsBosses={
   goblin_warchief:rig(crew,1.097,1.241,0x8abb3d,0x5b3131,red),
   bandit_kingpin:rig(crew,1.193,1.217,0xaf633a,0x8b2731,gold),
