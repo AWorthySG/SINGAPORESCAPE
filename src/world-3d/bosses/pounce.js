@@ -1,3 +1,5 @@
+import {cloudCoat,spottedPaw} from './leopard.js';
+import {flukes} from './flukes.js';
 import {stormTrain,stormCoat,stormPaw} from './squall.js';
 import {scroll} from './brush.js';
 import {joint,gem,badge,loop,bead,shade,sides,gold,brass,gleam,cream,ice,red,teal,pink,slate} from './forms.js';
@@ -9,37 +11,21 @@ import {plume} from './flight.js';
 function fit(m,p,s,chip) {
   const {c,k,accent}=p;
   const r=s.hunter?.249:s.cat?.298:.277;
-  m.ellipsoid(0,0,0,r,.256,.429,c,16,10);
-  m.ellipsoid(0,-.059,.151,r*.834,.203,.316,s.storm?0x333345:s.hunter&&!s.ash?k:s.clock?gold:s.royal?c:cream,14,9);
+  m.ellipsoid(0,0,0,r,.256,s.moon?.285:.429,c,16,10);
+  m.ellipsoid(0,-.059,.151,r*.834,.203,.316,s.storm?0x333345:s.hunter&&!s.ash&&!s.cloud?k:s.clock?gold:s.royal?c:cream,14,9);
   if(chip)return;
-  if(s.tiger||s.cloud||s.matron){
+  if(s.tiger||s.matron){
     for(const d of sides)for(let i=0;i<5;i++) {
       const z=.183-i*.114;
       const width=r*Math.sqrt(1-(z/.43)**2);
       const h=width*.934;
-      if(s.cloud){
-        m.ellipsoid(d*width*.866,h*.381,z,.051,.087,.052,k,9,6);
-        m.ellipsoid(d*width*.923,h*.396,z,.043,.054,.032,0xcd7425,8,5);
-        bead(m,d*width*.471,h*.827,z,.037,k);
-      } else {
         m.curve([[0,h*.939,z,.031,k],[d*width*.54,h*.798,z-.034,.035,k],
           [d*width*.844,h*.525,z+.019,.027,k],[d*width*1.01,h*.103,z-.013,.007,k]],8);
-      }
     }
   }
-  if(s.cloud)for(const d of sides){
-    m.curve([[d*.083,.198,-.311,.012,ice],[d*.179,.236,-.276,.029,cream],
-      [d*.288,.183,-.213,.041,0xc4cde7],[d*.361,.258,-.297,.019,cream],
-      [d*.371,.303,-.301,.009,cream],[d*.303,.286,-.241,.001,cream]],7);
-    for(let i=0;i<4;i++){
-      m.group(d*.267,-.021,.136-.109*i,d*1.571,()=>{
-        loop(m,0,0,0,.042,.062,.011,k,9);
-        bead(m,0,0,0,.014,brass);
-      });
-    }
-  }
+  if(s.cloud)cloudCoat(m,r);
   if(s.storm)return stormCoat(m);
-  if(s.hunter){
+  if(s.hunter&&!s.cloud){
     const hue=s.ash?accent:k,light=s.ash?0xd68bf5:0xc06af2;
     for(const d of sides)for(let i=0;i<5;i++){
       const z=.189-i*.116;
@@ -72,16 +58,7 @@ function train(m,p,s,y){
   const rise=.084*Math.sin(t*3.021),wave=.078*Math.sin(3.021*t-.476);
   const end=[.426+wave,.661+rise-.094*drive,-.397+.094*prep];
   if(s.storm)return stormTrain(m,p,y,wave);
-  if(s.moon){
-    m.curve([[0,y,-.138,.259,teal],[.057,.231,-.332,.202,0x237fbb],[.267,.163,-.419,.156,0x64c3ed],
-      [.431,.263,-.401,.128,0x4373b6],[.47,.46,-.387,.101,0x53bfdc],[...end,.067,ice]],12);
-    for(let i=0;i<4;i++)for(let j=0;j<4;j++)m.ellipsoid(.349+i*.035,.201+j*.052,-.293-.003*j,.028,.039,.023,
-      (i+j)%2?0xaaeaff:0x517ec6,8,5);
-    joint(m,p,2,...end,.124,chip=>{
-      if(!chip)for(const d of sides)plume(m,...end,.104,.289,0x6078ba,-d*.821,.149+wave,ice);
-    });
-    return;
-  }
+  if(s.moon)return flukes(m,p,true);
   const path=[[0,y,-.321,.081,c],[.118,.256,-.548,.06,c],[.289,.271,-.661,.059,k],
     [.401,.361,-.584,.05,c],[.459,.441,-.507,.055,k],[.479,.554+rise*.471,-.442,.057,c],
     [...end,.062,k],[end[0]-.096,end[1]-.018,end[2]+.033,.049,c]];
@@ -94,7 +71,8 @@ function train(m,p,s,y){
     return;
   }
   m.curve(path,9);
-  if(s.cat||s.tiger)for(let i=2;i<=5;i++) {
+  bead(m,...path[path.length-1]);
+  if(s.cat||s.tiger||s.cloud)for(let i=2;i<=5;i++) {
     const [x,y,z]=path[i];
     bead(m,x,y,z,.061,i%2?c:k);
   }
@@ -110,7 +88,7 @@ function train(m,p,s,y){
       for(const d of sides)loop(m,d*.063,.131,0,.062,.071,.022,gold,14);
       bead(m,0,.021,0,.046,red);
     },1,0,beat*.227);
-  }else if(s.hunter||s.jasper||s.nian) {
+  }else if((s.hunter&&!s.cloud)||s.jasper||s.nian) {
     for(let j=-1;j<=1;j++)m.group(...end,.463,()=>{
       const tint=s.ash?accent:s.jasper||s.nian?red:k;
       tuft(m,j*.029,0,0,.662,j||1,tint,s.jasper?gold:s.nian?cream:s.ash?pink:accent,.719+j*.561,.084);
@@ -130,6 +108,12 @@ function claw(m,p,s,y,d,b){
     const polish=s.jasper||s.nian||s.clock;
     const nail=polish?gold:s.storm?ice:s.shadow?0xde9cff:s.ash?ink:cream;
     pad(m,x,h,z,.122,s.nian||s.moon?cream:c,nail,chip);
+    if(s.sultan&&!chip){
+      for(let i=0;i<2;i++)m.curve([[x+.04*d,h+.143-.036*i,z-.137,.008,p.k],
+        [x+.09*d,h+.128-.037*i,z-.062,.017,p.k],[x+.033*d,h+.126-.031*i,z+.034,.002,p.k]],6);
+      for(let j=-1;j<=1;j++)m.ellipsoid(x+.069*j,h+.003,z+.093-.014*j*j,.054,.071,.076,cream,8,5);
+    }
+    if(s.cloud&&!chip)spottedPaw(m,x,h,z,d,b);
     if(s.storm&&!chip)stormPaw(m,x,h,z,d);
     if(s.jackal||polish||s.harimau){
       const ring=s.jackal?slate:s.clock?teal:s.harimau?red:gold;

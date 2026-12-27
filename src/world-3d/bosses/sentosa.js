@@ -1,5 +1,6 @@
 // The waterfront guardian is carved from white curls above a blue-scaled
 // fish. Keep the three targets on the actual moving mane, jaw and jet.
+import {flukes} from './flukes.js';
 import {scroll} from './brush.js';
 import { rig,joint,bead,sides,gold,brass,dark,gleam,cream,crown,eye,pink } from './forms.js';
 
@@ -54,44 +55,6 @@ function foot(m,d,y,z,p){
     if(!m.coarse)m.ellipsoid(x+.059*i,y-.031,z+.146-.011*i*i,.028,.021,.034,silk,7,4);
   }
 }
-function fish(m,p){
-  const flip=Math.sin(p.t*3.17)*.042;
-  const swing=flip+.075*p.prep-.054*p.drive;
-  const t=.526+swing;
-  const fin=.046+.034*p.step;
-  // Continuous curled spine. The flukes turn away from one another at
-  // their tips and the tail-fin spines follow the same animation.
-  m.curve([[0,.382,.034,.177,crest],[0,.293,-.161,.252,blue],
-    [.017,.222,-.36,.217,0x4ea6e4],[.046,.191,-.51,.162,0x3a82ce],
-    [.083,.274,-.64,.112,sea],[.148,.446,-.66,.072,blue],[.164,t,-.619,.036,foam]],14);
-  m.group(.156,t,-.632,-.299+flip,()=>{
-    for(const d of sides){
-      const inner=d<0?1:.742;
-      const z=d*.211;
-      m.lathe([[-.081,0,0,sea,0],[-.027,.042,.062,sea,z*.174],
-        [.057*inner,.052,.086,blue,z*.412],[.105*inner,.053,.099,0x60baff,z*.568],
-        [.159*inner,.044,.081,foam,z*.693],[.199*inner,.022,.043,wave,z*.81],
-        [.227*inner,0,0,silk,z]],11,true);
-      for(const i of sides)m.curve([[i*.043,-.027,0,.007,wave],[i*.051,.055*inner,z*.311,.009,wave],
-        [i*.048,.141*inner,z*.569,.011,wave],[i*.016,.215*inner,z*.892,.002,wave]],6);
-    }
-  },1,.08+fin);
-  for(const d of sides){
-    // Overlapping scales hug the outside of the curl.
-    for(let j=0;j<(m.coarse?3:5);j++){
-      const u=j*.225;
-      const x=.006+.043*u,r=.25-.087*Math.pow(u,1.7),a=.282-u*.106;
-      const z=-.183-u*.354;
-      for(let i=-1;i<=1;i++){
-        const b=.546*i+.137*(j%2);
-        m.ellipsoid(x+d*r*.989*Math.cos(b),a+r*.912*Math.sin(b),z,.028,
-          .059,.071,[0x8addf6,0x579fef,0x73c1ee][(i+1+j)%3],8,5);
-      }
-    }
-    m.curve([[d*.208,.32,-.124,.064,crest],[d*.249,.325,-.228,.053,silk],
-      [d*.247,.286,-.313,.035,wave],[d*.226,.302,-.363,.007,cream]],8);
-  }
-}
 function fountain(m,p,broken){
   const energy=p.drive,heat=p.rage?.015:0;
   const length=broken?.116:.341+.312*energy+.04*p.prep;
@@ -135,7 +98,7 @@ function jaw(m,p,chip){
 }
 function guardian(m,p){
   const {step,drive,prep,beat,c}=p;
-  fish(m,p);
+  flukes(m,p);
   m.ellipsoid(0,.388,.026,.245,.294,.234,wave,15,9);
   for(const d of sides){
     foot(m,d,.081+.069*Math.max(0,-d*step)+(d>0?.03*drive:0),.187+.061*d*step+.051*drive,p);
@@ -145,11 +108,12 @@ function guardian(m,p){
     joint(m,p,0,.292,.082,-.016,.174,chip=>{
       mane(m,p,chip);
       if(!chip)for(const d of sides)for(let i=0;i<4;i++)
-        scroll(m,.19*d,.221-.107*i,.032,d,.806,crest,silk,d*(.453-i*.269),d*.53);
+        scroll(m,.218*d,.174-.106*i,.094,d,.899,crest,silk,d*(.223-i*.239),d*.737);
     },.23);
     m.ellipsoid(0,0,.082,.293,.259,.234,c,16,10);
     for(const d of sides){
-      eye(m,d*.118,.038,.29,.046);
+      m.ellipsoid(d*.121,.037,.29,.054,.061,.034,0x2982c6,12,7);
+      eye(m,d*.118,.041,.301,.045);
       m.curve([[d*.019,.089,.306,.021,wave],[d*.091,.108,.297,.035,cream],
         [d*.151,.14,.256,.035,silk],[d*.19,.131,.216,.008,wave]],8);
       m.rod(d*.068,.066,.315,d*.162,.109,.269,.013,0x3a365e,6);

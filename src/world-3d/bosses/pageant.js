@@ -99,7 +99,7 @@ export function pageant(m,p,s) {
   const {key,drive,beat,prep}=p;
   joint(m,p,0,.232,.193,.125,.137,chip=>sculpture(m,key+'/mane/'+chip,q=>locks(q,p,s,chip)));
   const puppet=s.clock||s.nian;
-  const open=(.1+drive*.782+.266*prep)+(s.clock?.253+.239*beat:.046*beat);
+  const open=((s.moon?.583:.1)+drive*.782+.266*prep)+(s.clock?.253+.239*beat:.046*beat);
   const jaw=chip=>{
     const c=puppet?cream:s.moon?cream:0xf67426;
     m.ellipsoid(0,-.083-.027*open,.223,puppet?.236:.167,.064+open*.064,.113,0x402133,14,8);

@@ -28,20 +28,20 @@ function trunk(m,p,s,h,chip) {
   }
   m.lathe([[.043,0,0,c],[.114,.286,.281,c],[.279,.235,.211,light],[h-.162,.192,.194,c],
     [h,.219,.201,c],[h+.122,.243,.221,light],[h+.167,0,0]],15,true);
-  const n=s.oak?12:s.fig?9:7;
+  const n=s.fig?9:7;
   for(let j=0;j<n;j++){
     if(chip&&j%3===0)continue;
     const a=(j+.5)*tau/n;
     const curve=(th,tint)=>{
       const rows=[];
       for(let i=0;i<6;i++){
-        const u=i/5, t=a+Math.sin(5.3*u+j)*(s.oak?.161:s.fig||s.banyan?.653:.212);
+        const u=i/5, t=a+Math.sin(5.3*u+j)*(s.fig||s.banyan?.653:.212);
         const r=(.223+.058*Math.cos(u*tau)+.016*(j%2))*(th<.021?1.134:1.007);
         rows.push([r*Math.sin(t),.077+(h+.077)*u,r*Math.cos(t),th*(1.2-.328*u),tint]);
       }
       m.curve(rows,7);
     };
-    curve(s.oak?.041:.053,j%2?light:c);
+    curve(.053,j%2?light:c);
     if(!m.coarse)curve(.009,j%2?shade(c,.636):light);
   }
   if(s.bell){
@@ -73,9 +73,8 @@ function face(m,p,s,chip) {
       m.curve([[d*.039,.082,.086,.005,ink],[d*.081,.109,.076,.011,ink],[d*.142,.087,.042,.005,ink]],6);
       blush(m,.132*d,-.023,.073,.046,.38);
     }else{
-      const eye=s.oak?0xff9e25:ink;
       m.ellipsoid(d*.091,.021,.095,.077,.065,.031,s.bell?0xffd532:gleam,11,7);
-      gaze(m,d*.095,.021,.123,.049,.76,eye,.163);
+      gaze(m,d*.095,.021,.123,.049,.76,ink,.163);
       m.curve([[.008*d,.04,.14,.017,shade(c,.749)],[d*.074,.091,.131,.033,s.bell?0xe36523:c],
         [d*.206,.144,.043,.044,shade(c,1.221)],[d*.277,.192,-.103,.006,c]],8);
       if(lofty){
@@ -99,10 +98,10 @@ function roots(m,p,s){
       if(chip&&i%3===2)continue;
       const a=(i+.5)*tau/10;
       const v=.392+.051*Math.sin(i*3.412),x=Math.sin(a)*v,z=Math.cos(a)*v;
-      const slam=i===9&&(s.oak||s.bell);
+      const slam=i===9&&s.bell;
       const h=.061+.091*Math.max(0,step*Math.sin(a))+(slam?.159*prep:0);
       const land=z+(slam?.371*drive:0);
-      const rad=s.pink?.051:s.oak?.066:.089;
+      const rad=s.pink?.051:.089;
       if(s.pink){
         m.ellipsoid(x*.878,.056,z*.882,.079,.056,.074,i%2?0x52952a:0x92b725,9,6);
         if(i%3===0)blossom(m,x*.924,.086,z*.924,.036,pink);
@@ -118,7 +117,7 @@ function roots(m,p,s){
         [x*1.126,.023+Math.max(0,h-.061),land*1.134,.009,shade(c,1.341)]],8);
     }
   };
-  if(s.bell||s.oak)joint(m,p,1,-.124,.111,.361+.371*drive,.15,draw);
+  if(s.bell)joint(m,p,1,-.124,.111,.361+.371*drive,.15,draw);
   else if(s.tembusu||s.ghost)joint(m,p,s.ghost?0:2,-.133,.16,.281,.136,draw);
   else draw(false);
 }
@@ -173,7 +172,7 @@ function bough(m,p,s,d,h){
       if(s.tembusu)blossom(m,x+.08*d,y+.126,z+.126,.081,cream);
     }
   };
-  if(lead&&!s.oak)joint(m,p,1,x,y+(s.ghost?.113:0),z+(s.ghost?.171:0),.124,draw);else draw(false);
+  if(lead)joint(m,p,1,x,y+(s.ghost?.113:0),z+(s.ghost?.171:0),.124,draw);else draw(false);
   if(s.hive&&!lead){
     m.group(x,y,.078,0,()=>{
       joint(m,p,2,0,-.167,.038,.124,chip=>{
@@ -197,11 +196,11 @@ function bough(m,p,s,d,h){
 
 export function tree(m,p){
   const {key,c,drive,beat,prep}=p;
-  const ghost=key==='banyan_wraith',banyan=key==='banyan_matriarch',oak=key==='twelve_oaks';
+  const ghost=key==='banyan_wraith',banyan=key==='banyan_matriarch';
   const pinkTree=key==='supertree_guardian',bellTree=key==='bellroot_warden';
   const fig=key==='strangler_fig_mother',hive=key==='tualang_treant',tembusu=key==='ancient_tembusu';
-  const s={ghost,banyan,oak,pink:pinkTree,bell:bellTree,fig,hive,tembusu};
-  const h=(fig||oak||banyan?.743:.671)+.022*beat-.077*drive+.038*prep;
+  const s={ghost,banyan,pink:pinkTree,bell:bellTree,fig,hive,tembusu};
+  const h=(fig||banyan?.743:.671)+.022*beat-.077*drive+.038*prep;
   m.group(0,ghost?.153+.063*beat:0,.066*drive,0,()=>{
     roots(m,p,s);
     const bark=chip=>trunk(m,p,s,h,chip);
@@ -217,8 +216,8 @@ export function tree(m,p){
           [.084*d,h+.148,.189,.009,0xa04519],[.042*d,h+.217,.103,.002,0xffaf43]],6);
       }
     }
-    const y=h-(fig?.157:oak?.21:bellTree?.06:ghost?.153:.184);
-    m.group(0,y,(banyan?.376:oak||fig?.321:bellTree?.369:ghost?.312:.283)+.059*drive,.082*beat,()=>{
+    const y=h-(fig?.157:bellTree?.06:ghost?.153:.184);
+    m.group(0,y,(banyan?.376:fig?.321:bellTree?.369:ghost?.312:.283)+.059*drive,.082*beat,()=>{
       if(ghost)joint(m,p,2,0,0,.091,.129,chip=>face(m,p,s,chip));
       else face(m,p,s,false);
     },bellTree?.921:banyan?1.11:1,.223*drive);
