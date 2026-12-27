@@ -126,30 +126,45 @@ export function installDeskLayout(ui) {
     const occupied = [];
     const p = current(), boxes = {};
     // Read all the geometry together. No measurements run on game frames.
-    const protectedBoxes = [panel, document.getElementById('desk-stats-pin'), document.getElementById('wave-hud'),
-      ...(spatial ? [combo, pause] : [])]
+    const protectedBoxes = [panel, document.getElementById('desk-stats-pin'), document.getElementById('wave-hud')]
       .map(boxOf).filter(Boolean);
     if (spatial) occupied.push(...protectedBoxes);
+    // Both prompts sit inside the action bar. At 90% scale their 8px
+    // margin is only 7.2 screen pixels, so collision avoidance would
+    // otherwise move the whole bar away from its own children. Reserve
+    // their final positions for the log and plates once the dock is set.
+    const prompts = spatial ? [combo, pause].map(boxOf).filter(Boolean) : [];
+    const reservePrompts = (dx, dy) => {
+      for (const rect of prompts) {
+        const box = { ...rect, x: rect.x + dx, y: rect.y + dy };
+        protectedBoxes.push(box);
+        occupied.push(box);
+      }
+    };
     const moving = [];
     for (const el of pieces) {
       const id = el.id, rect = boxOf(el);
       if (!rect) continue;
+      const screenX = rect.x, screenY = rect.y;
       const zoom = el.currentCSSZoom || parseFloat(getComputedStyle(el).zoom) || 1;
       rect.x -= +(el.dataset.deskX || 0) * zoom;
       rect.y -= +(el.dataset.deskY || 0) * zoom;
       const pos = p.anchors[id];
-      if (pos || id === 'desk-effects' || el.style.getPropertyValue('--desk-size')) moving.push({ id, el, rect, pos, zoom });
-      else {
+      if (pos || id === 'desk-effects' || el.style.getPropertyValue('--desk-size')) {
+        moving.push({ id, el, rect, pos, zoom, screenX, screenY });
+      } else {
         boxes[id] = rect;
         protectedBoxes.push(rect);
+        if (id === 'centre-hud') reservePrompts(0, 0);
       }
     }
-    for (const { id, el, rect, pos, zoom } of moving) {
+    for (const { id, el, rect, pos, zoom, screenX, screenY } of moving) {
       const x = pos ? pos.x * (innerWidth - rect.w) : rect.x;
       const y = pos ? pos.y * (innerHeight - rect.h) : rect.y;
-      const box = freeSpot(bounds(x, y, rect.w, rect.h), protectedBoxes);
+      const box = el === dock && !pos ? rect : freeSpot(bounds(x, y, rect.w, rect.h), protectedBoxes);
       boxes[id] = box;
       protectedBoxes.push(box);
+      if (id === 'centre-hud') reservePrompts(box.x - screenX, box.y - screenY);
       const dx = (box.x - rect.x) / zoom, dy = (box.y - rect.y) / zoom;
       el.dataset.deskX = String(dx);
       el.dataset.deskY = String(dy);
