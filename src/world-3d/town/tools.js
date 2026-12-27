@@ -1,9 +1,12 @@
 import { bead, badge, gold, gleam, ink, brass, leather, loop, pearl, silver, steel, sides, stroke } from '../../preview-3d/models/figure.js';
 import { flower, leaves } from '../../preview-3d/models/headwear.js';
+import { keepsake } from './keepsakes.js';
 import { guardWeapon } from './guard.js';
 
 const leaf=0x66b440,sky=0x2393c0,red=0xd63445,wood=0xc68647;
-export function tool(m,{trade:k,cloth:c,trim}) {
+export function tool(m,s) {
+  if(keepsake(m,s))return;
+  const {trade:k,cloth:c,trim}=s;
   const stick=(a,b,col=leather,r=.027)=>m.rod(0,a,0,0,b,0,r,col,7);
   if (k==='greeting'||k==='fists'||k==='salute'||k==='blessing') return;
   if (k==='sword'||k==='blade'||k==='spear') return guardWeapon(m,k);

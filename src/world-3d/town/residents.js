@@ -1,5 +1,7 @@
 import { badge, bead, gold, ink, leather, loop, pearl, rigid, sides, skin, smile } from '../../preview-3d/models/figure.js';
-import { headwear, flower } from '../../preview-3d/models/headwear.js';
+import { localHead, villageDress } from './costume.js';
+import { lucky } from './lucky.js';
+import { worthling } from '../../preview-3d/models/company.js';
 import { shade } from '../creatures/shapes.js';
 import { human } from './heads.js';
 import { defend } from './guard.js';
@@ -12,22 +14,19 @@ function outfit(m,s,guard) {
   const dark=shade(c,.62);
   if (s.skin) human(m,s,guard);
   else {
+    const first=m.count;
     smile(m);
-    if (cap==='halo') m.group(0,1.619,0,0,()=>loop(m,0,0,0,.238,.234,.032,gold),1,1.57);
-    else headwear(m,extra==='specs'?'kopitiam_barista':s.id,[dark,c,trim,cap==='grey'?'bun':cap]);
-    if (['bun','wreath','flower','curls','grey'].includes(cap)) {
-      const hair=cap==='grey'?0xaaa0a2:0x392634;
-      m.ellipsoid(0,1.177,-.154,.371,.308,.29,hair,11,6);
-      for (let i=-5;i<6;i++) {
-        const a=i*.296, frizz=cap==='curls'?.04*(i%2):0;
-        m.ellipsoid(.363*Math.sin(a),1.388-.225*Math.abs(Math.sin(a))**3+frizz,.222*Math.cos(a)-.056,
-          .096,.097,.147,hair,7,4);
-      }
-      if (cap!=='curls'&&cap!=='grey') flower(m,-.295,1.337,.218,.111,trim);
+    // The town paintings use warm ivory under the hat and amber at the feet.
+    for(let i=first*9+6;i<m.count*9;i+=9) {
+      if(m.data[i]<.89||m.data[i+1]<.81)continue;
+      const warm=Math.max(0,1.41-m.data[i-5]);
+      m.data[i+1]*=.985-.124*warm;
+      m.data[i+2]*=.93-.336*warm;
     }
+    localHead(m,s);
   }
   const skirt=!guard&&['apron','brocade','checks','star'].includes(extra);
-  const waist=guard?.327:s.skin?.342:.424;
+  const waist=s.skin?(guard?.334:.342):.418;
   const r=waist+.032,bottom=skirt?.169:guard?.307:.252;
   m.lathe([[bottom,waist,waist*.88,ink],[bottom+.027,r,r*.91,dark],
     [.352,waist,waist*.91,c],[.55,r,r*.902,c],[.698,r,r*.902,trim,0,.052],
@@ -95,6 +94,7 @@ function outfit(m,s,guard) {
     if (extra==='quiver') for (let i=-1;i<=1;i++) m.rod(i*.101,.841,-.428,i*.161,1.162,-.463,.022,gold);
     if (extra==='scuba') for (const d of sides) m.frustum(.131*d,.632,-.527,.117,.117,.617,gold,11);
   }
+  villageDress(m,s,r);
   if (extra==='bow') for (const d of sides) m.ellipsoid(.077*d,.698,r*.946,.079,.053,.041,trim,9,4);
   if (!s.skin&&extra==='moustache') for (const d of sides) {
     m.group(d*.078,.929,.407,0,()=>m.ellipsoid(0,0,0,.078,.037,.023,0x705351,8,4),1,0,-d*.321);
@@ -116,7 +116,7 @@ function body(m,s,p) {
   for (const d of sides) {
     const k=Math.max(0,d*gait)*.087, z=d*step*.139;
     m.rod(.146*d,.336,0,.167*d,.113+k,z,.087,ink,7);
-    m.ellipsoid(.167*d,.087+k,z+.019,.109,.084,.134,guard?ink:leather,8,4);
+    m.ellipsoid(.167*d,.087+k,z+.019,.109,.084,.134,guard?ink:fat?0xffcf87:leather,8,4);
     if (guard) m.frustum(.161*d,.146+k,z,.104,.105,.028,trim,8);
   }
   const bob=.016*Math.sin(t*3.4)+Math.abs(step)*.046;
@@ -134,22 +134,30 @@ function body(m,s,p) {
     };
     if (guard) defend(m,s,arm,p);
     else if (carries(s.trade)) {
-      const y=.526+.009*Math.cos(t*2.6),z=fat?.613:.532;
+      const y=.547+.009*Math.cos(t*2.6),z=fat?.601:.527;
       arm(-1,[-.242,y-.046,z]);
       arm(1,greeting||[.242,y-.046,z]);
-      m.group(greeting?-.116:0,y,z,0,()=>rigid(m,'load/'+s.id,g=>cargo(g,s)),1,0,calling?-.194:0);
+      m.group(greeting?-.116:0,y,z,0,()=>rigid(m,'load/'+s.id,g=>cargo(g,s)),1.175,0,calling?-.194:0);
     } else {
       const a=s.trade==='tarik',salute=s.trade==='salute';
-      const hand=[-.494+.163*hit,(a?.891:.605)+.047*step+.091*hit,.322+.327*hit];
+      const staff=['staff','sword','key','whistle','telescope','lantern','lamp','spray','spatula','lens','seedling','violin','bow','castnet','cable','bicycle','coral','stool'].includes(s.trade);
+      const hand=[-(staff?.559:.503)+.163*hit,(a?.891:.605)+.047*step+.091*hit,(fat?.455:.342)+.327*hit];
       arm(-1,hand);
       arm(1,greeting||(salute?[.477,1.206+wave,.246]:[.461,.583-.061*step,.211]));
-      m.group(...hand,-.317+.563*hit,()=>rigid(m,'prop/'+s.id,b=>tool(b,s)),1,.136*step+1.211*hit,a?-.429:-.073);
+      m.group(...hand,.073+.563*hit,()=>rigid(m,'prop/'+s.id,b=>tool(b,s)),staff?1.19:1.061,.136*step+1.211*hit,a?-.429:staff?.144:-.073);
     }
   },1,.136*hit-.137*hurt+accent*.027,calling?.071:talk&&p.gesture==='ask'?-.062*accent:0);
 }
 
 const actors=new Map();
 export function townModel(id) {
+  if(actors.has(id))return actors.get(id);
+  if(id==='life_lucky'||id==='aworthling'){
+    const dog=id==='life_lucky';
+    const actor={name:id,w:dog?1.123:1.03,h:dog?.876:1.643,draw:dog?lucky:worthling};
+    actors.set(id,actor);
+    return actor;
+  }
   const spec=portrait(id);
   if (!spec) return null;
   if (!actors.has(id)) actors.set(id,{

@@ -11,7 +11,15 @@ export function shield(m,s) {
     m.rod(.179*d,.147,.151,.147*d,-.059,.15,.016,s.trim,5);
     bead(m,.121*d,.112,.171,.026,gleam);
   }
-  badge(m,0,.012,.191,.137,gold,7);
+  // Flower medallions on the straits watch, star on the hires.
+  if (s.id.startsWith('watch_')) {
+    const count=/george_town|pekanbaru/.test(s.id)?6:/johor|melaka/.test(s.id)?4:5;
+    for(let i=0;i<count;i++){
+      const a=i*Math.PI*2/count;
+      m.group(.09*Math.sin(a),.012+.09*Math.cos(a),.186,0,()=>m.ellipsoid(0,0,0,.031,.065,.019,gold,7,4),1,0,-a);
+    }
+    bead(m,0,.012,.204,.036,s.trim);
+  } else badge(m,0,.012,.191,.137,gold,7);
 }
 export function guardWeapon(m,kind) {
   if (kind==='blade'||kind==='sword') {
@@ -50,23 +58,23 @@ export function defend(m,s,arm,{swing:u,step,windup}) {
   const hit=ease(u,.31,.54)-ease(u,.58,1);
   const follow=ease(u,.54,.742)-ease(u,.742,1);
   const spear=s.trade==='spear',blade=s.trade==='blade';
-  const x=blade?-.496-.256*pull+.31*hit+.45*follow:-.418+.221*hit+.08*pull;
+  const x=blade?-.553-.199*pull+.31*hit+.45*follow:-.49+.221*hit+.08*pull;
   const y=.62+.038*step+(spear?.112:blade?.346:.442)*pull+.087*hit-.152*follow;
   const z=.3+(spear?.494:.272)*hit-(spear?.354:.11)*pull+.086*follow;
   const yaw=blade?-.191-1.345*pull+.663*hit+1.023*follow:spear?-.049:-.133-.216*pull+.083*hit;
   const pitch=spear?.204+.769*pull+1.326*hit:blade?.64+.054*pull+.871*hit+.508*follow:
     .249-.836*pull+1.132*hit+1.06*follow;
   arm(-1,[x,y,z]);
-  m.group(x,y,z,yaw,()=>guardWeapon(m,s.trade),1,pitch,blade?-.58*hit:0);
-  if (spear) {
+  m.group(x,y,z,yaw,()=>guardWeapon(m,s.trade),1,pitch,blade?.36-.94*hit:.124-.124*hit);
+  if (spear&&s.id!=='mercenary_spear_guard') {
     const left=[.413-.307*pull+.066*hit,.661+.067*pull,.336+.173*pull-.108*hit];
     arm(1,left);
     m.group(...left,.418*(1-pull)+.359*hit,()=>shield(m,s));
-  } else if (blade) arm(1,[.416+.146*hit,.553+.156*pull,.203-.232*hit+.136*pull]);
+  } else if (blade||spear||s.trade==='sword') arm(1,[.416+.146*hit,.553+.156*pull,.203-.232*hit+.136*pull]);
   else {
     const h=-.234;
     arm(1,[x+Math.sin(yaw)*h*Math.sin(pitch),y+h*Math.cos(pitch),z+Math.cos(yaw)*h*Math.sin(pitch)]);
-    m.group(.271,.493,-.249,.68,()=>{
+    m.group(.326,.561,.285,.68,()=>{
       for (let j=0;j<3;j++) {
         const ring=[];
         for (let i=0;i<=9;i++) ring.push([.207*Math.cos(i*.698),.219*Math.sin(i*.698),.04*j]);

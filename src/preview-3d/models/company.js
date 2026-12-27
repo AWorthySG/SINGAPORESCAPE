@@ -1,7 +1,7 @@
 import { smile, rigid, sides, gold, gleam, leather, ink, brass, skin, badge } from './figure.js';
 
 // Smaller than the merchant and much cheaper to animate as a group. Use a
-// coin purse, short cap and shoulder sash to distinguish helpers from hires.
+// red velvet jacket, double row of buttons and the gold-tipped pillbox cap.
 export function worthling(m,{time=0,walk=0,swing=0,hurt=0}) {
   const stride=walk*Math.sin(time*13);
   const lift=.024*Math.sin(time*5)+.066*Math.abs(stride);
@@ -12,21 +12,23 @@ export function worthling(m,{time=0,walk=0,swing=0,hurt=0}) {
   }
   m.group(0,.043+lift,.066*toss,0,()=>{
     smile(m,hurt);
-    rigid(m,'helper',q=>{
-      q.lathe([[.175,0,0,leather],[.244,.306,.273,0x1c594c],[.426,.403,.371,0x368c70],
-        [.643,.451,.405,gold],[.69,.448,.403,0x2c715d],[.783,.459,.404,0xf1bf50],[.804,.449,.399]],15);
-      q.rod(-.27,.741,.343,.23,.368,.347,.049,leather,6);
-      q.ellipsoid(.218,.401,.35,.158,.14,.097,brass,8,5);
-      badge(q,.219,.409,.45,.086,gold);
-      q.lathe([[1.23,.349,.34,ink],[1.28,.362,.341,gold],[1.314,.359,.341,0x24796b],
-        [1.46,.329,.309,0x368e70],[1.514,.197,.16,0x5da988],[1.53,0,0]],15,true);
-      q.frustum(0,1.555,0,.066,.058,.06,gold,9);
+    rigid(m,'helper/merchant',q=>{
+      q.lathe([[.175,0,0,leather],[.244,.306,.273,0x711533],[.426,.403,.371,0xa6183e],
+        [.643,.451,.405,gold],[.69,.448,.403,0xba2843],[.783,.459,.404,0xf1bf50],[.804,.449,.399]],15);
+      for(const d of sides) {
+        q.rod(.045*d,.337,.358,.048*d,.739,.412,.014,gold,6);
+        q.rod(.047*d,.719,.413,.209*d,.797,.359,.018,gold,6);
+      }
+      for (let j=0;j<3;j++) q.ellipsoid(0,.409+j*.117,.38+j*.019,.032,.035,.028,gold,7,4);
+      q.lathe([[1.23,.349,.34,ink],[1.28,.362,.341,gold],[1.314,.359,.341,0x8c1736],
+        [1.46,.329,.309,0xb02641],[1.514,.197,.16,0xe24852],[1.53,0,0]],15,true);
+      q.ellipsoid(0,1.566,0,.068,.083,.068,gold,9,5);
       q.ellipsoid(0,1.385,.32,.081,.087,.019,gold,10,5);
       badge(q,0,1.385,.34,.061,gleam);
     });
     for (const k of sides) {
       const end=k===1?[.51,.56+.36*toss,.175+.54*snap]:[-.48,.546+.09*toss,.191];
-      m.rod(.318*k,.727,.105,...end,.084,0x327c68,7);
+      m.rod(.318*k,.727,.105,...end,.084,0xb52540,7);
       m.ellipsoid(...end,.113,.117,.118,skin,8,5);
       if (k===1 && swing<.53) {
         m.group(end[0],end[1]+.15,end[2],.53,()=>{

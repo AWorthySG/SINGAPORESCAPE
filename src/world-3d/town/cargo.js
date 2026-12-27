@@ -1,5 +1,6 @@
 import { bead, badge, gold, gleam, ink, brass, leather, loop, pearl, sides, silver, steel } from '../../preview-3d/models/figure.js';
 import { leaves, flower } from '../../preview-3d/models/headwear.js';
+import { keepsake } from './keepsakes.js';
 import { shade } from '../creatures/shapes.js';
 
 const scarlet=0xd93d31,leaf=0x608f35,sea=0x20789b,clay=0xb25b3e,reed=0xd99548,white=0xfff7e6;
@@ -121,9 +122,11 @@ const boxes=new Set('box parcel beam timber bricks ingot chest stool toolbox'.sp
 const ware=new Set('wok coffee pot soup mee latex pots jar tea vase tiffin plates'.split(' '));
 export function carries(trade) {
   return food.has(trade)||boxes.has(trade)||ware.has(trade)||
-    ['binoculars','jars','tonic','cloak','wheel','cloth','batik','abacus','lights','cub','calf','ledger','board','letter','map'].includes(trade);
+    ['rice','binoculars','jars','tonic','cloak','wheel','cloth','batik','abacus','lights','cub','calf','ledger','board','letter','map'].includes(trade);
 }
-export function cargo(m,{trade:k,cloth,trim}) {
+export function cargo(m,s) {
+  if(keepsake(m,s))return;
+  const {trade:k,cloth,trim}=s;
   if (food.has(k)) return produce(m,k);
   if (ware.has(k)) return jugful(m,k);
   if (boxes.has(k)) return parcels(m,k,trim);

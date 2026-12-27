@@ -24,7 +24,7 @@ function behind(index,depth){
 function brush(i,x){
   return .46*behind(i,x)+.135*(behind(i+1,x)+behind(i-1,x)+behind(i-n,x)+behind(i+n,x));
 }
-const cacheable=/^(?:hat|cap|suit|hem|shoe|soles|wrist|shield|cloak|pendant|mantle|quiver|car|company|focus|vendor|coat|hatTrim|shirt|body|portrait|blade|grip|civic|bow|pistol|rifle|housing)(?:\/|:)/;
+const cacheable=/^(?:town|prop|load|helper|hat|cap|suit|hem|shoe|soles|wrist|shield|cloak|pendant|mantle|quiver|car|company|focus|vendor|coat|hatTrim|shirt|body|portrait|blade|grip|civic|bow|pistol|rifle|housing)(?:\/|:)/;
 export function wash(part,key){
   if(part.count<384||part.count>92000||!cacheable.test(key))return;
   const a=part.buffer;

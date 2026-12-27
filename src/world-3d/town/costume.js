@@ -1,0 +1,149 @@
+// Clothing is built around the egg-shaped mascot. Keep the brow and smile
+// clear, including when looking down from the street camera.
+import {badge,bead,brass,gold,gleam,ink,pearl,leather,loop,sides,stroke} from '../../preview-3d/models/figure.js';
+import {flower,headwear} from '../../preview-3d/models/headwear.js';
+import {shade} from '../creatures/shapes.js';
+
+const hair=0x302038,scarlet=0xe12b3c,navy=0x21336a;
+const millinery={
+  sun:0xffbe4c,feather:0x6caa30,beanie:navy,baker:0xc48a42,pillbox:navy,site:pearl,netcap:pearl,
+  rainhat:0x268899,songkok:0x452837,beretPink:0xbf4296,beretRed:0xe03d4e,beretStar:0x602f8b
+};
+function brim(m,s,hat,c) {
+  const tall=hat==='songkok'||hat==='pillbox',knit=hat==='beanie'||hat==='netcap';
+  const tilt=hat.startsWith('beret')||hat==='baker';
+  const flat=hat==='sun'||hat==='site'||hat==='rainhat'||hat==='feather';
+  const w=hat==='site'?.488:hat==='rainhat'?.546:.582;
+  const thread=hat==='sun'||hat==='baker'?brass:hat==='rainhat'?navy:hat==='netcap'?0x9a889a:gold;
+  m.group(0,1.331,-.021,0,()=>{
+    if(flat) {
+      m.ellipsoid(0,-.022,0,w,.042,w*.893,thread,16,4);
+      m.ellipsoid(0,.003,0,w-.012,.045,w*.88,c,16,5);
+    }
+    if (tall) {
+      m.frustum(0,.056,0,.343,.29,.247,c,15);
+      m.frustum(0,-.037,0,.349,.347,.035,thread,16);
+      if (hat==='pillbox') m.frustum(0,.164,0,.304,.298,.029,gold,16);
+    } else {
+      m.ellipsoid(tilt?-.064:0,.056,0,tilt?.446:.392,tilt?.16:.212,.349,c,15,8);
+      if(tilt||knit) m.frustum(0,-.045,0,.377,.394,.082,shade(c,.83),16);
+      if (knit) for(let i=-4;i<=4;i++){
+        const a=i*.321;
+        m.rod(.371*Math.sin(a),-.073,.351*Math.cos(a),.225*Math.sin(a),.223,.214*Math.cos(a),.009,thread,4);
+      }
+      if(hat==='site')m.rod(0,.052,.349,0,.244,.169,.037,0xc5ccdc,7);
+      if(hat==='beretStar')badge(m,-.169,0,.349,.125,gold,5);
+      if(hat==='beretRed'||s.id==='town_changi_adeline'||s.id==='marina_high_roller')
+        flower(m,-.277,.062,.275,.119,0xf9516a);
+      if(hat==='feather')m.group(.347,.166,.137,0,()=>{
+        m.ellipsoid(0,.041,0,.066,.217,.036,scarlet,8,5);
+        m.rod(0,-.16,.041,0,.148,.041,.01,0xff9256,5);
+      },1,0,-.744);
+    }
+  },1,.047,tilt?.274:0);
+}
+function goggles(m,s) {
+  const dive=s.cap==='diver',frame=dive?0x498fd0:0x66312b;
+  m.ellipsoid(0,1.204,-.098,.395,.333,.291,dive?navy:hair,14,8);
+  for (const d of sides) {
+    m.group(.144*d,1.35,.263,d*.32,()=>{
+      m.ellipsoid(0,0,0,.158,.114,.074,ink,11,6);
+      m.ellipsoid(0,0,.026,.143,.096,.073,frame,10,6);
+      m.ellipsoid(0,.004,.047,.124,.081,.062,0x275284,11,5);
+      m.ellipsoid(-.033,.027,.106,.059,.017,.009,0xa8f5ff,7,4);
+    });
+    m.rod(d*.26,1.345,.199,d*.398,1.211,.024,.039,frame,7);
+  }
+}
+export function localHead(m,s) {
+  const {cap:hat,cloth,trim,id,extra}=s;
+  const dark=shade(cloth,.68);
+  const curls=hat==='curls'||hat==='grey'||hat==='beretPink'||hat==='beretStar';
+  const locks=hat==='grey'||hat==='beretStar'?0xb8a29d:
+    id==='town_marina_jolene'?0x8b4122:id==='museum_curator'?0x693b2b:hair;
+  if (curls||['bun','flower','knots','bowtie','kerchief','sports','comb','part','tuft','pilot','beretRed','netcap'].includes(hat)) {
+    m.ellipsoid(0,1.203,-.16,.386,.331,.308,locks,13,7);
+    for (let i=-5;i<6;i++) {
+      const a=i*.302,x=Math.sin(a),z=Math.cos(a);
+      m.group(.367*x,1.402-.213*Math.abs(x)**3+(curls?.03*(i%2):.043*x),.236*z-.035,a,()=>{
+        m.ellipsoid(0,0,0,curls?.111:.128,curls?.115:.091,.116,locks,8,5);
+        m.ellipsoid(-.039,.039,.087,.037,.019,.021,shade(locks,1.3),6,3);
+      },1,.137,curls?.03:-.366);
+    }
+    for(const d of sides) {
+      if (hat==='knots'||hat==='bowtie'||hat==='bun'||hat==='flower') {
+        if(d<0||hat==='knots')bead(m,.25*d,1.399,-.167,.19,locks);
+        if(hat==='knots')m.rod(d*.294,1.458,.05,d*.477,.81,-.07,.027,scarlet,6);
+      }
+      if(curls||hat==='flower')for(let j=0;j<3;j++)
+        bead(m,d*(.381+j*.013),1.098-.117*j,-.106,.126,locks);
+      if(['flower','bun','beretPink','knots','bowtie'].includes(hat))bead(m,d*.421,.921,.068,.045,gold);
+    }
+    if(hat==='flower'||hat==='bun')flower(m,-.292,1.351,.223,.117,id==='town_kampong_hana'?pearl:trim);
+  }
+  if(hat==='halo'){
+    m.group(0,1.619,0,0,()=>loop(m,0,0,0,.256,.242,.034,gold),1,1.57);
+    m.ellipsoid(0,1.04,-.152,.465,.458,.296,pearl,14,7);
+    for(const d of sides) stroke(m,[[d*.228,1.421,.142],[d*.383,1.21,.134],[d*.48,.837,.058],[d*.55,.722,.113]],.047,gold);
+  } else if(millinery[hat])brim(m,s,hat,id==='town_ubin_salleh'?ink:millinery[hat]);
+  else if(hat==='pilot'||hat==='diver')goggles(m,s);
+  else if(hat==='sports'){
+    const c=id==='town_ubin_kenny'?navy:trim;
+    m.ellipsoid(0,1.407,-.061,.394,.178,.341,c,13,7);
+    m.ellipsoid(-.078,1.326,id==='town_punggol_han'?-.309:.223,.391,.038,.286,c,12,5);
+    bead(m,0,1.581,-.061,.038,c);
+  } else if(hat==='bowtie'||hat==='kerchief') {
+    const c=hat==='kerchief'?pearl:trim;
+    m.frustum(0,1.338,0,.382,.356,.086,c,16);
+    for (const d of sides) m.group(-.175,1.413,.269,0,()=>{
+      m.ellipsoid(.102*d,.05,0,.114,.065,.052,c,9,4);
+    },1,0,d*.427);
+    bead(m,-.175,1.424,.307,.065,c);
+  } else if(hat==='wrap'||hat==='headscarf') {
+    const wrap=hat==='wrap';
+    headwear(m,id,[dark,wrap?pearl:0xce4c58,wrap?gold:0xec8894,wrap?'turban':'hood']);
+    if(!wrap)brim(m,s,'sun',0xe6a149);
+  } else if (!['flower','curls','grey','bun','knots','comb','part','tuft'].includes(hat)) {
+    headwear(m,id,[dark,hat==='tricorn'?navy:cloth,trim,hat]);
+  }
+  if (extra==='specs') {
+    for (const d of sides) loop(m,.159*d,1.049,.397,.134,.134,.017,leather,14);
+    m.rod(-.044,1.074,.407,.044,1.074,.407,.017,gold,6);
+  }
+  if (id==='mercenary_duellist') for(let i=0;i<6;i++) {
+    m.ellipsoid(.287+i*.043,1.591+.096*Math.sin(i*.548),-.084,.083,.069,.046,i%2?0x26956b:0x53c882,7,4);
+  }
+  if (id==='town_kranji_jit'){
+    m.ellipsoid(0,.878,.338,.211,.144,.098,ink,12,6);
+    m.ellipsoid(0,.948,.424,.086,.052,.037,0xe1565d,8,5);
+  }
+}
+export function villageDress(m,s,r){
+  const {id,cloth,trim}=s;
+  if(s.extra==='padded')for(const d of sides)for(let i=0;i<3;i++)
+    m.ellipsoid(.254*d,.376+.155*i,.293,.173,.092,.134,i%2?0xb63217:0xed5821,10,5);
+  if(id==='pekanbaru_guide')for(const y of [.392,.589])
+    m.frustum(0,y,0,r+.023,r+.021,.049,ink,13);
+  if(id==='rq_diver_kai')for(const d of sides)
+    stroke(m,[[d*.372,.75,-.265],[d*.49,.594,.154],[d*.26,.49,.412]],.043,gold);
+  if (id==='town_ubin_kenny')for(let i=0;i<3;i++)
+    m.frustum(0,.459+i*.115,0,r+.012,r+.013,.047,i%2?navy:pearl,15);
+  const plaid=id==='johor_bahru_guide'||id==='hawker'||id==='town_changi_suresh';
+  const pattern=plaid||s.cap==='hood'||s.cap==='scarf'||/_(shop|weaver|hawker)$/.test(id)
+    ||id==='town_temasek_suraya'||s.extra==='brocade'||id==='life_ubin_mum';
+  if(pattern)for(let i=0;i<14;i++){
+    const a=i*Math.PI/7;
+    m.group(Math.sin(a)*(r+.013),.293+i%2*.111,Math.cos(a)*r*.957,a,()=>{
+      if(plaid)m.block(0,0,0,.071,.07,.014,i%2?cloth:trim,.005);
+      else {
+        badge(m,0,0,.006,.043,shade(trim,1.16),5);
+        bead(m,0,0,.021,.013,gold);
+      }
+    });
+  }
+  if(id==='rq_wei_jie'||id==='rq_goh'||id==='museum_curator'||id==='town_changi_dev'){
+    m.block(.164,.612,r*.945,.134,.176,.039,ink,.014);
+    m.box(.164,.606,r*.945+.022,.111,.136,.015,pearl);
+    m.box(.164,.627,r*.945+.031,.086,.038,.009,0x2990a1);
+  }
+}
