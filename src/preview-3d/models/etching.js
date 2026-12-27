@@ -1,5 +1,6 @@
 // Trim on the actual surface. Ridges, rivets and coloured stone sockets are
 // visible in profile when the character turns. Local Z points out of a panel.
+import {finish,surface,piece} from '../surfaces.js';
 import {pearl,ink,brass,gold,gleam,sides,tau,badge} from './figure.js';
 
 export const ironwork={c:0x485675,edge:gold,gem:0x35d5cc,shine:0x9bbbd5,shadow:ink,rank:1,mark:'stars'};
@@ -10,7 +11,11 @@ export function inlay(m,x,y,z,r,p=ironwork,roll=0) {
     const pt=(i,k,z)=>[k*Math.sin(i*tau/cut),k*Math.cos(i*tau/cut),z];
     for(let i=0;i<cut;i++){
       m.quad(pt(i,1,0),pt(i,.76,.173),pt(i+1,.76,.173),pt(i+1,1,0),i===cut-1?gleam:edge);
-      m.tri(pt(i,.76,.173),[0,0,.529],pt(i+1,.76,.173),c);
+      surface(m,finish.crystal,()=>{
+        const a=pt(i,.39,.468),b=pt(i+1,.39,.468);
+        m.quad(pt(i,.76,.173),a,b,pt(i+1,.76,.173),c);
+        m.tri(a,[0,0,.519],b,c);
+      });
     }
     m.tri([-.37,.02,.364],[-.12,.14,.506],[-.18,.35,.371],pearl);
     if(p.field)for(const d of sides)m.ellipsoid(d*.902,0,.07,.169,.184,.15,edge,5,3);
@@ -58,11 +63,14 @@ export function crest(m,x,y,z,r,p=ironwork,roll=0) {
 }
 export function binding(m,x,y,z,r,length,p=ironwork){
   const n=4+p.rank;
-  m.frustum(x,y,z,r*.94,r*.94,length,p.shadow,8);
-  for(let i=0;i<n;i++){
-    const h=length/n;
-    m.group(x,y-length*.5+h*(i+.5),z,0,()=>{
-      m.frustum(0,0,0,r,r,h*.672,i===0||i===n-1?p.edge:i%2?brass:p.c,8);
-    },1,0,.19);
-  }
+  piece(m,p,finish.leather,()=>{
+    m.frustum(x,y,z,r*.93,r*.93,length,p.shadow,12);
+    for(let i=0;i<n;i++){
+      const h=length/n,tip=i===0||i===n-1;
+      m.group(x,y-length*.5+h*(i+.5),z,0,()=>{
+        m.lathe([[-.48*h,.914*r,.914*r,p.shadow],[-.36*h,r,r,tip?p.edge:i%2?brass:p.c],
+          [.142*h,1.039*r,1.039*r,tip?p.shine:p.shadow],[.424*h,.937*r,.937*r]],12,true);
+      },1,0,tip?0:.19);
+    }
+  });
 }

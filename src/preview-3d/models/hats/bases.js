@@ -52,11 +52,15 @@ export function hood(m,p,c=p.c){
     [d*.466,-.405,.154,.047]],7);
 }
 export function plume(m,p,baseY=.152,colour=p.gem){
-  m.curve([[0,baseY,.212,.061,p.edge],[0,baseY+.209,.141,.082,colour],
-    [0,baseY+.282,-.012,.091],[0,baseY+.211,-.28,.068],[0,baseY+.118,-.419,.013]],9);
-  for(const f of sides)for(let i=0;i<4;i++)m.group(.06*f,baseY+.225-.021*i,-.079*i,0,()=>{
-    m.ellipsoid(0,0,0,.021,.082,.132,i%2?colour:p.shine,7,4);
-  },1,-.49);
+  m.curve([[0,baseY,.212,.04,p.edge],[0,baseY+.178,.127,.059,colour],
+    [0,baseY+.233,-.012,.062],[0,baseY+.216,-.201,.048],[0,baseY+.108,-.419,.005]],12);
+  for(const d of sides)for(let i=0;i<6;i++){
+    const x=d*(.014+i*.011),y=baseY+.097,z=.151-i*.017;
+    const a=baseY+.288-.012*i*i*.48;
+    m.curve([[d*.009,y,z,.026,colour],[x*.87,a-.077,.123-.031*i,.032,colour],
+      [x,a,-.073-.031*i,.03,i===1?p.shine:colour],
+      [x*.941,a-.044,-.267-.019*i,.021,colour],[x*.713,a-.152,-.41-.019*i,.001]],8);
+  }
 }
 export function halo(m,p,height=.289,scale=1){
   const hoop=(r,y,w,c)=>{

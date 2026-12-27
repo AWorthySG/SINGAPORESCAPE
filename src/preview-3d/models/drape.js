@@ -21,7 +21,7 @@ export function drape(m,start,cut='tunic',rack=false) {
     const low=Math.max(0,Math.min(1,(belt+.052-y)*6));
     const shear=pleat&&low?Math.sin(13*Math.atan2(x,z)+.8+5*y)*low*low*pleat:0;
     const sx=1+delta+shear,sz=1+.79*delta+shear;
-    const length=rack?1.16:1;
+    const length=rack?1.42:1;
     d[i]=x*sx;d[i+2]=z*sz;
     if(rack)d[i+1]=.8+(y-.8)*length;
     const u=d[i+3]/sx,w=d[i+5]/sz;

@@ -244,7 +244,11 @@ function bosses(m,p){
   return true;
 }
 
+import {piece,finish} from '../surfaces.js';
 function setting(m,p,ring){
+  return piece(m,p,finish.metal,()=>mountStone(m,p,ring));
+}
+function mountStone(m,p,ring){
   if(p.job&&(ring?jobSignet(m,p):jobCharm(m,p)))return;
   if(p.season)return ornament(m,p);
   if(p.theme||p.kind==='monsoon'){
@@ -288,22 +292,31 @@ function face(m,p,ring){
 }
 function band(m,p){
   // Reverse inside winding and taper the band under the finger.
-  const n=24;
+  const n=48;
   const pt=(i,k,z)=>{
     const a=tau*i/n;
     return [k*Math.sin(a),k*Math.cos(a),z*(.056+.021*Math.cos(a))];
   };
   for(let i=0;i<n;i++){
     const j=i+1;
-    m.quad(pt(i,.201,-1),pt(j,.201,-1),pt(j,.201,1),pt(i,.201,1),p.shadow);
-    m.quad(pt(i,.241,-.773),pt(i,.241,.773),pt(j,.241,.773),pt(j,.241,-.773),i%6===0?p.shine:p.c);
+    const emit=(q,r,h,t,c)=>{
+      const a=tau*q/n,k=Math.cos(t);
+      m.vertex(...pt(q,r,h),Math.sin(a)*k,Math.cos(a)*k,Math.sin(t),c);
+    };
+    const strip=(r,h,t,R,H,T,c)=>{
+      emit(i,r,h,t,c);emit(i,R,H,T,c);emit(j,R,H,T,c);
+      emit(i,r,h,t,c);emit(j,R,H,T,c);emit(j,r,h,t,c);
+    };
+    strip(.2,-.86,Math.PI,.2,.86,Math.PI,p.shadow);
     for(const d of sides){
-      m.quad(pt(i,.241,.773*d),pt(i,.224,d),pt(j,.224,d),pt(j,.241,.773*d),p.edge);
-      m.quad(pt(i,.224,d),pt(i,.201,d),pt(j,.201,d),pt(j,.224,d),i%4===0?gleam:p.edge);
+      strip(.246,0,0,.242,.694*d,.396*d,p.c);
+      strip(.242,.694*d,.396*d,.232,.954*d,1.201*d,p.edge);
+      strip(.232,.954*d,1.201*d,.215,d,1.686*d,p.edge);
+      strip(.215,d,1.686*d,.2,.86*d,Math.PI*d,p.shadow);
     }
     if(p.job==='bubble_tea_barista'||p.base.includes('pearl')){
-      bead(m,...pt(i,.237,.707),.037,i%2?pearl:p.gem);
-    }else if(p.rank>1&&i%2===0)bead(m,...pt(i,.219,1.013),.017,i%4?p.gem:gleam);
+      if(!(i%3))bead(m,...pt(i,.237,.707),.037,i%2?pearl:p.gem);
+    }else if(p.rank>1&&i%4===0)bead(m,...pt(i,.219,1.013),.014,i%8?p.gem:gleam);
   }
 }
 function chain(m,p){
@@ -355,7 +368,7 @@ export function wornPendant(m,p,{time,walk,stride=0,release=0}){
   m.group(0,.619,.487,0,()=>m.group(0,-.079,0,0,()=>face(m,p,false),.595),1,-.079-.074*walk-.134*release,roll);
 }
 export function wornRing(m,p,side){
-  // The hands are stylised mitts. Set the band just behind the knuckle,
+  // Set the band just behind the knuckle,
   // with the face raised to the outside of the hand, clear of the grip.
   m.group(0,0,0,side*1.231,()=>{
     m.frustum(0,.023,0,.113,.109,.029,p.edge,11);

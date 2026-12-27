@@ -144,7 +144,11 @@ function round(m,p){
     }
   }
 }
+import {finish,piece} from '../surfaces.js';
 export function shield(m,p){
+  piece(m,p,p.base==='treant_shield'?finish.wood:finish.metal,()=>shieldShell(m,p));
+}
+function shieldShell(m,p){
   rigid(m,'shield/'+p.id,part=>{
     grip(part,p);
     if(p.base.endsWith('buckler')||p.base.endsWith('aegis')||p.base==='treant_shield'||

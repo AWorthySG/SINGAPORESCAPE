@@ -51,7 +51,9 @@ function trophyWeapon(m,eq,c,g,pattern) {
   }else if(cls==='ninja'){
     m.group(0,0,0,.376,()=>shuriken(m,.26,pattern),1,1.278,.307);
   }else if(cls==='monk'||cls==='brawler'){
-    m.group(0,0,0,1.133,()=>gauntlet(m,1,eq.weaponType,false,pattern),1,-.341);
+    for(const d of sides)m.group(.184*d,-.046*d,.031*d,.239*d,()=>{
+      gauntlet(m,d,eq.weaponType,false,pattern);
+    },1,-.822,-d*.109);
   }else if(cls==='fisher'||cls==='hawker'||cls==='firefighter'||cls==='policeman'){
     const tilt=cls==='fisher'?-.487:cls==='policeman'?-.337:cls==='hawker'?.287:-.234;
     m.group(0,0,0,1.391,()=>implementInHand(m,cls,{kit:{pattern},t:0,ready:0,time:0,active:0,release:0}),1,tilt);

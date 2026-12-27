@@ -15,6 +15,7 @@ const lengths={
   gladiator:[.153,-.333,1.531,.131,0],
 };
 const direction=(dir,f)=>dir*(f*f*.737+Math.pow(f,4)*.263);
+import {finish,piece} from '../surfaces.js';
 export function bladePoint(id,d,p) {
   const section=lengths[id];
   if(section){
@@ -33,7 +34,7 @@ function steelwork(m,id,d,p){
   const fold=katana||cut,blade=tip-h;
   const bend=f=>kris?d*.032*Math.sin(f*Math.PI*5.5)*(1-f*.48):direction(fold||small?curve*d:0,f);
   const end=katana?.938:kris?.934:small?.717:cut?.852:.819;
-  const segments=kris?21:fold?9:5;
+  const segments=kris?31:fold?16:9;
   const section=(f,w=1)=>{
     const x=bend(f),y=h+blade*f;
     const taper=katana?.947:cut?.818+f*.386:small?1-f*.763:1-f*.261;
@@ -50,6 +51,11 @@ function steelwork(m,id,d,p){
     for(let j=0;j<8;j++){
       const k=(j+1)%8;
       m.quad(prev[j],prev[k],row[k],row[j],hues[j]);
+    }
+    // Flute beside the spine runs along the real curvature on both faces.
+    if(i<segments-1&&!small&&!kris)for(const side of [1,7]){
+      const a=prev[side],b=row[side];
+      m.rod(...a,...b,.0026,side===1?p.shine:p.edge,5);
     }
     if(p.rank>1&&i<segments-1&&!kris)for(const side of [2,6]){
       const a=prev[side],b=row[side];
@@ -110,7 +116,7 @@ function steelwork(m,id,d,p){
 }
 export function blade(m,id,d=-1,p) {
   const cfg=p||plain;
-  rigid(m,'blade:'+id+':'+d+':'+cfg.id,part=>steelwork(part,id,d,cfg));
+  rigid(m,'blade:'+id+':'+d+':'+cfg.id,part=>piece(part,cfg,finish.metal,()=>steelwork(part,id,d,cfg)));
 }
 
 // Crescent axe with forged cheeks and a thinner silver cutting edge. The
@@ -221,5 +227,5 @@ function hafted(m,id,p){
 }
 export function heavyWeapon(m,id,p){
   if(lengths[id])return blade(m,id,-1,p);
-  rigid(m,'shaft:'+id+':'+p?.id,part=>hafted(part,id,p||plain));
+  rigid(m,'shaft:'+id+':'+p?.id,part=>piece(part,p||plain,finish.metal,()=>hafted(part,id,p||plain)));
 }

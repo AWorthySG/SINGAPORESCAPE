@@ -53,3 +53,18 @@ export function paintedStream(m) {
   }
   return out;
 }
+
+const finishes=new WeakMap();
+export function piece(m,p,kind,draw) {
+  if(!p||typeof p!=='object')return surface(m,kind,draw,tailoring);
+  let swatch=finishes.get(p);
+  if(!swatch){
+    swatch=new Map(tailoring);
+    if(p.edge!=null)swatch.set(p.edge,finish.metal);
+    if(p.gem!=null)swatch.set(p.gem,finish.crystal);
+    finishes.set(p,swatch);
+  }
+  return surface(m,kind,draw,swatch);
+}
+export const garment=p=>p?.family==='plate'?finish.metal:
+  p?.family==='leather'||p?.family==='hide'?finish.leather:finish.cloth;
