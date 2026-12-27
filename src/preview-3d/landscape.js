@@ -110,7 +110,8 @@ function finishSite(m,from,type) {
 export function landscape(m,type,draw) {
   // A port can contain a fully painted Singapore workbench. Finish the
   // combined building once, after any siege damage has changed its shape.
-  if(m.site)return draw();
+  // Palette-only visitors need the callback without a vertex pass.
+  if(m.site||!m.data||!m.growSurface)return draw();
   const start=m.count;
   m.site=type;
   try{
