@@ -32,7 +32,7 @@ function shot(scene,e,t) {
     const start=ground(scene,e.x,e.y,6);
     const caster=(e.fromCaster||e.type==='shadowVolley')&&Math.hypot(start.x-heroPos.x,start.z-heroPos.z)<2.8;
     const source=caster?{x:heroPos.x,z:heroPos.z,y:heroPos.y,yaw:heroPos.yaw,scale:heroPos.scale}:start;
-    const cls=e.kind==='coin'?'merchant':e.kind==='shuriken'||e.type==='shadowVolley'?'ninja':
+    const cls=e.kind==='coin'?(e.jobClass==='financial_advisor'?'financial_advisor':'merchant'):e.kind==='shuriken'||e.type==='shadowVolley'?'ninja':
       e.gun==='rifle'?(e.jobClass==='ns_regular'?'ns_regular':'sniper'):e.gun==='pistol'?'pistoler':e.kind==='arrow'&&e.jobClass!=='ranger'?'archer':e.jobClass;
     a={source,attackSerial:e.attackSerial,cls,started:0,twin:caster&&e.shadowClone?shadowPoint(heroPos):null,
       id:e.ability||e.skillId||e.skill||(caster&&e.skillFlight?heroPos.skillId:null),
@@ -56,10 +56,12 @@ function shot(scene,e,t) {
     } else mesh.group(to.x,to.y,to.z,scene.view.angle,()=>toolContact(mesh,e,u));
     return;
   }
-  const count=Math.min(e.burst||e.count||1,7);
+  const count=Math.min(e.burst||e.count||1,8);
   for (let i=0;i<count;i++) {
     const hitIndex=e.type==='shadowVolley'?i:e.shotHand==='off'?1+2*i:2*i;
-    const u=(t*(e.maxLife-(e.contact||0))-i*32)/Math.max(1,e.maxLife-(e.contact||0)-(count-1)*32);
+    const flight=e.maxLife-(e.contact||0);
+    const gap=Math.min(32,flight*.61/Math.max(1,count-1));
+    const u=(t*flight-i*gap)/Math.max(1,flight-(count-1)*gap);
     const phase=scene.calm?t:u;
     if (phase>=1||phase<0) continue;
     projectile(mesh,{from:a.source,to,t:phase,kind:e.kind,element:e.el,form:e.form,

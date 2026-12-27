@@ -1,3 +1,4 @@
+import { ABILITY_BY_ID } from '../../data/abilities.js';
 import { hero } from '../actors.js';
 import { dummy } from '../dummy.js';
 import { projectile, skillEffect } from '../combat-effects.js';
@@ -6,6 +7,21 @@ import { SHORTBOW_ARROWS } from '../../game/volleys.js';
 import { beats, sequenceStep, sequenceSkills } from './timeline.js';
 import { actionBeats,contactPose } from '../../world-3d/beats.js';
 import { awaken } from './sequence.js';
+
+// A paired weapon clip can start on either hand. Keep the original hand
+// index while dividing odd-length bursts, e.g. two main rounds and one off.
+// A practice replay can also provide one marker per actual strike.
+function volleys(cls,id,shot,n,i){
+  if(!shot?.burst||n>2)return 1;
+  const skill=ABILITY_BY_ID[id];
+  if(id==='arrow_rain')return n===1?6:3;
+  if(cls!=='pistoler'&&cls!=='ninja')return shot.burst;
+  const hits=skill?.hits||skill?.strike?.hits;
+  if(!hits)return 1;
+  if(n===1)return hits;
+  if(id==='quickdraw')return i===0?2:1;
+  return Math.max(1,i?Math.floor(hits/2):Math.ceil(hits/2));
+}
 
 export function effects(m,p,frame,range,shot) {
   const {yaw,classId,skillId}=p;
@@ -20,10 +36,10 @@ export function effects(m,p,frame,range,shot) {
     const elapsed=u-at;
     if(shot&&elapsed>=0&&elapsed<flight) {
       const n=classId==='archer'?SHORTBOW_ARROWS:1;
-      const burst=shot.burst||1;
+      const burst=volleys(classId,skillId,shot,contacts.length,i);
       for(let j=0;j<n;j++)for(let b=0;b<burst;b++){
         const delta=(j-(n-1)/2)*.216;
-        projectile(m,{...shot,classId,skillId,from:e,hitIndex:i,
+        projectile(m,{...shot,classId,skillId,from:e,hitIndex:skillId==='arrow_rain'?i*burst+b:i,
           to:{...aim,y:aim.y+delta},t:(elapsed/flight)*(1+.1*(burst-1))-.1*b},p);
       }
     }
@@ -36,7 +52,7 @@ export function effects(m,p,frame,range,shot) {
 // the exact hand markers and ammunition are supplied by displayModel.
 function practice(skill,id,u) {
   const strike=skill.kind==='attack'||skill.strike;
-  const n=skill.id==='quickdraw'?3:skill.hits||1;
+  const n=skill.id==='quickdraw'?3:skill.hits||skill.strike?.hits||1;
   const hits=n===1?[.53]:Array.from({length:n},(_,i)=>.288+i*.516/(n-1));
   const {style}=CLASS_BY_ID[id];
   return {frame:{kind:strike?'combat':'pose',u,hits},shot:strike&&style!=='melee'?{}:null};
