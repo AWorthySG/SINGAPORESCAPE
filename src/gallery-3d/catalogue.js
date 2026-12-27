@@ -1,0 +1,112 @@
+// Browse the same public catalogues as the game. No save, engine, remote
+// account or content pack is created just to view a figure.
+import { ROSTER } from '../preview-3d/classes.js';
+import { wardrobes } from '../preview-3d/models/wardrobe.js';
+import { AWAKENINGS } from '../data/awakenings.js';
+import { NPCS } from '../data/npcs.js';
+import { ITEMS } from '../data/items.js';
+import { OBJECTS } from '../data/objects.js';
+import { RAIL_STATIONS } from '../data/transport.js';
+import { RAIL_LANDMARKS } from '../render/rail/landmarks.js';
+import { TRAILS } from '../data/hiddenTrails.js';
+import { PET_BY_ID } from '../game/pets.js';
+import { speciesFor } from '../world-3d/wildlife.js';
+import { hasCatchModel } from '../preview-3d/models/catches.js';
+import { canDisplayItem } from '../world-3d/replica.js';
+import { supplyKind } from '../world-3d/items/stock.js';
+import { fieldModel } from '../world-3d/field/index.js';
+import { bossAnatomy } from '../data/bossAnatomy.js';
+import { bossPartBonuses } from '../data/bossPartBonuses.js';
+import { SUMMIT_PHASES } from '../data/summitCombat.js';
+
+export const book={
+  class:'Classes',work:'Life skills',boss:'Bosses',animal:'Wildlife',people:'Townsfolk',pet:'Pets',
+  rail:'MRT stations',trail:'Hidden trails',armour:'Equipment',stock:'Items',
+};
+export const training={world:{station:()=>null},combatMode:()=>null,player:{},playMs:0};
+export const collections=new Map(Object.keys(book).map(key=>[key,[]]));
+export const byKey=new Map();
+export const human=s=>s?String(s).replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()):'';
+export const colour=n=>'#'+n.toString(16).padStart(6,'0');
+function add(section,id,name,group,note='',extra={}){
+  const key=section+'/'+id;
+  name=name||human(id);
+  const row={section,id,key,name,group,note:typeof note==='string'?note:'',...extra};
+  row.search=[name,group,extra.keywords,id].filter(Boolean).join(' ').replaceAll('_',' ').toLowerCase();
+  collections.get(section).push(row);
+  byKey.set(key,row);
+}
+const gathering={tree:'Woodcutting',rock:'Mining',fishing:'Fishing',forage:'Foraging',garden:'Gardening',farm:'Farming',
+  orchid:'Orchids',raincap:'Foraging',hive:'Beekeeping',pen:'Husbandry',birdhook:'Songbirds',birdcorner:'Songbirds',
+  orchidboard:'Orchids',waupole:'Kites',kitefield:'Kites',hunt:'Hunter',reclaim:'Freeganism',craft:'Crafting',
+  build:'Construction',herblore:'Herblore',fletch:'Fletching',waubench:'Kites',homebench:'Construction',
+  restore:'Archaeology',tinker:'Tinkering',enchant:'Enchanting',saw:'Construction',fire:'Firemaking',range:'Cooking',
+  islandsite:'Island work',islandworkshop:'Island work',agility:'Agility',dig:'Archaeology',dive:'Diving'};
+const gearNames={shield:'Off hand',weapon:'Weapons',feet:'Footwear',head:'Headgear',hands:'Gloves',amulet:'Neckwear',
+  legs:'Legwear',body:'Body',cape:'Capes',ring:'Rings',ammo:'Ammunition'};
+const inventory={furniture:'Furniture',dish:'Hawker dishes',orchid:'Orchids',kite:'Kites',relic:'Relics',
+  catch:'Fish',gear:'Tools',carved:'Carvings',bossrelic:'Boss relics',antique:'Artefacts',decoy:'Hunting',
+  bulb:'Christmas lights',gift:'Christmas gifts',dessert:'Festive treats',card:'Christmas cards',ornament:'Ornaments',
+  bottle:'Bottles',find:'Field finds',material:'Materials',pinnacle:'Endgame prizes',gearbox:'Workshop',
+  raw:'Ingredients',ammo:'Ammunition',food:'Food',tea:'Tea',farm:'Produce',potion:'Potions',tool:'Tools'};
+export function assemble(){
+  if(byKey.size)return;
+  for(const job of ROSTER){
+    const paths=AWAKENINGS[job.id];
+    const keywords=[job.weapon,...job.skills.map(x=>x.name),...paths.flatMap(x=>[x.name,x.finisher])].join(' ');
+    add('class',job.id,job.name,human(job.style),job.desc,{job,paths,keywords,accent:colour(wardrobes[job.id][1])});
+  }
+  for(const [id,d] of Object.entries(NPCS)){
+    if(!speciesFor({npcId:id,def:d}))continue;
+    const section=d.boss||d.worldBoss?'boss':d.attackable?'animal':'people';
+    const group=section==='people'?human(d.role)||'Locals':d.summit?'Summit':d.monsoon?'Monsoon':d.parade?'Christmas':
+      d.fieldParent?'Fieldwork':d.level>=10000?'Level 10,000+':d.level>=1000?'Level 1,000–9,999':d.level>=100?'Level 100–999':'Level 1–99';
+    add(section,id,d.name,group,d.examine,{def:d,keywords:d.habitat,level:d.level});
+  }
+  for(const [id,p] of Object.entries(PET_BY_ID)){
+    if(!p?.npcId)continue;
+    add('pet',id,p.name,'Companions',p.desc,{pal:p});
+  }
+  for(const [id,d] of Object.entries(OBJECTS)){
+    if(!gathering[d.type])continue;
+    if(!['tree','rock','fishing'].includes(d.type)&&!fieldModel({objId:id,def:d,x:0,y:0},training,false))continue;
+    add('work',id,d.name,gathering[d.type],d.examine,{def:d,keywords:d.verb});
+  }
+  for(const stop of RAIL_STATIONS) {
+    const landmark=RAIL_LANDMARKS[stop.id];
+    add('rail',stop.id,stop.name,stop.line,stop.blurb,{stop,landmark,keywords:stop.codes.join(' ')+' '+(landmark?.label||'')});
+  }
+  for(const t of TRAILS)add('trail',t.id,t.place,human(t.skill),t.intro,{place:t,keywords:t.guests.map(g=>g.name).join(' ')});
+  for(const [id,it] of Object.entries(ITEMS)){
+    if(!it.name)continue;
+    const fish=(id.startsWith('raw_')||id==='koi')&&hasCatchModel(id);
+    if(!fish&&!canDisplayItem(id))continue;
+    const section=it.equip?'armour':'stock';
+    const kind=fish?'catch':it.equip?it.equip.slot:supplyKind(id,it)||(it.roundKind||it.tags?.includes('ammo')?'ammo':'treasures');
+    const group=(it.equip?gearNames:inventory)[kind]||human(kind);
+    add(section,id,it.name,group,it.examine||it.desc,{item:it,kind,keywords:[it.equip?.weaponType,it.fieldBase&&'fieldwork',it.equip?.family].filter(Boolean).join(' ')});
+  }
+  const az=(a,b)=>a.name.localeCompare(b.name,'en',{numeric:true});
+  for(const [category,rows] of collections) {
+    if(category==='class'||category==='trail')continue;
+    if(category==='boss'||category==='animal')rows.sort((a,b)=>a.level-b.level||az(a,b));
+    else rows.sort(az);
+  }
+}
+export function subjectOf(row) {
+  const {section,id,name,def,stop,landmark}=row;
+  if(section==='rail'){
+    const street=landmark?['station','landmark']:['station'];
+    return {name,type:'address',stop,landmark,street,mode:street.length>1?'street':'station'};
+  }
+  if(section==='animal'||section==='boss'||section==='people'){
+    const anatomy=def.boss&&bossAnatomy(id,def);
+    return {name,type:'animal',id,def,mode:'idle',phase:0,part:-1,phases:SUMMIT_PHASES[id],
+      parts:anatomy?[anatomy[0],anatomy[2],anatomy[4]]:null,bonuses:anatomy&&bossPartBonuses(id,def)};
+  }
+  if(section==='work')return {name,type:'source',id,mode:'full'};
+  if(section==='pet')return {name,type:'pet',id:row.pal.npcId,pal:{id,coat:0},level:2,mode:'idle',pattern:0};
+  if(section==='trail')return {name,type:'trail',place:id,alternate:false,keepsakes:2};
+  if(row.kind==='catch')return {name,type:'catch',id};
+  return {name,type:'gear',id};
+}

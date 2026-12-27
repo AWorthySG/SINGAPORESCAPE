@@ -199,7 +199,7 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   }
   else if(s.type==='bycatch')findArt(m,s.id,time);
   else if(s.type==='gear'&&s.fit){
-    tilt=.167;
+    if(!s.freeTilt)tilt=.167;
     modelOutfit(m,s,time,tilt);
   }else if(s.type==='gear'){
     s.floor=0;

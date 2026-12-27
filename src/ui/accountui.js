@@ -175,7 +175,7 @@ const VIEWS = {
       <button type="button" data-go="signup">${privateEdition ? 'Create local account' : 'Create account'}</button></div>
     </form>
     <button class="acct-link" type="button" data-go="recover">Forgot your password?</button>
-    ${gate ? '<button class="acct-practice" type="button" data-practice>Try 57 classes in 3D<small>Practice only · No account or saved progress</small></button>' : ''}`,
+    ${gate ? '<div class="trial-links"><button class="acct-practice" type="button" data-practice>Practise in 3D<small>Try all 57 classes</small></button><button type="button" class="acct-practice" data-album>3D gallery<small>Models and outfits</small></button></div>' : ''}`,
 
   signup: () => `${heading(privateEdition ? 'Create a local account' : 'Create an account')}${localHint}
     <p class="acct-lead">If this device has a character without an account, the first account used here will inherit that character.</p>
@@ -232,6 +232,9 @@ function wire(body, view, c, data) {
   body.querySelector('[data-retry]')?.addEventListener('click', verifyAccount);
   body.querySelector('[data-practice]')?.addEventListener('click', () => {
     if (!pending && gate) window.location.assign('preview-3d/index.html');
+  });
+  body.querySelector('[data-album]')?.addEventListener('click', () => {
+    if (!pending && gate) window.location.assign('gallery-3d/index.html');
   });
   const form = body.querySelector('form');
   const err = body.querySelector('.acct-error');

@@ -1,0 +1,81 @@
+import { assemble,byKey } from './catalogue.js';
+import { action,select } from './stage.js';
+import { $,library,note,key } from './library.js';
+import { classDetails,savedKit } from './classes.js';
+import { details } from './details.js';
+import { viewer } from './viewer.js';
+
+function openGallery(){
+  assemble();
+  const room=viewer(note);
+  const api={viewer:room,classId:'pistoler',tab:'skills',slot:'weapon',update,move};
+  const tabs=$('tabs'),body=$('body');
+  function waypoint(){
+    const qs=new URLSearchParams({piece:api.row.key});
+    if(api.row.job)qs.set('action',api.s.action);
+    try{history.replaceState(null,'','#'+qs);}catch{/* A sandbox can restrict history. */}
+  }
+  function move(id){
+    action(api.row,api.s,id);
+    room.display(api.row,api.s);
+    waypoint();update();
+  }
+  function switchTo(value){
+    api.tab=value;
+    if(value==='paths'&&!api.s.path)move('path/0');
+    else if(value!=='paths'&&api.s.path)move('idle');
+    else update();
+    body.scrollTop=0;
+  }
+  function update(){
+    const {row,tab}=api;
+    const top=body.scrollTop;
+    const old=document.activeElement;
+    const focus=body.contains(old)||tabs.contains(old)?old.textContent:null;
+    tabs.hidden=!row.job;
+    tabs.replaceChildren();body.replaceChildren();
+    if(row.job){
+      for(const [k,label] of [['skills','Moves'],['paths','Paths'],['outfit','Outfit']]){
+        key(tabs,label,()=>switchTo(k),tab===k);
+      }
+      classDetails(body,api);
+    }else details(body,api);
+    if(focus)Array.from(document.querySelectorAll('#guide button')).find(b=>b.textContent===focus)?.focus({preventScroll:true});
+    body.scrollTop=top;
+    room.request();
+  }
+  function visit(row,pose) {
+    api.row=row;api.tab='skills';api.slot='weapon';
+    const s=api.s=select(row,row.job?savedKit(row.id):null);
+    if(row.job){
+      api.classId=row.id;
+      const moves=['idle','attack','walk','ride','foot','dodge','path/0','path/1','path/2',...row.job.skills.map(a=>a.id)];
+      if(moves.includes(pose)){
+        action(row,s,pose);
+        if(s.path)api.tab='paths';
+      }
+    }
+    room.display(row,s);
+    update();waypoint();
+    body.scrollTop=0;
+  }
+  const choose=api.visit=library(visit);
+  $('expand').onclick=()=>{
+    const wide=document.body.classList.toggle('wide');
+    $('expand').setAttribute('aria-pressed',String(wide));
+    $('expand').setAttribute('aria-label',wide?'Restore collection':'Expand viewer');
+    room.request();
+  };
+  const fromHash=()=>{
+    const qs=new URLSearchParams(location.hash.slice(1));
+    choose(byKey.get(qs.get('piece'))||byKey.get('class/pistoler'),qs.get('action'));
+  };
+  window.addEventListener('hashchange',fromHash);
+  fromHash();
+}
+try{openGallery();}
+catch(error){
+  console.error(error);
+  $('loading').hidden=false;
+  $('loading').textContent='The interactive gallery could not start. Reopen the downloaded page in a browser.';
+}

@@ -538,3 +538,11 @@ body:not(.account-required) #splash.ready .launch-practice,
 #view-actions button[data-view=sight][aria-pressed=true] { background:#a6ebc4; }
 /* Vertical flicks should still scroll a short or landscape camera menu. */
 #view-actions button:not(#view-orbit) { touch-action:pan-y; }
+#splash .trial-links,#acct-overlay .trial-links {
+  display:flex;justify-content:center;align-items:stretch;gap:6px;flex-wrap:wrap;
+}
+body:not(.account-required) #splash.ready .trial-links .launch-practice,
+#acct-overlay .acct-card .trial-links button.acct-practice {
+  margin:7px 0 0;min-height:41px;padding:7px 12px;
+}
+#acct-overlay .acct-card .trial-links button.acct-practice {flex:1;padding-inline:6px}

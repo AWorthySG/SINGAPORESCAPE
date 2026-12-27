@@ -97,6 +97,8 @@ received through trading. Keep your save code and recovery code private.
 
 For a shorter practice session with all classes available right away,
 visit http://127.0.0.1:8273/preview-3d/index.html while this app is running.
+Inspect the models and save pictures of your favourite outfits in the
+Harbour Gallery at http://127.0.0.1:8273/gallery-3d/index.html.
 """
 
 

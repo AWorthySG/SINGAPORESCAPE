@@ -70,8 +70,8 @@ export function replay(m,s,time,yaw,tilt,width,height,read=practice) {
     m.group(x,0,z,-.57,()=>dummy(m,{hurt}),.946);
     m.group(-x,0,-z,angle,()=>hero(m,p));
     s.actorsEnd=m.count;
-    if(u<1)m.group(-x,0,-z,0,()=>effects(m,p,frame,range,shot));
-    if(step>0){
+    if(s.effects!==false&&u<1)m.group(-x,0,-z,0,()=>effects(m,p,frame,range,shot));
+    if(s.effects!==false&&step>0){
       const start=Math.min(.402,at*.67),elapsed=(phase-start)/1.319;
       const onSelf=path.path===2||frame.kind!=='combat';
       awaken(m,{cls:id,path:path.path,ultimate:step===2},p,onSelf?p:aim,elapsed,accent,

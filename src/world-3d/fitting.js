@@ -8,7 +8,7 @@ import {hero} from '../preview-3d/actors.js';
 import {contactPose} from './beats.js';
 import {materialKit} from './kit.js';
 
-function eligible(cls,id){
+export function eligible(cls,id){
   if(!CLASS_BY_ID[cls]||!canWear(cls,id)||sigBarred(cls,id))return false;
   if(isQuiver(id))return cls==='archer'||cls==='ranger';
   if(isTackleBox(id))return cls==='fisher';

@@ -142,6 +142,7 @@ function buildPreview(out, dir) {
   if (dir === 'preview-3d') {
     for (const file of ['markers.css', 'opening.webp']) cpSync(join(ROOT, dir, file), join(out, dir, file));
   }
+  if (dir === 'gallery-3d') cpSync(join(ROOT, dir, 'opening.webp'), join(out, dir, 'opening.webp'));
   writeFileSync(join(out, dir, file), script);
   writeFileSync(join(out, dir, 'index.html'), html.replace(tag, `<script type="module" src="${file}"></script>`));
 }
@@ -253,6 +254,7 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
 
   buildPreview(out, 'preview-25d');
   buildPreview(out, 'preview-3d');
+  buildPreview(out, 'gallery-3d');
 
   const size = (f) => readFileSync(join(out, f)).length;
   const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
