@@ -92,14 +92,14 @@ function pose(game,p,time,calm) {
   const cls=CLASS_BY_ID[classId];
   const island=game.sharedIsland;
   const guest=p.visitor&&!p.mine&&!island?.hiddenPeers?.has(p.visitor)?island?.peers?.get(p.visitor):null;
-  const kit=p.mine?gearFor(game,classId):guest?.cls===classId?sharedKit(guest):null;
+  const kit=p.kit??(p.mine?gearFor(game,classId):guest?.cls===classId?sharedKit(guest):null);
   return {classId,skillId,walk,tool:cls?.weapon,kit,
     x:0,z:0,time,hurt:p.hurt||0,travel:time*2.63,...contactPose(calm||p.down?0:u||0,hits,skillId)};
 }
 function effects(m,p,rig,x,z,yaw,h) {
   const {u,volley,skillId,classId}=p;
   if(!u||u>=1||p.down)return;
-  const source={x:0,z:0,yaw,skillId,classId};
+  const source={x:0,z:0,yaw,skillId,classId,element:volley?.magic?.el};
   if(skillId)skillEffect(m,{...source,t:u,phase:'cast'},rig);
   if(!p.attack)return;
   const hits=p.hits?.length?p.hits:[.53];
@@ -110,11 +110,11 @@ function effects(m,p,rig,x,z,yaw,h) {
       const n=classId==='archer'?SHORTBOW_ARROWS:1;
       for(let j=0;j<n;j++){
         projectile(m,{from:source,to:{x,y:h+.171*(j-(n-1)/2),z},classId,skillId,t:age/span,
-          hitIndex:i,kind:volley.kind,element:volley.magic?.el,form:volley.magic?.form,color:volley.magic?.color});
+          hitIndex:i,kind:volley.kind,roundId:p.roundId,ammo:p.ammo,element:volley.magic?.el,form:volley.magic?.form,color:volley.magic?.color},rig);
       }
     }
     const hit=(age-span)/Math.max(.001,Math.min(.246,1-beat-span));
-    if(skillId&&hit>0&&hit<1)skillEffect(m,{...source,x,z,t:hit,phase:'hit'},rig);
+    if(skillId&&hit>0&&hit<1)skillEffect(m,{...source,x,z,t:hit,phase:'hit',hitIndex:i,hitCount:hits.length},rig);
   }
 }
 
@@ -142,10 +142,12 @@ export function squad(game,m,s,time,width,height) {
     const size=p.size/(unit*(cab?2.424:1.795));
     const rig=pose(game,p,time,calm);
     const dir=Math.atan2(bx-x,bz-z);
+    rig.reach=Math.max(.1,Math.hypot(bx-x,bz-z)/size);
+    rig.trails=!calm;
     const fallen=p.down?1:0;
     // The vehicle's front and its swing follow the actual target, even
     // when players switch between a wide and vertical phone formation.
-    m.group(x,fallen*.296*size,z,dir,()=>hero(m,rig),size,0,fallen*1.474);
+    m.group(x,fallen*.296*size,z,p.facing??dir,()=>hero(m,rig),size,0,fallen*1.474);
     p.rig=rig;
     p.dir=dir;
     p.xyz=[x,z,size];
