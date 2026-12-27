@@ -1,3 +1,4 @@
+import {scroll} from './brush.js';
 import {joint,shade,badge,bead,gem,loop,flame,gold,cream,red,brass,slate,pink,ice,teal,sides,gleam} from './forms.js';
 import {coronet,gaze,blush,ink,frown,tuft,snow,sculpture,tau} from './finish.js';
 import {plume} from './flight.js';
@@ -165,6 +166,10 @@ export function captain(m,p,s) {
     if(s.mage||s.navy||s.bake||s.band) {
       const hair=s.navy?s.reef?0x4be6c6:0x79eaf6:s.band?ink:cream;
       const y=-.067+.016*beat;
+      if(s.band||s.navy||s.mage) {
+        scroll(m,d*.18,-.039,.151,d,.469,hair,s.mage?cream:s.band?0xa66c4c:ice,-.973*d,.512*d);
+        if(s.band)for(let i=0;i<3;i++)tuft(m,d*(.043+.047*i),-.107,.169,.63,d,ink,0x744235,3.1415+d*.238*i);
+      }
       if(s.navy||s.mage)for(let i=0;i<3;i++){
         const x=d*(.023+i*.054);
         m.curve([[x,-.049,.179,.054,hair],[x*1.056,-.106,.218,.057,hair],

@@ -160,6 +160,11 @@ function tiger(m,p){
     for(const d of sides)m.ellipsoid(.223*d,.181,-.107,.173,.172,.222,p.c,11,7);
   });
   m.ellipsoid(0,high,.068,.214,.299,.219,belly,12,8);
+  if(!p.arm)for(const d of sides)for(let j=0;j<3;j++){
+    m.curve([[.131*d,high+.163-.046*j,.141,.022,shadow],
+      [.217*d,high+.116-.054*j,.113,.036,j%2?stripe:velvet],
+      [.264*d,high+.094-.041*j,.063,.006,stripe]],7);
+  }
   for(const d of sides){
     paw(m,p,d,.079-.044*Math.min(0,d*stride),-.008-d*stride*.07,false);
     const attack=d===1?p.drive:0;

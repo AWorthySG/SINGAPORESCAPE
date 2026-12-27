@@ -1,3 +1,4 @@
+import {scroll} from './brush.js';
 import {joint,gem,bead,shade,sides,gold,brass,cream,pink,red,ice,teal,gleam,loop,badge} from './forms.js';
 import {tuft,gaze,blush,sculpture,snow,ink,tau} from './finish.js';
 import {plume} from './flight.js';
@@ -60,6 +61,13 @@ function locks(m,p,s,chip){
           [.084*d,.163,-.003,.011,trim],[.098*d,.216,-.171,.001,gleam]],6);
       }
     },hurt?.531:1,-.122,-a);
+  }
+  if((s.moon||s.jasper||s.nian)&&!chip)for(const d of sides){
+    const hue=s.moon?d>0?violet:0xef8f27:s.nian?0xc62914:0xe43f16;
+    const tip=s.moon&&d>0?0xe1bcff:gold;
+    for(let j=0;j<5;j++)
+      scroll(m,d*(.169+.109*Math.sin(j*.746)),.259-.111*j,.018,d,.901-.081*Math.abs(j-2),hue,tip,
+        d*(.819-.409*j),.146*d);
   }
   if(s.moon){
     for(let i=-2;i<=2;i++)tuft(m,i*.087,-.123,.089,.778,i>0?1:-1,cream,snow,Math.PI+.247*i);

@@ -1,3 +1,4 @@
+import {scroll} from './brush.js';
 import {joint,gem,badge,loop,bead,shade,sides,gold,brass,gleam,cream,ice,red,teal,pink,slate} from './forms.js';
 import {pad,tuft,ink,sculpture} from './finish.js';
 import {catFace,catKind} from './pelt.js';
@@ -43,6 +44,10 @@ function fit(m,p,s,chip) {
       m.group(d*(.144+.033*Math.sin(i)),.142,z,0,()=>{
         tuft(m,0,0,0,.822,d,hue,light,-d*(.417+i*.128),.074);
       },1,-.759-.11*i);
+    }
+    for(const d of sides)for(let i=0;i<3;i++){
+      const tint=s.storm?0x334062:s.ash?0x874996:0x794399;
+      scroll(m,d*.181,.173-.029*i,.171-.156*i,d,.851,tint,light,-.193*d,d*1.217);
     }
     if(s.storm)for(const d of sides)m.sweep([[.156*d,.186,-.257,.009,ice],[.227*d,.103,-.13,.014,ice],
       [.242*d,.078,-.15,.015,ice],[.246*d,.029,-.003,.003,ice]],5);
@@ -145,6 +150,12 @@ function claw(m,p,s,y,d,b){
 }
 function neck(m,p,s,y){
   const {c,beat,drive,prep}=p;
+  if(s.shadow||s.storm)for(const d of sides){
+    const wet=s.storm?0x627da4:0x9654c8;
+    scroll(m,d*.178,y+.211,-.232,d,1.04,wet,s.storm?ice:p.accent,d*(.073+.152*p.beat),d*.936);
+    if(s.storm&&!m.coarse)for(let j=0;j<3;j++)
+      m.ellipsoid(d*.339,y+.146+.094*j,-.213-.092*j,.02,.038,.022,ice,7,5);
+  }
   if(s.harimau||s.nian){
     m.frustum(0,y-.029,-.189,.334,.301,.071,red,14);
     m.frustum(0,y-.004,-.189,.339,.332,.017,gold,14);
@@ -154,6 +165,15 @@ function neck(m,p,s,y){
       m.frustum(0,.031,0,.053,.046,.027,gold,9);
       gem(m,0,.064,.014,.033,cream);
     },1,.214,-.474);
+  }
+  if(s.jasper&&!p.spent){
+    m.group(-.244,y-.048,.367+.087*drive,.161,()=>{
+      m.ellipsoid(0,0,0,.166,.16,.162,0xf38d13,14,8);
+      for(let j=0;j<6;j++)m.group(0,0,0,j*1.047,()=>{
+        m.curve([[0,-.149,.014,.012,brass],[.052,-.047,.151,.014,gold],
+          [.031,.086,.139,.013,gleam],[0,.153,.009,.009,brass]],6);
+      });
+    },1.03,.62*drive,p.step*.357);
   }
   if(s.band||s.clock||s.nian||s.jasper){
     const tint=s.clock?teal:s.harimau?red:s.jasper?brass:gold;
@@ -203,5 +223,5 @@ export function cat(m,p){
   m.group(0,h,(s.hunter?.294:.196)+drive*.191-.046*prep,step*.113+beat*.053,()=>{
     if(s.royal)pageant(m,p,s);
     else catFace(m,p,s);
-  },s.cat?1.109:s.hunter?.922:1,.199*drive-.152*prep,s.clock?.107*beat:.033*step);
+  },s.cat?1.21:s.hunter?.996:1.035,.199*drive-.152*prep,s.clock?.107*beat:.033*step);
 }

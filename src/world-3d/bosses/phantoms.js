@@ -1,3 +1,4 @@
+import {scroll} from './brush.js';
 import {joint,bead,loop,gem,shade,sides,slate,red,gold,brass,pearl,cream,wood,ice,gleam,leaf,pink} from './forms.js';
 import {gaze,blush,coronet,frown,ink,sculpture,tau} from './finish.js';
 import {billow} from './gales.js';
@@ -54,10 +55,27 @@ function sheet(m,p,s,chip){
       if(s.sailor)m.curve([[x,height,z,.104,c],[x*1.168,height-.071,z,.066,c],[x*1.376,height-.032,z,.002,ice]],7);
     }
   }
+  if(s.sailor||s.shroud)for(const d of sides){
+    for(let j=0;j<3;j++){
+      const y=s.sailor?-.257:-.39;
+      if(chip&&d>0)continue;
+      scroll(m,d*(.118+.093*j),y+.011*j,.204-.083*j,d,.567,
+        s.sailor?0x6698d1:0x665f94,s.sailor?ice:0xc7a3ed,d*.093,.634*d);
+    }
+    if(s.shroud){
+      m.curve([[.063*d,.361,.094,.026,0xedd5ef],[d*.166,.224,.107,.032,0xc3a6d3],
+        [.204*d,.041,.113,.029,0x98779e],[.229*d,-.151,.178,.024,0xe59ccb],
+        [d*.293,-.272,.24,.008,0xe3bdf6]],8);
+    }
+  }
   if(s.shroud)for(const d of sides)m.curve([[.121*d,.403,.022,.028,k],[.194*d,.261,.071,.038,k],
     [.186*d,-.096,.102,.043,k],[d*.221,-.331,.155,.069,c]],7);
   if(s.sailor)m.group(0,-.057,0,0,()=>uniform(m,chip));
   if(s.hungry){
+    if(!chip)for(const d of sides){
+      scroll(m,.264*d,-.069,.082,d,.593,0x8cce69,0xc3e695,.42*d);
+      m.curve([[.018*d,.237,.273,.018,gold],[.106*d,.267,.212,.013,0xffeb8a],[.141*d,.29,.184,.005,gleam]],6);
+    }
     if(!chip)m.group(.029,.438,0,0,()=>coronet(m,.164,red),1,.14,-.197);
     m.group(0,-.013,0,0,()=>{
       m.frustum(0,0,0,.327,.326,.097,gold,15);
@@ -164,6 +182,18 @@ export function phantom(m,p) {
         else bully(q,p,s,chip);
       });
     });
+    if(!p.arm&&(s.shade||s.demon))for(const d of sides){
+      const tone=s.demon?0x88263a:0x5e1e62;
+      scroll(m,d*.238,-.126,.083,d,.751,tone,s.demon?gold:pink,d*.419);
+      m.curve([[.236*d,.04,.153,.046,tone],[.168*d,-.034,.286,.039,tone],
+        [.091*d,-.071,.311,.024,s.demon?gold:pink],[0,-.063,.319,.013,gleam]],8);
+      if(s.demon)m.curve([[.183*d,.367,.023,.057,0x68173b],[.274*d,.414,.006,.067,0x93213e],
+        [.322*d,.482,.01,.044,0xd84d53],[.278*d,.521,.04,.008,cream]],9);
+    }
+    if(!p.arm&&s.toy)for(let i=0;i<8;i++) {
+      const a=i*tau/8;
+      m.frustum(.267*Math.sin(a),-.323,.312*Math.cos(a),.048,.048,.023,gold,9);
+    }
     const expression=chip=>m.group(0,s.shroud||s.toy||s.earth?0:s.sailor?.016:.044,s.shroud?.039:s.earth?.077:.049,0,()=>
       sculpture(m,key+'/face/'+c+'/'+chip,q=>visage(q,p,s,chip)));
     if(s.hungry||s.shroud)joint(m,p,2,0,.192,.172,.091,expression);
@@ -197,6 +227,8 @@ export function phantom(m,p) {
         if(s.sailor)m.rod(x,y,z-.087,x,y,z-.013,.105,navy,10);
         m.ellipsoid(x,y,z,radius,radius,radius,c,11,7);
         if(s.earth&&!chip){
+          for(let j=0;j<3;j++)m.ellipsoid(x+.083*d,y+.024*j,z+.067*j,.086,.067,.061,
+            j%2?0xaa5827:0xdd7b18,8,6);
           m.sweep([[x-.085,y+.058,z+.114,.009,gold],[x+.004,y+.007,z+.148,.016,0xff7812],
             [x+.077,y+.039,z+.132,.009,gold],[x+.119,y-.009,z+.079,.004,gold]],6);
           m.sweep([[x,y,z+.148,.011,0xff7821],[x-.023,y-.107,z+.097,.006,gold]],6);

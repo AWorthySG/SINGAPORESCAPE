@@ -7,11 +7,12 @@ export function dragonKind(key) {
   const jade=key==='jade_dragon',stone=key==='timah_drake',fire=key==='dragon_kiln_wyrm';
   const brick=key==='cinnabar_kiln',zenith=key==='zenith_long',night=key==='parade_midnight';
   const dawn=key==='dragon_of_first_light',censer=key==='censer_wyrm',song=key==='id_songket_weaver';
-  const eternal=key==='eternal_wyrm',long=night||dawn||zenith||censer||song||eternal;
-  const mane=night?0xa55adb:zenith?0xadbeff:jade?0x38bf8c:stone?0x64a632:brick?cream:
+  const mist=key==='lair_jade_dragon';
+  const eternal=key==='eternal_wyrm',long=mist||night||dawn||zenith||censer||song||eternal;
+  const mane=mist?0xddc9f6:night?0xa55adb:zenith?0xadbeff:jade?0x38bf8c:stone?0x64a632:brick?cream:
     censer?0xce376a:fire?red:song?teal:0xff8c15;
   const pale=stone?0xfce69f:night?0x60d3c7:zenith?0xcde3ff:round?0xf9a5d7:brick?0xffdda9:cream;
-  return {round,glass,jade,stone,fire,brick,zenith,night,dawn,censer,song,eternal,long,mane,pale};
+  return {round,glass,mist,jade,stone,fire,brick,zenith,night,dawn,censer,song,eternal,long,mane,pale};
 }
 function horn(m,p,s,d){
   const {k,c}=p;
@@ -29,7 +30,7 @@ function horn(m,p,s,d){
       const u=.21+i*.142;
       m.ellipsoid(d*reach*.88,h*u,bend*u+.033,.025,.014,.018,i%2?0x354ab1:0x5072d3,7,5);
     }
-    if(s.eternal||s.dawn||s.night||s.jade||s.fire||s.song){
+    if(s.mist||s.eternal||s.dawn||s.night||s.jade||s.fire||s.song){
       m.curve([[d*reach*.761,.115,bend*.346,.029,root],[d*reach*1.418,h*.623,bend*.463,.024,root],
         [d*reach*1.726,h*.798,bend*.641,.003,tip]],7);
     }
@@ -40,6 +41,18 @@ function crest(m,p,s){
   if(s.glass)return;
   for(const d of sides) {
     horn(m,p,s,d);
+    if(s.long||s.fire||s.jade){
+      const tint=s.mist?0xc4a4ef:s.song?0x418e67:s.zenith?0xbcc2ff:s.night?0x8541a9:
+        s.censer?0xa1302d:s.fire?0xf0781a:s.jade?0x297c5c:s.dawn?0xe78016:gold;
+      for(let i=0;i<(m.coarse?2:4);i++){
+        const y=.107-.073*i;
+        const tip=s.fire?0xffed75:s.mist?0xffedd8:s.zenith?ice:s.jade?0xcce963:gleam;
+        m.curve([[d*.141,y,.078,.062,tint],[d*.231,y+.037,-.034,.083,tint],
+          [d*(.339+i*.011),y+.079,-.219,.058,i%2?tip:tint],
+          [d*(.34+.037*i),y-.016,-.391,.038,tint],
+          [d*(.42+.021*i),y+.064,-.449,.001,tip]],8);
+      }
+    }
     if(s.round){
       m.curve([[d*.128,.172,.017,.011,ice],[.079*d,.147,.15,.023,ice],
         [.112*d,.104,.203,.013,ice],[d*.143,.148,.199,.002,snow]],6);
@@ -48,10 +61,10 @@ function crest(m,p,s){
     for(let i=0;i<(s.zenith||s.censer?5:4);i++){
       const r=.241-(i===3?.066:0),tint=i%2?s.mane:s.fire?0x911b22:s.night?k:s.brick?0xd84e26:
         s.zenith?0x5276c1:s.dawn||s.stone||s.eternal?gold:c;
-      const col=s.zenith||s.censer?cream:s.brick?0xfcaa6d:s.jade?0xc3f364:s.night?pink:s.song?gleam:s.stone?0x95da49:gold;
+      const col=s.mist?0xd5bbf6:s.zenith||s.censer?cream:s.brick?0xfcaa6d:s.jade?0xc3f364:s.night?pink:s.song?gleam:s.stone?0x95da49:gold;
       plume(m,d*.167,.114-i*.052,.017,.076,r+i*.018,tint,-d*(.993+.367*i),-.644-.154*i,col,.274);
     }
-    if(s.stone||s.eternal||s.dawn||s.jade||s.night){
+    if(s.mist||s.stone||s.eternal||s.dawn||s.jade||s.night){
       for(let i=0;i<3;i++)m.group(d*(.041+.044*i),.112,-.029*i,0,()=>{
         tuft(m,0,0,0,.994,d,i%2?gold:s.mane,s.stone?gleam:s.pale,-d*.361);
       },1,-.814-.116*i);

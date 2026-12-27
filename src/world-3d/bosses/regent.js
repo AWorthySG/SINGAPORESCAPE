@@ -1,3 +1,4 @@
+import {scroll} from './brush.js';
 import {rig, joint, anchor, sides, shade, dark, red, brass, gold, cream, gleam, ice, gem, loop, badge} from './forms.js';
 import {sculpture,coronet,tuft,blush,frown,gaze,pad,tau} from './finish.js';
 
@@ -88,6 +89,10 @@ function cheeks(m,sun,star){
 function head(m,p,sun,star){
   const open=p.drive*(p.spent?.236:1);
   joint(m,p,0,star?-.242:.267,.189,.047,.191,chip=>{
+    if(!chip&&!sun)for(const d of sides)for(let j=0;j<4;j++){
+      const r=(star?.967:.62)-j*.024;
+      scroll(m,d*.235,.227-.108*j,.049,d,r,star?lapis:poppy,star?0x739cf7:0xff8032,d*(.219-.219*j),d*.56);
+    }
     sculpture(m,p.key+'/locks/'+chip,q=>mane(q,sun,star,chip));
   });
   if(sun&&!p.arm){

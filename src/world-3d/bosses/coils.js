@@ -1,3 +1,4 @@
+import {scroll} from './brush.js';
 import {joint,bead,gem,badge,loop,shade,flame,bell,sides,brass,gleam,gold,cream,red,pink,teal,slate,ice} from './forms.js';
 import {pad,ink,tuft,snow} from './finish.js';
 import {plume} from './flight.js';
@@ -10,6 +11,10 @@ export function scales(m,p,path,s,broken=false){
   if(broken)return;
   for(let i=1;i<path.length-1;i++){
     const [x,y,z,r]=path[i];
+    if(s.song&&i%2===1)for(const d of sides){
+      m.curve([[x,y,z+r*.93,.009,brass],[x+.051*d,y+.046,z+r*.976,.012,gold],
+        [x,y+.096,z+r*.843,.007,gleam]],5);
+    }
     const [u,v,w]=path[i-1], [a,b,h]=path[i+1];
     const angle=Math.atan2(b-v,a-u);
     m.group(x,y,z,0,()=>{
@@ -29,7 +34,7 @@ export function scales(m,p,path,s,broken=false){
       const top=s.night?0xa864c7:s.zenith||s.censer?k:s.mane;
       const trim=s.zenith?ice:s.censer?pink:s.night?0xe182e2:s.dawn?0xff6725:gold;
       const r2=i%2?.181:.123;
-      const spine=i>4||s.eternal||s.night||s.dawn?-1:1;
+      const spine=i>4||s.mist||s.eternal||s.night||s.dawn?-1:1;
       const length=(s.night?1.307:1)*(i<5?.747:1)*r2;
       if(y>.271||Math.abs(x)>.339&&y>.204) {
         const off=r*.867*spine;
@@ -49,7 +54,7 @@ export function scales(m,p,path,s,broken=false){
 function hand(m,p,s,d,tip){
   const {c,step,drive,prep}=p;
   const lead=d<0;
-  const h=s.dawn||s.eternal||s.night?.439:s.song?.342:.247;
+  const h=s.mist||s.dawn||s.eternal||s.night?.439:s.song?.342:.247;
   const reach=lead?drive:drive*.312;
   const x=d*(.287+.024*step+.084*prep+.061*reach),y=h+.051*prep+.126*reach,z=.307+.301*reach-.078*prep;
   const draw=chip=>{
@@ -92,6 +97,17 @@ function incense(m,p,chip){
   });
 }
 function wish(m,p,s,chip){
+  if(s.mist){
+    if(chip)return;
+    for(const d of sides){
+      m.group(d*.16,.497+.021*p.beat,.367,0,()=>{
+        scroll(m,0,0,0,d,.707,0xb49ae4,cream,.194*d);
+        scroll(m,0,0,0,-d,.533,0xeaddfe,cream,-.037*d);
+        m.ellipsoid(0,0,0,.107,.061,.062,0xf2dcff);
+      });
+    }
+    return;
+  }
   if(s.censer)return incense(m,p,chip);
   if(s.night)return bellFace(m,p,chip);
   if(chip)return;
@@ -131,7 +147,7 @@ export function coils(m,p,s,head) {
   const [x,y,z]=head;
   const sway=.071*Math.sin(t*3.871);
   const standing=s.zenith||s.censer||s.song;
-  const spiral=s.night||s.eternal||s.dawn;
+  const spiral=s.mist||s.night||s.eternal||s.dawn;
   const base=standing?.126:.19;
   const tail=standing?[.439+sway,.439,-.059]:[.39+sway,.524,-.178];
   const path=[[...tail,.043,c],[.449,.272,-.156,.079,c],[.286,base,-.298,.087,c],
@@ -151,6 +167,10 @@ export function coils(m,p,s,head) {
   const end=chip=>{
     if(chip)return;
     for(let i=-1;i<=1;i++)plume(m,tail[0],tail[1]-.026,tail[2],.054,.181,i?s.mane:gold,i*.647,-.216,p.k);
+    if(s.mist){
+      for(const d of sides)m.curve([[...tail,.069,0xcdaede],[tail[0]+d*.136,tail[1]+.141,tail[2],.067,0xebd6ff],
+        [tail[0]+d*.107,tail[1]+.229,tail[2]+.049,.038,0xa793e6],[tail[0]+d*.043,tail[1]+.186,tail[2]+.078,.006,cream]],8);
+    }
     if(s.zenith)badge(m,tail[0],tail[1]+.111,tail[2]+.031,.113,gleam,5);
   };
   if(s.zenith)joint(m,p,2,tail[0],tail[1]+.083,tail[2],.108,end);

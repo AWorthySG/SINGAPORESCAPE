@@ -1,4 +1,4 @@
-import {joint,sides,shade,gold,brass,gleam,cream,red,dark,leaf,rosette} from './forms.js';
+import {joint,eye,bead,sides,shade,gold,brass,gleam,cream,red,dark,leaf,rosette} from './forms.js';
 import {sculpture,pad,blush,gaze,rouge,tau} from './finish.js';
 
 const yolk=0xffc340,honey=0xe6a240,cocoa=0x774731,reed=0x799938,flax=0xfee199;
@@ -32,15 +32,22 @@ function back(m,p,white,chip){
     if(!chip)for(const d of sides)for(let i=0;i<4;i++)spots(m,d*.214,.139-.016*i,.137*i-.26,d,.094);
     if(chip)return;
     rosette(m,.02,.186,-.121,.312,reed,9,.078,.256);
-    // The little fish perched on the monitor's back has its own tail and eyes.
+    // The frog rides in a pocket of leaves between the shoulders.
     m.group(.017,.279,-.119,0,()=>{
-      m.ellipsoid(0,0,0,.159,.069,.076,0xe19749,10,6);
-      m.ellipsoid(.052,-.012,.006,.119,.058,.071,flax,10,6);
+      m.ellipsoid(0,0,0,.128,.079,.126,0xa9c93a,11,7);
+      m.ellipsoid(0,-.003,.044,.107,.052,.101,flax,10,7);
       for(const d of sides){
-        m.tri([-.111,0,0],[-.217,.081*d,.017],[-.196,0,.021],honey);
-        gaze(m,.105,.047,.046*d,.019,0,dark,.688);
+        m.ellipsoid(.082*d,-.019,-.043,.066,.049,.094,reed,9,5);
+        m.ellipsoid(.054*d,.063,.044,.054,.051,.054,0xb7da45,9,6);
+        eye(m,.051*d,.069,.089,.023);
+        bead(m,.091*d,-.054,.077,.027,0xd3e76d);
       }
-    },1,0,.106);
+    },1.09,.014,.049);
+    for(const d of sides)for(let i=0;i<5;i++) {
+      const z=.124*i-.31,x=d*(.266-.018*Math.abs(i-2));
+      for(let j=0;j<2;j++)m.ellipsoid(x-.011*d*j,.041+j*.056,z,.042,.034,.039,
+        (i+j)%2?0x6a942b:0xe9c246,7,5);
+    }
   }
 }
 function tail(m,p,white,chip,y) {

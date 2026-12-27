@@ -54,7 +54,16 @@ function body(m,p,s,broken){
       m.ellipsoid(d*.129,.139,.266,.091,.11,.077,brass,11,7);
       m.ellipsoid(d*.129,.132,.28,.081,.089,.075,s.pearls?ice:s.cap?cream:gold,10,6);
       gaze(m,d*.134,.126,.341,.049,s.cap?.46:.836,s.pearls?0x183a52:ink,.257);
-    }else gaze(m,d*.132,.074,.347,.038,s.coral?0:.797,ink,.388);
+    }else gaze(m,d*.132,.074,.35,s.hot?.049:.043,s.coral?0:.797,ink,.388);
+    if(!broken&&s.pearls){
+      m.ellipsoid(.289*d,.017,.251,.076,.044,.067,0x7bb0be,9,5);
+      loop(m,.29*d,.039,.301,.043,.038,.007,cream,8);
+    }
+    if(!broken&&s.queen)for(let i=0;i<3;i++){
+      const x=d*(.217+.047*i);
+      m.ellipsoid(x,.016-.031*i,.283-.044*i,.04,.039,.031,cobalt,7,5);
+      bead(m,x,.029-.031*i,.31-.044*i,.013,glaze);
+    }
     if(!s.queen)blush(m,.187*d,-.008,.333,.052,.619);
     if(!m.coarse&&s.pearls) {
       m.curve([[d*.083,.183,.348,.014,brass],[d*.169,.228,.317,.022,gold],[d*.25,.219,.173,.002,brass]],7);
@@ -113,12 +122,26 @@ function feelers(m,p,s,y) {
       [.318*d,y+.373,.168+movement,.014,shade(p.c,1.316)],[.41*d,y+.319+movement,.082,.011,p.c],
       [.453*d,y+.193+movement,.018,.006,p.k]],8);
   }
+  if(s.shear||s.coil)for(const d of sides){
+    const c=s.shear?0x9a115b:0x871e35;
+    const tip=s.shear?0xff44a8:0xfd8058;
+    m.curve([[d*.072,y+.132,.186,.021,c],[d*.208,y+.369,.211,.014,c],
+      [d*.432,y+.504,.106,.011,tip],[d*.616,y+.497+.083*p.beat,-.073,.003,tip]],6);
+    for(let i=0;i<3;i++){
+      const col=s.shear?[0xfdb829,0xc2146e,0x77dddc][i]:i%2?0x178c96:0xe2381c;
+      m.curve([[d*.18,y-.061,.213,.034,col],[d*(.186+.062*i),y-.163,.293,.042,col],
+        [d*(.239+.081*i),y-.227,.372,.019,col],[d*(.303+.091*i),y-.181,.426,.001,cream]],8);
+    }
+  }
   if(s.mud)joint(m,p,2,.19,y+.202,-.551,.14,hurt=>{
     m.group(.184,y+.198,-.528,0,()=>{
       m.frustum(0,0,0,.101,.089,.127,brass,8);
       m.frustum(0,.057,0,.072,.069,.022,dark,9);
       if(!hurt){
-        rosette(m,0,.061,0,.173,moss,8,.719);
+        rosette(m,0,.061,0,.243,moss,8,.719);
+        m.curve([[0,.06,0,.111,0x903123],[.127,.149,.092,.09,0xd95a34],
+          [.113,.236,.217,.077,0xfe9755],[.012,.254,.228,.049,0xb64523],
+          [-.064,.184,.149,.027,0xe06424],[-.011,.146,.122,.006,cream]],9);
         for(let j=0;j<3;j++){
           const u=(p.t*1.59+.336*j)%1,r=.036*(1-u);
           m.ellipsoid(.024*Math.sin(j*3+u),.086+.297*u,.043,r,r,r,cream,8,5);

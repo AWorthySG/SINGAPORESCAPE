@@ -34,7 +34,7 @@ function trunk(m,p,s,h,chip) {
     const curve=(th,tint)=>{
       const rows=[];
       for(let i=0;i<6;i++){
-        const u=i/5, t=a+Math.sin(5.3*u+j)*(s.oak?.161:s.fig?.653:.212);
+        const u=i/5, t=a+Math.sin(5.3*u+j)*(s.oak?.161:s.fig||s.banyan?.653:.212);
         const r=(.223+.058*Math.cos(u*tau)+.016*(j%2))*(th<.021?1.134:1.007);
         rows.push([r*Math.sin(t),.077+(h+.077)*u,r*Math.cos(t),th*(1.2-.328*u),tint]);
       }
@@ -123,6 +123,11 @@ function aerial(m,p,s,d,h) {
     for(let i=0;i<4;i++){
       if(chip&&i%2===0)continue;
       const X=x+d*.046*i-.128*d,Z=-.177+.114*i;
+      if(s.fig||s.banyan){
+        m.curve([[X,h+.089,Z,.022,p.c],[X+.131*d,h-.132,Z+.063,.031,p.c],
+          [X-.041*d,h-.336,Z+.123,.018,shade(p.c,1.311)],
+          [X+.051*d,.119,Z+.134,.023,p.c],[X+.104*d,.037,Z+.19,.006,shade(p.c,1.274)]],7);
+      }
       const y=chip?h-.17:.109+.121*Math.sin(i*8.131)*.613;
       m.curve([[X,h+.148,Z,.027,p.c],[X+.043*d,h-.076,Z-.026,.021,p.c],
         [X+d*.014,(h+y)*.493,Z+.051,.014,shade(p.c,1.166)],
@@ -145,6 +150,10 @@ function bough(m,p,s,d,h){
     if(chip)return;
     if(s.hive&&!lead){rosette(m,x-.04,y+.02,z,.124,k,5,.413);return;}
     if(s.banyan){
+      rosette(m,x,y+.092,z,.137,p.k,6,.421);
+      for(const i of [-1,1])m.curve([[d*.246,h-.166,.127,.042,pigment],
+        [d*.381,h-.173,.146+i*.064,.056,shade(pigment,1.23)],[d*.413,y+.097,z+i*.076,.066,c],
+        [x+.079*d,y-.032,z,.022,pigment]],8);
       m.ellipsoid(x,y,z,.112,.124,.106,shade(c,1.259),11,7);
       for(let j=-1;j<=1;j++)m.ellipsoid(x-.011*d,y+.059*j,z+.061,.094,.036,.051,c,9,5);
     }else {
@@ -191,17 +200,25 @@ export function tree(m,p){
     const bark=chip=>trunk(m,p,s,h,chip);
     if(!ghost)joint(m,p,0,-.09,.391,.191,.149,bark);else bark(false);
     if(ghost||banyan||fig)for(const d of sides)aerial(m,p,s,d,h);
+    if(ghost)for(const d of sides){
+      for(let i=0;i<3;i++){
+        const v=d*(.142+.063*i);
+        m.curve([[v,h-.072,.12,.049,0x624777],[v*1.37,h-.293,.157,.061,0x845495],
+          [v*1.47+.037*beat,.246,.16,.044,0x784a9a],
+          [v*1.713+.041*beat,.146,.061,.027,0xb179d8],[v*1.842,.041,-.091,.003,pink]],7);
+      }
+    }
     const y=h-(fig?.157:oak?.21:bellTree?.086:.184);
-    m.group(0,y,(fig||banyan||oak||bellTree?.244:.206)+.059*drive,.082*beat,()=>{
+    m.group(0,y,(banyan||oak||fig?.311:ghost||bellTree?.29:.253)+.059*drive,.082*beat,()=>{
       if(ghost)joint(m,p,2,0,0,.091,.129,chip=>face(m,p,s,chip));
       else face(m,p,s,false);
-    },bellTree?.921:1,.223*drive);
+    },bellTree?.921:banyan?1.11:1,.223*drive);
     for(const d of sides)bough(m,p,s,d,h);
     if(bellTree)m.group(0,y-.182,.368,0,()=>{
       joint(m,p,2,0,-.092,0,.144,chip=>{
         if(chip)return;
         loop(m,0,-.017,0,.04,.051,.014,brass,13);
-        bell(m,0,-.199,.011,.137);
+        bell(m,0,-.238,.011,.188);
       });
     },1,.161+.274*drive,.256*beat+.713*drive);
     crownOfTree(m,p,s,h);

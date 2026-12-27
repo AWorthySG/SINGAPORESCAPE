@@ -20,6 +20,11 @@ export function rig(draw,w,h,c,k,accent=gold) {
     const drive=(maim?.49:1)*p.hit;
     const q={...p,arm,maim,spent,rage,prep,beat,drive,c:shade(c,tint),k:shade(k,tint),accent,
       light:rage&&!spent?gleam:accent};
+    if(p.art==='lair_tuas_crane_colossus'){q.c=0x20a49d;q.k=cream;}
+    if(p.art==='lair_kranji_buffalo_king'){q.c=0x5f4964;q.k=0xf5c63d;}
+    if(p.art==='lair_jago_rooster_king'){q.c=0xffeeb3;q.k=0x177768;}
+    if(p.art==='lair_mangrove_hydra'){q.c=0xb7d543;q.k=0xd65d22;}
+    if(p.art==='lair_todak_king'){q.c=0x364576;q.k=cream;q.accent=red;}
     const listStart=m.count;
     m.group(0,.032*recoil,-.09*recoil,0,()=>draw(m,q),1,-.164*recoil,(arm?.034:0)+(maim?-.08:0)+.083*recoil);
     if(p.phase>=2&&!spent) {

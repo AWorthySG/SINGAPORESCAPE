@@ -1,3 +1,4 @@
+import {scroll} from './brush.js';
 import {sides,shade,bead,loop,rosette,leaf,gem,badge,cream,pearl,gleam,gold,brass,red,ice,pink,teal,slate,dark} from './forms.js';
 import {coronet,tuft,tau} from './finish.js';
 export const cobalt=0x254bb0,glaze=0xfff8d6,juice=0xff9317,pepper=0xd22622;
@@ -120,7 +121,15 @@ function admiral(m,chip){
 }
 export function trim(m,p,s,damage){
   if(s.hot)chilli(m,damage);
-  if(s.net)net(m,damage);
+  if(s.net){
+    net(m,damage);
+    if(!damage) {
+      for(let i=-2;i<=2;i++){
+        const x=i*.123;
+        pearlDrop(m,x,.214-.03*Math.abs(i),.21-.019*i*i,.056);
+      }
+    }
+  }
   if(s.queen)porcelain(m,1,damage);
   if(s.pearls)for(let j=-4;j<=4;j++){
     if(damage&&j<2)continue;
@@ -136,6 +145,12 @@ export function cape(m,p,s,worn){
     m.group(0,.263,.075,0,()=>{
       m.lathe([[0,.164,.115,brass],[.043,.173,.132,0x925130],[.044,0,0]],12);
       m.rod(0,.018,0,0,.224,0,.012,gold,6);
+      if(!worn)for(const d of sides){
+        m.rod(0,.192,0,d*.263,-.056,0,.007,brass,5);
+        m.curve([[0,.197,0,.017,brass],[.043*d,.266,-.061,.034,red],
+          [.119*d,.29,-.082,.021,red],[.153*d,.314,-.07,.002,gleam]],7);
+        loop(m,d*.331,-.021,.013,.051,.079,.021,brass,10);
+      }
       if(!worn){
         m.tri([.014,.207,0],[.134,.05,0],[.014,.05,0],cream);
         m.tri([-.012,.192,0],[-.127,.048,0],[-.012,.048,0],red);
@@ -152,6 +167,9 @@ export function cape(m,p,s,worn){
     if(!worn)crownShell(m);
   }else if(s.kelp){
     if(!worn){
+      for(const d of sides)for(let j=0;j<3;j++){
+        scroll(m,.161*d,.197-j*.051,-.02-.111*j,d,1.01,kelp,kelpTip,d*(.507-.211*j),d*.641);
+      }
       for(let i=-2;i<=2;i++)tuft(m,.067*i,.241,-.063,1.038-.139*Math.abs(i),Math.sign(i)||1,kelp,kelpTip,-.315*i);
       for(const d of sides){
         m.curve([[0,.181,.274,.031,brass],[d*.121,.233,.229,.059,gold],[d*.239,.267,.118,.04,kelp],
@@ -161,7 +179,15 @@ export function cape(m,p,s,worn){
       badge(m,0,.266,.233,.123,gold,4);
     }
     for(let i=0;i<6;i++)leaf(m,0,.263,-.136,i*tau/6,.382,shade(kelp,.941),-.373,.349);
-  }else if(s.admiral)admiral(m,worn);
+  }else if(s.admiral){
+    admiral(m,worn);
+    if(!worn)for(const d of sides){
+      m.group(d*.087,.122,.331,d*.148,()=>{
+        loop(m,0,0,.018,.062,.069,.011,gold,12);
+        m.ellipsoid(0,-.011,.014,.056,.044,.029,0x587ab0,9,6);
+      });
+    }
+  }
   else if(s.long){
     for(let j=0;j<7;j++){
       const u=.247-.019*j;

@@ -36,10 +36,23 @@ function base(m,p,chipped){
   m.ellipsoid(0,.213,-.038,.374,.156,.329,green,13,7);
   for(const d of sides){
     knot(m,d*.276,.347,d);
+    if(p.art==='lair_mangrove_hydra'){
+      knot(m,d*.117,.364,-d);
+      m.curve([[.094*d,.286,.11,.051,wood],[.176*d,.396,.307,.065,root],
+        [.361*d,.246,.365,.052,wood],[.537*d,.033,.308,.012,root]],8);
+    }
     m.group(0,.017,0,d*2.147,()=>knot(m,d*.22,.365,d),.856);
   }
 }
 function vine(m,p,broken){
+  if(p.art==='lair_mangrove_hydra'){
+    if(!broken)for(let i=-1;i<=1;i++){
+      const h=i?.228:.261;
+      m.curve([[i*.093,.072,0,.036,0xad311b],[i*.107,.144,-.049,.059,0xea561b],
+        [i*.119,h,-.154,.029,0xf18b1f],[i*.143,h-.027,-.211,.002,0xffd946]],8);
+    }
+    return;
+  }
   m.ellipsoid(-.058,.119,-.021,.091,.046,.068,green,8,5);
   if(broken)return;
   m.curve([[-.119,.138,-.006,.029,rind],[-.086,.181,.047,.035,leaf],
@@ -69,6 +82,7 @@ function head(m,p,index){
   const centre=index===0;
   const noise=Math.sin(p.t*(p.rage?4.84:3.94)+index*2.2);
   const bite=Math.max(0,1-Math.abs(p.swing-.54-index*.088)*4.969)*(p.maim?.487:1);
+  const hiss=p.art==='lair_mangrove_hydra'?.297:0;
   const lean=bite*.181+.033*noise-.041*p.prep;
   const x=index*(.358+.039*p.prep)+noise*.029;
   const y=(centre?.927:.701)+.033*noise-.098*bite+.021*p.prep;
@@ -79,6 +93,13 @@ function head(m,p,index){
     [index*.231,.494+.041*centre,.001,.093,green],
     [x*.927,y*.819,z*.421,.099,skin],[x,y,z,.103,skin],
   ];
+  if(p.art==='lair_mangrove_hydra'){
+    for(let i=0;i<4;i++){
+      const [x,y,z]=neck[i], [X,Y,Z]=neck[i+1];
+      m.curve([[x,y,z-.061,.064,root],[(x+X)/2,(y+Y)/2,(z+Z)/2-.122,.069,0xdd421a],
+        [X,Y,Z-.132,.019,0xe97921]],7);
+    }
+  }
   m.curve(neck,13);
   m.curve(neck.map(([a,b,c,r])=>[a,b,c+.044,r*.691,flax]),10);
   for(let i=1;i<=3;i++){
@@ -101,10 +122,10 @@ function head(m,p,index){
       if(!m.coarse)m.ellipsoid(d*.145,.048,-.011,.031,.021,.053,light,7,4);
     }
     if(centre){
-      joint(m,p,1,0,-.056,.17,.079,chip=>mouth(m,p,bite,chip));
+      joint(m,p,1,0,-.056,.17,.079,chip=>mouth(m,p,Math.max(hiss,bite),chip));
       joint(m,p,2,-.021,.168,.033,.096,chip=>vine(m,p,chip));
     }else{
-      mouth(m,p,bite,p.maim);
+      mouth(m,p,Math.max(hiss,bite),p.maim);
       vine(m,p,p.spent);
     }
   },centre?1.155:.969,-.009+.294*bite-.197*p.prep,index*.175+.034*noise);

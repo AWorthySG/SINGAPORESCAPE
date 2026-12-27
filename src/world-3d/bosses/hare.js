@@ -128,7 +128,15 @@ export function critter(m,p) {
   joint(m,p,0,.189,y+.027,-.042,.159,chip=>{
     m.ellipsoid(0,y-.042,-.079,.309,.311,.296,chip?shade(c,.764):c,15,9);
     m.ellipsoid(0,y-.063,.051,.251,.227,.212,harvest?rice:otter?0xffdca5:rice,12,8);
-    if(jade)ribbon(m,p,y+.171,chip);
+    if(jade){
+      ribbon(m,p,y+.171,chip);
+      if(!chip)for(const d of sides)for(let i=0;i<3;i++){
+        m.curve([[.108*d,y+.144,.121,.031,herb],[.23*d,y+.127,.034-.067*i,.043,0xb8db67],
+          [.301*d,y+.036,.034-.084*i,.034,herb],[.358*d,y+.139,.067-.071*i,.007,0xcfe978]],8);
+      }
+    }
+    if(otter&&!chip)for(const d of sides)for(let j=0;j<3;j++)
+      tuft(m,.237*d,y+.139-.072*j,.093,.456,d,0xe2a061,bun,-d*(1.031+j*.36));
     if(harvest)for(const d of sides){
       m.ellipsoid(d*.277,y+.014,-.136,.057,.123,.12,chip?wood:orange,10,7);
       if(!chip)m.group(.307*d,y-.011,-.137,d*1.571,()=>{
@@ -143,7 +151,7 @@ export function critter(m,p) {
   else joint(m,p,2,0,harvest?.362:.174,.349,.144,chip=>{
     if(harvest){
       m.group(0,armY,reach,0,()=>{
-        for(let j=-3;j<=3;j++)earOfCorn(m,.019*j,.139,0,-.139*j,chip?.54:1.113+.121*Math.cos(j*3.9),j*.216);
+        for(let j=-3;j<=3;j++)earOfCorn(m,.029*j,.122,0,-.17*j,chip?.54:1.249+.121*Math.cos(j*3.9),j*.216);
         m.frustum(0,-.056,0,.061,.066,.044,berry,10);
       },1,-.241+1.164*drive-.622*prep,-.279);
     }else {
@@ -180,5 +188,5 @@ export function critter(m,p) {
   m.group(.037*step,y+.292+lift,.073+.066*drive,.062*step,()=>{
     for(const d of sides)flick(m,p,d,otter,jade,regent);
     sculpture(m,p.key+'/muzzle/'+p.c,q=>cheeks(q,p,otter,harvest,jade));
-  },1,drive*.125-prep*.18,.033*beat);
+  },regent?1.137:otter?1.029:1.06,drive*.125-prep*.18,.033*beat);
 }

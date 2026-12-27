@@ -55,7 +55,10 @@ function cushion(m,p,s,chip) {
       const a=i*2.417;
       m.group(Math.sin(a)*.407,.069,Math.cos(a)*.366,a,()=>{
         m.ellipsoid(0,.029,0,.143,.111,.126,i%2?k:c,8,4);
-        if(i%3===1)rosette(m,.031,.101,.073,.101,0x859931,6,.17);
+        if(i%3!==2){
+          rosette(m,.031,.101,.073,.141,0x859931,6,.17);
+          m.ellipsoid(-.051,.117,.083,.069,.033,.057,0x9eba1b,8,5);
+        }
       });
     }
     // Discarded quarry pick leaning against the outer stones.
@@ -67,6 +70,7 @@ function cushion(m,p,s,chip) {
   if(s.chilli){
     for(const d of sides){
       leaf(m,.301*d,.213,.076,1.984*d,.303,0x689e22,.421);
+      leaf(m,.284*d,.219,.07,1.121*d,.246,0x8ab523,.881);
       for(let j=0;j<5;j++)bead(m,d*(.334+.067*Math.sin(1.965*j)),.291+.053*Math.cos(2.191*j),.169+.016*j,.042,j%2===0?red:0xc92b1a);
     }
   }

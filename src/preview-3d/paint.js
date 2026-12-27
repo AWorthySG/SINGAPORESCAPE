@@ -95,7 +95,10 @@ const fragment=sun=>`
     vec3 N=normalize(n), V=normalize(view);
     if (dot(N,V)<0.) N=-N;
     float key=dot(N,vec3(-.50,.8124,.30));
-    float light=.40*smoothstep(-.22,.2,key)+.60*max(0.,key);
+    // The portraits have an inked seam at a turned cheek or overlapping
+    // petal. Bake the soft transition into the normal response, including
+    // instanced animals and plants that have no second silhouette pass.
+    float light=.41*smoothstep(-.185,.186,key)+.59*max(0.,key);
     float facing=clamp(dot(N,V),0.,1.);
     vec3 H=vec3(-.5,.8124,.3)+V;
     H*=inversesqrt(max(dot(H,H),.001));
@@ -107,8 +110,9 @@ const fragment=sun=>`
     float metal=max(gold,steel);
     float gloss=pow(spec,26.+29.*metal)*(.51+.79*metal);
     float rim=pow(1.-facing,3.);
-    vec3 fill=vec3(.741,.746,.831)+.092*max(0.,N.y);
-    vec3 colour=paint*(fill+vec3(.36,.307,.192)*light);
+    vec3 fill=vec3(.665,.681,.789)+.101*max(0.,N.y);
+    vec3 colour=paint*(fill+vec3(.451,.401,.243)*light);
+    colour+=vec3(.042,.031,.018)*smoothstep(.775,.93,key);
     colour+=paint*vec3(.129,.068,.024)*max(0.,-N.y);
     float back=smoothstep(.08,.94,dot(N,vec3(.604,.488,-.63)));
     colour+=vec3(.172,.155,.12)*gloss+.17*rim*max(key,0.);
@@ -118,7 +122,8 @@ const fragment=sun=>`
     vec3 peak=max(colour-.891,vec3(0.));
     vec3 span=vec3(.162,.151,.139);
     colour=min(colour,vec3(.891))+span*peak/(peak+span);
-    colour=mix(colour,vec3(.113,.081,.177),.381*rim);
+    float contour=.44*rim+.34*(1.-smoothstep(.067,.39,facing));
+    colour=mix(colour,vec3(.111,.075,.169),contour);
     vec3 lit=colour*tint;
     ${sun?`
       float shade=shadeAt(.00185+.0024*(1.-max(key,0.)));

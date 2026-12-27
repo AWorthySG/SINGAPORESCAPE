@@ -20,6 +20,7 @@ export const serpentsBosses={
   dragon_kiln_wyrm:rig(dragon,1.512,1.157,0xb62b21,0xf4741f,0xffed61),
   rift_tyrant:rig(dragon,1.271,1.069,0xdd64bd,0xf99be2,0xff7081),
   eternal_wyrm:rig(dragon,1.148,1.268,0x149478,0xff8c1c,gold),
+  lair_jade_dragon:rig(dragon,1.182,1.293,0x42a37f,0xece4f3,0xf5b328),
   jade_dragon:rig(dragon,1.082,1.023,0x48ae70,0x92c34b,pearl),
   censer_wyrm:rig(dragon,1.131,1.262,0x368c8c,0xbe8046,red),
   zenith_long:rig(dragon,1.144,1.278,0x4265ae,0x94aadd,gleam),

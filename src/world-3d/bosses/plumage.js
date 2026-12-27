@@ -16,6 +16,12 @@ function fan(m,p,orchid) {
         m.ellipsoid(0,h,.013,.131,.179,.066,gold,8,5);
         m.ellipsoid(0,h,.063,.094,.127,.054,orchid?teal:0x953a23,7,5);
         bead(m,0,h,.096,.069,orchid?0x3550a0:dark);
+        if(!orchid)for(let j=0;j<2;j++){
+          const y=h-.263-.153*j;
+          m.ellipsoid(0,y,.001,.094,.109,.048,0xae5926,9,6);
+          m.ellipsoid(0,y,.026,.068,.086,.04,gold,9,6);
+          bead(m,0,y,.051,.041,dark);
+        }
         if(orchid&&i%2)blossom(m,0,h-.231,.099,.154,i%3?pink:0xc0146f);
         if(!m.coarse)bead(m,-.016,h+.021,.149,.019,cream);
       },1,-.139-.084*drive,-a);
@@ -34,16 +40,28 @@ function tail(m,p) {
     },1,-.438,-i*.311);
     return;
   }
-  const fork=key==='typhoon_swallow',hen=key==='jago_rooster_king',long=key==='fenghuang'||key==='monsoon_kite';
+  if(key==='jago_rooster_king'){
+    const lair=p.art==='lair_jago_rooster_king';
+    for(let i=-2;i<=2;i++) {
+      const d=i*.118,y=.741-.031*i*i+.045*Math.sin(t*4+i),tip=lair?0x75e0b4:0x478e77;
+      m.curve([[.012*i,.374,-.041,.057,0x163a3b],[d*.6,.62,-.309,.094,0x18655a],
+        [d,y,-.481,.089,i%2?0x117b73:tip],[d*1.37,y-.113,-.655,.076,0x195566],
+        [d*1.41,.26,-.663,.027,0x283257],[d,.228,-.546,.002,0x06918a]],9);
+      if(!m.coarse)m.curve([[d*.61,.691,-.292,.006,teal],[d,y+.087,-.485,.014,tip],
+        [d*1.36,y-.077,-.727,.01,teal],[d*1.41,.307,-.701,.003,0x12575c]],5);
+    }
+    return;
+  }
+  const fork=key==='typhoon_swallow',long=key==='fenghuang'||key==='monsoon_kite';
   const train=chipped=>{
     for(let i=-2;i<=2;i++) {
       if(fork&&Math.abs(i)!==2||chipped&&i>0)continue;
-      if(hen) m.curve([[0,.384,-.139,.044,teal],[i*.067,.662,-.321,.091,0x25515e],[i*.107,.623-.047*i,-.504,.066,teal],
-        [i*.191,.356,-.631,.005,0x199889]],7);
-      else if(long) {
+      if(long) {
         const col=key==='fenghuang'?[0x3295cc,0xa848b2,red,0xec468d,0xfcb138][i+2]:i%2?teal:c;
         m.curve([[0,.46,-.118,.039,k],[i*.104,.296,-.341,.067,col],[i*.144,.279,-.593,.073,col],
-          [i*.171,.449+.067*Math.sin(t*3+i),-.743,.057,col],[i*.22,.477+.071*Math.sin(t*3+i),-.911,.001,gleam]],8);
+          [i*.239,.377+.067*Math.sin(t*3+i),-.726,.063,col],
+          [i*.324,.357+.078*Math.sin(t*3+i),-.869,.054,shade(col,1.187)],
+          [i*.369,.46+.121*Math.sin(t*3+i),-.914,.003,gleam]],8);
         bead(m,i*.154,.393+.04*Math.sin(t*3+i),-.652,.039,gold);
       }else feather(m,0,.419,-.088,.087,fork?.814:.437,i%2?k:c,i*.299,-1.608+.167*Math.sin(t*3+i));
     }
@@ -57,17 +75,27 @@ function bird(m,p) {
   const owl=/owl|sentinel|bellbird|swallow/.test(key),bill=key==='my_perak_hornbill'||key==='kenyalang_ubin'||key==='monsoon_herald';
   const fanBird=/duchess|argus/.test(key),ruby=key==='ruby_garuda',sun=key==='seven_suns'||key==='fenghuang';
   const rooster=key==='jago_rooster_king',crow=key==='gagak_hawker_boss',calm=fanBird||crow||rooster||owl||bill;
+  const lair=p.art==='lair_jago_rooster_king';
   const flying=!calm||key==='typhoon_swallow';
   const rise=flying?.104-.056*Math.sin(t*(p.rage?7.8:5.9)):.021*Math.abs(step);
   const mantle=chip=>sculpture(m,'bib/'+key+'/'+c+'/'+chip,q=>{
-    const throat=owl||bill||/garuda|kite|eagle/.test(key)?cream:rooster||sun?gold:fanBird?0x0f848b:k;
+    const throat=lair?cream:owl||bill||/garuda|kite|eagle/.test(key)?cream:rooster||sun?gold:fanBird?0x0f848b:k;
     q.ellipsoid(0,.449,0,owl?.297:.272,.316,.258,c,13,9);
     q.ellipsoid(0,.416,.089,.222,.234,.193,throat,12,8);
     for(let j=-2;j<=2;j++){
       if(chip&&j%2)continue;
-      const scarf=owl?j%2?k:accent:rooster?gold:fanBird?c:throat;
+      const scarf=lair?cream:owl?j%2?k:accent:rooster?gold:fanBird?c:throat;
       feather(q,j*.084,.536,.247-j*j*.023,.066,.246-j*j*.016,scarf,3.142+j*.221,-.19,shade(scarf,1.279));
       if(!q.coarse)feather(q,j*.078,.454,.291-j*j*.02,.057,.171-j*j*.012,scarf,3.142+j*.18,-.186,shade(scarf,1.319));
+    }
+    if(!chip&&key==='gagak_hawker_boss'){
+      q.ellipsoid(0,.067,.267,.188,.053,.163,0x2c79bd,11,5);
+      q.frustum(0,.109,.267,.126,.131,.046,0x44b8e3,12);
+      q.ellipsoid(0,.14,.258,.084,.024,.071,cream,8,5);
+    }
+    if(!chip&&key==='cloister_sentinel')for(let j=0;j<3;j++){
+      for(let i=-2;i<=2;i++)q.ellipsoid(i*.059,.416-j*.056,.284-i*i*.005-.018*j,
+        .046,.054,.027,(i+j)%2?0xebc994:cream,7,5);
     }
     if(!chip&&key==='my_perak_hornbill')for(const d of sides){
       q.curve([[d*.267,.59,-.081,.048,brass],[d*.19,.511,.204,.059,red],
@@ -85,6 +113,10 @@ function bird(m,p) {
     }
   });
   m.group(0,rise,drive*.177,0,()=>{
+    if(key==='sea_eagle_sovereign'&&!p.spent)for(const d of sides){
+      m.curve([[0,.034,.209,.051,0x3871ac],[d*.206,.062,.176,.071,0x58cfed],
+        [d*.379,.071,.107,.044,0xb4eafd],[d*.421,.124,.121,.012,cream]],7);
+    }
     tail(m,p);
     wings(m,p,owl);
     if(key==='orchid_duchess'||key==='kenyalang_ubin')mantle(false);

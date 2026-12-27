@@ -32,21 +32,23 @@ function hook(m,chip,r){
 const steel=0xbbc7cf;
 function derrick(m,p,s){
   const {prep,drive,beat,c}=p;
-  const left=s.dry?1:2,right=s.dry?2:1;
-  const h=s.dry?.765:.892,z=s.rail?.019:-.061;
+  const h=.892,z=s.rail?.019:-.061;
   const angle=(s.rail?.413:.193)+.656*prep-.41*drive;
-  const length=s.rail?.754:s.dry?.619:.547;
-  const tackle=()=>joint(m,p,right,0,-.058,.026,.106,chip=>{
+  const length=s.rail?.754:.547;
+  const tackle=()=>joint(m,p,1,0,-.058,.026,.106,chip=>{
     m.block(0,0,0,.146,.106,.099,iron,.017);
     bars(m,0,0,.066,.131,.074);
-    hook(m,chip,false);
+    if(p.art==='lair_tuas_crane_colossus'){
+      m.group(0,-.043,0,0,()=>hook(m,chip,false),1.239);
+      bead(m,0,-.046,.044,.042,gold);
+    }else hook(m,chip,false);
   });
   // Breaking a line should never take the second target with it.
-  if(s.dry?p.maim:p.spent)m.group(.427,.186,.25,-.401,tackle,1,.414,.31);
+  if(p.spent)m.group(.427,.186,.25,-.401,tackle,1,.414,.31);
   const handle=chip=>{
     const l=length*(chip?.616:1);
     for(const d of sides){
-      m.block(l*.5,.051*d,0,l,.037,.146,s.dry?brass:c,.008);
+      m.block(l*.5,.051*d,0,l,.037,.146,c,.008);
       if(!chip)m.rod(0,.063*d,.061,l,.063*d,.061,.009,gold,6);
     }
     for(let i=0;i<5;i++)m.rod(i*l/5,.052*(i%2?-1:1),.041,(i+1)*l/5,.052*(i%2?1:-1),.041,.019,night,6);
@@ -56,15 +58,14 @@ function derrick(m,p,s){
     }
   };
   const whole=()=>{
-    if(s.dry)joint(m,p,left,.326,.097,0,.143,handle);else handle(false);
-    if(s.dry&&p.maim)return;
+    handle(false);
     m.group(length,0,0,0,()=>{
-      const long=(s.dry?.237:.329)+.091*prep+.211*drive;
+      const long=.329+.091*prep+.211*drive;
       const lift=chip=>{
         for(const d of sides)m.rod(d*.035,0,0,d*.029,-long*(chip?.347:1),0,.011,night,6);
       };
-      if(!s.dry)joint(m,p,2,0,-long*.539,0,.093,lift);else lift(false);
-      if(!s.dry&&p.spent)return;
+      joint(m,p,2,0,-long*.539,0,.093,lift);
+      if(p.spent)return;
       m.group(0,-long,0,0,tackle);
     },1,-.634*drive,-angle+.118*beat+.417*drive);
   };
@@ -107,6 +108,19 @@ function cab(m,p,s,chip){
     m.rod(x,.344,-.201,x-.05,.747,-.173,.033,frame,7);
     m.block(d*base-.05,.571,-.014,.026,.222,.28,0x40607a,.009);
     if(!s.rail)bolt(m,x,.384,.249,.042);
+  }
+  if(p.art==='lair_tuas_crane_colossus'){
+    m.block(-.031,.73,0,.611,.055,.465,gold,.02);
+    m.ellipsoid(-.067,.747,-.051,.226,.163,.171,0x27b7ac,14,8);
+    for(const d of sides){
+      m.block(d*.309,.392,.116,.17,.136,.323,0xf0c954,.021);
+      m.block(d*.311,.414,.282,.101,.072,.031,0x8e4023,.01);
+      m.ellipsoid(.327*d,.419,.284,.036,.032,.036,gleam,8,5);
+    }
+    for(let i=-1;i<=1;i++)m.curve([[-.263,.339+.019*i,.301,.009,0xc4faf3],
+      [-.102,.377+.019*i,.302,.014,cream],[.001,.315+.019*i,.302,.012,0xd5ffef],
+      [.13,.35+.016*i,.298,.008,cream]],6);
+    return;
   }
   m.block(-.057,.732,0,base*2.08,.091,.494,gold,.024);
   if(s.rail){
@@ -179,34 +193,18 @@ function gantry(m,p,s){
   joint(m,p,0,0,.573,.112,.204,chip=>sculpture(m,p.key+'/gantry/'+c+'/'+chip,q=>{
     if(s.beacon)return lighthouse(q,p,chip);
     if(s.ship)return hull(q,p,chip);
-    if(!s.dry)return cab(q,p,s,chip);
-    q.block(0,.432,0,.537,.377,.377,c,.061);
-    q.frustum(0,.656,0,.259,.179,.233,c,7);
-    q.block(0,.61,.156,.419,.161,.146,ink,.052);
-    if(chip)return;
-    for(const d of sides){
-      q.group(.249*d,.416,.096,0,()=>{
-        q.block(0,0,0,.182,.253,.167,c,.039);
-        q.block(0,.026,.079,.143,.206,.037,k,.017);
-        gem(q,0,.061,.103,.071,gold);
-        for(let i=-1;i<=1;i++)q.box(i*.036,-.051,.099,.014,.04,.021,brass);
-      },1,0,d*.412);
-    }
-    q.frustum(0,.78,0,.408,.077,.126,brass,8);
-    q.frustum(0,.77,0,.427,.408,.029,gold,8);
-    for(let i=0;i<8;i++)q.group(0,.783,0,tau*i/8,()=>q.rod(0,.073,0,0,0,.417,.012,night,5));
-    gem(q,0,.439,.207,.096,gold);
+    return cab(q,p,s,chip);
   }));
-  const y=s.beacon?.48:s.ship?.535:s.dry?.624:.539;
+  const y=s.beacon?.48:s.ship?.535:.539;
   for(const d of sides){
-    const x=s.rail||!s.dry&&!s.ship&&!s.beacon?-.047:0;
-    const z=s.beacon?.258:s.ship?.512:s.dry?.236:.274;
+    const x=s.rail||!s.ship&&!s.beacon?-.047:0;
+    const z=s.beacon?.258:s.ship?.512:.274;
     m.group(x,0,0,0,()=>{
-      gaze(m,d*.099,y,z,.037,1.18,s.rail?0xa1e2ff:s.dry?gold:ink,s.ship?.548:.214);
-      if(!s.rail&&!s.dry)blush(m,d*.148,y-.071,z-(s.beacon||s.ship?.021:0),.043,.299);
+      gaze(m,d*.099,y,z,.037,1.18,s.rail?0xa1e2ff:ink,s.ship?.548:.214);
+      if(!s.rail)blush(m,d*.148,y-.071,z-(s.beacon||s.ship?.021:0),.043,.299);
     });
   }
-  if(!s.dry&&!s.ship)frown(m,s.beacon?0:-.047,y-.067,s.beacon?.289:.268,.052);
+  if(!s.ship)frown(m,s.beacon?0:-.047,y-.067,s.beacon?.289:.268,.052);
   if(s.beacon){
     joint(m,p,2,0,.834,.081,.142,chip=>{
       m.frustum(0,.807,0,.214,.213,.219,chip?0x635561:p.windup?0xff9335:0xffda55,12);
@@ -228,6 +226,11 @@ function gantry(m,p,s){
       m.ellipsoid(.133*d,.012,.049,.093,.102,.095,brass,10,7);
       bolt(m,.137*d,.019,.139,.047);
     };
+    if(s.beacon)for(let i=0;i<5;i++){
+      const u=i/4;
+      m.group(d*.161*(1-u)+u*x,(1-u)*.003+u*y-.071*Math.sin(Math.PI*u),z*u+.073,i%2*1.11,()=>
+        loop(m,0,0,0,.033,.041,.009,i%2?night:brass,8));
+    }
     const catchArm=d<0;
     if(catchArm)joint(m,p,1,d*.159,.009,.081,.117,arm);else arm(false);
     m.group(x,y,z,0,()=>{
@@ -238,7 +241,7 @@ function gantry(m,p,s){
 }
 export function crane(m,p) {
   const key=p.key;
-  const s={rail:key==='railstorm',dry:key==='drydock_colossus',beacon:key==='beacon_keeper',ship:key==='titan_of_the_strait'};
+  const s={rail:key==='railstorm',beacon:key==='beacon_keeper',ship:key==='titan_of_the_strait'};
   if(!s.beacon)for(const d of sides)tread(m,p,d,s);
   m.group(0,.017*Math.abs(p.step),.094*p.drive,.084*p.beat,()=>gantry(m,p,s),1,.107*p.drive-.097*p.prep,.016*p.step);
 }

@@ -53,13 +53,19 @@ function bronze(m,p,chip) {
   m.ellipsoid(0,-.141,0,.047,.048,.048,dark,8,5);
 }
 function cheeks(m,p,s,chip){
-  const face=s.stone?0xc1b192:s.jade?0x83c297:s.pond?0xbaca31:p.c;
+  const face=s.quarry?0x72747c:s.stone?0xc1b192:s.jade?0x83c297:s.pond?0xbaca31:p.c;
   const lip=s.stone?0xe1cfad:0xffe49c;
   m.ellipsoid(0,.039,-.021,.272,.186,.195,face,16,8);
   m.ellipsoid(0,-.017,.027,.316,.17,.226,face,16,9);
   m.ellipsoid(0,-.097,.061,.26,.115,.18,lip,15,8);
   for(const d of sides){
     m.ellipsoid(.154*d,.137,.021,.121,.126,.116,face,13,7);
+    if(s.quarry&&!chip){
+      m.ellipsoid(.184*d,.199,-.01,.114,.059,.118,moss,9,5);
+      m.curve([[.063*d,.201,.012,.041,0x5f8822],[.092*d,.301,-.091,.031,lichen],
+        [.127*d,.329,-.156,.002,light]],7);
+      for(let i=0;i<3;i++)bead(m,(.187+.039*i)*d,.182,.084,.024,i===2?0xe6ba34:lichen);
+    }
     if(s.drum)m.ellipsoid(d*.141,.093,.133,.114,.122,.074,plum,11,6);
     gaze(m,d*.134,.087,s.drum?.192:.178,s.drum?.083:.038,s.drum?.981:1,ink,.427);
     const brow=s.jade?0x407c54:shade(face,.771);
@@ -93,7 +99,7 @@ const frogs={
   jade_bellkeeper:{jade:1},nipa_drummer:{drum:1},kranji_bullfrog_emperor:{pond:1},ubin_stone_frog:{stone:1},
 };
 export function frog(m,p){
-  const s=frogs[p.key];
+  const s=p.art==='lair_ubin_stone_frog'?{stone:1,quarry:1}:frogs[p.key];
   const bob=.031*Math.max(0,p.beat);
   const jump=Math.max(0,p.step*.137)+Math.sin(Math.PI*p.swing)*.121;
   const base=.317+.42*bob-.066*p.prep;
@@ -101,6 +107,13 @@ export function frog(m,p){
     const lift=base+.196+.043*p.prep;
     joint(m,p,0,.093,s.jade?lift+.112:base+.117,s.jade?.217:-.119,.153,chip=>{
       m.ellipsoid(0,base,-.062,.298,.312,.291,p.c,15,8);
+      if(s.quarry&&!chip)for(const d of sides){
+        for(let j=0;j<4;j++){
+          const x=d*(.311+.05*Math.sin(j)),z=-.249+.148*j;
+          m.ellipsoid(x,.146,z,.152,.137,.13,j%2?0x666269:0x95958b,8,5);
+          lawn(m,x,.228,z,.784);
+        }
+      }
       if(s.stone&&!chip)lawn(m,.162,base+.017,-.246,.938);
       if(s.pond||s.drum)for(const d of sides){
         if(!chip||d<0)for(let i=0;i<3;i++)leaf(m,d*.052,base+.173,-.052,d*(1.643+i*.46),.474,

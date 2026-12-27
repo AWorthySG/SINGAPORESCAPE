@@ -15,8 +15,11 @@ export function project(out,d,i,cam,H) {
   const fall=1-Math.min(1,Math.abs(facing*mult)),rim=fall*fall*fall;
   const key=(-.5*nx+.8124*ny+.3*nz)*mult;
   const light=.43*Math.min(1,Math.max(0,.5+key*2.3))+.57*Math.max(0,key);
-  const side=ny*mult,tone=.092*Math.max(0,side);
-  const edge=255*(1-.381*rim),glow=rim*.17*Math.max(key,0);
+  const side=ny*mult,tone=.101*Math.max(0,side);
+  const u=Math.max(0,Math.min(1,(fall-.61)/.323));
+  const line=.44*rim+.34*u*u*(3-2*u);
+  const edge=255*(1-line),glow=rim*.17*Math.max(key,0);
+  const cap=Math.min(1,Math.max(0,(key-.775)/.155));
   const back=Math.min(1,Math.max(0,((.604*nx+.488*ny-.63*nz)*mult-.08)*1.163))*fall;
   const r=d[i+6],g=d[i+7],b=d[i+8];
   const metal=(r-b>.231&&g>.527)||(b-r>.063&&r>.562);
@@ -24,9 +27,9 @@ export function project(out,d,i,cam,H) {
   const spec=view*view*view*view;
   const shine=spec*spec*spec*spec*spec*spec;
   const gloss=metal?1.3*shine*shine*spec:.51*shine;
-  out[3]=rim*11+pearl(glow+.172*gloss+.142*back+r*(.741+tone+.36*light-.129*Math.min(0,side)),.162)*edge;
-  out[4]=rim*7.88+pearl(glow+.155*gloss+.19*back+g*(.746+tone+.307*light-.068*Math.min(0,side)),.151)*edge;
-  out[5]=rim*17.2+pearl(glow+.12*gloss+.207*back+b*(.831+tone+.192*light),.139)*edge;
+  out[3]=line*28.31+pearl(glow+.042*cap+.172*gloss+.142*back+r*(.665+tone+.451*light-.129*Math.min(0,side)),.162)*edge;
+  out[4]=line*19.12+pearl(glow+.031*cap+.155*gloss+.19*back+g*(.681+tone+.401*light-.068*Math.min(0,side)),.151)*edge;
+  out[5]=line*43.1+pearl(glow+.018*cap+.12*gloss+.207*back+b*(.789+tone+.243*light),.139)*edge;
 }
 export function triangle(screen,depth,width,height,a,b,c,mask,tag){
   const x0=Math.max(0,Math.ceil(Math.min(a[0],b[0],c[0])-.5));

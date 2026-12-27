@@ -1,5 +1,6 @@
 // The waterfront guardian is carved from white curls above a blue-scaled
 // fish. Keep the three targets on the actual moving mane, jaw and jet.
+import {scroll} from './brush.js';
 import { rig,joint,bead,sides,gold,brass,dark,gleam,cream,crown,eye,pink } from './forms.js';
 
 const chalk=0xfff6e6,silk=0xfffdf9,wave=0xdae6fe,blue=0x428acf,sea=0x2567b3,foam=0x9de8f8;
@@ -93,10 +94,10 @@ function fish(m,p){
 }
 function fountain(m,p,broken){
   const energy=p.drive,heat=p.rage?.015:0;
-  const length=broken?.116:.393+.237*energy+.04*p.prep;
-  const arc=t=>-.098+(.077+.112*energy)*t-(.273+.128*energy)*t*t;
+  const length=broken?.116:.341+.312*energy+.04*p.prep;
+  const arc=t=>-.098+(.175+.112*energy)*t-(.418+.128*energy)*t*t;
   const z=t=>.318+t*length;
-  const rad=t=>broken?.012:.052+.01*Math.cos(t*5.4+p.t*8.3)+heat+energy*.016;
+  const rad=t=>broken?.012:.044+.009*Math.cos(t*5.4+p.t*8.3)+heat+energy*.016;
   const range=[0,.165,.363,.527,.691,.852,1];
   if(broken){
     bead(m,0,-.187,.342,.029,foam);
@@ -141,7 +142,11 @@ function guardian(m,p){
   }
   const y=.731+.014*beat-.069*prep+.042*drive;
   m.group(0,y,.135+.117*drive,step*.095,()=>{
-    joint(m,p,0,.292,.082,-.016,.174,chip=>mane(m,p,chip),.23);
+    joint(m,p,0,.292,.082,-.016,.174,chip=>{
+      mane(m,p,chip);
+      if(!chip)for(const d of sides)for(let i=0;i<4;i++)
+        scroll(m,.19*d,.221-.107*i,.032,d,.806,crest,silk,d*(.453-i*.269),d*.53);
+    },.23);
     m.ellipsoid(0,0,.082,.293,.259,.234,c,16,10);
     for(const d of sides){
       eye(m,d*.118,.038,.29,.046);

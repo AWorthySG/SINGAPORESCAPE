@@ -1,3 +1,4 @@
+import {scroll} from './brush.js';
 import {joint,bead,shade,sides,brass,gem,gold,gleam,pink,ice,red,cream,slate,blossom} from './forms.js';
 import {coronet,tuft,gaze,blush,sculpture,ink,snow,frown} from './finish.js';
 
@@ -51,12 +52,18 @@ function tigerFace(m,p,s){
     if(!s.storm&&!s.shadow)blush(m,d*.191,-.038,.184,.052,.692);
     if(s.hunter) {
       const mane=s.ash?p.accent:k;
+      for(let j=0;j<3;j++)scroll(m,d*.184,.151-.081*j,-.067,d,.773-.058*j,
+        s.storm?0x32355b:s.ash?0x783798:0x5d306e,s.storm?0x8e9fde:s.ash?0xc788ff:0xa864de,d*(.326-.326*j),d*.973);
       for(let i=0;i<3;i++)m.group(d*(.097+.066*i),.146-.063*i,-.084,0,()=>{
         tuft(m,0,0,0,.911,d,mane,s.ash?0xe3adff:p.accent,-d*.516);
       },1,-1.2+.144*i);
       if(s.storm)m.sweep([[d*.03,.197,.149,.006,ice],[.063*d,.159,.191,.012,ice],[.052*d,.157,.198,.008,ice],
         [.093*d,.104,.216,.003,ice]],6);
     }
+  }
+  if(s.sultan){
+    m.group(0,.211,.031,.212,()=>coronet(m,.142,red),1,.174,-.32);
+    for(const d of sides)for(let j=0;j<3;j++)tuft(m,.139*d,.141-j*.079,.051,.747,d,0xff9f25,cream,-d*1.235);
   }
   if(s.matron)blossom(m,.181,.161,.145,.118,0x609dee);
   if(s.jackal){

@@ -162,6 +162,11 @@ function knuckles(m,p,d,chip,bone,blue,grave,ox){
     if(grave)spike(m,x,y-.042,.106,.041,.102,pearl,2.179);
   }
   m.ellipsoid(-.093*d,-.029,.092,.057,.069,.044,tone,10,6);
+  if(bone&&!chip&&!ox)for(let j=-1;j<=1;j++){
+    const x=.076*j;
+    m.curve([[x,.041,.144,.029,0xc99a67],[x,-.031,.181,.038,0xfff0cf],
+      [x,-.114,.158,.029,0xeab580],[x,-.144,.12,.011,0xffecd3]],8);
+  }
   if(ox||!bone&&!grave)shackle(m,0,blue||!bone&&d>0?-.079:.082,-.044,.937);
   if(ox&&!chip)for(let i=0;i<4;i++)m.group(.133*d,-.011-i*.067,0,i%2*1.266,()=>arc(m,0,0,0,.046,slate,10));
   if(grave)for(let i=-1;i<=1;i++)bead(m,i*.062,.119,-.016,.063,i?0x91b425:0xb1d132);

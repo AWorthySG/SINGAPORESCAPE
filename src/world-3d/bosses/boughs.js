@@ -20,7 +20,10 @@ function clump(m,p,s,x,y,z,w,j){
       }
       m.group(0,w*.414,0,0,()=>frill(m,g,.788*w,7,.081,j*.149,true));
     }
-    if(s.tembusu&&j%2===0)blossom(m,-w*.283,.076*w,w*.956,.434*w,cream,gold);
+    if(s.tembusu){
+      blossom(m,-w*.283,.076*w,w*.956,.467*w,cream,gold);
+      if(j%2===0)blossom(m,.48*w,.387*w,.711*w,.331*w,cream,gold);
+    }
     if(s.fig)for(let i=-1;i<=1;i++) {
       const Y=-.112+.024*i*i,X=i*.051,Z=w*.723;
       m.rod(.02,.043,Z*.876,X,Y,Z,.007,0x834e23,5);
@@ -39,7 +42,8 @@ function lattice(m,chip){
     m.group(0,0,0,a,()=>{
       m.curve([[0,-.036,.153,.019,plum],[0,.117,.26,.022,plum],[0,.231,.397,.014,plum],[0,.327,.482,.011,plum]],6);
       m.curve([[-.081,.316,.47,.022,plum],[0,.366,.497,.024,0xd93a89],[.081,.316,.47,.018,plum]],7);
-      m.ellipsoid(0,.306,.468,.061,.049,.036,j%2?pink:0xf997d0,8,6);
+      m.ellipsoid(0,.306,.468,.081,.082,.048,j%2?pink:0xf997d0,9,6);
+      m.ellipsoid(0,.229,.386,.066,.061,.047,j%2?0xc73d84:0xe56199,8,5);
       if(!m.coarse)m.ellipsoid(0,.323,.499,.025,.017,.006,cream,7,4);
       if(j%2===0)m.curve([[0,.171,.156,.022,plum],[0,.317,.262,.021,pink],[0,.394,.308,.019,0xd03579]],6);
     });
@@ -78,6 +82,12 @@ function canopy(m,p,s,chip){
         [x+.122*d,.106,z,.019,0xcb8a31],[x+.159*d,y+.013,z,.003,c]],7);
     }
     clump(m,p,s,x,y,z,s.tembusu&&i===1?.129:big?.214:.186,i);
+  }
+  if(s.oak&&!chip)for(let i=0;i<7;i++){
+    const a=i*tau/7,r=.514;
+    m.curve([[0,-.081,.071,.053,c],[.327*Math.sin(a),-.011,.327*Math.cos(a),.045,brass],
+      [r*Math.sin(a),.056,r*Math.cos(a),.017,c]],7);
+    clump(m,p,s,r*Math.sin(a),.079,r*Math.cos(a),.151,i);
   }
   if(!chip)for(let i=0;i<4;i++)clump(m,p,s,(i%2?.124:-.139),(s.oak?.364:.267)+.025*i,i>1?.121:-.119,big?.233:.179,i+1);
 }

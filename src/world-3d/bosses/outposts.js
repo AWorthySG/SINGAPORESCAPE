@@ -24,6 +24,18 @@ function ambush(m,p) {
         const z=-.053-.108*j;
         m.frustum(.097*d,.178-.004*j*j,z,.079,.046,.115,j%2?moss:c,6);
       }
+      if(!b)for(const d of sides){
+        for(let i=0;i<5;i++){
+          const z=.097-i*.122;
+          m.group(.267*d,.041,z,d*1.459,()=>{
+            m.frustum(0,.011,0,.087,.067,.099,chain?0x803e2b:0x658f27,6);
+            if(chain){
+              m.block(0,.021,.064,.136,.084,.051,0x733c2e,.017);
+              bead(m,0,.033,.091,.024,gold);
+            }else m.ellipsoid(0,.064,.069,.084,.077,.038,i%2?0x91b532:moss,9,5);
+          });
+        }
+      }
       sculpture(m,key+'/scales/'+c+'/'+b,q=>chain?prison(q,p,b):lotus(q,p,b));
     });
     m.curve([[0,0,-.31,.185,c],[-.13,-.051,-.494,.134,c],[-.259,-.076,-.62,.089,k],
@@ -103,6 +115,29 @@ function charge(m,p) {
   m.group(0,y,.14*drive,0,()=>{
     joint(m,p,0,.161,.163,-.151,.186,b=>{
       m.ellipsoid(0,0,-.071,.359,.285,.469,c,14,8);
+      if(!b)for(const d of sides)for(let j=-1;j<=2;j++) {
+        const z=-.105-j*.127;
+        if(ant) {
+          m.group(d*.268,.106,z,d*1.211,()=>{
+            for(let i=-1;i<=1;i++){
+              m.group(0,.087*i,-.049*i*i,0,()=>{
+                m.ellipsoid(0,0,0,.114,.111,.093,0x7f2932,9,6);
+                m.ellipsoid(.011,.013,.011,.107,.101,.096,(j+i)%2?0xbe3026:0xd44521,9,6);
+                if(!m.coarse)m.rod(-.046,-.043,.091,.044,-.043,.092,.008,0xfd8a59,5);
+              },1,-.068,.231*d);
+            }
+          },1,-.537,0);
+        }else if(rhino||ore||bull) {
+          const y=.104-j*j*.013;
+          const cover=rhino?0x402d3c:ore?0x72272f:0x635451;
+          m.group(d*(ore?.391:.327),y,z,d*1.517,()=>{
+            m.block(0,0,0,.151,.214,.087,cover,.02);
+            m.curve([[-.074,.086,.041,.013,brass],[.002,.126,.042,.015,gold],[.073,.086,.041,.011,brass]],6);
+            bead(m,0,.033,.059,.024,rhino?0xff7413:gold);
+            if(rhino)m.frustum(0,.158,.025,.081,.003,.137,slate,7);
+          });
+        }
+      }
       sculpture(m,key+'/barding/'+c+'/'+b,q=>barding(q,p,s,b));
       if(ore) {
         m.lathe([[.02,0,0,k],[.069,.43,.513,brass],[.11,.452,.532,gold],[.123,.441,.522,k],[.31,.307,.328,0x951928],[.386,0,0,red]],13);
@@ -113,6 +148,13 @@ function charge(m,p) {
         m.ellipsoid(0,.009,-.217,.37,.292,.26,cream,14,8);
         for(const d of sides){
           m.ellipsoid(.302*d,.07,-.082,.074,.19,.149,k,13,8);
+          if(!b)for(let j=0;j<4;j++){
+            const z=-.353+.127*j;
+            m.group(.356*d,.074+.042*j,z,d*1.19,()=>{
+              blossom(m,0,0,0,.108,j%2?0xcd62d7:amethyst,gold,5);
+              bead(m,0,0,.044,.024,cream);
+            });
+          }
           if(!b||d<0)for(let j=-1;j<=1;j++) {
             m.group(.369*d,.08,-.072+.084*j,d*1.411,()=>badge(m,0,0,0,.061,gold,4));
           }
@@ -131,7 +173,14 @@ function charge(m,p) {
         }
       } else if(bull) {
         sculpture(m,key+'/fort/'+b,q=>battlements(q,b));
-        if(!b)bell(m,0,.271,.164,.071);
+        if(!b){
+          bell(m,0,.271,.164,.071);
+          for(let j=-2;j<=2;j++){
+            m.rod(j*.041,.211,.186,j*.041,.411,.186,.011,dark,5);
+          }
+          m.curve([[-.136,.224,.181,.018,brass],[-.116,.382,.184,.021,brass],
+            [0,.452,.187,.026,brass],[.116,.382,.184,.021,brass],[.136,.224,.181,.018,brass]],7);
+        }
       } else if(tapir) {
         rosette(m,0,.206,-.107,.414,moss,9,.107);
         if(!b)for(let j=0;j<8;j++) {

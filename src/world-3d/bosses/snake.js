@@ -1,3 +1,4 @@
+import {scroll} from './brush.js';
 import {joint,sides,shade,bead,rosette,blossom,leaf,gem,loop,cream,gleam,pink,gold,brass,red,ice,dark} from './forms.js';
 import {sculpture,frown,gaze,blush,coronet,tau,ink,rouge} from './finish.js';
 import {nest} from './nest.js';
@@ -36,6 +37,9 @@ function crest(m,p,s,hurt){
   if(s.lotus){lotus(m,hurt);return;}
   if(s.moon){
     if(!hurt) {
+      for(const d of sides)for(let j=0;j<3;j++){
+        scroll(m,d*.143,.112-.068*j,-.012,d,.651,0xde9aed,cream,d*(.396-.264*j),d*.944);
+      }
       blossom(m,0,.214,-.02,.163,0xe777df,gold,5);
       for(const d of sides){
         m.curve([[.108*d,.105,.039,.039,brass],[.171*d,.209,-.017,.032,gold],
@@ -84,7 +88,7 @@ function crest(m,p,s,hurt){
 }
 function head(m,p,s){
   const {c,k}=p;
-  const cute=s.lotus,hood=s.wire||s.krait||s.jade||s.chilli;
+  const cute=s.lotus,hood=s.hydra||s.wire||s.krait||s.jade||s.chilli;
   const base=cute?lawn:s.chilli?0xbf3d26:s.rock?0xaa9478:c;
   if(hood){
     // The hood has a raised rim around two flared cheek plates.
@@ -102,6 +106,10 @@ function head(m,p,s){
   m.lathe([[-.131,0,0,base,.027],[-.103,.14,.132,base,.039],[-.057,.23,.189,base,.021],
     [.014,.256,.206,base,.016],[.087,.218,.165,base,.002],[.16,.164,.112,base],
     [.183,.062,.049,base],[.186,0,0]],18,true);
+  if(s.hydra||s.jade||s.krait||s.chilli){
+    for(const d of sides)m.curve([[d*.062,.071,.171,.016,shade(c,.63)],[d*.125,.104,.151,.029,shade(base,1.086)],
+      [d*.216,.133,.042,.024,s.hydra?pink:s.chilli?0xf0831d:gold],[d*.316,.14,-.034,.002,k]],7);
+  }
   const face=cute?.186:.24;
   for(const d of sides){
     m.ellipsoid(.154*d,.061,.073,.086,.078,.083,base,11,7);
@@ -143,7 +151,7 @@ function mouth(m,p,s,open,hurt){
 // as the actual bite. The belly bands travel with the spine.
 function neck(m,p,s,index){
   const {c,k,prep,t,beat}=p;
-  const sc=s.hydra?.757:s.moon?.938:1;
+  const sc=s.hydra?.762:s.moon?.938:s.rock?1.177:s.lotus?1.124:1;
   const speed=s.chilli?5.341:s.wire?4.139:s.lotus?2.87:3.44;
   const phase=Math.sin(t*speed+index*2.117);
   const aim=s.hydra?.54+.082*index:s.moon?.571:.54;
@@ -154,8 +162,8 @@ function neck(m,p,s,index){
   const z=(s.lotus?.129:.052)+.022*phase+Math.abs(index)*.103-pull+bite*(s.rock?.299:s.chilli?.516:.406);
   const rows=[],chest=[];
   const n=m.coarse?9:17;
-  const lean=s.moon?-.218:s.wire?.142:s.lotus?-.114:-.104;
-  const rad=(s.lotus?.146:s.wire?.098:.127)*sc;
+  const lean=s.moon?-.267:s.wire?.168:s.lotus?-.176:s.krait||s.rock?-.177:-.14;
+  const rad=(s.lotus?.159:s.wire?.106:s.hydra?.143:.141)*sc;
   for(let i=0;i<=n;i++){
     const u=i/n;
     const bend=Math.sin(Math.PI*u);
@@ -172,6 +180,10 @@ function neck(m,p,s,index){
       const band=shade(s.belly,.839);
       m.curve([[dx-r*.513,dy+.014,dz+r*.971,.004,band],
         [dx,dy,dz+r*1.168,.006,band],[dx+r*.513,dy+.014,dz+r*.971,.004,band]],5);
+    }
+    if(s.rock&&i%3===1)for(const d of sides){
+      const pigment=(i+d)%3?0x56423b:0xffdb81;
+      m.ellipsoid(dx+d*r*.768,dy,dz-r*.244,.044,.045,.059,pigment,7,5);
     }
     if(!m.coarse&&s.moon&&i%3===1) {
       const d=i%2?-1:1;
@@ -204,6 +216,13 @@ export function serpent(m,p){
     m.group(0,.748,-.287,0,()=>{
       loop(m,0,0,0,.465,.478,.018,0xd591a9,28);
       loop(m,.007,.011,.021,.427,.439,.011,gleam,28);
+      for(let i=0;i<7;i++) {
+        const a=i*.911;
+        const d=i%2?1:-1;
+        const x=.463*Math.sin(a),y=.477*Math.cos(a);
+        leaf(m,x,y,.017,1.571*d,.148,0x468648,.53);
+        if(i%2===0)blossom(m,x,y,.034,.079,pink,gleam);
+      }
       for(let j=0;j<18;j++){
         const a=tau*j/18;
         bead(m,Math.sin(a)*.46,Math.cos(a)*.473,.021,.023,j%2?cream:gold);

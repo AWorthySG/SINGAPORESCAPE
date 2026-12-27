@@ -38,14 +38,15 @@ const palettes={
 
 function fan(m,p,d,chipped,kind) {
   const {key}=p;
-  const [deep,mid,tip,low,light,high]=palettes[key];
+  const [deep,mid,tip,low,light,high]=p.art==='lair_jago_rooster_king'?
+    [0x126965,0x169883,cream,0x38ac94,0x7ce7b6,0xb1dea6]:palettes[key];
   const fold=kind===1,owl=kind===2,glide=kind===3,stone=key==='ruby_garuda';
   const length=(fold?.406:owl?.465:glide?.713:.605)*(chipped?.577:1);
   const n=fold||owl?5:7;
   m.ellipsoid(.084*d,-.056,-.032,.197,fold?.147:.179,.109,deep,10,6);
   for(let i=n-1;i>=0;i--) {
     const u=i/(n-1),X=d*(.117-.036*u),Y=.055-.177*u;
-    const a=(fold?1.786:owl?.997:glide?.871:.748)+(fold?.899:owl?1.124:glide?1.147:1.466)*u;
+    const a=(fold?1.786:owl?.997:glide?.871:stone||/garuda/.test(key)?.899:.748)+(fold?.899:owl?1.124:glide?1.147:1.466)*u;
     const h=length*(1-u*(fold?.456:glide?.488:.369));
     const r=(fold?.061:owl?.081:.099)*(1-.392*u);
     if(stone){
@@ -75,7 +76,7 @@ export function wings(m,p,owl) {
   const torn=/garuda|kite|cloister/.test(key);
   for(const d of sides) {
     const roll=fold?-.158+.052*p.beat+.707*prep-.424*drive:
-      (owl?-.081:glide?.029:-.039)+flap*(owl?.107:glide?.274:.379)-.547*drive+.469*prep;
+      (owl?-.081:glide?-.057:-.14)+flap*(owl?.107:glide?.274:.34)-.547*drive+.469*prep;
     const pitch=fold?.114:-.113+.272*drive;
     m.group(.184*d,.59+.067*prep,-.052,fold?.671*d:.117*d,()=>{
       const spread=chip=>sculpture(m,'flights/'+key+'/'+d+'/'+chip,q=>fan(q,p,d,chip,span));

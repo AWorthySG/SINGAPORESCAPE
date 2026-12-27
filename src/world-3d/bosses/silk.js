@@ -21,7 +21,7 @@ function lobe(m,d,s,lower){
   const ruby=0xbe3424,butter=0xf8af37;
   const colour=s.thorn?0x3a843d:s.atlas?ruby:s.orchid&&lower?0x70ad40:0xc6347c;
   const edge=s.thorn?0xeaa324:s.atlas?0xf49632:s.orchid&&lower?0xafd655:pink;
-  const h=s.atlas&&!lower?.652:lower?.555:.632;
+  const h=s.atlas&&!lower?.694:lower?.553:.646;
   const r=lower?.211:.231;
   m.group(d*.037,lower?.014:-.011,0,0,()=>{
     const tip=s.thorn?0xeb5e27:s.atlas?0xffcd7a:s.orchid?0xf980ad:0x811651;
@@ -40,6 +40,18 @@ function lobe(m,d,s,lower){
         if(s.thorn)for(let j=-1;j<=1;j++)plume(m,j*.039,-.037,.031*a,.054,.268,0x438a37,j*.281,.01,gold);
         if(s.mirage)for(let j=-1;j<=1;j++)plume(m,j*.036,-.073,.034*a,.061,.297,0xe2468a,j*.294,.051,0xffb366);
       });
+    }
+    if(s.atlas||s.thorn||s.mirage){
+      for(let j=0;j<5;j++){
+        const a=(j-2)*.487,x=Math.sin(a)*.168,y=(.684+.159*Math.cos(a))*h;
+        const hue=s.atlas?cream:s.thorn?gold:0xffc6b2;
+        m.ellipsoid(x,y,.031,.033,.041,.021,lip,8,5);
+        m.ellipsoid(x,y,.042,.021,.029,.017,hue,8,5);
+      }
+      if(!lower&&s.atlas){
+        m.curve([[.042*d,h*.877,0,.032,lip],[.151*d,h*.928,-.082,.046,0x983526],
+          [.24*d,h*.968,-.096,.026,0xfca736],[.274*d,h*.929,-.041,.002,cream]],7);
+      }
     }
     // A raised mark traverses the shoulders of the wing on both strokes.
     if(s.orchid){
@@ -168,10 +180,18 @@ export function flutter(m,p){
     mirage:key==='orchid_mirage',fruit,fig};
   const flap=Math.sin(t*(p.rage?8.731:6.392)),y=.548+.068*Math.sin(t*4.37)-.124*drive;
   m.group(0,y,.261*drive-.111*prep,0,()=>{
-    for(const d of sides)m.group(d*.126,.016,-.068,d*(.276+.519*flap+.509*drive-.326*prep),()=>{
+    for(const d of sides)m.group(d*.126,.016,-.068,d*(.108+.422*flap+.424*drive-.244*prep),()=>{
       const wing=chip=>sculpture(m,'silkwings/'+key+'/'+d+'/'+chip,q=>{
         q.group(0,0,0,0,()=>{
-          if(fruit)batWing(q,p,s,d,chip);
+          if(fruit){
+            batWing(q,p,s,d,chip);
+            if(!chip)for(let i=0;i<3;i++){
+              const x=d*(.207+.096*i),y=.139-i*.071;
+              const tint=fig?gold:0xa6cd36;
+              q.ellipsoid(x,y,.001,.046,.069,.024,tint,8,6);
+              q.ellipsoid(x,y,.017,.021,.036,.017,fig?pink:0x3c601a,7,5);
+            }
+          }
           else{
             lobe(q,d,s,true);lobe(q,d,s,false);
             if(s.thorn&&!chip)for(let i=0;i<3;i++)plume(q,d*(.181+i*.109),.184-.11*i,.082,.034,.256,gold,-d*(.989+.517*i),.007,gleam);
