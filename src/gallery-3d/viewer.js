@@ -10,18 +10,39 @@ export function viewer(notify,selectSite) {
   const $=id=>document.getElementById(id);
   const canvas=$('stage'),ctx=canvas.getContext('2d'),frame=$('frame'),track=$('progress'),play=$('play');
   const m=new Mesh(),wall=document.createElement('canvas'),background=wall.getContext('2d');
-  const label=$('spin-hint');
+  const label=$('spin-hint'),pan=$('pan'),bar=$('playback');
+  let offsetX=0,offsetY=0,panning=false;
   const calm=matchMedia('(prefers-reduced-motion:reduce)');
   let tilt=.22,yaw=-.384,zoom=1,spin=false,running=!calm.matches,last=0,scheduled=0,backKey='',dirty=false;
   let row,s,elapsed=0,ready=false,failed=false;
   const painterFallback=next=>{painter=next;notify('Switched to the software viewer');request();};
   let painter=makePainter(painterFallback);
   const pointers=new Map();
+  function motion(){
+    if(!s)return false;
+    const subject=s.type==='stronghold'?s.face:s;
+    if(!subject)return false;
+    if(subject.type==='address')return !!subject.replay||!subject.models||subject.models.some(model=>model.motion);
+    if(subject.type==='source')return subject.animated!==false;
+    return subject.type!=='gear'||!!subject.fit;
+  }
+  const playing=()=>running&&motion();
+  function panState(){
+    const far=zoom>1.003;
+    if(!far)panning=false;
+    pan.hidden=!far;
+    pan.setAttribute('aria-pressed',String(panning));
+    frame.classList.toggle('panning',panning);
+    const help=panning?'Drag to reposition · Tap Pan to turn again':
+      far?'Drag to turn · Shift-drag or use Pan to reposition':'Drag to turn or tilt · Pinch or scroll to zoom';
+    const text=help+(painter.software?' · Software view':'');
+    if($('hint').textContent!==text)$('hint').textContent=text;
+  }
   const started=()=>{
     play.textContent=running?'Pause':'Play';
     play.setAttribute('aria-label',running?'Pause animation':'Play animation');
     $('turn').setAttribute('aria-pressed',String(spin));
-    $('hint').textContent='Drag to turn or tilt · Pinch or scroll to zoom'+(painter.software?' · Software view':'');
+    panState();
     request();
   };
   function reset(){
@@ -29,7 +50,8 @@ export function viewer(notify,selectSite) {
       s.fit?s.fit.angle:row.kind==='catch'?1.162:row.section==='rail'?-.329:-.417;
     tilt=row.job?s.path?.287:.222:['trail','rail','work'].includes(row.section)?.36:s.fit?.167:.228;
     if(row.section==='port'&&!s.face){yaw=0;tilt=.969;}
-    zoom=1;
+    zoom=1;offsetX=offsetY=0;panning=false;tap=null;
+    panState();
   }
   function display(newRow,subject,keepView=false) {
     row=newRow;s=subject;
@@ -61,6 +83,8 @@ export function viewer(notify,selectSite) {
     const cam=stage(m,row,s,elapsed,yaw,tilt,w,h);
     if(!cam||!m.count)throw Error('Empty subject');
     cam.focal*=zoom;
+    // Normalised offsets also work at the larger PNG export resolution.
+    for(let i=0;i<3;i++)cam.eye[i]+=(-offsetX*w*cam.right[i]+offsetY*h*cam.up[i])/cam.focal;
     const model=painter.draw(m,cam,s);
     target.clearRect(0,0,w,h);
     if(capture){
@@ -69,11 +93,17 @@ export function viewer(notify,selectSite) {
       backgroundFor(w,h,key);
       target.drawImage(wall,0,0);
     }
+    target.save();
+    target.translate(w*offsetX,h*(offsetY+.361*(zoom-1)));
     shade(target,w,h,key,zoom);
+    target.restore();
     target.drawImage(model,0,0);
-    if(s.type==='stronghold')paintBoard(s,target,w,h,zoom);
+    if(s.type==='stronghold'&&!s.face){
+      target.save();target.translate(w*offsetX,h*offsetY);
+      paintBoard(s,target,w,h,zoom);target.restore();
+    }
     if(s.point&&s.part>=0){
-      const x=.5*w+(s.point.x-.5)*w*zoom,y=.5*h+(s.point.y-.5)*h*zoom;
+      const x=(.5+offsetX)*w+(s.point.x-.5)*w*zoom,y=(.5+offsetY)*h+(s.point.y-.5)*h*zoom;
       const r=s.point.radius*h*zoom;
       target.beginPath();target.arc(x,y,r,0,Math.PI*2);
       target.strokeStyle='#10324b';target.lineWidth=h*.009;target.stroke();
@@ -84,7 +114,7 @@ export function viewer(notify,selectSite) {
     if(!row)return;
     const view=frame.getBoundingClientRect();
     if(view.width<1||view.height<1)return;
-    const pixels=painter.software?(running||spin||pointers.size?189000:670000):2270000;
+    const pixels=painter.software?(playing()||spin||pointers.size?189000:670000):2270000;
     const scale=Math.min(Math.max(1,window.devicePixelRatio||1),Math.sqrt(pixels/(view.width*view.height)),3712/Math.max(view.width,view.height));
     const width=Math.max(1,Math.round(view.width*scale)),height=Math.max(1,Math.round(view.height*scale));
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
@@ -94,13 +124,20 @@ export function viewer(notify,selectSite) {
     if(canvas.hidden||!ready){
       canvas.hidden=false;$('poster').hidden=true;$('loading').hidden=true;ready=true;
     }
-    track.value=Math.round((elapsed%s.period)*1000/s.period);
+    const hide=!motion();
+    if(bar.hidden!==hide){bar.hidden=hide;request();}
+    if(!hide)track.value=Math.round((elapsed%s.period)*1000/s.period);
     if(s.path) {
       const index=sequenceStep(elapsed%s.period),move=sequenceSkills(s.path)[index];
       const text=(index+1)+' / 3  ·  '+move.name;
       if(label.textContent!==text)label.textContent=text;
       label.hidden=false;
-    } else label.hidden=true;
+    }else if(s.face?.replay){
+      const t=elapsed%s.period;
+      label.hidden=false;
+      const text=t<.79||t>=4.964?'Intact':t<1.26?'Weathered':t<1.794?'Damaged':t<2.4?'Critical':t<3.193?'Collapsing':t<3.813?'Razed':'Rebuilding';
+      if(label.textContent!==text)label.textContent=text;
+    }else label.hidden=true;
   }
   function animate(now){
     scheduled=0;
@@ -109,11 +146,11 @@ export function viewer(notify,selectSite) {
     if(dirty||!last||ms>=(painter.software?79:31)){
       const step=Math.min(.116,ms/1000);
       last=now;
-      if(running)elapsed+=step*Number($('speed').value);
+      if(playing())elapsed+=step*Number($('speed').value);
       if(spin)yaw=(yaw+step*.546)%(2*Math.PI);
       dirty=false;present();
     }
-    if((running||spin)&&!failed)next();
+    if((playing()||spin||dirty)&&!failed)next();
   }
   function next(){
     if(!scheduled&&!document.hidden)scheduled=requestAnimationFrame(animate);
@@ -121,12 +158,29 @@ export function viewer(notify,selectSite) {
   function request(){
     dirty=true;failed=false;next();
   }
-  function zoomBy(factor){zoom=clamp(zoom*factor,.421,3.67);request();}
-  function rotate(x,y,factor=1){
+  function reframe(x,y){
+    const radius=Math.max(0,(zoom-1)*.494);
+    offsetX=clamp(x,-radius,radius);
+    offsetY=clamp(y,-radius,radius);
+  }
+  function zoomBy(factor,point,nextPoint=point){
+    const before=zoom;
+    zoom=clamp(zoom*factor,.421,3.67);
+    const k=zoom/before;
+    let x=offsetX*k,y=offsetY*k;
+    if(point){
+      const b=canvas.getBoundingClientRect();
+      x+=((nextPoint.x-b.left)/b.width-.5)-k*((point.x-b.left)/b.width-.5);
+      y+=((nextPoint.y-b.top)/b.height-.5)-k*((point.y-b.top)/b.height-.5);
+    }
+    reframe(x,y);
+    panState();request();
+  }
+  function rotate(x,y){
     spin=false;
     yaw=(yaw+x)%(Math.PI*2);
     tilt=clamp(tilt+y,row.job?-.176:-.51,1.294);
-    zoomBy(factor);started();
+    started();
   }
   function pinch(){
     const [a,b]=pointers.values();
@@ -134,7 +188,8 @@ export function viewer(notify,selectSite) {
   }
   let tap;
   canvas.onpointerdown=e=>{
-    if(e.button!==0||pointers.size>=2)return;
+    if((e.button!==0&&e.button!==1)||pointers.size>=2)return;
+    if(e.button===1)e.preventDefault();
     tap=pointers.size?null:{id:e.pointerId,x:e.clientX,y:e.clientY};
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -144,30 +199,38 @@ export function viewer(notify,selectSite) {
     const a=pinch();
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     const b=pinch();
-    rotate((b.x-a.x)*.013,(b.y-a.y)*.008,b.length?b.length/a.length:1);
+    if(b.length)zoomBy(b.length/a.length,a,b);
+    else if(zoom>1&&(panning||e.shiftKey||e.buttons&4))zoomBy(1,a,b);
+    else rotate((b.x-a.x)*.013,(b.y-a.y)*.008);
   };
   canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{pointers.delete(e.pointerId);request();};
   canvas.addEventListener('pointerup',e=>{
     if(s.type!=='stronghold'||!tap||tap.id!==e.pointerId||Math.hypot(tap.x-e.clientX,tap.y-e.clientY)>5)return;
     const b=canvas.getBoundingClientRect();
-    const site=boardPick(s,(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height,b.width,b.height,zoom);
+    const site=boardPick(s,(e.clientX-b.left)/b.width-offsetX,(e.clientY-b.top)/b.height-offsetY,b.width,b.height,zoom);
     if(site)selectSite(site);
   });
   canvas.addEventListener('wheel',e=>{
     if(e.ctrlKey||e.metaKey)return;
-    e.preventDefault();zoomBy(Math.exp(clamp(-e.deltaY*(e.deltaMode?.046:.00141),-.24,.24)));
+    e.preventDefault();zoomBy(Math.exp(clamp(-e.deltaY*(e.deltaMode?.046:.00141),-.24,.24)),{x:e.clientX,y:e.clientY});
   },{passive:false});
   canvas.onkeydown=e=>{
     if(e.ctrlKey||e.metaKey||e.altKey)return;
     const arrows={ArrowUp:[0,.099],ArrowDown:[0,-.099],ArrowLeft:[-.176,0],ArrowRight:[.176,0]};
-    if(arrows[e.key])rotate(...arrows[e.key]);
+    if(arrows[e.key]&&zoom>1&&(e.shiftKey||panning)){
+      const [dx,dy]=arrows[e.key];
+      reframe(offsetX+dx*.413,offsetY-dy*.691);
+      request();
+    }else if(arrows[e.key])rotate(...arrows[e.key]);
     else if(e.key==='+'||e.key==='=')zoomBy(1.15);
     else if(e.key==='-')zoomBy(1/1.15);
     else if(e.key==='Home')$('reset').click();
-    else if(e.key===' ')play.click();
+    else if(e.key===' '&&motion())play.click();
+    else if(e.key.toLowerCase()==='p'&&!pan.hidden)pan.click();
     else return;
     e.preventDefault();
   };
+  pan.onclick=()=>{panning=!panning;panState();canvas.focus({preventScroll:true});};
   $('minus').onclick=()=>zoomBy(1/1.2);$('plus').onclick=()=>zoomBy(1.2);
   $('turn').onclick=()=>{spin=!spin;started();};
   $('reset').onclick=()=>{reset();spin=false;started();};
@@ -194,5 +257,5 @@ export function viewer(notify,selectSite) {
   window.addEventListener('resize',request);
   document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden)request();});
   calm.addEventListener?.('change',()=>{if(calm.matches){running=spin=false;started();}});
-  return {display,request,seek:t=>{elapsed=t;last=0;request();},reset:()=>{reset();request();}};
+  return {display,request,preview:()=>{elapsed=0;running=!calm.matches;last=0;started();},seek:t=>{elapsed=t;last=0;request();},reset:()=>{reset();request();}};
 }

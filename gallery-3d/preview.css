@@ -83,6 +83,10 @@ h1{font-size:clamp(23px,2.25vw,43px);line-height:1.08;font-weight:1000;letter-sp
 #frame #poster,#stage{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
 #stage{touch-action:none;outline-offset:-3px;cursor:grab}
 #stage:active{cursor:grabbing}
+#frame.panning #stage{cursor:move}
+#frame #pan{position:absolute;right:9px;bottom:9px;padding:6px 11px;background:#153844eb;border:1.5px solid #edfcf2b5;font-weight:900;gap:5px}
+#frame #pan[aria-pressed=true]{color:#103042;background:#abe6c7;border-color:#17364a}
+#pan .icon{width:18px;height:18px}
 #loading,#frame noscript,#spin-hint,#status{
   position:absolute;left:50%;transform:translateX(-50%);padding:7px 15px;
   border:1.5px solid #fceaaf80;background:#0b3445e8;color:var(--cream);border-radius:14px;text-align:center;

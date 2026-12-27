@@ -76,6 +76,7 @@ function source(game,m,s,t) {
   const def=OBJECTS[id];
   if(!def)return;
   const depleted=s.mode==='empty';
+  s.animated=def.type==='fishing';
   const o={def,objId:id,art,stationId,x:0,y:0,depleted,kind,crop,
     growTotal:100,growLeft:depleted?100:s.mode==='sprout'?70:0};
   if (depleted) { o.crop=null; o.kind=null; }
@@ -87,9 +88,11 @@ function source(game,m,s,t) {
   const field=fieldModel(o,game,false);
   const model=portModel(o,false,field)||stationModel(o,false,game.world)||(!field&&place(o,false,game));
   if(model){
+    s.animated=!!model[5];
     model[0](m);
     model[5]?.(m,t);
   } else if(field) {
+    s.animated=!!field[4];
     field[0](m);
     field[4]?.(m,t);
   }

@@ -62,6 +62,10 @@
           <img id="poster" alt="A smiling Pistoler in a cowboy hat holding two revolvers on the waterfront" src="opening.webp">
           <canvas id="stage" hidden tabindex="0" role="img" aria-label="Model viewer" aria-describedby="hint"></canvas>
           <span id="spin-hint" hidden></span>
+          <button id="pan" class="dark compact" hidden aria-pressed="false" title="Pan the enlarged view. Shift and drag also works.">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/></svg>
+            <span>Pan</span>
+          </button>
           <p id="loading" role="status">Opening the 3D gallery…</p>
           <noscript>Download this page and open it in a browser with JavaScript enabled to turn the model.</noscript>
         </div>
@@ -81,7 +85,7 @@
         </div>
       </div>
       <div id="transport">
-        <div class="row">
+        <div class="row" id="playback">
           <button id="play" class="accent compact">Pause</button>
           <input id="progress" type="range" aria-label="Animation position" min="0" max="1000" value="0">
           <select id="speed" aria-label="Playback speed"><option value="0.125">⅛×</option><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="1.5">1½×</option></select>

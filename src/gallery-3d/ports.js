@@ -76,7 +76,7 @@ export function portDetails(root,api){
       const run=!s.face?.replay;
       s.face=boardFace(r);
       s.face.replay=run;
-      viewer.reset();viewer.seek(0);update();
+      viewer.reset();if(run)viewer.preview();update();
     },!!s.face?.replay);
     el(root,'p','stat',s.face?.replay?'Preview only · 5 minutes of repairs shown in seconds.':boardCondition(r));
     if(r.loot){
