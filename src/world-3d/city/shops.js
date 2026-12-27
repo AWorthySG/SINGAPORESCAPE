@@ -159,7 +159,9 @@ export function shopModel(o,lod) {
     if(grocery)grocer(m,chain,lod);
     else cafe(m,chain,lod);
     m.block(0,1.544,.77,2.946,.493,.369,frame,.076);
-    m.block(0,1.544,.798,2.881,.407,.311,c,.062);
+    // Project the enamel beyond the frame. The old front face was
+    // one millimetre behind the trim, covering the chain's own colour.
+    m.block(0,1.544,.898,2.846,.387,.166,c,.044);
     if(!lod){
       canvasShade(m,0,1.333,.642,2.8,.409,.136,13,c,cream,lod);
       if(chain==='shengsiong'){
@@ -171,8 +173,8 @@ export function shopModel(o,lod) {
     }
     m.box(0,1.322,.788,2.904,.045,.346,frame);
     const label=chain==='yakun'?'YA KUN':name.toUpperCase().replace('’',"'");
-    if(!lod)letters(m,0,1.558,.966,2.407,.274,label,txt);
-    else m.box(0,1.55,.963,1.434,.068,.021,txt);
+    if(!lod)letters(m,0,1.555,.992,2.494,.264,label,txt);
+    else m.box(0,1.55,.993,1.434,.068,.021,txt);
     if(!lod)for(const s of sides){
       plantPot(m,s*1.294,.148,.955,.148,wood);
       rosette(m,1.294*s,.346,.954,.172,jade,7,.986);
