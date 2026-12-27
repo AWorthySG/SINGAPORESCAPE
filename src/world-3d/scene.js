@@ -122,7 +122,11 @@ export class WorldScene {
     const w=view.width,h=view.height;
     const compact=game.lowFx||game.desktopEco;
     const phone=game.deviceProfile?.detected==='phone';
-    const budget=game.photoMode?(compact?1360000:phone?2340000:4800000):compact?763000:phone?1240000:2310000;
+    // Give fine edges (plumes, fingers and the grips on weapons) a few
+    // more samples on high-density desktops with headroom. Keep the
+    // existing mobile, power-saving and adaptive performance budgets.
+    const desktop=game.autoRenderStep>=1||game.deviceProfile?.detected==='tablet'?2310000:3080000;
+    const budget=game.photoMode?(compact?1360000:phone?2340000:4800000):compact?763000:phone?1240000:desktop;
     const res=Math.min(this.limit/Math.max(w,h),Math.sqrt(budget/(w*h)),game.camera.dpr||1);
     const width=Math.max(1,Math.round(w*res)),height=Math.max(1,Math.round(h*res));
     if (canvas.width!==width||canvas.height!==height) {

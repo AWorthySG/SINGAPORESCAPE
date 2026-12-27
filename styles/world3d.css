@@ -845,16 +845,23 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
   #game-root.world-3d #desk-effects:not([hidden]) {
     top: 37%;
     left: var(--dock-edge);
-    width: clamp(278px, 21vw, 400px);
+    width: clamp(278px, calc(21vw / var(--hud-z, 1)), 394px);
   }
-  #game-root.world-3d #desk-effects button[aria-expanded=true] small {
-    max-height: min(17dvh, 174px);
+  #game-root.world-3d #desk-effects .buff-list {
+    max-height: clamp(104px, calc(24dvh / var(--hud-z, 1)), 280px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  #game-root.world-3d #desk-effects:has(.buff-list:not([hidden])) {
+    max-height: calc(48dvh / var(--hud-z, 1));
+    overflow-y: auto;
     overscroll-behavior: contain;
   }
 }
-@media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 1024px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
   #game-root.world-3d:not(.pvp-scene, .panel-open) {
-    --dock-panel-w: calc(244px * var(--hud-z, 1));
+    --dock-panel-w: calc(var(--nav-span, 244px) * var(--hud-z, 1));
     --dock-left: var(--dock-edge);
     --dock-right: calc(var(--dock-panel-w) + 28px + env(safe-area-inset-right, 0px));
     --dock-width: calc(100vw - var(--dock-right) - var(--dock-left));
@@ -878,10 +885,20 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
     border-radius: 11px;
   }
 
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed #panel-tabs .tab-btn .tab-label {
+    font-size: 16px;
+    line-height: 1.12;
+    letter-spacing: -.01em;
+  }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud #combat-resources::after {
+    content: none;
+  }
+
   /* Keep the left column, activity log and combo in the same reading order.
      Opening a panel returns to the original single dock which can reflow. */
   #game-root.world-3d:not(.pvp-scene, .panel-open) #chatbox {
-    --log-open-bottom: calc(var(--dock-bottom) / var(--log-scale) + var(--log-lift) + var(--log-combo, 0px));
+    --log-open-bottom: calc(var(--dock-bottom) / var(--log-scale) + (var(--log-lift) + var(--log-combo, 0px)) * var(--dock-size, 1));
+    transform-origin: left bottom;
     left: calc(var(--dock-left) / var(--log-scale));
     right: auto;
     max-width: var(--log-above-width);
@@ -901,10 +918,15 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
     --vit-icon: 20px;
     --vit-cap: 13px;
     --vit-pct: 16px;
-    --battle-w: min(608px, 100% - 422px);
+    --vit-orb-w: calc(var(--vit-ring) * 1.14 + var(--vit-pct) * 2.8);
+    --vitals-w: 410px;
+    --card-cols: 226px 82px 102px;
+    --battle-w: min(608px, 100% - var(--vitals-w) - 12px);
+    width: calc(var(--dock-width) / var(--hud-z, 1) / var(--dock-size, 1));
+    scale: var(--dock-size, 1) !important;
     display: grid;
-    grid-template-columns: 226px 82px 102px
-      max(12px, (100% + 260px - var(--battle-w)) / 2 - 410px)
+    grid-template-columns: var(--card-cols)
+      max(12px, (100% + (var(--nav-span, 244px) + 16px) / var(--dock-size, 1) - var(--battle-w)) / 2 - var(--vitals-w))
       var(--battle-w) minmax(0, 1fr);
     grid-template-areas:
       "v-hp  v-res   v-res  . d-btns ."
@@ -942,7 +964,7 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
   }
   #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud > #manual-combo {
     inset: auto auto calc(100% + 8px) 0;
-    width: 410px;
+    width: var(--vitals-w);
     max-width: 100%;
     translate: none;
     line-height: 1.2;
@@ -1042,5 +1064,101 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
     padding: 1px 3px;
     font-size: 11px;
     line-height: 1.05;
+  }
+}
+
+/* On a laptop give the toolbar its existing More popover. This makes room
+   for a normal-sized skill row without packing tools below the player. */
+@media (min-width: 1024px) and (max-width: 1279px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root.world-3d:not(.pvp-scene, .panel-open) { --nav-span: 206px; }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed {
+    position: absolute;
+    inset: auto calc(12px + env(safe-area-inset-right, 0px)) var(--dock-bottom) auto;
+    transform: none;
+    padding: 0;
+    box-sizing: border-box;
+    width: var(--dock-panel-w);
+    border: 1px solid var(--hud-line);
+    box-shadow: var(--hud-shadow);
+    background: var(--hud-shell);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "tabs";
+  }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed #panel-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 6px;
+    gap: 3px;
+    background: transparent;
+    border: none;
+  }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed #panel-tabs .tab-btn {
+    min-width: 0;
+    min-height: 66px;
+    padding: 2px 0;
+  }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed #panel-tabs .tab-btn .tab-label {
+    font-size: 14px;
+  }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud {
+    --card-cols: 192px 82px 72px;
+    --vitals-w: 346px;
+    --vit-heart: 21px;
+    --vit-value: 20px;
+    --vit-ring: 31px;
+    --vit-icon: 17px;
+    --vit-cap: 12px;
+    --vit-pct: 14px;
+    --dk-cell: 36px;
+    container-type: inline-size;
+    align-items: stretch;
+  }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud > :is(#ability-bar, #quickbar) {
+    display: contents;
+  }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud #hp-bar {
+    grid-area: v-hp;
+    justify-self: stretch;
+  }
+  #game-root.world-3d.spec-off:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud #hp-bar { grid-column: 1 / 3; }
+  #game-root.world-3d.life-active:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud #hp-bar { grid-area: 1 / 1 / 3 / 4; }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud #combat-resources {
+    grid-area: v-res;
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+    margin-right: 5px;
+  }
+  #game-root.world-3d.spec-off:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud #combat-resources {
+    grid-column: 3 / 4;
+  }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud #skill-points {
+    grid-area: v-adr;
+    font-size: 14px;
+  }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud #ability-bar #auto-seg {
+    grid-area: d-seg;
+    align-self: center;
+    --dk-pill-w: 41px;
+    --dk-cfg: 24px;
+    padding-inline: 6px;
+    gap: 3px;
+  }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud #ability-buttons {
+    grid-area: d-btns;
+    gap: 4px;
+  }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud #ability-buttons .ability-btn { height: 67px; }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud #quick-slot { grid-area: d-quick; }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud #quickbar .qb-more {
+    grid-area: d-more;
+    align-self: center;
+    justify-self: start;
+    width: 46px;
+    height: 46px;
+  }
+  #game-root.world-3d:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud #quickbar.open .qb-tools {
+    inset: auto auto calc(100% + 8px) calc(var(--vitals-w) - 48px);
   }
 }

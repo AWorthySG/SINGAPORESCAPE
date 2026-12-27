@@ -76,6 +76,24 @@ function boxOf(el) {
   return { x: r.left, y: r.top, w: r.width, h: r.height };
 }
 
+// Relative to the current dock's left edge so a drag in the editor moves
+// both strips together. Read only on a HUD resize or editor operation.
+function dockRegions(dock) {
+  const base = boxOf(dock);
+  if (!base) return [];
+  const bands = [
+    ['hp-bar', 'combat-resources', 'auto-seg', 'quick-slot'],
+    ['ability-buttons', 'life-actions', 'desktop-combat', 'desk-bar'],
+  ];
+  return bands.map(ids => {
+    const controls = ids.map(id => boxOf(document.getElementById(id))).filter(Boolean);
+    if (!controls.length) return null;
+    const left = Math.min(...controls.map(r => r.x)) - base.x - 10;
+    const right = Math.max(...controls.map(r => r.x + r.w)) - base.x + 10;
+    return { left, width: right - left };
+  }).filter(Boolean);
+}
+
 export function installDeskLayout(ui) {
   const root = document.getElementById('game-root'), media = window.matchMedia(QUERY);
   if (!root) return;
@@ -88,12 +106,21 @@ export function installDeskLayout(ui) {
 
   function draw() {
     queued = false;
+    ui.worldLabelBounds = null;
     if (!media.matches) return;
+    const spatial = root.classList.contains('world-3d');
+    const split = spatial && innerWidth >= 1024 && innerHeight > 600 && panel?.classList.contains('collapsed')
+      && !root.classList.contains('pvp-scene');
+    // Keep the visible controls separate. Gaps in the dock are open ground.
+    const dock = split && document.getElementById('centre-hud');
+    const art = dock && dockRegions(dock);
+    const occupied = [];
     const p = current(), boxes = {};
     // Read all the geometry together. No measurements run on game frames.
     const protectedBoxes = [panel, document.getElementById('desk-stats-pin'), document.getElementById('wave-hud'),
-      ...(root.classList.contains('world-3d') ? [combo, pause] : [])]
+      ...(spatial ? [combo, pause] : [])]
       .map(boxOf).filter(Boolean);
+    if (spatial) occupied.push(...protectedBoxes);
     const moving = [];
     for (const el of pieces) {
       const id = el.id, rect = boxOf(el);
@@ -121,13 +148,34 @@ export function installDeskLayout(ui) {
       el.style.setProperty('--desk-dy', dy + 'px');
     }
     editor?.paint(boxes);
-    if (root.classList.contains('world-3d')) ui.lane?.placeSoon?.();
+    if (spatial) {
+      for (const [id, rect] of Object.entries(boxes)) {
+        if (id === 'centre-hud' && art?.length) {
+          for (const r of art) occupied.push({ ...rect, x:rect.x+r.left, w:r.width });
+        } else occupied.push(rect);
+      }
+      ui.worldLabelBounds = occupied.map(({x,y,w,h}) => ({left:x, right:x+w, y, end:y+h, hud:true}));
+      ui.lane?.placeSoon?.();
+    }
   }
   function schedule() {
     if (!queued && media.matches) { queued = true; requestAnimationFrame(draw); }
   }
   function apply() {
     const p = current();
+    ui.worldLabelBounds = null;
+    // In 3D the action bar spans the space between the safe edge and
+    // inventory. Size the controls inside that space, even at 150% HUD
+    // scale. Do this on layout changes, never while the camera is moving.
+    const split = root.classList.contains('world-3d') && media.matches &&
+      innerWidth >= 1024 && innerHeight >= 601;
+    if (split) {
+      const z = parseFloat(getComputedStyle(root).getPropertyValue('--hud-z')) || 1;
+      const laptop = innerWidth < 1280;
+      const available = (innerWidth - 40) / z - (laptop ? 206 : 244);
+      const fit = available / (laptop ? 770 : 874);
+      root.style.setProperty('--dock-size', String(Math.min(p.scale / 100, Math.max(1, fit))));
+    } else root.style.removeProperty('--dock-size');
     root.classList.toggle('desk-compact', media.matches && p.compact);
     for (const el of pieces) {
       const id = el.id, scale = id === 'minimap-panel' ? p.map : p.scale;

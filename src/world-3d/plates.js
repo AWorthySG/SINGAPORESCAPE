@@ -54,7 +54,8 @@ export function fit(overlay,row,w,h) {
   }
   if(!pos&&priority>=11){
     const y=!self&&overlaps(safe,X-w/2,Y,w,h)?Math.max(2,safe.y-h-5):Y;
-    pos={left:X-w/2,right:X+w/2,x:X,y,end:y+h};
+    if(!taken.some(r=>r.hud&&overlaps(r,X-w/2,y,w,h)))
+      pos={left:X-w/2,right:X+w/2,x:X,y,end:y+h};
   }
   if(!pos)return;
   taken.push(pos);
