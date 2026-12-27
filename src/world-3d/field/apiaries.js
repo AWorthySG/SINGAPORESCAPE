@@ -1,4 +1,9 @@
-import {wood,teak,jute,gold,ink,red,cedar,pearl,pink,lime,jade,grape,sides,rosette,blossom,shade,loop} from './details.js';
+import {pitched} from '../../preview-3d/roofing.js';
+import {surface,finish as F} from '../../preview-3d/surfaces.js';
+import {mix,courses} from '../../preview-3d/carpentry.js';
+import {margin,oldWood} from './habitats.js';
+import {thatch,honey,lanternRoof} from './smallholding.js';
+import {tau,wood,teak,jute,gold,ink,red,cedar,pearl,pink,lime,jade,grape,sides,rosette,blossom,shade,loop} from './details.js';
 import {blades} from './sprays.js';
 
 // Roof, comb housing, flowers and the immediate habitat.
@@ -19,64 +24,79 @@ const hives={
 };
 function roof(m,k,c,lod){
   if(k==='flat'){
-    m.block(0,.693,0,.787,.083,.679,wood);
-    m.block(0,.742,0,.772,.052,.66,0xf5a559,.022);
-    if(!lod)for(const d of sides)m.box(d*.136,.77,0,.011,.009,.62,cedar);
+    const light=mix(c,0xffdc87,.517);
+    surface(m,F.timber,()=>courses(m,0,0,[
+      [.634,.749,.626,.05,teak],[.661,.787,.674,.049,wood],
+      [.687,.792,.68,.044,c],[.724,.786,.677,.044,light],[.748,.744,.645,.039,light]]));
+    if(!lod)for(const d of sides)m.box(d*.129,.747,0,.009,.009,.617,wood);
   }else if(k==='gable'||k==='tile'){
-    for(const d of sides)m.group(.187*d,.713,0,0,()=>{
-      m.box(0,0,0,.466,.066,.683,k==='tile'?0xb3342a:wood);
-      for(let i=-2;i<=2;i++)m.rod(-.218,.026,i*.129,.224,.026,i*.129,.067,k==='tile'?red:cedar,7);
-    },1,0,-d*.433);
-    m.rod(0,.83,-.373,0,.83,.373,.053,k==='tile'?0xe97131:wood);
-  }else{
-    const thatch=k==='thatch',color=thatch?0xe39c37:k==='lantern'?0x9c75d6:c;
-    m.frustum(0,.749,0,.543,.114,.237,color,thatch?14:8);
-    if(!lod)for(let j=0;j<(thatch?16:8);j++) {
-      const a=j*(thatch?.393:.785);
-      m.rod(.106*Math.sin(a),.861,.106*Math.cos(a),.49*Math.sin(a),.631,.49*Math.cos(a),
-        thatch?.059:.019,thatch?jute:shade(color,1.361),6);
-    }
-    m.frustum(0,.882,0,.102,.077,.071,gold,9);
-    if(!thatch)m.ellipsoid(0,.941,0,.054,.058,.054,pearl,7,4);
-  }
+    m.box(0,.64,0,.719,.034,.639,wood);
+    m.group(0,.648,0,Math.PI*.5,()=>pitched(m,0,.737,.819,.221,k==='tile'?red:cedar,teak,.16,lod,.018));
+  }else if(k==='thatch')thatch(m,.617,.931,.994,.204,lod);
+  else lanternRoof(m,k==='lantern'?0xa381ca:c,k,lod);
 }
 export function hive(m,o,state,lod) {
   const [cap,c,bloom,zone]=hives[o.objId]||hives.home_hive;
   const mist=zone==='mist'||zone==='ring',wet=zone==='pond'||zone==='stilt';
   const rounded=zone==='log'||zone==='isle';
-  m.ellipsoid(0,.038,0,.561,.085,.481,wet?0x227989:mist?0x8661a6:0x6d8e2a,12,4);
-  for(const d of sides){
-    for(const f of sides){
-      const x=d*.251,z=f*.211;
-      m.rod(x,.217,z,.317*d,.037,z*1.459,.054,wood,7);
-      if(zone==='stilt')m.rod(x,.137,z,.408*d,.038,.097*f,.031,teak,6);
-    }
-    if(rounded)m.rod(d*.337,.077,-.192,d*.337,.077,.184,.086,wood);
-  }
-  for(let i=0;i<3;i++){
-    const tint=i===1?shade(c,1.296):i===2?shade(c,1.076):c,y=.243+i*.162;
-    if(rounded){
-      m.frustum(0,y,0,.364,.354,.157,tint,13);
-      m.frustum(0,y+.079,0,.367,.367,.021,wood,14);
-    }else{
-      m.block(0,y,0,.638,.159,.562,tint,.027);
-      m.block(0,y+.077,0,.668,.03,.595,mist?grape:wood,.013);
+  margin(m,.548,.479,.099,zone==='beach'?0xcc9e64:mist?0x8661a6:0x699421,wet,lod);
+  const stilt=zone==='stilt',base=stilt?.258:.148;
+  for(const x of sides)for(const z of sides){
+    m.rod(.262*x,base+.036,.214*z,.277*x,.013,.233*z,.046,wood,9);
+    if(stilt){
+      m.curve([[.336*x,.307,.14*z,.023,wood],[.456*x,.18,.216*z,.038,cedar],
+        [.483*x,.031,.256*z,.026,wood]],7);
+      m.frustum(.277*x,.114,.233*z,.049,.051,.029,jute,9);
     }
   }
-  roof(m,cap,c,lod);
-  const z=rounded?.354:.286;
-  m.block(0,.319,z,.243,.069,.032,ink,.028);
-  m.block(0,.27,z+.046,.264,.043,.116,cedar,.012);
-  if(state)for(let i=-1;i<=1;i++){
-    m.ellipsoid(i*.059,.301,z+.029,.041,.039,.028,gold,7,4);
-    if(state===2)m.ellipsoid(i*.057,.247+i%2*.023,z+.102,.031,i%2?.066:.044,.029,0xffa913,7,5);
-  }
+  m.group(0,base-.148,0,0,()=>{
+    surface(m,F.timber,()=>{
+      if(rounded){
+        m.rod(-.367,.38,0,.367,.38,0,.341,wood,19);
+        for(const d of sides){
+          for(const [j,r] of [.314,.267,.249,.184,.17,.106,.087,.036].entries()){
+            const x=d*(.371+.003*j);
+            m.rod(x-d*.011,.38,0,x,.38,0,r,j%2?0xd58944:0xf6bd78,18);
+          }
+        }
+        for(let j=0;j<12;j++){
+          const a=tau*j/12;
+          m.rod(-.36,.38+.339*Math.cos(a),.339*Math.sin(a),.36,.38+.339*Math.cos(a),.339*Math.sin(a),.017,j%2?teak:0xb56c2c,6);
+        }
+      }else for(let i=0;i<3;i++){
+        const tint=i===1?mix(c,0xffdd76,.369):i===2?c:mix(c,wood,.231),y=.158+i*.162;
+        courses(m,0,0,[[y,.614,.542,.043,wood],[y+.021,.633,.563,.034,tint],
+          [y+.129,.637,.564,.038,mix(tint,pearl,.272)],[y+.142,.618,.543,.029,wood],
+          [y+.144,.671,.592,.051,mist?grape:wood],[y+.165,.668,.588,.051,tint]],2);
+        if(!lod)for(const d of sides){
+          m.block(.319*d,y+.078,0,.014,.039,.181,teak,.011);
+          for(const s of sides)m.rod(.271*d,y+.073,.279*s,.271*d,y+.073,.294*s,.012,0x734225,6);
+        }
+      }
+    });
+    roof(m,cap,c,lod);
+    honey(m,rounded?.346:.282,state,lod);
+  });
   if(zone==='shade'||zone==='tree'){
-    m.curve([[-.421,0,-.196,.124,wood],[-.464,.326,-.24,.086,cedar],[-.436,.769,-.209,.073,wood],[-.234,.934,-.162,.031]]);
-    blades(m,-.291,.911,-.127,.366,-.319,jade,10,lod,.337);
+    const wall=zone==='tree';
+    if(wall)m.group(0,0,-.282,0,()=>oldWood(m,false,lod));
+    for(const d of wall?sides:[-1]){
+      m.curve([[.386*d,.014,.132,.093,wood],[.458*d,.254,-.164,.11,cedar],
+        [.413*d,.612,-.257,.072,wood],[.278*d,.842,-.188,.044,wood],[.101*d,.946,-.164,.016,cedar]],8);
+      if(!wall||d>0)blades(m,.119*d,.932,-.106,.361,-.319,jade,9,lod,.269);
+      if(wall)blades(m,.441*d,.402,-.226,.224,-.227,0x77a227,6,lod,.32);
+    }
+    if(!wall)for(let j=0;j<6;j++){
+      const a=tau*j/6;
+      blossom(m,-.389+.076*Math.cos(a),.182+.055*Math.sin(a),.274,.069,0xe6d639);
+    }
   }
   for(const d of sides){
     const x=d*.398;
+    if(zone==='beach'&&d<0)for(let j=0;j<3;j++){
+      rosette(m,x,.194+j*.163,-.016,.141,0x459331,5,.351);
+      blossom(m,x,.282+j*.15,.082,.09,bloom);
+    }
     if(mist) {
       for(let i=0;i<3;i++)m.ellipsoid(x,.116,.257-i*.171,.137,.101,.148,i%2?0xe5c4eb:0xb896ef,7,4);
       if(!lod&&zone==='ring')loop(m,x,.213,.334,.106,.093,.017,pink,9);

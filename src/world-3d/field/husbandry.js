@@ -1,3 +1,5 @@
+import {margin} from './habitats.js';
+import {trough,wattle} from './smallholding.js';
 import {hive} from './apiaries.js';
 import {enclosure} from './pens.js';
 import { bird } from '../life/birds.js';
@@ -13,23 +15,23 @@ function fenced(m,id,state,lod,home) {
   const water=id==='koi'||id==='ducks';
   const c=water?glass:id==='phoenix'?0x9e3d1e:id==='buffalo'||id==='hens'||id==='argus'?0xd9a256:lime;
   const rare=/qilin|phoenix/.test(id),r=.596;
-  m.ellipsoid(0,.045,0,r,.124,.471,c,14,5);
+  margin(m,r,.471,.146,c,water,lod);
   enclosure(m,id,home,lod);
   if(!water&&id!=='phoenix')for (let i=0;i<10;i++) {
     const a=i*.6283,x=r*Math.sin(a),z=.472*Math.cos(a),h=.319-.113*Math.cos(a);
     m.frustum(x,h*.47,z,.042,.04,h,rare?pearl:cedar,6);
-    bead(m,x,h,z,.054,rare?gold:wood);
+    m.frustum(x,h,z,.044,.043,.039,rare?gold:jute,8);
+    m.frustum(x,h+.027,z,.039,.034,.023,rare?pearl:wood,8);
     if (i!==0&&i!==9) {
       const b=a+.6283;
-      m.rod(x,h*.78,z,r*Math.sin(b),(.319-.113*Math.cos(b))*.78,.472*Math.cos(b),.026,rare?pearl:jute,5);
+      wattle(m,r,a,b,h,.319-.113*Math.cos(b),rare,lod);
     }
     if (!lod&&i%2===0) {
       rosette(m,x,.009,z,.148,jade,4);
       blossom(m,x,.116,z,.061,i%4===0?pink:pearl);
     }
   }
-  m.block(0,.088,.479,.391,.152,.193,wood);
-  m.box(0,.167,.473,.339,.026,.149,state===1?gold:teak);
+  trough(m,state,water,lod);
   if (state===2) for (const d of sides) {
     if (/cow|buffalo|goat/.test(id)) {
       m.frustum(d*.099,.23,.48,.066,.053,.161,pearl,8);

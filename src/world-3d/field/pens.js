@@ -1,3 +1,5 @@
+import {surface,finish as F} from '../../preview-3d/surfaces.js';
+import {thatch,guardLantern} from './smallholding.js';
 import {wood,slate,teak,gold,jute,cedar,red,lime,jade,pearl,pink,rosette,blossom,sides,plantPot,loop} from './details.js';
 import {blades} from './sprays.js';
 
@@ -10,14 +12,32 @@ function coop(m,id,lod){
     m.frustum(.46*w*d,h*.5,-.471,.042,.04,h,teak,7);
   }
   for(let j=0;j<4;j++)m.box(0,.173+.117*j,-.451,w,.113,.048,j%2?wood:cedar);
+  for(const d of sides){
+    m.rod(.461*w*d,h*.581,-.259,.256*w*d,h-.032,-.259,.025,wood,7);
+    m.rod(.458*w*d,h-.018,-.519,.458*w*d,h-.018,-.162,.031,cedar,7);
+  }
   m.group(0,h,-.337,0,()=>{
-    m.block(0,0,0,w+.107,.082,.437,c);
-    for(let i=0;i<8;i++){
-      const x=(i-3.5)*w/7;
-      m.rod(x,.057,-.223,x,.037,.221,.072,straw?0xeaaa48:c,7);
-      if(straw&&!lod)for(const d of sides)m.rod(x,.017,.152,x+d*.026,-.063,.246,.021,jute,5);
+    if(straw)thatch(m,-.051,w+.168,.586,.162,lod);
+    else {
+      surface(m,F.zinc,()=>{
+        m.block(0,0,0,w+.108,.056,.463,c);
+        for(let i=0;i<11;i++){
+          const x=(i-5)*w/10;
+          m.rod(x,.029,-.233,x,.029,.246,.018,i%3?c:0xb28666,7);
+        }
+      });
+      m.rod(-w*.554,-.026,.229,w*.554,-.026,.229,.023,wood,7);
     }
-  },1,.162);
+  },1,.172);
+  if(id==='hens'){
+    m.block(0,.24,-.333,w,.179,.32,wood);
+    for(const d of sides)m.box(.237*d,.453,-.187,.177,.231,.071,cedar);
+    m.ellipsoid(0,.369,-.222,.149,.191,.035,0x471e1a,9,5);
+    m.group(0,.211,-.011,0,()=>{
+      m.box(0,0,0,.207,.032,.382,0xd3924b);
+      for(let j=-2;j<=2;j++)m.box(0,.021,j*.082,.217,.026,.022,cedar);
+    },1,.477);
+  }
   if(id==='buffalo'||id==='goats'||id==='cows')for(let i=0;i<3;i++)m.block(-.459,.174+i*.069,-.041,.173,.075,.236,gold);
 }
 export function enclosure(m,id,home,lod){
@@ -31,9 +51,12 @@ export function enclosure(m,id,home,lod){
     }
     blades(m,-.421,.128,-.244,.194,1.09,jade,7,lod,.197);
     if(id==='koi'){
-      m.frustum(.453,.287,-.179,.036,.033,.417,wood,7);
-      m.ellipsoid(.45,.477,-.179,.097,.123,.101,red,8,5);
-      m.frustum(.45,.602,-.179,.096,.073,.046,gold,8);
+      guardLantern(m,.456,.054,-.177,lod);
+      for(const d of sides){
+        m.curve([[-.389,.045,-.221,.061,wood],[-.401,.304,-.297,.041,cedar],
+          [-.276,.487,-.282,.025,wood],[-.232+.16*d,.551,-.27,.013,wood]],7);
+        blades(m,-.244+.159*d,.529,-.249,.223,-.799,0x689421,7,lod,.218);
+      }
       m.ellipsoid(.082,.139,-.302,.161,.03,.121,lime,7,4);
       blossom(m,.05,.201,-.32,.096,pink);
     }else for(let j=0;j<3;j++){

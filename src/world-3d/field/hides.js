@@ -1,4 +1,5 @@
 import {wood,teak,cedar,jute,ink,slate,pearl,jade,lime,gold,pink,red,glass,rosette,blossom,leaf,loop,sides,stroke} from './details.js';
+import {oldWood} from './habitats.js';
 import {blades} from './sprays.js';
 import {fieldArt} from '../paint/field.js';
 
@@ -23,7 +24,14 @@ export function hide(m,o,lod){
       for(const z of [-.226,.173])m.frustum(.367*d,.294,z,.037,.033,.527,wood,6);
       m.rod(.368*d,.511,-.252,.368*d,.512,.201,.046,cedar);
     }
-    if(pit)blades(m,0,.49,-.178,.408,-.111,0x558326,9,lod,.348);
+    if(pit){
+      for(const d of sides){
+        m.rod(-.371,.516,d*.214,.371,.516,d*.214,.033,0xbe7628,7);
+        for(let i=-1;i<=1;i++)m.frustum(.367*d,.486+i*.024,.177,.043,.043,.017,jute,7);
+        if(!lod)blades(m,d*.251,.523,-.039,.319,-.484,0x457c16,9,lod,.284);
+      }
+      blades(m,0,.578,-.126,.401,-.269,0x558326,9,lod,.293);
+    }
     else for(let i=-3;i<=3;i++) {
       m.box(.114*i,.535,-.041,.11,.04,.49,wire?cedar:wood);
       m.rod(.114*i,.124,-.226,.114*i,.51,-.226,.019,jute,6);
@@ -43,9 +51,7 @@ export function hide(m,o,lod){
       m.ellipsoid(.214,.476,-.154,.087,.091,.043,wood,7,4);
       m.sweep([[.213,.592,-.244,.059,jute],[.188,.777,-.22,.028],[0,.824,-.143,.023,wood]],6);
     }else{
-      m.frustum(0,.442,-.259,.367,.317,.792,wood,10);
-      m.ellipsoid(0,.481,.026,.217,.249,.14,teak,9,5);
-      loop(m,0,.503,.085,.244,.246,.042,cedar,13);
+      m.group(0,0,-.211,0,()=>oldWood(m,id==='owl_hollow',lod));
     }
     blades(m,0,.803,-.266,.41,-.392,0x59941f,9,lod,.274);
     if(!lod)for(const d of sides)rosette(m,.3*d,.251,-.133,.236,lime,6,.584);
