@@ -205,8 +205,9 @@ export function installHudEditor(ui) {
   let saved = hudPreferences(raw);
   const orientation = window.matchMedia('(orientation: landscape)');
   const mode = () => orientation.matches ? 'landscape' : 'portrait';
-  const phone = window.matchMedia('(max-width: 600px), (max-height: 520px)');
-  ui.compactTouchFrame = (view, width, height) => useCompactHud(saved[view].selected, width <= 600 || height <= 520);
+  const phone = window.matchMedia('(max-width: 600px), (max-height: 520px), (orientation: landscape) and (max-height: 600px) and (max-width: 1024px)');
+  ui.compactTouchFrame = (view, width, height) => useCompactHud(saved[view].selected,
+    width <= 600 || height <= 520 || (view === 'landscape' && width <= 1024 && height <= 600));
   const g = ui.game;
   const bag = document.createElement('div');
   bag.id = 'hud-supplies';
@@ -307,11 +308,12 @@ export function installHudEditor(ui) {
   }, true);
   g.bus.on('inventory', () => { suppliesDirty = true; });
   g.bus.on('tick', () => { if (touch.matches && !g.backgroundProgress && !document.hidden) sync(); });
+  ui.syncTouchHud = () => sync();
   const refresh = () => sync(true);
   window.addEventListener('resize', () => { if (touch.matches && active) schedule(); });
   touch.addEventListener?.('change', refresh);
   phone.addEventListener?.('change', refresh);
-  orientation.addEventListener('change', refresh);
+  orientation.addEventListener?.('change', refresh);
   ui.openHudEditor = () => {
     const draft = hudPreferences(saved);
     ui.openModal('Personalise HUD', body => {
@@ -426,7 +428,7 @@ function editor(body, draft, mode, activity, inherited, save, controls) {
     fields.layout.parentElement.hidden = !adaptive;
     custom.hidden = fixed;
     pane.querySelector('.he-intro').textContent = view.selected === 'classic' ? 'Keep the original tabs, map controls and Auto modes on screen.' :
-      fixed ? 'In Compact, tap Menu for your tabs, Travel for map controls and More for goals, buffs, the log and XP. Tap Auto for modes and Focus.' :
+      fixed ? 'Compact keeps your controls near the edges. Tap Menu for tabs, Travel for map controls and More for goals, buffs, the log and XP. Each orientation saves separately.' :
       adaptive ? 'Follows combat, bosses, gathering and exploration. After 20 seconds of automatic work, AFK training takes over. After 30 quiet seconds, Minimalist does.' :
       hints[view.selected];
     for (const b of pane.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(mode === b.dataset.view));
