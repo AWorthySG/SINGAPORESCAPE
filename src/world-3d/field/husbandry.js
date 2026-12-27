@@ -1,3 +1,4 @@
+import {canvasShade} from '../../preview-3d/carpentry.js';
 import {margin} from './habitats.js';
 import {trough,wattle} from './smallholding.js';
 import {hive} from './apiaries.js';
@@ -89,11 +90,13 @@ function display(m,o,t,game) {
     m.group(.328,.719,0,.088*Math.sin(t*3),()=>{
       m.frustum(0,.032,0,.241,.239,.079,wood,12);
       m.frustum(0,.091,0,.226,.224,.036,gold,12);
-      for (let i=0;i<7;i++) {
-        const a=i*.898+.35,x=.228*Math.sin(a),z=.228*Math.cos(a);
+      const n=m.coarse===2?7:13;
+      for (let i=0;i<n;i++) {
+        const a=i*2*Math.PI/n+.35,x=.228*Math.sin(a),z=.228*Math.cos(a);
         m.rod(x,.053,z,x,.442,z,.009,jute,5);
-        m.rod(x,.442,z,0,.603,0,.013,gold,6);
+        m.sweep([[x,.442,z,.011,jute],[x*.775,.554,z*.775,.012,gold],[0,.603,0,.008,gold]],5,true);
       }
+      for(const h of [.181,.436])m.group(0,h,0,0,()=>loop(m,0,0,0,.227,.227,.012,wood,n),1,1.571);
       m.rod(-.218,.19,.071,.218,.19,.071,.015,teak);
       m.frustum(.142,.134,.083,.051,.069,.079,jade,8);
       bead(m,0,.609,0,.05,gold);
@@ -133,8 +136,8 @@ export function husbandry(o,lod,game) {
   if (type==='birdcorner'||type==='orchidboard') return [m=>{
     const blooming=type==='orchidboard';
     board(m,0,.786,0,1.033,.547,blooming?0xf5d398:0xffdd9c);
-    if(blooming)for(let i=-4;i<=4;i++){
-      m.rod(i*.135,1.194,-.137,i*.135,1.119,.175,.079,i%2?0x448027:lime,7);
+    if(blooming){
+      canvasShade(m,0,1.221,-.122,1.216,.358,.124,9,0x448027,lime,lod);
     }else{
       m.ellipsoid(0,1.091,0,.461,.154,.038,cedar,10,4);
       m.rod(-.422,.596,.081,.045,.747,.081,.021,wood,6);
@@ -143,7 +146,7 @@ export function husbandry(o,lod,game) {
       m.ellipsoid(-.105,.879,.142,.017,.016,.013,ink,6,3);
       m.rod(-.062,.847,.109,.01,.844,.111,.019,gold,5);
     }
-    m.box(0,1.113,0,1.209,.067,.161,cedar);
+    m.box(0,blooming?1.061:1.113,0,1.209,.067,.161,cedar);
     for (const d of sides) {
       if (blooming) {
         blossom(m,-.313,.811,.12,.149,pink);

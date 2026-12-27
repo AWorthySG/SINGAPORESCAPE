@@ -45,7 +45,8 @@ export function kopitiam(m,coffee,lod){
     m.box(x,1.021,-.04,.152,.107,.026,coffee?0xf9b65c:0xffedb9);
     if(!lod)leaf(m,x-.037,1.007,-.024,1.441,.098,coffee?teak:jade,.443);
   }
-  kettle(m,-.34,.591,.176,coffee);
+  if(coffee)kopiSock(m,lod);
+  else kettle(m,-.34,.591,.176,false);
   for(const d of sides){
     const x=.245+d*.131;
     m.frustum(x,.602,.201,.136,.132,.03,pearl,10);
@@ -53,7 +54,7 @@ export function kopitiam(m,coffee,lod){
     if(coffee)loop(m,x+.097,.671,.208,.039,.039,.012,pearl,9);
   }
   if(lod)return;
-  for(let i=0;i<7;i++)leaf(m,.396,1.147,-.143,i*.9,.177+(i%3)*.027,jade,.731+.072*i);
+  if(!coffee)for(let i=0;i<7;i++)leaf(m,.396,1.147,-.143,i*.9,.177+(i%3)*.027,jade,.731+.072*i);
   for(let j=0;j<4;j++){
     m.ellipsoid(-.256+.062*j,.623,.307,.054,.026,.039,coffee?teak:jade,7,4);
     m.rod(-.273+.062*j,.641,.337,-.228+.062*j,.644,.309,.006,jute,4);
@@ -103,4 +104,23 @@ export function sundries(m,t,lod) {
     m.rod(.429,.705,.149,.429,.705,.219,.036,ink,8);
     m.rod(.428,.705,.209,.428,.705,.233,.021,gold,8);
   }
+}
+
+function kopiSock(m,lod){
+  m.group(-.327,.596,.112,-.278,()=>{
+    m.lathe([[0,.106,.106,ink],[.031,.131,.131,slate],[.244,.123,.123,0xaaaabd],
+      [.258,.139,.139,0xe2ebea],[.277,.142,.142,slate],[.288,.127,.127,pearl],
+      [.284,.104,.104,teak],[.262,0,0,teak]],15,true,true);
+    m.curve([[-.071,.047,.036,.052,slate],[-.172,.109,.043,.045,0x9da8bd],
+      [-.183,.218,.047,.032,slate],[-.227,.264,.053,.038,0xd0dde5]],7);
+    loop(m,.14,.143,0,.072,.098,.018,ink,12);
+    m.group(0,.334,0,-.416,()=>{
+      m.lathe([[-.133,.029,.036,teak],[-.069,.062,.063,wood],
+        [.043,.107,.098,0xd8b481],[.092,.121,.119,jute],
+        [.109,.128,.124,pearl],[.111,.102,.101,0x6b3b29],[.082,0,0,teak]],14,true);
+      m.rod(.087,.099,0,.211,.103,0,.014,slate,7);
+      m.rod(.206,.103,0,.365,.106,0,.023,wood,7);
+    },1,.084,.276);
+    if(!lod)for(const d of sides)m.rod(d*.097,.038,.084,d*.083,.233,.092,.007,pearl,4);
+  });
 }
