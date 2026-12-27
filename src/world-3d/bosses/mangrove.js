@@ -1,3 +1,4 @@
+import { finish, surface } from '../../preview-3d/surfaces.js';
 import { iris } from '../creatures/shapes.js';
 import { vane } from '../creatures/detail.js';
 import { bloomHead,mangroveRoots } from './mangroveBloom.js';
@@ -8,12 +9,26 @@ const leaf=0xd5eb4d,green=0x91bf26,light=0xf3fb83,rind=0x58812a;
 const flax=0xfde887,blush=0xf67871,root=0xcc793e;
 const tau=2*Math.PI;
 function knot(m,a,z,d){
+  surface(m,finish.wood,()=>rootKnot(m,a,z,d));
+}
+function rootKnot(m,a,z,d){
   const bend=.051*d;
   m.curve([[a,.341,z-.22,.027,wood],[a,.387,z-.162,.038,root],[a,.336,z-.042,.046,root],
     [a+bend,.22,z,.032,root],[a-.005,.107,z+.021,.021,wood],
     [a+.015,.039,z+.048,.012,wood]],9);
   m.curve([[a+bend,.221,z,.032,root],[a+d*.111,.158,z-.037,.025,root],
     [a+d*.143,.064,z-.051,.021,wood],[a+d*.181,.033,z-.047,.006,wood]],7);
+  if(!m.coarse){
+    // Slender feeder roots branch away from the same bend as the prop roots.
+    m.curve([[a+.013,.137,z+.018,.013,wood],[a-.042*d,.101,z+.056,.009,root],
+      [a-.07*d,.045,z+.051,.006,wood],[a-.09*d,.032,z+.073,.001]],7);
+    m.curve([[a+d*.122,.123,z-.041,.011,wood],[a+d*.16,.09,z-.02,.007,root],
+      [a+d*.156,.043,z-.008,.002]],6);
+    m.group(a,.352,z-.039,d*.414,()=>{
+      for(const k of sides)m.curve([[0,0,0,.012,rind],[.037*k,.034,.023,.022,green],
+        [.071*k,.06,.009,.016,leaf],[.085*k,.056,.016,.002,light]],8);
+    });
+  }
   m.curve([[a,.386,z-.137,.011,gold],[a,.318,z+.001,.01,0xf7b346],
     [a+bend,.216,z+.026,.007,root],[a,.142,z+.043,.001,wood]],5);
 }
@@ -32,8 +47,12 @@ function base(m,p,chipped){
     const damage=chipped&&(i%3===1);
     const outer=u+.066;
     m.group(Math.sin(a)*outer,y+.061,z+.071*Math.cos(a),a,()=>{
-      m.ellipsoid(0,0,0,.097,.059,.054,damage?rind:i%4?0x9ec926:0xb4d432,8,5);
-      if(!damage&&!m.coarse)m.ellipsoid(.018,.03,.034,.044,.015,.014,leaf,6,4);
+      m.ellipsoid(0,0,0,.097,.059,.054,damage?rind:i%4?0x9ec926:0xb4d432,11,6);
+      if(!damage&&!m.coarse){
+        m.ellipsoid(.018,.03,.034,.044,.015,.014,leaf,8,4);
+        for(const k of sides)vane(m,.039*k,-.003,.052,.046,.088,
+          i%4?green:0x98bc21,leaf,.12*k,-.01);
+      }
     },1,.247);
   }
   m.sweep(rows,m.coarse?10:18,true);
@@ -82,21 +101,38 @@ function head(m,p,index){
   const y=(centre?.927:.701)+.033*noise-.098*bite+.021*p.prep;
   const z=(centre?-.062:.091)-.042*index+lean;
   const skin=shade(p.c,centre?1.044:1.016);
-  const arch=index*.068+.048*noise;
+  const arch=index*.076+.056*noise;
   const neck=[
     [index*.115,.249,-.02,.143,rind],[index*.147,.338,.047,.119,green],
-    [x*.522-arch*.344,.31+.36*(y-.31),-.031,.093,green],
-    [x*.811+arch*.238,.31+.647*(y-.31),z*.23-.079,.081,green],
-    [x+.49*arch,y-.078,z-.068,.09,skin],[x,y,z,.115,skin],
+    [x*.522-arch*.599,.31+.36*(y-.31),-.031,.092,green],
+    [x*.811+arch*.378,.31+.647*(y-.31),z*.23-.092,.074,green],
+    [x+.59*arch,y-.078,z-.093,.094,skin],[x,y,z,.115,skin],
   ];
   throat(m,neck,flax);
   m.group(x,y,z,(orchard?.417:.16)*index+.057*noise,()=>{
     if(orchard)return bloomHead(m,p,bite,centre);
-    m.ellipsoid(0,0,0,.192,.156,.16,skin,15,10);
+    m.ellipsoid(0,0,0,.192,.156,.16,skin,22,12);
+    if(!m.coarse){
+      // A fan of actual leaf scales follows each skull through the bite.
+      surface(m,finish.leaf,()=>{
+        for(let j=-2;j<=2;j++){
+          const f=Math.abs(j);
+          m.curve([[j*.054,.016,-.103,.027,rind],[j*.062,.081,-.125,.045,green],
+            [j*.079,.144-.026*f,-.163,.026,leaf],[j*.095,.166-.034*f,-.203,.002,light]],9);
+        }
+      });
+      for(const d of sides){
+        m.group(.148*d,.007,-.074,d*2.031,()=>{
+          for(let j=0;j<3;j++)vane(m,(j-1)*.042,.046,.014,.038,.124-.011*j,
+            j===1?green:leaf,green,.109*d,.025);
+        });
+        m.ellipsoid(d*.031,.006,.168,.009,.007,.006,rind,7,4);
+      }
+    }
     m.ellipsoid(0,-.051,.052,.191,.112,.128,skin,14,9);
     m.ellipsoid(0,-.098,.046,.15,.078,.106,flax,12,7);
     for(const d of sides){
-      iris(m,.097*d,.012,.141,.028,dark);
+      iris(m,.097*d,.012,.141,.031,dark);
       if(!m.coarse)m.group(d*.156,.07,.015,d*1.176,()=>{
         for(let i=0;i<3;i++)vane(m,-.034+i*.031,.02-i*.016,-.004,.025,.058,
           i%2?green:skin,light,.128*d,.016);

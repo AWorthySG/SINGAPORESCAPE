@@ -2,6 +2,7 @@
 // outfit. Negative Y is reserved for the nape, headband and ear pieces.
 import {bead,pearl,sides,tau,stroke} from '../figure.js';
 import {inlay} from '../etching.js';
+import {finish,surface} from '../../surfaces.js';
 export function band(m,p,c=p.c){
   m.lathe([[-.021,.371,.342,p.shadow],[.002,.377,.347,c],[.067,.362,.337,p.edge],
     [.078,.355,.329,p.shadow],[.083,.303,.281,p.shadow],[.033,.301,.281,p.shadow]],20,true);
@@ -52,15 +53,20 @@ export function hood(m,p,c=p.c){
     [d*.466,-.405,.154,.047]],7);
 }
 export function plume(m,p,baseY=.152,colour=p.gem){
-  m.curve([[0,baseY,.212,.04,p.edge],[0,baseY+.178,.127,.059,colour],
-    [0,baseY+.233,-.012,.062],[0,baseY+.216,-.201,.048],[0,baseY+.108,-.419,.005]],12);
-  for(const d of sides)for(let i=0;i<6;i++){
-    const x=d*(.014+i*.011),y=baseY+.097,z=.151-i*.017;
-    const a=baseY+.288-.012*i*i*.48;
-    m.curve([[d*.009,y,z,.026,colour],[x*.87,a-.077,.123-.031*i,.032,colour],
-      [x,a,-.073-.031*i,.03,i===1?p.shine:colour],
-      [x*.941,a-.044,-.267-.019*i,.021,colour],[x*.713,a-.152,-.41-.019*i,.001]],8);
-  }
+  surface(m,finish.metal,()=>m.curve([[0,baseY-.012,.217,.051,p.edge],
+    [0,baseY+.044,.196,.043,p.shadow],[0,baseY+.089,.169,.053,p.edge],
+    [0,baseY+.113,.149,.047,p.edge]],13));
+  surface(m,finish.feather,()=>{
+    m.curve([[0,baseY+.096,.155,.037,colour],[0,baseY+.181,.123,.065,colour],
+      [0,baseY+.253,-.036,.069],[0,baseY+.221,-.201,.045],[0,baseY+.115,-.413,.004]],13);
+    for(const d of sides)for(let i=0;i<6;i++){
+      const x=d*(.014+i*.011),y=baseY+.097,z=.151-i*.012;
+      const a=baseY+.287-.0057*i*i;
+      m.curve([[d*.009,y,z,.026,colour],[x*.87,a-.077,.123-.031*i,.032,colour],
+        [x,a,-.073-.031*i,.03,colour],
+        [x*.941,a-.044,-.267-.019*i,.021,colour],[x*.713,a-.152,-.41-.019*i,.001]],8);
+    }
+  });
 }
 export function halo(m,p,height=.289,scale=1){
   const hoop=(r,y,w,c)=>{

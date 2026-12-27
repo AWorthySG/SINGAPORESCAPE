@@ -191,8 +191,29 @@ export function swimmers(m,key,t,lod,description=fish[key]) {
       const b=[far,tailY+span*d*(shark&&d>0?1.72:1),
         tailZ-(fork?.219:shark?.252:plan==='knife'?.114:.184)];
       const c=[last*.467+.533*far,tailY-.009*d,forkZ];
-      blade(m,a,b,c,fin,mark==='edge'?accent:back,!lod);
-      m.tri(a,b,[last,tailY+.022*d,tailZ-.106],fin);
+      if(fork&&!lod){
+        // Sweep the lobes into a crescent. The curved trailing edge is
+        // thinner than the leading ray and bends with the caudal peduncle.
+        const pt=(v,rear)=>{
+          const start=rear?c:a;
+          const arc=Math.sin(v*Math.PI);
+          return [start[0]+(b[0]-start[0])*v,
+            start[1]+(b[1]-start[1])*v+d*arc*(rear?.022:.031),
+            start[2]+(b[2]-start[2])*v+arc*(rear?.064:.044)];
+        };
+        const ridge=[];
+        for(let j=0;j<10;j++){
+          const u=pt(j/10,0),w=pt(j/10,1);
+          m.quad(u,pt((j+1)/10,0),pt((j+1)/10,1),w,fin);
+          ridge.push([...u,.013-.011*j/10,mark==='edge'?accent:back]);
+          if(j%3===0)m.rod(...u,...pt((j+1.63)/10,1),.0022,back,4);
+        }
+        m.sweep([...ridge,[...b,0,back]],7,true);
+        m.tri(a,c,[last,tailY-.026*d,tailZ+.017],fin);
+      }else{
+        blade(m,a,b,c,fin,mark==='edge'?accent:back,!lod);
+        m.tri(a,b,[last,tailY+.022*d,tailZ-.106],fin);
+      }
       if(!fork)m.ellipsoid(far*.753+last*.247,tailY+span*.499*d,tailZ-.118,.017,span*.515,.058,fin,6,4);
     }
     const sideFin=onSide(.237,-.217,d);
@@ -229,8 +250,18 @@ export function swimmers(m,key,t,lod,description=fish[key]) {
   const lips=onSide(.989,0,1);
   m.ellipsoid(centre(.987),lips[1]-.014,nose*.985,rx*.303,.018,.019,back,8,5);
   if(bill){
-    m.rod(...lips,lips[0],.024,nose+.388,.02,back,6);
-    m.rod(lips[0],.024,nose+.388,0,.037,nose+.486,.009,pearl,5);
+    // A flat, tapered upper jaw grows out of the skull. Retain the same
+    // reach while eliminating the abrupt join at the old rod tip.
+    const x=centre(.971);
+    surface(m,finish.horn,()=>m.group(x,lips[1],nose,0,()=>{
+      m.lathe([[-.038,.042,.032,back],[-.009,.032,.022,back],
+        [.021,.027,.016,back,-.001],[.091,.023,.013,fin,-.005],
+        [.307,.016,.008,fin,-.019],[.436,.007,.004,accent,-.028],
+        [.486,0,0,pearl,-.031]],12,true,true);
+    },1,Math.PI*.5));
+    if(!lod)for(const d of sides)m.sweep([[x+.027*d,.007,nose-.007,.005,back],
+      [x+.024*d,.006,nose+.063,.0035,accent],[x+.014*d,.021,nose+.31,.002,accent],
+      [x,.031,nose+.484,.0003,pearl]],5,true);
   }
   if(key==='abyssal_stargazer'||key==='lantern_koi'){
     stroke(m,[[0,ry*.765,.247],[0,ry+.142,.337],[0,ry+.164,.519],[0,ry+.063,.611]],.012,fin,6);

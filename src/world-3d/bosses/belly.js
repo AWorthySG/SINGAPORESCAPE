@@ -27,7 +27,7 @@ export function throat(m,knots,cream) {
   const rows=coarse||knots.length>7?knots:spine(knots);
   const left=n*3/8,right=n*5/8;
   const belly=m.paint?.(cream)?.mid??cream;
-  const shadow=shade(belly,.762),shine=shade(belly,1.159),rim=shade(belly,.911);
+  const shadow=shade(belly,.721),shine=shade(belly,1.098),rim=shade(belly,.842);
   let previous;
   for(let i=0;i<rows.length;i++){
     const [x,y,z,r,c]=rows[i],a=rows[i-1]||rows[i],b=rows[i+1]||rows[i];
@@ -38,7 +38,7 @@ export function throat(m,knots,cream) {
     const current=ring.map(([s,t],j)=>{
       const ux=s*edge-t*tip*v,uy=-s*tip-t*edge*v,uz=t*w;
       const under=j>=left&&j<=right;
-      const relief=coarse?1:under?1.017+.021*Math.sin(i*2.094):
+      const relief=coarse?1:under?1.031+.053*Math.sin(i*2.094):
         1+.026*Math.cos(j*1.571-i*3.142);
       const f=r*relief;
       return [x+f*ux,y+f*uy,z+f*uz,ux+slope*tip*w,uy+slope*edge*w,uz+slope*v];
@@ -56,7 +56,11 @@ export function throat(m,knots,cream) {
             const lip=k===left||k===right;
             col=lip?rim:coarse?belly:index%3===0?shadow:index%3===1?shine:belly;
           }else if(!coarse&&!back&&(k+2*index)%4===0)col=ridge;
-          m.vertex(...points[k],col);
+          const v=points[k];
+          if(!coarse&&inside){
+            const lift=index%3===0?-.192:index%3===1?.218:0;
+            m.vertex(v[0],v[1],v[2],v[3],v[4]+lift,v[5],col);
+          }else m.vertex(...v,col);
         };
         row(previous,j,i-1);row(previous,j+1,i-1);row(current,j+1,i);
         row(previous,j,i-1);row(current,j+1,i);row(current,j,i);
