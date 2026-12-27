@@ -1,6 +1,7 @@
 import { Mesh } from '../preview-3d/mesh.js';
 import { bindMesh, program, uniforms, viewpoint } from '../preview-3d/paint.js';
 import { inHazard } from '../game/bossmech.js';
+import { jobStation,queueField } from './jobFields.js';
 import { jobPosition } from '../game/jobs/index.js';
 import { skillPreviewLabel } from '../render/skillPreview.js';
 import { directions } from './directions.js';
@@ -147,7 +148,10 @@ export class Marks {
     const f=game.classField;
     if (f&&game.tickCount<f.until) {
       if (f.kind==='smoke') this.ring(f.x+.5,f.y+.5,f.radius,0xb192f4,.081);
-      if (f.kind==='queue') this.arrow(f.x+.5,f.y+.5,f.x2+.5,f.y2+.5,sun);
+      if (f.kind==='queue') {
+        this.line(f.x+.5,f.y+.5,f.x2+.5,f.y2+.5,.095,sun);
+        queueField(this.scene,f);
+      }
     }
     const at=!game.aim&&!game.pvpScene&&!game.arenaDuel&&jobPosition(game);
     if (at) {
@@ -155,8 +159,7 @@ export class Marks {
       if (at.kind==='signal') this.square(at.x,at.y,2,c);
       if (at.kind==='pickup') for (const r of [1,6]) this.square(at.x,at.y,r,c);
       this.ring(at.x+.5,at.y+.5,.316,c,.084);
-      this.scene.overlay.tag(view.project(at.x+.5,at.y+.5,.205),
-        at.kind==='tripod'?'Tripod':at.kind==='signal'?'Signal':'Pickup',5,'friend');
+      jobStation(this.scene,at);
     }
     for (const h of game.hazards||[]) this.hazard(h);
     if (game.aim&&p.alive) this.aim(game.aim);

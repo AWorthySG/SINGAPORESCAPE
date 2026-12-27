@@ -173,6 +173,10 @@ export function tape(m,length,pulse,c=red){
 export function queue_marshal(m,o){
   const {t,v,hit,slot}=o;
   if(slot==='C'||slot==='T'){
+    if(o.field==='queue'){
+      ripple(m,.332+.497*t,.031,.102*v,slot==='T'?mint:gold);
+      return;
+    }
     const d=(slot==='T'?.491:.756)*ease(t,0,.389);
     m.group(0,.023,.687,Math.PI/2,()=>{
       for(const s of sides)m.group(0,0,d*s,0,()=>barrierPost(m),v);
