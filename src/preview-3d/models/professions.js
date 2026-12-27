@@ -1,3 +1,4 @@
+import { produce, pullCoffee } from './market.js';
 import { socket } from './contact.js';
 import {spellPages} from './offhand.js';
 import {carryGuard} from './shields.js';
@@ -110,11 +111,11 @@ function wok(m,p,motion) {
   const block=motion==='lid', chop=motion==='tap';
   const after=ease(t,.53,.722)-ease(t,.722,1);
   const plane=(hit%2?1:-1)*(r-after);
-  const pan=[-.428+.332*k,.549+(serve?.302:block?.281:.111)*k-.07*r,.211+.193*k];
+  const pan=[-.428+.332*k,.549+(serve?.193:block?.081:.071)*k-.07*r,.211+.193*k];
   const turner=[.454-.403*k+.113*plane,.587+.237*r+.16*k,.264+.412*k];
   arm(m,-1,pan,trim);arm(m,1,turner,gold);
   m.group(...pan,.365+(stir?.947:.452)*plane,()=>implementInHand(m,p.id,p),1,
-    (block?-1.147:serve?-.526:-.233)*k+.185*r,-.414*plane);
+    (block?-.826:serve?-.386:-.192)*k+.185*r,-.414*plane);
   m.group(...turner,-.576,()=>otherTool(m,p.id),1,.668+(chop?1.367:.947)*k-.551*r,.336*plane);
 }
 
@@ -183,11 +184,6 @@ function grip(m,p,motion) {
     wrist[1]-=.069;
     wrist[2]+=.067;
   }
-  if (id==='kopitiam_barista') {
-    wrist[0]+=.099*(1-k);
-    wrist[1]+=.109*(1-k);
-    wrist[2]+=.344*(1-k);
-  }
   if (motion==='reel'||motion==='pull'||motion==='haul') wrist[2]+=.325*r;
   const yaw=(winding||spread?-.923:turn?-.631:-.298)*arc*(spread||.74)+.159*(1-a);
   const base=id==='zealot'?2.78:uprightTool?.006:.267;
@@ -202,9 +198,9 @@ function grip(m,p,motion) {
     const h=b*Math.cos(inclin)-z*Math.sin(inclin), d=b*Math.sin(inclin)+z*Math.cos(inclin);
     return [wrist[0]+a*Math.cos(yaw)+d*Math.sin(yaw),wrist[1]+h,wrist[2]-a*Math.sin(yaw)+d*Math.cos(yaw)];
   };
-  const textbook=id==='tuition_teacher',florist=id==='florist',crate=id==='durian_seller',weight=id==='personal_trainer';
+  const textbook=id==='tuition_teacher',florist=id==='florist',weight=id==='personal_trainer';
   const edge=d=>laptop?touch(.241*d,-.061,.124):textbook?touch(.174*d,.014,.099):
-    florist?touch(.189*d,.021,.018):crate?touch(.267*d,-.031,.022):weight?touch(.099*d,-.01,0):wrist;
+    florist?touch(.189*d,.021,.018):weight?touch(.099*d,-.01,0):wrist;
   arm(m,-1,edge(-1),trim);
   m.group(...wrist,yaw,()=>{
     implementInHand(m,id,p);
@@ -222,9 +218,6 @@ function grip(m,p,motion) {
   if (id==='financial_advisor'&&(count||motion==='press')){
     const tap=.02*Math.sin(27*t);
     hand=touch(.146-.103*k,.12+tap,.099+.066*(1-k));
-  }
-  if (id==='kopitiam_barista') {
-    hand=[wrist[0]+.428,Math.max(.26,wrist[1]-.387-.163*k),wrist[2]+.109];
   }
   if(textbook)hand=touch(.241-.072*k,.033+.062*k,.162+.071*k);
   // Keep a supporting hand under a book, crate or second tool. On
@@ -249,6 +242,8 @@ function grip(m,p,motion) {
 }
 export function jobPose(m,p) {
   const motion=routine(p);
+  if(p.id==='durian_seller')return produce(m,p);
+  if(p.id==='kopitiam_barista')return pullCoffee(m,p);
   if (p.id==='hawker') wok(m,p,motion);
   else if (p.id==='ns_regular'||p.id==='firefighter'||p.id==='event_photographer') aim(m,p,motion);
   else grip(m,p,motion);

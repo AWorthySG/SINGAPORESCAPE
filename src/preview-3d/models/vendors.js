@@ -201,7 +201,7 @@ export function vendor(m,id,p,{time,t,slot,ready:r,release:k}){
   if(fixed[id])return rigid(m,'vendor:'+id+':'+p.id,m=>fixed[id](m,p));
   switch(id){
     case 'fisher':return fishing(m,p,t,k,r,slot);
-    case 'hawker':return wok(m,p,k);
+    case 'hawker':return wok(m,p,slot==='C'?0:k);
     case 'tailor':return distaff(m,p,k);
     case 'barber':return clippers(m,p,k,r);
     case 'kopitiam_barista':return kopi(m,p,k);
