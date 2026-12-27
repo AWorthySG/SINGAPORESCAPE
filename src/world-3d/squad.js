@@ -130,7 +130,8 @@ export function squad(game,m,s,time,width,height) {
   const scale=f.size/unit/Math.max(model.h,model.w*.782);
   const sway=calm?0:Math.sin(pi*f.attack)*.143;
   const facesLeft=f.x>s.width*.627;
-  const yaw=facesLeft?-1.086:-.135;
+  const yaw=facesLeft?(f.id==='merlion'?-.797:f.id==='mangrove_hydra'?-.513:
+    f.id==='night_safari_tiger'?-.669:-1.086):-.135;
   lanes(m,s,point,unit);
   s.floor=m.count;
   m.group(bx+Math.sin(yaw)*sway,0,bz+Math.cos(yaw)*sway,yaw,()=>{

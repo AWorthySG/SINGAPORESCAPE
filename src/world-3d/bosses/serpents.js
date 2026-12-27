@@ -1,3 +1,4 @@
+import { mangroveHydra } from './mangrove.js';
 import { rig, joint, anchor, bead, crown, eyes, spike, badge, gem, shade, bell, blossom, arc, rosette,
   pink, teal, gold, brass, gleam, pearl, cream, dark, red, slate, ice, sides, moss, leaf, flame, toe } from './forms.js';
 import { sails } from '../creatures/drakes.js';
@@ -244,7 +245,7 @@ export const serpentsBosses={
   my_jetty_serpent:rig(serpent,1.176,1.107,0x1b8043,0xb1d531,gold),
   id_songket_weaver:rig(dragon,1.351,1.391,0x159683,0xf9c447,cream),
   reservoir_serpent:rig(serpent,1.105,1.16,0x71b035,0xc1e34a,pink),
-  mangrove_hydra:rig(serpent,1.18,1.203,0x749a2c,0xbad44c,gold),
+  mangrove_hydra:mangroveHydra,
   eclipse_hydra:rig(serpent,1.193,1.201,0x521d59,0x9755bc,pink),
   ubin_quarry_python:rig(serpent,1.161,1.089,0x837362,0xb5a68c,moss),
   krait_matriarch:rig(serpent,1.078,1.124,0x28263b,0xf4b925,gold),
