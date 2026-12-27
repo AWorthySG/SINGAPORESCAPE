@@ -1,3 +1,4 @@
+import { posedHero,poseDetails } from './photoPose.js';
 import { visiting, callout } from './social/island.js';
 import { myReaction } from './social/guests.js';
 import { headlights } from './lanterns.js';
@@ -91,12 +92,13 @@ export function prepareHero(scene,frame,dt) {
     state.y=elevation(game.world,state.x,state.z);
     state.life=diving.hop/TILE-.118-.173*diving.depth;
   }
-  if(vehicle&&p.alive)headlights(scene,state);
+  if(vehicle&&p.alive&&!game.photoMode)headlights(scene,state);
   scene.heroPos=state;
   scene.locations.set(p,state);
 }
 export function drawHero(scene) {
-  const {game,heroPos:p,figures,view,shadows,overlay}=scene;
+  const {game,heroPos,figures,view,shadows,overlay}=scene;
+  const p=game.photoMode?posedHero(scene,heroPos):heroPos;
   const {x,y,z,yaw,scale}=p;
   if (!game.player.alive) return;
   const riding=p.vehicle&&p.classId!=='delivery_rider';
@@ -116,7 +118,8 @@ export function drawHero(scene) {
       }
     }
   } else figures.group(x,y+p.life,z,yaw,()=>hero(figures,p),scale);
-  callout(scene,x,z,p);
+  if(p.photoFx)poseDetails(scene,p);
+  if(p===heroPos)callout(scene,x,z,p);
   if (game.shadowCloneActive()&&!p.gather) {
     const a=shadowPoint(p);
     figures.group(a.x,y+p.life,a.z,a.yaw,()=>shadowTwin(figures,()=>hero(figures,p)),a.scale);

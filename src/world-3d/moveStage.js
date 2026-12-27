@@ -37,7 +37,7 @@ function space(width,height,yaw,tilt,focal,y,x,z){
   const eye=[x-forward[0]*8,y-forward[1]*8,z-forward[2]*8];
   return {parallelView:true,width,height,focal,right,up,forward,eye};
 }
-function animation(s,elapsed){
+export function animation(s,elapsed){
   const id=s.classId;
   const {kit}=s,weapon=kit.weaponType,dual=kit.dual;
   const move=s.move;

@@ -1,3 +1,5 @@
+import {postcardPoses} from './postcardPoses.js';
+
 // The viewfinder handles its own gestures. A drag never selects a monster,
 // accepts a journey or hands a stale tap back to the world after capture.
 export function postcardCamera(photo) {
@@ -24,7 +26,7 @@ export function postcardCamera(photo) {
   button('−','Zoom out',v=>v.magnify(1.176));
   button('+','Zoom in',v=>v.magnify(.85));
   button('Portrait','Turn towards your character',v=>{
-    v.angle=v.face(); v.zoom=4.51; v.tilt=.149;
+    v.angle=v.still?.angle??v.face(); v.zoom=4.51; v.tilt=.149;
     v.changed();
   });
   const clear=button('Clear view','Show your character through nearby scenery',v=>{
@@ -37,6 +39,7 @@ export function postcardCamera(photo) {
     clear.textContent=v.clearSight?'Clear view ✓':'Clear view';
   }
   button('Reset','Restore the angle from before the postcard',v=>{v.restore(v.postcard); label(v);});
+  const poses=postcardPoses(photo,button,active);
   function measure(){
     const [a,b]=fingers.values();
     return b?{x:(b.x+a.x)/2,y:(b.y+a.y)/2,len:Math.max(16,Math.hypot(b.x-a.x,b.y-a.y))}:a;
@@ -76,6 +79,7 @@ export function postcardCamera(photo) {
   return {
     start() {
       const view=game.camera?.view3d;
+      poses.close();
       if(view&&!view.postcard)view.postcard=view.snapshot();
       if(view)label(view);
       el.classList.toggle('pm-spatial',!!view);
@@ -83,6 +87,7 @@ export function postcardCamera(photo) {
     },
     stop() {
       const view=game.camera?.view3d;
+      poses.reset(view);
       if(view?.postcard) {
         const original=view.postcard; view.postcard=null;
         view.restore(original);

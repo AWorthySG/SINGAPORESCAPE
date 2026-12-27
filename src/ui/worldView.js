@@ -63,6 +63,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     redraw();
   }
   function flat() {
+    if(game.photoMode&&renderer.three)game.photoCamera?.close();
     rememberCamera();
     const previous=renderer.three;
     renderer.three=null;
