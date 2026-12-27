@@ -68,8 +68,8 @@ function dot(m,x,y,a,b,c,z=.012) {
   const pt=i=>face(x+Math.cos(i*tau/16)*a,y+Math.sin(i*tau/16)*b,z);
   for (let i=0;i<16;i++) m.tri(face(x,y,z+.003),pt(i),pt(i+1),c);
 }
-function expression(m,hurt,brim) {
-  m.lathe(shape,28,true);
+function expression(m,hurt,brim,driver) {
+  m.lathe(shape,28,true,true);
   // Warmth where the little face meets the collar and the soft cast
   // shadow immediately below a hat. Leave the eyes and smile untouched.
   const v=m.data;
@@ -79,11 +79,13 @@ function expression(m,hurt,brim) {
     const side=Math.max(0,Math.min(1,(x-.174)*4.1));
     const top=Math.max(0,Math.min(1,(y-1.057)*3.94));
     const shade=brim*(.14*top+.076*side)+.123*collar;
-    v[i+6]*=1-.81*shade;
-    v[i+7]*=1-shade-.036*side;
-    v[i+8]*=1-.66*shade-.035*side;
+    // The ivory in the portraits turns to peach around the temples.
+    const amber=Math.min(1,Math.max(0,(1.48-y)*1.62));
+    v[i+6]*=1-.51*shade;
+    v[i+7]*=.995-.061*amber-.93*shade-.077*side;
+    v[i+8]*=.927-.183*amber-.964*shade-.139*side;
   }
-  const fill=hurt?0xff7659:0xff9c9c;
+  const fill=hurt?0xff7659:0xff9290;
   stroke(m,[face(0,1.184),face(0,1.25),face(0,1.307)],.023,ink,7,true);
   stroke(m,[face(-.058,1.251),face(.058,1.251)],.021,ink,7,true);
   for (const d of sides) {
@@ -93,7 +95,10 @@ function expression(m,hurt,brim) {
       eye.push(face(d*.158+.075*Math.sin(a),1.05+.067*Math.cos(a)));
     }
     stroke(m,eye,.022,ink,7,true);
-    dot(m,d*.249,.97,.085,.067,fill);
+    if(driver){
+      dot(m,d*.246,.964,.076,.068,ink);
+      dot(m,d*.246,.966,.058,.051,fill,.017);
+    } else dot(m,d*.249,.97,.085,.067,fill);
     for (let i=-1;i<=1;i++) {
       const x=d*.245+i*.034;
       stroke(m,[face(x-.011,.952,.021),face(x+.013,.985,.021)],.0065,0xf86b88,4);
@@ -119,7 +124,8 @@ export function smile(m,hurt=0) {
   const p=m.sleeve;
   const brim=m.attire?.helmPattern||p?.cut==='field'||p?.ceremonial||p?.id==='pistoler'?1:
     p?.id==='novice'||p?.id==='monk'||!p?0:.65;
-  rigid(m,(hurt>.15?'blush/':'smile/')+brim,part=>expression(part,hurt>.15,brim));
+  const driver=p?.id==='grab_driver';
+  rigid(m,(hurt>.15?'blush/':'smile/')+brim+(driver?'/driver':''),part=>expression(part,hurt>.15,brim,driver));
 }
 
 export function boots(m,stride,walking,bare=false,draw=null) {

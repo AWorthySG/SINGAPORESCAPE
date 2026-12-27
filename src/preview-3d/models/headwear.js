@@ -1,3 +1,4 @@
+import {mitre,wrap} from './folds.js';
 import {visor,ridge,crest,headband,enchanted} from './crests.js';
 import {peakCap,forageCap,weave,bikeHelmet} from './workcaps.js';
 import { stetson } from './millinery.js';
@@ -73,23 +74,27 @@ function hairdo(m,id,hat,accent) {
   }
 }
 
-function hood(m,dark,cloth,edge) {
+function hood(m,id,dark,cloth,edge) {
   // The opening follows a pointed arch. The lining widens at the back,
   // wrapping the face without cutting into the expression.
-  const pt=(a,r,back,high)=>[
-    Math.sin(a)*r,1.013+high*Math.max(0,Math.cos(a))**1.9,
-    back+.052*Math.abs(Math.sin(a))];
-  const heights=[.26,.51,.52,.546,.553];
-  const widths=[.426,.418,.451,.49,.484],zs=[-.29,.149,.183,.155,-.112];
-  const colours=[dark,0xffe598,edge,cloth];
-  for (let i=-10;i<10;i++) {
-    const v=(s,j)=>pt(s*Math.PI/20,widths[j],zs[j],heights[j]);
-    for (let j=0;j<4;j++) m.quad(v(i,j),v(i+1,j),v(i+1,j+1),v(i,j+1),colours[j]);
+  const ranger=id==='ranger',rogue=id==='rogue';
+  const pt=(a,r,back,high)=>{
+    const sn=Math.sin(a),c=Math.max(0,Math.cos(a));
+    const arch=c**1.74*(1-.276*Math.abs(sn));
+    return [sn*r,1.014+high*arch,back+.043*Math.abs(sn)];
+  };
+  const heights=[.28,.539,.553,.589,.61,.593,.477];
+  const widths=[.426,.431,.445,.472,.493,.488,.426],zs=[-.285,.153,.214,.196,.146,-.09,-.218];
+  const colours=[dark,dark,ranger?gold:edge,rogue?0xab3786:cloth,cloth,dark];
+  const v=(s,j)=>pt(s*Math.PI/28,widths[j],zs[j],heights[j]);
+  for (let i=-14;i<14;i++) {
+    for (let j=0;j<6;j++) m.quad(v(i,j),v(i+1,j),v(i+1,j+1),v(i,j+1),colours[j]);
+    m.rod(...v(i,2),...v(i+1,2),.009,rogue?0xffc8c2:ranger?gleam:edge,5);
   }
   m.ellipsoid(0,1.127,-.189,.445,.429,.26,cloth,18,9);
   for (const d of sides) {
     m.ellipsoid(d*.401,.983,-.044,.092,.301,.247,cloth,12,6);
-    stroke(m,[[.401*d,.82,.187],[d*.438,1.03,.23],[d*.403,1.17,.213]],.023,edge);
+    stroke(m,[[.401*d,.82,.187],[d*.445,1.03,.249],[d*.401,1.17,.239]],.021,ranger?gold:edge);
   }
 }
 
@@ -117,17 +122,18 @@ function helm(m,id,hat,cloth,edge) {
   if (hat==='horns'||hat==='kabuto') {
     for (const d of sides) {
       const horn=hat==='horns';
-      const root=horn?[.279*d,1.372,0]:[0,1.383,.345];
-      const pts=horn?[root,[.439*d,1.391,0],[.526*d,1.48,0],[.514*d,1.582,0],[.473*d,1.687,0]]:
-        [root,[.177*d,1.389,.328],[.269*d,1.485,.316],[.268*d,1.594,.299],[.236*d,1.664,.293]];
-      for (let i=0;i<4;i++) {
-        const [x,y,z]=pts[i],[a,b,c]=pts[i+1],r=(horn?.106:.059)*(1-i*.218);
-        const h=Math.hypot(a-x,b-y,c-z);
-        m.group(x,y,z,Math.atan2(a-x,c-z),()=>m.frustum(0,h/2,0,r,i===3?0:r*.83,h+.009,
-          horn?(i?pearl:0xd49458):gold,10),1,Math.acos((b-y)/h));
+      if (horn) {
+        m.curve([[.279*d,1.372,0,.107,0xd49458],[.439*d,1.391,0,.082,pearl],
+          [.526*d,1.48,0,.068,pearl],[.514*d,1.582,0,.049,pearl],[.473*d,1.687,0,0]],10);
+      } else {
+        m.curve([[0,1.484,.316,.068,gold],[.158*d,1.504,.307,.06,gold],
+          [.263*d,1.587,.293,.051,gold],[.296*d,1.694,.275,.032,gold],[.273*d,1.803,.267,0]],10);
+        m.curve([[0,1.496,.381,.011,gleam],[.144*d,1.518,.363,.012,gleam],
+          [.243*d,1.59,.344,.008,gleam],[.29*d,1.732,.3,0]],5);
       }
     }
     badge(m,0,1.421,.347,.084,gold);
+    if(hat==='kabuto')bead(m,0,1.465,.371,.04,brass);
   }
 }
 
@@ -163,9 +169,10 @@ function cap(m,id,hat,dark,main,edge) {
     m.block(0,1.46,.322,.154,.164,.052,brim);
     badge(m,0,1.463,.357,.056,gleam);
   } else if (id==='grab_driver') {
-    m.ellipsoid(0,1.471,.32,.076,.086,.028,gold);
-    bead(m,0,1.484,.343,.038,0x076764);
-    m.tri([-.066,1.462,.34],[0,1.371,.345],[.063,1.462,.34],gold);
+    m.ellipsoid(0,1.502,.32,.076,.076,.028,gold);
+    m.tri([-.071,1.476,.343],[0,1.369,.359],[.071,1.476,.343],gold);
+    bead(m,0,1.509,.342,.04,0x065957);
+    bead(m,-.009,1.518,.368,.017,0x7efbd3);
   } else if (id==='wildlife_rescuer') {
     for (const d of [-1,0,1]) bead(m,d*.043,1.509-Math.abs(d)*.028,.317,.021,ink);
     bead(m,0,1.433,.323,.036,ink);
@@ -181,7 +188,7 @@ export function headwear(m,id,[dark,main,edge,hat]) {
   if (['officer','cap','straw','conical','hardhat','rescue','boonie','cycle','western','beret','marshal'].includes(hat))
     return cap(m,id,hat,dark,main,edge);
   if (hat==='hood') {
-    hood(m,dark,main,edge);
+    hood(m,id,dark,main,edge);
     if (id==='zealot') {
       m.ellipsoid(.287,1.395,.233,.064,.126,.045,0xff6b14);
       m.ellipsoid(.28,1.36,.264,.049,.083,.032,gleam);
@@ -191,38 +198,47 @@ export function headwear(m,id,[dark,main,edge,hat]) {
     const d=hat==='wizard'?1:-1;
     m.group(0,1.366,0,0,()=>enchanted(m,hat==='witch',main,dark),1,0,-.067*d);
   }
-  if (hat==='mitre'||hat==='fez') {
-    const whiteHat=hat==='mitre';
+  if (hat==='mitre') mitre(m);
+  if (hat==='fez') {
     m.lathe([[1.305,.315,.309,brass,0,-.028],[1.34,.337,.321,gold,0,-.024],
-      [1.402,.314,.31,main,0,-.022],[whiteHat?1.589:1.523,whiteHat?.352:.237,.259,gold,0,whiteHat?-.066:0],
-      [whiteHat?1.62:1.545,whiteHat?.36:.231,.252,main,0,whiteHat?-.063:0],[1.688,0,0]],20,true);
-    if (whiteHat) {
-      m.block(0,1.526,.299,.045,.153,.038,brass,.009);
-      m.block(0,1.552,.305,.129,.04,.037,gold,.009);
-    } else bead(m,0,1.683,0,.059,gold);
+      [1.402,.314,.31,main,0,-.022],[1.523,.237,.259,gold],
+      [1.545,.231,.252,main],[1.673,.092,.085,main],[1.688,0,0]],20,true);
+    bead(m,0,1.683,0,.059,gold);
   }
-  if (hat==='ribbon'||hat==='turban'||hat==='chef') {
-    const c=hat==='turban'?main:red;
-    m.group(0,1.313,0,0,()=>{
-      m.lathe([[-.07,.376,.346,dark,0,-.063],[-.045,.382,.35,c,0,-.061],
-        [.025,.348,.334,hat==='turban'?edge:0xff5a56,0,-.055],
-        [.052,.323,.311,c,0,-.049],[.071,.242,.232]],24,true);
-      bead(m,-.34,-.031,-.037,.091,c);
-      for (const d of sides) m.group(-.435,-.043,-.125,0,()=>m.ellipsoid(0,0,0,.138,.057,.065,c,10,5),1,0,.26+d*.44);
-    },1,0,hat==='turban'?.294:-.035);
-    if (hat==='turban') m.ellipsoid(0,1.378,-.078,.32,.211,.278,main);
+  if (hat==='turban') wrap(m,dark,main,edge);
+  if (hat==='ribbon'||hat==='chef') {
+    m.lathe([[1.257,.366,.336,dark,0,-.068],[1.276,.384,.355,red,0,-.065],
+      [1.355,.356,.334,0xff524f,0,-.053],[1.379,.328,.311,red,0,-.043],
+      [1.387,.259,.231]],26,true,true);
+    bead(m,-.362,1.291,.028,.09,red);
+    for(const d of sides){
+      m.curve([[-.356,1.285,.025,.041,0x9b193a],[-.448,1.297+.049*d,-.021,.074,red],
+        [-.522,1.315+.105*d,-.077,.051,red],[-.559,1.319+.133*d,-.112,0]],9);
+      m.rod(-.413,1.291+.038*d,.059,-.509,1.315+.098*d,-.017,.009,0xff7e67,5);
+    }
     if (hat==='chef') m.group(.137,1.453,-.024,0,()=>{
       m.frustum(0,.058,0,.155,.185,.142,white);
       for (const i of [-1,0,1]) m.ellipsoid(i*.106,.156-.019*Math.abs(i),0,.102,.126,.139,white,10,6);
     },1,0,-.194);
   }
   if (hat==='wreath') {
-    m.ellipsoid(0,1.026,-.229,.463,.455,.248,hair,18,9);
-    for (const d of sides) {
-      for (let i=0;i<4;i++) m.ellipsoid(d*(.394+.018*i),1.069-.143*i,-.05,.106,.274,.169,i%2?0x6d351f:hair,10,6);
-      leaves(m,d*.284,1.335,.153,.68);
+    m.ellipsoid(0,1.059,-.232,.469,.441,.268,hair,20,11);
+    for(let j=-5;j<=5;j++){
+      const a=.288*j,x=Math.sin(a),z=Math.cos(a),t=Math.abs(j)/5;
+      const c=j%2?0x6e351d:0x602b20;
+      m.curve([[.242*x,1.391,-.149*z-.023,.084,hair],[.388*x,1.159,-.336*z-.088,.111,c],
+        [.421*x,.867,-.359*z-.084,.112,c],[.446*x,.55,-.397*z-.073,.092,c],
+        [.49*x,.391-.065*t,-.417*z-.052,.062,hair],[.525*x,.33-.09*t,-.403*z-.071,0]],8);
+      m.curve([[.45*x,1.171,-.42*z-.088,.003,0x964e2b],[.493*x,1.032,-.45*z-.084,.016,0x964e2b],
+        [.557*x,.697,-.486*z-.081,0]],5);
     }
-    for (let i=-3;i<=3;i++) flower(m,i*.104,1.473-i*i*.016,.153,.085,[0xf7457d,0xffbb43,white][Math.abs(i)%3]);
+    for(const d of sides) {
+      leaves(m,d*.302,1.327,.167,.875);
+      leaves(m,d*.17,1.422,.154,.712);
+    }
+    for(let i=-3;i<=3;i++)m.group(i*.111,1.493-i*i*.015,.202-Math.abs(i)*.019,i*.271,()=>{
+      flower(m,0,0,0,i?.099:.111,[white,0xffab33,0xf44175,white][Math.abs(i)]);
+    },1,-.197);
   }
   if (hat==='flower'||hat==='daisy') {
     leaves(m,.232,1.368,.156,.78);

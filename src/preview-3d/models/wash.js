@@ -36,6 +36,7 @@ export function wash(part,key){
   }
   const size=Math.max(x1-x0,y1-y0,z1-z0);
   if(size<.071)return;
+  const wardrobe=key.startsWith('suit/')||key.startsWith('cap/')||key.startsWith('shoe/');
   const e=(n-3)/size;
   field.fill(0);
   for(let i=0;i<a.length;i+=27){
@@ -65,5 +66,16 @@ export function wash(part,key){
     a[i+6]*=tint;
     a[i+7]*=tint-deep*.048;
     a[i+8]*=1-deep*.681;
+    if(wardrobe) {
+      // Follow the upper-left highlight on the painted cloth, keeping the
+      // dyed shadows saturated. Applied only on creation of a cached part.
+      const t=(a[i+1]-y0)/(y1-y0||1);
+      const spread=(a[i]-x0)/size;
+      const shine=Math.max(0,t*.91-spread*.38-.35)*(1-up);
+      const fall=(1-t)*.104;
+      a[i+6]=Math.min(1,a[i+6]*(1-.64*fall)+shine*.32);
+      a[i+7]=Math.min(1,a[i+7]*(1-fall)+shine*.227);
+      a[i+8]=Math.min(1,a[i+8]*(1-.58*fall)+shine*.163);
+    }
   }
 }

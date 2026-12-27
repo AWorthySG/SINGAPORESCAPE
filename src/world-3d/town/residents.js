@@ -18,15 +18,7 @@ function outfit(m,s,guard) {
   const dark=shade(c,.62);
   if (s.skin) human(m,s,guard);
   else {
-    const first=m.count;
     smile(m);
-    // The town paintings use warm ivory under the hat and amber at the feet.
-    for(let i=first*9+6;i<m.count*9;i+=9) {
-      if(m.data[i]<.89||m.data[i+1]<.81)continue;
-      const warm=Math.max(0,1.41-m.data[i-5]);
-      m.data[i+1]*=.985-.124*warm;
-      m.data[i+2]*=.93-.336*warm;
-    }
     localHead(m,s);
   }
   if(fit(m,s)||specialCoat(m,s))return;
