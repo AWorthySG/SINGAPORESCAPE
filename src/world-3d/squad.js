@@ -1,3 +1,4 @@
+import { retaliation,threat } from './social/attacks.js';
 // All positions are the footprints of the existing formation. Project them
 // to one ground plane so a warning keeps its target through a resize.
 import { sharedKit } from './social/guests.js';
@@ -55,38 +56,6 @@ function ward(m,t) {
     });
   }
 }
-function retaliation(m,id,t,d) {
-  if(t<=0||t>=1)return;
-  // The salvo arrives as the shrinking warning touches the player's ring.
-  const water=id==='merlion',vine=id==='mangrove_hydra';
-  const core=water?0x78dffa:vine?0x93cd4b:0xff935d;
-  const edge=water?0xeaffff:vine?0xffeda3:0xffebab;
-  const wide=d*.164;
-  for(let i=-1;i<=1;i++) {
-    const spread=d*.121*i;
-    if(vine) {
-      const tip=.3+Math.sin(t*pi)*1.09;
-      let x=spread,z=.167;
-      for(let j=1;j<=6;j++){
-        const u=j/6;
-        const rx=spread+Math.sin(u*3.487*i+t*3.18)*.125,rz=.163-u*.315;
-        m.rod(x,(u-1/6)*tip,z,rx,u*tip,rz,(1.21-u)*.086,core,6);
-        if(j%2)m.rod(rx,u*tip,rz,rx+i*.202,u*tip+.093,rz-.066,.051,edge,4);
-        x=rx;z=rz;
-      }
-    } else if(water) {
-      const v=t*.956;
-      const y=(1-v)*.94+2.52*v*(1-v);
-      m.ellipsoid(spread*.66,y,2.5*(1-v),.126,.116,.212,core,7,4);
-      for(let j=1;j<5;j++)fleck(m,spread*.66,y+j*.053,2.5*(1-v)+j*.155,.07,.089,j%2?edge:core);
-    } else {
-      const h=1.617-1.51*t;
-      m.rod(spread-.174,h+.26,-.323,spread+.266,h-.085,.227,.065,core,5);
-      m.rod(spread-.161,h+.252,-.272,spread+.311,h-.08,.294,.033,edge,5);
-    }
-    if(t>.573)fleck(m,spread*1.11,.3,.197+wide,.121*(1-t),.573*(1-t),edge);
-  }
-}
 function pose(game,p,time,calm) {
   const {classId,u,skillId,hits,walk=0}=p;
   const cls=CLASS_BY_ID[classId];
@@ -126,15 +95,34 @@ export function squad(game,m,s,time,width,height) {
   if(!model)return null;
   const unit=Math.max(13,s.height/9,s.width/31);
   const point=(x,y)=>[(x-s.width*.5)/unit,(y-s.height*.5)/(unit*sn)];
-  const [bx,bz]=point(f.x,f.y);
+  let [bx,bz]=point(f.x,f.y);
   const scale=f.size/unit/Math.max(model.h,model.w*.782);
   const sway=calm?0:Math.sin(pi*f.attack)*.143;
   const facesLeft=f.x>s.width*.627;
-  const yaw=facesLeft?(f.id==='merlion'?-.797:f.id==='mangrove_hydra'?-.513:
+  let yaw=facesLeft?(f.id==='merlion'?-.797:f.id==='mangrove_hydra'?-.513:
     f.id==='night_safari_tiger'?-.669:-1.086):-.135;
+  let leap=0;
+  if(!calm){
+    const victim=team.find(p=>p.threat&&['pounce','leap'].includes(p.threat.key));
+    if(victim){
+      const {dt,key}=victim.threat;
+      const [x,z]=point(victim.x,victim.y),distance=Math.hypot(x-bx,z-bz);
+      const start=key==='leap'?254:354;
+      const rise=Math.max(0,Math.min(1,(start+dt)/start));
+      const back=Math.max(0,Math.min(1,(dt-41)/338));
+      const sail=Math.sin(rise*pi*.5)**2*Math.cos(back*pi*.5)**2;
+      const slide=sail*Math.max(0,1-scale*.674/(distance||1));
+      const turn=Math.atan2(x-bx,z-bz)-yaw;
+      yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*sail*.742;
+      if(facesLeft)yaw=Math.max(-1.374,Math.min(-.147,yaw));
+      leap=(Math.sin(rise*pi)+Math.sin(back*pi)*.44)*scale*.236;
+      bx+=(x-bx)*slide;bz+=(z-bz)*slide;
+      if(sail>0)m.ellipsoid(bx,.041,bz,.369*scale,.026,scale*.319,0x584b6c,12,4);
+    }
+  }
   lanes(m,s,point,unit);
   s.floor=m.count;
-  m.group(bx+Math.sin(yaw)*sway,0,bz+Math.cos(yaw)*sway,yaw,()=>{
+  m.group(bx+Math.sin(yaw)*sway,leap,bz+Math.cos(yaw)*sway,yaw,()=>{
     creature(m,model,n,time,0,calm?0:f.attack,f.hurt||0);
   },scale);
   for(const p of team) {
@@ -161,7 +149,8 @@ export function squad(game,m,s,time,width,height) {
       if(p.guard&&!p.down)m.group(0,0,0,p.dir,()=>ward(m,time));
       if(!calm) {
         effects(m,p,p.rig,(bx-x)/size,(bz-z)/size,p.dir,scale*model.h*.511/size);
-        if(p.incoming)m.group(0,0,0,p.dir,()=>retaliation(m,f.id,p.incoming,length));
+        const danger=p.threat&&threat(p.threat.key,p.threat.dt,p.threat.blocked);
+        if(danger)m.group(0,0,0,p.dir,()=>retaliation(m,danger,length,scale*model.h/size));
       }
     },size);
   }

@@ -70,8 +70,11 @@ function markAction(run,now,team){
       const p=f.players[i],was=old.players[i],lost=was.hp-p.hp;
       if(lost>0)team[i].hurt=Math.max(team[i].hurt,1-age/259);
       if(lost&&age<814)reports.push({diff:-lost,age,who:i});
-      if(danger&&was.hp&&danger.targets.includes(p.id)&&was.guardUntil>=f.now&&age<875)
-        reports.push({label:'Block',age,who:i});
+      if(danger&&was.hp&&danger.targets.includes(p.id)){
+        const blocked=was.guardUntil>=f.now;
+        if(blocked&&age<875)reports.push({label:'Block',age,who:i});
+        if(age<=420&&(!team[i].threat||team[i].threat.dt< -550))team[i].threat={key:danger.key,dt:age,blocked};
+      }
     }
   }
   return {incoming,reports};
@@ -99,7 +102,7 @@ export function formationFrame(run,r,w,h,time,calm=false){
     return {x:px,y:py,home:[startX,startY],size:layout.size,kit:actor.kit,visitor:p.id,classId:p.cls,guard,
       marked:!!target,covered:!!target&&p.guardUntil>=warning.hitsAt,down:!p.hp,walk:Math.sin(walking*Math.PI),
       facing:angle*(.573+.427*focus),hurt:0,ammo:actor.ammo,roundId:actor.roundId,
-      incoming:target?clamp(1-(warning.hitsAt-now)/392):0,
+      threat:target?{key:warning.key,dt:now-warning.hitsAt,blocked:guard&&p.guardUntil>=warning.hitsAt}:null,
       ...(move||{}),u:active?age:0};
   });
   const {incoming,reports}=markAction(run,now,team);

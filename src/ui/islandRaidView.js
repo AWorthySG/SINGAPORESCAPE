@@ -166,7 +166,7 @@ function fighter(ctx, frame, slot, p, index) {
     const w = raid.warning;
     const t = ratio(w.hitsAt - now, w.hitsAt - w.startedAt);
     ring(ctx, x, y, l.size * (.46 + .27 * t), guard ? '#b4ffff' : '#ffd88a');
-    slot.incoming = { at: w.hitsAt, blocked: p.guardUntil >= w.hitsAt };
+    slot.incoming = { key:w.key, at: w.hitsAt, blocked: p.guardUntil >= w.hitsAt };
   } else if (slot.incoming && raid.now < slot.incoming.at) {
     slot.incoming = null; // a broken cast cannot land
   }
@@ -191,7 +191,8 @@ function fighter(ctx, frame, slot, p, index) {
       hurt:slot.delta < 0 ? ratio(235-elapsed,235) : 0,
       walk:active && a.close && (age < 160 || age > 323) && !calm ? 1 : 0,
       ...(active ? { ...a.model, u } : null),
-      incoming:next && now <= next && target ? ratio(370-(next-now),370) : 0,
+      threat:next && now-next<=420 ? { key:slot.incoming.key, blocked:slot.incoming.blocked,
+        dt:raid.now<next?Math.min(-1,now-next):now-next } : null,
     });
     if (slot.delta && elapsed < 880) frame.subject.numbers.push([slot.delta,x,y-l.size*.87-(calm?0:elapsed/44),l.size]);
     return;
