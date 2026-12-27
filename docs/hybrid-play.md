@@ -12,6 +12,12 @@ Use [the online adventure](https://adventure.a-worthy.com/) for a shared charact
 - Normal roaming monsters, town raids and gathering sites are personal. Players can see each other travelling and working. Party bosses have shared health and the Arena runs live matches.
 - On a device without WebGL the adventure remains playable in 2.5D. Your character can still join players using 3D.
 
+## World zoom
+
+Use **−** and **+** below the minimap to see more of the surrounding area or look closer. Press the percentage between them to return to **100%**. Open **Settings → Display → World zoom** for a slider. The separate **1×** control changes only the minimap.
+
+On a computer, scroll over the world. On a phone, pinch in to see more or spread your fingers to look closer. The world changes size while the interface stays readable. In 3D you keep the same camera position and angle. In 2.5D you keep the current tilt. Each view remembers its own zoom on this device.
+
 ## Movement
 
 | Action | Touch | Computer |
