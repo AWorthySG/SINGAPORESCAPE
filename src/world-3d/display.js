@@ -1,5 +1,7 @@
 // Read-only models for the field guide. A subject belongs to one open page,
 // never to a creature in the world. No attacks, target locks or item changes.
+import { raidRelic } from './social/relics.js';
+import { compareStands } from './items/comparison.js';
 import { lineup } from './social/lineup.js';
 import { duet } from './social/duet.js';
 import { plan } from './ports/plan.js';
@@ -129,11 +131,15 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   if(s.type==='simulator')return simLane(m,s,time,yaw,tilt,width,height);
   if(s.type==='awakening')return awakeningTrial(game,m,s,time,yaw,tilt,width,height);
   if(s.type==='sport')return sport(game,m,s,width,height);
+  if(s.type==='tradepair'||s.type==='gear'&&s.mode==='pair'){
+    return compareStands(m,s,time,yaw,tilt,width,height);
+  }
   if(s.type==='lineup')return lineup(game,m,s,time,yaw,tilt,width,height);
   if(s.type==='duet')return duet(game,m,s,time,yaw,tilt,width,height);
   if(s.type==='squad')return squad(game,m,s,time,width,height);
   if(s.type==='drill')return rehearsal(game,m,s,time,width,height);
-  if(s.type==='nursery')nursery(m,s,time);
+  if(s.type==='raidRelic')raidRelic(m,s.id,time);
+  else if(s.type==='nursery')nursery(m,s,time);
   else if(s.type==='dish')plateModel(m,s,time);
   else if(s.type==='guest')hawkerGuest(m,s,time);
   else if(s.type==='songbird')birdStand(m,s,time);

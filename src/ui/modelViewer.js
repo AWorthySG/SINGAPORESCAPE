@@ -167,7 +167,7 @@ export function showModel(after,game,subject,opts={}) {
     switcher.classList.add('model-fitting');
     switcher.setAttribute('role','group');
     switcher.setAttribute('aria-label','Outfit preview');
-    const current=()=>subject.mode==='worn'?subject.worn:subject.mode==='find'?null:subject.id;
+    const current=()=>subject.mode==='pair'?'pair':subject.mode==='worn'?subject.worn:subject.mode==='find'?null:subject.id;
     const original=caption.textContent;
     let trying=false;
     const button=key(switcher,'Try on',()=>{trying=!trying;fitMode(true);});
@@ -175,6 +175,13 @@ export function showModel(after,game,subject,opts={}) {
     action.setAttribute('aria-label','Action in the fitting preview');
     const reverse=key(switcher,'Back view',()=>spin.face(Math.PI),'Show the back of the outfit');
     const poses=new Map([[subject.id,fitting]]);
+    if(subject.pieces&&subject.worn){
+      const before=view.fitting(subject.worn,subject.slot);
+      const compatible=before&&before.classId===fitting.classId;
+      const actions=compatible?fitting.actions.filter(([id])=>before.actions.some(row=>row[0]===id)):[];
+      poses.set('pair',compatible?{...fitting,pair:[before,fitting],actions,
+        name:fitting.name,item:'Equipped on left · Compared on right',initial:'idle'}:null);
+    }
     const poseTime=()=>running?0:subject.action==='attack'||subject.action==='work'?.565:.755;
     action.onchange=()=>{
       subject.action=action.value;
@@ -214,7 +221,7 @@ export function showModel(after,game,subject,opts={}) {
       }else draw();
       queue();
     };
-    switcher.hidden=!current();
+    switcher.hidden=!current()||current()==='pair'&&!poses.get('pair');
     action.hidden=reverse.hidden=true;
     button.setAttribute('aria-pressed','false');
     caption.before(switcher);

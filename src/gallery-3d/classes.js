@@ -124,6 +124,7 @@ function teamSkills(root,api){
     b.title=step.description||step.detail;
   }
   const group=el(root,'div','pillset');
+  key(group,'Arrange party',()=>api.visit(byKey.get('hall/party'),[row.id,cls]));
   key(group,'Swap order',()=>api.visit(byKey.get('class/'+cls),'team/'+row.id+'/'+boss.id));
   key(group,'Replay',()=>viewer.preview());
   effectKeys(root,api,true);

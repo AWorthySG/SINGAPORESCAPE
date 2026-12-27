@@ -353,12 +353,19 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
       root.querySelector('.model-view')?.remove();
       if(ui.game.camera?.view3d?.portrait) {
         const item=getItem(id);
-        const other=data.worn&&data.worn!==id?data.worn:null;
-        const modes=other?[['candidate','Comparing'],['worn','Equipped']]:null;
-        const captions={candidate:item.name+' · Drag to rotate'};
-        if(other)captions.worn=getItem(other).name+' · Drag to rotate';
-        showModel(picker,ui.game,{type:'gear',mode:'candidate',id,slot:data.slot,worn:other,name:item.name,modes,captions},
-          {angle:item.equip?.slot==='weapon'?-.918:-.463,caption:captions.candidate});
+        const other=data.worn&&(data.worn!==id||data.wornQuality!==data.quality)?data.worn:null;
+        const modes=other?[['pair','Side by side'],['worn','Equipped'],['candidate','Comparing']]:null;
+        const candidate=qualityName(id,data.quality);
+        const captions={candidate:candidate+' · Drag to rotate'};
+        if(other){
+          const current=qualityName(other,data.wornQuality);
+          captions.worn=current+' · Drag to rotate';
+          captions.pair='Left · '+current+' (equipped)   /   Right · '+candidate;
+        }
+        const pieces=other?[{type:'gear',id:other,q:data.wornQuality},{type:'gear',id,q:data.quality}]:null;
+        const mode=pieces?'pair':'candidate';
+        showModel(picker,ui.game,{type:'gear',mode,id,slot:data.slot,worn:other,name:item.name,modes,captions,pieces},
+          {angle:item.equip?.slot==='weapon'?-.918:-.463,caption:captions[mode]});
       }
       // One tap to put it on, when you carry this copy and can wear it: the
       // comparison used to end in "Back", then a hunt through the bag for it.

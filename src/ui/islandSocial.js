@@ -24,7 +24,7 @@ function trading(parent, send, game) {
           parent.append(help);
           renderCharacterReceipts(parent, game.tradeReceipts);
         }
-        current = mode === 'character' ? createCharacterTrade(parent, send, game) : createTradeView(parent, send);
+        current = mode === 'character' ? createCharacterTrade(parent, send, game) : createTradeView(parent, send, game);
         parent.scrollTop = 0;
       }
       current.update(mode === 'character' ? data.trade : data);

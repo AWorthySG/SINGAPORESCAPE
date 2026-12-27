@@ -1,3 +1,4 @@
+import { exchangeArt } from './tradeModels.js';
 import { ITEMS } from '../data/items.js';
 import { qualityName, QUALITY } from '../game/loot.js';
 import { EXCHANGE_LINES, exchangeStock, normaliseOffer } from '../game/characterExchange.js';
@@ -233,10 +234,11 @@ function picker(root, draft, game, post, back) {
 export function createCharacterTrade(parent, send, game) {
   const root = el(parent, 'section', 'ct-trade');
   root.setAttribute('aria-label', 'Bag and bank exchange');
-  let trade, draft, review = false, ticker, banner = '';
+  let trade, draft, review = false, ticker, banner = '', exhibit, art={};
 
   function render() {
     clearInterval(ticker);
+    exhibit?.remove();exhibit=null;
     root.replaceChildren();
     const shown = trade;
     const { id, rev, peer, incoming, offer: giving, theirOffer: getting, dest, status } = shown;
@@ -287,6 +289,7 @@ export function createCharacterTrade(parent, send, game) {
       offer(root, 'You give', giving, shown.confirmed, false);
       offer(root, 'You receive', getting, shown.theyConfirmed, true, dest);
       if (status === 'settling') return;
+      exhibit=exchangeArt(game,root,giving,getting,dest,art);
       if (giving.some(row => ITEMS[row.id]?.equip) || getting.some(row => ITEMS[row.id]?.equip)) {
         el(root, 'small', '', 'Equipment keeps its quality. Mastery, refinements, glyphs and enchantments stay with their owners.');
       }
@@ -330,12 +333,13 @@ export function createCharacterTrade(parent, send, game) {
       if (trade?.id === next.id && trade.rev === next.rev && trade.status === next.status &&
           trade.confirmed === next.confirmed && trade.theyConfirmed === next.theyConfirmed) return;
       const revised = trade?.id === next.id && trade.status === 'open' && next.rev !== trade.rev;
+      if(trade?.id!==next.id||revised)art={};
       if (trade?.id !== next.id || next.status !== 'open' || next.confirmed) draft = null;
       if (!trade || trade.id !== next.id || revised || next.confirmed || next.status !== 'open') review = false;
       banner = revised && next.status === 'open' ? 'Offer updated. Check both sides again before confirming.' : '';
       trade = next;
       render();
     },
-    destroy() { clearInterval(ticker); trade = null; root.remove(); },
+    destroy() { clearInterval(ticker);exhibit?.remove();trade = null; root.remove(); },
   };
 }

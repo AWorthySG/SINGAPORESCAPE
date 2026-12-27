@@ -1,3 +1,4 @@
+import { setupHall } from './hall.js';
 import { greetings } from '../preview-3d/models/greeting.js';
 import { selectLot } from './ports.js';
 import { assemble,byKey } from './catalogue.js';
@@ -50,6 +51,7 @@ function openGallery(){
   function visit(row,pose) {
     api.row=row;api.tab='skills';api.slot='weapon';
     const s=api.s=select(row,row.job?savedKit(row.id):null);
+    if(s.type==='lineup')setupHall(s,Array.isArray(pose)?pose:null,savedKit);
     if(row.job){
       api.classId=row.id;
       const moves=['idle','attack','walk','ride','foot','dodge','path/0','path/1','path/2',...Object.keys(greetings).map(k=>'greet/'+k),...row.job.skills.map(a=>a.id)];

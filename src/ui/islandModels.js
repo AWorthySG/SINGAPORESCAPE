@@ -30,7 +30,8 @@ export function islandExhibit(game,parent,entries,title,memory={}){
   picker.hidden=entries.length<2;
   stage.append(fallback);
   bar.append(caption,replay);
-  panel.append(summary,picker,stage,label,note,bar);
+  const options=text('div',null,'is-art-options');
+  panel.append(summary,picker,options,stage,label,note,bar);
   parent.append(panel);
   function stop(){
     model?.stop();
@@ -39,17 +40,28 @@ export function islandExhibit(game,parent,entries,title,memory={}){
   function draw(){
     stop();
     if(!panel.open)return;
-    current=entries[picker.selectedIndex]||entries[0];
+    const row=entries[picker.selectedIndex]||entries[0];
+    if(row!==current){
+      current=row;
+      options.replaceChildren();
+      for(const filter of row.filters||[]){
+        const label=text('label',filter.name),select=text('select');
+        for(const [name,id] of filter.values)select.add(new Option(name,id));
+        select.value=String(filter.value??0);
+        select.onchange=()=>{filter.value=Number(select.value);draw();};
+        label.append(select);options.append(label);
+      }
+    }
     const subject=current.make();
     if(!subject){panel.hidden=true;return;}
-    label.textContent=current.heading||current.title;
-    note.textContent=current.text||'';
-    note.hidden=!current.text;
+    label.textContent=subject.heading||current.heading||current.title;
+    note.textContent=subject.description||current.text||'';
+    note.hidden=!note.textContent;
     caption.textContent='Drag to turn';
     replay.hidden=!!current.still;
     const combo=subject.type==='duet';
     const fit=subject.type==='gear'&&subject.fit;
-    const duration=combo?subject.period:current.duration??4.72;
+    const duration=combo?subject.period:current.still?0:current.duration??4.72;
     const tilt=combo?.421:fit?.181:current.tilt??.242;
     model=activityModel(game,fallback,subject,{
       width:588,height:combo?387:current.height||321,yaw:combo?.065:fit?fit.angle:current.yaw??-.091,tilt,

@@ -1,5 +1,6 @@
 // Browse the same public catalogues as the game. No save, engine, remote
 // account or content pack is created just to view a figure.
+import { LOOT } from '../arena/islandLoot.js';
 import { listPorts,portTable } from './ports.js';
 import { ROSTER } from '../preview-3d/classes.js';
 import { wardrobes } from '../preview-3d/models/wardrobe.js';
@@ -21,7 +22,7 @@ import { bossPartBonuses } from '../data/bossPartBonuses.js';
 import { SUMMIT_PHASES } from '../data/summitCombat.js';
 
 export const book={
-  class:'Classes',work:'Life skills',boss:'Bosses',animal:'Wildlife',people:'Townsfolk',pet:'Pets',
+  class:'Classes',hall:'Raid hall',work:'Life skills',boss:'Bosses',animal:'Wildlife',people:'Townsfolk',pet:'Pets',
   rail:'MRT stations',port:'Towns and villages',guard:'Town guards',trail:'Hidden trails',armour:'Equipment',stock:'Items',
 };
 export const training={world:{station:()=>null},combatMode:()=>null,player:{},playMs:0};
@@ -57,6 +58,8 @@ export function assemble(){
     const keywords=[job.weapon,...job.skills.map(x=>x.name),...paths.flatMap(x=>[x.name,x.finisher])].join(' ');
     add('class',job.id,job.name,human(job.style),job.desc,{job,paths,keywords,accent:colour(wardrobes[job.id][1])});
   }
+  add('hall','party','Party portrait','Planning','Arrange up to four classes and explore their team skills without joining an island.',{keywords:'guild party combos lineup portrait team'});
+  for(const [id,it] of Object.entries(LOOT))add('hall',id,it.name,id==='token'?'Currency':'Raid relics',it.bonus,{loot:it});
   for(const [id,d] of Object.entries(NPCS)){
     if(!speciesFor({npcId:id,def:d}))continue;
     const section=d.boss||d.worldBoss?'boss':d.attackable?'animal':'people';
@@ -90,13 +93,18 @@ export function assemble(){
   }
   const az=(a,b)=>a.name.localeCompare(b.name,'en',{numeric:true});
   for(const [category,rows] of collections) {
-    if(category==='class'||category==='trail')continue;
+    if(category==='class'||category==='trail'||category==='hall')continue;
     if(category==='boss'||category==='animal')rows.sort((a,b)=>a.level-b.level||az(a,b));
     else rows.sort(az);
   }
 }
 export function subjectOf(row) {
   const {section,id,name,def,stop,landmark}=row;
+  if(section==='hall'){
+    if(id==='party')return {type:'lineup',name,members:['pistoler','staff_nurse','knight','wizard']
+      .map((cls,i)=>({cls,ready:i>0,online:true,leader:i===0}))};
+    return {type:'raidRelic',name,id};
+  }
   if(section==='port')return portTable(row.place);
   if(section==='rail'){
     const street=landmark?['station','landmark']:['station'];

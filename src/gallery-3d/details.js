@@ -1,3 +1,4 @@
+import { hallPage } from './hall.js';
 import { portDetails } from './ports.js';
 import { ITEMS } from '../data/items.js';
 import { gearStatValue,STAT_LABELS } from '../game/gear.js';
@@ -97,6 +98,7 @@ export function details(root,api){
   if(row.section==='port')return portDetails(root,api);
   el(root,'h2','',row.name);
   if(row.note)el(root,'p','',row.note);
+  if(row.section==='hall')return hallPage(root,api,savedKit);
   if(s.type==='animal')return creature(root,api);
   if(row.section==='pet')return pet(root,api);
   if(row.section==='armour')return equipment(root,api);
