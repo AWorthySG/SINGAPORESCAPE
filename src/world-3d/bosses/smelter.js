@@ -1,6 +1,7 @@
 import {joint,bead,loop,shade,sides,slate,red,gold,brass,pearl,cream,wood,ice,gem,flame} from './forms.js';
 import {gaze,blush,frown,ink,sculpture} from './finish.js';
 
+import {gaussPlate,horseshoe,maskPlate} from './lodestone.js';
 const steel=0x97a2b6,flash=0xffc538;
 function ore(m,x,y,z,w,h,d,c,n=8){
   m.ellipsoid(x,y,z,w,h,d,c,n,5);
@@ -29,10 +30,7 @@ function shoulders(m,p,s,chip){
       if(s.iron||s.effigy){
         m.block(0,0,0,.341,.26,.348,c,.058);
         if(s.iron){
-          m.rod(.076*d,.084,-.018,.113*d,.217,-.066,.067,steel,8);
-          m.rod(.096*d,.194,-.051,.146*d,.291,-.119,.084,slate,8);
-          m.rod(.137*d,.269,-.103,.148*d,.291,-.117,.087,steel,8);
-          m.block(0,.017,.128,.292,.204,.138,shade(c,1.21),.042);
+          gaussPlate(m,d,c);
         }else{
           m.block(d*.021,0,.149,.186,.17,.078,k,.032);
           jewel(m,d*.021,0,.194,.096,gold);
@@ -81,7 +79,8 @@ function plate(m,p,s){
       m.rod(d*.017,.038,.213,d*.171,.095,.169,.024,s.iron?steel:c,7);
     }
     if(s.iron){
-      m.block(0,-.103,.172,.21,.104,.129,steel,.029);
+      maskPlate(m,c);
+      m.block(0,-.103,.172,.231,.125,.129,steel,.029);
       for(let i=-1;i<=1;i++)m.box(i*.054,-.103,.238,.021,.061,.012,ink);
     }else{
       for(let j=-1;j<=1;j++)m.group(.076*j,.088,-.023,0,()=>{
@@ -107,22 +106,16 @@ function plate(m,p,s){
     m.ellipsoid(0,-.078,.217,.043,.027,.01,jaw,10,6);
   }else frown(m,0,-.067,.2,.046);
 }
-function magnet(m){
-  const rows=[];
-  for(let i=0;i<=10;i++){
-    const a=Math.PI*i/10;
-    rows.push([Math.cos(a)*.124,0,-.123*Math.sin(a),.055,red]);
-  }
-  m.sweep(rows,7);
-  for(const d of sides){
-    m.block(.12*d,0,.052,.093,.097,.141,red,.012);
-    m.block(.12*d,0,.148,.097,.102,.064,steel,.008);
-  }
-}
 function gauntlet(m,p,s,d,chip){
   const {c,k}=p;
   m.rod(0,0,-.166,0,0,-.03,.101,s.slag?steel:c,9);
-  if(s.iron&&!chip)return magnet(m);
+  if(s.iron&&!chip){
+    m.rod(0,0,-.122,0,.013,.065,.124,ink,11);
+    m.rod(0,0,-.098,0,0,-.051,.132,steel,12);
+    m.rod(0,0,-.047,0,0,.011,.113,brass,12);
+    m.group(0,0,.148,0,()=>horseshoe(m),1,.865);
+    return;
+  }
   if(s.effigy||s.rune||s.smith){
     m.block(0,0,0,.283,.21,.251,c,.042);
     if(chip)return;
@@ -169,7 +162,7 @@ export function construct(m,p){
     const h=.091+.091*Math.max(d*step,0),x=d*.179,z=.121*step*d;
     const boot=chip=>{
       m.rod(.126*d,height-.097,0,x,h,z,.096,s.iron?slate:c,8);
-      if(s.slag||s.iron)m.frustum(x,h+.074,z,.097,.105,.037,s.slag?k:steel,10);
+      if(s.slag||s.iron)m.frustum(x,h+.084,z,.098,.107,.043,s.slag?k:gold,10);
       m.block(x,h,z+.063,.254,.181,.297,c,.05);
       if(!chip){
         if(s.effigy)m.block(x,h-.054,z+.066,.252,.064,.301,gold,.013);
@@ -186,7 +179,12 @@ export function construct(m,p){
     },1,.166*drive);
     const core=chip=>{
       if(s.iron||s.effigy||s.rune){
-        jewel(m,0,-.061,.261,.113,chip?slate:s.iron?red:s.rune?ice:0x22b3ef);
+        if(s.iron){
+          m.block(0,-.066,.212,.268,.142,.13,slate,.036);
+          m.block(0,-.069,.275,.215,.104,.052,chip?slate:gold,.026);
+          m.block(0,-.044,.305,.116,.057,.018,ink,.006);
+          if(!chip)m.block(0,-.041,.317,.091,.021,.008,0xf47926,.004);
+        }else jewel(m,0,-.061,.261,.113,chip?slate:s.rune?ice:0x22b3ef);
         return;
       }
       if(s.smith||s.slag)m.block(0,-.114,.223,.198,.158,.106,ink,.026);
@@ -203,8 +201,8 @@ export function construct(m,p){
     for(const d of sides){
       const hard=d<0,slam=drive*(hard?1:.502);
       const x=d*(.388+.046*prep-.161*slam);
-      const h=-.069+.044*step*d+.196*prep+.124*slam;
-      const z=.185-.176*prep+.371*slam;
+      const h=(s.iron?-.026:-.069)+.044*step*d+.196*prep+.124*slam;
+      const z=(s.iron?.237:.185)-.176*prep+.371*slam;
       const fist=chip=>{
         m.rod(.271*d,.093,0,.391*d,h+.053,z-.179,.102,c,8);
         m.rod(.391*d,h+.053,z-.179,x,h,z,.106,s.slag?steel:c,9);
@@ -213,9 +211,9 @@ export function construct(m,p){
           if(chip)return;
           if(s.slag)m.sweep([[0,.02,.143,.054,flash],[.019*d,-.097,.19,.031,k],[.022*d,-.207-.043*beat,.184,.021,gold]],7);
           if(s.smith&&hard)m.group(0,0,0,0,()=>hammer(m,c,k),1,.109+1.619*drive-.664*prep,.287);
-        },1,-.342*prep+.23*slam,(s.effigy?.743:s.iron?.512:.071)*d);
+        },1,-.342*prep+(s.iron?-.314:.23)*slam,(s.effigy?.743:s.iron?.287:.071)*d);
       };
-      if(hard||s.slag)joint(m,p,hard?1:2,x,h,z,.143,fist);else fist(false);
+      if(hard||s.slag)joint(m,p,hard?1:2,x,h,z+(s.iron?.141:0),s.iron?.187:.143,fist);else fist(false);
     }
     if(s.slag)for(const d of sides) {
       const x=.163*d;

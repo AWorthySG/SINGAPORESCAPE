@@ -131,7 +131,12 @@ function sound(m,p) {
             bead(m,0,.012,.076,.023,brass);
           });
         }
-        m.sweep([[0,.211,-.138,.111,c],[0,.354,-.198,.07,slate],[0,.486,-.324,.001,c]],7);
+        m.curve([[0,.211,-.138,.111,c],[0,.333,-.189,.078,c],[0,.438,-.284,.038,c],[0,.483,-.391,.001,slate]],9);
+        if(!b){
+          m.curve([[0,.206,.278,.012,brass],[0,.257,.107,.03,brass],[0,.273,-.063,.024,gold],
+            [0,.256,-.243,.034,brass],[0,.208,-.38,.015,gold]],7);
+          for(let j=-2;j<=2;j++)bead(m,0,.302-.018*j*j,-.042+.109*j,.021,j%2?cream:slate);
+        }
         for(const d of sides)for(let i=-1;i<=1;i++){
           if(d>0&&b&&i===0)continue;
           const x=d*(.311-.05*i*i),z=.236*i;
@@ -181,18 +186,31 @@ function sound(m,p) {
           for(const d of sides) bead(m,.048*d,.011,.243,.018,slate);
           if(!b)for(let i=-1;i<=1;i++)leaf(m,0,-.086,.214,.461*i,.199,moss,-.211);
         }else{
-          m.ellipsoid(0,-.083,.136,.217,.153,.117,dark,10,5);
-          m.ellipsoid(0,-.161-.047*prep,.117,.233,.081,.106,k,9,6);
-          if(!b)for(let j=-2;j<=2;j++)for(const d of sides) spike(m,.067*j,-.069+.088*d,.223-.012*j*j,.041,.09,cream,d>0?3.14:0);
+          const open=.038*prep+.012*beat;
+          m.ellipsoid(0,-.093,.151,.234,.184,.123,dark,14,8);
+          m.ellipsoid(0,.07,.171,.174,.056,.146,c,13,7);
+          m.ellipsoid(0,-.232-open,.143,.217,.074,.151,k,14,8);
+          for(const d of sides){
+            m.curve([[d*.24,-.093,.054,.042,slate],[d*.206,.011,.117,.044,0xa7b7cc],
+              [d*.129,.045,.267,.031,pearl],[0,.065,.309,.025,cream]],8);
+            m.curve([[d*.221,-.127,.094,.041,slate],[d*.167,-.223-open,.214,.042,0x829bbf],
+              [d*.078,-.259-open,.266,.03,pearl],[0,-.26-open,.271,.018,cream]],8);
+            m.ellipsoid(d*.222,-.084,.102,.044,.056,.057,brass,9,6);
+            bead(m,d*.236,-.077,.131,.031,gold);
+          }
+          if(!b)for(let j=-3;j<=3;j++)for(const d of sides){
+            const z=.293-.013*j*j;
+            spike(m,.06*j,d>0?.037-.006*j*j:-.201-open+.005*j*j,z,.034,j%2?.079:.064,cream,d>0?Math.PI:0);
+          }
         }
       };
       visors(m,p,shark);
       joint(m,p,shark?1:2,0,-.007,.207,.128,bite);
-      if(shark) joint(m,p,2,0,-.064,.358,.119,b=>{
+      if(shark) joint(m,p,2,.071,-.087,.351,.16,b=>{
         if(b)return;
-        m.group(0,-.086,.291+.127*drive,0,()=>{
+        m.group(.038,-.087,.354+.079*drive,.343-.242*drive,()=>{
           magnet(m,p);
-        },1,-.061,.362);
+        },1,-.076,.072);
       });
     });
   },1,-.079*prep+.137*drive);
