@@ -20,6 +20,7 @@ import { neighbourhood } from './city/neighbourhood.js';
 import { vista } from './city/vistas.js';
 import { stationModel } from './rail/index.js';
 import { portModel } from './ports/index.js';
+import { worldCollapse } from './ports/fall.js';
 import { siegeDetails, shudder } from './ports/siege.js';
 import { place, fallen } from './places.js';
 
@@ -82,7 +83,7 @@ function drawObject(scene,o,decor) {
       if (lod) instances.put('shoal/'+seedOf(id)%3,m=>shoal(m,o,0),x,y,z,yaw+clock*.58);
       else mesh.group(x,y,z,yaw,()=>shoal(mesh,o,game.reduceMotion?0:clock));
     }
-  } else if (o.siege?.hp===0) {
+  } else if (!port&&o.siege?.hp===0) {
     w=fw; h=o.siege.rebuilding?2:.61;
     cut=hidden(w,h,fd);
     instances.put('ruins/'+fw+'/'+fd+'/'+o.siege.rebuilding,m=>fallen(m,fw,fd,o.siege.rebuilding),x,y,z,0,1,0,cut);
@@ -166,7 +167,10 @@ function drawObject(scene,o,decor) {
     if (def.footprint||building||rail||type==='foodcounter') view.building(o,x,y,z,w,h,Math.min(rail?1.86:type==='foodcounter'?w*.672:fd,w));
     else view.hit('obj',o,front,width,height);
   }
-  if(o.siege)siegeDetails(scene,o,x,y,z,w,h,fw,fd,top,hot,target);
+  if(o.siege){
+    if(o.siege.hp===0)worldCollapse(scene,o,x,y,z,cut);
+    else siegeDetails(scene,o,x,y,z,w,h,fw,fd,top,hot,target);
+  }
   if (game.photoMode) return;
   if(id==='gate_shrine'&&game.waves?.active){
     const pct=game.waves.shrinePct();

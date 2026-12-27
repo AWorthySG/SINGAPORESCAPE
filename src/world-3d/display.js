@@ -219,13 +219,18 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   else if(s.type==='catch'&&hasCatchModel(s.id))catchModel(m,s.id,time);
   if(!m.count)return null;
   const {r,mid:centre,h}=s.bounds??=bounds(m,tilt);
-  const mid=s.host?centre+.184*h:centre;
+  const watch=s.type==='animal'&&s.id?.startsWith('watch_');
+  // A spear extends nearly two tiles in the thrust. A radius around the
+  // spear tip would halve the apparent height of the guard facing us.
+  const aside=watch&&s.mode==='attack'?Math.sin(yaw):0;
+  const mid=watch?.903:s.host?centre+.184*h:centre;
   const gain=s.type==='animal'?.806:s.type==='gear'&&s.zoom?1.334:.913;
-  const focal=s.host?height*1.423/h:gain*Math.min(width/(r*2),height/h);
+  const focal=watch?Math.min(width/(2.062+1.192*Math.abs(aside)),height/(2.189+.254*Math.abs(Math.sin(tilt)))):
+    s.host?height*1.423/h:gain*Math.min(width/(r*2),height/h);
   const c=Math.cos(tilt),v=Math.sin(tilt);
   const a=Math.cos(yaw),b=Math.sin(yaw);
   const right=[a,0,b],up=[v*b,c,-v*a],forward=[b*c,-v,-a*c];
-  const eye=up.map((n,i)=>mid*n-forward[i]*9);
+  const eye=up.map((n,i)=>mid*n-forward[i]*9+aside*.544*right[i]);
   if(s.type==='room') {
     const {dx,dz}=s.footprint;
     s.hit=(u,w)=>{

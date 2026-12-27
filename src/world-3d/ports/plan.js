@@ -46,8 +46,8 @@ function lot(game,row){
   const m=new Mesh();m.coarse=2;
   const plan=portModel(o,true,fieldModel(o,game,true));
   const [w,d]=o.def.footprint||[1,1];
-  if(stage===4)fallen(m,w,d,rebuilding);
-  else if(plan)m.group(0,0,0,0,()=>plan[0](m),plan[3]||1);
+  if(plan)m.group(0,0,0,0,()=>plan[0](m),plan[3]||1);
+  else if(stage===4)fallen(m,w,d,rebuilding);
   else m.block(0,.274,0,w*.91,.548,d*.918,0xf2b079);
   // The atlas is opened across short intervals. Only cache the current
   // damage band of a lot and let it go with the window.

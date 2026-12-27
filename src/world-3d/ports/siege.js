@@ -90,7 +90,7 @@ function brackets(m,x,y,z,w,d,c) {
 
 export function siegeDetails(scene,o,x,y,z,w,h,fw,fd,top,hot,target) {
   const {game,overlay,mesh,locations,now,calm}=scene,site=o.siege;
-  const building=site.target,fall=site.hp===0;
+  const building=site.target;
   if(building?.alive&&site.active) {
     // Aim at the visible face, not an invisible NPC in the doorway. The
     // existing server/engine target stays at that door for path finding.
@@ -108,19 +108,18 @@ export function siegeDetails(scene,o,x,y,z,w,h,fw,fd,top,hot,target) {
         status:site.burning?'Burning':'',priority:focus?10:4});
     }
   }
-  const born=fall?site.fallenAt:site.lastHit;
+  const born=site.lastHit;
   if(calm||born==null)return;
-  const t=(now-born)/(fall?680:265);
+  const t=(now-born)/265;
   if(t<=0||t>=1)return;
   const r=Math.min(1,w*.68);
-  for(let i=0;i<(fall?18:6);i++){
+  for(let i=0;i<6;i++){
     const a=i*2.371;
-    const s=(fall?.158:.088)*(1-.914*t)*r;
+    const s=.088*(1-.914*t)*r;
     const dx=(.201*w+.53*t)*Math.sin(a),dz=(.201*fd+.49*t)*Math.cos(a);
     const u=4*t*(1-t);
     mesh.group(x+dx,y+.069+u*(.319+.175*(i%4)),z+dz,t*i,()=>{
       mesh.box(0,0,0,1.974*s,1.13*s,1.15*s,[sand,teak,clay,brass][i%4]);
     },1,t*4,i*.421);
-    if(fall)mesh.ellipsoid(x+dx,y+.18*u,z+dz,s*2.149,s*1.773,s*2.173,sand,6,4);
   }
 }

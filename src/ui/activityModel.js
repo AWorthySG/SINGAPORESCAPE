@@ -20,7 +20,7 @@ export function activityModel(game,original,subject,opts={}) {
   const home=opts.yaw??-.265;
   let yaw=home,tilt=opts.tilt??.28;
   let started=gameNow(),last=-Infinity,alive=true,pending=false;
-  const limit=opts.duration??6;
+  const active=time=>time<(typeof opts.duration==='function'?opts.duration():opts.duration??6);
   const calm=motionOff(game,true);
   const api={update,stop,canvas,subject};
   function stop() {
@@ -39,7 +39,7 @@ export function activityModel(game,original,subject,opts={}) {
     }
     last=now;
     opts.onDraw?.(subject,canvas);
-    if(!calm&&!pending&&time<limit){
+    if(!calm&&!pending&&active(time)){
       pending=true;
       requestGameFrame(step);
     }
@@ -51,7 +51,7 @@ export function activityModel(game,original,subject,opts={}) {
     if(!canvas.isConnected||!original.isConnected||view!==game.camera?.view3d){stop();return;}
     const now=gameNow(),delay=game.lowFx||game.desktopEco?114:(opts.interval||52);
     if(now-last<delay||canvas.getClientRects().length===0) {
-      if((now-started)*.001<limit){pending=true;requestGameFrame(step);}
+      if(active((now-started)*.001)){pending=true;requestGameFrame(step);}
     } else draw(now);
   }
   function update(changes,restart=true) {

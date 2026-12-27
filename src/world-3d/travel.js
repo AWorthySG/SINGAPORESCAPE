@@ -3,6 +3,7 @@
 import { neighbourhood } from './city/neighbourhood.js';
 import { shopModel } from './city/shops.js';
 import { stationModel } from './rail/index.js';
+import { collapse } from './ports/fall.js';
 import { portModel } from './ports/index.js';
 import { fallen } from './places.js';
 import { fieldModel } from './field/index.js';
@@ -16,11 +17,12 @@ function frontage(game,s,mode){
   }
   const object=s.places[mode];
   if(!object)return;
+  const model=portModel(object,false,fieldModel(object,game,false));
+  if(model)return model;
   if(object.siege?.hp===0) {
     const [w,d]=object.def.footprint||[1,1];
     return [m=>fallen(m,w,d,object.siege.rebuilding),w,1.05];
   }
-  return portModel(object,false,fieldModel(object,game,false));
 }
 
 function kit(game,s,key) {
@@ -56,6 +58,7 @@ function town(m,buildings,t) {
 }
 
 export function travelModel(game,m,s,t) {
+  if(s.replay)return rebuildSequence(game,m,s,t);
   const mode=s.mode||'station';
   if(s.selected!==mode) {
     s.selected=mode;
@@ -67,4 +70,30 @@ export function travelModel(game,m,s,t) {
   if(mode==='street')return town(m,s.models,t);
   m.append(s.models[0].model);
   s.models[0].motion?.(m,t);
+}
+
+// Use detached copies of the selected address. Scrubbing the timeline
+// cannot burn a real building, consume supplies or move the repair clock.
+function rebuildSequence(game,m,s,t){
+  const index=t<.79?0:t<1.26?1:t<1.794?2:t<2.4?3:t<3.813?4:t<4.964?5:0;
+  const address=s.places.spot;
+  const cache=s.sequence??=[];
+  if(!cache[index]){
+    const site={...address,siege:{hp:[100,76,49,18,0,0][index],rebuilding:index===5}};
+    const plan=kit(game,{places:{spot:site}},'spot');
+    if(!plan)return;
+    cache[index]={...plan,site};
+  }
+  const {model,site,w,h,scale,motion}=cache[index];
+  const d=address.def.footprint?.[1]||1;
+  if(!s.bounds){
+    const intact=frontage(game,{places:{spot:{...address,siege:null}}},'spot');
+    const a=intact?.[1]||w,b=Math.max(intact?.[2]||h,w>2?2:1.287);
+    s.bounds={r:Math.hypot(a,d)*.52,mid:b*.432,h:b*1.117+d*.384};
+  }
+  const hit=[0,.79,1.26,1.794,2.4,3.813][index];
+  const u=Math.min(1,(t-hit)*3.4);
+  const shake=index&&index<4?.064*(1-u)*Math.sin(u*18.8):0;
+  m.group(shake,0,0,0,()=>{m.append(model);motion?.(m,t);},scale);
+  if(index===4)collapse(m,site,game,t-hit);
 }

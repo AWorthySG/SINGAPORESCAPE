@@ -1,3 +1,4 @@
+import { wreckage } from './ruins.js';
 import { condition, weather } from './siege.js';
 import { counterModels } from './counters.js';
 import { quarters } from './quarters.js';
@@ -20,6 +21,12 @@ export function portModel(o,lod,field=null) {
   const [draw,w,h,scale=1,motion]=spec||[field[0],field[1],field[2],1,field[4]];
   const stage=condition(o.siege?.hp??100);
   const cache=o.art+'/'+Number(lod)+'/'+stage+'/'+(field?.[3]||0);
+  if(stage===4){
+    const d=o.def.footprint?.[1]||1;
+    const rebuilding=!!o.siege.rebuilding;
+    const bake=m=>wreckage(m,p,draw,w,h,d,scale,rebuilding);
+    return [bake,w,rebuilding?w>2?1.954:1.26:Math.max(.677,Math.min(1.79,h*.698)),1,cache+'/'+Number(rebuilding)];
+  }
   const bake=m=>{
     const start=m.count;
     draw(m,p);

@@ -1,3 +1,4 @@
+import { motionOff } from './motion.js';
 import { activityModel } from './activityModel.js';
 import { raidBoard,boardPick,boardFace,refreshBoard,boardCondition,paintBoard } from './raidBoard.js';
 import { goToRaidObjective,goToRaidFoe } from '../game/townRaid.js';
@@ -66,8 +67,12 @@ export function tableOfStreets(ui,parent,place,buildings,tier,{raid=null,focus=n
     close.textContent=board.close?'Full plan':'Zoom in';
     inspect.disabled=!boardFace(r);
     inspect.textContent=face?'Back to plan':'Inspect model';
+    replay.hidden=!!raid||!r.site||motionOff(game,true);
+    replay.setAttribute('aria-pressed',String(!!board.face?.replay));
+    replay.textContent=board.face?.replay?'Stop preview':'Preview damage';
     caption.hidden=face;
     label(prompt,face?'Drag to turn the model.':raid?'Tap a marker to inspect. The fight continues.':'Drag to turn the plan. Tap a marker to inspect.');
+    if(board.face?.replay)label(prompt,'Preview only · Damage and five minutes of repairs shown in seconds.');
     label(item,r.name);
     label(goods,cargo(r));goods.hidden=!goods.textContent;
     pick.value=r.key;
@@ -75,7 +80,7 @@ export function tableOfStreets(ui,parent,place,buildings,tier,{raid=null,focus=n
   function select(r) {
     if(!r||r.gone||r.kind==='player')return;
     board.selected=r;
-    if(board.face)setFace();
+    if(board.face){setFace();display?.update({},true);}
     controls();refresh(true);
   }
   function step(dir){
@@ -92,7 +97,15 @@ export function tableOfStreets(ui,parent,place,buildings,tier,{raid=null,focus=n
   const inspect=button(tools,'Inspect model',()=>{
     if(board.face)board.face=null;
     else setFace();
-    display?.orbit?.face(board.face?-.393:0);controls();refresh(true);
+    display?.orbit?.face(board.face?-.393:0);display?.update({},true);controls();refresh(true);
+  });
+  const replay=button(tools,'Preview damage',()=>{
+    const play=!board.face?.replay;
+    setFace();
+    board.face.replay=play;
+    display?.orbit?.face(-.393);
+    display?.update({},true);
+    controls();refresh(true);
   });
   function order(){
     const r=board.selected,n=r.actor;
@@ -112,7 +125,7 @@ export function tableOfStreets(ui,parent,place,buildings,tier,{raid=null,focus=n
     refreshBoard(board);
     if(!display){
       display=activityModel(game,placeholder,board,{
-        width:928,height:584,yaw:0,tilt:.969,duration:0,
+        width:928,height:584,yaw:0,tilt:.969,duration:()=>board.face?.replay?5.48:board.face&&!raid?4:0,
         onDraw:(s,canvas)=>paintBoard(s,canvas.getContext('2d'),canvas.width,canvas.height),
         onStop:stop,
       });

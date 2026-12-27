@@ -72,7 +72,13 @@ export function portDetails(root,api){
       if(s.face)s.face=boardFace(r);
       update();
     });
-    el(root,'p','stat',boardCondition(r));
+    key(root,s.face?.replay?'Stop preview':'Preview damage and repairs',()=>{
+      const run=!s.face?.replay;
+      s.face=boardFace(r);
+      s.face.replay=run;
+      viewer.reset();viewer.seek(0);update();
+    },!!s.face?.replay);
+    el(root,'p','stat',s.face?.replay?'Preview only · 5 minutes of repairs shown in seconds.':boardCondition(r));
     if(r.loot){
       el(root,'h3','','Building supplies');
       for(const [id] of r.loot.goods)el(root,'p','',ITEMS[id].name);
