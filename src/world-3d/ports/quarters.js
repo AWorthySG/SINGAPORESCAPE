@@ -1,6 +1,6 @@
 import { sides, corners, base, stairs, plank, roof, templeRoof, pillar, archWindow, panes, lantern,
   cream, white, sand, clay, brick, red, teak, wood, gold, brass, sea, jade, steel, glass, navy, ochre,
-  stone, ink, cedar, badge, loop, crate, bead, rosette, blossom } from './masonry.js';
+  stone, ink, cedar, badge, loop, crate, bead, rosette, blossom, plantPot, leaf } from './masonry.js';
 import { rail, hull, awning, basket, cask } from './trade.js';
 
 export function wheel(m,x,y,z,r,c=teak) {
@@ -129,6 +129,34 @@ function kampung(m,p) {
   }
 }
 
+function guildPots(m,d) {
+  const x=d*1.271,z=1.227;
+  plantPot(m,x,.144,z,.176,teak);
+  m.frustum(x,.222,z,.142,.153,.046,sea,9);
+  for(let j=0;j<7;j++){
+    const a=2.395*j;
+    leaf(m,x,.303,z,a,.288,j%2?jade:0x7eae58,.681,.315);
+    if(!(j%2))blossom(m,x+.153*Math.cos(a),.449+.097*Math.sin(a),z+.123*Math.sin(a),.079,j%4?red:0xff7999);
+  }
+}
+function guildSide(m,p,d) {
+  m.group(d*1.783,0,-.046,d*Math.PI*.5,()=>{
+    for(let i=-1;i<=1;i++){
+      const x=i*.518;
+      archWindow(m,x,1.477,.014,.341,.663,jade,cream,false,p.lod);
+      archWindow(m,x,.351,.014,.343,.671,teak,sand,false,p.lod);
+      if(!p.lod){
+        for(let j=0;j<5;j++){
+          m.box(x,1.559+j*.073,.066,.278,.033,.048,sea);
+          m.box(x,.43+j*.078,.064,.278,.035,.07,wood);
+        }
+        badge(m,x,2.293,.039,.067,cream);
+      }
+    }
+    for(const y of [.266,1.23,2.39])m.box(0,y,.045,1.878,.084,.142,cream);
+    if(!p.lod)for(const y of [.169,1.15,2.311])m.box(0,y,.041,1.781,.047,.083,wood);
+  });
+}
 function guild(m,p) {
   base(m,3.94,2.796,stone);
   m.box(0,1.298,-.046,3.55,2.328,1.984,0xf2bc65);
@@ -144,6 +172,16 @@ function guild(m,p) {
       for(let i=-3;i<=3;i++) badge(m,i*.471,.268,1.214,.063,gold,4);
       lantern(m,.929,.902,1.286);
     });
+    guildSide(m,p,d);
+    if(!p.lod){
+      guildPots(m,d);
+      m.box(0,2.36,1.004,3.478,.086,.148,cream);
+      for(let i=-6;i<=6;i++)m.box(i*.258,2.447,1.042,.078,.119,.161,white);
+      for(let i=0;i<=5;i++)badge(m,d*(i+.5)*.258,1.262,1.196,.052,wood);
+      m.rod(.925*d,1.228,1.108,.925*d,1.21,1.308,.024,brass,6);
+      m.rod(.925*d,1.218,1.304,.925*d,.952,1.293,.016,teak,5);
+      if(d<0)lantern(m,-.927,.901,1.284);
+    }
     for(const a of sides)pillar(m,d*1.734,a,0,2.49,.124,sand,cream,false);
   }
   roof(m,2.483,3.887,2.506,.633,clay,brick,.671,p.lod);
@@ -256,6 +294,55 @@ function villageYard(m,p) {
   }
 }
 
+function loadBox(m,x,y,z,paint,lod){
+  m.box(x,y,z,.667,.357,.487,paint);
+  for(const i of sides){
+    m.box(x,y+.166*i,z,.683,.041,.513,steel);
+    m.box(x+.312*i,y,z,.041,.364,.508,ink);
+  }
+  if(lod)return;
+  for(const i of sides){
+    for(let k=-1;k<=1;k++)m.box(x+i*.338,y,z+k*.116,.023,.298,.039,steel);
+    for(let k=-2;k<=2;k++)m.box(x+k*.111,y,z+.251*i,.027,.297,.026,i>0?ink:steel);
+    m.box(x+i*.11,y,z+.279,.014,.311,.018,cream);
+    m.box(x+.094*i,y-.025,z+.292,.083,.026,.028,gold);
+  }
+  m.box(x+.223,y+.109,z+.281,.089,.051,.014,white);
+}
+function gantry(m,ship,lod) {
+  for(const d of sides){
+    m.box(0,1.804,d*.371,2.823,.074,.094,ink);
+    m.box(0,2.05,d*.371,2.803,.072,.085,ship?sand:steel);
+    if(lod)continue;
+    for(let i=-6;i<=6;i++){
+      const x=i*.193;
+      plank(m,x-.071,1.846,.387*d,x+.071,2.024,.387*d,.041,.068,i%2?ink:cream);
+    }
+    for(let i=0;i<3;i++)m.box(-.927+(i-1)*.151,2.235,.251*d,.119,.218,.03,glass);
+    m.box(-.927,2.463,0,.562,.052,.573,ink);
+    m.box(-.926+d*.252,2.254,0,.021,.207,.32,navy);
+    m.box(-.932,2.211+d*.107,.281,.479,.029,.046,cream);
+  }
+  if(lod)return;
+  const posts=ship?sides:[-1];
+  for(const s of posts){
+    for(let i=0;i<3;i++){
+      const y=.396+i*.146;
+      m.box(s*(1.131-i*.014),y,.481-i*.017,.187,.064,.223,i%2?gold:ink);
+    }
+    for(const t of sides){
+      const x=1.169*s,z=.507*t;
+      m.box(x,.226,z,.364,.04,.306,gold);
+      m.box(x,.05,z,.455,.106,.434,ink);
+      for(const a of sides)m.box(x+a*.134,.146,z+.217,.056,.047,.023,sand);
+    }
+    plank(m,s*1.033,1.32,.37,s*.653,1.793,.354,.067,.139,steel);
+  }
+  for(const k of sides)plank(m,-1.393,.257,.157*k,-1.228,2.296,.157*k,.021,.029,ink);
+  for(let i=1;i<=13;i++)m.box(-1.393+i*.0117,.238+.148*i,0,.039,.031,.331,gold);
+  m.frustum(-1.134,2.508,-.135,.064,.054,.082,red,7);
+  bead(m,-1.132,2.555,-.137,.038,0xffe485);
+}
 function lifting(m,p) {
   const ship=p.town==='batam',frame=ship?ochre:navy;
   const cols=ship?sides:[-1];
@@ -266,24 +353,37 @@ function lifting(m,p) {
     }
     m.rod(d*.942,.147,-.472,d*.942,1.881,.271,.048,frame,6);
   }
+  gantry(m,ship,p.lod);
   m.box(0,1.936,0,2.786,.298,.742,frame);
   m.box(-.926,2.213,0,.498,.449,.471,frame);
-  m.box(-.927,2.267,.247,.381,.178,.022,glass);
+  if(p.lod)m.box(-.927,2.267,.247,.381,.178,.022,glass);
   rail(m,0,2.086,.343,2.664,steel,ink,false,p.lod);
   m.box(0,1.772,.326,2.568,.052,.061,teak);
   if(ship) {
     m.group(0,.016,-.516,1.571,()=>hull(m,0,0,0,.901,brick,p.lod));
-    for(const d of sides)m.box(1.089*d,.203,.705,.667,.357,.487,d>0?navy:brick);
+    for(const d of sides)loadBox(m,1.089*d,.203,.764,d>0?navy:brick,p.lod);
   }
 }
 
 function lift(m,t) {
-  const q=.178+.793*(.5+.5*Math.sin(t*.781));
-  const y=.74+.329*Math.sin(.935*t);
-  m.box(q,1.696,.107,.304,.201,.479,steel);
-  m.rod(q,1.718,.223,q,y+.358,.211,.026,teak,6);
-  for(const d of sides) m.rod(q,y+.413,.221,q+.225*d,y+.167,.231,.017,teak,6);
-  crate(m,q,y-.283,.203,.467);
+  const q=.105+.548*Math.sin(t*.721);
+  const y=.728+.317*Math.sin(.936*t);
+  const centre=q+.019*Math.sin(t*2.387)+.044*Math.sin(t*.721);
+  m.box(q,1.696,.131,.309,.186,.449,steel);
+  for(const d of sides){
+    m.box(q,1.682,.131+.228*d,.337,.087,.027,ink);
+    m.rod(q+.124*d,1.725,.223,centre+.059*d,y+.386,.211,.016,teak,5);
+    m.rod(q+.124*d,1.725,.033,centre+.059*d,y+.386,.119,.014,ink,5);
+    m.box(q+d*.132,1.754,.367,.061,.103,.051,brass);
+    for(const e of sides)m.rod(centre,y+.382,.193,centre+.216*d,y+.163,.191+.191*e,.016,ink,5);
+  }
+  m.box(centre,y+.373,.17,.151,.132,.148,gold);
+  m.rod(centre,y+.395,.079,centre,y+.395,.251,.043,ink,7);
+  m.group(centre,y-.062,.187,.18*Math.sin(t*.964),()=>{
+    crate(m,0,-.218,0,.467);
+    m.box(0,.134,.257,.143,.083,.009,cream);
+    m.box(-.053,.137,.268,.024,.061,.009,red);
+  },1,0,.052*Math.sin(t*2.387));
 }
 function mill(m,t) {
   m.group(.476,.983,.658,0,()=>{

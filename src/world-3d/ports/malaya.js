@@ -1,3 +1,4 @@
+import { churchDetails,fortDetails } from './crafts.js';
 import { sides, cream, white, plaster, sand, clay, brick, red, teak, gold, brass, sea, jade, wood, stone, glass, navy,
   indigo, paver, slate, ink, corners, base, stairs, roof, templeRoof, pillar, archWindow, panes,
   dome, dial, lantern, badge, bead, plank } from './masonry.js';
@@ -72,6 +73,7 @@ function ibrahim(m,p) {
 }
 
 function redChurch(m,p) {
+  if(!p.lod)churchDetails(m);
   base(m,4.542,2.883,stone);
   m.box(0,1.146,-.163,3.74,2.074,2.058,brick);
   m.group(0,0,-.139,0,()=>roof(m,2.229,4.038,2.426,.711,clay,brick,.203,p.lod));
@@ -106,6 +108,7 @@ function redChurch(m,p) {
 }
 
 function santiago(m,p) {
+  if(!p.lod)fortDetails(m);
   const block=0xae8267;
   for(const d of sides){
     for(let i=0;i<8;i++){
@@ -134,7 +137,7 @@ function santiago(m,p) {
   m.box(0,2.836,0,.864,.519,.614,block);
   archWindow(m,0,2.639,.321,.342,.391,ink,plaster,true);
   roof(m,3.132,1.014,.816,.237,stone,teak,.731,p.lod);
-  m.group(0,2.203,.835,0,()=>badge(m,0,0,0,.216,0xd4b596,6));
+  if(p.lod)m.group(0,2.203,.835,0,()=>badge(m,0,0,0,.216,0xd4b596,6));
 }
 
 function pinang(m,p) {

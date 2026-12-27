@@ -1,8 +1,10 @@
+import { batamDeck,bridgeTraffic,gonggongSteps,libraryDetails,rig,dancer } from './crafts.js';
 import { sides, corners, base, stairs, pillar, archWindow, panes, roof, bead, badge, dome, plank,
   cream, red, white, plaster, clay, brick, teak, wood, gold, brass, sea, jade, glass, navy, stone,
   slate, cedar } from './masonry.js';
 
 function crossing(m,p) {
+  if(!p.lod)batamDeck(m);
   // Barelang I has two H pylons and two fans of stay cables, on separate
   // carriageway edges. There is air underneath the deck from every angle.
   for(const d of sides) {
@@ -84,7 +86,8 @@ function masjid(m,p) {
   if(batam)minaret(m,1.741,-.357,cream,gold,3.42,true);
   else corners(3.307,1.946,(x,z)=>minaret(m,x,z,wall,cap,riau?2.55:z>0?2.746:3.217));
 }
-function shell(m) {
+function shell(m,p) {
+  if(!p.lod)gonggongSteps(m);
   base(m,4.583,2.879);
   m.lathe([[.114,0,0,plaster],[.129,1.753,1.119,white],[.213,1.683,1.029,navy],
     [.792,1.823,1.144,glass],[.893,1.99,1.226,white],[.977,1.997,1.231,glass],[1.883,1.464,.958,sea],[2.044,0,0]],20);
@@ -111,6 +114,7 @@ function shell(m) {
 // Soeman HS. The two page arcs bow up towards the spine and overlap the
 // crossed reading stand on both ends of the library.
 function library(m,p) {
+  if(!p.lod)libraryDetails(m);
   base(m,4.696,2.832,stone);
   m.box(0,1.232,0,4.168,2.232,2.037,navy);
   for(const a of sides)m.group(0,0,0,a>0?0:Math.PI,()=>{
@@ -138,12 +142,13 @@ function library(m,p) {
   }
 }
 
-function zapin(m) {
+function zapin(m,p) {
   m.frustum(0,.093,0,.822,.771,.186,brick,9);
   m.frustum(0,.244,0,.663,.597,.153,brass,8);
   m.frustum(0,.372,0,.598,.623,.105,teak,9);
   badge(m,0,.24,.617,.105,gold);
   for(const s of sides)m.group(.277*s,.399,0,-s*.41,()=>{
+    if(!p.lod)dancer(m,s);
     m.rod(0,.449,0,.127*s,.012,-.056,.044,brass,7);
     m.curve([[0,.423,0,.056,brass],[-.124*s,.307,.122,.049,brass],[.093*s,.146,.069,.031,brass]],7);
     m.frustum(0,.463,0,s<0?.117:.216,.083,.243,brass,8);
@@ -155,7 +160,8 @@ function zapin(m) {
     m.rod(-.235*s,.574,.126,-.072*s,.55,.209,.036,brass,7);
   },1,0,.137*s);
 }
-function ketch(m) {
+function ketch(m,p) {
+  if(!p.lod)rig(m);
   m.frustum(0,.087,0,.793,.684,.174,navy,10);
   m.frustum(0,.21,0,.653,.604,.083,gold,10);
   m.lathe([[.251,0,0,glass],[.266,.63,.483,glass],[.379,.481,.356,sea],[.408,0,0]],11);
@@ -165,6 +171,9 @@ function ketch(m) {
     m.rod(x,.618,0,x,y,0,.023,brass,7);
     m.tri([x-.373,.786,0],[x-.026,.762,0],[x-.026,y-.014,0],cream);
     m.tri([x+.022,.786,0],[x+.234,.871,0],[x+.022,y-.083,0],plaster);
+    // Both faces of the sail are visible while orbiting the pedestal.
+    m.tri([x-.026,y-.014,0],[x-.026,.762,0],[x-.373,.786,0],cream);
+    m.tri([x+.022,y-.083,0],[x+.234,.871,0],[x+.022,.786,0],plaster);
     m.rod(x-.372,.773,0,x,y,0,.012,teak,6);
     for(let j=-2;j<=2;j++)bead(m,.203*j,.363,.372*d,.074,0x71d3df);
   }
@@ -182,7 +191,7 @@ function sirih(m) {
   }
 }
 export const riau={
-  batam:{centre:[crossing,4.942,2.641],hall:[masjid,4.019,3.851],rest:[ketch,1.671,1.603]},
+  batam:{centre:[crossing,4.942,2.641,1,bridgeTraffic],hall:[masjid,4.019,3.851],rest:[ketch,1.671,1.603]},
   tanjung_pinang:{centre:[shell,4.714,3.414],hall:[masjid,4.011,2.873],rest:[sirih,1.53,1.827]},
   pekanbaru:{centre:[library,4.986,3.511],hall:[masjid,4.024,3.359],rest:[zapin,1.653,1.559]},
 };
