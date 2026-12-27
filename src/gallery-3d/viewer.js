@@ -47,7 +47,7 @@ export function viewer(notify,selectSite) {
     request();
   };
   function reset(){
-    yaw=row.job?(s.path?-.093:s.action==='idle'?-.384:s.action==='walk'?-.633:s.action==='ride'?-.739:-.139):
+    yaw=row.job?(s.path?-.093:s.action==='idle'?-.384:s.action==='walk'?-.633:s.action==='ride'?-.739:s.target?.053:-.324):
       s.fit?s.fit.angle:row.kind==='catch'?1.162:row.section==='rail'?-.329:-.417;
     tilt=row.job?s.path?.287:.222:['trail','rail','work'].includes(row.section)?.36:s.fit?.167:.228;
     if(s.type==='lineup'){yaw=.036;tilt=.213;}

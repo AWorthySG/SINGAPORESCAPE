@@ -90,7 +90,9 @@ function stageHero(row,s,m,time,yaw,tilt,width,height){
   m.ellipsoid(0,.015,0,cab?.756:riding?.551:.463,.008,cab?1.096:.379,0xccb795,20,4);
   if(target)m.ellipsoid(dx,.014,dz,.479,.01,.37,0xccb795,19,4);
   s.floor=m.count;
-  if(target)m.group(dx,.018,dz,angle-Math.PI,()=>dummy(m,{hurt:reaction}),.956);
+  // Cant the disc towards the viewer as well as the attack. Keep the painted
+  // bullseye visible in the opening view of a skill.
+  if(target)m.group(dx,.018,dz,-1.113,()=>dummy(m,{hurt:reaction}),.956);
   m.group(0,.02,0,angle,()=>hero(m,pose));
   s.actorsEnd=m.count;
   if(attack&&beat<1&&s.effects)effects(m,pose,frame,range,projectile);
