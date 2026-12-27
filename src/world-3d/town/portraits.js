@@ -2,7 +2,7 @@
 // The caller supplies the civilian id even while that person is defending a
 // settlement. Their appearance never changes when their interaction changes.
 const shirts={
-  pine:0x1d6a51,fern:0x64a449,jade:0x16947f,teal:0x0b7180,navy:0x263b6e,blue:0x3067b4,sky:0x5f9bde,
+  olive:0x656629,pine:0x1d6a51,fern:0x64a449,jade:0x16947f,teal:0x0b7180,navy:0x263b6e,blue:0x3067b4,sky:0x5f9bde,
   plum:0x8c397d,orchid:0xa554bd,pink:0xe7809c,rose:0xb93355,ruby:0xbe3133,red:0xd84a39,
   amber:0xe27b24,sun:0xe5aa35,honey:0xf3c760,coffee:0x754432,sand:0xc48648,cream:0xffe4af,white:0xfff7de,
   steel:0x6f8097,charcoal:0x372f41,indigo:0x48498b,coral:0xef7a62,aqua:0x49c5ba,
@@ -84,7 +84,7 @@ event_merchant conical sky honey scroll pack
 farmer conical sky white seeds vest
 fletcher feather fern amber bow quiver
 hawker curls red cream spatula checks
-jade_merchant fez pine honey jade belt
+jade_merchant pillbox pine honey jade belt
 life_ah_huat ribbon white red cakes apron
 life_auntie_kim curls red ruby soup apron
 life_faridah hood pink orchid tiffin brocade
@@ -99,26 +99,26 @@ mercenary_duellist tricorn rose honey blade sash
 mercenary_sellsword bare pine cream sword belt
 mercenary_spear_guard helm blue cream spear belt
 museum_curator bun cream teal lens specs
-pest_officer boonie pine amber spray belt
+pest_officer patrol olive honey spray belt
 rq_ah_peng cap white red skewers moustache
-rq_aisha beret sand fern cub pack
-rq_darren sunglasses ruby amber whistle sash
+rq_aisha patrol sand olive cub pack
+rq_darren pilot red honey whistle sash
 rq_diver_kai diver navy sky coral scuba
 rq_goh site sun white ledger specs
 rq_hafiz beret pine fern salute belt
 rq_kamal pilot coffee sand map pack
-rq_keeper_hui sun sand coffee bird moustache
+rq_keeper_hui sun honey coffee bird moustache
 rq_kumar sun fern cream leaves apron
 rq_lin hood indigo honey telescope star
 rq_madam_tan grey red sun vase specs
-rq_mei_ling sun fern sun binoculars pack
+rq_mei_ling sun olive honey binoculars pack
 rq_monk bare amber honey beads sash
 rq_nadia headscarf sand red tea pack
 rq_osman beanie blue cream rod moustache
 rq_priya bun pine rose flowers brocade
-rq_rajoo wrap fern red stick moustache
+rq_rajoo wrap fern cream stick moustache
 rq_ranger_boon sun fern sand calf pack
-rq_ranger_siti sun pine fern binoculars belt
+rq_ranger_siti sun olive sand binoculars belt
 rq_rosnah hood pink cream rice brocade
 rq_uncle_seng cap white amber bicycle moustache
 rq_wei_jie pillbox navy white medal pass
@@ -148,8 +148,8 @@ town_kampong_rahim cap sand ruby broom belt
 town_kampong_rani flower coral amber fan brocade
 town_kampong_salma hood orchid cream cakes apron
 town_kranji_hoon conical blue white apples apron
-town_kranji_iman hood fern pink pots brocade
-town_kranji_jit turban cream indigo tonic apron
+town_kranji_iman hood pink fern pots brocade
+town_kranji_jit turban indigo cream tonic apron
 town_kranji_muthu comb white plum chest moustache
 town_kranji_nasreen bowtie honey fern shoots apron
 town_marina_celia beretRed pine red board sash

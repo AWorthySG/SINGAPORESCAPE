@@ -81,7 +81,21 @@ export function localHead(m,s) {
     }
     if(hat==='flower'||hat==='bun')flower(m,-.292,1.351,.223,.117,id==='town_kampong_hana'?pearl:trim);
   }
-  if(hat==='halo'){
+  if(hat==='patrol'){
+    const base=id==='pest_officer'?0xb6a34a:0x687931;
+    m.group(.015,1.38,.009,-.179,()=>{
+      m.ellipsoid(0,.028,0,.402,.167,.359,base,14,6);
+      m.frustum(0,-.022,0,.386,.384,.063,shade(base,.746),16);
+      m.ellipsoid(0,-.049,.276,.355,.041,.266,leather,15,5);
+      m.ellipsoid(0,-.026,.28,.349,.035,.259,base,15,5);
+      m.ellipsoid(0,.059,.354,.087,.084,.031,id==='pest_officer'?scarlet:0x939136,9,5);
+      badge(m,0,.057,.39,.065,gold,6);
+      if(id==='rq_aisha') for (const d of sides) {
+        m.ellipsoid(d*.389,-.262,-.058,.122,.217,.148,hair,9,5);
+        bead(m,d*.392,-.419,-.077,.149,hair);
+      }
+    },1,0,.106);
+  }else if(hat==='halo'){
     m.group(0,1.619,0,0,()=>loop(m,0,0,0,.256,.242,.034,gold),1,1.57);
     m.ellipsoid(0,1.04,-.152,.465,.458,.296,pearl,14,7);
     for(const d of sides) stroke(m,[[d*.228,1.421,.142],[d*.383,1.21,.134],[d*.48,.837,.058],[d*.55,.722,.113]],.047,gold);
@@ -104,7 +118,25 @@ export function localHead(m,s) {
     headwear(m,id,[dark,wrap?pearl:0xce4c58,wrap?gold:0xec8894,wrap?'turban':'hood']);
     if(!wrap)brim(m,s,'sun',0xe6a149);
   } else if (!['flower','curls','grey','bun','knots','comb','part','tuft'].includes(hat)) {
-    headwear(m,id,[dark,hat==='tricorn'?navy:cloth,trim,hat]);
+    const crown=id==='rq_ah_peng'?scarlet:id==='town_changi_dev'?0x335097:hat==='tricorn'?navy:cloth;
+    headwear(m,id,[dark,crown,trim,hat]);
+    if(id==='rq_ah_peng'){
+      bead(m,0,1.599,0,.062,scarlet);
+      for(const d of sides)for(let i=0;i<3;i++)
+        bead(m,.319*d,1.247-.074*i,-.084+.05*i,.099,0x82757b);
+    }
+  }
+  if(hat==='sun'){
+    const c=id==='rq_mei_ling'?0x156e80:id==='rq_ranger_siti'||id==='rq_ranger_boon'?0x517338:0x96492a;
+    m.frustum(0,1.388,-.022,.384,.368,.038,c,16);
+    if(id==='rq_mei_ling'||id.startsWith('rq_ranger_')){
+      bead(m,-.183,1.437,.286,.062,c);
+      badge(m,-.183,1.438,.34,.042,gold,6);
+    }
+    if(id==='rq_mei_ling'||id==='town_punggol_elaine'||id==='town_marina_imran') {
+      for(let i=0;i<4;i++)bead(m,-.345-.019*i,1.209-.135*i,-.162,.139-i*.008,0x442437);
+      m.frustum(-.396,.821,-.166,.118,.123,.044,scarlet,10);
+    }
   }
   if (extra==='specs') {
     for (const d of sides) loop(m,.159*d,1.049,.397,.134,.134,.017,leather,14);

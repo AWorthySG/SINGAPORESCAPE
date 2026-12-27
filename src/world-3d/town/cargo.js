@@ -40,6 +40,15 @@ function jugful(m,k) {
     if (cooking) m.rod(.207,.061,0,.478,.17,0,.037,leather,7);
     return;
   }
+  if(k==='tea'){
+    m.frustum(0,0,0,.166,.161,.274,0xa55528,11);
+    for(const y of [-.119,.116])m.frustum(0,y,0,.173,.171,.032,gold,12);
+    m.ellipsoid(0,.151,0,.156,.039,.155,brass,9,4);
+    bead(m,0,.187,0,.034,gold);
+    m.block(0,.009,.163,.159,.148,.018,pearl,.009);
+    flower(m,0,.013,.174,.057,scarlet);
+    return;
+  }
   if (k==='tiffin'||k==='plates') {
     for (let i=0;i<4;i++) m.frustum(0,i*.058,0,.168,.188,.053,k==='plates'?i%2?white:silver:i%2?gold:reed,10);
     if (k==='tiffin') loop(m,0,.197,0,.104,.098,.019,ink,11);
@@ -75,15 +84,23 @@ function parcels(m,k,trim) {
     for (const d of sides) m.box(d*.144,0,0,.04,.325,.299,k==='parcel'?pearl:brass);
     m.block(0,.039,.153,.121,.087,.015,k==='parcel'?white:gold,.006);
     if (k==='toolbox') for (const d of sides) {
-      m.rod(.122*d,.117,.024,.154*d,.247,0,.023,steel);
-      m.rod(.107*d,.258,0,.199*d,.238,0,.055,silver,6);
+      m.rod(.122*d,.117,.024,.154*d,.247,0,.035,steel);
+      if(d<0)m.rod(.071*d,.261,0,.238*d,.238,0,.056,silver,6);
+      else {
+        m.rod(.093,.301,.007,.137,.235,.007,.029,silver,5);
+        m.rod(.137,.235,.007,.209,.293,.007,.03,silver,5);
+      }
     }
   }
 }
 
 function produce(m,k) {
   woven(m);
-  if (k==='basket') return;
+  if(k==='basket'){
+    m.ellipsoid(0,.147,.021,.186,.196,.048,reed,12,7);
+    for(let i=-1;i<2;i++)m.ellipsoid(.033*i,.156,.065,.111,.127,.038,i===0?steel:0x6581a6,10,5);
+    return;
+  }
   if (k==='pineapple') {
     m.ellipsoid(0,.184,0,.118,.15,.119,gold,10,6);
     for (let i=0;i<9;i++) {
@@ -151,14 +168,33 @@ export function cargo(m,s) {
     }
     m.box(0,.02,0,.247,.112,.112,steel);
   } else if (k==='calf'||k==='cub') {
-    const c=k==='cub'?0xd38427:0xac7354;
-    m.ellipsoid(0,0,0,.197,.154,.173,c,11,6);
+    const ape=k==='cub',c=ape?0xcf5515:0xb58152,muzzle=ape?0xffbf72:0xffdda3;
+    m.ellipsoid(0,-.101,0,.123,.154,.108,c,10,5);
+    m.ellipsoid(0,.073,.013,.194,.176,.146,c,12,7);
+    m.ellipsoid(0,.054,.114,.157,.129,.071,muzzle,11,6);
     for (const d of sides) {
-      bead(m,.145*d,.096,0,.069,c);
-      bead(m,.071*d,.038,.161,.021,ink);
+      if(ape){
+        bead(m,.152*d,.059,.022,.066,c);
+        bead(m,.177*d,.067,.056,.036,muzzle);
+        m.rod(.111*d,-.05,.006,.171*d,-.17,.117,.052,c,6);
+        bead(m,.171*d,-.17,.126,.049,muzzle);
+      } else {
+        m.frustum(.103*d,.245,.036,.034,.005,.132,ink,6);
+        m.ellipsoid(.191*d,.102,.019,.084,.039,.041,c,8,4);
+        m.frustum(.073*d,-.179,.056,.047,.049,.132,c,7);
+        m.frustum(.073*d,-.242,.056,.049,.052,.031,leather,7);
+      }
+      bead(m,.072*d,.078,.175,.023,ink);
+      bead(m,.072*d-.005,.084,.193,.007,white);
     }
-    m.ellipsoid(0,-.033,.155,.096,.053,.055,pearl,9,4);
-    bead(m,0,-.018,.204,.029,ink);
+    if(ape){
+      for(const d of sides)bead(m,d*.021,.031,.193,.009,leather);
+      m.ellipsoid(0,-.003,.192,.047,.024,.014,leather,8,4);
+    } else {
+      m.ellipsoid(0,.013,.185,.099,.063,.054,0xffae83,9,4);
+      for(const d of sides)bead(m,d*.042,.021,.233,.014,leather);
+      m.frustum(0,-.11,.12,.045,.027,.067,gold,8);
+    }
   } else if (k==='abacus') {
     m.block(0,0,0,.492,.286,.081,leather);
     for (let i=-2;i<=2;i++) {
@@ -176,15 +212,24 @@ export function cargo(m,s) {
       m.rod(i*.096,-.189,0,i*.098,-.239,.021,.013,gold,4);
     }
   } else {
+    if(k==='map'){
+      const pt=(i,j)=>[(i-1.5)*.18,j*.151+.026*(i%2),i%2?.085:.005];
+      for(let i=0;i<3;i++) {
+        m.quad(pt(i,-1),pt(i+1,-1),pt(i+1,1),pt(i,1),i===1?0xffde94:0xffefba);
+        const v=pt(i,0);
+        m.ellipsoid(v[0]+.094,.013*(i-1),.056,.058,.082,.017,0x80b069,7,4);
+      }
+      for (let i=0;i<7;i++) bead(m,.058*i-.19,.051*Math.sin(i*1.086),.099,.014,leather);
+      badge(m,.141,.057,.1,.048,scarlet,5);
+      return;
+    }
     const slate=k==='board';
     m.block(0,0,0,.482,.316,.084,slate?reed:trim,.017);
     m.block(0,0,.041,.425,.264,.029,slate?ink:pearl,.009);
     if (k==='letter') {
       for (const d of sides) m.rod(0,-.016,.068,.204*d,.116,.067,.008,brass,4);
       badge(m,0,-.014,.076,.061,scarlet,6);
-    } else if (k==='map') {
-      for (let i=0;i<11;i++) bead(m,.167*Math.sin(i*1.197),.088*Math.sin(i*.622),.06,.028,i>8?leaf:sea);
-      badge(m,.126,.026,.083,.064,scarlet,5);
+
     } else for (let i=-1;i<=1;i++) m.box(-.021,.075*i,.063,i===1?.222:.322,.013,.013,slate?white:ink);
   }
 }

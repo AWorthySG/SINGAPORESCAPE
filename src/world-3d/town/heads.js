@@ -4,7 +4,7 @@ import { shade, eye } from '../creatures/shapes.js';
 
 const hair=0x302132,aged=0xa79991;
 const cheek=(x,y)=>.347*Math.sqrt(Math.max(.04,1-(x/.423)**2-((y-1.116)/.382)**2))+.046;
-const joyful=new Set(['johor_bahru_hawker','george_town_hawker','pekanbaru_guide']);
+const joyful=new Set(['johor_bahru_hawker','george_town_hawker']);
 const longHair=/_(carpenter|weaver|potter|netmaker|basketmaker|tea_picker|grower|mechanic|scout|sawyer|shipwright)$/;
 function face(m,{skin,extra,cap,id},guard) {
   const jaw=shade(skin,.81),locks=cap==='grey'?aged:hair;
@@ -42,7 +42,7 @@ function face(m,{skin,extra,cap,id},guard) {
   }
   m.ellipsoid(0,1.048,.375,.039,.03,.025,shade(skin,.93),7,4);
   if (!guard && extra!=='moustache' && extra!=='beard') {
-    const smile=joyful.has(id);
+    const smile=joyful.has(id)||id==='melaka_hawker'||id==='johor_bahru_guide'||id==='batam_hawker'||id==='tanjung_pinang_hawker';
     for(let i=-5;i<5;i++){
       const lip=(j,k)=>{const u=j/5;return [u*(smile?.117:.083),.994-.1*(1-u*u)*(k?(smile?1:.645):.118),.381-.012*u*u];};
       m.quad(lip(i,1),lip(i+1,1),lip(i+1,0),lip(i,0),0x592032);
@@ -75,7 +75,7 @@ function wrap(m,col,edging) {
 }
 
 export function human(m,spec,guard) {
-  const {cap,trim,cloth,extra}=spec;
+  const {id,cap,trim,cloth,extra}=spec;
   face(m,spec,guard);
   const c=cap==='grey'?aged:hair;
   const long=longHair.test(spec.id)||spec.id==='batam_guide';
@@ -91,7 +91,16 @@ export function human(m,spec,guard) {
     }
   }
   if (cap==='scarf'||extra==='scarf') {
-    wrap(m,trim,shade(trim,1.39));
+    const scarf=id==='tanjung_pinang_guide'?0xb457a8:id==='pekanbaru_shop'?0xe8a727:trim;
+    wrap(m,scarf,shade(scarf,1.39));
+    for (const d of sides) {
+      for(let j=0;j<5;j++) {
+        const a=j*.536;
+        bead(m,d*.435,1.126+.082*Math.sin(a),.074-.084*j,.017,j%2?gold:shade(scarf,1.32));
+      }
+    }
+    if(id==='george_town_shop'||id==='tanjung_pinang_hawker')for(let i=0;i<3;i++)
+      m.ellipsoid(-.248-.071*i,.803-.087*i,-.052,.138,.134,.098,scarf,7,5);
     if (cap==='scarf') return;
   } else {
     m.ellipsoid(0,1.21,-.068,.442,.36,.354,c,14,7);
@@ -115,6 +124,12 @@ export function human(m,spec,guard) {
       }
     }
     if (cap==='curl'||cap==='grey'||cap==='bun') {
+      if (cap==='bun') {
+        m.rod(-.267,1.385,.151,-.553,1.513,-.216,.022,gold,6);
+        for(const d of sides)m.rod(-.414+d*.023,1.403,.113,-.469+d*.038,1.215,.116,.012,id==='melaka_shop'?0xc45bab:0xe52f27,5);
+      }
+      if(cap==='grey')for(const d of sides)for(let i=0;i<3;i++)
+        m.ellipsoid(.386*d,1.237-i*.081,-.063,.081,.094,.175,i%2?0x907d87:c,8,5);
       if(cap==='grey'||cap==='bun') for(const d of sides) {
         m.group(d*.174,1.398,.222,d*.5,()=>m.ellipsoid(0,0,0,.217,.102,.091,c,11,6),1,0,-d*.455);
         bead(m,.404*d,.99,.109,.036,gold);
@@ -130,7 +145,10 @@ export function human(m,spec,guard) {
       const a=i*.5236;
       m.rod(.569*Math.sin(a),1.386,.52*Math.cos(a),.154*Math.sin(a),wide?1.55:1.633,.14*Math.cos(a),.009,0xbd6b2a,4);
     }
-    if (!wide) m.frustum(0,1.355,0,.589,.59,.04,trim,16);
+    if (!wide) {
+      m.frustum(0,1.355,0,.589,.59,.04,trim,16);
+      for(const d of sides)m.rod(.416*d,1.352,.047,.273*d,.867,.244,.012,0x764223,5);
+    }
     if (cap==='straw') flower(m,-.286,1.462,.303,.116,0xdb2c42);
   } else if (cap==='plume'||cap==='hardhat'||cap==='cap') {
     const helm=cap==='plume', site=cap==='hardhat';
@@ -138,6 +156,10 @@ export function human(m,spec,guard) {
     m.lathe([[1.28,.448,.378,ink],[1.321,.46,.391,helm?trim:shade(base,.79)],
       [1.379,.452,.385,base],[1.48,.378,.327,base],[1.576,.21,.187,shade(base,1.18)],[1.639,0,0]],18,true);
     if (helm) {
+      for(const d of sides){
+        stroke(m,[[0,1.621,0],[.246*d,1.555,.08],[.424*d,1.399,.049],[.455*d,1.318,.041]],.035,cloth,6);
+        bead(m,.438*d,1.301,.049,.041,gold);
+      }
       m.rod(0,1.326,.398,0,1.602,.126,.047,cloth);
       m.ellipsoid(0,1.378,.402,.106,.1,.06,cloth,8,5);
       badge(m,0,1.378,.465,.081,gold,6);
@@ -153,12 +175,24 @@ export function human(m,spec,guard) {
       [tall?1.562:1.391,.444,.379,shade(fabric,1.18)],[tall?1.596:1.424,.406,.341,fabric],
       [tall?1.605:1.511,0,0]],14);
     if (cap==='fold'||cap==='post') {
+      // The village watch folds the end of a tanjak up into a pointed crest.
+      for (const d of sides) {
+        const x=d*.511,y=cap==='fold'?1.63:1.551;
+        const a=[d*.258,1.364,.291],b=[x,y,.137],p=[-.064,1.466,.327],back=[d*.287,1.389,.164];
+        m.tri(a,b,p,cloth);m.tri(a,back,b,shade(cloth,.75));m.tri(p,b,back,trim);
+        m.rod(...p,...b,.014,trim,5);
+      }
       m.group(-.076,1.465,-.031,-.11,()=>{
         m.block(0,0,0,.783,.201,.607,cloth,.067);
         m.block(0,-.092,0,.8,.055,.628,trim,.02);
       },1,.04,.136);
     }
     if (cap==='goggles') {
+      m.rod(-.293,1.393,.363,.293,1.392,.363,.037,0x724029,7);
+      for(const d of sides){
+        m.rod(.285*d,1.388,.362,.443*d,1.365,.057,.033,0x724029,6);
+        m.block(.389*d,1.365,.201,.044,.104,.086,gold,.016);
+      }
       for (const k of sides) {
         m.ellipsoid(k*.146,1.397,.382,.147,.12,.061,ink,9,5);
         m.ellipsoid(k*.146,1.407,.406,.116,.092,.048,0x709bd1,9,5);

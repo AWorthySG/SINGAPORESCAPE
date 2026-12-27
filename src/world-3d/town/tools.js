@@ -11,7 +11,7 @@ export function tool(m,s) {
   if (k==='greeting'||k==='fists'||k==='salute'||k==='blessing') return;
   if (k==='sword'||k==='blade'||k==='spear') return guardWeapon(m,k);
   if (['stick','broom','rake','paddle','rod','pump'].includes(k)) {
-    stick(-.464,k==='rod'?.929:.617,wood);
+    stick(-.464,k==='rod'?.771:.617,wood);
     if (k==='broom') {
       m.frustum(0,-.383,0,.176,.057,.234,gold,9);
       for (let i=0;i<4;i++) m.rod((i-1.5)*.085,-.487,.06,(i-1.5)*.026,-.308,.029,.012,brass,4);
@@ -22,8 +22,10 @@ export function tool(m,s) {
       m.ellipsoid(0,-.314,0,.108,.261,.034,wood,9,4);
       m.box(0,.608,0,.137,.043,.063,leather);
     } else if (k==='rod') {
-      stroke(m,[[0,.925,0],[.093,.983,0],[.181,.824,0],[.203,.213,0]],.008,ink,4);
-      bead(m,.201,.218,0,.042,red);
+      stroke(m,[[0,.771,0],[-.092,.828,0],[-.187,.733,0],[-.208,.217,0]],.008,ink,4);
+      bead(m,-.208,.218,0,.042,red);
+      m.frustum(-.209,.186,0,.019,.038,.038,pearl,7);
+      m.rod(0,.162,.016,0,.162,.077,.049,steel,7);
     } else if (k==='pump') {
       m.frustum(0,-.286,0,.065,.064,.381,red,9);
       m.box(0,.168,0,.191,.062,.043,ink);
@@ -31,8 +33,11 @@ export function tool(m,s) {
   } else if (['bell','staff','torch','lamp','lantern','spray'].includes(k)) {
     stick(-.107,.274,brass);
     if (k==='bell') {
-      m.frustum(0,.172,0,.135,.046,.192,gold,9);
-      bead(m,0,.07,0,.041,brass);
+      m.frustum(0,.307,0,.091,.02,.092,gleam,10);
+      m.frustum(0,.226,0,.126,.081,.108,gold,12);
+      m.frustum(0,.169,0,.144,.117,.041,brass,12);
+      m.frustum(0,.138,0,.151,.151,.023,gold,12);
+      bead(m,0,.116,.073,.046,leather);
     } else if (k==='staff') {
       stick(-.53,.641);
       bead(m,0,.661,0,.135,sky);
@@ -68,6 +73,15 @@ export function tool(m,s) {
     loop(m,.137,.112,0,.073,.089,.021,steel,9);
     m.frustum(0,.245,0,.118,.118,.016,brass,11);
   } else if (k==='bag') {
+    if(s.id==='town_transit_arun'){
+      loop(m,0,0,0,.071,.102,.014,silver,10);
+      m.frustum(0,-.219,0,.16,.041,.233,0xf4ebc4,8);
+      m.frustum(0,-.263,0,.173,.119,.121,0xfaac27,8);
+      m.frustum(0,-.327,0,.174,.177,.022,pearl,8);
+      m.rod(.034,-.234,.082,.094,-.067,.019,.012,red,5);
+      bead(m,0,-.102,0,.043,ink);
+      return;
+    }
     loop(m,0,.009,0,.084,.111,.019,leather,9);
     m.block(0,-.211,0,.331,.276,.198,wood,.044);
     m.block(0,-.137,.091,.316,.071,.046,leather,.013);
@@ -81,6 +95,12 @@ export function tool(m,s) {
     stick(-.348,.235,leather);
     for (const d of sides) m.ellipsoid(0,-.232+d*.09,0,.133,.139,.053,brass,9,5);
     m.box(0,-.031,.05,.054,.412,.016,ink);
+    m.box(0,-.262,.065,.087,.026,.017,gleam);
+    for(const d of sides){
+      m.rod(d*.014,-.343,.074,d*.014,.173,.061,.005,pearl,4);
+      m.rod(0,.116+d*.031,0,d*.075,.11+d*.031,0,.017,ink,6);
+      m.ellipsoid(.067*d,-.229,.048,.013,.043,.012,leather,6,4);
+    }
   } else if (k==='telescope'||k==='lens') {
     if (k==='lens') {
       stick(-.071,.204);
@@ -88,6 +108,10 @@ export function tool(m,s) {
       m.ellipsoid(0,.326,0,.133,.13,.019,sky,11,5);
       badge(m,-.026,.328,.037,.054,pearl);
     } else {
+      if(s.id==='rq_lin'){
+        for(const d of [-1,0,1]) m.rod(0,.044,.017,.151*d,-.437,d?.081:-.168,.027,wood,6);
+        m.rod(0,.063,-.315,0,.065,-.108,.057,leather,8);
+      }
       m.rod(0,.07,-.186,.121,.181,.314,.082,brass);
       m.rod(.094,.156,.209,.15,.197,.384,.123,gold);
       m.rod(.15,.197,.389,.152,.198,.402,.101,sky);
@@ -117,12 +141,33 @@ export function tool(m,s) {
     stroke(m,[[0,-.412,0],[0,-.263,.093],[0,0,.071],[0,.25,.105],[0,.457,0]],.031,leather);
     stick(-.412,.457,whiteThread,.007);
   } else if (k==='bird') {
-    m.ellipsoid(0,.134,0,.096,.166,.105,sky);
-    bead(m,0,.256,.01,.105,red);
-    bead(m,.022,.272,.118,.036,ink);
-    m.frustum(0,.203,.124,.016,.046,.078,gold,6);
+    m.rod(-.115,.005,0,.138,.003,0,.029,wood,7);
+    for (const d of sides){
+      m.rod(.038*d,.082,0,.045*d,.012,.038,.017,brass,5);
+      m.rod(.019*d,.115,-.064,.052*d,-.084,-.149,.031,sky,7);
+    }
+    m.ellipsoid(0,.142,0,.104,.14,.099,0xfa8c2a,10,6);
+    for(const d of sides){
+      m.group(.084*d,.113,-.021,.33*d,()=>{
+        m.ellipsoid(0,0,0,.049,.139,.073,0x2164bd,8,5);
+        m.ellipsoid(.007,.047,.019,.051,.073,.069,sky,9,5);
+        m.rod(.006,.069,.068,.011,.028,.089,.018,gold,7);
+      },1,.376);
+    }
+    m.ellipsoid(0,.259,0,.112,.116,.109,red,10,6);
+    for (const d of sides) {
+      bead(m,.059*d,.262,.079,.045,pearl);
+      bead(m,.061*d,.266,.106,.021,ink);
+    }
+    m.curve([[0,.254,.09,.018,ink],[0,.232,.138,.047,gold],[0,.197,.157,.028,brass],[0,.172,.149,.006,ink]],7);
   } else {
-    bead(m,0,.153,0,.126,k==='jade'?leaf:c);
+    if(k==='jade'){
+      loop(m,0,.122,0,.118,.129,.046,0x1dc681,14);
+      m.rod(0,.25,0,0,.308,0,.017,gold,5);
+      bead(m,0,.301,0,.039,red);
+      return;
+    }
+    bead(m,0,.153,0,.126,c);
     badge(m,0,.158,.138,.065,gleam);
   }
 }
