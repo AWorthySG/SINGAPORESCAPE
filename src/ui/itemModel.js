@@ -20,6 +20,7 @@ import {OBJECTS} from '../data/objects.js';
 import {TACKLE,selectCatches,tackleForItem} from '../data/fishingWaters.js';
 import {lureCondition} from '../game/lureWear.js';
 import {showModel} from './modelViewer.js';
+import {optionalModel} from './menuArt.js';
 
 // Pair the actual cooking recipe with the original catch. These are
 // display actions only. The station handles cooking, levels and XP.
@@ -39,6 +40,11 @@ function demonstration(game,raw,captions,modes) {
   captions.cast='Example catch · '+place+' · '+TACKLE[rig].name;
   return {site:water.key,rig,fish:raw,pool:selectCatches(OBJECTS[water.key],rig),wear:wear?.stock?wear.grade:0};
 }
+export function menuItemModel(anchor,game,id,opts={}){
+  if(!game.camera?.view3d?.itemType?.(id))return;
+  return optionalModel(anchor,game,after=>showItemModel(after,game,id,opts),opts);
+}
+
 export function showItemModel(anchor,game,id,opts={}){
   const type=game.camera?.view3d?.itemType?.(id);
   if(!anchor||!type)return;

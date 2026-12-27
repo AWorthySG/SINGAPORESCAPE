@@ -4,7 +4,7 @@
 // filled one can be empowered, lifted out, transmuted or shattered. One card a
 // piece (the gear window's row style), tap a card to open it: on a phone only
 // the piece you are working on is spread out. Buttons are finger-sized.
-import { showModel } from './modelViewer.js';
+import { menuModel } from './modelViewer.js';
 import { getItem } from '../data/items.js';
 import { itemIconSVG } from '../render/icons.js';
 import { EQUIP_SLOTS } from '../game/equipment.js';
@@ -170,7 +170,7 @@ function showSockets(panel,game,id) {
   });
   if(!head||!modes.length)return;
   const mode=modes[0][0];
-  showModel(head,game,{type:'binding',name:glyphLabel(worn[Number(mode)]),forms,captions,mode,
+  menuModel(head,game,{type:'binding',name:glyphLabel(worn[Number(mode)]),forms,captions,mode,
     modes:modes.length>1?modes:null},{angle:-.184,tilt:.11,caption:captions[mode]});
 }
 

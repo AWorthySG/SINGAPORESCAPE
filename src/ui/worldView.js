@@ -90,6 +90,8 @@ export function installWorldView(renderer,ui,movepad,redraw) {
       note.textContent=unavailable|| (loading?'Preparing the 3D world…':'');
     }
     ui.redrawLaunchPortrait?.();
+    const preview=document.getElementById('open-wardrobe');
+    if(preview)preview.textContent=renderer.three?'3D character preview':'Character preview';
     // The photo-on stylesheet temporarily hides the whole HUD. Keeping a
     // second hidden flag here could strand the control after a retake.
     launcher.disabled=loading;

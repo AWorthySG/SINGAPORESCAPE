@@ -2,7 +2,7 @@ import { TRAILS, TRAIL_SETS, trailArt } from '../data/hiddenTrails.js';
 import { FIRST_TRAIL, TRAIL_BOOST, TRAIL_LIMIT, TRAIL_ODDS, TRAIL_XP,
   followTrail, helpVisitor, trailProgress, useTrailSet } from '../game/hiddenTrails.js';
 import { getItem } from '../data/items.js';
-import { trailAlbum, trailScene } from './trailScene.js';
+import { trailScene } from './trailScene.js';
 import { itemIconSVG } from '../render/icons.js';
 
 const label = skill => skill === 'mining' ? 'Mining' : 'Woodcutting';
@@ -137,7 +137,6 @@ export function openTrails(ui, { skill, visit, back } = {}) {
       body.innerHTML = `<section class="ht-page" tabindex="-1">${html}</section>`;
       const page = body.firstElementChild;
       if (place) trailScene(game, page, place, guest, result);
-      else trailAlbum(game, page, TRAIL_SETS[skill]);
       page.onclick = e => {
         const button = e.target.closest('button');
         if (!button || button.disabled || !page.contains(button) || modal !== ui.modal) return;

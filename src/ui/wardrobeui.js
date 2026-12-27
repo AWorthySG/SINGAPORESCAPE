@@ -13,8 +13,7 @@ export function drawWardrobe(canvas, game, scale = 3) {
   const weapons = { ...equippedWeaponAppearance(game.equipment, game.jobClass), ...outfitOptions(game) };
   const weaponType = game.combatMode();
   const jobClass = game.jobClass;
-  const view=game.camera?.view3d;
-  const signature = JSON.stringify([jobClass, weaponType, weapons, scale, !!view,
+  const signature = JSON.stringify([jobClass, weaponType, weapons, scale,
     game.islandLife?.scarf, ...['body','head','cape'].map(slot=>game.equipment?.get?.(slot))]);
   if (canvas.dataset.appearance === signature) return;
   canvas.dataset.appearance = signature;
@@ -25,14 +24,6 @@ export function drawWardrobe(canvas, game, scale = 3) {
   canvas.setAttribute('aria-label', items.length ? role + ' wielding ' + items.join(' and ') : role + ', unarmed');
   const context = canvas.getContext('2d');
   if (!context) return;
-  if (view?.portrait) {
-    const pose=ready(game);
-    canvas.width = canvas.height = scale===3 ? 524 : 210;
-    if (view.portrait(context,pose)) {
-      if(scale===3)turnModel(canvas,pose.yaw,yaw=>view.portrait?.(context,{...pose,yaw}));
-      return;
-    }
-  }
   const draw = () => {
     if (!canvas.isConnected || canvas.dataset.appearance !== signature) return;
     context.clearRect(0, 0, canvas.width, canvas.height);

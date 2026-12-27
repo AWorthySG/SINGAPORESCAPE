@@ -1,6 +1,6 @@
 import {PATTERNS} from '../data/islandlife.js';
 import {TEXTILE_PROJECTS,TEXTILE_SWATCHES} from '../data/textiles.js';
-import {showModel} from './modelViewer.js';
+import {menuModel} from './modelViewer.js';
 import {activityModel} from './activityModel.js';
 
 export function clothStudio(body,game,attempt,id,finished){
@@ -25,6 +25,6 @@ export function clothStudio(body,game,attempt,id,finished){
   const mode=finished&&entry.dye?'wear':'cloth';
   const captions={cloth:entry.name+' · Drag to rotate',demo:steps.length+' printing '+(steps.length===1?'step':'steps')+' · Demonstration',
     wear:entry.name+' · '+(game.islandLife?.scarf===id?'Wearing now':'Preview only')};
-  return showModel(row,game,{name:entry.name,type:'textile',entry,mode,modes,steps,captions},
+  return menuModel(row,game,{name:entry.name,type:'textile',entry,mode,modes,steps,captions},
     {animate:true,caption:captions[mode],angle:-.244,tilt:.143});
 }

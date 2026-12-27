@@ -105,6 +105,21 @@ export function paradeClick(button, game) {
 export function mountParadeTree(wrap, game) {
   const diagram=wrap.querySelector('.parade-tree');
   if(!diagram||!game?.camera?.view3d?.portrait)return;
+  const open=document.createElement('button');
+  open.type='button';
+  open.className='model-inspect';
+  open.textContent='Use 3D tree';
+  open.setAttribute('aria-expanded','false');
+  diagram.after(open);
+  open.onclick=()=>{
+    const toggle=lightTree(diagram,game);
+    if(!toggle)return;
+    open.remove();
+    toggle.focus({preventScroll:true});
+  };
+}
+
+function lightTree(diagram,game) {
   const scene=diagram.closest('.parade-scene');
   const buttons=Array.from(diagram.querySelectorAll('[data-bulb]'));
   const active=buttons.find(b=>b.getAttribute('aria-pressed')==='true');
@@ -146,7 +161,7 @@ export function mountParadeTree(wrap, game) {
     diagram.hidden=!flat;
     if(hint)hint.hidden=!flat;
     flip.textContent=flat?'Use 3D tree':'Show light chart';
-    flip.setAttribute('aria-pressed',String(flat));
+    flip.setAttribute('aria-pressed',String(!flat));
   };
   flip.onclick=()=>diagramMode(!root.hidden);
   const toggles=document.createElement('div');
@@ -167,4 +182,5 @@ export function mountParadeTree(wrap, game) {
     if(root.hidden)spin.face(0);
     else view.draw();
   });
+  return flip;
 }

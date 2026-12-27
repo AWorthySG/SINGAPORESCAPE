@@ -3121,7 +3121,8 @@ export class UI {
     opts.push({ label: 'Discard', target: item.name, fn: () => this.game.discardItem(i, (n) => typeof confirm === 'function'
       && confirm(`Permanently discard ${n.toLocaleString('en-GB')} × ${qualityName(s.id, s.q)}?`)) });
     const inspect=this.game.camera?.view3d?.itemType?.(s.id);
-    opts.push({ label: inspect?'Inspect in 3D & find':'Where to get', target: item.name, fn: () => openItemSourcePanel(this, s.id) });
+    opts.push({ label: 'Where to get', target: item.name, fn: () => openItemSourcePanel(this, s.id) });
+    if (inspect) opts.push({ label: 'Inspect in 3D', target: item.name, fn: () => openItemSourcePanel(this, s.id, { inspect: true }) });
     opts.push({ label: 'Examine', target: item.name, fn: () => this.game.msg(item.examine, 'system') });
     return opts;
   }

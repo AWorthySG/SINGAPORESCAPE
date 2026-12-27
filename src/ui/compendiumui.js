@@ -7,7 +7,7 @@
 // a single click listener on that wrapper, so redrawing never stacks listeners
 // on the shared modal body, and the page builders can run in the tests
 // without a DOM.
-import { showItemModel } from './itemModel.js';
+import { menuItemModel } from './itemModel.js';
 import { CHRISTMAS_COLLECTIONS, CHRISTMAS_TITLE } from '../data/christmas.js';
 import { PARADE_PAGE } from '../data/parade.js';
 import { paradeHTML, paradeGuestList, paradeClick, mountParadeTree } from './paradeui.js';
@@ -196,7 +196,7 @@ export function renderCompendium(body, st, onSwitch, activeDebuffs, game) {
       const key=set.dataset.present||first?.dataset.ency.slice(5);
       if(!key)return;
       current?.root.remove();
-      const model=showItemModel(set.querySelector('summary'),game,key);
+      const model=menuItemModel(set.querySelector('summary'),game,key);
       current=model?{set,root:model.root}:null;
     };
     wrap.querySelectorAll('.cp-collection').forEach(set=>set.addEventListener('toggle',()=>inspect(set)));

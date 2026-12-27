@@ -1,4 +1,3 @@
-import {requestGameFrame} from '../core/loop-controller.js';
 import {activityModel} from './activityModel.js';
 
 // Keep the two native controls, including their keyboard focus. Position them
@@ -42,26 +41,3 @@ export function trailScene(game,page,place,who,result){
   }
 }
 
-// Still covers only on discovered cards. An undiscovered guest stays hidden.
-export function trailAlbum(game,page,places){
-  const view=game.camera?.view3d;
-  if(!view?.portrait||game.lowFx||game.desktopEco)return;
-  const covers=page.querySelectorAll('.ht-cover');
-  const queue=[];
-  for(const [i,base] of covers.entries()){
-    const art=base.querySelector('.ht-place'),t=places[i];
-    if(!t||!art)continue;
-    const seen=t.guests.find(g=>game.gathering.trails.guests[g.id].helped);
-    queue.push(()=>{
-      if(view!==game.camera?.view3d||!art.isConnected)return;
-      activityModel(game,art,{type:'trail',place:t.id,name:t.place,alternate:t.guests[1]===seen},
-        {width:360,height:160,yaw:-.111,tilt:.291,rotate:false,duration:0});
-    });
-  }
-  const next=()=>{
-    if(!page.isConnected||!queue.length)return;
-    queue.shift()();
-    if(queue.length)requestGameFrame(next);
-  };
-  if(queue.length)requestGameFrame(next);
-}
