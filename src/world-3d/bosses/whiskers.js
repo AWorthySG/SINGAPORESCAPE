@@ -1,3 +1,4 @@
+import {antler,paintedLocks,jadeEyes,jadeRuff} from './jade.js';
 import {joint,bead,gem,badge,shade,sides,brass,gleam,gold,pink,teal,cream,ice,red,slate,flame} from './forms.js';
 import {ink,frown,gaze,blush,tuft,sculpture,coronet,snow} from './finish.js';
 import {plume} from './flight.js';
@@ -17,7 +18,7 @@ export function dragonKind(key) {
 function horn(m,p,s,d){
   const {k,c}=p;
   const h=s.round?.304:s.brick?.217:s.zenith||s.censer?.221:.313;
-  const tip=s.brick?0x8dabff:s.round?0xffaae3:s.jade||s.stone?0xffe182:cream;
+  const tip=s.brick?0x8dabff:s.round?0xffaae3:s.stone?0xffe182:cream;
   const root=s.brick?cream:s.round?0x8d3ea8:s.stone?0x89613c:s.censer?brass:gold;
   const bend=s.round?-.061:s.zenith||s.censer?-.116:s.brick?-.18:-.304;
   const reach=s.censer||s.zenith?.153:s.fire?.107:s.round?.058:.107;
@@ -30,7 +31,7 @@ function horn(m,p,s,d){
       const u=.21+i*.142;
       m.ellipsoid(d*reach*.88,h*u,bend*u+.033,.025,.014,.018,i%2?0x354ab1:0x5072d3,7,5);
     }
-    if(s.mist||s.eternal||s.dawn||s.night||s.jade||s.fire||s.song){
+    if(s.eternal||s.dawn||s.night||s.fire||s.song){
       m.curve([[d*reach*.761,.115,bend*.346,.029,root],[d*reach*1.418,h*.623,bend*.463,.024,root],
         [d*reach*1.726,h*.798,bend*.641,.003,tip]],7);
     }
@@ -40,13 +41,19 @@ function crest(m,p,s){
   const {c,k,accent}=p;
   if(s.glass)return;
   for(const d of sides) {
+    if(s.mist||s.jade||s.stone) {
+      if(s.stone)horn(m,p,s,d);
+      else antler(m,d,s.mist);
+      paintedLocks(m,d,s);
+      continue;
+    }
     horn(m,p,s,d);
-    if(s.long||s.fire||s.jade){
-      const tint=s.mist?0xc4a4ef:s.song?0x418e67:s.zenith?0xbcc2ff:s.night?0x8541a9:
-        s.censer?0xa1302d:s.fire?0xf0781a:s.jade?0x297c5c:s.dawn?0xe78016:gold;
+    if(s.long||s.fire){
+      const tint=s.song?0x418e67:s.zenith?0xbcc2ff:s.night?0x8541a9:
+        s.censer?0xa1302d:s.fire?0xf0781a:s.dawn?0xe78016:gold;
       for(let i=0;i<(m.coarse?2:4);i++){
         const y=.107-.073*i;
-        const tip=s.fire?0xffed75:s.mist?0xffedd8:s.zenith?ice:s.jade?0xcce963:gleam;
+        const tip=s.fire?0xffed75:s.zenith?ice:gleam;
         m.curve([[d*.141,y,.078,.062,tint],[d*.231,y+.037,-.034,.083,tint],
           [d*(.339+i*.011),y+.079,-.219,.058,i%2?tip:tint],
           [d*(.34+.037*i),y-.016,-.391,.038,tint],
@@ -60,13 +67,13 @@ function crest(m,p,s){
     }
     for(let i=0;i<(s.zenith||s.censer?5:4);i++){
       const r=.241-(i===3?.066:0),tint=i%2?s.mane:s.fire?0x911b22:s.night?k:s.brick?0xd84e26:
-        s.zenith?0x5276c1:s.dawn||s.stone||s.eternal?gold:c;
-      const col=s.mist?0xd5bbf6:s.zenith||s.censer?cream:s.brick?0xfcaa6d:s.jade?0xc3f364:s.night?pink:s.song?gleam:s.stone?0x95da49:gold;
+        s.zenith?0x5276c1:s.dawn||s.eternal?gold:c;
+      const col=s.zenith||s.censer?cream:s.brick?0xfcaa6d:s.night?pink:s.song?gleam:gold;
       plume(m,d*.167,.114-i*.052,.017,.076,r+i*.018,tint,-d*(.993+.367*i),-.644-.154*i,col,.274);
     }
-    if(s.mist||s.stone||s.eternal||s.dawn||s.jade||s.night){
+    if(s.eternal||s.dawn||s.night){
       for(let i=0;i<3;i++)m.group(d*(.041+.044*i),.112,-.029*i,0,()=>{
-        tuft(m,0,0,0,.994,d,i%2?gold:s.mane,s.stone?gleam:s.pale,-d*.361);
+        tuft(m,0,0,0,.994,d,i%2?gold:s.mane,s.pale,-d*.361);
       },1,-.814-.116*i);
     }
   }
@@ -85,7 +92,7 @@ function crest(m,p,s){
 function profile(m,p,s){
   const {c,k}=p;
   const baby=s.round||s.glass;
-  const base=s.dawn?cream:c;
+  const base=s.dawn||s.mist?cream:c;
   m.ellipsoid(0,0,0,baby?.303:.267,baby?.236:.213,baby?.266:.228,base,16,11);
   crest(m,p,s);
   if(!baby){
@@ -99,13 +106,14 @@ function profile(m,p,s){
     }
   }
   for(const d of sides){
+    if(s.jade||s.mist){jadeEyes(m,d,s);continue;}
     const x=s.glass?.144:s.round?.129:.143;
     const z=s.glass?.232:s.round?.245:.184;
     if(s.glass){
       m.ellipsoid(x*d,.039,z-.028,.116,.111,.066,slate,13,9);
       m.ellipsoid(x*d,.038,z-.007,.11,.098,.059,0xf34983,13,9);
       gaze(m,x*d,.042,z+.039,.074,1.243,ink,.346);
-    }else gaze(m,x*d,.046,z,s.round?.048:.047,s.jade?.63:s.round?1.32:1.229,ink,.588);
+    }else gaze(m,x*d,.046,z,s.round?.048:.047,s.round?1.32:1.229,ink,.588);
     blush(m,d*(s.glass?.192:s.round?.203:.172),s.glass?-.066:-.028,z-.024,.051,.709);
     if(baby)m.ellipsoid(d*.036,.001,.263,.011,.009,.011,ink,7,4);
   }
@@ -114,7 +122,7 @@ function profile(m,p,s){
 function jaw(m,p,s,chip){
   const {drive,prep,beat,c}=p;
   const wide=s.brick?.28:s.fire?.84:s.glass?.443:.374;
-  const open=.067+.132*prep+wide*drive+.049*(.5+.5*beat);
+  const open=(s.mist?.523:.067)+.132*prep+wide*drive+.049*(.5+.5*beat);
   const z=s.glass?.093:.159,y=s.glass?-.078:-.106;
   const width=s.glass?.193:.136;
   m.group(0,y,z,0,()=>{
@@ -122,7 +130,8 @@ function jaw(m,p,s,chip){
     m.group(0,-.016,.006,0,()=>{
       m.ellipsoid(0,-.016,.072,width,.043,.126,s.pale,11,7);
       m.ellipsoid(0,.017,.095,width*.751,.016,.089,0xdd4260,10,6);
-      if(s.long&&!s.night)for(let j=-1;j<=1;j++)tuft(m,j*.04,-.027,.131,j?.481:.648,j<0?-1:1,s.pale,s.pale,Math.PI+.292*j);
+      if(s.jade||s.mist||s.stone)jadeRuff(m,c,s);
+      else if(s.long&&!s.night)for(let j=-1;j<=1;j++)tuft(m,j*.04,-.027,.131,j?.481:.648,j<0?-1:1,s.pale,s.pale,Math.PI+.292*j);
     },1,open);
     if(!chip)for(const d of sides){
       m.curve([[width*.711*d,0,.132,.023,snow],[width*.73*d,-.041,.152,.019,cream],
@@ -150,6 +159,12 @@ export function dragonHead(m,p,s) {
     for(const d of sides){
       const x=.362+.04*beat;
       const y=.106+.039*d*beat+.078*prep-.161*drive;
+      if(s.mist){
+        m.curve([[.089*d,-.043,.376,.018,brass],[.213*d,-.063,.434,.016,gold],
+          [.264*d,-.165,.443,.014,gold],[.241*d,-.277,.481,.01,gold],
+          [.307*d,-.294,.494,.008,gleam],[.327*d,-.265,.468,0]],7);
+        continue;
+      }
       m.curve([[.092*d,-.049,.367,.021,brass],[d*.211,-.091,.357,.018,gold],[x*d,-.054,.269,.014,gold],
         [(x+.074)*d,y,.172,.011,gold],[(x+.013)*d,y+.031,.136,.007,gleam],[(x-.014)*d,y-.012,.171,.002,gleam]],7);
     }

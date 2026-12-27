@@ -1,4 +1,5 @@
 import {joint,sides,shade,bead,rosette,blossom,leaf,cream,gleam,gold,brass,red,ice,slate,dark} from './forms.js';
+import {scales} from './belly.js';
 import {sculpture,tau} from './finish.js';
 
 // Most of the weight rests on a tight first coil. A second turn rises to
@@ -16,7 +17,9 @@ function cushion(m,p,s,chip) {
     const tone=s.krait||s.chilli?(Math.floor(f*21)%2?c:k):s.jade&&j%3===0?0x298644:c;
     const size=r*(1+.065*Math.cos(a*2+.931))*Math.min(1,.011+f*12.11,.009+(1-f)*9.418);
     rows.push([x,y,z,size*(patch?.719:1),patch?shade(c,.61):tone]);
-    if(m.coarse||j%2||f<.071||f>.915||patch||s.krait)continue;
+    if(m.coarse||j%2||f<.071||f>.915||patch)continue;
+    if(!s.rock&&f<.686)m.group(x,y,z,a,()=>scales(m,size,tone,s.lotus&&j%6===0,s.lotus));
+    if(s.krait)continue;
     m.group(x,y,z,a,()=>{
       if(s.rock) {
         m.ellipsoid(0,.078,.049,.118,.098,.107,j%4===0?k:c,7,4);
@@ -32,8 +35,8 @@ function cushion(m,p,s,chip) {
         m.curve([[-.049,.072,.011,.005,ice],[-.013,.069,.039,.009,ice],[.056,.076,.046,.001,ice]],5);
       }else if(s.chilli){
         m.ellipsoid(0,.063,.103,.058,.062,.023,j%4?0xe03a26:0xfe9345,9,6);
-      }else{
-        const hue=s.hydra?(j%4===0?k:0x803978):s.lotus?(j%4===0?0x94d941:0x81ca34):k;
+      }else if(!s.lotus){
+        const hue=s.hydra?(j%4===0?k:0x803978):k;
         m.group(0,.071,.073,0,()=>{
           m.ellipsoid(0,0,0,.071,.032,.073,hue,8,5);
           m.ellipsoid(-.018,.021,-.019,.031,.012,.027,s.lotus?0xcaf453:shade(hue,1.264),6,4);
@@ -77,6 +80,15 @@ function cushion(m,p,s,chip) {
 }
 function tail(m,p,s,broken) {
   const {c,k,beat,step}=p;
+  if(s.jade){
+    const curl=[[.211,.182,-.059,.129,c],[.382,.343,-.149,.091,c],[.539,.484,-.191,.069,c]];
+    for(let i=0;i<=18;i++){
+      const r=.184-.0088*i,a=i*.392+.338*p.beat;
+      curl.push([.445+Math.cos(a)*r,.646+Math.sin(a)*r,-.149+.007*i,.064-.00339*i,i%4===0?gold:c]);
+    }
+    m.curve(curl,8);
+    return;
+  }
   const end=s.wire?.666:.492;
   const sway=.061*beat+.052*step;
   const nodes=[[.328,.126,.028,.094,c],[.372,.169,-.214,.089,c],

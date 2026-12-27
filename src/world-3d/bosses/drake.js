@@ -131,7 +131,7 @@ function lowDrake(m,p,s,head){
 export function dragon(m,p) {
   const s=dragonKind(p.key);
   const x=(s.mist||s.night||s.dawn||s.eternal?-.174:0)+.041*p.beat;
-  const height=s.long?.893:s.brick?.753:s.glass?.369:s.round?.519:s.fire?.713:s.jade?.541:.629;
+  const height=s.long?.893:s.brick?.753:s.glass?.369:s.round?.519:s.fire?.713:s.jade?.65:s.stone?.721:.629;
   const y=height+.027*p.beat+.083*p.prep-(s.glass?.069:.158)*p.drive;
   const z=(s.long?.149:s.brick?.111:s.glass?.339:.264)-.087*p.prep+.316*p.drive;
   const head=[x,y,z];
@@ -139,6 +139,6 @@ export function dragon(m,p) {
   else if(s.brick)kiln(m,p,s,head);
   else lowDrake(m,p,s,head);
   const yaw=.119*p.beat+.212*p.drive+(s.brick?.213:s.jade?-.164:0);
-  const scale=s.night?.872:s.glass?1.101:s.round?1.071:1;
+  const scale=s.night?.872:s.jade?.883:s.stone?.858:s.glass?1.101:s.round?1.071:1;
   m.group(x,y,z,yaw,()=>dragonHead(m,p,s),scale,.331*p.drive-.16*p.prep);
 }

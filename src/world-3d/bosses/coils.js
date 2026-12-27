@@ -1,3 +1,4 @@
+import {throat} from './belly.js';
 import {scroll} from './brush.js';
 import {joint,bead,gem,badge,loop,shade,flame,bell,sides,brass,gleam,gold,cream,red,pink,teal,slate,ice} from './forms.js';
 import {pad,ink,tuft,snow} from './finish.js';
@@ -6,8 +7,17 @@ import {plume} from './flight.js';
 export function scales(m,p,path,s,broken=false){
   const {c,k}=p;
   const under=s.zenith||s.night?0xbae1ff:s.brick?0xfb9243:s.pale;
-  m.curve(path,12);
-  if(!s.brick)m.curve(path.map(([x,y,z,r])=>[x,y-.02,z+.469*r,.639*r,under]),10);
+  if(s.brick)m.curve(path,12);
+  else {
+    const rows=[path[0]];
+    for(let i=1;i<path.length;i++) {
+      const a=path[i-2]||path[0],b=path[i-1],c=path[i],d=path[i+1]||c;
+      const mid=j=>(9*(b[j]+c[j])-a[j]-d[j])*.0625;
+      if(!m.coarse)rows.push([mid(0),mid(1),mid(2),mid(3),b[4]]);
+      rows.push(c);
+    }
+    throat(m,rows,under);
+  }
   if(broken)return;
   for(let i=1;i<path.length-1;i++){
     const [x,y,z,r]=path[i];
@@ -26,11 +36,8 @@ export function scales(m,p,path,s,broken=false){
             m.rod(-r*.427,r*.256,.017,r*.43,r*.256,.017,.005,0xf28957,5);
           },1,-a);
         }
-      }else {
-        m.curve([[-.015,-r*.603,r*.836,.004,under],[0,0,r*1.102,.008,shade(under,.711)],
-          [-.015,r*.591,r*.823,.003,under]],5);
+        return;
       }
-      if(s.brick) return;
       const top=s.night?0xa864c7:s.zenith||s.censer?k:s.mane;
       const trim=s.zenith?ice:s.censer?pink:s.night?0xe182e2:s.dawn?0xff6725:gold;
       const r2=i%2?.181:.123;
@@ -43,6 +50,13 @@ export function scales(m,p,path,s,broken=false){
         if(!m.coarse)m.curve([[0,off,.031,.012,trim],[-.022,off+length*.36*spine,.033,.01,trim],[-.073,off+length*.727*spine,-.002,.001,cream]],5);
       }
       if((s.zenith||s.censer)&&y>.25)m.group(0,spine*r*.931,.067,0,()=>gem(m,0,0,0,r*.309,trim));
+      if(!m.coarse){
+        // Fish-scale rosettes along the outside of the coil.
+        for(const d of sides)m.group(0,0,0,0,()=>{
+          m.ellipsoid(0,0,-r*.874,r*.556,.503*r,.224*r,shade(c,1.18),8,5);
+          m.ellipsoid(-r*.174,.097*r,-r*1.081,.021,.017,.009,shade(c,1.453),6,4);
+        },1,d*.631);
+      }
       for(const d of sides){
         const hue=i%2?c:shade(c,1.148);
         m.ellipsoid(.023,d*.867*r,r*.501,.079,r*.242,r*.367,hue,8,5);
