@@ -1,3 +1,4 @@
+import {bankPool} from './waters.js';
 import {rockHeight} from './field/minerals/index.js';
 import {harvest,gatheringLabel} from './regrowth.js';
 import { lampAt } from './lanterns.js';
@@ -9,7 +10,7 @@ import { wayfindingInfo } from '../game/wayfinding.js';
 import { stump } from '../preview-3d/garden.js';
 import { clamp } from '../preview-3d/camera.js';
 import { elevation } from './view.js';
-import { growth, growthKey, grove, outcrop, shoal, seedOf } from './groves.js';
+import { growth, growthKey, grove, outcrop, shoal } from './groves.js';
 import { fieldModel } from './field/index.js';
 import { school } from './activities.js';
 import { services, ticketWindow } from './city/service.js';
@@ -82,8 +83,13 @@ function drawObject(scene,o,decor) {
     w=1.04; h=.3;
     if (!o.depleted) {
       schoolHere=school(scene,o,x,y,z,hot);
-      if (lod) instances.put('shoal/'+seedOf(id)%3,m=>shoal(m,o,0),x,y,z,yaw+(scene.calm?0:clock*.58));
-      else mesh.group(x,y,z,yaw,()=>shoal(mesh,o,scene.calm?0:clock));
+      const pool=bankPool(game,o,hot);
+      if(lod)instances.put('shoal/'+id,m=>shoal(m,{def},0,def.catches,0),x,y,z,yaw+(scene.calm?0:clock*.58));
+      else {
+        const detail=hot?(game.lowFx?1:3):game.lowFx||d>6?0:1;
+        const schoolId=schoolHere&&(game.fishSchools?.at(o)??o.eventSchool)?.fishId;
+        mesh.group(x,y,z,yaw,()=>shoal(mesh,o,scene.calm?0:clock,schoolId?[{id:schoolId}]:pool,detail));
+      }
     }
   } else if (!port&&o.siege?.hp===0) {
     w=fw; h=o.siege.rebuilding?2:.61;

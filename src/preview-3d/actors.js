@@ -48,13 +48,14 @@ function dressedHero(m,p) {
   const side = (p.hand??p.hitIndex) % 2 && p.kit?.dual!==false ? 1 : -1;
   const stance=m.stance=fightingStance(p.kit?.grip||id,p,skill,side,melee,ready,release,tuck,stride);
   const turn=stance?.turn||0;
-  const lunge = stance?.kick?0:melee && !defence && !p.obstacle ? release * (power ? .16 : .087) : 0;
+  const fishing=p.gather?.startsWith('fish_');
+  const lunge = stance?.kick||fishing?0:melee && !defence && !p.obstacle ? release * (power ? .16 : .087) : 0;
   // Keep the sight line fixed while the trigger breaks. A crouch translates
   // both the eye and stock, and the boots stay planted through the recoil.
   const dip = skillId==='ghillie' ? .11 : skillId==='dive_roll' ? .1 :
     skillId==='pistoler_technique' || skillId==='vanish' ? .135 :
     skillId==='camouflage' || defence ? .071 : 0;
-  const bob = (.014 * Math.sin(time * 3.1) + .052 * Math.abs(stride)) * (1-active)
+  const bob = fishing?-.036*(p.channels?.crouch||0)+.39*(p.channels?.squash||0):(.014 * Math.sin(time * 3.1) + .052 * Math.abs(stride)) * (1-active)
     - .44 * lunge - dip * active - (stance?.bend||0);
   const lean = .045 * walk * (1-active) + .72 * lunge - .102 * hurt-.108*(stance?.kick?.drive||0);
   const slip = skillId==='shadow_step' ? .24*side*ready : skillId==='vanish' ? -.16*side*ready : 0;
@@ -76,7 +77,7 @@ function dressedHero(m,p) {
         const kit=p.gather?null:p.kit;
         const grip=kit?.grip||id;
         hands(m, {id:grip, kit, time, skill:skillId, trails:p.trails!==false, t:swing, ready, release, active, stride, tuck,
-          work:p.gather,implement:p.implement,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:p.bank,
+          work:p.gather,channels:p.channels,fishing:p.fishing,implement:p.implement,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:fishing?(p.bank||0)-bob:p.bank,
           side, both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[kit?.outfit||id][2]});
       }, 1, lean+(gesture?.nod||0), -.047 * stride * (1-active)+(gesture?.tilt||0));
     });

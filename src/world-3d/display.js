@@ -88,7 +88,7 @@ function source(game,m,s,t) {
   switch(def.type) {
     case 'tree': return depleted?stump(m,growthKey(o)):grove(m,growthKey(o),false);
     case 'rock': return outcrop(m,o,false);
-    case 'fishing': return shoal(m,o,t);
+    case 'fishing': return shoal(m,o,t,s.pool||def.catches,3,s.fish);
   }
   const field=fieldModel(o,game,false);
   const model=portModel(o,false,field)||stationModel(o,false,game.world)||(!field&&place(o,false,game));
