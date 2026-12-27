@@ -1,80 +1,102 @@
-import { eye, shade, wing, dark, pearl, gold, sides } from './shapes.js';
+import {cheek,shade,smile,dark,pearl,sides,eye} from './shapes.js';
+import {blossom,leaf} from '../field/details.js';
+export {brute} from './rivals.js';
 
-export function ghost(m,p) {
-  const {c,k,t,hit,key}=p;
-  const up=.618+.089*Math.cos(t*4)-.216*hit;
-  const wisp=key==='will_o_wisp';
-  m.group(0,up,hit*.162,0,()=>{
-    m.lathe([[-.38,0,0,c,-.381],[-.217,.235,.197,c,-.097],[.05,.315,.251,k],
-      [.257,.221,.192,k],[.329,0,0]],10,true);
-    if (wisp) {
-      m.frustum(.046,.326,0,.176,.013,.355,k,8);
-      m.frustum(-.067,.47,0,.078,.008,.25,pearl,7);
+export function ghost(m,p){
+  const {t,key,hit}=p;
+  const forest=key==='jungle_wraith',wisp=key==='will_o_wisp';
+  const c=forest?0x459ad8:wisp?0x26b7e5:0x492873;
+  const halo=forest?0xb6edfb:wisp?0x8df4fd:0x9b63cb;
+  const y=.576+.046*Math.sin(t*4)-.142*hit;
+  const wake=Math.sin(t*4.3)*.054;
+  m.group(0,y,.241*hit,0,()=>{
+    if(wisp){
+      m.lathe([[-.317,0,0,c,-.221],[-.204,.182,.181,c,-.124],[-.063,.291,.243,c,-.031],
+        [.101,.293,.253,c],[.228,.198,.177,halo,-.034],[.282,.093,.116,halo,-.078],[.29,0,0]],17,true);
+      for(const d of sides){
+        m.curve([[d*.171,0,-.071,.089,0x268ac4],[d*.186,.149,-.182,.081,c],
+          [d*.279,.221,-.199,.039,halo],[d*(.32+wake),.189,-.293,.002]],8);
+        m.curve([[d*.07+.035,.024,.218,.014,dark],[d*.122,.064,.232,.018],
+          [d*.18,.031,.201,.009]],6);
+        cheek(m,.177*d,-.032,.193,.052);
+      }
+      m.curve([[0,.206,0,.125,c],[-.123,.305,-.089,.107],[-.198,.404,-.128,.062,halo],
+        [-.144+wake,.484,-.119,.029],[-.073+wake,.425,-.084,.004]],10);
+      smile(m,0,-.068,.229,.05,.013);
+      return;
     }
-    for (const d of sides) {
-      eye(m,.134*d,.073,.208,.052,!wisp);
-      m.ellipsoid(.313*d,.021*d,.051+.211*hit,.087,.106,.091,k,7,5);
+    for(let i=0;i<9;i++){
+      const a=i*.698;
+      const dx=Math.sin(a),dz=Math.cos(a);
+      const tail=.059*Math.sin(t*5+i);
+      m.curve([[.13*dx,.026,.14*dz,.133,c],[dx*.219,-.161,.221*dz,.128,c],
+        [dx*.291,-.195+tail,.287*dz-.064,.082,shade(c,1.141)],
+        [dx*.35+wake,-.313,.33*dz-.148,.059,halo],
+        [dx*.3+wake,-.369+tail,.296*dz-.211,.023],[dx*.266,-.306+tail,.251*dz-.209,.003]],7);
     }
-    m.ellipsoid(0,-.047,.237,.046,.073,.018,dark,7,4);
-  });
+    m.ellipsoid(0,.064,.017,.281,.289,.262,c,14,8);
+    m.curve([[0,.136,-.001,.22,c],[-.108,.27,-.079,.141],[-.176,.35,-.117,.089,halo],
+      [-.276+wake,.436,-.067,.031],[-.333+wake,.392,-.043,.005]],9);
+    m.ellipsoid(0,.067,.113,.247,.234,.212,halo,13,7);
+    m.ellipsoid(0,.06,.157,.218,.205,.187,forest?0xdff9fe:0x201532,13,8);
+    for(const d of sides){
+      if(forest)eye(m,.095*d,.056,.316,.043);
+      else m.ellipsoid(.094*d,.071,.318,.036,.055,.033,pearl,9,5);
+      m.curve([[d*.191,-.063,0,.066,c],[d*.303,-.07,.153,.081],
+        [d*.31,-.061+.126*hit,.259+hit*.258,.065,halo]],8);
+      if(forest){
+        const vine=[];
+        for(let i=0;i<9;i++){
+          const a=.102+i*.433;
+          const x=d*.29*Math.sin(a),y=.314*Math.cos(a)+.044,z=.139+Math.cos(3*a)*.117;
+          vine.push([x,y,z,.016,0x486926]);
+          if(i%2===0)leaf(m,x,y,z,d*1.232,.129,0x83c732,.684,.346);
+        }
+        m.curve(vine,6);
+      }
+    }
+    if(forest)smile(m,0,-.019,.331,.048,.011);
+  },1,.164*hit);
 }
-export function brute(m,p) {
-  const {key,c,k,step,hit}=p;
-  const stone=key==='stone_golem',skeletal=key==='skeleton',imp=key==='imp';
-  const face=stone?shade(c,.82):c,torso=stone?c:0x693f3b;
-  for (const d of sides) {
-    const foot=.068+Math.max(0,d*step*.092);
-    m.rod(d*.107,.41,0,d*.146,foot,-d*step*.146,stone?.117:.061,c,6);
-    m.ellipsoid(d*.152,foot,.049-d*step*.146,.116,.093,.151,torso,7,5);
-    const a=[d*.339,.438+(d<0?.197*hit:0),d<0?.167+.336*hit:.13];
-    m.rod(.207*d,.575,.017,...a,stone?.123:.067,face,7);
-    if (stone) m.block(...a,.29,.271,.29,c,.055);
-    else m.ellipsoid(...a,.102,.103,.094,face,8,5);
-    if (!stone&&d<0&&!p.unarmed) m.group(...a,.157,()=>{
-      m.frustum(0,.17,0,.041,.038,.564,0x75422b,7);
-      m.frustum(0,.426,0,.077,.132,.361,skeletal?0x859da6:0x9a5435,7);
-      m.frustum(0,.543,0,.139,.136,.048,gold,7);
-    },1,.427+hit*1.256);
-  }
-  if (imp) wing(m,.196,.56,-.056,.311,.381,0x713753);
-  if (stone) m.block(0,.469,0,.535,.544,.391,torso,.075);
-  else m.ellipsoid(0,.446,0,.247,.259,.205,torso,9,6);
-  m.frustum(0,.38,0,.251,.25,.081,dark,10);
-  m.box(0,.38,.241,.126,.11,.031,gold);
-  if (skeletal) for (let i=0;i<3;i++) m.box(0,.474+i*.067,.209,.304,.038,.038,pearl);
-  m.group(0,.829-.094*hit,.059+.112*hit,0,()=>{
-    if (stone) m.block(0,0,0,.582,.481,.489,face,.093);
-    else m.ellipsoid(0,0,0,.318,.302,.27,face,10,7);
-    for (const d of sides) {
-      if (imp) m.frustum(.185*d,.254,0,.09,0,.288,pearl,6);
-      if (key==='goblin'||key==='toyol') m.group(.324*d,.04,0,0,()=>{
-        m.frustum(0,0,0,.099,0,.317,c,6);
-      },1,0,-1.22*d);
-      eye(m,.127*d,.038,.238,.059,true);
-      if (!stone&&!skeletal) m.frustum(.073*d,-.096,.254,.035,0,.081,pearl,6);
-      if (stone) m.box(.128*d,.055,.278,.054,.028,.019,0xffaa38);
+
+// Each jaw is a half pod on a rear hinge. The teeth grow from the flat
+// lip, travel with that hinge and interleave when the trap snaps shut.
+function jaw(m,upper){
+  const c=upper?0x6b9d25:0xbacc40;
+  m.group(0,0,.205,0,()=>{
+    m.lathe([[0,.272,.298,0xf07754],[.026,.289,.302,0xe9ce61],[.054,.275,.294,c],
+      [.137,.218,.246],[.196,.143,.149],[.222,.059,.073],[.231,0,0]],16,true);
+    m.ellipsoid(0,.001,0,.246,.009,.258,0x90203e,16,5);
+    const n=upper?7:6;
+    for(let j=0;j<n;j++){
+      const a=(j-(n-1)/2)*.452;
+      const x=Math.sin(a)*.238,z=Math.cos(a)*.236;
+      m.frustum(x,-.035,z,0,.027,.092,pearl,7);
+      if(!m.coarse) {
+        const u=a+.176;
+        m.ellipsoid(Math.sin(u)*.255,.084,Math.cos(u)*.278,
+          .024,.028,.026,j%2?0xf58333:0xc73929,7,4);
+      }
     }
-    m.box(0,-.128,.238,.142,.033,.03,dark);
-    if (key==='outlaw'||key==='bandit') {
-      m.frustum(0,.139,0,.311,.26,.131,0x923343,10);
-      m.ellipsoid(0,.186,0,.259,.153,.233,0xc64a37,9,5);
-    }
-    if (key==='goblin') m.frustum(0,.237,0,.253,.054,.224,0x4b3241,8);
-  });
+    if(!upper)m.ellipsoid(0,-.024,.041,.119,.03,.108,0xef6d6c,9,5);
+  },1,0,upper?0:Math.PI);
 }
 export function pitcher(m,p) {
-  const {t,c,k,hit}=p;
-  const z=.056+.331*hit,y=.697+.05*Math.sin(t*4)-.216*hit;
-  for (let i=0;i<6;i++) m.group(0,.133,0,i*1.047,()=>{
-    m.ellipsoid(0,0,.246,.146,.108,.283,i%2?k:c,7,5);
-  },1,-.2);
-  m.rod(0,.06,0,0,y,z,.078,c,7);
-  m.ellipsoid(0,y,z,.263,.218,.242,0xa23a47,9,6);
-  for (const d of sides) {
-    m.group(0,y,z,0,()=>{
-      m.ellipsoid(0,d*.108,.116,.271,.125,.303,0xdf5543,9,6);
-      for (let i=-1;i<=1;i++) m.frustum(i*.123,d*.04,.361-Math.abs(i)*.028,d>0?0:.045,d>0?.045:0,.123,pearl,5);
-    },1,-d*(.294-.286*hit));
-    eye(m,d*.15,y+.21,z+.211,.048,true);
+  const {t,hit,step}=p,y=.649+.039*Math.sin(t*4)-.153*hit;
+  const reach=-.117+.311*hit;
+  const green=0x538525,light=0x85c134;
+  for(let i=0;i<7;i++){
+    const a=i*.898,z=Math.cos(a),x=Math.sin(a),wave=step*(i%2?1:-1);
+    m.curve([[0,.194,0,.121,green],[x*.162,.175,z*.149,.089],
+      [x*.269,.066,z*.273,.053,light],[x*.399,.061+.041*wave,z*.379,.028],
+      [x*.422,.133+.047*wave,z*.375,.004]],7);
+    leaf(m,0,.126,0,a,.478,i%2?green:light,.323+.114*(i%3),.213);
   }
+  if(!m.coarse)blossom(m,-.251,.204,.168,.126,0xffad43);
+  m.curve([[0,.082,0,.108,green],[-.071,.294,-.086,.097],
+    [-.106,.418,-.157,.083,light],[0,y,reach,.072]],10);
+  leaf(m,-.011,y-.058,reach,-1.703,.307,green,.747);
+  leaf(m,.017,y-.036,reach,1.554,.341,light,.831);
+  const gape=.425+.063*Math.sin(t*3)-hit*.338;
+  for(const d of sides)m.group(0,y,reach,0,()=>jaw(m,d===1),1,-d*gape);
 }

@@ -2,7 +2,7 @@ import {eye,cheek,lock,shade,pearl,dark,rose,gold,sides} from './shapes.js';
 
 // Three membrane bays, each tensioned between two moving finger bones.
 // Bend the wrist down a fraction after the shoulder on the upstroke.
-function membrane(m,d,phase,coat,skin,venous){
+export function membrane(m,d,phase,coat,skin,venous){
   const sweep=Math.sin(phase)*.535;
   m.group(.108*d,0,-.034,0,()=>{
     const arm=[0,.053,.038],wrist=[.217*d,.244,.021];

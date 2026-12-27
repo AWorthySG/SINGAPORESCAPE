@@ -2,7 +2,7 @@ import { islandTides } from './creatures/shores.js';
 import { islandGrove } from './creatures/straits.js';
 import { parade } from './creatures/parade.js';
 import { hog, stagBeetle } from './creatures/rooters.js';
-import { drake } from './creatures/drakes.js';
+import { drake,sails } from './creatures/drakes.js';
 import { sentry, golem, morsel } from './creatures/wardens.js';
 import { flameSprite, spectre, imp } from './creatures/spirits.js';
 import { bloom, jug, dryad, pondFriend } from './creatures/botanical.js';
@@ -18,14 +18,14 @@ import { bossPhase } from '../game/bossPhases.js';
 import { bossModel } from './bosses/index.js';
 import { chicken, boar, guide } from '../preview-3d/actors.js';
 import { pigment } from './groves.js';
-import { shade, wing } from './creatures/shapes.js';
+import { shade } from './creatures/shapes.js';
 import { monkey, mammal, bird, bat } from './creatures/mammals.js';
 import { slime, serpent, crab, swimmer, reptile, bug, jelly } from './creatures/wetland.js';
 import { ghost, pitcher, brute } from './creatures/fantasy.js';
 
 function dragon(m,p) {
   reptile(m,p);
-  wing(m,.17,.404,-.169,.557,.519+.381*Math.sin(p.t*4),0xefad4b);
+  sails(m,p,.626,0x7cb44b,0xefad4b);
 }
 const species={};
 function add(draw,w,h,ids) {
