@@ -239,6 +239,7 @@ export function installPhoneField(ui) {
   }
   return {
     get active() { return active; },
+    get reading() { return !!page || (active && !!id('quickbar')?.classList.contains('open')); },
     get busy() { return active && (ui.compactHud?._mode === 'combat' || ui.compactHud?._mode === 'gather'); },
     show, close, auto, connectShortcuts, foldTrays,
     time(when) { if (clock) setText(clock, when); },
@@ -263,6 +264,7 @@ export function installPhoneField(ui) {
     },
     setActive(value) {
       if (active === value) return;
+      if (value) ui.quickBar?._setOpen?.(false);
       foldTrays();
       active = value;
       lastMode = null;

@@ -17,6 +17,8 @@
     --field-foam: linear-gradient(#fffdf4, #f5e5cc);
     --field-fold: calc(var(--auto-b) + 54px);
   }
+  #game-root.phone-compact:is(.story-on,.pvp-scene) > :is(#phone-route,#phone-mode,#phone-pocket),
+  body:is(.photo-on,.title-on) #game-root.phone-compact > :is(#phone-route,#phone-mode,#phone-pocket) { display: none; }
   /* The closed menu has one handle. The six real tabs, their badges,
      swiping and long-press actions are still there on the opened sheet. */
   #game-root.phone-compact #sidepanel.collapsed #panel-tabs { display: none; }
@@ -1255,6 +1257,46 @@
     right: calc(var(--hud-right) + var(--hud-stick) + 12px);
   }
   #game-root.phone-compact.field-tiny #centre-hud > #manual-combo:not([hidden]) { display: none; }
+  /* Gate status sits along the bottom away from the target card. Keep
+     the leave button separate from the time-critical parry action. */
+  body.wave-on #game-root.phone-compact #centre-hud > #manual-combo:not([hidden]) { display: none; }
+  body.wave-on #game-root.phone-compact #wave-hud:not(.hidden) {
+    --gate-gap: 0px;
+    position: fixed;
+    inset: auto calc(var(--hud-right) + var(--field-combat) + 12px) var(--pad-b) auto;
+    width: min(246px, calc(var(--field-span) - var(--hud-stick) - var(--field-combat) - 24px - var(--gate-gap)));
+    min-width: 0;
+    max-width: none;
+    height: 54px;
+    box-sizing: border-box;
+    container: gate-status / inline-size;
+    padding: 2px 3px;
+    font-size: 12px;
+    transform: none;
+  }
+  body.wave-on #game-root.phone-compact.left-handed #wave-hud:not(.hidden) {
+    left: calc(var(--hud-left) + var(--field-combat) + 12px);
+    right: auto;
+  }
+  body.wave-on #game-root.phone-compact.field-tiny #wave-hud:not(.hidden) { --gate-gap: 120px; }
+  body.wave-on #game-root.phone-compact.field-tiny #battle-react:not([hidden]) {
+    width: 112px;
+    padding-inline: 3px;
+    font-size: 13px;
+  }
+  body.wave-on #game-root.phone-compact.field-tiny #battle-react .bc-time { font-size: 12px; padding: 2px; }
+  #game-root.phone-compact #wave-hud .wv-body {
+    max-height: 46px;
+    overflow: hidden auto;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+  }
+  #game-root.phone-compact #wave-hud .wv-leave { padding-inline: 3px; font-size: 12px; }
+  @container gate-status (max-width: 165px) {
+    #game-root.phone-compact #wave-hud .wv-shrine { display: flex; gap: 2px; align-items: center; }
+    #game-root.phone-compact #wave-hud .wv-label { display: none; }
+    #game-root.phone-compact #wave-hud .wv-sbar { flex: 1; min-width: 0; }
+  }
   #game-root.phone-compact #manual-combo .mc-choices { display: none; }
   #game-root.phone-compact #manual-combo .mc-head b {
     text-overflow: ellipsis;

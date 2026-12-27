@@ -118,7 +118,7 @@ export class ImmersiveHud {
       on: g.immersiveHud !== false,
       alive: !!g.player?.alive,
       fighting: fighting || !!g.cine?.inFight || g.hazards?.length > 0,
-      windowOpen: !!ui.modal || sheetOpen || logOpen || !!g.story?.scene,
+      windowOpen: !!ui.modal || sheetOpen || logOpen || !!ui.phoneField?.reading || !!g.story?.scene,
       lowHp: this._lowHp(),
     };
   }

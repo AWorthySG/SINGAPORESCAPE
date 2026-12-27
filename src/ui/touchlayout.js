@@ -100,8 +100,13 @@ export function touchFrame(mode, width, height, safe = {}) {
       const { map, rail, low, tiny, split } = header;
       const cueLeft = safe.leftHanded ? left : right - rail + 6;
       const cueTop = top + map + 6;
+      if (safe.waves) {
+        const width = Math.max(0, Math.min(246, right - left - stick - pad.width - 24 - (tiny ? 120 : 0)));
+        const start = safe.leftHanded ? left + pad.width + 12 : right - pad.width - 12 - width;
+        zones.push({ name: 'Gate', left: start, right: start + width, top: bottom - 54, bottom });
+      }
       if (tiny) {
-        const width = Math.max(0, Math.min(162, right - left - pad.width - 98));
+        const width = safe.waves ? 112 : Math.max(0, Math.min(162, right - left - pad.width - 98));
         const side = safe.leftHanded ? right - 90 - width : left + 90;
         zones.push({ name: 'Parry', left: side, right: side + width, top: bottom - 44, bottom });
       } else {
@@ -184,12 +189,12 @@ export function installTouchLayout(ui) {
   const modeNow = () => media.matches ? 'landscape' : 'portrait';
   const frameFor = (mode, leftHanded = !!layouts[mode]?.leftHanded) => {
     const w = root.clientWidth || window.innerWidth, h = root.clientHeight || window.innerHeight;
-    const merchant = ui.game.jobClass === 'merchant';
-    if (mode !== modeNow()) return touchFrame(mode, h, w, { leftHanded, merchant, compact: ui.compactTouchFrame?.(mode, h, w) });
+    const merchant = ui.game.jobClass === 'merchant', waves = !!ui.game.waves?.active;
+    if (mode !== modeNow()) return touchFrame(mode, h, w, { leftHanded, merchant, waves, compact: ui.compactTouchFrame?.(mode, h, w) });
     const css = getComputedStyle(root);
     const px = (key) => parseFloat(css.getPropertyValue('--' + key)) || 0;
     const frame = touchFrame(mode, w, h, {
-      leftHanded, merchant, compact: !!ui.phoneField?.active,
+      leftHanded, merchant, waves, compact: !!ui.phoneField?.active,
       left: px('sa-l'), right: px('sa-r'), top: px('sa-t'), bottom: px('sa-b'),
       dock: 3 * px('pb-pad') + px('pb-vit') + px('pb-adr') + px('pb-tabs'),
     });
