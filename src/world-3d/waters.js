@@ -42,13 +42,14 @@ function rings(m,t,count) {
 }
 export function shoal(m,o,t,pool=o.def?.catches,detail=2,focus){
   const n=pool?.length||0,school=o.def?.schoolFish;
-  const phase=Math.floor(Math.abs((o.x||0)*7+(o.y||0)*17));
+  const start=focus?pool?.findIndex(c=>c.id===focus):-1;
+  const phase=start>=0?start:Math.floor(Math.abs((o.x||0)*7+(o.y||0)*17));
   for(let i=0;i<3;i++){
     // Each site has its own school. Never swap species mid-orbit.
     const id=(i===0&&focus)||school||pool?.[(phase+i)%Math.max(1,n)]?.id;
     const a=t*(1.079+.06*i)+i*tau/3+.47;
     const r=.286+.033*i;
-    const y=.054+.011*Math.sin(3*a);
+    const y=.068+.011*Math.sin(3*a);
     m.group(Math.sin(a)*r,y,Math.cos(a)*r,a+Math.PI/2,()=>{
       if(i<detail&&hasCatchModel(id))catchModel(m,id,t+i*.437,true);
       else flash(m,id);

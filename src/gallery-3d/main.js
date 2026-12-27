@@ -1,3 +1,4 @@
+import { waterSetup } from './angling.js';
 import { pointAt } from '../ui/bossStudy.js';
 import { setupHall } from './hall.js';
 import { openPartyPractice } from '../local-3d/party.js';
@@ -58,6 +59,7 @@ function openGallery(){
   function visit(row,pose) {
     api.row=row;api.tab='skills';api.slot='weapon';
     const s=api.s=select(row,row.job?savedKit(row.id):null);
+    if(row.section==='work'&&row.def.type==='fishing')waterSetup(api,savedKit,pose?.fish);
     if(s.type==='lineup')setupHall(s,Array.isArray(pose)?pose:null,savedKit);
     if(row.job){
       api.classId=row.id;

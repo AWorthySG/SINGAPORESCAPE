@@ -79,7 +79,14 @@ export function assemble(){
   for(const [id,d] of Object.entries(OBJECTS)){
     if(!gathering[d.type])continue;
     if(!['tree','rock','fishing'].includes(d.type)&&!fieldModel({objId:id,def:d,x:0,y:0},training,false))continue;
-    add('work',id,d.name,gathering[d.type],d.examine,{def:d,keywords:d.verb});
+    const keywords=d.type==='fishing'?[d.verb,d.water,...d.catches.map(c=>ITEMS[c.id]?.name)].join(' '):d.verb;
+    add('work',id,d.name,gathering[d.type],d.examine,{def:d,keywords});
+  }
+  // Historical gear in a teaching diorama only. Don't add retired waters
+  // to the live site index, travel menus, contracts or auto-gathering.
+  for(const [id,title] of [['fishing_spot','Cast net'],['fishing_cage','Lobster pot'],['harpoon_spot','Harpoon']]){
+    const def=OBJECTS[id];
+    add('work',id,title+' demonstration','Fishing gear','A practice display of a retired technique.',{def,lesson:true,keywords:'Fishing'});
   }
   for(const stop of RAIL_STATIONS) {
     const landmark=RAIL_LANDMARKS[stop.id];

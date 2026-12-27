@@ -239,3 +239,9 @@ body.wide #hint{display:none}
 #body .break-combo strong {color:#ffdc80}
 #body .weak-point button[disabled] {opacity:.71;cursor:default}
 #spin-hint {max-width:calc(100% - 16px);overflow-wrap:anywhere}
+
+#body details.card summary {cursor:pointer;font-weight:900;color:var(--ink);padding:.22rem .1rem;}
+#body details.card[open] summary {margin-bottom:.56rem;}
+#body details.card label {margin-bottom:.55rem;}
+#body .fish-row[aria-pressed] {flex-wrap:wrap;justify-content:space-between;}
+#body .fish-row[aria-pressed] span {font-variant-numeric:tabular-nums;}

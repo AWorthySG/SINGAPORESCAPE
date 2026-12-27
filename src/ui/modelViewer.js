@@ -160,7 +160,8 @@ export function showModel(after,game,subject,opts={}) {
         caption.textContent=subject.captions[id];
         canvas.setAttribute('aria-label',caption.textContent+' in 3D. Drag to turn.');
       }
-      time=id==='attack'&&!running?1.369:0;
+      time=id==='attack'&&!running?1.369:id==='cast'&&!running?3.012:0;
+      if(subject.site)spin.face(id==='cast'?-.132:home);
       update();
     }));
     function update(){

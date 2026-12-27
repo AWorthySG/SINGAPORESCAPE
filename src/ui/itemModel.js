@@ -14,13 +14,31 @@ import {COOKING} from '../data/cooking.js';
 import {healOf} from '../game/quickuse.js';
 import {potionLabel} from './activeBuffEffects.js';
 import {CROP_BY_ID,POTIONS,POTION_IDS} from '../data/trades.js';
-import {tackleForItem} from '../data/fishingWaters.js';
+import {resourceCountries,resourceCountry,resourcePlaces} from './resourceCountries.js';
+import {fishCatalogue} from '../game/skillguide.js';
+import {OBJECTS} from '../data/objects.js';
+import {TACKLE,selectCatches,tackleForItem} from '../data/fishingWaters.js';
 import {lureCondition} from '../game/lureWear.js';
 import {showModel} from './modelViewer.js';
 
 // Pair the actual cooking recipe with the original catch. These are
 // display actions only. The station handles cooking, levels and XP.
 const sourceFor=new Map(Object.entries(COOKING).map(([id,r])=>[r.result,id]));
+function demonstration(game,raw,captions,modes) {
+  const fish=fishCatalogue().find(f=>f.id===raw);
+  if(!fish?.waters.length)return;
+  const choice=game.fishingTackle||'grub';
+  const available=fish.waters.filter(w=>w.rigs.some(r=>r.id===choice));
+  const sites=available.length?available:fish.waters;
+  const country=resourceCountry(game);
+  const water=sites.find(w=>resourceCountries(w.key).includes(country))||sites[0];
+  const place=resourcePlaces(water.key,country)[0]||water.name;
+  const rig=available.length?choice:water.rigs[0].id;
+  const wear=lureCondition(game,rig);
+  modes.push(['cast','Cast & land']);
+  captions.cast='Example catch · '+place+' · '+TACKLE[rig].name;
+  return {site:water.key,rig,fish:raw,pool:selectCatches(OBJECTS[water.key],rig),wear:wear?.stock?wear.grade:0};
+}
 export function showItemModel(anchor,game,id,opts={}){
   const type=game.camera?.view3d?.itemType?.(id);
   if(!anchor||!type)return;
@@ -190,7 +208,7 @@ export function showItemModel(anchor,game,id,opts={}){
       const captions={raw:getItem(raw).name,plate:cooked.name+' · Cooking '+recipe.level+
         (cooked.heal?restored(recipe.result):'')};
       const modes=[['raw','Catch'],['plate','Cooked']];
-      return showModel(anchor,game,{type:'serving',id,name,raw,plate:recipe.result,mode,captions,modes},
+      return showModel(anchor,game,{type:'serving',id,name,raw,plate:recipe.result,mode,captions,modes,...demonstration(game,raw,captions,modes)},
         {angle:-.241,tilt:.521,animate:true,caption:captions[mode]});
     }
   }
@@ -198,7 +216,9 @@ export function showItemModel(anchor,game,id,opts={}){
     {angle:-.333,tilt:.202,animate:true,caption:name+' · Drag to rotate'});
   if(type==='catch'){
     const ray=/ray|crab|lobster/.test(id);
-    return showModel(anchor,game,{type,id,name},{angle:ray?-.392:-1.221,tilt:ray?.748:.204,
+    const captions={raw:name+' · Drag to rotate'},modes=[['raw','Catch']];
+    const demo=demonstration(game,id,captions,modes);
+    return showModel(anchor,game,{type,id,name,mode:'raw',captions,modes:demo?modes:null,...demo},{angle:ray?-.392:-1.221,tilt:ray?.748:.204,
       animate:true,caption:name+' · Drag to rotate'});
   }
   const rig=tackleForItem(id);

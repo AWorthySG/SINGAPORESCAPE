@@ -139,6 +139,7 @@ export function stage(m,row,s,time,yaw,tilt,width,height) {
   }
   if(row.job&&!s.path)return stageHero(row,s,m,time,yaw,tilt,width,height);
   if(s.path)s.type='awakening';
+  if(row.def?.type==='fishing'&&s.mode!=='cast'){s.floor=0;s.actorsEnd=undefined;}
   const cam=displayModel(training,m,s,time%s.period,yaw,tilt,width,height);
   if(!cam||!m.count)return null;
   return cam;
