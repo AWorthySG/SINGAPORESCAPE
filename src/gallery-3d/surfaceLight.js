@@ -1,0 +1,58 @@
+// Same key, bounced light, pigments and studio reflections as finishLight.
+// Work at vertices on the software path to keep the album usable on a
+// machine without WebGL. Do not allocate colour arrays in the inner loop.
+const smooth=(a,b,v)=>{const k=Math.min(1,Math.max(0,(v-a)/(b-a)));return k*k*(3-2*k);};
+const pearl=(x,s)=>x<=.891?x:.891+s*(x-.891)/(x-.891+s);
+export function surfaceLight(out,tag,x,y,z,fwd,key,fall,rim,spec,r,g,b){
+  const kind=tag&255;
+  const front=smooth(-.49,.95,key),lift=Math.max(0,y),bounce=Math.max(0,-y),velvet=fall*fall;
+  const soft=spec**13,hard=soft*soft*soft*soft;
+  const kick=smooth(.27,1,.61*x+.48*y-.63*z);
+  const a=2*(1-fall);
+  const rx=fwd[0]+x*a,ry=fwd[1]+y*a,rz=fwd[2]+z*a;
+  const horizon=ry+.12*rx,sky=smooth(-.21,.32,horizon);
+  const strip=1-smooth(.018,.17,Math.abs(horizon-.34-.08*rz));
+  const gleam=1-smooth(.04,.21,Math.abs(rx+.54*ry-.52));
+  const warm=Math.max(0,.33-key*key*2),sun=.084*Math.max(0,key);
+  const cool=kick*(.103+.176*velvet),edge=.057*rim;
+  let R=r*(.517+.08228*lift+.528*front+.186*bounce+sun)+.68*cool+edge;
+  let G=g*(.556+.101882*lift+.46*front+.092*bounce+sun)+.842*cool+.909*edge;
+  let B=b*(.658+.121*lift+.342*front+.047*bounce+sun)+cool+.73*edge;
+  let shine=0,blue=0,colour=0,grain=1;
+  const u=(((tag>>>8)&1023)-512)/144,v=((tag>>>18)-512)/144;
+  switch(kind){
+    case 1:
+      R+=r*.129*warm;G+=g*.054*warm;B+=b*.018*warm;
+      colour=.046;shine=.056*soft+.021*hard;break;
+    case 2:blue=velvet*.087+.027*soft;break;
+    case 3:shine=.131*soft+.076*hard+.03*rim;break;
+    case 4:{
+      const low=smooth(.33,.83,-horizon),s=.278*strip+.103*gleam+.128*rim,t=.182*soft+.673*hard;
+      R=R*.409+r*(.317+.606*sky+.457*low)*.681+(r*.48+.52)*(.68*s+t);
+      G=G*.409+g*(.279+.781*sky+.238*low)*.681+(g*.48+.52)*(.842*s+.909*t);
+      B=B*.409+b*(.314+.926*sky+.085*low)*.681+(b*.48+.52)*(s+.73*t);
+      break;
+    }
+    case 5:{
+      const wave=u*67+2.4*Math.sin(v*8+u*9)+.71*Math.sin(u*23+v*16);
+      grain+=.046*Math.sin(wave)+.016*Math.sin(3*wave);
+      shine=.061*soft;break;
+    }
+    case 6:case 7:case 16:{
+      const a=.181*velvet+.089*soft+(kind===7?.09*hard:0);
+      colour=.57*a;blue=.43*a+(kind===16?.125*soft:0);
+      grain+=.023*Math.sin(36*u+7*v);break;
+    }
+    case 8:case 9:case 10:
+      if(kind===10)colour=.32*bounce+.098*gleam-.18*sky;
+      blue=(kind===9?.161:kind===10?.135:.066)*strip+.085*velvet;
+      shine=.081*soft+.391*hard+.449*hard*hard*hard;break;
+    case 11:shine=.067*soft+.157*hard;blue=.044*strip;break;
+    case 13:colour=.123*bounce+.103*warm;shine=.077*soft+.087*hard;break;
+    case 14:colour=.073;shine=.018*soft;
+  }
+  const line=.233*rim+.182*(1-smooth(.035,.24,1-fall)),cover=255*(1-line);
+  out[3]=line*28.31+pearl(R*grain+r*colour+shine+.68*blue,.162)*cover;
+  out[4]=line*19.12+pearl(G*grain+g*colour+.909*shine+.842*blue,.151)*cover;
+  out[5]=line*43.1+pearl(B*grain+b*colour+.73*shine+blue,.139)*cover;
+}

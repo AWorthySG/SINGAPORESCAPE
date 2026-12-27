@@ -376,8 +376,9 @@ function seaLife(m,key,t,lod) {
     }
   }
 }
+import { finish, surface } from '../surfaces.js';
 export function catchModel(m,id,t=0,lod=false) {
   const key=code(id);
-  if(Object.hasOwn(marine,key))seaLife(m,key,t,lod);
-  else swimmers(m,Object.hasOwn(fish,key)?key:'sardine',t,lod);
+  if(Object.hasOwn(marine,key))surface(m,finish.wet,()=>seaLife(m,key,t,lod));
+  else surface(m,finish.scale,()=>swimmers(m,Object.hasOwn(fish,key)?key:'sardine',t,lod));
 }

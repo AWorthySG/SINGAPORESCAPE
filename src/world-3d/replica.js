@@ -1,3 +1,5 @@
+import { finishItem } from './modelFinish.js';
+import { wash } from '../preview-3d/models/wash.js';
 import {mantle} from '../preview-3d/models/mantles.js';
 import {jewellery} from '../preview-3d/models/jewels.js';
 import {shield} from '../preview-3d/models/shields.js';
@@ -127,6 +129,7 @@ function make(id,damage){
   const m=new Mesh();
   m.rack=true;
   const pattern=patternFor(id);
+  finishItem(m,item,id,pattern,!eq&&supplyKind(id,item));
   const c=finish(id)||pigment(item.color,family[eq?.family]||steel);
   const find=finds.get(item.fieldMaterial);
   const gem=pattern?.gem||(find?findColour(find):gemColour(item.fieldBase||id));
@@ -151,7 +154,8 @@ function make(id,damage){
   if(!Number.isFinite(k)||k<=0)return;
   const mid=hi.map((x,i)=>(x+lo[i])/2);
   for(let i=0;i<a.length;i+=9)for(let j=0;j<3;j++)a[i+j]=(a[i+j]-mid[j])/k;
-  return a.slice();
+  wash(m,'display/'+id);
+  return m.copy();
 }
 const models=new Map();
 let count=0;

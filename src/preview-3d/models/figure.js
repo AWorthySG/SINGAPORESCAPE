@@ -1,3 +1,4 @@
+import { finish, surface } from '../surfaces.js';
 import { wash } from './wash.js';
 import { Mesh } from '../mesh.js';
 
@@ -13,13 +14,15 @@ export function rigid(m,key,draw) {
   // Lair colours belong to the whole animal, including cached heads,
   // armour and wings. Never reuse a different species' painted parts.
   if(m.paint) key+='/wash/'+m.paint.id;
+  if(m.material)key+='/surface/'+m.material;
   let data=parts.get(key);
   if (!data) {
     const part=new Mesh();
     part.paint=m.paint;
+    part.material=m.material;part.swatches=m.swatches;
     draw(part);
     wash(part,key);
-    data=part.buffer.slice();
+    data=part.copy();
     floats+=data.length;
     while (floats>3200000 && parts.size) {
       const oldest=parts.keys().next().value;
@@ -125,33 +128,38 @@ export function smile(m,hurt=0) {
   const brim=m.attire?.helmPattern||p?.cut==='field'||p?.ceremonial||p?.id==='pistoler'?1:
     p?.id==='novice'||p?.id==='monk'||!p?0:.65;
   const driver=p?.id==='grab_driver';
-  rigid(m,(hurt>.15?'blush/':'smile/')+brim+(driver?'/driver':''),part=>expression(part,hurt>.15,brim,driver));
+  rigid(m,(hurt>.15?'blush/':'smile/')+brim+(driver?'/driver':''),part=>surface(part,finish.skin,()=>expression(part,hurt>.15,brim,driver)));
 }
 
 export function boots(m,stride,walking,bare=false,draw=null) {
   for (const d of sides) {
     const phase=Math.max(0,d*walking);
-    const gait=phase*.122;
+    const gait=phase*(.106+.016*phase);
     const stance=m.stance;
     const front=d===stance?.lead;
     const pivot=front?0:stance?.pivot||0;
     const roll=front?0:stance?.heel||0;
     const kick=front&&stance?.kick;
     const drive=kick?.drive||0,chamber=kick?.chamber||0;
-    const z=d*stride*.176*(1-(kick?.balance||0))+(stance?.z||0)*(front?1:-.664)+.046+.184*chamber+.577*drive;
+    const z=d*(.035*(1-Math.abs(stride))*(1-(stance?.z?1:0))+stride*.181)*(1-(kick?.balance||0))+(stance?.z||0)*(front?1:-.664)+.046+.184*chamber+.577*drive;
     const step=gait+(front?stance?.raise||0:roll*.115)+.147*chamber+.32*drive;
-    const pitch=-.245*phase*stride*d+roll+.403*chamber-1.201*drive;
-    const x=d*(.158+(stance?.wide||0)-.097*drive);
+    const pitch=-.34*phase*stride*d+roll+.403*chamber-1.201*drive;
+    const x=d*(.166+(stance?.wide||0)-.097*drive);
     if(kick&&kick.lift>.006) {
       const hip=[.129*d-.097*d*kick.balance,.216,.063];
       const knee=[.148*d-.077*d*drive,.183+.207*chamber+.172*drive,.113+.196*chamber+.243*drive];
       const ankle=[x,.088+step+.078*Math.cos(pitch)+.044*Math.sin(pitch),
         z+.078*Math.sin(pitch)-.044*Math.cos(pitch)];
-      m.rod(...hip,...knee,.097,bare?skin:ink,9);
-      bead(m,...knee,.097,bare?skin:ink);
-      m.rod(...knee,...ankle,.082,bare?skin:pearl,9);
+      m.curve([[...hip,.112,bare?skin:ink],[...knee,.098,bare?skin:ink],
+        [...ankle,.076,bare?skin:pearl]],11);
+    }else{
+      // Keep a continuous line from hip to boot through a deep lunge.
+      const trouser=bare?skin:m.attire?.greaves?.shadow??m.sleeve?.shadow??ink;
+      const knee=.039+z*.42+.044*phase;
+      m.sweep([[d*.141,.318,0,.105,trouser],[d*.153,.251+step*.64,knee,.098,trouser],
+        [x,.174+step,z-.021,.084,trouser],[x,.098+step,z-.034,.074]],10);
     }
-    m.group(x,.088+step,z,d*(.097+pivot),()=>{
+    m.group(x,.088+step,z,d*(.111+pivot),()=>{
       if(draw&&!bare)return draw(d);
       m.ellipsoid(0,-.026,0,.132,.06,.172,bare?0xca8959:ink,12,6);
       m.ellipsoid(0,.007,.004,.129,.081,.168,bare?skin:0xa65538,12,6);

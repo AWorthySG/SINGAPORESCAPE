@@ -1,3 +1,4 @@
+import { finishFragment, finishVertex } from './finishLight.js';
 import { sightFragment, sightUniforms } from './sight.js';
 // Hand-painted lighting for the pose viewer, the district and the adventure.
 // Keep the lit colours in sRGB like the inventory illustrations. A cool
@@ -54,7 +55,8 @@ export const placeInWorld=`
   }
 `;
 const vertex=sun=>`
-  attribute vec3 position, normal, colour;
+  attribute vec3 position, normal;
+  attribute vec4 colour;
   ${placeInWorld}
   uniform vec3 eye, right, up, forward;
   ${sun?.vertex||''}
@@ -62,6 +64,7 @@ const vertex=sun=>`
   uniform float parallelView;
   uniform vec2 focal, outline;
   varying mediump vec3 paint, n, view;
+  ${finishVertex}
   void main() {
     vec3 p=posed(position)-eye;
     ${sun?'sunlight=sunUV(p+eye); cut=turn.w-1.;':''}
@@ -73,7 +76,7 @@ const vertex=sun=>`
     vec2 edge=vec2(dot(N,right),dot(N,up));
     vec2 xy=focal*vec2(dot(p,right),dot(p,up));
     gl_Position=vec4(xy+edge*outline*d,d*1.002-.19,d);
-    n=N; paint=colour; view=-p;
+    n=N; unpackPaint(); view=-p;
     if (parallelView>0.5) {
       // The match board uses parallel projection. A round's ground contact
       // must stay under the same pointer at every depth on the court.
@@ -84,6 +87,7 @@ const vertex=sun=>`
 const fragment=sun=>`
   precision mediump float;
   varying mediump vec3 paint, n, view;
+  ${finishFragment}
   uniform float ink;
   uniform vec3 tint;
   ${sun?.fragment||''}
@@ -103,26 +107,31 @@ const fragment=sun=>`
     vec3 H=vec3(-.5,.8124,.3)+V;
     H*=inversesqrt(max(dot(H,H),.001));
     float spec=max(0.,dot(N,H));
-    // Narrow gold and steel highlights. Dyed fabric and the face get
-    // a wider, dimmer reflection so a key light cannot erase the smile.
+    float rim=pow(1.-facing,3.);
+    vec3 colour;
+    if(grain.z>.5) {
+      colour=portraitLight(N,V,key,spec,facing,rim);
+    } else {
+    // Buildings and landscape retain the district's illustrated lighting.
     float gold=smoothstep(.15,.44,paint.r-paint.b)*smoothstep(.41,.64,paint.g);
     float steel=smoothstep(.021,.093,paint.b-paint.r)*smoothstep(.441,.763,paint.r);
     float metal=max(gold,steel);
     float gloss=pow(spec,26.+29.*metal)*(.51+.79*metal);
-    float rim=pow(1.-facing,3.);
     vec3 fill=vec3(.665,.681,.789)+.101*max(0.,N.y);
-    vec3 colour=paint*(fill+vec3(.451,.401,.243)*light);
+    colour=paint*(fill+vec3(.451,.401,.243)*light);
     colour+=vec3(.042,.031,.018)*smoothstep(.775,.93,key);
     colour+=paint*vec3(.129,.068,.024)*max(0.,-N.y);
     float back=smoothstep(.08,.94,dot(N,vec3(.604,.488,-.63)));
     colour+=vec3(.172,.155,.12)*gloss+.17*rim*max(key,0.);
     colour+=vec3(.142,.19,.207)*(1.-facing)*back;
+    }
     // Curve the upper values towards paper white instead of clipping
     // warm cream cloth, gold thread and direct sun to the same white.
     vec3 peak=max(colour-.891,vec3(0.));
     vec3 span=vec3(.162,.151,.139);
     colour=min(colour,vec3(.891))+span*peak/(peak+span);
-    float contour=.44*rim+.34*(1.-smoothstep(.067,.39,facing));
+    float contour=grain.z>.5?.233*rim+.182*(1.-smoothstep(.035,.24,facing)):
+      .44*rim+.34*(1.-smoothstep(.067,.39,facing));
     colour=mix(colour,vec3(.111,.075,.169),contour);
     vec3 lit=colour*tint;
     ${sun?`

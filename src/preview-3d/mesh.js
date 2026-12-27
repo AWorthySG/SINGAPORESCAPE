@@ -1,3 +1,6 @@
+import { rounded } from './bevel.js';
+import { grain, paintedStream } from './surfaces.js';
+
 // Local model coordinates: +y up, +z forward. Batch all the materials in
 // one interleaved stream. Keep the moving mesh's storage between frames.
 const rings = new Map();
@@ -14,7 +17,21 @@ export class Mesh {
     this.frames = [];
     this.reset();
   }
-  reset() { this.count = 0; this.level = 0; this.mat = identity; this.paint = undefined; }
+  reset() {
+    this.count = 0; this.level = 0; this.mat = identity; this.paint = undefined;
+    this.marked=false;this.material=0;this.swatches=null;
+  }
+  get litBuffer(){return paintedStream(this);}
+  copy(){
+    const d=this.buffer.slice();
+    if(this.marked)d.surfaces=this.surfaces.slice(0,this.count);
+    return d;
+  }
+  growSurface() {
+    const next=new Uint32Array(this.data.length/9);
+    if(this.marked)next.set(this.surfaces);
+    this.surfaces=next;
+  }
   get buffer() { return this.data.subarray(0, this.count * 9); }
 
   group(x, y, z, yaw, draw, scale = 1, pitch = 0, roll = 0) {
@@ -44,6 +61,14 @@ export class Mesh {
       larger.set(d);
       d = this.data = larger;
     }
+    if(this.material||this.surfaces){
+      const v=this.count-1;
+      if(!this.surfaces||this.surfaces.length<=v)this.growSurface();
+      // Use one id across a triangle even when vertex colours form a gradient.
+      const kind=v%3?(this.surfaces[v-1]&255):(this.swatches?.get(col)??this.material);
+      if(kind)this.marked=true;
+      this.surfaces[v]=kind?grain(kind,x,y,z):0;
+    }
     d[i] = x*a[0]+y*a[3]+z*a[6]+a[9];
     d[i+1] = x*a[1]+y*a[4]+z*a[7]+a[10];
     d[i+2] = x*a[2]+y*a[5]+z*a[8]+a[11];
@@ -62,6 +87,16 @@ export class Mesh {
     if (end>this.data.length) {
       const d=new Float32Array(Math.max(this.data.length*2,end));
       d.set(this.data); this.data=d;
+    }
+    if(data.surfaces||this.material||this.surfaces){
+      if(!this.surfaces||this.surfaces.length<end/9)this.growSurface();
+      if(data.surfaces){
+        this.surfaces.set(data.surfaces,this.count);this.marked=true;
+      }else if(this.material){
+        this.marked=true;
+        for(let p=0,v=this.count;p<data.length;p+=9,v++)
+          this.surfaces[v]=grain(this.material,data[p],data[p+1],data[p+2]);
+      }else this.surfaces.fill(0,this.count,end/9);
     }
     let out=this.count*9;
     this.count=end/9;
@@ -84,6 +119,12 @@ export class Mesh {
   // Bevels keep separate normals at hard folds, domes blend across rows.
   lathe(rows,n=20,smooth=false,gradient=false) {
     if (this.coarse&&n>10) n=Math.min(n,this.coarse===2?10:16);
+    else if(this.material&&smooth&&n>=10&&n<28){
+      let breadth=0;
+      for(const row of rows)breadth=Math.max(breadth,row[1],row[2]);
+      if(breadth>.28)n=Math.max(n,26);
+      else if(breadth>.13)n=Math.max(n,17);
+    }
     const around=ring(n);
     const slope=(a,b)=>Math.atan2(a[1]-b[1],b[0]-a[0]);
     const edge=rows.slice(1).map((r,i)=>slope(rows[i],r));
@@ -128,6 +169,7 @@ export class Mesh {
     }
     // On painted curves, interpolate neighbouring knots. A hard edge
     // belongs on a stripe or a piece of armour, not halfway up a root.
+    if(this.material&&n>6&&n<14&&rows.some(row=>row[3]>.092))n=14;
     this.sweep(path,n,!!this.paint);
   }
   bandVertex(d,i,col) {
@@ -181,6 +223,8 @@ export class Mesh {
   block(x,y,z,w,h,d,col,r=.035) {
     if(this.coarse===2||this.coarse&&Math.min(w,h,d)<.045)return this.box(x,y,z,w,h,d,col);
     r=Math.min(r,w*.48,h*.48,d*.48);
+    if(this.material&&!this.coarse&&r>=.007&&Math.max(w,h,d)>.089)
+      return rounded(this,x,y,z,w,h,d,col,r);
     const u=w*.5,v=h*.5,k=d*.5;
     const corners=[[-1,1],[1,1],[1,-1],[-1,-1]];
     const loop=(yy,a,b,c)=>corners.flatMap(([i,j])=>{
@@ -222,6 +266,8 @@ export class Mesh {
     this.tri(a,b,c,col); this.tri(a,c,d,col);
   }
   box(x,y,z,w,h,d,col) {
+    if(this.material&&!this.coarse&&Math.min(w,h,d)>.032&&Math.max(w,h,d)>.1)
+      return rounded(this,x,y,z,w,h,d,col,Math.min(.045,Math.min(w,h,d)*.235));
     const l=x-w/2, r=x+w/2, b=y-h/2, t=y+h/2, f=z+d/2, k=z-d/2;
     const a=[l,b,f], e=[r,b,f], g=[r,t,f], i=[l,t,f], j=[l,b,k], o=[r,b,k], p=[r,t,k], u=[l,t,k];
     this.quad(a,e,g,i,col); this.quad(o,j,u,p,col);
@@ -234,6 +280,9 @@ export class Mesh {
       const small=Math.max(rx,ry,rz)<.086;
       n=Math.min(n,this.coarse===2?(small?5:8):small?6:12);
       stacks=Math.min(stacks,this.coarse===2?(small?3:5):small?4:7);
+    } else if(this.material&&n>=8&&Math.max(rx,ry,rz)>.105){
+      const broad=Math.max(rx,ry,rz)>.249;
+      n=Math.max(n,broad?20:12);stacks=Math.max(stacks,broad?12:7);
     } else if (this.paint&&n>=9&&Math.max(rx,ry,rz)>.21) {
       // Smooth broad painted cheeks and bellies in close shots. Keep the
       // deliberately faceted rocks, fine trimmings and distance budgets.

@@ -47,7 +47,7 @@ const sceneVertex = `
     vec3 p = position - eye;
     float d = dot(p,forward);
     gl_Position = vec4(focal*vec2(dot(p,right),dot(p,up)), d*1.002-.19, d);
-    paint = colour;
+    paint = colour - 2. * floor(colour * .5 + .0625);
     n = normalize(normal);
     view = -p;
     distanceZ = d;
@@ -165,7 +165,7 @@ export class DistrictRenderer {
     }
     gl.uniform1f(u.ceiling,100);
     this.bind(this.stream);
-    gl.bufferData(gl.ARRAY_BUFFER,this.moving.buffer,gl.STREAM_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER,this.moving.litBuffer,gl.STREAM_DRAW);
     if (this.cast) {
       gl.useProgram(this.cast);
       for (const key of ['eye','right','up','forward']) gl.uniform3fv(this.pose[key],cam[key]);

@@ -120,7 +120,8 @@ export class Perspective {
     const {a,b,c,cam,half}=this,d=m.data;
     const lower=start*9,upper=end*9;
     for(let i=0;i<m.count*9;i+=27){
-      project(a,d,i,cam,half);project(b,d,i+9,cam,half);project(c,d,i+18,cam,half);
+      const marks=m.marked?m.surfaces:null;
+      project(a,d,i,cam,half,marks);project(b,d,i+9,cam,half,marks);project(c,d,i+18,cam,half,marks);
       raster(this,a,b,c,+(i>=lower&&i<upper));
     }
   }

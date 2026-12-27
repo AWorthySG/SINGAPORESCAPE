@@ -1,3 +1,5 @@
+import { finish, surface, tailoring } from '../preview-3d/surfaces.js';
+import { animalFinish, animalTrim } from './modelFinish.js';
 import { painted } from './paint/palette.js';
 import { wildPaint } from './paint/wild.js';
 import { bossPaint } from './paint/boss.js';
@@ -164,6 +166,8 @@ export function creature(m,model,n,time,walk,swing,hurt,calling=false,parts=null
   const hit=Math.max(0,1-Math.abs(swing-.54)*3.16);
   const p={time,t:time,c,k:shade(c,1.492),key,art,step:Math.sin(time*14)*walk,walk,swing,hurt,hit,
     windup:!!(n.windup||n.castT>0||n.mech?.type==='cast'),calling,parts,gesture,phase:creaturePhase(n)};
-  painted(m,bossPaint[art]||wildPaint[art],()=>model.draw(m,p),n.def.fieldTint);
+  const material=animalFinish(model,key);
+  surface(m,material,()=>painted(m,bossPaint[art]||wildPaint[art],()=>model.draw(m,p),n.def.fieldTint),
+    material===finish.cloth?tailoring:animalTrim);
   if (parts) anatomyAnchors(m,p,model.w,model.h);
 }

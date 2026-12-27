@@ -126,7 +126,7 @@ export function showcase() {
     }
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
     bindMesh(gl,stream);
-    gl.bufferData(gl.ARRAY_BUFFER,m.buffer,gl.STREAM_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER,m.litBuffer,gl.STREAM_DRAW);
     painter.draw(cam,0,pre,0);
     painter.draw(cam,pre,body-pre,1.2);
     painter.draw(cam,body,m.count-body,0);

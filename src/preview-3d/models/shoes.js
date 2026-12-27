@@ -1,3 +1,4 @@
+import { finish, surface, tailoring } from '../surfaces.js';
 import {inlay} from './etching.js';
 import {bootShape} from './apparel.js';
 import { rigid, brass, gold, ink, leather, pearl, silver, stroke } from './figure.js';
@@ -78,5 +79,5 @@ export function shoe(m,side,id,look) {
   if(m.attire?.footwear)return bootShape(m,side,m.attire.footwear);
   const [shade,cloth,trim,,cut]=wardrobes[id]||wardrobes.novice;
   const kind=style(id,cut,look);
-  rigid(m,'shoe/'+id+'/'+side+'/'+kind,obj=>pair(obj,id,cut,kind,side,shade,cloth,trim));
+  rigid(m,'shoe/'+id+'/'+side+'/'+kind,obj=>surface(obj,kind==='sabatons'?finish.metal:finish.leather,()=>pair(obj,id,cut,kind,side,shade,cloth,trim),tailoring));
 }

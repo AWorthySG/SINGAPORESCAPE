@@ -1,3 +1,5 @@
+import { closedHand } from './hands.js';
+import { finish, surface, tailoring } from '../surfaces.js';
 import { badge, brass, gold, gleam, leather, pearl, rigid, skin, sides } from './figure.js';
 import { wardrobes } from './wardrobe.js';
 
@@ -55,8 +57,8 @@ function cap(m,p,d) {
   if(cut==='fur'){
     for(let j=-1;j<=1;j++)m.ellipsoid(x+.046*d,.714+j*.01,.087*j,.081,.088,.068,0xffdda3,8,5);
   }else if(p.ceremonial){
-    m.frustum(x,.726,.045,.134,.091,.095,shadow,10);
-    m.frustum(x,.694,.045,.141,.139,.023,trim,11);
+    m.group(x,.718,.045,0,()=>m.lathe([[-.061,.111,.123,shadow],[-.046,.138,.154,trim],
+      [-.022,.145,.16,shadow],[.011,.136,.153,cloth],[.057,.101,.116,trim],[.077,.069,.076]],16,true),1,0,-d*.23);
     m.ellipsoid(x,.719,.156,.049,.052,.026,trim,8,5);
   }else if(coat||practical){
     m.group(x,.769,.026,0,()=>{
@@ -82,7 +84,7 @@ export function sleeve(m,d,base,elbow,hand,edge){
   // The thicker elbow is shared by both segments. The cap sits on the
   // shoulder socket, including in the two-handed swing and the bow draw.
   if(!kit?.mail) {
-    if(p&&!low)m.group(0,0,0,m.stance?.turn||0,()=>rigid(m,'shoulder/'+p.id+'/'+d,b=>cap(b,p,d)));
+    if(p&&!low)m.group(0,0,0,m.stance?.turn||0,()=>rigid(m,'shoulder/'+p.id+'/'+d,b=>surface(b,armoured?finish.metal:finish.cloth,()=>cap(b,p,d),tailoring)));
     else m.ellipsoid(...base,.131,.125,.146,colour,8,4);
   }
   if(low){
@@ -103,7 +105,7 @@ export function sleeve(m,d,base,elbow,hand,edge){
     point(base,elbow,.739,rim+.008,fold),
     point(base,elbow,cuff?.91:.814,rim+.005,dark),
     [...elbow,.081,dark],
-  ],9);
+  ],m.coarse?8:13);
   const inner=armoured?dark:cuff?leather:colour;
   m.ellipsoid(...elbow,.09,.095,.093,inner,9,5);
   const end=kit?.bracers?dark:armoured?colour:cuff?leather:dark;
@@ -115,7 +117,7 @@ export function sleeve(m,d,base,elbow,hand,edge){
     point(elbow,hand,.644,outer-.009,end),
     point(elbow,hand,.834,.073,end),
     [...hand,.068],
-  ],9);
+  ],m.coarse?8:12);
   if(armoured){
     const joint=elbow[0]+.081*d;
     m.ellipsoid(joint,elbow[1],elbow[2],.034,.066,.066,accent,8,5);
@@ -124,8 +126,7 @@ export function sleeve(m,d,base,elbow,hand,edge){
 }
 
 function grip(m,p,d,r,trim){
-  // The palm closes round the same origin used by the implement. Preserve
-  // the mitten silhouette of the painted hero and just suggest a thumb.
+  // Keep the palm centred around the same weapon socket at every angle.
   const soft=p.wrap,plate=p.armour;
   const bright=p.rolled?pearl:trim;
   const band=soft?0xffda92:p.ceremonial?gold:p.shadow;
@@ -139,11 +140,8 @@ function grip(m,p,d,r,trim){
     m.ellipsoid(.091*d,.111,.017,.019,.022,.021,plate?gleam:brass,7,4);
     m.ellipsoid(.099*d,.115,.021,.013,.012,.012,gleam,6,3);
   }
-  m.lathe([[-.104,0,0,piping],[-.092,.058,.059,piping],[-.053,.096,.095,colour],
-    [-.008,.109,.101,colour],[.053,.1,.096,colour],[.086,.071,.071,colour],[.099,0,0]],11,true);
-  m.ellipsoid(-d*.083,.002,.047,.048,.062,.052,piping,8,5);
+  closedHand(m,d,colour,piping,glove||plate);
   if(glove||plate){
-    for(let i=-1;i<=1;i++)m.ellipsoid(.053*i,-.053,.058,.032,.047,.042,colour,7,4);
     m.ellipsoid(d*.096,-.014,0,.017,.051,.047,plate?trim:leather,8,5);
     m.ellipsoid(d*.106,.004,.005,.012,.019,.019,plate?gleam:bright,7,4);
   }
@@ -152,7 +150,7 @@ export function fingerless(m,d,trim,ring){
   const p=m.sleeve;
   if(!p||m.coarse===2){
     m.frustum(0,.116,0,.089,.091,.048,trim,7);
-    m.ellipsoid(0,0,0,.104,.105,.101,skin,9,5);
+    closedHand(m,d,skin);
     return;
   }
   rigid(m,'mitt/'+p.id+'/'+trim+'/'+d+'/'+!!ring,g=>grip(g,p,d,ring,trim));

@@ -148,7 +148,7 @@ export function arenaLayer(scene,frame) {
   function paint(geometry,outline) {
     if (!geometry.count) return;
     bindMesh(gl,stream);
-    gl.bufferData(gl.ARRAY_BUFFER,geometry.buffer,gl.STREAM_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER,geometry.litBuffer,gl.STREAM_DRAW);
     painter.draw(camera,0,geometry.count,outline);
   }
   m.reset();effects.reset();

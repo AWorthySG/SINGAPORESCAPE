@@ -1,3 +1,4 @@
+import { finish, surface, tailoring } from './surfaces.js';
 import {henWing,fan,ruff,beak,bristles,snout} from './models/farm.js';
 import { mount } from './models/contact.js';
 import { greeting, greetingPose, signal } from './models/greeting.js';
@@ -25,7 +26,7 @@ export function hero(m, p = {}) {
   m.sleeve=p.kit?.costume?null:sleeveStyle(p.kit?.outfit||p.classId||p.kit?.grip);
   m.attire=p.kit?.costume?null:p.kit;
   const old=mount(m,p);
-  try { dressedHero(m,p); } finally { m.mount=old;m.attire=previous;m.sleeve=sleeve;m.stance=stance; }
+  try { surface(m,finish.cloth,()=>dressedHero(m,p),tailoring); } finally { m.mount=old;m.attire=previous;m.sleeve=sleeve;m.stance=stance; }
 }
 function dressedHero(m,p) {
   const { time = 0, walk = 0, swing = 0, hurt = 0, dodge = 0, skillId } = p;
@@ -56,7 +57,10 @@ function dressedHero(m,p) {
   const dip = skillId==='ghillie' ? .11 : skillId==='dive_roll' ? .1 :
     skillId==='pistoler_technique' || skillId==='vanish' ? .135 :
     skillId==='camouflage' || defence ? .071 : 0;
-  const bob = fishing?-.036*(p.channels?.crouch||0)+.39*(p.channels?.squash||0):(.014 * Math.sin(time * 3.1) + .052 * Math.abs(stride)) * (1-active)
+  const settle=(1-active)*(1-walk)*(1-tuck);
+  const breath=settle*Math.sin(time*2.42);
+  const shift=.012*settle*Math.sin(time*1.21)-.026*stride*(1-active);
+  const bob = fishing?-.036*(p.channels?.crouch||0)+.39*(p.channels?.squash||0):(.011*breath + .047*stride*stride*(1-active))
     - .44 * lunge - dip * active - (stance?.bend||0);
   const lean = .045 * walk * (1-active) + .72 * lunge - .102 * hurt-.108*(stance?.kick?.drive||0);
   const slip = skillId==='shadow_step' ? .24*side*ready : skillId==='vanish' ? -.16*side*ready : 0;
@@ -70,7 +74,7 @@ function dressedHero(m,p) {
     m.group(0, -.785, 0, 0, () => {
       boots(m, stride, p.obstacle?.foot??Math.cos(pace)*walk,p.kit?.costume===3,
         side=>shoe(m,side,p.kit?.outfit||id,p.kit?.costume));
-      m.group(stance?.kick?-.097*stance.lead*stance.kick.balance:0,bob,-(stance?.trail||0),0,()=>{
+      m.group(stance?.kick?-.097*stance.lead*stance.kick.balance:shift,bob,-(stance?.trail||0),0,()=>{
         smile(m, hurt);
         m.group(0,0,0,turn,()=>costume(m,id,time,walk,p.kit,{turn,stride,release,tuck}));
         if(gesture)return greeting(m,p.emote,p.reaction,p.kit?.trim||wardrobes[p.kit?.outfit||id][2]);
@@ -80,7 +84,7 @@ function dressedHero(m,p) {
         hands(m, {id:grip, kit, time, skill:skillId, trails:p.trails!==false, t:swing, ready, release, active, stride, tuck,
           work:p.gather,channels:p.channels,fishing:p.fishing,implement:p.implement,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:fishing?(p.bank||0)-bob:p.bank,
           side, both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[kit?.outfit||id][2]});
-      }, 1, lean+(gesture?.nod||0), -(.047 * stride+(p.corner||0)) * (1-active)+(gesture?.tilt||0));
+      }, 1, lean+.006*breath+(gesture?.nod||0), -(.037 * stride+(p.corner||0)) * (1-active)+(gesture?.tilt||0));
     });
   }, 1, tau * ease(dodge, 0, 1), roll);
 }

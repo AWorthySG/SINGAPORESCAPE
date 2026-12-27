@@ -1,3 +1,4 @@
+import { surface, finish } from '../../preview-3d/surfaces.js';
 import { badge, bead, gold, gleam, ink, pearl, loop, sides, silver, stroke } from '../../preview-3d/models/figure.js';
 import { flower } from '../../preview-3d/models/headwear.js';
 import { shade, eye } from '../creatures/shapes.js';
@@ -8,7 +9,13 @@ const joyful=new Set(['johor_bahru_hawker','george_town_hawker']);
 const longHair=/_(carpenter|weaver|potter|netmaker|basketmaker|tea_picker|grower|mechanic|scout|sawyer|shipwright)$/;
 function face(m,{skin,extra,cap,id},guard) {
   const jaw=shade(skin,.81),locks=cap==='grey'?aged:hair;
-  m.ellipsoid(0,1.116,.033,.423,.382,.347,skin,16,10);
+  // A soft chin, wider cheeks, temples and crown. Keep the face marks
+  // registered to the original cheek ellipse, even in profile.
+  m.lathe([[.751,0,0,jaw,.068],[.79,.18,.176,shade(skin,.89),.068],
+    [.865,.297,.259,skin,.06],[.954,.377,.315,skin,.05],[1.03,.413,.339,skin,.039],
+    [1.126,.423,.347,skin,.033],[1.214,.411,.338,skin,.025],
+    [1.32,.363,.296,shade(skin,.9),.014],[1.423,.279,.222,jaw],
+    [1.491,.151,.117,jaw],[1.51,0,0]],28,true,true);
   for (const d of sides) {
     m.ellipsoid(.404*d,1.078,.015,.061,.084,.047,jaw,7,5);
     m.ellipsoid(.401*d,1.072,.037,.047,.067,.041,skin,7,4);
@@ -76,15 +83,29 @@ function wrap(m,col,edging) {
 
 export function human(m,spec,guard) {
   const {id,cap,trim,cloth,extra}=spec;
-  face(m,spec,guard);
+  surface(m,finish.skin,()=>face(m,spec,guard));
   const c=cap==='grey'?aged:hair;
   const long=longHair.test(spec.id)||spec.id==='batam_guide';
   if(long) {
-    m.ellipsoid(0,1.029,-.232,.434,.469,.256,hair,12,7);
+    surface(m,finish.hair,()=>{
+      m.ellipsoid(0,1.029,-.232,.413,.459,.256,hair,18,11);
+      for(let i=-4;i<=4;i++){
+        const x=.081*i, y=.611+.024*(i%3);
+        const z=-.442+.0081*i*i;
+        m.sweep([[x*.623,1.447,z+.189,.041,hair],[x*.912,1.278,z+.048,.075,hair],
+          [x,1.063,z,.072,shade(hair,1.033)],[x*1.042,.832,z+.062,.068,hair],
+          [x*.988,y+.07,z+.104,.039,hair],[x*.927,y,z+.118,0]],9,true);
+      }
+    });
     for(const d of sides) {
       m.ellipsoid(d*.372,1.044,-.109,.102,.354,.187,hair,9,5);
       bead(m,.403*d,1.004,.155,.035,gold);
-      m.rod(.29*d,1.32,.269,.392*d,1.116,.144,.043,hair,7);
+      surface(m,finish.hair,()=>{
+        m.curve([[.137*d,1.33,.194,.049,hair],[.267*d,1.283,.231,.058,hair],
+          [.372*d,1.216,.196,.046],[.393*d,1.095,.139,.021],[.357*d,1.013,.143,.002]],9);
+        m.curve([[.145*d,1.317,.232,.005,0x584054],[.28*d,1.281,.284,.009],
+          [.353*d,1.219,.233,.006],[.378*d,1.149,.181,.002]],5);
+      });
     }
     if(spec.id.endsWith('_scout')) {
       for(let i=0;i<4;i++) m.ellipsoid(-.367-i*.074,1.21-.109*i,-.178-i*.096,.124,.162,.131,hair,8,5);
