@@ -23,6 +23,15 @@ export function hog(m,p) {
     leaf(m,-.079,.061,.041,-1.42,.168,0x82b22f,.825);
   });
   if (key==='verge_boar') rosette(m,0,.833,-.168,.261,0x71a53a,6,.368);
+  if(coco||goldie||key==='verge_boar')for(let j=-2;j<=2;j++) {
+    const x=.074*j,h=.821-.026*j*j;
+    m.curve([[x*.722,h-.17,.306,.058,c],[x,h,.243,.073,coco?0xaa6335:gold],
+      [x*1.341,h+.079,.09,.056,coco?0xeb9d53:0xffdd8b],[x*1.632,h+.044,-.02,.001]],8);
+  }
+  if(key==='sweetroot_hog')for(const d of sides)for(let j=-1;j<=1;j++) {
+    const z=-.101+j*.171;
+    m.curve([[0,.803,z,.027,0xe9ab6a],[.216*d,.766,z,.043],[.32*d,.567,z-.026,.016]],7);
+  }
   if (clay)for(const d of sides) {
     for(let i=0;i<5;i++) bead(m,.323*d,y+.044*(i%2),.037-i*.092,.083,0x4c2c23);
     bead(m,d*.406,y+.341+step*.072*d,-.169,.033,0x653f2c);

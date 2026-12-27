@@ -1,4 +1,6 @@
 import {eye,shade,cheek,lock,smile,pearl,dark,rose,sides} from './shapes.js';
+import { leaf as frond } from '../field/details.js';
+import { bead, loop } from '../../preview-3d/models/figure.js';
 export { bat,bird } from './flight.js';
 
 const honey=0xe39e61;
@@ -36,6 +38,10 @@ export function monkey(m,p) {
     m.curve([[d*.169,.482,.053,ape?.117:.085,c],[d*(ape?.355:.282),.38+.092*hit,.076,.085],
       [x,a,b,.061]],8);
     m.ellipsoid(x,a,b,.087,.089,.096,paw,9,6);
+    if(ape&&d===1) {
+      m.curve([[x,a-.098,b,.024,0x604d1b],[x+.072,a+.296,b,.026],[x+.047,1.079,.107,.021]],7);
+      for(let j=0;j<7;j++)frond(m,x+.047,1.079,.107,.897*j,.523,j%2?0x9bbc27:0x64962c,-.37,.317);
+    }
     if(!m.coarse)for(let i=-1;i<2;i++)m.ellipsoid(x+i*.036,a-.001,b+.069,.023,.041,.028,paw,6,4);
     const z=.119-d*.127*step;
     m.ellipsoid(d*.169,.162+up,.032,.122,.123,.139,c,10,6);
@@ -54,6 +60,8 @@ export function monkey(m,p) {
       if(!m.coarse||ape)for(let j=0;j<3;j++)
         lock(m,d*.234,.048-.063*j,.11,d*(.112-.021*j),ape?-.222:-.095,.008,.053,fur,c);
     }
+    if(!leaf)for(let j=-2;j<=2;j++)
+      lock(m,j*.043,.244,.043,j*.031,.066+(j+2)*.016,-.069,.062,c,fur);
     const muzzle=ape?0x926256:leaf?0x73635b:0xffc98e;
     m.ellipsoid(0,-.103,.227,.183,.115,.101,muzzle,12,7);
     m.ellipsoid(0,-.06,.328,.043,.022,.021,dark,8,5);
@@ -98,13 +106,26 @@ export function mammal(m,p) {
   const {t,step,hit,key}=p;
   const rat=key.endsWith('rat'),otter=key.endsWith('otter'),civet=key.endsWith('civet');
   const wild=key==='wild_dog',pup=key==='stray_dog',hound=pup||wild,candy=key==='biscuit_rat';
-  const [base,k]=coat[key]||[p.c,p.k];
+  const [base,k]=p.art==='dusktail_civet'?[0x983875,0xffb84f]:coat[key]||[p.c,p.k];
   const c=p.hurt>.4?shade(base,1.35):base;
   const warm=shade(c,.74),sock=civet||otter?warm:rat?rose:k;
   const h=(hound?.387:.28)+Math.abs(step)*.038;
   const head=h+(hound?.255:.141)-hit*.113;
   const reach=.356+.13*hit+.014*Math.sin(3*t);
   tail(m,p,c,k);
+  if(key==='dock_rat')for(let j=0;j<3;j++)m.group(.052*j,.033+.037*j,.021,0,()=>{
+    loop(m,0,0,0,.383,.512,.023,j%2?0x995121:0xcc8643,19);
+  },1,1.571);
+  if(key==='river_otter'||key==='orchard_civet')m.group(0,h-.11,.419,0,()=>{
+    if(otter){
+      m.ellipsoid(0,0,0,.22,.071,.081,0x6faec7,10,6);
+      m.tri([.14,0,0],[.272,-.107,0],[.272,.118,0],0x49738d);
+      bead(m,-.103,.021,.071,.021,dark);
+    }else{
+      bead(m,0,0,0,.143,0xffa222);
+      frond(m,-.016,.096,.019,-1.53,.175,0x66a628,.726);
+    }
+  },1,.065,-.276);
   m.ellipsoid(0,h,-.071,.251,.245,hound?.415:.461,c,14,9);
   m.ellipsoid(0,h-.055,.07,.201,.211,.327,k,12,6);
   for (const d of sides) {
@@ -139,6 +160,8 @@ export function mammal(m,p) {
           m.tri([-.076,-.052,.085],[.08,-.052,.085],[0,.112,.034],rose);
         },1,0,-d*.47);
       }
+      if(hound||otter)for(let i=0;i<3;i++)
+        lock(m,d*.183,.045-i*.067,.093,.134*d,-.075-i*.021,-.019,.059,c,i===2?k:shade(c,1.161));
       if(civet){
         m.group(.133*d,.018,.185,0,()=>m.ellipsoid(0,0,0,.125,.095,.064,warm,11,7),1,0,.34*d);
         m.ellipsoid(.135*d,.121,.18,.072,.025,.033,k,8,4);

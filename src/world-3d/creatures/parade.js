@@ -71,6 +71,8 @@ function festiveFauna(m,p) {
       for(let j=0;j<13;j++) {
         const x=.369*Math.sin(j*.483),y=.481+.364*Math.cos(j*.483);
         m.ellipsoid(x,y,.182,.099,.124,.093,j%2?pine:leafC,7,4);
+        leaf(m,x,y,.22,1.5*Math.sin(j*.483),.158,j%2?0x54a32f:0x2c8245,Math.cos(j*.483),.434);
+        if(j%3===0)bead(m,x,y,.287,.034,red);
       }
       berries(m,-.126,.829,.242);
       bow(m,0,.149,.276);
@@ -137,7 +139,10 @@ function confections(m,p) {
     m.lathe([[0,0,0,c],[.043,.263,.264,c],[.139,.347,.347,c],[.399,.38,.38,gold],
       [.458,.391,.391,gold],[.458,.339,.339,0x5c2c29],[.416,0,0]],12,true);
     loop(m,-.387,.277,0,.141,.116,.037,gold,11);
-    badge(m,0,.231,.371,.138,gold,6);
+    for(let i=0;i<6;i++)m.group(0,.231,.371,0,()=>{
+      m.rod(0,0,0,0,.147,0,.012,gold,6);
+      for(const d of sides)m.rod(0,.073,0,.036*d,.102,0,.011,gold,5);
+    },1,0,i*1.0472);
     m.group(0,.603+.071*Math.sin(t*4),.048+.18*hit,0,()=>{
       m.ellipsoid(0,0,0,.26,.214,.232,0x904a31,10,6);
       m.ellipsoid(0,-.076,.081,.214,.145,.179,pearl,9,6);
@@ -155,6 +160,11 @@ function confections(m,p) {
       m.rod(.105*d,.391,.402,.126*d,.573,.432,.027,c);
       eye(m,.126*d,.572,.436,.059);
       m.group(.165*d,.476,-.109,0,()=>{
+        const spiral=Array.from({length:29},(_,i)=>{
+          const a=i*.356,r=i*.0083;
+          return [d*.129,r*Math.sin(a),r*Math.cos(a),.026,cream];
+        });
+        m.curve(spiral,7);
         for(let j=0;j<13;j++) {
           const a=j*.483;
           m.ellipsoid(0,.196*Math.cos(a),.219*Math.sin(a),.095,.128,.128,j%2?red:cream,7,4);
@@ -164,7 +174,11 @@ function confections(m,p) {
     }
   } else {
     for (let i=0;i<4;i++) m.block(0,.131+i*.129,0,.743,.145,.596,i%2?pearl:c,.043);
-    m.ellipsoid(0,.617,0,.433,.106,.322,icing,9,5);
+    m.ellipsoid(0,.617,0,.433,.106,.322,icing,11,6);
+    for(let i=0;i<13;i++) {
+      const a=i*.48332;
+      m.ellipsoid(.339*Math.sin(a),.565,.253*Math.cos(a),.096,.084+.051*(i%2),.082,icing,8,5);
+    }
     for(let j=-1;j<=1;j++) {
       m.frustum(j*.201,.783,0,.046,.043,.231,red,7);
       m.frustum(j*.201,.817,0,.047,.048,.045,pearl,7);
@@ -189,6 +203,9 @@ function couriers(m,p) {
     face(m,.238);
     if(!redcoat) m.ellipsoid(0,-.042,.266,.083,.043,.066,gold,8,5);
     if (bird) {
+      m.block(-.219,-.266,.169,.216,.186,.157,0x874122,.047);
+      m.block(-.219,-.21,.218,.207,.076,.097,toffee,.031);
+      bead(m,-.217,-.239,.267,.021,gold);
       m.ellipsoid(0,.167,0,.312,.127,.251,blue,11,6);
       m.ellipsoid(0,.139,.204,.282,.039,.157,0x182839,8,5);
       badge(m,0,.208,.237,.068,gold);
@@ -204,6 +221,11 @@ function couriers(m,p) {
       badge(m,0,.277,.262,.087,gold);
       m.frustum(0,-.338,.282,.217,.224,.211,red,10);
       m.frustum(0,-.225,.282,.237,.231,.036,gold,10);
+      for(let i=0;i<12;i++){
+        const a=.5236*i,b=.5236*(i+1),s=i%2?-.078:.078;
+        m.rod(.216*Math.sin(a),-.341-s,.282+.216*Math.cos(a),
+          .216*Math.sin(b),-.341+s,.282+.216*Math.cos(b),.012,gold,5);
+      }
       m.frustum(0,-.196,.282,.217,.211,.012,pearl,10);
       for(const d of sides) {
         const y=-.078+.091*d*Math.sin(t*6)-hit*.111;
@@ -279,12 +301,23 @@ function toys(m,p) {
         });
       }
       m.block(0,.341,-.251,.42,.426,.273,pine);
+      m.group(0,.192,.12,0,()=>{
+        m.frustum(0,0,0,.185,.19,.568,cranberry,12);
+        for(const u of sides)m.frustum(0,.161*u,0,.201,.201,.039,gold,12);
+      },1,1.571);
+      for(const d of sides)m.block(.127*d,.376,-.113,.125,.166,.046,0x96c8de);
       m.block(0,.554,-.252,.493,.091,.341,gold);
       m.frustum(0,.384,.241,.069,.107,.317,red,8);
       m.frustum(0,.547,.241,.137,.146,.051,gold,8);
       for(let i=0;i<3;i++) bead(m,0,.602+.074*i,.226-.066*i,.041+.019*i,pearl);
     } else {
-      wing(m,.17,.168,.051,.389,.818+.431*Math.sin(t*8),cream);
+      for(const d of sides)m.group(.171*d,.184,.06,0,()=>{
+        for(let i=0;i<5;i++) {
+          const r=.124+.059*i;
+          m.curve([[0,0,0,.046,cream],[d*.152,.029,-.061*i,.05,pearl],
+            [d*r,.109,-.069*i,.036,0xffdfcb],[d*(r+.061),.18-.022*i,-.095*i,.004]],7);
+        }
+      },1,0,d*(.414+.391*Math.sin(t*8)));
       m.box(0,.313,-.164,.314,.273,.281,pine);
       m.box(0,.327,-.164,.054,.312,.293,gold);
       bow(m,0,.446,-.022);

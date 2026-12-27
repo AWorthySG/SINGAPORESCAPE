@@ -10,9 +10,13 @@ export const sides=[-1,1], tau=Math.PI*2;
 const parts=new Map();
 let floats=0;
 export function rigid(m,key,draw) {
+  // Lair colours belong to the whole animal, including cached heads,
+  // armour and wings. Never reuse a different species' painted parts.
+  if(m.paint) key+='/wash/'+m.paint.id;
   let data=parts.get(key);
   if (!data) {
     const part=new Mesh();
+    part.paint=m.paint;
     draw(part);
     wash(part,key);
     data=part.buffer.slice();

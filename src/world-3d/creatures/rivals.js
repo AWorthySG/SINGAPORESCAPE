@@ -178,7 +178,7 @@ export function brute(m,p){
   if(key==='stone_golem')return mossStone(m,p);
   const skel=key==='skeleton',imp=key==='imp',toy=key==='toyol',guard=key==='goblin';
   const outlaw=key==='outlaw',bandit=key==='bandit';
-  const skin=outlaw?pearl:bandit?0xffd88e:imp?0xcc3830:skel?bone:guard?0x88bb36:unarmed?p.c:0xbdc637;
+  const skin=p.art==='wildform_goblin'?0xf97d23:outlaw?pearl:bandit?0xffd88e:imp?0xcc3830:skel?bone:guard?0x88bb36:unarmed?p.c:0xbdc637;
   const dress=outlaw?0x46303d:bandit?0x9e562b:imp||toy?skin:leather;
   const y=.442+.038*Math.abs(step)+.016*Math.sin(t*4)-.031*hit;
   for(const d of sides){
@@ -192,6 +192,10 @@ export function brute(m,p){
   }
   if(outlaw||bandit)cloak(m,t,hit,outlaw?ink:cloth,outlaw?wine:leather);
   m.group(0,y,.071*hit,0,()=>{
+    if(p.art==='wildform_goblin') {
+      for(let i=0;i<7;i++)leaf(m,0,.572,0,i*.897,.417,0x6b9424,.083,.354);
+      bead(m,0,.624,0,.081,0x7dbd43);
+    }
     if(skel){
       m.rod(0,-.134,0,0,.242,.061,.051,bone,7);
       for(let j=-1;j<=1;j++)m.curve([[-.186,.104*j+.072,.029,.028,bone],

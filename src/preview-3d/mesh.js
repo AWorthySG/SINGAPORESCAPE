@@ -14,7 +14,7 @@ export class Mesh {
     this.frames = [];
     this.reset();
   }
-  reset() { this.count = 0; this.level = 0; this.mat = identity; }
+  reset() { this.count = 0; this.level = 0; this.mat = identity; this.paint = undefined; }
   get buffer() { return this.data.subarray(0, this.count * 9); }
 
   group(x, y, z, yaw, draw, scale = 1, pitch = 0, roll = 0) {
@@ -96,13 +96,14 @@ export class Mesh {
     for (let j=0;j<edge.length;j++) {
       const lo=rows[j],hi=rows[j+1];
       colour=lo[3]??colour;
+      const band=this.paint?.(colour)?.mid??colour;
       const a=smooth?centres[j]??edge[j]:edge[j],b=smooth?centres[j+1]??edge[j]:edge[j];
       const sa=Math.sin(a),ca=Math.cos(a),sb=b===a?sa:Math.sin(b),cb=b===a?ca:Math.cos(b);
       const point=(k,i)=>{
         const row=rows[k],rx=row[1],rz=row[2],v=around[i],c=k===j?ca:cb;
         const dip=row[5]?row[5]*Math.max(0,1-Math.min(i,n-i)*4/n):0;
         this.vertex((row[6]??0)+rx*v[0],row[0]-dip,(row[4]??0)+rz*v[1],
-          v[0]*c,k===j?sa:sb,v[1]*c*(rz?rx/rz:1),colour);
+          v[0]*c,k===j?sa:sb,v[1]*c*(rz?rx/rz:1),band);
       };
       for (let i=0;i<n;i++) {
         if (lo[1]) { point(j,i); point(j,i+1); point(j+1,i+1); }
@@ -159,12 +160,13 @@ export class Mesh {
         band[d]=x+ex*r;band[d+1]=y+ey*r;band[d+2]=z+ez*r;
         band[d+3]=ex+u*slope;band[d+4]=ey+v*slope;band[d+5]=ez+w*slope;
       }
+      const bandColour=this.paint?.(colour)?.mid??colour;
       if(i) for(let t=0;t<size-6;t+=6) {
         if(p[3]>0) {
-          this.bandVertex(band,prev+t,colour);this.bandVertex(band,prev+t+6,colour);this.bandVertex(band,next+t+6,colour);
+          this.bandVertex(band,prev+t,bandColour);this.bandVertex(band,prev+t+6,bandColour);this.bandVertex(band,next+t+6,bandColour);
         }
         if(r>0) {
-          this.bandVertex(band,prev+t,colour);this.bandVertex(band,next+t+6,colour);this.bandVertex(band,next+t,colour);
+          this.bandVertex(band,prev+t,bandColour);this.bandVertex(band,next+t+6,bandColour);this.bandVertex(band,next+t,bandColour);
         }
       }
       prev=next;
@@ -193,6 +195,7 @@ export class Mesh {
   }
 
   tri(a, b, c, col) {
+    col=this.paint?.(col)?.mid??col;
     const x = b[0]-a[0], y = b[1]-a[1], z = b[2]-a[2];
     const u = c[0]-a[0], v = c[1]-a[1], w = c[2]-a[2];
     const i = y*w-z*v, j = z*u-x*w, k = x*v-y*u;
@@ -216,24 +219,33 @@ export class Mesh {
       const small=Math.max(rx,ry,rz)<.086;
       n=Math.min(n,this.coarse===2?(small?5:8):small?6:12);
       stacks=Math.min(stacks,this.coarse===2?(small?3:5):small?4:7);
+    } else if (this.paint&&n>=9&&Math.max(rx,ry,rz)>.21) {
+      // Smooth broad painted cheeks and bellies in close shots. Keep the
+      // deliberately faceted rocks, fine trimmings and distance budgets.
+      n=Math.max(n,14); stacks=Math.max(stacks,9);
     }
     const around = ring(n);
-    const add = (i,s,c) => {
+    const wash=this.paint?.(col);
+    let ringColour=wash?.mid??col;
+    const add = (i,s,c,ink) => {
       const point = around[i], a=point[0]*c, b=point[1]*c;
-      this.vertex(x+rx*a,y+ry*s,z+rz*b,a/rx,s/ry,b/rz,col);
+      this.vertex(x+rx*a,y+ry*s,z+rz*b,a/rx,s/ry,b/rz,ink);
     };
     let lo = -1, radius = 0;
     for (let j=1; j<=stacks; j++) {
       const angle=j*Math.PI/stacks-Math.PI/2, hi=Math.sin(angle), r=Math.cos(angle);
+      const low=j===1&&wash?wash.low:ringColour;
+      ringColour=wash?(hi<-.35?wash.low:hi>.58?wash.light:wash.mid):col;
       for (let i=0; i<n; i++) {
-        if (j>1) { add(i,lo,radius); add(i+1,lo,radius); add(i+1,hi,r); }
-        if (j<stacks) { add(i,lo,radius); add(i+1,hi,r); add(i,hi,r); }
+        if (j>1) { add(i,lo,radius,low); add(i+1,lo,radius,low); add(i+1,hi,r,ringColour); }
+        if (j<stacks) { add(i,lo,radius,low); add(i+1,hi,r,ringColour); add(i,hi,r,ringColour); }
       }
       lo=hi; radius=r;
     }
   }
   frustum(x,y,z,b,t,h,col,n=16) {
     if(!h)return;
+    col=this.paint?.(col)?.mid??col;
     if(this.coarse&&n>8)n=Math.min(n,this.coarse===2?8:12);
     const around=ring(n), lo=y-h/2, hi=y+h/2, slope=(b-t)/h;
     const add = (i,r,at,cap=0) => {

@@ -31,10 +31,11 @@ const batColour={
   fruit_bat:[0x9b4628,0xe79250,0x713042,0xc57055],
   vampire_bat:[0x4e3358,0xb1779e,0x382840,0xb33852],
   flying_fox:[0x543033,0xf3a644,0x392333,0x885064],
-  bunker_bat:[0x4c5567,0x948688,0x283146,0x4a7595],
+  bunker_bat:[0xaa623e,0xffdd95,0x592c25,0xdda243],
   sugar_palm_bat:[0x97524a,0xffc770,0x573647,0xd37c63],
   eaves_bat:[0x6772a3,0xffe6bb,0x383159,0xac6db5],
   needle_roost_bat:[0x4c435e,0xd7bcd8,0x352443,0x754871],
+  parade_waffle:[0x824974,0xd69039,0x744027,0xd88934],
   brass_belfry_bat:[0x895748,0xffc558,0x492a36,0xac6632],
 };
 export function bat(m,p) {
@@ -46,7 +47,30 @@ export function bat(m,p) {
     m.ellipsoid(0,-.072,0,.205,.233,.165,c,12,8);
     m.ellipsoid(0,-.104,.085,.143,.161,.108,k,10,7);
     for(const d of sides){
-      membrane(m,d,t*12.48,dusk,skin,brass?gold:c);
+      if(key==='needle_roost_bat'&&hit<.105){
+        m.group(.191*d,-.027,-.058,0,()=>{
+          // Folded fronds cradle the roosting bat like the paired
+          // casuarina sprays in its portrait. It unfolds to strike.
+          for(let i=0;i<5;i++){
+            const x=d*(.06+.075*Math.sin(i*.76)),y=.135-.061*i;
+            m.group(x,y,.069+i*.019,0,()=>{
+              m.lathe([[-.216,0,0,0x344a25],[-.126,.062,.041,0x4e7023],
+                [.012,.083,.044,i%2?0x789822:0x5c8327],[.109,.027,.018,0xb3c74a],
+                [.124,0,0]],8,true);
+              if(!m.coarse)m.rod(0,.079,.035,0,-.142,.036,.008,0xc0cc43,5);
+            },1,-.164,d*(.47-.155*i));
+          }
+        },1,0,d*.162);
+      }else membrane(m,d,t*12.48,dusk,skin,brass?gold:c);
+      if(brass||key==='eaves_bat')m.group(.313*d,.182,.064,0,()=>{
+        m.curve([[0,.06,0,.021,gold],[d*.038,.214,-.022,.024],[d*.117,.192,-.027,.018],
+          [d*.133,.147,.03,.004]],6);
+        if(brass) {
+          m.lathe([[-.176,0,0,dark],[-.161,.164,.124,gold],[-.126,.147,.112,0xad5712],
+            [.026,.091,.077,gold],[.097,.031,.024],[.112,0,0]],10,true);
+          m.ellipsoid(0,-.186,0,.047,.055,.047,0xbf6b25,8,5);
+        }
+      },1,0,-d*(.431+.175*Math.sin(12.48*t)));
       m.ellipsoid(.091*d,-.26,.034,.049,.062,.071,dusk,7,5);
       m.group(.165*d,.19,-.017,0,()=>{
         const tall=vamp||key==='needle_roost_bat'?1.144:.942;

@@ -39,8 +39,8 @@ export function wingSet(m,p,h,swift,coat,edge){
   for(const d of sides) {
     m.group(0,h,0,0,()=>{
       if(wide){
-        const billow=key==='garuda_fledgling'?.449:.152;
-        plumage(m,d,phase,.605,coat,shade(coat,1.153),edge,7,billow);
+        const billow=key==='garuda_fledgling'?.672:/(sunbird|eagle|tern|firebird)/.test(key)?.445:.195;
+        plumage(m,d,phase,key==='garuda_fledgling'?.716:.613,coat,shade(coat,1.201),edge,7,billow);
       }else{
         const lift=.067+.057*Math.sin(t*4)+1.164*hit+(p.windup?.372:0);
         m.group(d*.199,.081,.057,-d*.135,()=>{
@@ -56,8 +56,8 @@ export function wingSet(m,p,h,swift,coat,edge){
       if(key==='batik_sunbird'||petrel||key==='kingcup_sunbird'){
         m.group(.143*d,.074,-.022,0,()=>{
           const x=.274*d;
-          if(key==='batik_sunbird') {
-            m.group(x,.092,-.033,0,()=>{
+          if(key==='batik_sunbird'&&p.art!=='wildform_batik_sunbird') {
+            m.group(x,.126,.033,0,()=>{
               blossom(m,0,0,0,.109,0xff451f);
               for(const s of sides)leaf(m,0,0,0,s*1.28,.172,gold,.339,.183);
             },1,.37);

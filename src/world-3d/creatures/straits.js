@@ -130,7 +130,22 @@ function grove(m,p) {
   }
   const elephant=key==='id_peat_elephant';
   const y=.438+.047*Math.abs(step)-prep*.064;
-  m.ellipsoid(0,y,-.083,.337,.317,.462,c,10,7);
+  m.ellipsoid(0,y,-.083,.337,.317,.462,c,12,8);
+  if(elephant){
+    for(let j=-1;j<=1;j++) {
+      const z=-.139+j*.149;
+      for(const d of sides) {
+        m.curve([[d*.037,y+.264,z,.035,0x658d28],[d*.196,y+.381,z-.013,.057,0x90bb38],
+          [d*.394,y+.326,z-.019,.028],[d*.466,y+.217,z-.041,.002]],7);
+        for(let i=0;i<4;i++)leaf(m,d*(.109+.069*i),y+.343,z,d*(.793+.214*i),.187,0x609539,-.21,.248);
+      }
+    }
+  }else for(const d of sides)for(let i=0;i<5;i++){
+    const z=-.361+.136*i;
+    m.curve([[.073*d,y+.21,z,.079,slate],[.207*d,y+.336,z,.093,0xa6adc1],
+      [.306*d,y+.265,z-.084,.082,pearl],[.362*d,y+.15,z-.176,.036],
+      [.303*d,y+.173,z-.212,.006]],8);
+  }
   for(const d of sides)for(const a of sides) {
     const v=step*a*d,u=.224*d,z=a*.251-.046+v*.094;
     const foot=.094+Math.max(0,v)*.088;
@@ -154,12 +169,13 @@ function grove(m,p) {
         spike(m,.17*d,-.137,.118,.071,.187,k,2.959);
       }
     }
-    eyes(m,.131,.025,.208,.041,true);
+    eyes(m,.131,.025,.208,.041,!elephant);
     if(elephant) {
       m.curve([[0,-.051,.198,.085,c],[0,-.205,.283,.066,c],
         [.012,-.239+.191*drive,.383,.063,c],[.072,-.149+.331*drive,.472,.052,c],
         [.071,-.026+.317*drive,.501,.061,shade(c,1.14)]],9);
-      rosette(m,0,.222,-.016,.403,moss,8,.396);
+      rosette(m,0,.222,-.016,.322,moss,8,.361);
+      for(let j=0;j<3;j++)m.rod(-.04,-.118-.035*j,.306+.019*j,.04,-.118-.035*j,.306+.019*j,.008,0x846052,6);
       blossom(m,-.111,.302,.091,.108,0xff867d);
     } else {
       m.ellipsoid(0,-.116,.216,.142,.103,.123,k,8,5);

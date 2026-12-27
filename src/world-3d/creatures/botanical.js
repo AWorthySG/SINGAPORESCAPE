@@ -44,8 +44,10 @@ export function bloom(m,p) {
   }
   if(violet||wisp||vine) for(let i=-1;i<=1;i++) {
     const q=.096*Math.sin(t*5+i);
-    m.sweep([[.138*i,h,.037,.081,c],[.206*i+q,h-.245,.051,.059,wisp?0x89ceec:petal],
-      [.167*i-q,h-.334,.097,.043,wisp?0x5095bc:petal],[.171*i+q,h-.491,.113,.016,wisp?0x62baca:0x834980]],7);
+    const x=.174*i;
+    m.curve([[x,h,.037,.081,c],[x+q,h-.239,.051,.059,wisp?0x89ceec:vine?green:petal],
+      [x-.67*q,h-.334,.097,.053],[x+.031,h-.46,.113,.036],[x+.094,h-.443,.144,.023],
+      [x+.074,h-.391,.164,.004]],8);
   }
   if(ixora) for(const d of sides) {
     const y=.061+Math.max(0,d*step*.13);
@@ -53,7 +55,14 @@ export function bloom(m,p) {
     m.ellipsoid(.154*d,y,.056-step*d*.208,.123,.063,.138,wood,7,4);
   }
   m.group(0,h,.255*hit,.054*Math.sin(t*2),()=>{
-    if(!tree) rosette(m,0,-.216,0,.561,green,8,-.053+.164*hit,.406);
+    if(!tree) {
+      for(let i=0;i<9;i++) m.group(0,-.213,0,i*.69813,()=>{
+        const c=i%2?0x92bf2f:0x4d8f2d;
+        m.curve([[0,0,0,.041,green],[0,.012,.196,.106,c],
+          [0,.041,.328,.073,shade(c,1.177)],[0,-.031+hit*.088,.456,.002]],7);
+        if(!m.coarse)m.rod(0,.116,.167,0,.103,.332,.011,0xb7d645,5);
+      });
+    }
     if(tree) m.frustum(0,.021,0,.239,.214,.459,wood,9);
     m.ellipsoid(0,0,0,.284,.261,.269,c,10,6);
     if (wisp||red||cloud) {
@@ -61,7 +70,13 @@ export function bloom(m,p) {
       for(let i=0;i<6;i++) m.group(0,.056,0,2.1+i*.796,()=>{
         m.ellipsoid(0,.091,.092,.112,.168,.13,i%2?c:petal,7,5);
       },1,.404);
-      if(red) for(let j=0;j<3;j++) m.frustum(0,.224+j*.064,0,.228-j*.058,.144-j*.053,.133,shade(c,1+j*.207),9);
+      if(red||cloud||wisp)for(let j=0;j<3;j++)for(let i=0;i<7;i++){
+        const a=i*.898+j*.376,r=.195-j*.058;
+        m.group(Math.sin(a)*r,.174+j*.074,Math.cos(a)*r,a,()=>{
+          m.lathe([[-.082,0,0,c],[0,.093,.068,petal],[.09,.074,.044,shade(c,1.291)],
+            [.154,0,0]],8,true);
+        },1,red?.216:wisp?.916:.47);
+      }
       if(cloud) for(let i=-2;i<=2;i++) bead(m,.073*i,.229-.015*i*i,.109,.036,gold);
     } else if(tree) {
       rosette(m,0,.216,0,.537,0x47782e,11,-.191,.397);

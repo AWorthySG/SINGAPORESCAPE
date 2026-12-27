@@ -1,5 +1,6 @@
 // Folklore spirits. Loops trail the body and catch up with each lunge.
 // All accessories follow their owner's local frame, including from behind.
+import { wisps, locks } from './folklore.js';
 import { eye, cheek, pearl, dark, gold, sides, shade, wing } from './shapes.js';
 import { badge, bead } from '../../preview-3d/models/figure.js';
 import { rosette, blossom, leaf } from '../field/details.js';
@@ -58,9 +59,9 @@ function kris(m,p) {
 }
 
 export function flameSprite(m,p) {
-  const {key,t,hit}=p,c=flameTone[key]??p.c,k=shade(c,1.313);
+  const {key,t,hit}=p,c=p.art==='thunderwindow_spirit'?0x3c72c6:flameTone[key]??p.c,k=shade(c,1.313);
   const lantern=key==='paper_lantern_wisp', beetle=key==='kunang_kunang', water=key==='puddle_wisp',signal=key==='signal_box_ghost';
-  const fog=key==='mist_nozzle_sprite',vortex=key==='typhoon_wisp',bat=key==='rainwindow_spirit';
+  const fog=key==='mist_nozzle_sprite',vortex=key==='typhoon_wisp',bat=key==='rainwindow_spirit'&&p.art!=='thunderwindow_spirit';
   const sharp=/penanggal|hantu_raya|minyak|rainwindow|typhoon/.test(key);
   const phantom=key==='penanggal'||key==='minyak_shade';
   const y=.644+.078*Math.sin(t*4)-hit*.092,z=.306*hit;
@@ -70,6 +71,7 @@ export function flameSprite(m,p) {
     m.ellipsoid(0,.117,0,.324,.036,.283,ice,10,4);
   }
   m.group(0,y,z,0,()=>{
+    wisps(m,p,c,k);
     if(lantern) {
       m.frustum(0,.268,0,.144,.118,.101,0x9e2e22,10);
       m.frustum(0,-.259,0,.117,.144,.106,0xb2462b,10);
@@ -145,6 +147,7 @@ export function spectre(m,p) {
   const trailing=lamp||flow||golden;
   if(trailing) mist(m,c,t,z);
   m.group(0,y,z,0,()=>{
+    locks(m,p,c,hue);
     if(fish) {
       m.sweep([[0,-.21,0,.146,c],[.011,-.36,.028,.184,0x42bda8],[-.115,-.51,.079,.125,c],
         [-.263,-.466,.156,.081,k],[-.318,-.331,.269,.036,k]],8);
