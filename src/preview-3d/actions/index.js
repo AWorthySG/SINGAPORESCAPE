@@ -12,7 +12,10 @@ import { swordsman,rogue,samurai,gladiator } from './duel.js';
 
 import { paladin,knight,lancer,halberdier } from './orders.js';
 
+import { juggernaut,berserker,corsair } from './heavy.js';
+
 const catalogue={
+  juggernaut,berserker,corsair,
   paladin,knight,lancer,halberdier,
   swordsman,rogue,samurai,gladiator,
   grab_driver,delivery_rider,bus_captain,
