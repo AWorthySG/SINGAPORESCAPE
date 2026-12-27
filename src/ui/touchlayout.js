@@ -38,6 +38,22 @@ export function readTouchLayouts(value) {
   return layouts;
 }
 
+// Geometry shared by the real strip and the editor. Measure the usable
+// span, not the advertised phone size. Safari can subtract both a notch
+// and a home indicator from an already short landscape viewport.
+function landscapeHeader(span, height) {
+  const narrow = span < 646 || height < 304;
+  const map = narrow ? 50 : 56;
+  const travel = narrow ? 54 : 64;
+  const menu = narrow ? 46 : 52;
+  const rail = map + travel + menu + 18;
+  const head = narrow ? 202 : clamp(span * .32, 230, 264);
+  const low = height < 304;
+  const tiny = height < 278;
+  const split = span - head - rail - 8 < 164;
+  return { head, rail, map, menu, travel, low, tiny, split };
+}
+
 // A single set of bounds for the editor and live HUD. Combat reserves the
 // entire skill arc, including buttons that are only present during a fight.
 export function touchFrame(mode, width, height, safe = {}) {
@@ -47,14 +63,17 @@ export function touchFrame(mode, width, height, safe = {}) {
   const compact = !!safe.compact;
   const dock = portrait ? (compact ? 60 : safe.dock || 111) + (safe.bottom || 0) : 0;
   const bottom = height - (portrait ? dock + 10 : 12 + (safe.bottom || 0));
-  const stick = short ? 92 : clamp(width / 4, 92, 114);
-  const pad = thumbPad(mode, height - (safe.top || 0) - (safe.bottom || 0), compact);
+  const available = height - (safe.top || 0) - (safe.bottom || 0);
+  const header = compact && !portrait ? landscapeHeader(right - left, available) : null;
+  const stick = header?.low ? 80 : short || header ? 92 : clamp(width / 4, 92, 114);
+  const pad = thumbPad(mode, available, compact);
   const map = short ? clamp(width * .17, 74, 94) : clamp(width * .23, 98, 144);
   const twoColumns = portrait && width <= 363;
   const autoWidth = compact ? 50 : short ? 275 : twoColumns ? 99 : width < 390 ? 140 : width < 410 ? 171 : 182;
   const autoHeight = compact ? 46 : short ? 52 : twoColumns ? 130 : width < 390 ? 91 : 82;
   const zones = [
-    { name: 'Map', left: right - (compact ? 72 : 154), right, top, bottom: top + (compact ? 116 : map + 72) },
+    { name: 'Map', left: right - (header?.rail ?? (compact ? 72 : 154)), right, top,
+      bottom: top + (header?.map ?? (compact ? 116 : map + 72)) },
     { name: 'Combat', left: right - pad.width, right, top: bottom - pad.height, bottom },
     { name: 'Auto', left, right: left + autoWidth, top: bottom - stick - 8 - autoHeight, bottom: bottom - stick - 8 },
   ];
@@ -67,15 +86,25 @@ export function touchFrame(mode, width, height, safe = {}) {
     }
   }
   if (compact && safe.merchant) {
-    // Companion commands sit immediately above the two launchers.
-    zones.push({ name: 'Companions', left: safe.leftHanded ? right - 106 : left,
-      right: safe.leftHanded ? right : left + 106, top: bottom - stick - 106, bottom: bottom - stick - 62 });
+    const offset = header?.tiny ? 112 : 0;
+    const edge = bottom - stick - (header?.tiny ? 9 : 62);
+    zones.push({ name: 'Companions', left: safe.leftHanded ? right - offset - 106 : left + offset,
+      right: safe.leftHanded ? right - offset : left + offset + 106, top: edge - 44, bottom: edge });
   }
   if (compact) {
-    const narrow = !portrait && width < 610;
-    // Reserve the full header even outside battle, so a new target
-    // doesn't steal a player's custom shortcut position.
-    zones.push({ name: 'Target', left, right: right - 78, top, bottom: top + (narrow ? 112 : 56) });
+    // Keep a saved launcher clear of the incoming fight, even while idle.
+    zones.push({ name: 'Target', left, right: right - (header?.rail ?? 78), top, bottom: top + 56 });
+    if (header) {
+      const { map, rail, low, tiny, split } = header;
+      const cueLeft = safe.leftHanded ? left : right - rail + 6;
+      const cueTop = top + map + 6;
+      if (!tiny) zones.push({ name: 'Parry', left: cueLeft, right: cueLeft + rail - 6, top: cueTop, bottom: cueTop + (low ? 44 : 52) });
+      if (split) zones.push({ name: 'Target details', left: left + (safe.leftHanded ? rail : 0),
+        right: right - (safe.leftHanded ? 0 : rail), top: top + 56, bottom: top + 116 });
+      const mid = (left + right) / 2, radius = Math.min(80, (right - left) * .1);
+      zones.push({ name: 'Character', left: mid - radius, right: mid + radius,
+        top: top + available * .31, bottom: top + available * .66 });
+    }
   }
   if (!compact && !portrait && right - left >= 490) zones.push({ name: 'Vitals', left, right: right - 214, top, bottom: top + 76 });
   if (dock) zones.push({ name: 'HP and menu', left: 0, right: width, top: height - dock, bottom: height });
@@ -86,9 +115,10 @@ export function touchFrame(mode, width, height, safe = {}) {
       : centre(right - 22 - (portrait ? 0 : short ? map + 66 : 58), top + 22 + (short ? 0 : map + 80), 44),
   };
   // In a short landscape viewport the travel buttons sit beside the map.
-  const clearance = top + (compact ? 122 : short ? (pad.height === 172 ? 130 : 148) : map + 88);
+  const clearance = top + (header ? header.map + (header.tiny ? 8 : header.low ? 56 : 64)
+    : compact ? 122 : short ? (pad.height === 172 ? 130 : 148) : map + 88);
   const maxLift = Math.max(0, Math.min(112, bottom - pad.height - clearance));
-  return { width, height, left, right, top, bottom, zones, defaults, maxLift, pad, leftHanded: !!safe.leftHanded };
+  return { width, height, left, right, top, bottom, zones, defaults, maxLift, pad, header, leftHanded: !!safe.leftHanded };
 }
 
 // Move the whole fan, including the food slot and cancel target. Keep its
@@ -165,7 +195,21 @@ export function installTouchLayout(ui) {
   };
   // A HUD preset may mirror the controls without replacing the player's
   // joystick sensitivity or saved thumb positions in either orientation.
-  let handOverride, slots;
+  let handOverride, slots, lastHeader;
+  // Only change root styles when the geometry actually changes. The
+  // normal combat loop never measures or repositions the controls.
+  function placeHeader(frame) {
+    const head = frame?.header;
+    const shape = head && [head.map, head.menu, head.travel, head.head, head.low, head.tiny, head.split].join('/');
+    if (shape === lastHeader) return;
+    lastHeader = shape;
+    for (const key of ['map', 'menu', 'travel', 'head', 'rail']) {
+      const prop = '--land-' + key;
+      if (head) root.style.setProperty(prop, head[key] + 'px');
+      else root.style.removeProperty(prop);
+    }
+    for (const key of ['low', 'tiny', 'split']) root.classList.toggle('field-' + key, !!head?.[key]);
+  }
   ui.positionTouchPad = () => { if (slots) positionThumbPad(slots); };
   const apply = () => {
     const mode = modeNow();
@@ -175,8 +219,9 @@ export function installTouchLayout(ui) {
     if (mirrored) ui.game.touchControls.leftHanded = handOverride;
     root.classList.toggle('left-handed', ui.game.touchControls.leftHanded);
     root.classList.toggle('custom-touch-layout', !!layouts[mode] || mirrored);
-    if (!ui._touchLayout?.matches) return;
+    if (!ui._touchLayout?.matches) { placeHeader(null); return; }
     const frame = frameFor(mode, ui.game.touchControls.leftHanded);
+    placeHeader(frame);
     if (slots !== frame.pad.slots) {
       slots = frame.pad.slots;
       ui.positionTouchPad();
@@ -209,12 +254,24 @@ export function installTouchLayout(ui) {
   const refit = () => {
     if (queued) return;
     queued = true;
-    requestGameFrame(() => { queued = false; apply(); });
+    requestGameFrame(() => {
+      ui.syncTouchHud?.();
+      apply();
+      queued = false;
+      ui.lane?.placeSoon?.();
+    });
   };
   ui.refitTouchLayout = refit;
   media.addEventListener('change', refit);
   ui._touchLayout?.addEventListener?.('change', refit);
   window.addEventListener('resize', refit);
+  window.visualViewport?.addEventListener?.('resize', refit);
+  window.addEventListener('pageshow', refit);
+  document.addEventListener('fullscreenchange', refit);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refit(); });
+  // The canvas has its own resize loop. Watch its containing block so a
+  // delayed Safari safe-area / dynamic viewport update also refits the HUD.
+  if (root && typeof ResizeObserver === 'function') new ResizeObserver(refit).observe(root);
   apply();
 
   ui.openTouchLayout = () => {
