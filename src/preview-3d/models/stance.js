@@ -20,7 +20,7 @@ export function fightingStance(id,p,skill,side,melee,ready,release,tuck,stride){
   // A burst or multi-hit flurry keeps its feet set across the contact
   // boundaries. The last contact owns the recovery to the idle pose.
   const plant=((next?1:ease(t,0,.346))-(last?ease(t,.689,1):0))*(1-tuck);
-  let lead=1,turn=0,step=0,widen=0,bend=0,trail=0,pivot=0;
+  let lead=1,turn=0,step=0,widen=0,bend=0,trail=0,pivot=0,kick=null;
   if(work){
     const chop=work==='woodcut'||work==='mine'||work==='dig';
     if(chop){
@@ -45,6 +45,18 @@ export function fightingStance(id,p,skill,side,melee,ready,release,tuck,stride){
     turn=(p.both?0:-side)*(.093*release-.042*ready);
     step=.083;widen=.048;
     trail=.022*strikeBeat(t,.53,.662,.863);
+  }else if(id==='personal_trainer'&&p.skillId==='never_skip_leg_day'){
+    // Fold, drive the heel at the contact beat, then bring the heel back
+    // under the knee before planting. A double kick switches support legs.
+    lead=next%2?1:-1;
+    const chamber=strikeBeat(t,.081,.309,.539)+strikeBeat(t,.541,.731,.948)*.691;
+    const drive=strikeBeat(t,.312,.531,.761);
+    const lift=strikeBeat(t,.08,.296,.952);
+    const balance=(chamber*.612+drive)*(1-tuck);
+    pivot=.291;turn=-lead*(.247*drive+.115*chamber);
+    trail=.058*balance;bend=.06*ready-.052*drive;
+    kick={drive:drive*(1-tuck),chamber:chamber*(1-tuck),balance,lift};
+    step=.061;widen=.022;
   }else if(guard){
     turn=-.169*active;step=.071;widen=.054;bend=.046*active;
   }else if(duellists.has(id)){
@@ -68,7 +80,7 @@ export function fightingStance(id,p,skill,side,melee,ready,release,tuck,stride){
   const walk=1-active;
   turn+=.092*stride*walk;
   const amount=(1-moving)*plant;
-  return {turn,lead,bend,trail,
+  return {turn,lead,bend,trail,kick,
     pivot:pivot*amount,z:step*amount,wide:widen*amount,
     raise:.046*Math.sin(plant*Math.PI)*(1-moving),heel:.136*follow*(1-moving)};
 }

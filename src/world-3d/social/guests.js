@@ -46,7 +46,7 @@ function fight(p,kit,pose){
     const f=sampleActiveSkill(skill.id,u,{jobClass:p.cls,weapon,dual,variant:0});
     pose.skillId=skill.id;
     pose.moveName=skill.name;
-    Object.assign(pose,f.kind==='combat'?contactPose(u,f.hits):{swing:u});
+    Object.assign(pose,f.kind==='combat'?contactPose(u,f.hits,skill.id):{swing:u});
   }else if(p.activity==='fight'){
     // Older senders and people who prefer a private wardrobe still have
     // class-appropriate timing. Don't infer any attack target or damage.

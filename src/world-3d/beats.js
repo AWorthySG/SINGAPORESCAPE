@@ -20,7 +20,18 @@ function sequence(beats) {
   rhythms.set(beats,result);
   return result;
 }
-export function contactPose(u,beats) {
+// Multiple melee contacts only. A shotgun volley, area damage or a
+// passive extra strike still comes from the original single release.
+const repeated={dinner_rush:3,finishing_cut:3,overtime:2,never_skip_leg_day:1,
+  queue_marshal_b:2,karung_guni_b:3};
+const multi=[null,null,[.355,.672],[.262,.509,.753],[.222,.417,.613,.807],[.199,.354,.507,.66,.811]];
+export function actionBeats(id,beats,count){
+  if(!id||!Object.hasOwn(repeated,id))return beats;
+  const n=Math.min(5,count||repeated[id]);
+  return n>(beats?.length||1)?multi[n]:beats;
+}
+export function contactPose(u,beats,id,count) {
+  beats=actionBeats(id,beats,count);
   const seq=sequence(beats);
   let i=0;
   while (i+1<seq.length && u>(seq[i].at+seq[i+1].at)*.5)i++;

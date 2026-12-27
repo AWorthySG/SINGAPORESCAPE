@@ -1774,6 +1774,9 @@ export function heroAnimFrame(game, now) {
     frame.entryBlend = Math.min(COMBAT_BLEND_MS, (st.firstHitAt - st.blowAt) * .7);
     frame.turnMs = Math.max(32, (st.firstHitAt - st.blowAt) * .9);
     frame.attackSerial = st.blowSerial;
+    // A conditional second kick or extra sweep is owned by this attack,
+    // even when the next target has already been chosen.
+    frame.skillContacts = st.blowAim.skillContacts;
     if (p.vehicleRide) frame.rideTarget = st.blowAim.target;
     frame.trace = st.trace;
     st.one = null;

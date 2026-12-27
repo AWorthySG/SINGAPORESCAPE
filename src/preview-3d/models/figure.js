@@ -126,10 +126,22 @@ export function boots(m,stride,walking,bare=false,draw=null) {
     const front=d===stance?.lead;
     const pivot=front?0:stance?.pivot||0;
     const roll=front?0:stance?.heel||0;
-    const z=d*stride*.176+(stance?.z||0)*(front?1:-.664);
-    const step=gait+(front?stance?.raise||0:roll*.115);
-    const pitch=-.245*phase*stride*d+roll;
-    m.group(d*(.158+(stance?.wide||0)),.088+step,z+.046,d*(.097+pivot),()=>{
+    const kick=front&&stance?.kick;
+    const drive=kick?.drive||0,chamber=kick?.chamber||0;
+    const z=d*stride*.176*(1-(kick?.balance||0))+(stance?.z||0)*(front?1:-.664)+.046+.184*chamber+.577*drive;
+    const step=gait+(front?stance?.raise||0:roll*.115)+.147*chamber+.32*drive;
+    const pitch=-.245*phase*stride*d+roll+.403*chamber-1.201*drive;
+    const x=d*(.158+(stance?.wide||0)-.097*drive);
+    if(kick&&kick.lift>.006) {
+      const hip=[.129*d-.097*d*kick.balance,.216,.063];
+      const knee=[.148*d-.077*d*drive,.183+.207*chamber+.172*drive,.113+.196*chamber+.243*drive];
+      const ankle=[x,.088+step+.078*Math.cos(pitch)+.044*Math.sin(pitch),
+        z+.078*Math.sin(pitch)-.044*Math.cos(pitch)];
+      m.rod(...hip,...knee,.097,bare?skin:ink,9);
+      bead(m,...knee,.097,bare?skin:ink);
+      m.rod(...knee,...ankle,.082,bare?skin:pearl,9);
+    }
+    m.group(x,.088+step,z,d*(.097+pivot),()=>{
       if(draw&&!bare)return draw(d);
       m.ellipsoid(0,-.026,0,.132,.06,.172,bare?0xca8959:ink,12,6);
       m.ellipsoid(0,.007,.004,.129,.081,.168,bare?skin:0xa65538,12,6);

@@ -185,7 +185,9 @@ function grip(m,p,motion) {
     pitch=1.562;above=motion==='scatter'?.127:.007;
   }
   if (id==='zealot') pitch+=motion==='oath'?2.83:.279;
-  if (motion==='squat') { py=.42; pz=.58; }
+  if (motion==='squat') {
+    px=hit%2?-.227:.227; py=1.012; pz=.539;
+  }
   if (id==='personal_trainer') pitch=motion==='swing'?-1.43:motion==='curl'?-2.52:0;
   if (talking && ['speak','sing','announce','echo'].includes(motion)) {
     px=-.081; py=.806; pz=.543; pitch=-.511;
@@ -200,6 +202,11 @@ function grip(m,p,motion) {
     wrist[0]+=.029*(1-k);
     wrist[1]-=.069;
     wrist[2]+=.067;
+  }
+  if(id==='personal_trainer'&&motion==='squat'){
+    wrist[0]+=r*(hit%2?-.076:.246);
+    wrist[1]+=.219*r;
+    wrist[2]+=.084*r;
   }
   if (motion==='reel'||motion==='pull'||motion==='haul') wrist[2]+=.325*r;
   const yaw=(winding||spread?-.923:turn?-.631:-.298)*arc*(spread||.74)+.159*(1-a);

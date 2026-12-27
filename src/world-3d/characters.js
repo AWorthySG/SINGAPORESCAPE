@@ -51,7 +51,7 @@ export function prepareHero(scene,frame,dt) {
     if (reach>.001) yaw=Math.atan2(pos.x-x,pos.z-z);
   }
   if (p.quickStep) yaw=Math.atan2(p.quickStep.x,p.quickStep.y);
-  const pose=contactPose(frame?.u||0,work?[HERO_CLIPS[work]?.beat??.63]:frame?.hits);
+  const pose=contactPose(frame?.u||0,work?[HERO_CLIPS[work]?.beat??.63]:frame?.hits,frame?.ability,frame?.skillContacts);
   if (!work&&!fighting) pose.swing=frame?.supportProgress||0;
   if (frame?.preparing) pose.swing=Math.min(.28,pose.swing);
   const finish=fighting?Math.min(1,dt/46):1-Math.exp(-dt/68);

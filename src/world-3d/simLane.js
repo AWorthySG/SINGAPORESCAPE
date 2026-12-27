@@ -6,7 +6,7 @@ import { dummy } from '../preview-3d/dummy.js';
 import { effects } from '../preview-3d/awakening/studio.js';
 import { sampleActiveSkill } from '../render/heroanim.js';
 import { arenaVolley } from '../render/skills/arenaFx.js';
-import { contactPose } from './beats.js';
+import { actionBeats,contactPose } from './beats.js';
 import { CLASS_BY_ID } from '../data/classRoster.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
 import { loadedRound, isArrow } from '../game/rounds.js';
@@ -24,7 +24,7 @@ function prepare(s) {
     const variant=i%4,key=(e.id||'basic')+'/'+variant;
     if(!clips.has(key)){
       const opts={jobClass:cls,weapon,dual:kit.dual,variant,strike:true};
-      const hits=sampleActiveSkill(e.id,.5,opts)?.hits;
+      const hits=actionBeats(e.id,sampleActiveSkill(e.id,.5,opts)?.hits);
       const {kind,magic}=arenaVolley(cls,weapon,e.id,view.player.spell);
       const shot=kind&&{kind,color:magic?.color,form:magic?.form,element:magic?.el,
         ammo:kind==='arrow'&&ammo?.qty>0&&isArrow(ammo.id)?ammo.id:null,

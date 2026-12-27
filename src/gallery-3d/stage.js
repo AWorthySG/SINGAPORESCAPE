@@ -5,7 +5,7 @@ import { effects } from '../preview-3d/awakening/studio.js';
 import { duration } from '../preview-3d/awakening/timeline.js';
 import { wardrobes } from '../preview-3d/models/wardrobe.js';
 import { rigid } from '../preview-3d/models/figure.js';
-import { contactPose } from '../world-3d/beats.js';
+import { actionBeats,contactPose } from '../world-3d/beats.js';
 import { displayModel } from '../world-3d/display.js';
 import { HERO_CLIPS, weaponClipId, sampleActiveSkill } from '../render/heroanim.js';
 import { arenaVolley } from '../render/skills/arenaFx.js';
@@ -50,7 +50,8 @@ function animation(row,s,elapsed){
   const attack=!!cast||s.action==='attack';
   const beat=attack?Math.min(1,elapsed*1.38):0;
   const plan=cast?sampleActiveSkill(cast.id,beat,{jobClass:id,weapon,dual,variant:s.variant}):null;
-  const contacts=plan?.hits||HERO_CLIPS[weaponClipId(weapon,dual,s.variant)]?.hits;
+  const contacts=actionBeats(cast?.id,plan?.hits||HERO_CLIPS[weaponClipId(weapon,dual,s.variant)]?.hits,s.variant?({never_skip_leg_day:2,queue_marshal_b:3,karung_guni_b:5})[cast?.id]:undefined);
+  if(plan?.kind==='combat'&&contacts!==plan.hits)plan.hits=contacts;
   const frame=plan||{kind:'combat',u:beat,hits:contacts};
   const shot=attack&&frame.kind==='combat'?arenaVolley(id,weapon,cast?.id,null):null;
   const {kind,magic}=shot||{};
@@ -69,7 +70,7 @@ function stageHero(row,s,m,time,yaw,tilt,width,height){
   const dodge=s.action==='dodge'?Math.min(1,elapsed*1.454):0;
   const {beat,frame,contacts,projectile,attack,cast}=animation(row,s,elapsed);
   const angle=attack?1.056:0;
-  const range=projectile?2.866:riding?2.15:1.617;
+  const range=projectile?2.866:riding?2.15:cast?.id==='never_skip_leg_day'?.998:1.617;
   const target=s.target&&attack&&frame.kind==='combat';
   const split=target?.5:attack&&projectile?.239:attack?.092:0;
   const dx=range*Math.sin(angle),dz=range*Math.cos(angle);

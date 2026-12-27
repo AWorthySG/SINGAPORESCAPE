@@ -91,7 +91,7 @@ export function modelOutfit(m,s,time,tilt){
   const {weaponType:weapon,dual}=kit;
   const frame=skillId?sampleActiveSkill(skillId,u,{jobClass:classId,weapon,dual,variant}):null;
   const hits=frame?.hits||(!skillId&&HERO_CLIPS[weaponClipId(weapon,dual,variant)]?.hits);
-  const pose=contactPose(u,hits||undefined);
+  const pose=contactPose(u,hits||undefined,skillId);
   const cab=drive&&classId!=='delivery_rider';
   m.ellipsoid(0,-.019,0,cab?.737:.449,.019,cab?1.237:.343,0x7da093,18,4);
   s.floor=m.count;

@@ -1585,7 +1585,7 @@ export class Game extends GameFields {
   }
 
   /** Point the swing at the target's drawn centre, or the centre of an object tile. */
-  _swingToward(attacker, target, ability = null, planted = false) {
+  _swingToward(attacker, target, ability = null, planted = false, skillContacts = 1) {
     const mirror = attacker === this.player && this.shadowCloneActive();
     const c = attacker.renderCenter();
     const to = target.renderCenter?.() ?? { x: target.x * TILE + TILE / 2, y: target.y * TILE + TILE / 2 };
@@ -1626,7 +1626,7 @@ export class Game extends GameFields {
       // A foe directly above or below gets the correct view even if we
       // walked in sideways. Leave the movement direction alone.
       const facing = Math.abs(dx) <= 2 && Math.abs(dy) > 2 ? { dx: 0, dy: Math.sign(dy) } : attacker.facing;
-      attacker.swingAim = { target, facing, faceX: attacker.faceX, elevation: attacker.lungeDY, planted,
+      attacker.swingAim = { target, facing, faceX: attacker.faceX, elevation: attacker.lungeDY, planted, skillContacts,
         durationMs: this._attackMotion.ms, basic: this._attackMotion.basic };
     }
   }
@@ -3508,7 +3508,7 @@ export class Game extends GameFields {
     const baseMax = Math.round(max * pm.str);
     // Fold together special attack + armed ability + style-weakness bonuses.
     const mods = this._offensiveMods(npc, 'melee');
-    this._swingToward(this.player, npc, mods.ability?.id);
+    this._swingToward(this.player, npc, mods.ability?.id, false, mods.ability?.hits);
     const fancy = mods.spec || mods.ability;
     const strike = (mods.off || this.player.vehicleRide) && this._handStrike(npc);
     if (!this.player.vehicleRide) this._slash(npc, fancy ? '#ffd24a' : '#eef2f6', strike);
@@ -4956,7 +4956,7 @@ export class Game extends GameFields {
     const pm = this.prayerMult();
     const mods = this._offensiveMods(npc, 'dance');
     const fancy = mods.spec || mods.ability;
-    this._swingToward(p, npc, mods.ability?.id);
+    this._swingToward(p, npc, mods.ability?.id, false, mods.ability?.hits);
     this.bus.emit('sfx', `atk:${this.weaponType() || 'whip'}`);
     const range = this.attackRange();
     const targets = mods.ability?.sweep

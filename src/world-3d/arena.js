@@ -79,7 +79,7 @@ function actorPose(frame,i,at) {
   const {x,z}=at(f.x,f.y);
   const heading=a.heading;
   const yaw=Math.atan2(Math.cos(heading)/sx,Math.sin(heading)/sy);
-  const strike=play?contactPose(play.progress||0,play.hits):{swing:0,hitIndex:0,hitCount:1};
+  const strike=play?contactPose(play.progress||0,play.hits,play.id):{swing:0,hitIndex:0,hitCount:1};
   const dodge=!calm&&f.dodgeUntil>now?sat(1-(f.dodgeUntil-now)/350):0;
   const time=(now%100000)/1000+i*.59;
   return {x,z,yaw,classId:f.cls,walk:f.hp?a.gait.move||0:0,travel:(a.travel3d||0),

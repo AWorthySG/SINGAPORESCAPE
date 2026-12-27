@@ -26,7 +26,8 @@ function effectKeys(root,api,path=false) {
   const group=el(root,'div','pillset stage-row');
   if(!path){
     key(group,'Target',()=>{s.target=!s.target;update();},s.target);
-    key(group,'Other swing',()=>{s.variant=1-s.variant;api.viewer.seek(0);update();},!!s.variant);
+    const extra={never_skip_leg_day:'Spend rest · 2 kicks',queue_marshal_b:'On the line · 3 sweeps',karung_guni_b:'2 scrap · 5 swings'};
+    key(group,extra[s.action]||'Other swing',()=>{s.variant=1-s.variant;api.viewer.seek(0);update();},!!s.variant);
   }
   key(group,'Effects',()=>{s.effects=!s.effects;update();},s.effects);
 }

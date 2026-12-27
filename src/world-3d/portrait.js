@@ -51,7 +51,7 @@ export class Portrait {
       right:[1,0,0],up:[0,c,-s],forward:[0,-s,-c]};
     const m=this.mesh;
     const p={x:0,z:0,classId,kit,time,walk,skillId,yaw,tool:CLASS_BY_ID[classId]?.weapon,
-      ...contactPose(frame?.u||0,frame?.hits)};
+      ...contactPose(frame?.u||0,frame?.hits,skillId)};
     m.reset();
     if(podium)base(m,classId,cab);
     else m.ellipsoid(0,-.017,0,ride?.727:.451,.027,.343,0x89a489,20,4);

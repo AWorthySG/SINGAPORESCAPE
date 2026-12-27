@@ -73,7 +73,7 @@ export function rival(scene,n,src) {
   const motion=n.arenaGhost?.motion;
   const frame=ghostSkillFrame(n,game.playMs,scene.calm,game.lowFx);
   const skillId=frame?.ability||frame?.supportId||(frame?motion?.id:null);
-  const pose=frame?contactPose(frame.u,frame.hits):{swing:0,hitIndex:0,hitCount:1};
+  const pose=frame?contactPose(frame.u,frame.hits,skillId):{swing:0,hitIndex:0,hitCount:1};
   const p={...src,...pose,classId:n.heroLook.jobClass,skillId,kit:outfit(n),
     travel:scene.clock*src.walk*2.1};
   figures.group(p.x,p.y,p.z,p.yaw,()=>hero(figures,p),p.scale,0,p.fall*1.35);

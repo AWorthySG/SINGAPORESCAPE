@@ -4,7 +4,7 @@ import { projectile, skillEffect } from '../combat-effects.js';
 import { CLASS_BY_ID } from '../../data/classRoster.js';
 import { SHORTBOW_ARROWS } from '../../game/volleys.js';
 import { beats, sequenceStep, sequenceSkills } from './timeline.js';
-import { contactPose } from '../../world-3d/beats.js';
+import { actionBeats,contactPose } from '../../world-3d/beats.js';
 import { awaken } from './sequence.js';
 
 export function effects(m,p,frame,range,shot) {
@@ -47,7 +47,8 @@ export function replay(m,s,time,yaw,tilt,width,height,read=practice) {
   const vehicle=['grab_driver','delivery_rider','bus_captain'].includes(id);
   const step=sequenceStep(time),skill=sequenceSkills(path)[step];
   const phase=time-beats[step],u=Math.min(1,phase/1.047);
-  const {frame,shot}=read(skill,id,u,step);
+  const {frame:base,shot}=read(skill,id,u,step);
+  const frame={...base,hits:actionBeats(skill.id,base.hits)};
   const accent=parseInt(path.colour.slice(1),16);
   const range=cls.style!=='melee'?2.768:vehicle?2.056:1.477;
   const angle=1.332;

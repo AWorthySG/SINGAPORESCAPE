@@ -48,7 +48,7 @@ function dressedHero(m,p) {
   const side = (p.hand??p.hitIndex) % 2 && p.kit?.dual!==false ? 1 : -1;
   const stance=m.stance=fightingStance(p.kit?.grip||id,p,skill,side,melee,ready,release,tuck,stride);
   const turn=stance?.turn||0;
-  const lunge = melee && !defence && !p.obstacle ? release * (power ? .16 : .087) : 0;
+  const lunge = stance?.kick?0:melee && !defence && !p.obstacle ? release * (power ? .16 : .087) : 0;
   // Keep the sight line fixed while the trigger breaks. A crouch translates
   // both the eye and stock, and the boots stay planted through the recoil.
   const dip = skillId==='ghillie' ? .11 : skillId==='dive_roll' ? .1 :
@@ -56,7 +56,7 @@ function dressedHero(m,p) {
     skillId==='camouflage' || defence ? .071 : 0;
   const bob = (.014 * Math.sin(time * 3.1) + .052 * Math.abs(stride)) * (1-active)
     - .44 * lunge - dip * active - (stance?.bend||0);
-  const lean = .045 * walk * (1-active) + .72 * lunge - .102 * hurt;
+  const lean = .045 * walk * (1-active) + .72 * lunge - .102 * hurt-.108*(stance?.kick?.drive||0);
   const slip = skillId==='shadow_step' ? .24*side*ready : skillId==='vanish' ? -.16*side*ready : 0;
   // Dive Roll turns once between its two releases. Both revolvers are level
   // at the shot beats, even as the swing clock wraps to the other hand.
@@ -68,7 +68,7 @@ function dressedHero(m,p) {
     m.group(0, -.785, 0, 0, () => {
       boots(m, stride, p.obstacle?.foot??Math.cos(pace)*walk,p.kit?.costume===3,
         side=>shoe(m,side,p.kit?.outfit||id,p.kit?.costume));
-      m.group(0,bob,-(stance?.trail||0),0,()=>{
+      m.group(stance?.kick?-.097*stance.lead*stance.kick.balance:0,bob,-(stance?.trail||0),0,()=>{
         smile(m, hurt);
         m.group(0,0,0,turn,()=>costume(m,id,time,walk,p.kit,{turn,stride,release,tuck}));
         if(gesture)return greeting(m,p.emote,p.reaction,p.kit?.trim||wardrobes[p.kit?.outfit||id][2]);
