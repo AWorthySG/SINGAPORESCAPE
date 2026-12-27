@@ -89,7 +89,7 @@ export function showcase() {
       const e={x:0,z:0,yaw,skillId:skill.id,classId:id,phase:'cast',t:swing};
       skillEffect(m,e,p);
       if (skill.attack && (job.style==='magic'||job.style==='ranged') && swing>=.53) {
-        projectile(m,{...e,t:(swing-.53)*2,from:e,to:{x:Math.sin(yaw)*3,z:Math.cos(yaw)*3},hitIndex:phase});
+        projectile(m,{...e,t:(swing-.53)*2,from:e,to:{x:Math.sin(yaw)*3,z:Math.cos(yaw)*3},hitIndex:phase},p);
       }
     }
     const tilt=.215, c=Math.cos(tilt), s=Math.sin(tilt);

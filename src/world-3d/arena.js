@@ -97,7 +97,7 @@ function launches(m,frame,at,poses) {
     const cls=actor.classId;
     const volley=actor.shot?.at===start&&actor.shot.volley||arenaVolley(cls,CLASS_BY_ID[cls]?.weapon,skillId);
     projectile(m,{from,to,skillId,classId:cls,hitIndex,t:age/duration,trackFlight:true,kind:volley.kind,
-      element:volley.magic?.el,color:volley.magic?.color,form:volley.magic?.form});
+      element:volley.magic?.el,color:volley.magic?.color,form:volley.magic?.form},poses[seat]);
   }
   for (const p of projectiles) {
     const duration=p.end-p.start;

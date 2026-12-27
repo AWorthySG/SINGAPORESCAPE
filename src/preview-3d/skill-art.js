@@ -116,9 +116,14 @@ export function jobShot(m,s,paint) {
     m.group(0,0,0,t*4,()=>paper(m,c),1,.45,.241);
   else if (id==='tuition_teacher'||kind==='marking_pen') shank(m,red);
   else if (id==='firefighter'||kind==='water_jet') {
-    for (let i=0;i<6;i++) {
-      const a=t*17+i*1.27,r=.096+i*.016;
-      m.ellipsoid(r*.41*Math.cos(a),r*.58*Math.sin(a),-i*.112,r*.87,r*.76,.159,i%3?water:0xc4ffff,6,4);
+    const r=skillId==='deluge'?.093:.054;
+    const width=skillId==='sweep_the_line'?.241:r*1.104;
+    // The spray separates into droplets at the front of the stream.
+    m.sweep([[0,0,-.095,r*.86,water],[0,0,-.023,r,0xbbfcff],[0,0,.048,.004]],7);
+    for(let i=0;i<8;i++){
+      const a=t*7+i*2.39,k=.45+.254*(i%3),d=width*k;
+      const w=.012+r*(.084+.083*(i%3));
+      m.ellipsoid(Math.cos(a)*d,Math.sin(a)*r*k,.061-.041*i,w,w,w*2.073,i%3?water:0xd6fffe,5,3);
     }
   } else if (id==='staff_nurse'||kind==='treatment_pack') m.group(0,0,0,t*6,()=>firstAid(m,c),1,.401,t*3);
   else if (id==='florist'||kind==='flower_petals') {

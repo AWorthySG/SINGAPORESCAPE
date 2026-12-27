@@ -1,3 +1,6 @@
+import { motionFor } from './actions/index.js';
+import { release } from './models/contact.js';
+import { tether } from './actions/stream.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
 import { classAttackArt } from '../data/classAttackArt.js';
 import { castPath, elementHead, straight } from './spellflight.js';
@@ -112,7 +115,7 @@ function storm(m, t) {
   }
 }
 
-export function projectile(m, shot) {
+export function projectile(m, shot, actor) {
   const { from, to, skillId:id, classId:cls='archer', hitIndex=0 }=shot;
   if (shot.t < 0 || shot.t >= 1) return;
   if (id==='wizard_meteor' || id==='chaos_storm') {
@@ -158,16 +161,15 @@ export function projectile(m, shot) {
     tip[0]+=(from.x-x)*(1-t)*handoff;
     tip[2]+=(from.z-z)*(1-t)*handoff;
   }
-  if (cls==='fisher'||cls==='firefighter'||cls==='event_photographer'||shot.kind==='laser_dot') {
-    const jet=cls==='firefighter',fish=cls==='fisher';
-    let a=[x,y,z];
-    for (let i=1;i<=6;i++) {
-      const u=t*i/6,b=[x+vx*u,y-drop*u+loft*u*(1-u),z+vz*u];
-      m.rod(...a,...b,jet?.049:fish?.009:.017,jet?0x77e8ff:fish?0xfff2cf:0xffd37f,5);
-      a=b;
-    }
+  tether(m,shot,actor,[x,y,z],tip,loft);
+  if (gun && !shot.direct && t<.36) {
+    const muzzle=actor?.swing>.377&&actor.swing<.741&&release(actor,cls,hitIndex);
+    const base=muzzle?[from.x+(muzzle[2]*Math.sin(yaw)+muzzle[0]*Math.cos(yaw))*scale,
+      (from.y||0)+muzzle[1]*scale,from.z+(muzzle[2]*Math.cos(yaw)-muzzle[0]*Math.sin(yaw))*scale]:[x,y,z];
+    // The flare stays on the recoiling barrel. The tracer keeps its
+    // original heading even if the next hand has already started moving.
+    m.group(...base,bearing,()=>flash(m,rifle,t),1,Math.PI/2+Math.atan2(drop,flight));
   }
-  if (gun && !shot.direct && t<.36) m.group(x,y,z,bearing,()=>flash(m,rifle,t),1,Math.PI/2+Math.atan2(drop,flight));
   m.group(...tip,bearing,()=>{
     if (gun) tracer(m,shot,rifle,flight,id==='collateral'?ember:id==='bullet_hell'?0x76ffe1:
       id==='sniper_technique'||id==='quickdraw'?0x9bf6ff:ivory);
@@ -354,8 +356,14 @@ export function skillEffect(m, event, player) {
   const base=art(cls,id,phase);
   const paint=event.motif?{...base,motif:event.motif}:base;
   const hitting=phase==='hit';
-  m.group(x,.069,z,yaw+(hitting ? .62*t : 0),()=>{
-    const accent=signature(m,paint,ABILITY_BY_ID[id],t,hitting);
+  const skill=ABILITY_BY_ID[id],motion=motionFor(cls,skill);
+  m.group(x,.069,z,yaw+(hitting&&!motion ? .62*t : 0),()=>{
+    if(motion){
+      motion(m,{skill,id,cls,slot:skill.alternate?'T':skill.key,hit:hitting,t,v:Math.sin(Math.PI*t),c:paint.ink,l:paint.light});
+      if(hitting&&skill.aoe)arc(m,0,tau,.18+Math.sqrt(t)*(skill.aoe-.18),.088*(1-t),paint,false);
+      return;
+    }
+    const accent=signature(m,paint,skill,t,hitting);
     if (hitting) impact(m,id,t,paint);
     else if (!accent) cast(m,id,t,paint);
     else arc(m,0,tau,.55+.43*t,.047*Math.sin(t*Math.PI),paint,false);

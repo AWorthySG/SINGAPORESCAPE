@@ -1,3 +1,4 @@
+import { socket } from './models/contact.js';
 import {spellPages} from './models/offhand.js';
 import {carryGuard} from './models/shields.js';
 import {focus} from './models/foci.js';
@@ -155,7 +156,7 @@ function pistols(m,p) {
     const index=p.both||d===side?ease(t,.336,.51):0;
     const cock=index*(1-ease(t,.504,.542));
     const pattern=d===1?p.kit?.otherPattern:p.kit?.pattern;
-    m.group(...hand,d*(.139-.201*aim+.78*brace),()=>revolver(m,pattern,index,cock),
+    m.group(...hand,d*(.139-.201*aim+.78*brace),()=>{revolver(m,pattern,index,cock);socket(m,p.id,0,.113,.512,d);},
       1,.687*(1-aim)-.376*kick-1.64*brace-.98*tuck,d*(fan ? .206 : .066)*aim);
   }
 }
@@ -185,7 +186,7 @@ function rifle(m, {t,skill,trim,tuck,stride,kit}) {
   const rest=hand(.564-.116*lift,.108);
   rest[0]+=.053*lift;
   arm(m,1,rest,trim,[.448-.126*lift,.404+.057*lift,.271+.171*lift]);
-  m.group(x,y,z,yaw,()=>scopeRifle(m,kit?.pattern,cycle),1,pitch);
+  m.group(x,y,z,yaw,()=>{scopeRifle(m,kit?.pattern,cycle);socket(m,'sniper',0,0,1.389);},1,pitch);
 }
 
 function cast(m, {id,kit,skill,t,time,ready,release,active,stride,tuck,trim}) {

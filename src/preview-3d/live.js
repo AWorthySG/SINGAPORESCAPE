@@ -151,14 +151,15 @@ export function drawLiving(m, game, camera) {
     const a=shadowPoint(player);
     m.group(a.x,0,a.z,a.yaw,()=>shadowTwin(m,()=>hero(m,{...player,time})),a.scale);
   }
+  const posture={...player,time};
   m.group(player.x, 0, player.z, player.yaw, () => {
     contact(m, 'hero', player.dodge);
-    hero(m, { ...player, time });
+    hero(m, posture);
   });
   m.actorCount = m.count - m.firstActor;
   // Glints, spell trails and status markers should never cast actor shadows.
   combatStatus(m, game);
-  for (const shot of game.shots) projectile(m, shot);
+  for (const shot of game.shots) projectile(m, shot, posture);
   for (const effect of game.bursts) {
     if (effect.kind === 'awakening') awaken(m,effect,game.job.ride?{...player,vehicle:true}:player,effect.end,effect.t,effect.c,camera,game.calm);
     else if (effect.kind === 'skill') skillEffect(m, effect, player);

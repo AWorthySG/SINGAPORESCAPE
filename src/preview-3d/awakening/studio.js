@@ -24,7 +24,7 @@ export function effects(m,p,frame,range,shot) {
       for(let j=0;j<n;j++)for(let b=0;b<burst;b++){
         const delta=(j-(n-1)/2)*.216;
         projectile(m,{...shot,classId,skillId,from:e,hitIndex:i,
-          to:{...aim,y:aim.y+delta},t:(elapsed/flight)*(1+.1*(burst-1))-.1*b});
+          to:{...aim,y:aim.y+delta},t:(elapsed/flight)*(1+.1*(burst-1))-.1*b},p);
       }
     }
     const hit=(elapsed-flight)/Math.max(.001,Math.min(.25,1-at-flight));

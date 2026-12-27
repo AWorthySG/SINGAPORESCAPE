@@ -1,3 +1,4 @@
+import { mount } from './models/contact.js';
 import { greeting, greetingPose, signal } from './models/greeting.js';
 import { fightingStance } from './models/stance.js';
 import { sleeveStyle } from './models/sleeves.js';
@@ -22,7 +23,8 @@ export function hero(m, p = {}) {
   m.stance=null;
   m.sleeve=p.kit?.costume?null:sleeveStyle(p.kit?.outfit||p.classId||p.kit?.grip);
   m.attire=p.kit?.costume?null:p.kit;
-  try { dressedHero(m,p); } finally { m.attire=previous;m.sleeve=sleeve;m.stance=stance; }
+  const old=mount(m,p);
+  try { dressedHero(m,p); } finally { m.mount=old;m.attire=previous;m.sleeve=sleeve;m.stance=stance; }
 }
 function dressedHero(m,p) {
   const { time = 0, walk = 0, swing = 0, hurt = 0, dodge = 0, skillId } = p;

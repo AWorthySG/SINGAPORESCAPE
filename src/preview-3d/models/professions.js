@@ -1,3 +1,4 @@
+import { socket } from './contact.js';
 import {spellPages} from './offhand.js';
 import {carryGuard} from './shields.js';
 import { gold, stroke } from './figure.js';
@@ -95,7 +96,12 @@ function aim(m,p,motion) {
   }
   arm(m,-1,camera?grip(-.177,-.044,0):grip(0,-.048,.01),trim);
   arm(m,1,camera?grip(.158,-.063,.046):grip(.03,-.016,hose?.377:.431),trim);
-  m.group(x,y,z,yaw,()=>implementInHand(m,id,p),1,pitch,motion==='charge'?-.58*a:0);
+  m.group(x,y,z,yaw,()=>{
+    implementInHand(m,id,p);
+    if(hose)socket(m,id,0,0,.623);
+    else if(camera)socket(m,id,0,0,.294+.046*k);
+    else socket(m,id,0,.097,.814);
+  },1,pitch,motion==='charge'?-.58*a:0);
 }
 
 function wok(m,p,motion) {
@@ -200,7 +206,11 @@ function grip(m,p,motion) {
   const edge=d=>laptop?touch(.241*d,-.061,.124):textbook?touch(.174*d,.014,.099):
     florist?touch(.189*d,.021,.018):crate?touch(.267*d,-.031,.022):weight?touch(.099*d,-.01,0):wrist;
   arm(m,-1,edge(-1),trim);
-  m.group(...wrist,yaw,()=>implementInHand(m,id,p),1,inclin,roll);
+  m.group(...wrist,yaw,()=>{
+    implementInHand(m,id,p);
+    if(id==='fisher')socket(m,id,0,1.276,.145-.276*r+.104*k);
+    if(id==='middle_manager')socket(m,id,0,.405,0);
+  },1,inclin,roll);
   let hand=[.498-(count?.489:pay?.426:.22)*k+.067*r,
     .536+(pay?.31:tall?.467:brace?.259:.134)*k+.164*r-recoil*.084,
     .263+(count?.489:.319)*k+.14*r-.054*stride*(1-a)];

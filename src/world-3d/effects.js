@@ -64,7 +64,7 @@ function shot(scene,e,t) {
     if (phase>=1||phase<0) continue;
     projectile(mesh,{from:a.source,to,t:phase,kind:e.kind,element:e.el,form:e.form,
       roundId:e.roundId,ammo:e.ammo,classId:a.cls||'wizard',skillId:a.id,critical:e.crit,hitIndex,
-      direct:a.direct,color:e.color,offset:e.offset,lamps:!i&&!scene.calm?scene.lamps:null});
+      direct:a.direct,color:e.color,offset:e.offset,lamps:!i&&!scene.calm?scene.lamps:null},heroPos);
     if (a.twin) projectile(mesh,{from:a.twin,to,t:phase,kind:'shuriken',classId:'ninja',
       skillId:a.id,color:0xbda6ff,hitIndex});
   }

@@ -54,7 +54,7 @@ function release(scene,n,state,frame,src) {
         const u=(elapsed-32*j)/Math.max(1,ms-32*(count-1));
         if(u<0||u>=1)continue;
         projectile(mesh,{classId:cls,skillId,from,to,t:u,hitIndex:i+2*j,
-          element:flight.el,form:flight.form,kind:flight.kind,color:flight.color});
+          element:flight.el,form:flight.form,kind:flight.kind,color:flight.color},src);
       }
       if(!state.mark&&elapsed>=(flight.hitAt??ms))state.mark={...to,y:v.y,start:age-(elapsed-(flight.hitAt??ms))};
     }
