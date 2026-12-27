@@ -44,7 +44,7 @@ function shoots(m,t,a,r,port) {
   });
 }
 export function stump(m,id='tree',art=''){
-  const port=art==='port_stump',t=specimen(port?'tree':id);
+  const port=art==='port_stump',t=specimen(id);
   const {w,p,shape,spin}=t;
   if(shape==='culms')return bambooBase(m,t);
   const exotic=shape==='spiral'||shape==='banyan',tied=shape==='sacred';
@@ -58,6 +58,21 @@ export function stump(m,id='tree',art=''){
     [high*.762,r*.921,r*.902,w[2]],[high*.973,r*.974,r*.947,w[1]],
     [high,r*.941,r*.921,lip],[high+.003,r*.798,r*.795,dark],[high+.004,r*.69,r*.685,core],
     [high+.005,.439*r,.447*r,dark],[high+.006,r*.353,r*.355,lip],[high+.008,0,0]],14);
+  if(m.coarse!==2){
+    // An old saw cut has uneven growth rings, split on the outside edge.
+    const point=(k,d)=>polar(spin+k*tau/18,d*r*(1+.039*Math.cos(1.39*k+spin)),high+.009);
+    for(let a=0;a<18;a++){
+      for(const d of [.16,.512,.659]){
+        m.quad(point(a,d),point(a+1,d),point(a+1,d+.022),point(a,d+.022),exotic?w[2]:0xe88a38);
+      }
+      if(a===4||a===10||a===15)m.tri(point(a,.892),point(a+.245,.887),point(a+.416,a===4?.292:.49),w[0]);
+    }
+    for(let i=0;i<7;i++)m.group(0,0,0,spin+i*2.418,()=>{
+      const b=r*(1.71+.438*Math.sin(i*7.33));
+      m.tri([-.039,.015,b],[.018,.046,b+.058],[.012,.008,b+.089],lip);
+      m.tri([-.039,.015,b],[.061,.019,b-.049],[.018,.046,b+.058],core);
+    });
+  }
   if(tied) {
     m.frustum(0,.244,0,r*1.119,r*1.116,.059,0xe6a32f,14);
     for(let j=0;j<2;j++)m.rod(0,.249,r,.053*j,.068,r+.057*(j+1),.028,0xffc849,6);

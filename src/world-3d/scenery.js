@@ -48,7 +48,10 @@ function drawObject(scene,o,decor) {
   const selected=target||game.worldSelection?.ref===o||game.player.action?.obj===o;
   const hot=selected||hover||!!(building&&(game.hover?.npc===building||game.aim?.foe===building));
   const route=!decor&&!o.art?.startsWith('overseas/')&&(o.sign||type==='transport'||type==='ferry')&&wayfindingInfo(game.world,o);
-  const lod=!hot&&(d>12||base.scale<25||game.lowFx&&d>5);
+  // At a wide zoom keep a small area of detailed scenery where the
+  // player is standing. Keep the existing low-effects budget on phones.
+  const nearby=d<=(scene.small?2.9:4.3)&&!game.lowFx&&base.scale>=16;
+  const lod=!hot&&!nearby&&(d>12||base.scale<25||game.lowFx&&d>5);
   const sway=!scene.calm&&o.shakeT>0?.055*Math.sin(o.shakeT*.09)*Math.min(1,o.shakeT/280):0;
   const yaw=(o.x*5+o.y*17)%12*.52;
   // Full-size geometry, contact shadows and pointer bounds at every angle.
@@ -69,7 +72,7 @@ function drawObject(scene,o,decor) {
     if (o.depleted) { w=.73; h=.48; }
     else cut=hidden(w,h,r*1.9);
     const size=o.depleted?1:s;
-    const far=lod||!hot&&(d>(scene.small?6.8:9.7)||base.scale<31);
+    const far=lod||!hot&&!nearby&&(d>(scene.small?6.8:9.7)||base.scale<31);
     harvest(scene,o,key,x,y,z,yaw,s,!far);
     instances.put('tree/'+key+'/'+fieldArt(o)+'/'+far,m=>treeModel(m,o,far,key),
       x+sway,y,z,yaw,size,o.depleted||scene.calm?0:scene.renderer.amb.lean(o,now),cut);

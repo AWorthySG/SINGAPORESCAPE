@@ -51,9 +51,9 @@ function cloud(m,t,lod){
   const base=shape==='stilts'?.516:shape==='column'?.486:t.id==='tree'?.379:
     shape==='banyan'||shape==='sacred'?.331:open?.296:.352;
   for(let i=0;i<n;i++){
-    const a=tau*i/n+spin,fluctuation=Math.sin(i*8.193+spin);
-    const ry=h*(level+varY*fluctuation+(open?.046:0));
-    const rx=r*(spread+(open?.034:0))*(1+fluctuation*.092);
+    const a=tau*i/n+spin+.127*Math.sin(i*7.414+spin),fluctuation=Math.sin(i*8.193+spin);
+    const ry=h*(level+varY*fluctuation+(open?.046:0)+.019*Math.sin(1.5*i));
+    const rx=r*(spread+(open?.034:0))*(.953+fluctuation*.08+.097*Math.cos(spin+i*3.67));
     bough(m,t,i,a,rx,ry,lod,base);
     strands(m,t,i,r,a,ry,lod);
     if(t.ornament==='pods')m.group(...polar(a,rx,ry-.361),a,()=>{
@@ -62,11 +62,11 @@ function cloud(m,t,lod){
         if(!lod)m.ellipsoid(-.019,.064,.049,.019,.042,.016,0xffe796,5,3);
       },1,0,-j*.393);
     });
-    m.group(...polar(a,rx,ry),a,()=>foliage(m,t,i,r*w,h*hb*(open?.397:.47),lod));
+    m.group(...polar(a,rx,ry),a,()=>foliage(m,t,i,r*w,h*hb*(open?.397:.47),lod),1+.093*Math.sin(i*2.467+spin),fluctuation*.171,.079*Math.cos(i));
   }
   const top=shape==='umbrella'?.291:shape==='column'?.349:hb;
   const height=h*top*.53;
-  m.group(t.sway*.36,h-.924*height,0,spin,()=>foliage(m,t,n,r*(shape==='umbrella'?.706:.653),height,lod,true));
+  m.group(t.sway*.453,h-.931*height,0,spin,()=>foliage(m,t,n,r*(shape==='umbrella'?.706:.653),height,lod,true));
 }
 export function plant(m,id,lod=false) {
   const t=specimen(id);
