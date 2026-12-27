@@ -2,8 +2,8 @@ import { requestGameFrame } from '../core/loop-controller.js';
 import { afterLayout } from './noticelane.js';
 
 const BLOCKERS = [
-  '#hp-bar', '#boss-bar', '#quest-tracker', '#wave-hud', '#minimap-panel', '#minimap-dock', '#region-label',
-  '#chatbox', '#sidepanel', '#panel-menu', '#quickbar', '#quick-slot', '#notice-lane .nl-card',
+  '#hp-bar', '#skill-points', '#companion-order', '#quick-actions', '#manual-combo', '#boss-bar', '#quest-tracker', '#wave-hud', '#minimap-panel', '#minimap-dock', '#region-label',
+  '#phone-mode', '#phone-route', '#phone-pocket', '#chatbox', '#sidepanel', '#panel-menu', '#quickbar', '#quick-slot', '#notice-lane .nl-card',
   '#combat-resources .orb', '#adrenaline', '#ability-buttons button', '#auto-seg', '#auto-pause',
   '#xp-hud', '#attack-btn', '#target-btn', '#step-btn', '#interact-btn', '#joystick', '#hud-supplies',
 ].join(',');
@@ -80,6 +80,10 @@ export function installOverheadHud(ui) {
         top: r.top - origin.top - PAD, bottom: r.bottom - origin.top + PAD });
     }
     ui.game.overheadHud = boxes;
+    // The 3D fitter reads CSS pixel coordinates, with y/end instead of
+    // top/bottom. Translate the snapshot only when the HUD actually moves.
+    ui.phoneLabelBounds = ui.phoneField?.active
+      ? boxes.map(b => ({ left: b.left, right: b.right, y: b.top, end: b.bottom, hud: true })) : null;
   };
   const schedule = () => {
     if (pending || !touch.matches || (!changed && !rebuild && watch && sizes)) return;
@@ -96,6 +100,7 @@ export function installOverheadHud(ui) {
     if (!touch.matches) {
       disconnect();
       ui.game.overheadHud = null;
+      ui.phoneLabelBounds = null;
       return;
     }
     rebuild = true;

@@ -620,7 +620,7 @@ export class CombatFx {
   }
 
   // ---------------- Drawing ----------------
-  draw(ctx, ox, oy, pj = null, detail = !this.low, calm = false, crowded = false) {
+  draw(ctx, ox, oy, pj = null, detail = !this.low, calm = false, crowded = false, hideLevelRibbons = false) {
     if (!this.live) return;
     const overlap = crowded && this.live > 24 ? (this._overlap ||= new Map()) : null;
     overlap?.clear();
@@ -831,6 +831,7 @@ export class CombatFx {
           break;
         }
         case LABEL: {
+          if (hideLevelRibbons && s.a === 1) break;
           // A white sticker label: springs in past full size, settles, then fades as it rises.
           const age = s.max - s.life, pop = juicePop(age);
           ctx.globalAlpha = t > 0.75 ? (1 - t) / 0.25 : 1;

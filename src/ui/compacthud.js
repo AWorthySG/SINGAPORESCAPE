@@ -230,12 +230,14 @@ export class CompactHud {
       this.renderAutoPause(mode, visible ? pause : null, action);
     }
     this.renderAutoPills();
+    this.ui.phoneField?.auto(mode, !!visible, AUTO_LABELS[mode]);
     this._renderLootPeek(t);
   }
 
   /** Keep the first quest and explicit player choices in control. Only
    *  automatically fold an untouched tracker while Immersive HUD is on. */
   foldObjectives(rows, starter) {
+    if (this.ui.phoneField?.readingGoals()) return false;
     if (!this.ui._touchLayout?.matches || this.game.immersiveHud === false || starter ||
         !rows.length || this.trackerPinned) return false;
     const t = this.clock(), key = objectiveKey(rows);
@@ -266,6 +268,7 @@ export class CompactHud {
     if (this._mode === mode) return;
     this._mode = mode;
     setAttr(root, 'data-hud-mode', mode);
+    this.ui.lane?.placeSoon?.();
     if (!this._moves) {
       const btn = document.createElement('button');
       btn.id = 'hud-abilities';

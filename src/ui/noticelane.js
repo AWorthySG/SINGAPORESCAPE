@@ -155,6 +155,7 @@ export class NoticeLane {
     const shown = this.queue.visible();
     const queued = this.queue.queued();
     const waiting = queued.length;
+    this.ui?.phoneField?.notices(shown.length + waiting);
     for (const x of shown) {
       x.readTime ??= x.ttl;
       x.ttl = laneTtl({ kind: x.kind, ttl: x.readTime }, waiting);
@@ -231,6 +232,13 @@ export class NoticeLane {
       if (defer) return clear;
       return clear();
     }
+    // The phone's Updates sheet provides its own scrollable space. Do
+    // not stall queue timers because the normal floating lane is folded.
+    if (this.ui?.phoneField?.storesNotices()) {
+      const place = () => this._putLane(el, { stored: true });
+      if (defer) return place;
+      return place();
+    }
     const b = liveBoxes(), { innerWidth: vw, innerHeight: vh } = window;
     // On a large screen the HUD scales up as a set (--hud-z, hud-panels.css):
     // the lane widens with its cards, which zoom by the same factor.
@@ -257,6 +265,15 @@ export class NoticeLane {
       this._pausedAt = null;
       el.classList.remove('covered');
       this.renderSoon();
+    }
+    if (at.stored) {
+      // Sizing belongs to the open sheet. Inline coordinates from the
+      // floating lane otherwise override its width on a second visit.
+      if (el._at) {
+        for (const key of ['width', 'top', 'left']) el.style.removeProperty(key);
+        el._at = null;
+      }
+      return;
     }
     const key = `${at.top}|${at.left}|${at.width}`;
     if (el._at === key) return;
@@ -341,7 +358,7 @@ export function laneMode() {
 const IDS = ['region-label', 'quest-tracker', 'boss-bar', 'wave-hud', 'minimap-panel', 'minimap-dock',
   'hp-bar', 'sidepanel', 'quickbar', 'quick-slot', 'combat-resources', 'adrenaline', 'xp-hud', 'joystick', 'ability-bar',
   'attack-btn', 'interact-btn', 'auto-seg', 'auto-pause', 'chatbox'];
-const TOUCH_IDS = IDS.concat('hud-abilities', 'target-btn', 'step-btn', 'aim-cancel', 'life-actions', 'hud-supplies');
+const TOUCH_IDS = IDS.concat('phone-mode', 'phone-route', 'phone-pocket', 'hud-abilities', 'target-btn', 'step-btn', 'aim-cancel', 'life-actions', 'hud-supplies');
 
 /** Reserve the sheet's destination as soon as it starts opening. Its painted
  *  bounds slide and briefly overshoot, independently of layout. */

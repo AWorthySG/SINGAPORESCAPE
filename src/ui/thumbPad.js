@@ -7,6 +7,14 @@ const portrait = {
   Z: [104, 31, 54], X: [95, 96, 54], C: [160, 89, 52], V: [157, 149, 50],
   B: [93, 159, 56], technique: [95, 216, 46], set: [27, 162, 46],
 };
+// Same button diameters as portrait. Stagger the two inner columns
+// towards the edge, keeping the food slot out of the centre of a phone.
+const compactPortrait = {
+  attack: [34, 34, 68], target: [155, 24, 48], step: [26, 97, 50],
+  interact: [24, 199, 46], food: [138, 188, 44],
+  Z: [99, 27, 54], X: [88, 85, 54], C: [146, 79, 52], V: [142, 135, 50],
+  B: [84, 145, 56], technique: [79, 201, 46], set: [24, 149, 46],
+};
 const landscape = {
   attack: [37, 37, 74], target: [173, 31, 50], step: [32, 109, 52],
   interact: [225, 145, 46], food: [226, 28, 44],
@@ -20,7 +28,8 @@ const short = {
   B: [80, 145, 52], technique: [137, 140, 46], set: [27, 150, 44],
 };
 
-export function thumbPad(mode, height) {
+export function thumbPad(mode, height, compact = false) {
+  if (mode === 'portrait' && compact) return { width: 179, height: 224, slots: compactPortrait };
   if (mode === 'portrait') return { width: 197, height: 239, slots: portrait };
   return height < 374
     ? { width: 236, height: 172, slots: short }

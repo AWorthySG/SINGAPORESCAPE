@@ -99,6 +99,9 @@ export function objectLabelAlpha(game, o, mode = labelMode(game)) {
   if (mode === 'all') return 1;
   if (game.hover?.obj === o) return 1;
   if (game.player?.action?.obj === o) return 1;
+  // During a phone fight the full name of a nearby, unused tree can
+  // cover the foe. The hovered, selected and worked nodes stay labelled.
+  if (game.ui?.phoneField?.busy) return game.worldSelection?.ref === o ? 1 : 0;
   return nearLabelAlpha(game, o);
 }
 
@@ -136,6 +139,15 @@ export function questNpcIds(game) {
 export function npcNameVisible(game, n, mode = labelMode(game)) {
   if (!n?.alive || n.attackable || n.champion || n.def?.boss || mode === 'off') return false;
   return mode === 'all' || game.hover?.npc === n || questNpcIds(game).has(n.npcId);
+}
+
+/** In a crowded phone fight keep the ring and the main opponent's
+ *  nameplate. Other enemies still get their warning and health cues. */
+export function compactBystander(game, npc, mode = labelMode(game)) {
+  if (mode !== 'smart' || !game.ui?.phoneField?.active || !npc?.attackable) return false;
+  if (game.player?.target === npc || game.worldSelection?.ref === npc ||
+      game.aim?.foe === npc || game.hover?.npc === npc) return false;
+  return !!(game.ui.phoneField.busy || npc.champion || npc.def?.boss);
 }
 
 /** The battle strip already carries this name and health in Smart mode. */
