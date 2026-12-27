@@ -1,5 +1,6 @@
 import { lastTrain } from './actions/transit.js';
 import { motionFor } from './actions/index.js';
+import { fannedBore } from './models/firearms.js';
 import { release } from './models/contact.js';
 import { tether } from './actions/stream.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
@@ -134,12 +135,13 @@ export function projectile(m, shot, actor) {
   const yaw=from.yaw ?? Math.atan2(dx,dz);
   const optic=cls==='event_photographer'||cls==='social_influencer'||cls==='middle_manager';
   const lens=optic&&!shot.direct&&release(actor,cls,hitIndex);
-  const [hand, height, reach]=lens|| (rain ? [.338,1.727,1.153] : releasePoint[cls] || releasePoint.archer);
+  const fan=cls==='pistoler'&&(id==='fan_the_hammer'||id==='bullet_hell');
+  const [hand, height, reach]=lens|| (fan ? fannedBore : rain ? [.338,1.727,1.153] : releasePoint[cls] || releasePoint.archer);
   const scale=from.scale??1;
   const side=shot.direct?0:rain && hitIndex ? (hitIndex%2 ? 1 : -1)*(.62+.23*hitIndex) :
     (cls==='pistoler'||cls==='ninja') && hitIndex%2 ? -hand*scale : hand*scale;
   const y=(from.y||0)+scale*(shot.direct?.54:height)-(id==='dive_roll' ? .1 : id==='ghillie' ? .11 : 0);
-  const forward=shot.direct?0:Math.min(reach*scale,distance*.79);
+  const forward=shot.direct?0:Math.min(reach*scale,distance*(gun?.973:.79));
   const x=from.x+forward*Math.sin(yaw)+side*Math.cos(yaw);
   const z=from.z+forward*Math.cos(yaw)-side*Math.sin(yaw);
   const vx=to.x-x, vz=to.z-z, flight=Math.hypot(vx,vz);
@@ -167,7 +169,8 @@ export function projectile(m, shot, actor) {
   }
   tether(m,shot,actor,[x,y,z],tip,loft);
   if (gun && !shot.direct && t<.36) {
-    const muzzle=actor?.swing>.377&&actor.swing<.741&&release(actor,cls,hitIndex);
+    const same=cls!=='pistoler'||actor?.both||((actor?.hand??actor?.hitIndex??0)%2===hitIndex%2);
+    const muzzle=same&&actor?.swing>.423&&actor.swing<.718&&release(actor,cls,hitIndex);
     const base=muzzle?[from.x+(muzzle[2]*Math.sin(yaw)+muzzle[0]*Math.cos(yaw))*scale,
       (from.y||0)+muzzle[1]*scale,from.z+(muzzle[2]*Math.cos(yaw)-muzzle[0]*Math.sin(yaw))*scale]:[x,y,z];
     // The flare stays on the recoiling barrel. The tracer keeps its

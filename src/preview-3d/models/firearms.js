@@ -38,6 +38,25 @@ function handle(m,p) {
     });
   },1,.32);
 }
+export const bore={height:.113,length:.512,rifle:1.389};
+// Index wind-up, wrist snap and barrel placement share this pose. Query
+// the pose again with a level wrist to get a stationary origin for tracers.
+export function triggerPose(d,fan,aim,brace,kick,stride,rest,tuck){
+  return {hand:[d*(.479-.138*aim-.245*brace),
+    .526+.251*aim+.065*kick+.27*brace-(rest&&fan?.049*aim:0),
+    .254+.336*aim-.089*kick+.076*stride*(1-aim)+.23*brace],
+    yaw:d*(.139-.201*aim+.78*brace),
+    pitch:.687*(1-aim)-.376*kick-1.64*brace-.98*tuck,roll:d*(fan?.206:.066)*aim};
+}
+function point(fan){
+  const {hand,yaw,roll}=triggerPose(-1,fan,1,0,0,0,false,0);
+  const x=-bore.height*Math.sin(roll);
+  return [hand[0]+Math.cos(yaw)*x+Math.sin(yaw)*bore.length,
+    hand[1]+bore.height*Math.cos(roll),
+    hand[2]+Math.cos(yaw)*bore.length-Math.sin(yaw)*x];
+}
+export const straightBore=point(false),fannedBore=point(true);
+
 export function revolver(mesh,pattern,turn=0,cock=0){
   const p=pattern||wood;
   rigid(mesh,'revolver:'+p.id,m=>{

@@ -6,7 +6,7 @@ import {focus} from './models/foci.js';
 import {archedBow,nockPoint} from './models/bows.js';
 import {ABILITY_BY_ID} from '../data/abilities.js';
 import {blade} from './models/blades.js';
-import {revolver,scopeRifle} from './models/firearms.js';
+import {revolver,scopeRifle,triggerPose,bore,straightBore} from './models/firearms.js';
 import { freeHand } from './models/finish.js';
 import { jobPose, outlets } from './models/professions.js';
 import { martial } from './models/arms.js';
@@ -15,8 +15,8 @@ export { ease };
 // The same local +Z forward axis as the player. Shot effects start at the
 // muzzle, nocked arrowhead or crystal when the hands reach the release beat.
 export const releasePoint = { ...outlets,
-  archer: [-.147,.958,1.35], ranger: [-.147,.979,1.49], pistoler: [-.31,.89,1.10],
-  sniper: [-.146,.9,1.76], wizard: [-.26,1.04,1.40], sorcerer: [-.22,.96,1.25],
+  archer: [-.147,.958,1.35], ranger: [-.147,.979,1.49], pistoler: straightBore,
+  sniper: [-.146,.9,.371+bore.rifle], wizard: [-.26,1.04,1.40], sorcerer: [-.22,.96,1.25],
 };
 const gold = 0xffbc3e, glint = 0xffed92, steel = 0x9cb9cf, silver = 0xe8f5ff;
 const leather = 0x7a3b2c;
@@ -156,28 +156,25 @@ function pistols(m,p) {
   // wrist lifts in recoil, then it settles before its next shot.
   const lift = (hit ? 1 : ease(t,0,skill==='quickdraw' ? .264 : .433)) -
     (hit+1===total ? ease(t,.728,1) : 0);
-  const recoil = ease(t,.53,.654)-ease(t,.654,.889);
+  const recoil = ease(t,.56,.681)-ease(t,.681,.891);
   for (const d of sides) {
     if (d>0&&p.kit?.dual===false) { freeHand(m,p,d); continue; }
     const kick = (p.both||d===side) && !cover ? recoil : 0;
     const aim = cover ? 0 : lift;
     const brace = cover ? active : 0;
-    const hand = [d*(.479-.138*aim-.245*brace),
-      .526+.251*aim+.065*kick+.27*brace-(d!==side && fan ? .049*aim : 0),
-      .254+.336*aim-.089*kick+.076*stride*(1-aim)+.23*brace];
+    const {hand,yaw,pitch,roll}=triggerPose(d,fan,aim,brace,kick,stride,d!==side&&!p.both,tuck);
     arm(m,d,hand,trim);
     const index=p.both||d===side?ease(t,.336,.51):0;
     const cock=index*(1-ease(t,.504,.542));
     const pattern=d===1?p.kit?.otherPattern:p.kit?.pattern;
-    m.group(...hand,d*(.139-.201*aim+.78*brace),()=>{revolver(m,pattern,index,cock);socket(m,p.id,0,.113,.512,d);},
-      1,.687*(1-aim)-.376*kick-1.64*brace-.98*tuck,d*(fan ? .206 : .066)*aim);
+    m.group(...hand,yaw,()=>{revolver(m,pattern,index,cock);socket(m,p.id,0,bore.height,bore.length,d);},1,pitch,roll);
   }
 }
 
 function rifle(m, {t,skill,trim,tuck,stride,kit}) {
   const brace = skill==='hold_breath' || skill==='collateral';
   const lift = ease(t,0,brace ? .279 : .407)-ease(t,.756,1);
-  const kick = (ease(t,.53,.621)-ease(t,.621,.893))*(skill==='collateral' ? 1.31 : skill==='sniper_technique' ? .78 : 1);
+  const kick = (ease(t,.553,.64)-ease(t,.64,.893))*(skill==='collateral' ? 1.31 : skill==='sniper_technique' ? .78 : 1);
   const pitch = .214*(1-lift)-.147*kick-.392*tuck;
   const yaw = 1.14*(1-lift);
   // Pivot the rifle at the shoulder. The scope's eyepiece centres on the
@@ -199,7 +196,7 @@ function rifle(m, {t,skill,trim,tuck,stride,kit}) {
   const rest=hand(.564-.116*lift,.108);
   rest[0]+=.053*lift;
   arm(m,1,rest,trim,[.448-.126*lift,.404+.057*lift,.271+.171*lift]);
-  m.group(x,y,z,yaw,()=>{scopeRifle(m,kit?.pattern,cycle);socket(m,'sniper',0,0,1.389);},1,pitch);
+  m.group(x,y,z,yaw,()=>{scopeRifle(m,kit?.pattern,cycle);socket(m,'sniper',0,0,bore.rifle);},1,pitch);
 }
 
 function cast(m, {id,kit,skill,t,time,ready,release,active,stride,tuck,trim}) {

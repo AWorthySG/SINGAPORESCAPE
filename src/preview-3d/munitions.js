@@ -82,7 +82,9 @@ export function tracer(m,shot,rifle,flight,skillTone) {
     m.frustum(0,-(length+nose)*.5,0,r,r,length-nose,shot.roundId?c:0xffba48,7);
     if(rifle)m.frustum(0,-nose*.5,0,r,0,nose,0xff994b,7);
     else m.ellipsoid(0,-nose,0,r,nose,r,0xffa24c,8,4);
-    const trail=Math.min(shot.t*flight,rifle?1.91:.612);
+    // The nose leads. Delay the tail until the back of the projectile
+    // clears the barrel, especially during a multi-round burst.
+    const trail=Math.min(shot.t*flight-length,rifle?1.91:.612);
     if(trail<=.01)return;
     m.frustum(0,-length-trail*.5,0,.002,r*.774,trail,c,6);
     m.frustum(0,-length-.015,0,r*1.157,r*1.071,.032,highlight,6);

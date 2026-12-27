@@ -18,7 +18,10 @@ import { brawler,monk,merchant } from './martial.js';
 
 import { archer,ranger } from './archery.js';
 
+import { pistoler,sniper } from './gunplay.js';
+
 const catalogue={
+  pistoler,sniper,
   archer,ranger,
   brawler,monk,merchant,
   juggernaut,berserker,corsair,
