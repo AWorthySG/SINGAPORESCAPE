@@ -104,7 +104,7 @@ rq_ah_peng cap white red skewers moustache
 rq_aisha patrol sand olive cub pack
 rq_darren pilot red honey whistle sash
 rq_diver_kai diver navy sky coral scuba
-rq_goh site sun white ledger specs
+rq_goh site honey navy ledger specs
 rq_hafiz beret pine fern salute belt
 rq_kamal pilot coffee sand map pack
 rq_keeper_hui sun honey coffee bird moustache
@@ -123,7 +123,7 @@ rq_rosnah hood pink cream rice brocade
 rq_uncle_seng cap white amber bicycle moustache
 rq_wei_jie pillbox navy white medal pass
 rq_zainab hood orchid amber batik brocade
-shadow_broker hood plum orchid orb star
+shadow_broker hood plum orchid greeting star
 shopkeeper bare honey cream bag apron
 skills_tutor songkok amber coffee scroll specs
 slayer_master bare coffee cream sword sash
@@ -131,7 +131,7 @@ story_messenger kerchief blue white letter sash
 transit_caretaker sun fern cream rake pack
 transit_hawker bare sky white pot moustache
 transit_mapmaker hood jade cream map pack
-villager bare pine honey greeting checks
+villager bare pine coffee greeting checks
 town_changi_adeline sun cream honey jars apron
 town_changi_dev cap navy honey lamp pass
 town_changi_jasmine sports cream jade bag pack
@@ -153,12 +153,12 @@ town_kranji_jit turban indigo cream tonic apron
 town_kranji_muthu comb white plum chest moustache
 town_kranji_nasreen bowtie honey fern shoots apron
 town_marina_celia beretRed pine red board sash
-town_marina_imran sun charcoal ruby violin bow
+town_marina_imran sun plum ruby violin bow
 town_marina_jolene curls pink honey parcel bow
 town_marina_maya bun navy rose ledger pass
 town_marina_wei pilot sand coffee lights belt
 town_punggol_elaine sun sky sand binoculars pack
-town_punggol_fen netcap white rose spatula apron
+town_punggol_fen netcap rose white spatula apron
 town_punggol_han sports fern red seedling belt
 town_punggol_meena flower sun teal plates checks
 town_punggol_samir curls cream fern hammer vest
@@ -180,7 +180,7 @@ town_transit_suhana hood sun cream ledger sash
 town_ubin_aminah hood pink red shoots brocade
 town_ubin_hassan sun coffee white beam vest
 town_ubin_kenny sports blue white pump sash
-town_ubin_lina rainhat sun teal rope belt
+town_ubin_lina rainhat sun amber rope belt
 town_ubin_mariam flower fern amber reeds sash
 town_ubin_salleh songkok blue cream rope belt
 town_ubin_siew curls orchid cream tonic apron`;

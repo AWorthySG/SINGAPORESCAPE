@@ -16,7 +16,7 @@ function fieldGlass(m,x,y,z,k){
   },k);
 }
 function trailPack(m,id){
-  const camp=id==='rq_kamal'||id==='life_hiker';
+  const camp=id==='rq_kamal';
   const color=camp?canvas:green;
   for(const d of sides) {
     m.block(.31*d,.488,-.382,.168,.279,.187,color,.031);
@@ -67,7 +67,7 @@ export function fieldTrips(m,s) {
       badge(m,0,-.004,.119,.054,pearl,5);
     });
   }
-  if(id==='life_hiker'||id==='rq_diver_kai'||id==='rq_ranger_boon')waterBottle(m,.331,.482,.333);
+  if(id==='rq_diver_kai'||id==='rq_ranger_boon')waterBottle(m,.331,.482,.333);
   if(id==='rq_keeper_hui'||id==='transit_caretaker'||id==='rq_diver_kai') {
     for (const d of sides) m.rod(.208*d,.753,.386,.113*d,.542,.476,.014,ink,5);
     fieldGlass(m,0,.482,.482,id==='rq_diver_kai'?.768:.947);
@@ -113,10 +113,9 @@ export function fieldTrips(m,s) {
   if (id==='rq_rajoo'||id==='rq_monk'){
     for(let i=0;i<8;i++){const a=(i-3.5)*.229;bead(m,.466*Math.sin(a),.651-.097*Math.cos(2*a),.443*Math.cos(a),.031,leather);}
   }
-  if(id==='life_ah_huat'||id==='life_auntie_kim'||id==='hawker'||id==='town_punggol_fen'){
-    m.block(0,.382,.408,.257,.157,.045,id==='life_ah_huat'?pearl:0xd62735,.019);
+  if(id==='life_auntie_kim'||id==='town_punggol_fen'){
+    m.block(0,.382,.408,.257,.157,.045,id==='town_punggol_fen'?pearl:0xd62735,.019);
     m.box(0,.441,.435,.259,.024,.012,pearl);
-    if(id==='life_ah_huat') {m.rod(-.307,.927,.325,-.408,.855,.259,.012,leather,5);}
   }
   if(id==='jade_merchant'){
     m.frustum(0,.435,0,.475,.473,.087,0xa53125,16);

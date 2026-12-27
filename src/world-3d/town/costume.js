@@ -58,15 +58,23 @@ function goggles(m,s) {
 export function localHead(m,s) {
   const {cap:hat,cloth,trim,id,extra}=s;
   const dark=shade(cloth,.68);
+  if(id==='story_messenger'){
+    m.group(0,1.331,0,.31,()=>{
+      m.ellipsoid(0,.054,-.026,.334,.171,.321,pearl,14,8);
+      m.frustum(0,.008,0,.351,.323,.083,0xefe2d6,17);
+      for(const d of sides)m.group(-.314,0,.036,0,()=>m.ellipsoid(-.09,.018,0,.112,.05,.058,pearl,10,5),1,0,d*.54);
+    },1,0,.201);
+    return;
+  }
   const curls=hat==='curls'||hat==='grey'||hat==='beretPink'||hat==='beretStar';
   const locks=hat==='grey'||hat==='beretStar'?0xb8a29d:
-    id==='town_marina_jolene'?0x8b4122:id==='museum_curator'?0x693b2b:hair;
+    id==='life_auntie_kim'?0x1d2740:id==='hawker'?0x773c24:id==='town_marina_jolene'?0x8b4122:id==='museum_curator'?0x693b2b:hair;
   if (curls||['bun','flower','knots','bowtie','kerchief','sports','comb','part','tuft','pilot','beretRed','netcap'].includes(hat)) {
-    m.ellipsoid(0,1.203,-.16,.386,.331,.308,locks,13,7);
+    m.ellipsoid(0,1.207,-.116,.413,.342,.346,locks,15,8);
     for (let i=-5;i<6;i++) {
       const a=i*.302,x=Math.sin(a),z=Math.cos(a);
       m.group(.367*x,1.402-.213*Math.abs(x)**3+(curls?.03*(i%2):.043*x),.236*z-.035,a,()=>{
-        m.ellipsoid(0,0,0,curls?.111:.128,curls?.115:.091,.116,locks,8,5);
+        m.ellipsoid(0,0,0,curls?.122:.128,curls?.12:.091,.124,locks,8,5);
         m.ellipsoid(-.039,.039,.087,.037,.019,.021,shade(locks,1.3),6,3);
       },1,.137,curls?.03:-.366);
     }
@@ -80,6 +88,12 @@ export function localHead(m,s) {
       if(['flower','bun','beretPink','knots','bowtie'].includes(hat))bead(m,d*.421,.921,.068,.045,gold);
     }
     if(hat==='flower'||hat==='bun')flower(m,-.292,1.351,.223,.117,id==='town_kampong_hana'?pearl:trim);
+  }
+  if(id==='life_ah_huat'){
+    m.ellipsoid(0,1.357,-.059,.374,.197,.341,scarlet,17,8);
+    for(const d of sides)m.group(-.339,1.326,.11,0,()=>m.ellipsoid(-.116,.026,0,.153,.073,.076,scarlet,10,6),1,0,d*.464);
+    bead(m,-.357,1.318,.133,.076,0xbd1e22);
+    return;
   }
   if(hat==='patrol'){
     const base=id==='pest_officer'?0xb6a34a:0x687931;
@@ -129,6 +143,7 @@ export function localHead(m,s) {
   if(hat==='sun'){
     const c=id==='rq_mei_ling'?0x156e80:id==='rq_ranger_siti'||id==='rq_ranger_boon'?0x517338:0x96492a;
     m.frustum(0,1.388,-.022,.384,.368,.038,c,16);
+    if(id==='town_changi_adeline')flower(m,.224,1.396,.337,.105,0xf65c82);
     if(id==='rq_mei_ling'||id.startsWith('rq_ranger_')){
       bead(m,-.183,1.437,.286,.062,c);
       badge(m,-.183,1.438,.34,.042,gold,6);

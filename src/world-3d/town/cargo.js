@@ -1,5 +1,6 @@
 import { bead, badge, gold, gleam, ink, brass, leather, loop, pearl, sides, silver, steel } from '../../preview-3d/models/figure.js';
 import { leaves, flower } from '../../preview-3d/models/headwear.js';
+import { speciality } from './streetVendors.js';
 import { keepsake } from './keepsakes.js';
 import { shade } from '../creatures/shapes.js';
 
@@ -142,8 +143,17 @@ export function carries(trade) {
     ['rice','binoculars','jars','tonic','cloak','wheel','cloth','batik','abacus','lights','cub','calf','ledger','board','letter','map'].includes(trade);
 }
 export function cargo(m,s) {
-  if(keepsake(m,s))return;
+  if(speciality(m,s)||keepsake(m,s))return;
   const {trade:k,cloth,trim}=s;
+  if(s.id==='life_ah_huat'){
+    m.ellipsoid(0,-.051,0,.317,.054,.22,silver,14,5);
+    m.ellipsoid(0,-.031,0,.277,.047,.188,pearl,14,5);
+    for(let j=0;j<2;j++){
+      m.block(0,.057+j*.081,0,.296,.079,.173,0xffb729,.019);
+      m.block(0,.08+j*.081,.001,.283,.045,.166,0xffdd65,.016);
+    }
+    return;
+  }
   if (food.has(k)) return produce(m,k);
   if (ware.has(k)) return jugful(m,k);
   if (boxes.has(k)) return parcels(m,k,trim);
