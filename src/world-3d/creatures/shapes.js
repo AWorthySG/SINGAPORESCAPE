@@ -5,8 +5,15 @@ export function shade(col,f) {
   return mix(col>>16)<<16|mix(col>>8&255)<<8|mix(col&255);
 }
 export function eye(m,x,y,z,r,angry=false) {
-  m.ellipsoid(x,y,z,r,r*1.136,r*.81,dark,8,5);
-  m.ellipsoid(x-r*.21,y+r*.31,z+r*.67,r*.37,r*.365,r*.28,0xffffff,5,3);
+  // Glazed eyes read as one dark shape from a distance. Keep the lower
+  // reflection off distant instances and tiny antenna tips.
+  const near=!m.coarse&&r>=.029;
+  m.ellipsoid(x,y,z,r,r*1.136,r*.81,dark,near?12:8,near?7:5);
+  if(near){
+    m.ellipsoid(x+r*.058,y-r*.597,z+r*.57,r*.546,r*.273,r*.144,0x985849,8,4);
+    m.ellipsoid(x+r*.354,y-r*.329,z+r*.733,r*.139,r*.131,r*.117,0xffebcb,6,4);
+  }
+  m.ellipsoid(x-r*.263,y+r*.362,z+r*.70,r*.341,r*.358,r*.247,0xfffef0,near?8:5,near?5:3);
   if (angry) {
     const d=Math.sign(x);
     m.rod(x-r*.82*d,y+r*.741,z+r*.608,x+r*d,y+r*1.36,z+r*.401,r*.267,dark,5);
@@ -37,4 +44,14 @@ export function beak(m,y,z,c=gold,r=.12) {
   m.group(0,y,z,0,()=>{
     m.frustum(0,r*.9,0,r,r*.08,r*1.9,c,7);
   },1,1.571);
+}
+
+// A tapered length of fur with a darker root and a sunlit tip.
+export function lock(m,x,y,z,dx,dy,dz,r,c,tip) {
+  m.sweep([[x,y,z,r*.85,c],[x+dx*.491,y+dy*.502,z+dz*.504,r,tip??c],
+    [x+dx,y+dy,z+dz,.002]],m.coarse?5:8);
+}
+
+export function smile(m,x,y,z,w,r=.01) {
+  m.curve([[x-w,y+w*.38,z-.01,r*.57,dark],[x,y,z,r],[x+w,y+w*.38,z-.01,r*.57]],6);
 }
