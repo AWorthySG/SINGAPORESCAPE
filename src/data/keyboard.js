@@ -35,7 +35,7 @@ export const KEYBOARD_GROUPS = [
   ]],
   ['Panels', panels.map(([key, , label]) => [label, key])],
   ['Mouse and desktop', [
-    ['Zoom the world', 'Wheel'], ['Pan the view', 'Middle drag'], ['Reset zoom and centre', 'Middle click'],
+    ['Zoom the world', 'Wheel', '− / ='], ['Pan the view', 'Middle drag'], ['Reset zoom and centre', 'Middle click'],
     ['Show nearby drops and resources', 'Hold Alt'],
     ['Use or equip once', 'Click or double-click'], ['Toggle item types', 'Ctrl / ⌘ + click'],
     ['Select a range in the Bag', 'Shift + click'], ['Select filtered items in the Bag', 'Ctrl / ⌘ + A'],

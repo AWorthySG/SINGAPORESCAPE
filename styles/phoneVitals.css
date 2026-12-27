@@ -149,7 +149,7 @@
     background: #ffce63;
     margin-right: 5px;
   }
-  #game-root[data-phone-vitals]:is([data-hud-mode="combat"],.moves-open) #minimap-panel:not(.collapsed,.he-tucked) #minimap-dock:not(.travel-open) > :is(.hud-map-actions,#active-route,#task-return,#world-event-hud) {
+  #game-root[data-phone-vitals]:is([data-hud-mode="combat"],.moves-open) #minimap-panel:not(.collapsed,.he-tucked) #minimap-dock:not(.travel-open) > :is(.hud-map-actions,#active-route,#task-return,#world-event-hud,#world-zoom) {
     display: none;
   }
   #game-root[data-phone-vitals]:is([data-hud-mode="combat"],.moves-open) #minimap-panel:not(.collapsed) #minimap-dock.travel-open {

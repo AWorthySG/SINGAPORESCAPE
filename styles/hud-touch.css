@@ -11,7 +11,7 @@
        and the travel dock at their full touch sizes. */
     --hud-map-size: clamp(88px, 21dvw, 128px);
     --hud-nav-width: max(154px, var(--hud-map-size));
-    --hud-map-bottom: calc(var(--hud-map-size) + 72px);
+    --hud-map-bottom: calc(var(--hud-map-size) + 72px + 52px);
     --hud-nav-top: calc(var(--hud-top) + var(--hud-map-bottom) + var(--hud-route-space, 0px) + var(--hud-task-space, 0px) + var(--hud-event-space, 0px) + 8px);
     --hud-res-top: calc(var(--hud-nav-top) + 60px);
     --hud-strip-room: calc(100% - var(--hud-left) - var(--hud-right) - var(--hud-nav-width) - 10px);
@@ -54,7 +54,7 @@
   /* A long area name ("MacRitchie Reservoir") takes two lines in the dock
      under the map; the row below steps down so the dock doesn't sit on it. */
   #game-root.map-long-name:not(.map-collapsed) :is(#hp-bar, #boss-bar, #wave-hud, #quest-tracker, #sidepanel.collapsed, #quickbar,
-      #combat-resources, #adrenaline, #life-actions, #rep-pill, #chatbox, #xp-hud) { --hud-map-bottom: calc(var(--hud-map-size) + 86px); }
+      #combat-resources, #adrenaline, #life-actions, #rep-pill, #chatbox, #xp-hud) { --hud-map-bottom: calc(var(--hud-map-size) + 86px + 52px); }
   #game-root.route-on :is(#hp-bar, #boss-bar, #wave-hud, #quest-tracker, #sidepanel.collapsed, #quickbar,
       #combat-resources, #adrenaline, #life-actions, #rep-pill, #chatbox, #xp-hud) {
     --hud-route-space: 60px;

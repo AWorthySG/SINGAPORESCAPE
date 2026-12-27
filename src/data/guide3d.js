@@ -4,7 +4,8 @@ export const chapters=[
   {id:'camera',name:'Explore',title:'See your character up close',rows:[
     ['Move','Tap or click open ground to run there. Follow the gold dots. Tap at your feet to stop a route. Steer with WASD, arrows or the thumbstick. Push lightly to walk or farther to run.'],
     ['Pick a target','Tap or click once to select. Press twice on the same target to attack, talk or gather. Hold to inspect a group. You can change double taps and ground movement in Settings.'],
-    ['Turn and zoom','Drag open ground to look around. Near the floating stick a swipe steers instead. On a computer you can also drag with the middle button. Scroll or pinch to zoom. In 2.5D, release to look back at your character.'],
+    ['World zoom','Use − and + below the minimap, scroll or pinch. Press the percentage to reset. For fine control, use the slider in Settings → Display. The 3D camera keeps its position and angle. Farther and Closer move the camera itself.'],
+    ['Turn','Drag open ground to look around. Near the floating stick a swipe steers instead. On a computer you can also drag with the middle button. In 2.5D, release to look back at your character.'],
     ['Street','For a portrait, choose Street and turn the camera to the front. Clear view lets you see your character through nearby scenery.','street'],
     ['Explore','Look down over the streets to plan a route or find a resource. Reset points the camera north.','explore'],
     ['Follow','The camera turns along a tapped route or towards an opponent. While you steer or aim, you control the angle.','follow'],

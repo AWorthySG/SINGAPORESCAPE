@@ -137,7 +137,11 @@ export class IslandView extends Camera {
     this.forward=[-s*v,-u,-c*v];
     const standard=(this.zoom+this.trackZoom)/camera.zoomMul;
     const d=this.distance=standard+(clamp(range,standard*.486,24)-standard)*shot;
-    this.focal=Math.min(h*1.018,w*1.47);
+    // The world lens changes the field of view at a fixed eye position.
+    // Both GPU projection and the inverse rays for taps use this focal length.
+    // Keep the postcard camera and scripted close-ups independently framed.
+    const lens=this.game.photoMode?1:1+((camera.lensZoom||1)-1)*(1-shot);
+    this.focal=Math.min(h*1.018,w*1.47)*lens;
     // Keep the character and its movement indicator above the command deck.
     const low=clamp((.649-pitch)/.388,0,1);
     const natural=.49-d*.048+low*(.372+d*.104);
@@ -153,7 +157,9 @@ export class IslandView extends Camera {
     }
     this.interactions.length=this.tickets.length=this.hits.length=this.visitors.length=this.signs.length=0;
     this.actorPoints.clear();
-    this.radius=Math.min(43,Math.ceil(d*1.65+9));
+    // Include newly visible streets when widening the lens, without
+    // increasing the existing tile budget or losing targets on close-ups.
+    this.radius=Math.min(43,Math.ceil(d*1.65/Math.min(1,lens)+9));
   }
   direction(x,y) {
     const c=Math.cos(this.angle),s=Math.sin(this.angle);

@@ -2,6 +2,10 @@
 
 Open **Settings → Display** for desktop tools. Layout and display preferences stay on the device. Use **HUD layout** to arrange the play area, choose Combat, Life skills or Exploration, adjust transparency and scale, or reset the layout.
 
+## World zoom
+
+Scroll over the world or press **−** to see more and **=** to look closer. Shift with those keys still activates quick slots. You can also use **Settings → Display → World zoom** or the **− / +** buttons below the minimap. Click the percentage to reset to **100%** without changing the angle. Each view remembers its own zoom in this browser.
+
 ## 3D camera
 
 Choose **3D** beside the minimap, or **Settings → Display → Play this character in 3D**. Drag open ground, the camera control or the middle mouse button to turn and tilt. Scroll or pinch to zoom. In 2.5D, release a drag to look back at your character. The camera menu includes Explore, Street, Follow, Battle and the **3D player guide**.
@@ -70,7 +74,7 @@ The remaining game time is the amount left to simulate. The estimated wait is ba
 - Use **Compare** in shop and bank windows to see your items alongside a transaction. The comparison pane is read-only. Make purchases and withdrawals in the original window.
 - Open **Desktop action bar** to choose up to 12 slots. Right-click a slot to edit it. The default shortcuts are Shift with 1 through 0, minus and equals.
 - Use Ctrl or Command with a click to select Bag item types. Shift selects a range. Ctrl or Command with A selects the filtered results for favourites.
-- Scroll over the world to zoom, drag with the middle button to pan and click the middle button to centre the view. Hold Alt to reveal nearby items and resources.
+- Scroll over the world to zoom. Drag with the middle button to pan in 2.5D or turn in 3D. Click the middle button to reset the camera and zoom. Hold Alt to reveal nearby items and resources.
 
 ## Training
 

@@ -248,7 +248,7 @@ export class Cinematics {
       (game.deviceProfile?.detected === 'phone' && game.phoneCombatCamera !== false);
     if (frameCombat && !calm && game.player.alive
       && !this.held && !game.story?.scene && !game.photoMode && !game.arenaDuel && !game.pvpScene
-      && cam.screenW && cam.screenH && !cam.panX && !cam.panY && cam.userZoom === 1) {
+      && cam.screenW && cam.screenH && !cam.panX && !cam.panY && (cam.view3d || cam.userZoom === 1)) {
       this.phoneFrame ||= new PhoneFraming();
       zoom = this.phoneFrame.update(game, this, c, zoom, dt);
     } else this.phoneFrame = null;
