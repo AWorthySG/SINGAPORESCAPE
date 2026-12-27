@@ -4,18 +4,66 @@ import { elevation } from './view.js';
 
 // Cached geometry stays local to a model. Store normals and sRGB as
 // normalised bytes. A vertex costs 20 bytes, including float XYZ.
-function packed(mesh) {
-  const n=mesh.count;
-  const data=new ArrayBuffer(n*20),raw=mesh.data;
-  const pos=new Float32Array(data),normal=new Int8Array(data),rgb=new Uint8Array(data);
-  for(let v=0,i=0;v<n;v++,i+=9){
-    const k=v*5,b=v*20;
-    pos[k]=raw[i];pos[k+1]=raw[i+1];pos[k+2]=raw[i+2];
-    const x=raw[i+3],y=raw[i+4],z=raw[i+5],d=127/(Math.sqrt(x*x+y*y+z*z)||1);
-    normal[b+12]=Math.round(x*d);normal[b+13]=Math.round(y*d);normal[b+14]=Math.round(z*d);
-    rgb[b+16]=Math.round(255*raw[i+6]);rgb[b+17]=Math.round(255*raw[i+7]);rgb[b+18]=Math.round(255*raw[i+8]);
+// A roof tile, an eye and a leaf each reuse a tiny neighbourhood of
+// vertices. Compact on the initial upload only. Never weld across normals
+// or colour boundaries. A cache collision simply emits another vertex.
+class StationaryMesh {
+  constructor(gl){
+    this.wide=!!gl.getExtension('OES_element_index_uint');
+    this.recent=new Int32Array(1024);
+    this.capacity=0;
   }
-  return data;
+  grow(count){
+    if(this.capacity>=count)return;
+    const n=this.capacity=Math.max(count,Math.min(65535,this.capacity*2),1024);
+    const data=new ArrayBuffer(n*20);
+    this.pos=new Float32Array(data);
+    this.normal=new Int8Array(data);
+    this.bytes=new Uint8Array(data);
+    this.words=new Uint32Array(data);
+    this.small=new Uint16Array(n);
+    if(this.wide&&n>65535)this.large=new Uint32Array(n);
+  }
+  upload(gl,mesh){
+    const n=mesh.count,raw=mesh.data;
+    this.grow(n);
+    const {pos,normal,bytes,words,recent}=this;
+    const indices=n<24?null:n<=65535?this.small:this.large;
+    if(indices)recent.fill(-1);
+    let out=0;
+    for(let v=0,i=0;v<n;v++,i+=9){
+      const k=out*5,b=out*20;
+      pos[k]=raw[i];pos[k+1]=raw[i+1];pos[k+2]=raw[i+2];
+      const x=raw[i+3],y=raw[i+4],z=raw[i+5],d=127/(Math.sqrt(x*x+y*y+z*z)||1);
+      normal[b+12]=Math.round(x*d);normal[b+13]=Math.round(y*d);normal[b+14]=Math.round(z*d);
+      bytes[b+16]=Math.round(255*raw[i+6]);bytes[b+17]=Math.round(255*raw[i+7]);bytes[b+18]=Math.round(255*raw[i+8]);
+      if(indices){
+        const a=words[k],u=words[k+1],w=words[k+2];
+        const slot=(Math.imul(a,16777619)^Math.imul(u,73856093)^Math.imul(w,83492791)^words[k+3])>>>22;
+        const old=recent[slot];
+        if(old>=0&&a===words[old]&&u===words[old+1]&&w===words[old+2]&&
+          words[k+3]===words[old+3]&&words[k+4]===words[old+4]){
+          indices[v]=old/5;
+          continue;
+        }
+        recent[slot]=k;
+        indices[v]=out;
+      }
+      out++;
+    }
+    const buffer=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,bytes.subarray(0,out*20),gl.STATIC_DRAW);
+    const model={buffer,count:n,frame:-1,at:[],bytes:out*20};
+    if(indices){
+      model.faces=gl.createBuffer();
+      model.type=indices.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,model.faces);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices.subarray(0,n),gl.STATIC_DRAW);
+      model.bytes+=indices.BYTES_PER_ELEMENT*n;
+    }
+    return model;
+  }
 }
 
 function bindPacked(gl,buffer,depth) {
@@ -37,6 +85,7 @@ export class Instances {
     const gl=this.gl=painter.gl;
     this.painter=painter;
     this.bake=new Mesh();
+    this.packer=new StationaryMesh(gl);
     this.list=[];
     this.items=new Map();
     this.bytes=0;
@@ -62,12 +111,8 @@ export class Instances {
       bake.coarse=far?2:1;
       draw(bake);
       if(!bake.count)return false;
-      const buffer=gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-      const data=packed(bake);
-      gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-      this.bytes+=data.byteLength;
-      model={buffer,count:bake.count,frame:-1,at:[]};
+      model=this.packer.upload(gl,bake);
+      this.bytes+=model.bytes;
     }
     if(model.frame!==this.frame){
       items.delete(id);items.set(id,model);
@@ -88,7 +133,8 @@ export class Instances {
       const [key,old]=items.entries().next().value;
       if(old.frame===frame)break;
       gl.deleteBuffer(old.buffer);
-      this.bytes-=old.count*20;
+      if(old.faces)gl.deleteBuffer(old.faces);
+      this.bytes-=old.bytes;
       items.delete(key);
     }
     if(!this.ext)return;
@@ -111,13 +157,15 @@ export class Instances {
   render(depth) {
     const {gl,list,ext}=this;
     if(depth) {gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);}
-    for(const {buffer,count,at} of list){
+    for(const {buffer,count,faces,type,at} of list){
       if(ext&&at.length>7||!count)continue;
       bindPacked(gl,buffer,depth);
+      if(faces)gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faces);
       for(let i=0;i<at.length;i+=7){
         gl.vertexAttrib3f(3,at[i],at[i+1],at[i+2]);
         gl.vertexAttrib4f(4,at[i+3],at[i+4],at[i+5],at[i+6]);
-        gl.drawArrays(gl.TRIANGLES,0,count);
+        if(faces)gl.drawElements(gl.TRIANGLES,count,type,0);
+        else gl.drawArrays(gl.TRIANGLES,0,count);
       }
     }
     if(!ext||this.qty===list.length)return;
@@ -125,13 +173,16 @@ export class Instances {
       gl.enableVertexAttribArray(i);
       ext.vertexAttribDivisorANGLE(i,1);
     }
-    for(const {buffer,count,offset,at} of list){
+    for(const {buffer,count,faces,type,offset,at} of list){
       if(at.length<=7||!count)continue;
       gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
       gl.vertexAttribPointer(3,3,gl.FLOAT,false,28,offset);
       gl.vertexAttribPointer(4,4,gl.FLOAT,false,28,offset+12);
       bindPacked(gl,buffer,depth);
-      ext.drawArraysInstancedANGLE(gl.TRIANGLES,0,count,at.length/7);
+      if(faces){
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faces);
+        ext.drawElementsInstancedANGLE(gl.TRIANGLES,count,type,0,at.length/7);
+      }else ext.drawArraysInstancedANGLE(gl.TRIANGLES,0,count,at.length/7);
     }
     for(let i=3;i<=4;i++){
       ext.vertexAttribDivisorANGLE(i,0);

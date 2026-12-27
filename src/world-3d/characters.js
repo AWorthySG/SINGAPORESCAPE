@@ -24,11 +24,13 @@ import { elevation } from './view.js';
 
 // renderCenter already includes the old isometric elevation. Recover true
 // map coordinates before sampling the height in 3D, including moving targets.
-export function position(actor) {
+function locate(actor,out){
   const c=actor.renderCenter?.();
-  if (c) return {x:c.x/TILE,z:(c.y+(c.lift||0))/TILE};
-  return {x:(actor.fx??actor.x)+.5,z:(actor.fy??actor.y)+.5};
+  out.x=c?c.x/TILE:(actor.fx??actor.x)+.5;
+  out.z=c?(c.y+(c.lift||0))/TILE:(actor.fy??actor.y)+.5;
+  return out;
 }
+export function position(actor){return locate(actor,{});}
 const yawOf=face=>Math.atan2(face?.dx||0,face?.dy||0);
 const interpolate=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 const hurtOf=actor=>actor.strikeWait>0?0:clamp((actor.hurt||0)/HURT_MS,0,1);
@@ -128,14 +130,10 @@ export function drawHero(scene) {
   }
 }
 
-function locals(scene,n) {
-  const {game,view,art,instances,figures,shadows,overlay,clock,heroPos,locations}=scene;
-  if (n.siegeBuilding||!n.alive&&!(n.deathT>0)||!n.def) return;
-  const {x,z}=position(n);
-  const scale=worldCreatureScale(n.def)*(n.champion?1.1:1);
-  const pt=view.project(x,z);
-  if (!view.inFrame(pt,2.14*scale)) return;
-  const d=Math.hypot(heroPos.x-x,heroPos.z-z);
+function locals(scene,row) {
+  const {game,view,art,instances,figures,shadows,overlay,clock,locations}=scene;
+  const {n,x,y,z,scale,pt}=row;
+  const d=Math.sqrt(row.range2);
   const isTarget=game.player.target===n||game.worldSelection?.ref===n||game.aim?.foe===n;
   const focused=isTarget||game.hover?.npc===n;
   const boss=!!(n.def.boss||n.worldBoss||n.def.worldBoss);
@@ -162,8 +160,9 @@ function locals(scene,n) {
   const old=scene.facing.get(n);
   if (old!=null&&!scene.calm) yaw=interpolate(old,yaw,1-Math.exp(-scene.dt/73));
   scene.facing.set(n,yaw);
-  const y=elevation(game.world,x,z);
-  const t=scene.calm&&!walk?0:clock+(n.x*7+n.y*5)%13;
+  // Keep a single gait phase for the actor. Deriving the offset from its
+  // current tile restarts the leg, wing and breathing cycles at every step.
+  const t=scene.calm&&!walk?0:clock+row.offset;
   const model=speciesFor(n);
   const parts=(boss||n.champion)?partFrame(scene,n):null;
   const calling=n.raidResident&&n.callUntil>game.tickCount;
@@ -171,6 +170,7 @@ function locals(scene,n) {
   const essential=speaking||focused||parts||n.arenaGhost||heroAlly&&swing;
   const detail=essential||(d<(moving||boss?11:6.6)&&scene.detail<scene.actorBudget&&figures.count<scene.vertexBudget);
   if(detail)scene.detail++;
+  row.detail=!!detail;
   let w=show,h=show,box;
   if(n.heroLook?.jobClass&&n.heroLook.weapon&&n.arenaGhost) {
     const vehicle=n.arenaGhost.mounted;
@@ -255,15 +255,31 @@ export function characters(scene) {
   // Sort a separate list. The simulation's candidate order is also used
   // by auto-targeting, and must never depend on the camera or quality.
   const {x:px,z:pz}=scene.heroPos;
-  const priority=n=>{
-    const dx=n.x+.5-px,dz=n.y+.5-pz;
-    return dx*dx+dz*dz-(n.target===game.player||n.allyTarget?38:0)
-      -(n.windup||n.raidResident&&n.callUntil>game.tickCount?28:0)-(n.def?.boss?44:0);
-  };
+  const frames=scene.frames3d??=new WeakMap();
   const actors=scene.visibleActors??=[];
   actors.length=0;
-  for(const n of near)actors.push(n);
-  actors.sort((a,b)=>priority(a)-priority(b));
-  for(const n of actors)locals(scene,n);
+  for(const n of near){
+    if(n.siegeBuilding||!n.alive&&!(n.deathT>0)||!n.def)continue;
+    let row=frames.get(n);
+    if(!row){
+      row={n,pt:{},offset:((n.x||0)*7+(n.y||0)*5)%13,last:0};
+      frames.set(n,row);
+    }
+    const {x,z}=locate(n,row);
+    const y=row.y=elevation(game.world,x,z);
+    const scale=row.scale=worldCreatureScale(n.def)*(n.champion?1.1:1);
+    if(!view.inFrame(view.onScreen(x,y,z,row.pt),2.14*scale))continue;
+    const dx=x-px,dz=z-pz;
+    row.range2=dx*dx+dz*dz;
+    // A small bias lets two passing neighbours finish their strides
+    // without repeatedly exchanging the last animated-model slot.
+    row.priority=row.range2-(row.detail&&scene.now-row.last<125?2.62:0)
+      -(n.target===game.player||n.allyTarget?38:0)
+      -(n.windup||n.raidResident&&n.callUntil>game.tickCount?28:0)-(n.def.boss?44:0);
+    row.last=scene.now;
+    actors.push(row);
+  }
+  actors.sort((a,b)=>a.priority-b.priority);
+  for(const row of actors)locals(scene,row);
   visiting(scene);
 }

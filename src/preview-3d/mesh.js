@@ -11,15 +11,17 @@ const identity = [1,0,0, 0,1,0, 0,0,1, 0,0,0];
 export class Mesh {
   constructor() {
     this.data = new Float32Array(9 * 8192);
+    this.frames = [];
     this.reset();
   }
-  reset() { this.count = 0; this.mat = identity; }
+  reset() { this.count = 0; this.level = 0; this.mat = identity; }
   get buffer() { return this.data.subarray(0, this.count * 9); }
 
   group(x, y, z, yaw, draw, scale = 1, pitch = 0, roll = 0) {
     const a = this.mat, s = Math.sin(yaw), c = Math.cos(yaw);
     const p = Math.sin(pitch), q = Math.cos(pitch), r = Math.sin(roll), t = Math.cos(roll);
-    const m = new Array(12);
+    const level = this.level++;
+    const m = this.frames[level] ??= new Float64Array(12);
     // Parent times Y, X, Z, with a uniform local scale.
     for (let i = 0; i < 3; i++) {
       const u = a[i], v = a[i+3], w = a[i+6];
@@ -30,8 +32,8 @@ export class Mesh {
       m[i+9] = u*x + v*y + w*z + a[i+9];
     }
     this.mat = m;
-    draw();
-    this.mat = a;
+    try { draw(); }
+    finally { this.mat = a; this.level = level; }
   }
 
   vertex(x, y, z, nx, ny, nz, col) {
@@ -85,7 +87,7 @@ export class Mesh {
     const around=ring(n);
     const slope=(a,b)=>Math.atan2(a[1]-b[1],b[0]-a[0]);
     const edge=rows.slice(1).map((r,i)=>slope(rows[i],r));
-    const centres=rows.map((r,i)=>{
+    const centres=smooth&&rows.map((r,i)=>{
       const a=edge[i-1]??edge[i], b=edge[i]??a;
       if (!r[1]) return i===0?-Math.PI/2:Math.PI/2;
       return Math.abs(a-b)<1.1?(a+b)*.5:null;
@@ -94,12 +96,13 @@ export class Mesh {
     for (let j=0;j<edge.length;j++) {
       const lo=rows[j],hi=rows[j+1];
       colour=lo[3]??colour;
+      const a=smooth?centres[j]??edge[j]:edge[j],b=smooth?centres[j+1]??edge[j]:edge[j];
+      const sa=Math.sin(a),ca=Math.cos(a),sb=b===a?sa:Math.sin(b),cb=b===a?ca:Math.cos(b);
       const point=(k,i)=>{
-        const [y,rx,rz,,z=0,dip=0,x=0]=rows[k];
-        const [u,v]=around[i],a=smooth?centres[k]??edge[j]:edge[j];
-        const c=Math.cos(a);
-        this.vertex(x+rx*u,y-dip*Math.max(0,1-Math.min(i,n-i)*4/n),z+rz*v,
-          u*c,Math.sin(a),v*c*(rz?rx/rz:1),colour);
+        const row=rows[k],rx=row[1],rz=row[2],v=around[i],c=k===j?ca:cb;
+        const dip=row[5]?row[5]*Math.max(0,1-Math.min(i,n-i)*4/n):0;
+        this.vertex((row[6]??0)+rx*v[0],row[0]-dip,(row[4]??0)+rz*v[1],
+          v[0]*c,k===j?sa:sb,v[1]*c*(rz?rx/rz:1),colour);
       };
       for (let i=0;i<n;i++) {
         if (lo[1]) { point(j,i); point(j,i+1); point(j+1,i+1); }
@@ -123,8 +126,16 @@ export class Mesh {
     }
     this.sweep(path,n);
   }
+  bandVertex(d,i,col) {
+    this.vertex(d[i],d[i+1],d[i+2],d[i+3],d[i+4],d[i+5],col);
+  }
   sweep(rows,n=8) {
-    let a=1,b=0,c=0,prev=null,colour=rows[0][4];
+    // Only adjacent cross sections contribute to a strip. Reuse their
+    // storage for all the ropes, rigging, claws and tails in this frame.
+    const around=ring(n),size=around.length*6;
+    if(!this.strip||this.strip.length<size*2)this.strip=new Float64Array(size*2);
+    const band=this.strip;
+    let a=1,b=0,c=0,prev=0,colour=rows[0][4];
     for(let i=0;i<rows.length;i++) {
       const [x,y,z,r]=rows[i];
       const p=rows[i-1]||rows[i],q=rows[i+1]||rows[i];
@@ -141,16 +152,19 @@ export class Mesh {
       const f=1/(Math.hypot(a,b,c)||1);
       a*=f;b*=f;c*=f;
       const h=v*c-w*b,j=w*a-u*c,k=u*b-v*a,slope=(p[3]-q[3])/len;
-      const next=ring(n).map(([sin,cos])=>{
+      const next=size-prev;
+      for(let t=0,d=next;t<around.length;t++,d+=6){
+        const sin=around[t][0],cos=around[t][1];
         const ex=a*cos+h*sin,ey=b*cos+j*sin,ez=c*cos+k*sin;
-        return [x+ex*r,y+ey*r,z+ez*r,ex+u*slope,ey+v*slope,ez+w*slope];
-      });
-      if(prev) for(let t=0;t<n;t++) {
+        band[d]=x+ex*r;band[d+1]=y+ey*r;band[d+2]=z+ez*r;
+        band[d+3]=ex+u*slope;band[d+4]=ey+v*slope;band[d+5]=ez+w*slope;
+      }
+      if(i) for(let t=0;t<size-6;t+=6) {
         if(p[3]>0) {
-          this.vertex(...prev[t],colour);this.vertex(...prev[t+1],colour);this.vertex(...next[t+1],colour);
+          this.bandVertex(band,prev+t,colour);this.bandVertex(band,prev+t+6,colour);this.bandVertex(band,next+t+6,colour);
         }
         if(r>0) {
-          this.vertex(...prev[t],colour);this.vertex(...next[t+1],colour);this.vertex(...next[t],colour);
+          this.bandVertex(band,prev+t,colour);this.bandVertex(band,next+t+6,colour);this.bandVertex(band,next+t,colour);
         }
       }
       prev=next;
@@ -182,7 +196,9 @@ export class Mesh {
     const x = b[0]-a[0], y = b[1]-a[1], z = b[2]-a[2];
     const u = c[0]-a[0], v = c[1]-a[1], w = c[2]-a[2];
     const i = y*w-z*v, j = z*u-x*w, k = x*v-y*u;
-    this.vertex(...a,i,j,k,col); this.vertex(...b,i,j,k,col); this.vertex(...c,i,j,k,col);
+    this.vertex(a[0],a[1],a[2],i,j,k,col);
+    this.vertex(b[0],b[1],b[2],i,j,k,col);
+    this.vertex(c[0],c[1],c[2],i,j,k,col);
   }
   quad(a,b,c,d,col) {
     this.tri(a,b,c,col); this.tri(a,c,d,col);

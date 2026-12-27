@@ -27,12 +27,16 @@ export class Camera {
     this.focal = Math.min(height * .99, width * 1.25);
     this.eye = [player.x + s*(this.zoom*v-lead), .8 + .072*this.zoom + u*this.zoom, player.z + c*(this.zoom*v-lead)];
   }
-  onScreen(x,y,z) {
+  onScreen(x,y,z,point) {
     x-=this.eye[0]; y-=this.eye[1]; z-=this.eye[2];
     const depth=dot(this.forward,x,y,z);
     if (depth<=.1) return null;
     const scale=this.focal/depth;
-    return {x:this.width/2+dot(this.right,x,y,z)*scale, y:this.height/2-dot(this.up,x,y,z)*scale, scale};
+    const to=point||{};
+    to.x=this.width/2+dot(this.right,x,y,z)*scale;
+    to.y=this.height/2-dot(this.up,x,y,z)*scale;
+    to.scale=scale;
+    return to;
   }
   ground(x,y) {
     const a=(x-this.width/2)/this.focal, b=(this.height/2-y)/this.focal;
