@@ -1,3 +1,4 @@
+import { closedHand } from './models/hands.js';
 import { finish, surface, tailoring } from './surfaces.js';
 import {henWing,fan,ruff,beak,bristles,snout} from './models/farm.js';
 import { mount } from './models/contact.js';
@@ -113,8 +114,12 @@ export function guide(m, { time = 0, walk = 0, hurt = 0 } = {}) {
     m.ellipsoid(0, .64, .408, .083, .083, .086, leaf, 11, 6);
     m.ellipsoid(-.023,.672,.473,.017,.026,.013,lime,7,4);
     const wave = .5 + .5 * Math.sin(time * 2.49);
-    m.ellipsoid(-.461 - wave * .078, .67 + .172 * wave, .143, .11, .128, .114, skin, 8, 5);
-    m.ellipsoid(.445, .628, .275, .11, .128, .114, skin, 8, 5);
+    const x=-.461-wave*.078,y=.67+.172*wave;
+    m.curve([[-.328,.674,.038,.087,leaf],[-.449,.584+.071*wave,.071,.085,leaf],[x,y-.033,.131,.062,skin]],10);
+    m.group(x,y,.143,.097,()=>closedHand(m,-1,skin,cream,false,true),1.024,.06,2.91-.426*wave);
+    m.curve([[.343,.674,.036,.094,leaf],[.466,.559,.136,.084,leaf],
+      [.454,.61,.246,.063,skin]],10);
+    m.group(.445,.628,.305,-.29,()=>closedHand(m,1,skin,cream),1.096,.23,.12);
     for (let i = 0; i < 3; i++) {
       m.group(.308 + .12 * i, .757, .394, i % 2 ? -.47 : .47, () => {
         m.box(0, 0, 0, .137, .301, .018, i % 2 ? 0xf2b75b : 0xffdc92);

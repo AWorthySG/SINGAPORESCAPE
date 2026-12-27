@@ -1,6 +1,10 @@
 // A companion can be seen from any side. Give each one its old silhouette,
 // including the tail, shell, wings, little working tools and nursery markings.
 import { badge, bead, gleam, gold, ink, leather, loop, pearl, sides, smile, stroke } from '../../preview-3d/models/figure.js';
+import { closedHand } from '../../preview-3d/models/hands.js';
+import { surface,finish } from '../../preview-3d/surfaces.js';
+import { animalTrim } from '../modelFinish.js';
+import { primary, talons, mantle } from './primaries.js';
 import { cheek, eye, shade, swoop } from './shapes.js';
 
 const jade=0x379775, coral=0xe9494e, berry=0xff7789, clay=0xcc692e, sky=0x57ccdf, amber=0xffad32;
@@ -54,14 +58,24 @@ function bird(m,{id,c,t,s}) {
   const chick=id==='cooking'||id==='kueh_making',scare=id==='farming',camera=id==='photography';
   const beak=chick||scare?.101:camera?.28:.164;
   for (const d of sides) {
-    m.ellipsoid(.099*d,.053+Math.max(s*d,0)*.086,.026+d*s*.077,.073,.05,.11,clay,9,5);
+    const foot=.033+Math.max(s*d,0)*.086,step=.026+d*s*.077;
+    if(m.coarse)m.ellipsoid(.099*d,foot,step,.073,.05,.11,clay,9,5);
+    else talons(m,d,.24,foot,step,clay,false);
     m.group(.181*d,.328,0,0,()=>{
-      for (let i=0;i<3;i++) m.ellipsoid(i*.031*d,-.025*i,-.025-.042*i,.06,.11,.087,i===2?shade(c,1.37):c,8,5);
+      if(!m.coarse)m.group(0,.006,0,0,()=>{
+        for(let j=0;j<=4;j++)primary(m,d,t*6,.284,shade(c,1.323),c,shade(c,.956),j*.25);
+      },.706,.28,-d*1.436);
+      m.ellipsoid(.015*d,-.018,-.02,.065,.126,.102,c,12,6);
     },1,.36,d*(.372+.29*Math.sin(t*6)));
   }
   m.ellipsoid(0,.252,0,.221,.211,.2,c,14);
   m.ellipsoid(0,.239,.082,.177,.143,.139,camera?pearl:shade(c,1.25),10,6);
-  for (let i=-1;i<=1;i++) m.rod(i*.031,.19,-.126,i*.094,.26,-(chick?.261:.382),.042,c,6);
+  mantle(m,.252,.215,.213,.2,c,shade(c,1.069));
+  for (let i=-1;i<=1;i++) m.group(i*.031,.193,-.126,-i*.296,()=>{
+    const len=chick?.157:.278;
+    m.lathe([[0,.026,.022,shade(c,.76)],[len*.61,.063,.024,c],[len*.91,.041,.016,shade(c,1.165)],
+      [len,0,0]],10,true);
+  },1,-1.211+Math.sin(t*4+i*.274)*.081);
   m.group(0,.483,.034,Math.sin(t*2.4)*.221,()=>{
     m.ellipsoid(0,0,0,.23,.19,.201,c,14);
     eyes(m,.038,.092,.182);
@@ -105,24 +119,56 @@ function bird(m,{id,c,t,s}) {
   }
 }
 
+// The patagium bows between a long front leg and a shorter back leg.
+// Its trailing edge draws in and the wrist leads the glide.
+function membrane(m,d,t,c,trim){
+  const wrist=.49+.033*Math.sin(t*5.32),n=m.coarse?3:7;
+  let edge;
+  for(let i=0;i<=n;i++){
+    const q=i/n,a=Math.sin(Math.PI*q),points=[];
+    for(let j=0;j<=n;j++){
+      const v=j/n,b=Math.sin(Math.PI*v);
+      const x=(.062+(.327-.132*q)*v-.038*a*v)*d;
+      const y=.43-.346*q+(wrist-.43-(wrist-.454)*q)*v+.063*a*b;
+      const z=.124-.452*q-.101*v*(1-q)-.018*a;
+      points.push([x,y,z]);
+      if(edge&&j){
+        const tone=j===n?0xf59968:j<3?0xf6b16d:0xffc699;
+        m.tri(edge[j-1],points[j-1],edge[j],tone);
+        m.tri(points[j-1],points[j],edge[j],tone);
+      }
+    }
+    if(edge)m.rod(...edge[n],...points[n],.014,trim);
+    edge=points;
+  }
+  m.curve([[.106*d,.414,0,.061,c],[.248*d,wrist-.038,.065,.045,c],[.39*d,wrist,.023,.041,c],
+    [.413*d,wrist+.019,.056,.024,trim],[.42*d,wrist+.021,.073,.006]],9);
+  m.curve([[.088*d,.157,-.18,.062,c],[.204*d,.111,-.244,.042,c],
+    [.253*d,.11,-.331,.049,c],[.275*d,.119,-.381,.012,trim]],9);
+}
 function furry(m,{t,s,c,id}) {
   const loris=id==='agility'||id==='parenting',otter=id==='fishing',deer=id==='hunter';
   const scaly=id==='archaeology',glider=id==='woodcutting',cat=id==='foraging',thief=id==='thieving';
   const b=shade(c,.73);
   if (glider) {
     for (const d of sides) {
-      m.tri([0,.43,.132],[d*.39,.49,.023],[d*.256,.109,-.337],0xffc699);
-      m.tri([0,.43,.132],[0,.086,-.326],[d*.256,.109,-.337],0xf6b16d);
-      m.rod(d*.39,.49,.023,d*.256,.109,-.337,.024,b,7);
-      m.rod(d*.109,.414,0,d*.384,.493,.023,.055,c);
-      m.rod(d*.084,.151,-.19,d*.253,.109,-.341,.05,c);
+      membrane(m,d,t,c,b);
     }
   } else for (const d of sides) {
     const a=s*d;
     const shoe=loris?coral:deer?ink:b;
-    m.ellipsoid(.141*d,.062+.06*Math.max(0,a),-.044+.074*a,.071,.06,.09,shoe,8,5);
+    const lift=.06*Math.max(0,a),z=-.044+.074*a;
+    m.curve([[.114*d,.223,-.123,.074,b],[.157*d,.146+lift*.6,z-.052,.077,c],
+      [.143*d,.086+lift,z-.017,.052,b],[.141*d,.057+lift,z,.038,shoe]],9);
+    m.ellipsoid(.141*d,.062+lift,z,.071,.056,.09,shoe,10,6);
+    if(!m.coarse&&!loris&&!deer)for(let j=-1;j<=1;j++)
+      m.ellipsoid(.141*d+.039*j,.045+lift,z+.06-j*j*.01,.03,.032,.043,shade(b,1.149),9,5);
     if (loris) m.ellipsoid(.141*d,.038+.06*Math.max(0,a),-.039+.074*a,.074,.021,.093,pearl,8,4);
-    m.rod(.169*d,.312,.072,.124*d,.191+.02*a,.23,.058,c);
+    const grip=.191+.02*a;
+    m.curve([[.155*d,.313,.034,.063,b],[.192*d,.248+.024*a,.123,.061,c],
+      [.148*d,grip+.014,.19,.044,c],[.124*d,grip,.23,.053,c]],9);
+    if(!deer&&!loris&&!m.coarse)for(let j=-1;j<=1;j++)
+      m.ellipsoid(.124*d+.03*j,grip-.014,.255-.014*j*d,.021,.036,.024,shade(c,1.174),8,5);
     if (deer||loris) {
       m.ellipsoid(.127*d,.142+.033*a,.202,.057,.104,.062,c,8,4);
       m.ellipsoid(.127*d,.055+.048*Math.max(0,a),.225,.063,.045,.071,shoe,8,4);
@@ -139,11 +185,10 @@ function furry(m,{t,s,c,id}) {
   if (!loris) {
     const path=deer?[[0,.238,-.22],[0,.317,-.291]]:[[0,.162,-.127],[-.104,.118,-.286],
       [-.258,.156,-.296],[-.337,.273,-.206],[-.306,.35+.042*Math.sin(t*6),-.163]];
-    for (let i=1;i<path.length;i++) {
-      const r=(otter?.079:cat||thief?.089:.067)*(1-.094*i);
-      const fur=cat&&i%2?ink:deer?pearl:c;
-      m.rod(...path[i-1],...path[i],r,fur); bead(m,...path[i],r,fur);
-    }
+    const r=otter?.079:cat||thief?.089:.067;
+    const tufts=path.map(([x,y,z],i)=>[x,y,z,r*(1-.094*i),cat&&i%2?ink:deer?pearl:c]);
+    tufts.push(deer?[.016,.346,-.312,.004,pearl]:[-.281+.021*Math.sin(t*5),.391+.051*Math.sin(t*6-.46),-.133,.004,cat?pearl:c]);
+    m.curve(tufts,12);
   }
   m.group(0,.461,.112,Math.sin(t*1.82)*.132,()=>{
     m.ellipsoid(0,0,0,.249,.217,.216,c,14);
@@ -226,7 +271,11 @@ function insects(m,{id,t,c,s}) {
       for (let i=0;i<3;i++) {
         const k=(i%2?1:-1)*d*s;
         const z=-.197+.133*i;
-        stroke(m,[[.069*d,.18,z],[.136*d,.182+k*.046,z],[.199*d,.026+.054*Math.max(0,k),z+.051*k]],.021,b,6,true);
+        const foot=.023+.054*Math.max(0,k),tip=z+.051*k;
+        m.sweep([[.076*d,.174,z,.03,c],[.145*d,.188+k*.046,z,.021,c],
+          [.183*d,.141+k*.03,z+.022*k,.016,b],[.196*d,foot+.016,tip,.013,b],
+          [.213*d,foot,tip+.016,.02,b],[.239*d,foot-.011,tip+.024,.004,b]],7,true);
+        bead(m,.149*d,.183+k*.046,z,.024,shade(c,.93));
       }
       if (fly) m.group(.081*d,.302,-.091,-d*.322,()=>{
         for (let i=0;i<2;i++) m.ellipsoid(.162*d,.068*i,-.117*i,.185,.034,.079,i?0xc7b2ec:0xc1e6fa,8,5);
@@ -343,7 +392,10 @@ function mascot(m,{id,t,s}) {
   const c=tinker?leather:pot?jade:bee?gold:coral;
   for (const d of sides) {
     m.ellipsoid(.085*d,.045+.051*Math.max(0,s*d),.076*s*d,.067,.041,.079,leather,8,4);
-    m.rod(.164*d,.294,.059,.167*d,.233,.171,.044,pearl);
+    const x=.166*d;
+    m.curve([[x,.302,.04,.04,pearl],[.196*d,.247,.116,.044,pearl],
+      [x,.229,.164,.029,pearl]],8);
+    m.group(x,.226,.186,-.304*d,()=>closedHand(m,d,pearl,0xfff4d0),.53,-.564,d*.162);
   }
   m.ellipsoid(0,.228,0,.211,.127,.178,c,14,6);
   m.frustum(0,.294,0,.213,.211,.031,bee||tinker?leather:pearl,14);
@@ -355,7 +407,10 @@ function mascot(m,{id,t,s}) {
   } else if (bee||id==='kampong_keeping') {
     hat(m,.589,0,bee?pearl:0xefb44c);
     if (bee) {
-      m.block(.017,.206,.219,.267,.188,.156,amber);
+      m.group(.007,.206,.219,0,()=>{
+        for(let i=0;i<4;i++)m.ellipsoid(0,i*.046-.063,0,.146-i*.016,.043,.082-i*.006,i%2?gold:amber,12,6);
+        m.ellipsoid(0,-.044,.078,.036,.041,.014,leather,10,5);
+      });
       for (const d of sides) {
         const a=t*2.22+1.572*d;
         m.group(.329*Math.sin(a),.629+.046*Math.sin(t*5+d),.277*Math.cos(a),a,()=>{
@@ -414,6 +469,13 @@ add(keepsake,'herblore papermaking tea_blending kopi_brewing');
 add(mascot,'orchids enchanting beekeeping wau kampong_keeping songbirds tinkering');
 export const hasPetModel=id=>Object.hasOwn(models,id);
 export function petModel(m,id,t,s,pal,level,pattern) {
+  const mat=id==='archaeology'?finish.scale:id==='mining'?finish.stone:id==='papermaking'?finish.paper:
+    materials.get(models[id])||finish.fur;
+  surface(m,mat,()=>petFigure(m,id,t,s,pal,level,pattern),animalTrim);
+}
+const materials=new Map([[bird,finish.feather],[turtle,finish.scale],[insects,finish.horn],
+  [workshop,finish.metal],[keepsake,finish.leaf],[mascot,finish.cloth]]);
+function petFigure(m,id,t,s,pal,level,pattern){
   const c=coats[pal?.coat]||palettes[id]||pearl;
   models[id](m,{t,s,c,id});
   if (pattern) for (const d of sides) {
