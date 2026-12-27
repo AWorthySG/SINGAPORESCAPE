@@ -195,7 +195,7 @@ export class NoticeLane {
     }
     // Phones have room for just the incoming card. Avoid drawing the
     // departing copy over it when the queue is busy or a warning takes over.
-    if (this.ui?._touchLayout?.matches) return;
+    if (this.ui?._touchLayout?.matches || document.getElementById('game-root')?.classList.contains('world-3d')) return;
     for (const old of was.values()) {
       old.classList.add('nl-leaving');
       old.setAttribute('aria-hidden', 'true');
@@ -235,7 +235,8 @@ export class NoticeLane {
     // On a large screen the HUD scales up as a set (--hud-z, hud-panels.css):
     // the lane widens with its cards, which zoom by the same factor.
     const hudZ = parseFloat(getComputedStyle(el).getPropertyValue('--hud-z')) || 1;
-    const preferred = placeLane(b, vw, laneMode(), hudZ);
+    const spatial = document.getElementById('game-root')?.classList.contains('world-3d');
+    const preferred = placeLane(b, vw, laneMode(), hudZ, spatial);
     const at = fitLane(b, vw, vh, preferred, Math.max(42, el.offsetHeight));
     if (defer) return () => this._putLane(el, at);
     this._putLane(el, at);
@@ -359,7 +360,9 @@ export function sheetBounds(panel) {
 function liveBoxes() {
   const out = {};
   const root = document.getElementById('game-root'), mode = root?.dataset?.hudMode;
-  for (const id of mode ? TOUCH_IDS : IDS) {
+  const ids = mode ? TOUCH_IDS : IDS;
+  const spatial = root?.classList.contains('world-3d');
+  for (const id of spatial ? ids.concat('manual-combo', 'desk-effects', 'ability-buttons', 'desktop-combat', 'desk-bar') : ids) {
     const e = document.getElementById(id);
     if (!e || e.classList.contains('hidden') || e.classList.contains('idle') ||
         e.classList.contains('he-tucked') || (id === 'minimap-dock' && e.parentElement?.classList.contains('he-tucked'))) continue;
@@ -416,7 +419,7 @@ export function fitLane(boxes, vw, vh, preferred, height) {
 
 /** Where the lane goes: { top, left, width } in px. Pure, for the tests.
  *  `b` maps element ids to their boxes ({ left, top, right, bottom, width, height }). */
-export function placeLane(b, vw, mode, scale = 1) {
+export function placeLane(b, vw, mode, scale = 1, spatial = false) {
   const map = b['minimap-panel'], dock = b['minimap-dock'];
   const mm = map && dock ? {
     left: Math.min(map.left, dock.left),
@@ -487,6 +490,12 @@ export function placeLane(b, vw, mode, scale = 1) {
       else top = Math.max(top, r.bottom + 6);
     }
     width = Math.max(120, width);
+  } else if (spatial && vw >= 1024) {
+    // Leave the space between the target and the player's feet free.
+    const tracker = b['quest-tracker'];
+    left = Math.max(10, Math.min(tracker?.left ?? 12, vw * .08));
+    width = Math.min(360 * scale, vw * .32);
+    top = below(Math.max(52, (tracker?.bottom ?? 42) + 10), left, width);
   } else {
     // Desktop and tablets: centred under the region name (`scale`: the large
     // screen HUD factor, so the lane fits its zoomed cards).

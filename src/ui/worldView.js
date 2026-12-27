@@ -81,6 +81,13 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     return button;
   };
   function refresh() {
+    // Follow the actual renderer, including failed loads and context recovery.
+    const root=document.getElementById('game-root'), spatial=!!renderer.three;
+    if(root && root.classList.contains('world-3d')!==spatial){
+      root.classList.toggle('world-3d',spatial);
+      ui.refreshDeskView?.();
+      ui.lane?.placeSoon?.();
+    }
     markPreset();
     ui.worldZoom.refresh();
     const choice=renderer.three||loading&&wanted?'3d':'2d';

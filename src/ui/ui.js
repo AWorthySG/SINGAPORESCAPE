@@ -2250,6 +2250,16 @@ export class UI {
           this.el.sidepanel?.style.setProperty('--dock-height', `${Math.ceil(height)}px`);
         });
         observer.observe(dock, { box: 'border-box' });
+        // A combo has one or two choices and may wrap. Keep the log above
+        // its actual height without measuring anything on animation frames.
+        const combo = document.getElementById('manual-combo');
+        if (combo) {
+          const follow = new ResizeObserver(([entry]) => {
+            const h = entry.borderBoxSize?.[0]?.blockSize ?? combo.offsetHeight;
+            log.parentElement.style.setProperty('--log-combo', (h ? Math.ceil(h) + 8 : 0) + 'px');
+          });
+          follow.observe(combo, { box: 'border-box' });
+        }
       }
     }
     document.querySelectorAll('.chat-tab').forEach((t) => {

@@ -17,9 +17,10 @@ const PIECES = {
 };
 const clamp = (n, lo, hi) => Math.min(Math.max(lo, hi), Math.max(lo, n));
 const range = (n, fallback, min = 75) => Number.isFinite(n) ? clamp(n, min, min === 50 ? 100 : 150) : fallback;
-const bucket = () => innerWidth < 1280 || innerHeight < 760 ? 'Laptop'
+const bucket = () => (document.getElementById('game-root')?.classList.contains('world-3d') ? '3D · ' : '') +
+  (innerWidth < 1280 || innerHeight < 760 ? 'Laptop'
   : innerWidth / innerHeight > 2.05 ? 'Ultrawide'
-  : innerWidth >= 1900 && innerHeight >= 1000 ? 'Large' : 'Desktop';
+  : innerWidth >= 1900 && innerHeight >= 1000 ? 'Large' : 'Desktop');
 
 function readLayout(size) {
   let data;
@@ -81,6 +82,8 @@ export function installDeskLayout(ui) {
   const pieces = Object.keys(PIECES).map(id => document.getElementById(id)).filter(Boolean);
   let size = bucket(), state = readLayout(size), editor = null, queued = false;
   const panel = document.getElementById('sidepanel');
+  const combo = document.getElementById('manual-combo');
+  const pause = document.getElementById('auto-pause');
   const current = () => state.profiles[state.selected];
 
   function draw() {
@@ -88,7 +91,8 @@ export function installDeskLayout(ui) {
     if (!media.matches) return;
     const p = current(), boxes = {};
     // Read all the geometry together. No measurements run on game frames.
-    const protectedBoxes = [panel, document.getElementById('desk-stats-pin'), document.getElementById('wave-hud')]
+    const protectedBoxes = [panel, document.getElementById('desk-stats-pin'), document.getElementById('wave-hud'),
+      ...(root.classList.contains('world-3d') ? [combo, pause] : [])]
       .map(boxOf).filter(Boolean);
     const moving = [];
     for (const el of pieces) {
@@ -117,6 +121,7 @@ export function installDeskLayout(ui) {
       el.style.setProperty('--desk-dy', dy + 'px');
     }
     editor?.paint(boxes);
+    if (root.classList.contains('world-3d')) ui.lane?.placeSoon?.();
   }
   function schedule() {
     if (!queued && media.matches) { queued = true; requestAnimationFrame(draw); }
@@ -138,7 +143,7 @@ export function installDeskLayout(ui) {
   }
   if (typeof ResizeObserver === 'function') {
     const resize = new ResizeObserver(schedule);
-    for (const el of [...pieces, panel, document.getElementById('minimap-dock')]) if (el) resize.observe(el);
+    for (const el of [...pieces, panel, combo, pause, document.getElementById('minimap-dock')]) if (el) resize.observe(el);
   }
   function screenChanged() {
     const next = bucket();
@@ -149,6 +154,7 @@ export function installDeskLayout(ui) {
     }
     apply();
   }
+  ui.refreshDeskView = screenChanged;
   media.addEventListener('change', screenChanged);
   window.addEventListener('resize', screenChanged);
   ui.openDeskLayout = () => {
