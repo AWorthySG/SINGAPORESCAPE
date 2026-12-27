@@ -1,5 +1,6 @@
 /* The Compact preset only changes the world HUD. Panel text, the bag,
-   drag-to-aim, the virtual stick, and skill hit boxes stay full size. */
+   drag-to-aim and the original HUD remain available. Each thumb action
+   has a target at least 44px across, including in short landscape. */
 #phone-mode, #phone-route, #phone-pocket, #phone-links, #phone-more-label { display: none; }
 
 @media (pointer: coarse) {
@@ -94,6 +95,7 @@
     justify-items: center;
     align-items: center;
     flex: 0 0 var(--field-tab);
+    min-width: 0;
     width: var(--field-tab);
     height: 48px;
     gap: 1px;
@@ -363,8 +365,7 @@
   }
 
   /* Keep only the live minimap and a Travel handle on the field. */
-  #game-root.phone-compact #minimap-panel:not(.collapsed),
-  #game-root.phone-compact[data-phone-vitals] #minimap-panel:not(.collapsed) {
+  #game-root.phone-compact #minimap-panel:not(.collapsed) {
     --hud-map-size: var(--field-map);
     position: fixed;
     inset: var(--hud-top) var(--hud-right) auto auto;
@@ -375,6 +376,9 @@
   }
   #game-root.phone-compact #minimap-panel > :is(#region-label, #minimap-dock, #view-3d, #view-actions,
       #photo-btn, #sgphone-button, #island-toggle, #home-btn, #minimap-zoom, #daynight-badge),
+  /* A live route, task or event normally reopens the dock. Keep it in
+     Travel even when the player has deliberately folded the map. */
+  #game-root.phone-compact #minimap-panel.collapsed > #minimap-dock,
   #game-root.phone-compact #minimap-panel.collapsed #region-label:not(:empty),
   #game-root.phone-compact #minimap-panel:not(.collapsed) > #minimap-collapse { display: none; }
   #game-root.phone-compact #minimap-panel.collapsed > #minimap-collapse {
@@ -541,6 +545,17 @@
 /* A matched pair of small illustrated launchers above the resting stick.
    A player-positioned Quick Actions grip keeps its saved coordinates. */
 @media (pointer: coarse) {
+  /* Keep the tappable rectangle at the button size. A wider, invisible
+     toolbar here would intercept taps on the field next to More. */
+  #game-root.phone-compact #centre-hud #quickbar {
+    width: max-content;
+    height: max-content;
+    max-width: none;
+    gap: 0;
+    box-shadow: none;
+    background: none;
+    border: 0;
+  }
   #game-root.phone-compact:not(.custom-touch-layout) #quickbar,
   #game-root.phone-compact #phone-mode {
     position: fixed;
@@ -805,9 +820,8 @@
     margin: 0;
   }
   #game-root.phone-compact #phone-pocket #auto-seg .auto-pill { width: 100%; min-height: 46px; }
-  #game-root.phone-compact #phone-pocket #auto-seg #play-hud { flex-wrap: wrap; }
-  #game-root.phone-compact #phone-pocket #auto-seg #play-hud .ph-rested { font-size: 14px; }
   #game-root.phone-compact #phone-pocket #auto-seg #play-hud {
+    flex-wrap: wrap;
     grid-area: 2 / 1 / 3 / -1;
     padding: 0;
     min-width: 0;
@@ -986,7 +1000,6 @@
 }
 @media (pointer: coarse) and (max-width: 350px) {
   /* Avoid stealing a tap intended for the target button on a short row. */
-  #game-root.phone-compact:not(.custom-touch-layout) #joystick::after { inset: -6px; }
 }
 
 /* Situational controls must not land on either launcher. Merchant orders
@@ -1007,6 +1020,25 @@
     right: var(--hud-right);
   }
   #game-root.phone-compact #ability-bar > #companion-order img { display: none; }
+  /* The full target remains on the world label and accessible name.
+     Let the verb and a single line of the noun fit beside other skills. */
+  #game-root.phone-compact #interact-btn .ib-verb {
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  #game-root.phone-compact #interact-btn .ib-noun {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11px;
+    line-height: 1.12;
+  }
+  #game-root.phone-compact #interact-btn .ib-icon { pointer-events: none; }
+  #game-root.phone-compact #interact-btn.has-icon { padding: 12px 1px 1px; }
+  #game-root.phone-compact #interact-btn.has-icon .ib-icon { top: -5px; }
+  #game-root.phone-compact #joystick::after { inset: -5px; }
   #game-root.phone-compact #centre-hud #combat-resources .orb :is(#prayer-orb-value, #spec-orb-value) {
     justify-self: center;
   }
@@ -1108,11 +1140,11 @@
     left: auto;
     right: calc(var(--hud-right) + 90px);
   }
-  #game-root.phone-compact.field-tiny:not(.pvp-scene) #ability-bar > #companion-order {
+  #game-root.phone-compact.field-side-order:not(.pvp-scene) #ability-bar > #companion-order {
     left: calc(var(--hud-left) + 112px);
     bottom: calc(var(--auto-b) + 1px);
   }
-  #game-root.phone-compact.field-tiny.left-handed #ability-bar > #companion-order {
+  #game-root.phone-compact.field-side-order.left-handed #ability-bar > #companion-order {
     left: auto;
     right: calc(var(--hud-right) + 112px);
   }
