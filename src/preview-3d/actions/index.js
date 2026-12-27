@@ -14,7 +14,10 @@ import { paladin,knight,lancer,halberdier } from './orders.js';
 
 import { juggernaut,berserker,corsair } from './heavy.js';
 
+import { brawler,monk,merchant } from './martial.js';
+
 const catalogue={
+  brawler,monk,merchant,
   juggernaut,berserker,corsair,
   paladin,knight,lancer,halberdier,
   swordsman,rogue,samurai,gladiator,

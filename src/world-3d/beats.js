@@ -24,7 +24,7 @@ function sequence(beats) {
 // passive extra strike still comes from the original single release.
 const repeated={dinner_rush:3,finishing_cut:3,overtime:2,never_skip_leg_day:1,
   queue_marshal_b:2,karung_guni_b:3,assassinate:3,cutlass_flurry:3,sea_legs:2,berserk_rage:2,
-  champions_wrath:3,iron_tempest:3,phalanx:4,rampage:4,rend:2,twin_fists:2};
+  champions_wrath:3,iron_tempest:3,phalanx:4,rampage:4,rend:2,adrenaline_rush:2,twin_fists:2};
 const multi=[null,null,[.355,.672],[.262,.509,.753],[.222,.417,.613,.807],[.199,.354,.507,.66,.811]];
 export function actionBeats(id,beats,count){
   if(!id||!Object.hasOwn(repeated,id))return beats;
