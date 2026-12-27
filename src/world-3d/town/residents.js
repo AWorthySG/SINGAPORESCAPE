@@ -1,5 +1,11 @@
 import { badge, bead, gold, ink, leather, loop, pearl, rigid, sides, skin, smile } from '../../preview-3d/models/figure.js';
-import { headwear, flower } from '../../preview-3d/models/headwear.js';
+import { specialCoat,trimCoat } from './marketDress.js';
+import { fit,finishing,foldedTowel } from './counter.js';
+import { localHead, villageDress } from './costume.js';
+import { portDress } from './portDress.js';
+import { fieldTrips } from './fieldTrips.js';
+import { lucky } from './lucky.js';
+import { worthling } from '../../preview-3d/models/company.js';
 import { shade } from '../creatures/shapes.js';
 import { human } from './heads.js';
 import { defend } from './guard.js';
@@ -13,25 +19,16 @@ function outfit(m,s,guard) {
   if (s.skin) human(m,s,guard);
   else {
     smile(m);
-    if (cap==='halo') m.group(0,1.619,0,0,()=>loop(m,0,0,0,.238,.234,.032,gold),1,1.57);
-    else headwear(m,extra==='specs'?'kopitiam_barista':s.id,[dark,c,trim,cap==='grey'?'bun':cap]);
-    if (['bun','wreath','flower','curls','grey'].includes(cap)) {
-      const hair=cap==='grey'?0xaaa0a2:0x392634;
-      m.ellipsoid(0,1.177,-.154,.371,.308,.29,hair,11,6);
-      for (let i=-5;i<6;i++) {
-        const a=i*.296, frizz=cap==='curls'?.04*(i%2):0;
-        m.ellipsoid(.363*Math.sin(a),1.388-.225*Math.abs(Math.sin(a))**3+frizz,.222*Math.cos(a)-.056,
-          .096,.097,.147,hair,7,4);
-      }
-      if (cap!=='curls'&&cap!=='grey') flower(m,-.295,1.337,.218,.111,trim);
-    }
+    localHead(m,s);
   }
+  if(fit(m,s)||specialCoat(m,s))return;
   const skirt=!guard&&['apron','brocade','checks','star'].includes(extra);
-  const waist=guard?.327:s.skin?.342:.424;
+  const waist=s.skin?(guard?.334:.342):.418;
   const r=waist+.032,bottom=skirt?.169:guard?.307:.252;
-  m.lathe([[bottom,waist,waist*.88,ink],[bottom+.027,r,r*.91,dark],
-    [.352,waist,waist*.91,c],[.55,r,r*.902,c],[.698,r,r*.902,trim,0,.052],
-    [.759,r+.018,r*.928,dark,0,.044],[.794,r,r*.92,c],[.811,waist*.766,waist*.79]],16);
+  const hem=skirt?waist:waist*.861;
+  m.lathe([[bottom-.017,hem,hem*.89,ink],[bottom+.012,hem+.012,hem*.91,dark],
+    [.352,waist+.006,waist*.93,c],[.55,r,r*.902,c],[.698,r,r*.902,trim,0,.052],
+    [.759,r+.018,r*.928,dark,0,.044],[.794,r,r*.92,c],[.811,waist*.766,waist*.79]],20,true);
   // The camera spends as much time behind a host as in front.
   const q=.924*r;
   if (guard) {
@@ -95,17 +92,27 @@ function outfit(m,s,guard) {
     if (extra==='quiver') for (let i=-1;i<=1;i++) m.rod(i*.101,.841,-.428,i*.161,1.162,-.463,.022,gold);
     if (extra==='scuba') for (const d of sides) m.frustum(.131*d,.632,-.527,.117,.117,.617,gold,11);
   }
+  villageDress(m,s,r);
+  finishing(m,s);
+  trimCoat(m,s);
+  if(s.skin)portDress(m,s,r);
+  else fieldTrips(m,s);
   if (extra==='bow') for (const d of sides) m.ellipsoid(.077*d,.698,r*.946,.079,.053,.041,trim,9,4);
   if (!s.skin&&extra==='moustache') for (const d of sides) {
     m.group(d*.078,.929,.407,0,()=>m.ellipsoid(0,0,0,.078,.037,.023,0x705351,8,4),1,0,-d*.321);
   }
 }
 
+const sideLoad=new Set(['farmer','life_ah_huat','life_faridah','story_messenger','rq_goh','town_marina_maya','town_transit_suhana','town_ubin_hassan']);
+const rightHand=new Set(['town_kampong_rani','town_transit_mala','town_punggol_han','banker','shopkeeper','jade_merchant','life_hiker','mage','slayer_master',
+  'mercenary_duellist','mercenary_sellsword','skills_tutor','rq_keeper_hui','rq_rajoo','rq_osman',
+  'town_chinatown_jia_min','town_chinatown_xiu','town_kampong_rahim','town_transit_arun','transit_caretaker']);
 function body(m,s,p) {
   const {swing,walk,step,t,hit,calling,hurt}=p;
   const guard=s.id.startsWith('watch_')||s.id.startsWith('mercenary_')&&s.trade!=='fists';
-  const cloth=s.cloth,trim=s.trim;
-  const fat=!s.skin;
+  const cloak=['mage','light_priestess','shadow_broker','life_hiker','mercenary_duellist','farmer'].includes(s.id);
+  const cloth=cloak?skin:s.cloth,trim=cloak?skin:s.trim;
+  const fat=!s.skin,ranger=s.id==='rq_ranger_siti';
   const wave=calling?Math.sin(t*16)*.13:0;
   const gait=Math.cos(t*14)*walk;
   const talk=!!p.gesture&&!walk&&!swing&&!calling;
@@ -116,8 +123,13 @@ function body(m,s,p) {
   for (const d of sides) {
     const k=Math.max(0,d*gait)*.087, z=d*step*.139;
     m.rod(.146*d,.336,0,.167*d,.113+k,z,.087,ink,7);
-    m.ellipsoid(.167*d,.087+k,z+.019,.109,.084,.134,guard?ink:leather,8,4);
-    if (guard) m.frustum(.161*d,.146+k,z,.104,.105,.028,trim,8);
+    m.ellipsoid(.167*d,.087+k,z+.019,fat?.136:.116,.083,fat?.164:.139,guard?ink:fat&&!ranger?0xffd699:leather,12,6);
+    if (guard||s.skin||ranger) {
+      m.frustum(.161*d,.154+k,z,.104,.098,.094,guard?ink:0x472b35,8);
+      m.frustum(.161*d,.181+k,z,.108,.109,.026,guard?trim:0xb87740,8);
+      m.ellipsoid(.169*d,.039+k,z+.026,ranger?.137:.118,.039,ranger?.172:.144,ink,10,4);
+      if(ranger)m.block(.168*d,.138+k,z+.099,.093,.041,.028,0xc58346,.011);
+    }
   }
   const bob=.016*Math.sin(t*3.4)+Math.abs(step)*.046;
   m.group(0,bob,.102*hit,turn,()=>{
@@ -125,31 +137,60 @@ function body(m,s,p) {
     const arm=(d,hand)=>{
       const shoulder= d*(fat?.388:.319);
       const elbow=[d*(fat?.47:.395),.49+.56*(hand[1]-.47),.12+.21*hand[2]];
-      m.rod(shoulder,.673,.032,...elbow,.108,cloth,7);
+      if(cloak&&hand[1]<.782){
+        if(Math.hypot(hand[0],hand[2])>.546)m.rod(shoulder,.691,.091,...hand,.072,skin,8);
+        m.ellipsoid(...hand,.105,.122,.105,skin,11,7);
+        return;
+      }
+      m.rod(shoulder,.673,.032,...elbow,.102,cloth,8);
+      m.ellipsoid(...elbow,.102,.102,.102,cloth,8,5);
       m.ellipsoid(shoulder,.684,.024,.124,.111,.131,guard?trim:cloth,8,4);
-      m.rod(...elbow,...hand,.082,guard?leather:trim,7);
-      const cuff=hand.map((v,i)=>.689*v+.311*elbow[i]);
-      m.ellipsoid(...cuff,.09,.081,.087,guard?gold:shade(trim,1.24),7,4);
-      m.ellipsoid(...hand,.094,.101,.096,s.skin||skin,8,5);
+      const sleeve=s.extra==='apron'||s.extra==='bow'||s.id==='hawker'?s.skin||skin:trim;
+      m.rod(...elbow,...hand,.076,guard?leather:sleeve,8);
+      const cuff=k=>hand.map((v,i)=>k*v+(1-k)*elbow[i]);
+      m.rod(...cuff(.402),...cuff(.558),.084,guard?gold:shade(sleeve,1.087),8);
+      m.ellipsoid(...hand,.099,.108,.102,s.skin||skin,10,6);
+      m.ellipsoid(hand[0]-d*.068,hand[1]+.028,hand[2]+.022,.046,.054,.054,s.skin||skin,7,4);
     };
     if (guard) defend(m,s,arm,p);
     else if (carries(s.trade)) {
-      const y=.526+.009*Math.cos(t*2.6),z=fat?.613:.532;
-      arm(-1,[-.242,y-.046,z]);
-      arm(1,greeting||[.242,y-.046,z]);
-      m.group(greeting?-.116:0,y,z,0,()=>rigid(m,'load/'+s.id,g=>cargo(g,s)),1,0,calling?-.194:0);
+      const y=.547+.009*Math.cos(t*2.6),z=fat?.601:.527;
+      const side=sideLoad.has(s.id)&&!greeting;
+      const center=side?.343:greeting?-.116:0;
+      const top=s.id==='life_faridah'?y-.117:y+(side?.109:0);
+      arm(-1,side?[-.457,.636,.246]:[-.242,y-.046,z]);
+      const hold=s.id==='life_faridah'?[center,top+.268,z]:[side?.421:.242,top-.046,z-.025];
+      arm(1,greeting||hold);
+      m.group(center,top,z,0,()=>rigid(m,'load/'+s.id,g=>cargo(g,s)),side?.994:1.158,0,calling?-.194:0);
     } else {
-      const a=s.trade==='tarik',salute=s.trade==='salute';
-      const hand=[-.494+.163*hit,(a?.891:.605)+.047*step+.091*hit,.322+.327*hit];
-      arm(-1,hand);
-      arm(1,greeting||(salute?[.477,1.206+wave,.246]:[.461,.583-.061*step,.211]));
-      m.group(...hand,-.317+.563*hit,()=>rigid(m,'prop/'+s.id,b=>tool(b,s)),1,.136*step+1.211*hit,a?-.429:-.073);
+      const a=s.trade==='tarik',salute=s.trade==='salute',perch=s.trade==='bird';
+      const staff=['staff','sword','key','whistle','bell','paddle','broom','stick','rod','pump','wrench','trowel','ladle','hammer','jade','telescope','lantern','lamp','spray','spatula','bird','lens','seedling','violin','bow','castnet','cable','bicycle','coral','stool'].includes(s.trade);
+      const hand=[-(staff?.559:.503)+.163*hit,(perch?.81:a?.891:s.trade==='bell'?.774:.605)+.047*step+.091*hit,(fat?.455:staff?.423:.342)+.327*hit];
+      const free=greeting||(salute?[.477,1.206+wave,.246]:[.461,.583-.061*step,.211]);
+      if(!greeting&&s.id==='light_priestess'){
+        hand.splice(0,3,-.077,.579,.449);
+        free.splice(0,3,.077,.579,.449);
+      }
+      const side=rightHand.has(s.id)?1:-1;
+      hand[0]*=-side;
+      arm(side,hand);
+      free[0]*=-side;
+      arm(-side,free);
+      if(s.id==='hawker')m.group(...free,.26,()=>rigid(m,'prop/hawker/towel',foldedTowel),1.25);
+      m.group(...hand,.073+.563*hit,()=>rigid(m,'prop/'+s.id,b=>tool(b,s)),perch?1.327:s.trade==='violin'?1.436:staff?1.19:1.061,.136*step+1.211*hit,a?-.429:staff?.144:-.073);
     }
   },1,.136*hit-.137*hurt+accent*.027,calling?.071:talk&&p.gesture==='ask'?-.062*accent:0);
 }
 
 const actors=new Map();
 export function townModel(id) {
+  if(actors.has(id))return actors.get(id);
+  if(id==='life_lucky'||id==='aworthling'){
+    const dog=id==='life_lucky';
+    const actor={name:id,w:dog?1.123:1.03,h:dog?.876:1.643,draw:dog?lucky:worthling};
+    actors.set(id,actor);
+    return actor;
+  }
   const spec=portrait(id);
   if (!spec) return null;
   if (!actors.has(id)) actors.set(id,{

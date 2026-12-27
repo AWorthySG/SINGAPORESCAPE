@@ -47,36 +47,37 @@ export function visor(m,id) {
 export function crest(m,id) {
   if(id==='lancer') {
     m.frustum(0,1.615,0,.11,.078,.104,steel,12);
-    m.frustum(0,1.661,0,.082,.089,.049,silver,12);
+    m.frustum(0,1.66,0,.087,.102,.049,silver,12);
+    // Soft, overlapping locks bend forward before trailing over the nape.
     for(let j=-3;j<=3;j++) {
-      const x=j*.033;
-      const c=j%2?0x225fc8:j<0?0x142c9a:0x3980ef;
-      m.curve([[x*.35,1.648,0,.031,0x144187],[x,1.792,-.037,.051,c],
-        [x+.034,1.841-.009*j*j,-.169,.054,c],[x+.137,1.778,-.314,.05,c],
-        [x+.192,1.696-.011*j*j,-.414,.028,c],[x+.235,1.687-.013*j*j,-.486,.001]],7);
+      const x=j*.043, high=1.948-.011*j*j, end=.363+x;
+      const c=[0x1640ac,0x285bdb,0x3683f5,0x2657cf,0x174bbc,0x1a42ad,0x162c80][j+3];
+      m.curve([[x*.35,1.647,0,.032,0x142762],[x,1.785,.047,.063,c],
+        [x+.043,high-.027,.023,.063,c],[x+.154,high,-.085,.072,c],
+        [x+.238,high-.066,-.173,.06,c],[end-.035,1.775-.011*j*j,-.232,.047,0x143687],
+        [end+.042,1.752-.009*j*j,-.271,.001]],8);
     }
+    m.curve([[-.088,1.742,.099,.001,0x8bcffa],[-.077,1.851,.104,.015,0x8bcffa],
+      [-.035,1.909,.076,.011,0x66a9fa],[.052,1.958,.015,.001]],6);
     return;
   }
-  for(let j=-2;j<=2;j++){
-    const a=j*.295;
-    m.group(0,1.435,0,0,()=>{
-      m.block(0,.192,0,.167,.063,.097,0xa7541d,.019);
-      m.block(0,.211,0,.179,.045,.102,gold,.011);
-    },1,a);
+  // The transverse horsehair fans out from a continuous bronze comb.
+  const point=(j,r,z)=>[r*Math.sin(j*.109),1.449+r*Math.cos(j*.109),z];
+  for(let j=-7;j<7;j++){
+    for(const d of sides){
+      m.quad(point(j,.132,d*.058),point(j+1,.132,d*.058),
+        point(j+1,.227,d*.066),point(j,.227,d*.066),d>0?gold:brass);
+      m.rod(...point(j,.222,d*.065),...point(j+1,.222,d*.065),.019,gleam,6);
+    }
   }
-  // Red horsehair splays across the crest at the top. Its broad side
-  // remains visible when the player faces forward.
-  for(let j=-7;j<=7;j++) {
-    const colour=j%2?0xf34141:0xc11129;
-    const u=j*.104;
-    m.group(0,1.474,0,0,()=>{
-      m.group(0,.205,0,0,()=>{
-        m.sweep([[0,-.037,0,.035,0x95152b],[0,.07,0,.042,colour],
-          [0,.194,0,.047,colour],[0,.218-.01*Math.abs(j),0,.032,0xff7846],
-          [0,.229-.01*Math.abs(j),0,0]],7);
-      },1,0,-u*.81);
-    },1,u*.428-.297);
+  for(let j=-7;j<=7;j++){
+    const c=j%2?0xd80e27:0xef243c;
+    m.sweep([[...point(j,.176,0),.042,0x95142d],[...point(j,.286,.005),.056,c],
+      [...point(j,.397,-.003),.065,c],[...point(j,.458,-.025),.057,j%2?0xff4645:0xf02a35],
+      [...point(j,.487,-.031),.032,0xff7951],[...point(j,.493,-.033),0]],8,true);
   }
+  m.block(0,1.577,.199,.078,.181,.113,brass,.014);
+  m.block(0,1.581,.243,.063,.166,.044,gold,.009);
 }
 
 export function ridge(m,id) {
@@ -135,24 +136,27 @@ export function enchanted(m,witch,main,dark) {
     m.quad(brim(i,j),brim(i+1,j),brim(i+1,j+1),brim(i,j+1),[dark,brass,gold,dark,main][j]);
   m.lathe([[.022,.368,.346,dark],[.047,.372,.349,brass],[.058,.369,.344,gold],
     [.108,.348,.322,gleam],[.12,.343,.319,dark],[.142,.325,.309,main],
-    [.241,.26,.232,main,-.013,0,.037*d],[.323,.181,.172,main,-.018,0,.119*d],
-    [.371,.111,.126,main,-.026,0,.18*d],[.387,.021,.013,main,-.026,0,.223*d],
-    [.388,0,0]],24,true);
-  m.curve([[.134*d,.275,-.041,.119,main],[.223*d,.31,-.034,.091,main],
-    [.322*d,.284,-.024,.063,main],[.385*d,.171,.018,.027,dark],[.39*d,.135,.027,.011]],12);
-  const location=witch?[-.081,.241,.237]:[.399,.158,.09];
+    [.248,.251,.232,main,-.013,0,.021*d],[.349,.176,.165,main,-.018,0,.089*d],
+    [.407,.101,.11,main,-.026,0,.144*d],[.423,.042,.051,main,-.026,0,.207*d],
+    [.427,0,0,main,-.026,0,.209*d]],24,true);
+  m.curve([[.094*d,.291,-.036,.115,main],[.21*d,.345,-.029,.089,main],
+    [.338*d,.292,-.01,.061,main],[.424*d,.18,.038,.031,dark],[.449*d,.131,.077,.012]],12);
+  // The two shapes use different seams, following the direction of the fold.
+  m.curve([[-.218*d,.132,.236,.004,dark],[-.165*d,.202,.213,.011,dark],
+    [-.076*d,.332,.139,.01,dark],[.013*d,.383,.103,.003,dark]],5);
+  const location=witch?[-.081,.241,.237]:[.459,.153,.115];
   m.group(...location,0,()=>{
     badge(m,0,0,0,.134,brass,5);
     badge(m,0,.006,.012,.116,gold,5);
     bead(m,0,.005,.055,.027,gleam);
   },witch?.72:1.026);
   if(!witch) {
-    m.rod(.39,.178,.022,.403,.176,.091,.016,gold);
+    m.rod(.42,.174,.036,.458,.15,.114,.016,gold);
     badge(m,-.123,.162,.28,.04,gold,5);
     badge(m,.067,.221,.246,.029,gold,4);
   }else{
-    m.rod(-.388,.147,.023,-.405,.082,.061,.011,gold,6);
-    bead(m,-.404,.079,.06,.029,gleam);
+    m.rod(-.446,.144,.074,-.439,.082,.092,.011,gold,6);
+    bead(m,-.439,.079,.092,.029,gleam);
     badge(m,.106,.182,.287,.03,gold);
   }
   for(const s of sides) {

@@ -152,7 +152,8 @@ function sixPoint(m,r,metal,c) {
   m.rod(0,0,.009,0,0,.025,r*.2,ink,10);
 }
 export function fieldGear(m,id,[shade,cloth,rim]) {
-  m.group(0,.553,-.411,Math.PI,()=>{
+  // The dancer's bow fastens the loose hair over the sash.
+  m.group(0,.553,id==='dancer'?-.507:-.411,Math.PI,()=>{
     switch(id){
       case 'pistoler': bandolier(m); break;
       case 'sniper': sniper(m); break;

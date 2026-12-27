@@ -53,9 +53,15 @@ function hide(m,p,s,chip){
       if(chip&&i===1)continue;
       const z=.139*j-.026,x=.219*i,y=.189-.092*Math.abs(i)-.018*j*j;
       m.ellipsoid(x,y,z,.153,.17,.139,j%2?slate:mineral,8,4);
-      if(!i)quartz(m,x,y+.092,z,1-.138*Math.abs(j),.28*Math.sin(3*j));
+      if(!i)quartz(m,x,y+.133,z,1.206-.138*Math.abs(j),.28*Math.sin(3*j));
       else if(!m.coarse)m.rod(x+.104*i,y-.112,z+.118,x+.148*i,y+.017,z+.031,.01,ice,5);
     }
+  }
+  if(!chip&&s.festival)for(const d of sides)for(let i=0;i<4;i++){
+    const hue=[0x5d52b1,0x4390d7,0x229fbb,0x59d699][i];
+    m.curve([[d*.167,.197-i*.011,.079,.042,hue],[d*(.279-.031*i),.128-.023*i,-.139,.059,hue],
+      [d*(.326-.037*i),.095-.039*i,-.319,.045,hue],[d*.282,.188-i*.036,-.574,.014,hue],
+      [d*.217,.254-i*.047,-.621,.002,cream]],8);
   }
   if(s.king||s.wheat||s.grass){
     for(let i=-3;i<=2;i++){
@@ -67,6 +73,10 @@ function hide(m,p,s,chip){
     }
   }
   for(const d of sides){
+    if(s.bull&&!chip)for(let j=0;j<4;j++){
+      m.curve([[.182*d,.216,.129-.087*j,.042,c],[.291*d,.176,.14-.087*j,.06,s.grass?acorn:0x443537],
+        [.337*d,.097,.131-.087*j,.029,s.grass?amber:0x765445],[.369*d,.044,.061-.087*j,.003,straw]],7);
+    }
     if(s.bull)for(let i=0;i<3;i++)for(let j=-1;j<2;j++){
       const x=d*(.264-.051*i+.066*(j===0)),y=.073*i-.031,z=.16*j-.068;
       if(s.grass){
@@ -210,6 +220,16 @@ export function hoof(m,p) {
   const high=y+(s.deer?.223:s.bull?.154:.117)-velocity;
   const front=.207+lean;
   m.curve([[0,y-.067,.038,.189,p.c],[0,y+.113,.159,.191,p.c],[0,high,front,.19,p.c]],11);
+  if(p.art==='lair_kranji_buffalo_king'){
+    for(const d of sides){
+      for(let j=0;j<5;j++) {
+        const u=j*.051;
+        m.curve([[.206*d,high-.129,front-u,.044,brass],
+          [.298*d,high-.164,front-u,.051,gold],[.324*d,high-.255-.037*p.beat,front-u,.003,gleam]],7);
+      }
+    }
+    m.group(0,high-.278,front+.272,0,()=>bell(m,0,-.113,0,.084,gold),1,-.121,.234*p.step);
+  }
   if(s.deer||s.bull||s.wheat)collar(m,s,high-.136,front);
   const tilt=p.prep*(s.deer?.149:.318)-p.drive*(s.bull?.166:.244);
   m.group(0,high,front,.088*rhythm-.091*p.drive,()=>{
@@ -220,6 +240,11 @@ export function hoof(m,p) {
     else target(false);
     if(s.deer)joint(m,p,2,.228,.366,-.1,.233,chip=>antlers(m,p,s,chip));
     else if(s.bull){
+      if(p.art==='lair_kranji_buffalo_king'&&!p.maim)for(const d of sides){
+        m.curve([[.172*d,.109,.012,.072,0x996121],[.31*d,.131,.027,.083,0xf8b728],
+          [.433*d,.249,.086,.064,gold],[.401*d,.376,.103,.019,gleam],
+          [.312*d,.38,.141,.002,cream]],10);
+      }
       const horns=chip=>sculpture(m,p.key+'/horns/'+chip,q=>bullHorns(q,p,s.grass,chip));
       if(s.grass)horns(p.arm);
       else joint(m,p,1,.433,.151,.024,.154,horns);

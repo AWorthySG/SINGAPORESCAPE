@@ -1,3 +1,5 @@
+import { bloomHead,mangroveRoots } from './mangroveBloom.js';
+import { throat } from './belly.js';
 import { rig,joint,bead,sides,shade,dark,gleam,cream,gold,wood } from './forms.js';
 
 const leaf=0xd5eb4d,green=0x91bf26,light=0xf3fb83,rind=0x58812a;
@@ -7,13 +9,14 @@ function knot(m,a,z,d){
   const bend=.051*d;
   m.curve([[a,.341,z-.22,.027,wood],[a,.387,z-.162,.038,root],[a,.336,z-.042,.046,root],
     [a+bend,.22,z,.032,root],[a-.005,.107,z+.021,.021,wood],
-    [a+.015,.039,z+.048,.004,wood]],9);
+    [a+.015,.039,z+.048,.012,wood]],9);
   m.curve([[a+bend,.221,z,.032,root],[a+d*.111,.158,z-.037,.025,root],
     [a+d*.143,.064,z-.051,.021,wood],[a+d*.181,.033,z-.047,.006,wood]],7);
   m.curve([[a,.386,z-.137,.011,gold],[a,.318,z+.001,.01,0xf7b346],
     [a+bend,.216,z+.026,.007,root],[a,.142,z+.043,.001,wood]],5);
 }
 function base(m,p,chipped){
+  if(p.art==='lair_mangrove_hydra')return mangroveRoots(m,chipped);
   const {step}=p;
   const rows=[];
   for(let i=0;i<=56;i++){
@@ -22,7 +25,7 @@ function base(m,p,chipped){
     const x=u*Math.sin(a),z=.813*u*Math.cos(a);
     const y=.118+.212*t+.021*Math.sin(.829*a)*t+.015*Math.cos(a)*step;
     const tone=t<.46?0x63912d:green;
-    rows.push([x,y,z,r,tone]);
+    rows.push([x,y,z,r*Math.min(1,t*26,(1-t)*26),tone]);
     if(i%2||i>49)continue;
     const damage=chipped&&(i%3===1);
     const outer=u+.066;
@@ -35,7 +38,8 @@ function base(m,p,chipped){
   m.ellipsoid(0,.091,0,.489,.091,.409,flax,16,7);
   m.ellipsoid(0,.213,-.038,.374,.156,.329,green,13,7);
   for(const d of sides){
-    knot(m,d*.276,.347,d);
+    knot(m,d*.283,.422,d);
+    if(!chipped&&d===-1)knot(m,.049,.451,d);
     m.group(0,.017,0,d*2.147,()=>knot(m,d*.22,.365,d),.856);
   }
 }
@@ -69,8 +73,9 @@ function head(m,p,index){
   const centre=index===0;
   const noise=Math.sin(p.t*(p.rage?4.84:3.94)+index*2.2);
   const bite=Math.max(0,1-Math.abs(p.swing-.54-index*.088)*4.969)*(p.maim?.487:1);
+  const orchard=p.art==='lair_mangrove_hydra';
   const lean=bite*.181+.033*noise-.041*p.prep;
-  const x=index*(.358+.039*p.prep)+noise*.029;
+  const x=index*((orchard?.383:.357)+.039*p.prep)+noise*.029;
   const y=(centre?.927:.701)+.033*noise-.098*bite+.021*p.prep;
   const z=(centre?-.062:.091)-.042*index+lean;
   const skin=shade(p.c,centre?1.044:1.016);
@@ -79,13 +84,9 @@ function head(m,p,index){
     [index*.231,.494+.041*centre,.001,.093,green],
     [x*.927,y*.819,z*.421,.099,skin],[x,y,z,.103,skin],
   ];
-  m.curve(neck,13);
-  m.curve(neck.map(([a,b,c,r])=>[a,b,c+.044,r*.691,flax]),10);
-  for(let i=1;i<=3;i++){
-    const [a,b,c]=neck[i];
-    m.ellipsoid(a,b,c+.088,.052,.021,.022,0xfff2ad,10,5);
-  }
-  m.group(x,y,z,.16*index+.057*noise,()=>{
+  throat(m,neck,flax);
+  m.group(x,y,z,(orchard?.417:.16)*index+.057*noise,()=>{
+    if(orchard)return bloomHead(m,p,bite,centre);
     m.ellipsoid(0,0,0,.192,.156,.16,skin,15,10);
     m.ellipsoid(0,-.051,.052,.191,.112,.128,skin,14,9);
     m.ellipsoid(0,-.098,.046,.15,.078,.106,flax,12,7);
@@ -107,7 +108,7 @@ function head(m,p,index){
       mouth(m,p,bite,p.maim);
       vine(m,p,p.spent);
     }
-  },centre?1.155:.969,-.009+.294*bite-.197*p.prep,index*.175+.034*noise);
+  },centre?1.155:.969,(orchard?-.119:-.009)+.294*bite-.197*p.prep,index*.175+.034*noise);
 }
 function hydra(m,p){
   joint(m,p,0,.179,.253,.281,.149,chip=>base(m,p,chip));

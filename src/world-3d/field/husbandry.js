@@ -1,18 +1,21 @@
+import {hive} from './apiaries.js';
+import {enclosure} from './pens.js';
 import { bird } from '../life/birds.js';
 import { kite } from '../../preview-3d/models/kite.js';
 import { FARM_BY_ID } from '../../data/kampongkeeping.js';
 import { avian } from '../creatures/aviary.js';
 import { pasture, groveMammal } from '../creatures/forest.js';
 import { eye } from '../creatures/shapes.js';
-import { wood, teak, jute, ink, red, cedar, gold, lime, jade, ocean, glass, pink, pearl, pigment,
-  stones, board, rosette, sides, bead, loop, badge, blossom, plantPot } from './details.js';
+import { wood, teak, jute, ink, red, cedar, gold, lime, jade, ocean, grape, glass, pink, pearl, pigment,
+  stones, board, rosette, sides, bead, loop, blossom, plantPot } from './details.js';
 
-function fenced(m,id,state,lod) {
+function fenced(m,id,state,lod,home) {
   const water=id==='koi'||id==='ducks';
-  const c=water?glass:lime;
+  const c=water?glass:id==='phoenix'?0x9e3d1e:id==='buffalo'||id==='hens'||id==='argus'?0xd9a256:lime;
   const rare=/qilin|phoenix/.test(id),r=.596;
   m.ellipsoid(0,.045,0,r,.124,.471,c,14,5);
-  for (let i=0;i<10;i++) {
+  enclosure(m,id,home,lod);
+  if(!water&&id!=='phoenix')for (let i=0;i<10;i++) {
     const a=i*.6283,x=r*Math.sin(a),z=.472*Math.cos(a),h=.319-.113*Math.cos(a);
     m.frustum(x,h*.47,z,.042,.04,h,rare?pearl:cedar,6);
     bead(m,x,h,z,.054,rare?gold:wood);
@@ -60,31 +63,6 @@ function herd(m,id,t) {
   }
 }
 
-function hive(m,o,state,lod) {
-  const c=pigment(o.def.color,gold);
-  m.rod(-.383,.332,0,.383,.332,0,.323,wood,10);
-  for (const d of sides) {
-    m.rod(.363*d,.323,0,.412*d,.323,0,.281,cedar,10);
-    m.rod(.409*d,.323,0,.425*d,.323,0,.126,wood,10);
-    m.rod(.306*d,0,.227,.268*d,.35,.166,.049,teak);
-  }
-  m.rod(0,.346,.255,0,.346,.342,.108,teak,9);
-  m.rod(0,.346,.329,0,.346,.353,.069,state===2?gold:ink,9);
-  for (const d of sides) {
-    m.group(0,.643,.197*d,0,()=>{
-      m.box(0,0,0,.952,.064,.531,cedar);
-      for (let i=-3;i<=3;i++) {
-        m.rod(.126*i,.021,0,.126*i,.021,.267*d,.066,i%2?jute:c,6);
-      }
-    },1,d*.474);
-    if (state===2) m.ellipsoid(d*.171,.278,.311,.05,.086,.036,gold,7,5);
-    if (!lod) {
-      rosette(m,d*.33,.067,.269,.231,jade,6);
-      blossom(m,d*.327,.193,.329,.073,state===2?pearl:c);
-    }
-  }
-  m.rod(-.481,.764,0,.481,.764,0,.081,wood,8);
-}
 function beeFlight(m,t,state) {
   for (let i=0;i<(state===1?2:4);i++) {
     const a=i*2.097+t*3.2;
@@ -92,7 +70,7 @@ function beeFlight(m,t,state) {
       m.ellipsoid(0,0,0,.042,.042,.072,gold,6,4);
       m.rod(0,0,.012,0,0,-.012,.046,ink,6);
       for (const d of sides) m.ellipsoid(d*.038,.037+.022*Math.sin(t*35),0,.04,.017,.033,pearl,6,3);
-    });
+    },1.285);
   }
 }
 function display(m,o,t,game) {
@@ -103,7 +81,9 @@ function display(m,o,t,game) {
   if (type==='birdhook') {
     m.rod(-.071,1.491,0,.472,1.491,0,.041,wood,7);
     loop(m,.328,1.412,0,.061,.078,.016,gold,8);
-    if (!o.bird) return;
+    m.rod(0,1.224,0,.224,1.49,0,.026,cedar,6);
+    m.frustum(-.137,.145,.133,.169,.083,.258,grape,9);
+    m.frustum(-.137,.047,.133,.159,.159,.03,gold,9);
     m.group(.328,.719,0,.088*Math.sin(t*3),()=>{
       m.frustum(0,.032,0,.241,.239,.079,wood,12);
       m.frustum(0,.091,0,.226,.224,.036,gold,12);
@@ -112,42 +92,66 @@ function display(m,o,t,game) {
         m.rod(x,.053,z,x,.442,z,.009,jute,5);
         m.rod(x,.442,z,0,.603,0,.013,gold,6);
       }
+      m.rod(-.218,.19,.071,.218,.19,.071,.015,teak);
+      m.frustum(.142,.134,.083,.051,.069,.079,jade,8);
+      bead(m,0,.609,0,.05,gold);
+      if(!o.bird)return;
       const action=game?.player?.action;
       const i=action?.obj===o?game.songbirds.pauseOpen(action):-1;
       const state=i<0?'sing':action.answered.includes(i)?'answer':'pause';
-      m.rod(-.218,.19,.071,.218,.19,.071,.015,teak);
       m.group(0,.203,.071,.28+.151*Math.sin(t*5),()=>bird(m,o.bird,t,state,false),.319);
-      bead(m,0,.609,0,.05,gold);
     });
   } else if (type==='kitefield') {
+    m.rod(.104,.147,.031,.294,.147,.031,.098,cedar,8);
+    for(const x of [.111,.285])m.rod(x,.147,.031,x+.027,.147,.031,.137,wood,9);
     for (let i=0;i<6;i++) {
       const a=t*6+i;
       m.group(.085+i*.111,1.449-.02*i+.055*Math.sin(a),.047*Math.cos(a),0,()=>{
         m.frustum(0,0,0,.142-i*.015,.129-i*.015,.148,i%2?pearl:red,9);
       },1,0,-1.409+.218*Math.cos(a));
     }
-  } else if (o.kite) m.group(0,1.262,.076,0,()=>kite(m,o.kite,.083*Math.sin(t*4),t,.17));
+  } else {
+    m.rod(0,1.519,0,.254,1.519,0,.033,cedar,6);
+    loop(m,.208,1.439,0,.046,.059,.013,ink,7);
+    if(o.kite)m.group(0,1.262,.076,0,()=>kite(m,o.kite,.083*Math.sin(t*4),t,.17));
+  }
 }
 export function husbandry(o,lod,game) {
   const type=o.def.type;
   if (type==='pen') {
     const id=o.def.farm||o.animal||'hens';
     const state=!o.fed?0:o.readyLeft>0?1:2;
-    return [m=>{ fenced(m,id,state,lod); if (lod) herd(m,id,0); },1.33,id==='qilin'?1.172:.913,id+'/'+state,
+    return [m=>{ fenced(m,id,state,lod,o.objId==='home_pen'); if (lod) herd(m,id,0); },1.33,id==='qilin'?1.172:1.011,id+'/'+state,
       lod?null:(m,t)=>herd(m,id,t)];
   }
   if (type==='hive') {
     const state=!o.frame?0:o.fillLeft>0?1:2;
-    return [m=>hive(m,o,state,lod),1.074,.856,state,lod||!state?null:(m,t)=>beeFlight(m,t,state)];
+    return [m=>hive(m,o,state,lod),1.14,1.046,state,lod||!state?null:(m,t)=>beeFlight(m,t,state)];
   }
   if (type==='birdcorner'||type==='orchidboard') return [m=>{
     const blooming=type==='orchidboard';
-    board(m,0,.786,0,1.033,.547,blooming?0x9b5d96:ocean);
-    m.box(0,1.113,0,1.209,.099,.26,cedar);
+    board(m,0,.786,0,1.033,.547,blooming?0xf5d398:0xffdd9c);
+    if(blooming)for(let i=-4;i<=4;i++){
+      m.rod(i*.135,1.194,-.137,i*.135,1.119,.175,.079,i%2?0x448027:lime,7);
+    }else{
+      m.ellipsoid(0,1.091,0,.461,.154,.038,cedar,10,4);
+      m.rod(-.422,.596,.081,.045,.747,.081,.021,wood,6);
+      m.ellipsoid(-.215,.791,.091,.159,.081,.054,ocean,9,5);
+      m.ellipsoid(-.12,.862,.091,.077,.078,.06,jade,9,4);
+      m.ellipsoid(-.105,.879,.142,.017,.016,.013,ink,6,3);
+      m.rod(-.062,.847,.109,.01,.844,.111,.019,gold,5);
+    }
+    m.box(0,1.113,0,1.209,.067,.161,cedar);
     for (const d of sides) {
-      m.rod(-.116,.786+d*.087,.072,.359,.786+d*.087,.072,.017,pearl);
-      if (blooming) blossom(m,-.313,.811,.12,.149,pink);
-      else badge(m,-.313,.818,.09,.159,gold,5);
+      if (blooming) {
+        blossom(m,-.313,.811,.12,.149,pink);
+        m.box(.139+.132*d,.801,.068,.206,.251,.019,pearl);
+        blossom(m,.139+.132*d,.818,.089,.067,d>0?grape:pink);
+      }else{
+        const x=.239+d*.094,y=.794+d*.043;
+        m.rod(x,y,.09,x,y+.101,.09,.016,ink);
+        m.ellipsoid(x-.029,y,.09,.046,.035,.019,ink,6,4);
+      }
       plantPot(m,.42*d,.03,.18,.19);
       rosette(m,.42*d,.251,.178,.21,jade);
     }

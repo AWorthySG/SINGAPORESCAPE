@@ -1,8 +1,12 @@
+import { painted } from './paint/palette.js';
+import { wildPaint } from './paint/wild.js';
+import { bossPaint } from './paint/boss.js';
 import { islandTides } from './creatures/shores.js';
 import { islandGrove } from './creatures/straits.js';
 import { parade } from './creatures/parade.js';
 import { hog, stagBeetle } from './creatures/rooters.js';
-import { drake,sails } from './creatures/drakes.js';
+import { quill } from './creatures/quill.js';
+import { drake } from './creatures/drakes.js';
 import { sentry, golem, morsel } from './creatures/wardens.js';
 import { flameSprite, spectre, imp } from './creatures/spirits.js';
 import { bloom, jug, dryad, pondFriend } from './creatures/botanical.js';
@@ -23,10 +27,6 @@ import { monkey, mammal, bird, bat } from './creatures/mammals.js';
 import { slime, serpent, crab, swimmer, reptile, bug, jelly } from './creatures/wetland.js';
 import { ghost, pitcher, brute } from './creatures/fantasy.js';
 
-function dragon(m,p) {
-  reptile(m,p);
-  sails(m,p,.626,0x7cb44b,0xefad4b);
-}
 const species={};
 function add(draw,w,h,ids) {
   for (const id of ids.split(' ')) species[id]={draw,w,h};
@@ -49,7 +49,7 @@ add(jelly,.86,1.11,'box_jellyfish');
 add(ghost,.876,.99,'wraith jungle_wraith will_o_wisp');
 add(bug,1.01,.547,'jungle_spider tarantula');
 add(bug,.94,.86,'mosquito sand_scorpion');
-add(dragon,1.314,.85,'forest_drake');
+add(drake,1.365,1.138,'forest_drake');
 add(brute,.961,1.163,'goblin toyol bandit outlaw skeleton imp stone_golem');
 add(pitcher,.814,1.02,'carnivorous_plant');
 
@@ -57,7 +57,8 @@ add(prowler,.935,.99,'clouded_leopard tiger_cub black_panther sundrop_leopard vo
 add(pasture,.91,1.03,'malayan_tapir thunder_tapir water_buffalo coney_island_cow dairy_goat');
 add(pasture,.823,1.147,'kancil ginger_mouse_deer peppercorn_fawn rainforest_brocket pine_shadow_hind');
 add(pasture,.985,1.423,'sambar_deer ginger_grove_stag aurora_hart celestial_qilin glasshorn_stag');
-add(burrower,.89,.833,'pangolin malayan_porcupine starlit_quill drumroot_pangolin');
+add(burrower,.89,.833,'pangolin malayan_porcupine drumroot_pangolin');
+add(quill,.941,1.159,'starlit_quill');
 add(groveMammal,.849,1.082,'plantain_squirrel binturong slow_loris sun_bear nutmeg_treeshrew');
 add(groveMammal,.716,1.069,'jade_hare cloud_dome_bunny dawn_mochi_hare fernfoot_hare coastal_cottontail comet_hare');
 add(groveMammal,1.19,1.143,'colugo rainveil_colugo lychee_glider');
@@ -132,6 +133,18 @@ add(parade,1.346,1.253,'parade_sleigh parade_comet');
 const islandSpecies={...islandGrove,...islandTides};
 for (const [key,model] of Object.entries(islandSpecies)) model.key=key;
 
+// A field form can have an illustration of its own but share a gait with
+// its parent. Keep both identities so resting flocks, the journal and the
+// moving actor all use the same markings, including on low graphics.
+const paintedForms=new Map();
+function paintedSpecies(def,id) {
+  const family=def.family||id, art=def.artFamily;
+  if (!Object.hasOwn(species,family)) return null;
+  if (!art||art===family||def.fieldTint) return species[family];
+  if (Object.hasOwn(species,art)) return species[art];
+  if (!paintedForms.has(art)) paintedForms.set(art,{...species[family],key:art,family});
+  return paintedForms.get(art);
+}
 export function speciesFor(n) {
   const person=townModel(n.artId||n.npcId);
   if (person) return person;
@@ -139,18 +152,18 @@ export function speciesFor(n) {
   if(Object.hasOwn(islandSpecies,visitor)) return islandSpecies[visitor];
   if (n.def.boss||n.def.worldBoss) return bossModel(n.npcId)||bossModel(n.def.fieldParent);
   if (n.artId&&n.artId!==n.npcId||n.townRaid||n.raidResident||n.raidWatch) return;
-  const key=n.def.family||n.npcId;
-  return Object.hasOwn(species,key)?species[key]:null;
+  return paintedSpecies(n.def,n.npcId);
 }
 export const creaturePhase=n=>n.def.summit?bossPhase(n)?.number||1:n.enraged?2:1;
 
 export function creature(m,model,n,time,walk,swing,hurt,calling=false,parts=null,gesture=null) {
-  const key=model.key||n.def.family||n.npcId;
+  const art=Object.hasOwn(bossPaint,n.npcId)?n.npcId:model.key||model.name||n.def.artFamily||n.def.family||n.npcId;
+  const key=model.family||model.key||n.def.family||n.npcId;
   const tint=pigment(n.def.fieldTint,pigment(n.def.color,0x916748));
   const c=hurt>.4?shade(tint,1.37):shade(tint,1.069);
   const hit=Math.max(0,1-Math.abs(swing-.54)*3.16);
-  const p={time,t:time,c,k:shade(c,1.492),key,step:Math.sin(time*14)*walk,walk,swing,hurt,hit,
+  const p={time,t:time,c,k:shade(c,1.492),key,art,step:Math.sin(time*14)*walk,walk,swing,hurt,hit,
     windup:!!(n.windup||n.castT>0||n.mech?.type==='cast'),calling,parts,gesture,phase:creaturePhase(n)};
-  model.draw(m,p);
+  painted(m,bossPaint[art]||wildPaint[art],()=>model.draw(m,p),n.def.fieldTint);
   if (parts) anatomyAnchors(m,p,model.w,model.h);
 }

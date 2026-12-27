@@ -56,6 +56,7 @@ function armour(m,p,s,chip){
       m.curve(curve,6);
     }
     if(s.queen){
+      m.group(0,.361,.109,0,()=>coronet(m,.104,0xd54bef),1,.316);
       for(let j=0;j<3;j++) {
         const phase=.61+j*.384,points=[];
         for(let i=0;i<=20;i++){
@@ -69,9 +70,16 @@ function armour(m,p,s,chip){
         cog(m,0,0,.039,.094,.019);
         cog(m,.114*d,.103,.003,.053,.293);
       },1,-.221);
+      for(let i=0;i<6;i++)m.group(0,.202,0,i*tau/6,()=>{
+        m.group(0,.006,.317,0,()=>cog(m,0,0,0,.083,.375*i),1,-.461);
+      });
       gem(m,0,.369,.071,.083,red);
       bead(m,0,.392,-.013,.061,red);
     }else {
+      for(let i=0;i<7;i++)m.group(0,.277,0,tau*i/7,()=>{
+        m.curve([[0,.024,.012,.021,0x376023],[0,.088,.151,.078,0x5e7f24],
+          [.012,.063,.24,.074,0x82a422],[.031,-.031,.348,.005,0xd8e35a]],8);
+      });
       m.group(0,.312,-.011,0,()=>frill(m,sap,.351,12,-.279,7,true));
       m.group(0,.359,-.009,0,()=>frill(m,sap,.239,8,.076,3,true));
     }
@@ -79,6 +87,12 @@ function armour(m,p,s,chip){
   if(s.roach||s.horn)for(const d of sides)m.group(.146*d,.121,-.027,0,()=>{
     m.ellipsoid(0,0,0,.178,.198,.397,s.horn?0x5d3169:0xbc6126,13,9);
     if(s.horn){
+      for(let j=0;j<5;j++){
+        const z=j*.123-.239;
+        m.ellipsoid(d*.122,-.081,z,.098,.123,.096,0x45236e,8,6);
+        m.ellipsoid(d*.134,-.062,z+.024,.091,.077,.081,0xae79cc,8,6);
+        m.rod(d*.183,-.089,z-.022,d*.169,-.051,z+.069,.012,gold,5);
+      }
       for(let i=0;i<5;i++){
         const z=-.219+.099*i;
         m.ellipsoid(.092*d,.116,z,.079,.089,.064,brass,9,6);
@@ -166,7 +180,13 @@ export function carapace(m,p){
         for(const i of [-1,0,1])m.rod(i*.061,-.12,.062,i*.061,.122,.067,.007,gold,6);
       });
     });
-    if(s.roach)for(const d of sides)cape(m,p,d);
+    if(s.roach)for(const d of sides){
+      cape(m,p,d);
+      m.group(d*.313,.119,.036,d*1.227,()=>{
+        m.ellipsoid(0,0,0,.224,.102,.077,cream,11,7);
+        blossom(m,.024,0,.078,.069,red,gold);
+      });
+    }
   },1,.053*beat-.193*prep,.069*p.step);
   m.group(0,y+.074-.071*drive+.091*prep,.216+.211*drive,.124*p.step,()=>{
     sculpture(m,key+'/eyes/'+c,q=>princess(q,p,s));

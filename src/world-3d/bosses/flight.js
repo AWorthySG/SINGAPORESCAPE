@@ -7,8 +7,8 @@ export function plume(m,x,y,z,r,h,c,a,pitch=.042,tip=c,hook=.08){
   const rim=shade(c,.658),edge=shade(tip,1.15);
   m.group(x,y,z,0,()=>{
     m.lathe([[0,0,0,rim],[h*.162,r*.763,r*.392,rim],[h*.486,r,r*.511,c,-.017*h],
-      [h*.701,.952*r,r*.456,c,-.058*h],[h*.837,.786*r,.367*r,tip,-h*hook],
-      [h*.951,.388*r,.224*r,edge,-1.39*h*hook],[h,0,0,edge,-1.836*h*hook]],m.coarse?5:8,true);
+      [h*.674,.919*r,r*.456,c,-.051*h],[h*.837,.677*r,.357*r,tip,-h*hook],
+      [h*.951,.304*r,.172*r,edge,-1.39*h*hook],[h,0,0,edge,-1.836*h*hook]],m.coarse?5:8,true);
     if(!m.coarse&&r>.039)m.curve([[0,.227*h,.359*r,r*.074,rim],[0,.5*h,.509*r-.017*h,r*.096,shade(c,1.23)],
       [0,.694*h,.466*r-.056*h,r*.062,edge],[0,.843*h,.347*r-h*hook,r*.016,edge]],5);
   },1,pitch,a);
@@ -38,16 +38,19 @@ const palettes={
 
 function fan(m,p,d,chipped,kind) {
   const {key}=p;
-  const [deep,mid,tip,low,light,high]=palettes[key];
+  const [deep,mid,tip,low,light,high]=p.art==='lair_jago_rooster_king'?
+    [0x126965,0x169883,cream,0x38ac94,0x7ce7b6,0xb1dea6]:palettes[key];
   const fold=kind===1,owl=kind===2,glide=kind===3,stone=key==='ruby_garuda';
-  const length=(fold?.406:owl?.465:glide?.713:.605)*(chipped?.577:1);
+  const swift=key==='typhoon_swallow',kite=key==='id_barelang_kite',bell=key==='ubin_bellbird';
+  const length=(fold?.423:swift?.627:owl?.468:glide?.749:stone?.683:.604)*(chipped?.577:1);
   const n=fold||owl?5:7;
   m.ellipsoid(.084*d,-.056,-.032,.197,fold?.147:.179,.109,deep,10,6);
   for(let i=n-1;i>=0;i--) {
     const u=i/(n-1),X=d*(.117-.036*u),Y=.055-.177*u;
-    const a=(fold?1.786:owl?.997:glide?.871:.748)+(fold?.899:owl?1.124:glide?1.147:1.466)*u;
-    const h=length*(1-u*(fold?.456:glide?.488:.369));
-    const r=(fold?.061:owl?.081:.099)*(1-.392*u);
+    const a=(fold?1.786:owl?.97:glide?.687:stone?.63:/garuda/.test(key)?.808:.748)
+      +(fold?.899:swift?.857:bell?1.108:owl?1.189:kite?.98:glide?1.409:1.466)*u;
+    const h=length*(1-u*(fold?.456:swift?.542:glide?.411:.369))*(1+.118*Math.sin(3.14*u));
+    const r=(fold?.071:swift?.084:owl?.092:glide?.104:.102)*(1-.361*u);
     if(stone){
       m.group(X,Y,-.036,0,()=>{
         m.lathe([[0,.006,.008,deep],[h*.265,r*.81,r*.411,deep],[h*.648,r,r*.631,mid],
@@ -58,7 +61,10 @@ function fan(m,p,d,chipped,kind) {
     if(!m.coarse||i%2===0)plume(m,X*.847,Y-.022,.032-.009*i,r*.922,h*.751,low,-d*(a+.046),fold?-.41:.144,light);
     if(!m.coarse||i%2!==0)plume(m,.04*d,Y-.006,.081-.004*i,r*.767,h*.55,high,-d*(a+.07),fold?-.368:.179,shade(high,1.31));
   }
-  if(owl&&!m.coarse)gem(m,.251*d,.063,.158,.056,key==='cloister_sentinel'?gold:ice);
+  if((swift||bell)&&!m.coarse)for(let j=0;j<2;j++){
+    plume(m,(.104+.089*j)*d,.018-.055*j,.146,.038,.175-.018*j,swift?gold:red,-d*1.718,.059,swift?gleam:0xff9397);
+  }
+  else if(owl&&!m.coarse)gem(m,.251*d,.063,.158,.056,key==='cloister_sentinel'?gold:ice);
   if(key==='monsoon_kite'||stone){
     m.curve([[.04*d,-.073,.107,.015,brass],[.226*d,-.08,.13,.05,stone?gold:teal],
       [.421*d,-.007,.161,.025,stone?gold:ice],[.481*d,.093,.136,.001,gleam]],7);
@@ -74,10 +80,16 @@ export function wings(m,p,owl) {
   const flap=Math.sin(t*(rage?7.8:5.9));
   const torn=/garuda|kite|cloister/.test(key);
   for(const d of sides) {
+    // The resting angle belongs to the species. Keep the same wind-up
+    // and strike timing so the wing still leads the attack.
+    const level=key==='typhoon_swallow'?-.262:key==='ubin_bellbird'?.03:owl?-.23:
+      key==='kenyalang_ubin'?-.421:key==='my_perak_hornbill'?.106:key==='monsoon_herald'?-.085:
+      key==='sea_eagle_sovereign'?-.205:key==='seven_suns'?-.468:key==='monsoon_kite'?.098:
+      key==='id_barelang_kite'?.013:key==='ruby_garuda'?-.087:-.214;
     const roll=fold?-.158+.052*p.beat+.707*prep-.424*drive:
-      (owl?-.081:glide?.029:-.039)+flap*(owl?.107:glide?.274:.379)-.547*drive+.469*prep;
+      level+flap*(owl?.086:glide?.222:.245)-.547*drive+.469*prep;
     const pitch=fold?.114:-.113+.272*drive;
-    m.group(.184*d,.59+.067*prep,-.052,fold?.671*d:.117*d,()=>{
+    m.group(.184*d,.59+.067*prep,-.052,fold?.857*d:(key==='my_perak_hornbill'?.33:glide?.081:.101)*d,()=>{
       const spread=chip=>sculpture(m,'flights/'+key+'/'+d+'/'+chip,q=>fan(q,p,d,chip,span));
       if(torn&&d>0)joint(m,p,2,.392,.087,.007,.153,spread);
       else if(key==='kenyalang_ubin'&&d<0)joint(m,p,0,-.296,.018,.076,.142,spread);

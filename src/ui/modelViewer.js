@@ -1,6 +1,7 @@
 import { breakPreview } from './breakPreview.js';
 import { startStudy, pointAt, changeBreak, breakLabel, pairCaption, pickPart, drawTargets } from './bossStudy.js';
 import { requestGameFrame } from '../core/loop-controller.js';
+import { optionalModel } from './menuArt.js';
 import { turnModel } from './turnModel.js';
 
 function element(parent,tag,cls,text) {
@@ -48,6 +49,11 @@ function mark(ctx,subject) {
   ctx.restore();
 }
 
+// Use this for menus. Explicit previews and playable scenes can call showModel directly.
+export function menuModel(after,game,subject,opts={}) {
+  return optionalModel(after,game,anchor=>showModel(anchor,game,{...subject},opts),opts);
+}
+
 // Keep the original illustration in the header and never allocate another
 // GL context. Only a page opened in 3D mounts a single interactive model.
 export function showModel(after,game,subject,opts={}) {
@@ -55,7 +61,7 @@ export function showModel(after,game,subject,opts={}) {
   if(!after||!view?.portrait)return;
   const {modes,phases,parts}=subject;
   if(parts)startStudy(subject);
-  let choosePart,totals;
+  let choosePart,totals,release;
   const fitting=subject.type==='gear'&&view.fitting?.(subject.id,subject.slot);
   let fitMode;
   if(fitting)subject.motion=false;
@@ -325,10 +331,13 @@ export function showModel(after,game,subject,opts={}) {
         radio.dispatchEvent(new Event('change',{bubbles:true}));
       }else update();
     };
-    panel?.addEventListener('change',e=>{
-      choose.value=e.target.value;
-      update();
-    });
+    if(panel){
+      const follow=e=>{choose.value=e.target.value;update();};
+      panel.addEventListener('change',follow);
+      release=()=>panel.removeEventListener('change',follow);
+      const picked=panel.querySelector('input:checked');
+      if(picked)choose.value=picked.value;
+    }
     update();
   }
   if(phases?.length) {
@@ -349,5 +358,5 @@ export function showModel(after,game,subject,opts={}) {
   }
   after.after(root);
   queue();
-  return {root,canvas,spin,draw,subject};
+  return {root,canvas,spin,draw,subject,release};
 }

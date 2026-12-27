@@ -4,7 +4,7 @@ import {pad,sculpture,coronet,frown,gaze,tau,plastron} from './finish.js';
 const rind=0x789d27,stem=0x6b4131,olive=0x63803a,pith=0xffda6b,flesh=0xffbb28;
 function burr(m,x,y,z,length,az,tilt,stub=false) {
   m.group(x,y,z,az,()=>{
-    const r=.078,h=length*(stub?.361:1);
+    const r=.063,h=length*(stub?.361:1);
     m.frustum(0,.16*h,0,r,r*.849,h*.32,olive,6);
     m.frustum(0,.47*h,0,r*.849,r*.441,h*.341,stub?stem:0xc9d630,6);
     if(!stub){
@@ -16,7 +16,7 @@ function burr(m,x,y,z,length,az,tilt,stub=false) {
 function husk(m,chip){
   m.ellipsoid(0,.034,-.093,.399,.404,.366,rind,16,10);
   for(let j=-1;j<=3;j++){
-    const n=14-2*Math.max(0,j-1);
+    const n=(m.coarse?14:18)-2*Math.max(0,j-1);
     for(let i=0;i<n;i++){
       const a=tau*(i+.5*(j%2))/n;
       if(Math.cos(a)>.601&&j<=1)continue;
@@ -24,7 +24,7 @@ function husk(m,chip){
       const x=.356*Math.sin(a)*Math.cos(pitch);
       const z=.331*Math.cos(a)*Math.cos(pitch)-.087;
       const y=.08+.381*Math.sin(pitch);
-      burr(m,x,y,z,.163+.036*Math.cos(5.419*i+j),a,1.391-pitch,chip&&j>0&&i%3);
+      burr(m,x,y,z,.148+.033*Math.cos(5.419*i+j),a,1.391-pitch,chip&&j>0&&i%3);
     }
   }
   if(!chip){

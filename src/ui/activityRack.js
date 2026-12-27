@@ -82,19 +82,17 @@ export function activityRack(game) {
     const canvas=model.canvas;
     canvas.setAttribute('aria-label',entry.name+' in 3D. Drag to turn.'+(entry.tap?' Tap or press Enter to '+entry.label+'.':''));
   }
-  let focus;
-  const mount=(body,tab,items,preferred,options={})=>{
-    if(!game.camera?.view3d?.portrait||!items?.length){dispose();return;}
-    const parent=body.querySelector('.home-body');
-    if(!parent){dispose();return;}
-    if(!frame)init(body);
-    context={tab,items,preferred,options};
-    const after=options.after?parent.querySelector(options.after):null;
-    if(after)after.after(frame);
-    else parent.prepend(frame);
+  let focus,button,tabKey,expanded=false;
+  function display(){
+    button.setAttribute('aria-expanded',String(expanded));
+    button.textContent=expanded?'Close 3D view':'Inspect in 3D';
+    if(!expanded){dispose();return;}
+    if(!frame)init(button);
+    button.after(frame);
+    const {items}=context;
     if(select.options.length!==items.length||items.some((item,i)=>select.options[i].value!==String(item.key)||select.options[i].textContent!==item.name)){
       const entries=items.map(item=>{
-        const opt=body.ownerDocument.createElement('option');
+        const opt=button.ownerDocument.createElement('option');
         opt.value=String(item.key);
         opt.textContent=item.name;
         return opt;
@@ -103,12 +101,33 @@ export function activityRack(game) {
     }
     previous.hidden=next.hidden=select.disabled=items.length===1;
     refresh();
-    if(focus&&frame?.contains(focus)&&!focus.hidden&&!focus.disabled)focus.focus({preventScroll:true});
+  }
+  const mount=(body,tab,items,preferred,options={})=>{
+    if(!game.camera?.view3d?.portrait||!items?.length){button?.remove();dispose();return;}
+    const parent=body.querySelector('.home-body');
+    if(!parent){dispose();return;}
+    if(!button){
+      button=body.ownerDocument.createElement('button');
+      button.className='model-inspect';
+      button.type='button';
+      button.onclick=e=>{e.stopPropagation();expanded=!expanded;display();};
+    }
+    if(tab!==tabKey){
+      tabKey=tab;
+      // Keep the on-screen controls of an active flight or training session.
+      expanded=tab==='in-air'||tab==='session';
+    }
+    context={tab,items,preferred,options};
+    const after=options.after?parent.querySelector(options.after):null;
+    if(after)after.after(button);
+    else parent.prepend(button);
+    display();
+    if(focus&&(focus===button||frame?.contains(focus))&&!focus.hidden&&!focus.disabled)focus.focus({preventScroll:true});
     focus=null;
   };
   mount.remember=()=>{
-    const active=frame?.ownerDocument?.activeElement;
-    focus=frame?.contains(active)?active:null;
+    const active=button?.ownerDocument?.activeElement;
+    focus=(frame?.contains(active)||active===button)?active:null;
   };
   return mount;
 }

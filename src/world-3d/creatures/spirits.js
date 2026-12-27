@@ -1,5 +1,7 @@
 // Folklore spirits. Loops trail the body and catch up with each lunge.
 // All accessories follow their owner's local frame, including from behind.
+import {blackwater} from './blackwater.js';
+import { wisps, locks } from './folklore.js';
 import { eye, cheek, pearl, dark, gold, sides, shade, wing } from './shapes.js';
 import { badge, bead } from '../../preview-3d/models/figure.js';
 import { rosette, blossom, leaf } from '../field/details.js';
@@ -58,9 +60,9 @@ function kris(m,p) {
 }
 
 export function flameSprite(m,p) {
-  const {key,t,hit}=p,c=flameTone[key]??p.c,k=shade(c,1.313);
+  const {key,t,hit}=p,c=p.art==='thunderwindow_spirit'?0x3c72c6:flameTone[key]??p.c,k=shade(c,1.313);
   const lantern=key==='paper_lantern_wisp', beetle=key==='kunang_kunang', water=key==='puddle_wisp',signal=key==='signal_box_ghost';
-  const fog=key==='mist_nozzle_sprite',vortex=key==='typhoon_wisp',bat=key==='rainwindow_spirit';
+  const fog=key==='mist_nozzle_sprite',vortex=key==='typhoon_wisp',bat=key==='rainwindow_spirit'&&p.art!=='thunderwindow_spirit';
   const sharp=/penanggal|hantu_raya|minyak|rainwindow|typhoon/.test(key);
   const phantom=key==='penanggal'||key==='minyak_shade';
   const y=.644+.078*Math.sin(t*4)-hit*.092,z=.306*hit;
@@ -70,6 +72,7 @@ export function flameSprite(m,p) {
     m.ellipsoid(0,.117,0,.324,.036,.283,ice,10,4);
   }
   m.group(0,y,z,0,()=>{
+    wisps(m,p,c,k);
     if(lantern) {
       m.frustum(0,.268,0,.144,.118,.101,0x9e2e22,10);
       m.frustum(0,-.259,0,.117,.144,.106,0xb2462b,10);
@@ -134,17 +137,19 @@ const green=0x54833d;
 
 export function spectre(m,p) {
   const {key,hit,t}=p,hood=/wraith|whisper|kum_kum/.test(key),ruin=key==='ruin_wraith';
-  const bride=key==='langsuir',wrapped=key==='pocong', ghoul=key==='blackwater_ghoul';
+  if(key==='blackwater_ghoul')return blackwater(m,p);
+  const bride=key==='langsuir',wrapped=key==='pocong';
   const lamp=key==='jinn',fish=key==='duyung',blossoms=key==='bunian',tiny=key==='hantu_kum_kum';
   const golden=key==='mambang_kuning',flow=key==='violet_whisper';
   const wind=.072*Math.sin(3*t);
-  const c=ruin?0xb08254:flow?0xa670de:lamp?0x7744ab:golden?0xed8e18:tiny?0xf096b4:blossoms?0x70a837:hood?p.c:fish?0x45bdb2:ghoul?0x384945:0xffebd4;
-  const k=shade(c,1.428),hue=lamp?0x4c2c88:ghoul?0x172434:fish?0x217d80:blossoms?0x4d7d32:golden?0xce5225:hair;
-  const skin=lamp?0xae73dc:golden?0xffbf28:ghoul?0x59b9ac:wrapped?0xbd814c:hood&&!flow&&!tiny?0x271d30:flow?0xd6b2f4:pearl;
+  const c=ruin?0xb08254:flow?0xa670de:lamp?0x7744ab:golden?0xed8e18:tiny?0xf096b4:blossoms?0x70a837:hood?p.c:fish?0x45bdb2:0xffebd4;
+  const k=shade(c,1.428),hue=lamp?0x4c2c88:fish?0x217d80:blossoms?0x4d7d32:golden?0xce5225:hair;
+  const skin=lamp?0xae73dc:golden?0xffbf28:wrapped?0xbd814c:hood&&!flow&&!tiny?0x271d30:flow?0xd6b2f4:pearl;
   const y=.734+wind-.089*hit,z=.233*hit;
   const trailing=lamp||flow||golden;
   if(trailing) mist(m,c,t,z);
   m.group(0,y,z,0,()=>{
+    locks(m,p,c,hue);
     if(fish) {
       m.sweep([[0,-.21,0,.146,c],[.011,-.36,.028,.184,0x42bda8],[-.115,-.51,.079,.125,c],
         [-.263,-.466,.156,.081,k],[-.318,-.331,.269,.036,k]],8);
@@ -167,7 +172,7 @@ export function spectre(m,p) {
       m.rod(d*.116,-.149,-.01,...tip,.069,c,6);
       bead(m,...tip,.059,skin);
       if (lamp||tiny) bead(m,tip[0],tip[1]-.074,tip[2],.041,gold);
-      if (ghoul||ruin) for (let i=-1;i<=1;i++) m.rod(...tip,tip[0]+i*.052,tip[1]-.041,tip[2]+.121,.011,skin,5);
+      if (ruin) for (let i=-1;i<=1;i++) m.rod(...tip,tip[0]+i*.052,tip[1]-.041,tip[2]+.121,.011,skin,5);
     }
     m.ellipsoid(0,0,0,.226,.229,.213,skin,10,6);
     if(hood||wrapped) {
@@ -198,9 +203,9 @@ export function spectre(m,p) {
         rosette(m,0,.222,0,.353,green,8,-.104,.319);
         blossom(m,-.161,.174,.112,.109,fish?gold:pearl);
         if(fish) blossom(m,.142,.19,.114,.093,pearl);
-      } else if(ghoul) leaf(m,0,.264,.091,1.3,.269,green,-.032);
+      }
     }
-    face(m,.19,.013,.09,.046,ghoul||ruin,ruin||hood&&!tiny&&!flow?gold:null,tiny||golden);
+    face(m,.19,.013,.09,.046,ruin,ruin||hood&&!tiny&&!flow?gold:null,tiny||golden);
     if(fish) badge(m,0,-.237,.278,.116,gold,5);
   },1,.163*hit,.062*p.step);
 }

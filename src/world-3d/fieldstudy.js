@@ -8,6 +8,7 @@ import {hero} from '../preview-3d/actors.js';
 import {rigid,brass,gold} from '../preview-3d/models/figure.js';
 import {ease} from '../preview-3d/models/joints.js';
 import {falling,regrow} from '../preview-3d/models/groves/harvest.js';
+import {paintSite} from './paint/field.js';
 import {growth,growthKey} from './groves.js';
 import {fracture,exposed} from './field/minerals/mining.js';
 import {gatherArc} from './gathered.js';
@@ -93,7 +94,8 @@ function dirt(m,t,kind){
 export function fieldStudy(game,m,s,clock,yaw,tilt,width,height,source) {
   const def=OBJECTS[s.id],kind=def.type,clip=fieldMoves[kind][0];
   const tree=kind==='tree',rock=kind==='rock',dive=kind==='dive';
-  const id=tree?growthKey({objId:s.id,def}):s.id;
+  const node={objId:s.id,def,art:s.art};
+  const id=tree?growthKey(node):s.id;
   const phase=clock%fieldPeriod;
   const beat=HERO_CLIPS[clip]?.beat??.7;
   const time=phase-1.224*beat;
@@ -119,12 +121,12 @@ export function fieldStudy(game,m,s,clock,yaw,tilt,width,height,source) {
   s.floor=m.count;
   m.group(b[0],.013,b[2],0,()=>{
     const face=spent?'empty':'full';
-    const show=()=>source(game,m,{id:s.id,mode:face},clock);
+    const show=()=>source(game,m,{id:s.id,art:s.art,mode:face,kind:s.kind,crop:s.crop},clock);
     // The character works on the player-facing side of the node.
     const shake=rock||tree?Math.sin(45*time)*.036*(1-ease(time,0,.327))*(time>=0):0;
     m.group(shake,0,0,0,show);
     if(spent&&tree) {
-      falling(m,id,time,yawTool,0,1);
+      paintSite(m,node,()=>falling(m,id,time,yawTool,0,1));
       if(time>2.19)regrow(m,id,(time-2.19)/1.061);
     }
     if(spent&&rock&&time>2.19)exposed(m,id,(time-2.19)/1.061);

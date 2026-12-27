@@ -14,7 +14,7 @@ export class Mesh {
     this.frames = [];
     this.reset();
   }
-  reset() { this.count = 0; this.level = 0; this.mat = identity; }
+  reset() { this.count = 0; this.level = 0; this.mat = identity; this.paint = undefined; }
   get buffer() { return this.data.subarray(0, this.count * 9); }
 
   group(x, y, z, yaw, draw, scale = 1, pitch = 0, roll = 0) {
@@ -82,7 +82,7 @@ export class Mesh {
   // Smooth elliptical lathe. Each ring supplies y/radii, the paint up
   // to the next ring, and optional depth, front dip and lateral offset.
   // Bevels keep separate normals at hard folds, domes blend across rows.
-  lathe(rows,n=20,smooth=false) {
+  lathe(rows,n=20,smooth=false,gradient=false) {
     if (this.coarse&&n>10) n=Math.min(n,this.coarse===2?10:16);
     const around=ring(n);
     const slope=(a,b)=>Math.atan2(a[1]-b[1],b[0]-a[0]);
@@ -96,13 +96,15 @@ export class Mesh {
     for (let j=0;j<edge.length;j++) {
       const lo=rows[j],hi=rows[j+1];
       colour=lo[3]??colour;
+      const band=this.paint?.(colour)?.mid??colour;
       const a=smooth?centres[j]??edge[j]:edge[j],b=smooth?centres[j+1]??edge[j]:edge[j];
+      const upper=gradient&&hi[3]!=null?(this.paint?.(hi[3])?.mid??hi[3]):band;
       const sa=Math.sin(a),ca=Math.cos(a),sb=b===a?sa:Math.sin(b),cb=b===a?ca:Math.cos(b);
       const point=(k,i)=>{
         const row=rows[k],rx=row[1],rz=row[2],v=around[i],c=k===j?ca:cb;
         const dip=row[5]?row[5]*Math.max(0,1-Math.min(i,n-i)*4/n):0;
         this.vertex((row[6]??0)+rx*v[0],row[0]-dip,(row[4]??0)+rz*v[1],
-          v[0]*c,k===j?sa:sb,v[1]*c*(rz?rx/rz:1),colour);
+          v[0]*c,k===j?sa:sb,v[1]*c*(rz?rx/rz:1),k===j?band:upper);
       };
       for (let i=0;i<n;i++) {
         if (lo[1]) { point(j,i); point(j,i+1); point(j+1,i+1); }
@@ -115,7 +117,7 @@ export class Mesh {
   // Each row holds x, y, z, radius and colour to the next ring.
   // As in a lathe, omitted colours carry the last paint along the whole path.
   curve(rows,n=8) {
-    if (this.coarse) return this.sweep(rows,Math.min(n,7));
+    if (this.coarse) return this.sweep(rows,Math.min(n,this.coarse===2?5:7),!!this.paint);
     // Midpoints of a Catmull–Rom spline. Preserve the original joint and
     // its colour at every knot, including the contact end of a tentacle.
     const path=[rows[0]];
@@ -124,12 +126,14 @@ export class Mesh {
       const mid=j=>(9*(b[j]+c[j])-a[j]-d[j])*.0625;
       path.push([mid(0),mid(1),mid(2),Math.max(0,mid(3)),b[4]],c);
     }
-    this.sweep(path,n);
+    // On painted curves, interpolate neighbouring knots. A hard edge
+    // belongs on a stripe or a piece of armour, not halfway up a root.
+    this.sweep(path,n,!!this.paint);
   }
   bandVertex(d,i,col) {
     this.vertex(d[i],d[i+1],d[i+2],d[i+3],d[i+4],d[i+5],col);
   }
-  sweep(rows,n=8) {
+  sweep(rows,n=8,blend=false) {
     // Only adjacent cross sections contribute to a strip. Reuse their
     // storage for all the ropes, rigging, claws and tails in this frame.
     const around=ring(n),size=around.length*6;
@@ -159,12 +163,15 @@ export class Mesh {
         band[d]=x+ex*r;band[d+1]=y+ey*r;band[d+2]=z+ez*r;
         band[d+3]=ex+u*slope;band[d+4]=ey+v*slope;band[d+5]=ez+w*slope;
       }
+      const bandColour=this.paint?.(colour)?.mid??colour;
+      const end=blend&&rows[i][4]!=null?rows[i][4]:colour;
+      const tip=end===colour?bandColour:this.paint?.(end)?.mid??end;
       if(i) for(let t=0;t<size-6;t+=6) {
         if(p[3]>0) {
-          this.bandVertex(band,prev+t,colour);this.bandVertex(band,prev+t+6,colour);this.bandVertex(band,next+t+6,colour);
+          this.bandVertex(band,prev+t,bandColour);this.bandVertex(band,prev+t+6,bandColour);this.bandVertex(band,next+t+6,tip);
         }
         if(r>0) {
-          this.bandVertex(band,prev+t,colour);this.bandVertex(band,next+t+6,colour);this.bandVertex(band,next+t,colour);
+          this.bandVertex(band,prev+t,bandColour);this.bandVertex(band,next+t+6,tip);this.bandVertex(band,next+t,tip);
         }
       }
       prev=next;
@@ -193,12 +200,23 @@ export class Mesh {
   }
 
   tri(a, b, c, col) {
+    const tint=this.paint?.(col);
+    col=tint?.mid??col;
     const x = b[0]-a[0], y = b[1]-a[1], z = b[2]-a[2];
     const u = c[0]-a[0], v = c[1]-a[1], w = c[2]-a[2];
     const i = y*w-z*v, j = z*u-x*w, k = x*v-y*u;
-    this.vertex(a[0],a[1],a[2],i,j,k,col);
-    this.vertex(b[0],b[1],b[2],i,j,k,col);
-    this.vertex(c[0],c[1],c[2],i,j,k,col);
+    // Carry a cool foot and a warm lip across upright boards and dressed
+    // stone. Leave the two halves of a small facet the same solid colour.
+    let foot=col,lip=col,lo,hi;
+    if(tint&&(a[1]!==b[1]||a[1]!==c[1])){
+      lo=Math.min(a[1],b[1],c[1]);hi=Math.max(a[1],b[1],c[1]);
+      if(hi-lo>.093&&(a[1]===b[1]||a[1]===c[1]||b[1]===c[1])){
+        foot=tint.low;lip=tint.light;
+      }
+    }
+    this.vertex(a[0],a[1],a[2],i,j,k,a[1]===lo?foot:a[1]===hi?lip:col);
+    this.vertex(b[0],b[1],b[2],i,j,k,b[1]===lo?foot:b[1]===hi?lip:col);
+    this.vertex(c[0],c[1],c[2],i,j,k,c[1]===lo?foot:c[1]===hi?lip:col);
   }
   quad(a,b,c,d,col) {
     this.tri(a,b,c,col); this.tri(a,c,d,col);
@@ -216,29 +234,41 @@ export class Mesh {
       const small=Math.max(rx,ry,rz)<.086;
       n=Math.min(n,this.coarse===2?(small?5:8):small?6:12);
       stacks=Math.min(stacks,this.coarse===2?(small?3:5):small?4:7);
+    } else if (this.paint&&n>=9&&Math.max(rx,ry,rz)>.21) {
+      // Smooth broad painted cheeks and bellies in close shots. Keep the
+      // deliberately faceted rocks, fine trimmings and distance budgets.
+      n=Math.max(n,14); stacks=Math.max(stacks,9);
     }
     const around = ring(n);
-    const add = (i,s,c) => {
+    const wash=this.paint?.(col);
+    let ringColour=wash?.mid??col;
+    const add = (i,s,c,ink) => {
       const point = around[i], a=point[0]*c, b=point[1]*c;
-      this.vertex(x+rx*a,y+ry*s,z+rz*b,a/rx,s/ry,b/rz,col);
+      this.vertex(x+rx*a,y+ry*s,z+rz*b,a/rx,s/ry,b/rz,ink);
     };
     let lo = -1, radius = 0;
     for (let j=1; j<=stacks; j++) {
       const angle=j*Math.PI/stacks-Math.PI/2, hi=Math.sin(angle), r=Math.cos(angle);
+      const low=j===1&&wash?wash.low:ringColour;
+      ringColour=wash?(hi<-.35?wash.low:hi>.58?wash.light:wash.mid):col;
       for (let i=0; i<n; i++) {
-        if (j>1) { add(i,lo,radius); add(i+1,lo,radius); add(i+1,hi,r); }
-        if (j<stacks) { add(i,lo,radius); add(i+1,hi,r); add(i,hi,r); }
+        if (j>1) { add(i,lo,radius,low); add(i+1,lo,radius,low); add(i+1,hi,r,ringColour); }
+        if (j<stacks) { add(i,lo,radius,low); add(i+1,hi,r,ringColour); add(i,hi,r,ringColour); }
       }
       lo=hi; radius=r;
     }
   }
   frustum(x,y,z,b,t,h,col,n=16) {
     if(!h)return;
+    const wash=this.paint?.(col);
+    col=wash?.mid??col;
+    const ramp=wash&&h>.083&&Math.max(b,t)>.055;
+    const foot=ramp?wash.low:col,lip=ramp?wash.light:col;
     if(this.coarse&&n>8)n=Math.min(n,this.coarse===2?8:12);
     const around=ring(n), lo=y-h/2, hi=y+h/2, slope=(b-t)/h;
     const add = (i,r,at,cap=0) => {
       const a=around[i][0], c=around[i][1];
-      this.vertex(x+r*a,at,z+r*c,cap ? 0 : a,cap || slope,cap ? 0 : c,col);
+      this.vertex(x+r*a,at,z+r*c,cap ? 0 : a,cap || slope,cap ? 0 : c,at===lo?foot:lip);
     };
     for (let i=0; i<n; i++) {
       if (b) {

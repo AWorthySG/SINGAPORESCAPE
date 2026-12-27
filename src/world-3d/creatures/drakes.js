@@ -49,6 +49,16 @@ function muzzle(m,p,c,k,mer) {
       cheek(m,.19*d,-.031,.237,.05);
       m.ellipsoid(.188*d,.163,-.041,.097,.091,.059,c,8,5);
     }
+    if(beard||p.key==='inkpool_dragon'||mer||comet) {
+      const pale=beard||mer?0xffddb2:pearl;
+      for(let i=0;i<4;i++){
+        m.curve([[d*.065,-.076,.171,.069,pale],[d*(.089+.039*i),-.192+.033*i,.194,.062],
+          [d*(.126+.06*i),-.289+.041*i,.183,.032],
+          [d*(.104+.063*i),-.364+.077*i,.217,.003]],8);
+      }
+    }
+    if(beard) m.curve([[d*.121,.141,-.067,.066,0x674032],[d*.289,.212,-.139,.056,dark],
+      [d*.318,.31,-.173,.041],[d*.217,.343,-.237,.003]],8);
     if(beard||p.key==='inkpool_dragon') {
       m.sweep([[d*.103,-.102,.353,.017,pearl],[d*.198,-.142,.403,.015,pearl],[d*.294,-.057+.051*Math.sin(t*5),.32,.005,pearl]],5);
     }
@@ -59,12 +69,34 @@ function muzzle(m,p,c,k,mer) {
     bead(m,0,-.102,.671+.284*hit,.037,0x4bbcda);
   }
 }
+function inkDragon(m,p,c) {
+  const {t,hit}=p,x=.061*Math.sin(t*3),z=.238+.26*hit;
+  const path=[[-.19,.249,.081,.004,c],[-.338,.303,.174,.044],[-.422,.172,.048,.072],
+    [-.326,.118,-.213,.093],[-.127,.284,-.319,.126],[.142,.343,-.231,.157],
+    [.237,.571,-.133,.129],[.131,.678,-.087,.141],[-.109,.731,-.014,.113],
+    [-.116,.882-.154*hit,z*.591,.148],[x,.919-.167*hit,z,.133]];
+  m.curve(path,11);
+  m.curve(path.slice(2).map(([x,y,z,r],i)=>[x,y-.022,z+r*.753,r*.371,i%2?pearl:0xcab9fd]),8);
+  for(let i=2;i<9;i++){
+    const [a,b,f]=path[i];
+    m.curve([[a,b,f-.073,.082,0x9889e5],[a-.1,b+.095,f-.114,.059],
+      [a-.159,b+.108,f-.221,.002]],6);
+  }
+  m.group(x,.918-.167*hit,z,.144*Math.sin(t*2.81),()=>{
+    for(const d of sides)for(let j=0;j<4;j++)m.curve([[d*.118,.151,-.053,.073,0x372671],
+      [d*(.228+.011*j),.21-j*.074,-.253,.071,0x6352b6],
+      [d*.354,.211-j*.087+x,-.303,.037],[d*.424,.259-j*.084,-.431,.002]],7);
+    muzzle(m,p,c,0xdfceff,false);
+  },1,.103*hit);
+}
 export function drake(m,p) {
   const {key,hit,t,step}=p,mer=key==='merlion_whelp',ash=key==='chimney_wyrm';
   const cloud=key==='squall_drake',ink=key==='inkpool_dragon',kiln=key==='kiln_dragonet';
   const comet=key==='comet_mane_drake', airborne=cloud||comet||ink||key==='moonwake_drake';
-  const c=mer?0xffc56b:ash?0x924026:kiln?0xd24a28:ink?0x433977:cloud?0x2474a2:comet?0xeb4c79:p.c;
-  const k=mer?0xffe6a8:ash?0xe4af6e:kiln?0xffc352:airborne?0xffe9b0:shade(c,1.49);
+  const forest=key==='forest_drake',storm=key==='storm_drake',rift=key==='rift_wyvern';
+  const c=forest?0x438d2d:storm?0x1f74cc:rift?0x914699:mer?0xffc56b:ash?0x924026:kiln?0xd24a28:ink?0x433977:cloud?0x2474a2:comet?0xeb4c79:p.c;
+  const k=forest?0xb4d644:storm?0xc7eaff:rift?0xf79adc:mer?0xffe6a8:ash?0xe4af6e:kiln?0xffc352:airborne?0xffe9b0:shade(c,1.49);
+  if(ink)return inkDragon(m,p,c);
   const lift=Math.sin(t*6.2),swish=Math.sin(t*3);
   const y=airborne?.203-.069*lift:.024*Math.abs(step);
   m.group(0,y,hit*.169,0,()=>{
@@ -76,7 +108,12 @@ export function drake(m,p) {
         m.ellipsoid(0,.087,0,.071,.159,.073,mer?0x55d8c7:k,7,5);
       },1,-.264,-.677*d);
     }
-    if (!mer&&!kiln&&!ash) sails(m,p,airborne?.65:.604,shade(c,1.232),comet?gleam:shade(c,.683),comet);
+    if (!mer&&!ash) sails(m,p,kiln?.418:airborne?.67:.649,comet?0xff9d9a:shade(c,1.237),comet?gleam:shade(c,.648),comet);
+    if(mer||comet||cloud||storm)for(const d of sides)for(let i=0;i<3;i++) {
+      const colour=mer?0x66e8c8:comet?i%2?0xffcf66:0xf25488:i%2?0xa5eeff:0x6b97de;
+      m.curve([[tx,.361,-.581,.058,colour],[tx-.106,.45+swish*.082,-.458,.05],
+        [tx-.185+d*.087,.563+i*.059,-.509,.033],[tx-.194+d*.201,.59+lift*.05,-.448,.001]],7);
+    }
     m.ellipsoid(0,.351,-.031,.286,.29,.383,c,11,6);
     m.ellipsoid(0,.273,.164,.216,.222,.22,k,9,6);
     for(const d of sides) for(const v of sides) {
@@ -86,12 +123,12 @@ export function drake(m,p) {
       m.ellipsoid(x*1.32,y,z+.074,.112,.081,.158,c,8,5);
       for(let j=-1;j<=1;j++) bead(m,x*1.32+j*.051,y-.029,z+.191-j*j*.017,.032,k);
     }
-    if(kiln||ash) for(let i=0;i<6;i++) {
+    if(kiln||ash||storm||forest||rift) for(let i=0;i<6;i++) {
       const r=i*.117;
-      m.frustum(0,.633-r*.454,.016-r,.114,.015,.223,ash?0x342538:i%2?0x893133:gold,6);
+      m.frustum(0,.633-r*.454,.016-r,.114,.015,.223,ash?0x342538:kiln?i%2?0x893133:gold:k,6);
     }
-    if(ink) m.sweep([[0,.391,.113,.155,c],[.104,.607,.17,.147,c],[.097,.762,.131,.121,k],[0,.857,.157,.118,c]],8);
-    m.group(0,(ink?.883:.641)+.029*swish-hit*.152,.27+.166*hit,swish*.127,()=>muzzle(m,p,c,k,mer),1,hit*.171);
+
+    m.group(0,.641+.029*swish-hit*.152,.27+.166*hit,swish*.127,()=>muzzle(m,p,c,k,mer),1,hit*.171);
     if(key==='moonwake_drake') badge(m,0,.529,.521,.092,0x69fff5,5);
   });
 }

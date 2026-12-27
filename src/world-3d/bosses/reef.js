@@ -1,4 +1,6 @@
-import {sides,shade,bead,loop,rosette,leaf,gem,badge,cream,pearl,gleam,gold,brass,red,ice,pink,teal,slate,dark} from './forms.js';
+import {proa,mangrove} from './estuary.js';
+import {scroll} from './brush.js';
+import {sides,shade,bead,loop,leaf,gem,badge,cream,pearl,gleam,gold,brass,red,ice,pink,teal,slate,dark} from './forms.js';
 import {coronet,tuft,tau} from './finish.js';
 export const cobalt=0x254bb0,glaze=0xfff8d6,juice=0xff9317,pepper=0xd22622;
 export const shell=0xffd59d,kelp=0x548636,kelpTip=0x9bce31;
@@ -51,14 +53,17 @@ function net(m,damage) {
   const n=9;
   for(let j=0;j<n;j++){
     const a=tau*j/n;
-    const x=.337*Math.sin(a),z=.276*Math.cos(a);
-    m.group(x,.134,z,a,()=>{
+    const x=.353*Math.sin(a),z=.294*Math.cos(a);
+    m.group(x,.139,z,a,()=>{
       const u=.026*(j%2);
       m.curve([[-.148,-.029,-.037,.022,brass],[-.071,u,.006,.021,shell],
         [0,u+.016,.008,.019,brass],[.073,u,.002,.021,shell],[.126,-.017,-.03,.019,brass]],7);
-      if(j%2===0&&!damage){
-        m.ellipsoid(0,.079,.002,.077,.079,.074,cream,11,6);
-        m.frustum(0,.081,.002,.078,.079,.034,red,12);
+      if((j===0||j===1||j===n-1||j===4||j===5)&&!damage){
+        const rise=j===0?.096:.135;
+        m.rod(0,.003,0,0,rise,.027,.017,brass,7);
+        if(!damage)m.rod(0,rise,.018,z*Math.sin(a)-x*Math.cos(a),.28,-x*Math.sin(a)-z*Math.cos(a),.013,brass,7);
+        m.ellipsoid(0,rise,.031,.069,.071,.07,cream,12,7);
+        m.frustum(0,rise,.031,.071,.071,.016,red,12);
       }
     });
     if(damage&&j%2===0)continue;
@@ -120,7 +125,9 @@ function admiral(m,chip){
 }
 export function trim(m,p,s,damage){
   if(s.hot)chilli(m,damage);
-  if(s.net)net(m,damage);
+  if(s.net){
+    net(m,damage);
+  }
   if(s.queen)porcelain(m,1,damage);
   if(s.pearls)for(let j=-4;j<=4;j++){
     if(damage&&j<2)continue;
@@ -133,35 +140,41 @@ export function cape(m,p,s,worn){
   if(s.sand){
     m.group(0,.266,.071,0,()=>coronet(m,worn?.103:.157,red),1,.21);
   }else if(s.coral){
-    m.group(0,.263,.075,0,()=>{
-      m.lathe([[0,.164,.115,brass],[.043,.173,.132,0x925130],[.044,0,0]],12);
-      m.rod(0,.018,0,0,.224,0,.012,gold,6);
-      if(!worn){
-        m.tri([.014,.207,0],[.134,.05,0],[.014,.05,0],cream);
-        m.tri([-.012,.192,0],[-.127,.048,0],[-.012,.048,0],red);
-      }
-    });
+    proa(m,worn);
   }else if(s.queen){
     for(let j=-3;j<=3;j++)branch(m,j*.07,.251,-.1,Math.sign(j)||1,worn?.427:1.21-.139*Math.abs(j));
     m.group(0,.341,.023,.24,()=>coronet(m,.126,cobalt));
   }else if(s.pearls){
     for(const d of sides)m.curve([[d*.032,.208,.293,.038,brass],[d*.114,.247,.196,.045,gold],
       [d*.177,.286,.041,.026,teal],[d*.242,.367,-.032,.002,gleam]],8);
-    gem(m,0,.236,.231,.072,ice);
+    m.curve([[-.091,.132,.363,.014,brass],[0,.148,.389,.042,gold],[.091,.132,.363,.014,brass]],8);
+    gem(m,0,.179,.403,.061,ice);
   }else if(s.cap){
     if(!worn)crownShell(m);
   }else if(s.kelp){
     if(!worn){
+      for(const d of sides)for(let j=0;j<3;j++){
+        scroll(m,.161*d,.197-j*.051,-.02-.111*j,d,1.01,kelp,kelpTip,d*(.507-.211*j),d*.641);
+      }
       for(let i=-2;i<=2;i++)tuft(m,.067*i,.241,-.063,1.038-.139*Math.abs(i),Math.sign(i)||1,kelp,kelpTip,-.315*i);
       for(const d of sides){
-        m.curve([[0,.181,.274,.031,brass],[d*.121,.233,.229,.059,gold],[d*.239,.267,.118,.04,kelp],
+        m.curve([[0,.181,.274,.031,brass],[d*.121,.233,.229,.047,gold],[d*.239,.267,.118,.04,kelp],
           [d*.328,.233,.054,.003,gleam]],9);
         m.curve([[d*.121,.189,.21,.029,brass],[d*.199,.123,.286,.018,gold],[d*.291,.089,.284,.002,gleam]],7);
       }
-      badge(m,0,.266,.233,.123,gold,4);
+      m.curve([[0,.148,.331,.022,brass],[0,.295,.281,.042,gold],[0,.369,.232,.002,gleam]],7);
+      badge(m,0,.296,.28,.109,gold,4);
     }
     for(let i=0;i<6;i++)leaf(m,0,.263,-.136,i*tau/6,.382,shade(kelp,.941),-.373,.349);
-  }else if(s.admiral)admiral(m,worn);
+  }else if(s.admiral){
+    admiral(m,worn);
+    if(!worn)for(const d of sides){
+      m.group(d*.087,.122,.331,d*.148,()=>{
+        loop(m,0,0,.018,.062,.069,.011,gold,12);
+        m.ellipsoid(0,-.011,.014,.056,.044,.029,0x587ab0,9,6);
+      });
+    }
+  }
   else if(s.long){
     for(let j=0;j<7;j++){
       const u=.247-.019*j;
@@ -173,15 +186,7 @@ export function cape(m,p,s,worn){
         const x=j*.115;
         bead(m,x,.264-.021*j*j,.069,.051,s.shear?stripes[j+2]:s.mud?0x96522e:teal);
       }
-      if(s.mud){
-        rosette(m,-.033,.341,-.278,.226,0x64a437,7,.491);
-        for(let j=0;j<3;j++){
-          const r=.203-j*.022;
-          m.group(.023-.082*j,.277+.052*j,-.287,.121*j,()=>{
-            m.ellipsoid(0,0,0,r,.042,.053,j%2?0xfffaf2:0x9d7147,10,5);
-          },1,0,-.218);
-        }
-      }
+      if(s.mud)mangrove(m);
     }
   }
 }

@@ -1,3 +1,4 @@
+import {cresting} from './brush.js';
 import {sides,shade,joint,loop,gem,gold,gleam,brass,blossom,rosette,leaf,cream,dark,bead,red,ice,teal} from './forms.js';
 import {sculpture,tau,coronet,pad,gaze,frown,blush,ink} from './finish.js';
 import {branch,pearlDrop} from './reef.js';
@@ -24,6 +25,13 @@ function palm(m,x,z,yaw,r) {
 function place(m,s,chip){
   if(s.isle){
     if(!chip) {
+      for(let i=0;i<8;i++){
+        const a=i*.785;
+        m.group(0,.201,0,a,()=>{
+          m.ellipsoid(0,0,.182,.161,.09,.128,i%2?0x7daf23:0x57852c,9,5);
+          blossom(m,0,.058,.314,.063,i%2?cream:0xe34252);
+        },1,-.039);
+      }
       palm(m,-.155,-.07,2.34,1.059);palm(m,.165,-.014,.716,.866);
       m.block(0,.329,.029,.173,.134,.149,0xfff1bb,.014);
       m.frustum(0,.431,.029,.189,.036,.089,0xc93f28,4);
@@ -56,6 +64,13 @@ function place(m,s,chip){
     }
     blossom(m,0,.378,.096,.121,0xff8da5,gold,7);
   }
+  if(s.wave&&!chip){
+    m.group(0,.164,-.048,0,()=>cresting(m,0,0,0,.802,0x217697,ice));
+  }
+  if(s.coral&&!chip)for(const d of sides){
+    branch(m,d*.103,.199,.029,d,.931);
+    rosette(m,.296*d,.088,-.161,.186,0xe5ab43,6,.459);
+  }
   if(s.coral)for(let i=-2;i<=2;i++){
     const k=i%2===0?0x49b7c4:0xd5b56d;
     m.ellipsoid(.129*i,.251-i*i*.029,.062,.092,.061,.122,k,10,6);
@@ -84,6 +99,10 @@ function shell(m,p,s,chip) {
       m.frustum(0,0,0,.16,.149,.08,s.tower?brass:s.lily?indigo:shade(p.k,.717),6);
       m.frustum(0,.054,0,.143,.119,.055,s.tower?gold:s.lily?0x227187:shade(c,.862),6);
       m.frustum(0,.095,0,.111,.036,.044,s.tower?0xffdc4e:s.lily?teal:c,6);
+      if(s.wave){
+        m.curve([[-.119,.072,.095,.011,ice],[-.074,.103,.104,.015,cream],[.006,.116,.117,.019,ice],
+          [.106,.067,.106,.009,cream]],7);
+      }
       if(s.coral||s.isle) {
         if(j%2)pearlDrop(m,0,-.02,.166,.041);
         else blossom(m,0,.039,.121,.051,j%3?cherry:cream,gleam);

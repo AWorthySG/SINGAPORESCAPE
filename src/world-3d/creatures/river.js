@@ -1,3 +1,4 @@
+import { hood, frogCloak, shellTiles, scalePattern } from './riverTrim.js';
 import { eye, cheek, dark, gold, pearl, sides, shade, swoop } from './shapes.js';
 import { bead, badge } from '../../preview-3d/models/figure.js';
 import { rosette, blossom, leaf } from '../field/details.js';
@@ -13,39 +14,48 @@ export function frog(m,p) {
   const {t,hit,step,key}=p;
   const moss=key==='moss_cape_frog',lemon=key==='lemon_tree_frog',pine=key==='pinepool_toad',drain=key==='drainpipe_croaker';
   const flying=key==='malayan_flying_frog',ember=key==='cauldron_toad';
-  const c=lemon?0xffce34:pine?0xac7645:ember?0xab4233:p.c,light=shade(c,1.34),pads=flying?0xf47836:light;
+  const amber=p.art==='amberfoot_glider',plum=p.art==='wildform_malayan_flying_frog',dew=key==='dewdrop_paddler';
+  const c=lemon?0xffce34:pine?0xac7645:ember?0xab4233:plum?0xb0679e:amber?0x9dc41e:drain?0x82952a:p.c;
+  const light=shade(c,1.34),pads=flying?0xf47816:dew?0x74ddff:light;
   const hop=Math.max(0,step*.222)+.165*Math.sin(p.swing*3.142);
   const y=.269+.023*Math.sin(t*5)+hop;
   m.group(0,y,.141*hit,0,()=>{
     m.ellipsoid(0,0,-.031,.317,.251,.314,c,11,6);
     m.ellipsoid(0,.131,.105,.332,.201,.254,c,11,6);
-    const balloon=(drain?.069:.029)*(.91+Math.cos(t*5))+.051*(p.windup?1:0);
-    m.ellipsoid(0,-.028,.153,.218+balloon,.18+balloon*.541,.186+balloon,ember?gold:pearl,10,6);
+    frogCloak(m,p,c);
+    const balloon=(drain?.064:.024)*(.76+Math.cos(t*5))+(drain?.065:.012)+.043*(p.windup?1:0);
+    m.ellipsoid(0,-.028,.153,.218+balloon,.18+balloon*.541,.186+balloon,ember||drain?0xffb326:lemon||dew||amber?0xffed89:pearl,10,6);
     for (const d of sides) {
       const joint=[d*.314,-.073,-.131];
       m.ellipsoid(...joint,.164,.173,.178,c,8,6);
       m.rod(...joint,.337*d,-.169,-.267,.071,light,6);
       m.ellipsoid(d*.351,-.207,-.141,.126,.057,.211,pads,8,5);
-      const x=d*(.283+(flying?.277:0)*Math.max(0,step)+.092*hit),z=.24+hit*.243;
+      const x=d*(.283+(flying?.223:0)*Math.max(0,step)+(flying||dew?.107:0)+.092*hit),z=.24+hit*.243;
+      if(flying||dew) {
+        m.tri([d*.314,-.073,-.131],[x,-.135,z],[.187*d,.02,.093],shade(c,1.28));
+        m.curve([[.183*d,.01,.095,.012,pearl],[.26*d,-.061,.13,.019],[x,-.152,z,.008]],5);
+      }
       const v=-.201+Math.max(0,d*step*.108)+hit*.136;
       m.rod(d*.226,.037,.03,x,v,z,.065,c,7);
       for(let i=-1;i<=1;i++){
-        const end=[x+i*.071,v-.044,z+.097-.024*i*i];
+        const end=[x+i*(flying?.104:.073),v-.044,z+.097-.032*i*i];
         m.rod(x,v,z,...end,.023,pads,6);
-        bead(m,...end,.031,pads);
+        bead(m,...end,flying||dew?.049:.031,pads);
       }
       m.ellipsoid(.161*d,.263,.191,.131,.131,.118,c,9,6);
       bead(m,.152*d,.27,.267,.089,0xffcb3e);
       if(pine||moss||ember||drain)for(let i=0;i<3;i++) bead(m,d*.268,.107-i*.046,-.072-i*.063,.044,i%2?light:shade(c,.66));
     }
     face(m,.317,.269,.149,.061,ember||pine,false);
-    m.ellipsoid(0,.129,.359,.111,.032+.043*hit,.022,dark,8,5);
+    const lip=drain?.209:.145;
+    m.ellipsoid(0,lip,.366,.104,.045+.034*hit,.022,dark,10,6);
+    m.ellipsoid(0,lip-.021,.381,.073,.026,.014,0xef6761,9,5);
     if (hit>0) m.sweep([[0,.118,.366,.031,0xff8a87],[.061,.104,.391+.402*hit,.03,0xf46b7d],[.038,.118,.412+.652*hit,.02,0xff9486]],6);
     if (moss) {
       rosette(m,0,.248,-.128,.433,0x609d32,7,.223);
       for(const d of sides) leaf(m,d*.041,.301,-.132,d*1.4,.189,0xaad238,1.201);
     }
-    if (pine||ember) for(let i=0;i<9;i++) {
+    if (ember) for(let i=0;i<9;i++) {
       const a=i*2.39;
       m.frustum(Math.cos(a)*.208,.223-i*.014,-.159+Math.sin(a)*.091,.117,.019,.219,ember?i%2?gold:0xe94a36:i%2?0x7c432a:0xb57e46,6);
     }
@@ -56,23 +66,22 @@ export function terrapin(m,p) {
   const {t,hit,step,key}=p;
   const wave=key==='tideline_terrapin',sail=key==='sailcloth_turtle',sky=key==='cloudstep_tortoise',anchor=key==='anchorback';
   const tea=key==='blacktea_terrapin',reef=key==='rose_reef_turtle',cress=key==='watercress_terrapin';
-  const tiled=key==='my_tile_terrapin';
-  const sea=sail||reef||anchor||key==='hawksbill_turtle', cap=tiled?p.k:sky?0xaccdee:reef?0xc73f61:wave?0xdca74a:tea?0x763822:sail?0x25538e:anchor?0x29465c:sea?0xaf532e:0x6c9337;
-  const c=sky?0x88c2e5:reef?0xeb909c:sail?0x69c0ca:sea?0xdba244:p.c,rim=tiled?gold:sky||sail||reef?pearl:shade(cap,1.505);
+  const tiled=key==='my_tile_terrapin',stone=p.art==='breakwater_shellback',red=p.art==='wildform_tideline_terrapin';
+  const sea=sail||reef||anchor||key==='hawksbill_turtle', cap=stone?0x715779:red?0xb64b28:tiled?p.k:sky?0xaccdee:reef?0xc73f61:wave?0xdca74a:tea?0x763822:sail?0x25538e:anchor?0x29465c:sea?0xaf532e:0x6c9337;
+  const c=stone?0x28bfa4:red?0xffb773:key==='hawksbill_turtle'?0xf3ae52:sky?0x88c2e5:reef?0xeb909c:sail?0x69c0ca:sea?0xdba244:p.c,rim=tiled?gold:sky||sail||reef?pearl:shade(cap,1.505);
   const y=.246+.02*Math.sin(t*4)+Math.abs(step)*.052;
   m.group(0,y,.064*hit,0,()=>{
     m.ellipsoid(0,.011,.026,.378,.166,.422,c,10,6);
     m.lathe([[-.095,0,0,pearl],[.006,.462,.492,rim],[.062,.463,.481,cap],
       [.254,.317,.358,cap],[.319,.196,.211,cap],[.326,0,0]],12,true);
-    for(let j=0;j<9;j++) {
+    shellTiles(m,p,cap,rim);
+    if(!stone&&(sky||cress||reef))for(let j=0;j<9;j++) {
       const a=.7854*j,r=j===8?0:.319;
       m.group(r*Math.sin(a),j===8?.306:.188,r*Math.cos(a),a,()=>{
         m.ellipsoid(0,0,0,.127,sky?.147:.056,.154,sky?0xfaf4e9:shade(cap,1.176+.1*(j%2)),7,5);
-        if (tiled) m.group(0,.047,0,0,()=>{
-          blossom(m,0,0,0,.098,j%2?0xff779e:0x99ded2,gold);
-        },1,-1.571);
+
         if (sky) bead(m,0,.097,.06,.063,pearl);
-        if (wave) bead(m,0,.041,.068,.035,j%2?0x71b0af:pearl);
+        if (reef) bead(m,0,.041,.068,.035,j%2?0xfa7584:pearl);
         if (cress&&j<8) leaf(m,0,0,0,.094,.158,0x60962b,1.768,.46);
       },1,j===8?0:.749);
     }
@@ -122,8 +131,8 @@ export function snake(m,p) {
   const gilt=key==='ancient_naga',vine=key==='pepper_vine_snake',cloud=key==='cloudscale_viper';
   const fire=key==='ember_thread', band=key==='banded_krait'||fire, porcelain=key==='porcelain_krait';
   const crown=key.includes('cobra')||gilt,slim=key==='oriental_whip_snake',sharp=key.endsWith('viper')||gilt;
-  const c=key==='paradise_tree_snake'?0x6faf28:gilt?0x138459:cloud?0x208379:porcelain?0x3658b0:band?0x2e2838:p.c;
-  const k=key==='paradise_tree_snake'?0xf5772d:key==='cinnamon_kukri'?0x7e4031:porcelain||cloud?0xf5f4ed:band||gilt?fire?0xfa6431:gold:shade(c,1.439);
+  const c=slim?0x89c428:key==='spitting_cobra'?0x493130:key==='paradise_tree_snake'?0x6faf28:gilt?0x138459:cloud?0x208379:porcelain?0x3658b0:band?0x2e2838:p.c;
+  const k=key==='paradise_tree_snake'?0xf5772d:key==='cinnamon_kukri'?0x7e4031:porcelain?0xf5f4ed:cloud?0x369f71:gilt?0x239967:band?fire?0xfa6431:gold:shade(c,1.254);
   const a=Math.sin(t*3),r=slim?.069:.108;
   const x=.132*a+.055*step, y=.805+.049*Math.sin(t*3)-.294*hit,z=.198+.368*hit;
   const path=[];
@@ -132,36 +141,33 @@ export function snake(m,p) {
     const size=r*Math.min(1,i*.29);
     const b=[q*Math.cos(angle),size+i*.007,q*Math.sin(angle)-.063,size,i%4<2?c:k];
     path.push(b);
-    if(i>4&&i%3===1&&(vine||porcelain||cloud)) {
+    if(i>4&&i%3===1&&vine) {
       const [x,y,z]=b;
-      if(vine) bead(m,x,y+r*.894,z,.036,0xda3e23);
-      else if(cloud) bead(m,x,y+r*.722,z,.06,pearl);
-      else badge(m,x,y+r,z,.066,c,6);
-    }
+      bead(m,x,y+r*.894,z,.036,0xda3e23);
+    }else if(i>3&&i%2&&!band&&!slim)scalePattern(m,p,b[0],b[1],b[2],r,angle,c);
   }
   path.push([.19,.312,-.086,r,c],[.073,.427,.017,r,k],[-.084,.54-hit*.144,z*.361,r,c],
     [x*.37-.051,.648-hit*.211,z*.71,r,k],[x,y,z,r,c]);
-  m.sweep(path,9);
+  m.curve(path,10);
+  if(!band)m.curve(path.slice(-5).map(([x,y,z,r],i)=>[x,y,z+r*.681,r*.636,i%2?0xffda85:pearl]),7);
   m.group(x,y,z,0,()=>{
-    if(crown) {
-      m.ellipsoid(0,-.063,-.059,.288,.267,.088,gilt?gold:c,11,6);
-      m.ellipsoid(0,-.091,-.019,.261,.237,.062,shade(c,1.26),10,6);
-      for(const d of sides) for(let i=0;i<3;i++) {
-        m.rod(d*.137,.094-i*.071,-.024,d*.221,.081-i*.111,.012,.018,k,6);
-      }
-    }
-    m.ellipsoid(0,0,.073,.249,.173,.217,c,10,6);
-    m.ellipsoid(0,-.082,.143,.184,.083,.164,k,9,5);
+    if(crown) hood(m,p,c,gilt);
+    m.ellipsoid(0,0,.073,.221,.159,.21,c,13,8);
+    m.ellipsoid(0,-.082,.143,.184,.083,.164,band?k:pearl,11,7);
     for (const d of sides) {
-      eye(m,.133*d,.034,.238,.049,sharp||crown);
+      eye(m,.124*d,.034,.238,.047,sharp||crown);
+      bead(m,.039*d,.004,.277,.014,dark);
       if (sharp||crown) m.frustum(.085*d,-.126,.264,0,.029,.118,pearl,6);
       if(vine) leaf(m,d*.088,.083,.055,1.971*d,.185,0x8ebf42,.15);
       if(gilt) m.group(.101*d,.099,0,0,()=>m.frustum(0,.131,0,.052,.001,.251,gold,7),1,-.651,-.292*d);
       m.rod(0,-.102,.316,d*.049,-.118,.417+.1*hit,.011,0xec504f,5);
     }
-    if(gilt) badge(m,0,.143,.196,.078,gold);
-    if(slim) m.rod(0,.024,.211,0,.056,.396,.046,c,6);
-  },1,.192*hit);
+    if(gilt) {
+      badge(m,0,.136,.173,.082,gold);
+      m.curve([[0,.12,.152,.041,gold],[0,.201,.05,.046],[0,.243,-.123,.005]],8);
+    }
+    if(slim)m.curve([[0,.011,.169,.114,c],[0,.037,.307,.069],[0,.078,.421,.002]],8);
+  },slim?.739:1,.192*hit);
 }
 
 export function gecko(m,p) {
@@ -189,12 +195,19 @@ export function gecko(m,p) {
       if(fern||flare) m.group(0,y,z,0,()=>m.frustum(0,.08,0,.076,.003,fern?.238:.139,fern?0xb1d644:gold,5),1,-.491);
       if(tile||wall) for(const d of sides) bead(m,d*.135,y-.032,z,.031,j%2?k:tile?0x175993:0xff993b);
     }
+    if(fern||flare)for(let i=0;i<5;i++) {
+      const a=.174-i*.115;
+      for(const d of sides)m.curve([[.071*d,.114,a,.035,fern?0x3e741a:0xca4526],
+        [.124*d,.181-i*.017,a-.083,.058,fern?0x97ba31:0xfd7121],
+        [.127*d,.197-i*.025,a-.264,.002,fern?0xcde837:gold]],7);
+    }
     const z=.314+hit*.115;
     m.group(0,.123,z,0,()=>{
       if(flare)for(let i=0;i<13;i++) m.group(0,0,-.086,0,()=>{
         m.frustum(0,.197,0,.087,0,.199,i%2?0xf89036:0xee4a33,5);
       },1,-.333,i*.4833);
-      m.ellipsoid(0,0,.032,.218,.178,.216,c,10,6);
+      m.ellipsoid(0,0,.032,.218,.178,.216,flare?0xf4672c:c,12,7);
+      if(tile||wall)for(let j=-2;j<=2;j++)bead(m,.063*j,.162-.008*j*j,.027,.034,j%2?k:0xef893b);
       m.ellipsoid(0,-.059,.081,.197,.117,.182,k,9,5);
       face(m,.201,.043,.117,wall?.059:.047,flare);
     });

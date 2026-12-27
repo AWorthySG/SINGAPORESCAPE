@@ -1,48 +1,80 @@
 import {specimen} from './species.js';
 import {plant} from './index.js';
-import {polar,tau,lance} from './foliage.js';
+import {polar,tau,lance,floret} from './foliage.js';
 import {rigid} from '../figure.js';
 
 const limit=a=>Math.max(0,Math.min(1,a));
 const ease=a=>{const f=limit(a);return f*f*(3-2*f);};
 function bambooBase(m,t) {
   const {p}=t;
-  for(let j=0;j<7;j++){
-    const y=.142+.094*Math.sin(j*2.7)+.066;
-    m.group(...polar(j*2.403,j?.211:0,0),j*2.403,()=>{
-      m.lathe([[0,.099,.099,p[1]],[y*.45,.097,.097,p[3]],[y*.48,.111,.112,p[4]],
-        [y*.508,.109,.111,p[1]],[y*.536,.097,.096,p[2]],
-        [y,.092,.093,0xffde8e],[y,.059,.057,0x4c482d],[y-.058,.041,.043,0x282235],[y-.061,0,0]],10,true);
+  for(let j=0;j<3;j++){
+    const y=j?.196:.383;
+    m.group(...polar(j*2.403,j?.163:0,0),j*2.403,()=>{
+      const r=j?.063:.118;
+      m.lathe([[0,r,r,p[1]],[y*.434,r,r,p[2]],[y*.46,r*1.11,r*1.11,p[4]],
+        [y*.521,r*1.11,r*1.11,p[1]],[y*.536,r,r,p[2]],
+        [y,r,r,0xffde8e],[y,r*.685,r*.685,0xb18b2d],[y-.058,r*.57,r*.57,0x635226],[y-.061,0,0]],10,true);
     },1,j?.111:0);
   }
+  for(let j=0;j<6;j++)m.group(.032,.038,0,j*2.4,()=>lance(m,.073,.111,.276,.214,p[2],p[4]));
 }
-export function stump(m,id='tree'){
-  const t=specimen(id);
+
+function shoots(m,t,a,r,port) {
+  const {p,ornament,colour}=t;
+  m.group(...polar(a,r,.047),a,()=>{
+    const magical=t.id==='magic_tree',fall=t.id==='nyatoh_tree'||t.id==='sea_almond_tree';
+    const leaf=port||ornament==='daisy'||ornament==='trumpet'||magical?[0x18594b,0x44862e,0x91be27,0xddde40]:p;
+    const bloom=ornament==='cotton'||ornament==='trumpet'||ornament==='daisy'&&t.id!=='tree';
+    for(let j=-1;j<=1;j++)m.group(0,0,0,j*.967,()=>{
+      lance(m,.062,.089,.158,j?.14:.213,fall?0xad4523:leaf[1],fall?0xea9145:leaf[2]);
+    });
+    if(bloom&&!port){
+      m.group(0,.114,.088,0,()=>floret(m,.103,colour,t.id==='trumpet_tree'?0xff80a6:colour,0xff9727,true),1,.824);
+    }else if(port){
+      if(Math.cos(a)>.08){
+        m.frustum(0,.039,.104,.021,.019,.088,0xffdea3,7);
+        m.ellipsoid(0,.091,.104,.076,.046,.074,0xd7392d,8,4);
+      }
+    }else if(magical||ornament==='berries'||t.id==='tanjong_tree'){
+      for(let j=0;j<2;j++)m.ellipsoid(.072*j,.09+.056*j,.123,.044,.048,.044,magical?0x7cfdff:colour,8,4);
+    }else if(t.id==='pulai_tree'||t.id==='tree'||t.id==='trumpet_tree'){
+      m.rod(0,0,-.041,0,.329,-.014,.019,0x844325,6);
+      for(const d of [-1,1])m.group(0,.306,-.019,d*.942,()=>lance(m,.062,.059,.143,.102,leaf[1],leaf[3]));
+    }
+  });
+}
+export function stump(m,id='tree',art=''){
+  const port=art==='port_stump',t=specimen(port?'tree':id);
   const {w,p,shape,spin}=t;
   if(shape==='culms')return bambooBase(m,t);
-  const exotic=shape==='spiral'||shape==='sacred'||shape==='banyan';
-  const thin=shape==='column'||shape==='palm'||shape==='sprays';
-  const n=shape==='stilts'?9:6;
-  const r=thin?.143:shape==='buttress'?.274:.211;
-  const high=thin?.332:.431;
-  const core=exotic?p[3]:0xfdbb62,dark=exotic?p[1]:w[2],lip=exotic?p[4]:0xffdc93;
-  m.lathe([[0,r*1.446,r*1.418,w[0]],[high*.269,r*1.166,r*1.172,w[1]],
-    [high*.789,r*.884,r*.875,w[2]],[high*.973,r*.899,r*.873,w[1]],
-    [high,r*.883,r*.87,lip],[high+.003,r*.759,r*.714,dark],[high+.004,r*.65,r*.667,core],
-    [high+.005,.431*r,.445*r,dark],[high+.006,r*.349,r*.355,lip],[high+.008,0,0]],12);
-  for(let i=0;i<n;i++) {
-    const a=i*tau/n+spin;
-    const d=r*(1.938+.443*Math.sin(i*13.3));
-    m.group(0,0,0,a,()=>{
-      m.sweep([[0,high*.741,r*.53,r*.412,w[2]],[.025,.139,r,r*.397,w[1]],
-        [.023,.047,d*.866,r*.269,w[2]],[.04,.019,d,.026,w[1]],[.054,.013,d+.059,0]],7);
-      m.rod(0,.079,r*1.136,-.012,high-.012,r*.882,.009,w[i%2?0:3],5);
-      if(i%2)m.group(0,.033,d*.868,.819,()=>lance(m,.046,.078,.18,.082,p[2],p[3]));
-      m.rod(d*.271,.019,d*.948,.053,.022,d+.14,.016,lip,4);
-    });
+  const exotic=shape==='spiral'||shape==='banyan',tied=shape==='sacred';
+  const thin=!port&&(shape==='column'||shape==='palm'||shape==='sprays'||id==='tree');
+  const n=shape==='stilts'?10:shape==='old'?8:6;
+  const r=thin?.132:shape==='buttress'?.229:.19;
+  const high=thin?.399:tied?.338:.374;
+  const core=port?0xbe763c:exotic?p[3]:0xfbb34b,dark=exotic?p[1]:w[2],lip=exotic?p[4]:0xffd884;
+  const stilt=shape==='stilts';
+  m.lathe([[stilt?.174:0,r*(stilt?.848:1.272),r*(stilt?.857:1.257),w[0]],[stilt?.198:high*.295,r*1.061,r*1.073,w[1]],
+    [high*.762,r*.921,r*.902,w[2]],[high*.973,r*.974,r*.947,w[1]],
+    [high,r*.941,r*.921,lip],[high+.003,r*.798,r*.795,dark],[high+.004,r*.69,r*.685,core],
+    [high+.005,.439*r,.447*r,dark],[high+.006,r*.353,r*.355,lip],[high+.008,0,0]],14);
+  if(tied) {
+    m.frustum(0,.244,0,r*1.119,r*1.116,.059,0xe6a32f,14);
+    for(let j=0;j<2;j++)m.rod(0,.249,r,.053*j,.068,r+.057*(j+1),.028,0xffc849,6);
   }
-  for(const a of [spin,spin+2.17]){
-    m.rod(...polar(a,r*.197,high+.011),...polar(a,r*.783,high+.01),.006,w[1],4);
+  for(let i=0;i<n;i++) {
+    const a=i*tau/n+spin,q=Math.sin(i*2.956+spin);
+    const d=r*(1.692+.211*q);
+    m.group(0,0,0,a,()=>{
+      const v=stilt?.789:thin?.58:.632;
+      m.curve([[0,high*.799,r*.666,r*(stilt?.23:.358),w[1]],
+        [.016,v*high,r*1.037,r*(stilt?.217:.31),w[2]],
+        [.044*q,stilt?.141:.091,d*.854,r*.227,w[2]],
+        [.036,.034,d,r*.178,w[1]],[.044,.021,d+.032,.005,w[1]]],7);
+      m.sweep([[.037,.063,d*.936,.004,w[1]],[.033*q,.162,r*1.293,.011,w[3]],[.023,.291,r*1.12,.007,w[2]],[.018,high-.008,r*.972,.003,w[1]]],4);
+      if(id==='keruing_tree'&&i%2)m.ellipsoid(.019,.231,r*1.203,.026,.059,.026,0xff9623,6,4);
+    });
+    if(!stilt&&i%2===1)shoots(m,t,a+.325,r*1.536,port);
   }
 }
 export function regrow(m,id,t){

@@ -1,3 +1,4 @@
+import {scroll} from './brush.js';
 import {joint,bead,sides,shade,gold,ice,cream,pearl,gleam,red,pink} from './forms.js';
 import {gaze,blush,ink,sculpture,tau} from './finish.js';
 
@@ -94,6 +95,12 @@ export function typhoon(m,p){
           j>0?.001:.024,j>0?.024:.001,.063*open,cream,7);
       }
     });
+    if(!p.arm)for(const d of sides) {
+      for(let j=0;j<3;j++)scroll(m,.177*d,.13-j*.089,.137,d,.877-.077*j,
+        mother?0x345da8:0x666084,mother?ice:0xc9b6e8,d*(.409-.359*j));
+      if(!mother||d<0)m.sweep([[.206*d,.217,.186,.011,gold],[.297*d,.073,.251,.029,gleam],
+        [.236*d,.067,.294,.018,0xffba15],[.321*d,-.083,.322,.004,gold]],5);
+    }
     if(mother)for(const d of sides)m.group(.107*d,.251,.235,0,()=>{
       billow(m,0,0,0,.124,k,.028*d);
     });

@@ -1,3 +1,5 @@
+import { anvil,smithy } from './field/smithy.js';
+import { illustrate } from './paint/field.js';
 import { mosque, shophouse, arch } from '../preview-3d/architecture.js';
 import { lamp, planter, fountain } from '../preview-3d/garden.js';
 import { archway, mascot } from './city/gates.js';
@@ -129,26 +131,6 @@ function vault(m) {
   m.block(0,.526,.404,.203,.184,.076,gold);
   m.box(0,.516,.45,.045,.062,.03,ink);
 }
-function forge(m) {
-  m.frustum(0,.187,0,.45,.374,.373,wood,9);
-  m.frustum(0,.32,0,.395,.396,.092,ink,9);
-  m.block(0,.456,0,.664,.168,.474,metal);
-  m.box(.034,.575,0,.296,.344,.27,blue);
-  m.block(.029,.749,0,.813,.211,.416,0x92aab5);
-  m.group(-.533,.766,0,0,()=>m.frustum(0,0,0,.179,.021,.351,metal,7),1,0,1.57);
-  m.rod(.12,.87,.045,.411,.92,.458,.053,wood,6);
-  m.block(.08,.946,0,.247,.139,.172,ink);
-}
-function brazier(m) {
-  m.frustum(0,.384,0,.462,.481,.766,red,10);
-  for (let i=0;i<6;i++) m.frustum(0,.079+i*.116,0,.477,.481,.047,wood,10);
-  m.frustum(0,.925,0,.516,.279,.417,0x914439,10);
-  m.frustum(0,1.3,0,.219,.202,.423,teak,9);
-  m.frustum(0,1.486,0,.266,.254,.085,brass,9);
-  m.block(0,.433,.432,.657,.684,.145,ink,.064);
-  m.block(0,.407,.502,.51,.487,.05,0xfc6326,.053);
-  for (let i=-1;i<=1;i++) m.frustum(i*.13,.328,.543,.11,0,i?.245:.412,gold,6);
-}
 function table(m) {
   m.frustum(0,.296,0,.172,.126,.56,0x47697c,8);
   m.frustum(0,.591,0,.486,.486,.106,cream,12);
@@ -179,6 +161,9 @@ const structures={
   bank_booth:[vault,1.126,1.54],shrine:[shrine,1.22,1.77],fountain:[fountain,3,1.66],
 };
 export function place(o,lod=false,game=null) {
+  return illustrate(o,building(o,lod,game),true);
+}
+function building(o,lod,game) {
   const id=o.objId,t=o.def.type;
   const market=shoreModel(o,lod)||marketplace(o,lod,game);
   if(market)return market;
@@ -198,8 +183,8 @@ export function place(o,lod=false,game=null) {
     },w,h,s,variant,lod?null:move];
   }
   if (structures[id]) return structures[id];
-  if (t==='anvil') return [forge,1.36,.98];
-  if (t==='furnace'||t==='kiln') return [brazier,1.13,1.52];
+  if (t==='anvil') return [anvil,1.36,.98];
+  if (t==='furnace'||t==='kiln') return smithy(o,lod);
   return null;
 }
 export function fallen(m,w,d,rebuild) {

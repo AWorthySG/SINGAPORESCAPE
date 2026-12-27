@@ -1,4 +1,4 @@
-import { showModel } from './modelViewer.js';
+import { menuModel } from './modelViewer.js';
 import { getItem } from '../data/items.js';
 import { glyphId } from '../data/enchanting.js';
 import { SKILL_BY_ID } from '../data/skills.js';
@@ -350,7 +350,9 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
         picker.textContent = slotLabel(data.slot);
       }
       details.innerHTML = detailsHTML(ui.game, data, source);
-      root.querySelector('.model-view')?.remove();
+      const stand=root.querySelector('.model-option');
+      const open=stand?.querySelector('.model-inspect')?.getAttribute('aria-expanded')==='true';
+      stand?.remove();
       if(ui.game.camera?.view3d?.portrait) {
         const item=getItem(id);
         const other=data.worn&&(data.worn!==id||data.wornQuality!==data.quality)?data.worn:null;
@@ -364,8 +366,8 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
         }
         const pieces=other?[{type:'gear',id:other,q:data.wornQuality},{type:'gear',id,q:data.quality}]:null;
         const mode=pieces?'pair':'candidate';
-        showModel(picker,ui.game,{type:'gear',mode,id,slot:data.slot,worn:other,name:item.name,modes,captions,pieces},
-          {angle:item.equip?.slot==='weapon'?-.918:-.463,caption:captions[mode]});
+        menuModel(picker,ui.game,{type:'gear',mode,id,slot:data.slot,worn:other,name:item.name,modes,captions,pieces},
+          {open,label:other?'Compare in 3D':'Inspect in 3D',angle:item.equip?.slot==='weapon'?-.918:-.463,caption:captions[mode]});
       }
       // One tap to put it on, when you carry this copy and can wear it: the
       // comparison used to end in "Back", then a hunt through the bag for it.

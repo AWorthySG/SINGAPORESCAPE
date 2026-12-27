@@ -1,3 +1,5 @@
+import {painted} from './paint/palette.js';
+import {lifePaint} from './paint/life.js';
 import {fracture,exposed} from './field/minerals/mining.js';
 import {TICK_MS} from '../config.js';
 import {falling,regrow} from '../preview-3d/models/groves/harvest.js';
@@ -36,16 +38,16 @@ export function harvest(scene,o,id,x,y,z,yaw,scale,near) {
   if(!near)return;
   if(o.def.type==='rock') {
     const t=(now-state.cut)/1000;
-    if(!calm&&t>=0&&t<.9) m.group(x,y,z,state.heading,()=>fracture(m,id,t,!!o.depleted,yaw,scene.game.lowFx));
+    if(!calm&&t>=0&&t<.9) m.group(x,y,z,state.heading,()=>fracture(m,o.worldEvent?'meteorite':id,t,!!o.depleted,yaw,scene.game.lowFx));
     if(o.depleted&&o.respawnTimer>0){
       const f=1-o.respawnTimer/Math.max(1,o.def.respawn*.37);
-      if(f>0)m.group(x,y,z,yaw,()=>exposed(m,id,f));
+      if(f>0)m.group(x,y,z,yaw,()=>exposed(m,o.worldEvent?'meteorite':id,f));
     }
     return;
   }
   const age=(now-state.changed)/1000;
   if(o.def.type==='tree'&&o.depleted) {
-    if(age>=0&&age<1.37&&!calm)m.group(x,y,z,0,()=>falling(m,id,age,state.heading,yaw,scale));
+    if(age>=0&&age<1.37&&!calm)m.group(x,y,z,0,()=>painted(m,lifePaint[id==='ancient'?'event_tree':id]||lifePaint[o.objId],()=>falling(m,id,age,state.heading,yaw,scale)));
     else if(o.respawnTimer>0){
       const f=1-o.respawnTimer/Math.max(1,o.def.respawn*.431);
       if(f>0)m.group(x,y,z,yaw,()=>regrow(m,id,f));

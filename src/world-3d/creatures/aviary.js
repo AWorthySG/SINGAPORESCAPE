@@ -1,7 +1,9 @@
+import {batikSunbird,koel} from './song.js';
 import {feathers,wingSet,tailFan,headMark} from './plumage.js';
 // Tucked coverts, long primaries and the tail are separate from the breast.
 // Walking species can raise their wings without lifting off the floor.
 import { eye, cheek, swoop, shade, pearl, dark, gold, sides } from './shapes.js';
+import { blossom, leaf } from '../field/details.js';
 import { bead } from '../../preview-3d/models/figure.js';
 
 const obsidian=0x40354f;
@@ -34,13 +36,15 @@ function fannedTail(m,key,y,hit,t) {
 
 export function avian(m,p) {
   const {key,t,hit,step}=p;
+  if(key==='batik_sunbird')return batikSunbird(m,p);
+  if(key==='asian_koel')return koel(m,p);
   const owl=/_owl|owlet|screech/.test(key),long=/stork|heron|crane|cassowary/.test(key);
   const fan=/peafowl|argus/.test(key),swift=/tern|petrel|eagle|kite|sunbird|firebird|garuda/.test(key);
   const hen=/junglefowl|phoenix|firebird|garuda/.test(key);
   const sun=key.includes('sunbird'),eagle=/eagle|garuda|kite/.test(key);
   const duck=key==='ducks',cassowary=key.includes("cassowary");
   const tuft=hen&&key!=='red_junglefowl'||fan||owl||cassowary;
-  const color=feathers[key];
+  const color=p.art==='galecrest_tern'?[0x5666aa,0x9280d1,0xffecd9,0x9dabe3,0x219fbe,0xd47434]:feathers[key];
   const snow=/heron|stork|eagle|tern/.test(key);
   const mantle=color?color[0]:key==='great_argus'?0xac5630:key==='sentosa_peafowl'?0x1574af:
     key==='phoenix_chick'?0xf47a2b:key==='javan_myna'?0x4b425d:p.c;
@@ -65,7 +69,21 @@ export function avian(m,p) {
     for (const n of sides) m.rod(.094*d,foot,z,.094*d+.031*n,foot-.014,z+.098,.026,leg,5);
   }
   wingSet(m,p,h,swift,wing,tip);
-  if(key==='rock_pigeon'||key==='kingcup_sunbird'||key==='batik_sunbird'){
+  if(key==='crimson_sunbird'||key==='chinaberry_finch'){
+    m.group(0,h-.229,.094,0,()=>{
+      m.rod(-.201,0,0,.198,.013,0,.018,0x7f5624,6);
+      leaf(m,.039,0,0,1.23,.211,0x70ad27,.266);
+      if(sun)blossom(m,-.094,.01,.056,.104,0xf25877,gold);
+      else for(let i=0;i<3;i++)bead(m,-.082-.044*i,.022,.016,.048,i===1?gold:0xe4452b);
+    });
+  }
+  if(!m.coarse)for(let i=-2;i<=2;i++){
+    const d=i*.059;
+    const tint=owl?shade(wing,1.314):shade(belly,.81);
+    m.curve([[d-.035,h-.107,.289-i*i*.013,.011,tint],[d,h-.144,.302-i*i*.017,.016],
+      [d+.034,h-.114,.293-i*i*.013,.006]],5);
+  }
+  if(key==='rock_pigeon'||key==='kingcup_sunbird'){
     for(const d of sides)for(let j=0;j<3;j++){
       const c=key==='rock_pigeon'?(j===1?0x9447b0:0x40ae82):belly;
       m.ellipsoid(.061*d*j,h+.047+.018*j,.295-.034*j,.063,.054,.038,c,8,5);
@@ -99,9 +117,14 @@ export function avian(m,p) {
       }
     }
     headMark(m,key);
+    if(p.art==='galecrest_tern'||key==='grey_heron'||key==='house_crow'||key==='garuda_fledgling'){
+      for(let j=-1;j<=1;j++)m.curve([[.04*j,r*.66,.056,.042,head],
+        [.072*j,r*.994,-.06,.046,wing],[.091*j,r*1.194,-.169,.032,tip],
+        [.092*j,r*1.01,-.291+Math.abs(j)*.053,.004]],6);
+    }
     const face=owl?.25:r*.876;
-    if(/myna|koel|crow/.test(key)){
-      const bill=key==='house_crow'?0x3a384d:key==='asian_koel'?0x9ee037:gold;
+    if(/myna|crow/.test(key)){
+      const bill=key==='house_crow'?0x3a384d:gold;
       m.ellipsoid(0,-.03,face+.017,.071,.051,.064,0x6f2443,8,5);
       for(const d of sides)m.group(0,-.034+d*.032,face,0,()=>{
         m.sweep([[0,0,-.017,.056,bill],[0,0,.06,.042],[0,-.009,.116,.003]],8);

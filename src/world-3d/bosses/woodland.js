@@ -1,3 +1,4 @@
+import {lanternOak} from './lanternOak.js';
 import {tree} from './heartwood.js';
 import {rig,joint,bead,gem,loop,shade,rosette,sides,gold,brass,red,pink,cream,moss,gleam} from './forms.js';
 import {plume} from './flight.js';
@@ -62,9 +63,9 @@ export const woodlandBosses={
   tualang_treant:rig(tree,1.196,1.24,0xb97846,0x7ca72c,gold),
   supertree_guardian:rig(tree,1.163,1.201,0xc35690,0xf680ba,pink),
   strangler_fig_mother:rig(tree,1.21,1.225,0x8c5131,0x548729,red),
-  bellroot_warden:rig(tree,1.124,1.042,0x603523,0x5e882f,gold),
+  bellroot_warden:rig(tree,1.232,1.104,0x9d461e,0x92af2e,gold),
   banyan_matriarch:rig(tree,1.374,1.289,0x7d4f27,0x487a2a,gold),
-  twelve_oaks:rig(tree,1.37,1.319,0x6e3b20,0x397739,0xf4a341),
+  twelve_oaks:rig(lanternOak,1.37,1.319,0x6e3b20,0x397739,0xf4a341),
   banyan_wraith:rig(tree,1.19,1.239,0x694270,0x50522a,0xfdd9e5),
   laksa_leaf_oracle:rig(oracle,1.032,1.127,0x3f804e,0x81a52a,0xfe7543),
   sundial_bloom:rig(oracle,1.121,1.201,0xe46e26,0xffcc36,gold),

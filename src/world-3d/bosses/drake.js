@@ -89,9 +89,17 @@ function lowDrake(m,p,s,head){
     m.curve([[x,h,a,.062,hue],[x+.061,h+.044,a-.023,.041,hue],[x+.114,h+.074,a-.073,.004,shade(hue,1.436)]],8);
     if(!m.coarse)m.ellipsoid(x+.034,h-.03,a+.111,.048,.043,.027,shade(c,1.144),9,6);
   }
+  if(s.glass){
+    m.curve([[...tail,.059,c],[tail[0]-.068,tail[1]+.146,tail[2],.061,0x2aaca9],
+      [tail[0]-.227,tail[1]+.113,tail[2]+.021,.049,0x117e7a],
+      [tail[0]-.217,tail[1]-.002,tail[2]+.039,.039,0x61dcc2],[tail[0]-.139,tail[1]+.022,tail[2]+.046,.003,cream]],9);
+  }
   if(s.fire)flame(m,...tail,.173,gold,p.t);
   else if(s.stone||s.jade)for(let i=-1;i<=1;i++)tuft(m,...tail,.64,i,k,s.jade?0x9fed6e:gold,i*.778);
-  if(s.fire)for(const d of sides)membrane(m,p,d);
+  if(s.fire)for(const d of sides) {
+    membrane(m,p,d);
+    if(!p.arm)for(let j=0;j<3;j++)flame(m,d*(.211+.046*j),.449-.011*j,-.128*j,.281+.054*j,0xf47312,p.t+j);
+  }
   joint(m,p,0,.133,y+.182,-.132,.169,chip=>{
     m.group(0,y,0,0,()=>sculpture(m,key+'/flank/'+c+'/'+chip,q=>plates(q,p,s,chip)));
     m.curve([[0,y,.093,.201,c],[.027,y+.069,.169,.194,c],
@@ -122,8 +130,8 @@ function lowDrake(m,p,s,head){
 
 export function dragon(m,p) {
   const s=dragonKind(p.key);
-  const x=(s.night||s.dawn||s.eternal?-.174:0)+.041*p.beat;
-  const height=s.long?.893:s.brick?.753:s.glass?.369:s.round?.519:s.fire?.713:s.jade?.541:.629;
+  const x=(s.mist||s.night||s.dawn||s.eternal?-.174:0)+.041*p.beat;
+  const height=s.long?.893:s.brick?.753:s.glass?.369:s.round?.519:s.fire?.713:s.jade?.65:s.stone?.721:.629;
   const y=height+.027*p.beat+.083*p.prep-(s.glass?.069:.158)*p.drive;
   const z=(s.long?.149:s.brick?.111:s.glass?.339:.264)-.087*p.prep+.316*p.drive;
   const head=[x,y,z];
@@ -131,6 +139,6 @@ export function dragon(m,p) {
   else if(s.brick)kiln(m,p,s,head);
   else lowDrake(m,p,s,head);
   const yaw=.119*p.beat+.212*p.drive+(s.brick?.213:s.jade?-.164:0);
-  const scale=s.night?.872:s.glass?1.101:s.round?1.071:1;
+  const scale=s.night?.872:s.jade?.883:s.stone?.858:s.glass?1.101:s.round?1.071:1;
   m.group(x,y,z,yaw,()=>dragonHead(m,p,s),scale,.331*p.drive-.16*p.prep);
 }

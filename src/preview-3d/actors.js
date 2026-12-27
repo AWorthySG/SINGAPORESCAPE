@@ -1,3 +1,4 @@
+import {henWing,fan,ruff,beak,bristles,snout} from './models/farm.js';
 import { mount } from './models/contact.js';
 import { greeting, greetingPose, signal } from './models/greeting.js';
 import { fightingStance } from './models/stance.js';
@@ -88,23 +89,35 @@ export function guide(m, { time = 0, walk = 0, hurt = 0 } = {}) {
   boots(m, Math.sin(time * 10) * walk, Math.cos(time * 10) * walk, true);
   m.group(0, .018 * Math.sin(time * 2.9), 0, .068 * Math.sin(time * 1.7), () => {
     smile(m, hurt);
-    rings(m, [[1.31, .322, .303, leather, 0, -.03], [1.326, .542, .494, gold, 0, -.03],
-      [1.361, .541, .494, glint, 0, -.03], [1.412, .334, .321, pine],
-      [1.466, .298, .277, gold], [1.538, .19, .179, glint], [1.562, 0, 0]], 16);
+    m.group(0,1.357,-.031,0,()=>{
+      rings(m, [[-.048,.281,.279,leather],[-.039,.549,.44,brass],[-.011,.551,.45,gold],
+        [.014,.537,.448,glint],[.047,.353,.341,leaf],[.096,.333,.321,gold],[.174,.288,.266,0xefaa3b],
+        [.236,.183,.168,0xffd275],[.265,0,0]],24);
+      for(let j=-6;j<=6;j++) {
+        const a=j*.285;
+        m.group(0,0,0,a,()=>{
+          m.rod(-.013,.023,.39,.019,.029,.397,.007,0xffdf9b,5);
+          m.rod(-.038,.117,.302,.015,.124,.302,.005,0xffe097,5);
+        });
+      }
+    },1,-.018,.096);
     rings(m, [[.701, .429, .4, leaf, 0, .104], [.8, .425, .401, lime, 0, .122],
       [.825, .405, .387, leaf, 0, .12]], 16);
     for (const d of sides) {
       m.group(.067 * d, .519, .377, 0, () => m.ellipsoid(0, 0, 0, .042, .159, .046, leaf, 6, 4), 1, 0, d * .51);
     }
-    m.ellipsoid(0, .64, .408, .083, .083, .086, pine, 7, 4);
+    m.ellipsoid(0, .64, .408, .083, .083, .086, leaf, 11, 6);
+    m.ellipsoid(-.023,.672,.473,.017,.026,.013,lime,7,4);
     const wave = .5 + .5 * Math.sin(time * 2.49);
     m.ellipsoid(-.461 - wave * .078, .67 + .172 * wave, .143, .11, .128, .114, skin, 8, 5);
     m.ellipsoid(.445, .628, .275, .11, .128, .114, skin, 8, 5);
     for (let i = 0; i < 3; i++) {
       m.group(.308 + .12 * i, .757, .394, i % 2 ? -.47 : .47, () => {
-        m.box(0, 0, 0, .137, .301, .018, i % 2 ? gold : cream);
-        m.box(0, .028 - .044 * (i % 2), .011, .125, .044, .009, leaf);
-        m.box(0, .081, .011, .125, .022, .01, 0x53b4bf);
+        m.box(0, 0, 0, .137, .301, .018, i % 2 ? 0xf2b75b : 0xffdc92);
+        m.box(0, .028 - .044 * (i % 2), .011, .125, .044, .009, 0xe99141);
+        m.box(0, .081, .011, .125, .022, .01, 0x9eb34d);
+        m.rod(-.067,-.15,.012,-.067,.15,.012,.006,leather,5);
+        m.rod(-.05,-.032,.018,.034,-.093,.018,.009,0x5caeae,5);
       });
     }
   });
@@ -112,7 +125,9 @@ export function guide(m, { time = 0, walk = 0, hurt = 0 } = {}) {
 
 
 function eye(m, x, y, z, radius) {
-  m.ellipsoid(x, y, z, radius, radius * 1.12, radius * .77, ink, 7, 5);
+  m.ellipsoid(x, y, z, radius, radius * 1.12, radius * .77, ink, 11, 7);
+  if(!m.coarse)m.ellipsoid(x,y-radius*.384,z+radius*.524,
+    radius*.544,radius*.417,radius*.177,0x823932,7,5);
   m.ellipsoid(x - radius * .22, y + radius * .385, z + radius * .59,
     radius * .35, radius * .35, radius * .29, 0xffffff, 5, 3);
 }
@@ -126,78 +141,72 @@ export function chicken(m, { time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
   for (const d of sides) {
     const z = d * Math.sin(phase) * walk * .115;
     const y = .036 + Math.max(0, d * Math.cos(phase)) * walk * .087;
-    m.rod(d * .092, .214, -.04, d * .092, y, z, .028, brass, 6);
-    for (const s of sides) m.rod(d * .092, y, z, d * .092 + s * .049, y, z + .101, .024, gold, 5);
+    m.rod(d * .092, .214, -.04, d * .092, y, z, .025, brass, 7);
+    for(let j=-1;j<=1;j++)m.curve([[d*.092,y,z-.032,.021,brass],
+      [d*.092+j*.032,y+.012,z+.039,.024,gold],[d*.092+j*.061,y-.013,z+.108-j*j*.018,.009,glint]],6);
   }
   m.group(0, .311 + walk * Math.abs(Math.sin(phase)) * .044, peck * .163 - .069 * hurt, 0, () => {
-    m.ellipsoid(0, 0, 0, .239, .207, .282, plumage, 10, 6);
+    m.ellipsoid(0, 0, 0, .239, .207, .282, plumage, 15, 9);
     for (const d of sides) {
       m.group(.187 * d, .084, .04, 0, () => {
-        m.ellipsoid(0, -.073, -.061, .089, .129, .202, 0xffd89a, 8, 4);
-        m.ellipsoid(d * .041, -.038, -.072, .061, .093, .19, plumage, 7, 4);
+        henWing(m,d,plumage);
       }, 1, -.22, wing * d);
-      m.group(.067 * d, .147, -.222, 0, () =>
-        m.ellipsoid(0, 0, 0, .065, .168, .066, 0xe9b67c, 7, 4), 1, -.72, -.317 * d);
     }
-    m.ellipsoid(0, .194, -.269, .066, .189, .079, plumage, 7, 5);
+    fan(m,plumage);
     // Snap forward, then lift the head separately from the legs.
     m.group(0, .101, .139, .12 * Math.sin(time * 3.2), () => {
       m.ellipsoid(0, .109, .034, .143, .174, .141, plumage, 9, 5);
-      m.ellipsoid(0, .248, .078, .175, .168, .176, plumage, 10, 6);
+      m.ellipsoid(0, .248, .078, .175, .168, .176, plumage, 14, 8);
+      ruff(m,plumage);
       for (const d of sides) {
-        eye(m, d * .102, .267, .207, .039);
+        m.ellipsoid(d*.104,.268,.201,.054,.056,.029,0xe9a864,9,6);
+        eye(m, d * .102, .267, .218, .037);
+        m.curve([[d*.041,.299,.226,.004,leather],[d*.093,.324,.202,.013,leather],[d*.138,.339,.139,.002,leather]],6);
         m.ellipsoid(.032 * d, .129, .228, .042, .069, .04, red, 6, 4);
       }
-      m.group(0, .21, .278, 0, () => m.frustum(0, 0, 0, .072, 0, .15, gold, 6), 1, 1.749);
+      beak(m);
       for (let i = -1; i <= 1; i++) {
         m.ellipsoid(0, .401 - .024 * i * i, .059 + .084 * i, .043, .094 - .013 * i * i,
-          .063, i ? red : coral, 6, 4);
+          .068, i ? red : coral, 10, 6);
       }
     }, 1, .04 + peck * .984 - stretch * .24 + .076 * Math.sin(phase) * walk);
   }, 1, .133 * peck - .16 * hurt);
 }
 
-export function boar(m, { time = 0, walk = 0, swing = 0, hurt = 0, furColour = 0xa65c3c, maneColour = 0x633031 } = {}) {
+export function boar(m, { key = 'wild_boar', time = 0, walk = 0, swing = 0, hurt = 0, furColour = 0xa65c3c, maneColour = 0x633031 } = {}) {
   const phase = time * 13;
   const brace = ease(swing, 0, .29) - ease(swing, .29, .53);
   const rush = ease(swing, .29, .53) - ease(swing, .58, 1);
   const fur = hurt > .31 ? 0xef9c69 : furColour;
-  const mane = maneColour;
+  const mane = key==='wild_boar'?0x864129:maneColour;
   for (const d of sides) for (const f of sides) {
     const z = f * .296 + f * d * Math.sin(phase) * walk * .165;
     const y = .06 + Math.max(0, f * d * Math.cos(phase)) * walk * .104;
-    m.frustum(d * .204, y + .208, z, .077, .109, .341, leather, 7);
-    m.frustum(d * .204, y, z, .081, .075, .116, ink, 7);
+    const ankle=.201*d,knee=z-.053*f,hip=(f===1?.234:-.319)-.084*brace+.126*rush;
+    m.curve([[.19*d,.471,hip,.112,fur],[.218*d,.352,hip,.139,fur],
+      [ankle,.208+.42*y,knee,.093,fur],[ankle,y+.057,z,.073,leather],[ankle,y,z,.069,ink]],9);
+    m.ellipsoid(ankle,y,z+.016,.082,.068,.093,ink,10,6);
+    if(!m.coarse)for(const toe of sides)m.ellipsoid(ankle+.034*toe,y-.011,z+.071,.047,.046,.047,ink,8,4);
   }
   const breath = .019 * Math.sin(time * 3.7);
   m.group(0, .516 + breath - .079 * brace + .029 * rush, .211 * rush - .093 * (brace + hurt), 0, () => {
-    m.ellipsoid(0, .012, -.076, .36, .357, .513, fur, 11, 7);
+    m.ellipsoid(0, .012, -.076, .36, .357, .513, fur, 15, 9);
     m.ellipsoid(0, -.121, -.023, .327, .226, .452, 0xdc965a, 9, 5);
-    for (let i = -2; i <= 1; i++) {
-      m.group(0, .312 - i * i * .016, i * .156, 0, () =>
-        m.frustum(0, 0, 0, .146, 0, .334, mane, 6), 1, -.837);
-    }
+    bristles(m,fur,mane,key==='wild_boar');
     const swish = Math.sin(7 * time);
     m.rod(0, .074, -.513, swish * .097, .174, -.683, .026, leather, 6);
     m.ellipsoid(swish * .097, .199, -.695, .046, .077, .052, mane, 6, 4);
     m.group(0, .072, .345, .042 * Math.sin(time * 3.7), () => {
-      m.ellipsoid(0, 0, .051, .362, .351, .314, fur, 12, 7);
+      m.ellipsoid(0, 0, .051, .362, .351, .314, fur, 16, 9);
       m.ellipsoid(0, -.12, .204, .304, .224, .196, 0xe69862, 9, 5);
       for (const d of sides) {
         m.group(.262 * d, .227, .013, 0, () => {
-          m.ellipsoid(0, 0, 0, .106, .194, .07, mane, 7, 4);
-          m.ellipsoid(0, .018, .05, .071, .124, .038, 0xf49a79, 7, 4);
+          m.ellipsoid(0, 0, 0, .106, .194, .07, mane, 11, 6);
+          m.ellipsoid(0, .018, .05, .071, .124, .038, 0xffbf75, 10, 6);
         }, 1, 0, -.734 * d);
-        eye(m, .144 * d, .061, .334, .053);
-        m.rod(d * .092, .126, .355, d * .222, .199, .253, .024, ink, 5);
-        m.ellipsoid(.24 * d, -.018, .287, .056, .044, .034, 0xff907b, 6, 3);
-        // Ivory tusks sweep outward from the jaw and narrow to points.
-        m.rod(.16 * d, -.174, .329, d * .245, -.139, .398, .046, skin, 6);
-        m.group(d * .25, -.064, .403, 0, () =>
-          m.frustum(0, 0, 0, .048, 0, .192, cream, 7), 1, -.066, -.168 * d);
+        eye(m, .141 * d, .059, .343, .058);
       }
-      m.ellipsoid(0, -.078, .399, .178, .131, .089, 0xf88576, 10, 5);
-      for (const d of sides) m.ellipsoid(.068 * d, -.076, .481, .031, .053, .016, 0x702932, 6, 4);
+      snout(m,fur,mane,key==='wild_boar');
     }, 1, .417 * brace - .376 * rush + .063 * walk * Math.sin(phase));
   }, 1, -.125 * hurt, .04 * Math.sin(phase) * walk);
 }

@@ -205,7 +205,7 @@ export class WorldScene {
     art.draw();
     if(figures.count){
       bindMesh(gl,this.stream);
-      this.painter.draw(view,0,figures.count,game.lowFx?0:1.37,this.light.actor);
+      this.painter.draw(view,0,figures.count,game.lowFx?0:Math.min(2.15,1.19+5.1/view.distance),this.light.actor);
     }
     this.foreground.forEach((m,cut)=>this.batch(m,0,this.light.actor,cut));
     this.batch(mesh,0,[1,1,1]);

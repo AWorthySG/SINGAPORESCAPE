@@ -1,3 +1,4 @@
+import {cresting,scroll} from './brush.js';
 import {joint,bead,gem,shade,sides,brass,gleam,red,gold,pink,teal,cream,ice,pearl,slate} from './forms.js';
 import {sculpture,coronet,gaze,blush,frown,ink,snow,tau} from './finish.js';
 import {dorsal,sideFin,tailLobes,fangs} from './fins.js';
@@ -67,7 +68,7 @@ function shell(m,p,s,chip){
       }
     }else scales(m,p,s,chip);
   }
-  if(s.koi&&!s.green||s.sword||s.snake||s.blue)
+  if(s.koi&&!s.green||s.sword&&!s.lair||s.snake||s.blue)
     m.group(0,h*.934,.136,.013,()=>coronet(m,.134,s.blue?ice:red));
 }
 
@@ -145,21 +146,56 @@ export function reef(m,p) {
   const green=key==='crown_of_currents',koi=green||key==='arowana_emperor';
   const r=whale?.407:shark?.381:lamp?.336:koi?.274:.248;
   const high=whale?.348:shark?.327:lamp?.303:koi?.276:.258;
-  const s={whale,lamp,blue,shark,sword,snake,koi,green,r,high};
-  const lean=beat*.171-.243+.301*drive;
+  const s={whale,lamp,blue,shark,sword,snake,koi,green,r,high,lair:p.art==='lair_todak_king'};
+  const lean=beat*.171-(whale||shark?.186:sword?.387:.309)+.301*drive;
+  if((sword&&!s.lair||snake)&&!p.maim){
+    m.group(0,.069,-.081,-.413+.12*beat,()=>{
+      cresting(m,-.119,0,.039,.92);
+      cresting(m,.197,0,-.16,.606,0x52add3);
+    },1,.082*drive);
+  }
   m.group(0,(whale||shark?.469:.487)+.056*beat+.097*prep,.213*drive-.113*prep,lean,()=>{
     joint(m,p,0,-.172,.119,-.11,.163,chip=>
       sculpture(m,key+'/flank/'+c+'/'+chip,q=>shell(q,p,s,chip)));
+    if(s.lair)for(const d of sides){
+      m.curve([[.221*d,.037,0,.021,red],[.218*d,.016,-.188,.044,red],
+        [.176*d,-.011,-.31,.051,0xec381d],[.147*d,-.113,-.391,.014,0xff8155]],6);
+    }
+    if(whale&&!p.spent){
+      coral(m,.219,.287,-.144,.825,0xff976c);
+      coral(m,-.19,.236,-.127,.741,0x9476ed);
+      for(const d of sides)for(let i=0;i<3;i++)
+        m.ellipsoid(.331*d,.086-i*.051,.119-i*.097,.069,.052,.047,i%2?0x77ccfc:0x58bfe9,9,5);
+    }
+    if(green&&!p.spent)m.group(0,.163,-.147,-1.391,()=>{
+      cresting(m,0,.017,0,1.252,0x166786,ice);
+      cresting(m,.137,.043,-.116,.907,0x38b6d1,cream);
+    });
+    if(s.lair&&!p.maim){
+      m.curve([[0,.043,-.19,.156,c],[.027,-.177,-.324,.111,c],
+        [.046,-.284,-.049,.087,c],[.119,-.261,.116,.069,red],[.134,-.186,.188,.006,red]],10);
+      scroll(m,.126,-.265,.118,1,.811,red,0xf78142,.121,.47);
+    }
     const swing=Math.sin(t*5.27)*.379+drive*.673-.436*prep;
     m.group(0,.011,-.312,-swing,()=>{
       const tail=chip=>{
+        if(s.lair&&!chip)return;
+        if(koi&&!green&&!chip)for(const d of sides){
+          const hue=d>0?0xed531e:0xffbd4b;
+          scroll(m,d*.057,0,-.188,d,.767,hue,cream,d*.774,d*.947);
+        }
         m.curve([[0,0,0,r*.55,c],[0,.011,-.151,.093,c],[0,.013,-.217,.056,c]],10);
         if(!chip)m.group(0,.014,-.196,-swing*.481,()=>tailLobes(m,p,s));
       };
       if(whale||lamp)tail(false);
       else joint(m,p,koi?2:1,.049,.034,-.32,.173,tail);
     },1,.16-.184*drive,whale?1.571:.049);
-    for(const d of sides)sideFin(m,p,s,d);
+    for(const d of sides){
+      sideFin(m,p,s,d);
+      if(koi&&!green&&!p.maim)for(let i=0;i<2;i++)
+        m.curve([[.196*d,.024,.145-i*.133,.037,0xf2a635],[d*.299,-.134,.051-i*.161,.069,0xf26d20],
+          [d*.32,-.266,-.166-i*.099,.048,gold],[d*.274,-.206,-.335-i*.09,.003,cream]],8);
+    }
     const eyes=chip=>sculpture(m,'eyes/'+key+'/'+chip,q=>sight(q,p,s,chip));
     if(blue)joint(m,p,2,-.15,.083,.432,.118,eyes);
     else eyes(false);

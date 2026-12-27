@@ -11,7 +11,7 @@ import { nearestObject } from '../game/skillguide.js';
 import { dropPercent } from '../game/codex.js';
 import { itemIconSVG, moonIconSVG, sunIconSVG } from '../render/icons.js';
 import { TICK_MS } from '../config.js';
-import { showItemModel } from './itemModel.js';
+import { menuItemModel } from './itemModel.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const qty = n => n.toLocaleString('en-GB');
@@ -273,7 +273,7 @@ export function openFishingTackle(ui, obj, { back = ui.rememberModal?.(), releas
       if(lastModel===key)return;
       lastModel=key;
       model?.root.remove();
-      model=showItemModel(select,game,rig.itemId);
+      model=menuItemModel(select,game,rig.itemId,{open:model?.open,label:'Inspect tackle in 3D'});
     };
     const previewSpot = () => obj || currentSpot(game);
     const rewardKey = () => [game.skills.level('fishing'), game.isNight?.(), game.jobClass,

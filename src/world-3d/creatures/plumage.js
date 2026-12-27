@@ -1,11 +1,10 @@
 import {plumage} from './flight.js';
 import {lock,shade,gold,pearl,dark,sides} from './shapes.js';
 import {bead,badge} from '../../preview-3d/models/figure.js';
-import {blossom,leaf} from '../field/details.js';
+import {leaf} from '../field/details.js';
 
 // Back, face, breast, coverts, primaries and foot colour.
 export const feathers={
-  batik_sunbird:[0xf4a11a,0xffbe22,0x234fb7,0x283892,0x478cf7,0x352b44],
   crimson_sunbird:[0x91ae21,0xd4213a,0xffba27,0x4c8e22,0xebda49,0x4d3522],
   kingcup_sunbird:[0xcd3837,0xe4372d,0x109060,0x892457,0xf98425,0x49404a],
   white_bellied_sea_eagle:[0x606282,0xfff4da,0xffefdc,0x52485d,0xb2aab9,0xffb629],
@@ -15,7 +14,6 @@ export const feathers={
   chinaberry_finch:[0xf99732,0xf8bd45,0xffeac4,0xca5525,0xffc04b,0x8b4c2a],
   house_crow:[0x383044,0x2d2a38,0x4d455a,0x251f33,0x5c5e76,0x413543],
   javan_myna:[0x4c4457,0x3d3548,0x564a61,0x2e253b,0xecedf2,0xec9e2c],
-  asian_koel:[0x39334c,0x333150,0x46365d,0x29273c,0x6951a7,0x4b3e63],
   rock_pigeon:[0x89839a,0x676e9a,0x96798d,0x5a5a74,0xb8adb8,0xe2676f],
   sunrise_pitta:[0x137169,0xffb83a,0xff9849,0x117c66,0x1e72bf,0xe78343],
   red_junglefowl:[0xa3361c,0xdf461e,0x863328,0x936338,0xf19436,0xffbd36],
@@ -39,8 +37,8 @@ export function wingSet(m,p,h,swift,coat,edge){
   for(const d of sides) {
     m.group(0,h,0,0,()=>{
       if(wide){
-        const billow=key==='garuda_fledgling'?.449:.152;
-        plumage(m,d,phase,.605,coat,shade(coat,1.153),edge,7,billow);
+        const billow=key==='garuda_fledgling'?.672:/(sunbird|eagle|tern|firebird)/.test(key)?.445:.195;
+        plumage(m,d,phase,key==='garuda_fledgling'?.716:.613,coat,shade(coat,1.201),edge,7,billow);
       }else{
         const lift=.067+.057*Math.sin(t*4)+1.164*hit+(p.windup?.372:0);
         m.group(d*.199,.081,.057,-d*.135,()=>{
@@ -53,15 +51,10 @@ export function wingSet(m,p,h,swift,coat,edge){
             bead(m,d*.119,-.022,.065*i-.089,.022,key==='spotted_wood_owl'?pearl:edge);
         },1,.154,lift*d);
       }
-      if(key==='batik_sunbird'||petrel||key==='kingcup_sunbird'){
+      if(petrel||key==='kingcup_sunbird'){
         m.group(.143*d,.074,-.022,0,()=>{
           const x=.274*d;
-          if(key==='batik_sunbird') {
-            m.group(x,.092,-.033,0,()=>{
-              blossom(m,0,0,0,.109,0xff451f);
-              for(const s of sides)leaf(m,0,0,0,s*1.28,.172,gold,.339,.183);
-            },1,.37);
-          } else if(petrel) {
+          if(petrel) {
             m.ellipsoid(x,.112,-.055,.074,.018,.068,pearl,10,5);
             m.ellipsoid(x-.023,.118,-.087,.061,.018,.062,coat,10,5);
           }
@@ -111,7 +104,7 @@ export function headMark(m,key){
   if(key==='celadon_screech')badge(m,0,.188,.208,.077,gold);
   for(const d of sides){
     if(/heron|koel|crow|phoenix|myna/.test(key))for(let i=0;i<3;i++){
-      const c=key==='grey_heron'?0x283751:key==='phoenix_chick'?0xec431f:key==='asian_koel'?0x5a4281:dark;
+      const c=key==='grey_heron'?0x283751:key==='phoenix_chick'?0xec431f:dark;
       lock(m,d*.063,.082+i*.024,-.027,.077*d,.01+.047*i,-.194-i*.036,.043,c,shade(c,1.166));
     }
     if(/pitta|plover/.test(key)){
@@ -119,7 +112,6 @@ export function headMark(m,key){
         [d*.191,.049,.033,.034],[d*.157,.087,-.093,.015]],7);
       m.curve([[0,.117,.141,.019,pearl],[.142*d,.109,.094,.034],[.19*d,.064,-.028,.016]],7);
     }
-    if(key==='asian_koel')bead(m,d*.108,.021,.202,.021,0xf5472e);
     if(key==='spotted_wood_owl')for(let j=0;j<5;j++){
       const a=j*.261;
       bead(m,d*.254*Math.sin(a),.24*Math.cos(a),.101,.017,pearl);

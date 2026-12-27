@@ -120,14 +120,31 @@ export function museumGallery(ui,body,state) {
   }
   dig.onclick=()=>go(list[state.set].set.site);
   restore.onclick=()=>go('restoration_bench');
-  update();
-  if(!model)return;
+  const close=body.ownerDocument.createElement('button');
+  close.type='button';
+  close.className='model-inspect';
+  close.textContent='Close 3D view';
+  gallery.append(close);
+  let opener;
+  close.onclick=()=>{
+    gallery.remove();
+    model?.stop();
+    model=null;
+    state.open=false;
+    opener?.focus({preventScroll:true});
+  };
+  if(state.open)update();
+  else gallery.remove();
   [...cards.children].forEach((card,i)=>{
     const b=body.ownerDocument.createElement('button');
-    b.className='wm-go mu-look';b.type='button';b.textContent='View case';
+    b.className='wm-go mu-look';b.type='button';b.textContent='View case in 3D';
     b.onclick=()=>{
-      if(!gallery.isConnected){b.remove();return;}
+      if(!cards.isConnected)return;
+      cards.before(gallery);
+      state.open=true;
+      opener=b;
       change(i);
+      if(!model){state.open=false;b.remove();return;}
       select.focus({preventScroll:true});
       gallery.scrollIntoView({block:'nearest'});
     };

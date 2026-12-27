@@ -276,7 +276,7 @@ export function installStoryUI(ui) {
       copy.scrollTop = 0;
       const art = speakerArt(line.who);
       const key = art ? `${art.src}|${art.filter}|${art.pos}|${art.size}` : '';
-      const modeled=speakerModel(portrait,game,line.who,{scene:s,line,text:line.text});
+      const modeled=speakerModel(portrait,game,art?null:line.who,{scene:s,line,text:line.text});
       portrait.classList.toggle('none', !art&&!modeled);
       if (art && key !== artKey) {
         artKey = key;

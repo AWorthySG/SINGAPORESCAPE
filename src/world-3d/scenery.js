@@ -7,10 +7,11 @@ import { visibleDistrictScenery } from '../render/districtscenery.js';
 import { groundLoot } from './treasure.js';
 import { objectLabelAlpha } from '../render/worldlabels.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
-import { stump } from '../preview-3d/garden.js';
+import { fishBank, bankHeight } from './field/fishing.js';
+import { fieldArt } from './paint/field.js';
 import { clamp } from '../preview-3d/camera.js';
 import { elevation } from './view.js';
-import { growth, growthKey, grove, outcrop, shoal } from './groves.js';
+import { growth, growthKey, treeModel, outcrop, shoal } from './groves.js';
 import { fieldModel } from './field/index.js';
 import { school } from './activities.js';
 import { services, ticketWindow } from './city/service.js';
@@ -70,21 +71,22 @@ function drawObject(scene,o,decor) {
     const size=o.depleted?1:s;
     const far=lod||!hot&&(d>(scene.small?6.8:9.7)||base.scale<31);
     harvest(scene,o,key,x,y,z,yaw,s,!far);
-    instances.put(o.depleted?'stump/'+key:'tree/'+key+'/'+far,o.depleted?m=>stump(m,key):m=>grove(m,key,far),
+    instances.put('tree/'+key+'/'+fieldArt(o)+'/'+far,m=>treeModel(m,o,far,key),
       x+sway,y,z,yaw,size,o.depleted||scene.calm?0:scene.renderer.amb.lean(o,now),cut);
     shadows.at(x,z,w*.54,w*.39,.39);
     shadows.at(x+.048,z-.024,.31,.238,.45);
   } else if (type==='rock') {
     w=1.34; h=rockHeight(o);
     harvest(scene,o,id,x,y,z,yaw,1,!lod);
-    instances.put(id+'/'+!!o.depleted+'/'+lod,m=>outcrop(m,o,lod),x+sway,y,z,yaw);
+    instances.put('ore/'+fieldArt(o)+'/'+!!o.depleted+'/'+lod,m=>outcrop(m,o,lod),x+sway,y,z,yaw);
     shadows.at(x,z,.659,.491,.49);
   } else if (type==='fishing') {
-    w=1.04; h=.3;
+    w=1.121; h=bankHeight(o);
     if (!o.depleted) {
       schoolHere=school(scene,o,x,y,z,hot);
+      if(!fieldArt(o).startsWith('port_'))instances.put('bank/'+fieldArt(o)+'/'+lod,m=>fishBank(m,o,lod),x,y,z,0);
       const pool=bankPool(game,o,hot);
-      if(lod)instances.put('shoal/'+id,m=>shoal(m,{def},0,def.catches,0),x,y,z,yaw+(scene.calm?0:clock*.58));
+      if(lod)instances.put('shoal/'+id+'/'+fieldArt(o),m=>shoal(m,o,0,def.catches,0),x,y,z,yaw+(scene.calm?0:clock*.58));
       else {
         const detail=hot?(game.lowFx?1:3):game.lowFx||d>6?0:1;
         const schoolId=schoolHere&&(game.fishSchools?.at(o)??o.eventSchool)?.fishId;

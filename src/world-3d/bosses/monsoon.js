@@ -1,6 +1,7 @@
 import {bead,loop,gem,shade,spike,sides,red,ice,brass,gold,slate,cream,pearl,pink,amethyst} from './forms.js';
 import {gaze,blush,ink,tau,tuft,sculpture} from './finish.js';
 import {grin} from './phantoms.js';
+import {horseshoe} from './lodestone.js';
 
 const tan=0xeeb562,steel=0x8da1b8;
 function basket(m,x,y,z,r,h,k,n){
@@ -96,9 +97,16 @@ export function punch(m,p,d,b,drum){
 export function visors(m,p,shark){
   const {c,k}=p;
   for(const d of sides){
-    gaze(m,d*.16,.089,.107,.046,1.04,shark?0xe17912:ink,.571);
     if(shark){
-      m.group(d*.143,.146,.062,d*.29,()=>{
+      m.group(d*.157,.091,.129,.553*d,()=>{
+        m.ellipsoid(0,-.004,-.011,.073,.066,.031,ink,10,6);
+        m.ellipsoid(0,0,.004,.06,.055,.034,0xec5612,10,6);
+        m.ellipsoid(0,-.011,.023,.047,.036,.027,gold,10,6);
+        gaze(m,0,.002,.031,.034,.88,ink,.01);
+      });
+    }else gaze(m,d*.16,.089,.107,.046,1.04,ink,.571);
+    if(shark){
+      m.group(d*.143,.159,.091,d*.29,()=>{
         m.block(0,0,0,.188,.064,.107,steel,.016);
         m.block(0,.027,0,.159,.074,.117,c,.016);
       },1,0,d*.368);
@@ -125,13 +133,11 @@ export function bolt(m,x,y,z,d,b){
   });
 }
 export function magnet(m,p){
-  m.group(0,0,0,0,()=>{
-    for(const d of sides){
-      m.curve([[0,0,0,.057,red],[.117*d,0,.027,.065,red],[.141*d,0,.14,.062,red]],8);
-      m.block(.14*d,0,.181,.119,.099,.086,p.prep>.42?ice:0xb4c7de,.016);
-      if(p.prep>.54)bead(m,.146*d,0,.237,.033,ice);
-    }
-  },1,0,1.249);
+  m.group(0,0,0,0,()=>horseshoe(m,p.prep>.42),1.115,0,Math.PI/2);
+  for(const d of sides){
+    m.ellipsoid(.077*d,.123,.029,.017,.038,.038,brass,9,6);
+    bead(m,.09*d,.123,.029,.023,gold);
+  }
 }
 export function wings(m,p,d){
   for(const j of sides){

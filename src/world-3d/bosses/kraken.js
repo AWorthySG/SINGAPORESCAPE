@@ -45,13 +45,19 @@ function arm(m,p,j,y,artist,emperor){
   m.group(.134*Math.sin(a),y-.157,.134*Math.cos(a),a,()=>{
     const curl=chip=>{
       const col=artist?pigment[j]:c;
+      const liftArm=artist&&!tool&&!lash&&j%3!==0?.298:emperor&&j%2?.138:0;
       const path=[[0,.061,0,.134,c],[.012*sign,-.063,.117,.128,c],[.041*sign,base,.239,.109,c],
         [.088*sign,base+.019+lift*.519,chip?.26:to-.094,.088,c]];
       if(!chip){
-        path.push([.119*sign,end+.124,to,.079,c],[.065*sign,end+.214,to-.013,.062,col],
-          [-.012*sign,end+.183,to-.073,.045,col],[-.017*sign,end+.123,to-.072,.021,col]);
+        path.push([.119*sign,end+.124+liftArm*.51,to,.079,c],[.065*sign,end+.214+liftArm,to-.013,.073,col],
+          [-.012*sign,end+.183+liftArm,to-.073,.047,col],[-.017*sign,end+.123+liftArm,to-.072,.021,col]);
         if(artist){
-          bead(m,.068*sign,end+.217,to-.013,.067,col);
+          bead(m,.068*sign,end+.217+liftArm,to-.013,.067,col);
+          if(liftArm){
+            m.curve([[.052*sign,end+.222+liftArm,to,.013,col],
+              [.074*sign,end+.283+liftArm,to+.069,.027,col],[.15*sign,end+.316+liftArm,to+.08,.004,col]],7);
+            bead(m,.153*sign,end+.337+liftArm,to+.096,.023,col);
+          }
           if(lash&&drive>.39)bead(m,.054*sign,end+.239,to+.122*drive,.029,col);
         }
       }

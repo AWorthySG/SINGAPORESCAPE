@@ -28,10 +28,10 @@ import { catchModel, hasCatchModel } from '../preview-3d/models/catches.js';
 import { NPCS } from '../data/npcs.js';
 import { OBJECTS } from '../data/objects.js';
 import { petArtAlias } from '../render/petsprite.js';
-import { stump } from '../preview-3d/garden.js';
 import { creature, speciesFor } from './wildlife.js';
 import { petModel, hasPetModel } from './creatures/pets.js';
-import { growthKey, grove, outcrop, shoal } from './groves.js';
+import { treeModel, outcrop, shoal } from './groves.js';
+import { fishBank } from './field/fishing.js';
 import { fieldModel } from './field/index.js';
 import { portModel } from './ports/index.js';
 import { stationModel } from './rail/index.js';
@@ -90,9 +90,9 @@ function source(game,m,s,t) {
     growTotal:100,growLeft:depleted?100:s.mode==='sprout'?70:0};
   if (depleted) { o.crop=null; o.kind=null; }
   switch(def.type) {
-    case 'tree': return depleted?stump(m,growthKey(o)):grove(m,growthKey(o),false);
+    case 'tree': return treeModel(m,o,false);
     case 'rock': return outcrop(m,o,false);
-    case 'fishing': return shoal(m,o,t,s.pool||def.catches,3,s.fish);
+    case 'fishing': fishBank(m,o,false); return shoal(m,o,t,s.pool||def.catches,3,s.fish);
   }
   const field=fieldModel(o,game,false);
   const model=portModel(o,false,field)||stationModel(o,false,game.world)||(!field&&place(o,false,game));

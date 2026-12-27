@@ -30,36 +30,39 @@ export function crab(m,p){
       const z=j*.116-.221,a=d*(j%2?-step:step);
       const x=d*(.524+.04*Math.sin(j*1.079));
       const knee=y+.037+a*.039;
-      m.sweep([[d*.236,y-.032,z*.716,.059,c],[x*.809,knee,z,.051,k],
+      m.curve([[d*.236,y-.032,z*.716,.059,c],[x*.809,knee,z,.051,k],
         [x,knee-.039,z*1.232,.05,c],[x*1.09,.113+.039*a,z*1.511,.044,shade(c,.778)],
-        [x*1.084+.043*a,.022+.079*Math.max(0,a),z*1.618,.008]],7);
+        [x*1.024+.043*a,.022+.079*Math.max(0,a),z*1.618,.006]],7);
     }
   }
   m.ellipsoid(0,y-.056,.058,.377,.153,.247,dock?0xb1ecf9:pearl,12,7);
-  m.lathe([[y-.056,.23,.202,c],[y,.404,.298,c],[y+.067,.441,.289,k],[y+.09,.42,.274,back],
+  if(giant)m.lathe([[y-.063,.251,.204,c],[y-.014,.394,.276,0xf99016],[y+.064,.424,.294,c],
+    [y+.155,.382,.27,0xff9522],[y+.251,.282,.226,k],[y+.305,.146,.126,0xffca4b],[y+.327,0,0,k]],18,true,true);
+  else m.lathe([[y-.056,.23,.202,c],[y,.404,.298,c],[y+.067,.441,.289,k],[y+.09,.42,.274,back],
     [y+.19,.328,.246,back],[y+.252,.174,.144,shade(back,1.176)],[y+.266,0,0]],17,true);
   for(const d of sides){
     for(let j=0;j<3;j++){
       const x=.228+.059*j;
-      if(giant||dock)m.sweep([[d*x,y+.119,-.08,.069,back],[d*(x+.137),y+.179,-.132,.002]],7);
+      if(dock)m.sweep([[d*x,y+.119,-.08,.069,back],[d*(x+.137),y+.179,-.132,.002]],7);
       if(!m.coarse)bead(m,d*x,y+.189-.029*j,-.061+.066*j,.031-j*.007,k);
     }
-    const dy=fiddle?.354:.132;
+    const dy=fiddle?.354:giant?.151:.132;
     if(fiddle){
       m.rod(.117*d,y+.123,.157,.136*d,y+dy,.153,.035,k,7);
       bead(m,d*.136,y+dy,.156,.077,k);
     }
-    eye(m,.135*d,y+dy,fiddle?.193:.248,.053,giant||key==='mud_crab');
-    cheek(m,.2*d,y+(fiddle?.081:.043),.245,.04);
+    eye(m,.135*d,y+dy,fiddle?.193:giant?.265:.248,.053,giant||key==='mud_crab');
+    cheek(m,.2*d,y+(fiddle?.081:.054),giant?.264:.245,giant?.054:.04);
     const master=fiddle&&d===1;
     const ready=.028*Math.sin(6*t)-.08*hit;
-    const palm=[d*(.526-.149*hit),y+(master?.218:fiddle?-.028:.132)+ready*d,.259+.339*hit];
+    const palm=[d*((giant?.411:.526)-.149*hit),y+(master?.218:fiddle?-.028:giant?.092+.118*d:.132)+ready*d,(giant?.386:.259)+.339*hit];
     m.curve([[d*.24,y+.009,.131,.069,c],[d*.409,y-.051,.226,.062],[...palm,.073,clamp]],7);
     m.group(...palm,-d*.243,()=>claw(m,d,clamp,dock?pearl:k,hit),
       master?1.313:fiddle?.564:dock?.82:giant?1.071:.905,
-      (dock?1.136:.305)+.872*hit,(master?-.306:.287)*d);
+      (dock?1.136:giant?1.09-.547*d:.305)+.872*hit,(master?-.306:giant?.062:.287)*d);
   }
-  smile(m,0,y-.024,.31,.057,.012);
+  smile(m,0,y+(giant?.049:-.024),.308,.057,.012);
+  if(giant)m.ellipsoid(-.147,y+.251,.158,.047,.029,.021,0xfff5bd,8,5);
   if(dock) {
     m.group(.069,y+.067,0,0,()=>{
       for(let j=-1;j<2;j++) {
@@ -75,7 +78,7 @@ export function crab(m,p){
 }
 function mosquito(m,p) {
   const {t,hit}=p;
-  const c=0x777597,light=0xe4d7ec;
+  const c=0x8b8096,light=0xe4d7ec;
   m.group(0,.55+.071*Math.sin(t*8)-hit*.221,.219*hit,0,()=>{
     m.curve([[0,-.011,.082,.105,c],[0,.003,-.084,.158,light],[0,.02,-.153,.171,c],
       [0,.046,-.241,.145,light],[0,.092,-.32,.104,c],[0,.13,-.404,.008]],10);
@@ -84,7 +87,7 @@ function mosquito(m,p) {
         m.ellipsoid(.206*d,.012,0,.232,.035,.121,0xffe8bc,12,6);
         m.ellipsoid(.211*d,.031,.003,.19,.024,.09,0xfff6db,9,5);
         if(!m.coarse)m.rod(0,.051,0,d*.366,.049,0,.009,pearl,5);
-      },1,0,d*(.572+.69*Math.sin(t*27)));
+      },1,.078,d*(.939+.439*Math.sin(t*27)));
       for(let j=0;j<3;j++){
         const z=j*.118-.224;
         m.curve([[d*.079,0,z,.022,dark],[d*.192,-.083,z-.005,.026],[d*.186,-.182,z+.053,.024],[d*.169,-.209,z+.065,.008]],6);
@@ -97,8 +100,9 @@ function mosquito(m,p) {
       eye(m,.093*d,.04,.331,.048,true);
       cheek(m,.15*d,-.018,.297,.042);
     }
-    m.sweep([[0,-.016,.318,.032,dark],[0,-.038,.437,.025],[0,-.073,.568+.126*hit,.009]],8);
-    bead(m,0,-.054,.471,.028,dark);
+    smile(m,0,-.056,.362,.039,.009);
+    m.curve([[0,.005,.317,.028,dark],[0,.014,.414,.02,dark],[0,.048,.468+.131*hit,.013,dark]],8);
+    bead(m,0,.043,.474+.131*hit,.027,dark);
   },1,.164*hit);
 }
 export function bug(m,p){
@@ -128,21 +132,21 @@ export function bug(m,p){
     for(let j=0;j<4;j++){
       const a=(j%2?-step:step)*d;
       const z=j*.144-.221,x=d*(.452-.021*Math.abs(j-1.5));
-      const thickness=fuzz?.068:scorp?.054:.061;
+      const thickness=fuzz?.068:scorp?.054:.079;
       m.curve([[.124*d,y,z*.777,thickness,c],[x*.726,y+.093+a*.041,z,thickness*1.13],
         [x,y+.044,z*1.32,thickness,k],[x*1.112,.161+.044*a,z*1.483,thickness,shadeC],
-        [x*1.163,.084+.069*Math.max(0,a),z*1.554,thickness*.757],[x*1.151,.021+.071*Math.max(0,a),z*1.577,.014]],7);
+        [x*1.163,.084+.069*Math.max(0,a),z*1.554,thickness*.757],[x*(scorp?1.151:1.089),.027+.071*Math.max(0,a),z*1.538,scorp?.014:.032]],7);
     }
     if(scorp){
       m.group(d*(.335-hit*.119),y+.049,.349+hit*.293,-.211*d,()=>claw(m,d,c,k,hit),.681,.555+hit*.685,d*.061);
     }
   }
-  m.ellipsoid(0,y,-.142,.248,.214,.276,shadeC,12,7);
-  if(!m.coarse)for(let i=-1;i<2;i++)m.ellipsoid(0,y+.139,-.21+i*.098,.186,.072,.035,c,8,5);
+  m.ellipsoid(0,y+(scorp?0:.067),-.142,.274,.246,.296,shadeC,13,8);
+  if(!m.coarse&&scorp)for(let i=-1;i<2;i++)m.ellipsoid(0,y+.139,-.21+i*.098,.186,.072,.035,c,8,5);
   m.ellipsoid(0,y+.041*hit,.149+.082*hit,.226,.203,.212,c,13,8);
   for(const d of sides){
     eye(m,.099*d,y+.037+.041*hit,.334+.082*hit,.049,scorp||hit>.5);
-    cheek(m,.151*d,y-.016+.041*hit,.303+.082*hit,.037);
+    cheek(m,.151*d,y-.016+.041*hit,.309+.082*hit,.047);
   }
   smile(m,0,y-.041+.041*hit,.359+.082*hit,.039,.012);
 }

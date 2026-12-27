@@ -1,0 +1,198 @@
+import {stoneAt,glint,crack} from './matrix.js';
+import {tone} from './palette.js';
+import {shade} from '../../creatures/shapes.js';
+import {lance} from '../../../preview-3d/models/groves/foliage.js';
+
+// Each exposure is a ridge between two faults. The veins are part of the
+// surface all the way across the deposit, even when viewed from above.
+const beds={
+  // number of ridges, slope, proportion of bright rock, principal seam
+  adamantite_rock:[4,.329,.78,1], granite_rock:[4,.374,.74,1],
+  copper_rock:[4,.466,.78,1], gold_rock:[3,.242,.62,1],
+  iron_rock:[4,.358,.72,1], jade_seam:[3,.381,.711,1],
+  mithril_rock:[3,.287,.702,1], moonstone_vein:[4,.323,.606,1],
+  obsidian_vein:[5,.657,.427,2], orichalcum_rock:[4,.463,.624,1],
+  runite_rock:[3,.406,.77,1], silver_rock:[5,.441,.43,2],
+  tin_rock:[4,.346,.578,1], quartz_rock:[3,.564,.54,1],
+  gem_rock:[3,.481,.61,1], mandai_garnet_seam:[4,.251,.597,1],
+  empyrean_lode:[4,.433,.586,1], laterite_rock:[4,.233,.624,1],
+  brine_clay_seam:[4,.316,.754,1], eternal_lode:[4,.372,.426,1],
+  clay_rock:[3,.212,1], limestone_rock:[3,.253,.87],
+  sandstone_rock:[3,.261,.78], coal_rock:[5,.381,.624],
+  river_clay_bank:[5,.343,.87], ochre_clay_bank:[4,.26,.81],
+  celadon_clay_seam:[4,.501,.817], kaolin_seam:[3,.349,.844],
+  shale_rock:[7,.671,.631], quartzite_rock:[6,.939,.823],
+};
+const split=(a,b,k,y=0)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k+y,a[2]+(b[2]-a[2])*k];
+function edge(m,a,b,c,d,top,lower,k){
+  const p=split(a,c,.365,.003),q=split(b,d,.419,.003);
+  m.tri(a,p,b,top);
+  m.tri(p,q,b,lower);
+  const r=split(a,c,.361,.006);
+  if(k%3===1)m.tri(split(a,b,.119,.005),r,split(a,b,.584,.013),top);
+}
+function nugget(m,t,i,p,position,w,h,lod) {
+  const [x,y,z]=position;
+  const id=t.id;
+  if(id==='brine_clay_seam'){
+    m.ellipsoid(x,y,z,w,h,w,0xffe8c8,9,6);
+    if(!lod)m.ellipsoid(x-w*.39,y+h*.751,z+w*.41,w*.287,w*.193,w*.287,0xfffdef,6,4);
+    return;
+  }
+  const gem=id==='gem_rock';
+  const crystal=gem||id==='empyrean_lode'||id==='mandai_garnet_seam';
+  m.group(x,y-.026,z,.091*i,()=>{
+    const c=gem?(i===0?tone('ocean'):i===1?tone('pink'):tone('garnet')):p;
+    if(crystal){
+      m.frustum(0,h*.46,0,w*.68,w,.92*h,c[2],5);
+      m.frustum(0,h*1.13,0,w,.018,.432*h,c[3],5);
+      m.tri([0,.32*h,w*.98],[.36*w,h,w*.73],[.048*w,.96*h,w*1.03],c[4]);
+      if(!lod)glint(m,0,h*1.066,w*.719,.044);
+    } else {
+      stoneAt(m,[0,0,0],w*1.22,h,w*.774,p,t.turn+i);
+      if(!lod&&id==='laterite_rock'){
+        for(let j=-1;j<=1;j++)m.ellipsoid(j*w*.483,.685*h,w*(j?.459:.677),w*.15,h*.161,.009,p[0],6,3);
+      }
+      if(!lod&&i===0&&/gold|silver|mithril|runite|copper/.test(id))glint(m,.026,.729*h,.74*w,.038);
+    }
+  },1,.107,crystal?-.467:.223);
+}
+
+function outcrop(m,t,s,lod){
+  const [count,grade,fraction,seam]=s;
+  const {id,base,pigment,turn}=t;
+  const h=t.h*(id==='quartzite_rock'?.958:id==='coal_rock'?.751:.872);
+  const salt=id==='brine_clay_seam';
+  const bright=seam!=null;
+  const n=lod?5:9;
+  const zWidth=.914/count;
+  const run=id==='shale_rock'||id==='quartzite_rock';
+  let front;
+  for(let j=0;j<count;j++){
+    const centre=j===seam;
+    const z=(count*.5-j-.5)*zWidth;
+    const side=2*z/.912;
+    const host=id==='copper_rock'?tone('basalt'):id==='iron_rock'?tone('coal')
+      :id==='quartz_rock'?tone('shale'):id==='sandstone_rock'?tone('biscuit'):base;
+    const vein=centre&&id==='gem_rock'?tone('ocean'):centre&&salt?tone('biscuit'):pigment;
+    const colours=centre||!bright?vein:host;
+    const width=(.603+.022*Math.sin(j*19+turn))*(1-.221*side*side);
+    const shift=(j===1?-.024:.016*Math.sin(7.1*j))-.039*side;
+    const y0=(1-.492*side*side-.279*side+.059*Math.sin(j*3.484+turn))*(centre?.985:.94);
+    const rows=[];
+    for(let k=0;k<=n;k++){
+      const x=k*2/n-1, v=Math.sin(k*4.337+j*1.234+turn*52.3);
+      const offset=.024*v-.057*x;
+      const X=x*width+shift;
+      const H=h*Math.max(.24,y0+x*grade*.535-.282*x*x-.206*Math.pow(x,6)+.047*v);
+      const Z=z+offset;
+      const r=zWidth*(.512+.044*v)*(1-.135*x*x);
+      const lip=centre?fraction:.781;
+      const bank=j===0?.32:.474;
+      const slope=run?.079:.029;
+      const row=[
+        [X-slope,.025,Z+(j===0?1.58:1.151)*r],
+        [X-.029,H*bank,Z+(j===0?1.356:1.229)*r],
+        [X-.008,H*(.941-.211*lip),Z+.959*r],
+        [X+.024,H*.982,Z+.792*r*lip],
+        [X+.017,H*(1+.049*v),Z-.458*r*lip],
+        [X+.034,H*.788,Z-.974*r],
+        [X+.043,H*(j===count-1?.221:.716),Z-1.038*r],
+        [X+slope,.037,Z-1.17*r]
+      ];
+      rows.push(row);
+      if(k===0||k===n) {
+        const mid=[X+(k?.065:-.045),H*.337,Z];
+        for(let f=0;f<7;f++)m.tri(row[f],row[f+1],mid,colours[f===4?2:f===3?3:1]);
+      }
+      if(!k)continue;
+      const prev=rows[k-1];
+      // Keep the sides in the family of the vein. Bridge adjacent shelves
+      // along their inner lips so a side view cannot see into the seam.
+      const coloursAt=[host[0],host[1],colours[2],colours[3],colours[2],host[1],host[0]];
+      if(front){
+        const a=front[k-1][5],b=front[k][5],c=row[2],d=prev[2];
+        const fill=centre?colours:host;
+        m.tri(a,b,c,fill[1]);
+        m.tri(a,c,d,fill[2]);
+      }
+      for(let f=0;f<7;f++){
+        const a=prev[f],b=row[f],c=row[f+1],d=prev[f+1];
+        const primary=coloursAt[f],fine=f===1||f===5;
+        const accent=shade(primary,.842+.22*Math.abs(v));
+        m.tri(a,b,c,primary);
+        m.tri(a,c,d,accent);
+        if(lod)continue;
+        if(f===3){
+          const top=v<-.518?colours[2]:colours[4];
+          edge(m,a,b,d,c,top,colours[3],k);
+          if(k%3===1)m.tri(split(a,d,.66,.005),split(a,d,.93,.006),split(b,c,.553,.008),top);
+        }
+        if(fine&&k%2===1)m.tri(a,b,split(c,b,.189,.005),host[2]);
+        if((j===0||j===count-1)&&f===(j===0?1:5)){
+          const v=j===0?1:-1;
+          const line=(p,q,s)=>{
+            const l=split(p,q,s);
+            l[2]+=.004*v;
+            return l;
+          };
+          m.tri(line(a,d,.867),line(b,c,.703),line(a,d,.611),host[2]);
+          m.tri(line(b,c,.211),line(a,d,.147),line(b,c,.37),colours[0]);
+        }
+      }
+      if(!lod&&centre){
+        const a=prev[3],b=row[3];
+        const tint=id==='copper_rock'?0x1cbd99:colours[4];
+        if(k===5&&/silver|eternal/.test(id)) {
+          const tip=rows[k][2];
+          crack(m,[a,tip,[tip[0]-.127,tip[1]-.041,tip[2]+.165],[tip[0]-.198,tip[1]-.173,tip[2]+.289]],colours[4],.018);
+        }
+        if(id==='copper_rock')m.rod(...prev[4],...row[4],.011,tint,5);
+        m.rod(...a,...b,id==='copper_rock'?.015:.006,tint,4);
+        if(salt||id==='mandai_garnet_seam'||id==='empyrean_lode'){
+          const rad=salt?.046:.084;
+          nugget(m,t,k,pigment,split(a,b,.5,.02),rad,salt?.051:id==='empyrean_lode'?.132:.077,lod);
+        }
+      }
+    }
+    front=rows;
+    if(centre&&!/brine|mandai|empyrean|eternal/.test(id)){
+      const chunks=id==='gem_rock'?3:id==='laterite_rock'?5:id==='obsidian_vein'?4:id==='gold_rock'?2:1;
+      for(let i=0;i<chunks;i++){
+        const k=Math.round(n*(chunks===1?.574:.207+.56*i/(chunks-1)));
+        const pt=rows[k][3];
+        const gem=id==='gem_rock';
+        nugget(m,t,i,vein,pt,gem?.121:chunks>3?.098:.148,gem?.181+i*.052:id==='obsidian_vein'?.191:.138,lod);
+      }
+    }
+    if(centre&&id==='jade_seam'&&!lod){
+      for(const k of [2,7]) {
+        const [x,y,z]=rows[k][3];
+        m.group(x,y-.021,z,0,()=>{
+          m.ellipsoid(0,0,0,.091,.09,.036,host[2],10,5);
+          const line=[];
+          for(let u=0;u<17;u++){
+            const v=u*.559,r=.066-u*.0035;
+            line.push([r*Math.cos(v),r*Math.sin(v),.038-r*.192]);
+          }
+          crack(m,line,host[4],.006);
+        },1,-.482);
+      }
+    }
+    if(!bright&&(j===0||j===count-1)&&!run&&id!=='coal_rock'){
+      const k=j?Math.floor(.36*n):Math.ceil(.64*n);
+      nugget(m,t,j,pigment,rows[k][4],.106,.074,lod);
+    }
+    if(!lod&&(run||j===0))for(const k of [1,n-1]){
+      const [x,y,z]=rows[k][0];
+      if(!run){stoneAt(m,[x,.026,z+.007],.123,.119,.109,host,k+turn);continue;}
+      for(let d=-1;d<=1;d++)m.group(x,y,z,d+.744*j,()=>lance(m,.037,.102,.094,.155,0x447630,0xa9bd27),1,0,d*.45);
+    }
+  }
+}
+export function ridges(m,t,lod) {
+  const profile=beds[t.id];
+  if(!profile)return false;
+  m.group(0,0,0,.088+(.5-t.turn)*.232,()=>outcrop(m,t,profile,lod));
+  return true;
+}

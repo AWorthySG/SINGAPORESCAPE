@@ -1,3 +1,4 @@
+import {paintSite} from './paint/field.js';
 import { catchModel,catchPigment,hasCatchModel } from '../preview-3d/models/catches.js';
 import { selectCatches,TACKLE } from '../data/fishingWaters.js';
 
@@ -41,6 +42,9 @@ function rings(m,t,count) {
   }
 }
 export function shoal(m,o,t,pool=o.def?.catches,detail=2,focus){
+  return paintSite(m,o,()=>swim(m,o,t,pool,detail,focus));
+}
+function swim(m,o,t,pool,detail,focus){
   const n=pool?.length||0,school=o.def?.schoolFish;
   const start=focus?pool?.findIndex(c=>c.id===focus):-1;
   const phase=start>=0?start:Math.floor(Math.abs((o.x||0)*7+(o.y||0)*17));

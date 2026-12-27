@@ -1,3 +1,4 @@
+import {scroll} from './brush.js';
 import {joint,bead,loop,gem,rosette,spike,shade,sides,slate,red,gold,brass,pearl,cream,wood,ice,gleam,pink} from './forms.js';
 import {gaze,blush,coronet,frown,ink,sculpture,tau,tuft} from './finish.js';
 import {billow} from './gales.js';
@@ -40,6 +41,9 @@ function lampSpirit(m,p){
     const h=.41+.038*beat+.047*j*j;
     billow(m,j*.157,h,-.019,.142,j%2?k:0x44b7ec,j*.414+beat*.141);
     if(j%2===0)billow(m,j*.131,h-.091,.126,.119,k,-j*.573);
+  }
+  for(const d of sides)for(let i=0;i<3;i++){
+    scroll(m,d*(.059+.098*i),.339+.039*beat-.015*i,.209-.051*i,d,.827,0x1f66a1,ice,d*(.067+.172*i));
   }
   m.group(0,.61+.031*beat,.097*drive,.176*step,()=>{
     joint(m,p,0,-.149,.27,.048,.154,chip=>sculpture(m,p.key+'/veil/'+c+'/'+chip,q=>headdress(q,p,chip)));
@@ -112,6 +116,12 @@ function costume(m,p,s,chip){
   const {c,k}=p;
   if(s.bone) {
     throne(m,chip);
+    for(const d of sides)for(let i=0;i<4;i++){
+      const x=(.127+.028*i)*d;
+      m.curve([[.101*d,.339,.129,.069,oil],[x,.173,.172-.047*i,.071,0x441e33],
+        [x+.089*d,.058,.205-.033*i,.057,0x31142e],[x,-.077,.214-.051*i,.031,0x622247],
+        [x+.087*d,-.251,.28-.058*i,.006,0x941f32]],7);
+    }
     m.lathe([[-.369,.286,.14,0x711241,.212],[-.337,.263,.147,gold,.211],[-.309,.243,.136,0x911848,.206],
       [-.172,.224,.159,0x781346,.173],[-.111,.131,.107,0x9c1a43,.117],[.043,.149,.106,0x932357,.081]],13,true);
     for(const d of sides){
@@ -183,8 +193,21 @@ export function spirit(m,p){
   if(!s.bone)joint(m,p,2,s.oil?-.104:-.217,s.oil?.301:.173,s.oil?-.214:.137,.128,chip=>trail(m,p,s,chip));
   m.group(0,y,s.bone?.049*drive:.119*drive,.182*step,()=>{
     joint(m,p,0,-.196,.029,.052,.149,chip=>sculpture(m,key+'/gown/'+c+'/'+chip,q=>costume(q,p,s,chip)));
+    if(!s.bone&&!p.arm)for(const d of sides){
+      for(let j=0;j<3;j++)scroll(m,d*.127,.006-j*.106,.041,d,.66,
+        s.oil?0x201e3b:0x7d3498,s.oil?0x6a73a1:0xeb89ed,d*.14);
+      if(s.oil){
+        scroll(m,d*.104,.346,.071,d,.731,oil,0x725499,d*.684,d*.391);
+        for(let i=0;i<3;i++)m.ellipsoid(d*(.219+.062*i),-.241+.046*i,.086,.027,.051,.029,oil,8,6);
+      }
+    }
     m.group(0,.201,.124,.073*step,()=>{
       sculpture(m,key+'/head/'+c,q=>visage(q,p,s));
+      if(!s.oil&&!s.bone)for(const d of sides){
+        scroll(m,d*.091,.189,-.069,d,.738,0x5b256d,0xb258c4,d*.349,d*1.029);
+        m.curve([[.026*d,-.023,.171,.021,oil],[.094*d,-.054,.2,.033,0x391f58],
+         [.147*d,-.028,.177,.017,0x522467],[.189*d,.006,.176,.004,0xa55cba]],7);
+      }
       if(s.bone)joint(m,p,2,0,-.061,.157,.069,chip=>{
         if(!chip)grin(m,0,-.053,.157,.059,.482,true);
       });

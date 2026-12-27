@@ -47,7 +47,7 @@ import { portraitFor } from '../render/sprites.js';
 import { fishNavigation, fishPortrait, mountFishGallery, speciesXp } from './fishCatalogue.js';
 import { hasResourceCatalogue, nodeReward } from '../game/resourceCatalogue.js';
 import { showModel } from './modelViewer.js';
-import { showItemModel } from './itemModel.js';
+import { menuItemModel } from './itemModel.js';
 import { mountResourceGallery, resourceNavigation, resourcePortrait, showResourceModel } from './resourceCatalogue.js';
 import { nodeOddsHTML, oddsToolKey, recipeOddsHTML, skillOddsHTML, sourceOdds } from './skillOdds.js';
 import { activityLink } from './lifePlay.js';
@@ -1082,7 +1082,7 @@ export function itemSourceButtonHTML(id, label = 'Find sources') {
 }
 
 /** Replace the current modal contents while leaving its recipe state intact. */
-export function mountItemSourcePanel(ui, body, itemId, { backLabel = 'Recipe', onBack, trigger, standalone = false, returnTask = ui.modal?.returnTask } = {}) {
+export function mountItemSourcePanel(ui, body, itemId, { backLabel = 'Recipe', onBack, trigger, standalone = false, inspect = false, returnTask = ui.modal?.returnTask } = {}) {
   if (!body || !ui.modal || !Object.hasOwn(ITEMS, itemId)) return false;
   const previous = ui.modal, settings = { ...previous };
   const contents = [...body.childNodes], previousScroll = body.scrollTop;
@@ -1106,7 +1106,8 @@ export function mountItemSourcePanel(ui, body, itemId, { backLabel = 'Recipe', o
     updateTitle();
     root.innerHTML = '<div class="item-source-status" role="status"></div>' + itemPageHTML(ui.game, top().id, top(), { sourcesOnly: true });
     if (root.parentNode !== body) body.replaceChildren(root);
-    if(ui.game.camera?.view3d?.portrait)showItemModel(root.querySelector('.sgx-item-head'),ui.game,top().id);
+    if(ui.game.camera?.view3d?.portrait)menuItemModel(root.querySelector('.sgx-item-head'),ui.game,top().id,{open:inspect&&stack.length===1});
+    inspect=false;
   };
   const restore = () => {
     if (standalone) { onBack?.(); return; }
@@ -1165,10 +1166,10 @@ export function openItemSourceFromButton(ui, body, button, backLabel) {
   return mountItemSourcePanel(ui, body, button?.dataset?.itemSource, { backLabel, trigger: button });
 }
 
-export function openItemSourcePanel(ui, itemId, { backLabel, onBack, returnTask = ui.modal?.returnTask } = {}) {
+export function openItemSourcePanel(ui, itemId, { backLabel, onBack, inspect = false, returnTask = ui.modal?.returnTask } = {}) {
   if (!Object.hasOwn(ITEMS, itemId)) return false;
   ui.openModal(iname(itemId), (body) => mountItemSourcePanel(ui, body, itemId, {
-    backLabel, onBack, standalone: true, returnTask,
+    backLabel, onBack, inspect, standalone: true, returnTask,
   }), { returnTask });
   return true;
 }

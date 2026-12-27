@@ -1,5 +1,6 @@
+import {scroll} from './brush.js';
 import {rig, joint, anchor, sides, shade, dark, red, brass, gold, cream, gleam, ice, gem, loop, badge} from './forms.js';
-import {sculpture,coronet,tuft,blush,frown,gaze,pad,tau} from './finish.js';
+import {sculpture,tuft,blush,frown,gaze,pad,tau} from './finish.js';
 
 const body=0xffdfae,ivory=0xfff1dc,blond=0xfff0bf,dawn=0xff8618;
 const plum=0x891934,poppy=0xdc3225,lapis=0x1d327a,lake=0x1964a1;
@@ -22,7 +23,17 @@ function starLock(m,a,d,i,hurt){
       [-.046*d,.199,-.307,.041,p],[-.119*d,.254,-.401,.004,ice]],10);
     if(!m.coarse)m.curve([[0,.052,.102,.004,lake],[-.027*d,.103,.062,.018,ice],
       [-.031*d,.166,-.021,.012,0x70d8fc],[.018*d,.238,-.113,.001,lake]],6);
-    if(i%3===1&&!hurt)m.group(0,.119,.058,0,()=>badge(m,0,0,0,.063,gold,4),1,-.47);
+    if(!hurt){
+      const tint=i%2?ice:gold;
+      // The arc of each comet lies along the outer face of a moving lock.
+      m.curve([[-d*.081,.264,-.354,.002,tint],[-d*.024,.247,-.246,.009,tint],
+        [d*.004,.266,-.162,.017,tint],[0,.244,-.081,.012,tint],
+        [-d*.009,.187,.009,.004,cream]],6);
+      if(i%2===1) {
+        m.group(0,.171,.043,0,()=>badge(m,0,0,.016,.067,tint,4),1,-.571);
+        m.group(0,.259,-.163,0,()=>badge(m,0,0,.014,.045,cream,4),1,-1.482);
+      }
+    }
   },hurt?.565:1,0,-a);
 }
 function redLock(m,a,d,i,hurt){
@@ -44,6 +55,17 @@ function mane(m,sun,star,chip){
     (sun?solar:star?starLock:redLock)(m,a,d,i,chip&&i%3===0);
   }
   if(!star&&!sun){
+    for(let j=0;j<11;j++){
+      const a=(j+.5)*tau/11;
+      const d=Math.sin(a)<0?-1:1;
+      m.group(.183*Math.sin(a),.177*Math.cos(a),-.117,0,()=>{
+        m.curve([[0,.091,.064,.087,poppy],[d*.027,.086,-.034,.09,poppy],
+          [d*.037,.029,-.093,.084,0xee5425],[d*.033,-.074,-.156,.057,poppy],
+          [-.035*d,-.143,-.164,.003,plum]],8);
+        if(!m.coarse)m.curve([[.011*d,.156,-.051,.002,poppy],[.014*d,.096,-.153,.009,0xff8144],
+          [.015*d,-.033,-.182,.004,0xf15a23],[.011*d,-.104,-.171,.001,poppy]],5);
+      },chip&&j%3===0?.538:1,0,-a);
+    }
     for(let i=-2;i<=2;i++)m.group(.104*i,-.183+Math.abs(i)*.052,.209-.046*Math.abs(i),.171*i,()=>{
       const d=Math.sign(i)||1;
       m.curve([[0,.071,-.072,.056,plum],[-d*.029,0,-.024,.094,poppy],
@@ -56,7 +78,18 @@ function mane(m,sun,star,chip){
   }
 }
 function coronetAt(m){
-  m.group(0,.329,.058,0,()=>coronet(m,.201,red),1,.071,.031);
+  m.group(0,.326,.077,0,()=>{
+    m.frustum(0,.011,0,.197,.208,.098,brass,16);
+    m.frustum(0,.028,0,.198,.205,.059,gold,16);
+    for(let j=0;j<7;j++){
+      m.group(0,0,0,j*tau/7,()=>{
+        m.ellipsoid(0,.035,.201,.021,.024,.021,gleam,8,5);
+        m.curve([[0,.043,.153,.04,brass],[0,.08,.147,.067,gold],
+          [0,.127,.157,.048,gold],[0,.173,.167,.002,gleam]],8);
+      });
+    }
+    m.ellipsoid(0,.093,0,.097,.101,.097,gold,9,7);
+  },.907,.153,.031);
 }
 function cheeks(m,sun,star){
   const c=star?ivory:sun?blond:body;
@@ -75,8 +108,12 @@ function cheeks(m,sun,star){
       m.curve([[.191*d,y,.118,.068,ivory],[.243*d,y-.036,.107,.055,cream],
         [.327*d,y-.074,.058,.017,ivory],[.361*d,y-.08,.021,.002,ivory]],7);
     }
-    gaze(m,d*.111,.021,.268,.038,star?1.087:.862,dark,.438);
+    gaze(m,d*.111,.021,.268,.043,star?1.091:1.218,dark,.438);
     blush(m,d*.193,-.061,.246,sun?.047:.062,.696,sun?0xf69067:0xf88583);
+  }
+  if(!sun){
+    m.ellipsoid(0,-.018,.318,.041,.022,.022,star?dark:0x5a2f33,10,6);
+    m.ellipsoid(-.011,-.012,.339,.015,.006,.004,0xf0ae74,6,4);
   }
   if(star){
     m.group(0,.133,.258,0,()=>badge(m,0,0,.025,.095,gold,4),1,-.206);
@@ -88,6 +125,10 @@ function cheeks(m,sun,star){
 function head(m,p,sun,star){
   const open=p.drive*(p.spent?.236:1);
   joint(m,p,0,star?-.242:.267,.189,.047,.191,chip=>{
+    if(!chip&&!sun)for(const d of sides)for(let j=0;j<4;j++){
+      const r=(star?.967:.62)-j*.024;
+      scroll(m,d*.235,.227-.108*j,.049,d,r,star?lapis:poppy,star?0x739cf7:0xff8032,d*(.219-.219*j),d*.56);
+    }
     sculpture(m,p.key+'/locks/'+chip,q=>mane(q,sun,star,chip));
   });
   if(sun&&!p.arm){
@@ -163,7 +204,15 @@ function lion(m,p){
         m.group(x,y,z+.091,.111,()=>keris(m,broken),1,.173+p.drive*1.021-p.prep*.917,-.27+p.drive*.857);
         m.ellipsoid(x,y,z+.062,.094,.106,.102,skin,11,6);
         for(let j=-1;j<=1;j++)m.ellipsoid(x+.026,y+.052*j,z+.136,.066,.039,.061,skin,10,6);
-      }else pad(m,x,y,z,.118,skin,star?gold:null,broken);
+      }else {
+        pad(m,x,y,z,star?.137:.118,skin,star?gold:null,broken);
+        if(star&&!broken)for(const side of sides){
+          m.curve([[x,y+.15,z+.019,.015,gold],[x+side*.062,y+.101,z+.069,.021,gold],
+            [x+side*.117,y+.069,z-.003,.007,gleam]],6);
+          m.curve([[x,y+.215,z-.021,.016,gold],[x+side*.054,y+.164,z+.003,.015,gold],
+            [x+side*.079,y+.133,z-.016,.004,gleam]],6);
+        }
+      }
     };
     if(!sun&&strike)joint(m,p,1,x,y,z+.108,.151,paw);
     else paw(false);
@@ -171,7 +220,8 @@ function lion(m,p){
   const tip=[-.488+sway*.632,.422+.04*p.beat,star?-.512:-.197];
   m.curve([[0,h-.085,-.239,.069,skin],[-.17,.206,-.401,.049,skin],
     [-.36,.182,-.416,.043,skin],[-.479,.232,-.371,.039,skin],[...tip,.031,skin]],9);
-  tuft(m,...tip,.818,-1,fur,sun?gold:star?ice:0xff7443,.031+sway,.103);
+  tuft(m,...tip,star?.962:.818,-1,fur,sun?gold:star?ice:0xff7443,.031+sway,.103);
+  if(star)for(const i of sides)tuft(m,tip[0]+i*.036,tip[1]-.012,tip[2]+.014,.687,i,lake,ice,-i*.324+sway,.099);
   joint(m,p,2,0,h+.084,.316+lean,.103,broke=>{
     if(!broke){
       m.curve([[-.221,h+.181,.127+lean,.017,brass],[-.161,h+.136,.247+lean,.019,gold],[0,h+.087,.314+lean,.016,gold],[.161,h+.136,.247+lean,.019,gold],[.221,h+.181,.127+lean,.016,brass]],7);

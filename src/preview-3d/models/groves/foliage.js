@@ -32,24 +32,22 @@ export function frill(m,p,len,count,tilt,seed,veins=false){
     const a=tau*j/count;
     const w=.9+.134*Math.sin(seed*5+j*7.147);
     m.group(0,0,0,a,()=>{
-      const i=1+((j+Math.round(3*seed))%3+3)%3;
+      const i=((j+Math.round(3*seed))%4+4)%4;
       lance(m,.278*len,len*.25,len*w,tilt*len*(1+.15*Math.sin(a+seed)),p[i],p[i+1],veins&&j%2===0);
     },1,.047*Math.sin(a),.123*Math.sin(a+seed));
   }
 }
 export function floret(m,r,petal,lip,throat,pink=false) {
   const sides=pink?5:6;
-  // A recessed core surrounded by folded petals with a scalloped edge.
+  // Round folded petals, each rising from a recessed pollen cup.
   for(let j=0;j<sides;j++){
-    const a=j*tau/sides,b=(j+1)*tau/sides,mid=(a+b)/2;
-    const l=polar(a,.381*r,0),u=polar(b,.381*r,0),c=polar(mid,.49*r,.088*r);
-    const point=polar(mid,r,.394*r);
-    m.tri(l,u,[0,-.311*r,0],throat);
-    m.tri(l,c,u,lip);
-    m.tri(l,polar(a,.724*r,.206*r),point,petal);
-    m.tri(point,c,l,lip);
-    m.tri(c,point,u,petal);
-    m.tri(u,point,polar(b,.724*r,.206*r),lip);
+    const a=j*tau/sides;
+    const [x,,z]=polar(a,r*.602,0);
+    const edge=(u,v,k)=>[x+r*(Math.cos(a)*u+Math.sin(a)*v),k*r,z+r*(-Math.sin(a)*u+Math.cos(a)*v)];
+    const point=edge(0,-.074,.258);
+    const outline=[edge(0,-.544,-.029),edge(-.259,-.217,.112),edge(-.302,.137,.275),
+      edge(-.158,.343,.354),edge(0,.374,.312),edge(.179,.347,.409),edge(.316,.128,.296),edge(.209,-.249,.103)];
+    for(let k=0;k<8;k++)m.tri(point,outline[k],outline[(k+1)%8],k===0||k===7?throat:k<=3?lip:petal);
   }
   m.ellipsoid(0,.046*r,0,.312*r,.236*r,.312*r,throat,6,3);
 }
@@ -79,9 +77,9 @@ function cluster(m,type,c,p,w,i,lod) {
     case 'daisy':case 'fans':case 'cotton':case 'trumpet':{
       const white=c===0xfff8ce||c===0xfff8e9||c===0xfff5cd;
       const trumpet=type==='trumpet',ball=type==='cotton';
-      const r=ball?.154:trumpet?.144:.139;
-      const lip=white?0xffdb98:trumpet?0xffefeb:c===0xff6919?0xffcf52:0xfff2b0;
-      const centre=white||trumpet?0xffbd35:0xf99228;
+      const r=ball?.179:trumpet?.195:.171;
+      const lip=white?0xffdb98:trumpet?0xffb1cd:c===0xff6919?0xff9b22:c===0xfffeed?0xffcaaa:0xffdd61;
+      const centre=c===0xfffeed?0xdc2b2b:white||trumpet?0xffbd35:0xf99228;
       floret(m,r,c,lip,centre,trumpet);
       if(!lod&&ball) {
         for(let k=0;k<7;k++){
@@ -104,19 +102,19 @@ function cluster(m,type,c,p,w,i,lod) {
     }
   }
 }
-const farPlain=new Set(['','resin','flecks','pearls']);
+const farPlain=new Set(['','resin','flecks','pearls','pods']);
 export function clusters(m,t,i,r,h,lod,top) {
   const {ornament:type,colour,p,w,spin}=t;
   if(farPlain.has(type)||lod&&i%2)return;
-  const n=lod?1:top?7:type==='trumpet'||type==='stars'||type==='daisy'?5:3;
+  const n=lod?1:top?7:type==='trumpet'||type==='stars'||type==='daisy'||type==='cotton'?5:3;
   for(let j=0;j<n;j++) {
     const a=top?tau*j/n+(spin*.13):(.429+.081*Math.sin(i*4))*(j-(n-1)*.5);
     const lower=/berries|acorns|cones|samaras/.test(type);
     const tilt=lower?1.49:.931+.228*Math.cos(j*1.183+spin);
-    const angle=lower?-.041:.496+.174*Math.sin((j+1)*3.51+i+spin);
+    const angle=lower?.145:.564+.174*Math.sin((j+1)*3.51+i+spin);
     const y=h*angle;
-    const depth=lower?.923:.868-.086*Math.cos(2.53*j+i);
-    const size=(lod?.824:1)*(.878+.146*Math.sin((j+3)*(i+1)));
+    const depth=lower?1.028:.964-.086*Math.cos(2.53*j+i);
+    const size=(lod?.966:1.087)*(.878+.146*Math.sin((j+3)*(i+1)));
     const point=polar(a,r*depth,y);
     if(!lod&&!lower){
       m.group(...point,a,()=>{
@@ -140,14 +138,15 @@ export function clusters(m,t,i,r,h,lod,top) {
 // Smooth normals on an irregular, domed canopy. Draw in palette bands
 // from cool roots to warm tips, avoiding a row of identical spheres.
 export function crown(m,p,r,h,seed,lod=false){
+  const inks=m.paint?p.map(c=>m.paint(c)?.mid??c):p;
   const n=lod?7:13,levels=lod?4:6;
   const v=(i,j)=>{
     const a=i*tau/n,b=j*Math.PI/levels-Math.PI*.5;
     const u=Math.sin(a),w=Math.cos(a),x=Math.cos(b),y=Math.sin(b);
     const lobe=Math.sin(3*a+seed)+Math.cos(5*a+seed*2);
     const ripple=1+.104*lobe+.032*Math.sin(a*5+seed+j);
-    const tint=Math.max(0,Math.min(4,Math.round(2+1.78*y+.281*lobe)));
-    return [r*x*u*ripple,h*(y+.044*x*lobe),r*x*w*ripple,x*u,y*.882,x*w,p[tint]];
+    const tint=Math.max(0,Math.min(4,Math.round(1.153+2.309*y+.416*lobe)));
+    return [r*x*u*ripple,h*(y+.044*x*lobe),r*x*w*ripple,x*u,y*.882,x*w,inks[tint]];
   };
   const rings=[];
   for(let j=0;j<=levels;j++)rings.push(Array.from({length:n},(_,i)=>v(i,j)));
@@ -160,22 +159,22 @@ export function crown(m,p,r,h,seed,lod=false){
 export function foliage(m,t,i,r,h,lod,top=false){
   const {p,spin,shape}=t;
   const seed=i*1.78+spin;
-  if(shape==='rosette'||shape==='paper'){
+  if(shape==='rosette'||shape==='paper'||t.id==='port_mangrove'){
     crown(m,p,r*.788,h*.778,seed,lod);
     m.group(0,h*.219,0,seed,()=>frill(m,p,r*1.16,lod?7:12,-.524,spin,!lod));
     if(!lod)m.group(0,h*.564,0,seed+.217,()=>frill(m,[p[0],p[2],p[3],p[3],p[4]],r*.928,8,-.16,spin,true));
   }else{
-    crown(m,p,r*.939,h*.871,seed,lod);
+    crown(m,p,r*.936,h*.836,seed,lod);
     if(!lod)for(let j=0;j<(top?8:6);j++){
       const a=top?j*tau/8:((j-2.5)*.622);
       const high=(j+i)%2,dy=high?.42:.08;
       const x=r*(high?.52:.647);
       const where=polar(a,x,h*(dy+.138*Math.sin(seed+j*1.33)));
       m.group(...where,a,()=>{
-        crown(m,p,r*(.364+.067*Math.cos(seed+j)),h*(high?.463:.592),seed*.74+j,true);
+        crown(m,p,r*(.397+.067*Math.cos(seed+j)),h*(high?.509:.557),seed*.74+j,true);
         if(shape!=='veil'&&shape!=='sacred'){
-          for(let k=-1;k<2;k++)m.group(0,h*.359,r*.247,k*.752,()=>{
-            lance(m,r*.119,h*.066,r*(k===0?.321:.288),-h*.263,p[2+high],p[3+high]);
+          for(let k=-1;k<2;k++)m.group(0,h*.392,r*.152,k*.853,()=>{
+            lance(m,r*.127,h*.083,r*(k===0?.321:.298),-h*.174,p[2+high],p[3+high]);
           });
         }
       });
@@ -190,7 +189,7 @@ export function foliage(m,t,i,r,h,lod,top=false){
       m.group(x,y,z,a,()=>{
         const s=q>.44?2:1;
         for(const d of pair)m.group(0,0,0,d*.412,()=>{
-          lance(m,r*.113,h*.117,r*(.217+.126*q),-h*(.308+.133*q),p[s-1],p[s]);
+          lance(m,r*.113,h*.117,r*(.217+.126*q),-h*(.203+.117*q),p[s-1],p[s]);
         });
       });
     }

@@ -32,17 +32,17 @@ export function dorsal(m,p,s){
     });
     return;
   }
-  const colour=s.blue?0x4364e8:s.sword?0x2e4dd9:s.green?0x26a076:s.snake?0x5c8723:redFin;
+  const colour=s.lair?0xd93223:s.blue?0x4364e8:s.sword?0x2e4dd9:s.green?0x26a076:s.snake?0x5c8723:redFin;
   const rib=s.blue?ice:s.green?0xd8f193:gold;
   const fan=[];
   for(let j=0;j<=8;j++){
     const u=j/8;
     const z=.237-.596*u;
     const y=.151+.053*Math.sin(u*Math.PI);
-    const h=s.sword?.278:s.snake?.186:.136;
+    const h=s.lair?.389:s.sword?.278:s.snake?.186:.136;
     fan.push([[0,y,z],[0,y+.022+(j%2?.82:1.067)*h*Math.sin(u*2.453+.134),z-.221*u]]);
   }
-  fin(m,fan,colour,rib,.014,s.sword?0x405bca:accent);
+  fin(m,fan,colour,rib,.014,s.lair?0xf4412d:s.sword?0x405bca:accent);
 }
 const redFin=0xcd411b;
 export function tailLobes(m,p,s){
@@ -58,8 +58,8 @@ export function tailLobes(m,p,s){
     }
     return;
   }
-  const edge=s.sword||s.snake?gold:s.green?0xf5f487:s.blue?ice:0xff9c31;
-  const fill=s.blue?0x3978e3:s.sword?0x354cbb:s.snake?0x8aa73c:s.green?0x1f9367:0xe84124;
+  const edge=s.lair?0x8f2423:s.sword||s.snake?gold:s.green?0xf5f487:s.blue?ice:0xff9c31;
+  const fill=s.lair?0xee4031:s.blue?0x3978e3:s.sword?0x354cbb:s.snake?0x8aa73c:s.green?0x1f9367:0xe84124;
   const rays=[];
   for(let j=-5;j<=5;j++){
     const a=j*.193;
@@ -85,7 +85,7 @@ export function sideFin(m,p,s,d){
         const r=(j%2?.911:1)*l;
         rows.push([[0,.037-.014*j,0],[0,.057-r*Math.sin(a),-r*Math.cos(a)]]);
       }
-      fin(m,rows,s.sword?0x2152cd:s.green?0x23825d:c,s.blue?ice:gold,.009,s.sword?0x6582f4:s.green?gold:p.accent);
+      fin(m,rows,s.lair?0xe53f26:s.sword?0x2152cd:s.green?0x23825d:c,s.blue?ice:gold,.009,s.lair?0xff7634:s.sword?0x6582f4:s.green?gold:p.accent);
     }
   },1,pitch,d*(long?.436:.517));
 }
@@ -101,7 +101,7 @@ export function fangs(m,p,r,chip,hue=cream,fang=false){
       rim.push([x,h,z,.016,hue]);
       if(chip&&(j%2===0||d<0))continue;
       const len=r*(fang?.546:.397)*(j%2?.69:1)*(d>0?1:.792);
-      m.sweep([[x,h,z,.021,hue],[x,h-d*len*.313,z+.007,.018,snow],
+      m.sweep([[x,h,z,.021,fang?0xf7bd65:hue],[x,h-d*len*.313,z+.007,.018,snow],
         [x*.953,h-d*len,z+.019,.001,cream]],7);
     }
     m.curve(rim,7);

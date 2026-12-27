@@ -38,6 +38,9 @@ function satchel(m,bare) {
   loop(m,0,.133,.141,.167,.036,.013,buckle,14);
 }
 function head(m,p){
+  for(const d of sides)for(let j=0;j<4;j++){
+    tuft(m,d*.204,.112-.056*j,.044,.767,d,fur,tip,-d*(1.126+.307*j));
+  }
   sculpture(m,'macaque/head',q=>{
     q.ellipsoid(0,.002,-.009,.242,.22,.236,fur,15,9);
     for(const d of sides) {

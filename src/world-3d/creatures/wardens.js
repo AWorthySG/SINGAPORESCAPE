@@ -1,3 +1,4 @@
+import { stoneDetail, guardDetail } from './armour.js';
 import { eye, cheek, pearl, dark, gold, sides, shade } from './shapes.js';
 import { bead, badge, loop } from '../../preview-3d/models/figure.js';
 import { rosette, leaf } from '../field/details.js';
@@ -79,6 +80,7 @@ export function sentry(m,p) {
       if(smuggle) for(const d of sides) m.box(.112*d,-.034,.332,.046,.244,.232,brass);
       else for(let i=0;i<3;i++) m.box(0,-.084+.063*i,.447,.196+.031*i,.021,.022,wood);
     }
+    guardDetail(m,p,c);
     const face=bones?pearl:straw?sand:smuggle?0x383548:temple?0xc68937:c;
     m.ellipsoid(0,.362,.061,.283,.259,.257,face,11,6);
     mask(m,.122,.37,.292,.053,!straw&&!scribe,smuggle?gold:wet?0x76eecc:null);
@@ -135,6 +137,7 @@ export function golem(m,p) {
     m.rod(d*.168,y,z,d*.159,h-.047,0,.091,detail);
   }
   m.group(0,h,hit*.156,0,()=>{
+    stoneDetail(m,p,c);
     const rounded=pebble||mud;
     if (rounded) {
       m.ellipsoid(0,-.023,0,.297,.241,.231,c,9,6);
@@ -195,6 +198,8 @@ export function morsel(m,p) {
   const y=.534+.03*Math.sin(p.t*5)+.125*Math.abs(p.step)-.12*p.hit;
   if(mud) {
     m.rod(.067,y,0,.113,y+.204,0,.026,wood,6);
+    m.curve([[-.059,y-.077,.068,.022,wood],[-.152,y+.062,.081,.023],[-.21,y+.126,.052,.008]],6);
+    for(let i=0;i<3;i++)bead(m,-.204+.045*i,y+.097,.079+i*.046,.057,0xe84f25);
     leaf(m,.09,y+.139,0,1.521,.16,green,.511);
   } else if(soot) {
     for(let j=0;j<5;j++) m.ellipsoid(.219*Math.sin(j*1.257),y-.172,.21*Math.cos(j*1.257),.131,.084,.112,0x463b43,6,4);
@@ -205,6 +210,9 @@ export function morsel(m,p) {
       [0,y-.086+i*.03,.374-i*.031,.021,pearl],[.122,y-.122+i*.032,.32-i*.018,.018,pearl],[.292,y-.121+i*.036,.14,.012,pearl]],6);
     for(const d of sides) m.ellipsoid(.097*d,y+.054,.021,.093,.093,.109,d<0?0xff7f54:pearl,7,5);
     rosette(m,0,y+.104,0,.151,green,5,.721);
+    m.ellipsoid(.127,y+.077,.101,.057,.057,.038,0xffb629,8,6);
+    m.curve([[-.244,y+.075,.117,.034,0xff9135],[-.201,y+.135,.092,.053],
+      [-.123,y+.135,.111,.046,0xf47533],[-.11,y+.05,.178,.023]],8);
   }
 }
 const green=0x438a32;

@@ -4,14 +4,25 @@ import { shade, eye } from '../creatures/shapes.js';
 
 const hair=0x302132,aged=0xa79991;
 const cheek=(x,y)=>.347*Math.sqrt(Math.max(.04,1-(x/.423)**2-((y-1.116)/.382)**2))+.046;
-function face(m,{skin,extra,cap},guard) {
+const joyful=new Set(['johor_bahru_hawker','george_town_hawker']);
+const longHair=/_(carpenter|weaver|potter|netmaker|basketmaker|tea_picker|grower|mechanic|scout|sawyer|shipwright)$/;
+function face(m,{skin,extra,cap,id},guard) {
   const jaw=shade(skin,.81),locks=cap==='grey'?aged:hair;
   m.ellipsoid(0,1.116,.033,.423,.382,.347,skin,16,10);
   for (const d of sides) {
     m.ellipsoid(.404*d,1.078,.015,.061,.084,.047,jaw,7,5);
     m.ellipsoid(.401*d,1.072,.037,.047,.067,.041,skin,7,4);
     const x=.176*d,y=1.12,z=cheek(x,y);
-    if (guard) eye(m,x,y,z,.052,true);
+    if (!joyful.has(id)) {
+      const large=guard||longHair.test(id)||cap==='goggles'||cap==='band';
+      const r=large?.073:.055;
+      m.group(x,y,z,d*.39,()=>{
+        m.ellipsoid(0,0,0,r*1.26,r*1.11,.034,pearl,10,5);
+        eye(m,-d*.009,.004,.016,r);
+        stroke(m,[[-.075*d,guard?.068:.104,.003],[.011*d,guard?.097:.133,.007],[.085*d,guard?.118:.101,0]],guard?.018:.014,locks,6);
+        if(large) m.rod(-d*r,.039,.029,d*(r+.017),.057,.027,.015,locks,6);
+      });
+    }
     else {
       const pts=[-2,-1,0,1,2].map(i=>{
         const u=x+i*.033,v=y+.021-.008*i*i;
@@ -26,11 +37,19 @@ function face(m,{skin,extra,cap},guard) {
     });
   }
   if (extra==='specs') {
-    for (const d of sides) loop(m,.176*d,1.117,.396,.132,.109,.014,ink,12);
-    m.rod(-.048,1.133,.397,.048,1.133,.397,.016,ink,5);
+    for (const d of sides) loop(m,.176*d,1.117,.426,.132,.109,.014,ink,12);
+    m.rod(-.048,1.133,.426,.048,1.133,.426,.016,ink,5);
   }
   m.ellipsoid(0,1.048,.375,.039,.03,.025,shade(skin,.93),7,4);
-  stroke(m,[[-.067,1.002,.359],[0,.977,.363],[.063,guard?.984:1.006,.36]],.012,ink,6);
+  if (!guard && extra!=='moustache' && extra!=='beard') {
+    const smile=joyful.has(id)||id==='melaka_hawker'||id==='johor_bahru_guide'||id==='batam_hawker'||id==='tanjung_pinang_hawker';
+    for(let i=-5;i<5;i++){
+      const lip=(j,k)=>{const u=j/5;return [u*(smile?.117:.083),.994-.1*(1-u*u)*(k?(smile?1:.645):.118),.381-.012*u*u];};
+      m.quad(lip(i,1),lip(i+1,1),lip(i+1,0),lip(i,0),0x592032);
+    }
+    m.ellipsoid(0,smile?.927:.95,.382,smile?.064:.042,smile?.022:.013,.009,0xfd7571,9,4);
+    if(smile) m.ellipsoid(0,.979,.387,.076,.02,.006,pearl,9,4);
+  } else stroke(m,[[-.067,.984,.36],[0,.97,.364],[.063,guard?.98:.991,.36]],.012,ink,6);
   if (extra==='beard') {
     for (let i=-4;i<=4;i++) m.ellipsoid(.082*i,.847+i*i*.012,.26-i*i*.006,.091,.072,.056,locks,7,4);
   }
@@ -56,11 +75,32 @@ function wrap(m,col,edging) {
 }
 
 export function human(m,spec,guard) {
-  const {cap,trim,cloth,extra}=spec;
+  const {id,cap,trim,cloth,extra}=spec;
   face(m,spec,guard);
   const c=cap==='grey'?aged:hair;
+  const long=longHair.test(spec.id)||spec.id==='batam_guide';
+  if(long) {
+    m.ellipsoid(0,1.029,-.232,.434,.469,.256,hair,12,7);
+    for(const d of sides) {
+      m.ellipsoid(d*.372,1.044,-.109,.102,.354,.187,hair,9,5);
+      bead(m,.403*d,1.004,.155,.035,gold);
+      m.rod(.29*d,1.32,.269,.392*d,1.116,.144,.043,hair,7);
+    }
+    if(spec.id.endsWith('_scout')) {
+      for(let i=0;i<4;i++) m.ellipsoid(-.367-i*.074,1.21-.109*i,-.178-i*.096,.124,.162,.131,hair,8,5);
+    }
+  }
   if (cap==='scarf'||extra==='scarf') {
-    wrap(m,trim,shade(trim,1.39));
+    const scarf=id==='tanjung_pinang_guide'?0xb457a8:id==='pekanbaru_shop'?0xe8a727:trim;
+    wrap(m,scarf,shade(scarf,1.39));
+    for (const d of sides) {
+      for(let j=0;j<5;j++) {
+        const a=j*.536;
+        bead(m,d*.435,1.126+.082*Math.sin(a),.074-.084*j,.017,j%2?gold:shade(scarf,1.32));
+      }
+    }
+    if(id==='george_town_shop'||id==='tanjung_pinang_hawker')for(let i=0;i<3;i++)
+      m.ellipsoid(-.248-.071*i,.803-.087*i,-.052,.138,.134,.098,scarf,7,5);
     if (cap==='scarf') return;
   } else {
     m.ellipsoid(0,1.21,-.068,.442,.36,.354,c,14,7);
@@ -83,7 +123,19 @@ export function human(m,spec,guard) {
           Math.cos(a)*.244,.112,.106,.101,c,7,4);
       }
     }
-    if (cap==='curl'||cap==='grey'||cap==='bun') return;
+    if (cap==='curl'||cap==='grey'||cap==='bun') {
+      if (cap==='bun') {
+        m.rod(-.267,1.385,.151,-.553,1.513,-.216,.022,gold,6);
+        for(const d of sides)m.rod(-.414+d*.023,1.403,.113,-.469+d*.038,1.215,.116,.012,id==='melaka_shop'?0xc45bab:0xe52f27,5);
+      }
+      if(cap==='grey')for(const d of sides)for(let i=0;i<3;i++)
+        m.ellipsoid(.386*d,1.237-i*.081,-.063,.081,.094,.175,i%2?0x907d87:c,8,5);
+      if(cap==='grey'||cap==='bun') for(const d of sides) {
+        m.group(d*.174,1.398,.222,d*.5,()=>m.ellipsoid(0,0,0,.217,.102,.091,c,11,6),1,0,-d*.455);
+        bead(m,.404*d,.99,.109,.036,gold);
+      }
+      return;
+    }
   }
   if (cap==='straw'||cap==='sunhat'||cap==='conical') {
     const wide=cap!=='conical';
@@ -93,6 +145,10 @@ export function human(m,spec,guard) {
       const a=i*.5236;
       m.rod(.569*Math.sin(a),1.386,.52*Math.cos(a),.154*Math.sin(a),wide?1.55:1.633,.14*Math.cos(a),.009,0xbd6b2a,4);
     }
+    if (!wide) {
+      m.frustum(0,1.355,0,.589,.59,.04,trim,16);
+      for(const d of sides)m.rod(.416*d,1.352,.047,.273*d,.867,.244,.012,0x764223,5);
+    }
     if (cap==='straw') flower(m,-.286,1.462,.303,.116,0xdb2c42);
   } else if (cap==='plume'||cap==='hardhat'||cap==='cap') {
     const helm=cap==='plume', site=cap==='hardhat';
@@ -100,6 +156,10 @@ export function human(m,spec,guard) {
     m.lathe([[1.28,.448,.378,ink],[1.321,.46,.391,helm?trim:shade(base,.79)],
       [1.379,.452,.385,base],[1.48,.378,.327,base],[1.576,.21,.187,shade(base,1.18)],[1.639,0,0]],18,true);
     if (helm) {
+      for(const d of sides){
+        stroke(m,[[0,1.621,0],[.246*d,1.555,.08],[.424*d,1.399,.049],[.455*d,1.318,.041]],.035,cloth,6);
+        bead(m,.438*d,1.301,.049,.041,gold);
+      }
       m.rod(0,1.326,.398,0,1.602,.126,.047,cloth);
       m.ellipsoid(0,1.378,.402,.106,.1,.06,cloth,8,5);
       badge(m,0,1.378,.465,.081,gold,6);
@@ -109,12 +169,30 @@ export function human(m,spec,guard) {
       if (site) m.rod(0,1.369,.394,0,1.621,.154,.038,gleam,6);
     }
   } else {
-    const tall=cap==='post'||cap==='kopiah',band=cap==='goggles'||cap==='braid';
+    const tall=cap==='kopiah',band=cap==='goggles'||cap==='post'||cap==='fold';
     const fabric=cap==='kopiah'?ink:band?cloth:trim;
     m.lathe([[1.245,.436,.371,ink],[1.284,.444,.383,gold],[1.301,.448,.384,fabric],
       [tall?1.562:1.391,.444,.379,shade(fabric,1.18)],[tall?1.596:1.424,.406,.341,fabric],
       [tall?1.605:1.511,0,0]],14);
+    if (cap==='fold'||cap==='post') {
+      // The village watch folds the end of a tanjak up into a pointed crest.
+      for (const d of sides) {
+        const x=d*.511,y=cap==='fold'?1.63:1.551;
+        const a=[d*.258,1.364,.291],b=[x,y,.137],p=[-.064,1.466,.327],back=[d*.287,1.389,.164];
+        m.tri(a,b,p,cloth);m.tri(a,back,b,shade(cloth,.75));m.tri(p,b,back,trim);
+        m.rod(...p,...b,.014,trim,5);
+      }
+      m.group(-.076,1.465,-.031,-.11,()=>{
+        m.block(0,0,0,.783,.201,.607,cloth,.067);
+        m.block(0,-.092,0,.8,.055,.628,trim,.02);
+      },1,.04,.136);
+    }
     if (cap==='goggles') {
+      m.rod(-.293,1.393,.363,.293,1.392,.363,.037,0x724029,7);
+      for(const d of sides){
+        m.rod(.285*d,1.388,.362,.443*d,1.365,.057,.033,0x724029,6);
+        m.block(.389*d,1.365,.201,.044,.104,.086,gold,.016);
+      }
       for (const k of sides) {
         m.ellipsoid(k*.146,1.397,.382,.147,.12,.061,ink,9,5);
         m.ellipsoid(k*.146,1.407,.406,.116,.092,.048,0x709bd1,9,5);
@@ -125,6 +203,7 @@ export function human(m,spec,guard) {
       m.tri([-.341,1.287,.16],[-.588,1.471,.073],[-.237,1.416,.138],fabric);
       m.tri([-.314,1.311,.166],[-.56,1.17,.063],[-.31,1.405,.139],trim);
       if (guard) flower(m,-.264,1.328,.328,.079,gold);
+      if(cap==='braid'||cap==='band')for(let j=-3;j<=3;j++)bead(m,j*.106,1.342,.39-j*j*.012,.018,gold);
     }
   }
   if (extra==='pencil') m.rod(-.44,1.133,.139,-.586,1.466,.045,.021,0xffb240,5);

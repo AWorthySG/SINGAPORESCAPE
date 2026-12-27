@@ -1,6 +1,7 @@
 import {rig,red,gold,pearl,ice,cream,brass,pink,amethyst} from './forms.js';
 import {giant} from './giants.js';
 import {construct} from './smelter.js';
+import {guardian} from './dockGuardian.js';
 import {crane} from './dockside.js';
 import {mirror} from './glass.js';
 export const foundryBosses={
@@ -16,7 +17,7 @@ export const foundryBosses={
   quarry_king:rig(giant,1.329,1.08,0x998066,0xc16329,0xf7b86d),
   iron_rain:rig(construct,1.176,1.067,0x425072,0x8291ac,red),
   tuas_crane_colossus:rig(crane,1.232,1.233,0xffb228,0xa93232,gold),
-  drydock_colossus:rig(crane,1.201,1.214,0x85553a,0xf6b547,red),
+  drydock_colossus:rig(guardian,1.123,1.104,0x844124,0xf6b547,red),
   railstorm:rig(crane,1.212,1.136,0xe76820,0x663c26,gold),
   titan_of_the_strait:rig(crane,1.243,1.17,0x334963,0xb54635,cream),
   beacon_keeper:rig(crane,1.02,1.202,0xe35042,brass,gold),

@@ -41,7 +41,10 @@ export function openConversation(ui, npc, tree) {
         const img = talk.querySelector('img');
         img.style.filter = art.filter || '';
         img.style.objectPosition = art.pos || '';
-        speakerModel(img.parentElement,ui.game,npc.npcId,{artId:npc.artId,def:npc.def,text:node.text});
+        // The painted speaker stays fixed in the dialogue, even in the 3D world.
+        img.onerror=()=>{
+          if(img.isConnected)speakerModel(img.parentElement,ui.game,npc.npcId,{artId:npc.artId,def:npc.def,text:node.text});
+        };
       }
       const { main, bye } = farewellSplit(node.options);
       let picked = false;

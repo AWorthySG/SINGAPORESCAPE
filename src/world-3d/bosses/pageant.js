@@ -1,3 +1,4 @@
+import {scroll} from './brush.js';
 import {joint,gem,bead,shade,sides,gold,brass,cream,pink,red,ice,teal,gleam,loop,badge} from './forms.js';
 import {tuft,gaze,blush,sculpture,snow,ink,tau} from './finish.js';
 import {plume} from './flight.js';
@@ -61,6 +62,13 @@ function locks(m,p,s,chip){
       }
     },hurt?.531:1,-.122,-a);
   }
+  if((s.moon||s.jasper||s.nian)&&!chip)for(const d of sides){
+    const hue=s.moon?d>0?violet:0xef8f27:s.nian?0xc62914:0xe43f16;
+    const tip=s.moon&&d>0?0xe1bcff:gold;
+    for(let j=0;j<5;j++)
+      scroll(m,d*(.169+.109*Math.sin(j*.746)),.259-.111*j,.018,d,.901-.081*Math.abs(j-2),hue,tip,
+        d*(.819-.409*j),.146*d);
+  }
   if(s.moon){
     for(let i=-2;i<=2;i++)tuft(m,i*.087,-.123,.089,.778,i>0?1:-1,cream,snow,Math.PI+.247*i);
   }else if(s.jasper&&!chip){
@@ -91,7 +99,7 @@ export function pageant(m,p,s) {
   const {key,drive,beat,prep}=p;
   joint(m,p,0,.232,.193,.125,.137,chip=>sculpture(m,key+'/mane/'+chip,q=>locks(q,p,s,chip)));
   const puppet=s.clock||s.nian;
-  const open=(.1+drive*.782+.266*prep)+(s.clock?.253+.239*beat:.046*beat);
+  const open=((s.moon?.583:.1)+drive*.782+.266*prep)+(s.clock?.253+.239*beat:.046*beat);
   const jaw=chip=>{
     const c=puppet?cream:s.moon?cream:0xf67426;
     m.ellipsoid(0,-.083-.027*open,.223,puppet?.236:.167,.064+open*.064,.113,0x402133,14,8);

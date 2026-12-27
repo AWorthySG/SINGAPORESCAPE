@@ -18,6 +18,11 @@ export function brushTail(m,p,h,c,trim,fox){
       [x*1.043+sway,tip-.149,-.418,r*(fox?1.168:1),light?0xff384a:fox?trim:tone],
       [x*.888+sway,tip-.044,-.361,r*.799,fox?trim:back],[x*.697+sway,tip,-.325,r*.571],[x*.623+sway,tip-.019,-.303,.01]];
     m.curve(path,9);
+    if(p.art==='wildform_nebula_sunda_cat'||key==='tiger_cub'||key==='kelong_mouser'){
+      const moon=p.art==='wildform_nebula_sunda_cat';
+      for(let i=0;i<3;i++)m.curve([[x-.067,h+.171+i*.109,-.497,.023,moon?0xffedbb:dark],
+        [x+sway*.519,h+.137+i*.117,-.398,.029],[x+.072+sway,h+.19+i*.116,-.462,.009]],6);
+    }
     if(light||mirror)badge(m,x+sway,tip-.19,-.281,.063,light?gold:pearl);
   };
   curl(1,.525,fox?.127:.066,c);
@@ -35,7 +40,7 @@ export function prowlerMarks(m,p,h){
       });
     }
   }
-  if(key==='tail_light_fox'||key==='ashpit_jackal'||key==='copperbrush_fox'||key==='tiger_cub'){
+  if(key==='tail_light_fox'||key==='copperbrush_fox'||key==='tiger_cub'){
     for(let j=-2;j<=2;j++){
       lock(m,.056*j,h+.076,.252,.074*j,-.221+.013*j*j,.062,.061,pearl,shade(pearl,.863));
     }
@@ -96,9 +101,6 @@ export function groveHead(m,p,c){
     for(const d of sides)leaf(m,d*.13,.117,0,d*1.951,.479,0x59982a,.267,.197);
   }else if(key==='sun_bear'){
     for(const d of sides)m.ellipsoid(.148*d,.084,.133,.045,.019,.029,0xfd9d34,8,5);
-  }else if(key==='binturong'){
-    for(const d of sides)lock(m,.18*d,.139,-.017,.084*d,.173,-.099,.071,c,dark);
-    blossom(m,.181,.114,.096,.11,0xfabb3b);
   }else if(key==='lychee_glider'){
     for(const d of sides){
       m.group(.16*d,.019,-.006,0,()=>{
@@ -122,7 +124,15 @@ export function snack(m,p,h) {
       leaf(m,0,.113,0,-1.173,.146,0x72ad2b,.251);
       if(!m.coarse)for(let i=0;i<9;i++)bead(m,.088*Math.sin(i*2.4),-.014+.036*(i%3),.058,.018,0xff5a48);
     }else{
-      const nut=key==='nutmeg_treeshrew';
+      const nut=key==='nutmeg_treeshrew',rambutan=p.art==='wildform_nutmeg_treeshrew';
+      if(rambutan) {
+        bead(m,0,0,0,.12,0xef4931);
+        for(let i=0;i<13;i++) {
+          const a=i*2.4;
+          m.rod(.091*Math.sin(a),.091*Math.cos(a),.046,.147*Math.sin(a),.147*Math.cos(a),.074,.012,0xffbe48,5);
+        }
+        return;
+      }
       m.ellipsoid(0,0,0,.106,.091,.092,nut?0xbe3432:0x97552e,10,6);
       m.frustum(0,.052,0,.107,.078,.042,nut?0xffac3b:0x723723,8);
       m.rod(0,.076,0,-.021,.138,0,.014,0x643727,6);

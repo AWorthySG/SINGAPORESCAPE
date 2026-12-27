@@ -1,4 +1,4 @@
-import { showItemModel } from './itemModel.js';
+import { menuItemModel } from './itemModel.js';
 import { requestGameFrame } from '../core/loop-controller.js';
 import { FIELD_MATERIALS, FIELDWORK_COST, fieldGearId } from '../data/fieldMaterials.js';
 import { fieldBonus, fieldEffect } from '../data/fieldFittings.js';
@@ -250,7 +250,7 @@ function onBench(body,game,id,plan,material,slot) {
     captions.find=getItem(find).name;
   }
   const mode=proposed?'proposed':'worn';
-  showItemModel(body.querySelector('.fw-current'),game,proposed||id,{
+  menuItemModel(body.querySelector('.fw-current'),game,proposed||id,{
     caption:captions[mode],subject:{mode,slot,worn:id,find,captions,modes:modes.length>1?modes:null},
   });
 }

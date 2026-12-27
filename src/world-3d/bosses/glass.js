@@ -42,6 +42,11 @@ export function mirror(m,p){
   m.group(0,.636+.048*beat-.074*prep,.182*drive,.17*step,()=>{
     joint(m,p,0,-.291,.226,.087,.162,chip=>sculpture(m,key+'/rim/'+c+'/'+chip,q=>rim(q,p,night,chip)));
     joint(m,p,2,0,0,.213,.161,chip=>{
+      if(!chip)for(const d of sides){
+        m.curve([[-.217*d,.047*d,.211,.002,cream],[-.187*d,.14*d,.202,.011,night?pink:ice],
+          [-.101*d,.217*d,.183,.015,cream],[-.031*d,.232*d,.169,.003,cream]],7);
+        bead(m,.169*d,-.093*d,.231,.014,cream);
+      }
       m.ellipsoid(0,0,.096,.285,.284,.177,chip?0x614c78:c,20,11);
       if(chip){
         m.sweep([[-.14,.228,.171,.009,ink],[-.107,.115,.243,.013,ink],[-.018,.102,.269,.009,ink],[.014,-.092,.266,.003,ink]],6);

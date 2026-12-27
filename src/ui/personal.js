@@ -4,7 +4,7 @@ import { districtArtwork } from '../data/districtVisuals.js';
 import { MEDALS, SPORTS, cupTier, medalName, sportArt } from '../game/neighbourhoodGames.js';
 import { PET_BY_ID } from '../game/pets.js';
 import { itemIconSVG } from '../render/icons.js';
-import { showModel } from './modelViewer.js';
+import { menuModel, showModel } from './modelViewer.js';
 import { drawWardrobe } from './wardrobeui.js';
 import { loadCutoutPortraits } from '../render/worldcutout.js';
 import { petArt } from './collectionui.js';
@@ -46,7 +46,8 @@ function item(root, id, size = 42) {
 function room(root, { p, t }, game, view, choose, pick, place) {
   const [name, , cap, colour, district] = PROPERTIES[p];
   el(root, 'h3', '', district + ' · ' + name);
-  const model=showModel(root.lastElementChild,game,{type:'room',room:{p,t},name,pick},{
+  const anchor=root.lastElementChild;
+  const preview=()=>showModel(anchor,game,{type:'room',room:{p,t},name,pick},{
     tilt:.612,angle:view?.angle??-.524,
     animate:t.some(([id])=>id.startsWith('raw_')||id==='heartwood_rocking_chair'||id==='moonwood_wayang_stage'),
     interval:game.lowFx?142:80,
@@ -73,15 +74,17 @@ function room(root, { p, t }, game, view, choose, pick, place) {
     node.setAttribute('aria-label', node.title);
     item(node, id, 66);
   });
-  if(model) {
-    let flat=!!view?.flat;
+  if(game.camera?.view3d?.portrait) {
+    let flat=view?.flat!==false,model;
     const toggle=button(root,'',()=>{
       flat=!flat;
       if(view)view.flat=flat;
       update();
     });
     function update(){
-      model.root.hidden=flat;
+      if(!flat&&!model)model=preview();
+      if(!flat&&!model){toggle.remove();return;}
+      if(model&&flat){model.root.remove();model=null;}
       scene.hidden=!flat;
       toggle.textContent=flat?'Show 3D room':'Show floor plan';
     }
@@ -281,7 +284,7 @@ function nursery(root, g, view, refresh) {
   el(copy,'strong','','Bond ' + p.bond + '/100');
   const bar = el(copy,'progress'); bar.max = 100; bar.value = p.bond; bar.setAttribute('aria-label','Bond');
   el(copy,'small','',stage(p) === 2 ? 'Fully evolved' : stage(p) ? 'Guardian at 80' : 'Grown at 30');
-  showModel(card,g,{type:'pet',name:name(p),id:PET_BY_ID[p.id].npcId,pal:p,
+  menuModel(card,g,{type:'pet',name:name(p),id:PET_BY_ID[p.id].npcId,pal:p,
     pattern:s.young.includes(p)?p.pattern:0,level:stage(p),mode:'idle',
     modes:[['idle','Rest'],['walk','Walk']]},{animate:true});
   const follow = el(root,'div','row');
