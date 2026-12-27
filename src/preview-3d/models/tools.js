@@ -3,7 +3,7 @@ import {civic} from './civicTools.js';
 import {wardrobes} from './wardrobe.js';
 import {orb,censer} from './foci.js';
 import {serviceCarbine} from './firearms.js';
-import {bead,badge,brass,gold,ink,leather,loop,pearl,silver,steel} from './figure.js';
+import {bead,badge,brass,gold,ink,leather,loop,pearl,silver,steel,sides} from './figure.js';
 import {vendor} from './vendors.js';
 export {basket,durian} from './vendors.js';
 
@@ -12,6 +12,18 @@ function handle(m,tip,c=leather,w=.037) {
   m.frustum(0,(tip-.137)/2,0,w,w,tip+.137,c,9);
   m.frustum(0,-.117,0,w+.014,w+.014,.042,gold,9);
   m.frustum(0,.116,0,w+.014,w+.014,.029,gold,9);
+}
+export function shaker(m) {
+  m.lathe([[-.099,0,0,steel],[-.088,.079,.079,steel],[-.061,.094,.094,pearl],
+    [.124,.113,.113,silver],[.181,.116,.116,ink],[.199,.102,.102,steel],
+    [.228,.062,.062,red],[.239,0,0]],12,true);
+  m.frustum(0,.151,0,.117,.117,.063,red,12);
+  m.frustum(0,.249,.044,.043,.046,.061,ink,9);
+  m.box(0,.28,-.013,.058,.022,.166,red);
+  for(const d of sides){
+    m.box(0,.029,d*.101,.111,.036,.017,red);
+    m.box(0,.029,d*.105,.036,.114,.017,red);
+  }
 }
 export function drink(m,tea=false) {
   m.frustum(0,.107,0,.088,.119,.278,tea?0xe6a66c:0xfff6e8,12);
@@ -62,7 +74,8 @@ export function otherTool(m,id) {
       return;
     case 'tuition_teacher': handle(m,.261,red,.021); return;
     case 'startup_founder': return;
-    case 'kopitiam_barista': case 'personal_trainer': drink(m); return;
+    case 'kopitiam_barista': drink(m); return;
+    case 'personal_trainer': shaker(m); return;
     case 'social_influencer': case 'property_agent': phone(m); return;
     case 'estate_technician':
       handle(m,.141,red,.044);

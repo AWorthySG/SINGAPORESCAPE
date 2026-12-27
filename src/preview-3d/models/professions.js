@@ -184,6 +184,9 @@ function grip(m,p,motion) {
     pz=motion==='hide'?.561:.696;
     pitch=1.562;above=motion==='scatter'?.127:.007;
   }
+  if(id==='florist'&&motion==='scatter') {
+    px=-.276;py=.678;pz=.703;above=.026;spread=.461;
+  }
   if (id==='zealot') pitch+=motion==='oath'?2.83:.279;
   if (motion==='squat') {
     px=hit%2?-.227:.227; py=1.012; pz=.539;
