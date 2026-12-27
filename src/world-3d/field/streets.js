@@ -171,23 +171,63 @@ function market(m,full,lod){
     for(let j=0;j<9;j++)m.box(-.474+.101*j,.193,.26*d,.031,.279,.023,jade);
   }
   if(full){
-    for(let i=0;i<5;i++){
-      const x=-.354+.122*i;
-      const r=i%2?.092:.118;
-      m.ellipsoid(x,.399,.094,r,r,r,i%2?red:0xed951d,8,5);
-      rosette(m,x,.512,.097,.088,jade,4);
-      m.rod(x,.29,-.061,x-.096,.597,-.115,.041,pearl,6);
-      if(!lod)rosette(m,x-.088,.53,-.091,.196,i%2?jade:lime,5,1);
+    // The rim supports the front bunch. A layer of produce fills the
+    // space underneath and is visible from the back of the stall.
+    for(let j=0;j<6;j++){
+      const x=-.384+.132*j;
+      m.ellipsoid(x,.335,-.045,.106,.093,.151,j%2?0x4a963b:0x8ebb3c,lod?6:9,5);
+      if(!lod)m.ellipsoid(x,.332,.146,.093,.075,.109,j%2?red:gold,8,5);
     }
-    for(const d of sides)m.ellipsoid(-.02+d*.113,.574,-.102,.109,.206,.117,grape,8,4);
+    // Layer the bunches the way they sit in the original rescue crate.
+    for(let i=-1;i<=1;i++){
+      const x=-.311+i*.085;
+      m.rod(x,.302,-.091,x+.036*i,.61,-.13,.042,pearl,7);
+      m.group(x,.492,-.077,i*.181,()=>{
+        const c=i?0x43923f:lime;
+        m.ellipsoid(0,.107,0,.114,.204,.053,c,10,7);
+        if(!lod){
+          m.curve([[0,-.034,.04,.016,pearl],[0,.108,.057,.013,0xc5e782],[0,.26,.031,.003,lime]],5);
+          for(const d of sides)for(let j=0;j<3;j++){
+            const h=.042+.057*j;
+            m.rod(0,h,.052,d*(.098-.011*j),h+.071,.034,.006,0xa2d75b,5);
+          }
+        }
+      },1,-.418+.097*i,-.51*i);
+    }
+    for(const d of sides){
+      m.group(.126+d*.086,.571,-.118,.204*d,()=>{
+        m.ellipsoid(0,0,0,.094,.198,.116,0x6e294b,10,7);
+        rosette(m,0,.173,0,.103,jade,5,.57);
+        m.rod(0,.154,0,.037,.222,.006,.017,jade,6);
+        if(!lod)m.ellipsoid(-.047,.043,.093,.014,.067,.016,0xc57ba7,7,4);
+      },1,-.031,-.305*d);
+    }
+    for(let j=0;j<4;j++){
+      const x=-.041+.129*(j%2),y=.438+.091*(j>>1),z=.147-.094*(j>>1);
+      m.ellipsoid(x,y,z,.089,.079,.084,j%2?red:0xde3026,10,7);
+      rosette(m,x,y+.081,z,.069,jade,5,.31);
+      if(!lod)bead(m,x-.031,y+.036,z+.063,.013,0xffb286);
+    }
+    for(let j=0;j<3;j++){
+      const y=.427+.042*j,z=.296-.068*j;
+      m.curve([[-.469,y+.083,z-.081,.013,teak],[-.427,y+.009,z,.043,gold],
+        [-.335,y-.037,z+.017,.047,0xffd238],[-.239,y-.04,z+.006,.041,gold],
+        [-.169,y-.016,z-.022,.021,0xffe778],[-.161,y-.003,z-.041,.008,teak]],8);
+    }
   }
   // Spring scale, enamel dial and steel tray.
   m.block(.31,.169,.252,.347,.327,.264,red);
   m.rod(.31,.191,.279,.31,.191,.414,.156,teak,12);
   m.rod(.31,.191,.413,.31,.191,.431,.134,pearl,12);
-  m.rod(.31,.191,.448,.37,.251,.451,.011,ink,4);
-  m.frustum(.304,.407,.252,.12,.228,.142,slate,11);
-  m.frustum(.304,.475,.252,.23,.221,.019,silver,11);
+  if(!lod)for(let j=0;j<24;j++){
+    const a=Math.PI*j/12,s=Math.sin(a),c=Math.cos(a),r=j%3?.112:.098;
+    m.rod(.31+s*r,.191+c*r,.434,.31+s*.124,.191+c*.124,.434,.004,j%3?ink:teak,4);
+  }
+  m.rod(.303,.165,.443,.345,.281,.444,.008,red,5);
+  bead(m,.31,.191,.445,.017,ink);
+  m.group(.304,.411,.252,0,()=>m.lathe([[-.078,0,0,ink],[-.061,.117,.117,slate],
+    [.003,.174,.174,slate],[.072,.232,.232,silver],[.085,.232,.232,pearl],[.084,.213,.213,pearl],
+    [.059,.197,.197,slate],[.013,.129,.129,silver],[.005,0,0,slate]],lod?9:17,true));
 }
 export function reclaim(o,lod) {
   const id=o.objId;
