@@ -1,3 +1,4 @@
+import {visor,ridge,crest,headband} from './crests.js';
 import {peakCap,forageCap,weave,bikeHelmet} from './workcaps.js';
 import { stetson } from './millinery.js';
 import { badge, bead, brass, gleam, gold, ink, leather, loop, pearl, sides, silver, steel, stroke } from './figure.js';
@@ -95,7 +96,7 @@ function hood(m,dark,cloth,edge) {
 function helm(m,id,hat,cloth,edge) {
   const plume=id==='gladiator'||id==='lancer';
   const bronze=id==='gladiator'||id==='berserker',ruby=id==='halberdier'||id==='samurai';
-  const shell=ruby?cloth:bronze?0xe68c21:steel;
+  const shell=id==='halberdier'?0x992741:ruby?cloth:bronze?0xe68c21:steel;
   const rim=bronze?gold:ruby?edge:silver;
   const shade=ruby?0x601431:bronze?brass:metal;
   m.lathe([[1.247,.367,.343,shade,0,-.078],[1.286,.395,.362,rim,0,-.074],
@@ -109,25 +110,10 @@ function helm(m,id,hat,cloth,edge) {
       if (hat==='kabuto') for (let i=-1;i<=1;i++) m.block(0,i*.129-.034,.093,.239,.109,.049,red,.012);
     },1,0,d*.127);
   }
-  if (hat==='visor'||plume) {
-    for (let i=-3;i<=3;i++) {
-      const a=i*.275;
-      m.group(Math.sin(a)*.364,1.421-.053*Math.abs(i)/3,Math.cos(a)*.309,a,()=>{
-        m.block(0,0,.016,.053,.119,.016,ink,.008);
-      },1,-.35);
-    }
-  } else if (hat==='helm') {
-    stroke(m,[[0,1.327,.365],[0,1.564,.18],[0,1.611,0],[0,1.513,-.236]],.043,rim,7);
-  }
-  if (plume) {
-    m.frustum(0,1.594,0,.124,.071,.127,brass,12);
-    for (let i=-5;i<=5;i++) {
-      const a=i*.16;
-      m.group(0,1.56,0,0,()=>{
-        m.ellipsoid(0,.203,0,.084,.188,.049,id==='lancer'?(i%2?0x2768d8:0x233fb6):(i%2?0xef2a32:0xb11029),9,5);
-      },1,a-.34);
-    }
-  }
+  if(hat==='visor'||plume)visor(m,id);
+  if(hat==='helm')ridge(m,id);
+  if(plume)crest(m,id);
+  if(hat==='horns')headband(m,id);
   if (hat==='horns'||hat==='kabuto') {
     for (const d of sides) {
       const horn=hat==='horns';
@@ -258,14 +244,12 @@ export function headwear(m,id,[dark,main,edge,hat]) {
       m.quad(low(a),low(b),b,a,navy);
       m.rod(...a,...b,.028,gold);
     }
-    for (const d of [0,1,2]) m.group(.35,1.467,-.01,0,()=>{
-      m.ellipsoid(0,.122,0,.069,.199,.046,d%2?0x30ccc0:0x07948e,9,5);
-    },1,0,-d*.32-.393);
+    headband(m,id);
     badge(m,0,1.491,.382,.058,gold);
   }
   if (hat==='circlet') {
     m.lathe([[1.27,.343,.321,brass,0,-.065],[1.285,.361,.334,gold,0,-.067],[1.344,.333,.302,gleam,0,-.061],[1.365,.324,.296]],24);
-    badge(m,0,1.352,.333,.095,gold);
+    headband(m,id);
   }
   if (hat==='sunglasses') for (const d of sides) {
     m.group(d*.133,1.393,.216,d*.324,()=>{
