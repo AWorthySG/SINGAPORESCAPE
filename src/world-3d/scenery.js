@@ -1,3 +1,4 @@
+import {rockHeight} from './field/minerals/index.js';
 import {harvest,gatheringLabel} from './regrowth.js';
 import { lampAt } from './lanterns.js';
 import { TILE } from '../config.js';
@@ -73,7 +74,8 @@ function drawObject(scene,o,decor) {
     shadows.at(x,z,w*.54,w*.39,.39);
     shadows.at(x+.048,z-.024,.31,.238,.45);
   } else if (type==='rock') {
-    w=1.17; h=o.depleted?.22:.845;
+    w=1.34; h=rockHeight(o);
+    harvest(scene,o,id,x,y,z,yaw,1,!lod);
     instances.put(id+'/'+!!o.depleted+'/'+lod,m=>outcrop(m,o,lod),x+sway,y,z,yaw);
     shadows.at(x,z,.659,.491,.49);
   } else if (type==='fishing') {

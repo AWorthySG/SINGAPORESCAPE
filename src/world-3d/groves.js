@@ -15,30 +15,7 @@ export function pigment(hex,fallback=0xb9b6bd) {
 export const growth=habit;
 export const grove=plant;
 
-export function outcrop(m,o,lod) {
-  const id=o.objId,seed=seedOf(id);
-  const clay=/clay|ochre/.test(id),spark=/gem|rune|crystal|quartz|star|rift|void|jade|moon/.test(id);
-  const base=clay?0xac633e:seed%2?0x727589:0x696577;
-  const ore=pigment(o.def.ore||o.def.color,0xe3ac54);
-  for (let i=0;i<4;i++) {
-    const a=2.4*i,r=i?.332:0;
-    m.group(Math.sin(a)*r,0,Math.cos(a)*r,a,()=>{
-      const h=o.depleted?.16:i===0?.622:(.24+.06*i);
-      const w=i===0?.413:.268;
-      m.lathe([[0,w*.86,w,0x47394f],[h*.62,w,w*.86,base],
-        [h*.9,w*.67,w*.74,clay?0xc77e41:0x9997a3],[h,w*.39,w*.39,base],[h,0,0]],5);
-      if (o.depleted) return;
-      if (spark) {
-        m.group(0,h*.665,0,0,()=>{
-          m.lathe([[0,.091,.112,ore],[.318,.132,.096,0xbcebe8],[.48,0,0]],5);
-        },i?.7:1,i?.42:-.11);
-      } else {
-        for (let j=0;j<(lod?1:3);j++)
-          m.ellipsoid((j-1)*.124,h*(j===1?.91:.71),w*(j===1?.48:.68),.12,.098,.075,ore,5,3);
-      }
-    });
-  }
-}
+export {outcrop} from './field/minerals/index.js';
 
 export function shoal(m,o,t) {
   for (let i=0;i<3;i++) {
