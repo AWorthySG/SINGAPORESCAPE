@@ -118,3 +118,46 @@ export function headband(m,id) {
     m.rod(.3,1.468,.084,.408,1.682,.061,.01,gleam,6);
   }
 }
+
+// A soft brim curled up opposite the fall of the hat. A thin strip of
+// satin follows the roll instead of being painted onto the crown.
+export function enchanted(m,witch,main,dark) {
+  const d=witch?-1:1;
+  const brim=(i,j)=>{
+    const a=i*Math.PI/18;
+    const [w,z,y]=[[.308,.297,-.033],[.536,.484,-.021],[.557,.491,-.005],
+      [.549,.486,.009],[.501,.462,.019],[.32,.319,.056]][j];
+    const outside=j&&j<5?1:.15;
+    return [w*Math.sin(a),y+outside*((witch?.102:.074)*Math.max(0,Math.sin(a)*d)**4+
+      .034*Math.sin(a*2+.29)-.031*Math.cos(a)),z*Math.cos(a)];
+  };
+  for(let i=-18;i<18;i++)for(let j=0;j<5;j++)
+    m.quad(brim(i,j),brim(i+1,j),brim(i+1,j+1),brim(i,j+1),[dark,brass,gold,dark,main][j]);
+  m.lathe([[.022,.368,.346,dark],[.047,.372,.349,brass],[.058,.369,.344,gold],
+    [.108,.348,.322,gleam],[.12,.343,.319,dark],[.142,.325,.309,main],
+    [.241,.26,.232,main,-.013,0,.037*d],[.323,.181,.172,main,-.018,0,.119*d],
+    [.371,.111,.126,main,-.026,0,.18*d],[.387,.021,.013,main,-.026,0,.223*d],
+    [.388,0,0]],24,true);
+  m.curve([[.134*d,.275,-.041,.119,main],[.223*d,.31,-.034,.091,main],
+    [.322*d,.284,-.024,.063,main],[.385*d,.171,.018,.027,dark],[.39*d,.135,.027,.011]],12);
+  const location=witch?[-.081,.241,.237]:[.399,.158,.09];
+  m.group(...location,0,()=>{
+    badge(m,0,0,0,.134,brass,5);
+    badge(m,0,.006,.012,.116,gold,5);
+    bead(m,0,.005,.055,.027,gleam);
+  },witch?.72:1.026);
+  if(!witch) {
+    m.rod(.39,.178,.022,.403,.176,.091,.016,gold);
+    badge(m,-.123,.162,.28,.04,gold,5);
+    badge(m,.067,.221,.246,.029,gold,4);
+  }else{
+    m.rod(-.388,.147,.023,-.405,.082,.061,.011,gold,6);
+    bead(m,-.404,.079,.06,.029,gleam);
+    badge(m,.106,.182,.287,.03,gold);
+  }
+  for(const s of sides) {
+    const line=[];
+    for(let i=0;i<12;i++)line.push(brim(s*(i+2),3));
+    stroke(m,line,.005,gold,5);
+  }
+}

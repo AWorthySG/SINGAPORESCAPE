@@ -1,4 +1,4 @@
-import {visor,ridge,crest,headband} from './crests.js';
+import {visor,ridge,crest,headband,enchanted} from './crests.js';
 import {peakCap,forageCap,weave,bikeHelmet} from './workcaps.js';
 import { stetson } from './millinery.js';
 import { badge, bead, brass, gleam, gold, ink, leather, loop, pearl, sides, silver, steel, stroke } from './figure.js';
@@ -189,15 +189,7 @@ export function headwear(m,id,[dark,main,edge,hat]) {
   }
   if (hat==='wizard'||hat==='witch') {
     const d=hat==='wizard'?1:-1;
-    m.group(0,1.366,0,0,()=>{
-      m.lathe([[-.033,.301,.309,dark],[-.015,.532,.486,gold],[.017,.543,.485,main],
-        [.063,.364,.344,gold],[.123,.334,.316,main],[.223,.241,.219,main,-.016,0,.039*d],
-        [.296,.16,.138,main,-.023,0,.133*d],[.312,.094,.076,main,-.043,0,.244*d],
-        [.262,.048,.039,main,-.043,0,.31*d],[.159,0,0,main,-.04,0,.348*d]],24,true);
-      badge(m,.371*d,.153,.04,.098,gold,5);
-      badge(m,-.123*d,.162,.258,.052,gold,5);
-      badge(m,.067*d,.237,.211,.029,gold,4);
-    },1,0,-.067*d);
+    m.group(0,1.366,0,0,()=>enchanted(m,hat==='witch',main,dark),1,0,-.067*d);
   }
   if (hat==='mitre'||hat==='fez') {
     const whiteHat=hat==='mitre';

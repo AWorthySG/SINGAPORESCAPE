@@ -1,3 +1,4 @@
+import {silks,vestments,ties} from './silks.js';
 import {regalia} from './regalia.js';
 import {utility,lapels} from './livery.js';
 import {wornPendant} from './jewels.js';
@@ -10,7 +11,7 @@ import { hatTrim } from './millinery.js';
 import { mantle } from './mantles.js';
 import { metal } from './finish.js';
 import { bead, badge, gold, gleam, ink, leather, pearl, rigid, sides, silver, stroke } from './figure.js';
-import { flower, leaves, headwear } from './headwear.js';
+import { flower, headwear } from './headwear.js';
 import { wardrobes } from './wardrobe.js';
 
 function strap(m,side,c,back=false) {
@@ -32,7 +33,7 @@ function pass(m,strap,colour) {
 }
 function jacket(m,id,palette) {
   const [dark,main,edge,,cut,detail]=palette;
-  const long=cut==='robe'||cut==='mantle',waist=cut==='wrap'||cut==='sash';
+  const long=cut==='robe'||cut==='mantle'&&id!=='ranger',waist=cut==='wrap'||cut==='sash';
   const seam=long?gold:edge;
   m.lathe([[long?.166:.229,long?.399:.266,long?.368:.259,ink],
     [long?.187:.26,long?.415:.317,long?.369:.284,dark],[.333,.385,.336,main],
@@ -45,43 +46,8 @@ function jacket(m,id,palette) {
     } else regalia(m,id,palette);
     if (detail==='bandolier')for(const d of sides)strap(m,d,leather,true);
   }
-  if (waist) {
-    for (const d of sides) m.group(0,.651,0,0,()=>{
-      m.lathe([[-.082,.472,.419,dark],[-.052,.487,.438,d>0?main:edge],[.058,.479,.43,dark],[.078,.471,.418]],24);
-    },1,0,d*.207);
-    if (detail==='quiver'||detail==='patch'||detail==='leaf') strap(m,-1,leather);
-    if (detail==='knot') {
-      bead(m,.241,.545,.413,.079,main);
-      for (const d of sides) m.group(.25,.545,.401,0,()=>m.ellipsoid(0,-.079,0,.047,.139,.038,edge,9,4),1,0,d*.564);
-    }
-    if (detail==='jewel') badge(m,0,.546,.456,.104,gold);
-    if (detail==='leaf') leaves(m,-.219,.403,.362,1.15);
-    if (detail==='patch') m.block(.238,.57,.369,.143,.133,.028,0xf7bc74);
-    if (detail==='flowers') flower(m,0,.634,.45,.094,gleam);
-    if (detail==='mala') for (let i=-6;i<=6;i++) {
-      const a=i*.238;
-      bead(m,.454*Math.sin(a),.58+.211*(1-Math.cos(a)),.437*Math.cos(a),.057,i%2?leather:0xac5324);
-    }
-    if (detail==='mala') m.frustum(0,.467,.428,.073,.024,.131,gold,9);
-  }
-  if (long) {
-    for (const d of sides) {
-      stroke(m,[[0,.694,.447],[d*.11,.437,.414],[d*.252,.192,.301]],.021,gold);
-      if (cut==='robe') {
-        m.block(d*.209,.471,.353,.118,.398,.053,gold,.025);
-        m.block(d*.209,.491,.377,.087,.363,.027,pearl,.01);
-        m.block(d*.209,.507,.401,.031,.113,.014,gold,.006);
-        m.block(d*.209,.53,.404,.073,.024,.013,gold,.006);
-      }
-    }
-    if (detail==='moon') {
-      const pt=i=>[.09*Math.cos(i*.49),.669+.09*Math.sin(i*.49),.47];
-      for (let i=2;i<11;i++) m.rod(...pt(i),...pt(i+1),.014+.027*Math.sin((i-2)*Math.PI/8),gold,6);
-    } else if (detail==='sun') {
-      m.block(0,.565,.448,.055,.224,.039,gold,.018);
-      m.block(0,.595,.458,.18,.053,.035,gold,.017);
-    } else badge(m,0,.659,.465,.114,gold,detail==='star'?5:4);
-  }
+  if (waist||id==='ranger') silks(m,id,palette);
+  else if (long) vestments(m,id,palette);
   if (cut==='fur') {
     for (let i=-9;i<9;i++) {
       const a=i*Math.PI/9;
@@ -257,6 +223,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
       }
     }
   });
+  if(!look&&!kit?.mail)ties(m,id,time,walk,motion,palette);
   if(!look&&kit?.greaves)rigid(m,'hem/'+kit.greaves.id,part=>hem(part,kit.greaves));
   const fitted=!look&&kit?.helmPattern;
   m.group(0,0,0,-(motion.turn||0),()=>rigid(m,fitted?'hat/'+fitted.id:'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
