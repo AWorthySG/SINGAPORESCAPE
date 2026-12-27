@@ -10,12 +10,14 @@ import { texturedFace } from './surface.js';
 // dedicated mesh. Original cutouts sit in the depth buffer among the models.
 // Only the visible region owns texture slots. Never fetch a second art pack.
 export class Illustrations {
-  constructor(surface) {
+  constructor(surface,compact=false) {
     const gl=this.gl=surface.gl;
     this.surface=surface;
     this.mesh=new Mesh();
-    const size=this.size=Math.min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
-    const n=this.columns=16;
+    const size=this.size=Math.min(compact?1024:2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+    // Retain 128px portraits on phones. Most actors have their own mesh,
+    // so one quarter of the atlas slots is enough at street level.
+    const n=this.columns=compact?8:16;
     const dim=this.dim=size/n;
     const cv=document.createElement('canvas');
     cv.width=cv.height=dim;

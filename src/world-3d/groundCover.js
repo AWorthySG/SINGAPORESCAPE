@@ -23,7 +23,7 @@ function *finish(g,r,w,p,size,low,plants) {
     const lean=flower||tuft||id==='reed';
     const float=water&&id!=='reed';
     const y=elevation(w,X,Z)-(water?.044:0);
-    plants.push({id,x:X,y,z:Z,angle:phase%6.283,phase,scale:d.s,water,float,lean,flower,tuft});
+    plants.push({id,x:X,y,z:Z,angle:phase%6.283,phase,scale:d.s??1,water,float,lean,flower,tuft});
     return true;
   };
   const opts={low,spatial,paintEdgeMaterial:(ctx,t,u,v,sx,sy)=>{
@@ -49,12 +49,23 @@ export class GroundCover {
     this.job=this.patch=null;
   }
   refine(ground){
+    // Terrain is already painted. If the browser cannot spare another
+    // canvas for the finishing layer, keep that texture and keep playing.
+    if(!this.ctx||this.ctx.isContextLost?.())return;
+    try{this.refineTiles(ground);}
+    catch(error){
+      this.clear();
+      this.ctx=null;
+      console.warn('Using base terrain textures',error);
+    }
+  }
+  refineTiles(ground){
     const r=ground.renderer,game=r.game,w=game.world;
     const compact=game.lowFx||game.desktopEco;
     const stamp=r.tfx.signature(compact)+'/'+(r.groundTex?.ready?2:1);
-    if(this.job&&(this.stamp!==stamp||!ground.active.includes(this.patch)))this.clear();
+    if(this.job&&(this.stamp!==stamp||this.patch.far||!ground.active.includes(this.patch)))this.clear();
     if(!this.job){
-      const p=ground.active.find(p=>p.quality>=1&&p.finish!==stamp);
+      const p=ground.active.find(p=>!p.far&&p.quality>=1&&p.finish!==stamp);
       if(!p)return;
       this.patch=p;
       this.stamp=stamp;

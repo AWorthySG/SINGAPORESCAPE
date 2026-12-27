@@ -71,7 +71,7 @@ export class WorldScene {
       this.reflection=new Reflection(gl);
       this.surface=new Surfaces(gl,this.sun,this.reflection);
       this.ground=new Ground(renderer,this.surface);
-      this.art=new Illustrations(this.surface);
+      this.art=new Illustrations(this.surface,this.small||this.game.lowFx||this.game.desktopEco);
       this.instances=new Instances(this.painter);
       this.shadows=new Shadows(gl);
       this.marks=new Marks(gl);
@@ -122,7 +122,7 @@ export class WorldScene {
     const w=view.width,h=view.height;
     const compact=game.lowFx||game.desktopEco;
     const phone=game.deviceProfile?.detected==='phone';
-    const budget=game.photoMode?4800000:compact?763000:phone?1240000:2310000;
+    const budget=game.photoMode?(compact?1360000:phone?2340000:4800000):compact?763000:phone?1240000:2310000;
     const res=Math.min(this.limit/Math.max(w,h),Math.sqrt(budget/(w*h)),game.camera.dpr||1);
     const width=Math.max(1,Math.round(w*res)),height=Math.max(1,Math.round(h*res));
     if (canvas.width!==width||canvas.height!==height) {

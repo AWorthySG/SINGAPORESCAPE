@@ -90,13 +90,13 @@ export class Ground {
     this.gl=surface.gl;
     this.pages=new Map();
     this.mesh=new Mesh();
-    this.cover=new GroundCover(N);
     this.paint=document.createElement('canvas');
     this.paint.width=this.paint.height=span;
     this.ctx=this.paint.getContext('2d',{alpha:false});
     this.tileMap=document.createElement('canvas');
     this.tileMap.width=this.tileMap.height=N;
     this.small=this.tileMap.getContext('2d',{alpha:false});
+    this.cover=new GroundCover(N);
   }
   clear() {
     this.cover.clear();
@@ -115,7 +115,7 @@ export class Ground {
     gl.bufferData(gl.ARRAY_BUFFER,this.mesh.buffer,gl.STATIC_DRAW);
     return {...zones,buffer,count:this.mesh.count,x,z,texture:null,quality:-1};
   }
-  bake(w,p,quality) {
+  bake(w,p,quality,far=false) {
     const {renderer:r}=this, {x,z}=p;
     const ctx=quality?this.ctx:this.small;
     const x1=Math.min(w.width,x+N),z1=Math.min(w.height,z+N);
@@ -132,8 +132,22 @@ export class Ground {
       drawDistrictFloors(ctx,w,x*TILE,z*TILE,span,span,r.groundTex?.[TERRAIN.WOOD]);
     }
     ctx.restore();
-    p.texture=this.surface.page(ctx.canvas,p.texture,!!quality);
-    p.quality=quality;p.finish=null;
+    // A distant street needs fewer texels than the one under the player.
+    // Downsample once per upload. Keep the staging canvas off the GPU.
+    let source=ctx.canvas;
+    if(far&&quality){
+      if(this.thumbnail===undefined){
+        const target=document.createElement('canvas');
+        target.width=target.height=span/2;
+        this.thumbnail=target.getContext('2d',{alpha:false});
+      }
+      if(this.thumbnail){
+        this.thumbnail.drawImage(source,0,0,span/2,span/2);
+        source=this.thumbnail.canvas;
+      }
+    }
+    p.texture=this.surface.page(source,p.texture,!!quality);
+    p.quality=quality;p.finish=null;p.far=far;p.plants=null;
   }
   draw() {
     for(const p of this.active)this.surface.draw(p.buffer,p.texture,p.count);
@@ -162,12 +176,16 @@ export class Ground {
       }
     chunks.sort((a,b)=>a.d-b.d);
     let painted=0;
+    const lean=r.game.lowFx||r.game.desktopEco||r.game.deviceProfile?.detected==='phone';
     for (const {x,z,d} of chunks.slice(0,limit)) {
       const key=z*w.width+x;
       const p=pages.get(key)||this.patch(w,x,z);
       pages.delete(key); pages.set(key,p);
-      if (p.quality<desired && (painted<1 || (d<12 && p.quality<0))) {
-        this.bake(w,p,desired); painted++;
+      // Leave seven tiles between the two thresholds so orbiting
+      // or taking a few steps back won't keep uploading the same patch.
+      const far=d>(lean?18:27)+(p.quality>0&&!p.far?7:0);
+      if ((p.quality<desired || far!==p.far) && (painted<1 || (d<12 && p.quality<0))) {
+        this.bake(w,p,desired,far); painted++;
       } else if (p.quality<0) this.bake(w,p,0);
       this.active.push(p);
       if(!this.shore&&p.shore)this.shore=visible(view,p,p.shore);
