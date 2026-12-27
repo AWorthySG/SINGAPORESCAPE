@@ -1,7 +1,10 @@
 import {wood,teak,cedar,jute,gold,ink,red,pearl,grape,jade,lime,slate,silver,sides,loop,badge,bench,shade} from './details.js';
 
+import {fan,laptop,packed,notebooks} from './collection.js';
+
 function box(m,x,y,z,w,h,d,c){
   m.block(x,y+h/2,z,w,h,d,c,.028);
+  m.group(x,y,z,0,()=>packed(m,w,h,d,m.coarse===2));
   m.box(x,y+h+.005,z,w*.159,.011,d+.008,jute);
   m.box(x,y+h*.84,z+d*.5,.162*w,h*.327,.017,jute);
 }
@@ -32,16 +35,18 @@ function bulky(m,full,lod) {
     m.rod(x+.243*d,.48,-.201,x+.243*d,.487,.203,.052,wood);
   }
   m.block(x,.31,0,.52,.174,.431,0xb43f31,.067);
+  m.ellipsoid(x,.38,0,.254,.067,.217,0xc95049,12,6);
+  for(const d of sides)m.curve([[x+.247*d,.332,.191,.044,wood],[x+.263*d,.488,.216,.046,cedar],
+    [x+.257*d,.538,.161,.031,wood],[x+.244*d,.472,-.213,.035,wood]],7);
   m.block(x,.568,-.168,.562,.59,.142,0xbc493b,.063);
   m.ellipsoid(x,.818,-.168,.274,.119,.084,cedar,9,4);
+  m.group(x,.588,-.086,0,()=>loop(m,0,0,0,.227,.208,.017,jute,17));
+  if(!lod)for(let i=-1;i<=1;i++)for(const d of sides)m.ellipsoid(x+.094*i,.591+.089*d,-.094,.017,.018,.013,gold,7,4);
   if(!full)return;
   if(!lod)for(let j=-1;j<=1;j++)badge(m,x+.146*j,.638,-.092,.067,0xffc56c,5);
   m.frustum(.289,.068,.173,.177,.132,.111,0x395e6f,9);
   m.frustum(.289,.346,.173,.034,.033,.56,slate,8);
-  m.rod(.289,.704,.111,.289,.704,.214,.226,slate,15);
-  loop(m,.289,.704,.245,.234,.234,.02,silver,14);
-  for(let i=0;i<8;i++)m.rod(.289,.704,.267,.289+.216*Math.sin(i*.785),.704+.216*Math.cos(i*.785),.243,.008,silver,4);
-  m.ellipsoid(.289,.704,.271,.049,.049,.023,gold,7,4);
+  fan(m,.289,.704,.161,lod);
 }
 function moving(m,campus,full,lod){
   const c=campus?0x314783:red;
@@ -58,6 +63,7 @@ function moving(m,campus,full,lod){
     if(full){
       for(let i=0;i<3;i++)m.block(-.179,.402+.094*i,.012,.397,.092,.338,[red,pearl,0x522769][i],.031);
       m.box(-.179,.557,.022,.431,.039,.38,ink);
+      notebooks(m,-.184,.643,.033);
       m.rod(-.166,.561,.086,-.041,.478,.177,.012,gold,5);
       m.rod(.238,.417,-.131,.238,.417,.199,.121,0x448a58,10);
       if(!lod)loop(m,.238,.417,.203,.068,.068,.012,lime,10);
@@ -76,6 +82,10 @@ function reuse(m,id,full){
   m.block(0,.262,0,.881,.412,.481,c,.04);
   m.box(0,.477,0,.929,.074,.554,shade(c,1.243));
   m.box(0,.516,0,.776,.014,.391,teak);
+  if(m.coarse!==2)for(const d of sides)for(let j=-2;j<=2;j++){
+    m.block(.451*d,.262,.094*j,.021,.391,.024,shade(c,1.208),.006);
+    if(Math.abs(j)===2)m.box(.352*d,.284,.125*j,.031,.397,.027,shade(c,1.31));
+  }
   if(waste){
     for(let j=-2;j<=2;j++)m.rod(.139*j-.067,.111,.244,.139*j+.067,.351,.244,.029,ink,4);
   }else {
@@ -100,10 +110,7 @@ function repair(m,full){
   bench(m,0,.483,0,.983,.556,wood);
   m.box(0,.133,0,.811,.069,.45,cedar);
   if(!full)return;
-  m.block(-.168,.579,.08,.441,.046,.308,silver);
-  m.block(-.168,.739,-.076,.448,.323,.036,slate);
-  m.box(-.168,.739,-.051,.406,.274,.024,0x193856);
-  for(let i=0;i<3;i++)m.box(-.164,.603,.048+i*.043,.361,.011,.031,slate);
+  laptop(m);
   m.block(.249,.666,-.064,.302,.244,.227,red);
   loop(m,.254,.783,-.037,.077,.048,.019,teak,8);
   m.box(.243,.666,.052,.091,.08,.021,gold);
