@@ -6,10 +6,10 @@ import { finishFragment } from './finishLight.js';
 // Encode depth as two colour channels, including on WebGL 1 phones without
 // a depth texture extension. Only the static town casts into this map.
 const lightSpace = `
-  const vec3 sun = vec3(-.5, .8124, .3);
+  const vec3 sunDirection = vec3(-.5, .8124, .3);
   vec3 lightPoint(vec3 p) {
     return vec3(dot(p, vec3(.5145,0.,.8575)) / 27.,
-                dot(p, vec3(.6966,.5831,-.418)) / 27., -dot(p,sun) / 32.);
+                dot(p, vec3(.6966,.5831,-.418)) / 27., -dot(p,sunDirection) / 32.);
   }`;
 const shadowVertex = `
   attribute vec3 position;
@@ -29,7 +29,7 @@ const castVertex = `
   uniform vec2 focal;
   ${lightSpace}
   void main() {
-    vec3 p = position - sun * (position.y - .013) / sun.y - eye;
+    vec3 p = position - sunDirection * (position.y - .013) / sunDirection.y - eye;
     float d = dot(p,forward);
     gl_Position = vec4(focal*vec2(dot(p,right),dot(p,up)), d*1.002-.19, d);
   }`;
@@ -75,7 +75,7 @@ const sceneFragment = `
     if (altitude > ceiling) discard;
     vec3 N = normalize(n), V = normalize(view);
     if (dot(N,V)<0.) N=-N;
-    float key = max(dot(N,sun),0.);
+    float key = max(dot(N,sunDirection),0.);
     float depth = shadow.z - (.0008 + .0016*(1.-key));
     float daylight = .25 * (lit(vec2(-.5,-.5),depth)+lit(vec2(.5,-.5),depth)
                      + lit(vec2(-.5,.5),depth)+lit(vec2(.5,.5),depth));
@@ -86,9 +86,9 @@ const sceneFragment = `
     vec3 rgb = paint * (ambient + sunbeam - .09*max(-N.y,0.));
     rgb += vec3(.092,.080,.052)*rim*daylight;
     if(grain.z>.5){
-      vec3 H=sun+V;
+      vec3 H=sunDirection+V;
       H*=inversesqrt(max(dot(H,H),.001));
-      rgb=portraitLight(N,V,dot(N,sun),max(0.,dot(N,H)),clamp(dot(N,V),0.,1.),rim);
+      rgb=portraitLight(N,V,dot(N,sunDirection),max(0.,dot(N,H)),clamp(dot(N,V),0.,1.),rim);
       rgb*=.819+.181*daylight;
     }
     // Soft aerial perspective keeps the distant blocks behind the street.
