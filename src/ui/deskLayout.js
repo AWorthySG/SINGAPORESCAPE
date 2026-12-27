@@ -234,6 +234,8 @@ export function installDeskLayout(ui) {
   ui.openDeskLayout = () => {
     if (!media.matches || editor) return;
     const original = JSON.stringify(state);
+    const folds = wide() && root.classList.contains('world-3d') && !root.classList.contains('pvp-scene')
+      ? ui.editWorldFolds : null;
     editor = makeEditor(size, state, apply, saved => {
       editor = null;
       if (saved) {
@@ -241,7 +243,7 @@ export function installDeskLayout(ui) {
         catch { ui.game.msg('Your HUD changes will last for this visit. Browser storage is unavailable.', 'system'); }
       } else state = JSON.parse(original);
       apply();
-    });
+    }, folds);
     apply();
   };
   apply();
@@ -249,7 +251,7 @@ export function installDeskLayout(ui) {
 
 // The transparent dialog keeps play controls inert without reparenting or
 // cloning them. A missing target can still be positioned using its guide.
-function makeEditor(size, state, apply, finish) {
+function makeEditor(size, state, apply, finish, folds) {
   const dialog = document.createElement('dialog');
   dialog.id = 'desk-arrange';
   dialog.setAttribute('aria-labelledby', 'desk-arrange-title');
@@ -260,12 +262,18 @@ function makeEditor(size, state, apply, finish) {
     ${Object.entries({ scale: 'HUD size', map: 'Map size', opacity: 'Opacity' }).map(([key, name]) =>
       '<label>' + name + '<input data-range="' + key + '" type="range" step="5" min="' + (key === 'opacity' ? 50 : 75) + '" max="' + (key === 'opacity' ? 100 : 150) + '"><output></output></label>').join('')}
     <label class="desk-check"><input type="checkbox"> Compact spacing</label>
+    ${folds ? `<fieldset class="desk-folds">
+      <legend>Show on the 3D HUD</legend>
+      <button type="button" data-all="fold">Fold all</button>
+      <button type="button" data-all="show">Show all</button>
+    </fieldset>` : ''}
     <p>Drag a frame or focus it and use the arrow keys. Hold Shift for larger steps. Dashed frames mark hidden panels.</p>
     <footer><button data-reset>Reset preset</button><button data-cancel>Cancel</button><button data-save>Save</button></footer>
   </section>`;
   document.body.appendChild(dialog);
   const find = s => dialog.querySelector(s);
   const profile = find('select'), compact = find('[type=checkbox]'), sliders = dialog.querySelectorAll('[data-range]');
+  const finishFolds = folds ? folds(find('.desk-folds')) : null;
   const current = () => state.profiles[state.selected];
   const sync = () => {
     profile.value = state.selected;
@@ -291,6 +299,7 @@ function makeEditor(size, state, apply, finish) {
   const close = save => {
     dialog.close();
     dialog.remove();
+    finishFolds?.(save);
     finish(save);
   };
   find('[data-cancel]').onclick = () => close(false);

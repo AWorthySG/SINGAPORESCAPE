@@ -842,7 +842,7 @@ export class UI {
     installTouchLayout(this);
     installPhoneVitals(this);
     installActiveBuffHud(this);
-    installWorldFolds(document.getElementById('game-root'), () => {
+    this.editWorldFolds = installWorldFolds(document.getElementById('game-root'), () => {
       this.resizeDesktopHUD?.();
       this.lane?.placeSoon?.();
     });

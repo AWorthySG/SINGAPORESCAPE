@@ -16,13 +16,14 @@ function screen() {
     ownerDocument: {
       getElementById: id => nodes.get(id),
       createElement: () => ({
+        append(...children) { this.children = children; },
         setAttribute(key, value) { this[key] = value; },
         addEventListener(key, handler) { this[key] = handler; },
       }),
     },
   };
-  installWorldFolds(root, () => {});
-  return { nodes, classes };
+  const edit = installWorldFolds(root, () => {});
+  return { nodes, classes, edit };
 }
 
 test('3D HUD choices are independent and restored without saving a character', t => {
@@ -47,4 +48,19 @@ test('3D HUD choices are independent and restored without saving a character', t
   assert.equal(nodes.get('fold-target')['aria-expanded'], 'true');
   assert.deepEqual([...screen().classes].sort(), ['folded-effects', 'folded-menu', 'folded-tray']);
   assert.equal(storage.size, 1);
+
+  const fold = { dataset: { all: 'fold' } }, show = { dataset: { all: 'show' } };
+  const fields = [];
+  const { edit, classes: preview } = screen();
+  const panel = { appendChild: label => fields.push(label), querySelectorAll: () => [fold, show] };
+  const cancel = edit(panel);
+  fold.onclick();
+  assert.equal(preview.size, 4);
+  assert.equal(screen().classes.size, 3, 'a preview is not saved until confirmed');
+  cancel(false);
+  assert.equal(preview.size, 3);
+  const save = edit(panel);
+  show.onclick();
+  save(true);
+  assert.equal(screen().classes.size, 0);
 });

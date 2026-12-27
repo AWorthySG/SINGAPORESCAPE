@@ -80,3 +80,16 @@
   border-radius: 20px; white-space: nowrap; pointer-events: none;
 }
 #desk-arrange .desk-handle:is(:focus-visible,:hover) { border-color: #ffd174; background: #ffe57724; }
+#desk-arrange .desk-folds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px;
+  border: 1px solid #c9b78f;
+  border-radius: 12px;
+  margin: 8px 0;
+  padding: 7px 10px 8px;
+}
+#desk-arrange .desk-folds legend { padding-inline: 5px; }
+#desk-arrange .desk-folds label { min-height: 31px; margin: 0; gap: 5px; cursor: pointer; }
+#desk-arrange .desk-folds input { width: 17px; height: 17px; margin: 0; }
+#desk-arrange .desk-folds button[data-all="show"] { background: #daf0e6; }
