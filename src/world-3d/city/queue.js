@@ -1,3 +1,4 @@
+import { overlaps } from '../plates.js';
 import { townModel } from '../town/residents.js';
 import { elevation } from '../view.js';
 import { getItem } from '../../data/items.js';
@@ -74,10 +75,16 @@ export function drawOrders(g,overlay) {
     for(const [dx,dy] of offsets){
       x=clamp(Math.round(at.x+dx*(w+3)),w*.5+4,view.width-w*.5-4);
       y=clamp(Math.round(at.y-height*.5-9+dy*(height+5)),height*.5+6,view.height-height*.5-6);
-      if(!used.some(v=>Math.abs(v.x-x)<w+2&&Math.abs(v.y-y)<height+2))break;
+      if(!overlaps(overlay.safe,x-w*.5,y-height*.5,w,height)&&!used.some(v=>Math.abs(v.x-x)<w+2&&Math.abs(v.y-y)<height+2))break;
       x=null;
     }
-    if(x==null)continue;
+    if(x==null){
+      // Even on a short phone keep the order actionable if every other
+      // placement would put one serve button over a second guest.
+      x=clamp(at.x,w*.5+4,view.width-w*.5-4);
+      y=clamp(at.y-height*.5-9,height*.5+6,view.height-height*.5-6);
+      if(used.some(v=>Math.abs(v.x-x)<w+2&&Math.abs(v.y-y)<height+2))continue;
+    }
     const left=x-w*.5,top=y-height*.5;
     g.strokeStyle='#26303b';g.lineWidth=2;
     g.beginPath();g.moveTo(x,y);g.lineTo(at.x,at.y);g.stroke();
