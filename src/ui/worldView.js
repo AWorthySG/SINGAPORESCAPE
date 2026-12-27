@@ -47,7 +47,8 @@ export function installWorldView(renderer,ui,movepad,redraw) {
       note.textContent=unavailable?'WebGL unavailable. Continuing in 2.5D.':loading?'Preparing the 3D world…':'';
     }
     ui.redrawLaunchPortrait?.();
-    launcher.hidden=!!game.photoMode;
+    // The photo-on stylesheet temporarily hides the whole HUD. Keeping a
+    // second hidden flag here could strand the control after a retake.
     launcher.disabled=loading;
     launcher.textContent=loading?'…':renderer.three?'↻':'3D';
     launcher.title=renderer.three?'Camera controls · Drag to orbit':'Play in 3D';
@@ -167,6 +168,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     if (action==='north') { view.reset(); markPreset(); }
     if (action==='in'||action==='out') view.magnify(action==='in'?.82:1.22);
     if (action==='higher'||action==='lower') view.orbit(0,action==='higher'?26:-26);
+    if (action==='guide') { menu.hidden=true; refresh(); launcher.focus(); ui.openGuide3D(); }
     if (action==='close') { menu.hidden=true; refresh(); launcher.focus(); }
   });
   menu.addEventListener('keydown',e=>{

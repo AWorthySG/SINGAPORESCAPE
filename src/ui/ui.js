@@ -1,3 +1,4 @@
+import { adventureGuide, visitStudio } from './adventureGuide.js';
 import { contractLabel } from '../game/raidTreasury.js';
 import { openOverseasAtlas } from './overseasAtlas.js';
 import { openOverseasQuests } from './overseasQuests.js';
@@ -5209,14 +5210,8 @@ export class UI {
     panel.querySelector('.cb-auto-options').addEventListener('click', () => this.openAutoSettings());
     bindSkillPreviews(panel.querySelector('.cb-active-skills'), this.game);
     panel.querySelector('.cb-arena').addEventListener('click', () => this.openArena());
-    panel.querySelector('.cb-local-arena').addEventListener('click', () =>
-      import('../local-3d/arena.js').then(m=>m.openLocalArena({ui:this})).catch(()=>{
-        this.game.msg('Local Arena could not load. Reopen Combat and try again.', 'system');
-      }));
-    panel.querySelector('.cb-local-party').addEventListener('click', () =>
-      import('../local-3d/party.js').then(m=>m.openPartyPractice({ui:this})).catch(()=>{
-        this.game.msg('Party practice could not load. Reopen Combat and try again.', 'system');
-      }));
+    panel.querySelector('.cb-local-arena').addEventListener('click',()=>this.openLocalMatch('arena'));
+    panel.querySelector('.cb-local-party').addEventListener('click',()=>this.openLocalMatch('party'));
     panel.querySelector('.cb-mutations')?.addEventListener('click', () => openMutations(this));
     for (const key of ['growth', 'simulator', 'dungeons', 'overseas']) {
       panel.querySelector('.cb-' + key).addEventListener('click', () => openCombatTool(this, key));
@@ -6153,12 +6148,9 @@ export class UI {
     this.viewSwitch = mk(this.game.camera.view3d ? 'Switch to 2.5D' : 'Play this character in 3D',
       () => this.setWorldView?.(!this.game.camera.view3d));
     this.viewSwitch.classList.add('set-wide');
-    mk('Practise all classes in 3D', async () => {
-      // Checkpoint the active character before leaving the normal world.
-      const saved = await import('../game/save.js').then(m => m.saveGame(this.game)).catch(() => false);
-      if (saved) window.location.assign('preview-3d/index.html?class='+encodeURIComponent(this.game.jobClass||''));
-      else this.game.msg('Could not save your character. Kept your current game open.', 'system');
-    }).classList.add('set-wide');
+    mk('3D player guide',()=>this.openGuide3D()).classList.add('set-wide');
+    mk('Practise all classes in 3D',()=>visitStudio(this,'practice')).classList.add('set-wide');
+    mk('Save & open 3D gallery',()=>visitStudio(this,'gallery')).classList.add('set-wide');
     const trialNote = document.createElement('p');
     trialNote.className = 'set-hint';
     trialNote.textContent = 'Play in 3D keeps your character and progress. Drag the camera button or middle mouse to orbit. Practice opens a separate Kampong Glam session. Press Q there to try any class.';
@@ -6405,6 +6397,13 @@ export class UI {
     showSettingsPage(p, this._setPage || 'Account');   // the last section chosen, kept through a rebuild
   }
 
+  openGuide3D() { adventureGuide(this); }
+  openLocalMatch(kind) {
+    const play=kind==='party'
+      ? import('../local-3d/party.js').then(m=>m.openPartyPractice({ui:this}))
+      : import('../local-3d/arena.js').then(m=>m.openLocalArena({ui:this}));
+    play.catch(()=>this.game.msg('Local match could not load. Reopen Combat and try again.','system'));
+  }
   openKeyboardGuide() { openKeyboardControls(this); }
 
   /** The save as a code to copy out. Buttons and a plain textarea, so it works

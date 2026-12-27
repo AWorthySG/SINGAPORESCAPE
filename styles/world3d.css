@@ -668,3 +668,38 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
     max-height:calc(100% - 134px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
 }
+
+#view-actions [data-view=guide] { grid-column:1/-1; background:#ffdd8d; touch-action:pan-y; }
+#modal-body .adventure-guide { color:#132f3c; font-size:clamp(16px,1em,21px); line-height:1.42; }
+#modal-body .adventure-guide nav {
+  display:grid; gap:5px; grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:12px;
+  background:#18383d; padding:7px; border-radius:16px;
+}
+#modal-body .adventure-guide button {
+  border:2px solid #233648; border-radius:12px; color:#172d39; background:#abe7c4; cursor:pointer;
+  font:900 1em/1.18 Nunito,"Trebuchet MS",sans-serif; padding:.41em .78em; min-height:44px;
+  box-shadow:inset 0 -3px #13484626; vertical-align:middle;
+}
+#modal-body .adventure-guide button:focus-visible { outline:3px solid #e37e22; outline-offset:2px; }
+#modal-body .adventure-guide nav button { padding:.375em 2px; border:0; background:#2c5659; color:#fff9e8; }
+#modal-body .adventure-guide nav button[aria-pressed=true] { background:#ffdc88; color:#172d39; }
+#modal-body .adventure-guide header {
+  display:flex; align-items:center; gap:.75em; padding:.7em 1em; border-radius:16px;
+  background:linear-gradient(115deg,#f6d48f,#fef2cf 51%,#d2efe0);
+}
+#modal-body .adventure-guide canvas { width:clamp(74px,28%,124px); height:auto; flex:none; }
+#modal-body .adventure-guide h3 { font:1000 1.32em/1.19 Nunito,sans-serif; color:#132f3c; margin:4px 0; }
+#modal-body .adventure-guide small { font-size:max(.88em,15px); font-weight:800; color:#255369; }
+#modal-body .adventure-guide section { padding:.79em .25em; border-bottom:1px solid #cebda2; }
+#modal-body .adventure-guide section:last-child { border:none; }
+#modal-body .adventure-guide section button { margin:.55em .35em 0 0; }
+#modal-body .adventure-guide h4 { font:1000 1.12em/1.26 Nunito,sans-serif; margin:0; color:#184642; }
+#modal-body .adventure-guide p { font:inherit; font-weight:700; margin:.18em 0; color:inherit; }
+#modal-body .adventure-guide kbd {
+  display:inline-block; margin:.36em .4em .05em 0; padding:.16em .61em; border-radius:9px;
+  font:900 .94em/1.44 Nunito,sans-serif; background:#194247; color:#fff7e1;
+}
+@media (max-width:418px) {
+  #modal-body .adventure-guide nav { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #modal-body .adventure-guide header { padding:.55em; gap:.425em; }
+}
