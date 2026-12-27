@@ -242,7 +242,15 @@ function knits(m,p,d,rack){
   const wrap=['gladiator','monk','brawler'].includes(p.job);
   const fur=polar||snow;
   if(wrap){
-    for(let i=0;i<6;i++)m.group(0,.041*i-.02,0,()=>m.frustum(0,0,0,.107,.111,.045,i%2?p.c:p.shadow,9),1,0,d*.224);
+    // Rolled boxing wraps overlap, but leave the wrist opening clear.
+    m.lathe([[.087,.064,.068,ink],[.139,.087,.091,p.shadow],[.193,.095,.096,p.c],
+      [.224,.107,.108,p.edge],[.228,.109,.109,p.edge],[.226,.094,.094,p.shadow],
+      [.188,.088,.089,ink],[.106,.076,.076,ink],[.101,0,0,ink]],16,true);
+    for(let i=0;i<6;i++)m.group(0,.038*i+.004,0,0,()=>{
+      const c=i%2?p.c:p.shadow;
+      m.lathe([[-.026,.103,.103,p.shadow],[-.021,.111,.111,c],[.021,.11,.11,c],
+        [.024,.098,.098,p.shadow]],16,true);
+    },1,0,d*(i%2?.186:-.13));
   }else{
     m.lathe([[.041,.093,.093,p.c],[.098,.103,.103,p.c],[.129,.108,.108,p.shadow],
       [.153,.117,.117,p.shadow],[.164,.111,.111,p.c]],16,true);
