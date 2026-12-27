@@ -1,4 +1,5 @@
 import { showResumeNotice } from './ui/journeyui.js';
+import { installWorldView } from './ui/worldView.js';
 import { Game } from './game/game.js';
 import { captureWorldListeners, restoreWorld, reopenView } from './ui/returnWorld.js';
 import { warmIsland, launchIsland } from './data/launchIsland.js';
@@ -27,6 +28,7 @@ import { BackgroundProgress, hasBackgroundWork } from './game/background.js';
 import { createBackgroundCatchup } from './ui/backgroundCatchup.js';
 import { handsOn } from './game/playbalance.js';
 import { receiveTransfer, forwardToNewHome } from './game/transfer.js';
+import { browserEdition, privateEdition } from './core/privateEdition.js';
 import { initPwa, installAppNavigation } from './pwa.js';
 import { SharedIsland } from './game/sharedIsland.js';
 import { recoverTrade } from './game/tradeCheckpoint.js';
@@ -71,13 +73,13 @@ const ctx = canvas.getContext('2d', { alpha: false });
 
 // On the old github.io address: hand the player over to the new one, and don't
 // start a game here meanwhile (this await never finishes; the page is leaving).
-if (forwardToNewHome()) await new Promise(() => {});
+if (!browserEdition && forwardToNewHome()) await new Promise(() => {});
 // Remove transferred save codes from the address bar while signing in.
 // Apply them only once the correct player's device save has been selected.
 const transferHash = location.hash.startsWith('#transfer=') ? location.hash : '';
 if (transferHash) history.replaceState(null, '', location.pathname + location.search);
 // Artwork is cacheable. Opening a session always needs the account service.
-const workerRegistered = initPwa();
+const workerRegistered = privateEdition ? Promise.resolve(false) : initPwa();
 warmIsland();
 
 const loop = new LoopController();
@@ -107,7 +109,7 @@ const title = new TitleScreen(document.getElementById('splash'), { lowFx: lowGfx
 // Its own pictures are asked for at once: the connection is free while the world is built.
 title.warm();
 const cloudSync = cloud();
-await recoverTrade(cloudSync);
+if (!browserEdition) await recoverTrade(cloudSync);
 // No world, player input, autosave or debug handle exists until the server
 // verifies the account and the player has resolved any save conflict.
 await requireAccount();
@@ -138,7 +140,7 @@ function expireSession() {
   if (!cloudSync.canPlay) cloudSync._signedOut();
   else setTimeout(expireSession, Math.min(86400000, cloudSync.expiresAt - Date.now()));
 }
-expireSession();
+if (!browserEdition) expireSession();
 if (!sessionCurrent()) { returnToLogin(); await new Promise(() => {}); }
 if (transferHash && receiveTransfer({ hash: transferHash, pathname: location.pathname,
   search: location.search, reload: () => location.reload() })) await new Promise(() => {});
@@ -180,12 +182,12 @@ loop.onPress = event => {
     (event.type === 'keydown' && !keyboardBlocked(ui, game)))) stats.press(event.timeStamp, now());
 };
 ui.noteControllerInput = () => loop._input();
-ui.continueOnServer = () => handOff(game, cloudSync, loop);
+if (!privateEdition) ui.continueOnServer = () => handOff(game, cloudSync, loop);
 ui.setBackgroundEnabled = (on) => {
   game.backgroundEnabled = on;
   try { localStorage.setItem(BACKGROUND_KEY, on ? '1' : '0'); } catch { /* just this visit */ }
 };
-const returningToPlay = initAutoAway(game, ui, cloudSync);
+const returningToPlay = !privateEdition && initAutoAway(game, ui, cloudSync);
 installScreenWake(game, ui, loop, title);
 installLinks(ui);   // names in the chat, quests and Codex open their entry (links.js)
 installCinematicUI(game);   // first-visit title cards and boss letterboxing (cinematicui.js)
@@ -207,6 +209,7 @@ ui.readWayfindingAt = (x, y, faceOnly = false) => {
   return false;
 };
 game.input = input;
+const enterWorldView = installWorldView(renderer, ui, movepad, redraw);
 installTouchTargeting(game, ui, input, title);
 game.audio = new Sfx(game.bus);
 // The ambience beds follow the region you're in and the hour.
@@ -955,7 +958,7 @@ async function returnFromServer() {
   showAwayReport(true);
   return true;
 }
-installAutoAway(game, cloudSync, loop, background, title, sessionCurrent, () => !!endBackgroundSaves?.isCurrent(), returnFromServer,
+if (!privateEdition) installAutoAway(game, cloudSync, loop, background, title, sessionCurrent, () => !!endBackgroundSaves?.isCurrent(), returnFromServer,
   ({ awayMs, waitMs }) => {
     const focus = Date.now() - waitMs;
     returning = { left: focus - (awayMs ?? 0), focus, source: 'server' };
@@ -976,7 +979,7 @@ watchForImports(() => {
 // Title / splash screen dismissal.
 const splash = document.getElementById('splash');
 const splashEnter = document.getElementById('splash-enter');
-const removeInstallOffer = !desktop && title.active ? mountInstallOffer(splash) : null;
+const removeInstallOffer = !privateEdition && !desktop && title.active ? mountInstallOffer(splash) : null;
 let watchingPack = false;
 function startContentPack() {
   // Keep the pack off the critical path for the title and the first playable frame.
@@ -1010,7 +1013,7 @@ if (returningToPlay && title.active && game.jobClass && !game.pendingStyleChoice
 }
 splash && splash.addEventListener('click', (e) => { if (e.target === splash) hideSplash(); });
 
-game.sharedIsland = new SharedIsland(game, cloudSync, () => !title.active && !leavingSession &&
+game.sharedIsland = new SharedIsland(game, cloudSync, () => !browserEdition && !title.active && !leavingSession &&
   !game.world.country &&
   cloudSync.canPlay && !cloudSync.choice && !cloudSync._handingOff && !document.body.inert && !gameRoot.inert &&
   !background.running && !game.backgroundProgress && (!game.pvpScene || game.pvpScene.format === 'island-raid' ||
@@ -1018,9 +1021,13 @@ game.sharedIsland = new SharedIsland(game, cloudSync, () => !title.active && !le
   !game.arenaDuel && !game.story?.scene &&
   game.player.alive && !!game.jobClass && !game.pendingClassChoice && !game.pendingStyleChoice &&
   !game.world.zoneAt(game.player.x, game.player.y)?.instance);
-installIslandPanel(ui, game.sharedIsland);
+if (!browserEdition) installIslandPanel(ui, game.sharedIsland);
 installIslandPhone(ui);
 installAppNavigation(ui, title, cloudSync, sessionCurrent, hideSplash);
+// Begin preparing the selected presentation while the title is up. A
+// returning character's portrait and the class picker share its context.
+ui.redrawLaunchPortrait=()=>title.redrawCharacter?.();
+enterWorldView();
 
 // Expose for debugging in the console.
 window.SS = { game, ui, renderer, movepad, title, loop };

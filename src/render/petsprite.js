@@ -53,8 +53,8 @@ function petImage(id) {
   return _petImg[src] ||= Object.assign(new Image(), { src });
 }
 
-/** The pet's drawable for the renderer's depth-sorted list, or null. */
-export function petDrawable(game, ctx, ox, oy, vw, vh, timeMs) {
+// Both worlds share the follower's tile and its in-between stride.
+export function followPet(game, timeMs) {
   const f = game.pets?.follower, P = f && PET_BY_ID[f.id];
   if (!P) return null;
   let def;
@@ -67,6 +67,18 @@ export function petDrawable(game, ctx, ox, oy, vw, vh, timeMs) {
   const k = 1 - Math.exp(-dt / 160);
   f.px += (tx - f.px) * k; f.py += (ty - f.py) * k;
   const moving = Math.abs(tx - f.px) + Math.abs(ty - f.py) > 1.5;
+  const family = game.personal;
+  const child = family?.child && family.young[family.child - 1];
+  const pal = child?.id === f.id ? child : family?.family?.[f.id];
+  const level = pal ? stage(pal) : 0;
+  return { f, P, def, moving, pal, level, child };
+}
+
+/** The pet's drawable for the renderer's depth-sorted list, or null. */
+export function petDrawable(game, ctx, ox, oy, vw, vh, timeMs) {
+  const pet = followPet(game, timeMs);
+  if (!pet) return null;
+  const { f, P, def, moving, pal, level, child } = pet;
   const lift = liftPx(game.world?.relief, f.px, f.py);   // on raised ground (relief.js): drawn lifted
   const cx = f.px - ox, cy = f.py - oy - lift;
   if (cx < -60 || cy < -60 || cx > vw + 60 || cy > vh + 60) return null;
@@ -75,10 +87,6 @@ export function petDrawable(game, ctx, ox, oy, vw, vh, timeMs) {
   const calm = !motionOK(game);
   const hop = calm ? 0 : moving ? Math.abs(Math.sin(timeMs * 0.016)) * 5 : (1 + Math.sin(timeMs * 0.004)) * 0.6;
   const img = petImage(f.id);
-  const family = game.personal;
-  const child = family?.child && family.young[family.child - 1];
-  const pal = child?.id === f.id ? child : family?.family?.[f.id];
-  const level = pal ? stage(pal) : 0;
   const size = PET_ART_PX + level * 3;
   const accent = pal?.accessory || 0;
   const tint = COATS[pal?.coat]?.[1] || petArtTint(f.id);

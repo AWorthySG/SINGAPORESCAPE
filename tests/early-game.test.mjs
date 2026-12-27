@@ -160,6 +160,7 @@ test("killing a starter monster tamed for new players isn't an evil deed", () =>
 
 test("a Merchant's allies leave alone monsters far above the Merchant until the fight reaches them", () => {
   const game = freshGame('merchant');
+  game.setCompanionCommand('aggressive');
   const p = game.player;
   p.autoRetaliate = false;
   game.inventory.add('coins', 100000);

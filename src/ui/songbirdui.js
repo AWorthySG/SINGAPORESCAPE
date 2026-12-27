@@ -7,6 +7,7 @@
 //   Keeper   the hand-reared fledglings for sale, by level.
 //   Contest  the Sunday singing contest: when it is, the prizes, your ribbons.
 // Redraws on the game's 'songbirds' event. Does nothing without a DOM.
+import { activityRack } from './activityRack.js';
 import { setGameTimeout } from '../core/loop-controller.js';
 import { formatNumber } from '../core/utils.js';
 import { birdIconSVG, skillIconSVG, itemIconSVG } from '../render/icons.js';
@@ -69,13 +70,48 @@ function contestHTML(game) {
     + `<div class="home-sub">Your ribbons: ${B.ribbons} (${B.wins} wins) · prize money ${formatNumber(B.prizes)} coins</div>`;
 }
 
+function perchedBirds(game,rack,body,tab){
+  const B=game.songbirds,a=game.player.action;
+  const training=a?.type==='songbird'&&a.t>0&&tab!=='keeper'&&B.bird(a.uid);
+  const keeper=tab==='keeper'||!B.birds.length;
+  const list=training?[training]:keeper?SONGBIRDS:B.birds;
+  const entries=list.map(b=>{
+    const k=keeper?b:B.kindOf(b);
+    const row={name:keeper?k.name+' · '+k.local:b.name,key:keeper?k.id:b.uid,
+      subject:{type:'songbird',id:k.id,state:'idle'},hint:k.examine};
+    if(training){
+      const i=a.contest?-1:B.pauseOpen(a);
+      const open=i>=0&&!a.answered.includes(i);
+      const cue=open?'pause':i>=0?'answer':'sing';
+      row.subject.state=cue;
+      row.hint=open?'Tap the bird to whistle back':i>=0?'Answered!':a.contest?'Singing for the judges':'Listen for a pause';
+      row.label='Whistle back';
+      row.tap=open;
+      if(open)row.run=()=>body.querySelector('[data-whistle]')?.click();
+      else row.label='';
+    }else if(!keeper){
+      row.hint=k.local+' · Song '+b.song+'/'+k.maxSong+' · '+k.examine;
+      const original=body.querySelector('[data-train="'+b.uid+'"], [data-sing="'+b.uid+'"]');
+      if(original&&!original.disabled){
+        row.label=original.dataset.sing?'Sing in contest':'Train with '+getItem(k.feed).name;
+        row.run=()=>original.click();
+      }
+    }
+    return row;
+  });
+  rack(body,training?'session':tab,entries,null,{yaw:-.797,tilt:.156,after:training?'.bird-sing':null});
+}
+
 /** Open the bird corner window at a tab. */
 export function openSongbirds(ui, tab = 'birds') {
   const game = ui.game;
+  const rack=activityRack(game);
   let cur = tab;
   const render = (body) => {
+    rack.remember();
     body.innerHTML = `<div class="sgx-chips home-tabs">${TABS.map((t) => `<button type="button" class="sgx-chip${t.id === cur ? ' on' : ''}" data-tab="${t.id}">${t.name}</button>`).join('')}</div>`
       + `<div class="home-body">${cur === 'keeper' ? keeperHTML(game) : cur === 'contest' ? contestHTML(game) : birdsHTML(game)}</div>`;
+    if(game.camera?.view3d) perchedBirds(game,rack,body,cur);
     body.onclick = (ev) => {
       const b = ev.target.closest?.('button');
       if (!b || ui.modal?.kind !== 'songbirds') return;

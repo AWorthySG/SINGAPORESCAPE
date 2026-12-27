@@ -1,3 +1,4 @@
+import { speakerModel } from './speakerModel.js';
 import { speakerArt } from './storyui.js';
 import { easeHeight } from './motion.js';
 
@@ -24,7 +25,7 @@ export function openConversation(ui, npc, tree) {
     if (!node.postedToLog) log(node.speaker || npc.name, node.text);
     // The modal title already identifies the NPC. A different voice gets
     // its own credit beside the line, without borrowing the host's face.
-    const guest = node.speaker && node.speaker !== npc.name;
+    const guest = node.speaker && node.speaker !== npc.name && !node.speaker.startsWith(npc.name+' · ');
     const art = guest ? null : portrait;
     const render = (body) => {
       const pic = art ? `<span class="dlg-portrait" aria-hidden="true"><img alt="" width="72" height="72" src="${esc(art.src)}"></span>` : '';
@@ -40,6 +41,7 @@ export function openConversation(ui, npc, tree) {
         const img = talk.querySelector('img');
         img.style.filter = art.filter || '';
         img.style.objectPosition = art.pos || '';
+        speakerModel(img.parentElement,ui.game,npc.npcId,{artId:npc.artId,def:npc.def,text:node.text});
       }
       const { main, bye } = farewellSplit(node.options);
       let picked = false;
@@ -89,6 +91,7 @@ export function openConversation(ui, npc, tree) {
     if (reply === undefined) {
       ui.openModal(npc.name, render);
       ui.modal.kind = 'dialogue';
+      if(npc.renderCenter)ui.modal.speaker=npc;
     } else {
       ui.modal.render = render;
       const body = ui.el.modalBody;

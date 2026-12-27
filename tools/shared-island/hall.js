@@ -146,7 +146,7 @@ export class IslandHall extends DurableObject {
       }
       return;
     }
-    const pose = readPose(msg);
+    const pose = readPose(msg, true);
     if (!pose || ++me.poses > 16) return this.remove(ws, 4004);
     const old = me.pose;
     if (msg.bagTrades === true) me.bagTrades = true;

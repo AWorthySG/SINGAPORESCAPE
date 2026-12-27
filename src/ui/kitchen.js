@@ -1,4 +1,5 @@
 import { DISHES, STATIONS, ROTATION_MS, TIPS_PER_TOKEN, assignment, optionsFor, roleAt, stationsOf } from '../arena/islandKitchen.js';
+import { dishCard } from './serving.js';
 import { getItem } from '../data/items.js';
 import { itemIconSVG } from '../render/icons.js';
 import { heroArtSrc } from '../render/sprites.js';
@@ -139,7 +140,8 @@ export function openKitchen(ui) {
       remaining.setAttribute('aria-label', 'Patience for order ' + id);
       const titleRow = node(card, 'div', 'mk-food');
       const item = DISHES[dish][0];
-      node(titleRow, 'span').innerHTML = itemIconSVG(item, 44);
+      const art=node(titleRow,'span');
+      if(!dishCard(ui.game,item,art,83))art.innerHTML=itemIconSVG(item,44);
       const details = node(titleRow, 'div');
       node(details, 'strong', '', getItem(item).name);
       node(details, 'small', '', assignment(order, 2) + ' · ' + assignment(order, 3));

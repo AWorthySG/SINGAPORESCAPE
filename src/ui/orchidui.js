@@ -8,10 +8,12 @@
 //   Nursery      seedlings of the hybrids you've registered, for coins.
 //   Shade-house  the next tier of the shade-house beside your home (Construction).
 // Redraws on the game's 'orchids' event. Does nothing without a DOM.
+import { activityRack } from './activityRack.js';
+import { orchidStage } from '../render/orchidart.js';
 import { setGameTimeout } from '../core/loop-controller.js';
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG, skillIconSVG } from '../render/icons.js';
-import { ORCHID_BY_ID, HYBRIDS, SHADE_TIERS, CROSS_SEEDLINGS } from '../data/orchids.js';
+import { ORCHIDS, ORCHID_BY_ID, HYBRIDS, SHADE_TIERS, CROSS_SEEDLINGS } from '../data/orchids.js';
 import { getItem } from '../data/items.js';
 import { TICK_MS } from '../config.js';
 import { itemSourceButtonHTML, openItemSourceFromButton } from './skillguideui.js';
@@ -88,16 +90,59 @@ function shadeHTML(game) {
   return html;
 }
 
+function orchidModels(game,rack,body,tab,house){
+  const h=game.orchids,pots=h.pots[house]||[];
+  let entries=[],preferred;
+  const model=(id,stage=3)=>({type:'orchids',id,cross:tab==='cross',stage});
+  if(tab==='cross'||tab==='nursery'){
+    const possible=h.crosses(house);
+    entries=HYBRIDS.map(o=>{
+      const i=possible.findIndex(c=>c.hybrid.id===o.id);
+      const can=tab==='cross'&&i>=0;
+      const parents=o.parents.map(id=>ORCHID_BY_ID[id].name).join(' × ');
+      const result=h.registry[o.id]?'Registered':'Unregistered';
+      return {key:o.id,name:o.name,subject:model(o.id),
+        hint:tab==='cross'?parents+' · '+result:result+' · '+o.examine,
+        label:can?'Cross these blooms':'',run:can?()=>body.querySelector('[data-cross="'+i+'"]')?.click():null};
+    });
+    preferred=tab==='cross'?possible[0]?.hybrid.id:HYBRIDS.find(o=>h.registry[o.id])?.id;
+  }else if(tab==='pots'){
+    const seedlings=h.seedlings(),empty=pots.find(p=>!p.kind);
+    entries=pots.map((p,i)=>{
+      const stage=orchidStage(p),o=ORCHID_BY_ID[p.kind];
+      const hint=!stage?seedlings.length?'Choose a seedling below the pots in the list':'Farmer Lim sells orchid seedlings':
+        stage===3?'In bloom · '+o.sprays.join('–')+' sprays':(stage===1?'Leaves':'Flower spike')+' · '+secs(p.growLeft)+' to bloom';
+      const key='pot'+i,entry={key,name:'Pot '+(i+1)+' · '+(o?.name||'Empty'),hint,subject:model(p.kind,stage)};
+      if(stage===3){
+        entry.label='Cut sprays';entry.run=()=>body.querySelector('[data-cut="'+i+'"]')?.click();
+      }
+      return entry;
+    });
+    if(empty)for(const o of seedlings){
+      const i=pots.indexOf(empty);
+      entries.push({key:o.id,name:'Plant · '+o.name,subject:model(o.id),
+        hint:'Bloom preview · '+formatNumber(game.inventory.count(o.seedling))+' seedlings · '+short(h.cycleXp(o.id))+' XP per cycle',
+        label:'Plant in pot '+(i+1),run:()=>{ if(h.stateOf(empty)==='empty')h.tend(empty,o.id); }});
+    }
+    preferred=entries.find(e=>e.label)?.key||entries.find(e=>e.subject.stage)?.key;
+    if(!entries.length)entries=ORCHIDS.map(o=>({key:o.id,name:o.name,subject:model(o.id),hint:o.examine}));
+  }
+  rack(body,tab,entries,preferred,{yaw:-.246,tilt:.238,interval:82});
+}
+
 const aOrAn = (w) => `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
 
 /** Open the orchid house window for a house ('botanic' or 'home') at a tab. */
 export function openOrchids(ui, house = 'botanic', tab = 'pots') {
   const game = ui.game;
+  const rack=activityRack(game);
   let cur = tab;
   const render = (body) => {
     const tabs = TABS.filter((t) => t.id !== 'shade' || house === 'home' || game.home?.owned);
+    rack.remember();
     body.innerHTML = `<div class="sgx-chips home-tabs">${tabs.map((t) => `<button type="button" class="sgx-chip${t.id === cur ? ' on' : ''}" data-tab="${t.id}">${t.name}</button>`).join('')}</div>`
       + `<div class="home-body">${cur === 'cross' ? crossHTML(game, house) : cur === 'nursery' ? nurseryHTML(game) : cur === 'shade' ? shadeHTML(game) : potsHTML(game, house)}</div>`;
+    if(game.camera?.view3d) orchidModels(game,rack,body,cur,house);
     body.onclick = (ev) => {
       const b = ev.target.closest?.('button');
       if (!b || ui.modal?.kind !== 'orchids') return;

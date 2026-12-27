@@ -1,0 +1,163 @@
+import {joint,bead,gem,badge,loop,shade,flame,bell,sides,brass,gleam,gold,cream,red,pink,teal,slate,ice} from './forms.js';
+import {pad,ink,tuft,snow} from './finish.js';
+import {plume} from './flight.js';
+
+export function scales(m,p,path,s,broken=false){
+  const {c,k}=p;
+  const under=s.zenith||s.night?0xbae1ff:s.brick?0xfb9243:s.pale;
+  m.curve(path,12);
+  if(!s.brick)m.curve(path.map(([x,y,z,r])=>[x,y-.02,z+.469*r,.639*r,under]),10);
+  if(broken)return;
+  for(let i=1;i<path.length-1;i++){
+    const [x,y,z,r]=path[i];
+    const [u,v,w]=path[i-1], [a,b,h]=path[i+1];
+    const angle=Math.atan2(b-v,a-u);
+    m.group(x,y,z,0,()=>{
+      if(s.brick){
+        for(let j=-2;j<=2;j++){
+          const a=j*.594;
+          m.group(.021*(j%2),r*.96*Math.sin(a),r*.976*Math.cos(a),0,()=>{
+            m.block(0,0,0,r*.889,r*.544,.034,(j+i)%2?0xdc5635:0xb7382c,.013);
+            m.rod(-r*.427,r*.256,.017,r*.43,r*.256,.017,.005,0xf28957,5);
+          },1,-a);
+        }
+      }else {
+        m.curve([[-.015,-r*.603,r*.836,.004,under],[0,0,r*1.102,.008,shade(under,.711)],
+          [-.015,r*.591,r*.823,.003,under]],5);
+      }
+      if(s.brick) return;
+      const top=s.night?0xa864c7:s.zenith||s.censer?k:s.mane;
+      const trim=s.zenith?ice:s.censer?pink:s.night?0xe182e2:s.dawn?0xff6725:gold;
+      const r2=i%2?.181:.123;
+      const spine=i>4||s.eternal||s.night||s.dawn?-1:1;
+      const length=(s.night?1.307:1)*(i<5?.747:1)*r2;
+      if(y>.271||Math.abs(x)>.339&&y>.204) {
+        const off=r*.867*spine;
+        m.curve([[0,off,0,r*.644,shade(top,.719)],[-.007,off+length*.258*spine,-.016,r*.524,top],
+          [-.043,off+length*.563*spine,-.025,r*.317,trim],[-.097,off+length*.866*spine,-.044,.003,trim]],8);
+        if(!m.coarse)m.curve([[0,off,.031,.012,trim],[-.022,off+length*.36*spine,.033,.01,trim],[-.073,off+length*.727*spine,-.002,.001,cream]],5);
+      }
+      if((s.zenith||s.censer)&&y>.25)m.group(0,spine*r*.931,.067,0,()=>gem(m,0,0,0,r*.309,trim));
+      for(const d of sides){
+        const hue=i%2?c:shade(c,1.148);
+        m.ellipsoid(.023,d*.867*r,r*.501,.079,r*.242,r*.367,hue,8,5);
+        if(!m.coarse)m.ellipsoid(-.034,d*.789*r,r*.654,.061,r*.203,r*.231,shade(hue,1.184),8,5);
+      }
+    },1,0,angle);
+  }
+}
+function hand(m,p,s,d,tip){
+  const {c,step,drive,prep}=p;
+  const lead=d<0;
+  const h=s.dawn||s.eternal||s.night?.439:s.song?.342:.247;
+  const reach=lead?drive:drive*.312;
+  const x=d*(.287+.024*step+.084*prep+.061*reach),y=h+.051*prep+.126*reach,z=.307+.301*reach-.078*prep;
+  const draw=chip=>{
+    m.curve([[tip[0],tip[1],tip[2],.089,c],[(x+tip[0])*.541,tip[1]-.029,tip[2]-.014,.084,c],[x,.476+.073*prep,.103,.074,c],
+      [x*1.117,y+.027,z-.136,.061,c],[x,y,z,.052,c]],8);
+    pad(m,x,y,z,.084,c,s.dawn?gold:cream,chip);
+  };
+  if(lead)joint(m,p,1,x,y,z+.091,.114,draw);
+  else draw(false);
+}
+function bellFace(m,p,chip){
+  m.group(0,.397,.287,0,()=>{
+    m.lathe([[-.186,.186,.151,brass],[-.169,.21,.166,gold],[-.143,.193,.151,brass],
+      [-.083,.172,.131,0x77427d],[.018,.156,.131,0x51204d],
+      [.083,.124,.107,brass],[.111,.081,.068,gold],[.119,0,0]],14);
+    loop(m,0,.137,0,.042,.053,.014,gold,11);
+    loop(m,0,-.023,.132,.114,.114,.016,gold,16);
+    if(chip)return;
+    badge(m,0,-.014,.162,.101,gold,8);
+    gem(m,0,-.019,.185,.044,pink);
+    bead(m,0,-.199,0,.049,gold);
+  },1,.207*p.beat,.513*p.drive+.114*p.beat);
+}
+function incense(m,p,chip){
+  m.group(0,.133,.401,0,()=>{
+    m.lathe([[-.111,.149,.149,brass],[-.09,.164,.164,gold],[-.076,.124,.127,0x8f3845],
+      [.012,.186,.186,brass],[.033,.17,.17,gold],[.058,.197,.197,brass],[.079,.189,.189,gold],
+      [.092,.147,.147,ink],[.079,0,0]],13);
+    for(const d of sides)loop(m,d*.168,.017,0,.06,.041,.014,gold,12);
+    if(chip)return;
+    gem(m,0,.001,.18,.069,red);
+    for(let i=-1;i<=1;i++){
+      m.rod(i*.069,.078,.02,i*.084,.218,.016,.008,brass,6);
+      bead(m,i*.084,.218,.016,.015,p.rage?red:gold);
+      if(m.coarse&&i)continue;
+      const h=.31+.04*Math.sin(p.t*3.47+i);
+      m.curve([[i*.084,.226,.016,.006,cream],[i*.074+.024,h,.017,.014,cream],
+        [i*.094-.041,h+.046,.032,.009,cream],[i*.094+.023,h+.126,-.003,.002,cream]],6);
+    }
+  });
+}
+function wish(m,p,s,chip){
+  if(s.censer)return incense(m,p,chip);
+  if(s.night)return bellFace(m,p,chip);
+  if(chip)return;
+  if(s.song){
+    for(const d of sides){
+      const x=.312*d;
+      m.curve([[x,.369,.219,.013,gold],[x+.032*d,.263,.193,.012,gleam],
+        [x+.044*d,.189,.233+.049*p.beat,.016,gold]],7);
+      bead(m,x+.044*d,.196,.229+.049*p.beat,.029,gold);
+      m.frustum(x+.044*d,.137,.232+.049*p.beat,.049,.017,.099,0xf29b32,9);
+    }
+    for(let i=-2;i<=2;i++){
+      const n=.032*Math.sin(3.79*p.t+i);
+      const y=.323+.041*i;
+      m.curve([[-.289,y+.023,.284,.01,gold],[-.158,y+.019+n,.411,.009,gleam],
+        [.142,.304-i*.027+n,.408,.009,gold],[.312,.346-i*.029,.313,.01,gold]],6);
+      if(i%2===0)gem(m,i*.084,y+n,.427,.044,i?gold:cream);
+    }
+    return;
+  }
+  const x=s.dawn?.168:0;
+  const y=.553+.041*p.beat+.045*p.prep;
+  m.group(x,y,.361+.137*p.drive,0,()=>{
+    const r=s.dawn?.129:.105+.01*p.beat;
+    m.ellipsoid(0,0,0,r,r,r,s.dawn?gold:0xff8932,13,9);
+    bead(m,-.036,.049,.081,.029,cream);
+    for(let i=0;i<7;i++)m.group(0,0,0,.8976*i,()=>{
+      flame(m,0,-.036,.077,.157+.039*Math.cos(i+p.t*4),i%2?gold:gleam,p.t+i);
+    },1,.446);
+  });
+}
+
+// The coil itself forms the body. The front paws attach to the moving neck
+// and the tip is carried all the way around the back during a lunge.
+export function coils(m,p,s,head) {
+  const {c,t,beat,drive,prep}=p;
+  const [x,y,z]=head;
+  const sway=.071*Math.sin(t*3.871);
+  const standing=s.zenith||s.censer||s.song;
+  const spiral=s.night||s.eternal||s.dawn;
+  const base=standing?.126:.19;
+  const tail=standing?[.439+sway,.439,-.059]:[.39+sway,.524,-.178];
+  const path=[[...tail,.043,c],[.449,.272,-.156,.079,c],[.286,base,-.298,.087,c],
+    [-.016,base,-.343,.101,c],[-.341,base,-.201,.113,c],
+    [-.369,base+.011,.11,.124,c],[-.193,base+.016,.246,.131,c],[.103,base+.018,.248,.144,c],
+    [.321,base+.067,.149,.159,c],[.327,.398,.042,.166,c],[.127,.471,.018,.147,c],
+    [-.106,.492,.051,.146,c],[-.167+sway,.634,.083,.149,c],[-.129,y-.142,z-.096,.143,c],[x,y,z,.144,c]];
+  if(spiral){
+    // Wide arc around a suspended bell, sun or flame.
+    path.splice(3,10,[-.028,.128,-.267,.083,c],[-.324,.143,-.069,.096,c],
+      [-.371,.212,.143,.108,c],[-.161,.193,.22,.121,c],[.087,.183,.205,.129,c],
+      [.364,.277,.09,.144,c],[.419,.452,-.017,.158,c],[.347,.648,-.047,.158,c],
+      [.19,.744+.046*prep,.014,.145,c],[.07,y-.139,.063,.136,c]);
+    path[path.length-2]=[x+.136,y-.046,z-.076,.139,c];
+  }
+  joint(m,p,0,spiral?.373:-.127,spiral?.471:.614,.128,.147,chip=>scales(m,p,path,s,chip));
+  const end=chip=>{
+    if(chip)return;
+    for(let i=-1;i<=1;i++)plume(m,tail[0],tail[1]-.026,tail[2],.054,.181,i?s.mane:gold,i*.647,-.216,p.k);
+    if(s.zenith)badge(m,tail[0],tail[1]+.111,tail[2]+.031,.113,gleam,5);
+  };
+  if(s.zenith)joint(m,p,2,tail[0],tail[1]+.083,tail[2],.108,end);
+  else{
+    end(false);
+    const spot=s.night?[0,.396,.412]:s.censer?[0,.139,.526]:s.song?[0,.302,.421]:[s.dawn?.168:0,.555,.396+.137*drive];
+    joint(m,p,2,...spot,.129,chip=>wish(m,p,s,chip));
+  }
+  for(const d of sides)hand(m,p,s,d,spiral?path.at(d<0?-2:-5):path.at(d<0?-3:-5));
+}

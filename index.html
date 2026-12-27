@@ -201,6 +201,8 @@
   <link rel="stylesheet" href="styles/weaponGrowth.css" />
   <link rel="stylesheet" href="styles/bossParts.css" />
   <link rel="stylesheet" href="styles/desktopCombat.css" />
+  <link rel="stylesheet" href="styles/world3d.css" />
+  <link rel="stylesheet" href="styles/training3d.css" />
   <!-- island preload: the prepared island's download, started early (src/data/launchIsland.js) -->
   <script>
   // The published game reads its island from a ready-made file, which
@@ -1103,6 +1105,29 @@
       <canvas id="minimap-canvas" width="160" height="160"></canvas>
       <button type="button" id="minimap-zoom" title="Change minimap zoom" aria-label="Change minimap zoom, currently 100%">1×</button>
       <div id="minimap-compass">N</div>
+      <button id="view-3d" type="button" aria-controls="view-actions" aria-expanded="false" title="Play in 3D">3D</button>
+      <section id="view-actions" aria-label="3D camera" hidden>
+        <div class="camera-angles" role="group" aria-label="Camera preset">
+          <button type="button" data-camera="explore" title="Explore from above">Explore</button>
+          <button type="button" data-camera="street" title="Get closer to the street">Street</button>
+          <button type="button" data-camera="follow" title="Follow planned routes and turn towards your opponent">Follow</button>
+          <button type="button" data-camera="battle" title="Keep your opponent and your character together in view">Battle</button>
+        </div>
+        <p class="camera-guide" aria-live="polite"></p>
+        <button type="button" data-view="behind" title="Look ahead from behind your character">Behind</button>
+        <button type="button" data-view="front" title="Turn the camera towards your character’s face">Front</button>
+        <button type="button" data-view="target" title="Look towards your current target">Face target</button>
+        <button type="button" id="view-orbit" title="Drag to rotate or tap to turn 45°">Drag to turn</button>
+        <button type="button" data-view="out" aria-label="Zoom out">−</button>
+        <button type="button" data-view="in" aria-label="Zoom in">+</button>
+        <button type="button" data-view="lower">Lower</button>
+        <button type="button" data-view="higher">Higher</button>
+        <button type="button" data-view="sight" aria-pressed="true" title="Look through foreground scenery at your character and target">Clear view · On</button>
+        <button type="button" data-view="north">Reset</button>
+        <button type="button" data-view="close">Close</button>
+        <button type="button" data-view="guide">3D player guide</button>
+        <button type="button" id="view-switch" style="grid-column:span 2">Back to 2.5D</button>
+      </section>
       <div id="daynight-badge" title="">
         <span id="daynight-sun" class="dn-icon"></span>
         <span id="daynight-moon" class="dn-icon"></span>
@@ -1372,6 +1397,17 @@
           <p class="sl-tip"></p>
         </div>
         <button id="splash-enter" aria-keyshortcuts="Enter"><span class="splash-enter-label">Begin adventure</span> <kbd class="desk-enter-key" aria-hidden="true">Enter</kbd><span aria-hidden="true">&rarr;</span></button>
+        <div class="launch-view" role="group" aria-label="World view">
+          <button type="button" data-world-view="2d" aria-pressed="true">2.5D</button>
+          <button type="button" data-world-view="3d" aria-pressed="false">3D</button>
+        </div>
+        <div class="trial-links">
+          <a class="launch-practice" href="preview-3d/index.html" title="Unsaved practice with all 57 classes">Practise in 3D</a>
+          <a class="launch-practice" href="gallery-3d/index.html">3D gallery</a>
+          <a class="launch-practice" href="gallery-3d/index.html#match=arena" title="Duel a friend or play against the computer">Local Arena</a>
+          <a class="launch-practice" href="gallery-3d/index.html#match=party" title="1–4 players on this device">Party bosses</a>
+        </div>
+        <small id="view-note" role="status" hidden></small>
       </div>
     </div>
     <div class="title-fade" aria-hidden="true"></div>

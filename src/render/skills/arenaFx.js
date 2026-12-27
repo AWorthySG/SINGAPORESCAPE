@@ -23,7 +23,7 @@ const duelSpells = {
 
 export function arenaVolley(cls, weapon, ability, spell) {
   const magic = CLASS_BY_ID[cls]?.style === 'magic'
-    ? magicShot(weapon, spell ?? classSpell(cls, duelSpells[ability]), ability) : null;
+    ? magicShot(weapon, typeof spell === 'string' ? classSpell(cls, spell) : spell ?? classSpell(cls, duelSpells[ability]), ability) : null;
   const kind = magic?.kind ?? rangedKind(weapon);
   return { kind, magic, releases: [], rodTip: kind === 'rod_hook' ? {} : null };
 }

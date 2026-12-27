@@ -10,6 +10,7 @@ export const LIVE_CD = { Z: 1400, X: 4200, C: 5400, T: 6500, B: 12000, G: 3200 }
 export const LIVE_SP = { Z: 0, X: 24, C: 18, T: 30, B: 45, G: 0 };
 export const MAX_SP = 100, SP_REGEN = 6;
 const STEP = 50, SECOND = 1000, DURATION = 90000;
+export { STEP as MATCH_STEP };
 const SKILL_DASH_SPEED = 550, SKILL_DASH_MS = 250;
 
 // Match formats. Seats alternate teams in 2v2 so both sides spawn apart.

@@ -1,0 +1,230 @@
+import {joint,bead,loop,shade,sides,slate,red,gold,brass,pearl,cream,wood,ice,gem,flame} from './forms.js';
+import {gaze,blush,frown,ink,sculpture} from './finish.js';
+
+const steel=0x97a2b6,flash=0xffc538;
+function ore(m,x,y,z,w,h,d,c,n=8){
+  m.ellipsoid(x,y,z,w,h,d,c,n,5);
+}
+function fissure(m,rows,tone,lava){
+  m.sweep(rows.map(([x,y,z,w])=>[x,y,z,w,tone]),6);
+  if(!m.coarse)m.sweep(rows.map(([x,y,z,w])=>[x,y,z+w*.74,w*.42,lava]),6);
+}
+function jewel(m,x,y,z,r,c){
+  m.group(x,y,z,0,()=>{
+    m.sweep([[0,-.093,0,.003,brass],[0,0,0,.092,gold],[0,.108,0,.001,brass]],4);
+    m.sweep([[0,-.068,.026,.003,brass],[0,0,.038,.062,c],[0,.072,.029,.001,cream]],4);
+  },r/.093);
+}
+function runes(m,x,y,z,r,hue){
+  const lines=[[-1,.49],[-.12,1.17],[.953,.292],[.113,-.611],[-.463,-.123],[.023,.355]];
+  m.sweep(lines.map(([u,v])=>[x+u*r,y+v*r,z,.148*r,hue]),6);
+}
+function shoulders(m,p,s,chip){
+  const {c,k}=p;
+  const tone=s.iron?0x26344d:s.effigy?0x833928:shade(c,.643);
+  m.ellipsoid(0,0,0,.317,.257,.231,tone,12,7);
+  for(const d of sides){
+    if(d<0&&chip)continue;
+    m.group(d*.226,.084,-.033,d*.274,()=>{
+      if(s.iron||s.effigy){
+        m.block(0,0,0,.341,.26,.348,c,.058);
+        if(s.iron){
+          m.rod(.076*d,.084,-.018,.113*d,.217,-.066,.067,steel,8);
+          m.rod(.096*d,.194,-.051,.146*d,.291,-.119,.084,slate,8);
+          m.rod(.137*d,.269,-.103,.148*d,.291,-.117,.087,steel,8);
+          m.block(0,.017,.128,.292,.204,.138,shade(c,1.21),.042);
+        }else{
+          m.block(d*.021,0,.149,.186,.17,.078,k,.032);
+          jewel(m,d*.021,0,.194,.096,gold);
+        }
+        return;
+      }
+      ore(m,0,0,0,.184,.157,.182,c);
+      if(s.rune){
+        for(let i=-1;i<=1;i++)m.group(.066*d,.031,.09*i,0,()=>{
+          m.sweep([[0,0,0,.053,c],[0,.114,0,.078,k],[0,.177,0,.071,0x20bcec],
+            [0,.26,0,.001,ice]],5);
+        },1-i*i*.19,.197*i,-d*.43);
+        loop(m,0,.043,.12,.127,.097,.018,gold,10);
+      }else{
+        ore(m,d*.048,.082,0,.155,.094,.148,shade(c,1.13),7);
+        fissure(m,[[-.086*d,-.071,.166,.009],[.021*d,.023,.181,.014],
+          [.089*d,.038,.154,.011],[.139*d,.122,.084,.002]],k,s.smith?0xff538e:flash);
+      }
+    },1,0,-.273*d);
+    ore(m,.117*d,-.04,.111,.17,.176,.143,c,10);
+  }
+  const belt=s.smith?0x8e4c33:s.slag?steel:s.iron?brass:s.effigy?gold:s.rune?brass:c;
+  m.frustum(0,-.169,0,.231,.262,.087,belt,11);
+  for(const d of sides)if(s.slag||s.smith||s.iron)bead(m,.144*d,-.164,.202,.027,gold);
+  if(s.smith){
+    m.block(0,-.041,.221,.34,.22,.047,0x642a28,.016);
+    for(const d of sides){
+      m.rod(.186*d,.116,.081,.128*d,-.011,.251,.018,wood,6);
+      loop(m,.128*d,-.011,.259,.033,.033,.009,brass,10);
+      m.block(d*.029,-.227,.234,.051,.137,.047,pearl,.013);
+    }
+  }
+  if(s.slag||s.molten)fissure(m,[[-.236,-.092,.176,.001],[-.153,-.106,.243,.019],[.086,-.048,.259,.023],[.163,.07,.22,.002]],k,flash);
+}
+function plate(m,p,s){
+  const {c,k,accent}=p;
+  if(s.effigy||s.iron||s.rune){
+    m.block(0,0,0,.429,.291,.351,c,.072);
+    m.block(0,-.008,.152,.363,.141,.089,ink,.036);
+    for(const d of sides){
+      const x=.085*d;
+      m.group(x,0,.203,0,()=>{
+        m.ellipsoid(0,0,0,.046,.035,.017,s.rune?ice:gold,10,6);
+        m.ellipsoid(.006*d,.011,.014,.013,.011,.006,cream,7,4);
+      },1,0,d*.532);
+      m.rod(d*.017,.038,.213,d*.171,.095,.169,.024,s.iron?steel:c,7);
+    }
+    if(s.iron){
+      m.block(0,-.103,.172,.21,.104,.129,steel,.029);
+      for(let i=-1;i<=1;i++)m.box(i*.054,-.103,.238,.021,.061,.012,ink);
+    }else{
+      for(let j=-1;j<=1;j++)m.group(.076*j,.088,-.023,0,()=>{
+        m.sweep([[0,0,0,.042,brass],[0,.089,0,.064,s.rune?k:gold],[0,.19,-.021,.001,s.rune?ice:cream]],5);
+      },1-j*j*.171,0,-j*.381);
+      jewel(m,0,.112,.164,.071,s.rune?0x34bdff:gold);
+    }
+    return;
+  }
+  const jaw=s.smith?0xd72f63:s.slag?0xc33824:0xc56e6b;
+  m.ellipsoid(0,0,0,.249,.181,.211,c,11,7);
+  ore(m,-.067,.122,-.016,.161,.074,.171,shade(c,1.164),9);
+  fissure(m,[[-.228,.061,.072,.006],[-.141,.103,.144,.018],[-.07,.093,.189,.013],
+    [.028,.143,.131,.014],[.098,.162,.072,.003]],k,s.smith?0xff6e99:flash);
+  for(const d of sides){
+    gaze(m,d*.094,.009,.198,.039,1.349,s.smith?0xfc3864:ink,.298);
+    if(!s.smith)blush(m,.159*d,-.054,.153,.053);
+  }
+  if(s.smith) {
+    for(let i=-2;i<=2;i++)m.rod(.041*i,-.062-i%2*.018,.201,.041*(i+1),-.062-(i+1)%2*.018,.19,.012,jaw,5);
+  }else if(s.slag) {
+    m.ellipsoid(0,-.061,.204,.064,.049,.016,ink,12,7);
+    m.ellipsoid(0,-.078,.217,.043,.027,.01,jaw,10,6);
+  }else frown(m,0,-.067,.2,.046);
+}
+function magnet(m){
+  const rows=[];
+  for(let i=0;i<=10;i++){
+    const a=Math.PI*i/10;
+    rows.push([Math.cos(a)*.124,0,-.123*Math.sin(a),.055,red]);
+  }
+  m.sweep(rows,7);
+  for(const d of sides){
+    m.block(.12*d,0,.052,.093,.097,.141,red,.012);
+    m.block(.12*d,0,.148,.097,.102,.064,steel,.008);
+  }
+}
+function gauntlet(m,p,s,d,chip){
+  const {c,k}=p;
+  m.rod(0,0,-.166,0,0,-.03,.101,s.slag?steel:c,9);
+  if(s.iron&&!chip)return magnet(m);
+  if(s.effigy||s.rune||s.smith){
+    m.block(0,0,0,.283,.21,.251,c,.042);
+    if(chip)return;
+    if(s.rune) {
+      m.block(0,0,.081,.249,.226,.142,k,.037);
+      runes(m,0,0,.166,.082,ice);
+    }else for(let i=-1;i<=1;i++)m.block(i*.076,.007,.112,.072,.139,.087,s.effigy?k:shade(c,1.26),.016);
+    if(s.effigy)for(let j=-1;j<=1;j++)m.box(.075*j,.012,.157,.025,.089,.009,flash);
+    return;
+  }
+  m.ellipsoid(0,0,0,.153,.132,.151,c,10,7);
+  if(chip)return;
+  if(s.slag){
+    m.group(0,0,.035,0,()=>{
+      m.frustum(0,0,0,.159,.147,.119,steel,12);
+      for(let i=0;i<8;i++)m.group(0,0,0,i*.785,()=>bead(m,0,0,.155,.016,ink));
+      m.frustum(0,.071,0,.146,.147,.036,c,12);
+      m.frustum(0,.091,0,.106,.083,.024,k,12);
+      m.ellipsoid(0,.111,0,.079,.045,.079,flash,12,8);
+    },1,1.571);
+  }else{
+    for(let i=-1;i<=1;i++)ore(m,.073*i,-.034,.094,.061,.069,.063,c,8);
+    fissure(m,[[-.149*d,.007,.009,.009],[-.067*d,.041,.127,.012],
+      [0,.033,.139,.016],[.054*d,.103,.081,.004]],k,flash);
+  }
+}
+function hammer(m,c,k){
+  m.rod(0,-.116,0,0,.424,0,.032,wood,9);
+  m.frustum(0,.278,0,.056,.056,.041,brass,8);
+  m.block(0,.425,0,.281,.229,.229,c,.057);
+  for(const d of sides){
+    m.block(0,.43,d*.119,.244,.204,.057,k,.013);
+    m.block(0,.43,d*.153,.28,.241,.066,c,.022);
+    fissure(m,[[.139,.529,d*.162,.007],[.142,.427,d*.046,.013],
+      [.139,.389,d*.076,.008],[.116,.324,d*.097,.004]],k,0xff72be);
+  }
+}
+export function construct(m,p){
+  const {key,c,k,drive,prep,step,beat}=p;
+  const s={iron:key==='iron_rain',effigy:key==='cinder_effigy',molten:key==='molten_golem',
+    rune:key==='rune_golem',slag:key==='slag_titan',smith:key==='obsidian_smith'};
+  const height=(s.molten?.398:s.slag?.486:.445)+.047*Math.abs(step)+.017*beat-.058*prep;
+  for(const d of sides) {
+    const h=.091+.091*Math.max(d*step,0),x=d*.179,z=.121*step*d;
+    const boot=chip=>{
+      m.rod(.126*d,height-.097,0,x,h,z,.096,s.iron?slate:c,8);
+      if(s.slag||s.iron)m.frustum(x,h+.074,z,.097,.105,.037,s.slag?k:steel,10);
+      m.block(x,h,z+.063,.254,.181,.297,c,.05);
+      if(!chip){
+        if(s.effigy)m.block(x,h-.054,z+.066,.252,.064,.301,gold,.013);
+        if(s.rune||s.molten)for(let j=-1;j<=1;j++)ore(m,x+.071*j,h-.012,z+.167,.051,.064,.079,c);
+        if(s.iron||s.slag)m.block(x,h,z+.204,.169,.111,.037,s.iron?steel:0x905e47,.017);
+      }
+    };
+    if(d<0&&s.effigy)joint(m,p,2,x,h,z+.066,.12,boot);else boot(false);
+  }
+  m.group(0,height,.083*drive,.182*drive-.097*prep,()=>{
+    joint(m,p,0,-.169,.039,.086,.169,chip=>sculpture(m,key+'/coat/'+c+'/'+chip,q=>shoulders(q,p,s,chip)));
+    m.group(0,.234-.051*drive+.011*beat,.062,-.117*drive,()=>{
+      sculpture(m,key+'/face/'+c,q=>plate(q,p,s));
+    },1,.166*drive);
+    const core=chip=>{
+      if(s.iron||s.effigy||s.rune){
+        jewel(m,0,-.061,.261,.113,chip?slate:s.iron?red:s.rune?ice:0x22b3ef);
+        return;
+      }
+      if(s.smith||s.slag)m.block(0,-.114,.223,.198,.158,.106,ink,.026);
+      if(chip)return;
+      if(s.smith||s.slag){
+        flame(m,0,-.19,.266,.114+.032*beat,k,p.t);
+        for(let j=-1;j<=1;j++)m.rod(.049*j,-.173,.286,.049*j,-.071,.286,.01,brass,6);
+      }else{
+        fissure(m,[[-.094,-.161,.228,.004],[-.036,-.094,.254,.012],
+          [.041,-.045,.261,.021],[.036,.018,.256,.019],[.119,.093,.221,.005]],k,gold);
+      }
+    };
+    if(!s.effigy&&!s.slag)joint(m,p,2,0,-.096,.257,.102,core);else core(false);
+    for(const d of sides){
+      const hard=d<0,slam=drive*(hard?1:.502);
+      const x=d*(.388+.046*prep-.161*slam);
+      const h=-.069+.044*step*d+.196*prep+.124*slam;
+      const z=.185-.176*prep+.371*slam;
+      const fist=chip=>{
+        m.rod(.271*d,.093,0,.391*d,h+.053,z-.179,.102,c,8);
+        m.rod(.391*d,h+.053,z-.179,x,h,z,.106,s.slag?steel:c,9);
+        m.group(x,h,z,-.219*d,()=>{
+          sculpture(m,key+'/glove/'+d+'/'+c+'/'+chip,q=>gauntlet(q,p,s,d,chip));
+          if(chip)return;
+          if(s.slag)m.sweep([[0,.02,.143,.054,flash],[.019*d,-.097,.19,.031,k],[.022*d,-.207-.043*beat,.184,.021,gold]],7);
+          if(s.smith&&hard)m.group(0,0,0,0,()=>hammer(m,c,k),1,.109+1.619*drive-.664*prep,.287);
+        },1,-.342*prep+.23*slam,(s.effigy?.743:s.iron?.512:.071)*d);
+      };
+      if(hard||s.slag)joint(m,p,hard?1:2,x,h,z,.143,fist);else fist(false);
+    }
+    if(s.slag)for(const d of sides) {
+      const x=.163*d;
+      m.frustum(x,.289,-.126,.093,.074,.324,brass,9);
+      m.frustum(x,.465,-.126,.094,.09,.053,c,10);
+      if(!p.spent)for(let i=0;i<3;i++){
+        const t=(p.t*.769+i/3+(d>0?.112:0))%1;
+        bead(m,x-.082*t,.508+.227*t,-.14-.151*t,.077*(1-t*t),0xbda9c2);
+      }
+    }
+  },1,.147*drive-.069*prep,.074*step);
+}

@@ -649,7 +649,7 @@ export class Game extends GameFields {
     // is granted. Never set for a loaded save.
     this.pendingStyleChoice = false;
     this.jobClass = null;            // one free switch for a beginner, see newcomer.js
-    this.companionCommand = 'aggressive';
+    this.companionCommand = Mercs.DEFAULT_COMPANION_COMMAND;
     this.awakening = null;
     this.mutations = null;
     this.awakeningChain = null;
@@ -1585,7 +1585,7 @@ export class Game extends GameFields {
   }
 
   /** Point the swing at the target's drawn centre, or the centre of an object tile. */
-  _swingToward(attacker, target, ability = null, planted = false) {
+  _swingToward(attacker, target, ability = null, planted = false, skillContacts = 1) {
     const mirror = attacker === this.player && this.shadowCloneActive();
     const c = attacker.renderCenter();
     const to = target.renderCenter?.() ?? { x: target.x * TILE + TILE / 2, y: target.y * TILE + TILE / 2 };
@@ -1626,7 +1626,7 @@ export class Game extends GameFields {
       // A foe directly above or below gets the correct view even if we
       // walked in sideways. Leave the movement direction alone.
       const facing = Math.abs(dx) <= 2 && Math.abs(dy) > 2 ? { dx: 0, dy: Math.sign(dy) } : attacker.facing;
-      attacker.swingAim = { target, facing, faceX: attacker.faceX, elevation: attacker.lungeDY, planted,
+      attacker.swingAim = { target, facing, faceX: attacker.faceX, elevation: attacker.lungeDY, planted, skillContacts,
         durationMs: this._attackMotion.ms, basic: this._attackMotion.basic };
     }
   }
@@ -1740,7 +1740,7 @@ export class Game extends GameFields {
         if (e.contactSound && e._launched && !this.skipPresentation && !this.backgroundProgress) {
           this.bus.emit('sfx', e.contactSound, e.target);
         }
-        this._roundImpact(e.roundId, e.gun, e.ex, e.ey, e.targetOffsetY, -e.life);
+        this._roundImpact(e.roundId, e.gun, e.ex, e.ey, e.targetOffsetY, -e.life, e.target);
       }
     }
     keepLive(this.effects, MAX_EFFECTS, this._impacts.release);   // in place, and capped
@@ -3508,7 +3508,7 @@ export class Game extends GameFields {
     const baseMax = Math.round(max * pm.str);
     // Fold together special attack + armed ability + style-weakness bonuses.
     const mods = this._offensiveMods(npc, 'melee');
-    this._swingToward(this.player, npc, mods.ability?.id);
+    this._swingToward(this.player, npc, mods.ability?.id, false, mods.ability?.hits);
     const fancy = mods.spec || mods.ability;
     const strike = (mods.off || this.player.vehicleRide) && this._handStrike(npc);
     if (!this.player.vehicleRide) this._slash(npc, fancy ? '#ffd24a' : '#eef2f6', strike);
@@ -4956,7 +4956,7 @@ export class Game extends GameFields {
     const pm = this.prayerMult();
     const mods = this._offensiveMods(npc, 'dance');
     const fancy = mods.spec || mods.ability;
-    this._swingToward(p, npc, mods.ability?.id);
+    this._swingToward(p, npc, mods.ability?.id, false, mods.ability?.hits);
     this.bus.emit('sfx', `atk:${this.weaponType() || 'whip'}`);
     const range = this.attackRange();
     const targets = mods.ability?.sweep
@@ -5414,7 +5414,7 @@ export class Game extends GameFields {
       const skill = mods.ability?.id ?? mods.spec?.id;
       const life = skill === 'thousand_blades' ? 340 : 300;
       const from = this.player.renderCenter(), to = npc.renderCenter();
-      this.effects.push({ type: 'shadowVolley', shadowClone: this.shadowCloneActive() ? this.stackBuffs.shadow_clone : null,
+      this.effects.push({ type: 'shadowVolley', anchor: npc, shadowClone: this.shadowCloneActive() ? this.stackBuffs.shadow_clone : null,
         x: from.x, y: from.y - 6, ex: to.x, ey: to.y - 8,
         skill, count: mods.ability?.hits ?? mods.spec?.hits ?? 1, attackSerial: this.player.attackSerial,
         life, maxLife: life });
@@ -5991,10 +5991,10 @@ export class Game extends GameFields {
     return rangedKind(wpn?.weaponType) ?? (wpn?.coins ? 'coin' : 'bolt');
   }
 
-  _roundImpact(roundId, gun, x, y, targetOffsetY = 0, elapsed = 0) {
+  _roundImpact(roundId, gun, x, y, targetOffsetY = 0, elapsed = 0, anchor = null) {
     const maxLife = 240;
     if (this.skipPresentation || this.backgroundProgress || elapsed >= maxLife) return;
-    this.effects.push({ type: 'roundImpact', roundId, gun, x, y, targetOffsetY,
+    this.effects.push({ type: 'roundImpact', roundId, gun, x, y, targetOffsetY, anchor,
       life: maxLife - elapsed, maxLife, instant: this._instantSkill, _showAt: 0 });
   }
 
@@ -6029,7 +6029,7 @@ export class Game extends GameFields {
       || kind === 'rescue_mesh' || kind === 'ring_flash' || kind === 'pitch_deck';
     const contact = !appearance.landed ? 0 : kind === 'arrow' ? ARROW_CONTACT_MS
       : hasContact ? 135 : magicContact(kind);
-    const shot = { type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
+    const shot = { type: 'projectile', kind, jobClass: this.jobClass, anchor: npc, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
       ...(this._instantSkill && { skillFlight: true, ability: skill?.skill?.id, burst }),
       color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,
       attackSerial: this.player.attackSerial, shotHand: this._hand === 'off' ? 'off' : 'main',
@@ -7403,21 +7403,24 @@ export class Game extends GameFields {
   openCasket(index) {
     const s = this.inventory.slotAt(index);
     if (!s || !s.id.startsWith('reward_casket_')) return;
-    const tier = CLUE_TIERS[s.id.replace('reward_casket_', '')];
+    const casket = s.id;
+    const tier = CLUE_TIERS[casket.replace('reward_casket_', '')];
     if (!tier) return;
     this.inventory.removeAt(index, 1);
-    const won = [];
+    const won = [], prizes = [];
     for (let i = 0; i < (tier.rolls || 2); i++) {
       const pick = weightedPick(tier.reward);
       const q = pick.min ? randInt(pick.min, pick.max) : 1;
       const id = Rounds.roundsForClass(pick.id, this.jobClass);
       this.inventory.add(id, q);
-      this.collection.record(`clue:${s.id.replace('reward_casket_', '')}`, pick.id, q);
+      this.collection.record(`clue:${casket.replace('reward_casket_', '')}`, pick.id, q);
+      prizes.push(id);
       won.push(`${q > 1 ? q + ' x ' : ''}${getItem(id).name}`);
     }
     this.spawnSparkle(this.player, '#ffd24a', 16);
     this.msg(`The casket contained: ${won.join(', ')}.`, 'level');
     this.banner(`<span class="big">Casket loot!</span>${won.join(', ')}`);
+    this.bus.emit('casketOpened', { casket, prizes });
     this.bus.emit('clue');
   }
 
@@ -9695,6 +9698,7 @@ export class Game extends GameFields {
     this._lockSearch = null;
     if (manualLock) this._markCombatLock(npc);
     this._tickAttack(p.action, approach);   // walk only as far as weapon reach
+    if (this.jobClass === 'merchant' && this.companionCommand === 'focus') Mercs.syncCompanionTargets(this);
     if (p.action?.npc !== npc) return false;
     this._retreatingFromAutoBattle = false;
     const queued = this.queuedAbility;
@@ -9833,6 +9837,7 @@ export class Game extends GameFields {
     this.player.hp = Math.min(this.maxHp(), this.player.hp + heal);
     this.msg(`You ${item.drink ? 'drink' : 'eat'} the ${item.name.toLowerCase()}.`);
     if (item.meal) this._eatMeal(item);
+    this.bus.emit('consumed', s.id);
     this.bus.emit('sfx', 'eat');
     this.bus.emit('hp');
   }
@@ -10550,6 +10555,7 @@ export class Game extends GameFields {
     }
     this.spawnSparkle(this.player, pot.color, 10);
     this.msg(pot.group ? `You drink the ${pot.name.toLowerCase()}. You feel stronger for ${Math.round(pot.ms / 60000)} minutes.` : `You drink the ${pot.name.toLowerCase()}.`);
+    this.bus.emit('consumed', s.id);
     this.bus.emit('sfx', 'interact:potion');
     this.bus.emit('potions');
   }
@@ -12145,6 +12151,7 @@ export class Game extends GameFields {
   /** Match the upright picture on either side of its tile, or above where the
    *  old one-row allowance ends. Closer pictures cover the ones behind them. */
   _projectedWorldTarget(x, y, tx, ty, near, contacts = null) {
+    if (this.camera.view3d) return this.camera.view3d.pick(x, y, contacts);
     const world = this.world, cam = this.camera, pj = cam.proj();
     const art = {};
     let picked, front = -Infinity, nearest = Infinity;
@@ -12254,10 +12261,17 @@ export class Game extends GameFields {
     if (!steering) {
       this.worldSelection = null;
       this.actionPulse = null;
+      if (!this.pvpScene && !this.photoMode && !this.arenaDuel) {
+        const view = this.camera.view3d;
+        if (view?.serveAt?.(x, y) || view?.activityAt?.(x, y, mouse)) return;
+      }
       if (this.ui?.readWayfindingAt?.(x, y, true) || this.ui?.modal) return;
     }
     const { x: tx, y: ty } = this.camera.screenToTile(x, y, this.world.relief);
-    if (!this.world.inBounds(tx, ty)) { if (!steering) this.ui?.readWayfindingAt?.(x, y); return; }
+    if (!this.world.inBounds(tx, ty) && !this.camera.view3d?.pick(x, y)) {
+      if (!steering) this.ui?.readWayfindingAt?.(x, y);
+      return;
+    }
     if ((touch || mouse) && this.ui?.touchTargeting?.begin) {
       this.ui.touchTargeting.begin(x, y, tx, ty, steering, mouse);
       return;
@@ -12272,7 +12286,9 @@ export class Game extends GameFields {
     };
     // Give occupied tiles the direct tap. Painted overlap (and the old
     // neighbouring-row allowance for procedural art) also counts on open tiles.
-    const picked = this._raidPick(at(ty) || this._projectedWorldTarget(x, y, tx, ty, near) || at(ty + 1));
+    const picked = this._raidPick(this.camera.view3d
+      ? this.camera.view3d.pick(x, y) || at(ty)
+      : at(ty) || this._projectedWorldTarget(x, y, tx, ty, near) || at(ty + 1));
     if (picked) {
       this.worldSelection = { ...picked, at: this.playMs, whileSteering: steering && !this._driving };
       if (picked.ref.siegeBuilding) focusBuilding(this, picked.ref);
@@ -12291,6 +12307,7 @@ export class Game extends GameFields {
   }
 
   walkOnTap(tx, ty, mouse = false) {
+    if (this.camera.view3d && !this.world.inBounds(tx, ty)) return;
     if (!this._targetControls(mouse)?.tapToMove || !this.player.alive || this.ui?.modal || this._driving ||
         Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD) return;
     const near = this.nearbyNpcs();

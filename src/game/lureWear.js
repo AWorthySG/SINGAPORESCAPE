@@ -66,7 +66,7 @@ export function lureCondition(game, key = game.fishingTackle || 'grub') {
   const left = game.lureWear?.[key] ?? max;
   const grade = stage(left, max);
   const pct = left === max ? 100 : Math.min(99, Math.ceil(100 * left / max));
-  return { left, max, pct, stock, spares: Math.max(0, stock - 1),
+  return { left, max, pct, grade, stock, spares: Math.max(0, stock - 1),
     damage: faults[grade - 1] || '', penalty: loss[grade - 1] || 0, weakness };
 }
 

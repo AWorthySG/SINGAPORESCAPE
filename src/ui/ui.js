@@ -1,3 +1,4 @@
+import { adventureGuide, visitStudio } from './adventureGuide.js';
 import { contractLabel } from '../game/raidTreasury.js';
 import { openOverseasAtlas } from './overseasAtlas.js';
 import { openOverseasQuests } from './overseasQuests.js';
@@ -203,6 +204,7 @@ import { desktopControls } from './deskPerformance.js';
 import { isInstalled } from '../pwa.js';
 import { mountInstallSetting } from './installation.js';
 import { settingCommand, SETTING_NOTES, deviceProfileControl, graphicsControl, contentPackSettings, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
+import { browserEdition, privateEdition } from '../core/privateEdition.js';
 import { mountAwayPush } from './awayPush.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
@@ -3117,7 +3119,8 @@ export class UI {
     opts.push({ label: favourite ? 'Remove from favourites' : '★ Add to favourites', fn: () => this.setBagFavourites([s.id], !favourite) });
     opts.push({ label: 'Discard', target: item.name, fn: () => this.game.discardItem(i, (n) => typeof confirm === 'function'
       && confirm(`Permanently discard ${n.toLocaleString('en-GB')} × ${qualityName(s.id, s.q)}?`)) });
-    opts.push({ label: 'Where to get', target: item.name, fn: () => openItemSourcePanel(this, s.id) });
+    const inspect=this.game.camera?.view3d?.itemType?.(s.id);
+    opts.push({ label: inspect?'Inspect in 3D & find':'Where to get', target: item.name, fn: () => openItemSourcePanel(this, s.id) });
     opts.push({ label: 'Examine', target: item.name, fn: () => this.game.msg(item.examine, 'system') });
     return opts;
   }
@@ -5150,6 +5153,8 @@ export class UI {
     </nav>
     <button type="button" class="cb-nav cb-overseas"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('skill-sailing', 40)}</span>Raid campaign</button>
     <button type="button" class="cb-nav cb-arena"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Arena · Live PvP</button>
+    <button type="button" class="cb-nav cb-local-party"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Party boss practice · Local</button>
+    <button type="button" class="cb-nav cb-local-arena"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Local Arena · 1–4 players</button>
     <section class="cb-active-skills combat-card" hidden aria-label="Skills for your equipped weapon"></section>
     <dl class="cb-metrics combat-card">
       <div class="cb-metric cb-weapon"><dt>Equipped weapon</dt><dd><span class="cb-weapon-icon" aria-hidden="true"></span><span class="cb-weapon-name"></span></dd></div>
@@ -5205,6 +5210,8 @@ export class UI {
     panel.querySelector('.cb-auto-options').addEventListener('click', () => this.openAutoSettings());
     bindSkillPreviews(panel.querySelector('.cb-active-skills'), this.game);
     panel.querySelector('.cb-arena').addEventListener('click', () => this.openArena());
+    panel.querySelector('.cb-local-arena').addEventListener('click',()=>this.openLocalMatch('arena'));
+    panel.querySelector('.cb-local-party').addEventListener('click',()=>this.openLocalMatch('party'));
     panel.querySelector('.cb-mutations')?.addEventListener('click', () => openMutations(this));
     for (const key of ['growth', 'simulator', 'dungeons', 'overseas']) {
       panel.querySelector('.cb-' + key).addEventListener('click', () => openCombatTool(this, key));
@@ -5641,7 +5648,7 @@ export class UI {
     panel.hidden = !cls;
     if (!cls) return;
     const g = this.game;
-    const key = [cls.id, weapon, mode, g.skills.combatLevel(), g.skillHaste(), cls.id === 'merchant' ? g.skills.ranged : 0,
+    const key = [cls.id, weapon, mode, !!g.camera?.view3d?.portrait, g.skills.combatLevel(), g.skillHaste(), cls.id === 'merchant' ? g.skills.ranged : 0,
       g.equipment.activeAWorthySet()?.id].join('|');
     if (panel._skillsKey === key && panel._mutations === g.mutations) return;
     panel._mutations = g.mutations;
@@ -5772,7 +5779,7 @@ export class UI {
       const key = !passive && shortcutLabel(g.shortcutBindings, ab.key);
       return `<div class="cp-row sk-row${locked ? ' locked' : ''}"><span class="cp-ic">${abilityIconHTML(ab.id, 28)}</span>`
         + `<span><span class="sk-copy"><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta sk-cost">${escapeHtml(bits.join(' · '))}</i>${timing}${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}${own ? mutationTip(g, ab) : ''}</span>`
-        + `<button type="button" class="skill-play" data-preview-class="${cls.id}" data-preview-skill="${ab.id}" aria-label="Preview ${escapeHtml(ab.name)}" aria-expanded="false">Preview</button></span></div>`;
+        + `<button type="button" class="skill-play" data-preview-class="${cls.id}" data-preview-skill="${ab.id}" aria-label="Preview ${escapeHtml(ab.name)}" aria-expanded="false">${g.camera?.view3d?.portrait ? '3D preview' : 'Preview'}</button></span></div>`;
     };
     const gear = set.find((ab) => ab.setSkill);
     const ride = vehiclePassive(cls.id);
@@ -5916,7 +5923,7 @@ export class UI {
 
   // ---------------- Settings ----------------
   startContentPack() {
-    return this._contentPackSettings.startAutoDownload();
+    return this._contentPackSettings?.startAutoDownload();
   }
 
   /** Search only reveals a setting. Even a result like Import save still
@@ -6037,7 +6044,7 @@ export class UI {
     const au = () => this.game.audio;
 
     // ---- Account: who you are, and your save ----
-    const account = sec('Account');
+    const account = sec(browserEdition ? 'Browser save' : 'Account');
     account.classList.add('set-pairs');   // its actions two to a row
     // Account and cloud save (accountui.js fills this in; its own heading is
     // hidden here, under this card's).
@@ -6138,6 +6145,16 @@ export class UI {
     });
     group.appendChild(profiles);
     index('Graphics', profiles.querySelector('select'));
+    this.viewSwitch = mk(this.game.camera.view3d ? 'Switch to 2.5D' : 'Play this character in 3D',
+      () => this.setWorldView?.(!this.game.camera.view3d));
+    this.viewSwitch.classList.add('set-wide');
+    mk('3D player guide',()=>this.openGuide3D()).classList.add('set-wide');
+    mk('Practise all classes in 3D',()=>visitStudio(this,'practice')).classList.add('set-wide');
+    mk('Save & open 3D gallery',()=>visitStudio(this,'gallery')).classList.add('set-wide');
+    const trialNote = document.createElement('p');
+    trialNote.className = 'set-hint';
+    trialNote.textContent = 'Play in 3D keeps your character and progress. Drag the camera button or middle mouse to orbit. Practice opens a separate Kampong Glam session. Press Q there to try any class.';
+    group.appendChild(trialNote);
     mk('Reset performance learning', () => {
       this.resetPerformanceLearning?.();
       this.game.msg('Automatic graphics will learn fresh settings on this device as you play.', 'system');
@@ -6175,25 +6192,29 @@ export class UI {
       try { localStorage.setItem('awa-gpu-effects', enabled ? '1' : '0'); } catch { /* Just this session. */ }
     });
     mk('Island phone', () => this.openPhone?.());
-    mk('Shared island', () => this.openSharedIsland?.());
-    mk('App updates', () => this.openAppUpdates?.());
+    if (!privateEdition) mk('Shared island', () => this.openSharedIsland?.());
+    if (!privateEdition) mk('App updates', () => this.openAppUpdates?.());
     const wakeRow = this.toggleScreenWake && row('Keep screen awake', () => !!this.game.keepScreenOn, () => this.toggleScreenWake());
     const backgroundRow = row('Background progress', () => this.game.backgroundEnabled !== false, () => {
       this.setBackgroundEnabled?.(this.game.backgroundEnabled === false);
       if (!this.game.backgroundEnabled && this.game.autoAway) this.toggleAutoAway?.();
-      autoRow.refresh();
+      autoRow?.refresh();
       refreshDevice?.();
     });
-    const autoRow = row('Automatic server handoff', () => !!this.game.autoAway && !!this.game.backgroundEnabled,
+    const autoRow = privateEdition ? null : row('Automatic server handoff', () => !!this.game.autoAway && !!this.game.backgroundEnabled,
       () => this.toggleAutoAway?.());
     mk('Training plan', () => this.openTrainingPlan());
-    mk('Last away report', () => this.openAwayReport?.());
-    mk('Continue on server', () => this.continueOnServer?.()).classList.add('set-wide');
+    if (!privateEdition) mk('Last away report', () => this.openAwayReport?.());
+    if (!privateEdition) mk('Continue on server', () => this.continueOnServer?.()).classList.add('set-wide');
     const awayHint = group.appendChild(document.createElement('p'));
     awayHint.className = 'set-hint';
-    awayHint.textContent = 'Start an automatic activity or a batch, then hand it over before closing the game. Your character can work for up to 8 hours.';
+    awayHint.textContent = browserEdition
+      ? 'Keep this tab open for background progress. Closing it stops play until you return.'
+      : privateEdition
+      ? 'Private edition · Leave the launcher running and the game tab open for background progress.'
+      : 'Start an automatic activity or a batch, then hand it over before closing the game. Your character can work for up to 8 hours.';
     this._pushCleanup?.();
-    this._pushCleanup = mountAwayPush(this, group, index);
+    this._pushCleanup = privateEdition ? null : mountAwayPush(this, group, index);
     // The tilted 2.5D camera (render/depthview.js). Its label says when it is
     // not showing although on: paused to keep a slow moment smooth, flat in
     // Automatic's lean step (phonePerformance.js autoLean), or Low graphics.
@@ -6249,7 +6270,7 @@ export class UI {
     this._refreshDisplaySettings = () => {
       refreshDevice?.();
       backgroundRow.refresh();
-      autoRow.refresh(); wakeRow?.refresh();
+      autoRow?.refresh(); wakeRow?.refresh();
       immersiveRow?.refresh();
       profiles.refresh();
       refreshDesktop?.();
@@ -6331,9 +6352,11 @@ export class UI {
     const vibHint = group.appendChild(document.createElement('div'));
     vibHint.className = 'set-hint';
     vibHint.textContent = 'Available in supported browsers. Safari on iPhone does not support vibration.';
-    heading('Downloads');
-    group.appendChild(this._contentPackSettings ||= contentPackSettings(undefined, this.game));
-    index('Downloadable content pack', this._contentPackSettings);
+    if (!privateEdition) {
+      heading('Downloads');
+      group.appendChild(this._contentPackSettings ||= contentPackSettings(undefined, this.game));
+      index('Downloadable content pack', this._contentPackSettings);
+    }
 
     // ---- Gameplay ----
     sec('Gameplay');
@@ -6345,7 +6368,7 @@ export class UI {
       const guide = group.appendChild(document.createElement('p'));
       guide.className = 'set-hint';
       const fifth = vehiclePassive(this.game.jobClass) ? 'Your vehicle is always active.' : 'Click the right stick for skill 5.';
-      guide.textContent = `Pair a standard controller, press a button and release it. Move with the left stick or D-pad. A interacts, B goes back, X attacks and Y changes target. LB, RB, LT and RT use skills 1–4. ${fifth} Merchants can click the left stick to cycle companion commands. Select uses the quick slot. Start toggles the menu. Use touch or mouse inside menus.`;
+      guide.textContent = `Pair a standard controller, press a button and release it. Move with the left stick or D-pad. Tilt the right stick to turn the 3D world camera. A interacts, B goes back, X attacks and Y changes target. LB, RB, LT and RT use skills 1–4. ${fifth} Merchants can click the left stick to cycle companion commands. Select uses the quick slot. Start toggles the menu. Use touch or mouse inside menus.`;
     }
     // Tapping the dim space around a window closes it (windowease.js); some prefer the ✕ alone.
     row('Tap outside a window to close it', () => this.game.tapClose !== false, () => toggleTapClose(this.game));
@@ -6376,6 +6399,13 @@ export class UI {
     showSettingsPage(p, this._setPage || 'Account');   // the last section chosen, kept through a rebuild
   }
 
+  openGuide3D() { adventureGuide(this); }
+  openLocalMatch(kind) {
+    const play=kind==='party'
+      ? import('../local-3d/party.js').then(m=>m.openPartyPractice({ui:this}))
+      : import('../local-3d/arena.js').then(m=>m.openLocalArena({ui:this}));
+    play.catch(()=>this.game.msg('Local match could not load. Reopen Combat and try again.','system'));
+  }
   openKeyboardGuide() { openKeyboardControls(this); }
 
   /** The save as a code to copy out. Buttons and a plain textarea, so it works
@@ -7295,7 +7325,7 @@ export class UI {
         if (still) close(); else setGameTimeout(close, 900);
       };
       const spot = this._classSpotlight(shelf, still, choose, (id) => {
-        if (!chosen) mountClassTrial(body, id, { still, onBack: () => spot.tryClass.focus({ preventScroll: true }) });
+        if (!chosen) mountClassTrial(body, id, { still, camera:g.camera, onBack: () => spot.tryClass.focus({ preventScroll: true }) });
       });
       const preview = (c, swing = true) => {
         if (chosen) return;
@@ -7351,7 +7381,7 @@ export class UI {
             + '<span class="class-preview-mark" aria-hidden="true">✓</span>';
           // The card's hero idles on its little stage (each a step out of time with the next).
           const actor = { classId: c.id, phase: (n++) * 431 };
-          new HeroStage(card.querySelector('canvas'), (w, h) => [{ actor, x: w / 2, y: h - 6, scale: Math.min(w / 68, h / 68) }], { fps: 24, still });
+          new HeroStage(card.querySelector('canvas'), (w, h) => [{ actor, x: w / 2, y: h - 6, scale: Math.min(w / 68, h / 68) }], { fps: 24, still, camera:g.camera, mode:'card' });
           card.addEventListener('click', (event) => {
             if (chosen) return;
             preview(c);
@@ -7366,7 +7396,7 @@ export class UI {
         picker.appendChild(sec);
       }
       installMatch(body, changing ? g.jobClass : null, preview,
-        (id, onBack) => mountClassTrial(body, id, { still, onBack }));
+        (id, onBack) => mountClassTrial(body, id, { still, camera:g.camera, onBack }));
       preview(changing ? CLASS_BY_ID[g.jobClass] : CLASSES[0], false);
     };
     this.openModal(changing ? 'Change your class' : 'Choose Your Class', render,
@@ -7397,7 +7427,7 @@ export class UI {
       if (!still && now > next) { swingActor(actor, now); next = now + 2300; }
       // Fit the tallest wind-up and the longest follow-through on the stage.
       return [{ actor, x: w * 0.4, y: h * 0.81, scale: Math.min(w / 122, h / 92) }];
-    }, { fps: 40, still });
+    }, { fps: 40, still, camera:this.game.camera, mode:'spot' });
     const show = (id, swing = false, picked = false) => {
       const c = CLASS_BY_ID[id];
       if (!c) return;
@@ -7826,7 +7856,7 @@ export class UI {
     const filters = this._mapFilters ??= new Set(['mrt', 'ferry', 'boss', 'bank', 'shop', 'monument']);
     let selected = focus && Number.isFinite(focus.x) && Number.isFinite(focus.y) ? focus : null;
     const showRoute = !view && !!game.travelDestination();
-    let mode = selected || showRoute ? 'terrain' : view || this._mapMode || 'atlas';
+    let mode = selected || showRoute ? 'terrain' : view || this._mapMode || (game.camera?.view3d?.portrait ? 'terrain' : 'atlas');
     const onTravel = (target, ride, fare) => this.startMapTravel(target, ride, fare);
     const terrain = () => {
       if (this._mapBase) return this._mapBase;
@@ -8133,6 +8163,25 @@ export class UI {
     if (night > 0.05) {
       ctx.fillStyle = `rgba(20,30,70,${Math.min(0.16, night * 0.2).toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
+    }
+    // Keep the map north-up for travel. The pale fan points towards the
+    // top of the playfield while the small arrow shows the hero's facing.
+    const view3d = game.camera.view3d;
+    if (view3d && !game.pvpScene) {
+      const r = Math.min(MR - 7, Math.max(22, scale * view3d.zoom * .82));
+      const arc = Math.atan2(view3d.width, 2 * view3d.focal);
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(-Math.PI / 2 - view3d.angle);
+      const fade = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      fade.addColorStop(0, 'rgba(255,255,219,.53)');
+      fade.addColorStop(1, 'rgba(247,255,224,.095)');
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, -arc, arc); ctx.closePath();
+      ctx.fillStyle = fade; ctx.fill();
+      ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(255,255,231,.88)'; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(r + 2.5, 0); ctx.lineTo(r - 4, 4.2); ctx.lineTo(r - 4, -4.2); ctx.closePath();
+      ctx.fillStyle = '#ffda74'; ctx.fill(); ctx.strokeStyle = '#15353b'; ctx.stroke();
+      ctx.restore();
     }
     const destination = game.travelDestination();
     if (walkingRoute(game.player, destination)) {

@@ -24,7 +24,29 @@ const defs = Object.entries(colours).map(([id,stops])=>{
   const strip = stops.split(' ').map((c,i)=>'<stop offset="'+[0,.32,.71,1][i]+'" stop-color="#'+c+'"/>').join('');
   return '<linearGradient id="'+id+'" x2=".18" y2="1">'+strip+'</linearGradient>'+
     '<radialGradient id="'+id+'R" cx=".38" cy=".28" r=".86">'+strip+'</radialGradient>';
-}).join('');
+}).join('')+`
+  <linearGradient id="eave" x2="0" y2="1">
+    <stop stop-color="#211c37" stop-opacity=".73"/>
+    <stop offset="1" stop-color="#371937" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="turn" x2="1" y2="0">
+    <stop stop-color="#ffebbc" stop-opacity=".5"/>
+    <stop offset=".23" stop-color="#ffeecc" stop-opacity="0"/>
+    <stop offset=".65" stop-color="#211c37" stop-opacity=".06"/>
+    <stop offset=".92" stop-color="#211c37" stop-opacity=".55"/>
+    <stop offset="1" stop-color="#1e263f" stop-opacity=".28"/>
+  </linearGradient>
+  <radialGradient id="contact" cx=".5" cy=".5" r=".5">
+    <stop stop-color="#160e25" stop-opacity=".88"/>
+    <stop offset=".76" stop-color="#201027" stop-opacity=".55"/>
+    <stop offset="1" stop-color="#351736" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="pane" x2=".18" y2="1">
+    <stop stop-color="#111d3c"/>
+    <stop offset=".35" stop-color="#23537c"/>
+    <stop offset=".72" stop-color="#4ca7b1"/>
+    <stop offset="1" stop-color="#245882"/>
+  </linearGradient>`;
 const paint = v => (v==='none' || v.startsWith('#')) ? v : 'url(#'+v+')';
 let svg;
 function shape(tag, attrs, c, w, s) {
@@ -59,6 +81,7 @@ function diamond(x,y,k=1,c='gold') {
 }
 function rail(x,y,width,c='brass') {
   rect(x,y,width,8,c,3,2.5);
+  rect(x+1,y+1,width-2,6,'turn',2,0);
   l('M'+(x+4)+' '+(y+2)+'h'+(width-11),cream,1.7);
 }
 function crown(x,y,k=1) {
@@ -107,49 +130,95 @@ function awning(x,y,n,colour) {
 // The coin badge, service bell and small stacks tie the street read together.
 function coin(x,y,r=23) {
   at(x,y,()=>{
-    oval(0,3,24,24,'bronzeR',4);
+    oval(3,6,30,31,'contact');
+    oval(0,4,24,24,'bronzeR',4);
+    for(let i=-3;i<=3;i++) at(0,3,()=>l('M0 20v3',gold,1.8),1,i*16);
     oval(0,0,24,24,'goldR',3.6);
-    oval(0,0,18,18,'none',2.4,'#904328');
-    l('M-16 -6Q-8 -21 9 -15',pearl,2.4);
+    oval(0,0,18,18,'brass',2.4,'#904328');
+    oval(1,2,16,15,'goldR');
+    l('M-20 -4Q-15 -19 -2 -20M3 -20L8 -19',pearl,2.4);
+    l('M3 20Q14 18 19 7',gold,2);
     diamond(0,0,1.38,'brass');
     diamond(0,0,.72,'night');
   },r/24);
 }
 function boothGlass(x,y,w,h) {
   at(x,y,()=>{
-    rect(0,0,110,56,'night',4,4);
-    p('M3 37V4H107V12L77 42Z','ocean',0);
-    p('M5 30L32 4H47L10 41H5ZM51 4H58L20 42H14Z','#a6ece7',0);
-    rect(5,37,100,17,'timber',0,1.5);
-    for (const x of [26,82]) {rect(x,1,5,50,'brass',0,1.9);}
-    for(const [x,n] of [[45,3],[58,5],[70,2]]) for(let i=0;i<n;i++) oval(x,49-4*i,7,3.4,'gold',1.3);
-    p('M9 47Q15 27 23 47Z','gold',1.8);
-    stud(16,37,2);
+    // Dark lintel and two reveals set the glazing behind the outer wall.
+    rect(-2,-2,114,58,'brass',4,3);
+    rect(1,1,108,50,'night',2,2);
+    p('M2 2L10 9V39L2 45Z','timber',1.5);
+    p('M108 2L100 9V39L108 45Z','bronze',1.5);
+    rect(9,8,92,34,'pane',1,2.2);
+    p('M10 28L31 9H40L10 38ZM44 9H49L16 39H11ZM64 9H74L42 39H32ZM98 9H100V14L74 39H67Z','#82d6cf',0);
+    l('M10 19H100M18 9V39M92 9V39','#213758',2);
+    l('M11 20H98','#9debe5',1.2);
+    for(const x of [26,80]) {
+      rect(x,4,6,40,'brass',1,1.9);
+      l('M'+(x+1.5)+' 8v32',cream,1.3);
+    }
+    rect(2,2,106,15,'eave',1,0);
+    // Projecting wooden counter, polished lip and cast shadows of the till.
+    rect(-4,50,118,12,'eave',1,0);
+    p('M7 39H103L117 50H-7Z','bronze',2);
+    l('M0 46H109M4 43H104','#773441',1.3);
+    oval(60,46,31,5,'contact');
+    oval(18,46,15,4,'contact');
+    for(const [x,n] of [[43,3],[58,5],[72,2]]) {
+      for(let i=0;i<n;i++) oval(x,45-4*i,7,3.4,'gold',1.3);
+      oval(x-1,48-4*n,5,1.4,cream);
+    }
+    p('M7 45Q10 42 10 40Q17 26 24 40L27 45Z','goldR',1.8);
+    stud(17,34,2.5);
+    rail(5,44,24,'timber');
     rail(-8,49,126,'bronze');
+    l('M-4 51H87M95 51H108',pearl,1.6);
   },w/110,0,h/56);
 }
 function pillar(x,y,h,c) {
   rect(x-7,y,14,h,c,2,3);
+  rect(x-6,y+1,12,h-2,'turn',1,0);
+  rect(x-6,y+7,12,9,'eave',0,0);
+  rect(x-8,y+h-13,16,7,c,2,1.8);
   l('M'+(x-3)+' '+(y+9)+'v'+(h-18),cream,2.3);
   rail(x-11,y,22);
   rail(x-11,y+h-8,22);
 }
+// Foreshortened right wall with a shaded louvre, returning cornice and plinth.
+function returnWall(x,y,h,c,trim) {
+  svg+='<g transform="translate('+x+' '+y+') skewY(-28)">';
+  rect(0,0,21,h,c,1,3.8);
+  rect(1,2,19,h-4,'turn',0,0);
+  rect(1,6,19,14,'eave',0,0);
+  rect(3,18,14,28,'night',2,1.8);
+  for(let y=21;y<44;y+=6) l('M5 '+y+'h10',trim,2.5);
+  rail(-1,-2,24,trim);
+  rail(-2,h-8,25,trim);
+  svg+='</g>';
+}
 function exchange(t) {
   switch(t) {
     case 0: // JB, white stucco and royal-blue domed pavilion
+      returnWall(169,72,104,'bronze','plaster');
       rect(24,167,152,18,'slate',6);
       rect(29,72,142,99,'plaster',4,4);
+      rect(30,72,139,23,'eave',0,0);
+      rect(44,137,112,26,'china',2,2);
       p('M40 63C34 36 68 26 99 9Q167 34 160 63Z','cobalt',4);
+      p('M40 63C34 36 68 26 99 9Q167 34 160 63Z','turn',0);
       pair(()=>{
         l('M50 56Q60 33 98 14M72 57Q75 32 99 14',gold,2.4);
+        l('M45 60H82M54 49H76','#284472',3);
         pillar(39,74,96,'china');
         rect(26,48,23,27,'china',4);
+        rect(32,54,9,15,'night',4,2);
         p('M21 49L37 32L54 49Z','cobalt');
         stud(37,32,4);
       });
       stud(100,9,6);
       rail(20,63,160);
       p('M53 124V85Q100 54 147 85V124Z','cobalt',3);
+      l('M56 85Q100 59 144 85',cream,3);
       boothGlass(53,87,94,51);
       repeat(7,64,155,12,()=>diamond(0,0,.7,'cobalt'));
       rail(22,169,156,'china');
@@ -157,42 +226,66 @@ function exchange(t) {
       break;
     case 1: // Melaka Red Square, stepped gable and white cornices
       rect(26,171,151,14,'slate',5);
-      p('M23 79L55 61L179 59L190 69V164L166 177H23Z','#813647',4);
+      p('M111 16L125 10L188 67H98Z','timber',4);
+      p('M113 16L124 11L151 36L134 45Z','brick',2);
+      l('M119 14L142 37M139 34L170 61M161 47L183 66','#ffb18e',2);
+      returnWall(166,73,103,'timber','china');
       p('M23 176V68H39V53H58V35H76V16H114V35H132V53H151V68H166V176Z','brick',4);
+      for(const [x,y,w] of [[77,21,36],[59,39,72],[40,57,110],[24,73,142]]) {
+        rect(x,y,w,11,'eave',0,0);
+        l('M'+(x+3)+' '+(y+9)+'h8m'+(w-22)+' 0h7','#f49e69',1.8);
+      }
       l('M18 71H41V55H60V37H78V18H112V37H130V55H149V71H171',ink,10);
       l('M18 71H41V55H60V37H78V18H112V37H130V55H149V71H171',cream,5);
       rail(22,77,146,'plaster');
+      rect(24,84,141,17,'eave',0,0);
       for(const x of [34,155]) pillar(x,85,84,'plaster');
+      repeat(5,54,144,19,()=>{
+        rect(0,0,14,18,'timber',2,1.8,cream);
+        rect(3,4,10,13,'brick',1,0);
+        l('M4 15V5H10','#ffb487',1.5);
+      });
       boothGlass(46,85,98,54);
-      repeat(5,56,145,19,()=>rect(0,0,14,18,'vermilion',2,1.8,cream));
       rail(15,165,160,'plaster');
       coin(95,53,20);
       wheel(176,138,.66);
       break;
     case 2: // Penang, a tiled Straits shopfront with louvred shutters
+      returnWall(171,77,95,'emerald','jade');
       rect(19,168,162,14,'jade',4);
       rect(28,37,144,131,'jade',3,4);
       p('M23 48L23 20L47 33Q69 33 100 6Q132 34 153 33L177 20V48Z','china',4);
       l('M24 24L45 37Q72 37 100 12Q130 36 156 37L176 25','#3571a8',3);
       pair(()=>{rosette(47,37,.63);pillar(36,81,87,'jade');});
       p('M31 47H169L190 77Q100 89 10 77Z','vermilion',4);
-      repeat(11,30,50,14,i=>l('M0 1L'+(i-5)*2.4+' 27','#7e2838',2.4));
+      l('M25 60H175M17 71H182','#8a3038',2.6);
+      repeat(11,30,50,14,i=>{
+        l('M0 1L'+(i-5)*2.4+' 27','#7e2838',3.4);
+        l('M3 1L'+((i-5)*2.4+3)+' 25','#ffb666',1.8);
+      });
       rail(12,76,176);
+      rect(28,84,144,22,'eave',0,0);
       boothGlass(53,85,94,56);
       pair(()=>{
         rect(15,90,26,49,'emerald');
         repeat(2,23,147,17,()=>rosette(0,0,.49));
-        for(let y=95;y<134;y+=7) l('M21 '+y+'h14','#b4f5d0',2);
+        rect(19,94,18,40,'night',1,1.5);
+        for(let y=95;y<134;y+=7) rect(20,y,16,5,'jade',1,0);
       });
       repeat(5,62,155,19,()=>rosette(0,0,.64));
       coin(100,42,21);
       break;
     case 3: // Barelang cable fan above a corrugated port cabin
       p('M20 66L55 50H184V155L160 178H20Z','slate',4);
+      returnWall(160,68,110,'slate','vermilion');
       rect(19,69,141,107,'ocean',6,4);
+      rect(21,78,137,19,'eave',1,0);
       rect(18,149,145,29,'vermilion');
-      repeat(10,27,151,14,()=>l('M0 2V21','#882139',3));
-      repeat(3,166,81,6,()=>l('M0 1V66','#8dabc3',2));
+      repeat(10,27,151,14,()=>{
+        l('M0 2V21','#882139',3);
+        l('M3 2V18','#ffa273',2);
+      });
+      for(const x of [22,154]) rect(x,78,6,72,'steel',1,2);
       for(const x of [21,42,65,120,141,166]) l('M89 13L'+x+' 65',ink,3);
       p('M59 73L82 4H96L117 73H104L89 26L74 73Z','china',4);
       rect(10,61,161,17,'vermilion',4);
@@ -205,13 +298,19 @@ function exchange(t) {
       rail(17,171,144,'steel');
       break;
     case 4: // Penyengat ochre pavilion, sea-green ridges, fretwork
+      returnWall(170,64,95,'bronze','emerald');
+      rect(32,156,137,14,'night',1,2);
       pair(()=>{pillar(49,146,41,'timber');pillar(25,147,33,'bronze');});
       rect(29,58,142,94,'gold',3,4);
+      rect(31,62,138,32,'eave',0,0);
       rect(23,139,155,22,'emerald');
       repeat(6,39,150,24,()=>diamond(0,0,.78));
       pillar(42,68,78,'emerald');pillar(158,68,78,'emerald');
       boothGlass(55,83,90,49);
       p('M9 61Q41 44 57 21H144Q159 46 191 61Z','emerald',4);
+      p('M9 61Q41 44 57 21H144Q159 46 191 61Z','turn',0);
+      l('M42 39H159M31 50H170','#184552',2.5);
+      l('M41 41H158M31 52H170','#78ca9b',1.8);
       pair(()=>l('M23 59Q51 48 66 25M51 59L80 24',gold,3));
       p('M50 24L100 -2L150 24Z','gold',3);
       rail(44,18,112,'jade');
@@ -221,9 +320,13 @@ function exchange(t) {
       coin(100,48,20);
       break;
     case 5: // Riau crossing finials, songket diamond band, timber stilts
+      returnWall(170,73,91,'timber','bronze');
       rect(26,150,148,25,'timber');
       repeat(5,37,173,31,()=>rect(-5,-7,10,18,'bronze'));
       rect(29,58,142,97,'bronze',3,4);
+      rect(31,81,138,24,'eave',0,0);
+      rect(43,136,114,22,'timber',2,2);
+      l('M46 137H154M47 155H153','#e99c58',2);
       pair(()=>pillar(40,79,83,'vermilion'));
       boothGlass(52,82,96,51);
       rail(17,158,166);
@@ -231,6 +334,9 @@ function exchange(t) {
       p('M9 38Q100 71 191 38L178 82H22Z','vermilion',4);
       pair(()=>{l('M13 45L24 76H48',gold,3);crossing(16,43,.54);});
       p('M37 78Q65 48 100 7Q133 48 163 78Z','emerald',4);
+      p('M100 7Q133 48 163 78H100Z','leaf',1.8);
+      l('M77 41H123M64 56H136M50 70H150','#134156',3);
+      l('M77 44H123M64 59H136M50 73H150','#80ca96',1.8);
       l('M40 78L100 15L160 78',gold,4);
       crossing(100,12);
       awning(29,76,3,'gold');awning(143,76,3,'gold');
@@ -248,6 +354,8 @@ function sign(t) {
       rect(71,164,58,16,'steel',3);
       p('M11 55H61Q100 20 139 55H189V121H137Q100 141 63 121H11Z','cobalt',5);
       rect(18,62,164,52,'night',10,2.8,gold);
+      l('M23 78Q23 67 32 67H166Q176 67 176 78','#162340',4);
+      l('M32 109H168','#7594ac',2);
       crown(100,45,1.35);
       pair(()=>{stud(27,88,4);stud(89,156,3);});
       break;
@@ -256,6 +364,8 @@ function sign(t) {
       p('M17 121V50H48V39H73V24H127V39H152V50H183V121Z','brick',5);
       l('M14 51H48V40H72V25H128V40H152V51H186',cream,5);
       rect(26,61,148,48,'#77293a',5,2.5,cream);
+      rect(28,63,144,13,'eave',3,0);
+      l('M31 105H169','#ef9563',1.8);
       rail(11,115,178,'china');
       wheel(100,41,.96);
       break;
@@ -267,6 +377,7 @@ function sign(t) {
       for(const x of [47,150]) l('M'+x+' 32v32',ink,5);
       p('M22 56H168L186 86L168 117H22Z','timber',4);
       p('M29 64H165L177 86L165 108H29Z','night',2.5,gold);
+      l('M32 104H162L172 86','#7098a8',2);
       rosette(10,27,1.06);
       for(const x of [43,149]) {
         stud(x,118,6,'rubyR');
@@ -279,6 +390,7 @@ function sign(t) {
       rect(70,163,60,18,'slate');
       p('M25 53H176L203 88L174 124H25L-3 88Z','ocean',5);
       p('M29 62H172L191 88L172 114H29L9 88Z','night',2.8,cream);
+      l('M34 109H169L183 88','#6698bf',2.4);
       pair(()=>l('M31 77L20 88L31 99',gold,4));
       oval(100,42,26,26,'vermilion',4);
       oval(100,42,20,20,'night',2);
@@ -288,6 +400,8 @@ function sign(t) {
       pair(()=>{pillar(37,73,98,'timber');rect(24,161,26,14,'bronze');});
       rect(17,54,166,67,'emerald',8,4);
       rect(25,62,150,52,'night',6,2.6,gold);
+      rect(27,64,146,16,'eave',2,0);
+      l('M33 110H166','#7594ac',2);
       p('M6 51L59 22H139L194 51Z','emerald',4);
       pair(()=>l('M23 49L68 25M55 49L80 25',cream,2.8));
       rail(47,17,106);
@@ -300,6 +414,8 @@ function sign(t) {
       rect(76,162,48,16,'bronze');
       p('M0 35Q99 77 200 35L182 69V118Q100 151 18 118V69Z','vermilion',4);
       rect(16,62,168,52,'night',8,3,gold);
+      rect(18,64,164,14,'eave',4,0);
+      l('M24 110H176','#7594ac',2);
       pair(()=>{crossing(17,40,.86);stud(25,87,4);});
       crossing(100,44,1.27);
       repeat(5,64,124,18,()=>diamond(0,0,.74));
@@ -317,6 +433,9 @@ function base(c) {
 function glass(x,y,k=1,c='slate') {
   at(x,y,()=>{
     p('M-25 -15L-16 27H16L25 -15Z','glowR',4);
+    p('M-25 -15L-16 27H16L25 -15Z','turn',0);
+    p('M-22 -11H22L20 1H-20Z','eave',0);
+    l('M-14 -4L-11 10',pearl,3);
     l('M-8 -16L-5 28M9 -16L6 28','#a45728',2.5);
     p('M-31 -14L0 -39L31 -14Z',c,4);
     l('M-17 -17L0 -32L16 -18',gold,2.8);
@@ -355,7 +474,9 @@ function lamp(t) {
         l('M100 48Q64 16 36 39L48 21M47 35V59',ink,8);
         l('M97 46Q60 19 39 37',gold,3);
         oval(47,81,25,30,'rubyR',3.8);
+        oval(47,81,24,29,'turn');
         oval(47,81,15,30,'none',2.4,gold);
+        l('M31 67L27 76M27 85L29 92',cream,2.5);
         l('M47 55V105M24 80H70','#ffcb64',2.4);
         rail(33,49,28);
         rail(33,105,28);
@@ -367,6 +488,8 @@ function lamp(t) {
     case 3:
       p('M78 58L65 174H135L122 58Z','china',4);
       p('M76 76L125 85L128 111L73 102ZM70 128L131 137L133 161L67 152Z','vermilion',2.8);
+      p('M78 58L65 174H135L122 58Z','turn',0);
+      rect(80,59,41,15,'eave',0,0);
       l('M119 68L128 164','#7b3944',4);
       rect(77,16,46,43,'glowR',4);
       p('M68 20L100 -1L132 20Z','vermilion',4);
@@ -384,6 +507,8 @@ function lamp(t) {
       base('emerald');
       rail(83,112,34);
       p('M68 39Q100 12 132 39V82L109 105H91L68 82Z','glowR',4);
+      p('M68 39Q100 12 132 39V82L109 105H91L68 82Z','turn',0);
+      rect(70,44,60,17,'eave',0,0);
       l('M68 78L100 90L132 78M80 37L85 83L97 104M120 37L115 83L103 104','#925034',3.6);
       p('M59 40Q95 20 100 0Q107 21 141 40Z','emerald',4);
       rail(56,37,88);
@@ -395,6 +520,8 @@ function lamp(t) {
       pillar(100,82,79,'bronze');
       base('timber');
       p('M73 38H127L120 99H80Z','glowR',4);
+      p('M73 38H127L120 99H80Z','turn',0);
+      rect(77,49,46,17,'eave',0,0);
       l('M82 44L100 84L118 44M80 85L100 60L120 85','#b05236',3.4);
       p('M46 19Q100 44 154 19L133 49H67Z','vermilion',4);
       p('M67 47L100 7L133 47Z','emerald',3);
@@ -437,6 +564,8 @@ function planter(t) {
   switch(t) {
     case 0:
       p('M33 103Q24 141 72 161L67 179Q100 194 133 179L128 161Q176 142 167 103Z','china',4);
+      p('M33 103Q24 141 72 161L67 179Q100 194 133 179L128 161Q176 142 167 103Z','turn',0);
+      oval(100,114,69,23,'contact');
       rail(62,170,76,'cobalt');
       oval(100,104,73,17,'cobalt',4);
       pair(()=>{l('M47 125Q69 142 80 130M55 141Q66 151 76 152','#204982',4);});
@@ -451,6 +580,8 @@ function planter(t) {
       p('M20 99L33 169L153 180L181 155L190 98Z','brick',4);
       p('M154 116L189 99L180 155L153 180Z','#883448',3);
       p('M15 93L151 104L190 80V103L154 125L15 114Z','plaster',3.5);
+      p('M26 115L154 127V143L30 132Z','eave',0);
+      l('M155 119L184 101','#b97654',4);
       l('M35 155L143 165',cream,4);
       repeat(4,51,139,27,()=>diamond(0,0,1.08,'china'));
       wheel(92,140,1.06);
@@ -462,6 +593,8 @@ function planter(t) {
       break;
     case 2:
       p('M57 92C74 123 20 127 74 181Q100 190 126 181C181 127 126 123 143 92Z','china',4);
+      p('M57 92C74 123 20 127 74 181Q100 190 126 181C181 127 126 123 143 92Z','turn',0);
+      oval(100,114,40,13,'contact');
       oval(100,96,51,14,'cobalt',4);
       rail(61,109,78,'jade');
       rail(66,174,68,'cobalt');
@@ -476,11 +609,13 @@ function planter(t) {
       break;
     case 3:
       p('M1 94Q123 118 197 79L171 153Q137 185 52 171Z','ocean',4);
+      p('M1 94Q123 118 197 79L171 153Q137 185 52 171Z','turn',0);
       p('M5 100Q126 124 194 86L187 106Q127 140 18 117Z','vermilion',3);
       l('M37 143Q107 160 177 135',cream,5);
       for(const x of [66,105,144]) {
         oval(x,133,13,13,'steel',3);
         oval(x,133,8,8,'night',1);
+        l('M'+(x-4)+' 133l4 -4','#9be4ef',2);
       }
       anchor(107,132,.53);
       rail(51,171,106,'bronze');
@@ -498,6 +633,8 @@ function planter(t) {
       }
       l('M40 113Q100 129 160 113M49 151Q100 166 151 151',ink,11);
       l('M40 113Q100 129 160 113M49 151Q100 166 151 151','#27875b',6);
+      p('M34 88L52 162Q100 184 148 162L166 88Z','turn',0);
+      oval(100,96,60,18,'contact');
       oval(100,90,69,16,'bronze',4);
       p('M46 92C12 -20 189 -24 154 91','none',11);
       l('M46 92C12 -20 189 -24 154 91',gold,5);
@@ -510,6 +647,8 @@ function planter(t) {
     case 5:
       pair(()=>{rect(31,126,19,52,'bronze',3);rail(25,168,30);});
       p('M4 83Q94 136 196 83L166 154Q98 170 34 154Z','timber',4);
+      p('M4 83Q94 136 196 83L166 154Q98 170 34 154Z','turn',0);
+      l('M30 127Q96 160 170 127M37 150Q98 165 163 150','#532738',2.7);
       l('M11 94Q97 137 189 94',gold,6);
       pair(()=>{crossing(17,92,.91);diamond(48,134,.83);diamond(71,139,1);});
       diamond(100,142,1.36,'vermilion');

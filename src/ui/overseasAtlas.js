@@ -1,3 +1,6 @@
+import { tableOfStreets } from './raidTable.js';
+import { reliefMap } from './reliefMap.js';
+import { selectedView } from './destinationModel.js';
 import { raidTreasureId } from '../data/raidTreasures.js';
 import { featuredRaids, treasureChance, victorySeals } from '../game/raidTreasury.js';
 import { setGameInterval, clearGameTimer } from '../core/loop-controller.js';
@@ -326,6 +329,7 @@ function openPillageTargets(ui, raid) {
       if (target.raidResident || target.raidWatch) goToRaidPerson(g, target);
       else goToRaidBuilding(g, target);
     };
+    const updatePlan = tableOfStreets(ui,root,raid.place,buildings,raid.tier,{raid,attack,focus});
     const updateWatch = watchRoster(root, g, raid, attack);
     const update = siegeCatalogue(root, raid.place, buildings, raid.tier, focus, attack, raid.residents);
     const refresh = () => {
@@ -334,6 +338,7 @@ function openPillageTargets(ui, raid) {
         : raid.razed + '/' + buildings.size + ' razed';
       const label = EXPEDITION_TIERS[raid.tier].name + ' · ' + progress;
       if (header.textContent !== label) header.textContent = label;
+      updatePlan?.();
       updateWatch();
       update();
     };
@@ -390,6 +395,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
     const sack = button(modes, 'pillage', 'Pillage · Extra loot', () => chooseMode(true));
     const recovery = node(board, 'p', 'recovery');
     const detail = node(board, 'div', 'detail');
+    const model = selectedView(detail, game);
     const portrait = node(detail, 'img', 'portrait');
     portrait.alt = '';
     const caption = node(detail, 'div', 'caption');
@@ -444,6 +450,9 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       const best = record ? ' · Best ' + (record.secured || 0) + '/3 · ' + (record.best / 1000).toFixed(1) + 's' : '';
       planLabel.textContent = (pillage ? 'Siege plan & loot' : 'Raid plan & objectives') + ' · ' + EXPEDITION_TIERS[tier].name + ' · Up to ' + raidCoins(game, tier, 3, pillage) + ' coins' + best;
       planBody.replaceChildren();
+      const buildings = new Map();
+      if(pillage||game.camera?.view3d)for(const obj of world.objects)if(obj.portTown===place.id&&obj.sight)buildings.set(obj.sight,obj);
+      tableOfStreets(ui,planBody,place,buildings,tier,{pillage,focus:focus?.portTown===place.id&&focus.sight});
       const relic = raidTreasureId(place);
       const weekly = featuredRaids(game).find(row => row.place === place);
       if (weekly) {
@@ -475,9 +484,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
         node(wave, 'span', 'wave-at', pillage ? at + ' razed' : 'After street ' + at);
         node(wave, 'strong', 'wave-count', count + (count === 1 ? ' guard' : ' guards'));
       }
-      const buildings = new Map();
       if (pillage) {
-        for (const obj of world.objects) if (obj.portTown === place.id && obj.sight) buildings.set(obj.sight, obj);
         node(planBody, 'p', 'reward', 'Guards and residents have ' + Math.round((PILLAGE_DEFENDER_HP - 1) * 100) + '% more HP. On victory, earn ' + PILLAGE_KILL_XP_PERCENT + '% of standard kill XP for each one you defeated.');
         node(planBody, 'p', 'tactics', 'Destroy the watchtower, ' + buildings.get('watchtower').def.name + ', to delay reinforcements by 3 seconds. Raze a street guard’s post to stun that guard for 3 seconds. Use weapons, skills, rams or torches.');
         node(planBody, 'p', 'tactics', 'Residents call nearby guards for help. The original patrol and residents are optional. Choose guards, buildings or residents as your Auto Battle priority.');
@@ -491,7 +498,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       for (const [district, foe] of [place.mini, place.defender, place.boss].entries()) {
         const task = raidTask(place, district);
         const row = node(planBody, 'div', 'street');
-        const target = buildings.get(siegeRoles(place)[district])?.def.name || place.districts[district];
+        const target = pillage && buildings.get(siegeRoles(place)[district])?.def.name || place.districts[district];
         node(row, 'strong', 'street-name', (district + 1) + ' · ' + target + ' · ' + foe[1]);
         node(row, 'span', 'task', (pillage ? 'Optional · ' : '') + task.name + ' · ' + task.instruction + '. ' + task.effect + '.');
       }
@@ -507,7 +514,11 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
     const list = node(root, 'div', 'list');
     list.setAttribute('role', 'group');
     list.setAttribute('aria-label', 'Destinations');
-    let selected, entries = [];
+    let selected, entries = [], relief;
+    const questMarker = () => {
+      const step = overseasGoal(game, selected?.questId);
+      return step && { at: step, name: step.title, questId: step.id };
+    };
 
     function position(el, { x, y }) {
       el.style.left = (100 * (x + .5) / world.width) + '%';
@@ -516,6 +527,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
 
     function refresh() {
       if (game.world !== world || !selected) return;
+      relief?.travel();
       const background = ui._mapBase || ui._minimapTerrain();
       if (background && painted !== background) {
         terrain.width = background.width;
@@ -584,6 +596,8 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
 
     function choose(place) {
       selected = place;
+      relief?.refresh(false);
+      model?.(place);
       name.textContent = place.name;
       for (const entry of entries) {
         entry.row.setAttribute('aria-pressed', String(place === entry));
@@ -634,6 +648,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       list.replaceChildren();
       list.scrollTop = 0;
       entries = overseasPlaces(game, layer);
+      relief?.refresh();
       let district;
       for (const entry of entries) {
         if (entry.district && district !== entry.district) {
@@ -641,7 +656,7 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
           node(list, 'h3', 'district', district);
         }
         const { town, name } = entry;
-        const row = entry.row = button(list, 'row', '', () => choose(entry));
+        const row = entry.row = button(list, 'row', '', () => { choose(entry); relief?.centre(entry); });
         icon(row, entry);
         const text = node(row, 'span', 'label', name);
         if (town) entry.status = node(text, 'small', 'status');
@@ -677,7 +692,18 @@ export function openOverseasAtlas(ui, back = null, focus = null) {
       difficulty.selectedIndex = focus.tier;
       previewRaid();
     }
-    const timer = setGameInterval(refresh, 500);
-    ui.modal.leaveArena = () => clearGameTimer(timer);
+    relief = reliefMap(game, chart, {
+      selected: () => selected, read: () => entries, countryWide: !focus,
+      choose: p => p.at ? choose(p) : selectTile(p), selectTile,
+      goal: () => game.travelDestination(), event: questMarker,
+      enter: () => { if (!walk.hidden && !walk.disabled) walk.click(); },
+    });
+    let timer = setGameInterval(refresh, 500);
+    ui.modal.leaveArena = () => { clearGameTimer(timer); timer = null; relief?.destroy(); };
+    ui.modal.resume = () => {
+      if (timer == null) timer = setGameInterval(refresh, 500);
+      relief?.resume();
+      refresh();
+    };
   }, { back });
 }

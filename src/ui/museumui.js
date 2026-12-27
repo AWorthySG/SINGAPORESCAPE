@@ -3,6 +3,7 @@
 // gives it all. A finished set pays coins and XP, earns its Collection log
 // title and makes relics a little likelier (src/game/archaeology.js). Uses the
 // skill guide's card styles, one card a set: two wide on a big screen, one on a phone.
+import { museumGallery } from './museumGallery.js';
 import { getItem } from '../data/items.js';
 import { itemIconSVG } from '../render/icons.js';
 import { museumSets, donateAll, setsDone } from '../game/archaeology.js';
@@ -39,9 +40,10 @@ export function museumHTML(game) {
 }
 
 export function openMuseum(ui, npc = null) {
-  const g = ui.game;
+  const g = ui.game, gallery = {};
   const render = (body) => {
     body.innerHTML = museumHTML(g);
+    museumGallery(ui,body,gallery);
     body.querySelector('[data-give]')?.addEventListener('click', () => { donateAll(g); render(body); });
     const opts = document.createElement('div');
     opts.className = 'dialogue-options';

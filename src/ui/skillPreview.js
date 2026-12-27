@@ -1,6 +1,8 @@
 // A player can study a move without equipping another class, using an
 // ability, spending supplies, or starting a fight. Use the world renderer
 // directly so scrubbing backwards never creates gameplay events.
+import { studyControls } from './moveStudy.js';
+import { turnModel } from './turnModel.js';
 import { requestGameFrame } from '../core/loop-controller.js';
 import { ABILITY_BY_ID, vehiclePassive } from '../data/abilities.js';
 import { classAttackArt, skillFlourish } from '../data/classAttackArt.js';
@@ -45,6 +47,7 @@ function preview(button, game, skill, cls) {
   const canvas = view.querySelector('canvas'), ctx = canvas.getContext('2d');
   const control = view.querySelector('button'), slider = view.querySelector('input');
   const gear = loadout(game, cls, skill);
+  const equippedHere = game.jobClass === cls && game.currentAbilities().includes(skill);
   const mounted = vehiclePassive(cls);
   const demo = mounted?.id === skill.id;
   const calm = game.reduceMotion || prefersReducedMotion();
@@ -78,7 +81,8 @@ function preview(button, game, skill, cls) {
   const ammo = kind === 'arrow' && quiver?.qty > 0 && isArrow(quiver.id) ? quiver.id : null;
   const rodTip = kind === 'rod_hook' ? {} : null;
   const releases = [];
-  const duration = demo ? 1800 : 1250;
+  const staged=!!game.camera?.view3d?.portrait;
+  const duration = staged ? 1710 : demo ? 1800 : 1250;
   // Leave the end of the clip for the spell's impact. Reduced motion
   // starts on a visible spell frame, including the blade entering from above.
   const travel = spell ? Math.min(.31, (1 - peak) * .58) : 0;
@@ -118,7 +122,36 @@ function preview(button, game, skill, cls) {
     }));
   }
 
+  let angle=attacks?.053:-.344;
+  let study;
+  const subject={type:'lesson',classId:cls,move:skill,action:demo?'attack':skill.id,
+    target:!!attacks,effects:true,variant:0,period:duration*.001,roundId,ammo,
+    volley:{kind,magic:spell}};
+  function seek(at){
+    playing=false;
+    u=Math.max(0,Math.min(1,at));
+    last=null;
+    paintSoon();
+  }
+  if (staged) {
+    canvas.removeAttribute('aria-hidden');
+    canvas.height=390;
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label',skill.name + ' in 3D. Drag or press the arrow keys to rotate.');
+    turnModel(canvas,angle,value=>{ angle=value; paintSoon(); });
+    study=studyControls(view,subject,equippedHere,seek,paintSoon);
+  }
   function draw() {
+    slider.value = String(Math.round(1000 * u));
+    const label = playing ? 'Pause' : u >= 1 ? 'Replay' : 'Play';
+    if (control.textContent !== label) control.textContent = label;
+    if(study){
+      subject.phase=u;
+      const shown=!!game.camera?.view3d?.portrait?.(ctx,{classId:cls,subject,
+        worn:equippedHere,gear,time:u*duration/1000,yaw:angle,tilt:.222});
+      study.show(shown);
+      if(shown)return;
+    }
     const anim = sampleActiveSkill(skill.id, u, info);
     const time = u * duration;
     if (kind) {
@@ -163,9 +196,6 @@ function preview(button, game, skill, cls) {
         }
       });
     }
-    slider.value = String(Math.round(1000 * u));
-    const label = playing ? 'Pause' : u >= 1 ? 'Replay' : 'Play';
-    if (control.textContent !== label) control.textContent = label;
   }
 
   function tick(now) {
@@ -176,9 +206,9 @@ function preview(button, game, skill, cls) {
       control.textContent = 'Play';
       return;
     }
-    if (!heroReady(cls)) return paintSoon();
+    if ((!study || !game.camera?.view3d?.portrait) && !heroReady(cls)) return paintSoon();
     if (playing && last != null) {
-      u = Math.min(1, u + Math.min(75, now - last) / duration);
+      u = Math.min(1, u + Math.min(75, now - last) * (study?.speed ?? 1) / duration);
       if (u >= 1) playing = false;
     }
     last = now;
@@ -188,13 +218,9 @@ function preview(button, game, skill, cls) {
   function paintSoon() {
     if (!pending) { pending = true; requestGameFrame(tick); }
   }
-  slider.oninput = () => {
-    playing = false;
-    u = Number(slider.value) / 1000;
-    paintSoon();
-  };
+  slider.oninput = () => seek(Number(slider.value) / 1000);
   control.onclick = () => {
-    if (!playing && u >= 1) { u = 0; info.variant++; releases.length = 0; }
+    if (!playing && u >= 1) { u = 0; if(!study)info.variant++; releases.length = 0; }
     playing = !playing;
     last = null;
     paintSoon();
@@ -219,7 +245,7 @@ export function bindSkillPreviews(container, game) {
       if (open.nextElementSibling?.classList.contains('skill-view')) open.nextElementSibling.remove();
       open.setAttribute('aria-expanded', 'false');
       open.setAttribute('aria-label', 'Preview ' + ABILITY_BY_ID[open.dataset.previewSkill].name);
-      open.textContent = 'Preview';
+      open.textContent = game.camera?.view3d?.portrait ? '3D preview' : 'Preview';
     }
     if (open === button) return;
     button.textContent = 'Close preview';

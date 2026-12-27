@@ -356,6 +356,7 @@ export class Enchanting {
     const K = GLYPH_KINDS[c.kind];
     this.game.msg(`${was ? `Your ${getItem(was.id).name.toLowerCase()} fades. ` : ''}You snap the ${getItem(s.id).name.toLowerCase()} for ${CHARM_MS / 60000} minutes. ${this.effectText(c.kind)}.`, 'level');
     this._flair(K.color, 12);
+    glyphNote(this.game,this.game.player,c.kind);
     this.game.bus?.emit('sfx', 'interact:potion');
     this.game.bus?.emit('potions');
     this.game.bus?.emit('enchanting');
@@ -397,6 +398,7 @@ export class Enchanting {
       if (kind === 'venom') this.game.addHitsplat?.(npc, 0, { text: 'Poisoned!', tint: GLYPH_KINDS.venom.color });
     }
     this._burning.add(npc);
+    glyphNote(this.game,npc,kind);
   }
 
   _expireBurns(npc) {
@@ -462,6 +464,23 @@ export function glyphMod(game, kind) {
 }
 
 // ---------------- In a fight ----------------
+// Only signal a resolved effect. Repeated stacks and rapid extra attacks
+// share a marker. The renderer does not roll against glyph chances again.
+function glyphNote(game,entity,kind) {
+  if(!entity||!game.camera?.view3d||!game.effects||game.skipPresentation||game.backgroundProgress||game._instantSkill)return;
+  let slot=0;
+  for(let i=game.effects.length-1;i>=0;i--){
+    const e=game.effects[i];
+    if(e.type!=='glyphNote'||e.entity!==entity||e.life<=0)continue;
+    if(e.kind===kind)return;
+    slot|=1<<e.slot;
+  }
+  const free=[0,1,2,3].find(i=>(slot&(1<<i))===0);
+  if(free==null)return;
+  const fx={type:'glyphNote',entity,kind,...center(entity),slot:free,life:567,maxLife:567};
+  game.effects.push(fx);
+  return fx;
+}
 const center = (e) => (e?.renderCenter ? e.renderCenter() : { x: (e?.x || 0) * TILE + TILE / 2, y: (e?.y || 0) * TILE + TILE / 2 });
 
 /** A blow of yours (`dmg`, in the foe's own units) has landed on `npc`: Ember,
@@ -478,12 +497,16 @@ export function onPlayerHit(game, npc, dmg) {
       const extra = Math.round(dmg * F.brittle * P.frost);
       if (extra >= 1) { npc.takeDamage(Math.min(npc.hp, extra)); game.addHitsplat?.(npc, extra, { tint: GLYPH_KINDS.frost.color, aoe: true }); }
     }
-    if (roll() < C.frost && npc.hp > 0) game._slowFoe?.(npc, F.ticks + Math.round(P.frost / 3));
+    if (roll() < C.frost && npc.hp > 0) {
+      game._slowFoe?.(npc, F.ticks + Math.round(P.frost / 3));
+      if(npc.slowTicks>0)glyphNote(game,npc,'frost');
+    }
   }
   if (P.storm && npc.hp > 0 && roll() < C.storm) storm(game, npc, Math.max(1, Math.round(dmg * GLYPH_FX.storm.share * P.storm)));
   if (P.venom && npc.hp > 0 && roll() < C.venom) game.enchanting.burn(npc, dmg * GLYPH_FX.venom.share * P.venom / GLYPH_FX.venom.secs, 'venom');
   // Echo: the blow rings out again, a violet ring round the foe.
   if (P.echo && npc.hp > 0 && roll() < C.echo) {
+    glyphNote(game,npc,'echo');
     const d = Math.min(npc.hp, Math.max(1, Math.round(dmg * GLYPH_FX.echo.share))), col = GLYPH_KINDS.echo.color;
     npc.takeDamage(d);
     game.addHitsplat?.(npc, d, { tint: col, aoe: true });
@@ -510,6 +533,7 @@ export function onPlayerHit(game, npc, dmg) {
  *  nearest other foe within reach, and a flash between them. */
 function storm(game, npc, spark) {
   const col = GLYPH_KINDS.storm.color;
+  const arc=glyphNote(game,npc,'storm');
   npc.takeDamage(Math.min(npc.hp, spark));
   game.addHitsplat?.(npc, spark, { tint: col, aoe: true });
   if (!game._instantSkill && game.effects) {
@@ -525,6 +549,7 @@ function storm(game, npc, spark) {
     bd = d; other = n;
   }
   if (!other) return;
+  if(arc)arc.jump=other;
   const d = Math.min(other.hp, game._aoeShare ? game._aoeShare(spark, npc, other) : spark);
   other.takeDamage(d);
   game.addHitsplat?.(other, d, { tint: col, aoe: true });
@@ -555,6 +580,7 @@ export function onPlayerHurt(game, npc, dmg, blow = dmg) {
     npc.takeDamage(Math.min(npc.hp, back));
     game.addHitsplat?.(npc, back, { tint: GLYPH_KINDS.riposte.color, aoe: true });
     game.addHitsplat?.(game.player, 0, { text: 'Riposte!' });
+    glyphNote(game,npc,'riposte');
     game.spawnSparkle?.(npc, GLYPH_KINDS.riposte.color, 4);
     if (npc.hp <= 0) game.killNpc?.(npc);
   }
@@ -565,6 +591,7 @@ export function onPlayerHurt(game, npc, dmg, blow = dmg) {
 /** Quake: the ground shakes round you. Every foe within reach takes a share of
  *  the blow (in its own units) and, unless it is a boss, is stunned a moment. */
 function quake(game, blow, power) {
+  glyphNote(game,game.player,'quake');
   const F = GLYPH_FX.quake, p = game.player, col = GLYPH_KINDS.quake.color, c = center(p);
   if (game.effects) game.effects.push({ type: 'ring', x: c.x, y: c.y - 4, color: col, life: 520, maxLife: 520, r0: 8, r1: 44 });
   game.addHitsplat?.(p, 0, { text: 'Quake!' });

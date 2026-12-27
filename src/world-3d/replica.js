@@ -1,0 +1,178 @@
+import {mantle} from '../preview-3d/models/mantles.js';
+import {jewellery} from '../preview-3d/models/jewels.js';
+import {shield} from '../preview-3d/models/shields.js';
+import {jacketShape,hem,pairOfGloves,pairOfBoots} from '../preview-3d/models/apparel.js';
+import {headpiece} from '../preview-3d/models/hats/gear.js';
+import {slingBag,keyFob,steeringWheel} from '../preview-3d/models/driverGear.js';
+import {focus,orb,censer} from '../preview-3d/models/foci.js';
+import {archedBow} from '../preview-3d/models/bows.js';
+import {fan,shuriken,gauntlet} from '../preview-3d/models/handwear.js';
+import {heavyWeapon} from '../preview-3d/models/blades.js';
+import {patternFor} from './items/patterns.js';
+import {revolver,scopeRifle,serviceCarbine} from '../preview-3d/models/firearms.js';
+// Replicas live on their own mesh. They cannot change either hand or the
+// character's saved outfit. Reuse the action rig at rest, leaving off arms.
+import { CLASSES } from '../data/classRoster.js';
+import { TRAIL_BY_ITEM } from '../data/hiddenTrails.js';
+import { keepsake } from './trails/finds.js';
+import { ITEMS } from '../data/items.js';
+import {grimoire,creel} from '../preview-3d/models/offhand.js';
+import {quiverRack} from '../preview-3d/models/fieldGear.js';
+import { wield } from '../preview-3d/classPoses.js';
+import { Mesh } from '../preview-3d/mesh.js';
+import { implementInHand } from '../preview-3d/models/tools.js';
+import { leather, gold, steel, sides } from '../preview-3d/models/figure.js';
+import { pigment,seedOf } from './groves.js';
+import { finish } from './kit.js';
+import { toolArt } from './items/tools.js';
+import { finds, findColour, setInlay } from './items/inlay.js';
+import { supply, supplyKind } from './items/stock.js';
+
+const grips=new Map(CLASSES.map(c=>[c.weapon,c.id]));
+const gems=[0x27ddea,0xb841ce,0x1bb276,0xff5458,0x3b6cef,0xffa341,0x58ccaf];
+const family={plate:0x6684ab,robes:0x7c42b6,leather:0xb4714a,hide:0x308569,dancewear:0xde4768};
+const gemColour=id=>/ruby|garnet|fire|blood/.test(id)?0xf53945:/jade|emerald/.test(id)?0x2ee18b:
+  /sapphire|sea|water/.test(id)?0x248cec:/diamond|ice|frost/.test(id)?0x96f6ff:gems[seedOf(id)%gems.length];
+function trophyWeapon(m,eq,c,g,pattern) {
+  const cls=eq.weaponType==='fan'?'dancer':eq.weaponType==='monk_gloves'?'monk':grips.get(eq.weaponType);
+  if(!cls)return false;
+  const gun={pistoler:revolver,sniper:scopeRifle,ns_regular:serviceCarbine}[cls];
+  if(gun){
+    m.group(0,0,0,1.561,()=>gun(m,pattern),1,cls==='pistoler'?-.127:-.23);
+  }else if(['rogue','corsair','swordsman','knight','samurai','gladiator','berserker','juggernaut','paladin','lancer','halberdier'].includes(cls)){
+    const profile=['berserker','juggernaut','halberdier'].includes(cls);
+    m.group(0,0,0,profile?1.446:.199,()=>heavyWeapon(m,cls,pattern),1,profile?-.561:0,profile?0:.79);
+  }else if(cls==='archer'||cls==='ranger'){
+    m.group(0,0,0,1.697,()=>archedBow(m,cls==='ranger',.352,.045,cls==='ranger'?-.314:-.289,pattern),1,-.561);
+  }else if(eq.weaponType==='fan'){
+    m.group(0,0,0,.114,()=>fan(m,1.274,pattern),1,-.092,.168);
+  }else if(cls==='ninja'){
+    m.group(0,0,0,.376,()=>shuriken(m,.26,pattern),1,1.278,.307);
+  }else if(cls==='monk'||cls==='brawler'){
+    m.group(0,0,0,1.133,()=>gauntlet(m,1,eq.weaponType,false,pattern),1,-.341);
+  }else if(cls==='fisher'||cls==='hawker'||cls==='firefighter'||cls==='policeman'){
+    const tilt=cls==='fisher'?-.487:cls==='policeman'?-.337:cls==='hawker'?.287:-.234;
+    m.group(0,0,0,1.391,()=>implementInHand(m,cls,{kit:{pattern},t:0,ready:0,time:0,active:0,release:0}),1,tilt);
+  }else if(cls==='wizard'||cls==='sorcerer'){
+    m.group(0,0,0,.264,()=>focus(m,cls==='wizard',1.2,pattern),1,-.144,.658);
+  }else if(cls==='priest')orb(m,1.2,0,pattern);
+  else if(cls==='zealot')censer(m,.242,0,pattern);
+  else if(cls==='grab_driver')keyFob(m,pattern);
+  else if(cls==='bus_captain')steeringWheel(m,pattern);
+  else if(cls==='delivery_rider')slingBag(m,pattern);
+  else{
+    const p={id:cls,kit:{main:c,pattern,dual:false,armed:true,shield:false,weaponType:eq.weaponType},trim:g,time:0,t:0,
+      ready:0,release:0,active:0,stride:0,tuck:0,hit:0,total:1,side:-1,slot:null};
+    if(CLASSES.find(x=>x.id===cls)?.weaponName||['merchant','priest','zealot'].includes(cls))
+      implementInHand(m,cls,p);
+    else wield(m,p);
+  }
+  return !!m.count;
+}
+function armour(m,id,eq) {
+  switch(eq.slot) {
+    case 'head':return headpiece(m,patternFor(id));
+    case 'body':return jacketShape(m,patternFor(id),true);
+    case 'legs':return hem(m,patternFor(id),true);
+    case 'feet':return pairOfBoots(m,patternFor(id));
+    case 'hands':return pairOfGloves(m,patternFor(id));
+    case 'shield': {
+      const p=patternFor(id);
+      if(p.tome)return grimoire(m,p);
+      if(p.box)return creel(m,p);
+      if(p.quiver)return quiverRack(m,p);
+      return shield(m,p);
+    }
+    case 'ring':
+    case 'amulet': return jewellery(m,patternFor(id),eq.slot==='ring');
+    case 'cape': {
+      const p=patternFor(id);
+      return m.group(0,0,0,Math.PI,()=>mantle(m,'novice',{time:1,walk:0},p.shadow,p.c,p.edge,p));
+    }
+
+  }
+}
+
+function arrows(m,c,edge) {
+  for(let i=-1;i<=1;i++){
+    m.group(.106*i,0,0,0,()=>{
+      m.frustum(0,0,0,.021,.028,.875,leather,6);
+      m.frustum(0,-.452,0,0,.057,.154,c,5);
+      for(const d of sides)m.ellipsoid(d*.031,.335,0,.044,.099,.021,edge,6,4);
+    },1,0,-.146*i);
+  }
+}
+function cartridges(m,rifle,c,accent) {
+  for(let j=-1;j<=1;j++){
+    m.group(j*.233,0,0,0,()=>{
+      const z=rifle?.264:.133;
+      m.frustum(0,-z,0,.092,.092,.046,gold,12);
+      m.frustum(0,.001,0,.089,.082,2*z-.021,0xcd8540,12);
+      if(rifle)m.frustum(0,z,0,.082,.056,.076,gold,11);
+      m.frustum(0,z+.059,0,rifle?.056:.08,rifle?.053:.08,.083,c,12);
+      m.frustum(0,z+.109,0,rifle?.054:.081,rifle?.05:.074,.026,accent,12);
+      if(rifle)m.frustum(0,z+.192,0,.051,0,.152,c,12);
+      else m.ellipsoid(0,z+.112,0,.074,.069,.074,c,12,6);
+    },1,0,-.161*j);
+  }
+}
+
+export const canDisplayItem=id=>{
+  const it=ITEMS[id];
+  return !!(TRAIL_BY_ITEM.has(id)||it?.equip||it?.roundKind||it?.tags?.includes('ammo')||(it&&supplyKind(id,it)));
+};
+function make(id,damage){
+  const item=ITEMS[id],eq=item?.equip;
+  if(!canDisplayItem(id))return;
+  const m=new Mesh();
+  m.rack=true;
+  const pattern=patternFor(id);
+  const c=finish(id)||pigment(item.color,family[eq?.family]||steel);
+  const find=finds.get(item.fieldMaterial);
+  const gem=pattern?.gem||(find?findColour(find):gemColour(item.fieldBase||id));
+  const trail=TRAIL_BY_ITEM.get(id);
+  if(trail)keepsake(m,trail.id);
+  else if(item.roundKind) cartridges(m,item.roundKind==='rifle',c,gem);
+  else if(!eq&&supplyKind(id,item)) supply(m,id,item,supplyKind(id,item),damage);
+  else if(!eq||eq.slot==='ammo')arrows(m,c,gem);
+  else if(item.tool)toolArt(m,item.fieldBase||id,item);
+  else if(eq.slot==='weapon')trophyWeapon(m,eq,c,gem,pattern);
+  else armour(m,id,eq);
+  if(!m.count)return;
+  if(item.fieldBase)setInlay(m,item);
+  // Normalise a copy for a shared display case. A pike and a signet have
+  // very different origins in their hand coordinates.
+  const a=m.buffer;
+  const lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
+  for(let i=0;i<a.length;i+=9)for(let j=0;j<3;j++){
+    lo[j]=Math.min(lo[j],a[i+j]);hi[j]=Math.max(hi[j],a[i+j]);
+  }
+  const k=Math.max(...hi.map((x,i)=>x-lo[i]));
+  if(!Number.isFinite(k)||k<=0)return;
+  const mid=hi.map((x,i)=>(x+lo[i])/2);
+  for(let i=0;i<a.length;i+=9)for(let j=0;j<3;j++)a[i+j]=(a[i+j]-mid[j])/k;
+  return a.slice();
+}
+const models=new Map();
+let count=0;
+export function itemShape(id,damage=0) {
+  const key=damage?id+'@'+damage:id;
+  let shape=models.get(key);
+  if(shape)models.delete(key);
+  else{
+    shape=make(id,damage);
+    if(!shape)return false;
+    count+=shape.length;
+    while(models.size&&(count>1240000||models.size>=64)){
+      const first=models.keys().next().value;
+      count-=models.get(first).length;models.delete(first);
+    }
+  }
+  models.set(key,shape);return shape;
+}
+export function replica(m,id,damage=0) {
+  const shape=itemShape(id,damage);
+  if(!shape)return false;
+  m.append(shape);
+  return true;
+}

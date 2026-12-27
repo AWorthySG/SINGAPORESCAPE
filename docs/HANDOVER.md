@@ -150,9 +150,11 @@ The published site is `_site/`, made by **`node tools/build-site.mjs`**: the
 game bundled with esbuild into hashed files in `js/`, one joined stylesheet,
 and `index.html` / `sw.js` pointed at them. The source stays unbundled.
 
-- `main` publishes through `.github/workflows/deploy.yml` (GitHub Pages) and
-  Vercel (`vercel.json`'s `buildCommand`; Vercel serves adventure.a-worthy.com).
-  Both run the script.
+- The 3D browser edition at `adventure-3d.a-worthy.com` uses a separate
+  [static build and direct upload](3d-adventure.md#browser-saves-on-a-static-host).
+  The hosted account game remains at `adventure.a-worthy.com`. Automatic
+  Vercel builds are disabled in `vercel.json`. GitHub Pages still has its
+  own `.github/workflows/deploy.yml` workflow for pushes that allow CI.
 - **Release branches** (`codex/pages-release-NNN`, which rewrite `deploy.yml`
   to publish a pinned SHA) must build the same way. Their build job:
 
@@ -198,9 +200,8 @@ and `index.html` / `sw.js` pointed at them. The source stays unbundled.
   - the test files that cover your area.
 
   Skip the full suite unless a change touches game rules. Skip the balance
-  tests (`npm run test:balance`, which is off by default). Merge as soon as
-  the work is done, and batch merges where sensible: every merge to `main` is
-  one Vercel build.
+  tests (`npm run test:balance`, which is off by default). Batch authorised
+  changes where sensible. See the publishing notes above for hosting details.
 - When a full check is wanted, "Merge when done" means: get CI green on all 8 shards, squash-merge, confirm
   the "Test & Deploy" run on `main` is green, then report back with a short
   plain-English checklist and a screenshot or two.

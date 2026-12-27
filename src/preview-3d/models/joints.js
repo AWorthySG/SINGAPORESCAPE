@@ -1,0 +1,32 @@
+import {wornRing} from './jewels.js';
+import {handGear,shoulder} from './apparel.js';
+import { bend, sleeve, fingerless } from './sleeves.js';
+
+export function ease(t, a, b) {
+  const v = Math.min(1, Math.max(0, (t - a) / (b - a)));
+  return v * v * (3 - 2 * v);
+}
+
+export function arm(m, side, hand, trim, pose) {
+  if(m.rack)return;
+  // Bring the elbow out when a hand crosses in front of the body. This keeps
+  // the supporting arm visible under the bowstring and the rifle fore-end.
+  const [x,y,z] = hand;
+  const turn=m.stance?.turn||0;
+  const c=Math.cos(turn),s=Math.sin(turn);
+  const base=[side*.431*c+.03*s,.671,.03*c-side*.431*s];
+  const elbow=pose||bend(base,hand,side);
+  sleeve(m,side,base,elbow,hand,trim);
+  if(m.attire?.mail)m.group(0,0,0,turn,()=>shoulder(m,side,m.attire.mail));
+  const ring=side<0&&m.attire?.signet;
+  const u=elbow[0]-x,v=elbow[1]-y,w=elbow[2]-z;
+  const yaw=Math.atan2(u,w),pitch=Math.atan2(Math.hypot(u,w),v);
+  // Keep the outside of the knuckle facing the outside of the arm. Without
+  // this twist an upright casting arm flips its ring when crossing vertical.
+  const twist=-Math.atan2(Math.sin(yaw)*Math.cos(pitch),Math.cos(yaw));
+  m.group(x,y,z,yaw,()=>m.group(0,0,0,twist,()=>{
+    if(m.attire?.bracers)handGear(m,side,m.attire.bracers);
+    else fingerless(m,side,trim,ring);
+    if(ring)wornRing(m,ring,side);
+  }),1,pitch);
+}

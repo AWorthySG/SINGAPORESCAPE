@@ -1,3 +1,4 @@
+import { showModel } from './modelViewer.js';
 import { PARADE_LIGHTS, PARADE_PAGE, PARADE_TITLE, PARADE_BY_NPC, PARADE_ROUTE } from '../data/parade.js';
 import { getItem } from '../data/items.js';
 import { regionalMonster } from '../game/regionalLevels.js';
@@ -91,9 +92,79 @@ export function paradeClick(button, game) {
   }
   scene.querySelector('.parade-spot').outerHTML = spotlight(game, hunt, message);
   const spot = scene.querySelector('.parade-spot');
+  if(scene.dispatchEvent)scene.dispatchEvent(new CustomEvent('paradepick',{detail:hunt}));
   if (tradeLight) {
     spot.querySelector('[data-trade-light]:enabled, [role="status"]')?.focus({ preventScroll: true });
-  } else if (spot.getBoundingClientRect().top >= scene.querySelector('.parade-tree').getBoundingClientRect().bottom) {
+  } else if (!scene.querySelector('.parade-tree').hidden && spot.getBoundingClientRect().top >= scene.querySelector('.parade-tree').getBoundingClientRect().bottom) {
     spot.scrollIntoView({ block: 'nearest' });
   }
+}
+
+// Keep the accessible button tree and existing trade actions as the source
+// of selection. The 3D view consumes the same events as the flat diagram.
+export function mountParadeTree(wrap, game) {
+  const diagram=wrap.querySelector('.parade-tree');
+  if(!diagram||!game?.camera?.view3d?.portrait)return;
+  const scene=diagram.closest('.parade-scene');
+  const buttons=Array.from(diagram.querySelectorAll('[data-bulb]'));
+  const active=buttons.find(b=>b.getAttribute('aria-pressed')==='true');
+  const h=PARADE_BY_NPC.get(active?.dataset.bulb);
+  if(!h)return;
+  const subject={
+    type:'parade',name:h.name,index:PARADE_ROUTE.indexOf(h),id:h.id,light:h.light,
+    lit:PARADE_ROUTE.map(o=>lit(game,o)),mode:'fir',
+    modes:[['fir','Tree'],['lamp','Light'],['keeper','Keeper']],
+  };
+  function choose(i){
+    const hunt=PARADE_ROUTE[i];
+    if(!hunt)return;
+    const button=buttons.find(b=>b.dataset.bulb===hunt.id);
+    if(button)paradeClick(button,game);
+  }
+  const view=showModel(diagram,game,subject,{
+    animate:true,square:true,interval:66,angle:0,tilt:.112,
+    onTap:i=>{if(i!=null)choose(i);},caption:'Drag to rotate. Select a light to find its keeper.',
+  });
+  if(!view)return;
+  const {root,canvas,spin}=view;
+  const chooser=document.createElement('select');
+  chooser.setAttribute('aria-label','Find a keeper on the tree');
+  PARADE_ROUTE.forEach((entry,i)=>{
+    chooser.add(new Option((subject.lit[i]?'✓ ':'')+entry.name,String(i)));
+  });
+  chooser.value=String(subject.index);
+  chooser.onchange=()=>{spin.face(0);choose(Number(chooser.value));};
+  const controls=document.createElement('div');
+  controls.className='model-controls';
+  controls.append(chooser);
+  root.prepend(controls);
+  const hint=scene.querySelector('.parade-hint');
+  const flip=document.createElement('button');
+  flip.type='button';
+  const diagramMode=flat=>{
+    root.hidden=flat;
+    diagram.hidden=!flat;
+    if(hint)hint.hidden=!flat;
+    flip.textContent=flat?'Use 3D tree':'Show light chart';
+    flip.setAttribute('aria-pressed',String(flat));
+  };
+  flip.onclick=()=>diagramMode(!root.hidden);
+  const toggles=document.createElement('div');
+  toggles.className='model-controls';
+  toggles.append(flip);
+  root.after(toggles);
+  diagramMode(false);
+  scene.addEventListener('paradepick',e=>{
+    const hunt=e.detail;
+    subject.id=hunt.id;
+    subject.name=hunt.name;
+    subject.light=hunt.light;
+    subject.index=PARADE_ROUTE.indexOf(hunt);
+    subject.bounds=null;
+    subject.lit[subject.index]=lit(game,hunt);
+    chooser.value=String(subject.index);
+    canvas.setAttribute('aria-label',hunt.name+' in 3D. Drag to turn.');
+    if(root.hidden)spin.face(0);
+    else view.draw();
+  });
 }

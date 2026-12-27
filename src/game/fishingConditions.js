@@ -29,6 +29,13 @@ export function fishingBite(game, def, tackleId = game.fishingTackle || 'grub') 
   const ms = game.playMs || 0;
   const hour = game.gameHour?.() ?? (ms % DAY_CYCLE_MS) * 24 / DAY_CYCLE_MS;
   const { wet, tide: { low } } = fieldForecast(ms);
+  const wear = game.lureWear?.[tackleId] && lureCondition(game, tackleId);
+  return biteAt(def, tackleId, { hour, wet, low, wear });
+}
+
+// Forecast and technique viewer share the same table. Model conditions
+// explicitly so a preview cannot advance a clock or wear a player's lures.
+export function biteAt(def, tackleId, { hour, wet, low, wear }) {
   const period = hour < 5 || hour >= 19 ? 'Night' : hour < 7 ? 'Dawn' : hour < 17 ? 'Day' : 'Dusk';
   const time = period === 'Day' ? 0 : period === 'Night' ? 2 : 1;
   const water = def?.water === 'saltwater' ? 2 : def?.water === 'brackish' ? 1 : 0;
@@ -41,7 +48,6 @@ export function fishingBite(game, def, tackleId = game.fishingTackle || 'grub') 
     { name: weather, pct: pattern.weather[wet] },
   ];
   if (tide) factors.push({ name: tide, pct: pattern.tide[low ? 0 : 1] });
-  const wear = game.lureWear?.[tackleId] && lureCondition(game, tackleId);
   if (wear?.penalty && wear.stock) factors.push({ name: wear.damage, pct: -wear.penalty });
   const pct = factors.reduce((sum, factor) => sum + factor.pct, 0);
   return { mult: 1 + pct / 100, pct, weather, period, tide, factors };

@@ -1,0 +1,210 @@
+// Small street-trade props, anchored at the point the character holds.
+import {bead,badge,brass,gleam,ink,leather,loop,pearl,rigid,sides,silver,steel,stroke,tau} from './figure.js';
+import {binding,inlay,crest,petal} from './etching.js';
+import {flower,leaves} from './headwear.js';
+const red=0xed412e,green=0x41c470,celery=0x82ac2b,teal=0x1c7d76,pink=0xf36e94,buff=0xf8b96f;
+export function durian(m,r=.121,husk=0x9dba2e){
+  m.group(0,0,0,0,()=>{
+    m.ellipsoid(0,0,0,.116,.132,.116,husk,10,6);
+    for(let i=0;i<9;i++)for(const j of [-1,0,1])m.group(0,0,0,i*.698+.283*j,()=>{
+      m.frustum(0,.122,0,.044,0,.082,i%2?husk:0xcbd637,5);
+    },1,1.571+j*.713);
+    m.rod(0,.11,0,.04,.201,0,.023,leather);
+  },r/.121);
+}
+export function basket(m,p){
+  m.lathe([[-.086,.147,.129,brass],[-.038,.174,.157,0xe8a441],[.116,.204,.184,leather],[.152,.206,.187]],12);
+  for(let i=0;i<4;i++)m.frustum(0,-.037+.044*i,0,.179+i*.009,.18+i*.009,.013,i%2?brass:buff,14);
+  for(let i=0;i<12;i++)m.group(0,0,0,tau*i/12,()=>m.rod(0,-.067,.164,0,.13,.202,.012,buff,5));
+  for(let i=-2;i<=2;i++){
+    const y=.175+.026*Math.abs(i);
+    leaves(m,.064*i,y,.024,.886);
+    flower(m,.072*i,y+(i%2?.061:0),.121,.071,i%2?(p?.gem||0xffb640):pink);
+    flower(m,.06*i,y+.091,-.041,.056,i%2?0xfff5d4:red);
+    m.rod(.06*i,.084,.009,.06*i,y+.086,-.037,.008,teal,5);
+  }
+  if(p){
+    for(const d of sides)m.group(0,.091,.187*d,d===1?0:Math.PI,()=>{
+      petal(m,0,0,.03,.046,.097,p.c,d*.87);
+      petal(m,0,0,.03,.066,.128,p.c,-d*1.12);
+      inlay(m,0,0,.067,.033,p);
+    });
+  }
+}
+function wok(m,p,k){
+  rigid(m,'wok:'+p.id,m=>{
+    m.rod(0,0,-.136,0,0,.165,.037,leather,8);
+    for(const z of [-.119,.098])m.rod(0,0,z,0,0,z+.022,.047,p.edge,8);
+    m.block(0,.004,.173,.104,.049,.112,p.c,.014);
+    m.group(0,.012,.438,0,()=>{
+      m.lathe([[-.121,0,0,p.shadow],[-.102,.131,.131,p.c],[-.043,.23,.23,p.c],[.019,.297,.297,p.edge],
+        [.056,.301,.301,p.shine],[.055,.277,.277,ink],[-.06,.15,.15,ink],[-.09,0,0]],18,true);
+      m.group(0,.026,.333,0,()=>loop(m,0,0,0,.095,.052,.013,p.c,11),1,Math.PI/2);
+      for(const d of sides)for(const f of sides)bead(m,d*.032,.011,.266*f,.012,p.shine);
+      m.group(0,-.122,0,0,()=>crest(m,0,0,0,.086,p),1,Math.PI/2);
+    });
+  });
+  // Tossed ingredients follow an arc above the pan and return to it.
+  const flight=k*(2-k);
+  m.group(0,.013,.438,0,()=>{
+    for(let i=-2;i<=2;i++){
+      const z=.059*Math.sin(i*3.52)+.105*flight;
+      const y=-.038+Math.abs(i)*.014+flight*(.263+.081*Math.cos(i*3));
+      m.group(.071*i,y,z,1.756*i,()=>{
+        if(i%2){
+          m.block(0,0,0,.081,.052,.067,buff,.009);
+          m.box(0,.027,0,.079,.006,.064,gleam);
+        }else{
+          m.ellipsoid(0,0,0,.081,.034,.049,i===0?red:green,8,4);
+          m.rod(0,0,0,0,.042,.039,.009,celery,5);
+        }
+      },1,k*5+i);
+    }
+  });
+}
+function distaff(m,p,k){
+  const yarn=p.id==='tailor'?pink:p.c;
+  m.frustum(0,.173,0,.107,.111,.197,yarn,13);
+  for(let j=0;j<10;j++)m.frustum(0,.089+j*.018,0,.114,.114,.008,j%3?p.shine:p.shadow,13);
+  for(const y of [.069,.282])m.frustum(0,y,0,.135,.132,.028,p.edge,13);
+  m.frustum(0,.299,0,.046,.043,.012,ink,9);
+  m.rod(-.096,.003,.051,.108,.52,0,.012,silver,6);
+  loop(m,.116,.525,0,.016,.038,.007,p.shine,7);
+  m.curve([[0,.126,.107,.008,yarn],[-.121,.191,.173,.008],[-.1,.412,.096+.089*k,.008],[.116,.525,0,.007],
+    [.26,.439,.082,.007]],6);
+  inlay(m,0,.175,.116,.042,p);
+}
+function clippers(m,p,k,r){
+  for(const d of sides)m.group(0,.088,0,0,()=>{
+    loop(m,0,-.097,.025*d,.054,.067,.014,p.shadow,11);
+    m.rod(0,-.043,.024*d,0,.056,.021*d,.024,p.c,7);
+    m.sweep([[0,.019,.021*d,.023,p.c],[.011*d,.112,.021*d,.031],[.022*d,.298,.021*d,.014],[.014*d,.405,.021*d,0]],6);
+    m.tri([-.017*d,.061,.05*d],[-.008*d,.263,.041*d],[.014*d,.405,.021*d],p.shine);
+    if(d===-1)m.curve([[0,-.151,-.026,.012,p.edge],[-.03,-.185,-.026,.01],[-.076,-.186,-.028,.007]],5);
+  },1,0,d*(.421+.116*r-.413*k));
+  bead(m,0,.088,.021,.036,p.edge);
+  inlay(m,0,.088,.056,.027,p);
+}
+function fishing(m,p,t,k,r,slot){
+  // A line runs off the drum through each guide, including a bending tip.
+  m.sweep([[0,-.239,0,.036,p.shadow],[0,.244,0,.032,p.c],[0,.574,0,.024],
+    [0,.997,.054-.131*r,.018],[0,1.276,.123-.276*r+.104*k,.009]],8);
+  binding(m,0,0,0,.043,.182,p);
+  m.frustum(0,-.214,0,.045,.047,.039,p.edge,9);
+  const line=[[0,.176,.094],[0,.576,.042],[0,.997,.086-.131*r],[0,1.276,.145-.276*r+.104*k]];
+  for(let i=1;i<line.length;i++)m.group(...line[i],0,()=>loop(m,0,0,0,.033-i*.005,.039-i*.005,.007,p.edge,7),1,Math.PI/2);
+  stroke(m,line,.004,pearl,4);
+  m.rod(-.071,.147,.048,.079,.147,.048,.062,steel,12);
+  for(const d of sides){
+    m.rod(.043*d,.147,.048,.088*d,.147,.048,.083,p.shadow,12);
+    m.rod(.083*d,.147,.048,.092*d,.147,.048,.067,p.c,12);
+    m.group(.094*d,.147,.048,d*Math.PI/2,()=>crest(m,0,0,0,.048,p));
+  }
+  const angle=t*tau*(slot==='X'||slot==='B'?2:1);
+  const y=.147+.077*Math.sin(angle),z=.048+.077*Math.cos(angle);
+  m.rod(.094,.147,.048,.109,y,z,.012,p.edge,6);
+  m.rod(.109,y,z,.181,y,z,.024,p.shadow,8);
+  if(t<.53||t>.976){
+    m.rod(...line[3],.028,.794,.254,.005,pearl,4);
+    m.rod(.028,.719,.254,.028,.892,.254,.012,ink,6);
+    m.ellipsoid(.028,.806,.254,.046,.062,.046,red,9,6);
+    m.frustum(.028,.793,.254,.046,.048,.024,pearl,9);
+    m.frustum(.028,.841,.254,.044,.039,.013,p.edge,9);
+    m.curve([[.028,.729,.254,.007,silver],[.028,.694,.254,.007],[.051,.675,.254,.006],[.069,.706,.254,.004]],5);
+  }
+}
+function cane(m,p){
+  m.frustum(0,.181,0,.029,.043,.644,p.shadow,10);
+  binding(m,0,.01,0,.047,.184,p);
+  m.frustum(0,-.143,0,.034,.043,.047,p.c,8);
+  m.frustum(0,.441,0,.045,.093,.128,p.c,10);
+  for(const y of [.335,.357,.489])m.frustum(0,y,0,y>.45?.09:.05,y>.45?.093:.051,.014,p.edge,10);
+  m.ellipsoid(0,.559,0,.094,.098,.096,p.gem,11,7);
+  for(const d of sides)m.curve([[d*.041,.408,0,.023,p.edge],[d*.119,.511,0,.019],[d*.11,.583,0,.016],
+    [d*.173,.653,0,.008]],6);
+  inlay(m,0,.538,.093,.041,p);
+  badge(m,0,.574,.092,.04,gleam);
+}
+function bell(m,p){
+  m.curve([[-.129,-.163,0,.039,p.c],[-.155,-.064,0,.039],[-.102,0,0,.037],
+    [.102,0,0,.037],[.155,-.064,0,.039],[.129,-.163,0,.039]],9);
+  m.lathe([[-.441,0,0,p.shadow],[-.431,.109,.095,p.shadow],[-.346,.181,.15,p.c],[-.236,.201,.178,p.c],
+    [-.166,.143,.125,p.edge],[-.119,.081,.067,p.c],[-.116,0,0]],13,true);
+  for(const d of sides)m.group(0,-.262,.168*d,d===1?0:Math.PI,()=>{
+    m.ellipsoid(0,0,0,.089,.084,.016,p.shadow,11,4);
+    crest(m,0,0,.018,.065,p);
+  });
+}
+function kopi(m,p,k){
+  m.rod(-.114,-.027,0,.263,.062,0,.024,p.c,7);
+  m.rod(-.096,-.023,0,.103,.024,0,.036,p.shadow,8);
+  m.frustum(.341,-.069,0,.069,.138,.264,pearl,12);
+  for(let j=0;j<6;j++)m.group(.341,0,0,j*tau/6,()=>m.rod(0,-.193,.068,0,.055,.139,.006,buff,4));
+  m.frustum(.341,.077,0,.148,.15,.04,p.c,12);
+  m.frustum(.341,.094,0,.13,.131,.013,leather,12);
+  m.frustum(.341,-.213,0,.031,.073,.037,0x9e5333,9);
+  for(const d of sides)bead(m,.341+.053*d,.104,.012,.022,brass);
+  m.group(.341,.078,0,0,()=>{for(let j=0;j<5;j++)m.group(0,0,0,j*tau/5,()=>bead(m,0,0,.147,.015,p.edge));});
+  if(k>.141)m.ellipsoid(.341,-.247,0,.011,.037*k,.011,leather,5,4);
+}
+function boba(m,p,time,k){
+  m.frustum(0,.107,0,.088,.119,.278,0xe3a36f,14);
+  m.frustum(0,.079,0,.109,.116,.084,p.c,14);
+  m.frustum(0,.246,0,.129,.129,.033,p.shadow,14);
+  m.ellipsoid(0,.261,0,.121,.047,.121,p.shine,13,5);
+  for(let i=0;i<14;i++){
+    const y=(i%2)*.034-.006+.079*k*(.5+.5*Math.sin(time*8+i));
+    const a=i*tau/14+.26*k;
+    bead(m,(.085+.119*y)*Math.cos(a),y,(.085+.119*y)*Math.sin(a),.021,ink);
+  }
+  m.rod(0,.267,0,.046,.444,0,.023,p.edge,8);
+  m.rod(.046,.443,0,.047,.448,0,.016,p.shadow,7);
+  inlay(m,0,.081,.115,.046,p);
+}
+function crate(m,p){
+  m.block(0,-.099,0,.532,.077,.338,leather,.017);
+  for(const d of sides){
+    for(const f of sides)m.block(.234*f,-.021,.134*d,.048,.226,.051,p.c,.009);
+    for(const y of [-.081,.026]){
+      m.block(0,y,d*.174,.562,.076,.033,y<0?brass:buff,.009);
+      m.block(d*.278,y,0,.026,.071,.332,brass,.008);
+      for(const f of sides)bead(m,f*.233,y,d*.19,.011,p.edge);
+    }
+    m.group(.116*d,.09,0,d*.731,()=>durian(m,.112,d===1?0x9fb36b:celery),1,0,-d*.237);
+    m.group(0,-.022,.193*d,d===1?0:Math.PI,()=>{
+      m.block(0,0,0,.149,.103,.022,p.c,.009);
+      crest(m,0,0,.014,.041,p);
+    });
+  }
+}
+function sack(m,p){
+  m.lathe([[-.492,0,0,brass],[-.473,.131,.136,brass],[-.388,.216,.181,0xc88447],
+    [-.222,.194,.171,buff],[-.064,.159,.148,0xd38b45],[.007,.081,.089,brass],[.116,.147,.137,buff],
+    [.124,.116,.111,leather],[.011,.064,.062,leather],[-.018,0,0]],12,true);
+  for(let i=0;i<7;i++)m.group(0,0,0,tau*i/7,()=>m.curve([[0,-.464,.129,.006,brass],
+    [0,-.326,.207,.006],[0,-.168,.171,.007],[0,-.032,.114,.007]],5));
+  m.frustum(0,.009,0,.096,.091,.043,p.c,10);
+  m.rod(.026,0,0,.122,.231,0,.051,p.c,9);
+  m.rod(.121,.223,0,.128,.242,0,.056,p.edge,9);
+  m.rod(.128,.242,0,.129,.244,0,.036,ink,8);
+  m.group(-.061,.134,0,0,()=>{
+    m.frustum(0,0,0,.046,.044,.117,teal,9);
+    m.frustum(0,.069,0,.044,.021,.021,teal,9);
+    m.frustum(0,.108,0,.018,.019,.071,teal,9);
+    m.frustum(0,.147,0,.025,.024,.021,p.gem,9);
+  },1,0,.411);
+  m.block(.061,-.256,.186,.121,.103,.011,p.c,.004);
+  crest(m,.061,-.256,.193,.044,p);
+}
+const fixed={merchant:cane,florist:basket,personal_trainer:bell,karung_guni:sack,durian_seller:crate};
+export function vendor(m,id,p,{time,t,slot,ready:r,release:k}){
+  if(fixed[id])return rigid(m,'vendor:'+id+':'+p.id,m=>fixed[id](m,p));
+  switch(id){
+    case 'fisher':return fishing(m,p,t,k,r,slot);
+    case 'hawker':return wok(m,p,slot==='C'?0:k);
+    case 'tailor':return distaff(m,p,k);
+    case 'barber':return clippers(m,p,k,r);
+    case 'kopitiam_barista':return kopi(m,p,k);
+    case 'bubble_tea_barista':return boba(m,p,time,k);
+  }
+}

@@ -12,13 +12,21 @@ export const validNickname = s => typeof s === 'string' && /^[A-Za-z][A-Za-z0-9 
 
 // Names, identity, class and channel belong to the ticket. Only presentation
 // data may change on a movement packet, never a save or a gameplay outcome.
-export function readPose(input) {
+export function readPose(input,includeModels=false) {
   if (!input || typeof input !== 'object' || !Number.isFinite(input.x) || !Number.isFinite(input.y) ||
       input.x < 0 || input.y < 0 || input.x >= 1032 || input.y >= 680 ||
       !ACTIVITIES.includes(input.activity)) return null;
   const facing = n => Number.isFinite(n) ? Math.sign(n) : 0;
-  return { x: Math.floor(input.x * 32) / 32, y: Math.floor(input.y * 32) / 32,
+  const result = { x: Math.floor(input.x * 32) / 32, y: Math.floor(input.y * 32) / 32,
     dx: facing(input.dx), dy: facing(input.dy), activity: input.activity };
+  // Optional Hall presentation. No free-form text or arbitrary look object.
+  // Basic island clients continue seeing their original pose.
+  if(includeModels&&Array.isArray(input.wear)&&input.wear.length===13&&
+    input.wear.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=4294967295)){
+    result.wear=input.wear.slice();
+    if(Number.isInteger(input.cue)&&input.cue>0&&input.cue<=48)result.cue=input.cue;
+  }
+  return result;
 }
 
 export function nearby(a, b) {

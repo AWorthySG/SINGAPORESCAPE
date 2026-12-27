@@ -1,3 +1,4 @@
+import { islandOutfit, animationCue } from './islandOutfit.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { HALL_PROTOCOL, EMOTE_MS, REACTIONS, validChannel, validNickname, readPose } from '../arena/islandProtocol.js';
 import { GATHER_SKILL } from './gathering.js';
@@ -22,6 +23,9 @@ function sample(peer, now) {
   peer.x = peer.fromX + (peer.tx - peer.fromX) * t;
   peer.y = peer.fromY + (peer.ty - peer.fromY) * t;
   if (now >= peer.until) peer.emote = '';
+  peer.age=Math.max(0,now-peer.since)*.001;
+  peer.cueAge=peer.cue?Math.max(0,now-peer.cueAt)*.001:0;
+  peer.reaction=peer.emote?1-(peer.until-now)/EMOTE_MS:0;
   return peer;
 }
 
@@ -43,6 +47,7 @@ export class SharedIsland {
     this.shown = [];
     this.generation = 0;
     this.social = {};
+    this.showOutfit = false;this.cue=0;
     this.tick = () => this.update(Date.now());
   }
 
@@ -108,12 +113,14 @@ export class SharedIsland {
     if (!peer) return;
     peer.selected = false;
     this.hiddenPeers.set(id, { id, name: peer.name, channel: this.channel });
+    this.publish('wardrobe',id);
     this.command({ op: 'social.mute', target: id, muted: true });
     this.refresh();
   }
   unmute(id) {
     if (this.hiddenPeers.delete(id)) {
       this.command({ op: 'social.mute', target: id, muted: false });
+      this.publish('wardrobe',id);
       this.refresh();
     }
   }
@@ -145,6 +152,7 @@ export class SharedIsland {
   // A page reload may rejoin the same party within its grace period.
   onHide = () => this.leave('', false);
   leave(error = '', explicit = true) {
+    this.showOutfit=false;this.cue=0;
     if (explicit && !error) this.command({ op: 'social.leave' });
     clearInterval(this.timer);
     document.removeEventListener('visibilitychange', this.tick);
@@ -178,6 +186,16 @@ export class SharedIsland {
     try { this.socket.send(JSON.stringify(msg)); return true; }
     catch { this.retry(); return false; }
   }
+  shareOutfit(enable) {
+    if (this.state !== 'online') return;
+    this.showOutfit=!!enable;
+    this.cue=0;
+    this.previous=null;
+  }
+  recordMotion(frame) {
+    if(!this.showOutfit||this.state!=='online')return;
+    this.cue=animationCue(frame);
+  }
   update(now) {
     if (this.state === 'off' || this.state === 'error') return;
     if (!this.ready()) {
@@ -195,6 +213,10 @@ export class SharedIsland {
     const pose = localPose(this.game);
     if (!pose) return;
     if (this.game.pvpScene?.format === 'island-raid') pose.activity = 'fight';
+    if(this.showOutfit){
+      pose.wear=islandOutfit(this.game);
+      if(this.cue&&!this.game.pvpScene)pose.cue=this.cue;
+    }
     const key = JSON.stringify(pose);
     const ping = !this.lastPing || now - this.lastPing >= 6000;
     if (!ping && !this.queued && this.previous === key) return;
@@ -254,12 +276,15 @@ export class SharedIsland {
           this.population = msg.count;
           this.notify();
         } else if (msg?.type === 'pose') this.receive(msg.player, Date.now());
-        else if (msg?.type === 'gone' && this.peers.delete(msg.id)) this.refresh();
+        else if (msg?.type === 'gone' && this.peers.delete(msg.id)) {
+          this.publish('wardrobe',msg.id);
+          this.refresh();
+        }
       };
     } catch { if (this.generation === generation) this.retry(); }
   }
   receive(player, now) {
-    const pose = readPose(player);
+    const pose = readPose(player,true);
     if (!pose || player.id === this.id || !/^[a-f0-9]{24}$/.test(player.id) ||
         !validNickname(player.name) || !Object.hasOwn(CLASS_BY_ID, player.cls)) return;
     const { id, name, cls } = player;
@@ -271,7 +296,17 @@ export class SharedIsland {
     peer.fromX = blend ? peer.x : pose.x;
     peer.fromY = blend ? peer.y : pose.y;
     peer.tx = pose.x; peer.ty = pose.y;
-    peer.dx = pose.dx; peer.dy = pose.dy; peer.activity = pose.activity;
+    peer.dx = pose.dx; peer.dy = pose.dy;
+    if(peer.activity!==pose.activity||peer.since==null)peer.since=now;
+    if(peer.cue!==(pose.cue||0))peer.cueAt=now;
+    peer.cue=pose.cue||0;
+    const style=pose.wear?.join('/')||'';
+    const wardrobeChanged=style!==(peer.visual||'');
+    if(style!==peer.visual){
+      peer.visual=style;
+      peer.wear=pose.wear;peer.outfit3d=null;
+    }
+    peer.activity=pose.activity;
     peer.start = now;
     peer.until = now + Math.min(EMOTE_MS, Math.max(0, Number(player.left) || 0));
     peer.emote = REACTIONS.includes(player.emote) ? player.emote : '';
@@ -280,5 +315,6 @@ export class SharedIsland {
       if (this.hiddenPeers.has(id)) this.command({ op: 'social.mute', target: id, muted: true });
       this.refresh();
     }
+    if(wardrobeChanged)this.publish('wardrobe',id);
   }
 }

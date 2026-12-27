@@ -15,7 +15,7 @@ const palettes = [
   ['ba6035', 'ac5943', '6f803d', 'b7522f'], ['33598a', 'a7764c', '3e5f78', '1f749a'],
   ['278575', 'c48356', '286867', 'a73c35'], ['9a3934', '9e563a', '88392d', 'd07b29'],
 ].map(row => row.map(c => '#' + c));
-const ink = '#362332', dark = '#55332e', glow = '#fff4b7', cream = '#ffe8a9';
+const ink = '#282239', dark = '#55332e', glow = '#fff4b7', cream = '#ffe8a9';
 let out, style, coastal, port, roof, plaster, trim, colour;
 const url = id => 'url(#' + id + ')';
 const gold = url('gold'), beam = url('wood'), wall = url('plaster'), slate = url('steel');
@@ -25,7 +25,10 @@ const shade = (c, f) => '#' + c.slice(1).match(/../g).map(s => {
 }).join('');
 function grad(id, colors, horizontal = false) {
   out += '<linearGradient id="' + id + '" x2="' + (horizontal ? 1 : 0) + '" y2="' + (horizontal ? 0 : 1) + '">';
-  colors.forEach((color, i) => out += '<stop offset="' + i / (colors.length - 1) + '" stop-color="' + color + '"/>');
+  colors.forEach((color, i) => {
+    const opacity = parseInt(color.slice(7) || 'ff', 16) / 255;
+    out += '<stop offset="' + i / (colors.length - 1) + '" stop-color="' + color.slice(0, 7) + '" stop-opacity="' + opacity + '"/>';
+  });
   out += '</linearGradient>';
 }
 function paint(tag, fill, sw, line) {
@@ -69,7 +72,15 @@ function panel(x, y, w, h) {
       rect(a, b, 2 + i % 10, 1 + i % 5, shade(plaster, i % 2 ? -.12 : .14), 0);
     }
   }
-  rect(x, y, w, 9, '#562d2866', 0);
+  rect(x + 1, y + 1, w - 2, h - 2, url('sideLight'), 0);
+  rect(x, y + h - 9, w, 9, url('foot'), 0);
+}
+function opening(x, y, w, h) {
+  rect(x, y, w, h, url('interior'), 4);
+  path('M' + x + ' ' + y + 'l8 10v' + (h - 20) + 'l-8 10Z', '#1e192d', 0);
+  path('M' + (x + w) + ' ' + y + 'l-7 10v' + (h - 20) + 'l7 10Z', '#a4603d', 0);
+  path('M' + x + ' ' + (y + h) + 'l8 -10h' + (w - 16) + 'l8 10Z', url('boards'), 1.5);
+  line(x + 2, y + h - 1, x + w - 2, y + h - 1, cream, 2);
 }
 function finial(x, y, s = 1) {
   group(x, y, s);
@@ -85,6 +96,14 @@ function tileRoof(x, y, w, h, peaked = false) {
   const ridge = (f, k) => [slope * (1 - k) + (wide + (w - wide) * k) * f, h * k - arch * (2 * f - 1) ** 4 * k];
   const xy = (f, k) => ridge(f, k).join(' ');
   const n = Math.ceil(w / 13), rows = Math.max(3, Math.round(h / 14));
+  // Keep the fascia, its underside and exposed rafter ends on the same curve.
+  const eave = t => h - arch + (4 * arch + 6) * t * (1 - t);
+  const edge = 'M0 ' + (h - arch) + 'Q' + (w / 2) + ' ' + (h + arch + 3) + ' ' + w + ' ' + (h - arch);
+  path(edge + 'l-15 11Q' + (w / 2) + ' ' + (h + arch + 14) + ' 15 ' + (h - arch + 11) + 'Z', url('soffit'), 2.5);
+  for (let i = 1; i < n - 1; i += 2) {
+    const t = (i + .5) / n;
+    rect(w * t - 4, eave(t) + 4, 8, 9, beam, 1.7, 1);
+  }
   path('M' + xy(0, 0) + 'L' + xy(1, 0) + 'L' + xy(1, 1) + 'L' + xy(0, 1) + 'Z', url('roof'), 5);
   for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
     const u = i / n, v = (i + 1) / n, a = j / rows, b = (j + 1) / rows;
@@ -93,6 +112,9 @@ function tileRoof(x, y, w, h, peaked = false) {
       shade(roof, ((i * 13 + j * 41 + style * 11) % 24 - 9) / 100 - j * .035), 1.2, shade(roof, -.56));
     path('M' + xy(u + .32 / n, a + .03) + 'L' + xy(u + .26 / n, b - .035), 'none', 2.2, shade(roof, .34));
   }
+  // Broad sunlit pitch with a cool return, keeping the hand-laid tile variation.
+  path(edge + 'L' + xy(1, 0) + 'L' + xy(0, 0) + 'Z', url('sideLight'), 0);
+  path(edge + 'L' + xy(1, 0) + 'L' + xy(0, 0) + 'Z', url('foot'), 0);
   for (const i of [0, 1]) {
     const [ax, ay] = ridge(i, 0), [bx, by] = ridge(i, 1);
     line(ax, ay, bx, by, ink, 11);
@@ -100,8 +122,8 @@ function tileRoof(x, y, w, h, peaked = false) {
     line(ax, ay - 2, bx, by - 2, cream, 1.8);
     if (coastal || port >= 3) finial(bx, by, .61);
   }
-  const edge = 'M0 ' + (h - arch) + 'Q' + (w / 2) + ' ' + (h + arch + 3) + ' ' + w + ' ' + (h - arch);
   path(edge, 'none', 14, ink); path(edge, 'none', 9, '#a6592e'); path(edge, 'none', 3, '#ffcd69');
+  path('M7 ' + (eave(7 / w) - 3) + 'Q' + (w * .21) + ' ' + (h - 3) + ' ' + (w * .48) + ' ' + (h - 1.5), 'none', 1.7, glow);
   timber(slope - 7, -5, wide + 14, 9, gold);
   if (peaked) finial(w / 2, -5);
   else if (port % 2 || coastal) { finial(slope - 4, -4, .6); finial(w - slope + 4, -4, .6); }
@@ -110,6 +132,7 @@ function tileRoof(x, y, w, h, peaked = false) {
 function lantern(x, y) {
   line(x, y, x, y + 15, dark, 3);
   dot(x, y + 24, 10, 15, url('fire'), 2.5);
+  dot(x - 3, y + 21, 3, 6, glow, 0);
   rect(x - 6, y + 8, 12, 5, gold, 1);
   rect(x - 5, y + 36, 10, 5, gold, 1);
   line(x, y + 42, x, y + 48, '#b83625', 4);
@@ -128,6 +151,7 @@ function shutter(x, y, w, h) {
       line(a + 3, b - 1.5, a + w / 2 - 5, b - 1.5, shade(trim, .25), 1);
     }
   }
+  rect(-4, h + 5, w + 11, 8, url('cast'), 0);
   rect(-5, h, w + 10, 6, gold, 2);
   close();
 }
@@ -154,14 +178,23 @@ function crate(x, y, s = 1) {
   close();
 }
 function deck(y = 254) {
-  dot(160, 281, 152, 13, '#29132d55', 0);
+  dot(160, 281, 152, 13, url('contact'), 0);
   for (let x = 34; x <= 286; x += 42) {
     timber(x - 7, y, 14, 289 - y);
     rect(x - 8, 272, 16, 5, slate, 1.5);
   }
-  path('M31 ' + (y - 20) + 'H289L310 ' + y + 'H10Z', beam);
-  for (let x = 36; x <= 286; x += 22) line(x, y - 17, 160 + (x - 160) * 1.14, y - 2, dark, 1.5);
+  path('M31 ' + (y - 20) + 'H289L310 ' + y + 'H10Z', url('boards'));
+  for (let x = 36; x <= 286; x += 22) {
+    const end = 160 + (x - 160) * 1.14;
+    line(x, y - 17, end, y - 2, dark, 1.5);
+    line(x + 2, y - 12, end + 2, y - 2, cream, 1.2);
+    dot(end + 6, y - 5, 1.6, 1, dark, 0);
+  }
   timber(10, y, 300, 11);
+  for (let x = 34; x <= 286; x += 42) {
+    rect(x - 7, y + 11, 14, 9, url('cast'), 0);
+    dot(x, y + 5, 2, 2, slate, 1);
+  }
 }
 function steps(x = 160, y = 253) {
   for (let i = 0; i < 4; i++) timber(x - 38 - i * 4, y + 9 * i, 76 + 8 * i, 9, coastal ? beam : url('stone'));
@@ -188,18 +221,22 @@ function warehouse() {
   const span = 240 / bays;
   for (let i = 0; i < bays; i++) {
     const x = 40 + i * span;
-    rect(x + 5, 131, span - 10, 105, '#3f2930', 4);
+    opening(x + 5, 131, span - 10, 105);
     if (i === port % bays) {
       crate(x + 13, 180, .69); crate(x + 11, 206, .73);
       barrel(x + span - 23, 198, .82);
     } else {
       for (let d = 0; d < 6; d++) timber(x + 6 + d * (span - 12) / 6, 132, (span - 12) / 6, 103);
-      for (const row of [142, 213]) rect(x + 5, row, span - 10, 9, slate, 2);
+      for (const row of [142, 213]) {
+        rect(x + 5, row, span - 10, 9, slate, 2);
+        for (const dx of [11, span - 11]) dot(x + dx, row + 4.5, 2, 2, gold, 1);
+      }
       rect(x + span / 2 - 6, 172, 12, 18, gold, 2);
     }
     pillar(x, 99, 137);
   }
   pillar(280, 99, 137);
+  rect(31, 112, 258, 36, url('cast'), 0);
   tileRoof(12, 41, 296, 71);
   tileRoof(100, 30, 120, 54, true);
   plaque(160, 110, 'M-8 -7H8V7H-8ZM-6 -5l12 10M6 -5l-12 10');
@@ -208,7 +245,7 @@ function warehouse() {
   steps();
 }
 function watchtower() {
-  dot(160, 285, 105, 13, '#23192a61', 0);
+  dot(160, 285, 105, 13, url('contact'), 0);
   const taper = coastal ? 30 : 20;
   for (const d of [-1, 1]) {
     const tx = 160 + (43 + taper) * d;
@@ -222,8 +259,9 @@ function watchtower() {
   timber(89 - taper / 2, 197, 142 + taper, 13);
   for (const d of [0, 1]) timber(133 + d * 44, 147, 9, 143);
   for (let i = 163; i < 290; i += 17) timber(135, i, 49, 7);
-  rect(88, 84, 144, 64, '#32212b');
+  opening(88, 84, 144, 64);
   for (const x of [96, 224]) pillar(x, 78, 75, 16);
+  rect(89, 96, 142, 29, url('cast'), 0);
   if (port % 2) {
     for (const x of [126, 160, 194]) lantern(x, 83);
   } else {
@@ -235,7 +273,16 @@ function watchtower() {
   flag(160, -4);
   tileRoof(45, 34, 230, 63, coastal || port === 1);
   if (port === 2 || port === 5) tileRoof(94, 25, 132, 39, true);
+  for (const x of [111, 209]) {
+    const dx = x < 160 ? -31 : 31;
+    line(x, 183, x + dx, 157, ink, 14);
+    line(x, 183, x + dx, 157, '#ab5a35', 9);
+    line(x, 180, x + dx, 154, '#eba562', 2);
+    dot(x, 183, 4, 4, gold, 1.5);
+  }
+  rect(67, 144, 186, 10, url('boards'), 2);
   timber(60, 150, 200, 15);
+  for (const x of [76, 116, 160, 204, 244]) dot(x, 157, 3, 3, gold, 1.5);
   for (let i = 72; i <= 248; i += 16) timber(i - 3, 130, 7, 21);
   timber(64, 124, 192, 9, gold);
   for (const x of [68, 252]) finial(x, 124, .75);
@@ -246,10 +293,13 @@ function inn() {
   panel(33, 83, 254, 160);
   const bays = port === 2 || port === 4 ? 4 : 3;
   for (let i = 0; i < bays; i++) shutter(52 + i * (230 / bays), 92, 220 / bays - 18, 56);
-  rect(119, 168, 82, 76, '#3b2531', 4);
+  opening(119, 168, 82, 76);
   for (const x of [123, 179]) timber(x, 168, 18, 76);
   for (const d of [0, 1]) shutter(47 + d * 162, 172, 64, 54);
   for (const x of [34, 113, 207, 286]) pillar(x, 161, 83);
+  rect(33, 84, 254, 34, url('cast'), 0);
+  rect(33, 164, 254, 26, url('cast'), 0);
+  rect(24, 147, 272, 9, url('boards'), 2);
   timber(20, 153, 280, 13);
   for (let i = 31; i < 295; i += 12) timber(i, 131, 6, 22);
   timber(21, 126, 278, 8, gold);
@@ -269,6 +319,7 @@ function inn() {
 function smithy() {
   deck();
   panel(42, 129, 242, 113);
+  rect(43, 142, 240, 32, url('cast'), 0);
   tileRoof(18, 71, 284, 71, coastal && port % 2 === 1);
   group(0, 0);
   if (port % 2) out += '<g transform="translate(320 0) scale(-1 1)">';
@@ -279,6 +330,10 @@ function smithy() {
   }
   rect(56, 32, 74, 20, url('brick'), 4);
   rect(59, 32, 68, 6, url('stone'), 2);
+  rect(67, 53, 51, 14, url('cast'), 0);
+  path('M58 182Q99 115 141 182', 'none', 13, dark);
+  path('M58 181Q99 114 141 181', 'none', 8, '#df8053');
+  path('M88 142H110L106 162H92Z', url('stone'), 2);
   path('M56 222V177Q99 121 142 177V222Z', '#482431', 8);
   path('M62 217Q52 200 76 181L83 195L106 154Q123 185 118 199L133 182Q145 200 137 217Z', url('fire'));
   path('M80 217L99 186L111 205L120 193L128 217Z', '#fff6a6', 1);
@@ -305,8 +360,12 @@ function market() {
   const n = port % 2 ? 10 : 12;
   for (let i = 0; i < n; i++) {
     const u = 9 + i * 302 / n, v = u + 302 / n;
+    const left = 37 + i * 246 / n;
     path('M' + (37 + i * 246 / n) + ' 53H' + (37 + (i + 1) * 246 / n) + 'L' + v + ' 123v9q-' + (151 / n) + ' 21 -' + (302 / n) + ' 0V123Z',
       i % 2 ? url('fabric') : url('canvas'), 2.5);
+    path('M' + left + ' 54h' + (246 / n) + 'L' + v + ' 123H' + u + 'Z', url('sideLight'), 0);
+    path('M' + u + ' 123H' + v + 'v9q-' + (151 / n) + ' 21 -' + (302 / n) + ' 0Z', url('cast'), 0);
+    line(left + 4, 62, u + 4, 117, shade(i % 2 ? colour : cream, .56), 1.5);
     line(u + 3, 122, v - 3, 122, cream, 2.3);
   }
   timber(23, 44, 274, 11, gold);
@@ -333,8 +392,9 @@ function market() {
 function boathouse() {
   deck(249);
   panel(43, 124, 234, 112);
-  rect(67, 129, 186, 106, '#382430');
+  opening(67, 129, 186, 106);
   for (const x of [53, 267]) pillar(x, 112, 133);
+  rect(44, 129, 232, 35, url('cast'), 0);
   for (const x of [93, 208]) {
     dot(x, 176, 15, 22, 'none', 7, '#bc8047');
     dot(x, 176, 21, 28, 'none', 4, '#faca73');
@@ -348,6 +408,8 @@ function boathouse() {
   }
   dot(160, 274, 142, 17, '#4b9aab', 2);
   path('M9 195Q160 252 311 195L273 255Q155 287 49 255Z', url('fabric'), 4);
+  path('M9 195Q160 252 311 195L273 255Q155 287 49 255Z', url('sideLight'), 0);
+  path('M36 240Q160 285 281 241', 'none', 3, shade(colour, -.45));
   path('M13 198Q160 256 307 198M33 230Q160 276 285 230', 'none', 6, '#ffdc82');
   for (const x of [50, 270]) {
     dot(x, 230, 8, 9, cream); dot(x, 230, 4, 5, ink);
@@ -362,8 +424,18 @@ for (const [i, village] of RAID_VILLAGES.entries()) for (const island of [false,
   const drawings = { warehouse, watchtower, inn, smithy, market, boathouse };
   for (const role of Object.keys(districtSights(id))) {
     out = '<svg xmlns="http://www.w3.org/2000/svg" width="340" height="350" viewBox="-10 -40 340 350" stroke-linejoin="round" stroke-linecap="round"><defs>';
+    out += '<radialGradient id="contact">' +
+      '<stop offset="0" stop-color="#24182f" stop-opacity=".45"/>' +
+      '<stop offset=".55" stop-color="#302039" stop-opacity=".29"/>' +
+      '<stop offset="1" stop-color="#362743" stop-opacity="0"/></radialGradient>';
     grad('gold', ['#995021', '#ffd278', '#ffe999', '#c67e25', '#8f401e']);
     grad('wood', ['#945027', '#edaa60', '#b86b32', '#8a4423', '#65311c'], true);
+    grad('boards', ['#6b3940', '#b36e45', '#f5ba76', '#ffd995']);
+    grad('sideLight', ['#ffc46d27', '#fff9b649', '#fcd07b00', '#3a25453b', '#181e408f'], true);
+    grad('cast', ['#161831db', '#31253e83', '#49324b00']);
+    grad('foot', ['#fff3b628', '#fff3b600', '#17163900', '#26173777']);
+    grad('soffit', ['#39233a', '#1a192c', '#7c4132']);
+    grad('interior', ['#16182f', '#332139', '#63323a', '#be6838']);
     grad('steel', ['#485369', '#b4ccda', '#667887', '#475270']);
     grad('brick', ['#b95835', '#dd8a5e', '#8d422f'], true);
     grad('stone', ['#b17d59', '#fff2c6', '#e3c098', '#ae7851'], true);

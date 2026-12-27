@@ -224,3 +224,66 @@
   #island-panel header { padding-block: 2px; }
   #island-panel .is-content { padding-block: 8px; }
 }
+
+#island-panel .is-costume {
+  display:flex;align-items:center;gap:10px;border-radius:12px;padding:9px 11px;
+  background:#edf8e9;color:#184456;cursor:pointer;font-size:1rem;font-weight:900;
+}
+#island-panel .is-costume input.is-wear {
+  flex:0 0 23px;width:23px;height:23px;min-height:23px;margin:0;padding:0;accent-color:#156850;
+}
+#island-panel .is-costume small {display:block;line-height:1.26;font-size:.92em;font-weight:700}
+
+#island-panel .is-neighbour:empty { display:none }
+#island-panel .is-models {
+  flex:none; box-sizing:border-box; min-width:0; max-width:100%;
+  border:1.5px solid #34515c; border-radius:14px;
+  background:#fff8ea; color:#172f3f; overflow:hidden;
+}
+#island-panel .is-models summary {
+  display:list-item;
+  padding:10px 11px; cursor:pointer;
+  background:#d9f1e8; font-size:max(16px,var(--fs-md)); font-weight:950;
+  text-wrap:pretty; line-height:1.23;
+}
+#island-panel .is-models[open] summary {background:#204853; color:#fff6df}
+#island-panel .is-models summary:focus-visible {outline-offset:-3px}
+#island-panel .is-models select {width:calc(100% - 16px);margin:8px; text-overflow:ellipsis}
+#island-panel .is-models > :is(strong,p) {
+  display:block; margin:7px 10px 0; line-height:1.3; font-size:max(15px,var(--fs-md));
+  overflow-wrap:anywhere;
+}
+#island-panel .is-models > strong {font-weight:950; color:#195349}
+#island-panel .is-studio {
+  border-block:1px solid #25445145;
+  background:radial-gradient(ellipse at 50% 71%,#fff8de65,#fff3da00 70%),linear-gradient(#83d2dc,#faefce 66%,#d5cb93);
+  display:grid; place-items:center; position:relative;
+}
+#island-panel .is-studio > canvas {
+  display:block; width:100%; max-width:100%; height:auto;
+  touch-action:none; cursor:grab; outline-offset:-4px;
+}
+#island-panel .is-studio > canvas:active {cursor:grabbing}
+#island-panel .is-studio > span.activity-flat {display:none}
+#island-panel .is-replay {
+  display:flex; align-items:center; justify-content:space-between; gap:7px;
+  margin:8px 10px 10px; color:#385b65; font-weight:870;
+}
+#island-panel .is-replay button {background:#fff1c7}
+#island-panel .is-models [hidden] {display:none}
+@media (min-width:980px) and (min-height:561px) {
+  #game-root #island-panel:has(.is-models[open]) {
+    width:min(449px,100% - 2 * var(--is-edge));
+  }
+}
+@media(max-height:480px) {
+  #island-panel .is-models canvas {max-height:50vh; object-fit:contain}
+}
+#island-panel .is-art-options:empty {display:none}
+#island-panel .is-art-options label {
+  display:block; margin:2px 10px 8px; line-height:1.35;
+  font-size:max(15px,var(--fs-md));font-weight:900;
+}
+#island-panel .is-art-options select {
+  margin:4px 0 0; width:100%; min-width:0;
+}

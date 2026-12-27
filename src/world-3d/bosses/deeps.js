@@ -1,0 +1,198 @@
+import {joint,bead,gem,shade,sides,brass,gleam,red,gold,pink,teal,cream,ice,pearl,slate} from './forms.js';
+import {sculpture,coronet,gaze,blush,frown,ink,snow,tau} from './finish.js';
+import {dorsal,sideFin,tailLobes,fangs} from './fins.js';
+
+function coral(m,x,y,z,r,c) {
+  m.group(x,y,z,0,()=>{
+    m.curve([[0,0,0,.043,c],[0,.064,0,.045,c],[.018,.158,0,.034,c],[0,.215,0,.024,c]],8);
+    bead(m,0,.215,0,.026,c);
+    for(const d of sides){
+      const h=d>0?.148:.122;
+      m.curve([[0,.061,0,.03,c],[.061*d,.107,.009,.029,c],[.084*d,h,.023,.023,c]],7);
+      bead(m,.084*d,h,.023,.024,c);
+    }
+  },r,0,-x*.971);
+}
+function scales(m,p,s,chip){
+  const {c,k}=p;
+  const {r,high:h}=s;
+  // The small overlapping plates follow the flanks all the way around the
+  // back. Their centres lie just under the surface.
+  if(chip)return;
+  const edge=s.blue?0x639ff3:s.green?0x53c39b:s.sword?0x6284dc:s.snake?0x98a546:gold;
+  for(const d of sides){
+    for(let i=0;i<6;i++){
+      const z=.126-.077*i;
+      for(let j=-1;j<=(m.coarse?1:3);j++){
+        if(m.coarse&&j===0)continue;
+        const a=j*.381,Z=z+(j%2)*.031;
+        const rad=Math.sqrt(1-(Z/.487)**2);
+        const x=.989*r*rad*Math.cos(a),y=h*rad*Math.sin(a);
+        const hue=(i+j)%2?c:shade(c,1.117);
+        m.group(x*d,y,Z,-.286*d,()=>{
+          m.ellipsoid(0,0,0,.022,.062,.071,hue,7,5);
+          if(!m.coarse)m.curve([[0,-.046,-.032,.004,edge],[d*.012,-.016,-.056,.007,edge],
+            [d*.012,.016,-.056,.006,edge],[0,.046,-.032,.003,edge]],5);
+        },1,0,d*a);
+      }
+    }
+  }
+}
+function shell(m,p,s,chip){
+  const {c,k}=p;
+  const {r,high:h}=s;
+  m.ellipsoid(0,0,0,r,h,.484,c,18,11);
+  m.ellipsoid(0,-h*.337,.094,r*.936,h*.731,.411,s.whale||s.shark?cream:k,16,10);
+  if(s.whale){
+    if(!chip)for(const d of sides) {
+      for(let i=0;i<5;i++){
+        const a=d*(.155+.257*i);
+        const outline=[];
+        for(let j=0;j<=6;j++){
+          const t=.193+.194*j;
+          outline.push([r*.941*Math.sin(a)*Math.cos(t),-h*(.337+.736*Math.sin(t)),.094+.414*Math.cos(a)*Math.cos(t),.006,0xd9c8b9]);
+        }
+        if(!m.coarse)m.curve(outline,5);
+      }
+      coral(m,d*.187,.262,.011,.761,d>0?0xf171a3:gold);
+      coral(m,d*.249,.189,-.101,.619,d>0?0xffae32:pink);
+    }
+  }else{
+    if(!chip)dorsal(m,p,s);
+    if(s.shark||s.lamp){
+      for(const d of sides)for(let i=0;i<3;i++) {
+        const z=.164-.057*i,x=d*r*Math.sqrt(1-(z/.49)**2);
+        m.curve([[x*.909,.148,z,.004,k],[x*.984,.097,z+.022,.013,ink],
+          [x*1.01,.008,z+.03,.01,ink],[x*.967,-.082,z+.01,.004,slate]],7);
+      }
+    }else scales(m,p,s,chip);
+  }
+  if(s.koi&&!s.green||s.sword||s.snake||s.blue)
+    m.group(0,h*.934,.136,.013,()=>coronet(m,.134,s.blue?ice:red));
+}
+
+function sight(m,p,s,chip) {
+  const {r}=s;
+  for(const d of sides){
+    const x=r*d*.582;
+    const y=s.lamp?.11:.096;
+    if(s.blue&&!chip) {
+      m.ellipsoid(x,y,.378,.127,.123,.064,gold,13,8);
+      m.ellipsoid(x,y,.398,.112,.107,.062,0x258aec,13,8);
+      m.ellipsoid(x,y,.422,.096,.092,.056,0x7cdfff,12,8);
+      gaze(m,x,y,.46,.074,1.367,ink,.416);
+      m.group(d*r*.927,.077,.172,d*1.284,()=>{
+        m.block(0,0,0,.157,.158,.066,brass,.027);
+        m.block(0,0,.022,.139,.137,.059,gold,.023);
+        gem(m,0,0,.056,.077,ice);
+      },1,.006,.687);
+    }else {
+      if(s.lamp||s.snake)m.ellipsoid(x,y,.376,.063,.062,.043,s.snake?0xff5721:0xffc048,10,6);
+      const radar=s.shark||s.whale?.056:s.koi?.047:.052;
+      gaze(m,x,y,s.lamp||s.snake?.392:.373,radar,s.shark?.824:1.236,ink,.551);
+      if(!s.lamp)blush(m,d*r*.736,y-.073,.337,s.whale?.066:s.shark?.059:.041,.743);
+    }
+  }
+}
+function buoy(m,p,s) {
+  m.group(s.r*1.019,-.107,.078,1.163,()=>{
+    const pts=[];
+    for(let i=0;i<=32;i++){
+      const t=i*tau/32;
+      pts.push([.163*Math.sin(t),.163*Math.cos(t),0,.049,(i>>2)%2?cream:0xf02f2a]);
+    }
+    m.sweep(pts,10);
+    for(let i=0;i<8;i++){
+      const a=i*tau/8+.3926;
+      m.rod(.156*Math.sin(a-.076),.156*Math.cos(a-.076),.049,.156*Math.sin(a+.076),.156*Math.cos(a+.076),.049,.005,cream,5);
+    }
+  },1,.115+p.beat*.338,-.142);
+}
+
+function lure(m,p){
+  const x=-.153+.101*Math.sin(p.t*3.121),y=.198+.078*p.prep-.069*p.drive;
+  const z=.614+.081*p.drive-.054*p.prep;
+  m.curve([[0,.231,.167,.029,slate],[x*.321,.432,.25,.021,slate],[x,.493,.462,.014,slate],
+    [x,.415,z,.011,slate],[x,y+.112,z,.009,gold]],8);
+  m.group(x,y,z,0,()=>{
+    joint(m,p,2,0,0,0,.102,chip=>{
+      if(chip)return;
+      const glow=p.windup?0xff5c31:p.rage?0xff9d31:0xffda57;
+      m.lathe([[-.151,.011,.012,red],[-.092,.033,.031,brass],[-.086,.064,.064,gold],[-.071,.07,.07,red],
+        [-.052,.076,.076,glow],[0,.096,.096,gleam],[.055,.071,.071,glow],[.076,.063,.063,red],
+        [.09,.063,.063,gold],[.102,.037,.037,brass],[.131,.017,.016]],11,true);
+      for(let j=0;j<6;j++)m.group(0,0,0,j*1.0472,()=>{
+        m.curve([[0,-.073,.066,.007,brass],[0,0,.098,.006,gold],[0,.073,.066,.007,brass]],5);
+      });
+      bead(m,0,.013,.092,.016,cream);
+    });
+  },1,.382*p.drive,.347*p.beat);
+}
+
+function barbels(m,p,s,chip){
+  if(chip)return;
+  for(const d of sides){
+    const length=s.green?.437:.399;
+    m.curve([[.044*d,-.023,.476,.019,brass],[.166*d,-.016,.537,.018,gold],
+      [.213*d,-.152,.592,.015,gold],[.305*d,-.179+.055*p.beat,.507,.013,gold],
+      [d*length,-.117+.103*p.beat,.342,.009,gleam],[d*(length-.069),-.077+.096*p.beat,.307,.002,gleam]],7);
+  }
+}
+export function reef(m,p) {
+  const {key,t,c,drive,beat,prep}=p;
+  const whale=key==='coral_leviathan',lamp=key==='lantern_maw',blue=key==='sunken_sapphire';
+  const shark=key==='sentosa_megalodon',sword=key==='todak_king',snake=key==='toman_tyrant';
+  const green=key==='crown_of_currents',koi=green||key==='arowana_emperor';
+  const r=whale?.407:shark?.381:lamp?.336:koi?.274:.248;
+  const high=whale?.348:shark?.327:lamp?.303:koi?.276:.258;
+  const s={whale,lamp,blue,shark,sword,snake,koi,green,r,high};
+  const lean=beat*.171-.243+.301*drive;
+  m.group(0,(whale||shark?.469:.487)+.056*beat+.097*prep,.213*drive-.113*prep,lean,()=>{
+    joint(m,p,0,-.172,.119,-.11,.163,chip=>
+      sculpture(m,key+'/flank/'+c+'/'+chip,q=>shell(q,p,s,chip)));
+    const swing=Math.sin(t*5.27)*.379+drive*.673-.436*prep;
+    m.group(0,.011,-.312,-swing,()=>{
+      const tail=chip=>{
+        m.curve([[0,0,0,r*.55,c],[0,.011,-.151,.093,c],[0,.013,-.217,.056,c]],10);
+        if(!chip)m.group(0,.014,-.196,-swing*.481,()=>tailLobes(m,p,s));
+      };
+      if(whale||lamp)tail(false);
+      else joint(m,p,koi?2:1,.049,.034,-.32,.173,tail);
+    },1,.16-.184*drive,whale?1.571:.049);
+    for(const d of sides)sideFin(m,p,s,d);
+    const eyes=chip=>sculpture(m,'eyes/'+key+'/'+chip,q=>sight(q,p,s,chip));
+    if(blue)joint(m,p,2,-.15,.083,.432,.118,eyes);
+    else eyes(false);
+    if(whale){
+      joint(m,p,1,0,-.012,.49,.109,chip=>{
+        if(drive>.168&&!chip)m.ellipsoid(0,-.041,.481,.107,drive*.071,.047,ink,12,7);
+        else frown(m,0,-.021,.485,.108);
+      });
+      joint(m,p,2,0,.477,.049,.108,chip=>{
+        if(!chip)coral(m,0,.297,.053,1.26,0xf64c62);
+      });
+    }else if(koi){
+      joint(m,p,1,0,-.029,.52,.119,chip=>{
+        frown(m,0,-.057-.016*drive,.48,.097);
+        barbels(m,p,s,chip);
+        if(!green&&!chip)gem(m,0,.017,.481,.047,teal);
+      });
+    }else if(sword){
+      joint(m,p,2,0,.021,.707,.128,chip=>{
+        const l=chip?.551:1.011;
+        m.sweep([[0,.043,.377,.067,c],[0,.049,.521,.046,0x244994],[0,.104,l,.002,ice]],9);
+        m.rod(0,.082,.466,0,.109,l,.007,ice,6);
+        m.ellipsoid(0,-.057,.479,.083,.046+.052*drive,.034,ink,10,7);
+        m.sweep([[0,-.109,.417,.047,cream],[0,-.099-.086*drive,.633,.002,cream]],8);
+      });
+    }else if(blue)frown(m,0,-.038,.489,.074);
+    else{
+      const r=lamp?.226:snake?.156:.168;
+      m.group(0,lamp?-.029:-.011,.412,0,()=>{
+        joint(m,p,lamp?1:2,0,-.068,.06,r,chip=>fangs(m,p,r,chip,lamp?0xf1cfb3:cream,lamp));
+      });
+    }
+    if(lamp)lure(m,p);
+    if(shark)buoy(m,p,s);
+  },1,.226*drive-.126-.25*prep,.107*beat+.159*drive);
+}

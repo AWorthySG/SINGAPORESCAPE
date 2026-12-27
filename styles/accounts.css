@@ -43,6 +43,14 @@ body.account-required #acct-overlay {
   padding: var(--acct-pad); box-sizing: border-box;
 }
 #acct-overlay[data-view="choose"] .acct-card { width: min(620px, 100%); }
+#acct-overlay[data-view="browser"] .acct-card { width: min(520px, 100%); }
+#acct-overlay[data-view="browser"] h2 { padding-right: 44px; }
+#acct-overlay [data-restore] {
+  width: 100%; box-sizing: border-box; resize: vertical;
+  background: #fffaf0; border: 2px solid #14202b; border-radius: 12px;
+  color: #14202b; font: 600 16px/1.4 monospace; padding: 10px;
+}
+#acct-overlay [data-restore]:focus-visible { outline: 3px solid #3f9f69; outline-offset: 2px; }
 #acct-overlay[data-view="login"] .acct-card { padding-bottom: 8px; }
 .acct-x {
   position: absolute; top: 9px; right: 12px; width: 44px; height: 44px; border-radius: 50%;

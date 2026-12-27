@@ -1,4 +1,5 @@
 import { canInstall, isInstalled, isIos, onInstallChange, promptInstall, showInstallOffer, snoozeInstall } from '../pwa.js';
+import { browserEdition } from '../core/privateEdition.js';
 
 const appIcon = '<img src="assets/app/icon-192.png" width="48" height="48" alt="">';
 const installTitle = 'Install A-Worthy Adventure';
@@ -22,7 +23,9 @@ function guideHTML(desktop) {
   return `<div class="install-instructions">
     <div class="install-platform">${appIcon}<b>${platform}</b></div>
     <ol>${steps.map(step => `<li>${step}</li>`).join('')}</ol>
-    <p>Let your save sync, then open the A-Worthy icon and sign in with the same account. You’ll need an internet connection.</p>
+    <p>${browserEdition
+      ? 'Before installing, choose Settings → Export save. Some devices keep separate saves for installed apps. If your character is missing, import your copy from the title screen. Opening the game requires internet access.'
+      : 'Let your save sync, then open the A-Worthy icon and sign in with the same account. You’ll need an internet connection.'}</p>
   </div>`;
 }
 

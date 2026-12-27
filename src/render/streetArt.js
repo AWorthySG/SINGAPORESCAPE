@@ -2,6 +2,8 @@
 // Share decoded images across all placements and the two directories. Only
 // request artwork as it comes into view, including when browsing Places.
 import { SourceArtCache, ArtCache, memoryLimit } from './artCache.js';
+import { facadeArt } from './paintRelief.js';
+import { drawContactShade } from './contactShade.js';
 
 const pictures = new SourceArtCache({ limit: memoryLimit(96) });
 const drawings = new ArtCache(memoryLimit(48));
@@ -56,7 +58,7 @@ export function drawStreetPreview(canvas, design, width = 128, height = 92) {
   const paint = () => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(facadeArt(img), 0, 0, canvas.width, canvas.height);
   };
   if (ready(img)) return paint();
   drawLinework(ctx, design, width, height, canvas.width / width);
@@ -64,8 +66,9 @@ export function drawStreetPreview(canvas, design, width = 128, height = 92) {
 }
 
 export function drawStreetArt(ctx, design, cx, foot, width = 128, height = 92, scale = 1, sprites = null) {
-  const art = streetPainting(design, width, height);
+  const art = facadeArt(streetPainting(design, width, height));
   if (!art) return;
   const w = width * scale, h = height * scale;
+  drawContactShade(ctx, cx, foot - h * .045, w * .49, h * .085, sprites);
   if (!sprites?.draw(art, cx - w / 2, foot - h, w, h)) ctx.drawImage(art, cx - w / 2, foot - h, w, h);
 }

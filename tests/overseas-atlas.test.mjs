@@ -26,7 +26,7 @@ for (const [country, chart] of [['Malaysia', malaysia], ['Indonesia', indonesia]
     assert.equal(new Set(sights.map(entry => entry.picture.src)).size, 36);
     for (const { at, sight, picture } of sights) {
       assert.equal(world.isBlocked(at.x, at.y), false);
-      assert.equal(picture.src, 'assets/overseas/' + sight.portTown + '/' + sight.sight + '.webp');
+      assert.equal(picture.src.split('?')[0], 'assets/overseas/' + sight.portTown + '/' + sight.sight + '.webp');
     }
     for (const { town, picture } of towns) {
       assert.ok(world.landmarks.some(o => o.overseasTown === town.id && o.def.name === PORT_SIGHTS[town.id].centre[0]));

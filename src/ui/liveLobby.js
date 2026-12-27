@@ -170,7 +170,7 @@ function remember(key, code, remove = false) {
 // onto its own battleground (pvpScene.js): open(info) travels there and
 // closes the window, back(message) reopens the lobby after travelling home.
 // Without it the board is drawn in the window, as before.
-export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, redraw, message, look, scene, setInviteHandler, priority }) {
+export function mountLiveLobby(box, { arena3D, tabs, picks, practice, account, signIn, redraw, message, look, scene, setInviteHandler, priority }) {
   picks.format = LIVE_MODES[picks.format] ? picks.format : '1v1';
   picks.difficulty = BOT_DIFFICULTIES.includes(picks.difficulty) ? picks.difficulty : 'normal';
   const storage = !practice && account?.token ? 'singaporescape:live:v2:' + account.username : '';
@@ -354,7 +354,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
       top();
     }
     run.board = mountLiveBoard(host, {
-      priority,
+      priority, arena3D,
       bindSkillHover: scene?.bindSkillHover, hideSkillHover: scene?.hideSkillHover,
       seat: room.seat, users: room.users, practice, onLeave: leave, auto: !!run.connection?.auto,
       onAuto: on => { if (session === run) run.connection?.setAuto(on); },

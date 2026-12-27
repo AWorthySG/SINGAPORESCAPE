@@ -7,7 +7,7 @@ import { FADE_TICKS, PROFESSION_MAX, PROFESSION_RESOURCE, professionPoints } fro
 import { tactics as street } from './street.js';
 import { tactics as service } from './service.js';
 import { tactics as city } from './city.js';
-import { tactics as neighbourhood } from './neighbourhood.js';
+import { tactics as neighbourhood,beatCue } from './neighbourhood.js';
 
 const jobs = { ...street, ...service, ...city, ...neighbourhood };
 const defaultOrder = ['B', 'X', 'C', CLASS_TECHNIQUE_SHORTCUT, 'Z'];
@@ -50,6 +50,13 @@ export function jobPosition(game) {
   return null;
 }
 
+export function hostBeat(game){
+  if(game.jobClass!=='karaoke_host'||!game.player.alive||game.player.hp<=0)return;
+  const fight=fights.get(game.player);
+  if(fight?.cls==='karaoke_host'&&fight.until>game.tickCount&&game.combatMode()===CLASS_TECHNIQUES.karaoke_host.mode){
+    return beatCue(game,fight.state);
+  }
+}
 function context(game, target, ab, active = false) {
   const { player, tickCount: now, jobClass } = game;
   let fight = fights.get(player);

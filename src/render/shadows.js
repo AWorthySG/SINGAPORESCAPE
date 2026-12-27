@@ -1,3 +1,4 @@
+import { drawContactShade } from './contactShade.js';
 import { creatureFloats, drawShadow } from './sprites.js';
 import { telegraphCrouch } from './creatureanim.js';
 import { swingBeats } from './motionkit.js';
@@ -6,9 +7,8 @@ import { swingBeats } from './motionkit.js';
 // sunrise near 0.25, noon at 0.5 and sunset near 0.75. Through the day each
 // character's shadow is cast away from the sun: long and leaning west in the
 // morning, short at noon, long and leaning east by evening. After dark only a
-// soft, faint contact shadow is left under the moon. Each shadow is the same
-// cached soft blob (sprites.js drawShadow) stretched and placed, so it costs a
-// couple of drawImage calls, and low graphics keeps the plain one.
+// soft, faint contact shadow is left under the moon. The ground contact and
+// the longer cast each take a single cached draw.
 
 import { spinWidth } from './motionkit.js';
 
@@ -69,6 +69,10 @@ export function drawBoardwalkContact(ctx, x, y, scale = 1) {
   drawShadow(ctx, x, y, 5.5 * scale, 2.2 * scale);
 }
 
+function drawContact(ctx, cx, cy, rx, ry, plain) {
+  if (plain || !drawContactShade(ctx, cx, cy, rx, ry)) drawShadow(ctx, cx, cy, rx, ry);
+}
+
 /**
  * A character's ground shadow at feet (cx, cy), base size rx by ry, for the sun
  * in `sun` (from sunShadow). `squash` (0..1) widens and flattens it for a
@@ -84,13 +88,13 @@ export function drawSunShadow(ctx, cx, cy, rx, ry, sun, squash = 0, lift = 0) {
     ctx.globalAlpha *= 0.6 + 0.4 * k;
   }
   if (!sun || sun.low) {
-    drawShadow(ctx, cx, cy, rx, ry);
+    drawContact(ctx, cx, cy, rx, ry, sun?.low || lift >= 1);
     ctx.globalAlpha = a0;
     return;
   }
   // The contact shadow right under the feet: always there, softer at night.
   ctx.globalAlpha *= 0.55 + 0.45 * sun.alpha;
-  drawShadow(ctx, cx, cy, rx * 0.86, ry * 0.9);
+  drawContact(ctx, cx, cy, rx * 0.86, ry * 0.9, lift >= 1);
   // The cast shadow: stretched along the sun's line and slid that way.
   if (sun.day > 0.02) {
     const ext = sun.stretch - 1, srx = rx * (0.9 + ext * 0.85), sry = ry * (1 + ext * 0.12);

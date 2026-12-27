@@ -46,15 +46,20 @@ export class MovePad {
     this._bindKeys(canUseKeys);
   }
 
+  // Reproject held input as the player turns the 3D camera.
+  refreshDirection() { this._push(); }
+
   _push() {
     let kx = 0, ky = 0;
     for (const k of this.keys) { const d = KEY_DIRS[k]; kx += d[0]; ky += d[1]; }
     const km = Math.hypot(kx, ky);
     if (km > 0) { kx /= km; ky /= km; }
     // Releasing one device must not stop a player still steering on another.
-    if (km > 0) this.game.setMoveInput(kx, ky);
-    else if (this.stick.x || this.stick.y) this.game.setMoveInput(this.stick.x, this.stick.y, true);
-    else this.game.setMoveInput(this.controller.x, this.controller.y);
+    const touch = !km && !!(this.stick.x || this.stick.y);
+    const v = km ? { x: kx, y: ky } : touch ? this.stick : this.controller;
+    const view = !this.game.pvpScene && this.game.camera?.view3d;
+    const dir = view ? view.direction(v.x, v.y) : v;
+    this.game.setMoveInput(dir.x, dir.y, touch);
   }
 
   setController(x, y) {

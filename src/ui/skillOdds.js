@@ -5,7 +5,7 @@ import { KEIKI_CHANCE } from '../data/orchids.js';
 import { dropPercent } from '../game/codex.js';
 import { stallChance } from '../game/game.js';
 import { HUNT_CROWD, HUNT_STOCK, JACKPOT_CHANCE, NODE_JACKPOT, RECORD_STOCK,
-  SEAM_MULT, jackpotBase, jackpotChance } from '../game/jackpot.js';
+  SEAM_MULT, wholeNodeChance } from '../game/jackpot.js';
 import { HAUL_SKILL, LEVEL_HAUL, levelHaulPct } from '../game/levelhaul.js';
 import { agilityMarkChance } from '../game/lifespecialties.js';
 import { gatherSources } from '../game/skillguide.js';
@@ -48,13 +48,7 @@ export function sourceOdds(game, skill) {
     if (skill === 'fishing') return trophyChance(find(d.tool || 'rod'));
     if (skill === 'agility') return d.markChance != null ? agilityMarkChance(game, d.markChance) : null;
     if (skill === 'thieving') return d.type === 'stall' ? stallChance(d, level) : null;
-    if (!NODE_JACKPOT.on) return null;
-    // depleteChance only tells us whether a tree is finite. The whole-tree
-    // roll happens if stock remains after taking ordinary and double logs.
-    if (skill === 'woodcutting' && !(d.depleteChance > 0)) return null;
-    if (skill === 'woodcutting' || skill === 'mining') return jackpotChance(find(s.tool).find, level, d.level);
-    if (['garden', 'forage', 'reclaim'].includes(d.type) && !(d.picks > 1)) return null;
-    return jackpotBase(level, s.level);
+    return wholeNodeChance(s, d, level, s.tool ? find(s.tool).find : 0);
   };
 }
 

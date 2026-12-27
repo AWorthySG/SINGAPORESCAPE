@@ -4,6 +4,7 @@ const REACH = 10; // same as Next target
 const DRAG = 13;
 
 function screenPoint(camera, actor) {
+  if (camera.view3d) return camera.view3d.actorPoint(actor);
   const c = actor.renderCenter();
   return camera.worldToScreen(c.x, c.y);
 }

@@ -448,7 +448,8 @@
   height: var(--sw-tile);
   border: 1.5px solid var(--sw-ink);
   border-radius: 12px;
-  background: var(--sw-paper);
+  background: var(--sv-item-contact), var(--sv-item-surface), var(--sw-paper);
+  box-shadow: var(--sv-item-bevel);
 }
 #game-root #modal-window .trade-item > .trade-icon > :is(img, svg),
 #game-root #modal-window .trade-item > .trade-icon > span:not(.gm-badge) > img {
@@ -712,7 +713,8 @@
   padding: 0;
   border: 1.5px solid var(--sw-ink);
   border-radius: 12px;
-  background: var(--sw-paper);
+  background: var(--sv-item-contact), var(--sv-item-surface), var(--sw-paper);
+  box-shadow: var(--sv-item-bevel);
 }
 #game-root #modal-window .recipe-head .item-plate-art > :is(img, svg),
 #game-root #modal-window .recipe-head .item-plate-art > span > img { width: 44px; height: 44px; object-fit: contain; }
@@ -721,7 +723,7 @@
 #game-root #modal-window .recipe-view .recipe-item-link { text-decoration: none; }
 @media (hover: hover) {
   #game-root #modal-window .recipe-view .recipe-item-link:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
-  #game-root #modal-window .recipe-card .recipe-head:hover .item-plate-art { background: var(--sw-hover); }
+  #game-root #modal-window .recipe-card .recipe-head:hover .item-plate-art { background-color: var(--sw-hover); }
 }
 #game-root #modal-window .recipe-card .recipe-status {
   margin: 0;

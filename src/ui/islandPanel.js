@@ -1,5 +1,6 @@
 // The island stays live while you move. Only the open panel needs to sample
 // distances, and typing a name or opening an invite doesn't join anything.
+import { nearbyPortrait } from './islandModels.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { ISLAND_RANGE, validChannel, validNickname } from '../arena/islandProtocol.js';
 import { keyOwner } from '../data/keyboard.js';
@@ -81,6 +82,9 @@ function createPanel() {
         </div>
         <p class="is-connection" role="status"></p>
         <section class="is-live" hidden>
+          <label class="is-costume"><input type="checkbox" class="is-wear">
+            <span>Show my outfit and moves in 3D<small>Nearby players can see equipped designs and skill motions until you leave.</small></span>
+          </label>
           <div class="is-switch">
             <button class="is-chat">Friends</button>
             <button class="is-finder">Find a party</button>
@@ -97,6 +101,7 @@ function createPanel() {
             <button class="is-primary is-approach" title="Walk to their current position once">Go to</button>
             <button class="is-mute" title="Hide this player on your device">Mute locally</button>
           </div>
+          <div class="is-neighbour"></div>
           <h3>React to everyone nearby</h3>
           <div class="is-reactions"></div>
         </section>
@@ -193,6 +198,10 @@ export function installIslandPanel(ui, island) {
   const form = find('form'), name = find('#island-name'), code = find('.is-code');
   const rally = find('select'), link = find('.is-link'), feedback = find('.is-feedback');
   const muted = find('.is-muted'), list = find('.is-peers'), game = ui.game;
+  const outfits=nearbyPortrait(game,find('.is-neighbour'));
+  island.listen?.('wardrobe',id=>outfits.refresh(id));
+  const costumes=find('.is-wear');
+  costumes.onchange=()=>island.shareOutfit(costumes.checked);
   const hasShortcut = () => keyOwner(game.shortcutBindings, shortcut) === shortcut;
   const blocked = () => game.photoMode || game.pvpScene || game.arenaDuel || game.story?.scene || ui.modal;
   let byCode = false, selected, mutedKey, refreshTimer, noticeTimer, opener, invite;
@@ -292,6 +301,7 @@ export function installIslandPanel(ui, island) {
     form.hidden = !off;
     find('.is-session').hidden = off;
     find('.is-live').hidden = !online;
+    costumes.checked=!!island.showOutfit;
     find('.is-leave').textContent = island.state === 'error' ? 'Back' : 'Leave';
     find('.is-me').textContent = island.name;
     find('.is-channel').textContent = (online ? 'Sharing · ' : '') +
@@ -312,6 +322,7 @@ export function installIslandPanel(ui, island) {
       island.state === 'error' ? 'Unable to connect. Go back to try again.' : 'Connecting…');
     selected = people.find(person => person.selected);
     find('.is-actions').hidden = !selected;
+    outfits.show(selected);
     find('.is-count').textContent = String(people.length);
     find('.is-pop').textContent = island.population + ' on island';
     find('.is-empty').hidden = !!people.length;
@@ -355,6 +366,7 @@ export function installIslandPanel(ui, island) {
 
   function close(restore = true) {
     clearInterval(refreshTimer);
+    outfits.remove();
     social.suspend();
     notice('');
     panel.hidden = true;

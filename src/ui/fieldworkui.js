@@ -1,3 +1,4 @@
+import { showItemModel } from './itemModel.js';
 import { requestGameFrame } from '../core/loop-controller.js';
 import { FIELD_MATERIALS, FIELDWORK_COST, fieldGearId } from '../data/fieldMaterials.js';
 import { fieldBonus, fieldEffect } from '../data/fieldFittings.js';
@@ -233,6 +234,27 @@ function previewHTML(g, piece, material, plan) {
     + `<button type="button" class="fieldwork-go"${plan.ready ? '' : ' disabled'}>${action}${restore ? '' : ' · Use ' + plan.cost}</button></div></section>`;
 }
 
+function onBench(body,game,id,plan,material,slot) {
+  if(!game.camera?.view3d?.itemType)return;
+  const current=getItem(id);
+  const proposed=plan?.output;
+  const find=plan?material:current.fieldMaterial;
+  const modes=[['worn','Current']];
+  const captions={worn:current.name};
+  if(proposed){
+    modes.push(['proposed','Preview']);
+    captions.proposed=getItem(proposed).name;
+  }
+  if(find&&game.camera.view3d.itemType(find)){
+    modes.push(['find','Field find']);
+    captions.find=getItem(find).name;
+  }
+  const mode=proposed?'proposed':'worn';
+  showItemModel(body.querySelector('.fw-current'),game,proposed||id,{
+    caption:captions[mode],subject:{mode,slot,worn:id,find,captions,modes:modes.length>1?modes:null},
+  });
+}
+
 export function openFieldwork(ui, id = null, quality = null, slot = null, initialFind) {
   const g = ui.game, bag = g.inventory;
   let options = pieces(g);
@@ -265,6 +287,7 @@ export function openFieldwork(ui, id = null, quality = null, slot = null, initia
           + (item.fieldBase ? '<button type="button" data-restore>Preview restoration</button>' : '') + '</div>'
           + '<p>Pick a find below or browse all finds. Nothing changes until you confirm.</p>')
         + '<section class="fw-advice" aria-label="Recommended fittings" aria-live="polite" aria-busy="true"><p>Comparing offensive and defensive fittings…</p></section></div>';
+      onBench(body,g,id,plan,material,slot);
       const choose = body.querySelector('.fw-piece');
       const panel = body.querySelector('.fw-advice');
       if (piece !== advicePiece || notice) {

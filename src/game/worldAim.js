@@ -21,6 +21,7 @@ function attackCandidate(g, npc, reach) {
 }
 
 function screenPoint(camera, actor) {
+  if (camera.view3d) return camera.view3d.actorPoint(actor);
   const point = actor.renderCenter();
   return camera.worldToScreen(point.x, point.y);
 }
@@ -50,7 +51,8 @@ export function worldAttackAim(g, drag, previous) {
     // lock, so touching the roof never creates extra combat targets.
     if (n.siegeBuilding && !drag.follow) {
       const tile = camera.screenToTile(drag.x + dx - left, drag.y + dy - top, g.world.relief);
-      if (g.world.inBounds(tile.x, tile.y) && g.world.objectAt(tile.x, tile.y) === n.siegeBuilding) {
+      if (camera.view3d?.pick(drag.x + dx - left, drag.y + dy - top)?.ref === n.siegeBuilding
+          || (g.world.inBounds(tile.x, tile.y) && g.world.objectAt(tile.x, tile.y) === n.siegeBuilding)) {
         candidates.push({ id: n, x: drag.x + dx, y: drag.y + dy, range });
       }
       for (const [x, y] of g.world.footprint(n.siegeBuilding)) {
@@ -63,9 +65,14 @@ export function worldAttackAim(g, drag, previous) {
   const foe = pick?.id ?? null;
   const from = p.renderCenter();
   const to = foe ? foe.renderCenter() : camera.screenToWorld(centre.x + dx, centre.y + dy);
-  const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  // Restore the real row on ramps, and keep a missed skyward drag pointing
+  // along the player's thumb instead of the out-of-map sentinel tile.
+  const dyWorld = to.y - from.y + (camera.view3d ? (to.lift || 0) - (from.lift || 0) : 0);
+  const len = Math.hypot(to.x - from.x, dyWorld) || 1;
+  const direction = camera.view3d && !foe ? camera.view3d.aimDirection(dx,dy)
+    : { x: (to.x - from.x) / len, y: dyWorld / len };
   return { skill: true, basic: true, reach, radius: 0, spot: null, foe, invalid: !foe,
-    dir: { x: (to.x - from.x) / len, y: (to.y - from.y) / len },
+    dir: direction,
     weapon: g.equipment.get('weapon'), cls: g.jobClass };
 }
 

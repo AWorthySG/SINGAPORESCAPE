@@ -220,6 +220,11 @@ export function attackClipFor(classId, n = 0) {
 export function drawClassHero(ctx, actor, x, y, now, calm = false) {
   const cls = CLASS_BY_ID[actor.classId];
   if (!cls || !heroReady(actor.classId)) return false;
+  const {held,frame,release,dual}=stagePose(actor,now,calm,cls);
+  return drawStageHero(ctx,actor,x,y,now,held,frame,release,dual);
+}
+
+function stagePose(actor,now,calm,cls) {
   if (actor.swingWant != null) {
     actor.attackAt = now; actor.swingWant = null;
   }
@@ -238,6 +243,11 @@ export function drawClassHero(ctx, actor, x, y, now, calm = false) {
     } else if (u >= 1) actor.attackAt = null;
   }
   if (!frame) frame = sampleHeroClip('idle', (((now + (actor.phase || 0)) % IDLE_MS) + IDLE_MS) % IDLE_MS / IDLE_MS, { kind: 'pose', ...held });
+  return {held,frame,release,dual};
+}
+
+function drawStageHero(ctx,actor,x,y,now,held,frame,release,dual) {
+  const cls=CLASS_BY_ID[actor.classId];
   // The picker, practice lane and duel board use the same contact frame
   // as the player's vehicle. The wheels already cast a shadow.
   if (vehiclePassive(actor.classId)) {
@@ -259,7 +269,7 @@ export function swingActor(actor, now, playback = null) {
   actor.playback = playback;
   actor.swings = (actor.swings || 0) + 1;
   actor.clip = attackClipFor(actor.classId, actor.swings);
-  if (heroReady(actor.classId)) { actor.attackAt = now; actor.swingWant = null; } else actor.swingWant = now;
+  if (actor.in3D || heroReady(actor.classId)) { actor.attackAt = now; actor.swingWant = null; } else actor.swingWant = now;
 }
 
 /**
@@ -268,7 +278,9 @@ export function swingActor(actor, now, playback = null) {
  * frame; `fps` caps the redraws (small cards don't need 60).
  */
 export class HeroStage {
-  constructor(canvas, layout, { fps = 30, still = false } = {}) {
+  constructor(canvas, layout, { fps = 30, still = false, camera = null, mode = null } = {}) {
+    this.camera=camera;
+    this.mode=mode;
     this.canvas = canvas; this.layout = layout; this.fps = fps; this.still = still;
     this.visible = typeof IntersectionObserver !== 'function';
     this._last = -1e9; this._drawn = 0;
@@ -299,12 +311,29 @@ export class HeroStage {
     if (this.ctx === undefined) this.ctx = c.getContext?.('2d') || null;
     const ctx = this.ctx;
     if (!ctx) return;
+    const view = this.camera?.view3d;
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    if (this.mode==='card'&&this.picture===view&&view?.stage
+      && c.width===Math.round(w*dpr)&&c.height===Math.round(h*dpr)) return;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, c.width, c.height);
     let all = true;
     for (const a of this.layout(w, h, now)) {
+      const cls=CLASS_BY_ID[a.actor.classId];
+      if (cls && view?.stage) {
+        a.actor.in3D=true;
+        const {frame}=stagePose(a.actor,now,this.still,cls);
+        if(view.stage(ctx,this.mode,a,frame,now,w,h)) {
+          c.classList.add('model-stage');
+          this.picture=view;
+          this._drawn++;
+          return;
+        }
+      }
+      if(this.picture)c.classList.remove('model-stage');
+      this.picture=null;
+      a.actor.in3D=false;
       ctx.setTransform(dpr * a.scale, 0, 0, dpr * a.scale, dpr * a.x, dpr * a.y);
       if (!drawClassHero(ctx, a.actor, 0, 0, now, this.still)) all = false;
       else if (a.targetX != null) {
@@ -755,6 +784,11 @@ export class TitleScreen {
     if (!ctx) return;
     const draw = () => {
       if (!this.active || this.leaving || !this.keyArtActive || !canvas.isConnected) return;
+      const cab = hasCab(game.jobClass);
+      if (game.camera?.view3d?.portrait?.(ctx, {
+        classId:game.jobClass,worn:true,zoom:cab?.307:.416,tilt:cab?.233:.139,yaw:.423,
+        time:.675,y:cab?.747:.861,
+      })) return;
       ctx.clearRect(0, 0, 160, 160);
       ctx.save();
       try {
@@ -771,6 +805,7 @@ export class TitleScreen {
         });
       } finally { ctx.restore(); }
     };
+    this.redrawCharacter=draw;
     // First let the world request the same hero assets. Repaint only while
     // the card is still on screen, with a bounded retry for cold artwork.
     this.later(() => {

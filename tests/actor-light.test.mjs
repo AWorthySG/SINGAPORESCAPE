@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { actorLight, beginHeroLight, finishHeroLight, heroCanvasPoint, litActor } from '../src/render/actorlight.js';
 import { bakeBudget } from '../src/render/governor.js';
+import { SpriteBatch } from '../src/render/sprite-batch.js';
 import { attachFishing, drawPictureTool, sampleHeroClip } from '../src/render/heroanim.js';
 
 test('character light follows the hour and softens under clouds', () => {
@@ -9,6 +10,45 @@ test('character light follows the hour and softens under clouds', () => {
     ['night', 'dawn', 'day', 'dusk', 'night']);
   assert.equal(actorLight(0.5, 0.5), 'cloud');
   assert.equal(actorLight(0.05, 0.5), 'night');
+});
+
+test('the rounded actor light has matching Canvas and atlas coordinates on either facing', () => {
+  const previous = globalThis.document, clock = bakeBudget.clock;
+  const art = { width: 48, height: 64 };
+  const batch = new SpriteBatch({}, 256);
+  batch.begin({ globalAlpha: 1, canvas: { width: 200, height: 160 },
+    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) });
+  batch.images.set(art, { x: 1, y: 1, w: art.width, h: art.height });
+  const near = (a, b) => assert.ok(Math.abs(a - b) < .00001);
+  let ellipse;
+  const g = {
+    drawImage() {}, fillRect() {}, save() {}, restore() {}, createLinearGradient() {},
+    transform(...args) { ellipse = args; },
+    createRadialGradient() { return { addColorStop() {} }; },
+  };
+  globalThis.document = { createElement: () => ({ getContext: () => g }) };
+  try {
+    bakeBudget.clock = () => 0;
+    bakeBudget.frame();
+    for (const face of [1, -1]) {
+      litActor(art, 'dawn', face);
+      const [rx, , , ry, x, y] = ellipse;
+      assert.equal(x > art.width / 2, face > 0);
+      const i = batch.count * 4 * 7;
+      assert.ok(batch.actor(art, 0, 0, art.width, art.height, 'dawn', face));
+      near(batch.vertices[i + 5], -x / rx);
+      near(batch.vertices[i + 6], -y / ry);
+      near(batch.vertices[i + 7 + 5], (art.width - x) / rx);
+      near(batch.vertices[i + 14 + 6], (art.height - y) / ry);
+    }
+    assert.ok(batch.draw(art, 0, 0, art.width, art.height));
+    assert.equal(batch.vertices[2 * 4 * 7 + 5], -16, 'unlit art skips the actor shader');
+  } finally {
+    bakeBudget.clock = clock;
+    bakeBudget.frame();
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
 });
 
 test('character lighting preserves the sprite footprint and reuses bakes', () => {

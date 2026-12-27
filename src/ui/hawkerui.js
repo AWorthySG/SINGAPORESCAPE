@@ -7,6 +7,7 @@ import { formatNumber as fmt, shortNumber } from '../core/utils.js';
 import { itemIconSVG, lazyIcon, skillIconSVG } from '../render/icons.js';
 import { townPortrait } from '../render/sprites.js';
 import { ORDERS, SIGNATURE, SIGNATURE_IDS, STALL_RENT, VIP_LEVEL, SERVICE, REP_MAX } from '../data/hawkering.js';
+import { plateViewer, servingBoard } from './serving.js';
 import { TICK_MS } from '../config.js';
 import { hawkerArt, itemSourceButtonHTML, mountItemSourcePanel } from './skillguideui.js';
 import { recipeDetails } from './stationui.js';
@@ -78,6 +79,7 @@ function mountCounter(panel, game) {
   const controls = panel.querySelector('.hwk-controls'), bill = panel.querySelector('.hwk-bill');
   const waiting = panel.querySelector('[data-waiting]'), queue = panel.querySelector('.hwk-queue');
   const empty = panel.querySelector('.hwk-empty'), tickets = new Map();
+  const board=servingBoard(game,waiting);
   let lastControls, lastBill, lastEmpty, lastCounter;
   return () => {
     const open = h.isOpen(), near = here(game), svc = h.service();
@@ -107,6 +109,7 @@ function mountCounter(panel, game) {
       tickets.delete(c);
     }
     const cooldown = Math.max(0, Math.ceil(h.serveReady - h.t));
+    board?.(customers,cooldown);
     customers.forEach((c, i) => {
       if (!tickets.has(c)) {
         const card = ticket(c, game);
@@ -152,6 +155,7 @@ function mountWok(panel, game, view) {
   const select = panel.querySelector('select'), detail = panel.querySelector('.hwk-order');
   const inputs = panel.querySelector('.hwk-inputs'), actions = panel.querySelector('[data-make]');
   const tools = panel.querySelector('[data-tools]');
+  const plate=plateViewer(game,detail);
   select.onchange = () => { view.dish = select.value; update(); };
   let last;
   const update = () => {
@@ -169,6 +173,7 @@ function mountWok(panel, game, view) {
     if (key === last) return;
     last = key;
     select.value = d.result;
+    plate?.(d.result);
     for (const b of panel.querySelectorAll('[data-batches]')) b.setAttribute('aria-pressed', String(b.dataset.batches === view.batches));
     detail.innerHTML = `${itemIconSVG(d.result, 86)}<div><b>${esc(d.label)}</b>
         <small>Level ${fmt(d.requiredLevel)} · ${d.yield} per batch</small>
@@ -215,6 +220,22 @@ function mountMenu(panel, game, view) {
     node.innerHTML = `${lazyIcon(itemIconSVG(o.id, 70))}<div>
       ${itemSourceButtonHTML(o.id, name(o.id))}<small data-info></small><small data-xp></small></div>
       ${SIGNATURE_IDS.has(o.id) ? `<button type="button" class="hwk-pill" data-recipe="${o.id}">View recipe</button>` : ''}`;
+    if(game.camera?.view3d?.portrait){
+      const art=document.createElement('button');
+      art.type='button';
+      art.className='hawker-look';
+      art.textContent='View in 3D';
+      art.setAttribute('aria-label','View '+name(o.id)+' in 3D');
+      art.setAttribute('aria-expanded','false');
+      node.append(art);
+      const toggle=plateViewer(game,art);
+      art.onclick=e=>{
+        e.stopPropagation();
+        const active=!!toggle?.(o.id,true);
+        art.textContent=active?'Close 3D':'View in 3D';
+        art.setAttribute('aria-expanded',String(active));
+      };
+    }
     list.append(node);
     return { node, o, label: name(o.id).toLowerCase(), info: node.querySelector('[data-info]'), rate: node.querySelector('[data-xp]') };
   });

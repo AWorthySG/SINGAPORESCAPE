@@ -69,7 +69,9 @@ export const PORT_BOXES = {
 };
 
 export const portArtKey = (town, role) => 'overseas/' + town + '/' + role;
-export const portArtSrc = key => 'assets/' + key + '.webp';
+// Refresh just the redrawn street and district paintings on existing installs.
+const raisedArt = /\/(?:warehouse|watchtower|inn|smithy|market|boathouse|bank_booth|sign|heritage_lamp|bougainvillea_pot)$/;
+export const portArtSrc = key => 'assets/' + key + (raisedArt.test(key) ? '.webp?v=2' : '.webp');
 export const worksiteKey = id => 'overseas/worksites/' + id;
 
 // Shared activities keep their real node IDs and tool/loot rules. The

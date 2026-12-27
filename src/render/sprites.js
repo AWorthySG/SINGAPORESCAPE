@@ -9,6 +9,8 @@ import { SHOPFRONTS } from './shopfronts.js';
 import { STATION_MOUNTS } from './rail/roofMounts.js';
 import { stationArtSrc } from '../data/transport.js';
 import { drawStreetArt } from './streetArt.js';
+import { drawContactShade, SHADOW_RGB } from './contactShade.js';
+import { facadeArt } from './paintRelief.js';
 import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
 import { drawSiegeBuilding } from './siegeArt.js';
 import { drawFoliage, foliageArt, foliageKind, resourceArt, FOLIAGE_BASE_PIXELS } from './foliage.js';
@@ -166,7 +168,7 @@ function staged(ctx, cx, cy, opts, draw, planted = false, npcId = null, arch = n
 
 // ---------------- Ground shadow ----------------
 // Shadows are the navy ink thinned out, never black (the sticker style's one dark).
-export const SHADOW_RGB = '34,48,74';
+export { SHADOW_RGB };
 function shadowFade(g) {
   g.addColorStop(0, `rgba(${SHADOW_RGB},0.35)`);
   g.addColorStop(0.25, `rgba(${SHADOW_RGB},0.27)`);
@@ -3692,7 +3694,8 @@ export function drawWorldPicture(ctx, key, cx, footY, sprites = null) {
   const [mw, mh] = WORLD_ART[key], frame = WORLD_ART_FRAMES[key];
   const width = frame?.[2] ?? img.naturalWidth, height = frame?.[3] ?? img.naturalHeight;
   const s = Math.min(mw / width, mh / height), w = width * s, h = height * s;
-  const cutout = key.startsWith('obj-raincap_patch-') ? resourceArt(worldCutout(img)) : worldCutout(img);
+  const original = worldCutout(img);
+  const cutout = frame ? original : key.startsWith('obj-raincap_patch-') ? resourceArt(original) : facadeArt(original);
   const x = cx - w / 2, y = footY - h;
   if (frame) {
     if (!sprites?.crop(cutout, ...frame, x, y, w, h)) ctx.drawImage(cutout, ...frame, x, y, w, h);
@@ -3760,24 +3763,8 @@ const HEN_THATCH = [null, 'hue-rotate(-19deg) saturate(.94)', 'hue-rotate(13deg)
 
 // Keep a translucent contact stamp immediately before its prop, so a row
 // of planters or benches shares one submission even when a hero passes by.
-const PROP_SHADE_BOX = { x0: -22, y0: -5, w: 44, h: 10 };
-function paintPropShade(c) {
-  c.save();
-  c.scale(22, 5);
-  const shade = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-  shade.addColorStop(0, 'rgba(24,33,53,.36)');
-  shade.addColorStop(.48, 'rgba(30,42,65,.26)');
-  shade.addColorStop(1, 'rgba(34,48,74,0)');
-  c.fillStyle = shade;
-  c.fillRect(-1, -1, 2, 2);
-  c.restore();
-}
 function propShade(ctx, cx, cy, rx, ry, sprites) {
-  const img = cachedBitmap('prop-foot', PROP_SHADE_BOX, paintPropShade);
-  if (img) {
-    if (!sprites?.draw(img, cx - rx, cy - ry, rx * 2, ry * 2)) ctx.drawImage(img, cx - rx, cy - ry, rx * 2, ry * 2);
-    return;
-  }
+  if (drawContactShade(ctx, cx, cy, rx, ry, sprites)) return;
   sprites?.flush();
   ctx.fillStyle = 'rgba(34,48,74,.16)';
   ellipse(ctx, cx, cy, rx, ry);
@@ -3799,7 +3786,8 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
   const waterY = cy + foot - h * depth;
   if (depth) { sprites?.flush(); drawRootWater(ctx, cx, waterY, w); }
   else if (!obj.def.footprint && !plant && t !== 'fishing' && t !== 'dive' && foot > 0) {   // plants and landmarks have soft shadows in the ground layer
-    propShade(ctx, cx, cy + foot - 1, Math.min(w * 0.42, 22), Math.min(h * 0.12, 5), sprites);
+    const wide = t === 'transport' || t === 'bank' || t === 'stall' || obj.siege;
+    propShade(ctx, cx, cy + foot - 1, wide ? w * .5 : Math.min(w * .42, 22), Math.min(h * .12, wide ? 8 : 5), sprites);
   }
   ctx.save();
   // Spent stalls, traps and fishing spots fade back; trees and rocks swap pictures instead.
@@ -3819,9 +3807,11 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
   if (!plant && (obj.def.skill || fishing || t === 'tree' || t === 'range')) {
     const pixels = smallRaster ? FOLIAGE_BASE_PIXELS : Math.max(w, h) * rasterDensity(ctx);
     img = resourceArt(img, flip, frame ? Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height) : pixels);
+  } else if (!plant && !frame && !obj.def.frames && t !== 'fire') {
+    img = facadeArt(img);
   }
   if (plant) {
-    img = foliageArt(img, smallRaster ? FOLIAGE_BASE_PIXELS : Math.max(w, h) * rasterDensity(ctx), look?.crown);
+    img = foliageArt(img, smallRaster ? FOLIAGE_BASE_PIXELS : Math.max(w, h) * rasterDensity(ctx), look?.crown, look?.flip);
     ctx.translate(cx, cy + foot);
     if (look?.flip) ctx.scale(-1, 1);
     drawFoliage(ctx, img, -w / 2, -h, w, h, look?.flip ? -bend : bend, upperAlpha, depth, sprites);
@@ -3981,7 +3971,7 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
   if (readyArt(art)) {
     if (obj.siege && (obj.siege.active || obj.siege.hp < 100 || obj.siege.burning || obj.siege.rebuilding)) {
       sprites?.flush();
-      drawSiegeBuilding(ctx, obj.siege, worldCutout(art), key, artRect(art, key, cx, cy),
+      drawSiegeBuilding(ctx, obj.siege, facadeArt(worldCutout(art)), key, artRect(art, key, cx, cy),
         time, low || still, upperAlpha, light, cachedBitmap);
       return;
     }

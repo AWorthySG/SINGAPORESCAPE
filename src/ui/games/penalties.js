@@ -147,7 +147,7 @@ function stadium(g) {
   g.stroke();
 }
 
-export function createGame({ ctx: g, controls, finish, announce, signal, seed, reducedMotion }) {
+export function createGame({ ctx: g, controls, finish, announce, signal, seed, reducedMotion, models }) {
   const rng = randomSequence(seed);
   const rounds = Array.from({ length: 10 }, (_, i) => ({
     phase: rng() * TAU, speed: .83 + .095 * i, side: rng() > .5 ? 1 : -1,
@@ -260,7 +260,7 @@ export function createGame({ ctx: g, controls, finish, announce, signal, seed, r
     g.restore();
   }
 
-  function keeper(t) {
+  function keeper(t, sample=false) {
     const k = shot?.keeper;
     const phase = k ? smooth(clamp((t - .07) / (shot.duration - .07))) : 0;
     const land = k ? smooth(clamp((t - shot.duration) / .44)) : 0;
@@ -270,6 +270,7 @@ export function createGame({ ctx: g, controls, finish, announce, signal, seed, r
     const x = k ? mix(keeperX, k.x, phase) + side * 12 * land * Math.abs(tilt) : keeperX;
     const hip = k ? mix(190, k.y, phase) - 10 * Math.sin(Math.PI * phase) : 190 - lift * 3;
     const y = mix(hip, 191 + Math.abs(tilt) * 13, land);
+    if(sample)return {x,y,k,lift,tilt,phase,land,side};
     oval(x, LINE - 1, 39 + 11 * phase, 5, '#14202b59');
     g.save();
     g.translate(x, y);
@@ -294,13 +295,14 @@ export function createGame({ ctx: g, controls, finish, announce, signal, seed, r
     g.restore();
   }
 
-  function striker(t) {
+  function striker(t,sample=false) {
     const step = clamp(1 + t / runUp);
     const push = smooth(clamp(step * 1.4)), follow = smooth(clamp(t / .21));
     const extend = smooth(clamp((step - .48) / .52));
     const windup = Math.sin(Math.PI * clamp(step * 1.12));
     const x = 256 + 40 * push, y = 332 - 36 * push - windup * 5;
     const side = ((shot?.x ?? aim.x) - 320) / 205;
+    if(sample)return {x,y,windup,follow,extend,side};
     oval(x + 1, y + 49, 47, 8, '#14202b5c');
     g.save(); g.translate(x, y); g.scale(1.15, 1.15);
     limb([-9, 12, -14, 26 - 7 * windup, -10, 40], '#f8e5c5', 12);
@@ -344,8 +346,9 @@ export function createGame({ ctx: g, controls, finish, announce, signal, seed, r
     g.restore();
   }
 
-  function ball(t) {
+  function ball(t,sample=false) {
     if (t <= 0 || !shot?.keeper) {
+      if(sample)return {x:320,y:SPOT-12,r:12,spin:0,ground:SPOT};
       oval(320, SPOT, 14, 4, '#14202b72');
       return football(320, SPOT - 12, 12, 0);
     }
@@ -376,6 +379,7 @@ export function createGame({ ctx: g, controls, finish, announce, signal, seed, r
       y += 275 * h * h;
       if (y > floor) y = floor - 10 * Math.abs(Math.sin((y - floor) / 18)) * clamp(1 - h);
     }
+    if(sample)return {x,y,r,spin:reducedMotion?0:t*11,ground:ground+(shot.saved||shot.frame?45*Math.max(0,h):0)};
     oval(x, ground + (shot.saved || shot.frame ? 45 * Math.max(0, h) : 0), r * 1.2, r * .32, '#14202b59');
     football(x, y, r, reducedMotion ? 0 : t * 11);
   }
@@ -634,15 +638,21 @@ export function createGame({ ctx: g, controls, finish, announce, signal, seed, r
     net(hit);
     if (!shot?.resolved) target();
     oval(320, SPOT, 16, 5, white);
-    if (hit > 0 && !shot.saved && !shot.frame) ball(t);
-    keeper(t);
+    const rendered=models?.('penalties',{keeper:keeper(t,true),striker:striker(t,true),ball:ball(t,true),
+      goal:!!shot?.goal,saved:!!shot?.saved,calm:reducedMotion});
+    if(!rendered){
+      if (hit > 0 && !shot.saved && !shot.frame) ball(t);
+      keeper(t);
+    }
     posts();
     if (!shot) sight();
     if (shot?.keeper && shot.goal && hit > 0) {
       oval(shot.x, shot.y, 16, 16, null, gold, 2);
     }
-    striker(t);
-    if (!hit || shot.saved || shot.frame) ball(t);
+    if (!rendered){
+      striker(t);
+      if (!hit || shot.saved || shot.frame) ball(t);
+    }
     hud(hit);
     g.restore();
   }

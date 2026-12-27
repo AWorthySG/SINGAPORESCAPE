@@ -3,6 +3,7 @@
 // overlay that draws a chapter scene (letterbox bars, the speaker's portrait
 // and line in a speech bubble, Skip). ui.js only calls installStoryUI; the
 // panel's HTML builder returns a plain string so tests can render it headlessly.
+import { speakerModel } from './speakerModel.js';
 import { CHAPTERS, STORY_NAME } from '../data/story.js';
 import { LORE_SETS, STORY_SET, STORY_SET_REWARD } from '../data/lore.js';
 import { getNpc, NPCS } from '../data/npcs.js';
@@ -236,6 +237,7 @@ export function installStoryUI(ui) {
       bubble.classList.remove('shown');
       bubble.inert = true;
       if (restore && opener?.isConnected) opener.focus({ preventScroll: true });
+      speakerModel(portrait,game,null);
       shownScene = shownLine = opener = artKey = null;
       return;
     }
@@ -274,7 +276,8 @@ export function installStoryUI(ui) {
       copy.scrollTop = 0;
       const art = speakerArt(line.who);
       const key = art ? `${art.src}|${art.filter}|${art.pos}|${art.size}` : '';
-      portrait.classList.toggle('none', !art);
+      const modeled=speakerModel(portrait,game,line.who,{scene:s,line,text:line.text});
+      portrait.classList.toggle('none', !art&&!modeled);
       if (art && key !== artKey) {
         artKey = key;
         img.src = art.src;

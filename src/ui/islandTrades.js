@@ -1,3 +1,4 @@
+import { raidArt } from './tradeModels.js';
 import { LOOT_KEYS, LOOT, RELICS, RELIC_COST, hasOffer } from '../arena/islandLoot.js';
 
 const format = n => n.toLocaleString('en-SG');
@@ -41,7 +42,8 @@ function offer(parent, items, label, ready) {
   }
 }
 
-export function createTradeView(parent, send) {
+export function createTradeView(parent, send, game) {
+  let exhibit, art={};
   const root = el(parent, 'section', 'is-vault');
   root.setAttribute('aria-label', 'Raid trade and vault');
   let state, ticker, editing, review, notice = '', quote = '';
@@ -54,6 +56,7 @@ export function createTradeView(parent, send) {
     icon(tokens, 'token');
     el(tokens, 'strong', '', format(items.token) + ' tokens');
     el(root, 'small', '', 'Equip one relic for your next raid. Choose someone in People and select Trade raid loot to exchange these items.');
+    exhibit=raidArt(game,root,{items,perk},null,art);
     const rack = el(root, 'div', 'iv-rack');
     for (const k of RELICS) {
       const active = k === perk;
@@ -148,6 +151,7 @@ export function createTradeView(parent, send) {
     } else {
       offer(root, trade.offer, 'You give', confirmed);
       offer(root, trade.theirOffer, 'You receive', theyConfirmed);
+      exhibit=raidArt(game,root,vault,trade,art);
       const sending = hasOffer(trade.offer), receiving = hasOffer(trade.theirOffer);
       const gift = sending && !receiving;
       if (vault.perk && trade.offer[vault.perk] === vault.items[vault.perk] && !trade.theirOffer[vault.perk]) {
@@ -171,6 +175,7 @@ export function createTradeView(parent, send) {
 
   function draw() {
     clearInterval(ticker);
+    exhibit?.remove();exhibit=null;
     root.replaceChildren();
     if (notice) el(root, 'p', 'iv-note', notice).setAttribute('role', 'status');
     if (state.trade) tradeView(state.trade, state.inventory);
@@ -193,9 +198,10 @@ export function createTradeView(parent, send) {
         review = false;
         quote = '';
       }
+      if (prev?.id!==next?.id||changed) art={};
       state = data;
       draw();
     },
-    destroy() { clearInterval(ticker); root.remove(); },
+    destroy() { clearInterval(ticker);exhibit?.remove(); root.remove(); },
   };
 }

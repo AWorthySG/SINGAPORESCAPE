@@ -7,9 +7,10 @@
 // a single click listener on that wrapper, so redrawing never stacks listeners
 // on the shared modal body, and the page builders can run in the tests
 // without a DOM.
+import { showItemModel } from './itemModel.js';
 import { CHRISTMAS_COLLECTIONS, CHRISTMAS_TITLE } from '../data/christmas.js';
 import { PARADE_PAGE } from '../data/parade.js';
-import { paradeHTML, paradeGuestList, paradeClick } from './paradeui.js';
+import { paradeHTML, paradeGuestList, paradeClick, mountParadeTree } from './paradeui.js';
 import { getItem } from '../data/items.js';
 import { hasChristmasOrnament, openWelcomeSack, SANTA_SACK } from '../game/christmas.js';
 import { REGION_LINES } from '../data/regionQuests.js';
@@ -179,6 +180,32 @@ export function renderCompendium(body, st, onSwitch, activeDebuffs, game) {
   body.innerHTML = compendiumPageHTML(st, activeDebuffs, game);
   const wrap = body.querySelector?.('.cp-wrap');
   if (!wrap) return;
+  if(st.id===PARADE_PAGE&&game?.camera?.view3d?.portrait)mountParadeTree(wrap,game);
+  // A single turntable follows the open collection. Leave the recipe grid
+  // in place, including all the item-guide links. Browsing a present never
+  // calls unwrapChristmasGift, even for one the player already owns.
+  if(game?.camera?.view3d?.itemSeries && (st.id==='christmas-on-orchard'||st.id==='lantern-market')){
+    let current=null;
+    const inspect=set=>{
+      if(!set?.open){
+        if(current?.set===set){current?.root.remove();current=null;}
+        return;
+      }
+      if(current?.set===set)return;
+      const first=set.querySelector('[data-ency^="item:"]');
+      const key=set.dataset.present||first?.dataset.ency.slice(5);
+      if(!key)return;
+      current?.root.remove();
+      const model=showItemModel(set.querySelector('summary'),game,key);
+      current=model?{set,root:model.root}:null;
+    };
+    wrap.querySelectorAll('.cp-collection').forEach(set=>set.addEventListener('toggle',()=>inspect(set)));
+    inspect(wrap.querySelector('.cp-collection[open]'));
+    wrap.addEventListener('click',ev=>{
+      const id=ev.target.closest?.('[data-jump-gift]')?.dataset.jumpGift;
+      if(id)inspect(wrap.querySelector('[data-present="'+id+'"]'));
+    });
+  }
   const go = (id) => {
     if (!st.id) st.homeScroll = body.scrollTop;
     st.id = id;

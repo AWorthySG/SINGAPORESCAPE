@@ -64,25 +64,76 @@ export class Input {
       this.handlers.right?.(this.mx, this.my, e);
     });
 
-    // touches[0] may be the thumb steering. Only the new contact tapped here.
+    // Only count fingers that began on this canvas. The joystick and a
+    // held skill button are independent, even during a pinch on the world.
+    let pair = null, pending = null, timer = null;
+    const forget = () => {
+      if (timer != null) clearGameTimer(timer);
+      timer = pending = null;
+    };
+    const tap = () => {
+      const saved = pending;
+      forget();
+      if (saved && this.touchId === saved.id && this.cameraGesture?.() === saved.view)
+        this.handlers.left?.(saved.x, saved.y, { type: 'touchstart' });
+    };
+    const position = (touches) => {
+      const a = touches[0], b = touches[1];
+      return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2,
+        span: Math.max(24, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+        first: a.identifier, second: b.identifier };
+    };
     canvas.addEventListener('touchstart', (e) => {
       const touch = e.changedTouches?.[0] || e.targetTouches?.[0] || e.touches[0];
       if (!touch) return;
+      const view = this.cameraGesture?.();
       if (this.touchId != null) this.handlers.contact?.('touchcancel', this.mx, this.my);
+      forget();
       this._touchAt = e.timeStamp;
+      if (pair || (view && e.targetTouches?.length >= 2)) {
+        this.touchId = null;
+        pair = e.targetTouches.length === 2 ? position(e.targetTouches) : {};
+        return;
+      }
       this.touchId = touch.identifier;
       this._setMouse(touch);
-      this.handlers.left?.(this.mx, this.my, e);
+      if (view && e.targetTouches?.length === 1 && e.touches.length === 1) {
+        // A brief chord window keeps the first pinch finger from attacking
+        // an enemy, cancelling an action or walking off a gathering node.
+        // A quick release or an aiming drag dispatches immediately.
+        pending = { x: this.mx, y: this.my, id: touch.identifier, view };
+        timer = setGameTimeout(tap, 84);
+      } else this.handlers.left?.(this.mx, this.my, e);
     }, { passive: true });
 
     // Match the finger which started on the world, independent of a thumb
     // holding the joystick or a combat button. Never block page scrolling.
     const contact = event => {
+      if (pair) {
+        const list = event.targetTouches;
+        const view = this.cameraGesture?.();
+        this._touchAt = event.timeStamp;
+        if (!list?.length) pair = null;
+        else if (list.length !== 2 || !view) pair = {};
+        else {
+          const next = position(list);
+          if (pair.first === next.first && pair.second === next.second && event.type === 'touchmove') {
+            view.transform(next.x - pair.x, next.y - pair.y, pair.span / next.span);
+          }
+          pair = next;
+        }
+        return;
+      }
       if (this.touchId == null) return;
       for (let i = 0; i < event.changedTouches.length; i++) {
         const touch = event.changedTouches[i];
         if (touch.identifier !== this.touchId) continue;
         const end = event.type !== 'touchmove';
+        if (pending) {
+          if (event.type === 'touchcancel') forget();
+          else if (end || Math.hypot(touch.clientX - this._clientX, touch.clientY - this._clientY) > 6) tap();
+          else continue;
+        }
         if (end) {
           this._touchAt = event.timeStamp;
           this.touchId = null;
@@ -98,6 +149,7 @@ export class Input {
       canvas.addEventListener(type, contact, { passive: true });
     }
     window.addEventListener('blur', () => {
+      forget(); pair = null;
       this.touchId = this._rect = null;
       this._pendingMove = false;
     });
@@ -179,7 +231,7 @@ export function guardPageShift(win = globalThis.window) {
 // Controls you tap fast and often. A quick second tap on them must never zoom.
 // A live skill on the second thumb already fires on release. A synthetic
 // click here would press it again and cancel a deliberately queued combo.
-const PLAY_SURFACE = '#game-canvas, #joystick, #attack-btn, #interact-btn, #target-btn, #step-btn, .ability-btn, .lb-skill, .lb-stick, .lb-field canvas';
+const PLAY_SURFACE = '#game-canvas, #joystick, #attack-btn, #interact-btn, #target-btn, #step-btn, .ability-btn, .lb-skill, .lb-stick, .lb-field canvas, .camp-stick, .camp-action, .camp-move';
 
 /** iPad / iPhone Safari ignores user-scalable=no, so a quick double tap or a
  *  two-finger press can zoom the whole game mid-fight. The CSS touch-action

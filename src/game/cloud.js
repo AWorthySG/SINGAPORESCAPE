@@ -14,6 +14,7 @@
 //
 // Nothing here runs unless main.js calls it, so headless tests never touch it,
 // and every call answers "unavailable" when there is no API (npm start).
+import { browserEdition, privateEdition } from '../core/privateEdition.js';
 import { SAVE_KEY } from '../config.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { Skills } from './skillset.js';
@@ -191,7 +192,13 @@ export class CloudSync {
     this.status = status; this.detail = detail;
     if (changed) for (const fn of this._listeners) { try { fn(this); } catch (e) { console.error(e); } }
   }
-  statusText() { return this.detail && this.status !== 'synced' ? this.detail : STATUS_TEXT[this.status] || ''; }
+  statusText() {
+    const text = this.detail && this.status !== 'synced' ? this.detail : STATUS_TEXT[this.status] || '';
+    if (!privateEdition) return text;
+    return ({ synced: 'Saved to this computer ✓', checking: 'Reading your local profile…', pending: 'Saving to your local profile…',
+      offline: 'Launcher offline · Saved in this browser', conflict: 'The two local copies differ. Choose which to keep.' })[this.status]
+      || text.replace(/cloud/gi, 'local profile');
+  }
 
   localSave(raw = storage()?.getItem(SAVE_KEY)) {
     if (!raw) return null;
@@ -588,7 +595,7 @@ export class CloudSync {
    *  back off). Cheap: reads one string, no JSON parse unless uploading. */
   tick() {
     if (this.tradePending || this._paused || !this.account || this._busy || this._handingOff || this.choice || this.status === 'checking' ||
-        globalThis.navigator?.onLine === false) return false;
+        (!privateEdition && globalThis.navigator?.onLine === false)) return false;
     const last = this.last;
     const gap = this._fails ? this.retryDelay() : (last ? UPLOAD_EVERY_MS : 0);
     if (this.now() - this._lastTry < gap) return false;
@@ -644,6 +651,44 @@ export class CloudSync {
   }
 }
 
+// A separate origin hosts the static build. It uses the same device save,
+// ownership checks, background journal and import/export as the main game.
+// There is no server token, polling timer, remote save or secret in this build.
+class BrowserSession {
+  account = { username: 'browser' };
+  available = false;
+  status = 'device';
+  expiresAt = Number.MAX_SAFE_INTEGER;
+  canPlay = false;
+  api = { call: async () => ({ ok: false, unavailable: true, error: 'Online play is unavailable in this edition.' }) };
+  get signedIn() { return this.canPlay; }
+  currentSession() { return this.canPlay && ownsAccountSave(this.account.username); }
+  ownsCopy() { return this.currentSession() && ownsCurrentSave(storage()?.getItem(SAVE_KEY)); }
+  statusText() { return 'Progress stays in this browser'; }
+  async boot() {
+    selectAccountSave(this.account.username);
+    await recoverAutosave(this.account.username, () => ownsAccountSave(this.account.username));
+    this.canPlay = ownsAccountSave(this.account.username);
+    return this.canPlay;
+  }
+  attach(game) { this.game = game; }
+  onChange() { return () => {}; }
+  setPaused() {}
+  flushOnLeave() { return false; }
+  async deleteCharacter() {
+    if (!this.ownsCopy()) return 'This save changed in another tab. Reload first.';
+    suppressSaves();
+    try {
+      clearSave();
+      if (storage()?.getItem(SAVE_KEY) !== null) throw new Error();
+    } catch {
+      suppressSaves(false);
+      return 'Allow site storage and try deleting again.';
+    }
+    location.reload();
+  }
+}
+
 /** The one the game uses (main.js and the account screens share it). */
 let shared = null;
-export function cloud() { return (shared ??= new CloudSync()); }
+export function cloud() { return (shared ??= browserEdition ? new BrowserSession() : new CloudSync()); }

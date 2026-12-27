@@ -1,0 +1,102 @@
+import {cheek,shade,smile,dark,pearl,sides,eye} from './shapes.js';
+import {blossom,leaf} from '../field/details.js';
+export {brute} from './rivals.js';
+
+export function ghost(m,p){
+  const {t,key,hit}=p;
+  const forest=key==='jungle_wraith',wisp=key==='will_o_wisp';
+  const c=forest?0x459ad8:wisp?0x26b7e5:0x492873;
+  const halo=forest?0xb6edfb:wisp?0x8df4fd:0x9b63cb;
+  const y=.576+.046*Math.sin(t*4)-.142*hit;
+  const wake=Math.sin(t*4.3)*.054;
+  m.group(0,y,.241*hit,0,()=>{
+    if(wisp){
+      m.lathe([[-.317,0,0,c,-.221],[-.204,.182,.181,c,-.124],[-.063,.291,.243,c,-.031],
+        [.101,.293,.253,c],[.228,.198,.177,halo,-.034],[.282,.093,.116,halo,-.078],[.29,0,0]],17,true);
+      for(const d of sides){
+        m.curve([[d*.171,0,-.071,.089,0x268ac4],[d*.186,.149,-.182,.081,c],
+          [d*.279,.221,-.199,.039,halo],[d*(.32+wake),.189,-.293,.002]],8);
+        m.curve([[d*.07+.035,.024,.218,.014,dark],[d*.122,.064,.232,.018],
+          [d*.18,.031,.201,.009]],6);
+        cheek(m,.177*d,-.032,.193,.052);
+      }
+      m.curve([[0,.206,0,.125,c],[-.123,.305,-.089,.107],[-.198,.404,-.128,.062,halo],
+        [-.144+wake,.484,-.119,.029],[-.073+wake,.425,-.084,.004]],10);
+      smile(m,0,-.068,.229,.05,.013);
+      return;
+    }
+    for(let i=0;i<9;i++){
+      const a=i*.698;
+      const dx=Math.sin(a),dz=Math.cos(a);
+      const tail=.059*Math.sin(t*5+i);
+      m.curve([[.13*dx,.026,.14*dz,.133,c],[dx*.219,-.161,.221*dz,.128,c],
+        [dx*.291,-.195+tail,.287*dz-.064,.082,shade(c,1.141)],
+        [dx*.35+wake,-.313,.33*dz-.148,.059,halo],
+        [dx*.3+wake,-.369+tail,.296*dz-.211,.023],[dx*.266,-.306+tail,.251*dz-.209,.003]],7);
+    }
+    m.ellipsoid(0,.064,.017,.281,.289,.262,c,14,8);
+    m.curve([[0,.136,-.001,.22,c],[-.108,.27,-.079,.141],[-.176,.35,-.117,.089,halo],
+      [-.276+wake,.436,-.067,.031],[-.333+wake,.392,-.043,.005]],9);
+    m.ellipsoid(0,.067,.113,.247,.234,.212,halo,13,7);
+    m.ellipsoid(0,.06,.157,.218,.205,.187,forest?0xdff9fe:0x201532,13,8);
+    for(const d of sides){
+      if(forest)eye(m,.095*d,.056,.316,.043);
+      else m.ellipsoid(.094*d,.071,.318,.036,.055,.033,pearl,9,5);
+      m.curve([[d*.191,-.063,0,.066,c],[d*.303,-.07,.153,.081],
+        [d*.31,-.061+.126*hit,.259+hit*.258,.065,halo]],8);
+      if(forest){
+        const vine=[];
+        for(let i=0;i<9;i++){
+          const a=.102+i*.433;
+          const x=d*.29*Math.sin(a),y=.314*Math.cos(a)+.044,z=.139+Math.cos(3*a)*.117;
+          vine.push([x,y,z,.016,0x486926]);
+          if(i%2===0)leaf(m,x,y,z,d*1.232,.129,0x83c732,.684,.346);
+        }
+        m.curve(vine,6);
+      }
+    }
+    if(forest)smile(m,0,-.019,.331,.048,.011);
+  },1,.164*hit);
+}
+
+// Each jaw is a half pod on a rear hinge. The teeth grow from the flat
+// lip, travel with that hinge and interleave when the trap snaps shut.
+function jaw(m,upper){
+  const c=upper?0x6b9d25:0xbacc40;
+  m.group(0,0,.205,0,()=>{
+    m.lathe([[0,.272,.298,0xf07754],[.026,.289,.302,0xe9ce61],[.054,.275,.294,c],
+      [.137,.218,.246],[.196,.143,.149],[.222,.059,.073],[.231,0,0]],16,true);
+    m.ellipsoid(0,.001,0,.246,.009,.258,0x90203e,16,5);
+    const n=upper?7:6;
+    for(let j=0;j<n;j++){
+      const a=(j-(n-1)/2)*.452;
+      const x=Math.sin(a)*.238,z=Math.cos(a)*.236;
+      m.frustum(x,-.035,z,0,.027,.092,pearl,7);
+      if(!m.coarse) {
+        const u=a+.176;
+        m.ellipsoid(Math.sin(u)*.255,.084,Math.cos(u)*.278,
+          .024,.028,.026,j%2?0xf58333:0xc73929,7,4);
+      }
+    }
+    if(!upper)m.ellipsoid(0,-.024,.041,.119,.03,.108,0xef6d6c,9,5);
+  },1,0,upper?0:Math.PI);
+}
+export function pitcher(m,p) {
+  const {t,hit,step}=p,y=.649+.039*Math.sin(t*4)-.153*hit;
+  const reach=-.117+.311*hit;
+  const green=0x538525,light=0x85c134;
+  for(let i=0;i<7;i++){
+    const a=i*.898,z=Math.cos(a),x=Math.sin(a),wave=step*(i%2?1:-1);
+    m.curve([[0,.194,0,.121,green],[x*.162,.175,z*.149,.089],
+      [x*.269,.066,z*.273,.053,light],[x*.399,.061+.041*wave,z*.379,.028],
+      [x*.422,.133+.047*wave,z*.375,.004]],7);
+    leaf(m,0,.126,0,a,.478,i%2?green:light,.323+.114*(i%3),.213);
+  }
+  if(!m.coarse)blossom(m,-.251,.204,.168,.126,0xffad43);
+  m.curve([[0,.082,0,.108,green],[-.071,.294,-.086,.097],
+    [-.106,.418,-.157,.083,light],[0,y,reach,.072]],10);
+  leaf(m,-.011,y-.058,reach,-1.703,.307,green,.747);
+  leaf(m,.017,y-.036,reach,1.554,.341,light,.831);
+  const gape=.425+.063*Math.sin(t*3)-hit*.338;
+  for(const d of sides)m.group(0,y,reach,0,()=>jaw(m,d===1),1,-d*gape);
+}

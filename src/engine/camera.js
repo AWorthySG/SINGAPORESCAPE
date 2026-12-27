@@ -133,7 +133,7 @@ export class Camera {
   }
 
   _clampView(clampRect) {
-    if (clampRect) {
+    if (clampRect && !this.view3d) {
       // Tilted, the view reaches further up (and wider at the top) than down:
       // keep that whole shape inside the world (render/projection.js).
       const pj = this.proj();
@@ -151,12 +151,14 @@ export class Camera {
   get originY() { return this.cy - this.viewH / 2; }
 
   worldToScreen(wx, wy) {
+    if (this.view3d) return this.view3d.worldToScreen(wx, wy);
     const pj = this.proj();
     if (pj) { const p = tiltToScreen(pj, wx, wy, this.cx, this.cy); return { x: p.x * this.zoom, y: p.y * this.zoom }; }
     return { x: (wx - this.originX) * this.zoom, y: (wy - this.originY) * this.zoom };
   }
 
   screenToWorld(sx, sy) {
+    if (this.view3d) return this.view3d.screenToWorld(sx, sy);
     const pj = this.proj();
     if (pj) { const w = tiltToWorld(pj, sx / this.zoom, sy / this.zoom, this.cx, this.cy); return { x: w.x, y: w.y }; }
     return { x: sx / this.zoom + this.originX, y: sy / this.zoom + this.originY };
@@ -167,7 +169,7 @@ export class Camera {
    *  drawn higher up the screen than the flat tile under the same point. */
   screenToTile(sx, sy, relief = null) {
     const w = this.screenToWorld(sx, sy);
-    if (relief) {
+    if (relief && !this.view3d) {
       const column = w.x / TILE, fractionX = column - Math.floor(column);
       return liftedTile(w.x, w.y, (x, y, o) => edgeLift(relief, x, y, o, fractionX, this.reliefSlopes), MAX_LEVEL * RELIEF_STEP + RELIEF_STEP, {}, TILE);
     }

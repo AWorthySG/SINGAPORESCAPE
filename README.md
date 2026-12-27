@@ -1,52 +1,37 @@
 # A-Worthy Adventure 🇸🇬⚔️
 
-A self-contained, browser-based **RuneScape-style RPG** with a light Singapore
-theme. Tile world, click-to-move pathfinding, an Old School RuneScape-inspired
-XP curve, gatherable skills, turn-based combat on a 0.6s game tick, a 28-slot
-inventory, worn equipment, banking, shops, NPC dialogue, and a classic tabbed
-HUD with a live minimap — all in **vanilla JavaScript with zero dependencies**.
+A-Worthy Adventure is an original browser RPG set in Singapore, Malaysia
+and Indonesia. Travel by MRT, learn a trade, develop a combat class, hunt
+bosses or raid a town. Choose **2.5D** or **3D** for the same character at
+the same location. The camera control beside the minimap switches views.
 
-> This is an **original game inspired by** RuneScape's mechanics. It contains no
-> Jagex code, assets, or content, runs entirely offline, and requires no servers
-> or accounts. (See [Why not just clone RuneScape?](#why-original-code))
+## Play in 3D
 
----
+- **[Play in your browser](https://adventure-3d.a-worthy.com/)**. Select
+  **Begin adventure** or **Import or back up a save**. This edition saves
+  on the device. A character imported from another edition is an independent
+  copy. See the [3D guide](docs/3d-adventure.md) for backup instructions.
+- **For a saved character**, use the game with an [account service](docs/accounts.md)
+  or open the private [3D desktop edition](docs/3d-adventure.md). A desktop
+  profile and a live account have separate saves.
+- **To try any class**, open [Kampong Glam practice](https://adventure-3d.a-worthy.com/preview-3d/).
+  Use Q to choose from 57 classes and P to practise.
+- **To inspect artwork or play on one screen**, open the
+  [Harbour Gallery](https://adventure-3d.a-worthy.com/gallery-3d/). Choose Local Arena or Party bosses
+  on the welcome screen. These modes need no sign-in.
 
-## Play it
-
-You need any local web server (ES modules don't load over `file://`). The repo
-ships a tiny zero-dependency server:
-
-```bash
-npm start          # or: node serve.mjs
-# then open http://localhost:8080
-```
-
-Any static server works just as well, e.g.:
+## Serve the standalone modes from source
 
 ```bash
-python3 -m http.server 8080
-npx serve .
+npm start
+# http://localhost:8080/preview-3d/
+# http://localhost:8080/gallery-3d/
 ```
 
-Your character **auto-saves to the browser** (localStorage) every ~30 seconds
-and on key actions, so you can close the tab and pick up where you left off.
-
-## Deploy (live)
-
-It's a static site, so any static host works. This repo ships a GitHub Actions
-workflow (`.github/workflows/deploy.yml`) that runs the tests and publishes to
-**GitHub Pages** on every push to `main`:
-
-1. Merge changes into `main`.
-2. In **Settings → Pages**, set **Source: GitHub Actions** (one-time).
-3. The site goes live at `https://<owner>.github.io/SINGAPORESCAPE/`.
-
-One-command alternatives: `npx vercel`, drag the folder onto
-[netlify drop](https://app.netlify.com/drop), or Cloudflare Pages (framework
-"None", output dir `/`).
-
----
+The browser edition uses the dedicated `--static-3d` build. Account creation,
+cloud saves and hosted multiplayer need their corresponding services. See the
+[3D guide and packaging notes](docs/3d-adventure.md) for the local launcher,
+standalone HTML downloads and the requirements of the hosted version.
 
 ## Controls
 

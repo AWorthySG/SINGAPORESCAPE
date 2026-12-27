@@ -11,6 +11,7 @@ import { nearestObject } from '../game/skillguide.js';
 import { dropPercent } from '../game/codex.js';
 import { itemIconSVG, moonIconSVG, sunIconSVG } from '../render/icons.js';
 import { TICK_MS } from '../config.js';
+import { showItemModel } from './itemModel.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const qty = n => n.toLocaleString('en-GB');
@@ -262,6 +263,18 @@ export function openFishingTackle(ui, obj, { back = ui.rememberModal?.(), releas
     const select = el('#fish-tackle'), apply = el('[data-fish-apply]'), findRod = el('[data-find-rod]');
     const previewFastest = el('[data-fastest]'), targetSelect = el('#fish-target');
     const updateWear = bindLureWear(game, el, select, () => update());
+    let model, lastModel;
+    const updateRig = () => {
+      if(!game.camera?.view3d?.portrait)return;
+      const rig=TACKLE[chosen];
+      const wear=lureCondition(game,chosen);
+      const damage=wear?.stock?wear.grade:0;
+      const key=chosen+'/'+damage;
+      if(lastModel===key)return;
+      lastModel=key;
+      model?.root.remove();
+      model=showItemModel(select,game,rig.itemId);
+    };
     const previewSpot = () => obj || currentSpot(game);
     const rewardKey = () => [game.skills.level('fishing'), game.isNight?.(), game.jobClass,
       game.skills.xpAtLevel?.('fishing', 1, 'resource')].join('|');
@@ -297,6 +310,7 @@ export function openFishingTackle(ui, obj, { back = ui.rememberModal?.(), releas
     };
     const update = () => {
       last = supplyKey();
+      updateRig();
       const rig = TACKLE[chosen], level = game.skills.level('fishing');
       const spot = previewSpot();
       const { rows, reason, school } = fishingPreview(game, def, chosen, spot);

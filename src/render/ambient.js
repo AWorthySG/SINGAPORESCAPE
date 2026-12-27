@@ -74,7 +74,7 @@ const PETAL_ART = ['petal_pink', 'frangipani', 'petal_pink', 'petal_red'];
 const EGRET_SKIES = new Set(['Sungei Buloh Wetlands', 'Changi Coast', 'Sentosa Beach', 'Southern Islands', 'Punggol Waterway', 'MacRitchie Reservoir']);
 const WING_MS = 110;     // a wingbeat frame
 const PECK_MS = 260;     // a pecking pigeon's frame
-const BIRD_HOP_MS = 160;
+export const BIRD_HOP_MS = 160;
 const TAIL_MS = 340;     // a cat's tail flick
 const TUMBLE_MS = 180;   // a leaf or petal turning over
 // The painted tumbling loops stand in for these single leaves and petals.
@@ -97,7 +97,7 @@ export const FLOCK_CAP = 7;      // birds in a flock overhead
 const FLOCK_HEIGHT = 150;        // world px the flock flies above the ground under it
 export const CAT_CAP = 3;
 const STEAMERS = new Set(['stall_food', 'range', 'hawker_stall_noodle', 'hawker_stall_satay', 'kopi_counter', 'kueh_steamer']);
-const CAT_STALLS = new Set(['stall_food', 'stall_market', 'hawker_stall_noodle', 'fish_stall']);
+export const CAT_STALLS = new Set(['stall_food', 'stall_market', 'hawker_stall_noodle', 'fish_stall']);
 
 function birdGround(world, x, y) {
   if (!world.inBounds(x, y) || world.isBlocked(x, y)) return false;

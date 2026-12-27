@@ -11,6 +11,7 @@
 //
 // Browser only (main.js calls initPhotoMode); the pure helpers below are what
 // the tests drive.
+import { postcardCamera } from './postcardCamera.js';
 import { gameNow, setGameTimeout } from '../core/loop-controller.js';
 import { atIslandSite, islandSiteTile, recordIslandPhoto, RUSHED } from '../game/islandlife.js';
 import { activePhotoWalk, photoDusk, recordPhotoStop, rememberPhotoThumbnail } from '../game/photowalk.js';
@@ -67,6 +68,18 @@ export function buildPostcard(game, photo, makeCanvas, { vw = 1600, vh = 1000, l
 
 const CAMERA_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.2-1.8h5.4L15.9 6h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" fill="#fff" stroke="#22304A" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12.4" r="3.6" fill="#7FC4D8" stroke="#22304A" stroke-width="1.8"/><circle cx="17" cy="9" r="1" fill="#E0533D"/></svg>';
 
+// Copy the exact view before the shutter animation, without mat, stamp or text.
+// Keep portrait and landscape ratios. Cap the extra canvas on HiDPI screens.
+function photoPrint(source,make){
+  if(!source.width||!source.height)return null;
+  const s=Math.min(1,4096/Math.max(source.width,source.height),Math.sqrt(4800000/(source.width*source.height)));
+  const cv=make(Math.max(1,Math.round(source.width*s)),Math.max(1,Math.round(source.height*s)));
+  const g=cv.getContext('2d');
+  if(!g)return null;
+  g.drawImage(source,0,0,cv.width,cv.height);
+  return cv;
+}
+
 export class PhotoMode {
   constructor(game, canvas) {
     this.game = game; this.canvas = canvas;
@@ -116,6 +129,7 @@ export class PhotoMode {
       </div>`;
     document.body.appendChild(el);
     this.el = el;
+    this.controls = postcardCamera(this);
     const on = (sel, fn) => el.querySelector(sel).addEventListener('click', fn);
     on('.pm-close', () => this.close());
     on('.pm-x', () => this.close());
@@ -159,7 +173,9 @@ export class PhotoMode {
     this.poseTarget = near ? islandSiteTile(this.game.world, active.stop) : null;
     const text = photoWalkHint(active, { near, framed: near && this.framed(active.stop), dusk: active && photoDusk(this.game) });
     const node = this.el.querySelector('.pm-hint');
-    if (node.textContent !== text) node.textContent = text;
+    const hint = !active && this.game.camera?.view3d ?
+      'Drag to turn. Pinch or scroll to zoom. Use Pose for portraits.' : text;
+    if (node.textContent !== hint) node.textContent = hint;
   }
 
   frame() {
@@ -171,6 +187,7 @@ export class PhotoMode {
     document.body.classList.add('photo-on');
     this.el.classList.remove('hidden', 'previewing', 'flashing');
     this.el.classList.add('framing');
+    this.controls.start();
     if (this.walkMode && !activePhotoWalk(this.game)) this.walkMode = false;
     this.updateHint();
   }
@@ -179,6 +196,7 @@ export class PhotoMode {
     this.state = 'off';
     this.capture = null;
     this.game.photoMode = false;
+    this.controls.stop();
     document.body.classList.remove('photo-on');
     this.el.classList.add('hidden');
     this.el.classList.remove('framing', 'previewing', 'flashing');
@@ -189,9 +207,16 @@ export class PhotoMode {
   snap() {
     if (this.state !== 'framing' || this.capture) return;
     const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-    const cv = buildPostcard(this.game, this.canvas, make, { vw: window.innerWidth, vh: window.innerHeight, logo: this.logo && this.logo.complete && this.logo.naturalWidth ? this.logo : null });
+    const plain=!!this.game.camera?.view3d?.plainPhoto;
+    const cv = plain ? photoPrint(this.canvas, make) : buildPostcard(this.game, this.canvas, make, { vw: window.innerWidth, vh: window.innerHeight, logo: this.logo && this.logo.complete && this.logo.naturalWidth ? this.logo : null });
     if (!cv) return;
     this.capture = cv;
+    const name=postcardFileName(this.game.currentZoneName);
+    this.filename=plain?name.replace('-postcard-','-photo-'):name;
+    this.el.querySelector('.pm-save').textContent=plain?'Save photo':'Save postcard';
+    const what=plain?'Your photo':'Your postcard';
+    this.el.querySelector('.pm-preview').setAttribute('aria-label',what);
+    this.el.querySelector('.pm-img').alt=what;
     const active = this.walkMode ? activePhotoWalk(this.game) : null;
     const walkShot = active ? recordPhotoStop(this.game, { framed: this.framed(active.stop) }) : null;
     const subject = active ? null : recordIslandPhoto(this.game);
@@ -222,7 +247,7 @@ export class PhotoMode {
       const paid = walkShot ? ` · +${Math.round(walkShot.xp).toLocaleString('en-GB')} XP.${walkShot.share < 1 ? ` ${RUSHED}` : ''}` : '';
       result.textContent = walkShot?.complete ? `${walkShot.walk.name} complete${paid}`
         : walkShot ? `Stop ${walkShot.step}/${walkShot.total} photographed${paid} Next: ${walkShot.next.name}.`
-          : active ? 'The postcard is ready. Take the walk photo at its assigned stop.'
+          : active ? 'Take the walk photo at its assigned stop.'
             : subject ? (subject.commission ? `Commission accepted: ${subject.name} · ${subject.coins} coins` : `Album print earned: ${subject.name}`) : '';
       result.classList.toggle('hidden', !result.textContent);
       this.state = 'preview';
@@ -242,7 +267,7 @@ export class PhotoMode {
   }
 
   _file() {
-    try { return new File([this.blob], postcardFileName(this.game.currentZoneName), { type: 'image/png' }); } catch { return null; }
+    try { return new File([this.blob], this.filename, { type: 'image/png' }); } catch { return null; }
   }
 
   _canShare() {
@@ -254,9 +279,9 @@ export class PhotoMode {
   save() {
     if (!this.url) return;
     const a = document.createElement('a');
-    a.href = this.url; a.download = postcardFileName(this.game.currentZoneName);
+    a.href = this.url; a.download = this.filename;
     document.body.appendChild(a); a.click(); a.remove();
-    this.game.msg?.('Postcard saved! Share it with your kakis.');
+    this.game.msg?.('Picture saved! Share it with your kakis.');
   }
 
   async share() {

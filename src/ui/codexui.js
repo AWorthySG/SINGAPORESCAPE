@@ -9,6 +9,9 @@
 // once, so it stays quick on phones. The page-building functions return plain
 // strings, so the tests can render them without a DOM.
 import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
+import { partInfo } from '../game/bossPartInfo.js';
+import { showModel } from './modelViewer.js';
+import { SUMMIT_PHASES } from '../data/summitCombat.js';
 import { knownBossMove } from '../game/bosspractice.js';
 import { bossAnatomy } from '../data/bossAnatomy.js';
 import { bossPartBonuses } from '../data/bossPartBonuses.js';
@@ -575,6 +578,16 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
     });
     body.appendChild(page);
     loadCutoutPortraits(page);
+    if (game.camera?.view3d && isDiscovered(game, id)) {
+      const d = getNpc(id);
+      const anatomy = d.boss && bossAnatomy(id, d);
+      showModel(page.querySelector('.cx-creature-entry'), game, {
+        type:'animal', id, name:d.name, mode:'idle', phase:0,
+        modes:[['idle','Rest'], ['walk','Walk'], ['attack','Attack']],
+        parts:anatomy && [anatomy[0],anatomy[2],anatomy[4]],rules:anatomy&&partInfo(id,d),
+        phases:SUMMIT_PHASES[id],
+      }, {animate:true, bonuses:bossPartBonuses(id, d)});
+    }
     if (isDiscovered(game, id) && knownBossMove(id)?.hazards?.length) {
       const practice = control('button', 'wm-go', { type: 'button', textContent: 'Practise attacks' });
       practice.addEventListener('click', () => openBossPractice(ui, id));

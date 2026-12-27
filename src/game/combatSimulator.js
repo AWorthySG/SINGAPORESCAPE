@@ -71,7 +71,7 @@ export function trialSkills(game, outfit) {
   return attackSkills(trialView(game, outfit, 'none'));
 }
 
-export function simulateCombat(game, { outfit, bonus = 'none', rotation = 'skills' }, target) {
+export function simulateCombat(game, { outfit, bonus = 'none', rotation = 'skills' }, target, replay = null) {
   const plan = inspectLoadout(game, outfit);
   const view = trialView(game, { ...outfit, blessings: plan.blessings }, bonus);
   // A neutral range leaves distance-specific branches inactive. Supplying
@@ -84,7 +84,15 @@ export function simulateCombat(game, { outfit, bonus = 'none', rotation = 'skill
     .sort((a, b) => a.rank - b.rank);
   const rows = new Map(), buckets = Array(6).fill(0);
   const duration = ROUND_SECONDS * 1000;
-  const record = (time, roll, ab) => {
+  // Optional graphics trace. Capture the planned motions on the isolated
+  // loadout, never a second run, a new hit roll or a live combat action.
+  if (replay) Object.assign(replay, { view, target, attacks: [], duration });
+  const record = (time, roll, ab, cast = 0) => {
+    if (replay) replay.attacks.push({
+      start: time - cast, release: time, motion: roll.motion,
+      end: Math.min(duration, time + roll.motion), id: ab?.id, name: ab?.name || 'Basic attack',
+      damage: roll.dmg, hits: roll.hits, crits: roll.crits,
+    });
     const key = ab?.id || 'basic';
     if (!rows.has(key)) rows.set(key, { id: key, name: ab?.name || 'Basic attacks', uses: 0, hits: 0, crits: 0, dmg: 0 });
     const row = rows.get(key);
@@ -132,7 +140,7 @@ export function simulateCombat(game, { outfit, bonus = 'none', rotation = 'skill
     sp = view.skillPoints;
     if (ab.buff) view.stackBuffs[ab.id] = { id: ab.id, ...ab.buff, until: view.tickCount + (ab.ticks || 10) };
     const roll = rollAt(release, mutatedAbility(view, ab, dummy));
-    record(release, roll, ab);
+    record(release, roll, ab, timing.castMs);
     at = Math.max(at, release + roll.motion);
   }
   const sources = [...rows.values()].sort((a, b) => b.dmg - a.dmg);

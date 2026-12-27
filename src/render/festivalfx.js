@@ -68,7 +68,7 @@ const LOOKS = {
   goldfairy: { places: ['kampong', 'bay'], hang: 'fairy', colours: ['#ffe29a', '#fff6dd', '#ffd23f'], light: [255, 236, 190], finial: '#ffd23f', ground: null, pool: 1.3 },
 };
 for (const [id, look] of Object.entries(LOOKS)) look.id = id;
-const lookFor = (f) => LOOKS[f.id === 'new_year' ? 'goldfairy' : f.look];
+export const lookFor = (f) => LOOKS[f.id === 'new_year' ? 'goldfairy' : f.look];
 
 // Fireworks are seen from these regions on National Day week ('bay').
 const BAY_VIEW = new Set(['Marina Bay', 'Gardens by the Bay', 'Sentosa Beach', 'Changi Coast', 'Kampong Glam', 'Chinatown']);

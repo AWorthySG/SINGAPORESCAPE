@@ -180,6 +180,24 @@ function groundHeights(mesh, x, z) {
   return heights;
 }
 
+test('sunlit shoulders stay on exposed edges and leave the middle of each tile clear', () => {
+  const world = smallWorld(7, 4);
+  world.terrain.fill(TERRAIN.STONE, world.width + 1, world.width + 4);
+  for (let y = 0; y < world.height; y++) {
+    world.terrain[y * world.width + 4] = TERRAIN.SAND;
+    world.terrain[y * world.width + 5] = TERRAIN.WATER;
+    world.terrain[y * world.width + 6] = TERRAIN.WATER;
+  }
+  const mesh = buildGroundChunk(world, 0, 0);
+  const top = (x, z) => Math.max(...groundHeights(mesh, x, z));
+  const middle = 1.5 * TILE;
+  assert.ok(top(2.5 * TILE, 2 * TILE - 1.9) > .9, 'a bevel where the plaza meets the grass');
+  assert.ok(top(2 * TILE + 1.9, middle) < .3, 'no bevel between adjoining paving slabs');
+  assert.ok(top(5 * TILE + 1, middle) > -ISLAND_WATER_DROP, 'a light shelf in the shallows');
+  assert.equal(top(5.5 * TILE, middle), -ISLAND_WATER_DROP, 'open water keeps its true depth');
+  assert.equal(top(6 * TILE + 1, middle), -ISLAND_WATER_DROP, 'no grid of shelves out at sea');
+});
+
 test('the Singapore terrain covers all regions, ferry shores, and the Endless Gate below the atlas', () => {
   const { world, waves } = singaporeGame();
   const start = waves.arena.start;

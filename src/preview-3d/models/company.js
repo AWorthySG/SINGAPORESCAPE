@@ -1,0 +1,61 @@
+import { smile, rigid, sides, gold, gleam, leather, ink, brass, skin, badge } from './figure.js';
+
+// Smaller than the merchant and much cheaper to animate as a group. Use a
+// coin purse, short cap and shoulder sash to distinguish helpers from hires.
+export function worthling(m,{time=0,walk=0,swing=0,hurt=0}) {
+  const stride=walk*Math.sin(time*13);
+  const lift=.024*Math.sin(time*5)+.066*Math.abs(stride);
+  const toss=Math.sin(Math.PI*swing);
+  const snap=Math.sin(Math.min(1,swing/.53)*Math.PI/2)*(swing>.56?(1-swing)/.44:1);
+  for (const k of sides) {
+    m.ellipsoid(.155*k,.082+.08*Math.max(0,k*stride),k*.161*stride,.14,.084,.171,leather,8,4);
+  }
+  m.group(0,.043+lift,.066*toss,0,()=>{
+    smile(m,hurt);
+    rigid(m,'helper',q=>{
+      q.lathe([[.175,0,0,leather],[.244,.306,.273,0x1c594c],[.426,.403,.371,0x368c70],
+        [.643,.451,.405,gold],[.69,.448,.403,0x2c715d],[.783,.459,.404,0xf1bf50],[.804,.449,.399]],15);
+      q.rod(-.27,.741,.343,.23,.368,.347,.049,leather,6);
+      q.ellipsoid(.218,.401,.35,.158,.14,.097,brass,8,5);
+      badge(q,.219,.409,.45,.086,gold);
+      q.lathe([[1.23,.349,.34,ink],[1.28,.362,.341,gold],[1.314,.359,.341,0x24796b],
+        [1.46,.329,.309,0x368e70],[1.514,.197,.16,0x5da988],[1.53,0,0]],15,true);
+      q.frustum(0,1.555,0,.066,.058,.06,gold,9);
+      q.ellipsoid(0,1.385,.32,.081,.087,.019,gold,10,5);
+      badge(q,0,1.385,.34,.061,gleam);
+    });
+    for (const k of sides) {
+      const end=k===1?[.51,.56+.36*toss,.175+.54*snap]:[-.48,.546+.09*toss,.191];
+      m.rod(.318*k,.727,.105,...end,.084,0x327c68,7);
+      m.ellipsoid(...end,.113,.117,.118,skin,8,5);
+      if (k===1 && swing<.53) {
+        m.group(end[0],end[1]+.15,end[2],.53,()=>{
+          m.frustum(0,0,0,.121,.121,.039,gold,10);
+          m.frustum(0,-.023,0,.082,.082,.017,brass,10);
+        },1,1.26);
+      }
+    }
+  },1,.122*toss);
+}
+
+// Reuse the animated rig for the shadow, with separate cool midtones and
+// lilac edge highlights. Only recolour this instance, never the part cache.
+export function shadowTwin(m,draw) {
+  const start=m.count*9;
+  draw();
+  const data=m.data;
+  for (let i=start+6;i<m.count*9;i+=9) {
+    const l=.35*data[i]+.45*data[i+1]+.2*data[i+2];
+    data[i]=.123+.37*l;
+    data[i+1]=.085+.39*l;
+    data[i+2]=.232+.60*l;
+  }
+}
+
+// Launch the duplicate from the same position as its actual model.
+export function shadowPoint(p) {
+  const scale=p.scale||1;
+  return {x:p.x-scale*(.89*Math.cos(p.yaw)+.21*Math.sin(p.yaw)),
+    z:p.z+scale*(.89*Math.sin(p.yaw)-.21*Math.cos(p.yaw)),y:p.y,yaw:p.yaw,scale:.94*scale};
+}
+

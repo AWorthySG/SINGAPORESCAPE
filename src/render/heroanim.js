@@ -1026,6 +1026,7 @@ function supportGesture(game, frame) {
     weight = frame.ability ? .45 : .65;
   }
   frame.supportId = id;
+  frame.supportProgress = u;
   poseSkill(frame.ch, keys, u, frame, null, weight, hands);
   if (frame.kind === 'combat') {
     frame.ch.bx = Math.max(-4.6, Math.min(4.6, frame.ch.bx));
@@ -1773,6 +1774,9 @@ export function heroAnimFrame(game, now) {
     frame.entryBlend = Math.min(COMBAT_BLEND_MS, (st.firstHitAt - st.blowAt) * .7);
     frame.turnMs = Math.max(32, (st.firstHitAt - st.blowAt) * .9);
     frame.attackSerial = st.blowSerial;
+    // A conditional second kick or extra sweep is owned by this attack,
+    // even when the next target has already been chosen.
+    frame.skillContacts = st.blowAim.skillContacts;
     if (p.vehicleRide) frame.rideTarget = st.blowAim.target;
     frame.trace = st.trace;
     st.one = null;
@@ -1786,11 +1790,13 @@ export function heroAnimFrame(game, now) {
       if (!p.isMoving) faceWork(p, cross.target);
     }
     frame = sampleHeroClip(cross.id, crossAge / dur(crossClip), { kind: 'skill', ...held });
+    frame.workTarget = cross.target;
     st.one = null;
   } else if (cuePlaying) {
     workCue.start ??= now;
     faceWork(p, workCue.target);
     frame = sampleHeroClip(workCue.id, workAge / dur(workClip), { kind: 'skill', tool: workCue.prop, ...held });
+    frame.workTarget = workCue.target;
     st.one = null;
   } else if (working) {
     st.prevAt = true;

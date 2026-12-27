@@ -1,3 +1,4 @@
+import { activityModel } from './activityModel.js';
 import { CARE_ACTIONS, CARE_TICKS, CARE_MATCH_BONUS, PARENTING_MILESTONES, FAMILY_CHAPTERS } from '../data/parenting.js';
 import { TICK_MS } from '../config.js';
 import { formatNumber, shortNumber } from '../core/utils.js';
@@ -204,7 +205,14 @@ export function mountParenting(ui, body, onProgress) {
   const switches = [...panel.querySelectorAll('[data-nursery]')];
   const syncFamily = mountFamily(game, panel);
   let xp = game.skills.xp.parenting, lvl = game.skills.level('parenting');
-  let lastState, ticks, total;
+  let lastState, ticks, total, model;
+  function updateModel() {
+    const state={adult:game.jobClass,stage:care.milestone.level,
+      care:{need:care.need,last:care.last,cooldown:care.cooldown,lastMatched:care.lastMatched}};
+    if(!model)model=activityModel(game,canvas,{type:'nursery',name:'Baby A-Worthling',...state},
+      {duration:5.88,tilt:.24,yaw:-.318,stillTime:1.88});
+    else model.update(state);
+  }
   const update = () => {
     if (panel.parentNode !== body) return;
     const currentXp = game.skills.xp.parenting, level = game.skills.level('parenting');
@@ -223,6 +231,7 @@ export function mountParenting(ui, body, onProgress) {
     const gained = currentXp - xp;
     xp = currentXp;
     lvl = level;
+    if (total !== care.total || ready&&model?.subject.care.cooldown) updateModel();
     if (total !== care.total) {
       const action = activities[care.last];
       const newCare = total != null;

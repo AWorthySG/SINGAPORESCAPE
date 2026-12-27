@@ -1,0 +1,244 @@
+import { fitting } from './fitting.js';
+import { canDisplayItem } from './replica.js';
+import { collected,noteGathering } from './gathered.js';
+import { hasRelative } from './items/bycatch.js';
+import { itemSeries } from './items/series.js';
+import { hasCatchModel } from '../preview-3d/models/catches.js';
+import { Reflection } from './reflection.js';
+// One presentation of the live Adventure. The 2.5D and 3D views share the
+// engine, combat clock, pointer surface, interface, save and network session.
+import { TILE } from '../config.js';
+import { motionOK } from '../render/juice.js';
+import { Mesh } from '../preview-3d/mesh.js';
+import { Painter, bindMesh } from '../preview-3d/paint.js';
+import { Horizon, skyPaint } from './horizon.js';
+import { Sun } from './sun.js';
+import { IslandView } from './view.js';
+import { Instances, Shadows } from './instances.js';
+import { Surfaces } from './surface.js';
+import { groundCover } from './groundCover.js';
+import { Ground } from './ground.js';
+import { Illustrations } from './illustrations.js';
+import { neighbours, stallCats } from './neighbours.js';
+import { footsteps } from './footsteps.js';
+import { seasonalDecor } from './city/festive.js';
+import { activities } from './activities.js';
+import { Marks } from './marks.js';
+import { scenery } from './scenery.js';
+import { characters, drawHero, prepareHero } from './characters.js';
+import { companions } from './companions.js';
+import { impacts } from './impact.js';
+import { effectLayer } from './effects.js';
+import { arenaLayer } from './arena.js';
+import { Portrait, stage } from './portrait.js';
+import { Overlay } from './overlay.js';
+
+function sunlight(game,clock,weather) {
+  const day=game.daylightFactor();
+  const night=1-day;
+  const wet=weather.wet||0;
+  const sunset=Math.sin(day*Math.PI);
+  const dim=wet*.089;
+  const tint=[1-.333*night+.04*sunset-dim,1-.302*night-.055*sunset-dim,1-.127*night-.09*sunset-dim];
+  const phase=game.dayPhase()*Math.PI*2,moon=night>.51;
+  const az=phase+(moon?Math.PI:0)-.526;
+  const height=.047+Math.abs(Math.cos(phase))*.288;
+  const scale=1/Math.hypot(1,height);
+  const sunRay=[-Math.sin(az)*scale,height*scale,-Math.cos(az)*scale,moon?.19:1];
+  return {clock,night,tint,wet,sunRay,mist:[.166+.501*day+.16*sunset,.279+.571*day,.45+.52*day],
+    actor:tint.map(c=>.27+.73*c)};
+}
+
+export class WorldScene {
+  constructor(renderer,changed) {
+    this.game=renderer.game;
+    this.renderer=renderer;
+    this.view=new IslandView(renderer.game,changed);
+    this.view.face=()=>this.heroPos?.yaw||0;
+    this.view.arena=frame=>arenaLayer(this,frame);
+    const canvas=this.canvas=document.createElement('canvas');
+    const gl=this.gl=canvas.getContext('webgl',{alpha:true,antialias:!this.game.lowFx,stencil:true,
+      depth:true,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'high-performance'});
+    if (!gl) throw Error('WebGL is unavailable');
+    this.onLost=()=>{ if (renderer.three===this) renderer.leave3D(Error('Lost the 3D graphics context')); };
+    canvas.addEventListener('webglcontextlost',this.onLost);
+    try {
+      this.small=this.game.deviceProfile?.detected==='phone';
+      this.sun=new Sun(gl);
+      this.lamps=this.sun.lanterns;
+      this.horizon=new Horizon(gl);
+      this.painter=new Painter(gl,this.sun);
+      this.reflection=new Reflection(gl);
+      this.surface=new Surfaces(gl,this.sun,this.reflection);
+      this.ground=new Ground(renderer,this.surface);
+      this.art=new Illustrations(this.surface,this.small||this.game.lowFx||this.game.desktopEco);
+      this.instances=new Instances(this.painter);
+      this.shadows=new Shadows(gl);
+      this.marks=new Marks(gl);
+      this.overlay=new Overlay();
+      this.mesh=new Mesh();
+      this.figures=new Mesh();
+      this.foreground=[];
+      this.stream=gl.createBuffer();
+      this.limit=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+    } catch (error) {
+      this.dispose(); throw error;
+    }
+    this.offGathered=this.game.bus?.on('skill-yield',row=>noteGathering(this,row));
+    this.offConsumed=this.game.bus?.on('consumed',id=>{
+      const game=this.game;
+      if(game.skipPresentation||game.backgroundProgress||!this.now)return;
+      this.served={id,at:this.now};
+    });
+    this.offCasket=this.game.bus?.on('casketOpened',event=>{
+      const game=this.game;
+      if(game.skipPresentation||game.backgroundProgress||!this.now)return;
+      this.treasure={...event,world:game.world,at:this.now};
+    });
+    this.view.itemSeries=itemSeries;
+    this.view.fitting=(id,slot)=>fitting(this.game,id,slot);
+    this.view.itemType=id=>hasCatchModel(id)&&(id==='koi'||id.startsWith('raw_'))?'catch':hasRelative(id)?'bycatch':canDisplayItem(id)?'gear':null;
+    this.view.portrait=(ctx,pose)=>{
+      try {
+        this.portrait??=new Portrait(this);
+        return this.portrait.draw(ctx,pose);
+      } catch(error) {
+        // A lost menu surface must not strand the player on a modal.
+        console.warn('Using illustrated portraits',error);
+        if(!pose?.subject)this.view.portrait=this.view.stage=null;
+        return false;
+      }
+    };
+    this.view.stage=(...args)=>stage(this.view,...args);
+    this.facing=new WeakMap(); this.flights=new WeakMap();
+    this.objects=[]; this.decor=[];
+    this.locations=new Map();
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    gl.clearColor(0,0,0,0);
+  }
+  ring(x,z,r,col,width=.05) { this.marks.ring(x,z,r,col,width); }
+  resize() {
+    const {gl,view,game,canvas}=this;
+    const w=view.width,h=view.height;
+    const compact=game.lowFx||game.desktopEco;
+    const phone=game.deviceProfile?.detected==='phone';
+    const budget=game.photoMode?(compact?1360000:phone?2340000:4800000):compact?763000:phone?1240000:2310000;
+    const res=Math.min(this.limit/Math.max(w,h),Math.sqrt(budget/(w*h)),game.camera.dpr||1);
+    const width=Math.max(1,Math.round(w*res)),height=Math.max(1,Math.round(h*res));
+    if (canvas.width!==width||canvas.height!==height) {
+      canvas.width=width; canvas.height=height;
+      gl.viewport(0,0,width,height);
+    }
+  }
+  covering(mask,normal) {
+    if(!mask)return normal;
+    const m=this.foreground[mask]??=new Mesh();
+    m.coarse=normal.coarse;
+    return m;
+  }
+  batch(mesh,border,tint,cut=0) {
+    if (!mesh.count) return;
+    const {gl,painter,stream,view}=this;
+    bindMesh(gl,stream);
+    gl.bufferData(gl.ARRAY_BUFFER,mesh.buffer,gl.STREAM_DRAW);
+    painter.begin(view,tint);
+    painter.instance(view,0,mesh.count,border,0,0,0,0,1,cut);
+  }
+  draw(ctx,now,dt,frame) {
+    const {gl,view,renderer:r,game,art,overlay,surface,mesh,figures,marks,shadows}=this;
+    if (gl.isContextLost()) throw Error('Lost the 3D graphics context');
+    this.now=r._now=now;
+    this.dt=dt;
+    this.calm=!motionOK(game);
+    this.clock=now/1000;
+    // The 2D renderer also records hand tips at release. A 3D shot samples
+    // its muzzle directly from the rig and never consumes that frame queue.
+    if (r._shotHands) r._shotHands.shots.length=0;
+    r.weather.update(game,dt);
+    this.light=sunlight(game,this.calm?0:this.clock,r.weather.state);
+    view.update(dt);
+    this.resize();
+    const {radius,x,z}=view;
+    this.bounds=[Math.floor(x-radius),Math.floor(z-radius),Math.ceil(x+radius),Math.ceil(z+radius)];
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
+    view.mist=this.light.mist;
+    this.instances.begin(this);
+    this.lamps.begin(this);
+    mesh.reset(); figures.reset(); this.locations.clear();
+    art.begin(view,now); shadows.begin(game.world); overlay.begin(this); marks.begin(this);
+    this.speaker=game.story?.focusedSpeaker||(game.ui?.modal?.kind==='dialogue'?game.ui.modal.speaker:null);
+    prepareHero(this,frame,dt);
+    characters(this);
+    neighbours(this);
+    footsteps(this);
+    seasonalDecor(this);
+    activities(this);
+    marks.prepare();
+    companions(this);
+    figures.coarse=game.lowFx||game.fxTrim||this.small?1:0;
+    view.sight.frame(this);
+    this.foreground.forEach(m=>m.reset());
+    scenery(this);
+    stallCats(this);
+    figures.coarse=0;
+    drawHero(this);
+    collected(this);
+    game.cfx.update(game.hitStop>0?dt*.12:dt);
+    impacts(this);
+    effectLayer(this);
+    if(figures.count){
+      gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
+      gl.bufferData(gl.ARRAY_BUFFER,figures.buffer,gl.STREAM_DRAW);
+    }
+    this.ground.prepare(view,this.light.wet);
+    groundCover(this);
+    this.instances.prepare();
+    this.sun.cast(this);
+    this.horizon.draw(this);
+    this.reflection.draw(this);
+    surface.start(view,this.light);
+    this.ground.draw();
+    shadows.draw(view);
+    marks.draw(view);
+    this.instances.draw(view,this.light.tint);
+    surface.start(view,this.light);
+    art.draw();
+    if(figures.count){
+      bindMesh(gl,this.stream);
+      this.painter.draw(view,0,figures.count,game.lowFx?0:1.37,this.light.actor);
+    }
+    this.foreground.forEach((m,cut)=>this.batch(m,0,this.light.actor,cut));
+    this.batch(mesh,0,[1,1,1]);
+    marks.draw(view,marks.glass);
+    this.present(ctx);
+  }
+  present(g) {
+    const {game,view,renderer:r}=this;
+    const {width:w,height:h}=view;
+    const dpr=game.camera.dpr||1;
+    g.save();
+    try {
+      g.setTransform(dpr,0,0,dpr,0,0);
+      g.globalAlpha=1;
+      g.globalCompositeOperation='source-over';
+      skyPaint(g,this);
+      g.drawImage(this.canvas,0,0,w,h);
+      r.weather.drawAir(g,view.x*TILE,view.z*TILE,w,h,this.now,this.dt,game.lowFx||game.fxTrim);
+      r.fest.drawSky(g,game,w,h,this.dt,game.lowFx||game.fxTrim||this.calm);
+      this.overlay.draw(g);
+      if (!game.photoMode) {
+        r._drawHurtFlash(w,h,this.now);
+        if (!this.calm) game.cfx.drawPulse(g,w,h);
+        r._drawCinematics(w,h);
+      }
+    } finally { g.restore(); }
+  }
+  dispose() {
+    this.offGathered?.();
+    this.offConsumed?.();this.offCasket?.();
+    this.view.fitting=this.view.itemSeries=this.view.itemType=this.view.arena=this.view.portrait=this.view.stage=null;
+    this.canvas.removeEventListener('webglcontextlost',this.onLost);
+    this.ground?.clear();
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+}

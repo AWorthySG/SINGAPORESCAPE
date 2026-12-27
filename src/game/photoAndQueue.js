@@ -40,6 +40,30 @@ function changedAngle(frame, at) {
   return lateral >= frame.nearestAxis && lateral >= depth;
 }
 
+// Offer up to one adjacent step on either side of the exposure axis.
+// These are hints only. Like a manual move, they never reserve the bonus.
+export function framingHints(game) {
+  const player=game.player,target=game._photoFrame?.target;
+  if(game.jobClass!=='event_photographer'||!player.alive||player.hp<=0||!foeAlive(target))return;
+  const frame=photoFrame(game,target),world=game.world;
+  if(!frame||player.target&&player.target!==target)return;
+  const reach=game.attackRange();
+  if(distance(player,target)>reach||distance(player,frame)>3)return;
+  if(changedAngle(frame,player))return {ready:true,close:distance(player,target)<=CLOSE_RANGE};
+  const picks=[null,null];
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+    const x=player.x+dx,y=player.y+dy,at={x,y};
+    if((!dx&&!dy)||!world.inBounds(x,y)||world.isBlocked(x,y)||
+      world.stepOk&&!world.stepOk(player.x,player.y,x,y)||
+      !changedAngle(frame,at)||distance(at,target)>reach)continue;
+    const lateral=frame.dx*(y-frame.y)-frame.dy*(x-frame.x);
+    const side=Number(lateral>0);
+    const score=Math.abs(lateral)-.2*(Math.abs(dx)+Math.abs(dy))+(distance(at,target)<=CLOSE_RANGE?.5:0);
+    if(!picks[side]||picks[side].score<score)picks[side]={x,y,score};
+  }
+  return {steps:picks.filter(Boolean)};
+}
+
 function crowdInFrame(game, target) {
   let extras = 0;
   for (const n of game.nearbyNpcs()) {
@@ -159,6 +183,8 @@ function lineDistance(line, at) {
   return chebyshev(at.x, at.y, x, y);
 }
 
+export const holdingLine=(line,at)=>lineDistance(line,at)<=HOLD_RANGE;
+
 function linePlacement(game, target) {
   const p = game.player, w = game.world;
   const aim = foeAlive(target) ? { dx: target.x - p.x, dy: target.y - p.y } : p.facing;
@@ -221,7 +247,7 @@ export const marshalPlaystyle = {
   prepare(game, target, ab) {
     if (ab?.id !== BARRIER_TAP && ab?.id !== QUEUE_FINISHER) return ab;
     const line = activeLine(game);
-    if (!line || lineDistance(line, game.player) > HOLD_RANGE) return ab;
+    if (!line || !holdingLine(line,game.player)) return ab;
     if (ab.id === BARRIER_TAP) return { ...ab, professionGain: (ab.professionGain || 0) + 1 };
     return { ...ab, dmgMul: (ab.dmgMul || 1) * 1.15 };
   },
@@ -249,20 +275,20 @@ export const marshalPlaystyle = {
     const line = activeLine(game);
     if (!line || !ready('X') || game.player.isMoving || lineDistance(line, game.player) !== HOLD_RANGE + 1
       || game.player.hp < game.maxHp() * 0.5 || game.tickCount + 2 >= line.until) return null;
-    return game.classTacticalStep?.(target, (at) => lineDistance(line, at) <= HOLD_RANGE ? 1 : -Infinity) || null;
+    return game.classTacticalStep?.(target, (at) => holdingLine(line,at) ? 1 : -Infinity) || null;
   },
 
   autoPriority(game, target) {
     const line = activeLine(game);
     if (!line) return ['C', CLASS_TECHNIQUE_SHORTCUT, 'B', 'X', 'Z'];
-    if (lineDistance(line, game.player) > HOLD_RANGE) return ['B', 'X', 'C', CLASS_TECHNIQUE_SHORTCUT, 'Z'];
+    if (!holdingLine(line,game.player)) return ['B', 'X', 'C', CLASS_TECHNIQUE_SHORTCUT, 'Z'];
     return professionPoints(game, target) < 3 ? ['Z', 'X', 'B', 'C', CLASS_TECHNIQUE_SHORTCUT] : ['X', 'B', 'Z', 'C', CLASS_TECHNIQUE_SHORTCUT];
   },
 
   status(game) {
     const line = activeLine(game);
     if (!line) return { text: 'Place a stanchion line with C', readyKey: 'C' };
-    if (lineDistance(line, game.player) > HOLD_RANGE) return { text: 'Return within two tiles of your line' };
+    if (!holdingLine(line,game.player)) return { text: 'Return within two tiles of your line' };
     return { text: 'Holding the line · extra Order and a stronger finisher', readyKey: 'X' };
   },
 };

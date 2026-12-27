@@ -1,0 +1,165 @@
+// Draw from the renderer's impact pool. The game already schedules contact,
+// travel, secondary blows and milestones, so switching views must not create
+// new bursts or advance a second clock.
+import { TILE } from '../config.js';
+import { badge } from '../preview-3d/models/figure.js';
+import { clamp } from '../preview-3d/camera.js';
+import { FX_KIND as K, juicePop } from '../render/combatfx.js';
+import { fxImage } from '../render/fxart.js';
+import { fxGlow } from '../render/fxdepth.js';
+import { drawStamp, textStamp, STAMP_LOOKS, stampRes } from '../render/namepill.js';
+import { elevation } from './view.js';
+import { pigment } from './groves.js';
+
+function position(scene,x,y) {
+  const u=x/TILE,v=y/TILE;
+  const z=v+elevation(scene.game.world,u,v);
+  return {x:u,z,y:elevation(scene.game.world,u,z)};
+}
+
+function sparkArc(m,s,c,t,r) {
+  const n=s.k===K.GUST?15:10;
+  const span=s.k===K.GUST?4.6:s.k===K.SWIRL?3.6:1.38;
+  const point=(v,k)=>{
+    const a=(v-.5)*span;
+    const d=r*(s.k===K.GUST?.22+.78*v:1)-k*Math.sin(Math.PI*v);
+    return [d*Math.cos(a),d*Math.sin(a)*s.sq,.142*v];
+  };
+  let a=point(0,0),b=a;
+  for(let i=1;i<=n;i++){
+    const x=point(i/n,0),y=point(i/n,.072*(1-t));
+    m.quad(a,b,y,x,i<n-2?c:0xfff5bc); a=x;b=y;
+  }
+}
+
+export function impacts(scene) {
+  const {game,view,mesh:m,marks,calm}=scene;
+  const pool=game.cfx;
+  const ui=scene.impactArt??=[];
+  ui.length=0;
+  if(game.photoMode)return;
+  let count=0;
+  const limit=game.lowFx?20:game.fxTrim||scene.small?52:114;
+  for(let i=0;i<pool.live;i++){
+    const s=pool.slots[i],kind=s.k;
+    if(s.delay>0||s.fresh||s.life<=0)continue;
+    const life=s.life/s.max,t=1-life;
+    if(kind===K.LABEL) {
+      // Life levels may queue while travelling. They belong above the
+      // current player even after a train or a camera turn.
+      const p=s.a===1?scene.heroPos:position(scene,s.ex,s.ey+44);
+      const pt=view.onScreen(p.x,p.y+(s.a===1?2.26:1.9),p.z);
+      if(pt)ui.push({s,pt});
+      continue;
+    }
+    if(calm&&kind!==K.RING)continue;
+    if(kind===K.TRACER) {
+      const a=position(scene,s.x,s.y+4),b=position(scene,s.ex,s.ey+8);
+      const c=life*.85+.15;
+      m.rod(b.x+c*(a.x-b.x),b.y+c*(a.y-b.y)+.81,b.z+c*(a.z-b.z),b.x,b.y+.81,b.z,
+        .027*life,pigment(s.col),5);
+      continue;
+    }
+    const flat=kind===K.RING&&s.sq<.69;
+    const p=position(scene,s.ex,s.ey+(flat?-7:kind===K.CLOUD?-2:8));
+    const dx=(s.x-s.ex)/TILE,dy=(s.ey-s.y)/TILE;
+    const x=p.x+dx*view.right[0],z=p.z+dx*view.right[2];
+    const y=p.y+Math.max(.052,(kind===K.CLOUD?.136:.758)+dy);
+    const pt=view.onScreen(x,y,z);
+    if(!view.inFrame(pt,2))continue;
+    if(kind===K.GLOW||kind===K.STICKER) {
+      if(count++<limit&&!game.lowFx) {
+        ui.push({s,pt});
+        if(kind===K.GLOW&&!calm)scene.lamps.add(x,y,z,1.742,pigment(s.col,0xffca59),life*.264,false);
+      }
+      continue;
+    }
+    const c=pigment(s.col,0xfff9da);
+    const width=s.size/TILE;
+    if(kind===K.RING){
+      const r=(s.a+(s.b-s.a)*(1-life*life))/TILE;
+      if(flat||r>.57) {
+        marks.ring(p.x,p.z,r,c,Math.max(.012,width*life),life);
+      }else if(count++<limit&&!calm) {
+        m.group(x,y,z,view.angle,()=>{
+          for(let j=0;j<14;j++) {
+            const a=j*.4488,b=a+.4488,h=Math.max(.01,width*life);
+            const corner=(angle,n)=>[n*Math.cos(angle),n*Math.sin(angle),0];
+            m.quad(corner(a,r),corner(b,r),corner(b,r+h),corner(a,r+h),c);
+          }
+        },1,-view.tilt);
+      }
+      continue;
+    }
+    if(count++>=limit)continue;
+    const k=width*Math.min(1,life*2.51);
+    switch(kind) {
+      case K.SPARK: {
+        const a=s.vx*.807,b=s.vy*.807;
+        m.rod(x,y,z,x-a*view.right[0],y+b,z-a*view.right[2],k*.557,c,4);
+        break;
+      }
+      case K.TWINKLE: case K.STAR: {
+        const r=kind===K.TWINKLE?width*1.75*Math.sin(t*Math.PI):k;
+        m.group(x,y,z,view.angle,()=>badge(m,0,0,0,r,c,kind===K.STAR?5:4),1,-view.tilt,s.rot);
+        break;
+      }
+      case K.GUST: case K.ARC: case K.SWIRL: {
+        const radius=kind===K.SWIRL?(s.a+(s.b-s.a)*t)/TILE:width;
+        m.group(x,y,z,view.angle,()=>sparkArc(m,s,c,t,radius),1,-view.tilt,s.rot);
+        break;
+      }
+      case K.BOLT: case K.RAY: {
+        const dist=width*(.59+.52*t);
+        m.group(x,y,z,view.angle,()=>{
+          if(kind===K.RAY)m.tri([0,0,0],[dist,-.073*life,0],[dist,.073*life,0],c);
+          else {
+            const bend=.18*dist*Math.sin(t*5+s.a);
+            m.rod(0,0,0,dist*.34,bend,0,.036*life,c,4);
+            m.rod(dist*.34,bend,0,dist*.588,-bend,.08,.028*life,0xfffccf,4);
+            m.rod(dist*.588,-bend,.08,dist,0,0,.022*life,c,4);
+          }
+        },1,-view.tilt,s.rot);
+        break;
+      }
+      case K.CHIP: case K.CONFETTI:
+        m.group(x,y,z,view.angle+s.rot*1.62,()=>m.box(0,0,0,k*1.65,k,.024,c),1,.743*s.rot,s.rot);
+        break;
+      case K.DOT: case K.CLOUD:
+        m.ellipsoid(x,y,z,k,k*.944,k,c,6,4); break;
+    }
+  }
+}
+
+export function impactLabels(ctx,scene) {
+  const {view,game,calm}=scene;
+  for(const {s,pt} of scene.impactArt||[]) {
+    const life=s.life/s.max,t=1-life;
+    const unit=clamp(pt.scale/TILE,.617,2.22);
+    if(s.k===K.GLOW) {
+      const r=unit*s.size*(.725+.5*t);
+      fxGlow(ctx,pt.x,pt.y,r,r*.79,s.col,life*.381);
+      continue;
+    }
+    ctx.save();
+    if(s.k===K.STICKER){
+      const img=fxImage(s.txt);
+      if(img?.naturalHeight) {
+        const h=s.size*unit*juicePop(s.max-s.life,.25)*(1+s.a*t),w=h*img.naturalWidth/img.naturalHeight;
+        ctx.translate(pt.x,pt.y);ctx.rotate(s.rot);
+        ctx.globalAlpha=s.b*Math.min(1,life*2);
+        ctx.drawImage(img,-w*.5,-h*.5,w,h);
+      }
+    }else{
+      const ribbon=s.a===1?fxImage('fx-levelup-ribbon'):null;
+      const scale=(calm?1:juicePop(s.max-s.life))*clamp(unit,1.23,1.695)*s.size;
+      const res=stampRes(scale*(game.camera.dpr||1));
+      const label=textStamp(ribbon?STAMP_LOOKS.fxRibbon:STAMP_LOOKS.fxLabel,s.txt,res,s.col,ribbon);
+      const width=Math.min(view.width*.412,124);
+      ctx.globalAlpha=Math.min(1,life*4);
+      ctx.translate(clamp(pt.x,width,view.width-width),clamp(pt.y-(calm?0:22*t),22,view.height-22));
+      ctx.scale(scale,scale); ctx.rotate(-.06);drawStamp(ctx,label);
+    }
+    ctx.restore();
+  }
+}

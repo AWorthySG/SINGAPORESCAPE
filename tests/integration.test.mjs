@@ -2862,6 +2862,7 @@ test('Merchant allies share the Merchant\'s damage perks: allies hit harder as p
   const t = new NPC('goblin', g.player.x + 2, g.player.y, 0, { aggressive: false });
   t.maxHp = t.hp = 1e9; t.tick = () => {};
   g.npcs.push(t);
+  g.player.setAction({ type: 'attack', npc: t });
   const f = Mercs.spawnFollower(g);
   assert.ok(f, 'an A-Worthling is called up');
   const hitWith = (dmgPerk) => {
@@ -4218,7 +4219,8 @@ test('new classes: Pistoler (dual pistols, no ammo, very fast), Ninja (ricochet)
   assert.equal(Mercs.activeMercs(mc).length, 3, 'auto battle tops up to three and stops');
   assert.equal(coins1 - mc.inventory.count('coins'), Mercs.hireCost(mc), 'paying for one hire');
   mc.autoBattle = false; mc.player.clearAction();
-  // They go after the nearest monster by themselves: the Merchant isn't fighting.
+  // With Aggressive selected they hunt independently while the Merchant is idle.
+  mc.setCompanionCommand('aggressive');
   mc.player.autoRetaliate = false;
   const hp0 = foe.hp;
   for (let i = 0; i < 40; i++) { mc.player.attackCooldown = 99; mc.update(600); }
@@ -4688,6 +4690,7 @@ test('mercenaries and A-Worthlings can land critical hits too', async () => {
   t.hp = t.maxHp = 9999999; t.def = { ...t.def, aggressive: false, maxHit: 0 };
   g.npcs = [t];
   g.equipment.bonuses = ((orig) => () => ({ ...orig.call(g.equipment), crit: 100 }))(g.equipment.bonuses);   // always crit
+  g.setCompanionCommand('aggressive');
   Mercs.spawnFollower(g);
   for (let i = 0; i < 20 && !g.effects.some((e) => e.type === 'hitsplat' && e.critX); i++) { g.player.attackCooldown = 99; g.update(600); }
   assert.ok(g.effects.some((e) => e.type === 'hitsplat' && e.critX >= 2), 'an A-Worthling crit shows as a big red number');
@@ -5328,6 +5331,7 @@ test('mercenaries and A-Worthlings throw coins from range and give Ranged XP', a
   const p = g.player;
   const foe = new NPC('goblin', p.x + 5, p.y, 0, {}); foe.hp = foe.maxHp = 1e7; foe.def = { ...foe.def, aggressive: false, maxHit: 0 };
   g.npcs = [foe];
+  p.setAction({ type: 'attack', npc: foe });
   const m = g.hireMercenary();
   const aw = Mercs.spawnFollower(g);
   assert.ok(m && aw);
@@ -5380,6 +5384,7 @@ test('A-Worthling hits are rolled like the Merchant\'s, not always the max', asy
   t.hp = t.maxHp = 1e9; t.def = { ...t.def, aggressive: false, maxHit: 0 };
   g.npcs = [t];
   g.equipment.bonuses = ((orig) => () => ({ ...orig.call(g.equipment), crit: -1000 }))(g.equipment.bonuses);   // no crits
+  g.player.setAction({ type: 'attack', npc: t });
   const aw = Mercs.spawnFollower(g);
   const hits = [];
   const take = t.takeDamage.bind(t);
@@ -7662,4 +7667,74 @@ test('a bleed pays XP in the style you fight with: a Ninja\'s Shadow Stars never
   assert.ok(n.hp < n.maxHp, 'the bleed hurt the foe');
   assert.equal(g.skills.xp.attack, atk0, 'no Melee XP for a ranged fighter\'s bleed');
   assert.ok(g.skills.xp.ranged > rng0, 'the bleed paid Ranged XP');
+});
+
+test('Focus Fire follows an Auto Battle switch before the next ally turn, with normal splash', async () => {
+  const { NPC } = await import('../src/game/npc.js');
+  const Mercs = await import('../src/game/mercenary.js');
+  globalThis.localStorage = fakeStorage();
+  const g = new Game(); g.start(); g.chooseClass('merchant');
+  assert.equal(g.companionCommand, 'focus');
+  g.inventory.add('coins', 100000);
+  g.player.attackCooldown = 99;
+  g.autoBattle = true;
+  const [first, second, beside] = [-2, 2, 3].map(dx => {
+    const n = new NPC('goblin', g.player.x + dx, g.player.y, 0, { aggressive: false });
+    n.hp = n.maxHp = 1e7;
+    n.target = g.player;
+    return n;
+  });
+  g.npcs = [first, second, beside];
+  const merc = g.hireMercenary(), follower = Mercs.spawnFollower(g);
+  g._attackAutoPick(first);
+  assert.equal(merc.allyTarget, first);
+  assert.equal(follower.allyTarget, first);
+  follower.swingAcc = 0.5;
+  g._autoResume = second;
+  g._autoBattleTick();
+  assert.equal(g.player.target, second);
+  assert.equal(follower.swingAcc, 0.5, 'switching targets preserves recovery');
+  const split = Mercs.spawnFollower(g, follower);
+  assert.equal(split.allyTarget, second, 'new companions inherit the current target');
+  for (const ally of g.alliedNpcs()) assert.equal(ally.allyTarget, second);
+  follower.swingAcc = 1;
+  Mercs.mercTick(g, follower);
+  assert.ok(second.hp < second.maxHp && beside.hp < beside.maxHp);
+  assert.equal(first.hp, first.maxHp, 'no attack on the previous target');
+  g.setCompanionCommand('hold');
+  g._attackAutoPick(first);
+  for (const ally of g.alliedNpcs()) assert.equal(ally.allyTarget, null);
+  g.setCompanionCommand('focus');
+  for (const ally of g.alliedNpcs()) assert.equal(ally.allyTarget, first);
+
+  // A companion on the other side of the Merchant should regroup to fire.
+  g.attackRange = () => 10;
+  const edge = new NPC('goblin', g.player.x + 10, g.player.y, 0, { aggressive: false });
+  edge.hp = edge.maxHp = 1e7;
+  g.npcs.push(edge);
+  follower.x = g.player.x - 2;
+  follower.y = g.player.y;
+  follower.swingAcc = 1;
+  g._attackAutoPick(edge);
+  Mercs.mercTick(g, follower);
+  assert.equal(follower.allyTarget, edge);
+  assert.ok(chebyshev(follower.x, follower.y, edge.x, edge.y) <= 10);
+  assert.ok(edge.hp < edge.maxHp);
+});
+
+test('old default orders migrate to Focus Fire but a new Aggressive choice persists', async () => {
+  const { restoreSnapshot } = await import('../src/game/save.js');
+  globalThis.localStorage = fakeStorage();
+  const g = new Game(); g.start(); g.chooseClass('merchant');
+  const legacy = snapshot(g);
+  legacy.companionCommand = 'aggressive';
+  assert.ok(restoreSnapshot(g, legacy));
+  assert.equal(g.companionCommand, 'focus');
+  for (const order of ['aggressive', 'defend', 'hold']) {
+    g.setCompanionCommand(order);
+    const saved = snapshot(g);
+    g.setCompanionCommand('focus');
+    assert.ok(restoreSnapshot(g, saved));
+    assert.equal(g.companionCommand, order);
+  }
 });

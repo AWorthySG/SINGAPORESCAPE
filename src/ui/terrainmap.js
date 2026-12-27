@@ -1,3 +1,4 @@
+import { reliefMap } from './reliefMap.js';
 import { MRT_FARE, MRT_LINES, MRT_STATION_SIGNS } from '../data/transport.js';
 import { mrtBadgesHTML } from './mrtDirectory.js';
 import { trainingBand } from '../data/trainingBands.js';
@@ -415,7 +416,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   const zones = world.zones.filter(z => !z.mrt).sort((a, b) => priority(b) - priority(a))
     .map(z => ({ point: zonePoint(z), band: trainingBand(z), wilderness: z.wilderness }));
   const localAreas = [...(world.resourceZones || []), ...(world.groves || [])];
-  let sel = selected, visible, choices, view;
+  let sel = selected, visible, choices, view, relief;
   const hits = [], labels = [];
   const paintedPath = [];
   let paintedX, paintedY, paintedGoal = '', paintedEvent = '';
@@ -515,6 +516,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
         b.textContent = added ? 'Stop added' : 'Already queued or full';
         b.disabled = true;
         view?.refresh();
+        relief?.refresh(false);
       });
     }
     if (makeFavourite && !temporary) actions.append(makeFavourite({ ...sel, label: sel.label || heading.textContent }));
@@ -543,7 +545,9 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   }
   function select(marker, centre = false) {
     pick(marker);
-    if (centre) view.centre({ x: marker.x + 0.5, y: marker.y + 0.5 }, Math.max(2.25, view.target.zoom));
+    if (centre && marker) relief?.centre(marker);
+    relief?.refresh(false);
+    if (centre && marker) view.centre({ x: marker.x + 0.5, y: marker.y + 0.5 }, Math.max(2.25, view.target.zoom));
     else view.refresh();
   }
 
@@ -606,6 +610,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       }
       b.setAttribute('aria-pressed', String(filters.has(f.id)));
       updateFilters();
+      relief?.refresh();
       select(sel?.f === f.id && !filters.has(sel.f) ? null : sel);
     });
     (f.badge ? primary : secondary).appendChild(b);
@@ -637,12 +642,26 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       select(best || { x, y, label: districtAt(world, { x, y }) });
     },
   });
+  relief = reliefMap(game, stage, {
+    selected: () => sel, local, rail, filters, read: () => [
+      ...markers.landmark, ...markers.town, ...visible, ...(filters.has('mrt') ? rail : []),
+    ],
+    choose: select, selectTile: ({ x, y }) => select({ x, y, label: districtAt(world, { x, y }) }),
+    goal: () => game.travelDestination(), event: () => eventDestination(game),
+    enter: () => { if (sel) stageTravel?.(); }, onFlat: () => view.refresh(),
+  });
+  if (relief) {
+    const leave = view.destroy.bind(view), resume = view.resume.bind(view);
+    view.destroy = () => { relief.destroy(); leave(); };
+    view.resume = () => { resume(); relief.resume(); };
+  }
   view.refreshRoute = () => {
     const event = eventDestination(game);
     if (sel?.eventId != null) {
       if (sel.eventId !== event?.eventId) select(null);
       else if (sel.x !== event.x || sel.y !== event.y) select(event);
     }
+    if (relief?.active) { relief.travel(); return; }
     if (eventKey(event) !== paintedEvent) { view.refresh(); return; }
     const destination = game.travelDestination();
     const path = walkingRoute(player, destination);
@@ -656,7 +675,10 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       view.refresh();
     }
   };
-  view.showDestination = (point) => view.centre({ x: point.x + 0.5, y: point.y + 0.5 }, Math.max(2.25, view.target.zoom));
+  view.showDestination = (point) => {
+    relief?.centre(point);
+    view.centre({ x: point.x + 0.5, y: point.y + 0.5 }, Math.max(2.25, view.target.zoom));
+  };
   view.markers = markers;
   view.showMarker = view.showEvent = (point) => select(point, true);
   return view;

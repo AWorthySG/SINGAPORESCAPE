@@ -77,9 +77,23 @@ export function playRound(ui, sport, rules, label, seed, result, leave) {
       pane.append(again);
       globalThis.reportError?.(error);
     }
+    // Reuse the world's one WebGL context. The 640×410 target, input
+    // transform and fixed physics steps remain the same in either view.
+    const view=ui.game.camera?.view3d;
+    let models=null;
+    if(view?.portrait) {
+      const layer=doc.createElement('canvas');
+      layer.width=canvas.width;layer.height=canvas.height;
+      const picture=layer.getContext('2d');
+      if(picture)models=(id,data)=>{
+        if(view!==ui.game.camera?.view3d||!view.portrait?.(picture,{subject:{type:'sport',id,...data}}))return false;
+        ctx.drawImage(layer,0,0,640,410);
+        return true;
+      };
+    }
     let game;
     try {
-      game = rules.createGame({ ctx, controls, finish, announce, signal, seed, reducedMotion: motionOff(ui.game, true) });
+      game = rules.createGame({ ctx, models, controls, finish, announce, signal, seed, reducedMotion: motionOff(ui.game, true) });
     } catch (error) { return unavailable(error); }
     function paint() {
       ctx.save();

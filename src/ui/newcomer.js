@@ -1,4 +1,5 @@
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
+import { browserEdition } from '../core/privateEdition.js';
 import { itemIconSVG } from '../render/icons.js';
 import { changeBlock, changeTime, guideRank, QUESTIONS, recommendClasses } from '../game/newcomer.js';
 
@@ -90,10 +91,16 @@ export function installMatch(body, current, preview, trial) {
 const steps = [
   [1, 'Begin exploring', 'Follow Objectives to fight, gather or meet a neighbour. Use the Bag for food and Gear to equip a weapon.', 'Quests', ui => ui.showPanelView('quests')],
   [5, 'Banking & gathering', 'Deposit your spare items at a bank. Choose a resource in Skills to start training.', 'Skills', ui => ui.showPanelView('skills')],
-  [10, 'Crafting & trading', 'Plan a recipe or exchange items and coins with a nearby player on the shared island.', 'Training plan', ui => ui.openTrainingPlan()],
-  [15, 'Parties & bosses', 'Invite nearby players to a party. Choose a shared boss, ready up and watch for attacks to interrupt.', 'Shared island', ui => ui.openSharedIsland()],
+  [10, browserEdition ? 'Crafting' : 'Crafting & trading', browserEdition
+    ? 'Pick a recipe and set a training goal. Use Skills to find the materials you need.'
+    : 'Plan a recipe or exchange items and coins with a nearby player on the shared island.', 'Training plan', ui => ui.openTrainingPlan()],
+  browserEdition
+    ? [15, 'Hunt a boss', 'Choose a boss, compare its level and rewards, then plan your route.', 'Boss Finder', ui => ui.openBossFinder?.()]
+    : [15, 'Parties & bosses', 'Invite nearby players to a party. Choose a shared boss, ready up and watch for attacks to interrupt.', 'Shared island', ui => ui.openSharedIsland()],
   [20, 'Equipment upgrades', 'Check your equipment for refinement, enchanting and glyph options. Compare the effects before committing.', 'Gear', ui => ui.showPanelView('equipment')],
-  [30, 'Guilds & live combat', 'Join a guild on the shared island or practise in the Arena before challenging another player.', 'Arena', ui => ui.openArena()],
+  [30, browserEdition ? 'Practice duels' : 'Guilds & live combat', browserEdition
+    ? 'Pick an opponent and difficulty in the Arena. Practise aiming and chaining skills against the computer.'
+    : 'Join a guild on the shared island or practise in the Arena before challenging another player.', 'Arena', ui => ui.openArena()],
 ];
 
 const minutes = game => Math.ceil(changeTime(game) / 60000);

@@ -1,0 +1,202 @@
+import { TILE } from '../config.js';
+import { TERRAIN } from '../data/terrain.js';
+import { GroundCover } from './groundCover.js';
+import { TerrainFx } from '../render/terrainfx.js';
+import { drawDistrictFloors } from '../render/districtscenery.js';
+import { drawBoardwalkSurface } from '../render/boardwalk.js';
+import { elevation } from './view.js';
+import { Mesh } from '../preview-3d/mesh.js';
+import { texturedFace } from './surface.js';
+
+const N=16, span=N*TILE;
+const colours=['#92c66a','#dbad75','#469dc1','#f2cc8b','#e9ccb1','#b77a4d','#67a557'];
+
+// A 16x16 patch follows the world's stairs and cliffs. It references the
+// same paintings and country-specific paving as the original renderer.
+// Objects stay separate so harvesting or damaging one takes effect at once.
+function geometry(w,x0,z0,mesh) {
+  mesh.reset();
+  let shore=0,street=0;
+  const endX=Math.min(x0+N,w.width),endZ=Math.min(z0+N,w.height),e=.0001;
+  for (let z=z0;z<endZ;z++) for (let x=x0;x<endX;x++) {
+    const u=(x-x0)/N,v=(z-z0)/N;
+    const terrain=w.terrainAt(x,z);
+    const isWater=terrain===TERRAIN.WATER && !w.boardwalkAt(x,z);
+    const cell=1<<(((x-x0)>>2)+4*((z-z0)>>2));
+    const E=(a,b)=>elevation(w,x+a,z+b)-(isWater?.044:0);
+    const p=[[x,E(e,e),z],[x+1,E(1-e,e),z],[x+1,E(1-e,1-e),z+1],[x,E(e,1-e),z+1]];
+    const slope=p[3][1]-p[1][1];
+    const col=slope>.1?0xe4e4f8:0xffffff;
+    if(isWater) {
+      shore|=cell;
+      // Shared corner weights keep the shallow-water colour and foam
+      // continuous across patch boundaries. Piers receive a wet edge too.
+      const land=(dx,dz)=>w.terrainAt(x+dx,z+dz)!==TERRAIN.WATER||w.boardwalkAt(x+dx,z+dz);
+      const north=land(0,-1),west=land(-1,0),south=land(0,1),east=land(1,0);
+      const bank=[north||west||land(-1,-1),north||east||land(1,-1),
+        south||east||land(1,1),south||west||land(-1,1)];
+      const point=i=>mesh.vertex(...p[i],u+(i===1||i===2?1/N:0),v+(i>=2?1/N:0),1+Number(bank[i]),col);
+      if(bank.every(Boolean)){
+        for(let i=0;i<4;i++){
+          point(i);point((i+1)%4);
+          mesh.vertex(x+.5,E(.5,.5),z+.5,u+.5/N,v+.5/N,1.382,col);
+        }
+      }else{
+        point(0);point(1);point(2);point(0);point(2);point(3);
+      }
+      continue;
+    }
+    // Keep upright sprites, cliff walls and lawns dry. Negative weights
+    // identify paved, wood and compacted walking surfaces on one datum.
+    let surface=0;
+    if (!p[0][1]&&!p[1][1]&&!p[2][1]&&!p[3][1]) {
+      if(terrain===TERRAIN.STONE)surface=-1;
+      else if(terrain===TERRAIN.WOOD||terrain===TERRAIN.WATER)surface=-2;
+      else if(terrain===TERRAIN.PATH)surface=-3;
+    }
+    if(surface)street|=cell;
+    texturedFace(mesh,...p,u,v,u+1/N,v+1/N,col,col,surface);
+    for (let i=0;i<4;i++) {
+      const a=p[i],b=p[(i+1)%4],dx=b[0]-a[0],dz=b[2]-a[2];
+      const nx=x+dz,nz=z-dx;
+      const water=w.terrainAt(nx,nz)===TERRAIN.WATER && !w.boardwalkAt(nx,nz);
+      const other=(q,s)=>water?-.056:elevation(w,q[0]+e*(dz+s*dx),q[2]+e*(-dx+s*dz));
+      const left=other(a,1),right=other(b,-1);
+      if (a[1]<=left+.001 && b[1]<=right+.001) continue;
+      const shade=water?0xd5b581:0xc99972;
+      texturedFace(mesh,a,b,[b[0],Math.min(b[1],right),b[2]],[a[0],Math.min(a[1],left),a[2]],
+        u+.004,v+.004,u+.056,v+.056,shade,0x865a56);
+    }
+  }
+  return {shore,street};
+}
+
+// Sixteen coarse cells per patch suffice to skip a reflection pass when
+// water is behind the player or the road is outside the current view.
+function visible(view,p,mask) {
+  while(mask) {
+    const slot=31-Math.clz32(mask);
+    mask^=1<<slot;
+    const x=p.x+(slot%4)*4+2,z=p.z+(slot>>2)*4+2;
+    if (view.inFrame(view.onScreen(x,0,z),3.2))return true;
+  }
+  return false;
+}
+
+export class Ground {
+  constructor(renderer,surface) {
+    this.renderer=renderer;
+    this.surface=surface;
+    this.gl=surface.gl;
+    this.pages=new Map();
+    this.mesh=new Mesh();
+    this.paint=document.createElement('canvas');
+    this.paint.width=this.paint.height=span;
+    this.ctx=this.paint.getContext('2d',{alpha:false});
+    this.tileMap=document.createElement('canvas');
+    this.tileMap.width=this.tileMap.height=N;
+    this.small=this.tileMap.getContext('2d',{alpha:false});
+    this.cover=new GroundCover(N);
+  }
+  clear() {
+    this.cover.clear();
+    const gl=this.gl;
+    for (const p of this.pages.values()) {
+      gl.deleteBuffer(p.buffer);
+      gl.deleteTexture(p.texture);
+    }
+    this.pages.clear();
+  }
+  patch(w,x,z) {
+    const gl=this.gl;
+    const zones=geometry(w,x,z,this.mesh);
+    const buffer=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,this.mesh.buffer,gl.STATIC_DRAW);
+    return {...zones,buffer,count:this.mesh.count,x,z,texture:null,quality:-1};
+  }
+  bake(w,p,quality,far=false) {
+    const {renderer:r}=this, {x,z}=p;
+    const ctx=quality?this.ctx:this.small;
+    const x1=Math.min(w.width,x+N),z1=Math.min(w.height,z+N);
+    ctx.save();
+    if (quality===0) {
+      // The skyline is never blank during a teleport or a fast camera turn.
+      for (let b=z;b<z1;b++) for (let a=x;a<x1;a++) {
+        ctx.fillStyle=colours[w.terrainAt(a,b)]||colours[0];
+        ctx.fillRect(a-x,b-z,1,1);
+      }
+    } else {
+      r._paintTiles(ctx,x,z,x1,z1);
+      drawBoardwalkSurface(ctx,w,x,z,x1-1,z1-1,x*TILE,z*TILE);
+      drawDistrictFloors(ctx,w,x*TILE,z*TILE,span,span,r.groundTex?.[TERRAIN.WOOD]);
+    }
+    ctx.restore();
+    // A distant street needs fewer texels than the one under the player.
+    // Downsample once per upload. Keep the staging canvas off the GPU.
+    let source=ctx.canvas;
+    if(far&&quality){
+      if(this.thumbnail===undefined){
+        const target=document.createElement('canvas');
+        target.width=target.height=span/2;
+        this.thumbnail=target.getContext('2d',{alpha:false});
+      }
+      if(this.thumbnail){
+        this.thumbnail.drawImage(source,0,0,span/2,span/2);
+        source=this.thumbnail.canvas;
+      }
+    }
+    p.texture=this.surface.page(source,p.texture,!!quality);
+    p.quality=quality;p.finish=null;p.far=far;p.plants=null;
+  }
+  draw() {
+    for(const p of this.active)this.surface.draw(p.buffer,p.texture,p.count);
+  }
+  prepare(view,wet) {
+    this.active=[];
+    this.shore=this.street=false;
+    const {renderer:r,pages}=this,w=r.game.world;
+    if (this.world!==w || this.terrain!==w.terrain || this.relief!==w.relief) {
+      this.clear();
+      this.world=w; this.terrain=w.terrain; this.relief=w.relief;
+    }
+    r.tfx ||= new TerrainFx();
+    if (r.groundTex===undefined) r.groundTex=r._loadGroundTextures();
+    const desired=r.groundTex?.ready?2:1;
+    const radius=view.radius+6, limit=r.game.lowFx?22:r.game.deviceProfile?.detected==='phone'?27:36;
+    const chunks=[];
+    for (let z=Math.max(0,Math.floor((view.z-radius)/N)*N);z<Math.min(w.height,view.z+radius);z+=N)
+      for (let x=Math.max(0,Math.floor((view.x-radius)/N)*N);x<Math.min(w.width,view.x+radius);x+=N) {
+        const dx=x+N/2-view.x,dz=z+N/2-view.z;
+        const offset=dx*view.right[0]+dz*view.right[2];
+        const forward=dx*view.forward[0]+dz*view.forward[2];
+        const d=Math.hypot(dx,dz);
+        if (d>radius+6 || forward<-view.distance-10 || Math.abs(offset)>(view.distance+forward)*view.width/(2*view.focal)+16) continue;
+        chunks.push({x,z,d});
+      }
+    chunks.sort((a,b)=>a.d-b.d);
+    let painted=0;
+    const lean=r.game.lowFx||r.game.desktopEco||r.game.deviceProfile?.detected==='phone';
+    for (const {x,z,d} of chunks.slice(0,limit)) {
+      const key=z*w.width+x;
+      const p=pages.get(key)||this.patch(w,x,z);
+      pages.delete(key); pages.set(key,p);
+      // Leave seven tiles between the two thresholds so orbiting
+      // or taking a few steps back won't keep uploading the same patch.
+      const far=d>(lean?18:27)+(p.quality>0&&!p.far?7:0);
+      if ((p.quality<desired || far!==p.far) && (painted<1 || (d<12 && p.quality<0))) {
+        this.bake(w,p,desired,far); painted++;
+      } else if (p.quality<0) this.bake(w,p,0);
+      this.active.push(p);
+      if(!this.shore&&p.shore)this.shore=visible(view,p,p.shore);
+      if(wet>.039&&!this.street&&p.street)this.street=visible(view,p,p.street);
+    }
+    while (pages.size>limit) {
+      const [key,stale]=pages.entries().next().value;
+      this.gl.deleteBuffer(stale.buffer);
+      this.gl.deleteTexture(stale.texture);
+      pages.delete(key);
+    }
+    this.cover.refine(this);
+  }
+}

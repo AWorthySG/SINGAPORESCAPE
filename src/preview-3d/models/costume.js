@@ -1,0 +1,246 @@
+import {printMotif} from './batik.js';
+import {silks,vestments,ties} from './silks.js';
+import {regalia} from './regalia.js';
+import {utility,lapels} from './livery.js';
+import {wornPendant} from './jewels.js';
+import {fishingPack} from './offhand.js';
+import {jacketShape,hem} from './apparel.js';
+import {headpiece} from './hats/gear.js';
+import { tailoring } from './tailoring.js';
+import { backQuiver, fieldGear } from './fieldGear.js';
+import { hatTrim } from './millinery.js';
+import { mantle } from './mantles.js';
+import { metal } from './finish.js';
+import { bead, badge, gold, gleam, ink, leather, pearl, rigid, sides, silver, stroke } from './figure.js';
+import { flower, headwear } from './headwear.js';
+import { wardrobes } from './wardrobe.js';
+
+function strap(m,side,c,back=false) {
+  const dir=back?-1:1;
+  const path=[[-.323*side,.782,.313*dir],[-.165*side,.65,.398*dir],[0,.546,.412*dir],
+    [.161*side,.434,.377*dir],[.279*side,.347,.258*dir]];
+  stroke(m,path,.046,c,7,true);
+  m.group(0,.54,dir*.438,0,()=>{
+    m.block(0,0,0,.139,.116,.031,gold,.009);
+    m.block(0,0,dir*.019,.089,.067,.017,leather,.006);
+  },1,0,-side*.59);
+}
+function pass(m,strap,colour) {
+  for (const d of sides) m.rod(.177*d,.753,.441,.033*d,.532,.479,.014,strap,5);
+  m.block(0,.507,.429,.17,.135,.041,ink,.016);
+  m.block(0,.508,.452,.155,.115,.019,pearl,.007);
+  m.block(-.037,.512,.466,.052,.07,.014,colour,.005);
+  for (const i of [-1,1]) m.box(.033,.514+i*.019,.464,.05,.014,.013,ink);
+}
+function jacket(m,id,palette) {
+  const [dark,main,edge,,cut,detail]=palette;
+  const long=cut==='robe'||cut==='mantle'&&id!=='ranger',waist=cut==='wrap'||cut==='sash';
+  const seam=long?gold:edge;
+  m.lathe([[long?.166:.229,long?.399:.266,long?.368:.259,ink],
+    [long?.187:.26,long?.415:.317,long?.369:.284,dark],[.333,.385,.336,main],
+    [.485,.435,.393,main],[.66,.473,.418,main],[.738,.471,.422,dark,0,.072],
+    [.777,.477,.426,seam,0,.093],[.812,.465,.417,dark,0,.099],
+    [.812,.421,.382]],24,true);
+  if (cut==='cuirass'||cut==='plates'||cut==='coat'||cut==='vest') {
+    if (detail==='hydra') {
+      m.lathe([[.334,.394,.354,dark],[.358,.408,.366,leather],[.423,.434,.393,seam],[.436,.428,.39]],24);
+    } else regalia(m,id,palette);
+    if (detail==='bandolier')for(const d of sides)strap(m,d,leather,true);
+  }
+  if (waist||id==='ranger') silks(m,id,palette);
+  else if (long) vestments(m,id,palette);
+  if (cut==='fur') {
+    for (let i=-9;i<9;i++) {
+      const a=i*Math.PI/9;
+      m.ellipsoid(.417*Math.sin(a),.771-.081*Math.cos(a),.381*Math.cos(a),.116,.093,.103,i%2?pearl:0xffd9a4,8,5);
+    }
+    for (const d of sides) for (const y of [.37,.489]) m.rod(.096*d,y,.419,-.095*d,y+.112,.419,.019,gold);
+  }
+  if (cut==='apron') {
+    for (const d of sides) {
+      m.rod(.244*d,.796,.364,.184*d,.477,.38,.031,detail==='tape'&&d>0?edge:dark);
+      bead(m,d*.181,.608,.409,.025,gold);
+      m.rod(.293*d,.78,-.315,-.182*d,.428,-.386,.028,dark);
+    }
+    m.block(0,.487,.388,.37,.312,.077,detail==='scarf'?pearl:main,.035);
+    m.block(0,.445,.433,.239,.131,.031,dark,.014);
+    m.block(0,.439,.449,.215,.097,.021,detail==='scarf'?pearl:main,.008);
+    if (detail==='tea') for (const i of [-1,0,1]) bead(m,i*.069,.436,.477,.023,ink);
+    if (detail==='blooms') flower(m,0,.482,.477,.062,gold);
+    if (detail==='scarf') bead(m,.139,.724,.424,.063,0xde1931);
+    if (detail==='tape') for (let i=0;i<6;i++) m.box(.217,.738-i*.051,.407,.045,.012,.019,ink);
+    if (detail==='stripes') for (const d of sides) for (let i=0;i<3;i++)
+      m.rod(d*.279,.673,.347,d*(.142+.047*i),.773,.383,.012,pearl);
+  }
+  if (cut==='zip') {
+    m.rod(0,.704,.432,0,.281,.319,.013,pearl,6);
+    m.block(0,.666,.457,.048,.091,.026,silver,.012);
+    for (const d of sides) {
+      m.rod(.134*d,.73,.418,.154*d,.524,.412,.009,edge,6);
+      bead(m,.154*d,.519,.418,.019,pearl);
+      m.rod(.229*d,.505,.36,.277*d,.412,.309,.013,dark);
+    }
+    m.ellipsoid(0,.714,-.385,.315,.184,.115,dark,14,7);
+    if (id==='delivery_rider') {
+      m.block(0,.625,-.454,.543,.519,.27,dark,.047);
+      m.block(0,.654,-.501,.52,.453,.228,main,.039);
+      m.block(0,.773,-.611,.487,.054,.019,pearl);
+    }
+    if (detail==='heart') for (const d of sides) bead(m,.184+.023*d,.538,.4,.031,0xff99b8);
+    if (detail==='driver'||detail==='badge') m.block(.217,.547,.405,.112,.082,.024,edge,.009);
+    if (detail==='founder') badge(m,-.222,.582,.394,.066,edge);
+  }
+  if (cut==='field') {
+    utility(m,id,palette);
+    if (detail==='lens'||detail==='bobber') strap(m,1,leather,true);
+  }
+  if (cut==='tunic'||cut==='suit') {
+    lapels(m,id,palette);
+    if (detail==='pass'||detail==='driver'||detail==='medic') pass(m,dark,detail==='medic'?0xf75863:main);
+  }
+  if (cut==='reflector') {
+    for (const y of [.407,.632]) m.frustum(0,y,0,y>.5?.47:.424,y>.5?.479:.443,.068,edge,20);
+    m.block(0,.542,.445,.092,.364,.037,dark,.015);
+    if (id==='firefighter') for (const d of sides) {
+      m.frustum(.127*d,.624,-.437,.115,.108,.513,0xf3ca37,12);
+      m.frustum(.127*d,.639,-.437,.122,.122,.081,ink,12);
+    }
+    if (detail==='ticket') for (let i=0;i<3;i++) bead(m,0,.441+.103*i,.474,.021,gold);
+  }
+  if (detail==='quiver') strap(m,-1,leather,true);
+}
+
+// The knot and both tails sit to one side of the quiver and the backpack.
+// Curve the hem away from the coat as the hero picks up speed.
+function scarf(m,[cloth,resist,print],time,walk) {
+  rigid(m,'batik/'+cloth+'/'+print,part=>{
+    part.lathe([[.715,.451,.426,cloth,0,.096],[.73,.496,.477,resist,0,.099],
+      [.747,.511,.49,cloth,0,.095],[.828,.498,.477,cloth,0,.041],
+      [.849,.481,.453,resist,0,.028],[.86,.471,.447,cloth,0,.031],[.851,.422,.384,cloth,0,.031]],24,true);
+    part.ellipsoid(-.368,.778,-.293,.124,.084,.098,cloth,10,6);
+    for(const side of [-2,-1,0,1,2]) {
+      const a=side*.368;
+      part.group(.507*Math.sin(a),.733+Math.abs(side)*.015,.486*Math.cos(a),a,()=>{
+        part.group(0,0,.006,0,()=>printMotif(part,print,cloth,resist,gold,true),side?.05:.065,-.12);
+      });
+    }
+  });
+  for(const d of sides) {
+    const length=d===1?.465:.35;
+    const edge=(t,side)=>{
+      const wind=Math.sin(time*5.13-4*t+d)*(.019+.035*walk);
+      return [-.341+.084*d*t+.059*side+wind*t,.766-length*t+walk*.177*t*t+.021*side*d*t,
+        -.313-(.165+walk*.264)*t+.035*side*t-.036*Math.sin(t*4)];
+    };
+    const rows=[0,.33,.63,.77,.853,.908,1];
+    for(let i=1;i<rows.length;i++){
+      const a=rows[i-1],b=rows[i];
+      m.quad(edge(a,-1),edge(a,1),edge(b,1),edge(b,-1),i===4||i===6?resist:cloth);
+    }
+  }
+}
+
+// The numbered trims follow OUTFITS in game/personal. The two training
+// looks share a base but have different hems, footwear and embroidery.
+const fabric={
+  1:[0x273e6a,0xfbf1db,0x355386,'pencil','tunic','school'],
+  3:[0x243651,0xf6cf55,pearl,'tuft','jersey','shorts'],
+  5:[0x90223c,0xe9353e,pearl,'tuft','jersey','lions'],
+  6:[0x293861,0x366584,0xffdb8c,'flower','apron','batik'],
+  7:[0x832f46,0xcb273f,pearl,'winter','winter','fir'],
+  8:[0x153d51,0x197c69,0xb7f57b,'visor','cuirass','hydra'],
+};
+function specialTrim(m,look) {
+  if (look===1) {
+    m.frustum(0,.591,.478,.055,.034,.246,0x324979,5);
+    bead(m,0,.587,.527,.021,gold);
+    badge(m,.199,.651,.454,.048,gold,6);
+  } else if (look===3) {
+    m.lathe([[.192,.286,.275,ink],[.259,.382,.329,0x202e51],
+      [.417,.437,.395,0x263151],[.454,.442,.401,pearl]],20);
+    for(const d of sides)m.rod(.413*d,.442,.113,.347*d,.246,.116,.021,pearl,5);
+  } else if (look===5) {
+    for(const d of sides) {
+      m.group(0,0,0,d===1?0:Math.PI,()=>{
+        for(const a of sides)m.rod(a*.275,.746,.372,0,.631,.474,.029,pearl);
+        // Sew 65 into each face of the shirt.
+        for(const a of sides) {
+          const x=.077*a;
+          for(const y of [.371,.462,.553])m.box(x,y,.433,.109,.024,.026,pearl);
+          m.box(x-.048,.51,.433,.026,.113,.026,pearl);
+          m.box(x+.048,.416,.433,.026,.105,.026,pearl);
+          if(a<0)m.box(x-.048,.416,.433,.026,.105,.026,pearl);
+        }
+      });
+    }
+  } else if (look===6) {
+    for(const [x,y] of [[-.16,.563],[.12,.437],[.194,.664]])
+      flower(m,x,y,.456,.079,0xff93b6);
+  } else if (look===7) {
+    for(let i=0;i<20;i++){
+      const a=i*.31416;
+      bead(m,.451*Math.cos(a),.69,.425*Math.sin(a),.074,pearl);
+    }
+    m.lathe([[.364,.412,.362,leather],[.457,.444,.402,ink],[.465,.404,.372]],20);
+    m.block(0,.409,.406,.131,.113,.038,gold,.014);
+    m.box(0,.41,.429,.081,.058,.016,ink);
+  } else if (look===8) {
+    m.ellipsoid(0,.584,.449,.21,.163,.046,0x115644,14,7);
+    for(let i=-1;i<=1;i++) {
+      const h=.596-.045*Math.abs(i),x=i*.11;
+      bead(m,x,h,.481,.066,0xb5ee58);
+      bead(m,x,h+.019,.536,.021,ink);
+    }
+  }
+}
+export function costume(m,id,time,walk,kit,motion={}) {
+  const look=kit?.costume||0;
+  if(kit?.outfit&&wardrobes[kit.outfit])id=kit.outfit;
+  const palette=fabric[look]||wardrobes[id];
+  const [dark,cloth,edge,,cut,detail]=palette;
+  const trailing=cut==='mantle'||cut==='robe'||cut==='cuirass'||detail==='jewel';
+  const aux=kit?.guardPattern;
+  const covered=!!(kit?.cape||trailing&&!['tank','delivery','quiver'].includes(detail));
+  const pack=aux?.box||aux?.quiver;
+  const hidePack=!!(covered||pack);
+  rigid(m,'suit/'+id+'/'+look+'/'+hidePack+'/'+(!look&&kit?.mail?.id),part=>{
+    if(kit?.mail&&!look){
+      jacketShape(part,kit.mail);
+      if(!hidePack)fieldGear(part,id,palette);
+      if(id==='firefighter')for(const d of sides){
+        part.frustum(.127*d,.624,-.437,.115,.108,.513,0xf3ca37,12);
+        part.frustum(.127*d,.639,-.437,.122,.122,.081,ink,12);
+      }
+    }else{
+      jacket(part,id,palette);
+      if(look) specialTrim(part,look);
+      else{
+        if(!hidePack)fieldGear(part,id,palette);
+        tailoring(part,id,palette,hidePack);
+      }
+    }
+  });
+  if(!look&&!kit?.mail)ties(m,id,time,walk,motion,palette);
+  if(!look&&kit?.greaves)rigid(m,'hem/'+kit.greaves.id,part=>hem(part,kit.greaves));
+  const fitted=!look&&kit?.helmPattern;
+  m.group(0,0,0,-(motion.turn||0),()=>rigid(m,fitted?'hat/'+fitted.id:'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
+    if(fitted)return part.group(0,1.302,0,0,()=>headpiece(part,fitted));
+    if(look===7) {
+      part.curve([[0,1.351,0,.304,cloth],[.045,1.553,0,.183,cloth],
+        [.252,1.613,0,.09,cloth],[.427,1.474,0,.03,cloth]],18);
+      for(let i=0;i<18;i++)bead(part,.306*Math.sin(i*.349),1.347,.259*Math.cos(i*.349),.07,pearl);
+      bead(part,.437,1.441,0,.101,pearl);
+    } else {
+      headwear(part,id,palette);
+      hatTrim(part,id,palette);
+    }
+    metal(part,0,kit?.helm);
+  }));
+  if (detail==='quiver'||aux?.quiver) backQuiver(m,id,{time,walk,...motion},aux?.quiver?aux:null,covered);
+  if(aux?.box)fishingPack(m,aux,motion.stride||0,covered);
+  if(!look&&kit?.pendant)wornPendant(m,kit.pendant,{time,walk,...motion});
+  if (kit?.scarf) scarf(m,kit.scarf,time,walk);
+  if(covered){
+    mantle(m,id,{time,walk,...motion},dark,kit?.cape||cloth,cut==='mantle'?gold:edge,kit?.cloak);
+  }
+}
