@@ -2,6 +2,14 @@
 
 Open **Settings → Display** for desktop tools. Layout and display preferences stay on the device. Use **HUD layout** to arrange the play area, choose Combat, Life skills or Exploration, adjust transparency and scale, or reset the layout.
 
+## 3D camera
+
+Choose **3D** beside the minimap, or **Settings → Display → Play this character in 3D**. Drag the camera control or hold the middle mouse button and drag to turn and tilt. Use the wheel to zoom. On a touchscreen, turn with two fingers and pinch to zoom. The camera menu includes Explore, Street, Follow, Battle and the **3D player guide**.
+
+Press **O** to take a picture. While standing still outside combat, choose **Pose**, turn your character and slide to a moment in a gesture or unlocked skill. Choose a plain photo or postcard, then **Done → Snap**. The world continues running.
+
+The [3D adventure guide](3d-adventure.md) includes the practice district, gallery, party boss practice and Local Arena. Each has its own controls.
+
 ## Combat controls
 
 Click **Attack** (G) or drag it towards a specific enemy. **Target** (Tab) switches enemies. Click a skill to aim at the locked enemy, or drag it to preview the direction and reach before releasing. Drag **Dodge** to choose a direction. Its keyboard shortcut is **Shift+Y**. Press **Esc** before releasing to cancel a drag.
@@ -24,7 +32,7 @@ For a private meetup, create an eight-character code, select a station such as M
 
 Each island holds up to 48 players. Within 32 tiles, other players see your nickname, class, activity, position and reactions. Mint dots on the minimap mark nearby players. Right-click or Shift-click someone, or select their name in the panel. **Go to** walks to a safe spot near their last shared position. Press **Esc** to close the panel and **Esc** again to cancel a walk. **Mute** hides that visitor on your screen for this page session. They can still see you while you share.
 
-Hiding the game or entering the Arena pauses sharing. Visitors use their class's starter equipment to show what they are doing. Normal world monsters and gathering nodes remain independent. To fight another player, use Live Arena.
+Hiding the game or entering the Arena pauses sharing. Visitors appear in their class gear by default. Enable **Show my outfit and moves in 3D** to show nearby players your equipped designs and skill animations for this session. Normal world monsters and gathering nodes remain independent. To fight another player, use Live Arena.
 
 The optional [Windows and Mac launchers](../desktop/README.md) open the live game in a browser window.
 

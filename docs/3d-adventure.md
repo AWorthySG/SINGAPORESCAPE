@@ -1,0 +1,64 @@
+# Play A-Worthy Adventure in 3D
+
+## Which version should I open?
+
+| Version | What you can do | What it keeps |
+| --- | --- | --- |
+| Adventure | Roam Singapore, Malaysia and Indonesia. Train, fight, quest and raid towns. Switch between 3D and 2.5D at the minimap. | Your character, equipment, skill levels, quests and current location in that edition. |
+| Kampong Glam practice | Try all 57 classes, three awakenings per class and a short patrol. | Health, SP and cooldowns carry over when you change class. Leaving the district ends that session. |
+| Harbour Gallery | Rotate models, watch moves, dress a class, study bosses and inspect work sites. | Gallery favourites and looks stay on this browser when storage is available. |
+| Party bosses and Local Arena | Play on the same device with friends or computer players. | Practice results are separate from character rewards and online rankings. |
+
+## Desktop launch
+
+1. Extract the whole archive. Open **Play.command** on macOS or **Play.cmd** on Windows. The platform archives include Node for Intel or AMD x64 and ARM64. The launchers are unsigned. With the portable archive, open a terminal in the extracted folder and run `node Play.mjs` using Node.js 22 or later.
+2. Keep that window open. The launcher opens [the local adventure](http://127.0.0.1:8273/?view=3d) in your browser. If port 8273 is busy, close the other copy first.
+3. Choose **Create a local account** for a private character. Use a separate password and keep the recovery code safe. The welcome screen also offers four activities that you can play without signing in.
+4. Save before you close the game. Close its tab and press **Ctrl+C** in the terminal to stop the service.
+
+The service listens on this computer's loopback address. Your local account data is in `~/.a-worthy-adventure-3d` on Mac or Linux and `%USERPROFILE%\.a-worthy-adventure-3d` on Windows. The browser also holds local save data. To update, close the game and launcher, extract the new package to a fresh folder, then use the same profile and browser. Back up the profile folder while the launcher is stopped. Keep it private. Use **Settings → Export save** for a separate character backup. Importing can replace your current character.
+
+Local profiles do not sync with production. Online trading, shared islands, remote PvP and hosted away play require their hosted services. The local game can run without those services or a live account.
+
+## First five minutes
+
+- In the adventure, use **Settings → Display → Play this character in 3D** or choose **3D** by the minimap. Choose **3D player guide** from the camera menu for controls and links. The view switch keeps the same simulation, character and country loaded.
+- Click a street to walk or move with **WASD**. Drag the camera control or use middle mouse drag to orbit and tilt. Scroll to zoom. On touch, drag with two fingers or pinch. In **Settings**, enable **Game controller** to turn with the right stick.
+- **Explore** looks down over an area. **Street** and **Front** show a character up close. **Follow** turns along planned routes and towards opponents. **Battle** keeps your target in frame. **Clear view** cuts away foreground scenery. **Reset** points north.
+- Select an enemy, press **G** to attack or drag the Attack button towards the target. Tap a skill to use the lock or drag it to aim. **Tab** changes target. Use **?** to see the keys assigned to your character.
+- In your class skills, choose **3D preview** and drag the model. Choose half speed or jump to a hand, release or impact. Use **Class awakening** to review a path. The preview spends no SP or ammunition.
+- Open an item's menu and choose **Inspect in 3D & find**. Compare it with your equipment. Use the life skill catalogue for catches, resource odds and work animations. In **Combat → Raid campaign**, open the country and town plans before travelling.
+- Press **O** or tap the camera to make a picture. Choose **Pose** outside combat while standing still. Pick a gesture or unlocked skill, adjust the moment and choose **Postcard** or **Photo only**. Select **Done → Snap**. The world still runs behind this view.
+
+## Practise or play together
+
+Open **3D Player Guide.html** from the desktop archive for searchable moves, timings, combo branches and awakening paths. Its play links work while the launcher is running.
+
+- In [practice](http://127.0.0.1:8273/preview-3d/), press **Q** to change class, **P** for training targets, **E** to interact or attack and **1–6** for skills. **F** cycles Merchant orders or Tuition Teacher lessons. **Shift** dodges, **Esc** stops and **R** resets the view. Q has a different function in the main adventure.
+- In the [gallery](http://127.0.0.1:8273/gallery-3d/), choose **Moves**, **Paths**, **Team** or **Outfit**. Select **Practise this path** to start a drill with that class and awakening. For example, [open a Sniper drill](http://127.0.0.1:8273/preview-3d/?class=sniper&path=0&practice=1).
+- In [Local Arena](http://127.0.0.1:8273/gallery-3d/#match=arena), player one uses **WASD** and **Q E R F G** with left Shift. Player two uses the arrows and **J K L I O** with right Shift. Extra players can use controllers or touch controls.
+- In [party boss practice](http://127.0.0.1:8273/gallery-3d/#match=party), each player's row controls Attack, Technique, Guard and Aid. Use **Q W E R**, **U I O P**, **A S D F** or **J K L** and the semicolon key. Controllers use **A X B Y**. Hit together to interrupt and watch the guard prompt. Space or Esc pauses a local fight.
+
+## Graphics and coverage
+
+The main 3D view needs WebGL. If it becomes unavailable, the game keeps playing in 2.5D. In the browser, enable hardware acceleration and reopen the game to retry. The practice district has a software renderer, also selectable via `?graphics=software`. The standalone gallery renders on the CPU.
+
+The 3D renderer uses the existing world coordinates and gameplay rules. Its mesh library includes characters, equipment, monsters, boss parts, work sites, rail landmarks and towns. Related variants share model families. Some scenery and quest objects retain their illustrated cutouts in 3D space. The HUD, item icons and many menus still use the original illustrations. The game uses its existing travel and collision model.
+
+## Build the editions
+
+Use a fresh output directory. The site builder replaces its output folder. The packaging commands produce files only and do not start a server.
+
+```sh
+node tools/build-site.mjs --out /tmp/aw-site
+node tools/package-3d.mjs /tmp/aw-site /tmp/Kampong-Glam.html
+node tools/package-gallery-3d.mjs /tmp/aw-site /tmp/Harbour-Gallery.html
+node tools/desktop-3d/guide.mjs /tmp/Guide.html
+python3 tools/package-adventure-3d.py /tmp/aw-site /tmp/Adventure.zip --guide /tmp/Guide.html
+```
+
+To include the illustrated tour plates, pass a directory containing the numbered JPEGs 01, 03, 04, 07, 08 and 12 after the handbook output path. Without them, the handbook uses the district cover and all class portraits. The desktop packager also builds the default guide if the guide option is omitted.
+
+For Mac or Windows, add `--system mac` or `--system windows` and `--runtimes <directory>` to the last command. Supply the official Node archives for both supported architectures listed in [runtimes.py](../tools/desktop-3d/runtimes.py). The packager matches them to the pinned release digests and includes Node and its licence. Keep private launchers and account files outside the published static site.
+
+The hosted version uses the [account service](accounts.md) and [shared island](desktop-play.md) integrations. Release the game and shared island Hall together for optional outfit and movement sharing. The **Show my outfit and moves in 3D** preference is opt-in for each session. The local launcher cannot stand in for a hosted Hall.
