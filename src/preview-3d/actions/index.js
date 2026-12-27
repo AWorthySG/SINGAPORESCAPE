@@ -10,7 +10,10 @@ import { firefighter,staff_nurse,wildlife_rescuer } from './rescue.js';
 
 import { swordsman,rogue,samurai,gladiator } from './duel.js';
 
+import { paladin,knight,lancer,halberdier } from './orders.js';
+
 const catalogue={
+  paladin,knight,lancer,halberdier,
   swordsman,rogue,samurai,gladiator,
   grab_driver,delivery_rider,bus_captain,
   social_influencer,karaoke_host,wedding_emcee,event_photographer,
