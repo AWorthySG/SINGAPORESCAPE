@@ -1,5 +1,8 @@
 // Browse the same public catalogues as the game. No save, engine, remote
 // account or content pack is created just to view a figure.
+import { LANDINGS, VOYAGES } from '../data/islandlife.js';
+import { SAILING_PRACTICE } from '../data/sailing.js';
+import { sailingPassage } from '../game/sailing.js';
 import { LOOT } from '../arena/islandLoot.js';
 import { listPorts,portTable } from './ports.js';
 import { ROSTER } from '../preview-3d/classes.js';
@@ -22,7 +25,7 @@ import { startStudy } from '../ui/bossStudy.js';
 import { SUMMIT_PHASES } from '../data/summitCombat.js';
 
 export const book={
-  class:'Classes',hall:'Raid hall',work:'Life skills',boss:'Bosses',animal:'Wildlife',people:'Townsfolk',pet:'Pets',
+  class:'Classes',hall:'Raid hall',work:'Life skills',sail:'Sailing',boss:'Bosses',animal:'Wildlife',people:'Townsfolk',pet:'Pets',
   rail:'MRT stations',port:'Towns and villages',guard:'Town guards',trail:'Hidden trails',armour:'Equipment',stock:'Items',
 };
 export const training={world:{station:()=>null},combatMode:()=>null,player:{},playMs:0};
@@ -93,6 +96,11 @@ export function assemble(){
     add('rail',stop.id,stop.name,stop.line,stop.blurb,{stop,landmark,keywords:stop.codes.join(' ')+' '+(landmark?.label||'')});
   }
   listPorts(add);
+  for(const entry of [...SAILING_PRACTICE,...VOYAGES]){
+    const {from,to,legs,id,level}=entry;
+    const name=entry.name||LANDINGS[from].name+' → '+LANDINGS[to].name;
+    add('sail',id,name,legs?'Pilotage':'Crossings',entry.detail||'',{entry,level,keywords:from+' '+(to||'')+' sailing'});
+  }
   for(const t of TRAILS)add('trail',t.id,t.place,human(t.skill),t.intro,{place:t,keywords:t.guests.map(g=>g.name).join(' ')});
   for(const [id,it] of Object.entries(ITEMS)){
     if(!it.name)continue;
@@ -116,6 +124,11 @@ export function subjectOf(row) {
     if(id==='party')return {type:'lineup',name,members:['pistoler','staff_nurse','knight','wizard']
       .map((cls,i)=>({cls,ready:i>0,online:true,leader:i===0}))};
     return {type:'raidRelic',name,id};
+  }
+  if(section==='sail'){
+    const {entry}=row;
+    const passage=sailingPassage(entry,'gallery',.1,0,{practice:!!entry.legs});
+    return {type:'pilot',name,from:entry.from,destination:entry.to,passage,serial:0};
   }
   if(section==='port')return portTable(row.place);
   if(section==='rail'){

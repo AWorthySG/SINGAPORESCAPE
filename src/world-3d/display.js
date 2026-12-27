@@ -20,6 +20,7 @@ import { nursery } from './life/nursery.js';
 import { sport } from './sport/index.js';
 import { squad } from './squad.js';
 import { rehearsal } from './rehearsal.js';
+import { pilot } from './pilot/index.js';
 import { fieldStudy } from './fieldstudy.js';
 import { fishingLesson } from './fisheries.js';
 import { catchModel, hasCatchModel } from '../preview-3d/models/catches.js';
@@ -135,6 +136,7 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   if(s.type==='museum')return tour(m,s,time,yaw,tilt,width,height);
   if(s.type==='simulator')return simLane(m,s,time,yaw,tilt,width,height);
   if(s.type==='awakening')return awakeningTrial(game,m,s,time,yaw,tilt,width,height);
+  if(s.type==='pilot')return pilot(game,m,s,time,yaw,tilt,width,height);
   if(s.type==='sport')return sport(game,m,s,width,height);
   if(s.type==='tradepair'||s.type==='gear'&&s.mode==='pair'){
     return compareStands(m,s,time,yaw,tilt,width,height);

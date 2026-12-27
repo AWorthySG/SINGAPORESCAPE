@@ -7,6 +7,7 @@ import { SKILL_BY_ID } from '../data/skills.js';
 import { islandRunXp } from '../game/islandxp.js';
 import { xpText } from '../game/skillset.js';
 import { SAILING_PRACTICE } from '../data/sailing.js';
+import { pilotage } from './pilotage.js';
 import { sailingSides } from '../game/sailing.js';
 import { TEXTILE_METHODS, TEXTILE_PROJECTS, TEXTILE_SWATCHES } from '../data/textiles.js';
 import {
@@ -189,6 +190,7 @@ export function openIslandSkill(ui, skill, { back } = {}) {
       unlocked ? button('Skill teleport', 'teleport:', !islandReady(game)) : '') : '';
     body.innerHTML = `<div class="island-panel" style="--island-accent:${info.color}"><header>${skillIconSVG(skill, 32)}<div><b>${info.name} · Level ${formatNumber(level)}</b><small>${info.desc}</small><small>Combat · ${lifePerkText(skill, level)}${next ? ' · Level ' + next.level + ': ' + next.text : ''}</small></div></header>
       <div class="island-status" role="status">${message}</div>${sailingAttempt ? sailingLesson(sailingAttempt) : textileAttempt ? textileLesson() : lifeAutoHTML(game, skill) + islandProgressHTML(game, skill) + progress + islandMarketHTML(game, skill) + page()}</div>`;
+    if (sailingAttempt) pilotage(body,game,sailingAttempt);
     if (!sailingAttempt && !textileAttempt) bindLifeAuto(ui, body, skill);
     bindIslandMarket(body, (nextSkill) => openIslandSkill(ui, nextSkill));
     for (const item of body.querySelectorAll('[data-item-source]')) {
@@ -217,7 +219,7 @@ export function openIslandSkill(ui, skill, { back } = {}) {
           if (passage) {
             const entry = (options.practice ? SAILING_PRACTICE : VOYAGES).find((row) => row.id === id);
             const title = options.practice ? entry.name : (options.freight ? 'Freight to ' : 'Passage to ') + LANDINGS[entry.to].name;
-            sailingAttempt = { passage, title };
+            sailingAttempt = { passage, title, from: entry.from, to: entry.to };
             sailingReturn = key;
           } else message = islandReady(game) ? 'Check your dock, route chart and Sailing level.' : 'Wait until you are safe at the dock before boarding.';
         }
@@ -229,6 +231,8 @@ export function openIslandSkill(ui, skill, { back } = {}) {
         if (act === 'helm' && sailingAttempt) {
           const { passage } = sailingAttempt;
           const { outcome, xp, first, share } = navigateSailingPassage(game, passage, Number(id));
+          sailingAttempt.last = Number(id);
+          sailingAttempt.recover = outcome === 'recover';
           sailingAttempt.advanced = outcome === 'ahead';
           if (outcome === 'landed') return;
           if (outcome === 'recover') message = 'The boat drifts off line. Correct your heading and try this marker again.';

@@ -1,3 +1,4 @@
+import { helm } from './helm.js';
 import { swingTool } from './swingTool.js';
 import { fishing } from './angling.js';
 import { obstacleHands, tradeHands } from './activities.js';
@@ -22,6 +23,7 @@ function pick(m,kind,edge) {
 }
 export function work(m,p) {
   const {work:id,t,ready:a,release:q}=p;
+  if (id==='helm') return helm(m,p);
   if (id.startsWith('fish_')) return fishing(m,p);
   if (id.startsWith('agility_')) return obstacleHands(m,p);
   if (tradeHands(m,p)) return;

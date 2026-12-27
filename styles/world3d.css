@@ -593,3 +593,8 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
 #game-root .raid-table .rt-engage {color:#fff7e3;background:#963f2d;font-size:1.03em}
 #game-root .raid-table .rt-engage:hover {background:#753120}
 #game-root .raid-table button:disabled {opacity:.52;cursor:default}
+#game-root .activity-pilot {
+  display:block; width:min(100%,520px,58vh); height:auto; max-height:42vh;
+  margin:8px auto; border-radius:18px; background:linear-gradient(#9bdfed,#d6f2ee 62%,#ffde9a);
+  border:2px solid #285865; touch-action:pan-y; cursor:crosshair;
+}

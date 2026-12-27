@@ -24,7 +24,7 @@ function challenge(kind, side, tide, area, random) {
     const windStrong = random() >= 0.5, wind = windStrong ? 'strong wind' : 'light wind';
     const stream = windStrong ? 'weak current' : 'strong current';
     return {
-      label: 'Wind against tide', reading: `A ${wind} pushes ${atSide}. A ${stream} sets ${sides[1 - side]}.`,
+      windStrong, label: 'Wind against tide', reading: `A ${wind} pushes ${atSide}. A ${stream} sets ${sides[1 - side]}.`,
       guide: 'Steer against the stronger force to hold your course.', safe: windStrong ? 1 - side : side,
     };
   }
@@ -45,7 +45,7 @@ export function sailingPassage(entry, date, phase, serial, { practice = false, f
     const currentSide = (tide === 'Flood' ? 0 : 1) ^ (entry.course?.[i] ?? i % 2);
     const side = kind === 'current' ? currentSide : kind === 'set' ? 1 - currentSide : gustSide;
     const marker = kind === 'channel' ? { side, colour: 'yellow' } : kind === 'leading' ? { side, colour: 'white' } : null;
-    return { ...challenge(kind, side, tide, PORT_ACCENTS[entry.from], random), marker };
+    return { kind, side, ...challenge(kind, side, tide, PORT_ACCENTS[entry.from], random), marker };
   });
   return { id: entry.id, practice, freight, tide, legs, values: [], corrections: 0, finished: false };
 }
