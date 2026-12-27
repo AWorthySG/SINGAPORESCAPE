@@ -178,13 +178,18 @@ export function villageDress(m,s,r){
   const plaid=id==='johor_bahru_guide'||id==='hawker'||id==='town_changi_suresh';
   const pattern=plaid||s.cap==='hood'||s.cap==='scarf'||/_(shop|weaver|hawker)$/.test(id)
     ||id==='town_temasek_suraya'||s.extra==='brocade'||id==='life_ubin_mum';
+  // Stitch to the two different radii of the hem and waist. An ornament
+  // using the outer shoulder radius would hover beside the skirt in profile.
+  const skirt=['apron','brocade','checks','star'].includes(s.extra);
   if(pattern)for(let i=0;i<14;i++){
-    const a=i*Math.PI/7;
-    m.group(Math.sin(a)*(r+.013),.293+i%2*.111,Math.cos(a)*r*.957,a,()=>{
+    const a=i*Math.PI/7,top=i%2;
+    const w=r-(top?.016:skirt?.021:.037);
+    const depth=top?.907:.93;
+    m.group(Math.sin(a)*w,.293+top*.111,Math.cos(a)*w*depth,a,()=>{
       if(plaid)m.block(0,0,0,.071,.07,.014,i%2?cloth:trim,.005);
       else {
-        badge(m,0,0,.006,.043,shade(trim,1.16),5);
-        bead(m,0,0,.021,.013,gold);
+        badge(m,0,0,.003,.04,shade(trim,1.16),5);
+        bead(m,0,0,.012,.012,gold);
       }
     });
   }

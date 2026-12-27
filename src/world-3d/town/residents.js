@@ -24,7 +24,16 @@ function outfit(m,s,guard) {
   const waist=s.skin?(guard?.334:.342):.418;
   const r=waist+.032,bottom=skirt?.169:guard?.307:.252;
   const hem=skirt?waist:waist*.861;
-  m.lathe([[bottom-.017,hem,hem*.89,ink],[bottom+.012,hem+.012,hem*.91,dark],
+  if(s.skin) {
+    // Leave room for a separate collar inside the sloping shoulders.
+    // The broad waist supports the straps, aprons and local woven panels.
+    m.lathe([[bottom-.017,hem,hem*.89,ink],[bottom,hem+.011,hem*.91,dark],
+      [bottom+.013,hem+.013,hem*.924,c],[.365,waist+.014,waist*.964,c],
+      [.453,r-.009,r*.88,c],[.563,r,r*.917,c],[.658,r,r*.924,c,0,.012],
+      [.714,.982*r,.91*r,trim,0,.046],[.747,.944*r,.839*r,trim,0,.047],
+      [.767,.888*r,.773*r,c,0,.037],[.791,.783*r,.696*r,c,0,.026],
+      [.808,.624*r,.533*r,shade(c,.79),0,.014],[.812,.175,.147]],25,true);
+  }else m.lathe([[bottom-.017,hem,hem*.89,ink],[bottom+.012,hem+.012,hem*.91,dark],
     [.352,waist+.006,waist*.93,c],[.55,r,r*.902,c],[.698,r,r*.902,trim,0,.052],
     [.759,r+.018,r*.928,dark,0,.044],[.794,r,r*.92,c],[.811,waist*.766,waist*.79]],20,true);
   // The camera spends as much time behind a host as in front.
@@ -133,6 +142,15 @@ function body(m,s,p) {
         [.099,.096,.094,guard?trim:0xb87740,-.024],[.115,.103,.102,ink,-.024],
         [.129,.093,.093]],15,true);
       if(ranger)m.block(0,.051,.098,.093,.041,.028,0xc58346,.011);
+      if(s.skin&&!m.coarse){
+        const lace=guard?0x6a5864:0xdf9860;
+        for(const d of sides)m.sweep([[.073*d,-.021,.171,.006,0x582a2a],
+          [.066*d,.019,.151,.009],[.057*d,.043,.123,.009],[.061*d,.081,.044,.006]],5);
+        for(let j=0;j<3;j++){
+          const y=.023+j*.015,z=.173-.028*j;
+          m.sweep([[-.066,y-.009,z-.029,.006,lace],[0,y,z,.008],[.066,y-.009,z-.029,.006]],5);
+        }
+      }
     }),1,-.258*lift*step*d);
 
   }
@@ -155,12 +173,12 @@ function body(m,s,p) {
     rigid(m,'town/'+s.id,b=>{
       outfit(b,s,guard);
       if(s.skin){
-        // Fill the shoulder yoke right up to the neck. The rim is visible
-        // from the elevated exploration camera as well as face to face.
-        b.lathe([[.758,.331,.302,shade(s.cloth,.76),0,.023],
-          [.789,.313,.286,s.cloth,0,.028],[.801,.264,.239,s.cloth,0,.033],
-          [.793,.211,.19,s.trim,0,.028],[.782,.181,.16,shade(s.cloth,.63),0,.023],
-          [.768,.113,.1]],24,true);
+        b.lathe([[.771,.264,.239,s.cloth,0,.032],[.797,.252,.224,s.cloth,0,.026],
+          [.814,.212,.189,shade(s.cloth,.78),0,.026],[.841,.182,.167,s.trim,0,.033],
+          [.852,.167,.152,s.trim,0,.037],[.851,.148,.138,shade(s.cloth,.57),0,.033],
+          [.819,.119,.107]],24,true);
+        for(const d of sides)b.curve([[d*.171,.817,.116,.009,s.trim],
+          [d*.142,.792,.182,.011],[d*.086,.751,.264,.011],[0,.697,.324,.009]],6);
       }
       drape(b,0,!s.skin?'hero':guard?'plate':s.extra==='apron'||s.extra==='brocade'?'gown':'tunic');
     });
