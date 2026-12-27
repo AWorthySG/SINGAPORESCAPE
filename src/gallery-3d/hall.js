@@ -1,3 +1,4 @@
+import { openLocalArena } from '../local-3d/arena.js';
 import { openPartyPractice } from '../local-3d/party.js';
 import { CLASS_BY_ID, CLASSES } from '../data/classRoster.js';
 import { LOOT_KEYS, LOOT, RELIC_COST } from '../arena/islandLoot.js';
@@ -41,6 +42,7 @@ export function hallPage(root,api,savedKit){
   }
   const ids=s.members.map(p=>p.cls);
   key(root,'Play a practice battle',()=>openPartyPractice({viewer,ids,boss:s.boss,lookFor:savedKit}),undefined,'accent wide');
+  key(root,'Local Arena',()=>openLocalArena({viewer,ids,lookFor:savedKit}),undefined,'wide');
   function show(next){
     arrange(s,next,savedKit);
     lineup={ids:next,rank:s.rank,boss:s.boss};

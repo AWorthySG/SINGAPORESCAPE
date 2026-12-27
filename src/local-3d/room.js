@@ -57,6 +57,7 @@ export function room({ui,viewer},mode,title){
     button(nav,'Close',()=>onEscape?onEscape():close(),'exit').setAttribute('aria-label','Close '+label);
     return main;
   }
+  root.onkeydown=e=>e.stopPropagation();
   root.oncancel=e=>{e.preventDefault();if(onEscape)onEscape();else close();};
   root.onclose=close;
   try{

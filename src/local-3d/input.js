@@ -1,6 +1,6 @@
 import { ACTIONS,ROWS,PAD_BUTTONS } from './practice.js';
 
-export function useControls(bindings,players,action,toggle){
+export function useControls(bindings,players,action,toggle,first=0){
   const down=new Map(),held=new Set(),last=new Map(),buttons=new Map();
   let locked=true,arming=true;
   const recycle=()=>{
@@ -63,7 +63,7 @@ export function useControls(bindings,players,action,toggle){
       try{pads=[...navigator.getGamepads()].filter(p=>p?.connected&&p.mapping==='standard').slice(0,players);}
       catch{return;}
       for(let seat=0;seat<players;seat++){
-        const pad=pads[seat];
+        const pad=pads[(seat+players-first)%players];
         for(const [index,code] of [...PAD_BUTTONS,9].entries()){
           const id='pad/'+seat+'/'+code;
           const pressed=!!pad?.buttons[code]?.pressed;

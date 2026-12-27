@@ -81,9 +81,9 @@ function results(room,run,restart,edit,best){
   first.focus({preventScroll:true});
 }
 
-export function battle(room,boss,seats,edit){
+export function battle(room,boss,seats,edit,first=0){
   const run=new Practice(boss,seats);
-  const restart=()=>battle(room,boss,seats,edit);
+  const restart=()=>battle(room,boss,seats,edit,first);
   const title=RAID_BOSSES[boss].name;
   play(room,{
     title,source:'Party boss practice · '+title,restart,edit,
@@ -93,7 +93,7 @@ export function battle(room,boss,seats,edit){
       const keys=useControls(hud.bindings,run.locals.length,(seat,key)=>{
         const err=run.issue(seat,key);
         if(err)hud.say('P'+(seat+1)+' · '+err,970);
-      },toggle);
+      },toggle,first);
       return {
         keys,
         pause(){run.orders.clear();},

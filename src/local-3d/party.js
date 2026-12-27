@@ -32,7 +32,7 @@ function initial(host){
   if(!seats.length)seats.push({cls:valid(leader)?leader:'pistoler',local:true,perk:''});
   if(!host.ids&&valid(leader)&&leader!==saved?.leader)seats[0].cls=leader;
   if(seats.length===1)recruit(seats);
-  return {seats,boss,leader};
+  return {seats,boss,leader,first:[1,2,3,4].includes(saved?.first)?saved.first:1};
 }
 
 function controls(host,camp,state){
@@ -59,7 +59,7 @@ function controls(host,camp,state){
   }
   function launch(){
     writeChoice('party',state);
-    battle(camp,state.boss,run.seats,()=>controls(host,camp,state));
+    battle(camp,state.boss,run.seats,()=>controls(host,camp,state),Math.min(run.locals.length,state.first)-1);
   }
   function refresh(){
     const focus=intent(settings);
@@ -73,6 +73,8 @@ function controls(host,camp,state){
     add(location,'p','',boss.tactic);
     add(settings,'strong','lead','One device · 1–4 local players');
     choose(settings,'Boss',bosses,state.boss,k=>{state.boss=k;refresh();});
+    if(run.locals.length>1)choose(settings,'First controller',run.locals.map((_,i)=>[i+1,'First gamepad → P'+(i+1)]),
+      Math.min(run.locals.length,state.first),v=>{state.first=Number(v);refresh();});
     add(settings,'p','tactic',boss.tactic);
     add(settings,'p','note','Try any class and relic for 90 seconds. Gear changes your look. Practice leaves your save and raid vault untouched.');
     let humans=0;

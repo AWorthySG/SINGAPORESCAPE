@@ -231,7 +231,7 @@ export function guardPageShift(win = globalThis.window) {
 // Controls you tap fast and often. A quick second tap on them must never zoom.
 // A live skill on the second thumb already fires on release. A synthetic
 // click here would press it again and cancel a deliberately queued combo.
-const PLAY_SURFACE = '#game-canvas, #joystick, #attack-btn, #interact-btn, #target-btn, #step-btn, .ability-btn, .lb-skill, .lb-stick, .lb-field canvas';
+const PLAY_SURFACE = '#game-canvas, #joystick, #attack-btn, #interact-btn, #target-btn, #step-btn, .ability-btn, .lb-skill, .lb-stick, .lb-field canvas, .camp-stick, .camp-action, .camp-move';
 
 /** iPad / iPhone Safari ignores user-scalable=no, so a quick double tap or a
  *  two-finger press can zoom the whole game mid-fight. The CSS touch-action

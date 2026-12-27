@@ -116,7 +116,7 @@ function controller(ui) {
   ui.pollController = (movepad, playing) => {
     if (idleTimer != null && ui.playLoop?.active) stopIdle();
     if (!prefs.enabled()) return;
-    if (!playing || document.hidden || !document.hasFocus()) {
+    if (!playing || document.hidden || !document.hasFocus() || game.pvpScene?.map === 'training') {
       if (index !== -1) reset();
       return;
     }

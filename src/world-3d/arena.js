@@ -86,17 +86,17 @@ function actorPose(frame,i,at) {
     time,pace:(a.gait.phase||0)*Math.PI,hurt:f.hp?0:1,dodge,skillId:play?.id,...strike};
 }
 
-function launches(m,frame,at,poses) {
+export function launches(m,frame,at,poses) {
   const {actors,now,events,projectiles}=frame;
   function shot(seat,key,ox,oy,tx,ty,start,duration,hitIndex=0) {
     const actor=actors[seat],skillId=actor?.skills[key]?.id,age=now-start;
     if (!skillId||age<0||age>=duration||!(duration>0)) return;
     const from=at(ox,oy),to=at(tx,ty);
-    from.yaw=Math.atan2(tx-ox,ty-oy);
+    from.yaw=Math.atan2(to.x-from.x,to.z-from.z);
     to.y=.831;
     const cls=actor.classId;
-    const volley=actor.shot?.at===start&&actor.shot.volley||arenaVolley(cls,CLASS_BY_ID[cls]?.weapon,skillId);
-    projectile(m,{from,to,skillId,classId:cls,hitIndex,t:age/duration,trackFlight:true,kind:volley.kind,
+    const volley=actor.shot?.at===start&&actor.shot.volley||arenaVolley(cls,CLASS_BY_ID[cls]?.weapon,skillId,actor.spell);
+    projectile(m,{from,to,skillId,classId:cls,hitIndex,t:age/duration,trackFlight:true,kind:volley.kind,ammo:actor.ammo,roundId:actor.roundId,
       element:volley.magic?.el,color:volley.magic?.color,form:volley.magic?.form},poses[seat]);
   }
   for (const p of projectiles) {
