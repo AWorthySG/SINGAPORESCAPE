@@ -20,16 +20,26 @@ export function drape(m,start,cut='tunic',rack=false) {
     const radius=Math.hypot(x,z);
     const low=Math.max(0,Math.min(1,(belt+.052-y)*6));
     const shear=pleat&&low?Math.sin(13*Math.atan2(x,z)+.8+5*y)*low*low*pleat:0;
-    const sx=1+delta+shear,sz=1+.79*delta+shear;
+    // Cloth stretches between the armhole and belt, where it bunches up.
+    // Use shallow, uneven folds at each side, fading into the placket. Keep
+    // all attached trim on the same curved surface, including on a stand.
+    const side=Math.min(1,Math.abs(x)*2.48);
+    const band=pleat?Math.max(0,1-((y-.501)*5.91)**2):0;
+    const bias=40*(y-.48)-5.89*Math.abs(x)+2.3*z;
+    const gather=band*side*.018;
+    const fold=gather?gather*Math.sin(bias):0;
+    const ridge=gather?gather*Math.cos(bias):0;
+    const sx=1+delta+shear+fold,sz=1+.79*delta+shear+fold;
     const length=rack?1.42:1;
     d[i]=x*sx;d[i+2]=z*sz;
     if(rack)d[i+1]=.8+(y-.8)*length;
     const u=d[i+3]/sx,w=d[i+5]/sz;
-    d[i+4]=(d[i+4]-slope*(x*u+.79*z*w))/length;
-    d[i+3]=u;d[i+5]=w;
+    const contact=(x*u+z*w)*ridge;
+    d[i+4]=(d[i+4]-slope*(x*u+.79*z*w)-40*contact)/length;
+    d[i+3]=u+5.89*Math.sign(x)*contact;d[i+5]=w-2.3*contact;
     // Contact below a collar and the gathered material at the waist.
     const tuck=1-.123*Math.max(0,1-Math.abs(y-belt)*39)-.104*Math.max(0,1-Math.abs(y-.697)*12)
-      +shear*3+Math.max(0,radius-.347)*.069;
+      +shear*3+fold*2.8+Math.max(0,radius-.347)*.069;
     d[i+6]*=tuck;d[i+7]*=tuck;d[i+8]*=.239+.761*tuck;
   }
 }

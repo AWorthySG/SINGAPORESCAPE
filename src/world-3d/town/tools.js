@@ -1,4 +1,5 @@
 import { bead, badge, gold, gleam, ink, brass, leather, loop, pearl, silver, steel, sides, stroke } from '../../preview-3d/models/figure.js';
+import { finish, surface } from '../../preview-3d/surfaces.js';
 import { flower, leaves } from '../../preview-3d/models/headwear.js';
 import {speciality} from './streetVendors.js';
 import {brassKey} from './counter.js';
@@ -40,7 +41,7 @@ export function tool(m,s) {
       m.box(0,.168,0,.191,.062,.043,ink);
     } else m.ellipsoid(0,.56,0,.069,.102,.061,leather,7,4);
   } else if (['bell','staff','torch','lamp','lantern','spray'].includes(k)) {
-    stick(-.107,.274,brass);
+    if(k!=='staff')stick(-.107,.274,brass);
     if (k==='bell') {
       m.frustum(0,.307,0,.091,.02,.092,gleam,10);
       m.frustum(0,.226,0,.126,.081,.108,gold,12);
@@ -48,11 +49,34 @@ export function tool(m,s) {
       m.frustum(0,.138,0,.151,.151,.023,gold,12);
       bead(m,0,.116,.073,.046,leather);
     } else if (k==='staff') {
-      stick(-.447,.319,gold,.039);
-      m.ellipsoid(0,.434,0,.144,.153,.144,0x237bb8,12,7);
-      m.ellipsoid(-.033,.467,.048,.101,.101,.102,0x54d6ff,11,6);
-      bead(m,-.063,.502,.129,.036,pearl);
-      for(const d of sides)m.curve([[0,.221,0,.04,brass],[.078*d,.296,0,.034,gold],[.113*d,.366,0,.021,gleam]],6);
+      surface(m,finish.wood,()=>m.lathe([[-.449,.021,.021,leather],[-.404,.037,.037,wood],
+        [-.34,.034,.034,leather],[-.108,.029,.029,wood],[-.074,.042,.042,leather],
+        [.088,.042,.042,wood],[.12,.036,.036,wood],[.219,.052,.052,leather],[.296,.061,.061]],12,true));
+      surface(m,finish.crystal,()=>m.group(0,.434,0,0,()=>{
+        m.lathe([[-.148,0,0,0x9bfeff],[-.136,.057,.057,0x63e8ff],
+          [-.114,.092,.092,0x29b9f2],[-.068,.128,.128,0x177ac6],
+          [0,.144,.144,0x173a91],[.061,.13,.13,0x1652a1],[.105,.103,.103,0x388fdb],
+          [.134,.064,.064,0x66dbff],[.147,.029,.029,0x9efeff],[.149,0,0]],24,true,true);
+        m.ellipsoid(-.051,.066,.117,.035,.023,.019,pearl,12,6);
+        bead(m,-.091,.029,.109,.01,pearl);
+        m.curve([[.043,-.101,.097,.008,0x9efaff],[.091,-.055,.103,.012],
+          [.117,-.012,.086,.002]],7);
+      }));
+      surface(m,finish.metal,()=>{
+        m.lathe([[.179,.043,.043,brass],[.208,.058,.058,gold],[.233,.056,.056,brass],
+          [.252,.076,.076,gold],[.27,.079,.079,gleam],[.283,.069,.069,gold],
+          [.32,.101,.101],[.326,.105,.105]],15,true);
+        for(let j=0;j<5;j++)m.group(0,0,0,j*1.257,()=>{
+          m.curve([[0,.242,.037,.022,brass],[-.024,.281,.074,.028,gold],
+            [0,.331,.111,.019,gleam],[.033,.385,.14,.013,gold],[.014,.426,.143,.002]],7);
+        });
+        for(let j=0;j<3;j++){
+          m.sweep(Array.from({length:14},(_,i)=>{
+            const a=i*.281+2.094*j;return [.036*Math.sin(a),-.397+i*.022,.036*Math.cos(a),.006,gold];
+          }),6);
+        }
+        for(const y of [-.426,-.109,.106,.178])m.frustum(0,y,0,.047,.047,.023,gold,14);
+      });
     } else if (k==='spray') {
       m.frustum(0,.157,0,.102,.098,.241,gold,9);
       m.box(.031,.301,0,.124,.071,.063,red);

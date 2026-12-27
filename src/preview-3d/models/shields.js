@@ -161,3 +161,44 @@ export function carryGuard(m,kit,hand,yaw,pitch=0,scale=1){
   m.group(...hand,yaw,()=>shield(m,kit.guardPattern),scale,pitch);
   return true;
 }
+
+// Keep the starter shields on the same grip as a shield equipped later.
+// The rolled metal wraps around the wood, with visible returns on both sides.
+export function starterShield(m,id,field,glint=gleam){
+  const cross=id==='swordsman',sun=id==='paladin',knight=id==='knight';
+  const w=cross?.235:knight||sun?.254:.242,h=cross?.264:knight||sun?.314:.277;
+  const c=field||(cross?0x315478:knight?0x2e5caa:sun?pearl:0x344881);
+  const trim=knight||sun||cross?gold:pearl;
+  piece(m,null,finish.metal,()=>rigid(m,'buckler/'+[id,c,glint].join('/'),b=>{
+    grip(b,{shadow:leather,edge:brass});
+    b.group(0,0,0,0,()=>{
+      b.lathe([[.111,0,0,leather],[.105,w*.48,h*.48,leather],
+        [.087,w*.836,h*.836,brass],[.073,w*.91,h*.91,brass],
+        [.071,w*.967,h*.967,brass],[.083,w,h,brass],[.096,w,h,gold],
+        [.117,w*.986,h*.986,gold],[.129,w*.955,h*.955,gleam],
+        [.138,w*.89,h*.89,gold],[.135,w*.847,h*.847,brass],
+        [.146,w*.796,h*.796,c],[.171,w*.661,h*.661,c],
+        [.189,w*.489,h*.489,c],[.202,w*.291,h*.291,c],[.208,0,0]],30,true);
+    },1,Math.PI*.5);
+    for(let i=0;i<12;i++){
+      const a=i*tau/12,x=Math.sin(a),y=Math.cos(a);
+      b.ellipsoid(x*w*.924,y*h*.924,.136,.013,.013,.012,brass,7,4);
+      b.ellipsoid(x*w*.924,y*h*.924,.141,.01,.01,.009,gleam,7,4);
+      if(i%3===0||!sun)continue;
+      b.curve([[x*w*.375,y*h*.375,.199,.003,brass],
+        [x*w*.559,y*h*.559,.185,.011,gold],[x*w*.741,y*h*.741,.159,.001,gleam]],6);
+    }
+    if(cross){
+      for(const d of sides)b.curve([[0,0,.208,.023,glint],
+        [0,d*.072,.203,.024,glint],[0,d*.143,.188,.019,gold]],9);
+      b.curve([[-.092,.046,.198,.019,gold],[0,.046,.216,.023,glint],
+        [.092,.046,.198,.019,gold]],9);
+      bead(b,0,.046,.232,.02,gleam);
+    }else{
+      b.ellipsoid(0,0,.202,.127,.127,.022,brass,18,6);
+      b.ellipsoid(0,0,.207,.116,.116,.026,c,18,6);
+      badge(b,0,0,.228,.121,trim,sun?8:6);
+      b.ellipsoid(0,0,.264,.028,.028,.014,knight?0x6cddff:gleam,10,6);
+    }
+  }));
+}

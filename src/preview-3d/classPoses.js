@@ -2,7 +2,7 @@ import { swingTool } from './models/swingTool.js';
 import { edge } from './models/edge.js';
 import { socket } from './models/contact.js';
 import {spellPages} from './models/offhand.js';
-import {carryGuard} from './models/shields.js';
+import {carryGuard,starterShield} from './models/shields.js';
 import {focus} from './models/foci.js';
 import {archedBow,nockPoint} from './models/bows.js';
 import {ABILITY_BY_ID} from '../data/abilities.js';
@@ -72,10 +72,7 @@ function sword(m,p) {
   arm(m,1,shield,trim);
   if (axe||kit?.shield===false||carryGuard(m,kit,shield,.57+.33*strike-.57*block,-.44*high)) return;
   m.group(...shield,.57+.33*strike-.57*block,()=>{
-    m.ellipsoid(0,0,.102,.235,.264,.08,gold,10,5);
-    m.ellipsoid(0,0,.122,.202,.224,.082,kit?.guard||0x315478,10,5);
-    m.box(0,0,.202,.041,.276,.023,glint);
-    m.box(0,.044,.203,.17,.041,.024,glint);
+    starterShield(m,'swordsman',kit?.guard,glint);
   },1,-.44*high);
 }
 

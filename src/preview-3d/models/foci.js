@@ -1,6 +1,7 @@
 // Elemental crowns retain the exact spell origin from the combat rig.
 // Static seats and shafts can be batched while the stone turns independently.
 import {rigid,leather,pearl,ink,gold,gleam,tau,sides,bead,badge,loop} from './figure.js';
+import {finish,piece,surface} from '../surfaces.js';
 import {crest,binding,inlay,petal} from './etching.js';
 const wand={c:0x713aa2,edge:gold,gem:0xff99ed,shadow:0x392c51,shine:0xad8eee,rank:1,mark:'stars'};
 const staff={...wand,c:0x476ab1,gem:0x49deeb,shadow:0x33346e,shine:0x9feaff,rank:2,mark:'moon'};
@@ -98,12 +99,12 @@ function focusSeat(m,p,wizard){
 }
 export function focus(m,wizard,time,pattern,release=0) {
   const p=pattern||(wizard?staff:wand);
-  rigid(m,'focus:'+wizard+':'+p.id,m=>focusSeat(m,p,wizard));
+  piece(m,p,finish.wood,()=>rigid(m,'focus:'+wizard+':'+p.id,m=>focusSeat(m,p,wizard)));
   const y=wizard?.806:.662;
-  m.group(0,y,0,time*2.397+release*1.376,()=>{
-    if(p.mark==='sun')m.ellipsoid(0,0,0,.1,.101,.1,p.gem,10,7);
+  m.group(0,y,0,time*2.397+release*1.376,()=>surface(m,finish.crystal,()=>{
+    if(p.mark==='sun')m.ellipsoid(0,0,0,.1,.101,.1,p.gem,18,10);
     else spire(m,p,p.base==='death_staff'?.048:0,p.base==='death_staff'?.072:.091);
-  },1+.066*release);
+  }),1+.066*release);
 }
 export function orb(m,time,active,pattern){
   const p=pattern||staff;
@@ -118,7 +119,7 @@ export function orb(m,time,active,pattern){
       }
       m.frustum(0,-.151,0,.047,.099,.067,p.edge,9);
       inlay(m,0,-.132,.084,.049,p);
-      m.ellipsoid(0,0,0,.128,.128,.128,p.gem,14,9);
+      surface(m,finish.crystal,()=>m.ellipsoid(0,0,0,.128,.128,.128,p.gem,21,12));
       m.ellipsoid(-.053,.061,.099,.034,.017,.012,pearl,8,4);
       crest(m,0,-.009,.124,.071,p);
     });

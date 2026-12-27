@@ -29,6 +29,14 @@ function pair(m,id,cut,kind,side,shade,cloth,trim) {
     [-.038,.135,.171,sandal?0xcc7e36:mid,.009],[-.013,.135,.166,mid,.005],
     [.038,.121,.151,mid,-.009],[.068,.099,.105,dark,-.039],[.14,.099,.093,dark,-.039],
     [.159,.082,.079,dark,-.039],[.159,0,0,dark,-.039]],14,true);
+  if(!sandal) {
+    const seam=plate?0x536587:trainer?pearl:kind==='dress'?0x51455c:0xc98042;
+    m.lathe([[-.052,.132,.173,ink,.011],[-.047,.137,.177,seam,.012],
+      [-.038,.137,.177,mid,.012],[-.033,.131,.171,mid,.011]],19,true);
+    // A true toe seam turns around the foot, even on a lifted heel.
+    if(!trainer&&!clog)m.curve([[-.115,-.015,.097,.004,seam],[-.084,.022,.127,.007],
+      [0,.045,.134,.007],[.084,.022,.127,.007],[.115,-.015,.097,.004]],6);
+  }
   if(sandal) {
     m.ellipsoid(0,.005,.059,.122,.061,.119,0xffe6ae,10,5);
     for(const d of [-1,1])stroke(m,[[0,.022,.18],[0,.055,.121],[.082*d,.058,.073],[.128*d,.018,.036]],.013,cloth,5);
@@ -61,6 +69,14 @@ function pair(m,id,cut,kind,side,shade,cloth,trim) {
     m.frustum(0,.078,-.039,.109,.127,.059,safety?trim:soft?cloth:leather,12);
     m.frustum(0,.121,-.039,.128,.123,.026,safety?silver:soft?trim:brass,12);
     m.block(0,.061,.088,.083,.04,.027,safety?ink:gold,.006);
+    m.block(0,.061,.103,.059,.021,.009,dark,.004);
+    for(const x of [-.052,.052])m.sweep([[x,.034,.123,.005,leather],
+      [x*.848,.058,.087,.006],[x*.712,.088,.071,.005]],6);
+    for(let j=0;j<2;j++){
+      const y=.027+.018*j,z=.155-.026*j;
+      m.sweep([[-.056,y-.007,z-.023,.004,0xe8ac66],[0,y,z,.005],
+        [.056,y-.007,z-.023,.004]],6);
+    }
   }
 }
 export function shoe(m,side,id,look) {
