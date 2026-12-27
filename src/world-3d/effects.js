@@ -1,3 +1,4 @@
+import { pickupFx } from '../render/combatfx.js';
 import { casket } from './items/treasure.js';
 import { canDisplayItem, replica } from './replica.js';
 import { catchModel, hasCatchModel } from '../preview-3d/models/catches.js';
@@ -147,7 +148,9 @@ export function effectLayer(scene) {
     const anchor=e.type==='roundImpact'||e.stage==='hit'?e.shot?.target||e.anchor:null;
     const mark=anchor?.alive&&scene.locations.get(anchor);
     const ent=mark||e.entity&&position(e.entity);
-    const pt=ent?{...ent,y:elevation(game.world,ent.x,ent.z)}:
+    // Loot spawns from true map pixels. A projectile starts at a lifted actor.
+    const pt=e.type==='lootfly'?{x:e.x/TILE,z:e.y/TILE,y:elevation(game.world,e.x/TILE,e.y/TILE)}:
+      ent?{...ent,y:elevation(game.world,ent.x,ent.z)}:
       ground(scene,e.x,e.y,e.type==='classAttack'?9:e.type==='slash'?6:0);
     if (!Number.isFinite(pt.x+pt.z+pt.y)||!view.inFrame(view.project(pt.x,pt.z),6)) continue;
     const colour=pigment(e.color||e.colour,0xff7c32);
@@ -166,10 +169,14 @@ export function effectLayer(scene) {
         break;
       }
       case 'lootfly': {
+        if(!e._fx){
+          e._fx=true;
+          pickupFx(game,pt.y?{x:e.x,y:e.y-pt.y*TILE,rarity:e.rarity}:e);
+        }
         const x=pt.x+t*(p.x-pt.x),z=pt.z+t*(p.z-pt.z);
         const y=pt.y*(1-t)+p.y*t+.285+t*.456+(scene.calm?0:4*t*(1-t));
         const size=.501*(1-t*t*t*.731);
-        if(canDisplayItem(e.id)&&scene.instances.put('drop/'+e.id,part=>replica(part,e.id),x,y,z,view.angle-.483+t*1.314,size))break;
+        if(canDisplayItem(e.id)&&scene.instances.put('drop/'+e.id,part=>replica(part,e.id),x,y,z,view.angle-.483+(scene.calm?0:t*1.314),size))break;
         if(hasCatchModel(e.id)){
           scene.instances.put('catch/'+e.id,part=>catchModel(part,e.id,.16,true),x,y,z,view.angle-1.196,size*.79);
           break;

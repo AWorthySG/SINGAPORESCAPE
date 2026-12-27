@@ -1,10 +1,7 @@
 import { lampAt } from './lanterns.js';
 import { TILE } from '../config.js';
 import { visibleDistrictScenery } from '../render/districtscenery.js';
-import { ITEMS } from '../data/items.js';
-import { canDisplayItem, replica } from './replica.js';
-import { catchModel, hasCatchModel } from '../preview-3d/models/catches.js';
-import { dropArc } from '../render/combatfx.js';
+import { groundLoot } from './treasure.js';
 import { objectLabelAlpha } from '../render/worldlabels.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { stump } from '../preview-3d/garden.js';
@@ -38,9 +35,9 @@ function drawObject(scene,o,decor) {
   const {game,view,art,instances,shadows,mesh,now,clock,overlay}=scene;
   const def=o.def||{}, type=def.type, id=o.objId, [fw,fd]=def.footprint||[1,1];
   const x=o.x+fw*.5,z=o.y+1-fd*.5;
-  const base=view.project(x,z);
-  if (!view.inFrame(base,Math.max(4,fw+1))) return;
   const y=elevation(game.world,x,z);
+  const base=view.onScreen(x,y,z);
+  if (!view.inFrame(base,Math.max(4,fw+1))) return;
   const d=Math.hypot(view.x-x,view.z-z);
   const hover=game.hover?.obj===o, building=o.siege?.target;
   const target=building&&(game.player.target===building||game.worldSelection?.ref===building);
@@ -48,7 +45,7 @@ function drawObject(scene,o,decor) {
   const hot=selected||hover||!!(building&&(game.hover?.npc===building||game.aim?.foe===building));
   const route=!decor&&!o.art?.startsWith('overseas/')&&(o.sign||type==='transport'||type==='ferry')&&wayfindingInfo(game.world,o);
   const lod=!hot&&(d>12||base.scale<25||game.lowFx&&d>5);
-  const sway=!game.reduceMotion&&o.shakeT>0?.055*Math.sin(o.shakeT*.09)*Math.min(1,o.shakeT/280):0;
+  const sway=!scene.calm&&o.shakeT>0?.055*Math.sin(o.shakeT*.09)*Math.min(1,o.shakeT/280):0;
   const yaw=(o.x*5+o.y*17)%12*.52;
   // Full-size geometry, contact shadows and pointer bounds at every angle.
   const hidden=(w,h,depth)=>view.sight.mask(view,o,x,y,z,w,h,depth);
@@ -69,7 +66,7 @@ function drawObject(scene,o,decor) {
     else cut=hidden(w,h,r*1.9);
     const size=o.depleted?1:s;
     instances.put(o.depleted?'stump':'tree/'+key+'/'+lod,o.depleted?stump:m=>grove(m,key,lod),
-      x+sway,y,z,yaw,size,o.depleted?0:scene.renderer.amb.lean(o,now),cut);
+      x+sway,y,z,yaw,size,o.depleted||scene.calm?0:scene.renderer.amb.lean(o,now),cut);
     shadows.at(x,z,w*.54,w*.39,.39);
     shadows.at(x+.048,z-.024,.31,.238,.45);
   } else if (type==='rock') {
@@ -80,8 +77,8 @@ function drawObject(scene,o,decor) {
     w=1.04; h=.3;
     if (!o.depleted) {
       schoolHere=school(scene,o,x,y,z,hot);
-      if (lod) instances.put('shoal/'+seedOf(id)%3,m=>shoal(m,o,0),x,y,z,yaw+clock*.58);
-      else mesh.group(x,y,z,yaw,()=>shoal(mesh,o,game.reduceMotion?0:clock));
+      if (lod) instances.put('shoal/'+seedOf(id)%3,m=>shoal(m,o,0),x,y,z,yaw+(scene.calm?0:clock*.58));
+      else mesh.group(x,y,z,yaw,()=>shoal(mesh,o,scene.calm?0:clock));
     }
   } else if (!port&&o.siege?.hp===0) {
     w=fw; h=o.siege.rebuilding?2:.61;
@@ -92,7 +89,7 @@ function drawObject(scene,o,decor) {
     const [bake,width,height,state,motion]=field;
     w=width; h=height;
     cut=hidden(w,h,fd);
-    instances.put('field/'+id+'/'+state+'/'+Number(lod),bake,x+sway,y,z,0,1,o.depleted?0:scene.renderer.amb.lean(o,now),cut);
+    instances.put('field/'+id+'/'+state+'/'+Number(lod),bake,x+sway,y,z,0,1,o.depleted||scene.calm?0:scene.renderer.amb.lean(o,now),cut);
     if (motion) animate(motion,x+sway,1,scene.calm?0:clock+(x+z*7)%11);
     if (type!=='dive') shadows.at(x,z,w*.534,w*.388,.381);
     if (type==='range'||type==='fire'||type==='enchant') overlay.light(view.project(x,z,h*.6),.824);
@@ -139,7 +136,7 @@ function drawObject(scene,o,decor) {
       box=art.stand(pic,x+sway,y+floor,z,w,h,{cut,slope:raised?.72:.81,tint:o.depleted?0xa6a3aa:0xffffff});
       if (!box) return;
       if (raised) h+=floor;
-      if (o.siege?.burning) flames(scene.covering(cut,mesh),x,y+h*.62,z,w,clock);
+      if (o.siege?.burning) flames(scene.covering(cut,mesh),x,y+h*.62,z,w,scene.calm?0:clock);
       if (type!=='dive'&&!o.waterRoots) shadows.at(x,z,w*.543,raised?fd*.523:w*.207,decor?.21:.321);
       if (type==='fire'||type==='range'||id==='lantern_post') overlay.light(view.project(x,z,h*.5),1.13);
     }
@@ -187,53 +184,12 @@ function drawObject(scene,o,decor) {
 }
 
 export function scenery(scene) {
-  const {game,view,art,bounds,clock,now,mesh,shadows}=scene;
+  const {game,bounds}=scene;
   const {world}=game, [l,t,r,b]=bounds;
   const props=visibleDistrictScenery(world,l,t,r,b,scene.decor,game.npcs,game.quests);
   for (const obj of world.objectsIn(l-4,t-1,r+1,b+4,scene.objects)) drawObject(scene,obj,false);
   for (const prop of props) drawObject(scene,prop,true);
   displays(scene);
   services(scene);
-  for (const g of world.groundItems) {
-    if (g.x<l||g.x>r||g.y<t||g.y>b) continue;
-    const age=g.born==null?1e6:now-g.born;
-    if (age<0) continue;
-    const arc=dropArc(age),x=g.x+.5+(g.ox||0)*arc.k/TILE,z=g.y+.62+(g.oy||0)*arc.k/TILE;
-    const pt=view.project(x,z);
-    if (!view.inFrame(pt,1.3)) continue;
-    const floor=elevation(world,x,z),h=floor+arc.h/TILE+.047;
-    const nearby=Math.max(Math.abs(game.player.x-g.x),Math.abs(game.player.y-g.y))<=6;
-    const show=nearby&&game.peekLabels&&!game.photoMode&&!game.ui?.modal;
-    if(show){
-      const count=g.qty>1?' ×'+g.qty.toLocaleString('en-GB'):'';
-      scene.overlay.tag(view.onScreen(x,h+.654,z),(ITEMS[g.id]?.name||'Drop')+count,6,'quest');
-    }
-    // Only build or fetch geometry on a GPU cache miss. A large pile can
-    // easily contain more items than the turntable's small CPU cache.
-    const yaw=view.angle-.483+(scene.calm?0:.396*Math.sin(clock*2.06));
-    const shape=g.id!=='coins'&&canDisplayItem(g.id)&&
-      scene.instances.put('drop/'+g.id,m=>replica(m,g.id),x,h+.285,z,yaw,.515);
-    if(g.id==='coins'){
-      const coins=1+Math.min(4,Math.floor(Math.log10(Math.max(1,g.qty||1))));
-      scene.instances.put('coin/'+coins,m=>{
-        for(let j=0;j<coins;j++){
-          m.frustum(0,.033+j*.048,0,.144,.144,.052,0xffb72d,11);
-          m.frustum(0,.056+j*.048,0,.122,.127,.014,0xffed73,11);
-        }
-        m.box(0,.037+coins*.048,0,.082,.031,.066,0xe18a1e);
-      },x,h,z);
-    }else if(!shape&&hasCatchModel(g.id)){
-      scene.instances.put('catch/'+g.id,m=>catchModel(m,g.id,.16,true),x,h+.132,z,view.angle-1.196,.431);
-    }else if(!shape){
-      const item=art.loot(g.id);
-      if (item&&!item.blank) art.stand(item,x,h,z,.49,Math.min(.66,.49*item.h/item.w));
-      else mesh.frustum(x,h+.092,z,.135,.126,.165,0xffc132,8);
-    }
-    shadows.at(x,z,.241,.121,.32);
-    if (g.rarity&&g.rarity!=='common'&&g.rarity!==1) {
-      const color=({uncommon:0x71ee8b,rare:0x59dcfc,epic:0xd89afe,legendary:0xffbb28})[g.rarity]||0xffefaa;
-      scene.ring(x,z,.266,color,.027);
-      mesh.frustum(x,h+.626+.099*Math.sin(clock*4),z,.061,0,.162,color,5);
-    }
-  }
+  groundLoot(scene);
 }

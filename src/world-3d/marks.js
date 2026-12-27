@@ -30,11 +30,13 @@ export class Marks {
     this.gl=gl;
     this.buffer=gl.createBuffer();
     this.mesh=new Mesh();
+    this.glass=new Mesh();
     this.p=program(gl,vertex,fragment);
     this.u=uniforms(gl,this.p,'eye right up forward focal');
   }
   begin(scene) {
     this.mesh.reset();
+    this.glass.reset();
     this.world=scene.game.world;
     this.scene=scene;
   }
@@ -159,8 +161,8 @@ export class Marks {
     for (const h of game.hazards||[]) this.hazard(h);
     if (game.aim&&p.alive) this.aim(game.aim);
   }
-  draw(view) {
-    const {gl,mesh}=this;
+  draw(view,mesh=this.mesh) {
+    const {gl}=this;
     if (!mesh.count) return;
     gl.useProgram(this.p);
     viewpoint(gl,this.u,view);

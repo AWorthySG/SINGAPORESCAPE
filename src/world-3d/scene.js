@@ -204,6 +204,7 @@ export class WorldScene {
     }
     this.foreground.forEach((m,cut)=>this.batch(m,0,this.light.actor,cut));
     this.batch(mesh,0,[1,1,1]);
+    marks.draw(view,marks.glass);
     this.present(ctx);
   }
   present(g) {

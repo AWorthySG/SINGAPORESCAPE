@@ -9,6 +9,8 @@ import { drawParts } from './bossParts.js';
 
 const ink='#1c2334', cream='#fffae8', gold='#ffdf77';
 const styles={
+  rare:['#113955','#ace8ff'],epic:['#412163','#e6c7ff'],
+  legendary:['#572e1a','#ffdc71'],mythic:['#6a173c','#ffdce7'],
   select:['#ffda72',ink], danger:['#a82d3c',cream], resource:['#1c4143',cream],
   enemy:['#542338',cream], friend:['#194e55','#abffe5'], boss:['#582642',gold],
   quest:['#fff2ce','#3d2940'], sign:['#195548',cream], mrt:['#203447',cream],
