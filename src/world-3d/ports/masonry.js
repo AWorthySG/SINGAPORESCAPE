@@ -2,6 +2,7 @@
 // and at a steep pitch. World units are tiles, with the front door at +Z.
 import { courses, facing, mix, windowLight } from '../../preview-3d/carpentry.js';
 import { pitched } from '../../preview-3d/roofing.js';
+import { finish as F, surface } from '../../preview-3d/surfaces.js';
 
 export { plank, crate, blossom, leaf, rosette, bead, loop, badge, shade, bench, plantPot } from '../field/details.js';
 export const cream=0xffedcc,white=0xfff8e7,plaster=0xffce8e,sand=0xca925b,clay=0xd04a2f,
@@ -54,6 +55,11 @@ export function templeRoof(m,y,w,d,h,col,trim,lod) {
 export function pillar(m,x,z,foot,h,r,c,trim=cream,round=true) {
   if(h<=0)return;
   const cap=Math.min(h*.18,r*1.54,.126);
+  if(m.coarse===2&&r<.082) {
+    if(round)m.frustum(x,foot+h*.5,z,r,r*.919,h,c,5);
+    else m.box(x,foot+h*.5,z,r*2,h,r*2,c);
+    return;
+  }
   if(round&&m.coarse!==2){
     m.group(x,foot,z,0,()=>{
       m.lathe([[0,0,0,trim],[0,1.26*r,1.26*r,trim],[cap*.52,1.23*r,1.23*r],
@@ -67,22 +73,31 @@ export function pillar(m,x,z,foot,h,r,c,trim=cream,round=true) {
   }
 }
 
-export function archWindow(m,x,y,z,w,h,c=navy,rim=cream,door=false,lod=false) {
-  const r=w*.5,curve=Math.min(r*.927,h*.409);
+export function archWindow(m,x,y,z,w,h,c=navy,rim=cream,door=false,lod=false,pointed=false) {
+  const r=w*.5,curve=Math.min(r*(pointed?1.46:.927),h*.47);
   const s=y+h-curve;
   // Front half of an inset arch with a separate reveal.
-  m.box(x,y+(h-curve)*.5,z,w,h-curve,.042,door?c:ink);
-  if(!door)windowLight(m,x,y+(h-curve)*.5,z+.024,w,h-curve,c,w>.23);
-  for(let i=0;i<8;i++){
-    const a=i*Math.PI*.125,b=(i+1)*Math.PI*.125;
-    const foot=[x+Math.cos(a)*r,s+Math.sin(a)*curve,z+.022];
-    const top=[x+Math.cos(b)*r,s+Math.sin(b)*curve,z+.022];
+  if(lod)facing(m,x,y+(h-curve)*.5,z+.022,w,h-curve,c);
+  else {
+    m.box(x,y+(h-curve)*.5,z,w,h-curve,.042,door?c:ink);
+    if(!door)windowLight(m,x,y+(h-curve)*.5,z+.024,w,h-curve,c,w>.23);
+  }
+  const cap=(t,dr,dz)=>{
+    const u=Math.cos(t);
+    const v=Math.sin(t)*(pointed?1-.456*Math.abs(u):1);
+    return [x+u*(r+dr),s+v*(curve+dr),z+dz];
+  };
+  const n=lod?6:pointed?12:8;
+  for(let i=0;i<n;i++){
+    const a=i*Math.PI/n,b=(i+1)*Math.PI/n;
+    const foot=cap(a,0,.022),top=cap(b,0,.022);
     m.tri([x,s,z+.022],foot,top,c);
     if(!lod){
-      const outer=t=>[x+Math.cos(t)*(r+.035),s+Math.sin(t)*(curve+.037),z+.057];
-      const inner=t=>[x+Math.cos(t)*r,s+Math.sin(t)*curve,z+.057];
+      const outer=t=>cap(t,.035,.057);
+      const inner=t=>cap(t,0,.057);
       m.quad(foot,top,inner(b),inner(a),mix(rim,ink,.27));
       m.quad(inner(a),inner(b),outer(b),outer(a),i%2?rim:mix(rim,cream,.32));
+      if(pointed)m.quad(outer(a),outer(b),cap(b,.053,.029),cap(a,.053,.029),mix(rim,brass,.46));
       if(!door&&i%2===0)m.tri([x,s,z+.026],inner(a),inner(a+.035),rim);
     }
   }
@@ -120,10 +135,22 @@ export function panes(m,x,y,z,w,h,tint,trim,lod=false) {
 
 export function dome(m,x,y,z,r,c,finial=gold) {
   m.group(x,y,z,0,()=>{
-    m.lathe([[0,.886,.886,brass],[.076,.926,.926,finial],[.164,.875,.875,c],
-      [.374,1,1,c],[.666,.897,.897,c],[.971,.602,.602,c],[1.183,.197,.197,finial],
-      [1.292,.076,.076,finial],[1.574,0,0]],14,true);
-    m.ellipsoid(0,1.431,0,.105,.112,.106,finial,8,5);
+    const near=m.coarse!==2&&r>.227;
+    surface(m,c===gold||c===0xe5bd4c?F.bronze:F.glaze,()=>{
+      if(!near) {
+        m.lathe([[0,.87,.87,brass],[.143,.906,.906,c],[.441,1,1],
+          [.821,.792,.792],[1.152,.249,.249,finial],[1.45,0,0]],m.coarse===2?7:10,true);
+        return;
+      }
+      m.lathe([[0,0,0,brass],[0,.886,.886],[.076,.926,.926,finial],[.136,.887,.887,c],
+        [.283,.974,.974],[.408,1,1],[.561,.975,.975],[.747,.882,.882],[.921,.68,.68],
+        [1.064,.394,.394],[1.183,.197,.197],[1.286,.08,.08,finial],[1.312,0,0]],near?22:11,true);
+    });
+    if(near)surface(m,F.bronze,()=>{
+      m.lathe([[1.201,.19,.19,brass],[1.27,.162,.162,finial],[1.32,.049,.049],
+        [1.474,.043,.043],[1.58,0,0]],8,true);
+      m.ellipsoid(0,1.402,0,.097,.099,.097,finial,9,6);
+    });
   },r);
 }
 export function dial(m,x,y,z,r,bg=cream,frame=brass) {

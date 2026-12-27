@@ -38,11 +38,16 @@ function portRoof(m,p,y,w,d,h,special=false) {
     m.rod(-.326*w,y+h+.107,0,.326*w,y+h+.107,0,.038,gold,6);
   } else if(index===3) {
     roof(m,y,w,d,h*.814,tile,navy,.038,lod);
-    for(let j=-1;j<=1;j++) m.group(j*w*.269,0,-.109,0,()=>{
-      m.box(0,y+h*.6,0,.32,.56,.312,flag);
-      m.box(0,y+h*.882,.168,.241,.123,.019,glass);
-      m.box(0,y+h*1.061,0,.342,.054,.281,steel);
-    });
+    // Ventilated ridge over Batam's maritime workshops.
+    const top=y+h*.8;
+    m.box(0,top+.032,0,w*.667,.143,.334,navy);
+    if(!lod)for(const a of sides) {
+      for(let j=-5;j<=5;j++){
+        facing(m,j*.057*w,top+.031,a*.171,w*.046,.119,glass);
+        facing(m,j*.057*w,top+.034,a*.178,w*.05,.019,flag);
+      }
+    }
+    roof(m,top+.115,w*.735,.563,.114,tile,navy,.18,true);
     if(!lod) for(const a of sides)plank(m,-.43*w,y-.157,a*.476*d,.43*w,y-.157,a*.476*d,.118,.098,navy);
   } else if(index===4) {
     roof(m,y,w,d,h*.771,tile,wood,.929,lod);
@@ -176,14 +181,35 @@ export function market(m,p) {
 }
 export function boathouse(m,p) {
   const {paint:[,flag,frame],lod}=p;
-  m.block(0,.031,0,2.975,.066,2.074,0x3b9aad,.021);
+  surface(m,F.pool,()=>courses(m,0,0,[[0,2.943,2.041,.239,sea],
+    [.041,2.975,2.074,.245,0x3b9aad],[.066,2.927,2.022,.227,0x58b2bf]],3));
   corners(2.161,1.157,(x,z)=>pillar(m,x,z,0,1.528,.083,frame,teak,false));
   m.box(0,.747,-.519,2.171,1.447,.104,teak);
+  m.group(0,0,-.576,Math.PI,()=>{
+    if(!lod)for(let i=0;i<8;i++)facing(m,0,.151+.167*i,.006,2.139,.151,mix(frame,teak,.268+i%2*.16));
+    for(const d of sides) {
+      panes(m,.523*d,.948,.033,.53,.409,glass,cedar,lod);
+      plank(m,0,.163,.027,d*1.01,.615,.03,.062,.071,cedar);
+    }
+    pillar(m,0,.043,.074,1.434,.042,frame,brass,false);
+  });
   for(const d of sides) {
     m.box(d*1.009,.775,-.136,.155,1.301,.884,frame);
-    m.rod(d*1.023,1.441,.611,-.937*d,.619,.61,.028,sand,5);
-    if(!lod)loop(m,d*.727,1.041,.616,.131,.176,.031,gold,10);
-    lantern(m,d*1.196,1.081,.602,.087,gold);
+    m.curve([[d*1.023,1.441,.611,.026,sand],[d*.531,1.092,.626,.03],
+      [-.176*d,.816,.627,.028],[-.937*d,.619,.61,.029]],5);
+    if(!lod){
+      loop(m,d*.727,1.041,.616,.131,.176,.031,gold,10);
+      m.rod(.728*d,1.203,.614,.728*d,1.479,.61,.017,sand,5);
+      m.rod(d*1.224,1.454,.654,d*1.224,1.201,.654,.018,brass,5);
+      // Planked siding, a ring of ripples around the pilings, bow wake.
+      for(let j=0;j<6;j++)m.box(d*1.094,.29+j*.184,-.141,.027,.026,.856,wood);
+      for(const z of [.58,-.58])m.group(d*1.079,.073,z,0,()=>{
+        m.ellipsoid(0,0,0,.233,.009,.145,0x7ed9cf,9,3);
+        m.ellipsoid(0,.009,0,.174,.009,.117,sea,9,3);
+      });
+      for(let j=0;j<3;j++)m.ellipsoid(d*(.178+.341*j),.069,.978-.052*j,.143,.01,.017,0xb9e5db,8,3);
+    }
+    lantern(m,d*1.224,1.107,.654,.096,gold);
   }
   portRoof(m,p,1.532,2.934,1.954,.716);
   hull(m,0,.084,.629,1.017,flag,lod);
@@ -193,24 +219,50 @@ function watchtower(m,p) {
   corners(1.637,1.272,(x,z)=>{
     pillar(m,x,z,0,1.716,.083,frame,stone,false);
     plank(m,x,.136,z,0,1.501,z,.119,.117,cedar);
-    if(z>0)m.rod(x*.624,.078,.907,x*.623,1.465,.542,.039,teak,6);
   });
   for(let i=1;i<=7;i++)m.box(0,.191*i,.911-.047*i,.983,.091,.136,wood);
+  for(const s of sides){
+    // Brace the open timber cage underneath the bell. The steps have
+    // stringers and a hand rail running all the way to the landing.
+    plank(m,s*.393,.047,.966,s*.393,1.446,.573,.104,.092,teak);
+    m.rod(s*.503,.534,.921,s*.503,1.742,.542,.041,cedar,7);
+    for(const j of [1,4,7])m.rod(s*.496,.188*j,.905-.047*j,s*.496,.186*j+.35,.905-.047*j,.031,teak,6);
+    if(!lod){
+      plank(m,s*.798,.184,-.544,s*.798,1.314,.565,.102,.091,wood);
+      plank(m,s*.798,.184,.544,s*.798,1.314,-.565,.102,.091,wood);
+      for(const z of sides){
+        const x=s*.898;
+        m.box(x,1.72,.641*z,.173,.129,.165,gold);
+        plank(m,x,2.276,.623*z,x*.591,2.617,.623*z,.091,.074,cedar);
+        m.box(x,2.559,.641*z,.173,.136,.174,brass);
+      }
+    }
+  }
   m.box(0,1.517,0,2.161,.189,1.614,frame);
   m.box(0,1.654,0,2.218,.084,1.692,sand);
+  if(!lod)for(let j=-4;j<=4;j++)m.box(0,1.699,.178*j,2.031,.014,.168,j%2?cedar:sand);
   corners(1.783,1.295,(x,z)=>m.box(x,2.176,z,.122,1.073,.115,teak));
   for(const d of sides) {
-    rail(m,0,1.671,d*.741,2.088,frame,cedar,false,lod);
+    rail(m,0,1.671,d*.741,2.088,frame,cedar,d>0,lod);
     m.group(d*1.044,0,0,d*1.571,()=>rail(m,0,1.671,0,1.486,frame,cedar,false,lod));
-    lantern(m,d*.79,1.264,.694,.132,gold);
+    lantern(m,d*.79,1.218,.744,.132,0xff9231);
   }
-  m.frustum(0,2.369,0,.247,.123,.356,brass,9);
-  m.frustum(0,2.164,0,.299,.27,.098,gold,9);
+  surface(m,F.bronze,()=>m.lathe([[2.112,0,0,teak],[2.112,.316,.316,gold],
+    [2.175,.304,.304,brass],[2.208,.238,.238],[2.401,.207,.207],
+    [2.507,.179,.179,gold],[2.554,.046,.046],[2.651,.047,.047]],lod?8:15,true));
   bead(m,0,2.096,0,.074,ink);
   portRoof(m,p,2.689,2.734,1.912,.65);
   m.rod(0,3.291,0,0,3.989,0,.036,brass,6);
-  m.quad([0,3.961,0],[0,3.656,0],[.479,3.692,.047],[.607,3.893,.02],flag);
-  m.tri([.279,3.939,.024],[.393,3.691,.053],[.689,3.626,.021],flag);
+  const fly=(t,v)=>[.687*t-.128*v*t**5,3.965-.298*v-.051*t+.041*Math.sin(t*5),
+    .084*Math.sin(t*7)*t-.07*v*t];
+  surface(m,F.cloth,()=>{
+    const n=lod?3:8;
+    for(let i=0;i<n;i++){
+      const t=i/n,u=(i+1)/n;
+      m.quad(fly(t,0),fly(u,0),fly(u,.84),fly(t,.84),flag);
+      m.quad(fly(t,.84),fly(u,.84),fly(u,1),fly(t,1),mix(flag,cream,.38));
+    }
+  });
   bead(m,0,4.008,0,.055,gold);
 }
 
