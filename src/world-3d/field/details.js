@@ -1,3 +1,7 @@
+import { finish as F,surface } from '../../preview-3d/surfaces.js';
+import { mix } from '../../preview-3d/carpentry.js';
+import { blade } from '../../preview-3d/botany.js';
+import { floret } from '../../preview-3d/models/groves/foliage.js';
 // Shared material colours and small shapes for places the player can use.
 export { pigment, seedOf } from '../groves.js';
 export { sides, tau, gold, pearl, ink, brass, silver, steel, stroke, badge, bead, loop } from '../../preview-3d/models/figure.js';
@@ -14,12 +18,18 @@ export function plank(m,x1,y1,z1,x2,y2,z2,w,h,c) {
   },1,-Math.atan2(dy,Math.hypot(dx,dz)));
 }
 export function bed(m,w=1,d=.91,rim=cedar,soil=0x663e2d) {
-  m.box(0,.073,0,w-.07,.134,d-.07,soil);
-  for (const a of [-1,1]) {
-    m.box(0,.095,(d-.083)/2*a,w,.15,.081,rim);
-    m.box((w-.083)/2*a,.095,0,.081,.15,d-.041,wood);
-  }
-  sidesOf((a,b)=>m.frustum(a*(w-.065)*.5,.103,b*(d-.065)*.5,.061,.054,.187,rim,6));
+  surface(m,F.earth,()=>m.box(0,.073,0,w-.07,.134,d-.07,soil));
+  surface(m,F.timber,()=>{
+    for (const a of [-1,1]) {
+      m.box(0,.093,(d-.083)/2*a,w,.152,.081,rim);
+      m.box((w-.083)/2*a,.093,0,.081,.152,d-.041,wood);
+      if(m.coarse!==2)for(const b of [-1,1]) {
+        m.box(b*(w*.5-.05),.109,(d-.083)*.5*a,.114,.184,.119,cedar);
+        m.box(b*(w*.5-.05),.202,(d-.083)*.5*a,.097,.014,.102,0xe6a855);
+        surface(m,F.zinc,()=>m.rod(b*(w*.5-.05),.116,(d/2+.009)*a,b*(w*.5-.05),.116,(d/2+.029)*a,.018,teak,6));
+      }
+    }
+  });
 }
 export function stones(m,r=.422,n=8,c=stone) {
   for (let i=0;i<n;i++) {
@@ -28,47 +38,67 @@ export function stones(m,r=.422,n=8,c=stone) {
   }
 }
 export function leaf(m,x,y,z,a,r,c,lift=.5,breadth=.268) {
-  m.group(x,y,z,a,()=>{
-    const base=[0,0,0],tip=[0,r*lift,r*.862];
-    const root=[0,r*(.16+lift*.282),r*.229],crown=[0,r*(.232+lift*.82),r*.612];
-    for (const d of [-1,1]) {
-      const shoulder=[d*r*breadth*.795,r*(.074+lift*.33),r*.23];
-      const fan=[d*r*breadth,r*(.134+lift*.748),r*.576];
-      const tint=d>0?c:((c>>1)&0x7f7f7f)+((c>>2)&0x3f3f3f);
-      m.tri(base,root,shoulder,tint);
-      m.quad(root,crown,fan,shoulder,tint);
-      m.tri(crown,tip,fan,c);
-    }
-  });
+  const dark=mix(c,0x162e2c,.307),light=mix(c,0xfcee8d,.304);
+  m.group(x,y,z,a,()=>blade(m,r*breadth,r*(.208+lift*.176),r*.872,r*lift,
+    dark,light,.062*r*Math.sin(a*3.6),r<.159?3:5,r>.188));
 }
 export function rosette(m,x,y,z,r,c,n=6,lift=.38,b=.29) {
   for (let i=0;i<n;i++) leaf(m,x,y,z,i*6.283/n+.687,r*(1-.081*(i%3)),i%3?c:lime,lift+.19*(i%2),b);
 }
 export function blossom(m,x,y,z,r,c,middle=0xffcb33,n=5) {
-  for (let i=0;i<n;i++) {
-    const a=i*6.283/n;
-    m.ellipsoid(x+Math.sin(a)*r*.577,y+Math.cos(a)*r*.492,z-Math.cos(a)*r*.294,
-      r*.446,r*.453,r*.335,c,6,3);
-  }
-  m.ellipsoid(x,y,z+r*.17,r*.331,r*.313,r*.346,middle,7,4);
+  m.group(x,y,z,.242*Math.sin(x*7+z*5),()=>{
+    surface(m,F.foliage,()=>floret(m,r,c,mix(c,0xfff8cc,.395),middle,false,n));
+    if(m.coarse!==2&&r>.078){
+      m.ellipsoid(0,r*.24,0,.217*r,.17*r,.215*r,middle,7,4);
+      for(let i=0;i<n;i++){
+        const a=i*6.283/n;
+        m.rod(0,.207*r,0,Math.sin(a)*r*.253,r*(.361+.066*(i%2)),Math.cos(a)*r*.254,.035*r,0xffdf77,4);
+      }
+    }
+  },1,.94);
 }
 export function plantPot(m,x,y,z,r,c=terracotta) {
-  m.frustum(x,y+r*.5,z,r*.641,r*.948,r,c,10);
-  m.frustum(x,y+r*.96,z,r*.993,r*1.039,r*.253,cedar,10);
-  m.frustum(x,y+r*1.072,z,r*.874,r*.868,r*.058,teak,10);
+  const highlight=mix(c,0xffd87a,.293),dark=mix(c,0x55202b,.393);
+  m.group(x,y,z,0,()=>{
+    surface(m,F.glaze,()=>m.lathe([[0,.542,.542,dark],[.078,.623,.623,dark],
+      [.122,.646,.646,c],[.146,.623,.623,c],[.631,.908,.908,c],
+      [.81,.927,.927,highlight],[.844,.972,.972,dark],[.888,1.015,1.015,c],
+      [1.031,1.007,1.007,highlight],[1.077,.971,.971,highlight],[1.077,.843,.843,c],
+      [.906,.797,.797,dark]],16,true,true));
+    surface(m,F.earth,()=>m.ellipsoid(0,.979,0,.834,.095,.834,teak,12,4));
+  },r);
 }
 export function crate(m,x,y,z,r,c=wood) {
-  m.box(x,y+.47*r,z,r,.94*r,r,c);
-  for (const d of [-1,1]) {
-    for (let i=0;i<2;i++) m.box(x,y+(.093+.778*i)*r,z+d*r*.506,r*1.083,.136*r,.087*r,cedar);
-    m.box(x+.481*d*r,y+.482*r,z,.137*r,.963*r,1.04*r,cedar);
-    plank(m,x-.421*r,y+.093*r,z+d*.519*r,x+.421*r,y+.86*r,z+d*.519*r,.104*r,.113*r,jute);
-  }
+  surface(m,F.timber,()=>m.group(x,y,z,0,()=>{
+    m.box(0,.47,0,.956,.909,.96,teak);
+    if(m.coarse!==2)for(let i=-1;i<=1;i++){
+      m.box(0,.939,i*.337,.93,.05,.321,i?c:mix(c,cedar,.381));
+      m.box(0,.47+i*.241,0,1,.221,1,i===1?mix(c,cedar,.282):c);
+    }
+    for(const d of [-1,1]) {
+      for(let i=0;i<2;i++)m.box(0,.093+.778*i,d*.506,1.083,.136,.087,cedar);
+      m.box(.481*d,.482,0,.137,.963,1.04,cedar);
+      plank(m,-.421,.093,d*.519,.421,.86,d*.519,.104,.113,0xe5a75e);
+      if(m.coarse!==2)for(const e of [-1,1]){
+        surface(m,F.zinc,()=>m.rod(d*.414,.47+.365*e,.551,d*.414,.47+.365*e,.584,.033,teak,6));
+      }
+    }
+  },r));
 }
 export function bench(m,x,y,z,w,d,c=wood) {
-  sidesOf((a,b)=>m.box(x+w*.392*a,y*.491,z+d*.365*b,.095,y,.098,teak));
-  m.box(x,y-.066,z,w*.92,.138,d*.872,c);
-  for (let i=-1;i<=1;i++) m.box(x,y+.032,z+i*d*.334,w,.081,d*.326,i===0?cedar:c);
+  surface(m,F.timber,()=>{
+    sidesOf((a,b)=>{
+      const h=x+w*.392*a,t=z+d*.365*b;
+      m.box(h,y*.491,t,.095,y,.098,teak);
+      if(m.coarse!==2&&y>.231){
+        if(b===1)m.box(h,y*.21,z,.054,.049,d*.744,c);
+        plank(m,h,y*.419,t,h-w*.134*a,y-.098,t,.045,.046,c);
+        surface(m,F.zinc,()=>m.box(h,.044,t,.107,.069,.112,slate));
+      }
+    });
+    m.box(x,y-.066,z,w*.92,.138,d*.872,c);
+    for(let i=-1;i<=1;i++) m.box(x,y+.032,z+i*d*.334,w,.081,d*.322,i===0?mix(cedar,c,.24):c);
+  });
 }
 export function board(m,x,y,z,w,h,c=0x326859) {
   m.block(x,y,z,w+.095,h+.099,.107,wood);

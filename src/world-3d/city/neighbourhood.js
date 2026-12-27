@@ -1,5 +1,6 @@
 // Thumbnails on the atlas, solid neighbourhoods in the playable view.
 // The district generator owns their placement and approach road names.
+import { landscape } from '../../preview-3d/landscape.js';
 import { estates,streetName } from './estates.js';
 import { attractions } from './attractions.js';
 import { districtModels } from './districts.js';
@@ -26,10 +27,10 @@ export function neighbourhood(o,lod) {
   const design=street?[(m,l)=>streetName(m,street,l),2.175,1.575]:key.startsWith('landmark-')?landmarks[key.slice(9)]:designs[key];
   if(!design)return null;
   const [draw,w,h,s=1,motion]=design;
-  const model=[m=>{
+  const model=[m=>landscape(m,'town',()=>{
     draw(m,lod);
     if(lod&&motion)motion(m,0);
-  },w,h,s,cache,lod?null:motion];
+  }),w,h,s,cache,lod?null:motion];
   ready.set(cache,model);
   return model;
 }

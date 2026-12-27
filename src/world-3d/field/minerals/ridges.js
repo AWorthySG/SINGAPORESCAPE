@@ -1,3 +1,5 @@
+import { surface,finish as F } from '../../../preview-3d/surfaces.js';
+import { jewel,orePiece,sheen,veinEdge } from './inclusions.js';
 import {stoneAt,glint,crack} from './matrix.js';
 import {tone} from './palette.js';
 import {shade} from '../../creatures/shapes.js';
@@ -42,20 +44,18 @@ function nugget(m,t,i,p,position,w,h,lod) {
   const gem=id==='gem_rock';
   const crystal=gem||id==='empyrean_lode'||id==='mandai_garnet_seam';
   m.group(x,y-.026,z,.091*i,()=>{
-    const c=gem?(i===0?tone('ocean'):i===1?tone('pink'):tone('garnet')):p;
+    const c=gem?(i===0?tone('ocean'):i===1?tone('garnet'):tone('mint')):p;
     if(crystal){
-      m.frustum(0,h*.46,0,w*.68,w,.92*h,c[2],5);
-      m.frustum(0,h*1.13,0,w,.018,.432*h,c[3],5);
-      m.tri([0,.32*h,w*.98],[.36*w,h,w*.73],[.048*w,.96*h,w*1.03],c[4]);
+      jewel(m,c,w,h*1.037,t.turn+i*.63,lod);
       if(!lod)glint(m,0,h*1.066,w*.719,.044);
     } else {
-      stoneAt(m,[0,0,0],w*1.22,h,w*.774,p,t.turn+i);
+      orePiece(m,t,p,w,h,t.turn+i,lod);
       if(!lod&&id==='laterite_rock'){
         for(let j=-1;j<=1;j++)m.ellipsoid(j*w*.483,.685*h,w*(j?.459:.677),w*.15,h*.161,.009,p[0],6,3);
       }
       if(!lod&&i===0&&/gold|silver|mithril|runite|copper/.test(id))glint(m,.026,.729*h,.74*w,.038);
     }
-  },1,.107,crystal?-.467:.223);
+  },1,.152+(i%2)*.12,crystal?-.279+.391*Math.cos(i*3.4):.129);
 }
 
 function outcrop(m,t,s,lod){
@@ -64,7 +64,7 @@ function outcrop(m,t,s,lod){
   const h=t.h*(id==='quartzite_rock'?.958:id==='coal_rock'?.751:.872);
   const salt=id==='brine_clay_seam';
   const bright=seam!=null;
-  const n=lod?5:9;
+  const n=lod?6:13;
   const zWidth=.914/count;
   const run=id==='shale_rock'||id==='quartzite_rock';
   let front;
@@ -82,12 +82,13 @@ function outcrop(m,t,s,lod){
     const rows=[];
     for(let k=0;k<=n;k++){
       const x=k*2/n-1, v=Math.sin(k*4.337+j*1.234+turn*52.3);
-      const offset=.024*v-.057*x;
+      const offset=.019*v-.083*x+.052*Math.sin(x*4.417+turn*6.456)+.014*Math.cos(j*4.1+x*6.1);
       const X=x*width+shift;
-      const H=h*Math.max(.24,y0+x*grade*.535-.282*x*x-.206*Math.pow(x,6)+.047*v);
+      const fracture=.061*Math.sin(7.53*x+turn*3.509+j*2.113)+.039*v;
+      const H=h*Math.max(.197,y0+x*grade*.537-.263*x*x-.234*Math.pow(x,6)+fracture);
       const Z=z+offset;
-      const r=zWidth*(.512+.044*v)*(1-.135*x*x);
-      const lip=centre?fraction:.781;
+      const r=zWidth*(.526+.071*v)*(1-.138*x*x);
+      const lip=centre?fraction*(.867+.228*Math.sin(turn*33+k*1.12)):.789;
       const bank=j===0?.32:.474;
       const slope=run?.079:.029;
       const row=[
@@ -120,10 +121,14 @@ function outcrop(m,t,s,lod){
         const a=prev[f],b=row[f],c=row[f+1],d=prev[f+1];
         const primary=coloursAt[f],fine=f===1||f===5;
         const accent=shade(primary,.842+.22*Math.abs(v));
-        m.tri(a,b,c,primary);
-        m.tri(a,c,d,accent);
+        const material=centre&&f>=2&&f<=4?sheen(id):F.mineral;
+        surface(m,material,()=>{
+          m.tri(a,b,c,primary);
+          m.tri(a,c,d,accent);
+        });
+        if(centre&&f===3)veinEdge(m,a,b,c,d,t,k,lod);
         if(lod)continue;
-        if(f===3){
+        if(f===3&&!centre){
           const top=v<-.518?colours[2]:colours[4];
           edge(m,a,b,d,c,top,colours[3],k);
           if(k%3===1)m.tri(split(a,d,.66,.005),split(a,d,.93,.006),split(b,c,.553,.008),top);
@@ -143,7 +148,7 @@ function outcrop(m,t,s,lod){
       if(!lod&&centre){
         const a=prev[3],b=row[3];
         const tint=id==='copper_rock'?0x1cbd99:colours[4];
-        if(k===5&&/silver|eternal/.test(id)) {
+        if(k===7&&/silver|eternal/.test(id)) {
           const tip=rows[k][2];
           crack(m,[a,tip,[tip[0]-.127,tip[1]-.041,tip[2]+.165],[tip[0]-.198,tip[1]-.173,tip[2]+.289]],colours[4],.018);
         }
@@ -162,8 +167,14 @@ function outcrop(m,t,s,lod){
         const k=Math.round(n*(chunks===1?.574:.207+.56*i/(chunks-1)));
         const pt=rows[k][3];
         const gem=id==='gem_rock';
-        nugget(m,t,i,vein,pt,gem?.121:chunks>3?.098:.148,gem?.181+i*.052:id==='obsidian_vein'?.191:.138,lod);
+        const size=gem?i===1?.133:.094:chunks>3?.084:.121+.032*Math.sin(5.172+i*2.061);
+        nugget(m,t,i,vein,pt,size,gem?i===1?.256:.158:id==='obsidian_vein'?.191:.153,lod);
+        if(!lod&&gem&&i===1)nugget(m,t,i,vein,split(rows[k-1][3],rows[k][3],.431),.052,.137,lod);
       }
+    }
+    if(centre&&id==='gold_rock'&&!lod){
+      nugget(m,t,2,pigment,rows[9][5],.117,.147,lod);
+      nugget(m,t,3,pigment,rows[6][2],.068,.107,lod);
     }
     if(centre&&id==='jade_seam'&&!lod){
       for(const k of [2,7]) {
@@ -193,6 +204,6 @@ function outcrop(m,t,s,lod){
 export function ridges(m,t,lod) {
   const profile=beds[t.id];
   if(!profile)return false;
-  m.group(0,0,0,.088+(.5-t.turn)*.232,()=>outcrop(m,t,profile,lod));
+  m.group(0,0,0,.343+(.5-t.turn)*.49,()=>outcrop(m,t,profile,lod));
   return true;
 }

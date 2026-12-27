@@ -1,12 +1,21 @@
 import { sides, corners, base, stairs, plank, roof, templeRoof, pillar, archWindow, panes, lantern,
   cream, white, sand, clay, brick, red, teak, wood, gold, brass, sea, jade, steel, glass, navy, ochre,
   stone, ink, cedar, badge, loop, crate, bead, rosette, blossom, plantPot, leaf } from './masonry.js';
+import { finish as F, surface } from '../../preview-3d/surfaces.js';
+import { courses, mix } from '../../preview-3d/carpentry.js';
 import { rail, hull, awning, basket, cask } from './trade.js';
 
 export function wheel(m,x,y,z,r,c=teak) {
-  loop(m,x,y,z,r,r,.031,c,13);
+  const n=m.coarse===2?12:22;
+  m.group(x,y,z,0,()=>{
+    surface(m,F.matte,()=>m.lathe([[-.036,r-.019,r-.019,c],[-.031,r+.013,r+.013],
+      [0,r+.032,r+.032],[.029,r+.021,r+.021],[.036,r-.017,r-.017],[-.036,r-.019,r-.019]],n,true));
+    if(m.coarse!==2)surface(m,F.bronze,()=>m.lathe([[-.032,r-.031,r-.031,gold],
+      [.036,r-.031,r-.031],[.036,r-.014,r-.014]],n,true));
+  },1,1.571);
   bead(m,x,y,z,r*.169,brass);
-  for(let i=0;i<4;i++)m.group(x,y,z,0,()=>m.box(0,0,0,.033,r*1.99,.027,gold),1,0,i*.7854);
+  const spokes=m.coarse===2?4:8;
+  for(let i=0;i<spokes;i++)m.group(x,y,z,0,()=>m.box(0,0,0,.018,r*1.97,.022,gold),1,0,i*Math.PI/spokes);
 }
 export function cycle(m,x,y,z,made=false,colour=null) {
   m.group(x,y,z,.138,()=>{
@@ -396,20 +405,63 @@ function mill(m,t) {
   },1,0,-.482*t);
 }
 const frameWood=i=>i%2?wood:teak;
+// Melaka's flower trishaw. The canopy fabric sags between its ribs and
+// the bouquet wraps around the carriage and side rails.
 function trishaw(m,p) {
   cycle(m,.429,0,-.317,true);
-  m.box(-.388,.462,.282,1.197,.139,.846,brass);
-  m.block(-.388,.734,.161,1.017,.476,.482,red);
-  m.block(-.388,.796,.331,.94,.286,.327,gold);
-  for(const d of sides) {
-    wheel(m,-.388+.62*d,.353,.486,.311);
-    m.rod(-.389+.46*d,.443,.097,-.389+.46*d,1.56,.084,.039,brass,6);
-  }
-  m.group(-.381,1.493,.218,0,()=>{
-    m.ellipsoid(0,0,0,.869,.267,.649,gold,11,5);
-    if(!p.lod) for(let i=0;i<15;i++)blossom(m,.811*Math.sin(i*.419),0,.603*Math.cos(i*.419),.128,i%2?red:0xff83b1);
+  m.group(-.388,0,.213,0,()=>{
+    courses(m,0,0,[[.292,1.036,.733,.133,brass],[.364,1.212,.809,.156,red],
+      [.507,1.169,.852,.151,0xad282b],[.55,1.184,.879,.164,gold]],3);
+    surface(m,F.leather,()=>{
+      m.ellipsoid(0,.551,.059,.545,.136,.338,0xffb229,15,7);
+      m.group(0,.878,-.242,0,()=>m.ellipsoid(0,0,0,.56,.412,.152,red,16,7),1,-.257);
+      m.ellipsoid(0,.932,-.129,.448,.261,.084,0xffae26,14,7);
+    });
+    for(const d of sides) {
+      wheel(m,.58*d,.349,.356,.311);
+      m.rod(.469*d,.441,-.166,.461*d,1.559,-.141,.035,brass,6);
+      m.curve([[.518*d,.498,.305,.03,brass],[.492*d,.813,.278,.032],
+        [.483*d,.879,.073,.047,gold],[.469*d,.872,-.181,.041]],7);
+      if(!p.lod)for(let i=0;i<5;i++)blossom(m,.516*d,.812+i*.153,-.095,.112,i%2?red:0xff839f);
+    }
+    if(!p.lod)for(let j=-2;j<=2;j++)bead(m,j*.143,.89,-.041,.021,brass);
+    const point=(a,t,u=0)=>{
+      const l=t*(1-.026*u);
+      return [.863*Math.sin(a)*l,1.792-.263*t*t-.058*t*u,.614*Math.cos(a)*l];
+    };
+    const n=p.lod?8:14,k=2*Math.PI/n;
+    surface(m,F.cloth,()=>{
+      for(let i=0;i<n;i++){
+        const a=k*i,c=i%2?0xffd441:0xffbb34;
+        for(let j=0;j<4;j++){
+          const t=j/4,b=(j+1)/4;
+          const fold=point(a+k*.5,t,1),edge=point(a+k*.5,b,1);
+          m.quad(point(a,t),point(a,b),edge,fold,mix(c,cream,.11));
+          m.quad(fold,edge,point(a+k,b),point(a+k,t),c);
+        }
+        if(p.lod)continue;
+        const l=point(a,1),r=point(a+k,1),b=point(a+k*.5,1,1);
+        m.tri(l,r,[b[0],b[1]-.057,b[2]],0xe77c2f);
+      }
+    });
+    for(let j=0;j<n;j++){
+      const a=j*k,b=point(a,1);
+      if(!p.lod){
+        m.curve([[0,1.797,0,.009,brass],[...point(a,.56),.011],[...b,.012]],5);
+        leaf(m,...b,a,.177,0x358440,-.56);
+      }
+      if(!p.lod||!(j%2))blossom(m,...b,.119,j%3?0xfb526a:0xffacbe);
+    }
+    bead(m,0,1.807,0,.054,gold);
+    for(let j=-4;j<=4;j++){
+      const x=.127*j,y=.429+.246*Math.pow(j/4,2);
+      if(!p.lod){
+        leaf(m,x,y,.482,j*.65,.152,0x34815a,.263);
+        blossom(m,x-.028,y+.144,.507,.104,j%3?0xc71f48:0xff9aac);
+      }
+      blossom(m,x,y,.528,.118,j%3?0xec1072:0xff9386);
+    }
   });
-  for(let j=-3;j<=3;j++)blossom(m,-.388+.143*j,.589,.703,.132,j%2?red:0xff70ae);
 }
 
 export function quarters(role,village,i) {

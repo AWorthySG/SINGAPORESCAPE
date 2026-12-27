@@ -1,3 +1,4 @@
+import { landscape } from '../../preview-3d/landscape.js';
 import { lifePaint } from './life.js';
 import { painted } from './palette.js';
 
@@ -15,8 +16,10 @@ export function fieldArt(o) {
   if(o.art==='obj-palm'||o.art==='obj-leaning_palm')return o.art.slice(4);
   return id;
 }
-export function paintSite(m,o,draw) {
-  return painted(m,lifePaint[fieldArt(o)]||lifePaint[o.objId],draw);
+export function paintSite(m,o,draw,moving=false) {
+  const tones=lifePaint[fieldArt(o)]||lifePaint[o.objId];
+  if(moving)return painted(m,tones,draw);
+  return landscape(m,o.def?.type,()=>painted(m,tones,draw));
 }
 
 // A workshop or building descriptor has a scale at index 3. A field has
@@ -25,10 +28,11 @@ export function illustrate(o,spec,building=false) {
   if(!spec)return spec;
   const key=fieldArt(o);
   const palette=lifePaint[key]||lifePaint[o.objId];
-  if(!palette)return spec;
   const i=building?4:3,bake=spec[0],move=spec[i+1];
   const result=spec.slice();
-  result[0]=m=>painted(m,palette,()=>bake(m));
+  const material=building?'town':o.def.type;
+  result[0]=m=>landscape(m,material,()=>painted(m,palette,()=>bake(m)));
+  if(!palette)return result;
   result[i]=key+'/'+(spec[i]??'');
   if(move)result[i+1]=(m,t,...args)=>painted(m,palette,()=>move(m,t,...args));
   return result;

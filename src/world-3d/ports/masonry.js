@@ -1,5 +1,9 @@
 // Draw the sides and roofs too. The same street can be seen from either end
 // and at a steep pitch. World units are tiles, with the front door at +Z.
+import { courses, facing, mix, windowLight } from '../../preview-3d/carpentry.js';
+import { pitched } from '../../preview-3d/roofing.js';
+import { finish as F, surface } from '../../preview-3d/surfaces.js';
+
 export { plank, crate, blossom, leaf, rosette, bead, loop, badge, shade, bench, plantPot } from '../field/details.js';
 export const cream=0xffedcc,white=0xfff8e7,plaster=0xffce8e,sand=0xca925b,clay=0xd04a2f,
   brick=0x9d3631,ochre=0xdd7b2f,red=0xe33531,teak=0x57302b,wood=0x954527,cedar=0xba7134,
@@ -10,8 +14,18 @@ export function corners(w,d,fn) {
   for(const i of sides)for(const j of sides)fn(w*i*.5,d*j*.5,i,j);
 }
 export function base(m,w,d,c=paver) {
-  m.box(0,.051,0,w,.12,d,c);
-  m.box(0,.131,0,w-.086,.06,d-.091,cream);
+  const r=Math.min(.163,w*.09,d*.125);
+  courses(m,0,0,[[-.01,w-.051,d-.039,r,c],[.081,w,d,r,c],
+    [.107,w-.021,d-.022,r,mix(c,cream,.58)],[.145,w-.065,d-.077,r*.95,cream],
+    [.161,w-.097,d-.107,r*.81,mix(cream,c,.136)]],m.coarse===2?1:3);
+  if(m.coarse===2||w<1.35||d<.75)return;
+  const seam=mix(c,cream,.47),n=Math.max(3,Math.round(w/.304));
+  for(const s of sides){
+    const z=s*(d*.5-.184);
+    for(let j=1;j<n;j++)m.box(w*(j/n-.5),.163,z,.012,.005,.227,seam);
+    m.box(0,.163,z-s*.113,w-.239,.005,.012,seam);
+    for(let i=0;i<5;i++)m.box(s*(w*.5-.184),.164,s*(d*.214-.069*i),.147,.006,.033,seam);
+  }
 }
 export function stairs(m,x,z,w,h,c=stone,n=4,step=.135) {
   for(let i=n;i>0;i--){
@@ -24,31 +38,10 @@ export function stairs(m,x,z,w,h,c=stone,n=4,step=.135) {
 // One watertight pitched roof with a shortened ridge. Raised ribs catch
 // the sunset. Tile courses can be skipped on distant market rows.
 export function roof(m,y,w,d,h,col=clay,edge=brick,hip=.22,lod=false) {
-  const r=w*(1-hip)*.5,a=w*.5,b=d*.5;
-  const peak=y+h;
-  m.box(0,y-.026,0,w+.021,.093,d+.013,edge);
-  for(const s of sides) {
-    const l=[-a*s,y,b*s],f=[a*s,y,b*s],u=[r*s,peak,0],v=[-r*s,peak,0];
-    m.quad(l,f,u,v,col);
-    m.tri(f,[a*s,y,-b*s],u,col);
-    if(hip>.01)for(const q of sides)m.rod(a*q,y+.031,b*s,r*q,peak+.026,0,.044,edge,6);
-    if(!lod){
-      const n=Math.max(3,Math.round(w/.279));
-      for(let j=1;j<n;j++){
-        const t=(j/n-.5)*2;
-        m.rod(a*t,y+.008,b*s,r*t,peak+.009,0,.018,edge,5);
-      }
-      for(let j=1;j<4;j++){
-        const t=j*.251,span=a+(r-a)*t;
-        m.box(0,y+t*h+.003,b*s*(1-t),span*1.998,.026,.029,edge);
-      }
-    }
-  }
-  if(r>.08) m.rod(-r-.064,peak+.016,0,r+.064,peak+.016,0,.061,edge,8);
-  else m.frustum(0,peak+.045,0,.071,.011,.142,edge,8);
+  pitched(m,y,w,d,h,col,edge,hip,lod);
 }
 export function templeRoof(m,y,w,d,h,col,trim,lod) {
-  roof(m,y,w,d,h,col,trim,.38,lod);
+  pitched(m,y,w,d,h,col,trim,.38,lod,Math.min(h*.281,.114));
   for(const s of sides) {
     m.rod(-.47*w,y+.093,s*d*.5,.47*w,y+.093,s*d*.5,.024,trim,5);
     for(const b of sides){
@@ -60,45 +53,104 @@ export function templeRoof(m,y,w,d,h,col,trim,lod) {
 }
 
 export function pillar(m,x,z,foot,h,r,c,trim=cream,round=true) {
-  if(round)m.frustum(x,foot+h*.5,z,r,r*.856,h,c,8);
-  else m.box(x,foot+h*.5,z,r*2,h,r*2,c);
-  for(const y of [foot+.058,foot+h-.057])m.box(x,y,z,2.608*r,.112,2.608*r,trim);
+  if(h<=0)return;
+  const cap=Math.min(h*.18,r*1.54,.126);
+  if(m.coarse===2&&r<.082) {
+    if(round)m.frustum(x,foot+h*.5,z,r,r*.919,h,c,5);
+    else m.box(x,foot+h*.5,z,r*2,h,r*2,c);
+    return;
+  }
+  if(round&&m.coarse!==2){
+    m.group(x,foot,z,0,()=>{
+      m.lathe([[0,0,0,trim],[0,1.26*r,1.26*r,trim],[cap*.52,1.23*r,1.23*r],
+        [cap,.941*r,.941*r,c],[h-cap,.818*r,.818*r,trim],[h-cap*.59,1.1*r,1.1*r],
+        [h-cap*.19,1.327*r,1.327*r],[h,1.327*r,1.327*r],[h,0,0]],8,true);
+    });
+  } else {
+    if(round)m.frustum(x,foot+h*.5,z,r,r*.856,h,c,7);
+    else m.box(x,foot+h*.5,z,r*2,h,r*2,c);
+    for(const y of [foot+cap*.5,foot+h-cap*.5])m.box(x,y,z,2.54*r,cap,2.54*r,trim);
+  }
 }
 
-export function archWindow(m,x,y,z,w,h,c=navy,rim=cream,door=false,lod=false) {
-  const r=w*.5,curve=Math.min(r*.927,h*.409);
+export function archWindow(m,x,y,z,w,h,c=navy,rim=cream,door=false,lod=false,pointed=false) {
+  const r=w*.5,curve=Math.min(r*(pointed?1.46:.927),h*.47);
   const s=y+h-curve;
   // Front half of an inset arch with a separate reveal.
-  m.box(x,y+(h-curve)*.5,z,w,h-curve,.042,c);
-  for(let i=0;i<8;i++){
-    const a=i*Math.PI*.125,b=(i+1)*Math.PI*.125;
-    const foot=[x+Math.cos(a)*r,s+Math.sin(a)*curve,z+.022];
-    const top=[x+Math.cos(b)*r,s+Math.sin(b)*curve,z+.022];
+  if(lod)facing(m,x,y+(h-curve)*.5,z+.022,w,h-curve,c);
+  else {
+    m.box(x,y+(h-curve)*.5,z,w,h-curve,.042,door?c:ink);
+    if(!door)windowLight(m,x,y+(h-curve)*.5,z+.024,w,h-curve,c,w>.23);
+  }
+  const cap=(t,dr,dz)=>{
+    const u=Math.cos(t);
+    const v=Math.sin(t)*(pointed?1-.456*Math.abs(u):1);
+    return [x+u*(r+dr),s+v*(curve+dr),z+dz];
+  };
+  const n=lod?6:pointed?12:8;
+  for(let i=0;i<n;i++){
+    const a=i*Math.PI/n,b=(i+1)*Math.PI/n;
+    const foot=cap(a,0,.022),top=cap(b,0,.022);
     m.tri([x,s,z+.022],foot,top,c);
-    if(!lod)m.rod(...foot,...top,.031,rim,5);
+    if(!lod){
+      const outer=t=>cap(t,.035,.057);
+      const inner=t=>cap(t,0,.057);
+      m.quad(foot,top,inner(b),inner(a),mix(rim,ink,.27));
+      m.quad(inner(a),inner(b),outer(b),outer(a),i%2?rim:mix(rim,cream,.32));
+      if(pointed)m.quad(outer(a),outer(b),cap(b,.053,.029),cap(a,.053,.029),mix(rim,brass,.46));
+      if(!door&&i%2===0)m.tri([x,s,z+.026],inner(a),inner(a+.035),rim);
+    }
   }
   if(lod)return;
   for(const d of sides)m.box(x+d*r,y+(h-curve)*.5,z+.031,.057,h-curve,.071,rim);
   m.box(x,y,z+.036,w+.101,.047,.089,rim);
-  if(!door) {
+  if(door){
+    facing(m,x,y+(h-curve)*.5,z+.026,.016,h-curve,mix(c,ink,.62));
+    if(w>.21)for(const a of sides){
+      facing(m,x+a*w*.239,y+h*.348,z+.027,w*.316,h*.459,mix(c,cream,.13));
+      m.frustum(x+a*.027,y+h*.391,z+.045,.014,.016,.047,brass,5);
+    }
+  }else{
     m.box(x,y+h*.463,z+.029,.029,h*.908,.046,rim);
     m.box(x,s,z+.034,w,.033,.048,rim);
   }
 }
 export function panes(m,x,y,z,w,h,tint,trim,lod=false) {
-  m.box(x,y,z,w,h,.041,tint);
+  const timber=tint===wood||tint===teak||tint===cedar;
+  m.box(x,y,z,w,h,.041,ink);
+  if(timber)facing(m,x,y,z+.023,w,h,tint);
+  else windowLight(m,x,y,z+.023,w,h,tint,!lod&&w>.215&&h>.231);
   if(lod)return;
-  m.box(x,y,z+.034,.031,h,.032,trim);
-  m.box(x,y+.198*h,z+.036,w,.032,.046,trim);
-  m.box(x,y-.5*h,z+.046,w+.082,.064,.088,trim);
+  const bar=Math.min(w*.104,h*.133,.032);
+  if(timber&&h>.204)for(let i=-2;i<=2;i++)
+    facing(m,x,y+i*h*.162,z+.029,w*.91,.041*h,mix(tint,ink,.32));
+  m.box(x,y,z+.034,bar,h,.032,trim);
+  m.box(x,y+.198*h,z+.036,w,bar,.046,trim);
+  m.box(x,y-.5*h,z+.046,w+bar*2.4,bar*1.57,.081,trim);
+  if(w>.29&&h>.27){
+    for(const a of sides)m.box(x+a*w*.5,y,z+.034,bar*.76,h,.052,trim);
+    m.box(x,y+h*.5,z+.049,w+bar*1.8,bar*.9,.084,trim);
+  }
 }
 
 export function dome(m,x,y,z,r,c,finial=gold) {
   m.group(x,y,z,0,()=>{
-    m.lathe([[0,.886,.886,brass],[.076,.926,.926,finial],[.164,.875,.875,c],
-      [.374,1,1,c],[.666,.897,.897,c],[.971,.602,.602,c],[1.183,.197,.197,finial],
-      [1.292,.076,.076,finial],[1.574,0,0]],14,true);
-    m.ellipsoid(0,1.431,0,.105,.112,.106,finial,8,5);
+    const near=m.coarse!==2&&r>.227;
+    surface(m,c===gold||c===0xe5bd4c?F.bronze:F.glaze,()=>{
+      if(!near) {
+        m.lathe([[0,.87,.87,brass],[.143,.906,.906,c],[.441,1,1],
+          [.821,.792,.792],[1.152,.249,.249,finial],[1.45,0,0]],m.coarse===2?7:10,true);
+        return;
+      }
+      m.lathe([[0,0,0,brass],[0,.886,.886],[.076,.926,.926,finial],[.136,.887,.887,c],
+        [.283,.974,.974],[.408,1,1],[.561,.975,.975],[.747,.882,.882],[.921,.68,.68],
+        [1.064,.394,.394],[1.183,.197,.197],[1.286,.08,.08,finial],[1.312,0,0]],near?22:11,true);
+    });
+    if(near)surface(m,F.bronze,()=>{
+      m.lathe([[1.201,.19,.19,brass],[1.27,.162,.162,finial],[1.32,.049,.049],
+        [1.474,.043,.043],[1.58,0,0]],8,true);
+      m.ellipsoid(0,1.402,0,.097,.099,.097,finial,9,6);
+    });
   },r);
 }
 export function dial(m,x,y,z,r,bg=cream,frame=brass) {

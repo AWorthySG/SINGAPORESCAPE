@@ -106,10 +106,10 @@ export class Instances {
     this.qty=0;
     this.bakeSteps=true;
   }
-  put(key,draw,x,y,z,yaw=0,scale=1,lean=0,cut=0,phase=0,sample=null) {
+  put(key,draw,x,y,z,yaw=0,scale=1,lean=0,cut=0,phase=0,sample=null,reduced=false) {
     const {gl,items,bake,view}=this;
     const dx=view.x-x,dz=view.z-z;
-    const far=dx*dx+dz*dz>(this.compact?88:180);
+    const far=reduced||dx*dx+dz*dz>(this.compact?88:180);
     let id=far?'far/'+key:key;
     // Limit the cost of turning towards an entire new crowd. Learn one
     // stride per frame. Reuse the neutral model until a slot is free.

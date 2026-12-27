@@ -7,6 +7,13 @@ const PRESETS = {
   combat: ['Combat', 105, 90, 100],
   life: ['Life skills', 95, 90, 90],
 };
+// Start the wide 3D view a step smaller. A saved slider value wins, and
+// Reset preset uses exactly the defaults shown in the layout editor.
+function preset(size, key) {
+  const [, scale, map, opacity] = PRESETS[key];
+  const reduction = size.startsWith('3D') && innerWidth >= 1024 && innerHeight > 600 ? 10 : 0;
+  return { scale: scale - reduction, map: map - reduction, opacity, compact: key === 'life', anchors: {} };
+}
 const PIECES = {
   'centre-hud': 'Action bar',
   'minimap-panel': 'Minimap & travel',
@@ -26,7 +33,8 @@ function readLayout(size) {
   let data;
   try { data = JSON.parse(localStorage.getItem(KEY + size)); } catch { /* Defaults on first use. */ }
   const profiles = {};
-  for (const [key, [, scale, map, opacity]] of Object.entries(PRESETS)) {
+  for (const key of Object.keys(PRESETS)) {
+    const { scale, map, opacity } = preset(size, key);
     const raw = data?.profiles?.[key], anchors = {};
     for (const id of Object.keys(PIECES)) {
       const point = raw?.anchors?.[id];
@@ -83,7 +91,7 @@ function dockRegions(dock) {
   if (!base) return [];
   const bands = [
     ['hp-bar', 'combat-resources', 'auto-seg', 'quick-slot'],
-    ['ability-buttons', 'life-actions', 'desktop-combat', 'desk-bar'],
+    ['ability-buttons', 'life-actions', 'desktop-combat', 'desk-bar', 'fold-tray'],
   ];
   return bands.map(ids => {
     const controls = ids.map(id => boxOf(document.getElementById(id))).filter(Boolean);
@@ -98,7 +106,8 @@ export function installDeskLayout(ui) {
   const root = document.getElementById('game-root'), media = window.matchMedia(QUERY);
   if (!root) return;
   const pieces = Object.keys(PIECES).map(id => document.getElementById(id)).filter(Boolean);
-  let size = bucket(), state = readLayout(size), editor = null, queued = false;
+  const wide = () => innerWidth >= 1024 && innerHeight > 600;
+  let size = bucket(), wasWide = wide(), state = readLayout(size), editor = null, queued = false;
   const panel = document.getElementById('sidepanel');
   const combo = document.getElementById('manual-combo');
   const pause = document.getElementById('auto-pause');
@@ -117,30 +126,45 @@ export function installDeskLayout(ui) {
     const occupied = [];
     const p = current(), boxes = {};
     // Read all the geometry together. No measurements run on game frames.
-    const protectedBoxes = [panel, document.getElementById('desk-stats-pin'), document.getElementById('wave-hud'),
-      ...(spatial ? [combo, pause] : [])]
+    const protectedBoxes = [panel, document.getElementById('desk-stats-pin'), document.getElementById('wave-hud')]
       .map(boxOf).filter(Boolean);
     if (spatial) occupied.push(...protectedBoxes);
+    // Both prompts sit inside the action bar. At 90% scale their 8px
+    // margin is only 7.2 screen pixels, so collision avoidance would
+    // otherwise move the whole bar away from its own children. Reserve
+    // their final positions for the log and plates once the dock is set.
+    const prompts = spatial ? [combo, pause].map(boxOf).filter(Boolean) : [];
+    const reservePrompts = (dx, dy) => {
+      for (const rect of prompts) {
+        const box = { ...rect, x: rect.x + dx, y: rect.y + dy };
+        protectedBoxes.push(box);
+        occupied.push(box);
+      }
+    };
     const moving = [];
     for (const el of pieces) {
       const id = el.id, rect = boxOf(el);
       if (!rect) continue;
+      const screenX = rect.x, screenY = rect.y;
       const zoom = el.currentCSSZoom || parseFloat(getComputedStyle(el).zoom) || 1;
       rect.x -= +(el.dataset.deskX || 0) * zoom;
       rect.y -= +(el.dataset.deskY || 0) * zoom;
       const pos = p.anchors[id];
-      if (pos || id === 'desk-effects' || el.style.getPropertyValue('--desk-size')) moving.push({ id, el, rect, pos, zoom });
-      else {
+      if (pos || id === 'desk-effects' || el.style.getPropertyValue('--desk-size')) {
+        moving.push({ id, el, rect, pos, zoom, screenX, screenY });
+      } else {
         boxes[id] = rect;
         protectedBoxes.push(rect);
+        if (id === 'centre-hud') reservePrompts(0, 0);
       }
     }
-    for (const { id, el, rect, pos, zoom } of moving) {
+    for (const { id, el, rect, pos, zoom, screenX, screenY } of moving) {
       const x = pos ? pos.x * (innerWidth - rect.w) : rect.x;
       const y = pos ? pos.y * (innerHeight - rect.h) : rect.y;
-      const box = freeSpot(bounds(x, y, rect.w, rect.h), protectedBoxes);
+      const box = el === dock && !pos ? rect : freeSpot(bounds(x, y, rect.w, rect.h), protectedBoxes);
       boxes[id] = box;
       protectedBoxes.push(box);
+      if (id === 'centre-hud') reservePrompts(box.x - screenX, box.y - screenY);
       const dx = (box.x - rect.x) / zoom, dy = (box.y - rect.y) / zoom;
       el.dataset.deskX = String(dx);
       el.dataset.deskY = String(dy);
@@ -189,13 +213,15 @@ export function installDeskLayout(ui) {
     schedule();
     ui.lane?.placeSoon?.();
   }
+  ui.resizeDesktopHUD = schedule;
   if (typeof ResizeObserver === 'function') {
     const resize = new ResizeObserver(schedule);
     for (const el of [...pieces, panel, combo, pause, document.getElementById('minimap-dock')]) if (el) resize.observe(el);
   }
   function screenChanged() {
     const next = bucket();
-    if (!media.matches || size !== next) {
+    if (!media.matches || size !== next || wasWide !== wide()) {
+      wasWide = wide();
       editor?.cancel();
       size = next;
       state = readLayout(size);
@@ -208,6 +234,8 @@ export function installDeskLayout(ui) {
   ui.openDeskLayout = () => {
     if (!media.matches || editor) return;
     const original = JSON.stringify(state);
+    const folds = wide() && root.classList.contains('world-3d') && !root.classList.contains('pvp-scene')
+      ? ui.editWorldFolds : null;
     editor = makeEditor(size, state, apply, saved => {
       editor = null;
       if (saved) {
@@ -215,7 +243,7 @@ export function installDeskLayout(ui) {
         catch { ui.game.msg('Your HUD changes will last for this visit. Browser storage is unavailable.', 'system'); }
       } else state = JSON.parse(original);
       apply();
-    });
+    }, folds);
     apply();
   };
   apply();
@@ -223,7 +251,7 @@ export function installDeskLayout(ui) {
 
 // The transparent dialog keeps play controls inert without reparenting or
 // cloning them. A missing target can still be positioned using its guide.
-function makeEditor(size, state, apply, finish) {
+function makeEditor(size, state, apply, finish, folds) {
   const dialog = document.createElement('dialog');
   dialog.id = 'desk-arrange';
   dialog.setAttribute('aria-labelledby', 'desk-arrange-title');
@@ -234,12 +262,18 @@ function makeEditor(size, state, apply, finish) {
     ${Object.entries({ scale: 'HUD size', map: 'Map size', opacity: 'Opacity' }).map(([key, name]) =>
       '<label>' + name + '<input data-range="' + key + '" type="range" step="5" min="' + (key === 'opacity' ? 50 : 75) + '" max="' + (key === 'opacity' ? 100 : 150) + '"><output></output></label>').join('')}
     <label class="desk-check"><input type="checkbox"> Compact spacing</label>
+    ${folds ? `<fieldset class="desk-folds">
+      <legend>Show on the 3D HUD</legend>
+      <button type="button" data-all="fold">Fold all</button>
+      <button type="button" data-all="show">Show all</button>
+    </fieldset>` : ''}
     <p>Drag a frame or focus it and use the arrow keys. Hold Shift for larger steps. Dashed frames mark hidden panels.</p>
     <footer><button data-reset>Reset preset</button><button data-cancel>Cancel</button><button data-save>Save</button></footer>
   </section>`;
   document.body.appendChild(dialog);
   const find = s => dialog.querySelector(s);
   const profile = find('select'), compact = find('[type=checkbox]'), sliders = dialog.querySelectorAll('[data-range]');
+  const finishFolds = folds ? folds(find('.desk-folds')) : null;
   const current = () => state.profiles[state.selected];
   const sync = () => {
     profile.value = state.selected;
@@ -259,13 +293,13 @@ function makeEditor(size, state, apply, finish) {
   };
   find('[data-move]').onclick = () => dialog.classList.toggle('tools-right');
   find('[data-reset]').onclick = () => {
-    const [, scale, map, opacity] = PRESETS[state.selected];
-    state.profiles[state.selected] = { scale, map, opacity, compact: state.selected === 'life', anchors: {} };
+    state.profiles[state.selected] = preset(size, state.selected);
     sync();
   };
   const close = save => {
     dialog.close();
     dialog.remove();
+    finishFolds?.(save);
     finish(save);
   };
   find('[data-cancel]').onclick = () => close(false);

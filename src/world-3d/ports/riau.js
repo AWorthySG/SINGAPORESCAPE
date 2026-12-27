@@ -1,3 +1,4 @@
+import { crescent, domeTiles, minaret } from './spires.js';
 import { batamDeck,bridgeTraffic,gonggongSteps,libraryDetails,rig,dancer } from './crafts.js';
 import { sides, corners, base, stairs, pillar, archWindow, panes, roof, bead, badge, dome, plank,
   cream, red, white, plaster, clay, brick, teak, wood, gold, brass, sea, jade, glass, navy, stone,
@@ -29,62 +30,77 @@ function crossing(m,p) {
   m.block(0,.031,0,4.927,.073,2.61,0x3296b5,.034);
   for(let j=-4;j<=4;j++)m.box(j*.503,.082,1.009-.126*(j%2),.321,.023,.061,0x70c9d9);
 }
-function minaret(m,x,z,c,r,h,tall=false){
-  m.group(x,.121,z,0,()=>{
-    m.box(0,.58,0,.131,1.152,.132,c);
-    for(let j=1;j<3;j++)m.frustum(0,j*.486,0,.131,.128,.064,gold,8);
-    m.box(0,.882,.061,.043,.489,.029,jade);
-    if(tall){
-      m.frustum(0,1.177,0,.119,.074,.066,brass,8);
-      m.frustum(0,1.286,0,.094,.016,.172,clay,8);
-    } else dome(m,0,1.141,0,.106,r);
-  },h/1.282);
-}
 function masjid(m,p) {
   const batam=p.town==='batam',riau=p.town==='tanjung_pinang';
-  const wall=riau?0xffcc3f:cream,trim=batam?brick:jade,cap=riau?0xe5bd4c:jade;
+  const wall=riau?0xffce3a:cream,trim=batam?0xdbac86:jade,cap=riau?0xe5bd4c:jade;
   base(m,3.978,2.874,riau?brass:stone);
   const xx=batam?-.291:0;
   m.group(xx,0,0,0,()=>{
-    const w=batam?2.923:3.123;
-    m.box(0,.797,-.238,w,1.219,1.768,wall);
+    const w=batam?2.923:3.123,accent=batam?brick:gold;
+    // The colonnade has a sheltered walk, deep entrances and an outer
+    // parapet. Its raised centre ends below the four pitches at Batam.
+    m.box(0,.806,-.238,w,1.287,1.768,wall);
+    m.box(0,.213,-.214,w+.264,.119,2.051,trim);
+    m.box(0,.287,-.212,w+.211,.042,2.012,wall);
     for(const d of sides) {
-      m.box(d*(w-.206)*.5,.847,-.22,.398,1.288,1.927,wall);
+      m.box(d*(w-.206)*.5,.855,-.22,.398,1.253,1.927,wall);
       m.group(0,0,0,d>0?0:Math.PI,()=>{
+        const z=d>0?.667:1.138;
         for(let j=-3;j<=3;j++) {
-          const x=j*.393,z=d>0?.741:1.138;
-          archWindow(m,x,.351,z,.267,.762,navy,trim,true,p.lod);
-          if(j<3)pillar(m,x+.192,z+.026,.239,1.046,.041,wall,trim);
+          const x=j*.393;
+          if(d<0||Math.abs(j)>1)archWindow(m,x,.31,z,.258,.854,navy,trim,false,p.lod,true);
+          if(j<3)pillar(m,x+.196,z+(d>0?.205:.051),.214,1.197,.045,wall,trim);
         }
+        m.box(0,1.263,z+.078,w+.155,.057,d>0?.38:.248,trim);
+      });
+      m.group(d*(w*.5+.101),0,-.22,d*1.571,()=>{
+        for(let j=-1;j<=1;j++)archWindow(m,.47*j,.355,0,.276,.778,sea,trim,false,p.lod,true);
       });
     }
+    m.box(0,1.429,-.147,w+.274,.144,2.178,trim);
+    m.box(0,1.502,-.147,w+.315,.044,2.186,wall);
+    m.box(0,1.535,-.147,w+.194,.049,2.066,accent);
+    const porch=batam?1.586:1.911;
+    m.box(0,(porch+.279)/2,.795,1.111,porch-.279,.636,wall);
+    archWindow(m,0,.332,1.118,.643,1.222,navy,trim,true,p.lod,true);
     for(const d of sides) {
-      m.group(d*(w*.5+.1),0,-.22,d*1.571,()=>{
-        for(let j=-1;j<=1;j++)archWindow(m,.47*j,.388,0,.241,.728,sea,trim,true,p.lod);
-      });
+      pillar(m,.463*d,1.128,.241,porch-.271,.071,wall,trim);
+      if(!p.lod&&batam) {
+        const corners=[[0,1.733,1.201],[.566*d,1.299,1.201],[.568*d,1.294,1.082],[0,1.728,1.082]];
+        m.quad(corners[0],corners[1],[.437*d,1.293,1.201],[0,1.599,1.201],cream);
+        m.quad(...corners,wall);
+        plank(m,0,1.744,1.205,.566*d,1.309,1.205,.052,.066,trim);
+        m.quad([0,1.597,1.201],[.424*d,1.296,1.201],[.424*d,1.296,1.117],[0,1.597,1.117],trim);
+      }
     }
-    m.box(0,1.411,-.147,w+.274,.144,2.178,trim);
-    m.box(0,1.143,.807,1.114,1.526,.611,wall);
-    archWindow(m,0,.318,1.13,.682,1.167,navy,trim,true);
-    for(const d of sides) pillar(m,.454*d,1.129,.241,1.461,.067,wall,trim);
+    if(!batam) {
+      m.box(0,1.846,.81,1.269,.168,.783,trim);
+      m.box(0,1.928,.81,1.323,.066,.791,wall);
+      if(!p.lod)for(let j=-5;j<=5;j++)m.box(.108*j,1.848,1.224,.061,.068,.031,gold);
+      if(!riau)dome(m,0,1.943,.817,.316,jade);
+    }
     stairs(m,0,1.171,.958,.358,stone,3,.124);
     if(batam){
-      m.group(0,0,-.068,0,()=>roof(m,1.599,3.46,2.829,1.477,clay,brick,1,p.lod));
-      m.group(0,0,-.068,0,()=>roof(m,2.163,2.327,1.843,1.001,clay,brick,1,true));
+      m.group(0,0,-.068,0,()=>{
+        roof(m,1.615,3.46,2.829,1.42,clay,brick,1,p.lod);
+        roof(m,2.164,2.268,1.854,.988,0xe0693b,brick,1,p.lod);
+        m.frustum(0,3.201,0,.065,.018,.163,gold,8);
+        if(!p.lod)crescent(m,3.268,.142);
+      });
     }else {
       dome(m,0,1.565,-.209,.778,cap);
       for(const d of sides) {
-        dome(m,1.103*d,1.493,-.053,.386,cap);
-        if(riau&&d===1)for(let j=-1;j<=1;j++)dome(m,.476*j,1.928,.756,.229,cap);
+        dome(m,1.103*d,1.553,-.053,.386,cap);
+        if(riau) {
+          dome(m,1.086*d,1.548,.593,.304,cap);
+          if(d===1)for(let j=-1;j<=1;j++)dome(m,.459*j,1.964,.772,.221,cap);
+        }
       }
-      if(!riau)for(let i=0;i<14;i++)m.group(0,1.574,-.209,.449*i,()=>{
-        m.rod(0,.282,.758,.162,.517,.677,.015,gold,5);
-        m.rod(0,.282,.758,-.154,.517,.677,.015,gold,5);
-      });
+      if(!p.lod&&!riau)domeTiles(m,0,1.565,-.209,.778);
     }
   });
-  if(batam)minaret(m,1.741,-.357,cream,gold,3.42,true);
-  else corners(3.307,1.946,(x,z)=>minaret(m,x,z,wall,cap,riau?2.55:z>0?2.746:3.217));
+  if(batam)minaret(m,1.741,-.357,cream,gold,3.682,true);
+  else corners(3.307,1.946,(x,z)=>minaret(m,x,z,wall,cap,riau?2.616:z>0?2.746:3.217));
 }
 function shell(m,p) {
   if(!p.lod)gonggongSteps(m);

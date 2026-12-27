@@ -1,50 +1,69 @@
 import {crown,frill,lance,pair,polar,tau} from './foliage.js';
 import {bough} from './timber.js';
 
-// In the willow painting the hanging foliage is grouped into separate
-// arching locks. Leave a window under every other arch for the fork.
+import { blade,whorl } from '../../botany.js';
+import { surface,finish as F } from '../../surfaces.js';
+import { mix } from '../../carpentry.js';
+
+// Each hanging spray starts along the crown, turns down at the shoulder
+// and curls inward. Vary the space between sprays and leave some clear
+// openings under the forks. Show the same silhouette at long range.
+function weep(m,p,seed,len,reach,x,width,lod) {
+  const q=Math.sin(seed*7.62),flank=Math.cos(seed*3.51);
+  const pt=t=>[
+    x*(.209+.791*Math.sin(1.92*t))+.062*q*t+.052*Math.sin(seed+t*6.42)*t,
+    (.247+.021*flank)*Math.sin(t*Math.PI*.967)-len*(.26*t+.74*t*t),
+    reach*(.058+.869*Math.sin(2.021*t)+.088*Math.sin(3.74*t))+.039*flank*Math.sin(6.33*t)
+  ];
+  const n=lod?5:9;
+  const green=[p[2],p[3],p[3],p[2],p[2],p[2],p[1],p[1],p[1],p[1],p[0]];
+  const rows=Array.from({length:n+1},(_,j)=>{
+    const t=j/n;
+    return [...pt(t),width*(.512+.428*Math.sin(t*4.61)-.079*t),green[Math.round(t*10)]];
+  });
+  m.sweep(rows,lod?4:5,true);
+  for(let k=1;k<n;k++){
+    const [a,b,c,w]=rows[k],t=k/n,leafLen=len*(lod?.35:.195)*(.733+.308*Math.sin(t*3.96)+.17*flank);
+    const bend=Math.sin(seed*3.23+k*2.61);
+    for(const s of pair){
+      const [u,v,h]=pt(Math.min(1,(k+.556)/n));
+      const d=t<.48?2:1;
+      const shade=d===2?p[d]:mix(p[0],p[1],.631+.235*bend);
+      const light=t<.41?p[4]:t<.64?p[3]:p[2];
+      m.group(a+s*.24*w,b,c+w*.19,.472*s+.241*bend,()=>{
+        blade(m,width*(lod?.768:.606),.024,Math.max(.044,h-c+width*.629),
+          v-b-leafLen*.626,s>0?shade:p[d],light,s*(w*.731+Math.abs(u-a)),lod?2:3);
+      },1,.054,.087*bend);
+    }
+  }
+}
 export function willow(m,t,lod) {
   const {h,r,p,spin}=t;
   const n=7;
   for(let i=0;i<n;i++){
-    const a=tau*i/n+spin;
-    const y=h*(.687+.054*Math.sin(a*5)),u=r*(.496+.063*Math.cos(a*3));
-    bough(m,t,i,a,u,y,lod,.285);
+    const a=tau*i/n+spin+.076*Math.cos(i*2.97);
+    const y=h*(.702+.077*Math.sin(a*5)),u=r*(.475+.068*Math.cos(a*3));
+    bough(m,t,i,a,u,y,lod,.257);
     m.group(...polar(a,u,y),a,()=>{
-      crown(m,p,r*.375,h*.163,i,lod);
-      // The outermost strips are darker than the centre of a frond.
-      const count=lod?3:5;
-      for(let j=0;j<count;j++) {
+      crown(m,p,r*.351,h*.125,i,lod);
+      const count=lod?3:4+(i%2);
+      for(let j=0;j<count;j++){
         const k=(j-(count-1)*.5)*2/(count-1);
-        const length=h*(.352+.111*Math.sin(a*3+.41)+.055*Math.cos(a*4+j*1.126));
-        const width=r*(lod?.177:.131)*(1-.177*Math.abs(k));
-        const reach=r*(.411-.071*k*k);
-        const rows=[
-          [0,.167*h,0,width*.79,p[3]],
-          [.173*k,.14*h,reach*.691,width,p[4]],
-          [.273*k,.044*h,reach*.924,width*1.013,p[3]],
-          [.318*k,-.219*length,reach,width*.925,p[2]],
-          [.327*k,-.604*length,reach*.994,width*.723,p[1]],
-          [.357*k,-.874*length,reach*.899,width*.471,p[1]],
-          [.381*k,-length,reach*.828,.007,p[0]]
-        ];
-        m.sweep(rows,lod?5:7,true);
-        if(lod)continue;
-        for(let v=1;v<6;v++){
-          const [x,y,z,d]=rows[v];
-          const drop=v===1?.146:.26;
-          const tone=v===1?4:v<4?3:2;
-          for(const side of pair)m.group(x+side*d*.264,y,z+d*.827,side*.891,()=>{
-            lance(m,d*.504,.037,d*.872,-drop,p[tone-1],p[tone]);
-          },1,.164,side*.118);
-        }
+        const length=h*(.294+.094*Math.sin(a*3+.41)+.05*Math.cos(a*4+j*1.126)+.071*(1-k*k));
+        const width=r*(lod?.151:.097)*(1-.153*Math.abs(k));
+        const reach=r*(.551-.082*k*k);
+        surface(m,F.foliage,()=>weep(m,p,i*3.25+j,.224+length,reach,.293*k,width,lod));
       }
+      m.group(0,h*.091,0,a,()=>whorl(m,[p[1],p[2],p[3],p[3],p[4]],r*.457,lod?4:9,-.501,i));
     });
   }
-  m.group(t.sway*.46,h*.853,0,spin,()=>{
-    crown(m,p,r*.514,h*.15,spin,lod);
-    if(!lod)for(let i=0;i<12;i++)m.group(0,h*.114,0,i*tau/12,()=>{
-      lance(m,.146,.088,.571,-.209,p[3],p[4],true);
+  m.group(t.sway*.436,h*.826,0,spin,()=>{
+    crown(m,p,r*.463,h*.132,spin,lod);
+    for(let i=0;i<(lod?6:12);i++)m.group(0,h*.124,0,i*tau/(lod?6:12),()=>{
+      blade(m,.153,.106,.641,-.333-.081*Math.cos(i*7.317),p[1],p[i%3?4:3],.137*Math.cos(i),lod?3:7,!lod);
+      if(!lod)for(const k of pair)m.group(k*.068,.027,.234,k*.347,()=>{
+        blade(m,.076,.063,.431,-.311,p[1],p[3],.097*k,4);
+      });
     });
   });
 }

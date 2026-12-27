@@ -1,3 +1,4 @@
+import { landscape } from '../../preview-3d/landscape.js';
 import { wreckage } from './ruins.js';
 import { condition, weather } from './siege.js';
 import { counterModels } from './counters.js';
@@ -24,10 +25,10 @@ export function portModel(o,lod,field=null) {
   if(stage===4){
     const d=o.def.footprint?.[1]||1;
     const rebuilding=!!o.siege.rebuilding;
-    const bake=m=>wreckage(m,p,draw,w,h,d,scale,rebuilding);
+    const bake=m=>landscape(m,'town',()=>wreckage(m,p,draw,w,h,d,scale,rebuilding));
     return [bake,w,rebuilding?w>2?1.954:1.26:Math.max(.677,Math.min(1.79,h*.698)),1,cache+'/'+Number(rebuilding)];
   }
-  const bake=m=>{
+  const bake=m=>landscape(m,'town',()=>{
     const start=m.count;
     draw(m,p);
     if(!spec) {
@@ -38,6 +39,6 @@ export function portModel(o,lod,field=null) {
     }
     if(stage)weather(m,start,w/scale,h/scale,stage);
     if(lod&&motion&&!field&&stage<3)motion(m,0);
-  };
+  });
   return [bake,w,h,scale,cache,lod||stage>=3?null:motion];
 }

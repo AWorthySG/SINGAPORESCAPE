@@ -19,7 +19,7 @@ export class Mesh {
   }
   reset() {
     this.count = 0; this.level = 0; this.mat = identity; this.paint = undefined;
-    this.marked=false;this.material=0;this.swatches=null;
+    this.marked=false;this.material=0;this.swatches=null;this.site=null;
   }
   get litBuffer(){return paintedStream(this);}
   copy(){
@@ -118,7 +118,7 @@ export class Mesh {
   // to the next ring, and optional depth, front dip and lateral offset.
   // Bevels keep separate normals at hard folds, domes blend across rows.
   lathe(rows,n=20,smooth=false,gradient=false) {
-    if (this.coarse&&n>10) n=Math.min(n,this.coarse===2?10:16);
+    if (this.coarse&&n>10) n=Math.min(n,this.coarse===2?10:this.site&&smooth?24:16);
     else if(this.material&&smooth&&n>=10&&n<28){
       let breadth=0;
       for(const row of rows)breadth=Math.max(breadth,row[1],row[2]);
@@ -158,7 +158,9 @@ export class Mesh {
   // Each row holds x, y, z, radius and colour to the next ring.
   // As in a lathe, omitted colours carry the last paint along the whole path.
   curve(rows,n=8) {
-    if (this.coarse) return this.sweep(rows,Math.min(n,this.coarse===2?5:7),!!this.paint);
+    const nearby=this.coarse===1&&this.site&&n>=6&&rows.some(row=>row[3]>.029);
+    if (this.coarse&&!nearby) return this.sweep(rows,Math.min(n,this.coarse===2?5:7),!!this.paint);
+    if(nearby)n=Math.min(n,9);
     // Midpoints of a Catmull–Rom spline. Preserve the original joint and
     // its colour at every knot, including the contact end of a tentacle.
     const path=[rows[0]];
@@ -169,7 +171,7 @@ export class Mesh {
     }
     // On painted curves, interpolate neighbouring knots. A hard edge
     // belongs on a stripe or a piece of armour, not halfway up a root.
-    if(this.material&&n>6&&n<14&&rows.some(row=>row[3]>.092))n=14;
+    if(!nearby&&this.material&&n>6&&n<14&&rows.some(row=>row[3]>.092))n=14;
     this.sweep(path,n,!!this.paint);
   }
   bandVertex(d,i,col) {
@@ -223,7 +225,7 @@ export class Mesh {
   block(x,y,z,w,h,d,col,r=.035) {
     if(this.coarse===2||this.coarse&&Math.min(w,h,d)<.045)return this.box(x,y,z,w,h,d,col);
     r=Math.min(r,w*.48,h*.48,d*.48);
-    if(this.material&&!this.coarse&&r>=.007&&Math.max(w,h,d)>.089)
+    if((this.site||this.material&&!this.coarse)&&r>=.007&&Math.max(w,h,d)>.089)
       return rounded(this,x,y,z,w,h,d,col,r);
     const u=w*.5,v=h*.5,k=d*.5;
     const corners=[[-1,1],[1,1],[1,-1],[-1,-1]];
@@ -266,7 +268,14 @@ export class Mesh {
     this.tri(a,b,c,col); this.tri(a,c,d,col);
   }
   box(x,y,z,w,h,d,col) {
-    if(this.material&&!this.coarse&&Math.min(w,h,d)>.032&&Math.max(w,h,d)>.1)
+    // Bevel substantial plinths, posts and lintels. Window decals and
+    // individual roof tiles keep their original twelve triangles.
+    if(this.site&&this.coarse!==2){
+      const small=Math.min(w,h,d),long=Math.max(w,h,d);
+      if(small>.07&&long>.3&&w+h+d-long-small>.16)
+        return rounded(this,x,y,z,w,h,d,col,Math.min(.034,small*.19,long*.036));
+    }
+    if(!this.site&&this.material&&!this.coarse&&Math.min(w,h,d)>.032&&Math.max(w,h,d)>.1)
       return rounded(this,x,y,z,w,h,d,col,Math.min(.045,Math.min(w,h,d)*.235));
     const l=x-w/2, r=x+w/2, b=y-h/2, t=y+h/2, f=z+d/2, k=z-d/2;
     const a=[l,b,f], e=[r,b,f], g=[r,t,f], i=[l,t,f], j=[l,b,k], o=[r,b,k], p=[r,t,k], u=[l,t,k];
@@ -277,7 +286,11 @@ export class Mesh {
   ellipsoid(x,y,z,rx,ry,rz,col,n=12,stacks=8) {
     if(!(rx>0&&ry>0&&rz>0))return;
     if(this.coarse){
-      const small=Math.max(rx,ry,rz)<.086;
+      const size=Math.max(rx,ry,rz),small=size<.086;
+      if(this.site&&!small&&this.coarse===1&&n>=7){
+        n=Math.max(n,size>.212?12:10);
+        stacks=Math.max(stacks,size>.212?7:6);
+      }
       n=Math.min(n,this.coarse===2?(small?5:8):small?6:12);
       stacks=Math.min(stacks,this.coarse===2?(small?3:5):small?4:7);
     } else if(this.material&&n>=8&&Math.max(rx,ry,rz)>.105){

@@ -1,6 +1,8 @@
 import { base, stairs, pillar, sides, tau, navy, white, red, steel, cream, wood, teak, cedar, stone,
   plaster, gold, brass, ink, sand, jade, sea, clay, brick, badge, bead, bench, loop,
   crate, rosette, blossom, plantPot, shade, lantern } from '../ports/masonry.js';
+import { finish as F,surface } from '../../preview-3d/surfaces.js';
+import { courses,mix } from '../../preview-3d/carpentry.js';
 import { board } from '../field/details.js';
 import { archway } from './gates.js';
 
@@ -9,25 +11,46 @@ const fabric=[sand,0xe66a3a,0xb33743,0x288889,purple];
 const timber=[wood,cedar,teak,0x82372a,night];
 
 export function chest(m,frame=wood,band=brass,trim=gold,emblem=true) {
-  const body=shade(frame,1.296);
-  m.block(0,.132,0,1.132,.164,.802,frame,.047);
-  m.block(0,.391,0,1.066,.454,.772,frame,.034);
-  m.box(0,.572,0,1.079,.046,.787,ink);
-  m.block(0,.697,0,1.111,.215,.821,body,.047);
-  for(const s of sides){
-    const x=.384*s;
-    m.box(x,.459,0,.088,.639,.79,band);
-    m.box(x,.699,0,.107,.246,.851,band);
-    for(const d of sides){
-      m.block(x,.206,.368*d,.156,.127,.086,trim,.02);
-      m.block(x,.719,.396*d,.169,.147,.087,trim,.02);
+  const body=shade(frame,1.296),deep=mix(frame,ink,.374),lod=m.coarse===2;
+  surface(m,F.timber,()=>{
+    courses(m,0,0,[[.041,1.072,.786,.059,deep],[.066,1.118,.821,.071,frame],
+      [.147,1.123,.824,.061,body],[.177,1.067,.769,.044,frame],[.526,1.064,.764,.044,deep],
+      [.574,1.093,.797,.048,ink],[.592,1.041,.772,.05,frame]]);
+    if(!lod)for(const d of sides)for(let j=0;j<3;j++){
+      m.block(0,.237+j*.114,.377*d,1.017,.107,.038,j%2?frame:mix(frame,body,.218),.01);
     }
-    m.group(s*.538,.433,0,s*1.571,()=>loop(m,0,0,.017,.107,.096,.026,trim,10));
-    if(emblem)badge(m,.232*s,.379,.407,.088,trim,6);
-  }
-  m.block(0,.505,.404,.201,.257,.087,trim,.034);
-  m.box(0,.47,.462,.047,.108,.02,ink);
-  bead(m,0,.517,.473,.044,ink);
+    // Barrel lid in parallel slats, with straps that follow its curvature.
+    const angle=t=>Math.PI*t;
+    const point=(s,t,q)=>[s,.597+Math.sin(angle(t))*(.241+q),Math.cos(angle(t))*(.423+q)];
+    const n=lod?6:13;
+    for(let i=0;i<n;i++){
+      const t=i/n,k=(i+1)/n;
+      m.quad(point(-.549,t,0),point(.549,t,0),point(.549,k,0),point(-.549,k,0),i%2?body:mix(frame,body,.646));
+      for(const d of sides){
+        m.tri([d*.549,.596,0],point(d*.549,t,0),point(d*.549,k,0),body);
+        const x=.384*d;
+        surface(m,F.bronze,()=>m.quad(point(x-.052,t,.009),point(x+.052,t,.009),
+          point(x+.052,k,.009),point(x-.052,k,.009),band));
+        if(!lod&&i%3===0)bead(m,...point(x,t,.014),.021,trim);
+      }
+    }
+  });
+  surface(m,F.bronze,()=>{
+    for(const s of sides){
+      const x=.384*s;
+      for(const d of sides){
+        m.block(x,.387,.394*d,.089,.479,.041,band,.009);
+        m.block(x,.158,.407*d,.152,.106,.046,trim,.016);
+        m.block(x,.589,.409*d,.119,.096,.058,trim,.016);
+        if(!lod)for(let i=0;i<3;i++)bead(m,x,.226+.121*i,.421*d,.019,trim);
+      }
+      m.group(s*.538,.433,0,s*1.571,()=>loop(m,0,0,.023,.107,.096,.021,trim,14));
+      if(emblem)badge(m,.232*s,.379,.408,.087,trim,6);
+    }
+    m.block(0,.518,.417,.203,.231,.069,trim,.022);
+    m.box(0,.471,.461,.032,.078,.02,ink);
+    bead(m,0,.52,.459,.043,ink);
+  });
 }
 function plotSign(m,owned) {
   m.frustum(0,.081,0,.631,.59,.154,0x79a134,10);

@@ -1,36 +1,25 @@
 import {lance} from '../../preview-3d/models/groves/foliage.js';
 import {leaf,shade,tau,sides,jade,lime,pearl,pink,wood,red,gold,jute,cedar,blossom} from './details.js';
 
-// A rounded edge, a raised midrib and a thin light seam make the broad
-// leaves readable at backpack scale. Use simple folded leaves in the distance.
-function blade(m,width,h,r,end,base,tip,vein){
-  const shadow=shade(base,.68),wax=shade(tip,1.092);
-  const at=(t,side)=>{
-    const s=Math.sin(Math.PI*t);
-    return [width*side*Math.pow(s,.743)*(1.146-.237*t),h*s+end*t*t-Math.abs(side)*width*.374*s,t*r];
-  };
-  for(const d of sides){
-    let prev=[0,0,0],last=prev;
-    for(let j=1;j<=5;j++){
-      const mid=at(j*.2,0),edge=at(j*.2,d);
-      const c=j===1?shadow:j===5?base:d===1?base:tip;
-      if(j<5)m.tri(prev,mid,edge,c);
-      if(j>1)m.tri(prev,edge,last,j>3?c:d===1?shadow:base);
-      if(vein&&j<5)m.quad(prev,mid,at(j*.2,d*.036),at((j-1)*.2,d*.036),wax);
-      prev=mid;last=edge;
-    }
-  }
-}
+import { blade } from '../../preview-3d/botany.js';
+import { mix } from '../../preview-3d/carpentry.js';
+import { rind } from './rinds.js';
+import { panicle,pandanus } from './nursery.js';
+
 export function blades(m,x,y,z,r,slope,c,count,lod,breadth=.261,phase=0){
   const n=lod?Math.min(count,5):count;
   const dark=shade(c,.57),light=shade(c,1.157);
   for(let i=0;i<n;i++){
-    const a=phase+i*tau/n,q=.938+.092*Math.cos(i*6.728+phase);
-    const h=r*(.331+.059*(i%3)),end=slope*r*q;
+    const a=phase+i*tau/n+.113*Math.sin(i*3.27+phase),q=.923+.122*Math.cos(i*6.728+phase);
+    const h=r*((slope>1?.277:.309)+.064*(i%3)),end=slope*r*q;
     m.group(x,y,z,a,()=>{
       const col=i%3===0?light:i%3===1?c:dark;
       if(lod)lance(m,r*breadth,h,r*q,end,col,i%2?c:light);
-      else blade(m,r*breadth,h,r*q,end,col,i%2?c:light,i%2===0);
+      else {
+        const top=mix(light,0xffef87,.205+(i%2)*.081);
+        blade(m,r*breadth,h,r*q,end,shade(col,.756),top,.153*r*Math.cos(a*2.261),
+          r<.186?4:6,r>.184&&(i%2===0||breadth>.284));
+      }
     });
   }
 }
@@ -58,14 +47,10 @@ function grass(m,p,lod,ripe){
       blades(m,0,0,0,.309,1.234,green,7,lod,.176);
       if(!ripe)return;
       if(fruit){
-        m.ellipsoid(0,h,0,.136,.192,.141,c,9,6);
-        if(!lod)for(let i=0;i<22;i++){
-          const b=i*2.403,v=i/12-.88,d=.137*Math.sqrt(1-v*v);
-          m.ellipsoid(d*Math.sin(b),h+v*.168,d*Math.cos(b),.031,.038,.03,i%3?shade(c,.813):0xffd34e,5,3);
-        }
+        m.group(0,h,0,a,()=>rind(m,.112,.193,.114,c,'pineapple',lod));
         blades(m,0,h+.118,0,.127,1.14,lime,7,lod,.19);
       }else{
-        m.rod(0,0,0,0,h,0,.011,green,5);
+        if(k==='corn'||k==='sesame')m.rod(0,0,0,0,h,0,.011,green,5);
         if(k==='corn'){
           m.ellipsoid(0,h-.111,0,.077,.189,.072,c,9,5);
           if(!lod)for(let i=0;i<5;i++)m.frustum(0,h-.203+.044*i,0,.079,.076,.01,shade(c,1.19),9);
@@ -73,13 +58,7 @@ function grass(m,p,lod,ripe){
           for(let i=0;i<4;i++)leaf(m,0,.156+.072*i,0,2.4*i,.132,green,.793);
           blossom(m,0,h,0,.064,j%2?pearl:pink);
         }else{
-          const row=[];
-          for(let i=0;i<7;i++){
-            const v=i/6,y=h+.232*v-.349*v*v;
-            row.push([.271*v,y,0,.009,jute]);
-            if(i>0&&(!lod||i%2))m.ellipsoid(.267*v,y-.046,0,.032,.066,.031,i%2?c:shade(c,1.289),6,3);
-          }
-          m.sweep(row,4);
+          panicle(m,h,.23+.054*(j%2),c,green,lod);
         }
       }
     });
@@ -95,7 +74,7 @@ function vine(m,p,lod,ripe){
   for(let i=0;i<(lod?6:12);i++){
     const x=.294*Math.cos(i*2.416),y=.153+i*.047*(lod?2:1);
     m.group(x,y,.032,i%2?.62:-.611,()=>{
-      lance(m,.113,.075,.224,-.101,0x3b7d25,lime,!lod);
+      blade(m,.113,.075,.224,-.101,0x3b7d25,lime,.036,6,!lod);
       if(ripe&&i%3===0&&p.detail!=='sireh')blossom(m,0,.052,.146,.109,p.c,pea?0xe6da52:gold);
     });
   }
@@ -223,6 +202,6 @@ function clump(m,p,lod,ripe){
   }
 }
 export function sprays(m,p,lod,ripe){
-  const draw={grass,grain:grass,pineapple:grass,vine,root:roots,torch:blooms,lotus:blooms,blossom:blooms}[p.form]||clump;
+  const draw={pandanus,grass,grain:grass,pineapple:grass,vine,root:roots,torch:blooms,lotus:blooms,blossom:blooms}[p.form]||clump;
   draw(m,p,lod,ripe);
 }

@@ -1,6 +1,8 @@
 import { sides, white, cream, plaster, glass, shade, steel, slate, navy, red, brick,
   base, pillar, stairs, gold, plank, bead } from '../ports/masonry.js';
 import { canopy } from './roof.js';
+import { courses, facing, windowLight, mix } from '../../preview-3d/carpentry.js';
+import { letters } from '../city/letters.js';
 
 export function train(m,p,t=0) {
   const {lod,line,seed}=p;
@@ -13,11 +15,16 @@ export function train(m,p,t=0) {
   const x=arrive*(local?.431:.207);
   const y=surface?.815:local?.883:1.267;
   m.group(x,y,-.031,0,()=>{
-    m.block(0,.244,0,2.753,.51,.564,white,.071);
-    m.box(0,.47,0,2.645,.078,.457,steel);
+    courses(m,0,0,[[-.015,2.596,.463,.112,slate],[.05,2.769,.554,.137,white],
+      [.252,2.773,.565,.131,navy],[.438,2.71,.545,.137,white],
+      [.496,2.627,.448,.103,steel]],lod?1:2);
     if(!lod)for(const d of sides) {
       m.box(.979*d,.532,0,.426,.074,.278,cream);
-      m.box(1.375*d,.319,0,.044,.196,.444,navy);
+      m.group(1.368*d,.32,0,d*Math.PI/2,()=>{
+        windowLight(m,0,0,.008,.371,.167,0x255978);
+        facing(m,0,.059,.014,.142,.023,0xffbb45);
+        facing(m,0,0,.016,.018,.172,navy);
+      },1,-.189);
       for(const b of sides)bead(m,1.38*d,.146,.153*b,.041,d>0?0xffe37d:red);
     }
     for(const d of sides) {
@@ -32,7 +39,9 @@ export function train(m,p,t=0) {
             m.box(dx,.329,.342*d,.101,.153,.037,0x205479);
             m.box(dx,.158,.341*d,.12,.066,.031,line);
           }
-        } else m.box(x,.314,.283*d,.249,.178,.027,j%2?0x44859f:navy);
+        } else m.group(x,.337,.284*d,d<0?Math.PI:0,()=>{
+          windowLight(m,0,0,0,.245,.164,j%2?0x44859f:0x29556d,!lod&&j%2);
+        });
       }
     }
     for(let j=-3;j<=3;j++)m.rod(j*.329,-.043,-.221,j*.329,-.043,.221,.061,slate,7);
@@ -58,9 +67,9 @@ export function platform(m,p) {
       });
     }
   }
-  m.box(0,y-.121,0,3.429,.211,1.318,wall);
-  m.box(0,y-.212,0,3.5,.051,1.37,navy);
-  m.box(0,y+.013,0,3.469,.052,1.349,steel);
+  courses(m,0,0,[[y-.243,3.317,1.031,.079,navy],[y-.197,3.436,1.192,.064,steel],
+    [y-.164,3.487,1.377,.076,wall],[y-.019,3.489,1.38,.059,steel],
+    [y+.039,3.47,1.381,.059,steel]],2);
   for(const d of sides) {
     m.box(0,y+.046,.21*d,3.46,.067,.039,slate);
     m.box(0,y+.047,.534*d,3.446,.031,.052,gold);
@@ -79,6 +88,29 @@ export function platform(m,p) {
       }
       if(has('vents'))for(let j=0;j<3;j++)m.box(0,y+.644+.071*j,.563*d,3.083,.039,.057,shade(top,.641));
       m.box(0,y+.823,.571*d,3.283,.093,.106,top);
+      if(!lod){
+        // Platform half-gates leave the carriage windows and sliding doors
+        // visible. Brace frames support the upper lip at every other bay.
+        m.group(0,y,0,d<0?Math.PI:0,()=>{
+          m.box(0,.086,.584,3.174,.046,.045,steel);
+          for(let i=-4;i<=4;i++){
+            const x=i*.354;
+            if(Math.abs(i)!==2)windowLight(m,x,.139,.591,.303,.119,0x63b2ba,i%2);
+            m.box(x-.154,.155,.589,.024,.181,.031,white);
+            m.box(x,.247,.592,.347,.026,.032,0xf4cb5b);
+          }
+          m.box(0,-.133,.693,3.224,.032,.019,p.line);
+          if(p.sign?.name){
+            m.box(0,.758,.62,1.076,.116,.051,navy);
+            letters(m,0,.758,.65,.972,.081,p.sign.name.toUpperCase(),white);
+          }
+          for(const a of sides){
+            m.rod(a*1.516,.572,.55,a*1.267,.824,.565,.024,mix(wall,steel,.41),6);
+            const x=a*1.118;
+            m.box(x,.775,.61,.439,.027,.027,0xffdd89);
+          }
+        });
+      }
     }
   }
   if(!local) {
@@ -107,7 +139,10 @@ export function annex(m,p) {
     m.group(-1.347,0,-.102,0,()=>{
       m.box(0,y,0,.741,.158,.541,steel);
       m.box(0,y+.213,0,.727,.232,.454,glass);
-      m.box(0,y+.409,0,.799,.096,.518,top);
+      windowLight(m,0,y+.207,.231,.707,.241,0x389095);
+      courses(m,0,0,[[y+.332,.817,.55,.056,steel],[y+.387,.812,.539,.056,top],
+        [y+.453,.748,.459,.075,top]],2);
+      if(!p.lod)for(let i=-2;i<=2;i++)m.box(i*.173,y+.206,.242,.023,.266,.024,white);
       pillar(m,-.268,0,.092,y-.11,.088,wall,steel);
     });
   }

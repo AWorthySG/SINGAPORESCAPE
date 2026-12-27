@@ -3,35 +3,10 @@ import {cedar,teak,wood,jute,gold,ink,slate,silver,jade,red,pearl,lime,grape,pin
 
 // The silhouette, including the support, identifies the obstacle. These
 // are independent of the jump/climb motion used by the player's rig.
-function verge(m,x,z,lod){
-  rosette(m,x,.021,z,.206,0x528a22,lod?4:7,.55);
-  m.ellipsoid(x-.061,.046,z+.062,.074,.061,.067,0x978272,6,4);
-}
-function post(m,x,z,h,lod){
-  m.frustum(x,h/2,z,.081,.069,h,wood,9);
-  m.frustum(x,h,z,.072,.072,.015,jute,8);
-  for(const k of lod?[.106]:[.107,.156])m.frustum(x,h-k,z,.094,.093,.04,0xefaf57,8);
-  verge(m,x,z,lod);
-}
-function cluster(m,x,y,z,r,lod,flowers=false){
-  m.ellipsoid(x,y,z,r,.47*r,r,0x26712c,9,5);
-  for(let i=0;i<(lod?3:7);i++){
-    const a=i*2.4,u=r*.57*Math.sin(a),v=r*.56*Math.cos(a);
-    m.ellipsoid(x+u,y+r*(.16+i%2*.105),z+v,r*.518,r*.39,r*.45,i%2?0x78a521:0xb1cb31,6,4);
-    if(flowers&&!lod&&i%2)blossom(m,x+u,y+r*.49,z+v,r*.246,pink);
-  }
-}
-function sky(m,x,h,r,lod){
-  const a=h*.71;
-  m.frustum(x,a*.5,0,.64*r,.287*r,a,0x9c355d,8);
-  for(let i=0;i<(lod?5:9);i++){
-    const u=i*2.399;
-    m.group(x,0,0,u,()=>m.sweep([[0,0,r*.57,.019,grape],[0,.49*h,r*.33,.02,0xe44a79],
-      [0,h*.76,r*.538,.017,pink],[0,h*.907,r*.907,.019,0xa82762]],5));
-  }
-  cluster(m,x,h-.033,0,r,lod,true);
-  verge(m,x,.03,lod);
-}
+import {post,verge,cluster,sky,crag,links,arc,footboard,fabric} from './crossings.js';
+import {finish as F,surface} from '../../preview-3d/surfaces.js';
+import {mix} from '../../preview-3d/carpentry.js';
+
 function boardwalk(m,lod){
   for(const d of sides){
     for(const x of [-.424,.054])post(m,x,.245*d,.629,lod);
@@ -41,7 +16,7 @@ function boardwalk(m,lod){
   for(let j=0;j<3;j++){
     const x=j*.448-.45,y=.19+j*.085;
     m.frustum(x,y/2,0,.069,.062,y,wood,7);
-    for(let i=-1;i<=1;i++)m.box(x+i*.115,y,0,.11,.064,.384,i?cedar:jute);
+    for(let i=-1;i<=1;i++)footboard(m,x+i*.115,y,0,.042*i,.39,.111,i?cedar:jute,lod);
   }
   m.rod(.49,.661,-.155,.49,1.057,-.155,.022,wood);
   m.tri([.49,1.049,-.155],[.49,.871,-.155],[.741,.972,-.108],red);
@@ -53,7 +28,8 @@ function beam(m,lod,slide){
     else verge(m,-.405,.126,lod);
   }
   m.group(0,slide?.52:.411,0,0,()=>{
-    m.rod(-.586,0,0,.581,0,0,.143,cedar,12);
+    surface(m,F.bark,()=>m.sweep([[-.586,0,0,.154,wood],[-.312,.021,0,.143,cedar],
+      [.044,.023,-.014,.143,0xbf6526],[.277,.026,.018,.136,cedar],[.582,0,0,.143,wood]],14,true));
     for(const d of sides){
       for(let i=0;i<(lod?1:4);i++)m.rod(d*(.585+i*.004),0,0,d*(.589+i*.004),0,0,.136-i*.034,i%2?cedar:jute,12);
       if(!slide)for(const x of [.455,.49])m.rod(d*x,0,0,d*(x+.023),0,0,.159,jute,11);
@@ -61,7 +37,9 @@ function beam(m,lod,slide){
     }
     if(!lod)for(let i=0;i<5;i++){
       const a=i*tau/5;
-      m.rod(-.532,.137*Math.sin(a),.137*Math.cos(a),.519,.137*Math.sin(a),.137*Math.cos(a),.009,wood,4);
+      const y=.139*Math.sin(a),z=.14*Math.cos(a);
+      m.curve([[-.537,y,z,.003,teak],[-.229,y+.031,z-.008,.008,wood],
+        [.132,y+.025,z+.015,.006,0xffb657],[.492,y,z,.004,wood]],5);
     }
   },slide?1.12:1,0,slide?.531:0);
 }
@@ -76,11 +54,16 @@ function bridge(m,lod,kind){
   }
   for(const d of sides){
     const z=d*.15;
-    stroke(m,[[-.485,.483,0],[-.311,.365,z],[0,.279,z],[.311,.365,z],[.485,.483,0]],.029,jute);
+    arc(m,-.492,.492,z,.475,.198,.022,jute,lod);
     if(!magic&&!mist){
-      stroke(m,[[-.493,.647,0],[-.324,.576,z],[0,.533,z],[.324,.576,z],[.493,.647,0]],.019,jute);
-      if(!lod)for(let j=-2;j<=2;j++)m.rod(j*.149,.323+j*j*.012,z,j*.149,.531+j*j*.012,z,.013,wood,5);
+      arc(m,-.488,.488,z,.646,.113,.019,jute,lod);
+      if(!lod)for(let j=-3;j<=3;j++){
+        const x=j*.129,y=.31+j*j*.013;
+        m.rod(x,y,z,x,.536+j*j*.008,z,.013,cedar,6);
+        for(const h of [y,.536+j*j*.008])m.frustum(x,h,z,.027,.028,.041,0xf7c874,7);
+      }
     }
+    for(const x of [-.49,.49])m.rod(x,.467,0,x,.471,z,.027,wood,5);
   }
   for(let j=-3;j<=3;j++){
     const x=.129*j,h=.295+.013*j*j;
@@ -88,34 +71,44 @@ function bridge(m,lod,kind){
       for(const d of sides)m.ellipsoid(x,h+((j%2)*d)*.036,d*.088,.139,.104,.136,d>0?0xc7deff:pearl,8,5);
     }else if(magic){
       const c=kind==='void'?0x8b28ca:0x19d7dd;
-      m.block(x,h,0,.148,.089,.384,j%2?c:shade(c,1.188),.033);
-      if(!lod)stroke(m,[[x+.047,h+.054,-.173],[x-.026,h+.054,.031],[x+.018,h+.054,.154]],.013,kind==='void'?0xff88f2:pearl,5);
-    }else m.box(x,h,0,.118,.057,.373,j%2?cedar:0xffac49);
+      fabric(m,x,h,c,j,lod);
+    }else footboard(m,x,h,0,.198*j,.369,.123,j%2?cedar:0xe99f49,lod);
   }
 }
 function swing(m,lod,kind){
   const tree=kind==='vine',wire=kind==='zip'||kind==='sky'||kind==='glide',lantern=kind==='lantern';
   if(tree){
-    m.ellipsoid(0,.013,0,.489,.038,.355,0x30bbd1,10,4);
+    surface(m,F.pool,()=>m.ellipsoid(0,.013,0,.489,.038,.355,0x30bbd1,13,5));
+    for(const d of sides)for(let i=0;i<3;i++)m.ellipsoid(.321*d+.089*i*d,.061,.162-i*.134,.082,.078,.09,i%2?slate:0xa79677,8,5);
+    if(!lod)for(let i=0;i<3;i++)m.curve([[-.276,.053,.051*i,.004,pearl],[-.066,.054,.031+.049*i,.013,pearl],
+      [.219,.055,.02+.057*i,.004,pearl]],5);
     m.curve([[-.523,0,0,.132,wood],[-.48,.679,0,.094,cedar],[-.297,.933,0,.086],[.437,.969,0,.059,wood]]);
     for(const d of sides)cluster(m,d*.41,.974,0,.242,lod);
     verge(m,-.436,.062,lod);verge(m,.444,-.098,lod);
   }else {
     for(const d of sides)kind==='sky'?sky(m,d*.517,1.009,.212,lod):post(m,d*.48,0,1.117,lod);
-    if(wire||lantern)stroke(m,[[-.478,.998,0],[0,.862,0],[.478,.998,0]],.024,wire?slate:jute);
+    if(wire||lantern)arc(m,-.478,.478,0,.998,.134,.024,wire?slate:jute,lod);
     else m.rod(-.47,.985,0,.47,.985,0,.058,cedar);
   }
   if(lantern){
     for(let i=-1;i<=1;i++){
       const x=.287*i,y=.574+Math.abs(i)*.075;
       m.rod(x,y-.238,0,x,.866+Math.abs(i)*.077,0,.032,red);
-      m.ellipsoid(x,y,0,.133,.157,.127,0xffb940,9,6);
-      if(!lod)blossom(m,x,y,.116,.06,red);
+      surface(m,F.paper,()=>m.ellipsoid(x,y,0,.133,.157,.127,0xffb940,12,7));
+      if(!lod)for(let j=-3;j<=3;j++){
+        const r=.133*Math.sqrt(1-(j*.241)**2);
+        m.frustum(x,y+.038*j,0,r+.001,r,.007,0xd8691e,13);
+      }
+      if(!lod)blossom(m,x,y,.126,.057,red);
       m.frustum(x,y-.212,0,.052,.017,.101,red,7);
     }
     return;
   }
-  if(wire)m.rod(0,.864,-.067,0,.864,.067,.083,ink,8);
+  if(wire)for(const d of sides){
+    m.rod(0,.874,d*.024,0,.874,d*.069,.088,slate,11);
+    m.rod(0,.874,d*.069,0,.874,d*.084,.063,silver,11);
+    m.rod(0,.874,d*.084,0,.874,d*.098,.031,ink,9);
+  }
   for(const d of sides){
     const x=d*.174,u=wire?d*.024:x,y=wire?.832:.995;
     m.rod(u,y,0,x,.311,.027,.022,tree?jade:jute,6);
@@ -135,12 +128,16 @@ function wall(m,lod,kind){
   }
   for(let i=0;i<=5;i++){
     const y=.098+i*.178;
-    m.rod(-.465,y,0,.465,y,0,.027,i%5?jute:cedar,6);
+    arc(m,-.465,.465,0,y,.044,.021,i%5?jute:cedar,lod);
     for(let j=-2;j<=2;j++) {
       const x=j*.145;
       if(i===0)m.rod(x,.041,.028,x,.99,.028,.023,ivy?jade:jute,6);
-      if(ivy)leaf(m,x,y,.053,i%2?.56:-.569,.209,(j+i)%2?lime:0x599321,-.82,.333);
-      else if(!lod)m.ellipsoid(x,y,.023,.043,.049,.044,0xe5a351,6,3);
+      const h=y-.044+.0041*j*j;
+      if(ivy)leaf(m,x,h,.025,.639*Math.sin(i*2.91+j*2),.179,(j+i)%2?lime:0x599321,-.812,.324);
+      else if(!lod){
+        m.frustum(x,h,.026,.031,.032,.081,0xd68d36,7);
+        m.rod(x-.041,h,.018,x+.041,h,.021,.031,0xe9af65,7);
+      }
     }
   }
 }
@@ -166,11 +163,24 @@ function stair(m,lod){
 }
 function cargo(m,lod,kind){
   function container(x,y,z,c){
-    m.block(x,y,z,.495,.329,.505,c,.031);
+    surface(m,F.zinc,()=>{
+      m.block(x,y,z,.495,.329,.505,c,.024);
+      if(!lod){
+        for(const d of sides){
+          const u=x+.118*d;
+          m.box(u,y,z+.267,.214,.254,.016,mix(c,ink,.169));
+          m.box(u,y,z+.28,.174,.219,.014,c);
+          for(const k of sides)m.rod(u+.051*k,y-.114,z+.293,u+.051*k,y+.114,z+.293,.007,silver,4);
+          m.rod(u-.024,y-.044,z+.3,u+.024,y-.044,z+.3,.008,ink,5);
+        }
+        m.box(x-.1,y+.064,z+.298,.047,.039,.008,pearl);
+        for(let i=-3;i<=3;i++)m.box(x+i*.062,y+.166,z,.019,.011,.429,mix(c,pearl,.192));
+      }
+    });
     for(const d of sides){
       m.box(x,y+.143*d,z,.52,.04,.523,shade(c,1.43));
       if(!lod)for(let j=-2;j<=2;j++){
-        m.box(x+.088*j,y,z+.25*d,.027,.294,.025,shade(c,.758));
+        if(d<0)m.box(x+.088*j,y,z+.25*d,.027,.294,.025,shade(c,.758));
         m.box(x+.25*d,y,z+.089*j,.024,.286,.026,shade(c,.776));
       }
     }
@@ -206,7 +216,12 @@ function cargo(m,lod,kind){
     m.block(0,.91,0,1.112,.133,.164,gold);
     m.rod(0,.892,0,0,.643,0,.037,ink);
     m.block(0,.598,0,.218,.184,.163,0xfcb514);
-    stroke(m,[[0,.528,0],[.063,.455,0],[.039,.369,0],[-.064,.336,0],[-.103,.389,0]],.037,slate,7);
+    m.curve([[0,.528,0,.028,slate],[.063,.455,0,.033,silver],[.039,.369,0,.038,slate],
+      [-.041,.336,0,.031,slate],[-.097,.365,0,.017,silver],[-.103,.402,0,.002,silver]],8);
+    for(const d of sides){
+      m.box(.456*d,.509,.085,.063,.68,.013,0xdf9024);
+      for(let j=0;j<4;j++)m.rod(.456*d,.242+j*.173,.09,.456*d,.242+j*.173,.105,.022,ink,6);
+    }
     if(!lod)for(const x of [-.06,.023])m.rod(x-.047,.54,.079,x+.062,.653,.079,.023,ink,5);
   }else for(const d of sides){
     for(const s of sides)post(m,.398*d,.228*s,.658,lod);
@@ -217,45 +232,43 @@ function cargo(m,lod,kind){
 
 function cliffs(m,lod,kind){
   const chain=kind==='chain',ledge=kind==='ledge';
-  const rock=0x866d67;
   for(let i=-2;i<=2;i++){
     if(chain&&Math.abs(i)!==2) continue;
     const x=i*.204,h=chain?.947:1.06-i*i*.078;
-    m.frustum(x,h*.5,-.096,.193,.157,h,i%2?rock:0x705b5e,7);
-    m.frustum(x,h,-.096,.154,.085,.086,0xcc9b67,7);
-    if(i%2===0)rosette(m,x,h+.039,-.099,.195,0x609123,5);
-    if(ledge)m.frustum(x,.498+.078*i,.097,.177,.163,.154,0xd3a26b,7);
-    else if(!chain)m.frustum(x*.437,.507+.181*i,.116,.083,.106,.075,0xeab675,6);
+    m.group(x,0,-.096,.073*i,()=>crag(m,.198,h,.203,i+5,lod,0));
+    if(i%2===0)rosette(m,x,h+.039,-.099,.175,0x609123,5);
+    if(!chain){
+      const y=ledge?.393+.078*i:.407+.163*i;
+      m.group(ledge?x:x*.479,y,.116,.061*i,()=>crag(m,ledge?.177:.122,.117,.117,i+5,true));
+    }
     if(ledge)m.ellipsoid(x,.061,.143,.219,.123,.241,i%2?pearl:0xb4c9fc,7,5);
   }
-  if(chain)for(let i=0;i<5;i++){
-    const y=.173+i*.157;
-    for(const d of sides)loop(m,.23*d,y,.048,.061,.093,.023,slate,lod?6:10);
-    m.rod(-.203,y,.048,.208,y,.048,.029,silver,6);
-  }
+  if(chain)links(m,lod);
   for(const d of sides)verge(m,.43*d,.119,lod);
 }
 function platforms(m,lod,kind){
   const gap=kind==='gap',grave=kind==='grave',pier=kind==='pier',float=kind==='float';
   const n=gap?2:kind==='steps'?4:3;
   for(let i=0;i<n;i++){
-    const u=i/(n-1),x=(u-.5)*.83,z=.121*Math.sin(i*4),y=gap?.376:grave?.151:pier?.307:.23+u*.379;
+    const u=i/(n-1),x=(u-.5)*(n===4?.935:.856),z=(float?.079:.121)*Math.sin(i*4),y=gap?.376:grave?.151:pier?.307:.23+u*.379;
     m.group(x,y,z,.105*Math.sin(i),()=>{
       if(grave){
         m.block(0,-.083,0,.308,.142,.201,0x796367);
-        m.box(0,.111,0,.269,.261,.103,0x9b8481);
+        m.block(0,.111,0,.269,.261,.103,0x9b8481,.028);
+        m.block(0,.153,.057,.204,.229,.021,0x67586a,.009);
+        if(!lod)for(let j=0;j<2;j++)m.box(0,.075+.028*j,.071,.107+j*.029,.009,.008,0xd6c9b6);
         m.ellipsoid(0,.241,0,.136,.141,.054,0xab9186,8,5);
         if(!lod)blossom(m,0,.184,.061,.076,0xd9b988,0x604949);
         rosette(m,.127,-.117,.053,.132,lime,4);
       }else if(pier){
         m.frustum(0,-.157,0,.073,.068,.317,wood,6);
-        for(let j=-1;j<=1;j++)m.box(j*.094,0,0,.091,.081,.343,cedar);
+        for(let j=-1;j<=1;j++)footboard(m,j*.094,0,0,Math.sin(j+.79*i)*.065,.349,.089,cedar,lod);
         if(!i)post(m,-.108,-.131,.353,lod);
       }else {
-        const r=gap?.227:.179;
-        m.frustum(0,-.104,0,gap?.188:.063,r,gap?.325:.219,0x876661,6);
-        m.frustum(0,.002,0,r,r*.923,.064,0xedb979,6);
-        if(!float)rosette(m,0,.019,-.074,.162,0x75a213,lod?3:6,.346);
+        const r=gap?.218:float?.159:.118;
+        const h=gap?.348:.222;
+        m.group(0,-h+.031,0,0,()=>crag(m,r,h,r*.973,i+2,lod,float?1:0));
+        if(!float)rosette(m,0,.029,-.074,gap?.142:.088,0x75a213,lod?3:6,.346);
       }
     });
   }

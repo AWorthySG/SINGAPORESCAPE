@@ -42,7 +42,7 @@ function rings(m,t,count) {
   }
 }
 export function shoal(m,o,t,pool=o.def?.catches,detail=2,focus){
-  return paintSite(m,o,()=>swim(m,o,t,pool,detail,focus));
+  return paintSite(m,o,()=>swim(m,o,t,pool,detail,focus),true);
 }
 function swim(m,o,t,pool,detail,focus){
   const n=pool?.length||0,school=o.def?.schoolFish;

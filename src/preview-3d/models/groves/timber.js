@@ -1,3 +1,4 @@
+import { finish as F,surface } from '../../surfaces.js';
 import {pair,polar,tau,lance,floret} from './foliage.js';
 
 // Redistribute the bark highlights around a crooked stem. The grain
@@ -13,15 +14,16 @@ function mast(m,t,lod) {
     [.329,.76,-.674],[.419,.862,.27],[.49,.845,.848],[.55,.727,1],[.638,.601,.622],[.787,.231,0],
   ];
   const nodes=bands.map(([y,r,k])=>[sway*k,y*h,Math.sin(y*7)*sway*.287,r*girth]);
-  const n=lod?7:16;
+  const n=lod?8:21;
   const edge=(i,j)=>{
     const [x,y,z,r]=nodes[j];
     const a=i*tau/n+(twist?j*.298:j*.089);
     const dx=Math.sin(a),dz=Math.cos(a);
-    const d=r*(1+.059*Math.sin(a*5+y*2+spin));
-    const idx=i%5===0?1:i%5===2?3:2;
+    const d=r*(1+(.046+.041*(1-y/h))*Math.sin(a*5+y*2+spin)+.03*Math.cos(a*7-y*3));
+    const idx=i%7===0?1:i%7===2?3:2;
     return [x+d*dx,y,z+d*dz,dx,.156,dz,w[j<1?0:j>7?1:idx]];
   };
+  surface(m,F.bark,()=>{
   for(let i=0;i<n;i++)for(let j=1;j<nodes.length;j++){
     const a=edge(i,j-1),b=edge((i+1)%n,j-1),c=edge((i+1)%n,j),d=edge(i,j);
     m.vertex(...a);m.vertex(...b);m.vertex(...c);
@@ -38,6 +40,7 @@ function mast(m,t,lod) {
       m.sweep(ridge,4);
     }
   }
+  });
   return girth;
 }
 
@@ -48,7 +51,7 @@ function buttresses(m,t,base,lod){
   for(let i=0;i<count;i++){
     const a=i*tau/count+spin,q=Math.sin(i*7+spin);
     m.group(0,0,0,a,()=>{
-      const toe=r*((t.id==='tree'?.278:deep?.531:.4)+.081*q);
+      const toe=r*((t.id==='tree'?.323:deep?.581:.417)+.107*q);
       const start=base*(strut?.72:.636);
       const x=-sway*.742*Math.cos(a);
       const z=-sway*.742*Math.sin(a);
@@ -74,48 +77,57 @@ function buttresses(m,t,base,lod){
 }
 
 function stilts(m,t,lod) {
-  const {h,w,r,spin}=t;
-  m.sweep([[0,h*.377,0,.089,w[1]],[0,h*.496,0,.161,w[2]],[0,h*.647,0,.078,w[1]],[0,h*.806,0,.073]],9);
-  const n=lod?6:t.id==='port_mangrove'?8:10;
+  const {h,w,r,spin}=t,port=t.id==='port_mangrove';
+  // Red mangroves keep a short, curved bole above interlaced prop roots.
+  // Bend the outer roots back towards the trunk as they enter the mud.
+  m.sweep([[-.086,.019,.036,.093,w[0]],[-.054,h*.146,.037,.104,w[1]],
+    [.052,h*.243,.021,.142,w[2]],[.022,h*.41,.018,.13,w[2]],
+    [-.039,h*.54,.002,.111,w[2]],[.015,h*.741,0,.052,w[1]]],lod?6:11,true);
+  const n=lod?5:port?8:7;
   for(let i=0;i<n;i++){
     const a=i*tau/n+spin,bend=Math.sin(a*4.214);
-    m.group(0,h*.5,0,a,()=>{
-      const arm=r*((t.id==='port_mangrove'?.812:.662)+.149*bend);
-      const strip=[[0,.097,0,.079,w[1]],[.01,-.073,arm*.23,.072,w[2]],
-        [.086*bend,-.214,arm*.524,.058,w[2]],[.043*bend,-h*.217,arm*.776,.045,w[2]],
-        [.066,-h*.425,arm,.036,w[1]],[.042,-h*.504,arm,.023]];
-      if(lod)m.sweep(strip,5);
-      else m.curve(strip,7);
+    m.group(0,0,0,a,()=>{
+      const arm=r*((port?.774:.674)+.134*bend);
+      const y=h*(.436+.093*Math.cos(i*7.493+spin));
+      const strip=[[0,y+.079,0,.075,w[1]],[.031*bend,y*.907,arm*.208,.096,w[2]],
+        [.108*bend,y*.734,arm*.482,.076,w[2]],[.074*bend,y*.55,arm*.72,.061,w[2]],
+        [-.019,y*.369,arm*.806,.048,w[2]],[-.02-.116*bend,y*.254,arm*.872,.047,w[2]],
+        [-.081*bend,y*.108,arm*.971,.054,w[1]],[.025,.019,arm,.046,w[1]],[.065,.013,arm+.048,.014,w[0]]];
+      m.sweep(lod?strip.filter((_,i)=>i%2===0):strip,lod?5:8,true);
       if(!lod){
-        m.curve([[.086*bend,-.214,arm*.524,.034,w[1]],[-.134,-.391,arm*.612,.035,w[2]],
-          [-.206,-h*.332,arm*.801,.027],[-.167,-h*.51,arm*.841,.021]],6);
-        if(t.id==='port_mangrove'){
-          m.ellipsoid(.035,-h*.478,arm,.115,.076,.11,i%2?0x615245:0x877265,7,4);
-          for(const side of pair)m.group(-.067,-h*.475,arm*.879,side*1.08,()=>lance(m,.037,.088,.128,.067,t.p[2],t.p[3]));
+        m.sweep([[.108*bend,y*.734,arm*.482,.048,w[1]],[-.054,y*.623,arm*.538,.057,w[2]],
+          [-.19,y*.454,arm*.664,.043,w[2]],[-.213,y*.315,arm*.814,.036],
+          [-.237,.078,arm*.953,.029,w[1]],[-.291,.012,arm*.983,.009]],6,true);
+        m.sweep(strip.map(([x,y,z,s],j)=>[x-s*.34,y,z+s*.866,j===0||j>6?.002:.011,w[3]]),4);
+        if(i%2===0){
+          m.sweep([[0,.532*h,.051,.052,w[1]],[-.097,.437*h,.167,.062,w[2]],[-.113,.231*h,.169,.051],
+            [-.037,.151*h,.22,.039],[-.016,.028,.327,.042,w[1]]],7,true);
+          m.ellipsoid(.017,.012,arm-.018,.106,.034,.079,port?0x776655:0x7b6543,7,4);
+          for(const side of pair)m.group(-.104,.032,arm*.874,side*.878,()=>lance(m,.038,.068,.104,.051,t.p[1],t.p[3]));
         }
-        m.sweep(strip.map(([x,y,z,s])=>[x-.015,y,z+s*.969,.008,w[3]]),4);
       }
     });
   }
 }
 function floor(m,{r,p,spin,shape,id},lod){
   if(lod)return;
-  for(let i=0;i<6;i++){
-    const a=i*tau/6+spin;
+  const count=id==='tree'?3:5;
+  for(let i=0;i<count;i++){
+    const a=i*tau/count+spin+.214*Math.sin(i*3.55);
     m.group(...polar(a,r*((shape==='column'?.362:.384)+.037*Math.sin(a*3)),.021),a,()=>{
       for(let j=-1;j<=1;j++)m.group(0,0,0,j*.771,()=>{
         lance(m,.052,.112,.152,j===0?.142:.088,p[j+1],p[3]);
       });
       m.ellipsoid(.04,.008,-.065,.071,.041,.071,i%2?0x8f8247:0x77644b,6,3);
       if(id==='trumpet_tree'&&i%2===0)m.group(.041,.092,.072,0,()=>floret(m,.125,0xff8bb7,0xfec2ce,0xf69c33,true),1,.771);
-    });
+    },id==='tree'?.598:.852+.179*Math.sin(4*i));
   }
 }
 export function trunk(m,t,lod) {
   if(t.shape==='stilts')return stilts(m,t,lod);
   const base=mast(m,t,lod);
   buttresses(m,t,base,lod);
-  if(t.id!=='tree')floor(m,t,lod);
+  floor(m,t,lod);
   if(t.shape==='veil'||t.shape==='spiral'||t.id==='empyrean_fig'||t.id==='gelam_tree')braid(m,t,lod,base);
   if(t.shape==='sacred'){
     m.group(-t.sway*.56,t.h*.244,0,0,()=>{
@@ -160,7 +172,8 @@ function braid(m,t,lod,base) {
 export function bough(m,t,i,a,r,y,lod,branchBase=.403) {
   const {h,w,spin,sway}=t;
   const v=.039*Math.cos(i*6.884+spin);
-  const start=[sway*Math.sin((branchBase-.386)*10),h*branchBase,0];
+  const u=branchBase+.049*Math.sin(i*4.721+spin);
+  const start=[sway*Math.sin((u-.386)*10),h*u,Math.sin(u*7)*sway*.244];
   const bend=.271+.29*Math.sin(spin+i*7.713);
   const q=polar(a+bend,r*.713,y*.51+start[1]*.49);
   const end=polar(a,r,y);
@@ -169,8 +182,7 @@ export function bough(m,t,i,a,r,y,lod,branchBase=.403) {
     [start[0]+q[0]*.391,start[1]+(y-start[1])*(t.shape==='column'?.12:.254),q[2]*.403,h*.047*size,w[2]],
     [q[0],q[1]+v,q[2],h*.042*size,w[2]],
     [end[0]*.857,end[1]-.129,end[2]*.84,h*.029*size,w[1]],[...end,.029,w[1]]];
-  if(lod)m.sweep(limb,5);
-  else m.curve(limb,7);
+  surface(m,F.bark,()=>m.sweep(limb,lod?5:8,true));
   if(!lod) {
     m.sweep(limb.map(([x,y,z,v],i)=>[x+Math.sin(a)*v*.899,y+.008,z+Math.cos(a)*v*.899,i===4?.003:.01,w[3]]),4);
     for(const d of pair) {

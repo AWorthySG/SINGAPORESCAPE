@@ -1,6 +1,8 @@
 import { base, sides, tau, gold, brass, cream, wood, teak, jade, sea, red, white, glass, plank,
   sand, navy, brick, clay, steel, stone, slate, shade, roof, bead, badge, lantern, loop, crate } from '../ports/masonry.js';
 import { awning, basket, hull, cask } from '../ports/trade.js';
+import { courses } from '../../preview-3d/carpentry.js';
+import { surface,finish as F } from '../../preview-3d/surfaces.js';
 import { chest } from './home.js';
 import { letters } from './letters.js';
 import { shutterAt } from '../../game/townlife.js';
@@ -108,8 +110,17 @@ function food(m,kind,lod) {
 function kiosk(m,kind,c,lod,empty,stars,active,slats) {
   const hawk=kind==='hawker',iron=kind==='fish'||kind==='satay';
   const body=iron?steel:teak;
-  m.box(0,.424,0,1.59,.671,.724,body);
-  m.box(0,.757,.052,1.642,.111,.894,iron?glass:sand);
+  surface(m,iron?F.zinc:F.timber,()=>{
+    courses(m,0,0,[[.083,1.55,.698,.054,body],[.113,1.617,.786,.071,body],
+      [.166,1.592,.756,.062,body],[.693,1.572,.721,.053,wood]],2);
+    courses(m,0,.052,[[.693,1.624,.856,.039,iron?steel:wood],[.721,1.691,.938,.038,iron?steel:clay],
+      [.776,1.688,.941,.042,iron?white:sand],[.805,1.647,.892,.048,iron?glass:sand]],3);
+    if(!lod)for(const d of sides){
+      for(let i=-1;i<=1;i++)m.box(.793*d,.42,.23*i,.039,.426,.183,shade(c,.674));
+      m.rod(.739*d,.491,-.188,.739*d,.206,.239,.031,sand,6);
+      m.rod(.72*d,1.351,-.173,.72*d,1.471,.326,.022,iron?steel:wood,6);
+    }
+  });
   for(const d of sides) {
     m.box(d*.749,.91,-.186,.074,1.723,.079,body);
     m.box(d*.77,.112,.02,.078,.203,.791,body);
@@ -141,13 +152,16 @@ function kiosk(m,kind,c,lod,empty,stars,active,slats) {
   if(hawk){
     m.box(0,1.105,-.396,1.444,1.194,.069,wood);
     roof(m,1.755,1.972,1.093,.257,clay,brick,.287,lod);
-    m.block(0,1.834,.254,1.278,.397,.104,sea,.041);
-    if(!lod)letters(m,0,1.872,.318,1.14,.17,active?'SERVING':'HAWKER',white);
-    for(let j=0;j<5;j++)badge(m,(j-2)*.172,1.732,.324,.066,j<stars?gold:steel,5);
-    m.frustum(.922,.375,.554,.067,.046,.578,red,8);
-    m.frustum(.922,.653,.553,.252,.252,.101,red,9);
+    m.block(0,1.856,.531,1.278,.364,.103,sea,.031);
+    if(!lod)letters(m,0,1.906,.594,1.146,.157,active?'SERVING':'HAWKER',white);
+    for(let j=0;j<5;j++)badge(m,(j-2)*.172,1.762,.593,.06,j<stars?gold:steel,5);
+    m.group(.927,0,.558,0,()=>{
+      for(const d of sides)for(const k of sides)m.rod(d*.149,.034,k*.149,d*.109,.591,k*.109,.028,red,6);
+      m.lathe([[.553,.177,.177,brick],[.579,.239,.239,red],[.619,.244,.244,red],
+        [.652,.206,.206,red],[.652,0,0,red]],14,true);
+    });
   }
-  awning(m,0,hawk?1.672:1.819,-.291,1.847,hawk?.661:.914,empty?stone:c,lod);
+  awning(m,0,hawk?1.663:1.828,-.291,1.847,hawk?.656:.835,empty?stone:c,lod);
   if(!lod)for(const d of sides) {
     if(iron)loop(m,d*.509,.214,.424,.197,.197,.032,navy,9);
     else if(hawk||!['drinks','noodles'].includes(kind))lantern(m,d*.78,1.209,.312,.101,c);

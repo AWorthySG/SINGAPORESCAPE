@@ -3,6 +3,7 @@
 import { base,sides,cream,white,red,teak,gold,sea,navy,slate,clay,sand,plaster,wood,
   glass,brick,steel,ink,stone,paver,cedar,brass,jade,archWindow,stairs,panes,roof,pillar,
   corners,loop,bead,blossom,rosette } from '../ports/masonry.js';
+import { facing, windowLight } from '../../preview-3d/carpentry.js';
 import { cycle } from '../ports/quarters.js';
 import { bank } from './vistas.js';
 import { dragon } from './parks.js';
@@ -43,22 +44,37 @@ export function flats(m,lod,key='coral',number,levels=5) {
     for(let j=0;j<levels;j++){
       const y=.919+j*.473;
       m.box(s*.885,y,.591,.891,.297,.041,navy);
-      m.box(s*.884,y,-.793,.939,.249,.042,glass);
+      m.group(s*.884,y,-.802,Math.PI,()=>{
+        windowLight(m,0,0,.012,.939,.249,glass,!lod);
+        if(!lod)for(const k of sides)facing(m,k*.168,0,.021,.028,.249,cream);
+      });
       if(!lod){
         for(let i=-1;i<=1;i++){
           const x=s*(.881+i*.287);
-          m.box(x,y+.028,.616,.241,.228,.021,(j*9+i*2+s*5)%7===0?gold:glass);
-          m.box(x-.044,y+.102,.634,.092,.06,.011,0xb4e9df);
+          windowLight(m,x,y+.018,.622,.24,.233,(j*9+i*2+s*5)%7===0?gold:glass,i!==0);
         }
         if((j+s+no)%3===0) {
           m.rod(s*.543,y-.042,.672,s*1.204,y-.042,.853,.019,teak,5);
           for(let k=0;k<3;k++)m.box(s*(.672+k*.177),y-.114,.703+k*.049,.133,.189,.026,[white,red,gold][k]);
-        } else m.box(s*1.157,y-.141,.686,.238,.117,.129,white);
+        } else {
+          m.box(s*1.157,y-.126,.696,.229,.116,.146,white);
+          m.rod(s*1.179,y-.117,.771,s*1.179,y-.117,.781,.041,steel,8);
+          for(let k=-1;k<=1;k++)facing(m,s*1.099,y-.118+k*.022,.775,.057,.014,slate);
+        }
       }
       m.box(s*.907,y-.174,.617,1.15,.068,.183,cream);
-      m.box(s*1.505,y,.018,.028,.253,.576,teal);
+      m.group(1.508*s,y,0,s*Math.PI*.5,()=>{
+        windowLight(m,0,0,.012,.538,.248,teal,!lod);
+        if(!lod){
+          facing(m,.021,0,.021,.033,.256,cream);
+          m.box(0,.134,.041,.638,.039,.147,cream);
+        }
+      });
     }
-    if(!lod)bank(m,s*1.292,.772,.455,lod);
+    if(!lod){
+      bank(m,s*1.292,.772,.455,lod);
+      m.rod(1.504*s,.195,-.672,1.504*s,h-.087,-.672,.033,plaster,6);
+    }
   }
   m.group(0,0,-.119,0,()=>roof(m,h-.089,3.185,1.569,.328,tile,brick,.19,lod));
   m.box(0,h*.5+.06,-.013,.679,h+.121,1.415,accent);

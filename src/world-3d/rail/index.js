@@ -1,3 +1,4 @@
+import { landscape } from '../../preview-3d/landscape.js';
 import { ENTRANCES } from '../../render/rail/entrances.js';
 import { RAIL_BY_ID, RAIL_BY_NAME, MRT_LINES, MRT_STATION_SIGNS, STATION_BY_ID } from '../../data/transport.js';
 import { seedOf, pigment } from '../groves.js';
@@ -43,18 +44,18 @@ function entrance(key,passing,lod,local) {
   const lines=(sign?.badges||[]).map(({colour})=>pigment(colour));
   const line=lines[0]||pigment(MRT_LINES[passing||STATION_BY_ID[key]?.line]?.colour,0x337490);
   const has=tag=>tag===a||tag===b;
-  const p={id,kind,roof,top:pigment(finish),wall:pigment(body),lines,line,has,lod,preview,seed:seedOf(id)};
+  const p={id,sign,kind,roof,top:pigment(finish),wall:pigment(body),lines,line,has,lod,preview,seed:seedOf(id)};
   const up=kind==='viaduct'||kind==='cutting'||!!passing;
   const motion=up&&!lod&&!preview?(m,t)=>train(m,p,t):null;
   const crest=(up?kind==='cutting'?1.65:2.102:kind==='building'?1.59:1.47)+(rise[roof]||.117);
   const h=Math.max(crest,id==='raffles_place'||id==='changi_airport'?2.265:id==='ang_mo_kio'?2.737:0,has('towers')?2.991:id==='ang_mo_kio'?2.59:
     kind==='integrated'||has('mall')||has('shops')?2.168:has('lift')||id==='stadium'?2:1.33);
-  const build=m=>{
+  const build=m=>landscape(m,'rail',()=>{
     if(!passing)annex(m,p);
     if(up)platform(m,p);
     else pavilion(m,p);
     if(!passing){ street(m,p); identity(m,p); }
-  };
+  });
   return [build,passing?2.506:up?3.502:3.228,passing?1.013:h,passing?.699:1,'station/'+key+'/'+Number(lod)+'/'+Number(local),motion];
 }
 

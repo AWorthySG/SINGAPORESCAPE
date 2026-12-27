@@ -1,5 +1,6 @@
 // Little habitats in the resource footprint. These never enter the hostile
 // list. A mouse click or a tap anywhere on one still selects the Hunter site.
+import {margin,refuge,nest,perch} from './habitats.js';
 import {hide} from './hides.js';
 import { boar } from '../../preview-3d/actors.js';
 import { avian } from '../creatures/aviary.js';
@@ -49,7 +50,7 @@ const habitats={
 const floor={nest:.353,bank:.118,ledge:.384,branch:.467,leaves:.2};
 function trail(m,key,habitat,lod,active) {
   const wet=habitat==='bank',box=habitat==='den';
-  m.ellipsoid(0,.035,0,.561,.106,.506,wet?glass:habitat==='tracks'?0xd6a460:0x716c39,10,4);
+  margin(m,.561,.506,.141,habitat==='tracks'?0xd6a460:0x716c39,wet,lod);
   for (const d of sides) {
     const x=d*.372;
     rosette(m,x,.114,-.131,.284,0x498926,lod?4:7,.695);
@@ -64,26 +65,16 @@ function trail(m,key,habitat,lod,active) {
     if (!active) m.ellipsoid(x*.559,.146,.146,.049,.027,.032,teak,6,3);
   }
   if (habitat==='nest') {
-    m.frustum(0,.212,0,.263,.394,.196,wood,10);
-    for (let i=0;i<10;i++) {
-      const a=i*.6283;
-      m.rod(.373*Math.sin(a),.284,.37*Math.cos(a),.379*Math.sin(a+.76),.35,.376*Math.cos(a+.76),.039,i%2?cedar:jute,6);
-    }
-    if (active) for (const d of sides) m.ellipsoid(.162*d,.359,.204,.063,.101,.065,pearl,7,5);
+    nest(m,lod,active);
   } else if ((box&&key!=='boar_pit'&&key!=='owl_hollow')||habitat==='ledge') {
-    m.ellipsoid(0,.216,-.197,.493,box?.396:.237,.267,0x787267,9,5);
-    if (box) m.ellipsoid(0,.263,-.046,.314,.261,.164,0x362936,9,5);
-    else m.ellipsoid(0,.219,.037,.474,.19,.343,0x90958c,8,4);
-    if (!lod) rosette(m,0,box?.573:.404,-.16,.281,lime,7);
+    refuge(m,!box,lod);
   } else if (habitat==='snare'&&!/colugo|squirrel|python/.test(key)) {
     for (const d of sides) m.rod(-.103+d*.319,.084,-.182,-.103,.791,-.203,.038,wood,7);
     m.rod(-.287,.665,-.195,.109,.665,-.195,.049,cedar,8);
     loop(m,-.138,.469,-.033,.137,.169,.023,jute,10);
     m.rod(-.138,.637,-.031,-.138,.694,-.195,.019,wood);
   } else if (habitat==='branch') {
-    m.rod(-.332,.047,-.122,-.251,.673,-.172,.104,wood);
-    m.rod(-.273,.371,-.163,.338,.427,0,.065,cedar);
-    rosette(m,-.23,.65,-.17,.22,jade,5);
+    perch(m,lod);
   } else if (habitat==='tracks') {
     for (let i=0;i<3;i++) {
       const x=.241-i*.187,z=.398-i*.089;
@@ -98,10 +89,10 @@ export function hunt(o,lod) {
   const entry=habitats[id];
   if (!entry) return;
   const [body,key,c,site]=entry;
-  const y=id==='dragonfly_pool'?.121:/dragonfly|crab|kingfisher/.test(id)?.17:floor[site]||.139;
+  const y=id==='owl_hollow'?.279:id==='hornbill_nest'?.389:id==='dragonfly_pool'?.121:/dragonfly|crab|kingfisher/.test(id)?.17:floor[site]||.139;
   const x=site==='snare'&&!/colugo|squirrel|python/.test(id)?.146:0;
-  const z=site==='den'?.132:site==='tracks'?-.104:0;
-  const scale=/great_argus|crab/.test(key)?.548:body===pasture?.596:/boar|colugo|trap/.test(id)?.508:.652;
+  const z=id==='owl_hollow'?.139:id==='hornbill_nest'?.098:site==='den'?.132:site==='tracks'?-.104:0;
+  const scale=id==='owl_hollow'?.524:/great_argus|crab/.test(key)?.548:body===pasture?.596:/boar|colugo|trap/.test(id)?.508:.652;
   const resident=(m,t)=>m.group(x,y,z,.173*Math.sin(t*2.42)+(site==='snare'?.44:site==='den'?.299:.102),()=>{
     body(m,{key,c,k:shade(c,1.5),time:t,t,hit:0,windup:false,step:0,walk:0});
   },scale);
