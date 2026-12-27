@@ -76,16 +76,16 @@ export function stoneAt(m,point,r,h,d,p,s){
 
 export function trough(m,t,lod){
   const {h,base,turn,pigment:p,finish}=t;
-  const layers=finish==='steps'?4:finish==='plates'?5:3;
+  const layers=finish==='steps'?4:finish==='plates'?4:3;
   const dy=h/layers;
   const split=finish==='plates'||finish==='fissile';
   stone(m,.396,h*.646,.302,base,turn+.718,.028,true);
   for(let j=0;j<layers;j++){
-    const s=1-.142*j;
+    const s=1-.114*j;
     const colours=j===0?base:j%2===0?base.map((c,k)=>k<2?c:p[k]):p;
     const tilt=split?.182:finish==='ironstone'?-.101:-.047;
-    m.group(Math.sin(j*2.315+turn)*.059,dy*(j+.217),.048-j*.035,turn+.167*j,()=>{
-      stone(m,.59*s,dy*1.218,.439*s,colours,turn+.33*j,.084,true);
+    m.group(Math.sin(j*2.315+turn)*.059,dy*(j+.144),.048-j*.035,turn+.167*j,()=>{
+      stone(m,.59*s,dy*1.249,.449*s,colours,turn+.33*j,.084,true);
     },1,-.142,tilt);
     if(!lod&&finish==='freckle')flecks(m,p,12,.454*s,dy*(j+.812),turn+j);
   }
@@ -122,8 +122,8 @@ export function trough(m,t,lod){
 export function oreBand(m,t,lod) {
   const {pigment:p,base:b,h,turn:s,finish:f}=t;
   const pocket=f==='pocket',beads=f==='pips',blade=f==='blade',wet=f==='shimmer';
-  const strip=beads?.098:pocket?.198:blade?.169:.135;
-  const lean=beads?.181:pocket?.327:f==='terraces'?.168:f==='fork'?.447:.248;
+  const strip=beads?.078:pocket?.173:blade?.159:.134;
+  const lean=beads?.262:pocket?.379:f==='terraces'?.202:f==='fork'?.469:.336;
   const onyx=t.id==='obsidian_vein';
   m.group(0,0,0,s*.585-.343,()=>{
     // Both ends of the diagonally exposed bed descend into the talus.
@@ -134,8 +134,8 @@ export function oreBand(m,t,lod) {
     const runs=lod?2:3;
     for(let j=0;j<runs;j++){
       const u=j*.891;
-      const z=[.362,-.097,-.357][j];
-      const y=h*[.421,.842,.405][j];
+      const z=[.361,-.086,-.354][j];
+      const y=h*[.367,.831,.405][j];
       const n=beads?7:j===0?6:4;
       const colour=wet&&j%2===0?[p[0],p[1],0x92d5ed,p[3],0xffefc9]:p;
       m.group(0,y,z,u*.066,()=>{
@@ -147,8 +147,8 @@ export function oreBand(m,t,lod) {
           const dx=(i%2===0?.033:-.018);
           const l=i*1.16+s;
           const ry=lean*x-.176*x*x+.013*Math.sin(l*12.11);
-          const dz=dx+.064-.396*x*x;
-          if(f==='patina'&&i%2===0)m.ellipsoid(x,ry-.017,dz+.051,.107,.062,.064,0x2da09a,7,4);
+          const dz=dx+.057-.43*x*x;
+          if(f==='patina'&&i%3===0)m.ellipsoid(x,ry-.017,dz+.051,.107,.062,.064,0x2da09a,7,4);
           if(beads||pocket){
             m.group(x,ry+.029,dz+.039,l,()=>stone(m,.098,pocket?.214:.116,.105,p,l,.182),1,x*1.2,-x);
           }else if(blade||f==='terraces'||f==='scroll'){

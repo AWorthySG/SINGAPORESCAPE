@@ -48,7 +48,7 @@ export function prisms(m,t,lod){
     const a=i*tau/n+turn,u=Math.sin(3.146*i+turn*18.32);
     const r=i%2?.271:.193;
     const length=height*(small?.742+.17*u:thin?.614+.196*u:.635+.115*u);
-    const colour=finish==='mixed'?tone(['garnet','jade','magic','gold'][i]):p;
+    const colour=finish==='mixed'?tone(['garnet','jade','glass','pink'][i]):p;
     const y=small?.155:.042;
     const tilt=finish==='melon'||tower?.173:rose?.478:.262+.186*(i%2);
     m.group(...polar(a,r,y),a,()=>{
@@ -74,7 +74,7 @@ export function cubes(m,t,lod){
   function block(w,rotation,tilt) {
     const v=w*.857,k=finish==='rhomb'?.651:1;
     m.group(0,0,0,rotation,()=>{
-      m.block(0,0,0,w,v,w*k,p[2],w*.039);
+      m.block(0,0,0,w,v,w*k,p[2],w*.061);
       for(const d of pair) {
         const edge=(x,y,z)=>[w*x,v*y,w*k*z];
         const top=[edge(-.469,.501,.459),edge(.469,.501,.459),edge(.469,.501,-.459),edge(-.469,.501,-.459)];
@@ -101,10 +101,10 @@ export function cubes(m,t,lod){
       }
     },1,tilt,-rotation*.418);
   }
-  m.group(.037,h*.553,-.051,turn,()=>block(.498,-.364,-.389));
+  m.group(.037,h*.553,-.051,turn,()=>block(.483,purple?-.824:-.473,purple?.23:-.436));
   for(let i=0;i<5;i++){
     const a=i*tau/5+turn;
-    m.group(...polar(a,.32,.231-.051*(i%2)),a,()=>block(.302-.055*(i%2),i*.793-.64,-.349+i*.162));
+    m.group(...polar(a,.32,.231-.051*(i%2)),a,()=>block(.326-.058*(i%2),i*.793-.64,-.597+i*.243));
   }
 }
 

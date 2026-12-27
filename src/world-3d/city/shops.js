@@ -53,7 +53,11 @@ function grocer(m,chain,lod) {
     for(let j=-8;j<=8;j++)m.box(j*.166,1.677,.611,.039,.302,.073,0x60c16c);
     m.box(0,1.261,.827,3.034,.127,.354,gold);
   } else if(chain==='coldstorage'){
-    roof(m,1.819,3.017,1.563,.248,teak,brick,.142,lod);
+    m.ellipsoid(0,1.82,.084,1.516,.414,.812,0x638657,13,7);
+    if(!lod)for(let j=-3;j<=3;j++){
+      const x=.36*j,y=1.82+.416*Math.sqrt(1-(x/1.524)**2);
+      m.rod(x,1.822,.714,x,y,.104,.031,brass,7);
+    }
     for(const d of sides){
       for(const x of [.414,1.291])pillar(m,x*d,.678,.218,1.246,.059,wood,brass,false);
       m.box(.885*d,1.902,.729,.314,.231,.087,gold);
@@ -146,12 +150,22 @@ export function shopModel(o,lod) {
     }
     if(grocery)grocer(m,chain,lod);
     else cafe(m,chain,lod);
-    m.block(0,1.544,.77,2.94,.466,.369,c,.051);
+    m.block(0,1.544,.77,2.946,.493,.369,frame,.076);
+    m.block(0,1.544,.798,2.881,.407,.311,c,.062);
+    if(!lod){
+      for(let j=-6;j<=6;j++)m.rod(j*.213,1.294,.656,j*.213,1.196,.973,.108,j%2?cream:c,7);
+      if(chain==='shengsiong'){
+        m.block(1.011,2.049,.651,.663,.286,.127,red,.068);
+        letters(m,1.011,2.051,.72,.507,.151,'24H',white);
+      }
+      if(chain==='mrbean')for(const s of sides)m.ellipsoid(.992+.068*s,1.866,.814,.086,.121,.041,jade,7,5);
+      if(chain==='oldchangkee')m.ellipsoid(0,1.899,.706,.444,.14,.13,gold,11,6);
+    }
     m.box(0,1.322,.788,2.904,.045,.346,frame);
     const label=chain==='yakun'?'YA KUN':name.toUpperCase().replace('’',"'");
     if(!lod)letters(m,0,1.558,.966,2.407,.274,label,txt);
     else m.box(0,1.55,.963,1.434,.068,.021,txt);
-    if(!grocery&&!lod)for(const s of sides){
+    if(!lod)for(const s of sides){
       plantPot(m,s*1.294,.148,.955,.148,wood);
       rosette(m,1.294*s,.346,.954,.172,jade,7,.986);
     }

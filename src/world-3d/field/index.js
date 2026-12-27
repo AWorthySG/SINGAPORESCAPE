@@ -1,13 +1,19 @@
+import { illustrate } from '../paint/field.js';
 import { course } from './courses.js';
 import { workshop } from './workshops.js';
 import { reclaim } from './streets.js';
 import { plot } from './plots.js';
 import { husbandry } from './husbandry.js';
-import { hunt, dig, dive } from './trails.js';
+import { hunt } from './trails.js';
+import { dive } from './reefs.js';
+import { dig } from './excavation.js';
 
 // A field model returns its static geometry, tap bounds, state key, and
 // optional live motion. Only animate the nearest detailed instances.
 export function fieldModel(o,game,lod) {
+  return illustrate(o,site(o,game,lod));
+}
+function site(o,game,lod) {
   switch (o.def.type) {
     case 'forage': case 'garden': case 'farm': case 'orchid': case 'raincap':
       return plot(o,game,lod);

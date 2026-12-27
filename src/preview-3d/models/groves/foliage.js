@@ -32,7 +32,7 @@ export function frill(m,p,len,count,tilt,seed,veins=false){
     const a=tau*j/count;
     const w=.9+.134*Math.sin(seed*5+j*7.147);
     m.group(0,0,0,a,()=>{
-      const i=1+((j+Math.round(3*seed))%3+3)%3;
+      const i=((j+Math.round(3*seed))%4+4)%4;
       lance(m,.278*len,len*.25,len*w,tilt*len*(1+.15*Math.sin(a+seed)),p[i],p[i+1],veins&&j%2===0);
     },1,.047*Math.sin(a),.123*Math.sin(a+seed));
   }
@@ -79,9 +79,9 @@ function cluster(m,type,c,p,w,i,lod) {
     case 'daisy':case 'fans':case 'cotton':case 'trumpet':{
       const white=c===0xfff8ce||c===0xfff8e9||c===0xfff5cd;
       const trumpet=type==='trumpet',ball=type==='cotton';
-      const r=ball?.154:trumpet?.144:.139;
-      const lip=white?0xffdb98:trumpet?0xffefeb:c===0xff6919?0xffcf52:0xfff2b0;
-      const centre=white||trumpet?0xffbd35:0xf99228;
+      const r=ball?.174:trumpet?.167:.164;
+      const lip=white?0xffdb98:trumpet?0xffb1cd:c===0xff6919?0xff9b22:c===0xfffeed?0xffcaaa:0xffdd61;
+      const centre=c===0xfffeed?0xdc2b2b:white||trumpet?0xffbd35:0xf99228;
       floret(m,r,c,lip,centre,trumpet);
       if(!lod&&ball) {
         for(let k=0;k<7;k++){
@@ -108,15 +108,15 @@ const farPlain=new Set(['','resin','flecks','pearls']);
 export function clusters(m,t,i,r,h,lod,top) {
   const {ornament:type,colour,p,w,spin}=t;
   if(farPlain.has(type)||lod&&i%2)return;
-  const n=lod?1:top?7:type==='trumpet'||type==='stars'||type==='daisy'?5:3;
+  const n=lod?1:top?7:type==='trumpet'||type==='stars'||type==='daisy'||type==='cotton'?5:3;
   for(let j=0;j<n;j++) {
     const a=top?tau*j/n+(spin*.13):(.429+.081*Math.sin(i*4))*(j-(n-1)*.5);
     const lower=/berries|acorns|cones|samaras/.test(type);
     const tilt=lower?1.49:.931+.228*Math.cos(j*1.183+spin);
-    const angle=lower?-.041:.496+.174*Math.sin((j+1)*3.51+i+spin);
+    const angle=lower?-.084:.52+.174*Math.sin((j+1)*3.51+i+spin);
     const y=h*angle;
-    const depth=lower?.923:.868-.086*Math.cos(2.53*j+i);
-    const size=(lod?.824:1)*(.878+.146*Math.sin((j+3)*(i+1)));
+    const depth=lower?.958:.931-.086*Math.cos(2.53*j+i);
+    const size=(lod?.966:1.087)*(.878+.146*Math.sin((j+3)*(i+1)));
     const point=polar(a,r*depth,y);
     if(!lod&&!lower){
       m.group(...point,a,()=>{
@@ -146,7 +146,7 @@ export function crown(m,p,r,h,seed,lod=false){
     const u=Math.sin(a),w=Math.cos(a),x=Math.cos(b),y=Math.sin(b);
     const lobe=Math.sin(3*a+seed)+Math.cos(5*a+seed*2);
     const ripple=1+.104*lobe+.032*Math.sin(a*5+seed+j);
-    const tint=Math.max(0,Math.min(4,Math.round(2+1.78*y+.281*lobe)));
+    const tint=Math.max(0,Math.min(4,Math.round(1.286+2.197*y+.421*lobe)));
     return [r*x*u*ripple,h*(y+.044*x*lobe),r*x*w*ripple,x*u,y*.882,x*w,p[tint]];
   };
   const rings=[];

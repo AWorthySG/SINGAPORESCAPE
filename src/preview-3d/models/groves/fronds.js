@@ -25,7 +25,8 @@ export function palm(m,t,lod){
   const fan=shape==='fan';
   const y=h*(fan?.241:.757);
   const steps=fan?4:10;
-  const point=f=>[-sway*Math.sin(f*4.442),f*y,(fan?.02:.077)*Math.sin(f*4.17)];
+  const lean=t.id==='leaning_palm';
+  const point=f=>[lean?sway*(1.72*f-.72*f*f):-sway*Math.sin(f*4.442),f*y,(fan?.02:.077)*Math.sin(f*4.17)];
   const radius=f=>h*(fan?.071:.043)*(1.174-.419*f);
   for(let i=0;i<steps;i++){
     const a=i/steps,b=(i+1)/steps,v=point(a),u=point(b);
@@ -36,15 +37,19 @@ export function palm(m,t,lod){
       m.rod(x,q[1],z,u[0]+radius(b)*.532*d,u[1],u[2]+radius(b)*.757,.006,w[3],4);
     }
   }
-  const n=lod?8:fan?16:13;
+  for(let j=0;j<(lod?4:7);j++)m.group(0,.023,0,tau*j/7,()=>{
+    if(lean)m.ellipsoid(0,.002,.127,.146,.071,.179,0xe3aa62,6,4);
+    else lance(m,.084,.154,.294,.108,p[2],p[3]);
+  });
+  const n=lod?7:fan?16:lean?8:11;
   m.group(...point(1),spin,()=>{
     for(let i=0;i<n;i++){
       const low=i%2===0;
       const length=r*(low?1:.71)*(.91+.107*Math.sin(5*i+spin));
       const arch=h*(fan?low?.73:.996:low?.439:.708);
-      const fall=h*(fan?low?.282:.61:low?-.237:.016);
+      const fall=h*(fan?low?.282:.61:low?-.254:-.046);
       const s=f=>[f*f*.097*Math.sin(i*7),f*arch-(arch-fall)*f*f,f*length];
-      m.group(0,0,0,i*tau/n,()=>leaflets(m,p,s,s(1),lod?5:11,r*(low?.201:.166),lod));
+      m.group(0,0,0,i*tau/n,()=>leaflets(m,p,s,s(1),lod?5:11,r*(low?.235:.207),lod));
     }
     if(fan) {
       for(let i=0;i<7;i++)m.group(0,0,0,i*.897,()=>{
@@ -52,7 +57,7 @@ export function palm(m,t,lod){
       });
     }
     for(let i=0;i<(fan?4:6);i++)m.group(0,0,0,i*tau/(fan?4:6),()=>{
-      m.ellipsoid(0,-.126,.173,.095,.132,.098,i%2?t.colour:0xdeae42,9,5);
+      m.ellipsoid(0,-.126,.171,.117,.149,.121,i%2?t.colour:lean?0x77a139:0xd87a1d,9,5);
       if(!lod)m.ellipsoid(0,-.245,.193,.027,.018,.032,w[0],6,3);
     });
   });
@@ -60,15 +65,17 @@ export function palm(m,t,lod){
 export function bamboo(m,t,lod){
   // Internodes taper independently. Alternate pairs of branches leave
   // from the ridges, with the taller culms concentrated in the middle.
-  const {h,r,p}=t;
-  const n=lod?5:7;
+  const {h,r}=t;
+  const malay=t.id==='port_Malaysia_bamboo',wild=t.id==='port_Indonesia_bamboo',away=malay||wild;
+  const p=malay?[0x523824,0x876720,0xca942c,0xd7b940,0xffde67]:t.p;
+  const n=lod?5:away?9:7;
   for(let i=0;i<n;i++){
     const a=i*2.403;
     const long=h*(i===0?.858:.584+.181*Math.sin(6.831*i+1));
     const height=long/6;
-    m.group(...polar(a,i?.211:0,0),a,()=>{
+    m.group(...polar(a,i?(away?.297:.208):0,0),a,()=>{
       for(let j=0;j<6;j++){
-        const rad=.103-.006*j;
+        const rad=(away?.068:.103)-.005*j;
         const y=j*height;
         m.lathe([[y,rad*.971,rad,p[0]],[y+.018,rad*1.092,rad*1.111,p[4]],
           [y+.038,rad*1.093,rad*1.111,p[1]],[y+.048,rad,rad,p[2]],
@@ -77,14 +84,14 @@ export function bamboo(m,t,lod){
           m.rod(-rad*.33,y+.051,rad*.903,-rad*.31,y+height-.026,rad*.879,.009,p[4],4);
           if(j%2===1)m.tri([rad*.72,y+.034,rad*.623],[rad*1.333,y+.118,rad*.522],[rad*.95,y+.019,rad*.386],p[1]);
         }
-        if(j<3||lod&&j<5)continue;
+        if(j<(wild?4:3)||lod&&j<5)continue;
         m.group(0,y+height,0,i*.463+j*2.4,()=>{
           const end=[.018,j===5?.153:.106,r*(j===5?.274:.172)];
           if(!lod)m.rod(0,0,0,...end,.023,p[1],5);
           m.group(...end,.126,()=>{
-            frill(m,p,r*(j===5?.58:.48),lod?4:8,j===5?-.451:-.617,i*.47+j,!lod);
-            if(j===5)for(let k=0;k<4;k++){
-              m.group(0,0,0,k*1.571,()=>lance(m,.074,.201,.244,.192+.107*(k%2),p[3],p[4]));
+            frill(m,malay?[0x476027,0x65801d,0xb8b735,0xc3cf4a,0xe0de5a]:p,r*(j===5?.565:.444),lod?4:8,j===5?-.548:-.617,i*.47+j,!lod);
+            if(!away&&j===5)for(let k=0;k<4;k++){ 
+              m.group(0,0,0,k*1.571,()=>lance(m,.082,.134,.258,.151+.092*(k%2),p[2],p[3]));
             }
           });
         });
@@ -101,7 +108,7 @@ export function tiered(m,t,lod){
     const u=i/n;
     const y=h*((yew?.34:droop?.304:.491)+u*(yew?.703:droop?.711:.582));
     const radius=r*(1-u*(spaced?.841:1.031));
-    const b=spaced?h*.093:h*.151;
+    const b=spaced?h*(t.id==='damar_tree'||t.id==='port_meranti_tree'?.057:.085):h*.137;
     m.group(0,y,0,i*2.2+spin,()=>{
       if(spaced){
         const num=lod?5:9;
@@ -113,7 +120,7 @@ export function tiered(m,t,lod){
           m.group(...polar(a,x,.02+.048*Math.cos(a*3)),a,()=>{
             crown(m,p,radius*.374,b,i+j,lod);
             if(!lod){
-              const leaves=t.ornament==='resin'?p:[p[1],p[2],p[3],0xed7a44,0xffb942];
+              const leaves=t.ornament!=='russet'?p:[p[1],p[2],p[3],0xed7a44,0xffb942];
               m.group(0,b*.721,.054,.3,()=>frill(m,leaves,radius*.474,9,-.234,i*.341+j));
               for(const d of pair)m.group(d*.061,b*.17,radius*.233,.319*d,()=>{
                 frill(m,leaves,radius*.193,5,-.323,spin+j);
@@ -125,7 +132,7 @@ export function tiered(m,t,lod){
       }else if(droop){
         const steps=lod?5:9;
         for(let j=0;j<steps;j++){
-          const s=f=>[0,b*(.07+f*1.33-1.979*f*f),radius*f];
+          const s=f=>[0,b*(.068+f*.952-1.41*f*f),radius*f];
           m.group(0,0,0,tau*j/steps,()=>leaflets(m,p,s,s(1),lod?4:8,.181*radius,lod));
         }
       }else{

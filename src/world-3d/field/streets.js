@@ -1,3 +1,5 @@
+import {furnitureFind} from './rescues.js';
+import {pantry} from './pantries.js';
 import { sides, wood, cedar, teak, jute, gold, red, pink, pearl, ink, silver, glass, grape, slate, ocean,
   jade, crate, bench, rosette, plantPot, badge, bead, loop, stroke, shade, seedOf } from './details.js';
 
@@ -86,18 +88,13 @@ function recycling(m,id,full,lod) {
   }
 }
 function salvage(m,id,full,lod) {
-  const port=/shipyard|semakau_salvage/.test(id);
+  const port=id==='tuas_shipyard';
   const fabrics=id==='weavers_shelf',fix=id==='repair_corner',pot=id==='potters_reuse';
-  const pallet=id==='tuas_pallets';
-  const h=pallet?.261:.924;
+  const h=.924;
   for (const d of sides) m.box(.428*d,h*.552,0,.069,h*1.123,.484,wood);
-  for (let i=0;i<(pallet?4:port?1:3);i++) {
-    const y=pallet?.057+i*.098:.084+i*.401;
+  for (let i=0;i<(port?1:3);i++) {
+    const y=.084+i*.401;
     m.box(0,y,0,.981,.069,.487,i%2?wood:cedar);
-  }
-  if (pallet) {
-    if (full) for (const d of sides) crate(m,d*.226,.411,-.047,.395);
-    return;
   }
   if (port) {
     m.rod(-.47,.667,0,.47,.667,0,.083,slate,8);
@@ -138,6 +135,8 @@ function surplus(m,id,full,lod) {
   const fruit=id.includes('fruit'),fish=id.includes('wet_market'),bread=id.includes('bakery');
   const seed=seedOf(id);
   if (pantry||bread) {
+    if(bread)for(let j=-3;j<=3;j++)m.rod(.148*j,.966,-.241,.148*j,.822,.321,.084,j%2?pearl:red,7);
+    if(bread&&full)for(let i=0;i<3;i++)m.rod(.423,.108,.256,.438+.051*i,.553+.089*i,.301,.059,jute,7);
     m.box(0,.431,-.178,1,.817,.124,teak);
     for (const d of sides) m.box(d*.473,.424,0,.061,.891,.426,wood);
     for (let j=0;j<3;j++) m.box(0,.076+.389*j,0,1.074,.076,.47,cedar);
@@ -183,5 +182,9 @@ export function reclaim(o,lod) {
   const id=o.objId;
   const a=/rubbish_point|e_waste|cable_bin|recycling_bin|waste_depot/.test(id)?recycling:
     o.def.variant==='tray'?surplus:salvage;
-  return [m=>a(m,id,!o.depleted,lod),id.includes('rubbish_point')?1.286:1.117,a===recycling?1.182:1.043,+!!o.depleted];
+  const full=!o.depleted;
+  return [m=>{
+    if(furnitureFind(m,id,full,lod)||pantry(m,id,full,lod))return;
+    a(m,id,full,lod);
+  },id.includes('rubbish_point')?1.286:1.161,a===recycling||id==='estate_giveaway'?1.182:1.065,+!!o.depleted];
 }

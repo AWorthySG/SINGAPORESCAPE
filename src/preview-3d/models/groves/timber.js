@@ -7,7 +7,7 @@ function mast(m,t,lod) {
   const twist=shape==='spiral'||shape==='sacred';
   const deep=shape==='buttress'||shape==='old'||shape==='banyan';
   const thin=shape==='column'||shape==='tiers'||shape==='sprays'||shape==='spire';
-  const girth=h*(thin?.047:deep?.09:twist?.092:.069);
+  const girth=h*(thin?.055:deep?.107:twist?.103:shape==='fork'?.079:.081);
   const bands=[
     [0,1.72,0],[.077,1.229,-.38],[.172,.926,-.8],[.259,.799,-1],
     [.329,.76,-.674],[.419,.862,.27],[.49,.845,.848],[.55,.727,1],[.638,.601,.622],[.787,.231,0],
@@ -48,14 +48,14 @@ function buttresses(m,t,base,lod){
   for(let i=0;i<count;i++){
     const a=i*tau/count+spin,q=Math.sin(i*7+spin);
     m.group(0,0,0,a,()=>{
-      const toe=r*((deep?.637:.512)+.121*q);
+      const toe=r*((deep?.652:.498)+.121*q);
       const start=base*.739;
       const x=-sway*.742*Math.cos(a);
       const z=-sway*.742*Math.sin(a);
       const y=h*(strut?.333:deep?.244:.18);
       const bend=q*base*.717;
       const points=[[x,y,z,start*.88,w[1]],[x*.86,y*.732,z*.84+start*.55,base*.637,w[2]],
-        [bend*.48,y*.319,toe*.47,base*.552,w[1]],[bend,.052,toe*.749,base*.363,w[2]],
+        [bend*.48,y*.319,toe*.47,base*.599,w[1]],[bend,.052,toe*.749,base*.363,w[2]],
         [bend+.042,.024,toe,base*.176,w[1]],[bend+.074,.013,toe*1.09,0,w[0]]];
       m.sweep(points,lod?4:7);
       if(strut){
@@ -78,9 +78,9 @@ function stilts(m,t,lod) {
   for(let i=0;i<n;i++){
     const a=i*tau/n+spin,bend=Math.sin(a*4.214);
     m.group(0,h*.5,0,a,()=>{
-      const arm=r*(.612+.158*bend);
+      const arm=r*(.738+.189*bend);
       const strip=[[0,.097,0,.079,w[1]],[.01,.009,arm*.23,.072,w[2]],
-        [.086*bend,-.154,arm*.579,.061,w[1]],[.043*bend,-h*.209,arm*.818,.047,w[2]],
+        [.086*bend,-.154,arm*.579,.048,w[1]],[.043*bend,-h*.209,arm*.818,.039,w[2]],
         [.066,-h*.425,arm,.036,w[1]],[.042,-h*.504,arm,.023]];
       m.sweep(strip,lod?5:8);
       if(!lod){
@@ -133,12 +133,12 @@ export function bough(m,t,i,a,r,y,lod,branchBase=.403) {
   const v=.039*Math.cos(i*6.884+spin);
   const start=[sway*Math.sin((branchBase-.386)*10),h*branchBase,0];
   const bend=.271+.29*Math.sin(spin+i*7.713);
-  const q=polar(a+bend,r*.483,y*.627+start[1]*.373);
+  const q=polar(a+bend,r*.713,y*.51+start[1]*.49);
   const end=polar(a,r,y);
-  const limb=[[...start,h*.042,w[1]],
-    [start[0]+q[0]*.344,start[1]+(y-start[1])*.33,q[2]*.358,h*.036,w[2]],
-    [q[0],q[1]+v,q[2],h*.029,w[2]],
-    [end[0]*.857,end[1]-.129,end[2]*.84,h*.024,w[1]],[...end,.029,w[1]]];
+  const limb=[[...start,h*.056,w[1]],
+    [start[0]+q[0]*.391,start[1]+(y-start[1])*.25,q[2]*.403,h*.047,w[2]],
+    [q[0],q[1]+v,q[2],h*.042,w[2]],
+    [end[0]*.857,end[1]-.129,end[2]*.84,h*.029,w[1]],[...end,.029,w[1]]];
   m.sweep(limb,lod?5:8);
   if(!lod) {
     m.sweep(limb.map(([x,y,z,v],i)=>[x+Math.sin(a)*v*.899,y+.008,z+Math.cos(a)*v*.899,i===4?.003:.01,w[3]]),4);

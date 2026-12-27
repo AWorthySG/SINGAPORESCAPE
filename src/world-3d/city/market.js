@@ -7,8 +7,8 @@ import { shutterAt } from '../../game/townlife.js';
 import { cup } from './shops.js';
 const purple=0x6e4185,pear=0x95c743,blue=0x2680aa,orange=0xfb8523;
 const counters={
-  stall_food:[red,'meal'],stall_market:[jade,'market'],stall_gem:[blue,'gem'],stall_spice:[orange,'spices'],
-  stall_textile:[purple,'cloth'],stall_produce:[pear,'fruit'],stall_seafood:[sea,'fish'],stall_goldsmith:[sea,'gold'],
+  stall_food:[red,'meal'],stall_market:[jade,'market'],stall_gem:[0x8f54bc,'gem'],stall_spice:[0xeb471e,'spices'],
+  stall_textile:[0x3e4275,'cloth'],stall_produce:[pear,'fruit'],stall_seafood:[sea,'fish'],stall_goldsmith:[sea,'gold'],
   hawker_counter:[clay,'hawker'],hawker_stall_noodle:[sea,'noodles'],hawker_stall_satay:[orange,'satay'],
   hawker_stall_drinks:[gold,'drinks'],hawker_stall_fruit:[jade,'fruit'],fish_stall:[red,'fish']
 };
@@ -116,7 +116,21 @@ function kiosk(m,kind,c,lod,empty,stars,active,slats) {
     m.box(0,.427,.369*d,1.481,.502,.052,empty?stone:hawk?jade:shade(c,.793));
     for(let j=-3;j<=3;j++)m.box(j*.197,.429,.396*d,.026,.491,.034,body);
   }
-  if(!empty)food(m,kind,lod);
+  if(!empty){
+    food(m,kind,lod);
+    if(!lod)for(const d of sides){
+      m.rod(.724*d,.263,.409,.724*d,.807,.409,.033,brass,6);
+      if(kind==='market'||kind==='fruit')basket(m,d*.544,.079,.531,.19,d>0?pear:orange,lod);
+      if(kind==='fish')fish(m,d*.378,.935,.386,d>0?orange:glass,.671);
+      if(kind==='cloth')m.rod(d*.61,.167,.47,d*.61,.731,.423,.094,d>0?purple:brick,8);
+      if(kind==='spices')m.frustum(d*.43,.989,.317,.133,0,.28,d>0?gold:red,9);
+      if(kind==='gold')loop(m,.267*d,1.01,.274,.141,.139,.022,gold,12);
+      if(kind==='gem'){
+        m.frustum(d*.347,.371,.428,.012,.144,.221,d<0?glass:purple,5);
+        m.frustum(d*.347,.543,.428,.144,0,.126,d<0?sea:0xcc7ffb,5);
+      }
+    }
+  }
   if(slats) {
     for(let i=0;i<slats;i++) {
       m.box(0,1.337-.059*i,.355,1.394,.059,.057,0xc3cdd9);
@@ -154,14 +168,29 @@ function safe(m,id,lod,empty) {
   if(id==='smugglers_hold'){
     crate(m,-.169,0,-.048,.769,teak);
     cask(m,.461,0,.208,.191);
-    if(!empty)badge(m,-.136,.426,.436,.158,red,5);
+    if(!empty){
+      m.block(-.169,.795,-.043,.799,.064,.819,jade);
+      m.box(-.424,.739,.338,.317,.137,.054,jade);
+      m.rod(-.519,.839,-.44,-.191,.839,.338,.036,brass);
+      if(!lod)lantern(m,.422,.559,.239,.106,gold);
+    }
   } else {
     chest(m,c,empty?slate:sky?gold:brass,empty?steel:gold,false);
     if(id==='temple_vault'){
       for(const s of sides)m.box(.574*s,.42,0,.115,.791,.77,stone);
       roof(m,.796,1.384,1.055,.213,brick,brass,.5,lod);
     }
+    if(!empty&&sky){
+      m.rod(0,.96,-.141,.26,1.162,.122,.063,gold,9);
+      loop(m,0,.446,.412,.156,.156,.026,gold,14);
+      badge(m,0,.45,.431,.113,gold,6);
+    }
     if(!empty&&sky)for(let j=0;j<5;j++)badge(m,j*.191-.382,.952+.116*Math.sin(j*.886),0,.112,gold,4);
+    if(arcane&&!empty){
+      m.frustum(0,1.093,0,.199,0,.352,0xc978fa,5);
+      m.frustum(0,.863,0,.134,.199,.109,0x863ad4,5);
+      badge(m,0,.478,.466,.201,0xf794ff,4);
+    }
     if(arcane)for(const d of sides){
       m.frustum(.457*d,.895,-.18,.109,.006,.431,empty?stone:0xd169ef,5);
       m.frustum(.55*d,.771,.142,.109,.006,.659,empty?stone:0x702dce,6);

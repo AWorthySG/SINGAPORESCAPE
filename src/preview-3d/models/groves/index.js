@@ -48,13 +48,14 @@ function strands(m,t,i,r,angle,y,lod){
 function cloud(m,t,lod){
   const {shape,h,r,spin}=t;
   const [level,varY,w,hb,spread,n]=outlines[shape]||outlines.round;
+  const open=shape==='fork'||shape==='old'||shape==='bowl'||shape==='umbrella'||shape==='spiral';
   for(let i=0;i<n;i++){
     const a=tau*i/n+spin,fluctuation=Math.sin(i*8.193+spin);
-    const ry=h*(level+varY*fluctuation);
-    const rx=r*spread*(1+fluctuation*.092);
-    bough(m,t,i,a,rx,ry,lod,shape==='stilts'?.531:shape==='bowl'?.321:.392);
+    const ry=h*(level+varY*fluctuation+(open?.046:0));
+    const rx=r*(spread+(open?.034:0))*(1+fluctuation*.092);
+    bough(m,t,i,a,rx,ry,lod,shape==='stilts'?.531:open?.263:.338);
     strands(m,t,i,r,a,ry,lod);
-    m.group(...polar(a,rx,ry),a,()=>foliage(m,t,i,r*w,h*hb*.5,lod));
+    m.group(...polar(a,rx,ry),a,()=>foliage(m,t,i,r*w,h*hb*(open?.397:.47),lod));
   }
   const top=shape==='umbrella'?.291:shape==='column'?.412:hb;
   const height=h*top*.53;
