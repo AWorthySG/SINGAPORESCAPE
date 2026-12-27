@@ -1,27 +1,6 @@
 import { showModel } from './modelViewer.js';
-import { RAIL_LANDMARKS } from '../render/rail/landmarks.js';
+import { stopCard } from '../world-3d/stationCard.js';
 
-function stopCard(stop,shopping) {
-  const landmark=!stop.localLink&&RAIL_LANDMARKS[stop.id];
-  const shop=stop.supermarket;
-  const street=['station'];
-  const captions={station:stop.name+(stop.localLink?'':' MRT')};
-  const modes=[['station','Station']];
-  if(landmark) {
-    street.push('landmark');modes.push(['landmark','Landmark']);
-    captions.landmark=landmark.label;
-  }
-  if(shop) {
-    street.push('shop');modes.push(['shop','Grocer']);
-    captions.shop=shop.name+' · '+shop.site;
-  }
-  if(street.length>1){
-    modes.unshift(['street','Street']);
-    captions.street=street.map(k=>captions[k]).join(' · ');
-  }
-  return {name:stop.name,stop,landmark,street,type:'address',captions,
-    modes,mode:shopping&&shop?'shop':modes[0][0]};
-}
 function villageCard(game,town) {
   const places={},captions={},street=town.port?['hall','street','feature']:['centre','hall','street'];
   for(const o of game.world.objects){

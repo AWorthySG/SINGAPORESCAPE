@@ -11,6 +11,7 @@ import { Mesh } from '../preview-3d/mesh.js';
 
 function frontage(game,s,mode){
   if(s.stop) {
+    if(mode==='road')return neighbourhood({streetName:s.stop.approach},false);
     if(mode==='shop')return shopModel({objId:s.stop.supermarket.chain,def:s.stop.supermarket},false);
     if(mode==='landmark')return neighbourhood({design:s.landmark},false);
     return stationModel({objId:'mrt_station',stationId:s.stop.id},false,game.world);

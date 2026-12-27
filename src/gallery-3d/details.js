@@ -5,6 +5,7 @@ import { waters,whereToFish } from './angling.js';
 import { encounter } from './bestiary.js';
 import { hallPage } from './hall.js';
 import { portDetails } from './ports.js';
+import { SUPERMARKETS } from '../data/supermarkets.js';
 import { ITEMS } from '../data/items.js';
 import { gearStatValue,STAT_LABELS } from '../game/gear.js';
 import { fitting } from '../world-3d/fitting.js';
@@ -96,12 +97,26 @@ export function details(root,api){
   if(row.section==='armour')return equipment(root,api);
   if(row.section==='rail'){
     const bar=el(root,'div','pillset');
-    for(const mode of s.street.length===1?['station']:['street',...s.street])key(bar,human(mode),()=>{
+    for(const [mode,label] of s.modes)key(bar,label,()=>{
       s.mode=mode;viewer.reset();update();
     },s.mode===mode);
     const info=el(root,'div','card stats');
     stat(info,'Stop',s.stop.codes.join(' · '));
     stat(info,'Landmark',s.landmark?.label);
+    stat(info,'Approach',s.stop.approach);
+    const branch=s.stop.supermarket;
+    if(branch){
+      stat(info,branch.name,branch.site);
+      if(s.mode==='shop'){
+        el(root,'h3','','On the shelves');
+        const shelf=el(root,'div','pillset');
+        for(const id of SUPERMARKETS[branch.chain].slice(1)){
+          const item=byKey.get('stock/'+id);
+          if(item)key(shelf,item.name,()=>api.visit(item));
+          else el(shelf,'span','stat',ITEMS[id]?.name||human(id));
+        }
+      }
+    }
   }
   if(row.section==='work'){
     const d=row.def;

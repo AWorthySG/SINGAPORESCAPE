@@ -13,7 +13,7 @@ import { NPCS } from '../data/npcs.js';
 import { ITEMS } from '../data/items.js';
 import { OBJECTS } from '../data/objects.js';
 import { RAIL_STATIONS } from '../data/transport.js';
-import { RAIL_LANDMARKS } from '../render/rail/landmarks.js';
+import { stopCard } from '../world-3d/stationCard.js';
 import { TRAILS } from '../data/hiddenTrails.js';
 import { PET_BY_ID } from '../game/pets.js';
 import { speciesFor } from '../world-3d/wildlife.js';
@@ -93,8 +93,9 @@ export function assemble(){
     add('work',id,title+' demonstration','Fishing gear','A practice display of a retired technique.',{def,lesson:true,keywords:'Fishing'});
   }
   for(const stop of RAIL_STATIONS) {
-    const landmark=RAIL_LANDMARKS[stop.id];
-    add('rail',stop.id,stop.name,stop.line,stop.blurb,{stop,landmark,keywords:stop.codes.join(' ')+' '+(landmark?.label||'')});
+    const card=stopCard(stop);
+    add('rail',stop.id,stop.name,stop.line,stop.blurb,{stop:card.stop,landmark:card.landmark,
+      keywords:[...stop.codes,stop.approach,card.captions.street].join(' ')});
   }
   listPorts(add);
   for(const entry of [...PATTERNS,...TEXTILE_PROJECTS]){
@@ -124,7 +125,7 @@ export function assemble(){
   }
 }
 export function subjectOf(row) {
-  const {section,id,name,def,stop,landmark}=row;
+  const {section,id,name,def,stop}=row;
   if(section==='hall'){
     if(id==='party')return {type:'lineup',name,members:['pistoler','staff_nurse','knight','wizard']
       .map((cls,i)=>({cls,ready:i>0,online:true,leader:i===0}))};
@@ -137,10 +138,7 @@ export function subjectOf(row) {
     return {type:'pilot',name,from:entry.from,destination:entry.to,passage,serial:0};
   }
   if(section==='port')return portTable(row.place);
-  if(section==='rail'){
-    const street=landmark?['station','landmark']:['station'];
-    return {name,type:'address',stop,landmark,street,mode:street.length>1?'street':'station'};
-  }
+  if(section==='rail')return stopCard(stop);
   if(section==='animal'||section==='boss'||section==='people'||section==='guard'){
     const anatomy=def.boss&&bossAnatomy(id,def);
     const subject={name,type:'animal',id,def,mode:'idle',phase:0,part:-1,phases:SUMMIT_PHASES[id],
