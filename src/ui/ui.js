@@ -115,6 +115,7 @@ import { openFieldRecords, openFieldWeather } from './fieldui.js';
 import { installHudEditor } from './hudEditor.js';
 import { installTouchLayout } from './touchlayout.js';
 import { installPhoneVitals } from './phoneVitals.js';
+import { installPhoneField } from './phoneField.js';
 import { installWorldFolds } from './worldFolds.js';
 import { installActiveBuffHud } from './activeBuffHud.js';
 import { enrichBuffs } from './activeBuffEffects.js';
@@ -846,6 +847,7 @@ export class UI {
       this.resizeDesktopHUD?.();
       this.lane?.placeSoon?.();
     });
+    this.phoneField = installPhoneField(this);
     installHudEditor(this);   // the kampong home's panel and its button by the map (homeui.js)
     installHawkerUI(this);   // your hawker stall's window (hawkerui.js)
     installOrchidUI(this);   // the orchid house window (orchidui.js)
@@ -1750,7 +1752,11 @@ export class UI {
       if (key === 'panel' && !collapsed) this._fullForBag();
       // What the rest of the HUD reads about these (hudflags.js).
       if (key === 'panel') panelFlags(panel);
-      if (key === 'minimap') hudFlag('map-collapsed', collapsed);
+      if ((key === 'panel' || key === 'chat') && !collapsed) this.phoneField?.close();
+      if (key === 'minimap') {
+        hudFlag('map-collapsed', collapsed);
+        if (collapsed) this.phoneField?.close();
+      }
       if (key === 'chat') hudFlag('log-open', !collapsed);
       if (key === 'panel' && !collapsed && this._invStale) this.renderInventory();   // the bag skipped redraws while folded
       if (key === 'panel' && !collapsed) {
@@ -1769,10 +1775,10 @@ export class UI {
         syncPanelControls(panel);
       }
       if (focusMenu) {
-        // On upright phones the folded dock shows all six tabs instead of Menu.
+        // Compact phones and landscape both return to the visible Menu button.
         const menuFold = panel.querySelector('#fold-menu[aria-expanded="false"]');
         const focus = menuFold?.getClientRects().length ? menuFold
-          : this._touchLandscape?.matches ? this.el.panelMenu : panel.querySelector('.tab-btn.active');
+          : this._touchLandscape?.matches || this.phoneField?.active ? this.el.panelMenu : panel.querySelector('.tab-btn.active');
         focus?.focus({ preventScroll: true });
       }
       if (focusLog) btn.focus({ preventScroll: true });
@@ -2368,6 +2374,7 @@ export class UI {
     const unread = this.el.chatLog.parentElement.classList.contains('collapsed')
       ? (this._chatSeq || 0) - (this._chatDrawn || 0) : 0;
     // The title holds a painted icon beside its words: only the words change.
+    this.phoneField?.messages(unread);
     setText(title.querySelector?.('.chat-title-text') || title, unread > 0 ? `Log · ${unread > 99 ? '99+' : unread} new` : 'Log');
   }
 
@@ -6554,6 +6561,7 @@ export class UI {
     // tick, and rewriting the title each time restyled the HUD as often.
     const badge = this.el.daynightBadge;
     this._dnWhen = when;
+    this.phoneField?.time(when);
     if (!this._dnHover) {
       this._dnHover = true;
       const show = () => { if (badge.title !== this._dnWhen) badge.title = this._dnWhen; };

@@ -17,7 +17,7 @@ import { clamp } from '../preview-3d/camera.js';
 import { HERO_CLIPS } from '../render/heroanim.js';
 import { spawnFx } from '../render/combatfx.js';
 import { HURT_MS, spawnPose, worldCreatureScale } from '../render/creatureanim.js';
-import { labelMode, npcNameVisible, questNpcIds } from '../render/worldlabels.js';
+import { compactBystander, labelMode, npcNameVisible, questNpcIds } from '../render/worldlabels.js';
 import { speciesFor, creature, creaturePhase } from './wildlife.js';
 import { partFrame, projectParts } from './bossParts.js';
 import { menuItem, serveDish } from './kitchen/menu.js';
@@ -266,10 +266,11 @@ function locals(scene,row) {
   const prominent=mode!=='off'&&(boss||n.champion)&&(d<(boss?16:9)||threat||damaged);
   const label=focused||quest||prominent||npcNameVisible(game,n,mode)
     ||mode==='all'||(!enemy&&!heroAlly&&d<3.33&&mode!=='off');
-  if (label||damaged||threat||n.stunTicks||calling) {
+  const background=compactBystander(game,n,mode);
+  if ((!background&&label)||damaged||threat||n.stunTicks||calling) {
     overlay.actor(top,n,{
-      name:label?n.name||n.def.name:'',enemy,quest,champion:n.champion,boss,target:isTarget,
-      ratio:enemy&&(focused||damaged||threat||boss)?n.hp/n.maxHp:null,
+      name:label&&!background?n.name||n.def.name:'',enemy,quest,champion:n.champion,boss,target:isTarget,
+      ratio:enemy&&(focused||damaged||threat||(boss&&!background))?n.hp/n.maxHp:null,
       status:n.stunTicks?'Stunned':calling?'Help!':n.windup?'Winding up':n.raidResident&&n.protectedBy?'Guarded':'',
       priority:focused?11:boss?9:quest?8:n.windup?6:threat?4:2,
     });

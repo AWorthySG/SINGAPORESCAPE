@@ -56,7 +56,7 @@ function engagedBoss(player, npcs) {
 function nearBoss(n, boss, radius = 7) {
   return Math.max(Math.abs(n.x - boss.x), Math.abs(n.y - boss.y)) <= radius;
 }
-import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
+import { compactBystander, labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { raceBadgeImage } from './raceart.js';
 import { TravelForecast, canPredict, canStreamArt, routeLanding } from './travelForecast.js';
 import { districtArtwork } from '../data/districtVisuals.js';
@@ -1527,7 +1527,7 @@ export class Renderer {
     drawClassAuras(ctx, game, ox, oy, timeMs, pj, dive);   // a Grace ward, stored Wrath, Holy Fire's brands
     if (pj) applyScreen(ctx, pj);
     // Impacts, crit stars, coin sparkles, level-up light (combatfx.js).
-    game.cfx.draw(ctx, ox, oy, pj, !trim && !battle, calm, battle);
+    game.cfx.draw(ctx, ox, oy, pj, !trim && !battle, calm, battle, game.ui?.phoneField?.busy);
     if (pj) applyScreen(ctx, pj);
     this._drawOverheads(ox, oy, visObjs, calm, gateMonument, overhead, near);
     if (battle) this._clarity.clear();
@@ -3735,7 +3735,8 @@ export class Renderer {
 
       // These cues must keep their space even when another creature is drawn first.
       const x = c.x - ox, y = c.y - oy;
-      if (!inBattleStrip && (boss || targeted || (!incidental && n.combatLatch > 0))) {
+      const idleBoss = boss && n.hp >= n.maxHp && !(n.telegraph > 0 || n.combatLatch > 0) && compactBystander(game, n, mode);
+      if (!inBattleStrip && !idleBoss && (boss || targeted || (!incidental && n.combatLatch > 0))) {
         this._overheadRow(y + 12);
         this._place(x, y + yo + 3, boss ? 31 : 16, 4);
         this._healthBar(x, y + yo, n.hp / n.maxHp, boss);

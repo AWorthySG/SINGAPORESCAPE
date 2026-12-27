@@ -121,6 +121,7 @@ export function installActiveBuffHud(ui) {
     const bad = alive ? debuffs(game) : [];
     update(groups[0], good);
     update(groups[1], bad);
+    ui.phoneField?.effects(good.length, bad.length);
     setHidden(strip, (!good.length && !bad.length) || game.photoMode || game.story?.scene?.paused);
     setText(count, good.length);
     if (card.open) paintList(combatList, good);

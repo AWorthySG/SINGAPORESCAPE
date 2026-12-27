@@ -16,8 +16,9 @@ export function installWorldFolds(root, resize) {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(KEY)); } catch { /* Storage may be disabled. */ }
   const state = {}, actions = {};
+  let compact = false, desktopTarget, phoneTarget = true;
   const persist = () => {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* Keep this session's choice. */ }
+    try { localStorage.setItem(KEY, JSON.stringify(compact ? { ...state, target: desktopTarget } : state)); } catch { /* Keep this session's choice. */ }
   };
   for (const [key, parent, controls, name] of handles) {
     const mount = doc.getElementById(parent);
@@ -49,7 +50,10 @@ export function installWorldFolds(root, resize) {
     };
     button.addEventListener('click', () => {
       actions[key](!state[key]);
-      persist();
+      // Phone target details start folded on each visit. Expanding them
+      // must not alter the preference for the desktop or full HUD.
+      if (compact && key === 'target') phoneTarget = state.target;
+      else persist();
       resize();
     });
     show(saved?.[key] === true);
@@ -58,7 +62,7 @@ export function installWorldFolds(root, resize) {
 
   // The target and effects aren't always on screen. The layout editor
   // can still adjust them, and lets the player undo a bulk fold.
-  return field => {
+  const edit = field => {
     const original = { ...state };
     const choices = Object.keys(actions).map(key => {
       const label = doc.createElement('label'), input = doc.createElement('input');
@@ -82,4 +86,12 @@ export function installWorldFolds(root, resize) {
       else for (const key of Object.keys(actions)) actions[key](original[key]);
     };
   };
+  edit.compactTarget = value => {
+    if (!actions.target || value === compact) return;
+    if (value) desktopTarget = state.target;
+    compact = value;
+    actions.target(value ? phoneTarget : desktopTarget);
+    resize();
+  };
+  return edit;
 }

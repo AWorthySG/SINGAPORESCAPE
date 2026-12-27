@@ -135,7 +135,8 @@ export class QuickBar {
       if (!b) return;
       if (b.classList.contains('qb-more')) { this._setOpen(!el.classList.contains('open')); return; }
       this._setOpen(false, true);
-      if (b.id === 'qb-search') this.ui.cmdSearch?.open();
+      if (b.dataset.phoneTool) this.ui.phoneField?.show(b.dataset.phoneTool);
+      else if (b.id === 'qb-search') this.ui.cmdSearch?.open();
       else if (b.id === 'qb-life') this.openLife();
       else if (b.id === 'qb-shortcuts') this.ui.openKeyboardGuide?.();
       else if (b.classList.contains('qb-edit')) this.openEdit();
@@ -192,6 +193,7 @@ export class QuickBar {
     html += '</div>';
     const focused = el.contains(document.activeElement) ? [...el.querySelectorAll('button')].indexOf(document.activeElement) : -1;
     el.innerHTML = html;
+    this.ui.phoneField?.connectShortcuts();
     if (focused >= 0) (el.querySelectorAll('button')[focused] || el.querySelector('.qb-more'))?.focus({ preventScroll: true });
   }
 

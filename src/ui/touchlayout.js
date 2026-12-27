@@ -44,16 +44,17 @@ export function touchFrame(mode, width, height, safe = {}) {
   const portrait = mode === 'portrait', short = !portrait && height <= 500;
   const left = 10 + (safe.left || 0), right = width - 10 - (safe.right || 0);
   const top = 8 + (safe.top || 0);
-  const dock = portrait ? (safe.dock || 111) + (safe.bottom || 0) : 0;
+  const compact = !!safe.compact;
+  const dock = portrait ? (compact ? 60 : safe.dock || 111) + (safe.bottom || 0) : 0;
   const bottom = height - (portrait ? dock + 10 : 12 + (safe.bottom || 0));
   const stick = short ? 92 : clamp(width / 4, 92, 114);
-  const pad = thumbPad(mode, height - (safe.top || 0) - (safe.bottom || 0));
+  const pad = thumbPad(mode, height - (safe.top || 0) - (safe.bottom || 0), compact);
   const map = short ? clamp(width * .17, 74, 94) : clamp(width * .23, 98, 144);
   const twoColumns = portrait && width <= 363;
-  const autoWidth = short ? 275 : twoColumns ? 99 : width < 390 ? 140 : width < 410 ? 171 : 182;
-  const autoHeight = short ? 52 : twoColumns ? 130 : width < 390 ? 91 : 82;
+  const autoWidth = compact ? 50 : short ? 275 : twoColumns ? 99 : width < 390 ? 140 : width < 410 ? 171 : 182;
+  const autoHeight = compact ? 46 : short ? 52 : twoColumns ? 130 : width < 390 ? 91 : 82;
   const zones = [
-    { name: 'Map', left: right - 154, right, top, bottom: top + map + 72 },
+    { name: 'Map', left: right - (compact ? 72 : 154), right, top, bottom: top + (compact ? 116 : map + 72) },
     { name: 'Combat', left: right - pad.width, right, top: bottom - pad.height, bottom },
     { name: 'Auto', left, right: left + autoWidth, top: bottom - stick - 8 - autoHeight, bottom: bottom - stick - 8 },
   ];
@@ -65,15 +66,27 @@ export function touchFrame(mode, width, height, safe = {}) {
       box.right = right - offset;
     }
   }
-  if (!portrait && right - left >= 490) zones.push({ name: 'Vitals', left, right: right - 214, top, bottom: top + 76 });
+  if (compact && safe.merchant) {
+    // Companion commands sit immediately above the two launchers.
+    zones.push({ name: 'Companions', left: safe.leftHanded ? right - 106 : left,
+      right: safe.leftHanded ? right : left + 106, top: bottom - stick - 106, bottom: bottom - stick - 62 });
+  }
+  if (compact) {
+    const narrow = !portrait && width < 610;
+    // Reserve the full header even outside battle, so a new target
+    // doesn't steal a player's custom shortcut position.
+    zones.push({ name: 'Target', left, right: right - 78, top, bottom: top + (narrow ? 112 : 56) });
+  }
+  if (!compact && !portrait && right - left >= 490) zones.push({ name: 'Vitals', left, right: right - 214, top, bottom: top + 76 });
   if (dock) zones.push({ name: 'HP and menu', left: 0, right: width, top: height - dock, bottom: height });
   const centre = (x, y, size) => ({ x: 100 * x / width, y: 100 * y / height, size });
   const defaults = {
     stick: centre(safe.leftHanded ? right - stick / 2 : left + stick / 2, bottom - stick / 2, stick),
-    quick: centre(right - 22 - (portrait ? 0 : short ? map + 66 : 58), top + 22 + (short ? 0 : map + 80), 44),
+    quick: compact ? centre(safe.leftHanded ? right - 78 : left + 78, bottom - stick - 31, 44)
+      : centre(right - 22 - (portrait ? 0 : short ? map + 66 : 58), top + 22 + (short ? 0 : map + 80), 44),
   };
   // In a short landscape viewport the travel buttons sit beside the map.
-  const clearance = top + (short ? (pad.height === 172 ? 130 : 148) : map + 88);
+  const clearance = top + (compact ? 122 : short ? (pad.height === 172 ? 130 : 148) : map + 88);
   const maxLift = Math.max(0, Math.min(112, bottom - pad.height - clearance));
   return { width, height, left, right, top, bottom, zones, defaults, maxLift, pad, leftHanded: !!safe.leftHanded };
 }
@@ -130,11 +143,12 @@ export function installTouchLayout(ui) {
   const modeNow = () => media.matches ? 'landscape' : 'portrait';
   const frameFor = (mode, leftHanded = !!layouts[mode]?.leftHanded) => {
     const w = root.clientWidth || window.innerWidth, h = root.clientHeight || window.innerHeight;
-    if (mode !== modeNow()) return touchFrame(mode, h, w, { leftHanded });
+    const merchant = ui.game.jobClass === 'merchant';
+    if (mode !== modeNow()) return touchFrame(mode, h, w, { leftHanded, merchant, compact: ui.compactTouchFrame?.(mode, h, w) });
     const css = getComputedStyle(root);
     const px = (key) => parseFloat(css.getPropertyValue('--' + key)) || 0;
     const frame = touchFrame(mode, w, h, {
-      leftHanded,
+      leftHanded, merchant, compact: !!ui.phoneField?.active,
       left: px('sa-l'), right: px('sa-r'), top: px('sa-t'), bottom: px('sa-b'),
       dock: 3 * px('pb-pad') + px('pb-vit') + px('pb-adr') + px('pb-tabs'),
     });
@@ -197,6 +211,7 @@ export function installTouchLayout(ui) {
     queued = true;
     requestGameFrame(() => { queued = false; apply(); });
   };
+  ui.refitTouchLayout = refit;
   media.addEventListener('change', refit);
   ui._touchLayout?.addEventListener?.('change', refit);
   window.addEventListener('resize', refit);

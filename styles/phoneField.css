@@ -1,0 +1,956 @@
+/* The Compact preset only changes the world HUD. Panel text, the bag,
+   drag-to-aim, the virtual stick, and skill hit boxes stay full size. */
+#phone-mode, #phone-route, #phone-pocket, #phone-links, #phone-more-label { display: none; }
+
+@media (pointer: coarse) {
+  #game-root.phone-compact {
+    --field-span: calc(100dvw - var(--hud-left) - var(--hud-right));
+    --field-map: 72px;
+    --field-menu: 52px;
+    --field-rail: 80px;
+    --field-tab: 46px;
+    --field-tray: min(354px, var(--field-span));
+    --field-rim: 1.75px solid #122b3c;
+    --field-depth: inset 0 1px 0 #fff4, 0 2px 0 #152b3999, 0 4px 9px #132f3940;
+    --field-teal: linear-gradient(150deg, #285f5b, #183745 88%);
+    --field-foam: linear-gradient(#fffdf4, #f5e5cc);
+    --field-fold: calc(var(--auto-b) + 54px);
+  }
+  /* The closed menu has one handle. The six real tabs, their badges,
+     swiping and long-press actions are still there on the opened sheet. */
+  #game-root.phone-compact #sidepanel.collapsed #panel-tabs { display: none; }
+  #game-root.phone-compact #sidepanel.collapsed #panel-menu {
+    display: grid;
+    box-sizing: border-box;
+    place-content: center;
+    justify-items: center;
+    grid-area: tabs;
+    width: var(--field-menu);
+    min-width: 44px;
+    height: 48px;
+    min-height: 44px;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #a4ddc588;
+    border-radius: 13px;
+    background: linear-gradient(165deg, #376d68, #234b52);
+    color: #fff9ea;
+    font: 950 13px/1 var(--font);
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+  #game-root.phone-compact #sidepanel.collapsed #panel-menu::before {
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    background: conic-gradient(from 90deg at 7.5px 7.5px, transparent 75%, #a4efca 0) 0 0 / 10.5px 10.5px;
+  }
+  #game-root.phone-compact #sidepanel.collapsed #panel-menu:active { background: #497f76; }
+
+  /* Keep exact meter values, timed health trail and the separate Faith
+     and Special actions. Each ring is also a 46 by 48 tap target. */
+  #game-root.phone-compact:not(.life-active) #centre-hud #hp-bar {
+    --vit-value: 16px;
+    --vit-label: 12px;
+    --vit-heart: 15px;
+    --vit-pad: 3px;
+    --vit-rim: 2px;
+    height: 27px;
+    min-height: 0;
+    max-width: none;
+    border: 1px solid #142a39;
+    border-radius: 12px;
+    padding: 0 6px;
+    box-shadow: 0 1px 0 #10263666;
+  }
+  #game-root.phone-compact:not(.life-active) #centre-hud #hp-bar::before { content: none; }
+  #game-root.phone-compact:not(.life-active) #centre-hud #hp-bar .hpb-bar { inset: 2px; border-radius: 9px; }
+  #game-root.phone-compact:not(.life-active) #centre-hud #hp-bar .hpb-heart { display: block; }
+  #game-root.phone-compact:not(.life-active) #centre-hud #hp-bar .hpb-num { min-width: 0; }
+  #game-root.phone-compact:not(.life-active) #centre-hud #hp-bar.warded :is(.hpb-ward, .hpb-num) { font-size: 13px; }
+  #game-root.phone-compact:not(.life-active) #centre-hud #skill-points {
+    height: 20px;
+    font-size: 13px;
+    border-radius: 10px;
+    border: 1px solid #122b3c;
+    box-shadow: inset 0 1px 1px #15334944;
+  }
+  #game-root.phone-compact #centre-hud #skill-points .sp-pace { display: none; }
+  #game-root.phone-compact:not(.life-active) #centre-hud #combat-resources {
+    --vit-ring: 31px;
+    --vit-arc: 3.5px;
+    --vit-icon: 16px;
+    --vit-pct: 13px;
+    flex-direction: row;
+    gap: 0;
+    padding: 0;
+    width: auto;
+    height: 48px;
+    background: none;
+  }
+  #game-root.phone-compact:not(.life-active) #centre-hud #combat-resources .orb {
+    grid-template: "ring" 32px "val" 15px / 100%;
+    justify-items: center;
+    align-items: center;
+    flex: 0 0 var(--field-tab);
+    width: var(--field-tab);
+    height: 48px;
+    gap: 1px;
+    margin: 0;
+  }
+  #game-root.phone-compact #centre-hud #combat-resources :is(#spec-orb, #prayer-orb) .orb-cap {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+  }
+  #game-root.phone-compact #centre-hud #combat-resources #prayer-orb-value { color: #ffe5a4; }
+  #game-root.phone-compact #centre-hud #combat-resources #spec-orb-value { color: #ead7ff; }
+}
+
+/* Upright phones. 60px plus the home indicator, previously 140px plus
+   the indicator. touchFrame uses the same floor for both saved controls. */
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-root.phone-compact {
+    --pb-h: calc(60px + var(--sa-b));
+    --pb-vit: 48px;
+    --pb-tabs: 0px;
+    --pb-adr: 0px;
+    --pb-pad: 4px;
+    --pb-vit-b: calc(var(--sa-b) + 6px);
+    --pad-b: calc(var(--pb-h) + 10px);
+    --field-meter-end: calc(var(--hud-right) + var(--field-menu) + 6px);
+    --pb-life-hp: clamp(86px, 28dvw, 134px);
+  }
+  #game-root.phone-compact #sidepanel.collapsed {
+    position: fixed;
+    inset: auto 0 0;
+    display: grid;
+    grid-template: "tabs" 48px / var(--field-menu);
+    justify-content: end;
+    align-content: start;
+    box-sizing: border-box;
+    padding: 5px var(--hud-right) calc(var(--sa-b) + 6px) var(--hud-left);
+    width: 100%;
+    height: var(--pb-h);
+    min-height: 0;
+    border-top: 1px solid #86c4b088;
+    border-radius: 16px 16px 0 0;
+    background: var(--field-teal);
+    box-shadow: 0 -2px 5px #13223144;
+  }
+  #game-root.phone-compact:not(.life-active) #centre-hud :is(#hp-bar, #skill-points) {
+    position: fixed;
+    inset: auto calc(var(--field-meter-end) + 2 * var(--field-tab) + 4px) var(--pb-vit-b) var(--hud-left);
+    width: auto;
+  }
+  #game-root.phone-compact.spec-off:not(.life-active) #centre-hud :is(#hp-bar, #skill-points) {
+    right: calc(var(--field-meter-end) + var(--field-tab) + 4px);
+  }
+  #game-root.phone-compact:not(.life-active) #centre-hud #hp-bar { bottom: calc(var(--sa-b) + 27px); }
+  #game-root.phone-compact:not(.life-active) #centre-hud #combat-resources {
+    inset: auto var(--field-meter-end) var(--pb-vit-b) auto;
+  }
+  /* Keep the full height of a measuring card, including XP per hour. */
+  #game-root.phone-compact.life-active #centre-hud #hp-bar {
+    --vit-value: 19px;
+    --vit-h: 48px;
+    --pb-life-hp: clamp(86px, 28dvw, 134px);
+    bottom: var(--pb-vit-b);
+    height: 48px;
+    width: var(--pb-life-hp);
+    padding-inline: 5px;
+  }
+  #game-root.phone-compact.life-active #centre-hud #hp-bar :is(.hpb-label, .hpb-heart) { display: none; }
+  #game-root.phone-compact.life-active #centre-hud #hp-bar .hpb-num { grid-column: 1 / 4; justify-self: center; }
+  #game-root.phone-compact.life-active #centre-hud #life-actions:not([hidden]) {
+    --pb-life-hp: clamp(86px, 28dvw, 134px);
+    --lc-h: 50px;
+    --lc-icon: 26px;
+    --lc-target: 14px;
+    gap: 4px;
+    inset: auto var(--field-meter-end) calc(5px + var(--sa-b)) calc(var(--hud-left) + var(--pb-life-hp) + 4px);
+    height: 50px;
+  }
+  #game-root.phone-compact.life-active #life-actions :is(#life-current, #life-choose, #life-cancel) {
+    height: 50px;
+    min-height: 44px;
+    border-radius: 12px;
+  }
+  #game-root.phone-compact.life-active #life-actions #life-choose { width: 44px; }
+  #game-root.phone-compact.life-active #life-actions #life-current { min-width: 0; gap: 0 4px; padding: 1px 4px; }
+  #game-root.phone-compact.life-active #life-actions #life-current .lc-status { padding: 1px 4px; }
+}
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 370px) {
+  #game-root.phone-compact { --field-tab: 44px; --field-menu: 46px; }
+  #game-root.phone-compact:not(.life-active) #centre-hud #hp-bar :is(.hpb-heart, .hpb-label),
+  #game-root.phone-compact.life-active #life-actions #life-current .lc-ic { display: none; }
+  #game-root.phone-compact.life-active #life-actions #life-current { grid-template-columns: 0 minmax(0, 1fr); }
+}
+
+/* A landscape screen keeps the full height for the stick and pad.
+   Vitals and Menu bookend the target along the top instead. */
+@media (pointer: coarse) and (orientation: landscape) {
+  #game-root.phone-compact {
+    --field-head: clamp(228px, calc(var(--field-span) * .35), 298px);
+    --field-rail: calc(var(--field-map) + var(--field-menu) + 16px);
+  }
+  #game-root.phone-compact #sidepanel.collapsed {
+    position: fixed;
+    inset: var(--hud-top) calc(var(--hud-right) + var(--field-map) + 6px) auto auto;
+    width: var(--field-menu);
+    height: 48px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    transform: none;
+  }
+  #game-root.phone-compact #sidepanel.collapsed #panel-menu { box-shadow: var(--field-depth); }
+  #game-root.phone-compact:not(.life-active) #centre-hud :is(#hp-bar, #skill-points) {
+    position: fixed;
+    inset: var(--hud-top) auto auto var(--hud-left);
+    width: calc(var(--field-head) - 2 * var(--field-tab) - 6px);
+  }
+  #game-root.phone-compact:not(.life-active) #centre-hud #skill-points { top: calc(var(--hud-top) + 29px); }
+  #game-root.phone-compact:not(.life-active) #centre-hud #hp-bar :is(.hpb-label, .hpb-heart) { display: none; }
+  #game-root.phone-compact:not(.life-active) #centre-hud #combat-resources {
+    position: fixed;
+    inset: var(--hud-top) auto auto calc(var(--hud-left) + var(--field-head) - 2 * var(--field-tab));
+    border-radius: 14px;
+    background: var(--field-teal);
+    box-shadow: var(--field-depth);
+  }
+  #game-root.phone-compact.life-active #centre-hud #hp-bar {
+    inset: var(--hud-top) auto auto var(--hud-left);
+    width: min(140px, 24dvw);
+  }
+  #game-root.phone-compact.life-active #centre-hud #life-actions:not([hidden]) {
+    inset: var(--hud-top) calc(var(--hud-right) + var(--field-rail)) auto calc(var(--hud-left) + min(140px, 24dvw) + 5px);
+    max-width: 410px;
+    height: auto;
+  }
+}
+
+/* One short row per target. Expanding uses the same examiner, phase
+   hints and part selections. Warnings, casts and healers always have a row. */
+@media (pointer: coarse) {
+  #game-root.phone-compact:not(.pvp-scene) #boss-bar {
+    --boss-card-scale: 1;
+    --boss-portrait-scale: 1;
+    --field-target: min(388px, calc(var(--field-span) - var(--field-rail)));
+    position: fixed;
+    inset: var(--hud-top) auto auto var(--hud-left);
+    box-sizing: border-box;
+    margin: 0;
+    padding: 4px;
+    width: var(--field-target);
+    max-width: none;
+    transform: none;
+    grid-template-columns: 44px minmax(0,1fr) 44px;
+    grid-template-rows: minmax(20px, auto) 20px;
+    align-items: center;
+    gap: 4px 5px;
+    border-radius: 15px;
+    box-shadow: var(--field-depth);
+  }
+  #game-root.phone-compact:not(.pvp-scene) #boss-bar :is(#boss-bar-head,#boss-bar-main) {
+    display: contents;
+  }
+  #game-root.phone-compact:not(.pvp-scene) #boss-bar #boss-bar-portrait {
+    --boss-portrait-edge: 44px;
+    --boss-portrait-scale: 1;
+    grid-area: 1 / 1 / 3 / 2;
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+    margin: 0;
+  }
+  #game-root.phone-compact:not(.pvp-scene) #boss-bar #fold-target {
+    grid-area: 1 / 3 / 3 / 4;
+    display: grid;
+    place-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid #a7dbcc66;
+    border-radius: 11px;
+    color: #c2f1df;
+    background: #43756f77;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+  #game-root.phone-compact #boss-bar #fold-target::after {
+    content: "";
+    width: 22px;
+    height: 22px;
+    background: url('../assets/icons/ui-collapse.webp') center / contain no-repeat;
+  }
+  #game-root.phone-compact #boss-bar #fold-target[aria-expanded="true"]::after { rotate: 180deg; }
+  #game-root.phone-compact #boss-bar #boss-bar-name {
+    grid-area: 1 / 2;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    align-self: end;
+    min-width: 0;
+    line-height: 1.15;
+    font-size: 14px;
+    gap: 4px;
+    margin: 0;
+  }
+  #game-root.phone-compact #boss-bar #boss-bar-name .bb-name {
+    display: block;
+    flex: 0 1 auto;
+    font-weight: 950;
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-overflow: ellipsis;
+    white-space: normal;
+  }
+  #game-root.phone-compact.folded-target #boss-bar #boss-bar-name .bb-name { white-space: nowrap; }
+  #game-root.phone-compact #boss-bar #boss-bar-name .bb-lvl {
+    flex: none;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  #game-root.phone-compact #boss-bar #boss-bar-vitals {
+    grid-area: 2 / 2;
+    align-self: start;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+    width: 100%;
+  }
+  #game-root.phone-compact #boss-bar #boss-bar-life { font-size: 13px; }
+  #game-root.phone-compact #boss-bar #boss-bar-track { height: 10px; }
+  #game-root.phone-compact #boss-bar :is(#boss-bar-cast, #boss-bar-warnings, #boss-bar-race, #boss-bar-target,
+      #boss-bar-debuffs, .bb-phase, .round-hint, #class-playstyle-cue, .boss-parts) {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    margin-top: 0;
+    min-width: 0;
+  }
+  #game-root.phone-compact #boss-bar .bb-rank,
+  #game-root.phone-compact.folded-target #boss-bar :is(#boss-bar-race, #class-playstyle-cue, .round-hint,
+      #boss-bar-debuffs, .bb-phase-hint, .boss-parts:not(:has(details[open]))) { display: none; }
+  #game-root.phone-compact #boss-bar .part-picks button { min-height: 44px; }
+  @container target-card (max-width: 263px) {
+    #game-root.phone-compact #boss-bar #boss-bar-name .bb-lvl { display: none; }
+    #game-root.phone-compact:not(.folded-target) #boss-bar #boss-bar-name { flex-wrap: wrap; }
+    #game-root.phone-compact:not(.folded-target) #boss-bar #boss-bar-name .bb-lvl { display: block; }
+    #game-root.phone-compact #boss-bar #boss-bar-life { font-size: 12px; }
+  }
+
+  /* Keep only the live minimap and a Travel handle on the field. */
+  #game-root.phone-compact #minimap-panel:not(.collapsed),
+  #game-root.phone-compact[data-phone-vitals] #minimap-panel:not(.collapsed) {
+    --hud-map-size: var(--field-map);
+    position: fixed;
+    inset: var(--hud-top) var(--hud-right) auto auto;
+    width: var(--field-map);
+    height: var(--field-map);
+    margin: 0;
+    transform: none;
+  }
+  #game-root.phone-compact #minimap-panel > :is(#region-label, #minimap-dock, #view-3d, #view-actions,
+      #photo-btn, #sgphone-button, #island-toggle, #home-btn, #minimap-zoom, #daynight-badge),
+  #game-root.phone-compact #minimap-panel.collapsed #region-label:not(:empty),
+  #game-root.phone-compact #minimap-panel:not(.collapsed) > #minimap-collapse { display: none; }
+  #game-root.phone-compact #minimap-panel.collapsed > #minimap-collapse {
+    width: 44px;
+    height: 44px;
+    inset: 0;
+  }
+  #game-root.phone-compact #minimap-panel:not(.collapsed) #phone-route {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    position: absolute;
+    z-index: 2;
+    top: calc(100% - 3px);
+    right: -1px;
+    width: var(--field-map);
+    height: 44px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    border: var(--field-rim);
+    color: #fff7e2;
+    font: 900 13px/1 var(--font);
+    padding: 0;
+    background: var(--field-teal);
+    box-shadow: var(--field-depth);
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+  #game-root.phone-compact #phone-route::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-bottom: 3px;
+    border: solid #a7efcd;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  #game-root.phone-compact :is(#phone-mode,#phone-route)[aria-expanded="true"] { outline: 2px solid #f6ca6b; }
+  #game-root.phone-compact #phone-route[aria-expanded="true"]::after { rotate: 180deg; margin: 3px 0 0; }
+  #game-root.phone-compact:is(.route-on,.task-return-on,.world-event-on,.tp-grave-on) #phone-route::before,
+  #game-root.phone-compact #quickbar .qb-more:is(.news,.afflicted)::after {
+    content: "";
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    top: -3px;
+    right: -2px;
+    background: #ffd064;
+    border: 2px solid #142f3d;
+  }
+  #game-root.phone-compact #quickbar .qb-more.afflicted::after { background: #ff796f; }
+
+  /* Secondary information lives under More. Allow the first objective
+     and the regular notification lane while exploring. */
+  #game-root.phone-compact #ability-bar > :is(#auto-seg, #auto-pause),
+  #game-root.phone-compact > #desk-effects:not([hidden]),
+  #game-root.phone-compact #chatbox.collapsed,
+  #game-root.phone-compact #minimap-dock > #xp-hud,
+  #game-root.phone-compact:is([data-hud-mode="combat"], [data-hud-mode="gather"]) > :is(#quest-tracker, #notice-lane),
+  body.boss-on #game-root.phone-compact > #quest-tracker { display: none; }
+  #game-root.phone-compact > #quest-tracker:not(.hidden) {
+    max-width: min(320px, calc(var(--field-span) - var(--field-rail)));
+    left: var(--hud-left);
+    top: calc(var(--hud-top) + var(--hud-wave-row));
+    max-height: min(120px, 22dvh);
+  }
+  #game-root.phone-compact #chatbox:not(.collapsed) {
+    position: fixed;
+    inset: auto auto var(--field-fold) var(--hud-left);
+    width: var(--field-tray);
+    max-width: none;
+    height: min(244px, 39dvh);
+    max-height: calc(100dvh - var(--field-fold) - var(--hud-top) - 6px);
+    z-index: 59;
+    transform: none;
+    translate: none;
+  }
+  #game-root.phone-compact #chatbox:not(.collapsed).reading { height: 55dvh; }
+  #game-root.phone-compact.left-handed #chatbox:not(.collapsed) { left: auto; right: var(--hud-right); }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #game-root.phone-compact:not(.pvp-scene,.panel-open) #boss-bar {
+    --room: calc(var(--field-span) - var(--field-head) - var(--field-rail) - 8px);
+    --field-target: min(388px, var(--room));
+    left: calc(var(--hud-left) + var(--field-head) + 8px + (var(--room) - var(--field-target)) / 2);
+  }
+  #game-root.phone-compact > #quest-tracker:not(.hidden) {
+    top: var(--hud-top);
+    left: calc(var(--hud-left) + var(--field-head) + 8px);
+    max-width: min(300px, calc(var(--field-span) - var(--field-head) - var(--field-rail) - 8px));
+  }
+}
+/* A split screen may not have room for all three header columns. */
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 609px) {
+  #game-root.phone-compact:not(.pvp-scene,.panel-open) #boss-bar,
+  #game-root.phone-compact > #quest-tracker:not(.hidden) {
+    left: var(--hud-left);
+    top: calc(var(--hud-top) + 56px);
+    width: min(310px, calc(var(--field-span) - var(--field-rail)));
+    max-width: none;
+  }
+}
+
+/* A matched pair of small illustrated launchers above the resting stick.
+   A player-positioned Quick Actions grip keeps its saved coordinates. */
+@media (pointer: coarse) {
+  #game-root.phone-compact:not(.custom-touch-layout) #quickbar,
+  #game-root.phone-compact #phone-mode {
+    position: fixed;
+    z-index: 29;
+    inset: auto auto var(--auto-b) var(--hud-left);
+    margin: 0;
+    padding: 0;
+    pointer-events: auto;
+    transform: none;
+    translate: none;
+  }
+  #game-root.phone-compact:not(.custom-touch-layout) #quickbar { left: calc(var(--hud-left) + 56px); }
+  #game-root.phone-compact.left-handed #phone-mode { left: auto; right: var(--hud-right); }
+  #game-root.phone-compact.left-handed:not(.custom-touch-layout) #quickbar {
+    left: auto;
+    right: calc(var(--hud-right) + 56px);
+  }
+  #game-root.phone-compact #phone-mode,
+  #game-root.phone-compact #quickbar > button.qb-more {
+    display: grid;
+    grid-template: 24px 14px / 100%;
+    gap: 1px;
+    justify-items: center;
+    align-items: center;
+    align-content: center;
+    width: 50px;
+    min-width: 44px;
+    height: 46px;
+    min-height: 44px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    border: var(--field-rim);
+    background: var(--field-foam);
+    box-shadow: var(--field-depth);
+    font: 950 12px/1 var(--font);
+    color: #142d3b;
+    padding: 0;
+    touch-action: manipulation;
+  }
+  #game-root.phone-compact.custom-touch-layout #quickbar > button.qb-more {
+    width: var(--ctl-quick-size);
+    height: var(--ctl-quick-size);
+  }
+  #game-root.phone-compact #quickbar > .qb-more :is(svg, img), #game-root.phone-compact #phone-mode img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+  }
+  #game-root.phone-compact #quickbar #phone-more-label { display: block; }
+  #game-root.phone-compact #phone-mode.running { background: linear-gradient(#ceffe0, #82dcb1); }
+  #game-root.phone-compact #phone-mode.paused { background: linear-gradient(#ffefc2, #ffbf6d); }
+  #game-root.phone-compact #phone-mode:is(.running,.paused)::after {
+    content: "";
+    position: absolute;
+    right: 1px;
+    top: 2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #1d9963;
+    border: 1.5px solid #133a33;
+  }
+  #game-root.phone-compact #phone-mode.paused::after {
+    background: linear-gradient(to right, #71351b 38%, transparent 38% 62%, #71351b 62%);
+    border: none;
+    border-radius: 1px;
+    top: 4px;
+    right: 4px;
+  }
+  #game-root.phone-compact #centre-hud #quickbar.open { z-index: 65; transform: none; translate: none; }
+  #game-root.phone-compact #centre-hud #quickbar.open #quick-actions,
+  #game-root.phone-compact #phone-pocket:not([hidden]) {
+    display: grid;
+    position: fixed;
+    z-index: 65;
+    inset: auto auto var(--field-fold) var(--hud-left);
+    box-sizing: border-box;
+    width: var(--field-tray);
+    max-width: none;
+    max-height: calc(100dvh - var(--hud-top) - var(--field-fold));
+    border-radius: 19px;
+    border: var(--field-rim);
+    background: var(--field-teal);
+    box-shadow: inset 0 1px 0 #fff5, 0 4px 0 #112a3c88, 0 7px 22px #0f1d2b4a;
+    color: #fff7e9;
+    transform: none;
+    translate: none;
+    overflow: hidden;
+    pointer-events: auto;
+    text-align: left;
+    font: 850 15px/1.25 var(--font);
+    touch-action: pan-y;
+  }
+  #game-root.phone-compact.left-handed #centre-hud #quickbar.open #quick-actions,
+  #game-root.phone-compact.left-handed #phone-pocket:not([hidden]) { left: auto; right: var(--hud-right); }
+  #game-root.phone-compact #phone-pocket:not([hidden])[data-page="travel"] {
+    inset: var(--hud-top) var(--hud-right) auto auto;
+    max-height: calc(100dvh - var(--hud-top) - var(--pad-b));
+  }
+  #game-root.phone-compact #centre-hud #quickbar.open #quick-actions {
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: 6px;
+    padding: 0 8px 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #game-root.phone-compact #quick-actions #phone-links {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 6px;
+    padding-bottom: 9px;
+    margin-bottom: 2px;
+    border-bottom: 1px solid #e0ffef47;
+  }
+  #game-root.phone-compact #centre-hud #quick-actions :is(.qb-btn,#qb-life,.qb-edit),
+  #game-root.phone-compact #quick-actions #phone-links > button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 100%;
+    height: auto;
+    min-height: 62px;
+    min-width: 0;
+    margin: 0;
+    padding: 5px 1px;
+    background: var(--field-foam);
+    border: 1px solid #102938;
+    border-radius: 13px;
+    color: #163242;
+    box-shadow: inset 0 -2px 0 #64411925;
+    overflow-wrap: anywhere;
+    font: 900 13px/1.12 var(--font);
+    text-align: center;
+    white-space: normal;
+  }
+  #game-root.phone-compact #centre-hud #quick-actions #qb-life { display: flex; }
+  #game-root.phone-compact #centre-hud #quick-actions .qb-btn.on,
+  #game-root.phone-compact #quick-actions #phone-links > button { background: linear-gradient(#e0faed,#b0e6cf); }
+  #game-root.phone-compact #centre-hud #quick-actions .qb-btn .qb-lbl { color: inherit; font: inherit; }
+  #game-root.phone-compact #quick-actions .phone-count:not([hidden]) {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    padding: 2px 4px;
+    min-width: 18px;
+    border-radius: 9px;
+    background: #143a46;
+    color: #fff4cb;
+    font: 900 12px/1.2 var(--font);
+  }
+  #game-root.phone-compact #phone-pocket:not([hidden]) { grid-template-rows: max-content minmax(0,1fr); }
+  #game-root.phone-compact :is(#phone-pocket, #phone-links) > header {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 5px;
+    padding-left: 6px;
+    min-height: 46px;
+    align-items: center;
+    justify-content: space-between;
+    font: 950 18px/1.2 var(--font);
+    color: #fff7e6;
+  }
+  #game-root.phone-compact #phone-links > header b { flex: 1; }
+  #game-root.phone-compact #phone-pocket > header { padding: 0 4px 0 14px; }
+  #game-root.phone-compact :is(#phone-pocket, #phone-links) > header button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    box-shadow: none;
+    background: none;
+    padding: 0 4px;
+    color: #defcea;
+    font: 900 14px/1 var(--font);
+  }
+  #game-root.phone-compact #phone-pocket .phone-content {
+    display: flex;
+    min-height: 0;
+    min-width: 0;
+    flex-direction: column;
+    gap: 7px;
+    padding: 0 8px 10px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+  }
+  #game-root.phone-compact #phone-pocket .phone-content > * { flex: none; min-width: 0; }
+  #game-root.phone-compact #phone-pocket .phone-empty {
+    margin: 0;
+    padding: 10px;
+    border-radius: 10px;
+    background: #11363f;
+    color: #fff7e7;
+    font: 800 15px/1.4 var(--font);
+  }
+  #game-root.phone-compact #phone-pocket :is(#desk-effects:not([hidden]), #quest-tracker:not(.hidden),
+      #xp-hud:not(.idle), #notice-lane:not(.empty, :empty)) ~ .phone-empty { display: none; }
+  #game-root.phone-compact #phone-pocket :is(#auto-seg, #auto-pause, #desk-effects, #hud-buff-list, #quest-tracker,
+      #xp-hud, #notice-lane, #minimap-dock, #view-actions) {
+    position: static;
+    box-sizing: border-box;
+    inset: auto;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    margin: 0;
+    pointer-events: auto;
+    transform: none;
+    translate: none;
+    opacity: 1;
+  }
+  #game-root.phone-compact #phone-pocket [hidden] { display: none; }
+  #game-root.phone-compact #phone-pocket button { touch-action: manipulation; }
+  #game-root.phone-compact :is(#phone-mode,#phone-route,#phone-pocket button,#quickbar button):focus-visible {
+    outline: 3px solid #ffd57d;
+    outline-offset: -3px;
+  }
+}
+/* The popup may cover idle buttons when space is scarce. It must always
+   be scrollable and have a reachable way back, including in split view. */
+@media (pointer: coarse) and (orientation: landscape),
+       (pointer: coarse) and (max-height: 520px) {
+  #game-root.phone-compact { --field-fold: calc(var(--sa-b) + 10px); }
+  #game-root.phone-compact #phone-pocket:not([hidden])[data-page="travel"] {
+    max-height: calc(100dvh - var(--hud-top) - var(--field-fold));
+  }
+}
+
+/* Live content in the phone sheets. The original buttons, scripts and
+   accessibility labels are shared with the full HUD. */
+@media (pointer: coarse) {
+  #game-root.phone-compact #phone-pocket #auto-seg {
+    --dk-pill-h: 62px;
+    --dk-pill-w: 100%;
+    --dk-pill-icon: 30px;
+    --dk-cfg: 46px;
+    --mode-caption: block;
+    --mode-radius: 13px;
+    --read-key: 14px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0,1fr)) 46px;
+    gap: 7px 4px;
+    padding: 6px;
+    align-items: center;
+  }
+  #game-root.phone-compact #phone-pocket #auto-seg #auto-battle-cfg { grid-area: 1 / 4; margin: 0; }
+  #game-root.phone-compact #phone-pocket #auto-seg #play-hud {
+    grid-area: 2 / 1 / 3 / -1;
+    padding: 0;
+    min-width: 0;
+    width: auto;
+  }
+  #game-root.phone-compact #phone-pocket #play-hud .ph-focus { min-width: 130px; min-height: 44px; }
+  #game-root.phone-compact #phone-pocket #play-hud .ph-time { font-size: 14px; }
+  #game-root.phone-compact #phone-pocket #play-hud .ph-rested { font-size: 14px; gap: 4px; }
+  #game-root.phone-compact #phone-pocket #auto-pause:not([hidden]) {
+    position: static;
+    transform: none;
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    font-size: 15px;
+    padding: 4px;
+  }
+  #game-root.phone-compact #phone-pocket #auto-pause .auto-pause-text { white-space: normal; }
+  #game-root.phone-compact #phone-pocket #auto-pause button { min-height: 44px; font-size: 14px; }
+  #game-root.phone-compact #phone-pocket #phone-journal {
+    min-height: 46px;
+    border-radius: 13px;
+    border: var(--field-rim);
+    background: #aaeac7;
+    color: #12384a;
+    font: 900 16px/1.2 var(--font);
+  }
+  #game-root.phone-compact #phone-pocket #quest-tracker:not(.hidden) {
+    display: grid;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+  }
+  #game-root.phone-compact #phone-pocket #quest-tracker button { min-height: 44px; }
+  #game-root.phone-compact #phone-pocket #desk-effects:not([hidden]) { display: grid; }
+  #game-root.phone-compact #phone-pocket #desk-effects > button:not(.world-fold,[hidden]) {
+    grid-template-columns: auto minmax(0,1fr) auto auto;
+    justify-content: stretch;
+    min-height: 46px;
+    gap: 5px;
+  }
+  #game-root.phone-compact #phone-pocket #desk-effects > button::after { grid-area: 1 / 4; }
+  #game-root.phone-compact #phone-pocket #desk-effects > button time { grid-area: 1 / 3; }
+  #game-root.phone-compact #phone-pocket #desk-effects > button span {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  #game-root.phone-compact #phone-pocket .buff-list { border-radius: 12px; }
+  #game-root.phone-compact #phone-pocket #notice-lane.empty,
+  #game-root.phone-compact #phone-pocket #xp-hud.idle,
+  #game-root.phone-compact #phone-pocket .xph-pills { display: none; }
+  #game-root.phone-compact #phone-pocket #xp-hud:not(.idle) { display: grid; justify-items: start; }
+  #game-root.phone-compact #phone-pocket #xp-hud .xph-row { max-width: 100%; }
+  #game-root.phone-compact #phone-pocket #xp-hud .xph-ring { min-width: 44px; min-height: 44px; }
+  #game-root.phone-compact #phone-pocket #xph-tip:not(.hidden) {
+    position: static;
+    margin-top: 6px;
+    transform: none;
+    max-width: 100%;
+  }
+  #game-root.phone-compact #phone-pocket #notice-lane .nl-list {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+  #game-root.phone-compact #phone-pocket #notice-lane .nl-card { width: 100%; }
+  #game-root.phone-compact #phone-pocket #notice-lane .nl-text { -webkit-line-clamp: unset; line-clamp: unset; }
+  #game-root.phone-compact #phone-pocket #phone-time {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 28px;
+    color: #c7efdc;
+    font: 850 15px/1.2 var(--font);
+    font-variant-numeric: tabular-nums;
+  }
+  #game-root.phone-compact #phone-pocket #daynight-badge {
+    display: block;
+    position: relative;
+    inset: auto;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+  }
+  #game-root.phone-compact #phone-pocket #world-zoom button { min-height: 44px; }
+  #game-root.phone-compact #phone-pocket #minimap-dock {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    background: #133440;
+    border-radius: 14px;
+    padding: 8px;
+    gap: 6px;
+    box-shadow: none;
+  }
+  #game-root.phone-compact #phone-pocket #minimap-region {
+    display: block;
+    color: #fff8e6;
+    font: 900 17px/1.25 var(--font);
+    text-align: center;
+    white-space: normal;
+  }
+  #game-root.phone-compact #phone-pocket #minimap-dock .hud-map-actions {
+    display: grid;
+    width: auto;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 6px;
+  }
+  #game-root.phone-compact.tp-grave-on #phone-pocket #minimap-dock .hud-map-actions { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  #game-root.phone-compact #phone-pocket .hud-map-actions #tp-row { display: contents; }
+  #game-root.phone-compact #phone-pocket :is(.hud-map-actions,#view-actions) button {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 46px;
+    font-size: 15px;
+  }
+  #game-root.phone-compact #phone-pocket :is(#world-event-hud,#task-return,#active-route):not([hidden]) {
+    position: static;
+    width: auto;
+    max-width: 100%;
+  }
+  #game-root.phone-compact #phone-pocket #phone-map-tools {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 6px;
+  }
+  #game-root.phone-compact #phone-pocket #phone-map-tools > button:not(.hidden,[hidden]) {
+    display: grid;
+    position: relative;
+    place-items: center;
+    align-content: center;
+    gap: 3px;
+    inset: auto;
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    min-height: 60px;
+    padding: 4px 2px;
+    background: #274f55;
+    color: #fff8e4;
+    font: 950 17px/1.15 var(--font);
+    border-radius: 12px;
+    border: 1px solid #91bcab;
+    box-shadow: 0 2px 0 #0d273980;
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #game-root.phone-compact #phone-pocket #phone-map-tools > button::before { content: none; }
+  #game-root.phone-compact #phone-pocket #phone-map-tools > button::after {
+    position: static;
+    color: #d8ffe7;
+    font: 850 13px/1.15 var(--font);
+    white-space: normal;
+    text-align: center;
+  }
+  #phone-map-tools #view-3d::after { content: "View"; }
+  #phone-map-tools #minimap-zoom::after { content: "Minimap"; }
+  #phone-map-tools #sgphone-button::after { content: "Phone"; }
+  #phone-map-tools #island-toggle::after { content: "Players"; }
+  #phone-map-tools #photo-btn::after { content: "Photo"; }
+  #phone-map-tools #minimap-collapse::after { content: "Fold map"; }
+  #game-root.phone-compact #phone-pocket #view-actions:not([hidden]) { display: grid; }
+  #game-root.phone-compact #phone-pocket #view-actions #view-orbit { touch-action: none; }
+  #game-root.phone-compact #phone-pocket #minimap-dock #xp-hud { display: none; }
+}
+@media (pointer: coarse) and (max-width: 350px) {
+  /* Avoid stealing a tap intended for the target button on a short row. */
+  #game-root.phone-compact:not(.custom-touch-layout) #joystick::after { inset: -6px; }
+}
+
+/* Situational controls must not land on either launcher. Merchant orders
+   remain one tap from the field. Lit skill rings carry the next combo. */
+@media (pointer: coarse) {
+  #game-root.phone-compact:not(.pvp-scene) #ability-bar > #companion-order {
+    position: fixed;
+    inset: auto auto calc(var(--auto-b) + 54px) var(--hud-left);
+    width: 106px;
+    min-height: 44px;
+    padding: 4px 6px;
+    border-radius: 13px;
+    font-size: 14px;
+    white-space: normal;
+  }
+  #game-root.phone-compact.left-handed #ability-bar > #companion-order {
+    left: auto;
+    right: var(--hud-right);
+  }
+  #game-root.phone-compact #ability-bar > #companion-order img { display: none; }
+  #game-root.phone-compact #centre-hud #combat-resources .orb :is(#prayer-orb-value, #spec-orb-value) {
+    justify-self: center;
+  }
+  #game-root.phone-compact #boss-bar #manual-combo { grid-column: 1 / -1; }
+  #game-root.phone-compact.folded-target #boss-bar #manual-combo .mc-choices { display: none; }
+  #game-root.phone-compact #phone-pocket #desk-effects > button.world-fold { display: none; }
+  #game-root.phone-compact #phone-pocket #play-hud :is(.ph-rested,.ph-grave) { min-height: 44px; }
+  #game-root.phone-compact #phone-pocket #auto-pause .auto-pause-why { white-space: normal; }
+  #game-root.phone-compact #phone-pocket #auto-pause .auto-pause-text { overflow-wrap: anywhere; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-root.phone-compact[data-hud-mode="explore"]:not(.moves-open) #hud-abilities {
+    --moves-r: calc(var(--pad-r) + 73px);
+    width: 52px;
+  }
+  #game-root.phone-compact #centre-hud > #manual-combo:not([hidden]) {
+    position: fixed;
+    inset: var(--hud-top) auto auto var(--hud-left);
+    width: min(300px, calc(var(--field-span) - var(--field-rail)));
+    translate: none;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #game-root.phone-compact.panel-open #boss-bar {
+    top: calc(var(--hud-top) + 56px);
+    max-width: max(204px, calc(var(--field-span) - var(--sheet-width, min(424px, 68dvw)) - 6px));
+  }
+  #game-root.phone-compact #chatbox:not(.collapsed) { height: min(270px, 58dvh); }
+  #game-root.phone-compact #manual-combo .mc-choices { display: none; }
+  #game-root.phone-compact #manual-combo .mc-head b {
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}

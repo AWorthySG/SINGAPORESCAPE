@@ -25,6 +25,12 @@ const defaults = {
 };
 const keys = Object.keys(parts);
 const modes = ['portrait', 'landscape'];
+const builtIn = ['standard', 'compact', 'classic'];
+// Standard follows the available space. Explicit layouts always take
+// precedence, including independently saved portrait and landscape views.
+export function useCompactHud(selection, phone) {
+  return selection === 'compact' || (selection === 'standard' && phone);
+}
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const safe = (v, min, max, fallback) => Number.isFinite(v) ? clamp(Math.round(v), min, max) : fallback;
 const minSize = key => key === 'bag' || key === 'map' ? 85 : 100;
@@ -45,7 +51,7 @@ export function hudPreferences(raw) {
   return Object.fromEntries(modes.map(mode => {
     const o = raw?.[mode];
     return [mode, {
-      selected: ['adaptive', ...Object.keys(names)].includes(o?.selected) ? o.selected : 'standard',
+      selected: [...builtIn, 'adaptive', ...Object.keys(names)].includes(o?.selected) ? o.selected : 'standard',
       hand: ['left', 'right'].includes(o?.hand) ? o.hand : 'inherit',
       layouts: Object.fromEntries(Object.keys(names).map(id => [id, layout(id, o?.layouts?.[id])])),
     }];
@@ -199,6 +205,8 @@ export function installHudEditor(ui) {
   let saved = hudPreferences(raw);
   const orientation = window.matchMedia('(orientation: landscape)');
   const mode = () => orientation.matches ? 'landscape' : 'portrait';
+  const phone = window.matchMedia('(max-width: 600px), (max-height: 520px)');
+  ui.compactTouchFrame = (view, width, height) => useCompactHud(saved[view].selected, width <= 600 || height <= 520);
   const g = ui.game;
   const bag = document.createElement('div');
   bag.id = 'hud-supplies';
@@ -257,7 +265,8 @@ export function installHudEditor(ui) {
   function sync(force = false) {
     const view = saved[mode()];
     const id = !touch.matches ? 'standard' : view.selected === 'adaptive' ? activity() : view.selected;
-    if (id === 'standard') {
+    if (builtIn.includes(id)) {
+      ui.phoneField?.setActive(touch.matches && useCompactHud(id, phone.matches));
       if (!active && !force) return;
       sizes?.disconnect();
       active = null;
@@ -274,6 +283,7 @@ export function installHudEditor(ui) {
       ui.lane?.placeSoon?.();
       return;
     }
+    ui.phoneField?.setActive(false);
     const next = view.layouts[id];
     const changed = active !== next || force;
     if (changed) {
@@ -300,6 +310,7 @@ export function installHudEditor(ui) {
   const refresh = () => sync(true);
   window.addEventListener('resize', () => { if (touch.matches && active) schedule(); });
   touch.addEventListener?.('change', refresh);
+  phone.addEventListener?.('change', refresh);
   orientation.addEventListener('change', refresh);
   ui.openHudEditor = () => {
     const draft = hudPreferences(saved);
@@ -343,7 +354,7 @@ function editor(body, draft, mode, activity, inherited, save, controls) {
   pane.className = 'he-editor';
   pane.innerHTML = `
     <div class="he-modes"><button type="button" data-view="portrait">Portrait</button><button type="button" data-view="landscape">Landscape</button></div>
-    <label>During play<select data-field="selected">${options({ standard: 'Original HUD', adaptive: 'Switch with activity', ...names })}</select></label>
+    <label>During play<select data-field="selected">${options({ standard: 'Automatic · compact on phones', compact: 'Compact', classic: 'Original HUD', adaptive: 'Switch with activity', ...names })}</select></label>
     <p class="he-intro"></p>
     <div class="he-custom">
       <label>Layout to edit<select data-field="layout">${options(names)}</select></label>
@@ -410,10 +421,12 @@ function editor(body, draft, mode, activity, inherited, save, controls) {
     const adaptive = view.selected === 'adaptive';
     fields.selected.value = view.selected;
     fields.hand.value = view.hand;
-    fields.layout.value = adaptive || view.selected === 'standard' ? activity : view.selected;
+    const fixed = builtIn.includes(view.selected);
+    fields.layout.value = adaptive || fixed ? activity : view.selected;
     fields.layout.parentElement.hidden = !adaptive;
-    custom.hidden = view.selected === 'standard';
-    pane.querySelector('.he-intro').textContent = custom.hidden ? 'Choose a layout above to personalise it. Your original positions stay available.' :
+    custom.hidden = fixed;
+    pane.querySelector('.he-intro').textContent = view.selected === 'classic' ? 'Keep the original tabs, map controls and Auto modes on screen.' :
+      fixed ? 'In Compact, tap Menu for your tabs, Travel for map controls and More for goals, buffs, the log and XP. Tap Auto for modes and Focus.' :
       adaptive ? 'Follows combat, bosses, gathering and exploration. After 20 seconds of automatic work, AFK training takes over. After 30 quiet seconds, Minimalist does.' :
       hints[view.selected];
     for (const b of pane.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(mode === b.dataset.view));

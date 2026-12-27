@@ -83,6 +83,7 @@ function installCompanionOrders(ui, doc, desktop, bar, row) {
     if (visible !== show) {
       visible = show;
       root.classList.toggle('merchant-orders', show);
+      if (ui.phoneField?.active) ui.refitTouchLayout?.();
       if (!show) { close(); toggle.remove(); menu.remove(); active = null; return; }
       (desktop.matches ? row : bar).appendChild(toggle);
       root.appendChild(menu);

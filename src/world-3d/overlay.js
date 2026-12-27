@@ -161,7 +161,8 @@ export class Overlay {
     for(const art of this.parts) drawParts(g,this.scene,art);
     g.textAlign='center'; g.textBaseline='middle'; g.lineJoin='round';
     this.safe=safeArea(this.scene);
-    if(game.ui?.worldLabelBounds)this.taken.push(...game.ui.worldLabelBounds);
+    const hud=game.ui?.phoneField?.active?game.ui.phoneLabelBounds:game.ui?.worldLabelBounds;
+    if(hud)this.taken.push(...hud);
     drawOrders(g,this);
     this.labels.sort((a,b)=>b.priority-a.priority||b.at.scale-a.at.scale);
     for (const row of this.labels) this.place(g,row);

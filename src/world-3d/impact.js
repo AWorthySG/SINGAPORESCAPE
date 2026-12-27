@@ -45,6 +45,7 @@ export function impacts(scene) {
     if(s.delay>0||s.fresh||s.life<=0)continue;
     const life=s.life/s.max,t=1-life;
     if(kind===K.LABEL) {
+      if(s.a===1&&game.ui?.phoneField?.busy) continue;
       // Life levels may queue while travelling. They belong above the
       // current player even after a train or a camera turn.
       const p=s.a===1?scene.heroPos:position(scene,s.ex,s.ey+44);
