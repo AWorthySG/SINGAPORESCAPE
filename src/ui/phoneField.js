@@ -97,7 +97,7 @@ export function installPhoneField(ui) {
   function show(key) {
     if (!active) return;
     if (key === page) return close(true);
-    close();
+    foldTrays();
     if (key === 'close') return;
     if (key === 'layout') return ui.openHudEditor?.();
     if (key === 'log') {
@@ -168,6 +168,7 @@ export function installPhoneField(ui) {
   // Rotation may keep the same Compact preset. Restore moved controls
   // and fold the separate QuickBar popover even in that case.
   function foldTrays() {
+    if (!active) return;
     close();
     if (id('quickbar')?.classList.contains('open')) ui.quickBar?._setOpen?.(false);
   }
@@ -177,7 +178,7 @@ export function installPhoneField(ui) {
   function onViewport() {
     if (wasLandscape === orientation.matches) return;
     wasLandscape = orientation.matches;
-    if (active) foldTrays();
+    foldTrays();
   }
   orientation.addEventListener?.('change', onViewport);
   window.addEventListener('pageshow', onViewport);
@@ -266,6 +267,7 @@ export function installPhoneField(ui) {
       active = value;
       lastMode = null;
       root.classList.toggle('phone-compact', active);
+      ui.refitPhoneVitals?.();
       ui.editWorldFolds?.compactTarget?.(active);
       connectShortcuts();
       ui.refitTouchLayout?.();
