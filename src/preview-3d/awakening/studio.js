@@ -28,7 +28,7 @@ export function effects(m,p,frame,range,shot) {
       }
     }
     const hit=(elapsed-flight)/Math.max(.001,Math.min(.25,1-at-flight));
-    if(skillId&&hit>0&&hit<1)skillEffect(m,{...e,...aim,phase:'hit',t:hit},p);
+    if(skillId&&hit>0&&hit<1)skillEffect(m,{...e,...aim,phase:'hit',t:hit,hitIndex:i,hitCount:contacts.length},p);
   }
 }
 
