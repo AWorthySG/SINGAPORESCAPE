@@ -1,5 +1,5 @@
 import { TOWN_RAIDS } from '../data/townRaids.js';
-import { PORT_REEFS } from '../data/portArchitecture.js';
+import { PORT_REEFS, worksiteArt, worksiteKey, portArtKey } from '../data/portArchitecture.js';
 import { PORT_BY_NODE, PORT_RESOURCES, PORT_EXTRAS } from '../data/portResources.js';
 import { DISTRICTS, TOWN_WATERS, COAST_WATERS } from '../data/portSites.js';
 
@@ -44,6 +44,18 @@ export function resourceCountries(id) {
 
 export function resourcePlaces(id, country) {
   return sites.get(id)?.[country] || [];
+}
+
+// Use the same art keys as overseasWorld. A shared source keeps its
+// Singapore ID even when the player is looking at another country's site.
+export function resourceSiteArt(id, country, type) {
+  if (!sites.get(id)?.[country]) return null;
+  if (type === 'fishing') return worksiteKey(country + '_fish');
+  if (id === 'surplus_tray') {
+    const town = TOWN_RAIDS.find(t => t.country === country);
+    if (town) return portArtKey(town.id, id);
+  }
+  return worksiteArt(country, id);
 }
 
 export function resourceCountryTabs(current, counts) {

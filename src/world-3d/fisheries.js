@@ -98,7 +98,7 @@ export function fishingLesson(game,m,s,time,yaw,tilt,width,height){
     shower(m,s,time);
     m.ellipsoid(0,.006,0,.457,.007,.347,0x805036,14,3);
     s.floor=m.count;
-    m.group(0,-.157,2.031,0,()=>shoal(m,{def},time,s.pool,3,take),1.343);
+    m.group(0,-.157,2.031,0,()=>shoal(m,{def,objId:s.site||s.id,art:s.art},time,s.pool,3,take),1.343);
     hero(m,action);
     s.actorsEnd=m.count;
   });

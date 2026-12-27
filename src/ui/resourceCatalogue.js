@@ -13,11 +13,12 @@ import { extraFindAt } from '../game/extraFinds.js';
 import { xpText } from '../game/skillset.js';
 import { hunterXpMult } from '../game/culling.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
+import { portArtSrc } from '../data/portArchitecture.js';
 import { catalogueNodeArt } from '../render/sprites.js';
 import { mountGallery, originBadges } from './skillGallery.js';
 import { nodeOddsHTML, oddsToolKey, recipeOddsHTML, sourceOdds } from './skillOdds.js';
 import { dropPercent } from '../game/codex.js';
-import { RESOURCE_COUNTRIES, resourceCountries, resourceCountry, resourceCountryTabs, resourcePlaces } from './resourceCountries.js';
+import { RESOURCE_COUNTRIES, resourceCountries, resourceCountry, resourceCountryTabs, resourcePlaces, resourceSiteArt } from './resourceCountries.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const page = 36;
@@ -54,7 +55,14 @@ export function resourceNavigation(view) {
   </div>`;
 }
 
-function harvestArt({ node, recipe }) {
+function siteArt(node, country) {
+  const id = node?.objIds?.[0];
+  return id && resourceSiteArt(id, country, OBJECTS[id]?.type);
+}
+
+function harvestArt({ node, recipe }, country) {
+  const local = siteArt(node, country);
+  if (local) return { src: portArtSrc(local) };
   if (node?.objIds) return catalogueNodeArt(node.key);
   switch (recipe?.kind) {
     case 'farm': return catalogueNodeArt('farm_patch', recipe.output.id);
@@ -64,8 +72,8 @@ function harvestArt({ node, recipe }) {
   }
 }
 
-function art(skill, method, size, badge = '', tracks = false) {
-  const node = harvestArt(method);
+function art(skill, method, size, country, badge = '', tracks = false) {
+  const node = harvestArt(method, country);
   if (tracks && node) {
     return `<span class="sg-gallery-art" data-resource="hunter">
       <img loading="lazy" decoding="async" width="${size}" height="${size}" src="${esc(node.src)}" alt="">
@@ -118,10 +126,11 @@ export function showResourceModel(page,game,view) {
   const id = farm?'farm_patch':orchid?'orchid_pot':node?.objIds?.[0]||recipe?.stations?.[0];
   const def = OBJECTS[id];
   if (!def) return menuItemModel(header,game,view.id);
+  const region=view.country && view.country!=='all'?view.country:resourceCountry(game);
   const work=fieldMoves[def.type];
   const modes = farm||orchid ? [['ready','Mature'],['sprout','Growing'],['empty','Empty']]
     : work ? [['ready','Ready'],['work',work[1]],...(recovers(def)?[['empty',def.type==='tree'?'Stump':'Depleted']]:[])] : null;
-  return optionalModel(header,game,button=>chooseItemModel(button,game,view.id,after=>showModel(after,game,{type:'source',name:def.name,id,mode:'ready',modes,product:view.id,
+  return optionalModel(header,game,button=>chooseItemModel(button,game,view.id,after=>showModel(after,game,{type:'source',name:def.name,id,art:siteArt(node,region),mode:'ready',modes,product:view.id,
     captions:work?{ready:def.name+' · Drag to rotate',work:'Example find · '+row.name,empty:def.name+' · Harvested'}:null,
     kind:orchid?ORCHID_BY_ITEM[recipe.output.id]?.id:null,
     crop:farm?recipe.output.id:null},{
@@ -141,17 +150,17 @@ export function resourcePortrait(game, skill, id, index, country = 'all') {
   const extras = row.methods.filter(m => m !== selected && !m.node && (m.bonus || !m.recipe)
     && (country === 'all' || methodCountries(m).includes(country))).map(m => methodAt(game, m, country));
   const places = resourcePlaces(method.node?.key, country);
-  return `<div class="sg-gallery-portrait">${art(skill, method, 240)}
+  return `<div class="sg-gallery-portrait">${art(skill, method, 240, country === 'all' ? resourceCountry(game) : country)}
     <div><b>${esc(row.name)}</b>${gathering(skill) ? originBadges(methodCountries(method)) : ''}
     ${methodText(game, method, odds)}${places.length ? `<span>${esc(places.join(' · '))}</span>` : ''}</div></div>`
     + (extras.length ? `<details class="sg-gallery-extras"><summary>More ways to find this item (${extras.length})</summary>
       ${extras.map(m => `<div>${methodText(game, m, odds)}</div>`).join('')}</details>` : '');
 }
 
-function card(game, skill, { row, method, index, locked, found, origins, count, place }, tracks, odds) {
+function card(game, skill, { row, method, index, locked, found, origins, count, place }, tracks, odds, country) {
   const level = `<span class="sg-gallery-level${locked ? ' locked' : ''}">${locked ? 'Locked · ' : ''}Lv ${formatNumber(method.level)}</span>`;
   return `<button type="button" class="sg-gallery-card" data-item="${row.id}" data-catalogue-skill="${skill}" data-method="${index}">
-    ${art(skill, method, 160, level, tracks)}
+    ${art(skill, method, 160, country, level, tracks)}
     <b>${found ? '<i class="sg-found" aria-label="Discovered">✓</i> ' : ''}${esc(tracks ? method.source : row.name)}</b>
     ${originBadges(origins, true)}
     <span>${esc(tracks ? row.name : method.source)}${count ? ` · +${count} more` : ''}${place ? `<br>${esc(place)}` : ''}</span>
@@ -218,7 +227,8 @@ export function resourceGallery(game, skill, { text = '', filter = 'all', order 
     ? b.method.xp - a.method.xp : a.method.level - b.method.level || Number(!!a.method.bonus) - Number(!!b.method.bonus))
     || (tracks ? a.method.source.localeCompare(b.method.source) : a.row.name.localeCompare(b.row.name)));
   const odds = sourceOdds(game, skill);
-  const cards = list.slice(0, shown || page).map(item => card(game, skill, item, tracks, odds));
+  const region = country === 'all' ? resourceCountry(game) : country;
+  const cards = list.slice(0, shown || page).map(item => card(game, skill, item, tracks, odds, region));
   const left = list.length - cards.length;
   return (regional ? resourceCountryTabs(country, counts) : '')
     + `<div class="sg-gallery-count" role="status"><b>${cards.length} of ${list.length} shown</b>
