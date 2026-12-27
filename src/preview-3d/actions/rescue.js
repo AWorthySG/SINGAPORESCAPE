@@ -53,7 +53,7 @@ function plus(m,r,c) {
   m.block(0,0,0,.648*r,2*r,.343*r,c,r*.086);
   m.block(0,0,0,2*r,.648*r,.343*r,c,r*.086);
 }
-function dressing(m,t,r,c,high) {
+export function dressing(m,t,r,c,high) {
   const length=tau*1.639*ease(t,0,.484),start=t*2.3;
   let lo,hi;
   for(let j=0;j<=27;j++){

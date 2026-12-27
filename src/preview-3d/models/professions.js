@@ -21,7 +21,7 @@ const routines={
   civil_servant:'slam file stamp counter decree post',
   policeman:'jab check cuff block sweep lift',
   ns_regular:'carbine sight steady patch burst mark',
-  unemployed:'jab poke swing shield shelter mend',
+  unemployed:'jab poke swing shelter storm mend',
   firefighter:'stream pulse sweepJet brace flood lower',
   staff_nurse:'offer lob pulse patch lift shield',
   estate_technician:'swing tap twist set pound tighten',
@@ -170,6 +170,13 @@ function grip(m,p,motion) {
   const shake=motion==='shake'||motion==='stir'||motion==='chill';
   // The pointer projects along local +Y. During the delivery keep its
   // optical end below the chin and aimed at the recipient of the message.
+  if(id==='unemployed'&&['C','B','T'].includes(p.slot)){
+    px=motion==='storm'?-.271:-.361;
+    py=motion==='storm'?1.212:1.149;
+    pz=motion==='storm'?.273:.308;
+    pitch=motion==='storm'?-.444:-.21;
+    above=.23;
+  }
   const presenter=id==='middle_manager';
   if(presenter){
     px=motion==='circle'?-.257:-.172;

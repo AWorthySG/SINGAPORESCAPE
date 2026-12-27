@@ -1,9 +1,10 @@
+import { policeman,ns_regular,unemployed,queue_marshal } from './patrol.js';
 import { tuition_teacher,civil_servant,financial_advisor,property_agent,middle_manager,startup_founder,carpark_attendant } from './office.js';
 import { mrt_controller } from './transit.js';
 import { hawker,durian_seller,bubble_tea_barista,kopitiam_barista } from './market.js';
 import { firefighter,staff_nurse,wildlife_rescuer } from './rescue.js';
 
-const catalogue={tuition_teacher,civil_servant,financial_advisor,property_agent,middle_manager,startup_founder,carpark_attendant,mrt_controller,hawker,durian_seller,bubble_tea_barista,kopitiam_barista,firefighter,staff_nurse,wildlife_rescuer};
+const catalogue={policeman,ns_regular,unemployed,queue_marshal,tuition_teacher,civil_servant,financial_advisor,property_agent,middle_manager,startup_founder,carpark_attendant,mrt_controller,hawker,durian_seller,bubble_tea_barista,kopitiam_barista,firefighter,staff_nurse,wildlife_rescuer};
 export function motionFor(cls,skill){
   if(!skill||skill.kind==='passive'||skill.cls!==cls||!Object.hasOwn(catalogue,cls))return;
   return catalogue[cls];

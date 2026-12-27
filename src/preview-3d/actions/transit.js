@@ -55,7 +55,7 @@ export function lastTrain(m,shot){
   },k,-Math.atan2(h,d));
   shot.lamps?.add(from.x+u*dx,y+.312+h*u,from.z+u*dz,1.18,gleam,.27,false);
 }
-function signal(m,go){
+export function signal(m,go){
   m.frustum(0,.256,0,.039,.033,.512,steel,7);
   m.frustum(0,.042,0,.114,.081,.085,ink,7);
   m.block(0,.578,0,.248,.464,.185,ink,.053);
