@@ -45,3 +45,9 @@ Use `surface` for the material of a part and `piece` for equipment with a known 
 Make a visible change to the silhouette before adding fine details. In particular, follow the spine through a turning neck, build wings around the moving front edge, and keep shield grips or the centre of a steering wheel in the hands. Reuse the existing action sockets and part indices. Small-scale crowds can simplify feathers, fur, seams and jewellery.
 
 The desktop 3D layout uses the existing HUD elements. A pointer can travel through the gaps in the dock. Give the plate renderer the occupied rectangles of the visible groups, and refresh them on a layout change. Save an edited 3D arrangement under its own display profile so it can coexist with the player's 2.5D layout.
+
+### Streets and gathering sites
+
+Check the outline of a building from the street and from above. A tiled pitch, a folded metal canopy and a concrete platform should have distinct profiles and respond differently to the light. Keep the station's roof type, exits and line colours legible. Preserve the local style of the towns in Malaysia and Indonesia in both their intact and damaged states.
+
+For plants, carry branches through to the foliage and give trunks a grounded flare. Follow the species' growth habit and the original silhouette at a distance. Leave depleted sites recognisable and keep the harvest point, walkable area and artwork key unchanged when adding surface details.
