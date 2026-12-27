@@ -9,6 +9,7 @@
 // once, so it stays quick on phones. The page-building functions return plain
 // strings, so the tests can render them without a DOM.
 import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
+import { partInfo } from '../game/bossPartInfo.js';
 import { showModel } from './modelViewer.js';
 import { SUMMIT_PHASES } from '../data/summitCombat.js';
 import { knownBossMove } from '../game/bosspractice.js';
@@ -583,7 +584,7 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
       showModel(page.querySelector('.cx-creature-entry'), game, {
         type:'animal', id, name:d.name, mode:'idle', phase:0,
         modes:[['idle','Rest'], ['walk','Walk'], ['attack','Attack']],
-        parts:anatomy && [anatomy[0],anatomy[2],anatomy[4]],
+        parts:anatomy && [anatomy[0],anatomy[2],anatomy[4]],rules:anatomy&&partInfo(id,d),
         phases:SUMMIT_PHASES[id],
       }, {animate:true, bonuses:bossPartBonuses(id, d)});
     }

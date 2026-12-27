@@ -369,3 +369,25 @@ dialog.camp-room {
   .camp-seats:is([data-count="3"],[data-count="4"]) .camp-move{min-height:27px}
   .camp-seats:is([data-count="3"],[data-count="4"]) .camp-duelist{--pad:51px}
 }
+
+/* Shared by the Monster Codex and the standalone gallery. */
+.model-break-summary:not([hidden]) {
+  display:grid;gap:.41em;margin:.41em 0;padding:.78em;color:#14393e;background:#edf8ed;
+  font:750 max(16px,.98em)/1.35 Nunito, sans-serif;border:1.5px solid #83a694;border-radius:14px;
+}
+.model-break-summary > strong {font-size:1.09em;font-weight:950;}
+.model-break-summary dl {
+  display:grid;grid-template-columns:1fr auto;gap:.24em .7em;margin:0;padding:.52em .69em;
+  border-radius:10px;background:#164751;color:#fff5dc;
+}
+.model-break-summary dl dd {font-variant-numeric:tabular-nums;text-align:right;color:#adf3cd;font-weight:950;margin:0;}
+.model-break-summary div:empty {display:none;}
+.model-break-summary div p {font-size:1em;color:#674c2c;margin:.2em 0;}
+.model-break-summary div p.included {color:#13572d;}
+.model-break-summary label {
+  margin:0;display:flex;align-items:center;gap:.57em;min-height:42px;padding:0 .23em;
+  font:inherit;cursor:pointer;flex-wrap:wrap;
+}
+.model-break-summary label span {white-space:normal;}
+.model-break-summary label input[type=range] {accent-color:#117067;flex:1 1 104px;min-height:38px;width:auto;padding:0;}
+.model-break-summary label input[type=checkbox] {accent-color:#117067;width:22px;height:22px;flex:0 0 22px;margin:0;}

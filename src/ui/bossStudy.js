@@ -1,5 +1,6 @@
 // The Codex and standalone collection share these read-only study controls.
 // Store changes on a model view. Never mutate the live NPC or its plan.
+import { TICK_MS } from '../config.js';
 import { breakPair } from '../game/bossPartRules.js';
 
 export function startStudy(s){
@@ -16,12 +17,13 @@ export function changeBreak(s) {
   if(!s.parts[s.part])return;
   if(s.break)s.breaks=s.breaks.filter(i=>i!==s.part);
   else if(s.breaks.length<2)s.breaks.push(s.part);
+  if(!s.breaks.length)s.situation=null;
   pointAt(s,s.part);
 }
 export function pairCaption(s) {
   const [a,b]=s.breaks;
   const pair=breakPair(a,b);
-  return pair?s.parts[a]+' + '+s.parts[b]+' · '+pair.name+' · '+pair.effect:'';
+  return pair?s.parts[a]+' + '+s.parts[b]+' · '+pair.name+(pair.stagger?' · '+pair.stagger*TICK_MS/1000+'s stagger':''):'';
 }
 export function breakLabel(s){
   return s.break?'Restore part':s.breaks.length>=2?'Two parts broken':'Preview break';

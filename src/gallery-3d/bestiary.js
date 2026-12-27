@@ -1,3 +1,4 @@
+import { breakPreview } from '../ui/breakPreview.js';
 import { el, image, key, option } from './library.js';
 import { byKey } from './catalogue.js';
 import { ITEMS } from '../data/items.js';
@@ -73,13 +74,13 @@ export function encounter(root,api) {
     const p=parts[s.part];
     const card=el(root,'div','card weak-point');
     el(card,'strong','',p.name+' · '+(s.break?'Broken':'Intact'));
-    el(card,'p','',p.effect);
-    if(p.bonus)el(card,'p','stat',p.bonus.text);
+    if(!s.break)el(card,'p','','On its own · '+p.effect);
+    if(!s.break&&p.bonus)el(card,'p','stat',p.bonus.text);
     if(Number.isFinite(p.need))el(card,'p','',num(p.need)+' part damage at base health.');
     const controls=el(card,'div','pillset');
     const toggle=key(controls,breakLabel(s),()=>{changeBreak(s);update();},s.break,'wide');
     toggle.disabled=!s.break&&s.breaks.length>=limit;
-    if(s.breaks.length)key(controls,'Restore all',()=>{s.breaks=[];pointAt(s,s.part);update();});
+    if(s.breaks.length)key(controls,'Restore all',()=>{s.breaks=[];s.situation=null;pointAt(s,s.part);update();});
     key(controls,'Whole boss',()=>{pointAt(s,-1);update();});
     const reward=ITEMS[p.item];
     if(reward){
@@ -88,6 +89,7 @@ export function encounter(root,api) {
       else el(card,'p','',reward.name+' drops on defeat.');
     }
   }
+  if(s.breaks.length)breakPreview(el(root,'section','model-break-summary'),s);
   const pair=pairCaption(s);
   if(pair){
     const reward=el(root,'div','card break-combo');
@@ -99,7 +101,7 @@ export function encounter(root,api) {
   if(s.phases?.length){
     const choices=s.phases.map((phase,i)=>[i,phase.at+'% · '+phase.name]);
     option(root,'Fight phase',choices,s.phase,value=>{
-      s.phase=Number(value);s.mode='attack';viewer.seek(.641);update();
+      s.phase=Number(value);if(s.situation)s.situation.hp=s.phases[s.phase].at;s.mode='attack';viewer.seek(.641);update();
     });
     const active=s.phases[s.phase],card=el(root,'div','card');
     el(card,'strong','',active.ability?.name||active.name);

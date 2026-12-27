@@ -1,3 +1,4 @@
+import { breakPreview } from './breakPreview.js';
 import { startStudy, pointAt, changeBreak, breakLabel, pairCaption, pickPart, drawTargets } from './bossStudy.js';
 import { requestGameFrame } from '../core/loop-controller.js';
 import { turnModel } from './turnModel.js';
@@ -54,7 +55,7 @@ export function showModel(after,game,subject,opts={}) {
   if(!after||!view?.portrait)return;
   const {modes,phases,parts}=subject;
   if(parts)startStudy(subject);
-  let choosePart;
+  let choosePart,totals;
   const fitting=subject.type==='gear'&&view.fitting?.(subject.id,subject.slot);
   let fitMode;
   if(fitting)subject.motion=false;
@@ -295,6 +296,7 @@ export function showModel(after,game,subject,opts={}) {
     choose.add(new Option('Whole boss','-1'));
     parts.forEach((name,i)=>choose.add(new Option((i+1)+' · '+name,String(i))));
     row.prepend(choose);
+    totals=element(root,'section','break-summary');
     const panel=after.closest('.cx-entry')?.querySelector('.cx-parts fieldset');
     const update=()=>{
       pointAt(subject,Number(choose.value));
@@ -302,9 +304,13 @@ export function showModel(after,game,subject,opts={}) {
       toggle.setAttribute('aria-pressed',!!subject.break);
       toggle.textContent=breakLabel(subject);
       restore.hidden=!subject.breaks.length;
+      const preview=subject.rules?.parts[subject.part];
       const selected=subject.part<0?'Tap a numbered marker or choose a part. You can preview two breaks.':
         parts[subject.part]+(subject.break?' · Broken':' · Intact')
-        +(opts.bonuses?.[subject.part]?' · '+opts.bonuses[subject.part].text:'');
+        +(!subject.break&&preview?' · Break at '+Math.round(preview.fraction*100)+'% of max HP · '+preview.effect:'')
+        +(!subject.break&&opts.bonuses?.[subject.part]?' · '+opts.bonuses[subject.part].text:'');
+      if(!subject.breaks.length)subject.situation=null;
+      breakPreview(totals,subject);
       caption.textContent=[selected,pairCaption(subject)].filter(Boolean).join(' · ');
       draw();
     };
@@ -333,6 +339,10 @@ export function showModel(after,game,subject,opts={}) {
     const hint=element(root,'p','caption',phases[0].hint);
     select.onchange=()=>{
       subject.phase=Number(select.value);
+      if(subject.situation&&totals){
+        subject.situation.hp=phases[subject.phase].at;
+        breakPreview(totals,subject);
+      }
       hint.textContent=phases[subject.phase].hint;
       draw();
     };

@@ -26,3 +26,22 @@ export function breakPair(first, second) {
   return disarm;
 }
 
+
+// The live hit and the gallery's preview evaluate one snapshot of the same
+// conditions. Only softenBlow may spend a charge after a blow connects.
+export function bonusActive(npc, plan, part) {
+  return part.broken && part.bonus && part.charges !== 0 &&
+    (!part.bonus.when || part.bonus.when(npc, plan.player));
+}
+
+export function partModifier(npc, plan, stat) {
+  if (!plan?.count) return 0;
+  let amount = 0;
+  if (stat === 'pierce' && plan.parts[ARMOUR].broken) amount = plan.combo?.pierce ?? PIERCE;
+  if (stat === 'reduction' && plan.parts[WEAPON].broken) amount = plan.combo?.reduction ?? BLOW_REDUCTION;
+  if (stat === 'damage') amount = plan.combo?.damage || 0;
+  for (const part of plan.parts) {
+    if (part.bonus?.[stat] && bonusActive(npc, plan, part)) amount += part.bonus[stat];
+  }
+  return amount;
+}

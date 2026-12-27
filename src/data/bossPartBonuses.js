@@ -4,24 +4,24 @@ const high = npc => npc.hp > npc.maxHp * .5;
 const low = npc => npc.hp <= npc.maxHp * .4;
 const near = (npc, player) => Math.max(Math.abs(npc.x - player.x), Math.abs(npc.y - player.y)) <= 1;
 const power = { damage: 4, text: '+4% direct damage' };
-const rush = { damage: 7, when: high, text: '+7% direct damage above 50% boss HP' };
-const finish = { damage: 9, when: low, text: '+9% direct damage at 40% boss HP or less' };
-const inside = { damage: 6, when: near, text: '+6% direct damage within 1 tile' };
-const range = { damage: 8, when: (npc, player) => !near(npc, player), text: '+8% direct damage from 2+ tiles' };
-const stun = { damage: 12, when: npc => npc.stunTicks > 0, text: '+12% direct damage while the boss is staggered' };
+const rush = { damage: 7, condition: 'hp', when: high, text: '+7% direct damage above 50% boss HP' };
+const finish = { damage: 9, condition: 'hp', when: low, text: '+9% direct damage at 40% boss HP or less' };
+const inside = { damage: 6, condition: 'distance', when: near, text: '+6% direct damage within 1 tile' };
+const range = { damage: 8, condition: 'distance', when: (npc, player) => !near(npc, player), text: '+8% direct damage from 2+ tiles' };
+const stun = { damage: 12, condition: 'stagger', when: npc => npc.stunTicks > 0, text: '+12% direct damage while the boss is staggered' };
 const pierce = { pierce: 5, text: '+5% armour pierce' };
 const guard = { reduction: 7, text: '−7% damage from blows' };
-const tire = { reduction: 12, when: high, text: '−12% damage from blows above 50% boss HP' };
-const fade = { reduction: 14, when: low, text: '−14% damage from blows at 40% boss HP or less' };
+const tire = { reduction: 12, condition: 'hp', when: high, text: '−12% damage from blows above 50% boss HP' };
+const fade = { reduction: 14, condition: 'hp', when: low, text: '−14% damage from blows at 40% boss HP or less' };
 const shield = { reduction: 24, charges: 2, text: '−24% damage from the next 2 blows' };
 
 // Summit breaks reward timing around the middle and closing phases,
 // or staying within reach of the boss after damaging its weapon.
-const fracture = { pierce: 8, when: high, text: '+8% armour pierce above 50% boss HP' };
-const pressure = { damage: 10, when: npc => npc.hp > npc.maxHp * .25 && npc.hp <= npc.maxHp * .75,
+const fracture = { pierce: 8, condition: 'hp', when: high, text: '+8% armour pierce above 50% boss HP' };
+const pressure = { damage: 10, condition: 'hp', when: npc => npc.hp > npc.maxHp * .25 && npc.hp <= npc.maxHp * .75,
   text: '+10% direct damage above 25% and up to 75% boss HP' };
-const clinch = { reduction: 11, when: near, text: '−11% damage from blows within 1 tile' };
-const finale = { damage: 14, when: npc => npc.hp <= npc.maxHp * .2, text: '+14% direct damage at 20% boss HP or less' };
+const clinch = { reduction: 11, condition: 'distance', when: near, text: '−11% damage from blows within 1 tile' };
+const finale = { damage: 14, condition: 'hp', when: npc => npc.hp <= npc.maxHp * .2, text: '+14% direct damage at 20% boss HP or less' };
 
 // Armour, weapon, special source, then the alternate source at the field
 // lair. The choice of first break matters. A rush rewards an early break,
