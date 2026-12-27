@@ -132,13 +132,19 @@ export function writeContentPack(out, maxPartBytes = 4 * 1024 * 1024) {
 
 function buildPreview(out, dir) {
   const tag = `<script type="module" src="../src/${dir}/main.js"></script>`;
-  const html = readFileSync(join(ROOT, dir, 'index.html'), 'utf8');
+  let html = readFileSync(join(ROOT, dir, 'index.html'), 'utf8');
   if (!html.includes(tag)) throw new Error(`${dir}/index.html has no ${tag}`);
   const script = esbuild([`src/${dir}/main.js`, '--bundle', '--format=esm', '--minify',
     '--legal-comments=none', '--log-level=warning']);
   const file = `preview-${hash8(script)}.js`;
   mkdirSync(join(out, dir));
-  cpSync(join(ROOT, dir, 'preview.css'), join(out, dir, 'preview.css'));
+  const css = join(ROOT, dir, 'preview.css');
+  if (dir === 'gallery-3d') {
+    const shared = 'styles/training3d.css';
+    writeFileSync(join(out, dir, 'preview.css'),
+      readFileSync(css, 'utf8') + '\n' + readFileSync(join(ROOT, shared), 'utf8'));
+    html = html.replace(`<link rel="stylesheet" href="../${shared}">`, '');
+  } else cpSync(css, join(out, dir, 'preview.css'));
   if (dir === 'preview-3d') {
     for (const file of ['markers.css', 'opening.webp']) cpSync(join(ROOT, dir, file), join(out, dir, file));
   }

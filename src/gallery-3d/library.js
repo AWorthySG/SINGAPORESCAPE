@@ -153,6 +153,7 @@ export function library(visit){
   }
   $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
   document.addEventListener('keydown',e=>{
+    if(e.target.closest?.('dialog.camp-room'))return;
     if(e.key==='Escape'){if(!$('veil').hidden)drawer(false);else if(document.body.classList.contains('wide'))$('expand').click();}
     else if(!e.target.closest('input,select,textarea,canvas')&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
       if(e.key==='ArrowRight')step(1);

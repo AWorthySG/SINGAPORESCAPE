@@ -74,7 +74,6 @@ export class Practice {
     this.next=this.live.startsAt+211;
     this.think=seats.map((_,i)=>this.next+129*i);
     this.stats=roster.map(()=>({damage:0,blocks:0,healing:0,revives:0,interrupts:0,links:0,attacks:0,skills:0}));
-    this.last=[];
   }
   get finished(){return this.live.status!=='active';}
   get duration(){return this.live.now-OPEN;}
@@ -111,7 +110,6 @@ export class Practice {
     const prior=r.players.map(p=>p.hp),combo=r.combo,phase=r.phase;
     const err=actRaid(r,p.id,action,r.now);
     if(err)return err;
-    this.last[index]=r.now;
     if(action==='skill'||action==='attack'){
       s.damage+=p.lastValue;
       if(action==='attack')s.attacks++;else s.skills++;

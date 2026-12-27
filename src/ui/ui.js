@@ -5152,6 +5152,7 @@ export class UI {
     </nav>
     <button type="button" class="cb-nav cb-overseas"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('skill-sailing', 40)}</span>Raid campaign</button>
     <button type="button" class="cb-nav cb-arena"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Arena · Live PvP</button>
+    <button type="button" class="cb-nav cb-local-party"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Party boss practice · Local</button>
     <section class="cb-active-skills combat-card" hidden aria-label="Skills for your equipped weapon"></section>
     <dl class="cb-metrics combat-card">
       <div class="cb-metric cb-weapon"><dt>Equipped weapon</dt><dd><span class="cb-weapon-icon" aria-hidden="true"></span><span class="cb-weapon-name"></span></dd></div>
@@ -5207,6 +5208,10 @@ export class UI {
     panel.querySelector('.cb-auto-options').addEventListener('click', () => this.openAutoSettings());
     bindSkillPreviews(panel.querySelector('.cb-active-skills'), this.game);
     panel.querySelector('.cb-arena').addEventListener('click', () => this.openArena());
+    panel.querySelector('.cb-local-party').addEventListener('click', () =>
+      import('../local-3d/party.js').then(m=>m.openPartyPractice({ui:this})).catch(()=>{
+        this.game.msg('Party practice could not load. Reopen Combat and try again.', 'system');
+      }));
     panel.querySelector('.cb-mutations')?.addEventListener('click', () => openMutations(this));
     for (const key of ['growth', 'simulator', 'dungeons', 'overseas']) {
       panel.querySelector('.cb-' + key).addEventListener('click', () => openCombatTool(this, key));

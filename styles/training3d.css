@@ -1,0 +1,255 @@
+/* Party practice is a native full-screen modal shared by the adventure
+   and the offline gallery. Keep it clear of each host's absolute HUD. */
+dialog.camp-room {
+  --night:#102a38;--lagoon:#174b52;--paper:#fffaef;--ink:#172f39;
+  --sand:#f9eed7;--mint:#a9f3cd;--sun:#ffda81;--blue:#92edf5;--muted:#b9d4d6;
+  --gap:clamp(9px,1.4vw,20px);--round:18px;
+  position:fixed;inset:0;padding:0;margin:0;border:0;border-radius:0;
+  width:100%;height:100vh;height:100dvh;max-height:none;max-width:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  z-index:100000;overflow:hidden;isolation:isolate;background:var(--night);color:var(--paper);
+  font:740 clamp(16px,.97vw,20px)/1.35 Nunito,ui-rounded,system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;letter-spacing:0;text-align:left;
+  user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:contain;color-scheme:light;
+}
+.camp-room[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.camp-room::backdrop{background:#102a38}
+.camp-room *{box-sizing:border-box;min-width:0}
+.camp-room [hidden]{display:none!important}
+.camp-room :is(h2,h3,b,strong,p,small){padding:0;margin:0;color:inherit;font-family:inherit}
+.camp-room :is(h2,h3,b,strong){font-weight:960}
+.camp-room :is(h2,h3){font-size:clamp(21px,1.64vw,32px);line-height:1.17;letter-spacing:-.02em}
+.camp-room p{font-size:1em;line-height:1.36}
+.camp-room small,.camp-room .camp-note{font-size:max(15px,.92em)}
+.camp-room .camp-note{color:var(--muted)}
+.camp-room :is(button,select,input){font:inherit;color:inherit;line-height:1.14;max-width:100%}
+.camp-room :is(button,select){
+  position:relative;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+  min-height:43px;height:auto;width:auto;padding:8px 14px;border-radius:13px;
+  box-shadow:inset 0 -3px #53301417,0 2px #07192275;border:2px solid #0d2832;
+  background:var(--paper);color:var(--ink);font-weight:915;touch-action:manipulation;
+  appearance:auto;white-space:normal;outline-offset:2px;transition:filter .12s,background .12s;
+}
+.camp-room select{display:block;width:100%;white-space:nowrap;text-overflow:ellipsis;padding-inline:11px 2px}
+.camp-room :is(button,select):focus-visible{outline:3px solid #ffd272}
+.camp-room button:disabled{opacity:.58;cursor:auto}
+.camp-room button.camp-start{background:var(--mint);min-height:48px;font-size:1.09em}
+.camp-room button.camp-accent{background:var(--sun)}
+.camp-room button.camp-exit{background:#21525a;color:var(--paper);border-color:#539094;min-height:38px}
+.camp-room :is(button,select):hover:enabled{filter:brightness(1.05)}
+.camp-room button:active:enabled{filter:brightness(.94);box-shadow:inset 0 2px 3px #06242638}
+.camp-room kbd{
+  background:#123342;color:#fffaf1;font:920 15px/1.06 Nunito,ui-rounded,sans-serif;
+  min-width:26px;text-align:center;padding:4px 6px;border-radius:7px;
+}
+.camp-top,.camp-nav,.camp-actions,.camp-member-top,.camp-hint,.camp-tools{display:flex;align-items:center;gap:9px}
+.camp-top{
+  justify-content:space-between;padding:8px var(--gap);background:linear-gradient(160deg,#1c5960,#133642);
+  border-bottom:2px solid #8ac7be42;z-index:2;box-shadow:0 4px 15px #0002;
+}
+.camp-top h2{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.camp-nav{flex-shrink:0}
+.camp-content{min-height:0;overflow:hidden;position:relative}
+.camp-setup{display:grid;grid-template-columns:minmax(0,1fr) clamp(405px,34vw,620px)}
+.camp-studio{position:relative;display:grid;min-height:0;grid-template-rows:1fr auto}
+.camp-stage{position:relative;isolation:isolate;overflow:hidden;background:#204856;min-height:0}
+.camp-room .camp-stage canvas{display:block;width:100%;height:100%;object-fit:fill;position:absolute;inset:0}
+.camp-caption,.camp-summary{
+  padding:clamp(14px,2vw,30px);background:radial-gradient(ellipse at top left,#286467,#103440);
+  display:grid;align-content:center;gap:5px;box-shadow:0 -3px 14px #09223338;
+}
+.camp-caption small,.camp-summary small,.camp-settings .camp-lead{
+  font-weight:960;color:var(--sun);letter-spacing:.018em;
+}
+.camp-desk{display:grid;grid-template-rows:1fr auto;min-height:0;border-left:2px solid #091e29}
+.camp-settings,.camp-results,.camp-paused{
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#79b4b4 #142f3c;
+  -webkit-overflow-scrolling:touch;
+}
+.camp-settings{
+  display:grid;align-content:start;gap:11px;padding:var(--gap);
+  background:linear-gradient(138deg,#133742,#0f2836);
+}
+.camp-settings h3{margin-top:7px}
+.camp-launch{padding:8px var(--gap);background:#153944;box-shadow:0 -3px 18px #07192275}
+.camp-launch button,.camp-settings .camp-add{width:100%}
+.camp-member,.camp-result,.camp-links>div{
+  display:grid;gap:5px;padding:12px;border-radius:var(--round);background:#204750;
+  border-left:6px solid var(--seat,var(--mint));box-shadow:0 3px 2px #10243199;
+}
+.camp-member .camp-gear{display:grid;grid-template-columns:44fr 56fr;gap:5px}
+.camp-room .camp-member-top>strong{margin-right:auto;color:var(--seat)}
+.camp-room .camp-member-top select{width:auto;max-width:58%;min-height:38px;background:#183843;color:var(--paper);border-color:#37616b}
+.camp-room .camp-minus{min-height:37px;min-width:37px;padding:2px;font-size:22px;background:#ffddbf}
+.camp-room .camp-member p,.camp-room .camp-links p{font-size:max(15px,.95em);color:#deeeed}
+.camp-room .camp-member>b,.camp-room .camp-links strong{color:var(--mint)}
+.camp-links{display:grid;gap:7px}
+.camp-links:empty{display:none}
+.camp-room .camp-hint kbd{background:#22535a;color:var(--mint)}
+
+/* The scene takes all remaining room. Combat input and warnings stay on
+   screen together even when four people share a tablet. */
+.camp-match,.camp-review{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
+.camp-status{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:#143949}
+.camp-boss,.camp-signal,.camp-chain{position:relative;display:flex;align-items:center;gap:10px;min-height:37px;padding:7px var(--gap)}
+.camp-boss{grid-column:1/-1;background:#112e3d}
+.camp-boss strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.camp-boss b{color:var(--sun);font-size:1.1em}
+.camp-boss .camp-last{color:#ffae90}
+.camp-signal,.camp-chain{padding-block:6px 9px;line-height:1.13;justify-content:center;text-align:center}
+.camp-signal{background:#1a474f;color:#fff4d4}
+.camp-signal[data-signal="guard"]{background:#843537;color:#fff3ce}
+.camp-signal[data-signal="break"]{background:#804125;color:#fff4ba}
+.camp-chain{font-size:max(15px,.92em);color:var(--mint)}
+.camp-hp{overflow:hidden;border-radius:8px;background:#071e2a;height:13px;flex:1;border:1px solid #0a242d}
+.camp-hp i,.camp-signal i,.camp-chain i{display:block;width:100%;height:100%;transform-origin:left center;background:linear-gradient(#ff8d76,#ea504d)}
+.camp-signal i,.camp-chain i{position:absolute;bottom:0;left:0;height:5px;background:var(--sun)}
+.camp-chain i{background:var(--mint)}
+.camp-voice{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);padding:6px 13px;min-width:max-content;border-radius:15px;background:#102a38ed;color:var(--sun);pointer-events:none}
+.camp-party{display:flex;gap:6px;padding:7px 9px 2px;background:var(--night)}
+.camp-ally{display:grid;flex:1;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:5px 10px;border-radius:11px;border:2px solid #39636e;background:#204852}
+.camp-ally>b,.camp-player{color:var(--seat)}
+.camp-ally span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.camp-ally .camp-hp{height:8px;grid-column:1/-1}
+.camp-ally i{background:var(--mint)}
+.camp-mark{border-color:#ff8c70;background:#653b40}
+.camp-downed{opacity:.78;background:#2b3445}
+.camp-rowset{display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr));padding:7px 9px 10px}
+.camp-rowset[data-n="1"]{grid-template-columns:minmax(0,975px);justify-content:center}
+.camp-rowset:empty{display:none}
+.camp-controls{display:grid;gap:5px;grid-template-columns:auto repeat(4,minmax(0,1fr));align-items:center}
+.camp-controls .camp-player{writing-mode:vertical-rl;transform:rotate(180deg)}
+.camp-room .camp-action{
+  position:relative;display:flex;flex-wrap:wrap;align-content:center;gap:4px 6px;
+  padding:9px 6px;min-height:66px;height:100%;overflow:hidden;
+  background:var(--sand);font-size:clamp(15px,1.23vw,21px);border-color:var(--seat);
+  touch-action:none;-webkit-touch-callout:none;
+}
+.camp-room .camp-action[data-move="skill"]{background:var(--sun)}
+.camp-room .camp-action[data-move="guard"]{background:#b5e9fa}
+.camp-room .camp-action[data-move="aid"]{background:var(--mint)}
+.camp-action small{width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:14px;line-height:1.2}
+.camp-action[aria-disabled="true"]{filter:saturate(.41)}
+.camp-action i{position:absolute;inset:0;transform-origin:center bottom;background:#1731406b;pointer-events:none}
+.camp-action .camp-remaining:not(:empty){position:absolute;border-radius:10px;padding:3px 6px;background:#0e2d3ef0;color:#fff6dc}
+.camp-room .camp-ready{box-shadow:0 0 0 2px var(--paper),0 0 11px 2px #ffcf5c;z-index:1}
+.camp-room .camp-hold{border-color:#ffac4e;box-shadow:inset 0 -5px #e69d36}
+.camp-drape{position:absolute;inset:0;display:grid;place-items:center;padding:14px;background:#0b1d2ec7;z-index:10}
+.camp-paused{display:grid;gap:10px;width:min(98%,410px);max-height:100%;padding:24px;border-radius:24px;background:#164750;border:2px solid #6eaea6;box-shadow:0 12px 40px #06142477}
+
+.camp-results{background:radial-gradient(ellipse at top,#246364,#0f2836)}
+.camp-report{width:min(100%,1200px);margin:auto;padding:var(--gap);display:grid;gap:var(--gap)}
+.camp-summary{border:1px solid #46878b;border-radius:20px}
+.camp-summary h3{font-size:clamp(26px,2.65vw,45px);color:var(--paper)}
+.camp-actions{margin-top:9px;flex-wrap:wrap}
+.camp-split{display:grid;gap:var(--gap);grid-template-columns:5fr 6fr}
+.camp-stats,.camp-timeline{display:grid;gap:9px;align-content:start}
+.camp-result{background:#163846}
+.camp-result strong{color:var(--seat)}
+.camp-result small{color:var(--muted)}
+.camp-room .camp-event{justify-content:start;text-align:left;gap:14px;border-color:#112c38;padding:12px}
+.camp-event b{font-size:15px}
+.camp-room [data-kind="link"]{background:var(--mint)}
+.camp-room [data-kind="break"]{background:var(--sun)}
+.camp-room [data-kind="phase"]{background:var(--blue)}
+.camp-room [data-kind="aid"]{background:#fdd9e4}
+.camp-scrub{display:grid;gap:6px;padding:8px 12px}
+.camp-tools :is(button,select){width:auto;flex:0 0 auto}
+.camp-tools b{font-size:15px}
+.camp-tools input{flex:1;min-height:36px;accent-color:var(--mint);cursor:pointer;touch-action:none}
+.camp-marks{display:flex;gap:7px;overflow:auto;padding:3px 0;scrollbar-width:thin}
+.camp-marks button{white-space:nowrap;flex-shrink:0;max-width:none}
+@media(max-width:1170px) {
+  .camp-ally{font-size:15px}
+  .camp-rowset:not([data-n="1"]) .camp-action{display:grid;grid-template-rows:1fr auto;text-align:center;justify-items:center;gap:3px;padding:4px 2px}
+  .camp-rowset:not([data-n="1"]) .camp-action small{display:none}
+}
+@media(max-width:920px) {
+  .camp-status{grid-template-columns:1fr}
+  .camp-signal,.camp-chain{padding:5px 9px 8px;font-size:15px;min-height:31px}
+  .camp-ally{grid-template-columns:1fr auto;gap:3px 6px}
+  .camp-ally span{display:none}
+  .camp-rowset[data-n="2"]{grid-template-columns:1fr}
+  .camp-rowset[data-n="2"] .camp-action{display:flex;min-height:48px;align-items:center;gap:6px}
+  .camp-split{grid-template-columns:1fr}
+}
+@media(max-width:780px) and (min-height:531px) {
+  .camp-setup{grid-template-columns:none;grid-template-rows:minmax(175px,34%) minmax(0,1fr)}
+  .camp-studio{grid-template-rows:1fr}
+  .camp-studio .camp-stage{grid-area:1/1}
+  .camp-studio .camp-caption{position:absolute;left:7px;top:6px;padding:5px 9px;display:block;border-radius:11px;background:#102a38dd;max-width:86%}
+  .camp-caption :is(small,h3){font-size:15px;display:inline}
+  .camp-caption small{margin-right:6px}
+  .camp-caption p{display:none}
+  .camp-room .camp-desk{border-left:0}
+}
+@media(max-width:680px) {
+  .camp-studio .camp-caption h3{display:none}
+  .camp-settings .camp-member{padding:10px;gap:6px}
+  .camp-member .camp-gear{grid-template-columns:1fr}
+  .camp-top{padding:5px 9px}
+  .camp-boss{gap:6px;padding:5px 7px;font-size:15px}
+  .camp-boss strong{max-width:40%}
+  .camp-party{gap:4px;padding:5px 5px 2px}
+  .camp-ally{padding:3px 4px;border-radius:8px}
+  .camp-party:has(.camp-ally:nth-child(3)) .camp-ally{grid-template-columns:1fr;justify-items:center;font-size:14px}
+  .camp-ally .camp-hp{width:100%}
+  .camp-voice{min-width:0;max-width:96%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .camp-action small{display:none}
+  .camp-controls{gap:3px}
+  .camp-rowset{padding:6px 5px;gap:6px;grid-template-columns:minmax(0,1fr)}
+  .camp-rowset:not([data-n="1"]) .camp-action{display:flex;min-height:47px}
+  .camp-controls .camp-player{font-size:15px}
+  .camp-room .camp-action{font-size:15px;padding:4px 2px;min-height:52px}
+  .camp-room .camp-action kbd{display:none}
+  .camp-scrub{padding:6px}
+  .camp-scrub .camp-tools{display:grid;grid-template-columns:auto 1fr auto;gap:6px}
+  .camp-scrub .camp-tools input{grid-column:1/-1;grid-row:1;width:100%;margin:0;min-height:27px}
+  .camp-scrub .camp-tools b{text-align:center}
+  .camp-tools button,.camp-tools select{min-height:36px;font-size:16px;padding-block:5px}
+}
+@media(max-width:400px) {
+  .camp-room .camp-action[data-move="skill"] strong{font-size:0}
+  .camp-room .camp-action[data-move="skill"] strong::after{content:'Skill';font-size:15px}
+  .camp-top h2{font-size:19px}
+  .camp-room .camp-boss :is(span,strong){font-size:14px}
+  .camp-party:has(.camp-ally:nth-child(4)) .camp-ally strong{font-size:13px}
+}
+@media(max-height:530px) {
+  .camp-room[open]{--gap:8px}
+  .camp-top{padding:3px 9px}
+  .camp-top h2{font-size:18px}
+  .camp-room .camp-nav button{min-height:32px;font-size:15px;padding:5px 10px}
+  .camp-setup{grid-template-columns:1fr min(410px,53vw)}
+  .camp-caption{padding:8px 10px;display:flex;align-items:center}
+  .camp-caption p{display:none}
+  .camp-caption h3{font-size:17px}
+  .camp-settings .camp-gear{grid-template-columns:1fr}
+  .camp-status{grid-template-columns:1fr 1fr}
+  .camp-signal,.camp-chain,.camp-boss{min-height:28px;font-size:14px;padding:3px 7px 6px}
+  .camp-boss{padding-block:2px}
+  .camp-party,.camp-rowset{gap:4px;padding:3px 5px}
+  .camp-party .camp-ally{grid-template-columns:auto 1fr auto;justify-items:left;align-items:center;font-size:14px;padding:1px 5px}
+  .camp-ally span{display:none}
+  .camp-party .camp-ally .camp-hp{grid-area:1/2}
+  .camp-ally strong{grid-column:3}
+  .camp-voice{font-size:14px;padding-block:2px}
+  .camp-rowset:not([data-n="1"]){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .camp-rowset .camp-controls .camp-action{min-height:38px;padding:4px 2px;display:flex}
+  .camp-action small{display:none}
+  .camp-rowset:not([data-n="1"]) kbd{display:none}
+  .camp-rowset:not([data-n="1"]) .camp-action[data-move="skill"] strong{font-size:0}
+  .camp-rowset:not([data-n="1"]) .camp-action[data-move="skill"] strong::after{content:'Skill';font-size:15px}
+  .camp-room .camp-scrub{display:flex;gap:12px;padding:3px 6px}
+  .camp-scrub .camp-tools{display:flex;flex:2}
+  .camp-scrub .camp-marks{flex:1}
+  .camp-room .camp-scrub :is(button,select){min-height:33px;font-size:15px;padding:4px 7px}
+}
+@media(max-height:370px) {
+  .camp-match .camp-top,.camp-review .camp-top{max-height:35px}
+  .camp-status .camp-chain{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .camp-scrub .camp-tools b{display:none}
+}
+@media(min-width:781px) and (min-height:531px) {
+  .camp-settings .camp-tactic{display:none}
+}

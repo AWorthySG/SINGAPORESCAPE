@@ -15,6 +15,7 @@ export function viewer(notify,selectSite) {
   let offsetX=0,offsetY=0,panning=false;
   const calm=matchMedia('(prefers-reduced-motion:reduce)');
   let tilt=.22,yaw=-.384,zoom=1,spin=false,running=!calm.matches,last=0,scheduled=0,backKey='',dirty=false;
+  let borrowed=false;
   let row,s,elapsed=0,ready=false,failed=false;
   const painterFallback=next=>{painter=next;notify('Switched to the software viewer');request();};
   let painter=makePainter(painterFallback);
@@ -148,7 +149,7 @@ export function viewer(notify,selectSite) {
   }
   function animate(now){
     scheduled=0;
-    if(document.hidden||failed||!row)return;
+    if(borrowed||document.hidden||failed||!row)return;
     const ms=last?Math.max(0,now-last):0;
     if(dirty||!last||ms>=(painter.software?79:31)){
       const step=Math.min(.116,ms/1000);
@@ -160,7 +161,7 @@ export function viewer(notify,selectSite) {
     if((playing()||spin||dirty)&&!failed)next();
   }
   function next(){
-    if(!scheduled&&!document.hidden)scheduled=requestAnimationFrame(animate);
+    if(!borrowed&&!scheduled&&!document.hidden)scheduled=requestAnimationFrame(animate);
   }
   function request(){
     dirty=true;failed=false;next();
@@ -264,5 +265,15 @@ export function viewer(notify,selectSite) {
   window.addEventListener('resize',request);
   document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden)request();});
   calm.addEventListener?.('change',()=>{if(calm.matches){running=spin=false;started();}});
-  return {display,request,preview:()=>{elapsed=0;running=!calm.matches;last=0;started();},seek:t=>{elapsed=t;last=0;request();},reset:()=>{reset();request();}};
+  function lend(){
+    borrowed=true;
+    if(scheduled)cancelAnimationFrame(scheduled);
+    scheduled=0;
+    return {
+      get software(){return painter.software;},
+      draw:(...args)=>painter.draw(...args),
+      release(){borrowed=false;last=0;request();},
+    };
+  }
+  return {display,request,lend,preview:()=>{elapsed=0;running=!calm.matches;last=0;started();},seek:t=>{elapsed=t;last=0;request();},reset:()=>{reset();request();}};
 }
