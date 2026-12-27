@@ -1,3 +1,4 @@
+import { grab_driver,delivery_rider,bus_captain } from './rides.js';
 import { social_influencer,karaoke_host,wedding_emcee,event_photographer } from './stage.js';
 import { karung_guni,estate_technician } from './repair.js';
 import { personal_trainer,fisher,florist,tailor,barber } from './craft.js';
@@ -7,7 +8,17 @@ import { mrt_controller } from './transit.js';
 import { hawker,durian_seller,bubble_tea_barista,kopitiam_barista } from './market.js';
 import { firefighter,staff_nurse,wildlife_rescuer } from './rescue.js';
 
-const catalogue={social_influencer,karaoke_host,wedding_emcee,event_photographer,karung_guni,estate_technician,personal_trainer,fisher,florist,tailor,barber,policeman,ns_regular,unemployed,queue_marshal,tuition_teacher,civil_servant,financial_advisor,property_agent,middle_manager,startup_founder,carpark_attendant,mrt_controller,hawker,durian_seller,bubble_tea_barista,kopitiam_barista,firefighter,staff_nurse,wildlife_rescuer};
+const catalogue={
+  grab_driver,delivery_rider,bus_captain,
+  social_influencer,karaoke_host,wedding_emcee,event_photographer,
+  karung_guni,estate_technician,
+  personal_trainer,fisher,florist,tailor,barber,
+  policeman,ns_regular,unemployed,queue_marshal,
+  tuition_teacher,civil_servant,financial_advisor,property_agent,middle_manager,startup_founder,carpark_attendant,
+  mrt_controller,
+  hawker,durian_seller,bubble_tea_barista,kopitiam_barista,
+  firefighter,staff_nurse,wildlife_rescuer,
+};
 export function motionFor(cls,skill){
   if(!skill||skill.kind==='passive'||skill.cls!==cls||!Object.hasOwn(catalogue,cls))return;
   return catalogue[cls];

@@ -122,12 +122,22 @@ export function vehicle(m,p) {
     (cut?-.468:bend?.603:.062)*k;
   const steer=Math.max(-.64,Math.min(.64,(p.steer||0)+turn));
   const ram=brake?.085:cycle?.122:slot==='X'?.52:slot==='T'?.21:.364;
-  const spin=(p.travel??time*walk*3.2)/(cycle?.133:.219)+(ram*k-.051*r)*5;
+  const roll=ram*k-.073*r;
+  const travel=p.travel??time*walk*3.2;
+  const spin=(travel+roll)/(cycle?.132:.207);
   // Steering enters the turn before translation. Roll is applied to the
   // sprung body only. Both axles stay in contact with the ground.
-  m.group(turn*.314,.025*Math.abs(enter(turn)),k*ram-.073*r,turn,()=>{
+  m.group(Math.sin(turn)*axleZ,0,roll+axleZ*(Math.cos(turn)-1),turn,()=>{
     if (cycle) return scooter(m,p,steer,spin);
-    for (const d of sides) for (const f of sides) wheel(m,.556*d,.211,axleZ*f,.207,spin,d,f>0?steer*.86:0);
+    // Each front tyre follows a circle centred on the same point of
+    // the rear axle. The outside wheel travels further on a tight turn.
+    const wheelbase=2*axleZ,curvature=Math.tan(steer*.86)/wheelbase;
+    for(const d of sides)for(const f of sides){
+      const u=1-d*.556*curvature,w=f>0?curvature*wheelbase:0;
+      const lock=Math.atan2(w,u);
+      const travelAtWheel=roll*Math.hypot(u,w);
+      wheel(m,.556*d,.207,axleZ*f,.207,(travel+travelAtWheel)/.207,d,lock);
+    }
     m.group(0,.014*Math.sin(time*12.9)*walk,0,0,()=>{
       rigid(m,'car/'+id,part=>chassis(part,bus));
       fleetTrim(m,bus,p.kit?.pattern);
@@ -149,4 +159,3 @@ export function vehicle(m,p) {
     },1,.014*r+(brake?.072:-.018)*k+.023*follow,-steer*.093);
   });
 }
-const enter=a=>Math.min(.6,Math.abs(a));

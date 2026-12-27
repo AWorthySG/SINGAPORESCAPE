@@ -134,6 +134,10 @@ export function jobShot(m,s,paint) {
   else if (id==='social_influencer'&&paint.motif==='heart') m.group(0,0,0,t*5,()=>heart(m,c),1,.4);
   else if (id==='social_influencer'||id==='event_photographer'||kind==='camera_flash') cameraFlash(m,c);
   else if (id==='mrt_controller'||kind==='platform_signal') signal(m,c);
+  else if(kind==='laser_dot'&&skillId!=='reply_all'){
+    m.ellipsoid(0,0,0,.046,.046,.074,red,7,4);
+    m.ellipsoid(0,0,.045,.023,.023,.042,pearl,7,4);
+  }
   else if (id==='startup_founder'&&paint.motif==='rocket') m.group(0,0,0,0,()=>rocket(m,c),1,Math.PI/2);
   else if (['startup_founder','carpark_attendant','middle_manager','civil_servant'].includes(id)||kind==='parking_coupon')
     m.group(0,0,0,t*5,()=>paper(m,c,id==='middle_manager'),1,.6,-.17);
