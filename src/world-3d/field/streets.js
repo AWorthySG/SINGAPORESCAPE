@@ -1,7 +1,7 @@
 import {furnitureFind} from './rescues.js';
 import {pantry} from './pantries.js';
 import { sides, wood, cedar, teak, jute, gold, red, pink, pearl, ink, silver, glass, grape, slate, ocean,
-  jade, crate, bench, rosette, plantPot, badge, bead, loop, stroke, shade, seedOf } from './details.js';
+  jade, lime, bench, crate, rosette, plantPot, blossom, badge, bead, loop, stroke, shade } from './details.js';
 
 function skip(m,c,bin,electronic) {
   for (const d of sides) {
@@ -89,10 +89,10 @@ function recycling(m,id,full,lod) {
 }
 function salvage(m,id,full,lod) {
   const port=id==='tuas_shipyard';
-  const fabrics=id==='weavers_shelf',fix=id==='repair_corner',pot=id==='potters_reuse';
+  const fabrics=id==='weavers_shelf',pot=id==='potters_reuse';
   const h=.924;
-  for (const d of sides) m.box(.428*d,h*.552,0,.069,h*1.123,.484,wood);
-  for (let i=0;i<(port?1:3);i++) {
+  if(!pot)for (const d of sides) m.box(.428*d,h*.552,0,.069,h*1.123,.484,wood);
+  if(!pot)for (let i=0;i<(port?1:3);i++) {
     const y=.084+i*.401;
     m.box(0,y,0,.981,.069,.487,i%2?wood:cedar);
   }
@@ -108,83 +108,95 @@ function salvage(m,id,full,lod) {
     return;
   }
   if (!full) return;
-  if (fix||id.includes('move')||id.includes('bulky')) {
-    m.block(.046,.681,.013,.51,.343,.233,slate);
-    m.block(.046,.691,.142,.422,.258,.061,0x263752);
-    m.rod(-.128,.636,.173,.048,.786,.173,.01,0x728397,5);
-    crate(m,-.24,.102,0,.337);
-    if (fix) loop(m,.366,.207,.311,.177,.177,.052,ink,10);
-    else bench(m,.316,.287,.208,.342,.381,jade);
-  } else {
-    for (let i=0;i<2;i++) for (let j=-1;j<=1;j++) {
-      const x=.249*j,y=.116+i*.404;
-      const hue=[jade,red,jute,grape,ocean,pink][1+j+i*3];
-      if (pot) plantPot(m,x,y,0,.129,hue);
-      else if (fabrics) {
-        m.rod(x,y+.132,-.156,x,y+.132,.154,.122,hue);
-        m.rod(x,y+.133,.141,x,y+.133,.181,.064,jute);
-      } else {
-        for (let k=0;k<(lod?2:4);k++) m.box(x-.083+.054*k,y+.144,.04,lod?.097:.048,.261+k%2*.038,.271,k%2?hue:pearl);
-      }
+  if(pot){
+    // The discarded jar is full of clay, alongside a nested set of pots.
+    m.group(-.17,0,-.032,0,()=>{
+      m.lathe([[.02,0,0,teak],[.061,.226,.21,wood],[.27,.37,.33,cedar],[.608,.39,.37,wood],
+        [.703,.247,.24,cedar],[.791,.211,.21,teak],[.804,.28,.269,cedar],[.871,.281,.27,wood],
+        [.882,.253,.246,teak],[.821,.212,.187,slate],[.81,0,0]],13,true);
+      for(let i=0;i<9;i++)bead(m,.123*Math.sin(i*2.41),.862+.077*(i%2),.113*Math.cos(i*2.41),.073,i%2?silver:slate);
+    });
+    m.frustum(.292,.149,.216,.157,.193,.292,jute,10);
+    for(let i=0;i<3;i++)plantPot(m,.259,.32+i*.081,.201,.157);
+    return;
+  }
+  for (let i=0;i<2;i++) for (let j=-1;j<=1;j++) {
+    const x=.249*j,y=.116+i*.404;
+    const hue=[jade,red,jute,grape,ocean,pink][1+j+i*3];
+    if (fabrics) {
+      m.rod(x,y+.132,-.156,x,y+.132,.154,.122,hue);
+      m.rod(x,y+.133,.141,x,y+.133,.181,.064,jute);
+      if(!lod)for(const d of sides)m.rod(x,y+.132,d*.083,x,y+.132,d*.109,.126,gold,7);
+    } else {
+      for (let k=0;k<(lod?2:4);k++) m.box(x-.083+.054*k,y+.144,.04,lod?.097:.048,.261+k%2*.038,.271,k%2?hue:pearl);
     }
-    crate(m,.254,.006,.343,.311);
+  }
+  if(fabrics){
+    for(let j=-2;j<=2;j++)m.group(.169*j,.336,.297,0,()=>{
+      m.box(0,0,0,.167,.533,.043,[red,pink,jade,grape,ocean][j+2]);
+      for(let i=-2;i<=2;i++)m.box(i*.029,-.283,0,.013,.039,.026,jute);
+      if(!lod)blossom(m,0,-.106,.026,.063,jute);
+    },1,-.264);
+  }else{
+    m.block(.237,.174,.322,.4,.297,.232,0xb75235);
+    loop(m,.237,.289,.308,.122,.129,.023,teak,10);
+    m.box(.237,.232,.452,.387,.108,.041,cedar);
+    bead(m,.237,.189,.481,.031,gold);
+    m.frustum(-.251,.273,.371,.179,.179,.046,jute,10);
+    for(let i=0;i<3;i++)m.frustum(-.251+.126*Math.sin(i*2.1),.137,.371+.126*Math.cos(i*2.1),.033,.026,.279,wood,7);
   }
 }
-function surplus(m,id,full,lod) {
-  const pantry=id.includes('pantry')||id.includes('spice');
-  const fruit=id.includes('fruit'),fish=id.includes('wet_market'),bread=id.includes('bakery');
-  const seed=seedOf(id);
-  if (pantry||bread) {
-    if(bread)for(let j=-3;j<=3;j++)m.rod(.148*j,.966,-.241,.148*j,.822,.321,.084,j%2?pearl:red,7);
-    if(bread&&full)for(let i=0;i<3;i++)m.rod(.423,.108,.256,.438+.051*i,.553+.089*i,.301,.059,jute,7);
-    m.box(0,.431,-.178,1,.817,.124,teak);
-    for (const d of sides) m.box(d*.473,.424,0,.061,.891,.426,wood);
-    for (let j=0;j<3;j++) m.box(0,.076+.389*j,0,1.074,.076,.47,cedar);
-    m.rod(-.518,.899,-.043,.518,.899,-.043,.089,red);
-    badge(m,0,.913,.056,.106,gold,6);
-    if (full) for (let j=0;j<2;j++) for (let i=-1;i<=1;i++) {
-      const c=[0xa03933,0xeeb448,0xbb724e,0x813040,0xce6f32,0x956137][(seed+j)%6];
-      const y=.108+.389*j,x=i*.286;
-      if (bread) {
-        m.ellipsoid(x,y+.111,0,.128,.113,.173,0xd79345,9,5);
-        for (const k of sides) m.rod(x-.071,y+.206,k*.059,x+.065,y+.19,k*.059+.026,.014,jute,5);
-      } else {
-        m.frustum(x,y+.145,0,.112,.12,.264,c,9);
-        m.frustum(x,y+.262,0,.118,.117,.043,gold,10);
-        m.frustum(x,y+.137,0,.123,.124,.064,pearl,9);
-        if (!lod) for (let k=0;k<3;k++) bead(m,x+.073*Math.cos(k*3),y+.076+.069*k,.095,.016,gold);
-      }
-    }
-  } else {
-    bench(m,0,.305,0,.964,.632,wood);
-    for (const d of sides) m.box(0,.397,.274*d,1.007,.104,.069,jute);
-    if (!full) return;
-    for (let i=0;i<6;i++) {
-      const x=i%3*.28-.28,z=i<3?-.16:.097;
-      const c=[0xed6644,0xeda42b,0x8abe37,0xeb8b47][(seed+i)%4];
-      if (fruit) {
-        m.ellipsoid(x,.487,z,.131,.114,.125,c,8,5);
-        rosette(m,x,.598,z,.061,jade,3);
-      } else if (fish) {
-        m.ellipsoid(x,.451,z,.094,.062,.193,0x6896ac,8,4);
-        m.tri([x,.454,z-.132],[x-.086,.477,z-.217],[x+.086,.477,z-.216],ocean);
-        bead(m,x-.046,.481,z+.131,.019,ink);
-      } else {
-        m.block(x,.429,z,.265,.122,.214,pearl,.021);
-        m.box(x,.487,z,.23,.03,.194,c);
-        m.ellipsoid(x,.494,z,.095,.052,.067,pearl,8,4);
-        bead(m,x,.548,z,.036,gold);
-      }
-    }
+function bakery(m,full,lod){
+  for(let j=-3;j<=3;j++)m.rod(.148*j,.966,-.241,.148*j,.822,.321,.084,j%2?pearl:red,7);
+  m.box(0,.431,-.178,1,.817,.124,teak);
+  for (const d of sides) m.box(d*.473,.424,0,.061,.891,.426,wood);
+  for (let j=0;j<3;j++) m.box(0,.076+.389*j,0,1.074,.076,.47,cedar);
+  if(!full)return;
+  for(let i=0;i<3;i++){
+    m.rod(.452,.108,.293,.492+.061*i,.623+.089*i,.315,.066,jute,7);
+    if(!lod)for(let k=0;k<4;k++)m.rod(.413+.058*i,.361+.064*k,.371,.502+.061*i,.411+.064*k,.373,.011,cedar,4);
   }
+  m.frustum(.49,.151,.301,.143,.189,.287,wood,9);
+  for(let j=0;j<2;j++)for(let i=-1;i<=1;i++) {
+    const y=.108+.389*j,x=i*.286;
+    m.ellipsoid(x,y+.122,.054,.14,.126,.18,0xd79345,9,5);
+    for (const k of sides)m.rod(x-.067,y+.212,.144+k*.039,x+.063,y+.198,.125+k*.054,.017,jute,5);
+    if(j)for(let k=-1;k<=1;k++)bead(m,x+.041*k,y+.142,.231,.013,pearl);
+  }
+}
+function market(m,full,lod){
+  m.block(-.074,.17,.004,.878,.309,.527,0x165249);
+  for(const d of sides){
+    for(let j=0;j<3;j++)m.box(-.071,.064+.137*j,.263*d,.899,.048,.027,jade);
+    for(let j=0;j<9;j++)m.box(-.474+.101*j,.193,.26*d,.031,.279,.023,jade);
+  }
+  if(full){
+    for(let i=0;i<5;i++){
+      const x=-.354+.122*i;
+      const r=i%2?.092:.118;
+      m.ellipsoid(x,.399,.094,r,r,r,i%2?red:0xed951d,8,5);
+      rosette(m,x,.512,.097,.088,jade,4);
+      m.rod(x,.29,-.061,x-.096,.597,-.115,.041,pearl,6);
+      if(!lod)rosette(m,x-.088,.53,-.091,.196,i%2?jade:lime,5,1);
+    }
+    for(const d of sides)m.ellipsoid(-.02+d*.113,.574,-.102,.109,.206,.117,grape,8,4);
+  }
+  // Spring scale, enamel dial and steel tray.
+  m.block(.31,.169,.252,.347,.327,.264,red);
+  m.rod(.31,.191,.279,.31,.191,.414,.156,teak,12);
+  m.rod(.31,.191,.413,.31,.191,.431,.134,pearl,12);
+  m.rod(.31,.191,.448,.37,.251,.451,.011,ink,4);
+  m.frustum(.304,.407,.252,.12,.228,.142,slate,11);
+  m.frustum(.304,.475,.252,.23,.221,.019,silver,11);
 }
 export function reclaim(o,lod) {
   const id=o.objId;
-  const a=/rubbish_point|e_waste|cable_bin|recycling_bin|waste_depot/.test(id)?recycling:
-    o.def.variant==='tray'?surplus:salvage;
+  const a=/rubbish_point|e_waste|cable_bin|recycling_bin/.test(id)?recycling:salvage;
   const full=!o.depleted;
   return [m=>{
     if(furnitureFind(m,id,full,lod)||pantry(m,id,full,lod))return;
-    a(m,id,full,lod);
+    if(id==='bakery_closing_rack')bakery(m,full,lod);
+    else if(id==='wet_market_clearance')market(m,full,lod);
+    else a(m,id,full,lod);
   },id.includes('rubbish_point')?1.286:1.161,a===recycling||id==='estate_giveaway'?1.182:1.065,+!!o.depleted];
 }

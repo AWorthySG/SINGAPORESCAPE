@@ -40,3 +40,28 @@ export function portRock(m,t,lod){
 function stoneAt(m,x,y,z,r,p,seed){
   m.group(x,y,z,seed,()=>stone(m,r,r*1.17,r,p,seed));
 }
+
+// Bintan laterite splits into brick-like pancakes. Perak china clay has
+// taller plates that flare out like slabs of white porcelain.
+export function clayPlates(m,t,lod) {
+  const perak=t.id==='perak_china_clay',p=t.pigment,base=t.base;
+  const beds=perak?[[0,.314,.77,-.145,-.364],[-.33,.222,.493,.052,-.503],[.337,.247,.549,.116,-.374],[-.056,.159,.297,.292,-.221]]
+    :[[0,.494,.652,-.091,0],[-.342,.311,.389,.068,-.101],[.349,.359,.441,.074,.127],[.054,.207,.203,.281,0]];
+  for(const [x,w,h,z,roll] of beds)m.group(x,.034,z,.269+x*.722,()=>{
+    const n=perak?1:Math.max(1,Math.round(h/.188));
+    const step=h/n;
+    for(let j=0;j<n;j++){
+      const y=(j+.5)*step, c=perak?p:base;
+      m.block(0,y,0,w,step*.986,w*.906,c[2],.031);
+      m.block(0,y+.309*step,0,w+.006,.136*step,w*.92,c[3],.012);
+      m.block(0,y+.466*step,0,w*.94,.054*step,w*.809,perak?0xfffdf3:p[3],.006);
+      if(!lod){
+        for(const d of [-1,1]){
+          m.rod(-.422*w,y+.407*step,d*.439*w,.427*w,y+.407*step,d*.439*w,.009,p[4],4);
+          if(perak)for(let i=-1;i<=1;i++)m.rod(-.361*w,y+i*.071,d*.457*w,.107*w,y+.075+i*.071,d*.457*w,.009,p[3],5);
+        }
+      }
+    }
+    if(!lod&&h>.539)glint(m,-.156*w,h*.883,w*.524,.087);
+  },1,perak?.082:0,roll);
+}

@@ -1,3 +1,4 @@
+import {inlay} from './sundries.js';
 import {cedar,wood,teak,red,gold,jute,pink,jade,lime,pearl,loop,blossom,sides,badge,shade} from './details.js';
 
 const jars={
@@ -14,6 +15,8 @@ function bottle(m,x,y,z,c,bottle=false){
   m.frustum(x,y+h*.956,z,.084,.086,.041,gold,10);
   if(bottle)m.ellipsoid(x,y+h+.069,z,.047,.053,.05,gold,7,4);
   m.ellipsoid(x-.059,y+h*.537,z+.091,.018,.039,.012,0xffeed9,6,3);
+  m.frustum(x,y+.023,z,.114,.114,.022,shade(c,.689),10);
+  m.frustum(x,y+h*.739,z,.116,.12,.014,jute,10);
 }
 function cabinet(m,id,full,lod){
   const [frame,c,kind]=jars[id];
@@ -21,15 +24,23 @@ function cabinet(m,id,full,lod){
   for(const d of sides)m.box(.447*d,.417,0,.077,.834,.452,frame);
   for(let j=0;j<=2;j++)m.block(0,.058+j*.333,0,1,.08,.479,frame);
   m.ellipsoid(0,.779,0,.486,.159,.226,frame,12,5);
-  blossom(m,0,.808,.219,.082,kind==='cake'?red:gold);
+  for(const d of sides){
+    m.frustum(.443*d,.457,.198,.031,.038,.769,shade(frame,1.249),8);
+    m.frustum(.443*d,.09,.198,.051,.048,.057,gold,8);
+    m.ellipsoid(.444*d,.824,.189,.046,.051,.047,gold,8,4);
+    if(!lod)inlay(m,.209*d,.798,.228,.246);
+  }
+  for(let j=0;j<=2;j++)m.box(0,.064+j*.333,.239,.957,.016,.015,gold);
+  blossom(m,0,.808,.239,.094,kind==='cake'?red:gold);
   if(!full)return;
   for(let j=0;j<2;j++)for(let i=-1;i<=1;i++){
     const x=i*.266,y=.106+.334*j;
-    if(kind==='cake'&&j)m.block(x,y+.13,0,.251,.23,.267,jute,.057);
-    else bottle(m,x,y,0,j?c:kind==='beans'?0xad5527:c);
+    if(kind==='cake'&&j){
+      for(let k=0;k<6;k++)m.ellipsoid(x,y+.043+.033*k,.071,.123,.036,.139,k%2?0xffd98c:pearl,8,4);
+    }else bottle(m,x,y,.066,j?c:kind==='beans'?0xad5527:c);
     if(!lod) {
-      if(kind==='star')badge(m,x,y+.113,.12,.081,0xfff177,5);
-      else if(kind==='beans'||kind==='lime')for(let k=0;k<5;k++)m.ellipsoid(x+.059*Math.sin(k*2.4),y+.052+k*.026,.109,.023,.022,.016,j?shade(c,1.276):jute,6,3);
+      if(kind==='star')badge(m,x,y+.113,.185,.081,0xfff177,5);
+      else if(kind==='beans'||kind==='lime')for(let k=0;k<5;k++)m.ellipsoid(x+.059*Math.sin(k*2.4),y+.052+k*.026,.176,.023,.022,.016,j?shade(c,1.276):jute,6,3);
     }
   }
   if(kind==='lime'||kind==='nut'){

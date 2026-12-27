@@ -10,7 +10,7 @@ function point(m,p,r,h,turn,finish,lod) {
   const at=(i,f,s=1)=>polar(i*tau/n+turn+s*.048,s*r,f*h);
   const cx=turn>.438?.113:-.128;
   const tip=[r*cx,h,-r*.137];
-  const lip=cut?.969:.743;
+  const lip=cut?.969:dark?.784:.743;
   for(let i=0;i<n;i++){
     const k=i%n,index=(k+Math.floor(turn*9.37))%n;
     const col=p[[2,3,1,2,1,3,2][index]];
@@ -20,6 +20,17 @@ function point(m,p,r,h,turn,finish,lod) {
     const e=at(i,.388,.932),f=at(i+1,.388,.932);
     m.quad(a,b,f,e,p[1]);
     m.quad(e,f,c,d,col);
+    if(!lod){
+      // Long flakes of colour stay on their own plane as it turns.
+      const point=(u,v)=>{
+        const s=.94+.087*v;
+        const a1=at(i,.388+(lip-.388)*v,s),b1=at(i+1,.388+(lip-.388)*v,s);
+        return a1.map((n,j)=>n+(b1[j]-n)*u);
+      };
+      m.tri(point(.071,.012),point(.156,.936),point(.283,.918),dark?0xffffa4:hl);
+      m.tri(point(.417,.166),point(.942,.327),point(.954,.871),p[1]);
+      m.rod(...d,...c,r*.017,dark?0xffc254:p[4],4);
+    }
     if(!cut)m.tri(d,c,tip,dark?k%2?p[1]:p[3]:hl);
     else{
       m.quad(c,d,at(i,1,.83),at(i+1,1,.83),hl);
@@ -38,19 +49,19 @@ export function prisms(m,t,lod){
   const small=finish==='mixed'||finish==='rose',thin=finish==='patina';
   const tower=finish==='tower',rose=finish==='rose';
   const height=tower?h*.967:small?h*.819:h*.92;
-  const width=thin?.112:small?.116:finish==='melon'?.128:tower?.209:.143;
+  const width=thin?.123:small?.134:finish==='melon'?.136:tower?.213:finish==='midnight'?.193:.148;
   stone(m,.463,small?.281:.276,.381,base,turn,.111,true);
   const high=small?.141:.064;
   const phase=finish==='mixed'?-.371:rose?-.396:.049;
   m.group(0,high,-.049,turn,()=>point(m,p,width,height,turn,finish,lod),1,-.114,phase);
-  const n=small?4:thin?10:tower?5:finish==='melon'?5:8;
+  const n=small?4:thin?9:tower?5:finish==='melon'?5:finish==='midnight'?4:8;
   for(let i=0;i<n;i++){
     const a=i*tau/n+turn,u=Math.sin(3.146*i+turn*18.32);
-    const r=i%2?.271:.193;
-    const length=height*(small?.742+.17*u:thin?.614+.196*u:.635+.115*u);
+    const r=finish==='midnight'?.298:i%2?.246:.191;
+    const length=height*(small?.874+.131*u:thin?.613+.211*u:.685+.113*u);
     const colour=finish==='mixed'?tone(['garnet','jade','glass','pink'][i]):p;
-    const y=small?.155:.042;
-    const tilt=finish==='melon'||tower?.173:rose?.478:.262+.186*(i%2);
+    const y=small?.155:.073;
+    const tilt=finish==='melon'||tower?.216:rose?.407:finish==='amber'?.39+.347*(i%2):.262+.266*(i%2);
     m.group(...polar(a,r,y),a,()=>{
       point(m,colour,width*(.694+.091*u),length,turn+.127*i,finish,lod);
       if(!lod&&i%2===0)glint(m,.029,length*.689,width*.663,.049);
@@ -72,13 +83,13 @@ export function cubes(m,t,lod){
   stone(m,.449,.347,.393,base,turn,.12,true);
   const purple=finish==='fluorite';
   function block(w,rotation,tilt) {
-    const v=w*.857,k=finish==='rhomb'?.651:1;
+    const v=w*(finish==='rhomb'?.709:.918),k=finish==='rhomb'?.651:1;
     m.group(0,0,0,rotation,()=>{
       m.block(0,0,0,w,v,w*k,p[2],w*.061);
       for(const d of pair) {
         const edge=(x,y,z)=>[w*x,v*y,w*k*z];
         const top=[edge(-.469,.501,.459),edge(.469,.501,.459),edge(.469,.501,-.459),edge(-.469,.501,-.459)];
-        if(d===1)m.quad(...top,p[3]);
+        if(d===1)m.quad(...top,purple?tone('purple')[2]:p[3]);
         m.group(0,0,0,d===1?0:Math.PI,()=>{
           for(const y of pair) {
             const a=edge(.482*y,.475,.481);
@@ -99,12 +110,12 @@ export function cubes(m,t,lod){
           if(w>.313)glint(m,-w*.193,v*.31,w*k*.512,w*.149);
         });
       }
-    },1,tilt,-rotation*.418);
+    },1,tilt,-rotation*.418+(finish==='rhomb'?.24:0));
   }
-  m.group(.037,h*.553,-.051,turn,()=>block(.483,purple?-.824:-.473,purple?.23:-.436));
+  m.group(.037,h*.646,-.081,turn+.641,()=>block(finish==='rhomb'?.628:.493,purple?-.891:-.413,purple?.347:-.067));
   for(let i=0;i<5;i++){
     const a=i*tau/5+turn;
-    m.group(...polar(a,.32,.231-.051*(i%2)),a,()=>block(.326-.058*(i%2),i*.793-.64,-.597+i*.243));
+    m.group(...polar(a,.353,.223-.049*(i%2)),a,()=>block(.347-.054*(i%2),i*.793-.64,-.406+i*.213));
   }
 }
 

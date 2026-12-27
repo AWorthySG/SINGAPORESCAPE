@@ -1,3 +1,4 @@
+import { trimBench, kopitiam, press, sundries, inlay } from './sundries.js';
 import { kite } from '../../preview-3d/models/kite.js';
 import { badge, bead, board, bench, leaf, blossom, loop, plantPot, rosette, sides, sidesOf, stroke, tau,
   gold, pearl, ink, jade, jute, pink, grape, red, teak, wood, cedar, silver, slate, glass, ocean, lime,
@@ -38,6 +39,8 @@ function tools(m,o,lod) {
   const type=o.def.type;
   const y=.584;
   bench(m,0,y-.069,0,1.224,.746);
+  if(!lod)trimBench(m,y-.069,1.224,.746);
+  sundries(m,type,lod);
   m.box(0,.179,0,.942,.062,.426,teak);
   if(type==='homebench'){
     board(m,0,.863,-.286,1.104,.501,cedar);
@@ -119,8 +122,9 @@ function shop(m,id,lod) {
   const tea=id==='tea_counter'||id==='kopi_counter',pottery=id==='pottery_wheel';
   const coffee=id==='kopi_counter';
   bench(m,0,.511,0,1.238,.745,tea?wood:cedar);
+  if(!lod)trimBench(m,.511,1.238,.745);
   board(m,0,.821,-.273,1.106,.483,teak);
-  m.box(0,1.108,-.273,1.278,.087,.327,wood);
+  if(!tea)m.box(0,1.108,-.273,1.278,.087,.327,wood);
   const y=.593;
   if (pottery) {
     m.frustum(0,y+.034,.062,.296,.292,.062,slate,16);
@@ -129,7 +133,15 @@ function shop(m,id,lod) {
     m.box(.511,.492,.244,.179,.501,.041,red);
     for(let j=0;j<3;j++)badge(m,.511,.319+.134*j,.273,.049,gold,4);
     m.frustum(0,y+.086,.062,.273,.272,.044,sand,16);
-    for (const d of sides) pot(m,.418*d,y,.012,d>0?terracotta:grape,.139);
+    for (const d of sides) {
+      pot(m,.418*d,y,.012,d>0?terracotta:grape,.139);
+      for(let j=0;j<4;j++)m.rod(-.431+.041*j,y+.069,-.037,-.497+j*.065,.931+(j%2)*.068,.016,.012,j%2?cedar:gold,5);
+      m.frustum(.424*d,.689,.012,.148,.148,.024,jute,11);
+    }
+    if(!lod){
+      for(let i=-1;i<=1;i++)inlay(m,.334*i,1.268,-.157,.122,i>0?ocean:gold);
+      for(let i=0;i<7;i++)m.frustum(0,.084+i*.019,.479,.231,.234,.007,0xcf742b,12);
+    }
     for (let i=-1;i<=1;i++) pot(m,.334*i,1.152,-.287,[ocean,terracotta,pearl][i+1],.131);
     m.frustum(0,.146,.479,.231,.213,.181,jute,12);
     m.frustum(0,.066,.478,.213,.22,.07,wood,11);
@@ -139,16 +151,7 @@ function shop(m,id,lod) {
       m.frustum(.31*i,.888,-.096,.103,.106,.049,gold,10);
       if (!lod) badge(m,.31*i,.766,.001,.068,pearl);
     }
-    if (coffee) {
-      m.frustum(-.344,.731,.182,.112,.101,.277,silver,10);
-      m.frustum(-.344,.89,.182,.119,.093,.062,slate,11);
-      loop(m,-.476,.74,.187,.057,.067,.016,slate,8);
-    } else {
-      pot(m,-.331,y,.172,gold,.159);
-      loop(m,-.362,.831,.167,.126,.107,.023,wood,12);
-      m.rod(-.232,.71,.199,-.113,.83,.181,.046,gold,7);
-      m.frustum(-.327,.846,.169,.136,.059,.051,cedar,10);
-    }
+    kopitiam(m,coffee,lod);
     for (const d of sides) {
       const x=.245+d*.131;
       m.frustum(x,.656,.189,.072,.105,.124,pearl,10);
@@ -156,8 +159,7 @@ function shop(m,id,lod) {
     }
     m.box(0,.25,.223,.831,.33,.072,jute);
     if(!lod){
-      m.rod(-.562,1.057,-.106,.38,1.057,-.106,.028,wood,7);
-      rosette(m,.403,1.141,-.206,.275,jade,8,.671);
+      m.rod(-.557,1.146,-.065,.396,1.146,-.065,.022,wood,7);
       for(const d of sides)blossom(m,.241*d,.251,.319,.103,coffee?0xffba54:pink);
       m.group(-.332,.302,.106,0,()=>loop(m,0,0,0,.173,.149,.026,gold,12));
     }
@@ -180,6 +182,7 @@ function shop(m,id,lod) {
       else m.frustum(x,.957,.022,.243,.062,.141,cedar,13);
     }
   } else {
+    press(m,lod);
     for (let i=-1;i<=1;i++) m.box(i*.299,.879,-.185,.238,.343,.033,pearl);
     for (let i=0;i<5;i++) m.box(-.072,y+.017+i*.028,.093,.649,.023,.392,i%2?pearl:0xf9d19c);
     m.rod(-.467,y+.158,.079,.329,y+.158,.079,.067,wood,8);
@@ -345,7 +348,7 @@ export function workshop(o,lod,operating) {
   if (type==='enchant') return [m=>{enchant(m); if (lod) crystal(m,0);},1.076,1.251,0,lod?null:crystal];
   if (type==='islandworkshop') {
     const pottery=id==='pottery_wheel';
-    return [m=>shop(m,id,lod),1.284,pottery?1.394:1.172,0,lod?null:pottery?(live?(m,t)=>{
+    return [m=>shop(m,id,lod),1.284,pottery?1.394:id==='tea_counter'||id==='kopi_counter'?1.464:1.211,0,lod?null:pottery?(live?(m,t)=>{
       m.group(0,.692,.064,t*4,()=>{ pot(m,0,0,0,terracotta,.175); badge(m,0,.164,.166,.044,pearl,6); });
     }:null):id!=='paper_press'?steam:null];
   }

@@ -195,13 +195,23 @@ export class Mesh {
   }
 
   tri(a, b, c, col) {
-    col=this.paint?.(col)?.mid??col;
+    const tint=this.paint?.(col);
+    col=tint?.mid??col;
     const x = b[0]-a[0], y = b[1]-a[1], z = b[2]-a[2];
     const u = c[0]-a[0], v = c[1]-a[1], w = c[2]-a[2];
     const i = y*w-z*v, j = z*u-x*w, k = x*v-y*u;
-    this.vertex(a[0],a[1],a[2],i,j,k,col);
-    this.vertex(b[0],b[1],b[2],i,j,k,col);
-    this.vertex(c[0],c[1],c[2],i,j,k,col);
+    // Carry a cool foot and a warm lip across upright boards and dressed
+    // stone. Leave the two halves of a small facet the same solid colour.
+    let foot=col,lip=col,lo,hi;
+    if(tint&&(a[1]!==b[1]||a[1]!==c[1])){
+      lo=Math.min(a[1],b[1],c[1]);hi=Math.max(a[1],b[1],c[1]);
+      if(hi-lo>.093&&(a[1]===b[1]||a[1]===c[1]||b[1]===c[1])){
+        foot=tint.low;lip=tint.light;
+      }
+    }
+    this.vertex(a[0],a[1],a[2],i,j,k,a[1]===lo?foot:a[1]===hi?lip:col);
+    this.vertex(b[0],b[1],b[2],i,j,k,b[1]===lo?foot:b[1]===hi?lip:col);
+    this.vertex(c[0],c[1],c[2],i,j,k,c[1]===lo?foot:c[1]===hi?lip:col);
   }
   quad(a,b,c,d,col) {
     this.tri(a,b,c,col); this.tri(a,c,d,col);
@@ -245,12 +255,15 @@ export class Mesh {
   }
   frustum(x,y,z,b,t,h,col,n=16) {
     if(!h)return;
-    col=this.paint?.(col)?.mid??col;
+    const wash=this.paint?.(col);
+    col=wash?.mid??col;
+    const ramp=wash&&h>.083&&Math.max(b,t)>.055;
+    const foot=ramp?wash.low:col,lip=ramp?wash.light:col;
     if(this.coarse&&n>8)n=Math.min(n,this.coarse===2?8:12);
     const around=ring(n), lo=y-h/2, hi=y+h/2, slope=(b-t)/h;
     const add = (i,r,at,cap=0) => {
       const a=around[i][0], c=around[i][1];
-      this.vertex(x+r*a,at,z+r*c,cap ? 0 : a,cap || slope,cap ? 0 : c,col);
+      this.vertex(x+r*a,at,z+r*c,cap ? 0 : a,cap || slope,cap ? 0 : c,at===lo?foot:lip);
     };
     for (let i=0; i<n; i++) {
       if (b) {
