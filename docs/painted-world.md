@@ -51,3 +51,13 @@ The desktop 3D layout uses the existing HUD elements. A pointer can travel throu
 Check the outline of a building from the street and from above. A tiled pitch, a folded metal canopy and a concrete platform should have distinct profiles and respond differently to the light. Keep the station's roof type, exits and line colours legible. Preserve the local style of the towns in Malaysia and Indonesia in both their intact and damaged states.
 
 For plants, carry branches through to the foliage and give trunks a grounded flare. Follow the species' growth habit and the original silhouette at a distance. Leave depleted sites recognisable and keep the harvest point, walkable area and artwork key unchanged when adding surface details.
+
+Wrap static sites in `landscape` once. It assigns materials and bakes soft shadow into recesses after local transforms and siege damage. Moving trains, fish and workshop mechanisms keep their own poses. Use `putSite` to keep the mesh detail consistent with the camera and the low effects setting. The WebGL shaders and the offline software painter share the material numbers from `preview-3d/surfaces.js`.
+
+The scenery album includes 559 life skill entries, 128 buildings and street objects, 195 rail entries, 248 neighbourhood designs, 12 landscapes and 210 port and village entries. These are catalogue entries, including planned stations, variants and gathering states. They can share architectural parts, tree species or tools. Keep both the original art and the comparison album out of the new 3D model downloads. The 2.5D renderer still uses the original paintings.
+
+### Making room around the player
+
+On a desktop or laptop with the split 3D dock, look for the arrows on the menu, the target card, the effects and the quick item row. Folding keeps HP, attack, dodge, skill buttons, warnings and keyboard shortcuts available. On touch devices the target card has a fold control alongside the existing touch menus.
+
+The HUD editor under **Settings → Desktop tools → HUD layout** offers **Show all**, **Fold all** and individual choices. These choices persist in this browser. The three wide 3D presets start ten percentage points smaller. A saved size wins until the player chooses **Reset preset** and **Save**. Keep the combo prompt and pause reason attached to the dock when measuring the other panels.
