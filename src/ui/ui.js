@@ -1752,7 +1752,7 @@ export class UI {
       if (key === 'panel' && !collapsed) this._fullForBag();
       // What the rest of the HUD reads about these (hudflags.js).
       if (key === 'panel') panelFlags(panel);
-      if ((key === 'panel' || key === 'chat') && !collapsed) this.phoneField?.close();
+      if ((key === 'panel' || key === 'chat') && !collapsed) this.phoneField?.foldTrays();
       if (key === 'minimap') {
         hudFlag('map-collapsed', collapsed);
         if (collapsed) this.phoneField?.close();
