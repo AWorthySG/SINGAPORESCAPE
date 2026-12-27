@@ -26,7 +26,9 @@ export function installPhoneField(ui) {
     return el;
   };
   const autoButton = create(root, 'button', 'phone-mode', image('auto') + '<span>Auto</span>');
-  const routeButton = create(id('minimap-panel'), 'button', 'phone-route', 'Travel');
+  // Keep Travel available with the map folded, and separate from the
+  // minimap's tap and zoom handlers.
+  const routeButton = create(root, 'button', 'phone-route', 'Travel');
   routeButton.setAttribute('aria-label', 'Travel, map and camera');
   routeButton.setAttribute('aria-describedby', 'minimap-region');
   const pocket = create(root, 'section', 'phone-pocket',
@@ -66,6 +68,7 @@ export function installPhoneField(ui) {
     if (opener === autoButton || opener === routeButton) opener.setAttribute('aria-expanded', 'false');
     if (restore) (opener?.isConnected ? opener : more())?.focus({ preventScroll: true });
     if (old === 'goals') ui.renderTracker();
+    delete pocket.dataset.page;
     ui.lane?.placeSoon?.();
     document.removeEventListener('pointerdown', outside, true);
     document.removeEventListener('keydown', escape, true);
@@ -94,7 +97,7 @@ export function installPhoneField(ui) {
   function show(key) {
     if (!active) return;
     if (key === page) return close(true);
-    close();
+    foldTrays();
     if (key === 'close') return;
     if (key === 'layout') return ui.openHudEditor?.();
     if (key === 'log') {
@@ -162,8 +165,24 @@ export function installPhoneField(ui) {
     else if (e.target.closest('#view-3d') && !id('view-actions').hidden)
       id('view-actions').scrollIntoView({ block: 'nearest' });
   });
-  window.addEventListener('pagehide', () => close());
-  window.matchMedia('(orientation: landscape)').addEventListener?.('change', () => close());
+  // Rotation may keep the same Compact preset. Restore moved controls
+  // and fold the separate QuickBar popover even in that case.
+  function foldTrays() {
+    if (!active) return;
+    close();
+    if (id('quickbar')?.classList.contains('open')) ui.quickBar?._setOpen?.(false);
+  }
+  window.addEventListener('pagehide', foldTrays);
+  const orientation = window.matchMedia('(orientation: landscape)');
+  let wasLandscape = orientation.matches;
+  function onViewport() {
+    if (wasLandscape === orientation.matches) return;
+    wasLandscape = orientation.matches;
+    foldTrays();
+  }
+  orientation.addEventListener?.('change', onViewport);
+  window.addEventListener('pageshow', onViewport);
+  window.addEventListener('resize', onViewport);
 
   // Keep the shortcut badges current even when QuickBar rebuilds its slots.
   function badges() {
@@ -220,8 +239,9 @@ export function installPhoneField(ui) {
   }
   return {
     get active() { return active; },
+    get reading() { return !!page || (active && !!id('quickbar')?.classList.contains('open')); },
     get busy() { return active && (ui.compactHud?._mode === 'combat' || ui.compactHud?._mode === 'gather'); },
-    show, close, auto, connectShortcuts,
+    show, close, auto, connectShortcuts, foldTrays,
     time(when) { if (clock) setText(clock, when); },
     readingGoals: () => page === 'goals',
     storesNotices() { return page === 'updates' || this.busy; },
@@ -244,11 +264,12 @@ export function installPhoneField(ui) {
     },
     setActive(value) {
       if (active === value) return;
-      close();
-      ui.quickBar?._setOpen?.(false);
+      if (value) ui.quickBar?._setOpen?.(false);
+      foldTrays();
       active = value;
       lastMode = null;
       root.classList.toggle('phone-compact', active);
+      ui.refitPhoneVitals?.();
       ui.editWorldFolds?.compactTarget?.(active);
       connectShortcuts();
       ui.refitTouchLayout?.();

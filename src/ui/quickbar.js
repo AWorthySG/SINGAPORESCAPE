@@ -124,6 +124,7 @@ export class QuickBar {
     el.setAttribute('role', 'toolbar');
     el.setAttribute('aria-label', 'Quick bar');
     this._setOpen = (open, restoreFocus = false) => {
+      if (open) this.ui.phoneField?.close();
       el.classList.toggle('open', open);
       hudFlag('quickbar-open', open);   // its dock rises over the side menu (hud-desktop.css)
       const more = el.querySelector('.qb-more');

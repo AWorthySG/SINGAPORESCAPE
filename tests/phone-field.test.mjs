@@ -74,3 +74,56 @@ test('compact Smart labels preserve the selected enemy and explicit All choice',
   game.player.action = { obj: tree };
   assert.equal(objectLabelAlpha(game, tree), 1);
 });
+
+test('landscape fits twelve separate thumb actions on screens with and without browser bars', () => {
+  for (const height of [240, 277, 278, 303, 304, 320, 390, 600]) {
+    const oldPad = thumbPad('landscape', height);
+    const pad = thumbPad('landscape', height, true);
+    assert.ok(pad.width < oldPad.width && pad.height < oldPad.height);
+    assert.deepEqual(Object.keys(pad.slots).sort(), Object.keys(oldPad.slots).sort());
+    const placed = [];
+    for (const [key, [x, y, size]] of Object.entries(pad.slots)) {
+      const r = size / 2;
+      assert.ok(size >= 44, key);
+      assert.ok(x >= r && y >= r && x + r <= pad.width && y + r <= pad.height, key);
+      for (const b of placed) assert.ok(Math.hypot(x - b.x, y - b.y) >= r + b.r + 3, key + ' and ' + b.key);
+      placed.push({ x, y, r, key });
+    }
+  }
+});
+
+test('landscape uses the safe height for parry placement, combat lift and header width', () => {
+  for (const leftHanded of [false, true]) for (const [w, h, cutouts] of [
+    [844, 390, { left: 47, right: 47, bottom: 21 }],
+    [844, 315, { left: 47, right: 47, bottom: 21 }],
+    [740, 292, { left: 38, bottom: 20 }],
+    [568, 320, {}], [540, 300, {}], [667, 248, {}], [1024, 600, {}],
+  ]) {
+    const frame = touchFrame('landscape', w, h, { ...cutouts, compact: true, merchant: true, leftHanded });
+    const { header, left, right, pad, bottom, zones, maxLift } = frame;
+    const find = name => zones.find(box => box.name === name);
+    const field = h - (cutouts.bottom || 0);
+    assert.equal(header.low, field < 304);
+    assert.equal(header.tiny, field < 278);
+    assert.equal(header.split, right - left - header.head - header.rail - 8 < 164);
+    assert.ok(header.travel >= 44 && header.menu >= 44 && header.map >= 44);
+    assert.equal(find('Map').right - find('Map').left, header.rail);
+    const parry = find('Parry'), combat = find('Combat');
+    assert.ok(parry.left >= left && parry.right <= right && parry.bottom <= bottom);
+    if (header.tiny) {
+      assert.ok(leftHanded ? parry.left > combat.right : parry.right < combat.left);
+    } else {
+      assert.ok(parry.bottom + 4 <= bottom - pad.height - maxLift);
+    }
+    const fitted = fitTouchLayout(frame.defaults, frame);
+    const occupied = [...zones];
+    for (const key of ['stick', 'quick']) {
+      const ctrl = fitted[key], r = ctrl.size / 2, x = ctrl.x * w / 100, y = ctrl.y * h / 100;
+      for (const b of occupied) {
+        assert.ok(x + r <= b.left || x - r >= b.right || y + r <= b.top || y - r >= b.bottom,
+          key + ' overlaps ' + b.name + ' on ' + w + '×' + h);
+      }
+      occupied.push({ name: key, left: x - r, right: x + r, top: y - r, bottom: y + r });
+    }
+  }
+});

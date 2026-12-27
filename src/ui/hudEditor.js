@@ -205,8 +205,9 @@ export function installHudEditor(ui) {
   let saved = hudPreferences(raw);
   const orientation = window.matchMedia('(orientation: landscape)');
   const mode = () => orientation.matches ? 'landscape' : 'portrait';
-  const phone = window.matchMedia('(max-width: 600px), (max-height: 520px)');
-  ui.compactTouchFrame = (view, width, height) => useCompactHud(saved[view].selected, width <= 600 || height <= 520);
+  const phone = window.matchMedia('(max-width: 600px), (max-height: 520px), (orientation: landscape) and (max-height: 600px) and (max-width: 1024px)');
+  ui.compactTouchFrame = (view, width, height) => useCompactHud(saved[view].selected,
+    width <= 600 || height <= 520 || (view === 'landscape' && width <= 1024 && height <= 600));
   const g = ui.game;
   const bag = document.createElement('div');
   bag.id = 'hud-supplies';
@@ -307,11 +308,12 @@ export function installHudEditor(ui) {
   }, true);
   g.bus.on('inventory', () => { suppliesDirty = true; });
   g.bus.on('tick', () => { if (touch.matches && !g.backgroundProgress && !document.hidden) sync(); });
+  ui.syncTouchHud = () => sync();
   const refresh = () => sync(true);
   window.addEventListener('resize', () => { if (touch.matches && active) schedule(); });
   touch.addEventListener?.('change', refresh);
   phone.addEventListener?.('change', refresh);
-  orientation.addEventListener('change', refresh);
+  orientation.addEventListener?.('change', refresh);
   ui.openHudEditor = () => {
     const draft = hudPreferences(saved);
     ui.openModal('Personalise HUD', body => {
@@ -355,7 +357,8 @@ function editor(body, draft, mode, activity, inherited, save, controls) {
   pane.innerHTML = `
     <div class="he-modes"><button type="button" data-view="portrait">Portrait</button><button type="button" data-view="landscape">Landscape</button></div>
     <label>During play<select data-field="selected">${options({ standard: 'Automatic · compact on phones', compact: 'Compact', classic: 'Original HUD', adaptive: 'Switch with activity', ...names })}</select></label>
-    <p class="he-intro"></p>
+    <button type="button" data-field="both">Use Compact in both orientations</button>
+    <p class="he-intro" aria-live="polite"></p>
     <div class="he-custom">
       <label>Layout to edit<select data-field="layout">${options(names)}</select></label>
       <label>Thumb controls<select data-field="hand">${options({ inherit: 'Use Touch layout', right: 'Right-handed', left: 'Left-handed' })}</select></label>
@@ -425,8 +428,13 @@ function editor(body, draft, mode, activity, inherited, save, controls) {
     fields.layout.value = adaptive || fixed ? activity : view.selected;
     fields.layout.parentElement.hidden = !adaptive;
     custom.hidden = fixed;
+    const both = draft.portrait.selected === 'compact' && draft.landscape.selected === 'compact';
+    fields.both.disabled = both;
+    fields.both.textContent = both ? 'Compact selected for both orientations' : 'Use Compact in both orientations';
     pane.querySelector('.he-intro').textContent = view.selected === 'classic' ? 'Keep the original tabs, map controls and Auto modes on screen.' :
-      fixed ? 'In Compact, tap Menu for your tabs, Travel for map controls and More for goals, buffs, the log and XP. Tap Auto for modes and Focus.' :
+      fixed ? (both ? 'Tap Save HUD to apply both layouts. ' : 'Portrait and landscape save separately. ') +
+        (mode === 'landscape' ? 'Menu and Travel sit beside the minimap. ' : 'Menu sits beside your health bar. ') +
+        'Open More for goals, buffs, the log and XP.' :
       adaptive ? 'Follows combat, bosses, gathering and exploration. After 20 seconds of automatic work, AFK training takes over. After 30 quiet seconds, Minimalist does.' :
       hints[view.selected];
     for (const b of pane.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(mode === b.dataset.view));
@@ -435,6 +443,14 @@ function editor(body, draft, mode, activity, inherited, save, controls) {
   }
   for (const b of pane.querySelectorAll('[data-view]')) b.onclick = () => { mode = b.dataset.view; show(); };
   fields.selected.onchange = () => { current().selected = fields.selected.value; show(); };
+  fields.both.onclick = () => {
+    // Only the choice changes. Leave personalised layouts and touch
+    // positions intact for a player who wants to switch back.
+    draft.portrait.selected = draft.landscape.selected = 'compact';
+    show();
+    fields.save.focus({ preventScroll: true });
+    fields.save.scrollIntoView?.({ block: 'nearest' });
+  };
   fields.layout.onchange = fields.part.onchange = paint;
   fields.hand.onchange = () => { current().hand = fields.hand.value; paint(); };
   fields.visible.onchange = () => { selection().visible = fields.visible.checked; paint(); };

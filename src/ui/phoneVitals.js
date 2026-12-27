@@ -18,7 +18,7 @@ export function installPhoneVitals(ui) {
   const dock = document.getElementById('minimap-dock');
   let current, toggle;
   const portrait = () => {
-    if (!landscape.matches || current === ui.game.jobClass) return;
+    if (!landscape.matches || ui.phoneField?.active || current === ui.game.jobClass) return;
     current = ui.game.jobClass;
     const url = heroArtSrc(current);
     // Resolve the art relative to the game, including subdirectory installs.
@@ -65,7 +65,9 @@ export function installPhoneVitals(ui) {
   const fit = () => {
     close();
     let layout = '';
-    if (landscape.matches) {
+    // Compact has one independent Travel opener and a smaller header. Do
+    // not leave the original header's sizing or second opener active.
+    if (landscape.matches && !ui.phoneField?.active) {
       const css = getComputedStyle(root);
       layout = phoneHeaderLayout(root.clientWidth, parseFloat(css.getPropertyValue('--sa-l')) || 0,
         parseFloat(css.getPropertyValue('--sa-r')) || 0);
@@ -75,6 +77,7 @@ export function installPhoneVitals(ui) {
     if (!layout) delete root.dataset.phoneVitals;
     else if (root.dataset.phoneVitals !== layout) root.dataset.phoneVitals = layout;
   };
+  ui.refitPhoneVitals = fit;
   landscape.addEventListener?.('change', fit);
   window.addEventListener('resize', fit);
   ui.bus.on('equipment', portrait);

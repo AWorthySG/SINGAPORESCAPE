@@ -42,6 +42,8 @@ export class WaveHud {
   render() {
     const w = this.game.waves, el = this._panel();
     if (!el) return;
+    // In landscape the gate occupies the gap between the two thumbs.
+    if (this.ui.phoneField?.active && !!w?.active !== !!this._last) this.ui.refitTouchLayout?.();
     // body.wave-on: the rows under the panel step down for it (hudflags.js).
     if (!w?.active) { el.classList.add('hidden'); bodyFlag('wave-on', false); this._last = ''; return; }
     el.classList.remove('hidden');

@@ -15,6 +15,21 @@ const compactPortrait = {
   Z: [99, 27, 54], X: [88, 85, 54], C: [146, 79, 52], V: [142, 135, 50],
   B: [84, 145, 56], technique: [79, 201, 46], set: [24, 149, 46],
 };
+// In landscape the scene is short, so keep all twelve actions in three
+// staggered rows. Food and Interact are innermost. A cutout or browser
+// toolbar can leave less than 300px even on a large phone.
+const compactLandscape = {
+  attack: [31, 31, 62], target: [144, 24, 46], step: [24, 90, 46],
+  interact: [183, 126, 44], food: [194, 22, 44],
+  Z: [92, 25, 50], X: [80, 79, 50], C: [133, 76, 48], V: [185, 73, 46],
+  B: [77, 134, 52], technique: [130, 127, 46], set: [23, 140, 44],
+};
+const compactShort = {
+  attack: [28, 28, 56], target: [134, 22, 44], step: [23, 81, 44],
+  interact: [173, 118, 44], food: [182, 22, 44],
+  Z: [84, 23, 46], X: [74, 73, 46], C: [124, 70, 46], V: [174, 70, 44],
+  B: [73, 123, 48], technique: [123, 119, 44], set: [22, 129, 44],
+};
 const landscape = {
   attack: [37, 37, 74], target: [173, 31, 50], step: [32, 109, 52],
   interact: [225, 145, 46], food: [226, 28, 44],
@@ -31,6 +46,9 @@ const short = {
 export function thumbPad(mode, height, compact = false) {
   if (mode === 'portrait' && compact) return { width: 179, height: 224, slots: compactPortrait };
   if (mode === 'portrait') return { width: 197, height: 239, slots: portrait };
+  if (compact) return height < 304
+    ? { width: 204, height: 151, slots: compactShort }
+    : { width: 216, height: 162, slots: compactLandscape };
   return height < 374
     ? { width: 236, height: 172, slots: short }
     : { width: 250, height: 188, slots: landscape };

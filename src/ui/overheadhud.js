@@ -3,7 +3,7 @@ import { afterLayout } from './noticelane.js';
 
 const BLOCKERS = [
   '#hp-bar', '#skill-points', '#companion-order', '#quick-actions', '#manual-combo', '#boss-bar', '#quest-tracker', '#wave-hud', '#minimap-panel', '#minimap-dock', '#region-label',
-  '#phone-mode', '#phone-route', '#phone-pocket', '#chatbox', '#sidepanel', '#panel-menu', '#quickbar', '#quick-slot', '#notice-lane .nl-card',
+  '#phone-mode', '#phone-route', '#phone-pocket', '#battle-react', '#hud-abilities', '#aim-cancel', '#chatbox', '#sidepanel', '#panel-menu', '#quickbar', '#quick-slot', '#notice-lane .nl-card',
   '#combat-resources .orb', '#adrenaline', '#ability-buttons button', '#auto-seg', '#auto-pause',
   '#xp-hud', '#attack-btn', '#target-btn', '#step-btn', '#interact-btn', '#joystick', '#hud-supplies',
 ].join(',');
