@@ -1914,30 +1914,47 @@ export class UI {
     // down for half height, or further down to fold (hudease.js).
     const wire = (sheet, grips, close, isOpen, snap = false) => {
       if (!sheet) return;
-      const side = () => (snap ? sidePanel : sideWindow).matches;
-      const enabled = () => snap ? portrait.matches || sidePanel.matches : phone.matches;
+      const side = () => snap
+        ? sidePanel.matches || !!(this.phoneField?.active && this._touchLandscape?.matches)
+        : sideWindow.matches;
+      const enabled = () => snap ? portrait.matches || side() : phone.matches;
       let start = null, d = 0, up = 0;
+      // Keep the axis and the original inline dimensions for the life of a
+      // drag. Safari can rotate between the last move and pointercancel.
+      const resetDrag = () => {
+        if (!start) return;
+        const { grip, id, across, previous } = start;
+        start = null;
+        if (grip.hasPointerCapture?.(id)) grip.releasePointerCapture?.(id);
+        if (snap) sheet.style[across ? 'width' : 'height'] = previous;
+        sheet.style.transition = '';
+        sheet.style.transform = '';
+      };
+      const cancel = () => {
+        if (!start) return;
+        resetDrag();
+        d = up = sheet._dragD = 0;
+      };
       const move = (e) => {
         if (!start || e.pointerId !== start.id) return;
-        const raw = side() ? e.clientX - start.x : e.clientY - start.y;
+        if (start.across !== side() || !isOpen()) return cancel();
+        const raw = start.across ? e.clientX - start.x : e.clientY - start.y;
         d = Math.max(0, raw);
         up = snap ? Math.max(0, -raw) : 0;
         // Only a real drag takes the pointer: capturing it on pointerdown
         // would steer a plain tap's events to the grip as well.
         if ((d >= 6 || up >= 6) && !start.captured) { start.captured = true; start.grip.setPointerCapture?.(e.pointerId); }
-        sheet.style.transform = side() ? `translateX(${d}px)` : `translateY(${d}px)`;
-        if (snap && !side()) sheet.style.height = up ? `${Math.min(start.h + up, (globalThis.innerHeight || 800) * 0.85)}px` : '';
-        if (snap && side()) sheet.style.width = up ? `min(${start.h + up}px, 92dvw, 572px)` : '';
+        sheet.style.transform = start.across ? `translateX(${d}px)` : `translateY(${d}px)`;
+        if (snap && !start.across) sheet.style.height = up ? `${Math.min(start.h + up, (globalThis.innerHeight || 800) * 0.85)}px` : '';
+        if (snap && start.across) sheet.style.width = up ? `min(${start.h + up}px, 92dvw, 572px)` : '';
       };
       const end = (e) => {
         if (!start || e.pointerId !== start.id) return;
-        const tap = d < 6 && up < 6 && start.handle;
+        if (e.type !== 'pointerup' || start.across !== side() || !isOpen()) return cancel();
+        const tap = d < 6 && up < 6 && start.handle && e.target?.nodeType && start.grip.contains(e.target);
         const h = start.h;
-        start = null;
+        resetDrag();
         sheet._dragD = d;   // a sheet let go part-way down slides away from there (motion.js)
-        sheet.style.transition = ''; sheet.style.transform = ''; sheet.style.height = '';
-        if (snap && side()) sheet.style.width = '';
-        if (e.type === 'pointercancel') { d = up = sheet._dragD = 0; return; }
         if (snap && !tap) {
           const to = sheetSnap({ full: sheet.classList.contains('sheet-full'), dy: d || -up, h });
           if (to === 'full' || to === 'half') {
@@ -1946,20 +1963,29 @@ export class UI {
         } else if (d > 70 || tap) close();
         d = 0; up = 0; sheet._dragD = 0;
       };
+      this._touchLandscape?.addEventListener?.('change', cancel);
+      (snap ? sidePanel : sideWindow).addEventListener?.('change', cancel);
+      window.addEventListener('pagehide', cancel);
+      window.addEventListener('blur', cancel);
+      // A tap can finish a few pixels outside a grip before it captures.
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
       for (const g of grips) {
         if (!g) continue;
         g.addEventListener('pointerdown', (e) => {
           // Anything pressable in the header (fold, close) keeps its own taps.
           if (start || !enabled() || !isOpen() || !sheetDragStarts(e.target)) return;
-          const bounds = sheet.getBoundingClientRect?.();
+          const bounds = sheet.getBoundingClientRect?.(), across = !!side();
           start = { id: e.pointerId, x: e.clientX, y: e.clientY, handle: g.classList.contains('sheet-handle'), grip: g,
-            captured: false, h: (side() ? bounds?.width : bounds?.height) || 0 };
+            captured: false, across, previous: sheet.style[across ? 'width' : 'height'],
+            h: (across ? bounds?.width : bounds?.height) || 0 };
           d = up = 0;
           sheet.style.transition = 'none';
         });
         g.addEventListener('pointermove', move);
         g.addEventListener('pointerup', end);
         g.addEventListener('pointercancel', end);
+        g.addEventListener('lostpointercapture', e => { if (e.target === g) end(e); });
       }
     };
     const panel = this.el.sidepanel;
