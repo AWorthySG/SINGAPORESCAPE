@@ -860,6 +860,13 @@ export function saveCodeFromRaw(raw) {
  *  further saves are stopped so the old game can't write itself back before
  *  the page reloads into the imported one. */
 export function importSaveCode(code) {
+  const decoded = readSaveCode(code);
+  return decoded.ok ? importSaveData(decoded.data) : decoded;
+}
+
+// Inspect a portable backup before confirming an account replacement.
+// Decoding alone must never touch the current character or stop autosaves.
+export function readSaveCode(code) {
   try {
     // Pasting can wrap a long line or add spaces: none belong in a code.
     const text = String(code ?? '').replace(/\s+/g, '');
@@ -873,7 +880,7 @@ export function importSaveCode(code) {
     }
     let data;
     try { data = JSON.parse(fromBase64(b64)); } catch { data = null; }
-    return importSaveData(data);
+    return validateSaveData(data);
   } catch {
     return { ok: false, error: 'This save code could not be read.' };
   }
@@ -881,20 +888,26 @@ export function importSaveCode(code) {
 
 // Cloud responses are already decoded. Share validation and backup with
 // pasted saves without a round trip through UTF-8, base64 and a checksum.
-export function importSaveData(data) {
+function validateSaveData(data) {
+  if (!data || typeof data !== 'object') return { ok: false, error: 'This save code could not be read.' };
+  // Same rule as loadGame: a save from another version would be thrown away on load.
+  if (data.version !== VERSION) return { ok: false, error: 'This save is from a different version of the game and cannot be loaded here.' };
+  const p = data.player;
+  if (!p || typeof p !== 'object' || typeof p.x !== 'number' || typeof p.y !== 'number' ||
+      !data.skills || typeof data.skills !== 'object' || !data.inventory || typeof data.inventory !== 'object') {
+    return { ok: false, error: 'This save code does not hold a complete save.' };
+  }
+  // Codes get shared between players, and the name ends up on screen: keep it
+  // a short string (the UI escapes it too).
+  if (p.name !== undefined) data = { ...data, player: { ...p, name: typeof p.name === 'string' ? p.name.slice(0, NAME_MAX) : undefined } };
+  return { ok: true, data };
+}
+
+export function importSaveData(input) {
   try {
-    if (!data || typeof data !== 'object') return { ok: false, error: 'This save code could not be read.' };
-    // Same rule as loadGame: a save from another version would be thrown away on load.
-    if (data.version !== VERSION) return { ok: false, error: 'This save is from a different version of the game and cannot be loaded here.' };
-    const p = data.player;
-    if (!p || typeof p !== 'object' || typeof p.x !== 'number' || typeof p.y !== 'number' ||
-        !data.skills || typeof data.skills !== 'object' || !data.inventory || typeof data.inventory !== 'object') {
-      return { ok: false, error: 'This save code does not hold a complete save.' };
-    }
-    // Codes get shared between players, and the name ends up on screen: keep it
-    // a short string (the UI escapes it too).
-    if (p.name !== undefined) data = { ...data, player: { ...p, name: typeof p.name === 'string' ? p.name.slice(0, NAME_MAX) : undefined } };
-    const s = storage();
+    const checked = validateSaveData(input);
+    if (!checked.ok) return checked;
+    const data = checked.data, s = storage();
     if (!s) return { ok: false, error: 'This browser is not letting the game store anything, so the save cannot be imported.' };
     // Marks the save as freshly imported, so another open tab of the game can
     // tell (see watchForImports). Saving again drops it, as snapshot() leaves it out.

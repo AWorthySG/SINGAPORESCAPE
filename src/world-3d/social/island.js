@@ -11,7 +11,7 @@ export function callout(scene,x,z,pose){
 
 export function visiting(scene){
   const {game,view,clock,dt,overlay,shadows,figures,instances,heroPos}=scene;
-  const visitors=!game.world.country&&game.sharedIsland?.visible();
+  const visitors=game.sharedIsland?.visible();
   if(!visitors?.length)return;
   const list=scene.visitors3d??=[];
   const party=game.sharedIsland.social?.party?.data?.party;

@@ -12,8 +12,8 @@ export function localPose(game) {
   const p = game.player;
   const kind = p.action?.type;
   return readPose({ x: p.fx, y: p.fy, dx: p.facing?.dx, dy: p.facing?.dy,
-    activity: p.isMoving ? 'walk' : game.casting || game._attackMotion ? 'fight' :
-      activity[kind] || (GATHER_SKILL[kind] ? 'gather' : 'idle') });
+    country: game.world?.country, activity: p.isMoving ? 'walk' : game.casting || game._attackMotion ? 'fight' :
+      activity[kind] || (GATHER_SKILL[kind] ? 'gather' : 'idle') }, true);
 }
 
 // Keep a stable display object per visitor. The minimap and the renderer
@@ -48,6 +48,8 @@ export class SharedIsland {
     this.generation = 0;
     this.social = {};
     this.showOutfit = false;this.cue=0;
+    this.country = game.world?.country || null;
+    this.countryMaps = false;
     this.tick = () => this.update(Date.now());
   }
 
@@ -91,9 +93,20 @@ export class SharedIsland {
   }
   approach(id) {
     const peer = this.peers.get(id);
-    return !!peer && !this.hiddenPeers.has(id) && approachPlayer(this.game, { x: peer.tx, y: peer.ty });
+    return !!peer && this.country === (this.game.world?.country || null) &&
+      !this.hiddenPeers.has(id) && approachPlayer(this.game, { x: peer.tx, y: peer.ty });
+  }
+  changedMap() {
+    const country = this.game.world?.country || null;
+    if (this.country === country) return;
+    this.country = country;
+    this.peers.clear();
+    this.queued = this.previous = '';
+    this.cue = this.emoteUntil = 0;
+    this.refresh();
   }
   visible() {
+    if (this.country !== (this.game.world?.country || null)) return [];
     if (this.peers.size) {
       const now = Date.now();
       for (const peer of this.shown) sample(peer, now);
@@ -166,6 +179,7 @@ export class SharedIsland {
     ++this.generation;
     const socket = this.socket;
     this.socket = this.cls = this.id = null;
+    this.countryMaps = false;
     this.peers.clear();
     this.shown = [];
     this.population = this.emoteUntil = this.lastPing = 0;
@@ -198,6 +212,7 @@ export class SharedIsland {
   }
   update(now) {
     if (this.state === 'off' || this.state === 'error') return;
+    this.changedMap();
     if (!this.ready()) {
       if (this.cls) this.disconnect();
       this.setState('retrying', navigator.onLine === false ? 'Offline. Waiting for a connection.' : 'Sharing paused until you return to the island.');
@@ -210,6 +225,7 @@ export class SharedIsland {
     }
     if (now - this.lastReply > 16000) return this.retry();
     if (this.state !== 'online' || this.socket.readyState !== 1 || this.socket.bufferedAmount > 2048) return;
+    if (this.country && !this.countryMaps) return this.leave('Return to Singapore to use this version of Shared island.');
     const pose = localPose(this.game);
     if (!pose) return;
     if (this.game.pvpScene?.format === 'island-raid') pose.activity = 'fight';
@@ -267,6 +283,7 @@ export class SharedIsland {
           return;
         }
         if (msg?.type === 'welcome') {
+          this.countryMaps = msg.countryMaps === true;
           this.id = msg.id;
           this.failures = 0;
           this.population = msg.count;
@@ -285,7 +302,8 @@ export class SharedIsland {
   }
   receive(player, now) {
     const pose = readPose(player,true);
-    if (!pose || player.id === this.id || !/^[a-f0-9]{24}$/.test(player.id) ||
+    if (!pose || (pose.country || null) !== (this.game.world?.country || null) ||
+        player.id === this.id || !/^[a-f0-9]{24}$/.test(player.id) ||
         !validNickname(player.name) || !Object.hasOwn(CLASS_BY_ID, player.cls)) return;
     const { id, name, cls } = player;
     const existing = this.peers.get(id);

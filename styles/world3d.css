@@ -209,6 +209,24 @@ body:not(.account-required) #splash.ready .launch-view {
   color:#192c32; background:#ffdfa4; border-color:#fff3bd; box-shadow:inset 0 -2px #ba6d3f4a;
 }
 #splash .launch-view button:focus-visible { outline:3px solid #84f8e6;outline-offset:3px; }
+#splash .launch-together { display:none; }
+body:not(.account-required) #splash.ready .launch-together {
+  box-sizing:border-box; display:flex; align-items:center; justify-content:center;
+  gap:10px; margin:8px auto 0; padding:6px 12px; width:min(100%,422px);
+  border:2px solid #152634; border-radius:16px;
+  box-shadow:0 3px 0 #1024339f, inset 0 2px #edfffb;
+  background:linear-gradient(#dcfbee,#a0e8c6); color:#14313b;
+  text-align:left; text-shadow:none; text-decoration:none;
+  font:950 clamp(17px,1.3vw,20px)/1.15 var(--font);
+  cursor:pointer; touch-action:manipulation;
+}
+#splash .launch-together small { display:block; margin-top:2px; font:800 14px/1.22 var(--font); }
+#splash .launch-together img { flex:none; object-fit:contain; }
+#splash .launch-together:hover { filter:brightness(1.06); }
+#splash .launch-together:focus-visible { outline:3px solid #ffe8a5; outline-offset:3px; }
+body:not(.account-required) #splash.ready .splash-inner:has(.launch-together) {
+  max-height:100%; overflow-y:auto; scrollbar-width:thin;
+}
 #splash.ready #view-note:not([hidden]) {
   display:block; text-align:center; margin:5px auto 0; padding:4px 8px;
   color:#fff2ca; font:800 15px/1.3 var(--font); background:#102734de; border-radius:10px;

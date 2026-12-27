@@ -91,7 +91,7 @@ export class IslandHall extends DurableObject {
     this.ctx.acceptWebSocket(ws);
     this.register(ws, me);
     ws.serializeAttachment(me);
-    this.send(id, { type: 'welcome', id, count: this.channels.get(channel).size });
+    this.send(id, { type: 'welcome', id, count: this.channels.get(channel).size, countryMaps: true });
     this.count(channel);
     this.coop.join(me);
     for (const app of Object.values(this.apps)) app.join?.(me);

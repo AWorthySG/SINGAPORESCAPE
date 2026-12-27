@@ -66,7 +66,14 @@ export class Input {
 
     // Only count fingers that began on this canvas. The joystick and a
     // held skill button are independent, even during a pinch on the world.
-    let pair = null, pending = null, timer = null;
+    let pair = null, pending = null, timer = null, looking = null, steering = null;
+    const fieldTouches = e => Array.from(e.targetTouches || e.touches || [])
+      .filter(t => t.identifier !== steering);
+    const stopLook = () => {
+      looking?.view.release?.();
+      pair?.view?.release?.();
+      looking = pair = null;
+    };
     const forget = () => {
       if (timer != null) clearGameTimer(timer);
       timer = pending = null;
@@ -77,46 +84,59 @@ export class Input {
       if (saved && this.touchId === saved.id && this.cameraGesture?.() === saved.view)
         this.handlers.left?.(saved.x, saved.y, { type: 'touchstart' });
     };
-    const position = (touches) => {
+    const position = (touches, view) => {
       const a = touches[0], b = touches[1];
       return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2,
         span: Math.max(24, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
-        first: a.identifier, second: b.identifier };
+        first: a.identifier, second: b.identifier, view };
     };
     canvas.addEventListener('touchstart', (e) => {
-      const touch = e.changedTouches?.[0] || e.targetTouches?.[0] || e.touches[0];
+      const touches = fieldTouches(e);
+      const touch = e.changedTouches?.[0] || touches[0];
       if (!touch) return;
       const view = this.cameraGesture?.();
       if (this.touchId != null) this.handlers.contact?.('touchcancel', this.mx, this.my);
       forget();
       this._touchAt = e.timeStamp;
-      if (pair || (view && e.targetTouches?.length >= 2)) {
+      if (pair || (view && touches.length >= 2)) {
         this.touchId = null;
-        pair = e.targetTouches.length === 2 ? position(e.targetTouches) : {};
+        stopLook();
+        pair = touches.length === 2 ? position(touches, view) : {view};
         return;
       }
       this.touchId = touch.identifier;
       this._setMouse(touch);
-      if (view && e.targetTouches?.length === 1 && e.touches.length === 1) {
-        // A brief chord window keeps the first pinch finger from attacking
-        // an enemy, cancelling an action or walking off a gathering node.
-        // A quick release or an aiming drag dispatches immediately.
-        pending = { x: this.mx, y: this.my, id: touch.identifier, view };
-        timer = setGameTimeout(tap, 84);
+      if (view && touches.length === 1) {
+        // Capture the original hit, even if the player moves under the other
+        // thumb. Empty ground stays uncommitted until lift or an actual drag.
+        const ground = this.openGround?.(this.mx, this.my) === true;
+        pending = { x: this.mx, y: this.my, cx: touch.clientX, cy: touch.clientY,
+          id: touch.identifier, view, ground };
+        if (!ground) timer = setGameTimeout(tap, 84);
       } else this.handlers.left?.(this.mx, this.my, e);
     }, { passive: true });
 
     // Match the finger which started on the world, independent of a thumb
     // holding the joystick or a combat button. Never block page scrolling.
     const contact = event => {
+      const moving = event.type === 'touchmove';
+      if (steering != null) {
+        const thumb = Array.from(event.changedTouches).find(t => t.identifier === steering);
+        if (thumb) {
+          this._touchAt = event.timeStamp;
+          // A second thumb can hold a skill to aim without dropping movement.
+          if (moving && this.canSteer?.()) this.pad?.groundMove?.(thumb);
+          else { this.pad?.groundEnd?.(); steering = null; }
+        }
+      }
       if (pair) {
-        const list = event.targetTouches;
+        const list = fieldTouches(event);
         const view = this.cameraGesture?.();
         this._touchAt = event.timeStamp;
-        if (!list?.length) pair = null;
-        else if (list.length !== 2 || !view) pair = {};
+        if (!list.length) stopLook();
+        else if (list.length !== 2 || !view || pair.view !== view) pair = {view: pair.view};
         else {
-          const next = position(list);
+          const next = position(list, view);
           if (pair.first === next.first && pair.second === next.second && event.type === 'touchmove') {
             view.transform(next.x - pair.x, next.y - pair.y, pair.span / next.span);
           }
@@ -128,10 +148,43 @@ export class Input {
       for (let i = 0; i < event.changedTouches.length; i++) {
         const touch = event.changedTouches[i];
         if (touch.identifier !== this.touchId) continue;
-        const end = event.type !== 'touchmove';
+        const end = !moving;
+        if (looking) {
+          if (end || this.cameraGesture?.() !== looking.view) {
+            this._touchAt = event.timeStamp;
+            this.touchId = null;
+            stopLook();
+          } else {
+            looking.view.transform(touch.clientX - looking.x, touch.clientY - looking.y, 1);
+            looking.x = touch.clientX;
+            looking.y = touch.clientY;
+          }
+          return;
+        }
         if (pending) {
-          if (event.type === 'touchcancel') forget();
-          else if (end || Math.hypot(touch.clientX - this._clientX, touch.clientY - this._clientY) > 6) tap();
+          const { view, ground, cx, cy } = pending;
+          const dx = touch.clientX - cx, dy = touch.clientY - cy;
+          const dragged = Math.hypot(dx, dy) >= (ground ? 9 : 6);
+          if (event.type === 'touchcancel' || view !== this.cameraGesture?.()) {
+            forget(); this.touchId = null; this._touchAt = event.timeStamp; return;
+          }
+          if (ground && dragged) {
+            // Never turn a completed swipe into an accidental walk.
+            if (end) { forget(); this.touchId = null; this._touchAt = event.timeStamp; return; }
+            if (steering == null && this.pad?.startGroundStick?.(cx, cy)) {
+              steering = this.touchId; this.touchId = null;
+              forget();
+              this.pad.groundMove(touch);
+              return;
+            }
+            if (this.canLook?.()) {
+              forget();
+              looking = { view, x: touch.clientX, y: touch.clientY };
+              view.transform(dx, dy, 1);
+              return;
+            }
+          }
+          if (end || dragged) tap();
           else continue;
         }
         if (end) {
@@ -148,11 +201,18 @@ export class Input {
     for (const type of ['touchmove', 'touchend', 'touchcancel']) {
       canvas.addEventListener(type, contact, { passive: true });
     }
-    window.addEventListener('blur', () => {
-      forget(); pair = null;
+    this.cancelWorldTouches = () => {
+      forget(); stopLook();
+      if (steering != null) this.pad?.groundEnd?.();
+      if (this.touchId != null) this.handlers.contact?.('touchcancel', this.mx, this.my);
+      steering = null;
       this.touchId = this._rect = null;
       this._pendingMove = false;
-    });
+    };
+    window.addEventListener('blur', this.cancelWorldTouches);
+    window.addEventListener('pagehide', this.cancelWorldTouches);
+    window.addEventListener('orientationchange', this.cancelWorldTouches);
+    window.document?.addEventListener?.('visibilitychange', () => { if (document.hidden) this.cancelWorldTouches(); });
     window.addEventListener('focus', invalidate);
 
     window.addEventListener('keydown', (e) => {

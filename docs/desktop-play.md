@@ -4,7 +4,9 @@ Open **Settings → Display** for desktop tools. Layout and display preferences 
 
 ## 3D camera
 
-Choose **3D** beside the minimap, or **Settings → Display → Play this character in 3D**. Drag the camera control or hold the middle mouse button and drag to turn and tilt. Use the wheel to zoom. On a touchscreen, turn with two fingers and pinch to zoom. The camera menu includes Explore, Street, Follow, Battle and the **3D player guide**.
+Choose **3D** beside the minimap, or **Settings → Display → Play this character in 3D**. Drag open ground, the camera control or the middle mouse button to turn and tilt. Scroll or pinch to zoom. In 2.5D, release a drag to look back at your character. The camera menu includes Explore, Street, Follow, Battle and the **3D player guide**.
+
+Click open ground to move. Click at your feet or press **Esc** to stop the route. Steer with **WASD** or arrows. Click once to select and double-click the same target to attack, talk or gather. See the [controls and cross-play guide](hybrid-play.md) for touch controls.
 
 Press **O** to take a picture. While standing still outside combat, choose **Pose**, turn your character and slide to a moment in a gesture or unlocked skill. Choose a plain photo or postcard, then **Done → Snap**. The world continues running.
 
@@ -28,11 +30,11 @@ Click **Buffs** on the HUD to see each active bonus, its effect and its time rem
 
 Press **Shift+P**, click the friend icon by the minimap or choose **Settings → Display → Shared island**. Pick **Public** or **By code**, choose a nickname and click **Join island**. Sharing is off when you start the game. Closing the panel keeps you on the island. **Leave** ends sharing.
 
-For a private meetup, create an eight-character code, select a station such as Mayflower and use **Copy link**. Anyone with the link can use the code. Each friend signs in, chooses a nickname and joins separately. **Ride** spends the regular MRT fare. If you are fighting or training automatically, finish or pause first.
+For a private meetup, create an eight-character code, choose a Singapore station or a town on your current overseas map and use **Copy link**. Anyone with the link can use the code. Each friend signs in, chooses a nickname and joins separately. **Ride** spends the regular MRT fare. **Walk to town** routes you within Malaysia or Indonesia. If you are fighting or training automatically, finish or pause first.
 
 Each island holds up to 48 players. Within 32 tiles, other players see your nickname, class, activity, position and reactions. Mint dots on the minimap mark nearby players. Right-click or Shift-click someone, or select their name in the panel. **Go to** walks to a safe spot near their last shared position. Press **Esc** to close the panel and **Esc** again to cancel a walk. **Mute** hides that visitor on your screen for this page session. They can still see you while you share.
 
-Hiding the game or entering the Arena pauses sharing. Visitors appear in their class gear by default. Enable **Show my outfit and moves in 3D** to show nearby players your equipped designs and skill animations for this session. Normal world monsters and gathering nodes remain independent. To fight another player, use Live Arena.
+Hiding the game or entering the Arena pauses sharing. Visitors appear in their class gear by default. Enable **Show my gear and skills** to show nearby players your equipped designs and skill animations for this session in either view. Normal world monsters and gathering nodes remain independent. To fight another player, use Live Arena.
 
 The optional [Windows and Mac launchers](../desktop/README.md) open the live game in a browser window.
 

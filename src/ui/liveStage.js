@@ -1051,7 +1051,7 @@ export function mountLiveStage(canvas, seat, users = [], arena3D) {
     img.src = titleArtSrc(slot);
     return img;
   });
-  let painted = -1, closed = false, actors, art, flatOnly = false;
+  let painted = -1, closed = false, actors, art, failedView;
   const track = {};
   function update(state, now, input) {
     if (closed || !ctx) return;
@@ -1147,13 +1147,14 @@ export function mountLiveStage(canvas, seat, users = [], arena3D) {
       scene.sort((a, b) => a.y - b.y);
     }
     let layer = null;
-    if (!flatOnly && arena3D) {
+    const paint3d = arena3D?.();
+    if (paint3d && paint3d !== failedView) {
       try {
-        layer = arena3D()?.({ actors, fighters, scene, now, calm, detail, events, projectiles,
+        layer = paint3d({ actors, fighters, scene, now, calm, detail, events, projectiles,
           w: VW, h: VH, sx: SX, sy: SY, ox: OX, oy: OY + FEET, resolution });
       } catch (error) {
         // The live match, inputs and network clock continue on a lost context.
-        flatOnly = true;
+        failedView = paint3d;
         console.warn('Match rendering continued in 2.5D', error);
       }
     }

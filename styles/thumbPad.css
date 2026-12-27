@@ -181,6 +181,23 @@
     box-shadow: inset 0 0 0 2px #fff9, 0 3px 5px #1c373b66;
   }
   #game-root #joystick.active { border-color: #fff3cf; }
+  #game-root #joystick .stick-bearing {
+    display:none; position:absolute; inset:-8px; pointer-events:none;
+    border-radius:50%; transform-origin:center; color:#c9fff5;
+  }
+  #game-root #joystick.steering .stick-bearing {
+    display:block;
+    background:conic-gradient(from -42deg, transparent, #a1ffe86b 42deg, transparent 84deg);
+    mask-image:radial-gradient(circle, transparent 49%, black 51%);
+  }
+  #game-root #joystick.running .stick-bearing { color:#ffe899; }
+  #game-root #joystick .stick-bearing::before, #game-root #joystick.running .stick-bearing::after {
+    content:""; position:absolute; left:50%; top:2%; width:19%; height:12%;
+    transform:translateX(-50%); background:currentColor;
+    clip-path:polygon(50% 0, 100% 78%, 88% 100%, 50% 53%, 12% 100%, 0 78%);
+  }
+  #game-root #joystick.running .stick-bearing::after { top:9%; }
+  #game-root #joystick.running { border-color:#ffe8a2; box-shadow:0 0 0 3px #2436446b, inset 0 0 0 3px #ffd87b50; }
 }
 
 @media (pointer: coarse) and (orientation: landscape) {

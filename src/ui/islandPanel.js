@@ -5,6 +5,7 @@ import { CLASS_BY_ID } from '../data/classes.js';
 import { ISLAND_RANGE, validChannel, validNickname } from '../arena/islandProtocol.js';
 import { keyOwner } from '../data/keyboard.js';
 import { MRT_FARE } from '../data/transport.js';
+import { meetingPlace } from '../game/islandTravel.js';
 import { drawIslandSticker } from '../render/islandPlayers.js';
 import { heroArtSrc } from '../render/sprites.js';
 import { keyboardBlocked } from './keyboard.js';
@@ -49,6 +50,11 @@ function createPanel() {
       <button data-tab="guild" aria-pressed="false">Guild</button>
     </nav>
     <div class="is-content is-people">
+      <section class="is-views" aria-label="Play together">
+        <div><strong>One island, both views</strong>
+          <small>Switch cameras here. Your character and party stay together.</small></div>
+        <button class="is-camera" type="button">Try 3D</button>
+      </section>
       <section class="is-invite" hidden>
         <div class="is-row">
           <div class="is-flex"><small>Meeting invite</small><strong></strong></div>
@@ -73,7 +79,7 @@ function createPanel() {
           aria-describedby="island-name-hint" autocorrect="off">
         <small id="island-name-hint">3–16 letters, numbers or spaces. Start with a letter.</small>
         <button type="submit" class="is-primary">Join island</button>
-        <small>Join to form a party, battle bosses, trade items and coins or manage a guild.</small>
+        <small>Choose the same island and meeting point as your friends. Select a nearby player to invite them to a party or trade.</small>
       </form>
       <div class="is-session" hidden>
         <div class="is-row">
@@ -83,7 +89,7 @@ function createPanel() {
         <p class="is-connection" role="status"></p>
         <section class="is-live" hidden>
           <label class="is-costume"><input type="checkbox" class="is-wear">
-            <span>Show my outfit and moves in 3D<small>Nearby players can see equipped designs and skill motions until you leave.</small></span>
+            <span>Show my gear and skills<small>Nearby players in both views can see your equipped designs and moves until you leave.</small></span>
           </label>
           <div class="is-switch">
             <button class="is-chat">Friends</button>
@@ -199,6 +205,15 @@ export function installIslandPanel(ui, island) {
   const rally = find('select'), link = find('.is-link'), feedback = find('.is-feedback');
   const muted = find('.is-muted'), list = find('.is-peers'), game = ui.game;
   const outfits=nearbyPortrait(game,find('.is-neighbour'));
+  const camera = find('.is-camera');
+  camera.onclick = () => ui.setWorldView(!game.camera.view3d);
+  ui.refreshIslandCamera = (three, busy) => {
+    camera.disabled = busy;
+    camera.textContent = busy ? 'Loading…' : three ? 'Use 2.5D' : 'Use 3D';
+    if (!panel.hidden && !busy) refresh();
+  };
+  camera.hidden = !ui.setWorldView;
+  camera.textContent = game.camera?.view3d ? 'Use 2.5D' : 'Use 3D';
   island.listen?.('wardrobe',id=>outfits.refresh(id));
   const costumes=find('.is-wear');
   costumes.onchange=()=>island.shareOutfit(costumes.checked);
@@ -220,11 +235,24 @@ export function installIslandPanel(ui, island) {
     find('.is-private').hidden = !byCode;
     if (byCode && !code.value) code.value = island.newChannel();
     find('.is-privacy').textContent = (byCode ? 'Players with this code' : 'Anyone on the public island') +
-      ' within ' + ISLAND_RANGE + ' tiles can see your nickname, class, activity, in-game position and reactions while you share.';
+      ' within ' + ISLAND_RANGE + ' tiles on your map can see your nickname, class, activity, position and reactions. Sharing continues when you change countries.';
     find('.is-rally small').textContent = byCode ? 'Anyone with the link gets the island code and meeting point.'
       : 'The link shares this meeting point on the public island.';
     link.hidden = true;
     notice('');
+  }
+
+  let rallyWorld;
+  function fillMeetups() {
+    if (rallyWorld === game.world) return;
+    rallyWorld = game.world;
+    link.hidden = true;
+    rally.replaceChildren();
+    for (const place of island.rallies()) rally.add(new Option(place.name, place.id));
+    rally.value = island.rallyId;
+    if (rally.selectedIndex < 0) rally.selectedIndex = 0;
+    find('.is-rally h3').textContent = game.world.country ? 'Meet in ' + game.world.country : 'Meet at a Singapore station';
+    find('.is-travel').textContent = game.world.country ? 'Walk to town' : 'Ride · ' + MRT_FARE + ' coins';
   }
 
   function prepareChannel() {
@@ -256,7 +284,7 @@ export function installIslandPanel(ui, island) {
       setMode(!!code.value);
     }
     island.rallyId = place.id;
-    rally.value = place.id;
+    if ((game.world.country || 'Singapore') === place.country) rally.value = place.id;
     link.hidden = true;
     invite.applied = true;
     refresh();
@@ -297,6 +325,7 @@ export function installIslandPanel(ui, island) {
     else toggle.removeAttribute('aria-keyshortcuts');
     if (panel.hidden) return;
     if (blocked()) return close(false);
+    fillMeetups();
     find('kbd').hidden = !hasShortcut();
     form.hidden = !off;
     find('.is-session').hidden = off;
@@ -304,7 +333,8 @@ export function installIslandPanel(ui, island) {
     costumes.checked=!!island.showOutfit;
     find('.is-leave').textContent = island.state === 'error' ? 'Back' : 'Leave';
     find('.is-me').textContent = island.name;
-    find('.is-channel').textContent = (online ? 'Sharing · ' : '') +
+    const country = game.world.country || 'Singapore';
+    find('.is-channel').textContent = country + ' · ' +
       (island.channel === 'public' ? 'Public island' : 'Code ' + island.channel);
     if (invite) {
       const prompt = find('.is-invite p');
@@ -312,8 +342,11 @@ export function installIslandPanel(ui, island) {
       switchButton.hidden = !!invite.applied;
       switchButton.textContent = off ? 'Use invite' : 'Leave & switch';
       const channel = invite.channel === 'public' ? 'the public island' : 'island ' + invite.channel;
+      const instruction = invite.place.country !== country
+        ? 'Travel to ' + invite.place.country + ' from the Map first. Your meeting point will be waiting.'
+        : 'Choose ' + (game.world.country ? 'Walk to town' : 'Ride') + ' below when you’re ready to travel.';
       prompt.textContent = invite.applied
-        ? (off ? 'Join ' + channel + ' to share. ' : '') + 'Choose Ride below when you’re ready to travel.'
+        ? (off ? 'Join ' + channel + ' to share. ' : '') + instruction
         : 'This invite is for ' + channel + '. ' + (off ? 'Apply it before joining.' : 'Switching ends your current session.');
     }
     const status = find('.is-connection');
@@ -345,11 +378,7 @@ export function installIslandPanel(ui, island) {
       name.value = island.name || '';
       code.value = island.channel === 'public' ? '' : island.channel;
       setMode(!!code.value);
-      if (!rally.options.length) {
-        for (const place of island.rallies()) rally.add(new Option(place.name, place.id));
-        rally.value = island.rallyId;
-        if (rally.selectedIndex < 0) rally.selectedIndex = 0;
-      }
+      fillMeetups();
       panel.hidden = false;
       if (id == null) social.reopen();
       toggle.setAttribute('aria-expanded', 'true');
@@ -395,13 +424,13 @@ export function installIslandPanel(ui, island) {
   }
   ui.offerIslandRally = (channel, id) => {
     if (!validChannel(channel)) return false;
-    const place = island.rallies().find(stop => stop.id === id);
+    const place = meetingPlace(game, id);
     if (!place || blocked()) return false;
     open();
     social.show('people');
     invite = { channel, place };
     find('.is-invite').hidden = false;
-    find('.is-invite strong').textContent = place.name;
+    find('.is-invite strong').textContent = place.name + ' · ' + place.country;
     find('.is-content').scrollTop = 0;
     if (island.state === 'off' || island.channel === channel) applyInvite();
     else refresh();

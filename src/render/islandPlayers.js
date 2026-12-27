@@ -4,8 +4,9 @@ import { TILE, TICK_MS } from '../config.js';
 import { REACTIONS } from '../arena/islandProtocol.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { canDualWield, starterOffhand } from '../game/equipment.js';
+import { sharedAppearance, sharedMove } from '../game/islandOutfit.js';
 import { onGround, TURN_MS } from '../game/character.js';
-import { HERO_CLIPS, attachFishing, blendHeroFrame, drawFishingGear, sampleHeroClip, weaponClipId } from './heroanim.js';
+import { HERO_CLIPS, attachFishing, blendHeroFrame, drawFishingGear, sampleActiveSkill, sampleHeroClip, weaponClipId } from './heroanim.js';
 import { drawPlayer } from './sprites.js';
 import { drawRide, hasCab, rideHeight } from './vehicleRide.js';
 import { vehiclePassive } from '../data/abilities.js';
@@ -24,15 +25,18 @@ function newAvatar(p, time) {
   const weaponId = starterWeapon(p.cls), dualWield = canDualWield(weaponId, p.cls);
   const offhandWeaponId = dualWield ? starterOffhand(p.cls) : null;
   const cls = CLASS_BY_ID[p.cls];
+  const look = sharedAppearance(p);
+  const gear = look?.gear || { weaponId, offhandWeaponId, dualWield, hasWeapon: !!weaponId };
   return {
-    id: p.id, blend: {}, body: {}, label: {}, transform: {}, time, age: 0,
+    id: p.id, visual: p.visual, blend: {}, body: {}, label: {}, transform: {}, time, age: 0,
     // People already standing at a busy stop should breathe independently.
     idleOffset: parseInt(String(p.id).slice(0, 4), 16) || 0,
     opts: {
-      jobClass: p.cls, entity: {}, weaponType: cls.style, hasWeapon: !!weaponId, weaponId, offhandWeaponId, dualWield,
+      jobClass: p.cls, entity: {}, weaponType: cls.style, ...gear,
+      costume: look?.outfit, outfitClass: look?.outfitClass, weaponTint: look?.weaponTint,
       facing: {}, fx: p.dx < 0 ? -1 : 1, hurt: 0, finish: {}, gait: { phase: 0, move: 0, turn: 0, run: false },
     },
-    clip: { jobClass: p.cls, weapon: cls.weapon, dual: dualWield, offhand: offhandWeaponId },
+    clip: { jobClass: p.cls, weapon: look?.weapon || cls.weapon, dual: gear.dualWield, offhand: gear.offhandWeaponId },
   };
 }
 
@@ -51,13 +55,19 @@ function fishingFrame(s) {
   });
 }
 
-function motion(s) {
+function motion(s, p) {
   const { opts, clip, age, activity } = s;
   const work = Object.hasOwn(WORK, activity) && WORK[activity];
   clip.tool = work ? work[1] : null;
   clip.kind = work ? 'skill' : activity === 'fight' ? 'combat' : 'pose';
   if (activity === 'fish') return fishingFrame(s);
   if (work) return sampleHeroClip(work[0], (age % TICK_MS) / TICK_MS, clip);
+  const move = sharedMove(p);
+  if (move) {
+    const frame = sampleActiveSkill(move.skill.id, move.u, clip);
+    frame.look = { facing: opts.facing, faceX: opts.fx, elevation: opts.facing.dy * .7 };
+    return frame;
+  }
   if (activity === 'fight') {
     const serial = Math.floor(age / 900);
     const id = weaponClipId(clip.weapon, clip.dual, serial);
@@ -103,7 +113,7 @@ function update(s, p, frame) {
   opts.light = light;
   opts.calm = s.clip.calm = calm;
   opts.low = s.clip.low = trim;
-  opts.anim = blendHeroFrame(s.blend, motion(s), time);
+  opts.anim = blendHeroFrame(s.blend, motion(s, p), time);
   opts.swingK = opts.anim.kind === 'combat' ? opts.anim.u : -1;
   s.mounted = opts.anim.kind !== 'skill' && !!vehiclePassive(p.cls);
   s.cab = s.mounted && hasCab(p.cls);
@@ -151,7 +161,7 @@ export class IslandPlayers {
       const cy = onGround(point).y - oy;
       if (cy < -64 || cy > vh + 100 || (pj && rowBoxOff(pj, cy + 12, cx - 80, cy - 100, cx + 80, cy + 64))) continue;
       let s = this.actors.get(p.id);
-      if (!s || s.opts.jobClass !== p.cls) {
+      if (!s || s.opts.jobClass !== p.cls || s.visual !== p.visual) {
         s = newAvatar(p, frame.time);
         this.actors.set(p.id, s);
       }

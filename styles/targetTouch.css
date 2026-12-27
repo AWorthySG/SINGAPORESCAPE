@@ -11,6 +11,18 @@
   z-index: 29;
   pointer-events: none;
 }
+#game-root .touch-pick-ring.tt-blocked {
+  border-color: #ffc9b7;
+  background: #411f30a1;
+}
+#game-root .touch-pick-ring.tt-blocked::before {
+  content: '';
+  position: absolute;
+  inset: 46% 12%;
+  background: #ffdbb6;
+  border-radius: 6px;
+  transform: rotate(-45deg);
+}
 #game-root .touch-pick {
   --tt-left: calc(8px + var(--sa-l, 0px));
   --tt-right: calc(8px + var(--sa-r, 0px));

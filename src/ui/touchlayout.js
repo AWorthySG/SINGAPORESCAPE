@@ -12,13 +12,15 @@ const limits = { stick: [72, 144], quick: [44, 68] };
 const clamp = (value, min, max, fallback) => Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value))) : fallback;
 const preferences = (layout) => ({
   leftHanded: layout?.leftHanded === true,
-  tapToMove: layout?.tapToMove === true,
+  tapToMove: layout?.tapToMove !== false,
+  ...(layout?.freeLook === false ? { freeLook: false } : {}),
+  ...(layout?.doubleAction === false ? { doubleAction: false } : {}),
   ...(layout?.lockBoss === true ? { lockBoss: true } : {}),
   ...(layout?.fixedStick === true ? { fixedStick: true } : {}),
   ...(layout?.followCombat === false ? { followCombat: false } : {}),
   combatLift: clamp(layout?.combatLift, 0, 112, 0),
-  sensitivity: clamp(layout?.sensitivity, 65, 160, 100),
-  deadZone: clamp(layout?.deadZone, 4, 30, 12),
+  sensitivity: clamp(layout?.sensitivity, 65, 160, 110),
+  deadZone: clamp(layout?.deadZone, 4, 30, 10),
 });
 
 export function readTouchLayouts(value) {
@@ -213,7 +215,9 @@ export function installTouchLayout(ui) {
         panel.innerHTML = `<div class="field-actions layout-orientation"><button type="button">Portrait</button><button type="button">Landscape</button></div>
           <div class="field-actions layout-hands"><button type="button">Right-handed</button><button type="button">Left-handed</button></div>
           <p>Steer with your ${options.leftHanded ? 'right' : 'left'} thumb. Tap a target with your other thumb, then use Attack or Interact.</p>
-          <label class="layout-move"><input type="checkbox" ${options.tapToMove ? 'checked' : ''}> Tap empty ground to walk</label>
+          <label class="layout-move"><input type="checkbox" ${options.tapToMove ? 'checked' : ''}> Tap ground to run there</label>
+          <label class="layout-move"><input type="checkbox" class="layout-look" ${options.freeLook !== false ? 'checked' : ''}> Drag open ground to look around</label>
+          <label class="layout-move"><input type="checkbox" class="layout-act" ${options.doubleAction !== false ? 'checked' : ''}> Double-tap to attack or interact</label>
           <label class="layout-move"><input type="checkbox" class="layout-floating" ${options.fixedStick ? '' : 'checked'}> Centre the joystick under my thumb</label>
           <label class="layout-move"><input type="checkbox" class="layout-boss" ${options.lockBoss ? 'checked' : ''}> Lock selected bosses while moving and attacking</label>
           <label class="layout-move"><input type="checkbox" class="layout-camera" ${options.followCombat === false ? '' : 'checked'}> Follow combat targets and widen the view for bosses</label>
@@ -230,7 +234,7 @@ export function installTouchLayout(ui) {
             <fieldset class="layout-feel"><legend>Joystick response</legend>
               <label>Sensitivity <input type="range" min="65" max="160" step="5" data-setting="sensitivity"><output></output></label>
               <label>Dead zone <input type="range" min="4" max="30" data-setting="deadZone"><output></output></label>
-              <small>Higher sensitivity reaches full speed sooner. A larger dead zone ignores small thumb movements.</small>
+              <small>Push lightly to walk, farther to run. With a floating stick, drag open ground near it to steer. Pinch the world to zoom.</small>
             </fieldset>
           </div>
           <div class="field-actions"><button type="button" class="field-primary">Save ${mode} layout</button><button type="button" class="layout-reset">Reset ${mode}</button></div>`;
@@ -249,6 +253,8 @@ export function installTouchLayout(ui) {
         }
         const fields = panel.querySelector('.layout-fields');
         panel.querySelector('.layout-move input').onchange = e => { options.tapToMove = e.target.checked; };
+        panel.querySelector('.layout-look').onchange = e => { options.freeLook = e.target.checked; };
+        panel.querySelector('.layout-act').onchange = e => { options.doubleAction = e.target.checked; };
         panel.querySelector('.layout-floating').onchange = e => { options.fixedStick = !e.target.checked; };
         panel.querySelector('.layout-boss').onchange = e => { options.lockBoss = e.target.checked; };
         panel.querySelector('.layout-camera').onchange = e => { options.followCombat = e.target.checked; };

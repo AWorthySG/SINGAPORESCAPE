@@ -3,6 +3,7 @@
 //   node tools/build-site.mjs              build _site/ (downloads esbuild once via npx)
 //   node tools/build-site.mjs --out dir    build somewhere else
 //   node tools/build-site.mjs --static-3d --out dir    browser saves, static files only
+//   node tools/build-site.mjs --online --out dir       shared account site for static hosting
 //   node tools/build-site.mjs --no-assets  leave assets/ out (quick checks, tests)
 //
 // The source stays plain ES modules: `npm start`, the tests and editing all use
@@ -142,7 +143,7 @@ function browserPage(html) {
     .replace('Explore the A-Worthy World, any way you like.', '3D edition · Saves in this browser');
 }
 
-function buildPreview(out, dir, sharedEntry = '') {
+function buildPreview(out, dir, sharedEntry = '', browser3D = false) {
   const tag = `<script type="module" src="../src/${dir}/main.js"></script>`;
   let html = readFileSync(join(ROOT, dir, 'index.html'), 'utf8');
   if (!html.includes(tag)) throw new Error(`${dir}/index.html has no ${tag}`);
@@ -161,13 +162,14 @@ function buildPreview(out, dir, sharedEntry = '') {
     for (const file of ['markers.css', 'opening.webp']) cpSync(join(ROOT, dir, file), join(out, dir, file));
   }
   if (dir === 'gallery-3d') cpSync(join(ROOT, dir, 'opening.webp'), join(out, dir, 'opening.webp'));
-  if (sharedEntry) html = browserPage(html);
-  else writeFileSync(join(out, dir, file), script);
+  if (browser3D) html = browserPage(html);
+  if (!sharedEntry) writeFileSync(join(out, dir, file), script);
   writeFileSync(join(out, dir, 'index.html'), html.replace(tag, `<script type="module" src="${file}"></script>`));
 }
 
 /** Builds the site into `out` and returns what it wrote (paths relative to `out`). */
-export function buildSite({ out = join(ROOT, '_site'), assets = true, browser3D = false, log = console.log } = {}) {
+export function buildSite({ out = join(ROOT, '_site'), assets = true, browser3D = false, online = false, log = console.log } = {}) {
+  if (online && browser3D) throw new Error('Choose either --online or --static-3d');
   out = resolve(out);
   if (out === resolve(ROOT)) throw new Error('refusing to build into the repository root');
   rmSync(out, { recursive: true, force: true });
@@ -196,9 +198,10 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, browser3D 
   }
   // 1. JavaScript: one entry, split only where the source already loads lazily.
   const meta = join(out, '.esbuild-meta.json');
-  const extras = browser3D ? ['preview-3d', 'gallery-3d'] : [];
+  const sharedPages = browser3D || online;
+  const extras = sharedPages ? ['preview-3d', 'gallery-3d'] : [];
   esbuild(['src/main.js', ...extras.map(dir => 'src/' + dir + '/main.js'),
-    '--bundle', '--format=esm', '--splitting', '--minify', ...(browser3D ? [] : ['--sourcemap']),
+    '--bundle', '--format=esm', '--splitting', '--minify', ...(sharedPages ? [] : ['--sourcemap']),
     '--define:__AWA_BROWSER_3D__=' + browser3D,
     '--define:__AWA_WORKERS__=' + JSON.stringify(workers),
     '--define:__AWA_ISLAND__=' + JSON.stringify(island),
@@ -257,7 +260,16 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, browser3D 
     // and its offline pack use this same selection, including fitted kits.
     const retiredIcon = /[/\\]item-(?:fieldwork_)?[a-z]+_(?:kerambit|parang|toya|chakram|crossbow)(?:_kit)?\.webp$/;
     cpSync(join(ROOT, 'assets'), join(out, 'assets'), { recursive: true, filter: file => !retiredIcon.test(file) });
-    if (!browser3D) packVersion = writeContentPack(out);
+    // Keep optional offline downloads resumable in small parts on the asset host.
+    if (!browser3D) packVersion = writeContentPack(out, online ? 665 * 1024 : undefined);
+  }
+
+  // All three pages reuse the same hashed game data and 3D meshes. Only the
+  // separate offline edition disables account access and multiplayer.
+  for (const dir of extras) {
+    const page = Object.keys(outputs).find(k => outputs[k].entryPoint === 'src/' + dir + '/main.js');
+    if (!page) throw new Error('Missing entry for ' + dir);
+    buildPreview(out, dir, rel(page), browser3D);
   }
 
   if (browser3D) {
@@ -267,12 +279,6 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, browser3D 
     manifest.short_name = 'A-Worthy 3D';
     manifest.shortcuts = manifest.shortcuts.filter(s => /open=(map|skills)$/.test(s.url));
     writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify(manifest));
-    // All three pages reuse the same hashed game data and 3D meshes.
-    for (const dir of extras) {
-      const page = Object.keys(outputs).find(k => outputs[k].entryPoint === 'src/' + dir + '/main.js');
-      if (!page) throw new Error('Missing browser entry for ' + dir);
-      buildPreview(out, dir, rel(page));
-    }
     log(`Static 3D site: ${entry}, ${scripts.length} scripts, ${cssFile}, browser saves`);
     return { entry, eager, scripts, css: cssFile, sheets };
   }
@@ -292,8 +298,10 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, browser3D 
   writeFileSync(join(out, 'sw.js'), sw);
 
   buildPreview(out, 'preview-25d');
-  buildPreview(out, 'preview-3d');
-  buildPreview(out, 'gallery-3d');
+  if (!sharedPages) {
+    buildPreview(out, 'preview-3d');
+    buildPreview(out, 'gallery-3d');
+  }
 
   const size = (f) => readFileSync(join(out, f)).length;
   const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
@@ -306,7 +314,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const at = process.argv.indexOf('--out');
   try {
     buildSite({ out: at > 0 ? process.argv[at + 1] : undefined, assets: !process.argv.includes('--no-assets'),
-      browser3D: process.argv.includes('--static-3d') });
+      browser3D: process.argv.includes('--static-3d'), online: process.argv.includes('--online') });
   } catch (err) {
     console.error(err.message);
     process.exit(1);

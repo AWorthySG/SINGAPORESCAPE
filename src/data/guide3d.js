@@ -2,8 +2,9 @@
 // Last column names an existing panel or camera action. No saved state here.
 export const chapters=[
   {id:'camera',name:'Explore',title:'See your character up close',rows:[
-    ['Move','Click or tap the ground to walk. Use WASD or the thumbstick to steer. Tap a person, object or creature to approach and interact.'],
-    ['Turn and zoom','Hold the middle mouse button and drag, or drag the round camera control beside the minimap. Scroll to zoom. On a touch screen, drag two fingers or pinch.'],
+    ['Move','Tap or click open ground to run there. Follow the gold dots. Tap at your feet to stop a route. Steer with WASD, arrows or the thumbstick. Push lightly to walk or farther to run.'],
+    ['Pick a target','Tap or click once to select. Press twice on the same target to attack, talk or gather. Hold to inspect a group. You can change double taps and ground movement in Settings.'],
+    ['Turn and zoom','Drag open ground to look around. Near the floating stick a swipe steers instead. On a computer you can also drag with the middle button. Scroll or pinch to zoom. In 2.5D, release to look back at your character.'],
     ['Street','For a portrait, choose Street and turn the camera to the front. Clear view lets you see your character through nearby scenery.','street'],
     ['Explore','Look down over the streets to plan a route or find a resource. Reset points the camera north.','explore'],
     ['Follow','The camera turns along a tapped route or towards an opponent. While you steer or aim, you control the angle.','follow'],
@@ -39,7 +40,8 @@ export const chapters=[
     ['Controller or touch','Move with the left stick. A attacks, X and B use skills, Y uses your class art, RB uses the ultimate and LB guards. On touch, drag the stick to move and a skill to aim. Space or Esc pauses.'],
   ]},
   {id:'party',name:'Co-op',title:'Face a boss together',rows:[
-    ['Choose a team','Open Party bosses on the welcome screen or Party boss practice in Combat. Choose a boss and up to four players on one device. Computer allies can fill seats.','party'],
+    ['Play online','On the account site, open Shared island. Join the same channel as your friends. Use Copy link to meet at a station or town. Select a nearby friend and choose Invite to party. Everyone can pick their own camera.','island'],
+    ['Practise on one device','Open Local bosses on the welcome screen or Party boss practice in Combat. Choose a boss and up to four players. Computer allies can fill seats.','party'],
     ['Four actions','Use Attack, Technique, Guard and Aid in that order on each row. Player one uses Q W E R. Player two uses U I O P. Player three uses A S D F. Player four uses J K L and the semicolon key. Controllers use A X B Y.'],
     ['Read the warning','Wait for the guard prompt if the boss has marked you. When Break appears, hit together to interrupt the attack. Use Aid to heal or revive.'],
     ['Pair techniques','Watch the link timer. Have a teammate follow with a compatible technique before the bar empties. Use the replay after the fight to review the timing.'],

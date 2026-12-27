@@ -18,7 +18,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   const cutaway=menu.querySelector('[data-view="sight"]');
   const atLaunch=document.querySelectorAll('#splash [data-world-view]');
   const note=document.getElementById('view-note');
-  let unavailable=false;
+  let unavailable='', rememberChoice=false;
   let last=null;
   function rememberCamera() {
     const view=renderer.three?.view;
@@ -37,16 +37,54 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     for(const el of presets)
       el.setAttribute('aria-pressed',String(el.dataset.camera===renderer.three?.view.mode));
   }
-  game.input.cameraGesture=()=>!ui.modal&&!game.story?.scene&&!game.cine?.held&&!game.pvpScene&&!game.photoMode
-    &&renderer.three?.view;
+  // A brief look around in 2.5D uses the same camera and inverse projection
+  // as the map. On release its existing follow spring recentres the hero.
+  let pan;
+  const glance={
+    transform(dx,dy,factor) {
+      const c=game.camera;
+      if (factor>0 && factor!==1) c.setUserZoom(c.userZoom/factor);
+      pan ??= {x:c.panX,y:c.panY};
+      c.panBy(-dx/c.zoom,-dy/c.zoom,game.world);
+      redraw();
+    },
+    release() {
+      if (!pan) return;
+      game.camera.panX=pan.x;
+      game.camera.panY=pan.y;
+      pan=null;
+      redraw();
+    }
+  };
+  game.input.pad=movepad;
+  game.input.canLook=()=>game.touchControls?.freeLook!==false;
+  game.input.canSteer=()=>!ui.modal&&!game.story?.scene&&!game.cine?.held&&!game.cine?.intro
+    &&!game.pvpScene&&!game.photoMode;
+  game.input.cameraGesture=()=>game.input.canSteer()&&!game.aim&&(renderer.three?.view||glance);
   let wanted=false,loading=false,gesture=null;
+  function matchCamera(button) {
+    button.disabled=loading;
+    button.textContent=loading?'Loading…':renderer.three?'Use 2.5D':'Use 3D';
+    button.title=unavailable || 'Change your view while the battle continues';
+    button.setAttribute('aria-label',button.textContent+' · '+button.title);
+  }
+  // A modal match covers the minimap. Let its own board ask for the
+  // same camera, leaving the match, input bindings and network clock intact.
+  ui.matchCameraButton=()=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='match-camera';
+    button.addEventListener('click',()=>ui.setWorldView(!renderer.three));
+    matchCamera(button);
+    return button;
+  };
   function refresh() {
     markPreset();
     const choice=renderer.three||loading&&wanted?'3d':'2d';
     for(const b of atLaunch) b.setAttribute('aria-pressed',String(b.dataset.worldView===choice));
     if (note) {
       note.hidden=(!loading||!wanted)&&!unavailable;
-      note.textContent=unavailable?'WebGL unavailable. Continuing in 2.5D.':loading?'Preparing the 3D world…':'';
+      note.textContent=unavailable|| (loading?'Preparing the 3D world…':'');
     }
     ui.redrawLaunchPortrait?.();
     // The photo-on stylesheet temporarily hides the whole HUD. Keeping a
@@ -56,6 +94,8 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     launcher.title=renderer.three?'Camera controls · Drag to orbit':'Play in 3D';
     launcher.setAttribute('aria-label',launcher.title);
     launcher.setAttribute('aria-expanded',String(!menu.hidden));
+    ui.refreshIslandCamera?.(!!renderer.three, loading);
+    for (const button of document.querySelectorAll('button.match-camera')) matchCamera(button);
     if (ui.viewSwitch) {
       ui.viewSwitch.disabled=loading;
       ui.viewSwitch.textContent=loading?'Preparing the 3D world…':renderer.three?'Switch to 2.5D':'Play this character in 3D';
@@ -66,6 +106,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     redraw();
   }
   function flat() {
+    game.input.cancelWorldTouches?.();
     if(game.photoMode&&renderer.three)game.photoCamera?.close();
     rememberCamera();
     const previous=renderer.three;
@@ -78,28 +119,45 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   }
   function prefer(on) {
     try { localStorage.setItem(key,on?'3d':'2d'); } catch { /* Session only. */ }
+    // Consume a direct camera link once a different view is explicitly
+    // selected. Preserve the invitation, account and other launch parameters.
+    try {
+      const url=new URL(location.href);
+      if (url.searchParams.has('view')) {
+        url.searchParams.delete('view');
+        history.replaceState(history.state,'',url.href);
+      }
+    } catch { /* Some installed web views disallow URL changes. */ }
   }
   renderer.leave3D=error=>{
-    unavailable=!!error;
+    const download=error && /fetch|import|network|load(ing)? (a )?module/i.test(String(error.message));
+    unavailable=error ? (download?'3D download interrupted. Keep playing in 2.5D or try again.':'WebGL unavailable. Continuing in 2.5D.') : '';
     wanted=loading=false;
-    flat(); prefer(false); refresh();
+    flat();
+    if (!download) prefer(false);
+    refresh();
     if (error) {
       console.warn('3D view unavailable',error);
-      game.msg('3D needs WebGL and hardware acceleration. Your game continues in 2.5D.','system');
+      game.msg(unavailable,'system');
     }
   };
   ui.setWorldView=async function(on,remember=true) {
-    unavailable=false;
+    unavailable='';
     wanted=on;
+    rememberChoice=remember;
     if (!on) {
       if (remember) prefer(false);
       flat(); refresh(); return;
     }
-    if (renderer.three || loading) { refresh(); return; }
+    if (renderer.three || loading) {
+      if (renderer.three && remember) prefer(true);
+      refresh(); return;
+    }
     loading=true; refresh();
     try {
       const { WorldScene }=await import('../world-3d/scene.js');
       if (!wanted) return;
+      game.input.cancelWorldTouches?.();
       const scene=new WorldScene(renderer,changed);
       renderer.three=scene;
       game.camera.panX=game.camera.panY=game.camera.tilt=0;
@@ -108,17 +166,17 @@ export function installWorldView(renderer,ui,movepad,redraw) {
       scene.view.restore(last);
       scene.view.update(0);
       ui.phoneDock?.gear?.();
-      if (remember) prefer(true);
+      if (rememberChoice) prefer(true);
       game.msg(matchMedia('(pointer:coarse)').matches
-        ?'3D view · Drag two fingers to turn or tilt. Pinch to zoom. Tap ↻ for camera options.'
-        :'3D view · Middle drag or drag ↻ to turn. Scroll to zoom. Tap ↻ for camera options.','system');
+        ?'3D · Drag open ground to turn, pinch to zoom. Use ↻ for camera options.'
+        :'3D · Drag open ground or the middle mouse button to turn. Scroll to zoom.','system');
       changed();
-    } catch (error) { renderer.leave3D(error); }
+    } catch (error) { if (wanted) renderer.leave3D(error); }
     finally { loading=false; refresh(); }
   };
   for (const b of atLaunch) b.addEventListener('click',()=>{
     const on=b.dataset.worldView==='3d';
-    if (!!renderer.three===on&&!loading) { prefer(on);unavailable=false;refresh(); }
+    if (!!renderer.three===on&&!loading) { prefer(on);unavailable='';refresh(); }
     else ui.setWorldView(on);
   });
   function showOptions() {
@@ -186,6 +244,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   refresh();
   return ()=>{
     let mode=new URLSearchParams(location.search).get('view');
+    if (mode!=='2d' && mode!=='3d') mode=null;
     const fromLink=!!mode;
     if (!mode) try { mode=localStorage.getItem(key); } catch { /* Optional. */ }
     if (!mode && browserEdition) mode='3d';

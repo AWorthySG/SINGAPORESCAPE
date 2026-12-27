@@ -95,6 +95,7 @@ export function openArena(ui, tab = 'live', notice = '', kept = null, invitation
         invitation = '';
       }
       clean = mountLiveLobby(box, { arena3D: () => game.camera?.view3d?.arena, tabs, picks, practice: tab === 'practice', account: c.account, signIn, redraw, message,
+        matchCameraButton: ui.matchCameraButton, thumbControls: () => game.touchControls,
         priority: game.player.targetPriority,
         setInviteHandler: fn => { modal.offerInvite = fn; },
         look: buildCarryLook(game), scene });

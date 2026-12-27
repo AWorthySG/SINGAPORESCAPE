@@ -29,11 +29,26 @@ export function stickVector(dx, dy, reach, out = {}) {
 // feed the existing movement curve, which caps speed for all input methods.
 function tuneStick({ x, y }, controls, stick) {
   if (!controls) { stick.x = x; stick.y = y; return; }
-  const push = Math.hypot(x, y), dead = controls.deadZone / 100;
+  const push = Math.hypot(x, y), dead = (controls.deadZone ?? 10) / 100;
   if (push <= dead) { stick.x = stick.y = 0; return; }
-  const travel = (push - dead) / (1 - dead) * controls.sensitivity / 100;
+  const travel = (push - dead) / (1 - dead) * (controls.sensitivity ?? 110) / 100;
   const scale = (STICK_DEAD + Math.min(1, travel) * (1 - STICK_DEAD)) / push;
   stick.x = x * scale; stick.y = y * scale;
+}
+
+// Use one thumb response in the adventure and live duels. Carry a floating
+// origin along on a long swipe so reversing doesn't require retracing it.
+export function sampleThumb(origin, e, reach, fixed, controls, stick, point) {
+  const dx = e.clientX - origin.x, dy = e.clientY - origin.y;
+  const d = Math.hypot(dx, dy);
+  const carry = !fixed && d > reach * 1.12;
+  if (carry) {
+    origin.x += dx * (1 - reach * 1.12 / d);
+    origin.y += dy * (1 - reach * 1.12 / d);
+  }
+  stickVector(e.clientX - origin.x, e.clientY - origin.y, reach, point);
+  tuneStick(point, controls, stick);
+  return carry;
 }
 
 export class MovePad {
@@ -109,6 +124,10 @@ export class MovePad {
     base.setAttribute('aria-label', 'Movement joystick');
     const knob = document.createElement('div');
     knob.id = 'joystick-knob';
+    const direction = document.createElement('span');
+    direction.className = 'stick-bearing';
+    direction.setAttribute('aria-hidden', 'true');
+    base.appendChild(direction);
     base.appendChild(knob);
     root.appendChild(base);
     this.el = base;
@@ -120,28 +139,39 @@ export class MovePad {
     // Moves and lifts are followed on the window, by pointer id, so the stick
     // keeps steering if the thumb slides off it or pointer capture is lost,
     // and a second finger (Attack, a skill, a palm) never takes it over.
-    let active = null, origin = null, home = null, reach = 1;
+    let active = null, origin = null, home = null, reach = 1, fixed = false;
+    const ground = Symbol('ground thumb');
+    const centre = () => {
+      if (fixed) { base.style.transform = ''; return; }
+      const { left, right, top, bottom, width, height } = home;
+      const tx = Math.min(window.innerWidth - 4 - right, Math.max(4 - left, origin.x - left - width / 2));
+      const ty = Math.min(window.innerHeight - 4 - bottom, Math.max(4 - top, origin.y - top - height / 2));
+      base.style.transform = `translate(${tx}px, ${ty}px)`;
+    };
     // A second touch that lands on the stick while it is steering (a thumb
     // rolling or re-planting): it takes over when the old touch lifts.
     let spare = null;
     const point = { kx: NaN, ky: NaN, x: 0, y: 0 };
     const update = (e) => {
       const kx = point.kx, ky = point.ky;
-      stickVector(e.clientX - origin.x, e.clientY - origin.y, reach, point);
+      const x = this.stick.x, y = this.stick.y;
+      if (sampleThumb(origin, e, reach, fixed, this.game.touchControls, this.stick, point)) centre();
       if (kx !== point.kx || ky !== point.ky) {
         knob.style.transform = `translate(-50%, -50%) translate(${point.kx}px, ${point.ky}px)`;
       }
       // High-rate touchscreens can deliver several samples between draws.
       // A thumb moving within the dead zone only needs the knob updated.
-      const x = this.stick.x, y = this.stick.y;
-      tuneStick(point, this.game.touchControls, this.stick);
+      const strength = Math.hypot(this.stick.x, this.stick.y);
+      if (strength) direction.style.transform = `rotate(${Math.atan2(point.y, point.x) + Math.PI / 2}rad)`;
+      base.classList.toggle('steering', !!strength);
+      base.classList.toggle('running', strength >= STICK_DEAD + .6 * (1 - STICK_DEAD));
       if (x !== this.stick.x || y !== this.stick.y) this._push();
     };
     const end = () => {
       spare = null;
       if (active === null) return;
       active = null; origin = null; home = null;
-      base.classList.remove('active');
+      base.classList.remove('active', 'steering', 'running');
       base.style.transform = '';
       knob.style.transform = 'translate(-50%, -50%)';
       this.stick.x = this.stick.y = 0;
@@ -153,22 +183,37 @@ export class MovePad {
       home ||= base.getBoundingClientRect();
       // Reuse the resting bounds on handoff: the current ring is already
       // translated and may be a long way from the new thumb.
-      const { left, right, top, bottom, width, height } = home;
+      const { left, top, width, height } = home;
       reach = Math.max(24, width / 2 - 8);
       active = id;
-      const fixed = this.game.touchControls?.fixedStick;
+      fixed = !!this.game.touchControls?.fixedStick;
       origin = fixed ? { x: left + width / 2, y: top + height / 2 } : { x, y };
-      const tx = Math.min(window.innerWidth - 4 - right, Math.max(4 - left, x - left - width / 2));
-      const ty = Math.min(window.innerHeight - 4 - bottom, Math.max(4 - top, y - top - height / 2));
-      base.style.transform = fixed ? '' : `translate(${tx}px, ${ty}px)`;
-      try { base.setPointerCapture(id); } catch { /* the window still follows the pointer */ }
+      centre();
+      if (id !== ground) try { base.setPointerCapture(id); } catch { /* the window still follows the pointer */ }
       base.classList.add('active');
       update({ clientX: x, clientY: y });
     };
+    // A drag on open ground near a floating joystick can start a run. The
+    // canvas retains the touch ID so another finger can still aim or orbit.
+    this.startGroundStick = (x, y) => {
+      if (active !== null || this.game.touchControls?.fixedStick || this.game.pvpScene) return false;
+      const rect = base.getBoundingClientRect();
+      if (!rect.width || !rect.height) return false;
+      const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+      const left = cx < window.innerWidth / 2;
+      const beside = left ? x < window.innerWidth * .44 : x > window.innerWidth * .56;
+      if (!beside || Math.abs(y - cy) > Math.max(rect.height * 1.5, window.innerHeight * .26)) return false;
+      home = rect;
+      place({ id: ground, x, y });
+      return true;
+    };
+    this.groundMove = touch => { if (active === ground) update(touch); };
+    this.groundEnd = () => { if (active === ground) end(); };
     base.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
       const point = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      if (active === ground) return;
       if (active !== null && !e.isPrimary) {
         if (spare === null && e.pointerType === 'touch') spare = point;
         return;

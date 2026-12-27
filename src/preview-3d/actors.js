@@ -79,7 +79,7 @@ function dressedHero(m,p) {
         hands(m, {id:grip, kit, time, skill:skillId, trails:p.trails!==false, t:swing, ready, release, active, stride, tuck,
           work:p.gather,channels:p.channels,fishing:p.fishing,implement:p.implement,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:fishing?(p.bank||0)-bob:p.bank,
           side, both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[kit?.outfit||id][2]});
-      }, 1, lean+(gesture?.nod||0), -.047 * stride * (1-active)+(gesture?.tilt||0));
+      }, 1, lean+(gesture?.nod||0), -(.047 * stride+(p.corner||0)) * (1-active)+(gesture?.tilt||0));
     });
   }, 1, tau * ease(dodge, 0, 1), roll);
 }

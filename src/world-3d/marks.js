@@ -6,6 +6,7 @@ import { jobPosition } from '../game/jobs/index.js';
 import { skillPreviewLabel } from '../render/skillPreview.js';
 import { directions } from './directions.js';
 import { elevation } from './view.js';
+import { travelCues } from '../render/travelCues.js';
 
 const edge=0x1e253c, sun=0xffdf66, mint=0x6bffd5, cyan=0x80edff, red=0xff5244;
 const vertex=`
@@ -134,10 +135,26 @@ export class Marks {
     const {game,view,calm,clock}=this.scene, p=game.player;
     if (game.photoMode) return;
     const path=p.path||[];
+    if (p.stick || path.length && path === game._manualWalk) {
+      travelCues(game, (x,z,a,b,arrow) => {
+        if (!view.inFrame(view.project(x,z))) return;
+        if (arrow) {
+          for (const sign of [-1,1]) {
+            const u=x-a*.226+b*.224*sign,v=z-b*.226-a*.224*sign;
+            this.line(x,z,u,v,.158,edge);
+            this.line(x,z,u,v,.083,mint);
+          }
+        } else {
+          this.line(x-a*.071,z-b*.071,x+a*.071,z+b*.071,.149,edge);
+          this.line(x-a*.049,z-b*.049,x+a*.049,z+b*.049,.094,sun);
+        }
+      });
+    }
     for (let i=0;i<Math.min(65,path.length);i++) {
       const {x,y}=path[i];
       if (!view.inFrame(view.project(x+.5,y+.5))) continue;
       if (i===path.length-1) this.square(x,y,0,sun,.054,.145);
+      if (path === game._manualWalk && i!==path.length-1) continue;
       const r=calm?.073:.074+.028*Math.sin(i*.701-clock*5);
       this.tile(x,y,edge,.63,.5-r-.032);
       this.tile(x,y,sun,.951,.5-r);

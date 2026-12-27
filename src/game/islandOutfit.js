@@ -4,7 +4,10 @@
 import { ITEMS } from '../data/items.js';
 import { PATTERNS } from '../data/islandlife.js';
 import { OUTFITS, FINISHES, outfitOptions } from './personal.js';
-import { ABILITY_BY_ID } from '../data/abilities.js';
+import { ABILITY_BY_ID, abilitiesFor, CLASS_TECHNIQUES } from '../data/abilities.js';
+import { CLASS_BY_ID } from '../data/classRoster.js';
+import { equippedWeaponAppearance } from './appearance.js';
+import { canDualPair, offhandBlocked } from './equipment.js';
 
 const slots=['weapon','shield','body','head','legs','hands','feet','cape','amulet','ring'];
 const cues=['Z','X','C','V','B','T'];
@@ -67,4 +70,38 @@ export function animationCue(frame){
 }
 export function cueOf(n){
   return n>0?{key:cues[(n-1)>>3],progress:((n-1)%8)/8}:null;
+}
+
+// Both renderers resolve the same optional packet. Only IDs from the local
+// catalogue can become props. No inventory or character state is changed.
+export function sharedAppearance(peer) {
+  if (!peer?.wear) return;
+  const look = readOutfit(peer.wear);
+  if (!look) return;
+  const { equipment } = look;
+  const a = equipment.get('weapon'), b = equipment.get('shield');
+  if (b && (ITEMS[b]?.equip?.weaponType ? !canDualPair(a, b, peer.cls) : offhandBlocked(a, b, peer.cls))) {
+    equipment.delete('shield');
+  }
+  const gear = equippedWeaponAppearance(equipment, peer.cls);
+  gear.dualWield = !!gear.offhandWeaponId;
+  return { ...look, gear, weapon: ITEMS[a]?.equip?.weaponType,
+    outfitClass: OUTFITS[look.outfit]?.[1], weaponTint: FINISHES[look.finish]?.[1] };
+}
+
+const movesByClass = new Map();
+export function sharedMove(peer) {
+  if (!peer.cue || peer.cueAge > .55 || !Object.hasOwn(CLASS_BY_ID, peer.cls)) return;
+  const cue = cueOf(peer.cue);
+  if (!cue?.key) return;
+  let moves = movesByClass.get(peer.cls);
+  if (!moves) {
+    const cls = CLASS_BY_ID[peer.cls];
+    moves = new Map(abilitiesFor(cls.style, cls.id).map(skill => [skill.key, skill]));
+    moves.set('T', CLASS_TECHNIQUES[cls.id]);
+    movesByClass.set(peer.cls, moves);
+  }
+  const skill = moves.get(cue.key);
+  if (!skill || skill.kind === 'passive') return;
+  return { skill, u: Math.min(.999, cue.progress + Math.min(.124, (peer.cueAge || 0) * 1.12)) };
 }

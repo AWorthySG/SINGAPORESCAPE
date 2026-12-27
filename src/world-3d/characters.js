@@ -45,6 +45,8 @@ export function prepareHero(scene,frame,dt) {
   const fighting=frame?.kind==='combat';
   const target=work?frame.workTarget||p.action?.obj:fighting?frame.rideTarget||p.swingAim?.target||p.target:p.isMoving?null:scene.speaker||p.target;
   let yaw=yawOf(frame?.look?.facing||p.facing),reach,bank;
+  if (!target && !work && !fighting && !frame?.look && !game.aim && !game.casting &&
+      p.travelFace === p.facing && Number.isFinite(p.travelYaw)) yaw=p.travelYaw;
   if (target) {
     const pos=position(target);
     reach=Math.hypot(pos.x-x,pos.z-z);
@@ -58,6 +60,10 @@ export function prepareHero(scene,frame,dt) {
   const finish=fighting?Math.min(1,dt/46):1-Math.exp(-dt/68);
   if (prev&&dist<2&&!scene.calm) yaw=interpolate(prev.yaw,yaw,finish);
   const travel=(prev?.travel||0)+(dist<2?dist:0);
+  // Foot phase follows actual distance, even when the stick is feathered
+  // or collision slows the player down. Warps never wind the legs forward.
+  const gait = prev && dist < 2 && !p.quickStep && p.isMoving ? dist : 0;
+  const pace = (prev?.pace||0)+Math.min(gait*3.35,Math.max(dt,0)*.025);
   const step=p.quickStep;
   if (step!==prev?.step) scene.rollDist=step?.remaining||0;
   const dodge=step&&scene.rollDist&&!scene.calm?1-step.remaining/scene.rollDist:0;
@@ -70,12 +76,17 @@ export function prepareHero(scene,frame,dt) {
   const phase=clamp(frame?.u||0,0,1);
   const obstacle=work?.startsWith('agility_')?obstaclePose(work.slice(8),phase,scene.calm):null;
   const diving=scene.renderer._divePose=divePose(game,frame,scene.now,scene.renderer._divePose);
-  const state={x,y,z,yaw,scale,step,phase,obstacle,diving,trails:!scene.calm,time:scene.calm&&!walk?0:clock,walk,travel,skillId,classId,kit,
+  const state={x,y,z,yaw,scale,step,phase,obstacle,diving,trails:!scene.calm,time:scene.calm&&!walk?0:clock,walk,travel,pace,skillId,classId,kit,
     implement:workingGear(game,work,frame?.tool),prop:frame?.tool,serve:work==='serve'&&menuItem(frame.tool)?serveDish:null,gather:work,reach:(work||classId==='dancer')&&reach!=null?reach/scale:reach,bank:(bank||0)/scale,kite:p.action?.kite,
     wind:p.action?.type==='wau'&&p.action.obj?game.wau?.wind(p.action.obj):undefined,vehicle,dodge,fishing:frame?.fish,channels:work?frame?.ch:null,caught:frame?.fish?.id,bend:frame?.ch?.bend,hurt:hurtOf(p),...pose};
-  if(!game.world.country&&game.sharedIsland?.myEmote){
+  if(game.sharedIsland?.myEmote){
     Object.assign(state,myReaction(game.sharedIsland,scene.calm));
     state.busy=!!(game.casting||fighting||game.playerStun);
+  }
+  if (!vehicle && prev && gait && !scene.calm && dt>0 && !fighting && !work) {
+    const delta=yaw-prev.yaw;
+    const bias=clamp(Math.atan2(Math.sin(delta),Math.cos(delta))*15/dt,-.132,.132);
+    state.corner=interpolate(prev.corner||0,bias*walk,1-Math.exp(-dt/68));
   }
   if(vehicle&&prev?.vehicle&&dist<2&&!scene.calm&&dt>0) {
     const turn=yaw-prev.yaw;

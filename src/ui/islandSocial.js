@@ -51,6 +51,7 @@ function battleScene(ui, island, minimise) {
     clear = setTimeout(() => { feedback.textContent = ''; }, 2200);
   };
   dialog.querySelector('button').onclick = minimise;
+  if (ui.matchCameraButton) dialog.querySelector('button').before(ui.matchCameraButton());
   dialog.oncancel = event => { event.preventDefault(); minimise(); };
   dialog.showModal();
   const scene = enterPvpScene(game, { format: 'island-raid', map: island.social.raid.data.bossId });
