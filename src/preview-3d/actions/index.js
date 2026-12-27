@@ -24,7 +24,10 @@ import { dancer,ninja } from './silk.js';
 
 import { wizard,sorcerer } from './arcane.js';
 
+import { priest,zealot } from './faith.js';
+
 const catalogue={
+  priest,zealot,
   wizard,sorcerer,
   dancer,ninja,
   pistoler,sniper,
