@@ -84,10 +84,6 @@ export function treeTrim(m,p,h,c) {
     m.ellipsoid(.264*Math.sin(a),h-.044+.03*Math.cos(a*3),.228*Math.cos(a)-.067,
       .153,.142,.154,i%2?(mochi?0xffdaed:0xb0cefa):0xfffdff,10,6);
   }
-  if(key==='binturong') {
-    m.curve([[.16,.793,-.208,.023,0x855325],[.297,.866,-.232,.024],[.476,.907,-.177,.013]],6);
-    for(let i=0;i<3;i++)leaf(m,.319+.045*i,.873,-.192,1+i,.169,0x8ec726,1-i*.33);
-  }
   if(art==='wildform_nutmeg_treeshrew'||key==='plantain_squirrel'){
     for(const d of sides)m.curve([[.04*d,h+.183,-.129,.022,pearl],[.107*d,h+.162,-.23,.026],
       [.135*d,h+.082,-.306,.006]],7);

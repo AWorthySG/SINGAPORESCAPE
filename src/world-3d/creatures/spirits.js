@@ -1,5 +1,6 @@
 // Folklore spirits. Loops trail the body and catch up with each lunge.
 // All accessories follow their owner's local frame, including from behind.
+import {blackwater} from './blackwater.js';
 import { wisps, locks } from './folklore.js';
 import { eye, cheek, pearl, dark, gold, sides, shade, wing } from './shapes.js';
 import { badge, bead } from '../../preview-3d/models/figure.js';
@@ -136,13 +137,14 @@ const green=0x54833d;
 
 export function spectre(m,p) {
   const {key,hit,t}=p,hood=/wraith|whisper|kum_kum/.test(key),ruin=key==='ruin_wraith';
-  const bride=key==='langsuir',wrapped=key==='pocong', ghoul=key==='blackwater_ghoul';
+  if(key==='blackwater_ghoul')return blackwater(m,p);
+  const bride=key==='langsuir',wrapped=key==='pocong';
   const lamp=key==='jinn',fish=key==='duyung',blossoms=key==='bunian',tiny=key==='hantu_kum_kum';
   const golden=key==='mambang_kuning',flow=key==='violet_whisper';
   const wind=.072*Math.sin(3*t);
-  const c=ruin?0xb08254:flow?0xa670de:lamp?0x7744ab:golden?0xed8e18:tiny?0xf096b4:blossoms?0x70a837:hood?p.c:fish?0x45bdb2:ghoul?0x384945:0xffebd4;
-  const k=shade(c,1.428),hue=lamp?0x4c2c88:ghoul?0x172434:fish?0x217d80:blossoms?0x4d7d32:golden?0xce5225:hair;
-  const skin=lamp?0xae73dc:golden?0xffbf28:ghoul?0x59b9ac:wrapped?0xbd814c:hood&&!flow&&!tiny?0x271d30:flow?0xd6b2f4:pearl;
+  const c=ruin?0xb08254:flow?0xa670de:lamp?0x7744ab:golden?0xed8e18:tiny?0xf096b4:blossoms?0x70a837:hood?p.c:fish?0x45bdb2:0xffebd4;
+  const k=shade(c,1.428),hue=lamp?0x4c2c88:fish?0x217d80:blossoms?0x4d7d32:golden?0xce5225:hair;
+  const skin=lamp?0xae73dc:golden?0xffbf28:wrapped?0xbd814c:hood&&!flow&&!tiny?0x271d30:flow?0xd6b2f4:pearl;
   const y=.734+wind-.089*hit,z=.233*hit;
   const trailing=lamp||flow||golden;
   if(trailing) mist(m,c,t,z);
@@ -170,7 +172,7 @@ export function spectre(m,p) {
       m.rod(d*.116,-.149,-.01,...tip,.069,c,6);
       bead(m,...tip,.059,skin);
       if (lamp||tiny) bead(m,tip[0],tip[1]-.074,tip[2],.041,gold);
-      if (ghoul||ruin) for (let i=-1;i<=1;i++) m.rod(...tip,tip[0]+i*.052,tip[1]-.041,tip[2]+.121,.011,skin,5);
+      if (ruin) for (let i=-1;i<=1;i++) m.rod(...tip,tip[0]+i*.052,tip[1]-.041,tip[2]+.121,.011,skin,5);
     }
     m.ellipsoid(0,0,0,.226,.229,.213,skin,10,6);
     if(hood||wrapped) {
@@ -201,9 +203,9 @@ export function spectre(m,p) {
         rosette(m,0,.222,0,.353,green,8,-.104,.319);
         blossom(m,-.161,.174,.112,.109,fish?gold:pearl);
         if(fish) blossom(m,.142,.19,.114,.093,pearl);
-      } else if(ghoul) leaf(m,0,.264,.091,1.3,.269,green,-.032);
+      }
     }
-    face(m,.19,.013,.09,.046,ghoul||ruin,ruin||hood&&!tiny&&!flow?gold:null,tiny||golden);
+    face(m,.19,.013,.09,.046,ruin,ruin||hood&&!tiny&&!flow?gold:null,tiny||golden);
     if(fish) badge(m,0,-.237,.278,.116,gold,5);
   },1,.163*hit,.062*p.step);
 }

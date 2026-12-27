@@ -169,14 +169,29 @@ export function clam(m,p) {
   const {hit,t}=p;
   const y=.183+Math.sin(t*3)*.044;
   for (const d of sides) m.group(0,y,-.248,0,()=>{
+    const inner=d<0?.043:-.043;
+    m.ellipsoid(0,inner,.341,.459,.087,.354,0x2f3766,13,7);
     for(let j=-3;j<=3;j++) m.group(0,0,0,j*.346,()=>{
       const r=.412-.009*j*j;
-      m.ellipsoid(0,0,r,.159,.092,r,j%2?0x8173ae:0x62598b,8,5);
-      m.ellipsoid(0,-.038*d,r,.157,.089,r*.988,pearl,8,5);
-      m.ellipsoid(0,-.079*d,r,.137,.083,r*.878,j%2?0x3b83af:0x35b8b7,8,5);
+      m.ellipsoid(0,0,r,.148,.091,r,j%2?0x8173ae:0x62598b,11,7);
+      m.ellipsoid(0,-.038*d,r,.14,.094,r*.968,pearl,11,7);
+      m.ellipsoid(0,-.079*d,r,.124,.087,r*.841,j%2?0x32759d:0x25bfc8,11,7);
+      m.ellipsoid(0,-.097*d,r*.92,.114,.091,r*.599,0x275b98,10,6);
+      m.curve([[0,-.092*d,.061,.015,0x40588b],[0,-.083*d,r*.96,.017,0x477bac],
+        [0,-.099*d,r*1.717,.015,0xb2fcf3],[0,-.067*d,r*1.93,.003,pearl]],6);
+      if(!m.coarse)m.ellipsoid(0,.068*d,r,.036,.043,r*.831,0xb8adc5,9,5);
     });
+    if(d>0)for(const side of sides) {
+      const x=side*.179;
+      m.ellipsoid(x,-.178,.391,.079,.042,.087,0x23264a,11,7);
+      m.ellipsoid(x,-.203,.391,.052,.034,.056,0x10243b,10,6);
+      bead(m,x-.017,-.231,.416,.016,pearl);
+      m.curve([[x-.087*side,-.218,.41,.011,dark],[x,-.227,.448,.023,dark],
+        [x+.089*side,-.2,.491,.014,dark],[x+.116*side,-.173,.491,.002,dark]],6);
+      m.ellipsoid(x*1.301,-.186,.322,.051,.031,.026,0xff8092,9,5);
+    }
   },1,d<0?.041:-1.378+hit*1.22+.081*Math.sin(t*4));
-  m.ellipsoid(0,y+.173,.199,.183,.173,.179,0xffe3ec,10,6);
-  m.ellipsoid(-.041,y+.258,.331,.057,.052,.029,0xfffdf5,10,6);
+  m.ellipsoid(0,y+.219,.168,.146,.139,.141,0xffe3ec,16,9);
+  m.ellipsoid(-.039,y+.279,.29,.039,.032,.014,0xfffdf5,10,6);
   for(let i=-2;i<=2;i++) bead(m,.149*i,y+.028,.418-.039*i*i,.052,0xeca1bc);
 }

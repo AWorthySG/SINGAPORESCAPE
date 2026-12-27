@@ -82,7 +82,7 @@ export class Mesh {
   // Smooth elliptical lathe. Each ring supplies y/radii, the paint up
   // to the next ring, and optional depth, front dip and lateral offset.
   // Bevels keep separate normals at hard folds, domes blend across rows.
-  lathe(rows,n=20,smooth=false) {
+  lathe(rows,n=20,smooth=false,gradient=false) {
     if (this.coarse&&n>10) n=Math.min(n,this.coarse===2?10:16);
     const around=ring(n);
     const slope=(a,b)=>Math.atan2(a[1]-b[1],b[0]-a[0]);
@@ -98,12 +98,13 @@ export class Mesh {
       colour=lo[3]??colour;
       const band=this.paint?.(colour)?.mid??colour;
       const a=smooth?centres[j]??edge[j]:edge[j],b=smooth?centres[j+1]??edge[j]:edge[j];
+      const upper=gradient&&hi[3]!=null?(this.paint?.(hi[3])?.mid??hi[3]):band;
       const sa=Math.sin(a),ca=Math.cos(a),sb=b===a?sa:Math.sin(b),cb=b===a?ca:Math.cos(b);
       const point=(k,i)=>{
         const row=rows[k],rx=row[1],rz=row[2],v=around[i],c=k===j?ca:cb;
         const dip=row[5]?row[5]*Math.max(0,1-Math.min(i,n-i)*4/n):0;
         this.vertex((row[6]??0)+rx*v[0],row[0]-dip,(row[4]??0)+rz*v[1],
-          v[0]*c,k===j?sa:sb,v[1]*c*(rz?rx/rz:1),band);
+          v[0]*c,k===j?sa:sb,v[1]*c*(rz?rx/rz:1),k===j?band:upper);
       };
       for (let i=0;i<n;i++) {
         if (lo[1]) { point(j,i); point(j,i+1); point(j+1,i+1); }
@@ -116,7 +117,7 @@ export class Mesh {
   // Each row holds x, y, z, radius and colour to the next ring.
   // As in a lathe, omitted colours carry the last paint along the whole path.
   curve(rows,n=8) {
-    if (this.coarse) return this.sweep(rows,Math.min(n,7));
+    if (this.coarse) return this.sweep(rows,Math.min(n,this.coarse===2?5:7),!!this.paint);
     // Midpoints of a Catmull–Rom spline. Preserve the original joint and
     // its colour at every knot, including the contact end of a tentacle.
     const path=[rows[0]];

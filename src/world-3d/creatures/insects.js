@@ -1,3 +1,4 @@
+import {hornet} from './hornet.js';
 import { wingPrint, tuft } from './wingPrints.js';
 import { leaf, blossom } from '../field/details.js';
 import { eye, cheek, dark, gold, shade, sides, swoop, pearl } from './shapes.js';
@@ -120,7 +121,8 @@ export function moth(m,p) {
   const {key,c,t,hit}=p;
   const tip=/lantern|ember|batik|birdwing/.test(key)?gold:shade(c,1.492);
   const h=.667+.114*Math.sin(t*6.46)-hit*.233;
-  const fast=/darter|hornet/.test(key);
+  if(key==='wild_hornet')return hornet(m,p);
+  const fast=key.endsWith('darter');
   const power=Math.sin(t*(fast?29:14))*.747;
   const width=fast?.083:.178;
   m.group(0,h,.169*hit,0,()=>{

@@ -1,14 +1,15 @@
+import {dewdrop} from './dew.js';
 import {eye,cheek,shade,smile,pearl,rose,dark,gold,sides} from './shapes.js';
-import {leaf} from '../field/details.js';
 import {bead} from '../../preview-3d/models/figure.js';
 export {crab,bug} from './pinchers.js';
 export {serpent,reptile} from './scales.js';
 
 export function slime(m,p) {
   const {t,hit,step,key}=p;
-  const marsh=key==='swamp_slime',c=marsh?0x42bb39:p.c;
+  const c=p.c;
   const body=.59+.03*Math.sin(t*5)+.125*Math.abs(step)-.12*hit;
   const r=.456-.539*(body-.59);
+  if(key==='swamp_slime')return dewdrop(m,p,body,r);
   m.lathe([[.009,0,0,shade(c,.57)],[.023,r*.737,r*.746,shade(c,.83)],
     [body*.129,r*.942,r*.929,c],[body*.32,r,r,c],[body*.514,r*.944,r*.92,c],
     [body*.789,r*.721,r*.697,c,-.017],[body*.925,r*.523,r*.51,c,-.041],
@@ -21,16 +22,7 @@ export function slime(m,p) {
   smile(m,0,body*.288,r*.996,.056,.014);
   m.ellipsoid(-.125,body*.788,r*.612-.013,.061,.045,.038,0xfff9c3,10,5);
   bead(m,-.211,body*.701,r*.606,.026,pearl);
-  if(marsh){
-    leaf(m,.045,body+.038,-.105,1.067,.17,0x408420,.471);
-    leaf(m,.045,body+.038,-.105,-1.58,.212,0x9dd235,.614);
-    if(!m.coarse)for(let i=0;i<11;i++){
-      const a=i*2.401,radius=r*(.945-.012*(i%3));
-      const x=Math.sin(a)*radius,z=Math.cos(a)*radius,y=body*(.22+.204*(i%2));
-      if(z>.21)continue;
-      bead(m,x,y,z,.029+.012*(i%3),i%2?0x9ee94b:0x19b77f);
-    }
-  }
+
 }
 
 // The shark's spine sweeps horizontally. A dolphin uses a vertical stroke

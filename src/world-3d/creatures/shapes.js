@@ -20,7 +20,13 @@ export function eye(m,x,y,z,r,angry=false) {
   }
 }
 export function cheek(m,x,y,z,r) {
-  m.ellipsoid(x,y,z,r,r*.52,r*.464,rose,6,4);
+  m.ellipsoid(x,y,z,r,r*.589,r*.464,rose,9,5);
+  if(!m.coarse&&r>=.04){
+    for(let i=-1;i<=1;i++){
+      const dx=i*r*.388,h=z+r*(.432-.043*i*i);
+      m.rod(x+dx-r*.143,y-r*.291,h,x+dx+r*.128,y+r*.288,h,r*.063,0xffc397,4);
+    }
+  }
 }
 export function wing(m,x,y,z,span,lift,tint) {
   for (const d of sides) m.group(x*d,y,z,0,()=>{
@@ -48,8 +54,11 @@ export function beak(m,y,z,c=gold,r=.12) {
 
 // A tapered length of fur with a darker root and a sunlit tip.
 export function lock(m,x,y,z,dx,dy,dz,r,c,tip) {
-  m.sweep([[x,y,z,r*.85,c],[x+dx*.491,y+dy*.502,z+dz*.504,r,tip??c],
-    [x+dx,y+dy,z+dz,.002]],m.coarse?5:8);
+  const lift=Math.min(r*.226,.036),end=tip??c;
+  if(m.coarse)return m.sweep([[x,y,z,r*.85,c],[x+dx*.491,y+dy*.502+lift,z+dz*.504,r,end],
+    [x+dx,y+dy,z+dz,.002,end]],5,true);
+  m.curve([[x,y,z,r*.804,c],[x+dx*.347,y+dy*.347+lift,z+dz*.347,r,c],
+    [x+dx*.724,y+dy*.724+lift*.71,z+dz*.724,r*.58,end],[x+dx,y+dy,z+dz,.001,end]],7);
 }
 
 export function smile(m,x,y,z,w,r=.01) {

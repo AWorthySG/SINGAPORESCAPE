@@ -40,7 +40,7 @@ export function prowlerMarks(m,p,h){
       });
     }
   }
-  if(key==='tail_light_fox'||key==='ashpit_jackal'||key==='copperbrush_fox'||key==='tiger_cub'){
+  if(key==='tail_light_fox'||key==='copperbrush_fox'||key==='tiger_cub'){
     for(let j=-2;j<=2;j++){
       lock(m,.056*j,h+.076,.252,.074*j,-.221+.013*j*j,.062,.061,pearl,shade(pearl,.863));
     }
@@ -101,9 +101,6 @@ export function groveHead(m,p,c){
     for(const d of sides)leaf(m,d*.13,.117,0,d*1.951,.479,0x59982a,.267,.197);
   }else if(key==='sun_bear'){
     for(const d of sides)m.ellipsoid(.148*d,.084,.133,.045,.019,.029,0xfd9d34,8,5);
-  }else if(key==='binturong'){
-    for(const d of sides)lock(m,.18*d,.139,-.017,.084*d,.173,-.099,.071,c,dark);
-    blossom(m,.181,.114,.096,.11,0xfabb3b);
   }else if(key==='lychee_glider'){
     for(const d of sides){
       m.group(.16*d,.019,-.006,0,()=>{

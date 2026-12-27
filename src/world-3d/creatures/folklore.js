@@ -51,7 +51,7 @@ export function wisps(m,p,c,k) {
 }
 export function locks(m,p,c,hair) {
   const {key,t}=p;
-  const pale=key==='hantu_kum_kum',sash=key==='jinn',weed=key==='blackwater_ghoul';
+  const pale=key==='hantu_kum_kum',sash=key==='jinn';
   if(key==='pocong') {
     for(const d of sides) m.curve([[0,.268,-.016,.022,c],[.125*d,.356,-.02,.042],
       [.102*d,.441,-.061,.036],[.04*d,.417,-.071,.011]],7);
@@ -75,7 +75,7 @@ export function locks(m,p,c,hair) {
       }
     }
     const root=pale?0xffe0e4:/wraith|whisper/.test(key)?c:hair;
-    const end=weed?0x53aa71:shade(root,1.266);
+    const end=shade(root,1.266);
     for(let j=0;j<3;j++) {
       const a=.068*Math.sin(t*3+2*j+d),x=(.189+.036*j)*d,z=.082-.101*j;
       m.curve([[x*.82,.139,z,.052,root],[x,-.037,z+.024,.059],
@@ -83,7 +83,5 @@ export function locks(m,p,c,hair) {
         [x+.142*d,-.41,z-.084,.036,end],[x+.201*d,-.304+a,z-.049,.018],
         [x+.136*d,-.297,z-.024,.003]],8);
     }
-    if(weed)for(let i=0;i<4;i++)
-      leaf(m,.222*d,.129-.119*i,.015-.04*i,d*1.61,.158,0x669c34,-.311);
   }
 }

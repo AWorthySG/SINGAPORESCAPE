@@ -1,3 +1,4 @@
+import {thicket} from './thicket.js';
 import { bib, pastureTrim, treeTrim, earsAndHorns } from './fur.js';
 import {brushTail,prowlerMarks,antlerOrnament,flank,groveHead,snack} from './forestTrim.js';
 import { eye, dark, rose, pearl, gold, sides, cheek, shade, swoop } from './shapes.js';
@@ -35,14 +36,15 @@ function bell(m,y,z,c) {
 // through the actual contact before settling back over the planted feet.
 export function prowler(m,p) {
   const {t,key,step,hit,windup}=p;
-  const fox=/fox|jackal/.test(key);
+  if(key==='ashpit_jackal')return thicket(m,p,true);
+  const fox=key.includes('fox');
   const wild=/panther|tiger|leopard|lynx|stalker|sunda/.test(key);
   const spots=/leopard|lynx|sunda|mouser/.test(key),stripes=/tiger|tabby/.test(key);
   const h=.356+.026*Math.abs(step)-.051*Number(windup)+hit*.046;
   const c=p.art==='wildform_nebula_sunda_cat'?0x3b376b:key==='mirror_fox'?0x9566cf:key==='kelong_mouser'?0x746783:key==='clouded_leopard'?0xe5a94c:key==='black_panther'?0x453857:key==='tiger_cub'?0xff982d:
     key==='sundrop_leopard'?0xfeb632:key==='nebula_sunda_cat'?0x984e94:key==='tail_light_fox'?0xd42e39:
-    key==='onyx_stalker'?0x482960:key==='void_deck_tabby'?0xde8747:key==='ashpit_jackal'?0x65536a:p.c;
-  const trim=key==='black_panther'?0x9b86b3:key==='ashpit_jackal'?0xffdcc8:pearl;
+    key==='onyx_stalker'?0x482960:key==='void_deck_tabby'?0xde8747:p.c;
+  const trim=key==='black_panther'?0x9b86b3:pearl;
   const back=shade(c,.472);
   m.ellipsoid(0,h,-.077,.251,.241,.419,c,12,7);
   m.ellipsoid(0,h-.049,.122,.207,.213,.254,trim,10,6);
@@ -204,10 +206,11 @@ export function burrower(m,p) {
 
 export function groveMammal(m,p) {
   const {key,t,step,hit}=p;
+  if(key==='binturong')return thicket(m,p,false);
   const glide=/colugo|glider/.test(key),bear=key==='sun_bear';
   const hare=/hare|bunny|cottontail|rabbit/.test(key),loris=key==='slow_loris';
   const tail=!bear&&!hare&&!loris&&!glide;
-  const c=p.art==='wildform_rainveil_colugo'?0xb98162:key==='dawn_mochi_hare'?0xff9abb:bear?0x483134:key==='plantain_squirrel'?0xc77632:key==='binturong'?0x4b4254:key==='nutmeg_treeshrew'?0xad5026:
+  const c=p.art==='wildform_rainveil_colugo'?0xb98162:key==='dawn_mochi_hare'?0xff9abb:bear?0x483134:key==='plantain_squirrel'?0xc77632:key==='nutmeg_treeshrew'?0xad5026:
     key==='lychee_glider'?0xec7475:key==='colugo'?0xb47043:key==='rainveil_colugo'?0xc36535:loris?0xb06e39:key==='jade_hare'?0xfff4ec:p.c;
   const h=.294+Math.abs(step)*.061+(glide?.25+.117*Math.sin(t*4):0)+(bear?.139:0);
   const y=h+.211+(bear?.143:0)-.105*hit;
@@ -216,8 +219,8 @@ export function groveMammal(m,p) {
   const z=.16+.217*hit;
   const w=glide?.432+.061*Math.sin(t*5):.195;
   if (tail) {
-    const dx=.046*Math.sin(t*3),b=key==='binturong';
-    const r=b?.095:key==='nutmeg_treeshrew'?.124:.164;
+    const dx=.046*Math.sin(t*3);
+    const r=key==='nutmeg_treeshrew'?.124:.164;
     m.curve([[0,.147,-.174,.116,c],[.179,.172,-.352,r,shade(c,.737)],[.346,.329,-.413,r,c],
       [.391,.562,-.41,r*1.116,shade(c,1.144)],[.303+dx,.741,-.333,r*.899,c],
       [.138+dx,.833,-.213,r*.584,shade(c,1.319)],[.081+dx,.766,-.149,.013]],10);
@@ -270,8 +273,5 @@ export function groveMammal(m,p) {
     for(const d of sides)m.rod(0,-.099,.269+nose,d*.043,-.076,.267+nose,.009,dark,5);
     groveHead(m,p,c);
     if (key==='jade_hare'||key==='comet_hare') m.group(0,.136,.176,0,()=>badge(m,0,0,0,.072,gold,5),1,-.412);
-    if (key==='binturong') {
-      for (const d of sides) for (const i of sides) m.rod(.048*d,-.072,.221,.277*d,-.124+i*.071,.269,.009,pearl,5);
-    }
   },1,.011,.05*step);
 }
