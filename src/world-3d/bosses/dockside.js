@@ -1,0 +1,244 @@
+import {joint,bead,loop,gem,shade,sides,brass,red,gold,gleam,slate,ice,cream,pearl,flame} from './forms.js';
+import {gaze,blush,frown,ink,sculpture,tau} from './finish.js';
+
+const night=0x263348, dark=0x384256, high=0xaab5ce, iron=0x596481, ember=0xff7423;
+function bolt(m,x,y,z,r,hue=high){
+  m.group(x,y,z,0,()=>{
+    m.frustum(0,0,0,r*1.16,r,.012,ink,8);
+    m.frustum(0,.011,0,r*.866,r*.776,.017,hue,6);
+  },1,1.571);
+}
+function bars(m,x,y,z,w,h){
+  m.block(x,y,z,w,h,.028,night,.007);
+  const n=Math.max(2,Math.floor(w/h*.62)),dx=w/(n+.5);
+  for(let j=0;j<n;j++){
+    const u=x-w*.5+dx*j;
+    m.quad([u,y-h*.466,z+.015],[u+dx*.557,y-h*.466,z+.015],
+      [u+dx,y+h*.466,z+.015],[u+dx*.433,y+h*.466,z+.015],gold);
+  }
+}
+function hook(m,chip,r){
+  m.frustum(0,-.057,0,.044,.024,.066,iron,9);
+  if(chip)return;
+  if(r)m.group(0,0,0,0,()=>{
+    for(const d of sides)m.curve([[0,-.044,0,.032,iron],[0,-.187,0,.026,iron],
+      [.101*d,-.16,0,.021,brass],[.149*d,-.083,0,.002,gold]],7);
+    m.rod(-.113,-.074,0,.113,-.074,0,.016,gold,7);
+    loop(m,0,-.012,0,.033,.033,.011,brass,12);
+  },1.113);
+  else m.curve([[0,-.077,0,.031,iron],[-.041,-.124,0,.027,dark],[0,-.166,0,.029,iron],
+    [.079,-.146,0,.022,high],[.097,-.091,0,.001,steel]],8);
+}
+const steel=0xbbc7cf;
+function derrick(m,p,s){
+  const {prep,drive,beat,c}=p;
+  const left=s.dry?1:2,right=s.dry?2:1;
+  const h=s.dry?.765:.892,z=s.rail?.019:-.061;
+  const angle=(s.rail?.413:.193)+.656*prep-.41*drive;
+  const length=s.rail?.754:s.dry?.619:.547;
+  const tackle=()=>joint(m,p,right,0,-.058,.026,.106,chip=>{
+    m.block(0,0,0,.146,.106,.099,iron,.017);
+    bars(m,0,0,.066,.131,.074);
+    hook(m,chip,false);
+  });
+  // Breaking a line should never take the second target with it.
+  if(s.dry?p.maim:p.spent)m.group(.427,.186,.25,-.401,tackle,1,.414,.31);
+  const handle=chip=>{
+    const l=length*(chip?.616:1);
+    for(const d of sides){
+      m.block(l*.5,.051*d,0,l,.037,.146,s.dry?brass:c,.008);
+      if(!chip)m.rod(0,.063*d,.061,l,.063*d,.061,.009,gold,6);
+    }
+    for(let i=0;i<5;i++)m.rod(i*l/5,.052*(i%2?-1:1),.041,(i+1)*l/5,.052*(i%2?1:-1),.041,.019,night,6);
+    if(!chip){
+      m.block(l,0,0,.121,.162,.183,s.rail?ember:gold,.017);
+      bolt(m,l,0,.091,.043);
+    }
+  };
+  const whole=()=>{
+    if(s.dry)joint(m,p,left,.326,.097,0,.143,handle);else handle(false);
+    if(s.dry&&p.maim)return;
+    m.group(length,0,0,0,()=>{
+      const long=(s.dry?.237:.329)+.091*prep+.211*drive;
+      const lift=chip=>{
+        for(const d of sides)m.rod(d*.035,0,0,d*.029,-long*(chip?.347:1),0,.011,night,6);
+      };
+      if(!s.dry)joint(m,p,2,0,-long*.539,0,.093,lift);else lift(false);
+      if(!s.dry&&p.spent)return;
+      m.group(0,-long,0,0,tackle);
+    },1,-.634*drive,-angle+.118*beat+.417*drive);
+  };
+  m.group(s.rail?-.11:.099,h,z,-.913*drive,whole,1,0,angle);
+}
+function tread(m,p,d,s){
+  const {step,c}=p;
+  if(s.rail) {
+    const x=d*.294;
+    m.block(x,.097,0,.123,.169,.674,night,.043);
+    for(let i=-1;i<=1;i++)m.group(x,.087,.217*i,d*1.571,()=>{
+      m.group(0,0,.019,0,()=>{
+        m.frustum(0,0,0,.108,.108,.149,iron,12);
+      },1,1.571);
+      bolt(m,0,0,.097,.066);
+    },1,0,step*.97);
+    return;
+  }
+  for(const j of sides){
+    const x=.273*d,h=.076+Math.max(0,j*step*d)*.083,z=.176*j+.079*d*j*step;
+    m.rod(.149*d,.376,.124*j,x,h,z,.079,iron,9);
+    m.rod(x,h,z,.261*d,.264,.161*j,.103,s.ship?slate:c,8);
+    m.block(x,h,z+.037,.173,.131,.21,s.ship?night:iron,.029);
+    m.block(x,h-.034,z+.026,.193,.061,.248,night,.018);
+    if(j>0)bolt(m,x,h+.126,z+.093,.033,s.ship?brass:high);
+  }
+}
+function cab(m,p,s,chip){
+  const {c}=p;
+  const base=s.rail?.351:.283,frame=s.rail?ember:c;
+  m.block(0,.26,0,base*2.38,.177,.514,night,.046);
+  m.block(0,.336,0,base*2.253,.116,.543,frame,.024);
+  bars(m,0,.31,.28,base*1.923,.106);
+  m.block(-.042,.539,.018,base*1.92,.363,.458,frame,.042);
+  m.block(-.042,.551,.116,base*1.744,.274,.293,s.rail?night:cream,.052);
+  if(chip)return;
+  for(const d of sides){
+    const x=d*base*.816;
+    m.rod(x,.343,.251,x-.05,.757,.169,.033,frame,7);
+    m.rod(x,.344,-.201,x-.05,.747,-.173,.033,frame,7);
+    m.block(d*base-.05,.571,-.014,.026,.222,.28,0x40607a,.009);
+    if(!s.rail)bolt(m,x,.384,.249,.042);
+  }
+  m.block(-.057,.732,0,base*2.08,.091,.494,gold,.024);
+  if(s.rail){
+    m.block(-.263,.619,-.144,.276,.426,.306,c,.014);
+    for(let j=0;j<=4;j++)m.rod(-.392,.153+.091*j,.16,-.249,.153+.091*j,.16,.012,high,5);
+    for(const x of [-.399,-.249])m.rod(x,.089,.149,x,.749,.149,.015,high,6);
+    for(let i=0;i<3;i++)m.rod(-.361+.109*i,.813,.087,-.361+.109*i,.921,.087,.009,gold,6);
+    m.rod(-.381,.921,.087,-.136,.921,.087,.011,gold,6);
+  }else{
+    m.block(-.111,.864,-.014,.551,.207,.286,0xcc2828,.013);
+    for(let i=-3;i<=3;i++)m.box(-.105+i*.064,.864,.137,.022,.177,.024,0xf34432);
+    for(const h of [.763,.964])m.box(-.111,h,.131,.579,.026,.037,0x8c2326);
+  }
+}
+
+function hull(m,p,chip){
+  const {c,k}=p;
+  // Pointed prow, two painted strakes, an upper deck and the bridge.
+  m.lathe([[.183,0,0,k],[.241,.18,.312,k],[.388,.272,.441,red],[.41,.281,.458,night],
+    [.666,.341,.577,c],[.684,.349,.591,brass],[.707,.351,.597,cream],[.715,0,0]],8);
+  if(chip)return;
+  for(const d of sides){
+    for(let j=-2;j<=2;j++){
+      const z=j*.174,x=.316-.027*Math.abs(j);
+      m.group(x*d,.596,z,d*1.571,()=>{
+        loop(m,0,0,.007,.029,.029,.007,brass,10);
+        m.ellipsoid(0,0,0,.024,.024,.014,ink,8,6);
+      });
+    }
+    m.rod(.217*d,.691,.106,.208*d,.817,.097,.011,high,5);
+    m.rod(.218*d,.691,-.314,.208*d,.817,-.314,.011,high,5);
+    m.rod(.208*d,.817,.097,.208*d,.817,-.314,.009,cream,6);
+  }
+  for(let i=0;i<2;i++){
+    const z=-.224-i*.201;
+    m.frustum(0,.831,z,.086,.077,.25,k,11);
+    m.frustum(0,.941,z,.082,.077,.069,night,11);
+  }
+  m.block(0,.772,.147,.367,.132,.328,cream,.018);
+  m.block(0,.861,.142,.246,.081,.233,cream,.008);
+  for(let i=-2;i<=2;i++)m.box(i*.061,.782,.314,.041,.052,.009,night);
+  m.frustum(0,.976,.161,.019,.014,.226,brass,8);
+  m.rod(-.115,1.034,.164,.115,1.034,.164,.014,night,7);
+  bead(m,0,1.097,.159,.019,red);
+}
+function lighthouse(m,p,chip){
+  const {c}=p;
+  m.lathe([[.016,.371,.361,night],[.056,.341,.336,c],[.107,.337,.333,cream],[.377,.291,.289,c],
+    [.496,.271,.264,cream],[.599,.249,.238,night],[.631,.317,.306,brass],[.654,.311,.307,gold],
+    [.677,.258,.241,cream],[.694,.229,.228,cream],[.697,0,0]],16,true);
+  m.block(0,.208,.326,.129,.139,.034,brass,.012);
+  m.ellipsoid(0,.277,.326,.064,.066,.019,brass,9,6);
+  m.block(0,.219,.351,.084,.106,.021,gold,.009);
+  m.rod(0,.158,.368,0,.317,.368,.007,brass,6);
+  m.rod(-.061,.244,.368,.061,.244,.368,.009,brass,6);
+  if(!chip)for(let i=0;i<12;i++) {
+    const a=i*tau/12;
+    m.group(0,0,0,a,()=>{
+      m.rod(0,.638,.291,0,.751,.294,.008,brass,5);
+      m.rod(0,.753,.294,.147,.753,.254,.009,brass,5);
+      m.rod(0,.673,.219,0,.959,.219,.011,brass,6);
+      if(i%2===0)m.rod(0,.681,.219,.111,.933,.191,.008,brass,5);
+    });
+  }
+  m.lathe([[.919,.256,.256,brass],[.951,.283,.283,red],[.974,.279,.279,c],[1.098,.069,.069,brass],[1.112,0,0]],16,true);
+  bead(m,0,1.127,0,.044,red);
+}
+function gantry(m,p,s){
+  const {drive,prep,beat,c,k}=p;
+  joint(m,p,0,0,.573,.112,.204,chip=>sculpture(m,p.key+'/gantry/'+c+'/'+chip,q=>{
+    if(s.beacon)return lighthouse(q,p,chip);
+    if(s.ship)return hull(q,p,chip);
+    if(!s.dry)return cab(q,p,s,chip);
+    q.block(0,.432,0,.537,.377,.377,c,.061);
+    q.frustum(0,.656,0,.259,.179,.233,c,7);
+    q.block(0,.61,.156,.419,.161,.146,ink,.052);
+    if(chip)return;
+    for(const d of sides){
+      q.group(.249*d,.416,.096,0,()=>{
+        q.block(0,0,0,.182,.253,.167,c,.039);
+        q.block(0,.026,.079,.143,.206,.037,k,.017);
+        gem(q,0,.061,.103,.071,gold);
+        for(let i=-1;i<=1;i++)q.box(i*.036,-.051,.099,.014,.04,.021,brass);
+      },1,0,d*.412);
+    }
+    q.frustum(0,.78,0,.408,.077,.126,brass,8);
+    q.frustum(0,.77,0,.427,.408,.029,gold,8);
+    for(let i=0;i<8;i++)q.group(0,.783,0,tau*i/8,()=>q.rod(0,.073,0,0,0,.417,.012,night,5));
+    gem(q,0,.439,.207,.096,gold);
+  }));
+  const y=s.beacon?.48:s.ship?.535:s.dry?.624:.539;
+  for(const d of sides){
+    const x=s.rail||!s.dry&&!s.ship&&!s.beacon?-.047:0;
+    const z=s.beacon?.258:s.ship?.512:s.dry?.236:.274;
+    m.group(x,0,0,0,()=>{
+      gaze(m,d*.099,y,z,.037,1.18,s.rail?0xa1e2ff:s.dry?gold:ink,s.ship?.548:.214);
+      if(!s.rail&&!s.dry)blush(m,d*.148,y-.071,z-(s.beacon||s.ship?.021:0),.043,.299);
+    });
+  }
+  if(!s.dry&&!s.ship)frown(m,s.beacon?0:-.047,y-.067,s.beacon?.289:.268,.052);
+  if(s.beacon){
+    joint(m,p,2,0,.834,.081,.142,chip=>{
+      m.frustum(0,.807,0,.214,.213,.219,chip?0x635561:p.windup?0xff9335:0xffda55,12);
+      if(!chip)m.group(0,.812,0,p.t*2.182,()=>{
+        m.ellipsoid(0,0,.177,.074,.093,.057,gleam,11,6);
+        m.ellipsoid(0,0,.219,.046,.067,.024,cream,10,6);
+      });
+    });
+  }
+  if(!s.beacon&&!s.ship)return derrick(m,p,s);
+  for(const d of sides)m.group(d*.274,.446,0,-d*.211,()=>{
+    const swing=d<0?drive:drive*.681;
+    const x=d*(.226+.069*prep);
+    const y=-.143+.162*prep+.119*swing;
+    const z=.094+.339*swing;
+    const arm=chip=>{
+      m.rod(0,0,0,d*.183,.014,.047,.097,night,10);
+      m.rod(d*.183,.014,.047,x,y,z,.066,chip?iron:brass,10);
+      m.ellipsoid(.133*d,.012,.049,.093,.102,.095,brass,10,7);
+      bolt(m,.137*d,.019,.139,.047);
+    };
+    const catchArm=d<0;
+    if(catchArm)joint(m,p,1,d*.159,.009,.081,.117,arm);else arm(false);
+    m.group(x,y,z,0,()=>{
+      if(!catchArm&&s.ship)joint(m,p,2,0,-.13,.021,.122,chip=>hook(m,chip,true));
+      else hook(m,catchArm&&p.maim,true);
+    },1,-swing*1.327,d*.117*beat);
+  });
+}
+export function crane(m,p) {
+  const key=p.key;
+  const s={rail:key==='railstorm',dry:key==='drydock_colossus',beacon:key==='beacon_keeper',ship:key==='titan_of_the_strait'};
+  if(!s.beacon)for(const d of sides)tread(m,p,d,s);
+  m.group(0,.017*Math.abs(p.step),.094*p.drive,.084*p.beat,()=>gantry(m,p,s),1,.107*p.drive-.097*p.prep,.016*p.step);
+}
