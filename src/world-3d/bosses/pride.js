@@ -1,3 +1,4 @@
+import { royalLions } from './regent.js';
 import { safariTiger } from './safari.js';
 import { waterfront } from './sentosa.js';
 import { rig, joint, anchor, bead, badge, arc, crown, gem, eyes, toe, spike, flame, shade,
@@ -207,9 +208,7 @@ export const prideBosses={
   merlion:waterfront,
   equinox_merlion:rig(cat,1.176,1.266,0xffe9bc,0xffaa2f,0xa586ff),
   nian_beast:rig(cat,1.131,1.294,0xe15230,0xc12823,gold),
-  lion_of_light:rig(cat,1.148,1.433,0xffecc1,0xffa329,gleam),
-  starfall_lion:rig(cat,1.128,1.281,0xffedd4,0x205192,ice),
-  singa_of_temasek:rig(cat,1.161,1.403,0xfcd7b8,0xb82f23,gold),
+  ...royalLions,
   jasper_dharma:rig(cat,1.106,1.291,0xe48627,0xeb3e15,gold),
   parade_clockwork:rig(cat,1.043,1.238,0xe74524,0xe23636,teal),
   black_squall:rig(cat,1.041,1.023,0x282438,0x4889dd,ice),

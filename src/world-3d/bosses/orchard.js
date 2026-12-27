@@ -1,3 +1,4 @@
+import {alpha} from './macaque.js';
 import { rig, joint, anchor, bead, badge, eyes, toe, crown, shade, spike, arc, gem, leaf, rosette, blossom,
   dark, red, brass, gold, pearl, gleam, wood, cream, moss, pink, teal, slate, ice, sides } from './forms.js';
 
@@ -133,10 +134,10 @@ function fruit(m,p) {
   },1,hit*.117);
 }
 function critter(m,p) {
-  const {key,c,k,drive,beat,t,step,accent}=p,monkey=key==='macaque_alpha',otter=key==='datin_berang';
-  const bunny=!monkey&&!otter,harvest=key==='harvest_moon';
+  const {key,c,k,drive,beat,t,step,accent}=p,otter=key==='datin_berang';
+  const bunny=!otter,harvest=key==='harvest_moon';
   const y=.423+.047*beat+.037*Math.abs(step)-.061*drive;
-  const end=[-.422+.088*Math.sin(t*3),monkey?.82:.213,-.284];
+  const end=[-.422+.088*Math.sin(t*3),.213,-.284];
   if(!bunny) {
     const tail=chipped=>{
       const path=[[0,y,-.142,.127,k],[-.091,.291,-.401,.097,k],[-.282,.367,-.496,.086,c],[end[0]-.036,(end[1]+.367)*.5,-.466,.071,c],[...end,.063,c]];
@@ -148,10 +149,6 @@ function critter(m,p) {
   joint(m,p,0,.237,y,.011,.132,chipped=>{
     m.ellipsoid(0,y-.036,-.049,.316,.321,.291,c,12,7);
     m.ellipsoid(0,y-.073,.082,.226,.213,.202,pearl,9,6);
-    if(monkey)for(const d of sides) {
-      m.ellipsoid(.213*d,y+.112,.019,.133,.139,.137,k,8,5);
-      if(!chipped||d<0)for(let i=-1;i<=1;i++) spike(m,.295*d,y+.081+.064*i,0,.066,.131,k,-.341,-d*1.913);
-    }
     if (harvest) for(const d of sides) loopHarvest(m,d,y);
   });
   for(const d of sides) {
@@ -159,8 +156,8 @@ function critter(m,p) {
     const hand=[.209*d,y-.054+.034*d*beat,.286+(d<0?.197:.088)*drive];
     const rear=chipped=>toe(m,...foot,chipped?.093:.124,k,pearl);
     const paw=chipped=>{
-      m.rod(.241*d,y+.082,0,...hand,monkey?.105:.073,c,8);
-      bead(m,...hand,(monkey?.132:.086)*(chipped?.69:1),k);
+      m.rod(.241*d,y+.082,0,...hand,.073,c,8);
+      bead(m,...hand,.086*(chipped?.69:1),k);
     };
     if (d<0&&bunny&&!harvest)joint(m,p,1,...foot,.116,rear);else rear(false);
     if(d<0&&(!bunny||harvest))joint(m,p,1,...hand,.118,paw);else paw(false);
@@ -173,13 +170,10 @@ function critter(m,p) {
         m.ellipsoid(0,h,0,.09,.081+h,.069,c,8,6);
         m.ellipsoid(0,h,.036,.064,.057+h*.83,.051,0xffbca4,8,6);
       },1,-.311,-d*(.409+.057*beat));
-      bead(m,d*.064,-.062,.213,.084,monkey?k:pearl);
+      bead(m,d*.064,-.062,.213,.084,pearl);
     }
-    if(monkey)joint(m,p,2,.174,-.069,.139,.086,chipped=>{
-      bead(m,.171,-.069,.133,chipped?.053:.096,0xf39773);
-    });
-    eyes(m,.114,.024,.22,.048,monkey||key==='ricecake_regent');
-    bead(m,0,-.043,.284,.034,monkey||otter?dark:pink);
+    eyes(m,.114,.024,.22,.048,key==='ricecake_regent');
+    bead(m,0,-.043,.284,.034,otter?dark:pink);
     if(otter) {
       rosette(m,0,.199,.011,.278,moss,7,-.044);
       blossom(m,-.164,.211,.132,.106,pink);
@@ -228,5 +222,5 @@ export const orchardBosses={
   harvest_moon:rig(critter,.897,1.249,0xffddb0,0xe79d52,0xd57134),
   ricecake_regent:rig(critter,.884,1.272,0xef9fad,0xbe78a6,0x87426f),
   datin_berang:rig(critter,.917,.994,0xad6744,0xd2884c),
-  macaque_alpha:rig(critter,1.03,1.051,0xa6552e,0xe59754,gold),
+  macaque_alpha:alpha,
 };
