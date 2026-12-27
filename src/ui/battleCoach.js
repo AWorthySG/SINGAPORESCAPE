@@ -194,7 +194,7 @@ export function installBattleCoach(ui) {
     const wait = cue.left > duration;
     const key = shortcutLabel(g.shortcutBindings, REACTION_SHORTCUT);
     btn.dataset.phase = wait ? 'wait' : cue.kind;
-    action.textContent = cue.label + (key ? ' · ' + key.replace('Shift+', '⇧') : '');
+    action.textContent = cue.label + (key && !ui.phoneField?.active ? ' · ' + key.replace('Shift+', '⇧') : '');
     clock.textContent = wait ? 'Wait' : (Math.ceil(cue.left / 10) / 100).toFixed(2) + 's';
     target.textContent = (cue.kind === 'counter' ? reactionStyle(g)[2] + '× · ' : '') + cue.foe.name;
     track.firstChild.style.transform = 'scaleX(' + Math.max(0, Math.min(1, cue.left / duration)) + ')';
