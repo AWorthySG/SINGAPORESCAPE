@@ -1,10 +1,15 @@
+import { surface,finish as F } from '../../../preview-3d/surfaces.js';
+import { mix } from '../../../preview-3d/carpentry.js';
 import {polar,pair,tau} from '../../../preview-3d/models/groves/foliage.js';
 import {crack,glint,light,stone,stoneAt} from './matrix.js';
 import {tone} from './palette.js';
 
 // A prism retains a different value on each plane. The narrow bright
 // bevel travels with the ridge around its tip when the camera rotates.
-function point(m,p,r,h,turn,finish,lod) {
+function point(m,p,r,h,turn,finish,lod){
+  surface(m,F.crystal,()=>prism(m,p,r,h,turn,finish,lod));
+}
+function prism(m,p,r,h,turn,finish,lod) {
   const n=finish==='melon'?7:6;
   const cut=finish==='melon',dark=finish==='midnight';
   const at=(i,f,s=1)=>polar(i*tau/n+turn+s*.048,s*r,f*h);
@@ -31,7 +36,14 @@ function point(m,p,r,h,turn,finish,lod) {
       m.tri(point(.417,.166),point(.942,.327),point(.954,.871),p[1]);
       m.rod(...d,...c,r*.017,dark?0xffc254:p[4],4);
     }
-    if(!cut)m.tri(d,c,tip,dark?k%2?p[1]:p[3]:hl);
+    if(!cut){
+      const centre=dark?k%2?p[1]:p[3]:hl;
+      const sub=(v,t)=>[(1-t)*v[0]+t*tip[0],(1-t)*v[1]+t*tip[1],(1-t)*v[2]+t*tip[2]];
+      const u=sub(d,.087),w=sub(c,.087);
+      m.quad(d,c,w,u,mix(centre,light,.429));
+      m.tri(u,w,tip,centre);
+      if(!lod)m.tri(u,sub(c,.271),sub(d,.65),p[4]);
+    }
     else{
       m.quad(c,d,at(i,1,.83),at(i+1,1,.83),hl);
       m.tri(at(i,1,.83),at(i+1,1,.83),[0,h,0],i%2?0xfa5777:0xb3285e);
@@ -69,7 +81,16 @@ export function prisms(m,t,lod){
     if(lod||i%2===0)continue;
     m.group(...polar(a+.272,.391,.109),a,()=>{
       stone(m,.119,.159,.122,thin?tone('mint'):base,turn+i);
-      if(thin)point(m,p,.058,.287,.67,'',false);
+      if(thin){
+        point(m,p,.058,.287,.67,'',false);
+        for(let k=0;k<4;k++){
+          const v=k*1.99;
+          m.group(.093*Math.sin(v),.105,.083*Math.cos(v),v,()=>{
+            m.lathe([[0,.078,.058,0x124736],[.031,.09,.063,0x337d49],[.078,.076,.049,0x0e9367],
+              [.096,.049,.035,0x69c229],[.112,0,0]],8,true,true);
+          });
+        }
+      }
     });
   }
   if(!lod){
@@ -78,46 +99,7 @@ export function prisms(m,t,lod){
   }
 }
 
-export function cubes(m,t,lod){
-  const {h,pigment:p,turn,base,finish}=t;
-  stone(m,.449,.347,.393,base,turn,.12,true);
-  const purple=finish==='fluorite';
-  function block(w,rotation,tilt) {
-    const v=w*(finish==='rhomb'?.709:.918),k=finish==='rhomb'?.651:1;
-    m.group(0,0,0,rotation,()=>{
-      m.block(0,0,0,w,v,w*k,p[2],w*.061);
-      for(const d of pair) {
-        const edge=(x,y,z)=>[w*x,v*y,w*k*z];
-        const top=[edge(-.469,.501,.459),edge(.469,.501,.459),edge(.469,.501,-.459),edge(-.469,.501,-.459)];
-        if(d===1)m.quad(...top,purple?tone('purple')[2]:p[3]);
-        m.group(0,0,0,d===1?0:Math.PI,()=>{
-          for(const y of pair) {
-            const a=edge(.482*y,.475,.481);
-            const b=edge(.482*y,-.476,.481);
-            m.rod(...a,...b,.014*w,p[4],4);
-            m.rod(...a,...edge(.481*y,.476,-.481),.014*w,p[4],4);
-          }
-          m.rod(...edge(.48,.468,.482),...edge(-.48,.468,.482),.018*w,p[4],5);
-          if(purple){
-            const q=tone('purple');
-            for(let i=0;i<4;i++){
-              const y=i*.119+.028;
-              m.quad(edge(-.47,y,.504),edge(.47,y,.504),edge(.47,y+.117,.504),edge(-.47,y+.117,.504),q[4-i]);
-            }
-          }
-          if(!lod&&finish==='striated')for(let i=-3;i<=3;i++)
-            m.rod(...edge(-.442,i*.103,.505),...edge(.439,i*.103+.03,.505),.0033,i%2?p[3]:p[1],4);
-          if(w>.313)glint(m,-w*.193,v*.31,w*k*.512,w*.149);
-        });
-      }
-    },1,tilt,-rotation*.418+(finish==='rhomb'?.24:0));
-  }
-  m.group(.037,h*.646,-.081,turn+.641,()=>block(finish==='rhomb'?.628:.493,purple?-.891:-.413,purple?.347:-.067));
-  for(let i=0;i<5;i++){
-    const a=i*tau/5+turn;
-    m.group(...polar(a,.353,.223-.049*(i%2)),a,()=>block(.347-.054*(i%2),i*.793-.64,-.406+i*.213));
-  }
-}
+export { cubes } from './cleavage.js';
 
 export function facet(m,t,lod) {
   const {pigment:p,base,turn,h,finish}=t;
@@ -129,7 +111,7 @@ export function facet(m,t,lod) {
     const r=i===0?.241:i%2?.151:.103;
     const y=i===0?h-r*1.873:.149;
     m.group(...polar(a,i===0?.071:.348,y),a*.946,()=>{
-      stone(m,r,r*1.879,r,p,a,.206,true);
+      stone(m,r,r*1.879,r,p,a,.206,true,F.crystal);
       if(!lod){
         for(const d of pair)m.group(0,r,0,d===1?0:Math.PI,()=>{
           crack(m,[[-.542*r,-r*.616,r*.857],[-.064*r,-.126*r,.979*r],[.286*r,r*.319,r*.856],[r*.291,r*.913,r*.267]],light,.009);

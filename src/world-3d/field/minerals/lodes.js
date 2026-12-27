@@ -1,8 +1,12 @@
+import { surface,finish as F } from '../../../preview-3d/surfaces.js';
 import {polar,pair,tau} from '../../../preview-3d/models/groves/foliage.js';
 import {stone,crack,glint,dark,light} from './matrix.js';
 import {tone} from './palette.js';
 
 function disc(m,t,r,lod,spin){
+  surface(m,F.crystal,()=>geode(m,t,r,lod,spin));
+}
+function geode(m,t,r,lod,spin){
   const {finish,pigment:p}=t;
   const agate=finish==='sun',blue=finish==='pearl';
   const radii=agate?[1,.951,.866,.788,.744,.663,.612,.521,.431,.388,.339,.243,.193,.142,0]:
@@ -48,6 +52,9 @@ export function slices(m,t,lod) {
   }
 }
 function plate(m,t,w,h,lod,spin) {
+  surface(m,F.crystal,()=>split(m,t,w,h,lod,spin));
+}
+function split(m,t,w,h,lod,spin) {
   const {pigment:p,finish}=t;
   const lab=finish==='peacock',black=finish==='black',lapis=finish==='flecks';
   const z=.093;
@@ -58,6 +65,12 @@ function plate(m,t,w,h,lod,spin) {
   };
   for(let i=0;i<7;i++){
     m.quad(edge(i,1),edge(i,-1),edge(i+1,-1),edge(i+1,1),p[i%3]);
+    if(!lod)for(const side of pair){
+      const [x,y,b]=edge(i,side),e=edge(i+1,side);
+      const scale=.086+.046*Math.sin(i*3.178+spin);
+      const notch=[x*(1-scale),y+(h*.52-y)*scale,b*1.11];
+      m.tri([x,y,b],notch,e,p[i%2?3:4]);
+    }
     for(const d of pair) {
       const mid=[.121*w,.538*h,z*1.179*d];
       const last=edge(i,d),next=edge(i+1,d);
