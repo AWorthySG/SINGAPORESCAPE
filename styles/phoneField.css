@@ -208,6 +208,10 @@
     --hud-stick: 92px;
     --field-combat: 216px;
     --field-top-room: calc(100dvh - var(--hud-top) - var(--sa-b) - 8px);
+    --sheet-width: min(calc(100dvw - var(--sa-l)), clamp(calc(339px + var(--sa-r)), 45dvw, calc(414px + var(--sa-r))));
+  }
+  #game-root.phone-compact.panel-full {
+    --sheet-width: min(92dvw, 572px, calc(100dvw - var(--sa-l)));
   }
   #game-root.phone-compact.spec-off { --field-orbs: var(--field-tab); }
   #game-root.phone-compact.field-low {
@@ -228,6 +232,92 @@
     transform: none;
   }
   #game-root.phone-compact #sidepanel.collapsed #panel-menu { box-shadow: var(--field-depth); }
+  /* A single landscape sheet from short Safari to a taller touch window.
+     The body owns vertical scrolling. Close and the six tabs stay put. */
+  #game-root.phone-compact #sidepanel:not(.collapsed),
+  #game-root.phone-compact #sidepanel.wide:not(.collapsed) {
+    position: fixed;
+    display: grid;
+    inset: 0 0 0 auto;
+    width: var(--sheet-width);
+    max-width: calc(100dvw - var(--sa-l));
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    max-height: 100dvh;
+    box-sizing: border-box;
+    margin: 0;
+    padding: var(--sa-t) var(--sa-r) var(--sa-b) 0;
+    z-index: 70;
+    border-radius: 18px 0 0 18px;
+    border-right: 0;
+    transform: none;
+    grid-template: "handle head" max-content "handle body" minmax(0,1fr) "handle tabs" max-content / 22px minmax(0,1fr);
+  }
+  #game-root.phone-compact #sidepanel:not(.collapsed) .sheet-handle {
+    display: block;
+    position: relative;
+    grid-area: handle;
+    inset: auto;
+    height: auto;
+    width: 100%;
+    touch-action: none;
+  }
+  #game-root.phone-compact #sidepanel:not(.collapsed) .sheet-handle::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 8px;
+    height: 44px;
+    width: 5px;
+    margin: -22px 0 0;
+    border-radius: 6px;
+    background: var(--hud-gold);
+  }
+  #game-root.phone-compact #sidepanel:not(.collapsed) #panel-head {
+    grid-area: head;
+    min-width: 0;
+    touch-action: none;
+  }
+  #game-root.phone-compact #sidepanel #panel-head #panel-expand { display: inline-flex; }
+  #game-root.phone-compact #sidepanel #panel-head #panel-find span { display: none; }
+  #game-root.phone-compact #sidepanel:not(.collapsed) #panel-body {
+    grid-area: body;
+    min-width: 0;
+    min-height: 0;
+    max-height: none;
+    height: auto;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+  #game-root.phone-compact #sidepanel:not(.collapsed) #panel-tabs {
+    display: grid;
+    grid-area: tabs;
+    grid-template-columns: repeat(6,minmax(0,1fr));
+    gap: 2px;
+    padding: 3px;
+  }
+  #game-root.phone-compact #sidepanel:not(.collapsed) #panel-tabs .tab-btn {
+    display: flex;
+    flex-flow: column nowrap;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 46px;
+    gap: 2px;
+    padding: 2px 0;
+  }
+  #game-root.phone-compact #sidepanel:not(.collapsed) #panel-tabs .tab-btn :is(img,svg) {
+    width: 25px !important;
+    height: 25px !important;
+  }
+  #game-root.phone-compact #sidepanel:not(.collapsed) #panel-tabs .tab-label {
+    display: block;
+    font-size: 12px;
+    line-height: 1.1;
+    letter-spacing: -.02em;
+  }
+  #game-root.phone-compact.field-low #sidepanel:not(.collapsed) #panel-tabs .tab-btn { min-height: 44px; }
   #game-root.phone-compact:not(.life-active) #centre-hud :is(#hp-bar, #skill-points) {
     position: fixed;
     inset: var(--hud-top) auto auto var(--hud-left);
@@ -539,6 +629,12 @@
 }
 @media (pointer: coarse) and (orientation: portrait) {
   #game-root.phone-compact.map-collapsed #phone-route { top: calc(var(--hud-top) + 50px); }
+  #game-root.phone-compact:not(.folded-target,.pvp-scene) #boss-bar {
+    max-height: min(60dvh, calc(100dvh - var(--hud-top) - var(--pad-b) - 44px));
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
   #game-root.phone-compact #minimap-panel.collapsed #minimap-collapse::before { inset: 0; }
 }
 
@@ -998,10 +1094,6 @@
   #game-root.phone-compact #phone-pocket #view-actions #view-orbit { touch-action: none; }
   #game-root.phone-compact #phone-pocket #minimap-dock #xp-hud { display: none; }
 }
-@media (pointer: coarse) and (max-width: 350px) {
-  /* Avoid stealing a tap intended for the target button on a short row. */
-}
-
 /* Situational controls must not land on either launcher. Merchant orders
    remain one tap from the field. Lit skill rings carry the next combo. */
 @media (pointer: coarse) {
@@ -1062,9 +1154,9 @@
   }
 }
 @media (pointer: coarse) and (orientation: landscape) {
-  #game-root.phone-compact.panel-open #boss-bar {
+  #game-root.phone-compact.panel-open:not(.pvp-scene) #boss-bar {
     top: calc(var(--hud-top) + 56px);
-    max-width: max(204px, calc(var(--field-span) - var(--sheet-width, min(424px, 68dvw)) - 6px));
+    max-width: max(164px, calc(var(--field-span) - var(--sheet-width) - 6px));
   }
   /* Keep the bottom middle clear. The closed fan has its own three
      positions so Abilities, Target and Interact never stack on one tap. */
