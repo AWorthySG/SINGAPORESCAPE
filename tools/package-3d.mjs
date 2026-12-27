@@ -21,10 +21,10 @@ const font='assets/fonts/nunito-latin-wght-normal.woff2';
 const html=source('index.html')
   .replaceAll('href="../?view=2d"','href="https://adventure.a-worthy.com/?view=2d"')
   .replace('src="opening.webp"','src="'+inline(join(dir,'opening.webp'))+'"')
-  .replace('Still preview · Open in a browser with JavaScript and WebGL to play.',
+  .replace('Still preview · Open in a browser with JavaScript to play.',
     'Still preview · Download this HTML file and open it in Chrome to play.')
-  .replace('This preview needs WebGL. Enable hardware acceleration or try another browser.',
-    'Open the downloaded HTML file in Chrome with graphics acceleration enabled to explore this scene.')
+  .replace('The browser could not draw this scene. Reopen it in another browser or close other graphics tabs.',
+    'Download this file and open it in a browser like Chrome or Safari. If drawing still fails, close other graphics tabs and reopen it.')
   .replace(/<link rel="stylesheet" href="([^"]+)">/g,(_,file)=>
     '<style>'+source(file).replace('../'+font,inline(join(site,font),'font/woff2'))+'</style>')
   .replace(/<script type="module" src="([^"]+)"><\/script>/,(_,file)=>

@@ -3,7 +3,7 @@
 // including the joints, clothing and back views. No network fallback.
 const dot=(v,x,y,z)=>v[0]*x+v[1]*y+v[2]*z;
 const pearl=(x,span)=>x<=.891?x:.891+span*(x-.891)/(x-.891+span);
-function project(out,d,i,cam,H) {
+export function project(out,d,i,cam,H) {
   const {eye,right,up,forward,width,height,focal}=cam;
   const x=d[i]-eye[0],y=d[i+1]-eye[1],z=d[i+2]-eye[2];
   out[0]=width*.5+focal*dot(right,x,y,z);
@@ -28,7 +28,7 @@ function project(out,d,i,cam,H) {
   out[4]=rim*7.88+pearl(glow+.155*gloss+.19*back+g*(.746+tone+.307*light-.068*Math.min(0,side)),.151)*edge;
   out[5]=rim*17.2+pearl(glow+.12*gloss+.207*back+b*(.831+tone+.192*light),.139)*edge;
 }
-function triangle(screen,depth,width,height,a,b,c,mask,tag){
+export function triangle(screen,depth,width,height,a,b,c,mask,tag){
   const x0=Math.max(0,Math.ceil(Math.min(a[0],b[0],c[0])-.5));
   const x1=Math.min(width-1,Math.floor(Math.max(a[0],b[0],c[0])-.5));
   const y0=Math.max(0,Math.ceil(Math.min(a[1],b[1],c[1])-.5));
@@ -90,7 +90,7 @@ export class Software {
 // Outline the visible model as one piece. Read the untouched face mask,
 // never a colour neighbour we might already have inked. This protects
 // translucent backgrounds, recesses and the edges of overlapping tools.
-function inkEdge(out,depth,mask,cam,thickness){
+export function inkEdge(out,depth,mask,cam,thickness){
   const {width:w,height:h}=cam;
   const r=Math.max(1,Math.min(5,Math.round(thickness))),j=Math.max(1,Math.round(r*.707));
   const diagonal=j*w,step=r*w;

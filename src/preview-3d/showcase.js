@@ -1,3 +1,5 @@
+import { Software } from '../gallery-3d/software.js';
+import { Perspective } from './perspective.js';
 import { replay } from './awakening/studio.js';
 import { duration, beats, sequenceSkills, sequenceStep } from './awakening/timeline.js';
 import { gameNow } from '../core/loop-controller.js';
@@ -16,18 +18,26 @@ export function showcase() {
   reset.type='button'; reset.textContent='Turn around';
   canvas.setAttribute('role','img');
   node.append(canvas,info,reset);
-  const gl=canvas.getContext('webgl',{antialias:true,alpha:true,stencil:true});
-  if (!gl) return null;
+  const gpu=document.createElement('canvas');
+  const screen=canvas.getContext('2d');
+  if(!screen)return null;
+  let gl=new URLSearchParams(location.search).get('graphics')==='software'?null:
+    gpu.getContext('webgl',{antialias:true,alpha:true,stencil:true});
+  let parallel,lens;
   const m=new Mesh();
   let trial, painter, stream, last=0, rotation=-.16, job, skill, start, dragging, opposite=false;
   function setup() {
-    painter=new Painter(gl);
-    stream=gl.createBuffer();
-    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    if(!gl)return;
+    try {
+      painter=new Painter(gl);
+      stream=gl.createBuffer();
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      gl.viewport(0,0,canvas.width,canvas.height);
+    } catch { gl=null; }
   }
   setup();
-  canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
-  canvas.addEventListener('webglcontextrestored',setup);
+  gpu.addEventListener('webglcontextlost',e=>e.preventDefault());
+  gpu.addEventListener('webglcontextrestored',setup);
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId);
     dragging={x:e.clientX,angle:rotation};
@@ -49,13 +59,13 @@ export function showcase() {
   }
   const calm=matchMedia('(prefers-reduced-motion: reduce)');
   function frame(now) {
-    if (!job || !node.isConnected || gl.isContextLost() || now-last<1000/30) return;
+    if (!job || !node.isConnected || now-last<1000/(gl?30:20)) return;
     last=now;
     const width=canvas.clientWidth,height=canvas.clientHeight;
     if (!width || !height) return;
-    if (canvas.width!==width*2 || canvas.height!==height*2) {
-      canvas.width=width*2; canvas.height=height*2;
-      gl.viewport(0,0,canvas.width,canvas.height);
+    if (canvas.width!==width*2 || canvas.height!==height*2 || canvas.width!==gpu.width) {
+      gpu.width=canvas.width=width*2; gpu.height=canvas.height=height*2;
+      gl?.viewport(0,0,canvas.width,canvas.height);
     }
     const time=(now-start)/1000;
     if(trial) {
@@ -98,12 +108,30 @@ export function showcase() {
     paint(cam,pre,body);
   }
   function paint(cam,pre,body){
+    if (!gl || gl.isContextLost()){
+      const {width,height}=canvas;
+      const scaled={...cam,width,height,focal:cam.focal*2};
+      if(cam.parallelView){
+        parallel??=new Software();
+        parallel.draw(m,scaled,{floor:pre,actorsEnd:body,edge:1.6});
+        screen.clearRect(0,0,width,height);
+        screen.drawImage(parallel.canvas,0,0);
+      }else{
+        lens??=new Perspective(canvas);
+        lens.begin(cam,width,height);
+        lens.draw(m,pre,body);
+        lens.end(1.6);
+      }
+      return;
+    }
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
     bindMesh(gl,stream);
     gl.bufferData(gl.ARRAY_BUFFER,m.buffer,gl.STREAM_DRAW);
     painter.draw(cam,0,pre,0);
     painter.draw(cam,pre,body-pre,1.2);
     painter.draw(cam,body,m.count-body,0);
+    screen.clearRect(0,0,canvas.width,canvas.height);
+    screen.drawImage(gpu,0,0);
   }
   return {node,frame,select};
 }

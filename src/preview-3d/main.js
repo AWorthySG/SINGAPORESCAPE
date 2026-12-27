@@ -1,3 +1,4 @@
+import { PortableDistrict } from './portable.js';
 import { LoopController, useLoopController } from '../core/loop-controller.js';
 import { Adventure, distance } from './adventure.js';
 import { Camera } from './camera.js';
@@ -17,7 +18,8 @@ reduced.addEventListener?.('change',()=>{game.calm=reduced.matches;});
 const pins=new Map(), numbers=[];
 const labels={guide:'Talk',bank:'Bank',chicken:'Attack',boar:'Attack',tree:'Chop',dummy:'Practise'};
 const heights={guide:1.72,bank:2.18,boar:1.28,chicken:1.1,tree:3.95,dummy:1.7};
-let renderer, lost=false, noticeUntil=0, updateSun=false;
+let renderer, lost=false, noticeUntil=0, updateSun=false, cpuCanvas;
+const lowGraphics=new URLSearchParams(location.search).get('graphics')==='software';
 
 function text(el,value) {
   if (el.textContent!==String(value)) el.textContent=value;
@@ -56,6 +58,7 @@ function help() {
     'Use 1–6 or tap a skill. Gold edges mark combo follow-ups. Each step gives you 4.8 seconds. Attacks wait for the current swing to finish. You regain 6 SP each second.',
     'Mint edges mark an opening for your class. Tap your subject or order, or press F, to change lessons as a Tuition Teacher or direct the Merchant’s crew. The square supplies training ammunition and coins.',
     'Press Shift or tap Dodge to roll clear before a red circle fills. Training weapons have unlimited ammunition.',
+    renderer.software?'Compatibility graphics are active. The camera and controls work the same way. Enable graphics acceleration for fuller shadows and smoother animation.':'Accelerated 3D graphics are active.',
     'This is a practice district. Leaving resets the preview, including its bank. Your main character keeps their own progress.',
   ].join('\n\n'),[['Continue'],['Full game',fullGame]]);
 }
@@ -183,11 +186,11 @@ function paint(delta=0) {
   if (lost) return;
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if (!w || !h) return;
-  const density=Math.min(2,window.devicePixelRatio||1,Math.sqrt(2200000/(w*h)));
+  const density=renderer.software?0:Math.min(2,window.devicePixelRatio||1,Math.sqrt(2200000/(w*h)));
   const width=Math.round(w*density), height=Math.round(h*density);
-  if (canvas.width!==width || canvas.height!==height) { canvas.width=width; canvas.height=height; }
+  if (density && (canvas.width!==width || canvas.height!==height)) { canvas.width=width; canvas.height=height; }
   if (delta>0 && !panel.open) {
-    const dt=Math.min(.075,delta/1000), movement=input.sample(dt);
+    const dt=Math.min(renderer.software?.185:.075,delta/1000), movement=input.sample(dt);
     const steps=Math.max(1,Math.ceil(dt*60));
     for (let i=0;i<steps && !panel.open;i++) game.tick(dt/steps,movement);
   }
@@ -199,14 +202,20 @@ function paint(delta=0) {
   syncHud();
   projectPins();
   if (preview.classList.contains('loading')) {
-    if (renderer.gl.isContextLost() || renderer.gl.getError()!==renderer.gl.NO_ERROR) {
+    if (!renderer.software && (renderer.gl.isContextLost() || renderer.gl.getError()!==renderer.gl.NO_ERROR)) {
       throw Error('Could not render the opening scene');
     }
     preview.classList.remove('loading');
   }
 }
 
-function unavailable(err) {
+function unavailable(err,failed=renderer?.software||lowGraphics) {
+  if (!failed) {
+    // Keep the original canvas as the input and focus surface even if
+    // its WebGL context was already created and then lost.
+    start(true);
+    return;
+  }
   if (err) console.error(err);
   lost=true;
   input.reset();
@@ -226,23 +235,36 @@ const loop=new LoopController({
   onPause:input.reset,
 });
 useLoopController(loop);
-function start() {
+function start(soft=lowGraphics) {
   try {
-    renderer=new DistrictRenderer(canvas);
-    renderer.setTown(buildTown(game));
+    if(soft){
+      if(!cpuCanvas){
+        cpuCanvas=document.createElement('canvas');
+        cpuCanvas.className='districtSurface';
+        cpuCanvas.setAttribute('aria-hidden','true');
+        canvas.before(cpuCanvas);
+      }
+      renderer=new PortableDistrict(cpuCanvas);
+      renderer.setTown(buildTown(game,1));
+      preview.classList.add('software');
+    } else {
+      renderer=new DistrictRenderer(canvas);
+      renderer.setTown(buildTown(game));
+      preview.classList.remove('software');
+    }
     lost=false; byId('error').hidden=true;
     // An embedded document can be visible without keyboard focus. Render
     // its opening view before the clock decides whether gameplay can run.
     paint();
     loop.start(); loop.invalidate();
   } catch (err) {
-    unavailable(err);
+    unavailable(err,soft);
   }
 }
 canvas.addEventListener('webglcontextlost',e=>{
-  e.preventDefault(); unavailable();
+  e.preventDefault(); if(!renderer?.software)unavailable();
 });
-canvas.addEventListener('webglcontextrestored',start);
+canvas.addEventListener('webglcontextrestored',()=>{if(!lowGraphics)start(false);});
 function resize() {
   if (!renderer || lost) return;
   if (loop.active) loop.invalidate();

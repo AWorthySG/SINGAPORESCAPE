@@ -78,8 +78,9 @@ function lanterns(m,z) {
   }
 }
 
-export function buildTown({props}) {
+export function buildTown({props},coarse=0) {
   const mesh=new Mesh(), parts=[];
+  mesh.coarse=coarse;
   function batch(draw,bounds,hidden) {
     const start=mesh.count;
     draw();

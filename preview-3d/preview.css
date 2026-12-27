@@ -47,6 +47,10 @@ main {
 }
 #world, #markers, .opening { position: absolute; inset: 0; width: 100%; height: 100%; }
 #world { display: block; touch-action: none; cursor: grab; }
+.districtSurface { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+main.loading .districtSurface, main:not(.software) .districtSurface { visibility:hidden; }
+main.software #world { opacity:0; }
+main.software:has(#world:focus-visible) .districtSurface { outline:3px solid var(--mint); outline-offset:-3px; }
 #world:focus-visible { outline: 3px solid var(--mint); outline-offset: -3px; }
 #world:active { cursor: grabbing; }
 #markers { pointer-events: none; }
