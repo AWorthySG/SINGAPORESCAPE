@@ -16,6 +16,7 @@ import { Sun } from './sun.js';
 import { IslandView } from './view.js';
 import { Instances, Shadows } from './instances.js';
 import { Surfaces } from './surface.js';
+import { groundCover } from './groundCover.js';
 import { Ground } from './ground.js';
 import { Illustrations } from './illustrations.js';
 import { neighbours, stallCats } from './neighbours.js';
@@ -189,9 +190,10 @@ export class WorldScene {
       gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
       gl.bufferData(gl.ARRAY_BUFFER,figures.buffer,gl.STREAM_DRAW);
     }
+    this.ground.prepare(view,this.light.wet);
+    groundCover(this);
     this.instances.prepare();
     this.sun.cast(this);
-    this.ground.prepare(view,this.light.wet);
     this.horizon.draw(this);
     this.reflection.draw(this);
     surface.start(view,this.light);

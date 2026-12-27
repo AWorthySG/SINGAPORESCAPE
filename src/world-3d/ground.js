@@ -1,5 +1,6 @@
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/terrain.js';
+import { GroundCover } from './groundCover.js';
 import { TerrainFx } from '../render/terrainfx.js';
 import { drawDistrictFloors } from '../render/districtscenery.js';
 import { drawBoardwalkSurface } from '../render/boardwalk.js';
@@ -89,6 +90,7 @@ export class Ground {
     this.gl=surface.gl;
     this.pages=new Map();
     this.mesh=new Mesh();
+    this.cover=new GroundCover(N);
     this.paint=document.createElement('canvas');
     this.paint.width=this.paint.height=span;
     this.ctx=this.paint.getContext('2d',{alpha:false});
@@ -97,6 +99,7 @@ export class Ground {
     this.small=this.tileMap.getContext('2d',{alpha:false});
   }
   clear() {
+    this.cover.clear();
     const gl=this.gl;
     for (const p of this.pages.values()) {
       gl.deleteBuffer(p.buffer);
@@ -130,7 +133,7 @@ export class Ground {
     }
     ctx.restore();
     p.texture=this.surface.page(ctx.canvas,p.texture,!!quality);
-    p.quality=quality;
+    p.quality=quality;p.finish=null;
   }
   draw() {
     for(const p of this.active)this.surface.draw(p.buffer,p.texture,p.count);
@@ -176,5 +179,6 @@ export class Ground {
       this.gl.deleteTexture(stale.texture);
       pages.delete(key);
     }
+    this.cover.refine(this);
   }
 }

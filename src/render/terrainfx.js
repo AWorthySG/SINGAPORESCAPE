@@ -1404,7 +1404,7 @@ export class TerrainFx {
             const m = this._mask(p.bits, p.v, 'b');
             const sx = x * TILE - ox;
             if (m) mrow.g.drawImage(m, sx, 0);
-            if (t === TERRAIN.WATER) {
+            if (t === TERRAIN.WATER && !opts.spatial) {
               const zone = world.zoneAt?.(x, y);
               const style = regionalShoreStyle(world, zone, x, y);
               const strength = style?.opacity ?? shoreFoam(zone?.name);
@@ -1486,7 +1486,9 @@ export class TerrainFx {
     yield;
     // 2. Small details on the ground.
     const scatter = promenade ? { ...opts, paved: promenade.paved } : inlaid.size ? { ...opts, paved: inlaid } : opts;
-    for (const d of scatterPlan(world, tx0, ty0, tx1, ty1, scatter)) this._stamp(g, d, d.px - ox, d.py - oy);
+    for (const d of scatterPlan(world, tx0, ty0, tx1, ty1, scatter)) {
+      if (!opts.spatial?.(d, false)) this._stamp(g, d, d.px - ox, d.py - oy);
+    }
     for (const d of marinaGlintPlan(world, tx0, ty0, tx1, ty1)) {
       g.fillStyle = d.colour;
       g.globalAlpha = d.a;
@@ -1525,6 +1527,12 @@ export class TerrainFx {
       g.restore();
     });
     yield;
+    // In a spatial view the sun, contact shadows, mirrors and foam are
+    // projected on the mesh each frame. Keep their source texture clean.
+    if (opts.spatial) {
+      for (const d of waterDetailPlan(world, tx0, ty0, tx1, ty1)) opts.spatial(d, true);
+      return;
+    }
     // 3. Contact shadows, and a little darkening of the ground beside walls and buildings.
     const sh = this._shadowSprite();
     const shadows = shadowPlan(world, tx0, ty0, tx1, ty1);
