@@ -94,7 +94,8 @@ export function portDress(m,s,r){
   if(id==='george_town_shop'||id==='melaka_shop'||id==='batam_shop'||id==='johor_bahru_shop'||id==='melaka_guide'){
     const light=id==='johor_bahru_shop'?0xffde93:id==='batam_shop'?0x96b1df:trim;
     for(let j=0;j<13;j++){
-      const a=j*2.39996,x=r1*Math.sin(a),z=r1*.943*Math.cos(a);
+      const a=j*2.39996,w=r-.028+.01*(j%4);
+      const x=w*Math.sin(a),z=w*.916*Math.cos(a);
       m.group(x,.324+.351*(j%4)/4,z,a,()=>{
         for(const d of sides) {
           m.ellipsoid(.023*d,.014,0,.023,.017,.01,light,6,3);

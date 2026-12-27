@@ -1,12 +1,13 @@
 // Authored in grip space. The camera can come right up to the cheekpiece,
 // while the old shot origins and the wrist pivots stay fixed.
+import {finish,piece} from '../surfaces.js';
 import {ink,brass,leather,steel,pearl,sides,tau,rigid,stroke} from './figure.js';
 import {crest,inlay,ironwork} from './etching.js';
 const blue=0x1d2c42,nut=0x953f28,glaze=0x42c7dd;
 const service={...ironwork,c:0x516339,edge:0x81965a,gem:0xe4c348,shine:0x72805a};
 const wood={...ironwork,c:0x415775,edge:0xeaa040,gem:0x57c8cb};
 function rim(m,y,z,h,r,c,n=12){
-  m.rod(0,y,z,0,y,z+h,r,c,n);
+  m.rod(0,y,z,0,y,z+h,r,c,m.coarse?n:Math.max(16,n));
 }
 function cheek(m,side,x,y,z,draw,scale=1){
   m.group(x*side,y,z,side*Math.PI/2,draw,scale);
@@ -58,9 +59,12 @@ function point(fan){
 export const straightBore=point(false),fannedBore=point(true);
 
 export function revolver(mesh,pattern,turn=0,cock=0){
+  return piece(mesh,pattern,finish.metal,()=>revolverFrame(mesh,pattern,turn,cock));
+}
+function revolverFrame(mesh,pattern,turn,cock){
   const p=pattern||wood;
   rigid(mesh,'revolver:'+p.id,m=>{
-    handle(m,p);
+    piece(m,p,finish.wood,()=>handle(m,p));
     trigger(m,.038,.105,.91);
     m.block(0,.095,.012,.105,.142,.124,p.c,.021);
     m.block(0,.027,.133,.105,.054,.241,p.shadow,.012);
@@ -118,8 +122,18 @@ function scope(m,p) {
   m.sweep([[0,.205,.423,.062,p.shadow],[0,.205,.517,.102,p.c],[0,.205,.583,.101]],14);
   rim(m,.205,.535,.015,.105,p.edge,14);
   rim(m,.205,.58,.011,.084,0x206687,14);
-  m.ellipsoid(0,.205,.59,.067,.066,.011,glaze,13,5);
-  m.ellipsoid(-.028,.229,.603,.017,.012,.006,pearl,7,4);
+  piece(m,p,finish.crystal,()=>{
+    m.ellipsoid(0,.205,.591,.079,.079,.012,0x194e69,20,7);
+    m.ellipsoid(0,.205,.597,.066,.066,.011,glaze,18,7);
+    m.ellipsoid(-.027,.229,.609,.017,.012,.004,pearl,10,5);
+    m.ellipsoid(-.043,.212,.606,.006,.005,.003,pearl,8,4);
+    m.ellipsoid(0,.205,.02,.064,.064,.009,glaze,16,6);
+  });
+  for(let j=0;j<3;j++)rim(m,.205,.132+.016*j,.007,.064,p.shadow);
+  for(let j=0;j<10;j++){
+    const a=tau*j/10;
+    m.rod(.04*Math.sin(a),.27,.31+.04*Math.cos(a),.04*Math.sin(a),.299,.31+.04*Math.cos(a),.004,p.shine,5);
+  }
   m.frustum(0,.279,.31,.042,.041,.058,p.c,9);
   m.frustum(0,.31,.31,.044,.045,.012,p.edge,9);
   for(const d of sides)cheek(m,d,.055,.205,.311,()=>{
@@ -129,21 +143,25 @@ function scope(m,p) {
   });
 }
 export function scopeRifle(mesh,pattern,cycle=0){
+  return piece(mesh,pattern,finish.metal,()=>scopeRifleFrame(mesh,pattern,cycle));
+}
+function scopeRifleFrame(mesh,pattern,cycle){
   const p=pattern||wood;
   rigid(mesh,'marksman:'+p.id,m=>{
     const timber=p.rank>=3?p.shadow:leather;
     // A shaped comb and toe, with a rubber pad meeting the shoulder.
     m.block(0,-.061,.018,.136,.196,.046,blue,.013);
     m.block(0,-.064,.046,.141,.179,.018,p.edge,.006);
-    m.group(0,0,0,0,()=>{
+    piece(m,p,finish.wood,()=>m.group(0,0,0,0,()=>{
       m.lathe([[.048,.066,.09,timber,-.056],[.124,.063,.084,timber,-.043],
         [.171,.061,.063,timber,-.022],[.238,.051,.043,timber,.001],[.351,.055,.051,timber,.007]],
         12,true);
-    },1,Math.PI/2);
-    m.rod(0,-.041,.226,0,-.186,.158,.049,timber,9);
+    },1,Math.PI/2));
+    piece(m,p,finish.wood,()=>m.curve([[0,-.019,.226,.047,timber],
+      [0,-.084,.201,.053],[0,-.139,.174,.047],[0,-.186,.158,.05]],11));
     m.rod(0,-.18,.16,0,-.196,.151,.052,p.edge,9);
     m.block(0,-.006,.431,.127,.127,.502,p.c,.017);
-    m.block(0,-.062,.587,.137,.081,.345,timber,.026);
+    piece(m,p,finish.wood,()=>m.block(0,-.062,.587,.137,.081,.345,timber,.031));
     m.block(0,-.117,.409,.085,.153,.133,p.shadow,.011);
     m.block(0,-.189,.409,.099,.028,.136,p.c,.007);
     trigger(m,-.045,.279,.911);
@@ -174,6 +192,9 @@ export function scopeRifle(mesh,pattern,cycle=0){
   mesh.ellipsoid(-.14,-.026+.061*cycle,bolt,.031,.03,.033,blue,8,5);
 }
 export function serviceCarbine(mesh,pattern){
+  return piece(mesh,pattern,finish.metal,()=>serviceCarbineFrame(mesh,pattern));
+}
+function serviceCarbineFrame(mesh,pattern){
   const p=pattern||service;
   rigid(mesh,'carbine:'+p.id,m=>{
     m.block(0,.041,-.106,.102,.119,.364,p.c,.017);

@@ -1,3 +1,5 @@
+import {finish,surface} from '../../preview-3d/surfaces.js';
+import {claw as talon} from '../creatures/detail.js';
 import { eye, gold, dark, shade, sides, pearl, cheek } from '../creatures/shapes.js';
 import { bead, badge, loop, gleam } from '../../preview-3d/models/figure.js';
 import { joint, broken } from './joints.js';
@@ -26,7 +28,13 @@ export function rig(draw,w,h,c,k,accent=gold) {
     if(p.art==='lair_mangrove_hydra'){q.c=0xb7d543;q.k=0xd65d22;}
     if(p.art==='lair_todak_king'){q.c=0x364576;q.k=cream;q.accent=red;}
     const listStart=m.count;
-    m.group(0,.032*recoil,-.09*recoil,0,()=>draw(m,q),1,-.164*recoil,(arm?.034:0)+(maim?-.08:0)+.083*recoil);
+    // Pivot over the planted feet. Long-bodied beasts sway further than
+    // heavy, squat ones. The pose also carries all breakable-part anchors.
+    const sway=p.t&&!m.coarse?Math.sin(p.t*(rage?3.17:1.91))*(1-.68*u)*h/(w+h):0;
+    const brace=(p.windup?1:prep)*.041;
+    const pitch=-.164*recoil-.019*sway-brace+.027*drive;
+    const roll=(arm?.034:0)+(maim?-.08:0)+.083*recoil+.021*sway;
+    m.group(0,.032*recoil,-.09*recoil,.054*sway,()=>draw(m,q),1,pitch,roll);
     if(p.phase>=2&&!spent) {
       // Warm the active armour edges when the real phase threshold is crossed.
       // Never rescale the hit box, change range or fake a second attack.
@@ -41,9 +49,13 @@ export function rig(draw,w,h,c,k,accent=gold) {
 }
 export function gem(m,x,y,z,r,c) {
   m.group(x,y,z,0,()=>{
-    m.frustum(0,0,0,r*.82,r*.57,r*.54,brass,6);
-    m.frustum(0,r*.318,0,r*.68,r*.381,r*.531,c,6);
-    m.frustum(0,r*.612,0,r*.431,0,r*.209,cream,6);
+    surface(m,finish.metal,()=>m.lathe([[-r*.21,0,0,brass],[-r*.20,.75*r,.75*r,gold],
+      [0,.921*r,.921*r,gleam],[r*.144,.895*r,.895*r,gold],[r*.24,.69*r,.69*r,brass]],12,true));
+    surface(m,finish.crystal,()=>{
+      m.frustum(0,r*.318,0,r*.736,r*.419,r*.407,c,8);
+      m.frustum(0,r*.535,0,r*.433,0,r*.062,shade(c,1.314),8);
+      if(!m.coarse)m.ellipsoid(-r*.211,r*.557,-r*.131,.165*r,r*.056,r*.113,cream,6,4);
+    });
   },1,1.571);
 }
 export function crown(m,x,y,z,r,c=gold,jewel=red,n=5) {
@@ -79,7 +91,11 @@ export function spike(m,x,y,z,r,h,c,pitch=0,roll=0) {
 export function arc(m,x,y,z,r,c,segments=11) { loop(m,x,y,z,r,r,r*.114,c,segments); }
 export function toe(m,x,y,z,r,c,claw=pearl) {
   m.ellipsoid(x,y,z,r,r*.717,r*1.253,c,8,5);
-  for(let j=-1;j<=1;j++) m.ellipsoid(x+j*r*.51,y-r*.18,z+r*(1-.111*j*j),r*.241,r*.286,r*.462,claw,6,4);
+  for(let j=-1;j<=1;j++){
+    const u=x+j*r*.527,v=z+r*(.827-.116*j*j);
+    m.ellipsoid(u,y-r*.135,v,r*.412,r*.509,r*.597,c,8,5);
+    talon(m,u,y-r*.23,v+.30*r,r*.19,r*.55,claw,r*j*.069);
+  }
 }
 export function bell(m,x,y,z,r,c=gold) {
   m.group(x,y,z,0,()=>{

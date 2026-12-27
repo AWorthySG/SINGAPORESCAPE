@@ -1,22 +1,33 @@
+import {finish,surface} from '../../preview-3d/surfaces.js';
 export const dark=0x302539, pearl=0xffebca, gold=0xffbb43, rose=0xfc9289, sides=[-1,1];
 
 export function shade(col,f) {
   const mix=v=>Math.min(255,Math.round(f<1?v*f:v+(255-v)*(f-1)));
   return mix(col>>16)<<16|mix(col>>8&255)<<8|mix(col&255);
 }
+// Reflective iris, raised lower lid and two differently sized light sources.
+// At crowd distance the same silhouette is kept with a single highlight.
+export function iris(m,x,y,z,r,hue,glint=0xfffef0){
+  surface(m,finish.wet,()=>{
+    const close=!m.coarse&&r>=.02;
+    m.ellipsoid(x,y,z,r,r*1.118,r*.755,hue,close?14:8,close?9:5);
+    if(close){
+      m.ellipsoid(x+r*.047,y-r*.478,z+r*.573,r*.648,r*.395,r*.159,shade(hue,1.194),10,6);
+      m.ellipsoid(x-.021*r,y+.114*r,z+.57*r,.608*r,.736*r,.243*r,shade(hue,.556),10,6);
+      m.ellipsoid(x+r*.349,y-r*.382,z+r*.736,r*.142,r*.113,r*.084,0xffe3c9,6,4);
+    }
+    m.ellipsoid(x-r*.321,y+r*.379,z+r*.689,r*.323,r*.349,r*.206,glint,close?9:5,close?6:3);
+  });
+}
+
 export function eye(m,x,y,z,r,angry=false) {
-  // Glazed eyes read as one dark shape from a distance. Keep the lower
-  // reflection off distant instances and tiny antenna tips.
-  const near=!m.coarse&&r>=.029;
-  m.ellipsoid(x,y,z,r,r*1.136,r*.81,dark,near?12:8,near?7:5);
-  if(near){
-    m.ellipsoid(x+r*.058,y-r*.597,z+r*.57,r*.546,r*.273,r*.144,0x985849,8,4);
-    m.ellipsoid(x+r*.354,y-r*.329,z+r*.733,r*.139,r*.131,r*.117,0xffebcb,6,4);
-  }
-  m.ellipsoid(x-r*.263,y+r*.362,z+r*.70,r*.341,r*.358,r*.247,0xfffef0,near?8:5,near?5:3);
+  iris(m,x,y,z,r,dark);
   if (angry) {
-    const d=Math.sign(x);
-    m.rod(x-r*.82*d,y+r*.741,z+r*.608,x+r*d,y+r*1.36,z+r*.401,r*.267,dark,5);
+    const d=Math.sign(x)||1;
+    m.curve([[x-r*1.056*d,y+r*.518,z+r*.638,r*.064,dark],
+      [x-r*.53*d,y+r*.774,z+r*.687,r*.246,dark],
+      [x+r*.449*d,y+r*1.247,z+r*.526,r*.271,dark],
+      [x+r*1.251*d,y+r*1.401,z+r*.184,r*.047,dark]],6);
   }
 }
 export function cheek(m,x,y,z,r) {
@@ -41,10 +52,7 @@ export function wing(m,x,y,z,span,lift,tint) {
   },1,0,lift*d);
 }
 export function swoop(m,points,r,col,steps=6) {
-  for (let i=1;i<points.length;i++) {
-    m.rod(...points[i-1],...points[i],r*(1-i/points.length*.55),col,steps);
-    if (i<points.length-1) m.ellipsoid(...points[i],r*.76,r*.8,r*.76,col,steps,3);
-  }
+  m.curve(points.map((pt,i)=>[...pt,r*(i===points.length-1?.125:1-i/points.length*.56),col]),steps+1);
 }
 export function beak(m,y,z,c=gold,r=.12) {
   m.group(0,y,z,0,()=>{

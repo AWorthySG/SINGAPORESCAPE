@@ -61,7 +61,11 @@ function limb(m,d,tension,p,long) {
   bead(m,...tip,.026,p.gem);
   return tip;
 }
+import {finish,piece} from '../surfaces.js';
 export function archedBow(m,long,tension,nock,string,pattern,arrowLength=0){
+  return piece(m,pattern,finish.wood,()=>bowFrame(m,long,tension,nock,string,pattern,arrowLength));
+}
+function bowFrame(m,long,tension,nock,string,pattern,arrowLength){
   const p=pattern||(long?yew:shortwood);
   rigid(m,'bow-grip:'+long+':'+p.id,m=>riser(m,p,long));
   for(const d of sides){

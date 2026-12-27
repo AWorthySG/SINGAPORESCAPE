@@ -4,6 +4,8 @@ import {regalia} from './regalia.js';
 import {utility,lapels} from './livery.js';
 import {wornPendant} from './jewels.js';
 import {fishingPack} from './offhand.js';
+import {drape} from './drape.js';
+import {surface,finish,tailoring as trimPalette} from '../surfaces.js';
 import {jacketShape,hem} from './apparel.js';
 import {headpiece} from './hats/gear.js';
 import { tailoring } from './tailoring.js';
@@ -38,7 +40,9 @@ function jacket(m,id,palette) {
   const seam=long?gold:edge;
   m.lathe([[long?.166:.229,long?.399:.266,long?.368:.259,ink],
     [long?.187:.26,long?.415:.317,long?.369:.284,dark],[.333,.385,.336,main],
-    [.485,.435,.393,main],[.66,.473,.418,main],[.738,.471,.422,dark,0,.072],
+    [.392,.41,.365,main],[.448,.426,.382,main],[.485,.435,.393,main],
+    [.534,.451,.404,main],[.587,.464,.413,main],[.631,.471,.418,main],
+    [.66,.473,.418,main],[.738,.471,.422,dark,0,.072],
     [.777,.477,.426,seam,0,.093],[.812,.465,.417,dark,0,.099],
     [.812,.421,.382]],24,true);
   if (cut==='cuirass'||cut==='plates'||cut==='coat'||cut==='vest') {
@@ -212,13 +216,15 @@ export function costume(m,id,time,walk,kit,motion={}) {
         part.frustum(.127*d,.639,-.437,.122,.122,.081,ink,12);
       }
     }else{
-      jacket(part,id,palette);
+      const plate=cut==='cuirass'||cut==='plates';
+      surface(part,plate?finish.metal:finish.cloth,()=>jacket(part,id,palette),trimPalette);
       if(look) specialTrim(part,look);
       else{
         if(!hidePack)fieldGear(part,id,palette);
         tailoring(part,id,palette,hidePack);
       }
     }
+    if(!kit?.mail||look)drape(part,0,cut==='cuirass'||cut==='plates'?'mail':'hero');
   });
   if(!look&&!kit?.mail)ties(m,id,time,walk,motion,palette);
   if(!look&&kit?.greaves)rigid(m,'hem/'+kit.greaves.id,part=>hem(part,kit.greaves));

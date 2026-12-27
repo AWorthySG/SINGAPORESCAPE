@@ -1,6 +1,7 @@
 // Axes match the rod and the world. The mouth is at +z and the centre of
 // buoyancy is the origin. A skin ring narrows to a flexible caudal peduncle.
 // Water sites, the catalogue, the line and home displays use the same fish.
+import { finish, surface } from '../surfaces.js';
 import { bead, stroke, sides, tau, ink, pearl, gold, badge } from './figure.js';
 
 // Body plan, flank, back, fins, identifying mark, mark colour.
@@ -102,17 +103,31 @@ const lengths={
 };
 function mask(m,x,y,z,r,c) {
   const side=Math.sign(x);
-  m.ellipsoid(x,y,z,r*.594,r*1.126,r*1.135,c,9,6);
-  m.ellipsoid(x+r*side*.291,y,z,r*.517,r*.86,r*.871,ink,9,6);
-  bead(m,x+side*r*.738,y+r*.297,z+r*.23,r*.252,pearl);
+  surface(m,finish.wet,()=>{
+    m.ellipsoid(x,y,z,r*.594,r*1.126,r*1.135,c,11,7);
+    m.ellipsoid(x+r*side*.291,y,z,r*.552,r*.85,r*.871,ink,10,7);
+    bead(m,x+side*r*.798,y+r*.297,z+r*.23,r*.216,pearl);
+    if(!m.coarse)bead(m,x+side*r*.773,y-r*.34,z-r*.171,r*.098,pearl);
+  });
 }
 function blade(m,a,b,c,tint,edge,detail) {
-  m.tri(a,b,c,tint);
-  if(!detail)return;
-  m.rod(...a,...b,.008,edge,5);
-  for(let i=1;i<=3;i++) {
-    const f=i*.245;
-    m.rod(...a,...b.map((v,j)=>v*(1-f)+c[j]*f),.0047,edge,4);
+  if(!detail)return m.tri(a,b,c,tint);
+  // Cambered fin with flexible supporting rays. The trailing edge can
+  // flex away from the leading edge when the tail turns through a beat.
+  const point=(s,f)=>a.map((v,j)=>{
+    const y=b[j]+(c[j]-b[j])*f;
+    const arc=j===1?-.029:j===2?.031:Math.sign(a[0])*.013;
+    return v+(y-v)*s+Math.sin(s*3.142)*arc+Math.sin(f*3.142)*s*arc*.45;
+  });
+  let previous;
+  for(let i=0;i<=6;i++){
+    const f=i/6,u=point(.452,f),v=point(1,f);
+    if(previous){
+      m.tri(a,previous[0],u,tint);
+      m.quad(previous[0],previous[1],v,u,tint);
+    }
+    if(i%2===0)m.curve([[...a,.006,edge],[...u,.006,edge],[...v,.002,edge]],5);
+    previous=[u,v];
   }
 }
 // A field find may be a smaller relative of the catch, with different
@@ -138,19 +153,23 @@ export function swimmers(m,key,t,lod,description=fish[key]) {
     const size=spanAt(f),z=(f>0?nose:root)*f;
     return [centre(f)+d*(rx*Math.cos(a)*size+bias),lift(f)+ry*Math.sin(a)*size,z];
   };
-  const segments=lod?8:14;
-  const rings=eel?20:lod?7:14;
+  const segments=lod?8:24;
+  const rings=lod?eel?20:7:eel?32:23;
   let row;
   for(let j=0;j<=rings;j++) {
     const f=j===0?-.972:Math.sin((j/rings-.5)*Math.PI)*.973+.027;
     const next=[];
+    // Derive longitudinal normals from the actual flank, once per ring.
+    const df=.009,depth=(f>0?nose:root)*df*2;
+    const dz=(spanAt(Math.max(-1,f-df))-spanAt(Math.min(1,f+df)))*rx/depth;
+    const bend=(centre(f-df)-centre(f+df))/depth;
     for(let i=0;i<=segments;i++) {
       const a=tau*i/segments;
       const pt=onSide(f,a,1);
       // Preserve the bright belly at the gill and thin to a dark keel.
       const k=Math.sin(a);
       const colour=k>.56?back:k<-.56?pearl:base;
-      const normal=[Math.cos(a),k*rx/ry,f*(front?.462:.331)];
+      const normal=[Math.cos(a),k*rx/ry,dz+bend*Math.cos(a)];
       next.push([...pt,...normal,colour]);
     }
     if(!row)for(let i=0;i<segments;i++)
@@ -172,8 +191,29 @@ export function swimmers(m,key,t,lod,description=fish[key]) {
       const b=[far,tailY+span*d*(shark&&d>0?1.72:1),
         tailZ-(fork?.219:shark?.252:plan==='knife'?.114:.184)];
       const c=[last*.467+.533*far,tailY-.009*d,forkZ];
-      blade(m,a,b,c,fin,mark==='edge'?accent:back,!lod);
-      m.tri(a,b,[last,tailY+.022*d,tailZ-.106],fin);
+      if(fork&&!lod){
+        // Sweep the lobes into a crescent. The curved trailing edge is
+        // thinner than the leading ray and bends with the caudal peduncle.
+        const pt=(v,rear)=>{
+          const start=rear?c:a;
+          const arc=Math.sin(v*Math.PI);
+          return [start[0]+(b[0]-start[0])*v,
+            start[1]+(b[1]-start[1])*v+d*arc*(rear?.022:.031),
+            start[2]+(b[2]-start[2])*v+arc*(rear?.064:.044)];
+        };
+        const ridge=[];
+        for(let j=0;j<10;j++){
+          const u=pt(j/10,0),w=pt(j/10,1);
+          m.quad(u,pt((j+1)/10,0),pt((j+1)/10,1),w,fin);
+          ridge.push([...u,.013-.011*j/10,mark==='edge'?accent:back]);
+          if(j%3===0)m.rod(...u,...pt((j+1.63)/10,1),.0022,back,4);
+        }
+        m.sweep([...ridge,[...b,0,back]],7,true);
+        m.tri(a,c,[last,tailY-.026*d,tailZ+.017],fin);
+      }else{
+        blade(m,a,b,c,fin,mark==='edge'?accent:back,!lod);
+        m.tri(a,b,[last,tailY+.022*d,tailZ-.106],fin);
+      }
       if(!fork)m.ellipsoid(far*.753+last*.247,tailY+span*.499*d,tailZ-.118,.017,span*.515,.058,fin,6,4);
     }
     const sideFin=onSide(.237,-.217,d);
@@ -182,7 +222,16 @@ export function swimmers(m,key,t,lod,description=fish[key]) {
     blade(m,sideFin,tip,onSide(-.123,-.537,d),fin,back,!lod);
     if(!lod) {
       const gill=[-.53,-.136,.245,.593].map(a=>onSide(.436-.066*Math.cos(2*a),a,d,.002));
-      stroke(m,gill,.009,back,5);
+      m.curve(gill.map(([x,y,z],i)=>[x,y,z,i===0||i===3?.002:.009,back]),7);
+      if(!eel&&!shark){
+        for(let i=0;i<3;i++)for(let j=-1;j<=1;j++){
+          const f=.223-i*.177-.053*Math.abs(j),a=.227+j*.217;
+          const stripe=[onSide(f,a-.12,d,.001),onSide(f-.051,a,d,.003),onSide(f,a+.113,d,.001)];
+          m.curve(stripe.map((point,s)=>[...point,s===1?.004:.001,i===1?accent:pearl]),5);
+        }
+      }
+      if(shark)for(let i=0;i<3;i++)m.curve([[-.218,.327],[.012,.257],[.186,.318]]
+        .map(([a,f],j)=>[...onSide(f-i*.069,a,d,.002),j===1?.007:.001,back]),6);
       detail(m,key,plan,mark,accent,onSide,d,ry,rx);
       if(plan==='cat'||plan==='bony'||plan==='carp'){
         stroke(m,[[d*.036,-.019,nose*.965],[.109*d,-.04,nose+.046],
@@ -201,8 +250,18 @@ export function swimmers(m,key,t,lod,description=fish[key]) {
   const lips=onSide(.989,0,1);
   m.ellipsoid(centre(.987),lips[1]-.014,nose*.985,rx*.303,.018,.019,back,8,5);
   if(bill){
-    m.rod(...lips,lips[0],.024,nose+.388,.02,back,6);
-    m.rod(lips[0],.024,nose+.388,0,.037,nose+.486,.009,pearl,5);
+    // A flat, tapered upper jaw grows out of the skull. Retain the same
+    // reach while eliminating the abrupt join at the old rod tip.
+    const x=centre(.971);
+    surface(m,finish.horn,()=>m.group(x,lips[1],nose,0,()=>{
+      m.lathe([[-.038,.042,.032,back],[-.009,.032,.022,back],
+        [.021,.027,.016,back,-.001],[.091,.023,.013,fin,-.005],
+        [.307,.016,.008,fin,-.019],[.436,.007,.004,accent,-.028],
+        [.486,0,0,pearl,-.031]],12,true,true);
+    },1,Math.PI*.5));
+    if(!lod)for(const d of sides)m.sweep([[x+.027*d,.007,nose-.007,.005,back],
+      [x+.024*d,.006,nose+.063,.0035,accent],[x+.014*d,.021,nose+.31,.002,accent],
+      [x,.031,nose+.484,.0003,pearl]],5,true);
   }
   if(key==='abyssal_stargazer'||key==='lantern_koi'){
     stroke(m,[[0,ry*.765,.247],[0,ry+.142,.337],[0,ry+.164,.519],[0,ry+.063,.611]],.012,fin,6);
@@ -219,9 +278,11 @@ export function swimmers(m,key,t,lod,description=fish[key]) {
       const a=onSide(f,Math.PI/2,1);
       const u=key==='sailfish'||key==='dorado'?Math.sin((v*.79+.07)*Math.PI):
         plan==='bill'||plan==='trevally'?Math.max(0,1-v*1.9):1-.54*v;
-      const b=[a[0],a[1]+crest*u*(i%2?.924:1),a[2]-.081];
+      const s=eel?1:.154+.846*Math.pow(Math.max(0,Math.sin(Math.PI*(.023+.947*v))),.524);
+      const b=[a[0]+.008*Math.sin(beat-i*.295),a[1]+crest*u*(i%2?.918:1)*s,a[2]-.037-.059*s];
       if(prev)m.quad(prev[0],prev[1],b,a,fin);
-      if(!lod&&i%2===0)m.rod(...a,...b,.0078,mark==='edge'?accent:back,5);
+      if(!lod&&i%2===0)m.curve([[...a,.0079,mark==='edge'?accent:back],
+        [a[0],.53*a[1]+.47*b[1],.306*b[2]+.694*a[2],.006,back],[...b,.002,back]],5);
       prev=[a,b];
       if(plan==='knife'||key==='batfish'||eel) {
         const p=onSide(f,-Math.PI/2,1),q=onSide(Math.max(-.981,f-.156),-Math.PI/2,1);
@@ -378,6 +439,6 @@ function seaLife(m,key,t,lod) {
 }
 export function catchModel(m,id,t=0,lod=false) {
   const key=code(id);
-  if(Object.hasOwn(marine,key))seaLife(m,key,t,lod);
-  else swimmers(m,Object.hasOwn(fish,key)?key:'sardine',t,lod);
+  if(Object.hasOwn(marine,key))surface(m,finish.wet,()=>seaLife(m,key,t,lod));
+  else surface(m,finish.scale,()=>swimmers(m,Object.hasOwn(fish,key)?key:'sardine',t,lod));
 }

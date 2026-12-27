@@ -1,3 +1,5 @@
+import { cabin,pressedPanels,tyre,enamel } from './bodywork.js';
+import { finish,surface } from '../surfaces.js';
 import {slingBag,keyFob,steeringWheel,fleetTrim} from './driverGear.js';
 import { fittings, indicators, deliveryTrim } from './coachwork.js';
 import { shoe } from './shoes.js';
@@ -5,45 +7,27 @@ import { arm, ease } from './joints.js';
 import { badge, boots, gold, gleam, ink, pearl, rigid, silver, sides, smile } from './figure.js';
 import { costume } from './costume.js';
 
-const rubber=0x1c2434,windowBlue=0x245372,navy=0x19304a,sky=0x79cacc,red=0xf54b3c;
+const windowBlue=0x245372,navy=0x19304a,sky=0x79cacc;
 const fleet=0x008d67, cream=0xfff9e3, busPaint=0x91c938;
 const axle={bus_captain:.798,grab_driver:.634,delivery_rider:.47};
 
 function wheel(m,x,y,z,r,t,side,steer=0) {
-  m.group(x,y,z,Math.PI/2+steer,()=>{
-    m.rod(0,0,-.075,0,0,.075,r,rubber,18);
-    m.rod(0,0,side*.074,0,0,side*.089,r*.62,silver,14);
-    m.rod(0,0,side*.088,0,0,side*.098,r*.309,navy,10);
-    for (let i=0;i<5;i++) {
-      const a=i*1.257+t;
-      m.rod(.276*r*Math.sin(a),.276*r*Math.cos(a),side*.101,.5*r*Math.sin(a),.5*r*Math.cos(a),side*.101,r*.074,ink,4);
-    }
-  });
+  const small=r<.16;
+  m.group(x,y,z,Math.PI/2*side+steer,()=>{
+    surface(m,finish.metal,()=>rigid(m,'tyre/'+small,part=>tyre(part,small)),enamel);
+    if(small)m.group(0,0,0,Math.PI,()=>m.rod(0,0,.048,0,0,.062,.074,silver,16));
+  },1,0,-t*side);
 }
 function chassis(m,bus) {
   fittings(m,bus);
   const paint=bus?busPaint:fleet, length=bus?2.48:1.986, end=length*.5;
-  m.block(0,.359,0,1.22,.384,length,paint,.096);
-  m.block(0,.241,0,1.18,.12,length+.042,navy,.038);
-  m.block(0,.488,0,1.232,.073,length-.036,cream,.032);
-  m.block(0,.566,0,1.222,.104,length-.026,paint,.045);
-  for (const d of sides) {
-    m.block(d*.607,.49,0,.031,.076,length-.193,cream,.012);
-    m.block(d*.448,.409,end-.02,.192,.115,.062,cream,.026);
-    m.block(d*.449,.416,end+.014,.131,.061,.014,gleam);
-    m.block(d*.449,.403,-end+.01,.203,.141,.071,red,.025);
-    m.block(d*.449,.421,-end-.027,.141,.036,.014,gleam,.007);
-    m.rod(d*.535,.753,.406,d*.685,.839,.44,.031,navy);
-    m.block(d*.691,.869,.433,.119,.118,.087,paint,.035);
-  }
-  m.block(0,.388,end,.499,.119,.031,navy,.011);
-  for (let i=0;i<2;i++) m.block(0,.367+i*.048,end+.018,.396,.013,.009,silver,.004);
-  for (const d of sides) m.block(0,.259,d*(end+.022),.243,.073,.026,gold,.009);
+  pressedPanels(m,bus,paint,end);
   if (bus) {
     // Open driver cab and wraparound side glazing on the passenger cabin.
     m.block(0,.898,-.488,1.171,.739,1.431,navy,.069);
-    m.block(0,1.323,-.461,1.229,.156,1.576,cream,.068);
-    m.block(0,1.414,-.598,.757,.098,.619,silver,.034);
+    cabin(m,busPaint);
+    m.block(0,1.381,-.464,1.174,.34,1.473,navy,.081);
+    m.block(0,1.759,-.598,.757,.098,.619,silver,.034);
     m.block(0,.922,-1.206,1.069,.466,.062,windowBlue,.03);
     m.block(0,1.224,-1.248,.454,.109,.045,ink);
     for (const d of sides) {
@@ -53,32 +37,27 @@ function chassis(m,bus) {
         m.rod(d*.608,.764,z-.131,d*.608,1.152,z+.109,.011,sky,5);
         m.block(d*.615,.689,z,.016,.039,.303,0x5fb3ba);
       }
-      m.rod(d*.546,.593,.988,d*.546,1.327,.968,.046,navy);
-      m.rod(d*.549,1.327,.968,d*.549,1.327,.198,.046,busPaint);
     }
-    m.block(0,.634,1.202,.779,.143,.059,ink,.021);
+    m.block(0,.653,1.202,.779,.143,.059,ink,.021);
     // Amber destination display with an arrow and a double-digit route.
     for (const d of sides) {
-      m.rod(-.144,.633,1.238,-.218,.633+.04*d,1.238,.013,gold);
-      m.rod(-.259,.633,1.238,-.144,.633,1.238,.013,gold);
+      m.rod(-.144,.653,1.238,-.218,.653+.04*d,1.238,.013,gold);
+      m.rod(-.259,.653,1.238,-.144,.653,1.238,.013,gold);
     }
     for (const x of [.083,.191]) {
-      for (const y of [.593,.633,.673]) m.box(x,y,1.239,.068,.012,.009,gold);
-      for (const d of sides) m.box(x+.033*d,.633,1.239,.012,.079,.01,gold);
+      for (const y of [.613,.653,.693]) m.box(x,y,1.239,.068,.012,.009,gold);
+      for (const d of sides) m.box(x+.033*d,.653,1.239,.012,.079,.01,gold);
     }
   } else {
-    m.block(0,.658,.656,1.128,.139,.611,paint,.064);
-    m.block(0,.666,-.717,1.134,.191,.507,paint,.072);
     m.block(0,.855,-.477,1.086,.566,.388,windowBlue,.081);
     m.block(0,1.157,-.457,1.144,.117,.448,cream,.058);
     for (const d of sides) {
-      m.rod(d*.512,.638,.43,d*.516,1.177,-.36,.046,paint);
       m.block(d*.598,.633,-.114,.036,.117,.796,cream,.017);
       m.block(d*.621,.646,-.242,.022,.05,.152,fleet);
       m.block(d*.621,.39,.064,.023,.095,.257,cream,.009);
     }
-    m.ellipsoid(0,.737,.66,.108,.021,.136,pearl);
-    m.ellipsoid(0,.751,.66,.066,.016,.084,fleet);
+    m.ellipsoid(0,.706,.638,.081,.011,.092,pearl);
+    m.ellipsoid(0,.715,.638,.052,.009,.065,fleet);
     m.block(0,1.273,-.462,.397,.131,.172,fleet,.044);
     badge(m,0,1.276,-.373,.057,gold);
   }
@@ -139,7 +118,7 @@ export function vehicle(m,p) {
       wheel(m,.556*d,.207,axleZ*f,.207,(travel+travelAtWheel)/.207,d,lock);
     }
     m.group(0,.014*Math.sin(time*12.9)*walk,0,0,()=>{
-      rigid(m,'car/'+id,part=>chassis(part,bus));
+      surface(m,finish.metal,()=>rigid(m,'car/'+id,part=>chassis(part,bus)),enamel);
       fleetTrim(m,bus,p.kit?.pattern);
       indicators(m,bus,(brake&&k>.14)||p.braking,steer,slot==='T'?.392*r+.85*k:0,
         (Math.abs(steer)>.131||slot==='T')&&Math.sin(time*11.4)>-.25);

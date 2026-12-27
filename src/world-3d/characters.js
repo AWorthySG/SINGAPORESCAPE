@@ -260,8 +260,12 @@ function locals(scene,row) {
   const enemy=n.attackable, quest=!enemy&&questNpcIds(game).has(n.npcId);
   const threat=enemy&&(n.target===game.player||n.windup);
   const damaged=enemy&&n.hp<n.maxHp;
-  const label=focused||quest||boss||n.champion||npcNameVisible(game,n)
-    ||labelMode(game)==='all'||(!enemy&&!heroAlly&&d<3.33&&labelMode(game)!=='off');
+  // A row of distant champions in the mist used to draw across the top of
+  // the screen. Keep urgent labels and the player's explicit All setting.
+  const mode=labelMode(game);
+  const prominent=mode!=='off'&&(boss||n.champion)&&(d<(boss?16:9)||threat||damaged);
+  const label=focused||quest||prominent||npcNameVisible(game,n,mode)
+    ||mode==='all'||(!enemy&&!heroAlly&&d<3.33&&mode!=='off');
   if (label||damaged||threat||n.stunTicks||calling) {
     overlay.actor(top,n,{
       name:label?n.name||n.def.name:'',enemy,quest,champion:n.champion,boss,target:isTarget,

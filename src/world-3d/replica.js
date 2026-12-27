@@ -1,3 +1,5 @@
+import { finishItem } from './modelFinish.js';
+import { wash } from '../preview-3d/models/wash.js';
 import {mantle} from '../preview-3d/models/mantles.js';
 import {jewellery} from '../preview-3d/models/jewels.js';
 import {shield} from '../preview-3d/models/shields.js';
@@ -49,7 +51,9 @@ function trophyWeapon(m,eq,c,g,pattern) {
   }else if(cls==='ninja'){
     m.group(0,0,0,.376,()=>shuriken(m,.26,pattern),1,1.278,.307);
   }else if(cls==='monk'||cls==='brawler'){
-    m.group(0,0,0,1.133,()=>gauntlet(m,1,eq.weaponType,false,pattern),1,-.341);
+    for(const d of sides)m.group(.184*d,-.046*d,.031*d,.239*d,()=>{
+      gauntlet(m,d,eq.weaponType,false,pattern);
+    },1,-.822,-d*.109);
   }else if(cls==='fisher'||cls==='hawker'||cls==='firefighter'||cls==='policeman'){
     const tilt=cls==='fisher'?-.487:cls==='policeman'?-.337:cls==='hawker'?.287:-.234;
     m.group(0,0,0,1.391,()=>implementInHand(m,cls,{kit:{pattern},t:0,ready:0,time:0,active:0,release:0}),1,tilt);
@@ -127,6 +131,7 @@ function make(id,damage){
   const m=new Mesh();
   m.rack=true;
   const pattern=patternFor(id);
+  finishItem(m,item,id,pattern,!eq&&supplyKind(id,item));
   const c=finish(id)||pigment(item.color,family[eq?.family]||steel);
   const find=finds.get(item.fieldMaterial);
   const gem=pattern?.gem||(find?findColour(find):gemColour(item.fieldBase||id));
@@ -151,7 +156,8 @@ function make(id,damage){
   if(!Number.isFinite(k)||k<=0)return;
   const mid=hi.map((x,i)=>(x+lo[i])/2);
   for(let i=0;i<a.length;i+=9)for(let j=0;j<3;j++)a[i+j]=(a[i+j]-mid[j])/k;
-  return a.slice();
+  wash(m,'display/'+id);
+  return m.copy();
 }
 const models=new Map();
 let count=0;

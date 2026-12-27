@@ -1,3 +1,4 @@
+import {closedHand} from '../../preview-3d/models/hands.js';
 import {scroll} from './brush.js';
 import {joint,bead,loop,gem,shade,sides,slate,red,gold,brass,pearl,cream,wood,ice,gleam,leaf,pink} from './forms.js';
 import {gaze,blush,coronet,frown,ink,sculpture,tau} from './finish.js';
@@ -225,6 +226,10 @@ export function phantom(m,p) {
           [x,y,z,.067,s.sailor?pearl:c]],8);
         const radius=s.earth?.145:.09;
         if(s.sailor)m.rod(x,y,z-.087,x,y,z-.013,.105,navy,10);
+        if(!chip&&!s.earth&&!s.demon){
+          m.group(x,y,z,-.344*d,()=>closedHand(m,d,c,shade(c,1.153),false,s.shroud),.94,.228,-d*.459);
+          return;
+        }
         m.ellipsoid(x,y,z,radius,radius,radius,c,11,7);
         if(s.earth&&!chip){
           for(let j=0;j<3;j++)m.ellipsoid(x+.083*d,y+.024*j,z+.067*j,.086,.067,.061,

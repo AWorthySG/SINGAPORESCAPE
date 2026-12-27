@@ -1,3 +1,5 @@
+import {throat} from '../bosses/belly.js';
+import {claw} from './detail.js';
 import {eye,shade,smile,cheek,dark,sides,pearl,rose} from './shapes.js';
 import {bead} from '../../preview-3d/models/figure.js';
 
@@ -37,9 +39,10 @@ export function serpent(m,p) {
   const neck=[[-.164,.293,.045,.111,k],[-.173,.377,.027,.107,c],
     [-.122,.488-hit*.078,.013,.106,k],[-.057,.577-hit*.162,z*.33,.111,c],
     [x*.411,.69-hit*.241,z*.677,.108,k],[x,y,z,.117,c]];
-  m.curve(path.concat(neck),m.coarse?8:11);
-  if(!sea){
-    m.curve(neck.map(([a,b,c,r],j)=>[a,b,c+r*.558,.069,j%2?belly:k]),8);
+  if(sea)m.curve(path.concat(neck),m.coarse?8:14);
+  else{
+    m.curve([...path,neck[0],neck[1]],12);
+    throat(m,neck,belly);
   }
   m.group(x,y,z,-.131*Math.sin(t*3),()=>{
     if(cobra){
@@ -78,10 +81,17 @@ function shell(m,y){
 }
 function paddle(m,d,j,y,z,t,hit,c,k){
   m.group(d*.212,y-.018,z,d*(j<0?.481:.15),()=>{
-    m.sweep([[0,0,0,.09,c],[d*.164,-.054,0,.096,k],[d*.279,-.121,-.027,.075,c],
-      [d*.396,-.219,-.041,.01]],8);
-    if(!m.coarse)for(let a=1;a<=4;a++)
-      m.ellipsoid(d*.079*a,-.037*a,.081-.014*a,.047,.031,.031,0x247b59,7,4);
+    m.group(0,0,0,0,()=>{
+      m.lathe([[0,.074,.062,c],[.104,.083,.097,c,-.004,0,-.02*d],
+        [.186,.073,.121,k,-.019,0,-.064*d],[.24,.051,.122,c,-.034,0,-.09*d],
+        [.319,.034,.094,c,-.059,0,-.123*d],[.376,.022,.054,c,-.106,0,-.16*d],
+        [.426,0,0,c,-.154,0,-.183*d]],13,true,true);
+      if(!m.coarse)for(let a=1;a<=4;a++)for(const e of sides){
+        const s=a*.076;
+        m.ellipsoid(d*(.059-.2*s-.366*s*s),s,-.016*a+.032*e,.018,.032,.029,
+          e>0?0x247b59:0x309366,8,4);
+      }
+    },1,0,-d*1.571);
   },j>0?1:.771,-.169,d*(.353*Math.sin(t*6+j)-.396*hit));
 }
 const tints={
@@ -124,7 +134,10 @@ export function reptile(m,p) {
     m.curve([[d*.152,y,.213*j,.096,c],[x*.891,y*.811+.022,z-.046,.086],
       [x,.093+lift,z,.07],[x,.079+lift,z+.05,.06]],8);
     m.ellipsoid(x,.069+lift,z+.063,.086,.064,.123,c,9,5);
-    if(!m.coarse)for(let i=-1;i<2;i++)m.ellipsoid(x+i*.045,.045+lift,z+.154-.01*i*i,.025,.029,.052,wet?dark:k,6,4);
+    if(!m.coarse)for(let i=-1;i<2;i++){
+      m.ellipsoid(x+i*.045,.045+lift,z+.137-.01*i*i,.028,.039,.059,c,8,5);
+      claw(m,x+i*.045,.04+lift,z+.151-.01*i*i,.017,.088,wet?dark:k,i*.016);
+    }
   }
   const z=.46+.18*hit;
   m.group(0,y+.103+.031*Math.sin(3.2*t),z,.082*Math.sin(t*2),()=>{

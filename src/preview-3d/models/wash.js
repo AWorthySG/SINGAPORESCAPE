@@ -1,7 +1,7 @@
 // Soft occlusion is painted into cached parts once, in their own axes.
 // A turned heel and an upside-down helmet keep the folds they had when
 // they were upright. The key light and rim still move with the camera.
-const n=32;
+const n=44;
 const field=new Float32Array(n*n*5);
 const area=n*n;
 function stamp(a,i,j,k,extent,ox,oy,oz){
@@ -24,7 +24,7 @@ function behind(index,depth){
 function brush(i,x){
   return .46*behind(i,x)+.135*(behind(i+1,x)+behind(i-1,x)+behind(i-n,x)+behind(i+n,x));
 }
-const cacheable=/^(?:town|prop|load|helper|hat|cap|suit|hem|shoe|soles|wrist|shield|cloak|pendant|mantle|quiver|car|company|focus|vendor|coat|hatTrim|shirt|body|portrait|blade|grip|civic|bow|pistol|rifle|housing)(?:\/|:)/;
+const cacheable=/^(?:display|town|prop|load|helper|hat|cap|suit|hem|shoe|soles|wrist|shield|cloak|pendant|mantle|quiver|car|company|focus|vendor|coat|hatTrim|shirt|body|portrait|blade|grip|civic|bow|pistol|rifle|housing)(?:\/|:)/;
 export function wash(part,key){
   if(part.count<384||part.count>92000||!cacheable.test(key))return;
   const a=part.buffer;

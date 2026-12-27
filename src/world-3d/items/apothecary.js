@@ -1,3 +1,4 @@
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {POTIONS} from '../../data/trades.js';
 import {APIARY_BY_HONEY} from '../../data/beekeeping.js';
 import {shade,pigment,seedOf,tau,bead,hoop,loop,leaf,blossom,sides,jute,
@@ -93,12 +94,27 @@ function jar(m,id) {
   const c=pigment(hive?.color,inkpot?0x67718b:white?0xf1b638:jam?0xb1571e:jade);
   const h=inkpot?.336:jam?.29:.393+.023*(s%6);
   const r=.227+.016*(s%3),n=hive&&s%2?8:16;
-  m.lathe([[.01,0,0,teak],[.019,r*.856,r*.856,0xadccd2],[.069,r,r,syrup],
-    [h*.836,r,r,shade(syrup,1.17)],[h,r*.794,r*.794,jute],[h+.042,r*.794,r*.794,c],
-    [h+.061,0,0,c]],n,true);
-  m.frustum(0,h+.069,0,r*.873,r*.832,.061,c,14);
-  m.frustum(0,h+.103,0,r*.768,r*.765,.012,gold,15);
-  if(inkpot)m.frustum(0,h+.103,0,.127,.142,.073,wood,8);
+  surface(m,finish.crystal,()=>{
+    m.lathe([[.01,0,0,teak],[.013,r*.861,r*.861,0xadccd2],[.029,r*.969,r*.969,0x7592aa],
+      [.057,r,r,syrup],[h*.737,r,r,syrup],[h*.818,r*.983,r*.983,shade(syrup,1.172)],
+      [h*.884,r*.956,r*.956,shade(syrup,1.117)],[h*.962,r*.852,r*.852,syrup],
+      [h,r*.794,r*.794,jute],[h+.042,r*.794,r*.794,c],[h+.061,0,0,c]],n,true,true);
+    for(const d of sides)m.group(0,0,0,d*1.127,()=>{
+      m.curve([[0,.041,r*.961,.001,glass],[0,h*.306,r,.006,glass],
+        [0,h*.739,r,.009,pearl],[0,h*.863,r*.966,.001,pearl]],6);
+      m.ellipsoid(-.018,h*.762,r*.986,.004,.021,.009,pearl,6,4);
+    });
+  });
+  surface(m,finish.metal,()=>{
+    m.frustum(0,h+.069,0,r*.873,r*.832,.061,c,22);
+    m.frustum(0,h+.103,0,r*.825,r*.764,.012,gold,21);
+    for(let j=0;j<23;j++)m.group(0,0,0,j*tau/23,()=>m.rod(0,h+.047,r*.864,0,h+.094,r*.844,.005,brass,5));
+  });
+  if(inkpot)surface(m,finish.wood,()=>{
+    m.frustum(0,h+.109,0,.127,.142,.073,wood,18);
+    m.frustum(0,h+.145,0,.142,.126,.012,teak,18);
+    for(let j=0;j<8;j++)m.group(0,0,0,1.27*j,()=>m.ellipsoid(.009*j,h+.152,.013*j,.018,.003,.007,wood,6,4));
+  });
   hoop(m,0,h+.029,0,r*.821,.017,teak,n);
   m.ellipsoid(0,h*.511,r-.019,.167,.141,.049,pearl,12,6);
   if(hive){

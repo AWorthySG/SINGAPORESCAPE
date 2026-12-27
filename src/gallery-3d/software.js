@@ -1,9 +1,10 @@
+import { surfaceLight } from './surfaceLight.js';
 // Parallel projection for the album's software path. Reuse a colour and
 // depth page between frames. All poses and silhouettes come from the meshes,
 // including the joints, clothing and back views. No network fallback.
 const dot=(v,x,y,z)=>v[0]*x+v[1]*y+v[2]*z;
 const pearl=(x,span)=>x<=.891?x:.891+span*(x-.891)/(x-.891+span);
-export function project(out,d,i,cam,H) {
+export function project(out,d,i,cam,H,marks) {
   const {eye,right,up,forward,width,height,focal}=cam;
   const x=d[i]-eye[0],y=d[i+1]-eye[1],z=d[i+2]-eye[2];
   out[0]=width*.5+focal*dot(right,x,y,z);
@@ -14,6 +15,9 @@ export function project(out,d,i,cam,H) {
   const mult=(facing>0?-1:1)/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1);
   const fall=1-Math.min(1,Math.abs(facing*mult)),rim=fall*fall*fall;
   const key=(-.5*nx+.8124*ny+.3*nz)*mult;
+  const tag=marks?.[i/9];
+  if(tag)return surfaceLight(out,tag,nx*mult,ny*mult,nz*mult,forward,key,fall,rim,
+    Math.max(0,dot(H,nx,ny,nz)*mult),d[i+6],d[i+7],d[i+8]);
   const light=.43*Math.min(1,Math.max(0,.5+key*2.3))+.57*Math.max(0,key);
   const side=ny*mult,tone=.101*Math.max(0,side);
   const u=Math.max(0,Math.min(1,(fall-.61)/.323));
@@ -81,7 +85,8 @@ export class Software {
     const H=half.map(n=>n/length);
     const begin=(s.floor||0)*9,end=(s.actorsEnd??m.count)*9;
     for(let i=0;i<m.count*9;i+=27){
-      project(a,d,i,cam,H);project(b,d,i+9,cam,H);project(c,d,i+18,cam,H);
+      const marks=m.marked?m.surfaces:null;
+      project(a,d,i,cam,H,marks);project(b,d,i+9,cam,H,marks);project(c,d,i+18,cam,H,marks);
       triangle(out,this.depth,width,height,a,b,c,this.mask,Number(i>=begin&&i<end));
     }
     if(s.edge!==0)inkEdge(out,this.depth,this.mask,cam,s.edge??height*.0026);

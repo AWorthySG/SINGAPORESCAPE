@@ -122,7 +122,11 @@ export class WorldScene {
     const w=view.width,h=view.height;
     const compact=game.lowFx||game.desktopEco;
     const phone=game.deviceProfile?.detected==='phone';
-    const budget=game.photoMode?(compact?1360000:phone?2340000:4800000):compact?763000:phone?1240000:2310000;
+    // Give fine edges (plumes, fingers and the grips on weapons) a few
+    // more samples on high-density desktops with headroom. Keep the
+    // existing mobile, power-saving and adaptive performance budgets.
+    const desktop=game.autoRenderStep>=1||game.deviceProfile?.detected==='tablet'?2310000:3080000;
+    const budget=game.photoMode?(compact?1360000:phone?2340000:4800000):compact?763000:phone?1240000:desktop;
     const res=Math.min(this.limit/Math.max(w,h),Math.sqrt(budget/(w*h)),game.camera.dpr||1);
     const width=Math.max(1,Math.round(w*res)),height=Math.max(1,Math.round(h*res));
     if (canvas.width!==width||canvas.height!==height) {
@@ -140,7 +144,7 @@ export class WorldScene {
     if (!mesh.count) return;
     const {gl,painter,stream,view}=this;
     bindMesh(gl,stream);
-    gl.bufferData(gl.ARRAY_BUFFER,mesh.buffer,gl.STREAM_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER,mesh.litBuffer,gl.STREAM_DRAW);
     painter.begin(view,tint);
     painter.instance(view,0,mesh.count,border,0,0,0,0,1,cut);
   }
@@ -188,7 +192,7 @@ export class WorldScene {
     effectLayer(this);
     if(figures.count){
       gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
-      gl.bufferData(gl.ARRAY_BUFFER,figures.buffer,gl.STREAM_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER,figures.litBuffer,gl.STREAM_DRAW);
     }
     this.ground.prepare(view,this.light.wet);
     groundCover(this);

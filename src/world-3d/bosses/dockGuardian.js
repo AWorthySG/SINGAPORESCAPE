@@ -1,5 +1,6 @@
 // The bronze guardian wears an eight-panel metal hat. Its crane arm
 // unfolds and the gantry hook drops out of the opposite gauntlet.
+import {finish,surface} from '../../preview-3d/surfaces.js';
 import {joint,gem,sides,bead,brass,gold,gleam} from './forms.js';
 import {ink,sculpture,tau} from './finish.js';
 
@@ -51,22 +52,38 @@ function tackle(m,p,d,chip){
       [.118,y-.049,.071,.008,gleam]],8);
   },1,-p.drive*1.285,.209*p.beat);
 }
-function gauntlet(m,p,chip){
-  m.block(0,0,0,.326,.329,.297,chip?0x4e3949:p.c,.062);
+// Broad articulated bronze grips protect the pulley and gantry mechanism.
+function gauntlet(m,p,chip,d){
+  const alloy=chip?0x4e3949:p.c;
+  m.group(0,0,-.044,0,()=>m.lathe([[-.128,.104,.114,ink],[-.105,.133,.147,brass],
+    [-.086,.149,.161,gold],[-.067,.145,.148,alloy],[.025,.16,.158,alloy],
+    [.059,.163,.166,brass],[.074,.17,.174,gold],[.089,.159,.166,p.k],
+    [.117,.139,.148,alloy],[.118,0,0,alloy]],16,true),1,1.571);
   if(chip)return;
-  m.block(0,0,.129,.292,.287,.094,brass,.027);
-  m.block(0,0,.17,.248,.242,.047,p.k,.019);
-  m.block(0,0,.19,.217,.204,.035,0x9b5028,.015);
-  m.block(0,0,.208,.178,.17,.023,0xca7c27,.009);
-  for(const d of sides)bead(m,d*.104,.097,.201,.014,gleam);
-  if(!m.coarse)for(const d of sides)m.rod(d*.079,-.082,.222,d*.079,.079,.222,.009,gold,5);
+  for(let j=-1;j<=1;j++){
+    const v=d*.094*j;
+    m.group(v,.008,.113-.021*j*j,.216*j*d,()=>{
+      m.curve([[0,.092,-.053,.034,brass],[0,.081,-.004,.058,p.k],
+        [0,.03,.051,.057,p.c],[0,-.019,.054,.048,brass],
+        [0,-.06,.022,.046,p.k],[0,-.088,-.026,.028,ink]],10);
+      m.ellipsoid(0,.042,.103,.029,.026,.012,gold,9,5);
+      if(!m.coarse)m.curve([[-.04,-.011,.081,.005,ink],[0,-.012,.105,.006,brass],
+        [.041,-.011,.084,.005,ink]],6);
+    });
+  }
+  m.curve([[-.121*d,.013,0,.059,alloy],[-.16*d,-.042,.046,.054,brass],
+    [-.131*d,-.083,.104,.046,p.k],[-.079*d,-.094,.133,.036,gold]],9);
 }
 export function guardian(m,p){
   const y=.082*Math.abs(p.step)-.046*p.prep;
   for(const d of sides) {
     const h=.084+.069*Math.max(0,p.step*d);
-    m.block(.129*d,h,.103*p.step*d,.202,.149,.243,0x4b3343,.043);
-    m.block(.129*d,h-.019,.118+.103*p.step*d,.193,.087,.026,p.c,.012);
+    m.group(.129*d,h,.103*p.step*d,d*.156,()=>{
+      m.lathe([[-.084,0,0,ink],[-.079,.113,.153,ink,.029],[-.059,.126,.164,brass,.038],
+        [-.036,.125,.162,p.c,.039],[.016,.119,.144,p.c,.027],[.071,.113,.102,0x4b3343],
+        [.137,.108,.095,gold],[.165,0,0,p.c]],16,true);
+      for(const i of sides)bead(m,i*.051,.018,.153,.012,gleam);
+    });
   }
   m.group(0,y,.083*p.drive,.128*p.drive,()=>{
     sculpture(m,'guardian/coats/'+p.c,q=>apron(q,p));
@@ -79,7 +96,7 @@ export function guardian(m,p){
       m.group(x,h,z,-.12*d,()=>{
         joint(m,p,d<0?1:2,0,0,.104,.187,chip=>{
           tackle(m,p,d,chip);
-          sculpture(m,'guardian/arm/'+p.c+'/'+chip,q=>gauntlet(q,p,chip));
+          sculpture(m,'guardian/arm/'+p.c+'/'+d+'/'+chip,q=>surface(q,finish.metal,()=>gauntlet(q,p,chip,d)));
         });
       },1,.349*slam-.389*p.prep,d*(.425+.098*p.beat));
     }

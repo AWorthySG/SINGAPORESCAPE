@@ -1,16 +1,25 @@
+import {haunch,hoof,ruff,claw} from './detail.js';
 import {thicket} from './thicket.js';
 import { bib, pastureTrim, treeTrim, earsAndHorns } from './fur.js';
 import {brushTail,prowlerMarks,antlerOrnament,flank,groveHead,snack} from './forestTrim.js';
 import { eye, dark, rose, pearl, gold, sides, cheek, shade, swoop } from './shapes.js';
 import { bead, badge } from '../../preview-3d/models/figure.js';
 
-function toes(m,p,h,span,x,r,sock,fur) {
+function toes(m,p,h,span,x,r,sock,fur,cloven=false) {
   for (const d of sides) for (const a of sides) {
     const u=d*x,z=a*span-.059,k=p.step*a*d;
     const reach=z+k*.134+(a>0?p.hit*.139:0);
     const y=.055+Math.max(0,k)*.104+(p.windup&&a===1?.076:0);
-    m.rod(u,h,z,u,y,reach,r,fur,7);
-    m.ellipsoid(u,y-.005,reach+.032,r*1.29,.062,r*1.51,sock,7,4);
+    haunch(m,u,h,z,u,y,reach,r,fur,a>0,d);
+    if(cloven)hoof(m,u,y-.049,reach,r,sock);
+    else{
+      m.ellipsoid(u,y-.005,reach+.032,r*1.225,.062,r*1.47,sock,10,6);
+      if(!m.coarse)for(let j=-1;j<2;j++){
+        const x=u+j*.687*r,v=reach+.021+(1-.1*j*j)*r;
+        m.ellipsoid(x,y-.012,v,r*.505,.045,r*.746,sock,7,4);
+        if(/tiger|leopard|panther|lynx/.test(p.key))claw(m,x,y-.021,v+r*.399,r*.169,r*.613,pearl,j*.097*r);
+      }
+    }
   }
 }
 function ear(m,x,y,z,tilt,base,a,b,c,inside=rose) {
@@ -49,14 +58,20 @@ export function prowler(m,p) {
   m.ellipsoid(0,h,-.077,.251,.241,.419,c,12,7);
   m.ellipsoid(0,h-.049,.122,.207,.213,.254,trim,10,6);
   toes(m,p,h,.226,.161,.081,trim,c);
+  if(!m.coarse)for(const d of sides)ruff(m,.201*d,h-.045,.177,1.037*d,.227*d,.09,.098,trim,pearl,4);
   brushTail(m,p,h,c,trim,fox);
   prowlerMarks(m,p,h);
   if (spots||stripes) for (const d of sides) for (let i=0;i<4;i++) {
     const z=-.327+i*.128;
     if (spots) {
-      m.ellipsoid(.201*d,h+.066,z,.061,.077,.065,back,7,4);
-      m.ellipsoid(.219*d,h+.066,z,.049,.051,.044,shade(c,.88),7,4);
-      bead(m,d*.119,h+.183,z,.039,back);
+      // Follow the barrel of the cat. The rosettes sit in the fur.
+      const t=.98-.156*(i%2),a=.28+(i%2)*.238;
+      const f=Math.sqrt(1-((z+.077)/.419)**2);
+      m.group(.25*d*f*Math.cos(a),h+.241*f*Math.sin(a),z,d*Math.atan2(Math.cos(a)*f,(z+.077)*1.438),()=>{
+        m.ellipsoid(0,0,-.016,.064,.058,.023,back,9,6);
+        if(!m.coarse)m.ellipsoid(.005,-.001,-.003,.042,.037,.012,shade(c,.868),8,5);
+      },t,-a,-.47*i);
+      if(!m.coarse)m.ellipsoid(d*.113*f,h+.208*f,z+.024,.034,.013,.022,back,8,5);
     } else {
       const f=Math.sqrt(Math.max(.05,1-((z+.077)/.422)**2));
       m.curve([[0,h+.231*f,z,.019,back],[.136*d*f,h+.196*f,z-.012,.024],
@@ -74,10 +89,18 @@ export function prowler(m,p) {
         m.tri([-.077,-.061,.084],[.069,-.057,.084],[0,.111,.033],rose);
         if (key.includes('lynx')) m.rod(0,.091,0,.023*d,.218,-.027,.026,dark,5);
       },1,.14,-d*.34);
-      if (spots||stripes) for (let i=0;i<2;i++) m.rod(.26*d,.084-i*.09,.091,.201*d,.039-i*.09,.168,.019,back,6);
+      if (spots||stripes) for (let i=0;i<2;i++){
+        const y=.083-i*.079;
+        m.curve([[.274*d,y+.034,.028,.004,back],[.257*d,y+.011,.107,.024,back],
+          [.227*d,y-.018,.142,.017,back],[.192*d,y-.039,.18,.001,back]],7);
+      }
+      if(wild)ruff(m,d*.232,-.052,.107,d*.988,d*.479,.074,.104,c,trim,4);
       if (fox) m.ellipsoid(.153*d,-.074,.122,.144,.111,.085,trim,8,5);
-      else for (const q of sides) m.rod(.072*d,-.063,.232,.31*d,-.056+.046*q,.247,.007,dark,4);
-      if (wild&&key!=='tiger_cub') m.frustum(.076*d,-.122,.259,.008,.032,.092,pearl,5);
+      else for (const q of sides)m.curve([[.093*d,-.063,.264,.005,dark],
+        [.167*d,-.051+q*.016,.282,.005,dark],[.267*d,-.056+.051*q,.264,.003,dark],
+        [.357*d,-.078+.078*q,.228,.0003,dark]],5);
+      if (wild&&key!=='tiger_cub')m.curve([[.076*d,-.078,.255,.026,pearl],
+        [.074*d,-.128,.269,.018,pearl],[.064*d,-.171,.266,0,0xfff9db]],7);
       else cheek(m,d*.176,-.026,.191,.046);
     }
     if (stripes) for (let i=-1;i<=1;i++) m.rod(i*.076,.215,.076,i*.052,.122,.194,.019,back,5);
@@ -105,7 +128,7 @@ export function pasture(m,p) {
   const hip=shade(c,.84);
   m.ellipsoid(0,h,-.054,r,.261,.432,c,12,7);
   m.ellipsoid(0,h-.062,.031,r*.844,.218,.337,shade(c,1.413),11,5);
-  toes(m,p,h,.25,r*.637,cattle?.087:little?.051:.067,sock,c);
+  toes(m,p,h,.25,r*.637,cattle?.087:little?.051:.067,sock,c,true);
   m.rod(0,h+.109,-.35,Math.sin(t*5)*.076,h+(cattle?-.12:.219),-.538,cattle?.029:.054,hip,7);
   bead(m,Math.sin(t*5)*.076,h+(cattle?-.147:.221),-.54,.064,cattle?hip:pearl);
   if (tapir) m.ellipsoid(0,h+.018,-.119,.329,.264,.257,pearl,12,7);

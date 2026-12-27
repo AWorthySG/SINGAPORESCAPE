@@ -17,7 +17,7 @@ export function makePainter(fallback) {
       gl.viewport(0,0,cam.width,cam.height);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
       bindMesh(gl,stream);
-      gl.bufferData(gl.ARRAY_BUFFER,m.buffer,gl.STREAM_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER,m.litBuffer,gl.STREAM_DRAW);
       const first=s.floor||0,after=s.actorsEnd??m.count;
       const weight=Math.min(3.3,Math.max(1,cam.height*.00273));
       program.draw(cam,0,first,0);

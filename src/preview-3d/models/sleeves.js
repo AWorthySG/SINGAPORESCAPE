@@ -1,3 +1,5 @@
+import { closedHand } from './hands.js';
+import { finish, surface, tailoring } from '../surfaces.js';
 import { badge, brass, gold, gleam, leather, pearl, rigid, skin, sides } from './figure.js';
 import { wardrobes } from './wardrobe.js';
 
@@ -38,12 +40,14 @@ function cap(m,p,d) {
   const x=.432*d;
   if(armour){
     m.group(x,.658,.032,0,()=>{
-      m.lathe([[-.053,.14,.173,shadow],[-.031,.158,.184,trim],
-        [-.006,.159,.184,shadow],[.006,.153,.178,cloth],[.081,.147,.172,cloth],
-        [.134,.111,.132,trim],[.154,.068,.082,trim],[.163,0,0]],12,true);
+      m.lathe([[-.061,.137,.159,shadow],[-.054,.149,.179,shadow],
+        [-.038,.156,.184,trim],[-.027,.158,.185,shadow],[-.019,.158,.184,cloth],
+        [.017,.154,.178,cloth],[.026,.148,.17,shadow],[.03,.159,.182,trim],
+        [.043,.159,.183,cloth],[.082,.148,.172,cloth],[.113,.132,.15,cloth],
+        [.138,.108,.126,trim],[.154,.072,.082,trim],[.164,0,0]],18,true);
       for(const a of [-.567,0,.567]){
         const z=.176*Math.cos(a);
-        m.ellipsoid(.136*Math.sin(a),.034,z,.021,.02,.018,gold,7,4);
+        m.ellipsoid(.136*Math.sin(a),.002,z,.015,.015,.013,gold,7,4);
       }
       m.group(.143*d,.056,0,d*1.571,()=>badge(m,0,0,.012,.056,trim));
     },1,0,d*-.22);
@@ -51,12 +55,16 @@ function cap(m,p,d) {
   }
   const coat=cut==='coat'||cut==='suit';
   const c=cut==='reflector'?trim:cloth;
-  m.ellipsoid(x,.682,.029,.126,.13,.152,c,11,6);
+  m.ellipsoid(x,.682,.029,.126,.13,.152,c,15,9);
+  if(!p.wrap&&cut!=='fur'){
+    m.curve([[.388*d,.785,-.031,.006,shadow],[.461*d,.785,.103,.008,shadow],
+      [.504*d,.715,.15,.008,shadow],[.495*d,.625,.145,.003,shadow]],5);
+  }
   if(cut==='fur'){
     for(let j=-1;j<=1;j++)m.ellipsoid(x+.046*d,.714+j*.01,.087*j,.081,.088,.068,0xffdda3,8,5);
   }else if(p.ceremonial){
-    m.frustum(x,.726,.045,.134,.091,.095,shadow,10);
-    m.frustum(x,.694,.045,.141,.139,.023,trim,11);
+    m.group(x,.718,.045,0,()=>m.lathe([[-.061,.111,.123,shadow],[-.046,.138,.154,trim],
+      [-.022,.145,.16,shadow],[.011,.136,.153,cloth],[.057,.101,.116,trim],[.077,.069,.076]],16,true),1,0,-d*.23);
     m.ellipsoid(x,.719,.156,.049,.052,.026,trim,8,5);
   }else if(coat||practical){
     m.group(x,.769,.026,0,()=>{
@@ -82,7 +90,7 @@ export function sleeve(m,d,base,elbow,hand,edge){
   // The thicker elbow is shared by both segments. The cap sits on the
   // shoulder socket, including in the two-handed swing and the bow draw.
   if(!kit?.mail) {
-    if(p&&!low)m.group(0,0,0,m.stance?.turn||0,()=>rigid(m,'shoulder/'+p.id+'/'+d,b=>cap(b,p,d)));
+    if(p&&!low)m.group(0,0,0,m.stance?.turn||0,()=>rigid(m,'shoulder/'+p.id+'/'+d,b=>surface(b,armoured?finish.metal:finish.cloth,()=>cap(b,p,d),tailoring)));
     else m.ellipsoid(...base,.131,.125,.146,colour,8,4);
   }
   if(low){
@@ -97,13 +105,15 @@ export function sleeve(m,d,base,elbow,hand,edge){
   const fold=cuff?pearl:accent;
   m.sweep([
     [...base,.09,colour],
-    point(base,elbow,.327,.11,colour),
-    point(base,elbow,.582,middle,colour),
+    point(base,elbow,.223,.114,colour),
+    point(base,elbow,.368,.11,colour),
+    point(base,elbow,.493,middle-.007,colour),
+    point(base,elbow,.582,middle+.004,colour),
     point(base,elbow,.711,rim-.007,dark),
     point(base,elbow,.739,rim+.008,fold),
     point(base,elbow,cuff?.91:.814,rim+.005,dark),
     [...elbow,.081,dark],
-  ],9);
+  ],m.coarse?8:13);
   const inner=armoured?dark:cuff?leather:colour;
   m.ellipsoid(...elbow,.09,.095,.093,inner,9,5);
   const end=kit?.bracers?dark:armoured?colour:cuff?leather:dark;
@@ -115,7 +125,7 @@ export function sleeve(m,d,base,elbow,hand,edge){
     point(elbow,hand,.644,outer-.009,end),
     point(elbow,hand,.834,.073,end),
     [...hand,.068],
-  ],9);
+  ],m.coarse?8:12);
   if(armoured){
     const joint=elbow[0]+.081*d;
     m.ellipsoid(joint,elbow[1],elbow[2],.034,.066,.066,accent,8,5);
@@ -124,8 +134,7 @@ export function sleeve(m,d,base,elbow,hand,edge){
 }
 
 function grip(m,p,d,r,trim){
-  // The palm closes round the same origin used by the implement. Preserve
-  // the mitten silhouette of the painted hero and just suggest a thumb.
+  // Keep the palm centred around the same weapon socket at every angle.
   const soft=p.wrap,plate=p.armour;
   const bright=p.rolled?pearl:trim;
   const band=soft?0xffda92:p.ceremonial?gold:p.shadow;
@@ -133,17 +142,14 @@ function grip(m,p,d,r,trim){
   const colour=glove?0x9e5331:plate?0xedb676:skin;
   const piping=glove?0xd0844b:plate?0xffd88e:0xffd79d;
   m.lathe([[.061,.069,.069,band],[.077,.092,.091,bright],[.104,.106,.102,band],
-    [.13,.097,.097,band],[.144,.097,.097,bright],[.159,.09,.092,p.shadow],[.184,.077,.078]],10);
+    [.13,.097,.097,band],[.144,.097,.097,bright],[.159,.09,.092,p.shadow],[.184,.077,.078]],14,true);
   if(soft)for(const i of [0,1])m.group(0,.112+.031*i,0,0,()=>m.frustum(0,0,0,.101,.101,.015,pearl,9),1,0,d*(.207-i*.324));
   if(!r&&!soft){
     m.ellipsoid(.091*d,.111,.017,.019,.022,.021,plate?gleam:brass,7,4);
     m.ellipsoid(.099*d,.115,.021,.013,.012,.012,gleam,6,3);
   }
-  m.lathe([[-.104,0,0,piping],[-.092,.058,.059,piping],[-.053,.096,.095,colour],
-    [-.008,.109,.101,colour],[.053,.1,.096,colour],[.086,.071,.071,colour],[.099,0,0]],11,true);
-  m.ellipsoid(-d*.083,.002,.047,.048,.062,.052,piping,8,5);
+  closedHand(m,d,colour,piping,glove||plate);
   if(glove||plate){
-    for(let i=-1;i<=1;i++)m.ellipsoid(.053*i,-.053,.058,.032,.047,.042,colour,7,4);
     m.ellipsoid(d*.096,-.014,0,.017,.051,.047,plate?trim:leather,8,5);
     m.ellipsoid(d*.106,.004,.005,.012,.019,.019,plate?gleam:bright,7,4);
   }
@@ -152,7 +158,7 @@ export function fingerless(m,d,trim,ring){
   const p=m.sleeve;
   if(!p||m.coarse===2){
     m.frustum(0,.116,0,.089,.091,.048,trim,7);
-    m.ellipsoid(0,0,0,.104,.105,.101,skin,9,5);
+    closedHand(m,d,skin);
     return;
   }
   rigid(m,'mitt/'+p.id+'/'+trim+'/'+d+'/'+!!ring,g=>grip(g,p,d,ring,trim));

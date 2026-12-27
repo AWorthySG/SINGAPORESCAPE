@@ -31,3 +31,17 @@ The 1,393 comparison entries include regional versions and different states of t
 - Keep inventory, gear, guide and catalogue drawings in the DOM. Use `menuItemModel` or `menuModel` to offer **Inspect in 3D** for supported entries. The button should disappear if no model can be drawn. The explicit action from a bag slot can open inspection immediately. Dedicated activities, the gallery and boss study still support interactive models.
 
 The comparison album is a separate offline deliverable. The browser game needs only the active version of the models and the existing images.
+
+## Making the models feel alive
+
+Keep the painted silhouettes and expressions recognisable. Work at three distances. A moving creature needs a clear weight shift at field scale. Up close, eyes and rounded forms should catch the light. In a turntable, wood grain, shaped handles, cloth seams and the facets of a gem should stay attached to the model as it turns.
+
+The same object can be lying on the ground, in a character’s hand or in an inspection panel. Use the same material cues in each context. Keep the existing illustrated backpack, optional inspection and saved character appearance.
+
+### Model finish and movement
+
+Use `surface` for the material of a part and `piece` for equipment with a known trim and gem palette. The original colour stays on the mesh. Meshes retain a separate per-vertex finish and local coordinates. The WebGL upload packs those values into the existing colour attribute for animated models. Instanced copies use the spare colour byte for the finish. The gallery's software painter reads the same material identifiers. Keep the two lighting descriptions in sync when adding a surface.
+
+Make a visible change to the silhouette before adding fine details. In particular, follow the spine through a turning neck, build wings around the moving front edge, and keep shield grips or the centre of a steering wheel in the hands. Reuse the existing action sockets and part indices. Small-scale crowds can simplify feathers, fur, seams and jewellery.
+
+The desktop 3D layout uses the existing HUD elements. A pointer can travel through the gaps in the dock. Give the plate renderer the occupied rectangles of the visible groups, and refresh them on a layout change. Save an edited 3D arrangement under its own display profile so it can coexist with the player's 2.5D layout.

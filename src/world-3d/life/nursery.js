@@ -1,9 +1,14 @@
+import { finish,surface,tailoring } from '../../preview-3d/surfaces.js';
+import { closedHand } from '../../preview-3d/models/hands.js';
 import { wardrobes } from '../../preview-3d/models/wardrobe.js';
 import { bead, badge, gold, gleam, ink, pearl, sides, stroke, smile } from '../../preview-3d/models/figure.js';
 import { costume } from '../../preview-3d/models/costume.js';
 import { ease } from '../../preview-3d/models/joints.js';
 const pink=0xf68096,coral=0xe25b6f,brass=0xcd7b33,leaf=0x7ad3b5,blue=0x6cafeb,teal=0x288784;
 export function baby(m,b,s,moving,pose={}) {
+  surface(m,finish.skin,()=>littleOne(m,b,s,moving,pose),tailoring);
+}
+function littleOne(m,b,s,moving,pose) {
   const recent=b.last&&b.cooldown>6;
   const sleepy=pose.sleepy??(!moving&&(recent?b.last==='nap':b.need==='nap'));
   const happy=recent&&b.lastMatched&&!sleepy;
@@ -23,15 +28,15 @@ export function baby(m,b,s,moving,pose={}) {
       const hand=pose.hand?.(d)||[.25*d,arm,.069];
       m.sweep([[.183*d,.302,.017,.041,0xffcf96],[.211*d,.294+.04*(arm-.272),.096,.038,pearl],
         [...hand,.031,pearl]],7);
-      bead(m,...hand,.049,pearl);
+      m.group(...hand,0,()=>closedHand(m,d,pearl,0xfff5dc,false,happy),.509,-.4,d*.16);
     }
     if (sleepy) m.ellipsoid(0,.366,.187,.019,.024,.011,ink);
     else {
       m.ellipsoid(0,.379,.189,.05,happy?.057:.039,.018,ink);
       m.ellipsoid(0,.37,.196,.04,happy?.04:.027,.018,0xf67893);
     }
-    m.lathe([[.091,.14,.123,0xa1daf1],[.144,.194,.174,0xe9f6fe],
-      [.203,.214,.186,0x6ec3e6],[.222,.215,.189,0xabe8f8]],15,true);
+    surface(m,finish.cloth,()=>m.lathe([[.091,.14,.123,0xa1daf1],[.144,.194,.174,0xe9f6fe],
+      [.203,.214,.186,0x6ec3e6],[.222,.215,.189,0xabe8f8]],20,true));
     m.ellipsoid(0,.163,.181,.032,.04,.011,0xffce54,8,4);
     for(const d of sides) {
       m.ellipsoid(d*.088,.414,.164,.009,.005,.008,0xffcfc2,6,3);

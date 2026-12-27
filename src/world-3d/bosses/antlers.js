@@ -1,3 +1,4 @@
+import {finish,surface} from '../../preview-3d/surfaces.js';
 import {sides,gold,gleam,brass,cream,teal,ice,shade,loop,leaf,bead,blossom,gem,badge,dark} from './forms.js';
 import {sculpture,coronet,tuft,tau} from './finish.js';
 
@@ -70,11 +71,14 @@ export function bullHorns(m,p,grass,chip){
     const path=[[.17*d,.126,-.069,.102,0x784729],[d*.314,.137,-.018,.108,0x976333],
       [d*.487,.18,.021,.074,grass?0xf1cd7a:0xc98e5f],[d*.539,tall-.031,.047,.051,grass?0xf8e3a6:brass],
       [d*.514,tall+.061,.071,.031,cream],[d*.416,tall+.109,.104,.002,grass?gleam:dark]];
-    m.curve(path.slice(0,worn?3:6),11);
+    surface(m,finish.horn,()=>m.curve(path.slice(0,worn?3:6),15));
     if(worn)continue;
     for(let i=0;i<4;i++) {
       const x=d*(.297+.047*i),y=.149+.012*i;
-      m.group(x,y,0,0,()=>loop(m,0,0,0,.1-i*.008,.092-i*.006,.006,brass,11),1,.04,d*1.447);
+      m.group(x,y,-.021+i*.012,0,()=>surface(m,finish.horn,()=>{
+        const r=.109-i*.006;
+        m.frustum(0,0,0,r+.004,r,.011,i%2?0xbb864d:0x976134,14);
+      }),1,.134,-d*1.336);
     }
     if(grass){
       for(let j=0;j<4;j++){

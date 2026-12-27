@@ -1,10 +1,10 @@
 import {edge} from './edge.js';
-import {carryGuard} from './shields.js';
+import {carryGuard,starterShield} from './shields.js';
 import {blade,heavyWeapon} from './blades.js';
 import {fan,shuriken,gauntlet} from './handwear.js';
 export {shuriken};
 import { arm, ease } from './joints.js';
-import { badge, bead, gold, ink, leather, pearl, sides } from './figure.js';
+import { bead, gold, ink, leather, pearl, sides } from './figure.js';
 
 // Z X C B and the alternate technique each have a different point of
 // leverage. Even the very heavy grips follow the exact shaft between palms.
@@ -71,9 +71,7 @@ function hew(m,p){
     const hand=[.52-.366*active-.337*(restore?k:0),.591+.199*active+.191*wall,.238+.374*active+.169*(restore?k:0)];
     arm(m,1,hand,trim);
     if (p.kit?.shield!==false&&!carryGuard(m,p.kit,hand,.441*(1-active),-.11*wall)) m.group(...hand,.441*(1-active),()=>{
-      m.ellipsoid(0,0,.096,.254,.314,.087,gold,11,6);
-      m.ellipsoid(0,0,.126,.217,.271,.081,p.kit?.guard||(id==='knight'?0x2e5caa:pearl),11,6);
-      badge(m,0,0,.212,.123,gold,6);
+      starterShield(m,id,p.kit?.guard);
     },1,-.11*wall);
   }
   // Move the guard up the handle so the forward hand remains on the grip.

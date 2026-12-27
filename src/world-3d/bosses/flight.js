@@ -8,7 +8,15 @@ export function plume(m,x,y,z,r,h,c,a,pitch=.042,tip=c,hook=.08){
   m.group(x,y,z,0,()=>{
     m.lathe([[0,0,0,rim],[h*.162,r*.763,r*.392,rim],[h*.486,r,r*.511,c,-.017*h],
       [h*.674,.919*r,r*.456,c,-.051*h],[h*.837,.677*r,.357*r,tip,-h*hook],
-      [h*.951,.304*r,.172*r,edge,-1.39*h*hook],[h,0,0,edge,-1.836*h*hook]],m.coarse?5:8,true);
+      [h*.951,.304*r,.172*r,edge,-1.39*h*hook],[h,0,0,edge,-1.836*h*hook]],m.coarse?6:12,true,true);
+    if(!m.coarse&&h>.245){
+      for(const d of sides)for(let j=0;j<4;j++){
+        const s=.257+.092*j,bend=(s-.29)*-.113;
+        m.sweep([[0,s*h,.45*r+h*bend,r*.069,shade(c,1.191)],
+          [d*r*.536,(s+.073)*h,r*.407+h*(bend-.009),r*.033,shade(c,1.108)],
+          [d*r*.912,(s+.13)*h,.18*r+h*(bend-.019),0,tip]],4,true);
+      }
+    }
     if(!m.coarse&&r>.039)m.curve([[0,.227*h,.359*r,r*.074,rim],[0,.5*h,.509*r-.017*h,r*.096,shade(c,1.23)],
       [0,.694*h,.466*r-.056*h,r*.062,edge],[0,.843*h,.347*r-h*hook,r*.016,edge]],5);
   },1,pitch,a);

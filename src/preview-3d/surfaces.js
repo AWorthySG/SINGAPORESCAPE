@@ -1,0 +1,70 @@
+// The paint and the finish are independent. A gold-coloured tunic is still
+// cloth, a painted steel breastplate still reflects the sky. Keep these ids
+// stable in paint.js and in the software album's lighting.
+export const finish = Object.freeze({
+  skin:1, cloth:2, leather:3, metal:4, wood:5, fur:6, feather:7, scale:8,
+  wet:9, crystal:10, horn:11, stone:12, leaf:13, paper:14, matte:15, hair:16,
+});
+
+// All the drawing callbacks, including rigid parts inside an animated pose,
+// use the same mesh. Restore the parent's finish when a detail is complete.
+export function surface(m,kind,draw,swatches=null) {
+  const old=m.material, palette=m.swatches;
+  m.material=kind;
+  m.swatches=swatches;
+  try { return draw(); }
+  finally { m.material=old; m.swatches=palette; }
+}
+
+// These are named pigments in models/figure, applied only to the character
+// and kit palettes. Lair and animal colours have their own assignments.
+export const tailoring=new Map([
+  [0x211b32,finish.matte],[0xffedc2,finish.skin],[0x733627,finish.leather],
+  [0xad592c,finish.metal],[0xffbd32,finish.metal],[0xffed95,finish.metal],
+  [0x577299,finish.metal],[0xc7dcf0,finish.metal],
+]);
+const clamp=n=>n<0?0:n>1023?1023:n|0;
+// Preserve local coordinates before the joint, pose and camera transforms.
+// One 32-bit word per vertex, only on meshes which carry a finish.
+export function grain(kind,x,y,z){
+  return kind | (clamp(512.5+(x+.547*z)*144)<<8) | (clamp(512.5+(y-.379*z)*144)<<18);
+}
+
+// Move the packed finish to the GPU without using an extra vertex attribute
+// (all eight WebGL 1 slots are used for moving crowds). Each paint channel
+// lives in [0,1], so even integers carry local UV and type exactly. Decoded
+// in high precision in the vertex shader, before interpolation. The original
+// colours stay available for changes of light, poses and the software path.
+// Only one scratch upload is live at a time. bufferData copies synchronously.
+let stream=new Float32Array(0);
+export function paintedStream(m) {
+  if(!m.marked)return m.buffer;
+  const length=m.count*9;
+  if(stream.length<length)stream=new Float32Array(Math.ceil(length/65536)*65536);
+  const out=stream.subarray(0,length);
+  out.set(m.buffer);
+  const tags=m.surfaces;
+  for(let v=0,i=6;v<m.count;v++,i+=9){
+    const tag=tags[v];
+    if(!tag)continue;
+    out[i]+=2*((tag>>>8)&1023);
+    out[i+1]+=2*(tag>>>18);
+    out[i+2]+=2*(tag&255);
+  }
+  return out;
+}
+
+const finishes=new WeakMap();
+export function piece(m,p,kind,draw) {
+  if(!p||typeof p!=='object')return surface(m,kind,draw,tailoring);
+  let swatch=finishes.get(p);
+  if(!swatch){
+    swatch=new Map(tailoring);
+    if(p.edge!=null)swatch.set(p.edge,finish.metal);
+    if(p.gem!=null)swatch.set(p.gem,finish.crystal);
+    finishes.set(p,swatch);
+  }
+  return surface(m,kind,draw,swatch);
+}
+export const garment=p=>p?.family==='plate'?finish.metal:
+  p?.family==='leather'||p?.family==='hide'?finish.leather:finish.cloth;

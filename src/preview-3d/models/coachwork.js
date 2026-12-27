@@ -84,7 +84,7 @@ function serviceBus(m) {
       m.rod(d*.467,y,.049,d*.467,y,.059,.028,[gold,pearl,0xe22b32][i],9);
     }
   });
-  for(let j=0;j<7;j++)m.box(0,1.465,-.813+.078*j,.623,.021,.024,dim);
+  for(let j=0;j<7;j++)m.box(0,1.812,-.813+.078*j,.623,.021,.024,dim);
   for(const d of sides) {
     m.block(.588*d,1.173,-.508,.046,.079,1.225,0x74ab38,.017);
     for(let i=0;i<3;i++)m.block(.607*d,.971,-.752+.386*i,.018,.018,.303,dim,.008);
@@ -96,8 +96,6 @@ export function fittings(m,bus) {
   if(bus)serviceBus(m);
   else tailgate(m);
   for(const d of sides) {
-    m.block(d*.691,.862,.379,.095,.086,.026,silverBlue,.011);
-    m.rod(d*.701,.836,.365,d*.672,.89,.365,.008,pearl,6);
     for(const side of sides){
       const center=(bus?.798:.634)*side;
       const edge=i=>[.616*d,.211+.238*Math.sin(i*Math.PI/8),center+.24*Math.cos(i*Math.PI/8)];

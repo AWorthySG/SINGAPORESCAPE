@@ -38,6 +38,7 @@ class StationaryMesh {
       const x=raw[i+3],y=raw[i+4],z=raw[i+5],d=127/(Math.sqrt(x*x+y*y+z*z)||1);
       normal[b+12]=Math.round(x*d);normal[b+13]=Math.round(y*d);normal[b+14]=Math.round(z*d);
       bytes[b+16]=Math.round(255*raw[i+6]);bytes[b+17]=Math.round(255*raw[i+7]);bytes[b+18]=Math.round(255*raw[i+8]);
+      bytes[b+19]=mesh.marked?mesh.surfaces[v]&255:0;
       if(indices){
         const a=words[k],u=words[k+1],w=words[k+2];
         const slot=(Math.imul(a,16777619)^Math.imul(u,73856093)^Math.imul(w,83492791)^words[k+3])>>>22;
@@ -77,7 +78,7 @@ function bindPacked(gl,buffer,depth) {
   gl.enableVertexAttribArray(1);
   gl.enableVertexAttribArray(2);
   gl.vertexAttribPointer(1,3,gl.BYTE,true,20,12);
-  gl.vertexAttribPointer(2,3,gl.UNSIGNED_BYTE,true,20,16);
+  gl.vertexAttribPointer(2,4,gl.UNSIGNED_BYTE,true,20,16);
 }
 
 // Group by model for a single draw of each grove, flock or set of lights.

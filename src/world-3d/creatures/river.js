@@ -1,3 +1,5 @@
+import {throat} from '../bosses/belly.js';
+import {vane} from './detail.js';
 import { hood, frogCloak, shellTiles, scalePattern } from './riverTrim.js';
 import { eye, cheek, dark, gold, pearl, sides, shade, swoop } from './shapes.js';
 import { bead, badge } from '../../preview-3d/models/figure.js';
@@ -146,10 +148,16 @@ export function snake(m,p) {
       bead(m,x,y+r*.894,z,.036,0xda3e23);
     }else if(i>3&&i%2&&!band&&!slim)scalePattern(m,p,b[0],b[1],b[2],r,angle,c);
   }
-  path.push([.19,.312,-.086,r,c],[.073,.427,.017,r,k],[-.084,.54-hit*.144,z*.361,r,c],
-    [x*.37-.051,.648-hit*.211,z*.71,r,k],[x,y,z,r,c]);
-  m.curve(path,10);
-  if(!band)m.curve(path.slice(-5).map(([x,y,z,r],i)=>[x,y,z+r*.681,r*.636,i%2?0xffda85:pearl]),7);
+  const base=path[path.length-1];
+  const turn=[.201,.288,-.111,r*1.056,c];
+  path.push(turn);
+  m.curve(path,12);
+  const neck=[base,turn,[.106,.365-.044*hit,-.031,r,k],
+    [-.024-.082*hit,.47-hit*.106,.035,r*.966,c],
+    [-.096+.046*a,.58-hit*.198,z*.391,r*.855,band?k:c],
+    [x*.49-.086,.686-hit*.243,z*.786,r*.872,band?k:c],[x,y,z,r,c]];
+  if(band)m.curve(neck,12);
+  else throat(m,neck,pearl);
   m.group(x,y,z,0,()=>{
     if(crown) hood(m,p,c,gilt);
     m.ellipsoid(0,0,.073,.221,.159,.21,c,13,8);
@@ -157,10 +165,16 @@ export function snake(m,p) {
     for (const d of sides) {
       eye(m,.124*d,.034,.238,.047,sharp||crown);
       bead(m,.039*d,.004,.277,.014,dark);
-      if (sharp||crown) m.frustum(.085*d,-.126,.264,0,.029,.118,pearl,6);
+      if(sharp||crown)m.curve([[d*.091,-.069,.267,.024,pearl],
+        [d*.088,-.132,.283,.024,pearl],[d*.062,-.188,.27,.001,pearl]],8);
+      if(!m.coarse)m.group(d*.146,.086,.135,.917*d,()=>{
+        for(let i=-1;i<=1;i++)vane(m,.032*i,.019,.009-.007*i*i,.028,.054,
+          c,shade(c,1.28),.14*d,.025);
+      });
       if(vine) leaf(m,d*.088,.083,.055,1.971*d,.185,0x8ebf42,.15);
       if(gilt) m.group(.101*d,.099,0,0,()=>m.frustum(0,.131,0,.052,.001,.251,gold,7),1,-.651,-.292*d);
-      m.rod(0,-.102,.316,d*.049,-.118,.417+.1*hit,.011,0xec504f,5);
+      m.curve([[0,-.099,.276,.014,0x892338],[0,-.111,.365+.061*hit,.013,0xec504f],
+        [d*.037,-.122,.402+.089*hit,.007,0xff877a],[d*.049,-.119+.012*a,.427+.111*hit,0]],6);
     }
     if(gilt) {
       badge(m,0,.136,.173,.082,gold);
@@ -182,8 +196,8 @@ export function gecko(m,p) {
     m.ellipsoid(0,-.031,.116,.182,.132,.276,k,10,6);
     for (const d of sides) for (const u of sides) {
       const x=d*.273,z=u*.205+d*step*u*.081,v=-.168+.061*Math.max(0,d*u*step);
-      m.rod(d*.134,0,.133*u,x,-.036,z-.087,.06,c,6);
-      m.rod(x,-.036,z-.087,x*1.21,v,z,.038,k,6);
+      m.curve([[d*.114,0,.133*u,.05,c],[d*.183,.011,.132*u,.071,c],
+        [x,-.036,z-.087,.046,c],[x*1.159,v*.74,z-.048,.034,k],[x*1.21,v,z,.028,k]],8);
       for(let j=-1;j<=1;j++) {
         const end=[x*1.341+j*.044,v-.011,z+.087-j*j*.027];
         m.rod(x*1.21,v,z,...end,.018,c,5);

@@ -1,3 +1,5 @@
+import {closedHand} from '../../preview-3d/models/hands.js';
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {joint,shade,loop,gem,badge,bead,flame,sides,gold,brass,gleam,red,teal,cream,ice,slate,wood,pink} from './forms.js';
 import {sculpture,ink,tau,snow} from './finish.js';
 import {plume} from './flight.js';
@@ -41,6 +43,7 @@ function scimitar(m,p,s,d,chip){
       m.quad(g,e,a,q,steel);
       m.quad(g,t,b,e,slate);
       if(s.band||s.goblin)m.ellipsoid(...a,.009,.011,.016,ink,7,5);
+      if(!m.coarse&&j>1)m.rod(f[0],f[1],.028,c[0],c[1],.028,.004,gleam,5);
     }
   }
   const [a,b,c,e]=path.at(-1);
@@ -148,7 +151,7 @@ function prop(m,p,s,d,chip){
     if(s.war||s.black)return axe(m,p,s,chip);
     if(s.bake)return candy(m,p,chip);
     if(s.mage)return clockwork(m,p,chip);
-    return scimitar(m,p,s,d,chip);
+    return surface(m,finish.metal,()=>scimitar(m,p,s,d,chip));
   }
   if(s.black)return lantern(m,p,chip);
   if(s.war){
@@ -199,8 +202,8 @@ export function sleeve(m,p,s,d) {
   const roll=weapon?-d*(.351-.31*hit+.201*prep):s.bake?-.164*d:0;
   m.group(x,h,z,d*(weapon?.362-.731*hit:.131),()=>{
     const carry=chip=>{
-      m.ellipsoid(0,0,0,.089,.081,.091,glove,11,7);
-      for(let i=-1;i<=1;i++)m.ellipsoid(.033*d,i*.034,.068,.047,.026,.039,glove,7,5);
+      m.group(0,0,0,.234*d,()=>closedHand(m,d,glove,shade(glove,1.118),
+        !!(s.war||s.black||s.band||s.navy),s.mage&&right),.906,0,-d*1.459);
       if(s.mage&&right)return;
       prop(m,p,s,d,chip);
     };

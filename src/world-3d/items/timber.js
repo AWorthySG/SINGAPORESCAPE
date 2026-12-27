@@ -3,7 +3,11 @@ const woods=[0x925036,0xbb773d,0x694534,0xa54d2d,0xa66c42,0x8a6043,0x8f4b34];
 function round(m,log,c,r,L,n,seed){
   const dark=shade(c,.661),heart=shade(c,1.442);
   const green=log.includes('bamboo');
-  m.frustum(0,0,0,r,r*.945,L,c,n);
+  const half=L*.5;
+  n=Math.max(green?16:12,n);
+  m.lathe([[-half,0,0,dark],[-half,r*.954,r*.976,dark],[-half+.017,r,r*1.015,c],
+    [-half*.66,r*1.017,r,c],[.047,r*.976,r*.952,c,0,0,.005],
+    [half-.019,r*.951,r*.952,c],[half,r*.936,r*.916,dark],[half,0,0,dark]],n,true);
   if(green){
     for(let k=-1;k<=1;k++){
       m.frustum(0,k*L*.318,0,r*1.076,r,.051,0x475e25,n);
@@ -13,9 +17,17 @@ function round(m,log,c,r,L,n,seed){
     for(let j=0;j<n;j++){
       const a=j*tau/n,u=Math.sin(a),v=Math.cos(a);
       const off=(seed+j*7)%13;
-      m.sweep([[u*r*1.001,L*(-.45+.008*off),v*r*1.001,.013,j%2?dark:shade(c,1.227)],
-        [v*.011+u*r*.969,L*.04,v*r*.974,.015],
-        [u*r*.968,L*(.442-.009*off),v*r*.938,.008]],4);
+      const hue=j%3?shade(c,.703+.019*off):shade(c,1.167);
+      m.curve([[u*r*1.001,L*(-.456+.009*off),v*r*1.001,.003,hue],
+        [u*r*1.007+.017*v,L*-.212,v*r*.999-.01*u,.01,hue],
+        [v*.019+u*r*.969,L*.04,v*r*.956-.014*u,.012,hue],
+        [v*.009+u*r*.961,L*.245,v*r*.957-.006*u,.007,hue],
+        [u*r*.953,L*(.476-.009*off),v*r*.948,.001,dark]],5);
+      if(j%3===1)m.group(0,.017*(off-6),0,a,()=>{
+        m.ellipsoid(0,0,r*.938,.033,.054,.016,dark,9,6);
+        m.ellipsoid(-.004,.006,r*.952,.021,.039,.009,shade(c,1.147),8,5);
+        m.ellipsoid(-.006,.007,r*.995,.013,.022,.006,dark,7,5);
+      });
     }
   }
   for(const d of sides){
@@ -24,7 +36,10 @@ function round(m,log,c,r,L,n,seed){
     m.frustum(0,end+.007*d,0,r*.63,r*.643,.014,green?dark:c,n);
     if(!green){
       m.frustum(0,end+.015*d,0,r*.546,r*.529,.012,shade(c,1.592),n);
-      hoop(m,.017,end+d*.023,0,.224*r,.008,c,9);
+      for(let j=0;j<3;j++){
+        const knot=.009*(j-1);
+        hoop(m,.012+knot,end+d*.021,-knot,(.127+j*.173)*r,.0038,c,16);
+      }
       m.rod(.067,end+.024*d,.021,.13,end+.018*d,.064,.008,teak,4);
     }
   }
@@ -45,8 +60,10 @@ export function timber(m,id,small=false){
     }
     if(!small){
       const branch=shade(c,1.114);
-      m.rod(.03,.438,-.203,.271,.592,-.217,.057,branch);
-      m.rod(.208,.554,-.213,.207,.657,-.291,.032,branch);
+      m.curve([[.01,.46,-.203,.061,c],[.104,.525,-.224,.052,branch],
+        [.197,.564,-.217,.043,branch],[.237,.603,-.216,.019,teak]],9);
+      m.curve([[.149,.524,-.21,.033,branch],[.195,.606,-.27,.027,branch],
+        [.207,.657,-.291,.018,branch]],8);
       leaf(m,.189,.645,-.287,1.473,.267,magic?0x46cee2:0x84b838,.327);
       leaf(m,.211,.655,-.268,-.441,.245,magic?0x7fb6eb:0x47a055,.577);
       if(magic)for(const d of sides)badge(m,.159*d,.431,.285,.089,shade(c,1.757),5);

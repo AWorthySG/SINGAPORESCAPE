@@ -1,3 +1,4 @@
+import {finish,surface} from '../../preview-3d/surfaces.js';
 import {TOOL_TIERS} from '../../data/tooltiers.js';
 import {brass,gold,pearl,glass,steel,silver,slate,ink,wood,cedar,teak,jute,red,berry,night,
   sides,tau,shade,loop,stroke,badge,bead,hoop,tone} from './materials.js';
@@ -12,9 +13,22 @@ function trim(m,tier,metal,y,r){
 }
 function handle(m,h,t,c){
   const dy=t>6?teak:wood;
-  m.frustum(0,h*.529,0,.045,.038,h*.951,dy,9);
-  m.frustum(0,.134,0,.069,.062,.235,t>3?shade(c,.692):cedar,9);
-  for(let i=1;i<5;i++)m.frustum(0,i*.041+.025,0,.07,.071,.011,dy,9);
+  surface(m,finish.wood,()=>{
+    m.lathe([[.037,.041,.041,dy],[.24,.048,.046,dy],[h*.486,.041,.04,dy],
+      [h*.751,.039,.038,dy],[h,.044,.041]],15,true);
+    for(const d of sides){
+      m.sweep([[d*.012,.249,.044,.0031,shade(dy,.77)],[d*.022,.361,.038,.0031],
+        [d*.011,h*.514,.039,.0024],[d*.015,h*.614,.036,.0005]],5);
+    }
+  });
+  surface(m,finish.leather,()=>{
+    m.lathe([[.021,.067,.071,cedar],[.06,.071,.072,t>3?shade(c,.692):cedar],
+      [.229,.062,.067,cedar],[.255,.061,.062]],14,true);
+    for(let i=1;i<6;i++)m.group(0,i*.035+.028,0,0,()=>{
+      const r=.074-i*.001;
+      m.lathe([[-.009,r*.96,r*.96,dy],[-.002,r,r,dy],[.006,r*.94,r*.94]],14,true);
+    },1,0,-.15);
+  });
   m.frustum(0,.025,0,.056,.079,.05,c,9);
   trim(m,t,c,.278,.061);
 }
@@ -187,8 +201,10 @@ function axe(m,c,t,pick){
   trim(m,t,c,.594,.069);
   if(pick){
     for(const d of sides){
-      m.sweep([[0,.819,0,.089,c],[.182*d,.809,0,.075],[.312*d,.758,0,.067],
-        [.393*d,.678,0,.039,silver],[.475*d,.553,0,.003]]);
+      m.curve([[0,.819,0,.089,c],[.141*d,.822,0,.076],[.258*d,.799,0,.067],
+        [.319*d,.756,0,.057],[.393*d,.678,0,.038,silver],[.475*d,.553,0,.002]],12);
+      m.curve([[.075*d,.839,.081,.006,silver],[.166*d,.835,.074,.005],
+        [.231*d,.818,.069,.001]],6);
     }
     return;
   }
