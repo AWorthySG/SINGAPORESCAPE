@@ -37,23 +37,30 @@ function navel(m,id,h,r) {
 function husk(m,id,whole) {
   const [c,,r,h,spine,segments,taper]=fruit[id],salt=seedOf(id)%47;
   const n=whole?segments*2:segments;
-  const rows=11;
+  const rows=13;
   function skin(x,y,d=0){
-    const a=x*Math.PI/segments-Math.PI*.5,b=Math.PI*(y/rows-.5);
+    // Stagger the spines along the five lobes. Hold the cut edges still
+    // so both halves meet their pith even at the extremes of the husk.
+    const lon=x*Math.PI/segments;
+    const shift=(whole?1:Math.sin(lon))*(.106*Math.sin(y*2.42)+.043*Math.sin(lon*4+salt));
+    const a=lon-Math.PI*.5+shift;
+    const b=Math.PI*(y/rows-.5)+.036*Math.sin(lon*3+salt)*Math.sin(y/rows*Math.PI);
     const u=Math.sin(b),v=Math.cos(b);
-    const w=(r*(1-taper*u+.042*Math.cos(5*a)*v)+d)*v;
-    return [Math.sin(a)*w,(h+d)*u,-Math.cos(a)*w*.954];
+    const seam=Math.cos(5*a+u*.37);
+    const lobe=.077*seam+.037*Math.sin(a*2+salt)+.009*Math.cos(7*a+salt);
+    const w=(r*(1-taper*u+lobe*v)+d*(.983+.196*seam))*v;
+    return [Math.sin(a)*w+.02*Math.sin(b*2)*v,(h+d)*u,-Math.cos(a)*w*.954];
   }
   for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
     const a=skin(i,j),b=skin(i,j+1),d=skin(i+1,j+1),e=skin(i+1,j);
-    const grain=(salt+i*17+j*31+i*j)%11;
+    const grain=(salt+i*17+j*31+i*j+3*i*i+Math.floor(8*Math.cos(j+salt)))%11;
     const valley=(i*5+2)%segments<2;
     const tint=shade(c,(valley?.783:.934)+.021*grain);
     if(j===0||j===rows-1||j===1&&(id==='mao_shan_wang_durian'||id==='golden_durian')){
       m.quad(a,b,d,e,shade(tint,.841));
       continue;
     }
-    const tip=skin(i+.426+.016*grain,j+.482+grain*.009,spine*(.861+.031*grain)*(valley?.717:1));
+    const tip=skin(i+.362+.026*grain,j+.438+grain*.024,spine*(.638+.051*grain)*(valley?.66:1));
     m.tri(a,b,tip,shade(tint,.941));
     m.tri(b,d,tip,shade(tint,1.182));
     m.tri(d,e,tip,tint);

@@ -20,7 +20,7 @@ import {isBrew,drinkWare} from '../kitchen/teahouse.js';
 import {grilled,joint,grill} from '../kitchen/grill.js';
 import {hasCatchModel} from '../../preview-3d/models/catches.js';
 import {tone,shade,bead,pearl,gold} from './materials.js';
-import {ingot,ore,jewel,crystal,tablet,ash} from './stone.js';
+import {coins,ingot,ore,jewel,crystal,tablet,ash} from './stone.js';
 import {bark,timber,plankStack,resin} from './timber.js';
 import {diveGear} from './diving.js';
 import {toolArt} from './tools.js';
@@ -171,16 +171,6 @@ export function supply(m,id,item,kind,damage=0){
       m.ellipsoid(0,.302,0,.312,.328,.312,0xefdce9,14,10);
       bead(m,-.147,.478,.214,.059,pearl);
       return;
-    case 'coins':
-      for(let i=0;i<3;i++){
-        const x=i===0?-.204:.19,z=i===0?.096:i===1?-.16:.26;
-        for(let j=0;j<4-i;j++){
-          const y=j*.093+.048;
-          m.frustum(x,y,z,.197,.197,.084,shade(gold,.89+j*.047),12);
-          m.frustum(x,y+.044,z,.167,.167,.024,0xffe170,12);
-          m.box(x,y+.057,z,.092,.021,.091,0xe18a1e);
-        }
-      }
-      return;
+    case 'coins':return coins(m);
   }
 }

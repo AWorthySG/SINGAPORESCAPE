@@ -198,6 +198,15 @@ export function pottery(m,id,open=false){
       [height*shoulder,upperRadius-.023,upperRadius-.023,linen],[y-.014,r-.026,r-.026,linen],
       [.082,base*.912,base*.912,linen],[.077,0,0,linen]];
     m.lathe(rows,segments,!faceted);
+    if(unglazed){
+      // Wheel-thrown foot and a narrow slip band on each clay shoulder.
+      for(const d of [-1,1]){
+        const s=d<0?.84:.92;
+        const yy=.056+(y-.056)*s,rr=wt+(r-wt)*(.682+.318*(s-.486)/.514);
+        hoop(m,0,yy,0,rr+.002,.0056,shade(c,d<0?.787:1.169),32);
+      }
+      hoop(m,0,height*.967,0,w,.0049,shade(c,1.198),26);
+    }
     if((form==='ewer'&&profile.def?.key!=='bauble')||form==='teapot'||form==='kettle')spout(m,form,r,height,c,a);
     if(profile.def?.key!=='pudding'&&profile.def?.key!=='bauble')handle(m,form,r,height,c,a);
     if(form==='jug'||form==='pitcher'){

@@ -1,6 +1,7 @@
 // Axes match the rod and the world. The mouth is at +z and the centre of
 // buoyancy is the origin. A skin ring narrows to a flexible caudal peduncle.
 // Water sites, the catalogue, the line and home displays use the same fish.
+import { finish, surface } from '../surfaces.js';
 import { bead, stroke, sides, tau, ink, pearl, gold, badge } from './figure.js';
 
 // Body plan, flank, back, fins, identifying mark, mark colour.
@@ -102,17 +103,31 @@ const lengths={
 };
 function mask(m,x,y,z,r,c) {
   const side=Math.sign(x);
-  m.ellipsoid(x,y,z,r*.594,r*1.126,r*1.135,c,9,6);
-  m.ellipsoid(x+r*side*.291,y,z,r*.517,r*.86,r*.871,ink,9,6);
-  bead(m,x+side*r*.738,y+r*.297,z+r*.23,r*.252,pearl);
+  surface(m,finish.wet,()=>{
+    m.ellipsoid(x,y,z,r*.594,r*1.126,r*1.135,c,11,7);
+    m.ellipsoid(x+r*side*.291,y,z,r*.552,r*.85,r*.871,ink,10,7);
+    bead(m,x+side*r*.798,y+r*.297,z+r*.23,r*.216,pearl);
+    if(!m.coarse)bead(m,x+side*r*.773,y-r*.34,z-r*.171,r*.098,pearl);
+  });
 }
 function blade(m,a,b,c,tint,edge,detail) {
-  m.tri(a,b,c,tint);
-  if(!detail)return;
-  m.rod(...a,...b,.008,edge,5);
-  for(let i=1;i<=3;i++) {
-    const f=i*.245;
-    m.rod(...a,...b.map((v,j)=>v*(1-f)+c[j]*f),.0047,edge,4);
+  if(!detail)return m.tri(a,b,c,tint);
+  // Cambered fin with flexible supporting rays. The trailing edge can
+  // flex away from the leading edge when the tail turns through a beat.
+  const point=(s,f)=>a.map((v,j)=>{
+    const y=b[j]+(c[j]-b[j])*f;
+    const arc=j===1?-.029:j===2?.031:Math.sign(a[0])*.013;
+    return v+(y-v)*s+Math.sin(s*3.142)*arc+Math.sin(f*3.142)*s*arc*.45;
+  });
+  let previous;
+  for(let i=0;i<=6;i++){
+    const f=i/6,u=point(.452,f),v=point(1,f);
+    if(previous){
+      m.tri(a,previous[0],u,tint);
+      m.quad(previous[0],previous[1],v,u,tint);
+    }
+    if(i%2===0)m.curve([[...a,.006,edge],[...u,.006,edge],[...v,.002,edge]],5);
+    previous=[u,v];
   }
 }
 // A field find may be a smaller relative of the catch, with different
@@ -138,19 +153,23 @@ export function swimmers(m,key,t,lod,description=fish[key]) {
     const size=spanAt(f),z=(f>0?nose:root)*f;
     return [centre(f)+d*(rx*Math.cos(a)*size+bias),lift(f)+ry*Math.sin(a)*size,z];
   };
-  const segments=lod?8:14;
-  const rings=eel?20:lod?7:14;
+  const segments=lod?8:24;
+  const rings=lod?eel?20:7:eel?32:23;
   let row;
   for(let j=0;j<=rings;j++) {
     const f=j===0?-.972:Math.sin((j/rings-.5)*Math.PI)*.973+.027;
     const next=[];
+    // Derive longitudinal normals from the actual flank, once per ring.
+    const df=.009,depth=(f>0?nose:root)*df*2;
+    const dz=(spanAt(Math.max(-1,f-df))-spanAt(Math.min(1,f+df)))*rx/depth;
+    const bend=(centre(f-df)-centre(f+df))/depth;
     for(let i=0;i<=segments;i++) {
       const a=tau*i/segments;
       const pt=onSide(f,a,1);
       // Preserve the bright belly at the gill and thin to a dark keel.
       const k=Math.sin(a);
       const colour=k>.56?back:k<-.56?pearl:base;
-      const normal=[Math.cos(a),k*rx/ry,f*(front?.462:.331)];
+      const normal=[Math.cos(a),k*rx/ry,dz+bend*Math.cos(a)];
       next.push([...pt,...normal,colour]);
     }
     if(!row)for(let i=0;i<segments;i++)
@@ -182,7 +201,16 @@ export function swimmers(m,key,t,lod,description=fish[key]) {
     blade(m,sideFin,tip,onSide(-.123,-.537,d),fin,back,!lod);
     if(!lod) {
       const gill=[-.53,-.136,.245,.593].map(a=>onSide(.436-.066*Math.cos(2*a),a,d,.002));
-      stroke(m,gill,.009,back,5);
+      m.curve(gill.map(([x,y,z],i)=>[x,y,z,i===0||i===3?.002:.009,back]),7);
+      if(!eel&&!shark){
+        for(let i=0;i<3;i++)for(let j=-1;j<=1;j++){
+          const f=.223-i*.177-.053*Math.abs(j),a=.227+j*.217;
+          const stripe=[onSide(f,a-.12,d,.001),onSide(f-.051,a,d,.003),onSide(f,a+.113,d,.001)];
+          m.curve(stripe.map((point,s)=>[...point,s===1?.004:.001,i===1?accent:pearl]),5);
+        }
+      }
+      if(shark)for(let i=0;i<3;i++)m.curve([[-.218,.327],[.012,.257],[.186,.318]]
+        .map(([a,f],j)=>[...onSide(f-i*.069,a,d,.002),j===1?.007:.001,back]),6);
       detail(m,key,plan,mark,accent,onSide,d,ry,rx);
       if(plan==='cat'||plan==='bony'||plan==='carp'){
         stroke(m,[[d*.036,-.019,nose*.965],[.109*d,-.04,nose+.046],
@@ -219,9 +247,11 @@ export function swimmers(m,key,t,lod,description=fish[key]) {
       const a=onSide(f,Math.PI/2,1);
       const u=key==='sailfish'||key==='dorado'?Math.sin((v*.79+.07)*Math.PI):
         plan==='bill'||plan==='trevally'?Math.max(0,1-v*1.9):1-.54*v;
-      const b=[a[0],a[1]+crest*u*(i%2?.924:1),a[2]-.081];
+      const s=eel?1:.154+.846*Math.pow(Math.max(0,Math.sin(Math.PI*(.023+.947*v))),.524);
+      const b=[a[0]+.008*Math.sin(beat-i*.295),a[1]+crest*u*(i%2?.918:1)*s,a[2]-.037-.059*s];
       if(prev)m.quad(prev[0],prev[1],b,a,fin);
-      if(!lod&&i%2===0)m.rod(...a,...b,.0078,mark==='edge'?accent:back,5);
+      if(!lod&&i%2===0)m.curve([[...a,.0079,mark==='edge'?accent:back],
+        [a[0],.53*a[1]+.47*b[1],.306*b[2]+.694*a[2],.006,back],[...b,.002,back]],5);
       prev=[a,b];
       if(plan==='knife'||key==='batfish'||eel) {
         const p=onSide(f,-Math.PI/2,1),q=onSide(Math.max(-.981,f-.156),-Math.PI/2,1);
@@ -376,7 +406,6 @@ function seaLife(m,key,t,lod) {
     }
   }
 }
-import { finish, surface } from '../surfaces.js';
 export function catchModel(m,id,t=0,lod=false) {
   const key=code(id);
   if(Object.hasOwn(marine,key))surface(m,finish.wet,()=>seaLife(m,key,t,lod));
