@@ -1,3 +1,4 @@
+import { AWAKENINGS } from '../data/awakenings.js';
 import { PortableDistrict } from './portable.js';
 import { LoopController, useLoopController } from '../core/loop-controller.js';
 import { Adventure, distance } from './adventure.js';
@@ -11,7 +12,8 @@ import { classUI } from './class-ui.js';
 const byId = id => document.getElementById(id);
 const preview=byId('district-preview');
 const canvas=byId('world'), panel=byId('panel'), overlay=byId('markers');
-const camera=new Camera(), game=new Adventure(event,new URLSearchParams(location.search).get('class'));
+const route=new URLSearchParams(location.search);
+const camera=new Camera(), game=new Adventure(event,route.get('class'));
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 game.calm=reduced.matches;
 reduced.addEventListener?.('change',()=>{game.calm=reduced.matches;});
@@ -19,7 +21,7 @@ const pins=new Map(), numbers=[];
 const labels={guide:'Talk',bank:'Bank',chicken:'Attack',boar:'Attack',tree:'Chop',dummy:'Practise'};
 const heights={guide:1.72,bank:2.18,boar:1.28,chicken:1.1,tree:3.95,dummy:1.7};
 let renderer, lost=false, noticeUntil=0, updateSun=false, cpuCanvas;
-const lowGraphics=new URLSearchParams(location.search).get('graphics')==='software';
+const lowGraphics=route.get('graphics')==='software';
 
 function text(el,value) {
   if (el.textContent!==String(value)) el.textContent=value;
@@ -272,5 +274,13 @@ function resize() {
 }
 window.addEventListener('resize',resize);
 if (typeof ResizeObserver!=='undefined') new ResizeObserver(resize).observe(canvas);
-event('notice','Choose a class · Q   /   Practise · P');
+// A link from the class reference may request one of the three paths
+// and a walk to the dummies. It can never equip real gear or issue a cast.
+const selected=route.get('path');
+const path=game.job.id===route.get('class')&&/^[0-2]$/.test(selected)
+  ? AWAKENINGS[game.job.id]?.[Number(selected)] : null;
+if(path)game.drill.specialise(path);
+if(route.get('practice')==='1')game.practice();
+if(path)event('notice',game.job.name+' · '+path.name);
+else if(route.get('practice')!=='1')event('notice','Choose a class · Q   /   Practise · P');
 start();

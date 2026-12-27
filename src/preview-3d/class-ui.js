@@ -3,7 +3,7 @@ import { TICK_MS } from '../config.js';
 import { sequenceSkills } from './awakening/timeline.js';
 import { practiceCondition, practiceReward } from './awakening/practice.js';
 import { ROSTER } from './classes.js';
-import { moves } from './combos.js';
+import { moves, conditions } from './combos.js';
 import { prize } from '../data/comboRewards.js';
 import { showcase } from './showcase.js';
 import { MAX_SP } from '../game/skillTiming.js';
@@ -21,9 +21,6 @@ function update(node,value) {
 const seconds=n=>+(n.toFixed(2))+'s';
 const stats=skill=>skill.kind==='passive'?'Passive · Always active':
   skill.costSP+' SP · '+seconds(skill.cooldown)+' cooldown'+(skill.cast?' · '+seconds(skill.cast)+' cast':'');
-const conditions={quick:'within 2s',moved:'after moving',still:'while standing still',near:'within 2 m',far:'from 3 m away',
-  wounded:'against a foe at half life or less',healthy:'with at least 75% life',hurt:'with 60% life or less',
-  danger:'during a wind-up',guard:'while guarding',same:'on the same target',switch:'after switching targets'};
 const timer=n=>n>=1 ? Math.ceil(n)+'s' : (Math.ceil(n*10)/10)+'s';
 
 // The downloadable preview embeds these same paintings so it also works offline.

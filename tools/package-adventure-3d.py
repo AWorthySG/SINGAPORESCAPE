@@ -5,6 +5,7 @@ No server is started. Each piece of artwork is stored only once.
 """
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -79,9 +80,18 @@ Play
 Move with WASD or click the ground. Click a person or object to interact.
 For combat, the active skill bar shows your current keyboard shortcuts.
 Drag with the middle mouse button or drag the camera control by the minimap
-to look around. Scroll to zoom. Use the camera menu for Explore, Street and
-Battle. On touch, use two fingers to turn, tilt and pinch. The 3D view
+to look around. Scroll to zoom. Use the camera menu for Explore, Street,
+Follow and Battle. On touch, use two fingers to turn, tilt and pinch. The 3D view
 requires WebGL. If it is unavailable, the game retains the 2.5D view.
+
+Open 3D Player Guide.html for controls and a searchable guide to all 57
+classes. Its practice links open the selected class or awakening path
+while the launcher is running. In the game, choose 3D player guide beside
+the minimap or in Settings → Display. Press ? for keyboard shortcuts.
+
+In Settings, enable Game controller. The right stick turns the 3D camera.
+Use the class skill previews to slow down a move or jump to an impact.
+For a portrait, press O and choose Pose while standing still outside combat.
 
 Progress
 Your browser's game saves and the account service both stay on this
@@ -114,7 +124,7 @@ Choose up to four players or computer allies and a raid boss to face.
 """
 
 
-def package(site, output, system='portable', runtimes=None):
+def package(site, output, system='portable', runtimes=None, guide=None):
     manifest = json.loads((site / 'content-pack-files.json').read_text())
     art = {item['url'] for item in manifest['files']}
     with ZipFile(output, 'w', compression=ZIP_DEFLATED, compresslevel=6) as out:
@@ -139,6 +149,9 @@ def package(site, output, system='portable', runtimes=None):
                                   '   node Play.mjs from this folder.')
             include(put, runtimes, system)
         put('Read me first.txt', start)
+        handbook = (guide.read_bytes() if guide else subprocess.check_output(
+            ['node', str(ROOT / 'tools' / 'desktop-3d' / 'guide.mjs')]))
+        put('3D Player Guide.html', handbook)
         if system != 'windows':
             put('Play.command', MAC, True)
         if system != 'mac':
@@ -164,7 +177,8 @@ if __name__ == '__main__':
     args.add_argument('output', type=Path)
     args.add_argument('--system', choices=['portable', 'mac', 'windows'], default='portable')
     args.add_argument('--runtimes', type=Path)
+    args.add_argument('--guide', type=Path, help='Optional prebuilt copy of the illustrated player guide')
     options = args.parse_args()
     if options.system != 'portable' and not options.runtimes:
         args.error('Supply the directory of official Node.js releases using --runtimes')
-    package(options.site.resolve(), options.output, options.system, options.runtimes)
+    package(options.site.resolve(), options.output, options.system, options.runtimes, options.guide)

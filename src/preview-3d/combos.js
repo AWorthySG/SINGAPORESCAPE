@@ -4,6 +4,10 @@ import { PROFESSION_COMBOS } from '../data/professionCombos.js';
 import { MANUAL_COMBO_MS, prize } from '../data/comboRewards.js';
 import { MAX_SP } from '../game/skillTiming.js';
 
+export const conditions={quick:'within 2s',moved:'after moving',still:'while standing still',near:'within 2 m',far:'from 3 m away',
+  wounded:'against a foe at half life or less',healthy:'with at least 75% life',hurt:'with 60% life or less',
+  danger:'during a wind-up',guard:'while guarding',same:'on the same target',switch:'after switching targets'};
+
 const windowSeconds=MANUAL_COMBO_MS/1000;
 export const moves={...CLASSIC_COMBOS,...PROFESSION_COMBOS};
 const codeFor=(job,key)=>job.skills.find(skill=>skill.code===key);

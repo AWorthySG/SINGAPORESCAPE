@@ -147,6 +147,15 @@ function teamSkills(root,api){
   }
   el(root,'p','help','Stars mark a signature pairing. Use the slider to study the timing. Both characters wear your saved gallery outfits.');
 }
+function trainingLink(root,row,path){
+  // The standalone gallery can be opened without a local game service.
+  if(document.getElementById('album-art'))return;
+  const label=path?'Practise this path':'Practise as '+row.name;
+  const params=new URLSearchParams({class:row.id,practice:'1'});
+  if(path)params.set('path',String(path.path));
+  const buttons=el(root,'div','pillset');
+  key(buttons,label,()=>location.assign('../preview-3d/?'+params),undefined,'accent');
+}
 export function classDetails(root,api){
   const {row,s,move,tab}=api;
   if(tab==='team'&&s.duet)return teamSkills(root,api);
@@ -177,10 +186,12 @@ export function classDetails(root,api){
     el(details,'p','','Combo bonus · '+path.effect);
     el(root,'p','help','Select a step to jump to it. The gallery slows the sequence so you can see each impact.');
     effectKeys(root,api,true);
+    trainingLink(root,row,path);
     return;
   }
   el(root,'h2','',human(row.job.weapon)+' · '+row.group);
   actionButtons(root,api);
+  trainingLink(root,row);
   if(row.job.style==='magic'){
     const spells=spellsFor(row.id),current=spells.find(sp=>sp.id===s.spell);
     option(root,'Preview spell',[['','Use skill default'],...spells.map(sp=>[sp.id,sp.name+' · Lv '+sp.level])],
