@@ -1,3 +1,4 @@
+import { encounter } from './bestiary.js';
 import { hallPage } from './hall.js';
 import { portDetails } from './ports.js';
 import { ITEMS } from '../data/items.js';
@@ -23,36 +24,21 @@ function creature(root,api){
   const moves=el(root,'div','pillset');
   const actions=living?[['idle','Rest'],['walk','Walk'],['speak','Talk']]:[['idle','Rest'],['walk','Walk'],['attack','Attack']];
   for(const [pose,name] of actions)key(moves,name,()=>{
-    s.mode=pose;s.speaking=pose==='speak';s.gesture='speak';api.viewer.seek(0);update();
+    s.mode=pose;s.speaking=pose==='speak';s.gesture='speak';
+    if(s.inspect&&pose==='attack')api.viewer.preview(1.38);
+    else api.viewer.seek(0);
+    update();
   },pose===s.mode);
+  if(s.parts)encounter(root,api);
   if(row.level){
     const d=row.def;
     const facts=el(root,'div','card stats');
     stat(facts,'Level',row.level.toLocaleString('en-SG'));
-    stat(facts,'Habitat',d.habitat||null);
-    if(d.hp)stat(facts,'Health',d.hp.toLocaleString('en-SG'));
+    if(s.parts)stat(facts,'Country',row.region);
+    stat(facts,'Habitat',d.habitat||d.zone||null);
+    if(d.maxHp)stat(facts,'Base health',d.maxHp.toLocaleString('en-SG'));
   }
-  if(s.parts){
-    el(root,'h3','','Weak points');
-    const parts=el(root,'div','pillset');
-    key(parts,'Whole',()=>{s.part=-1;s.break=false;update();},s.part<0);
-    s.parts.forEach((name,i)=>key(parts,name,()=>{s.part=i;s.break=false;update();},s.part===i));
-    if(s.part>=0){
-      const controls=el(root,'div','pillset');
-      key(controls,s.break?'Restore part':'Preview break',()=>{s.break=!s.break;update();},s.break);
-      const bonus=s.bonuses?.[s.part];
-      if(bonus)el(root,'p','stat',bonus.text);
-    }
-  }
-  if(s.phases?.length){
-    const phases=s.phases.map((p,i)=>[i,p.at+'% · '+p.name]);
-    option(root,'Fight phase',phases,s.phase,k=>{s.phase=Number(k);s.mode='attack';api.viewer.seek(.697);update();});
-    const p=s.phases[s.phase];
-    const advice=el(root,'div','card');
-    el(advice,'strong','',p.ability?.name||p.name);
-    el(advice,'p','',p.hint);
-    if(p.ability?.desc)el(advice,'p','help',p.ability.desc);
-  }
+
 }
 function pet(root,api){
   const {s,update}=api;

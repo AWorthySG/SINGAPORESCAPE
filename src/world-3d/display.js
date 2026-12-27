@@ -58,14 +58,15 @@ function animal(m,s,t) {
     windup:mode==='attack'&&age>.17&&age<.369};
   const model=speciesFor(n);
   if(!model)return;
-  const info=parts&&{marks:parts.map((name,index)=>({
+  const info=parts&&{inspect:!!s.inspect,marks:parts.map((name,index)=>({
     part:{name},index,selected:part===index,visible:part===index,
-    broken:part===index&&!!s.break,
+    broken:s.breaks?s.breaks.includes(index):part===index&&!!s.break,
   }))};
   const swing=mode==='attack'?Math.min(1,Math.max(0,(age-.37)*2.64)):0;
   if(s.type==='speaker')s.host=!!model.name||id==='guide';
   creature(m,model,n,t,mode==='walk'?1:0,swing,0,false,info,s.speaking?s.gesture:null);
   s.anchor=info?.marks[part]?.point;
+  if(s.inspect)s.anchors=info?.marks.map(mark=>mark.point);
 }
 function pet(m,s,t) {
   const {pal,level,pattern}=s;
@@ -262,11 +263,12 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
     };
   }
   if(s.type==='parade')treeHit(s,{right,up,forward},mid,width,height,focal);
-  const pin=s.anchor;
-  s.point=pin?{
+  const project=pin=>pin?{
     x:.5+(a*pin.x+b*pin.z)*focal/width,
     y:.5-(up[0]*pin.x+c*pin.y+up[2]*pin.z-mid)*focal/height,
     radius:Math.max(.055,Math.min(.191,Math.max(pin.rx,pin.ry)*focal/height)),
   }:null;
+  s.point=project(s.anchor);
+  if(s.inspect&&s.anchors)s.targets=s.anchors.map(project);
   return {parallelView:true,width,height,focal,eye,right,up,forward};
 }

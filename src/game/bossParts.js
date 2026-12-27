@@ -1,15 +1,12 @@
 // A part is a secondary objective on an existing foe. The attack still does
 // its usual damage. Only new HP lost to a directed hit counts towards a break.
 import { TICK_MS } from '../config.js';
-import { bossAnatomy } from '../data/bossAnatomy.js';
-import { bossPartBonuses } from '../data/bossPartBonuses.js';
 import { BOSS_MECHANICS } from '../data/bossMechanics.js';
 import { bossPhase } from './bossPhases.js';
-import { supplyAtLevel } from '../data/dropEquipment.js';
-import { lootTier, rewardLevel } from '../data/combatDrops.js';
 import { mechAbilityUsed, MECH_RANGE } from './bossmech.js';
 import { staggerFoe } from './combat.js';
-import { ARMOUR, WEAPON, SOURCE, PART_COSTS, FOLLOW_MS, FOLLOW_BOOST, OPEN_BOOST, COUNTER_BOOST,
+import { partInfo } from './bossPartInfo.js';
+import { ARMOUR, WEAPON, SOURCE, FOLLOW_MS, FOLLOW_BOOST, OPEN_BOOST, COUNTER_BOOST,
   PIERCE, BLOW_REDUCTION, breakPair } from './bossPartRules.js';
 
 const plans = new WeakMap();
@@ -46,23 +43,8 @@ export function partPlan(game, npc) {
     || npc.temporary || npc.wave || npc.arenaGhost || npc.ally || npc.townGuard || game.arenaDuel || game.pvpScene) return null;
   const existing = current(npc);
   if (existing) return existing;
-  const def = npc.def, body = bossAnatomy(npc.npcId, def);
-  const bonuses = bossPartBonuses(npc.npcId, def);
-  const boss = !!def.boss;
-  const tier = lootTier(rewardLevel(def), boss);
-  const signature = boss && (def.ability || def.mechanic);
-  const block = def.summit ? 'Block next signature attack'
-    : signature ? 'Block next ' + (def.ability?.name || def.mechanic || 'special')
-    : boss ? 'Block next blow' : 'Block next heavy blow';
-  const effects = ['+' + PIERCE + '% armour pierce', '−' + BLOW_REDUCTION + '% damage from blows', block];
-  const parts = PART_COSTS.map((fraction, i) => {
-    const material = body[2 * i + 1];
-    const item = supplyAtLevel(material, tier) || 'bones';
-    const bonus = bonuses?.[i];
-    return { name: body[2 * i], item, effect: effects[i], bonus, charges: bonus?.charges,
-      fraction, need: Math.ceil(npc.maxHp * fraction), damage: 0, broken: false };
-  });
-  const plan = { parts, player: game.player, boss, signature: !!signature, maxHp: npc.maxHp, limit: boss ? 2 : 1, count: 0, active: null, spent: false,
+  const { parts, boss, signature, limit } = partInfo(npc.npcId, npc.def, npc.maxHp);
+  const plan = { parts, player: game.player, boss, signature, maxHp: npc.maxHp, limit, count: 0, active: null, spent: false,
     first: null, combo: null, followUntil: 0, recoveryUntil: 0, dodgeUntil: 0, lastCue: -Infinity };
   plans.set(npc, plan);
   return plan;

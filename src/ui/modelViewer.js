@@ -1,3 +1,4 @@
+import { startStudy, pointAt, changeBreak, breakLabel, pairCaption, pickPart, drawTargets } from './bossStudy.js';
 import { requestGameFrame } from '../core/loop-controller.js';
 import { turnModel } from './turnModel.js';
 
@@ -18,6 +19,7 @@ function key(root,label,run,title) {
 // The projection in display.js uses the same units as the model's joints.
 // Draw the focus mark last so a partly obscured joint is still identifiable.
 function mark(ctx,subject) {
+  if(subject.inspect)return drawTargets(ctx,subject,ctx.canvas.width,ctx.canvas.height);
   const {point,break:broken}=subject;
   if(!point)return;
   const {width,height}=ctx.canvas;
@@ -51,6 +53,8 @@ export function showModel(after,game,subject,opts={}) {
   const view=game.camera?.view3d;
   if(!after||!view?.portrait)return;
   const {modes,phases,parts}=subject;
+  if(parts)startStudy(subject);
+  let choosePart;
   const fitting=subject.type==='gear'&&view.fitting?.(subject.id,subject.slot);
   let fitMode;
   if(fitting)subject.motion=false;
@@ -76,7 +80,7 @@ export function showModel(after,game,subject,opts={}) {
   }
   if(!ctx||!draw())return;
   const spin=turnModel(canvas,home,n=>{angle=n;opts.onTurn?.(n);draw();});
-  if(opts.onTap) {
+  if(opts.onTap||parts) {
     let down;
     canvas.addEventListener('pointerdown',e=>{
       if(e.button===0)down={id:e.pointerId,x:e.clientX,y:e.clientY};
@@ -93,7 +97,11 @@ export function showModel(after,game,subject,opts={}) {
       if(!(k>0))return;
       const x=.5+(e.clientX-r.left-r.width*.5)/(k*canvas.width);
       const y=.5+(e.clientY-r.top-r.height*.5)/(k*canvas.height);
-      if(x>=0&&x<=1&&y>=0&&y<=1)opts.onTap(subject.hit?.(x,y));
+      if(x<0||x>1||y<0||y>1)return;
+      if(parts){
+        const i=pickPart(subject,x,y,k*canvas.width,k*canvas.height);
+        if(i>=0)choosePart?.(i);
+      }else opts.onTap(subject.hit?.(x,y));
     });
   }
   function tick(now) {
@@ -272,25 +280,36 @@ export function showModel(after,game,subject,opts={}) {
   }
   if(parts) {
     const row=element(root,'div','controls');
-    const toggle=key(row,'Preview break',()=>{subject.break=!subject.break;update();});
+    const toggle=key(row,'Preview break',()=>{changeBreak(subject);update();});
+    const restore=key(row,'Restore all',()=>{subject.breaks=[];update();});
+    const markers=key(row,'Hide markers',()=>{
+      subject.hideTargets=!subject.hideTargets;
+      markers.textContent=subject.hideTargets?'Show markers':'Hide markers';
+      draw();
+    });
     const choose=element(row,'select');
     choose.setAttribute('aria-label','Inspect a target on '+subject.name);
     choose.add(new Option('Whole boss','-1'));
-    parts.forEach((name,i)=>choose.add(new Option(name,String(i))));
+    parts.forEach((name,i)=>choose.add(new Option((i+1)+' · '+name,String(i))));
     row.prepend(choose);
     const panel=after.closest('.cx-entry')?.querySelector('.cx-parts fieldset');
     const update=()=>{
-      subject.part=Number(choose.value);
-      toggle.disabled=subject.part<0;
+      pointAt(subject,Number(choose.value));
+      toggle.disabled=subject.part<0||(!subject.break&&subject.breaks.length>=2);
       toggle.setAttribute('aria-pressed',!!subject.break);
-      toggle.textContent=subject.break?'Show intact':'Preview break';
-      caption.textContent=subject.part<0?'Choose a part to see where to aim.':
+      toggle.textContent=breakLabel(subject);
+      restore.hidden=!subject.breaks.length;
+      const selected=subject.part<0?'Tap a numbered marker or choose a part. You can preview two breaks.':
         parts[subject.part]+(subject.break?' · Broken':' · Intact')
         +(opts.bonuses?.[subject.part]?' · '+opts.bonuses[subject.part].text:'');
+      caption.textContent=[selected,pairCaption(subject)].filter(Boolean).join(' · ');
       draw();
     };
+    choosePart=index=>{
+      choose.value=String(index);
+      choose.onchange();
+    };
     choose.onchange=()=>{
-      subject.break=false;
       const radio=panel?.querySelector('input[value="'+choose.value+'"]');
       if(radio&&!radio.checked){
         radio.checked=true;
@@ -299,7 +318,7 @@ export function showModel(after,game,subject,opts={}) {
     };
     panel?.addEventListener('change',e=>{
       choose.value=e.target.value;
-      subject.break=false;update();
+      update();
     });
     update();
   }

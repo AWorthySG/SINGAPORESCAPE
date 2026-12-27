@@ -35,6 +35,7 @@ export function image(root,path){
   img.alt='';img.decoding='async';
   img.onerror=()=>img.remove();
   img.src=art[path]||'../assets/'+path;
+  return img;
 }
 export function note(text){
   const box=$('status');
@@ -90,6 +91,7 @@ export function library(visit){
       const b=key(list,null,()=>choose(r),undefined,'entry');
       b.setAttribute('aria-current',String(active===r));
       if(r.job)image(b,'creatures/hero/'+r.id+'.webp');
+      else if(r.portrait)image(b,r.portrait);
       else{
         const letter=r.stop?.codes[0]||r.name.split(/[\s-]+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
         el(b,'span','sigil',letter);

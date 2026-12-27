@@ -18,7 +18,7 @@ import { canDisplayItem } from '../world-3d/replica.js';
 import { supplyKind } from '../world-3d/items/stock.js';
 import { fieldModel } from '../world-3d/field/index.js';
 import { bossAnatomy } from '../data/bossAnatomy.js';
-import { bossPartBonuses } from '../data/bossPartBonuses.js';
+import { startStudy } from '../ui/bossStudy.js';
 import { SUMMIT_PHASES } from '../data/summitCombat.js';
 
 export const book={
@@ -65,7 +65,12 @@ export function assemble(){
     const section=d.boss||d.worldBoss?'boss':d.attackable?'animal':'people';
     const group=section==='people'?human(d.role)||'Locals':d.summit?'Summit':d.monsoon?'Monsoon':d.parade?'Christmas':
       d.fieldParent?'Fieldwork':d.level>=10000?'Level 10,000+':d.level>=1000?'Level 1,000–9,999':d.level>=100?'Level 100–999':'Level 1–99';
-    add(section,id,d.name,group,d.examine,{def:d,keywords:d.habitat,level:d.level});
+    const region=d.country||'Singapore';
+    const boss=section==='boss';
+    const portrait=boss?'creatures/'+(region==='Singapore'?'boss-portraits':'overseas')+'/'+(d.fieldParent||id)+'.webp':null;
+    const place=boss&&region!=='Singapore'?region:group;
+    const keywords=[d.habitat,d.zone,region,group,d.ability?.name,...(boss?bossAnatomy(id,d):[])].filter(Boolean).join(' ');
+    add(section,id,d.name,place,d.examine,{def:d,keywords,level:d.level,portrait,region});
   }
   for(const [id,p] of Object.entries(PET_BY_ID)){
     if(!p?.npcId)continue;
@@ -112,8 +117,10 @@ export function subjectOf(row) {
   }
   if(section==='animal'||section==='boss'||section==='people'||section==='guard'){
     const anatomy=def.boss&&bossAnatomy(id,def);
-    return {name,type:'animal',id,def,mode:'idle',phase:0,part:-1,phases:SUMMIT_PHASES[id],
-      parts:anatomy?[anatomy[0],anatomy[2],anatomy[4]]:null,bonuses:anatomy&&bossPartBonuses(id,def)};
+    const subject={name,type:'animal',id,def,mode:'idle',phase:0,part:-1,phases:SUMMIT_PHASES[id],
+      parts:anatomy?[anatomy[0],anatomy[2],anatomy[4]]:null};
+    if(anatomy)startStudy(subject);
+    return subject;
   }
   if(section==='work')return {name,type:'source',id,mode:'full'};
   if(section==='pet')return {name,type:'pet',id:row.pal.npcId,pal:{id,coat:0},level:2,mode:'idle',pattern:0};

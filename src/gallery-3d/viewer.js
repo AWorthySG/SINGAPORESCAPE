@@ -1,3 +1,5 @@
+import { portraitPane, strikeLabel } from './bestiary.js';
+import { drawTargets, pickPart } from '../ui/bossStudy.js';
 import { duoLabel } from '../arena/teamViews.js';
 import { boardPick,paintBoard } from '../ui/raidBoard.js';
 import { Mesh } from '../preview-3d/mesh.js';
@@ -7,7 +9,7 @@ import { makePainter } from './painter.js';
 import { paintBack,shade } from './backdrop.js';
 import { stage } from './stage.js';
 
-export function viewer(notify,selectSite) {
+export function viewer(notify,selectSite,selectPart) {
   const $=id=>document.getElementById(id);
   const canvas=$('stage'),ctx=canvas.getContext('2d'),frame=$('frame'),track=$('progress'),play=$('play');
   const m=new Mesh(),wall=document.createElement('canvas'),background=wall.getContext('2d');
@@ -83,6 +85,15 @@ export function viewer(notify,selectSite) {
     label.hidden=true;
   }
   function compose(target,w,h,capture=false) {
+    const left=s.inspect?portraitPane(target,s,w,h):0;
+    if(!capture)s.portraitRatio=left/w;
+    target.save();
+    try{
+      target.translate(left,0);
+      drawSubject(target,w-left,h,capture);
+    }finally{target.restore();}
+  }
+  function drawSubject(target,w,h,capture) {
     const key=$('light').value;
     const cam=stage(m,row,s,elapsed,yaw,tilt,w,h);
     if(!cam||!m.count)throw Error('Empty subject');
@@ -106,7 +117,8 @@ export function viewer(notify,selectSite) {
       target.save();target.translate(w*offsetX,h*offsetY);
       paintBoard(s,target,w,h,zoom);target.restore();
     }
-    if(s.point&&s.part>=0){
+    if(s.inspect)drawTargets(target,s,w,h,zoom,offsetX,offsetY);
+    else if(s.point&&s.part>=0){
       const x=(.5+offsetX)*w+(s.point.x-.5)*w*zoom,y=(.5+offsetY)*h+(s.point.y-.5)*h*zoom;
       const r=s.point.radius*h*zoom;
       target.beginPath();target.arc(x,y,r,0,Math.PI*2);
@@ -139,6 +151,10 @@ export function viewer(notify,selectSite) {
     }else if(s.duet){
       label.hidden=false;
       const text=duoLabel(s.duet,elapsed);
+      if(label.textContent!==text)label.textContent=text;
+    }else if(s.inspect&&s.mode==='attack'){
+      label.hidden=false;
+      const text=strikeLabel(elapsed)+(s.part<0?'':' · '+s.parts[s.part]);
       if(label.textContent!==text)label.textContent=text;
     }else if(s.face?.replay){
       const t=elapsed%s.period;
@@ -178,7 +194,9 @@ export function viewer(notify,selectSite) {
     let x=offsetX*k,y=offsetY*k;
     if(point){
       const b=canvas.getBoundingClientRect();
-      x+=((nextPoint.x-b.left)/b.width-.5)-k*((point.x-b.left)/b.width-.5);
+      const split=b.width*s.portraitRatio||0,edge=b.left+split;
+      const width=Math.max(1,b.width-split);
+      x+=((Math.max(edge,nextPoint.x)-edge)/width-.5)-k*((Math.max(edge,point.x)-edge)/width-.5);
       y+=((nextPoint.y-b.top)/b.height-.5)-k*((point.y-b.top)/b.height-.5);
     }
     reframe(x,y);
@@ -213,8 +231,17 @@ export function viewer(notify,selectSite) {
   };
   canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{pointers.delete(e.pointerId);request();};
   canvas.addEventListener('pointerup',e=>{
-    if(s.type!=='stronghold'||!tap||tap.id!==e.pointerId||Math.hypot(tap.x-e.clientX,tap.y-e.clientY)>5)return;
+    if((s.type!=='stronghold'&&!s.inspect)||!tap||tap.id!==e.pointerId||Math.hypot(tap.x-e.clientX,tap.y-e.clientY)>5)return;
     const b=canvas.getBoundingClientRect();
+    if(s.inspect){
+      const left=b.width*s.portraitRatio||0,w=b.width-left;
+      const x=e.clientX-b.left-left,y=e.clientY-b.top;
+      if(x>=0&&w>0&&b.height>0){
+        const index=pickPart(s,x/w,y/b.height,w,b.height,zoom,offsetX,offsetY);
+        if(index>=0)selectPart(index);
+      }
+      return;
+    }
     const site=boardPick(s,(e.clientX-b.left)/b.width-offsetX,(e.clientY-b.top)/b.height-offsetY,b.width,b.height,zoom);
     if(site)selectSite(site);
   });
@@ -275,5 +302,7 @@ export function viewer(notify,selectSite) {
       release(){borrowed=false;last=0;request();},
     };
   }
-  return {display,request,lend,preview:()=>{elapsed=0;running=!calm.matches;last=0;started();},seek:t=>{elapsed=t;last=0;request();},reset:()=>{reset();request();}};
+  return {display,request,lend,current:()=>s,
+    freeze:t=>{elapsed=t;running=spin=false;last=0;started();},
+    preview:(still=0)=>{elapsed=calm.matches?still:0;running=!calm.matches;last=0;started();},seek:t=>{elapsed=t;last=0;request();},reset:()=>{reset();request();}};
 }

@@ -229,3 +229,13 @@ body.wide #hint{display:none}
 #body .duo-name small {font-size:.944em;font-weight:740;color:#4b5360}
 #body .duo-name strong {font-size:1.04em}
 @media(max-width:375px){#tabs button{min-width:0;padding:4px;font-size:.918rem}}
+
+#body .weak-points {margin-top:8px}
+#body .weak-points button {min-height:52px;padding:7px 9px}
+#body .weak-points small {display:block;font-size:.91rem;font-weight:740;margin-top:2px;opacity:.91}
+#body .weak-point {border-top:4px solid #099579}
+#body .weak-point .wide {white-space:normal;overflow-wrap:anywhere}
+#body .break-combo {background:#19444d;color:#fff3d5;border:2px solid #edb446}
+#body .break-combo strong {color:#ffdc80}
+#body .weak-point button[disabled] {opacity:.71;cursor:default}
+#spin-hint {max-width:calc(100% - 16px);overflow-wrap:anywhere}

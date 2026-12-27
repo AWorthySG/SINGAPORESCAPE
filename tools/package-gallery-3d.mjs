@@ -1,6 +1,6 @@
 // One offline gallery with the same public models as the game. No site,
 // login, local server, downloaded save or GPU is required to browse it.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROSTER } from '../src/preview-3d/classes.js';
 const [site,output]=process.argv.slice(2);
@@ -10,6 +10,13 @@ const pictures={};
 for(const job of ROSTER){
   const art=['creatures/hero/'+job.id,...job.skills.map(s=>'icons/ability-'+(s.art||s.id))];
   for(const name of art)pictures[name+'.webp']??=inline('assets/'+name+'.webp');
+}
+for(const group of ['boss-portraits','overseas']){
+  const base='creatures/'+group+'/';
+  for(const name of readdirSync(join(site,'assets',base))){
+    if(!name.endsWith('.webp'))continue;
+    pictures[base+name]=inline('assets/'+base+name);
+  }
 }
 const font='assets/fonts/nunito-latin-wght-normal.woff2';
 const html=source('index.html')

@@ -1,3 +1,4 @@
+import { pointAt } from '../ui/bossStudy.js';
 import { setupHall } from './hall.js';
 import { openPartyPractice } from '../local-3d/party.js';
 import { openLocalArena } from '../local-3d/arena.js';
@@ -12,7 +13,11 @@ import { viewer } from './viewer.js';
 
 function openGallery(){
   assemble();
-  const room=viewer(note,row=>selectLot(api,row));
+  const room=viewer(note,row=>selectLot(api,row),index=>{
+    pointAt(api.s,index);update();
+    const target=body.querySelector('.weak-point');
+    if(target)body.scrollTop=Math.max(0,target.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop-98);
+  });
   const api={viewer:room,classId:'pistoler',tab:'skills',slot:'weapon',update,move};
   const tabs=$('tabs'),body=$('body');
   function waypoint(){

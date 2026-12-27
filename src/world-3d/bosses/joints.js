@@ -2,7 +2,7 @@
 // hand/head/wing is being drawn so a turn or recoil also moves the reticle.
 export function anchor(m,p,index,x,y,z,r,ry=r) {
   const mark=p.parts?.marks[index];
-  if (!mark?.visible) return;
+  if (!mark||(!mark.visible&&!p.parts?.inspect)) return;
   const a=m.mat,s=Math.hypot(a[0],a[1],a[2]);
   mark.point={
     x:x*a[0]+y*a[3]+z*a[6]+a[9],
@@ -34,7 +34,7 @@ export function joint(m,p,i,x,y,z,r,draw,ry=r) {
 export function anatomyAnchors(m,p,w,h) {
   if(!p.parts) return;
   for(const mark of p.parts.marks) {
-    if (!mark.visible||mark.point) continue;
+    if ((!mark.visible&&!p.parts.inspect)||mark.point) continue;
     const name=mark.part.name;
     const [x,y,z]=/tail|fin/i.test(name)?[-.14,.33,-.42]:
       /wing/i.test(name)?[.353,.61,-.126]:
