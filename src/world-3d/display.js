@@ -20,6 +20,7 @@ import { nursery } from './life/nursery.js';
 import { sport } from './sport/index.js';
 import { squad } from './squad.js';
 import { rehearsal } from './rehearsal.js';
+import { textile } from './life/print.js';
 import { pilot } from './pilot/index.js';
 import { fieldStudy } from './fieldstudy.js';
 import { fishingLesson } from './fisheries.js';
@@ -124,6 +125,9 @@ function bounds(m,tilt) {
 export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   const s=subject;
   m.reset();
+  // Posed lessons split the mesh into ground and actors. Clear these
+  // offsets when switching back to the much shorter product mesh.
+  if(s.type==='source'||s.site){s.floor=0;s.actorsEnd=undefined;}
   if(s.type==='stronghold'){
     if(!s.face)return plan(game,m,s,time,yaw,tilt,width,height);
     s.floor=0;s.actorsEnd=undefined;s.edge=undefined;
@@ -146,6 +150,7 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
   if(s.type==='squad')return squad(game,m,s,time,width,height);
   if(s.type==='drill')return rehearsal(game,m,s,time,width,height);
   if(s.type==='raidRelic')raidRelic(m,s.id,time);
+  else if(s.type==='textile')textile(game,m,s,time);
   else if(s.type==='nursery')nursery(m,s,time);
   else if(s.type==='dish')plateModel(m,s,time);
   else if(s.type==='guest')hawkerGuest(m,s,time);

@@ -54,6 +54,7 @@ export function viewer(notify,selectSite,selectPart) {
       s.fit?s.fit.angle:row.kind==='catch'?1.162:row.section==='rail'?-.329:-.417;
     tilt=row.job?s.path?.287:.222:['trail','rail','work'].includes(row.section)?.36:s.fit?.167:.228;
     if(s.mode==='cast'||s.mode==='work'){yaw=-.092;tilt=.249;}
+    if(s.type==='textile'){yaw=s.mode==='wear'?-.383:-.207;tilt=.133;}
     if(s.type==='pilot'){yaw=0;tilt=.735;}
     if(s.type==='lineup'){yaw=.036;tilt=.213;}
     if(s.duet){yaw=.065;tilt=.412;}
@@ -157,6 +158,11 @@ export function viewer(notify,selectSite,selectPart) {
     }else if(s.inspect&&s.mode==='attack'){
       label.hidden=false;
       const text=strikeLabel(elapsed)+(s.part<0?'':' · '+s.parts[s.part]);
+      if(label.textContent!==text)label.textContent=text;
+    }else if(s.type==='textile'&&s.mode==='demo'&&s.techniques){
+      const index=Math.floor((elapsed%s.period)/1.218);
+      label.hidden=false;
+      const text=(index+1)+' / '+s.steps.length+' · '+s.techniques[index];
       if(label.textContent!==text)label.textContent=text;
     }else if(s.face?.replay){
       const t=elapsed%s.period;

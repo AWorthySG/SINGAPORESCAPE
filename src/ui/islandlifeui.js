@@ -7,6 +7,7 @@ import { SKILL_BY_ID } from '../data/skills.js';
 import { islandRunXp } from '../game/islandxp.js';
 import { xpText } from '../game/skillset.js';
 import { SAILING_PRACTICE } from '../data/sailing.js';
+import { clothStudio } from './textilePreview.js';
 import { pilotage } from './pilotage.js';
 import { sailingSides } from '../game/sailing.js';
 import { TEXTILE_METHODS, TEXTILE_PROJECTS, TEXTILE_SWATCHES } from '../data/textiles.js';
@@ -77,7 +78,8 @@ export function openIslandSkill(ui, skill, { back } = {}) {
   let message = '', printed = null;
   const rewardCard = (id, source, xp, unit) => `<button type="button" class="island-reward" data-item-source="${id}">
     ${itemIconSVG(id, 112)}<span>${getItem(id).name}<strong>${xpText(islandRunXp(game, source, xp))} ${SKILL_BY_ID[source].name} XP ${unit}</strong></span></button>`;
-  let textileAttempt = null, textileReturn = null;
+  let textileAttempt = null, textileReturn = null, clothPreview = null;
+  const preview = id => game.camera?.view3d?.portrait ? button(clothPreview === id ? 'Close preview' : 'Preview', 'cloth:' + id) : '';
   let sailingAttempt = null, sailingReturn = null;
   const sites = new Map();
   const go = (site) => {
@@ -155,7 +157,7 @@ export function openIslandSkill(ui, skill, { back } = {}) {
           : go(station);
         const display = completed ? button(hung ? 'Take down' : 'Hang at home', 'textile-display:' + p.id, !game.home?.owned) : '';
         const home = hung ? ' · On display in Kranji' : completed && !game.home?.owned ? ' · Buy your plot in Kranji to hang it' : '';
-        return row(swatch(p, printed === p.id) + p.name, `Level ${formatNumber(p.level)}${p.free ? '' : islandMinuteText(game, skill, 'project:' + p.id)} · ${supplies}${completed ? ' · Finished' : ''}${home}`, work + display);
+        return row(swatch(p, printed === p.id) + p.name, `Level ${formatNumber(p.level)}${p.free ? '' : islandMinuteText(game, skill, 'project:' + p.id)} · ${supplies}${completed ? ' · Finished' : ''}${home}`, work + display + preview(p.id));
       });
       return LOOMS.map((site) => row(site.name, site.level === 1 ? 'Try a free sampler or bring a farmed dye and 8 coins for cotton.' : `Level ${site.level} · Paid scarf orders and larger cloth projects.`,
         atIslandSite(game, site) ? '' : go(site))).join('') + projects[0] + '<h3>Scarf patterns</h3>'
@@ -164,7 +166,7 @@ export function openIslandSkill(ui, skill, { back } = {}) {
           const dye = game.inventory.count(p.dye), coins = game.inventory.count('coins');
           const actions = (workshop ? button('Print scarf', 'print:' + p.id, !ready || lvl < p.level || dye < 1 || coins < 8) : '')
             + (workshop?.level >= LOOMS[1].level && known ? button(made ? 'Order filled today' : 'Fill order', 'order:' + p.id, made || !ready || lvl < p.level || dye < 2 || coins < 16) : '')
-            + (known ? button(book.scarf === p.id ? 'Remove' : 'Wear', 'wear:' + p.id) : '');
+            + (known ? button(book.scarf === p.id ? 'Remove' : 'Wear', 'wear:' + p.id) : '') + preview(p.id);
           const offer = known && !made ? ` · Order: 2 dye + 16 coins for ${islandPayout(game, skill, p.orderCoins)} coins` : '';
           const reward = p.reward ? rewardCard(p.reward, skill, p.xp * 2, 'per order') : '';
           return row(swatch(p, printed === p.id) + p.name, `Level ${p.level}${islandMinuteText(game, skill, 'print:' + p.id)} · ${itemSourceButtonHTML(p.dye, getItem(p.dye).name)}${offer}${reward}`, actions);
@@ -191,6 +193,7 @@ export function openIslandSkill(ui, skill, { back } = {}) {
     body.innerHTML = `<div class="island-panel" style="--island-accent:${info.color}"><header>${skillIconSVG(skill, 32)}<div><b>${info.name} · Level ${formatNumber(level)}</b><small>${info.desc}</small><small>Combat · ${lifePerkText(skill, level)}${next ? ' · Level ' + next.level + ': ' + next.text : ''}</small></div></header>
       <div class="island-status" role="status">${message}</div>${sailingAttempt ? sailingLesson(sailingAttempt) : textileAttempt ? textileLesson() : lifeAutoHTML(game, skill) + islandProgressHTML(game, skill) + progress + islandMarketHTML(game, skill) + page()}</div>`;
     if (sailingAttempt) pilotage(body,game,sailingAttempt);
+    if (skill === 'textile_arts') clothStudio(body,game,textileAttempt,clothPreview,printed === clothPreview);
     if (!sailingAttempt && !textileAttempt) bindLifeAuto(ui, body, skill);
     bindIslandMarket(body, (nextSkill) => openIslandSkill(ui, nextSkill));
     for (const item of body.querySelectorAll('[data-item-source]')) {
@@ -244,6 +247,7 @@ export function openIslandSkill(ui, skill, { back } = {}) {
             } else message = 'The passage ended. Return to the dock when you are ready to sail.';
           }
         }
+        if (act === 'cloth') clothPreview = clothPreview === id ? null : id;
         if (act === 'print' || act === 'order' || act === 'textile-project') {
           const project = act === 'textile-project', entry = (project ? TEXTILE_PROJECTS : PATTERNS).find((row) => row.id === id);
           if (entry) textileAttempt = { entry, project, order: act === 'order', steps: project ? entry.steps : [TEXTILE_SWATCHES[id]], values: [] };
@@ -259,7 +263,7 @@ export function openIslandSkill(ui, skill, { back } = {}) {
             values.push(id);
             if (values.length === steps.length) {
               const made = project ? finishTextileProject(game, entry.id, values) : makeIslandPattern(game, entry.id, { order, technique: id });
-              if (made) printed = entry.id;
+              if (made) printed = clothPreview = entry.id;
               message = !made ? 'Check your materials, location and access to this work.'
                 : project ? 'Project finished. Your piece is ready to hang.' : order ? 'Order filled and paid.' : 'Scarf printed and worn.';
               textileAttempt = null;
@@ -272,7 +276,12 @@ export function openIslandSkill(ui, skill, { back } = {}) {
         const top = body.scrollTop;
         render(body);
         body.scrollTop = top;
-        if (sailingAttempt || act === 'helm' || act === 'sailing-back') {
+        if (act === 'cloth' || printed && game.camera?.view3d?.portrait) {
+          const selected = printed || id;
+          const trigger = body.querySelector('[data-island="cloth:' + selected + '"]');
+          trigger?.focus({preventScroll:true});
+          (body.querySelector('.model-textile') || trigger)?.scrollIntoView({block:'nearest'});
+        } else if (sailingAttempt || act === 'helm' || act === 'sailing-back') {
           const target = sailingAttempt ? (act === 'helm' ? key : 'helm:0') : sailingReturn;
           body.querySelector(`[data-island="${target}"]:enabled`)?.focus();
         } else if (textileAttempt || act === 'textile-step' || act === 'textile-back') {

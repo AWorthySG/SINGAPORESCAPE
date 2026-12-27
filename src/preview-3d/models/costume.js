@@ -1,3 +1,4 @@
+import {printMotif} from './batik.js';
 import {silks,vestments,ties} from './silks.js';
 import {regalia} from './regalia.js';
 import {utility,lapels} from './livery.js';
@@ -112,19 +113,15 @@ function jacket(m,id,palette) {
 // The knot and both tails sit to one side of the quiver and the backpack.
 // Curve the hem away from the coat as the hero picks up speed.
 function scarf(m,[cloth,resist,print],time,walk) {
-  rigid(m,'batik/'+cloth,part=>{
-    part.lathe([[.711,.458,.428,cloth],[.741,.49,.456,resist],
-      [.758,.493,.459,cloth],[.806,.481,.444,cloth],[.824,.458,.414,resist]],24,true);
+  rigid(m,'batik/'+cloth+'/'+print,part=>{
+    part.lathe([[.715,.451,.426,cloth,0,.096],[.73,.496,.477,resist,0,.099],
+      [.747,.511,.49,cloth,0,.095],[.828,.498,.477,cloth,0,.041],
+      [.849,.481,.453,resist,0,.028],[.86,.471,.447,cloth,0,.031],[.851,.422,.384,cloth,0,.031]],24,true);
     part.ellipsoid(-.368,.778,-.293,.124,.084,.098,cloth,10,6);
-    for(const side of sides) {
-      part.group(.285*side,.778,.375,.54*side,()=>{
-        if(print==='sireh') badge(part,0,0,0,.055,resist,6);
-        else if(print==='pandan') {
-          for(const d of sides)part.rod(0,-.023,0,d*.058,.022,0,.016,resist,5);
-        } else {
-          for(const d of sides)for(const s of sides)bead(part,.022*s,.019*d,0,.022,resist);
-          bead(part,0,0,.018,.017,gold);
-        }
+    for(const side of [-2,-1,0,1,2]) {
+      const a=side*.368;
+      part.group(.507*Math.sin(a),.733+Math.abs(side)*.015,.486*Math.cos(a),a,()=>{
+        part.group(0,0,.006,0,()=>printMotif(part,print,cloth,resist,gold,true),side?.05:.065,-.12);
       });
     }
   });

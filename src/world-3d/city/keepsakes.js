@@ -6,10 +6,10 @@ import { hasFieldRecord, RECORDS } from '../../game/fieldrecords.js';
 import { homePrint } from '../../render/islandlife.js';
 import { itemIconImage } from '../../render/icons.js';
 import { texturedFace } from '../surface.js';
-import { pigment } from '../groves.js';
+import { batik } from '../life/cloth.js';
 import { rigid } from '../../preview-3d/models/figure.js';
 import { elevation } from '../view.js';
-import { wood, teak, brass, gold, cream, white, sides, bead, badge, blossom, plank } from '../ports/masonry.js';
+import { wood, teak, brass, gold, cream, white, sides, bead, badge, plank } from '../ports/masonry.js';
 
 function printOn(art,key,img,x,y,z,w,h,depth) {
   if (!img?.complete||!img.naturalWidth) return;
@@ -32,37 +32,6 @@ function easel(m){
   m.block(0,.842,0,.894,.699,.112,teak,.034);
   m.box(0,1.194,0,.53,.027,.086,brass);
   badge(m,0,1.221,.031,.069,gold,6);
-}
-
-function batik(m,project) {
-  const [cloth,resist,accent]=project.colours.map(c=>pigment(c));
-  m.box(0,-.468,0,.723,.882,.029,cloth);
-  for(const d of sides){
-    m.box(0,-.473+d*.353,0,.73,.048,.041,resist);
-    m.box(0,-.473+d*.412,0,.73,.025,.041,accent);
-  }
-  for(const s of sides)for(const d of sides) {
-    const x=s*.17,y=-.473+d*.155;
-    if(project.motif==='wave') {
-      for(const n of [-1,0,1]) {
-        const h=y+n*.072;
-        m.curve([[-.151+x,h-.017,0,.021,resist],[x-.076,h+.046,0,.024,accent],
-          [x+.075,h-.046,0,.027,resist],[x+.151,h+.016,0,.022,resist]],6);
-      }
-    } else if(project.motif==='tile'||project.motif==='star') {
-      for(const a of sides)for(const b of sides)
-        m.rod(x+.135*a,y,0,x,y+.119*b,0,.024,resist,5);
-      for(const a of sides)m.group(x,y,.024*a,a>0?0:Math.PI,()=>{
-        if(project.motif==='star')badge(m,0,0,0,.105,accent,8);
-        else m.box(0,0,0,.086,.086,.016,accent);
-      });
-    } else for(const a of sides) m.group(x,y,.034*a,a>0?0:Math.PI,
-      ()=>blossom(m,0,0,0,.117,resist,accent,5));
-  }
-  for(let i=-4;i<=4;i++){
-    m.frustum(i*.076,-.953,0,.02,.01,i%2?.128:.166,resist,6);
-    bead(m,i*.076,-.937,0,.022,accent);
-  }
 }
 
 function hanger(m) {

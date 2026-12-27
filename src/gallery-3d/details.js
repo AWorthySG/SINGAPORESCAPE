@@ -1,3 +1,4 @@
+import { fabric } from './textiles.js';
 import { logbook } from './sailing.js';
 import { notes,sourceLinks } from './fieldnotes.js';
 import { waters,whereToFish } from './angling.js';
@@ -87,6 +88,7 @@ export function details(root,api){
   if(row.section==='port')return portDetails(root,api);
   el(root,'h2','',row.name);
   if(row.note)el(root,'p','',row.note);
+  if(row.section==='cloth')return fabric(root,api,savedKit);
   if(row.section==='sail')return logbook(root,api,savedKit);
   if(row.section==='hall')return hallPage(root,api,savedKit);
   if(s.type==='animal')return creature(root,api);

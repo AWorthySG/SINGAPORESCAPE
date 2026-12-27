@@ -598,3 +598,18 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
   margin:8px auto; border-radius:18px; background:linear-gradient(#9bdfed,#d6f2ee 62%,#ffde9a);
   border:2px solid #285865; touch-action:pan-y; cursor:crosshair;
 }
+
+.island-challenge .activity-textile {
+  display: block;
+  height: clamp(124px, 23dvh, 206px);
+  width: min(100%, 302px);
+  margin: .3rem auto;
+  object-fit: contain;
+  background: radial-gradient(ellipse at 56% 48%, #fff9dc, #f1e1b7);
+  border: 1px solid #79574164;
+  border-radius: 14px;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.island-challenge .activity-textile:active { cursor: grabbing; }
+.island-panel .model-textile { margin: .25rem auto .9rem; }

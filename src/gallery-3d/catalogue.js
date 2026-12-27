@@ -1,6 +1,7 @@
 // Browse the same public catalogues as the game. No save, engine, remote
 // account or content pack is created just to view a figure.
-import { LANDINGS, VOYAGES } from '../data/islandlife.js';
+import { TEXTILE_PROJECTS,TEXTILE_SWATCHES } from '../data/textiles.js';
+import { PATTERNS, LANDINGS, VOYAGES } from '../data/islandlife.js';
 import { SAILING_PRACTICE } from '../data/sailing.js';
 import { sailingPassage } from '../game/sailing.js';
 import { LOOT } from '../arena/islandLoot.js';
@@ -25,7 +26,7 @@ import { startStudy } from '../ui/bossStudy.js';
 import { SUMMIT_PHASES } from '../data/summitCombat.js';
 
 export const book={
-  class:'Classes',hall:'Raid hall',work:'Life skills',sail:'Sailing',boss:'Bosses',animal:'Wildlife',people:'Townsfolk',pet:'Pets',
+  class:'Classes',hall:'Raid hall',work:'Life skills',sail:'Sailing',cloth:'Batik workshop',boss:'Bosses',animal:'Wildlife',people:'Townsfolk',pet:'Pets',
   rail:'MRT stations',port:'Towns and villages',guard:'Town guards',trail:'Hidden trails',armour:'Equipment',stock:'Items',
 };
 export const training={world:{station:()=>null},combatMode:()=>null,player:{},playMs:0};
@@ -96,6 +97,10 @@ export function assemble(){
     add('rail',stop.id,stop.name,stop.line,stop.blurb,{stop,landmark,keywords:stop.codes.join(' ')+' '+(landmark?.label||'')});
   }
   listPorts(add);
+  for(const entry of [...PATTERNS,...TEXTILE_PROJECTS]){
+    const {id,name,level,steps}=entry;
+    add('cloth',id,name,steps?'Wall hangings':'Scarves','',{entry,level,keywords:'textile arts wax dye '+(entry.motif||entry.dye)});
+  }
   for(const entry of [...SAILING_PRACTICE,...VOYAGES]){
     const {from,to,legs,id,level}=entry;
     const name=entry.name||LANDINGS[from].name+' → '+LANDINGS[to].name;
@@ -125,6 +130,7 @@ export function subjectOf(row) {
       .map((cls,i)=>({cls,ready:i>0,online:true,leader:i===0}))};
     return {type:'raidRelic',name,id};
   }
+  if(section==='cloth')return {type:'textile',name,mode:'cloth',entry:row.entry,steps:row.entry.steps||[TEXTILE_SWATCHES[id]],completed:0};
   if(section==='sail'){
     const {entry}=row;
     const passage=sailingPassage(entry,'gallery',.1,0,{practice:!!entry.legs});

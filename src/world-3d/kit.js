@@ -8,7 +8,7 @@ import { pigment } from './groves.js';
 
 // Retain the cut of each class's outfit. Use the material of each hand for
 // the blade or fittings, and the armour's metal for the shoulder plates.
-const scarves=new Map(PATTERNS.map(p=>[p.id,[...p.colours.map(c=>pigment(c)),p.art||p.id]]));
+export const scarves=new Map(PATTERNS.map(p=>[p.id,[...p.colours.map(c=>pigment(c)),p.id]]));
 // Same order as the wardrobe's original finish, five dyes and three Games medals.
 const enamels=[null,0x2cca99,0xb95af8,0xffbc28,0xd4e8f3,0xf34638,0xed793d,0x3294ec,0xff65a9];
 const styles=new Map(CLASSES.map(c=>[c.weapon,c.id]));
