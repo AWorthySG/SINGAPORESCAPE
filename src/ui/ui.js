@@ -115,6 +115,7 @@ import { openFieldRecords, openFieldWeather } from './fieldui.js';
 import { installHudEditor } from './hudEditor.js';
 import { installTouchLayout } from './touchlayout.js';
 import { installPhoneVitals } from './phoneVitals.js';
+import { installWorldFolds } from './worldFolds.js';
 import { installActiveBuffHud } from './activeBuffHud.js';
 import { enrichBuffs } from './activeBuffEffects.js';
 import { bindQuickStep } from './quickStep.js';
@@ -841,6 +842,10 @@ export class UI {
     installTouchLayout(this);
     installPhoneVitals(this);
     installActiveBuffHud(this);
+    installWorldFolds(document.getElementById('game-root'), () => {
+      this.resizeDesktopHUD?.();
+      this.lane?.placeSoon?.();
+    });
     installHudEditor(this);   // the kampong home's panel and its button by the map (homeui.js)
     installHawkerUI(this);   // your hawker stall's window (hawkerui.js)
     installOrchidUI(this);   // the orchid house window (orchidui.js)
@@ -1765,7 +1770,9 @@ export class UI {
       }
       if (focusMenu) {
         // On upright phones the folded dock shows all six tabs instead of Menu.
-        const focus = this._touchLandscape?.matches ? this.el.panelMenu : panel.querySelector('.tab-btn.active');
+        const menuFold = panel.querySelector('#fold-menu[aria-expanded="false"]');
+        const focus = menuFold?.getClientRects().length ? menuFold
+          : this._touchLandscape?.matches ? this.el.panelMenu : panel.querySelector('.tab-btn.active');
         focus?.focus({ preventScroll: true });
       }
       if (focusLog) btn.focus({ preventScroll: true });

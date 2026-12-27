@@ -7,6 +7,13 @@ const PRESETS = {
   combat: ['Combat', 105, 90, 100],
   life: ['Life skills', 95, 90, 90],
 };
+// Start the wide 3D view a step smaller. A saved slider value wins, and
+// Reset preset uses exactly the defaults shown in the layout editor.
+function preset(size, key) {
+  const [, scale, map, opacity] = PRESETS[key];
+  const reduction = size.startsWith('3D') && innerWidth >= 1024 && innerHeight > 600 ? 10 : 0;
+  return { scale: scale - reduction, map: map - reduction, opacity, compact: key === 'life', anchors: {} };
+}
 const PIECES = {
   'centre-hud': 'Action bar',
   'minimap-panel': 'Minimap & travel',
@@ -26,7 +33,8 @@ function readLayout(size) {
   let data;
   try { data = JSON.parse(localStorage.getItem(KEY + size)); } catch { /* Defaults on first use. */ }
   const profiles = {};
-  for (const [key, [, scale, map, opacity]] of Object.entries(PRESETS)) {
+  for (const key of Object.keys(PRESETS)) {
+    const { scale, map, opacity } = preset(size, key);
     const raw = data?.profiles?.[key], anchors = {};
     for (const id of Object.keys(PIECES)) {
       const point = raw?.anchors?.[id];
@@ -83,7 +91,7 @@ function dockRegions(dock) {
   if (!base) return [];
   const bands = [
     ['hp-bar', 'combat-resources', 'auto-seg', 'quick-slot'],
-    ['ability-buttons', 'life-actions', 'desktop-combat', 'desk-bar'],
+    ['ability-buttons', 'life-actions', 'desktop-combat', 'desk-bar', 'fold-tray'],
   ];
   return bands.map(ids => {
     const controls = ids.map(id => boxOf(document.getElementById(id))).filter(Boolean);
@@ -98,7 +106,8 @@ export function installDeskLayout(ui) {
   const root = document.getElementById('game-root'), media = window.matchMedia(QUERY);
   if (!root) return;
   const pieces = Object.keys(PIECES).map(id => document.getElementById(id)).filter(Boolean);
-  let size = bucket(), state = readLayout(size), editor = null, queued = false;
+  const wide = () => innerWidth >= 1024 && innerHeight > 600;
+  let size = bucket(), wasWide = wide(), state = readLayout(size), editor = null, queued = false;
   const panel = document.getElementById('sidepanel');
   const combo = document.getElementById('manual-combo');
   const pause = document.getElementById('auto-pause');
@@ -189,13 +198,15 @@ export function installDeskLayout(ui) {
     schedule();
     ui.lane?.placeSoon?.();
   }
+  ui.resizeDesktopHUD = schedule;
   if (typeof ResizeObserver === 'function') {
     const resize = new ResizeObserver(schedule);
     for (const el of [...pieces, panel, combo, pause, document.getElementById('minimap-dock')]) if (el) resize.observe(el);
   }
   function screenChanged() {
     const next = bucket();
-    if (!media.matches || size !== next) {
+    if (!media.matches || size !== next || wasWide !== wide()) {
+      wasWide = wide();
       editor?.cancel();
       size = next;
       state = readLayout(size);
@@ -259,8 +270,7 @@ function makeEditor(size, state, apply, finish) {
   };
   find('[data-move]').onclick = () => dialog.classList.toggle('tools-right');
   find('[data-reset]').onclick = () => {
-    const [, scale, map, opacity] = PRESETS[state.selected];
-    state.profiles[state.selected] = { scale, map, opacity, compact: state.selected === 'life', anchors: {} };
+    state.profiles[state.selected] = preset(size, state.selected);
     sync();
   };
   const close = save => {
