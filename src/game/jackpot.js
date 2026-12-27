@@ -32,6 +32,19 @@ export const jackpotBase = (lvl = 1, required = lvl) => Math.min(1,
 export const jackpotChance = (find = 0, lvl = 1, required = lvl) => Math.min(1,
   jackpotBase(lvl, required) * (1 + Math.min(1, find) * JACKPOT_TOOL_BONUS));
 
+// Shared by the live Skills tab and the independent field journal.
+export function wholeNodeChance(s, d, level, find = 0) {
+  const { skill } = s;
+  if (level < s.level) return null;
+  if (!NODE_JACKPOT.on) return null;
+  // depleteChance only tells us whether a tree is finite. The whole-tree
+  // roll happens if stock remains after taking ordinary and double logs.
+  if (skill === 'woodcutting' && !(d.depleteChance > 0)) return null;
+  if (skill === 'woodcutting' || skill === 'mining') return jackpotChance(find, level, d.level);
+  if (['garden', 'forage', 'reclaim'].includes(d.type) && !(d.picks > 1)) return null;
+  return jackpotBase(level, s.level);
+}
+
 const rand = mulberry32((Date.now() ^ 0x5bd1e995) >>> 0);
 /** Swap the generator (tests). */
 export function setJackpotRand(fn) { roll = fn; }

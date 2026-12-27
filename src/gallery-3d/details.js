@@ -1,3 +1,4 @@
+import { notes,sourceLinks } from './fieldnotes.js';
 import { waters,whereToFish } from './angling.js';
 import { encounter } from './bestiary.js';
 import { hallPage } from './hall.js';
@@ -101,6 +102,7 @@ export function details(root,api){
   if(row.section==='work'){
     const d=row.def;
     if(d.type==='fishing')return waters(root,api,savedKit);
+    if(s.study)return notes(root,api,savedKit);
     if(['tree','rock','forage','garden','reclaim','hunt','dig','dive','hive'].includes(d.type)){
       const bar=el(root,'div','pillset');
       for(const [mode,name] of [['full','Ready'],['empty','Harvested']])key(bar,name,()=>{s.mode=mode;update();},s.mode===mode);
@@ -131,6 +133,7 @@ export function details(root,api){
     const stats=el(root,'div','card stats');
     stat(stats,'Collection',row.group);
     if(row.kind==='catch')whereToFish(root,api);
+    sourceLinks(root,api);
     if(row.item.heal)stat(stats,'Healing',row.item.heal+' HP');
     const action=row.item.roundKind;
     if(action)stat(stats,'Ammunition',human(action));

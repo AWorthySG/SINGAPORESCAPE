@@ -16,7 +16,7 @@ export function swingTool(m,p,model){
     .575+.371*load+(.091+.191*(p.bank||0))*strike+.034*recoil,
     .427-.255*load+(.096+.363*far-.354*short)*strike];
   const yaw=-.249-.036*load+.382*strike;
-  const down=.667-(axe?1.008:1.212)*load+(axe?.759:.548)*strike-.172*recoil;
+  const down=.928-(axe?1.269:1.473)*load+(axe?.498:.287)*strike-.172*recoil;
   const slant=.287+.103*load-.246*strike;
   const run=(axe?.269:.221)+.056*load-.074*strike;
   // Rz, Rx and Ry in the same order as Mesh.group.

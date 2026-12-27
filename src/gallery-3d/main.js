@@ -1,3 +1,4 @@
+import { setupStudy,workIndex } from './fieldnotes.js';
 import { waterSetup } from './angling.js';
 import { pointAt } from '../ui/bossStudy.js';
 import { setupHall } from './hall.js';
@@ -14,6 +15,7 @@ import { viewer } from './viewer.js';
 
 function openGallery(){
   assemble();
+  workIndex();
   const room=viewer(note,row=>selectLot(api,row),index=>{
     pointAt(api.s,index);update();
     const target=body.querySelector('.weak-point');
@@ -60,6 +62,7 @@ function openGallery(){
     api.row=row;api.tab='skills';api.slot='weapon';
     const s=api.s=select(row,row.job?savedKit(row.id):null);
     if(row.section==='work'&&row.def.type==='fishing')waterSetup(api,savedKit,pose?.fish);
+    else if(row.section==='work')setupStudy(api,savedKit,pose?.find);
     if(s.type==='lineup')setupHall(s,Array.isArray(pose)?pose:null,savedKit);
     if(row.job){
       api.classId=row.id;

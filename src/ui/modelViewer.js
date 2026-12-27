@@ -75,6 +75,7 @@ export function showModel(after,game,subject,opts={}) {
       running=false;
       return false;
     }
+    if(subject.type==='source'&&subject.product)subject.motion=!!subject.animated;
     mark(ctx,subject);
     return true;
   }
@@ -160,13 +161,14 @@ export function showModel(after,game,subject,opts={}) {
         caption.textContent=subject.captions[id];
         canvas.setAttribute('aria-label',caption.textContent+' in 3D. Drag to turn.');
       }
-      time=id==='attack'&&!running?1.369:id==='cast'&&!running?3.012:0;
-      if(subject.site)spin.face(id==='cast'?-.132:home);
+      time=id==='attack'&&!running?1.369:id==='cast'&&!running?3.012:id==='work'&&!running?1.085:0;
+      if(subject.site||subject.type==='source')spin.face(id==='cast'||id==='work'?-.132:home);
       update();
     }));
     function update(){
       buttons.forEach((b,i)=>b.setAttribute('aria-pressed',modes[i][0]===subject.mode));
       draw();
+      if(play&&subject.type==='source'){play.hidden=subject.motion===false;queue();}
     }
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',modes[i][0]===subject.mode));
   }

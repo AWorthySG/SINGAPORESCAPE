@@ -1,3 +1,4 @@
+import { fieldMoves,recovers } from '../data/fieldStudy.js';
 import { formatNumber } from '../core/utils.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { GATHER_SKILLS, PICK_SKILLS } from '../game/skillguide.js';
@@ -116,13 +117,14 @@ export function showResourceModel(page,game,view) {
   const id = farm?'farm_patch':orchid?'orchid_pot':node?.objIds?.[0]||recipe?.stations?.[0];
   const def = OBJECTS[id];
   if (!def) return showItemModel(header,game,view.id);
+  const work=fieldMoves[def.type];
   const modes = farm||orchid ? [['ready','Mature'],['sprout','Growing'],['empty','Empty']]
-    : ['rock','tree','garden','forage','hunt','reclaim'].includes(def.type)&&!def.endless ?
-      [['ready','Ready'],['empty',def.type==='tree'?'Stump':'Depleted']] : null;
-  return chooseItemModel(header,game,view.id,after=>showModel(after,game,{type:'source',name:def.name,id,mode:'ready',modes,
+    : work ? [['ready','Ready'],['work',work[1]],...(recovers(def)?[['empty',def.type==='tree'?'Stump':'Depleted']]:[])] : null;
+  return chooseItemModel(header,game,view.id,after=>showModel(after,game,{type:'source',name:def.name,id,mode:'ready',modes,product:view.id,
+    captions:work?{ready:def.name+' · Drag to rotate',work:'Example find · '+row.name,empty:def.name+' · Harvested'}:null,
     kind:orchid?ORCHID_BY_ITEM[recipe.output.id]?.id:null,
     crop:farm?recipe.output.id:null},{
-      tilt:.369,animate:!['tree','rock','forage','garden','farm','orchid','reclaim'].includes(def.type),
+      tilt:.369,animate:!!work||!['tree','rock','forage','garden','farm','orchid','reclaim'].includes(def.type),
       caption:def.name+' · Drag to rotate',
     }));
 }

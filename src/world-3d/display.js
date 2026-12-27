@@ -20,6 +20,7 @@ import { nursery } from './life/nursery.js';
 import { sport } from './sport/index.js';
 import { squad } from './squad.js';
 import { rehearsal } from './rehearsal.js';
+import { fieldStudy } from './fieldstudy.js';
 import { fishingLesson } from './fisheries.js';
 import { catchModel, hasCatchModel } from '../preview-3d/models/catches.js';
 import { NPCS } from '../data/npcs.js';
@@ -127,6 +128,7 @@ export function displayModel(game,m,subject,time,yaw,tilt,width,height) {
     s.floor=0;s.actorsEnd=undefined;s.edge=undefined;
     return displayModel(game,m,s.face,time,yaw,Math.min(tilt,.345),width,height);
   }
+  if(s.type==='source'&&s.mode==='work')return fieldStudy(game,m,s,time,yaw,tilt,width,height,source);
   if(s.mode==='cast'&&((s.type==='source'&&OBJECTS[s.id]?.type==='fishing')||s.site))return fishingLesson(game,m,s,time,yaw,tilt,width,height);
   if(s.type==='atlas')return table(game,m,s,width,height,source,animal);
   if(s.type==='trail')return diorama(m,s,time,yaw,tilt,width,height);
