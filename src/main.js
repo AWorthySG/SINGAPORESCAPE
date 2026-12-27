@@ -1014,7 +1014,7 @@ if (returningToPlay && title.active && game.jobClass && !game.pendingStyleChoice
 splash && splash.addEventListener('click', (e) => { if (e.target === splash) hideSplash(); });
 
 game.sharedIsland = new SharedIsland(game, cloudSync, () => !browserEdition && !title.active && !leavingSession &&
-  !game.world.country &&
+  (!game.world.country || game.world.country === 'Malaysia' || game.world.country === 'Indonesia') &&
   cloudSync.canPlay && !cloudSync.choice && !cloudSync._handingOff && !document.body.inert && !gameRoot.inert &&
   !background.running && !game.backgroundProgress && (!game.pvpScene || game.pvpScene.format === 'island-raid' ||
     game.pvpScene.format === 'island-exchange') &&

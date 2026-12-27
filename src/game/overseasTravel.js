@@ -155,6 +155,7 @@ export function changeCountry(g, destination = null) {
   g.saveSoon = true;
   g.ui?.rebindMapWorld?.(previous);
   g.updateRegion();
+  g.sharedIsland?.changedMap?.();
   g._travelArrived();
   g.bus.emit('worldevents');
   g.bus.emit('route');

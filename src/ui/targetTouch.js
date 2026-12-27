@@ -1,5 +1,5 @@
-// Touches pick actors or resources. Only the normal Interact or Attack
-// command can start a fight, conversation or gathering action.
+// A single press selects. A deliberate second press on the very same
+// actor or resource can use its normal action, with normal range rules.
 import { TILE } from '../config.js';
 import { gameNow, setGameTimeout, clearGameTimer, requestGameFrame, cancelGameFrame } from '../core/loop-controller.js';
 import { hudNumber } from '../core/utils.js';
@@ -124,10 +124,16 @@ export function installTouchTargeting(game, ui, input, title) {
   sheet.setAttribute('aria-live', 'polite');
   ring.setAttribute('aria-hidden', 'true');
   root.append(sheet, ring);
-  let gesture, hold, frame, hide, fade;
+  let gesture, hold, frame, hide, fade, lastTap;
   const playing = () => !title.active && !document.hidden && !root.inert && game.player.alive && !ui.modal && !game.photoMode;
+  input.openGround = (x, y) => {
+    if (!playing() || game.pvpScene || game.arenaDuel || game.aim || game.story?.scene) return false;
+    const tile = game.camera.screenToTile(x, y, game.world.relief);
+    return !choicesAt(game, x, y, tile.x, tile.y).length;
+  };
   function discardGesture() {
     if (gesture?.mouse) {
+      if (gesture.looking) gesture.view.release?.();
       window.removeEventListener('mousemove', mouseContact, true);
       window.removeEventListener('mouseup', mouseContact, true);
     }
@@ -136,6 +142,7 @@ export function installTouchTargeting(game, ui, input, title) {
     gesture = hold = frame = null;
   }
   function close() {
+    lastTap = null;
     discardGesture();
     if (hide != null) clearGameTimer(hide);
     if (fade != null) clearGameTimer(fade);
@@ -144,6 +151,7 @@ export function installTouchTargeting(game, ui, input, title) {
     sheet.replaceChildren();
   }
   function point(x, y) {
+    ring.classList.remove('tt-blocked');
     ring.style.transform = 'translate(' + (x - 22) + 'px,' + (y - 22) + 'px)';
     ring.hidden = false;
   }
@@ -236,15 +244,29 @@ export function installTouchTargeting(game, ui, input, title) {
 
   ui.touchTargeting = {
     begin(x, y, tx, ty, steering, mouse = false) {
+      const previous = lastTap;
       close();
       if (!playing()) return;
       const hits = choicesAt(game, x, y, tx, ty);
       if (!hits.length && !steering && ui.readWayfindingAt?.(x, y)) return;
       point(x, y);
       const first = hits[0];
+      if (mouse && first && !steering) {
+        game.worldSelection = null;
+        game.actionPulse = null;
+      }
       const ambiguous = hits.length > 1 && (hits[1].score - first.score < .28 ||
         (hits[1].score <= .76 && hits[1].kind !== first.kind));
       gesture = { x, y, tx, ty, startX: x, startY: y, steering, hits, ambiguous, mouse };
+      const controls = mouse ? game.computerControls : game.touchControls;
+      // A drag that started on a creature retains its target picker.
+      if (!first && mouse && controls?.freeLook !== false) gesture.view = input.cameraGesture?.();
+      if (first && !ambiguous && !steering && first.kind !== 'loot' && controls?.doubleAction !== false) {
+        const now = gameNow();
+        gesture.pressedAt = now;
+        gesture.repeat = previous?.ref === first.ref && previous.mouse === mouse &&
+          now - previous.at < (mouse ? 390 : 440) && Math.hypot(previous.x - x, previous.y - y) <= (mouse ? 24 : 40);
+      }
       if (mouse) {
         gesture.bounds = input.canvas.getBoundingClientRect();
         window.addEventListener('mousemove', mouseContact, true);
@@ -270,6 +292,14 @@ export function installTouchTargeting(game, ui, input, title) {
     if (!gesture) return;
     if (type === 'touchcancel' || !playing()) { close(); return; }
     const state = gesture;
+    if (state.view && (state.looking || Math.hypot(x - state.startX, y - state.startY) >= 6)) {
+      if (type !== 'touchmove' || input.cameraGesture?.() !== state.view) { close(); return; }
+      state.looking = true;
+      ring.hidden = true;
+      state.view.transform(x - state.x, y - state.y, 1);
+      state.x = x; state.y = y;
+      return;
+    }
     state.x = x; state.y = y;
     if (!state.dragging && Math.hypot(x - state.startX, y - state.startY) >= 11) {
       state.dragging = true;
@@ -291,11 +321,30 @@ export function installTouchTargeting(game, ui, input, title) {
     } else if (state.ambiguous || state.hits[0]?.kind === 'loot') {
       panel(state.hits, x, y, false);
     } else {
-      if (!state.hits.length && !state.steering) game.walkOnTap(state.tx, state.ty, state.mouse);
+      if (!state.hits.length && !state.steering) {
+        if (state.view && !game._driving) {
+          game.worldSelection = null;
+          game.actionPulse = null;
+        }
+        if (game.walkOnTap(state.tx, state.ty, state.mouse) === false) ring.classList.add('tt-blocked');
+      }
+      else if (state.pressedAt != null && !game._driving && !game.pvpScene && !game.arenaDuel &&
+          !game.story?.scene && !game.aim && game.selectedWorldTarget()?.ref === state.hits[0]?.ref) {
+        const pick = state.hits[0];
+        if (state.repeat && gameNow() - state.pressedAt < 400) {
+          // Use the exact living selection. Never substitute a nearby foe
+          // when the original monster dies or a resource is depleted.
+          game._pulseAction(pick);
+          if (pick.kind === 'npc') game.defaultNpcAction(pick.ref);
+          else game.defaultObjectAction(pick.ref);
+        } else {
+          lastTap = { ref: pick.ref, mouse: state.mouse, x, y, at: gameNow() };
+        }
+      }
       if (!sheet.hidden) dismissAfter(800);
     }
     discardGesture();
-    if (!ring.hidden) fade = setGameTimeout(() => { ring.hidden = true; }, 150);
+    if (!ring.hidden) fade = setGameTimeout(() => { ring.hidden = true; }, ring.classList.contains('tt-blocked') ? 450 : 150);
   }
   input.handlers.contact = (type, x, y) => {
     if (!gesture?.mouse) contact(type, x, y);

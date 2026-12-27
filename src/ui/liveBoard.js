@@ -5,6 +5,8 @@ import { MAX_SP, SP_REGEN, canLiveCast, liveAim, liveFocus, liveRange, liveSkill
 import { CLASS_BY_ID } from '../data/classes.js';
 import { requestGameFrame, cancelGameFrame, realNow } from '../core/loop-controller.js';
 import { ATTACK_DRAG_PX } from '../core/attackTarget.js';
+import { sampleThumb } from '../engine/movepad.js';
+import { stickSpeed } from '../game/player.js';
 import { abilityIconHTML, skillIconSVG } from '../render/icons.js';
 import { heroArtSrc } from '../render/sprites.js';
 import { setAttr, setHidden, setStyle, setText } from './uifx.js';
@@ -169,7 +171,7 @@ function roster(node, fighters, users, seat) {
   });
 }
 
-export function mountLiveBoard(box, { arena3D, seat, users, send, onLeave, onAuto, auto = false, practice = false, priority = 'nearest',
+export function mountLiveBoard(box, { arena3D, matchCameraButton, thumbControls, seat, users, send, onLeave, onAuto, auto = false, practice = false, priority = 'nearest',
   bindSkillHover, hideSkillHover }) {
   const brief = window.matchMedia?.('(pointer: coarse)').matches
     ? 'Tap for the gold ring. Hold to preview and drag to aim.'
@@ -211,6 +213,7 @@ export function mountLiveBoard(box, { arena3D, seat, users, send, onLeave, onAut
   const canvas = find('canvas'), stage = mountLiveStage(canvas, seat, users, arena3D);
   const notice = find('.lb-notice'), time = find('time'), range = find('.lb-clock b'), band = find('.lb-clock span');
   const guide = find('.lb-guide'), help = find('.lb-help'), hint = find('.lb-foot span');
+  if (matchCameraButton) guide.prepend(matchCameraButton());
   const stats = find('.lb-stats'), signal = find('.lb-link');
   const pad = find('.lb-stick'), knob = find('.lb-stick i'), strip = find('.lb-keys');
   const controls = new Map(), keys = new Set(), abort = new AbortController();
@@ -489,11 +492,11 @@ export function mountLiveBoard(box, { arena3D, seat, users, send, onLeave, onAut
 
   function steer(e) {
     if (stick?.id !== e.pointerId) return;
-    const dx = e.clientX - stick.cx, dy = e.clientY - stick.cy;
-    const dist = Math.hypot(dx, dy);
-    const speed = dist < stick.radius * .15 ? 0 : Math.min(1, (dist / stick.radius - .1) / .9);
-    stick.x = speed * dx / (dist || 1);
-    stick.y = speed * dy / (dist || 1);
+    sampleThumb(stick.origin, e, stick.radius, stick.fixed, stick.options, stick, stick.point);
+    const push = Math.hypot(stick.x, stick.y);
+    const speed = stickSpeed(push);
+    stick.x *= speed / (push || 1);
+    stick.y *= speed / (push || 1);
     // Keep the handle under the finger independently of the 25 Hz wire
     // limit. The first push and a return to centre take effect immediately.
     setStyle(knob, 'transform', 'translate(' + stick.x * 68 + '%, ' + stick.y * 68 + '%)');
@@ -507,7 +510,10 @@ export function mountLiveBoard(box, { arena3D, seat, users, send, onLeave, onAut
     if (stick || e.button !== 0 || !playing()) return;
     e.preventDefault();
     const r = pad.getBoundingClientRect();
-    stick = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2, radius: r.width * .35 };
+    const options = e.pointerType === 'touch' ? thumbControls?.() : null;
+    const fixed = !options || options.fixedStick;
+    const origin = fixed ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: e.clientX, y: e.clientY };
+    stick = { id: e.pointerId, origin, fixed, options, radius: Math.max(1, r.width * .35), point: {} };
     capture(e);
     steer(e);
   });

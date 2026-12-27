@@ -12258,9 +12258,15 @@ export class Game extends GameFields {
     const steering = this._driving || Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD;
     if (steering && !touch && !mouse) return;
     this.ui?.onDirectInput?.();
+    // A mouse press in empty space can turn into a camera drag. Defer
+    // deselection until release, including a drag that starts above the horizon.
+    const look = mouse && this.ui?.touchTargeting?.begin && this.computerControls?.freeLook !== false &&
+      this.input?.cameraGesture?.();
     if (!steering) {
-      this.worldSelection = null;
-      this.actionPulse = null;
+      if (!look) {
+        this.worldSelection = null;
+        this.actionPulse = null;
+      }
       if (!this.pvpScene && !this.photoMode && !this.arenaDuel) {
         const view = this.camera.view3d;
         if (view?.serveAt?.(x, y) || view?.activityAt?.(x, y, mouse)) return;
@@ -12268,7 +12274,7 @@ export class Game extends GameFields {
       if (this.ui?.readWayfindingAt?.(x, y, true) || this.ui?.modal) return;
     }
     const { x: tx, y: ty } = this.camera.screenToTile(x, y, this.world.relief);
-    if (!this.world.inBounds(tx, ty) && !this.camera.view3d?.pick(x, y)) {
+    if (!look && !this.world.inBounds(tx, ty) && !this.camera.view3d?.pick(x, y)) {
       if (!steering) this.ui?.readWayfindingAt?.(x, y);
       return;
     }
@@ -12307,22 +12313,31 @@ export class Game extends GameFields {
   }
 
   walkOnTap(tx, ty, mouse = false) {
-    if (this.camera.view3d && !this.world.inBounds(tx, ty)) return;
+    if (!this.world.inBounds(tx, ty)) return;
     if (!this._targetControls(mouse)?.tapToMove || !this.player.alive || this.ui?.modal || this._driving ||
         Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD) return;
     const near = this.nearbyNpcs();
     if (this.playerStun > 0 || this.playerRoot > 0 || this._dodging || this._classStepActive()
         || this.world.isBlocked(tx, ty) || this.world.objectAt(tx, ty)
-        || near.some(n => n.alive && n.x === tx && n.y === ty)) return;
+        || near.some(n => n.alive && n.x === tx && n.y === ty)) return false;
     // A screen tap can only start a direct, local walk. Never spend money
     // on a ferry or route to a neighbouring tile on an inaccessible shore.
     const path = findPath(this.pathCfg(), this.playerTile(), { x: tx, y: ty }, { maxNodes: 1200 });
-    if (!path.length) return;
+    if (!path.length) {
+      if (tx === this.player.x && ty === this.player.y) {
+        // Tap at your feet to stop a route. Leave combat and work untouched.
+        if (this.player.path === this._manualWalk) this.cancelManualTravel();
+        return;
+      }
+      return false;
+    }
     this._stopAutoBattleForMove();
+    if (this._autoLife?.fieldFind) this.toggleAutoGather(false);
     this._autoLife = null;
     this.autoGatherBest = null;
     this._startWalk(path);
     this.ui?.haptics?.play('press');
+    return true;
   }
   // Right-clicking a monster offers Examine, which opens its Monster Codex entry.
   onRightClick(x, y) { this.ui?.hideContextMenu(); if (x !== undefined) this.ui?.worldRightClick?.(x, y); }

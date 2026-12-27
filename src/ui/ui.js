@@ -8265,7 +8265,7 @@ export class UI {
     }
     // Other players use a mint centre and white rim. The gold selection
     // ring sits above other visitors, below quest pins and your own arrow.
-    const visitors = !game.world.country && game.sharedIsland?.visible();
+    const visitors = game.sharedIsland?.visible();
     if (visitors?.length) {
       for (const selected of [false, true]) for (const player of visitors) {
         const dx = player.x - px, dy = player.y - py;

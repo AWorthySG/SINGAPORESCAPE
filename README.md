@@ -5,9 +5,14 @@ and Indonesia. Travel by MRT, learn a trade, develop a combat class, hunt
 bosses or raid a town. Choose **2.5D** or **3D** for the same character at
 the same location. The camera control beside the minimap switches views.
 
-## Play in 3D
+## Play online in either view
 
-- **[Play in your browser](https://adventure-3d.a-worthy.com/)**. Select
+- [Open 3D](https://adventure.a-worthy.com/?view=3d) or [open 2.5D](https://adventure.a-worthy.com/?view=2d). Both use the same account, progress and inventory.
+- Select **Play together** on the title screen or **Shared island** during play. Friends on different cameras can meet in the same channel, team up for a boss or challenge each other in the Arena. See [controls, meeting places and save transfers](docs/hybrid-play.md).
+
+## Play on this device
+
+- **[Play without an account](https://adventure-3d.a-worthy.com/)**. Select
   **Begin adventure** or **Import or back up a save**. This edition saves
   on the device. A character imported from another edition is an independent
   copy. See the [3D guide](docs/3d-adventure.md) for backup instructions.
@@ -17,7 +22,7 @@ the same location. The camera control beside the minimap switches views.
 - **To try any class**, open [Kampong Glam practice](https://adventure-3d.a-worthy.com/preview-3d/).
   Use Q to choose from 57 classes and P to practise.
 - **To inspect artwork or play on one screen**, open the
-  [Harbour Gallery](https://adventure-3d.a-worthy.com/gallery-3d/). Choose Local Arena or Party bosses
+  [Harbour Gallery](https://adventure-3d.a-worthy.com/gallery-3d/). Choose Local Arena or Local bosses
   on the welcome screen. These modes need no sign-in.
 
 ## Serve the standalone modes from source

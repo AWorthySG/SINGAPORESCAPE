@@ -5,12 +5,31 @@ Use [the online adventure](https://adventure.a-worthy.com/) for a shared charact
 ## While playing
 
 - Use the view control next to the minimap or choose **Settings → Display**. Changing the camera keeps the current character, location, equipment, activities and party. Camera preferences stay on the device.
-- Open **Shared island** from the Island phone or Settings. On a computer, press **Shift+P**. Each person needs their own online account. Use the same channel and meet at the same place in Singapore. Either camera works.
-- Invite your friend to a party and ready up for a shared boss. Use the Arena for a live duel. Regular roaming monsters and gathering sites are personal. A shared channel lets you see nearby players and join activities together.
+- Choose **Play together** on the title screen or open **Shared island** from the Island phone or Settings. On a computer, press **Shift+P**. Each friend signs into their own account, picks **Public** or enters the same eight-character island code, chooses a nickname and presses **Join island**.
+- Select a meeting point and **Copy link**. In Singapore, **Ride** uses the normal MRT fare. In Malaysia and Indonesia, **Walk to town** plans a route on the current map. If you're in a different country, travel there first. Opening a link alone will never move you or start sharing your location.
+- Come within 32 tiles of one another on the same map. Switch on **Show my gear and skills** if you want friends to see your equipped designs and moves. **Leave** ends the session.
+- Pick a friend in **People**, choose **Invite to party** and ready up for a shared boss. Use the Arena for a live duel. Change cameras using the party battle bar or the duel’s **Skills** panel. A fight continues during a camera change.
+- Normal roaming monsters, town raids and gathering sites are personal. Players can see each other travelling and working. Party bosses have shared health and the Arena runs live matches.
 - On a device without WebGL the adventure remains playable in 2.5D. Your character can still join players using 3D.
+
+## Movement
+
+| Action | Touch | Computer |
+| --- | --- | --- |
+| Steer | Push the stick lightly to walk, farther to run. Swipe on open ground near the floating stick to start moving. | Hold WASD or the arrow keys. |
+| Follow a route | Tap open ground. Tap at your feet to stop. | Click a destination. Click at your feet or use Esc to stop. |
+| Look around | Drag open ground away from the stick. Pinch to zoom. | Drag open ground or use the middle mouse button in 3D. Scroll to zoom. |
+| Select and act | Tap once to select, twice on the same target to attack, talk or gather. Hold to inspect. | Click once to select, double-click the same target to act. Hold over a group to pick one. |
+| Aim | Steer with one thumb and drag a skill with the other. | Keep moving with the keys while dragging a skill. |
+
+Gold dots trace the path. A crossed circle means the destination is blocked or your character cannot move yet. A mint arrow shows the direction you're steering. Moving manually takes over from auto battle. Use Settings to change ground movement, dragging and double presses. An existing preference to keep ground movement off is respected.
 
 ## Browser saves
 
 The browser-only edition stores a separate save on this device. Keep a backup before moving a character. On the browser edition's title screen choose **Import or back up a save → Download backup**. Keep the original file private.
 
-Switching views on the account site never requires a save transfer. To move a browser character, sign into the intended account. If that account already has progress, export a backup from **Settings → Export save** before importing. Importing replaces a character and does not merge two inventories. Keep your browser copy until the account reports that the new save has synced.
+Switching views on the account site never requires a save transfer. To move a browser character, sign into the intended account. If that account already has progress, export a backup from **Settings → Export save** before importing.
+
+On the online title screen choose **Account & saves → Import browser save**. Open the file and select **Review save**. Check the character summaries before confirming. **Importing replaces the character on that account.** Inventories cannot be combined. A different trade history or active away job may prevent an import. Keep your original browser copy until the account reports that the new save has synced.
+
+For the preserved 2.5D release, see [hosting and rollback](../tools/hosting/README.md).

@@ -51,7 +51,7 @@ export class IslandResponse {
     if (msg.op !== 'response.act' || !Number.isInteger(msg.role) || !JOBS[msg.role]) return;
     if (now < me.nextResponse) return;
     me.nextResponse = now + 750;
-    if (!atResponse(clock.incident, me.pose)) {
+    if (me.pose.country || !atResponse(clock.incident, me.pose)) {
       this.coop.notice(me.id, 'Move closer to the rescue point and try again.');
       return this.view(me, now);
     }

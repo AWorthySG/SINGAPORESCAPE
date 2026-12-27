@@ -17,14 +17,16 @@ export const STICK_DEAD = 0.12;
 /** Speed factor (0..1) for a stick pushed `m` of the way to its rim. */
 export function stickSpeed(m) {
   if (!(m >= STICK_DEAD)) return 0;
-  const t = Math.min(1, (m - STICK_DEAD) / (1 - STICK_DEAD));
-  return Math.min(1, 0.4 + t);
+  // Short pushes allow precise positioning near a bank or gathering spot.
+  // Blend up to the same run speed before the thumb reaches the rim.
+  const t = Math.min(1, (m - STICK_DEAD) / ((1 - STICK_DEAD) * .6));
+  return .22 + .78 * t * (2 - t);
 }
 
-// Ease just the first 60 ms of a hard thumb push. Never delay a turn,
+// Ease just the first 48 ms of a hard thumb push. Never delay a turn,
 // a slowdown or a stop. Keyboard and controller movement stay immediate.
 export function thumbSpeed(previous, requested, dt) {
-  return Math.min(requested, (previous ?? .4) + dt / 100);
+  return Math.min(requested, (previous ?? .4) + dt / 80);
 }
 
 // The player. Holds combat/action state; skills, inventory and equipment live
@@ -126,10 +128,18 @@ export class Player extends Character {
   /** Move by (dx, dy), sliding along anything in the way. Returns the distance moved. */
   _slide(dx, dy) {
     const x0 = this.fx, y0 = this.fy;
-    if (dx && this._free(this.fx + dx, this.fy)) this.fx += dx;
-    else if (dx) this._nudge('y', dx, dy);
-    if (dy && this._free(this.fx, this.fy + dy)) this.fy += dy;
-    else if (dy) this._nudge('x', dy, dx);
+    // At an oblique camera angle even a straight push can have a tiny
+    // cross-axis component. Try the dominant axis first so a corner assist
+    // can replace that component without applying two sideways steps.
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      if (dx && this._free(x0 + dx, y0)) this.fx += dx;
+      else if (dx) this._nudge('y', dx, dy);
+      if (dy && this.fy === y0 && this._free(this.fx, y0 + dy)) this.fy += dy;
+    } else {
+      if (this._free(x0, y0 + dy)) this.fy += dy;
+      else this._nudge('x', dy, dx);
+      if (dx && this.fx === x0 && this._free(x0 + dx, this.fy)) this.fx += dx;
+    }
     return Math.hypot(this.fx - x0, this.fy - y0);
   }
 
@@ -139,13 +149,14 @@ export class Player extends Character {
     if (Math.abs(across) > Math.abs(along) * 0.5) return;    // already sliding: let it
     const step = Math.abs(along);
     for (const off of [0.12, 0.24, 0.36, 0.48]) {
-      for (const sgn of across ? [Math.sign(across)] : [1, -1]) {
+      for (const sgn of Math.abs(across) > step * .08 ? [Math.sign(across)] : [1, -1]) {
         const o = off * sgn;
         const ok = side === 'y'
           ? this._free(this.fx + along, this.fy + o) && this._free(this.fx, this.fy + o)
           : this._free(this.fx + o, this.fy + along) && this._free(this.fx + o, this.fy);
         if (!ok) continue;
         const m = Math.min(step, Math.abs(o)) * Math.sign(o);
+        if (side === 'y' ? !this._free(this.fx, this.fy + m) : !this._free(this.fx + m, this.fy)) continue;
         if (side === 'y') this.fy += m; else this.fx += m;
         return;
       }
@@ -197,9 +208,17 @@ export class Player extends Character {
       moved = this._follow(budget);
     }
     this.moving = moved > 1e-6 || this.path.length > 0;
+    // A camera can face any bearing. Retain continuous movement for the
+    // model while keeping the eight-way combat and interaction rules.
+    const mx = this.fx - fromX, my = this.fy - fromY;
+    if (placed || stepping) this.travelFace = null;
+    else if (moved > 1e-6 && (mx || my)) {
+      this.travelYaw = Math.atan2(mx, my);
+      this.travelFace = this.facing;
+    }
     // Show a step on the frame that actually moved. A stick pressed into a
     // wall still leaves the feet planted. Give the return to rest more time.
-    const stride = this.moving ? 1 : 0;
+    const stride = this.moving ? (this.stick && budget > 0 ? .5 + .5 * Math.min(1, moved / budget) : 1) : 0;
     if (this.animMove !== stride) {
       this.animMove += (stride - this.animMove) * (1 - Math.exp(-dt / (stride ? 38 : 75)));
       if (Math.abs(this.animMove - stride) < 1e-6) this.animMove = stride;

@@ -1,4 +1,5 @@
 import { chapters } from '../data/guide3d.js';
+import { privateEdition } from '../core/privateEdition.js';
 import { CLASS_BY_ID } from '../data/classRoster.js';
 import { shortcutLabel, REACTION_SHORTCUT, STEP_SHORTCUT } from '../data/keyboard.js';
 import { openCombatTool } from './combatWorkshop.js';
@@ -61,6 +62,7 @@ export function adventureGuide(ui,initial='camera'){
       arena:['Set up a match',go(()=>ui.openLocalMatch('arena'))],
       party:['Pick a boss',go(()=>ui.openLocalMatch('party'))],
     };
+    if (!privateEdition && ui.openSharedIsland) links.island=['Meet online',go(()=>ui.openSharedIsland())];
     if(view)for(const mode of ['street','explore','battle','follow']){
       links[mode]=['Use '+mode,go(()=>{
         view.preset(mode);

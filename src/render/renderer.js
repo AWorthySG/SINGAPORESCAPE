@@ -1,4 +1,5 @@
 import { drawHomeAlbum, drawHomeTextile, drawIslandScarf } from './islandlife.js';
+import { drawTravelCues } from './travelCues.js';
 import { drawHeritageBank, drawHeritageServiceCue, drawMarketValance, heritageLocations, heritageService, paintHeritageTiles } from './heritagewalk.js';
 import { collectCoastalBackdrop, collectMarinaSkyline, drawDistrictFloors, drawDistrictScenery, drawMarinaSkylineReflection, drawTravelPost, visibleDistrictScenery } from './districtscenery.js';
 import { collectHomecomingArt } from './homecoming-art.js';
@@ -1336,7 +1337,7 @@ export class Renderer {
     }
     // Visitors share the scene's depth pass but never enter the NPC index.
     // Paint before the hero at equal depth so standing together stays clear.
-    const visitors = W.country ? null : game.sharedIsland?.visible();
+    const visitors = game.sharedIsland?.visible();
     if (visitors?.length || this._islandPlayers?.rows.length) {
       const players = this._islandPlayers ||= new IslandPlayers();
       const hero = heroSprite && (dive || heroTile.renderCenter());
@@ -3417,6 +3418,7 @@ export class Renderer {
       }
     }
     const p = game.player;
+    drawTravelCues(ctx, game, ox, oy);
     if (p.path.length) {   // a clicked route (joystick steering has no destination)
       const dest = p.path[p.path.length - 1];
       const cx = dest.x * TILE + TILE / 2 - ox;

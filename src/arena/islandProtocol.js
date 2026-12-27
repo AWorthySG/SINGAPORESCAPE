@@ -19,6 +19,13 @@ export function readPose(input,includeModels=false) {
   const facing = n => Number.isFinite(n) ? Math.sign(n) : 0;
   const result = { x: Math.floor(input.x * 32) / 32, y: Math.floor(input.y * 32) / 32,
     dx: facing(input.dx), dy: facing(input.dy), activity: input.activity };
+  // An absent country is Singapore, including legacy Hall clients. The two
+  // 300 × 204 overseas maps share tile numbers but never share a location.
+  if (input.country != null) {
+    if (!includeModels || (input.country !== 'Malaysia' && input.country !== 'Indonesia') ||
+        input.x >= 300 || input.y >= 204) return null;
+    result.country = input.country;
+  }
   // Optional Hall presentation. No free-form text or arbitrary look object.
   // Basic island clients continue seeing their original pose.
   if(includeModels&&Array.isArray(input.wear)&&input.wear.length===13&&
@@ -30,5 +37,6 @@ export function readPose(input,includeModels=false) {
 }
 
 export function nearby(a, b) {
-  return !!(a && b && (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= ISLAND_RANGE ** 2);
+  return !!(a && b && (a.country || null) === (b.country || null) &&
+    (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= ISLAND_RANGE ** 2);
 }

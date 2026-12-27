@@ -8,7 +8,9 @@ export function computerControls() {
   return {
     followCombat: saved?.followCombat !== false,
     lockBoss: saved?.lockBoss === true,
-    tapToMove: saved?.tapToMove === true,
+    tapToMove: saved?.tapToMove !== false,
+    freeLook: saved?.freeLook !== false,
+    doubleAction: saved?.doubleAction !== false,
   };
 }
 
@@ -18,7 +20,9 @@ export function computerControlRows(game, row) {
   for (const [name, label] of [
     ['followCombat', 'Frame enemies and danger zones'],
     ['lockBoss', 'Keep selected bosses locked while moving'],
-    ['tapToMove', 'Click empty ground to walk'],
+    ['tapToMove', 'Click ground to run there'],
+    ['freeLook', 'Drag empty ground to look around'],
+    ['doubleAction', 'Double-click to attack or interact'],
   ]) {
     row(label, () => prefs[name], () => {
       prefs[name] = !prefs[name];

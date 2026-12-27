@@ -1,12 +1,16 @@
 # Play A-Worthy Adventure in 3D
 
-## Play in a browser
+## Play online with the same character
+
+Open the [account game in 3D](https://adventure.a-worthy.com/?view=3d) or [in 2.5D](https://adventure.a-worthy.com/?view=2d). Use the camera control by the minimap to switch as you play. Choose **Play together** for online parties. See [the cross-play guide](hybrid-play.md) for friends, movement and save transfers.
+
+## Play without signing in
 
 Open **[A-Worthy Adventure 3D](https://adventure-3d.a-worthy.com/)** in a normal browser tab. Select **Begin adventure** and choose a class. Come back to the same address in the same browser profile to continue. No password or installer is required. The main world uses WebGL and switches to 2.5D if the browser cannot start 3D.
 
 The browser edition keeps one character per browser profile. **Clearing site data or closing a private browsing session can erase it.** On the title screen, choose **Import or back up a save → Download backup** to keep a text file. During play, **Settings → Export save** also gives you a portable save code.
 
-To bring a character from the [online game](https://adventure.a-worthy.com/), choose **Settings → Export save** there and copy the entire code. On the 3D title screen, choose **Import or back up a save**, paste the code or open your backup file and select **Import save**. Keep a backup of any character you want to replace. Only import codes you trust.
+To bring a character from the [online game](https://adventure.a-worthy.com/), choose **Settings → Export save** there and copy the entire code. On the 3D title screen, choose **Import or back up a save**, paste the code or open your backup file and select **Review save** and confirm your choice. Keep a backup of any character you want to replace. Only import codes you trust.
 
 The two characters progress independently. This edition includes the three countries, quests, skills, raids, practice duels and [local multiplayer](https://adventure-3d.a-worthy.com/gallery-3d/#match=arena). Login, cloud sync, online PvP, shared islands, player trading and hosted away play stay on the account service. Leave the tab open for background play.
 
@@ -33,7 +37,7 @@ Local profiles do not sync with production. Online trading, shared islands, remo
 ## First five minutes
 
 - In the adventure, use **Settings → Display → Play this character in 3D** or choose **3D** by the minimap. Choose **3D player guide** from the camera menu for controls and links. The view switch keeps the same simulation, character and country loaded.
-- Click a street to walk or move with **WASD**. Drag the camera control or use middle mouse drag to orbit and tilt. Scroll to zoom. On touch, drag with two fingers or pinch. In **Settings**, enable **Game controller** to turn with the right stick.
+- Click a street to walk or steer with **WASD** or the arrows. Drag open ground to orbit and tilt. Scroll or pinch to zoom. Tap at your feet to stop your route. In **Settings**, enable **Game controller** to turn with the right stick.
 - **Explore** looks down over an area. **Street** and **Front** show a character up close. **Follow** turns along planned routes and towards opponents. **Battle** keeps your target in frame. **Clear view** cuts away foreground scenery. **Reset** points north.
 - Select an enemy, press **G** to attack or drag the Attack button towards the target. Tap a skill to use the lock or drag it to aim. **Tab** changes target. Use **?** to see the keys assigned to your character.
 - In your class skills, choose **3D preview** and drag the model. Choose half speed or jump to a hand, release or impact. Use **Class awakening** to review a path. The preview spends no SP or ammunition.
@@ -61,7 +65,7 @@ The 3D renderer uses the existing world coordinates and gameplay rules. Its mesh
 
 Run `node tools/build-site.mjs --static-3d --out _site-3d` with a fresh output path. Publish only the generated folder to the **aworthy-adventure-3d** static asset site. Keep the host separate from the account service so the two editions have separate browser storage. The browser build has no server token, API, Worker script, external multiplayer calls or hosted save service. All three entry pages use the same content-hashed modules. Use Cloudflare Workers Static Assets direct upload with an assets-only manifest, automatic trailing slashes and no server fallback. A separate publish is needed after a source merge.
 
-The account game at `adventure.a-worthy.com` stays on its existing Vercel deployment. Automatic Vercel builds are off in `vercel.json` to avoid a second release and metered builds. If a future release specifically calls for the account site, review the cost first. The prior setting for production-only automatic builds was `"deploymentEnabled": { "**": false, "main": true }`.
+The [account game](https://adventure.a-worthy.com/) uses the existing Vercel origin for its API. Cloudflare serves the game files with both views. Automatic Vercel builds remain off. Use [the hosting guide](../tools/hosting/README.md) for publishing and rollback.
 
 ### Hosted and desktop builds
 
@@ -79,4 +83,4 @@ To include the illustrated tour plates, pass a directory containing the numbered
 
 For Mac or Windows, add `--system mac` or `--system windows` and `--runtimes <directory>` to the last command. Supply the official Node archives for both supported architectures listed in [runtimes.py](../tools/desktop-3d/runtimes.py). The packager matches them to the pinned release digests and includes Node and its licence. Keep private launchers and account files outside the published static site.
 
-The hosted version uses the [account service](accounts.md) and [shared island](desktop-play.md) integrations. Release the game and shared island Hall together for optional outfit and movement sharing. The **Show my outfit and moves in 3D** preference is opt-in for each session. The local launcher cannot stand in for a hosted Hall.
+The hosted version uses the [account service](accounts.md) and [shared island](desktop-play.md) integrations. Release the game and shared island Hall together for optional outfit and movement sharing. The **Show my gear and skills** preference is opt-in for each session. The local launcher cannot stand in for a hosted Hall.

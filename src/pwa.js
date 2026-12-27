@@ -1,5 +1,6 @@
 import { duelFragment } from './arena/liveInvite.js';
 import { validChannel } from './arena/islandProtocol.js';
+import { browserEdition, privateEdition } from './core/privateEdition.js';
 
 // Installing the game as an app (a Progressive Web App): registers the service
 // worker (sw.js) and keeps the browser's install offer so Settings can show an
@@ -109,7 +110,7 @@ export function onInstallChange(fn) { listeners.add(fn); return () => listeners.
 
 // A launch can suggest a meeting point. Only the player can join or ride.
 const intents = new Set(['map', 'skills', 'away', 'arena', 'island']);
-let pending, navigate, invitation = '';
+let pending, navigate, openCamera, invitation = '';
 
 function queueView(view, code = '') {
   if (!intents.has(view)) return;
@@ -128,10 +129,12 @@ export function appLaunch(href, current) {
   const code = meetup || duelFragment(page.hash);
   const fromHash = !!code || page.hash === '#arena';
   const view = meetup ? 'island' : fromHash ? 'arena' : page.searchParams.get('open');
-  if (!intents.has(view)) return;
+  const mode = page.searchParams.get('view');
+  const camera = mode === '3d' || mode === '2d' ? mode : null;
+  if (!intents.has(view)) return camera ? { camera, cleanURL: page.href } : undefined;
   if (fromHash) page.hash = '';
   page.searchParams.delete('open');
-  return { view, code, cleanURL: page.href };
+  return { view, code, cleanURL: page.href, ...(camera ? { camera } : {}) };
 }
 
 function captureLaunch() {
@@ -139,7 +142,10 @@ function captureLaunch() {
     try {
       const request = appLaunch(href, location.href);
       if (!request) return;
-      queueView(request.view, request.code);
+      // Cold starts read the address when the renderer is ready. An installed
+      // app may already be running when it receives a link to the other view.
+      if (!clean && request.camera) openCamera?.(request.camera);
+      if (request.view) queueView(request.view, request.code);
       if (clean) history.replaceState(history.state, '', request.cleanURL);
     } catch { /* Some embedded browsers disable URL changes. */ }
   };
@@ -168,6 +174,10 @@ function captureLaunch() {
  *  Defer a launch while a report or another decision is in front. */
 export function installAppNavigation(ui, title, sync, sessionCurrent, hideSplash) {
   const game = ui.game;
+  openCamera = mode => {
+    if (sessionCurrent() && !sync.choice && !game.photoMode && !game.story?.scene)
+      ui.setWorldView?.(mode === '3d', false);
+  };
   const root = document.getElementById('game-root');
   const account = document.getElementById('acct-overlay');
   const ready = () => !document.hidden && !document.body.inert && !root.inert && !title.active && !sync.choice &&
@@ -249,6 +259,35 @@ export function installAppNavigation(ui, title, sync, sessionCurrent, hideSplash
     if (view === 'away') ui.openAwayReport();
   };
   navigate = route;
+  // Launch through the same gate as an invitation. Only the join form is
+  // opened, so a solo player never starts a session or shares a location.
+  const views = title.splash?.querySelector('.launch-view');
+  if (views && (!privateEdition || browserEdition)) {
+    const control = document.createElement(browserEdition ? 'a' : 'button');
+    control.className = 'launch-together';
+    const icon = document.createElement('img');
+    icon.src = 'assets/icons/ui-hover-friend.webp';
+    icon.alt = '';
+    icon.width = icon.height = 34;
+    const text = document.createElement('span');
+    const caption = document.createElement('small');
+    text.textContent = browserEdition ? 'Play online in 3D' : 'Play together';
+    caption.textContent = browserEdition ? 'Separate account save · Back up first' : '2.5D and 3D share the same island';
+    text.append(caption);
+    control.append(icon, text);
+    if (browserEdition) {
+      control.href = 'https://adventure.a-worthy.com/?view=3d';
+      control.rel = 'noreferrer';
+    } else {
+      control.type = 'button';
+      control.addEventListener('click', () => {
+        if (!title.ready || title.leaving || !sessionCurrent()) return;
+        if (pending !== 'island') queueView('island');
+        if (title.active && !title.leaving) hideSplash();
+      });
+    }
+    views.after(control);
+  }
   // A PvP return finishes after the world simulation resumes.
   ui.onWorldReturn = route;
   game.bus?.on('storyscene', () => { if (pending && !game.story?.scene) route(); });

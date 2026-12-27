@@ -225,6 +225,20 @@
   #island-panel .is-content { padding-block: 8px; }
 }
 
+#island-panel .is-views {
+  display:flex;
+  flex:none;
+  align-items:center;
+  padding:10px 12px;
+  gap:12px;
+  border:2px solid var(--is-ink);
+  background:#19484a;
+  color:#fff8e7;
+  border-radius:14px;
+}
+#island-panel .is-views strong { font-size:max(17px,var(--fs-md)); line-height:1.2; }
+#island-panel .is-views small { display:block; font-size:max(14px,var(--fs-xs)); line-height:1.3; margin-top:4px; color:#def6ea; }
+#island-panel .is-views .is-camera { flex:none; min-height:44px; background:#a5ecc9; }
 #island-panel .is-costume {
   display:flex;align-items:center;gap:10px;border-radius:12px;padding:9px 11px;
   background:#edf8e9;color:#184456;cursor:pointer;font-size:1rem;font-weight:900;

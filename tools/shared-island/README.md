@@ -2,9 +2,15 @@
 
 Both generations use the same WSS endpoint at `singaporescape-island.jeremylimguanfong.workers.dev/v1`. The game requests an island ticket from the existing Arena API and the Worker redeems it once. Never log tickets or include them in a URL. Open windows offering `awa-island-v1` continue on the old presence service until refreshed. The current client offers `awa-island-v2` with a co-op pass.
 
+## Cameras and countries
+
+Both views use the same connection, account and party. Hall clients can send a country with each pose after receiving a welcome with `countryMaps` enabled. An omitted country is Singapore. The other maps are Malaysia and Indonesia. Proximity requires the same channel and country, including for invitations. Singapore response events remain specific to Singapore. Older presence clients continue to use Singapore only.
+
+Gear and skill display is off until the player turns it on for this session. The Hall accepts a bounded list of numeric artwork keys and a move cue. A receiving client looks up known artwork and skill slots locally. No inventory, class bonuses, target or damage is supplied by another player. Leaving clears the session. Publish the Hall before the matching client. See [hosting](../hosting/README.md).
+
 ## Authority and persistence
 
-One Singapore hall owns the SQLite ledger. Presence is indexed by channel, with up to 48 seats per channel, and a network update radius of 32 tiles. The signed-in user's private key is derived on the API and remains server-side. Its derivation depends on ACCOUNT_SECRET. Plan a ledger key migration before rotating that secret. The public ID is different for each island. Nicknames are unique within an island.
+One hall owns the SQLite ledger across all three maps. Presence is indexed by channel, with up to 48 seats per channel, and a network update radius of 32 tiles. The signed-in user's private key is derived on the API and remains server-side. Its derivation depends on ACCOUNT_SECRET. Plan a ledger key migration before rotating that secret. The public ID is different for each island. Nicknames are unique within an island.
 
 Each accepted WebSocket carries the current session and pose in its attachment. Walk, fight and gathering poses are cosmetic. Reported proximity is only a discovery and invitation filter. The service computes all actual battle damage, cooldowns, rewards, membership and holdings. World items and client save data cannot be deposited in the raid vault. Relics may be equipped, traded, earned or bought with raid tokens.
 

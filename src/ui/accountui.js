@@ -2,8 +2,8 @@
 // title screen and in Settings. Both share the save comparison and controls.
 import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
 import { browserEdition, privateEdition } from '../core/privateEdition.js';
-import { exportSaveCode, hasSave, importSaveCode, storedSaveCode } from '../game/save.js';
-import { cloud, STATUS_TEXT } from '../game/cloud.js';
+import { exportSaveCode, hasSave, importSaveData, ownsCurrentSave, readSaveCode, storedSaveCode } from '../game/save.js';
+import { cloud, saveSummary, STATUS_TEXT } from '../game/cloud.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { glyphArtHTML } from '../render/icons.js';
 
@@ -166,14 +166,15 @@ const VIEWS = {
     <div class="acct-actions"><button class="acct-primary" data-retry>Try again</button>
     <button data-album>Open 3D gallery</button></div>`,
 
-  browser: () => `${heading('Your browser save')}
-    <p class="acct-lead">Your character stays in this browser. Keep a backup before switching devices or clearing site data.</p>
+  browser: (c) => `${heading(browserEdition ? 'Your browser save' : 'Bring a browser save online')}
+    <p class="acct-lead">${browserEdition ? 'Your character stays in this browser. Download a backup to bring it to your online account.' : 'Signed in as <b>' + esc(c.account.username) + '</b>. Both views already share your online character. Only import if you played the separate browser edition.'}</p>
     <div class="acct-actions"><button data-backup ${hasSave() ? '' : 'disabled'}>Download backup</button></div>
-    <p class="acct-small">To bring a character here, copy the code from <b>Settings → Export save</b> in the other game. Importing a copy leaves that character and account untouched. Progress won’t sync between editions.</p>
+    <p class="acct-small">${browserEdition ? 'On the online title screen, choose <b>Account &amp; saves → Import browser save</b>. You can also restore a backup here. The two editions save separately.' : 'Get a file from <a href="https://adventure-3d.a-worthy.com/" target="_blank" rel="noreferrer">the browser edition</a> under <b>Import or back up a save</b>. Import replaces the current character. Download a backup first to keep both.'}</p>
     <label class="acct-field">Open a backup file<input type="file" data-save-file accept=".txt,text/plain"></label>
     <label class="acct-field">Or paste a code<textarea rows="3" data-restore spellcheck="false" autocomplete="off" placeholder="Paste your save code"></textarea></label>
+    <div class="acct-saves" data-preview hidden></div>
     <p class="acct-error" role="status"></p>
-    <div class="acct-actions"><button class="acct-primary" data-import>Import save</button><button data-close>Back</button></div>`,
+    <div class="acct-actions"><button class="acct-primary" data-import>Review save</button><button data-close>Back</button></div>`,
 
   retry: (c) => `${heading('Unable to connect')}
     <p class="acct-lead" role="alert">We couldn’t verify the account and save for <b>${esc(c.account?.username)}</b>. ${privateEdition ? 'Keep the launcher open and try again.' : 'Check your connection and try again.'}</p>
@@ -182,6 +183,7 @@ const VIEWS = {
     <button data-switch>Switch account</button></div>`,
 
   login: (c) => `${heading(privateEdition ? 'Open a local profile' : 'Log in to play')}${localHint}
+    ${privateEdition ? '' : '<p class="acct-lead">Use one character in 2.5D and 3D. Choose your view after signing in. Friends can play together in either view.</p>'}
     ${c.status === 'signedOut' ? `<p class="acct-warn" role="alert">${esc(STATUS_TEXT.signedOut)}</p>` : ''}
     <form class="acct-form" method="post">
       ${field('username', 'Username', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" required')}
@@ -195,7 +197,7 @@ const VIEWS = {
       <button class="acct-practice" type="button" data-practice>Practise in 3D<small>Try all 57 classes</small></button>
       <button type="button" class="acct-practice" data-album>3D gallery<small>Models and outfits</small></button>
       <button type="button" class="acct-practice" data-match="arena">Local Arena<small>Duel or team up</small></button>
-      <button type="button" class="acct-practice" data-match="party">Party bosses<small>1–4 on one device</small></button>
+      <button type="button" class="acct-practice" data-match="party">Local bosses<small>1–4 on one device</small></button>
     </nav>` : ''}`,
 
   signup: () => `${heading(privateEdition ? 'Create a local account' : 'Create an account')}${localHint}
@@ -231,6 +233,7 @@ const VIEWS = {
     ${c.last ? `<p class="acct-small">Last ${copyName} save ${agoText(c.last.savedAt)}</p>` : ''}
     <div class="acct-actions"><button class="acct-primary" data-sync>Save to ${copyName} now</button>
     <button data-logout>Log out</button></div>
+    ${!privateEdition && document.body.classList.contains('title-on') ? '<div class="acct-actions"><button data-go="browser">Import browser save</button></div>' : ''}
     <p class="acct-small">Logging out returns you to the login screen.</p>`,
 
   choose: (c, d) => c.choice?.cloud?.deleted ? `${heading(privateEdition ? 'Character deleted from this profile' : 'Character deleted in the cloud')}
@@ -248,15 +251,26 @@ const VIEWS = {
 };
 
 function wire(body, view, c, data) {
-  if (browserEdition && view === 'browser') {
+  if (view === 'browser' && (browserEdition || (!privateEdition && !gate))) {
     const feedback = body.querySelector('.acct-error');
     const field = body.querySelector('[data-restore]');
     const restore = body.querySelector('[data-import]');
     const browse = body.querySelector('[data-save-file]');
+    const preview = body.querySelector('[data-preview]');
+    const account = c.account;
+    let reviewed;
+    const reset = () => {
+      reviewed = null;
+      preview.hidden = true;
+      preview.replaceChildren();
+      feedback.textContent = '';
+      restore.textContent = 'Review save';
+    };
+    field.oninput = reset;
     browse.onchange = async () => {
       const file = browse.files[0];
       if (!file) return;
-      feedback.textContent = '';
+      reset();
       field.value = '';
       if (file.size > 8 * 1024 * 1024) { feedback.textContent = 'Choose a smaller backup file (up to 8 MB).'; return; }
       browse.disabled = restore.disabled = field.disabled = true;
@@ -266,7 +280,7 @@ function wire(body, view, c, data) {
       } catch { feedback.textContent = 'Unable to read the file. You can paste the code instead.'; }
       finally { browse.disabled = restore.disabled = field.disabled = false; }
     };
-    body.querySelector('[data-close]').onclick = closeAccount;
+    body.querySelector('[data-close]').onclick = () => browserEdition ? closeAccount() : openAccount();
     body.querySelector('[data-backup]').onclick = () => {
       const playing = !document.body.classList.contains('title-on');
       const code = playing && c.game?.jobClass && !c.game.pendingStyleChoice ? exportSaveCode(c.game) : storedSaveCode();
@@ -280,9 +294,31 @@ function wire(body, view, c, data) {
     restore.onclick = () => {
       const code = field.value.trim();
       if (!code) { feedback.textContent = 'Paste the whole save code first.'; return; }
-      if (!c.ownsCopy()) { feedback.textContent = 'This save changed in another tab. Reload before importing.'; return; }
-      if (hasSave() && !confirm('Replace the character in this browser? Download a backup first if you want to keep both.')) return;
-      const result = importSaveCode(code);
+      const local = browserEdition ? null : c.localSave();
+      const owns = () => browserEdition ? c.ownsCopy() :
+        c.canPlay && c.currentSession(account) && ownsCurrentSave(local?.raw ?? null) &&
+        !c.choice && !c._busy && !c._handingOff && !c.tradePending && document.body.classList.contains('title-on');
+      if (!owns()) { feedback.textContent = 'Wait for saving to finish or reload the title before importing.'; return; }
+      const resultCode = readSaveCode(code);
+      if (!resultCode.ok) { feedback.textContent = resultCode.error; return; }
+      const incoming = saveSummary(resultCode.data);
+      if (!browserEdition && (incoming.tradeSeal !== local?.summary?.tradeSeal || resultCode.data.awayWork)) {
+        feedback.textContent = 'This backup belongs to a different trade history or an away session. Your current save is unchanged.';
+        return;
+      }
+      if (!reviewed || reviewed.code !== code || reviewed.raw !== local?.raw) {
+        reviewed = { code, raw: local?.raw };
+        preview.innerHTML = (local ? summaryCard('On this account', local.summary) : '') + summaryCard('From backup', incoming);
+        preview.hidden = false;
+        feedback.textContent = '';
+        restore.textContent = hasSave() ? 'Replace character' : 'Import character';
+        preview.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      const target = browserEdition ? 'this browser' : 'the account ' + account.username;
+      if (!confirm('Use this backup in ' + target + '? Any existing character there will be replaced. Inventories cannot be combined.')) return;
+      if (!owns()) { reset(); feedback.textContent = 'The active save changed. Reload before importing.'; return; }
+      const result = importSaveData(resultCode.data);
       if (result.ok) location.reload();
       else feedback.textContent = result.error;
     };
