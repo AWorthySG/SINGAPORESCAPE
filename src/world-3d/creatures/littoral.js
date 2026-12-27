@@ -1,3 +1,4 @@
+import {limb} from './detail.js';
 import { bead } from '../../preview-3d/models/figure.js';
 // Intertidal species. A scuttling gait, separately hinged pincers and
 // chelipeds reaching toward the actual hit give the tiny silhouettes weight.
@@ -7,8 +8,8 @@ function legs(m,p,y,width,c) {
   for (const d of sides) for (let j=-1;j<=1;j++) {
     const z=j*.175, stride=p.step*d*(j===0?-1:1);
     const knee=[d*(width-.04),y+stride*.044,z-.048];
-    m.rod(.209*d,y,z*.83,...knee,.049,c,6);
-    m.rod(...knee,(width+.039+stride*.058)*d,.047+Math.max(stride*.088,0),z*1.36-.047,.039,c,6);
+    limb(m,.209*d,y,z*.83,knee,(width+.039+stride*.058)*d,
+      .047+Math.max(stride*.088,0),z*1.36-.047,.049,c);
   }
 }
 export function horseshoe(m,p) {

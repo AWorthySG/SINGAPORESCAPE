@@ -1,3 +1,4 @@
+import {ruff} from '../creatures/detail.js';
 import {cloudCoat,spottedPaw} from './leopard.js';
 import {flukes} from './flukes.js';
 import {stormTrain,stormCoat,stormPaw} from './squall.js';
@@ -14,6 +15,10 @@ function fit(m,p,s,chip) {
   m.ellipsoid(0,0,0,r,.256,s.moon?.285:.429,c,16,10);
   m.ellipsoid(0,-.059,.151,r*.834,.203,.316,s.storm?0x333345:s.hunter&&!s.ash&&!s.cloud?k:s.clock?gold:s.royal?c:cream,14,9);
   if(chip)return;
+  if(!s.clock&&!s.royal)for(const d of sides){
+    ruff(m,r*.964*d,.065,.059,1.339*d,.174*d,.14,.121,c,shade(c,1.143),6);
+    ruff(m,r*.816*d,.067,-.197,1.923*d,.274*d,.084,.127,c,shade(c,1.089),4);
+  }
   if(s.tiger||s.matron){
     for(const d of sides)for(let i=0;i<5;i++) {
       const z=.183-i*.114;

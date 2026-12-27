@@ -1,3 +1,6 @@
+import {primary,mantle} from './primaries.js';
+import {vane} from './detail.js';
+import {finish,surface} from '../../preview-3d/surfaces.js';
 import {eye,cheek,lock,shade,pearl,dark,rose,gold,sides} from './shapes.js';
 
 // Three membrane bays, each tensioned between two moving finger bones.
@@ -102,15 +105,20 @@ export function plumage(m,d,phase,length,c,panel,tip,count=6,curve=.0) {
     const n=m.coarse?4:count;
     for(let i=0;i<n;i++){
       const u=i/(n-1);
+      if(!m.coarse){
+        primary(m,d,phase,length,tip,c,panel,u);
+        continue;
+      }
       const dx=d*length*(1-u*.586),dy=.038+.09*(1-u)*Math.cos(phase-.451);
       const dz=.12-.489*u;
       const r=m.coarse?.048:.044;
       m.sweep([[d*.02,.0,.045-u*.084,.05,c],[.635*dx,.05+dy*.57,dz*.54,r*1.18,panel],
         [.844*dx,.051+dy*.8,dz*.88,r,tip],[dx,dy+.041,dz,.004]],7);
-      if(!m.coarse){
-        m.ellipsoid(dx*.477,dy*.38+.099,dz*.5,.052,.026,.045,panel,7,4);
-        m.ellipsoid(dx*.733,dy*.72+.012,dz*.765,.044,.022,.041,tip,7,4);
-      }
+    }
+    if(!m.coarse)for(let i=-2;i<=2;i++){
+      const u=i*.046;
+      m.group(d*(.139+.009*i),.082,u,0,()=>vane(m,0,0,0,.049,.136,
+        i%2?c:panel,shade(panel,1.097),.277*d,-.006),1,-1.491,d*1.464);
     }
   },1,-.156,d*lift);
 }
@@ -124,6 +132,7 @@ export function bird(m,p) {
   const y=.557+.069*Math.sin(phase-.589)-hit*.151;
   m.group(0,y,.13*hit,0,()=>{
     m.ellipsoid(0,0,0,.209,.226,.306,c,13,8);
+    mantle(m,0,.211,.228,.306,c,accent);
     m.ellipsoid(0,-.063,.097,.19,.16,.232,trim,12,7);
     for (const d of sides) {
       plumage(m,d,phase,horn?.534:.44,c,accent,horn?pearl:0x125794,6);
@@ -132,8 +141,11 @@ export function bird(m,p) {
       if(!m.coarse)for(const i of sides)m.rod(a,-.229,.04+step*.029*d,a+i*.025,-.233,.098+step*.029*d,.014,gold,5);
     }
     for(let j=-1;j<=1;j++){
-      m.sweep([[.043*j,.014,-.153,.059,c],[.069*j,.056,-.34,.067,trim],
-        [.089*j,.069,-.439,.052,c],[.103*j,.088,-.535+.05*j*j,.008]],7);
+      m.group(.047*j,.016,-.161,-.202*j,()=>{
+        m.lathe([[0,0,0,c],[.078,.059,.029,c],[.183,.071,.032,c],
+          [.207,.072,.029,trim],[.27,.066,.027,trim],[.286,.064,.026,c],
+          [.352-.021*j*j,.039,.014,c,-.02],[.391-.027*j*j,0,0,c,-.028]],9,true);
+      },1,-1.429,.044*j);
     }
     m.group(0,.123,.197,0,()=>{
       m.ellipsoid(0,0,0,.217,.215,.205,c,14,9);
@@ -145,7 +157,11 @@ export function bird(m,p) {
         eye(m,d*.114,.031,.173,.045,true);
         if(blue)m.ellipsoid(.181*d,-.04,.105,.036,.053,.057,0xee8135,8,5);
       }
-      if(horn){
+      if(!m.coarse)for(const d of sides)m.group(.166*d,.052,.077,d*.943,()=>{
+        for(let i=0;i<4;i++)vane(m,.027*(i-1.5),.011-.027*i,.011,.041,.067,
+          i%2?accent:c,shade(c,1.145),d*.312,.024);
+      });
+      if(horn)surface(m,finish.horn,()=>{
         // The casque arches above the orange bill and stops short of the hook.
         m.curve([[0,-.027,.104,.083,0xffb632],[0,.004,.211,.101],[0,.009,.331,.074,0xf98524],
           [0,-.031,.457,.045,0xe66421],[0,-.11,.49,.004]],12);
@@ -154,7 +170,7 @@ export function bird(m,p) {
           [0,.132,.276,.048,gold],[0,.202,.287,.009]],10);
         if(!m.coarse)for(const d of sides)
           m.curve([[.075*d,-.056,.175,.01,dark],[.071*d,-.057,.247,.009],[.046*d,-.054,.375,.008],[.021*d,-.08,.472,.004]],5);
-      }else{
+      });else{
         m.sweep([[0,-.027,.157,.065,dark],[0,-.016,.291,.05,0x465478],[0,-.046,.483,.004]],9);
         m.sweep([[0,-.071,.157,.041,0xe44d24],[0,-.075,.286,.031,dark],[0,-.046,.471,.004]],8);
       }

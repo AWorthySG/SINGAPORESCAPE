@@ -1,3 +1,5 @@
+import {finish,surface} from '../../preview-3d/surfaces.js';
+import {haunch,hoof as splitHoof,ruff} from '../creatures/detail.js';
 import {joint,sides,shade,gold,gleam,gem,badge,brass,cream,red,teal,ice,slate,dark,pearl,bell,bead,blossom} from './forms.js';
 import {antlers,bullHorns} from './antlers.js';
 import {earOfCorn} from './hare.js';
@@ -13,21 +15,16 @@ const groups={
 
 function hoofLeg(m,p,s,d,k,hip,y,chip){
   const front=k>0;
-  const w=s.deer?.083:.104,h=s.deer?.102:.112;
+  const w=s.deer?.072:s.bull?.113:.102;
   const index=p.step*k*d;
   const rear=s.rain&&d===-1&&front;
   const lift=Math.max(0,index)*.118+(front&&d<0?p.prep*.126:0)+(rear?.113:0);
   const x=hip+d*.047;
   const z=k*.25+.138*index+(front?p.drive*.192:0)+(rear?.084:0);
-  const knee=h+lift+.081;
-  m.curve([[hip,y+.045,.217*k-.061,w*1.476,p.c],[x,y-.044+.061*lift,.247*k-.082,w*1.347,p.c],
-    [x,knee,z+(front?.042:-.038),w*.979,p.c],[x,lift+h*.49,z,w*.781,s.rain?flax:s.festival?teal:p.c]],11);
-  m.group(x,lift,z,0,()=>{
+  haunch(m,hip,y,.208*k-.05,x,lift+.34*w,z,w,p.c,front,d,!s.deer);
+  m.group(x,lift,z,.084*d,()=>{
     const c=chip?ink:s.festival?0x222149:s.deer?mahogany:dark;
-    for(const toe of sides){
-      m.ellipsoid(w*.446*toe,.049,.036,w*.574,.052,w*.913,c,9,5);
-      if(!m.coarse)m.ellipsoid(w*.442*toe,.062,w+.017,w*.253,.012,.012,s.festival?gold:shade(c,1.464),6,4);
-    }
+    splitHoof(m,0,0,0,w,c);
     if(s.festival||s.sun) {
       m.frustum(0,.091,0,w*1.074,w*1.058,.041,s.festival?teal:brass,10);
       m.frustum(0,.116,0,w*1.118,w*1.107,.014,gold,10);
@@ -48,6 +45,10 @@ function hide(m,p,s,chip){
   const h=s.deer?.257:s.bull?.331:.298;
   m.ellipsoid(0,0,-.044,w,h,.424,chip?shade(c,.821):c,16,9);
   m.ellipsoid(0,.025,.081,w*1.035,h*1.014,.302,c,13,8);
+  if(!s.rock&&!s.deer)for(const d of sides){
+    ruff(m,w*.917*d,.102,.016,1.471*d,-d*.372,.153,.165,c,shade(c,1.088),6);
+    ruff(m,w*.828*d,.073,-.235,1.961*d,-d*.343,.106,.161,c,shade(c,1.094),4);
+  }
   if(s.rock) {
     for(let i=-1;i<=1;i++)for(let j=-2;j<=1;j++){
       if(chip&&i===1)continue;
@@ -133,6 +134,10 @@ function cheeks(m,p,s){
     },1,-.18,-d*(s.deer?.989:s.bull?1.974:.688));
     const x=d*(s.deer?.11:.137);
     gaze(m,x,s.rock?.021:.011,s.rock?.267:.251,s.deer?.039:.041,s.festival?0:1.133,s.festival?0x387190:s.rock?0x7d2734:ink,.519);
+    if(!s.rock){
+      ruff(m,w*.922*d,-.021,.114,d*1.223,.287*d,.092,s.deer?.102:.147,c,shade(c,1.158),5);
+      if(!s.deer)ruff(m,w*.702*d,-.117,.174,d*.892,.417*d,.09,.096,c,k,4);
+    }
     if(!s.grass&&!s.rock)blush(m,d*(w*.717),-.051,.217,.052,.734);
     if(s.rock){
       for(let i=0;i<3;i++)m.group(.082*d+i*.066*d,.183-.043*i,.116-i*.021,0,()=>{
@@ -168,7 +173,10 @@ function nose(m,p,s,chip){
   m.ellipsoid(0,-.082,.236,.198,.139,.108,s.wheat?cream:shade(p.c,1.312),13,8);
   m.ellipsoid(0,-.07,.309,.141,.104,.087,skin,15,8);
   for(const d of sides){
-    m.ellipsoid(.052*d,-.067,.391,.024,.044,.013,chip?mahogany:ink,9,6);
+    m.group(.055*d,-.067,.391,.223*d,()=>{
+      m.ellipsoid(0,-.002,0,.031,.047,.013,shade(skin,.77),10,6);
+      m.ellipsoid(0,.001,.007,.019,.036,.012,chip?mahogany:ink,10,6);
+    },1,.028,-.244*d);
     m.ellipsoid(.052*d,-.031,.388 ,.012,.009,.004,cream,5,3);
     if(s.grass&&p.drive>.084&&!chip) {
       const u=p.drive;
@@ -185,7 +193,10 @@ function horns(m,p,s,chip){
     const path=[[d*.121,-.146,.189,.076,brass],[d*.177,-.161,.28,.068,r],
       [d*.216,-.103,.332,.047,cream],[d*.214,.006,.361,.029,r],[d*.17,.049,.397,.002,cream]];
     if(chip&&d>0)path.splice(2);
-    m.curve(path,s.rock?6:11);
+    surface(m,finish.horn,()=>m.curve(path,s.rock?8:13));
+    if(chip&&d>0)m.ellipsoid(...path[1].slice(0,3),.064,.062,.04,0x905740,8,5);
+    else if(!m.coarse)m.curve([[.186*d,-.167,.339,.009,brass],[.221*d,-.127,.371,.012,horn],
+      [.228*d,-.046,.381,.006,cream],[.207*d,.021,.388,.001,horn]],5);
   }
 }
 function collar(m,s,y,z){

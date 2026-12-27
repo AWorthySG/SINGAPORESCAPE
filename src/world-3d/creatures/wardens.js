@@ -1,3 +1,5 @@
+import {closedHand} from '../../preview-3d/models/hands.js';
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import { stoneDetail, guardDetail } from './armour.js';
 import { eye, cheek, pearl, dark, gold, sides, shade } from './shapes.js';
 import { bead, badge, loop } from '../../preview-3d/models/figure.js';
@@ -25,7 +27,8 @@ function cutlass(m,c) {
 }
 function helmet(m,c,h,crest) {
   m.ellipsoid(0,h,0,.312,.197,.294,c,11,6);
-  m.frustum(0,h-.013,0,.328,.323,.061,gold,12);
+  m.group(0,h,0,0,()=>m.lathe([[-.051,.317,.323,brass],[-.041,.323,.332,gold],
+    [-.023,.32,.328,c],[.003,.318,.321,gold],[.02,.314,.314,brass],[.023,.302,.302,c]],22,true));
   for(const d of sides) {
     m.block(.237*d,h-.123,.112,.081,.249,.194,c,.027);
     bead(m,.238*d,h-.097,.212,.039,gold);
@@ -45,21 +48,29 @@ export function sentry(m,p) {
   const y=.47+.037*Math.abs(step)-.05*hit;
   for (const d of sides) {
     const foot=[d*.152,.073+Math.max(0,step*d)*.103,d*step*.181];
-    m.rod(d*.127,y-.061,0,...foot,armoured?.093:.073,bones?pearl:c,7);
-    m.block(foot[0],foot[1],foot[2]+.033,.181,.142,.212,armoured?c:wood,.043);
+    const boot=armoured?c:wood;
+    m.curve([[d*.127,y-.061,0,.092,bones?pearl:c],[d*.152,.206,foot[2]+.052,.085,c],
+      [...foot,.061,boot]],9);
+    m.group(...foot,.113*d,()=>surface(m,armoured?finish.metal:finish.leather,()=>{
+      m.lathe([[-.073,0,0,dark],[-.063,.093,.131,dark,.043],[-.043,.096,.134,boot,.047],
+        [.003,.096,.126,boot,.039],[.043,.086,.093,boot,.012],[.087,.083,.076,trim],
+        [.109,.089,.08,trim],[.119,0,0,boot]],13,true);
+    }));
   }
   m.group(0,y,.101*hit,0,()=>{
     m.lathe([[-.219,0,0,c],[-.211,.266,.201,trim],[-.149,.258,.193,c],[-.07,.183,.157,wood],
-      [-.014,.212,.187,c],[.123,.244,.193,trim],[.17,.173,.111,c],[.172,0,0]],10);
+      [-.014,.212,.187,c],[.123,.244,.193,trim],[.17,.173,.111,c],[.172,0,0]],18,true);
     m.box(0,-.061,.18,.093,.078,.04,gold);
     if (straw) for(let i=0;i<9;i++)m.frustum(.052*(i-4),-.227,.182-.008*(i-4)**2,0,.049,.196,trim,5);
     for(const d of sides) {
       const hand=[d*(smuggle||scribe?.211:.326),-.052+.059*d*step+.134*hit,.133+hit*.254+(smuggle||scribe?.2:0)];
-      m.rod(d*.184,.1,0,...hand,.069,bones?pearl:c,7);
-      m.ellipsoid(d*.229,.084,.022,.098,.108,.114,trim,7,5);
-      bead(m,...hand,.079,bones?pearl:c);
+      m.curve([[d*.187,.102,0,.081,c],[d*.278,.048,.011,.073,c],
+        [d*.321,-.054,.078+.126*hit,.068,bones?pearl:c],[...hand,.052,bones?pearl:c]],9);
+      m.ellipsoid(d*.229,.084,.022,.098,.108,.114,trim,10,6);
+      m.group(...hand,-d*.283,()=>closedHand(m,d,bones?pearl:c,bones?pearl:shade(c,1.157),
+        !bones),.823,.049,d*.146);
       if ((pirate||maj||key==='bronze_warrior')&&d<0) {
-        m.group(...hand,.324,()=>cutlass(m,steel),1,.17+hit*1.117,.497);
+        m.group(...hand,.324,()=>surface(m,finish.metal,()=>cutlass(m,steel)),1,.17+hit*1.117,.497);
       } else if(d>0&&armoured&&!scribe&&!temple) {
         m.group(...hand,.463,()=>{
           m.ellipsoid(0,0,.057,.241,.249,.081,gold,11,6);
@@ -105,7 +116,7 @@ export function sentry(m,p) {
           [.279,.156,-.536,.049,c],[.188,.129,-.657,.016,0x645678]],7);
       }
     } else {
-      helmet(m,c,.487,!temple&&!scribe&&!maj);
+      surface(m,finish.metal,()=>helmet(m,c,.487,!temple&&!scribe&&!maj));
       if(temple||scribe||maj) {
         m.frustum(0,.673,0,.247,.092,.178,gold,8);
         m.frustum(0,.81,0,.091,.011,.167,brass,7);
@@ -133,8 +144,12 @@ export function golem(m,p) {
   }
   for(const d of sides) {
     const z=d*step*.114,y=.098+.088*Math.max(0,step*d);
-    m.block(.175*d,y,z,.248,.189,.299,c,.053);
-    m.rod(d*.168,y,z,d*.159,h-.047,0,.091,detail);
+    m.group(.175*d,y,z,d*.124,()=>{
+      m.lathe([[-.094,0,0,detail],[-.084,.128,.15,shade(c,.762),.019],[-.052,.136,.179,c,.024],
+        [.011,.128,.166,c,.027],[.049,.112,.139,c,.009],[.104,.087,.094,detail],[.126,0,0]],11,true);
+      if(!m.coarse)for(let j=-1;j<=1;j++)m.ellipsoid(j*.072,-.028,.154-j*j*.024,.051,.057,.066,c,7,4);
+    });
+    m.curve([[d*.168,y,z,.085,detail],[d*.171,y+.104,z+.036,.092,c],[d*.159,h-.027,0,.108,detail]],8);
   }
   m.group(0,h,hit*.156,0,()=>{
     stoneDetail(m,p,c);
@@ -143,8 +158,11 @@ export function golem(m,p) {
       m.ellipsoid(0,-.023,0,.297,.241,.231,c,9,6);
       m.ellipsoid(0,.263,0,.326,.247,.29,detail,9,6);
     } else {
-      m.block(0,-.027,0,.531,.393,.414,c,.064);
-      m.block(0,.272,.048,.563,.371,.433,detail,.069);
+      m.lathe([[-.223,0,0,c],[-.179,.207,.174,shade(c,.75)],[-.061,.24,.212,c],
+        [.061,.292,.216,c],[.145,.251,.199,c],[.175,.167,.152,detail],[.209,0,0]],11,true,true);
+      m.lathe([[.072,0,0,detail],[.096,.168,.133,shade(detail,.681),.064],
+        [.173,.254,.193,detail,.055],[.309,.29,.22,detail,.049],
+        [.405,.258,.192,detail,.04],[.463,.154,.13,detail,.04],[.48,0,0]],13,true,true);
     }
     for(const d of sides) {
       const slam=d<0?hit:.047;
@@ -153,9 +171,12 @@ export function golem(m,p) {
         bead(m,.289*d,.073,0,.119,c);
         bead(m,...hand,.171,detail);
       } else {
-        m.block(.316*d,.109,0,.194,.234,.264,detail,.042);
-        m.rod(.314*d,.109,0,...hand,.108,c,6);
-        m.block(...hand,.261,.239,.246,c,.046);
+        m.ellipsoid(.316*d,.109,0,.131,.133,.156,detail,10,6);
+        m.curve([[.314*d,.109,0,.106,c],[.395*d,.037,-.011,.095,detail],[...hand,.089,c]],8);
+        m.ellipsoid(...hand,.151,.135,.146,c,11,7);
+        if(!m.coarse)for(let i=-1;i<=1;i++){
+          m.ellipsoid(hand[0]+i*.072,hand[1]-.02,hand[2]+.085,.053,.085,.071,shade(c,1.106),8,5);
+        }
       }
       if(iron||fire||salt) {
         m.frustum(.346*d,.228,0,.091,.09,.113,iron?gold:detail,7);

@@ -1,3 +1,5 @@
+import {talons,mantle as back} from './primaries.js';
+import {vane} from './detail.js';
 import {batikSunbird,koel} from './song.js';
 import {feathers,wingSet,tailFan,headMark} from './plumage.js';
 // Tucked coverts, long primaries and the tail are separate from the breast.
@@ -59,12 +61,17 @@ export function avian(m,p) {
   if (fan) fannedTail(m,key,h-.142,hit,t);
   else if(!tailFan(m,p,h))for (let i=-1;i<=1;i++) plume(m,i*.054,h-.053,-.168,.176*i,-(hen?.867:1.744),hen?.437:swift?.479:.328,.077,hen?0xd3412a:wing,tip);
   m.ellipsoid(0,h,-.021,.243,.238,.319,mantle,11,6);
+  back(m,h,.243,.238,.319,mantle,shade(mantle,1.089));
   m.ellipsoid(0,h-.059,.118,.186,.181,.212,belly,10,6);
   for (const d of sides) {
     const stride=d*step;
     const foot=swift?h-.217:.049+Math.max(0,stride)*.121;
     const z=.022+stride*.106;
     const leg=color?color[5]:long&&!eagle?0xd25e58:gold;
+    if(!m.coarse){
+      talons(m,d,h,foot,z,leg,swift);
+      continue;
+    }
     m.rod(.094*d,h-.095,-.012,.094*d,foot,z,.027,leg,6);
     for (const n of sides) m.rod(.094*d,foot,z,.094*d+.031*n,foot-.014,z+.098,.026,leg,5);
   }
@@ -94,7 +101,9 @@ export function avian(m,p) {
   const z=(owl?.12:fan||long?.226:.201)+reach;
   const neckColor=fan?mantle:head;
   if (fan||long) {
-    m.rod(0,h,.126,0,height,z,.093,neckColor);
+    m.curve([[0,h,.128,.117,mantle],[0,h+.17,.211,.123,neckColor],
+      [0,h+.212+.13*stretch,.157,.096,neckColor],[0,height-.091,z-.074,.074,neckColor],
+      [0,height,z,.098,neckColor]],10);
     m.ellipsoid(0,h+.136,.181,.129,.224,.126,neckColor,9,6);
     if (cassowary) for (const d of sides) m.ellipsoid(.069*d,h+.169,.292,.049,.096,.046,0xdf3352,8,5);
   }
@@ -117,6 +126,10 @@ export function avian(m,p) {
       }
     }
     headMark(m,key);
+    if(!m.coarse)for(const d of sides)m.group(d*r*.744,-.037,-r*.415,2.143*d,()=>{
+      for(let j=0;j<4;j++)vane(m,.034*(j-1.5),.059-.023*j,.018,
+        .043,r*.399,head,shade(head,1.188),.21*d,-.031);
+    });
     if(p.art==='galecrest_tern'||key==='grey_heron'||key==='house_crow'||key==='garuda_fledgling'){
       for(let j=-1;j<=1;j++)m.curve([[.04*j,r*.66,.056,.042,head],
         [.072*j,r*.994,-.06,.046,wing],[.091*j,r*1.194,-.169,.032,tip],

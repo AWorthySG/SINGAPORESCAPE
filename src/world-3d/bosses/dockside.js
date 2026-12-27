@@ -106,7 +106,18 @@ function cab(m,p,s,chip){
     const x=d*base*.816;
     m.rod(x,.343,.251,x-.05,.757,.169,.033,frame,7);
     m.rod(x,.344,-.201,x-.05,.747,-.173,.033,frame,7);
-    m.block(d*base-.05,.571,-.014,.026,.222,.28,0x40607a,.009);
+    const side=d*base-.05;
+    m.group(side,.571,-.014,d*1.571,()=>{
+      m.block(0,0,0,.28,.222,.026,0x29435a,.012);
+      m.block(0,.026,.016,.244,.137,.02,0x446d8c,.009);
+      if(!m.coarse){
+        m.rod(-.091,-.022,.029,-.041,.081,.029,.006,0xacdfee,5);
+        m.rod(-.062,-.022,.029,-.019,.065,.029,.003,0xddf8ff,5);
+        m.block(.063,-.071,.024,.081,.019,.019,iron,.008);
+        for(const sign of sides)bolt(m,.11*sign,-.079,.021,.011);
+      }
+    });
+    if(!m.coarse)for(let i=0;i<4;i++)m.rod(d*base, .346,-.186+i*.079,d*base,.293,-.186+i*.079,.012,iron,6);
     if(!s.rail)bolt(m,x,.384,.249,.042);
   }
   if(p.art==='lair_tuas_crane_colossus'){

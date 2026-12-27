@@ -1,6 +1,7 @@
 import {joint,bead,loop,shade,sides,slate,red,gold,brass,pearl,cream,wood,ice,gem,flame} from './forms.js';
 import {gaze,blush,frown,ink,sculpture} from './finish.js';
 
+import {fist,helm,sabaton} from './volcanic.js';
 import {gaussPlate,horseshoe,maskPlate} from './lodestone.js';
 const steel=0x97a2b6,flash=0xffc538;
 function ore(m,x,y,z,w,h,d,c,n=8){
@@ -68,15 +69,16 @@ function shoulders(m,p,s,chip){
 function plate(m,p,s){
   const {c,k,accent}=p;
   if(s.effigy||s.iron||s.rune){
-    m.block(0,0,0,.429,.291,.351,c,.072);
-    m.block(0,-.008,.152,.363,.141,.089,ink,.036);
+    helm(m,p,s);
+    m.ellipsoid(0,-.008,.144,.188,.089,.066,ink,14,8);
     for(const d of sides){
       const x=.085*d;
       m.group(x,0,.203,0,()=>{
         m.ellipsoid(0,0,0,.046,.035,.017,s.rune?ice:gold,10,6);
         m.ellipsoid(.006*d,.011,.014,.013,.011,.006,cream,7,4);
       },1,0,d*.532);
-      m.rod(d*.017,.038,.213,d*.171,.095,.169,.024,s.iron?steel:c,7);
+      m.curve([[d*.009,.024,.219,.011,c],[d*.084,.047,.206,.024,s.iron?steel:c],
+        [d*.159,.094,.152,.024,c],[d*.203,.084,.077,.004,c]],8);
     }
     if(s.iron){
       maskPlate(m,c);
@@ -117,13 +119,11 @@ function gauntlet(m,p,s,d,chip){
     return;
   }
   if(s.effigy||s.rune||s.smith){
-    m.block(0,0,0,.283,.21,.251,c,.042);
-    if(chip)return;
-    if(s.rune) {
-      m.block(0,0,.081,.249,.226,.142,k,.037);
-      runes(m,0,0,.166,.082,ice);
-    }else for(let i=-1;i<=1;i++)m.block(i*.076,.007,.112,.072,.139,.087,s.effigy?k:shade(c,1.26),.016);
-    if(s.effigy)for(let j=-1;j<=1;j++)m.box(.075*j,.012,.157,.025,.089,.009,flash);
+    fist(m,p,s,d,chip);
+    if(s.rune&&!chip)m.group(.148*d,.008,-.044,d*1.571,()=>{
+      m.ellipsoid(0,0,0,.087,.086,.018,k,11,6);
+      runes(m,0,0,.021,.054,ice);
+    });
     return;
   }
   m.ellipsoid(0,0,0,.153,.132,.151,c,10,7);
@@ -161,14 +161,9 @@ export function construct(m,p){
   for(const d of sides) {
     const h=.091+.091*Math.max(d*step,0),x=d*.179,z=.121*step*d;
     const boot=chip=>{
-      m.rod(.126*d,height-.097,0,x,h,z,.096,s.iron?slate:c,8);
-      if(s.slag||s.iron)m.frustum(x,h+.084,z,.098,.107,.043,s.slag?k:gold,10);
-      m.block(x,h,z+.063,.254,.181,.297,c,.05);
-      if(!chip){
-        if(s.effigy)m.block(x,h-.054,z+.066,.252,.064,.301,gold,.013);
-        if(s.rune||s.molten)for(let j=-1;j<=1;j++)ore(m,x+.071*j,h-.012,z+.167,.051,.064,.079,c);
-        if(s.iron||s.slag)m.block(x,h,z+.204,.169,.111,.037,s.iron?steel:0x905e47,.017);
-      }
+      m.curve([[.122*d,height-.065,0,.113,c],[.154*d,height-.15,z+.035,.114,s.iron?slate:c],
+        [x,h+.075,z-.011,.081,s.iron?steel:c],[x,h,z,.082,c]],9);
+      m.group(x,h,z,d*.12,()=>sculpture(m,key+'/sole/'+d+'/'+chip+'/'+c,q=>sabaton(q,p,s,d,chip)));
     };
     if(d<0&&s.effigy)joint(m,p,2,x,h,z+.066,.12,boot);else boot(false);
   }

@@ -1,24 +1,116 @@
 import {finish as f, tailoring} from '../preview-3d/surfaces.js';
 
-// These are properties of a model, never of a monster's elemental weakness.
-// A field tint or lair repaint must not turn fur into a reflective shell.
-const handled=new Map();
-const creatures=[
-  [f.metal,/clockwork|crane_colossus|drydock|brass|magnet|cable_devourer|bauxite_guard|iron_rain|rail|steel|automaton|machine|drone|sentinel|robot/],
-  [f.stone,/quarry|golem|granite|slag|cinder|effigy|kelpie_rock|rock_|boulder|obsidian|kiln|titan/],
-  [f.wood,/banyan|tembusu|tree_|strangler_fig|tualang|meranti|rattan_matron|bellroot|root_|supertree/],
-  [f.leaf,/plant_|orchid|bloom|rafflesia|durian|leaf|mangosteen|pitcher|mushroom|vine/],
-  [f.feather,/garuda|fenghuang|kite|hornbill|bird|owl|argus|gagak|kenyalang|needlewing|rooster|chick|heron|duck|pigeon|fowl|flamingo|myna|koel|kingfisher|eagle|lorikeet|tern_|_tern$|parrot|dove|hawk|sparrow|falcon|peacock|peafowl|swallow|crane|goose|sunbird|raven|crow|phoenix|moth|butterfly|wing/],
-  [f.scale,/fish|gavial|biawak|buaya|wyrm|krait|snake|viper|arowana|lizard|gecko|dragon|drake|naga|basilisk|serpent|terrapin|merlion|pangolin|hydra|iguana|monitor|crocodile|turtle|tortoise|coil|barracuda|carp|toman|todak|shark|leviathan|koi|megalodon/],
-  [f.horn,/crab|ketam|lobster|insect|beetle|roach|ant_|spider|scorpion|wasp|pincer|mantis|grasshopper|centipede|cicada|shell/],
-  [f.wet,/ink_emperor|toad|otter|frog|water_|dew|slime|kraken|squid|jelly|glow|prawn|shrimp|slug|worm|dugong|whale|dolphin|ghost|hantu|siren|spirit|splash|salamander/],
-  [f.crystal,/crystal|mirror|prism|glass|gem_|sapphire|shard/],
-  [f.cloth,/wraith|queen|lord|demon|pirate|bandit|admiral|keeper|ferryman|goblin|warrior|astronom|archivist|assassin|watch_|guide|weaver|knight|captain|oracle|sultan|sorcer|revenant|drummer|djinn|duchess|hunter|merchant/],
-];
+// The underlying animal decides how light falls on it. A new tint or a lair
+// variation inherits the same finish. In particular the Meranti Monarch is a
+// stag, the Orchid Duchess is a bird and the Brass Belfry Bat has fur.
+const layers=new Map();
+function layer(kind,ids){
+  for(const id of ids.trim().split(/\s+/))layers.set(id,kind);
+}
+layer(f.cloth,`
+  bajang bandit bandit_kingpin bedok_bandit_lord blackwater_ghoul bronze_oath bronze_warrior
+  bunian bunian_queen changi_phantom cursed_pirate demon_lord drowned_admiral drowned_sailor
+  duyung duyung_queen eclipse_archivist goblin goblin_warchief guide hantu_kum_kum hantu_tinggi
+  hungry_ghost_king id_tide_oracle imp jembalang jembalang_lord jenglot jenglot_sovereign jinn
+  keeper_of_midnight lair_eclipse_archivist langsuir langsuir_matriarch last_astrologer
+  majapahit_revenant mambang_kuning moonlit_siren mortar_scribe orang_minyak outlaw parade_bauble
+  parade_choir parade_cocoa parade_comet parade_crumb parade_dancer parade_drum parade_globe
+  parade_holly parade_jelly parade_kite parade_lantern parade_marzipan parade_mint parade_pandan
+  parade_parcel parade_post parade_puff parade_rocker parade_sleigh parade_tinsel parade_train
+  parade_truffle parade_waffle parade_wreath pearl_diviner pelesit pocong polong pontianak
+  pulau_hantu_djinn punggol_lantern_spirit rift_toyol ruin_wraith scarecrow shadow_sovereign
+  skeleton smuggler sunken_crown temasek_guardian thousand_lamps toyol toyol_kingpin
+  violet_whisper wilderness_warlord wildform_goblin
+`);
+layer(f.crystal,`
+  midnight_mirror prism_keeper
+`);
+layer(f.feather,`
+  asian_koel atlas_moth atlas_moth_empress batik_sunbird celadon_screech celestial_garuda chicken
+  chinaberry_finch cloister_sentinel cloudspinner common_birdwing copper_kite crimson_sunbird
+  dawncarver domelight_moth emberdust_moth emberwing_darter fenghuang foampath_plover
+  gagak_hawker_boss galecrest_tern garuda_fledgling great_argus great_argus_monarch grey_heron
+  hornbill house_crow id_barelang_kite id_bintan_lory id_ore_butterfly jago_rooster_king
+  javan_myna kaya_moth kenyalang_ubin kingcup_sunbird kingfisher lantern_moth mangosteen_marshal
+  milky_stork monsoon_herald monsoon_kite my_jetty_roller my_penumbral_moth my_perak_hornbill
+  my_porcelain_myna needlewing_matriarch needlewing_moth nightferry_petrel orchid_duchess
+  orchid_mirage orchid_veil ore_butterfly phoenix_chick pineveil_moth prism_owl rainbarrel_owlet
+  red_junglefowl reedlight_owl reedpipe_owl ribbon_silk_moth rock_pigeon ruby_garuda
+  runaway_cassowary saltglass_tern scarlet_darter sea_eagle_sovereign sentosa_peafowl seven_suns
+  silverscript_moth spotted_wood_owl strawcap_owl sultan_of_figs sunrise_pitta the_garuda
+  transit_lantern_moth typhoon_swallow ubin_bellbird watchtower_owl white_bellied_sea_eagle
+  wild_hornet zenith_firebird
+`);
+layer(f.horn,`
+  bakau_mud_lobster bluecoat_mantis blueglass_weevil bone_colossus brassclaw breakwater_shellback
+  bronze_pistol_shrimp canopy_lantern canopy_lantern_beetle chainbreaker chilli_crab coconut_crab
+  copperback_horseshoe coral_outrigger excavator_crab fiddler_crab forest_scorpion ghost_crab
+  giant_clam giant_crab goldshell_lantern_beetle gong_shell_beetle hermit_crab horseshoe_crab
+  id_pier_fiddler id_ropecutter ironroot_pangolin ironwood_borer jade_leaf_insect jungle_spider
+  kelong_crab kelong_king_crab kelp_cavalier kilnback_beetle knobclaw_pistol_shrimp kopi_grinder
+  kopitiam_cockroach kopitiam_roach_queen lair_canopy_lantern lantern_snail
+  mangrove_fiddler_shrimp mosaic_shield_bug mosquito mud_crab mud_lobster my_slipway_lobster
+  my_tidal_admiral orchard_stinkguard orchid_mantis paddy_locust pearl_pincer pinecone_knight
+  porcelain_tide_queen praying_mantis reef_plateback rivet_claw sampan_fiddler sand_scorpion
+  sand_scorpion_king seafoam_box_crab sergeant_ketam spider_queen sugarcane_chafer sunbutton_crab
+  tarantula tilechip_crab tunnel_centipede violet_snapper_shrimp weaver_ant
+`);
+layer(f.leaf,`
+  carnivorous_plant dancing_ixora dewdrop_paddler durian_behemoth ghost_gardenia hyacinth_tangle
+  id_pitcher_maw id_rafflesia_matron laksa_leaf_oracle perfume_pitcher pitcher_plant radish_raider
+  sky_lotus strangler_fig sundial_bloom supertree_vine wild_torch_ginger
+`);
+layer(f.metal,`
+  beacon_keeper brass_widow cable_devourer drydock_colossus id_iron_magnet iron_rain railstorm
+  titan_of_the_strait tuas_crane_colossus
+`);
+layer(f.scale,`
+  abyssal_oarfish anchorback ancient_naga archerfish arowana_emperor banded_krait biawak_besar
+  blacktea_terrapin breakwater_terrapin buaya_putih casuarina_coil censer_wyrm changeable_lizard
+  chimney_wyrm cinnabar_kiln cinnamon_kukri cloud_koi cloudscale_viper cloudstep_tortoise
+  comet_mane_drake coral_bannerfish coral_leviathan crown_of_currents dragon_kiln_wyrm
+  dragon_of_first_light drumroot_pangolin dugong eclipse_hydra ember_thread eternal_wyrm
+  fern_sail_lizard forest_drake glass_tide glasshouse_basilisk harbour_scat hawksbill_turtle
+  id_reef_puffer id_siak_whiskers id_songket_weaver id_swamp_gavial id_welder_gecko inkpool_dragon
+  jade_dragon kiln_dragonet king_cobra komodo_dragon krait_matriarch kusu_tortoise
+  lair_jade_dragon lantern_maw lotus_ferryman mangrove_hydra mangrove_terrapin merlion_whelp
+  monitor_lizard monsoon_weaver moonvine_empress moonwake_drake mossback mudskipper
+  my_danga_jailer my_danga_skipper my_jetty_serpent my_jonker_pangolin my_tile_terrapin oarfish
+  oriental_whip_snake pandan_gourami pangolin parade_midnight paradise_tree_snake
+  pepper_vine_snake pepper_viper plankwalk_skink porcelain_krait reef_shark reservoir_serpent
+  reticulated_python rift_tyrant rift_wyvern rose_reef_turtle saffron_reliquary sailcloth_turtle
+  saltwater_crocodile sea_snake sea_turtle sentosa_megalodon shard_lancer shelter_gecko
+  shipwake_trevally shore_pit_viper silk_of_night solstice_koi spitting_cobra spotted_seahorse
+  squall_drake storm_drake sunken_sapphire sunlit_bronzeback sunstone_agama sunstripe_halfbeak
+  tessera_gecko tideline_terrapin timah_drake todak todak_king toman_snakehead toman_tyrant
+  ubin_quarry_python void_eel void_eel_leviathan void_jaws water_monitor watercress_terrapin
+  wild_arowana zenith_long
+`);
+layer(f.skin,`
+  bukit_brown_revenant id_furnace_rhino id_peat_elephant quarry_king spirit_of_badang
+`);
+layer(f.stone,`
+  brickclay_golem cinder_effigy concrete_golem gravel_greeter id_bauxite_guard kiln_sentinel
+  molten_golem mud_golem obsidian_smith rebar_golem rune_golem rust_golem saltbolt_golem
+  sandcastle_golem slag_titan stone_golem summit_cairn ubin_stone_frog
+`);
+layer(f.wet,`
+  box_jellyfish bullfrog cauldron_toad drainpipe_croaker dusky_reef_squid estuarine_stingray
+  hantu_air hantu_laut hantu_raya hungry_typhoon id_reef_dugong id_sekupang_ray id_spark_slug
+  ink_emperor jade_bellkeeper jungle_wraith keris_spirit kranji_bullfrog_emperor kunang_kunang
+  laksa_slime lemon_tree_frog longfin_reef_squid lumpur_slime malayan_flying_frog minyak_shade
+  mist_nozzle_sprite moon_jellyfish moss_cape_frog my_gold_frog my_mural_kraken nipa_drummer
+  paper_lantern_wisp penanggal pinepool_toad pink_dolphin puddle_wisp rainwindow_spirit
+  sentosa_kraken signal_box_ghost slag_slime star_syrup_wisp stormglass_ray swamp_slime
+  thunderwindow_spirit tideweaver transit_puddle_wisp typhoon_mother typhoon_wisp will_o_wisp
+  wraith
+`);
+layer(f.wood,`
+  ancient_tembusu banyan_matriarch banyan_wraith bellroot_warden casuarina_dryad nectar_shade
+  strangler_fig_mother supertree_guardian tualang_treant twelve_oaks
+`);
 export function animalFinish(model,key) {
-  if(model.material)return model.material;
-  if(!handled.has(key))handled.set(key,creatures.find(([,re])=>re.test(key))?.[0]||f.fur);
-  return handled.get(key);
+  return model.material||layers.get(key)||f.fur;
 }
 export const animalTrim=new Map([[0xffbb43,f.metal],[0xffbd32,f.metal],[0xffed95,f.metal],
   [0x985849,f.wet],[0xfffef0,f.wet],[0xfc9289,f.skin],[0xffebca,f.horn]]);

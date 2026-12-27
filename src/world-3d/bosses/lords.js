@@ -66,8 +66,9 @@ function boots(m,p,s,d,y){
   m.curve([[d*.116,y-.136,0,.093,k],[d*.156,.186,z+.026,.099,s.bake?c:slate],[x,h,z,.079,c]],8);
   if(s.bake||s.goblin||s.bear)pad(m,x,h,z,.109,c,s.bake?null:cream);
   else{
-    m.block(x,h,z+.034,.203,.137,.247,ink,.033);
-    m.block(x,h-.044,z+.034,.214,.049,.261,0x28152a,.018);
+    m.group(x,h,z,d*.127,()=>m.lathe([[-.078,0,0,ink],[-.069,.112,.139,0x28152a,.046],
+      [-.042,.117,.142,brass,.043],[-.029,.108,.139,ink,.042],[.016,.106,.136,ink,.039],
+      [.063,.093,.116,ink,.011],[.107,.086,.079,ink],[.116,0,0]],14,true));
     m.ellipsoid(x,h-.009,z+.111,.106,.064,.099,s.war?slate:0x5c3742,10,7);
     if(s.war||s.band||s.navy)gem(m,x,h+.041,z+.146,.036,gold);
   }

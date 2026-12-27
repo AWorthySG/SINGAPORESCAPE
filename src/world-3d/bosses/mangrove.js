@@ -1,3 +1,5 @@
+import { iris } from '../creatures/shapes.js';
+import { vane } from '../creatures/detail.js';
 import { bloomHead,mangroveRoots } from './mangroveBloom.js';
 import { throat } from './belly.js';
 import { rig,joint,bead,sides,shade,dark,gleam,cream,gold,wood } from './forms.js';
@@ -34,7 +36,7 @@ function base(m,p,chipped){
       if(!damage&&!m.coarse)m.ellipsoid(.018,.03,.034,.044,.015,.014,leaf,6,4);
     },1,.247);
   }
-  m.sweep(rows,14);
+  m.sweep(rows,m.coarse?10:18,true);
   m.ellipsoid(0,.091,0,.489,.091,.409,flax,16,7);
   m.ellipsoid(0,.213,-.038,.374,.156,.329,green,13,7);
   for(const d of sides){
@@ -66,7 +68,8 @@ function mouth(m,p,open,chipped){
   }else{
     m.curve([[-.044,-.05,.17,.006,dark],[-.026,-.03,.184,.01,dark],
       [.006,-.023,.186,.009,dark],[.031,-.035,.181,.009,dark],[.038,-.051,.17,.005,dark]],6);
-    if(!chipped)for(const d of sides)m.frustum(d*.039,-.059,.172,.001,.009,.021,cream,5);
+    if(!chipped)for(const d of sides)m.curve([[d*.035,-.041,.176,.012,flax],
+      [d*.039,-.059,.184,.008,cream],[d*.034,-.074,.182,0,cream]],7);
   }
 }
 function head(m,p,index){
@@ -79,10 +82,12 @@ function head(m,p,index){
   const y=(centre?.927:.701)+.033*noise-.098*bite+.021*p.prep;
   const z=(centre?-.062:.091)-.042*index+lean;
   const skin=shade(p.c,centre?1.044:1.016);
+  const arch=index*.068+.048*noise;
   const neck=[
-    [index*.115,.249,-.02,.113,rind],[index*.154,.358,.022,.095,green],
-    [index*.231,.494+.041*centre,.001,.093,green],
-    [x*.927,y*.819,z*.421,.099,skin],[x,y,z,.103,skin],
+    [index*.115,.249,-.02,.143,rind],[index*.147,.338,.047,.119,green],
+    [x*.522-arch*.344,.31+.36*(y-.31),-.031,.093,green],
+    [x*.811+arch*.238,.31+.647*(y-.31),z*.23-.079,.081,green],
+    [x+.49*arch,y-.078,z-.068,.09,skin],[x,y,z,.115,skin],
   ];
   throat(m,neck,flax);
   m.group(x,y,z,(orchard?.417:.16)*index+.057*noise,()=>{
@@ -91,8 +96,11 @@ function head(m,p,index){
     m.ellipsoid(0,-.051,.052,.191,.112,.128,skin,14,9);
     m.ellipsoid(0,-.098,.046,.15,.078,.106,flax,12,7);
     for(const d of sides){
-      bead(m,.097*d,.014,.141,.024,dark);
-      bead(m,.097*d-.007,.022,.16,.006,cream);
+      iris(m,.097*d,.012,.141,.028,dark);
+      if(!m.coarse)m.group(d*.156,.07,.015,d*1.176,()=>{
+        for(let i=0;i<3;i++)vane(m,-.034+i*.031,.02-i*.016,-.004,.025,.058,
+          i%2?green:skin,light,.128*d,.016);
+      });
       m.curve([[d*.049,.031,.159,.006,dark],[d*.078,.041,.152,.011,dark],
         [d*.132,.079,.087,.012,dark],[d*.149,.089,.061,.004,dark]],6);
       m.group(d*.14,-.043,.135,.682*d,()=>{

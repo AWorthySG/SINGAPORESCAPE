@@ -1,3 +1,4 @@
+import {limb as jointed} from './detail.js';
 import {hornet} from './hornet.js';
 import { wingPrint, tuft } from './wingPrints.js';
 import { leaf, blossom } from '../field/details.js';
@@ -6,8 +7,7 @@ import { bead, stroke, badge } from '../../preview-3d/models/figure.js';
 
 function limb(m,d,x,y,z,a,b,c,r,tone,delta) {
   const knee=[d*a,b+delta*.074,c];
-  m.rod(d*x,y,z,...knee,r,tone,6);
-  m.rod(...knee,d*(a+.087),.031+Math.max(0,.12*delta),c+.131*delta,r*.799,tone,6);
+  jointed(m,d*x,y,z,knee,d*(a+.087),.031+Math.max(0,.12*delta),c+.131*delta,r,tone);
 }
 function antenna(m,c,x,y,z,dx,h,bend) {
   for (const d of sides) {
@@ -51,10 +51,17 @@ export function mantis(m,p) {
     const ready=p.windup?.182:0;
     const claw=[(.222+ready)*d,.486+ready-.138*hit,.394+hit*.232];
     const tip=[.217*d,.259+ready+.086*hit,.463+hit*.36];
-    m.rod(.026*d,y+.105,.081,...claw,.046,c,7);
-    m.rod(...claw,...tip,.048,limbC,7);
-    m.rod(...tip,d*.169,.296+ready,.415+hit*.291,.019,pale,5);
-    for (let j=0;j<3;j++) m.rod(.213*d,claw[1]-.039*j,claw[2]+.012*j,.143*d,claw[1]-.051*j,claw[2],.012,pale,5);
+    m.curve([[.026*d,y+.105,.081,.039,limbC],[.152*d,y+.111,.209,.057,c],
+      [claw[0]*.884,claw[1],claw[2]-.064,.048,c],[...claw,.029,pale]],9);
+    m.ellipsoid(...claw,.047,.042,.045,c,8,5);
+    const at=(s,r,tone)=>[d*(.222+.043*Math.sin(s*3.14)+ready*(1-s)),
+      claw[1]+(tip[1]-claw[1])*s,claw[2]+(tip[2]-claw[2])*s,r,tone];
+    m.curve([at(0,.023,pale),at(.37,.055,c),at(.72,.034,limbC),at(1,.016,pale),
+      [d*.155,tip[1]+.02,tip[2]-.021,0,pale]],8);
+    for(let j=0;j<3;j++){
+      const [x,v,z]=at(.29+j*.201);
+      m.sweep([[x,v,z,.019,limbC],[x-.073*d,v-.018,z-.019,.001,pale]],6,true);
+    }
     if (petal) {
       blossom(m,claw[0],claw[1],claw[2],.105,c,pearl,4);
       m.ellipsoid(.154*d,.578,.129,.131,.168,.068,pale,8,5);
