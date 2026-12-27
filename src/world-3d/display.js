@@ -85,7 +85,7 @@ function source(game,m,s,t) {
     growTotal:100,growLeft:depleted?100:s.mode==='sprout'?70:0};
   if (depleted) { o.crop=null; o.kind=null; }
   switch(def.type) {
-    case 'tree': return depleted?stump(m):grove(m,growthKey(o),false);
+    case 'tree': return depleted?stump(m,growthKey(o)):grove(m,growthKey(o),false);
     case 'rock': return outcrop(m,o,false);
     case 'fishing': return shoal(m,o,t);
   }

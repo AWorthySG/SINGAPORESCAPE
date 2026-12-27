@@ -210,6 +210,7 @@ export class Adventure {
     e.active=false; e.back=this.time+(tree?24:16);
     if (this.target===e) this.stop();
     if (tree) {
+      e.direction=Math.atan2(e.x-this.player.x,e.z-this.player.z);
       this.bag.logs++; this.emit('trees');
       this.emit('notice',e.name+' · +1 log');
     } else {

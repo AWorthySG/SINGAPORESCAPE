@@ -1,3 +1,4 @@
+import { plant } from './models/groves/index.js';
 // Kampong Glam street furniture and harvestable trees. All heights are
 // relative to the same ground point, including the cut trunk and regrowth.
 const TAU = Math.PI * 2;
@@ -25,110 +26,12 @@ function blossom(m, r, light, dark) {
   }
 }
 
-function roots(m) {
-  band(m, .22, .34, .21, .44, bark, 9);
-  for (let i = 0; i < 6; i++) {
-    const angle = i * TAU / 6;
-    const toe = around(angle + .22, i % 2 ? .54 : .65, .018);
-    const ridge = around(angle, .24, .35);
-    m.tri(around(angle - .48, .26, 0), toe, ridge, wood);
-    m.tri(toe, around(angle + .52, .26, 0), ridge, 0x6b3730);
-  }
-}
-
-export function stump(m) {
-  roots(m);
-  band(m, .444, .185, .185, .012, 0xffc274, 9);
-  band(m, .452, .121, .121, .006, 0xc07a44);
-  band(m, .458, .097, .097, .006, 0xf3af61);
-  m.rod(.16, .21, 0, .36, .39, -.08, .068, wood, 6);
-}
-
-const canopy = [0x174d43, 0x28794e, 0x6baf3e, 0xa1cf3b, 0xc8df54];
-const trumpet = [0x4c334e, 0x994062, 0xde547a, 0xf98794, 0xffabb1];
-
-// Lobes shade from the underside up. Neighbouring rings share the same
-// irregular outline so individual boughs are readable from all sides.
-function bough(m, pink, seed, top) {
-  const colours = pink ? trumpet : canopy;
-  const profile = [[0, -.83], [.78, -.51], [1, .01], [.89, .42], [.55, .7], [0, .83]];
-  const point = (i, j) => {
-    const [radius, y] = profile[j];
-    const a = i * TAU / 10;
-    const ripple = Math.sin(3 * a + seed) + Math.cos(4 * a - j);
-    return around(a, radius * (1 + ripple * .06), y + radius * ripple * .045);
-  };
-  for (let i = 0; i < 10; i++) {
-    for (let j = 0; j < 5; j++) {
-      const a = point(i, j), b = point(i + 1, j);
-      const c = point(i + 1, j + 1), d = point(i, j + 1);
-      if (j > 0) m.tri(a, b, d, colours[j]);
-      if (j < 4) m.tri(b, c, d, colours[j]);
-    }
-  }
-  // The central bough gets flowers all round. Lower boughs face out.
-  const count = top ? 6 : 3;
-  for (let i = 0; i < count; i++) {
-    const angle = top ? i * TAU / count : (i - 1) * .68;
-    const high = (seed + i) % 2 === 0;
-    const centre = around(angle, high ? .65 : .93, high ? .685 : .35);
-    if (pink) {
-      m.group(...centre, angle, () => blossom(m, high ? .26 : .22, 0xffdbcc, 0xff86a1), 1, high ? .59 : 1.1);
-    } else {
-      m.group(...centre, angle, () => {
-        const tip = [.18, .1, .16], base = [-.2, -.06, -.12];
-        m.tri(base, tip, [-.12, .04, .15], 0xf2db48);
-        m.tri(base, [.03, .072, -.1], tip, 0xffed7d);
-      }, 1, high ? .45 : 1);
-    }
-  }
-}
-
-function palm(m) {
-  // Overlap the growth rings slightly as the trunk leans.
-  for (let i = 0; i < 10; i++) {
-    const x = .16 * Math.sin(i * .33);
-    const r = .202 - i * .008;
-    m.frustum(x, .46 + i * .29, 0, r + .025, r, .34, i % 2 ? 0xa4603b : 0xc47c43, 7);
-  }
-  for (let i = 0; i < 14; i++) {
-    const a = i * 2.4, low = i < 8;
-    const length = low ? 1.42 + .12 * Math.cos(i) : .99;
-    const arch = low ? 1.35 : 2.2;
-    const spine = t => around(a, t * length, 3.13 + t * (arch - 1.92 * t));
-    for (let j = 0; j < 6; j++) {
-      const t = j / 6, u = (j + 1) / 6;
-      const start = spine(t), end = spine(u);
-      // Each leaflet bends away from its vein, leaving little notches.
-      for (const side of [-1, 1]) {
-        const tip = f => {
-          const [x, y, z] = spine(f);
-          const width = Math.sin((f + .06) * 2.96) * (low ? .32 : .23);
-          return [x + side * width * Math.cos(a), y - width * .56, z - side * width * Math.sin(a)];
-        };
-        m.quad(start, end, tip(u), tip(t + .052), side < 0
-          ? (low ? 0x297c4c : 0x70b842) : (low ? 0x67ad36 : 0xb1d442));
-      }
-    }
-  }
-  for (let i = 0; i < 5; i++) {
-    m.ellipsoid(...around(i * TAU / 5, .21, 3.02 + .08 * Math.cos(i)), .16, .2, .16,
-      i % 2 ? 0xe59729 : 0xa3b438, 6, 4);
-  }
-}
-
-export function tree(m, variant) {
-  roots(m);
-  if (variant === 1) return palm(m);
-  const pink = variant === 2;
-  band(m, 1.32, .235, .16, 1.96, wood, 9);
-  for (let i = 0; i < 6; i++) {
-    const a = i * TAU / 6 + .17;
-    const y = (pink ? 2.43 : 2.62) + .16 * Math.sin(i * 2.2);
-    m.rod(0, 1.15 + .12 * (i % 3), 0, ...around(a, .84, y), .118, i % 2 ? bark : wood, 6);
-    m.group(...around(a, .8, y), a, () => bough(m, pink, i, false), .77);
-  }
-  m.group(0, pink ? 3.04 : 3.25, 0, .5, () => bough(m, pink, 7, true), 1.02);
+export {stump} from './models/groves/harvest.js';
+export const treeScale=[1.81,1.697,1.736];
+export const treeSpecies=['angsana','coconut_palm','trumpet_tree'];
+export function tree(m,variant) {
+  const id=treeSpecies[variant];
+  m.group(0,0,0,0,()=>plant(m,id,!!m.distant),treeScale[variant]);
 }
 
 export function lamp(m) {

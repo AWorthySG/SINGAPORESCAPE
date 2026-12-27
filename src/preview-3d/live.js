@@ -1,3 +1,5 @@
+import {falling,regrow} from './models/groves/harvest.js';
+import {treeSpecies,treeScale} from './garden.js';
 import { awaken } from './awakening/sequence.js';
 import { hero, guide, chicken, boar } from './actors.js';
 import { dummy } from './dummy.js';
@@ -128,6 +130,13 @@ export function drawLiving(m, game, camera) {
   const {smoke}=game.drill;
   if (smoke?.until>time) m.group(smoke.x,0,smoke.z,-time*.34,()=>ring(m,.039,3,.083,0xb891ff,true));
   for (const entity of entities) if (entity.active && entity.enemy && entity.kind !== 'dummy') warning(m, entity);
+  for(const node of entities){
+    if(node.kind!=='tree'||node.active)continue;
+    const left=node.back-time,id=treeSpecies[node.variant],s=treeScale[node.variant];
+    const a=(node.x+node.z)*2;
+    if(!game.calm&&left>22.631)m.group(node.x,0,node.z,0,()=>falling(m,id,24-left,node.direction||0,a,s));
+    else if(left<9)m.group(node.x,0,node.z,a,()=>regrow(m,id,1-left/9),s);
+  }
   m.firstActor = m.count;
   for (const entity of entities) {
     const draw = models[entity.kind];

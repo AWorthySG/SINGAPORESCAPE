@@ -1,3 +1,4 @@
+import {harvest,gatheringLabel} from './regrowth.js';
 import { lampAt } from './lanterns.js';
 import { TILE } from '../config.js';
 import { visibleDistrictScenery } from '../render/districtscenery.js';
@@ -65,7 +66,9 @@ function drawObject(scene,o,decor) {
     if (o.depleted) { w=.73; h=.48; }
     else cut=hidden(w,h,r*1.9);
     const size=o.depleted?1:s;
-    instances.put(o.depleted?'stump':'tree/'+key+'/'+lod,o.depleted?stump:m=>grove(m,key,lod),
+    const far=lod||!hot&&(d>(scene.small?6.8:9.7)||base.scale<31);
+    harvest(scene,o,key,x,y,z,yaw,s,!far);
+    instances.put(o.depleted?'stump/'+key:'tree/'+key+'/'+far,o.depleted?m=>stump(m,key):m=>grove(m,key,far),
       x+sway,y,z,yaw,size,o.depleted||scene.calm?0:scene.renderer.amb.lean(o,now),cut);
     shadows.at(x,z,w*.54,w*.39,.39);
     shadows.at(x+.048,z-.024,.31,.238,.45);
@@ -175,10 +178,10 @@ function drawObject(scene,o,decor) {
     return;
   }
   if (route) overlay.route(o,route,top,d);
-  const peek=game.peekLabels&&!game.ui?.modal&&!o.depleted&&def.verb&&
+  const peek=game.peekLabels&&!game.ui?.modal&&(!o.depleted||type==='tree'||type==='rock')&&def.verb&&
     Math.max(Math.abs(game.player.x-o.x),Math.abs(game.player.y-o.y))<=6;
   if (!schoolHere&&!o.siege?.active&&!route&&(hot||peek||(!cut&&objectLabelAlpha(game,o)>.3))) {
-    overlay.tag(top,def.label||def.name,hot?8:1,hot?'select':'resource');
+    overlay.tag(top,gatheringLabel(o,def.label||def.name),hot?8:1,hot?'select':'resource');
   }
   if (hot&&!building) scene.ring(x,z,Math.max(.44,fw*.54),target?0xf25336:0xffd45b);
 }

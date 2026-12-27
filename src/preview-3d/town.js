@@ -1,6 +1,6 @@
 import { Mesh } from './mesh.js';
 import { mosque, shophouse, arch, stall } from './architecture.js';
-import { lamp, fountain, bench, planter, tree, stump } from './garden.js';
+import { lamp, fountain, bench, planter, tree, stump, treeScale, treeSpecies } from './garden.js';
 import { plaza } from './plaza.js';
 
 // One footprint list for pathfinding, camera cutaways and rendered scenery.
@@ -99,9 +99,10 @@ export function buildTown({props},coarse=0) {
     });
   });
   for (const {model,bounds:b,yaw,variant,node} of props) {
+    mesh.distant=coarse&&node&&Math.abs(b.x)>9;
     batch(()=>mesh.group(b.x,0,b.z,yaw,()=>model(mesh,variant)),b.h>1.8 ? {...b,w:b.w||5} : null,
       node ? ()=>!node.active : null);
-    if (node) batch(()=>mesh.group(b.x,0,b.z,yaw,()=>stump(mesh)),null,()=>node.active);
+    if (node) batch(()=>mesh.group(b.x,0,b.z,yaw,()=>stump(mesh,treeSpecies[variant]),treeScale[variant]),null,()=>node.active);
   }
   for (const z of [-7,1]) batch(()=>lanterns(mesh,z),{x:0,z,w:15,d:.2,h:4.5});
   return {mesh,parts};
