@@ -15,6 +15,10 @@ On a touch screen, Automatic uses Compact when the viewport is at most 600 CSS p
 - **Target chevron** shows or folds details and part selection. Casts, warnings and HP remain in the summary.
 - **More → HUD → During play → Original HUD** restores the previous layout for that orientation. This choice is also available in Settings under Personalise HUD.
 
+## Turning the phone sideways
+
+Keep both thumbs near the outer edges. Fit the header and travel controls inside the safe area on either side of the camera cutout. Reflow the controls after rotation, when browser bars change the usable height and when the game returns to the foreground. Leave the middle of the playfield free for aiming and reading attacks.
+
 ## Integration
 
 `phoneField.js` moves live controls into the open tray and restores their places on close. Direct-child CSS for parked controls keeps the same elements usable inside the tray. Keep the portrait strip and thumb offsets in `phoneField.css`, `touchlayout.js` and `thumbPad.js` in sync. Smart names respect selection and threats. Choosing All still requests all labels. The desktop and personalised presets keep their own state.
