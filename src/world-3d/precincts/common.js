@@ -2,6 +2,8 @@
 // from render/rail. The entrances, shops and gates have separate play models.
 import { sides,white,cream,glass,teak,wood,steel,navy,slate,plaster,gold,brick,red,
   base,stairs,panes,roof,bead,pillar,archWindow,lantern } from '../ports/masonry.js';
+import { courses, facing, mix, windowLight } from '../../preview-3d/carpentry.js';
+import { pitched } from '../../preview-3d/roofing.js';
 import { bank } from '../city/vistas.js';
 import { letters } from '../city/letters.js';
 
@@ -21,45 +23,65 @@ export function court(m,lod,w=3.792,d=2.199,c=steel){
 // elevations get windows and reveals as well as the station-facing side.
 export function floors(m,lod,x,y,z,w,d,rows,cols,wall=plaster,tint=glass,s=.526,style='bay'){
   m.group(x,y,z,0,()=>{
-    const a=w/cols,flush=style==='curtain',h=rows*s;
-    m.box(0,h*.5,0,w,h,d,wall);
+    const a=w/cols,flush=style==='curtain',balcony=style==='balcony',h=rows*s;
+    const radius=Math.min(.16,w*.06,d*.12);
+    courses(m,0,0,[[0,w,d,radius,wall],[h,w,d,radius]],2);
     for(let i=0;i<rows;i++){
       const v=s*(i+.468);
       for(const k of sides){
-        if(lod||flush) {
-          m.box(0,v,d*.504*k,w-.113,s*(flush?.907:.57),.036,tint);
-          if(!lod)for(let j=1;j<cols;j++)m.box(j*a-w*.5,v,(d*.5+.041)*k,.037,s*.923,.041,wall);
-        }else{
+        m.group(0,v,k*d*.5,k<0?Math.PI:0,()=>{
+          if(lod){
+            windowLight(m,0,0,.016,w-.113,s*(flush?.907:.57),tint,false);
+            return;
+          }
           for(let j=0;j<cols;j++){
             const u=a*(j-.5*(cols-1));
-            m.box(u,v,k*(d*.5+.017),a*.756,s*.628,.037,(j+i*3)%11===7?gold:tint);
-            m.box(u-.041,v+s*.178,k*(d*.5+.039),a*.544,.033,.017,creamGlass);
+            const c=!flush&&(j+i*3)%11===7?gold:mix(tint,k>0?sky:teal,((i+3*j)%5)*.077);
+            if(flush){
+              windowLight(m,u,0,.017,a-.018,s*.923,c,(j+i*3)%5===1);
+              if(j)facing(m,u-a*.5,0,.021,.023,s*.913,creamGlass);
+            }else{
+              facing(m,u,0,.013,a*.821,s*.687,navy);
+              windowLight(m,u,.009,.016,a*.756,s*.596,c);
+              facing(m,u+a*.082,0,.022,.021,s*.612,wall);
+              m.box(u,-s*.314,.043,a*.847,.032,.107,creamGlass);
+            }
           }
-        }
-        m.box(k*(w*.5+.014),v,0,.036,s*.61,d*.696,tint);
+          if(balcony){
+            m.box(0,-s*.072,.126,w-.044,.027,.037,teal);
+            for(let j=0;j<cols*2;j++)facing(m,(-w+a*.5)*.5+j*a*.5,-s*.261,.128,.019,s*.414,slate);
+          }
+        });
+        m.group(k*w*.5,v,0,k*Math.PI*.5,()=>{
+          windowLight(m,0,0,.009,d*(flush?.852:.696),s*(flush?.89:.613),tint,false);
+          if(!lod)for(const u of sides)facing(m,u*d*.155,0,.013,.023,s*.87,wall);
+        });
       }
-      if(style!=='flush')m.box(0,(i+1)*s,0,w+.049,flush?.038:.069,d+(style==='balcony'?.286:.087),white);
+      if(style!=='flush'){
+        const z=d+(balcony?.286:.087),y=(i+1)*s;
+        if(lod)m.box(0,y,0,w+.049,.053,z,white);
+        else courses(m,0,0,[[y-(flush?.023:.049),w+.046,z,radius,mix(wall,slate,.45)],
+          [y-.007,w+.096,z+.034,radius,white],[y+.023,w+.077,z+.026,radius]],2);
+      }
     }
-    m.box(0,h+.064,0,w+.133,.114,d+.141,wall);
+    courses(m,0,0,[[h+.021,w+.133,d+.141,radius,wall],[h+.104,w+.133,d+.141,radius,white],
+      [h+.128,w+.072,d+.084,radius,mix(wall,slate,.37)]],2);
   });
 }
 export function gateway(m,lod,x,z,w=1.09,h=.919,trim=cream,y=.08){
   m.box(x,y+h*.503,z,w,h,.154,navy);
   panes(m,x,y+h*.48,z+.101,w*.745,h*.78,glass,trim,lod);
-  m.box(x,y+h,z+.061,w+.233,.123,.417,trim);
+  courses(m,x,z+.076,[[y+h-.093,w+.183,.375,.13,slate],[y+h-.007,w+.282,.461,.14,trim],
+    [y+h+.059,w+.282,.461,.14,creamGlass]],2);
+  if(!lod)for(const k of sides)m.rod(x+.061*k,y+.335*h,z+.152,x+.061*k,y+.567*h,z+.152,.019,gold,6);
   stairs(m,x,z+.165,w,.223,slate,2,.093);
   for(const s of sides)m.box(x+.472*w*s,y+h*.5,z+.121,.093,h,.097,trim);
 }
 export function gable(m,lod,x,y,z,w,d,h,tile=brick,wall=cream,edge=teak) {
-  const a=w*.5,b=d*.5;
-  m.group(x,y,z,0,()=>{
-    for(const s of sides){
-      m.tri([-a,0,s*b],[a,0,s*b],[0,h,s*b],wall);
-      m.quad([a*s,0,b],[a*s,0,-b],[0,h,-b],[0,h,b],tile);
-      for(const k of sides)m.rod(a*s,0,b*k,0,h,b*k,.054,edge,6);
-      if(!lod)for(let i=-2;i<=2;i++)m.rod(a*s,0,b*i*.361,0,h,b*i*.361,.021,edge,5);
-    }
-    m.box(0,0,0,w,.057,d,edge);
+  m.group(x,y,z,Math.PI*.5,()=>pitched(m,0,d,w,h,tile,edge,0,lod));
+  for(const s of sides)m.group(x,y,z+s*(d*.5+.004),s<0?Math.PI:0,()=>{
+    m.tri([-w*.404,0,0],[w*.404,0,0],[0,h*.861,0],wall);
+    if(!lod&&h>.253)for(let j=0;j<3;j++)facing(m,0,h*(.209+j*.109),.01,w*(.184-j*.023),.026,edge);
   });
 }
 export function pastelRow(m,lod,colours,arches,tile=brick,fancy=false){

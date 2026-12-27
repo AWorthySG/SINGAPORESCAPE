@@ -1,6 +1,9 @@
 import { sides, base, corners, stairs, roof, templeRoof, crate, plank, pillar, lantern, panes, badge, bead, loop,
   cream, sand, red, clay, brick, jade, ink, steel, sea, slate, stone, cedar, wood, teak, navy, gold, brass, glass, white } from './masonry.js';
 
+import { canvasShade, courses, facing, mix } from '../../preview-3d/carpentry.js';
+import { surface, finish as F } from '../../preview-3d/surfaces.js';
+
 // Roof tile, awning, bark and regional cargo accent. Colours come from the
 // port paintings, with a separate palette for the associated village.
 const tiles={
@@ -77,19 +80,22 @@ function freight(m,p,x,y,z) {
   }
 }
 export function awning(m,x,y,z,w,d,col,lod) {
-  const dx=w/9;
-  for(let j=-4;j<=4;j++){
-    const c=j%2?cream:col;
-    m.group(x+j*dx,y,z,0,()=>m.box(0,0,d*.438,dx+.001,.081,d,c),1,.423);
-    m.box(x+j*dx,y-.446*d,z+.867*d,dx,.139,.068,c);
-    if(!lod)m.ellipsoid(x+dx*j,y-.503*d,z+.869*d,dx*.46,.063,.053,c,7,4);
-  }
+  canvasShade(m,x,y+.048,z-.034*d,w,d*.928,d*.437+.051,9,col,cream,lod);
   m.rod(x-w*.558,y+.052,z,x+w*.558,y+.052,z,.061,gold,7);
 }
 
 export function basket(m,x,y,z,r,c,lod) {
-  m.frustum(x,y+r*.433,z,r*.731,r,r*.867,cedar,9);
-  m.frustum(x,y+r*.826,z,r*1.024,r*1.032,r*.147,sand,9);
+  m.group(x,y,z,0,()=>{
+    surface(m,F.cane,()=>m.lathe([[0,0,0,teak],[0,.612,.612,wood],[.13,.779,.779,cedar],
+      [.426,.908,.908,sand],[.493,.932,.932,cedar],[.77,.984,.984,sand],
+      [.844,1.042,1.042,cream],[.92,.999,.999,wood],[.924,.856,.856,teak],
+      [.794,.795,.795,teak],[.791,0,0]],lod?7:11,true));
+    if(!lod)for(let i=0;i<10;i++){
+      const a=i*.6283,u=Math.sin(a),v=Math.cos(a);
+      m.quad([u*.723-v*.038,.108,v*.723+u*.038],[u*.723+v*.038,.108,v*.723-u*.038],
+        [u*.997+v*.037,.793,v*.997-u*.037],[u*.997-v*.037,.793,v*.997+u*.037],sand);
+    }
+  },r);
   if(lod) m.ellipsoid(x,y+r*.918,z,r*.871,r*.47,r*.858,c,7,4);
   else {
     for(let i=0;i<6;i++)bead(m,x+Math.cos(i*1.047)*r*.563,y+r*.942,z+Math.sin(i*1.047)*r*.563,r*.304,c);
@@ -97,10 +103,18 @@ export function basket(m,x,y,z,r,c,lod) {
   }
 }
 export function cask(m,x,y,z,r,c=wood) {
-  m.frustum(x,y+r*.681,z,r*.824,r,r*1.362,c,9);
-  m.frustum(x,y+r*1.79,z,r,r*.77,r*.937,c,9);
-  for(const t of [.324,1.861])m.frustum(x,y+r*t,z,r*.958,r*.957,.19*r,slate,9);
-  m.frustum(x,y+r*2.201,z,r*.891,r*.871,r*.151,brass,9);
+  m.group(x,y,z,0,()=>{
+    surface(m,F.timber,()=>m.lathe([[0,0,0,teak],[0,.821,.821,c],[.214,.873,.873,c],[.806,.977,.977,c],
+      [1.226,1,1,c],[1.755,.944,.944,c],[2.204,.824,.824,teak],[2.256,.825,.825,teak],
+      [2.256,.704,.704,c],[2.183,.692,.692,c],[2.183,0,0]],12,true));
+    for(const [v,r] of [[.226,.917],[.982,1.017],[1.948,.917]]){
+      m.frustum(0,v,0,r,r,.113,slate,12);
+      m.frustum(0,v+.059,0,r,r,.024,steel,12);
+    }
+    if(m.coarse===2)return;
+    for(let i=-1;i<=1;i++)m.box(i*.368,2.192,0,.023,.021,i?1.142:1.349,teak);
+    m.frustum(.294,2.209,.227,.115,.113,.05,brass,7);
+  },r);
 }
 
 export function hull(m,x,y,z,r,c,lod) {
@@ -126,14 +140,33 @@ export function rail(m,x,y,z,w,c,trim,open=false,lod=false) {
 }
 export function market(m,p) {
   const {paint:[tile,flag,frame,cargo],lod}=p;
-  corners(2.366,.996,(x,z)=>pillar(m,x,z,0,1.69,.067,frame,teak,false));
-  m.box(0,.283,0,2.529,.531,1.261,frame);
-  m.box(0,.604,0,2.711,.124,1.343,teak);
-  m.box(0,.647,0,2.655,.063,1.316,sand);
+  corners(2.366,.996,(x,z)=>pillar(m,x,z,0,z>0?1.483:1.973,.067,frame,teak,false));
+  courses(m,0,0,[[.017,2.394,1.117,.061,teak],[.125,2.472,1.226,.114,frame],
+    [.52,2.521,1.272,.129,teak],[.588,2.681,1.352,.117,sand],
+    [.675,2.644,1.315,.098,sand]],2);
+  if(!lod){
+    for(const s of sides){
+      m.group(0,0,0,s===1?0:Math.PI,()=>{
+        for(let j=-6;j<=6;j++){
+          const x=.177*j;
+          facing(m,x,.329,.637,.161,.302,j%3?frame:mix(frame,gold,.16));
+          facing(m,x,.337,.641,.021,.287,mix(frame,teak,.46));
+        }
+      });
+      m.curve([[1.193*s,.71,.493,.051,teak],[1.193*s,1.217,.492,.054,frame],
+        [1.158*s,1.389,.372,.051,frame],[.997*s,1.628,.063,.039,teak]],6);
+      m.rod(1.177*s,1.555,-.49,1.177*s,1.994,-.519,.066,frame,7);
+    }
+  }
   m.box(0,.146,.643,2.467,.071,.073,tile);
   for(let j=-1;j<=1;j++){
     basket(m,j*.751,.677,.211,.306,[cargo,0x9cc94d,red][j+1],lod);
+    m.rod(j*.731,1.426,.141,j*.731,1.807,.141,.011,brass,4);
     lantern(m,j*.731,1.408,.141,.097,j%2?red:gold);
+    if(!lod){
+      m.box(j*.753,.797,.553,.311,.126,.048,cream);
+      for(let i=-1;i<=1;i++)facing(m,j*.753+i*.081,.798,.582,.053,.021,teak);
+    }
   }
   awning(m,0,2.018,-.604,2.783,1.439,flag,lod);
   if(!lod) {

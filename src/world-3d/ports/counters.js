@@ -1,6 +1,8 @@
 import { sides, corners, roof, templeRoof, archWindow, lantern, bench, badge, bead, loop, blossom,
   cream, white, sand, brick, clay, red, wood, teak, jade, slate, navy, steel, gold, brass, glass, ink } from './masonry.js';
 import { awning, basket } from './trade.js';
+import { facing, mix } from '../../preview-3d/carpentry.js';
+import { letters } from '../city/letters.js';
 
 function mug(m,x,y,z,c) {
   m.frustum(x,y+.1,z,.081,.099,.197,c,9);
@@ -33,10 +35,26 @@ function hawker(m,p) {
   const {index,lod,paint:[tile,flag,frame]}=p;
   const wheel=index===0||index===2||index===4;
   const stripe=index===0||index===2;
-  corners(1.422,.722,(x,z)=>m.box(x,.842,z,.074,1.517,.073,teak));
+  corners(1.422,.722,(x,z)=>{
+    const y=stripe?z>0?1.413:1.822:1.534;
+    m.rod(x,.09,z,x,y,z,.042,teak,7);
+    if(!lod)m.rod(x,.965,z,x*.748,y-.086,z,.029,frame,6);
+  });
   m.block(0,.521,0,1.528,.489,.918,frame,.035);
   m.box(0,.768,0,1.669,.103,1.046,sand);
   m.box(0,.474,.461,1.423,.279,.042,flag);
+  if(!lod) {
+    const x=wheel?.332:0;
+    m.block(x,.487,.507,.741,.212,.051,mix(flag,ink,.47),.022);
+    letters(m,x,.487,.539,.663,.131,['BEE HOON','TEH TARIK','KWAY TEOW','TENGGIRI','KERABU','LAKSA'][index],cream);
+    m.box(0,.308,0,1.575,.046,.978,brass);
+    m.box(0,1.336,-.368,1.462,.081,.116,frame);
+    for(const s of sides) {
+      m.box(s*.679,.448,.497,.027,.307,.023,gold);
+      if(!wheel)m.frustum(s*.608,.148,.35,.063,.054,.278,teak,8);
+      if(!wheel)m.frustum(s*.608,.149,-.34,.061,.053,.278,teak,8);
+    }
+  }
   if(wheel)for(const d of sides) {
     loop(m,-.26,.274,.5*d,.253,.253,.039,teak,12);
     for(let i=0;i<4;i++)m.group(-.26,.274,.5*d,0,()=>m.box(0,0,0,.031,.499,.032,gold),1,0,i*.785);

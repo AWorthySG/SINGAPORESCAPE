@@ -1,6 +1,7 @@
 import { base, sides, cream, white, wood, teak, sand, plaster, glass, brick, gold, brass, ink, sea,
   navy, red, jade, slate, steel, clay, archWindow, panes, shade, roof, plantPot, rosette, badge, bead,
   pillar, lantern, loop, plank } from '../ports/masonry.js';
+import { canvasShade, courses, facing, windowLight } from '../../preview-3d/carpentry.js';
 import { basket } from '../ports/trade.js';
 import { SUPERMARKETS } from '../../data/supermarkets.js';
 import { letters } from './letters.js';
@@ -41,8 +42,9 @@ function groceries(m,x,y,z,j,lod) {
 function grocer(m,chain,lod) {
   for(const s of sides) {
     m.box(.322*s,.729,.552,.071,1.126,.123,steel);
-    m.box(.143*s,.695,.582,.266,.904,.053,0x406687);
-    m.box(.079*s,.698,.619,.033,.347,.029,white);
+    windowLight(m,.142*s,.693,.635,.261,.894,0x408595);
+    if(!lod)facing(m,.142*s,.655,.64,.261,.031,cream);
+    m.rod(.065*s,.542,.653,.065*s,.86,.653,.019,white,6);
     groceries(m,.802*s,.329,.557,s+1,lod);
     const crate=chain==='coldstorage'?0xa14059:chain==='giant'?0xa8c436:chain==='shengsiong'?0xff8131:0xe74226;
     basket(m,.921*s,.169,.916,.249,s===-1?crate:jade,lod);
@@ -65,10 +67,16 @@ function grocer(m,chain,lod) {
   } else {
     const market=chain==='shengsiong';
     m.box(0,1.946,-.023,2.779,.396,1.299,cream);
-    if(market) for(let k=-4;k<=4;k++)m.box(.289*k,1.989,.644,.186,.231,.056,glass);
-    else m.box(0,1.999,.645,2.74,.156,.064,sky);
-    m.box(0,2.162,0,2.928,.095,1.444,market?0xf29e33:sky);
-    if(market)m.box(0,2.225,0,2.98,.048,1.452,white);
+    for(const s of sides)m.group(0,1.989,.67*s,s<0?Math.PI:0,()=>{
+      for(let k=-4;k<=4;k++)windowLight(m,.289*k,0,.009,market?.21:.28,market?.251:.187,market?glass:sky,!lod);
+    });
+    courses(m,0,0,[[2.116,2.939,1.461,.121,market?0xf29e33:sky],[2.189,2.98,1.47,.14,white],
+      [2.234,2.956,1.477,.14,steel]]);
+    if(!lod)for(const k of sides){
+      m.block(.83*k,2.283,-.301,.488,.112,.442,cream,.037);
+      m.frustum(.83*k,2.346,-.301,.153,.153,.03,slate,12);
+      for(let j=-3;j<=3;j++)m.box(.83*k+.032*j,2.363,-.301,.011,.015,.281,steel);
+    }
     if(!lod)m.box(.819,.165,.98,.942,.019,.133,steel);
   }
 }
@@ -146,14 +154,14 @@ export function shopModel(o,lod) {
     for(const s of sides){
       pillar(m,1.296*s,.617,.126,1.403,.089,frame,cream,false);
       m.group(1.368*s,.87,-.02,s*1.571,()=>panes(m,0,0,.014,.9,.831,glass,frame,lod));
-      if(!lod)m.box(s*.68,1.002,-.772,1.066,.709,.06,glass);
+      if(!lod)m.group(s*.684,1.002,-.775,Math.PI,()=>panes(m,0,0,.024,1.066,.709,glass,frame,false));
     }
     if(grocery)grocer(m,chain,lod);
     else cafe(m,chain,lod);
     m.block(0,1.544,.77,2.946,.493,.369,frame,.076);
     m.block(0,1.544,.798,2.881,.407,.311,c,.062);
     if(!lod){
-      for(let j=-6;j<=6;j++)m.rod(j*.213,1.294,.656,j*.213,1.196,.973,.108,j%2?cream:c,7);
+      canvasShade(m,0,1.333,.642,2.8,.409,.136,13,c,cream,lod);
       if(chain==='shengsiong'){
         m.block(1.011,2.049,.651,.663,.286,.127,red,.068);
         letters(m,1.011,2.051,.72,.507,.151,'24H',white);

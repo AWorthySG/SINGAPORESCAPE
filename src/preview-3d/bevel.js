@@ -1,7 +1,7 @@
 // A rolled edge has a real silhouette from the side. Six flat panels, twelve
 // quarter rounds and eight spherical corners meet with matching normals.
 // Build the topology once, even for a whole street of small metal fittings.
-function template() {
+function template(chamfer=false) {
   const result=[];
   const pt=(x,y,z,a,b=-1)=>{
     const p=[x,y,z,0,0,0],k=b<0?1:Math.SQRT1_2;
@@ -24,6 +24,10 @@ function template() {
     for(const a of [-1,1]){
       quad(point(a,-1,-1,i),point(a,-1,1,i),point(a,1,1,i),point(a,1,-1,i));
       for(const b of [-1,1]){
+        if(chamfer){
+          quad(point(a,b,-1,i),point(a,b,-1,j),point(a,b,1,j),point(a,b,1,i));
+          continue;
+        }
         const u=point(a,b,-1,i,j),v=point(a,b,1,i,j);
         quad(point(a,b,-1,i),u,v,point(a,b,1,i));
         quad(u,point(a,b,-1,j),point(a,b,1,j),v);
@@ -31,13 +35,17 @@ function template() {
     }
   }
   for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1]){
+    if(chamfer){face(pt(x,y,z,0),pt(x,y,z,1),pt(x,y,z,2));continue;}
     const a=pt(x,y,z,0,1),b=pt(x,y,z,1,2),c=pt(x,y,z,2,0);
     face(pt(x,y,z,0),a,c);face(pt(x,y,z,1),b,a);face(pt(x,y,z,2),c,b);face(a,b,c);
   }
   return result;
 }
-const vertices=template();
+// One cut per edge for architectural joinery. Shared tangent normals
+// catch the light even on very narrow millwork. Keep fine roundovers on kit.
+const full=template(),cut=template(true);
 export function rounded(m,x,y,z,w,h,d,col,r){
+  const vertices=m.site?cut:full;
   const a=w*.5-r,b=h*.5-r,c=d*.5-r,wash=m.paint?.(col);
   const mid=wash?.mid??col,lip=wash?.light??mid,foot=wash?.low??mid;
   for(let i=0;i<vertices.length;i++){

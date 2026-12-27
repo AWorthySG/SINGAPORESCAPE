@@ -2,6 +2,7 @@
 // on the far side of the tracks. The moving carriages stay below these parts.
 import { sides, white, glass, navy, steel, brick, cream, brass, gold, stone, jade, loop, shade,
   pillar, archWindow, lantern, panes, blossom, plank, dial, badge, bead } from '../ports/masonry.js';
+import { courses, windowLight } from '../../preview-3d/carpentry.js';
 const sky=0x9ddde1, pink=0xe3769c;
 function daylight(m,x,y,z,w,d,edge=steel) {
   m.box(x,y,z,w,.195,d,edge);
@@ -15,14 +16,23 @@ function daylight(m,x,y,z,w,d,edge=steel) {
 }
 function planting(m,c,s,h=.29) {
   const x=1.19*s,z=.763;
-  m.block(x,.207,z,.674,.219,.36,stone,.05);
+  courses(m,x,z,[[.143,.569,.325,.129,stone],[.275,.67,.376,.155,cream],
+    [.308,.68,.394,.153,0x5a5837]],2);
   for(let i=-1;i<=1;i++){
     m.ellipsoid(x+i*.172,h+.10,z,.195,.143,.18,i===0?0x54872a:jade,7,4);
     blossom(m,x+i*.168,h+.216,z+.082,.098,i%2?c:cream);
   }
 }
 function cycleDeck(m) {
-  m.box(-.214,1.954,-.128,1.927,.084,.714,0x4b7777);
+  courses(m,-.221,-.086,[[1.923,1.892,.693,.066,navy],[1.953,1.973,.781,.1,0x4b7777],
+    [1.993,1.918,.741,.114,0x689894]],2);
+  for(const a of sides){
+    m.rod(-.22+a*.919,1.598,.172,-.22+a*.896,1.948,.193,.021,cream,5);
+    m.rod(-.22+a*.916,1.817,.185,-.22+a*.765,1.945,.191,.019,white,5);
+    m.rod(-.22+a*.915,1.596,-.278,-.22+a*.915,1.944,-.282,.019,steel,5);
+  }
+  m.box(-.215,1.659,.261,1.911,.032,.061,0xc6d7c5);
+  m.rod(-1.142,1.738,.293,.699,1.738,.293,.009,steel,5);
   for(let j=-1;j<=1;j++) {
     const x=-.202+j*.585;
     m.group(x,1.783,.209,0,()=>{
@@ -48,9 +58,17 @@ export function identity(m,p) {
   }
   if(id==='mayflower'&&!lod)cycleDeck(m);
   if(id==='ang_mo_kio') {
-    m.box(-.603,2.429,-.752,1.311,.139,.697,0xf9bd65);
-    m.box(-.603,2.595,-.752,1.04,.273,.45,0xffdaa1);
-    for(let i=-2;i<=2;i++)m.box(-.603+i*.194,2.633,-.505,.136,.103,.039,0x356786);
+    courses(m,-.603,-.752,[[2.364,1.218,.605,.119,0xf9bd65],[2.438,1.33,.73,.18,cream],
+      [2.485,1.283,.684,.131,0xffdaa1],[2.688,1.048,.474,.08,steel],[2.718,1.13,.526,.111,0x967964]],2);
+    for(let i=-2;i<=2;i++)windowLight(m,-.603+i*.194,2.59,-.451,.169,.121,0x5286a5,false);
+    if(!lod)for(let i=-1;i<=1;i++) {
+      const z=.371*i;
+      for(const a of sides){
+        m.box(0,1.223,z+.107*a,3.479,.029,.023,navy);
+        m.box(0,1.252,z+.107*a,3.47,.017,.032,steel);
+      }
+      if(i)m.box(0,1.245,.172*i,3.399,.066,.081,cream);
+    }
     for(const a of sides)m.box(0,1.102,a*.691,3.533,.129,.064,cream);
   }
   if(id==='pasir_ris'||id==='bedok'||id==='kembangan'||id==='kallang'||id==='tampines'||id==='woodlands') {

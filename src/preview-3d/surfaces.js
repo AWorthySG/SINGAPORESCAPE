@@ -4,6 +4,8 @@
 export const finish = Object.freeze({
   skin:1, cloth:2, leather:3, metal:4, wood:5, fur:6, feather:7, scale:8,
   wet:9, crystal:10, horn:11, stone:12, leaf:13, paper:14, matte:15, hair:16,
+  render:17, glazing:18, tile:19, zinc:20, masonry:21, timber:22, bark:23,
+  foliage:24, mineral:25, bronze:26, cane:27, earth:28, glaze:29, pool:30,
 });
 
 // All the drawing callbacks, including rigid parts inside an animated pose,
@@ -27,7 +29,12 @@ const clamp=n=>n<0?0:n>1023?1023:n|0;
 // Preserve local coordinates before the joint, pose and camera transforms.
 // One 32-bit word per vertex, only on meshes which carry a finish.
 export function grain(kind,x,y,z){
-  return kind | (clamp(512.5+(x+.547*z)*144)<<8) | (clamp(512.5+(y-.379*z)*144)<<18);
+  // Sloped roofing uses its plan projection. Vertical joinery uses height,
+  // so mortar lines and horizontal highlights meet around the corners.
+  const roof=kind===19||kind===20||kind===28||kind===30;
+  const wall=kind===18||kind>=21&&kind<=23||kind===27;
+  const u=roof?x:wall?x+.89*z:x+.547*z,v=roof?z:wall?y:y-.379*z;
+  return kind | (clamp(512.5+u*144)<<8) | (clamp(512.5+v*144)<<18);
 }
 
 // Move the packed finish to the GPU without using an extra vertex attribute

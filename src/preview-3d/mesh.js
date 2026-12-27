@@ -19,7 +19,7 @@ export class Mesh {
   }
   reset() {
     this.count = 0; this.level = 0; this.mat = identity; this.paint = undefined;
-    this.marked=false;this.material=0;this.swatches=null;
+    this.marked=false;this.material=0;this.swatches=null;this.site=null;
   }
   get litBuffer(){return paintedStream(this);}
   copy(){
@@ -118,7 +118,7 @@ export class Mesh {
   // to the next ring, and optional depth, front dip and lateral offset.
   // Bevels keep separate normals at hard folds, domes blend across rows.
   lathe(rows,n=20,smooth=false,gradient=false) {
-    if (this.coarse&&n>10) n=Math.min(n,this.coarse===2?10:16);
+    if (this.coarse&&n>10) n=Math.min(n,this.coarse===2?10:this.site&&smooth?24:16);
     else if(this.material&&smooth&&n>=10&&n<28){
       let breadth=0;
       for(const row of rows)breadth=Math.max(breadth,row[1],row[2]);
@@ -223,7 +223,7 @@ export class Mesh {
   block(x,y,z,w,h,d,col,r=.035) {
     if(this.coarse===2||this.coarse&&Math.min(w,h,d)<.045)return this.box(x,y,z,w,h,d,col);
     r=Math.min(r,w*.48,h*.48,d*.48);
-    if(this.material&&!this.coarse&&r>=.007&&Math.max(w,h,d)>.089)
+    if((this.site||this.material&&!this.coarse)&&r>=.007&&Math.max(w,h,d)>.089)
       return rounded(this,x,y,z,w,h,d,col,r);
     const u=w*.5,v=h*.5,k=d*.5;
     const corners=[[-1,1],[1,1],[1,-1],[-1,-1]];
@@ -266,7 +266,14 @@ export class Mesh {
     this.tri(a,b,c,col); this.tri(a,c,d,col);
   }
   box(x,y,z,w,h,d,col) {
-    if(this.material&&!this.coarse&&Math.min(w,h,d)>.032&&Math.max(w,h,d)>.1)
+    // Bevel substantial plinths, posts and lintels. Window decals and
+    // individual roof tiles keep their original twelve triangles.
+    if(this.site&&this.coarse!==2){
+      const small=Math.min(w,h,d),long=Math.max(w,h,d);
+      if(small>.07&&long>.3&&w+h+d-long-small>.16)
+        return rounded(this,x,y,z,w,h,d,col,Math.min(.034,small*.19,long*.036));
+    }
+    if(!this.site&&this.material&&!this.coarse&&Math.min(w,h,d)>.032&&Math.max(w,h,d)>.1)
       return rounded(this,x,y,z,w,h,d,col,Math.min(.045,Math.min(w,h,d)*.235));
     const l=x-w/2, r=x+w/2, b=y-h/2, t=y+h/2, f=z+d/2, k=z-d/2;
     const a=[l,b,f], e=[r,b,f], g=[r,t,f], i=[l,t,f], j=[l,b,k], o=[r,b,k], p=[r,t,k], u=[l,t,k];

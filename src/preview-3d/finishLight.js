@@ -6,7 +6,11 @@ export const finishVertex=`
   void unpackPaint(){
     if(colour.a<.5){
       paint=colour.rgb;
-      grain=vec3(position.x+.547*position.z,position.y-.379*position.z,floor(.5+255.*colour.a));
+      float id=floor(.5+255.*colour.a);
+      vec2 uv=vec2(position.x+.547*position.z,position.y-.379*position.z);
+      if(id==19.||id==20.||id==28.||id==30.)uv=position.xz;
+      else if(id==18.||(id>=21.&&id<=23.)||id==27.)uv=vec2(position.x+.89*position.z,position.y);
+      grain=vec3(uv,id);
     }else{
       vec3 code=floor(colour.rgb*.5+.0625);
       paint=colour.rgb-2.*code;
@@ -39,7 +43,70 @@ export const finishFragment=`
     // have a unit view vector. Distant crowds only need the broad shading.
     float closeup=1.-smoothstep(3.5,10.4,length(view));
     vec2 p=grain.xy;
-    if(kind<1.5){
+    if(kind>16.5){
+      // A street is normally seen from further away than a portrait.
+      // Lose the fine grain first. Broad reflections follow the orbit.
+      float detail=1.-smoothstep(6.,18.,length(view));
+      float wash=sin(13.7*p.x+8.3*p.y)*sin(16.3*p.y-5.1*p.x);
+      if(kind<17.5){
+        // Sun-warmed stucco. Irregular patches of lime and sand.
+        base*=1.038+.028*wash+.037*detail*sin(79.*p.y+6.*wash)*sin(118.*p.x);
+        base+=sun*.034*soft;
+      }else if(kind<18.5){
+        // Recessed glazing, dark inside and blue daylight on the surface.
+        float cloud=smoothstep(-.38,.68,horizon+.17*wash+.3*sin(4.2*p.y));
+        float band=abs(fract(.85*p.x-.69*p.y+.14*reflection.x)-.5);
+        float streak=1.-smoothstep(.038,.095,band);
+        base=base*mix(.72,.96,cloud)+blue*(.178*cloud+.127*velvet+.124*strip);
+        base+=blue*(.125*streak*detail+.084*gleam)+sun*(.106*soft+.466*hard);
+      }else if(kind<19.5){
+        // Rounded clay pan tiles with a staggered lap at the foot.
+        float row=p.y*6.;
+        float roll=sin(55.*p.x+.37*floor(row));
+        float edge=abs(fract(row+.041*roll)-.5);
+        float lip=smoothstep(.405,.499,edge);
+        base*=1.+.038*wash+detail*(.113*roll-.206*lip);
+        base+=sun*(.087*soft+.072*hard+.039*detail*max(0.,roll));
+      }else if(kind<20.5){
+        float rib=1.-smoothstep(.025,.104,abs(fract(6.4*p.x)-.5));
+        base=base*(.945+detail*(.13*rib+.029*wash))+blue*(.047*sky+.056*strip);
+        base+=sun*(.121*soft+.203*hard);
+      }else if(kind<21.5){
+        float row=p.y*7.5;
+        vec2 joint=abs(fract(vec2(p.x*3.8+.5*mod(floor(row),2.),row))-.5);
+        float mortar=smoothstep(.429,.491,max(joint.x,joint.y));
+        base*=1.+.056*wash-.148*detail*mortar;
+        base+=sun*(.042*soft+.054*detail*mortar);
+      }else if(kind<23.5){
+        float bark=step(22.5,kind);
+        float f=p.x*49.+2.7*sin(6.*p.y+7.*p.x)+.85*wash;
+        float grainLine=sin(f)+.37*sin(3.4*f+17.*p.y);
+        base*=1.+.054*wash+detail*(.073+.039*bark)*grainLine;
+        base+=sun*(.071-.047*bark)*soft;
+      }else if(kind<24.5){
+        base*=1.+.055*wash+.047*detail*sin(p.x*74.+wash)*sin(86.*p.y);
+        base+=paint*(.137*bounce+.082*warm+.044*velvet)+sun*(.057*soft+.033*hard);
+      }else if(kind<25.5){
+        float fault=sin(44.*p.y+13.*p.x+1.65*wash);
+        base*=1.+.058*wash+detail*(.049*fault+.048*sin(118.*p.x)*sin(87.*p.y));
+        base+=blue*(.053*soft+.079*hard);
+      }else if(kind<26.5){
+        base*=.849+.13*sky+.057*wash;
+        base+=mix(paint,sun,.58)*(.197*strip+.212*soft+.484*hard)+blue*.081*velvet;
+      }else if(kind<27.5){
+        float weave=sin(89.*p.x)*sin(99.*p.y);
+        base*=1.+.125*detail*weave+.034*wash;
+        base+=sun*.053*soft;
+      }else if(kind<28.5){
+        base*=.953+.106*wash+.083*detail*sin(71.*p.x+wash)*sin(66.*p.y);
+      }else if(kind<29.5){
+        base*=1.+.031*wash;
+        base+=blue*(.102*strip+.074*velvet)+sun*(.106*soft+.308*hard);
+      }else{
+        base*=.934+.08*wash;
+        base+=blue*(.16*sky+.12*strip+.086*velvet)+sun*(.21*soft+.37*hard);
+      }
+    }else if(kind<1.5){
       // Skin. Warm light travels through the cheek beyond the terminator.
       base+=paint*(vec3(.129,.054,.018)*warm+.046)+sun*(.056*soft+.021*hard);
     }else if(kind<2.5){

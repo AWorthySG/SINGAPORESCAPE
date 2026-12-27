@@ -1,74 +1,142 @@
-import { shade, sides, steel, navy, glass, gold, cream, white, jade, blossom } from '../ports/masonry.js';
+import { shade, sides, steel, navy, glass, gold, cream, white, jade, blossom, rosette } from '../ports/masonry.js';
+import { finish as F, surface } from '../../preview-3d/surfaces.js';
+import { courses, mix, windowLight } from '../../preview-3d/carpentry.js';
 
-// Profiles are cross sections of the canopy. Loft the ridge across both
-// platforms, closing the end caps and adding soffit lights and a fascia.
 function height(style,u,v) {
-  const a=Math.abs(u);
-  const arch=Math.sqrt(Math.max(0,1-u*u));
+  const a=Math.abs(u),arch=Math.sqrt(Math.max(0,1-u*u));
   switch(style) {
     case 'barrel': return .443*arch-.033*v;
     case 'wave': return .21+.166*Math.cos(5*u+.616*v)+.049*v;
     case 'gable': return .462*(1-a);
     case 'wing': return .407*a*a+.041*(1-v);
     case 'arch': return .608*arch;
-    case 'sail': return .443*(1-u)*.5+.283*v*u+.136*Math.cos(2.171*v);
+    case 'sail': return .17+.155*(1-u)+.178*v*u+.09*Math.cos(1.57*v);
     case 'slope': return .266+.241*u-.035*v;
     case 'folded': return .316*(1-Math.abs(2*a-1));
     case 'green': return .113*(1-a*a);
     default: return .037;
   }
 }
+
+// Flat roofs still have a fall towards a drain, metal coping, inset seams
+// and a dark reveal between the cantilever and the passenger hall.
+function flat(m,p,y,w,d,tone) {
+  const r=Math.min(.153,.16*d),edge=mix(tone,0x23334a,.45);
+  const cap=p.has('steel')?0xaec1ca:mix(tone,cream,.54);
+  surface(m,F.zinc,()=>courses(m,0,0,[
+    [y-.124,w-.19,d-.123,r*.67,navy],[y-.071,w-.025,d-.034,r,edge],
+    [y+.014,w,d,r,cap],[y+.046,w-.018,d-.018,r,tone],
+    [y+.051,w-.102,d-.108,r*.83,tone],
+  ],p.lod?1:3));
+  if(p.lod)return;
+  for(const s of sides){
+    m.box(0,y-.04,d*.499*s,w-r*2,.021,.028,s>0?0xffdf94:cap);
+    m.box(0,y+.06,(d*.5-.096)*s,w-r*2,.019,.032,edge);
+  }
+  const n=Math.max(4,Math.ceil(w/.267));
+  for(let i=1;i<n;i++) {
+    const x=w*(i/n-.5);
+    m.box(x,y+.059,0,.017,.019,d-.203,mix(tone,white,.33));
+  }
+  if(p.has('vents')&&w>1.8){
+    const x=-.24*w;
+    courses(m,x,-.109,[[y+.048,.68,.39,.06,edge],[y+.18,.594,.315,.04,steel]],2);
+    for(let i=-2;i<=2;i++)m.box(x+i*.105,y+.193,-.11,.066,.027,.281,navy);
+  }
+}
+function lantern(m,y,w,d,lod) {
+  // A low rolled glass lantern in place of an opaque rooftop box.
+  const n=lod?4:8,pt=(i,s)=>{
+    const a=(i/n-.5)*2;
+    return [w*.306*a,y+.075+.19*Math.sqrt(1-a*a),d*.24*s];
+  };
+  for(let i=0;i<n;i++){
+    surface(m,F.glazing,()=>m.quad(pt(i,-1),pt(i,1),pt(i+1,1),pt(i+1,-1),i%2?0x69bece:glass));
+    for(const s of sides){
+      m.tri(pt(i,s),pt(i+1,s),[0,y+.072,s*d*.24],navy);
+      if(!lod)m.rod(...pt(i,s),...pt(i+1,s),.015,white,5);
+    }
+    if(!lod&&i%2===0)m.rod(...pt(i,-1),...pt(i,1),.013,cream,5);
+  }
+  m.box(0,y+.061,0,.644*w,.06,.52*d,steel);
+}
+
 export function canopy(m,p,y,w,d,style=p.roof,tone=p.top) {
   const {lod,has}=p;
-  const trim=shade(tone,.7);
+  const trim=shade(tone,.67),lip=mix(tone,white,.59);
+  if(style==='flat'){
+    flat(m,p,y,w,d,tone);
+    if(has('skylight')&&d>.8)lantern(m,y,w,d,lod);
+    return;
+  }
   if(style==='dome') {
-    m.lathe([[y-.121,0,0,navy],[y-.054,w*.493,d*.498,trim],[y+.01,w*.501,d*.5,tone],
-      [y+.066,w*.491,d*.481,tone],[y+.297,w*.347,d*.36,shade(tone,1.254)],
-      [y+.443,w*.147,d*.159,glass],[y+.456,0,0]],lod?12:24,true);
-    for(const a of sides) m.rod(w*.37*a,y,.087,0,y+.359,.087,.031,cream,6);
+    surface(m,F.zinc,()=>m.lathe([[y-.121,0,0,navy],[y-.054,w*.493,d*.498,trim],[y+.01,w*.501,d*.5,tone],
+      [y+.066,w*.491,d*.481,tone],[y+.221,w*.418,d*.411,tone],[y+.297,w*.347,d*.36,lip],
+      [y+.398,w*.247,d*.245,tone],[y+.443,w*.147,d*.159,glass],[y+.456,0,0]],lod?12:26,true));
+    if(!lod)for(let j=0;j<8;j++){
+      const a=j*Math.PI/4,x=.5*w*Math.cos(a),z=.5*d*Math.sin(a);
+      m.curve([[x,y+.04,z,.012,cream],[x*.852,y+.224,z*.852,.016],
+        [x*.53,y+.395,z*.53,.012],[x*.28,y+.454,z*.28,.009]],5);
+    }
     return;
   }
   if(style==='stepped') {
     for(let i=0;i<3;i++){
-      m.box(0,y+.142*i-.027,0,w-i*.443,.151,d-i*.289,tone);
-      m.box(0,y+.14*i,0,w-i*.443+.064,.051,d-i*.289+.045,white);
+      const a=w-i*.431,b=d-i*.277,t=y+.143*i;
+      courses(m,0,0,[[t-.119,a-.151,b-.117,.051,trim],[t-.03,a-.133,b-.105,.069,tone],
+        [t+.021,a,b,.102,lip],[t+.042,a-.037,b-.037,.086,tone]],2);
+      if(!lod){
+        windowLight(m,0,t-.069,b*.5-.049,a-.301,.062,glass);
+        for(let j=-2;j<=2;j++)m.box(j*(a-.35)*.25,t-.072,b*.5-.043,.026,.092,.026,tone);
+      }
     }
     return;
   }
-  const steps=style==='flat'||style==='slope'?2:style==='gable'?2:style==='folded'?4:lod?8:16;
+  // Loft a double-skinned roof. The thinner folded lip rolls under the
+  // eaves, with seams running right down to the gutter on the sloped ends.
+  const steps=style==='slope'?6:style==='gable'?8:style==='folded'?8:lod?8:18;
   const rows=style==='wave'||style==='sail'?5:1;
-  const pt=(i,j,v=0)=>{
+  const pt=(i,j,v=0,inset=0)=>{
     const a=i*2/steps-1,b=j*2/rows-1;
     const sweep=style==='wing'?1-.114*b:1;
-    return [a*w*.5*sweep,y+height(style,a,b)+v,d*b*.5];
+    return [a*(w*.5-inset)*sweep,y+height(style,a,b)+v,(d*.5-inset)*b];
   };
+  const cap=has('steel')?white:lip;
+  const open=p.kind==='viaduct'||p.kind==='cutting'||d<.8;
+  const foot=a=>[a[0],y-.184,a[2]];
   for(let i=0;i<steps;i++){
     for(let j=0;j<rows;j++){
-      const skylight=has('skylight')&&i>=steps*.251&&i<steps*.75;
-      m.quad(pt(i,j),pt(i,j+1),pt(i+1,j+1),pt(i+1,j),skylight?0x74c5d2:i%3?tone:shade(tone,1.093));
-      m.quad(pt(i,j,-.121),pt(i+1,j,-.121),pt(i+1,j+1,-.121),pt(i,j+1,-.121),trim);
-      if(!lod&&steps>=8&&i%2===0)m.rod(...pt(i,j,.01),...pt(i,j+1,.01),.021,has('steel')?steel:cream,5);
-      for(const k of [0,steps])if(i===0)m.quad(pt(k,j),pt(k,j,-.121),pt(k,j+1,-.121),pt(k,j+1),trim);
+      const skylight=has('skylight')&&i>=steps*.285&&i<steps*.715;
+      const roof=skylight?i%2?0x74c5d2:0x639fb8:i%3?tone:shade(tone,1.06);
+      surface(m,skylight?F.glazing:F.zinc,()=>m.quad(pt(i,j),pt(i,j+1),pt(i+1,j+1),pt(i+1,j),roof));
+      m.quad(pt(i,j,-.097,.039),pt(i+1,j,-.097,.039),pt(i+1,j+1,-.097,.039),pt(i,j+1,-.097,.039),trim);
+      if(!lod&&i%2===0)m.rod(...pt(i,j,.006),...pt(i,j+1,.006),.014,cap,5);
+      if(!i)for(const k of [0,steps]){
+        m.quad(pt(k,j),pt(k,j,-.097,.039),pt(k,j+1,-.097,.039),pt(k,j+1),trim);
+        const a=pt(k,j,-.091,.101),b=pt(k,j+1,-.091,.101);
+        if(!open){
+          m.quad(foot(a),foot(b),b,a,trim);
+          if(!lod)m.rod(...foot(a),...foot(b),.018,cap,4);
+        }
+      }
     }
     for(const k of [0,rows]){
-      m.quad(pt(i,k),pt(i,k,-.122),pt(i+1,k,-.122),pt(i+1,k),trim);
-      if(!lod||steps<4)m.rod(...pt(i,k,-.032),...pt(i+1,k,-.032),.024,has('steel')?white:shade(tone,1.489),5);
-      if(!lod&&k===rows)m.rod(...pt(i,k,-.11),...pt(i+1,k,-.11),.018,0xffd785,5);
+      m.quad(pt(i,k),pt(i,k,-.055),pt(i+1,k,-.055),pt(i+1,k),trim);
+      m.quad(pt(i,k,-.055),pt(i,k,-.097,.039),pt(i+1,k,-.097,.039),pt(i+1,k,-.055),cap);
+      if(!lod&&k===rows)m.rod(...pt(i,k,-.011),...pt(i+1,k,-.011),.013,cap,4);
+      // A lightweight clerestory closes the gap between a lifting roof
+      // and a horizontal wall. Keep the platforms beneath it open.
+      if(open)continue;
+      const a=pt(i,k,-.091,.101),b=pt(i+1,k,-.091,.101);
+      surface(m,F.glazing,()=>m.quad(foot(a),foot(b),b,a,i%2?0x4993a4:0x375c76));
+      if(!lod&&i%2===0)m.rod(...foot(a),...a,.016,cap,4);
     }
   }
-  if(style==='flat'||style==='slope') {
-    for(let j=-4;j<=4;j++){
-      const x=w*.095*j;
-      const h=y+height(style,j*.19,0);
-      if(!lod)m.rod(x,h+.011,-.471*d,x,h+.023,.473*d,.018,has('steel')?steel:shade(tone,1.39),5);
-    }
-  }
-  if(style==='green') for(let j=-3;j<=3;j++){
-    m.ellipsoid(j*.377,y+.105,.094,.357,.201,.46,j%2?0x61a442:jade,8,4);
-    if(j%2===1) blossom(m,j*.377,y+.25,.094,.137,gold);
-  }
-  if(has('skylight')&&steps<=2) {
-    m.block(0,y+.17,0,w*.593,.266,d*.466,glass,.038);
-    for(let j=-1;j<=1;j++)m.box(j*w*.211,y+.306,0,.031,.041,d*.475,white);
+  if(style==='green')for(let j=-3;j<=3;j++){
+    const x=j*.342,v=y+.088-x*x*.057;
+    m.ellipsoid(x,v,.004,.321,.134,.446,j%2?0x61a442:jade,7,4);
+    if(lod)continue;
+    for(const s of sides)rosette(m,x,v+.067,.25*s,.225,j%2?0x97bc3d:0x519648,5,.58,.31);
+    if(j%2)blossom(m,x,v+.161,.27,.073,gold);
   }
 }

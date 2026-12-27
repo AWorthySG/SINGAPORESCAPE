@@ -49,7 +49,40 @@ export function surfaceLight(out,tag,x,y,z,fwd,key,fall,rim,spec,r,g,b){
       shine=.081*soft+.391*hard+.449*hard*hard*hard;break;
     case 11:shine=.067*soft+.157*hard;blue=.044*strip;break;
     case 13:colour=.123*bounce+.103*warm;shine=.077*soft+.087*hard;break;
-    case 14:colour=.073;shine=.018*soft;
+    case 14:colour=.073;shine=.018*soft;break;
+    default: {
+      // The CPU gallery samples broad colour breaks at vertices. Thin
+      // mortar and grain detail fade sooner here than in the WebGL view.
+      const wash=Math.sin(13.7*u+8.3*v)*Math.sin(16.3*v-5.1*u);
+      switch(kind) {
+        case 17:grain+=.038+.028*wash;shine=.034*soft;break;
+        case 18:{
+          const cloud=smooth(-.38,.68,horizon+.17*wash+.3*Math.sin(4.2*v));
+          grain=.72+.24*cloud;
+          blue=.178*cloud+.127*velvet+.124*strip+.084*gleam;
+          shine=.106*soft+.466*hard;break;
+        }
+        case 19:grain+=.038*wash+.057*Math.sin(55*u);shine=.087*soft+.072*hard;break;
+        case 20:grain=.945+.029*wash;blue=.047*sky+.056*strip;shine=.121*soft+.203*hard;break;
+        case 21:grain+=.056*wash;shine=.042*soft;break;
+        case 22:case 23:{
+          const f=u*49+2.7*Math.sin(6*v+u*7)+.85*wash;
+          grain+=.054*wash+(kind===22?.06:.095)*Math.sin(f);
+          shine=(kind===22?.071:.024)*soft;break;
+        }
+        case 24:grain+=.055*wash;colour=.137*bounce+.082*warm+.044*velvet;shine=.057*soft+.033*hard;break;
+        case 25:grain+=.058*wash+.029*Math.sin(44*v+13*u+1.65*wash);blue=.053*soft+.079*hard;break;
+        case 26:{
+          grain=.849+.13*sky+.057*wash;
+          const k=.197*strip+.212*soft+.484*hard;
+          shine=.58*k;colour=.42*k;blue=.081*velvet;break;
+        }
+        case 27:grain+=.04*Math.sin(89*u)*Math.sin(99*v)+.034*wash;shine=.053*soft;break;
+        case 28:grain=.953+.106*wash;break;
+        case 29:grain+=.031*wash;blue=.102*strip+.074*velvet;shine=.106*soft+.308*hard;break;
+        case 30:grain=.934+.08*wash;blue=.16*sky+.12*strip+.086*velvet;shine=.21*soft+.37*hard;break;
+      }
+    }
   }
   const line=.233*rim+.182*(1-smooth(.035,.24,1-fall)),cover=255*(1-line);
   out[3]=line*28.31+pearl(R*grain+r*colour+shine+.68*blue,.162)*cover;

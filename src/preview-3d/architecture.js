@@ -1,5 +1,9 @@
 // Kampong Glam street kit. Fronts face +Z and the origin is the centre
 // of the ground footprint. Keep the trim in the static, opaque mesh.
+import { canvasShade, courses, windowLight } from './carpentry.js';
+import { finish as F, surface } from './surfaces.js';
+import { pitched } from './roofing.js';
+
 const ink = 0x263147, recess = 0x203245, cornice = 0xd39b67, plaster = 0xffecc4;
 const ivory = 0xfff6da, teak = 0x703c32, wood = 0xb76a40, brass = 0xc57724;
 const gold = 0xffbb32, glint = 0xffe994, jade = 0x176261, glass = 0x4d9da5;
@@ -52,12 +56,25 @@ function turn(m, rings, n) {
 }
 
 function cupola(m, divisions) {
-  turn(m, [
-    [0, .82, ink], [.08, .85, 0x162c37], [.17, .85, brass], [.21, .83, 0xe89219],
-    [.36, .94, 0xf7a418], [.58, 1, 0xffb721], [.78, .99, gold], [.98, .9, gold],
-    [1.18, .73, 0xffc231], [1.36, .49, 0xffc442], [1.53, .19, gold], [1.67, .055, brass],
-    [1.78, .041, gold], [1.87, 0],
-  ], divisions);
+  const rings=[
+    [0,.82,ink],[.08,.85,0x162c37],[.17,.85,brass],[.21,.83,0xe89219],
+    [.36,.94,0xf7a418],[.58,1,0xffb721],[.78,.99,gold],[.98,.9,gold],
+    [1.18,.73,0xffc231],[1.36,.49,0xffc442],[1.53,.19,gold],[1.67,.055,brass],
+    [1.78,.041,gold],[1.87,0]
+  ];
+  surface(m,F.bronze,()=>m.lathe(rings.map(([h,r,c])=>[h,r,r,c]),divisions,true,true));
+  if(divisions<20||m.coarse===2)return;
+  // Seams of the gilded panels narrow towards the finial. The small
+  // minaret caps keep the same smooth silhouette without those fine lines.
+  const pt=(row,t)=>[(row[1]+.006)*Math.sin(t),row[0],(row[1]+.006)*Math.cos(t)];
+  for(let j=0;j<12;j++){
+    const a=j*PI/6;
+    for(let k=3;k<11;k++){
+      const u=rings[k],v=rings[k+1];
+      m.quad(pt(u,a),pt(u,a+.012),pt(v,a+.012),pt(v,a),0xfcdf73);
+    }
+    m.group(0,0,0,a,()=>panel(m,0,.112,.851,.041,.056,0x537786));
+  }
 }
 
 // The gilt crescent has an open centre and a narrow edge visible in profile.
@@ -111,13 +128,21 @@ function prayerBay(m, width, count) {
 // Inspired by the black glass band below Sultan Mosque's golden dome,
 // its four octagonal towers, deep green doors and tall central portico.
 export function mosque(m) {
-  m.box(0, .10, 0, 9.96, .20, 5.98, 0xb87b56);
-  m.box(0, .25, 0, 9.78, .13, 5.79, 0xffdb9e);
+  courses(m,0,0,[[0,9.89,5.982,.43,0xb87b56],[.158,9.934,5.976,.462,cornice],
+    [.238,9.811,5.863,.41,0xffdb9e],[.316,9.74,5.786,.398,plaster]]);
+  for(let j=0;j<3;j++)m.box(0,.258-j*.093,2.923+j*.128,2.34+j*.176,.12,.181,ivory);
   m.box(0, 1.8, 0, 8.46, 3.02, 4.32, plaster);
   m.box(0, .48, 0, 8.65, .34, 4.43, cornice);
   m.box(0, 3.08, 0, 8.67, .19, 4.53, 0xb4774c);
   m.box(0, 3.24, 0, 8.92, .15, 4.71, ivory);
   m.box(0, 3.36, 0, 8.82, .12, 4.64, 0x38766d);
+  if(m.coarse!==2)for(const d of [-1,1]){
+    for(let i=-6;i<=6;i++)m.box(i*.563,3.44,2.221*d,.413,.195,.113,ivory);
+    for(let i=-2;i<=2;i++)m.box(4.287*d,3.44,i*.535,.103,.195,.397,ivory);
+    for(let i=1;i<=4;i++){
+      m.rod(1.752*d,3.438-i*.012,i*.397,3.778*d,3.438,i*.397,.021,0x71ab8c,5);
+    }
+  }
   for (const side of [-1, 1]) {
     for (const end of [-1, 1]) {
       m.group(side * 4.18, 0, end * 2.01, 0, () => minaret(m));
@@ -173,30 +198,15 @@ const fronts = [
 
 // Shallow, overlapping courses of pantiles with lit lips and deep eaves.
 function tileRoof(m, width, depth, y, rise, clay) {
-  const half = width * .5, run = depth * .5;
-  for (const end of [-1, 1]) {
-    m.tri([end * half, y - .02, -end * run], [end * half, y + rise, 0], [end * half, y - .02, end * run], plaster);
-    m.group(0, y, 0, end === 1 ? 0 : PI, () => {
-      m.box(0, -.052, run - .082, width, .15, .16, teak);
-      m.box(0, -.083, run - .017, width, .037, .05, 0xec924e);
-      const rows = Math.max(2, Math.round(run * 2.5));
-      for (let j = 0; j < rows; j++) {
-        const z = run * j / rows, next = run * (j + 1) / rows;
-        const upper = rise * (1 - j / rows), lower = rise * (1 - (j + 1) / rows);
-        m.quad([-half, lower, next], [half, lower, next], [half, upper, z], [-half, upper, z], clay);
-        m.quad([-half, lower + .002, next], [half, lower + .002, next],
-          [half, lower + .025, next - .045], [-half, lower + .025, next - .045], 0xde8053);
-      }
-      const ribs = Math.round(width * 3.5);
-      for (let i = 0; i < ribs; i++) {
-        const x = width * ((i + .5) / ribs - .5);
-        const a = [x, .036, run], b = [x, rise + .036, 0];
-        m.quad([x - .036, 0, run], a, b, [x - .036, rise, 0], 0xe98b5e);
-        m.quad(a, [x + .036, 0, run], [x + .036, rise, 0], b, 0x994534);
-      }
-    });
+  pitched(m,y,width,depth,rise,clay,0xa6442f,0,m.coarse===2);
+  for(const s of [-1,1]){
+    m.tri([s*(width*.5+.004),y,-depth*.497],[s*(width*.5+.004),y+rise-.033,0],
+      [s*(width*.5+.004),y,depth*.497],plaster);
+    m.box(0,y-.071,s*(depth*.5-.074),width,.16,.126,teak);
+    if(m.coarse===2)continue;
+    m.rod(-.502*width,y-.075,s*depth*.5,.502*width,y-.075,s*depth*.5,.043,0xd07646,8);
+    for(const d of [-1,1])m.rod(s*width*.504,y+.018,d*depth*.5,s*width*.504,y+rise+.01,0,.066,0xcb6239,8);
   }
-  m.rod(-half, y + rise, 0, half, y + rise, 0, .084, 0xd07247, 8);
 }
 
 function fanlight(m, x, shutter, trim) {
@@ -226,15 +236,7 @@ function lantern(m, x, y, z, colour) {
 }
 
 function canopy(m, width, z, overhang, y, drop, colour, stripes) {
-  const step = width / stripes;
-  for (let i = 0; i < stripes; i++) {
-    const l = i * step - width / 2, r = l + step, edge = z + overhang;
-    const c = i % 2 ? ivory : colour;
-    m.quad([l, y, edge], [r, y, edge], [r, y + drop, z], [l, y + drop, z], c);
-    panel(m, l + step * .5, y - .054, edge, step, .108, c);
-    m.tri([l, y - .108, edge], [l + step * .5, y - .173, edge], [r, y - .108, edge], c);
-  }
-  m.box(0, y - .022, z + overhang - .061, width, .088, .121, teak);
+  canvasShade(m,0,y+drop,z,width,overhang,drop,stripes,colour,ivory,m.coarse===2);
 }
 
 // Put the bank coin on both sides of the hanging sign.
@@ -270,7 +272,7 @@ export function shophouse(m, variant = 0) {
     // Lit display windows with a top transom and panelled kickboard.
     const x = d * 1.061;
     panel(m, x, 1.037, 1.12, 1.016, 1.493, shutter);
-    panel(m, x, 1.127, 1.13, .844, .916, variant % 2 ? 0xffcc77 : glass);
+    windowLight(m, x, 1.127, 1.13, .844, .916, variant % 2 ? 0xffcc77 : glass);
     panel(m, x, 1.269, 1.14, .877, .052, teak);
     panel(m, x, 1.119, 1.15, .043, .917, teak);
     panel(m, x, .46, 1.13, .753, .183, trim);
@@ -282,6 +284,20 @@ export function shophouse(m, variant = 0) {
 
     // Side walls remain visible on the two ends of each row.
     m.group(d * 1.982, 0, 0, d * PI / 2, () => {
+      if(m.coarse!==2) {
+        const z=d*.415;
+        for(const k of [-1,1]){
+          const x=z+.721*k;
+          panel(m,x,1.139,.01,.963,1.146,ivory);
+          windowLight(m,x,1.163,.021,.82,.976,glass);
+          m.box(x,.601,.081,1.066,.141,.195,cornice);
+          m.box(x,1.41,.052,.807,.049,.062,ivory);
+          m.box(x,1.153,.056,.057,.97,.068,ivory);
+        }
+        m.curve([[d*1.832,.147,.09,.047,teak],[d*1.792,.427,.051,.041],
+          [d*1.792,3.609,.051,.042],[d*1.932,3.844,.084,.056]],7);
+        for(let i=-3;i<=3;i++)diamond(m,i*.483,2.042,.026,.082,i%2?shutter:gold);
+      }
       for (const sx of [-.94, .06, 1.06]) {
         panel(m, sx, 2.986, .005, .653, 1, plaster);
         panel(m, sx, 2.986, .013, .538, .872, shutter);
@@ -299,7 +315,22 @@ export function shophouse(m, variant = 0) {
       panel(m, x, 3.126, .041, .66, .051, ivory);
     }
   });
-  for (const x of [-1.055, 0, 1.055]) fanlight(m, x, shutter, trim);
+  for (const x of [-1.055, 0, 1.055]){
+    fanlight(m,x,shutter,trim);
+    if(m.coarse===2)continue;
+    for(let j=-2;j<=2;j++){
+      diamond(m,x+j*.176,2.041,2.013,.063,j%2?shutter:gold);
+      const t=j*.462;
+      m.rod(x,3.226,1.927,x+.358*Math.sin(t),3.226+.337*Math.cos(t),1.92,.013,ivory,5);
+    }
+    if((x===0)===(variant%2===0)){
+      m.box(x,2.419,2.02,.919,.117,.212,cornice);
+      for(let j=-2;j<=2;j++){
+        m.ellipsoid(x+j*.153,2.52,2.031,.129,.071,.089,j%2?0x689746:0x397656,6,3);
+        m.ellipsoid(x+j*.16,2.58,2.085,.054,.051,.054,j%2?0xff767e:0xffc43c,5,3);
+      }
+    }
+  }
   if (variant % 2) canopy(m, 3.134, 1.146, .887, 1.695, .244, trim, 11);
   else {
     m.box(0, 1.819, 1.741, 2.612, .302, .11, shutter);

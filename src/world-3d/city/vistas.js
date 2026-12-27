@@ -5,6 +5,7 @@ import { base,bead,blossom,brass,brick,cedar,clay,cream,corners,
   rosette,sand,sea,sides,slate,stairs,steel,stone,tau,teak,white,wood } from '../ports/masonry.js';
 import { rail } from '../ports/trade.js';
 
+import { landscape } from '../../preview-3d/landscape.js';
 import { dock,piles,ripple,container } from './shore.js';
 import { letters } from './letters.js';
 import { street } from './street.js';
@@ -242,10 +243,10 @@ export function vista(o,lod) {
   const key=o.art?.startsWith('obj-region-')&&o.art.slice(11);
   if(key&&vistaModels[key]) {
     const [bake,w,h]=vistaModels[key];
-    return [m=>bake(m,lod),w,h,1,'vista/'+key+'/'+Number(lod)];
+    return [m=>landscape(m,'town',()=>bake(m,lod)),w,h,1,'vista/'+key+'/'+Number(lod)];
   }
   if(o.scene) {
     const style=[o.scene,!!o.mounted,!!o.complete,!!o.ward,+lod].join('/');
-    return [m=>errand(m,o,lod),1.362,o.scene==='rift-fixture'?1.618:1.255,1,style];
+    return [m=>landscape(m,'town',()=>errand(m,o,lod)),1.362,o.scene==='rift-fixture'?1.618:1.255,1,style];
   }
 }

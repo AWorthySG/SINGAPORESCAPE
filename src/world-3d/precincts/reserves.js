@@ -1,5 +1,7 @@
 import { sides,tau,base,stone,steel,plaster,cream,white,brick,clay,navy,teak,wood,cedar,
   jade,sea,gold,brass,red,slate,glass,bead,blossom,rosette,roof,pillar,stairs,loop,plank } from '../ports/masonry.js';
+import { surface, finish as F } from '../../preview-3d/surfaces.js';
+import { mix } from '../../preview-3d/carpentry.js';
 import { rail } from '../ports/trade.js';
 import { dock,ripple } from '../city/shore.js';
 import { bank,cottage,boardwalk } from '../city/vistas.js';
@@ -141,15 +143,45 @@ function tower(m,lod) {
 }
 function fort(m,lod){
   green(m,lod);
-  for(let j=0;j<7;j++)m.group(0,0,0,j*.373-1.111,()=>{
-    for(let k=0;k<3;k++)m.box(0,.193+.224*k,-1.113,.429,.207,.351,k%2?wood:brick);
-    m.box(0,.864,-1.113,.447,.103,.411,plaster);
+  // Exposed remnant of Fort Tanjong Katong. Stagger the brick joints
+  // around the gun emplacement, then let the broken ends step into turf.
+  const p=(a,r,y)=>[Math.sin(a)*r,y,-Math.cos(a)*r];
+  function course(start,end,y,h,depth,tint,top){
+    const i=1.107-depth,o=1.107+depth,b=y+h;
+    m.quad(p(start,i,y),p(end,i,y),p(end,i,b),p(start,i,b),tint);
+    m.quad(p(start,o,y),p(start,o,b),p(end,o,b),p(end,o,y),tint);
+    m.quad(p(start,i,b),p(end,i,b),p(end,o,b),p(start,o,b),top);
+    for(const a of [start,end])m.quad(p(a,i,b),p(a,o,b),p(a,o,y),p(a,i,y),tint);
+  }
+  const count=lod?16:27,span=2.96/count;
+  surface(m,F.masonry,()=>{
+    for(let j=0;j<count;j++){
+      const a=span*j-1.48;
+      course(a,a+span,.108,.68,.153,0x874e3e,0x7b523c);
+      if(!lod)for(let row=0;row<7;row++){
+        const u=a+(row%2)*span*.5,b=.127+row*.095;
+        const c=mix(0x994630,clay,.448+.348*Math.sin(j*5.67+row*7.59));
+        course(u,u+span-.009,b,.086,.159+.012*Math.sin(j*5.361+row*3),c,c);
+      }
+      course(a+.004,a+span-.004,.784,.078,.193,0xb9896a,j%5?0xd6b48a:0xc7a77d);
+    }
   });
   for(const s of sides){
-    m.group(s*1.117,0,-.186,0,()=>{
-      for(let j=0;j<4;j++)m.box(0,.162+.11*j,.735-j*.214,.317,.315+.219*j,.231,brick);
+    m.group(s*1.096,0,-.07,0,()=>{
+      for(let j=0;j<5;j++){
+        const h=.78-.136*j;
+        m.block(0,h*.5+.06,.167*j,.315,h,.194,0xad5331,.038);
+        m.block(0,h+.069,.167*j,.352,.047,.193,0xdfb887,.019);
+        if(!lod)for(let k=0;k<4-j;k++)
+          m.box(0,.171+k*.139,.167*j,.322,.017,.197,0xd2976f);
+      }
     });
-    bank(m,.756*s,.314,.376,lod);
+    bank(m,.903*s,.451,.427,lod);
+    if(!lod)bank(m,s*.731,-.451,.235,lod);
+  }
+  if(!lod){
+    for(const x of [-.18,.18])m.rod(x,.046,.714,x,.325,.714,.028,slate,7);
+    m.group(0,.328,.711,0,()=>sign(m,0,0,0,.631,.279,'FORT',0x266364,brass),1,-.498);
   }
 }
 function urban(m,lod,terraces=false) {
