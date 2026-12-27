@@ -102,8 +102,16 @@ export function smile(m,hurt=0) {
 
 export function boots(m,stride,walking,bare=false,draw=null) {
   for (const d of sides) {
-    const z=d*stride*.176,step=Math.max(0,d*walking)*.122;
-    m.group(d*.158,.088+step,z+.046,d*.097,()=>{
+    const phase=Math.max(0,d*walking);
+    const gait=phase*.122;
+    const stance=m.stance;
+    const front=d===stance?.lead;
+    const pivot=front?0:stance?.pivot||0;
+    const roll=front?0:stance?.heel||0;
+    const z=d*stride*.176+(stance?.z||0)*(front?1:-.664);
+    const step=gait+(front?stance?.raise||0:roll*.115);
+    const pitch=-.245*phase*stride*d+roll;
+    m.group(d*(.158+(stance?.wide||0)),.088+step,z+.046,d*(.097+pivot),()=>{
       if(draw&&!bare)return draw(d);
       m.ellipsoid(0,-.026,0,.132,.06,.172,bare?0xca8959:ink,12,6);
       m.ellipsoid(0,.007,.004,.129,.081,.168,bare?skin:0xa65538,12,6);
@@ -112,6 +120,6 @@ export function boots(m,stride,walking,bare=false,draw=null) {
         m.frustum(0,.103,-.038,.114,.115,.031,brass,10);
         m.block(0,.07,.091,.087,.041,.026,gold,.008);
       }
-    },1,-step*.96);
+    },1,pitch);
   }
 }

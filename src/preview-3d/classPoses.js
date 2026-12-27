@@ -13,7 +13,7 @@ export { ease };
 // The same local +Z forward axis as the player. Shot effects start at the
 // muzzle, nocked arrowhead or crystal when the hands reach the release beat.
 export const releasePoint = { ...outlets,
-  archer: [.17,.97,1.35], ranger: [.17,1.02,1.49], pistoler: [-.31,.89,1.10],
+  archer: [-.147,.958,1.35], ranger: [-.147,.979,1.49], pistoler: [-.31,.89,1.10],
   sniper: [-.146,.9,1.76], wizard: [-.26,1.04,1.40], sorcerer: [-.22,.96,1.25],
 };
 const gold = 0xffbc3e, glint = 0xffed92, steel = 0x9cb9cf, silver = 0xe8f5ff;
@@ -128,8 +128,8 @@ function bow(m, {id,kit,skill,t,trim,stride,tuck,ready,active,hit,total}) {
   const hand = [-.472,.572,.204].map((v,i)=>v+((buff ? free : draw)[i]-v)*blend);
   hand[2] += .21*Math.sin(Math.PI*blend);
   const raising=buff?0:pull;
-  arm(m,1,[x,y,z],trim,[.511-.116*lift,.505+(rain?.535:.322)*lift,.219+.24*lift]);
-  arm(m,-1,hand,trim,[-.521+.073*raising,.457+.488*raising,.184+.177*raising]);
+  arm(m,1,[x,y,z],trim,[.511-(rain?.086:.32)*lift,.505+(rain?.535:.212)*lift,.219+.337*lift]);
+  arm(m,-1,hand,trim,[-.521-.036*raising,.457+(rain?.469:.434)*raising,.184-(rain?-.152:.067)*raising]);
   m.group(x,y,z,yaw,()=>archedBow(m,long,tension,nockY,string,kit?.pattern,
     !buff&&t>.177&&t<.53?arrowLength:0),1,pitch,tilt);
 }
@@ -180,7 +180,11 @@ function rifle(m, {t,skill,trim,tuck,stride,kit}) {
   const grip = hand(.183-.043*cycle,.096-.096*cycle);
   grip[0]-=.096*cycle;
   arm(m,-1,grip,trim);
-  arm(m,1,hand(.604,.121),trim);
+  // Cradle the fore-end under the stock with the elbow tucked in. Move
+  // the palm back along the rail as the rifle comes across the body.
+  const rest=hand(.564-.116*lift,.108);
+  rest[0]+=.053*lift;
+  arm(m,1,rest,trim,[.448-.126*lift,.404+.057*lift,.271+.171*lift]);
   m.group(x,y,z,yaw,()=>scopeRifle(m,kit?.pattern,cycle),1,pitch);
 }
 

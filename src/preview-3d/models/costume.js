@@ -303,7 +303,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
   });
   if(!look&&kit?.greaves)rigid(m,'hem/'+kit.greaves.id,part=>hem(part,kit.greaves));
   const fitted=!look&&kit?.helmPattern;
-  rigid(m,fitted?'hat/'+fitted.id:'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
+  m.group(0,0,0,-(motion.turn||0),()=>rigid(m,fitted?'hat/'+fitted.id:'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
     if(fitted)return part.group(0,1.302,0,0,()=>headpiece(part,fitted));
     if(look===7) {
       part.curve([[0,1.351,0,.304,cloth],[.045,1.553,0,.183,cloth],
@@ -315,7 +315,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
       hatTrim(part,id,palette);
     }
     metal(part,0,kit?.helm);
-  });
+  }));
   if (detail==='quiver'||aux?.quiver) backQuiver(m,id,{time,walk,...motion},aux?.quiver?aux:null,covered);
   if(aux?.box)fishingPack(m,aux,motion.stride||0,covered);
   if(!look&&kit?.pendant)wornPendant(m,kit.pendant,{time,walk,...motion});

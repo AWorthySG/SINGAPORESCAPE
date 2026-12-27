@@ -1,3 +1,5 @@
+import { fightingStance } from './models/stance.js';
+import { sleeveStyle } from './models/sleeves.js';
 import { shoe } from './models/shoes.js';
 import { vehicle } from './models/vehicles.js';
 import { wield, ease } from './classPoses.js';
@@ -15,9 +17,11 @@ const rings=(m,rows,n)=>m.lathe(rows,n,true);
 // The sleeve and hand attachments follow every pose, including vehicle
 // steering, working with a tool and casting. Keep the outfit on this draw.
 export function hero(m, p = {}) {
-  const previous=m.attire;
+  const previous=m.attire,sleeve=m.sleeve,stance=m.stance;
+  m.stance=null;
+  m.sleeve=p.kit?.costume?null:sleeveStyle(p.kit?.outfit||p.classId||p.kit?.grip);
   m.attire=p.kit?.costume?null:p.kit;
-  try { dressedHero(m,p); } finally { m.attire=previous; }
+  try { dressedHero(m,p); } finally { m.attire=previous;m.sleeve=sleeve;m.stance=stance; }
 }
 function dressedHero(m,p) {
   const { time = 0, walk = 0, swing = 0, hurt = 0, dodge = 0, skillId } = p;
@@ -35,6 +39,8 @@ function dressedHero(m,p) {
   const defence = skill && (skill.kind==='heal' || skill.kind==='guard');
   const power = skill?.key==='B' || skillId==='assassinate';
   const side = (p.hand??p.hitIndex) % 2 && p.kit?.dual!==false ? 1 : -1;
+  const stance=m.stance=fightingStance(p.kit?.grip||id,p,skill,side,melee,ready,release,tuck,stride);
+  const turn=stance?.turn||0;
   const lunge = melee && !defence && !p.obstacle ? release * (power ? .16 : .087) : 0;
   // Keep the sight line fixed while the trigger breaks. A crouch translates
   // both the eye and stock, and the boots stay planted through the recoil.
@@ -42,7 +48,7 @@ function dressedHero(m,p) {
     skillId==='pistoler_technique' || skillId==='vanish' ? .135 :
     skillId==='camouflage' || defence ? .071 : 0;
   const bob = (.014 * Math.sin(time * 3.1) + .052 * Math.abs(stride)) * (1-active)
-    - .44 * lunge - dip * active;
+    - .44 * lunge - dip * active - (stance?.bend||0);
   const lean = .045 * walk * (1-active) + .72 * lunge - .102 * hurt;
   const slip = skillId==='shadow_step' ? .24*side*ready : skillId==='vanish' ? -.16*side*ready : 0;
   // Dive Roll turns once between its two releases. Both revolvers are level
@@ -55,9 +61,9 @@ function dressedHero(m,p) {
     m.group(0, -.785, 0, 0, () => {
       boots(m, stride, p.obstacle?.foot??Math.cos(pace)*walk,p.kit?.costume===3,
         side=>shoe(m,side,p.kit?.outfit||id,p.kit?.costume));
-      m.group(0, bob, 0, 0, () => {
+      m.group(0,bob,-(stance?.trail||0),0,()=>{
         smile(m, hurt);
-        costume(m, id, time, walk,p.kit,{stride,release,tuck});
+        m.group(0,0,0,turn,()=>costume(m,id,time,walk,p.kit,{turn,stride,release,tuck}));
         const hands=p.gather&&!axe?work:wield;
         const kit=p.gather?null:p.kit;
         const grip=kit?.grip||id;
