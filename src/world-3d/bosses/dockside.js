@@ -1,3 +1,4 @@
+import {keel,grille,gallery} from './shipyard.js';
 import {joint,bead,loop,gem,shade,sides,brass,red,gold,gleam,slate,ice,cream,pearl,flame} from './forms.js';
 import {gaze,blush,frown,ink,sculpture,tau} from './finish.js';
 
@@ -33,25 +34,45 @@ const steel=0xbbc7cf;
 function derrick(m,p,s){
   const {prep,drive,beat,c}=p;
   const h=.892,z=s.rail?.019:-.061;
-  const angle=(s.rail?.413:.193)+.656*prep-.41*drive;
-  const length=s.rail?.754:.547;
+  const angle=(s.rail?.566:.088)+(s.rail?.419:.716)*prep-(s.rail?.71:.33)*drive;
+  const length=s.rail?.827:.562;
+  const radius=s.rail?.084:.058;
   const tackle=()=>joint(m,p,1,0,-.058,.026,.106,chip=>{
     m.block(0,0,0,.146,.106,.099,iron,.017);
     bars(m,0,0,.066,.131,.074);
     if(p.art==='lair_tuas_crane_colossus'){
       m.group(0,-.043,0,0,()=>hook(m,chip,false),1.239);
       bead(m,0,-.046,.044,.042,gold);
-    }else hook(m,chip,false);
+    }else if(s.rail)m.group(0,-.006,.004,.103*beat,()=>hook(m,chip,false),1.369);
+    else hook(m,chip,false);
   });
   // Breaking a line should never take the second target with it.
   if(p.spent)m.group(.427,.186,.25,-.401,tackle,1,.414,.31);
   const handle=chip=>{
     const l=length*(chip?.616:1);
     for(const d of sides){
-      m.block(l*.5,.051*d,0,l,.037,.146,c,.008);
-      if(!chip)m.rod(0,.063*d,.061,l,.063*d,.061,.009,gold,6);
+      m.block(l*.5,radius*d,0,l,.036,.16,c,.008);
+      if(!chip)m.rod(0,(radius+.015)*d,.071,l,(radius+.015)*d,.071,.008,gold,6);
     }
-    for(let i=0;i<5;i++)m.rod(i*l/5,.052*(i%2?-1:1),.041,(i+1)*l/5,.052*(i%2?1:-1),.041,.019,night,6);
+    if(s.rail){
+      // A plated port crane with an angled hazard band and hoist drum.
+      m.block(l*.5,0,0,l,.159,.133,ember,.022);
+      for(const d of sides){
+        for(let i=0;i<4;i++){
+          const x=.088+i*l*.225,z=.07*d;
+          m.quad([x,-.061,z],[x+.068,-.061,z],[x+.133,.061,z],[x+.065,.061,z],i%2?gold:night);
+        }
+        m.rod(.037,.104,d*.04,l-.074,.118,d*.033,.009,iron,5);
+      }
+      m.rod(.092,0,-.114,.092,0,.115,.095,iron,12);
+      bolt(m,.092,0,.108,.073);
+    }else{
+      // A lighter triangulated lattice, visible from both sides.
+      for(let i=0;i<5;i++)for(const d of sides){
+        m.rod(i*l/5,.057*(i%2?-1:1),d*.057,(i+1)*l/5,.057*(i%2?1:-1),d*.057,.016,night,6);
+      }
+      m.rod(.036,0,-.091,.036,0,.091,.074,brass,9);
+    }
     if(!chip){
       m.block(l,0,0,.121,.162,.183,s.rail?ember:gold,.017);
       bolt(m,l,0,.091,.043);
@@ -60,16 +81,16 @@ function derrick(m,p,s){
   const whole=()=>{
     handle(false);
     m.group(length,0,0,0,()=>{
-      const long=.329+.091*prep+.211*drive;
+      const long=(s.rail?.473:.283)+.081*prep+(s.rail?.143:.246)*drive;
       const lift=chip=>{
         for(const d of sides)m.rod(d*.035,0,0,d*.029,-long*(chip?.347:1),0,.011,night,6);
       };
       joint(m,p,2,0,-long*.539,0,.093,lift);
       if(p.spent)return;
       m.group(0,-long,0,0,tackle);
-    },1,-.634*drive,-angle+.118*beat+.417*drive);
+    },1,-.634*drive,-angle+(s.rail?.19:.068)*beat+.417*drive);
   };
-  m.group(s.rail?-.11:.099,h,z,-.913*drive,whole,1,0,angle);
+  m.group(s.rail?-.11:.099,h,z,(s.rail?-.159:.063)-.913*drive,whole,1,0,angle);
 }
 function tread(m,p,d,s){
   const {step,c}=p;
@@ -120,6 +141,7 @@ function cab(m,p,s,chip){
     if(!m.coarse)for(let i=0;i<4;i++)m.rod(d*base, .346,-.186+i*.079,d*base,.293,-.186+i*.079,.012,iron,6);
     if(!s.rail)bolt(m,x,.384,.249,.042);
   }
+  grille(m,p,s,base);
   if(p.art==='lair_tuas_crane_colossus'){
     m.block(-.031,.73,0,.611,.055,.465,gold,.02);
     m.ellipsoid(-.067,.747,-.051,.226,.163,.171,0x27b7ac,14,8);
@@ -136,6 +158,16 @@ function cab(m,p,s,chip){
   m.block(-.057,.732,0,base*2.08,.091,.494,gold,.024);
   if(s.rail){
     m.block(-.263,.619,-.144,.276,.426,.306,c,.014);
+    for(const d of sides){
+      const y=.581+.087*d,steel=d>0?0x2778ad:0x973b2d;
+      m.block(-.428,y,-.167,.201,.172,.291,steel,.014);
+      for(let j=-2;j<=2;j++)m.box(-.428+j*.036,y,-.019,.016,.147,.018,shade(steel,1.471));
+    }
+    for(const x of [-.438,-.29])m.rod(x,.164,.316,x+.049,.804,.23,.013,shade(gold,.816),6);
+    if(!m.coarse)for(let i=0;i<9;i++){
+      const x=-.438+.0054*i,y=.172+.078*i,z=.316-.01*i;
+      m.rod(x,y,z,x+.148,y,z,.009,cream,5);
+    }
     for(let j=0;j<=4;j++)m.rod(-.392,.153+.091*j,.16,-.249,.153+.091*j,.16,.012,high,5);
     for(const x of [-.399,-.249])m.rod(x,.089,.149,x,.749,.149,.015,high,6);
     for(let i=0;i<3;i++)m.rod(-.361+.109*i,.813,.087,-.361+.109*i,.921,.087,.009,gold,6);
@@ -144,23 +176,20 @@ function cab(m,p,s,chip){
     m.block(-.111,.864,-.014,.551,.207,.286,0xcc2828,.013);
     for(let i=-3;i<=3;i++)m.box(-.105+i*.064,.864,.137,.022,.177,.024,0xf34432);
     for(const h of [.763,.964])m.box(-.111,h,.131,.579,.026,.037,0x8c2326);
+    for(const d of sides){
+      m.rod(d*.327,.29,.089,d*.321,.718,.016,.032,iron,8);
+      m.rod(d*.327,.29,.089,d*.324,.501,.051,.048,gold,8);
+      m.block(d*.333,.35,.126,.106,.087,.185,c,.018);
+      bolt(m,d*.33,.347,.203,.028);
+    }
   }
 }
 
 function hull(m,p,chip){
   const {c,k}=p;
-  // Pointed prow, two painted strakes, an upper deck and the bridge.
-  m.lathe([[.183,0,0,k],[.241,.18,.312,k],[.388,.272,.441,red],[.41,.281,.458,night],
-    [.666,.341,.577,c],[.684,.349,.591,brass],[.707,.351,.597,cream],[.715,0,0]],8);
+  keel(m,p,chip);
   if(chip)return;
   for(const d of sides){
-    for(let j=-2;j<=2;j++){
-      const z=j*.174,x=.316-.027*Math.abs(j);
-      m.group(x*d,.596,z,d*1.571,()=>{
-        loop(m,0,0,.007,.029,.029,.007,brass,10);
-        m.ellipsoid(0,0,0,.024,.024,.014,ink,8,6);
-      });
-    }
     m.rod(.217*d,.691,.106,.208*d,.817,.097,.011,high,5);
     m.rod(.218*d,.691,-.314,.208*d,.817,-.314,.011,high,5);
     m.rod(.208*d,.817,.097,.208*d,.817,-.314,.009,cream,6);
@@ -182,6 +211,7 @@ function lighthouse(m,p,chip){
   m.lathe([[.016,.371,.361,night],[.056,.341,.336,c],[.107,.337,.333,cream],[.377,.291,.289,c],
     [.496,.271,.264,cream],[.599,.249,.238,night],[.631,.317,.306,brass],[.654,.311,.307,gold],
     [.677,.258,.241,cream],[.694,.229,.228,cream],[.697,0,0]],16,true);
+  if(!chip)gallery(m,p);
   m.block(0,.208,.326,.129,.139,.034,brass,.012);
   m.ellipsoid(0,.277,.326,.064,.066,.019,brass,9,6);
   m.block(0,.219,.351,.084,.106,.021,gold,.009);
@@ -207,9 +237,18 @@ function gantry(m,p,s){
     return cab(q,p,s,chip);
   }));
   const y=s.beacon?.48:s.ship?.535:.539;
+  if(s.beacon&&!p.arm){
+    // The Fresnel lens turns behind the brass mullions.
+    m.group(0,.812,0,p.t*1.87+.31*drive,()=>{
+      for(const d of sides){
+        m.ellipsoid(0,0,.174*d,.084,.091,.036,gold,11,7);
+        m.ellipsoid(0,0,.193*d,.052,.073,.028,gleam,10,6);
+      }
+    });
+  }
   for(const d of sides){
     const x=s.rail||!s.ship&&!s.beacon?-.047:0;
-    const z=s.beacon?.258:s.ship?.512:.274;
+    const z=s.beacon?.258:s.ship?.534:.274;
     m.group(x,0,0,0,()=>{
       gaze(m,d*.099,y,z,.037,1.18,s.rail?0xa1e2ff:ink,s.ship?.548:.214);
       if(!s.rail)blush(m,d*.148,y-.071,z-(s.beacon||s.ship?.021:0),.043,.299);
@@ -219,6 +258,8 @@ function gantry(m,p,s){
   if(s.beacon){
     joint(m,p,2,0,.834,.081,.142,chip=>{
       m.frustum(0,.807,0,.214,.213,.219,chip?0x635561:p.windup?0xff9335:0xffda55,12);
+      if(!chip&&!m.coarse)for(let j=0;j<5;j++)
+        m.frustum(0,.731+.037*j,0,.218,.216,.008,0xfff39e,14);
       if(!chip)m.group(0,.812,0,p.t*2.182,()=>{
         m.ellipsoid(0,0,.177,.074,.093,.057,gleam,11,6);
         m.ellipsoid(0,0,.219,.046,.067,.024,cream,10,6);
@@ -228,8 +269,8 @@ function gantry(m,p,s){
   if(!s.beacon&&!s.ship)return derrick(m,p,s);
   for(const d of sides)m.group(d*.274,.446,0,-d*.211,()=>{
     const swing=d<0?drive:drive*.681;
-    const x=d*(.226+.069*prep);
-    const y=-.143+.162*prep+.119*swing;
+    const x=d*((s.beacon?.279:.226)+.069*prep);
+    const y=-.143+(s.beacon?.102*d+.05*beat:0)+.162*prep+.119*swing;
     const z=.094+.339*swing;
     const arm=chip=>{
       m.rod(0,0,0,d*.183,.014,.047,.097,night,10);

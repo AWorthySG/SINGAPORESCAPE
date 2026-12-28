@@ -1,0 +1,115 @@
+import {sides,shade,gold,pearl} from '../creatures/shapes.js';
+import {blade} from '../creatures/foliage.js';
+import {crag} from '../creatures/masonry.js';
+import {loop} from '../../preview-3d/models/figure.js';
+import {vaneTip} from '../creatures/vanes.js';
+
+const granite=0x665c65,loam=0x67412f,flare=0xdf9331,metal=0x515761;
+function druse(m,d,h,s,tone){
+  m.group(.319*d,.281,-.026,0,()=>{
+    m.lathe([[0,.069,.07,shade(tone,.45)],[h*.126,.084,.091,tone],
+      [.79*h,.062,.071,shade(tone,1.234)],[h,0,0,pearl]],6);
+    if(!m.coarse)m.sweep([[.012,.104,.072,.001,pearl],[.02,.176,.068,.007,pearl],
+      [.014,h*.78,.067,.001,pearl]],5);
+  },s,-.023,-d*.716);
+}
+
+function thicket(m,p,d,c,y){
+  const {rays,reach,fan,stage}=p.form;
+  const wood=stage==='ancient'||stage==='primordial';
+  m.group(.306*d,y,-.038,0,()=>{
+    const x=d*(wood?.232:.147)*fan;
+    const h=(wood?.324:.172)*reach;
+    const bent=h*.663;
+    m.curve([[0,-.061,0,.039,loam],[d*.037,h*.392,-.054,.033,loam],
+      [x*.803,bent,-.053,.024,loam],[x,h,-.107,.013,c]],7);
+    if(wood)for(const e of sides)m.curve([[d*.052,.112,-.041,.022,loam],
+      [.158*d,.183,.079*e,.016,loam],[.264*d,.239,.152*e,.003,gold]],6);
+    for(let i=0;i<(m.coarse?3:rays);i++)m.group(x*.868,h*.836,-.086,1.591*i+d*.571,
+      ()=>blade(m,.108*fan+.024*(i%3),.051,.621,i%2?c:shade(c,1.419),.027*d,false),1,-.12-.267*(i%4));
+  });
+}
+export function overburden(m,p){
+  const {stage,rays,habitat,rank,mane,reach}=p.form||{};
+  if(!stage&&!habitat)return;
+  const blue=stage==='mythic'||stage==='eternal',high=stage==='celestial'||stage==='divine';
+  const seam=blue?0x399dac:high?0xeaaa3b:stage==='dire'?0xcf4429:0x9b895c;
+  for(const d of sides){
+    if(habitat||stage==='wild'||stage==='elder'||stage==='primordial'){
+      thicket(m,p,d,habitat?0x527532:0x83a32b,.361);
+    }
+    if(rank>2||!stage){
+      const n=Math.min(m.coarse?3:6,rays);
+      for(let j=0;j<n;j++){
+        const x=(.297+.071*Math.cos(j*2.44))*d,h=.102+.037*(j%2);
+        crag(m,x,.33-.038*j,.122-.069*j,.086,h,.099,j%2?granite:seam,.454*d*j);
+        if(!m.coarse&&rank>=5)crag(m,x+.052*d,.316-.027*j,.166-.069*j,.054,.04,.062,seam,-.532*d);
+      }
+    }
+    if(high||blue||stage==='feral'||stage==='dire'){
+      druse(m,d,.315*mane,reach,seam);
+      if(high||blue)m.group(.032*d,-.053,-.149,0,()=>druse(m,d,.328,1.239,seam),1,-.544);
+    }
+    if(stage==='divine'||stage==='eternal')m.group(.231*d,.203,-.146,d*.1,()=>{
+      for(let j=0;j<3;j++)vaneTip(m,[0,0,0],[.174*d,.293,-.083],
+        [d*(.372+j*.084),.583-.157*j,-.362],[.081,.014,.024],seam,pearl);
+    });
+  }
+}
+
+export function builder(m,p,c,trim){
+  const {stage,rays,habitat,mane,fan}=p.form||{};
+  if(!stage&&!habitat)return;
+  const old=stage==='ancient',deck=p.key==='rust_golem',iron=p.key==='rebar_golem';
+  for(const d of sides){
+    if(p.key==='mud_golem'){
+      thicket(m,p,d,0x4b8f26,.137);
+      if(old||habitat)for(let j=0;j<3;j++)
+        crag(m,d*(.316+.037*j),.119+.059*j,-.021-.044*j,.103,.129,.087,c,.657*j*d);
+    }else if(p.key==='sandcastle_golem'){
+      const h=old?.59:stage==='elder'?.423:.306;
+      m.group(d*.251,.064,-.071,0,()=>{
+        m.lathe([[-.146,.118,.128,c],[.124,.116,.106,trim],[h-.122,.086,.076,c],
+          [h-.091,.104,.093,trim],[h-.051,.098,.091,c],[h-.048,0,0,c]],9);
+        for(let j=0;j<5;j++)m.group(0,0,0,j*1.257,
+          ()=>m.block(0,h-.032,.071,.046,.053,.026,trim,.006));
+        if(old)m.frustum(0,h+.071,0,.093,.007,.237,shade(c,.781),9);
+        for(let j=0;j<(old?3:1);j++)m.ellipsoid(0,.132+.108*j,.09,.031,.056,.023,loam,7,5);
+      });
+    }else if(deck||iron){
+      // Bent rebar and vent stacks share the torsion of the shoulders.
+      for(let j=0;j<Math.min(old?4:2,rays);j++){
+        const x=(.19+.052*j)*d,h=(.302+.071*(j%3))*mane;
+        if(iron){
+          m.curve([[x,.073,-.124,.018,metal],[x,h-.131,-.154,.019,trim],
+            [x+.082*d,h,-.262,.017,metal],[x+.169*d,h+.013,-.251,.014,c]],6);
+          if(habitat)for(let i=0;i<3;i++)m.frustum(x,.16+i*.046,-.136,.027,.029,.012,flare,7);
+        }else if(j<2){
+          const z=-.079-.122*j;
+          m.frustum(x,h*.55,z,.061,.052,h*.96,c,9);
+          m.frustum(x,h,z,.071,.074,.069,trim,9);
+          m.frustum(x,h+.043,z,.079,.077,.022,shade(c,1.366),9);
+          m.frustum(x,h+.056,z,.058,.057,.006,0x31272c,9);
+          if(old){
+            m.curve([[x,h+.043,z,.048,metal],[x+.061*d,h+.126,z-.044,.049,trim],
+              [x+.161*d,h+.159,z-.079,.047,c],[x+.193*d,h+.22,z-.104,.046,metal]],8);
+            m.frustum(x+.193*d,h+.231,z-.104,.066,.067,.035,flare,9);
+          }
+        }
+      }
+      if(habitat||old)loop(m,d*.331,.144,.171,.121,.126,.019,deck?flare:c,14);
+      if(iron&&(old||habitat))for(let j=0;j<(old?3:1);j++){
+        m.rod(d*.196,.284+j*.104,-.15,d*.37,.272+j*.104,-.142,.019,trim,7);
+      }
+    }else if(p.key==='concrete_golem'){
+      const h=(stage==='elder'?.432:.54)*fan;
+      m.group(.304*d,.082,-.135,-d*.374,()=>{
+        m.block(0,h*.5,0,.123,h,.091,shade(c,.866),.019);
+        for(let j=0;j<4;j++)m.block(0,(.175+j*.205)*h,0,.14,.08,.104,
+          (j+(d<0))%2===1?0xe84f13:pearl,.014);
+        m.frustum(0,h,0,.064,.049,.069,metal,9);
+        m.lathe([[h,0,0,flare],[h+.023,.05,.047,0xf48326],[h+.081,.037,.038,gold],[h+.104,0,0,pearl]],8,true);
+      },1,-.279,-d*(old?.49:.286));
+    }
+  }
+}

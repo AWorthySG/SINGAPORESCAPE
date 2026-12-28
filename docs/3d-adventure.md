@@ -14,6 +14,12 @@ To bring a character from the [online game](https://adventure.a-worthy.com/), ch
 
 The two characters progress independently. This edition includes the three countries, quests, skills, raids, practice duels and [local multiplayer](https://adventure-3d.a-worthy.com/gallery-3d/#match=arena). Login, cloud sync, online PvP, shared islands, player trading and hosted away play stay on the account service. Leave the tab open for background play.
 
+## Look at monsters and bosses up close
+
+Open the [Great argus](https://adventure-3d.a-worthy.com/gallery-3d/#piece=animal%2Fgreat_argus) or [Dragon Kiln Wyrm](https://adventure-3d.a-worthy.com/gallery-3d/#piece=boss%2Fdragon_kiln_wyrm) in the 3D gallery. Drag to turn the model. **Compare artwork** places the original illustration beside it where a painting is available. Choose **Wind-up**, **Strike** or **Recovery** to stop at a particular moment in its attack.
+
+Use **Related forms** to switch between relatives while keeping the same camera and pose. The [Bunian Queen](https://adventure-3d.a-worthy.com/gallery-3d/#piece=boss%2Fbunian_queen) and her High Canopy form are one example. The gallery includes older lair forms so you can inspect them even if you have never fought one.
+
 ## Which version should I open?
 
 | Version | What you can do | What it keeps |
@@ -60,7 +66,7 @@ Open **3D Player Guide.html** from the desktop archive for searchable moves, tim
 
 The main 3D view needs WebGL. If it becomes unavailable, the game keeps playing in 2.5D. In the browser, enable hardware acceleration and reopen the game to retry. The practice district has a software renderer, also selectable via `?graphics=software`. The standalone gallery renders on the CPU.
 
-The 3D renderer uses the existing world coordinates and gameplay rules. Its mesh library includes characters, equipment, monsters, boss parts, work sites, rail landmarks and towns. Related variants share model families. Some scenery and quest objects retain their illustrated cutouts in 3D space. The HUD, item icons and many menus still use the original illustrations. The game uses its existing travel and collision model.
+The 3D renderer uses the existing world coordinates and gameplay rules. Its mesh library includes characters, equipment, monsters, boss parts, work sites, rail landmarks and towns. Each monster and boss has its own 3D shape. Relatives share a skeleton so their movement and attacks stay consistent. Some scenery and quest objects retain their illustrated cutouts in 3D space. The HUD, item icons and many menus still use the original illustrations. The game uses its existing travel and collision model.
 
 ## Build the editions
 

@@ -1,3 +1,7 @@
+import {vane} from '../creatures/vanes.js';
+import {contour} from '../creatures/contour.js';
+import {heirloom} from './armoury.js';
+import {epaulette} from './tailoring.js';
 import {closedHand} from '../../preview-3d/models/hands.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {joint,shade,loop,gem,badge,bead,flame,sides,gold,brass,gleam,red,teal,cream,ice,slate,wood,pink} from './forms.js';
@@ -33,7 +37,8 @@ function scimitar(m,p,s,d,chip){
   const steel=s.reef?ice:s.admiral?0x83c1e3:0xc4ccdf;
   const path=[];
   for(let j=0;j<=(chip?4:9);j++){
-    const u=j/9,x=d*curve*u*u,h=.097+.436*u,r=width*(.632+.436*Math.sin(u*2.837));
+    const u=j/9,x=d*curve*u*u,h=.097+(s.goblin?.347:s.bear?.398:.437)*u;
+    const r=width*(s.goblin?.639+.636*u:.632+.436*Math.sin(u*2.837));
     const a=[x-d*r,h,0],b=[x+d*r,h,0],c=[x+d*r*.461,h,.027],e=[x,h,-.019];
     path.push([a,b,c,e]);
     if(j){
@@ -47,7 +52,7 @@ function scimitar(m,p,s,d,chip){
     }
   }
   const [a,b,c,e]=path.at(-1);
-  const tip=[b[0]+d*.014,b[1]+(chip?.018:.102),.021];
+  const tip=[b[0]+d*.014,b[1]+(chip?.018:s.goblin?.041:.102),.021];
   m.tri(a,c,tip,steel);m.tri(b,c,tip,cream);m.tri(e,b,tip,steel);m.tri(a,e,tip,slate);
   m.curve([[d*.094,.072,0,.018,brass],[d*.113,.002,0,.017,gold],[d*.053,-.099,0,.019,brass],
     [0,-.127,0,.009,gold]],7);
@@ -61,9 +66,22 @@ function horn(m,p,chip) {
 }
 function barrel(m,p,s,chip){
   if(s.reef){
-    for(const d of sides)m.curve([[0,0,.036,.084,red],[d*.061,.017,.141,.059,0xff5225],
-      [d*.061,.062,.232,.046,red],[d*(.012+p.prep*.061),.071,.273,.009,cream]],9);
-    if(!chip)flame(m,0,.074,.039,.108,gold,p.t);
+    // The large fixed finger carries the collar. The smaller finger
+    // pivots open during wind-up and folds over it on contact.
+    m.group(0,0,0,.262,()=>surface(m,finish.scale,()=>{
+      contour(m,[[-.116,0,0,0],[-.027,.097,-.129,.115],[.107,.126,-.123,.118],
+        [.183,.094,-.101,.069],[.236,.031,-.054,.036],[.24,0,0,0]],0xf04836,{n:15,belly:0x802341});
+      for(const d of sides){
+        m.group(.024*d,.009,.127,d*((chip?0:.413*p.prep)-.177*p.drive),()=>{
+          m.curve([[.007*d,.015,.014,.056,red],[.066*d,.031,.067,.057,0xef4736],
+            [.078*d,.018,.126,.039,0xc43a2d],[.049*d,-.007,.184,.023,0xff8553],
+            [.016*d,-.039,.206,.003,cream]],9);
+          if(!chip)for(let i=0;i<3;i++)m.curve([[d*.062,.02,.084+.031*i,.013,cream],
+            [d*.017,.009,.107+.029*i,.002,cream]],6);
+        },d<0?.863:1);
+      }
+      if(!chip)for(let j=-1;j<=1;j++)m.curve([[.052*j,.102,.032,.014,0xff8637],[.064*j,.139,.089,.004,cream]],6);
+    }),1,1.058-.619*p.drive,-.139);
     return;
   }
   m.group(0,.003,.041,0,()=>{
@@ -100,15 +118,22 @@ function axe(m,p,s,chip){
     for(const d of sides){
       m.curve([[0,.289,0,.057,slate],[d*.107,.346,0,.062,ink],[d*.145,.407,0,.021,brass],
         [d*.116,.456,0,.003,gold]],8);
-      m.sweep([[d*.163,.421,.011,.007,cream],[d*.174,.302,0,.059,slate],[d*.171,.193,0,.034,0xf0e4bb],
-        [d*.104,.114,0,.004,cream]],8);
-      m.rod(d*.071,.329,.013,d*.151,.281,.021,.029,gold,8);
+      const blade=vane(m,[
+        [[d*.136,.484,0],[d*.137,.484,0]],[[d*.094,.393,0],[d*.22,.421,0]],
+        [[d*.048,.357,0],[d*.245,.343,0]],[[d*.051,.29,0],[d*.241,.224,0]],
+        [[d*.152,.184,0],[d*.202,.149,0]],[[d*.133,.081,0],[d*.134,.079,0]]
+      ],0x555267,0xb67937,{camber:.046,vein:0x726d84});
+      m.curve([0,.2,.4,.6,.8,1].map(t=>[...blade(t,1,.001),.012,cream]),6);
+      m.curve([[0,.313,.041,.011,gold],[d*.099,.346,.049,.022,brass],[d*.164,.281,.051,.013,gold],[d*.183,.216,.026,.002,gleam]],6);
     }
     gem(m,0,.306,.051,.064,red);
   }else{
-    const t=[[-.244,.164,.019],[-.268,.363,0],[-.081,.466,.011],[.133,.417,.002],[.249,.346,0]];
-    m.curve(t.map((v,i)=>[...v,[.002,.046,.065,.026,.002][i],0xf2bafa]),10);
-    m.curve(t.map(([x,y,z],i)=>[x,y+.037,z+.016,[.003,.017,.028,.016,.001][i],cream]),8);
+    const sickle=vane(m,[
+      [[-.279,.021,0],[-.277,.021,0]],[[-.34,.187,0],[-.211,.183,0]],
+      [[-.313,.343,0],[-.164,.291,0]],[[-.184,.478,0],[-.093,.34,0]],
+      [[-.029,.491,0],[.004,.379,0]],[[.163,.422,0],[.127,.373,0]],[[.236,.326,0],[.236,.325,0]]
+    ],0xbd74cb,0x603772,{camber:.039,vein:0xf2bafa});
+    m.curve(Array.from({length:7},(_,i)=>[...sickle(i/6,1,.003),.01,cream]),6);
     gem(m,0,.419,.047,.071,0xd974fa);
   }
 }
@@ -148,6 +173,7 @@ function smoke(m,p,chip){
 
 function prop(m,p,s,d,chip){
   if(d<0||s.bear){
+    if(p.form?.lair)return surface(m,finish.metal,()=>heirloom(m,p,s,d,chip));
     if(s.war||s.black)return axe(m,p,s,chip);
     if(s.bake)return candy(m,p,chip);
     if(s.mage)return clockwork(m,p,chip);
@@ -172,35 +198,28 @@ export function sleeve(m,p,s,d) {
   const right=d>0;
   const hit=right?s.bear?Math.max(0,1-Math.abs(p.swing-.691)*4.17):s.navy?.59*drive:.036*drive:drive;
   const lift=right?.052*beat+hit*.157:prep*.234;
-  const h=lift+.033*step*d+(s.black&&right?.14:s.mage&&right?.089:-.012);
-  const x=d*(s.mage&&right?.238:.371)+d*.059*prep-(right?.041:-.123)*hit;
+  const h=lift+.033*step*d+(s.black&&right?.14:s.mage&&right?.089:s.bear?-.101:s.goblin?.025:s.reef&&right?-.043:-.012);
+  const x=d*(s.mage&&right?.238:s.war?.449:s.bear?.422:.371)+d*.059*prep-(right?.041:-.123)*hit;
   const z=.111+(s.mage&&right?.101:0)+.259*hit-.149*prep*(right?.259:1);
   const glove=s.war||s.black?ink:s.band?0xdb954f:c;
   const forearm=chip=>{
     const a=[d*.326,h*.453-.061,z*.451];
     m.curve([[d*.172,.113,0,.098,k],[d*.278,.103,0,.107,k],[...a,.079,k],[x,h,z,.064,glove]],9);
-    m.ellipsoid(.233*d,.131,.015,.125,.103,.124,s.war?slate:s.bake?c:k,11,7);
+    epaulette(m,p,s,d,chip||p.arm);
     if(!chip){
       m.rod(x,h,z,...a,.083,s.bake?cream:s.war?slate:brass,10);
       const end=[x*.8+a[0]*.2,h*.8+a[1]*.2,z*.8+a[2]*.2];
       m.rod(x,h,z,...end,.091,s.bake?red:gold,9);
-      if(s.war||s.navy||s.bear||s.goblin){
-        m.ellipsoid(d*.248,.173,.02,.123,.064,.121,s.goblin?cream:gold,10,6);
-        for(let j=-1;j<=1;j++){
-          if(s.war||s.bear)m.frustum(d*(.257+.062*j),.248,0,.044,.003,.137,cream,7);
-          else m.frustum(d*(.233+.053*j),.127,.129,.017,.016,.091,s.goblin?cream:gold,7);
-        }
-      }
     }
   };
   if(s.band&&!right)joint(m,p,0,x,h,z,.09,forearm);
   else forearm(false);
   const strike=!right||s.bear;
   const weapon=strike&&!s.mage&&!s.bake;
-  const tilt=weapon?.271+hit*1.483-.711*prep:
+  const tilt=weapon?(s.bear?.873:s.reef?.519:s.goblin?.619:.271)+hit*(s.bear?.884:1.483)-.711*prep:
     s.navy&&right?-.371*hit:s.bake?.183+hit*.927-prep*.346:.111*beat;
-  const roll=weapon?-d*(.351-.31*hit+.201*prep):s.bake?-.164*d:0;
-  m.group(x,h,z,d*(weapon?.362-.731*hit:.131),()=>{
+  const roll=weapon?-d*((s.war||s.black?.668:s.bear?.647:.351)-.31*hit+.201*prep):s.bake?-.164*d:0;
+  m.group(x,h,z,d*(weapon?.193-.573*hit:.131),()=>{
     const carry=chip=>{
       m.group(0,0,0,.234*d,()=>closedHand(m,d,glove,shade(glove,1.118),
         !!(s.war||s.black||s.band||s.navy),s.mage&&right),.906,0,-d*1.459);
@@ -208,8 +227,8 @@ export function sleeve(m,p,s,d) {
       prop(m,p,s,d,chip);
     };
     const index=right?s.war||s.black||s.mage?-1:2:1;
-    const offset=s.mage?.235:s.bake?.297:s.war?.046:weapon?.287:s.navy?.019:.146;
+    const offset=s.mage?.235:s.bake?.297:s.war?.046:weapon?.287:s.reef?-.167:s.navy?.019:.146;
     if(index<0)carry(false);
-    else joint(m,p,index,0,offset,right&&s.navy?.218:.036,.119,carry);
+    else joint(m,p,index,0,offset,right&&s.reef?.135:right&&s.navy?.218:.036,.119,carry);
   },1,tilt,roll);
 }

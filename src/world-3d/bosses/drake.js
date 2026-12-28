@@ -1,30 +1,67 @@
+import {riftMantle} from './rift.js';
 import {joint,bead,gem,badge,shade,flame,sides,brass,gold,cream,pink,ice} from './forms.js';
 import {tuft,snow,sculpture} from './finish.js';
 import {fin} from './fins.js';
 import {dragonKind,dragonHead} from './whiskers.js';
+import {crownSeat} from './sinuous.js';
 import {coils} from './coils.js';
 import {kiln} from './kiln.js';
 import {trunk,talonLeg} from '../creatures/hide.js';
+import {mantleScales} from '../creatures/dragons.js';
+import {vane,vaneTip} from '../creatures/vanes.js';
 import {plate} from '../creatures/contour.js';
 
+// The inner membrane stretches from the shoulder to the body. Each
+// outer panel spans two wing fingers and bows between their pointed tips.
 function membrane(m,p,d){
-  const lift=.183+.173*Math.sin(p.t*5.92)+.306*p.prep-.501*p.drive;
-  m.group(.184*d,.497,-.09,-d*.113,()=>{
-    const knuckle=[d*.245,.238,-.091];
-    const rows=[];
-    for(let i=0;i<=12;i++){
-      const u=i/12,a=u*1.676;
-      const len=i%3===0?.41:i%3===1?.325:.314;
-      const end=[d*(.224+len*Math.cos(a)), .252-.273*u+len*.19,-.092-.921*len*Math.sin(a)];
-      rows.push([knuckle,end]);
+  const lift=.132+.117*Math.sin(p.t*5.92)+.354*p.prep-.563*p.drive;
+  const hot=p.arm?0x782937:0xc22918,ember=p.arm?0xb75b4a:0xff9025;
+  m.group(.157*d,.491,-.077,-.156*d,()=>{
+    const wrist=[.329*d,.565,-.173];
+    const fingers=[[.816,.421,-.388],[.79,.163,-.454],[.671,-.019,-.511],
+      [.452,-.103,-.463],[.209,-.103,-.339],[.018,-.182,-.272]];
+    m.curve([[0,-.011,0,.074,p.c],[.122*d,.172,-.126,.052,p.c],
+      [.235*d,.486,-.149,.046,0xba1c20],[...wrist,.049,ember],
+      [.538*d,.582,-.231,.033,0xc44220],[.773*d,.515,-.321,.019,ember],
+      [.827*d,.416,-.388,.002,cream]],9);
+    m.sweep([[...wrist,.043,brass],[.341*d,.643,-.188,.034,gold],
+      [.431*d,.72,-.226,.001,cream]],8,true);
+    const edge=fingers.map(([x,y,z],i)=>[x*d,y+Math.sin(6.21*p.t-.362*i)*.039,z]);
+    const point=edge[0];
+    const tendon=[[.537*d,.577,-.232],[.768*d,.511,-.321]];
+    const chord=t=>wrist.map((v,k)=>v+(point[k]-v)*t);
+    vane(m,[[chord(.013),wrist],[chord(.372),tendon[0]],
+      [chord(.828),tendon[1]],[chord(.994),point]],hot,ember,{camber:.011});
+    const panels=[];
+    for(let i=0;i<edge.length;i++){
+      const to=edge[i],from=edge[i-1];
+      if(i){
+        const strip=[];
+        for(let j=0;j<=4;j++){
+          const t=j/4,dip=Math.sin(Math.PI*t);
+          const end=to.map((v,k)=>(v*t+from[k]*(1-t))*(1-.173*dip)+wrist[k]*.173*dip);
+          strip.push([end.map((v,k)=>v*.018+wrist[k]*.982),end]);
+        }
+        const skin=vane(m,strip,hot,ember,{vein:p.arm?0xbc5547:0xfc5537,camber:.027});
+        if(!m.coarse&&!p.arm){
+          for(let j=0;j<3;j++){
+            const t=.292+.218*j;
+            vaneTip(m,skin(t,.97,.008),skin(t+.076,.814,.016),
+              skin(t-.102,j===1?.477:.62,.009),[.012*d,.013,.006],gleaming[j],ember);
+          }
+        }
+        panels.push(...strip.slice(1).map(r=>[...r[1],.007,ember]));
+      }else panels.push([...to,.012,gold]);
+      m.sweep([[...wrist,.026,p.c],to.map((v,k)=>v*.674+wrist[k]*.326).concat(.015,ember),
+        [...to,.004,cream]],7,true);
     }
-    fin(m,rows,0xb32924,gold,.016,0xf86f16);
-    m.tri([0,0,0],knuckle,rows.at(-1)[1],0xd94120);
-    m.curve([[0,0,0,.058,p.c],[d*.135,.152,-.026,.043,p.c],[...knuckle,.042,gold],
-      [.389*d,.333,-.069,.034,p.c],[.592*d,.336,-.077,.019,p.c],[.643*d,.291,-.097,.002,cream]],8);
-    m.curve([[...knuckle,.033,brass],[.28*d,.349,-.119,.023,gold],[.359*d,.382,-.132,.001,cream]],7);
-  },1,-.722,d*lift);
+    m.sweep(panels,5,true);
+    // Tension at the leading edge follows the wrist through a downstroke.
+    vane(m,[[[0,-.052,0],[0,.014,0]],[edge.at(-1),[.127*d,.18,-.121]],
+      [edge.at(-2),[.227*d,.455,-.174]],[chord(.015),wrist]],hot,ember,{camber:.022});
+  },.924,-.121,d*lift);
 }
+const gleaming=[0xffc339,0xfff49e,0xffcb47];
 
 function plates(m,p,s,chip){
   const {c,k}=p;
@@ -32,6 +69,7 @@ function plates(m,p,s,chip){
   const h=s.glass?.152:s.round?.211:.202;
   const flank=trunk(m,c,s.pale,r,h,chip);
   if(chip)return;
+  if(s.stone||s.jade||s.round||s.fire)mantleScales(m,{key:p.key},flank,c,k);
   for(let i=-2;i<=2;i++){
     const z=i*.137-.103;
     const hue=s.glass?0xe45387:s.round?0x983499:s.jade?0x128464:k;
@@ -96,6 +134,18 @@ function lowDrake(m,p,s,head){
       [tail[0]-.227,tail[1]+.113,tail[2]+.021,.049,0x117e7a],
       [tail[0]-.217,tail[1]-.002,tail[2]+.039,.039,0x61dcc2],[tail[0]-.139,tail[1]+.022,tail[2]+.046,.003,cream]],9);
   }
+  if(s.stone||s.jade||s.round)for(let j=-2;j<=2;j++){
+    const [a,b,z]=tail;
+    const tip=s.round?0x9853eb:s.stone?0x6b9b31:0x18a969;
+    vaneTip(m,[a,b-.059,z-.018],[a+.045*j,b+.073,z+.019],
+      [a+.103*j,b+.211-.022*j*j,z+(s.stone?.147:.058)],[.054,-.011*j,.014],tip,s.round?ice:k);
+  }
+  if(s.stone||s.round)for(let j=1;j<6;j++) {
+    const [u,h,z,r]=path[j];
+    const ridge=s.stone?0xbaa753:0x9b399f;
+    for(const d of sides)vaneTip(m,[u,h,z],[u+.038*d,h+r,z-.033],
+      [u+.116*d,h+r+.128-j*.011,z-.13],[.047,.016,.017],ridge,s.stone?0xf4cf77:pink);
+  }
   if(s.fire)flame(m,...tail,.173,gold,p.t);
   else if(s.stone||s.jade)for(let i=-1;i<=1;i++)tuft(m,...tail,.64,i,k,s.jade?0x9fed6e:gold,i*.778);
   if(s.fire)for(const d of sides) {
@@ -106,6 +156,13 @@ function lowDrake(m,p,s,head){
     m.group(0,y,0,0,()=>sculpture(m,key+'/flank/'+c+'/'+chip,q=>plates(q,p,s,chip)));
     m.curve([[0,y,.093,.156,c],[.027,y+.066,.169,.149,c],
       [x,h-.072,z-.046,.119,c],[x,h,z,.098,c]],10);
+    if((s.stone||s.jade)&&!chip)for(let i=0;i<6;i++){
+      const u=i/6,back=.103*(1-u)+z*u-.101;
+      const level=y+(h-y)*u;
+      for(const d of sides)vaneTip(m,[0,level,back],[.096*d,level+.031,back-.076],
+        [d*(.149-.007*i),level+.058,back-.196],[.017,.044,-.021],
+        s.jade?0x139066:0x6f9626,i%2?k:cream,[d*.816,.311,.079]);
+    }
     if(!s.round&&!s.glass)m.curve([[0,y-.031,.236,.111,s.pale],[0,y+.058,.272,.088,s.pale],
       [x,h-.119,z+.054,.083,s.pale],[x,h,z+.023,.081,s.pale]],9);
   });
@@ -135,15 +192,16 @@ function lowDrake(m,p,s,head){
 
 export function dragon(m,p) {
   const s=dragonKind(p.key);
-  const x=(s.mist||s.night||s.dawn||s.eternal?-.174:0)+.041*p.beat;
-  const height=s.long?.893:s.brick?.753:s.glass?.369:s.round?.519:s.fire?.713:s.jade?.65:s.stone?.721:.629;
+  const seat=s.long&&crownSeat(p);
+  const x=(seat?seat[0]:0)+.041*p.beat;
+  const height=seat?seat[1]:s.brick?.753:s.glass?.369:s.round?.519:s.fire?.713:s.jade?.65:s.stone?.721:.629;
   const y=height+.027*p.beat+.083*p.prep-(s.glass?.069:.158)*p.drive;
-  const z=(s.long?.149:s.brick?.111:s.glass?.339:.264)-.087*p.prep+.316*p.drive;
+  const z=(seat?seat[2]:s.brick?.111:s.glass?.339:.264)-.087*p.prep+.316*p.drive;
   const head=[x,y,z];
   if(s.long)coils(m,p,s,head);
   else if(s.brick)kiln(m,p,s,head);
   else lowDrake(m,p,s,head);
-  const yaw=.119*p.beat+.212*p.drive+(s.brick?.213:s.jade?-.164:0);
+  const yaw=.119*p.beat+.212*p.drive+(seat?seat[3]*(1-p.drive):s.brick?.213:s.jade?-.164:0);
   const scale=s.night?.872:s.jade?.883:s.stone?.858:s.glass?1.101:s.round?1.071:1;
-  m.group(x,y,z,yaw,()=>dragonHead(m,p,s),scale,.331*p.drive-.16*p.prep);
+  m.group(x,y,z,yaw,()=>{dragonHead(m,p,s);riftMantle(m,p,s);},scale,.331*p.drive-.16*p.prep);
 }

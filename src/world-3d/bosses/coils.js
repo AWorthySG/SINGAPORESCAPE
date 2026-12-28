@@ -1,3 +1,5 @@
+import {vaneTip} from '../creatures/vanes.js';
+import {backLine} from './sinuous.js';
 import {throat} from './belly.js';
 import {scroll} from './brush.js';
 import {joint,bead,gem,badge,loop,shade,flame,bell,sides,brass,gleam,gold,cream,red,pink,teal,slate,ice} from './forms.js';
@@ -40,8 +42,9 @@ export function scales(m,p,path,s,broken=false){
       }
       const top=s.night?0xa864c7:s.zenith||s.censer?k:s.mane;
       const trim=s.zenith?ice:s.censer?pink:s.night?0xe182e2:s.dawn?0xff6725:gold;
-      const r2=i%2?.181:.123;
-      const spine=i>4||s.mist||s.eternal||s.night||s.dawn?-1:1;
+      const r2=(i%2?.181:.123)*(s.eternal?.654:s.song?.579:s.dawn?1.113:.927);
+      const spine=s.dawn?1:s.eternal?(i<6?1:-1):s.censer?(i<5?1:-1):
+        i>4||s.mist||s.night?-1:1;
       const length=(s.night?1.307:1)*(i<5?.747:1)*r2;
       if(y>.271||Math.abs(x)>.339&&y>.204) {
         const off=r*.867*spine;
@@ -68,13 +71,26 @@ export function scales(m,p,path,s,broken=false){
 function hand(m,p,s,d,tip){
   const {c,step,drive,prep}=p;
   const lead=d<0;
-  const h=s.mist||s.dawn||s.eternal||s.night?.439:s.song?.342:.247;
   const reach=lead?drive:drive*.312;
-  const x=d*(.287+.024*step+.084*prep+.061*reach),y=h+.051*prep+.126*reach,z=.307+.301*reach-.078*prep;
+  const rest=s.eternal?(lead?[-.214,.363,.224]:[.124,.509,.301]):
+    s.dawn?(lead?[-.099,.414,.274]:[.317,.472,.304]):
+    s.censer?[d*.173,.271,.363]:s.song?[d*.306,.367,.24]:
+    s.mist?[d*.208,.424,.209]:s.zenith?[d*.23,.314,.263]:[d*.259,.411,.237];
+  const x=rest[0]+d*(.024*step+.054*prep+.049*reach);
+  const y=rest[1]+.041*prep+.126*reach,z=rest[2]+.301*reach-.078*prep;
   const draw=chip=>{
-    m.curve([[tip[0],tip[1],tip[2],.089,c],[(x+tip[0])*.541,tip[1]-.029,tip[2]-.014,.084,c],[x,.476+.073*prep,.103,.074,c],
-      [x*1.117,y+.027,z-.136,.061,c],[x,y,z,.052,c]],8);
-    pad(m,x,y,z,.084,c,s.dawn?gold:cream,chip);
+    const elbow=[x+.079*d,y+.079+.137*prep,z-.221];
+    const wrist=[x+.036*d,y+.017,z-.089];
+    m.curve([[tip[0],tip[1],tip[2],.074,c],
+      [(elbow[0]+tip[0])*.5+d*.046,(tip[1]+elbow[1])*.5,tip[2]+.023,.091,c],
+      [...elbow,.059,shade(c,.914)],[...wrist,.071,c],[x,y,z,.054,c]],9);
+    for(let i=0;i<(s.dawn||s.eternal?3:2);i++){
+      const [u,v,w]=elbow,k=s.night?pink:s.zenith?ice:i===1?cream:s.mane;
+      vaneTip(m,[u,v-.04,w+.061],[u+d*.062,v+.044*(i-1),w-.057],
+        [u+d*(.139-.017*i),v-.023+.083*i,w-.103-.02*i],[.011*d,.027,-.015],k,shade(k,.631));
+    }
+    if(s.song||s.censer||s.zenith)m.rod(...wrist,x,y,z-.038,.074,gold,9);
+    pad(m,x,y,z,s.eternal?.074:.084,c,s.dawn?gold:cream,chip);
   };
   if(lead)joint(m,p,1,x,y,z+.091,.114,draw);
   else draw(false);
@@ -147,7 +163,18 @@ function wish(m,p,s,chip){
   m.group(x,y,.361+.137*p.drive,0,()=>{
     const r=s.dawn?.129:.105+.01*p.beat;
     m.ellipsoid(0,0,0,r,r,r,s.dawn?gold:0xff8932,13,9);
-    bead(m,-.036,.049,.081,.029,cream);
+    bead(m,-.036,.049,r*.838,.024,cream);
+    if(s.dawn){
+      m.group(0,0,0,0,()=>{
+        for(let j=0;j<16;j++){
+          const a=j*Math.PI/8,x=Math.sin(a),y=Math.cos(a),v=j%2?.154:.185;
+          vaneTip(m,[x*.094,y*.094,-.046],[x*.131,y*.131,.003],
+            [x*v+.016*y,y*v-.016*x,.024],[y*.023,-x*.023,0],gleam,0xf4741e);
+        }
+        loop(m,0,0,.021,.13,.13,.008,gleam,22);
+      },1,-.139,p.t*.72);
+      return;
+    }
     for(let i=0;i<7;i++)m.group(0,0,0,.8976*i,()=>{
       flame(m,0,-.036,.077,.157+.039*Math.cos(i+p.t*4),i%2?gold:gleam,p.t+i);
     },1,.446);
@@ -157,30 +184,26 @@ function wish(m,p,s,chip){
 // The coil itself forms the body. The front paws attach to the moving neck
 // and the tip is carried all the way around the back during a lunge.
 export function coils(m,p,s,head) {
-  const {c,t,beat,drive,prep}=p;
-  const [x,y,z]=head;
-  const sway=.071*Math.sin(t*3.871);
-  const standing=s.zenith||s.censer||s.song;
-  const spiral=s.mist||s.night||s.eternal||s.dawn;
-  const base=standing?.126:.19;
-  const tail=standing?[.439+sway,.439,-.059]:[.39+sway,.524,-.178];
-  const path=[[...tail,.043,c],[.449,.272,-.156,.079,c],[.286,base,-.298,.087,c],
-    [-.016,base,-.343,.101,c],[-.341,base,-.201,.113,c],
-    [-.369,base+.011,.11,.124,c],[-.193,base+.016,.246,.131,c],[.103,base+.018,.248,.144,c],
-    [.321,base+.067,.149,.159,c],[.327,.398,.042,.166,c],[.127,.471,.018,.147,c],
-    [-.106,.492,.051,.146,c],[-.167+sway,.634,.083,.149,c],[-.129,y-.142,z-.096,.143,c],[x,y,z,.144,c]];
-  if(spiral){
-    // Wide arc around a suspended bell, sun or flame.
-    path.splice(3,10,[-.028,.128,-.267,.083,c],[-.324,.143,-.069,.096,c],
-      [-.371,.212,.143,.108,c],[-.161,.193,.22,.121,c],[.087,.183,.205,.129,c],
-      [.364,.277,.09,.144,c],[.419,.452,-.017,.158,c],[.347,.648,-.047,.158,c],
-      [.19,.744+.046*prep,.014,.145,c],[.07,y-.139,.063,.136,c]);
-    path[path.length-2]=[x+.136,y-.046,z-.076,.139,c];
-  }
-  joint(m,p,0,spiral?.373:-.127,spiral?.471:.614,.128,.147,chip=>scales(m,p,path,s,chip));
+  const {drive}=p;
+  const near=s.eternal?7:s.dawn?10:3,far=s.eternal?4:s.dawn?4:5;
+  const {path,anchor}=backLine(p,head),tail=path[0];
+  joint(m,p,0,anchor[0],anchor[1],anchor[2],anchor[3],chip=>scales(m,p,path,s,chip));
   const end=chip=>{
     if(chip)return;
-    for(let i=-1;i<=1;i++)plume(m,tail[0],tail[1]-.026,tail[2],.054,.181,i?s.mane:gold,i*.647,-.216,p.k);
+    if(s.eternal||s.dawn||s.night){
+      const [x,y,z]=tail;
+      const d=s.eternal?-1:1,n=s.night?2:3;
+      for(let j=-n;j<=n;j++){
+        const u=j/n,h=Math.sin(u*1.266)*.113;
+        const v=(.189-.045*u*u)*(s.night?.833:1);
+        const rise=(s.dawn?.215:s.eternal?.126:.084)+h;
+        const tone=s.night?(j%2?0x7d3d9b:0xab63c1):j%2?(s.eternal?0xf79d13:0xf1521b):gold;
+        const mid=[x+d*v*.672,y+rise*.376,z-.053*u];
+        const end=[x+d*v,y+rise,z+.046*Math.sin(p.t*4+u)-.115*u];
+        vaneTip(m,[x,y,z],mid,end,[.017,.026,-.009],tone,s.night?pink:cream);
+        m.curve([[x,y,z,.037,tone],[...mid,.023,tone],[...end,.001,gleam]],7);
+      }
+    }else for(let i=-1;i<=1;i++)plume(m,tail[0],tail[1]-.026,tail[2],.054,.181,i?s.mane:gold,i*.647,-.216,p.k);
     if(s.mist){
       for(const d of sides)m.curve([[...tail,.069,0xcdaede],[tail[0]+d*.136,tail[1]+.141,tail[2],.067,0xebd6ff],
         [tail[0]+d*.107,tail[1]+.229,tail[2]+.049,.038,0xa793e6],[tail[0]+d*.043,tail[1]+.186,tail[2]+.078,.006,cream]],8);
@@ -193,5 +216,5 @@ export function coils(m,p,s,head) {
     const spot=s.night?[0,.396,.412]:s.censer?[0,.139,.526]:s.song?[0,.302,.421]:[s.dawn?.168:0,.555,.396+.137*drive];
     joint(m,p,2,...spot,.129,chip=>wish(m,p,s,chip));
   }
-  for(const d of sides)hand(m,p,s,d,spiral?path.at(d<0?-2:-5):path.at(d<0?-3:-5));
+  for(const d of sides)hand(m,p,s,d,path.at(d<0?-near:-far));
 }

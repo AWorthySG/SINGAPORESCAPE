@@ -1,5 +1,11 @@
+import {shoreside} from './rainwood.js';
+import {pinna} from '../../preview-3d/models/pelage.js';
+import {contour} from '../creatures/contour.js';
+import {paddedFoot} from '../creatures/paws.js';
+import {vaneTip} from '../creatures/vanes.js';
+import {ruff} from '../creatures/detail.js';
 import {joint,sides,shade,gem,badge,blossom,rosette,loop,bead,cream,brass,gleam,gold,ice,dark,teal,pink,pearl} from './forms.js';
-import {gaze,tuft,coronet,sculpture,blush,rouge,ink,pad} from './finish.js';
+import {gaze,tuft,coronet,sculpture,blush,rouge,ink} from './finish.js';
 
 const rice=0xfff3dc,bun=0xffe4a1,orange=0xfc922d,herb=0x59b341,berry=0xb83951;
 const wood=0xb96731;
@@ -68,23 +74,32 @@ function cheeks(m,p,otter,harvest,jade){
       for(let i=0;i<3;i++)m.curve([[.183*d,.011-i*.041,.027,.062,face],
         [.242*d,-.009-i*.04,-.021,.053,c],[.288*d,-.077-i*.026,-.067,.002,k]],7);
     }
-    gaze(m,d*.117,.03,.203,regent?.052:.036,otter?0:1,regent?0x154761:ink,.418);
+    gaze(m,d*.117,.03,.203,regent?.052:.039,otter||jade?0:1,regent?0x154761:ink,.418,regent?.679:0);
+    if(!otter)for(let j=0;j<3;j++){
+      const h=-.036-.022*j;
+      m.sweep([[.091*d,h,.235,.003,0x9d6553],[.192*d,h+.026-.022*j,.228,.0025,0xefc98c],
+        [.289*d,h+.038-.045*j,.201,.001,pearl]],4);
+    }
     blush(m,.174*d,-.041,.189,.047,.668);
   }
-  m.ellipsoid(0,-.061,.148,.178,.094,.112,otter?0xffdcab:rice,12,8);
+  for(const d of sides)m.group(d*.061,-.066,.188,d*.409,()=>{
+    contour(m,[[-.109,0,0,0],[-.06,.098,-.061,.071],[.009,.11,-.077,.063],
+      [.057,.081,-.067,.054],[.099,.049,-.046,.042],[.114,0,-.012,-.012]],
+      otter?0xffdcab:rice,{n:12});
+  });
   if(otter||jade) {
-    m.ellipsoid(0,-.061,.25,.069,.049,.023,dark,11,7);
-    m.ellipsoid(0,-.081,.267,.044,.022,.01,rouge,8,5);
-    if(!otter)for(const d of sides)m.block(.016*d,-.041,.277,.03,.029,.009,pearl,.004);
+    m.ellipsoid(0,-.061,.292,.069,.049,.023,dark,11,7);
+    m.ellipsoid(0,-.081,.309,.044,.022,.01,rouge,8,5);
+    if(!otter)for(const d of sides)m.block(.016*d,-.041,.315,.03,.029,.009,pearl,.004);
   }
   for(const d of sides){
-    m.curve([[0,-.037,.264,.007,ink],[d*.033,-.047,.262,.01,ink],[d*.073,-.031,.247,.004,ink]],6);
+    m.curve([[0,-.037,.288,.007,ink],[d*.033,-.047,.299,.009,ink],[d*.101,-.031,.288,.004,ink]],6);
     if(otter)for(let i=-1;i<=1;i++) {
       m.curve([[d*.126,-.084+.019*i,.213,.005,dark],[d*.252,-.081+.051*i,.241,.006,ink],
         [d*.327,-.102+.081*i,.178,.002,ink]],5);
     }
   }
-  m.ellipsoid(0,-.016,.257,.033,.026,.019,otter?dark:regent?berry:0x693535,9,6);
+  m.ellipsoid(0,-.016,.287,.033,.026,.019,otter?dark:regent?berry:0x693535,9,6);
   if(otter){
     rosette(m,0,.149,-.005,.286,0x468b27,9,.188);
     blossom(m,-.167,.189,.139,.121,0xeb7db0,gold);
@@ -104,19 +119,21 @@ function cheeks(m,p,otter,harvest,jade){
 }
 
 function flick(m,p,d,otter,jade,regent){
-  const l=otter?.069:regent?.198:.261;
-  const size=otter?.078:.106;
-  m.group(d*.146,.093,-.063,.237*d,()=>{
-    m.ellipsoid(0,l*.718,0,size,l+.049,.076,jade?herb:p.c,13,9);
-    m.ellipsoid(0,l*.711,.023,size*.893,l+.032,.068,otter?0xd89d57:rice,11,7);
-    m.ellipsoid(0,l*.753,.06,size*.693,l*.864,.047,otter?wood:regent?0xcc4979:0xfc9689,11,6);
-    if(!otter)m.ellipsoid(-d*.017,l*.744,.097,.024,l*.641,.019,0xffc6ac,9,6);
-  },1,-.192-.205*p.drive+.071*p.beat,-d*(.538+.069*p.beat-.304*p.prep)+.079*p.drive);
+  const l=otter?.074:regent?.173:jade?.228:.257;
+  const width=otter?.068:regent?.109:jade?.104:.088;
+  const tint=otter?wood:regent?0xca4570:0xf28b83;
+  const roll=-d*((regent?.271:jade?.582:.338)+.069*p.beat-.209*p.prep)+.138*p.drive;
+  m.group(d*(otter?.186:.121),otter?.111:.123,-.046,.296*d,()=>{
+    m.group(0,l*.788,0,0,()=>pinna(m,d,width,l,jade?herb:p.c,tint,otter?.012:regent?.132:.484));
+    if(!otter)vaneTip(m,[0,l*.161,.036],[.016*d,l*.941,.031],[.026*d,l*1.574,.013],
+      [width*.369,.006,0],0xffbab4,tint);
+  },1,-.211-.314*p.drive+.086*p.beat,roll);
 }
 export function critter(m,p) {
   const {key,c,k,drive,beat,step,prep}=p;
   const otter=key==='datin_berang',harvest=key==='harvest_moon',jade=key==='jade_moon_hare',regent=key==='ricecake_regent';
   const y=.34+.018*beat+.031*Math.abs(step);
+  shoreside(m,p,y,otter);
   const lift=.065*prep-.039*drive;
   if(otter)joint(m,p,2,-.439,.338,-.219,.157,chip=>{
     const path=[[0,.311,-.137,.152,c],[-.197,.192,-.279,.131,k],[-.356,.189,-.276,.118,c],
@@ -126,8 +143,17 @@ export function critter(m,p) {
   });
   else m.ellipsoid(0,.202,-.318,.138,.123,.119,rice,12,8);
   joint(m,p,0,.189,y+.027,-.042,.159,chip=>{
-    m.ellipsoid(0,y-.042,-.079,.309,.311,.296,chip?shade(c,.764):c,15,9);
-    m.ellipsoid(0,y-.063,.051,.251,.227,.212,harvest?rice:otter?0xffdca5:rice,12,8);
+    const hue=chip?shade(c,.764):c;
+    m.lathe([[y-.341,0,0,hue,-.116],[y-.272,.216,.196,hue,-.111],
+      [y-.169,.277,.25,hue,-.093],[y-.06,.296,.269,hue,-.063],
+      [y+.038,.253,.23,hue,-.031],[y+.104,.211,.178,hue,-.016],
+      [y+.192,.152,.132,hue,-.008],[y+.236,0,0,hue]],18,true,true);
+    const bib=otter?0xffdca5:rice;
+    m.lathe([[y-.269,0,0,bib,.074],[y-.241,.126,.074,bib,.109],
+      [y-.14,.209,.127,bib,.113],[y-.046,.207,.119,bib,.121],
+      [y+.047,.158,.113,bib,.112],[y+.116,.112,.069,bib,.081],[y+.164,0,0,bib,.029]],
+      14,true,true);
+    for(const d of sides)ruff(m,.169*d,y+.059,.119,d*.842,.691,.061,.092,hue,bib,5);
     if(jade){
       ribbon(m,p,y+.171,chip);
       if(!chip)for(const d of sides)for(let i=0;i<3;i++){
@@ -168,8 +194,12 @@ export function critter(m,p) {
   for(const d of sides) {
     const foot=chip=>{
       const high=.034*Math.max(0,d*step)+.094*(regent&&d===1?drive:0);
-      m.ellipsoid(.193*d,.161+high,-.049,.145,.157,.192,c,12,8);
-      pad(m,d*.194,.084+high,.087+.116*d*step+.266*(regent&&d===1?drive:0),chip?.081:.112,otter?c:k,null);
+      m.group(.193*d,.161+high,-.049,0,()=>{
+        contour(m,[[-.217,0,.047,.047],[-.137,.084,-.057,.134],
+          [-.064,.123,-.104,.188],[.029,.148,-.117,.131],
+          [.113,.119,-.123,.059],[.15,0,-.052,-.052]],c,{n:12});
+      });
+      paddedFoot(m,d*.194,.079+high,.107+.116*d*step+.266*(regent&&d===1?drive:0),chip?.072:.097,otter?c:k);
     };
     if(!otter&&!harvest)joint(m,p,1,d*.209,.103,.141,.126,foot);
     else foot(false);

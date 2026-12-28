@@ -66,7 +66,9 @@ function whiskers(m,p,d,z,trim,boss){
 }
 
 function muzzle(m,p,c,trim,fox,boss,calm){
-  const pup=p.key==='stray_dog',open=boss?p.drive:pup?.34+.66*p.hit:p.hit;
+  const pup=p.key==='stray_dog',playful=/void_deck_tabby|tiger_cub|mirror_fox|copperbrush_fox/.test(p.key);
+  const part=pup?.34:p.key==='void_deck_tabby'?.93:playful?.517:0;
+  const open=boss?p.drive:part+(1-part)*p.hit;
   const z=pup?.295:fox?.321:.246,smile=calm?.022:.009;
   const wide=pup?.935:fox?.74:1;
   contour(m,[[.04,0,-.056,-.056],[.099,.101,-.111,-.006],
@@ -137,7 +139,13 @@ export function predatorFace(m,p,c,trim,ink,{fox=false,boss=false,spots=false,st
     if(/mirror|onyx/.test(key))for(let i=0;i<3;i++)
       lock(m,d*(.044+i*.037),.123,-.017,d*.038,.077+i*.01,-.131,.036,
         c,fox?0xa7e6ed:0xd64bba);
-    gaze(m,d,amber,calm,boss,fox);
+    if(p.key==='void_deck_tabby'){
+      m.group(d*.092,.016,.148,d*.604,()=>{
+        m.curve([[-.044,0,-.004,.003,dark],[-.027,.018,.004,.009,dark],[0,.028,.011,.011,dark],
+          [.024,.018,.007,.01,dark],[.048,.001,-.003,.002,dark]],6);
+        m.ellipsoid(0,-.02,.004,.035,.014,.006,0xed8b78,8,4);
+      });
+    }else gaze(m,d,amber,calm,boss,fox);
   }
   if(key==='stray_dog')for(let i=-1;i<2;i++){
     lock(m,.043*i,.128,.066,.029,.076-.021*i*i,-.041,.037,c,shade(c,1.201));

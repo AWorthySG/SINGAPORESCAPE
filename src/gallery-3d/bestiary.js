@@ -1,6 +1,6 @@
 import { breakPreview } from '../ui/breakPreview.js';
-import { el, image, key, option } from './library.js';
-import { byKey } from './catalogue.js';
+import { el, image, key, option, note } from './library.js';
+import { byKey, collections } from './catalogue.js';
 import { ITEMS } from '../data/items.js';
 import { partInfo } from '../game/bossPartInfo.js';
 import { pointAt, changeBreak, pairCaption, breakLabel } from '../ui/bossStudy.js';
@@ -29,27 +29,40 @@ export function portraitPane(ctx,s,w,h) {
   ctx.fillStyle='#143e48';ctx.fillRect(left-Math.max(1,left*.007),0,Math.max(1,left*.007),h);
   ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.font='900 '+Math.max(9,Math.min(h*.044,left*.084))+'px Nunito, sans-serif';
-  ctx.fillText('Original portrait',left*.5,h*.93,left*.934);
+  ctx.fillText(s.parts?'Original portrait':'Species artwork',left*.5,h*.93,left*.934);
   ctx.restore();
   return left;
 }
-function pose(root,{s,row,viewer,update}){
+export function specimen(root,api){
+  const {s,row,viewer,update}=api;
+  if(row.lineage){
+    const group=collections.get(row.section).filter(r=>r.lineage===row.lineage);
+    if(group.length>1){
+      const entries=group.sort((a,b)=>a.level-b.level).map(r=>[r.key,r.name+' · Lv '+num(r.level)]);
+      option(root,'Related forms',entries,row.key,key=>api.visit(byKey.get(key),{mode:s.mode,compare:s.compare,related:true}));
+    }
+  }
   const row1=el(root,'div','pillset');
-  if(row.portrait){
-    if(!s.painting){
-      const hold=document.createElement('div');
-      s.painting=image(hold,row.portrait);
+  const art=row.reference||row.portrait;
+  if(art&&!s.missingPicture){
+    key(row1,'Compare artwork',()=>{
+      s.compare=!s.compare;
+      update();
+    },!!s.compare);
+    if(s.compare&&!s.painting){
+      s.painting=image(document.createElement('div'),art);
       s.painting.onload=viewer.request;
       s.painting.onerror=()=>{
         s.compare=false;
         s.missingPicture=true;
-        viewer.request();
-        if(s===viewer.current())update();
+        if(s===viewer.current()){
+          note('The original painting is unavailable here.');
+          update();
+        }
       };
     }
-    if(!s.missingPicture)key(row1,'Compare artwork',()=>{s.compare=!s.compare;update();},!!s.compare);
   }
-  key(row1,s.hideTargets?'Show markers':'Hide markers',()=>{s.hideTargets=!s.hideTargets;update();},!s.hideTargets);
+  if(s.parts)key(row1,s.hideTargets?'Show markers':'Hide markers',()=>{s.hideTargets=!s.hideTargets;update();},!s.hideTargets);
   const row2=el(root,'div','pillset');
   for(const [name,at] of beats)key(row2,name,()=>{
     s.mode='attack';viewer.freeze(at);update();
@@ -59,7 +72,7 @@ export function encounter(root,api) {
   const {s,row,update,viewer}=api;
   s.rules??=partInfo(row.id,row.def);
   const {parts,limit}=s.rules;
-  pose(root,api);
+  specimen(root,api);
   el(root,'h3','','Weak points · '+s.breaks.length+' / '+limit+' broken');
   const targets=el(root,'div','moves weak-points');
   parts.forEach((p,index)=>{

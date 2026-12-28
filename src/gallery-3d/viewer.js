@@ -65,7 +65,7 @@ export function viewer(notify,selectSite,selectPart) {
   function display(newRow,subject,keepView=false) {
     row=newRow;s=subject;
     if(!keepView)reset();
-    elapsed=calm.matches&&!running?s.path?3.889:s.move?.kind==='passive'?0:s.period*.373:0;
+    if(!keepView)elapsed=calm.matches&&!running?s.path?3.889:s.move?.kind==='passive'?0:s.period*.373:0;
     canvas.setAttribute('aria-label',row.name+' · Drag or use arrow keys to rotate');
     label.hidden=true;
     backKey='';last=0;failed=false;
@@ -88,7 +88,7 @@ export function viewer(notify,selectSite,selectPart) {
     label.hidden=true;
   }
   function compose(target,w,h,capture=false) {
-    const left=s.inspect?portraitPane(target,s,w,h):0;
+    const left=s.compare?portraitPane(target,s,w,h):0;
     if(!capture)s.portraitRatio=left/w;
     target.save();
     try{

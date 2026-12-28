@@ -1,6 +1,7 @@
+import {winterCoat} from '../forms/coat.js';
 import {bead,rigid} from '../../preview-3d/models/figure.js';
 import {eye,iris,sides,dark,pearl,lock} from './shapes.js';
-import {haunch} from './detail.js';
+import {ruff,haunch} from './detail.js';
 import {paddedFoot} from './prowlers.js';
 import {contour,rosette} from './contour.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
@@ -71,7 +72,7 @@ export function otters(m,p){
       [-.381,.174,h-.127,h+.136],[-.209,.169,h-.111,h+.123],
       [-.029,.156,h-.109,h+.126],[.096,.154,h-.139,h+.147],
       [.209,.162,h-.128,h+.155],[.291,.128,h-.071,h+.149],[.364,0,h+.044,h+.044]];
-  contour(m,rows,chestnut,{n:18,back:honey,belly:pearl,bib:river?-.11:-.647});
+  const backFur=contour(m,rows,chestnut,{n:18,back:honey,belly:pearl,bib:river?-.11:-.647});
   m.curve([[0,h-.036,anchor-.07,.117,honey],[0,up-.08,anchor-.041,.152,chestnut],
     [0,up+.036,anchor+.051+nod,.129,chestnut]],12);
   const sway=.049*Math.sin(t*3);
@@ -87,6 +88,14 @@ export function otters(m,p){
     [.51+sway,.277,-.624,.002,seal]],11);
   for(const d of sides){
     const stride=.101*d*step;
+    const tuck=(p.form?.mane??1);
+    for(let j=0;j<3;j++){
+      const a=(1.64-.129*j)*d;
+      const [x,y,z]=backFur((river?.054:.155)-j*.087,a);
+      ruff(m,x,y,z,d*1.481,.311,.054,.059*tuck,chestnut,honey,4);
+    }
+    ruff(m,.087*d,up-.014,anchor+.139+nod,d*.563,.174,.069,.071*tuck,
+      0xe5b98c,river?0xffd2ad:0xeeceb1,6);
     const back=river?-.117:-.322,z=back+stride+(river?.277:.021),ankle=.051+Math.max(0,stride);
     haunch(m,.131*d,h,back,.166*d,ankle,z,.069,chestnut,false,d,river);
     paddedFoot(m,d*.166,ankle,z,.074,seal);
@@ -104,6 +113,7 @@ export function otters(m,p){
   }
   if(river)m.group(.036,h+.031+.145*hit,.376+.226*hit,Math.PI,()=>m.coarse?fish(m):rigid(m,'otter/catch',fish),1.077,0,-.514);
   m.group(0,up+.083,anchor+.063+nod,.066*Math.sin(t*3),()=>{
+    winterCoat(m,p,chestnut,pearl);
     if(m.coarse)face(m,river);else rigid(m,'otter/face/'+river,q=>face(q,river));
   },river?1.072:.97,-.087+nod,river?.136:.034*step);
 }

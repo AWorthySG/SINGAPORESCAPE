@@ -64,7 +64,6 @@ export function vapour(m,d,r) {
 }
 export function spottedPaw(m,x,y,z,d,b) {
   for(let j=-1;j<=1;j++){
-    m.ellipsoid(x+j*.066,y+.046,z+.068,.056,.041,.071,cream,8,5);
     m.ellipsoid(x+j*.047,y+.091,z+.033,.02,.012,.025,soot,7,5);
     if(j<1)spot(m,x+d*.079,y+.098+.043*j,z-.049-.033*j,d*1.58,-.09,.023,.018);
   }

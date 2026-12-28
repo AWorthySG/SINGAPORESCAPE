@@ -96,21 +96,29 @@ layer(f.stone,`
 `);
 layer(f.wet,`
   box_jellyfish bullfrog cauldron_toad drainpipe_croaker dusky_reef_squid estuarine_stingray
-  hantu_air hantu_laut hantu_raya hungry_typhoon id_reef_dugong id_sekupang_ray id_spark_slug
-  ink_emperor jade_bellkeeper jungle_wraith keris_spirit kranji_bullfrog_emperor kunang_kunang
-  laksa_slime lemon_tree_frog longfin_reef_squid lumpur_slime malayan_flying_frog minyak_shade
+  hantu_air hantu_laut hungry_typhoon id_reef_dugong id_sekupang_ray id_spark_slug
+  ink_emperor jade_bellkeeper kranji_bullfrog_emperor
+  laksa_slime lemon_tree_frog longfin_reef_squid lumpur_slime malayan_flying_frog
   mist_nozzle_sprite moon_jellyfish moss_cape_frog my_gold_frog my_mural_kraken nipa_drummer
-  paper_lantern_wisp penanggal pinepool_toad pink_dolphin puddle_wisp rainwindow_spirit
-  reef_shark sentosa_megalodon sentosa_kraken signal_box_ghost slag_slime star_syrup_wisp stormglass_ray swamp_slime
-  thunderwindow_spirit tideweaver transit_puddle_wisp typhoon_mother typhoon_wisp will_o_wisp
-  wraith
+  pinepool_toad pink_dolphin puddle_wisp
+  reef_shark sentosa_megalodon sentosa_kraken slag_slime stormglass_ray swamp_slime
+  tideweaver transit_puddle_wisp typhoon_mother
+`);
+layer(f.paper,'paper_lantern_wisp');
+layer(f.horn,'kunang_kunang');
+layer(f.cloth,'wraith jungle_wraith');
+// Self-coloured vapour has soft edges even in wet weather. Jewellery,
+// eyes and individual sparks still carry their own material.
+layer(f.matte,`
+  hantu_raya keris_spirit minyak_shade penanggal rainwindow_spirit
+  signal_box_ghost star_syrup_wisp thunderwindow_spirit typhoon_wisp will_o_wisp
 `);
 layer(f.wood,`
   ancient_tembusu banyan_matriarch banyan_wraith bellroot_warden casuarina_dryad nectar_shade
   strangler_fig_mother supertree_guardian tualang_treant twelve_oaks
 `);
 export function animalFinish(model,key) {
-  return model.material||layers.get(key)||f.fur;
+  return model.material||layers.get(model.form?.stock)||layers.get(key)||f.fur;
 }
 export const animalTrim=new Map([[0xffbb43,f.metal],[0xffbd32,f.metal],[0xffed95,f.metal],
   [0x985849,f.wet],[0xfffef0,f.wet],[0xfc9289,f.skin],[0xffebca,f.horn]]);

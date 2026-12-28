@@ -1,56 +1,77 @@
-import { shade, pearl, dark, gold, sides } from './shapes.js';
-import { bead, badge } from '../../preview-3d/models/figure.js';
+import {sides,shade,pearl} from './shapes.js';
+import {vane,vaneTip} from './vanes.js';
 
-// Split the curved dorsal sail into rays so its tip can lag behind a turn.
-export function sail(m,p,h,fin,body) {
-  const banner=p.key==='coral_bannerfish',skipper=p.key==='mudskipper';
-  const x=Math.sin(p.t*5-.7)*.107;
-  let a,b;
-  for(let i=0;i<10;i++){
-    const u=i/9;
-    const start=[0,h*(.792-.14*u),.222-u*.529];
-    const end=[x*u,h+.017+(banner?.244:skipper?.221:.104)*Math.sin(2.974*u+.034),.197-u*(banner?.915:.526)];
-    const tone=banner?[0xf87625,0xf6a328,dark,pearl,pearl,dark,0xf9841c,gold,gold,dark][i]:i%3?fin:shade(body,1.131);
-    if(i) {
-      m.quad(a,start,end,b,tone);
-      m.rod(...b,...end,banner?.023:.012,shade(tone,.72),6);
+// The tail hinge follows the last body ring. A dolphin or dugong lifts
+// both lobes together. The fish flex the peduncle from side to side.
+export function tail(m,p,spec,tx,ty,s){
+  const [,,,,base,span,fork,back,,,trim]=spec,c=spec[9];
+  const {stock=p.key,fan=1,reach=1,rays=3}=p.form||{};
+  const koi=stock.endsWith('koi'),dugong=stock==='dugong';
+  const rounded=fork<=.062;
+  const shape=dugong?[0,.62,.896,1,.98,.879,.546,.26]:
+    rounded?[.17,.556,.791,.949,1,.924,.692,.018]:
+      koi?[.23,.605,.849,1,.913,.842,.755,.669]:[.183,.417,.604,.762,.896,.987,1,1.016];
+  m.group(tx,ty,-.469,.178*s,()=>{
+    for(const d of sides){
+      const height=(.699+.301*fan)*span*(stock==='sunstripe_halfbeak'&&d<0?1.42:1);
+      const rows=shape.map((v,i)=>{
+        const t=i/(shape.length-1),fall=.024*Math.sin(t*4+p.t*4.7);
+        const len=(dugong?.234:koi?.301:rounded?.214:.277)*(.721+.279*reach);
+        const y=base*(1-t),x=fall*t+(koi?.063:.014)*s*t;
+        const low=rounded?-.022:Math.min(1,Math.max(0,(t-.113)/.887))**1.12;
+        const top=v*height+y;
+        const lower=rounded?low*height:dugong?height*(t*.252):height*low*(.814+.72*fork)-.012*(1-t);
+        const rear=rounded?-len*t:-len*t-.091*(1-t)*(.527+2*fork);
+        return [[x,d*lower,rear],[x-.009,d*top,-len*t+.048*(1-t)+.051*Math.sin(t*3.141)]];
+      });
+      const fin=vane(m,rows,c,back,{axis:[1,0,0],vein:shade(c,1.25)});
+      const branches=m.coarse?2:3+Math.min(rays,5);
+      for(let k=0;k<branches;k++){
+        const u=k/(branches-1);
+        m.sweep([[...fin(.034,.458,.005),.009,c],[...fin(.478,.095+.79*u,.006),.006,trim],
+          [...fin(.889,.083+.848*u,.004),.001,trim]],4,true);
+      }
+      if(koi){
+        const [x,y,z]=fin(.93,.74);
+        vaneTip(m,[x,y,z],[x+.051*s,y+.069*d,z-.119],[x+.116*s,y+.031*d,z-.208*reach],
+          [0,.054,.023],trim,c,[1,0,0]);
+      }
     }
-    m.rod(...start,...end,i===1?.021:.01,skipper?gold:shade(tone,1.212),6);
-    a=start;b=end;
-  }
-  if(banner)m.curve([[0,.221,.213,.033,dark],[0,.421,.041,.054,0xff851c],
-    [x*.72,.504,-.263,.036,0xffb52e],[x,.334,-.714,.023,pearl],[x*2,.236,-.927,.001]],7);
+  },1,dugong?s*.279:0,dugong?1.571:0);
 }
-export function streamers(m,p,d,f) {
-  const dawn=p.key==='solstice_koi';
-  const rim=dawn?0x30b99d:0x77bbdb;
-  m.curve([[.063*d,.154,.271,.039,gold],[.133*d,.303,.2,.032,0xe08227],
-    [.118*d,.382,.108,.013],[.091*d,.37,.023,.001]],7);
-  if(dawn)badge(m,.186*d,.133,.16,.052,gold,6);
-  for(let j=0;j<4;j++){
-    const z=-.442+.173*j;
-    m.group(d*(.187+.023*j),-.128+.064*f-.064*Math.cos(j),z,d*.362,()=>{
-      const r=.097+.021*Math.cos(j*2);
-      m.ellipsoid(0,.001,0,r,r,r*1.317,0xfff6dc,9,6);
-      m.curve([[0,.077,.011,.017,rim],[d*.066,.033,.059,.023],
-        [d*.029,-.034,.077,.009],[d*.007,-.011,.087,.004]],6);
-    });
+
+export function dorsal(m,p,body,spec,s){
+  const {stock=p.key,fan=1,reach=1,rays=3}=p.form||{},c=spec[9],edge=spec[7],trim=spec[10];
+  const [fore,aft,h,trail,lobes]={
+    mudskipper:[.178,-.361,.132,.012,2],toman_snakehead:[.167,-.44,.063,.029,1],
+    archerfish:[.126,-.371,.109,.045,1],wild_arowana:[-.173,-.431,.096,.04,1],
+    todak:[.189,-.394,.305,.142,1],cloud_koi:[.151,-.404,.108,.083,2],
+    sunstripe_halfbeak:[-.184,-.367,.116,.087,1],harbour_scat:[.196,-.368,.087,.041,1],
+    pandan_gourami:[.157,-.361,.092,.079,1],coral_bannerfish:[.19,-.341,.154,.262,1],
+    shipwake_trevally:[.156,-.309,.129,.138,1],shard_lancer:[.209,-.381,.264,.181,3],
+    solstice_koi:[.147,-.364,.168,.132,2],
+  }[stock]||[.17,-.369,.132,.139,1];
+  const banner=stock==='coral_bannerfish',scat=stock==='harbour_scat',sail=stock==='todak';
+  const n=m.coarse?8:10+Math.min(rays,7);
+  const rows=[];
+  for(let i=0;i<=n;i++){
+    const u=i/n,z=fore*(1-u)+aft*u;
+    const anchor=body(z,0,-.015).slice(0,3);
+    const l=Math.sin(Math.PI*u)**.68*(lobes>1?.452+.659*Math.abs(Math.sin(u*Math.PI*lobes)):1);
+    const area=l*(sail?1.21-.487*u:1.48-1.095*u);
+    const top=h*Math.max(.033,area)*(i%2||!scat?1:.623)*(.692+.308*fan);
+    rows.push([anchor,[anchor[0]+s*.021,anchor[1]+top,z-trail*(.06+.944*l)*reach]]);
   }
-}
-export function ribbonFins(m,p,rows,c) {
-  const eel=p.key==='void_eel',pony=p.key==='spotted_seahorse';
-  for(let i=1;i<rows.length-2;i++){
-    const [h,r,,,z,,x]=rows[i], [j,u,,,v,,b]=rows[i+1];
-    const side=pony?1:-1,w=pony?.119:.176;
-    const ridge=t=>[x+side*(r+.081)+(b-x)*t,h+(j-h)*t,z+(v-z)*t];
-    const tip=t=>[ridge(t)[0]+side*w*(.52+.28*Math.cos(5.491*t+i)),ridge(t)[1]-.059,ridge(t)[2]-.071];
-    m.quad([x+side*r*.56,h,z],[b+side*u*.57,j,v],ridge(1),ridge(0),shade(c,.83));
-    for(let k=0;k<3;k++){
-      const q=k/3,f=(k+1)/3;
-      m.quad(ridge(q),ridge(f),tip(f),tip(q),k%2?c:shade(c,1.21));
-      if(!m.coarse)m.rod(...tip(q),...ridge(q),.009,shade(c,.648),5);
-    }
-    if(eel)badge(m,x,h,z+r,.039,0xfcb2fa);
-    if(pony)for(const d of sides)bead(m,x+r*.47*d,h,z+r*.834,.023,0x7d311f);
+  const at=vane(m,rows,c,edge,{axis:[1,0,0],camber:.01,vein:shade(c,1.331)});
+  for(let j=1;j<n;j+=m.coarse?3:1){
+    const a=j/n;
+    m.sweep([[...at(a,.003,.004),.007,c],[...at(a,.451,.006),.005,j%2?trim:edge],
+      [...at(a,.999,.003),.002,trim]],5,true);
+  }
+  if(banner){
+    m.curve([[0,.198,.176,.058,edge],[.011,.367,-.034,.041,trim],[s*.054,.403,-.31,.028,c],
+      [s*.081,.341,-.55,.009],[s*.039,.26,-.666,.001]],8);
+    vaneTip(m,[0,-.172,.139],[0,-.312,-.081],[.043*s,-.396,-.512],
+      [0,.067,-.029],edge,trim,[1,0,0]);
   }
 }

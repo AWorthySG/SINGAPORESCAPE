@@ -1,3 +1,7 @@
+import {shoreDress} from './shoreline.js';
+import {lobsterTail} from './uropods.js';
+import {sideRidge} from '../creatures/tideline.js';
+import {sting as segments} from '../creatures/arachnids.js';
 import {joint,shade,sides,gold,gleam,brass,cream,dark,ice,loop,bead} from './forms.js';
 import {sculpture,frown,blush,gaze,ink,rouge} from './finish.js';
 import {cape,trim,cobalt,glaze,juice} from './reef.js';
@@ -47,6 +51,11 @@ function body(m,p,s,broken){
   const face=s.kelp?0x98b653:s.queen?0xe48848:s.cap?0xffd463:s.long?shade(c,1.21):shade(col,1.057);
   carapace(m,col,face,s.long?0xe57b55:0xffd9a4,{broken,spots:s.net||s.long||s.mud,tall:true});
   if(!m.coarse)mantle(m,col,broken,s.net||s.mud||s.long||s.coral);
+  if(!broken){
+    const serrations=s.mud?6:s.long?5:s.cap?2:s.net?3:s.hot?4:s.queen?6:5;
+    const w=s.admiral?.101:s.kelp?.132:s.net?.139:s.hot?.094:s.mud?.056:s.pearls?.066:.054;
+    for(const d of sides)sideRidge(m,{},d,col,s.coral?gold:s.queen?cobalt:s.shear?0xef4194:p.k,serrations,w);
+  }
   const sailor=s.coral||s.pearls;
   if(sailor)circlet(m,s);
   for(const d of sides) {
@@ -153,13 +162,8 @@ function sting(m,p,y){
       [-.344,y+.244,-.339,.094,brass],[-.391,y+.402,-.256,.086,brass],
       [-.363,y+.523,-.141,.085,brass],[-.293,y+.624,-.066+p.drive*.2,.082,brass],[...tip,.07,gold]];
     if(chip)path.splice(-3);
-    m.curve(path,10);
-    for(const [x,h,z,r] of path)m.ellipsoid(x,h,z,r*1.242,r*1.163,r*1.326,gold,10,6);
-    if(!chip) {
-      const [x,h,z]=tip;
-      m.curve([[x,h,z,.089,gold],[x+.047,h-.023,z+.041,.081,gleam],
-        [x+.063,h-.093,z+.072,.046,brass],[x+.049,h-.178,z+.113,.002,dark]],10);
-    }
+    if(chip)m.curve(path,10);
+    else segments(m,path.map(q=>q.slice(0,3)),0xc16913,gold);
   });
 }
 export function crustacean(m,p) {
@@ -168,6 +172,7 @@ export function crustacean(m,p) {
   for(const side of sides)claws(m,p,s,side,y);
   if(s.sand)sting(m,p,y);
   m.group(.027*p.step,y,.059*p.drive,.129*p.step,()=>{
+    shoreDress(m,p,s);
     joint(m,p,0,0,.157,.008,.216,chip=>sculpture(m,p.key+'/armour/'+p.c+'/'+chip,q=>body(q,p,s,chip)));
     if(s.hot||s.net||s.queen||s.pearls){
       const a=s.pearls?-.108:s.queen?.149:.296;
@@ -179,5 +184,8 @@ export function crustacean(m,p) {
   },1,.069*p.drive,-.045*p.step);
   for(const d of sides)pincer(m,p,s,d,y);
   if(s.cap)whistle(m,p,y);
-  if(s.long)feelers(m,p,s,y);
+  if(s.long){
+    feelers(m,p,s,y);
+    m.group(0,y,0,0,()=>lobsterTail(m,p,s));
+  }
 }

@@ -1,0 +1,144 @@
+import {contour,marking,plate,rosette} from './contour.js';
+import {tail,dorsal} from './fins.js';
+import {vaneTip} from './vanes.js';
+import {sides,shade,eye,dark,pearl,gold} from './shapes.js';
+import {bead} from '../../preview-3d/models/figure.js';
+
+// Width, dorsal and ventral arcs, position of largest cross section,
+// peduncle height, caudal span, fork depth, back, flank, fins and trim.
+const fish={
+  mudskipper:        [.19,.148,.155,.211,.064,.153,.009,0x805026,0xd29439,0x365477,0xffd25c],
+  dugong:            [.222,.216,.211,.148,.067,.256,.145,0x548892,0x75a4a6,0x347384,0xf5dec2],
+  toman_snakehead:   [.148,.136,.14,.097,.055,.156,.014,0x444c23,0xb1ac57,0x536127,0xd8d47d],
+  archerfish:        [.136,.207,.216,.126,.045,.154,.062,0x965719,0xffae26,0xe08321,0xffdf94],
+  wild_arowana:      [.123,.14,.164,.037,.071,.164,.024,0x99451c,0xe48925,0xd33b23,0xffd866],
+  todak:             [.113,.148,.104,.103,.029,.218,.186,0x143878,0x3074c5,0x2349af,0x76e2f4],
+  cloud_koi:         [.181,.203,.166,.049,.064,.217,.084,0xd64c12,0xff8831,0xf9dbc4,0xfffbf1],
+  sunstripe_halfbeak:[.085,.098,.072,.127,.033,.157,.137,0x354f84,0x6da4d3,0x27598f,0xffba22],
+  harbour_scat:      [.16,.289,.237,.063,.076,.134,.021,0xaf5222,0xe6a533,0xee7223,0xffda67],
+  pandan_gourami:    [.126,.247,.261,.078,.058,.171,.044,0x18604b,0x84b84c,0x4d9143,0xc8d967],
+  coral_bannerfish:  [.092,.276,.277,.038,.071,.144,.087,0x68394c,0xf59a33,0x221f3e,0xffe8dd],
+  shipwake_trevally: [.137,.151,.181,.107,.053,.216,.181,0x172846,0x506d9c,0x26457b,0xcce3ef],
+  shard_lancer:      [.129,.119,.114,.022,.026,.244,.152,0x313057,0x606dc9,0x5160ae,0xc4fbff],
+  solstice_koi:      [.172,.191,.188,.027,.059,.226,.143,0x258f84,0x4dc1b6,0xfdd36c,0xffefbb],
+};
+
+function pigment(m,p,spec,skin,d){
+  const id=p.form?.stock||p.key;
+  const [,,,,,,,back,,fin,trim]=spec;
+  if(/gourami|bannerfish|archerfish/.test(id)){
+    for(let i=0;i<3;i++){
+      const z=.223-i*.182;
+      const long=id!=='archerfish';
+      marking(m,skin,[[z,0,.028],[z-.044,.714*d,.043],[z-.093,1.442*d,.041],
+        [z-.095,(long?2.324:1.735)*d,.026],[z-.046,(long?3.141:2.032)*d,.004]],
+      id==='coral_bannerfish'&&i===1?pearl:long?fin:0x362337);
+    }
+  }else if(id==='harbour_scat'||id==='toman_snakehead'){
+    for(let j=0;j<3;j++)for(let i=0;i<4;i++){
+      const z=.203-i*.139-j*.033;
+      rosette(m,skin,z,(.54+j*.612+.121*Math.cos(i*3.14))*d,.027+.011*((i+j)%2),
+        .113+.05*((i+j)%2),shade(back,.574));
+    }
+  }else if(id==='wild_arowana'||id.endsWith('koi')){
+    for(let j=0;j<4;j++)for(let i=0;i<8;i++){
+      const z=.228-.029*(j%2)-.078*i,angle=d*(.278+.492*j);
+      if(m.coarse&&j%2)continue;
+      const h=id==='wild_arowana'?trim:(i+j)%4?fin:back;
+      plate(m,skin,z,angle,.049,.271,h,.012);
+    }
+  }else if(id!=='dugong'){
+    marking(m,skin,[[-.458,d*1.347,.005],[-.223,d*1.417,.019],
+      [.032,d*1.451,.024],[.201,d*1.348,.027],[.384,d*1.623,.003]],trim);
+    if(/lancer|todak|trevally/.test(id)&&!m.coarse)for(let j=0;j<8;j++){
+      const z=.194-.071*j;
+      marking(m,skin,[[z,d*.05,.007],[z-.024,d*.761,.012],[z-.019,d*1.265,.001]],shade(back,1.146));
+    }
+    if(id==='mudskipper')for(let j=0;j<7;j++)rosette(m,skin,.201-j*.072,d*(.456+.381*(j%2)),.019,.122,0x9beafb);
+  }
+}
+
+export function shoal(m,p) {
+  const {t,hit}=p,{stock=p.key,fan=1,reach=1}=p.form||{};
+  const spec=fish[stock]||fish[p.key]||fish.shipwake_trevally;
+  const [w,h,b,shoulder,base,,,,c,f,trim]=spec;
+  const sea=stock==='dugong',lancer=stock==='shard_lancer',koi=stock.endsWith('koi');
+  const mud=stock==='mudskipper',dart=/todak|halfbeak|lancer/.test(stock),tall=h>.231;
+  const s=Math.sin(5.683*t),beat=Math.sin(5.683*t-1.472);
+  const tx=sea?.012:beat*(mud?.106:.173),ty=sea?.121*beat:mud?-.081:.044*s;
+  m.group(0,(mud?.185+Math.abs(p.step)*.07:.493+.041*s),.208*hit,.118*s,()=>{
+    const crown=sea?.911:dart?.55:tall?.293:mud?.93:.737;
+    const head=stock==='toman_snakehead'||stock==='wild_arowana';
+    const bite=head?.061:sea?-.031:0,chin=head?-.081:sea?-.129:-.044;
+    const skin=contour(m,[
+      [-.538,0,ty,ty,0,f,tx],[-.483,w*.193,ty-base,ty+base,0,c,tx],
+      [-.381,w*.344,ty*.71-base*1.27,ty*.71+base*1.203,.04,c,tx*.684],
+      [-.251,w*.648,ty*.26-b*.634,ty*.26+h*.611,.023,c,tx*.337],
+      [-.091,w*.889,-b*.893,h*.927,.112,c,tx*.084],
+      [shoulder,w,-b,h,.062],[.271,w*.887,-b*.876,h*.889,head?.024:.107],
+      [.352,w*(sea?.83:dart?.466:.647),-b*(sea?.86:.63),h*crown,sea?-.149:.058],
+      [.425,w*(sea?.656:dart?.298:.387),chin,h*(sea?.529:.307),sea?-.314:0],
+      [.457,w*(sea?.486:dart?.117:.233),chin*.693,h*.142+bite*.696,sea?-.221:0],
+      [sea?.536:.49,0,bite,bite]
+    ],c,{n:18,back:spec[7],side:shade(c,1.105),belly:sea?trim:pearl,bib:-.434});
+    tail(m,p,spec,tx,ty,s);
+    if(!sea)dorsal(m,p,skin,spec,s);
+    for(const d of sides){
+      pigment(m,p,spec,skin,d);
+      const eyeAt=skin(tall?.308:sea?.344:.329,d*(mud?.416:1.21),.002);
+      const radius=sea?.029:dart?.034:mud?.068:.043;
+      m.group(eyeAt[0],eyeAt[1]+(mud?.046:0),eyeAt[2],d*(mud?.253:.831),()=>{
+        m.ellipsoid(0,0,-.003,radius*1.17,radius*1.261,radius*.977,mud?gold:spec[7],10,6);
+        eye(m,0,0,radius*.512,radius,head&&p.windup,0x785137);
+      });
+      if(!sea){
+        marking(m,skin,[[.209,d*.671,.003],[.164,d*1.483,.009],[.189,d*2.141,.011],[.262,d*2.47,.003]],spec[7]);
+        marking(m,skin,[[.364,d*1.781,.003],[.423,d*1.671,.011],[.456,d*1.743,.013],[.479,3.141*d,.006]],dark);
+      }else{
+        m.sweep([[.039*d,.026,.44,.013,dark],[.039*d,.033,.447,.011]],6);
+        marking(m,skin,[[.327,1.601*d,.001],[.417,1.91*d,.007],[.483,2.188*d,.014],
+          [.504,d*3.141,.008]],dark);
+        if(!m.coarse)for(let i=0;i<5;i++){
+          const [x,y,z]=skin(.437+i*.014,1.53*d);
+          m.sweep([[x,y,z,.006,0x6f6054],[x+d*.041,y-.05+i*.009,z+.058,.001,trim]],5,true);
+        }
+      }
+      const fin=skin(.149,d*1.893,-.019).slice(0,3);
+      const r=(sea?.219:mud?.134:.189)*(.696+.304*fan);
+      const dest=[d*(w+r),mud?-.177:sea?-.224+.056*s:-.141+.058*s,sea?-.184:mud?.243:-.106];
+      const at=vaneTip(m,fin,[d*(w+.112),-.111,.034],dest,[d*.031,.053,.091],f,spec[7],[d*.71,.679,.051]);
+      if(!m.coarse)for(let i=0;i<4;i++){
+        const k=.198*i+.133;
+        m.sweep([[...at(.11,.5,.005),.006,f],[...at(.479,k,.005),.004,trim],
+          [...at(.914,k,.004),.001,trim]],4,true);
+      }
+      if(koi||stock==='pandan_gourami')m.curve([[.066*d,-.132,.177,.016,f],
+        [d*.129,-b-.055,.045,.013,trim],[d*(.171+s*.04),-b-.085,-.193*reach,.002,f]],6);
+      if(koi){
+        m.curve([[d*.112,.144,.181,.034,gold],[d*.158,.264,.109,.027,gold],
+          [d*.183,.299,-.007,.003,trim]],7);
+        if(stock==='solstice_koi')for(let j=0;j<3;j++){
+          const z=.145-j*.045;
+          m.sweep([[d*.147,.229,z,.022,gold],[d*(.259-.018*j),.278+.045*j,z-.024,.002,trim]],6,true);
+        }
+        m.curve([[d*.038,-.018,.427,.019,gold],[d*.171,-.051,.434,.012],
+          [d*.243,.063+.054*s,.234*reach,.001]],6);
+      }
+    }
+    if(dart){
+      const lower=stock==='sunstripe_halfbeak',y=lower?-.028:.015,len=(lower?.341:lancer?.407:.382)*reach;
+      m.sweep([[0,y,.379,.049,spec[7]],[0,y,.514,.028,lancer?trim:c],[0,y+.024,.414+len,.001,f]],7,true);
+      if(lancer)for(const d of sides)vaneTip(m,[0,y,.437],[d*.039,.043,.559],
+        [d*.014,.062,.48+.65*len],[0,.017,.033],trim,spec[7],[0,1,0]);
+    }else if(!sea){
+      m.group(0,bite-.011,.458,0,()=>{
+        m.lathe([[-.023,.026,.017,shade(c,.69)],[-.011,.042,.034,c],[.002,.044,.041,shade(c,1.072)],
+          [.013+.026*hit,.043,.04,0x502532],[.021+.025*hit,.048,.039,c],
+          [.041+.021*hit,0,0,trim]],10,true);
+      },1,-.201);
+      if(stock==='wild_arowana')for(const d of sides)
+        m.sweep([[d*.022,.066,.478,.009,c],[d*.036,.079,.523,.007,trim],[d*.047,.133,.56,.001,trim]],5,true);
+      if(stock==='archerfish'&&hit>.062)for(let i=1;i<4;i++)bead(m,0,.056*i,.513+i*.223*hit,.033,0x72dfff);
+    }
+  },1,(mud?.011:-.087)+.063*beat+hit*.136,.104*s);
+}

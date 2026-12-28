@@ -122,3 +122,23 @@ shoulder line, jaw and supporting limbs into the silhouette. Keep paw pads
 on the ground and make the transition from neck to chest continuous. A
 creature should be recognisable without its surface pattern at combat zoom.
 Reserve sharp white reflections for the eye, wet tissue and polished trim.
+
+The bestiary uses the encounter ID to select a model. A family identifies
+the underlying skeleton and attack timing. A young animal, its mature
+counterpart and the creature from its second habitat each need a distinct
+silhouette. The lair form of a boss keeps the same targetable joints.
+Include the encounter ID in retained crowd poses and gallery lookups so
+several relatives can stand together without exchanging their models.
+
+In `world-3d/wildlife.js`, use the encounter ID for model identity, the
+family for animation, and the pigment key for the painted palette. The
+stock species, life stage, habitat and lair variant are on `p.form`.
+Use those to vary the skeleton, profiles, appendages and identifying
+details, including at the two reduced detail levels. Inside a retained
+sculpture, include any variant that changes its geometry in the cache key.
+Keep moving and breakable elements outside a retained part.
+
+`forms/growth.js` varies cross sections along a local axis, including
+the normals and visible weak-point markers, before placing a related form
+in the scene. Never modify a cached mesh in place. A new encounter needs
+a distinct shape even in a neutral pose with the paint removed.

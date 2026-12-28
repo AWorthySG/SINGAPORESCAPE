@@ -1,3 +1,8 @@
+import {lobe} from './silkwork.js';
+import {vane} from '../creatures/vanes.js';
+import {pinna} from '../../preview-3d/models/pelage.js';
+import {sheet,piping} from '../../preview-3d/modelling.js';
+import {ruff} from '../creatures/detail.js';
 import {bead,loop,gem,shade,spike,sides,red,ice,brass,gold,slate,cream,pearl,pink,amethyst} from './forms.js';
 import {gaze,blush,ink,tau,tuft,sculpture} from './finish.js';
 import {grin} from './phantoms.js';
@@ -22,8 +27,14 @@ function basket(m,x,y,z,r,h,k,n){
 }
 export function mantle(m,p,drum,chip){
   const {c,k}=p;
-  m.ellipsoid(0,0,-.067,.327,.32,.304,c,15,9);
-  m.ellipsoid(0,.026,.044,.231,.256,.214,drum?0x634358:0xc2803d,12,7);
+  m.lathe([[-.282,.056,.051,c,-.064],[-.236,.21,.169,c,-.042],[-.144,.279,.227,c,-.044],
+    [-.039,.294,.263,c,-.038],[.103,.324,.264,c,-.033],[.168,.338,.219,c],
+    [.264,.182,.149,c],[.296,.072,.067,c]],18,true,true);
+  for(const d of sides){
+    ruff(m,d*.21,.117,.137,d*.757,.09,.109,.193,c,shade(c,1.267),8);
+    if(!drum)m.curve([[d*.03,.017,.223,.038,k],[d*.106,.069,.239,.041,tan],
+      [d*.137,.162,.216,.019,gold],[d*.166,.199,.179,.001,k]],8);
+  }
   if(drum){
     if(chip)return;
     for(let j=0;j<2;j++)m.curve([[.239,.211,.022,.039,gold],[.181,.129,.217,.049,j?red:brass],
@@ -53,8 +64,9 @@ export function mantle(m,p,drum,chip){
 export function snarl(m,p,drum){
   const {c,k}=p;
   for(const d of sides){
-    m.ellipsoid(.231*d,drum?.046:.186,0,.096,.091,.061,c,12,7);
-    m.ellipsoid(.236*d,drum?.043:.179,.043,.057,.06,.034,drum?slate:k,10,6);
+    m.group(d*.217,drum?.038:.163,-.027,d*.842,()=>{
+      pinna(m,d,drum?.073:.078,drum?.097:.101,c,drum?slate:k,.057);
+    },1,-.179,-d*(drum?1.097:.552));
     if(drum) {
       m.ellipsoid(.103*d,-.016,.16,.129,.152,.099,slate,12,7);
       loop(m,d*.291,.003,.026,.034,.061,.013,gold,11);
@@ -77,7 +89,8 @@ export function snarl(m,p,drum){
 }
 export function punch(m,p,d,b,drum){
   const {c,k}=p;
-  m.ellipsoid(0,0,0,b?.094:.139,.128,.12,c,12,7);
+  m.lathe([[-.117,0,0,c],[-.086,.093,.074,c,-.01],[-.011,b?.087:.127,.109,c,.013],
+    [.052,b?.079:.116,.091,c,.027],[.101,.084,.047,c],[.109,.012,.013,c]],12,true);
   if(b)return;
   m.ellipsoid(0,-.038,.098,.079,.061,.027,drum?slate:0xa45e36,10,7);
   for(let j=-1;j<=1;j++){
@@ -140,31 +153,8 @@ export function magnet(m,p){
   }
 }
 export function wings(m,p,d){
-  for(const j of sides){
-    const low=j<0;
-    m.group(d*(low?.26:.306),j*.127,-.052,0,()=>{
-      m.ellipsoid(0,0,0,.327,.183,.051,gold,16,9);
-      m.ellipsoid(0,0,.004,.309,.17,.058,p.c,15,9);
-      m.ellipsoid(-.035*d,0,.013,.256,.147,.056,low?amethyst:0x753088,14,8);
-      for(let i=-1;i<=1;i++){
-        m.curve([[-.29*d,0,.008,.003,pearl],[-.157*d,i*.079,.052,.012,0xde7deb],
-          [.018*d,i*.127,.055,.009,pink],[.267*d,i*.069,.033,.003,gold]],6);
-      }
-      m.ellipsoid(.127*d,.035,.052,.076,.079,.022,gold,10,7);
-      m.ellipsoid(.107*d,.058,.066,.067,.064,.017,p.c,12,7);
-      for(let i=-1;i<=1;i++) {
-        bead(m,(.249-.03*i*i)*d,.071*i,.044,.016,cream);
-        bead(m,-.033*d,.061*i,.063,.014,i?pink:gold);
-      }
-      if(low){
-        m.group(.219*d,-.091,0,0,()=>{
-          m.frustum(0,-.099,0,.042,.018,.132,p.c,10);
-          m.frustum(0,-.039,0,.029,.031,.023,gold,10);
-          bead(m,0,-.014,0,.026,gold);
-        },1,0,d*.483);
-      }
-    },low?.791:1.026,0,j*.536*d);
-  }
+  lobe(m,d,{moon:true},true);
+  lobe(m,d,{moon:true},false);
 }
 export function plumes(m,d){
   m.curve([[.104*d,.136,.106,.031,brass],[.181*d,.311,.07,.029,gold],
@@ -180,13 +170,19 @@ export function crest(m,p,chip){
     if(chip&&j>=1&&j<=3)continue;
     const height=.621-.015*j*j;
     m.group(0,0,0,0,()=>{
-      m.ellipsoid(0,height*.5,0,.14,height*.544,.106,amethyst,13,8);
-      m.ellipsoid(0,height*.512,.054,.112,height*.474,.094,j%2?0xb66ad3:0xcd89e1,13,8);
-      m.curve([[0,.184,.137,.017,gold],[0,height*.693,.159,.014,gold],
-        [0,height*.929,.096,.011,cream],[0,height*1.026,.041,.013,gold]],6);
-      const w=height*.758;
-      m.curve([[-.091,w-.046,.133,.014,gold],[0,w,.145,.023,gold],[.091,w-.046,.133,.014,gold]],7);
-      bead(m,0,w-.026,.152,.029,pearl);
+      const col=j%2?0xb66ad3:0xcd89e1;
+      const fan=vane(m,[[[-.025,.011,0],[.025,.011,0]],
+        [[-.072,height*.343,.043],[.072,height*.343,.043]],
+        [[-.117,height*.71,.014],[.117,height*.71,.014]],
+        [[-.094,height*.954,-.032],[.094,height*.954,-.032]],
+        [[-.014,height*1.048,.043],[.014,height*1.048,.043]]],col,amethyst,
+        {camber:.123,band:.146,vein:0xffceee});
+      if(!m.coarse)for(const u of [.22,.78])piping(m,v=>fan(v,u,.004),9,.007,gold,5);
+      piping(m,v=>fan(v,.5,.009),9,.012,gold,6);
+      const at=(t,u)=>fan(t,u,.014);
+      m.curve([[...at(.456,.134),.009,gold],[...at(.593,.5),.018,cream],
+        [...at(.456,.866),.009,gold]],7);
+      bead(m,...at(.541,.496),.027,pearl);
     },1,0,j*.321);
   }
   if(!chip){
@@ -199,8 +195,9 @@ export function crest(m,p,chip){
   }
 }
 export function fringe(m,c,j,b){
-  m.ellipsoid(0,.003,.251,.132,.066,.196,c,12,7);
-  m.ellipsoid(0,.027,.256,.111,.062,.183,j%2?amethyst:0xd288df,11,6);
+  vane(m,[[[-.023,0,.071],[.023,0,.071]],[[-.077,.016,.223],[.077,.016,.223]],
+    [[-.119,.009,.321],[.119,.009,.321]],[[-.091,.041,.427],[.091,.041,.427]]],
+    j%2?amethyst:0xd288df,c,{camber:.066,axis:[0,1,0]});
   m.curve([[-.091,.044,.429,.019,cream],[0,.089,.439,.017,cream],[.091,.044,.429,.019,cream]],7);
   m.curve([[-.091,-.03,.426,.012,gold],[0,.011,.451,.014,gold],[.091,-.03,.426,.012,gold]],7);
   if(!b) {
@@ -210,14 +207,29 @@ export function fringe(m,c,j,b){
   }
 }
 export function petal(m,c){
-  m.curve([[0,-.076,0,.112,c],[0,.016,.102,.188,red],[0,.005,.244,.168,c],[0,-.066,.33,.124,c],
-    [0,-.164,.373,.02,0xe58361]],11);
-  m.curve([[0,-.146,.187,.074,0x8b2733],[0,-.159,.236,.079,0x7c1921],[0,-.167,.326,.022,brass]],9);
-  for(let j=-1;j<=1;j++)for(let n=0;n<4;n++){
-    const x=j*.094+(n%2)*.016;
-    const z=.047+n*.086;
-    const h=.211-.036*j*j-.011*n*n;
-    m.ellipsoid(x,h,z,.018+(n%3)*.007,.022,.024,0xffddaf,8,5);
+  // Thick bumpy lobes of Rafflesia. The white warts and radial ridges
+  // travel on the petal as it unfurls to reveal the central aperture.
+  const at=(u,v,h=0)=>{
+    const a=(u-.5)*2,s=Math.sin(Math.PI*v),r=.032+.159*Math.pow(Math.max(0,s),.677);
+    return [a*r,.036+.114*s-.156*v*v+.037*a*a+.021*Math.sin(5*u+4*v)+h,
+      v*.482-.055*a*a+.051*Math.sin(2*u)*v];
+  };
+  const n=m.coarse?6:11;
+  sheet(m,at,n,n,(u,v)=>shade(c,.864+.279*Math.sin(v*2.81)+.078*Math.cos(u*32)));
+  sheet(m,(u,v)=>at(u,v,-.051),n,n,0x7a1f2b,true);
+  for(const side of [0,1]){
+    sheet(m,(u,v)=>at(side,u,-v*.051),n,1,red);
+    sheet(m,(u,v)=>at(u,side,-v*.051),n,1,0x91222d);
+    piping(m,t=>at(side,t,-.004),10,.009,0xf0804b,5);
   }
-  for(const d of sides)for(let i=0;i<3;i++)bead(m,.156*d,.105-.026*i,.083+.062*i,.016,pearl);
+  for(let j=0;j<4;j++){
+    const u=.158+.222*j;
+    if(!m.coarse)piping(m,v=>at(.5+(u-.5)*v,.103+.759*v,.001),9,.006,0xfc6248,5);
+    for(let i=0;i<5;i++){
+      const v=.126+.176*i+.046*Math.sin(17*j+3*i);
+      const [x,y,z]=at(u+.052*Math.cos(j*4+i*7),v,.007);
+      const r=.014+.008*Math.sin(3.67*i+2.06*j);
+      m.ellipsoid(x,y,z,r,.013,r*1.293,0xffdc98,6,4);
+    }
+  }
 }

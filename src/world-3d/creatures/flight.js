@@ -1,3 +1,6 @@
+import {breast,birdHead,nape} from './birdForms.js';
+import {contour,marking} from './contour.js';
+import {vaneTip} from './vanes.js';
 import {primary,mantle} from './primaries.js';
 import {casque,hornbillBeak} from './hornbill.js';
 import {vane} from './detail.js';
@@ -6,15 +9,28 @@ import {eye,lock,shade,pearl,dark,gold,sides} from './shapes.js';
 
 // Three membrane bays, each tensioned between two moving finger bones.
 // Bend the wrist down a fraction after the shoulder on the upstroke.
-export function membrane(m,d,phase,coat,skin,venous){
+export function membrane(m,d,phase,coat,skin,venous,form){
   const sweep=Math.sin(phase)*.535;
   m.group(.108*d,0,-.034,0,()=>{
     const arm=[0,.053,.038],wrist=[.217*d,.244,.021];
     const lag=.046*Math.cos(phase);
     const digits=[[.031*d,-.107,-.111],[.23*d,-.081+lag,-.157],[.416*d,.027+lag,-.12],[.56*d,.264+lag,.007]];
+    const {stage,rank=0,reach=1,fan=1,mane=1}=form||{};
+    for(let i=1;i<=3;i++){
+      digits[i][0]*=fan;
+      digits[i][1]*=mane;
+      digits[i][2]*=reach;
+    }
+    wrist[1]*=reach;
     m.rod(...arm,...wrist,.032,coat,7);
     for(let i=0;i<digits.length;i++){
       const b=digits[i];
+      if(i&&rank>2){
+        const [x,y,z]=b;
+        const white=stage==='divine'||stage==='celestial';
+        m.curve([[x,y,z,.021,coat],[x+d*.033,y-.049,z-.036,.019,white?gold:venous],
+          [x+d*.041,y-.096*reach,z-.058,.003,white?pearl:coat]],6);
+      }
       if(i===0)m.tri(arm,b,wrist,skin);
       else{
         const a=digits[i-1];
@@ -60,47 +76,66 @@ export function plumage(m,d,phase,length,c,panel,tip,count=6,curve=.0) {
 }
 export function bird(m,p) {
   const {t,hit,key,step}=p;
-  const horn=key==='hornbill',blue=key==='kingfisher';
-  const c=horn?0x222035:blue?0x137cb7:p.c;
+  const {stage,habitat,fan=1,reach=1,mane=1,rays=3}=p.form||{};
+  const young=stage==='young',elder=stage==='elder',sharp=stage==='feral'||stage==='dire';
+  const dawn=key==='dawncarver',horn=key==='hornbill'||dawn,blue=key==='kingfisher';
+  const c=dawn?p.c:horn?0x222035:blue?0x137cb7:p.c;
   const trim=horn?pearl:blue?0xf19b36:gold;
-  const accent=horn?0x383047:blue?0x17ced7:p.k;
+  const accent=dawn?0xde8127:horn?0x383047:blue?0x17ced7:p.k;
   const phase=t*(horn?9.83:13.5);
   const y=.557+.069*Math.sin(phase-.589)-hit*.151;
   m.group(0,y,.13*hit,0,()=>{
-    m.ellipsoid(0,0,0,.209,.226,.306,c,13,8);
-    mantle(m,0,.211,.228,.306,c,accent);
-    m.ellipsoid(0,-.063,.097,.19,.16,.232,trim,12,7);
+    const w=horn?.181:.152,h=horn?.183:.143,long=horn?.368:.289;
+    breast(m,c,trim,w,h,long);
+    mantle(m,0,w,h*.852,long,c,accent);
     for (const d of sides) {
-      plumage(m,d,phase,horn?.534:.44,c,accent,horn?pearl:0x125794,6);
+      const span=(dawn?.731:horn?.676:.479)*(.458+.542*fan);
+      plumage(m,d,phase,span,c,accent,elder?0xd5bd84:horn?pearl:0x125794,(horn?8:6)+(young?-1:Math.min(3,rays-3)),.187);
       const a=d*.072;
-      m.rod(a,-.127,-.019,a,-.228,.042+step*.029*d,.023,gold,6);
-      if(!m.coarse)for(const i of sides)m.rod(a,-.229,.04+step*.029*d,a+i*.025,-.233,.098+step*.029*d,.014,gold,5);
+      const z=-.139+step*.013*d+.154*hit;
+      m.curve([[a,-h*.653,.024,.023,dark],[a,-h,-.083,.019,dark],
+        [a,-h-.018-.04*hit,z,.016,gold]],6);
+      if(!m.coarse)for(let i=-1;i<=1;i++){
+        const y=-h-.023-.04*hit;
+        m.curve([[a,y,z,.012,gold],[a+.023*i,y-.009,z+.052,.009,gold],
+          [a+.031*i,y-.026,z+.069,.006,dark],[a+.028*i,y-.044,z+.052,.001,dark]],5);
+      }
     }
-    for(let j=-1;j<=1;j++){
-      m.group(.047*j,.016,-.161,-.202*j,()=>{
-        m.lathe([[0,0,0,c],[.078,.059,.029,c],[.183,.071,.032,c],
-          [.207,.072,.029,trim],[.27,.066,.027,trim],[.286,.064,.026,c],
-          [.352-.021*j*j,.039,.014,c,-.02],[.391-.027*j*j,0,0,c,-.028]],9,true);
-      },1,-1.429,.044*j);
+    const half=young?2:Math.min(4,2+Math.ceil(rays/3));
+    for(let j=-half;j<=half;j++){
+      const fork=sharp?.052*Math.abs(j):-.023*Math.abs(j);
+      const len=(dawn?.736:horn?.716:.429)*(.241+.759*reach)+fork;
+      const line=elder?.063:sharp?.137:habitat?.05:-.029;
+      const x=j*(elder?.054:.059)*fan;
+      const hue=elder&&j%2?pearl:habitat&&Math.abs(j)===half?trim:j%2?accent:c;
+      vaneTip(m,[.014*j,.014,-.161],[x*.591,line+.068,-len*.674],
+        [x,line,-len],[.064*fan,.004*j,.004],hue,horn?pearl:accent,[0,1,0]);
     }
-    m.group(0,.123,.197,0,()=>{
-      m.ellipsoid(0,0,0,.217,.215,.205,c,14,9);
+    m.group(0,h*.672,horn?.237:.183,0,()=>{
+      const skin=birdHead(m,c,trim,horn?.181:.157,.191,horn?.166:.151);
+      if(stage||habitat)nape(m,p,horn?.173:.144,c,horn?pearl:accent);
       if(blue)for(let j=-2;j<=2;j++){
-        lock(m,.064*j,.117,-.039,.021*j,.097-.012*j*j,-.197,.045,accent,c);
+        lock(m, .057*j,.099,-.039,.021*j,.097*mane-.012*j*j,-.197*reach,.045,accent,c);
       }
       for(const d of sides){
-        m.ellipsoid(d*.137,-.021,.112,.081,.106,.072,pearl,10,6);
-        eye(m,d*.114,.031,.173,.045,true,horn?0x975232:0x382d49);
-        if(blue)m.ellipsoid(.181*d,-.04,.105,.036,.053,.057,0xee8135,8,5);
+        marking(m,skin,[[-.154,d*1.733,.001],[-.063,d*1.713,.037],[.017,d*1.871,.041],
+          [.114,d*1.726,.049],[.154,d*1.661,.002]],pearl);
+        const [x,y,z]=skin(.128,d*1.184,.004);
+        m.group(x,y,z,d*.872,()=>{
+          m.ellipsoid(0,0,-.006,.043,.034,.023,shade(c,.617),9,5);
+          eye(m,0,0,.005,.032,false,horn?0x975232:0x382d49);
+        },1,-.337);
+        if(blue)marking(m,skin,[[-.124,1.432*d,.001],[-.073,1.311*d,.021],
+          [.012,1.414*d,.022],[.093,1.49*d,.002]],0xef7a24);
       }
-      if(!m.coarse)for(const d of sides)m.group(.166*d,.052,.077,d*.943,()=>{
+      if(!m.coarse)for(const d of sides)m.group((blue?.133:.151)*d,.056,.054,d*.943,()=>{
         for(let i=0;i<4;i++)vane(m,.027*(i-1.5),.011-.027*i,.011,.041,.067,
           i%2?accent:c,shade(c,1.145),d*.312,.024);
       });
       if(horn)surface(m,finish.horn,()=>{
         if(!m.coarse){
-          m.group(0,-.013,.132,0,()=>hornbillBeak(m,.039+.183*hit,false),.788);
-          m.group(0,-.023,.044,0,()=>casque(m,true),.642);
+          m.group(0,-.013,.132,0,()=>hornbillBeak(m,.026+.241*hit,dawn),dawn?.787:.869);
+          m.group(0,-.039,.036,0,()=>casque(m,!dawn,dawn),dawn?.879:young?.43:sharp?.871:elder?.907:.716);
           return;
         }
         // The casque arches above the orange bill and stops short of the hook.
@@ -108,11 +143,15 @@ export function bird(m,p) {
           [0,-.031,.457,.045,0xe66421],[0,-.11,.49,.004]],12);
         m.curve([[0,-.068,.146,.067,0xe56a18],[0,-.074,.237,.068],[0,-.077,.361,.038],[0,-.104,.451,.006]],10);
         m.curve([[0,.073,.136,.067,0xd63218],[0,.102,.218,.072,0xfb6719],
-          [0,.132,.276,.048,gold],[0,.202,.287,.009]],10);
+          [0,.132,.276,.048,gold],[0,.202*mane,.287,.009]],10);
       });else{
-        m.sweep([[0,-.027,.157,.065,dark],[0,-.016,.291,.05,0x465478],[0,-.046,.483,.004]],9);
-        m.sweep([[0,-.071,.157,.041,0xe44d24],[0,-.075,.286,.031,dark],[0,-.046,.471,.004]],8);
+        contour(m,[[.091,0,0,0],[.131,.059,-.028,.035],[.211,.049,-.029,.021],
+          [.397,.024,-.032,-.011],[.556,0,-.04,-.04]],dark,{back:0x466394,n:10});
+        m.group(0,-.028,.121,0,()=>{
+          contour(m,[[0,0,0,0],[.067,.047,-.038,0],[.287,.021,-.024,-.003],
+            [.417,0,-.014,-.014]],0x612742,{n:8,belly:0xe55131});
+        },1,.161*hit);
       }
-    },1,.046+.171*hit);
+    },1,-.071+.217*hit);
   },1,.032+.174*hit);
 }

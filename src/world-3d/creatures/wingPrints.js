@@ -1,5 +1,5 @@
 import { dark, pearl, gold, shade, sides } from './shapes.js';
-import { bead, badge } from '../../preview-3d/models/figure.js';
+import {vane,vaneTip} from './vanes.js';
 
 // Colour at wing root, leading edge, spot and lower wing. The smaller
 // trailing wing can look quite different, especially on a birdwing.
@@ -20,44 +20,97 @@ const wings={
   silverscript_moth:[0x995fd4,0x593389,0xffedeb,0xb88dea],
   id_ore_butterfly:[0x3278bd,0x152343,0xff841a,0x2cbfde],
 };
-export function wingPrint(m,p,d,j,r,h,fast) {
-  const {key,art}=p;
-  const [fore,edge,spot,hind]=wings[art]||wings[key]||[p.c,shade(p.c,.576),pearl,p.k];
-  const c=j>0?fore:hind;
-  const feather=key==='needlewing_moth',dragon=key.endsWith('darter');
-  if(feather)h*=.761;
-  m.ellipsoid(0,0,0,r,h,.042,edge,14,7);
-  m.ellipsoid(.004*d,0,0,r*.912,h*.884,.054,c,14,7);
-  const fan=(t,b)=>[r*d*t,h*b,.045*Math.sqrt(Math.max(0,1-t*t-b*b))+.012];
-  const pale=shade(c,1.486);
-  if(!m.coarse||fast)for(let k=-1;k<=1;k++){
-    const end=fan(.812-.153*Math.abs(k),.535*k);
-    m.curve([[...fan(-.851,0),.011,fast?spot:pale],[...fan(-.064,.277*k),.009],[...end,.003]],5);
+// Span, trailing offset and leading offset at the wing stations. The
+// outline belongs to the individual species even at crowd distance.
+const cuts={
+  atlas_moth:[1.13,[-.08,-.53,-.75,-.73,-.57,-.15,.42,.38],[.13,.51,.78,.99,1.13,1.12,.92,.4]],
+  common_birdwing:[1.16,[-.09,-.42,-.63,-.66,-.66,-.49,.03,.58],[.1,.42,.79,1.07,1.24,1.25,1.12,.6]],
+  needlewing_moth:[1.14,[-.05,-.27,-.57,-.61,-.55,-.48,-.27,-.17],[.07,.48,.72,.77,.7,.54,.28,-.16]],
+  pineveil_moth:[.98,[-.09,-.5,-.79,-.85,-.81,-.89,-.48,-.05],[.12,.57,.97,1.08,1.03,1.09,.71,-.02]],
+  kaya_moth:[1.01,[-.13,-.46,-.78,-.94,-.99,-.94,-.64,-.28],[.16,.56,.81,.97,.92,.75,.43,-.23]],
+  ribbon_silk_moth:[1.03,[-.11,-.47,-.69,-.88,-.86,-.71,-.31,.35],[.15,.56,.85,1.12,1.16,1,.99,.38]],
+  domelight_moth:[.91,[-.13,-.47,-.78,-.94,-.88,-.73,-.4,.26],[.15,.67,1.08,1.34,1.32,1.19,.91,.29]],
+  silverscript_moth:[1.18,[-.13,-.41,-.72,-.74,-.91,-.45,-.05,.6],[.16,.67,.92,.9,1.27,1.08,1.04,.62]],
+  emberdust_moth:[1.14,[-.11,-.52,-.73,-.62,-.95,-.51,.11,1.14],[.12,.63,.89,1.06,1.28,1.49,1.58,1.17]],
+  cloudspinner:[1.07,[-.11,-.54,-.76,-.81,-.94,-.71,.01,.59],[.1,.43,.84,1.11,1.14,1.05,.94,.6]],
+  scarlet_darter:[1.18,[-.07,-.57,-.76,-.81,-.75,-.72,-.55,-.04],[.12,.43,.67,.82,.91,.85,.61,.02]],
+  emberwing_darter:[1.12,[-.14,-.71,-.99,-1.04,-.97,-.81,-.48,.28],[.13,.64,.89,.99,1.12,1,.86,.3]],
+  wild_hornet:[1.03,[-.08,-.48,-.63,-.72,-.85,-.8,-.68,-.22],[.12,.41,.6,.79,.82,.71,.39,-.19]],
+};
+function spotOn(m,at,u,v,w,h,c,border){
+  const centre=at(u,v,.008);
+  const pale=m.paint?.(c)?.mid??c,edge=m.paint?.(border)?.mid??border;
+  let prev;
+  for(let i=0;i<=12;i++){
+    const a=i*Math.PI/6;
+    const rim=at(u+w*Math.sin(a),v+h*Math.cos(a),.005);
+    if(prev){
+      m.vertex(...centre,0,.1,1,pale);
+      m.vertex(...prev,0,0,1,edge);m.vertex(...rim,0,.1,1,edge);
+    }
+    prev=rim;
   }
-  if(fast) {
-    if(dragon) m.ellipsoid(d*r*.777,.014,.03,.047,.014,.026,edge,7,4);
+}
+export function wingPrint(m,p,d,j,r,h,fast) {
+  const id=p.form?.stock||p.key,{art}=p;
+  const [fore,edge,spot,hind]=wings[art]||wings[id]||wings[p.key]||[p.c,shade(p.c,.576),pearl,p.k];
+  const c=j>0?fore:hind;
+  const {reach=1,fan=1,rays=3,habitat}=p.form||{};
+  const [l,bottom,top]=cuts[id]||cuts.common_birdwing;
+  const long=r*l*(.916+.104*reach);
+  const chord=h*(j<0&&!fast?1.07:1)*(.645+.355*fan);
+  const rows=bottom.map((y,i)=>{
+    const u=i/7,camber=-.039*u*u+.021*Math.sin(u*3.14);
+    const tip=habitat==='dusky'?.39*u**4:habitat==='russet'?-.18*u*u:0;
+    const along=d*(long*1.863*u-r*.81);
+    const station=t=>[along,chord*t,camber+.016*t*u];
+    const trailing=j<0&&!fast?y-.41*Math.sin(u*Math.PI)-.364*u: y;
+    const scallop=i&&i<7?.087*Math.cos(u*(2+rays)*3.141):0;
+    return [station(trailing+tip+scallop),station((j<0&&!fast?top[i]-.31*u:top[i])+tip)];
+  });
+  // Soften the trailing lobes while retaining the notches of an Atlas
+  // or a swallowtail. The tips stay at the original landmarks.
+  const outline=[rows[0]];
+  for(let i=1;i<rows.length-1;i++){
+    const blend=(a,b,t)=>a.map((p,k)=>p.map((v,j)=>v+(b[k][j]-v)*t));
+    const q=/emberdust|silverscript|cloudspinner/.test(id)?.079:.272;
+    outline.push(blend(rows[i],rows[i-1],q),blend(rows[i],rows[i+1],q));
+  }
+  outline.push(rows.at(-1));
+  const at=vane(m,m.coarse?rows:outline,c,edge,{camber:fast?.012:.023,band:fast?.055:.109,vein:shade(c,1.37)});
+  if(m.coarse===2)return;
+  const count=m.coarse?2:Math.min(6,rays+1);
+  for(let i=0;i<count;i++){
+    const a=i/(count-1);
+    m.sweep([[...at(.04,.64,.005),.005,edge],[...at(.39,.32+.46*a,.005),.005,shade(c,.77)],
+      [...at(.64,.12+.72*a,.005),.003],[...at(.74+.179*a,.075+.8*a,.006),.001,spot]],4);
+  }
+  if(fast){
+    m.curve([[...at(.66,.894,.004),.002,edge],[...at(.783,.87,.005),.012],[...at(.88,.85,.004),.003]],5);
     return;
   }
-  if(art==='id_ore_butterfly'||key==='common_birdwing'||feather){
-    for(let k=-2;k<=2;k++){
-      const a=fan(.77-.067*k*k,k*.332);
-      m.ellipsoid(...a,.033,.026,.018,key==='common_birdwing'&&j<0?edge:spot,7,4);
+  if(!m.coarse){
+    for(let i=0;i<4;i++){
+      const v=.16+i*.206;
+      spotOn(m,at,.735+.056*Math.sin(v*Math.PI),v,.048,.053,spot,shade(spot,.75));
     }
-    if(art==='id_ore_butterfly')m.ellipsoid(.022*d,.015,.048,.119,.068,.022,0x13d4ed,10,6);
-  }else if(key==='ribbon_silk_moth'||key==='emberdust_moth'||key==='silverscript_moth'){
-    m.curve([[...fan(-.229,-.426),.01,spot],[...fan(.446,-.484),.013],
-      [...fan(.621,.041),.019],[...fan(.253,.336),.016],[...fan(.135,.069),.009]],7);
-    if(j<0)m.curve([[r*.438*d,-.041,0,.048,edge],[r*.784*d,-.141,.032,.039,c],
-      [r*.993*d,-.236,.014,.031,spot],[r*.659*d,-.287,-.019,.002]],7);
-    if(key==='silverscript_moth')badge(m,.049*d,.017,.066,.058,pearl);
+  }
+  if(id==='common_birdwing'||id==='needlewing_moth'){
+    for(let k=0;k<3;k++)spotOn(m,at,.469+.044*k,.22+.256*k,.125,.071,j<0?edge:spot,c);
+  }else if(id==='atlas_moth'||id==='emberdust_moth'){
+    spotOn(m,at,.481,.568,.163,.279,edge,edge);
+    spotOn(m,at,.481,.568,.121,.213,pearl,spot);
+    if(j>0)spotOn(m,at,.873,.67,.039,.12,0x22172a,spot);
   }else{
-    const x=d*r*.34;
-    m.ellipsoid(x,0,.043,.088,.081,.029,edge,10,5);
-    m.ellipsoid(x,0,.058,.074,.064,.031,spot,10,5);
-    if(key==='atlas_moth')m.ellipsoid(x,0,.078,.041,.047,.019,0xa33b22,6,4);
-    bead(m,x+.026*d,.029,.081,.019,pearl);
-    if(!m.coarse)for(const side of sides)for(let k=0;k<3;k++)
-      bead(m,(k-1)*r*.396*d,h*(.708-.044*k)*side,.026,.017,spot);
+    m.curve([[...at(.276,.15,.007),.003,spot],[...at(.479,.27,.008),.011],
+      [...at(.568,.54,.009),.008],[...at(.523,.871,.005),.004]],5);
+    if(j<0||id==='domelight_moth')spotOn(m,at,.416,.613,.086,.164,spot,edge);
+  }
+  if(j<0&&/ribbon|emberdust|silverscript/.test(id)){
+    const start=at(.62,.07),end=id==='ribbon_silk_moth'?.278:id==='silverscript_moth'?.207:.142;
+    const [x,y,z]=start;
+    vaneTip(m,start,[x+.129*d,y-end*.43,z-.018],[x+.109*d,y-end*reach,z+.066],
+      [.039*d,.022,0],c,edge);
   }
 }
 export function tuft(m,p,d) {

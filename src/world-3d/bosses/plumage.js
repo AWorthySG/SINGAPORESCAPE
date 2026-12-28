@@ -1,3 +1,4 @@
+import {cape,flightPlan,train} from './aerie.js';
 import {rig,joint,bead,gem,shade,bell,blossom,pink,teal,gold,brass,gleam,pearl,cream,dark,red,ice,sides} from './forms.js';
 import {plume as feather,wings,talon} from './flight.js';
 import {birdHead} from './beaks.js';
@@ -6,26 +7,15 @@ import {sculpture} from './finish.js';
 import {cresting} from './brush.js';
 
 function fan(m,p,orchid) {
-  const {drive,k,beat}=p;
+  const {drive,beat}=p;
   joint(m,p,orchid?0:2,.589,.767,-.361,.141,chipped=>{
     for(let i=-6;i<=6;i++) {
       if(chipped&&i>0&&i%2===1)continue;
-      const a=i*(.213+.017*beat-.058*drive);
+      const a=i*((orchid?.187:.214)+.017*beat-.058*drive);
       m.group(0,.293,-.291,0,()=>{
-        const h=i%2?.752:.924;
-        m.rod(0,0,0,0,h,-.02,.024,k);
-        m.ellipsoid(0,h-.146,0,.116,.233,.061,i%2?k:brass,7,5);
-        m.ellipsoid(0,h,.013,.131,.179,.066,gold,8,5);
-        m.ellipsoid(0,h,.063,.094,.127,.054,orchid?teal:0x953a23,7,5);
-        bead(m,0,h,.096,.069,orchid?0x3550a0:dark);
-        if(!orchid)for(let j=0;j<2;j++){
-          const y=h-.263-.153*j;
-          m.ellipsoid(0,y,.001,.094,.109,.048,0xae5926,9,6);
-          m.ellipsoid(0,y,.026,.068,.086,.04,gold,9,6);
-          bead(m,0,y,.051,.041,dark);
-        }
-        if(orchid&&i%2)blossom(m,0,h-.231,.099,.154,i%3?pink:0xc0146f);
-        if(!m.coarse)bead(m,-.016,h+.021,.149,.019,cream);
+        const h=(i%2?.776:.947)*(p.form?.lair?1.11-.012*Math.abs(i):1);
+        train(m,p,i,h,orchid);
+        if(orchid&&i%2)blossom(m,0,h-.237,.078,.142,i%3?pink:0xc0146f);
       },1,-.139-.084*drive,-a);
     }
   });
@@ -86,15 +76,14 @@ function bird(m,p) {
   const {key,k,c,accent,beat,t,step,drive}=p;
   const owl=/owl|sentinel|bellbird|swallow/.test(key),bill=key==='my_perak_hornbill'||key==='kenyalang_ubin'||key==='monsoon_herald';
   const song=/bellbird|swallow/.test(key);
-  const fanBird=/duchess|argus/.test(key),ruby=key==='ruby_garuda',sun=key==='seven_suns'||key==='fenghuang';
+  const fanBird=/duchess|argus/.test(key),sun=key==='seven_suns'||key==='fenghuang';
   const rooster=key==='jago_rooster_king',crow=key==='gagak_hawker_boss',calm=fanBird||crow||rooster||owl||bill;
   const lair=p.art==='lair_jago_rooster_king';
   const flying=!calm||key==='typhoon_swallow';
   const rise=flying?.104-.056*Math.sin(t*(p.rage?7.8:5.9)):.021*Math.abs(step);
-  const mantle=chip=>sculpture(m,'bib/'+key+'/'+c+'/'+chip,q=>{
+  const mantle=chip=>sculpture(m,'bib/'+(p.form?.id??key)+'/'+c+'/'+chip,q=>{
     const throat=lair?cream:owl||bill||/garuda|kite|eagle/.test(key)?cream:rooster||sun?gold:fanBird?0x0f848b:k;
-    q.ellipsoid(0,.449,0,owl?.297:.272,.316,.258,c,13,9);
-    q.ellipsoid(0,.416,.089,.222,.234,.193,throat,12,8);
+    cape(q,p,throat,owl);
     for(let j=-2;j<=2;j++){
       if(chip&&j%2)continue;
       const scarf=lair?cream:song?cream:owl?j%2?k:accent:rooster?gold:fanBird?c:throat;
@@ -143,9 +132,9 @@ function bird(m,p) {
     if(key==='orchid_duchess'||key==='kenyalang_ubin')mantle(false);
     else joint(m,p,0,-.1,.443,.21,.141,mantle);
     for(const d of sides)talon(m,p,d,flying);
-    const h=(owl?.703:.771)+.023*beat+.049*p.prep-.099*drive;
+    const h=(owl?.717:.776)+.207*(flightPlan(p).stride-1)+.023*beat+.049*p.prep-.099*drive;
     const bob=owl?.431*Math.sin(.7*t)*(1-drive):bill||crow?.232*Math.sin(t*1.36)*(1-drive):step*.136;
-    m.group(0,h,.074+.182*drive-.065*p.prep,bob,()=>birdHead(m,p,bill,owl&&!song),owl?1.044:1.077,.36*drive-.144*p.prep);
+    m.group(0,h,(flying?.186:.123)+.182*drive-.065*p.prep,bob,()=>birdHead(m,p,bill,owl&&!song),owl?.973:.926,.36*drive-.144*p.prep);
     if (sun||key==='ubin_bellbird')joint(m,p,2,0,.384,.299,.099,chipped=>{
       if(chipped) return;
       if(sun){

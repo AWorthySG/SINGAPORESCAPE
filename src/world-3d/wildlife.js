@@ -1,3 +1,4 @@
+import { growth, sculpt } from './forms/growth.js';
 import { animalCoat, finish, surface, tailoring } from '../preview-3d/surfaces.js';
 import { animalFinish, animalTrim } from './modelFinish.js';
 import { painted } from './paint/palette.js';
@@ -6,7 +7,7 @@ import { bossPaint } from './paint/boss.js';
 import { islandTides } from './creatures/shores.js';
 import { islandGrove } from './creatures/straits.js';
 import { parade } from './creatures/parade.js';
-import { hog, stagBeetle } from './creatures/rooters.js';
+import { wildBoar, hog, stagBeetle } from './creatures/rooters.js';
 import { quill } from './creatures/quill.js';
 import { drake } from './creatures/drakes.js';
 import { sentry, golem, morsel } from './creatures/wardens.js';
@@ -22,7 +23,7 @@ import { townModel } from './town/residents.js';
 import { anatomyAnchors } from './bosses/joints.js';
 import { bossPhase } from '../game/bossPhases.js';
 import { bossModel } from './bosses/index.js';
-import { chicken, boar, guide } from '../preview-3d/actors.js';
+import { chicken, guide } from '../preview-3d/actors.js';
 import { pigment } from './groves.js';
 import { shade } from './creatures/shapes.js';
 import { monkey, mammal, bird, bat } from './creatures/mammals.js';
@@ -38,7 +39,7 @@ function add(draw,w,h,ids) {
   for (const id of ids.split(' ')) species[id]={draw,w,h};
 }
 add(chicken,.72,.83,'chicken');
-add(boar,1.21,.93,'wild_boar');
+add(wildBoar,1.21,.93,'wild_boar');
 add(guide,.96,1.6,'guide');
 add(mammal,.69,.78,'rat smooth_otter civet');
 add(mammal,.83,1.06,'stray_dog wild_dog');
@@ -151,7 +152,7 @@ function paintedSpecies(def,id) {
   if (!paintedForms.has(art)) paintedForms.set(art,{...species[family],key:art,family});
   return paintedForms.get(art);
 }
-export function speciesFor(n) {
+function sharedRig(n) {
   const person=townModel(n.artId||n.npcId);
   if (person) return person;
   const visitor=n.artId||n.def.family||n.npcId;
@@ -160,10 +161,32 @@ export function speciesFor(n) {
   if (n.artId&&n.artId!==n.npcId||n.townRaid||n.raidResident||n.raidWatch) return;
   return paintedSpecies(n.def,n.npcId);
 }
+// Keep the illustrated palette and skeleton separate from the encounter's
+// own mesh. Two ranks may be on screen together, including during a cache
+// miss for their first walk cycle. Only immutable recipes are retained here.
+const specimens=new Map();
+function individual(n,rig){
+  if(!rig||rig.name||rig.form||!n.npcId||n.npcId==='guide')return rig;
+  const id=n.npcId;
+  const saved=specimens.get(id);
+  if(saved?.rig===rig)return saved;
+  const family=rig.family||rig.key||n.def.family||id;
+  const pigmentKey=rig.key||n.def.artFamily||n.def.family||id;
+  const form=growth(id,n.def,rig);
+  const item={...rig,key:id,rig,family,pigmentKey,form,
+    draw(m,p){sculpt(m,p,rig,form);}};
+  specimens.set(id,item);
+  return item;
+}
+
+export function speciesFor(n) {
+  return individual(n,sharedRig(n));
+}
 export const creaturePhase=n=>n.def.summit?bossPhase(n)?.number||1:n.enraged?2:1;
 
 export function creature(m,model,n,time,walk,swing,hurt,calling=false,parts=null,gesture=null) {
-  const art=Object.hasOwn(bossPaint,n.npcId)?n.npcId:model.key||model.name||n.def.artFamily||n.def.family||n.npcId;
+  model=individual(n,model);
+  const art=Object.hasOwn(bossPaint,n.npcId)?n.npcId:model.pigmentKey||model.key||model.name||n.def.artFamily||n.def.family||n.npcId;
   const key=model.family||model.key||n.def.family||n.npcId;
   const tint=pigment(n.def.fieldTint,pigment(n.def.color,0x916748));
   const c=hurt>.4?shade(tint,1.37):shade(tint,1.069);

@@ -35,7 +35,7 @@ export class Mesh {
   }
   reset() {
     this.count = 0; this.level = 0; this.mat = identity; this.paint = undefined;
-    this.marked=false;this.material=0;this.swatches=null;this.site=null;
+    this.marked=false;this.material=0;this.swatches=null;this.site=null;this.fauna=false;
   }
   get litBuffer(){return paintedStream(this);}
   // A borrowed view for immediate append, including the material channel.
@@ -142,7 +142,8 @@ export class Mesh {
   // to the next ring, and optional depth, front dip and lateral offset.
   // Bevels keep separate normals at hard folds, domes blend across rows.
   lathe(rows,n=20,smooth=false,gradient=false) {
-    if (this.coarse&&n>10) n=Math.min(n,this.coarse===2?10:this.site&&smooth?24:16);
+    if(this.fauna&&this.coarse)n=Math.min(n,this.coarse===2?8:12);
+    else if (this.coarse&&n>10) n=Math.min(n,this.coarse===2?10:this.site&&smooth?24:16);
     else if(this.material&&smooth&&n>=10&&n<28){
       let breadth=0;
       for(const row of rows)breadth=Math.max(breadth,row[1],row[2]);
@@ -223,6 +224,13 @@ export class Mesh {
     this.vertex(d[i],d[i+1],d[i+2],d[i+3],d[i+4],d[i+5],col);
   }
   sweep(rows,n=8,blend=false) {
+    // Keep all joint stations, but use fewer sides on distant whiskers,
+    // legs and horns. A fixed count keeps the gait's four poses aligned.
+    if(this.fauna&&this.coarse){
+      const thin=n<=8,far=this.coarse===2;
+      if(thin&&rows.every(row=>row[3]<.022))n=Math.min(n,far?3:4);
+      else n=Math.min(n,far?(thin?4:7):thin?5:9);
+    }
     // Only adjacent cross sections contribute to a strip. Reuse their
     // storage for all the ropes, rigging, claws and tails in this frame.
     const around=ring(n),size=around.length*6;
@@ -342,6 +350,16 @@ export class Mesh {
     if(!(rx>0&&ry>0&&rz>0))return;
     if(this.coarse){
       const size=Math.max(rx,ry,rz),small=size<.086;
+      if(this.fauna){
+        const far=this.coarse===2;
+        if(size<.023){
+          n=Math.min(n,far?4:5);
+          stacks=Math.min(stacks,far?2:3);
+        }else{
+          n=Math.min(n,small?5:far?7:10);
+          stacks=Math.min(stacks,small?3:far?4:6);
+        }
+      }
       if(this.site&&!small&&this.coarse===1&&n>=7){
         n=Math.max(n,size>.212?12:10);
         stacks=Math.max(stacks,size>.212?7:6);
@@ -381,7 +399,11 @@ export class Mesh {
     col=wash?.mid??col;
     const ramp=wash&&h>.083&&Math.max(b,t)>.055;
     const foot=ramp?wash.low:col,lip=ramp?wash.light:col;
-    if(this.coarse&&n>8)n=Math.min(n,this.coarse===2?8:12);
+    if(this.fauna&&this.coarse){
+      const small=Math.max(b,t)<.035;
+      n=Math.min(n,this.coarse===2?(small?3:6):small?4:8);
+    }
+    else if(this.coarse&&n>8)n=Math.min(n,this.coarse===2?8:12);
     const around=ring(n), lo=y-h/2, hi=y+h/2, slope=(b-t)/h;
     const add = (i,r,at,cap=0) => {
       const a=around[i][0], c=around[i][1];

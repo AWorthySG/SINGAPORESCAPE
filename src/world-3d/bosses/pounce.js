@@ -1,11 +1,13 @@
+import {whiskers} from './maneForms.js';
 import {contour,marking} from '../creatures/contour.js';
 import {haunch,ruff} from '../creatures/detail.js';
 import {cloudCoat,spottedPaw} from './leopard.js';
 import {flukes} from './flukes.js';
 import {stormTrain,stormCoat,stormPaw} from './squall.js';
 import {scroll} from './brush.js';
-import {joint,gem,badge,loop,bead,shade,sides,gold,brass,gleam,cream,ice,red,teal,pink,slate} from './forms.js';
-import {pad,tuft,ink,sculpture} from './finish.js';
+import {joint,gem,badge,loop,bead,shade,sides,gold,brass,gleam,cream,ice,red,teal,slate} from './forms.js';
+import {lionPaw} from './lionpaw.js';
+import {tuft,ink,sculpture} from './finish.js';
 import {catFace,catKind} from './pelt.js';
 import {pageant} from './pageant.js';
 import {plume} from './flight.js';
@@ -71,6 +73,32 @@ function train(m,p,s,y){
   const end=[.426+wave,.661+rise-.094*drive,-.397+.094*prep];
   if(s.storm)return stormTrain(m,p,y,wave);
   if(s.moon)return flukes(m,p,true);
+  // The tail balances the shoulders during a rake. The leopard's
+  // longer tail sinks behind the haunch before the tip rises.
+  if(s.hunter){
+    const a=s.cloud?.128:s.shadow?.19:.248,q=s.shadow?.174:s.cloud?.108:.162;
+    const b=s.shadow?.207:.046,bend=wave+.072*drive-.091*prep;
+    const tail=[[0,y+.058,-.407,.071,c],[.049,y+.077,-.536,.069,c],
+      [.12,y-.013,-.657,.059,k],[.188,a+.038,-.749,.056,c],
+      [.281,a,-.826,.053,k],[.339,a+.018,-.881,.048,c],
+      [.393+bend*.27,a+.124,-.941,.045,k],
+      [.391+bend*.67,a+.237,-.895,.042,c],
+      [.357+bend,a+.252+q*.57+rise*.59,-.817,.038,k],
+      [.279+bend,a+.264+q*.71+rise,-.806,.035,c],
+      [.238+bend,a+.217+q*.78+rise,-.87,.019,k],
+      [.236+bend,a+.201+q*.78+rise,-.883,.002,k]];
+    m.curve(tail,10);
+    if(s.shadow||s.ash){
+      const [x,h,z]=tail[8];
+      for(let j=-1;j<=1;j++)m.curve([[x+.016,h-.066,z-.018,.031,k],
+        [x-.013,h+.016+j*.029,z+.008,.038,k],
+        [x-.052-b*.25,h+.014+j*.048,z+.011,.032,s.ash?0xa663de:k],
+        [x-.101-b*.36,h-.042+j*.047,z-.047,.024,accent],
+        [x-.166-b*.48,h-.01+j*.052,z-.076,.012,accent],
+        [x-.153-b*.52,h+.048+j*.055,z-.072,.002,accent]],7);
+    }
+    return;
+  }
   const path=[[0,y,-.321,.076,c],[.101,.301,-.543,.055,c],[.244,.258,-.663,.049,k],
     [.369,.282,-.642,.046,c],[.461,.364,-.571,.045,k],
     [.502+wave*.26,.471+rise*.192,-.488,.044,c],
@@ -99,10 +127,10 @@ function train(m,p,s,y){
       for(const d of sides)loop(m,d*.063,.131,0,.062,.071,.022,gold,14);
       bead(m,0,.021,0,.046,red);
     },1,0,beat*.227);
-  }else if((s.hunter&&!s.cloud)||s.jasper||s.nian) {
+  }else if(s.jasper||s.nian) {
     for(let j=-1;j<=1;j++)m.group(...end,.463,()=>{
-      const tint=s.ash?accent:s.jasper||s.nian?red:k;
-      tuft(m,j*.029,0,0,.662,j||1,tint,s.jasper?gold:s.nian?cream:s.ash?pink:accent,.719+j*.561,.084);
+      const tint=red;
+      tuft(m,j*.029,0,0,.662,j||1,tint,s.jasper?gold:cream,.719+j*.561,.084);
     },1,-.397+.27*beat);
   }
 }
@@ -110,18 +138,23 @@ function claw(m,p,s,y,d,b){
   const {c,drive,step,prep}=p;
   const leading=d<0&&b>0;
   const reach=leading?drive:b>0&&s.hunter?.741*drive:0;
-  const z=(s.hunter?.331:.228)*b-.063+.083*d*step*b+reach*.307;
-  const h=.093+.064*Math.max(0,d*step*b)+reach*.108+(leading?.117*prep:0);
+  const rest=(1-drive)*(1-prep)*(1-(p.walk||0));
+  const stride=s.jasper?.133:s.nian?.081:s.clock?.041:s.harimau?.136:s.sultan?-.083:s.moon?.049:0;
+  const z=(s.hunter?.331:.228)*b-.063+.083*d*step*b+reach*.307+rest*stride*b*d+
+    (s.jasper&&leading?.119:s.harimau&&b>0?.103:s.clock&&leading?.147:0)*rest;
+  const h=.093+.064*Math.max(0,d*step*b)+reach*.108+(leading?.117*prep+(s.clock?.137:s.jasper?.097:0)*rest:0);
   const x=(s.hunter?.199:.204)*d;
   const draw=chip=>{
     haunch(m,.163*d,y+(b>0?.032:.026),b*.257-.086,x,h,z,b>0?.087:.092,c,b>0,d,s.royal);
     const polish=s.jasper||s.nian||s.clock;
     const nail=polish?gold:s.storm?ice:s.shadow?0xde9cff:s.ash?ink:cream;
-    pad(m,x,h,z,.122,s.nian||s.moon?cream:c,nail,chip);
+    const coat=s.nian||s.moon?cream:c;
+    const width=s.cloud?.11:s.jackal?.103:s.storm?.126:s.matron?.111:.118;
+    lionPaw(m,x,h,z,d,b>0?width:width*.922,coat,chip?null:nail,chip?0:reach,
+      (s.sultan||s.cloud)&&!chip?cream:coat);
     if(s.sultan&&!chip){
       for(let i=0;i<2;i++)m.curve([[x+.04*d,h+.143-.036*i,z-.137,.008,p.k],
         [x+.09*d,h+.128-.037*i,z-.062,.017,p.k],[x+.033*d,h+.126-.031*i,z+.034,.002,p.k]],6);
-      for(let j=-1;j<=1;j++)m.ellipsoid(x+.069*j,h+.003,z+.093-.014*j*j,.054,.071,.076,cream,8,5);
     }
     if(s.cloud&&!chip)spottedPaw(m,x,h,z,d,b);
     if(s.storm&&!chip)stormPaw(m,x,h,z,d);
@@ -204,20 +237,27 @@ export function cat(m,p){
   const s=catKind(p.key);
   const {drive,step,beat,prep}=p;
   const pounce=s.hunter?Math.sin(Math.PI*drive)*.069:0;
-  const y=(s.hunter?.363:s.cat?.354:.391)+.044*Math.abs(step)-.056*prep+pounce;
-  const h=y+(s.royal?.411:s.storm?.119:s.hunter?.181:s.cat?.249:.28)+.039*beat-(s.hunter?.048:.029)*drive-.036*prep;
+  const y=(s.storm?.328:s.shadow?.38:s.hunter?.362:s.matron?.332:s.jackal?.39:s.jasper?.445:s.clock?.376:s.harimau?.343:s.sultan?.422:.391)+.044*Math.abs(step)-.056*prep+pounce;
+  const rest=(1-drive)*(1-prep)*(1-.79*(p.walk||0));
+  const reach=s.moon?.037:s.clock?-.059:s.jasper?.037:s.nian?.122:s.harimau?.143:s.sultan?.027:0;
+  const rise=s.moon?.056:s.clock?.026:s.nian?-.101:s.harimau?-.059:s.sultan?.096:0;
+  const h=y+rise*rest+(s.royal?.411:s.storm?.119:s.hunter?.181:s.cat?.249:.28)+.039*beat-(s.hunter?.048:.029)*drive-.036*prep;
   train(m,p,s,y);
   const body=chip=>m.group(0,y,-.104,0,()=>sculpture(m,'flanks/'+p.key+'/'+p.c+'/'+chip,q=>fit(q,p,s,chip)),
-    1,s.hunter?.169+.16*prep-.131*drive:.057);
+    1,s.hunter?(s.storm?.226:.151)+.16*prep-.131*drive:.057);
   if(s.royal)body(false);
   else joint(m,p,0,.144,y+.179,-.119,.157,body);
   for(const d of sides)for(const b of sides)if(b>0||!s.moon)claw(m,p,s,y,d,b);
-  const headZ=(s.hunter?.311:.224)+drive*.191-.046*prep;
+  const headZ=(s.storm?.354:s.ash?.337:s.hunter?.311:s.jackal?.283:.224)+drive*.191-.046*prep+rest*reach;
   m.curve([[0,y+.044,.057,.156,p.c],[0,y+.082,.124,.197,p.c],
     [0,h-.046,headZ-.094,.174,p.c],[0,h,headZ,.105,p.c]],12);
   neck(m,p,s,y);
-  m.group(0,h,headZ,step*.113+beat*.053,()=>{
+  const turn=s.clock?-.174:s.harimau?.149:s.sultan?.118:s.jasper?.204:s.moon?-.181:s.nian?.185:0;
+  const pitch=s.moon?-.178:s.clock?-.087:s.nian?.138:s.jasper?.071:s.sultan?-.111:0;
+  m.group(0,h,headZ,step*.113+beat*.053+turn*rest,()=>{
+    whiskers(m,p);
     if(s.royal)pageant(m,p,s);
     else catFace(m,p,s);
-  },s.cat?1.09:s.hunter?.926:s.royal?1.035:.97,.199*drive-.152*prep,s.clock?.107*beat:.033*step);
+  },s.cat?1.09:s.hunter?.926:s.clock?1.135:s.jasper?1.102:s.royal?1.035:.97,
+    .199*drive-.152*prep+pitch*rest,s.clock?.159*beat+.116*rest:.033*step);
 }

@@ -4,6 +4,23 @@ import {spottedClaw} from './estuary.js';
 import {palm,finger} from '../creatures/carapace.js';
 import {branch,pearlDrop,glaze,juice,stripes,cobalt} from './reef.js';
 
+// Wrist span, height above the leg sockets, forward extension, pitch,
+// roll, resting aperture, palm scale and the turning point of the elbow.
+// Values are in body space. Pincers converge as the strike lands.
+const cast={
+  my_slipway_lobster:[.546,.079,.344,.51,.391,.42,1.108,.476],
+  my_tidal_admiral:  [.516,.104,.206,.143,.106,0,1.174,.465],
+  id_ropecutter:     [.527,.081,.377,.431,.281,.571,1.254,.536],
+  chilli_crab:       [.553,.161,.21,.04,.213,.52,1.181,.557],
+  kelong_king_crab:  [.536,.169,.213,.171,-.178,.394,1.137,.496],
+  sand_scorpion_king:[.534,-.037,.361,.864,-.429,.652,.947,.629],
+  bakau_mud_lobster: [.497,-.042,.449,1.084,-.157,.561,1.069,.574],
+  sergeant_ketam:    [.529,.125,.194,.129,.339,.153,1.077,.504],
+  porcelain_tide_queen:[.49,-.031,.425,1.024,.137,.513,1.021,.587],
+  pearl_pincer:      [.547,.143,.233,.058,-.151,.438,1.166,.489],
+  coral_outrigger:   [.558,.194,.248,.104,-.096,.698,1.223,.546],
+  kelp_cavalier:     [.489,.008,.419,2.018,.161,.585,1.139,.578]
+};
 function cannon(m,cracked,kick){
   m.group(0,.057,0,0,()=>{
     m.lathe([[-.047,0,0,0x26314a],[-.035,.086,.086,gold],[.014,.126,.126,0x333353],
@@ -13,7 +30,16 @@ function cannon(m,cracked,kick){
       m.ellipsoid(0,.293,0,.07,.044,.068,ice,8,5);
       m.frustum(0,.356,0,.069,.019,.111,cream,7);
     }
-    if(!cracked)for(let j=0;j<5;j++)bead(m,.113*Math.sin(j*1.257),.041,.113*Math.cos(j*1.257),.016,gold);
+    if(!cracked)for(let j=0;j<6;j++){
+      const a=j*Math.PI/3;
+      m.group(0,0,0,a,()=>{
+        bead(m,0,.041,.113,.016,gold);
+        m.sweep([[0,.067,.112,.018,brass],[0,.157,.103,.012,0xcf8c46],
+          [0,.217,.091,.014,gold]],5,true);
+        if(!m.coarse)bead(m,0,.25,.113,.011,cream);
+      });
+    }
+    m.frustum(0,.157,0,.105,.103,.024,0x2a90a7,13);
   },1,1.237-.591*kick);
 }
 function softened(m,x,y,z,col){
@@ -51,6 +77,18 @@ function grip(m,s,d,c,chip) {
       [.108,.077,.103,.021,juice],[.121,.018,.104,.012,juice]],6);
     bead(m,.123,.007,.103,.024,juice);
   }
+  if(s.hot&&d<0&&!chip)m.curve([[-.098,.102,.052,.014,juice],
+    [-.061,.042,.104,.017,juice],[-.037,.032,.114,.012,juice],[-.013,-.044,.129,.009,gold]],6);
+  if(s.sand&&!chip)for(let j=0;j<3;j++){
+    const x=d*(.076+.025*j),z=.093-j*.017;
+    m.sweep([[x,.014,z,.027,brass],[x+d*.027,.079,z+.014,.017,0xd56317],
+      [x+d*.011,.125+j*.011,z+.017,.001,0x9b3012]],6,true);
+  }
+  if(s.kelp&&!chip)for(let j=0;j<3;j++){
+    const x=(.043+j*.046)*d;
+    m.curve([[x,.011,.014,.042,0x13735b],[x+.034*d,.093,.071,.044,0x32833f],
+      [x+.083*d,.175-j*.023,.066,.019,gold],[x+.094*d,.218-j*.033,.019,.001,gleam]],7);
+  }
   if(s.queen){
     m.ellipsoid(.041*d,.071,.043,.122,.141,.092,glaze,12,7);
     for(let j=0;j<5;j++) {
@@ -81,27 +119,39 @@ export function pincer(m,p,s,d,y) {
   // Stagger near/far claw impacts. A disabled side draws back without
   // reducing the reach of the unaffected pincer.
   const hit=Math.max(0,1-Math.abs(p.swing-(positive?.606:.487))*4.589);
+  const [span,raise,across,pitch,roll,aperture,scale,bend]=cast[p.key];
+  const low=s.hot&&!positive,small=s.coral&&!positive;
   const reach=(broken?.297:1)*(positive&&s.hot?.017:hit);
-  const lift=.05*d*p.beat;
-  const stretch=s.hot&&d<0||s.queen||s.kelp||s.shear||s.mud;
-  const x=(s.shear?.433:stretch?.393:s.net?.552:.493)*d-d*reach*.154;
-  const h=y+(s.shear?.047:stretch?-.081:.119)+lift+.181*p.prep+.089*reach;
-  const z=(stretch?.398:s.net?.283:s.coral||s.pearls?.235:.146)+.331*reach-.101*p.prep;
-  const elbow=[.427*d,h-.122,.047+.217*reach];
-  m.curve([[d*.264,y-.061,.075,.07,c],elbow.concat(.073,c),[x,h,z,.068,c]],9);
-  softened(m,...elbow,s.pearls?teal:s.cap||s.coral?gold:c);
-  const ratio=(s.shear?1.244:s.coil?1.116:s.coral?(positive?1.227:.819):s.pearls?1.167:s.sand?.891:s.hot&&!positive?1.207:s.queen?1.221:s.kelp?1.134:1.057)*(broken?.818:1);
-  m.group(x,h,z,-d*.218,()=>{
+  const ready=1-reach;
+  const lift=.043*d*p.beat*(s.admiral?.448:1);
+  const extension=positive&&s.admiral?.077:0;
+  const x=((low?.401:span)-reach*.171-.039*p.prep)*d;
+  const guard=low?-.063:small?.023:raise;
+  const h=y+guard*ready+lift+.144*p.prep+.016*reach-(broken?.057:0);
+  const z=(low?.483:across)+.337*reach-.087*p.prep+extension;
+  const elbow=[bend*d,h-.137,.061+.179*reach];
+  const tone=s.queen?glaze:s.mud?shade(c,.717):c;
+  const inner=shade(tone,.618),shoulder=[d*.264,y-.061,.075];
+  const [u,v,w]=elbow;
+  // A deliberate bend separates the merus from the carpus. The joint
+  // stays on the shoulder during locomotion and follows the fist in a hit.
+  m.sweep([[...shoulder,.084,inner],[(shoulder[0]+u)*.5,(shoulder[1]+v)*.5,.049,.099,tone],
+    [u,v,w,.062,inner]],9,true);
+  m.sweep([[u,v,w,.056,inner],[u,v+.029,w+.034,.081,tone],
+    [x*.79+.21*u,h-.034,z-.012,.081,c],[x,h,z,.047,inner]],9,true);
+  softened(m,...elbow,s.pearls?teal:s.cap||s.coral?gold:tone);
+  const ratio=(low?1.29:small?.847:scale)*(broken?.818:1);
+  m.group(x,h,z,-d*(.174+.112*reach),()=>{
     const draw=chip=>{
       if(s.admiral){cannon(m,chip,reach);return;}
       sculpture(m,p.key+'/pincer/'+c+'/'+d+'/'+chip,q=>grip(q,s,d,s.shear?0xfa9838:c,chip));
-      const snap=chip?.42:1-.82*reach;
+      const snap=chip?.146:s.pearls?.314:aperture*(.074+.926*ready)+.043*p.beat*d;
       const hooked=!s.shear&&!s.queen&&!s.mud;
       m.group(-d*.046,hooked?.049:.041,hooked?.045:.036,0,()=>{
         const edge=s.kelp?gleam:s.shear?0xfa9838:shade(c,1.294);
         finger(m,d,s.shear?0xff4c7c:c,edge,chip);
         if(s.shear&&!chip)for(let i=0;i<3;i++)bead(m,.017*d,.119-i*.031,.016,.022,cream);
-      },1,0,d*((hooked?.356:.412)*snap+.198*p.prep));
+      },1,0,d*(snap+.179*p.prep));
       if(!chip&&s.shear){
         m.sweep([[.079*d,.053,.083,.037,0x9938ca],[.091*d,.116,.088,.038,0xed356c],
           [.051*d,.198,.08,.029,0xff9819],[.017*d,.241,.069,.004,gold]],6);
@@ -110,5 +160,6 @@ export function pincer(m,p,s,d,y) {
     };
     if(s.twin||d<0)joint(m,p,asset,0,.081,0,.163,draw);
     else draw(broken);
-  },ratio,(s.kelp||s.mud?1.793:stretch?.603:.097)+reach*.896-p.prep*.334,d*(s.shear?.395:s.mud?.071:stretch?(s.hot?1.267:.736):.143)+.164*p.beat);
+  },ratio,(low?.681:pitch)*ready+1.362*reach-p.prep*.289,
+    d*((low?1.24:roll)*ready+.181*reach)+.096*p.beat);
 }

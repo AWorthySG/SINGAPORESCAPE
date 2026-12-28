@@ -4,12 +4,25 @@ import {shade,sides,dark,pearl,iris} from './shapes.js';
 import {sculpture} from '../bosses/finish.js';
 
 const profiles={
+  lotus:[.231,.084,.149,.116,.038,0xaeca41],
+  quartz:[.284,.074,.163,.111,.032,0xa59957],
+  orchid:[.252,.053,.134,.124,.039,0xc660ab],
+  anode:[.236,.078,.152,.099,.029,0x17c3d6],
   // Length, nose width, flare of cheek, height of crown, eye, iris.
   hydra:[.252,.071,.161,.116,.035,0xf4a125],
+  bronzeback:[.306,.045,.117,.076,.035,0xe7bc4e],
+  paradise:[.243,.053,.118,.073,.036,0xe7cc4b],
+  kukri:[.219,.066,.126,.089,.024,0xaf792b],
+  krait:[.237,.067,.124,.078,.023,0xbd8d4b],
+  komodo:[.336,.081,.166,.102,.025,0xbf7f37],
+  water:[.347,.047,.127,.086,.028,0xe0c15f],
+  agama:[.238,.071,.149,.121,.03,0xffae27],
   cobra:[.258,.073,.145,.095,.032,0xcc821e],
   python:[.283,.058,.132,.082,.028,0xd5bb55],
   viper:[.235,.058,.166,.101,.032,0xf5af28],
   whip:[.376,.023,.102,.078,.028,0xc8c846],
+  gavial:[.504,.052,.16,.074,.028,0xacc14e],
+  jailer:[.343,.111,.171,.093,.029,0xeb892c],
   crocodile:[.453,.093,.169,.074,.027,0xe8c24d],
   monitor:[.314,.061,.14,.092,.027,0xc7a151],
   turtle:[.199,.087,.138,.114,.043,0x328991],
@@ -20,7 +33,7 @@ const profiles={
 
 export function skull(m,kind,c,k,belly){
   const [z,w,flare,h,r,hue]=profiles[kind];
-  const croc=kind==='crocodile',turtle=kind==='turtle',whip=kind==='whip';
+  const croc=kind==='crocodile'||kind==='gavial'||kind==='jailer',turtle=kind==='turtle',whip=kind==='whip';
   const brow=croc?.028:.04,eyeZ=croc?.074:.097;
   const nose=whip?.041:croc?.003:turtle?.006:0;
   const face=contour(m,[[-.154,0,.011,.011],[-.117,flare*.72,-.054,h*.78],
@@ -34,7 +47,7 @@ export function skull(m,kind,c,k,belly){
     m.group(x,brow,eyeZ,croc?.68*d:.898*d,()=>{
       const socket=shade(c,.495);
       m.ellipsoid(0,0,-.006,r*1.375,r*1.224,r*.69,socket,12,7);
-      iris(m,0,.003,.005,r,hue,0xfffde9,turtle||kind==='gecko'?.944:croc?.599:kind==='monitor'?.817:.356);
+      iris(m,0,.003,.005,r,hue,0xfffde9,turtle||kind==='gecko'?.944:croc?.599:['monitor','water','komodo','bronzeback','paradise','krait','kukri'].includes(kind)?.817:.356);
       m.curve([[-1.52*r*d,r*.38,-.005,.002,k],[-.744*r*d,r*.96,.012,r*.324,c],
         [.041*r*d,r*1.327,.006,r*.507,c],[1.308*r*d,r*1.302,-.009,r*.518,k],
         [2.473*r*d,r*1.05,-.037,.002,k]],7);
@@ -67,7 +80,7 @@ export function skull(m,kind,c,k,belly){
 
 export function lowerJaw(m,kind,c,belly,open,{broken=false,fork=0}={}){
   const [z,w,flare]=profiles[kind];
-  const croc=kind==='crocodile',drake=kind==='drake',turtle=kind==='turtle';
+  const croc=kind==='crocodile'||kind==='gavial'||kind==='jailer',drake=kind==='drake',turtle=kind==='turtle';
   const angular=kind==='whip',deep=croc?.057:.079;
   const bite=.029+(turtle?.347:croc?.428:.616)*open;
   const tip=angular?.043:0;
@@ -89,10 +102,11 @@ export function lowerJaw(m,kind,c,belly,open,{broken=false,fork=0}={}){
           [.019*d,tip-.023,z+fork*.874,.004,0xfa6070],[.032*d,tip-.013,z+fork,0,0xff8b8b]],5,true);
       }
     },1,bite);
-    if(!broken&&!turtle&&!angular&&kind!=='monitor'&&kind!=='gecko'&&kind!=='skink')surface(m,finish.horn,()=>{
+    const lizard=['water','komodo','agama','monitor','skink','gecko'].includes(kind);
+    if(!broken&&!turtle&&!angular&&!lizard)surface(m,finish.horn,()=>{
       for(const d of sides){
         if(croc||drake){
-          const n=croc?8:4;
+          const n=kind==='gavial'?13:croc?8:4;
           for(let j=0;j<n;j++){
             const t=j/(n-1),h=j%3===1?.046:.025;
             const u=(w*.927+(.718*flare-w*.927)*(1-t)**2)*d,v=.091+(z-.126)*t;
@@ -101,7 +115,8 @@ export function lowerJaw(m,kind,c,belly,open,{broken=false,fork=0}={}){
           }
         }else{
           const u=d*w*.837,v=z-.038;
-          const length=(kind==='python'?.039:.071)+.033*open;
+          const small=['python','quartz','krait','bronzeback','lotus','kukri','paradise','orchid'].includes(kind);
+          const length=(small?.031:.067)+.033*open;
           m.curve([[u,.012,v,.014,pearl],[u,.003-length*.342,v+.008,.012,pearl],
             [u*.95,-length*.792,v+.002,.006,0xfffce3],[u*.883,-length,v-.013,0,0xfffcdd]],7);
         }

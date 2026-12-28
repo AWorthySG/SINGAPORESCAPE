@@ -1,3 +1,5 @@
+import {streamer} from '../creatures/vapours.js';
+import {whorl} from '../creatures/foliage.js';
 import {joint,bead,shade,gem,blossom,rosette,sides,gold,brass,pink,cream,gleam} from './forms.js';
 import {spiritMask,spiritBody,spectralHand,bellsleeves,chime} from './crooks.js';
 import {crownOfTree} from './boughs.js';
@@ -40,6 +42,10 @@ function trunk(m,p,s,h,chip) {
         rows.push([r*Math.sin(t),.077+(h+.077)*u,r*Math.cos(t),th*(1.2-.328*u),tint]);
       }
       m.curve(rows,7);
+      if(!m.coarse&&th>.021)for(const d of sides){
+        m.curve(rows.map(([x,y,z,r],j)=>[x+r*(Math.sin(a)+d*.546*Math.cos(a))*.84,
+          y,z+r*(Math.cos(a)-d*.546*Math.sin(a))*.84,j<1||j===5?.002:.008,d===1?shade(c,.659):light]),5);
+      }
     };
     curve(.053,j%2?light:c);
     if(!m.coarse)curve(.009,j%2?shade(c,.636):light);
@@ -66,7 +72,20 @@ function face(m,p,s,chip) {
   const lofty=s.banyan;
   const calm=s.tembusu||s.hive||s.pink||s.fig;
   const base=s.bell?0xe3762b:s.pink||s.fig?0xffdfb8:s.hive?0xffc379:s.tembusu?0xf29757:shade(c,1.126);
-  m.ellipsoid(0,0,0,.203,.171,.092,base,15,9);
+  m.lathe([[-.179,0,0,shade(base,.697)],[-.135,.109,.06,base],[-.071,.184,.088,base],
+    [.02,.207,.101,base],[.082,.189,.092,base],[.149,.13,.071,base],[.189,0,0,base]],
+    18,true,true);
+  if(!s.pink)for(const d of sides){
+    m.curve([[.03*d,.142,.046,.019,c],[d*.169,.111,.039,.046,shade(c,1.116)],
+      [d*.216,.019,.007,.036,c],[d*.176,-.097,.023,.021,c],[d*.108,-.149,.064,.002,shade(c,1.26)]],7);
+    if(calm&&!s.pink)for(let j=0;j<3;j++){
+      const r=.123+.04*j;
+      m.curve([[d*.016,.163,.017,.013,shade(c,.817)],
+        [d*r,.158,.039-.047*j,.022,shade(c,1.247)],
+        [d*(r+.069),.103,.013-.071*j,.034,c],[d*(r+.121),.038,-.147-.068*j,.011,shade(c,.877)]],7);
+    }
+    if(s.hive||s.tembusu)blossom(m,d*.209,.084,.052,.054,s.hive?gold:cream);
+  }
   for(const d of sides){
     if(calm){
       m.curve([[d*.049,.016,.094,.01,ink],[d*.083,.046,.091,.016,ink],[d*.128,.016,.068,.012,ink]],7);
@@ -103,18 +122,28 @@ function roots(m,p,s){
       const land=z+(slam?.371*drive:0);
       const rad=s.pink?.051:.089;
       if(s.pink){
-        m.ellipsoid(x*.878,.056,z*.882,.079,.056,.074,i%2?0x52952a:0x92b725,9,6);
+        m.group(x*.878,.055,z*.882,a,()=>whorl(m,5,.117,.042,i%2?0x52952a:0x92b725,.134,.279));
         if(i%3===0)blossom(m,x*.924,.086,z*.924,.036,pink);
         continue;
       }
       if(s.ghost){
-        m.curve([[x*.39,.361,z*.431,.054,c],[x*.89,.192,z*.699,.043,c],
-          [x+.041*beat,.039,z+.073,.023,0xb274b1],[x+.076*beat,-.09,z+.012,.002,pink]],8);
+        streamer(m,p,[[x*.39,.407,z*.431,.071],[x*.617,.271,z*.611,.086],
+          [x*.89,.192,z*.699,.052],[x+.041*beat,.039,z+.073,.034],
+          [x+.076*beat,-.09,z+.012,.002]],i%2?0xb274b1:c,shade(c,.662),i,
+          [Math.sin(a),.052,Math.cos(a)]);
         continue;
       }
       m.curve([[x*.32,.379,z*.31,rad*1.37,c],[x*.526,.216,z*.521,rad,shade(c,1.189)],
         [x*.764,h+.063,land*.782,rad*.852,c],[x,h,land,rad*.537,c],
         [x*1.126,.023+Math.max(0,h-.061),land*1.134,.009,shade(c,1.341)]],8);
+      if(m.coarse!==2){
+        const u=.073*Math.cos(a),v=-.073*Math.sin(a);
+        m.curve([[x*.483,.267,z*.488,.017,shade(c,.721)],
+          [x*.619+u,h+.091,land*.602+v,.032,shade(c,1.123)],
+          [x*.819+u,h+.04,land*.859+v,.037,c],
+          [x*.877+u*2,h-.016,land*.967+v*2,.023,shade(c,.822)],
+          [x+u*2.614,h-.024,land+v*2.614,.004,c]],6);
+      }
     }
   };
   if(s.bell)joint(m,p,1,-.124,.111,.361+.371*drive,.15,draw);
@@ -217,7 +246,7 @@ export function tree(m,p){
       }
     }
     const y=h-(fig?.157:bellTree?.06:ghost?.153:.184);
-    m.group(0,y,(banyan?.376:fig?.321:bellTree?.369:ghost?.312:.283)+.059*drive,.082*beat,()=>{
+    m.group(0,y,(banyan?.376:fig?.321:bellTree?.369:ghost?.312:pinkTree?.197:.227)+.059*drive,.082*beat,()=>{
       if(ghost)joint(m,p,2,0,0,.091,.129,chip=>face(m,p,s,chip));
       else face(m,p,s,false);
     },bellTree?.921:banyan?1.11:1,.223*drive);

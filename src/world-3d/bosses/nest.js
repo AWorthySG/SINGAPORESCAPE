@@ -1,4 +1,5 @@
 import {joint,sides,shade,bead,rosette,blossom,leaf,cream,gleam,gold,brass,red,ice,slate,dark} from './forms.js';
+import {coilSkin} from './scutes.js';
 import {scales} from './belly.js';
 import {sculpture,tau} from './finish.js';
 
@@ -6,13 +7,13 @@ import {sculpture,tau} from './finish.js';
 // meet the neck behind it. The leading coil glides forward on a strike.
 function cushion(m,p,s,chip) {
   const {c,k,accent}=p;
-  const r=s.wire?.086:s.hydra?.137:.127;
+  const r=s.wire?.086:s.hydra?.138:s.rock?.153:s.lotus?.127:s.krait?.103:s.moon?.106:.119;
   const rows=[],n=m.coarse?36:56;
   for(let j=0;j<=n;j++){
     const f=j/n,a=tau*(.263+f*1.972);
-    const d=.398-.187*f*f;
-    const x=Math.sin(a)*d,z=Math.cos(a)*d*.851;
-    const y=r+.244*f*f+.024*Math.sin(a+.765);
+    const d=.444-.267*f*f+.036*Math.sin(2*a+.097);
+    const x=Math.sin(a)*d,z=Math.cos(a)*d*(s.jade?.921:s.rock?.731:.849);
+    const y=r+.006+.201*f*f+.022*Math.sin(a+.765);
     const patch=chip&&j>n*.62&&j<n*.74;
     const tone=s.krait||s.chilli?(Math.floor(f*21)%2?c:k):s.jade&&j%3===0?0x298644:c;
     const size=r*(1+.065*Math.cos(a*2+.931))*Math.min(1,.011+f*12.11,.009+(1-f)*9.418);
@@ -44,9 +45,7 @@ function cushion(m,p,s,chip) {
       }
     });
   }
-  m.sweep(rows,m.coarse?8:15);
-  m.ellipsoid(0,.096,-.023,.476,.082,.396,s.rock?slate:s.lotus?0xf7e987:c,14,7);
-  m.ellipsoid(0,.194,-.05,.322,.161,.295,c,13,7);
+  coilSkin(m,rows,s.belly,chip);
   if(s.moon||s.jade||s.lotus){
     for(const d of sides) {
       rosette(m,d*.316,.067,.109,.263,s.jade?0x318c45:0x4c9529,6,.103);

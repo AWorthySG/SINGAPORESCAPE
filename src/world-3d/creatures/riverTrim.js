@@ -10,7 +10,10 @@ export function shellTiles(m,p,cap,rim) {
     for(let i=0;i<4;i++){
       const r=.414-.074*i;
       m.group(.027*Math.sin(i*2.1),.179+.131*i,-.041,i*.72,()=>{
-        m.ellipsoid(0,0,0,r,.142-i*.011,r*.935,[0x705374,0x957696,0xb789a1,0xd1a7bd][i],11,6);
+        const rock=[0x705374,0x957696,0xb789a1,0xd1a7bd][i];
+        m.lathe([[-.126,0,0,cap],[-.083,r*.81,r*.787,cap],[-.038,r,r*.926,rock],
+          [.066,r*.916,r*.813,rock,-.028],[.112,r*.719,r*.536,shade(rock,1.114),-.029,0,r*.074],
+          [.136,0,0,rim,-.041]],7);
         if(!m.coarse) {
           for(const d of sides){
             bead(m,r*.788*d,.074,r*.34,.024,0xf8cf76);
@@ -24,24 +27,11 @@ export function shellTiles(m,p,cap,rim) {
     return;
   }
   const rose=key==='rose_reef_turtle',sky=key==='cloudstep_tortoise',tile=key==='my_tile_terrapin';
-  if(!sky&&!rose){
-    for(let i=0;i<7;i++) {
-      const a=i*1.0472,top=i===6;
-      m.group(top?0:.271*Math.sin(a),top?.326:.241,top?0:.31*Math.cos(a),a,()=>{
-        const c=shade(cap,1.026+(i%3)*.062);
-        m.frustum(0,0,0,.168,.151,.065,rim,6);
-        m.frustum(0,.039,0,.149,.118,.055,c,6);
-        if(tile){
-          m.group(0,.073,0,0,()=>blossom(m,0,0,0,.107,i%2?0xf6609b:0xeac56c),1,-1.571);
-        }else if(!m.coarse) {
-          m.ellipsoid(.026,.065,-.008,.096,.023,.089,shade(c,1.16),8,4);
-          if (key==='hawksbill_turtle'||art==='wildform_tideline_terrapin') {
-            bead(m,.074,.088,0,.014,pearl);
-            bead(m,.054,.084,-.047,.019,gold);
-          }
-        }
-      },1,top?0:.523);
-    }
+  if(tile)for(let i=0;i<6;i++){
+    const a=i*1.0472;
+    m.group(.259*Math.sin(a),.289,.278*Math.cos(a),a,()=>{
+      m.group(0,0,0,0,()=>blossom(m,0,0,0,.101,i%2?0xf6609b:0xeac56c),1,-1.571);
+    },1,.564);
   }
   if(sky)for(const d of sides) {
     const x=d*.36;
@@ -84,7 +74,7 @@ export function hood(m,p,c,gilt){
   // Spread from the ribs at the base of the neck. A single tapered hood
   // lies behind the throat in the alert pose and folds back into the strike.
   m.group(0,0,-.143,0,()=>{
-    const w=gilt?.323:king?.259:.246;
+    const w=(gilt?.337:king?.293:.238)*(.116+.884*(p.form?.fan??1));
     const hood=contour(m,[[-.338,0,.071,.071],[-.283,w*.368,.013,.099],
       [-.226,w*.713,.006,.107],[-.158,w*.94,-.032,.099],
       [-.071,w,-.034,.063],[.009,w*.879,-.039,.059],

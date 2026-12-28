@@ -1,3 +1,4 @@
+import {vaneTip} from './vanes.js';
 import { bead, badge, loop } from '../../preview-3d/models/figure.js';
 import { shade, dark, pearl, gold, sides } from './shapes.js';
 
@@ -69,8 +70,12 @@ export function guardDetail(m,p,c) {
   if(/mortar|bronze|majapahit|temasek/.test(key))for(const d of sides){
     for(let j=0;j<4;j++) {
       const k=j%2?gold:shade(c,.731);
-      m.ellipsoid(d*.211,.153-j*.056,.084,.095,.067,.151,k,9,5);
-      m.ellipsoid(d*.197,.552-j*.043,.072,.066,.078,.161,k,9,5);
+      m.group(d*.231,.121-j*.036,.022,0,()=>{
+        m.lathe([[-.054,0,0,c],[-.047,.111,.144,k],[-.032,.102,.149,k],
+          [.016,.088,.112,c],[.069,0,0,c]],10,true,true);
+      },1,-.121,.37*d);
+      vaneTip(m,[.16*d,.531-j*.041,.071],[.22*d,.512-j*.038,.073],
+        [.297*d,.511-j*.084,-.036],[.014*d,.046,.06],k,c,[d,0,0]);
     }
     m.curve([[.141*d,.492,.209,.022,0xac652d],[.194*d,.61,.163,.047,gold],
       [.311*d,.681,.107,.006]],7);
@@ -80,6 +85,6 @@ export function guardDetail(m,p,c) {
     for(let j=0;j<16;j++)m.group(0,.518,.024,j*.393,()=>{
       m.rod(0,0,.203,0,-.066,.441,.018,j%2?0xe39932:0xffdb7c,5);
     });
-    for(let j=-2;j<3;j++) m.rod(.04*j-.016,.268,.302,.04*j+.012,.302,.313,.009,dark,5);
+
   }
 }

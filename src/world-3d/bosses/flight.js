@@ -1,22 +1,33 @@
 // Primary feathers reach past the elbow. The smaller coverts overlap the
 // roots so even a raised or damaged wing has continuous plumage.
+import {flightPlan} from './aerie.js';
+import {vane} from '../creatures/vanes.js';
 import {joint,shade,sides,cream,pearl,pink,gold,brass,gleam,teal,red,ice,gem} from './forms.js';
 import {sculpture,ink,snow} from './finish.js';
 
 export function plume(m,x,y,z,r,h,c,a,pitch=.042,tip=c,hook=.08){
   const rim=shade(c,.658),edge=shade(tip,1.15);
   m.group(x,y,z,0,()=>{
+    if(h>.205){
+      const at=vane(m,[[[-.006,0,0],[.006,0,0]],
+        [[-r*.652,h*.199,0],[r*.843,h*.172,0]],
+        [[-r*.916,h*.472,-.016*h],[r,h*.461,-.016*h]],
+        [[-r*.79,h*.716,-.049*h],[r*.931,h*.672,-.049*h]],
+        [[-r*.483,h*.879,-h*hook],[r*.651,h*.871,-h*hook]],
+        [[-.001,h,-1.836*h*hook],[.001,h,-1.836*h*hook]]],
+        c,tip,{camber:r*.456,vein:shade(c,1.171)});
+      if(m.coarse)return;
+      m.sweep([.04,.21,.41,.6,.791,.912].map(s=>[...at(s,.451,.004),r*(.048-.035*s),s>.74?tip:rim]),4,true);
+      if(h>.39)for(const d of sides)for(let j=0;j<3;j++){
+        const t=.333+.117*j;
+        m.sweep([[...at(t,.456,.004),.004,rim],[...at(t+.073,.42+d*.221,.003),.003,edge],
+          [...at(t+.127,.5+d*.491,.002),0,tip]],4,true);
+      }
+      return;
+    }
     m.lathe([[0,0,0,rim],[h*.162,r*.763,r*.392,rim],[h*.486,r,r*.511,c,-.017*h],
       [h*.674,.919*r,r*.456,c,-.051*h],[h*.837,.677*r,.357*r,tip,-h*hook],
       [h*.951,.304*r,.172*r,edge,-1.39*h*hook],[h,0,0,edge,-1.836*h*hook]],m.coarse?6:12,true,true);
-    if(!m.coarse&&h>.245){
-      for(const d of sides)for(let j=0;j<4;j++){
-        const s=.257+.092*j,bend=(s-.29)*-.113;
-        m.sweep([[0,s*h,.45*r+h*bend,r*.069,shade(c,1.191)],
-          [d*r*.536,(s+.073)*h,r*.407+h*(bend-.009),r*.033,shade(c,1.108)],
-          [d*r*.912,(s+.13)*h,.18*r+h*(bend-.019),0,tip]],4,true);
-      }
-    }
     if(!m.coarse&&r>.039)m.curve([[0,.227*h,.359*r,r*.074,rim],[0,.5*h,.509*r-.017*h,r*.096,shade(c,1.23)],
       [0,.694*h,.466*r-.056*h,r*.062,edge],[0,.843*h,.347*r-h*hook,r*.016,edge]],5);
   },1,pitch,a);
@@ -50,12 +61,13 @@ function fan(m,p,d,chipped,kind) {
     [0x126965,0x169883,cream,0x38ac94,0x7ce7b6,0xb1dea6]:palettes[key];
   const fold=kind===1,owl=kind===2,glide=kind===3,stone=key==='ruby_garuda';
   const swift=key==='typhoon_swallow',kite=key==='id_barelang_kite',bell=key==='ubin_bellbird';
-  const length=(fold?.423:swift?.627:owl?.468:glide?.749:stone?.683:.604)*(chipped?.577:1);
-  const n=fold||owl?5:7;
+  const plan=flightPlan(p);
+  const length=plan.wing*(fold?.423:swift?.627:owl?.468:glide?.749:stone?.683:.604)*(chipped?.577:1);
+  const n=plan.n;
   m.ellipsoid(.084*d,-.056,-.032,.197,fold?.147:.179,.109,deep,10,6);
   for(let i=n-1;i>=0;i--) {
     const u=i/(n-1),X=d*(.117-.036*u),Y=.055-.177*u;
-    const a=(fold?1.786:owl?.97:glide?.687:stone?.63:/garuda/.test(key)?.808:.748)
+    const a=plan.a*(1-u)+(fold?1.786:owl?.97:glide?.687:stone?.63:/garuda/.test(key)?.808:.748)
       +(fold?.899:swift?.857:bell?1.108:owl?1.189:kite?.98:glide?1.409:1.466)*u;
     const h=length*(1-u*(fold?.456:swift?.542:glide?.411:.369))*(1+.118*Math.sin(3.14*u));
     const r=(fold?.071:swift?.084:owl?.092:glide?.104:.102)*(1-.361*u);
@@ -98,7 +110,7 @@ export function wings(m,p,owl) {
       level+flap*(owl?.086:glide?.222:.245)-.547*drive+.469*prep;
     const pitch=fold?.114:-.113+.272*drive;
     m.group(.184*d,.59+.067*prep,-.052,fold?.857*d:(key==='my_perak_hornbill'?.33:glide?.081:.101)*d,()=>{
-      const spread=chip=>sculpture(m,'flights/'+key+'/'+d+'/'+chip,q=>fan(q,p,d,chip,span));
+      const spread=chip=>sculpture(m,'flights/'+(p.form?.id??key)+'/'+d+'/'+chip,q=>fan(q,p,d,chip,span));
       if(torn&&d>0)joint(m,p,2,.392,.087,.007,.153,spread);
       else if(key==='kenyalang_ubin'&&d<0)joint(m,p,0,-.296,.018,.076,.142,spread);
       else spread(false);
@@ -107,7 +119,7 @@ export function wings(m,p,owl) {
 }
 
 export function talon(m,p,d,raised) {
-  const x=d*.121,grip=p.drive*(d<0?1:.63);
+  const x=d*.118*flightPlan(p).stride,grip=p.drive*(d<0?1:.63);
   const y=.083+(raised?.117-.054*grip:.068*Math.max(0,d*p.step)+.039*grip);
   const z=.077+d*.071*p.step+(raised?.263:.121)*grip;
   const c=p.key==='gagak_hawker_boss'?0xb79196:gold;

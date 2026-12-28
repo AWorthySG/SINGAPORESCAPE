@@ -3,6 +3,7 @@ import { mitten } from './models/hands.js';
 import { finish, surface, tailoring } from './surfaces.js';
 import {henWing,fan,ruff,beak,bristles,snout} from './models/farm.js';
 import {pinna} from './models/pelage.js';
+import {birdHead,breast} from '../world-3d/creatures/birdForms.js';
 import {contour} from '../world-3d/creatures/contour.js';
 import {haunch,hoof} from '../world-3d/creatures/detail.js';
 import {iris,lock} from '../world-3d/creatures/shapes.js';
@@ -152,11 +153,13 @@ function eye(m, x, y, z, radius) {
     radius * .35, radius * .35, radius * .29, 0xffffff, 5, 3);
 }
 
-export function chicken(m, { time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
+export function chicken(m, { form, time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
   const phase = time * 18;
   const peck = ease(swing, .29, .53) - ease(swing, .57, .87);
   const stretch = ease(swing, 0, .27) - ease(swing, .27, .49);
-  const plumage = hurt > .29 ? 0xffd0c2 : 0xfff4d7;
+  const {stage,habitat,rays=3,mane=1,fan:spread=1}=form||{};
+  const young=stage==='young',spurred=stage==='feral'||stage==='dire';
+  const plumage = hurt > .29 ? 0xffd0c2 : young?0xffdb79:0xfff4d7;
   const wing = Math.sin(time * 6.25) * .08 + peck * .925 + walk * .18;
   for (const d of sides) {
     const z = d * Math.sin(phase) * walk * .115;
@@ -166,47 +169,55 @@ export function chicken(m, { time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
       [d*.092+j*.032,y+.012,z+.039,.024,gold],[d*.092+j*.061,y-.013,z+.108-j*j*.018,.009,glint]],6);
   }
   m.group(0, .311 + walk * Math.abs(Math.sin(phase)) * .044, peck * .163 - .069 * hurt, 0, () => {
-    m.ellipsoid(0, 0, 0, .239, .207, .282, plumage, 15, 9);
+    breast(m,plumage,cream,.218,.19,.31);
     for (const d of sides) {
       m.group(.187 * d, .084, .04, 0, () => {
         henWing(m,d,plumage);
       }, 1, -.22, wing * d);
     }
-    fan(m,plumage);
+    fan(m,plumage,form);
     // Snap forward, then lift the head separately from the legs.
     m.group(0, .101, .139, .12 * Math.sin(time * 3.2), () => {
-      m.ellipsoid(0, .109, .034, .143, .174, .141, plumage, 9, 5);
-      m.ellipsoid(0, .248, .078, .175, .168, .176, plumage, 14, 8);
-      ruff(m,plumage);
+      m.lathe([[-.131,0,0,plumage],[.018,.164,.171,plumage,.047],
+        [.106,.129,.112,plumage,.046],[.177,.116,.112,plumage,.055],
+        [.23,.121,.109,plumage,.063],[.277,0,0,plumage,.076]],13,true,true);
+      m.group(0,.248,.078,0,()=>birdHead(m,plumage,cream,.167,.184,.153));
+      ruff(m,plumage,form);
       for (const d of sides) {
         m.ellipsoid(d*.104,.268,.201,.054,.056,.029,0xe9a864,9,6);
         eye(m, d * .102, .267, .218, .037);
         m.curve([[d*.041,.299,.226,.004,leather],[d*.093,.324,.202,.013,leather],[d*.138,.339,.139,.002,leather]],6);
-        m.ellipsoid(.032 * d, .129, .228, .042, .069, .04, red, 6, 4);
+        if(!young)m.ellipsoid(.032*d,.129,.228,.042,.069*mane,.04,red,8,5);
       }
       beak(m);
-      for (let i = -1; i <= 1; i++) {
-        m.ellipsoid(0, .401 - .024 * i * i, .059 + .084 * i, .043, .094 - .013 * i * i,
-          .068, i ? red : coral, 10, 6);
+      const n=young?3:spurred?rays+2:Math.min(7,rays+2);
+      for(let i=0;i<n;i++){
+        const q=2*i/(n-1)-1,z=.051+.098*q;
+        const h=(young?.067:spurred?.219:.137)*mane*(1-.423*q*q);
+        const a=spurred?.143:stage==='elder'?.018:.061;
+        const x=habitat?.038*(i%2?1:-1):0;
+        m.sweep([[0,.366-.029*q*q,z,.032,red],[x*.31,.38+h*.29,z-a*.112,.038,coral],
+          [x*.63,.381+h*.733,z-a*.519,.025,red],[x*spread,.384+h,z-a,.002,coral]],7,true);
       }
     }, 1, .04 + peck * .984 - stretch * .24 + .076 * Math.sin(phase) * walk);
   }, 1, .133 * peck - .16 * hurt);
 }
 
-export function boar(m, { key = 'wild_boar', time = 0, walk = 0, swing = 0, hurt = 0, furColour = 0xa65c3c, maneColour = 0x633031, backDetail, held } = {}) {
+export function boar(m, { key = 'wild_boar', form, time = 0, walk = 0, swing = 0, hurt = 0, furColour = 0xa65c3c, maneColour = 0x633031, backDetail, held, build } = {}) {
   const phase = time * 13;
   const brace = ease(swing, 0, .29) - ease(swing, .29, .53);
   const rush = ease(swing, .29, .53) - ease(swing, .58, 1);
   const fur = hurt > .31 ? 0xef9c69 : furColour;
   const mane = key==='wild_boar'?0x864129:maneColour;
   const breath=.018*Math.sin(time*3.7);
-  const h=.486+breath-.067*brace+.024*rush;
+  const {height=.486,stance=.164,headSize=1,tilt=0}=build||{};
+  const h=height+breath-.067*brace+.024*rush;
   const charge=.201*rush-.093*(brace+hurt);
   for(const d of sides)for(const f of sides){
     const front=f>0,z=front?.174:-.376;
     const foot=z+charge*.42+f*d*Math.sin(phase)*walk*.159;
     const lift=Math.max(0,f*d*Math.cos(phase))*walk*.106;
-    const ankle=d*.164;
+    const ankle=d*stance;
     haunch(m,ankle,h,z+charge,ankle,lift+.062,foot,.079,fur,front,d,true);
     hoof(m,ankle,lift,foot,.086,ink);
   }
@@ -215,7 +226,7 @@ export function boar(m, { key = 'wild_boar', time = 0, walk = 0, swing = 0, hurt
       [-.334,.247,-.207,.257,.169],[-.146,.258,-.227,.268,.133],[.032,.281,-.239,.299,.069],
       [.166,.268,-.232,.307,.122],[.277,.244,-.21,.253,.122],
       [.374,.185,-.173,.169],[.498,0,0,0]],fur,{back:mane,belly:0xd28e59,n:18});
-    bristles(m,fur,mane,flank);
+    if(!build?.armour)bristles(m,fur,mane,flank,form);
     backDetail?.(flank);
     const swish=.082*Math.sin(7*time);
     m.curve([[0,.107,-.526,.021,mane],[swish*.4,.035,-.633,.019,fur],
@@ -237,8 +248,8 @@ export function boar(m, { key = 'wild_boar', time = 0, walk = 0, swing = 0, hurt
             [.042*d,.057,.002,.016,mane],[.081*d,.066,-.021,.002,mane]],6);
         });
       }
-      snout(m,fur,mane);
+      snout(m,fur,mane,form);
       held?.();
-    },1,.383*brace-.348*rush+.046*walk*Math.sin(phase));
+    },headSize,tilt+.383*brace-.348*rush+.046*walk*Math.sin(phase));
   },1,-.125*hurt,.039*Math.sin(phase)*walk);
 }

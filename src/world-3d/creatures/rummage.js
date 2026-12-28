@@ -1,5 +1,5 @@
 import {contour} from './contour.js';
-import {haunch} from './detail.js';
+import {ruff,haunch} from './detail.js';
 import {sides,shade,pearl,lock} from './shapes.js';
 import {rigid,bead,tau} from '../../preview-3d/models/figure.js';
 
@@ -32,6 +32,8 @@ export function gather(m,p,c,k,h){
     c,{n:18,back:shade(c,1.092),belly:k,bib:-.197});
   for(const d of sides){
     const z=.079*p.step*d;
+    ruff(m,d*.135,h+.134,.111,d*.797,.342,.079,.109,c,k,7);
+    ruff(m,d*.151,h+.061,-.15,d*1.989,.117,.076,.113,dock?shade(c,.877):c,shade(c,1.219),6);
     haunch(m,.156*d,h+.003,-.128,.171*d,h-.226+Math.max(0,z),z,.081,c,false,d,true);
     m.ellipsoid(.171*d,h-.228+Math.max(0,z),.052+z,.079,.048,.147,0xf8a392,10,5);
     const y=h+(dock?-.187:.059)+reach*.172;

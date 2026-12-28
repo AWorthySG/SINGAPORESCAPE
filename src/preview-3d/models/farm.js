@@ -20,17 +20,30 @@ function cover(m,d,c){
 export function henWing(m,d,c){
   if(m.coarse)cover(m,d,c);else rigid(m,'hen/wing/'+d+'/'+c,q=>cover(q,d,c));
 }
-export function fan(m,c){
-  for(let i=-2;i<=2;i++){
-    const h=.357-.027*i*i;
-    m.curve([[0,.003,-.161,.044,tan],[i*.036,.081,-.239,.066,tan],
-      [.057*i,h*.604,-.324,.061,c],[i*.069,.806*h,-.348,.047,pearl],
-      [i*.077,h,-.371,.007,c]],8);
+export function fan(m,c,form){
+  const {stage,habitat,fan=1,reach=1,rays=3,mane=1}=form||{};
+  const rooster=stage==='dire'||stage==='wild',young=stage==='young';
+  const tips=rooster?0x234053:stage==='feral'?0x744031:habitat?0xa96928:c;
+  const n=young?3:rays+2;
+  for(let j=0;j<n;j++){
+    const i=j/(n-1)*4-2;
+    const h=(young?.192:.357-.027*i*i)*mane;
+    const x=i*fan,L=.371*reach;
+    const parts=[[0,.003,-.161,.044,tan],[i*.036,.071,-.236,.066,tan],
+      [.056*x,h*.604,-L*.837,.061,c],[x*.069,.806*h,-L*.942,.047,j%2?pearl:tips]];
+    if(rooster||stage==='elder')parts.push([x*.077,h,-L-.071,.042,tips],
+      [x*.092,h*.914,-L-.17,.027,tips],[x*.103,h*.567,-L-.214,.001,shade(tips,.69)]);
+    else parts.push([x*.077,h,-L,.007,tips]);
+    m.curve(parts,8);
     if(!m.coarse)m.curve([[.047*i,.092,-.193,.009,tan],[.058*i,.15,-.246,.013,c],
-      [.07*i,h*.816,-.285,.002,tan]],6);
+      [.07*x,h*.816,-L*.804,.002,tan]],6);
   }
 }
-export function ruff(m,c){
+export function ruff(m,c,form){
+  if(form?.stage==='elder'||form?.habitat)for(const d of sides){
+    for(let j=0;j<3;j++)lock(m,d*.104,.237-.027*j,.138,
+      d*(.134+.024*j),.017-.051*j,-.09,.037,c,j%2?pearl:tan);
+  }
   for(let j=-2;j<=2;j++){
     const x=.066*j,z=.242-.016*j*j;
     m.curve([[x*.66,.162,.144,.041,c],[x*.915,.127,z-.039,.044,summer],
@@ -44,14 +57,15 @@ export function beak(m){
   m.curve([[0,.191,.233,.047,0xf29b24],[0,.177,.296,.033,gold],[0,.196,.35,.004,leather]],7);
   bead(m,-.017,.274,.296,.011,summer);
 }
-export function bristles(m,c,mane,flank){
+export function bristles(m,c,mane,flank,form){
+  const young=form?.stage==='young',heft=young?.423:form?.mane??1;
   const warm=shade(mane,1.124);
   for(let j=0;j<8;j++){
     const z=.291-j*.102;
     const [x,y]=flank(z,0);
-    const length=.191-.007*j;
-    lock(m,x,y-.043,z,0,.117-.008*j,-length,.057,mane,warm);
-    if(m.coarse)continue;
+    const length=(.191-.007*j)*(.457+.543*heft);
+    lock(m,x,y-.043,z,0,(.117-.008*j)*heft,-length,young?.031:.057,mane,warm);
+    if(m.coarse||young)continue;
     for(const d of sides)for(let i=0;i<3;i++){
       const [u,h]=flank(z,d*(.297+i*.324));
       const tuft=.019*Math.sin(j*5.7+2.9*i);
@@ -65,7 +79,8 @@ export function bristles(m,c,mane,flank){
   }
 }
 
-export function snout(m,fur,mane){
+export function snout(m,fur,mane,form){
+  const tusk=form?.stage==='young'?.313:form?.reach??1;
   for(const d of sides){
     for(let j=0;j<4;j++){
       const y=.091-.059*j;
@@ -73,9 +88,11 @@ export function snout(m,fur,mane){
     }
     m.curve([[.014*d,-.178,.393,.004,ink],[d*.107,-.167,.303,.006,ink],
       [d*.142,-.124,.211,.001,ink]],6);
+    const v=.663+.337*tusk;
     surface(m,finish.horn,()=>m.curve([[d*.081,-.159,.263,.032,leather],
-      [d*.139,-.179,.319,.041,skin],[d*.187,-.154,.35,.036,0xffe4a4],
-      [d*.221,-.067,.334,.019,pearl],[d*.204,.009,.309,.001,pearl]],10));
+      [d*.139,-.179,.319,.041*v,skin],[d*(.139+.048*tusk),-.179+.025*tusk,.35,.036*v,0xffe4a4],
+      [d*(.139+.082*tusk),-.179+.112*tusk,.334,.019*v,pearl],
+      [d*(.139+.065*tusk),-.179+.188*tusk,.309,.001,pearl]],10));
   }
   m.group(0,-.046,.118,0,()=>{
     surface(m,finish.skin,()=>m.ellipsoid(0,-.079,.414,.178,.13,.097,0xd37868,18,9));

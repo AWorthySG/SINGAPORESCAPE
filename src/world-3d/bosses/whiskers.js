@@ -1,3 +1,4 @@
+import {vaneTip} from '../creatures/vanes.js';
 import {contour,plate} from '../creatures/contour.js';
 import {antler,paintedLocks,jadeEyes,jadeRuff} from './jade.js';
 import {joint,gem,badge,shade,sides,brass,gleam,gold,pink,teal,cream,ice,red,slate,flame} from './forms.js';
@@ -49,7 +50,21 @@ function crest(m,p,s){
       continue;
     }
     horn(m,p,s,d);
-    if(s.long||s.fire){
+    if(s.eternal||s.dawn){
+      const dawn=s.dawn;
+      // Long, backward sweeping flames grow from the cheekbones and
+      // break into shorter points on the brow and along the jaw.
+      for(let j=0;j<6;j++){
+        const u=j/5,dy=.118-.225*u,up=.188-.229*u;
+        const reach=(dawn?.57:.475)*(1-.136*Math.abs(j-2));
+        const tip=[d*(.339+.08*u),dy+up,-reach];
+        const bend=[d*(.254+.017*j),dy+up*.39,-reach*.456];
+        const hue=dawn?(j%2?0xf39818:0xf65929):j%2?0xff8b15:0xfaaf21;
+        m.curve([[d*.142,dy,.069,.052,hue],[d*.224,dy+up*.222,-.062,.061,hue],
+          [...bend,.046,gold],[d*.316,dy+up*.644,-reach*.756,.024,gleam],[...tip,.001,cream]],8);
+        vaneTip(m,[d*.203,dy,.067],bend,tip,[.016,.082,-.031],dawn?gleam:gold,hue,[d,.166,.266]);
+      }
+    }else if(s.long||s.fire){
       const tint=s.song?0x418e67:s.zenith?0xbcc2ff:s.night?0x8541a9:
         s.censer?0xa1302d:s.fire?0xf0781a:s.dawn?0xe78016:gold;
       for(let i=0;i<(m.coarse?2:4);i++){
@@ -71,6 +86,16 @@ function crest(m,p,s){
         s.zenith?0x5276c1:s.dawn||s.eternal?gold:c;
       const col=s.zenith||s.censer?cream:s.brick?0xfcaa6d:s.night?pink:s.song?gleam:gold;
       plume(m,d*.167,.114-i*.052,.017,.076,r+i*.018,tint,-d*(.993+.367*i),-.644-.154*i,col,.274);
+    }
+    if(s.song||s.night||s.zenith){
+      const n=s.night?4:s.zenith?3:2;
+      for(let j=0;j<n;j++){
+        const x=d*(.113+.024*j),y=.172-.031*j;
+        vaneTip(m,[x,y,.039],[d*(.221+.04*j),y+.04,-.162],
+          [d*(.233+.076*j),y+(s.night?.218:s.zenith?.109:.07)-j*.039,-.299],
+          [.041,.039,-.049],s.night?0xe365dc:s.zenith?0x9be5fc:0xf2c25b,
+          s.night?0x4935aa:s.zenith?0x4558b2:0x11615b);
+      }
     }
     if(s.eternal||s.dawn||s.night){
       for(let i=0;i<3;i++)m.group(d*(.041+.044*i),.112,-.029*i,0,()=>{

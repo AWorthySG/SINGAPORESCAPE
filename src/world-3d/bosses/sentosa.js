@@ -1,5 +1,8 @@
 // The waterfront guardian is carved from white curls above a blue-scaled
 // fish. Keep the three targets on the actual moving mane, jaw and jet.
+import {whiskers} from './maneForms.js';
+import {lionPaw} from './lionpaw.js';
+import {contour} from '../creatures/contour.js';
 import {flukes} from './flukes.js';
 import {scroll} from './brush.js';
 import {sculpture} from './finish.js';
@@ -67,16 +70,12 @@ function foot(m,d,y,z,p){
   const x=d*.139;
   m.curve([[d*.14,.51,.049,.106,wave],[d*.138,.334,.073,.119,chalk],
     [x,.178+.071*p.drive,z-.091,.083,silk],[x,y,z,.093,wave]],11);
-  m.ellipsoid(x,y,z,.116,.078,.124,chalk,11,7);
-  for(let i=-1;i<=1;i++){
-    m.ellipsoid(x+.059*i,y-.017,z+.081-.011*i*i,.046,.062,.089,i?wave:silk,10,6);
-    if(!m.coarse)m.ellipsoid(x+.059*i,y-.031,z+.146-.011*i*i,.028,.021,.034,silk,7,4);
-  }
+  lionPaw(m,x,y,z,d,.111,chalk,silk,d>0?p.drive:.13,wave);
 }
 function fountain(m,p,broken){
   const energy=p.drive,heat=p.rage?.015:0;
-  const length=broken?.116:.464+.287*energy+.04*p.prep;
-  const arc=t=>-.098+(.271+.112*energy)*t-(.509+.128*energy)*t*t;
+  const length=broken?.116:.583+.312*energy+.04*p.prep;
+  const arc=t=>-.098+(.247+.154*energy)*t-(.593+.144*energy)*t*t;
   const z=t=>.318+t*length;
   const rad=t=>broken?.012:.044+.009*Math.cos(t*5.4+p.t*8.3)+heat+energy*.016;
   const range=[0,.165,.363,.527,.691,.852,1];
@@ -117,12 +116,15 @@ function jaw(m,p,chip){
 function guardian(m,p){
   const {step,drive,prep,beat,c}=p;
   flukes(m,p);
-  m.ellipsoid(0,.388,.026,.245,.294,.234,wave,15,9);
+  m.lathe([[.104,0,0,crest,-.066],[.167,.162,.16,crest,-.051],
+    [.298,.241,.226,wave,-.023],[.437,.244,.225,wave,.024],
+    [.508,.23,.212,chalk,.041],[.611,.178,.169,chalk,.064],[.702,0,0,wave,.094]],17,true,true);
   for(const d of sides){
     foot(m,d,.081+.069*Math.max(0,-d*step)+(d>0?.03*drive:0),.187+.061*d*step+.051*drive,p);
   }
-  const y=.731+.014*beat-.069*prep+.042*drive;
-  m.group(0,y,.135+.117*drive,step*.095,()=>{
+  const y=.793+.014*beat-.069*prep+.042*drive;
+  m.group(0,y,.154+.117*drive,step*.095+.154*(1-drive),()=>{
+    whiskers(m,p);
     joint(m,p,0,.292,.082,-.016,.174,chip=>{
       sculpture(m,'merlion/marble/'+chip,q=>{
         mane(q,chip);
@@ -130,7 +132,10 @@ function guardian(m,p){
           scroll(q,.21*d,.131-.117*i,.125,d,.785,wave,silk,d*(.165-i*.251),d*.621);
       });
     },.23);
-    m.ellipsoid(0,0,.082,.274,.245,.238,c,16,10);
+    contour(m,[[-.184,0,0,0],[-.137,.163,-.099,.149],[-.031,.243,-.194,.227],
+      [.086,.276,-.212,.245],[.172,.262,-.186,.224],[.241,.223,-.14,.167],
+      [.292,.157,-.119,.102],[.321,.074,-.107,.082],[.353,0,-.061,-.061]],
+      c,{n:22,back:silk,belly:wave});
     for(const d of sides){
       m.ellipsoid(d*.121,.037,.29,.059,.071,.039,0x206bbf,12,7);
       eye(m,d*.118,.04,.312,.05);
@@ -143,6 +148,6 @@ function guardian(m,p){
       joint(m,p,1,-.068,-.088,.304,.119,chip=>jaw(m,p,chip));
       joint(m,p,2,0,-.118,.518,.101,chip=>fountain(m,p,chip));
     });
-  },1,.052*prep-.129*drive+.021*beat,step*.052);
+  },.947,.052*prep-.129*drive+.021*beat-.071,step*.052);
 }
 export const waterfront=rig(guardian,1.429,1.188,chalk,wave,foam);

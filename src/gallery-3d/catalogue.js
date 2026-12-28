@@ -64,6 +64,9 @@ export function assemble(){
   }
   add('hall','party','Party portrait','Planning','Arrange up to four classes and explore their team skills without joining an island.',{keywords:'guild party combos lineup portrait team'});
   for(const [id,it] of Object.entries(LOOT))add('hall',id,it.name,id==='token'?'Currency':'Raid relics',it.bonus,{loot:it});
+  // The single-file gallery embeds the compact portraits and overseas
+  // pictures. The larger species sheets are only on the hosted gallery.
+  const offline=typeof document!=='undefined'&&!!document.getElementById('album-art');
   for(const [id,d] of Object.entries(NPCS)){
     if(!speciesFor({npcId:id,def:d}))continue;
     const section=d.boss||d.worldBoss?'boss':d.attackable?'animal':'people';
@@ -72,9 +75,15 @@ export function assemble(){
     const region=d.country||'Singapore';
     const boss=section==='boss';
     const portrait=boss?'creatures/'+(region==='Singapore'?'boss-portraits':'overseas')+'/'+(d.fieldParent||id)+'.webp':null;
+    // Only load a wildlife painting on request. The species sheet is
+    // shared by its age groups, whereas the 3D specimen is keyed by id.
+    const animal=section==='animal';
+    const reference=animal&&(!offline||region!=='Singapore')?'creatures/'+(region==='Singapore'?'species':'overseas')+'/'+
+      (d.artFamily||d.family||id)+'.webp':null;
+    const lineage=boss?d.fieldParent||id:animal?d.family||id:null;
     const place=boss&&region!=='Singapore'?region:group;
     const keywords=[d.habitat,d.zone,region,group,d.ability?.name,...(boss?bossAnatomy(id,d):[])].filter(Boolean).join(' ');
-    add(section,id,d.name,place,d.examine,{def:d,keywords,level:d.level,portrait,region});
+    add(section,id,d.name,place,d.examine,{def:d,keywords,level:d.level,portrait,reference,lineage,region});
   }
   for(const [id,p] of Object.entries(PET_BY_ID)){
     if(!p?.npcId)continue;

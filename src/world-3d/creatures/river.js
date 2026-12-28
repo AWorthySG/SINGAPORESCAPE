@@ -1,3 +1,8 @@
+import {browScales,dorsalScales} from '../forms/moults.js';
+import {ready,snakeCoat,superciliary} from './coloursnake.js';
+import {sail,frill,pads} from './frills.js';
+import {vane} from './vanes.js';
+import {carapaceDome} from './domes.js';
 import {toadBack,toadFace,throatSac,toes,foldedLeg} from './amphibian.js';
 import {coilSkin} from '../bosses/scutes.js';
 import {throat} from '../bosses/belly.js';
@@ -12,31 +17,62 @@ export function frog(m,p) {
   const {t,hit,step,key}=p;
   const moss=key==='moss_cape_frog',lemon=key==='lemon_tree_frog',pine=key==='pinepool_toad',drain=key==='drainpipe_croaker';
   const flying=key==='malayan_flying_frog',ember=key==='cauldron_toad';
-  const amber=p.art==='amberfoot_glider',plum=p.art==='wildform_malayan_flying_frog',dew=key==='dewdrop_paddler';
+  const {stock=key,reach=1,fan=1,rays=3,mane=1}=p.form||{};
+  const amber=stock==='amberfoot_glider',plum=p.art==='wildform_malayan_flying_frog',dew=key==='dewdrop_paddler';
   const c=lemon?0xffce34:pine?0xac7645:ember?0xab4233:plum?0xb0679e:amber?0x9dc41e:drain?0x82952a:p.c;
   const light=shade(c,1.34),pads=flying?0xf47816:dew?0x74ddff:light;
   const hop=Math.max(0,step*.222)+.165*Math.sin(p.swing*3.142);
-  const y=.269+.023*Math.sin(t*5)+hop;
+  const bound=(lemon?.141:amber?.107:flying?.052:0)+hop;
+  const y=(drain?.279:.238)+.014*Math.sin(t*5)+bound;
   m.group(0,y,.141*hit,0,()=>{
     const throatColour=ember||drain?0xffb326:lemon||dew||amber?0xffed89:pearl;
     const puff=(drain?.048:.019)*(.84+Math.cos(t*5))+(drain?.039:.008)+(p.windup?.043:0);
-    toadBack(m,c,throatColour,.012);
-    m.group(0,.139,.107,0,()=>toadFace(m,c,throatColour,{frown:ember||pine}));
+    const back=toadBack(m,c,throatColour,(pine?.051:lemon?-.022:.022)*mane);
+    if(flying&&(amber||plum||p.form?.habitat))for(const d of sides){
+      const count=amber?4:2;
+      for(let j=0;j<count;j++){
+        const u=.077*j;
+        const [a,b,z]=back(-.051-u,.725*d);
+        m.ellipsoid(a,b,z,.041,.026,.053,j%2?light:plum?0xff99a5:pads,9,5);
+        if(p.form?.habitat)m.ellipsoid(a+.026*d,b-.032,z-.021,.036,.024,.036,c,7,4);
+      }
+    }
+    const crest=(key==='bullfrog'||pine||drain);
+    if(crest||moss)for(const d of sides)for(let i=0;i<rays+2;i++){
+      const u=i/(rays+2),z=-.34+.419*u,v=.29+.51*((i%2)+u*.268);
+      const [x,b,y]=back(z,d*v,.001);
+      m.ellipsoid(x,b,y,.023,.02,.033,i%2?light:shade(c,.791),7,4);
+    }
+    const headH=drain?.177:lemon?.142:amber?.129:.128;
+    m.group(0,headH,.119,0,()=>toadFace(m,c,throatColour,{frown:ember||pine,
+      brow:amber?1.198:drain?.931:lemon?1.118:1,ridge:crest?.019:.008,
+      gaze:amber?0xf97014:flying?0x8bc23a:lemon?0x725412:0xffbe35}),
+    lemon?.878:drain?.929:1,lemon?-.209:-.045);
     frogCloak(m,p,c);
     m.group(0,-.052,0,0,()=>throatSac(m,throatColour,puff));
     for (const d of sides) {
-      m.group(0,-.255,0,0,()=>foldedLeg(m,d,c,pads,p.hit));
-      const x=d*(.283+(flying?.223:0)*Math.max(0,step)+(flying||dew?.107:0)+.092*hit),z=.24+hit*.243;
-      if(flying||dew) {
-        m.tri([d*.314,-.073,-.131],[x,-.135,z],[.187*d,.02,.093],shade(c,1.28));
-        m.curve([[.183*d,.01,.095,.012,pearl],[.26*d,-.061,.13,.019],[x,-.152,z,.008]],5);
+      const stretch=(lemon?.656:amber?.51:flying?.161:0)+.485*hit;
+      m.group(0,-.228,0,0,()=>foldedLeg(m,d,c,pads,p.hit,stretch));
+      const x=d*(.291+(flying?.182:0)*Math.max(0,step)+(flying||dew?.081:lemon?.094:0)+(amber?.105:0)+.092*hit)*(.814+.186*fan);
+      const z=(lemon?.386:flying?.281:.24)+hit*.243;
+      const v=-.189+Math.max(0,d*step*.108)+hit*.136+(lemon?.142:amber?.059:0);
+      if(flying||dew||lemon){
+        const at=vane(m,[
+          [[.174*d,.01,.022],[.191*d,.025,.109]],
+          [[d*.271,-.071,-.214],[d*.253,-.019,.13]],
+          [[d*(.341+.082*stretch),-.133,-.215-.124*stretch],[x*.908,v+.062,z-.037]],
+          [[x*.932,v+.012,z-.138],[x,v,z]]
+        ],shade(c,1.17),amber?0xff8431:shade(c,.67),{axis:[0,1,0],vein:pads});
+        if(!m.coarse)for(let i=0;i<3;i++){
+          m.sweep([[...at(.128,.48,.003),.008,c],[...at(.635,.181*i+.238,.005),.004,pads],
+            [...at(.955,.236*i+.231,.005),.002,light]],4);
+        }
       }
-      const v=-.201+Math.max(0,d*step*.108)+hit*.136;
       m.curve([[.181*d,.051,.037,.057,c],[d*.276,-.052,.015,.058,c],
         [x*.968,(v-.087)*.5,z-.097,.044,light],[x,v,z,.028,c]],8);
-      toes(m,x,v,z,d,pads,flying||dew);
+      m.group(x,v,z,0,()=>toes(m,0,0,0,d,pads,flying||dew||lemon),(.757+.243*reach)*(amber?1.318:lemon?1.11:1));
     }
-    const lip=.126;
+    const lip=headH-.019+(lemon?.049:0);
     m.ellipsoid(0,lip,.366,.104,.034+.036*hit,.023,dark,10,6);
     m.ellipsoid(0,lip-.021,.381,.073,.026,.014,0xef6761,9,5);
     if (hit>0) m.sweep([[0,.118,.366,.031,0xff8a87],[.061,.104,.391+.402*hit,.03,0xf46b7d],[.038,.118,.412+.652*hit,.02,0xff9486]],6);
@@ -48,21 +84,21 @@ export function frog(m,p) {
       const a=i*2.39;
       m.frustum(Math.cos(a)*.208,.223-i*.014,-.159+Math.sin(a)*.091,.117,.019,.219,ember?i%2?gold:0xe94a36:i%2?0x7c432a:0xb57e46,6);
     }
-  },1,.08*hit);
+  },1,(amber?.074:lemon?-.116:.047)+.08*hit);
 }
 
 export function terrapin(m,p) {
   const {t,hit,step,key}=p;
-  const wave=key==='tideline_terrapin',sail=key==='sailcloth_turtle',sky=key==='cloudstep_tortoise',anchor=key==='anchorback';
+  const {stock=key,fan=1,reach=1,rays=3}=p.form||{};
+  const wave=stock==='tideline_terrapin',sail=key==='sailcloth_turtle',sky=key==='cloudstep_tortoise',anchor=key==='anchorback';
   const tea=key==='blacktea_terrapin',reef=key==='rose_reef_turtle',cress=key==='watercress_terrapin';
   const tiled=key==='my_tile_terrapin',stone=p.art==='breakwater_shellback',red=p.art==='wildform_tideline_terrapin';
-  const sea=sail||reef||anchor||key==='hawksbill_turtle', cap=stone?0x715779:red?0xb64b28:tiled?p.k:sky?0xaccdee:reef?0xc73f61:wave?0xdca74a:tea?0x763822:sail?0x25538e:anchor?0x29465c:sea?0xaf532e:0x6c9337;
+  const sea=wave||sail||reef||anchor||key==='hawksbill_turtle', cap=stone?0x715779:red?0xb64b28:tiled?p.k:sky?0xaccdee:reef?0xc73f61:wave?0xdca74a:tea?0x763822:sail?0x25538e:anchor?0x29465c:sea?0xaf532e:0x6c9337;
   const c=stone?0x28bfa4:red?0xffb773:key==='hawksbill_turtle'?0xf3ae52:sky?0x88c2e5:reef?0xeb909c:sail?0x69c0ca:sea?0xdba244:p.c,rim=tiled?gold:sky||sail||reef?pearl:shade(cap,1.505);
   const y=.246+.02*Math.sin(t*4)+Math.abs(step)*.052;
   m.group(0,y,.064*hit,0,()=>{
     m.ellipsoid(0,.011,.026,.378,.166,.422,c,10,6);
-    m.lathe([[-.095,0,0,pearl],[.006,.462,.492,rim],[.062,.463,.481,cap],
-      [.254,.317,.358,cap],[.319,.196,.211,cap],[.326,0,0]],12,true);
+    carapaceDome(m,p,cap,rim);
     shellTiles(m,p,cap,rim);
     if(!stone&&(sky||cress||reef))for(let j=0;j<9;j++) {
       const a=.7854*j,r=j===8?0:.319;
@@ -85,7 +121,7 @@ export function terrapin(m,p) {
           if(!m.coarse)for(let i=0;i<4;i++)spot(m,fin,.033+.056*i,(i%2?.61:-.36)*d,
             .021,.373,rim,shade(cap,.772));
         });
-      },1,.348*Math.sin(t*5+u)+q*.267);
+      },.79+.21*fan,.348*Math.sin(t*5+u)+q*.267);
       else {
         const base=-.174+Math.max(0,q*.076);
         m.group(x,base,z,0,()=>{
@@ -98,7 +134,7 @@ export function terrapin(m,p) {
         });
       }
     }
-    const z=.499+.205*hit,y=.063+.043*Math.cos(t*2)-hit*.039;
+    const z=(wave?.561:.499)+.205*hit,y=.063+.043*Math.cos(t*2)-hit*.039;
     m.curve([[0,-.021,.229,.122,c],[0,-.018,.359,.12,c],
       [0,y-.026,z-.065,.097,c],[0,y,z,.111,c]],11);
     m.group(0,y,z,.089*Math.sin(t*3.21),()=>{
@@ -106,6 +142,17 @@ export function terrapin(m,p) {
       if(key==='hawksbill_turtle')for(const d of sides)for(let j=0;j<3;j++)
         m.ellipsoid(.128*d,.023-j*.023,-.059+j*.036,.01,.017,.016,cap,7,5);
     },sea?1.124:1.232,-.08+.225*hit);
+    if(stock==='mangrove_terrapin'){
+      for(let i=0;i<rays+1;i++){
+        const a=-1.54-i*.39,x=.364*Math.sin(a),z=.419*Math.cos(a);
+        m.group(x,.174,z,a,()=>{
+          for(let j=-1;j<=1;j++){
+            m.sweep([[.021*j,.055,.013,.047,0x516927],[.032*j,.044,.057,.031,0x779931],
+              [.046*j,-.041*reach,.095,.019,0xa9c533],[.049*j,-.11*reach,.1,.001,0x849931]],5,true);
+          }
+        });
+      }
+    }
     if(sail) {
       m.rod(0,.224,-.047,0,.821,-.047,.022,0x875328);
       m.tri([-.282,.369,-.049],[-.019,.381,-.06],[-.017,.787,-.059],pearl);
@@ -135,33 +182,40 @@ export function snake(m,p) {
   const crown=key.includes('cobra')||gilt,slim=key==='oriental_whip_snake',sharp=key.endsWith('viper')||gilt;
   const c=slim?0x89c428:key==='spitting_cobra'?0x493130:key==='paradise_tree_snake'?0x6faf28:gilt?0x138459:cloud?0x208379:porcelain?0x3658b0:band?0x2e2838:p.c;
   const k=key==='paradise_tree_snake'?0xf5772d:key==='cinnamon_kukri'?0x7e4031:porcelain?0xf5f4ed:cloud?0x369f71:gilt?0x239967:band?fire?0xfa6431:gold:shade(c,1.254);
-  const a=Math.sin(t*3),r=slim?.069:.108;
-  const x=.132*a+.055*step, y=.805+.049*Math.sin(t*3)-.294*hit,z=.198+.368*hit;
-  const path=[];
-  for(let i=0;i<=19;i++) {
-    const angle=i*.414-2.21,q=.457-i*.013+.035*Math.cos(i*.993);
-    const size=r*Math.min(1,i*.29);
-    const b=[q*Math.cos(angle),size+i*.007,q*.768*Math.sin(angle)-.063,size,i%4<2?c:k];
+  const {r,height,turn,depth,bend,kind}=ready(p);
+  const a=Math.sin(t*3),x=.113*a+.055*step;
+  const y=height+.038*a-.281*hit,z=.197+.415*hit;
+  const path=[],count=m.coarse?24:60;
+  const belly=band?k:0xffebc3;
+  const radius=r*(gilt||crown?1.038:sharp?.723:.828);
+  for(let i=0;i<=count;i++) {
+    const f=i/count,angle=5.751-(1-f)*turn,q=.487-.255*f+.034*Math.cos(angle*2.419);
+    const size=r*Math.min(1,f*4.34)*(1-.149*f+.096*Math.sin(3.1*f));
+    const b=[q*Math.cos(angle),size+.151*f*f,q*depth*Math.sin(angle)-.059,size,
+      Math.floor((band?21:10)*f)%2===1?k:c];
     path.push(b);
-    if(i>4&&i%3===1&&vine) {
-      const [x,y,z]=b;
-      bead(m,x,y+r*.894,z,.036,0xda3e23);
-    }else if(i>3&&i%2&&!band&&!slim)scalePattern(m,p,b[0],b[1],b[2],r,angle,c);
+    if(i>count*.229&&i%Math.floor(count/5)===0&&vine)
+      bead(m,b[0],b[1]+size*.91,b[2],.032,0xda3e23);
+    else if(i>count*.214&&i%Math.floor(count/7)===1&&(cloud||porcelain||gilt))
+      scalePattern(m,p,b[0],b[1],b[2],size,angle,c);
   }
-  const base=path[path.length-1];
-  const turn=[.201,.288,-.111,r*1.056,c];
-  path.push(turn);
-  coilSkin(m,path,band?k:pearl);
-  const neck=[base,turn,[.106,.365-.044*hit,-.031,r,k],
-    [-.024-.082*hit,.47-hit*.106,.035,r*.966,c],
-    [-.096+.046*a,.58-hit*.198,z*.391,r*.855,band?k:c],
-    [x*.49-.086,.686-hit*.243,z*.786,r*.872,band?k:c],[x,y,z,r,c]];
-  if(band)m.curve(neck,12);
-  else throat(m,neck,pearl);
-  m.group(x,y,z,0,()=>{
+  const base=path.at(-1);
+  const root=[.177,base[1]+.048,-.068,r*.93,c];
+  path.push(root);
+  coilSkin(m,path,belly,false,snakeCoat(key,c,k,belly));
+  dorsalScales(m,p,path,c,k);
+  const rise=y-root[1];
+  const neck=[base,root,[.101,root[1]+rise*.18,-.024,radius,k],
+    [-bend*.43-.046*hit,root[1]+rise*.367,.019,radius*.935,c],
+    [-bend+.036*a,root[1]+rise*.617,z*.31,radius*.847,band?k:c],
+    [x*.51-bend*.737,root[1]+rise*.873,z*.704,radius*.807,band?k:c],
+    [x,y,z,radius*.918,c]];
+  throat(m,neck,belly);
+  m.group(x,y,z,-.081*a,()=>{
+    browScales(m,p,c,k,false);
     if(crown)hood(m,p,c,gilt);
-    const type=slim?'whip':gilt||sharp?'viper':crown?'cobra':'python';
-    scaledHead(m,type,c,k,band?k:pearl,hit,{fork:.147+.049*Math.sin(t*6.647)+.15*hit});
+    superciliary(m,p,c,k,sharp&&!gilt);
+    scaledHead(m,kind,c,k,belly,hit,{fork:Math.max(0,.092+.122*Math.sin(t*6.647))+.15*hit});
     for(const d of sides){
       if(vine)leaf(m,d*.088,.053,.015,1.971*d,.185,0x8ebf42,.15);
       if(gilt)m.curve([[d*.087,.073,-.016,.035,gold],[.113*d,.156,-.079,.024,gold],
@@ -172,24 +226,28 @@ export function snake(m,p) {
       m.curve([[0,.079,.049,.034,gold],[0,.146,-.014,.027],
         [0,.167,-.118,.015],[0,.221,-.173,.001]],8);
     }
-  },slim?.733:gilt?1.211:1.089,.192*hit-.061);
+  },slim?.812:gilt?1.211:sharp?1.181:band?.951:1.035,.192*hit-.061);
 }
 
 export function gecko(m,p) {
   const {key,t,hit,step}=p;
   const tile=key==='tessera_gecko',wall=key==='shelter_gecko'||tile,flare=key==='changeable_lizard'||key==='sunstone_agama';
+  const sun=key==='sunstone_agama';
   const fern=key==='fern_sail_lizard',c=tile?0x1e947e:fern?0x5c9829:p.c,k=tile?0xffce36:shade(c,1.413);
   const y=.211+.032*Math.cos(4*t),a=.111*Math.sin(t*4.2);
   m.group(0,y,.109*hit,0,()=>{
     // The tail tapers continuously past the hip and curls up into a fine tip.
-    m.curve([[0,.009,-.146,.134,c],[.023,-.014,-.313,.099,c],
+    const taper=tile?1.51:wall?1.166:fern?.681:.842;
+    const lift=wall?.741:fern?.611:sun?.83:flare?.953:1.312;
+    const tail=[[0,.009,-.146,.134,c],[.023,-.014,-.313,.099,c],
       [.11,-.046,-.479,.078,k],[.239,-.079,-.553,.067,c],
       [.407,-.081,-.543,.061,k],[.532+a*.5,-.049,-.437,.055,c],
       [.583+a*.7,.024,-.351,.042,c],[.573+a,.134,-.291,.037,k],
       [.526+a,.221,-.244,.031,c],[.448+a,.273,-.206,.024,c],
-      [.38+a,.279,-.173,.015,k],[.349+a,.241,-.138,.001,k]],9);
+      [.38+a,.279,-.173,.015,k],[.349+a,.241,-.138,.001,k]];
+    m.curve(tail.map(([x,y,z,r,h],i)=>[x*(sun?.886:1),y>0?y*lift:y,z,r*(1+(taper-1)*Math.min(1,i/4)),h]),9);
     const back=contour(m,[[-.413,0,-.014,-.014],[-.26,.131,-.097,.1],
-      [-.109,.163,-.123,.132],[.015,.157,-.121,.147],[.149,.142,-.098,.145],
+      [-.109,.163,-.123,.132],[.015,wall?.182:sun?.171:.149,-.121,.147],[.149,.142,-.098,.145],
       [.241,.107,-.059,.142],[.331+.107*hit,.112,.013,.184],
       [.391+.107*hit,0,.104,.104]],c,{n:16,belly:k,bib:-.332});
     for(const d of sides){
@@ -206,28 +264,18 @@ export function gecko(m,p) {
         const end=[x*1.341+j*.073,v-.011,z+.108-j*j*.028];
         m.curve([[x*1.186,v+.013,z-.027,.021,c],[x*1.207+.023*j,v,z+.033,.018,k],
           [x*1.315+j*.051,v-.004,z+.074-j*j*.016,.013,c],[...end,.008,k]],5);
-        if(wall)m.ellipsoid(...end,.022,.013,.027,k,7,5);
+        if(wall)pads(m,end,x,j,tile,k);
       }
     }
-    for(let j=-3;j<=3;j++) {
-      const z=.083*j,y=.139-.008*j*j;
-      if(fern||flare) m.group(0,y,z,0,()=>m.frustum(0,.08,0,.076,.003,fern?.238:.139,fern?0xb1d644:gold,5),1,-.491);
-      if(wall)for(const d of sides)spot(m,back,z,1.521*d,.022,.207,j%2?k:tile?0x175993:0xff993b);
-    }
-    if(fern||flare)for(let i=0;i<5;i++) {
-      const a=.174-i*.115;
-      for(const d of sides)m.curve([[.071*d,.114,a,.035,fern?0x3e741a:0xca4526],
-        [.124*d,.181-i*.017,a-.083,.058,fern?0x97ba31:0xfd7121],
-        [.127*d,.197-i*.025,a-.264,.002,fern?0xcde837:gold]],7);
-    }
+    if(wall)for(let j=-3;j<=3;j++)for(const d of sides)
+      spot(m,back,.083*j,1.521*d,.022,.207,j%2?k:tile?0x175993:0xff993b);
+    if(fern||flare)sail(m,p,back,fern,sun);
     const z=.314+hit*.115;
-    m.group(0,.123,z,0,()=>{
-      if(flare)for(let i=0;i<13;i++) m.group(0,0,-.086,0,()=>{
-        m.frustum(0,.197,0,.087,0,.199,i%2?0xf89036:0xee4a33,5);
-      },1,-.333,i*.4833);
-      scaledHead(m,wall?'gecko':'skink',flare?0xf4672c:c,k,k,.053+hit*.61);
+    m.group(0,sun?.169:.123,z,0,()=>{
+      if(flare)frill(m,p,sun);
+      scaledHead(m,wall?'gecko':sun?'agama':'skink',flare?0xf4672c:c,k,k,.053+hit*.61);
       if(tile&&!m.coarse)for(let j=-1;j<=1;j++)
         m.ellipsoid(.048*j,.108-.009*j*j,.001,.021,.012,.023,j?k:0xef893b,7,4);
-    },wall?1.161:1.08,.142*hit);
+    },wall?1.135:1.084,.142*hit-(sun?.211:fern?.121:0));
   });
 }

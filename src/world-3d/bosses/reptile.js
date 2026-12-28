@@ -1,5 +1,8 @@
-import {joint,eye,bead,sides,shade,gold,brass,gleam,cream,red,dark,leaf,rosette} from './forms.js';
-import {sculpture,pad,blush,gaze,rouge,tau} from './finish.js';
+import {contour,plate} from '../creatures/contour.js';
+import {skull,lowerJaw} from '../creatures/saurian.js';
+import {toadFace} from '../creatures/amphibian.js';
+import {joint,sides,shade,gold,brass,gleam,cream,leaf,rosette} from './forms.js';
+import {sculpture,tau} from './finish.js';
 
 const yolk=0xffc340,honey=0xe6a240,cocoa=0x774731,reed=0x799938,flax=0xfee199;
 function spots(m,x,y,z,d,size){
@@ -10,8 +13,18 @@ function spots(m,x,y,z,d,size){
 }
 function back(m,p,white,chip){
   const {c,k}=p;
-  m.ellipsoid(0,0,-.063,.298,.223,.407,c,15,8);
-  m.ellipsoid(0,-.071,.044,.286,.193,.309,white?0xffebc9:0xffc739,13,8);
+  const width=white?.317:.302;
+  const hide=contour(m,[[-.532,0,-.023,-.023],[-.451,width*.464,-.131,.101],
+    [-.292,width*.827,-.188,.181],[-.171,width*.976,-.213,.229],
+    [.004,width,-.226,.226],[.149,width*.814,-.193,.184],
+    [.247,width*.654,-.141,.162],[.327,width*.517,-.114,.221],
+    [.433,0,.084,.084]],c,{n:18,belly:white?0xffebc9:0xffc739});
+  if(!chip)for(const d of sides)for(let j=0;j<8;j++){
+    const z=-.367+.083*j;
+    const length=white?.068:.052;
+    for(let i=0;i<2;i++)plate(m,hide,z,d*(.309+i*.591),length,.346,
+      white?shade(c,j%2?.878:.95):j%3===1?honey:reed,i?.033:.057);
+  }
   if(white) {
     for(let i=-2;i<=2;i++){
       if(chip&&i>0)continue;
@@ -34,15 +47,10 @@ function back(m,p,white,chip){
     rosette(m,.02,.186,-.121,.312,reed,9,.078,.256);
     // The frog rides in a pocket of leaves between the shoulders.
     m.group(.017,.279,-.119,0,()=>{
-      m.ellipsoid(0,0,0,.128,.079,.126,0xa9c93a,11,7);
-      m.ellipsoid(0,-.003,.044,.107,.052,.101,flax,10,7);
-      for(const d of sides){
-        m.ellipsoid(.082*d,-.019,-.043,.066,.049,.094,reed,9,5);
-        m.ellipsoid(.054*d,.063,.044,.054,.051,.054,0xb7da45,9,6);
-        eye(m,.051*d,.069,.089,.023);
-        bead(m,.091*d,-.054,.077,.027,0xd3e76d);
-      }
-    },1.09,.014,.049);
+      toadFace(m,0xa9c93a,flax);
+      for(const d of sides)m.curve([[d*.219,.019,-.066,.043,reed],
+        [d*.307,-.054,.063,.066,reed],[d*.221,-.106,.137,.027,flax]],7);
+    },.491,.014,.049);
     for(const d of sides)for(let i=0;i<5;i++) {
       const z=.124*i-.31,x=d*(.266-.018*Math.abs(i-2));
       for(let j=0;j<2;j++)m.ellipsoid(x-.011*d*j,.041+j*.056,z,.042,.034,.039,
@@ -70,44 +78,18 @@ function tail(m,p,white,chip,y) {
 }
 function mask(m,p,white){
   const c=p.c;
-  m.ellipsoid(0,.022,.002,.213,.177,.221,c,15,8);
-  for(const d of sides){
-    m.ellipsoid(.129*d,.088,.058,.076,.081,.099,c,12,7);
-    gaze(m,.129*d,.073,.151,.036,white?.766:.553,white?dark:0x732e2d,.684);
-    blush(m,.181*d,-.026,.089,.045,1.084);
-    if(!white)spots(m,.131*d,.112,-.053,d,.069);
+  skull(m,white?'crocodile':'monitor',c,white?brass:honey,white?cream:flax);
+  if(!white&&!m.coarse)for(const d of sides)spots(m,.091*d,.061,-.041,d,.069);
+  if(p.form?.lair)for(const d of sides){
+    m.sweep([[d*.061,.033,.126,.024,c],[d*.108,.071,.043,.026,white?gleam:honey],
+      [d*.167,.093,-.081,.015,brass],[d*.204,.137,-.131,0,gold]],7,true);
   }
-  if(white){
+  if(white)m.group(0,-.118,0,0,()=>{
     m.frustum(0,.192,-.021,.081,.082,.045,brass,10);
     m.curve([[0,.211,-.021,.06,gold],[.024,.259,-.011,.057,yolk],[-.016,.312,-.038,.031,gold],
       [.006,.363,-.071,.008,gleam]],9);
     m.frustum(0,.21,-.021,.089,.087,.014,gleam,11);
-  }
-}
-function jaws(m,p,white,chip) {
-  const gap=p.drive*.581;
-  const reach=white?.236:.17;
-  const w=white?.159:.146;
-  const upper=white?cream:p.c;
-  const lower=white?0xffdeb0:yolk;
-  m.group(0,-.034,.091,0,()=>{
-    m.ellipsoid(0,-.023,reach*.611,w,.057,reach,lower,13,8);
-    m.ellipsoid(0,.007,reach*.664,w,.026,reach*.979,dark,12,7);
-    if(gap>.081)m.ellipsoid(0,.023,reach*.731,.081,.018,.127,rouge,11,6);
-  },1,gap+.042);
-  m.ellipsoid(0,.014,.086+reach*.643,w+.009,.081,reach,upper,14,8);
-  for(const d of sides) {
-    m.ellipsoid(.062*d,.078,.089+reach*1.229,.017,.013,.024,brass,7,5);
-    if(!chip&&white)for(let j=0;j<3;j++){
-      const a=.606+j*.431;
-      m.frustum(w*d*Math.sin(a),-.039,.086+reach*(.663+Math.cos(a)),.001,.023,.048+.029*(j%2),cream,7);
-    }
-    if(!white&&!chip) {
-      const u=.144+.173*p.drive+.026*p.beat;
-      m.curve([[0,-.016,.277,.019,rouge],[0,-.027,.311,.022,rouge],[0,-.049,.289+u*.693,.014,red],
-        [d*.037,-.103,.293+u,.001,rouge]],6);
-    }
-  }
+  },.931);
 }
 export function monitor(m,p){
   const white=p.key==='buaya_putih';
@@ -123,11 +105,24 @@ export function monitor(m,p){
     m.curve([[d*.171,y+.019,k*.151,.109,p.c],[d*.302,h+.089,z-.096,.109,p.c],
       [x,h+.059,z-.027,.086,p.c],[x,h,z,.074,p.c]],10);
     if(!white&&!m.coarse)spots(m,x,h+.171,z-.061,d,.091);
-    pad(m,x,h,z,.113,white?cream:honey,white?gold:flax);
+    m.group(x,h,z,d*(k>0?.491:1.018),()=>{
+      contour(m,[[-.103,0,0,0],[-.067,.061,-.041,.058],
+        [.009,.103,-.049,.044],[.081,.086,-.043,.023],[.126,0,-.014,-.014]],
+        p.c,{n:10,belly:flax});
+      for(let j=-2;j<=2;j++){
+        const end=.214-.021*j*j;
+        m.sweep([[j*.032,0,.041,.027,p.c],[j*.049,-.027,.071,.024,white?cream:honey],
+          [j*.067,-.039,end-.043,.018,p.c],[j*.073,-.033,end,.013,brass],
+          [j*.077,-.059,end+.036,0,gleam]],6,true);
+      }
+    });
   }
-  const pitch=white?-.212:-.059,h=y+.107+.067*p.prep;
+  const pitch=white?-.068:-.059,h=y+.107+.067*p.prep;
   m.group(.033*p.step,h,.361+.21*p.drive,-.039*p.step,()=>{
-    sculpture(m,p.key+'/head/'+p.c,q=>mask(q,p,white));
-    joint(m,p,1,0,.007,.341,.136,hurt=>jaws(m,p,white,hurt));
-  },1,pitch-.134*p.prep+.077*p.drive);
+    sculpture(m,(p.form?.id??p.key)+'/head/'+p.c,q=>mask(q,p,white));
+    joint(m,p,1,0,-.043,white?.391:.271,.104,broken=>{
+      const fork=white?0:.127+.083*Math.sin(9*p.t)+.264*p.drive;
+      lowerJaw(m,white?'crocodile':'monitor',p.c,white?cream:flax,p.drive,{fork,broken});
+    });
+  },white?1.284:1.347,pitch-.134*p.prep+.077*p.drive);
 }

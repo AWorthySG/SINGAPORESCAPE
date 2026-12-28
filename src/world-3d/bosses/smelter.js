@@ -1,3 +1,6 @@
+import {deposit} from './outcrop.js';
+import {crag} from '../creatures/masonry.js';
+import {casing,mask,seam} from './basalt.js';
 import {joint,bead,loop,shade,sides,slate,red,gold,brass,pearl,cream,wood,ice,gem,flame} from './forms.js';
 import {gaze,blush,frown,ink,sculpture} from './finish.js';
 
@@ -6,7 +9,7 @@ import {gaussPlate,horseshoe,maskPlate} from './lodestone.js';
 import {inlay,visorTrim,runeHeart} from './lapidary.js';
 const steel=0x97a2b6,flash=0xffc538;
 function ore(m,x,y,z,w,h,d,c,n=8){
-  m.ellipsoid(x,y,z,w,h,d,c,n,5);
+  crag(m,x,y,z,w,h,d,c,(n-9)*.218);
 }
 function fissure(m,rows,tone,lava){
   m.sweep(rows.map(([x,y,z,w])=>[x,y,z,w,tone]),6);
@@ -25,10 +28,12 @@ function runes(m,x,y,z,r,hue){
 function shoulders(m,p,s,chip){
   const {c,k}=p;
   const tone=s.iron?0x26344d:s.effigy?0x833928:shade(c,.643);
-  m.ellipsoid(0,0,0,.317,.257,.231,tone,12,7);
+  m.lathe([[-.254,0,0,tone],[-.218,.201,.163,tone],
+    [-.136,.29,.198,tone],[.039,.338,.219,tone],[.169,.307,.202,tone],[.261,0,0,tone]],12,false,true);
   for(const d of sides){
     if(d<0&&chip)continue;
     m.group(d*.226,.084,-.033,d*.274,()=>{
+      casing(m,p,s,d);
       if(s.iron||s.effigy){
         m.block(0,0,0,.341,.26,.348,c,.058);
         if(s.iron){
@@ -41,10 +46,6 @@ function shoulders(m,p,s,chip){
       }
       ore(m,0,0,0,.184,.157,.182,c);
       if(s.rune){
-        for(let i=-1;i<=1;i++)m.group(.066*d,.031,.09*i,0,()=>{
-          m.sweep([[0,0,0,.053,c],[0,.114,0,.078,k],[0,.177,0,.071,0x20bcec],
-            [0,.26,0,.001,ice]],5);
-        },1-i*i*.19,.197*i,-d*.43);
         loop(m,0,.043,.12,.127,.097,.018,gold,10);
       }else{
         ore(m,d*.048,.082,0,.155,.094,.148,shade(c,1.13),7);
@@ -96,10 +97,7 @@ function plate(m,p,s){
     return;
   }
   const jaw=s.smith?0xd72f63:s.slag?0xc33824:0xc56e6b;
-  m.ellipsoid(0,0,0,.249,.181,.211,c,11,7);
-  ore(m,-.067,.122,-.016,.161,.074,.171,shade(c,1.164),9);
-  fissure(m,[[-.228,.061,.072,.006],[-.141,.103,.144,.018],[-.07,.093,.189,.013],
-    [.028,.143,.131,.014],[.098,.162,.072,.003]],k,s.smith?0xff6e99:flash);
+  mask(m,p,s);
   for(const d of sides){
     gaze(m,d*.094,.009,.198,.039,1.349,s.smith?0xfc3864:ink,.298);
     if(!s.smith)blush(m,.159*d,-.054,.153,.053);
@@ -129,7 +127,7 @@ function gauntlet(m,p,s,d,chip){
     });
     return;
   }
-  m.ellipsoid(0,0,0,.153,.132,.151,c,10,7);
+  crag(m,0,0,0,.153,.132,.151,c,d*.053);
   if(chip)return;
   if(s.slag){
     m.group(0,0,.035,0,()=>{
@@ -140,7 +138,12 @@ function gauntlet(m,p,s,d,chip){
       m.ellipsoid(0,.111,0,.079,.045,.079,flash,12,8);
     },1,1.571);
   }else{
-    for(let i=-1;i<=1;i++)ore(m,.073*i,-.034,.094,.061,.069,.063,c,8);
+    for(let i=-1;i<=1;i++){
+      ore(m,.087*i,-.031,.104,.068,.081,.071,c,8);
+      crag(m,.087*i,-.079,.084,.052,.064,.057,shade(c,.831),-.091*i);
+    }
+    seam(m,[[-.062,.005,.179],[-.021,-.027,.188],[.012,-.027,.179],
+      [.041,-.061,.164]],c,k,flash,.008);
     fissure(m,[[-.149*d,.007,.009,.009],[-.067*d,.041,.127,.012],
       [0,.033,.139,.016],[.054*d,.103,.081,.004]],k,flash);
   }
@@ -160,9 +163,9 @@ export function construct(m,p){
   const {key,c,k,drive,prep,step,beat}=p;
   const s={iron:key==='iron_rain',effigy:key==='cinder_effigy',molten:key==='molten_golem',
     rune:key==='rune_golem',slag:key==='slag_titan',smith:key==='obsidian_smith'};
-  const height=(s.molten?.398:s.slag?.486:.445)+.047*Math.abs(step)+.017*beat-.058*prep;
+  const height=(s.molten?.374:s.slag?.482:s.smith?.494:s.rune?.447:s.iron?.456:.408)+.047*Math.abs(step)+.017*beat-.058*prep;
   for(const d of sides) {
-    const h=.091+.091*Math.max(d*step,0),x=d*.179,z=.121*step*d;
+    const h=.091+.091*Math.max(d*step,0),x=d*(s.smith?.215:s.iron?.201:s.effigy?.146:.179),z=.121*step*d;
     const boot=chip=>{
       m.curve([[.122*d,height-.065,0,.113,c],[.154*d,height-.15,z+.035,.114,s.iron?slate:c],
         [x,h+.075,z-.011,.081,s.iron?steel:c],[x,h,z,.082,c]],9);
@@ -171,8 +174,9 @@ export function construct(m,p){
     if(d<0&&s.effigy)joint(m,p,2,x,h,z+.066,.12,boot);else boot(false);
   }
   m.group(0,height,.083*drive,.182*drive-.097*prep,()=>{
+    deposit(m,p,s);
     joint(m,p,0,-.169,.039,.086,.169,chip=>sculpture(m,key+'/coat/'+c+'/'+chip,q=>shoulders(q,p,s,chip)));
-    m.group(0,.234-.051*drive+.011*beat,.062,-.117*drive,()=>{
+    m.group(0,(s.smith?.189:s.slag?.25:.234)-.051*drive+.011*beat,s.smith?.126:.062,-.117*drive,()=>{
       sculpture(m,key+'/face/'+c,q=>plate(q,p,s));
     },1,.166*drive);
     const core=chip=>{
@@ -202,8 +206,8 @@ export function construct(m,p){
     if(!s.effigy&&!s.slag)joint(m,p,2,0,-.096,.257,.102,core);else core(false);
     for(const d of sides){
       const hard=d<0,slam=drive*(hard?1:.502);
-      const x=d*(.388+.046*prep-.161*slam);
-      const h=(s.iron?-.026:-.069)+.044*step*d+.196*prep+.124*slam;
+      const x=d*((s.molten?.384:s.smith?.456:s.rune?.436:s.effigy?.351:.396)+.046*prep-.161*slam);
+      const h=(s.iron?-.026:s.molten?-.118:s.smith&&hard?-.136:-.069)+.044*step*d+.196*prep+.124*slam;
       const z=(s.iron?.237:.185)-.176*prep+.371*slam;
       const fist=chip=>{
         m.rod(.271*d,.093,0,.391*d,h+.053,z-.179,.102,c,8);

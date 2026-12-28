@@ -1,6 +1,8 @@
+import {contour,plate,rosette} from '../creatures/contour.js';
+import {vaneTip} from '../creatures/vanes.js';
 import {toadBack,toadFace,throatSac,toes,foldedLeg} from '../creatures/amphibian.js';
 import {joint,sides,bead,gem,gold,gleam,brass,leaf,blossom,pink,red,dark,cream,loop} from './forms.js';
-import {blush,coronet,frown,gaze,sculpture,tau,ink,rouge} from './finish.js';
+import {blush,coronet,gaze,sculpture,tau,ink,rouge} from './finish.js';
 
 const moss=0x7cb526,light=0xbcde39,lichen=0x669529,plum=0x6b2e72,rope=0xc64128;
 function lawn(m,x,y,z,w){
@@ -56,7 +58,9 @@ function bronze(m,p,chip) {
 function cheeks(m,p,s,chip){
   const face=s.quarry?0x72747c:s.stone?0xc1b192:s.jade?0x83c297:s.pond?0xbaca31:p.c;
   const lip=s.stone?0xe1cfad:0xffe49c;
-  toadFace(m,face,lip,{boss:true,frown:!s.jade,drum:s.drum,stone:s.stone});
+  toadFace(m,face,lip,{boss:true,frown:!s.jade,drum:s.drum,stone:s.stone,
+    brow:s.quarry?1.078:s.stone?.963:s.jade?.882:s.pond?1.062:.956,
+    gaze:s.jade?0x43b789:s.pond?0xf39117:0xc9bd59,ridge:s.drum?.014:s.stone?.009:0});
   for(const d of sides){
     if(s.quarry&&!chip){
       m.ellipsoid(.184*d,.199,-.01,.114,.059,.118,moss,9,5);
@@ -67,24 +71,35 @@ function cheeks(m,p,s,chip){
   }
   if(s.stone&&!chip)lawn(m,0,.207,-.081,.983);
   if(s.drum||s.pond)m.group(0,.209,0,0,()=>coronet(m,s.pond?.103:.127,s.pond?0xb76629:0xb76bd0),1,.281);
+  if(s.pond&&p.form?.lair&&!chip){
+    for(const d of sides)for(let j=0;j<4;j++)
+      vaneTip(m,[.117*d,.151,-.038],[d*(.147+.046*j),.233,-.117],
+        [d*(.187+.081*j),.357-.049*j,-.26],[.051*d,.016,.034],j%2?pink:0xdb3744,gleam);
+  }
   if(s.pond){
     for(const d of sides)for(let j=0;j<4;j++)bead(m,d*.201,.163-.034*j,-.034,.034,j%2?light:moss);
   }
 }
 function tongue(m,p,stone,pond,chip){
   const t=p.drive;
-  if(t<.06){
-    if(pond){
-      m.ellipsoid(0,-.022,.24,.109,.069,.048,ink,12,6);
-      m.ellipsoid(0,-.056,.268,.076,.026,.022,rouge,10,5);
-    }else frown(m,0,-.016,.266,.101);
+  const lip=-.041-(pond?.018:0)-.071*t;
+  for(const d of sides){
+    m.curve([[.245*d,-.014,.163,.003,ink],[.189*d,-.036,.208,.011,ink],
+      [.097*d,-.037,.249,.012,ink],[0,-.024,.268,.009,ink]],6);
+    m.curve([[.219*d,-.036,.157,.009,cream],[.153*d,-.061,.213,.017,cream],
+      [.082*d,lip-.011,.251,.018,cream],[0,lip,.266,.016,cream]],7);
+  }
+  if(t<.06&&!pond)return;
+  m.ellipsoid(0,lip*.597-.014,.241,.137,.019+.071*t,.029,dark,13,7);
+  if(pond&&t<.06){
+    m.ellipsoid(0,lip+.017,.266,.059,.013,.018,rouge,10,5);
     return;
   }
-  m.ellipsoid(0,-.026,.218,.116,.046+t*.048,.049,dark,13,7);
   const reach=(chip?.193:stone?.647:.538)*t;
-  m.curve([[0,-.034,.25,.031,red],[.039,-.073,.309,.036,rouge],[0,-.071,.273+reach*.651,.022,red],
-    [-.032,-.042,.304+reach,.041,rouge]],8);
-  m.ellipsoid(-.029,-.049,.305+reach,.06,.038,.056,rouge,9,6);
+  contour(m,[[.221,0,-.063,-.063],[.261,.063,-.077,-.021],
+    [.29+reach*.31,.043,-.101,-.054,.02,red,.033],[.314+reach*.689,.028,-.093,-.047],
+    [.304+reach,.062,-.078,-.032,.053,rouge,-.028],[.369+reach,0,-.047,-.047,0,rouge,-.031]],
+    rouge,{n:11,belly:red});
 }
 const frogs={
   jade_bellkeeper:{jade:1},nipa_drummer:{drum:1},kranji_bullfrog_emperor:{pond:1},ubin_stone_frog:{stone:1},
@@ -97,7 +112,17 @@ export function frog(m,p){
   m.group(0,jump,.158*p.drive,0,()=>{
     const lift=base+.196+.043*p.prep;
     joint(m,p,0,.093,s.jade?lift+.112:base+.117,s.jade?.217:-.119,.153,chip=>{
-      m.group(0,base-.037,0,0,()=>toadBack(m,p.c,0xf2c68a,.048),1.061);
+      m.group(0,base-.037,0,0,()=>{
+        const skin=toadBack(m,p.c,0xf2c68a,s.drum?.023:s.stone?.072:.062);
+        if(chip||m.coarse===2)return;
+        for(const d of sides)for(let j=0;j<5;j++){
+          const z=-.314+.083*j;
+          if(s.stone){
+            for(let i=0;i<3;i++)plate(m,skin,z,d*(.227+.431*i),.061,.242,
+              j%2?0x83847c:0xaaa299,s.quarry?.064:.037);
+          }else rosette(m,skin,z,d*(.941+.316*(j%2)),.041,.226,s.jade?0x158769:lichen,s.drum?light:p.k);
+        }
+      },s.quarry?1.154:s.pond?1.103:1.061);
       if(s.quarry&&!chip)for(const d of sides){
         for(let j=0;j<4;j++){
           const x=d*(.311+.05*Math.sin(j)),z=-.249+.148*j;
@@ -117,7 +142,7 @@ export function frog(m,p){
         blossom(m,-.231,.364,.149,.061,pink,gleam,7);
       }
       m.group(0,lift,.104,.067*p.step,()=>{
-        sculpture(m,p.key+'/brow/'+p.c+'/'+chip,q=>cheeks(q,p,s,chip));
+        sculpture(m,(p.form?.id??p.key)+'/brow/'+p.c+'/'+chip,q=>cheeks(q,p,s,chip));
       },1,-.115*p.prep);
     });
     m.group(0,lift,.104,.067*p.step,()=>{
@@ -132,7 +157,7 @@ export function frog(m,p){
     else belly(false);
     for(const d of sides){
       const leg=chip=>{
-        foldedLeg(m,d,chip?p.k:p.c,p.c,p.prep);
+        foldedLeg(m,d,chip?p.k:p.c,p.c,p.prep,p.drive*(s.stone?.6:1)+(s.drum?.186:.042));
         if(s.stone&&!chip)lawn(m,.241*d,.337,-.056,.844);
         if(s.pond)for(let i=-1;i<=1;i++)bead(m,d*.392,.202+.027*i,-.042+.056*i,.024,lichen);
       };
@@ -141,9 +166,10 @@ export function frog(m,p){
       const front=chip=>{
         const impact=Math.max(0,1-Math.abs(p.swing-.511-.099*d)*7.867);
         const y=s.drum?.311+.169*p.prep-.089*impact:.047+.115*Math.max(0,d*p.step);
-        const x=d*(s.drum?.086:.242),z=s.drum?.382:.201;
-        m.curve([[d*.143,base+.043,.021,.059,p.c],[d*.242,base-.026,.122,.071,p.c],
-          [x,y+.047,z-.04,.058,p.c],[x,y,z,.039,p.c]],9);
+        const x=d*(s.drum?.086:s.stone?.274:.254),z=s.drum?.382:s.pond?.278:.235;
+        m.curve([[d*.147,base+.045,.019,.053,p.c],[d*.228,base+.021,.068,.079,p.c],
+          [d*.291,base-.057,.111,.054,p.c],[.447*x+d*.161,y+.106,z-.097,.062,p.c],
+          [x,y+.047,z-.052,.043,p.c],[x,y,z,.026,p.c]],10);
         toes(m,x,y,z,d,chip?p.k:s.drum?cream:p.c,!s.drum);
       };
       if(s.jade)joint(m,p,1,.233*d,.064,.229,.103,front);else front(false);

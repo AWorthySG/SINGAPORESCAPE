@@ -21,9 +21,10 @@ export function antlerOrnament(m,key,d,t){
   }
   if(key==='rainforest_brocket')m.curve([[d*.112,.133,0,.048,0x7e472f],[d*.116,.23,-.046,.032],
     [d*.098,.335,-.162,.004]],7);
-  if(key==='peppercorn_fawn'&&d<0) {
-    leaf(m,-.096,.113,-.024,-1.699,.119,0x699e2e,.036);
-    blossom(m,-.132,.133,.013,.066,0xffc33e);
+  if(key==='peppercorn_fawn'&&d>0) {
+    leaf(m,.096,.113,-.024,1.699,.119,0x699e2e,.036);
+    leaf(m,.124,.117,.035,2.306,.095,0x5c9a2d,.42);
+    blossom(m,.132,.133,.027,.072,0xffc33e);
   }
 }
 export function flank(m,p,d,h,skin){
@@ -75,7 +76,8 @@ export function groveHead(m,p,c){
 export function snack(m,p,h) {
   const {key,hit}=p;
   if(!/treeshrew|squirrel|lychee|mochi|jade_hare/.test(key))return;
-  m.group(0,h-.058+.036*hit,.304+.176*hit,0,()=>{
+  const mochi=key==='dawn_mochi_hare';
+  m.group(0,mochi?h+.147:h-.058+.036*hit,mochi?.476+.119*hit:.304+.176*hit,0,()=>{
     if(key==='jade_hare') {
       m.lathe([[-.126,.121,.091,0x167359],[-.082,.14,.102,0x42b377],[.045,.166,.123,0x15785e],
         [.069,.164,.122],[.071,.123,.088,0x77c550],[.013,.071,.046],[.013,0,0]],12);
