@@ -22,23 +22,34 @@ export function wisps(m,p,c,k) {
   }
   const wet=/hantu_air|hantu_laut|mist_nozzle|typhoon/.test(key),spark=key==='star_syrup_wisp';
   const leaflight=key==='kunang_kunang';
+  const {stage,rays=3,fan=1,reach=1,mane=1,habitat}=p.form||{};
   for(const d of sides){
     if(leaflight) {
-      for(let i=0;i<3;i++)m.group(.128*d,.024-i*.036,-.111,0,()=>{
-        vaneTip(m,[0,0,0],[.198*d,.081,-.056],
-          [(.481-.056*i)*d,.132,-.101],[0,.124,.023],pearl,gold);
-      },1,.163,d*(.786-i*.597+.483*Math.sin(19*p.t)));
+      const n=stage?Math.min(5,rays-1):habitat?4:3;
+      for(let i=0;i<n;i++)m.group(.128*d,.024-i*.036,-.111,0,()=>{
+        vaneTip(m,[0,0,0],[.198*d,.084,-.056],
+          [(.481-.041*i)*d*fan,.139*reach,-.101],[0,.101,.021],i%2?pearl:0xe4fd89,gold);
+      },1,.163,d*(.786-i*1.263/(n-1)+.483*Math.sin(19*p.t)));
       continue;
     }
     if(key==='paper_lantern_wisp'){
       spiral(m,p,d*.232,0,0,d,.712,0xff9b21,0xffda62);
       continue;
     }
-    if(key==='rainwindow_spirit'||key==='signal_box_ghost'||key==='keris_spirit')continue;
+    if(key==='rainwindow_spirit'||key==='signal_box_ghost')continue;
+    if(key==='keris_spirit'){
+      if(stage||habitat)for(let j=0;j<(stage==='ancient'?3:2);j++){
+        const y=.176-.071*j;
+        vaneTip(m,[.134*d,y,-.014],[.301*d,.211-.079*j,-.129],
+          [(.318+.066*j)*d*fan,.31*mane-.088*j,-.261],[.017,.045,.019],j%2?c:0x943825,gold);
+      }
+      continue;
+    }
     const tone=wet?0xcaf8ff:spark?0xffb6d4:k;
-    for(let i=0;i<2;i++) {
-      const y=.147-.343*i;
-      spiral(m,p,.134*d,y,-.032,d,i===1?1.112:.867,c,tone);
+    const count=stage==='ancient'?4:habitat||stage==='elder'?3:2;
+    for(let i=0;i<count;i++) {
+      const y=.147-.343*i/(count-1);
+      spiral(m,p,.134*d,y,-.032,d,(i===1?1.112:.867)*(.578+.422*fan),c,tone);
       if(wet)for(let j=0;j<3;j++)
         bead(m,d*(.264+j*.064),y+.041+.04*Math.sin(p.t*4+j),-.062,.031,pearl);
       if(spark)badge(m,d*(.236+.061*i),y+.106,.096,.046+i*.013,gold,5);

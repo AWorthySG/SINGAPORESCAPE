@@ -1,3 +1,5 @@
+import {familiar} from './familiars.js';
+import {ribbons} from '../forms/haunts.js';
 // Folklore spirits. Loops trail the body and catch up with each lunge.
 // All accessories follow their owner's local frame, including from behind.
 import {vaneTip} from './vanes.js';
@@ -53,13 +55,18 @@ function flame(m,c,x,y,z,d,q=0) {
     [x-.045*d,y+.273,z-.163,.029,c],[x+.051*d+q,y+.325,z-.141,.002,c]],7);
 }
 function kris(m,p) {
+  const {stage,habitat,reach=1}=p.form||{};
+  const count=stage==='ancient'?10:stage==='elder'?8:habitat?7:6;
   m.group(-.181,-.206,.221,.216,()=>{
     m.frustum(0,-.066,0,.027,.049,.168,bronze,7);
     m.rod(-.129,.012,0,.125,.012,0,.029,gold,6);
-    for(let i=0;i<6;i++) {
-      const x=i%2?.022:-.022,y=.013+i*.086,r=.054-.006*i,w=i===5?0:r-.006;
-      m.quad([x-r,y,0],[x+r,y,0],[-x+w,y+.086,0],[-x-w,y+.086,0],0xffc038);
-      m.rod(x,y,.009,-x,y+.086,.009,.01,0xffefab,5);
+    const segment=.516*reach/count;
+    for(let i=0;i<count;i++) {
+      const x=i%2?.022:-.022,y=.013+i*segment,r=.054-.041*i/count,w=i===count-1?0:r-.041/count;
+      const a=[x-r,y,0],b=[x+r,y,0],u=[-x+w,y+segment,0],v=[-x-w,y+segment,0];
+      m.quad(a,b,u,v,0xffc038);
+      m.quad(v,u,b,a,0xc57823);
+      m.rod(x,y,.009,-x,y+segment,.009,.009,0xffefab,5);
     }
     bead(m,0,.017,.014,.038,0xa13529);
   },1,.367+p.hit*.867,.594);
@@ -162,6 +169,7 @@ export function spectre(m,p) {
   if(trailing&&!flow) mist(m,c,t,z);
   m.group(0,y,z,0,()=>{
     locks(m,p,c,hue);
+    ribbons(m,p,c,hue);
     const {reach=1,mane=1}=p.form||{};
     if(fish) {
       m.sweep([[0,-.21,0,.146,c],[.011,-.36,.028,.184,0x42bda8],[-.115,-.51,.079,.125,c],
@@ -288,38 +296,6 @@ export function imp(m,p) {
   } else {
     const roots=key==='jembalang',rust=key==='jenglot',flask=key==='polong';
     const c=roots?0x9d5426:rust?0xaa5c3c:flask?0xc93961:0x573373;
-    brute(m,{...p,key:'toyol',unarmed:true,c,k:shade(c,1.43)});
-    if (flask) {
-      m.curve([[0,.309,-.152,.029,c],[.197,.248,-.323,.031],
-        [.446,.379,-.322,.031],[.456,.562,-.211,.021]],7);
-      m.sweep([[.456,.562,-.211,.011,c],[.429,.612,-.231,.079,c],[.353,.689,-.261,.004]],6);
-      m.ellipsoid(.285,.527,.286,.111,.123,.106,0x77b332,8,5);
-      m.frustum(.285,.664,.286,.049,.049,.135,0xd1e23c,8);
-    } else if (rust||roots) {
-      for(let i=-2;i<=2;i++) {
-        const a=1.141*i,x=.242*Math.sin(a),z=-.179*Math.cos(a);
-        m.sweep([[x*.63,1.01,z,.094,c],[x,.983,z,.126,c],[x*1.411,.727,z,.086,rust?0x492d26:c],[x*1.366,.394,z-.119,.007,0x673627]],6);
-      }
-      if(roots){
-        rosette(m,0,1.091,0,.209,green,6,.426);
-        for(const d of sides){
-          m.curve([[d*.147,.997,.059,.079,0x773a22],[d*.22,1.089,.078,.057,0xca8c46],
-            [d*.184,1.21,.113,.004]],8);
-          leaf(m,d*.24,.42,.076,1.491*d,.18,green,.624);
-        }
-      }else{
-        for(let i=-3;i<=3;i++){
-          const x=.086*i;
-          m.curve([[x*.36,1.06,-.026,.066,hair],[x,.95-.011*i*i,.228-.022*i*i,.055,0x653622],
-            [x-.049,.873-.049*i*i,.287-.02*i*i,.031],[x-.09,.853-.046*i*i,.258-.013*i*i,.007]],7);
-        }
-        for(let j=0;j<10;j++)leaf(m,0,.393,0,j*.628,.347,0x884523,-.593,.313);
-      }
-    } else {
-      m.ellipsoid(-.267,.466,-.223,.181,.241,.191,0xac6549,8,6);
-      for(let i=-1;i<2;i++)bead(m,-.287+.066*i,.633-.016*i*i,-.243,.061,0xad62e9);
-      m.curve([[0,1.001,.141,.068,c],[-.106,1.096,.097,.083],[-.067,1.147,.019,.062],[.063,1.233,0,.004]],9);
-      badge(m,0,.459,.253,.103,gold);
-    }
+    familiar(m,p,c,brute);
   }
 }

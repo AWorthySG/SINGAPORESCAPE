@@ -1,3 +1,4 @@
+import {ribbons} from '../forms/haunts.js';
 import {bead,rigid,sides,tau} from '../../preview-3d/models/figure.js';
 import {streamer} from './vapours.js';
 import {blossom} from '../field/details.js';
@@ -71,6 +72,7 @@ export function blackwater(m,p){
   const bend=p.windup?.059:0,anchor=.377+.024*Math.abs(step)+.017*Math.sin(3*t)-bend;
   const h=anchor+.204-bend*.221+hit*.072;
   const reach=.063+hit*.204;
+  m.group(0,h,reach,0,()=>ribbons(m,p,jade,hair));
   for(const d of sides){
     const z=d*step*.126,y=.058+Math.max(0,d*step)*.071;
     m.curve([[.119*d,anchor,-.109,.072,jade],[.166*d,.221,.056+z,.076,jade],

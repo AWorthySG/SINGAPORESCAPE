@@ -177,11 +177,17 @@ export function streamingBody(m,p,c,k){
   }
   if(wind){
     const rows=[];
-    for(let j=0;j<46;j++){
-      const a=j*.411+p.t*4.171,r=.076+j*.005+Math.sin(.427*j)*.016;
-      rows.push([r*Math.sin(a),-.583+.014*j,r*Math.cos(a),.011+r*.223,j%7<2?0xa3efff:c]);
+    const turns=44+(p.form?.rank||0);
+    for(let j=0;j<turns;j++){
+      const u=j/(turns-1);
+      const a=u*18.021*fan+p.t*4.171,r=.047+.235*u+.023*Math.sin(.474*j);
+      rows.push([r*Math.sin(a),-.591+.454*u,r*Math.cos(a),.008+r*.159,j%7<2?0xa3efff:c]);
     }
     m.sweep(rows,8,true);
+    if(p.form?.stage||p.form?.habitat){
+      for(const d of sides)streamer(m,p,[[.083*d,.149,-.021,.059],[.221*d,.229,.026,.051],
+        [.318*d,.216,.07,.039],[.375*d,.277,-.064,.031],[.317*d,.312*mane,-.143,.002]],c,0xcfffff,d);
+    }
     return;
   }
   const tip=storm?0xc8faff:strong?0xffcc33:k;

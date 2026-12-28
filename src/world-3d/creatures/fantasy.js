@@ -1,3 +1,4 @@
+import {ghostLight,remnants} from '../forms/haunts.js';
 import {blade} from './foliage.js';
 import {cheek,shade,smile,dark,pearl,sides,eye} from './shapes.js';
 import {mantle,robe} from './drapery.js';
@@ -14,8 +15,7 @@ export function ghost(m,p){
   const wake=Math.sin(t*4.3)*.054;
   m.group(0,y,.241*hit,0,()=>{
     if(wisp){
-      m.lathe([[-.317,0,0,c,-.221],[-.204,.182,.181,c,-.124],[-.063,.291,.243,c,-.031],
-        [.101,.293,.253,c],[.228,.198,.177,halo,-.034],[.282,.093,.116,halo,-.078],[.29,0,0]],17,true);
+      ghostLight(m,p,c,halo);
       for(const d of sides){
         m.curve([[d*.171,0,-.071,.089,0x268ac4],[d*.186,.149,-.182,.081,c],
           [d*.279,.221,-.199,.039,halo],[d*(.32+wake),.189,-.293,.002]],8);
@@ -23,8 +23,6 @@ export function ghost(m,p){
           [d*.18,.031,.201,.009]],6);
         cheek(m,.177*d,-.032,.193,.052);
       }
-      m.curve([[0,.206,0,.125,c],[-.123,.305,-.089,.107],[-.198,.404,-.128,.062,halo],
-        [-.144+wake,.484,-.119,.029],[-.073+wake,.425,-.084,.004]],10);
       const {reach=1}=p.form||{};
       for(const d of sides)streamer(m,p,[[.182*d,-.123,.016,.063],[.295*d,.021,-.067,.043],
         [.262*d,.096,-.151,.052],[.328*d,.204,-.267*reach,.027],[.351*d,.289,-.394*reach,.001]],
@@ -32,6 +30,7 @@ export function ghost(m,p){
       smile(m,0,-.068,.229,.05,.013);
       return;
     }
+    remnants(m,p,c,halo);
     m.group(0,.067,.049,0,()=>{
       robe(m,p,c,halo,{length:.28,width:.217,pleats:forest?5:7,wind:forest?.353:.279,ragged:!forest});
       m.lathe([[-.197,.002,.002,c,.037],[-.148,.135,.126,c,.029],[-.059,.211,.202,c,.05],

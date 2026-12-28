@@ -206,7 +206,8 @@ export function brute(m,p){
   }
   if(outlaw||bandit)cloak(m,t,hit,outlaw?ink:cloth,outlaw?wine:leather);
   m.group(0,y,.071*hit,0,()=>{
-    uniform(m,p,dress);
+    p.bodyTrim?.();
+    if(!unarmed&&key!=='toyol')uniform(m,p,dress);
     if(p.art==='wildform_goblin') {
       for(let i=0;i<7;i++)leaf(m,0,.572,0,i*.897,.417,0x6b9424,.083,.354);
       bead(m,0,.624,0,.081,0x7dbd43);
@@ -252,12 +253,13 @@ export function brute(m,p){
         [...hand,skel?.026:.049]],8);
       if(skel)bead(m,...elbow,.048,bone);
       m.group(...hand,-d*.24,()=>closedHand(m,d,skin,shade(skin,1.143),!skel),skel?.719:.89);
+      if(p.handTrim)m.group(...hand,0,()=>p.handTrim(d));
       if(hold)m.group(hand[0],hand[1],hand[2]+.064,0,()=>buckler(m,skel),.434+.566*(p.form?.fan??1));
       if(leading&&!toy){
         const angle=outlaw?-.013-.278*draw:guard?.83+draw*.814-prep*.76:.386+draw*1.313-prep*.771;
         m.group(...hand,.157,()=>{weapon(m,key,hit);fittings(m,p);},.431+.569*(p.form?.reach??1),angle,(outlaw?0:.27)*(1-draw));
       }
     }
-    m.group(0,(skel?.453:.383)-.057*hit,.049+.083*hit,0,()=>head(m,p,skin),guard?.936:bandit?.913:1,.146*hit,.045*step);
+    m.group(0,(skel?.453:.383)-.057*hit,.049+.083*hit,0,()=>{head(m,p,skin);p.headTrim?.();},guard?.936:bandit?.913:1,.146*hit,.045*step);
   },1,.125*hit);
 }
