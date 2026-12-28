@@ -82,7 +82,10 @@ function dressedHero(m,p) {
   const slip = skillId==='shadow_step' ? .24*side*ready : skillId==='vanish' ? -.16*side*ready : 0;
   // Dive Roll turns once between its two releases. Both revolvers are level
   // at the shot beats, even as the swing clock wraps to the other hand.
-  const dive = skillId==='dive_roll' ? ease((p.hitIndex||0)+swing,.53,1.53) : 0;
+  // A single contact (one pistol or simultaneous shots) has no second
+  // swing. Finish the roll on this clip, with both feet under the body.
+  const dive = skillId!=='dive_roll' ? 0 : support ? ease(swing,.056,.941) :
+    p.hitCount>1 ? ease((p.hitIndex||0)+swing,.53,1.53) : ease(swing,.538,.984);
   const roll = skillId==='disengage' ? -.2*ready : dive*tau;
   // Roll about the middle of the body, keeping the boots on the ground
   // at both ends. The weapon and cape travel with their own hand and collar.
