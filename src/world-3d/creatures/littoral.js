@@ -1,4 +1,5 @@
 import {contour,rosette} from './contour.js';
+import {vaneTip} from './vanes.js';
 import {carapace,chela} from './carapace.js';
 import {mantle} from './shellwork.js';
 import {limb} from './detail.js';
@@ -19,36 +20,45 @@ export function horseshoe(m,p) {
   const {key,step,hit}=p, reef=key==='copperback_horseshoe';
   const y=.23+Math.abs(step)*.053;
   const c=p.art==='reef_plateback'?0x399f9d:reef?0x447979:0xb46636,b=reef?0xf68436:0xfdb150;
+  const {stock=key,reach=1,fan=1,rays=3}=p.form||{};
+  const flat=stock==='reef_plateback';
   legs(m,p,y,.385,b);
   m.ellipsoid(0,y,.109,.383,.213,.375,0xea9551,10,6);
   m.group(0,y-.013,.02+hit*.131,0,()=>{
-    m.lathe([[-.055,.15,.251,c],[-.026,.491,.449,b],[.003,.486,.448,c],[.224,.34,.347,c],
-      [.319,.163,.206,reef?0x53b2ac:0xe79244],[.33,0,0]],12,true);
-    for(let j=0;j<13;j++){
-      const a=j*.4833;
-      m.group(0,0,0,a,()=>{
-        const fleck=p.art==='reef_plateback'||j%3===1;
-        m.curve([[0,.322,.032,.014,b],[0,.281,.266,.016,shade(b,1.163)],[0,.046,.439,.004]],6);
-        if(reef&&fleck) {
-          bead(m,0,.268,.279,.052,0xd87429);
-          bead(m,.018,.285,.308,.028,pearl);
-        }
+    const shield=contour(m,[[-.503,0,.04,.04],[-.448,.169,-.041,.126],[-.318,.318,-.051,.149,-.26],
+      [-.226,.267,-.061,.169],[-.146,.424,-.093,.192,-.219],[-.066,.474,-.099,.274,-.249],
+      [.091,.451,-.089,.299,-.3],[.25,.383,-.051,.249,-.208],[.374,.262,-.038,.152,-.319],
+      [.438,.149,-.029,.092],[.477,0,.028,.028]],c,{n:18,back:shade(c,1.126),belly:b});
+    const lip=reef?0x91d8c3:0xffc878;
+    for(const d of sides){
+      const edge=[];
+      for(let j=0;j<=14;j++)edge.push([...shield(-.191+.644*j/14,d*1.87).slice(0,3),.019,b]);
+      m.sweep(edge,6);
+      for(let i=0;i<(flat?5:3);i++){
+        const v=d*(.302+i*(flat?.311:.508));
+        const row=[];
+        for(let j=0;j<8;j++)row.push([...shield(-.18+j*.086,v,.006).slice(0,3),.009,reef?b:shade(c,.657)]);
+        m.sweep(row,5);
+        if(reef)rosette(m,shield,.253,v,.026,.119,lip);
+      }
+      m.group(d*.161,.104,.387,d*.363,()=>{
+        m.ellipsoid(0,-.006,-.018,.066,.061,.059,shade(c,.624),8,5);
+        eye(m,0,0,.023,.04,reef,0xc88623);
       });
+      m.sweep([[d*.342,.059,-.073,.078,c],[d*.416,.036,-.219,.046,b],
+        [d*(flat?.473:.393),.019,-.367*fan,.001,lip]],7,true);
+      for(let j=0;j<Math.min(7,rays+1);j++){
+        const v=-.225-.218*j/Math.min(7,rays+1),a=shield(v,d*1.19).slice(0,3);
+        m.sweep([[...a,.033,b],[a[0]+.094*d,a[1]+.047*fan,v-.079*reach,.001,lip]],5,true);
+      }
     }
-    m.ellipsoid(0,.049,.371,.245,.141,.095,0xf7af5e,10,6);
-    for (const d of sides) {
-      eye(m,d*.112,.067,.454,.048,reef);
-      cheek(m,d*.182,.022,.433,.029);
-      if (reef) for (let j=0;j<4;j++) m.ellipsoid(d*(.165+.031*j),.28-.042*j,.106+.056*j,.037,.037,.037,b,5,3);
-      m.rod(0,-.002,.469,.044*d,.014,.47,.011,dark,5);
-    }
-    m.ellipsoid(0,.013,-.362,.333,.168,.268,c,10,5);
-    for (let j=-2;j<=2;j++) m.frustum(.114*j,.152,-.439+.031*j*j,.066,.006,.149,b,6);
-    m.group(0,.105,-.471,0,()=>m.frustum(0,.295,0,.074,.004,.617,b,7),1,-.877+.858*hit);
+    m.curve([[0,.04,-.413,.066,shade(c,.713)],[0,.092,-.562,.052,c],
+      [0,.143+.184*hit,-.674,.029,b],[0,.145+.37*hit,-.451-.471*reach+.21*hit,.001,lip]],8);
   },1,hit*.266);
 }
 function bucket(m,p,c) {
   const bend=.135*Math.sin(p.t*4);
+  const brass=p.key==='brassclaw';
   const a=[.216,.564,.02],b=[.409,.981-.317*p.hit,.088],d=[.663,.673+bend-.239*p.hit,.225+.47*p.hit];
   for (const [u,v] of [[a,b],[b,d]]) {
     m.rod(...u,...v,.07,0x3d4151,6);
@@ -56,6 +66,17 @@ function bucket(m,p,c) {
     m.ellipsoid(...v,.074,.074,.086,0x4c4b53,7,4);
   }
   m.group(...d,0,()=>{
+    if(brass){
+      // Counter-rotating brass jaws are the actual contact point.
+      m.frustum(0,-.012,0,.105,.06,.097,0x433538,10);
+      for(const side of sides){
+        m.group(.042*side,-.024,0,0,()=>{
+          m.curve([[0,0,0,.039,gold],[side*.063,-.081,.026,.044,c],
+            [side*.062,-.159,.046,.029,gold],[-.017*side,-.229,.054,.001,pearl]],8);
+        },1,0,side*(.297-.437*p.hit));
+      }
+      return;
+    }
     m.block(0,-.105,0,.21,.197,.182,0x4a4e61,.046);
     m.box(0,-.046,0,.227,.041,.199,gold);
     for (let i=-1;i<=1;i++) m.box(i*.071,-.189,.087,.043,.125,.044,0x8f95a0);
@@ -68,6 +89,7 @@ export function shellback(m,p) {
   const coconut=key==='coconut_crab', ghost=key==='ghost_crab', fiddler=key==='sampan_fiddler'||key==='id_pier_fiddler';
   const c=key==='brassclaw'?0xbb6533:tank?0xffbd12:iron?0x414b64:wave?0x389686:coconut?0xa54e9c:sun?0xfba634:shell?0xeb6832:tile?0xd9742e:p.c;
   const rim=tile||sun||iron?gold:ghost||wave||coconut?pearl:shade(c,1.473);
+  const {fan=1,mane=1,rays=3}=p.form||{};
   const y=.327+.029*Math.sin(t*5)+Math.abs(p.step)*.038;
   for(const d of sides)for(let j=0;j<4;j++){
     const stride=d*(j%2?-1:1)*p.step;
@@ -80,6 +102,20 @@ export function shellback(m,p) {
       carapace(m,c,c,shade(c,1.561),{spots:coconut||fiddler||ghost});
       if(!m.coarse&&!shell)mantle(m,c,false,ghost||iron||coconut);
     },.876);
+    if(key==='brassclaw')for(const d of sides){
+      m.curve([[d*.125,.192,-.029,.056,0x563334],[d*.195,.365,-.021,.054,c],
+        [d*.211,.483,-.056,.056,gold]],7);
+      m.sweep([[d*.211,.488,-.056,.044,dark],[d*.211,.503,-.056,.042,dark]],8);
+    }
+    if(p.form?.sections)for(const d of sides){
+      const n=Math.min(6,rays);
+      for(let i=0;i<n;i++){
+        const u=i/n,a=.024-.283*u;
+        const x=d*(.307-.068*u*u);
+        m.sweep([[x,.086,a,.043,c],[x+.046*d,.15,a-.006,.034,c],
+          [x+.105*fan*d,.194*mane,a-.065,.001,rim]],6,true);
+      }
+    }
     const stalk=ghost||fiddler||coconut||shell;
     for (const d of sides) {
       if (stalk) {
@@ -94,7 +130,7 @@ export function shellback(m,p) {
       const reach=large?hit*.361:hit*.192;
       const x=(.421-.093*hit)*d,y=.009+.039*Math.sin(t*4)*d+(large?.144:0),z=.232+reach;
       m.rod(d*.269,-.038,.034,x,y,z,.062,c,6);
-      m.group(x,y,z,-.423*d,()=>chela(m,d,c,iron?0x959aaa:rim,hit),large?1.42:wave?1.135:.992,.914*hit+.154,-.423*d);
+      m.group(x,y,z,-.423*d,()=>chela(m,d,c,iron?0x959aaa:rim,hit),(large?1.42:wave?1.135:.992)*(.726+.274*mane),.914*hit+.154,-.423*d);
     }
     if (shell) {
       for(const d of sides) {
@@ -136,9 +172,12 @@ export function shellback(m,p) {
 }
 
 export function shrimp(m,p) {
-  const {t,step,key,hit}=p, mud=key==='mud_lobster', pistol=key==='bronze_pistol_shrimp';
-  const blue=p.art==='wildform_mangrove_fiddler_shrimp',knob=p.art==='knobclaw_pistol_shrimp';
-  const c=blue?0x50a7be:knob?0xf28528:p.art==='violet_snapper_shrimp'?0xac319e:mud?0xb44731:p.c;
+  const {t,step,key,hit}=p;
+  const {stock=key,reach=1,fan=1,mane=1,rays=3}=p.form||{};
+  const mud=stock==='mud_lobster',pistol=stock==='bronze_pistol_shrimp';
+  const blue=p.art==='wildform_mangrove_fiddler_shrimp',knob=stock==='knobclaw_pistol_shrimp';
+  const violet=stock==='violet_snapper_shrimp';
+  const c=blue?0x50a7be:knob?0xf28528:violet?0xac319e:mud?0xb44731:p.c;
   const k=blue?0xa9dfea:knob?0xffca60:shade(c,1.297);
   const wave=Math.sin(t*4);
   const y=mud?.253:.482+.091*wave;
@@ -148,7 +187,7 @@ export function shrimp(m,p) {
     // tail fan. The mud lobster carries its tail up over the shield.
     const path=[];
     for(let i=0;i<8;i++){
-      const z=mud?-.469*Math.sin(i*.397):-.108*i;
+      const z=mud?-.469*Math.sin(i*.397):-(pistol?.094:violet?.086:.108)*i;
       const v=mud?.288*(1-Math.cos(i*.397)):i*(.059-.013*i)+.009*i*wave;
       path.push([.061*wave*i/7,v,z,.163-.014*i,i%2?k:c]);
     }
@@ -160,8 +199,18 @@ export function shrimp(m,p) {
         [b[0],b[1],b[2],r*.869,shade(k,1.068)],
         [mid(0,1.082),mid(1,1.082),mid(2,1.082),r*.647,c]],m.coarse?7:12,true);
     }
+    if(violet||pistol||knob){
+      for(let i=1;i<6;i++){
+        const [x,y,z,r]=path[i];
+        for(const d of sides){
+          const w=violet?.119:.071;
+          vaneTip(m,[x+d*r*.42,y+r*.5,z],[x+d*r*.9,y+r*.87,z-.027],
+            [x+d*(r+w*.57),y+r+w*.573*fan,z-w*reach],[d*.033,.009,.033],k,c);
+        }
+      }
+    }
     m.group(...path[7].slice(0,3),0,()=>{
-      for(let i=-2;i<=2;i++)m.group(0,0,0,i*.419,()=>{
+      for(let i=-2;i<=2;i++)m.group(0,0,0,i*(violet?.54:pistol?.347:.419)*fan,()=>{
         contour(m,[[-.203,0,0,0],[-.172,.056,-.014,.029],[-.111,.057,-.023,.033],
           [-.026,.033,-.029,.034],[.033,0,0,0]],c,{n:8,back:k});
       });
@@ -173,20 +222,26 @@ export function shrimp(m,p) {
     if(!m.coarse)for(const d of sides)for(let j=0;j<4;j++){
       rosette(m,shield,-.079+.076*j,d*1.158,.019,.113,k);
     }
-    m.sweep([[0,.146,.186,.039,c],[0,.173,.324,.026,k],[0,.212,.478,.001,k]],7,true);
+    m.sweep([[0,.146,.186,.039,c],[0,.173,.324,.026,k],[0,pistol?.304:.212,.321+.157*reach,.001,k]],7,true);
     for (const d of sides) {
       m.group(.104*d,.116,.333,d*.657,()=>{
         m.ellipsoid(0,0,-.009,.058,.057,.038,shade(c,.711),10,5);
         eye(m,0,0,.018,.039,mud);
       });
-      const tip=[d*(.308+.051*step),.217+wave*.137,.492+.052*hit];
+      const tip=[d*((violet?.492:pistol?.388:.308)+.051*step),.142+wave*.124,.331+.299*reach+.052*hit];
       swoop(m,[[.08*d,.149,.252],[.117*d,.341,.333],[d*.219,.347,.42],tip],.018,pistol?pearl:c,5);
       if (!mud) for (let i=0;i<3;i++) m.rod(d*.082,-.059,-i*.122,d*.211,-.208+wave*.063,.024-i*.163,.017,k,5);
       const large=!mud&&d===1, x=d*(large?.32:.237);
-      if(knob&&large)bead(m,x,-.032,.297+hit*.29,.151,0xef7030);
+      if(knob&&large)for(let i=0;i<rays+2;i++){
+        const a=i*6.283/(rays+2);
+        m.ellipsoid(x+.133*Math.cos(a),-.039+.13*Math.sin(a),.297+hit*.29,.041,.046,.059,0xef7030,7,5);
+      }
+      if(pistol&&large)m.sweep([[x-.064,.083,.291+hit*.29,.047,shade(c,.738)],
+        [x+.034,.121,.371+hit*.29,.073,c],[x+.029,.116,.459+hit*.29,.041,k],
+        [x-.012,.061,.522+hit*.29,.001,pearl]],8,true);
       if(mud)for(let j=0;j<3;j++)m.rod(.074*d,-.052,.043-.126*j,d*.228,-.213,-.157*j,.029,k,6);
       m.rod(.108*d,-.028,.211,x,-.072,.296+hit*.29,.043,c,6);
-      m.group(x,-.072,.301+hit*.29,-.16*d,()=>chela(m,d,blue?gold:!pistol&&large?0xee4870:c,pistol?gold:k,hit),large?1.328:.807,.693+.438*hit);
+      m.group(x,-.072,.301+hit*.29,-.16*d,()=>chela(m,d,blue?gold:!pistol&&large?0xee4870:c,pistol?gold:k,hit),(large?(pistol?1.42:violet?1.129:1.328):.807)*(.71+.29*mane),.693+.438*hit);
     }
   },1,mud?0:wave*.094);
 }

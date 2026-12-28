@@ -1,4 +1,5 @@
 import {contour,marking} from './contour.js';
+import {vane,vaneTip} from './vanes.js';
 import {dewdrop} from './dew.js';
 import {dorsal,flipper,tailFin,gills} from './foils.js';
 import {eye,cheek,shade,smile,pearl,rose,dark,gold,sides} from './shapes.js';
@@ -32,6 +33,7 @@ export function slime(m,p) {
 export function swimmer(m,p) {
   const {t,hit,key}=p;
   const shark=key==='reef_shark';
+  const {reach=1,fan=1,mane=1,rays=3}=p.form||{};
   const c=shark?0x3075b1:0xff83a1,fin=shark?0x1e4c8b:0xee598c;
   const trim=shark?0xfff9e6:0xffe0d5;
   const y=.448+.072*Math.sin(t*4)-.093*hit;
@@ -48,7 +50,18 @@ export function swimmer(m,p) {
         [.53,.068,.012,.059,-.219],[.592,0,.024,.024]]:
         [[.337,.153,-.114,.153],[.404,.122,-.066,.116],[.473,.074,-.024,.06],[.504,0,.014,.014]])
     ],c,{belly:trim,n:20,bib:-.326,side:shade(c,1.076),back:shade(c,.85)});
-    if(!m.coarse)dorsal(m,c,fin,shark);
+    if(p.form?.sections){
+      const n=shark?Math.min(6,rays):2;
+      for(const d of sides){
+        for(let j=0;j<n;j++){
+          const z=-.251-.184*j/n,a=body(z,d*(shark?.229:1.31));
+          vaneTip(m,a.slice(0,3),[a[0]+d*.034,a[1]+.033*fan,z-.031],
+            [a[0]+d*(shark?.037:.101)*reach,a[1]+(shark?.066:.027)*mane,z-.064],
+            [0,.017,.036],c,fin,[d,0,0]);
+        }
+      }
+    }
+    if(!m.coarse)m.group(0,.119,0,0,()=>m.group(0,-.119,0,0,()=>dorsal(m,c,fin,shark)),.69+.31*fan);
     else m.sweep([[0,.139,.03,.107,c],[0,.282,-.082,.069,fin],[0,.436,-.149,.004]],8);
     for(const d of sides){
       m.group(d*.14,-.038,.054,-d*.147,()=>{
@@ -57,7 +70,7 @@ export function swimmer(m,p) {
           [d*.327,-.114,-.239,.002]],7);
       },1,0,d*.14*Math.sin(t*6));
       m.group(tx,ty,-.593,0,()=>{
-        const len=shark?(d>0?.329:.242):.283;
+        const len=(shark?(d>0?.329:.242):.283)*(.717+.283*reach);
         if(!m.coarse)tailFin(m,d,len,c,fin,shark);
         else m.sweep([[0,0,.053,.057,c],[0,d*.097,-.039,.078,fin],[0,d*len*.776,-.096,.044],
           [0,d*len,-.173,.003]],8);
@@ -104,40 +117,62 @@ export function jelly(m,p) {
   const k=lantern?gold:peach?0xffd486:moon?0xe8b6f9:0x5bdfff;
   const f=Math.sin(t*4),y=.804+.073*f-.194*hit;
   const rim=lantern?gold:moon?0xf18cc6:0x915df7;
-  const skirt=.373-.023*f;
+  const {reach=1,fan=1,mane=1,rays=3}=p.form||{};
+  const skirt=(.355-.027*f)*(.771+.229*fan);
   m.group(0,y,.155*hit,0,()=>{
-    m.lathe([[-.086,0,0,c],[-.05,skirt,skirt,c],[.052,skirt*.969,skirt*.969],
-      [.158,skirt*.852,skirt*.852,shade(c,1.229)],[.246,.198,.198],[.295,.113,.113,k],[.31,0,0]],18,true);
-    for(let i=0;i<12;i++){
-      const a=i*.523599,u=Math.sin(a),v=Math.cos(a);
-      m.ellipsoid(skirt*.813*u,-.041,skirt*.813*v,.108,.082,.105,i%2?c:shade(c,1.164),8,5);
-      if(!m.coarse)bead(m,u*skirt*.857,-.099,v*skirt*.857,.035,k);
-      if(!moon||i%2===0)m.curve([[u*.087,.289,v*.087,.014,k],[u*.236,.218,v*.236,.012],
-        [u*.335,.101,v*.335,.009],[u*skirt,.003,v*skirt,.014]],5);
+    const canopy=moon?.275:.342;
+    m.lathe([[-.047,0,0,rim],[-.103,skirt*.706,skirt*.706,c],
+      [-.056,skirt,skirt,rim],[-.017,skirt*.977,skirt*.977,k],
+      [.017,skirt*.932,skirt*.932,c],[.091,skirt*.914,skirt*.914,c],
+      [canopy*.598,skirt*.793,skirt*.793,shade(c,1.162)],
+      [canopy*.879,skirt*.503,skirt*.503,c],[canopy,skirt*.231,skirt*.231,k],[canopy*1.02,0,0]],20,true,true);
+    const n=moon?8+rays:10+rays;
+    for(let i=0;i<n;i++){
+      const a=i*6.2832/n,u=Math.sin(a),v=Math.cos(a);
+      m.group(0,0,0,a,()=>{
+        const lobe=[];
+        for(let j=0;j<=6;j++){
+          const f=j/6,s=(f-.5)*6.2832/n;
+          lobe.push([[skirt*Math.sin(s),.003,skirt*Math.cos(s)*.951],
+            [skirt*Math.sin(s)*1.095,-.071-.071*mane*Math.sin(Math.PI*f)**.681,skirt*Math.cos(s)*1.061]]);
+        }
+        vane(m,lobe,c,rim,{vein:k});
+      });
+      if((!moon||i%2===0)&&i&&Math.abs(a-6.283)>.477){
+        const arc=[[.216,1],[.501,.879],[.792,.598],[.914,.091/canopy],[.937,.018/canopy],[.989,-.019/canopy]];
+        m.sweep(arc.map(([r,h],j)=>[u*r*skirt,canopy*h,v*r*skirt,j===0?.003:.009,k]),6);
+      }
     }
-    const n=moon?7:9;
-    for(let j=0;j<n;j++){
-      const a=j*6.2832/n,x=.219*Math.sin(a),z=.206*Math.cos(a);
-      const radius=moon?.072:j%2?.042:.025;
-      const length=moon?.351+.061*(j%2):.439+.069*(j%3);
+    const arms=moon?4+rays:6+rays;
+    for(let j=0;j<arms;j++){
+      const a=j*6.2832/arms,x=.219*Math.sin(a),z=.206*Math.cos(a);
+      const radius=moon?.039:j%2?.026:.014;
+      const length=(moon?.331+.059*(j%2):.423+.064*(j%3))*(.79+.21*reach);
       const tips=[];
       for(let i=0;i<=6;i++){
         const s=i/6,dx=Math.sin(t*5.06+a+i*1.091),dz=Math.cos(t*5+a*.826-i*1.002);
-        tips.push([x*(1+s*.226)+s*.125*dx,-.033-s*length,z+dz*.142*s+.361*hit*s,
+        tips.push([x*(1+s*.226)+s*.125*dx,-.062-s*length,z+dz*.142*s+.361*hit*s,
           i===6?.004:(.87+.25*Math.sin(i*1.73))*radius,i===5?k:j%2?c:rim]);
       }
       m.curve(tips,7);
+      if(j%2&&(!m.coarse||moon))vane(m,tips.map(([x,y,z,r],j)=>{
+        const w=r*(j%2?1.7:1.32);
+        return [[x-w,y,z-.019],[x+w,y,z+.011]];
+      }),k,c);
     }
     for(const d of sides){
       const z=skirt*.898;
       if(moon) m.sweep([[d*.196,.109,z-.025,.012,dark],[d*.087,.066,z+.037,.016],[d*.192,.031,z-.004,.012]],6);
       else eye(m,d*.136,.071,z,.052);
       cheek(m,d*.207,.014,skirt*.805,.054);
-      if(moon)for(const b of sides)m.ellipsoid(d*.052,.188+.047*b,.268-.027*b,.047,.041,.037,peach?0xffdc94:0xf65999,8,5);
+      if(moon)for(const b of sides)m.ellipsoid(d*.048,canopy*.691+.034*b,skirt*(.724-.108*b),.039,.037,.029,peach?0xffdc94:0xf65999,8,5);
     }
     smile(m,0,.004,skirt+.02,.045,.012);
     if(lantern)for(const d of sides)m.curve([[d*.091,.257,.192,.014,gold],[d*.215,.143,.226,.021],
       [d*.28,.086,.208,.019],[d*.286,.149,.171,.008]],6);
-    if(!m.coarse)for(let j=0;j<4;j++)bead(m,-.153-j*.037,.226-.028*j,.169,.034-j*.006,pearl);
+    if(!m.coarse)for(let j=0;j<4;j++){
+      const a=-.536-.179*j;
+      bead(m,skirt*Math.sin(a)*.788,canopy*.61,skirt*Math.cos(a)*.788,.023-j*.004,pearl);
+    }
   });
 }

@@ -207,11 +207,12 @@ function locals(scene,row) {
       figures.coarse=0;
     } else {
       const family=heroAlly?'worthling':model?.name||model?.key||n.def.family||n.npcId;
+      const gait=model?.family||family;
       // Never bake a wind-up, alarm or phase into the resting pose shared
       // by the next member of a flock. Combat states have separate models.
       const key='npc/'+family+'/'+n.def.color+'/'+(n.def.fieldTint||'')+
         (telegraph?'/ready':'')+(calling?'/call':'')+'/'+creaturePhase(n);
-      const rate=heroAlly||family==='wild_boar'?13:family==='chicken'?18:family==='guide'?10:14;
+      const rate=heroAlly||gait==='wild_boar'?13:gait==='chicken'?18:gait==='guide'?10:14;
       const stride=t*rate*2/Math.PI;
       const phase=stride-Math.floor(stride/4)*4;
       const bob=scene.calm?0:walk?.027*Math.abs(Math.sin(t*rate)):.013*Math.sin(t*3.6);
