@@ -2,6 +2,7 @@
 // +Y leads from the pommel through the guard to the point. A two-handed
 // weapon fits over the forward hand with the lower wrap in the other palm.
 import {rigid,leather,brass,pearl,ink,gold,tau,sides,bead} from './figure.js';
+import {tint} from '../modelling.js';
 import {crest,binding,inlay,petal} from './etching.js';
 
 const plain={c:0x91b9d9,shadow:0x44638b,shine:0xe8f5ff,edge:gold,gem:0x18cfd9,mark:'stars',rank:1};
@@ -35,36 +36,56 @@ function steelwork(m,id,d,p){
   const bend=f=>kris?d*.032*Math.sin(f*Math.PI*5.5)*(1-f*.48):direction(fold||small?curve*d:0,f);
   const end=katana?.938:kris?.934:small?.717:cut?.852:.819;
   const segments=kris?31:fold?16:9;
+  const fuller=!fold&&!small&&!kris;
   const section=(f,w=1)=>{
     const x=bend(f),y=h+blade*f;
     const taper=katana?.947:cut?.818+f*.386:small?1-f*.763:1-f*.261;
     const r=width*taper*w*(1+p.rank*.018);
+    if(fuller){
+      // A ground-in fuller with two raised shoulders and a bright cutting
+      // bevel. Fade it out before the point so the spine regains its mass.
+      const cut=Math.min(1,Math.max(0,Math.min((f-.035)*12,(end-f)*10)));
+      const depth=.351-.222*cut;
+      const pt=(u,v)=>[x+r*u,y,r*v];
+      return [pt(-1,0),pt(-.797,.154),pt(-.244,.36),pt(-.179,.345),pt(-.111,depth),
+        pt(.111,depth),pt(.179,.345),pt(.244,.36),pt(.797,.154),pt(1,0),
+        pt(.797,-.154),pt(.244,-.36),pt(.179,-.345),pt(.111,-depth),pt(-.111,-depth),
+        pt(-.179,-.345),pt(-.244,-.36),pt(-.797,-.154)];
+    }
     return [[x-r,y,0],[x-r*.716,y,r*.177],[x+(fold?.166*d*r:0),y,r*.388],
       [x+r*.72,y,r*.174],[x+r,y,0],[x+r*.72,y,-r*.174],
       [x+(fold?.166*d*r:0),y,-r*.388],[x-r*.716,y,-r*.177]];
   };
-  const hues=[p.shine,p.c,p.shadow,fold?p.shadow:p.shine,fold?p.c:p.shine,p.c,p.shadow,p.shine];
+  const bevels=[p.shine,p.c,tint(p.c,1.24),p.shadow,tint(p.c,.68),p.shine,tint(p.c,1.18),tint(p.c,.854),p.shine];
+  const hues=fuller?[...bevels,...bevels]:[p.shine,p.c,p.shadow,fold?p.shadow:p.shine,fold?p.c:p.shine,p.c,p.shadow,p.shine];
   let prev=section(.018);
   for(let i=1;i<=segments;i++){
     const f=.018+(end-.018)*i/segments;
     const row=section(f);
-    for(let j=0;j<8;j++){
-      const k=(j+1)%8;
+    for(let j=0;j<row.length;j++){
+      const k=(j+1)%row.length;
       m.quad(prev[j],prev[k],row[k],row[j],hues[j]);
     }
     // Flute beside the spine runs along the real curvature on both faces.
-    if(i<segments-1&&!small&&!kris)for(const side of [1,7]){
+    if(i<segments-1&&!small&&!kris&&!fuller)for(const side of [1,7]){
       const a=prev[side],b=row[side];
       m.rod(...a,...b,.0026,side===1?p.shine:p.edge,5);
     }
-    if(p.rank>1&&i<segments-1&&!kris)for(const side of [2,6]){
+    if(p.rank>1&&i<segments-1&&!kris)for(const side of fuller?[4,13]:[2,6]){
       const a=prev[side],b=row[side];
       m.rod(...a,...b,small?.0038:.005,p.rank>3?p.gem:p.edge,4);
     }
     prev=row;
   }
   const point=[bend(1)+(katana?.024*d:0),tip,0];
-  for(let j=0;j<8;j++)m.tri(prev[j],prev[(j+1)%8],point,j%2?hues[j]:p.shine);
+  for(let j=0;j<prev.length;j++)m.tri(prev[j],prev[(j+1)%prev.length],point,fuller?hues[j]:j%2?hues[j]:p.shine);
+  if(fuller)for(const side of sides){
+    m.group(0,h+.101,side*.029,side<0?Math.PI:0,()=>{
+      m.ellipsoid(0,0,0,.047,.058,.012,p.edge,14,5);
+      m.ellipsoid(0,0,.007,.041,.049,.011,p.shadow,14,5);
+      inlay(m,0,.001,.018,.031,p);
+    });
+  }
 
   // Tang, cord-wrapped grip, flared pommel, and complete hilt from both sides.
   const grip=h-b;
@@ -92,6 +113,12 @@ function steelwork(m,id,d,p){
   for(const side of sides){
     m.sweep([[0,h,0,.054,p.edge],[w*.6*side,h+.013,0,.036],
       [w*side,h+uplift*.615,0,.032],[w*1.139*side,h+uplift,0,.008]],7);
+    if(fuller){
+      m.group(side*w,h+uplift*.613,0,0,()=>{
+        m.lathe([[-.034,.02,.022,p.shadow],[-.024,.036,.037,p.shine],
+          [-.012,.038,.039,p.edge],[.016,.035,.034,p.c],[.031,.024,.022,p.edge],[.039,0,0]],10,true);
+      },1,0,-side*1.07);
+    }
     if(p.rank>=3||p.base==='seraph_blade'){
       for(let i=0;i<(p.mark==='wings'?4:2);i++){
         petal(m,w*.559*side+i*.022*side,h+.02,.003,.03,(.127-i*.02)*(small?.67:1),i%2?p.shine:p.edge,-side*.487);

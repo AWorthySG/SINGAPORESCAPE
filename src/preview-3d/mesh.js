@@ -11,6 +11,22 @@ function ring(n) {
 }
 const identity = [1,0,0, 0,1,0, 0,0,1, 0,0,0];
 
+// Derivatives along the meridian of an elliptical, offset profile. Use
+// arc length so the tiny rolled edge of a cuff is not flattened by a long
+// sleeve above it. Offset muzzles, curved footwear and asymmetric hems all
+// have different slopes at the front, back and sides of the same ring.
+function profileSlopes(rows) {
+  const spans=[];
+  for(let i=1;i<rows.length;i++){
+    const a=rows[i-1],b=rows[i];
+    const dy=b[0]-a[0],dw=b[1]-a[1],dd=b[2]-a[2];
+    const z=(b[4]||0)-(a[4]||0),dip=(b[5]||0)-(a[5]||0),x=(b[6]||0)-(a[6]||0);
+    const scale=1/(Math.sqrt(dy*dy+.5*(dw*dw+dd*dd)+x*x+z*z+dip*dip*.25)||1);
+    spans.push([dy*scale,dw*scale,dd*scale,z*scale,dip*scale,x*scale]);
+  }
+  return spans;
+}
+
 export class Mesh {
   constructor() {
     this.data = new Float32Array(9 * 8192);
@@ -22,6 +38,14 @@ export class Mesh {
     this.marked=false;this.material=0;this.swatches=null;this.site=null;
   }
   get litBuffer(){return paintedStream(this);}
+  // A borrowed view for immediate append, including the material channel.
+  // The plain buffer is still suitable for position-only uploads. Retained
+  // models use copy() so the source mesh can be reused or released.
+  get modelView(){
+    const view=this.buffer;
+    if(this.marked)view.surfaces=this.surfaces.subarray(0,this.count);
+    return view;
+  }
   copy(){
     const d=this.buffer.slice();
     if(this.marked)d.surfaces=this.surfaces.slice(0,this.count);
@@ -133,6 +157,14 @@ export class Mesh {
       if (!r[1]) return i===0?-Math.PI/2:Math.PI/2;
       return Math.abs(a-b)<1.1?(a+b)*.5:null;
     });
+    const spans=this.coarse!==2&&this.material&&rows.some(r=>r[4]||r[5]||r[6]||r[1]!==r[2])
+      ?profileSlopes(rows):null;
+    const tangent=(k,j)=>{
+      if(!spans)return null;
+      if(!smooth||centres[k]==null||!k||k>=edge.length)return spans[j];
+      const p=spans[k-1],q=spans[k];
+      return [p[0]+q[0],p[1]+q[1],p[2]+q[2],p[3]+q[3],p[4]+q[4],p[5]+q[5]];
+    };
     let colour=rows[0][3];
     for (let j=0;j<edge.length;j++) {
       const lo=rows[j],hi=rows[j+1];
@@ -141,11 +173,24 @@ export class Mesh {
       const a=smooth?centres[j]??edge[j]:edge[j],b=smooth?centres[j+1]??edge[j]:edge[j];
       const upper=gradient&&hi[3]!=null?(this.paint?.(hi[3])?.mid??hi[3]):band;
       const sa=Math.sin(a),ca=Math.cos(a),sb=b===a?sa:Math.sin(b),cb=b===a?ca:Math.cos(b);
+      const first=tangent(j,j),last=tangent(j+1,j);
       const point=(k,i)=>{
         const row=rows[k],rx=row[1],rz=row[2],v=around[i],c=k===j?ca:cb;
-        const dip=row[5]?row[5]*Math.max(0,1-Math.min(i,n-i)*4/n):0;
-        this.vertex((row[6]??0)+rx*v[0],row[0]-dip,(row[4]??0)+rz*v[1],
-          v[0]*c,k===j?sa:sb,v[1]*c*(rz?rx/rz:1),k===j?band:upper);
+        const t=k===j?first:last,front=(row[5]||t?.[4])?Math.max(0,1-Math.min(i,n-i)*4/n):0;
+        const dip=(row[5]||0)*front;
+        let nx=v[0]*c,ny=k===j?sa:sb,nz=v[1]*c*(rz?rx/rz:1);
+        if(t&&rx&&rz){
+          const ux=rx*v[1],uz=-rz*v[0];
+          const uy=front>0&&front<1&&dip?row[5]*(i<n/2?.63662:-.63662):0;
+          const vx=t[5]+t[1]*v[0],vy=t[0]-t[4]*front,vz=t[3]+t[2]*v[1];
+          const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
+          const len=x*x+y*y+z*z;
+          if(len>1e-16){
+            const inv=1/Math.sqrt(len);
+            nx=x*inv;ny=y*inv;nz=z*inv;
+          }
+        }
+        this.vertex((row[6]??0)+rx*v[0],row[0]-dip,(row[4]??0)+rz*v[1],nx,ny,nz,k===j?band:upper);
       };
       for (let i=0;i<n;i++) {
         if (lo[1]) { point(j,i); point(j,i+1); point(j+1,i+1); }
@@ -183,7 +228,7 @@ export class Mesh {
     const around=ring(n),size=around.length*6;
     if(!this.strip||this.strip.length<size*2)this.strip=new Float64Array(size*2);
     const band=this.strip;
-    let a=1,b=0,c=0,prev=0,colour=rows[0][4];
+    let a=1,b=0,c=0,prev=0,colour=rows[0][4],tx=0,ty=0,tz=0;
     for(let i=0;i<rows.length;i++) {
       const [x,y,z,r]=rows[i];
       const p=rows[i-1]||rows[i],q=rows[i+1]||rows[i];
@@ -192,6 +237,16 @@ export class Mesh {
       const len=Math.hypot(dx,dy,dz)||1;
       const u=dx/len,v=dy/len,w=dz/len;
       let l=a*u+b*v+c*w;
+      // Parallel transport the previous cross section through the minimum
+      // rotation between tangents. Projection alone could roll a wrist or
+      // flip a horn seam when its path turned through a right angle.
+      const sum=1+tx*u+ty*v+tz*w;
+      if(i&&sum>.00001&&this.material){
+        const k=l/sum;
+        a-=k*(tx+u);b-=k*(ty+v);c-=k*(tz+w);
+        l=a*u+b*v+c*w;
+      }
+      tx=u;ty=v;tz=w;
       if(Math.abs(l)>.998) {
         a=0;b=Math.abs(v)<.8?1:0;c=1-b;
         l=b*v+c*w;

@@ -1,3 +1,4 @@
+import { contactLight } from '../preview-3d/contactLight.js';
 import { Painter, bindMesh } from '../preview-3d/paint.js';
 import { Software } from './software.js';
 
@@ -22,6 +23,7 @@ export function makePainter(fallback) {
       const weight=Math.min(3.3,Math.max(1,cam.height*.00273));
       program.draw(cam,0,first,0);
       program.draw(cam,first,after-first,s.edge??weight);
+      contactLight(gl,cam,stream,after);
       program.draw(cam,after,m.count-after,0);
       return canvas;
     }};

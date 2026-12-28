@@ -1,4 +1,6 @@
 import {gold,brass,jute,cedar,wood,teak,red,pearl,ink,ocean,slate,jade,leaf,bead,blossom,loop,sides,shade} from './details.js';
+import {surface,finish as F} from '../../preview-3d/surfaces.js';
+import {piping} from '../../preview-3d/modelling.js';
 
 // A few characteristic objects placed along the near edge of each table.
 // Every set also reads from the street behind the shop.
@@ -40,18 +42,33 @@ function kettle(m,x,y,z,coffee){
 export function kopitiam(m,coffee,lod){
   for(let i=-1;i<=1;i++){
     const x=i*.301;
-    m.frustum(x,1.018,-.159,.119,.117,.227,coffee?teak:shade(wood,.77),10);
-    m.frustum(x,1.143,-.159,.124,.122,.038,gold,10);
+    surface(m,F.glaze,()=>m.frustum(x,1.018,-.159,.119,.117,.227,coffee?teak:shade(wood,.77),lod?10:18));
+    surface(m,F.bronze,()=>{
+      m.frustum(x,1.143,-.159,.124,.122,.038,gold,lod?10:21);
+      if(!lod){
+        m.frustum(x,1.163,-.159,.088,.068,.011,brass,18);
+        m.ellipsoid(x,1.18,-.159,.027,.024,.027,gold,7,4);
+      }
+    });
     m.box(x,1.021,-.04,.152,.107,.026,coffee?0xf9b65c:0xffedb9);
     if(!lod)leaf(m,x-.037,1.007,-.024,1.441,.098,coffee?teak:jade,.443);
   }
-  if(coffee)kopiSock(m,lod);
-  else kettle(m,-.34,.591,.176,false);
+  surface(m,coffee?F.metal:F.bronze,()=>coffee?kopiSock(m,lod):kettle(m,-.34,.591,.176,false));
   for(const d of sides){
     const x=.245+d*.131;
-    m.frustum(x,.602,.201,.136,.132,.03,pearl,10);
-    m.frustum(x,.701,.19,.098,.104,.017,coffee?red:jade,10);
-    if(coffee)loop(m,x+.097,.671,.208,.039,.039,.012,pearl,9);
+    surface(m,F.glaze,()=>{
+      m.frustum(x,.602,.201,.136,.132,.03,pearl,lod?10:21);
+      m.frustum(x,.701,.19,.098,.104,.017,coffee?red:jade,lod?10:21);
+      if(coffee)piping(m,t=>[x+.082+.061*Math.sin(Math.PI*t),.67+.035*Math.cos(Math.PI*t),.2],10,.011,pearl);
+      if(!lod){
+        m.frustum(x,.614,.198,.134,.141,.012,coffee?red:jade,22);
+        // A hand-painted pair of buds sits below the stripe on the cup.
+        for(const d of sides){
+          m.ellipsoid(x+.016*d,.667,.273,.019,.012,.006,jade,7,4);
+          m.ellipsoid(x+.009*d,.677,.281,.011,.013,.006,coffee?red:gold,7,4);
+        }
+      }
+    });
   }
   if(lod)return;
   if(!coffee)for(let i=0;i<7;i++)leaf(m,.396,1.147,-.143,i*.9,.177+(i%3)*.027,jade,.731+.072*i);
@@ -115,11 +132,18 @@ function kopiSock(m,lod){
       [-.183,.218,.047,.032,slate],[-.227,.264,.053,.038,0xd0dde5]],7);
     loop(m,.14,.143,0,.072,.098,.018,ink,12);
     m.group(0,.334,0,-.416,()=>{
-      m.lathe([[-.133,.029,.036,teak],[-.069,.062,.063,wood],
+      surface(m,F.cloth,()=>m.lathe([[-.133,.029,.036,teak],[-.069,.062,.063,wood],
         [.043,.107,.098,0xd8b481],[.092,.121,.119,jute],
-        [.109,.128,.124,pearl],[.111,.102,.101,0x6b3b29],[.082,0,0,teak]],14,true);
+        [.109,.128,.124,pearl],[.111,.102,.101,0x6b3b29],[.082,0,0,teak]],14,true,true));
+      if(!lod)surface(m,F.cloth,()=>{
+        for(let i=0;i<13;i++){
+          const a=i*Math.PI*2/13;
+          piping(m,t=>[(.068+.052*t)*Math.sin(a+.087*t),-.051+.138*t,
+            (.068+.049*t)*Math.cos(a+.087*t)],4,t=>.0037*t,0xd1ae78,3);
+        }
+      });
       m.rod(.087,.099,0,.211,.103,0,.014,slate,7);
-      m.rod(.206,.103,0,.365,.106,0,.023,wood,7);
+      surface(m,F.wood,()=>m.rod(.206,.103,0,.365,.106,0,.023,wood,7));
     },1,.084,.276);
     if(!lod)for(const d of sides)m.rod(d*.097,.038,.084,d*.083,.233,.092,.007,pearl,4);
   });

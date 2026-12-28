@@ -3,6 +3,7 @@
 import { blade, whorl, leaflet } from '../../botany.js';
 import { mix } from '../../carpentry.js';
 import { finish as F,surface } from '../../surfaces.js';
+import {spray} from './newGrowth.js';
 
 export const tau=2*Math.PI;
 export const polar=(a,r,y)=>[Math.sin(a)*r,y,Math.cos(a)*r];
@@ -160,7 +161,9 @@ function flush(m,t,r,h,seed,top,lod){
       m.tri([0,.158*h,0],[x+edge[0],y,z+edge[2]],[x-edge[0],y,z-edge[2]],c[1]);
       m.group(...where,a+.419*u-.196,()=>{
         const len=r*(.359+.163*u);
-        if(small||mangrove||lod){
+        if(!lod&&(j%2===0||v>.7)){
+          spray(m,c,len*(mangrove?.967:1.091),seed+j);
+        }else if(small||mangrove||lod){
           whorl(m,c,len*(lod?1.066:1.118),lod?4:small?7:5,-.178,seed+j,lod?2:3);
         }else{
           for(let k=-1;k<=1;k++){
@@ -170,7 +173,7 @@ function flush(m,t,r,h,seed,top,lod){
             });
           }
         }
-      },1,1.421-.841*v+.161*Math.sin(a*3),.411*(u-.5));
+      },1,(lod?1.421:1.118)-.841*v+.233*Math.sin(a*3),.619*(u-.5));
     }
   });
 }
@@ -183,19 +186,22 @@ export function foliage(m,t,i,r,h,lod,top=false){
     m.group(0,h*.219,0,seed,()=>frill(m,p,r*1.16,lod?7:12,-.524,spin,!lod));
     if(!lod)m.group(0,h*.564,0,seed+.217,()=>frill(m,[p[0],p[2],p[3],p[3],p[4]],r*.928,8,-.16,spin,true));
   }else{
-    crown(m,p,r*(lod?.921:.796),h*(lod?.949:.786),seed,lod);
+    crown(m,p,r*(lod?.921:.704),h*(lod?.949:.737),seed,lod);
     if(!lod)for(let j=0;j<(top?7:5);j++){
       const a=top?j*tau/7:((j-2)*.769)+.238*Math.sin(seed*3+j);
       const high=Math.sin(j*2.587+seed*3.14);
       const where=polar(a,r*(.54-.076*high),h*(.136+.359*high));
-      const lr=r*(.321+.064*Math.cos(seed+j));
+      const lr=r*(.292+.088*Math.cos(seed+j));
       m.group(...where,a,()=>crown(m,p,lr,h*(.376+.095*high),seed*.74+j,true));
     }
     flush(m,t,r,h,seed,top,lod);
     const tint=t.id==='tree'?sun:p;
     m.group(.07*r,h*(lod?.911:.769),0,seed,()=>whorl(m,tint,r*.696,lod?6:8,-.279,seed,lod?2:4));
-    if(top&&!lod)for(const s of pair)m.group(s*r*.302,h*.677,s*r*.262,s,
-      ()=>whorl(m,tint,r*.428,7,-.274,seed+s,3),1,s*.431,-s*.42);
+    if(top&&!lod)for(let j=0;j<5;j++){
+      const angle=seed+j*tau/5;
+      m.group(...polar(angle,r*.32,h*.713),angle,()=>
+        spray(m,tint,r*(.432+.081*Math.cos(angle)),seed+j),1,-.161+.147*Math.cos(j),.267*Math.sin(angle));
+    }
   }
   clusters(m,t,i,r,h,lod,top);
 }

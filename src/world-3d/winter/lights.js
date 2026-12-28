@@ -14,7 +14,7 @@ function scene(m,h){
   if(!model)return;
   const mesh=new Mesh();
   creature(mesh,model,actor,.407,0,0,0);
-  const data=mesh.buffer;
+  const data=mesh.modelView;
   if(!data.length)return;
   let x0=Infinity,y0=x0,z0=x0,x1=-x0,y1=x1,z1=x1;
   for(let j=0;j<data.length;j+=9){

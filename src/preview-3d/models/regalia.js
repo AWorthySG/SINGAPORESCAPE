@@ -1,3 +1,4 @@
+import {faulds} from './armourDetail.js';
 import {bead,gold,brass,gleam,ink,leather,pearl,sides,silver,steel,stroke} from './figure.js';
 
 // Screen-facing ornamentation is avoided. Every part has an edge and a
@@ -89,6 +90,7 @@ function protection(m,id,[dark,main,edge]) {
 function cuirass(m,id,[shade,cloth,edge]) {
   const sword=id==='swordsman',knight=id==='knight',arena=id==='gladiator';
   const trim=sword?0x732230:arena?gold:edge;
+  if(!m.coarse)faulds(m,cloth,shade,trim);
   for(const d of sides){
     if(sword){
       // Convex front clasps on the scarf cover the hinge at each shoulder.
@@ -104,7 +106,7 @@ function cuirass(m,id,[shade,cloth,edge]) {
       piping(m,d,[[1.11,.784,.014],[.867,.752,.017],[.597,.693,.022],[.27,.632,.031],[0,.598,.047]],trim,.021,shade);
       if(knight||arena)piping(m,d,[[1.018,.401,.015],[.692,.43,.021],[.402,.482,.024],[.154,.549,.045]],trim,.017,shade);
     } else piping(m,d,[[.51,.744,.031],[.272,.684,.023],[0,.649,.038]],0xf85943,.01,shade);
-    if(!arena)piping(m,d,[[1.11,.318,.032],[.719,.303,.04],[.362,.264,.063],[0,.227,.091]],trim,.013,shade);
+    if(!arena&&m.coarse)piping(m,d,[[1.11,.318,.032],[.719,.303,.04],[.362,.264,.063],[0,.227,.091]],trim,.013,shade);
   }
   if(knight)m.group(0,.573,.476,0,()=>escutcheon(m,0x094e9d,gold));
   if(arena){

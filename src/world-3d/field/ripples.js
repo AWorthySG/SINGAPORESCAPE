@@ -1,6 +1,7 @@
 import { mix } from '../../preview-3d/carpentry.js';
 import { surface,finish as F } from '../../preview-3d/surfaces.js';
-import { tau,pearl,ink,wood,cedar,jute,red,slate,gold } from './details.js';
+import {piping} from '../../preview-3d/modelling.js';
+import { tau,pearl,ink,wood,cedar,jute,red,slate,gold,silver } from './details.js';
 
 // Curled rims break and taper around the fish, leaving the moving
 // rings and the centre of the fishing spot visible through the gaps.
@@ -45,7 +46,15 @@ export function bobber(m,x,z,y,lod){
       const path=Array.from({length:15},(_,i)=>[.106*Math.sin(i*tau/14),.009,.096*Math.cos(i*tau/14),.009,0xc5f6df]);
       m.sweep(path,4);
     }
-    m.sweep([[0,.167,0,.005,ink],[.008,.313,0,.005,slate],[0,y-.01,0,.005,ink]],4);
+    if(lod)m.sweep([[0,.167,0,.005,ink],[.008,.313,0,.005,slate],[0,y-.01,0,.005,ink]],4);
+    else {
+      surface(m,F.zinc,()=>{
+        piping(m,t=>[.009*Math.sin(t*tau),.179+.01*Math.cos(t*tau),0],10,.003,silver,5);
+        piping(m,t=>[.018*Math.sin(t*3.14159),.182+(y-.192)*t,.009*Math.sin(t*3.14159)],
+          7,.0037,ink,5);
+      });
+      surface(m,F.glaze,()=>piping(m,t=>[.07*Math.cos(t*tau),.069,.07*Math.sin(t*tau)],16,.0036,0xb72320,5));
+    }
   });
 }
 

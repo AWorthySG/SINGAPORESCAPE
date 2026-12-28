@@ -5,6 +5,8 @@ import { canvasShade, courses, facing, windowLight } from '../../preview-3d/carp
 import { basket } from '../ports/trade.js';
 import { SUPERMARKETS } from '../../data/supermarkets.js';
 import { letters } from './letters.js';
+import {surface,finish,illuminated} from '../../preview-3d/surfaces.js';
+import {landscape} from '../../preview-3d/landscape.js';
 
 const teal=0x258681,sky=0x95d6df;
 const shops={
@@ -30,20 +32,37 @@ function groceries(m,x,y,z,j,lod) {
   for(let k=0;k<3;k++){
     const ty=y+.235*k;
     m.box(x,ty,z+.061,.765,.05,.334,cream);
+    if(!lod){
+      m.box(x,ty-.012,z+.239,.737,.031,.011,0x574331);
+      for(const d of [-1,0,1])facing(m,x+.204*d,ty-.01,z+.249,.082,.023,0xffe16e);
+    }
     for(let i=-1;i<=1;i++){
       const c=[red,gold,0x9bcc51,0x3697bf,white][(j+k*8+1+i)%5];
-      if(!lod&&k===2){
-        m.frustum(x+i*.198,ty+.093,z+.152,.063,.065,.144,c,7);
-        m.frustum(x+i*.198,ty+.186,z+.152,.036,.031,.063,white,7);
-      } else m.box(x+i*.222,ty+.117,z+.128,.173,.14,.144,c);
+      if(lod)m.box(x+i*.222,ty+.117,z+.128,.173,.14,.144,c);
+      else if(k===2)surface(m,finish.glaze,()=>m.group(x+i*.198,ty,z+.168,0,()=>{
+        m.lathe([[.026,0,0,c],[.03,.059,.059,c],[.083,.068,.068,c],
+          [.092,.067,.067,cream],[.121,.066,.066,cream],[.128,.066,.066,c],
+          [.162,.051,.051,c],[.173,.027,.027,c],[.18,.03,.03,white],[.205,.031,.031,white],
+          [.207,0,0,white]],8,true);
+      }));
+      else{
+        m.block(x+i*.222,ty+.117,z+.148,.163,.154,.142,c,.013);
+        facing(m,x+i*.222,ty+.124,z+.222,.12,.044,k?cream:0xffbf47);
+        facing(m,x+i*.222,ty+.124,z+.224,.072,.012,k?navy:teak);
+      }
     }
   }
 }
 function grocer(m,chain,lod) {
   for(const s of sides) {
     m.box(.322*s,.729,.552,.071,1.126,.123,steel);
-    windowLight(m,.142*s,.693,.635,.261,.894,0x408595);
-    if(!lod)facing(m,.142*s,.655,.64,.261,.031,cream);
+    windowLight(m,.142*s,.693,.635,.261,.894,0x408595,true,true);
+    if(!lod){
+      facing(m,.142*s,.655,.64,.261,.031,cream);
+      m.box(.142*s,1.106,.661,.265,.061,.082,navy);
+      surface(m,illuminated.lamp,()=>m.box(.142*s,1.081,.703,.183,.013,.013,0xffe5a5));
+      m.rod(.302*s,.201,.689,.302*s,1.138,.689,.012,steel,6);
+    }
     m.rod(.065*s,.542,.653,.065*s,.86,.653,.019,white,6);
     groceries(m,.802*s,.329,.557,s+1,lod);
     const crate=chain==='coldstorage'?0xa14059:chain==='giant'?0xa8c436:chain==='shengsiong'?0xff8131:0xe74226;
@@ -73,11 +92,17 @@ function grocer(m,chain,lod) {
     courses(m,0,0,[[2.116,2.939,1.461,.121,market?0xf29e33:sky],[2.189,2.98,1.47,.14,white],
       [2.234,2.956,1.477,.14,steel]]);
     if(!lod)for(const k of sides){
+      m.box(1.356*k,2.257,0,.035,.061,1.309,cream);
+      m.box(0,2.253,.655*k,2.741,.053,.041,white);
+      m.box(1.296*k,1.991,.649,.037,.371,.078,market?red:sky);
       m.block(.83*k,2.283,-.301,.488,.112,.442,cream,.037);
       m.frustum(.83*k,2.346,-.301,.153,.153,.03,slate,12);
       for(let j=-3;j<=3;j++)m.box(.83*k+.032*j,2.363,-.301,.011,.015,.281,steel);
     }
-    if(!lod)m.box(.819,.165,.98,.942,.019,.133,steel);
+    if(!lod){
+      m.box(.819,.165,.98,.942,.019,.133,steel);
+      for(let i=-4;i<=4;i++)m.box(.819+i*.094,.176,.98,.018,.006,.119,navy);
+    }
   }
 }
 
@@ -166,19 +191,19 @@ export function shopModel(o,lod) {
       canvasShade(m,0,1.333,.642,2.8,.409,.136,13,c,cream,lod);
       if(chain==='shengsiong'){
         m.block(1.011,2.049,.651,.663,.286,.127,red,.068);
-        letters(m,1.011,2.051,.72,.507,.151,'24H',white);
+        surface(m,illuminated.sign,()=>letters(m,1.011,2.051,.72,.507,.151,'24H',white));
       }
       if(chain==='mrbean')for(const s of sides)m.ellipsoid(.992+.068*s,1.866,.814,.086,.121,.041,jade,7,5);
       if(chain==='oldchangkee')m.ellipsoid(0,1.899,.706,.444,.14,.13,gold,11,6);
     }
     m.box(0,1.322,.788,2.904,.045,.346,frame);
     const label=chain==='yakun'?'YA KUN':name.toUpperCase().replace('’',"'");
-    if(!lod)letters(m,0,1.555,.992,2.494,.264,label,txt);
+    if(!lod)surface(m,illuminated.sign,()=>letters(m,0,1.555,.992,2.494,.264,label,txt));
     else m.box(0,1.55,.993,1.434,.068,.021,txt);
     if(!lod)for(const s of sides){
       plantPot(m,s*1.294,.148,.955,.148,wood);
       rosette(m,1.294*s,.346,.954,.172,jade,7,.986);
     }
   };
-  return [build,3.105*scale,h*scale,scale,o.objId+'/'+Number(lod)];
+  return [m=>landscape(m,'town',()=>build(m)),3.105*scale,h*scale,scale,o.objId+'/'+Number(lod)];
 }

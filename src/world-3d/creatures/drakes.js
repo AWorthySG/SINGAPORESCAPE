@@ -1,5 +1,6 @@
 import { eye, cheek, pearl, dark, gold, sides, shade } from './shapes.js';
 import { bead, badge, gleam } from '../../preview-3d/models/figure.js';
+import {scales,web} from './hide.js';
 
 // Curved finger bones carry the whole wing membrane through the fold.
 // The leading edge drives each stroke, with a slight lag at the tips.
@@ -12,9 +13,12 @@ export function sails(m,p,r,c,k,feathers=false) {
     for(let i=0;i<3;i++){
       const a=ribs[i],b=ribs[i+1];
       const edge=[(a[0]+b[0])*.5,(a[1]+b[1])*.5+.042,(a[2]+b[2])*.5+.034];
-      m.tri(joint,a,edge,i%2?c:shade(c,1.193));
-      m.tri(joint,b,edge,c);
-      m.rod(...joint,...a,.016,k,5);
+      if(!m.coarse)web(m,d,joint,a,b,c,k,lift);
+      else {
+        m.tri(joint,a,edge,i%2?c:shade(c,1.193));
+        m.tri(joint,b,edge,c);
+        m.rod(...joint,...a,.016,k,5);
+      }
       if (feathers) m.group(...a,0,()=>m.ellipsoid(0,0,0,.064,.037,.193,k,7,4),1,-.33);
     }
     m.tri(start,joint,ribs[0],shade(c,.829));
@@ -32,6 +36,7 @@ function muzzle(m,p,c,k,mer) {
     },1,-.671,-a);
   }
   m.ellipsoid(0,0,.054,.264,.224,.244,c,10,7);
+  if(!mer&&!comet&&!beard)m.group(0,0,.054,0,()=>scales(m,.264,.224,.244,c,5));
   const nose=mer?.224:.26;
   m.ellipsoid(0,-.079,nose,.184,.127,.155,k,9,5);
   if(!mer)m.ellipsoid(0,-.156-.074*hit,.256,.151,.053,.138,pearl,8,5);
@@ -40,7 +45,7 @@ function muzzle(m,p,c,k,mer) {
     if(!mer) {
       m.sweep([[.143*d,.121,0,.068,k],[.191*d,.259,-.08,.049,0xffd684],[.211*d,.296,-.229,.005,gold]],7);
       m.frustum(.092*d,-.164,.343,0,.028,.112,pearl,5);
-      eye(m,.14*d,.044,.244,.053,!comet);
+      eye(m,.14*d,.044,.244,.053,!comet,comet?0x613962:0xb3782a);
       bead(m,.081*d,-.038,.389,.014,dark);
       m.ellipsoid(.229*d,.031,-.037,.092,.087,.149,k,8,5);
     } else {
@@ -115,6 +120,7 @@ export function drake(m,p) {
         [tx-.185+d*.087,.563+i*.059,-.509,.033],[tx-.194+d*.201,.59+lift*.05,-.448,.001]],7);
     }
     m.ellipsoid(0,.351,-.031,.286,.29,.383,c,11,6);
+    if(!mer)m.group(0,.351,-.031,0,()=>scales(m,.286,.29,.383,c));
     m.ellipsoid(0,.273,.164,.216,.222,.22,k,9,6);
     for(const d of sides) for(const v of sides) {
       if(mer&&v<0) continue;
@@ -125,7 +131,11 @@ export function drake(m,p) {
     }
     if(kiln||ash||storm||forest||rift) for(let i=0;i<6;i++) {
       const r=i*.117;
-      m.frustum(0,.633-r*.454,.016-r,.114,.015,.223,ash?0x342538:kiln?i%2?0x893133:gold:k,6);
+      const plate=ash?0x342538:kiln?i%2?0x893133:gold:k;
+      const root=.592-r*.454;
+      if(m.coarse)m.frustum(0,.633-r*.454,.016-r,.114,.015,.223,plate,6);
+      else m.curve([[0,root-.061,.016-r,.091,shade(plate,.721)],[0,root+.037,-.001-r,.077,plate],
+        [0,root+.118,-.069-r,.033,shade(plate,1.224)],[0,root+.166,-.131-r,.001,pearl]],9);
     }
 
     m.group(0,.641+.029*swish-hit*.152,.27+.166*hit,swish*.127,()=>muzzle(m,p,c,k,mer),1,hit*.171);

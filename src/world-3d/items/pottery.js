@@ -68,7 +68,7 @@ function belly(m,form,h,profile,rows) {
     const slope=(u-w)/(high-low);
     return [w+slope*(v-low),slope];
   };
-  const a0=stamp.buffer;
+  const a0=stamp.modelView;
   const rMid=section(y)[0];
   for(let i=0;i<a0.length;i+=9){
     const x=a0[i]*r,z=a0[i+2]*r,v=y+a0[i+1]*r;

@@ -1,5 +1,6 @@
 import {crown,frill,lance,pair,polar,tau} from './foliage.js';
 import {bough} from './timber.js';
+import {spray} from './newGrowth.js';
 
 import { blade,whorl } from '../../botany.js';
 import { surface,finish as F } from '../../surfaces.js';
@@ -19,7 +20,7 @@ function weep(m,p,seed,len,reach,x,width,lod) {
   const green=[p[2],p[3],p[3],p[2],p[2],p[2],p[1],p[1],p[1],p[1],p[0]];
   const rows=Array.from({length:n+1},(_,j)=>{
     const t=j/n;
-    return [...pt(t),width*(.512+.428*Math.sin(t*4.61)-.079*t),green[Math.round(t*10)]];
+    return [...pt(t),width*(lod?.512:.316)*Math.max(.052,1+.803*Math.sin(t*4.61)-.14*t),green[Math.round(t*10)]];
   });
   m.sweep(rows,lod?4:5,true);
   for(let k=1;k<n;k++){
@@ -31,9 +32,9 @@ function weep(m,p,seed,len,reach,x,width,lod) {
       const shade=d===2?p[d]:mix(p[0],p[1],.631+.235*bend);
       const light=t<.41?p[4]:t<.64?p[3]:p[2];
       m.group(a+s*.24*w,b,c+w*.19,.472*s+.241*bend,()=>{
-        blade(m,width*(lod?.768:.606),.024,Math.max(.044,h-c+width*.629),
-          v-b-leafLen*.626,s>0?shade:p[d],light,s*(w*.731+Math.abs(u-a)),lod?2:3);
-      },1,.054,.087*bend);
+        blade(m,width*(lod?.768:.41+.131*bend),.022,Math.max(.034,h-c+width*.611),
+          v-b-leafLen*(.811+s*.114*flank),s>0?shade:p[d],light,s*(w*1.41+Math.abs(u-a)),lod?2:4);
+      },1,.074+.167*flank,.212*bend);
     }
   }
 }
@@ -54,16 +55,18 @@ export function willow(m,t,lod) {
         const reach=r*(.551-.082*k*k);
         surface(m,F.foliage,()=>weep(m,p,i*3.25+j,.224+length,reach,.293*k,width,lod));
       }
-      m.group(0,h*.091,0,a,()=>whorl(m,[p[1],p[2],p[3],p[3],p[4]],r*.457,lod?4:9,-.501,i));
+      const young=[p[1],p[2],p[3],p[3],p[4]];
+      m.group(0,h*.091,0,a,()=>whorl(m,young,r*.391,lod?4:6,-.501,i));
+      if(!lod)for(const k of pair)m.group(.119*k,h*.108,0,.941*k,
+        ()=>spray(m,young,.378+.073*Math.cos(a),i+k,true),1,.293+.222*Math.sin(a),k*.311);
     });
   }
   m.group(t.sway*.436,h*.826,0,spin,()=>{
     crown(m,p,r*.463,h*.132,spin,lod);
     for(let i=0;i<(lod?6:12);i++)m.group(0,h*.124,0,i*tau/(lod?6:12),()=>{
-      blade(m,.153,.106,.641,-.333-.081*Math.cos(i*7.317),p[1],p[i%3?4:3],.137*Math.cos(i),lod?3:7,!lod);
-      if(!lod)for(const k of pair)m.group(k*.068,.027,.234,k*.347,()=>{
-        blade(m,.076,.063,.431,-.311,p[1],p[3],.097*k,4);
-      });
+      const q=Math.cos(i*7.317);
+      if(lod||i%3===0)blade(m,.113,.086,.569,-.318-.091*q,p[1],p[i%3?4:3],.137*Math.cos(i),lod?3:5,!lod);
+      if(!lod)m.group(.041*q,0,.061,.241*q,()=>spray(m,p,.457+.108*q,i+spin,true),1,.422+.18*q,.32*q);
     });
   });
 }

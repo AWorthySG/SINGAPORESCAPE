@@ -1,4 +1,6 @@
 import {shade,teak,wood,sides,tau,stroke,seedOf} from './materials.js';
+import {finish,surface} from '../../preview-3d/surfaces.js';
+import {piping} from '../../preview-3d/modelling.js';
 
 // Husk colour, aril colour, crown radius, length, spike length, spines
 // per row on each half, taper, and the number of large arils in a chamber.
@@ -14,9 +16,20 @@ const fruit={
 };
 
 function stalk(m,h,z){
-  m.curve([[0,h-.035,z,.053,teak],[-.015,h+.051,z,.045,wood],
-    [.024,h+.125,z,.036],[.032,h+.176,z,.046,teak],[.033,h+.182,z,.038,0xe0af67]],9);
-  m.ellipsoid(.034,h+.181,z,.035,.006,.033,0xffd490,8,3);
+  surface(m,finish.bark,()=>{
+    m.curve([[0,h-.035,z,.053,teak],[-.015,h+.051,z,.045,wood],
+      [.024,h+.125,z,.036],[.032,h+.176,z,.046,teak],[.033,h+.182,z,.038,0xe0af67]],11);
+    if(!m.coarse)for(let j=0;j<8;j++){
+      const a=j*tau/8,s=Math.sin(a),c=Math.cos(a);
+      m.sweep([[.072*s,h-.021,z+.072*c,.012,teak],[-.011+.049*s,h+.026,z+.049*c,.009,wood],
+        [-.015+.044*s,h+.057,z+.044*c,.006,j%2?0xb07632:teak],
+        [.022+.037*s,h+.128,z+.037*c,.001,teak]],5);
+    }
+  });
+  surface(m,finish.wood,()=>{
+    m.ellipsoid(.034,h+.181,z,.035,.006,.033,0xffd490,12,4);
+    if(!m.coarse)piping(m,t=>[.033+.023*Math.sin(t*tau),h+.186,z+.021*Math.cos(t*tau)],12,.0018,0xce803e,4);
+  });
 }
 function navel(m,id,h,r) {
   const king=id==='mao_shan_wang_durian',thorn=id==='black_thorn_durian';
@@ -60,7 +73,24 @@ function husk(m,id,whole) {
       m.quad(a,b,d,e,shade(tint,.841));
       continue;
     }
-    const tip=skin(i+.362+.026*grain,j+.438+grain*.024,spine*(.638+.051*grain)*(valley?.66:1));
+    const q=.362+.026*grain,v=.438+grain*.024;
+    const length=spine*(.638+.051*grain)*(valley?.66:1);
+    const tip=skin(i+q,j+v,length);
+    if(!m.coarse){
+      // Broad leathery foot, darker gap and a smaller, lighter thorn at
+      // the end. Curve the shoulders towards the stalk and away from the
+      // five grooves. Both halves use the same latitude on a cut fruit.
+      const root=[a,b,d,e],pivot=skin(i+q,j+v,.016);
+      const rim=root.map(p=>p.map((x,k)=>x*.684+pivot[k]*.316));
+      const point=skin(i+q+.033*Math.sin(i*2.47+j),j+v+.057,length);
+      const top=shade(tint,.998+.029*grain),base=shade(tint,valley?.531:.677);
+      for(let s=0;s<4;s++){
+        const next=(s+1)%4;
+        m.quad(root[s],root[next],rim[next],rim[s],s===1?tint:base);
+        m.tri(rim[s],rim[next],point,s===1?shade(top,1.153):s===3?shade(tint,.793):top);
+      }
+      continue;
+    }
     m.tri(a,b,tip,shade(tint,.941));
     m.tri(b,d,tip,shade(tint,1.182));
     m.tri(d,e,tip,tint);
@@ -70,7 +100,7 @@ function husk(m,id,whole) {
 
 function chamber(m,id,side) {
   const [c,flesh,r,h,,,,count]=fruit[id],pith=0xffedbc;
-  husk(m,id,false);
+  surface(m,finish.foliage,()=>husk(m,id,false));
   // A pair of bevels around the rim show how thick the woody skin is.
   m.ellipsoid(0,0,-.011,r*.996,h*.984,.024,shade(c,1.171),20,8);
   m.ellipsoid(0,0,0,r*.935,h*.939,.024,pith,20,8);
@@ -108,7 +138,8 @@ export function durian(m,id,mode='whole'){
     for(const d of sides)m.group(d*(r+.072),h+.028,0,-.262*d,()=>chamber(m,id,d),1,-.342,-d*.122);
   }else{
     m.group(0,h+.041,0,.14,()=>{
-      husk(m,id,true);navel(m,id,h,r);stalk(m,h,0);
+      surface(m,finish.foliage,()=>husk(m,id,true));
+      navel(m,id,h,r);stalk(m,h,0);
     },1,mode==='base'?-1.841:0,mode==='base'?0:.088);
   }
 }

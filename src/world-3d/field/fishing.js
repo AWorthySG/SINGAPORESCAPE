@@ -1,4 +1,5 @@
 import {surface,finish as F} from '../../preview-3d/surfaces.js';
+import {piping} from '../../preview-3d/modelling.js';
 import {riffles,reel,bobber,liftNet} from './ripples.js';
 import {fieldArt,paintSite} from '../paint/field.js';
 import {wood,cedar,jute,red,slate,gold,silver,pearl,pink,ink,blossom,badge,rosette,sides} from './details.js';
@@ -48,6 +49,24 @@ function waterline(m,o,lod){
       }
     });
     if(sea)reel(m,-.266,.408,-.085,lod);
+    if(!lod&&m.coarse!==2)surface(m,F.zinc,()=>{
+      // The line is threaded through lifted guides. Keep its last point
+      // exactly on the tip used by the separate float and hanging line.
+      const line=[];
+      for(const t of [.179,.399,.618,.801,.921]){
+        const [x,y,z]=rod(t),r=.018-.008*t;
+        const q=y+.074-.037*t;
+        m.rod(x-.012,y,z,x,q-r,z,.0047,slate,5);
+        piping(m,u=>[x+r*.27*Math.sin(u*6.283),q+Math.cos(u*6.283)*r,z-Math.sin(u*6.283)*r],
+          9,.0027,silver,4);
+        line.push([x,q,z]);
+      }
+      line.push(rod(1));
+      for(let i=1;i<line.length;i++)m.rod(...line[i-1],...line[i],.0022,0xe0e4d4,4);
+      const start=rod(.123);
+      if(sea)m.rod(-.265,.458,-.085,...line[0],.0022,pearl,4);
+      else m.rod(...start,...line[0],.0022,pearl,4);
+    });
     const tip=rod(1);
     bobber(m,tip[0],tip[2],tip[1],lod);
     m.ellipsoid(-.395,.044,-.114,.173,.075,.153,0x65822b,8,4);

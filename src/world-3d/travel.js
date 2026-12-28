@@ -32,7 +32,7 @@ function kit(game,s,key) {
   const [draw,w,h,scale=1,,motion]=plan;
   const built=new Mesh();
   draw(built);
-  return {w,h,scale,model:built.buffer,motion};
+  return {w,h,scale,model:built.copy(),motion};
 }
 
 function town(m,buildings,t) {

@@ -33,6 +33,27 @@ function edge(m,a,b,c,d,top,lower,k){
   const r=split(a,c,.361,.006);
   if(k%3===1)m.tri(split(a,b,.119,.005),r,split(a,b,.584,.013),top);
 }
+// A bed of harder minerals has weathered out from the softer host. Follow
+// the actual diagonal of each triangle so these ledges cannot float off it.
+function bedding(m,a,b,c,d,sign,p,k,seed){
+  const point=(u,v,h)=>{
+    const p=split(a,c,Math.min(u,v));
+    const q=u<v?d:b;
+    for(let i=0;i<3;i++)p[i]+=(q[i]-a[i])*Math.abs(u-v);
+    p[2]+=sign*h;
+    return p;
+  };
+  for(let j=0;j<3;j++){
+    const level=s=>.156+.316*j+.067*Math.sin(s*.89+j+seed*11)+.042*Math.cos(2.1*s+j);
+    const l=level(k-1),r=level(k),t=.52+.256*Math.cos(j*8+k*17);
+    const mid=point(t,(1-t)*l+t*r+.026,.009+j*.003);
+    const start=point(0,l,.004),end=point(1,r,.004);
+    m.tri(start,point(t,l*.56+r*.44-.117,.002),mid,p[0]);
+    m.tri(mid,point(t,l*.56+r*.44-.117,.002),end,p[0]);
+    m.tri(start,mid,point(t,(1-t)*l+t*r+.109,.003),p[2]);
+    m.tri(mid,end,point(t,(1-t)*l+t*r+.109,.003),p[j===2?3:2]);
+  }
+}
 function nugget(m,t,i,p,position,w,h,lod) {
   const [x,y,z]=position;
   const id=t.id;
@@ -134,6 +155,9 @@ function outcrop(m,t,s,lod){
           if(k%3===1)m.tri(split(a,d,.66,.005),split(a,d,.93,.006),split(b,c,.553,.008),top);
         }
         if(fine&&k%2===1)m.tri(a,b,split(c,b,.189,.005),host[2]);
+        if((j===0&&f===1)||(j===count-1&&f===5)){
+          surface(m,F.mineral,()=>bedding(m,a,b,c,d,j?-1:1,host,k,turn));
+        }
         if((j===0||j===count-1)&&f===(j===0?1:5)){
           const v=j===0?1:-1;
           const line=(p,q,s)=>{
@@ -168,8 +192,11 @@ function outcrop(m,t,s,lod){
         const pt=rows[k][3];
         const gem=id==='gem_rock';
         const size=gem?i===1?.133:.094:chunks>3?.084:.121+.032*Math.sin(5.172+i*2.061);
-        nugget(m,t,i,vein,pt,size,gem?i===1?.256:.158:id==='obsidian_vein'?.191:.153,lod);
-        if(!lod&&gem&&i===1)nugget(m,t,i,vein,split(rows[k-1][3],rows[k][3],.431),.052,.137,lod);
+        nugget(m,t,i,vein,pt,size,gem?i===1?.314:.201:id==='obsidian_vein'?.191:.153,lod);
+        if(!lod&&gem){
+          nugget(m,t,i,vein,split(rows[k-1][3],rows[k][2],.513),.057,.158,lod);
+          nugget(m,t,(i+2)%3,vein,split(rows[k+1][3],rows[k][2],.471),.039,.112,lod);
+        }
       }
     }
     if(centre&&id==='gold_rock'&&!lod){

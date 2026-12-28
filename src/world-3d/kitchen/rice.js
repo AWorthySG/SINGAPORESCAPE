@@ -1,5 +1,7 @@
 import { plate, bowl, dip, mat, egg, lime, cucumber, chilli, herbs, mound, prawnCurl, shade, sides, bead,
-  gold, pearl, toast, rice, soy, orange, mango, calamansi, coconut, pea, mint, fish, border, coffee, red, sambal } from './table.js';
+  toast, soy, orange, mango, coconut, pea, mint, fish, border, coffee, red, sambal } from './table.js';
+import { ikanBilis, sambalPaste, skewer, slicedChicken } from './ingredients.js';
+import { finish as F, surface } from '../../preview-3d/surfaces.js';
 
 const grain={
   mint_rice_bowl:[0x47988c,0xd7e1a4],
@@ -58,25 +60,14 @@ function platter(m,id) {
     herbs(m,0,.327,.169);
     dip(m,-.026,.416,0x7f2548);
   }else if(lemak){
-    egg(m,.204,.223,-.109,true);
+    egg(m,.256,.194,-.173,true);
     cucumber(m,-.335,.163,2);
-    for(let i=0;i<8;i++){
-      m.group(-.063+.038*i,.19,.316+.053*Math.sin(i),i,()=>{
-        m.ellipsoid(0,0,0,.026,.017,.104,i%2?coffee:toast,7,4);
-        bead(m,0,.009,-.064,.014,pearlescent);
-      });
-    }
-    for(let i=0;i<11;i++)bead(m,.247+.038*(i%3),.201+i*.004,.211+.059*Math.cos(i*2.3),.054,sambal);
+    ikanBilis(m);
+    sambalPaste(m);
     chilli(m,-.185,.434,-.119);
   }else if(id==='chicken_rice'){
-    for(let i=0;i<5;i++){
-      m.group(.147+.037*i,.212,-.267+.112*i,.32,()=>{
-        m.block(0,0,0,.212,.1,.132,fish,.034);
-        m.block(0,.062,0,.22,.038,.129,toast,.017);
-        m.rod(-.078,.085,0,.046,.085,.011,.009,soy,4);
-      });
-    }
-    herbs(m,.216,.309,-.068);
+    slicedChicken(m);
+    herbs(m,.203,.286,-.098);
     cucumber(m,-.331,.158,3);
     dip(m,.039,.422,sambal,.153);
   }else{
@@ -93,7 +84,6 @@ function platter(m,id) {
     dip(m,.113,.376,sambal);
   }
 }
-const pearlescent=0xedd5ac;
 
 function beeHoon(m,id) {
   const laksa=id==='laksa',dark=id==='char_kway_teow';
@@ -104,17 +94,36 @@ function beeHoon(m,id) {
   for(let i=0;i<18;i++){
     const path=[],base=2.39996*i;
     const r=.127+.293*(i%7)/7;
-    for(let j=0;j<15;j++){
-      const a=base+j*.361,w=r+.085*Math.cos(j*.879+i*.32);
-      path.push([w*Math.sin(a),y+.031*Math.sin(j*1.17+i)+.134-.272*r,w*Math.cos(a),dark?.039:laksa?.028:.019,shade(c,.86+.096*(i%4))]);
+    const n=laksa?23:14;
+    for(let k=0;k<=n;k++){
+      const j=k*14/n,a=base+j*.361,w=r+.085*Math.cos(j*.879+i*.32);
+      const depth=laksa?.045+.037*Math.sin(i*3.31):0;
+      path.push([w*Math.sin(a),y+.031*Math.sin(j*1.17+i)+.134-.272*r-depth,w*Math.cos(a),dark?.039:laksa?.022:.019,shade(c,.86+.096*(i%4))]);
     }
-    m.sweep(path,5);
+    surface(m,F.wet,()=>m.sweep(path,6));
   }
   if(!dark){
-    for(const d of sides)prawnCurl(m,.235*d,y+.139,d*.117,d*.77);
-    egg(m,-.146,y+.117,.236);
+    for(const d of sides)prawnCurl(m,.268*d,y+(laksa?.057:.139),d*.112,d*.77);
+    egg(m,-.141,y+(laksa?.073:.117),.242);
     if(!laksa)lime(m,.32,y+.054,-.307);
-    else for(const d of sides)m.block(d*.139,y+.11,-.294,.139,.113,.13,toast,.029);
+    else {
+      for(const d of sides)m.group(d*.096,y+.063,-.329,d*.34,()=>{
+        surface(m,F.earth,()=>{
+          m.block(0,0,0,.145,.111,.156,0xdb8027,.032);
+          m.block(0,.049,0,.111,.021,.124,0xffc766,.009);
+          for(let j=0;j<9;j++)m.ellipsoid(.041*Math.sin(j*2.49),.058,
+            .044*Math.cos(j*1.764),.011,.004,.008,0xb65822,5,3);
+        });
+      },1,d*.301,.174);
+      // Shredded laksa leaf scattered across the broth.
+      surface(m,F.leaf,()=>{
+        for(let i=0;i<25;i++){
+          const a=i*2.4,r=Math.sqrt((i+.4)/25)*.492;
+          const x=r*Math.sin(a),z=r*Math.cos(a);
+          m.group(x,.425,z,a,()=>m.ellipsoid(0,0,0,.008,.005,.039,i%2?0x3d6416:0x689725,5,3));
+        }
+      });
+    }
   }else{
     for(let i=0;i<16;i++){
       const a=2.39996*i,r=Math.sqrt((i+1)/16)*.416;
@@ -127,21 +136,14 @@ function beeHoon(m,id) {
     prawnCurl(m,-.112,y+.146,.103,-.727);
     for(let i=0;i<6;i++)bead(m,.15*Math.cos(i),y+.136,.29*Math.sin(i),.031,soy);
   }
-  herbs(m,0,y+.169,0,pea);
-  chilli(m,.043,y+.177,-.089,-.365);
+  herbs(m,0,y+(laksa?.139:.169),0,pea);
+  chilli(m,.043,y+(laksa?.146:.177),-.089,-.365);
 }
 
 function skewers(m) {
   plate(m,border,false);mat(m);
   for(let i=0;i<5;i++){
-    m.group(.076*(i-2),.216+.024*(i%2),-.023,-.293-.216*(i-2),()=>{
-      m.rod(0,0,-.449,0,0,.573,.013,rice,6);
-      for(let j=0;j<4;j++){
-        const z=j*.123-.327;
-        m.block(0,0,z,.113,.082,.14,j%2?0xae4d1f:0xde7321,.035);
-        m.rod(-.044,.039,z,.043,.046,z+.028,.011,coffee,4);
-      }
-    });
+    m.group(.08*(i-2),.218+.024*(i%2),-.023,-.293-.216*(i-2),()=>skewer(m,i));
   }
   dip(m,.342,.204,0xad5624,.179);
   cucumber(m,-.447,.048,2,.194);

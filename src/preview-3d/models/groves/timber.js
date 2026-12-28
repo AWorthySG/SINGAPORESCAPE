@@ -1,5 +1,6 @@
 import { finish as F,surface } from '../../surfaces.js';
 import {pair,polar,tau,lance,floret} from './foliage.js';
+import {knot} from './newGrowth.js';
 
 // Redistribute the bark highlights around a crooked stem. The grain
 // spirals up from the spreading roots into the principal fork.
@@ -38,6 +39,22 @@ function mast(m,t,lod) {
         return [x+r*Math.sin(b),y,z+r*Math.cos(b),radius,j%2?w[1]:w[3]];
       });
       m.sweep(ridge,4);
+    }
+    for(let j=0;j<13;j++){
+      const a=j*2.399+spin;
+      const start=1+j%4,steps=j%2?3:4;
+      const line=[];
+      for(let i=0;i<=steps;i++){
+        const index=start+i,[x,y,z,r]=nodes[index];
+        const b=a+index*(twist?.286:.095)+.046*Math.sin(j+i*4.36);
+        const c=1+(.046+.041*(1-y/h))*Math.sin(b*5+y*2+spin)+.03*Math.cos(b*7-y*3);
+        line.push([x+r*c*Math.sin(b),y,z+r*c*Math.cos(b),r*(i===0||i===steps?.003:.034),j%3?w[0]:w[3]]);
+      }
+      m.sweep(line,4);
+    }
+    if(!thin)for(let j=0;j<3;j++){
+      const [x,y,z,r]=nodes[2+j*2];
+      m.group(x,y,z,.47+spin+j*2.399,()=>knot(m,r,w),1,.033,.087*Math.sin(spin+j));
     }
   }
   });

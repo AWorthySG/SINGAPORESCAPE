@@ -2,6 +2,7 @@
 // In a display case their sleeves and cuffs sit on an invisible form.
 import {fingers,welt,treads,laces} from './cobbler.js';
 import {fluted,pauldron} from './forge.js';
+import {faulds} from './armourDetail.js';
 import {drape} from './drape.js';
 import {closedHand} from './hands.js';
 import {finish,piece,garment} from '../surfaces.js';
@@ -52,6 +53,7 @@ function cuirass(m,p,chain){
     }
   }else{
     fluted(m,p);
+    if(!m.coarse)m.group(0,-.029,0,0,()=>faulds(m,p.c,p.shadow,p.edge),1.047);
   }
   buckle(m,p);collar(m,p);
   const z=chain?.452:.506;

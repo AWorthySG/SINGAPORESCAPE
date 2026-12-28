@@ -18,7 +18,26 @@ export function plank(m,x1,y1,z1,x2,y2,z2,w,h,c) {
   },1,-Math.atan2(dy,Math.hypot(dx,dz)));
 }
 export function bed(m,w=1,d=.91,rim=cedar,soil=0x663e2d) {
-  surface(m,F.earth,()=>m.box(0,.073,0,w-.07,.134,d-.07,soil));
+  surface(m,F.earth,()=>{
+    m.box(0,.073,0,w-.07,.134,d-.07,soil);
+    if(m.coarse!==2&&w>.29&&d>.284){
+      // Turned earth between the timber boards. Keep the soil low enough
+      // that even a newly sprouted crop is visible above the furrows.
+      const x=w-.196,z=d-.19;
+      for(let i=0;i<14;i++){
+        const u=Math.sin(i*4.47)*.431*x,v=Math.cos(73.311*i)*.434*z;
+        const r=.014+.008*Math.cos(i*2.331);
+        m.ellipsoid(u,.142,v,r*1.519,r*.924,r,i%3?mix(soil,cedar,.253):mix(soil,stone,.623),5,3);
+      }
+      for(let i=-1;i<=1;i++){
+        const a=i*x*.326;
+        m.quad([a-.021,.141,-z*.46],[a,.153,-z*.447],[a,.151,z*.424],
+          [a-.021,.141,z*.471],mix(soil,wood,.23));
+        m.quad([a,.153,-z*.447],[a+.022,.141,-z*.479],[a+.024,.141,z*.46],
+          [a,.151,z*.424],mix(soil,teak,.54));
+      }
+    }
+  });
   surface(m,F.timber,()=>{
     for (const a of [-1,1]) {
       m.box(0,.093,(d-.083)/2*a,w,.152,.081,rim);
@@ -66,6 +85,16 @@ export function plantPot(m,x,y,z,r,c=terracotta) {
       [1.031,1.007,1.007,highlight],[1.077,.971,.971,highlight],[1.077,.843,.843,c],
       [.906,.797,.797,dark]],16,true,true));
     surface(m,F.earth,()=>m.ellipsoid(0,.979,0,.834,.095,.834,teak,12,4));
+    if(m.coarse!==2&&r>.124)surface(m,F.glaze,()=>{
+      m.lathe([[.537,.871,.871,dark],[.562,.884,.884,highlight],
+        [.598,.903,.903,c],[.613,.902,.902,dark]],16,true);
+      for(let i=0;i<12;i++){
+        const a=i*.524,r=.922;
+        const point=(s,h,k)=>[Math.sin(a+s)*k,h,Math.cos(a+s)*k];
+        m.quad(point(0,.646,r),point(.103,.723,r+.013),point(0,.801,r+.014),
+          point(-.103,.723,r+.013),i%2?dark:highlight);
+      }
+    });
   },r);
 }
 export function crate(m,x,y,z,r,c=wood) {

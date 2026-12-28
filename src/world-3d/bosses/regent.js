@@ -1,6 +1,9 @@
 import {scroll} from './brush.js';
 import {rig, joint, anchor, sides, shade, dark, red, brass, gold, cream, gleam, ice, gem, loop, badge} from './forms.js';
 import {sculpture,tuft,blush,frown,gaze,pad,tau} from './finish.js';
+import {pinna,pelage} from '../../preview-3d/models/pelage.js';
+import {piping,sheet} from '../../preview-3d/modelling.js';
+import {surface,finish} from '../../preview-3d/surfaces.js';
 
 const body=0xffdfae,ivory=0xfff1dc,blond=0xfff0bf,dawn=0xff8618;
 const plum=0x891934,poppy=0xdc3225,lapis=0x1d327a,lake=0x1964a1;
@@ -44,6 +47,18 @@ function redLock(m,a,d,i,hurt){
       [.056*d,.156,-.072,.065,0xe63720],[.113*d,.152,-.152,.008,plum]],10);
     if(!m.coarse)m.curve([[.028*d,.014,.121,.005,poppy],[.019*d,.088,.126,.018,0xf97143],
       [.039*d,.146,.078,.013,0xff924e],[.103*d,.153,-.082,.001,poppy]],6);
+    if(!m.coarse)surface(m,finish.fur,()=>{
+      for(let j=-2;j<=2;j++){
+        const k=Math.sin(2.371*i+j*3.18),off=.037*j;
+        const tuft=(u,v)=>{
+          const s=(2*u-1),q=v*Math.PI*.724;
+          const r=.132-.049*v-.012*s*s;
+          return [off+d*(.113*v*v*v+.017*k*v)+s*.024*(1-.971*v*v),
+            .002+(.057+r+.014*k)*Math.sin(q),r*Math.cos(q)-.099*v*v-.005*j*j];
+        };
+        sheet(m,tuft,2,5,(u,v)=>shade(poppy,v===0?.71:u===.5?1.243+.053*k:.96));
+      }
+    });
   },hurt?.599:1,-.126,-a);
 }
 function mane(m,sun,star,chip){
@@ -79,6 +94,38 @@ function mane(m,sun,star,chip){
 }
 function coronetAt(m){
   m.group(0,.326,.077,0,()=>{
+    if(!m.coarse){
+      // Chased band, ruby cabochons and seven curved open leaves around
+      // a cloth cap. The whole assembly departs when the mane breaks.
+      surface(m,finish.cloth,()=>m.ellipsoid(0,.056,0,.177,.111,.177,plum,17,9));
+      surface(m,finish.metal,()=>{
+        m.lathe([[-.042,.205,.205,brass],[-.029,.216,.216,gleam],[-.017,.21,.21,brass],
+          [.011,.208,.208,gold],[.049,.208,.208,brass],[.057,.217,.217,gleam],
+          [.062,.215,.215,gold],[.069,.186,.186,brass],[.019,.185,.185,brass]],32,true);
+        for(let j=0;j<7;j++)m.group(0,0,0,j*tau/7,()=>{
+          const leaf=(u,v)=>{
+            const a=(1-u)*.441;
+            const height=.054+.043*(1-Math.cos(u*3.14159))+.017*u*u;
+            const r=.206-.037*u+.022*v+.013*Math.sin(u*Math.PI);
+            return [r*Math.sin(a),height+.011*v,r*Math.cos(a)];
+          };
+          for(const sign of sides){
+            const face=(u,v)=>{const p=leaf(u,v);p[0]*=sign;return p;};
+            sheet(m,face,9,2,(u,v)=>v===0?brass:v===1?gleam:gold,sign>0);
+            piping(m,t=>face(t,0),9,.0055,gold,6);
+            piping(m,t=>[.037*sign*Math.sin(Math.PI*t),.054+.091*t,.214-.042*t*t],
+              9,t=>.011-.005*t,gold,6);
+            m.ellipsoid(.049*sign,.015,.206,.009,.009,.009,gleam,8,5);
+          }
+          m.ellipsoid(0,.018,.212,.038,.031,.016,gold,12,5);
+          gem(m,0,.019,.224,.022,j%2?0xc93431:0x0ac3a8);
+          m.ellipsoid(0,.156,.181,.015,.015,.015,gleam,8,5);
+        });
+        m.frustum(0,.154,0,.054,.036,.044,gold,13);
+        gem(m,0,.186,0,.037,0xf7ca58);
+      });
+      return;
+    }
     m.frustum(0,.011,0,.197,.208,.098,brass,16);
     m.frustum(0,.028,0,.198,.205,.059,gold,16);
     for(let j=0;j<7;j++){
@@ -98,8 +145,7 @@ function cheeks(m,sun,star){
     [.193,.176,.119,c,.043],[.222,.081,.078,c,.033],[.235,0,0,c]],21,true);
   for(const d of sides){
     m.group(d*.197,.153,.11,d*.471,()=>{
-      m.ellipsoid(0,0,0,.093,.089,.048,c,11,7);
-      m.ellipsoid(0,.006,.027,.059,.062,.028,sun?0xf8a851:0xe99684,10,6);
+      pinna(m,d,.093,.091,c,sun?0xf8a851:0xe99684);
       if(star)m.curve([[0,-.012,0,.075,ivory],[d*.072,.042,-.017,.069,ivory],
         [d*.119,.119,-.031,.003,ice]],8);
     });
@@ -108,12 +154,20 @@ function cheeks(m,sun,star){
       m.curve([[.191*d,y,.118,.068,ivory],[.243*d,y-.036,.107,.055,cream],
         [.327*d,y-.074,.058,.017,ivory],[.361*d,y-.08,.021,.002,ivory]],7);
     }
-    gaze(m,d*.111,.021,.268,.043,star?1.091:1.218,dark,.438);
+    gaze(m,d*.111,.021,.268,.043,star?1.091:1.218,star?0x61abca:0xbb682b,.438,.941);
     blush(m,d*.193,-.061,.246,sun?.047:.062,.696,sun?0xf69067:0xf88583);
   }
   if(!sun){
-    m.ellipsoid(0,-.018,.318,.041,.022,.022,star?dark:0x5a2f33,10,6);
-    m.ellipsoid(-.011,-.012,.339,.015,.006,.004,0xf0ae74,6,4);
+    const lip=star?dark:0x5a2f33;
+    surface(m,finish.wet,()=>{
+      m.lathe([[-.061,0,0,lip,.33],[-.04,.031,.022,lip,.333],
+        [-.02,.052,.025,lip,.331],[-.008,.061,.021,0x9a5142,.329],
+        [.004,.035,.022,lip,.324],[.005,0,0]],14,true,true);
+      if(!m.coarse)for(const d of sides){
+        m.ellipsoid(d*.027,-.028,.352,.014,.007,.007,0x2c1720,8,5);
+        m.ellipsoid(d*.019,-.011,.351,.007,.003,.002,cream,7,4);
+      }
+    });
   }
   if(star){
     m.group(0,.133,.258,0,()=>badge(m,0,0,.025,.095,gold,4),1,-.206);
@@ -150,7 +204,16 @@ function head(m,p,sun,star){
   else mouth(false);
   if(!sun){
     m.ellipsoid(0,-.177-.071*open,.213,.117,.057,.079,ivory,10,6);
-    for(const d of sides)m.ellipsoid(d*.067,-.026+open*.029,.279,.075,.039,.04,ivory,10,6);
+    for(const d of sides){
+      const y=-.049+.029*open;
+      m.ellipsoid(d*.072,y,.284,.083,.05,.052,ivory,14,8);
+      if(!m.coarse)for(let j=0;j<3;j++){
+        const q=y+.014-.014*j;
+        m.ellipsoid(d*(.091+.009*j),q,.334-.004*j,.005,.005,.003,0x9d593d,6,3);
+        piping(m,t=>[d*(.108+.164*t+.039*Math.sin(2.231*t)),q+t*(.051-.038*j)-.037*t*t,
+          .328-.018*t-.061*t*t],7,t=>.0028*(1-.931*t),ivory,5);
+      }
+    }
   }
 }
 
@@ -187,6 +250,9 @@ function lion(m,p){
   // chest rolls over the leading paw when it comes down.
   m.ellipsoid(0,h-.046,-.046,.299,.301,.333,skin,14,9);
   m.ellipsoid(0,h+.124,.046+lean,.244,.283,.263,skin,13,8);
+  if(!m.coarse)surface(m,finish.fur,()=>m.group(0,h+.124,.046+lean,0,()=>{
+    pelage(m,[.244,.283,.263],-1.883,1.883,.318,.748,.058,skin,ivory,14);
+  }));
   for(const d of sides){
     const foot=Math.max(0,p.step*d);
     m.ellipsoid(d*.224,.207+.041*foot,-.15,.167,.198,.21,skin,12,7);

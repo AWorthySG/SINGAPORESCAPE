@@ -2,6 +2,7 @@
 // buoyancy is the origin. A skin ring narrows to a flexible caudal peduncle.
 // Water sites, the catalogue, the line and home displays use the same fish.
 import { finish, surface } from '../surfaces.js';
+import { sheet, piping, tint } from '../modelling.js';
 import { bead, stroke, sides, tau, ink, pearl, gold, badge } from './figure.js';
 
 // Body plan, flank, back, fins, identifying mark, mark colour.
@@ -101,6 +102,31 @@ const lengths={
   bill:[.088,.106,.436,.514,.212,.176],shark:[.149,.144,.594,.549,.152,.184],
   eel:[.099,.097,.51,.728,.069,.042],
 };
+// A bony operculum overlaps the flank. Stay on the swimming spine so the
+// edge follows the beat, even when the tail bends past the head.
+function gillCover(m,point,d,base,back,bill,ry) {
+  const ridge=v=>.481-.127*Math.sin(v*Math.PI);
+  const form=(u,v)=>point(ridge(v)+.192*u*(.21+.79*Math.sin(v*Math.PI)),
+    -.757+1.41*v,d,.002+.009*(1-u)*Math.sin(v*Math.PI));
+  sheet(m,form,4,8,(u,v)=>tint(base,.86+.28*u+.15*Math.sin(v*Math.PI*2)),d>0);
+  piping(m,v=>form(0,v),9,v=>.001+.004*Math.sin(v*Math.PI),back,6);
+  piping(m,v=>form(.078,v),9,v=>.0005+.0022*Math.sin(v*Math.PI),pearl,5);
+  if(bill){
+    // Adult swordfish have a bare flank. Model the narrow groove running
+    // from the lower jaw to the cheek instead of adding raised scales.
+    piping(m,u=>point(.498+.485*u,-.223-.164*Math.sin(u*Math.PI),d,.0025),
+      9,u=>.0038-.002*u,back,5);
+    piping(m,u=>point(.502+.482*u,-.266-.171*Math.sin(u*Math.PI),d,.0027),
+      9,u=>.0027-.001*u,pearl,5);
+    return;
+  }
+  for(let i=0;i<7;i++)for(let j=-1;j<=1;j++){
+    const f=.269-i*.132-.056*Math.abs(j),a=.158+j*.268;
+    const rim=u=>point(f-.038*Math.sin(u*Math.PI),a+(u-.5)*.281,d,.002);
+    piping(m,rim,4,u=>.0004+Math.min(.0027,.017*ry)*Math.sin(u*Math.PI),
+      tint(base,1.12+.18*Math.sin(i+2*j)),4);
+  }
+}
 function mask(m,x,y,z,r,c) {
   const side=Math.sign(x);
   surface(m,finish.wet,()=>{
@@ -221,14 +247,10 @@ export function swimmers(m,key,t,lod,description=fish[key]) {
     const tip=[d*(rx+reach),-.073+.031*Math.sin(t*5),shark?-.174:-.109];
     blade(m,sideFin,tip,onSide(-.123,-.537,d),fin,back,!lod);
     if(!lod) {
-      const gill=[-.53,-.136,.245,.593].map(a=>onSide(.436-.066*Math.cos(2*a),a,d,.002));
-      m.curve(gill.map(([x,y,z],i)=>[x,y,z,i===0||i===3?.002:.009,back]),7);
-      if(!eel&&!shark){
-        for(let i=0;i<3;i++)for(let j=-1;j<=1;j++){
-          const f=.223-i*.177-.053*Math.abs(j),a=.227+j*.217;
-          const stripe=[onSide(f,a-.12,d,.001),onSide(f-.051,a,d,.003),onSide(f,a+.113,d,.001)];
-          m.curve(stripe.map((point,s)=>[...point,s===1?.004:.001,i===1?accent:pearl]),5);
-        }
+      if(!eel&&!shark)gillCover(m,onSide,d,base,back,bill,ry);
+      else {
+        const gill=[-.53,-.136,.245,.593].map(a=>onSide(.436-.066*Math.cos(2*a),a,d,.002));
+        m.curve(gill.map(([x,y,z],i)=>[x,y,z,i===0||i===3?.002:.009,back]),7);
       }
       if(shark)for(let i=0;i<3;i++)m.curve([[-.218,.327],[.012,.257],[.186,.318]]
         .map(([a,f],j)=>[...onSide(f-i*.069,a,d,.002),j===1?.007:.001,back]),6);

@@ -2,6 +2,7 @@ import {throat} from '../bosses/belly.js';
 import {claw} from './detail.js';
 import {eye,shade,smile,cheek,dark,sides,pearl,rose} from './shapes.js';
 import {bead} from '../../preview-3d/models/figure.js';
+import {scales,brows} from './hide.js';
 
 function tongue(m,y,z,length) {
   const r=0xec4167;
@@ -109,6 +110,7 @@ export function reptile(m,p) {
   m.ellipsoid(0,y-.048,.121,.233,.163,.387,k,13,7);
   if (turtle) shell(m,y);
   else {
+    if(!m.coarse)m.group(0,y,0,0,()=>scales(m,.272,.209,.476,c,8));
     const tail=.126*Math.sin(t*3.7)+.152*step;
     const last=monitor?[[.456+tail,.424,-.447,.061,c],[.36+tail,.548,-.442,.03],[.29+tail,.51,-.473,.005]]:
       [[.384+tail,.117,-.797,.058,wet?k:c],[.445+tail,.189,-.91,.026,c],[.427+tail,.21,-1,.003]];
@@ -142,6 +144,10 @@ export function reptile(m,p) {
   const z=.46+.18*hit;
   m.group(0,y+.103+.031*Math.sin(3.2*t),z,.082*Math.sin(t*2),()=>{
     m.ellipsoid(0,0,0,.203,.171,.226,c,13,8);
+    if(!turtle){
+      scales(m,.203,.171,.226,c,5);
+      brows(m,c,k);
+    }
     const length=croc?.209:.109,angry=croc||drake;
     m.ellipsoid(0,-.056,length,.158,.096,croc?.211:.147,k,12,7);
     if(croc||drake){
@@ -158,7 +164,7 @@ export function reptile(m,p) {
     }
     for(const d of sides){
       m.ellipsoid(d*.121,.081,.088,.073,.092,.066,c,9,6);
-      eye(m,d*.119,.064,.166,.048,angry);
+      eye(m,d*.119,.064,.166,.048,angry,turtle?0x426d6d:0xb06b23);
       if(turtle)cheek(m,d*.124,-.018,.166,.039);
       if(wet)for(let i=0;i<3;i++)bead(m,d*.19,.008,-.102+i*.055,.022,k);
     }

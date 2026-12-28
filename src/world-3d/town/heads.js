@@ -2,6 +2,7 @@ import { surface, finish } from '../../preview-3d/surfaces.js';
 import { badge, bead, gold, gleam, ink, pearl, loop, sides, silver, stroke } from '../../preview-3d/models/figure.js';
 import { flower } from '../../preview-3d/models/headwear.js';
 import { shade, eye } from '../creatures/shapes.js';
+import { piping } from '../../preview-3d/modelling.js';
 
 const hair=0x302132,aged=0xa79991;
 const cheek=(x,y)=>.347*Math.sqrt(Math.max(.04,1-(x/.423)**2-((y-1.116)/.382)**2))+.046;
@@ -17,17 +18,30 @@ function face(m,{skin,extra,cap,id},guard) {
     [1.32,.363,.296,shade(skin,.9),.014],[1.423,.279,.222,jaw],
     [1.491,.151,.117,jaw],[1.51,0,0]],28,true,true);
   for (const d of sides) {
-    m.ellipsoid(.404*d,1.078,.015,.061,.084,.047,jaw,7,5);
-    m.ellipsoid(.401*d,1.072,.037,.047,.067,.041,skin,7,4);
+    m.ellipsoid(.404*d,1.078,.015,.061,.084,.047,jaw,11,6);
+    m.ellipsoid(.401*d,1.072,.037,.047,.067,.041,skin,10,5);
+    if(!m.coarse) {
+      m.ellipsoid(.426*d,1.079,.072,.027,.046,.009,shade(jaw,1.063),8,5);
+      m.curve([[.405*d,1.049,.071,.011,skin],[.437*d,1.093,.079,.008,skin],
+        [.411*d,1.105,.073,.002,jaw]],5);
+    }
     const x=.176*d,y=1.12,z=cheek(x,y);
     if (!joyful.has(id)) {
       const large=guard||longHair.test(id)||cap==='goggles'||cap==='band';
       const r=large?.073:.055;
       m.group(x,y,z,d*.39,()=>{
         m.ellipsoid(0,0,0,r*1.26,r*1.11,.034,pearl,10,5);
-        eye(m,-d*.009,.004,.016,r);
-        stroke(m,[[-.075*d,guard?.068:.104,.003],[.011*d,guard?.097:.133,.007],[.085*d,guard?.118:.101,0]],guard?.018:.014,locks,6);
-        if(large) m.rod(-d*r,.039,.029,d*(r+.017),.057,.027,.015,locks,6);
+        eye(m,-d*.009,.004,.016,r,false,m.coarse?null:cap==='grey'?0x5a4345:0x693922);
+        m.curve([[-.081*d,guard?.068:.104,.003,.006,locks],
+          [-.042*d,guard?.081:.119,.01,guard?.02:.013,locks],
+          [.01*d,guard?.097:.131,.009,guard?.018:.014,locks],
+          [.077*d,guard?.118:.113,0,.004,locks]],6);
+        if(!m.coarse){
+          const lid=t=>[d*r*(2.4*t-1.176),r*(.016+.366*t+.794*Math.sin(Math.PI*t)),.019+.011*Math.sin(t*Math.PI)];
+          piping(m,lid,8,t=>r*(.051+.102*Math.sin(Math.PI*t)),locks,5);
+          piping(m,t=>[d*r*(2*t-.95),r*(-.343-.697*Math.sin(t*Math.PI)),.017],
+            7,t=>r*(.04+.033*Math.sin(Math.PI*t)),shade(skin,.709),5);
+        }else if(large)m.rod(-d*r,.039,.029,d*(r+.017),.057,.027,.015,locks,6);
       });
     }
     else {
@@ -47,7 +61,13 @@ function face(m,{skin,extra,cap,id},guard) {
     for (const d of sides) loop(m,.176*d,1.117,.426,.132,.109,.014,ink,12);
     m.rod(-.048,1.133,.426,.048,1.133,.426,.016,ink,5);
   }
-  m.ellipsoid(0,1.048,.375,.039,.03,.025,shade(skin,.93),7,4);
+  if(m.coarse)m.ellipsoid(0,1.048,.375,.039,.03,.025,shade(skin,.93),7,4);
+  else{
+    m.lathe([[1.019,0,0,jaw,.377],[1.028,.029,.019,jaw,.379],
+      [1.043,.038,.03,skin,.378],[1.054,.031,.024,shade(skin,1.08),.378],
+      [1.081,.021,.021,skin,.366],[1.126,0,0,skin,.352]],12,true,true);
+    for (const d of sides)m.ellipsoid(d*.021,1.031,.393,.009,.004,.007,jaw,6,4);
+  }
   if (!guard && extra!=='moustache' && extra!=='beard') {
     const smile=joyful.has(id)||id==='melaka_hawker'||id==='johor_bahru_guide'||id==='batam_hawker'||id==='tanjung_pinang_hawker';
     for(let i=-5;i<5;i++){
@@ -211,6 +231,14 @@ export function human(m,spec,guard) {
           [1.317,.429,.307,base,.228],[1.333,.393,.273,base,.219],
           [1.347,.284,.201,base,.181],[1.349,0,0]],25,true);
         if(site) {
+          if(!m.coarse){
+            m.block(0,1.433,.369,.191,.099,.019,0xe8a42a,.015);
+            m.block(0,1.435,.381,.171,.079,.009,0xffecb8,.011);
+            for(const d of sides){
+              m.rod(-.043*d,1.414,.387,0,1.456,.387,.009,0x944135,6);
+              m.rod(.044*d,1.435,.387,.067*d,1.435,.387,.006,0x944135,5);
+            }
+          }
           // Raised impact ribs sweep over the crown and down the nape.
           for (const k of [-1,0,1]) {
             const x=k*.138,s=k?.934:1,t=k?.019:.031;

@@ -32,27 +32,37 @@ export function veinEdge(m,a,b,c,d,t,k,lod) {
   });
 }
 
-// Uneven hexagonal points. The light near the cap appears on a different
-// facet at each angle, with a dark refraction at the buried end.
+// Cut back both sides of a hexagonal column. The narrow bevels catch a
+// moving reflection. Dark inclusions rise into the lighter termination.
 export function jewel(m,p,w,h,seed,lod){
   const n=6;
   const r=(i,t,k)=>{
-    const a=i*Math.PI/3+seed;
+    const a=(i%n)*Math.PI/3+seed;
     return [w*Math.sin(a)*k+.067*w*t,h*t,w*Math.cos(a)*k*.906];
   };
-  const tip=[w*.277,h*1.139,w*.081];
+  const tip=[w*.277,h*1.139,w*.081],pale=mix(p[4],0xfffcf8,.46);
+  const shoulder=i=>r(i,.731+.076*Math.sin(2*(i%n)+seed),1);
+  const base=i=>r(i,-.037,.797);
   surface(m,F.crystal,()=>{
     for(let i=0;i<n;i++){
-      const k=i+1,a=r(i,-.037,.797),b=r(k,-.037,.797);
-      const c=r(k,.731+.076*Math.sin(2*k+seed),1),d=r(i,.731+.076*Math.sin(2*i+seed),1);
-      const e=interp(a,c,.561,.002);
+      const k=i+1,q=lod?0:.046;
+      const point=(a,b,t=q)=>interp(a,b,t,0);
+      const a=point(base(i),base(k)),b=point(base(k),base(i));
+      const c=point(shoulder(k),shoulder(i)),d=point(shoulder(i),shoulder(k));
+      const e=point(a,c,.429+.18*Math.cos(i*3.754+seed));
       m.tri(a,b,e,p[0]);m.tri(b,c,e,p[i%2?1:2]);m.tri(c,d,e,p[i%2?2:3]);m.tri(a,e,d,p[2]);
       m.tri(d,c,tip,p[i%3===0?4:i%2?2:3]);
-      if(!lod){
-        const edge=interp(d,c,.084,.003);
-        m.tri(edge,d,interp(a,d,.119,.003),p[4]);
-        m.tri(d,edge,tip,mix(p[4],0xfffdf3,.44));
-      }
+      if(lod)continue;
+      const left=point(base(i),base((i+5)%6)),right=point(shoulder(i),shoulder((i+5)%6));
+      m.tri(left,a,d,p[i%2?3:2]);m.tri(left,d,right,p[4]);m.tri(right,d,tip,pale);
+      // The striations stay inside a single face, lifted in its outward direction.
+      const glint=(x,y,t)=>{
+        const [u,v,z]=point(x,y,t);
+        return [u*1.005,v,z*1.005];
+      };
+      m.tri(glint(d,c,.045),glint(d,c,.281),glint(d,e,.701),i%3?p[4]:pale);
+      m.tri(glint(d,c,.289),glint(d,c,.33),glint(d,e,.496),p[3]);
+      m.tri(glint(a,e,.69),glint(b,e,.73),glint(a,b,.7),p[1]);
     }
   });
 }

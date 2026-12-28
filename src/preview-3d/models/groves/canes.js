@@ -2,6 +2,7 @@ import { pair,tau,polar } from './foliage.js';
 import { blade,whorl } from '../../botany.js';
 import { finish as F,surface } from '../../surfaces.js';
 import { mix } from '../../carpentry.js';
+import {sheath,spray} from './newGrowth.js';
 
 // Broad pinnae near the centre, narrow and more divided towards the tip.
 // Expose the pale central rib between pairs. Offset the split on either
@@ -127,9 +128,8 @@ export function bamboo(m,t,lod){
         rows.push([...at(f),s*1.061,p[1]], [...at(f+.082/step),s*1.121,p[4]]);
         if(!lod)rows.push([...at(f+.157/step),s,p[3]]);
         rows.push([...at(f+.877/step),s*.853,p[2]]);
-        if(!lod&&(j+i)%3===0)m.group(...at(f+.044/step),j*2.41,()=>{
-          blade(m,s*.293,.044,s*1.41,.128,p[1],p[3],s*.311,3);
-        });
+        if(!lod&&(j+i)%2===0)m.group(...at(f+.045/step),j*2.41+i*.731,
+          ()=>sheath(m,s,Math.min(.18,.681*long/step),p,j<=1||i===2&&j===3));
         if(j<(lod?step-2:i%2?step-3:step-2))continue;
         const top=j===step-1;
         const turn=top?.136:(j%2?1:-1)*(.79+.437*Math.sin(j+i*4.3));
@@ -139,10 +139,13 @@ export function bamboo(m,t,lod){
           const len=r*(top?.517:.466);
           m.group(.024,y,z,-.04,()=>{
             const shadow=[leaves[0],leaves[0],leaves[1],leaves[2],leaves[3]];
-            whorl(m,top?leaves:shadow,len,lod?5:7,top?-.305:-.462,a+j,lod?3:5);
-            if(!lod)for(const s of pair)m.group(.021*s,.016,-.048,1.163*s,()=>{
-              blade(m,len*.154,.061,len*.76,len*.212,leaves[2],leaves[4],-.068*s,5);
-            });
+            if(lod)whorl(m,top?leaves:shadow,len,5,top?-.305:-.462,a+j,3);
+            else{
+              spray(m,top?leaves:shadow,len*.981,a+j,true);
+              for(const d of pair)m.group(.021*d,.008,-.047,d*(1.618+.39*Math.sin(i+j)),()=>{
+                spray(m,leaves,len*(.591+.161*Math.sin(i+3*j+d)),i+j+d,true);
+              },1,-.214+.239*d,.18*d);
+            }
           },1,top?.132:.447,.288*Math.cos(i+j));
         });
       }

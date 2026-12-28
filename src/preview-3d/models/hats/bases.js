@@ -65,6 +65,13 @@ export function plume(m,p,baseY=.152,colour=p.gem){
       m.curve([[d*.009,y,z,.026,colour],[x*.87,a-.077,.123-.031*i,.032,colour],
         [x,a,-.073-.031*i,.03,colour],
         [x*.941,a-.044,-.267-.019*i,.021,colour],[x*.713,a-.152,-.41-.019*i,.001]],8);
+      if(!m.coarse) {
+        // Trailing feather tips split away from the heavier central vane.
+        const k=Math.sin(3*i+d);
+        m.sweep([[x*.793,a-.065,.087-.028*i,.009,colour],[x+d*.016,a+.029,-.082-.031*i,.012],
+          [x+d*.033,a-.003,-.235-.025*i,.011],[x*1.3+d*.038,a-.056+k*.021,-.343-.022*i,.007],
+          [x*1.02+d*.026,a-.167+k*.037,-.432-.021*i,.0004]],6);
+      }
     }
   });
 }

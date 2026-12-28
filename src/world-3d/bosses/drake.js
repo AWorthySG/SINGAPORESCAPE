@@ -4,6 +4,7 @@ import {fin} from './fins.js';
 import {dragonKind,dragonHead} from './whiskers.js';
 import {coils} from './coils.js';
 import {kiln} from './kiln.js';
+import {scales} from '../creatures/hide.js';
 
 function membrane(m,p,d){
   const lift=.183+.173*Math.sin(p.t*5.92)+.306*p.prep-.501*p.drive;
@@ -30,6 +31,7 @@ function plates(m,p,s,chip){
   m.ellipsoid(0,0,-.062,r,s.glass?.182:s.round?.294:.246,.421,c,15,9);
   m.ellipsoid(0,-.049,.051,r*.869,s.glass?.158:.213,.344,s.pale,13,8);
   if(chip)return;
+  if(!m.coarse)m.group(0,0,-.062,0,()=>scales(m,r,s.glass?.182:s.round?.294:.246,.421,c,9));
   for(let i=-2;i<=2;i++){
     const z=i*.144-.088,h=(s.glass?.158:s.round?.262:.214)-.023*i*i;
     const hue=s.glass?0xe45387:s.round?0x983499:s.jade?0x128464:k;

@@ -2,7 +2,7 @@
 // and at a steep pitch. World units are tiles, with the front door at +Z.
 import { courses, facing, mix, windowLight } from '../../preview-3d/carpentry.js';
 import { pitched } from '../../preview-3d/roofing.js';
-import { finish as F, surface } from '../../preview-3d/surfaces.js';
+import { finish as F, surface, illuminated } from '../../preview-3d/surfaces.js';
 
 export { plank, crate, blossom, leaf, rosette, bead, loop, badge, shade, bench, plantPot } from '../field/details.js';
 export const cream=0xffedcc,white=0xfff8e7,plaster=0xffce8e,sand=0xca925b,clay=0xd04a2f,
@@ -76,11 +76,12 @@ export function pillar(m,x,z,foot,h,r,c,trim=cream,round=true) {
 export function archWindow(m,x,y,z,w,h,c=navy,rim=cream,door=false,lod=false,pointed=false) {
   const r=w*.5,curve=Math.min(r*(pointed?1.46:.927),h*.47);
   const s=y+h-curve;
+  const lit=!door&&Math.sin(x*7.372+z*8.818+y*3.111)>.074;
   // Front half of an inset arch with a separate reveal.
   if(lod)facing(m,x,y+(h-curve)*.5,z+.022,w,h-curve,c);
   else {
     m.box(x,y+(h-curve)*.5,z,w,h-curve,.042,door?c:ink);
-    if(!door)windowLight(m,x,y+(h-curve)*.5,z+.024,w,h-curve,c,w>.23);
+    if(!door)windowLight(m,x,y+(h-curve)*.5,z+.024,w,h-curve,c,w>.23,lit);
   }
   const cap=(t,dr,dz)=>{
     const u=Math.cos(t);
@@ -91,17 +92,31 @@ export function archWindow(m,x,y,z,w,h,c=navy,rim=cream,door=false,lod=false,poi
   for(let i=0;i<n;i++){
     const a=i*Math.PI/n,b=(i+1)*Math.PI/n;
     const foot=cap(a,0,.022),top=cap(b,0,.022);
-    m.tri([x,s,z+.022],foot,top,c);
+    if(lod||door)m.tri([x,s,z+.022],foot,top,c);
+    else surface(m,lit?illuminated.window:F.glazing,()=>m.tri([x,s,z+.022],foot,top,c));
     if(!lod){
       const outer=t=>cap(t,.035,.057);
       const inner=t=>cap(t,0,.057);
       m.quad(foot,top,inner(b),inner(a),mix(rim,ink,.27));
       m.quad(inner(a),inner(b),outer(b),outer(a),i%2?rim:mix(rim,cream,.32));
       if(pointed)m.quad(outer(a),outer(b),cap(b,.053,.029),cap(a,.053,.029),mix(rim,brass,.46));
+      if(w>.297){
+        const rib=mix(rim,ink,.232);
+        m.quad(inner(a),outer(a),outer(a+.018),inner(a+.018),rib);
+        m.quad(cap(a,-.006,.042),cap(b,-.006,.042),inner(b),inner(a),rib);
+      }
       if(!door&&i%2===0)m.tri([x,s,z+.026],inner(a),inner(a+.035),rim);
     }
   }
   if(lod)return;
+  if(w>.297&&!pointed){
+    // The wider key at the crown sits proud of the jointed arch ring.
+    const a=Math.PI*.5;
+    m.quad(cap(a-.086,-.011,.061),cap(a+.086,-.011,.061),
+      cap(a+.121,.053,.064),cap(a-.121,.053,.064),mix(rim,cream,.413));
+    m.quad(cap(a-.121,.053,.064),cap(a+.121,.053,.064),
+      cap(a+.121,.053,.018),cap(a-.121,.053,.018),rim);
+  }
   for(const d of sides)m.box(x+d*r,y+(h-curve)*.5,z+.031,.057,h-curve,.071,rim);
   m.box(x,y,z+.036,w+.101,.047,.089,rim);
   if(door){
@@ -122,8 +137,17 @@ export function panes(m,x,y,z,w,h,tint,trim,lod=false) {
   else windowLight(m,x,y,z+.023,w,h,tint,!lod&&w>.215&&h>.231);
   if(lod)return;
   const bar=Math.min(w*.104,h*.133,.032);
-  if(timber&&h>.204)for(let i=-2;i<=2;i++)
-    facing(m,x,y+i*h*.162,z+.029,w*.91,.041*h,mix(tint,ink,.32));
+  if(timber&&h>.204)surface(m,F.timber,()=>{
+    // Sloped shutters have a narrow sunlit lip and an inset dark return.
+    const left=x-w*.45,right=x+w*.45;
+    for(let i=-2;i<=2;i++){
+      const u=y+i*h*.162,v=u+h*.109;
+      m.quad([left,u,z+.047],[right,u,z+.047],[right,v,z+.027],[left,v,z+.027],
+        mix(tint,cream,i%2?.148:.227));
+      m.quad([left,u,z+.047],[left,u-.012,z+.038],[right,u-.012,z+.038],[right,u,z+.047],
+        mix(tint,ink,.556));
+    }
+  });
   m.box(x,y,z+.034,bar,h,.032,trim);
   m.box(x,y+.198*h,z+.036,w,bar,.046,trim);
   m.box(x,y-.5*h,z+.046,w+bar*2.4,bar*1.57,.081,trim);
@@ -147,6 +171,25 @@ export function dome(m,x,y,z,r,c,finial=gold) {
         [1.064,.394,.394],[1.183,.197,.197],[1.286,.08,.08,finial],[1.312,0,0]],near?22:11,true);
     });
     if(near)surface(m,F.bronze,()=>{
+      // Raised seams follow the onion profile all the way to the finial.
+      // A sliver of shade on one side holds their shape under a high sun.
+      const seams=r>.44?16:10;
+      const profile=[[.134,.89],[.283,.978],[.408,1.003],[.561,.978],
+        [.747,.885],[.921,.683],[1.064,.397],[1.183,.2],[1.258,.133]];
+      const lit=mix(c,finial,.383),dark=mix(c,ink,.334);
+      for(let j=0;j<seams;j++){
+        const a=tau*j/seams;
+        let last;
+        for(const [v,outer] of profile){
+          const line=(angle,q)=>[Math.sin(angle)*q,v,Math.cos(angle)*q];
+          const row=[line(a-.027,outer),line(a,outer+.022),line(a+.027,outer)];
+          if(last){
+            m.quad(last[0],last[1],row[1],row[0],dark);
+            m.quad(last[1],last[2],row[2],row[1],lit);
+          }
+          last=row;
+        }
+      }
       m.lathe([[1.201,.19,.19,brass],[1.27,.162,.162,finial],[1.32,.049,.049],
         [1.474,.043,.043],[1.58,0,0]],8,true);
       m.ellipsoid(0,1.402,0,.097,.099,.097,finial,9,6);
@@ -162,7 +205,29 @@ export function dial(m,x,y,z,r,bg=cream,frame=brass) {
   m.rod(x,y,z+.104,x+.563*r,y-.173*r,z+.104,.019,ink,6);
 }
 export function lantern(m,x,y,z,r=.121,c=red) {
-  m.ellipsoid(x,y,z,r,r*1.258,r,c,8,6);
-  for(const d of sides)m.frustum(x,y+r*1.185*d,z,.594*r,.619*r,r*.289,gold,7);
-  m.rod(x,y-1.321*r,z,x,y-2.24*r,z,.144*r,gold,6);
+  if(m.coarse===2){
+    m.ellipsoid(x,y,z,r,r*1.258,r,c,8,6);
+    for(const d of sides)m.frustum(x,y+r*1.185*d,z,.594*r,.619*r,r*.289,gold,7);
+    m.rod(x,y-1.321*r,z,x,y-2.24*r,z,.144*r,gold,6);
+    return;
+  }
+  m.group(x,y,z,0,()=>{
+    surface(m,illuminated.sign,()=>{
+      const rows=[];
+      for(let i=-6;i<=6;i++){
+        const radius=Math.sqrt(1-(i/7)**2)*(i%2?.949:1);
+        rows.push([i*.187,radius,radius,i%2?mix(c,ink,.117):mix(c,0xffae42,.284)]);
+      }
+      m.lathe(rows,12,true,true);
+    });
+    surface(m,F.bronze,()=>{
+      for(const d of sides)m.frustum(0,d*1.151,0,.582,.633,.236,gold,10);
+      m.rod(0,1.25,0,0,1.594,0,.042,brass,5);
+      m.ellipsoid(0,-1.382,0,.224,.203,.224,gold,9,5);
+    });
+    surface(m,F.cloth,()=>{
+      for(let i=-1;i<=1;i++)m.sweep([[i*.067,-1.515,0,.081,brass],
+        [.119*i,-1.702,0,.082,gold],[.148*i,-2.217+i*.048,.047,.023,cream]],5);
+    });
+  },r);
 }

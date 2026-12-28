@@ -1,4 +1,5 @@
 import {dewdrop} from './dew.js';
+import {dorsal,flipper,tailFin,gills} from './foils.js';
 import {eye,cheek,shade,smile,pearl,rose,dark,gold,sides} from './shapes.js';
 import {bead} from '../../preview-3d/models/figure.js';
 export {crab,bug} from './pinchers.js';
@@ -39,20 +40,26 @@ export function swimmer(m,p) {
     m.curve([[tx,ty,-.628,.047,fin],[tx*.461,ty*.533,-.432,.105,c],[0,0,-.218,.188],
       [0,0,.061,.24],[0,.013,.269,.214],[0,.027,.426,.138],[0,.013,.519,.027]],12);
     m.ellipsoid(0,-.113,.12,.21,.14,.367,trim,13,7);
-    m.sweep([[0,.139,.03,.107,c],[0,.282,-.082,.069,fin],[0,.436,-.149,.004]],8);
+    if(!m.coarse)dorsal(m,c,fin,shark);
+    else m.sweep([[0,.139,.03,.107,c],[0,.282,-.082,.069,fin],[0,.436,-.149,.004]],8);
     for(const d of sides){
       m.group(d*.14,-.038,.054,-d*.147,()=>{
-        m.sweep([[0,0,.018,.082,c],[d*.157,-.039,-.051,.073],[d*.28,-.094,-.144,.034,fin],
+        if(!m.coarse)flipper(m,d,c,fin,shark);
+        else m.sweep([[0,0,.018,.082,c],[d*.157,-.039,-.051,.073],[d*.28,-.094,-.144,.034,fin],
           [d*.327,-.114,-.239,.002]],7);
       },1,0,d*.14*Math.sin(t*6));
       m.group(tx,ty,-.593,0,()=>{
         const len=shark?(d>0?.329:.242):.283;
-        m.sweep([[0,0,.053,.057,c],[0,d*.097,-.039,.078,fin],[0,d*len*.776,-.096,.044],
+        if(!m.coarse)tailFin(m,d,len,c,fin,shark);
+        else m.sweep([[0,0,.053,.057,c],[0,d*.097,-.039,.078,fin],[0,d*len*.776,-.096,.044],
           [0,d*len,-.173,.003]],8);
       },1,0,shark?.12*wiggle:1.571);
-      eye(m,.151*d,.058,.389,shark?.043:.049,shark);
+      eye(m,.151*d,.058,.389,shark?.043:.049,shark,shark?0x93aaa3:0x493952);
       if(shark){
-        for(let j=0;j<3;j++)m.rod(.232*d,.044,.092-j*.054,.235*d,-.041,.079-j*.058,.009,fin,5);
+        if(!m.coarse){
+          gills(m,d,fin);
+          m.ellipsoid(d*.059,.012,.501,.012,.005,.007,0x142837,8,4);
+        }else for(let j=0;j<3;j++)m.rod(.232*d,.044,.092-j*.054,.235*d,-.041,.079-j*.058,.009,fin,5);
       }else cheek(m,d*.162,-.006,.381,.045);
     }
     if(shark){

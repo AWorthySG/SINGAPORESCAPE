@@ -1,5 +1,7 @@
 import {jade,lime,red,slate,pearl,gold,jute,grape,pink,sides,rosette} from './details.js';
 import {fieldArt} from '../paint/field.js';
+import {surface,finish as F} from '../../preview-3d/surfaces.js';
+import {piping} from '../../preview-3d/modelling.js';
 
 import {oyster,abalone,cowrie,spiral,scallop} from './nacre.js';
 import {shoals,branching as coral,ribbon,seaGlass,starfish,wreck} from './tidal.js';
@@ -96,8 +98,17 @@ function reef(m,o,lod){
 export function dive(o,lod) {
   return [m=>reef(m,o,lod),1.133,.794,'reef',lod?null:(m,t)=>{
     for (let i=0;i<4;i++) {
-      const p=(t*.65+i*.25)%1,r=.018+.027*p;
-      m.ellipsoid(.301*Math.sin(i+t*2),.231+.594*p,.281*Math.cos(i),r,r,r,pearl,6,4);
+      const p=(t*.65+i*.25)%1,r=(.019+.024*p)*Math.min(1,p*19,(1-p)*8);
+      if(r<.005)continue;
+      // Leave the centre transparent, even on the opaque ground pass.
+      m.group(.294*Math.sin(i+.38*t)+.029*Math.sin(3*t+i),.231+.594*p,.281*Math.cos(i),i*2.693,()=>{
+        surface(m,F.wet,()=>{
+          piping(m,s=>[Math.cos(3.17*s),.887*Math.sin(3.17*s),0],7,s=>.084*Math.sin(Math.PI*s),pearl,3);
+          piping(m,s=>[.47*Math.cos(2.68*s),-.857*Math.sin(2.68*s),.868*Math.cos(2.68*s)],6,
+            s=>.074*Math.sin(Math.PI*s),0x76dee4,3);
+          m.ellipsoid(-.332,.664,.361,.142,.143,.142,pearl,5,3);
+        });
+      },r,.184,.371);
     }
   }];
 }

@@ -1,49 +1,8 @@
 import {badge,bead,gold,brass,gleam,steel,ink,silver,pearl,sides,stroke} from './figure.js';
+import {sheet,piping,tint} from '../modelling.js';
+import {surface,finish} from '../surfaces.js';
 
-// The half visor arches from each temple to the raised central spine.
-// Draw the slots in this surface so the ends never float off the helmet.
-export function visor(m,id) {
-  const warm=id==='gladiator',dark=warm?0x8e441e:0x334667;
-  const pale=warm?0xffe083:0xf4f6f8,mid=warm?0xf9a326:0x93abc5;
-  const metal=warm?0xf99f21:0x57719b;
-  const clips=[0,.064,.161,.256,.79,.866,.938,1];
-  const tones=[dark,pale,mid,metal,mid,pale,dark];
-  const angle=Math.PI/28;
-  const pt=(a,t,z=0)=>{
-    const c=Math.cos(a),s=Math.sin(a),arch=(warm?.043:.172)*(1-Math.abs(a)*.611);
-    const r=.45-.094*t+.012*Math.sin(Math.PI*t)+z;
-    return [s*r,1.243+c*.082+t*(.133+arch),c*(r*.942+.014-.012*t)];
-  };
-  for(let i=-13;i<13;i++)for(let j=0;j<7;j++){
-    const a=i*angle,b=(i+1)*angle,t=clips[j],u=clips[j+1];
-    m.quad(pt(a,t),pt(b,t),pt(b,u),pt(a,u),tones[j]);
-  }
-  for(let i=-4;i<=4;i++) {
-    const a=i*.244;
-    const opening=(angle,t)=>pt(a+angle,t,.007);
-    const frame=[opening(0,.218),opening(-.077,.277),opening(-.077,.738),
-      opening(0,.808),opening(.077,.738),opening(.077,.277)];
-    for(let j=0;j<6;j++)m.tri(frame[j],frame[(j+1)%6],pt(a,.543,.013),ink);
-    stroke(m,frame.slice(0,4),.0049,mid,4);
-  }
-  for(const d of sides) {
-    m.group(.414*d,1.302,.124,1.03*d,()=>{
-      m.rod(0,0,-.012,0,0,.051,.083,dark,14);
-      m.rod(0,0,.044,0,0,.065,.065,mid,14);
-      m.rod(0,0,.06,0,0,.069,.041,pale,12);
-      bead(m,-.014,.021,.073,.011,pearl);
-    });
-    if(!warm)stroke(m,[[0,1.622,.36],[.169*d,1.569,.263],[.344*d,1.428,.242],
-      [.413*d,1.339,.112]],.01,mid,6);
-  }
-  // A vaulted back joins the high lip to the shell so the crest can be
-  // seen from above as well as when the player faces the camera.
-  for(let i=-13;i<13;i++) {
-    const p=j=>pt(j*angle,1);
-    const q=j=>[.283*Math.sin(angle*j),1.505+.101*Math.cos(angle*j),.113*Math.cos(angle*j)];
-    m.quad(p(i),q(i),q(i+1),p(i+1),metal);
-  }
-}
+export { faceGuard as visor } from './armourDetail.js';
 export function crest(m,id) {
   if(id==='lancer') {
     m.frustum(0,1.615,0,.11,.078,.104,steel,12);
@@ -141,6 +100,43 @@ export function enchanted(m,witch,main,dark) {
     [.427,0,0,main,-.026,0,.209*d]],24,true);
   m.curve([[.094*d,.291,-.036,.115,main],[.21*d,.345,-.029,.089,main],
     [.338*d,.292,-.01,.061,main],[.424*d,.18,.038,.031,dark],[.449*d,.131,.077,.012]],12);
+  if(!m.coarse){
+    // Uneven pleats radiate away from the hat band. Separate the rim
+    // from the cone so a tilted hat still has a thin, flexible edge.
+    surface(m,finish.cloth,()=>{
+      const crown=(u,v)=>{
+        const a=u*2*Math.PI;
+        const fold=.017*(Math.cos(7*a-v*1.93)+.35*Math.sin(13*a+v*1.44));
+        const gather=Math.sin((.052+v*.921)*Math.PI);
+        const r=(fold+.014)*gather;
+        return [(.349-.218*v+r)*Math.sin(a)+.122*d*v*v,.12+.261*v+.137*fold,
+          (.323-.193*v+r)*Math.cos(a)-.024*v];
+      };
+      sheet(m,crown,48,7,(u,v)=>tint(main,.905+.099*Math.sin(u*44-v*1.93)));
+      for(const offset of [.06,.418,.635,.884]){
+        const seam=t=>crown(offset+d*t*.037,t);
+        piping(m,seam,10,.0046,dark,5);
+        for(let j=0;j<5;j++)m.rod(...seam(j*.168+.04),...seam(j*.168+.13),.0052,0xb69872,5);
+      }
+    });
+    surface(m,finish.metal,()=>{
+      for(let j=0;j<12;j++){
+        const a=j*2*Math.PI/12;
+        m.group(.365*Math.sin(a),.083,.344*Math.cos(a),a,()=>{
+          const r=j%3===0?.034:.017;
+          badge(m,0,0,.001,r,dark,4);
+          bead(m,0,0,.004,j%3===0?.016:.008,j%3===0?0x42ebe4:gleam);
+        },1,-.346);
+      }
+      for(const q of [.021,.048]){
+        const rim=t=>{
+          const a=brim(t*36,4),b=brim(t*36,5);
+          return a.map((x,i)=>x*(1-q)+q*b[i]+(i===1?.003:0));
+        };
+        piping(m,rim,48,.0041,q<.04?gleam:brass,5);
+      }
+    });
+  }
   // The two shapes use different seams, following the direction of the fold.
   m.curve([[-.218*d,.132,.236,.004,dark],[-.165*d,.202,.213,.011,dark],
     [-.076*d,.332,.139,.01,dark],[.013*d,.383,.103,.003,dark]],5);

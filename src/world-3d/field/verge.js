@@ -1,11 +1,24 @@
 // Low coastal species and tiny ground cover. These are deliberately much
 // lower than an actual forage node. Every trunk still belongs to a tree.
 import {tau,sides} from '../../preview-3d/models/figure.js';
+import {surface,finish} from '../../preview-3d/surfaces.js';
 const fern=0x266844,sap=0x85bf38,shine=0xdae86b,lagoon=0x39985b,stem=0x509439;
 function blade(m,x,z,a,w,r,h,c,t){
   const u=Math.sin(a),v=Math.cos(a);
   const pt=(f,s,y)=>[x+f*r*u+v*s*w,y,z+f*r*v-u*s*w];
   const root=pt(0,0,-.025),bend=pt(.37,0,h*.67),tip=pt(1,0,h);
+  if(m.coarse!==2){
+    surface(m,finish.leaf,()=>{
+      const knee=pt(.142,0,h*.49),crest=pt(.557,0,h*.936);
+      for(const d of sides){
+        const s=pt(.174,d*.591,h*.367),e=pt(.588,d*.487,h*.824);
+        m.tri(root,knee,s,fern);
+        m.quad(s,knee,crest,e,d<0?c:t);
+        m.tri(crest,e,tip,d<0?t:c);
+      }
+    });
+    return;
+  }
   for(const d of sides){
     const side=pt(.408,d,h*.436);
     m.tri(root,bend,side,d<0?c:fern);
@@ -47,9 +60,11 @@ function fallen(m,dry){
   m.rod(0,.034,.073,0,.017,-.137,.008,t,4);
 }
 function stone(m,light){
-  m.ellipsoid(-.047,.008,0,.094,.054,.072,light?0xc6b3a3:0x827573,6,4);
-  m.ellipsoid(.079,.009,-.036,.053,.033,.059,light?0xa5958b:0x5d625b,6,3);
-  m.ellipsoid(.034,.017,.071,.047,.025,.026,0xe3d3bb,5,3);
+  surface(m,finish.stone,()=>{
+    m.ellipsoid(-.047,.008,0,.094,.054,.072,light?0xc6b3a3:0x827573,6,4);
+    m.ellipsoid(.079,.009,-.036,.053,.033,.059,light?0xa5958b:0x5d625b,6,3);
+    m.ellipsoid(.034,.017,.071,.047,.025,.026,0xe3d3bb,5,3);
+  });
 }
 function scallop(m){
   for(let i=-4;i<=4;i++){

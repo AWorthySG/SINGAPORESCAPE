@@ -53,7 +53,7 @@ function lot(game,row){
   // damage band of a lot and let it go with the window.
   let h=0;
   for(let i=1;i<m.count*9;i+=9)h=Math.max(h,m.data[i]);
-  return row.piece={stage,rebuilding,h,w,d,data:m.buffer.slice()};
+  return row.piece={stage,rebuilding,h,w,d,data:m.copy()};
 }
 function frameLot(m,x,z,w,d,c){
   for(const i of [-1,1])for(const j of [-1,1]){

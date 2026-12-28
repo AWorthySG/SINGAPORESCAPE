@@ -12,7 +12,7 @@ function glaze(source,style) {
   const mesh=new Mesh();
   const flat=/ray|lobster|squid|crab/.test(source);
   mesh.group(0,0,0,Math.PI*.5,()=>catchModel(mesh,source,.141,false),1,0,flat?0:-Math.PI*.5);
-  const a=mesh.buffer;
+  const a=mesh.modelView;
   let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;
   for(let j=0;j<a.length;j+=9){
     minX=Math.min(minX,a[j]);maxX=Math.max(maxX,a[j]);

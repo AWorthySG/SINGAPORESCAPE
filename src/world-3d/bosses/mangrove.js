@@ -3,6 +3,8 @@ import { iris } from '../creatures/shapes.js';
 import { vane } from '../creatures/detail.js';
 import { bloomHead,mangroveRoots } from './mangroveBloom.js';
 import { throat } from './belly.js';
+import {snakeMask,ventral} from './scutes.js';
+import {sculpture} from './finish.js';
 import { rig,joint,bead,sides,shade,dark,gleam,cream,gold,wood } from './forms.js';
 
 const leaf=0xd5eb4d,green=0x91bf26,light=0xf3fb83,rind=0x58812a;
@@ -49,6 +51,7 @@ function base(m,p,chipped){
     m.group(Math.sin(a)*outer,y+.061,z+.071*Math.cos(a),a,()=>{
       m.ellipsoid(0,0,0,.097,.059,.054,damage?rind:i%4?0x9ec926:0xb4d432,11,6);
       if(!damage&&!m.coarse){
+        ventral(m,i%4?green:leaf);
         m.ellipsoid(.018,.03,.034,.044,.015,.014,leaf,8,4);
         for(const k of sides)vane(m,.039*k,-.003,.052,.046,.088,
           i%4?green:0x98bc21,leaf,.12*k,-.01);
@@ -108,11 +111,12 @@ function head(m,p,index){
     [x*.811+arch*.378,.31+.647*(y-.31),z*.23-.092,.074,green],
     [x+.59*arch,y-.078,z-.093,.094,skin],[x,y,z,.115,skin],
   ];
-  throat(m,neck,flax);
+  surface(m,finish.scale,()=>throat(m,neck,flax));
   m.group(x,y,z,(orchard?.417:.16)*index+.057*noise,()=>{
     if(orchard)return bloomHead(m,p,bite,centre);
     m.ellipsoid(0,0,0,.192,.156,.16,skin,22,12);
     if(!m.coarse){
+      sculpture(m,'hydra/head/'+skin,q=>snakeMask(q,skin));
       // A fan of actual leaf scales follows each skull through the bite.
       surface(m,finish.leaf,()=>{
         for(let j=-2;j<=2;j++){
@@ -126,13 +130,12 @@ function head(m,p,index){
           for(let j=0;j<3;j++)vane(m,(j-1)*.042,.046,.014,.038,.124-.011*j,
             j===1?green:leaf,green,.109*d,.025);
         });
-        m.ellipsoid(d*.031,.006,.168,.009,.007,.006,rind,7,4);
       }
     }
     m.ellipsoid(0,-.051,.052,.191,.112,.128,skin,14,9);
     m.ellipsoid(0,-.098,.046,.15,.078,.106,flax,12,7);
     for(const d of sides){
-      iris(m,.097*d,.012,.141,.031,dark);
+      iris(m,.097*d,.012,.141,.034,m.coarse?dark:0xce7e16,cream,.435);
       if(!m.coarse)m.group(d*.156,.07,.015,d*1.176,()=>{
         for(let i=0;i<3;i++)vane(m,-.034+i*.031,.02-i*.016,-.004,.025,.058,
           i%2?green:skin,light,.128*d,.016);

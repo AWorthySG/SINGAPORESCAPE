@@ -8,6 +8,12 @@ export const finish = Object.freeze({
   foliage:24, mineral:25, bronze:26, cane:27, earth:28, glaze:29, pool:30,
 });
 
+// One flag above the five-bit material index. A lit pane and an unlit
+// pane still share the same glass, UV projection and daylight response.
+export const illuminated=Object.freeze({
+  window:32+finish.glazing, lamp:32+finish.crystal, strip:32+finish.glaze, sign:32+finish.matte
+});
+
 // All the drawing callbacks, including rigid parts inside an animated pose,
 // use the same mesh. Restore the parent's finish when a detail is complete.
 export function surface(m,kind,draw,swatches=null) {
@@ -28,13 +34,14 @@ export const tailoring=new Map([
 const clamp=n=>n<0?0:n>1023?1023:n|0;
 // Preserve local coordinates before the joint, pose and camera transforms.
 // One 32-bit word per vertex, only on meshes which carry a finish.
-export function grain(kind,x,y,z){
+export function grain(tag,x,y,z){
+  const kind=tag&31;
   // Sloped roofing uses its plan projection. Vertical joinery uses height,
   // so mortar lines and horizontal highlights meet around the corners.
   const roof=kind===19||kind===20||kind===28||kind===30;
   const wall=kind===18||kind>=21&&kind<=23||kind===27;
   const u=roof?x:wall?x+.89*z:x+.547*z,v=roof?z:wall?y:y-.379*z;
-  return kind | (clamp(512.5+u*144)<<8) | (clamp(512.5+v*144)<<18);
+  return tag | (clamp(512.5+u*144)<<8) | (clamp(512.5+v*144)<<18);
 }
 
 // Move the packed finish to the GPU without using an extra vertex attribute

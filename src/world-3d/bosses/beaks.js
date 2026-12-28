@@ -2,6 +2,7 @@ import {joint,bead,shade,sides,blossom,gem,gold,brass,cream,red,pink,ice,teal,gl
 import {sculpture,coronet,gaze,blush,tuft,ink,snow} from './finish.js';
 import {plume} from './flight.js';
 import {raptor,songMask,royalComb} from './songbirds.js';
+import {casque as hornbillCrest,hornbillBeak} from '../creatures/hornbill.js';
 
 function crests(m,p) {
   const {key,c,k,accent}=p;
@@ -80,6 +81,11 @@ function casque(m,p) {
   const ruby=key==='my_perak_hornbill',storm=key==='monsoon_herald';
   joint(m,p,2,0,.186,.293,.131,chip=>{
     if(chip)return;
+    if(!m.coarse){
+      sculpture(m,'casque/'+key,q=>hornbillCrest(q,ruby,storm));
+      if(ruby)gem(m,0,.246,.516,.056,cream);
+      return;
+    }
     m.curve([[0,.105,.123,.072,brass],[0,.162,.167,.102,ruby?red:0xff9b18],[0,.198,.297,.106,ruby?0xff3f35:gold],
       [0,storm?.176:.214,.391,.098,ruby?red:gold],[0,storm?.21:.261,.459,.071,ruby?red:gold],
       [0,storm?.339:.286,ruby?.559:.521,.017,ruby?0xff8e58:gleam]],11);
@@ -118,7 +124,8 @@ export function birdHead(m,p,bill,owl) {
         continue;
       }
       const angry=rooster||crow||bill?.41:1.239;
-      gaze(q,d*(bill?.149:.124),.032,bill?.213:.205,bill?.052:.051,angry,ink,.541);
+      gaze(q,d*(bill?.149:.124),.032,bill?.213:.205,bill?.052:.051,angry,
+        bill&&!q.coarse?0x963719:ink,.541,bill?.943:0);
       blush(q,d*.158,-.045,bill?.199:.183,.049,.688);
     }
   });
@@ -144,6 +151,10 @@ export function birdHead(m,p,bill,owl) {
     const reach=(chip?.081:owl?.092:song?.103:bill?.457:crow?.239:eagle?.212:.153),z=owl?.278:song?.233:.185;
     const hue=crow?0xf9d7ad:gold,low=crow?0x874966:brass;
     m.group(0,owl?-.027:-.022,z,0,()=>{
+      if(bill&&!chip&&!m.coarse){
+        hornbillBeak(m,.159+.084*beat+.413*prep+.478*drive,key!=='my_perak_hornbill');
+        return;
+      }
       const r=owl?.052:song?.044:bill?.083:.073;
       m.curve([[0,-.019,.001,r,low],[0,.009,.052,r*1.119,hue],
         [0,.014,reach*.618,r*.846,hue],[0,-.017,reach*.911,r*.526,hue],[0,-.083,reach,.003,low]],11);

@@ -104,13 +104,17 @@ export class Instances {
     this.view=scene.view;
     this.compact=scene.small||scene.game.lowFx||scene.game.desktopEco;
     this.qty=0;
+    this.vertexCount=0;
     this.bakeSteps=true;
   }
-  put(key,draw,x,y,z,yaw=0,scale=1,lean=0,cut=0,phase=0,sample=null,reduced=false) {
+  put(key,draw,x,y,z,yaw=0,scale=1,lean=0,cut=0,phase=0,sample=null,reduced=false,close=false) {
     const {gl,items,bake,view}=this;
     const dx=view.x-x,dz=view.z-z;
     const far=reduced||dx*dx+dz*dz>(this.compact?88:180);
-    let id=far?'far/'+key:key;
+    // Give the object under inspection its studio silhouette, without
+    // rebuilding the entire district or changing the poses of the crowd.
+    const full=close&&!far&&!sample;
+    let id=far?'far/'+key:full?'close/'+key:key;
     // Limit the cost of turning towards an entire new crowd. Learn one
     // stride per frame. Reuse the neutral model until a slot is free.
     if(sample){
@@ -121,7 +125,7 @@ export class Instances {
     let model=items.get(id);
     if(!model) {
       bake.reset();
-      bake.coarse=far?2:1;
+      bake.coarse=far?2:full?0:1;
       draw(bake);
       if(!bake.count)return false;
       if(sample)this.bakeSteps=false;
@@ -136,6 +140,7 @@ export class Instances {
     }
     model.at.push(x,y,z,model.steps?2+phase:1,Math.cos(yaw)*scale,Math.sin(yaw)*scale,lean,1+cut);
     this.qty++;
+    this.vertexCount+=model.count;
     return true;
   }
   prepare() {
