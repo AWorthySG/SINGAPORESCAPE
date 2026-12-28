@@ -50,6 +50,20 @@ export function tufts(m,p,h,c,coat){
   if(bear){
     for(const d of sides){
       ruff(m,.178*d,h+.163,.111,d*.703,.216,.072,.132,c,shade(c,1.166),7);
+      if(p.form?.stage==='ancient'){
+        const amber=p.form.habitat==='russet';
+        const mantle=amber?0xc66728:0x603c32;
+        for(let j=0;j<7;j++){
+          const a=.446+.383*j,x=d*.196*Math.sin(a),z=.182*Math.cos(a);
+          const b=.053*Math.sin(j*1.328),hue=j%2?mantle:shade(mantle,1.31);
+          const y=h+.183+b;
+          m.sweep([[x*.72,y+.044,z*.717,.049,c],[x*1.08,y,z,.067,hue],
+            [x*1.399,y-.117,z*1.248,.06,hue],[x*1.494,y-.224,z*1.446,.001,amber?0xeaa348:0x9c6548]],7,true);
+          if(amber||!m.coarse)vaneTip(m,[x*.914,y+.041,z*.889],
+            [x*1.176,y+.073,z*1.339],[x*1.527,y+.183+b,z*1.772],[.058*Math.cos(a),.007,-.064*d*Math.sin(a)],
+            amber?0xf59c37:0x995547,mantle,[d*Math.sin(a),.129,Math.cos(a)]);
+        }
+      }
       ruff(m,.166*d,h+.078,-.135,d*2.17,-.074,.094,.106,c,shade(c,1.193),6);
     }
     return;

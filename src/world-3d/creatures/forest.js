@@ -145,8 +145,15 @@ export function groveMammal(m,p) {
   const tail=!bear&&!hare&&!loris&&!glide;
   const c=p.art==='wildform_rainveil_colugo'?0xb98162:key==='dawn_mochi_hare'?0xff9abb:bear?0x483134:key==='plantain_squirrel'?0xc77632:key==='nutmeg_treeshrew'?0xad5026:
     key==='lychee_glider'?0xec7475:key==='colugo'?0xb47043:key==='rainveil_colugo'?0xc36535:loris?0xb06e39:key==='jade_hare'?0xfff4ec:p.c;
-  const h=.294+Math.abs(step)*.061+(glide?.25+.117*Math.sin(t*4):0)+(bear?.139:0);
-  const y=h+(loris?.107:bear?.354:.211)-.105*hit;
+  const shrew=key==='nutmeg_treeshrew',squirrel=key==='plantain_squirrel';
+  const old=p.form?.stage==='elder'||p.form?.stage==='ancient';
+  const russet=p.form?.habitat==='russet',pearlCoat=p.form?.habitat==='pale';
+  const nectar=bear&&p.form?.habitat==='dusky';
+  const ancient=bear&&p.form?.stage==='ancient';
+  const climb=bear?(p.form?.stage==='ancient'?.126:old?.083:.037):0;
+  const h=(loris?.254:squirrel?.322:shrew?.261:.294)+Math.abs(step)*.061+
+    (glide?.25+.117*Math.sin(t*4):0)+(bear?.139+climb:0);
+  const y=h+(loris?.139:bear?.354:shrew?.152:squirrel?.273:.211)-.105*hit;
   const rear=shade(c,.804);
   const trim=bear?0xf1ac53:pearl;
   const z=(glide?.263:loris?.207:hare?.203:bear?.108:.143)+.18*hit;
@@ -155,11 +162,20 @@ export function groveMammal(m,p) {
   if (tail) {
     const dx=.046*Math.sin(t*3);
     const r=(key==='nutmeg_treeshrew'?.124:.164)*(.72+.28*mane);
-    const brush=[[0,.149,-.192,.081,c],[.128,.174,-.381,r*.687,rear],
+    const brush=shrew?[[0,.151,-.203,.039,c],[.026,.121,-.391,r*.56,rear],
+      [.082,.169,-.591,r*.76,c],[.141,.259,-.683,r,shade(c,1.184)],
+      [.168+dx,.402,-.669,r*.936,c],[.141+dx,.576,-.638,r*.733,c],
+      [.129+dx,.657,-.567,r*.454,shade(c,1.179)],[.121+dx,.693,-.476,.002,trim]]:
+      [[0,.149,-.192,.081,c],[.128,.174,-.381,r*.687,rear],
       [.283,.312,-.453,r*.849,c],[.312,.501,-.446,r,shade(c,1.076)],
       [.269+dx,.684,-.408,r*.948,c],[.149+dx,.802,-.331,r*.676,c],
       [.058+dx,.814,-.292,r*.386,shade(c,1.21)],[.014+dx,.771,-.251,.002,c]];
     m.curve(brush,12);
+    if(shrew)for(const side of sides){
+      const stripe=brush.map(([x,y,z,r],i)=>[x+side*r*.886,y+.018,z-r*.291,
+        (i===0||i===brush.length-1)?.001:.014,0xffc464]);
+      m.curve(stripe,5);
+    }
     if(!m.coarse)for(let i=1;i<brush.length-1;i++){
       const [x,y,z,w]=brush[i],[u,v,b]=brush[i+1];
       for(let j=0;j<9;j++){
@@ -200,7 +216,11 @@ export function groveMammal(m,p) {
   const food=/squirrel|treeshrew|mochi|jade_hare/.test(key);
   for (const d of sides) {
     const reach=d*step*.119;
-    const arm=food?[.104*d,h-.048,.288+hit*.182]:[w*d,h+(glide?.137:bear?-.04:.033)+.089*hit-reach*.3,.144+hit*.22-reach];
+    const guard=ancient?(russet?d>0:d<0):old&&pearlCoat;
+    const height=ancient?guard?.207:-.016:nectar?.019:old?-.011:-.019;
+    const spread=ancient?guard?.313:.219:nectar?.111:old?.197:.174;
+    const arm=bear?[d*spread+.036*step,h+height+.129*hit+.091*step*d,
+      (nectar?.337:guard?.311:old?.16:.217)+.242*hit-.039*step*d]:food?[.104*d,h-.048,.288+hit*.182]:[w*d,h+(glide?.137:.033)+.089*hit-reach*.3,.144+hit*.22-reach];
     const ankle=[(glide?.338:.138)*d,glide?h-.19:.062+.106*Math.max(0,d*step),glide?-.246:reach-.013];
     if(glide)glideWeb(m,p,d,arm,ankle,h,c);
     if(loris){
@@ -208,13 +228,17 @@ export function groveMammal(m,p) {
       haunch(m,.107*d,h+.007,.077,.137*d,paw,place,.068,c,true,d);
       paddedFoot(m,.137*d,paw,place,.066,rear);
     }else{
-      const radius=bear?.094:glide?.036:.052;
+      const radius=bear?old?.106:.091:glide?.036:.052;
+      if(bear)for(let j=0;j<4;j++){
+        const f=j/3,side=d*(.161+.041*f);
+        lock(m,side,h+.149-.054*f,.101-.081*f,.066*d,-.072-.034*f,-.057,.029,c,shade(c,1.19));
+      }
       m.curve([[.128*d,h+(bear?.144:.103),.029,radius,c],
         [d*(glide?.277:bear?.231:.166),h+(glide?.114:bear?.048:.006),.096+hit*.119,radius*.882,c],
         [arm[0],arm[1]+(glide?0:.021),arm[2]-.022,radius*.743,rear]],9);
       m.group(...arm,food?-d*.59:d*.147,()=>{
-        paddedFoot(m,0,0,0,radius,food?c:rear,bear?.677:.128);
-      },1,glide?.223:food?-.171:bear?.881:.578);
+        paddedFoot(m,0,0,0,radius,food?c:rear,bear?guard?.915:.677:.128);
+      },1,glide?.223:food?-.171:bear?guard?.218:.881:.578);
     }
     if(glide){
       m.curve([[.122*d,h,-.157,.049,c],[.213*d,h-.113,-.147,.052,c],[...ankle,.033,c]],7);
@@ -236,6 +260,12 @@ export function groveMammal(m,p) {
       paddedFoot(m,ankle[0],ankle[1],ankle[2]+(hare?.112:0),bear?.093:.081,rear,bear?.463:0);
     }
   }
+  if(nectar)m.group(0,h+.036+.129*hit,.347+.242*hit,0,()=>{
+    for(const [x,b] of [[0,0],[0,.083],[.075,.043],[-.075,.043],[.075,-.043],[-.075,-.043],[0,-.083]]){
+      m.frustum(x,0,b,.047,.048,.068,0xf3a335,6);
+      m.frustum(x,.037,b,.035,.034,.009,b<0?0xdd7826:0xbc5a18,6);
+    }
+  },1,1.209,.094);
   m.group(0,y,z,.133*Math.sin(t*2.59),()=>{
     if(bear||loris||glide||hare)winterCoat(m,p,c,trim);
     const nose=key==='nutmeg_treeshrew'?.344:bear?.314:loris?.212:.253;
@@ -261,7 +291,7 @@ export function groveMammal(m,p) {
         rosette(m,skin,.13,.978*d,.071,.836,pearl,shade(c,.436));
       }
       const [x,v,w]=skin(bear?.148:loris?.151:.137,d*(loris?.988:bear?1.003:1.212),loris?.004:-.002);
-      const r=loris?.05:bear?.03:.037;
+      const r=loris?.058:bear?.034:.037;
       m.group(x,v,w,d*(loris?.613:.829),()=>{
         m.ellipsoid(0,0,-.009,r*1.211,r*1.191,.017,shade(c,.461),10,6);
         iris(m,0,0,.001,r,0x97562e,0xfff7ea,.939);
@@ -277,6 +307,23 @@ export function groveMammal(m,p) {
     surface(m,finish.wet,()=>m.ellipsoid(0,-.041,nose-.006,bear?.051:.029,
       bear?.037:.02,bear?.032:.019,hare?0xe77d7b:dark,10,6));
     groveHead(m,p,c);
+    if(bear){
+      for(const d of sides){
+        m.curve([[.086*d,-.046,.217,.002,dark],[d*.026,-.103,.291,.009,dark],
+          [0,-.099,.299,.009,dark]],6);
+        if(old&&!ancient){
+          for(let j=0;j<4;j++){
+            const x=(.115+.016*j)*d,z=.097-j*.018;
+            lock(m,x,-.062,z,d*(.072-.009*j),-.136+.024*j,-.087,.042,0xc49e77,pearl);
+            lock(m,x*.426,.068,z+.031,d*.099,.031-.008*j,-.003,.019,0xcbb098,pearl);
+          }
+        }else if(ancient)for(let j=0;j<4;j++){
+          const x=(.117+.019*j)*d,y=.047-j*.023;
+          lock(m,x,y,.102,d*.041,-.141+j*.012,-.11,.033,c,0xc08f73);
+        }
+      }
+      if(!old)m.ellipsoid(0,-.112,.284,.034,.023,.016,0xed7487,9,6);
+    }
     if (key==='jade_hare'||key==='comet_hare') m.group(0,.117,.132,0,()=>badge(m,0,0,0,.062,gold,5),1,-.412);
-  },1,.012+.094*hit,.05*step);
+  },loris?1.107:bear&&old?1.069:1,(bear?-.106:shrew?.093:.012)+.094*hit,.05*step);
 }

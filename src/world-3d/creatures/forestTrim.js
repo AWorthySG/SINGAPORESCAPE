@@ -21,9 +21,10 @@ export function antlerOrnament(m,key,d,t){
   }
   if(key==='rainforest_brocket')m.curve([[d*.112,.133,0,.048,0x7e472f],[d*.116,.23,-.046,.032],
     [d*.098,.335,-.162,.004]],7);
-  if(key==='peppercorn_fawn'&&d<0) {
-    leaf(m,-.096,.113,-.024,-1.699,.119,0x699e2e,.036);
-    blossom(m,-.132,.133,.013,.066,0xffc33e);
+  if(key==='peppercorn_fawn'&&d>0) {
+    leaf(m,.096,.113,-.024,1.699,.119,0x699e2e,.036);
+    leaf(m,.124,.117,.035,2.306,.095,0x5c9a2d,.42);
+    blossom(m,.132,.133,.027,.072,0xffc33e);
   }
 }
 export function flank(m,p,d,h,skin){

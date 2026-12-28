@@ -203,20 +203,21 @@ export function chicken(m, { form, time = 0, walk = 0, swing = 0, hurt = 0 } = {
   }, 1, .133 * peck - .16 * hurt);
 }
 
-export function boar(m, { key = 'wild_boar', form, time = 0, walk = 0, swing = 0, hurt = 0, furColour = 0xa65c3c, maneColour = 0x633031, backDetail, held } = {}) {
+export function boar(m, { key = 'wild_boar', form, time = 0, walk = 0, swing = 0, hurt = 0, furColour = 0xa65c3c, maneColour = 0x633031, backDetail, held, build } = {}) {
   const phase = time * 13;
   const brace = ease(swing, 0, .29) - ease(swing, .29, .53);
   const rush = ease(swing, .29, .53) - ease(swing, .58, 1);
   const fur = hurt > .31 ? 0xef9c69 : furColour;
   const mane = key==='wild_boar'?0x864129:maneColour;
   const breath=.018*Math.sin(time*3.7);
-  const h=.486+breath-.067*brace+.024*rush;
+  const {height=.486,stance=.164,headSize=1,tilt=0}=build||{};
+  const h=height+breath-.067*brace+.024*rush;
   const charge=.201*rush-.093*(brace+hurt);
   for(const d of sides)for(const f of sides){
     const front=f>0,z=front?.174:-.376;
     const foot=z+charge*.42+f*d*Math.sin(phase)*walk*.159;
     const lift=Math.max(0,f*d*Math.cos(phase))*walk*.106;
-    const ankle=d*.164;
+    const ankle=d*stance;
     haunch(m,ankle,h,z+charge,ankle,lift+.062,foot,.079,fur,front,d,true);
     hoof(m,ankle,lift,foot,.086,ink);
   }
@@ -225,7 +226,7 @@ export function boar(m, { key = 'wild_boar', form, time = 0, walk = 0, swing = 0
       [-.334,.247,-.207,.257,.169],[-.146,.258,-.227,.268,.133],[.032,.281,-.239,.299,.069],
       [.166,.268,-.232,.307,.122],[.277,.244,-.21,.253,.122],
       [.374,.185,-.173,.169],[.498,0,0,0]],fur,{back:mane,belly:0xd28e59,n:18});
-    bristles(m,fur,mane,flank,form);
+    if(!build?.armour)bristles(m,fur,mane,flank,form);
     backDetail?.(flank);
     const swish=.082*Math.sin(7*time);
     m.curve([[0,.107,-.526,.021,mane],[swish*.4,.035,-.633,.019,fur],
@@ -249,6 +250,6 @@ export function boar(m, { key = 'wild_boar', form, time = 0, walk = 0, swing = 0
       }
       snout(m,fur,mane,form);
       held?.();
-    },1,.383*brace-.348*rush+.046*walk*Math.sin(phase));
+    },headSize,tilt+.383*brace-.348*rush+.046*walk*Math.sin(phase));
   },1,-.125*hurt,.039*Math.sin(phase)*walk);
 }
