@@ -292,7 +292,14 @@ export function imp(m,p) {
   } else if (key==='bajang') {
     prowler(m,{...p,key:'bajang_fox',c:0x764071,k:0x9d5baf});
     flame(m,0x4f315a,-.352,.418,-.318,-1,.062*Math.cos(t*4));
-    for(const d of sides) bead(m,d*.158,.372,.287,.048,gold);
+    for(let i=-3;i<=3;i++){
+      const a=i*.417;
+      bead(m,.177*Math.sin(a),.362+.059*(1-Math.cos(a)),.219+.174*Math.cos(a),.041,0xd33045);
+    }
+    m.group(0,.29,.402,.172,()=>{
+      m.frustum(0,0,0,.059,.031,.092,gold,10);
+      bead(m,0,-.046,0,.024,0xe09b24);
+    });
   } else {
     const roots=key==='jembalang',rust=key==='jenglot',flask=key==='polong';
     const c=roots?0x9d5426:rust?0xaa5c3c:flask?0xc93961:0x573373;

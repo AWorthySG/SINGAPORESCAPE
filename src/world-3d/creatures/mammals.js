@@ -45,6 +45,20 @@ function tail(m,p,c,cream){
       }
       return;
     }
+    if(key==='banded_palm_civet'){
+      const tall=.032*Math.sin(3.74*p.t);
+      m.curve([[0,.317,-.351,.083,brown],[.07,.307,-.527,.102,c],[.112,.395,-.65,.092,cream],
+        [.146,.527,-.697,.091,brown],[.186,.642,-.641,.087,cream],[.224+sway*.31,.721,-.537,.075,brown],
+        [.262+sway*.67,.772+tall,-.437,.059,cream],[.281+sway,.84+tall,-.379,.022,brown],
+        [.289+sway,.865+tall,-.363,.001,brown]],10);
+      return;
+    }
+    if(key==='orchard_civet'){
+      m.curve([[0,.295,-.376,.088,brown],[.121,.249,-.536,.106,cream],[.231,.198,-.627,.094,brown],
+        [.363,.264,-.628,.093,cream],[.431,.39,-.618,.082,brown],[.463+sway,.497,-.589,.074,cream],
+        [.521+sway,.558,-.521,.064,brown],[.575+sway,.593,-.46,.026,cream],[.614+sway,.605,-.417,.005,cream]],10);
+      return;
+    }
     m.curve([[0,.29,-.374,.128,brown],[.132,.306,-.544,.118,cream],[.248,.333,-.613,.115,brown],
       [.358,.386,-.601,.106,cream],[.429,.48,-.562,.101,brown],[.46,.588,-.498,.098,cream],
       [.443+sway*.5,.694,-.439,.09,brown],[.377+sway*.75,.776,-.407,.073,cream],[.302+sway,.805,-.402,.045],
@@ -69,9 +83,14 @@ export function mammal(m,p) {
   const c=p.hurt>.4?shade(base,1.35):base;
   const warm=shade(c,.74),sock=wild?dark:civet?warm:rat?rose:k;
   const sitting=key==='field_rat'||key==='dock_rat';
-  const h=(hound?.413:civet?.327:.273)+Math.abs(step)*.038;
-  const head=h+(hound?.234:sitting?.262:.128)-hit*.113;
-  const reach=(sitting?.174:.356)+.13*hit+.014*Math.sin(3*t);
+  const idle=(1-(p.walk||0))*(1-hit);
+  const banded=key==='banded_palm_civet',fruit=key==='orchard_civet',dock=key==='dock_rat';
+  const watch=(wild?.09:banded?.046:key==='rat'?-.044:0)*idle;
+  const h=(hound?.413:civet?.327:.273)+Math.abs(step)*.038+watch;
+  const head=h+(hound?.234:sitting?.262:.128)-hit*.113+
+    (wild?.049:dock?.037:key==='rat'?.052:banded?.081:fruit?-.034:0)*idle;
+  const reach=(sitting?.174:.356)+.13*hit+.014*Math.sin(3*t)+
+    (wild?-.029:dock?.071:key==='rat'?.059:banded?.044:fruit?.074:0)*idle;
   tail(m,p,c,k);
   if(sitting)gather(m,p,c,k,h);
   else{
@@ -79,7 +98,7 @@ export function mammal(m,p) {
       bead(m,0,0,0,.143,0xffa222);
       frond(m,-.016,.096,.019,-1.53,.175,0x66a628,.726);
     },1,.065,-.276);
-    const b=hound?.85:civet?.88:1,depth=hound?.157:civet?.146:.194;
+    const b=wild?.794:hound?.963:banded?.84:fruit?.964:civet?.88:1,depth=hound?.157:civet?.146:.194;
     const skin=contour(m,[[-.548,0,h,h],[-.488,.128*b,h-.079,h+.119],
       [-.379,.196*b,h-.135,h+.176],[-.259,.205*b,h-.123,h+.173],
       [-.097,.192*b,h-depth*.769,h+.153],[.027,.198*b,h-depth,h+.168],
@@ -94,7 +113,11 @@ export function mammal(m,p) {
       for(const a of sides){
         const front=a>0,r=hound?.068:civet?.059:.05;
         const x=d*(rat?.146:.131),z=front?.189:-.332,s=a*d*step;
-        const foot=z+s*.122+(front?.109*hit:-.045*hit),y=r*.741+.113*Math.max(0,s);
+        const stride=front&&d>0&&hound&&!wild?.136:0;
+        const foot=z+s*.122+(front?.109*hit:-.045*hit)+
+          (stride*1.107+.037*a*d+(banded?.067:fruit?.042:wild?.028:0)*a)*idle;
+        const y=r*.741+.113*Math.max(0,s)+idle*stride;
+        if(hound&&front&&!wild)ruff(m,x,h-.066,z+.052,d*.48,.18,.071,.074,c,k,4);
         haunch(m,x,h,z,x,y,foot,r,c,front,d,rat);
         paddedFoot(m,x,y,foot,r*1.13,sock,civet?.117:0);
       }
@@ -106,10 +129,11 @@ export function mammal(m,p) {
     }
   }
   if(candy)for(let i=-1;i<=1;i++)bead(m,.054*i,h+.172,.002,.025,pearl);
-  m.group(0,head,reach,.056*Math.sin(t*3.3),()=>{
+  const browse=(dock?.32:banded?.243:hound?.142:key==='rat'?.114:0)*idle;
+  m.group(0,head,reach,browse+.056*Math.sin(t*3.3),()=>{
     if(hound)return predatorFace(m,p,c,k,warm,{fox:true});
     if(sitting)winterCoat(m,p,c,k);
-    const snout=rat?.297:.271;
+    const snout=rat?dock?.346:candy?.277:.297:banded?.321:fruit?.246:.271;
     const brow=contour(m,[[-.231,0,0,0],[-.161,.153,-.091,.129],[-.084,.201,-.126,.178],
       [.009,.212,-.151,.163,-.111],[.088,.184,-.141,.134,-.092],
       [.165,.114,-.128,.078],[.203,.08,-.116,.005],[snout-.029,.048,-.106,-.021],
@@ -140,5 +164,6 @@ export function mammal(m,p) {
     m.ellipsoid(0,-.046,snout-.003,.04,.025,.026,candy?0xd5273b:rat?0xe98682:dark,11,6);
     if(!m.coarse)bead(m,-.012,-.037,snout+.017,.006,pearl);
     if(rat)for(const d of sides)m.ellipsoid(.013*d,-.104,snout-.017,.012,.023,.011,pearl,7,5);
-  },hound?1.09:1,.054+.128*hit,.046*step);
+  },wild?1.074:hound?1.115:dock?.923:rat?1.041:banded?.977:1,
+    .054+.128*hit+(dock?-.174:fruit?.213:wild?-.135:0)*idle,.046*step+(hound&&!wild?.112:dock?-.08:0)*idle);
 }

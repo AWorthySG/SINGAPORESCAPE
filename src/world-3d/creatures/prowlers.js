@@ -1,3 +1,4 @@
+import {bearing,catTail} from './felines.js';
 import {guardHair} from '../forms/coat.js';
 import {contour,marking,rosette} from './contour.js';
 import {paddedFoot} from './paws.js';
@@ -50,6 +51,17 @@ function tail(m,p,y,c,trim,ink,fox){
       }
       return;
     }
+    if(p.key==='bajang_fox'){
+      const high=0xbc63d7,soot=0x371f55;
+      m.curve([[0,y,-.423,.069,c],[.162,y+.038,-.517,.108,soot],
+        [.262,y+.187,-.571,.118,soot],[.196,y+.314,-.538,.108,c],
+        [.193+sway,y+.438,-.507,.082,high],[.279+sway,y+.479,-.524,.048,high],
+        [.342+sway,y+.514,-.552,.024,high],[.356+sway,y+.571,-.58,.001,trim]],11);
+      for(const d of sides)m.curve([[.181,y+.144,-.538,.053,soot],
+        [.231+.097*d,y+.16,-.587,.071,c],[.18+.174*d,y+.315,-.539,.047,high],
+        [.16+.102*d+sway,y+.39,-.527,.004,trim]],8);
+      return;
+    }
     const brush=d=>{
       const x=(.345+.051*p.hit)*d+sway;
       const h=y+.471+.043*Math.sin(3.6*p.t+d);
@@ -69,25 +81,7 @@ function tail(m,p,y,c,trim,ink,fox){
     if(mirror)brush(-1);
     return;
   }
-  const pale=p.art==='wildform_nebula_sunda_cat'?pearl:c;
-  const banded=/cub|tabby|mouser|leopard|sunda/.test(p.key);
-  const down=/panther|stalker|leopard/.test(p.key);
-  const end=y+(down?.063:.28)+.05*Math.sin(p.t*2.9);
-  const rows=[];
-  for(let i=0;i<=30;i++){
-    const u=i/30,t=u*Math.PI;
-    const x=.211*(1-Math.cos(1.53*t))+.039*u+sway*u;
-    const z=-.408-.436*Math.sin(.948*t);
-    const lift=(end-y)*(u*u*(3-2*u))-.159*Math.sin(t*1.94)-.083*Math.pow(u,14);
-    const r=(.055-.016*u)*(i===30?.021:i===29?.973:1);
-    const colour=banded?i>25?trim:(i>>1)%2?pale:ink:i>25?ink:c;
-    if(i===30){
-      const last=rows.at(-1);
-      rows.push([.35*last[0]+.65*x,.35*last[1]+.65*(y+lift),.35*last[2]+.65*z,.028,colour]);
-    }
-    rows.push([x,y+lift,z,r,colour]);
-  }
-  m.sweep(rows,m.coarse?7:11);
+  catTail(m,p,y,c,trim,ink);
 }
 
 function insignia(m,p,skin,y){
@@ -116,32 +110,41 @@ export function prowler(m,p){
   const c=p.art==='wildform_nebula_sunda_cat'?0x3b376b:coats[key]??p.c;
   const trim=key==='black_panther'?0x9b86b3:pearl,ink=shade(c,.425);
   const y=(young?.394:long?.423:.442)+.029*Math.abs(step)-.041*Number(windup);
-  const arch=.014*Math.sin(p.t*3.1),b=fox?.824:1;
-  const skin=contour(m,[[-.527,0,y,y],[-.481,.118*b,y-.099,y+.118],
+  const pose=bearing(p),rump=y+pose.rump,chest=y+pose.withers;
+  const arch=.014*Math.sin(p.t*3.1),b=(fox?.824:1)*pose.breadth;
+  const torso=[[-.527,0,y,y],[-.481,.118*b,y-.099,y+.118],
     [-.38,.178*b,y-.133,y+.171,.074],[-.254,.164*b,y-.119,y+.154,.12],
     [-.133,.157*b,y-.108,y+.146,.164],[.018,.174*b,y-.151,y+.159+arch,.133],
     [.137,.184*b,y-.183,y+.189+arch],[.233,.163*b,y-.164,y+.201],
-    [.304,.13*b,y-.119,y+.194],[.37,0,y+.077,y+.077]],c,
+    [.304,.13*b,y-.119,y+.194],[.37,0,y+.077,y+.077]];
+  for(const row of torso){
+    const u=Math.max(0,Math.min(1,(row[0]+.34)/.526));
+    const offset=pose.rump+(pose.withers-pose.rump)*u*u*(3-2*u);
+    row[2]+=offset;row[3]+=offset;
+  }
+  const skin=contour(m,torso,c,
     {back:shade(c,.92),belly:trim,n:16,bib:fox?-.49:-.687});
   flankMarks(m,skin,c,ink,stripes,spots);
   guardHair(m,p,skin,c,trim,{width:long?.801:fox?.962:.857,bristle:key==='onyx_stalker'});
-  tail(m,p,y+.043,c,trim,ink,fox);
+  tail(m,p,rump+.043,c,trim,ink,fox);
   for(const d of sides)for(const a of sides){
     const front=a>0,k=d*step*a;
     const x=d*(fox?.108:.129),z=front?.184:-.347;
-    const reach=z+.137*k+(front?.092*hit:-.063*hit)+(front?.021:-.028)*d;
-    const lift=.046+.119*Math.max(0,k)+(front&&d===1?.082*hit:0);
-    const r=fox?.051:young?.074:.067;
+    const reach=z+.137*k+(front?.092*hit:-.063*hit)+(front?.021:-.028)*d+
+      (front?pose.front+(d>0?pose.raise*.979:0):pose.rear);
+    const lift=.046+.119*Math.max(0,k)+(front&&d===1?.082*hit+pose.raise:0);
+    const r=(fox?.051:young?.074:.067)*pose.paw;
     const sock=fox?ink:/panther|onyx/.test(key)?shade(c,.779):trim;
-    haunch(m,x,y+.006,z,x,lift,reach,r,c,front,d);
+    const fold=front?0:Math.min(1,Math.max(0,(-pose.rump-.089)*7.4));
+    haunch(m,x,(front?chest:rump)+.006,z,x,lift,reach,r,c,front,d,false,fold);
     paddedFoot(m,x,lift,reach,r*1.027,sock,long&&front?.319+hit*.578:0);
   }
-  const h=y+(long?.146:.202)+.047*Number(windup)-.082*hit+.009*step;
-  const reach=.383+.126*hit;
-  m.curve([[0,y-.007,.161,.129,c],[0,y+.053,.218,.155,c],
+  const h=chest+pose.head+(long?.146:.202)+.047*Number(windup)-.082*hit+.009*step;
+  const reach=.383+.126*hit+pose.nose;
+  m.curve([[0,chest-.007,.161,.129,c],[0,chest+.053,.218,.155,c],
     [0,h-.049,reach-.099,.137,c],[0,h,reach,.099,c]],12);
   if(fox||young){
-    m.group(0,y,.27,0,()=>{
+    m.group(0,chest,.27,0,()=>{
       m.lathe([[-.179,0,0,trim,-.037],[-.126,.081,.068,trim,-.014],
         [-.051,.116,.088,trim,.037],[.068,.138,.09,trim,.078],
         [.124,.118,.083,trim,.101],[.158,0,0,trim,.105]],14,true,true);
@@ -152,8 +155,8 @@ export function prowler(m,p){
       }
     });
   }
-  insignia(m,p,skin,y);
-  m.group(.016*step,h,reach,.086*Math.sin(p.t*2.24),()=>{
+  insignia(m,p,skin,chest);
+  m.group(.016*step,h,reach,pose.turn+.086*Math.sin(p.t*2.24),()=>{
     predatorFace(m,p,c,trim,ink,{fox,spots,stripes});
-  },young?1.139:fox?.923:long?1.019:.993,.112*hit-.041,.047*step);
+  },pose.skull*(young?1.139:fox?.923:long?1.019:.993),pose.pitch+.112*hit-.041,.047*step);
 }

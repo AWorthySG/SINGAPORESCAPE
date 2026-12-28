@@ -54,7 +54,7 @@ export function vane(m,x,y,z,w,h,c,tip,slant=0,rise=0){
 
 // Hooves and paws use the same shoulder -> knee/hock -> fetlock chain.
 // Keep the toe at the rig's contact point even on a deep wind-up.
-export function haunch(m,x,h,z,u,y,v,r,c,front,side,stocky=false){
+export function haunch(m,x,h,z,u,y,v,r,c,front,side,stocky=false,fold=0){
   const run=v-z,rise=h-y;
   const base=shade(c,.78),light=shade(c,1.073);
   const row=(f,width,depth,reach,offset,colour,bulge=0)=>[
@@ -77,6 +77,26 @@ export function haunch(m,x,h,z,u,y,v,r,c,front,side,stocky=false){
     row(1.18,w*.811,w*1.052,0,front?-.076:-.125,c,-.265),
     row(1.258,0,0,0,-.168,c,-.591)
   ];
+  if(fold>0){
+    // Rest the hock on the heel, fold the stifle up alongside the ribcage.
+    // Keep the same rings as the extended leg through the rise to a run.
+    const folded=[
+      [-.406,0,0,.96,0],[-.386,.752,.933,.94,0],[-.349,.865,2.371,.59,-.191],
+      [-.124,.938,2.474,.559,-.189],[.242,1.124,2.244,.499,-.142],
+      [.518,1.167,2.004,.482,.057],[.84,1.238,2.154,.466,.097],
+      [1.209,1.334,2.266,.398,.147],[1.734,1.281,2.192,.309,.164],
+      [2.227,1.121,1.874,.279,.091],[2.615,.834,1.335,.23,.043],
+      [2.83,0,0,.202,0]
+    ];
+    for(let i=0;i<rows.length;i++){
+      const [dy,width,depth,q,out]=folded[i],a=rows[i];
+      a[0]+=(y+r*dy-a[0])*fold;
+      a[1]+=(r*width-a[1])*fold;
+      a[2]+=(r*depth-a[2])*fold;
+      a[4]+=(z+run*q+r*out-a[4])*fold;
+      a[6]+=side*r*.291*fold;
+    }
+  }
   m.lathe(m.coarse===2?rows.filter((_,i)=>i!==1&&i!==4&&i!==6&&i!==10):rows,
     m.coarse===2?6:m.coarse?8:12,true,true);
 }
