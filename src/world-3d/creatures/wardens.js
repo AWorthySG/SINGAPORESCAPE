@@ -117,7 +117,7 @@ export function sentry(m,p) {
     } else {
       surface(m,finish.metal,()=>helmet(m,c,.487,!temple&&!scribe&&!maj));
       if(temple||scribe||maj) {
-        const h=oath?.703:temple?.814:scribe?.653:.788;
+        const h=oath?.703:temple?.814:scribe?.681:.788;
         m.lathe([[.577,.23,.211,brass],[.615,.251,.219,gold],[.653,.171,.193,c],
           [h,.113,.104,brass],[h+.033,.127,.123,gold],[h+.142,0,0,c]],oath?6:9,true,true);
         if(maj)for(const d of sides){

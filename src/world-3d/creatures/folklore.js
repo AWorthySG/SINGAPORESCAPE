@@ -1,3 +1,4 @@
+import {vaneTip} from './vanes.js';
 import { bead, badge, loop } from '../../preview-3d/models/figure.js';
 import { blossom, leaf } from '../field/details.js';
 import { shade, gold, pearl, sides } from './shapes.js';
@@ -23,16 +24,17 @@ export function wisps(m,p,c,k) {
   const leaflight=key==='kunang_kunang';
   for(const d of sides){
     if(leaflight) {
-      for(let i=0;i<3;i++)m.group(.26*d,.074-i*.064,-.096,0,()=>{
-        m.ellipsoid(.121*d,0,0,.162,.059,.055,gold,10,5);
-        m.ellipsoid(.117*d,0,.025,.137,.043,.041,pearl,10,5);
-      },1,.194,d*(1-i*.799));
+      for(let i=0;i<3;i++)m.group(.128*d,.024-i*.036,-.111,0,()=>{
+        vaneTip(m,[0,0,0],[.198*d,.081,-.056],
+          [(.481-.056*i)*d,.132,-.101],[0,.124,.023],pearl,gold);
+      },1,.163,d*(.786-i*.597+.483*Math.sin(19*p.t)));
       continue;
     }
     if(key==='paper_lantern_wisp'){
       spiral(m,p,d*.232,0,0,d,.712,0xff9b21,0xffda62);
       continue;
     }
+    if(key==='rainwindow_spirit'||key==='signal_box_ghost'||key==='keris_spirit')continue;
     const tone=wet?0xcaf8ff:spark?0xffb6d4:k;
     for(let i=0;i<2;i++) {
       const y=.147-.343*i;

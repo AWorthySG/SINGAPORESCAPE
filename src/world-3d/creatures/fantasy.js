@@ -1,4 +1,6 @@
 import {cheek,shade,smile,dark,pearl,sides,eye} from './shapes.js';
+import {mantle,robe} from './drapery.js';
+import {streamer} from './vapours.js';
 import {blossom,leaf} from '../field/details.js';
 export {brute} from './rivals.js';
 
@@ -22,28 +24,33 @@ export function ghost(m,p){
       }
       m.curve([[0,.206,0,.125,c],[-.123,.305,-.089,.107],[-.198,.404,-.128,.062,halo],
         [-.144+wake,.484,-.119,.029],[-.073+wake,.425,-.084,.004]],10);
+      const {reach=1}=p.form||{};
+      for(const d of sides)streamer(m,p,[[.182*d,-.123,.016,.063],[.295*d,.021,-.067,.043],
+        [.262*d,.096,-.151,.052],[.328*d,.204,-.267*reach,.027],[.351*d,.289,-.394*reach,.001]],
+        0x346bce,halo,d);
       smile(m,0,-.068,.229,.05,.013);
       return;
     }
-    for(let i=0;i<9;i++){
-      const a=i*.698;
-      const dx=Math.sin(a),dz=Math.cos(a);
-      const tail=.059*Math.sin(t*5+i);
-      m.curve([[.13*dx,.026,.14*dz,.133,c],[dx*.219,-.161,.221*dz,.128,c],
-        [dx*.291,-.195+tail,.287*dz-.064,.082,shade(c,1.141)],
-        [dx*.35+wake,-.313,.33*dz-.148,.059,halo],
-        [dx*.3+wake,-.369+tail,.296*dz-.211,.023],[dx*.266,-.306+tail,.251*dz-.209,.003]],7);
-    }
-    m.ellipsoid(0,.064,.017,.281,.289,.262,c,14,8);
-    m.curve([[0,.136,-.001,.22,c],[-.108,.27,-.079,.141],[-.176,.35,-.117,.089,halo],
-      [-.276+wake,.436,-.067,.031],[-.333+wake,.392,-.043,.005]],9);
-    m.ellipsoid(0,.067,.113,.247,.234,.212,halo,13,7);
-    m.ellipsoid(0,.06,.157,.218,.205,.187,forest?0xdff9fe:0x201532,13,8);
+    m.group(0,.067,.049,0,()=>{
+      robe(m,p,c,halo,{length:.28,width:.217,pleats:forest?5:7,wind:forest?.353:.279,ragged:!forest});
+      m.lathe([[-.197,.002,.002,c,.037],[-.148,.135,.126,c,.029],[-.059,.211,.202,c,.05],
+        [.034,.229,.209,c,.049],[.151,.171,.142,c,.032],[.227,.004,.004,c,.014]],15,true);
+      mantle(m,p,c,halo,{tip:forest?.176:-.203});
+      const mask=forest?0xdff9fe:0x201532;
+      m.lathe([[-.183,.002,.002,mask,.132],[-.137,.133,.09,mask,.135],
+        [-.048,.199,.139,mask,.149],[.061,.209,.127,mask,.135],
+        [.145,.161,.078,mask,.152],[.207,.004,.004,mask,.107]],15,true);
+    },1.106);
+    streamer(m,p,[[-.033,.238,.016,.105],[-.15,.323,-.096,.097],
+      [-.219,.312,-.206,.067],[-.283,.388,-.216,.039],[-.369+wake,.441,-.163,.002]],c,halo,0);
     for(const d of sides){
       if(forest)eye(m,.095*d,.056,.316,.043);
       else m.ellipsoid(.094*d,.071,.318,.036,.055,.033,pearl,9,5);
       m.curve([[d*.191,-.063,0,.066,c],[d*.303,-.07,.153,.081],
-        [d*.31,-.061+.126*hit,.259+hit*.258,.065,halo]],8);
+        [d*.31,-.061+.126*hit,.259+hit*.258,.043,halo]],8);
+      for(let j=-1;j<=1;j++)m.curve([[d*.31,-.069+.126*hit,.234+hit*.258,.026,c],
+        [d*.32+j*.039,-.042+.126*hit,.296+hit*.258,.023,halo],
+        [d*.318+j*.051,-.092+.126*hit,.362+hit*.258,.001,halo]],6);
       if(forest){
         const vine=[];
         for(let i=0;i<9;i++){

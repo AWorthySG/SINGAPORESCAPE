@@ -1,10 +1,12 @@
 import {bead,rigid,sides,tau} from '../../preview-3d/models/figure.js';
+import {streamer} from './vapours.js';
 import {blossom} from '../field/details.js';
 
 const jade=0x8bd5ac,mint=0xc2ebbc,spot=0x599778,hair=0x142239,shine=0x3a5063,ink=0x1d112a;
 const cloth=0xbe3933,petal=0xffde83;
 function snarl(m){
-  m.ellipsoid(0,.017,0,.211,.211,.19,jade,14,9);
+  m.lathe([[-.183,.002,.002,spot],[-.159,.116,.128,spot,.04],[-.067,.191,.168,jade,.013],
+    [.061,.221,.197,jade],[.111,.193,.169,jade],[.229,.051,.062,spot]],15,true);
   m.ellipsoid(0,-.083,.064,.172,.112,.14,mint,12,7);
   for(const d of sides){
     m.group(.094*d,.011,.166,d*.297,()=>{
@@ -80,7 +82,12 @@ export function blackwater(m,p){
     [0,h+.066,reach-.103,.149,jade],[0,h+.09,reach+.096,.063,jade]],11);
   m.group(0,anchor,-.109,0,()=>m.coarse?sarong(m):rigid(m,'blackwater/wrap',sarong),1,.081,.049*step);
   m.group(0,h+.128,reach+.061,-.096,()=>{
-    for(const d of sides)fringe(m,d,t);
+    for(const d of sides){
+      fringe(m,d,t);
+      streamer(m,p,[[d*.086,.19,.018,.057],[d*.194,.125,.017,.066],
+        [d*.24,-.026,-.073,.048],[d*.266,-.092,-.293,.052],
+        [d*.33,-.208,-.421,.021],[d*.397,-.169,-.567,.001]],hair,shine,d);
+    }
     if(m.coarse)snarl(m);else rigid(m,'blackwater/snarl',snarl);
   },1,.117-.209*hit,.053*step);
   for(const d of sides){
