@@ -1,4 +1,6 @@
-import { rig, pearl, badge, bead, eyes, loop, shade, spike, sides, blossom,
+import {contour,plate,marking,rosette as fleck} from './contour.js';
+import {vane,vaneTip} from './vanes.js';
+import { rig, eye, pearl, badge, bead, eyes, loop, shade, spike, sides, blossom,
   dark, gold, brass, ice, cream, pink, moss, red, rosette } from '../bosses/forms.js';
 import { terrapin, frog, gecko } from './river.js';
 import { shellback } from './littoral.js';
@@ -45,45 +47,116 @@ function riverFish(m,p) {
   const r=puff?.303+.093*prep-.019*drive:.207;
   m.group(0,y,.18*drive,.154*Math.sin(t*4.1),()=>{
     const z=puff?.336:.44;
-    m.ellipsoid(0,.019,0,r,r,z,c,11,7);
-    m.ellipsoid(0,-r*.31,.024,r*.963,r*.723,z*.953,pearl,11,6);
-    m.group(0,0,-z*.71,.57*Math.sin(t*5.91),()=>{
-      m.sweep([[0,.016,0,.123,c],[0,.034,-.143,.082,c],[0,.061,-.265,.041,k]],7);
-      for(const d of sides) m.group(0,.056,-.233,0,()=>{
-        m.ellipsoid(0,0,-.076,.034,.056,.147,k,7,5);
-        m.rod(0,.019,-.071,0,.048,-.183,.013,shade(k,1.43),6);
-      },1,d*.642);
+    const rows=puff?[
+      [-.366,0,.021,.021],[-.269,.57*r,-.54*r,.704*r],[-.132,.908*r,-.861*r,.962*r],
+      [.011,r,-r,1.071*r,-.07],[.142,.887*r,-.856*r,.978*r,-.09],
+      [.279,r*.594,-.546*r,.554*r],[.327,.091,-.106,.037],[.354,0,-.049,-.049]
+    ]:[
+      [-.481,0,.018,.018],[-.397,.056,-.061,.102],[-.245,.118,-.098,.154,.11],
+      [-.104,.157,-.139,.185,.12],[.036,.191,-.171,.216,.09],
+      [.217,skip?.206:.194,-.177,skip?.214:.163,-.13],[.316,.174,-.146,.118,-.16],
+      [.404,.113,-.096,.051],[.451,0,-.029,-.029]
+    ];
+    const skin=contour(m,rows,c,{belly:pearl,back:shade(c,.78),side:shade(c,1.2),bib:puff?-.132:-.293,n:18});
+    m.group(0,.023,-z*.8,.57*Math.sin(t*5.91),()=>{
+      m.curve([[0,0,.103,.093,c],[0,.003,-.068,.066,c],[0,.019,-.157,.039,k]],9);
+      const span=puff?.154:skip?.214:.241;
+      for(const d of sides){
+        const at=vane(m,[
+          [[0,.009,-.111],[0,.021,-.112]],[[0,.017,-.181],[0,.021+.075*d,-.152]],
+          [[0,.019,-.238],[0,.022+span*.624*d,-.214]],
+          [[0,.021+.032*d,-.294],[0,.023+span*.74*d,-.282]],
+          [[0,.022+span*.44*d,-.343],[0,.022+span*.63*d,-.326]],
+          [[0,.019+span*.577*d,-.337],[0,.019+span*.58*d,-.341]]
+        ],skip?c:k,shade(k,.61),{axis:[d,0,0],camber:.017});
+        if(!m.coarse)for(let j=1;j<4;j++)m.curve([0,.271,.518,.743,1].map(a=>[
+          ...at(a*(.711+.059*j),.223*j,.003*d),.004,shade(k,1.32)]),5);
+      }
     });
     for(const d of sides) {
-      const x=(skip?.104:r*.54)*d,b=skip?.226:.078;
-      if(skip) bead(m,x,b,.221,.091,c);
-      m.group(r*.86*d,-.023,.009,-d*.283,()=>{
-        m.ellipsoid(.08*d,0,-.02,.187,.043,.098,k,7,4);
-        for(let j=-1;j<=1;j++) m.rod(.04*d,.033,.024,.217*d,.02,.049*j,.009,shade(k,1.5),5);
-      },1,.17,skip?-d*.834:d*(.51*beat));
-      if(!puff&&!skip) for(let j=0;j<2;j++) {
-        m.curve([[.083*d,-.016,.409,.018,cream],[.183*d,.085-j*.167,.471,.014,pearl],
-          [.274*d,.091-j*.169,.449,.011,pearl],[.439*d,-.146-j*.118,.381+.043*beat,.003,pearl]],6);
+      const x=(skip?.103:puff?r*.56:.127)*d,b=skip?.223:puff?r*.333:.063;
+      const front=skip?.287:puff?.25:.303;
+      if(skip){
+        m.curve([[x*.914,.141,.174,.101,c],[x,b,.213,.092,c],[x*.97,b+.045,.209,.063,shade(c,1.13)],
+          [x*.96,b+.076,.214,.008,c]],11);
+        loop(m,x,b,front,.071,.075,.009,gold,14);
+      }else if(puff){
+        m.curve([[x*.454,b-.048,.319,.009,brass],[x*.771,b+.027,.288,.031,c],
+          [x*1.133,b+.071,.215,.022,shade(c,.68)],[x*1.39,b+.105,.108,.003,c]],7);
       }
-      if(!puff)for(let j=0;j<4;j++) bead(m,d*(.154+.02*(j%2)),.119-.013*(j%2),-.161+.083*j,.022,skip?gold:cream);
+      eye(m,x,b,front,skip?.068:puff?.055:.039,puff,puff?0x7de7ea:null);
+      m.group(r*.842*d,-.023,.009,-d*.283,()=>{
+        const web=skip?0x28827d:k;
+        const at=vane(m,[
+          [[0,0,-.031],[0,0,.049]],[[.068*d,0,-.081],[.079*d,0,.048]],
+          [[.137*d,.027,-.139],[.177*d,.004,.049]],
+          [[.196*d,.008,-.174],[.241*d,.033,.053]],
+          [[.254*d,-.003,-.145],[.274*d,.042,.027]],
+          [[.262*d,.013,-.104],[.289*d,.019,-.039]]
+        ],web,shade(k,.57),{axis:[0,1,0],vein:shade(web,1.342)});
+        for(let j=0;j<=4;j++){
+          const t0=j*.246;
+          m.curve([0,.21,.4,.6,.79,1].map(a=>[...at(a,t0,.003),skip?.017:.005,skip&&a>.67?k:shade(web,1.23)]),5);
+        }
+      },1,.17,skip?-d*(.713+.451*step):d*(.51*beat));
+      if(!puff&&!skip)for(let j=0;j<3;j++) {
+        m.curve([[.083*d,.005-j*.037,.409,.013,cream],[d*(.209-.036*j),.131-j*.139,.465,.012,pearl],
+          [d*(.35-.039*j),.145-j*.179,.517,.009,pearl],[d*(.493-.064*j),.023-j*.144,.469+.043*beat,.003,pearl]],6);
+      }
+      if(!puff){
+        for(let j=0;j<6;j++){
+          const at=-.252+.083*j;
+          fleck(m,skin,at,d*(.714+.217*(j%2)),.027,.124,skip?0x18676e:0x475384,skip?gold:pearl);
+          if(!m.coarse){
+            fleck(m,skin,at+.042,1.17*d,.012,.06,skip?ice:cream);
+            plate(m,skin,at,1.528*d,.043,.173,shade(c,1.18),.009);
+          }
+        }
+        marking(m,skin,[[.117,1.12*d,.004],[.093,1.51*d,.011],[.144,1.931*d,.002]],shade(c,.62));
+      }
     }
-    eyes(m,skip?.104:r*.54,skip?.226:.078,skip?.288:z*.87,.048,puff);
-    const mouth=skip?.431:z+.006;
-    m.ellipsoid(0,-.036,mouth,.093,.047+.027*drive,.024,dark,7,4);
-    loop(m,0,-.036,mouth,.095,.049+.029*drive,.015,puff?pink:pearl,10);
-    if(puff) {
-      const count=m.coarse?28:57;
-      for(let j=0;j<count;j++) {
-        const a=Math.acos(1-2*(j+.51)/count),b=2.4*j;
-        if(Math.cos(b)*Math.sin(a)>.523) continue;
-        m.group(0,0,0,b,()=>spike(m,0,r*.952*Math.cos(a)+.024,z*Math.sin(a)*.949,.043,.124+.068*prep,j%2?gold:cream,a));
+    const mouth=skip?.463:puff?.36:.46;
+    const h=(skip?.062:puff?.037:.059)+.027*drive;
+    const width=skip?.076:puff?.078:.099;
+    const face=[];
+    for(let i=0;i<=16;i++){
+      const a=Math.PI*i/8,u=Math.sin(a),v=Math.cos(a);
+      const lip=(puff?-.034:skip?.036:-.009)*u*u;
+      face.push([width*u,-.036+lip+h*v,mouth-.021*u*u-.009*v*v,.013,puff?pink:pearl]);
+    }
+    m.sweep(face,6);
+    const tone=m.paint?.(dark)?.mid??dark;
+    for(let i=1;i<face.length;i++){
+      m.vertex(0,-.036,mouth,.0,0,1,tone);
+      for(const j of [i-1,i]){
+        const [x,y,z]=face[j];
+        m.vertex(x,y,z,0,0,1,tone);
       }
-    } else for(let j=0;j<6;j++) {
-      const height=(skip?.243+.115*prep:.163)*(.459+Math.sin(.521*j)*.546);
-      m.group(0,.157-j*.007,.133-.061*j,0,()=>{
-        m.ellipsoid(0,height*.41,0,.026,height*.56,.067,k,7,4);
-        m.rod(0,0,.049,0,height*.961,.042,.013,shade(k,1.38),6);
-      },1,-.432+.27*prep);
+    }
+    if(puff)for(const d of sides)spike(m,.043*d,-.054,mouth-.009,.013,.026,cream);
+    else m.ellipsoid(0,-.036-h*.57,mouth-.004,width*.612,h*.29,.008,pink,8,4);
+    if(puff) {
+      // Anchor each barb in the skin. Inflation now opens the rows of
+      // spines with the belly, even during a strike.
+      const n=m.coarse?6:10;
+      for(let j=0;j<n;j++)for(let i=0;i<6;i++) {
+        const a=(j+(i%2)*.5)*Math.PI*2/n,f=-.274+.098*i;
+        const [x,h,z,nx,ny,nz]=skin(f,a,-.009);
+        const length=(.079+.057*prep)*(.813+.284*Math.cos(i*1.827+j));
+        m.group(x,h,z,Math.atan2(nx,nz),()=>spike(m,0,0,0,.036,length,h>0?gold:cream),
+          1,Math.acos(Math.min(1,Math.max(-1,ny))));
+      }
+    }else{
+      const rays=[];
+      const height=skip?.249+.101*prep:.16;
+      for(let j=0;j<=10;j++) {
+        const u=j/10,h=height*(.127+.926*Math.sin(Math.PI*(u**.817)))*(j%2?.916:1);
+        const f=.161-.467*u,b=skin(f,0,-.024)[1];
+        rays.push([[0,b,f],[.018*Math.sin(beat+u*3),b+h,f-h*(.31-.17*prep)]]);
+      }
+      const at=vane(m,rays,k,shade(k,.58),{axis:[1,0,0]});
+      for(let j=0;j<=10;j+=2)m.curve([0,.3,.68,1].map(u=>[
+        ...at(j/10,u),.009-.003*u,shade(k,j%4?1.31:.73)]),6);
     }
   },1,-.124*prep+.17*drive);
 }

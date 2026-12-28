@@ -50,6 +50,22 @@ export function swimmer(m,p) {
         [.53,.068,.012,.059,-.219],[.592,0,.024,.024]]:
         [[.337,.153,-.114,.153],[.404,.122,-.066,.116],[.473,.074,-.024,.06],[.504,0,.014,.014]])
     ],c,{belly:trim,n:20,bib:-.326,side:shade(c,1.076),back:shade(c,.85)});
+    if(shark){
+      // A smaller second dorsal and paired ventral fins on the tail stock.
+      vaneTip(m,[tx*.421,.049+.317*ty,-.316],[tx*.463,.119,-.337],
+        [tx*.637,.167,-.437],[0,.008,.069],c,fin,[1,0,0]);
+      for(const d of sides)vaneTip(m,[d*.051,-.117,-.124],[d*.107,-.163,-.211],
+        [d*.153,-.214,-.314],[.021,.014,.071],trim,fin,[d*.537,-.843,0]);
+    }else{
+      const [x,h,z]=body(.171,0,.002);
+      m.ellipsoid(x,h,z,.033,.006,.016,0x954156,9,4);
+      for(const d of sides)for(let j=0;j<9;j++){
+        const angle=(.774+.469*Math.sin(j*1.592))*d;
+        const [u,v,w]=body(-.282+j*.053,angle,.001);
+        const r=.007+.005*Math.sin(j*2.194);
+        m.ellipsoid(u,v,w,r,r*.786,r*1.644,0xffceb5,6,4);
+      }
+    }
     if(p.form?.sections){
       const n=shark?Math.min(6,rays):2;
       for(const d of sides){

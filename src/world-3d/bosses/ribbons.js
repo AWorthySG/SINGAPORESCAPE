@@ -1,3 +1,5 @@
+import {vane,vaneTip} from '../creatures/vanes.js';
+import {contour} from '../creatures/contour.js';
 import {glitter,rubyFins,lyre,ribbonHead} from './silverskin.js';
 import {scroll} from './brush.js';
 import {joint,bead,shade,pink,ice,sides,gleam,gold,amethyst} from './forms.js';
@@ -8,51 +10,61 @@ const blue=0x4e7fd7,violet=0xa348d1;
 
 function skyRay(m,p){
   const {beat,drive,c,k,t,prep}=p;
-  const f=.32*Math.sin(t*4.261)+.422+.316*prep;
+  const f=.194*Math.sin(t*4.261)-.052+.239*prep;
   for(const d of sides)for(let i=0;i<3;i++)
     scroll(m,d*(.182+.109*i),.732+beat*.046-.029*i,-.091+.182*drive,d,.829,0x772b9c,0xfb9de7,d*.17);
   m.group(0,.651+beat*.048,.26*drive-.091*prep,.106*beat,()=>{
     joint(m,p,0,0,.112,.047,.212,chip=>{
-      m.ellipsoid(0,0,0,.289,.164,.351,c,13,8);
-      for(let j=-2;j<=2;j++){
-        const d=j*.106,h=.113-j*j*.021;
-        m.ellipsoid(d,h,-.096,.134,.124,.178,j%2?k:c,11,7);
-        if(!chip)m.ellipsoid(d*.919,h+.062,.033,.094,.088,.101,0x9243b2,10,6);
+      contour(m,[[-.411,0,-.06,-.06],[-.31,.086,-.095,.041],
+        [-.189,.181,-.11,.128,.073],[-.066,.251,-.133,.174,.136],
+        [.063,.289,-.145,.152,.127],[.223,.236,-.106,.103],
+        [.313,.12,-.076,.054],[.365,0,-.03,-.03]],c,{belly:0x431945,back:k,n:18});
+      if(!chip)for(let j=-2;j<=2;j++){
+        const x=j*.089,y=.114-.012*j*j;
+        m.curve([[x,y-.022,.098,.066,k],[x,y+.061,.029,.071,0x953dbb],
+          [x*1.29,y+.118,-.113,.061,0x8137ac],[x*1.56,y+.126,-.223,.043,0x9a4dbc],
+          [x*1.49,y+.075,-.279,.027,pink],[x*1.36,y+.032,-.247,.003,k]],9);
       }
       if(!chip)for(let j=-1;j<=1;j++)m.curve([[j*.139,.093,.144,.071,0x62278e],[j*.17,.18,.073,.059,0x953dbb],
         [j*.192,.213,-.066,.042,amethyst],[j*.189,.183,-.136,.024,pink],[j*.168,.147,-.091,.008,pink]],8);
     });
-    for(const d of sides)gaze(m,d*.092,.034,.322,.042,1.158,0xfc8426,.389);
+    for(const d of sides){
+      gaze(m,d*.098,.036,.322,.046,1.102,0xfc8426,.389);
+      m.curve([[.023*d,.071,.341,.006,gold],[.118*d,.082,.303,.02,gold],
+        [.219*d,.126,.214,.018,gleam],[.311*d,.168,.114,.002,amethyst]],7);
+    }
     frown(m,0,-.043,.347,.055);
     for(const d of sides) {
-      m.group(d*.083,-.025,.043,-d*.214,()=>{
+      m.group(d*.083,-.025,.043,d*.233,()=>{
         const wing=chip=>{
-          const len=chip?.311:.588;
-          const rays=[];
-          for(let i=0;i<=10;i++){
-            const a=i*.201;
-            rays.push([[.071*d,.047,.106-.028*i],
-              [d*len*(.363+.691*Math.cos(a*.656)),.048+.174*Math.cos(a)+.046*(i%2),.153-.071*i]]);
-          }
-          fin(m,rays,0x1c809d,chip?ink:gold,.015,ice);
-          m.curve([[0,.021,.239,.034,k],[d*len*.396,.116,.18,.044,0x8c3c9c],
-            [d*len*.776,.236,.165,.026,pink],[d*len*1.065,.224,.154,.006,gold]],8);
-          if(!chip)for(let j=0;j<3;j++) {
-            const x=d*(.254+.088*j),y=.136+.054*j;
-            m.ellipsoid(x,y,.148-.011*j,.02,.032,.012,ice,7,5);
+          const len=chip?.311:p.form?.lair?.668:.591;
+          const frame=[
+            [.052,.057,-.24,.041,.073,.231],[.256,.054,-.39,.289,.114,.253],
+            [.394,.047,-.324,.622,.196,.239],[.578,.089,-.247,.841,.223,.17],
+            [.752,.121,-.178,1,.19,.09],[.938,.098,-.067,1.072,.13,.034],
+            [1.129,.051,-.023,1.141,.059,-.012]
+          ].map(([u,v,w,x,y,z])=>[[u*d*len,v,w],[x*d*len,y,z]]);
+          const at=vane(m,frame,0x1d8dac,0x292366,{camber:.043,vein:0x2dabc4,axis:[0,1,0]});
+          m.curve(frame.map((r,i)=>[...r[1],.033-.0047*i,chip?ink:i>4?pink:k]),8);
+          if(!chip)for(let j=1;j<6;j++){
+            const u=j/7;
+            const row=[];
+            for(let i=0;i<=6;i++)row.push([...at(u+.123*(i/6),i/6,.003),i===6?.004:.007,i%3?gold:gleam]);
+            m.sweep(row,5);
+            if(j<5)bead(m,...at(u+.085,.377,.003),.014,ice);
           }
         };
         if(d<0)joint(m,p,2,-.392,.199,.064,.184,wing);
         else wing(false);
-      },1,.498,d*(f-.429*drive));
+      },1,.18,d*(f-.185*drive));
     }
     joint(m,p,1,-.174,-.282,-.226,.17,chip=>{
-      const path=[[0,0,-.129,.126,c],[-.177,-.115,-.231,.113,c],[-.184,-.244,-.183,.104,k],
-        [.021,-.328,-.073,.091,c],[.183,-.286,.021,.074,k]];
-      if(!chip)path.push([.222,-.194,.126,.056,0x9e52bd],[.106,-.172,.19,.032,amethyst],[.086,-.264,.158,.002,pink]);
+      const path=[[0,0,-.129,.126,c],[-.166,-.145,-.203,.101,c],[-.224,-.262,-.164,.081,k],
+        [.008,-.379,-.073,.074,c],[.191,-.339,.021,.057,k]];
+      if(!chip)path.push([.24,-.221,.102,.047,0x9e52bd],[.143,-.177,.119,.026,amethyst],[.106,-.263,.134,.002,pink]);
       m.curve(path,10);
       if(!chip){
-        const rows=path.slice(1,-1).map(([x,y,z],i)=>[x+.053*(i%2),y-.013,z+.104,.011,i%2?gold:gleam]);
+        const rows=path.slice(1,-1).map(([x,y,z,r],i)=>[x+.019*(i%2),y-.013,z+r,.011,i%2?gold:gleam]);
         m.sweep(rows,6);
       }
     });
@@ -84,8 +96,11 @@ function ribbonFace(m,p,big){
   const {c,k,accent,drive,beat}=p;
   const front=big?.276:.257;
   sculpture(m,'ribbon/'+p.key+'/'+c,q=>{
-    q.ellipsoid(0,.006,0,big?.239:.186,.159,.269,c,13,9);
-    q.ellipsoid(0,-.066,.028,big?.224:.167,.114,.242,k,12,8);
+    const w=big?.245:.191;
+    contour(q,[[-.279,0,.021,.021],[-.163,w*.61,-.111,.107],
+      [-.063,w*.856,-.147,.143,.091],[.041,w,-.154,.184,.017],
+      [.152,w*.896,-.159,.143,.141],[.217,w*.723,-.141,.101],
+      [.262,w*.422,-.084,.062],[.277,0,-.012,-.012]],c,{belly:k,back:shade(c,1.22),n:16});
     for(const d of sides){
       const x=big?.144:.116;
       gaze(q,d*x,.056,.177,.044,1.29,0x3b123e,.698);
@@ -154,9 +169,8 @@ export function ribbon(m,p) {
       const [a,b,h,r]=path[i],dir=i>6?1:-1;
       const hue=0x8735be;
       const flare=big?.337:.213;
-      m.curve([[a,b,h-.071,.053,hue],[a-.098,b+.059*dir,h-.133,.065,hue],
-        [a-.174,b+dir*(flare-.081),h-.127,.044,accent],
-        [a-.268,b+dir*flare,h-.19,.003,pink]],8);
+      vaneTip(m,[a,b,h-.061],[a-.143,b+dir*(flare-.112),h-.138],
+        [a-.228,b+dir*flare,h-.191],[.053,.023*dir,-.011],accent,hue);
     }
     fin(m,rays,0x532791,pink,.012,accent);
     m.group(x,y,z,.917-.689*drive,()=>streamer(m,p,chip),1,.328*drive-.104);

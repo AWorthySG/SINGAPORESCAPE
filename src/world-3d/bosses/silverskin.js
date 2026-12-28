@@ -1,6 +1,8 @@
 // A ribbon fish has a flat belly and a glistening lateral line. Sweep the
 // cross section through the moving S. Each scale sits on that same skin
 // so the painted diamonds follow the turns of the body without z-fighting.
+import {contour} from '../creatures/contour.js';
+import {vane} from '../creatures/vanes.js';
 import {sides,cream,gold,pink,bead,shade} from './forms.js';
 import {gaze,ink,sculpture} from './finish.js';
 
@@ -41,11 +43,16 @@ export function glitter(m,path,oar,voided,big,chip){
     const ring=[];
     for(let k=0;k<=half*2;k++){
       const h=k*Math.PI/half,co=Math.cos(h),si=Math.sin(h);
-      const dx=nx*co+px*si,dy=ny*co+py*si,dz=pz*si;
+      // Lateral compression gives the oarfish a blade-like body. In the
+      // same transported frame the true eels have a muscular, rounder back.
+      const flat=voided?big?.97:.9:oar?.624:.757;
+      const dx=nx*co+px*si*flat,dy=ny*co+py*si*flat,dz=pz*si*flat;
+      const normal=Math.hypot(co,si/flat);
+      const U=(nx*co+px*si/flat)/normal,V=(ny*co+py*si/flat)/normal,W=pz*si/flat/normal;
       const u=Math.min(k,2*half-k)*6/half,j=Math.floor(u);
       const odd=k%2, v=(i+(odd?2:0))%4;
       const tone=colors[j][m.coarse||voided?1:v===0?2:v===2?0:1];
-      ring.push([x+dx*r,y+dy*r,z+dz*r,dx,dy,dz,tone]);
+      ring.push([x+dx*r,y+dy*r,z+dz*r,U,V,W,tone]);
     }
     if(last) for(let k=0;k<half*2;k++){
       if((i+k)%2){
@@ -74,11 +81,14 @@ export function glitter(m,path,oar,voided,big,chip){
   }
 }
 function pennant(m,rows,col,hue,line) {
-  const points=rows.map(([x,y,z,r],i)=>[x,y,z,r,i===0?col:i===rows.length-1?line:hue]);
-  m.curve(points,9);
-  if(!m.coarse)for(const d of sides){
-    m.curve(rows.map(([x,y,z,r],i)=>[x,y+r*.219,z+.944*r*d,r*(i===0?.056:.118),i<2?hue:line]),5);
-  }
+  const flow=stations(rows,m.coarse?1:3);
+  const pairs=flow.map(([x,y,z,r],i)=>{
+    const a=flow[i-1]||flow[i],b=flow[i+1]||flow[i];
+    const u=b[0]-a[0],v=b[1]-a[1],len=Math.hypot(u,v)||1;
+    return sides.map(d=>[x-d*v*r*.863/len,y+d*u*r*.863/len,z+d*.29*r]);
+  });
+  const at=vane(m,pairs,hue,col,{vein:shade(hue,1.2),camber:rows[0][3]*.41});
+  if(!m.coarse)m.sweep(flow.map((v,i)=>[...at(i/(flow.length-1),.81,.002),v[3]*.062+.001,line]),5);
 }
 export function rubyFins(m,p,path,oar,chip){
   const light=oar?0xffc893:0xffbced;
@@ -91,12 +101,12 @@ export function rubyFins(m,p,path,oar,chip){
     const rise=tall?1:-1,dx=-Math.sin(angle),dy=Math.cos(angle);
     if(chip&&tall)continue;
     const X=x+r*dx*.69,Y=y+r*dy*.69;
-    const w=tall?.061:.042,out=tall?.109:.133;
+    const w=tall?.063:.039,out=tall?(oar?.154:.104):.109;
     pennant(m,[[X,Y,z,w,tint],[X+.061*dx-.072,Y+out*.538*rise+.06*dy,z-.07,w*.834],
       [X+.096*dx-.202,Y+out*rise+.044*dy,z-.104,w*.51],
       [X-.27,Y+.107*rise+.045*dy,z-.118+.04*p.beat,w*.206],
       [X-.313,Y+.053*rise,z-.128,.002]],tall?tint:0x42236c,tall?hue:amethyst,tall?light:lilac);
-    if(i>11&&i%2===0&&!m.coarse) {
+    if((oar||p.form?.lair)&&i>11&&i%2===0&&!m.coarse) {
       const lift=.102+.101*u;
       pennant(m,[[X,Y,z-.017,.049],[X-.109,Y+lift*.653,z-.04,.054],
         [X-.221,Y+lift*.93,z-.037,.037],[X-.287,Y+lift*.881,z+.022,.014],[X-.338,Y+lift*.566,z+.06,.003]],
@@ -117,8 +127,11 @@ export function lyre(m,p,path,chip) {
 }
 function fishSkull(m,oar){
   const base=oar?marine:0x716296,tint=oar?pewter:0xd4c2e5;
-  m.curve([[0,.002,-.177,.109,base],[0,.023,-.061,.137,base],[0,.006,.094,.107,tint],
-    [0,-.017,.196,.068,tint],[0,-.031,.267,.037,0xebdfef],[0,-.027,.288,.002,ink]],13);
+  contour(m,[[-.205,0,.002,.002],[-.137,.087,-.088,.108],
+    [-.061,.119,-.113,.151,.09],[.019,.121,-.094,.143,.06,tint],
+    [.101,.103,-.067,.114,.11,tint],[.153,.082,-.061,.076,0,tint],
+    [.228,.058,-.055,.018,-.12,0xebdfef],[.27,.031,-.046,-.007,0,tint],
+    [.291,0,-.03,-.03]],base,{belly:pewter,n:16});
   m.curve([[0,-.064,-.106,.061,0x62286e],[0,-.071,.014,.084,lilac],[0,-.069,.142,.055,pewter],
     [0,-.069,.232,.03,cream],[0,-.054,.277,.007,ink]],10);
   for(const d of sides) {

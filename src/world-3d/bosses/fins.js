@@ -1,3 +1,4 @@
+import {vane} from '../creatures/vanes.js';
 import {sides,shade,gold,cream,ice} from './forms.js';
 import {snow} from './finish.js';
 
@@ -50,11 +51,18 @@ export function tailLobes(m,p,s){
   const {c,accent}=p;
   if(s.whale||s.shark||s.lamp){
     for(const d of sides) {
-      const r=s.whale?.315:d>0?.353:.227;
-      m.curve([[0,0,0,.064,c],[0,d*r*.319,-.114,.064,c],[0,d*r*.726,-.209,.039,c],
-        [0,r*d,-.333,.005,c]],8);
-      fin(m,[[[0,0,.041],[0,d*r,-.333]],[[0,0,-.067],[0,d*r*.75,-.275]],
-        [[0,.012,-.148],[0,d*r*.524,-.266]],[[0,0,-.19],[0,d*.011,-.23]]],c,c,.011);
+      const r=s.whale?.378:s.lamp?.248:d>0?.419:.274;
+      const tip=s.whale?-.28:s.lamp?-.217:d>0?-.408:-.213;
+      const axis=[1,0,0];
+      const leading=s.shark?-.06:-.013;
+      const rows=[[[0,0,.058],[0,0,-.147]],
+        [[0,.236*d*r,leading],[0,.242*d*r,-.182]],
+        [[0,.611*d*r,tip*.289],[0,.617*d*r,tip*.317-.141]],
+        [[0,.892*d*r,tip*.723],[0,.907*d*r,tip*.813-.068]],
+        [[0,r*d,tip],[0,r*d,tip-.006]]];
+      for(const side of sides)vane(m,rows,c,s.lamp?accent:shade(c,.654),
+        {camber:s.lamp?.019:.041,axis:axis.map(x=>x*side),vein:shade(c,1.142)});
+      m.curve(rows.map(([v],i)=>[...v,[.041,.031,.022,.014,.001][i],c]),7);
     }
     return;
   }
@@ -62,7 +70,7 @@ export function tailLobes(m,p,s){
   const fill=s.lair?0xee4031:s.blue?0x3978e3:s.sword?0x354cbb:s.snake?0x8aa73c:s.green?0x1f9367:0xe84124;
   const rays=[];
   for(let j=-5;j<=5;j++){
-    const a=j*.193;
+    const a=j*(s.green?.239:s.snake?.219:s.blue?.166:.193);
     const length=fork?.153+.277*Math.abs(a):j%2?.299:.368;
     rays.push([[0,.011*j,0],[0,Math.sin(a)*length,-Math.cos(a)*length]]);
   }

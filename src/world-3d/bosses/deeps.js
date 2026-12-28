@@ -1,4 +1,5 @@
-import {contour,marking} from '../creatures/contour.js';
+import {contour,plate,marking} from '../creatures/contour.js';
+import {breaker} from './wake.js';
 import {gills} from '../creatures/foils.js';
 import {cresting,scroll} from './brush.js';
 import {joint,bead,gem,shade,sides,brass,gleam,red,gold,pink,teal,cream,ice,slate} from './forms.js';
@@ -16,28 +17,23 @@ function coral(m,x,y,z,r,c) {
     }
   },r,0,-x*.971);
 }
-function scales(m,p,s,chip){
-  const {c,k}=p;
-  const {r,high:h}=s;
-  // The small overlapping plates follow the flanks all the way around the
-  // back. Their centres lie just under the surface.
+function scales(m,p,s,chip,skin){
   if(chip)return;
   const edge=s.blue?0x639ff3:s.green?0x53c39b:s.sword?0x6284dc:s.snake?0x98a546:gold;
-  for(const d of sides){
-    for(let i=0;i<6;i++){
-      const z=.126-.077*i;
-      for(let j=-1;j<=(m.coarse?1:3);j++){
-        if(m.coarse&&j===0)continue;
-        const a=j*.381,Z=z+(j%2)*.031;
-        const rad=Math.sqrt(1-(Z/.487)**2);
-        const x=.989*r*rad*Math.cos(a),y=h*rad*Math.sin(a);
-        const hue=(i+j)%2?c:shade(c,1.117);
-        m.group(x*d,y,Z,-.286*d,()=>{
-          m.ellipsoid(0,0,0,.022,.062,.071,hue,7,5);
-          if(!m.coarse)m.curve([[0,-.046,-.032,.004,edge],[d*.012,-.016,-.056,.007,edge],
-            [d*.012,.016,-.056,.006,edge],[0,.046,-.032,.003,edge]],5);
-        },1,0,d*a);
-      }
+  const count=s.snake?8:s.koi?6:s.sword?9:7;
+  const width=s.sword?.063:s.snake?.074:s.koi?.104:.085;
+  for(const d of sides)for(let i=0;i<count;i++){
+    const z=.183-.564*i/count;
+    const n=m.coarse?2:s.sword?3:5;
+    for(let j=0;j<n;j++){
+      const a=(.371+j*(s.snake?.349:.343)+(i%2)*.057)*d;
+      const pos=z+(j%2)*.031;
+      const hue=(i+j)%2===0?shade(p.c,1.174):p.c;
+      plate(m,skin,pos,a,width,.264,hue,s.koi?.026:.017);
+      if(m.coarse)continue;
+      const line=[[-.143,-.209,.001],[-.567,-.114,.004],[-.762,0,.005],
+        [-.507,.129,.004],[-.202,.204,.001]];
+      m.sweep(line.map(([a0,h,r])=>[...skin(pos+width*a0,a+h,.013).slice(0,3),r,edge]),4,true);
     }
   }
 }
@@ -45,30 +41,45 @@ function shell(m,p,s,chip){
   const {c,k}=p;
   const {r,high:h}=s;
   if(s.shark){
-    const skin=contour(m,[[-.475,0,.016,.016],[-.396,.143,-.121,.155],
-      [-.31,.213,-.185,.231],[-.184,.287,-.266,.272],[-.034,.345,-.307,.304],
-      [.114,.36,-.294,.277,-.048],[.239,.31,-.229,.233,-.134],
+    const skin=contour(m,[[-.475,0,.016,.016],[-.396,.129,-.109,.132],
+      [-.31,.182,-.158,.193],[-.184,.242,-.219,.241],[-.034,.307,-.258,.287],
+      [.114,.335,-.259,.269,-.048],[.239,.31,-.229,.233,-.134],
       [.335,.25,-.163,.18,-.097],[.413,.181,-.073,.138,-.051],
       [.501,.134,.059,.104,-.173],[.582,0,.079,.079]],c,
       {n:22,bib:-.279,belly:cream,back:shade(c,.862),side:shade(c,1.145)});
     if(!chip)dorsal(m,p,s);
     for(const d of sides){
       gills(m,skin,d,slate,1.157);
+      if(!chip)for(let j=0;j<4;j++){
+        const z=-.331+.12*j;
+        plate(m,skin,z,d*1.112,.092,.231,j%2?shade(c,.751):shade(c,1.079),.019);
+        if(!m.coarse)marking(m,skin,[[z-.059,d*.954,.001],[z,d*.841,.021],[z+.041,d*.722,.001]],slate);
+      }
       marking(m,skin,[[.42,1.481*d,.001],[.458,1.734*d,.015],[.497,1.962*d,.002]],ink);
       marking(m,skin,[[.244,1.154*d,.001],[.339,1.179*d,.027],[.394,1.363*d,.002]],shade(c,.567));
     }
     return;
   }
-  m.ellipsoid(0,0,0,r,h,.484,c,18,11);
-  m.ellipsoid(0,-h*.337,.094,r*.936,h*.731,.411,s.whale?cream:k,16,10);
+  const width=s.lamp?1.051:s.blue?.893:s.whale?1.012:.944;
+  const base=s.snake?.103:s.sword?.059:s.koi?.034:0;
+  const taper=s.lamp?.689:s.snake?.713:s.whale?.884:s.sword?.574:s.blue?.68:.673;
+  const body=contour(m,[[-.5,0,base,base],[-.431,r*.29,-h*.291+base,h*.288+base],
+    [-.339,r*.577,-h*.586+base,h*.536+base],[-.243,r*.796,-h*.773+base,h*.814+base*.67],
+    [-.117,r*width,-h*.953,h*.959+base*.481,.072],[.043,r,-h,h,.079],
+    [.182,r*.961,-h*.953,h*.846,s.whale?.139:.049],
+    [.295,r*.841,-h*.816,h*.749,.051],[.371,r*taper,-h*.634,h*.578,-.041],
+    [.429,r*(taper-.181),-h*.373,h*.314,-.14],[.487,r*.158,-h*.157,h*.152,-.151],
+    [.517,0,.017,.017]],c,{n:22,belly:s.whale?cream:k,bib:s.whale?-.122:-.468,
+    side:shade(c,1.155),back:shade(c,.856)});
   if(s.whale){
     if(!chip)for(const d of sides) {
       for(let i=0;i<5;i++){
-        const a=d*(.155+.257*i);
+        const a=d*(.072+.227*i);
         const outline=[];
-        for(let j=0;j<=6;j++){
-          const t=.193+.194*j;
-          outline.push([r*.941*Math.sin(a)*Math.cos(t),-h*(.337+.736*Math.sin(t)),.094+.414*Math.cos(a)*Math.cos(t),.006,0xd9c8b9]);
+        for(let j=0;j<=8;j++){
+          const t=j/8;
+          outline.push([...body(.458-.611*t,Math.PI+a*(.923-.343*t),.003).slice(0,3),
+            .002+.005*Math.sin(t*Math.PI),0xd4beaf]);
         }
         if(!m.coarse)m.curve(outline,5);
       }
@@ -83,7 +94,7 @@ function shell(m,p,s,chip){
         m.curve([[x*.909,.148,z,.004,k],[x*.984,.097,z+.022,.013,ink],
           [x*1.01,.008,z+.03,.01,ink],[x*.967,-.082,z+.01,.004,slate]],7);
       }
-    }else scales(m,p,s,chip);
+    }else scales(m,p,s,chip,body);
   }
   if(s.koi&&!s.green||s.sword&&!s.lair||s.snake||s.blue)
     m.group(0,h*.934,.136,.013,()=>coronet(m,.134,s.blue?ice:red));
@@ -170,10 +181,7 @@ export function reef(m,p) {
   const s={whale,lamp,blue,shark,sword,snake,koi,green,r,high,lair:p.art==='lair_todak_king'};
   const lean=beat*.171-(whale||shark?.186:sword?.387:.309)+.301*drive;
   if((sword&&!s.lair||snake)&&!p.maim){
-    m.group(0,.069,-.081,-.413+.12*beat,()=>{
-      cresting(m,-.119,0,.039,.92);
-      cresting(m,.197,0,-.16,.606,0x52add3);
-    },1,.082*drive);
+    breaker(m,p,sword);
   }
   m.group(0,(whale||shark?.469:.487)+.056*beat+.097*prep,.213*drive-.113*prep,lean,()=>{
     joint(m,p,0,-.172,.119,-.11,.163,chip=>
@@ -198,7 +206,7 @@ export function reef(m,p) {
       scroll(m,.126,-.265,.118,1,.811,red,0xf78142,.121,.47);
     }
     const swing=Math.sin(t*5.27)*.379+drive*.673-.436*prep;
-    m.group(0,.011,-.312,-swing,()=>{
+    m.group(0,.011,-.312,whale?0:-swing,()=>{
       const tail=chip=>{
         if(s.lair&&!chip)return;
         if(koi&&!green&&!chip)for(const d of sides){
@@ -210,7 +218,7 @@ export function reef(m,p) {
       };
       if(whale||lamp)tail(false);
       else joint(m,p,koi?2:1,.049,.034,-.32,.173,tail);
-    },1,.16-.184*drive,whale?1.571:.049);
+    },1,whale?swing*.643:.16-.184*drive,whale?1.571:.049);
     for(const d of sides){
       sideFin(m,p,s,d);
       if(koi&&!green&&!p.maim)for(let i=0;i<2;i++)

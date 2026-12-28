@@ -36,23 +36,40 @@ function headdress(m,p,artist,emperor){
   }else coronet(m,.19,red);
 }
 
+// The suction disc faces the underside of the arm. Project its direction
+// onto the moving cross section, so the rim follows the curve in a lash.
+function disc(m,path,i,side,emperor,c,k){
+  const a=path[i-1],b=path[i+1],[x,y,z,r]=path[i];
+  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+  const nx=side,ny=i<4?-1.32:-.33,nz=i<4?.265:1.61;
+  const t=(dx*nx+dy*ny+dz*nz)/(dx*dx+dy*dy+dz*dz);
+  const u=nx-dx*t,v=ny-dy*t,w=nz-dz*t,len=Math.hypot(u,v,w)||1;
+  const arm=r*.85/len,rim=emperor?0xde95b9:shade(k,1.14);
+  const h=shade(c,.56);
+  m.group(x+u*arm,y+v*arm,z+w*arm,Math.atan2(u,w),()=>{
+    m.lathe(m.coarse?[[0,.69,.64,k],[.64,1,1,rim],[.71,.6,.61,h],[.68,0,0,h]]:
+      [[0,.64,.61,k],[.39,.84,.8,k],[.66,1,.96,rim],[.76,.87,.85,rim],
+        [.74,.59,.56,shade(k,.81)],[.5,.43,.4,h],[.45,0,0,h]],m.coarse?6:8,true);
+  },r*(i>4?.443:.383),Math.acos(Math.min(1,Math.max(-1,v/len))));
+}
 function arm(m,p,j,y,artist,emperor){
   const {t,drive,prep,c,k}=p;
   const a=(j+.5)*.785398,wave=Math.cos(t*(p.rage?5.81:3.47)+j);
   const lash=j===7,tool=j===0,sign=j>3?-1:1;
   const pull=lash?drive:.044*wave,lift=.048*wave+(lash?.227*prep+.084*drive:0);
-  const to=.477+.261*pull,base=.166-y+.157,end=base+lift;
+  const to=(artist?.553:emperor?.49:.521)+(p.form?.lair?.046:0)+.261*pull,base=.166-y+.157,end=base+lift;
   m.group(.134*Math.sin(a),y-.157,.134*Math.cos(a),a,()=>{
     const curl=chip=>{
       const col=artist?pigment[j]:c;
       const liftArm=artist&&!tool&&!lash&&j%3!==0?.298:emperor&&j%2?.138:0;
-      const path=[[0,.061,0,.134,c],[.012*sign,-.063,.117,.128,c],[.041*sign,base,.239,.109,c],
-        [.088*sign,base+.019+lift*.519,chip?.26:to-.094,.088,c]];
+      const path=[[0,.061,0,.134,c],[.012*sign,-.063,.117,.121,c],[.041*sign,base,.239,.097,c],
+        [.088*sign,base+.019+lift*.519,chip?.26:to-.099,chip?.058:.079,c]];
       if(!chip){
-        path.push([.119*sign,end+.124+liftArm*.51,to,.079,c],[.065*sign,end+.214+liftArm,to-.013,.073,col],
-          [-.012*sign,end+.183+liftArm,to-.073,.047,col],[-.017*sign,end+.123+liftArm,to-.072,.021,col]);
+        path.push([.119*sign,end+.124+liftArm*.47,to,.067,c],[.076*sign,end+.242+liftArm,to-.013,.052,col],
+          [-.017*sign,end+.208+liftArm,to-.073,.035,col],[-.031*sign,end+.135+liftArm,to-.079,.02,col],
+          [.021*sign,end+.128+liftArm,to-.051,.004,col]);
         if(artist){
-          bead(m,.068*sign,end+.217+liftArm,to-.013,.067,col);
+          bead(m,.068*sign,end+.243+liftArm,to-.013,.048,col);
           if(liftArm){
             m.curve([[.052*sign,end+.222+liftArm,to,.013,col],
               [.074*sign,end+.283+liftArm,to+.069,.027,col],[.15*sign,end+.316+liftArm,to+.08,.004,col]],7);
@@ -63,13 +80,9 @@ function arm(m,p,j,y,artist,emperor){
       }
       m.curve(path,10);
       if(chip)return;
-      for(let i=2;i<7;i++){
-        const [x,h,z,r]=path[i];
-        const w=r*.372;
-        const edge=i<4?-sign*r*.855:-sign*r*.364;
-        const Z=i<4?z+.016:z+r*.861;
-        m.ellipsoid(x+edge,h-.01,Z,w,w,w,emperor?0xc574ae:k,8,5);
-        if(!m.coarse)m.ellipsoid(x+edge-.007*sign,h-.017,Z+w*.788,w*.581,w*.491,w*.301,shade(c,.697),7,4);
+      for(let i=m.coarse===2?3:2;i<(m.coarse?6:7);i++){
+        disc(m,path,i,-sign,emperor,c,k);
+        if(!m.coarse&&i<6)disc(m,path,i,sign,emperor,c,k);
       }
     };
     if(lash)joint(m,p,1,-.059,end+.112,to,.121,curl);
@@ -106,8 +119,22 @@ export function tentacles(m,p) {
   const y=.598+beat*.038-.073*drive+.043*prep;
   m.group(0,y,-.023+.061*drive,.111*beat,()=>{
     joint(m,p,0,0,.229,.083,.214,chip=>sculpture(m,key+'/head/'+c+'/'+chip,q=>{
-      q.ellipsoid(0,0,0,.375,.358,.339,c,17,11);
-      q.ellipsoid(0,-.161,.041,.349,.202,.293,shade(c,1.138),15,9);
+      const dark=shade(c,.69),light=shade(c,1.138);
+      // A flared skirt runs into the face. The mantle gathers toward
+      // the crown, with a swept-back lobe under the painter's beret.
+      q.lathe([[-.396,0,0,dark],[-.32,.217,.24,dark],[-.278,.328,.307,c,.013],
+        [-.244,.343,.313,light,.017,.026],[-.221,.309,.292,c,.015,.023],
+        [-.164,.302,.306,c,.017,.014],[-.086,.363,.335,c,.011],
+        [-.014,.383,.346,c],[.073,.369,.336,light],[.155,.326,.315,c,-.017,.026],
+        [.237,emperor?.318:.263,.272,c,-.046,.054,artist?-.027:0],
+        [.313,artist?.139:.197,.183,dark,-.066,.022,artist?-.063:0],
+        [.365,0,0,dark,-.093]],20,true,true);
+      for(const d of sides){
+        q.curve([[d*.292,-.143,.11,.005,dark],[d*.351,-.078,.084,.028,light],
+          [d*.377,-.011,.039,.025,c],[d*.353,.074,-.057,.015,dark],[d*.285,.121,-.151,.002,dark]],7);
+        q.curve([[d*.036,.074,.341,.007,dark],[d*.141,.102,.309,.022,c],
+          [d*.211,.135,.243,.019,light],[d*.267,.162,.165,.002,c]],7);
+      }
       if(artist&&!chip)for(const d of sides){
         q.curve([[.284*d,-.058,.124,.013,brass],[.22*d,-.146,.284,.018,gold],
           [.043*d,-.206,.34,.016,brass]],6);
@@ -125,7 +152,10 @@ export function tentacles(m,p) {
         for(let i=0;i<4;i++)q.ellipsoid(d*(.281+i*.021),.114-i*.033,.162-.024*i,.023-i*.002,.016,.015,k,7,4);
       }
       frown(q,0,-.062,.343,.093);
-      if(!q.coarse)q.ellipsoid(-.182,.177,.238,.029,.022,.017,cream,9,6);
+      if(!q.coarse)for(const d of sides)for(let j=0;j<4;j++){
+        const a=(.714+.171*j)*d;
+        q.ellipsoid(Math.sin(a)*.321,.158-.017*j,Math.cos(a)*.312-.018,.012+.002*j,.009,.013,k,6,4);
+      }
     }));
   },1,drive*.232-.119*prep);
   for(let j=0;j<8;j++)arm(m,p,j,y,artist,emperor);
