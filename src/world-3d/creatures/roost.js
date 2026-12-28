@@ -20,7 +20,7 @@ const batColour={
 
 // Arm and thumb lead the stroke. Each trailing finger carries a scallop
 // from the same wrist. The web billows into the oncoming air on each beat.
-function span(m,p,d,coat,skin,rib){
+export function span(m,p,d,coat,skin,rib){
   const {stock=p.key,reach=1,fan=1,habitat}=p.form||{};
   const palm=stock==='sugar_palm_bat',smoke=stock==='smogwing';
   const phase=p.t*12.48,beat=Math.sin(phase),lag=Math.cos(phase);
@@ -30,9 +30,14 @@ function span(m,p,d,coat,skin,rib){
   const elbow=[.083*d,.051+.025*beat,-.033];
   const fingers=[[.014*d,-.229,-.127],[.272*d,-.151+.019*lag,-.21],
     [.511*d,-.034-.063*lag,-.168],[.672*d,.138-.114*lag,-.104]];
-  const stretch=(smoke?1.166:palm?.847:1)*(.658+.342*reach);
+  const vamp=stock==='vampire_bat',fox=stock==='flying_fox',sentry=stock==='bunker_bat';
+  const bell=stock==='brass_belfry_bat',pine=stock==='needle_roost_bat',durian=stock==='id_durian_bat';
+  const stretch=(smoke?1.166:palm?.847:vamp?1.041:fox?1.224:bell?.91:pine?.847:
+    sentry?.796:durian?1.188:.945)*(.658+.342*reach);
   for(let j=1;j<=3;j++){
     fingers[j][0]*=stretch;
+    fingers[j][1]+=(vamp?.076:fox?-.036:bell?.033:durian?.058:sentry?-.064:.022)*(j-.5);
+    if(fox||sentry)fingers[j][2]-=.122*(1.133-j/4);
     fingers[j][1]=fingers[j][1]*(.691+.309*fan)+(palm?-.084:smoke?.094:0)*(j-1);
     if(smoke||habitat==='dusky')fingers[j][2]-=.092*j/3;
   }
@@ -55,13 +60,18 @@ function span(m,p,d,coat,skin,rib){
           const edge=i===2?leading(t):null;
           const mix=k=>wristTip[k]*(1-t)+a[k]*t*(1-u)+
             (edge?edge[k]-wristTip[k]*(1-t):b[k]*t)*u;
-          const notch=(palm?.113:smoke?.069:.078)*t*s*(smoke?.85+.35*Math.sin(u*19.74):1);
+          const notch=(palm?.113:smoke?.069:vamp?.137:fox?.054:pine?.047:sentry?.105:.083)*t*s*(smoke?.85+.35*Math.sin(u*19.74):1);
           return [mix(0)-notch*d*(i*.443-.148),mix(1)+notch*(1-.165*i),
             mix(2)+arc*s*(.029+.036*lag)];
         };
         const n=m.coarse?4:8;
         sheet(m,span,n,m.coarse?3:6,(u,v)=>shade(skin,.643+.258*v+.376*Math.sin(u*Math.PI)),d>0);
         piping(m,u=>span(u,1),n,u=>.004+.006*Math.cos(u*Math.PI)**2,coat,5);
+        if(sentry||durian){
+          const pigment=sentry?0x714837:0xaa518c;
+          for(let j=0;j<2;j++)piping(m,u=>span(u,.64-.12*j+.041*Math.sin(u*7.814+i*5)),
+            n,u=>.002+.014*Math.sin(u*Math.PI),pigment,4);
+        }
         if(!m.coarse)for(const s of [.28,.577])
           piping(m,t=>span(s*t,.179+.756*t),5,t=>.004*(1-t)+.0002,shade(skin,.804),4);
       }
@@ -161,6 +171,12 @@ export function bat(m,p) {
         {n:14,belly:k,bib:-.276,back:shade(c,.802)});
     },1,-.361+.257*hit);
     for(const d of sides){
+      if(fox||vamp)ruff(m,d*.111,-.037,.075,.56*d,.39,.094,.203,k,
+        fox?0xf2bd74:0x752b61,8);
+      // Tail membrane extends between the hind feet with a free tip.
+      const fold=vamp?.367:fox?.194:.269;
+      vaneTip(m,[0,-.133,-.166],[d*.033,-.237,-.22],
+        [0,-fold-.06,-.324],[.073,.009,.043],skin,dusk,[0,.629,-.781]);
       const x=.087*d,y=-.263-.028*d*Math.sin(t*8.54);
       m.curve([[.051*d,-.127,-.146,.047,c],[.104*d,-.177,-.209,.041,c],
         [x,y,-.201,.018,dusk]],7);

@@ -21,6 +21,8 @@ const profiles={
   python:[.283,.058,.132,.082,.028,0xd5bb55],
   viper:[.235,.058,.166,.101,.032,0xf5af28],
   whip:[.376,.023,.102,.078,.028,0xc8c846],
+  gavial:[.504,.052,.16,.074,.028,0xacc14e],
+  jailer:[.343,.111,.171,.093,.029,0xeb892c],
   crocodile:[.453,.093,.169,.074,.027,0xe8c24d],
   monitor:[.314,.061,.14,.092,.027,0xc7a151],
   turtle:[.199,.087,.138,.114,.043,0x328991],
@@ -31,7 +33,7 @@ const profiles={
 
 export function skull(m,kind,c,k,belly){
   const [z,w,flare,h,r,hue]=profiles[kind];
-  const croc=kind==='crocodile',turtle=kind==='turtle',whip=kind==='whip';
+  const croc=kind==='crocodile'||kind==='gavial'||kind==='jailer',turtle=kind==='turtle',whip=kind==='whip';
   const brow=croc?.028:.04,eyeZ=croc?.074:.097;
   const nose=whip?.041:croc?.003:turtle?.006:0;
   const face=contour(m,[[-.154,0,.011,.011],[-.117,flare*.72,-.054,h*.78],
@@ -78,7 +80,7 @@ export function skull(m,kind,c,k,belly){
 
 export function lowerJaw(m,kind,c,belly,open,{broken=false,fork=0}={}){
   const [z,w,flare]=profiles[kind];
-  const croc=kind==='crocodile',drake=kind==='drake',turtle=kind==='turtle';
+  const croc=kind==='crocodile'||kind==='gavial'||kind==='jailer',drake=kind==='drake',turtle=kind==='turtle';
   const angular=kind==='whip',deep=croc?.057:.079;
   const bite=.029+(turtle?.347:croc?.428:.616)*open;
   const tip=angular?.043:0;
@@ -104,7 +106,7 @@ export function lowerJaw(m,kind,c,belly,open,{broken=false,fork=0}={}){
     if(!broken&&!turtle&&!angular&&!lizard)surface(m,finish.horn,()=>{
       for(const d of sides){
         if(croc||drake){
-          const n=croc?8:4;
+          const n=kind==='gavial'?13:croc?8:4;
           for(let j=0;j<n;j++){
             const t=j/(n-1),h=j%3===1?.046:.025;
             const u=(w*.927+(.718*flare-w*.927)*(1-t)**2)*d,v=.091+(z-.126)*t;

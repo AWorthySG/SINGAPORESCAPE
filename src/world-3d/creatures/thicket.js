@@ -1,5 +1,7 @@
 // Two low, four-footed silhouettes. The binturong's prehensile tail
 // and branch move as a unit. The jackal leads its bite with its front paws.
+import {paddedFoot} from './paws.js';
+import {ruff,haunch} from './detail.js';
 import {eye,dark,sides,rose,pearl,cheek,lock} from './shapes.js';
 import {rigid,bead} from '../../preview-3d/models/figure.js';
 import {blossom,leaf} from '../field/details.js';
@@ -130,10 +132,8 @@ export function thicket(m,p,wolf){
   for(const d of sides)for(const a of sides){
     const lead=a>0,walk=d*a*step,x=d*(wolf?.157:.162),h=.066+.076*Math.max(0,walk)+(lead?.079*hit:0);
     const z=a*(wolf?.314:.212)+walk*.131+(lead?.177*hit:0);
-    m.curve([[x*.796,rise,a*.202,.098,c],[x,rise-.063,a*.209,.11,c],
-      [x*1.17,h+.096,z-.089,.066,wolf?ash:coal],[x*1.18,h,z-.041,.057,wolf?smoke:coal]],9);
-    m.ellipsoid(x*1.18,h,z,.085,.066,.104,wolf?smoke:coal,9,6);
-    if(!m.coarse)for(let i=-1;i<=1;i++)bead(m,x*1.18+.043*i,h-.022,z+.066,.037,wolf?smoke:haze);
+    haunch(m,x*.821,rise,a*.211,x*1.19,h,z,wolf?.081:.087,c,lead,d,!wolf);
+    paddedFoot(m,x*1.19,h,z,.087,wolf?smoke:haze,wolf?.354:.121);
   }
   m.group(0,rise,0,-.109*Math.sin(3*t),()=>{
     const tail=wolf?foxTail:thicketTail;
@@ -143,6 +143,7 @@ export function thicket(m,p,wolf){
     if(m.coarse)coat(m,wolf);else rigid(m,wolf?'ash/coat':'bearcat/coat',q=>coat(q,wolf));
   },1,wolf?.144+.061*hit:0);
   m.group(0,rise+(wolf?.099:.123)+.061*Number(p.windup)-.072*hit,(wolf?.302:.232)+.172*hit,.091*Math.sin(t*2.36),()=>{
+    for(const d of sides)ruff(m,d*.186,-.037,.039,d*.654,.313,.103,.131,c,wolf?cream:fluff,7);
     const draw=wolf?jackal:bearcat;
     if(m.coarse)draw(m);else rigid(m,wolf?'ash/head':'bearcat/head',draw);
     if(wolf){

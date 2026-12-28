@@ -1,3 +1,4 @@
+import {tufts,whiskerPad,glideWeb} from './canopy.js';
 import {vaneTip} from './vanes.js';
 import {contour,plate,rosette} from './contour.js';
 import {paddedFoot} from './prowlers.js';
@@ -43,7 +44,7 @@ function quills(m,skin,p,c){
       const v=i/(count-1),angle=(j+(i%2)*.463)*1.59/rows;
       const [x,y,z]=skin(-.414+v*.633,angle,-.014);
       const length=(.709+.291*(p.form?.reach??1))*(.293+.118*Math.sin(v*3.97))*(.94+.12*Math.sin(3.44*j-2.871*i));
-      const spread=.556+.274*(p.form?.fan??1)+.531*v+(p.windup?.35:0)-.259*p.hit;
+      const spread=.601+.287*(p.form?.fan??1)+.531*v+(p.windup?.35:0)-.259*p.hit+.066*Math.sin(p.t*5+v*4+.3*j);
       const dx=length*Math.sin(angle)*spread*.575,dy=length*Math.cos(angle)*spread;
       const dz=length*(-1.122+.22*v);
       const stem=(t,r,hue)=>[x+t*dx,y+t*dy*(1.18-.263*t),z+t*dz,r,hue];
@@ -186,6 +187,7 @@ export function groveMammal(m,p) {
       [0,y,z,.093,trim]],11);
   }
   treeTrim(m,p,h,c,coat);
+  tufts(m,p,h,c,coat);
   if(hare){
     m.ellipsoid(0,h-.032,-.364,.104,.098,.112,pearl,11,6);
     if(!m.coarse)for(let i=-2;i<=2;i++){
@@ -197,17 +199,7 @@ export function groveMammal(m,p) {
     const reach=d*step*.119;
     const arm=food?[.104*d,h-.048,.288+hit*.182]:[w*d,h+(glide?.137:bear?-.04:.033)+.089*hit-reach*.3,.144+hit*.22-reach];
     const ankle=[(glide?.338:.138)*d,glide?h-.19:.062+.106*Math.max(0,d*step),glide?-.246:reach-.013];
-    if (glide) {
-      const corner=[.571*d,h-.059,-.047],middle=[.318*d,h-.163,.061];
-      const front=[0,h,.144],rear=[0,h-.121,-.217];
-      const feather=shade(c,1.491);
-      m.tri(arm,corner,middle,feather);
-      m.tri(ankle,corner,middle,shade(c,1.318));
-      m.quad(arm,middle,rear,front,shade(c,1.208));
-      m.tri(ankle,middle,rear,feather);
-      m.curve([[...arm,.047,c],[...corner,.041],[...ankle,.036]],7);
-      if(key==='rainveil_colugo')for(let i=0;i<3;i++)bead(m,d*(.387+i*.054),h-.063,-.064+i*.049,.023,pearl);
-    }
+    if(glide)glideWeb(m,p,d,arm,ankle,h,c);
     if(loris){
       const paw=.042+.114*Math.max(0,-d*step)+hit*.094,place=.237-reach+.169*hit;
       haunch(m,.107*d,h+.007,.077,.137*d,paw,place,.068,c,true,d);
@@ -252,11 +244,12 @@ export function groveMammal(m,p) {
     if(bear)contour(m,[[.114,0,-.062,-.062],[.163,.124,-.139,.039],
       [.217,.117,-.137,.018],[.282,.082,-.107,-.004],[.309,0,-.056,-.056]],
       trim,{belly:shade(trim,.887),n:14});
+    whiskerPad(m,p,skin,c,trim,bear,hare,loris);
     for (const d of sides) {
-      const drop=key==='dawn_mochi_hare'?1.167:key==='coastal_cottontail'?.948:.292;
+      const drop=key==='dawn_mochi_hare'?1.167:key==='coastal_cottontail'?.948:key==='fernfoot_hare'?.668:key==='comet_hare'?.157:.292;
       if(key!=='lychee_glider'){
         m.group(d*(hare?.119:.149),hare?.23:.134,-.06,.453*d,()=>{
-          pinna(m,d,hare?.073:.061,hare?.209:bear?.059:loris?.046:.076,
+          pinna(m,d,hare?.073:.061,hare?(key==='comet_hare'?.236:key==='cloud_dome_bunny'?.181:.207):bear?.059:loris?.046:.076,
             c,bear?0xa6603d:rose,hare?.414:glide?.874:.063);
         },1,-.248-.201*hit,-d*(drop+.103*step));
       }

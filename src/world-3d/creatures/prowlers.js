@@ -1,6 +1,8 @@
 import {guardHair} from '../forms/coat.js';
 import {contour,marking,rosette} from './contour.js';
-import {haunch,claw} from './detail.js';
+import {paddedFoot} from './paws.js';
+export {paddedFoot} from './paws.js';
+import {haunch} from './detail.js';
 import {predatorFace} from './masks.js';
 import {dark,pearl,gold,shade,sides,lock} from './shapes.js';
 import {badge} from '../../preview-3d/models/figure.js';
@@ -10,24 +12,6 @@ import {thicket} from './thicket.js';
 const coats={mirror_fox:0x9566cf,kelong_mouser:0x746783,clouded_leopard:0xe5a94c,
   black_panther:0x453857,tiger_cub:0xff982d,sundrop_leopard:0xfeb632,
   nebula_sunda_cat:0x984e94,tail_light_fox:0xd42e39,onyx_stalker:0x482960,void_deck_tabby:0xde8747};
-
-export function paddedFoot(m,x,y,z,r,c,extend=0){
-  m.group(x,y,z,0,()=>{
-    const sole=shade(c,.61);
-    contour(m,[[-.91,0,.01,.01],[-.66,.73,-.43,.61],[-.09,.94,-.63,.84],
-      [.59,.996,-.61,.543],[1.09,.899,-.574,.323],[1.39,0,-.16,-.16]],
-      c,{belly:sole,n:10});
-    if(m.coarse===2)return;
-    for(let i=-1;i<=1;i++){
-      const t=i*i,a=t*.14;
-      m.group(i*.581,-.185,1.137-a,.109*i,()=>{
-        contour(m,[[-.62,0,0,0],[-.356,.366,-.377,.402],[.113,.397,-.449,.47],
-          [.488,.3,-.394,.289],[.637,0,-.13,-.13]],c,{belly:sole,n:8});
-        if(extend>.02)claw(m,0,.013,.39,.134,.177+extend*.577,pearl,i*.079);
-      });
-    }
-  },r);
-}
 
 export function flankMarks(m,skin,c,ink,stripes,spots){
   for(const d of sides)for(let i=0;i<6;i++){
