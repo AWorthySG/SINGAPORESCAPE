@@ -41,6 +41,12 @@ export function stroke(m,points,r,c,n=6,round=false) {
   if (round) for (const pt of points) bead(m,...pt,r,c);
 }
 export function loop(m,x,y,z,rx,ry,r,col,n=16) {
+  if(m.fauna&&m.coarse){
+    // A continuous hoop has no hidden end caps between links.
+    n=Math.min(n,m.coarse===2?6:9);
+    m.sweep(Array.from({length:n+1},(_,i)=>[x+rx*Math.sin(tau*i/n),y+ry*Math.cos(tau*i/n),z,r,col]),5);
+    return;
+  }
   const pts=Array.from({length:n+1},(_,i)=>[x+rx*Math.sin(tau*i/n),y+ry*Math.cos(tau*i/n),z]);
   stroke(m,pts,r,col,5);
 }

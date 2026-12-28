@@ -19,7 +19,9 @@ function fabric(m,n,rows,point,lining){
     });
     if(previous)for(let j=0;j<n;j++){
       const k=(j+1)%n;
-      for(let q=0;q<2;q++){
+      // At distance only the lining by the openings is visible.
+      const layers=m.coarse&&i>2&&i<rows-1?1:2;
+      for(let q=0;q<layers;q++){
         const a=previous[j][q],b=previous[k][q],d=line[k][q],e=line[j][q];
         m.vertex(...a);m.vertex(...b);m.vertex(...d);
         m.vertex(...d);m.vertex(...e);m.vertex(...a);
@@ -38,7 +40,7 @@ export function mantle(m,p,c,trim,{ruin=false,veil=false,wrap=false,tip=.13}={})
   const rows=[[.208,.218,.149,.0],[.216,.224,.168,.006],[.237,.24,.174,.012],
     [.267,.277,.135,.011],[.283,.289,.016,.009],[.259,.263,-.133,.018],
     [.219,.202,-.25,.011],[.137,.121,-.284,.014],[.003,.002,-.31,.019]];
-  const mesh=fabric(m,m.coarse?24:48,rows.length,(i,a)=>{
+  const mesh=fabric(m,m.coarse===2?14:m.coarse?20:48,rows.length,(i,a)=>{
     const [rx,ry,z,y]=rows[i],dx=-Math.sin(a),dy=Math.cos(a),u=i/(rows.length-1);
     const flute=Math.cos(a*scallops-u*1.3);
     const g=(1-u)*(.009*flute+(ruin?fray*.4*Math.cos(a*13):0));

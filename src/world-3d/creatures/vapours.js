@@ -13,7 +13,7 @@ export function streamer(m,p,pts,c,rim,phase,axis=[0,0,1]){
       z-f*p.hit*.137+.036*f*Math.sin(u-.336),r];
   });
   const knots=[];
-  const splits=m.coarse?1:3;
+  const splits=m.coarse?1:2;
   for(let i=0;i<n;i++){
     const a=guides[i-1]||guides[0],b=guides[i],c=guides[i+1],d=guides[i+2]||c;
     for(let j=0;j<splits;j++){
@@ -31,7 +31,7 @@ export function streamer(m,p,pts,c,rim,phase,axis=[0,0,1]){
     return [-1,1].map(k=>[x+k*d*dx,y+k*d*dy,z+k*d*dz]);
   });
   const at=vane(m,rows,c,rim,{axis,camber:.043,band:.148,vein:shade(c,1.341)});
-  m.sweep(knots.map(([x,y,z,r],i)=>[x,y,z,r*.633,i>n*splits*.684?rim:c]),m.coarse?5:8,true);
+  if(m.coarse!==2)m.sweep(knots.map(([x,y,z,r],i)=>[x,y,z,r*.633,i>n*splits*.684?rim:c]),m.coarse?5:8,true);
   if(!m.coarse){
     const spine=[.013,.261,.509,.746,.947].map(t=>[...at(t,.407,.004),
       .003+.008*Math.sin(t*Math.PI),rim]);

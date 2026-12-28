@@ -8,6 +8,17 @@ import {sculpture,coronet,gaze,blush,frown,ink,snow,tau} from './finish.js';
 import {frill} from '../../preview-3d/models/groves/foliage.js';
 const sap=[0x164730,0x3a7b37,0x628e31,0x98c82f,0xeadd3f];
 function cog(m,x,y,z,r,angle){
+  if(m.coarse){
+    m.group(x,y,z,0,()=>{
+      m.frustum(0,0,0,r,r,.028,brass,10);
+      m.frustum(0,.012,0,r*.71,r*.702,.012,gold,8);
+      m.frustum(0,.023,0,r*.29,r*.317,.029,ink,6);
+      for(let j=0;j<8;j++)m.group(0,0,0,j*.7854,()=>{
+        m.box(0,0,r,.31*r,.028,.307*r,gold);
+      });
+    },1,1.571,angle);
+    return;
+  }
   m.group(x,y,z,0,()=>{
     loop(m,0,0,0,r,r,r*.199,brass,15);
     loop(m,0,0,.011,r,r,r*.149,gold,15);

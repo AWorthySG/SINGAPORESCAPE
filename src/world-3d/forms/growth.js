@@ -113,10 +113,17 @@ function fit(data,end,sections){
 let scratch;
 export function sculpt(m,p,body,form){
   const q={...p,form};
-  if(!form.sections)return body.draw(m,q);
+  if(!form.sections){
+    if(!m.coarse)return body.draw(m,q);
+    const previous=m.fauna;
+    m.fauna=true;
+    try{return body.draw(m,q);}
+    finally{m.fauna=previous;}
+  }
   const local=scratch??=new Mesh();
   local.reset();
   local.coarse=m.coarse;
+  local.fauna=true;
   local.paint=m.paint;
   local.material=m.material;
   local.swatches=m.swatches;
@@ -124,7 +131,7 @@ export function sculpt(m,p,body,form){
   fit(local.data,local.count*9,form.sections);
   const a=m.mat;
   if(p.parts)for(const mark of p.parts.marks){
-    const point=mark.point;
+    const point=mark?.point;
     if(!point||(!mark.visible&&!p.parts.inspect))continue;
     const v=[point.x,point.y,point.z,0,0,0];
     fit(v,9,form.sections);
