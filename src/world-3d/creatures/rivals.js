@@ -1,5 +1,10 @@
 // The wandering band, not the town guard. Their gear is attached to the
 // striking hand so a flintlock, a dagger and a polearm have different reach.
+import {deathMask} from './bone.js';
+import {mischief,browLocks} from './fiends.js';
+import {contour} from './contour.js';
+import {crag} from './masonry.js';
+import {closedHand} from '../../preview-3d/models/hands.js';
 import {eye,cheek,shade,smile,lock,dark,rose,pearl,gold,sides} from './shapes.js';
 import {membrane} from './flight.js';
 import {bead,loop,badge} from '../../preview-3d/models/figure.js';
@@ -74,22 +79,18 @@ function hat(m){
 }
 function head(m,p,c){
   const {key}=p,bandit=key==='bandit',outlaw=key==='outlaw',skeleton=key==='skeleton',toy=key==='toyol';
-  if(skeleton){
-    m.lathe([[-.226,0,0,bone],[-.213,.132,.144,bone,.069],[-.101,.159,.171,,.076],
-      [-.07,.262,.221],[.066,.267,.242],[.183,.217,.206],[.249,.112,.111],[.268,0,0]],15,true);
-    for(const d of sides){
-      m.ellipsoid(d*.109,.018,.209,.081,.086,.041,dark,11,6);
-      m.ellipsoid(d*.093,.008,.249,.028,.034,.013,0x68dae0,6,4);
-    }
-    m.frustum(0,-.05,.244,.039,0,.062,dark,6);
-    m.ellipsoid(0,-.138,.216,.136,.033,.032,dark,8,5);
-    for(let j=-2;j<=2;j++)m.block(j*.042,-.123,.241,.037,.042,.029,pearl,.007);
-    return;
-  }
+  if(skeleton)return deathMask(m,p,bone,0x68dae0,.108+p.hit*.463);
   if(bandit){
-    m.ellipsoid(0,.021,-.03,.317,.308,.302,cloth,13,8);
-    m.curve([[0,.178,-.039,.244,cloth],[-.142,.151,-.19,.173,leather],[-.246,.106,-.267,.089],
-      [-.308,.031,-.196,.008]],11);
+    m.lathe([[-.268,0,0,leather],[-.222,.214,.223,cloth],
+      [-.094,.319,.272,cloth],[.044,.308,.246,cloth,-.023],
+      [.193,.246,.201,cloth,-.059,0,-.031],[.274,.161,.169,leather,-.079,0,-.094],
+      [.317,.073,.098,cloth,-.11,0,-.18],[.33,0,0,cloth,-.131,0,-.238]],16,true,true);
+    for(const d of sides)m.curve([[0,.228,.138,.017,brass],
+      [d*.138,.177,.192,.039,cloth],[d*.231,.007,.187,.042,cloth],
+      [d*.231,-.111,.156,.029,leather],[d*.084,-.219,.211,.001,brass]],8);
+    m.curve([[-.056,.161,-.07,.174,cloth],[-.157,.211,-.163,.131,cloth],
+      [-.303,.179,-.217,.086,leather],[-.367,.104,-.203,.033,cloth],
+      [-.331,.009,-.164,.001,brass]],10);
     m.ellipsoid(0,-.012,.169,.246,.228,.117,0xf8ad57,14,7);
     m.ellipsoid(0,-.012,.189,.221,.208,.124,0xffefca,14,8);
     for(const d of sides){
@@ -102,41 +103,23 @@ function head(m,p,c){
     return;
   }
   const imp=key==='imp';
-  m.ellipsoid(0,0,0,.291,.261,.255,c,15,9);
-  for(const d of sides){
-    if(!outlaw){
-      m.group(d*.207,.017,.025,d*.284,()=>{
-        const length=toy?.341:.256;
-        m.sweep([[0,0,0,.086,c],[d*.112,.034,0,.098],[d*length,.153,-.031,.003]],9);
-        m.tri([0,-.041,.073],[d*.074,.102,.067],[d*length*.856,.123,-.002],toy?0xfa9a52:shade(c,.787));
-        if(d>0&&!toy)loop(m,.096,-.06,.045,.024,.036,.01,gold,8);
-      });
-    }
-    if(imp)m.curve([[d*.134,.147,-.009,.091,0x812437],[d*.196,.266,-.052,.056],
-      [d*.162,.398,.037,.003]],8);
-    if(outlaw){
-      const x=.125*d;
-      m.curve([[x-.046,0,.236,.016,dark],[x,.043,.251,.019],[x+.046,0,.237,.014]],6);
-      lock(m,d*.224,.036,.03,.093*d,-.182,-.042,.102,ink,0x51324b);
-    }else{
-      eye(m,d*.117,.029,.228,.056,!toy);
-      if(!toy)m.frustum(d*.092,-.081,.247,.032,0,.097,bone,6);
-      else cheek(m,d*.166,-.026,.21,.049);
-    }
-  }
   if(outlaw){
-    hat(m);
-    m.ellipsoid(0,-.109,.096,.286,.128,.166,wine,12,6);
-    m.curve([[-.204,-.056,.168,.027,red],[0,-.07,.259,.034],[.226,-.053,.144,.028]],8);
-  }else{
-    if(!imp&&!p.unarmed)for(let i=-2;i<3;i++){
-      lock(m,.069*i,.192,-.011,.032-.014*i,.155-.018*i*i,-.064,.074,
-        toy?0xc8cf33:0x453044,toy?0x91ab35:ink);
+    contour(m,[[-.281,0,0,0],[-.187,.197,-.146,.171],[-.041,.243,-.203,.231],
+      [.127,.219,-.187,.209],[.233,.153,-.128,.073],[.273,0,-.011,-.011]],
+      c,{n:16,belly:pearl});
+    for(const d of sides){
+      const x=.106*d;
+      m.curve([[x-.046,0,.236,.013,dark],[x,.043,.251,.017],[x+.046,0,.237,.012]],6);
+      for(let i=0;i<3;i++)lock(m,d*.191,.061,.073-i*.084,.078*d,-.192-.039*i,-.06,.076,ink,0x51324b);
     }
-    if(toy){
-      m.ellipsoid(0,-.08,.239,.075,.052,.021,ink,10,6);
-      m.ellipsoid(0,-.106,.254,.041,.016,.012,rose,7,4);
-    }else smile(m,0,-.096,.247,.077);
+    hat(m);
+    m.lathe([[-.223,.064,.091,wine,.017],[-.169,.173,.219,wine,.064],
+      [-.083,.237,.264,wine,.009],[-.041,.237,.247,red,.018],[-.029,.141,.206,wine,.012]],14,true,true);
+    m.curve([[-.22,-.031,.123,.017,red],[0,-.071,.269,.021],[.223,-.039,.118,.016]],8);
+  }else{
+    mischief(m,p,c,toy,imp);
+    if(!imp&&!p.unarmed)browLocks(m,toy?0x91ab35:ink,toy?0xcecf44:0x684029,
+      3+Math.floor((p.form?.rays||3)*.43),toy?.106:.051);
   }
 }
 
@@ -153,14 +136,16 @@ function mossStone(m,p){
     m.sweep([[d*.251,y+.188,.015,.156,granite],[d*.409,y+.051,.057,.17,clay],[...hand,.111]],7);
     m.block(...hand,.275,.232,.263,granite,.077);
     for(let j=-1;j<2;j++)m.block(hand[0]+j*.08,hand[1]-.037,hand[2]+.099,.081,.141,.091,clay,.023);
-    m.ellipsoid(d*.353,y+.201,.039,.191,.176,.196,clay,8,5);
+    crag(m,d*.353,y+.201,.039,.203,.179,.197,clay,.476*d);
+    if(!m.coarse)for(let j=0;j<3;j++)crag(m,d*(.249+.076*j),y+.247,.176-.014*j,
+      .056,.067,.053,granite,.302*j);
     m.ellipsoid(d*.342,y+.324,.052,.167,.069,.157,growth,9,5);
     if(!m.coarse)rosette(m,d*.376,y+.38,.081,.086,growth,5,.79);
   }
   m.lathe([[y-.216,.17,.111,granite],[y-.138,.244,.192],[y+.109,.347,.249,clay],[y+.216,.211,.163],[y+.24,0,0]],8);
   m.group(0,y+.419+.015*Math.sin(4*t),.063+.157*hit,0,()=>{
-    m.block(0,0,0,.497,.412,.429,granite,.117);
-    m.block(0,-.132,.108,.397,.181,.272,clay,.061);
+    crag(m,0,0,-.017,.274,.207,.221,granite,.128);
+    crag(m,0,-.131,.109,.224,.104,.151,clay,-.069);
     m.box(0,-.104,.248,.231,.022,.022,dark);
     for(const d of sides) {
       m.ellipsoid(d*.108,.014,.204,.071,.04,.037,0xffa833,8,5);
@@ -180,15 +165,26 @@ export function brute(m,p){
   const outlaw=key==='outlaw',bandit=key==='bandit';
   const skin=p.art==='wildform_goblin'?0xf97d23:outlaw?pearl:bandit?0xffd88e:imp?0xcc3830:skel?bone:guard?0x88bb36:unarmed?p.c:0xbdc637;
   const dress=outlaw?0x46303d:bandit?0x9e562b:imp||toy?skin:leather;
-  const y=.442+.038*Math.abs(step)+.016*Math.sin(t*4)-.031*hit;
+  const y=(toy?.478:imp?.461:skel?.522:guard?.479:.448)+.038*Math.abs(step)+.016*Math.sin(t*4)-.031*hit;
   for(const d of sides){
     const z=d*step*.14+.048+d*.038;
     const h=.079+Math.max(0,d*step*.105);
     m.sweep([[.089*d,y-.033,0,.081,skin],[.144*d,.234+.026*d*step,z+.039,skel?.04:.061],
       [.151*d,h,z,skel?.034:.056]],7);
-    m.ellipsoid(.151*d,h,z+.041,.103,.071,.137,imp||toy||skel?skin:leather,10,6);
-    if(skel||toy)for(let i=-1;i<2;i++)m.ellipsoid(.15*d+i*.041,h-.016,z+.149,.026,.032,.061,skin,6,4);
-    else m.frustum(.15*d,h+.066,z,.092,.097,.083,dark,9);
+    const barefoot=skel||toy||imp;
+    m.group(.15*d,h,z,.246*d,()=>{
+      if(skel)m.curve([[0,.197,.027,.034,bone],[.016*d,.114,.019,.018,bone],
+        [0,.026,.016,.029,bone]],6);
+      const boot=barefoot?skin:leather;
+      contour(m,[[-.093,0,0,0],[-.062,.057,-.052,.061],
+        [.013,.082,-.064,.093],[.081,.096,-.064,.042],[.147,.077,-.049,.027],
+        [.191,0,-.028,-.028]],boot,{n:10,belly:barefoot?shade(boot,.841):ink});
+      if(barefoot)for(let i=-1;i<=1;i++)m.sweep([[i*.041,-.007,.079,.027,skin],
+        [i*.053,-.026,.146,.026,skin],[i*.061,-.031,.201-i*i*.027,.021,imp?bone:skin],
+        [i*.064,-.059,.222-i*i*.025,imp?.001:.011,bone]],6,true);
+      else m.lathe([[.006,.069,.074,dark],[.078,.087,.068,leather],
+        [.112,.102,.086,dark],[.132,.101,.085,brass],[.141,.074,.066,leather]],11,true,true);
+    });
   }
   if(outlaw||bandit)cloak(m,t,hit,outlaw?ink:cloth,outlaw?wine:leather);
   m.group(0,y,.071*hit,0,()=>{
@@ -197,13 +193,21 @@ export function brute(m,p){
       bead(m,0,.624,0,.081,0x7dbd43);
     }
     if(skel){
-      m.rod(0,-.134,0,0,.242,.061,.051,bone,7);
+      m.curve([[0,-.139,0,.04,bone],[0,-.031,-.037,.031,bone],
+        [0,.154,-.048,.037,bone],[0,.24,.047,.042,bone]],7);
+      for(let j=0;j<6;j++)m.frustum(0,-.104+j*.053,-.031,.053,.046,.026,bone,7);
+      for(const d of sides)m.curve([[0,.143,.091,.019,bone],[d*.082,.161,.042,.024,bone],
+        [d*.179,.128,.011,.036,bone]],6);
       for(let j=-1;j<=1;j++)m.curve([[-.186,.104*j+.072,.029,.028,bone],
         [-.127,.077*j+.057,.131,.029],[0,.069*j+.053,.156,.027],[.136,.077*j+.067,.128,.03],
         [.191,.099*j+.074,.03,.026]],7);
       m.ellipsoid(0,-.12,0,.168,.063,.106,bone,11,6);
     }else{
-      m.ellipsoid(0,0,.017,.213,.238,.178,dress,12,7);
+      const waist=toy?.151:guard?.186:imp?.124:.203;
+      m.lathe([[-.191,0,0,leather],[-.134,waist*.93,.151,dress,.02],
+        [-.078,waist,.143,dress,.026],[.003,waist*.904,.136,dress,.014],
+        [.098,waist+.044,.163,dress],[.161,waist+.021,.123,dress,.017],
+        [.226,.089,.079,skin,.031],[.261,0,0,skin,.031]],14,true,true);
       if(!imp) {
         if(guard||outlaw||bandit)m.rod(-.131,.177,.123,.145,-.053,.162,.041,brass,8);
         m.frustum(0,-.093,.014,.219,.221,.067,leather,12);
@@ -228,13 +232,13 @@ export function brute(m,p){
       m.curve([[d*.148,.128,0,skel?.034:.083,dress],[...elbow,skel?.031:.068,skin],
         [...hand,skel?.026:.049]],8);
       if(skel)bead(m,...elbow,.048,bone);
-      m.ellipsoid(...hand,.084,.079,.079,skin,9,5);
+      m.group(...hand,-d*.24,()=>closedHand(m,d,skin,shade(skin,1.143),!skel),skel?.719:.89);
       if(hold)m.group(hand[0],hand[1],hand[2]+.064,0,()=>buckler(m,skel));
       if(leading&&!toy){
         const angle=outlaw?-.013-.278*draw:guard?.83+draw*.814-prep*.76:.386+draw*1.313-prep*.771;
         m.group(...hand,.157,()=>weapon(m,key,hit),1,angle,(outlaw?0:.27)*(1-draw));
       }
     }
-    m.group(0,.383-.057*hit,.049+.083*hit,0,()=>head(m,p,skin),1,.146*hit,.045*step);
+    m.group(0,(skel?.453:.383)-.057*hit,.049+.083*hit,0,()=>head(m,p,skin),guard?.936:bandit?.913:1,.146*hit,.045*step);
   },1,.125*hit);
 }
