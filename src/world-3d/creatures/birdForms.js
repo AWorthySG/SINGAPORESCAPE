@@ -45,15 +45,40 @@ export function plumageForm(p){
 
 export function nape(m,p,r,c,k){
   const {key}=p;
-  const {mane=1,rays=3}=p.form||{};
+  const {mane=1,rays=3,stage,habitat,fan=1,reach=1}=p.form||{};
   const owl=key.includes('owl')||key==='celadon_screech';
   const kite=key==='copper_kite',prism=key==='prism_owl';
   const long=key==='grey_heron'||key==='zenith_firebird'||key==='garuda_fledgling';
-  const n=prism?5:long?3:owl?3:m.coarse?1:2;
+  const young=stage==='young',pointed=stage==='dire'||stage==='feral';
+  const pale=stage==='elder'||habitat==='pale';
+  if(stage==='ancient'||habitat){
+    // A single long train on herons, ear fans on owls and a lower
+    // swept crest on raptors. The base remains under the head feathers.
+    const tilt=long?.88:owl?1.754:1.063;
+    for(const d of sides)for(let j=0;j<(stage==='ancient'?3:1);j++){
+      const band=habitat?j%2?c:k:shade(c,1.218);
+      const z=-(long?3.476:1.287)*r*reach*(1-.201*j);
+      const x=d*(.242+.214*j)*r,dx=owl?x*2.139:x*1.383;
+      const top=tilt*(habitat?.91:1.504)*r;
+      vaneTip(m,[.794*x,.701*r,.016],[dx,top+.021,z*.641],
+        [dx*1.341,top-.11*r*j,z],[.242*r,.012*d,.019],band,c,[0,1,.5]);
+    }
+  }
+  const count=prism?5:long||owl?3:2;
+  const n=young?1:Math.max(1,count+(p.form?.rank?Math.ceil((rays-2)/2):0)-(m.coarse?1:0));
+  if(pale||pointed)for(const d of sides){
+    const length=(pointed?1.914:1.326)*reach;
+    for(let i=0;i<(m.coarse?1:3);i++){
+      const x=.581*r*d,y=(.022-.187*i)*r;
+      vaneTip(m,[x,y,.011],[x*1.59,y-r*.173,-.074],
+        [x*(pointed?2.353:1.944)*fan,y-(pale?1.344:-.278)*r,-r*length],
+        [.011,r*.306,.014],pale?0xefe9ce:c,i%2?c:k,[d,0,1]);
+    }
+  }
   for(const d of sides)for(let i=0;i<n;i++){
     const v=i/(n-1||1),x=(.259+.551*v)*r*d;
-    const y=(.791-.423*v)*r,l=r*(long?2.963:prism?1.511:kite?1.298:1.18)*mane;
-    const lift=prism?.129:long?.061:kite?.023:owl?-.091:-.047;
+    const y=(.791-.423*v)*r,l=(young?.449:pointed?1.489:1)*r*(long?2.963:prism?1.511:kite?1.298:1.18)*mane;
+    const lift=pointed?.159*reach:prism?.129:long?.061:kite?.023:owl?-.091:-.047;
     const hue=prism?[0x9febef,0xdddeff,0xdbadf9,0x6e97de,0x7695c9][i]:kite?0xbb6749:c;
     vaneTip(m,[x*.81,y,-.017],[x*1.186,y+.013,-l*.575],
       [x*(1.23+.021*rays),y+lift-.084*v,-l*(1.03-.199*v)],

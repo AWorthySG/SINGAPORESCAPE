@@ -153,11 +153,13 @@ function eye(m, x, y, z, radius) {
     radius * .35, radius * .35, radius * .29, 0xffffff, 5, 3);
 }
 
-export function chicken(m, { time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
+export function chicken(m, { form, time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
   const phase = time * 18;
   const peck = ease(swing, .29, .53) - ease(swing, .57, .87);
   const stretch = ease(swing, 0, .27) - ease(swing, .27, .49);
-  const plumage = hurt > .29 ? 0xffd0c2 : 0xfff4d7;
+  const {stage,habitat,rays=3,mane=1,fan:spread=1}=form||{};
+  const young=stage==='young',spurred=stage==='feral'||stage==='dire';
+  const plumage = hurt > .29 ? 0xffd0c2 : young?0xffdb79:0xfff4d7;
   const wing = Math.sin(time * 6.25) * .08 + peck * .925 + walk * .18;
   for (const d of sides) {
     const z = d * Math.sin(phase) * walk * .115;
@@ -173,25 +175,29 @@ export function chicken(m, { time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
         henWing(m,d,plumage);
       }, 1, -.22, wing * d);
     }
-    fan(m,plumage);
+    fan(m,plumage,form);
     // Snap forward, then lift the head separately from the legs.
     m.group(0, .101, .139, .12 * Math.sin(time * 3.2), () => {
       m.lathe([[-.131,0,0,plumage],[.018,.164,.171,plumage,.047],
         [.106,.129,.112,plumage,.046],[.177,.116,.112,plumage,.055],
         [.23,.121,.109,plumage,.063],[.277,0,0,plumage,.076]],13,true,true);
       m.group(0,.248,.078,0,()=>birdHead(m,plumage,cream,.167,.184,.153));
-      ruff(m,plumage);
+      ruff(m,plumage,form);
       for (const d of sides) {
         m.ellipsoid(d*.104,.268,.201,.054,.056,.029,0xe9a864,9,6);
         eye(m, d * .102, .267, .218, .037);
         m.curve([[d*.041,.299,.226,.004,leather],[d*.093,.324,.202,.013,leather],[d*.138,.339,.139,.002,leather]],6);
-        m.ellipsoid(.032 * d, .129, .228, .042, .069, .04, red, 6, 4);
+        if(!young)m.ellipsoid(.032*d,.129,.228,.042,.069*mane,.04,red,8,5);
       }
       beak(m);
-      for(let i=-2;i<=2;i++){
-        const z=.051+.049*i;
-        m.sweep([[0,.372-.006*i*i,z,.032,red],[0,.411-.006*i*i,z-.006,.039,coral],
-          [0,.476-.013*i*i,z-.034,.023,red],[0,.508-.018*i*i,z-.061,.002,coral]],7,true);
+      const n=young?3:spurred?rays+2:Math.min(7,rays+2);
+      for(let i=0;i<n;i++){
+        const q=2*i/(n-1)-1,z=.051+.098*q;
+        const h=(young?.067:spurred?.219:.137)*mane*(1-.423*q*q);
+        const a=spurred?.143:stage==='elder'?.018:.061;
+        const x=habitat?.038*(i%2?1:-1):0;
+        m.sweep([[0,.366-.029*q*q,z,.032,red],[x*.31,.38+h*.29,z-a*.112,.038,coral],
+          [x*.63,.381+h*.733,z-a*.519,.025,red],[x*spread,.384+h,z-a,.002,coral]],7,true);
       }
     }, 1, .04 + peck * .984 - stretch * .24 + .076 * Math.sin(phase) * walk);
   }, 1, .133 * peck - .16 * hurt);

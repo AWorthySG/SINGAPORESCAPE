@@ -1,4 +1,4 @@
-import {breast,birdHead} from './birdForms.js';
+import {breast,birdHead,nape} from './birdForms.js';
 import {contour,marking} from './contour.js';
 import {vaneTip} from './vanes.js';
 import {primary,mantle} from './primaries.js';
@@ -63,6 +63,8 @@ export function plumage(m,d,phase,length,c,panel,tip,count=6,curve=.0) {
 }
 export function bird(m,p) {
   const {t,hit,key,step}=p;
+  const {stage,habitat,fan=1,reach=1,mane=1,rays=3}=p.form||{};
+  const young=stage==='young',elder=stage==='elder',sharp=stage==='feral'||stage==='dire';
   const dawn=key==='dawncarver',horn=key==='hornbill'||dawn,blue=key==='kingfisher';
   const c=dawn?p.c:horn?0x222035:blue?0x137cb7:p.c;
   const trim=horn?pearl:blue?0xf19b36:gold;
@@ -74,8 +76,8 @@ export function bird(m,p) {
     breast(m,c,trim,w,h,long);
     mantle(m,0,w,h*.852,long,c,accent);
     for (const d of sides) {
-      const span=(dawn?.731:horn?.676:.479)*(.716+.284*(p.form?.fan??1));
-      plumage(m,d,phase,span,c,accent,horn?pearl:0x125794,horn?8:6,.187);
+      const span=(dawn?.731:horn?.676:.479)*(.458+.542*fan);
+      plumage(m,d,phase,span,c,accent,elder?0xd5bd84:horn?pearl:0x125794,(horn?8:6)+(young?-1:Math.min(3,rays-3)),.187);
       const a=d*.072;
       const z=-.139+step*.013*d+.154*hit;
       m.curve([[a,-h*.653,.024,.023,dark],[a,-h,-.083,.019,dark],
@@ -86,15 +88,21 @@ export function bird(m,p) {
           [a+.031*i,y-.026,z+.069,.006,dark],[a+.028*i,y-.044,z+.052,.001,dark]],5);
       }
     }
-    for(let j=-3;j<=3;j++){
-      const len=(dawn?.736:horn?.716:.429)-.026*Math.abs(j);
-      vaneTip(m,[.014*j,.014,-.161],[.042*j,.039,-len*.671],
-        [.063*j,-.029,-len],[.049,.004*j,0],j%2?accent:c,horn?pearl:accent,[0,1,0]);
+    const half=young?2:Math.min(4,2+Math.ceil(rays/3));
+    for(let j=-half;j<=half;j++){
+      const fork=sharp?.052*Math.abs(j):-.023*Math.abs(j);
+      const len=(dawn?.736:horn?.716:.429)*(.241+.759*reach)+fork;
+      const line=elder?.063:sharp?.137:habitat?.05:-.029;
+      const x=j*(elder?.054:.059)*fan;
+      const hue=elder&&j%2?pearl:habitat&&Math.abs(j)===half?trim:j%2?accent:c;
+      vaneTip(m,[.014*j,.014,-.161],[x*.591,line+.068,-len*.674],
+        [x,line,-len],[.064*fan,.004*j,.004],hue,horn?pearl:accent,[0,1,0]);
     }
     m.group(0,h*.672,horn?.237:.183,0,()=>{
       const skin=birdHead(m,c,trim,horn?.181:.157,.191,horn?.166:.151);
+      if(stage||habitat)nape(m,p,horn?.173:.144,c,horn?pearl:accent);
       if(blue)for(let j=-2;j<=2;j++){
-        lock(m, .057*j,.099,-.039,.021*j,.097-.012*j*j,-.197,.045,accent,c);
+        lock(m, .057*j,.099,-.039,.021*j,.097*mane-.012*j*j,-.197*reach,.045,accent,c);
       }
       for(const d of sides){
         marking(m,skin,[[-.154,d*1.733,.001],[-.063,d*1.713,.037],[.017,d*1.871,.041],
@@ -114,7 +122,7 @@ export function bird(m,p) {
       if(horn)surface(m,finish.horn,()=>{
         if(!m.coarse){
           m.group(0,-.013,.132,0,()=>hornbillBeak(m,.026+.241*hit,dawn),dawn?.787:.869);
-          m.group(0,-.039,.036,0,()=>casque(m,!dawn,dawn),dawn?.879:.716);
+          m.group(0,-.039,.036,0,()=>casque(m,!dawn,dawn),dawn?.879:young?.43:sharp?.871:elder?.907:.716);
           return;
         }
         // The casque arches above the orange bill and stops short of the hook.
@@ -122,7 +130,7 @@ export function bird(m,p) {
           [0,-.031,.457,.045,0xe66421],[0,-.11,.49,.004]],12);
         m.curve([[0,-.068,.146,.067,0xe56a18],[0,-.074,.237,.068],[0,-.077,.361,.038],[0,-.104,.451,.006]],10);
         m.curve([[0,.073,.136,.067,0xd63218],[0,.102,.218,.072,0xfb6719],
-          [0,.132,.276,.048,gold],[0,.202,.287,.009]],10);
+          [0,.132,.276,.048,gold],[0,.202*mane,.287,.009]],10);
       });else{
         contour(m,[[.091,0,0,0],[.131,.059,-.028,.035],[.211,.049,-.029,.021],
           [.397,.024,-.032,-.011],[.556,0,-.04,-.04]],dark,{back:0x466394,n:10});

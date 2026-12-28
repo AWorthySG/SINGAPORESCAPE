@@ -20,17 +20,30 @@ function cover(m,d,c){
 export function henWing(m,d,c){
   if(m.coarse)cover(m,d,c);else rigid(m,'hen/wing/'+d+'/'+c,q=>cover(q,d,c));
 }
-export function fan(m,c){
-  for(let i=-2;i<=2;i++){
-    const h=.357-.027*i*i;
-    m.curve([[0,.003,-.161,.044,tan],[i*.036,.081,-.239,.066,tan],
-      [.057*i,h*.604,-.324,.061,c],[i*.069,.806*h,-.348,.047,pearl],
-      [i*.077,h,-.371,.007,c]],8);
+export function fan(m,c,form){
+  const {stage,habitat,fan=1,reach=1,rays=3,mane=1}=form||{};
+  const rooster=stage==='dire'||stage==='wild',young=stage==='young';
+  const tips=rooster?0x234053:stage==='feral'?0x744031:habitat?0xa96928:c;
+  const n=young?3:rays+2;
+  for(let j=0;j<n;j++){
+    const i=j/(n-1)*4-2;
+    const h=(young?.192:.357-.027*i*i)*mane;
+    const x=i*fan,L=.371*reach;
+    const parts=[[0,.003,-.161,.044,tan],[i*.036,.071,-.236,.066,tan],
+      [.056*x,h*.604,-L*.837,.061,c],[x*.069,.806*h,-L*.942,.047,j%2?pearl:tips]];
+    if(rooster||stage==='elder')parts.push([x*.077,h,-L-.071,.042,tips],
+      [x*.092,h*.914,-L-.17,.027,tips],[x*.103,h*.567,-L-.214,.001,shade(tips,.69)]);
+    else parts.push([x*.077,h,-L,.007,tips]);
+    m.curve(parts,8);
     if(!m.coarse)m.curve([[.047*i,.092,-.193,.009,tan],[.058*i,.15,-.246,.013,c],
-      [.07*i,h*.816,-.285,.002,tan]],6);
+      [.07*x,h*.816,-L*.804,.002,tan]],6);
   }
 }
-export function ruff(m,c){
+export function ruff(m,c,form){
+  if(form?.stage==='elder'||form?.habitat)for(const d of sides){
+    for(let j=0;j<3;j++)lock(m,d*.104,.237-.027*j,.138,
+      d*(.134+.024*j),.017-.051*j,-.09,.037,c,j%2?pearl:tan);
+  }
   for(let j=-2;j<=2;j++){
     const x=.066*j,z=.242-.016*j*j;
     m.curve([[x*.66,.162,.144,.041,c],[x*.915,.127,z-.039,.044,summer],

@@ -21,8 +21,9 @@ const batColour={
 // Arm and thumb lead the stroke. Each trailing finger carries a scallop
 // from the same wrist. The web billows into the oncoming air on each beat.
 export function span(m,p,d,coat,skin,rib){
-  const {stock=p.key,reach=1,fan=1,habitat}=p.form||{};
+  const {stock=p.key,reach=1,fan=1,habitat,stage,rays=3}=p.form||{};
   const palm=stock==='sugar_palm_bat',smoke=stock==='smogwing';
+  const young=stage==='young',elder=stage==='elder',jagged=stage==='dire'||stage==='feral';
   const phase=p.t*12.48,beat=Math.sin(phase),lag=Math.cos(phase);
   const lift=.109+.498*beat-.19*p.hit;
   const bend=.252-.117*lag+.086*p.hit;
@@ -33,12 +34,15 @@ export function span(m,p,d,coat,skin,rib){
   const vamp=stock==='vampire_bat',fox=stock==='flying_fox',sentry=stock==='bunker_bat';
   const bell=stock==='brass_belfry_bat',pine=stock==='needle_roost_bat',durian=stock==='id_durian_bat';
   const stretch=(smoke?1.166:palm?.847:vamp?1.041:fox?1.224:bell?.91:pine?.847:
-    sentry?.796:durian?1.188:.945)*(.658+.342*reach);
+    sentry?.796:durian?1.188:.945)*(.61+.39*reach);
   for(let j=1;j<=3;j++){
     fingers[j][0]*=stretch;
     fingers[j][1]+=(vamp?.076:fox?-.036:bell?.033:durian?.058:sentry?-.064:.022)*(j-.5);
     if(fox||sentry)fingers[j][2]-=.122*(1.133-j/4);
     fingers[j][1]=fingers[j][1]*(.691+.309*fan)+(palm?-.084:smoke?.094:0)*(j-1);
+    if(young)fingers[j][1]-=.059*j;
+    if(jagged)fingers[j][1]+=.139*(j-2);
+    if(elder)fingers[j][2]-=.158;
     if(smoke||habitat==='dusky')fingers[j][2]-=.092*j/3;
   }
   m.group(.108*d,0,-.034,0,()=>{
@@ -60,13 +64,17 @@ export function span(m,p,d,coat,skin,rib){
           const edge=i===2?leading(t):null;
           const mix=k=>wristTip[k]*(1-t)+a[k]*t*(1-u)+
             (edge?edge[k]-wristTip[k]*(1-t):b[k]*t)*u;
-          const notch=(palm?.113:smoke?.069:vamp?.137:fox?.054:pine?.047:sentry?.105:.083)*t*s*(smoke?.85+.35*Math.sin(u*19.74):1);
+          const notch=(palm?.113:smoke?.069:vamp?.137:fox?.054:pine?.047:sentry?.105:.083)*t*s*(jagged?1.222+.571*Math.cos(u*18.849):young?.67:elder?.453:smoke?.85+.35*Math.sin(u*19.74):1);
           return [mix(0)-notch*d*(i*.443-.148),mix(1)+notch*(1-.165*i),
             mix(2)+arc*s*(.029+.036*lag)];
         };
         const n=m.coarse?4:8;
         sheet(m,span,n,m.coarse?3:6,(u,v)=>shade(skin,.643+.258*v+.376*Math.sin(u*Math.PI)),d>0);
         piping(m,u=>span(u,1),n,u=>.004+.006*Math.cos(u*Math.PI)**2,coat,5);
+        if(elder||habitat)for(let j=0;j<(elder?2:1);j++){
+          piping(m,u=>span(u,.916-.094*j-.079*Math.sin(u*3.14)),
+            n,u=>.002+.014*Math.sin(u*Math.PI),elder?0xe6b67a:shade(rib,1.397),5);
+        }
         if(sentry||durian){
           const pigment=sentry?0x714837:0xaa518c;
           for(let j=0;j<2;j++)piping(m,u=>span(u,.64-.12*j+.041*Math.sin(u*7.814+i*5)),
@@ -78,6 +86,11 @@ export function span(m,p,d,coat,skin,rib){
     });
     m.curve([[0,.043,.024,.053,coat],[...joint,.039,coat],[...wristTip,.026,rib]],8);
     for(let i=0;i<3;i++)m.sweep([[...wristTip,.016,rib],[...tips[i],.005,coat]],6);
+    if(jagged||stage==='wild')for(let j=0;j<Math.min(rays-1,4);j++){
+      const [x,y,z]=leading(j*.222);
+      m.curve([[x,y,z,.021,coat],[x+.038*d,y+.064,z+.022,.017,rib],
+        [x+.114*d,y+.105-.013*j,z-.011,.002,pearl]],6);
+    }
     piping(m,leading,7,t=>.026-.024*t,rib,7);
     if(p.key==='eaves_bat'||p.key==='brass_belfry_bat'){
       surface(m,finish.metal,()=>{
@@ -182,7 +195,14 @@ export function bat(m,p) {
         [x,y,-.201,.018,dusk]],7);
       for(let i=-1;i<=1;i++)m.curve([[x,y+.019,-.204,.011,dusk],[x+i*.019,y-.021,-.176,.009,dusk],
         [x+i*.023,y-.009,-.139,.006,dusk],[x+i*.022,y+.004,-.128,.001,pearl]],5);
-      ruff(m,.073*d,.054,.134,d*.71,.346,.109,.179,k,shade(k,1.152),6);
+      const {mane=1,fan=1,rays=3,stage}=p.form||{};
+      ruff(m,.073*d,.054,.134,d*.71,.346,.109*fan,.179*mane,k,shade(k,1.152),rays+3);
+      if(stage==='elder'||stage==='dire')for(let j=0;j<4;j++){
+        const y=.088-.041*j;
+        vaneTip(m,[.092*d,y,.109],[.193*d,y-.039,.079],
+          [.231*d*fan,y-(stage==='elder'?.164:-.112),-.041-.042*j],[.032,.052,-.014],
+          j%2?k:shade(k,1.239),dusk,[0,0,1]);
+      }
       if(key==='needle_roost_bat'&&hit<.105){
         // Bands of overlapping casuarina needles meet at the top.
         surface(m,finish.leaf,()=>{
