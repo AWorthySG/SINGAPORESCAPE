@@ -27,7 +27,7 @@ function splash(game, target, move, damage) {
     const inFan = fan && takesSecondaryHit(n) && distance <= SHORTBOW_FAN_TILES;
     if (!inArea && !inFan) continue;
     if (n.target !== game.player && !(n.townRaid && game.townRaid?.pillage)) {
-      if (n.def.fixed || n.def.boss || n.champion || game._farAbove(n)) continue;
+      if (n.def.fixed || n.def.boss || game._farAbove(n)) continue;
       room ??= game._autoSplashRoom();
       if (room <= 0) continue;
       room--;

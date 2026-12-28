@@ -1556,8 +1556,9 @@ function loadFields(game, data) {
       abilities: ac.abilities !== false,
       combos: ac.combos !== false,
       bosses: ac.bosses !== false,
-      champions: ac.champions !== false,
-      priority: ac.priority === 'only' || ac.priority === 'normal' ? ac.priority : ac.priority !== false,
+      // Ignore the old champions toggle. These targets follow their species.
+      priority: ac.priority === 'only' ? (target ? 'normal' : 'only')
+        : ac.priority === 'normal' ? 'normal' : ac.priority !== false,
       dodge: ac.dodge !== false,   // older saves: auto dodge stays on
     };
   }

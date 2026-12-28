@@ -123,7 +123,7 @@ export function worldFoe(game, reach, dir = null, spot = null, radius = 0, autom
   for (const n of game._actionNpcs(p.x, p.y, reach)) {
     if (!withinReach(p, n, reach)) continue;
     if (n.def.fixed && n.target !== p && n !== p.target) continue;
-    if (automatic && n.target !== p && (n.def.boss || n.champion || game._farAbove(n, level))) continue;
+    if (automatic && n.target !== p && (n.def.boss || game._farAbove(n, level))) continue;
     const dx = n.x - p.x, dy = n.y - p.y, distance = Math.hypot(dx, dy);
     let rank = distance;
     if (spot) {

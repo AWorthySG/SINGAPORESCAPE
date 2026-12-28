@@ -4,14 +4,8 @@
 //
 //   - A foe in reach that is hitting you is answered before auto battle walks
 //     off to anything that isn't fighting you, when it is half beaten, far above
-//     you, or you are hurt; otherwise it waits while "Bosses & champions first"
-//     has its way. (Left biting, a level 121 spider killed a new Lancer on its
-//     way to a champion goblin.) A half-beaten foe is also finished before
-//     turning to a champion that has turned up beside it. The pick and the mid-fight checks
-//     now make the same call. They didn't: the pick went for the far champion,
-//     the next tick turned back to the monster biting you, then off again (and
-//     a Rogue left a hornbill on a sixth of its life to run twelve tiles to a
-//     champion rat).
+//     you, or you are hurt. A nearby boss can interrupt an ordinary fight
+//     under Bosses first. Selection and mid-fight retargeting must agree.
 //   - The next foe is lined up while the current one is nearly beaten, so the
 //     renderer can mark it and the pick made when the kill lands sticks to it
 //     (a near-tie no longer flips to a different monster than the one shown).
@@ -56,7 +50,7 @@ export function lineUpNext(game, tgt) {
 }
 
 /** Is this foe (in reach and half beaten) worth finishing before turning to a
- *  champion or boss, or walking off to anything else? */
+ *  boss, or walking off to anything else? */
 export const finishFirst = (tgt, inRange) => inRange && tgt.hp <= (tgt.maxHp || 1) * FINISH_AT;
 
 /** A region far above you: its monsters start at twice your fighting level
@@ -115,7 +109,7 @@ function nearestSafe(game, x0, y0) {
 }
 
 /** A monster hitting you from within reach that must be dealt with before a
- *  champion or boss auto battle has picked: half beaten, far above you, or
+ *  boss auto battle has picked: half beaten, far above you, or
  *  you're hurt. */
 export function mustAnswer(game, n) {
   const p = game.player;

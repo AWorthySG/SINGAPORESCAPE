@@ -1061,18 +1061,24 @@ export class UI {
       // An active filter must remain visible even in a crowded area.
       const choices = [...near].sort(([a, x], [b, y]) =>
         Number(b === cfg.target) - Number(a === cfg.target) || x.localeCompare(y)).slice(0, 12);
-      row('What to fight', 'monsters attacking you are always fought', [[null, 'Anything'], ...choices],
-        cfg.target, (v) => { cfg.target = v; g.refreshAutoTargets(); });
-      const normalFirst = cfg.priority === 'normal';
-      row('Bosses', normalFirst ? 'included in this target order' : 'take on bosses you can beat', [[true, 'Fight them'], [false, 'Skip']],
-        normalFirst || cfg.bosses !== false, (v) => { cfg.bosses = v; }, normalFirst);
-      row('Champions', normalFirst ? 'included in this target order' : 'gold-ringed mini-bosses (one attacking you is always fought)', [[true, 'Fight them'], [false, 'Skip']],
-        normalFirst || cfg.champions !== false, (v) => { cfg.champions = v; }, normalFirst);
-      const tHelp = cfg.priority === 'only' ? 'only champions and bosses (it goes looking for them); others only if they attack you'
-        : normalFirst ? 'fight normal monsters first, with nearby champions and bosses as fallbacks'
-        : cfg.priority !== false ? 'bosses and champions first, even mid-fight, then anything else' : 'the closest monster, by the walk there';
-      row('Targets', tHelp, [[true, 'Champs & bosses first'], ['only', 'Champs & bosses only'], ['normal', 'Normal monsters first'], [false, 'Nearest']],
-        normalFirst || cfg.priority === 'only' ? cfg.priority : cfg.priority !== false, (v) => { cfg.priority = v; g.refreshAutoTargets(); });
+      row('What to fight', 'Champions count as monsters of the same species. You always defend yourself.', [[null, 'Anything'], ...choices],
+        cfg.target, (v) => {
+          cfg.target = v;
+          if (v && cfg.priority === 'only') cfg.priority = 'normal';
+          g.refreshAutoTargets();
+        });
+      const normalFirst = cfg.priority === 'normal', only = cfg.priority === 'only';
+      row('Bosses', only ? 'included for Bosses only' : 'take on bosses you can beat', [[true, 'Fight them'], [false, 'Skip']],
+        only || cfg.bosses !== false, (v) => { cfg.bosses = v; g.refreshAutoTargets(); }, only);
+      const tHelp = only ? 'look for bosses across the map and defend against attackers'
+        : normalFirst ? 'fight monsters first, including champions, then eligible nearby bosses'
+        : cfg.priority !== false ? 'prioritise eligible bosses, even mid-fight, then monsters' : 'choose the closest target by walking distance';
+      row('Targets', tHelp, [[true, 'Bosses first'], ['only', 'Bosses only'], ['normal', 'Monsters first'], [false, 'Nearest']],
+        normalFirst || only ? cfg.priority : cfg.priority !== false, (v) => {
+          cfg.priority = v;
+          if (v === 'only') cfg.target = null;
+          g.refreshAutoTargets();
+        });
       row('Boss attacks', cfg.dodge !== false ? 'step out of the red ground markers for you' : 'stand your ground: dodging is left to you', [[true, 'Auto dodge'], [false, 'Off']], cfg.dodge !== false, (v) => { cfg.dodge = v; });
       const autoSkills = cfg.abilities !== false;
       row('Skills', 'use enabled skills and renew buffs', [[true, 'Use them'], [false, 'Leave them to me']], autoSkills, (v) => { cfg.abilities = v; g.saveSoon = true; });

@@ -435,16 +435,6 @@ const DARK_CRITDMG = [15, 30, 50], DARK_LIFESTEAL = [2, 4, 7];
 const BOSS_RETRY_LEVELS = 10;
 // Auto battle travels to bosses up to this far away (in tiles), using the MRT when it helps.
 const BOSS_SEEK_TILES = 220;
-// Auto battle only goes looking for a champion (30x life) it could kill in
-// about this many seconds, and that couldn't kill you in under CHAMPION_SAFE_SECS.
-// (The estimate is rough and hopeful: it counts any buff running, and a real
-// fight took about twice as long.)
-// Without this a fresh character walked straight to the nearest champion and
-// spent minutes on it (a fresh Archer burned all 999 arrows on one, a fresh
-// Wizard sat on an 80,000-life one for six minutes) while its pack mauled them.
-const CHAMPION_HUNT_SECS = 15, CHAMPION_SAFE_SECS = 40;
-// ...and only with this many times the estimated runes or arrows for it.
-const CHAMPION_AMMO_SPARE = 3;
 // "Far above you": more than this many levels (or a quarter of your fight level,
 // whichever is more) over your fight level; below fight level 40, more than
 // half your level over it (a fresh character, fight level 19 with 25 life, was
@@ -669,7 +659,7 @@ export class Game extends GameFields {
     // fight only one monster type (null = anything), use attack skills.
     // Bosses start off for new games (auto battle used to walk new players into
     // bosses far above them); saves keep whatever the player chose.
-    this.autoCfg = { eatAt: 0.4, target: null, abilities: true, combos: true, bosses: false, champions: true, priority: true, dodge: true };
+    this.autoCfg = { eatAt: 0.4, target: null, abilities: true, combos: true, bosses: false, priority: true, dodge: true };
     this.particles = [];
     this._impacts = new ImpactPool();
     this.cine = new Cinematics();   // camera lead/push-in, boss entrances, region title cards
@@ -4707,10 +4697,10 @@ export class Game extends GameFields {
    *  too strong), and it would then hunt you down. */
   _aoeSpares(o) {
     if (o.target === this.player || (o.townRaid && this.townRaid)) return false;
-    // A champion, or a monster far above your level, isn't dragged in either:
+    // A monster far above your level isn't dragged in either:
     // a new character's cleave into a starter pack used to wake its level 59
     // Dire and level 111 Elder packmates, which then killed them.
-    if (o.def.fixed || o.def.boss || o.champion || this._farAbove(o)) return true;
+    if (o.def.fixed || o.def.boss || this._farAbove(o)) return true;
     // Nor does it wake more of the crowd once enough are on you already (see
     // CROWD_BASE), or while you're hurt (CROWD_HURT): in the first minute a
     // cleave into MacRitchie's packed camps used to pull in fifteen at once,
@@ -4735,32 +4725,6 @@ export class Game extends GameFields {
   /** Is this monster far above your fight level (see FAR_ABOVE_LEVELS)? */
   _farAbove(n, cl = this.fightLevel()) {
     return (n.def.level || 1) > cl + Math.max(Math.min(FAR_ABOVE_LEVELS, Math.round(cl / 2)), Math.round(cl / 4));
-  }
-
-  /** Would auto battle take on this champion that isn't fighting you yet? Only
-   *  when a rough time-to-kill says it's a short fight you'd survive. */
-  _autoChampionOk(n) {
-    const t = this._autoFightTimes(n);
-    if (!t || t.myTime > CHAMPION_HUNT_SECS) return false;
-    // You'd survive it counting everything already hitting you too: a Lancer
-    // with seven monsters on it used to turn to a 15,000-life champion and die.
-    let dps = t.theirDps;
-    for (const x of this.nearbyNpcs()) if (x !== n && x.alive && x.target === this.player) dps += this._autoFightTimes(x)?.theirDps || 0;
-    if (this.maxHp() / Math.max(0.01, dps) < CHAMPION_SAFE_SECS) return false;
-    // Casters and archers must also carry the runes or arrows for the whole
-    // fight, with plenty to spare (the estimate is hopeful): running dry
-    // halfway strands you beside a champion with auto battle switched off.
-    const need = t.attacks * CHAMPION_AMMO_SPARE;
-    if (t.spell) {
-      const free = this.freeRune();
-      return Object.entries(t.spell.runes).every(([id, q]) => id === free || this.inventory.count(id) >= need * q);
-    }
-    const wpn = getItem(this.equipment.get('weapon') || 'coins').equip;
-    if (this.combatMode() === 'ranged' && !wpn?.noAmmo && !wpn?.coins) {
-      // Every shot uses an arrow, and none come back until the champion falls.
-      return this._arrowsLeft() >= need;
-    }
-    return true;
   }
 
   _applyPlayerHit(npc, dmg, opts = {}) {
@@ -8442,9 +8406,9 @@ export class Game extends GameFields {
     const hold = this._holdsGround() && !this.waves.active && !this._questBoss;
     if (!inRange && hold && this._tryStandingShot(p.action)) return true;
     const normalFirst = this.autoCfg.priority === 'normal' && !this._questBoss;
-    const elite = (n) => n.def.boss || n.champion;
-    const eliteReach = hold && inRange ? range : Math.max(12, range + 2);
-    const eliteFirst = !normalFirst && this.autoCfg.priority !== false;
+    const boss = (n) => n.def.boss;
+    const bossReach = hold && inRange ? range : Math.max(12, range + 2);
+    const bossFirst = !normalFirst && this.autoCfg.priority !== false;
     const switchTo = (n, picked = true) => {
       this._autoFight = null;
       this._autoLast = n;
@@ -8460,22 +8424,22 @@ export class Game extends GameFields {
       if (this._autoPickPending) { this._deferAutoPick(tgt); return false; }
       if (up && up !== tgt && this.waves.besieging(up)) return switchTo(up);
     }
-    // Bosses and champions can interrupt a normal fight, unless the current
+    // Bosses can interrupt a monster fight, unless the current
     // foe is already in reach and half beaten.
-    if (eliteFirst && !elite(tgt) && !tgt.mechHealer && this.tickCount % 3 === 0 && !finishFirst(tgt, inRange)
-      && this.nearbyNpcs().some((n) => n !== tgt && n.alive && n.attackable && elite(n) && distance(n) <= eliteReach)) {
+    if (bossFirst && !boss(tgt) && !tgt.mechHealer && this.tickCount % 3 === 0 && !finishFirst(tgt, inRange)
+      && this.nearbyNpcs().some((n) => n !== tgt && n.alive && n.attackable && boss(n) && distance(n) <= bossReach)) {
       const up = this._autoPickTarget();
       if (this._autoPickPending) { this._deferAutoPick(tgt); return false; }
-      if (up && up !== tgt && elite(up) && distance(up) <= eliteReach) return switchTo(up);
+      if (up && up !== tgt && boss(up) && distance(up) <= bossReach) return switchTo(up);
     }
     // Answer an attacker that's already hitting you before chasing another.
     if (!inRange && tgt.target !== p) {
-      const chosen = eliteFirst && elite(tgt);
+      const chosen = bossFirst && boss(tgt);
       const att = this.nearbyNpcs().find((n) => n !== tgt && n.alive && n.attackable && !n.ally && n.target === p
         && distance(n) <= Math.max(1, range) && (!chosen || mustAnswer(this, n)));
       if (att) return switchTo(att, false);
     }
-    if (!inRange && !hold && !elite(tgt) && !this.waves.active && this.tickCount % 2 === 0) {
+    if (!inRange && !hold && !boss(tgt) && !this.waves.active && this.tickCount % 2 === 0) {
       const up = this._autoPickTarget();
       if (this._autoPickPending) { this._deferAutoPick(tgt); return false; }
       if (up && up !== tgt && distance(up) <= range) return switchTo(up);
@@ -8514,16 +8478,16 @@ export class Game extends GameFields {
       this._attackAutoPick(target);
       return;
     }
-    // On a trip to a boss: only stop for the boss, a champion or something
+    // On a trip to a boss: only stop for the boss or something
     // attacking you, not every monster along the way.
     const trip = this._autoBossTrip;
     if (trip && (normalFirst || !trip.npc.alive || this.tickCount > trip.until)) this._autoBossTrip = null;
-    if (this._autoBossTrip && target && !target.def.boss && !target.champion && target.target !== p) {
+    if (this._autoBossTrip && target && !target.def.boss && target.target !== p) {
       if (p.isMoving) return;
       target = null;
     }
-    // "Bosses & champions first", and none in reach: go and find a boss on the map.
-    if (!normalFirst && !(target && (target.def.boss || target.champion || (this._questBoss && target.target === p))) && this._autoSeekBoss()) return;
+    // "Bosses first", and none in reach: go and find a boss on the map.
+    if (!normalFirst && !(target && (target.def.boss || (this._questBoss && target.target === p))) && this._autoSeekBoss()) return;
     const weakPick = !normalFirst && target && this._autoIsWeak(target);
     if ((!target || weakPick) && this._autoTravel && p.isMoving) return;   // still on the way
     this._autoTravel = null;
@@ -8546,7 +8510,7 @@ export class Game extends GameFields {
   autoBattleWaitReason() {
     if (this._questHuntActive()) return 'Waiting for the quest target';
     if (this.autoCfg.target) return `No reachable ${getNpc(this.autoCfg.target).name}`;
-    return this.autoCfg.priority === 'only' ? 'No suitable boss or champion' : 'No safe target in reach';
+    return this.autoCfg.priority === 'only' ? 'No suitable boss' : 'No safe target in reach';
   }
 
   refreshAutoTargets() {
@@ -8554,6 +8518,7 @@ export class Game extends GameFields {
     this.saveSoon = true;
     if (!this.autoBattle || this._questHuntActive()) return;
     this._autoHeadNext = this._autoBossNext = 0;
+    this._autoBossTrip = this._autoTravel = null;
     this._autoIdleSaid = false;
     this._autoRetarget = true;
     this.bus.emit('autobattle');
@@ -8597,7 +8562,7 @@ export class Game extends GameFields {
 
   /** Auto battle runs from a fight it would lose: the monsters on you would
    *  empty your life (food included) well before you could kill them all. A
-   *  champion or a monster far above you (see _farAbove) is run from whenever
+   *  monster far above you (see _farAbove) is run from whenever
    *  that is so; ordinary ones only once you're below FLEE_HURT of your life.
    *  You run out past their leash, where they give up and go home. Fighting on
    *  got a level 51 Archer killed by a level 111 tarantula that came for it
@@ -8610,12 +8575,7 @@ export class Game extends GameFields {
     const foes = this.nearbyNpcs().filter((n) => n.alive && n.target === p && !n.def.boss && !n.wave && !n.temporary
       && chebyshev(p.x, p.y, n.x, n.y) <= 8);
     if (!foes.length) return false;
-    // A champion only counts when it is the danger itself: not one you could
-    // take on (see _autoChampionOk), not one you chose to fight, and not a weak
-    // one in a crowd. Running at full life from a level 9 champion with a few
-    // ordinary monsters about, again and again, was most of auto battle's walking.
-    const chosen = p.action?.type === 'attack' ? p.action.npc : null;
-    const strong = foes.some((n) => this._farAbove(n) || (n.champion && n !== chosen && this._autoChampionDanger(n)));
+    const strong = foes.some((n) => this._farAbove(n));
     if (!strong && p.hp >= this.maxHp() * FLEE_HURT) return false;
     let dps = 0, kill = 0;
     for (const n of foes) {
@@ -8655,19 +8615,11 @@ export class Game extends GameFields {
     for (const n of foes) { this._autoSkip.set(n.entityId, this.tickCount + 200); this._autoFled.set(n.entityId, this.tickCount + 200); }
     // Keep away from what it ran from for a while (see _autoNearDanger): going
     // back for the monsters beside it woke it again, and round it went.
-    const danger = foes.filter((n) => this._farAbove(n) || n.champion);
+    const danger = foes.filter((n) => this._farAbove(n));
     this._autoDanger = (danger.length ? danger : foes).map((n) => ({ n, until: this.tickCount + 200 }));
     this._fleeing = { foes, until: this.tickCount + 60 };
     this.msg(`Auto battle: ${foes.length > 1 ? 'that fight is' : `${foes[0].name} is`} too much for you, so you run for it.`, 'system');
     return true;
-  }
-
-  /** A champion worth running from: one you couldn't take on whose own blows
-   *  would empty your life in under CHAMPION_SAFE_SECS. */
-  _autoChampionDanger(n) {
-    if (this._autoChampionOk(n)) return false;
-    const t = this._autoFightTimes(n);
-    return !t || t.theirTime < CHAMPION_SAFE_SECS;
   }
 
   /** Is this spot within reach of a monster auto battle ran from lately (its
@@ -8721,10 +8673,10 @@ export class Game extends GameFields {
   }
 
   /** A pick auto battle would rather walk past: an ordinary monster well below
-   *  your level that isn't fighting you (bosses, champions, attackers, a chosen
+   *  your level that isn't fighting you (bosses, attackers, a chosen
    *  monster type or a quest hunt always count). */
   _autoIsWeak(n) {
-    if (n.wave || n.def.boss || n.champion || n.target === this.player || this.autoCfg.target || this._questHuntActive()) return false;
+    if (n.wave || n.def.boss || n.target === this.player || this.autoCfg.target || this._questHuntActive()) return false;
     const inWild = !!this.world.zoneAt(this.player.x, this.player.y)?.wilderness;
     return (n.def.level || 1) < this._autoBandLo(inWild);
   }
@@ -8783,7 +8735,7 @@ export class Game extends GameFields {
     // Your attack interval is in 0.3s beats; its attack speed is in 0.6s ticks.
     const weak = weaknessOf(def) === (mode === 'dance' ? 'melee' : mode);
     // (Your gear's totals and attack interval, looked up once for the whole estimate:
-    // auto battle asks this of every champion and attacker near you, after every kill.)
+    // auto battle asks this of every attacker near you, after every kill.)
     const gb = this.equipment.bonuses(), iv = this.rawAttackInterval(sp);
     const spellPierce = ELEMENTS[sp?.element]?.pierce || 0;
     max *= armourMult(armourOf(def, { champion: n.champion, fightLevel: cl }), gb.pierce + spellPierce, weak);   // its armour
@@ -8817,13 +8769,13 @@ export class Game extends GameFields {
     return { myTime, theirTime, theirDps, attacks: myTime / swingSecs, spell: sp };
   }
 
-  /** Auto battle with Bosses on and "Bosses & champions first": head for the
+  /** Auto battle with Bosses on and "Bosses first": head for the
    *  nearest boss on the map it would take on (a story boss, one in the
    *  Wilderness when you aren't, or one that beat you recently is left
    *  alone), riding the MRT on long trips. True while a trip is under way. */
   _autoSeekBoss() {
     const p = this.player;
-    const only = !this._questBoss && this.autoCfg.priority === 'only';   // "Champions & bosses only" also seeks out champions
+    const only = !this._questBoss && this.autoCfg.priority === 'only';
     // A quest requiring multiple bosses must find another after the first,
     // even if the player's normal settings avoid bosses or target a species.
     if (!this._questBoss && (this._questHuntActive() || (!this.autoCfg.bosses && !only) || this.autoCfg.priority === false || this.autoCfg.target)) return false;
@@ -8837,12 +8789,11 @@ export class Game extends GameFields {
     this._autoBossNext = this.tickCount + 15;   // a map-wide look, so not every tick
     const inWild = !!this.world.zoneAt(p.x, p.y)?.wilderness;
     const best = this._npcIndex.sync().nearest(p.x, p.y, (n) => {
-      const champ = only && n.champion && !n.def.boss && !this.autoQuest;
-      if (!n.alive || !(n.def.boss || champ) || !n.attackable || n.def.fixed || n.temporary) return false;
+      if (!n.alive || !n.def.boss || !n.attackable || n.def.fixed || n.temporary) return false;
       if (n.def.boss && !this.autoCfg.bosses && !only && !this._questBoss) return false;
       if (!inWild && this.world.zoneAt(n.x, n.y)?.wilderness) return false;
       if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) return false;
-      return champ ? this._autoChampionOk(n) : this._autoCanBeat(n);
+      return this._autoCanBeat(n);
     }, this._questBoss ? null : BOSS_SEEK_TILES);
     if (!best || chebyshev(p.x, p.y, best.x, best.y) <= 20) return false;   // none, or already close: the normal pick handles it
     if (!this.travelToTile(best)) { this._autoSkip.set(best.entityId, this.tickCount + 200); return false; }
@@ -8882,7 +8833,7 @@ export class Game extends GameFields {
     const inWild = !!this.world.zoneAt(here.x, here.y)?.wilderness;
     const best = this._npcIndex.sync().nearest(here.x, here.y, (n) => {
       if (!n.alive || !n.attackable || n.def.boss || n.temporary || n.ally || n.def.fixed || this._farAbove(n, cl)) return false;
-      if (!this._questWants(n) || (this.autoQuest && n.champion)) return false;
+      if (!this._questWants(n)) return false;
       if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) return false;
       return inWild || !this.world.zoneAt(n.x, n.y)?.wilderness;
     });
@@ -8906,7 +8857,7 @@ export class Game extends GameFields {
     const index = this._npcIndex.sync();
     const find = (region, minimum = lo) => index.nearest(p.x, p.y, (n) => {
       if (region && n.def.zone !== region) return false;
-      if (!n.alive || !n.attackable || n.def.boss || n.champion || n.temporary || n.ally || n.def.fixed || n.rqFoe || n.loreGuard || n.wave) return false;
+      if (!n.alive || !n.attackable || n.def.boss || n.temporary || n.ally || n.def.fixed || n.rqFoe || n.loreGuard || n.wave) return false;
       if (this.autoCfg.target && n.npcId !== this.autoCfg.target) return false;
       const lvl = n.def.level || 1;
       if (lvl < minimum || lvl > cl + 20 || this._farAbove(n, cl)) return false;
@@ -9234,7 +9185,7 @@ export class Game extends GameFields {
     }
     // Nothing a fight-time estimate reads changes while a pick weighs its
     // candidates, so each monster's is worked out once per pick (see
-    // _autoFightTimes): weighing a dozen champions asked for every attacker's
+    // _autoFightTimes): weighing a dozen attackers asked for every attacker's
     // again for each one, 200 estimates where 60 would do.
     this._ftMemo = new Map();
     try { return this._pickTargetNow(inReachOnly); } finally { this._ftMemo = null; }
@@ -9245,9 +9196,7 @@ export class Game extends GameFields {
     // in-range targets outrank everything out of range (bosses included).
     const range = this.attackRange();
     const shootable = (n, d) => range > 1 && d <= range;
-    // Bows, guns and spells hold their ground: a champion out of reach waits
-    // until nothing is left in reach (walking off to one, through every pack on
-    // the way, was most of a ranged fighter's walking). Melee is unchanged.
+    // Ranged classes take a shot in reach before walking to a distant target.
     const holds = this._holdsGround();
     const p = this.player;
     // Judge reach and route length from the same tile. A target already
@@ -9260,29 +9209,27 @@ export class Game extends GameFields {
     const dangerous = new Map();
     const normalFirst = this.autoCfg.priority === 'normal' && !this._questBoss;
     const cands = [];
-    const eliteCands = normalFirst ? [] : cands;
+    const bossCands = normalFirst ? [] : cands;
     // Only monsters near you matter here, and pack counts only look at those (see nearbyNpcs).
     const near = this.nearbyNpcs();
     let packAt = null, bandLo;
-    // "Targets": Bosses & champions first (the default), or Nearest, which is
+    // "Targets": Bosses first (the default), or Nearest, which is
     // simply the closest monster by the walk there (ties go to one already
     // fighting you). Either way a monster well below your level waits until
     // nothing in your level band is around.
     const first = this.autoCfg.priority !== false;
-    // "Champions & bosses only": ordinary monsters are left alone unless they
+    // "Bosses only": ordinary monsters are left alone unless they
     // attack you (or a quest or Slayer hunt, or a chosen monster type, asks for them).
     const questHunt = this._questHuntActive();
     const only = this.autoCfg.priority === 'only' && !this.autoCfg.target && !questHunt;
-    // Champions are fair game at any level now (they used to be skipped when
-    // well above you, which made auto battle look like it ignored them).
-    // Bosses must pass _autoCanBeat.
+    // Champion is a name and a stat modifier. Pick it like any packmate.
     for (const n of near) {
       if (!n.alive || !n.attackable || n.ally || n === this._pickSkip) continue;   // (lining up the next foe: not the current one)
       const d = chebyshev(origin.x, origin.y, n.x, n.y);
       if (inReachOnly && d > reach) continue;
       if (d > Math.max(25, range + 2)) continue;   // a Sniper picks off monsters from further still
       if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount && (n.target !== p || d > range)) continue;
-      const hunting = n.target === p || !!n.wave || (!questHunt && !!n.worldEvent);
+      const hunting = n.target === p || !!n.wave || (!questHunt && !!n.worldEvent && (!only || n.def.boss));
       // One auto battle has just run from is left alone until it catches up:
       // a pack that stayed by its home, still set on you, drew a Rogue back
       // into the fight it had fled, again and again until it died.
@@ -9290,14 +9237,12 @@ export class Game extends GameFields {
       // Anything already fighting you (a boss, its summoned adds, a champion)
       // is always answered, whatever its level or where it stands.
       if (hunting) {
-        // In the Endless Gate a champion or boss leads every wave: its escort
-        // goes first (each hits nearly as hard for a sixth of the life), then
-        // the leader, unless it is in the middle of a mechanic (see bossmech.js).
-        const escortFirst = n.wave && (n.def.boss || n.champion) && !n.mech;
-        // ...but whatever is striking the A-Worthy Shrine comes first (a boss or
-        // champion before its escort), then those nearest the shrine (waves.js).
+        // Answer attackers and shrine threats. Only a boss can yield
+        // priority to its escort. Named monsters use the pack's score.
+        const escortFirst = n.wave && n.def.boss && !n.mech;
         const siege = this.waves.besieging(n) && !n.mech;
-        const tier = !first ? -0.5 : siege ? -2500 - (n.def.boss || n.champion ? 400 : 0) : escortFirst ? -150 : n.def.boss ? -3000 : n.champion ? -2000 : -200 - (shootable(n, d) ? 1000 : 0);
+        const tier = !first ? -0.5 : siege ? -2500 - (n.def.boss ? 400 : 0)
+          : escortFirst ? -150 : n.def.boss ? -3000 : -200 - (shootable(n, d) ? 1000 : 0);
         cands.push({ n, score: d + tier + (n.wave ? this.waves.shrineDist(n) * 0.5 : 0), tier });
         continue;
       }
@@ -9310,7 +9255,7 @@ export class Game extends GameFields {
         dangerous.set(zone, unsafe);
       }
       if (unsafe) continue;                          // in a region far above you (autoflow.js)
-      if (n.def.boss && !this.autoCfg.bosses && !this._questBoss && !only && !normalFirst) continue;
+      if (n.def.boss && !this.autoCfg.bosses && !this._questBoss && !only) continue;
       // Defend against an attacker above, but choose every voluntary fight
       // from the quest's targets instead of intersecting two unrelated filters.
       if (questHunt ? !this._questWants(n) : this.autoCfg.target && n.npcId !== this.autoCfg.target) continue;
@@ -9321,22 +9266,11 @@ export class Game extends GameFields {
         if (n.def.fixed) continue;   // story bosses are yours to start
         if (!inWild && zone?.wilderness) continue;
         if (!this._autoCanBeat(n)) { this._autoSaySkip(n); continue; }
-        // "Bosses & champions first": a boss outranks everything, even monsters already in reach.
-        { const tier = first ? -3000 : 0; eliteCands.push({ n, score: d + tier, tier }); }
+        // "Bosses first": a boss outranks everything, even monsters already in reach.
+        { const tier = first ? -3000 : 0; bossCands.push({ n, score: d + tier, tier }); }
         continue;
       }
-      // Then mini-bosses: gold-ringed champions within reach that you can take on.
-      if (n.champion) {
-        if (this.autoCfg.champions === false && !only && !normalFirst) continue;   // "Champions: Skip"
-        // Auto quest leads: a champion fight would stall the quest, so one
-        // that isn't attacking you is left alone while a quest is being followed.
-        if (this.autoQuest) continue;
-        if (!inWild && zone?.wilderness) continue;
-        if (!this._autoChampionOk(n)) continue;   // a slog you'd likely lose: leave it until you're stronger
-        { const tier = !first ? 0 : holds && !shootable(n, d) ? -500 : -2000; eliteCands.push({ n, score: d + tier, tier }); }
-        continue;
-      }
-      if (only) continue;   // "Champions & bosses only"
+      if (only) continue;
       const lvl = n.def.level || 1;
       // Only monsters up to a little above your level, near or far. (Close by
       // it used to fight anything, so a new character beside a pack's level 59
@@ -9371,15 +9305,15 @@ export class Game extends GameFields {
     }
     // Something hitting you within reach before anything far that isn't (autoflow.js).
     favourAttackersInReach(this, cands, range);
-    // With normal monsters first, try idle elites only after ordinary monsters
-    // and incoming attackers. A shorter walk to an elite can't beat that order.
+    // With monsters first, try idle bosses only after monsters
+    // and incoming attackers. A shorter walk to a boss can't beat that order.
     const tried = [];
     const finished = (target, path, ride) => {
       for (const n of tried) this._autoSkip.set(n.entityId, this.tickCount + 40);
       if (path || ride) this._autoPickedRoute = { target, path, ride, origin, range, x: target.x, y: target.y };
       return target;
     };
-    for (const candidates of normalFirst ? [cands, eliteCands] : [cands]) {
+    for (const candidates of normalFirst ? [cands, bossCands] : [cands]) {
       let best = null, bestPath = null, bestScore = Infinity, bestOrder = Infinity;
       for (const c of candidates) if (c.n === this.autoNextFoe) c.score -= NEXT_STICK;
       candidates.sort((a, b) => a.score - b.score);

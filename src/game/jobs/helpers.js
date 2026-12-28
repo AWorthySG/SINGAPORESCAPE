@@ -35,7 +35,7 @@ export function crowd({ game, target }, radius) {
   for (const n of game.nearbyNpcs()) {
     if (n === target || !n.alive || n.hp <= 0 || !n.attackable || n.ally || n.temporaryAlly) continue;
     if (chebyshev(n.x, n.y, target.x, target.y) > radius) continue;
-    if (n.target !== game.player && (n.def.fixed || n.def.boss || n.champion || game._farAbove(n))) continue;
+    if (n.target !== game.player && (n.def.fixed || n.def.boss || game._farAbove(n))) continue;
     count++;
   }
   return count;
