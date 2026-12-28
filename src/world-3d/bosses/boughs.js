@@ -1,3 +1,6 @@
+import {spray} from '../../preview-3d/models/groves/newGrowth.js';
+import {vane} from '../creatures/vanes.js';
+import {blade} from '../creatures/foliage.js';
 import {forks} from './crooks.js';
 import {joint,shade,gem,bead,sides,gold,brass,gleam,cream,red,pink,teal,ice,blossom} from './forms.js';
 import {crown,lance,frill} from '../../preview-3d/models/groves/foliage.js';
@@ -9,17 +12,25 @@ const fall=[0x374126,0x537622,0x93b337,0xcbd64c,0xfbd644];
 function clump(m,p,s,x,y,z,w,j){
   const g=s.hive||s.fig?lime:s.banyan?fall:summer;
   m.group(x,y,z,0,()=>{
-    crown(m,g,w,.644*w,j,!!m.coarse);
-    if(!m.coarse){
-      for(let i=0;i<5;i++){
-        const a=i*1.256+j;
-        m.group(.617*w*Math.sin(a),.028*w,.634*w*Math.cos(a),a,()=>{
-          crown(m,g,w*.481,w*.413,j+i,true);
-          lance(m,w*.262,w*.267,w*.699,-w*.136,g[2],g[3]);
-        });
-      }
-      m.group(0,w*.414,0,0,()=>frill(m,g,.788*w,7,.081,j*.149,true));
+    const flat=s.hive?.437:s.banyan?.39:s.fig?.589:.476;
+    crown(m,g,w*.743,flat*w*.849,j,true);
+    const count=m.coarse===2?3:m.coarse?4:s.banyan?8:6;
+    for(let i=0;i<count;i++){
+      const a=i*tau/count+j*.78;
+      const r=w*(.351+.114*Math.sin(i*4.671));
+      m.group(r*Math.sin(a),.082*w,r*Math.cos(a),a,()=>{
+        if(s.fig){
+          blade(m,w*.796,w*.276,.349,g[2+i%2],.034*Math.sin(i*2),true);
+        }else if(!m.coarse&&i%2===0){
+          spray(m,g,w*(s.banyan?.847:.738),j+.329*i,s.tembusu);
+        }else{
+          lance(m,w*.226,w*.289,w*.767,-w*(s.hive?.183:.223),g[i%2+1],g[i%2+3]);
+        }
+      },1,.137*Math.cos(2.49*i),.257*Math.sin(3.37*j+i));
     }
+    if(!m.coarse)m.group(0,w*(s.banyan?.204:.276),0,0,()=>{
+      frill(m,g,.846*w,8,s.hive?.123:.031,j*.374,false);
+    });
     if(s.tembusu){
       blossom(m,-w*.283,.076*w,w*.956,.467*w,cream,gold);
       if(j%2===0)blossom(m,.48*w,.387*w,.711*w,.331*w,cream,gold);
@@ -42,9 +53,13 @@ function lattice(m,chip){
     m.group(0,0,0,a,()=>{
       m.curve([[0,-.036,.153,.019,plum],[0,.117,.26,.022,plum],[0,.231,.397,.014,plum],[0,.327,.482,.011,plum]],6);
       m.curve([[-.081,.316,.47,.022,plum],[0,.366,.497,.024,0xd93a89],[.081,.316,.47,.018,plum]],7);
-      m.ellipsoid(0,.306,.468,.081,.082,.048,j%2?pink:0xf997d0,9,6);
-      m.ellipsoid(0,.229,.386,.066,.061,.047,j%2?0xc73d84:0xe56199,8,5);
-      if(!m.coarse)m.ellipsoid(0,.323,.499,.025,.017,.006,cream,7,4);
+      for(let tier=0;tier<2;tier++){
+        const h=tier?.168:.241,z=tier?.313:.406,w=tier?.061:.085;
+        const rows=[[0,.45],[.041,.91],[.079,1],[.113,.721],[.141,.066]].map(([t,b])=>
+          sides.map(d=>[d*w*b,h+t,z+t*.67]));
+        vane(m,rows,tier?0xcf457c:j%2?pink:0xf494ca,plum,{camber:.02,vein:tier?pink:0xffc0e0});
+        if(!m.coarse)m.curve(rows.map(r=>[...r[1],.006,plum]),5);
+      }
       if(j%2===0)m.curve([[0,.171,.156,.022,plum],[0,.317,.262,.021,pink],[0,.394,.308,.019,0xd03579]],6);
     });
   }
@@ -58,13 +73,18 @@ function canopy(m,p,s,chip){
   const big=s.banyan, n=big?9:6;
   for(let i=0;i<n;i++){
     if(chip&&i%3===0)continue;
-    const a=tau*(i+.5)/n, r=big?.394:s.tembusu&&i===1?.491:.277;
-    const x=r*Math.sin(a),z=r*Math.cos(a)-.054,y=.149+.059*Math.sin(i*5.021);
+    const a=tau*(i+.5)/n, r=big?.453:s.tembusu&&i===1?.491:s.fig?.357:.272;
+    const x=r*Math.sin(a),z=r*Math.cos(a)-.054,y=.149+(s.tembusu?.146:s.fig?.091:.061)*Math.sin(i*5.021);
     m.curve([[0,-.111,0,.064,c],[x*.466,-.034,z*.39,.076,c],[x*.797,.046,z*.71,.049,shade(c,1.321)],
       [x,y,z,.029,c]],7);
-    clump(m,p,s,x,y,z,s.tembusu&&i===1?.129:big?.214:.186,i);
+    clump(m,p,s,x,y,z,s.tembusu&&i===1?.129:big?.227:s.fig?.194:s.hive?.202:.183,i);
   }
-  if(!chip)for(let i=0;i<4;i++)clump(m,p,s,(i%2?.124:-.139),.267+.025*i,i>1?.121:-.119,big?.233:.179,i+1);
+  if(!chip)for(let i=0;i<4;i++){
+    const x=i%2?.124:-.139,z=i>1?.121:-.119,h=.267+.025*i;
+    m.curve([[.021,-.003,.024,.069,c],[x*.372,.113,z*.459,.049,shade(c,1.112)],
+      [x*.594,h-.066,z*.918,.033,c],[x,h,z,.02,c]],7);
+    clump(m,p,s,x,h,z,big?.233:.179,i+1);
+  }
 }
 
 export function crownOfTree(m,p,s,y) {

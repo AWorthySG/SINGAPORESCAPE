@@ -1,21 +1,26 @@
+import {contour} from '../creatures/contour.js';
+import {paddedFoot} from '../creatures/paws.js';
+import {vaneTip} from '../creatures/vanes.js';
 import {sides,joint,shade,gold,gleam,red,cream,dark} from './forms.js';
-import {pad,sculpture,coronet,frown,gaze,tau,plastron} from './finish.js';
+import {sculpture,coronet,frown,gaze,tau,plastron} from './finish.js';
 
 const rind=0x789d27,stem=0x6b4131,olive=0x63803a,pith=0xffda6b,flesh=0xffbb28;
 function burr(m,x,y,z,length,az,tilt,stub=false) {
   m.group(x,y,z,az,()=>{
-    const r=.063,h=length*(stub?.361:1);
-    m.frustum(0,.16*h,0,r,r*.849,h*.32,olive,6);
-    m.frustum(0,.47*h,0,r*.849,r*.441,h*.341,stub?stem:0xc9d630,6);
-    if(!stub){
-      m.frustum(0,.813*h,0,r*.447,0,h*.385,pith,6);
-      if(!m.coarse)m.tri([0,h,.001],[0,h*.229,r*.887],[r*.383,h*.432,r*.62],gleam);
-    }
+    const r=Math.min(.091,.048+length*.191),h=length*(stub?.361:1);
+    m.lathe([[-.026,r*.892,r*.953,0x456519],[.027*h,r,r,olive],[h*.238,r*.802,r*.736,rind],
+      [h*.57,r*.52,r*.438,stub?stem:0xb9c82f,0,0,.014],[h*.863,r*.192,r*.159,pith,-.011,0,.019],
+      [h,0,0,stub?stem:gleam,-.022,0,.023]],m.coarse?4:5,false,true);
+    if(!stub&&!m.coarse)m.tri([.023,h,-.022],[0,h*.228,r*.742],[r*.362,h*.439,r*.61],gleam);
   },1,tilt);
 }
 function husk(m,chip){
-  m.ellipsoid(0,.034,-.093,.399,.404,.366,rind,16,10);
-  for(let j=-1;j<=3;j++){
+  contour(m,[[-.507,0,.054,.054],[-.421,.192,-.146,.245],
+    [-.311,.333,-.249,.354],[-.181,.389,-.282,.427,.071],
+    [-.055,.398,-.297,.45],[.064,.366,-.266,.423,.115],
+    [.176,.329,-.193,.351,.18],[.244,.22,-.127,.224],
+    [.311,0,.039,.039]],rind,{back:0xa0ac32,belly:olive,n:20});
+  for(let j=-2;j<=3;j++){
     const n=(m.coarse?14:18)-2*Math.max(0,j-1);
     for(let i=0;i<n;i++){
       const a=tau*(i+.5*(j%2))/n;
@@ -24,7 +29,7 @@ function husk(m,chip){
       const x=.356*Math.sin(a)*Math.cos(pitch);
       const z=.331*Math.cos(a)*Math.cos(pitch)-.087;
       const y=.08+.381*Math.sin(pitch);
-      burr(m,x,y,z,.148+.033*Math.cos(5.419*i+j),a,1.391-pitch,chip&&j>0&&i%3);
+      burr(m,x,y,z,.168+.041*Math.cos(5.419*i+j),a,1.391-pitch,chip&&j>0&&i%3);
     }
   }
   if(!chip){
@@ -44,7 +49,9 @@ function fist(m,d,damaged){
   for(let i=-2;i<=2;i++)burr(m,.082*d,.069,.047*i,.103+.033*Math.cos(i*2),d*(1.263-.526*i),.791,damaged);
 }
 function mask(m){
-  m.ellipsoid(0,0,0,.249,.211,.202,0xe89732,14,9);
+  contour(m,[[-.226,0,0,0],[-.124,.161,-.114,.173],[-.042,.215,-.179,.202],
+    [.031,.241,-.188,.191],[.132,.204,-.137,.101],[.201,.104,-.077,.062],[.218,0,-.017,-.017]],
+    0xe89732,{back:olive,n:16});
   burr(m,0,.173,.016,.147,0,.738);
   for(const d of sides){
     for(let i=-1;i<=1;i++)burr(m,d*.163,.023+i*.091,.098,.141+.043*i,d*.948,1.182-.381*i);
@@ -52,7 +59,9 @@ function mask(m){
     m.curve([[d*.031,.014,.189,.024,stem],[d*.086,.058,.192,.038,pith],
       [d*.171,.127,.118,.051,gleam],[d*.211,.148,.063,.005,rind]],9);
   }
-  m.ellipsoid(0,-.097,.134,.201,.116,.141,pith,15,9);
+  contour(m,[[-.046,0,-.074,-.074],[.041,.17,-.177,-.014],[.119,.212,-.228,.003],
+    [.201,.161,-.206,.021],[.244,.114,-.169,-.017],[.274,0,-.073,-.073]],pith,
+    {n:16,belly:0xe18016});
   frown(m,0,-.088,.26,.096);
   for(const d of sides){
     m.curve([[d*.131,-.143,.197,.026,gold],[d*.161,-.091,.236,.032,cream],
@@ -69,7 +78,12 @@ export function fruit(m,p) {
     const foot=.091+.07*Math.max(0,a);
     m.curve([[d*.167,h-.182,-.052,.139,rind],[d*.156,h-.263,.069,.145,olive],
       [d*.175,foot+.069,.036+a*.13,.118,rind],[d*.187,foot,.096+a*.13,.129,rind]],10);
-    pad(m,d*.187,foot,.106+a*.133,.139,flesh,gold);
+    paddedFoot(m,d*.187,foot,.106+a*.133,.118,flesh,.29);
+    if(!m.coarse)for(let j=0;j<3;j++){
+      const h=foot+.13-.038*j;
+      vaneTip(m,[d*.249,h,.121+a*.131],[d*.306,h+.03,.059+a*.13],
+        [d*.369,h-.011,-.023+a*.121],[.011,.032,.006],rind,olive,[d,0,0]);
+    }
     burr(m,d*.232,h-.29,.057,.122,d*1.016,1.46);
   }
   m.group(0,h,z,.119*prep-.144*drive,()=>{

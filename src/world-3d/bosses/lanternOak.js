@@ -1,5 +1,6 @@
 // Twelve Oaks. The gold between the ribs is visible through the whole cage
 // including from behind. The crown tilts at the joint, leaving the feet planted.
+import {spray} from '../../preview-3d/models/groves/newGrowth.js';
 import {joint,rosette,sides,cream,gold} from './forms.js';
 import {tau,sculpture} from './finish.js';
 import {crown,frill} from '../../preview-3d/models/groves/foliage.js';
@@ -8,15 +9,15 @@ const moss=[0x1c3823,0x285329,0x518128,0x92ae2a,0xd6dd39];
 const dark=0x321b29,wood=0x8c4725,light=0xbd7737,rim=0xe8ad51;
 function crownPad(m,x,y,z,w,i) {
   m.group(x,y,z,i*.68,()=>{
-    crown(m,moss,w,w*.485,i,!!m.coarse);
+    crown(m,moss,w,w*.413,i,true);
     if(m.coarse)return;
     for(let j=0;j<6;j++){
       const a=j*tau/6;
       m.group(.663*w*Math.sin(a),.006*w,.664*w*Math.cos(a),a,()=>{
-        crown(m,moss,w*.479,w*.331,i+j,true);
+        spray(m,moss,w*(.481+.068*Math.sin(i+j)),i+.267*j);
       });
     }
-    m.group(0,.327*w,0,0,()=>frill(m,moss,.835*w,8,.082,i*.416,true));
+    m.group(0,.327*w,0,0,()=>frill(m,moss,.891*w,9,.082,i*.416,true));
   });
 }
 function bower(m,p,broken){
