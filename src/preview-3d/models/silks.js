@@ -103,14 +103,6 @@ export function silks(m,id,palette) {
     buckle(m,1,ranger?.337:0,ranger?.568:.513,ranger?.839:.96);
     if(ranger)studs(m,0,.668,.526,.057,gold,leather);
   }
-  if(id==='rogue') {
-    m.group(0,.497,.492,0,()=>{
-      m.block(0,0,0,.121,.121,.029,brass,.011);
-      m.block(0,0,.016,.103,.103,.025,gold,.006);
-      m.block(0,0,.029,.072,.072,.015,0xbd3757,.004);
-      badge(m,0,0,.043,.043,0xff6395);
-    },1,0,.785);
-  }
   if(id==='ninja'){
     m.group(.217,.56,.458,.432,()=>{
       for(const d of sides)m.group(0,0,0,0,()=>{

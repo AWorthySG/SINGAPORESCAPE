@@ -1,3 +1,5 @@
+import { workHair,outdoorTrim } from './trimmings.js';
+import { safetyShell,fieldGlasses,teaVisor,capInsignia } from './workwear.js';
 import { sallet,tricorn,circlet,hornBands } from './finials.js';
 import { headTie } from './sashes.js';
 import { hairdo } from './locks.js';
@@ -81,17 +83,16 @@ function helm(m,id,hat,cloth,edge) {
 }
 
 function cap(m,id,hat,dark,main,edge) {
-  if(hat==='officer')return peakCap(m,id,dark,main,edge);
+  if(hat==='officer'){peakCap(m,id,dark,main,edge);return capInsignia(m,id);}
+  if(hat==='rescue'||hat==='hardhat')return safetyShell(m,hat==='rescue');
   if(hat==='beret')return forageCap(m);
   if(hat==='cycle')return bikeHelmet(m,dark,main,edge);
   const conical=hat==='conical', boonie=hat==='boonie';
   const woven=hat==='straw'||conical,wide=boonie||woven||hat==='western';
-  const industrial=hat==='hardhat'||hat==='rescue';
-  const colour=woven?0xe9a24b:hat==='western'?0x934021:industrial?gold:
+  const colour=woven?0xe9a24b:hat==='western'?0x934021:
     id==='wildlife_rescuer'?0xecc16d:main;
-  const brim=woven?brass:industrial?0xdf7017:dark;
-  const radius=wide?.562:industrial?.435:.375;
-  const depth=wide?.522:industrial?.391:.355;
+  const brim=woven?brass:dark;
+  const radius=wide?.562:.375,depth=wide?.522:.355;
   if (boonie)fieldHat(m,dark,main,edge);
   else if (hat==='western')surface(m,finish.leather,()=>stetson(m),tailoring);
   else m.lathe([[1.264,.29,.283,brim,0,-.082],[1.28,radius,depth,brim,0,-.069],
@@ -100,18 +101,12 @@ function cap(m,id,hat,dark,main,edge) {
     [1.424,conical?.299:.351,conical?.283:.311,colour],
     [1.553,conical?.123:.268,conical?.115:.24,colour],
     [1.612,0,0]],24,true);
-  if (!conical && !industrial && !wide) {
+  if (!wide) {
     m.ellipsoid(0,1.34,.309,.317,.035,.231,brim,16,5);
     m.ellipsoid(0,1.351,.314,.317,.031,.222,edge,16,5);
   }
   if (woven) {
     weave(m,conical);
-  } else if (industrial) {
-    for (let i=-1;i<=1;i++) m.group(0,1.373,0,i*.645,()=>{
-      m.ellipsoid(0,0,0,.039,.261,.35,0xfb9a17,11,7);
-    });
-    m.block(0,1.46,.322,.154,.164,.052,brim);
-    badge(m,0,1.463,.357,.056,gleam);
   } else if (id==='grab_driver') {
     m.ellipsoid(0,1.502,.32,.076,.076,.028,gold);
     m.tri([-.071,1.476,.343],[0,1.369,.359],[.071,1.476,.343],gold);
@@ -130,7 +125,7 @@ function cap(m,id,hat,dark,main,edge) {
 export function headwear(m,id,[dark,main,edge,hat]) {
   if (['kabuto','helm','plume','horns','visor'].includes(hat)) return surface(m,finish.metal,()=>helm(m,id,hat,main,edge),tailoring);
   if (['officer','cap','straw','conical','hardhat','rescue','boonie','cycle','western','beret','marshal'].includes(hat))
-    return cap(m,id,hat,dark,main,edge);
+    {cap(m,id,hat,dark,main,edge);return outdoorTrim(m,id);}
   if (hat==='hood') {
     hood(m,id,dark,main,edge);
   }
@@ -172,28 +167,14 @@ export function headwear(m,id,[dark,main,edge,hat]) {
       flower(m,0,0,0,i?.099:.111,[white,0xffab33,0xf44175,white][Math.abs(i)]);
     },1,-.197);
   }
-  if (hat==='flower'||hat==='daisy') {
-    leaves(m,.232,1.368,.156,.78);
-    flower(m,.247,1.386,.213,.13,hat==='flower'?0xff4789:white);
-  }
   if (hat==='tricorn')tricorn(m);
   if (hat==='circlet') {
     m.lathe([[1.27,.343,.321,brass,0,-.065],[1.285,.361,.334,gold,0,-.067],[1.344,.333,.302,gleam,0,-.061],[1.365,.324,.296]],24);
     circlet(m);
     headband(m,id);
   }
-  if (hat==='sunglasses') for (const d of sides) {
-    m.group(d*.133,1.393,.216,d*.324,()=>{
-      m.block(0,0,0,.232,.135,.049,ink,.023);
-      m.block(0,0,.028,.186,.097,.018,0x1c7395,.009);
-      m.rod(-.07,-.027,.041,0,.034,.041,.009,0x9effff);
-    },1,-.44);
-  }
-  if (hat==='visorCap') {
-    m.ellipsoid(0,1.393,-.031,.353,.159,.307,0x80a81c,16,7);
-    m.ellipsoid(0,1.364,.287,.322,.042,.212,0xbfe437,16,5);
-    leaves(m,.214,1.418,.201,.72);
-  }
+  if (hat==='sunglasses') fieldGlasses(m);
+  if (hat==='visorCap') teaVisor(m);
   if (id==='tuition_teacher') {
     glasses(m,ink);
     m.group(.272,1.305,.087,0,()=>{
@@ -207,4 +188,5 @@ export function headwear(m,id,[dark,main,edge,hat]) {
   }
   if (id==='kopitiam_barista') glasses(m,leather);
   hairdo(m,id,hat,edge);
+  workHair(m,id);
 }

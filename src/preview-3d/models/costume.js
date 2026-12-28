@@ -1,3 +1,4 @@
+import { journey } from './travelDress.js';
 import { pelt, vestOpening } from './sashes.js';
 import {fitJacket,onCollar} from './fitMascot.js';
 import {printMotif} from './batik.js';
@@ -124,6 +125,7 @@ function jacket(m,id,palette) {
     }
     if (detail==='ticket') for (let i=0;i<3;i++) bead(m,0,.441+.103*i,.474,.021,gold);
   }
+  journey(m,id);
   if (detail==='quiver') strap(m,-1,leather,true);
 }
 
