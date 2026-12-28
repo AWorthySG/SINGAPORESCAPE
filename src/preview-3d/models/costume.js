@@ -1,3 +1,4 @@
+import { bib,workCoat } from './workCoats.js';
 import { journey } from './travelDress.js';
 import { pelt, vestOpening } from './sashes.js';
 import {fitJacket,onCollar} from './fitMascot.js';
@@ -80,24 +81,15 @@ function jacket(m,id,palette) {
       bead(m,d*.181,.608,.409,.025,gold);
       m.rod(.293*d,.78,-.315,-.182*d,.428,-.386,.028,dark);
     }
-    m.block(0,.487,.388,.37,.312,.077,detail==='scarf'?pearl:main,.035);
-    m.block(0,.445,.433,.239,.131,.031,dark,.014);
-    m.block(0,.439,.449,.215,.097,.021,detail==='scarf'?pearl:main,.008);
+    bib(m,id,dark);
     if (detail==='tea') for (const i of [-1,0,1]) bead(m,i*.069,.436,.477,.023,ink);
     if (detail==='blooms') flower(m,0,.482,.477,.062,gold);
     if (detail==='scarf') bead(m,.139,.724,.424,.063,0xde1931);
-    if (detail==='tape') for (let i=0;i<6;i++) m.box(.217,.738-i*.051,.407,.045,.012,.019,ink);
-    if (detail==='stripes') for (const d of sides) for (let i=0;i<3;i++)
-      m.rod(d*.279,.673,.347,d*(.142+.047*i),.773,.383,.012,pearl);
+
   }
   if (cut==='zip') {
     m.rod(0,.704,.432,0,.281,.319,.013,pearl,6);
     m.block(0,.666,.457,.048,.091,.026,silver,.012);
-    for (const d of sides) {
-      m.rod(.134*d,.73,.418,.154*d,.524,.412,.009,edge,6);
-      bead(m,.154*d,.519,.418,.019,pearl);
-      m.rod(.229*d,.505,.36,.277*d,.412,.309,.013,dark);
-    }
     m.ellipsoid(0,.714,-.385,.315,.184,.115,dark,14,7);
     if (id==='delivery_rider') {
       m.block(0,.625,-.454,.543,.519,.27,dark,.047);
@@ -125,6 +117,7 @@ function jacket(m,id,palette) {
     }
     if (detail==='ticket') for (let i=0;i<3;i++) bead(m,0,.441+.103*i,.474,.021,gold);
   }
+  workCoat(m,id,palette);
   journey(m,id);
   if (detail==='quiver') strap(m,-1,leather,true);
 }

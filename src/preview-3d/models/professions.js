@@ -201,9 +201,14 @@ function grip(m,p,motion) {
     .587+(py-.587)*k+r*(above+(throwing?.329:.143))+.026*stride*(1-a)+recoil*(shake?.139:.053),
     depth+(pz-depth)*k+(back?.167:throwing?-.121:.131)*r+.068*stride*(1-a),
   ];
+  if(id==='florist'){
+    wrist[0]+=.092*(1-a);
+    wrist[1]-=.148*(1-a);
+    wrist[2]+=.046*(1-a);
+  }
   if (id==='startup_founder') {
     wrist[0]+=.029*(1-k);
-    wrist[1]-=.069;
+    wrist[1]-=.069+.058*(1-a);
     wrist[2]+=.067;
   }
   if(id==='personal_trainer'&&motion==='squat'){

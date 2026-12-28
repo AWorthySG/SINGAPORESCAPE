@@ -38,7 +38,7 @@ export function pullCoffee(m,p) {
   const draw=ease(t,.063,.48)-ease(t,.558,.96);
   const lift=a?0:draw*(rush?.721:wide?.453:.588);
   const stir=(wide?.237:rush?.144:.046)*Math.sin(t*Math.PI*2)*active;
-  const hand=[-.504-.227*draw+stir,.825+lift+.016*stride*(1-active),.486+.244*active];
+  const hand=[-.518-.193*draw+stir,.639+.186*draw+lift+.016*stride*(1-active),.486+.244*active];
   const cup=[(a?.156:.097)+stir-(a?.074:.272)*draw,(a?.657:.286)*draw+.183*(1-draw),.521+.172*active];
   arm(m,-1,hand,trim);
   arm(m,1,[cup[0]+.139,cup[1]+.097,cup[2]],gold);

@@ -12,7 +12,7 @@ function pen(m,color) {
 function pencilBraid(m) {
   const silk=0x49213c,root=0x2b1530;
   for(const d of sides){
-    m.curve([[.232*d,1.376,.094,.017,root],[.283*d,1.355,-.052,.06,silk],
+    m.curve([[.219*d,1.362,.062,.017,root],[.249*d,1.33,-.058,.043,silk],
       [.224*d,1.329,-.183,.056,silk],[.069*d,1.292,-.311,.044,root],
       [0,1.264,-.313,.001,root]],10);
   }
@@ -100,9 +100,9 @@ export function workHair(m,id) {
   }
   if(id==='social_influencer') {
     for(const d of sides){
-      const x=.186*d;
-      m.ellipsoid(x,1.363,.159,.075,.077,.024,0xf54383,12,7);
-      m.group(x,1.363,.191,.472*d,()=>badge(m,0,0,0,.057,0xffe5dd,5));
+      const x=.146*d;
+      m.ellipsoid(x,1.367,.187,.064,.067,.024,0xf54383,12,7);
+      m.group(x,1.367,.213,.472*d,()=>badge(m,0,0,0,.057,0xffe5dd,5));
     }
   }
 }
@@ -134,7 +134,7 @@ export function outdoorTrim(m,id){
       },32,3,0xe3be71);
       piping(m,braid,32,.015,0x65432a);
     }else if(!driver){
-      const seam=t=>[.357*Math.sin(t*tau),1.459,.329*Math.cos(t*tau)];
+      const seam=t=>[.324*Math.sin(t*tau),1.459,.301*Math.cos(t*tau)];
       piping(m,seam,34,.026,0x46c6b8);
       piping(m,t=>seam(t).map((x,k)=>k===1?x+.014:x),34,.008,pearl);
     }

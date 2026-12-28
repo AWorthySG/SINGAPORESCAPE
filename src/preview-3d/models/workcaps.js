@@ -92,6 +92,16 @@ export function weave(m,cone) {
   m.frustum(0,1.581,0,cone?.084:.17,cone?.038:.043,.065,0xf4b14e,16);
 }
 export function bikeHelmet(m,dark,main,edge) {
+  // A swept tail with a rear reflector and two ventilation channels.
+  m.curve([[0,1.57,-.134,.052,dark],[0,1.531,-.256,.056,main],
+    [0,1.402,-.391,.046,main],[0,1.385,-.449,.009,dark]],9);
+  for(const d of sides){
+    m.curve([[d*.271,1.424,.273,.018,edge],[d*.232,1.591,.122,.021,edge],
+      [d*.177,1.607,-.082,.023,edge],[d*.175,1.538,-.29,.028,edge],
+      [d*.117,1.407,-.417,.013,edge]],7);
+    m.curve([[.33*d,1.402,-.161,.012,dark],[.25*d,1.423,-.301,.036,ink],
+      [.121*d,1.413,-.391,0,ink]],7);
+  }
   m.lathe([[1.242,.338,.291,dark,0,-.069],[1.272,.393,.363,ink,0,-.076],
     [1.291,.404,.367,main,0,-.071],[1.367,.416,.371,main,0,-.062],
     [1.486,.384,.346,main,0,-.051],[1.578,.303,.293,main,0,-.01],
