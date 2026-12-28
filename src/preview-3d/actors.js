@@ -193,7 +193,7 @@ export function chicken(m, { time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
   }, 1, .133 * peck - .16 * hurt);
 }
 
-export function boar(m, { key = 'wild_boar', time = 0, walk = 0, swing = 0, hurt = 0, furColour = 0xa65c3c, maneColour = 0x633031, backDetail, held } = {}) {
+export function boar(m, { key = 'wild_boar', form, time = 0, walk = 0, swing = 0, hurt = 0, furColour = 0xa65c3c, maneColour = 0x633031, backDetail, held } = {}) {
   const phase = time * 13;
   const brace = ease(swing, 0, .29) - ease(swing, .29, .53);
   const rush = ease(swing, .29, .53) - ease(swing, .58, 1);
@@ -215,7 +215,7 @@ export function boar(m, { key = 'wild_boar', time = 0, walk = 0, swing = 0, hurt
       [-.334,.247,-.207,.257,.169],[-.146,.258,-.227,.268,.133],[.032,.281,-.239,.299,.069],
       [.166,.268,-.232,.307,.122],[.277,.244,-.21,.253,.122],
       [.374,.185,-.173,.169],[.498,0,0,0]],fur,{back:mane,belly:0xd28e59,n:18});
-    bristles(m,fur,mane,flank);
+    bristles(m,fur,mane,flank,form);
     backDetail?.(flank);
     const swish=.082*Math.sin(7*time);
     m.curve([[0,.107,-.526,.021,mane],[swish*.4,.035,-.633,.019,fur],
@@ -237,7 +237,7 @@ export function boar(m, { key = 'wild_boar', time = 0, walk = 0, swing = 0, hurt
             [.042*d,.057,.002,.016,mane],[.081*d,.066,-.021,.002,mane]],6);
         });
       }
-      snout(m,fur,mane);
+      snout(m,fur,mane,form);
       held?.();
     },1,.383*brace-.348*rush+.046*walk*Math.sin(phase));
   },1,-.125*hurt,.039*Math.sin(phase)*walk);

@@ -1,3 +1,4 @@
+import {vaneTip} from './vanes.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
@@ -20,13 +21,21 @@ const batColour={
 // Arm and thumb lead the stroke. Each trailing finger carries a scallop
 // from the same wrist. The web billows into the oncoming air on each beat.
 function span(m,p,d,coat,skin,rib){
+  const {stock=p.key,reach=1,fan=1,habitat}=p.form||{};
+  const palm=stock==='sugar_palm_bat',smoke=stock==='smogwing';
   const phase=p.t*12.48,beat=Math.sin(phase),lag=Math.cos(phase);
   const lift=.109+.498*beat-.19*p.hit;
   const bend=.252-.117*lag+.086*p.hit;
-  const wrist=[.261*d,bend,.062];
+  const wrist=[.261*d,bend*(.673+.327*fan),.062];
   const elbow=[.083*d,.051+.025*beat,-.033];
   const fingers=[[.014*d,-.229,-.127],[.272*d,-.151+.019*lag,-.21],
     [.511*d,-.034-.063*lag,-.168],[.672*d,.138-.114*lag,-.104]];
+  const stretch=(smoke?1.166:palm?.847:1)*(.658+.342*reach);
+  for(let j=1;j<=3;j++){
+    fingers[j][0]*=stretch;
+    fingers[j][1]=fingers[j][1]*(.691+.309*fan)+(palm?-.084:smoke?.094:0)*(j-1);
+    if(smoke||habitat==='dusky')fingers[j][2]-=.092*j/3;
+  }
   m.group(.108*d,0,-.034,0,()=>{
     // Keep a fixed root at the ribs while the outside of the hand rotates.
     const point=([x,y,z])=>[x*Math.cos(lift)-y*d*Math.sin(lift),Math.abs(x)*Math.sin(lift)+y*Math.cos(lift),z];
@@ -46,7 +55,7 @@ function span(m,p,d,coat,skin,rib){
           const edge=i===2?leading(t):null;
           const mix=k=>wristTip[k]*(1-t)+a[k]*t*(1-u)+
             (edge?edge[k]-wristTip[k]*(1-t):b[k]*t)*u;
-          const notch=.078*t*s;
+          const notch=(palm?.113:smoke?.069:.078)*t*s*(smoke?.85+.35*Math.sin(u*19.74):1);
           return [mix(0)-notch*d*(i*.443-.148),mix(1)+notch*(1-.165*i),
             mix(2)+arc*s*(.029+.036*lag)];
         };
@@ -87,7 +96,9 @@ function span(m,p,d,coat,skin,rib){
   });
 }
 function snout(m,p,c,k,dusk,vamp,fox){
-  const z=fox?.292:vamp?.213:.234;
+  const {stock=p.key,fan=1,reach=1,mane=1}=p.form||{};
+  const palm=stock==='sugar_palm_bat',smoke=stock==='smogwing';
+  const z=fox?.292:vamp?.213:palm?.209:smoke?.266:.234;
   const nose=vamp?0x9b4064:fox?dark:0x7f3946;
   const face=contour(m,[[-.163,0,-.017,-.017],[-.098,.126,-.092,.102],
     [-.018,.162,-.107,.147],[.068,.157,-.102,.139],
@@ -97,7 +108,7 @@ function snout(m,p,c,k,dusk,vamp,fox){
   for(const d of sides) {
     const tall=vamp||p.key==='needle_roost_bat';
     m.group(d*.144,.163,-.047,d*.362,()=>{
-      pinna(m,d,tall?.099:.085,tall?.159:.132,dusk,fox?0xb36747:vamp?0xb44061:0xdf8463,1.25);
+      pinna(m,d,(tall?.099:smoke?.112:.085)*(.72+.28*fan),(tall?.159:palm?.09:.132)*(.641+.359*reach),dusk,fox?0xb36747:vamp?0xb44061:0xdf8463,smoke?.54:1.25);
     },1,-.153-.188*p.hit,-d*(.287+.077*Math.cos(p.t*7.19)));
     marking(m,face,[[.021,1.537*d,.002],[.089,1.76*d,.023],[.148,1.901*d,.036],
       [z-.012,1.71*d,.001]],fox?shade(c,1.274):shade(k,.938));
@@ -108,7 +119,15 @@ function snout(m,p,c,k,dusk,vamp,fox){
       m.curve([[-.046*d,vamp?.013:.032,.009,.002,dark],[0,.045,.009,.012,dusk],[.062*d,.042,-.01,.001,c]],6);
       m.curve([[-.03*d,-.023,.004,.002,k],[0,-.038,.008,.006,k],[.038*d,-.018,-.002,.001,k]],5);
     },1,-.13);
-    if(!m.coarse)ruff(m,d*.127,-.009,.069,d*.957,.008,.056,.092,c,k,3);
+    if(!m.coarse)ruff(m,d*.127,-.009,.069,d*.957,.008,.056,.092*mane,c,k,3);
+  }
+  if(palm)for(let i=-2;i<=2;i++){
+    vaneTip(m,[.011*i,.101,.041],[i*.051,.202,.019],
+      [.088*i,.322-.041*Math.abs(i),-.059],[.041,0,.023],i%2?0x93a92e:0x387037,0x294723);
+  }
+  if(smoke)for(const d of sides)for(let j=0;j<3;j++){
+    m.sweep([[d*.102,.042-j*.046,.111,.036,c],[d*.178,-.011-.041*j,.042,.029,k],
+      [d*.244,-.021-.043*j,-.017,.001,pearl]],6,true);
   }
   const gape=.009+.137*p.hit+(vamp?.036:p.key==='needle_roost_bat'?.087:0);
   m.group(0,-.047,.097,0,()=>{

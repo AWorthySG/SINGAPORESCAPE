@@ -1,5 +1,8 @@
-import {rig,joint,sides,dark,cream,brass,gold,gleam,red,gem,loop} from './forms.js';
-import {sculpture,coronet,frown,gaze,tuft,rouge,ink} from './finish.js';
+import {rig,joint,sides,dark,cream,brass,gold,gleam,red,loop} from './forms.js';
+import {sculpture,coronet} from './finish.js';
+import {grasp,forearm,simianChest,simianFace} from '../creatures/primates.js';
+import {ruff} from '../creatures/detail.js';
+import {vaneTip} from '../creatures/vanes.js';
 
 const fur=0xa8582a,tan=0xcf7531,tip=0xe59a45,chin=0xffdda3;
 const paw=0xf9b17f,fold=0x81412b,cut=0xf69381;
@@ -38,45 +41,17 @@ function satchel(m,bare) {
   loop(m,0,.133,.141,.167,.036,.013,buckle,14);
 }
 function head(m,p){
-  for(const d of sides)for(let j=0;j<4;j++){
-    tuft(m,d*.204,.112-.056*j,.044,.767,d,fur,tip,-d*(1.126+.307*j));
-  }
-  sculpture(m,'macaque/head',q=>{
-    q.ellipsoid(0,.002,-.009,.242,.22,.236,fur,15,9);
-    for(const d of sides) {
-      q.group(.222*d,.05,-.036,d*.6,()=>{
-        q.ellipsoid(0,0,0,.107,.127,.063,tip,12,6);
-        q.ellipsoid(0,.007,.036,.084,.096,.036,paw,11,7);
-        q.ellipsoid(0,.014,.057,.062,.078,.024,cut,10,6);
-        q.ellipsoid(-.021*d,-.023,.083,.041,.042,.016,paw,7,5);
-      });
-      for(let j=0;j<4;j++)q.curve([[.159*d,.117-j*.061,-.066,.066,fur],
-        [.186*d,.098-j*.066,-.141,.072,tan],[.19*d,.096-j*.056,-.203,.051,tip],
-        [.216*d,.091-j*.049,-.314,.007,fur]],8);
-      q.ellipsoid(.091*d,.009,.142,.139,.164,.089,chin,13,8);
-      gaze(q,d*.104,.027,.221,.039,1.17,ink,.329);
-      q.curve([[.024*d,.063,.245,.014,fold],[.094*d,.082,.241,.027,tan],
-        [.155*d,.128,.188,.029,tip],[.192*d,.153,.124,.004,fur]],7);
-    }
-    q.ellipsoid(0,-.069,.202,.172,.109,.114,chin,15,9);
+  simianFace(m,p,{chief:true,c:fur,fur:tan,skin:chin,paw});
+  m.group(0,.236,.011,0,()=>coronet(m,.102,red),1,-.071,-.106);
+  joint(m,p,2,.164,-.083,.167,.098,chipped=>{
     for(const d of sides){
-      q.ellipsoid(d*.021,-.034,.316,.012,.009,.005,ink,6,4);
-    }
-    for(let i=-2;i<=2;i++)tuft(q,.053*i,.122,.076-.021*i*i,.536,Math.sign(i)||1,tan,tip,-.286*i);
-    q.group(0,.217,.011,0,()=>coronet(q,.105,red),1,-.071,-.106);
-  });
-  const open=p.drive;
-  if(open<.096)frown(m,0,-.102,.296,.071);
-  else {
-    m.ellipsoid(0,-.111,.295,.076,.018+open*.043,.033,dark,11,7);
-    for(const d of sides)m.frustum(d*.051,-.096,.319,.001,.014,.047,cream,6);
-    m.ellipsoid(0,-.151,.313,.047,.017,.013,rouge,10,6);
-  }
-  joint(m,p,2,.169,-.067,.198,.093,chipped=>{
-    for(const d of sides) {
-      const bulge=chipped?.61:1;
-      m.ellipsoid(d*.137,-.073,.176,.083,.076*bulge,.083*bulge,chipped?chin:paw,10,6);
-      if(!chipped)m.ellipsoid(d*.171,-.077,.237,.029,.023,.013,cut,8,4);
+      ruff(m,d*.166,-.061,.116,d*.819,.01,.075,chipped?.056:.142,tan,tip,5);
+      if(!chipped){
+        m.curve([[d*.092,-.123,.161,.039,chin],[d*.171,-.111,.166,.047,paw],
+          [d*.196,-.066,.132,.028,tan],[d*.239,-.064,.085,.002,tip]],7);
+        m.sweep([[d*.073,-.087,.313,.016,cream],[d*.077,-.154,.349,.009,cream],
+          [d*.058,-.193,.342,.001,chin]],7);
+      }
     }
   });
 }
@@ -87,26 +62,23 @@ function arm(m,p,d,y){
   const pz=.389+(forward?.065:0)+.332*jab-brace*.261;
   const ox=d*(.282+.044*brace),oy=y+.059;
   joint(m,p,0,ox,oy,.061,.166,hurt=>{
-    const radius=hurt?.113:.141;
-    m.ellipsoid(ox,oy,.041,radius,.147,radius,tan,12,8);
     for(let j=0;j<(hurt?2:4);j++){
-      const a=.074-j*.058;
-      m.curve([[d*.247,oy+a,.061,.069,fur],[d*.353,oy+a-.03,.05,.061,tan],
-        [d*(hurt?.365:.424),oy+a-.056-j*.011,-.042,.004,tip]],7);
+      const a=.067-j*.043;
+      m.curve([[d*.191,oy+a,-.031,.057,fur],[d*.299,oy+a-.026,.018,.062,tan],
+        [d*.346,oy+a-.068,-.049,.038,tan],
+        [d*(hurt?.371:.426),oy+a-.115-j*.01,-.096,.002,tip]],7);
+    }
+    if(!hurt&&p.form?.lair){
+      for(let i=0;i<3;i++)vaneTip(m,[ox,oy-.046,0],[ox+.068*d,oy+.046,.067-i*.055],
+        [ox+(.093+.037*i)*d,oy+.119,-.112*i],[d*.039,-.036,.031],i%2?0x688240:0x999944,0x384737);
     }
   });
   const ex=d*(.321+.051*brace-.033*jab),ey=y-.097+.075*jab;
-  m.curve([[ox,oy,.054,.109,tan],[ex,ey,.147+2*jab*.088,.116,fur],
-    [px+d*.061,(ey+py)*.53,pz-.108,.102,tan],[px,py,pz,.074,tip]],11);
+  forearm(m,d,[ox,oy,.054],[ex,ey,.157+.176*jab],[px,py,pz],.117,fur,tan);
+  m.sweep([[px+.038*d,py,pz-.088,.09,buckle],[px+.019*d,py,pz-.057,.098,brass],
+    [px+.009*d,py,pz-.03,.09,buckle]],9,true);
   joint(m,p,1,px,py,pz,.112,broken=>{
-    m.group(px,py,pz,.566*d,()=>{
-      m.ellipsoid(0,0,0,.099,.086,.076,paw,11,7);
-      for(let i=0;i<4;i++){
-        const x=-.06+i*.038;
-        m.ellipsoid(x,.005+.012*Math.sin(i),.056,.028,.052,.034,chin,9,5);
-      }
-      m.ellipsoid(-d*.061,.052,.022,.052,.043,.062,paw,10,6);
-    },broken?.684:1,jab*1.1,.625*d);
+    m.group(px,py,pz,.489*d,()=>grasp(m,d,paw,true,chin),broken?.842:1.19,.041-jab*.409,.625*d);
   });
 }
 function monkey(m,p){
@@ -119,23 +91,29 @@ function monkey(m,p){
     [-.51,.476,-.243,.069,tan],[end,.674,-.356,.064,tan],
     [end-.043,.847,-.309,.066,tip],[end-.164,.887,-.247,.068,tan],
     [end-.203,.801,-.203,.056,fur],[end-.169,.769,-.17,.016,fold]],11);
-  m.ellipsoid(0,y-.129,-.076,.274,.309,.278,fur,14,9);
-  m.ellipsoid(0,y+.026,-.02,.306,.227,.267,tan,14,8);
-  m.ellipsoid(0,y-.089,.112,.207,.233,.161,chin,11,7);
+  m.group(0,y-.037,-.006,.088*step,()=>simianChest(m,p,fur,chin,true),1.226,.151+.109*prep);
+  for(const d of sides){
+    m.curve([[d*.174,y-.16,.262,.027,buckle],[d*.194,y+.074,.214,.033,buckle],
+      [d*.176,y+.22,.089,.032,brass],[d*.18,y+.172,-.131,.032,buckle],
+      [d*.192,y-.049,-.251,.017,buckle]],8);
+  }
   for(const d of sides){
     const stepY=.086*Math.max(0,d*step);
     const x=.247*d,z=.019+.104*d*step-.073*d*drive;
-    m.ellipsoid(.198*d,y-.222,-.102,.129,.178,.145,tan,11,6);
-    m.curve([[.182*d,y-.139,-.127,.116,tan],[.235*d,y-.208,z,.106,tan],
-      [x,.149+stepY,z-.051,.079,fur],[x,.066+stepY,z,.065,paw]],10);
-    m.ellipsoid(x,.057+stepY,z,.106,.058,.123,paw,10,6);
-    for(let j=0;j<4;j++){
-      const u=d*(.044*j-.061),height=.051-.003*j;
-      m.ellipsoid(x+u,height+stepY,z+.075-.017*j,.031,height,.106-.011*j,chin,8,5);
-    }
+    m.curve([[.162*d,y-.103,-.128,.107,tan],[.206*d,y-.176,-.089,.139,fur],
+      [.233*d,y-.241,z+.045,.11,tan],[x,.137+stepY,z-.067,.08,fur],[x,.061+stepY,z,.061,paw]],11);
+    ruff(m,.27*d,y-.167,-.081,d*1.347,.03,.12,.101,fur,tip);
+    m.group(x,.055+stepY,z,.168*d,()=>grasp(m,d,paw,false,chin),1.068);
   }
   m.group(-.057*drive,y-.126+.035*drive,.281,p.step*.12-.174*drive,()=>{
     sculpture(m,'macaque/bag/'+p.spent,q=>satchel(q,p.spent));
+    if(p.form?.lair&&!p.spent)for(let i=0;i<3;i++){
+      m.group(-.247,.066-.062*i,.102,.296*i,()=>{
+        m.lathe([[-.093,0,0,0x37496a],[-.061,.035,.039,0x9abaa3],[.001,.046,.058,0x4a9591],
+          [.077,.012,.013,0x677b53],[.101,0,0]],8,true);
+        m.sweep([[0,.067,0,.013,0x46634d],[.053,.114,0,.027,0x508288],[.074,.139,0,.001,0x32716e]],6);
+      },.77,.17+i*.49,.81-i*.319);
+    }
   },1,-.051-.208*prep,-.068-.225*drive);
   arm(m,p,-1,y);arm(m,p,1,y);
   m.group(.038*drive,y+.283+.014*beat+.044*prep,.07+.131*drive,.09*step-.172*drive,

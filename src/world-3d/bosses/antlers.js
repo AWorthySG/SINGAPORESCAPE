@@ -66,16 +66,19 @@ export function antlers(m,p,s,chip){
 
 export function bullHorns(m,p,grass,chip){
   for(const d of sides){
-    const tall=grass?.314:.244;
+    const tall=grass?.314:.229;
     const worn=chip&&d>0;
     const path=[[.17*d,.126,-.069,.102,0x784729],[d*.314,.137,-.018,.108,0x976333],
       [d*.487,.18,.021,.074,grass?0xf1cd7a:0xc98e5f],[d*.539,tall-.031,.047,.051,grass?0xf8e3a6:brass],
       [d*.514,tall+.061,.071,.031,cream],[d*.416,tall+.109,.104,.002,grass?gleam:dark]];
+    if(!grass)path.splice(2,4,
+      [d*.472,.116,-.133,.078,0x745945],[d*.547,.154,-.239,.051,0xb39977],
+      [d*.562,tall+.073,-.274,.026,dark],[d*.523,tall+.174,-.239,.001,0x201720]);
     surface(m,finish.horn,()=>m.curve(path.slice(0,worn?3:6),15));
     if(worn)continue;
     for(let i=0;i<4;i++) {
       const x=d*(.297+.047*i),y=.149+.012*i;
-      m.group(x,y,-.021+i*.012,0,()=>surface(m,finish.horn,()=>{
+      m.group(x,grass?y:.142-.008*i,grass?-.021+i*.012:-.021-i*.029,grass?0:d*.535,()=>surface(m,finish.horn,()=>{
         const r=.109-i*.006;
         m.frustum(0,0,0,r+.004,r,.011,i%2?0xbb864d:0x976134,14);
       }),1,.134,-d*1.336);

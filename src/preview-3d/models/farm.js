@@ -44,14 +44,15 @@ export function beak(m){
   m.curve([[0,.191,.233,.047,0xf29b24],[0,.177,.296,.033,gold],[0,.196,.35,.004,leather]],7);
   bead(m,-.017,.274,.296,.011,summer);
 }
-export function bristles(m,c,mane,flank){
+export function bristles(m,c,mane,flank,form){
+  const young=form?.stage==='young',heft=young?.423:form?.mane??1;
   const warm=shade(mane,1.124);
   for(let j=0;j<8;j++){
     const z=.291-j*.102;
     const [x,y]=flank(z,0);
-    const length=.191-.007*j;
-    lock(m,x,y-.043,z,0,.117-.008*j,-length,.057,mane,warm);
-    if(m.coarse)continue;
+    const length=(.191-.007*j)*(.457+.543*heft);
+    lock(m,x,y-.043,z,0,(.117-.008*j)*heft,-length,young?.031:.057,mane,warm);
+    if(m.coarse||young)continue;
     for(const d of sides)for(let i=0;i<3;i++){
       const [u,h]=flank(z,d*(.297+i*.324));
       const tuft=.019*Math.sin(j*5.7+2.9*i);
@@ -65,7 +66,8 @@ export function bristles(m,c,mane,flank){
   }
 }
 
-export function snout(m,fur,mane){
+export function snout(m,fur,mane,form){
+  const tusk=form?.stage==='young'?.313:form?.reach??1;
   for(const d of sides){
     for(let j=0;j<4;j++){
       const y=.091-.059*j;
@@ -73,9 +75,11 @@ export function snout(m,fur,mane){
     }
     m.curve([[.014*d,-.178,.393,.004,ink],[d*.107,-.167,.303,.006,ink],
       [d*.142,-.124,.211,.001,ink]],6);
+    const v=.663+.337*tusk;
     surface(m,finish.horn,()=>m.curve([[d*.081,-.159,.263,.032,leather],
-      [d*.139,-.179,.319,.041,skin],[d*.187,-.154,.35,.036,0xffe4a4],
-      [d*.221,-.067,.334,.019,pearl],[d*.204,.009,.309,.001,pearl]],10));
+      [d*.139,-.179,.319,.041*v,skin],[d*(.139+.048*tusk),-.179+.025*tusk,.35,.036*v,0xffe4a4],
+      [d*(.139+.082*tusk),-.179+.112*tusk,.334,.019*v,pearl],
+      [d*(.139+.065*tusk),-.179+.188*tusk,.309,.001,pearl]],10));
   }
   m.group(0,-.046,.118,0,()=>{
     surface(m,finish.skin,()=>m.ellipsoid(0,-.079,.414,.178,.13,.097,0xd37868,18,9));

@@ -1,3 +1,4 @@
+import {guardHair} from '../forms/coat.js';
 import {contour,marking,rosette} from './contour.js';
 import {haunch,claw} from './detail.js';
 import {predatorFace} from './masks.js';
@@ -53,6 +54,18 @@ function tail(m,p,y,c,trim,ink,fox){
   if(lynx)return m.curve([[0,y,-.413,.048,c],[.015,y+.117,-.58,.065,c],
     [.046,y+.168,-.621,.032,ink],[.059,y+.2,-.613,0,ink]],8);
   if(fox){
+    if(p.form?.stock==='riverbend_fox'){
+      const path=[[0,y,-.386,.043,c],[.081,y-.069,-.552,.064,ink],
+        [.229,y-.132,-.629,.087,c],[.372+sway*.192,y-.117,-.467,.106,c],
+        [.469+sway*.437,y+.019,-.256,.123,trim],[.451+sway*.531,y+.179,-.161,.097,trim],
+        [.36+sway*.496,y+.248,-.173,.051,trim],[.272+sway*.419,y+.241,-.231,.002,trim]];
+      m.curve(path,12);
+      if(!m.coarse)for(let i=2;i<7;i++){
+        const [x,h,z,r,tone]=path[i];
+        for(let j=-1;j<=1;j++)lock(m,x+r*.646,h+.055*j,z,.071,-.047,.09,r*.273,tone,trim);
+      }
+      return;
+    }
     const brush=d=>{
       const x=(.345+.051*p.hit)*d+sway;
       const h=y+.471+.043*Math.sin(3.6*p.t+d);
@@ -127,6 +140,7 @@ export function prowler(m,p){
     [.304,.13*b,y-.119,y+.194],[.37,0,y+.077,y+.077]],c,
     {back:shade(c,.92),belly:trim,n:16,bib:fox?-.49:-.687});
   flankMarks(m,skin,c,ink,stripes,spots);
+  guardHair(m,p,skin,c,trim,{width:long?.801:fox?.962:.857,bristle:key==='onyx_stalker'});
   tail(m,p,y+.043,c,trim,ink,fox);
   for(const d of sides)for(const a of sides){
     const front=a>0,k=d*step*a;

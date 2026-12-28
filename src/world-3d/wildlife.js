@@ -7,7 +7,7 @@ import { bossPaint } from './paint/boss.js';
 import { islandTides } from './creatures/shores.js';
 import { islandGrove } from './creatures/straits.js';
 import { parade } from './creatures/parade.js';
-import { hog, stagBeetle } from './creatures/rooters.js';
+import { wildBoar, hog, stagBeetle } from './creatures/rooters.js';
 import { quill } from './creatures/quill.js';
 import { drake } from './creatures/drakes.js';
 import { sentry, golem, morsel } from './creatures/wardens.js';
@@ -23,7 +23,7 @@ import { townModel } from './town/residents.js';
 import { anatomyAnchors } from './bosses/joints.js';
 import { bossPhase } from '../game/bossPhases.js';
 import { bossModel } from './bosses/index.js';
-import { chicken, boar, guide } from '../preview-3d/actors.js';
+import { chicken, guide } from '../preview-3d/actors.js';
 import { pigment } from './groves.js';
 import { shade } from './creatures/shapes.js';
 import { monkey, mammal, bird, bat } from './creatures/mammals.js';
@@ -39,7 +39,7 @@ function add(draw,w,h,ids) {
   for (const id of ids.split(' ')) species[id]={draw,w,h};
 }
 add(chicken,.72,.83,'chicken');
-add(boar,1.21,.93,'wild_boar');
+add(wildBoar,1.21,.93,'wild_boar');
 add(guide,.96,1.6,'guide');
 add(mammal,.69,.78,'rat smooth_otter civet');
 add(mammal,.83,1.06,'stray_dog wild_dog');

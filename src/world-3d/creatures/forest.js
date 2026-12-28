@@ -1,3 +1,4 @@
+import {vaneTip} from './vanes.js';
 import {contour,plate,rosette} from './contour.js';
 import {paddedFoot} from './prowlers.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
@@ -41,8 +42,8 @@ function quills(m,skin,p,c){
     for(let i=0;i<count;i++)for(let j=-rows;j<=rows;j++){
       const v=i/(count-1),angle=(j+(i%2)*.463)*1.59/rows;
       const [x,y,z]=skin(-.414+v*.633,angle,-.014);
-      const length=(.293+.118*Math.sin(v*3.97))*(.94+.12*Math.sin(3.44*j-2.871*i));
-      const spread=.83+.531*v+(p.windup?.35:0)-.259*p.hit;
+      const length=(.709+.291*(p.form?.reach??1))*(.293+.118*Math.sin(v*3.97))*(.94+.12*Math.sin(3.44*j-2.871*i));
+      const spread=.556+.274*(p.form?.fan??1)+.531*v+(p.windup?.35:0)-.259*p.hit;
       const dx=length*Math.sin(angle)*spread*.575,dy=length*Math.cos(angle)*spread;
       const dz=length*(-1.122+.22*v);
       const stem=(t,r,hue)=>[x+t*dx,y+t*dy*(1.18-.263*t),z+t*dz,r,hue];
@@ -56,7 +57,9 @@ function quills(m,skin,p,c){
 
 export function burrower(m,p) {
   const {t,step,hit,key}=p;
-  const spines=/quill|porcupine/.test(key),drum=key==='drumroot_pangolin';
+  const {stock=key,reach=1,fan=1,mane=1,rays=3}=p.form||{};
+  const spines=/quill|porcupine/.test(key),drum=key==='drumroot_pangolin',moss=stock==='mossback';
+  const iron=stock==='ironroot_pangolin';
   const c=p.art==='ironroot_pangolin'?0x9c5246:drum?0xb4591e:spines?0x794534:key==='pangolin'?0xc66c31:p.c;
   const h=.284+.037*Math.abs(step),up=(p.windup?.227:0)-hit*.083;
   const buff=spines?shade(c,1.33):0xffc580;
@@ -71,9 +74,30 @@ export function burrower(m,p) {
     quills(m,body,p,c);
     m.curve([[0,h,-.36,.061,c],[0,h-.112,-.59,.046,c],[.052,h-.149,-.696,.008,dark]],7);
   }else{
-    armour(m,body,c,-.473,.099,8,m.coarse?3:5,.051);
+    const cuts=iron?6:moss?9:drum?7:8;
+    armour(m,body,c,-.473,.681/(cuts-1),cuts,m.coarse?3:5,(iron?.083:.051)*mane);
+    if(moss||iron||drum||p.form?.sections)for(const d of sides){
+      const n=2+Math.min(6,rays);
+      for(let j=0;j<n;j++){
+        const u=j/n,a=.198-.623*u;
+        const [x,y,z]=body(a,d*(.391+.079*(j%2)),.022);
+        if(moss){
+          const hue=j%2?0x5d861f:0x7fa731;
+          for(let i=0;i<3;i++){
+            vaneTip(m,[x,y,z],[x+.041*d,y+.062+i*.018,z-.04],
+              [x+.071*d,y+.104-.022*i,z-.101-.016*i],[.034,0,.009],hue,shade(hue,.416));
+          }
+          if(j%3===1)m.curve([[x,y,z,.009,hue],[x+.033*d,y+.118,z-.016,.007],
+            [x+.022*d,y+.14,z-.029,.029,0xf2c74a]],6);
+        }else{
+          const control=(iron?.139:.079)*fan;
+          m.sweep([[x,y-.023,z,.047,c],[x+d*.022,y+control*.347,z-.036,.043,shade(c,1.137)],
+            [x+d*control*.53,y+control*.68,z-.108*reach,.002,iron?0xdab382:buff]],6,true);
+        }
+      }
+    }
     m.group(0,h-.046,-.441,-.441+.129*Math.sin(t*3.01),()=>{
-      const end=drum?.331:.012;
+      const end=iron?.228:moss?.185:drum?.382:.012;
       const tail=contour(m,[[-.806,0,end+.059,end+.059],[-.759,.033,end-.03,end+.055],[-.66,.059,end-.14,end-.011],
         [-.553,.085,.46*end-.158,.56*end+.005],[-.382,.107,.19*end-.192,.194*end],
         [-.21,.118,-.161,.043],[-.076,.142,-.082,.121],[.137,0,.034,.034]],
@@ -122,10 +146,11 @@ export function groveMammal(m,p) {
   const rear=shade(c,.804);
   const trim=bear?0xf1ac53:pearl;
   const z=(glide?.263:loris?.207:hare?.203:bear?.108:.143)+.18*hit;
-  const w=glide?.432+.061*Math.sin(t*5):.195;
+  const {fan=1,mane=1,reach=1}=p.form||{};
+  const w=glide?.432*(.677+.323*fan)+.061*Math.sin(t*5):.195;
   if (tail) {
     const dx=.046*Math.sin(t*3);
-    const r=key==='nutmeg_treeshrew'?.124:.164;
+    const r=(key==='nutmeg_treeshrew'?.124:.164)*(.72+.28*mane);
     const brush=[[0,.149,-.192,.081,c],[.128,.174,-.381,r*.687,rear],
       [.283,.312,-.453,r*.849,c],[.312,.501,-.446,r,shade(c,1.076)],
       [.269+dx,.684,-.408,r*.948,c],[.149+dx,.802,-.331,r*.676,c],

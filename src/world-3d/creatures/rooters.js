@@ -1,3 +1,4 @@
+import {guardHair} from '../forms/coat.js';
 import { boar } from '../../preview-3d/actors.js';
 import { sides, shade, gold } from './shapes.js';
 import {rosette as patch,marking} from './contour.js';
@@ -9,6 +10,18 @@ export function stagBeetle(m,p) {
   const q=.246+.193*p.hit;
   for(const d of sides) m.sweep([[d*.091,.359,q+.042,.061,0x793229],[d*.187,.474,q+.167,.057,0x8a3820],
     [d*.184,.633,q+.153,.047,0x63281f],[d*(.067-p.hit*.061),.732,q+.193,.003,0x48242b]],7);
+}
+
+export function wildBoar(m,p){
+  const c=p.hurt>.31?0xef9c69:0xa65c3c;
+  boar(m,{...p,backDetail:skin=>{
+    guardHair(m,p,skin,c,0xd6a376,{width:1.284,bristle:true});
+    if(p.form?.stage==='young')for(const d of sides)for(let i=0;i<3;i++){
+      const a=d*(.652+.289*i);
+      marking(m,skin,[[-.529,a,.008],[-.447,a,.026],[-.201,a+.046,.019],[.026,a,.027],
+        [.186,a-.217,.003]],0xe9b578);
+    }
+  }});
 }
 
 export function hog(m,p) {
@@ -24,6 +37,7 @@ export function hog(m,p) {
     });
   };
   const backDetail=skin=>{
+    guardHair(m,p,skin,c,0xe9bf9c,{bristle:gem||clay});
     if(key==='verge_boar')rosette(m,0,.349,-.168,.223,0x71a53a,6,.368);
     if(coco||goldie||key==='verge_boar')for(let j=-2;j<=2;j++){
       const x=.069*j,h=.293-.017*j*j;

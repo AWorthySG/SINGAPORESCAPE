@@ -1,3 +1,4 @@
+import {guardHair} from '../forms/coat.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {haunch,hoof} from './detail.js';
@@ -115,7 +116,17 @@ export function pasture(m,p) {
     [.071,r*.95,h-1.027*r,h+r*.955],[.179,r*.921,h-r*1.012,h+r*1.092],
     [.265,r*.797,h-r*.774,h+r],[.367,0,h,h]],c,{n:18,
     belly:tapir?hip:shade(c,1.293),back:hip,bib:tapir?-.92:-.541});
+  guardHair(m,p,skin,c,pearl,{width:tapir?.731:cattle?1.021:little?.561:.817});
   for(const d of sides){
+    if(key==='pine_shadow_hind'||p.form?.stock==='pine_shadow_hind'){
+      for(let i=0;i<3;i++){
+        const b=-.37+.081*i;
+        marking(m,skin,[[b-.033,d*.16,.004],[b,d*.661,.021],
+          [b+.064,d*1.15,.013],[b+.09,d*1.417,.001]],0x4a2921);
+      }
+      m.curve([[0,h+.032,-.43,.043,c],[d*.037,h+.129,-.546,.062,pearl],
+        [d*.046,h+.216,-.517,.032,c],[d*.02,h+.251,-.46,.001,pearl]],6);
+    }
     for(const a of sides){
       const front=a>0,k=step*d*a,z=front?.194:-.379,x=r*.687*d;
       const reach=z+.157*k+(front?.091*hit:-.055*hit)+.025*d;
@@ -141,8 +152,8 @@ export function pasture(m,p) {
     m.curve([[0,h+.084,-.441,.028,hip],[swish*.391,h-.07,-.554,.019,c],
       [swish,h-drop*.718,-.552,.012,hip],[swish,h-drop,-.507,.003,hip]],7);
     if(!tapir)lock(m,swish,h-drop*.727,-.552,.015,-.12,.048,.029,hip,0x493434);
-  }else lock(m,0,h+.037,-.462,swish,.146,-.147,.061,c,pearl);
-  const neck=tapir?.116:cattle?.214:goat?.237:little?.248:.398;
+  }else if(p.form?.stock!=='pine_shadow_hind')lock(m,0,h+.037,-.462,swish,.146,-.147,.061,c,pearl);
+  const neck=p.form?.stock==='pine_shadow_hind'?.335:tapir?.116:cattle?.214:goat?.237:little?.248:.398;
   const dz=hit*.166,z=.405+dz;
   const high=h+neck-(tapir?.08:little?.13:.209)*hit+(p.windup?.089:0);
   const wide=tapir||cattle?.144:little?.083:.102;
