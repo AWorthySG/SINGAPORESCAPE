@@ -11,7 +11,8 @@ export const sides=[-1,1], tau=Math.PI*2;
 // roster on a phone must not retain 57 highly detailed outfits in RAM.
 const parts=new Map();
 let floats=0;
-export function rigid(m,key,draw) {
+export function rigid(m,key,draw,detail=0) {
+  if(detail)key+='/lod/'+detail;
   // Lair colours belong to the whole animal, including cached heads,
   // armour and wings. Never reuse a different species' painted parts.
   if(m.paint) key+='/wash/'+m.paint.id;
@@ -19,6 +20,7 @@ export function rigid(m,key,draw) {
   let data=parts.get(key);
   if (!data) {
     const part=new Mesh();
+    if(detail)part.coarse=detail;
     part.paint=m.paint;
     part.material=m.material;part.swatches=m.swatches;
     draw(part);

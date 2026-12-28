@@ -41,13 +41,15 @@ export function tool(m,s) {
       m.box(0,.168,0,.191,.062,.043,ink);
     } else m.ellipsoid(0,.56,0,.069,.102,.061,leather,7,4);
   } else if (['bell','staff','torch','lamp','lantern','spray'].includes(k)) {
-    if(k!=='staff')stick(-.107,.274,brass);
+    if(k!=='staff'&&k!=='bell')stick(-.107,.274,brass);
     if (k==='bell') {
-      m.frustum(0,.307,0,.091,.02,.092,gleam,10);
-      m.frustum(0,.226,0,.126,.081,.108,gold,12);
-      m.frustum(0,.169,0,.144,.117,.041,brass,12);
-      m.frustum(0,.138,0,.151,.151,.023,gold,12);
-      bead(m,0,.116,.073,.046,leather);
+      stick(-.149,.086);
+      bead(m,0,.113,0,.042,brass);
+      surface(m,finish.bronze,()=>m.lathe([[-.229,.108,.108,0x512325],[-.301,.128,.128,brass],
+        [-.289,.148,.148,gold],[-.274,.149,.149,gleam],[-.263,.132,.132,brass],
+        [-.218,.094,.094,gold],[-.154,.081,.081,gold],[-.117,.056,.056,gleam],[-.113,.026,.026,brass]],16,true));
+      m.rod(0,-.172,0,0,-.289,.025,.012,brass);
+      bead(m,0,-.303,.025,.037,leather);
     } else if (k==='staff') {
       surface(m,finish.wood,()=>m.lathe([[-.449,.021,.021,leather],[-.404,.037,.037,wood],
         [-.34,.034,.034,leather],[-.108,.029,.029,wood],[-.074,.042,.042,leather],
@@ -107,10 +109,6 @@ export function tool(m,s) {
       if (k==='trowel') m.tri([-.092,.443,0],[0,.544,0],[.092,.443,0],steel);
       else for (let i=-1;i<=1;i++) m.box(i*.047,.379,.016,.019,.102,.011,ink);
     }
-  } else if (k==='tarik') {
-    m.frustum(0,.123,0,.113,.137,.236,silver,11);
-    loop(m,.137,.112,0,.073,.089,.021,steel,9);
-    m.frustum(0,.245,0,.118,.118,.016,brass,11);
   } else if (k==='bag') {
     if(s.id==='shopkeeper'){
       loop(m,0,.014,0,.074,.098,.016,leather,10);
