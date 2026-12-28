@@ -46,6 +46,14 @@ export function hopper(m,p){
         m.group(0,.044,.026,0,()=>blade(m,d,.019*d,.044,.004,.583,.22*fan,
           4+rays%3,back,.296),1,hit*.34,-d*(.102+.156*hit));
       }else{
+        if(p.form?.sections){
+          for(let i=0;i<Math.min(rays-2,4);i++){
+            const j=(.062+.043*i)*fan;
+            vaneTip(m,[.049*d,.107,.096],[d*j,.194+.117*hit,-.146],
+              [d*(j+.042*hit),.139+.044*i+.164*hit,-.547*reach+.046*i],
+              [.049*d,.024,-.014],i%2?back:c,under,[0,1,0]);
+          }
+        }
         vaneTip(m,[d*.054,.091,.14],[d*.085,.14,-.157],[d*.051,.104,-.51*reach],
           [d*.075,-.039,0],c,under,[0,1,0]);
       }

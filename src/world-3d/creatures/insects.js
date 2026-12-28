@@ -97,11 +97,12 @@ export function moth(m,p) {
 // down each side without detaching the first plate during a lunge.
 function centipede(m,p){
   const {t,c,hit}=p;
-  const count=10;
+  const {rays=3,stage,habitat}=p.form||{};
+  const count=10+Math.min(4,rays-3);
   const pos=i=>{
     const u=i/count;
-    return [.124*Math.sin(i*.823+t*4.24),.117+(.174+.146*hit)*Math.max(0,1-i*.257)**2,
-      .409-.952*u+.228*hit*(1-u)];
+    return [.124*Math.sin(u*8.23+t*4.24),.117+(.174+.146*hit)*Math.max(0,1-u*2.57)**2,
+      .409-(.952+.063*(count-10))*u+.228*hit*(1-u)];
   };
   for(let i=1;i<=count;i++){
     const [x,y,z]=pos(i),a=pos(i-1),b=pos(i+1);
@@ -115,6 +116,10 @@ function centipede(m,p){
         [-.034,.143*r,-.079*r,.118*r,0,shade(c,1.15)],[.024,.137*r,-.073*r,.104*r],
         [.046,.124*r,-.067*r,.091*r,0,k],[f*.931,.091*r,-.063*r,.063*r],[f+.047,0,0,0]],
         c,{n:12,belly:k});
+      if(stage==='ancient'||habitat)for(const d of sides){
+        m.sweep([[d*.072*r,.069*r,0,.032,c],[d*.122*r,.094*r,-.024,.016,k],
+          [d*.15*r,.147*r,-.062,.001,gold]],5,true);
+      }
       if(!m.coarse)for(const d of sides)plate(m,carapace,-.024,1.433*d,.031,.34,shade(gold,.861));
     },1,h);
     for(const d of sides){

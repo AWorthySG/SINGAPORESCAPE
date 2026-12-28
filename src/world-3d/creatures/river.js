@@ -28,6 +28,15 @@ export function frog(m,p) {
     const throatColour=ember||drain?0xffb326:lemon||dew||amber?0xffed89:pearl;
     const puff=(drain?.048:.019)*(.84+Math.cos(t*5))+(drain?.039:.008)+(p.windup?.043:0);
     const back=toadBack(m,c,throatColour,(pine?.051:lemon?-.022:.022)*mane);
+    if(flying&&(amber||plum||p.form?.habitat))for(const d of sides){
+      const count=amber?4:2;
+      for(let j=0;j<count;j++){
+        const u=.077*j;
+        const [a,b,z]=back(-.051-u,.725*d);
+        m.ellipsoid(a,b,z,.041,.026,.053,j%2?light:plum?0xff99a5:pads,9,5);
+        if(p.form?.habitat)m.ellipsoid(a+.026*d,b-.032,z-.021,.036,.024,.036,c,7,4);
+      }
+    }
     const crest=(key==='bullfrog'||pine||drain);
     if(crest||moss)for(const d of sides)for(let i=0;i<rays+2;i++){
       const u=i/(rays+2),z=-.34+.419*u,v=.29+.51*((i%2)+u*.268);

@@ -196,6 +196,15 @@ export function shrimp(m,p) {
         [b[0],b[1],b[2],r*.869,shade(k,1.068)],
         [mid(0,1.082),mid(1,1.082),mid(2,1.082),r*.647,c]],m.coarse?7:12,true);
     }
+    if(mud&&p.form?.sections){
+      for(let j=1;j<=Math.min(6,rays-1);j++){
+        const [u,v,w,r]=path[j];
+        for(const d of sides){
+          m.curve([[u+.035*d,v,w,.027,k],[u+d*r*.853,v+.037,w-.049,.033,c],
+            [u+d*(r+.045)*fan,v+.076,w-.081,.017,k],[u+d*(r+.063)*fan,v+.131,w-.097,.003,0xffc56c]],6);
+        }
+      }
+    }
     if(violet||pistol||knob){
       for(let i=1;i<6;i++){
         const [x,y,z,r]=path[i];

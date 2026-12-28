@@ -122,6 +122,12 @@ export function ribbon(m,p){
     m.sweep([[...fin(u,0,.004),.007,k],[...fin(u,.89,.004),.002,crest]],4,true);
   }
   m.group(x,y,z,.101*a,()=>{
+    if(pony&&p.form?.sections)for(let j=0;j<rays;j++){
+      const a=j*6.283/rays,x=.122*Math.sin(a),z=.106*Math.cos(a);
+      m.curve([[.476*x,.078,.544*z,.021,c],[x,.142,z,.018,crest],
+        [x*fan,.144+.092*mane+.049*Math.sin(3.83*j),z-.077,.006,k]],6);
+      if(p.form.habitat)m.ellipsoid(x*fan,.144+.092*mane+.049*Math.sin(3.83*j),z-.077,.019,.021,.019,crest,7,4);
+    }
     const skin=contour(m,[[-.141,0,.009,.009],[-.069,.103,-.081,.113],
       [0,.156,-.101,.169,.104],[.084,.161,-.084,.149,.141],[.166,.132,-.033,.117,.158],
       [.217,.103,-.017,.069],[pony?.237:.29,0,.006,.006]],c,{belly:k,side:shade(c,.849),n:16});
@@ -173,6 +179,12 @@ export function squid(m,p){
       [.32,w*.764,w*.751,c,-.066],[bell*.864,w*.384,w*.433,k,-.12],
       [bell,0,0,c,-.148]],16,true,true);
     for(const d of sides){
+      if(dusky||opal)for(let j=0;j<(dusky?3:2);j++){
+        const h=.163+.073*j;
+        vaneTip(m,[.063*d,h,-.107],[.169*d,h+.109,-.283],
+          [d*(.195+.044*j),h+.199,-.316+.058*Math.sin(4*t-j)],
+          [d*.029,.041,-.014],j%2?edge:c,k);
+      }
       const rows=[],n=14;
       for(let i=0;i<=n;i++){
         const u=i/n,h=.065+(bell-.082)*u,flow=Math.sin(6.331*t-5.441*u);

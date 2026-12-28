@@ -116,6 +116,19 @@ export function chitin(m,p){
         const u=-len*(.27+i*.141);
         marking(m,abdomen,[[u,d*.011,.006],[u-.014,d*1.28,.009],[u,d*2.8,.003]],ant?root:trim);
       }
+      if(ant&&p.form?.sections){
+        const old=p.form.stage==='ancient',wing=p.form.habitat||old;
+        if(wing){
+          for(let j=0;j<(old?2:1);j++){
+            const lean=(.147+.167*j)*d*fan,tip=-.48*reach;
+            vaneTip(m,[.046*d,.057,.092],[lean,.193+.137*hit,-.197],
+              [lean*1.119,.264-.086*j+.146*hit,tip],[.071*d,-.027,.013],0xd8af70,trim,[0,1,0]);
+          }
+        }else for(let j=0;j<3;j++){
+          const t=-.144-j*.064;
+          plate(m,abdomen,t,.726*d,.057,.648,j%2?trim:c,.041);
+        }
+      }
       if(!ant)m.group(0,0,0,0,()=>cases(m,p,d,stock,spec,open),1,.061*hit,d*open);
     }
     const thorax=contour(m,[[-.061,0,.03,.03],[.004,size*.77,-.066,h*.603],[.065,size,-.071,h*.667,.151],
