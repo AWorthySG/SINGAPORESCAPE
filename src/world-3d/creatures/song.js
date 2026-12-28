@@ -1,5 +1,5 @@
 import {vaneTip} from './vanes.js';
-import {breast,birdHead} from './birdForms.js';
+import {breast,birdHead,nape} from './birdForms.js';
 import {sides,bead,rigid,gold,gleam} from '../../preview-3d/models/figure.js';
 import {eye,cheek,dark} from './shapes.js';
 
@@ -141,9 +141,11 @@ export function koel(m,p){
       [d*.124+.059*j,.013+lift,z+.128,.009,plum]],6);
   }
   m.group(0,h,0,0,()=>{
-    for(let j=-3;j<=3;j++){
+    const {rays=3,fan=1,mane=1}=p.form||{};
+    const extent=Math.min(5,rays);
+    for(let j=-extent;j<=extent;j++){
       vaneTip(m,[0,-.011,-.161],[j*.039,-.048,-.457],
-        [j*.064,-.144,-.819+.04*Math.abs(j)],[.053,.012*j,0],
+        [j*.061*fan,-.144*mane,-.819*mane+.039*Math.abs(j)],[.053,.012*j,0],
         j%2?plum:velvet,lilac,[0,1,0]);
     }
     breast(m,velvet,plum,.197,.192,.351);
@@ -158,6 +160,7 @@ export function koel(m,p){
       },1,.081+.512*hit,d*(.06+.938*hit+.271*Number(p.windup)));
     }
     m.group(0,.193-hit*.086,.204+hit*.132,.089*Math.sin(t*3),()=>{
+      if(p.form?.sections)nape(m,p,.143,velvet,lilac);
       if(m.coarse)crest(m);else rigid(m,'koel/crest',crest);
       const angle=.342+.11*Math.sin(t*9)+.317*hit;
       for(const d of sides)m.group(0,-.05+.027*d,.151,0,()=>{

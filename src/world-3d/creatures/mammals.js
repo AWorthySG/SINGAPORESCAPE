@@ -1,4 +1,4 @@
-import {guardHair} from '../forms/coat.js';
+import {winterCoat,guardHair} from '../forms/coat.js';
 import {ruff} from './detail.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {gather,tailCurl,mane} from './rummage.js';
@@ -108,6 +108,7 @@ export function mammal(m,p) {
   if(candy)for(let i=-1;i<=1;i++)bead(m,.054*i,h+.172,.002,.025,pearl);
   m.group(0,head,reach,.056*Math.sin(t*3.3),()=>{
     if(hound)return predatorFace(m,p,c,k,warm,{fox:true});
+    if(sitting)winterCoat(m,p,c,k);
     const snout=rat?.297:.271;
     const brow=contour(m,[[-.231,0,0,0],[-.161,.153,-.091,.129],[-.084,.201,-.126,.178],
       [.009,.212,-.151,.163,-.111],[.088,.184,-.141,.134,-.092],

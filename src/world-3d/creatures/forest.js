@@ -1,3 +1,4 @@
+import {winterCoat} from '../forms/coat.js';
 import {tufts,whiskerPad,glideWeb} from './canopy.js';
 import {vaneTip} from './vanes.js';
 import {contour,plate,rosette} from './contour.js';
@@ -38,12 +39,14 @@ function armour(m,skin,c,start,step,count,rows,height){
 }
 
 function quills(m,skin,p,c){
-  const count=m.coarse?5:8,rows=m.coarse?3:5;
+  const {stage,habitat}=p.form||{};
+  const count=(m.coarse?5:8)+(stage==='ancient'?2:stage==='elder'?1:0);
+  const rows=m.coarse?3:habitat?6:5;
   surface(m,finish.horn,()=>{
     for(let i=0;i<count;i++)for(let j=-rows;j<=rows;j++){
       const v=i/(count-1),angle=(j+(i%2)*.463)*1.59/rows;
       const [x,y,z]=skin(-.414+v*.633,angle,-.014);
-      const length=(.709+.291*(p.form?.reach??1))*(.293+.118*Math.sin(v*3.97))*(.94+.12*Math.sin(3.44*j-2.871*i));
+      const length=(.451+.549*(p.form?.reach??1))*(.293+.118*Math.sin(v*3.97))*(.94+.12*Math.sin(3.44*j-2.871*i));
       const spread=.601+.287*(p.form?.fan??1)+.531*v+(p.windup?.35:0)-.259*p.hit+.066*Math.sin(p.t*5+v*4+.3*j);
       const dx=length*Math.sin(angle)*spread*.575,dy=length*Math.cos(angle)*spread;
       const dz=length*(-1.122+.22*v);
@@ -234,6 +237,7 @@ export function groveMammal(m,p) {
     }
   }
   m.group(0,y,z,.133*Math.sin(t*2.59),()=>{
+    if(bear||loris||glide||hare)winterCoat(m,p,c,trim);
     const nose=key==='nutmeg_treeshrew'?.344:bear?.314:loris?.212:.253;
     const jaw=bear?.099:.073;
     const skin=contour(m,[[-.21,0,.008,.008],[-.142,.152,-.115,.158],
@@ -251,7 +255,7 @@ export function groveMammal(m,p) {
         m.group(d*(hare?.119:.149),hare?.23:.134,-.06,.453*d,()=>{
           pinna(m,d,hare?.073:.061,hare?(key==='comet_hare'?.236:key==='cloud_dome_bunny'?.181:.207):bear?.059:loris?.046:.076,
             c,bear?0xa6603d:rose,hare?.414:glide?.874:.063);
-        },1,-.248-.201*hit,-d*(drop+.103*step));
+        },.488+.512*reach,-.248-.201*hit,-d*(drop*fan+.103*step+(p.form?.stage==='elder'?.516:0)));
       }
       if(loris){
         rosette(m,skin,.13,.978*d,.071,.836,pearl,shade(c,.436));

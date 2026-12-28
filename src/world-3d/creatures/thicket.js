@@ -1,3 +1,4 @@
+import {winterCoat} from '../forms/coat.js';
 // Two low, four-footed silhouettes. The binturong's prehensile tail
 // and branch move as a unit. The jackal leads its bite with its front paws.
 import {paddedFoot} from './paws.js';
@@ -144,6 +145,7 @@ export function thicket(m,p,wolf){
   },1,wolf?.144+.061*hit:0);
   m.group(0,rise+(wolf?.099:.123)+.061*Number(p.windup)-.072*hit,(wolf?.302:.232)+.172*hit,.091*Math.sin(t*2.36),()=>{
     for(const d of sides)ruff(m,d*.186,-.037,.039,d*.654,.313,.103,.131,c,wolf?cream:fluff,7);
+    if(!wolf)winterCoat(m,p,c,pearl);
     const draw=wolf?jackal:bearcat;
     if(m.coarse)draw(m);else rigid(m,wolf?'ash/head':'bearcat/head',draw);
     if(wolf){

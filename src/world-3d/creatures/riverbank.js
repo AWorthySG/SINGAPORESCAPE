@@ -1,3 +1,4 @@
+import {winterCoat} from '../forms/coat.js';
 import {bead,rigid} from '../../preview-3d/models/figure.js';
 import {eye,iris,sides,dark,pearl,lock} from './shapes.js';
 import {ruff,haunch} from './detail.js';
@@ -112,6 +113,7 @@ export function otters(m,p){
   }
   if(river)m.group(.036,h+.031+.145*hit,.376+.226*hit,Math.PI,()=>m.coarse?fish(m):rigid(m,'otter/catch',fish),1.077,0,-.514);
   m.group(0,up+.083,anchor+.063+nod,.066*Math.sin(t*3),()=>{
+    winterCoat(m,p,chestnut,pearl);
     if(m.coarse)face(m,river);else rigid(m,'otter/face/'+river,q=>face(q,river));
   },river?1.072:.97,-.087+nod,river?.136:.034*step);
 }
