@@ -124,8 +124,8 @@ export function battleBarTarget(game, foe) {
   return isHealer(selected) ? selected : null;
 }
 
-const foeKind = (foe) => foe.champion ? 'champion' : foe.def?.boss ? 'boss' : 'normal';
-const FOE_KIND_LABELS = { boss: 'Boss', champion: 'Champion', normal: 'Normal monster' };
+const foeKind = (foe) => foe.def?.boss || foe.worldBoss ? 'boss' : 'normal';
+const FOE_KIND_LABELS = { boss: 'Boss', normal: 'Monster' };
 
 function levelXpBadge(fightLevel, foe, selected = false) {
   if (foe?.siegeBuilding) return {
@@ -181,6 +181,7 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
   }
   return {
     kind,
+    champion: !!boss.champion,  // Visual rank only. They share the Monster target type.
     name: `${boss.champion ? '★ ' : ''}${boss.name}`,
     rank: rankOf(def),   // its rank badge before the name ('dire'), or '' for none
     level: boss.siegeBuilding ? 'Building' : `Lv ${def.level || 1}`,
@@ -401,7 +402,7 @@ function renderPortrait(button, foe, owner) {
     img.append(face);
     face.src = bossPortraitSrc(foe.npcId);
   } else fullPortrait(img, foe, owner);
-  setText(button.querySelector('.bp-badge'), kind === 'champion' ? '★' : '');
+  setText(button.querySelector('.bp-badge'), foe.champion ? '★' : '');
 }
 
 /** The rows that step down under the card (hud-touch.css, hud-desktop.css). */
@@ -439,7 +440,7 @@ export function renderBossBar(ui, boss) {
     b.threat = foeThreat(g, boss);
   }
   const m = bossBarModel(g, boss, b.threat);
-  bar.classList.toggle('champion', m.kind === 'champion');
+  bar.classList.toggle('champion', m.champion);
   bar.classList.toggle('normal', m.kind === 'normal');
   for (const t of THREATS) bar.classList.toggle(`threat-${t}`, m.threat === t);
   bar.classList.toggle('enraged', m.enraged);

@@ -38,7 +38,7 @@ function tin(m){
   m.group(0,.039,-.133,0,()=>{
     m.block(0,.144,0,.466,.296,.051,steel,.021);
     m.block(0,.144,.024,.405,.25,.02,silver,.009);
-  },1,-.286);
+  },1,-.731);
   for(let j=-2;j<3;j++){
     m.block(.078*j,.072,0,.068,.123,.156,cream,.006);
     m.box(.078*j,.077,.083,.064,.062,.011,pearl);
@@ -73,7 +73,46 @@ export function speciality(m,s) {
       m.frustum(0,.146,0,.107,.104,.032,leather,10);
       leaves(m,0,-.062,.129,.694);break;
     }
-    case 'johor_bahru_guide':case 'town_temasek_prakash':cakes(m,id);break;
+    case 'johor_bahru_guide':cakes(m,id);break;
+    case 'town_temasek_prakash':{
+      tray(m,0x84412c);
+      m.block(0,-.057,0,.462,.026,.271,0xdaa969,.009);
+      for(const d of sides) {
+        m.group(.103*d,-.021,.014,.83*d,()=>{
+          m.lathe([[-.039,.066,.051,brown],[-.011,.084,.066,0xd87d42],[.015,.098,.073,cream],
+            [.029,.098,.073,0xa64b32],[.03,.083,.061,leather],[.006,.058,.046,brown]],7,true);
+          m.rod(-.041,.031,.055,.032,.036,.063,.007,0x87643b,5);
+        });
+      }
+      m.group(.016,.021,.073,.213,()=>{
+        m.rod(-.16,0,0,.087,0,0,.013,leather,6);
+        m.rod(.076,0,0,.117,0,0,.017,steel,7);
+        m.rod(.113,0,0,.178,0,0,.022,pearl,8);
+      });
+      break;
+    }
+    case 'town_kampong_salma':case 'homecoming_town_kampong_salma':
+      tray(m);
+      for(let j=-1;j<=1;j++){
+        const c=j===0?0xe86996:j>0?0xfabc32:0x76be54;
+        m.block(j*.15,-.009,0,.135,.123,.188,c,.023);
+        for(const y of [-.024,.027])m.block(.15*j,y,0,.137,.019,.187,cream,.009);
+        m.ellipsoid(.15*j,.061,0,.056,.014,.064,pearl,9,5);
+      }
+      break;
+    case 'town_temasek_meiqi':
+      for(const [x,y,r] of [[-.053,.078,.033],[.043,.069,.042],[.012,-.024,.049],[-.112,.002,.031],[.105,-.033,.037],[-.066,-.042,.047]]){
+        m.rod(x-.312,y-.069,r,x+.323,y+.079,r-.03,r,brown,8);
+        m.rod(x+.296,y+.072,r-.028,x+.33,y+.082,r-.03,r*.837,cream,7);
+      }
+      for(const d of sides)m.group(.134*d,.031*d,.023,1.571,()=>loop(m,0,0,0,.131,.111,.016,gold,11),1,.216);
+      break;
+    case 'town_temasek_ming':
+      m.lathe([[-.13,.093,.093,brown],[-.112,.116,.116,brass],[-.08,.126,.126,0xb95834],
+        [.052,.151,.151,0xd57140],[.102,.154,.154,0xffb967],[.113,.159,.159,brass],
+        [.128,.169,.169,0xe49559],[.13,.151,.151,brown],[.097,.138,.138,brown],[-.058,.115,.115,leather]],22,true);
+      m.group(.166,.013,0,0,()=>loop(m,0,0,0,.063,.08,.021,brass,12));
+      break;
     case 'pekanbaru_shop':case 'rq_zainab':folded(m,0x9d2831,id==='rq_zainab'?0xff7734:cream);break;
     case 'town_kranji_muthu':tin(m);break;
     case 'town_ubin_siew':flask(m,id);break;

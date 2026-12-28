@@ -19,7 +19,19 @@ export function socket(m,id,x,y,z,hand=-1){
   const at=k=>(dx*a[k]+dy*a[k+1]+dz*a[k+2])/s;
   const row=emitters.get(pose)||{id};
   row[hand]=[at(0),at(3),at(6)];
+  if(id==='sniper'||id==='pistoler'||id==='ns_regular'){
+    // Keep the barrel axis in the same local space as the muzzle. A
+    // rolling fighter and a recoiling weapon both rotate this direction.
+    const forward=k=>(b[6]*a[k]+b[7]*a[k+1]+b[8]*a[k+2])/s;
+    const fx=forward(0),fy=forward(3),fz=forward(6);
+    row[hand===1?'off':'main']={yaw:Math.atan2(fx,fz),pitch:Math.atan2(-fy,Math.hypot(fx,fz))};
+  }
   emitters.set(pose,row);
+}
+
+export function muzzleAxis(actor,id,hit) {
+  const state=actor&&emitters.get(actor);
+  if(state?.id===id&&state)return state[id==='pistoler'&&hit%2?'off':'main'];
 }
 
 export function release(actor,id,hit=0) {

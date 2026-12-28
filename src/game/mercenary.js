@@ -210,7 +210,7 @@ function getIntoThrowRange(game, m, target) {
   return false;
 }
 
-/** Is this monster fair game for an ally? Bosses, champions and monsters far
+/** Is this monster fair game for an ally? Bosses and monsters far
  *  above the Merchant's level (the ones area hits leave alone, see
  *  Game._aoeSpares) only once the fight with them has started: allies used to
  *  pelt a level 59 packmate beside a new Merchant's target, and it killed them. */

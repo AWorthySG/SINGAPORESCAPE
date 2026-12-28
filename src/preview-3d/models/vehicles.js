@@ -1,10 +1,12 @@
 import { cabin,pressedPanels,tyre,enamel } from './bodywork.js';
 import { finish,surface } from '../surfaces.js';
-import {slingBag,keyFob,steeringWheel,fleetTrim} from './driverGear.js';
+import {dashboard,drive,unlean} from './cockpit.js';
+import {track} from './leverage.js';
+import {slingBag,fleetTrim} from './driverGear.js';
 import { fittings, indicators, deliveryTrim } from './coachwork.js';
 import { shoe } from './shoes.js';
 import { arm, ease } from './joints.js';
-import { badge, boots, gold, gleam, ink, pearl, rigid, silver, sides, smile } from './figure.js';
+import { badge, gold, ink, pearl, rigid, silver, sides, smile } from './figure.js';
 import { costume } from './costume.js';
 
 const windowBlue=0x245372,navy=0x19304a,sky=0x79cacc;
@@ -20,6 +22,7 @@ function wheel(m,x,y,z,r,t,side,steer=0) {
 }
 function chassis(m,bus) {
   fittings(m,bus);
+  dashboard(m,bus);
   const paint=bus?busPaint:fleet, length=bus?2.48:1.986, end=length*.5;
   pressedPanels(m,bus,paint,end);
   if (bus) {
@@ -40,15 +43,18 @@ function chassis(m,bus) {
       }
     }
     m.block(0,.653,1.202,.779,.143,.059,ink,.021);
-    // Amber destination display with an arrow and a double-digit route.
+    // Dot-matrix destination display behind an inset bezel.
+    m.block(0,.649,1.24,.739,.132,.011,navy,.005);
+    m.block(0,.65,1.248,.721,.12,.009,0x0f2437,.004);
     for (const d of sides) {
-      m.rod(-.144,.653,1.238,-.218,.653+.04*d,1.238,.013,gold);
-      m.rod(-.259,.653,1.238,-.144,.653,1.238,.013,gold);
+      m.rod(-.156,.653,1.255,-.223,.653+.032*d,1.255,.009,gold);
     }
-    for (const x of [.083,.191]) {
-      for (const y of [.613,.653,.693]) m.box(x,y,1.239,.068,.012,.009,gold);
-      for (const d of sides) m.box(x+.033*d,.653,1.239,.012,.079,.01,gold);
+    m.rod(-.296,.653,1.255,-.153,.653,1.255,.011,gold);
+    for(let i=0;i<2;i++)for(let j=0;j<5;j++)for(let q=0;q<3;q++){
+      if(q===1&&j%2)continue;
+      m.box(.073+i*.119+.025*q,.612+j*.019,1.256,.019,.016,.007,0xffc341);
     }
+    for(const d of sides)m.rod(d*.416,.655,1.237,d*.416,.655,1.253,.023,0xff9a20,8);
   } else {
     surface(m,finish.glazing,()=>m.block(0,.855,-.477,1.086,.566,.388,windowBlue,.081));
     m.block(0,1.157,-.457,1.144,.117,.448,cream,.058);
@@ -64,78 +70,107 @@ function chassis(m,bus) {
   }
 }
 
-function scooter(m,p,turn,spin) {
-  const {id,walk,time,hurt,release:k,ready:r,t,slot}=p;
+const stowed=[-.572,.634,.118,0,.021,.133];
+function delivery(m,p,turn,spin,recover){
+  const {id,walk,time,hurt,t,slot}=p;
   deliveryTrim(m,turn);
-  const wide=slot==='X', cover=slot==='C';
-  m.block(0,.148,0,.262,.079,.937,navy,.039);
-  m.block(0,.186,0,.242,.039,.771,busPaint,.017);
+  const wide=slot==='X',cover=slot==='C',drop=slot==='Z';
+  const lead=slot==='T';
+  const yaw=turn*.74;
+  m.block(0,.148,0,.282,.079,.937,navy,.039);
+  m.block(0,.186,0,.262,.039,.771,busPaint,.017);
+  for(let i=-6;i<=6;i++)m.box(0,.208,i*.053,.226,.008,.018,0x344c54);
   for (const d of sides) wheel(m,0,.133,.475*d,.132,spin,d,d>0?turn:0);
   m.rod(0,.16,.476,0,.882,.376,.052,navy);
   m.rod(0,.325,.459,0,.783,.396,.055,busPaint);
-  m.group(0,.206,-.083,0,()=>{
-    boots(m,0,0,false,side=>shoe(m,side,id));
-    smile(m,hurt); costume(m,id,time,walk,p.kit);
-    const end=ease(t,.53,.763)-ease(t,.763,1);
-    const yaw=turn*.74;
-    m.group(0,.765,.516,yaw,()=>{
-      m.rod(-.386,0,0,.386,0,0,.035,ink);
-      for (const d of sides) m.rod(d*.278,0,0,d*.39,0,0,.045,fleet);
-      m.rod(0,0,0,0,0,.088,.069,pearl);
-    });
-    arm(m,1,[.322*Math.cos(yaw),.765,.516-.322*Math.sin(yaw)],fleet);
-    const reach=cover?.1:wide?.39:.231;
-    const through=Math.max(0,Math.sin(t*Math.PI));
-    const hand=[-.563-r*.176+k*reach-.112*through,.617+.247*r+(cover?.339:.244)*k,.081+.493*k-.219*r+.246*end];
-    arm(m,-1,hand,fleet);
-    m.group(...hand,-.698*r+(wide?1.053:.791)*end,()=>slingBag(m,p.kit?.pattern),1,-(cover?.786:1.61)*k-(wide?1.214:.52)*end,.16-.704*r);
-  },.884,0,-.224*turn);
-}
-
-export function vehicle(m,p) {
-  const {id,time,walk,hurt,ready:r,release:k,t,slot}=p;
-  const bus=id==='bus_captain',cycle=id==='delivery_rider', axleZ=axle[id];
-  const brake=slot==='C'&&bus, bend=slot==='X'&&bus;
-  const cut=slot==='C'&&!bus;
-  const follow=ease(t,.53,.717)-ease(t,.717,1);
-  const turn=(slot==='T'?.127:slot==='Z'?.271:.159)*(r-follow)+
-    (cut?-.468:bend?.603:.062)*k;
-  const steer=Math.max(-.64,Math.min(.64,(p.steer||0)+turn));
-  const ram=brake?.085:cycle?.122:slot==='X'?.52:slot==='T'?.21:.364;
-  const roll=ram*k-.073*r;
-  const travel=p.travel??time*walk*3.2;
-  const spin=(travel+roll)/(cycle?.132:.207);
-  // Steering enters the turn before translation. Roll is applied to the
-  // sprung body only. Both axles stay in contact with the ground.
-  m.group(Math.sin(turn)*axleZ,0,roll+axleZ*(Math.cos(turn)-1),turn,()=>{
-    if (cycle) return scooter(m,p,steer,spin);
-    // Each front tyre follows a circle centred on the same point of
-    // the rear axle. The outside wheel travels further on a tight turn.
-    const wheelbase=2*axleZ,curvature=Math.tan(steer*.86)/wheelbase;
-    for(const d of sides)for(const f of sides){
-      const u=1-d*.556*curvature,w=f>0?curvature*wheelbase:0;
-      const lock=Math.atan2(w,u);
-      const travelAtWheel=roll*Math.hypot(u,w);
-      wheel(m,.556*d,.207,axleZ*f,.207,(travel+travelAtWheel)/.207,d,lock);
+  // Handlebar and stem stay on the same hinge. Stagger the feet on the
+  // narrow deck and transfer weight over the front foot during a swing.
+  m.group(0,.878,.375,yaw,()=>{
+    m.rod(-.381,0,0,.381,0,0,.034,ink);
+    for(const d of sides){
+      m.rod(d*.243,0,0,d*.361,0,0,.043,fleet);
+      for (let i=0;i<4;i++)m.rod(d*(.253+i*.024),0,0,d*(.262+i*.024),0,0,.045,navy);
+      m.rod(.231*d,0,-.018,.347*d,-.037,-.064,.011,silver);
+      m.curve([[.306*d,0,-.032,.009,ink],[.113*d,-.152,.021,.008],[0,-.198,.03,.008]],5);
     }
-    m.group(0,.014*Math.sin(time*12.9)*walk,0,0,()=>{
+    m.block(0,.052,-.03,.103,.052,.051,navy,.019);
+    m.block(0,.064,-.056,.082,.03,.007,sky,.003);
+  });
+  const load=ease(t,.009,.281)-ease(t,.281,.527);
+  const follow=ease(t,.517,.654)-ease(t,.654,.998);
+  const extension=ease(t,.246,.494)-ease(t,.607,.986);
+  const coast=recover?extension:0;
+  const pitch=.021*walk+(recover?-.081:wide?.124:.083)*extension-.062*load;
+  const bank=-.245*turn-.082*load+.061*follow;
+  const shoulders=recover?-.144*extension:-.347*load+.288*extension+.132*follow;
+  const look=-turn*.103+.139*shoulders;
+  const z=-.022*load+.052*extension;
+  const dip=.038*load+.022*follow;
+  const draw=[wide?-.826:-.698,cover?.976:.783,wide?-.184:-.129,-.616,.638,.216];
+  const contact=[cover?-.512:wide?-.401:-.442,drop?.758:cover?.931:.914,.681,
+    wide?.491:.169,cover?-1.13:drop?-1.873:-1.549,.077];
+  const finish=[-.45,lead?.837:.742,.498,wide?1.063:.646,wide?-2.437:-2.06,-.351];
+  const hold=[-.482,.78,.095,.174,.111,.082];
+  const trackBag=!t?stowed:track(t,recover?
+    [[0,stowed],[.281,[-.601,.767,.227,.273,.127,.179]],[.589,hold],[1,stowed]]:
+    [[0,stowed],[.256,draw],[.384,[-.764,.827,.366,-.478,-.336,.369]],
+      [.53,contact,1.23],[.662,finish],[.831,[-.644,.721,.327,.215,-.933,-.324]],[1,stowed]]);
+  const [x,y,w,heading,lift,tilt]=trackBag;
+  m.group(0,.207,-.047,0,()=>{
+    for(const d of sides)m.group(d*.034,.083,.183*d,d*.136-.127,()=>shoe(m,d,id),.888);
+    m.group(-.024*turn,-dip,z,0,()=>{
+      const prev=m.stance;m.stance={turn:shoulders};
+      m.group(0,0,0,look,()=>smile(m,hurt));
+      m.group(0,0,0,shoulders,()=>costume(m,id,time,walk,p.kit,{look,turn:shoulders,drag:.349*load-.331*follow}));
+      const grasp=unlean(.339*Math.cos(yaw)+.024*turn,.759+dip,.477-.339*Math.sin(yaw)-z,pitch,bank);
+      arm(m,1,grasp,fleet);
+      const hand=[x-.019*coast,y,w+.056*Math.sin(time*5.81)*walk*(1-load-extension-follow*.27)];
+      arm(m,-1,hand,fleet);
+      m.group(...hand,heading,()=>slingBag(m,p.kit?.pattern),1,
+        lift+.087*Math.sin(time*5.81-.571)*walk*(1-extension),tilt);
+      m.stance=prev;
+    },1,pitch,bank);
+  },.884);
+}
+export function vehicle(m,p) {
+  const {id,time,walk,t,slot}=p;
+  const bus=id==='bus_captain',cycle=id==='delivery_rider';
+  const check=slot==='V',brake=slot==='C'&&bus,wide=slot==='X',swerve=slot==='C'&&!bus;
+  const length=axle[id],base=length*2;
+  const entry=ease(t,.009,.251)-ease(t,.251,.517);
+  const cut=ease(t,.209,.469)-ease(t,.528,.955);
+  const rollIn=ease(t,.16,.578)-ease(t,.578,1);
+  const settle=ease(t,.523,.646)-ease(t,.646,.966);
+  const shift=ease(t,.298,.533)-ease(t,.591,.993);
+  const stop=brake?ease(t,.339,.556)-ease(t,.556,.863):check?.43*shift:0;
+  const bite=check?0:ease(t,.528,.6)-ease(t,.6,.763);
+  const amount=check?cycle?.228:.048:brake?.061:swerve?-.417:wide?bus?.565:.341:slot==='Z'?.212:.107;
+  const turn=amount*(rollIn+.29*entry-.451*settle);
+  const action=amount*(1.19*entry+.881*cut-.821*settle);
+  const steer=Math.max(-.64,Math.min(.64,(p.steer||0)*(check?1-shift:1)+action));
+  const ram=check?-.063:brake?.244:cycle?.151:wide?.491:slot==='T'?.223:.394;
+  const roll=ram*shift-(check?0:.056)*entry-.046*bite;
+  const travel=p.travel??time*walk*3.2;
+  // Steering precedes the change of bearing. Wheel displacement uses
+  // the arc of the rear axle. Only the body responds to suspension.
+  m.group(Math.sin(turn)*length,0,roll+length*(Math.cos(turn)-1),turn,()=>{
+    if(cycle)return delivery(m,p,steer,(travel+roll)/.132,check);
+    const curvature=Math.tan(steer*.86)/base;
+    for(const d of sides)for(const f of sides){
+      const u=1-d*.556*curvature,w=f>0?curvature*base:0;
+      const lock=Math.atan2(w,u);
+      const along=roll-.556*d*turn;
+      const path=f>0?along*Math.hypot(u,w)/u:along;
+      wheel(m,.556*d,.207,length*f,.207,(travel+path)/.207,d,lock);
+    }
+    const pitch=.024*entry+.067*stop-.021*cut+.059*bite-.017*settle;
+    const rock=.01*Math.sin(time*12.9)*walk-.023*stop-.019*bite;
+    m.group(0,rock,0,0,()=>{
       surface(m,finish.metal,()=>rigid(m,'car/'+id,part=>chassis(part,bus)),enamel);
       fleetTrim(m,bus,p.kit?.pattern);
-      indicators(m,bus,(brake&&k>.14)||p.braking,steer,slot==='T'?.392*r+.85*k:0,
+      indicators(m,bus,stop>.255||p.braking,steer,slot==='T'?.392*entry+.85*cut:0,
         (Math.abs(steer)>.131||slot==='T')&&Math.sin(time*11.4)>-.25);
-      m.group(0,bus?.493:.412,bus?.481:.007,-steer*.374,()=>{
-        smile(m,hurt);
-        costume(m,id,time,walk,p.kit);
-        m.group(0,.609,.557,0,()=>steeringWheel(m,bus?p.kit?.pattern:null),1,-.508,-steer*1.58);
-        if(!bus&&p.kit?.pattern)m.group(.194,.548,.577,.262,()=>{
-          m.group(0,-.254,0,0,()=>keyFob(m,p.kit.pattern));
-        },.282,-.346*k+.051*Math.sin(time*3),steer*.773);
-        for (const d of sides) {
-          const angle=.333*d-steer*1.58;
-          const y=d*.31*Math.sin(angle);
-          arm(m,d,[d*.31*Math.cos(angle),.609+y*.874,.557-y*.486],bus?0xb878b4:fleet);
-        }
-      },bus?.675:.759,.086*r-.115*k);
-    },1,.014*r+(brake?.072:-.018)*k+.023*follow,-steer*.093);
+      drive(m,p,bus,steer,turn,bite,stop,check?shift:0);
+    },1,pitch,-turn*.093-.04*steer);
   });
 }

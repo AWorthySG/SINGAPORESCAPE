@@ -4,7 +4,7 @@
 import { studyControls } from './moveStudy.js';
 import { turnModel } from './turnModel.js';
 import { requestGameFrame } from '../core/loop-controller.js';
-import { ABILITY_BY_ID, vehiclePassive } from '../data/abilities.js';
+import { abilityForClass, vehiclePassive } from '../data/abilities.js';
 import { classAttackArt, skillFlourish } from '../data/classAttackArt.js';
 import { classSpell } from '../data/magic.js';
 import { magicContact, magicShot } from '../data/magicShots.js';
@@ -238,13 +238,13 @@ export function bindSkillPreviews(container, game) {
   container.addEventListener('click', e => {
     const button = e.target.closest('[data-preview-skill]');
     if (!button || !container.contains(button)) return;
-    const skill = ABILITY_BY_ID[button.dataset.previewSkill], cls = button.dataset.previewClass;
+    const cls = button.dataset.previewClass, skill = abilityForClass(button.dataset.previewSkill, cls);
     if (!skill || !CLASS_BY_ID[cls]) return;
     const open = container.querySelector('[data-preview-skill][aria-expanded="true"]');
     if (open) {
       if (open.nextElementSibling?.classList.contains('skill-view')) open.nextElementSibling.remove();
       open.setAttribute('aria-expanded', 'false');
-      open.setAttribute('aria-label', 'Preview ' + ABILITY_BY_ID[open.dataset.previewSkill].name);
+      open.setAttribute('aria-label', 'Preview ' + abilityForClass(open.dataset.previewSkill, open.dataset.previewClass).name);
       open.textContent = game.camera?.view3d?.portrait ? '3D preview' : 'Preview';
     }
     if (open === button) return;

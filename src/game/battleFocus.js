@@ -9,8 +9,6 @@ export function bossBarOpponent(game) {
   const targetBoss = target?.mechHealer || (target?.def.boss ? target : null);
   return (engaged(targetBoss) ? targetBoss : null)
     || near.find(n => engaged(n) && n.def.boss)
-    || (target?.champion && engaged(target) ? target : null)
-    || near.find(n => n.champion && engaged(n))
     || (target?.attackable && engaged(target) ? target : null)
     || near.find(n => n.target === p && engaged(n) && n.attackable);
 }

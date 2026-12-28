@@ -98,28 +98,24 @@ export const finishFragment=`
       }
       base=coat+wet*mix(paint,blue,.34)*(.074*soft+.094*hard+.028*sky);
     }else if(grain.z>63.5){
-      // A smooth topcoat over the printed mascot. A wide warm return
-      // rounds the sides, with a small specular core that moves on turns.
-      // The navy details need to stay dark at every camera distance.
-      float gloss=pow(spec,109.)*direct;
+      // A warm, matte body with a very broad light wrap. Keep small
+      // highlights for the lip and eyes. The cheeks are part of the
+      // body, so a moving reflection never erases their pink hatching.
       if(kind<1.5){
-        float through=1.-smoothstep(.015,.64,abs(key+.17));
-        // A softbox high on the left and a slim return opposite it.
-        // Sample with the reflected view so both glints travel over a
-        // turning character. Soften their edges in a distant crowd.
-        float side=dot(reflection,vec3(-.836,.542,.081));
-        float catchLight=smoothstep(.945,.997,side);
-        float glint=smoothstep(.981,.999,side)*closeup;
-        float echo=smoothstep(.958,.997,dot(reflection,vec3(.911,.402,.090)));
-        float roll=velvet*(1.-.56*bounce);
-        base=base*.818+paint*(vec3(.192,.112,.057)*through*direct+.173);
-        base+=vec3(.302,.128,.033)*roll*skyLight;
-        base+=sun*(.111*soft+.244*gloss+.13*catchLight*skyLight);
-        base+=blue*(.044*strip+.08*velvet+.141*echo*skyLight);
-        base+=vec3(1.,.991,.936)*(.294*glint+.177*smoothstep(.96,.999,spec))*direct;
+        float wrap=smoothstep(-.71,.65,key);
+        float through=1.-smoothstep(.045,.75,abs(key+.19));
+        float edge=velvet*(1.-.56*bounce);
+        float peach=clamp((paint.r-paint.g)*2.7,0.,1.);
+        vec3 scatter=vec3(.184,.082,.032)*through*direct;
+        vec3 warmFill=paint*(.157+.065*wrap+scatter);
+        base=base*.791+warmFill;
+        base+=vec3(.149,.064,.016)*edge*skyLight;
+        base+=sun*(.094*soft+.048*hard)*(1.-.59*peach);
+        base+=blue*(.038*kick+.061*velvet)*skyLight;
       }else{
-        base=mix(base,paint,.52)+sun*(.084*soft+.311*gloss)*closeup;
-        base+=blue*(.046*velvet+.032*strip);
+        float core=pow(spec,52.)*direct*closeup;
+        base=mix(base,paint,.69)+sun*(.046*soft+.084*core);
+        base+=blue*.021*velvet;
       }
     }else if(kind>16.5){
       // A street is normally seen from further away than a portrait.

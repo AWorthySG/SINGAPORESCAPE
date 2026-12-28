@@ -74,8 +74,8 @@ function pose(game,member,index,t,aim){
   const yaw=angle*(.56+.44*(ease(u,0,.226)-ease(u,.866,1)));
   const stride=close?Math.sin(Math.PI*move):0;
   const active=u>0&&u<1;
-  const p={time:t,x:0,z:0,yaw,kit,classId:id,skillId:active?skill.id:null,vehicle:ride,
-    walk:stride,pace:rush*6,travel:rush,tool:weapon,...contactPose(u,frame.hits)};
+  const p={time:t,x:0,z:0,yaw,kit,classId:id,strike:active,skillId:active?skill.id:null,vehicle:ride,
+    walk:stride,pace:rush*6,travel:rush,tool:weapon,...contactPose(u,frame.hits,skill.id)};
   let hurt=0;
   if(active)for(const at of frame.hits?.length?frame.hits:[.53]){
     const f=u-at-(shot?Math.min(.263,(1-at)*.674):0);

@@ -77,6 +77,9 @@ export function prepareHero(scene,frame,dt) {
   const obstacle=work?.startsWith('agility_')?obstaclePose(work.slice(8),phase,scene.calm):null;
   const diving=scene.renderer._divePose=divePose(game,frame,scene.now,scene.renderer._divePose);
   const state={x,y,z,yaw,scale,step,phase,obstacle,diving,trails:!scene.calm,time:scene.calm&&!walk?0:clock,walk,travel,pace,skillId,classId,kit,
+    // A buff can prime an attack while the player has no target. Keep
+    // the support gesture quiet until the simulation sends the weapon clip.
+    strike:skillId&&!work?fighting:undefined,
     implement:workingGear(game,work,frame?.tool),prop:frame?.tool,serve:work==='serve'&&menuItem(frame.tool)?serveDish:null,gather:work,reach:(work||classId==='dancer')&&reach!=null?reach/scale:reach,bank:(bank||0)/scale,kite:p.action?.kite,
     wind:p.action?.type==='wau'&&p.action.obj?game.wau?.wind(p.action.obj):undefined,vehicle,dodge,fishing:frame?.fish,channels:work?frame?.ch:null,caught:frame?.fish?.id,bend:frame?.ch?.bend,hurt:hurtOf(p),...pose};
   if(game.sharedIsland?.myEmote){

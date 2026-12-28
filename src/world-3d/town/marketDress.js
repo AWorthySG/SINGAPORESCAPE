@@ -111,9 +111,6 @@ export function trimCoat(m,s){
         for(const d of sides)m.ellipsoid(.091*d,0,0,.11,.07,.057,gold,9,4);
         bead(m,0,0,.019,.066,0xf4b321);
       },1,0,.49);break;
-    case 'town_kampong_rahim':
-      bag(m,-.381,.337,.19,red,steel);
-      m.block(-.382,.448,.187,.144,.066,.047,ink,.014);break;
     case 'town_chinatown_xiu':case 'town_chinatown_jia_min':
       for(let j=0;j<3;j++)m.rod(-.084,.37+.105*j,.431,.084,.37+.105*j,.431,.013,gold,5);
       break;

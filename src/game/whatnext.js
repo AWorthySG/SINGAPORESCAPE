@@ -587,7 +587,7 @@ export function fightTarget(game) {
   for (const n of game.npcs) {
     const index = regions.get(n.def.zone)?.get(n.npcId);
     if (index == null || index > priority) continue;
-    if (!n.alive || !n.attackable || n.temporary || n.rqFoe || n.loreGuard || n.wave || n.def.boss || n.def.fixed || n.champion || n.ally) continue;
+    if (!n.alive || !n.attackable || n.temporary || n.rqFoe || n.loreGuard || n.wave || n.def.boss || n.def.fixed || n.ally) continue;
     const d = dist(n, p);
     if (index < priority || d < distance) {
       best = n;
@@ -652,7 +652,7 @@ export function runGoal(game, goal) {
       const p = game.playerTile();
       let nearest = null;
       for (const n of game.npcs) {
-        if (n.npcId !== 'rat' || !n.alive || n.champion || n.temporary || game.world.zoneAt(n.x, n.y)?.wilderness) continue;
+        if (n.npcId !== 'rat' || !n.alive || n.temporary || game.world.zoneAt(n.x, n.y)?.wilderness) continue;
         if (!nearest || dist(n, p) < dist(nearest, p)) nearest = n;
       }
       return nearest ? game.goToNpc(nearest) : false;

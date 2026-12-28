@@ -59,7 +59,7 @@ export class Portrait {
       eye:[(.5-x)*width/focal,(y-.5)*height/focal/c+6*s,6*c],
       right:[1,0,0],up:[0,c,-s],forward:[0,-s,-c]};
     const m=this.mesh;
-    const p={x:0,z:0,classId,kit,time,walk,skillId,yaw,tool:CLASS_BY_ID[classId]?.weapon,
+    const p={x:0,z:0,classId,kit,time,walk,skillId,yaw,strike:frame?frame.kind==='combat':undefined,tool:CLASS_BY_ID[classId]?.weapon,
       ...contactPose(frame?.u||0,frame?.hits,skillId)};
     m.reset();
     if(podium)base(m,classId,cab);
@@ -126,7 +126,7 @@ export function stage(view,ctx,mode,a,frame,now,w,h) {
     const zoom=Math.min(.371,w/h*.115)*(ride?.82:1);
     const unit=zoom*h,offset=(a.targetX-a.x)/unit;
     const lane={offset,hurt:a.hurt,mark:a.mark,neighbours:a.targets.map(t=>(t-a.x)/unit)};
-    const {kind,magic}=active&&a.inReach&&!actor.calm?arenaVolley(classId,cls.weapon,pose.skillId):{};
+    const {kind,magic}=frame.kind==='combat'&&a.inReach&&!actor.calm?arenaVolley(classId,cls.weapon,pose.skillId):{};
     return view.portrait(ctx,{...pose,x:a.x/w,y:a.y/h,yaw:1.326*(actor.fx||1),zoom,podium:false,
       tilt:.134,range:a.inReach?Math.abs(offset)/Math.sin(1.326):0,lane,
       shot:kind?{kind,color:magic?.color,form:magic?.form,element:magic?.el}:null});

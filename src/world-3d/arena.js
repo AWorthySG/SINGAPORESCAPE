@@ -83,7 +83,7 @@ function actorPose(frame,i,at) {
   const dodge=!calm&&f.dodgeUntil>now?sat(1-(f.dodgeUntil-now)/350):0;
   const time=(now%100000)/1000+i*.59;
   return {x,z,yaw,classId:f.cls,walk:f.hp?a.gait.move||0:0,travel:(a.travel3d||0),
-    time,pace:(a.gait.phase||0)*Math.PI,hurt:f.hp?0:1,dodge,skillId:play?.id,...strike};
+    time,pace:(a.gait.phase||0)*Math.PI,hurt:f.hp?0:1,dodge,skillId:play?.id,strike:play?.strike,...strike};
 }
 
 export function launches(m,frame,at,poses) {

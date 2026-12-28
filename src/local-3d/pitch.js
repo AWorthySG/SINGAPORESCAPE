@@ -118,7 +118,7 @@ function playback(seat,cast,swings,now){
   const elapsed=now-cast.start,until=cast.hit-cast.start;
   const t=elapsed<until?contact*unit(elapsed/until):
     contact+(1-contact)*unit((now-cast.hit)/(cast.end-cast.hit||1));
-  const clip={id:skill.id,progress:t,...contactPose(t,hits,skill.id)};
+  const clip={id:skill.id,progress:t,strike:cast.attack,...contactPose(t,hits,skill.id)};
   if(cast.projectile)clip.shot={
     at:cast.hit,volley:arenaVolley(cls,weapon,skill.id,seat.spell),dual:hits?.length>1,
     first:hits?.indexOf(contact)>0?1:0,

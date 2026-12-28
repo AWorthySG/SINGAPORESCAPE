@@ -5,7 +5,7 @@ import { leaves } from './headwear.js';
 
 const pine=0x1d5d4a, cord=0xd18045, wine=0xa41b3b, teal=0x49e6d4;
 function shaft(m,long,i,p) {
-  const tip=(long?.74:.657)-.067*Math.abs(i);
+  const tip=(long?.894:.793)-.039*Math.abs(i);
   const colour=p?.gem||(long?0xaee348:0xef5a29);
   m.rod(0,0,0,0,tip-.3,0,.012,pearl,5);
   const a=tip-.3;
@@ -71,10 +71,10 @@ export function quiverRack(m,p){
 export function backQuiver(m,id,{stride=0,release=0,time,walk},p,overCape=false) {
   const long=id==='ranger';
   const sway=Math.sin(time*5.7)*walk*.021;
-  m.group(0,.649,overCape?-.617:-.493,0,()=>{
+  m.group(long?-.059:-.041,.699,overCape?-.617:-.493,0,()=>{
     rigid(m,'quiver/'+(p?.id||id),part=>p?arrowCase(part,p):casework(part,long));
     arrows(m,id,long,p,walk,release,time,sway);
-  },1,-.138+sway,.723-.044*stride+.051*release);
+  },1,-.092+sway,(long?.785:.864)-.044*stride+.051*release);
 }
 export function satchel(m,x,y,z,w,h,cloth,piping,base=leather) {
   m.block(x,y,z,w,h,.109,base,.025);

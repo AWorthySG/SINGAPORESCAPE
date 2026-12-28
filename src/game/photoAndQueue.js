@@ -69,7 +69,7 @@ function crowdInFrame(game, target) {
   for (const n of game.nearbyNpcs()) {
     if (n === target || !foeAlive(n) || !n.attackable || n.ally || distance(n, target) > WIDE_RANGE) continue;
     // Preview the group without reserving aggro in the real splash resolver.
-    if (n.target !== game.player && (n.def.fixed || n.def.boss || n.champion || game._farAbove?.(n))) continue;
+    if (n.target !== game.player && (n.def.fixed || n.def.boss || game._farAbove?.(n))) continue;
     if (++extras === 2) return true;
   }
   return false;

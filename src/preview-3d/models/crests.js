@@ -55,7 +55,7 @@ export function ridge(m,id) {
   if(maroon)for(const d of sides)bead(m,d*.379,1.291,.156,.051,gold);
 }
 export function headband(m,id) {
-  const corsair=id==='corsair',paladin=id==='paladin',warm=id==='berserker';
+  const paladin=id==='paladin',warm=id==='berserker';
   if(warm){
     stroke(m,[[0,1.299,.378],[0,1.476,.293],[0,1.591,.139],[0,1.603,-.021]],.041,brass,7);
     for(const d of sides)stroke(m,[[.036*d,1.309,.383],[.034*d,1.488,.304],[.021*d,1.583,.169]],.009,gold,6);
@@ -68,14 +68,6 @@ export function headband(m,id) {
       const q=i=>[.057*Math.sin(i*1.571+.785),.057*Math.cos(i*1.571+.785),.036];
       for(let i=0;i<4;i++)m.tri(q(i),q(i+1),[0,0,.068],i===3?pearl:i===0?gleam:i===1?0xffaa21:0xffdd62);
     },1,0,Math.PI*.25);
-  }
-  if(corsair) {
-    for(let j=-1;j<=2;j++){
-      const s=j*.026;
-      m.curve([[.298,1.446,.054,.018,0x075665],[.332,1.612+s,.043,.043,j%2?0x0eafb3:0x6defd4],
-        [.463,1.72+s,.015,.055,0x119ea7],[.613,1.711+s,0,.036,0x037689],[.712,1.633+s,-.014,.003]],8);
-    }
-    m.rod(.3,1.468,.084,.408,1.682,.061,.01,gleam,6);
   }
 }
 

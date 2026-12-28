@@ -91,8 +91,8 @@ export function mapTrainingTarget(game) {
   let best, closest = Infinity, ready = false;
   for (const n of game.npcs) {
     if (!ids.has(n.npcId) || n.temporary || n.wave || n.ally || n.def.boss || n.def.fixed || n.rqFoe || n.loreGuard) continue;
-    // Prefer an ordinary live pack over a champion or an empty spawn.
-    const ordinary = n.alive && !n.champion;
+    // Prefer a living pack over an empty spawn.
+    const ordinary = n.alive;
     if (ready && !ordinary) continue;
     const x = n.spawnX, y = n.spawnY;
     const distance = chebyshev(game.player.x, game.player.y, x, y);

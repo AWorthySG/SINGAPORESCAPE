@@ -58,6 +58,16 @@ export function implementInHand(m,id,p) {
 
 export function otherTool(m,id) {
   switch (id) {
+    case 'civil_servant':
+      // A file with a tab, memo paper, a signed bottom line and a clip.
+      m.block(0,.119,0,.303,.372,.041,0xce863d,.013);
+      m.block(-.066,.3,0,.138,.054,.036,0xf7b655,.007);
+      m.block(0,.12,.021,.267,.337,.017,pearl,.005);
+      m.block(0,.265,.046,.108,.046,.018,steel,.01);
+      m.box(-.035,.191,.035,.128,.018,.006,ink);
+      for(let i=0;i<4;i++)m.box(-.003,.148-i*.032,.035,.194,.008,.007,steel);
+      m.curve([[-.082,.019,.034,.008,ink],[-.044,.042,.034,.008],[-.031,.012,.034,.008],[.027,.027,.034,.008]],5);
+      return;
     case 'hawker':
       handle(m,.351,steel,.028);
       m.block(0,.413,0,.16,.177,.03,silver,.012);

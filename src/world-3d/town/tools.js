@@ -3,12 +3,16 @@ import { finish, surface } from '../../preview-3d/surfaces.js';
 import { flower, leaves } from '../../preview-3d/models/headwear.js';
 import {speciality} from './streetVendors.js';
 import {brassKey} from './counter.js';
+import { encounterProp } from './meeting.js';
 import { keepsake } from './keepsakes.js';
 import { guardWeapon } from './guard.js';
 
 const leaf=0x66b440,sky=0x2393c0,red=0xd63445,wood=0xc68647;
 export function tool(m,s) {
-  if(speciality(m,s)||keepsake(m,s))return;
+  if(s.trade==='lantern'){
+    m.group(0,-.313,0,0,()=>keepsake(m,s));return;
+  }
+  if(encounterProp(m,s)||speciality(m,s)||keepsake(m,s))return;
   const {trade:k,cloth:c,trim}=s;
   const stick=(a,b,col=leather,r=.027)=>m.rod(0,a,0,0,b,0,r,col,7);
   if (k==='greeting'||k==='fists'||k==='salute'||k==='blessing') return;
@@ -41,13 +45,15 @@ export function tool(m,s) {
       m.box(0,.168,0,.191,.062,.043,ink);
     } else m.ellipsoid(0,.56,0,.069,.102,.061,leather,7,4);
   } else if (['bell','staff','torch','lamp','lantern','spray'].includes(k)) {
-    if(k!=='staff')stick(-.107,.274,brass);
+    if(k!=='staff'&&k!=='bell')stick(-.107,.274,brass);
     if (k==='bell') {
-      m.frustum(0,.307,0,.091,.02,.092,gleam,10);
-      m.frustum(0,.226,0,.126,.081,.108,gold,12);
-      m.frustum(0,.169,0,.144,.117,.041,brass,12);
-      m.frustum(0,.138,0,.151,.151,.023,gold,12);
-      bead(m,0,.116,.073,.046,leather);
+      stick(-.149,.086);
+      bead(m,0,.113,0,.042,brass);
+      surface(m,finish.bronze,()=>m.lathe([[-.229,.108,.108,0x512325],[-.301,.128,.128,brass],
+        [-.289,.148,.148,gold],[-.274,.149,.149,gleam],[-.263,.132,.132,brass],
+        [-.218,.094,.094,gold],[-.154,.081,.081,gold],[-.117,.056,.056,gleam],[-.113,.026,.026,brass]],16,true));
+      m.rod(0,-.172,0,0,-.289,.025,.012,brass);
+      bead(m,0,-.303,.025,.037,leather);
     } else if (k==='staff') {
       surface(m,finish.wood,()=>m.lathe([[-.449,.021,.021,leather],[-.404,.037,.037,wood],
         [-.34,.034,.034,leather],[-.108,.029,.029,wood],[-.074,.042,.042,leather],
@@ -107,27 +113,16 @@ export function tool(m,s) {
       if (k==='trowel') m.tri([-.092,.443,0],[0,.544,0],[.092,.443,0],steel);
       else for (let i=-1;i<=1;i++) m.box(i*.047,.379,.016,.019,.102,.011,ink);
     }
-  } else if (k==='tarik') {
-    m.frustum(0,.123,0,.113,.137,.236,silver,11);
-    loop(m,.137,.112,0,.073,.089,.021,steel,9);
-    m.frustum(0,.245,0,.118,.118,.016,brass,11);
   } else if (k==='bag') {
     if(s.id==='shopkeeper'){
       loop(m,0,.014,0,.074,.098,.016,leather,10);
       m.group(0,-.054,0,0,()=>{
         m.block(0,-.052,0,.159,.24,.032,brass,.014);
-        m.block(0,-.057,.012,.146,.219,.029,0xffd699,.014);
+        m.block(0,-.057,.012,.146,.219,.029,0xf6ac4e,.011);
+        m.rod(-.052,-.088,.026,.047,-.088,.026,.008,leather,4);
+        m.rod(-.05,-.047,.026,.037,-.047,.026,.008,brass,4);
         bead(m,0,.022,.024,.022,leather);
       },1,0,.286);
-      return;
-    }
-    if(s.id==='town_transit_arun'){
-      loop(m,0,0,0,.071,.102,.014,silver,10);
-      m.frustum(0,-.219,0,.16,.041,.233,0xf4ebc4,8);
-      m.frustum(0,-.263,0,.173,.119,.121,0xfaac27,8);
-      m.frustum(0,-.327,0,.174,.177,.022,pearl,8);
-      m.rod(.034,-.234,.082,.094,-.067,.019,.012,red,5);
-      bead(m,0,-.102,0,.043,ink);
       return;
     }
     loop(m,0,.009,0,.084,.111,.019,leather,9);

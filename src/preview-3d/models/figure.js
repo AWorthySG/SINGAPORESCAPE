@@ -11,7 +11,8 @@ export const sides=[-1,1], tau=Math.PI*2;
 // roster on a phone must not retain 57 highly detailed outfits in RAM.
 const parts=new Map();
 let floats=0;
-export function rigid(m,key,draw) {
+export function rigid(m,key,draw,detail=0) {
+  if(detail)key+='/lod/'+detail;
   // Lair colours belong to the whole animal, including cached heads,
   // armour and wings. Never reuse a different species' painted parts.
   if(m.paint) key+='/wash/'+m.paint.id;
@@ -19,6 +20,7 @@ export function rigid(m,key,draw) {
   let data=parts.get(key);
   if (!data) {
     const part=new Mesh();
+    if(detail)part.coarse=detail;
     part.paint=m.paint;
     part.material=m.material;part.swatches=m.swatches;
     draw(part);
@@ -87,11 +89,19 @@ export function boots(m,stride,walking,bare=false,draw=null) {
     const roll=front?0:stance?.heel||0;
     const kick=front&&stance?.kick;
     const drive=kick?.drive||0,chamber=kick?.chamber||0;
-    const z=d*(.035*(1-Math.abs(stride))*(1-(stance?.z?1:0))+stride*.181)*(1-(kick?.balance||0))+(stance?.z||0)*(front?1:-.664)+.046+.184*chamber+.577*drive;
-    const step=gait+(front?stance?.raise||0:roll*.115)+.147*chamber+.32*drive;
-    const pitch=-.34*phase*stride*d+roll+.403*chamber-1.201*drive;
+    const place=front?stance?.z||0:-(stance?.rearZ??((stance?.z||0)*.664));
+    // Rock the trailing boot around its toe. Neither a lunge nor the
+    // follow-through translates the planted sole.
+    const moved=front?stance?.frontWidth:stance?.backWidth;
+    const lift=front?stance?.raise:stance?.backLift;
+    const idle=moved!=null?1-moved:stance?.z?0:1;
+    const toe=front?stance?.toe||0:0;
+    const z=d*(.035*(1-Math.abs(stride))*idle+stride*.181)*(1-(kick?.balance||0))+
+      place+.046+.184*chamber+.577*drive+.151*(1-Math.cos(roll))+.062*Math.sin(roll);
+    const step=gait+(lift||0)+.134*Math.sin(roll)+.147*chamber+.32*drive;
+    const pitch=-.34*phase*stride*d+roll+(front?stance?.frontPitch||0:0)+.403*chamber-1.201*drive;
     const soft=!bare&&!m.attire?.footwear&&!m.attire?.greaves&&m.sleeve&&m.sleeve.id!=='fisher';
-    const x=d*((soft?.137:.166)+(stance?.wide||0)-.097*drive);
+    const x=d*((soft?.137:.166)+ (stance?.wide||0)*(moved??1)-.097*drive);
     if(kick&&kick.lift>.006) {
       const hip=[.129*d-.097*d*kick.balance,.216,.063];
       const knee=[.148*d-.077*d*drive,.183+.207*chamber+.172*drive,.113+.196*chamber+.243*drive];
@@ -103,16 +113,18 @@ export function boots(m,stride,walking,bare=false,draw=null) {
       // The little oval feet tuck under the body at rest. Only expose a
       // rounded ankle as the foot reaches out for a step or a lunge.
       surface(m,enamel.ivory,()=>m.sweep([
-        [d*.084,.247,.014,.056,0xf7be81],[d*.094,.182+step*.62,z*.48,.059,0xf9ce93],
+        [d*.084+(stance?.hipX||0),.247,.014+(stance?.hipZ||0),.063,0xf7be81],
+        [d*.094+(stance?.hipX||0)*.57,.182+step*.62,z*.48+.63*(stance?.hipZ||0),.061,0xf9ce93],
         [x*.93,.109+step,z-.018,.046,0xffedc2],[x,.067+step,z,.041]],10,true));
     }else{
       // Keep a continuous line from hip to boot through a deep lunge.
       const trouser=bare?skin:m.attire?.greaves?.shadow??m.sleeve?.shadow??ink;
       const knee=.039+z*.42+.044*phase;
-      m.sweep([[d*.141,.318,0,.105,trouser],[d*.153,.251+step*.64,knee,.098,trouser],
+      m.sweep([[d*.141+(stance?.hipX||0),.318,stance?.hipZ||0,.105,trouser],
+        [d*.153+(stance?.hipX||0)*.59,.251+step*.64,knee+.6*(stance?.hipZ||0),.098,trouser],
         [x,.174+step,z-.021,.084,trouser],[x,.098+step,z-.034,.074]],10);
     }
-    m.group(x,.088+step,z,d*(.111+pivot),()=>{
+    m.group(x,.088+step,z,d*(.111+pivot+toe),()=>{
       if(draw&&!bare)return draw(d);
       m.ellipsoid(0,-.026,0,.132,.06,.172,bare?0xca8959:ink,12,6);
       m.ellipsoid(0,.007,.004,.129,.081,.168,bare?skin:0xa65538,12,6);

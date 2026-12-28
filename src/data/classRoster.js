@@ -23,7 +23,7 @@ export const CLASSES = [
   { id: 'archer', name: 'Archer', weapon: 'shortbow', style: 'ranged', desc: 'Fire volleys with a shortbow. Each volley sends an extra arrow at up to two nearby foes. Use Eagle Eye to fire faster.' },
   { id: 'ranger', name: 'Ranger', weapon: 'longbow', style: 'ranged', desc: 'Line up enemies so longbow shots pierce the foes behind your target. Use Steady Aim, then Focused Draw just before you fire.' },
   { id: 'pistoler', name: 'Pistoler', weapon: 'pistol', style: 'ranged', desc: 'Fire both pistols from one stack of pistol rounds. Use Fan the Hammer for rapid fire and Dive Roll to dodge while shooting.' },
-  { id: 'sniper', name: 'Sniper', weapon: 'rifle', style: 'ranged', desc: 'Line up enemies behind your target and use Hold Breath before firing. Load rifle rounds for extra damage at long range.' },
+  { id: 'sniper', name: 'Sniper', weapon: 'rifle', style: 'ranged', desc: 'Line up enemies behind your target and use Hold Your Breath before firing. Load rifle rounds for extra damage at long range.' },
   { id: 'ninja', name: 'Ninja', weapon: 'shuriken', style: 'ranged', desc: 'Hurl two ricocheting shuriken, mirror your strikes with a shadow and vanish into explosive smoke. No ammo or shields.' },
   // Magic
   { id: 'wizard', name: 'Wizard', weapon: 'staff', style: 'magic', desc: 'Burst a rune under up to four foes at once and stun your target with Meteor. Elemental staves supply their own runes.' },

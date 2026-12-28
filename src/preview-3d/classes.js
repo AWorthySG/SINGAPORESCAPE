@@ -36,13 +36,13 @@ const practice={
 function job({id,name,style,weapon,desc}) {
   const skills=[...abilitiesFor(style,id),CLASS_TECHNIQUES[id]].map((a,index)=>{
     const timing=abilityTiming(a);
-    const description=practiceText[a.id]||a.desc.replaceAll('tiles','metres').replaceAll(' tile',' metre');
-    return {...a, desc:description, slot:index+1, costSP:timing.sp, cooldown:timing.cdMs/1000,
+    const fieldDesc=a.desc.replaceAll('tiles','metres').replaceAll(' tile',' metre');
+    return {...a, fieldDesc, desc:practiceText[a.id]||fieldDesc, slot:index+1, costSP:timing.sp, cooldown:timing.cdMs/1000,
       cast:timing.castMs/1000, code:a.alternate?'T':a.key, attack:a.kind==='attack'?a:a.strike};
   });
   const [range,damage,seconds]=practice[id];
   return {id,name,style,weapon,range,damage,seconds,skills,
-    desc:(JOB_KITS[id]?.summary||desc).replaceAll('tiles','metres'),
+    desc:(JOB_KITS[id]?.summary||desc).replaceAll('tiles','metres').replaceAll(' tile',' metre'),
     ride:skills.find(a=>a.ride)?.ride};
 }
 export const ROSTER=CLASSES.map(job);

@@ -1,3 +1,4 @@
+import { sunHelmet,neckerchief,streetPlan } from './models/districtGuide.js';
 import { slipper } from './models/mascot.js';
 import { mitten } from './models/hands.js';
 import { finish, surface, tailoring } from './surfaces.js';
@@ -9,6 +10,7 @@ import {haunch,hoof} from '../world-3d/creatures/detail.js';
 import {iris,lock} from '../world-3d/creatures/shapes.js';
 import { mount } from './models/contact.js';
 import { greeting, greetingPose, signal } from './models/greeting.js';
+import { transfer } from './models/footwork.js';
 import { fightingStance } from './models/stance.js';
 import { sleeveStyle } from './models/sleeves.js';
 import { shoe } from './models/shoes.js';
@@ -19,7 +21,7 @@ import { costume } from './models/costume.js';
 import { work } from './models/work.js';
 import { wardrobes } from './models/wardrobe.js';
 import { CLASS_BY_ID } from '../data/classRoster.js';
-import { ABILITY_BY_ID } from '../data/abilities.js';
+import { abilityForClass } from '../data/abilities.js';
 export { releasePoint } from './classPoses.js';
 
 const red=0xcb3044, coral=0xfa4c46, pine=0x224c3d, leaf=0x659d36, lime=0xb7d44a;
@@ -39,7 +41,13 @@ function dressedHero(m,p) {
   const { time = 0, walk = 0, swing = 0, hurt = 0, dodge = 0, skillId } = p;
   const id = Object.hasOwn(wardrobes,p.classId) ? p.classId : p.tool==='bow' || p.tool==='shortbow' ? 'archer' : 'swordsman';
   const axe = p.tool==='axe'||p.gather==='woodcut', melee = axe || !!p.gather || (CLASS_BY_ID[id]?.style||'melee')==='melee';
-  const skill=ABILITY_BY_ID[skillId];
+  const skill=abilityForClass(skillId,id);
+  // Duel, raid and practice rules can assign a hit to an otherwise
+  // preparatory move (e.g. the Ranger's draw). The simulation owns that
+  // choice. Never spawn an extra strike or round from the pose.
+  const strike=p.strike??(!skill||skill.kind==='attack'||!!skill.strike);
+  const support=!!skill&&!strike;
+  const counter=!!skill&&strike&&skill.kind!=='attack';
   const pace = p.pace??time * 13, stride = p.obstacle?.step??Math.sin(pace) * walk;
   const tuck = Math.sin(dodge * Math.PI);
   const ready = ease(swing,0,.28)-ease(swing,.28,.53);
@@ -55,43 +63,47 @@ function dressedHero(m,p) {
   const defence = skill && (skill.kind==='heal' || skill.kind==='guard');
   const power = skill?.key==='B' || skillId==='assassinate';
   const side = (p.hand??p.hitIndex) % 2 && p.kit?.dual!==false ? 1 : -1;
-  const stance=m.stance=fightingStance(p.kit?.grip||id,p,skill,side,melee,ready,release,tuck,stride);
-  const turn=stance?.turn||0;
+  const stance=m.stance=fightingStance(p.kit?.grip||id,p,ready,release,tuck,stride);
+  const flow=transfer(p.kit?.grip||id,p,skill,side,stance,tuck);
+  const turn=stance?.turn||0,look=flow?.look||0;
   const fishing=p.gather?.startsWith('fish_');
-  const lunge = stance?.kick||fishing?0:melee && !defence && !p.obstacle ? release * (power ? .16 : .087) : 0;
+  const lunge = flow||stance?.kick||fishing?0:melee && !defence && !p.obstacle ? release * (power ? .16 : .087) : 0;
   // Keep the sight line fixed while the trigger breaks. A crouch translates
   // both the eye and stock, and the boots stay planted through the recoil.
   const dip = skillId==='ghillie' ? .11 : skillId==='dive_roll' ? .1 :
     skillId==='pistoler_technique' || skillId==='vanish' ? .135 :
     skillId==='camouflage' || defence ? .071 : 0;
-  const settle=(1-active)*(1-walk)*(1-tuck);
+  const settle=(1-(flow?.open??active))*(1-walk)*(1-tuck);
   const breath=settle*Math.sin(time*2.42);
-  const shift=.012*settle*Math.sin(time*1.21)-.026*stride*(1-active);
-  const bob = fishing?-.036*(p.channels?.crouch||0)+.39*(p.channels?.squash||0):(.011*breath + .047*stride*stride*(1-active))
-    - .44 * lunge - dip * active - (stance?.bend||0);
-  const lean = .045 * walk * (1-active) + .72 * lunge - .102 * hurt-.108*(stance?.kick?.drive||0);
+  const shift=(flow?.x||0)+.012*settle*Math.sin(time*1.21)-.026*stride*(1-active);
+  const bob = fishing?-.036*(p.channels?.crouch||0)+.39*(p.channels?.squash||0):(.011*breath + .047*stride*stride*(1-active))+(flow?.y||0)
+    - .44 * lunge - dip * (flow?.open??active) - (stance?.bend||0);
+  const lean = .045 * walk * (1-active) + .72 * lunge - .102 * hurt+(flow?.lean??(-.108*(stance?.kick?.drive||0)));
   const slip = skillId==='shadow_step' ? .24*side*ready : skillId==='vanish' ? -.16*side*ready : 0;
   // Dive Roll turns once between its two releases. Both revolvers are level
   // at the shot beats, even as the swing clock wraps to the other hand.
-  const dive = skillId==='dive_roll' ? ease((p.hitIndex||0)+swing,.53,1.53) : 0;
+  // A single contact (one pistol or simultaneous shots) has no second
+  // swing. Finish the roll on this clip, with both feet under the body.
+  const dive = skillId!=='dive_roll' ? 0 : support ? ease(swing,.056,.941) :
+    p.hitCount>1 ? ease((p.hitIndex||0)+swing,.53,1.53) : ease(swing,.538,.984);
   const roll = skillId==='disengage' ? -.2*ready : dive*tau;
   // Roll about the middle of the body, keeping the boots on the ground
   // at both ends. The weapon and cape travel with their own hand and collar.
-  m.group(slip, .785 + (gesture?.jump||0) + .14 * tuck + .189*Math.sin(dive*Math.PI), lunge - .066 * hurt, 0, () => {
+  m.group(0, .785 + (gesture?.jump||0) + .14 * tuck + .189*Math.sin(dive*Math.PI), lunge, 0, () => {
     m.group(0, -.785, 0, 0, () => {
       boots(m, stride, p.obstacle?.foot??Math.cos(pace)*walk,p.kit?.costume===3,
         side=>shoe(m,side,p.kit?.outfit||id,p.kit?.costume));
-      m.group(stance?.kick?-.097*stance.lead*stance.kick.balance:shift,bob,-(stance?.trail||0),0,()=>{
-        smile(m, hurt);
-        m.group(0,0,0,turn,()=>costume(m,id,time,walk,p.kit,{turn,stride,release,tuck}));
+      m.group(shift+slip,bob,(flow?.z||0)-.066*hurt-(stance?.trail||0),0,()=>{
+        m.group(0,0,0,look,()=>smile(m, hurt));
+        m.group(0,0,0,turn,()=>costume(m,id,time,walk,p.kit,{turn,look,stride,release,tuck,drag:flow?.drag||0}));
         if(gesture)return greeting(m,p.emote,p.reaction,p.kit?.trim||wardrobes[p.kit?.outfit||id][2]);
         const hands=p.gather&&!axe?work:wield;
         const kit=p.gather?null:p.kit;
         const grip=kit?.grip||id;
-        hands(m, {id:grip, kit, time, skill:skillId, trails:p.trails!==false, t:swing, ready, release, active, stride, tuck,
+        hands(m, {id:grip, kit, time, flow, recovery:skill?.motion, support, counter, skill:skillId, trails:p.trails!==false, t:swing, ready, release, active, stride, tuck,
           work:p.gather,channels:p.channels,fishing:p.fishing,implement:p.implement,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:fishing?(p.bank||0)-bob:p.bank,
           side, both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[kit?.outfit||id][2]});
-      }, 1, lean+.006*breath+(gesture?.nod||0), -(.037 * stride+(p.corner||0)) * (1-active)+(gesture?.tilt||0));
+      }, 1, lean+.006*breath+(gesture?.nod||0), -(.037 * stride+(p.corner||0)) * (1-active)+(gesture?.tilt||0)+(flow?.bank||0));
     });
   }, 1, tau * ease(dodge, 0, 1), roll);
 }
@@ -106,41 +118,16 @@ export function guide(m, { time = 0, walk = 0, hurt = 0 } = {}) {
   }
   m.group(0, .018 * Math.sin(time * 2.9), 0, .068 * Math.sin(time * 1.7), () => {
     smile(m,hurt,1);
-    m.group(0,1.374,-.031,0,()=>{
-      rings(m, [[-.048,.281,.279,leather],[-.039,.549,.44,brass],[-.011,.551,.45,gold],
-        [.014,.537,.448,glint],[.047,.353,.341,leaf],[.096,.333,.321,gold],[.174,.288,.266,0xefaa3b],
-        [.236,.183,.168,0xffd275],[.265,0,0]],24);
-      for(let j=-6;j<=6;j++) {
-        const a=j*.285;
-        m.group(0,0,0,a,()=>{
-          m.rod(-.013,.023,.39,.019,.029,.397,.007,0xffdf9b,5);
-          m.rod(-.038,.117,.302,.015,.124,.302,.005,0xffe097,5);
-        });
-      }
-    },1,-.018,.096);
-    rings(m, [[.701,.366,.351,leaf,0,.104],[.748,.393,.372,leaf,0,.116],[.788,.399,.371,lime,0,.122],
-      [.821,.391,.371,leaf,0,.112],[.824,.345,.32,pine,0,.109]],28);
-    for (const d of sides) {
-      m.group(.067 * d, .519, .377, 0, () => m.ellipsoid(0, 0, 0, .042, .159, .046, leaf, 6, 4), 1, 0, d * .51);
-    }
-    m.ellipsoid(0, .64, .408, .083, .083, .086, leaf, 11, 6);
-    m.ellipsoid(-.023,.672,.473,.017,.026,.013,lime,7,4);
+    sunHelmet(m);
     const wave = .5 + .5 * Math.sin(time * 2.49);
+    neckerchief(m,wave,stride);
     const x=-.461-wave*.078,y=.67+.172*wave;
     m.curve([[-.328,.674,.038,.087,leaf],[-.449,.584+.071*wave,.071,.085,leaf],[x,y-.033,.131,.062,skin]],10);
     m.group(x,y,.143,.097,()=>mitten(m,-1,skin,cream,false,true),1.024,.06,2.91-.426*wave);
     m.curve([[.343,.674,.036,.094,leaf],[.466,.559,.136,.084,leaf],
       [.454,.61,.246,.063,skin]],10);
     m.group(.445,.628,.305,-.29,()=>mitten(m,1,skin,cream),1.096,.23,.12);
-    for (let i = 0; i < 3; i++) {
-      m.group(.308 + .12 * i, .757, .394, i % 2 ? -.47 : .47, () => {
-        m.box(0, 0, 0, .137, .301, .018, i % 2 ? 0xf2b75b : 0xffdc92);
-        m.box(0, .028 - .044 * (i % 2), .011, .125, .044, .009, 0xe99141);
-        m.box(0, .081, .011, .125, .022, .01, 0x9eb34d);
-        m.rod(-.067,-.15,.012,-.067,.15,.012,.006,leather,5);
-        m.rod(-.05,-.032,.018,.034,-.093,.018,.009,0x5caeae,5);
-      });
-    }
+    m.group(.479,.721,.397,-.38,()=>streetPlan(m),.947,-.089,.136+.058*wave);
   });
 }
 

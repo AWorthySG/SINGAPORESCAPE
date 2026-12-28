@@ -142,3 +142,20 @@ Keep moving and breakable elements outside a retained part.
 the normals and visible weak-point markers, before placing a related form
 in the scene. Never modify a cached mesh in place. A new encounter needs
 a distinct shape even in a neutral pose with the paint removed.
+
+## Mascots and townspeople
+
+A playable A-Worthling has one cream silhouette from crown to belly. Keep
+the arched, closed eyes, forehead cross, rosy cheeks, smiling mouth and
+little feet visible. Fit the uniform to that shape. For a new class, use
+the painting in `assets/creatures/hero` for the cut, trim and landmarks
+of the outfit. Read the costume from behind as well as from the front.
+
+Use the residents' own portrait references and trade tools. A guard keeps
+the same face and clothes when drawn into a raid. Give the supporting
+hand a job, particularly for a heavy load or a two-handed weapon.
+
+Contact time belongs to the simulation. In the local swing, the point of
+release is 0.53. Keep the feet under the load, move the body before the
+hand, then allow the equipment to settle. Place a projectile socket in
+the same transform as the moving muzzle, arrow or implement.

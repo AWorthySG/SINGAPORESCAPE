@@ -1,3 +1,4 @@
+import { classRecoveries } from './recoveries.js';
 import { PROFESSIONS } from './professions.js';
 import { neighbourhoodTechniqueId } from './neighbourhoodProfessions.js';
 import { JOB_KITS } from './jobs/index.js';
@@ -149,7 +150,7 @@ export const ABILITIES = [
 // Each job class has its own four skills, built from its weapon's character:
 // a basic attack (Z), a threshold buff
 // (X), a basic utility or defence move (C) and an area attack (B) or
-// a permanent vehicle passive. Second Wind (V) stays shared.
+// a permanent vehicle passive. Each class recovers on V with a shared cooldown.
 // Extra effects on top of the ones above:
 //   crit     the hit is always a critical (x2, or x4 on a mega crit)
 //   lifesteal share of the damage dealt healed back
@@ -188,7 +189,7 @@ const CLASS_ABILITIES = [
   { ...C, id: 'lay_on_hands', cls: 'paladin', mode: 'melee', name: 'Lay on Hands', icon: '🙌', cd: 30, kind: 'heal', healFrac: 0.3, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Restore 30% of your maximum life and strike your target.' },
   { ...B, id: 'divine_hammer', cls: 'paladin', mode: 'melee', name: 'Divine Hammer', icon: '🔨', dmgMul: 4, guaranteed: true, lifesteal: 0.5, stun: 2, desc: 'Stun the main target for 2.4s. Heal for half the damage you deal to it.' },
   // Knight: longswords. The wall: builds most when struck.
-  { ...Z, id: 'lance_thrust', cls: 'knight', mode: 'melee', name: 'Lance Thrust', icon: '🛡️', dmgMul: 1.68, guaranteed: true, desc: 'Thrust at a single enemy from anywhere within sword reach.' },
+  { ...Z, id: 'lance_thrust', cls: 'knight', mode: 'melee', name: 'Longsword Thrust', icon: '🛡️', dmgMul: 1.68, guaranteed: true, desc: 'Thrust your longsword past the shield. This single-target attack cannot miss.' },
   { ...BF, id: 'shield_wall', cls: 'knight', mode: 'melee', name: 'Shield Wall', icon: '🛡️', buff: { reduce: 0.4, dmg: 0.23, thorns: 0.58 }, strike: { dmgMul: 1.5, guaranteed: true, stun: 2 }, desc: 'Stun the enemy for 2.4s. For 9s, deal 23% more damage, take 40% less and reflect 58% of each incoming hit before the reduction.' },
   { ...C, id: 'hold_fast', cls: 'knight', mode: 'melee', name: 'Hold Fast', icon: '🏰', cd: 11, kind: 'guard', guardTicks: 6, build: 5, counter: 0.52, desc: 'Take half damage for 3.6s. Reflect 52% of each hit’s damage before the reduction.' },
   { ...B, id: 'dragonbane', cls: 'knight', mode: 'melee', name: 'Dragonbane', icon: '🐉', dmgMul: 4.38, guaranteed: true, sunder: 0.15, desc: 'Break the main target’s armour for 6s. Your hits on it deal 15% more damage, or 22.5% more against Thick-hided bosses.' },
@@ -377,12 +378,26 @@ for (const skill of Object.values(ABILITY_BY_ID)) {
   else skill.postRollMult = postRollMult;
 }
 
+// Preserve shared action ids for hotkeys, saved cooldowns, combos and
+// remote animation cues. Compute the class description only once.
+const recoveries = classRecoveries(ABILITY_BY_ID.second_wind);
+const ribbonGuard = {
+  ...ABILITY_BY_ID.brace, name: 'Turning Guard',
+  desc: 'Redirect incoming blows with a turning step for 2.4 seconds. Take half damage and reflect 52% of each hit before the reduction.',
+};
+
+export function abilityForClass(id, cls) {
+  if (id === 'second_wind') return recoveries.get(cls) || ABILITY_BY_ID.second_wind;
+  if (id === 'brace' && cls === 'dancer') return ribbonGuard;
+  return ABILITY_BY_ID[id];
+}
+
 const SLOT_ORDER = ['Z', 'X', 'C', 'V', 'B'];
 /** The five abilities on the bar, in hotkey order: your class's own where it
  *  has one for that key, else the style's general one (players without a
- *  class, and the Dancer, use the general set). */
+ *  class use the general set). */
 export function abilitiesFor(mode, cls = null) {
   return SLOT_ORDER.map((k) => (k === 'B' && vehiclePassive(cls))
     || (cls && ABILITIES.find((a) => a.key === k && a.cls === cls && a.mode === mode))
-    || ABILITIES.find((a) => a.key === k && !a.cls && (!a.mode || a.mode === mode))).filter(Boolean);
+    || ABILITIES.find((a) => a.key === k && !a.cls && (!a.mode || a.mode === mode))).filter(Boolean).map(a => abilityForClass(a.id, cls));
 }

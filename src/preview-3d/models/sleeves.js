@@ -1,3 +1,5 @@
+import { shoulderPiece } from './pauldrons.js';
+import { pelt } from './sashes.js';
 import { onShoulder } from './fitMascot.js';
 import { mitten } from './hands.js';
 import { finish, surface, tailoring } from '../surfaces.js';
@@ -39,6 +41,7 @@ export function bend(shoulder,hand,d){
 
 function cap(m,p,d) {
   const {trim,shadow,cloth,cut,armour,practical}=p;
+  if(shoulderPiece(m,p,d))return;
   const x=.432*d;
   if(armour){
     m.group(x,.658,.032,0,()=>{
@@ -63,7 +66,7 @@ function cap(m,p,d) {
       [.504*d,.715,.15,.008,shadow],[.495*d,.625,.145,.003,shadow]],5);
   }
   if(cut==='fur'){
-    for(let j=-1;j<=1;j++)m.ellipsoid(x+.046*d,.714+j*.01,.087*j,.081,.088,.068,0xffdda3,8,5);
+    pelt(m,x,d);
   }else if(p.ceremonial){
     m.group(x,.718,.045,0,()=>m.lathe([[-.061,.111,.123,shadow],[-.046,.138,.154,trim],
       [-.022,.145,.16,shadow],[.011,.136,.153,cloth],[.057,.101,.116,trim],[.077,.069,.076]],16,true),1,0,-d*.23);

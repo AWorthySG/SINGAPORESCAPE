@@ -167,7 +167,7 @@ const fixed={
   mrt_controller:signal,property_agent:sign,wildlife_rescuer:net,carpark_attendant:tickets,firefighter:nozzle,
 };
 export function civic(m,id,p,k,active,slot){
-  if(id==='unemployed')return cover(m,p,['C','B','T'].includes(slot)?active:0);
+  if(id==='unemployed')return cover(m,p,['C','B','T','V'].includes(slot)?active:0);
   if(id==='queue_marshal')return stanchion(m,p,k);
   rigid(m,'civic:'+id+':'+p.id,m=>fixed[id](m,p));
 }

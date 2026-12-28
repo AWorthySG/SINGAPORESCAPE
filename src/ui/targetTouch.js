@@ -81,7 +81,7 @@ function describe({ kind, ref }) {
   if (ref.raidWatch) return [ref.name, (ref.reinforcement ? 'Reinforcement' : 'Patrol') + ' · ' + hudNumber(Math.ceil(ref.hp)) + ' HP'];
   if (ref.siegeBuilding) return [ref.name, 'Building · ' + hudNumber(Math.ceil(ref.hp)) + ' HP'];
   if (!ref.attackable) return [ref.name, d.role === 'shop' ? 'Trade' : d.role === 'bank' ? 'Bank' : d.role === 'mark' ? 'Pickpocket' : 'Talk'];
-  const rank = d.boss || ref.worldBoss ? 'Boss · ' : ref.champion ? 'Champion · ' : '';
+  const rank = d.boss || ref.worldBoss ? 'Boss · ' : 'Monster · ';
   return [ref.name, rank + 'Lv ' + (d.level || 1) + ' · ' + hudNumber(Math.ceil(ref.hp)) + ' HP'];
 }
 

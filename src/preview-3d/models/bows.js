@@ -94,7 +94,10 @@ function bowFrame(m,long,tension,nock,string,pattern,arrowLength){
     const tip=limb(m,d,tension,p,long);
     m.rod(...tip,0,nock,string,.006,pearl,5);
   }
-  if(arrowLength>0){
+  if(arrowLength>0)arrow(m,nock,string,p,arrowLength);
+}
+export function arrow(m,nock,string,pattern,arrowLength){
+    const p=pattern||shortwood;
     const head=string+arrowLength;
     m.rod(0,nock,string,0,nock,head-.069,.012,leather,6);
     m.rod(0,nock,string,0,nock,string+.06,.015,p.edge,6);
@@ -104,5 +107,4 @@ function bowFrame(m,long,tension,nock,string,pattern,arrowLength){
       },1,0,j*Math.PI*2/3);
     });
     m.sweep([[0,nock,head-.137,.013,p.edge],[0,nock,head-.101,.038,silver],[0,nock,head,0]],5);
-  }
 }

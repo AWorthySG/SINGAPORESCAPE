@@ -9,6 +9,9 @@ import { listPorts,portTable } from './ports.js';
 import { ROSTER } from '../preview-3d/classes.js';
 import { wardrobes } from '../preview-3d/models/wardrobe.js';
 import { AWAKENINGS } from '../data/awakenings.js';
+import { RESIDENTS } from '../data/consequences.js';
+import { MORAL_EVENTS } from '../data/moralEvents.js';
+import { SETTLEMENT_RAIDS } from '../data/townRaids.js';
 import { NPCS } from '../data/npcs.js';
 import { ITEMS } from '../data/items.js';
 import { OBJECTS } from '../data/objects.js';
@@ -67,12 +70,14 @@ export function assemble(){
   // The single-file gallery embeds the compact portraits and overseas
   // pictures. The larger species sheets are only on the hosted gallery.
   const offline=typeof document!=='undefined'&&!!document.getElementById('album-art');
+  const settlements=new Map(SETTLEMENT_RAIDS.map(place=>[place.id,place]));
   for(const [id,d] of Object.entries(NPCS)){
     if(!speciesFor({npcId:id,def:d}))continue;
     const section=d.boss||d.worldBoss?'boss':d.attackable?'animal':'people';
     const group=section==='people'?human(d.role)||'Locals':d.summit?'Summit':d.monsoon?'Monsoon':d.parade?'Christmas':
       d.fieldParent?'Fieldwork':d.level>=10000?'Level 10,000+':d.level>=1000?'Level 1,000–9,999':d.level>=100?'Level 100–999':'Level 1–99';
-    const region=d.country||'Singapore';
+    const home=d.settlement?settlements.get(d.settlement):null;
+    const region=d.country||home?.country||'Singapore';
     const boss=section==='boss';
     const portrait=boss?'creatures/'+(region==='Singapore'?'boss-portraits':'overseas')+'/'+(d.fieldParent||id)+'.webp':null;
     // Only load a wildlife painting on request. The species sheet is
@@ -82,9 +87,24 @@ export function assemble(){
       (d.artFamily||d.family||id)+'.webp':null;
     const lineage=boss?d.fieldParent||id:animal?d.family||id:null;
     const place=boss&&region!=='Singapore'?region:group;
-    const keywords=[d.habitat,d.zone,region,group,d.ability?.name,...(boss?bossAnatomy(id,d):[])].filter(Boolean).join(' ');
-    add(section,id,d.name,place,d.examine,{def:d,keywords,level:d.level,portrait,reference,lineage,region});
+    const keywords=[d.habitat,d.zone,region,group,d.occupation,home?.name,d.ability?.name,...(boss?bossAnatomy(id,d):[])].filter(Boolean).join(' ');
+    add(section,id,d.name,place,d.examine,{def:d,keywords,level:d.level,portrait,reference,lineage,region,home:home?.name});
   }
+  // These guests do not have permanent spawn rows. A portrait still
+  // uses the same id as the actor who greets you on the street.
+  const guest=(id,name,group,examine,zone='Singapore')=>{
+    const def={name,level:0,attackable:false,examine,zone};
+    add('people',id,name,group,examine,{def,region:'Singapore',level:0,keywords:zone});
+  };
+  for(const [id,d] of Object.entries(RESIDENTS))guest(id,d.name,'Neighbours',d.examine,d.region);
+  for(const d of MORAL_EVENTS)guest('moral_'+d.id,d.name,'Encounters',d.text,d.zone);
+  for(const [art,name] of [['life_auntie_kim','Auntie Mariam'],['villager','Iskandar'],
+    ['town_kampong_salma','Salma'],['rq_madam_tan','Madam Tan']]){
+    guest('homecoming_'+art,name,'Homecoming','A neighbour celebrating at the Monument.','Kampong Glam');
+  }
+  guest('event_merchant','Lost merchant','Encounters','A travelling merchant looking for the way home.');
+  guest('story_messenger','Messenger','Encounters','A runner with a letter for you.');
+  guest('town_guard','Town Guard','Encounters','A member of the town watch.');
   for(const [id,p] of Object.entries(PET_BY_ID)){
     if(!p?.npcId)continue;
     add('pet',id,p.name,'Companions',p.desc,{pal:p});
