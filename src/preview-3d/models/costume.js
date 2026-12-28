@@ -1,3 +1,4 @@
+import { pelt, vestOpening } from './sashes.js';
 import {fitJacket,onCollar} from './fitMascot.js';
 import {printMotif} from './batik.js';
 import {silks,vestments,ties} from './silks.js';
@@ -67,11 +68,9 @@ function jacket(m,id,palette) {
   }
   if (waist||id==='ranger') silks(m,id,palette);
   else if (long) vestments(m,id,palette);
+  if(id==='brawler') for(const d of sides)vestOpening(m,d,dark,edge);
   if (cut==='fur') {
-    for (let i=-9;i<9;i++) {
-      const a=i*Math.PI/9;
-      m.ellipsoid(.417*Math.sin(a),.771-.081*Math.cos(a),.381*Math.cos(a),.116,.093,.103,i%2?pearl:0xffd9a4,8,5);
-    }
+    pelt(m);
     for (const d of sides) for (const y of [.37,.489]) m.rod(.096*d,y,.419,-.095*d,y+.112,.419,.019,gold);
   }
   if (cut==='apron') {

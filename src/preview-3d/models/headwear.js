@@ -1,3 +1,4 @@
+import { headTie } from './sashes.js';
 import { hairdo } from './locks.js';
 import { fieldHat } from './fieldHat.js';
 import { earGuard } from './armourDetail.js';
@@ -144,21 +145,7 @@ export function headwear(m,id,[dark,main,edge,hat]) {
     bead(m,0,1.683,0,.059,gold);
   }
   if (hat==='turban') wrap(m,dark,main,edge);
-  if (hat==='ribbon'||hat==='chef') {
-    m.lathe([[1.257,.366,.336,dark,0,-.068],[1.276,.384,.355,red,0,-.065],
-      [1.355,.356,.334,0xff524f,0,-.053],[1.379,.328,.311,red,0,-.043],
-      [1.387,.259,.231]],26,true,true);
-    bead(m,-.362,1.291,.028,.09,red);
-    for(const d of sides){
-      m.curve([[-.356,1.285,.025,.041,0x9b193a],[-.448,1.297+.049*d,-.021,.074,red],
-        [-.522,1.315+.105*d,-.077,.051,red],[-.559,1.319+.133*d,-.112,0]],9);
-      m.rod(-.413,1.291+.038*d,.059,-.509,1.315+.098*d,-.017,.009,0xff7e67,5);
-    }
-    if (hat==='chef') m.group(.137,1.453,-.024,0,()=>{
-      m.frustum(0,.058,0,.155,.185,.142,white);
-      for (const i of [-1,0,1]) m.ellipsoid(i*.106,.156-.019*Math.abs(i),0,.102,.126,.139,white,10,6);
-    },1,0,-.194);
-  }
+  if (hat==='ribbon'||hat==='chef') headTie(m,id);
   if (hat==='wreath') {
     m.ellipsoid(0,1.059,-.232,.469,.441,.268,hair,20,11);
     for(let j=-5;j<=5;j++){

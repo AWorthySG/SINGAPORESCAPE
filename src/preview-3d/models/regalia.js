@@ -1,3 +1,4 @@
+import { sheet,piping as welting,tint } from '../modelling.js';
 import {faulds} from './armourDetail.js';
 import {bead,gold,brass,gleam,ink,leather,pearl,sides,silver,steel,stroke} from './figure.js';
 
@@ -87,25 +88,46 @@ function protection(m,id,[dark,main,edge]) {
       [.762,.486,.451,dark,0,.052],[.779,.473,.422]],24);
   }
 }
+// A single red breastplate folds along the centre. Its folded lower
+// rim forms the point in the painted tabard, with a separate lining.
+function redCuirass(m,shade,cloth) {
+  const form=(u,v,z=0)=>{
+    const a=(u-.5)*3.08,c=Math.cos(a),s=Math.sin(a);
+    const line=Math.sqrt(s*s+.003),peak=1-line;
+    const h=.225+.126*line+.433*v+.032*peak*v;
+    const w=.346+.073*line+(.105-.078*line)*v+.04*Math.sin(v*Math.PI)+z;
+    return [s*w,h,c*(w*.931+.018+.04*peak**4)+.014];
+  };
+  sheet(m,form,32,10,(u,v)=>v===0?ink:v<.21?shade:tint(cloth,.971+.197*v-.151*Math.abs(u-.5)));
+  for(const v of [0,1]){
+    sheet(m,(u,t)=>form(u,v,-.083*t),32,1,shade);
+    welting(m,t=>form(t,v),28,.014,ink);
+    welting(m,t=>form(t,v,.013),28,.008,v?silver:0xec6e45);
+  }
+  for(const d of sides){
+    m.group(.319*d,.69,.333,d*.719,()=>{
+      const pad=(u,v)=>{
+        const a=u*Math.PI*2, w=1-v;
+        return [w*(.144*Math.sin(a)+.027*(1-Math.cos(a))*d),.142*w*Math.cos(a),
+          .024+.083*Math.sqrt(1-w*w)-.014*w*d*Math.sin(a)];
+      };
+      sheet(m,pad,24,6,(_,v)=>v<.17?steel:silver);
+      sheet(m,(u,v)=>{const [x,y,z]=pad(u,0);return [x,y,z-.089*v]},24,1,ink);
+      welting(m,u=>pad(u,0),24,.011,0x453451);
+      studs(m,-.021*d,-.008,.101,.028,0x8ba1ba,ink);
+    },1,0,d*.679);
+  }
+  for(const v of [.342,.703])studs(m,...form(.5,v,.012),.048,gold,0x691a16);
+}
+
 function cuirass(m,id,[shade,cloth,edge]) {
-  const sword=id==='swordsman',knight=id==='knight',arena=id==='gladiator';
-  const trim=sword?0x732230:arena?gold:edge;
+  if(id==='swordsman')return redCuirass(m,shade,cloth);
+  const knight=id==='knight',arena=id==='gladiator';
+  const trim=arena?gold:edge;
   if(!m.coarse)faulds(m,cloth,shade,trim);
   for(const d of sides){
-    if(sword){
-      // Convex front clasps on the scarf cover the hinge at each shoulder.
-      m.group(.304*d,.704,.336,d*.694,()=>{
-        m.ellipsoid(0,0,0,.129,.123,.051,0x394565,12,6);
-        m.ellipsoid(0,.008,.009,.116,.102,.057,steel,12,6);
-        m.ellipsoid(-.007*d,.031,.019,.103,.081,.055,silver,12,6);
-        m.ellipsoid(-.025*d,.054,.058,.043,.024,.017,pearl,8,4);
-        studs(m,.009*d,-.008,.07,.026,steel,ink);
-      },1,0,-.369*d);
-    }
-    if(!sword){
-      piping(m,d,[[1.11,.784,.014],[.867,.752,.017],[.597,.693,.022],[.27,.632,.031],[0,.598,.047]],trim,.021,shade);
-      if(knight||arena)piping(m,d,[[1.018,.401,.015],[.692,.43,.021],[.402,.482,.024],[.154,.549,.045]],trim,.017,shade);
-    } else piping(m,d,[[.51,.744,.031],[.272,.684,.023],[0,.649,.038]],0xf85943,.01,shade);
+    piping(m,d,[[1.11,.784,.014],[.867,.752,.017],[.597,.693,.022],[.27,.632,.031],[0,.598,.047]],trim,.021,shade);
+    if(knight||arena)piping(m,d,[[1.018,.401,.015],[.692,.43,.021],[.402,.482,.024],[.154,.549,.045]],trim,.017,shade);
     if(!arena&&m.coarse)piping(m,d,[[1.11,.318,.032],[.719,.303,.04],[.362,.264,.063],[0,.227,.091]],trim,.013,shade);
   }
   if(knight)m.group(0,.573,.476,0,()=>escutcheon(m,0x094e9d,gold));
@@ -114,7 +136,7 @@ function cuirass(m,id,[shade,cloth,edge]) {
     studs(m,0,.591,.501,.066,gold,brass);
     bead(m,-.024,.617,.537,.016,gleam);
   }
-  if(sword||id==='lancer')for(const y of [.448,.588])studs(m,0,y,y>.5?.449:.415,.036,gold,shade);
+  if(id==='lancer')for(const y of [.448,.588])studs(m,0,y,y>.5?.449:.415,.036,gold,shade);
 }
 function stitch(m,id,[shade,main,edge]) {
   const pirate=id==='corsair',west=id==='pistoler',trade=id==='merchant';
