@@ -1,3 +1,4 @@
+import {relics} from './oldTales.js';
 import {streamer} from '../creatures/vapours.js';
 import {contour,marking} from '../creatures/contour.js';
 import {ear} from '../creatures/fiends.js';
@@ -68,6 +69,7 @@ function lampSpirit(m,p){
       i%2?0x1b66ae:k,ice,d+2*i);
   }
   m.group(0,.61+.031*beat,.097*drive,.176*step,()=>{
+    relics(m,p);
     joint(m,p,0,-.149,.27,.048,.154,chip=>sculpture(m,p.key+'/veil/'+c+'/'+chip,q=>headdress(q,p,chip)));
     m.group(0,.071,.057,0,()=>portrait(m,c,.014),.842);
     for(const d of sides){
@@ -250,6 +252,7 @@ export function spirit(m,p){
   const y=(s.bone?.414:s.oil?.512:.629)+.037*beat-.064*prep;
   if(!s.bone)joint(m,p,2,s.oil?-.104:-.217,s.oil?.301:.173,s.oil?-.214:.137,.128,chip=>trail(m,p,s,chip));
   m.group(0,y,s.bone?.049*drive:.119*drive,.182*step,()=>{
+    relics(m,p);
     joint(m,p,0,-.196,.029,.052,.149,chip=>sculpture(m,key+'/gown/'+c+'/'+chip,q=>costume(q,p,s,chip)));
     if(!s.bone&&!p.arm)for(const d of sides){
       for(let j=0;j<3;j++)scroll(m,d*.127,.006-j*.106,.041,d,.66,

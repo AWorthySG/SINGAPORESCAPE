@@ -1,3 +1,4 @@
+import {tails} from './shoreline.js';
 import {vane,vaneTip} from '../creatures/vanes.js';
 import {lobe} from './silkwork.js';
 import {contour} from '../creatures/contour.js';
@@ -149,8 +150,9 @@ export function flutter(m,p){
   const flap=Math.sin(t*(p.rage?8.731:6.392)),y=.548+.068*Math.sin(t*4.37)-.124*drive;
   m.group(0,y,.261*drive-.111*prep,0,()=>{
     for(const d of sides)m.group(d*.126,.016,-.068,d*(.108+.422*flap+.424*drive-.244*prep),()=>{
-      const wing=chip=>sculpture(m,'silkwings/'+key+'/'+d+'/'+chip,q=>{
+      const wing=chip=>sculpture(m,'silkwings/'+(p.form?.id??key)+'/'+d+'/'+chip,q=>{
         q.group(0,0,0,0,()=>{
+          if(!chip)tails(q,p,s,d);
           if(fruit)batWing(q,p,s,d);
           else{
             lobe(q,d,s,true);lobe(q,d,s,false);

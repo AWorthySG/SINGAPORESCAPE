@@ -1,3 +1,4 @@
+import {shoreDress} from './shoreline.js';
 import {lobsterTail} from './uropods.js';
 import {sideRidge} from '../creatures/tideline.js';
 import {sting as segments} from '../creatures/arachnids.js';
@@ -171,6 +172,7 @@ export function crustacean(m,p) {
   for(const side of sides)claws(m,p,s,side,y);
   if(s.sand)sting(m,p,y);
   m.group(.027*p.step,y,.059*p.drive,.129*p.step,()=>{
+    shoreDress(m,p,s);
     joint(m,p,0,0,.157,.008,.216,chip=>sculpture(m,p.key+'/armour/'+p.c+'/'+chip,q=>body(q,p,s,chip)));
     if(s.hot||s.net||s.queen||s.pearls){
       const a=s.pearls?-.108:s.queen?.149:.296;

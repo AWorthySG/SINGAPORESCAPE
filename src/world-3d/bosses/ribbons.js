@@ -1,3 +1,4 @@
+import {finsOfTheDeep} from './reefcourt.js';
 import {vane,vaneTip} from '../creatures/vanes.js';
 import {contour} from '../creatures/contour.js';
 import {glitter,rubyFins,lyre,ribbonHead} from './silverskin.js';
@@ -45,6 +46,11 @@ function skyRay(m,p){
             [1.129,.051,-.023,1.141,.059,-.012]
           ].map(([u,v,w,x,y,z])=>[[u*d*len,v,w],[x*d*len,y,z]]);
           const at=vane(m,frame,0x1d8dac,0x292366,{camber:.043,vein:0x2dabc4,axis:[0,1,0]});
+          if(!chip&&p.form?.lair)for(let j=2;j<=4;j++){
+            const [x,y,z]=frame[j][0];
+            vaneTip(m,[x,y,z],[x+.071*d,y-.053,z-.197],[x+.175*d,y+.087*beat,z-.237-.063*j],
+              [.062,.014,.046],j%2?0x3957bb:0x26939e,gold,[0,1,0]);
+          }
           m.curve(frame.map((r,i)=>[...r[1],.033-.0047*i,chip?ink:i>4?pink:k]),8);
           if(!chip)for(let j=1;j<6;j++){
             const u=j/7;
@@ -138,7 +144,7 @@ export function ribbon(m,p) {
     if(oar) joint(m,p,1,path[0][0]-.114,path[0][1],path[0][2],.134,chip=>lyre(m,p,path,chip));
     else lyre(m,p,path,false);
     joint(m,p,2,-.133,.913-.171*drive,.057,.184,chip=>rubyFins(m,p,path,oar,chip));
-    m.group(x,y,z,1.057-.846*drive,()=>ribbonHead(m,p,oar),1,.294*drive-.011);
+    m.group(x,y,z,1.057-.846*drive,()=>{ribbonHead(m,p,oar);finsOfTheDeep(m,p);},1,.294*drive-.011);
     return;
   }
   const end=chip=>{
@@ -175,5 +181,5 @@ export function ribbon(m,p) {
     fin(m,rays,0x532791,pink,.012,accent);
     m.group(x,y,z,.917-.689*drive,()=>streamer(m,p,chip),1,.328*drive-.104);
   });
-  m.group(x,y,z,.917-.689*drive,()=>ribbonFace(m,p,big),1,.328*drive-.104);
+  m.group(x,y,z,.917-.689*drive,()=>{ribbonFace(m,p,big);finsOfTheDeep(m,p);},1,.328*drive-.104);
 }

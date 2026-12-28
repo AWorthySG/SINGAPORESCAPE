@@ -1,3 +1,4 @@
+import {relics} from './oldTales.js';
 import {dress} from './courtDress.js';
 import {closedHand} from '../../preview-3d/models/hands.js';
 import {tresses,diadem} from './ringlets.js';
@@ -164,6 +165,7 @@ export function sovereign(m,p){
   const skin=s.mask?plum:s.bride?pearl:s.diver?c:s.blue?0xb9e4ef:0xffd4ab;
   const y=(s.diver?.522:s.siren?.594:s.mask?.564:.47)+.026*beat-.033*prep;
   m.group(0,y,.082*drive,.109*step,()=>{
+    relics(m,p);
     joint(m,p,0,-.184,s.diver?-.119:.036,-.09,.153,chip=>sculpture(m,key+'/coat/'+c+'/'+chip,q=>{
       if(s.diver)tide(q,p,chip);
       else if(s.mask)mystery(q,p,chip);

@@ -1,3 +1,4 @@
+import {relics} from './oldTales.js';
 import {vane} from '../creatures/vanes.js';
 import {contour} from '../creatures/contour.js';
 import {scroll} from './brush.js';
@@ -110,6 +111,7 @@ export function typhoon(m,p){
   m.group(0,h-.117,.032+.076*drive,0,()=>m.lathe([[-.181,0,0,c],[-.154,.156,.166,k],
     [-.106,.26,.207,c],[.062,.304,.299,c],[.091,0,0,c]],12,true,true));
   m.group(0,h,.038+.113*drive,beat*.19,()=>{
+    relics(m,p);
     joint(m,p,0,-.275,.161,.116,.137,chip=>sculpture(m,key+'/cloud/'+c+'/'+chip,q=>rumbles(q,p,mother,chip)));
     joint(m,p,2,0,-.042,.329,.112,chip=>{
       const w=mother?.069:.126;

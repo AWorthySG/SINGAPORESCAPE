@@ -1,3 +1,4 @@
+import {riftMantle} from './rift.js';
 import {joint,bead,gem,badge,shade,flame,sides,brass,gold,cream,pink,ice} from './forms.js';
 import {tuft,snow,sculpture} from './finish.js';
 import {fin} from './fins.js';
@@ -167,5 +168,5 @@ export function dragon(m,p) {
   else lowDrake(m,p,s,head);
   const yaw=.119*p.beat+.212*p.drive+(s.brick?.213:s.jade?-.164:0);
   const scale=s.night?.872:s.jade?.883:s.stone?.858:s.glass?1.101:s.round?1.071:1;
-  m.group(x,y,z,yaw,()=>dragonHead(m,p,s),scale,.331*p.drive-.16*p.prep);
+  m.group(x,y,z,yaw,()=>{dragonHead(m,p,s);riftMantle(m,p,s);},scale,.331*p.drive-.16*p.prep);
 }

@@ -1,3 +1,4 @@
+import {finsOfTheDeep} from './reefcourt.js';
 import {joint,bead,gem,shade,loop,sides,gold,gleam,brass,pink,teal,cream,ice,red,amethyst} from './forms.js';
 import {sculpture,coronet,gaze,blush,frown,ink,snow} from './finish.js';
 const pigment=[pink,teal,amethyst,gold,ice,0xe86a42,0x304bbc,red];
@@ -118,6 +119,7 @@ export function tentacles(m,p) {
   const emperor=key==='ink_emperor',artist=key==='my_mural_kraken';
   const y=.598+beat*.038-.073*drive+.043*prep;
   m.group(0,y,-.023+.061*drive,.111*beat,()=>{
+    finsOfTheDeep(m,p);
     joint(m,p,0,0,.229,.083,.214,chip=>sculpture(m,key+'/head/'+c+'/'+chip,q=>{
       const dark=shade(c,.69),light=shade(c,1.138);
       // A flared skirt runs into the face. The mantle gathers toward

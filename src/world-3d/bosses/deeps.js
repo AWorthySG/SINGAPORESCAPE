@@ -1,3 +1,4 @@
+import {breakwater} from './reefcourt.js';
 import {contour,plate,marking} from '../creatures/contour.js';
 import {breaker} from './wake.js';
 import {gills} from '../creatures/foils.js';
@@ -186,6 +187,7 @@ export function reef(m,p) {
   m.group(0,(whale||shark?.469:.487)+.056*beat+.097*prep,.213*drive-.113*prep,lean,()=>{
     joint(m,p,0,-.172,.119,-.11,.163,chip=>
       sculpture(m,key+'/flank/'+c+'/'+chip,q=>shell(q,p,s,chip)));
+    breakwater(m,p,s);
     if(s.lair)for(const d of sides){
       m.curve([[.221*d,.037,0,.021,red],[.218*d,.016,-.188,.044,red],
         [.176*d,-.011,-.31,.051,0xec381d],[.147*d,-.113,-.391,.014,0xff8155]],6);

@@ -1,3 +1,4 @@
+import {relics} from './oldTales.js';
 import {closedHand} from '../../preview-3d/models/hands.js';
 import {scroll} from './brush.js';
 import {joint,bead,loop,gem,shade,sides,slate,red,gold,brass,pearl,cream,wood,ice,gleam,leaf,pink} from './forms.js';
@@ -136,6 +137,7 @@ export function phantom(m,p) {
         else bully(q,p,s,chip);
       });
     });
+    relics(m,p);
     if(!p.arm&&(s.shade||s.demon))for(const d of sides){
       const tone=s.demon?0x88263a:0x5e1e62;
       scroll(m,d*.238,-.126,.083,d,.751,tone,s.demon?gold:pink,d*.419);
