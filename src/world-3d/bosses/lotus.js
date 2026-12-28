@@ -1,74 +1,66 @@
-import {sides,cream,gleam,gold,dark} from './forms.js';
-import {blush,gaze,ink} from './finish.js';
+import {sides,cream,gleam,gold,shade} from './forms.js';
+import {vane,vaneTip} from '../creatures/vanes.js';
 
 const green=0x74bb28, lime=0xabe234, leaf=0xf2fa78;
 function petal(m,x,y,z,roll,rise,wide,outer,inside) {
   m.group(x,y,z,0,()=>{
-    m.lathe([[0,0,0,outer],[rise*.24,wide*.874,wide*.54,outer],
-      [rise*.496,wide,wide*.621,inside],[rise*.757,wide*.651,wide*.42,inside],
-      [rise,0,0,inside]],10,true,true);
-    if(!m.coarse)m.curve([[0,.163*rise,wide*.46,.002,outer],
-      [-.496*wide,.416*rise,wide*.59,.007,cream],
-      [-.357*wide,.68*rise,wide*.501,.006,inside],[0,.875*rise,wide*.246,.001,inside]],5);
-  },1,.17,roll);
+    const at=vane(m,[[[-.009,0,0],[.009,0,0]],
+      [[-wide*.677,rise*.207,.021],[wide*.677,rise*.207,.021]],
+      [[-wide,rise*.492,.029],[wide,rise*.492,.029]],
+      [[-wide*.67,rise*.783,.017],[wide*.67,rise*.783,.017]],
+      [[0,rise,-.014],[.002,rise,-.014]]],inside,outer,{vein:shade(inside,1.149),camber:.029});
+    if(!m.coarse)m.sweep([.1,.29,.511,.707,.88].map(t=>[...at(t,.44,.002),.005*Math.sin(t*3.141),outer]),4,true);
+  },1,.169,roll);
 }
+
 export function lotus(m,broken) {
-  for(const d of sides) {
-    for(let i=0;i<3;i++) {
-      const angle=(i-1)*.62;
-      petal(m,.193*d,.038,-.03,d*(angle-1.6),.202,.067,green,leaf);
-      if(!m.coarse)petal(m,.19*d,.042,.009,d*(angle-1.6),.163,.042,0xcbdd24,gleam);
+  for(const d of sides){
+    for(let i=0;i<3;i++){
+      const angle=(i-1)*.626;
+      petal(m,.144*d,.034,-.041,d*(angle-1.578),.238,.079,green,leaf);
+      if(!m.coarse)petal(m,.141*d,.041,.01,d*(angle-1.593),.185,.047,0x77a62b,lime);
     }
-    petal(m,.024*d,.137,0,-d*.812,.207,.071,green,lime);
+    petal(m,.024*d,.121,0,-d*.812,.187,.071,green,lime);
   }
   if(broken)return;
-  petal(m,0,.181,-.063,0,.216,.081,gold,gleam);
+  petal(m,0,.142,-.068,0,.243,.106,gold,gleam);
   for(const d of sides) {
-    petal(m,d*.041,.172,-.037,-d*.448,.207,.072,0xdc4463,0xff849e);
-    petal(m,d*.038,.17,.031,-d*.991,.218,.069,0xe14170,0xffa5b1);
+    petal(m,d*.041,.161,-.04,-d*.448,.241,.089,0xdc4463,0xff849e);
+    petal(m,d*.038,.156,.029,-d*.991,.221,.079,0xe14170,0xffa5b1);
+    petal(m,d*.011,.154,.062,-d*.334,.196,.068,0xdd5778,0xff9eb7);
   }
-  petal(m,0,.161,.087,0,.176,.078,0xf35072,0xffb7aa);
+  petal(m,0,.139,.104,0,.157,.067,0xf35072,0xffb7aa);
 }
 
-export function lotusFace(m) {
-  // A broad apple-green face, tapering under the jaw. Give the painted
-  // brows and cheeks their own tangents on the curve of the head.
-  m.lathe([[-.157,0,0,green],[-.129,.173,.136,lime,.017],
-    [-.083,.249,.179,lime,.014],[-.01,.267,.211,lime,.011],
-    [.081,.241,.198,lime],[.143,.194,.151,0xc0ec46],[.185,.083,.078,lime],[.192,0,0]],24,true,true);
-  for(const d of sides){
-    gaze(m,d*.121,.018,.198,.034,0,ink,.477);
-    m.curve([[d*.083,.052,.216,.011,dark],[d*.122,.066,.198,.014,dark],
-      [d*.156,.079,.167,.014,dark],[d*.171,.082,.155,.01,dark]],6);
-    blush(m,d*.178,-.038,.166,.054,.772,0xff817f);
-    if(!m.coarse)m.ellipsoid(.18*d,.106,.102,.036,.017,.021,leaf,9,4);
-  }
-  m.curve([[-.174,.111,.118,.001,cream],[-.132,.134,.123,.011,leaf],[-.076,.142,.145,.002,cream]],6);
-}
-export function lotusLip(m) {
-  m.curve([[-.087,-.055,.203,.006,dark],[-.057,-.043,.219,.012,dark],
-    [0,-.033,.226,.012,dark],[.059,-.043,.215,.012,dark],[.086,-.055,.202,.006,dark]],7);
-}
-
+// Spread from sloping ribs behind the jaw. Sharply tapered below the
+// throat, rounded at the temples. The cable serpent has a jointed rim.
 export function cobraFrill(m,p,s,d){
-  // Roll the rim of the hood right around each cheek, leaving a dark
-  // lining inside. The wire serpent has its own blue enamel border.
   const edge=s.wire?0x55c4c0:s.pine?0x9665ce:s.jade?gold:p.k;
-  const base=s.pine?0x47782c:p.c;
-  m.group(0,0,-.081,-d*.142,()=>{
-    m.ellipsoid(.203*d,-.049,-.047,.191,.226,.077,base,16,9);
-    m.ellipsoid(.223*d,-.039,-.004,.152,.182,.043,s.wire?0x29447c:base,14,9);
-    m.curve([[.04*d,.135,.041,.016,base],[.18*d,.185,.04,.032,edge],
-      [.317*d,.139,.039,.038,edge],[.375*d,.03,.036,.034,base],
-      [.328*d,-.118,.041,.026,base],[.224*d,-.231,.031,.018,edge],
-      [.081*d,-.299,.008,.002,edge]],9);
-    if(m.coarse)return;
-    m.curve([[.165*d,.195,.06,.002,cream],[.266*d,.177,.066,.008,gleam],
-      [.341*d,.115,.071,.006,edge],[.355*d,.055,.063,.001,edge]],5);
-    for(let i=0;i<4;i++){
-      const y=.072-.058*i;
-      m.curve([[.196*d,y,.027,.009,edge],[.247*d,y-.023,.046,.01,edge],
-        [.285*d,y-.018,.031,.002,edge]],5);
+  const base=s.pine?0x47782c:s.wire?0x29447c:p.c;
+  const tall=s.krait?.944:s.chilli?.732:s.hydra?.754:.862;
+  const fan=(s.hydra?.737:s.wire?.961:s.pine?.776:s.jade?.965:.826)*(p.form?.lair?1.187:1);
+  const rim=[[.047,-.291,-.053],[.187,-.221,-.041],[.306,-.11,-.026],
+    [.363,.007,-.031],[.351,.081,-.055],[.282,.154,-.066],[.18,.174,-.093],[.034,.108,-.138]];
+  const rows=rim.map(([x,y,z],i)=>[[0,y*.776*tall,-.106-.009*i],[x*d*fan,y*tall-.047,z-.061-.022*(i%2)]]);
+  const leaf=vane(m,rows,base,edge,{camber:.039,vein:s.wire?0x387abb:shade(base,1.296)});
+  const ridge=rows.map(([a,b],i)=>[...b,i===0||i===7?.001:s.wire?.025:.013,edge]);
+  m.curve(ridge,7);
+  if(m.coarse)return;
+  for(let j=1;j<=6;j++){
+    const f=j/7;
+    m.curve([.33,.508,.815,.986].map((u,i)=>[...leaf(f,u,.004),i===2?.006:.003,i===1?edge:shade(edge,.774)]),5);
+    if(p.form?.lair||s.hydra){
+      const [x,y,z]=leaf(f,.97);
+      vaneTip(m,[x*.79,y*.856,z],[x,y,z+.012],
+        [x+d*.056,y+.063,z-.089],[.009*d,.038,0],base,edge);
     }
-  });
+  }
+  if(s.jade||s.krait||s.pine){
+    const [x,y,z]=leaf(.476,.684,.008);
+    m.group(x,y,z,.193*d,()=>{
+      m.ellipsoid(0,0,0,.042,.061,.014,edge,9,6);
+      m.ellipsoid(0,.003,.009,.027,.048,.012,shade(p.c,.432),9,6);
+      m.ellipsoid(.004,.016,.018,.011,.021,.006,cream,6,4);
+    });
+  }
 }

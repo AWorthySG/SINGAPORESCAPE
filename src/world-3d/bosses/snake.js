@@ -1,8 +1,10 @@
 import {throat} from './belly.js';
-import {cobraFrill,lotus,lotusFace,lotusLip} from './lotus.js';
+import {skull,lowerJaw} from '../creatures/saurian.js';
+import {vaneTip} from '../creatures/vanes.js';
+import {cobraFrill,lotus} from './lotus.js';
 import {scroll} from './brush.js';
-import {joint,sides,shade,bead,rosette,blossom,leaf,gem,loop,cream,gleam,pink,gold,brass,red,ice,dark} from './forms.js';
-import {sculpture,gaze,blush,coronet,tau,ink,rouge} from './finish.js';
+import {joint,sides,shade,bead,rosette,blossom,leaf,gem,loop,cream,gleam,pink,gold,brass,ice} from './forms.js';
+import {sculpture,coronet,tau} from './finish.js';
 import {nest} from './nest.js';
 const lawn=0xc1e733;
 
@@ -47,7 +49,7 @@ function crest(m,p,s,hurt){
       gem(m,d*.109,.148,.141,.031,gold);
     }
   }else if(s.krait){
-    m.group(0,.159,.01,0,()=>coronet(m,hurt?.079:.131,s.jade?0x179765:0xb70886));
+    m.group(0,.171,.01,0,()=>coronet(m,hurt?.079:.152,s.jade?0x179765:0xb70886));
   }else if(s.hydra){
     if(!hurt){
       for(const d of sides)m.curve([[d*.123,.099,-.04,.061,brass],[d*.206,.191,-.026,.061,k],
@@ -83,46 +85,42 @@ function crest(m,p,s,hurt){
     }
   }
 }
+function skullType(s){
+  if(s.lotus)return 'lotus';
+  if(s.hydra)return 'hydra';
+  if(s.rock)return 'quartz';
+  if(s.wire)return 'anode';
+  if(s.krait)return 'krait';
+  if(s.chilli)return 'viper';
+  if(s.moon)return 'orchid';
+  return s.jade?'cobra':'paradise';
+}
 function head(m,p,s){
   const {c,k}=p;
-  if(s.lotus)return lotusFace(m);
-  const base=s.hydra?0xc867b4:s.chilli?0xbf3d26:s.rock?0xaa9478:s.wire?0x2e979b:c;
+  const base=s.hydra?0xbd66b1:s.chilli?0xc93d26:s.rock?0xaa9478:s.wire?0x2e979b:c;
   if(s.hydra||s.wire||s.krait||s.jade||s.chilli||s.pine){
     for(const d of sides)cobraFrill(m,p,s,d);
   }
-  m.lathe([[-.131,0,0,base,.027],[-.103,.14,.132,base,.039],[-.057,.23,.189,base,.021],
-    [.014,.256,.206,base,.016],[.087,.218,.165,base,.002],[.16,.164,.112,base],
-    [.183,.062,.049,base],[.186,0,0]],18,true);
-  if(s.hydra||s.jade||s.krait||s.chilli){
-    for(const d of sides)m.curve([[d*.062,.071,.171,.016,shade(c,.63)],[d*.125,.104,.151,.029,shade(base,1.086)],
-      [d*.216,.133,.042,.024,s.hydra?pink:s.chilli?0xf0831d:gold],[d*.316,.14,-.034,.002,k]],7);
-  }
-  const face=s.wire?.222:.24;
+  skull(m,skullType(s),base,s.jade?gold:k,s.belly);
   for(const d of sides){
-    m.ellipsoid(.154*d,.061,.073,.086,.078,.083,base,11,7);
-    gaze(m,.137*d,.025,.186,s.wire?.054:.046,1,s.wire?0x442757:s.krait?brass:s.hydra?0xc82c6d:dark,.575);
-    if(s.wire||s.hydra)blush(m,.18*d,-.026,.149,.044,.626,0xf18971);
-  }
-  m.ellipsoid(0,-.021,face-.061,.158,.084,.117,base,14,7);
-  for(const d of sides)m.ellipsoid(.047*d,.01,face+.047,.009,.016,.009,shade(c,.492),6,4);
-}
-function mouth(m,p,s,open,hurt){
-  const lip=s.lotus?.23:.291;
-  if(s.hydra)open=.524+.476*open;
-  const low=-.084-open*(s.lotus?.08:.113);
-  if(s.lotus&&open<.092)return lotusLip(m);
-  m.ellipsoid(0,low+.019+.041*open,lip-.082,.147,.042+.058*open,.089,dark,12,7);
-  m.ellipsoid(0,low,lip-.117,.147,.044,.103,s.belly,14,8);
-  if(!s.lotus||open>.262){
-    m.ellipsoid(0,low+.022,lip-.05,.103,.018,.044,0xcb465b,11,6);
-    for(const d of sides) {
-      if((!s.wire||open>.129)&&(!hurt||d<0))m.curve([[d*.111,-.04,lip-.029,.027,s.chilli?gold:cream],
-        [d*.112,-.068,lip-.007,.019,s.chilli?gleam:cream],[d*.103,-.109-.027*open,lip-.016,.001,cream]],8);
-      const start=low+.023,amt=(s.wire?.174:.081)+.126*open+.036*(1+p.beat),sweep=s.wire?-.172:s.jade?.061:s.hydra?.067:0;
-      m.curve([[0,start,lip-.046,.016,rouge],[sweep*.28,start-.027,lip+.054,.017,rouge],
-        [sweep*.671+d*.011,start-.047,lip+amt*.761,.012,red],[sweep+d*.043,start-(s.hydra?.131:.074),lip+amt,.001,rouge]],6);
+    if(s.hydra||s.jade||s.krait||s.chilli){
+      const edge=s.chilli?0xf0831d:s.hydra?pink:gold;
+      vaneTip(m,[d*.062,.086,.053],[d*.125,.087,.034],
+        [d*.203,.097,-.081],[d*.024,.021,.024],shade(base,.831),edge);
+    }
+    if(p.form?.lair){
+      for(let i=0;i<3;i++){
+        const y=.081-.047*i;
+        vaneTip(m,[d*.071,y,.006],[d*.156,y+.032,-.087],
+          [d*(.211-.022*i),y+.151-.056*i,-.229],[0,.051,.02],k,s.belly);
+      }
     }
   }
+}
+function mouth(m,p,s,open,hurt){
+  const jaw=s.hydra?.331+.669*open:s.lotus?open*.83:open;
+  const fork=(s.wire?.219:s.krait?.078:.055)+.129*open+.052*p.beat;
+  lowerJaw(m,skullType(s),p.c,s.belly,jaw,{broken:hurt,fork:s.lotus&&open<.177?0:fork});
 }
 
 // A curved spine from the coil to the skull. Blend bends away during
@@ -142,7 +140,7 @@ function neck(m,p,s,index){
   const rows=[];
   const n=m.coarse?9:17;
   const lean=s.moon?-.267:s.wire?.168:s.lotus?-.176:s.krait||s.rock?-.177:-.14;
-  const rad=(s.lotus?.177:s.wire?.122:s.hydra?.143:.155)*sc;
+  const rad=(s.lotus?.147:s.wire?.112:s.hydra?.141:s.krait?.118:s.rock?.158:s.moon?.109:.137)*sc;
   for(let i=0;i<=n;i++){
     const u=i/n;
     const bend=Math.sin(Math.PI*u);
@@ -150,7 +148,7 @@ function neck(m,p,s,index){
     const dx=x*(.237+.763*u)+lateral*bend;
     const dy=.233+(y-.233)*u;
     const dz=.051+(z-.051)*u+.083*Math.sin(6.283*u)-.096*bend;
-    const r=rad*(1-.227*u+.14*Math.sin(u*7.51));
+    const r=rad*(1-.243*u+.086*Math.sin(u*7.51));
     const shadeBand=Math.floor(5.1*u)%2;
     const col=s.krait||s.chilli?(shadeBand?c:k):c;
     rows.push([dx,dy,dz,r,col]);
@@ -165,19 +163,23 @@ function neck(m,p,s,index){
     }
   }
   throat(m,rows,s.belly);
-  const yaw=.063*phase-.234*bite+index*.166;
+  const yaw=.076*phase-.207*bite+index*.211;
+  const scale=s.wire?1.244:s.hydra?1.392:s.rock?1.296:s.krait?1.513:s.lotus?1.431:1.381;
+  const id=p.form?.id??p.key;
   m.group(x,y,z,yaw,()=>{
     if(s.moon)joint(m,p,0,0,.092,.101,.139,chip=>{
-      sculpture(m,p.key+'/skull/'+p.c,q=>head(q,p,s));
-      if(!chip)gem(m,0,.096,.184,.055,ice);
+      m.group(0,0,0,0,()=>sculpture(m,id+'/skull/'+p.c,q=>head(q,p,s)),scale);
+      if(!chip)gem(m,0,.141,.098,.039,ice);
     });
-    else sculpture(m,p.key+'/skull/'+p.c,q=>head(q,p,s));
-    const show=chip=>sculpture(m,p.key+'/crest/'+chip,q=>crest(q,p,s,chip));
+    else m.group(0,0,0,0,()=>sculpture(m,id+'/skull/'+p.c,q=>head(q,p,s)),scale);
+    const show=chip=>m.group(0,s.lotus?.004:-.021,-.038,0,()=>
+      sculpture(m,id+'/crest/'+chip,q=>crest(q,p,s,chip)),s.lotus?.948:.934);
     if(s.lotus||s.rock||s.wire)show(p.arm);
     else if(!index)joint(m,p,2,0,.166,0,.12,show);
     else show(p.spent);
-    if(!index&&!s.moon)joint(m,p,1,.079,-.082,.257,.096,chip=>mouth(m,p,s,bite,chip));
-    else mouth(m,p,s,bite,p.maim);
+    const jaw=chip=>m.group(0,0,0,0,()=>mouth(m,p,s,bite,chip),scale);
+    if(!index&&!s.moon)joint(m,p,1,.073,-.079-.044*bite,.221*scale,.107,jaw);
+    else jaw(p.maim);
   },sc,(s.lotus?-.038:-.074)+.156*bite-.167*prep,.062*phase-index*.127);
 }
 export function serpent(m,p){

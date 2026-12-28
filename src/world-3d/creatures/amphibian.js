@@ -68,9 +68,19 @@ export function toes(m,x,y,z,d,c,web=false){
 }
 export function foldedLeg(m,d,c,pads,tuck=0,stretch=0){
   const x=d*(.381+tuck*.057+stretch*.066);
-  m.curve([[.166*d,.208,-.261,.053,c],[.266*d,.232,-.156,.094,c],
-    [.315*d,.226,-.091,.114,c],[.349*d,.19,-.022,.087,shade(c,1.099)],[.342*d,.138,.006,.056,c]],12);
-  m.curve([[.342*d,.151,-.014,.073,c],[x,.116,-.141,.071,shade(c,1.106)],
+  const knee=.341+.023*tuck;
+  // Fold the thigh forward over the shin with the knee facing outward.
+  const muscle=contour(m,[[-.334,0,.174,.174,0,c,.151*d],
+    [-.276,.063,.121,.236,.029,c,.197*d],[-.198,.091,.106,.289,.043,c,.251*d],
+    [-.109,.104,.119,.337+.023*tuck,.061,c,.293*d],
+    [-.033,.087,.089,.293,.032,c,knee*d],[.02,.062,.081,.219,0,pads,knee*d],
+    [.059,0,.133,.133,0,pads,knee*d]],c,{n:13,belly:pads});
+  if(!m.coarse){
+    marking(m,muscle,[[-.282,d*.743,.002],[-.169,d*.657,.018],
+      [-.064,d*.891,.017],[.03,d*1.106,.002]],shade(c,.714));
+    for(let j=0;j<3;j++)rosette(m,muscle,-.19+j*.074,1.378*d,.024,.187,shade(c,.746),shade(c,1.305));
+  }
+  m.curve([[knee*d,.151,-.014,.073,c],[x,.116,-.141,.071,shade(c,1.106)],
     [d*(.316+.096*stretch),.089,-.332-.169*stretch,.038,c],
     [d*(.341+.121*stretch),.047,-.255-.306*stretch,.032,pads],
     [d*(.361+.169*stretch),.037,-.142-.49*stretch,.032,pads]],9);

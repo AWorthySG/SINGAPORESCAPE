@@ -94,7 +94,7 @@ function head(m,p,index){
   const y=(centre?.943:.697)+.044*noise-.102*bite+.021*p.prep;
   const z=(centre?-.037:.116)-.056*index+lean;
   const skin=shade(p.c,centre?1.083:1.008);
-  const arch=index*.116+.061*noise;
+  const arch=index*(orchard?.156:.134)+.062*noise;
   const neck=[
     [index*.066,.199,-.108,.122,rind],[index*.111,.291,-.051,.121,green],
     [x*.542-arch*.47,.322+.211*(y-.322),.034,.093,green],
@@ -103,6 +103,15 @@ function head(m,p,index){
     [x+arch*.384,y-.061,z-.119,.08,skin],[x,y,z-.015,.092,skin],
   ];
   surface(m,finish.scale,()=>throat(m,neck,flax));
+  // The lateral leaves ride separate swallowing muscles on each neck.
+  if(!p.spent)for(let j=2;j<=4;j++){
+    const [v,w,z0,r]=neck[j];
+    const side=index||1;
+    m.group(v,w,z0-r*.51,side*.473,()=>{
+      blade(m,.041*side,.013,-.011,2.064*side,(orchard?.168:.136)-.013*(j-2),
+        orchard?p.k:j%2?rind:leaf,.421,.261);
+    });
+  }
   m.group(x,y,z,(orchard?.417:.349-.142*bite)*index+.096*noise,()=>{
     if(orchard)return bloomHead(m,p,bite,centre);
     sculpture(m,'hydra/head/'+skin,q=>shield(q,skin));

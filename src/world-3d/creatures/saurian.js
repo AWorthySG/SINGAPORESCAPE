@@ -4,6 +4,10 @@ import {shade,sides,dark,pearl,iris} from './shapes.js';
 import {sculpture} from '../bosses/finish.js';
 
 const profiles={
+  lotus:[.231,.084,.149,.116,.038,0xaeca41],
+  quartz:[.284,.074,.163,.111,.032,0xa59957],
+  orchid:[.252,.053,.134,.124,.039,0xc660ab],
+  anode:[.236,.078,.152,.099,.029,0x17c3d6],
   // Length, nose width, flare of cheek, height of crown, eye, iris.
   hydra:[.252,.071,.161,.116,.035,0xf4a125],
   bronzeback:[.306,.045,.117,.076,.035,0xe7bc4e],
@@ -96,7 +100,8 @@ export function lowerJaw(m,kind,c,belly,open,{broken=false,fork=0}={}){
           [.019*d,tip-.023,z+fork*.874,.004,0xfa6070],[.032*d,tip-.013,z+fork,0,0xff8b8b]],5,true);
       }
     },1,bite);
-    if(!broken&&!turtle&&!angular&&kind!=='monitor'&&kind!=='gecko'&&kind!=='skink')surface(m,finish.horn,()=>{
+    const lizard=['water','komodo','agama','monitor','skink','gecko'].includes(kind);
+    if(!broken&&!turtle&&!angular&&!lizard)surface(m,finish.horn,()=>{
       for(const d of sides){
         if(croc||drake){
           const n=croc?8:4;
@@ -108,7 +113,8 @@ export function lowerJaw(m,kind,c,belly,open,{broken=false,fork=0}={}){
           }
         }else{
           const u=d*w*.837,v=z-.038;
-          const length=(kind==='python'?.039:.071)+.033*open;
+          const small=['python','quartz','krait','bronzeback','lotus','kukri','paradise','orchid'].includes(kind);
+          const length=(small?.031:.067)+.033*open;
           m.curve([[u,.012,v,.014,pearl],[u,.003-length*.342,v+.008,.012,pearl],
             [u*.95,-length*.792,v+.002,.006,0xfffce3],[u*.883,-length,v-.013,0,0xfffcdd]],7);
         }

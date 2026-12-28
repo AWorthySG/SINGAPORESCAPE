@@ -1,9 +1,12 @@
+import {carapaceDome} from '../creatures/domes.js';
+import {contour,plate} from '../creatures/contour.js';
+import {skull,lowerJaw} from '../creatures/saurian.js';
 import {cresting} from './brush.js';
-import {sides,shade,joint,loop,gem,gold,gleam,brass,blossom,rosette,leaf,cream,dark,bead,red,ice,teal} from './forms.js';
-import {sculpture,tau,coronet,pad,gaze,frown,blush,ink} from './finish.js';
+import {sides,joint,loop,gem,gold,gleam,brass,blossom,rosette,leaf,cream,bead,red,ice,teal} from './forms.js';
+import {sculpture,tau,coronet,pad} from './finish.js';
 import {branch,pearlDrop} from './reef.js';
 
-const cherry=0xe2617c,grass=0x549735,ivory=0xffe4a4,indigo=0x2a3866;
+const cherry=0xe2617c,grass=0x549735,ivory=0xffe4a4;
 const pools={
   kusu_tortoise:{isle:1,edge:gold,spot:0x7ab643},
   glass_tide:{wave:1,edge:cream,spot:ice},
@@ -22,7 +25,7 @@ function palm(m,x,z,yaw,r) {
     for(const d of sides)bead(m,d*.027,.214,.023,.029,brass);
   },r);
 }
-function place(m,s,chip){
+function place(m,s,chip,lair){
   if(s.isle){
     if(!chip) {
       for(let i=0;i<8;i++){
@@ -32,7 +35,19 @@ function place(m,s,chip){
           blossom(m,0,.058,.314,.063,i%2?cream:0xe34252);
         },1,-.039);
       }
-      palm(m,-.155,-.07,2.34,1.059);palm(m,.165,-.014,.716,.866);
+      if(lair){
+        palm(m,-.261,-.077,2.136,.713);palm(m,.221,-.136,.301,.87);
+        for(const d of sides){
+          m.group(d*.163,.243,.016,-.206*d,()=>{
+            m.lathe([[0,.076,.066,brass],[.091,.047,.061,red],[.093,.107,.107,brass],
+              [.116,.069,.071,red],[.181,.023,.022,gold],[.212,0,0,gold]],6);
+          });
+        }
+        m.lathe([[.411,.108,.103,red],[.489,.094,.091,cream],
+          [.507,.151,.134,brass],[.579,.047,.044,red],[.642,0,0,gold]],6);
+      }else{
+        palm(m,-.155,-.07,2.34,1.059);palm(m,.165,-.014,.716,.866);
+      }
       m.block(0,.329,.029,.173,.134,.149,0xfff1bb,.014);
       m.frustum(0,.431,.029,.189,.036,.089,0xc93f28,4);
       m.block(0,.339,.103,.071,.124,.021,brass,.005);
@@ -68,7 +83,8 @@ function place(m,s,chip){
     m.group(0,.164,-.048,0,()=>cresting(m,0,0,0,.802,0x217697,ice));
   }
   if(s.coral&&!chip)for(const d of sides){
-    branch(m,d*.103,.199,.029,d,.931);
+    branch(m,d*.103,.199,.029,d,lair?1.334:.931);
+    if(lair)branch(m,d*.241,.146,-.047,d,.983);
     rosette(m,.296*d,.088,-.161,.186,0xe5ab43,6,.459);
   }
   if(s.coral)for(let i=-2;i<=2;i++){
@@ -87,46 +103,32 @@ function place(m,s,chip){
   }
 }
 function shell(m,p,s,chip) {
-  const {k}=p,body=s.wave?0x2f7393:s.tower?0x8f4d35:s.coral?indigo:k;
-  m.lathe([[-.108,0,0,body],[-.097,.409,.456,brass],[-.061,.439,.472,s.edge],[-.033,.43,.48,body],
-    [.066,.411,.467,k],[.17,.328,.397,k],[.247,.246,.261,k],[.273,.119,.143,k],[.277,0,0]],18,true);
+  const {k}=p;
+  const coat=s.lily?0x287978:s.tower?0xedaf2d:s.isle?0x69a644:s.coral?0x289391:k;
+  m.group(0,-.058,0,0,()=>carapaceDome(m,p,coat,s.edge,chip));
+  if(!s.wave&&!s.isle&&!s.coral)return;
   for(let j=0;j<10;j++){
+    if(chip&&j>6&&j<10)continue;
     const a=tau*j/10;
-    const x=Math.sin(a),z=Math.cos(a);
-    if(chip&&j>6&&j<10) continue;
-    m.group(x*.318,.112,z*.369,a,()=>{
-      const c=s.lily?ice:s.tower?gleam:s.spot;
-      m.frustum(0,0,0,.16,.149,.08,s.tower?brass:s.lily?indigo:shade(p.k,.717),6);
-      m.frustum(0,.054,0,.143,.119,.055,s.tower?gold:s.lily?0x227187:shade(c,.862),6);
-      m.frustum(0,.095,0,.111,.036,.044,s.tower?0xffdc4e:s.lily?teal:c,6);
+    m.group(.386*Math.sin(a),.081,.442*Math.cos(a)-.023,a,()=>{
       if(s.wave){
-        m.curve([[-.119,.072,.095,.011,ice],[-.074,.103,.104,.015,cream],[.006,.116,.117,.019,ice],
-          [.106,.067,.106,.009,cream]],7);
-      }
-      if(s.coral||s.isle) {
-        if(j%2)pearlDrop(m,0,-.02,.166,.041);
-        else blossom(m,0,.039,.121,.051,j%3?cherry:cream,gleam);
-        if(s.isle&&j%3===1)m.curve([[0,.07,.112,.011,ice],[.003,-.041,.154,.014,teal],
-          [0,-.097,.168,.009,ice],[0,-.151,.194,.004,cream]],6);
-      }
-    },1,.841);
+        m.curve([[-.114,.022,.009,.006,ice],[-.071,.057,.011,.014,cream],[.006,.063,.012,.016,ice],
+          [.113,.036,.013,.009,cream]],7);
+      }else if(j%2)pearlDrop(m,0,0,.031,.029);
+      else blossom(m,0,.017,.016,.048,j%3?cherry:cream,gleam);
+      if(s.isle&&j%3===1)m.curve([[0,.026,.006,.011,ice],[.003,-.021,.059,.014,teal],
+        [0,-.081,.091,.009,ice],[0,-.147,.127,.004,cream]],6);
+    });
   }
 }
 function face(m,p,s) {
   const tone=s.isle?0x95c970:s.tower?0xf3b83e:p.c;
-  m.ellipsoid(0,0,0,.205,.172,.221,tone,14,9);
-  m.ellipsoid(0,-.039,.061,.203,.14,.193,ivory,14,9);
-  m.ellipsoid(0,.022,.073,.184,.103,.194,tone,13,8);
-  for(const d of sides){
-    gaze(m,.102*d,.036,.216,.032,s.isle?0:1.016,dark,.577);
-    blush(m,.14*d,-.001,.194,.041,.79);
-    for(let i=0;i<3;i++)m.ellipsoid(d*.091*(i-1),.134,.072*i-.053,.049,.036,.053,s.spot,9,4);
-  }
-  if(s.isle)m.group(0,.15,.009,0,()=>coronet(m,.089,gold));
+  skull(m,'turtle',tone,s.spot,ivory);
+  if(s.isle)m.group(0,.109,.009,0,()=>coronet(m,.067,gold));
   if(s.coral){
-    for(const d of sides)branch(m,.082*d,.121,-.036,d,.714);
-    m.curve([[-.193,.087,.052,.017,gold],[-.129,.119,.17,.029,0xffa137],[0,.117,.213,.021,gleam],
-      [.129,.119,.17,.029,0xffa137],[.193,.087,.052,.017,gold]],8);
+    for(const d of sides)branch(m,.062*d,.087,-.036,d,.598);
+    m.curve([[-.149,.064,.036,.014,gold],[-.111,.078,.081,.017,0xffa137],[0,.088,.101,.018,gleam],
+      [.111,.078,.081,.017,0xffa137],[.149,.064,.036,.014,gold]],8);
   }
 }
 function flipper(m,p,s,d,k,y,chip){
@@ -136,11 +138,14 @@ function flipper(m,p,s,d,k,y,chip){
   m.group(d*.211,y-.052,.237*k,d*(k>0?.981:2.257)+p.step*.248,()=>{
     const lift=.077*Math.max(0,glide);
     if(!heavy) {
-      m.curve([[0,0,0,.056,c],[0,-.037,.128,.096,c],
-        [.031,-.134+lift,.292,.084,c],[.063,-.197+lift,.36,.033,s.spot],
-        [.077,-.218+lift,.383,.001,ivory]],9);
-      if(!m.coarse)for(let i=0;i<6;i++){
-        m.ellipsoid(.025*i/5,-.03*i+.051+lift*i/5,.078+.045*i,.053-.004*i,.023,.042,i%2?teal:s.spot,8,4);
+      const h=-.196+lift;
+      const skin=contour(m,[[-.051,0,0,0],[.014,.089,-.057,.043],
+        [.119,.122,h*.314-.061,h*.311+.059,.017,c,.017],
+        [.211,.109,h*.634-.056,h*.643+.047,-.119,c,.049],
+        [.316,.076,h-.024,h+.028,.062,c,.081],
+        [.427,0,h-.028,h-.028,0,c,.129]],c,{belly:ivory,n:12});
+      if(!m.coarse)for(let i=0;i<4;i++){
+        for(const d of sides)plate(m,skin,.067+i*.075,.651*d,.056,.461,i%2?teal:s.spot,.012);
       }
     } else{
       m.curve([[0,0,0,.111,c],[.014,-.03,.114,.109,c],[0,-y+.152+lift,.192,.082,hide]],10);
@@ -158,28 +163,27 @@ export function tortoise(m,p) {
     if(s.lily&&k===1)joint(m,p,2,.391*d,.119,.311,.104,leg);
     else leg(false);
   }
-  m.ellipsoid(0,y-.083,-.026,.351,.193,.408,ivory,13,8);
+  m.group(0,y-.084,-.027,0,()=>{
+    contour(m,[[-.411,0,0,0],[-.313,.202,-.109,.071],[-.159,.301,-.147,.081],
+      [.071,.353,-.151,.131],[.239,.293,-.116,.105],[.408,0,0,0]],ivory,{n:14,belly:brass});
+  });
   m.group(0,y,-.096,0,()=>{
-    joint(m,p,0,.209,.122,.191,.182,chip=>sculpture(m,p.key+'/plates/'+chip+'/'+p.k,q=>shell(q,p,s,chip)));
-    const top=chip=>sculpture(m,p.key+'/crown/'+chip,q=>place(q,s,chip));
+    joint(m,p,0,.209,.122,.191,.182,chip=>sculpture(m,(p.form?.id??p.key)+'/plates/'+chip+'/'+p.k,q=>shell(q,p,s,chip)));
+    const top=chip=>sculpture(m,(p.form?.id??p.key)+'/crown/'+chip,q=>place(q,s,chip,p.form?.lair));
     if(s.lily)top(p.arm);
     else joint(m,p,2,0,s.isle?.241:s.wave?.311:s.tower?.431:.207,.03,.16,top);
   },1,.034*p.step,-.027*p.step);
   m.curve([[0,y-.059,.099,.143,p.c],[0,y-.107,.292,.126,ivory],
     [0,(head+y)*.5-.044,reach-.091,.117,ivory],[0,head,reach,.116,p.c]],12);
   m.group(.031*p.step,head,reach,.147*p.step,()=>{
-    sculpture(m,p.key+'/eyes/'+p.c,q=>face(q,p,s));
-    joint(m,p,1,0,-.043,.243,.085,chip=>{
-      const pearl=s.wave?ice:s.tower?ivory:cream;
-      if(!chip)m.frustum(0,-.038,.236,.019,.056,.061,pearl,7);
-      const y=-.061-.047*bite;
-      if(bite>.11)m.ellipsoid(0,-.056,.229,.08,.058*bite,.034,ink,10,5);
-      m.ellipsoid(0,y,.202,.096,.04,.071,ivory,10,6);
-      if(bite<.071){
-        if(s.isle||s.lily)m.curve([[-.061,-.041,.245,.006,ink],[-.031,-.052,.261,.007,ink],
-          [0,-.04,.274,.006,ink],[.031,-.052,.261,.007,ink],[.061,-.041,.25,.004,ink]],5);
-        else frown(m,0,-.059,.264,.064);
-      }
-    });
-  },s.isle?1:1.133,-.084-.163*p.prep+.224*bite);
+    const factor=s.isle?1.327:s.coral?1.467:s.lily?1.213:s.wave?1.268:1.432;
+    m.group(0,0,0,0,()=>{
+      sculpture(m,p.key+'/eyes/'+p.c,q=>face(q,p,s));
+      joint(m,p,1,0,-.043,.181,.071,chip=>{
+        lowerJaw(m,'turtle',p.c,ivory,bite,{broken:chip});
+        if(!chip)m.sweep([[0,.011,.146,.047,s.wave?ice:s.edge],
+          [0,-.017,.19,.039,ivory],[0,-.054,.203,.021,s.edge],[0,-.069,.193,.001,ivory]],8,true);
+      });
+    },factor);
+  },1,-.084-.163*p.prep+.224*bite);
 }
