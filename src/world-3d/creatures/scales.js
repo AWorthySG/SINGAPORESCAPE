@@ -1,3 +1,5 @@
+import {snakeCoat} from './coloursnake.js';
+import {vane} from './vanes.js';
 import {throat} from '../bosses/belly.js';
 import {claw} from './detail.js';
 import {shade,dark,sides} from './shapes.js';
@@ -15,25 +17,33 @@ export function serpent(m,p) {
   const k=cobra?0xffcd52:sea?0xffbf36:0xffd786;
   const belly=cobra?0xfddb80:sea?0xffef98:0xffe9ab;
   const wiggle=.082*Math.sin(t*4.5);
+  const {reach=1,mane=1}=p.form||{};
   const path=[],count=m.coarse?25:67;
   for(let i=0;i<=count;i++){
-    const f=i/count,a=f*8.011-4.076,r=.455-f*.241+.051*Math.sin(a*2.18+.6);
-    const size=(sea?.076:cobra?.086:.098)*Math.min(1,6.108*f);
+    const f=i/count,a=f*8.011-4.076,r=(sea?.536:cobra?.473:.485)-f*(sea?.331:.255)+.063*Math.sin(a*2.18+.6);
+    const size=(sea?.067:cobra?.09:.135-.029*f)*Math.min(1,6.108*f);
     const x=Math.sin(a)*r*(1.061-.063*f),z=Math.cos(a)*r*.833-.036;
-    const y=.008+size+.109*f*f;
+    const y=.008+size+.134*f*f;
     const band=sea&&Math.floor(f*16)%2===1;
     path.push([x,y,z,size,band?k:!cobra&&!sea&&Math.floor(f*24)%3===2?0x9b5732:c]);
   }
-  coilSkin(m,path,belly);
-  const x=wiggle+.067*step,z=.131+.492*hit,y=.829+.031*Math.sin(t*4)-.316*hit;
+  coilSkin(m,path,belly,false,snakeCoat(key,c,k,belly));
+  if(sea){
+    // Flattened, laterally compressed tail for swimming.
+    const [a,b,j]=path[2];
+    vane(m,[[[a-.166,.143,j+.172],[a-.166,.138,j+.172]],
+      [[a-.138,.042,j+.109],[a-.138,.202,j+.109]],
+      [[a-.039,.011,j+.023],[a-.039,.166,j+.023]],
+      [[a,b-.012,j],[a,b+.012,j]]],c,k,{axis:[1,0,0],camber:.022});
+  }
+  const x=wiggle+.067*step,z=.131+.492*hit,y=(sea?.73:cobra?.936:.783)*(.847+.153*reach)+.031*Math.sin(t*4)-.316*hit;
   const foot=path.at(-1);
   const neck=[[foot[0]+.027,foot[1]-.031,foot[2]-.011,.052,c],
     [foot[0],foot[1],foot[2],.084,c],[-.211,.285,-.112,.093,c],
     [-.128,.419-.083*hit,-.041,.078,c],
-    [x-.031,.569-hit*.191,z*.297-.114,.073,sea?k:c],
+    [x-.031,y*.691+.024*hit,z*.297-.114,(cobra?.086:.073)*(.836+.164*mane),sea?k:c],
     [x+.022,y-.119,z-.142,.071,sea?k:c],[x,y,z-.014,.074,c]];
-  if(sea)m.curve(neck,12);
-  else throat(m,neck,belly);
+  throat(m,neck,belly);
   m.group(x,y,z,-.137*Math.sin(t*3),()=>{
     if(cobra)hood(m,p,c,false);
     scaledHead(m,cobra?'cobra':sea?'viper':'python',c,k,belly,hit,
@@ -85,13 +95,23 @@ const tints={
 };
 function back(m,y,p,c,k,rear){
   const croc=p.key==='saltwater_crocodile',wet=p.key==='water_monitor';
-  const w=croc?.222:.189;
+  const heavy=p.key==='komodo_dragon';
+  const w=croc?.234:wet?.151:heavy?.232:.181;
   const skin=contour(m,[[-.563,0,y,y],[-.494,w*.451,y-.063,y+.063],
     [-.377,w*.837,y-.119,y+.118],[-.241,w*.947,y-.134,y+.139,.047],
-    [-.067,w,y-.143,y+.147,.072],[.111,w*.978,y-.133,y+.16,.111],
+    [-.067,w,y-(heavy?.171:.143),y+(heavy?.201:.147),.072],[.111,w*.978,y-.133,y+(heavy?.203:.16),.111],
     [.241,w*.893,y-.129,y+.143],[.344,w*.697,y-.098,y+.147],
     [.435,w*.479,y-.02,y+.114],[.469,0,y+.041,y+.041]],
     c,{belly:k,back:rear,n:18});
+  if(croc||heavy){
+    for(let i=0;i<9;i++){
+      const z=-.407+i*.093;
+      const [x,b]=skin(z,0);
+      const h=(croc?.065:.024)*(p.form?.mane??1)*(i<7?1:.61);
+      m.sweep([[x,b-.013,z+.031,.036,rear],[x,b+h*.65,z,.026,c],
+        [x,b+h,z-.051,.001,rear]],5,true);
+    }
+  }
   if(m.coarse===2)return;
   for(let i=0;i<10;i++){
     const z=-.428+.084*i;
@@ -143,14 +163,14 @@ export function reptile(m,p){
   }else{
     back(m,y,p,c,k,rear);
     const tail=.119*Math.sin(t*3.7)+.121*step;
-    const end=croc?.913:monitor?.657:.807;
+    const end=croc?.913:monitor?.657:wet?.957:.803;
     const rows=[];
     for(let i=0;i<=16;i++){
       const u=i/16;
       const x=u*u*(end+tail)*.87;
-      const z=-.293-.731*Math.sin(u*(croc?2.367:2.747));
-      const lift=y*(1-.806*u)+.073*u**3+(monitor?.14:0)*u*u;
-      const r=(croc?.149:.128)*(1-.982*u);
+      const z=-.293-.731*Math.sin(u*(croc?2.367:wet?2.421:2.747));
+      const lift=y*(1-.806*u)+.073*u**3+(monitor?.238:wet?.049:0)*u*u;
+      const r=(croc?.163:wet?.106:monitor?.132:.156)*(1-.982*u);
       rows.push([x,lift,z,r,wet&&i%3===1?k:i%3===1?rear:c]);
       if(croc&&i>1&&i<12&&!m.coarse)for(const d of sides){
         m.sweep([[x+d*r*.267,lift+.769*r,z,.37*r,rear],
@@ -159,17 +179,31 @@ export function reptile(m,p){
       }
     }
     m.sweep(rows,m.coarse?8:13,true);
+    if(wet){
+      const blade=rows.slice(2).map(([x,y,z,r],i)=>
+        [[x,y+.634*r,z],[x,y+r*(1.303+.418*Math.sin(i*.187)),z-.003]]);
+      vane(m,blade,rear,c,{camber:.006,axis:[1,0,0]});
+    }
   }
   for(const d of sides)for(const j of sides){
     if(turtle)paddle(m,d,j,y,.228*j+.116*d*j*step,t,hit,c,k);
     else leg(m,p,d,j,y,c,wet?dark:k);
   }
   const z=(turtle?.508:croc?.486:.547)+.159*hit;
-  const h=y+(turtle?.091:croc?.031:.123)+.019*Math.sin(3.2*t)+.031*hit;
+  const heavy=key==='komodo_dragon';
+  const h=y+(turtle?.109:croc?.037:wet?.174:heavy?.098:.149)+.019*Math.sin(3.2*t)+.031*hit;
   m.curve([[0,y+.016,.183,.128,c],[0,y+.047,.309,.122,c],
     [0,h-.027,z-.096,turtle?.087:.101,c],[0,h,z,.077,c]],11);
   m.group(0,h,z,.076*Math.sin(t*2),()=>{
     const fork=turtle||croc?0:Math.max(.015,.202*Math.sin(8*t))+.137*hit;
-    scaledHead(m,croc?'crocodile':turtle?'turtle':'monitor',c,rear,k,hit,{fork});
-  },croc?1.129:turtle?.957:1.024,-.059-.151*hit);
+    if(heavy||wet){
+      const g=heavy?.151:.099;
+      const skin=contour(m,[[-.247,0,-.07,-.07],[-.183,g*.823,-g-.016,.033],
+        [-.078,g*.934,-g*1.323,.067],[.021,g,-g*1.169,.056],
+        [.083,g*.758,-g*.77,.022],[.107,0,-.052,-.052]],c,{belly:k,n:14});
+      if(!m.coarse)for(const d of sides)for(let i=0;i<4;i++)
+        plate(m,skin,-.139+.051*i,d*2.184,.032,.648,shade(k,.814),.006);
+    }
+    scaledHead(m,croc?'crocodile':turtle?'turtle':heavy?'komodo':wet?'water':'monitor',c,rear,k,hit,{fork});
+  },croc?1.143:turtle?1.035:heavy?1.147:1.024,-.059-.151*hit);
 }

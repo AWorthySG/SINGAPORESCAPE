@@ -16,17 +16,18 @@ export function toadBack(m,c,pads,rise){
       rosette(m,back,-.276+.074*i,d*(1.441-.251*(i%2)),.027,.189,shade(c,.672));
     }
   }
+  return back;
 }
 
-export function toadFace(m,c,lip,{boss=false,frown=false,drum=false,stone=false}={}){
+export function toadFace(m,c,lip,{boss=false,frown=false,drum=false,stone=false,brow=1,gaze=0xffbe35,ridge=0}={}){
   const skull=contour(m,[[-.247,0,.016,.016],[-.156,.207,-.082,.112],
     [-.021,.273,-.104,.151],[.071,.311,-.118,.116],
     [.147,.278,-.099,.082],[.201,.197,-.086,.073],[.242,.102,-.073,.052],
     [.264,0,-.019,-.019]],c,{belly:lip,n:22,bib:-.167,back:shade(c,1.128)});
   for(const d of sides){
     const r=drum?.064:boss?.052:.049;
-    const irisC=stone?0x936347:drum?0xad51ac:0xffbe35;
-    m.group(.154*d,.106,.071,.39*d,()=>{
+    const irisC=stone?0x936347:drum?0xad51ac:gaze;
+    m.group(.154*d,.098+ridge,.071,.39*d,()=>{
       contour(m,[[-.193,0,-.017,-.017],[-.139,.059,-.044,.049],
         [-.032,.104,-.068,.092],[.031,.096,-.057,.104],[.086,.078,-.049,.071],
         [.108,.056,-.041,.047],[.131,0,0,0]],c,{back:shade(c,1.149),n:14});
@@ -37,7 +38,7 @@ export function toadFace(m,c,lip,{boss=false,frown=false,drum=false,stone=false}
         [.093*d,.052,.016,.006,shade(c,.754)]],7);
       if(frown)m.curve([[-.064*d,.019,.117,.003,dark],[-.027*d,.042,.137,.01,dark],
         [.059*d,.094,.104,.003,dark]],6);
-    });
+    },brow);
     rosette(m,skull,.151,d*1.737,.031,.182,stone?0xb9766e:0xf09c72);
     rosette(m,skull,.219,d*.341,.009,.098,dark);
     marking(m,skull,[[.192,1.81*d,.001],[.208,1.976*d,.007],
@@ -65,12 +66,13 @@ export function toes(m,x,y,z,d,c,web=false){
   if(!m.coarse)m.curve([[x,y,z,.024,c],[x+.044*d,y-.016,z-.043,.014,shade(c,.806)],
     [x+.059*d,y-.018,z-.052,.002,pearl]],5);
 }
-export function foldedLeg(m,d,c,pads,tuck=0){
-  const x=d*(.381+tuck*.057);
-  m.curve([[.166*d,.208,-.261,.053,c],[.266*d,.232,-.156,.104,c],
-    [.336*d,.218,-.041,.116,c],[.342*d,.138,.006,.078,c]],12);
+export function foldedLeg(m,d,c,pads,tuck=0,stretch=0){
+  const x=d*(.381+tuck*.057+stretch*.066);
+  m.curve([[.166*d,.208,-.261,.053,c],[.266*d,.232,-.156,.094,c],
+    [.315*d,.226,-.091,.114,c],[.349*d,.19,-.022,.087,shade(c,1.099)],[.342*d,.138,.006,.056,c]],12);
   m.curve([[.342*d,.151,-.014,.073,c],[x,.116,-.141,.071,shade(c,1.106)],
-    [d*.316,.089,-.332,.038,c],[d*.341,.047,-.255,.032,pads],
-    [d*.361,.037,-.142,.032,pads]],9);
-  toes(m,.361*d,.039,-.157,d,pads,true);
+    [d*(.316+.096*stretch),.089,-.332-.169*stretch,.038,c],
+    [d*(.341+.121*stretch),.047,-.255-.306*stretch,.032,pads],
+    [d*(.361+.169*stretch),.037,-.142-.49*stretch,.032,pads]],9);
+  toes(m,(.361+.169*stretch)*d,.039,-.157-.49*stretch,d,pads,true);
 }

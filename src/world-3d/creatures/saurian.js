@@ -6,6 +6,13 @@ import {sculpture} from '../bosses/finish.js';
 const profiles={
   // Length, nose width, flare of cheek, height of crown, eye, iris.
   hydra:[.252,.071,.161,.116,.035,0xf4a125],
+  bronzeback:[.306,.045,.117,.076,.035,0xe7bc4e],
+  paradise:[.243,.053,.118,.073,.036,0xe7cc4b],
+  kukri:[.219,.066,.126,.089,.024,0xaf792b],
+  krait:[.237,.067,.124,.078,.023,0xbd8d4b],
+  komodo:[.336,.081,.166,.102,.025,0xbf7f37],
+  water:[.347,.047,.127,.086,.028,0xe0c15f],
+  agama:[.238,.071,.149,.121,.03,0xffae27],
   cobra:[.258,.073,.145,.095,.032,0xcc821e],
   python:[.283,.058,.132,.082,.028,0xd5bb55],
   viper:[.235,.058,.166,.101,.032,0xf5af28],
@@ -34,7 +41,7 @@ export function skull(m,kind,c,k,belly){
     m.group(x,brow,eyeZ,croc?.68*d:.898*d,()=>{
       const socket=shade(c,.495);
       m.ellipsoid(0,0,-.006,r*1.375,r*1.224,r*.69,socket,12,7);
-      iris(m,0,.003,.005,r,hue,0xfffde9,turtle||kind==='gecko'?.944:croc?.599:kind==='monitor'?.817:.356);
+      iris(m,0,.003,.005,r,hue,0xfffde9,turtle||kind==='gecko'?.944:croc?.599:['monitor','water','komodo','bronzeback','paradise','krait','kukri'].includes(kind)?.817:.356);
       m.curve([[-1.52*r*d,r*.38,-.005,.002,k],[-.744*r*d,r*.96,.012,r*.324,c],
         [.041*r*d,r*1.327,.006,r*.507,c],[1.308*r*d,r*1.302,-.009,r*.518,k],
         [2.473*r*d,r*1.05,-.037,.002,k]],7);
