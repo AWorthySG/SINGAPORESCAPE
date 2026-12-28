@@ -1,3 +1,4 @@
+import {builder} from '../forms/strata.js';
 import {uniform,plumes} from '../forms/uniforms.js';
 import {fittings,spoils} from '../forms/hands.js';
 import {blade} from './foliage.js';
@@ -166,6 +167,7 @@ export function golem(m,p) {
     m.curve([[d*.168,y,z,.085,detail],[d*.171,y+.104,z+.036,.092,c],[d*.159,h-.027,0,.108,detail]],8);
   }
   m.group(0,h,hit*.156,0,()=>{
+    builder(m,p,c,detail);
     if(!fire&&!salt)stoneDetail(m,p,c);
     const rounded=pebble||mud;
     if(fire||salt||deck)foundry(m,p,c,detail);

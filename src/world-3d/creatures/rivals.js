@@ -1,3 +1,4 @@
+import {overburden} from '../forms/strata.js';
 import {uniform,helm,plumes} from '../forms/uniforms.js';
 import {fittings} from '../forms/hands.js';
 // The wandering band, not the town guard. Their gear is attached to the
@@ -143,6 +144,7 @@ function mossStone(m,p){
   const {hit,t,step}=p;
   const granite=0x676272,growth=0x779e38,clay=0x99846d;
   const y=.41+.028*Math.abs(step)-hit*.061;
+  m.group(0,y,0,0,()=>overburden(m,p));
   for(const d of sides){
     const z=d*.156*step,b=.078+.096*Math.max(0,d*step);
     m.rod(d*.161,y,0,d*.183,b,z,.116,granite,8);
