@@ -1,3 +1,4 @@
+import {keel,grille,gallery} from './shipyard.js';
 import {joint,bead,loop,gem,shade,sides,brass,red,gold,gleam,slate,ice,cream,pearl,flame} from './forms.js';
 import {gaze,blush,frown,ink,sculpture,tau} from './finish.js';
 
@@ -120,6 +121,7 @@ function cab(m,p,s,chip){
     if(!m.coarse)for(let i=0;i<4;i++)m.rod(d*base, .346,-.186+i*.079,d*base,.293,-.186+i*.079,.012,iron,6);
     if(!s.rail)bolt(m,x,.384,.249,.042);
   }
+  grille(m,p,s,base);
   if(p.art==='lair_tuas_crane_colossus'){
     m.block(-.031,.73,0,.611,.055,.465,gold,.02);
     m.ellipsoid(-.067,.747,-.051,.226,.163,.171,0x27b7ac,14,8);
@@ -149,18 +151,9 @@ function cab(m,p,s,chip){
 
 function hull(m,p,chip){
   const {c,k}=p;
-  // Pointed prow, two painted strakes, an upper deck and the bridge.
-  m.lathe([[.183,0,0,k],[.241,.18,.312,k],[.388,.272,.441,red],[.41,.281,.458,night],
-    [.666,.341,.577,c],[.684,.349,.591,brass],[.707,.351,.597,cream],[.715,0,0]],8);
+  keel(m,p,chip);
   if(chip)return;
   for(const d of sides){
-    for(let j=-2;j<=2;j++){
-      const z=j*.174,x=.316-.027*Math.abs(j);
-      m.group(x*d,.596,z,d*1.571,()=>{
-        loop(m,0,0,.007,.029,.029,.007,brass,10);
-        m.ellipsoid(0,0,0,.024,.024,.014,ink,8,6);
-      });
-    }
     m.rod(.217*d,.691,.106,.208*d,.817,.097,.011,high,5);
     m.rod(.218*d,.691,-.314,.208*d,.817,-.314,.011,high,5);
     m.rod(.208*d,.817,.097,.208*d,.817,-.314,.009,cream,6);
@@ -182,6 +175,7 @@ function lighthouse(m,p,chip){
   m.lathe([[.016,.371,.361,night],[.056,.341,.336,c],[.107,.337,.333,cream],[.377,.291,.289,c],
     [.496,.271,.264,cream],[.599,.249,.238,night],[.631,.317,.306,brass],[.654,.311,.307,gold],
     [.677,.258,.241,cream],[.694,.229,.228,cream],[.697,0,0]],16,true);
+  if(!chip)gallery(m,p);
   m.block(0,.208,.326,.129,.139,.034,brass,.012);
   m.ellipsoid(0,.277,.326,.064,.066,.019,brass,9,6);
   m.block(0,.219,.351,.084,.106,.021,gold,.009);
@@ -209,7 +203,7 @@ function gantry(m,p,s){
   const y=s.beacon?.48:s.ship?.535:.539;
   for(const d of sides){
     const x=s.rail||!s.ship&&!s.beacon?-.047:0;
-    const z=s.beacon?.258:s.ship?.512:.274;
+    const z=s.beacon?.258:s.ship?.534:.274;
     m.group(x,0,0,0,()=>{
       gaze(m,d*.099,y,z,.037,1.18,s.rail?0xa1e2ff:ink,s.ship?.548:.214);
       if(!s.rail)blush(m,d*.148,y-.071,z-(s.beacon||s.ship?.021:0),.043,.299);
@@ -219,6 +213,8 @@ function gantry(m,p,s){
   if(s.beacon){
     joint(m,p,2,0,.834,.081,.142,chip=>{
       m.frustum(0,.807,0,.214,.213,.219,chip?0x635561:p.windup?0xff9335:0xffda55,12);
+      if(!chip&&!m.coarse)for(let j=0;j<5;j++)
+        m.frustum(0,.731+.037*j,0,.218,.216,.008,0xfff39e,14);
       if(!chip)m.group(0,.812,0,p.t*2.182,()=>{
         m.ellipsoid(0,0,.177,.074,.093,.057,gleam,11,6);
         m.ellipsoid(0,0,.219,.046,.067,.024,cream,10,6);

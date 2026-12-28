@@ -3,12 +3,13 @@
 // share limb proportions but have different joints, tools and materials.
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {sides,shade,cream,ice,gold,brass,slate,gem} from './forms.js';
+import {crag} from '../creatures/masonry.js';
 import {runeKnuckle} from './lapidary.js';
 
 export function fist(m,p,s,d,chip){
   const {c,k}=p;
   const hot=s.rune?ice:s.effigy?gold:0xff5592,deep=shade(c,.59);
-  m.ellipsoid(0,.002,-.029,.151,.129,.149,c,13,8);
+  crag(m,0,.002,-.029,.158,.145,.151,c,d*.316);
   m.group(0,.003,-.115,0,()=>surface(m,s.effigy?finish.metal:finish.stone,()=>{
     m.lathe([[-.062,.096,.096,deep],[-.046,.124,.124,c],[-.014,.14,.14,k],
       [0,.143,.143,hot],[.012,.14,.14,c],[.039,.13,.13,deep],[.044,.1,.1,deep]],12,true);

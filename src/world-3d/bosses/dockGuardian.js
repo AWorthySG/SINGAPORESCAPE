@@ -1,11 +1,17 @@
 // The bronze guardian wears an eight-panel metal hat. Its crane arm
 // unfolds and the gantry hook drops out of the opposite gauntlet.
+import {eave} from './shipyard.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {joint,gem,sides,bead,brass,gold,gleam} from './forms.js';
 import {ink,sculpture,tau} from './finish.js';
 
 function roof(m,p,chip){
-  m.ellipsoid(0,.676,0,.281,.218,.239,ink,14,8);
+  m.lathe([[.471,0,0,ink],[.526,.178,.169,ink],[.592,.246,.191,ink],
+    [.686,.278,.224,ink],[.734,.268,.209,ink],[.804,.212,.167,ink],[.878,0,0,ink]],13,false);
+  for(const d of sides){
+    m.curve([[0,.612,.21,.013,brass],[d*.09,.561,.187,.014,gold],
+      [d*.219,.635,.117,.023,brass],[d*.251,.729,.093,.009,gold]],6);
+  }
   for(const d of sides){
     m.group(d*.091,.682,.211,d*.23,()=>{
       m.ellipsoid(0,0,0,.069,.033,.019,gold,10,5);
@@ -14,12 +20,13 @@ function roof(m,p,chip){
   }
   if(chip)return;
   m.lathe([[.773,.266,.266,ink],[.799,.46,.46,0x592638],[.834,.465,.465,brass],
-    [.854,.456,.456,gold],[.985,.141,.141,0xdd8626],[1.03,.041,.041,gleam],[1.038,0,0,gold]],8,false);
+    [.849,.413,.413,0x592638],[.969,.143,.143,0x673833],[1.039,.056,.056,gleam],[1.038,0,0,gold]],8,false);
   for(let j=0;j<8;j++)m.group(0,.832,0,j*tau/8,()=>{
     m.rod(0,0,.459,0,.182,.071,.018,0x6f3927,6);
     m.rod(0,.026,.456,0,.188,.071,.009,gleam,5);
   });
-  gem(m,0,.837,.466,.051,gold);
+  eave(m,p.c);
+  gem(m,0,.867,.48,.058,gold);
 }
 function apron(m,p){
   const {c,k}=p;

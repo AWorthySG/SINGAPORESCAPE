@@ -1,3 +1,7 @@
+import {waist,stance,breast,boulder,limb,giantFoot,fingers,lichen} from './burden.js';
+import {crag} from '../creatures/masonry.js';
+import {deathMask} from '../creatures/bone.js';
+import {portrait} from '../creatures/drapery.js';
 import {ribcage,crownedSkull,jointsOfBone} from './ossuary.js';
 import {joint,bead,arc,loop,spike,shade,sides,slate,red,gold,brass,pearl,cream,wood} from './forms.js';
 import {tuft,gaze,blush,frown,ink,sculpture} from './finish.js';
@@ -11,29 +15,12 @@ function shackle(m,x,y,z,w){
 }
 function skull(m,p,chip){
   const {c}=p;
-  m.ellipsoid(0,.019,0,.203,.169,.186,c,15,9);
-  m.block(0,-.076,.12,.211,.118,.112,c,.036);
-  m.block(0,-.101,.181,.169,.068,.026,ink,.014);
-  for(const d of sides) {
-    m.ellipsoid(.129*d,-.041,.12,.068,.051,.066,c,9,6);
-    m.group(d*.084,0,.174,d*.38,()=>{
-      m.ellipsoid(0,0,0,.067,.061,.027,ink,11,7);
-      if(!chip){
-        m.ellipsoid(0,-.003,.024,.031,.033,.014,red,9,6);
-        bead(m,0,.001,.036,.015,gold);
-      }
-      m.rod(-d*.058,.028,.037,d*.072,.079,-.004,.029,c,8);
-    });
-    m.ellipsoid(.013*d,-.051,.189,.012,.019,.011,ink,8,5);
+  m.group(0,.019,.007,0,()=>deathMask(m,p,c,chip?ink:red,chip?.764:.341,1.043),.846);
+  for(const d of sides){
     m.sweep([[.107*d,.087,.041,.062,wood],[.242*d,.078,0,.076,wood],
       [.312*d,.16,-.036,.053,brass],[.296*d,.245,-.017,.039,c],
       [.191*d,.332,.042,.001,cream]],10);
     for(let i=0;i<3;i++)m.rod(.19*d+.013*i*d,.081+.014*i,0,.205*d+.013*i*d,.091+.014*i,0,.08-i*.004,0x642933,10);
-  }
-  for(let i=-2;i<=2;i++) {
-    if(chip&&i<0)continue;
-    m.block(.032*i,-.083,.197,.03,.041,.027,c,.006);
-    m.block(.032*i,-.13,.192,.03,.034,.026,pearl,.006);
   }
 }
 function bones(m,p,chip){
@@ -62,11 +49,11 @@ function bones(m,p,chip){
 }
 function giantFace(m,p,spirit,chip){
   const blue=0x246092, hair=spirit?blue:0xc4511a, skin=spirit?0x56bceb:0xca7647;
-  m.ellipsoid(0,0,0,.197,.171,.173,skin,14,8);
+  m.group(0,.012,-.016,0,()=>portrait(m,skin,.013),.886);
   m.frustum(0,.097,0,.207,.198,.065,spirit?gold:pearl,15);
   m.frustum(0,.076,0,.211,.209,.014,spirit?red:cream,15);
   if(spirit) {
-    m.ellipsoid(0,.123,-.041,.179,.079,.158,hair,11,7);
+    for(let i=-3;i<=3;i++)tuft(m,i*.041,.081,-.071,.385-.015*i*i,Math.sign(i)||1,hair,0x6fdbff,-i*.236);
     bead(m,0,.102,.213,.029,red);
   }else{
     for(let i=-3;i<=3;i++)tuft(m,i*.048,.086,-.011,.517-.019*i*i,Math.sign(i)||1,hair,0xff8235,-i*.288);
@@ -76,7 +63,7 @@ function giantFace(m,p,spirit,chip){
     m.curve([[0,-.041,.171,.03,hair],[d*.067,-.038,.191,.05,hair],[d*.119,-.076,.147,.03,hair],
       [d*.171,-.053,.133,.001,hair]],8);
   }
-  m.ellipsoid(0,-.019,.174,.037,.032,.041,skin,10,6);
+  m.curve([[0,.044,.154,.024,skin],[0,-.007,.181,.041,skin],[0,-.03,.204,.033,skin],[0,-.053,.186,.019,skin]],8);
   for(let j=-2;j<=2;j++) {
     const z=.141-j*j*.019;
     m.curve([[j*.053,-.06,z,.053,hair],[j*.064,-.12,z+.013,.059,hair],
@@ -96,15 +83,15 @@ function lantern(m){
 }
 function cairn(m,p,chip){
   const {c}=p;
-  m.ellipsoid(0,0,0,.253,.179,.203,c,13,8);
-  m.ellipsoid(0,.131,-.089,.188,.167,.081,0x9f9988,14,9);
+  crag(m,0,.015,0,.257,.18,.206,c,.217);
+  crag(m,0,.177,-.078,.168,.146,.084,0x9f9988,-.019);
   m.block(0,.132,-.079,.326,.242,.133,0x999180,.035);
   if(!chip){
     loop(m,0,.169,-.004,.127,.109,.012,slate,15);
     m.block(0,.167,.008,.023,.129,.017,slate);
     for(let j=-3;j<=3;j++){
       const h=.147-.007*j*j;
-      m.ellipsoid(j*.061,h,.08,.067,.046,.079,j%2?0x91b627:0xbdcf27,9,6);
+      lichen(m,j*.061,h,.08,j%2?0x91b627:0xbdcf27,j);
       if(Math.abs(j)>1)bead(m,j*.081,h-.034,.098,.037,0x84bd31);
     }
   }
@@ -117,52 +104,31 @@ function cairn(m,p,chip){
 function trunk(m,p,blue,grave,chip){
   const {c}=p;
   const skin=grave?c:blue?0x45ace8:0xca7647;
-  m.ellipsoid(0,0,0,.242,.234,.171,skin,12,8);
-  for(const d of sides){
-    m.ellipsoid(.24*d,.097,-.024,.141,.148,.129,skin,11,8);
-    m.ellipsoid(.107*d,.039,.116,.146,.109,.093,chip&&d<0?shade(skin,.708):skin,11,8);
-  }
   if(grave) {
+    crag(m,0,.021,0,.267,.246,.199,c,.128);
+    for(const d of sides)crag(m,.241*d,.097,-.024,.16,.147,.123,c,.319*d);
     m.curve([[-.239,.09,.11,.039,c],[0,.013,.219,.056,0xa59d81],[.231,-.086,.093,.052,c]],8);
-    if(!chip)for(const d of sides)for(let j=-1;j<=1;j++)bead(m,.279*d,.236-.019*j*j,.067*j,.054,0x94b333);
+    if(!chip)for(const d of sides)for(let j=-1;j<=1;j++)lichen(m,.279*d,.223-.019*j*j,.067*j,0x94b333,j);
   }else{
+    breast(m,skin,blue,chip);
     const tunic=blue?0xf38620:0x744635;
-    m.frustum(0,-.137,0,.217,.204,.099,tunic,13);
-    m.frustum(0,-.099,0,.223,.219,.043,blue?gold:cream,13);
+    waist(m,blue,tunic);
     if(!chip)m.curve([[-.19,-.091,.117,.03,cream],[.009,.007,.204,.044,blue?brass:pearl],
       [.279,.18,.093,.046,blue?gold:cream],[.253,.2,-.036,.046,cream]],7);
-    m.sweep([[.066,-.1,.179,.051,tunic],[.043,-.208,.221,.056,tunic],[-.034,-.367,.271,.043,blue?gold:pearl]],7);
   }
 }
 function heave(m,p,chip,blue){
   if(chip)return;
   const {drive,prep}=p;
-  m.group(blue?-.216:-.023,.177+.069*prep,-.079+.173*drive,0,()=>{
-    const stone=blue?0x886047:0x736258;
-    m.ellipsoid(0,0,0,blue?.314:.218,.173,.202,stone,9,6);
-    for(let i=0;i<7;i++)m.group(blue?.138*Math.sin(i*.898):0,0,0,i*.898,()=>m.ellipsoid(0,.013,.141,.106,.12,.091,i%2?shade(stone,1.278):stone,7,5));
-    m.ellipsoid(0,.131,0,blue?.271:.167,.066,.152,shade(stone,1.379),8,6);
-  },blue?1.317:1,.61*drive,-.217*prep);
+  m.group(blue?-.266:-.023,.239+.028*prep,-.079+.173*drive,0,()=>{
+    boulder(m,p,blue);
+  },blue?1.19:1,.61*drive,-.217*prep);
 }
 function knuckles(m,p,d,chip,bone,blue,grave,ox){
-  const {c}=p;
-  const tone=bone||grave?c:blue?0x48acf0:0x926953;
-  m.ellipsoid(0,0,0,.137,.139,.122,tone,10,7);
-  if(!chip)for(let j=-1;j<=1;j++){
-    const x=.073*j,y=.039-.023*j*j;
-    m.ellipsoid(x,y,.097,.052,.076,.061,tone,9,6);
-    m.ellipsoid(x,y-.063,.088,.044,.059,.056,shade(tone,1.19),8,6);
-    if(grave)spike(m,x,y-.042,.106,.041,.102,pearl,2.179);
-  }
-  m.ellipsoid(-.093*d,-.029,.092,.057,.069,.044,tone,10,6);
-  if(bone&&!chip&&!ox)for(let j=-1;j<=1;j++){
-    const x=.076*j;
-    m.curve([[x,.041,.144,.029,0xc99a67],[x,-.031,.181,.038,0xfff0cf],
-      [x,-.114,.158,.029,0xeab580],[x,-.144,.12,.011,0xffecd3]],8);
-  }
+  fingers(m,p,d,chip,bone,grave,ox,blue||(!bone&&!grave&&d>0));
   if(ox||!bone&&!grave)shackle(m,0,blue||!bone&&d>0?-.079:.082,-.044,.937);
   if(ox&&!chip)for(let i=0;i<4;i++)m.group(.133*d,-.011-i*.067,0,i%2*1.266,()=>arc(m,0,0,0,.046,slate,10));
-  if(grave)for(let i=-1;i<=1;i++)bead(m,i*.062,.119,-.016,.063,i?0x91b425:0xb1d132);
+  if(grave)for(let i=-1;i<=1;i++)lichen(m,i*.062,.119,-.016,i?0x91b425:0xb1d132,d);
 }
 export function giant(m,p){
   const {c,key,drive,prep,step,beat}=p;
@@ -170,18 +136,18 @@ export function giant(m,p){
   const blue=key==='spirit_of_badang',strong=!bone&&!grave;
   const skin=strong?blue?0x4baaea:0xc27548:c;
   const skeleton=bone&&!ox;
-  const y=(skeleton?.597:.493)+.039*Math.abs(step)+.018*beat-.073*prep;
+  const y=(skeleton?.597:blue?.531:grave?.436:ox?.561:.515)+.039*Math.abs(step)+.018*beat-.073*prep;
   for(const d of sides){
-    const w=(skeleton?.21:.179)*d,h=.087+.084*Math.max(d*step,0),z=.149*step*d;
+    const w=(skeleton?.21:blue?.222:grave?.16:.186)*d,h=.087+.084*Math.max(d*step,0),z=.149*step*d;
     const x=w+.04*d;
-    m.rod(.108*d,y-.136,0,x,.254,.064+z,bone?.06:.109,skin,9);
-    m.rod(x,.254,.064+z,w,h,z,bone?.049:.081,skin,8);
-    m.ellipsoid(x,.249,z+.078,.083,.069,.065,skin,10,6);
-    if(skeleton)jointsOfBone(m,x,.248,.056+z,d,.717);
-    if(bone)m.rod(x-.051*d,.23,.04+z,w-.051*d,h,z,.027,pearl,7);
-    m.ellipsoid(w,h,z+.053,.132,.089,.143,skin,10,6);
-    if(!strong)for(let i=-1;i<=1;i++)m.ellipsoid(w+.071*i,h-.027,z+.164,.046,.061,.067,skin,8,6);
-    if(ox||strong)shackle(m,w,h+.066,z,.812);
+    const knee=[x,.238+.052*Math.max(0,d*step),z+.076];
+    if(strong)stance(m,w,h,z,y,d,skin,blue);
+    else limb(m,[.114*d,y-.122,0],knee,d,skin,bone?'bone':'arm',bone?.061:.099);
+    if(!strong)limb(m,knee,[w,h,z],d,skin,bone?'pair':'calf',bone?.053:.087);
+    if(bone)jointsOfBone(m,...knee,d,.717);
+    if(grave)crag(m,...knee,.09,.086,.097,skin);
+    giantFoot(m,d,w,h,z,skin,bone,grave,blue);
+    if(ox||strong)shackle(m,w,h+.039,z,.761);
   }
   m.group(0,y,.069*drive,.241*prep-.191*drive,()=>{
     joint(m,p,0,-.122,.043,.089,.169,chip=>sculpture(m,key+'/trunk/'+c+'/'+chip,q=>{
@@ -196,19 +162,21 @@ export function giant(m,p){
     if(!strong)joint(m,p,2,0,top,.159,.151,head);else head(false);
     for(const d of sides){
       const lifting=strong&&(d>0||blue),smash=drive*(lifting?1:d<0?.84:.413);
-      const h=lifting?(blue?.29:.23)+.126*prep-.114*smash:grave&&d>0?.014:(skeleton?-.185:-.086)+.179*prep+.103*smash+d*.039*step;
-      const x=d*((lifting?(blue?.29:.36):skeleton?.459:.405)+.033*prep-.115*smash);
+      const h=lifting?(blue?.346:.256)+.126*prep-.114*smash:grave&&d>0?.014:(skeleton?-.185:-.086)+.179*prep+.103*smash+d*.039*step;
+      const x=d*((lifting?(blue?.31:.371):skeleton?.459:.405)+.033*prep-.115*smash);
       const z=(lifting?.002:.177)-.107*prep+.372*smash;
       const hand=chip=>{
-        const elbow=(skeleton?.422:.384)*d,midy=skeleton?.032+.236*h:(lifting?.044:-.01)+h*.399;
-        m.rod(.239*d,.136,0,elbow,midy,-.047,bone?.059:.097,skin,9);
-        m.rod(elbow,midy,-.047,x,h,z,bone?.059:.094,skin,9);
-        m.ellipsoid(elbow,midy,-.046,.117,.113,.101,skin,10,7);
-        if(skeleton){
-          jointsOfBone(m,elbow,midy,-.026,d,1.024);
-          jointsOfBone(m,x,h+.064,z-.092,d,.85);
+        const elbow=(skeleton?.416:lifting?blue?.459:.492:.362)*d;
+        const midy=skeleton?.032+.236*h:(lifting?.034:-.045)+h*.389;
+        const pivot=[elbow,midy,-.043];
+        limb(m,[.235*d,.126,0],pivot,d,skin,bone?'bone':'arm',bone?.062:.097);
+        limb(m,pivot,[x,h,z],d,skin,bone?'pair':'wrist',bone?.053:.097);
+        if(bone){
+          jointsOfBone(m,...pivot,d,.864);
+          jointsOfBone(m,x,h+.042,z-.073,d,.662);
         }
-        if(bone)m.rod(elbow-.074*d,midy,-.047,x-.074*d,h,z,.036,pearl,7);
+        if(grave)crag(m,...pivot,.142,.129,.116,skin,-.148);
+        if(strong)m.curve([[elbow-.084*d,midy+.016,-.033,.001,skin],[elbow-.063*d,midy+.019,-.034,.061,skin],[...pivot,.093,skin],[elbow+.076*d,midy-.017,-.051,.044,skin],[elbow+.088*d,midy-.017,-.051,.001,skin]],8);
         m.group(x,h,z,d*-.162,()=>{
           sculpture(m,key+'/fist/'+d+'/'+c+'/'+chip,q=>knuckles(q,p,d,chip,bone,blue,grave,ox));
           if(grave&&d>0)m.group(0,-.263,.069,0,()=>lantern(m),1,-smash*.6,.174*step);

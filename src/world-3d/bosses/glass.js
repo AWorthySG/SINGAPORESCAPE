@@ -1,3 +1,4 @@
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {joint,bead,loop,shade,sides,gold,brass,gleam,cream,pink,ice,amethyst} from './forms.js';
 import {gaze,blush,coronet,ink,sculpture,tau} from './finish.js';
 
@@ -12,7 +13,11 @@ function shard(m,x,y,z,r,c){
 }
 function rim(m,p,night,chip){
   const {c,k}=p;
-  m.ellipsoid(0,0,0,.411,.411,.131,k,18,9);
+  m.group(0,0,0,0,()=>surface(m,finish.bronze,()=>{
+    m.lathe([[-.157,0,0,ink],[-.131,.147,.147,k],[-.093,.331,.331,brass],
+      [-.041,.38,.38,k],[.013,.413,.413,ink],[.063,.364,.364,k],
+      [.087,.306,.306,brass],[.092,0,0,k]],night?24:16,false,true);
+  }),1,1.571);
   const ring=night?0x501057:0x147fac;
   for(const [r,b,z,tone] of [[.399,.032,0,ink],[.364,.049,.061,ring],[.321,.019,.106,gold],[.297,.021,.108,k]]){
     loop(m,0,0,z,r,r,b,tone,26);
@@ -47,7 +52,12 @@ export function mirror(m,p){
           [-.101*d,.217*d,.183,.015,cream],[-.031*d,.232*d,.169,.003,cream]],7);
         bead(m,.169*d,-.093*d,.231,.014,cream);
       }
-      m.ellipsoid(0,0,.096,.285,.284,.177,chip?0x614c78:c,20,11);
+      const film=chip?0x614c78:c;
+      m.group(0,0,.062,0,()=>surface(m,finish.crystal,()=>{
+        m.lathe([[0,0,0,ink],[.012,.284,.284,shade(film,.743)],
+          [.056,.297,.297,film],[.103,.279,.279,film],
+          [.164,.219,.219,film],[.199,.139,.139,film],[.212,0,0,film]],night?26:12,night,true);
+      }),1,1.571);
       if(chip){
         m.sweep([[-.14,.228,.171,.009,ink],[-.107,.115,.243,.013,ink],[-.018,.102,.269,.009,ink],[.014,-.092,.266,.003,ink]],6);
       }else{
@@ -68,7 +78,14 @@ export function mirror(m,p){
       const hand=chip=>{
         if(chip)return;
         m.group(x,y,z,-.49*d,()=>{
-          m.ellipsoid(0,0,0,.092,.093,.09,night?0xf2cfff:0xcefcff,13,8);
+          m.group(0,0,0,0,()=>surface(m,night?finish.bronze:finish.crystal,()=>{
+            const tint=night?0xf2cfff:0xcefcff;
+            m.lathe([[-.121,0,0,c],[-.067,.067,.067,tint],[-.019,.092,.092,tint],
+              [.052,.076,.076,tint],[.089,.043,.043,tint],[.097,0,0,cream]],night?9:6,false,true);
+          }),1,1.571);
+          if(night)for(const v of sides)m.curve([[.046*v,-.047,.021,.019,brass],
+            [.103*v,-.072,.037,.021,gold],[.109*v,-.007,.091,.012,gleam],[.088*v,.036,.102,.003,brass]],6);
+          else shard(m,0,.081,-.034,.082,stones[d>0?5:7]);
           loop(m,0,0,-.019,.096,.097,.014,night?brass:gold,14);
           bead(m,-.023,.031,.082,.021,cream);
         });
