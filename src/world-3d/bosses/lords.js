@@ -1,31 +1,13 @@
+import {costume,pennant} from './tailoring.js';
+import {lionPaw} from './lionpaw.js';
+import {contour} from '../creatures/contour.js';
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {scroll} from './brush.js';
 import {rig,joint,bead,gem,badge,loop,shade,sides,gold,brass,red,teal,cream,ice,gleam,slate} from './forms.js';
-import {ink,pad,sculpture,tau} from './finish.js';
+import {ink,sculpture} from './finish.js';
 import {captain,house} from './tricorn.js';
 import {atlas,sleeve} from './regalia.js';
 
-function cape(m,p,s){
-  const {beat,drive,prep,k}=p;
-  const hue=s.war||s.bake?0xaf223a:s.navy?0x185779:s.goblin?red:k;
-  for(const d of sides){
-    const edges=[];
-    for(let i=0;i<=7;i++){
-      const a=(i*.279+.27)*d,f=.311+.042*Math.sin(i*4.134+beat);
-      const x=f*Math.sin(a),z=-f*Math.cos(a);
-      const sweep=.141*drive+.049*beat;
-      edges.push([[.184*Math.sin(a),.165,-.167*Math.cos(a)],
-        [x,-.047,z-.054],[x*1.266,-.324-.027*(i%2)+.059*prep,z*1.19-.083-sweep]]);
-      if(!i)continue;
-      const [u,v,w]=edges[i-1],[a1,b,c]=edges[i];
-      const pigment=i%2?hue:shade(hue,1.218);
-      m.quad(u,a1,b,v,pigment);m.quad(v,b,c,w,pigment);
-      m.rod(...w,...c,.013,s.navy?ice:s.bake?cream:gold,6);
-      if(i===7){
-        m.rod(...a1,...b,.017,gold,6);m.rod(...b,...c,.014,brass,6);
-      }
-    }
-  }
-}
 function vest(m,p,s,chip){
   const {c,k}=p;
   const bright=s.bake?cream:s.war?brass:gold;
@@ -61,10 +43,20 @@ function vest(m,p,s,chip){
 }
 function boots(m,p,s,d,y){
   const {c,k,step,drive,prep}=p;
-  const x=d*(.136+.043*drive),z=d*(.142*step-.076*drive);
+  const x=d*((s.war?.193:s.bear?.178:s.goblin?.16:.129)+.043*drive),z=d*(.142*step-.076*drive);
   const h=.086+.089*Math.max(0,d*step)+Math.max(0,-d)*.042*prep;
   m.curve([[d*.116,y-.136,0,.093,k],[d*.156,.186,z+.026,.099,s.bake?c:slate],[x,h,z,.079,c]],8);
-  if(s.bake||s.goblin||s.bear)pad(m,x,h,z,.109,c,s.bake?null:cream);
+  if(s.bear)lionPaw(m,x,h,z,d,.112,c,cream,.128);
+  else if(s.bake||s.goblin){
+    m.group(x,h,z,d*.213,()=>{
+      contour(m,[[-.146,0,0,0],[-.07,.072,-.061,.096],[.024,.105,-.069,.092],
+        [.146,.11,-.066,.034],[.19,0,-.029,-.029]],c,{n:13,belly:ink});
+      if(s.bake)m.curve([[-.116,.026,.047,.011,cream],[-.066,.068,.082,.014,cream],
+        [0,.052,.107,.012,cream],[.073,.066,.074,.014,cream],[.114,.023,.047,.011,cream]],6);
+      else for(let i=-1;i<=1;i++)m.curve([[i*.059,.003,.081,.035,c],
+        [i*.064,-.026,.154,.032,c],[i*.071,-.033,.191-.027*i*i,.022,cream],[i*.072,-.021,.213-.024*i*i,.001,cream]],7);
+    });
+  }
   else{
     m.group(x,h,z,d*.127,()=>m.lathe([[-.078,0,0,ink],[-.069,.112,.139,0x28152a,.046],
       [-.042,.117,.142,brass,.043],[-.029,.108,.139,ink,.042],[.016,.106,.136,ink,.039],
@@ -76,36 +68,19 @@ function boots(m,p,s,d,y){
 }
 function crew(m,p) {
   const {key,c,beat,step,drive,prep}=p,s=house(key);
-  const y=.462+.036*Math.abs(step)+beat*.012-.048*prep;
-  for(const d of sides)boots(m,p,s,d,y);
+  const y=(s.reef?.539:s.black?.512:s.war?.517:s.goblin?.421:s.bake?.433:.462)+.036*Math.abs(step)+beat*.012-.048*prep;
+  if(!s.reef&&!s.black)for(const d of sides)boots(m,p,s,d,y);
   m.group(0,y,.101*drive-.026*prep,.216*drive-.171*prep,()=>{
-    cape(m,p,s);
-    if(s.goblin&&!p.arm){
-      m.rod(-.265,-.248,-.12,-.411,.749,-.136,.019,brass,7);
-      const top=[-.404,.681,-.142],tip=[-.653,.604+.027*beat,-.166];
-      m.quad(top,tip,[-.686,.203,-.192],[-.362,.302,-.147],red);
-      m.quad([-.362,.302,-.147],[-.686,.203,-.192],tip,top,red);
-      m.rod(...top,...tip,.012,gold,5);
-      m.ellipsoid(-.518,.471,-.143,.069,.076,.038,cream,8,6);
-      for(const d of sides)bead(m,-.518+d*.031,.48,-.104,.016,ink);
-      m.rod(-.587,.326,-.131,-.466,.401,-.121,.011,cream,5);
-      m.rod(-.594,.392,-.129,-.466,.313,-.108,.011,cream,5);
-    }
+    costume(m,p,s);
+    if(s.goblin&&!p.arm)pennant(m,p);
     if(!p.arm)for(const d of sides){
       if(s.navy||s.black)for(let i=0;i<3;i++){
         const tint=s.black?0x502276:s.reef?0x128886:0x23677d;
         scroll(m,.204*d,-.069-.083*i,.077-.061*i,d,.763,tint,s.black?0xd686ff:0x64ebd9,d*.331,d*.513);
       }
-      if(s.bear||s.war||s.mage||s.band||s.bake){
-        const trim=s.mage?0xc99f5f:s.bake?cream:s.war?0x67414d:s.bear?0xe6a467:0x753320;
-        for(let i=0;i<5;i++){
-          const x=.126+.041*i;
-          m.ellipsoid(x*d,.134-.016*i,.174-.031*i,.066,.067,.069,trim,9,6);
-          if(i%2===0)m.frustum(d*x,.077-.016*i,.206-.031*i,.005,.037,.101,shade(trim,1.131),7);
-        }
-      }
     }
-    const body=chip=>sculpture(m,key+'/coat/'+c+'/'+chip,q=>vest(q,p,s,chip));
+    const body=chip=>surface(m,s.war?finish.metal:s.bear||s.goblin?finish.leather:finish.cloth,
+      ()=>sculpture(m,key+'/coat/'+c+'/'+chip,q=>vest(q,p,s,chip)));
     if(s.goblin||s.band||s.mage)body(false);
     else joint(m,p,0,0,.031,.167,.163,body);
     if(s.mage){
@@ -120,8 +95,9 @@ function crew(m,p) {
       },1,.403-.312*prep,.14*beat);
     }
     for(const d of sides)sleeve(m,p,s,d);
-    m.group(0,.347+.015*beat,.039+.047*drive,step*.109-.215*drive,()=>captain(m,p,s),
-      s.bake?1.172:1.042,.046*drive-.141*prep,s.black?.123*beat:0);
+    m.group(0,(s.war?.38:s.goblin?.324:s.bake?.32:.347)+.015*beat,
+      (s.goblin?.113:s.bear?.092:.034)+.047*drive,step*.109-.215*drive,()=>captain(m,p,s),
+      s.bake?1.138:s.mage?.974:s.black?.969:s.bear?1.073:1.042,.046*drive-.141*prep,s.black?.123*beat:0);
   },1,.132*drive);
 }
 export const lordsBosses={
