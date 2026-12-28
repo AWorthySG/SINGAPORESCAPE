@@ -1,3 +1,4 @@
+import {browScales,dorsalScales} from '../forms/moults.js';
 import {ready,snakeCoat,superciliary} from './coloursnake.js';
 import {sail,frill,pads} from './frills.js';
 import {vane} from './vanes.js';
@@ -193,6 +194,7 @@ export function snake(m,p) {
   const root=[.177,base[1]+.048,-.068,r*.93,c];
   path.push(root);
   coilSkin(m,path,belly,false,snakeCoat(key,c,k,belly));
+  dorsalScales(m,p,path,c,k);
   const rise=y-root[1];
   const neck=[base,root,[.101,root[1]+rise*.18,-.024,radius,k],
     [-bend*.43-.046*hit,root[1]+rise*.367,.019,radius*.935,c],
@@ -201,6 +203,7 @@ export function snake(m,p) {
     [x,y,z,radius*.918,c]];
   throat(m,neck,belly);
   m.group(x,y,z,-.081*a,()=>{
+    browScales(m,p,c,k,false);
     if(crown)hood(m,p,c,gilt);
     superciliary(m,p,c,k,sharp&&!gilt);
     scaledHead(m,kind,c,k,belly,hit,{fork:Math.max(0,.092+.122*Math.sin(t*6.647))+.15*hit});
