@@ -1,3 +1,4 @@
+import {blade} from './foliage.js';
 import {cheek,shade,smile,dark,pearl,sides,eye} from './shapes.js';
 import {mantle,robe} from './drapery.js';
 import {streamer} from './vapours.js';
@@ -71,14 +72,22 @@ export function ghost(m,p){
 function jaw(m,upper){
   const c=upper?0x6b9d25:0xbacc40;
   m.group(0,0,.205,0,()=>{
-    m.lathe([[0,.272,.298,0xf07754],[.026,.289,.302,0xe9ce61],[.054,.275,.294,c],
-      [.137,.218,.246],[.196,.143,.149],[.222,.059,.073],[.231,0,0]],16,true);
+    m.lathe([[0,.271,.291,0x7d2248],[.019,.294,.319,0xee6048],[.047,.286,.31,0xeecf47],
+      [.063,.282,.3,c],[.116,.238,.266,c,-.018],[.166,.173,.197,c,-.049],
+      [.209,.092,.128,shade(c,1.146),-.091],[.221,0,0,c,-.116]],18,true,true);
+    for(let i=0;i<12;i++){
+      const a=.524*i;
+      m.curve([[.274*Math.sin(a),.046,.301*Math.cos(a),.006,0xf5df72],
+        [.218*Math.sin(a),.134,.247*Math.cos(a)-.018,.008,shade(c,1.36)],
+        [.09*Math.sin(a),.206,.132*Math.cos(a)-.091,.003,c]],5);
+    }
     m.ellipsoid(0,.001,0,.246,.009,.258,0x90203e,16,5);
     const n=upper?7:6;
     for(let j=0;j<n;j++){
       const a=(j-(n-1)/2)*.452;
       const x=Math.sin(a)*.238,z=Math.cos(a)*.236;
-      m.frustum(x,-.035,z,0,.027,.092,pearl,7);
+      m.curve([[x,.014,z,.033,0xdcc88c],[x*.971,-.03,z*.971,.022,pearl],
+        [x*.879,-(j%2?.071:.097),z*.879,.002,pearl]],7);
       if(!m.coarse) {
         const u=a+.176;
         m.ellipsoid(Math.sin(u)*.255,.084,Math.cos(u)*.278,
@@ -97,13 +106,14 @@ export function pitcher(m,p) {
     m.curve([[0,.194,0,.121,green],[x*.162,.175,z*.149,.089],
       [x*.269,.066,z*.273,.053,light],[x*.399,.061+.041*wave,z*.379,.028],
       [x*.422,.133+.047*wave,z*.375,.004]],7);
-    leaf(m,0,.126,0,a,.478,i%2?green:light,.323+.114*(i%3),.213);
+    m.group(0,.126,0,a,()=>blade(m,.473,.123,.394,i%2?green:light,.035*wave),1,-.259-.114*(i%3));
   }
   if(!m.coarse)blossom(m,-.251,.204,.168,.126,0xffad43);
   m.curve([[0,.082,0,.108,green],[-.071,.294,-.086,.097],
     [-.106,.418,-.157,.083,light],[0,y,reach,.072]],10);
-  leaf(m,-.011,y-.058,reach,-1.703,.307,green,.747);
-  leaf(m,.017,y-.036,reach,1.554,.341,light,.831);
+  for(let i=-1;i<=1;i++)m.group(0,y-.053,reach-.063,Math.PI+.402*i,
+    ()=>blade(m,.378,.123,.467,green,i*.053),1,-.738+.191*i);
+  for(const d of sides)m.group(.087*d,y-.113,reach-.088,2.57*d,()=>blade(m,.357,.1,.311,light,.012),1,-1.068);
   const gape=.425+.063*Math.sin(t*3)-hit*.338;
   for(const d of sides)m.group(0,y,reach,0,()=>jaw(m,d===1),1,-d*gape);
 }

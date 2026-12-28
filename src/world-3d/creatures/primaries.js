@@ -2,7 +2,7 @@
 // spread apart when the wrist lifts. Their tips lag behind the shoulder.
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {shade,sides} from './shapes.js';
-export function primary(m,d,phase,length,tip,c,panel,u){
+export function primary(m,d,phase,length,tip,c,panel,u,spot){
   const flex=Math.sin(phase-.82)-Math.sin(phase);
   const x=d*length*(1-u*.586),y=.072+.09*(1-u)*Math.cos(phase-.451)+flex*.147*(1-u*.55);
   const z=.12-.489*u-.054*Math.sin(phase-.43)*u;
@@ -34,6 +34,14 @@ export function primary(m,d,phase,length,tip,c,panel,u){
   }
   m.curve([[...path(.193),.018,low],[...path(.421),.015,panel],
     [...path(.704),.009,stroke],[...path(.88),.004,tip],[...path(.97),0,tip]],6);
+  if(spot&&u<.9){
+    // A pale ocellus on both faces of the primary. Anchor it on the
+    // ridge, just ahead of the narrowing tip.
+    const [a,b,h]=path(.733);
+    m.group(a,b-.009,h,d*Math.atan2(.117-.493*u,length*(1-u*.586)),()=>{
+      m.ellipsoid(0,0,0,.043-.016*u,.014,.022,spot,8,4);
+    },1,0,d*y/length);
+  }
   if(length>.434){
     for(const sign of sides)for(let j=0;j<3;j++){
       const t=.434+.098*j;
