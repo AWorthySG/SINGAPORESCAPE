@@ -1,28 +1,46 @@
 import {bead,rigid} from '../../preview-3d/models/figure.js';
-import {eye,cheek,sides,dark,pearl,lock} from './shapes.js';
+import {eye,iris,sides,dark,pearl,lock} from './shapes.js';
+import {haunch} from './detail.js';
+import {paddedFoot} from './prowlers.js';
+import {contour,rosette} from './contour.js';
+import {pinna} from '../../preview-3d/models/pelage.js';
+import {surface,finish} from '../../preview-3d/surfaces.js';
 const chestnut=0x9b5331,honey=0xc8814a,seal=0x673839,blush=0xfa757e;
 function face(m,river){
-  m.ellipsoid(0,.028,0,.264,.221,.233,chestnut,15,8);
-  m.ellipsoid(0,-.059,.109,.244,.164,.165,pearl,13,8);
+  const skull=contour(m,[[-.222,0,.003,.003],[-.168,.133,-.097,.118],
+    [-.08,.181,-.136,.155],[-.012,.198,-.147,.167,-.127],
+    [.081,.189,-.137,.139,-.141],[.147,.152,-.122,.092],
+    [.186,.106,-.114,.047],[.217,.073,-.094,.022],[.232,0,-.042,-.042]],
+    chestnut,{n:20,back:honey,belly:pearl,bib:.006});
   for(const d of sides){
-    m.ellipsoid(.239*d,.057,-.035,.064,.074,.057,chestnut,10,6);
-    m.ellipsoid(.244*d,.063,-.004,.043,.041,.037,seal,9,6);
-    for(let j=0;j<2;j++)lock(m,.161*d,-.044-.061*j,.121,.109*d,-.086,-.035,.063,pearl,honey);
-    if(river)m.curve([[d*.054,.027,.239,.007,dark],[d*.089,.067,.229,.015,dark],
-      [d*.135,.076,.199,.016,dark],[.181*d,.036,.173,.007,dark]],7);
-    else{
-      m.ellipsoid(.106*d,.044,.199,.061,.057,.035,pearl,10,6);
-      eye(m,.106*d,.05,.216,.05,true);
+    m.group(.174*d,.062,-.061,d*.951,()=>pinna(m,d,.041,.047,chestnut,seal));
+    if(river){
+      const line=[[-.027,1.206,.002],[0,1.074,.009],[.03,1.127,.011],[.058,1.343,.003]];
+      m.curve(line.map(([z,a,r])=>[...skull(.136-z,a*d,.011).slice(0,3),r,dark]),6);
+    }else{
+      const [x,y,z]=skull(.157,d*1.16);
+      m.group(x,y,z,d*.637,()=>{
+        m.ellipsoid(0,0,-.008,.042,.034,.013,seal,9,5);
+        iris(m,0,0,.003,.029,0x783828,0xfffaf1,.946);
+        m.curve([[-.024*d,.022,.007,.001,dark],[0,.036,.002,.006,dark],
+          [.044*d,.043,-.015,.002,dark]],6);
+      });
     }
-    cheek(m,.168*d,-.016,.223,.062);
-    for(let j=-1;j<=1;j++)m.curve([[d*.121,-.051,.251,.006,dark],
-      [.194*d,-.019+.033*j,.242,.008,dark],[.276*d,-.039+.061*j,.239,.004,seal]],6);
+    rosette(m,skull,.125,d*1.817,.034,.134,river?0xffada1:0xfbc4a8);
+    lock(m,.135*d,-.043,.096,.078*d,-.046,-.067,.038,pearl,honey);
+    for(let j=-1;j<=1;j++){
+      m.curve([[d*.057,-.037+.009*j,.215,.002,seal],
+        [.137*d,-.019+.029*j,.218,.0018,dark],[.264*d,-.047+.054*j,.172,.0003,seal]],5);
+    }
+    m.ellipsoid(.044*d,-.024,.207,.061,.039,.036,pearl,10,6);
   }
-  m.ellipsoid(0,-.067,.262,.077,.062,.023,0x4e1a30,12,6);
-  m.ellipsoid(0,-.09,.277,.053,.033,.011,blush,10,5);
-  for(const d of sides)m.ellipsoid(d*.041,-.009,.255,.057,.034,.033,pearl,10,6);
-  m.ellipsoid(0,.016,.273,.039,.021,.023,dark,9,6);
-  bead(m,-.012,.026,.294,.006,pearl);
+  m.ellipsoid(0,-.066,.219,.067,river?.042:.032,.015,0x4e1a30,11,6);
+  m.ellipsoid(0,-.079,.229,.041,river?.024:.014,.008,blush,10,5);
+  surface(m,finish.wet,()=>{
+    m.lathe([[-.021,0,0,dark,.249],[-.009,.029,.012,dark,.243],
+      [.006,.042,.021,dark,.235],[.017,.032,.014,seal,.231],[.02,0,0,seal,.222]],11,true,true);
+    bead(m,-.012,.008,.254,.005,pearl);
+  });
 }
 function fish(m){
   m.curve([[-.226,0,0,.017,0xd6ffff],[-.164,0,0,.073,0x6fcdee],[0,0,0,.081,0x4a89ca],
@@ -38,21 +56,24 @@ function fish(m){
   m.ellipsoid(-.064,-.036,.038,.123,.044,.039,0xc1f6fa,11,6);
   m.curve([[-.054,.052,0,.026,0x417db3],[.007,.084,0,.039,0x57b9d4],[.096,.133,0,.002,0x3a8ec8]],7);
 }
-function paw(m,x,y,z,r,c){
-  m.ellipsoid(x,y,z,r,.681*r,1.091*r,c,10,6);
-  if(!m.coarse)for(let i=-1;i<=1;i++)
-    m.ellipsoid(x+i*.479*r,y-.121*r,z+.719*r,.301*r,.383*r,.532*r,seal,8,5);
-}
 export function otters(m,p){
   const {t,hit,step}=p,river=p.key==='river_otter',float=river?1-(p.walk||0):0;
-  const h=.296+.021*Math.sin(t*4)+.019*Math.abs(step),lift=river?.109:.077;
-  const nod=hit*.16-.081*Number(p.windup),anchor=river?.067:.168;
-  const tuck=river?.031:-.145;
-  const up=h+.184+.086*float-.038*hit;
-  m.ellipsoid(0,h,tuck,.262,.241,.341,chestnut,14,8);
-  m.curve([[0,h-.058,tuck-.061,.213,honey],[0,up-.077,anchor-.068,.206,chestnut],
-    [0,up,anchor,.172,chestnut]],12);
-  m.ellipsoid(0,h+.006,anchor,.224,.231,.171,pearl,13,8);
+  const h=(river?.29:.271)+.017*Math.sin(t*4)+.019*Math.abs(step);
+  const nod=hit*.142-.044*Number(p.windup),anchor=river?.096:.271;
+  const up=h+(river?.244:.128)+.058*float-.035*hit;
+  const rows=river?
+    [[-.367,0,h-.077,h-.077],[-.305,.12,h-.164,h+.028],
+      [-.244,.181,h-.199,h+.124],[-.134,.209,h-.231,h+.228],
+      [-.041,.204,h-.233,h+.301],[.05,.181,h-.217,h+.288],
+      [.143,.157,h-.169,h+.205],[.225,.129,h-.082,h+.124],
+      [.267,0,h+.03,h+.03]]:
+    [[-.594,0,h-.013,h-.013],[-.512,.122,h-.099,h+.084],
+      [-.381,.174,h-.127,h+.136],[-.209,.169,h-.111,h+.123],
+      [-.029,.156,h-.109,h+.126],[.096,.154,h-.139,h+.147],
+      [.209,.162,h-.128,h+.155],[.291,.128,h-.071,h+.149],[.364,0,h+.044,h+.044]];
+  contour(m,rows,chestnut,{n:18,back:honey,belly:pearl,bib:river?-.11:-.647});
+  m.curve([[0,h-.036,anchor-.07,.117,honey],[0,up-.08,anchor-.041,.152,chestnut],
+    [0,up+.036,anchor+.051+nod,.129,chestnut]],12);
   const sway=.049*Math.sin(t*3);
   if(river){
     const wrap=float*(1-.54*hit);
@@ -60,23 +81,29 @@ export function otters(m,p){
       [.326,h*.478,-.139,.096,chestnut],[.356,h*.309,.086,.076,honey],
       [.391+.094*sway,.117,.238,.069,chestnut],[.423,.199+wrap*.038,.25,.058,honey],
       [.398,.222+wrap*.114,.251,.038,chestnut],[.351,.25+wrap*.117,.23,.002,seal]],9);
-  }else m.curve([[0,.237,-.217,.127,chestnut],[.153,.139,-.453,.113,seal],
-    [.298,.164,-.543,.112,chestnut],[.399+sway,.333,-.516,.086,honey],
-    [.41+sway,.478,-.461,.058,chestnut],[.309+sway,.543,-.417,.021,honey],
-    [.267+sway,.529,-.402,.002,seal]],10);
+  }else m.curve([[0,h-.014,-.381,.131,chestnut],[.038,h-.089,-.523,.106,chestnut],
+    [.149,.101,-.724,.087,chestnut],[.297,.111,-.84,.066,honey],
+    [.437+sway,.137,-.823,.049,chestnut],[.518+sway,.222,-.719,.027,honey],
+    [.51+sway,.277,-.624,.002,seal]],11);
   for(const d of sides){
-    const stride=.092*d*step;
-    m.ellipsoid(d*.201,.181,.039+stride-.12*(1-float),.127,.156,.166,chestnut,10,6);
-    paw(m,d*.215,.069+Math.max(0,stride),.181+stride-.195*(1-float),.087,seal);
-    const y=river?h+.006-.022*d+hit*.148:.069+Math.max(-stride,0)+hit*.082;
-    const z=river?.36+hit*.222:.303-stride+hit*.121;
-    m.curve([[d*.157,up-.112,anchor-.077,.079,chestnut],
-      [d*.211,h-.044+lift*float,anchor+.072,.081,chestnut],
-      [d*.164,y,z-.037,.059,honey]],9);
-    paw(m,d*.151,y,z+(river?.052:0),.078,river?chestnut:seal);
+    const stride=.101*d*step;
+    const back=river?-.117:-.322,z=back+stride+(river?.277:.021),ankle=.051+Math.max(0,stride);
+    haunch(m,.131*d,h,back,.166*d,ankle,z,.069,chestnut,false,d,river);
+    paddedFoot(m,d*.166,ankle,z,.074,seal);
+    if(river){
+      const y=h-.026-.039*d+hit*.15,grasp=.341+hit*.219;
+      m.curve([[d*.125,up-.099,anchor-.093,.066,chestnut],
+        [d*.208,h+.068,anchor+.061,.061,chestnut],
+        [d*.163,y,grasp-.012,.054,honey]],9);
+      m.group(d*.161,y,grasp,-.445*d,()=>paddedFoot(m,0,0,0,.066,chestnut),1,-.231);
+    }else{
+      const y=.047+Math.max(-stride,0)+hit*.054,foot=.194-stride+hit*.129;
+      haunch(m,.117*d,h,.168,.121*d,y,foot,.057,chestnut,true,d);
+      paddedFoot(m,d*.121,y,foot,.067,seal);
+    }
   }
   if(river)m.group(.036,h+.031+.145*hit,.376+.226*hit,Math.PI,()=>m.coarse?fish(m):rigid(m,'otter/catch',fish),1.077,0,-.514);
   m.group(0,up+.083,anchor+.063+nod,.066*Math.sin(t*3),()=>{
     if(m.coarse)face(m,river);else rigid(m,'otter/face/'+river,q=>face(q,river));
-  },1,-.149+nod,river?.136:.034*step);
+  },river?1.072:.97,-.087+nod,river?.136:.034*step);
 }

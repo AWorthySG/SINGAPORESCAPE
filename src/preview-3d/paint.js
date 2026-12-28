@@ -142,7 +142,8 @@ const fragment=(sun,detail)=>`
     colour=min(colour,vec3(.891))+span*peak/(peak+span);
     float contour=grain.z>.5?.132*rim+.121*(1.-smoothstep(.02,.21,facing)):
       .44*rim+.34*(1.-smoothstep(.067,.39,facing));
-    if(grain.z>63.5)contour+=.38*(1.-smoothstep(.012,.237,facing));
+    if(grain.z>95.5)contour+=.072*(1.-smoothstep(.04,.22,facing));
+    else if(grain.z>63.5)contour+=.38*(1.-smoothstep(.012,.237,facing));
     colour=mix(colour,vec3(.111,.075,.169),contour);
     vec3 lit=colour*tint;
     ${sun?`

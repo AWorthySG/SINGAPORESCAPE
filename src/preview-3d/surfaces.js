@@ -19,11 +19,19 @@ export const illuminated=Object.freeze({
 // for the rest of the cast, including human residents wearing gloves.
 export const enamel=Object.freeze({ivory:64+finish.skin,ink:64+finish.matte});
 
+// A separate range for animals. The low bits keep the original relief map.
+// An eye explicitly drawn with finish.wet keeps its cornea highlight, even
+// when the hide of the animal is wet too. All codes fit a normalised byte
+// below 0.5, so stationary and animated figures use the same materials.
+const wild=new Map([finish.fur,finish.feather,finish.scale,finish.horn,finish.wet]
+  .map(kind=>[kind,96+kind]));
+export const animalCoat=kind=>wild.get(kind)??kind;
+
 // All the drawing callbacks, including rigid parts inside an animated pose,
 // use the same mesh. Restore the parent's finish when a detail is complete.
 export function surface(m,kind,draw,swatches=null) {
   const old=m.material, palette=m.swatches;
-  m.material=kind;
+  m.material=old>=96&&kind!==finish.wet?animalCoat(kind):kind;
   m.swatches=swatches;
   try { return draw(); }
   finally { m.material=old; m.swatches=palette; }

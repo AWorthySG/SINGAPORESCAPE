@@ -1,5 +1,5 @@
-import {sides,shade,brass,gold,pink,cream,gleam,ice,bead} from './forms.js';
-import {ink,snow} from './finish.js';
+import {sides,shade,gold,cream,ice} from './forms.js';
+import {snow} from './finish.js';
 
 // A ribbed fin spans a moving root and a scalloped outer edge. Both sides
 // have a skin so a bank or the reverse side of a turntable keeps its colour.
@@ -89,15 +89,17 @@ export function sideFin(m,p,s,d){
     }
   },1,pitch,d*(long?.436:.517));
 }
-export function fangs(m,p,r,chip,hue=cream,fang=false){
+export function fangs(m,p,r,chip,hue=cream,fang=false,shark=false){
   const y=r*(.563+.273*p.prep+.512*p.drive),n=fang?4:3;
-  m.ellipsoid(0,-y*.303,.025,r,y,.064,0x30152d,14,9);
+  // Anchor the upper teeth under the projecting rostrum as the jaw drops.
+  const top=shark?r*.563:y;
+  m.ellipsoid(0,-y*.303-(y-top)*.347,.025,r,y-(y-top)*.347,.064,0x30152d,14,9);
   m.ellipsoid(0,-y*.902,.061,r*.686,y*.341,.037,0xc54458,11,6);
   for(const d of sides) {
     const rim=[];
     for(let j=-n;j<=n;j++){
       const u=j/n,x=u*r*.912,v=Math.sqrt(1-.832*u*u);
-      const h=y*(d*v-.309),z=.097-.021*u*u;
+      const h=(d>0?top:y)*(d*v-.309),z=.097-.021*u*u;
       rim.push([x,h,z,.016,hue]);
       if(chip&&(j%2===0||d<0))continue;
       const len=r*(fang?.546:.397)*(j%2?.69:1)*(d>0?1:.792);

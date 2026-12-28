@@ -1,4 +1,4 @@
-import {sides,cream,brass,gleam,gold,shade} from './forms.js';
+import {cream,brass,gleam,gold,shade} from './forms.js';
 import {ink,blush,gaze} from './finish.js';
 import {scroll} from './brush.js';
 
@@ -37,13 +37,13 @@ export function paintedLocks(m,d,s){
   if(fog)scroll(m,.138*d,.112,.068,d,.764,0xd7aff1,cream,.193*d,.17*d);
 }
 export function jadeEyes(m,d,s){
-  const x=d*.164;
+  const x=d*.144;
   if(s.mist) {
-    m.group(x,.053,.18,d*.646,()=>m.curve([[-.064,-.021,0,.005,ink],
+    m.group(x,.039,.164,d*.646,()=>m.curve([[-.064,-.021,0,.005,ink],
       [-.03,.016,.012,.012,ink],[.008,.021,.014,.013,ink],
       [.037,.009,.011,.012,ink],[.063,-.016,.003,.006,ink]],7));
-  }else gaze(m,x,.039,.182,.046,.87,ink,.61);
-  blush(m,d*.19,-.026,.155,.06,.777,0xff8370);
+  }else gaze(m,x,.035,.168,.04,.859,0xc1842e,.719,.468);
+  if(s.mist)blush(m,d*.165,-.029,.143,.034,.777,0xff8370);
 }
 export function jadeRuff(m,c,s) {
   for(let j=-1;j<=1;j++){

@@ -1,17 +1,13 @@
+import {toadBack,toadFace,throatSac,toes,foldedLeg} from './amphibian.js';
+import {coilSkin} from '../bosses/scutes.js';
 import {throat} from '../bosses/belly.js';
-import {vane} from './detail.js';
+import {scaledHead} from './saurian.js';
 import { hood, frogCloak, shellTiles, scalePattern } from './riverTrim.js';
-import { eye, cheek, dark, gold, pearl, sides, shade, swoop } from './shapes.js';
+import { contour,marking,rosette as spot } from './contour.js';
+import { dark, gold, pearl, sides, shade, swoop } from './shapes.js';
 import { bead, badge } from '../../preview-3d/models/figure.js';
 import { rosette, blossom, leaf } from '../field/details.js';
 
-function face(m,z,y,x,r,angry,smile=true) {
-  for (const d of sides) {
-    eye(m,x*d,y,z,r,angry);
-    cheek(m,x*d*1.31,y-r,z-r*.375,r*.61);
-    if (smile) m.rod(0,y-.087,z+.031,d*.059,y-.059,z+.028,.012,dark,6);
-  }
-}
 export function frog(m,p) {
   const {t,hit,step,key}=p;
   const moss=key==='moss_cape_frog',lemon=key==='lemon_tree_frog',pine=key==='pinepool_toad',drain=key==='drainpipe_croaker';
@@ -22,35 +18,26 @@ export function frog(m,p) {
   const hop=Math.max(0,step*.222)+.165*Math.sin(p.swing*3.142);
   const y=.269+.023*Math.sin(t*5)+hop;
   m.group(0,y,.141*hit,0,()=>{
-    m.ellipsoid(0,0,-.031,.317,.251,.314,c,11,6);
-    m.ellipsoid(0,.131,.105,.332,.201,.254,c,11,6);
+    const throatColour=ember||drain?0xffb326:lemon||dew||amber?0xffed89:pearl;
+    const puff=(drain?.048:.019)*(.84+Math.cos(t*5))+(drain?.039:.008)+(p.windup?.043:0);
+    toadBack(m,c,throatColour,.012);
+    m.group(0,.139,.107,0,()=>toadFace(m,c,throatColour,{frown:ember||pine}));
     frogCloak(m,p,c);
-    const balloon=(drain?.064:.024)*(.76+Math.cos(t*5))+(drain?.065:.012)+.043*(p.windup?1:0);
-    m.ellipsoid(0,-.028,.153,.218+balloon,.18+balloon*.541,.186+balloon,ember||drain?0xffb326:lemon||dew||amber?0xffed89:pearl,10,6);
+    m.group(0,-.052,0,0,()=>throatSac(m,throatColour,puff));
     for (const d of sides) {
-      const joint=[d*.314,-.073,-.131];
-      m.ellipsoid(...joint,.164,.173,.178,c,8,6);
-      m.rod(...joint,.337*d,-.169,-.267,.071,light,6);
-      m.ellipsoid(d*.351,-.207,-.141,.126,.057,.211,pads,8,5);
+      m.group(0,-.255,0,0,()=>foldedLeg(m,d,c,pads,p.hit));
       const x=d*(.283+(flying?.223:0)*Math.max(0,step)+(flying||dew?.107:0)+.092*hit),z=.24+hit*.243;
       if(flying||dew) {
         m.tri([d*.314,-.073,-.131],[x,-.135,z],[.187*d,.02,.093],shade(c,1.28));
         m.curve([[.183*d,.01,.095,.012,pearl],[.26*d,-.061,.13,.019],[x,-.152,z,.008]],5);
       }
       const v=-.201+Math.max(0,d*step*.108)+hit*.136;
-      m.rod(d*.226,.037,.03,x,v,z,.065,c,7);
-      for(let i=-1;i<=1;i++){
-        const end=[x+i*(flying?.104:.073),v-.044,z+.097-.032*i*i];
-        m.rod(x,v,z,...end,.023,pads,6);
-        bead(m,...end,flying||dew?.049:.031,pads);
-      }
-      m.ellipsoid(.161*d,.263,.191,.131,.131,.118,c,9,6);
-      bead(m,.152*d,.27,.267,.089,0xffcb3e);
-      if(pine||moss||ember||drain)for(let i=0;i<3;i++) bead(m,d*.268,.107-i*.046,-.072-i*.063,.044,i%2?light:shade(c,.66));
+      m.curve([[.181*d,.051,.037,.057,c],[d*.276,-.052,.015,.058,c],
+        [x*.968,(v-.087)*.5,z-.097,.044,light],[x,v,z,.028,c]],8);
+      toes(m,x,v,z,d,pads,flying||dew);
     }
-    face(m,.317,.269,.149,.061,ember||pine,false);
-    const lip=drain?.209:.145;
-    m.ellipsoid(0,lip,.366,.104,.045+.034*hit,.022,dark,10,6);
+    const lip=.126;
+    m.ellipsoid(0,lip,.366,.104,.034+.036*hit,.023,dark,10,6);
     m.ellipsoid(0,lip-.021,.381,.073,.026,.014,0xef6761,9,5);
     if (hit>0) m.sweep([[0,.118,.366,.031,0xff8a87],[.061,.104,.391+.402*hit,.03,0xf46b7d],[.038,.118,.412+.652*hit,.02,0xff9486]],6);
     if (moss) {
@@ -90,22 +77,35 @@ export function terrapin(m,p) {
     for (const d of sides) for(const u of sides) {
       const q=d*u*step,x=d*(sea?.367:.268),z=u*.241+.097*q;
       if (sea) m.group(x,-.076,z,.712*d*u,()=>{
-        m.ellipsoid(0,0,.107*u,.116,.065,.249,c,8,5);
-        bead(m,.042*d,.047,.201*u,.039,shade(c,1.503));
-        bead(m,-.049*d,.044,.142*u,.027,rim);
+        m.group(0,0,0,u<0?Math.PI:0,()=>{
+          const fin=contour(m,[[-.177,0,.01,.01],[-.091,.068,-.073,.064],
+            [.018,.112,-.061,.067],[.151,.105,-.039,.047,.03,c,-.025*d],
+            [.27,.052,-.032,.021,0,c,-.104*d],[.359,0,-.038,-.038,0,c,-.179*d]],
+            c,{n:10,back:shade(c,1.119),belly:rim});
+          if(!m.coarse)for(let i=0;i<4;i++)spot(m,fin,.033+.056*i,(i%2?.61:-.36)*d,
+            .021,.373,rim,shade(cap,.772));
+        });
       },1,.348*Math.sin(t*5+u)+q*.267);
       else {
         const base=-.174+Math.max(0,q*.076);
-        m.rod(x,-.023,z,x,base,z+.035,.083,c);
-        m.ellipsoid(x,base,z+.054,.115,.072,.131,c,8,5);
-        for(let j=-1;j<=1;j++) bead(m,x+.05*j,base-.024,z+.169-.02*j*j,.027,pearl);
+        m.group(x,base,z,0,()=>{
+          m.lathe([[-.071,0,0,cap,.065],[-.061,.109,.094,shade(c,.692),.067],
+            [-.017,.115,.125,c,.046],[.039,.102,.1,c,.024],
+            [.078,.08,.078,c],[.132,.085,.091,c,-.019,0,-.029*d],
+            [.181,.111,.094,c,-.017,0,-.073*d],[.229,0,0,c,-.026,0,-.113*d]],10,true,true);
+          for(let j=-1;j<=1;j++)m.sweep([[j*.05,-.016,.113,.027,rim],
+            [j*.053,-.017,.164-.016*j*j,.022,pearl],[j*.062,-.045,.206-.025*j*j,.002,pearl]],5);
+        });
       }
     }
     const z=.499+.205*hit,y=.063+.043*Math.cos(t*2)-hit*.039;
-    m.rod(0,.041,.342,0,y,z,.12,c,7);
-    m.ellipsoid(0,y,z,.194,.184,.192,c,10,6);
-    m.ellipsoid(0,y-.057,z+.071,.163,.111,.139,shade(c,1.432),9,6);
-    face(m,z+.159,y+.043,.089,.044,anchor);
+    m.curve([[0,-.021,.229,.122,c],[0,-.018,.359,.12,c],
+      [0,y-.026,z-.065,.097,c],[0,y,z,.111,c]],11);
+    m.group(0,y,z,.089*Math.sin(t*3.21),()=>{
+      scaledHead(m,'turtle',c,rim,shade(c,1.321),.12+hit*.87);
+      if(key==='hawksbill_turtle')for(const d of sides)for(let j=0;j<3;j++)
+        m.ellipsoid(.128*d,.023-j*.023,-.059+j*.036,.01,.017,.016,cap,7,5);
+    },sea?1.124:1.232,-.08+.225*hit);
     if(sail) {
       m.rod(0,.224,-.047,0,.821,-.047,.022,0x875328);
       m.tri([-.282,.369,-.049],[-.019,.381,-.06],[-.017,.787,-.059],pearl);
@@ -139,9 +139,9 @@ export function snake(m,p) {
   const x=.132*a+.055*step, y=.805+.049*Math.sin(t*3)-.294*hit,z=.198+.368*hit;
   const path=[];
   for(let i=0;i<=19;i++) {
-    const angle=i*.414-2.21,q=.428-i*.011;
+    const angle=i*.414-2.21,q=.457-i*.013+.035*Math.cos(i*.993);
     const size=r*Math.min(1,i*.29);
-    const b=[q*Math.cos(angle),size+i*.007,q*Math.sin(angle)-.063,size,i%4<2?c:k];
+    const b=[q*Math.cos(angle),size+i*.007,q*.768*Math.sin(angle)-.063,size,i%4<2?c:k];
     path.push(b);
     if(i>4&&i%3===1&&vine) {
       const [x,y,z]=b;
@@ -151,7 +151,7 @@ export function snake(m,p) {
   const base=path[path.length-1];
   const turn=[.201,.288,-.111,r*1.056,c];
   path.push(turn);
-  m.curve(path,12);
+  coilSkin(m,path,band?k:pearl);
   const neck=[base,turn,[.106,.365-.044*hit,-.031,r,k],
     [-.024-.082*hit,.47-hit*.106,.035,r*.966,c],
     [-.096+.046*a,.58-hit*.198,z*.391,r*.855,band?k:c],
@@ -159,29 +159,20 @@ export function snake(m,p) {
   if(band)m.curve(neck,12);
   else throat(m,neck,pearl);
   m.group(x,y,z,0,()=>{
-    if(crown) hood(m,p,c,gilt);
-    m.ellipsoid(0,0,.073,.221,.159,.21,c,13,8);
-    m.ellipsoid(0,-.082,.143,.184,.083,.164,band?k:pearl,11,7);
-    for (const d of sides) {
-      eye(m,.124*d,.034,.238,.047,sharp||crown);
-      bead(m,.039*d,.004,.277,.014,dark);
-      if(sharp||crown)m.curve([[d*.091,-.069,.267,.024,pearl],
-        [d*.088,-.132,.283,.024,pearl],[d*.062,-.188,.27,.001,pearl]],8);
-      if(!m.coarse)m.group(d*.146,.086,.135,.917*d,()=>{
-        for(let i=-1;i<=1;i++)vane(m,.032*i,.019,.009-.007*i*i,.028,.054,
-          c,shade(c,1.28),.14*d,.025);
-      });
-      if(vine) leaf(m,d*.088,.083,.055,1.971*d,.185,0x8ebf42,.15);
-      if(gilt) m.group(.101*d,.099,0,0,()=>m.frustum(0,.131,0,.052,.001,.251,gold,7),1,-.651,-.292*d);
-      m.curve([[0,-.099,.276,.014,0x892338],[0,-.111,.365+.061*hit,.013,0xec504f],
-        [d*.037,-.122,.402+.089*hit,.007,0xff877a],[d*.049,-.119+.012*a,.427+.111*hit,0]],6);
+    if(crown)hood(m,p,c,gilt);
+    const type=slim?'whip':gilt||sharp?'viper':crown?'cobra':'python';
+    scaledHead(m,type,c,k,band?k:pearl,hit,{fork:.147+.049*Math.sin(t*6.647)+.15*hit});
+    for(const d of sides){
+      if(vine)leaf(m,d*.088,.053,.015,1.971*d,.185,0x8ebf42,.15);
+      if(gilt)m.curve([[d*.087,.073,-.016,.035,gold],[.113*d,.156,-.079,.024,gold],
+        [.129*d,.252,-.134,.001,0xffeb8b]],7);
     }
-    if(gilt) {
-      badge(m,0,.136,.173,.082,gold);
-      m.curve([[0,.12,.152,.041,gold],[0,.201,.05,.046],[0,.243,-.123,.005]],8);
+    if(gilt){
+      m.group(0,.095,.057,0,()=>badge(m,0,0,0,.051,gold),1,-.644);
+      m.curve([[0,.079,.049,.034,gold],[0,.146,-.014,.027],
+        [0,.167,-.118,.015],[0,.221,-.173,.001]],8);
     }
-    if(slim)m.curve([[0,.011,.169,.114,c],[0,.037,.307,.069],[0,.078,.421,.002]],8);
-  },slim?.739:1,.192*hit);
+  },slim?.733:gilt?1.211:1.089,.192*hit-.061);
 }
 
 export function gecko(m,p) {
@@ -190,24 +181,38 @@ export function gecko(m,p) {
   const fern=key==='fern_sail_lizard',c=tile?0x1e947e:fern?0x5c9829:p.c,k=tile?0xffce36:shade(c,1.413);
   const y=.211+.032*Math.cos(4*t),a=.111*Math.sin(t*4.2);
   m.group(0,y,.109*hit,0,()=>{
-    m.sweep([[0,.013,-.16,.139,c],[.081,0,-.372,.127,k],[.214,-.046,-.521,.093,c],
-      [.423,-.071,-.483,.068,k],[.567+a,-.014,-.312,.046,c],[.539+a,.137,-.111,.026,k],[.453+a,.19,-.098,.006,k]],8);
-    m.ellipsoid(0,0,0,.214,.15,.347,c,11,6);
-    m.ellipsoid(0,-.031,.116,.182,.132,.276,k,10,6);
+    // The tail tapers continuously past the hip and curls up into a fine tip.
+    m.curve([[0,.009,-.146,.134,c],[.023,-.014,-.313,.099,c],
+      [.11,-.046,-.479,.078,k],[.239,-.079,-.553,.067,c],
+      [.407,-.081,-.543,.061,k],[.532+a*.5,-.049,-.437,.055,c],
+      [.583+a*.7,.024,-.351,.042,c],[.573+a,.134,-.291,.037,k],
+      [.526+a,.221,-.244,.031,c],[.448+a,.273,-.206,.024,c],
+      [.38+a,.279,-.173,.015,k],[.349+a,.241,-.138,.001,k]],9);
+    const back=contour(m,[[-.413,0,-.014,-.014],[-.26,.131,-.097,.1],
+      [-.109,.163,-.123,.132],[.015,.157,-.121,.147],[.149,.142,-.098,.145],
+      [.241,.107,-.059,.142],[.331+.107*hit,.112,.013,.184],
+      [.391+.107*hit,0,.104,.104]],c,{n:16,belly:k,bib:-.332});
+    for(const d of sides){
+      marking(m,back,[[-.296,1.218*d,.002],[-.166,1.162*d,.032],
+        [.036,1.231*d,.03],[.119,1.126*d,.023],[.257,1.067*d,.003]],k);
+      if(!m.coarse)for(let i=0;i<7;i++)
+        spot(m,back,-.244+i*.077,d*(.414+.24*(i%2)),.031,.215,i%2?shade(c,.653):k);
+    }
     for (const d of sides) for (const u of sides) {
       const x=d*.273,z=u*.205+d*step*u*.081,v=-.168+.061*Math.max(0,d*u*step);
       m.curve([[d*.114,0,.133*u,.05,c],[d*.183,.011,.132*u,.071,c],
         [x,-.036,z-.087,.046,c],[x*1.159,v*.74,z-.048,.034,k],[x*1.21,v,z,.028,k]],8);
       for(let j=-1;j<=1;j++) {
-        const end=[x*1.341+j*.044,v-.011,z+.087-j*j*.027];
-        m.rod(x*1.21,v,z,...end,.018,c,5);
-        if(wall) bead(m,...end,.024,k);
+        const end=[x*1.341+j*.073,v-.011,z+.108-j*j*.028];
+        m.curve([[x*1.186,v+.013,z-.027,.021,c],[x*1.207+.023*j,v,z+.033,.018,k],
+          [x*1.315+j*.051,v-.004,z+.074-j*j*.016,.013,c],[...end,.008,k]],5);
+        if(wall)m.ellipsoid(...end,.022,.013,.027,k,7,5);
       }
     }
     for(let j=-3;j<=3;j++) {
       const z=.083*j,y=.139-.008*j*j;
       if(fern||flare) m.group(0,y,z,0,()=>m.frustum(0,.08,0,.076,.003,fern?.238:.139,fern?0xb1d644:gold,5),1,-.491);
-      if(tile||wall) for(const d of sides) bead(m,d*.135,y-.032,z,.031,j%2?k:tile?0x175993:0xff993b);
+      if(wall)for(const d of sides)spot(m,back,z,1.521*d,.022,.207,j%2?k:tile?0x175993:0xff993b);
     }
     if(fern||flare)for(let i=0;i<5;i++) {
       const a=.174-i*.115;
@@ -220,10 +225,9 @@ export function gecko(m,p) {
       if(flare)for(let i=0;i<13;i++) m.group(0,0,-.086,0,()=>{
         m.frustum(0,.197,0,.087,0,.199,i%2?0xf89036:0xee4a33,5);
       },1,-.333,i*.4833);
-      m.ellipsoid(0,0,.032,.218,.178,.216,flare?0xf4672c:c,12,7);
-      if(tile||wall)for(let j=-2;j<=2;j++)bead(m,.063*j,.162-.008*j*j,.027,.034,j%2?k:0xef893b);
-      m.ellipsoid(0,-.059,.081,.197,.117,.182,k,9,5);
-      face(m,.201,.043,.117,wall?.059:.047,flare);
-    });
+      scaledHead(m,wall?'gecko':'skink',flare?0xf4672c:c,k,k,.053+hit*.61);
+      if(tile&&!m.coarse)for(let j=-1;j<=1;j++)
+        m.ellipsoid(.048*j,.108-.009*j*j,.001,.021,.012,.023,j?k:0xef893b,7,4);
+    },wall?1.161:1.08,.142*hit);
   });
 }

@@ -1,4 +1,5 @@
-import { bead, badge } from '../../preview-3d/models/figure.js';
+import { contour,marking,rosette } from './contour.js';
+import { bead} from '../../preview-3d/models/figure.js';
 import { blossom, leaf } from '../field/details.js';
 import { dark, gold, pearl, shade, sides } from './shapes.js';
 
@@ -70,31 +71,36 @@ export function frogCloak(m,p,c) {
   }
   if(!m.coarse)for(const d of sides)for(let i=0;i<5;i++){
     const h=.087-.038*i;
-    const x=(.282+.032*i)*d;
+    const x=(.254+.012*i)*d;
     const z=.033-i*.06;
-    bead(m,x,h,z,.042,shade(c,.721));
-    bead(m,x+d*.012,h+.014,z,.034,glider?art==='wildform_malayan_flying_frog'?0xff7893:gold:shade(c,1.54));
+    bead(m,x,h,z,.031,shade(c,.721));
+    bead(m,x+d*.008,h+.009,z,.024,glider?art==='wildform_malayan_flying_frog'?0xff7893:gold:shade(c,1.54));
   }
 }
 
-export function hood(m,p,c,gilt) {
-  const cobra=p.key==='spitting_cobra',edge=gilt?0xf9b327:0xad6530;
-  for (const d of sides) {
-    m.group(.174*d,-.114,-.062,d*.187,()=>{
-      m.ellipsoid(0,0,0,.196,.286,.089,shade(c,.568),14,8);
-      m.ellipsoid(0,.003,.013,.189,.277,.091,edge,14,8);
-      m.ellipsoid(-d*.023,-.019,.032,.159,.247,.089,c,12,7);
-      for(let i=0;i<5;i++){
-        const u=.213-i*.086;
-        m.curve([[d*.005,u-.093,.094,.016,shade(c,.511)],
-          [d*(.096-.013*Math.abs(2-i)),u-.04,.088,.022,gilt?0x4ec999:0xf4c469],
-          [d*(.142-.014*Math.abs(2-i)),u-.039,.065,.007]],5);
+export function hood(m,p,c,gilt){
+  const king=p.key==='king_cobra';
+  const edge=gilt?0xf9b327:king?0xf6b94b:0xc68c4d;
+  // Spread from the ribs at the base of the neck. A single tapered hood
+  // lies behind the throat in the alert pose and folds back into the strike.
+  m.group(0,0,-.143,0,()=>{
+    const w=gilt?.323:king?.259:.246;
+    const hood=contour(m,[[-.338,0,.071,.071],[-.283,w*.368,.013,.099],
+      [-.226,w*.713,.006,.107],[-.158,w*.94,-.032,.099],
+      [-.071,w,-.034,.063],[.009,w*.879,-.039,.059],
+      [.063,w*.566,-.021,.051],[.089,0,.026,.026]],
+      c,{side:shade(c,.869),belly:shade(c,1.146),back:shade(c,.809),n:20});
+    for(const d of sides){
+      for(let i=0;i<4;i++){
+        const z=.006-.065*i;
+        marking(m,hood,[[z-.076,2.809*d,.002],[z-.029,d*2.294,.012],
+          [z,1.944*d,.017],[z+.027,1.497*d,.012],[z+.041,d*1.068,.002]],edge);
       }
-      if (gilt) m.curve([[0,.019,0,.067,edge],[.056*d,.198,-.082,.054,gold],
-        [-.073*d,.287,-.174,.035,0xffe584],[-.23*d,.267,-.236,.001]],8);
-      if(!m.coarse)badge(m,d*.041,.054,-.09,.072,cobra?0xfee199:gold,5);
-    },1,.221,-d*.351);
-  }
+      rosette(m,hood,-.073,d*.689,.053,.287,edge,dark);
+      if(gilt)m.curve([[d*.213,-.117,0,.023,edge],[d*.277,.023,.023,.036,gold],
+        [d*.216,.146,.111,.019,0xffd260],[d*.084,.186,.186,.001,edge]],8);
+    }
+  },1-.207*p.hit,-Math.PI/2+.187*p.hit);
 }
 export function scalePattern(m,p,x,y,z,r,a,c) {
   if(m.coarse)return;

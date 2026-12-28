@@ -1,7 +1,9 @@
 import {scroll} from './brush.js';
-import {rig, joint, anchor, sides, shade, dark, red, brass, gold, cream, gleam, ice, gem, loop, badge} from './forms.js';
-import {sculpture,tuft,blush,frown,gaze,pad,tau} from './finish.js';
-import {pinna,pelage} from '../../preview-3d/models/pelage.js';
+import {rig, joint, sides, shade, dark, red, brass, gold, cream, gleam, ice, gem, loop, badge} from './forms.js';
+import {sculpture,tuft,gaze,pad,tau} from './finish.js';
+import {contour,rosette} from '../creatures/contour.js';
+import {haunch,ruff} from '../creatures/detail.js';
+import {pinna} from '../../preview-3d/models/pelage.js';
 import {piping,sheet} from '../../preview-3d/modelling.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 
@@ -140,9 +142,15 @@ function coronetAt(m){
 }
 function cheeks(m,sun,star){
   const c=star?ivory:sun?blond:body;
-  m.lathe([[-.224,0,0,c,.113],[-.2,.179,.14,c,.094],[-.147,.26,.194,c,.091],
-    [-.06,.299,.222,c,.081],[.039,.281,.231,c,.062],[.147,.237,.181,c,.047],
-    [.193,.176,.119,c,.043],[.222,.081,.078,c,.033],[.235,0,0,c]],21,true);
+  const skull=contour(m,[[-.177,0,.018,.018],[-.112,.184,-.107,.162],
+    [-.021,.248,-.164,.201],[.065,.278,-.184,.22,-.043],
+    [.122,.271,-.167,.188,-.115],[.196,.233,-.141,.146,-.161],
+    [.245,.178,-.117,.124,-.093],[.287,.119,-.1,.087],[.317,0,-.03,-.03]],
+    c,{belly:ivory,bib:-.292,n:20});
+  contour(m,[[.134,0,-.041,-.041],[.208,.151,-.109,.082],
+    [.27,.131,-.104,.074],[.347,.127,-.099,.023,-.144],
+    [.398,.097,-.096,-.003],[.43,.058,-.077,-.021],[.447,0,-.04,-.04]],
+    ivory,{belly:shade(ivory,.829),back:c,n:18,bib:-.648});
   for(const d of sides){
     m.group(d*.197,.153,.11,d*.471,()=>{
       pinna(m,d,.093,.091,c,sun?0xf8a851:0xe99684);
@@ -154,21 +162,30 @@ function cheeks(m,sun,star){
       m.curve([[.191*d,y,.118,.068,ivory],[.243*d,y-.036,.107,.055,cream],
         [.327*d,y-.074,.058,.017,ivory],[.361*d,y-.08,.021,.002,ivory]],7);
     }
-    gaze(m,d*.111,.021,.268,.043,star?1.091:1.218,star?0x61abca:0xbb682b,.438,.941);
-    blush(m,d*.193,-.061,.246,sun?.047:.062,.696,sun?0xf69067:0xf88583);
-  }
-  if(!sun){
-    const lip=star?dark:0x5a2f33;
-    surface(m,finish.wet,()=>{
-      m.lathe([[-.061,0,0,lip,.33],[-.04,.031,.022,lip,.333],
-        [-.02,.052,.025,lip,.331],[-.008,.061,.021,0x9a5142,.329],
-        [.004,.035,.022,lip,.324],[.005,0,0]],14,true,true);
-      if(!m.coarse)for(const d of sides){
-        m.ellipsoid(d*.027,-.028,.352,.014,.007,.007,0x2c1720,8,5);
-        m.ellipsoid(d*.019,-.011,.351,.007,.003,.002,cream,7,4);
-      }
+    const [x,y,z]=skull(.262,1.152*d,-.004);
+    m.group(x,y,z,.684*d,()=>{
+      m.ellipsoid(0,0,-.012,.062,.049,.024,0x704131,11,6);
+      gaze(m,0,0,.005,.038,0,star?0x61abca:0xbb682b,0,.846);
+      m.curve([[-.057*d,.009,.006,.001,dark],[-.022*d,.027,.012,.012,dark],
+        [.021*d,.051,.01,.014,dark],[.081*d,.072,-.018,.001,dark]],6);
     });
+    rosette(m,skull,.211,d*1.786,.029,.123,sun?0xeea573:0xf5a193);
+    m.curve([[0,-.056,.448,.003,dark],[.047*d,-.085,.43,.007,dark],
+      [.089*d,-.087,.4,.006,dark],[.113*d,-.073,.362,.001,dark]],5);
+    if(!m.coarse)for(let j=0;j<3;j++){
+      const height=-.028-.014*j;
+      m.ellipsoid(d*(.083+.009*j),height,.398-j*.01,.005,.004,.004,0x985239,6,3);
+      piping(m,t=>[d*(.078+.173*t+.061*Math.sin(2.231*t)),height+t*(.068-.048*j)-.037*t*t,
+        .391-.01*j+.026*t-.129*t*t],8,t=>.0027*(1-.934*t),0x965744,5);
+    }
   }
+  const lip=star?dark:0x5a2f33;
+  surface(m,finish.wet,()=>{
+    m.lathe([[-.059,0,0,lip,.442],[-.044,.034,.018,lip,.44],
+      [-.021,.061,.029,lip,.43],[-.007,.063,.022,star?0x533553:0x9a5142,.422],
+      [.011,.037,.02,lip,.414],[.018,0,0,lip,.398]],14,true,true);
+    if(!m.coarse)for(const d of sides)m.ellipsoid(d*.03,-.022,.454,.012,.007,.008,dark,8,5);
+  });
   if(star){
     m.group(0,.133,.258,0,()=>badge(m,0,0,.025,.095,gold,4),1,-.206);
     m.curve([[.012,.147,.26,.021,lake],[.044,.232,.209,.049,lapis],
@@ -194,27 +211,22 @@ function head(m,p,sun,star){
   }
   sculpture(m,p.key+'/cheeks',q=>cheeks(q,sun,star));
   const mouth=chipped=>{
-    if(open>.081){
-      m.ellipsoid(0,-.103,.293,.119,.051+open*.071,.059,dark,15,8);
-      m.ellipsoid(0,-.122-open*.028,.323,.075,.023+.022*open,.031,0xf8736b,11,7);
-      for(const d of sides)if(!chipped||d<0)m.frustum(.077*d,-.079,.339,.002,.021,.061*open+.016,cream,7);
-    } else frown(m,0,-.083,.303,.092);
-  };
-  if(sun)joint(m,p,1,.087,-.091,.328,.108,mouth);
-  else mouth(false);
-  if(!sun){
-    m.ellipsoid(0,-.177-.071*open,.213,.117,.057,.079,ivory,10,6);
-    for(const d of sides){
-      const y=-.049+.029*open;
-      m.ellipsoid(d*.072,y,.284,.083,.05,.052,ivory,14,8);
-      if(!m.coarse)for(let j=0;j<3;j++){
-        const q=y+.014-.014*j;
-        m.ellipsoid(d*(.091+.009*j),q,.334-.004*j,.005,.005,.003,0x9d593d,6,3);
-        piping(m,t=>[d*(.108+.164*t+.039*Math.sin(2.231*t)),q+t*(.051-.038*j)-.037*t*t,
-          .328-.018*t-.061*t*t],7,t=>.0028*(1-.931*t),ivory,5);
+    m.group(0,-.105,.173,0,()=>{
+      contour(m,[[-.066,0,.022,.022],[-.001,.144,-.056,.051],[.086,.133,-.084,.029],
+        [.157,.113,-.08,.011],[.232,.079,-.041,.005],[.258,0,-.02,-.02]],
+        ivory,{n:14,back:dark,belly:shade(ivory,.862)});
+      if(open>.046){
+        m.ellipsoid(0,.004,.115,.099,.023,.119,dark,12,6);
+        m.ellipsoid(0,.013,.177,.069,.024,.061,0xf77874,10,5);
       }
-    }
-  }
+    },1,.056+.609*open);
+    for(const d of sides)if(!chipped||d<0)surface(m,finish.horn,()=>{
+      m.curve([[.081*d,-.056,.367,.024,cream],[.079*d,-.102,.372,.018,ivory],
+        [.073*d,-.149-.016*open,.359,.001,ivory]],7);
+    });
+  };
+  if(sun)joint(m,p,1,.087,-.091,.361,.108,mouth);
+  else mouth(false);
 }
 
 // Singa carries a wavy keris. All sections share the animated right grip,
@@ -248,14 +260,17 @@ function lion(m,p){
   const sway=Math.sin(p.t*3.03)*.057;
   // Back legs are tucked under the haunches while resting. The entire
   // chest rolls over the leading paw when it comes down.
-  m.ellipsoid(0,h-.046,-.046,.299,.301,.333,skin,14,9);
-  m.ellipsoid(0,h+.124,.046+lean,.244,.283,.263,skin,13,8);
-  if(!m.coarse)surface(m,finish.fur,()=>m.group(0,h+.124,.046+lean,0,()=>{
-    pelage(m,[.244,.283,.263],-1.883,1.883,.318,.748,.058,skin,ivory,14);
-  }));
+  m.lathe([[h-.323,0,0,skin,-.093],[h-.275,.193,.214,shade(skin,.816),-.092],
+    [h-.181,.244,.296,skin,-.064],[h-.073,.242,.283,skin,-.016],
+    [h+.059,.237,.268,skin,.024+lean*.78],[h+.136,.249,.233,skin,.057+lean],
+    [h+.223,.237,.184,skin,.082+lean],[h+.311,.171,.137,skin,.092+lean],
+    [h+.387,0,0,skin,.096+lean]],20,true,true);
+  if(!m.coarse)for(const d of sides){
+    ruff(m,.142*d,h+.151,.251+lean,.582*d,.251*d,.088,.123,skin,ivory,5);
+  }
   for(const d of sides){
     const foot=Math.max(0,p.step*d);
-    m.ellipsoid(d*.224,.207+.041*foot,-.15,.167,.198,.21,skin,12,7);
+    haunch(m,d*.218,h-.022,-.188,d*.277,.078+.062*foot,-.039-.092*p.step*d,.117,skin,false,d,true);
     pad(m,d*.277,.078+.062*foot,-.039-.092*p.step*d,.101,skin,null);
     if(star)for(let i=0;i<2;i++)m.curve([[.331*d,.217+.064*i,-.241,.022,brass],
       [.405*d,.255+.061*i,-.156,.021,gold],[.351*d,.201+.042*i,-.062,.012,gleam]],6);
@@ -263,8 +278,10 @@ function lion(m,p){
     const z=.224+.087*p.step*d+(strike?.208*p.drive-.066*p.prep:0);
     const y=.096+(strike?(royal?.235:.011)+.132*p.prep+.113*p.drive:0)+.081*Math.max(0,-p.step*d);
     const x=d*(royal&&strike?.382:.149)+p.drive*.039;
-    m.curve([[d*.189,h+.113,.061+lean,.104,skin],[d*.193,h-.012,.081+lean,.112,skin],
-      [x,y+.088,z-.064,.091,skin],[x,y,z,.101,skin]],11);
+    if(royal&&strike||y>h-.041){
+      m.curve([[d*.164,h+.132,.048+lean,.096,skin],[d*.224,h+.042,.071+lean,.109,skin],
+        [x*.876,y-.044,z-.078,.077,skin],[x,y,z,.079,skin]],11);
+    }else haunch(m,d*.168,h+.069,.132+lean,x,y,z,.092,skin,true,d,true);
     const paw=broken=>{
       if(royal&&strike){
         m.group(x,y,z+.091,.111,()=>keris(m,broken),1,.173+p.drive*1.021-p.prep*.917,-.27+p.drive*.857);

@@ -1,7 +1,7 @@
-import {joint,sides,shade,bead,cream,gleam,gold,brass,ice,dark,teal,gem} from './forms.js';
+import {joint,shade,bead,cream,gleam,gold,brass,ice,dark,teal,gem} from './forms.js';
 import {sculpture} from './finish.js';
 import {spottedClaw} from './estuary.js';
-import {cuttingEdge} from '../creatures/shellwork.js';
+import {palm,finger} from '../creatures/carapace.js';
 import {branch,pearlDrop,glaze,juice,stripes,cobalt} from './reef.js';
 
 function cannon(m,cracked,kick){
@@ -22,9 +22,7 @@ function softened(m,x,y,z,col){
 }
 function grip(m,s,d,c,chip) {
   const tip=s.kelp?gold:s.queen?glaze:shade(c,1.279);
-  const shadeC=shade(c,.816);
-  if(!m.coarse&&!chip&&!s.shear)cuttingEdge(m,d,c);
-  m.ellipsoid(0,0,0,.14,.122,.119,c,14,8);
+  palm(m,d,c,tip,chip);
   if(s.mud)spottedClaw(m,d,chip);
   if(s.coral||s.pearls){
     const main=s.coral?gold:teal,rim=s.coral?brass:0x1d727e;
@@ -41,9 +39,7 @@ function grip(m,s,d,c,chip) {
     m.curve([[-.097*d,.013,-.078,.026,brass],[-.048*d,-.021,-.114,.027,gold],
       [.058*d,-.007,-.11,.029,gold],[.106*d,.028,-.081,.017,gleam]],8);
   }
-  m.curve([[d*.011,-.041,-.033,.076,shadeC],[d*.078,.035,-.014,.105,c],[d*.095,.123,.005,.087,c],
-    [d*.071,.201,.011,.056,chip?shadeC:tip],[0,.257,.032,.026,tip],
-    [-d*.026,.257,.055,.002,tip]].slice(0,chip?3:6),12);
+
   if(s.shear&&!chip){
     for(let i=0;i<4;i++){
       m.ellipsoid(d*(.08+.009*Math.sin(i)),.044+.042*i,.032,.085-.009*i,.049,.073,stripes[i],10,6);
@@ -64,8 +60,6 @@ function grip(m,s,d,c,chip) {
   }
   if(s.pearls&&!chip)pearlDrop(m,.011*d,.143,.067,.067);
   if(s.coral&&!chip)branch(m,d*.081,.126,.066,d,.784);
-  if(!chip&&!m.coarse)m.curve([[.119*d,.03,.077,.006,tip],[.142*d,.109,.07,.012,tip],
-    [.108*d,.169,.066,.009,gleam],[.068*d,.199,.068,.001,gleam]],5);
 }
 
 function bread(m){
@@ -103,17 +97,9 @@ export function pincer(m,p,s,d,y) {
       sculpture(m,p.key+'/pincer/'+c+'/'+d+'/'+chip,q=>grip(q,s,d,s.shear?0xfa9838:c,chip));
       const snap=chip?.42:1-.82*reach;
       const hooked=!s.shear&&!s.queen&&!s.mud;
-      m.group(-d*.046,hooked?.049:.004,hooked?.066:.031,0,()=>{
-        if(!m.coarse&&!chip&&!s.shear)cuttingEdge(m,d,c,true);
-        const edge=s.kelp?gleam:shade(c,1.294);
-        const finger=hooked?
-          [[.02*d,-.059,-.03,.06,shade(c,.65)],[-.03*d,.012,-.007,.064,c],
-            [-.051*d,.082,.001,.051,s.kelp?gold:c],[-.038*d,.146,.015,.037,edge],
-            [.004*d,.188,.021,.022,edge],[.044*d,.21,.022,.002,s.kelp?gold:shade(c,.502)]]:
-          [[.02*d,-.059,-.03,.061,shade(c,.711)],[-d*.027,.021,-.007,.073,c],
-            [-d*.048,.089,.001,.046,s.kelp?gold:s.shear?0xff4c7c:c],[-d*.029,.147,.015,.023,edge],
-            [0,.168,.029,.002,s.kelp?gold:c]];
-        m.curve(chip?finger.slice(0,3):finger,10);
+      m.group(-d*.046,hooked?.049:.041,hooked?.045:.036,0,()=>{
+        const edge=s.kelp?gleam:s.shear?0xfa9838:shade(c,1.294);
+        finger(m,d,s.shear?0xff4c7c:c,edge,chip);
         if(s.shear&&!chip)for(let i=0;i<3;i++)bead(m,.017*d,.119-i*.031,.016,.022,cream);
       },1,0,d*((hooked?.356:.412)*snap+.198*p.prep));
       if(!chip&&s.shear){

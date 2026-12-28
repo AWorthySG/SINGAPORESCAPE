@@ -1,6 +1,8 @@
+import {contour,marking} from '../creatures/contour.js';
+import {gills} from '../creatures/foils.js';
 import {cresting,scroll} from './brush.js';
-import {joint,bead,gem,shade,sides,brass,gleam,red,gold,pink,teal,cream,ice,pearl,slate} from './forms.js';
-import {sculpture,coronet,gaze,blush,frown,ink,snow,tau} from './finish.js';
+import {joint,bead,gem,shade,sides,brass,gleam,red,gold,pink,teal,cream,ice,slate} from './forms.js';
+import {sculpture,coronet,gaze,blush,frown,ink,tau} from './finish.js';
 import {dorsal,sideFin,tailLobes,fangs} from './fins.js';
 
 function coral(m,x,y,z,r,c) {
@@ -42,8 +44,23 @@ function scales(m,p,s,chip){
 function shell(m,p,s,chip){
   const {c,k}=p;
   const {r,high:h}=s;
+  if(s.shark){
+    const skin=contour(m,[[-.475,0,.016,.016],[-.396,.143,-.121,.155],
+      [-.31,.213,-.185,.231],[-.184,.287,-.266,.272],[-.034,.345,-.307,.304],
+      [.114,.36,-.294,.277,-.048],[.239,.31,-.229,.233,-.134],
+      [.335,.25,-.163,.18,-.097],[.413,.181,-.073,.138,-.051],
+      [.501,.134,.059,.104,-.173],[.582,0,.079,.079]],c,
+      {n:22,bib:-.279,belly:cream,back:shade(c,.862),side:shade(c,1.145)});
+    if(!chip)dorsal(m,p,s);
+    for(const d of sides){
+      gills(m,skin,d,slate,1.157);
+      marking(m,skin,[[.42,1.481*d,.001],[.458,1.734*d,.015],[.497,1.962*d,.002]],ink);
+      marking(m,skin,[[.244,1.154*d,.001],[.339,1.179*d,.027],[.394,1.363*d,.002]],shade(c,.567));
+    }
+    return;
+  }
   m.ellipsoid(0,0,0,r,h,.484,c,18,11);
-  m.ellipsoid(0,-h*.337,.094,r*.936,h*.731,.411,s.whale||s.shark?cream:k,16,10);
+  m.ellipsoid(0,-h*.337,.094,r*.936,h*.731,.411,s.whale?cream:k,16,10);
   if(s.whale){
     if(!chip)for(const d of sides) {
       for(let i=0;i<5;i++){
@@ -60,7 +77,7 @@ function shell(m,p,s,chip){
     }
   }else{
     if(!chip)dorsal(m,p,s);
-    if(s.shark||s.lamp){
+    if(s.lamp){
       for(const d of sides)for(let i=0;i<3;i++) {
         const z=.164-.057*i,x=d*r*Math.sqrt(1-(z/.49)**2);
         m.curve([[x*.909,.148,z,.004,k],[x*.984,.097,z+.022,.013,ink],
@@ -89,9 +106,13 @@ function sight(m,p,s,chip) {
       },1,.006,.687);
     }else {
       if(s.lamp||s.snake)m.ellipsoid(x,y,.376,.063,.062,.043,s.snake?0xff5721:0xffc048,10,6);
-      const radar=s.shark||s.whale?.056:s.koi?.047:.052;
-      gaze(m,x,y,s.lamp||s.snake?.392:.373,radar,s.shark?.824:1.236,ink,.551);
-      if(!s.lamp)blush(m,d*r*.736,y-.073,.337,s.whale?.066:s.shark?.059:.041,.743);
+      if(s.shark){
+        gaze(m,.215*d,.074,.354,.044,.448,0xacb2b9,.833,1);
+        continue;
+      }
+      const radar=s.whale?.056:s.koi?.047:.052;
+      gaze(m,x,y,s.lamp||s.snake?.392:.373,radar,1.236,ink,.551);
+      if(!s.lamp)blush(m,d*r*.736,y-.073,.337,s.whale?.066:.041,.743);
     }
   }
 }
@@ -225,7 +246,7 @@ export function reef(m,p) {
     else{
       const r=lamp?.226:snake?.156:.168;
       m.group(0,lamp?-.029:-.011,.412,0,()=>{
-        joint(m,p,lamp?1:2,0,-.068,.06,r,chip=>fangs(m,p,r,chip,lamp?0xf1cfb3:cream,lamp));
+        joint(m,p,lamp?1:2,0,-.068,.06,r,chip=>fangs(m,p,r,chip,lamp?0xf1cfb3:cream,lamp,shark));
       });
     }
     if(lamp)lure(m,p);

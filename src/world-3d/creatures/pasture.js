@@ -1,0 +1,155 @@
+import {finish,surface} from '../../preview-3d/surfaces.js';
+import {pinna} from '../../preview-3d/models/pelage.js';
+import {haunch,hoof} from './detail.js';
+import {contour,rosette,marking} from './contour.js';
+import {pastureTrim,earsAndHorns} from './fur.js';
+import {antlerOrnament,flank} from './forestTrim.js';
+import {dark,pearl,gold,sides,iris,shade,lock} from './shapes.js';
+import {bead,badge} from '../../preview-3d/models/figure.js';
+
+function bell(m,h,z,wide){
+  m.group(0,h,z,0,()=>{
+    const r=wide?.169:.126;
+    m.frustum(0,0,0,r,r+.004,.044,0xbd3632,15);
+    surface(m,finish.metal,()=>m.group(0,0,r,0,()=>{
+      m.lathe([[-.092,.059,.052,0x82402b],[-.081,.061,.053,gold],[-.044,.045,.036,gold],
+        [-.023,.044,.035,0xf8b932],[-.01,.017,.011,gold],[-.007,0,0,0xffea98]],11,true,true);
+      bead(m,0,-.1,0,.014,dark);
+    }));
+  },1,-.352);
+}
+
+function rack(m,d,antler,rare,bull,goat,qilin){
+  const bone=qilin?0xf6a431:rare?0x79e3e4:0x966035;
+  const base=shade(bone,.694),tip=shade(bone,1.564);
+  if(antler){
+    m.curve([[d*.082,.091,.009,.026,base],[d*.119,.176,-.013,.031,bone],
+      [d*.162,.268,-.034,.023,bone],[d*.248,.329,-.117,.019,bone],
+      [d*.283,.414,-.179,.014,tip],[d*.273,.504,-.21,.001,tip]],8);
+    m.curve([[d*.142,.219,-.019,.018,base],[d*.094,.286,.022,.014,bone],
+      [d*.071,.382,.081,.001,tip]],7);
+    m.curve([[d*.215,.308,-.092,.017,bone],[d*.302,.361,-.051,.013,bone],
+      [d*.362,.439,-.041,.001,tip]],7);
+    m.curve([[d*.265,.371,-.144,.013,bone],[d*.211,.431,-.114,.009,bone],
+      [d*.192,.487,-.086,.001,tip]],6);
+    if(rare&&!qilin)bead(m,.273*d,.504,-.21,.024,0xe793ed);
+    return;
+  }
+  if(goat){
+    m.curve([[d*.079,.093,-.006,.036,base],[d*.089,.182,-.048,.033,bone],
+      [d*.134,.244,-.157,.019,tip],[d*.129,.211,-.251,.001,pearl]],8);
+  }else if(bull){
+    m.curve([[d*.114,.096,-.034,.052,0x7b5653],[d*.219,.139,-.096,.067,0x9e6d48],
+      [d*.358,.183,-.187,.049,0xd39b50],[d*.438,.258,-.239,.032,0xe6b76a],
+      [d*.449,.357,-.201,.018,0xffe1a2],[d*.407,.418,-.123,.001,pearl]],11);
+  }else m.curve([[d*.097,.091,-.014,.048,0x9b6348],[d*.172,.169,-.024,.031,gold],
+    [d*.226,.231,-.069,.017,0xffdda7],[d*.231,.296,-.061,.001,pearl]],8);
+}
+
+function head(m,p,c,tapir,cattle,goat,little,rare,bull){
+  const {key,t}=p,antler=!little&&!goat&&!cattle&&!tapir;
+  const width=cattle?.186:tapir?.152:.136;
+  const nose=cattle?.119:tapir?.079:.064,z=cattle?.315:tapir?.269:.291;
+  const lip=cattle?bull?0x805f53:0xe7968c:tapir?c:0xffdfb0;
+  const mask=key==='pine_shadow_hind'?0x653f3e:shade(c,.769);
+  const skin=contour(m,[[-.17,0,.004,.004],[-.11,width*.811,-.117,.112],
+    [-.031,width,-.133,.139],[.043,width*.953,-.13,.127],
+    [.103,width*.819,-.153,.095,-.138],[.157,width*.669,-.172,.021],
+    [z-.059,nose,-.183,-.043,0,lip],[z-.023,nose*.936,-.177,-.063,0,lip],
+    [z,0,-.114,-.114]],c,{n:18,belly:tapir?c:cattle?lip:pearl,back:mask});
+  for(const d of sides){
+    m.group(d*width*.817,.089,-.027,d*.51,()=>{
+      const white=tapir?pearl:c;
+      pinna(m,d,tapir?.047:.059,tapir?.083:.112,white,tapir?mask:0xcf8874,tapir?.11:.733);
+    },1,-.273,-d*(tapir?.485:cattle?1.331:1.067+.066*Math.sin(t*4+d)));
+    antlerOrnament(m,key,d,t);
+    earsAndHorns(m,p,d);
+    if(antler||cattle||goat)surface(m,finish.horn,()=>rack(m,d,antler,rare,bull,goat,key==='celestial_qilin'));
+    const x=width*.831,r=tapir?.023:little?.032:.028;
+    m.group(d*x,.008,.086,.972*d,()=>{
+      m.ellipsoid(0,0,-.004,.042,.032,.014,mask,11,5);
+      iris(m,0,0,.001,r,rare?0x178677:0x814628,0xfffdf5,.912);
+      m.curve([[-.042*d,.013,.001,.002,c],[-.017*d,.029,.009,.009,mask],
+        [.019*d,bull?.043:.035,.001,.013,mask],[.052*d,.027,-.012,.001,c]],7);
+      if(!tapir)m.curve([[-.046*d,-.009,.004,.002,pearl],[0,-.032,.004,.007,pearl],
+        [.049*d,-.013,-.009,.001,pearl]],6);
+    });
+    if(!tapir&&!m.coarse)marking(m,skin,[[.044,.73*d,.002],[.071,1.103*d,.009],
+      [.094,1.242*d,.001]],shade(c,1.208));
+    if(!tapir){
+      m.curve([[.003*d,-.15,z-.001,.004,dark],[nose*.59*d,-.151,z-.019,.005,dark],
+        [d*nose*.838,-.139,z-.047,.001,dark]],5);
+      m.ellipsoid(d*nose*.549,-.097,z-.011,cattle?.021:.009,.012,.009,dark,8,4);
+    }
+  }
+  if(tapir){
+    const drop=.057*Math.sin(t*2)+.063*p.hit;
+    m.curve([[0,-.055,.169,.08,c],[0,-.091,.226,.085,c],[0,-.124,.292,.076,c],
+      [0,-.178,.343,.057,c],[0,-.267+drop,.352,.046,shade(c,1.163)]],12);
+    m.group(0,-.265+drop,.352,0,()=>{
+      m.ellipsoid(0,0,0,.054,.026,.047,shade(c,1.213),10,6);
+      for(const d of sides)m.ellipsoid(d*.019,-.016,.021,.011,.008,.014,dark,8,4);
+    },1,.576);
+  }else if(!cattle){
+    m.ellipsoid(0,-.097,z-.006,.043,.027,.022,dark,11,6);
+    if(goat)for(let j=-1;j<=1;j++)lock(m,.019*j,-.148,.241,.018*j,-.142+.021*j*j,-.036,.022,c,pearl);
+    if(rare)badge(m,0,.107,.097,.053,gold);
+  }
+}
+
+export function pasture(m,p) {
+  const {key,t,step,hit}=p;
+  const tapir=key.includes('tapir'),goat=/goat|sheep/.test(key),cattle=/cow|buffalo/.test(key);
+  const little=/kancil|mouse_deer|brocket|fawn|hind/.test(key),rare=/qilin|aurora|glasshorn/.test(key);
+  const bull=key.includes('buffalo');
+  const c=key==='ginger_mouse_deer'?0xb35b27:key==='aurora_hart'?0x378c91:tapir?0x403751:key==='rainforest_brocket'?0xce7437:key==='ginger_grove_stag'?0xbb692a:key==='peppercorn_fawn'?0x935732:key==='pine_shadow_hind'?0x987355:goat||key.includes('cow')?0xffedcf:key==='celestial_qilin'?0xffbd38:p.c;
+  const sock=rare?gold:0x433040;
+
+  const h=(tapir?.427:cattle?.518:goat?.49:little?.462:.601)+.025*Math.abs(step);
+  const r=tapir?.249:cattle?.241:goat?.174:little?.144:.176;
+  const hip=shade(c,.84),saddle=tapir?0xffeddb:c;
+  const skin=contour(m,[[-.558,0,h,h],[-.498,r*.66,h-r*.513,h+.774*r,.152],
+    [-.392,r*.914,h-r*.711,h+1.025*r,.066],[-.341,r*.973,h-r*.808,h+r*1.073],
+    [-.321,r,h-r*.842,h+r*1.075,0,saddle],[-.167,r,h-r*.947,h+r,.128,saddle],
+    [-.034,r,h-r,h+.956*r,.143,saddle],[.04,r*.976,h-1.03*r,h+.931*r,.049,saddle],
+    [.071,r*.95,h-1.027*r,h+r*.955],[.179,r*.921,h-r*1.012,h+r*1.092],
+    [.265,r*.797,h-r*.774,h+r],[.367,0,h,h]],c,{n:18,
+    belly:tapir?hip:shade(c,1.293),back:hip,bib:tapir?-.92:-.541});
+  for(const d of sides){
+    for(const a of sides){
+      const front=a>0,k=step*d*a,z=front?.194:-.379,x=r*.687*d;
+      const reach=z+.157*k+(front?.091*hit:-.055*hit)+.025*d;
+      const lift=Math.max(0,k)*.125+(front&&p.windup?.074:0);
+      const size=cattle?.078:tapir?.074:goat?.051:little?.041:.048;
+      haunch(m,x,h,z,x,lift+size*.644,reach,size,c,front,d,cattle||tapir);
+      hoof(m,x,lift,reach,size*1.073,sock);
+    }
+    if(!bull&&cattle)for(let i=0;i<3;i++)
+      rosette(m,skin,-.309+.158*i,d*(1.248+.247*Math.sin(i*4)),.094,i===1?.391:.547,0x925134);
+    flank(m,p,d,h,skin);
+    pastureTrim(m,p,h,d,c);
+    if(rare||key==='peppercorn_fawn'||key==='rainforest_brocket'||p.art==='wildform_ginger_mouse_deer'){
+      for(let i=0;i<5;i++){
+        rosette(m,skin,-.376+.132*i,d*(1.004+.187*(i%2)),.018,.099,rare?gold:pearl);
+        rosette(m,skin,-.279+.091*i,d*(.507+.127*(i%2)),.017,.113,pearl);
+      }
+    }
+  }
+  const swish=.059*Math.sin(t*4.07);
+  if(cattle||tapir){
+    const drop=tapir?.166:.362;
+    m.curve([[0,h+.084,-.441,.028,hip],[swish*.391,h-.07,-.554,.019,c],
+      [swish,h-drop*.718,-.552,.012,hip],[swish,h-drop,-.507,.003,hip]],7);
+    if(!tapir)lock(m,swish,h-drop*.727,-.552,.015,-.12,.048,.029,hip,0x493434);
+  }else lock(m,0,h+.037,-.462,swish,.146,-.147,.061,c,pearl);
+  const neck=tapir?.116:cattle?.214:goat?.237:little?.248:.398;
+  const dz=hit*.166,z=.405+dz;
+  const high=h+neck-(tapir?.08:little?.13:.209)*hit+(p.windup?.089:0);
+  const wide=tapir||cattle?.144:little?.083:.102;
+  m.curve([[0,h,.136,r*.691,c],[0,h+neck*.164,.201,r*.818,c],
+    [0,(h+high)*.5,z*.714,wide*1.124,c],[0,high-.061,z-.076,wide,c],
+    [0,high,z,wide*.887,c]],13);
+  if(cattle||goat)bell(m,high-.139,z-.093,cattle);
+  m.group(.014*step,high,z,.07*Math.sin(t*2.71),()=>head(m,p,c,tapir,cattle,goat,little,rare,bull),
+    little?.913:cattle?1.082:1,(tapir?.091:.021)+.25*hit,.046*step);
+}
