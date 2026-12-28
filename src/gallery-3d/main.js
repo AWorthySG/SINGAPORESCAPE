@@ -64,6 +64,11 @@ function openGallery(){
     const s=api.s=select(row,row.job?savedKit(row.id):null);
     if(row.section==='work'&&row.def.type==='fishing')waterSetup(api,savedKit,pose?.fish);
     else if(row.section==='work')setupStudy(api,savedKit,pose?.find);
+    const related=!!(row.lineage&&pose?.related);
+    if(related){
+      s.mode=pose.mode;
+      s.compare=!!(pose.compare&&(row.reference||row.portrait));
+    }
     if(s.type==='pilot')skipper(api,savedKit);
     if(s.type==='lineup')setupHall(s,Array.isArray(pose)?pose:null,savedKit);
     if(row.job){
@@ -75,7 +80,7 @@ function openGallery(){
         if(s.path)api.tab='paths';
       }
     }
-    room.display(row,s);
+    room.display(row,s,related);
     update();waypoint();
     body.scrollTop=0;
   }

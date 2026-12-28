@@ -2,7 +2,7 @@ import { fabric } from './textiles.js';
 import { logbook } from './sailing.js';
 import { notes,sourceLinks } from './fieldnotes.js';
 import { waters,whereToFish } from './angling.js';
-import { encounter } from './bestiary.js';
+import { encounter, specimen } from './bestiary.js';
 import { hallPage } from './hall.js';
 import { portDetails } from './ports.js';
 import { SUPERMARKETS } from '../data/supermarkets.js';
@@ -35,6 +35,7 @@ function creature(root,api){
     update();
   },pose===s.mode);
   if(s.parts)encounter(root,api);
+  else if(row.lineage)specimen(root,api);
   if(row.level){
     const d=row.def;
     const facts=el(root,'div','card stats');
