@@ -56,7 +56,7 @@ function dressedHero(m,p) {
   const defence = skill && (skill.kind==='heal' || skill.kind==='guard');
   const power = skill?.key==='B' || skillId==='assassinate';
   const side = (p.hand??p.hitIndex) % 2 && p.kit?.dual!==false ? 1 : -1;
-  const stance=m.stance=fightingStance(p.kit?.grip||id,p,skill,side,melee,ready,release,tuck,stride);
+  const stance=m.stance=fightingStance(p.kit?.grip||id,p,ready,release,tuck,stride);
   const flow=transfer(p.kit?.grip||id,p,skill,side,stance,tuck);
   const turn=stance?.turn||0,look=flow?.look||0;
   const fishing=p.gather?.startsWith('fish_');
@@ -90,7 +90,7 @@ function dressedHero(m,p) {
         const hands=p.gather&&!axe?work:wield;
         const kit=p.gather?null:p.kit;
         const grip=kit?.grip||id;
-        hands(m, {id:grip, kit, time, flow, recovery:skill?.motion, counter:!!skill?.strike, skill:skillId, trails:p.trails!==false, t:swing, ready, release, active, stride, tuck,
+        hands(m, {id:grip, kit, time, flow, recovery:skill?.motion, support:!!skill&&skill.kind!=='attack'&&!skill.strike&&!skill.hits, counter:!!skill?.strike, skill:skillId, trails:p.trails!==false, t:swing, ready, release, active, stride, tuck,
           work:p.gather,channels:p.channels,fishing:p.fishing,implement:p.implement,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:fishing?(p.bank||0)-bob:p.bank,
           side, both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[kit?.outfit||id][2]});
       }, 1, lean+.006*breath+(gesture?.nod||0), -(.037 * stride+(p.corner||0)) * (1-active)+(gesture?.tilt||0)+(flow?.bank||0));
