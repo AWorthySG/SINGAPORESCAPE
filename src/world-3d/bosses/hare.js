@@ -1,3 +1,4 @@
+import {shoreside} from './rainwood.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {contour} from '../creatures/contour.js';
 import {paddedFoot} from '../creatures/paws.js';
@@ -132,6 +133,7 @@ export function critter(m,p) {
   const {key,c,k,drive,beat,step,prep}=p;
   const otter=key==='datin_berang',harvest=key==='harvest_moon',jade=key==='jade_moon_hare',regent=key==='ricecake_regent';
   const y=.34+.018*beat+.031*Math.abs(step);
+  shoreside(m,p,y,otter);
   const lift=.065*prep-.039*drive;
   if(otter)joint(m,p,2,-.439,.338,-.219,.157,chip=>{
     const path=[[0,.311,-.137,.152,c],[-.197,.192,-.279,.131,k],[-.356,.189,-.276,.118,c],

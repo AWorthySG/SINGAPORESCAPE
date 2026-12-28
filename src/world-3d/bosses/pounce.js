@@ -1,3 +1,4 @@
+import {whiskers} from './maneForms.js';
 import {contour,marking} from '../creatures/contour.js';
 import {haunch,ruff} from '../creatures/detail.js';
 import {cloudCoat,spottedPaw} from './leopard.js';
@@ -246,6 +247,7 @@ export function cat(m,p){
     [0,h-.046,headZ-.094,.174,p.c],[0,h,headZ,.105,p.c]],12);
   neck(m,p,s,y);
   m.group(0,h,headZ,step*.113+beat*.053,()=>{
+    whiskers(m,p);
     if(s.royal)pageant(m,p,s);
     else catFace(m,p,s);
   },s.cat?1.09:s.hunter?.926:s.royal?1.035:.97,.199*drive-.152*prep,s.clock?.107*beat:.033*step);

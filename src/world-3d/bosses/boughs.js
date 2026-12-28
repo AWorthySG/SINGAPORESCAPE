@@ -1,3 +1,4 @@
+import {canopyLife} from './rainwood.js';
 import {spray} from '../../preview-3d/models/groves/newGrowth.js';
 import {vane} from '../creatures/vanes.js';
 import {blade} from '../creatures/foliage.js';
@@ -89,6 +90,7 @@ function canopy(m,p,s,chip){
 
 export function crownOfTree(m,p,s,y) {
   m.group(0,y,.018,.049*p.beat,()=>{
+    canopyLife(m,p,s);
     const grow=chip=>sculpture(m,'crown/'+p.key+'/'+p.c+'/'+chip,q=>canopy(q,p,s,chip));
     if(s.pink)joint(m,p,2,.066,.213,.178,.197,grow);else grow(false);
   },1,.143*p.drive,.048*p.beat);

@@ -1,3 +1,4 @@
+import {deposit} from './outcrop.js';
 import {crag} from '../creatures/masonry.js';
 import {casing,mask,seam} from './basalt.js';
 import {joint,bead,loop,shade,sides,slate,red,gold,brass,pearl,cream,wood,ice,gem,flame} from './forms.js';
@@ -173,6 +174,7 @@ export function construct(m,p){
     if(d<0&&s.effigy)joint(m,p,2,x,h,z+.066,.12,boot);else boot(false);
   }
   m.group(0,height,.083*drive,.182*drive-.097*prep,()=>{
+    deposit(m,p,s);
     joint(m,p,0,-.169,.039,.086,.169,chip=>sculpture(m,key+'/coat/'+c+'/'+chip,q=>shoulders(q,p,s,chip)));
     m.group(0,(s.smith?.189:s.slag?.25:.234)-.051*drive+.011*beat,s.smith?.126:.062,-.117*drive,()=>{
       sculpture(m,key+'/face/'+c,q=>plate(q,p,s));

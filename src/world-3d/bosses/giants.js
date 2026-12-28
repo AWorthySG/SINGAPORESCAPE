@@ -1,3 +1,4 @@
+import {relic} from './outcrop.js';
 import {waist,stance,breast,boulder,limb,giantFoot,fingers,lichen} from './burden.js';
 import {crag} from '../creatures/masonry.js';
 import {deathMask} from '../creatures/bone.js';
@@ -150,6 +151,7 @@ export function giant(m,p){
     if(ox||strong)shackle(m,w,h+.039,z,.761);
   }
   m.group(0,y,.069*drive,.241*prep-.191*drive,()=>{
+    relic(m,p);
     joint(m,p,0,-.122,.043,.089,.169,chip=>sculpture(m,key+'/trunk/'+c+'/'+chip,q=>{
       if(skeleton)ribcage(q,p,chip);else if(ox)bones(q,p,chip);else trunk(q,p,blue,grave,chip);
     }));

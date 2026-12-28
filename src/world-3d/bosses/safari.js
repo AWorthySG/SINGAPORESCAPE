@@ -1,3 +1,4 @@
+import {whiskers} from './maneForms.js';
 import {contour,marking} from '../creatures/contour.js';
 import {predatorFace} from '../creatures/masks.js';
 import {lionPaw} from './lionpaw.js';
@@ -117,6 +118,7 @@ function tiger(m,p){
     [sway,high+.122,.123+lean*.53,.202,p.c],[sway,high+.209,.156+lean,.171,p.c]],16);
   surface(m,finish.metal,()=>lantern(m,p,high+.009*p.beat));
   m.group(sway,high+.23-.043*p.prep,.188+lean,.096*p.step+.044*p.beat+.097*p.drive,()=>{
+    whiskers(m,p);
     predatorFace(m,p,p.c,stripe,p.k,{boss:true,stripes:true});
   },1.434,.127*p.prep-.061*p.drive,.041*p.step);
 }

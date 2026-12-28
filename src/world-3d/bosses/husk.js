@@ -87,6 +87,12 @@ export function fruit(m,p) {
     burr(m,d*.232,h-.29,.057,.122,d*1.016,1.46);
   }
   m.group(0,h,z,.119*prep-.144*drive,()=>{
+    if(p.form?.lair&&!p.arm)for(const side of sides)for(let i=0;i<3;i++){
+      const a=.142*i;
+      m.curve([[side*.163,.166,-.154,.066,stem],[side*.312,.196-a,-.259,.077,olive],
+        [side*.422,.211-a,-.23,.051,rind],[side*(.554+.043*i),.317-a,-.149,.016,flesh],
+        [side*.546,.396-a,-.117,.002,pith]],8);
+    }
     joint(m,p,0,.201,.261,-.151,.213,chip=>sculpture(m,'durian/husk/'+chip,q=>husk(q,chip)));
     joint(m,p,2,0,-.128,.302,.152,chip=>{
       plastron(m,0,-.13,.19,.21,chip?stem:flesh,chip?olive:gleam);

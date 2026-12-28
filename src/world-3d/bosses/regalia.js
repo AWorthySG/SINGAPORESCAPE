@@ -1,5 +1,6 @@
 import {vane} from '../creatures/vanes.js';
 import {contour} from '../creatures/contour.js';
+import {heirloom} from './armoury.js';
 import {epaulette} from './tailoring.js';
 import {closedHand} from '../../preview-3d/models/hands.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
@@ -172,6 +173,7 @@ function smoke(m,p,chip){
 
 function prop(m,p,s,d,chip){
   if(d<0||s.bear){
+    if(p.form?.lair)return surface(m,finish.metal,()=>heirloom(m,p,s,d,chip));
     if(s.war||s.black)return axe(m,p,s,chip);
     if(s.bake)return candy(m,p,chip);
     if(s.mage)return clockwork(m,p,chip);

@@ -1,3 +1,4 @@
+import {whiskers} from './maneForms.js';
 import {scroll} from './brush.js';
 import {rig, joint, sides, shade, dark, red, brass, gold, cream, gleam, ice, gem, loop, badge} from './forms.js';
 import {lionPaw} from './lionpaw.js';
@@ -210,6 +211,7 @@ function head(m,p,sun,star){
       if(!m.coarse)loop(m,0,0,-.029,.187,.187,.011,gleam,24);
     },1,1.571,.092*p.beat);
   }
+  whiskers(m,p);
   sculpture(m,p.key+'/cheeks',q=>cheeks(q,sun,star));
   const mouth=chipped=>{
     m.group(0,-.105,.173,0,()=>{
