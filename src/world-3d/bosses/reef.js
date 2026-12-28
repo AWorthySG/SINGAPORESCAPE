@@ -176,11 +176,6 @@ export function cape(m,p,s,worn){
     }
   }
   else if(s.long){
-    for(let j=0;j<7;j++){
-      const u=.247-.019*j;
-      m.ellipsoid(.039*j,.038*j,-.221-.073*j,u,.173-.007*j,.152,
-        s.shear?stripes[j%6]:j%2?c:0xe26728,11,6);
-    }
     if(!worn){
       for(let j=-2;j<=2;j++){
         const x=j*.115;

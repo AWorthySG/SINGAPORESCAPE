@@ -5,6 +5,8 @@ import {dragonKind,dragonHead} from './whiskers.js';
 import {coils} from './coils.js';
 import {kiln} from './kiln.js';
 import {trunk,talonLeg} from '../creatures/hide.js';
+import {mantleScales} from '../creatures/dragons.js';
+import {vaneTip} from '../creatures/vanes.js';
 import {plate} from '../creatures/contour.js';
 
 function membrane(m,p,d){
@@ -32,6 +34,7 @@ function plates(m,p,s,chip){
   const h=s.glass?.152:s.round?.211:.202;
   const flank=trunk(m,c,s.pale,r,h,chip);
   if(chip)return;
+  if(s.stone||s.jade||s.round||s.fire)mantleScales(m,{key:p.key},flank,c,k);
   for(let i=-2;i<=2;i++){
     const z=i*.137-.103;
     const hue=s.glass?0xe45387:s.round?0x983499:s.jade?0x128464:k;
@@ -96,6 +99,18 @@ function lowDrake(m,p,s,head){
       [tail[0]-.227,tail[1]+.113,tail[2]+.021,.049,0x117e7a],
       [tail[0]-.217,tail[1]-.002,tail[2]+.039,.039,0x61dcc2],[tail[0]-.139,tail[1]+.022,tail[2]+.046,.003,cream]],9);
   }
+  if(s.stone||s.jade||s.round)for(let j=-2;j<=2;j++){
+    const [a,b,z]=tail;
+    const tip=s.round?0x9853eb:s.stone?0x6b9b31:0x18a969;
+    vaneTip(m,[a,b-.059,z-.018],[a+.045*j,b+.073,z+.019],
+      [a+.103*j,b+.211-.022*j*j,z+(s.stone?.147:.058)],[.054,-.011*j,.014],tip,s.round?ice:k);
+  }
+  if(s.stone||s.round)for(let j=1;j<6;j++) {
+    const [u,h,z,r]=path[j];
+    const ridge=s.stone?0xbaa753:0x9b399f;
+    for(const d of sides)vaneTip(m,[u,h,z],[u+.038*d,h+r,z-.033],
+      [u+.116*d,h+r+.128-j*.011,z-.13],[.047,.016,.017],ridge,s.stone?0xf4cf77:pink);
+  }
   if(s.fire)flame(m,...tail,.173,gold,p.t);
   else if(s.stone||s.jade)for(let i=-1;i<=1;i++)tuft(m,...tail,.64,i,k,s.jade?0x9fed6e:gold,i*.778);
   if(s.fire)for(const d of sides) {
@@ -106,6 +121,13 @@ function lowDrake(m,p,s,head){
     m.group(0,y,0,0,()=>sculpture(m,key+'/flank/'+c+'/'+chip,q=>plates(q,p,s,chip)));
     m.curve([[0,y,.093,.156,c],[.027,y+.066,.169,.149,c],
       [x,h-.072,z-.046,.119,c],[x,h,z,.098,c]],10);
+    if((s.stone||s.jade)&&!chip)for(let i=0;i<6;i++){
+      const u=i/6,back=.103*(1-u)+z*u-.101;
+      const level=y+(h-y)*u;
+      for(const d of sides)vaneTip(m,[0,level,back],[.096*d,level+.031,back-.076],
+        [d*(.149-.007*i),level+.058,back-.196],[.017,.044,-.021],
+        s.jade?0x139066:0x6f9626,i%2?k:cream,[d*.816,.311,.079]);
+    }
     if(!s.round&&!s.glass)m.curve([[0,y-.031,.236,.111,s.pale],[0,y+.058,.272,.088,s.pale],
       [x,h-.119,z+.054,.083,s.pale],[x,h,z+.023,.081,s.pale]],9);
   });

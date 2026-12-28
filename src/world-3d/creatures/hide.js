@@ -31,10 +31,12 @@ export function trunk(m,c,belly,w,h,broken=false){
 export function talonLeg(m,d,front,x,y,z,hip,c,clawC,broken=false){
   const root=front?.163:-.306,heel=front?-.029:-.101;
   const lower=(hip+y)*.47,elbow=(front?.063:-.201)+.19*(z-root);
+  // Keep a visible knee break in tucked flight, even with the toes drawn back.
+  const tuck=Math.max(0,Math.min(1,(.203-hip+y)/.138));
   const upper=shade(c,1.116),low=shade(c,.781);
   m.curve([[.102*d,hip+.034,root,.077,c],[.165*d,hip+.011,root,.092,c],
-    [.217*d,hip*.846+y*.154,elbow,front?.081:.099,upper],
-    [.232*d,lower+.027,z+heel,.068,c],[x,y+.051,z-.024,.044,low],
+    [.217*d,hip*.846+y*.154,elbow+.043*tuck,front?.075:.089,upper],
+    [.236*d,lower+.012,z+heel-.01*tuck,.053,c],[x,y+.051,z-.024,.044,low],
     [x,y,z+.024,.039,low]],10);
   m.group(x,y,z,d*.217,()=>{
     contour(m,[[-.068,0,0,0],[-.032,.048,-.033,.041],

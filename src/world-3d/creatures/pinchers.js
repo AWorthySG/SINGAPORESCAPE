@@ -4,6 +4,7 @@ import {contour,marking} from './contour.js';
 import {bead} from '../../preview-3d/models/figure.js';
 import {jointedLeg,spiderFace,abdomen,sting} from './arachnids.js';
 import {mantle,walkingLeg} from './shellwork.js';
+import {sideRidge} from './tideline.js';
 import {carapace,chela} from './carapace.js';
 const coat={
   fiddler_crab:[0xfc9723,0x278cd1,0xffc23b,0xff7120],
@@ -43,14 +44,16 @@ export function crab(m,p){
       if(dock)m.sweep([[d*x,y+.119,-.08,.069,back],[d*(x+.137),y+.179,-.132,.002]],7);
       if(!m.coarse)bead(m,d*x,y+.189-.029*j,-.061+.066*j,.031-j*.007,k);
     }
+    const n=giant?3:dock?2:fiddle?4:6;
+    m.group(0,y,0,0,()=>sideRidge(m,p,d,back,k,n,dock?.158:giant?.017:fiddle?.03:.072));
     if(p.form?.sections)for(let j=0;j<Math.min(5,rays);j++){
       const z=-.188+.284*j/Math.min(5,rays),x=d*(.287+.048*Math.cos(9*z));
       m.sweep([[x,y+.109,z,.038,back],[x+.055*d,y+.158,z-.013,.026,c],
         [x+.126*d*fan,y+.171*reach,z-.076,.001,k]],6,true);
     }
-    const dy=fiddle?.354:giant?.115:.102;
+    const dy=fiddle?.395:giant?.115:.102;
     if(fiddle){
-      m.rod(.117*d,y+.123,.157,.136*d,y+dy,.153,.035,k,7);
+      m.rod(.117*d,y+.123,.157,.136*d,y+dy,.153,.026,k,7);
       bead(m,d*.136,y+dy,.156,.077,k);
     }
     m.group(.132*d,y+dy,fiddle?.194:.292,d*.39,()=>{
