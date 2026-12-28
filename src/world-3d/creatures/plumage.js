@@ -6,6 +6,8 @@ import {leaf} from '../field/details.js';
 
 // Back, face, breast, coverts, primaries and foot colour.
 export const feathers={
+  great_argus:[0xac5125,0x2799cd,0xd98443,0xb67538,0xffe7b2,0x975033],
+  sentosa_peafowl:[0x104898,0x1264c2,0x1697be,0x138875,0xfff1d6,0x995339],
   crimson_sunbird:[0x91ae21,0xd4213a,0xffba27,0x4c8e22,0xebda49,0x4d3522],
   kingcup_sunbird:[0xcd3837,0xe4372d,0x109060,0x892457,0xf98425,0x49404a],
   white_bellied_sea_eagle:[0x606282,0xfff4da,0xffefdc,0x52485d,0xb2aab9,0xffb629],
@@ -70,16 +72,26 @@ export function wingSet(m,p,h,swift,coat,edge,form){
         const lift=.067+.057*Math.sin(t*4)+1.164*hit+(p.windup?.372:0);
         const owl=/owl|screech/.test(key);
         m.group(d*(owl?.168:.143)*form.w,.064,.027,-d*.11,()=>{
-          contour(m,[[-.389,0,-.072,-.072],[-.329,.037,-.109,.006],
+          const folded=contour(m,[[-.389,0,-.072,-.072],[-.329,.037,-.109,.006],
             [-.173,.067,-.151,.039],[-.063,.078,-.158,.068],[.054,.052,-.091,.049],
             [.099,0,-.038,-.038]],coat,{n:10,back:shade(coat,1.137)});
+          const patterned=key==='great_argus'||key==='sentosa_peafowl';
           for(let j=0;j<5;j++){
             const f=j/4;
             quill(m,d*(.024+.031*f),.003-f*.076,.043,.047,
-              (.473-.134*f)*form.wing,-.048-.091*f,.044*d,coat,shade(edge,.806),-1.076*d);
+              (.473-.134*f)*form.wing,-.048-.091*f,.044*d,patterned?edge:coat,shade(edge,.806),-1.076*d);
             if(!m.coarse)quill(m,d*(.037+.045*f),.061-f*.099,.073,.045,
               (.301-.084*f)*form.wing,-.061-.044*f,.009*d,shade(coat,1.128),
               key==='spotted_wood_owl'?pearl:edge,-1.213*d);
+          }
+          if(patterned&&m.coarse!==2)for(let j=0;j<3;j++){
+            const argus=key==='great_argus';
+            const cream=j===2?edge:argus?j===1?0xffce7a:0xf3ab67:j===1?0x1aac86:0x77cb64;
+            for(let i=0;i<4-j;i++){
+              const u=i*.42+j*.19+.853;
+              const [x,y,z]=folded(.021-.079*j,u*d,.021);
+              quill(m,x,y,z,.035,.147,-.019-.014*i,d*.03,cream,shade(cream,.906),d*-1.31);
+            }
           }
         },.869+.131*form.wing,.064,lift*d);
       }

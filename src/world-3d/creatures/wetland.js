@@ -1,3 +1,4 @@
+import {boxMedusa,clover} from './medusae.js';
 import {contour,marking} from './contour.js';
 import {vane,vaneTip} from './vanes.js';
 import {dewdrop,puddle} from './dew.js';
@@ -144,6 +145,7 @@ export function jelly(m,p) {
   const {reach=1,fan=1,mane=1,rays=3}=p.form||{};
   const skirt=(.355-.027*f)*(.771+.229*fan);
   m.group(0,y,.155*hit,0,()=>{
+    if(!moon&&!lantern)return boxMedusa(m,p,skirt,c,k,f);
     const canopy=moon?.275:.342;
     m.lathe([[-.047,0,0,rim],[-.103,skirt*.706,skirt*.706,c],
       [-.056,skirt,skirt,rim],[-.017,skirt*.977,skirt*.977,k],
@@ -167,29 +169,40 @@ export function jelly(m,p) {
         m.sweep(arc.map(([r,h],j)=>[u*r*skirt,canopy*h,v*r*skirt,j===0?.003:.009,k]),6);
       }
     }
+    if(moon)clover(m,skirt,canopy,peach);
     const arms=moon?4+rays:6+rays;
+    const long=p.form?.stage==='ancient',cape=p.form?.stage==='elder';
     for(let j=0;j<arms;j++){
-      const a=j*6.2832/arms,x=.219*Math.sin(a),z=.206*Math.cos(a);
-      const radius=moon?.039:j%2?.026:.014;
-      const length=(moon?.331+.059*(j%2):.423+.064*(j%3))*(.79+.21*reach);
-      const tips=[];
-      for(let i=0;i<=6;i++){
-        const s=i/6,dx=Math.sin(t*5.06+a+i*1.091),dz=Math.cos(t*5+a*.826-i*1.002);
-        tips.push([x*(1+s*.226)+s*.125*dx,-.062-s*length,z+dz*.142*s+.361*hit*s,
-          i===6?.004:(.87+.25*Math.sin(i*1.73))*radius,i===5?k:j%2?c:rim]);
+      const a=j*6.2832/arms,x=.202*Math.sin(a),z=.197*Math.cos(a);
+      const radius=moon?.052:j%2?.024:.019;
+      const length=(moon?.374+.053*(j%2):.476+.061*(j%3))*(.79+.21*reach);
+      const tips=[],steps=m.coarse?7:14;
+      for(let i=0;i<=steps;i++){
+        const s=i/steps,dx=Math.sin(t*4.256+a+s*5.728),dz=Math.cos(t*4+a-s*4.291);
+        const wave=Math.sin(s*2.682);
+        const arc=moon?.067:.105,trail=moon?(long?.16:.08):.162;
+        const r=radius*(1.186-.339*wave+.177*Math.cos(s*7.87))*(1-s**8)+.002;
+        tips.push([x*(1+wave*.352)+s*(arc*dx-trail),-.062-s*length,
+          z*(1+wave*.377)+dz*arc*s+.361*hit*s,r,s>.894?k:j%2?c:rim]);
       }
-      m.curve(tips,7);
-      if(j%2&&(!m.coarse||moon))vane(m,tips.map(([x,y,z,r],j)=>{
-        const w=r*(j%2?1.7:1.32);
-        return [[x-w,y,z-.019],[x+w,y,z+.011]];
+      m.sweep(tips,9,true);
+      if(j%2&&moon&&(!m.coarse||cape))vane(m,tips.map(([x,y,z,r],j)=>{
+        const w=r*(1.142+.203*Math.cos(j*1.658));
+        return [[x-w,y,z-.011],[x+w,y,z+.007]];
       }),k,c);
+      if(!m.coarse)m.sweep(tips.map(([x,y,z,r])=>[x+r*.441,y,z+r*.839,.002+.156*r,k]),4);
     }
     for(const d of sides){
       const z=skirt*.898;
-      if(moon) m.sweep([[d*.196,.109,z-.025,.012,dark],[d*.087,.066,z+.037,.016],[d*.192,.031,z-.004,.012]],6);
-      else eye(m,d*.136,.071,z,.052);
+      if(moon){
+        if(peach)m.curve([[d*.183,.043,z-.023,.009,dark],[d*.141,.079,z+.008,.015],
+          [d*.102,.081,z+.026,.015],[d*.073,.062,z+.036,.01]],7);
+        else{
+          m.sweep([[d*.188,.109,z-.025,.013,dark],[d*.087,.063,z+.037,.015],[d*.192,.017,z-.004,.012]],6);
+          m.sweep([[d*.207,.066,z-.03,.011,dark],[d*.091,.063,z+.037,.01]],6);
+        }
+      }else eye(m,d*.136,.071,z,.052);
       cheek(m,d*.207,.014,skirt*.805,.054);
-      if(moon)for(const b of sides)m.ellipsoid(d*.048,canopy*.691+.034*b,skirt*(.724-.108*b),.039,.037,.029,peach?0xffdc94:0xf65999,8,5);
     }
     smile(m,0,.004,skirt+.02,.045,.012);
     if(lantern)for(const d of sides)m.curve([[d*.091,.257,.192,.014,gold],[d*.215,.143,.226,.021],

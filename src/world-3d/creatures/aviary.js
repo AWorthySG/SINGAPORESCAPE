@@ -1,4 +1,4 @@
-import {vane} from './vanes.js';
+import {vane,vaneTip} from './vanes.js';
 import {plumageForm,nape} from './birdForms.js';
 import {talons} from './primaries.js';
 import {contour,plate,rosette} from './contour.js';
@@ -11,7 +11,40 @@ import { blossom, leaf } from '../field/details.js';
 import { bead } from '../../preview-3d/models/figure.js';
 
 const obsidian=0x40354f;
-function plume(m,x,y,z,a,b,length,w,c,tip,eyeSpot=false) {
+// Nested ovals follow the camber of the feather. This keeps the ocelli
+// flush with the outer web when the train turns to face the player.
+function ocellus(m,at,peacock) {
+  const ring=peacock?[0x187354,0xfde162,0x078aae,0x192d78,0x64d1e7]:
+    [0x68372a,0xffba2b,0xffe075,0x532a26,0xffefb6];
+  const dot=(s,t,rx,ry,level,colour)=>{
+    const n=m.coarse?8:13,mid=m.paint?.(colour)?.mid??colour;
+    const p=(a,b)=>[...at(s+a,t+b,level),0,-.04,1,mid];
+    const centre=p(0,0);
+    let prev=p(0,rx);
+    for(let j=1;j<=n;j++){
+      const ang=Math.PI*2*j/n,a=Math.sin(ang),b=Math.cos(ang);
+      const next=p(ry*a,rx*b*(1+a*.14));
+      m.vertex(...prev);m.vertex(...next);m.vertex(...centre);
+      prev=next;
+    }
+  };
+  dot(.636,.5,.392,.205,.009,ring[0]);
+  dot(.641,.5,.344,.181,.012,ring[1]);
+  dot(.65,.5,.264,.14,.016,ring[2]);
+  dot(.626,.5,.17,.091,.019,ring[3]);
+  if(!m.coarse){
+    dot(.653,.429,.054,.034,.022,ring[4]);
+    if(!peacock)for(const v of [.32,.433]){
+      dot(v,.533,.117,.048,.011,ring[0]);
+      dot(v+.004,.533,.076,.031,.016,ring[2]);
+    }
+    for(const d of sides)for(let j=0;j<3;j++){
+      const u=.203+j*.066;
+      m.sweep([[...at(u,.5,.003),.004,ring[0]],[...at(u+.066,.5+d*.36,.005),.002,ring[1]]],3);
+    }
+  }
+}
+function plume(m,x,y,z,a,b,length,w,c,tip,eyeSpot) {
   m.group(x,y,z,0,()=>{
     const at=vane(m,[[[-.004,0,0],[.004,0,0]],
       [[-.384*w,length*.29,.011],[.472*w,length*.29,.011]],
@@ -20,13 +53,7 @@ function plume(m,x,y,z,a,b,length,w,c,tip,eyeSpot=false) {
       [[-.714*w,length*.932,-.016],[.707*w,length*.932,-.016]],
       [[-.002,length,-.036],[.002,length,-.036]]],c,tip,{camber:.023});
     m.sweep([0,.231,.484,.61,.85].map(t=>[...at(t,.5,.005),.009-.006*t,tip]),5,true);
-    if (eyeSpot) {
-      m.ellipsoid(0,length*.828,.006,w*.576,length*.104,.016,0xf0c22c,7,4);
-      for (const d of sides) {
-        m.ellipsoid(0,length*.838,.021*d,w*.323,length*.073,.018,0x124b86,7,4);
-        bead(m,.006,length*.856,.038*d,.015,0x8ce4e9);
-      }
-    }
+    if(eyeSpot)ocellus(m,at,eyeSpot==='peacock');
   },1,b,a);
 }
 
@@ -36,9 +63,9 @@ function fannedTail(m,key,y,hit,t,form) {
   m.group(0,y,-.2,0,()=>{
     const n=fancy?7:5;
     for (let i=-n;i<=n;i++) {
-      const col=fancy?0x289e94:0xd66736;
-      plume(m,0,0,-.056+.004*i*i,i*1.191*form.splay/n,0,form.tail*((fancy?.792:.746)+.101*Math.cos(i*.46)),fancy?.127:.152,
-        i%2?col:shade(col,.759),fancy?0x71bd42:0xffb52e,true);
+      const col=fancy?0x189a88:0xd37437;
+      plume(m,0,0,-.056+.004*i*i,i*(fancy?1.222:1.638)*form.splay/n,0,form.tail*((fancy?.792:.746)+.101*Math.cos(i*.46)),fancy?.127:.152,
+        i%2?col:shade(col,.859),fancy?0x10404c:0x571f1a,fancy?'peacock':'argus');
     }
   },1,tilt);
 }
@@ -177,7 +204,7 @@ export function avian(m,p) {
   }
   const height=h+(long?.472:fan?.38:owl?.241:swift?.096:.204)*form.neck+stretch-hit*(long?.218:.096);
   const z=(owl?.134:fan?.198:long?.298:swift?.312:.241)+reach;
-  const neck=fan?mantle:head;
+  const neck=key==='great_argus'?0x993d2a:head;
   if(fan||long){
     const a=cassowary?.118:key==='grey_heron'?.062:.076;
     m.curve([[0,h-.028,.087,.104,mantle],[0,h+.106,.171,.108,neck],
@@ -218,6 +245,24 @@ export function avian(m,p) {
           d*.031,tint,shade(tint,.874),d*-1.11);
       }
     }
+    if(fan){
+      const bronze=key==='great_argus',tuft=bronze?0x603024:0x125ebf;
+      for(const d of sides){
+        m.curve([[d*.061,.046,.066,.014,pearl],[d*.099,.053,.019,.019,pearl],
+          [d*.138,.061,-.078,.002,tuft]],6);
+        if(bronze)m.curve([[.059*d,-.014,.063,.019,0xd83e32],[.084*d,-.06,.034,.032,0xcf302c],
+          [.086*d,-.106,-.001,.021,0xef5934],[.103*d,-.11,-.024,.002,0xb3331e]],7);
+      }
+      for(let i=-2;i<=2;i++){
+        const x=.043*i,j=Math.abs(i),z=bronze?-.223+.024*j:-.157+.012*j;
+        const y=bronze?.216-j*.035:.246-j*.019;
+        const start=[x*.21,r*.801,0],end=[x,y,z];
+        const mid=[x*.812,y*.878,z*.674];
+        if(!bronze)m.rod(...start,...mid,.006,dark,5);
+        vaneTip(m,bronze?start:mid,bronze?mid:[x,y-.011,z+.026],end,
+          [.027,-i*.006,.006],bronze?0xa56c47:0x45baca,tuft,[0,.69,.86]);
+      }
+    }
     m.group(0,0,0,0,()=>headMark(m,key),owl?.86:r/.206);
     if(p.art==='galecrest_tern'||key==='garuda_fledgling')for(let j=-1;j<=1;j++){
       quill(m,j*.031,r*.721,.011,.042,.24,.078,j*.047,head,tip);
@@ -225,7 +270,7 @@ export function avian(m,p) {
     m.group(0,-.012,r*(owl?1.001:.808),0,()=>bill(m,key,long&&!cassowary,sun,eagle,owl,hit),(owl?.78:1)*form.bill);
     if(cassowary)m.lathe([[.071,.027,.084,0x8c563a],[.13,.036,.066,0xb67a42,-.016],
       [.209,.018,.051,0x9a6b42,-.031],[.234,0,0,0xd7b474,-.041]],9,true,true);
-    else if(tuft&&!owl)for(let i=-1;i<=1;i++){
+    else if(tuft&&!owl&&!fan)for(let i=-1;i<=1;i++){
       const end=[i*.062,r*(fan?1.92:1.362),-.087-i*.029];
       m.rod(0,r*.747,0,...end,fan?.006:.019,fan?dark:0xeb4930,6);
       bead(m,...end,.022,fan?tip:gold);
