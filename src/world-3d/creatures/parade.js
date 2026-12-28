@@ -46,6 +46,44 @@ function berries(m,x,y,z) {
   for(let i=-1;i<2;i++) bead(m,x+.062*i,y+.031*(1-i*i),z+.029,.049,i%2?red:cranberry);
 }
 
+// The nutcracker ballet squirrel winds up on a key through the back of
+// the bodice. The satin hem billows as she pivots into the strike.
+function ballet(m,p){
+  const {t,step,hit}=p;
+  const angle=.174*Math.sin(3.67*t)+step*.217+hit*.518;
+  m.group(0,.033+.03*Math.abs(step),0,angle,()=>{
+    groveMammal(m,{...p,key:'dancer',c:0xd0844a,k:pearl});
+    m.group(0,.303,-.085,-.153,()=>{
+      m.lathe([[-.169,.357,.325,cream],[-.139,.354,.331,0xe65281],
+        [-.047,.275,.237,pink],[.033,.165,.154,0xb53260],[.096,.182,.163,pink]],
+        18,true,true);
+      const folds=m.coarse?9:16;
+      for(let i=0;i<folds;i++)m.group(0,0,0,i*6.283/folds,()=>{
+        const w=1.39/folds,dy=.033*Math.cos(i*2.25+t*7),r=.382+.008*Math.cos(i);
+        const pleat=[
+          [[-w*.5,.048,.146],[w*.5,.048,.146]],
+          [[-w,.019,.21],[w,.019,.21]],
+          [[-w*1.32,-.069,.326],[w*1.32,-.069,.326]],
+          [[-w*1.28,-.109+dy,r],[w*1.28,-.109+dy,r]]
+        ];
+        vane(m,pleat,i%2?pink:0xffbbcb,cream,{camber:.027,axis:[0,1,0]});
+        m.curve([[-w*1.28,-.109+dy,r,.014,cream],[0,-.118+dy,r+.009,.026,icing],
+          [w*1.28,-.109+dy,r,.014,cream]],6);
+        if(i%2)bead(m,0,.017,.228,.021,gold);
+      });
+    },1,.118+.07*Math.sin(4.62*t),.117*step+.079*hit);
+    for(const d of sides)m.group(.146*d,.364,.079,d*.313,()=>{
+      const v=.056*Math.sin(4.39*t+d);
+      m.curve([[0,0,0,.072,toffee],[d*.136,.026,.033,.062,0xf59d53],
+        [d*.223,.112+v,.083,.051,0xed9f5b],[d*.284,.191+v,.111,.038,pearl]],9);
+      for(let i=-1;i<2;i++)m.curve([[d*.269,.188+v,.112,.024,cream],
+        [d*(.303+.019*i),.238+v-.019*i,.127,.012,pearl]],6);
+    });
+    m.rod(-.108,.375,-.163,-.381,.514,-.29,.026,gold,9);
+    for(const d of sides)loop(m,-.386+.041*d,.522+.083*d,-.29,.064,.067,.019,gold,12);
+    bow(m,.02,.695,.11+.201*hit,pink);
+  });
+}
 function festiveFauna(m,p) {
   const {t,hit,step,key}=p;
   switch(key) {
@@ -84,8 +122,22 @@ function festiveFauna(m,p) {
         leaf(m,x,y,.22,1.5*Math.sin(j*.483),.158,j%2?0x54a32f:0x2c8245,Math.cos(j*.483),.434);
         if(j%3===0)bead(m,x,y,.287,.034,red);
       }
-      berries(m,-.126,.829,.242);
-      bow(m,0,.149,.276);
+      for(const d of sides){
+        const y=.734+d*.038;
+        m.group(.261*d,y,.283,.317*d,()=>{
+          for(let i=0;i<4;i++){
+            const n=m.coarse?4:7;
+            for(let j=0;j<n;j++)m.group(0,0,0,j*6.283/n+.47*i,()=>{
+              const w=.047-.006*i,h=.047-.035*i;
+              m.curve([[0,h,0,.021,toffee],[0,h-.021,w,.027,0x74391f],
+                [0,h-.047,w+.009,.008,0xffc483]],6);
+            });
+          }
+        },1,.161,.729*d);
+        berries(m,.334*d,.421,.267);
+      }
+      berries(m,-.054,.856,.256);
+      bow(m,0,.149,.317);
       break;
     case 'parade_jelly':
       pasture(m,{...p,key:'jelly_deer',c:0xea4057,k:0xfc9298});
@@ -133,10 +185,7 @@ function festiveFauna(m,p) {
       badge(m,0,.979-.069*Math.sin(t*6.2)-.147*hit,.518+.166*hit,.101,gold,5);
       break;
     case 'parade_dancer':
-      groveMammal(m,{...p,key:'squirrel',c:0xd0844a,k:pearl});
-      m.frustum(0,.207,0,.374,.167,.148,pink,15);
-      m.frustum(0,.133,0,.377,.354,.037,cream,15);
-      bow(m,.036,.773,.238+.201*hit,pink);
+      ballet(m,p);
       break;
   }
 }

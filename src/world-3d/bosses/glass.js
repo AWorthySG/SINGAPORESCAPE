@@ -19,6 +19,15 @@ function rim(m,p,night,chip){
       [.087,.306,.306,brass],[.092,0,0,k]],night?24:16,false,true);
   }),1,1.571);
   const ring=night?0x501057:0x147fac;
+  if(!night)for(let i=0;i<8;i++){
+    if(chip&&i>=1&&i<=3)continue;
+    m.group(0,0,0,0,()=>{
+      const span=i%2?.207:i===0?.249:.153;
+      shard(m,0,.403,-.019,span,i%2?0x317096:0x14bed6);
+      if(!m.coarse)for(const sign of sides)
+        m.rod(.086*sign,.444,.027,0,.403+span,.016,.006,ice,5);
+    },1,0,i*tau/8);
+  }
   for(const [r,b,z,tone] of [[.399,.032,0,ink],[.364,.049,.061,ring],[.321,.019,.106,gold],[.297,.021,.108,k]]){
     loop(m,0,0,z,r,r,b,tone,26);
   }
@@ -38,7 +47,14 @@ function rim(m,p,night,chip){
   if(night){
     m.curve([[-.31,-.17,-.016,.091,c],[-.247,-.329,.016,.127,k],
       [-.077,-.39,.041,.089,c],[.158,-.422,.039,.047,k],[.306,-.346,.062,.001,amethyst]],8);
-    m.group(0,.371,.121,0,()=>coronet(m,.183,pink));
+    // Two curled gilded brackets hold the moon and its circlet.
+    for(const d of sides){
+      m.curve([[d*.066,-.382,.082,.032,brass],[d*.191,-.443,.043,.037,gold],
+        [d*.283,-.429,.001,.031,brass],[d*.333,-.361,-.014,.029,gold],
+        [d*.296,-.306,.018,.017,gleam],[d*.274,-.341,.034,.003,gold]],8);
+      if(!chip)shard(m,.171*d,.452,.065,.066,amethyst);
+    }
+    m.group(0,.411,.121,0,()=>coronet(m,.218,pink));
   }
 }
 export function mirror(m,p){
@@ -74,7 +90,7 @@ export function mirror(m,p){
     });
     for(const d of sides){
       const z=.144+.364*drive-.116*prep;
-      const x=(.373-.172*drive+.057*prep)*d,y=-.081+d*.061*beat+.154*prep;
+      const x=((night?.409:.477)-.218*drive+.057*prep)*d,y=(night?-.093:.061)+d*.089*beat+.154*prep;
       const hand=chip=>{
         if(chip)return;
         m.group(x,y,z,-.49*d,()=>{
@@ -92,5 +108,5 @@ export function mirror(m,p){
       };
       if(d===-1)joint(m,p,1,x,y,z,.101,hand);else hand(false);
     }
-  },1,-.201+.258*drive,.189*step);
+  },1,(night?-.11:-.236)+.258*drive,.189*step+(night?.058:-.098)*beat);
 }

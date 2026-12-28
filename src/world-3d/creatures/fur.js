@@ -1,4 +1,4 @@
-import { gold, pearl, sides, lock, shade } from './shapes.js';
+import { gold, pearl, sides, lock} from './shapes.js';
 import { badge } from '../../preview-3d/models/figure.js';
 import { blossom, leaf } from '../field/details.js';
 
@@ -12,16 +12,30 @@ export function pastureTrim(m,p,h,d,c) {
     }
   }
   if(key!=='celestial_qilin'&&key!=='aurora_hart'&&key!=='glasshorn_stag')return;
-  const flame=key==='celestial_qilin',k=flame?0xffe6a4:0x84e9df;
-  for(let j=0;j<5;j++){
-    const y=h+.384-.084*j,dx=.059*(j%2)+.084;
-    m.curve([[.093*d,y,.236,.064,shade(c,1.42)],[.131*d,y+.033,.039,.079,k],
-      [d*(.172+dx),y+.027-.018*j,-.107,.041,j%2?pearl:k],
-      [d*(.131+dx),y+.094+.021*Math.sin(t*5),-.177,.012]],8);
+  const flame=key==='celestial_qilin',frost=key==='glasshorn_stag';
+  const high=flame?0xfff1be:frost?0xf3fcff:0x9bffe1;
+  const shadeRoot=flame?0xd77116:frost?0x9688b9:0x1a7093;
+  const mid=flame?gold:frost?0xd3c4f4:0x54a6cb;
+  // Stagger the locks along the spine. Each bows away from its neighbour
+  // then curls back into the silhouette just above the shoulders.
+  const count=m.coarse?4:flame?10:frost?6:8;
+  for(let i=0;i<count;i++){
+    const u=i/(count-1),v=Math.sin(u*3.142),s=Math.sin(i*3.71+.826*t+d);
+    const z=.302-.417*u,y=h+.414-.253*u+.042*s;
+    const x=(.066+.081*u)*d,width=.048+.026*v;
+    const curl=frost?.035:flame?.083:.051;
+    const len=(flame?.231:frost?.162:.234)+.071*s;
+    m.curve([[x*.721,y-.067,z,width*.61,shadeRoot],
+      [x,y,z-.028,width,i%2?c:mid],[(.141+u*.051)*d,y+.022,z-.083,width*.893,i%2?high:mid],
+      [(.167+.037*v)*d,y+.016+curl*s,z-len*.808,width*.562,high],
+      [(.172+.025*v)*d,y+.065+curl*s,z-len,.016,mid],
+      [(.154+.044*v)*d,y+.092+curl*s,z-len+.033,.001,high]],m.coarse?5:8);
   }
-  m.curve([[0,h+.107,-.339,.074,c],[.14*d,h+.296,-.423,.103,k],
-    [.273*d,h+.215,-.561,.087,pearl],[.327*d,h+.114,-.604,.062,k],
-    [.434*d,h+.17+.074*Math.sin(t*5),-.632,.006]],9);
+  if(!flame&&d>0){
+    m.curve([[0,h+.107,-.339,.074,c],[.078,h+.194,-.423,.09,mid],
+      [.177,h+.166,-.56,.084,high],[.268,h+.062,-.587,.056,mid],
+      [.366,h+.088+.053*Math.sin(t*5),-.639,.003,high]],9);
+  }
 }
 export function earsAndHorns(m,p,d) {
   const {key,art}=p;

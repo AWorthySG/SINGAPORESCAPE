@@ -1,3 +1,4 @@
+import {hareEar,harePose,forepaw,joyfulEye} from './hares.js';
 import {winterCoat} from '../forms/coat.js';
 import {tufts,whiskerPad,glideWeb} from './canopy.js';
 import {vaneTip} from './vanes.js';
@@ -222,12 +223,16 @@ export function groveMammal(m,p) {
     const arm=bear?[d*spread+.036*step,h+height+.129*hit+.091*step*d,
       (nectar?.337:guard?.311:old?.16:.217)+.242*hit-.039*step*d]:food?[.104*d,h-.048,.288+hit*.182]:[w*d,h+(glide?.137:.033)+.089*hit-reach*.3,.144+hit*.22-reach];
     const ankle=[(glide?.338:.138)*d,glide?h-.19:.062+.106*Math.max(0,d*step),glide?-.246:reach-.013];
+    if(hare)harePose(p,d,arm,ankle,h);
     if(glide)glideWeb(m,p,d,arm,ankle,h,c);
     if(loris){
       const paw=.042+.114*Math.max(0,-d*step)+hit*.094,place=.237-reach+.169*hit;
       haunch(m,.107*d,h+.007,.077,.137*d,paw,place,.068,c,true,d);
       paddedFoot(m,.137*d,paw,place,.066,rear);
-    }else{
+    }else if(key==='dancer'){
+      // The extended arms are attached with the costume in parade.js.
+    }else if(hare&&key!=='jade_hare')forepaw(m,p,d,arm,h,c,rear);
+    else{
       const radius=bear?old?.106:.091:glide?.036:.052;
       if(bear)for(let j=0;j<4;j++){
         const f=j/3,side=d*(.161+.041*f);
@@ -280,12 +285,11 @@ export function groveMammal(m,p) {
       trim,{belly:shade(trim,.887),n:14});
     whiskerPad(m,p,skin,c,trim,bear,hare,loris);
     for (const d of sides) {
-      const drop=key==='dawn_mochi_hare'?1.167:key==='coastal_cottontail'?.948:key==='fernfoot_hare'?.668:key==='comet_hare'?.157:.292;
-      if(key!=='lychee_glider'){
-        m.group(d*(hare?.119:.149),hare?.23:.134,-.06,.453*d,()=>{
-          pinna(m,d,hare?.073:.061,hare?(key==='comet_hare'?.236:key==='cloud_dome_bunny'?.181:.207):bear?.059:loris?.046:.076,
-            c,bear?0xa6603d:rose,hare?.414:glide?.874:.063);
-        },.488+.512*reach,-.248-.201*hit,-d*(drop*fan+.103*step+(p.form?.stage==='elder'?.516:0)));
+      if(hare)hareEar(m,p,d,c,reach,fan);
+      else if(key!=='lychee_glider'){
+        m.group(d*.149,.134,-.06,.453*d,()=>{
+          pinna(m,d,.061,bear?.059:loris?.046:.076,c,bear?0xa6603d:rose,glide?.874:.063);
+        },.488+.512*reach,-.248-.201*hit,-d*(.292*fan+.103*step+(p.form?.stage==='elder'?.516:0)));
       }
       if(loris){
         rosette(m,skin,.13,.978*d,.071,.836,pearl,shade(c,.436));
@@ -293,6 +297,7 @@ export function groveMammal(m,p) {
       const [x,v,w]=skin(bear?.148:loris?.151:.137,d*(loris?.988:bear?1.003:1.212),loris?.004:-.002);
       const r=loris?.058:bear?.034:.037;
       m.group(x,v,w,d*(loris?.613:.829),()=>{
+        if(key==='dawn_mochi_hare'||key==='radish_hare')return joyfulEye(m,c);
         m.ellipsoid(0,0,-.009,r*1.211,r*1.191,.017,shade(c,.461),10,6);
         iris(m,0,0,.001,r,0x97562e,0xfff7ea,.939);
         if(bear||key==='fernfoot_hare')m.curve([[-.038*d,.016,.004,.001,dark],
@@ -325,5 +330,6 @@ export function groveMammal(m,p) {
       if(!old)m.ellipsoid(0,-.112,.284,.034,.023,.016,0xed7487,9,6);
     }
     if (key==='jade_hare'||key==='comet_hare') m.group(0,.117,.132,0,()=>badge(m,0,0,0,.062,gold,5),1,-.412);
-  },loris?1.107:bear&&old?1.069:1,(bear?-.106:shrew?.093:.012)+.094*hit,.05*step);
+  },loris?1.107:bear&&old?1.069:key==='cloud_dome_bunny'?1.087:1,
+    (bear?-.106:shrew?.093:key==='dawn_mochi_hare'||key==='radish_hare'?-.211:hare?-.082:.012)+.094*hit,.05*step);
 }

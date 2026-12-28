@@ -206,15 +206,29 @@ export function bat(m,p) {
       if(key==='needle_roost_bat'&&hit<.105){
         // Bands of overlapping casuarina needles meet at the top.
         surface(m,finish.leaf,()=>{
-          for(let i=0;i<6;i++) {
-            const h=.38-.105*i,dx=.043+.14*Math.sin(.623*i);
+          for(let i=0;i<8;i++) {
+            const h=.429-.089*i,dx=.027+.181*Math.sin(.476*i);
             m.group(dx*d,h,-.033+.027*i,0,()=>{
               const c=i%2?0x4a741f:0x5e902e;
               m.lathe([[-.329,0,0,0x2e4813,-.021],[-.194,.058,.021,0x4a6515],
                 [-.077,.077,.026,c],[.009,.038,.021,0x93b436],[.042,0,0,c]],9,true);
               m.curve([[0,.031,.012,.01,0xc0cc43],[0,-.079,.025,.009,0xa0c147],
                 [0,-.205,.022,.005,0xabc83b],[0,-.304,-.014,.001,c]],5);
-            },1,.161,d*(.69-.242*i));
+              if(!m.coarse)for(let j=-1;j<=1;j++){
+                const x=.045*j,tip=-.297-.043*Math.cos(2.463*(i+j));
+                m.curve([[.013*j,.011,.007,.008,0xa5bb46],[x,-.115,.025,.014,0x4e7b25],
+                  [x*1.747,-.209,.013,.009,0x41651a],[x*1.216,tip,-.022,.001,0x223c13]],5);
+              }
+            },1,.161,d*(.769-.179*i));
+          }
+          m.curve([[0,.519,-.139,.023,0x5f401f],[d*.052,.445,-.091,.035,0x805223],
+            [d*.084,.345,-.036,.019,0x62432c],[d*.132,.26,-.056,.003,0x8f6431]],7);
+          m.curve([[.105*d,.016,.041,.051,c],[.114*d,-.032,.183,.045,c],
+            [.087*d,-.045,.277,.034,k]],8);
+          for(let i=-1;i<2;i++){
+            const x=(.084+.021*i)*d;
+            m.curve([[x,-.041,.252,.016,k],[x,-.046,.301,.012,k],
+              [x,-.071,.309,.008,pearl],[x,-.089,.302,.001,pearl]],5);
           }
           for(let i=0;i<3;i++)m.group(d*(.186-i*.011),-.074-.047*i,.198,0,()=>{
             m.lathe([[-.297,0,0,0x385517],[-.16,.043,.027,0x6e8d29],
@@ -224,7 +238,8 @@ export function bat(m,p) {
       }else span(m,p,d,dusk,skin,brass?gold:c);
 
     }
-    m.group(0,.084,.148,-.081*Math.sin(t*5),()=>snout(m,p,c,k,dusk,vamp,fox),1,.107*hit);
+    m.group(0,.084,.148,-.081*Math.sin(t*5),()=>snout(m,p,c,k,dusk,vamp,fox),
+      key==='needle_roost_bat'?1.114:1,.107*hit,key==='needle_roost_bat'?.097:0);
     if(key==='bunker_bat'||brass)for(const d of sides)
       m.curve([[d*.144,.059,.049,.014,gold],[d*.098,-.06,.138,.011,gold],[0,-.136,.191,.012,gold]],6);
     if(key==='bunker_bat'){
