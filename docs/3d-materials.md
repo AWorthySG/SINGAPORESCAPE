@@ -122,3 +122,10 @@ shoulder line, jaw and supporting limbs into the silhouette. Keep paw pads
 on the ground and make the transition from neck to chest continuous. A
 creature should be recognisable without its surface pattern at combat zoom.
 Reserve sharp white reflections for the eye, wet tissue and polished trim.
+
+The bestiary uses the encounter ID to select a model. A family identifies
+the underlying skeleton and attack timing. A young animal, its mature
+counterpart and the creature from its second habitat each need a distinct
+silhouette. The lair form of a boss keeps the same targetable joints.
+Include the encounter ID in retained crowd poses and gallery lookups so
+several relatives can stand together without exchanging their models.
