@@ -2,6 +2,7 @@
 // striking hand so a flintlock, a dagger and a polearm have different reach.
 import {eye,cheek,shade,smile,lock,dark,rose,pearl,gold,sides} from './shapes.js';
 import {membrane} from './flight.js';
+import {goblin} from './goblin.js';
 import {bead,loop,badge} from '../../preview-3d/models/figure.js';
 import {leaf,rosette} from '../field/details.js';
 
@@ -176,6 +177,7 @@ function mossStone(m,p){
 export function brute(m,p){
   const {step,hit,key,t,unarmed}=p;
   if(key==='stone_golem')return mossStone(m,p);
+  if(key==='goblin'&&p.art!=='wildform_goblin')return goblin(m,p);
   const skel=key==='skeleton',imp=key==='imp',toy=key==='toyol',guard=key==='goblin';
   const outlaw=key==='outlaw',bandit=key==='bandit';
   const skin=p.art==='wildform_goblin'?0xf97d23:outlaw?pearl:bandit?0xffd88e:imp?0xcc3830:skel?bone:guard?0x88bb36:unarmed?p.c:0xbdc637;

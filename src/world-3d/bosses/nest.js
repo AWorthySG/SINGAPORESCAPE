@@ -1,10 +1,12 @@
 import {joint,sides,shade,bead,rosette,blossom,leaf,cream,gleam,gold,brass,red,ice,slate,dark} from './forms.js';
 import {scales} from './belly.js';
+import {lotusNest} from './lotusNest.js';
 import {sculpture,tau} from './finish.js';
 
 // Most of the weight rests on a tight first coil. A second turn rises to
 // meet the neck behind it. The leading coil glides forward on a strike.
 function cushion(m,p,s,chip) {
+  if(s.lotus)return lotusNest(m,p,chip);
   const {c,k,accent}=p;
   const r=s.wire?.086:s.hydra?.137:.127;
   const rows=[],n=m.coarse?36:56;

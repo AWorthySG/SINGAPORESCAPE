@@ -4,6 +4,7 @@ import {haunch,hoof as splitHoof,ruff} from '../creatures/detail.js';
 import {joint,sides,shade,gold,gleam,gem,badge,brass,cream,red,teal,ice,slate,dark,pearl,bell,bead,blossom} from './forms.js';
 import {antlers,bullHorns} from './antlers.js';
 import {earOfCorn} from './hare.js';
+import {kingFace,kingHide,kingTusks} from './boarKing.js';
 import {sculpture,coronet,gaze,blush,tuft,tau,ink,rouge} from './finish.js';
 const amber=0xe8933c,straw=0xfbc049,honey=0xda8532,mahogany=0x632e24,acorn=0x8f502c;
 const mineral=0x4b3c52,horn=0xffeab8,forest=0x5e8c30,flax=0xf3e49a;
@@ -41,6 +42,7 @@ function quartz(m,x,y,z,r,tilt){
   },r,-.511,tilt);
 }
 function hide(m,p,s,chip){
+  if(s.king)return kingHide(m,p,chip);
   const {c,k}=p;
   const w=s.deer?.283:s.bull?.339:.321;
   const h=s.deer?.257:s.bull?.331:.298;
@@ -71,7 +73,7 @@ function hide(m,p,s,chip){
       [d*(.326-.037*i),.095-.039*i,-.319,.045,hue],[d*.282,.188-i*.036,-.574,.014,hue],
       [d*.217,.254-i*.047,-.621,.002,cream]],8);
   }
-  if(s.king||s.wheat||s.grass){
+  if(s.wheat||s.grass){
     for(let i=-3;i<=2;i++){
       const z=.131*i,h=.242-.01*i*i;
       if(chip&&i>0)continue;
@@ -127,6 +129,7 @@ function tail(m,p,s,y){
 }
 
 function cheeks(m,p,s){
+  if(s.king)return kingFace(m,p);
   const {c,k}=p;
   const w=s.deer?.253:.302;
   const under=s.deer?cream:s.rock?slate:s.grass?acorn:c;
@@ -166,7 +169,7 @@ function cheeks(m,p,s){
     }
   }
   if(s.rock)quartz(m,0,.191,0,.771,.066);
-  if(s.king||s.wheat||s.bull)m.group(0,.233,.043,0,()=>coronet(m,s.bull?.109:.158,s.wheat?ice:red),1,.117);
+  if(s.wheat||s.bull)m.group(0,.233,.043,0,()=>coronet(m,s.bull?.109:.158,s.wheat?ice:red),1,.117);
 }
 function nose(m,p,s,chip){
   if(s.deer){
@@ -207,6 +210,7 @@ function nose(m,p,s,chip){
   }
 }
 function horns(m,p,s,chip){
+  if(s.king)return kingTusks(m,chip);
   for(const d of sides){
     const r=s.rock?ice:horn;
     const path=[[d*.121,-.146,.189,.076,brass],[d*.177,-.161,.28,.068,r],
@@ -233,7 +237,7 @@ function collar(m,s,y,z){
 }
 export function hoof(m,p) {
   const s=groups[p.key],rhythm=p.step;
-  const y=(s.deer?.432:s.rock?.375:.39)+.04*Math.abs(rhythm)+.01*p.beat;
+  const y=(s.deer?.432:s.rock?.375:s.king?.347:.39)+.04*Math.abs(rhythm)+.01*p.beat;
   const lean=p.drive*(s.bull?.174:.133)-.06*p.prep;
   const velocity=p.prep*.069+p.drive*.027;
   for(const d of sides)for(const k of sides){
