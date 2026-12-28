@@ -1,6 +1,7 @@
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {gather,tailCurl,mane} from './rummage.js';
 import {otters} from './riverbank.js';
+import {macaque as sittingMacaque} from './macaque.js';
 import {eye,shade,cheek,lock,smile,pearl,dark,rose,sides} from './shapes.js';
 import { leaf as frond } from '../field/details.js';
 import { bead } from '../../preview-3d/models/figure.js';
@@ -21,6 +22,7 @@ function monkeyHand(p,d){
   return [d*((ape?.36:.27)+.15*p.hit), (ape?.158:.269)+.13*d*p.step+.23*p.hit,.22+.281*p.hit];
 }
 export function monkey(m,p) {
+  if(p.key==='macaque')return sittingMacaque(m,p);
   const {key,t,step,hit}=p;
   const ape=key==='orangutan',leaf=key==='banded_leaf_monkey',artist=key==='my_paint_langur';
   const c=ape?0xe66a23:leaf?0x726982:artist?p.c:0xbf6e28;

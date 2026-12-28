@@ -19,8 +19,9 @@ function ridge(m,rows,palette){
 }
 export function casque(m,red,storm=false) {
   surface(m,finish.horn,()=>{
-    const outer=red?0xe83810:gold,tip=red?0xff8122:0x753020;
-    const back=red?0xb51e1f:amber;
+    const sun=red==='sun';
+    const outer=sun?0xffc42f:red?0xe83810:gold,tip=sun?0xf2761e:red?0xff8122:0x753020;
+    const back=red&&!sun?0xb51e1f:amber;
     const arc=ridge(m,[
       [.046,.105,.032,.085],[.091,.153,.065,.165],[.097,.182,.091,.225],
       [.089,.192,.105,.284],[.079,.194,.099,.353],[.068,.206,.082,.411],

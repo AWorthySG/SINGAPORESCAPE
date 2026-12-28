@@ -1,5 +1,6 @@
 import {primary,mantle} from './primaries.js';
 import {casque,hornbillBeak} from './hornbill.js';
+import {hornbill} from './hornbillBody.js';
 import {vane} from './detail.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {eye,cheek,lock,shade,pearl,dark,rose,gold,sides} from './shapes.js';
@@ -124,6 +125,7 @@ export function plumage(m,d,phase,length,c,panel,tip,count=6,curve=.0) {
   },1,-.156,d*lift);
 }
 export function bird(m,p) {
+  if(p.key==='hornbill')return hornbill(m,p);
   const {t,hit,key,step}=p;
   const horn=key==='hornbill',blue=key==='kingfisher';
   const c=horn?0x222035:blue?0x137cb7:p.c;

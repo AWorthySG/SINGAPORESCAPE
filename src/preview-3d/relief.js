@@ -64,11 +64,19 @@ export function materialPage() {
           h=(bark?.37:.146)*grain+(bark?.14:.046)*Math.sin(ring)-(bark?.75:.11)*seam;
           r=(bark?.886:.586)+.068*a+.084*seam;break;
         }
-        case F.fur: case F.hair: case F.feather: {
+        case F.fur: {
+          // Short tufts in staggered, overlapping rows. A long unbroken
+          // strand across the whole tile reads as the grain of a plank.
+          const row=y*6+.41*a,t=fract(row);
+          const s=Math.sin(u*9+Math.floor(row)*2.4+.9*a+.5*b);
+          h=.082*s*Math.sin(t*Math.PI)+.038*(1-t)+.041*c+.026*d+.07*grain;
+          r=.76+.082*b;break;
+        }
+        case F.hair: case F.feather: {
           const feather=kind===F.feather;
           const strand=feather?12*v+4*Math.abs(Math.sin(2*u)):13*u+1.61*Math.sin(v*2+u*3)+.69*a;
           h=.073*Math.sin(strand+.48*b)+.075*c+.036*d+.125*grain;
-          r=(kind===F.hair?.38:feather?.51:.76)+.082*b;break;
+          r=(feather?.51:.38)+.082*b;break;
         }
         case F.scale: {
           const row=y*6,dy=fract(row);

@@ -1,3 +1,4 @@
+import {finish,surface} from '../../preview-3d/surfaces.js';
 import {throat} from './belly.js';
 import {cobraFrill,lotus,lotusFace,lotusLip} from './lotus.js';
 import {scroll} from './brush.js';
@@ -182,6 +183,11 @@ function neck(m,p,s,index){
 }
 export function serpent(m,p){
   const s=species[p.key];
+  // Smooth, softly lit skin suits the lotus serpent's painted scales.
+  if(s.lotus)surface(m,finish.skin,()=>coil(m,p,s));
+  else coil(m,p,s);
+}
+function coil(m,p,s){
   nest(m,p,s);
   if(s.hydra)for(const d of sides)neck(m,p,s,d);
   if(s.moon){
