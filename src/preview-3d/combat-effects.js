@@ -136,7 +136,7 @@ export function projectile(m, shot, actor) {
   const optic=cls==='event_photographer'||cls==='social_influencer'||cls==='middle_manager';
   const lens=optic&&!shot.direct&&release(actor,cls,hitIndex);
   const fan=cls==='pistoler'&&(id==='fan_the_hammer'||id==='bullet_hell');
-  const [hand, height, reach]=lens|| (fan ? fannedBore : rain ? [.338,1.727,1.153] : releasePoint[cls] || releasePoint.archer);
+  const [hand, height, reach]=lens|| (fan ? fannedBore : rain ? [.085,1.773,1.119] : releasePoint[cls] || releasePoint.archer);
   const scale=from.scale??1;
   const side=shot.direct?0:rain && hitIndex ? (hitIndex%2 ? 1 : -1)*(.62+.23*hitIndex) :
     (cls==='pistoler'||cls==='ninja') && hitIndex%2 ? -hand*scale : hand*scale;

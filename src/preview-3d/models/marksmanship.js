@@ -23,11 +23,11 @@ function prepare(m,p,idle) {
   const high=skill==='ranger_technique'||skill==='deadeye';
   const wind=!!p.recovery&&!archer;
   const look=wind?[-.506,1.272,.414]:camo?[-.401,.617,.374]:high?[-.221,1.208,.43]:[-.263,.795,.395];
-  const set=focus?[.04,.908,.717,-.144,-.09,.071]:
+  const set=focus?[-.121,.906,.776,.11,-.09,.071]:
     camo?[.341,.616,.402,-.313,.681,1.176]:
     wind?[.559,.617,.251,-.629,.218,.935]:
     high?[.478,.781,.347,-.921,-.06,.18]:
-    [.078,.65,.635,-.117,.097,.761];
+    [-.069,.614,.729,.176,.097,.771];
   const [x,y,z,yaw,pitch,angle]=track(t,[[0,idle],[.37,set],[.684,set],[1,idle]]);
   const roll=angle+tuck*.69;
   const hold=phase(t,.246,.536,.891);
@@ -53,13 +53,13 @@ export function bow(m,p) {
   const first=!hit,last=hit+1===total;
   const [bx,by,bz]=firingLine[id];
   const full=long?.5:.414;
-  const extent=long?.931:.843;
+  const extent=long?.978:.888;
   const length=bz-extent+full;
   const pass=rain?[.298,1.076,.708,-.069,-.357,-.353]:
     [.025,low+.093,.713,-.082,.098,.473];
   const reach=[.149,low+.047,.645,-.13,.01,.556];
   const cant=skill==='disengage'?.491:skill==='quick_volley'?(hit%2?-.16:.271):skill==='archer_technique'?.093:0;
-  const anchor=rain?[.307,1.335,.781,0,-.814,-.743]:[bx,by-.045,extent,0,0,cant];
+  const anchor=rain?[-.011,1.407,.842,.287,-.814,-.361]:[bx-.075,by-.045,extent,.144,0,cant];
   // Thrust the bow outward while the drawing elbow goes back. The front
   // wrist drops slightly only AFTER the string has cleared it.
   const aim=skill==='eagle_eye'?.399:long?.472:.449;
@@ -89,7 +89,7 @@ export function bow(m,p) {
   const brace=(first?ease(t,.018,aim):.54+.46*ease(t,.23,aim))-
     (last?1:.46)*ease(t,.66,1);
   arm(m,1,[x,y,z],trim,[.497-(rain?.128:.314)*brace,.491+(rain?.509:.247)*brace,.207+.341*brace]);
-  arm(m,-1,hand,trim,[-.547-.036*hold,.489+(rain?.521:.448)*hold,.193-(rain?-.11:.154)*hold]);
+  arm(m,-1,hand,trim,[-.547-(rain?.006:.124)*hold,.489+(rain?.435:.448)*hold,.193+(rain?.137:.034)*hold]);
   const carry=t>=.097&&t<.219;
   if(carry)m.group(...hand,yaw-.507*(1-acquire),()=>arrow(m,0,0,kit?.pattern,length),
     ease(t,.097,.163),pitch-.369*(1-acquire),roll);
