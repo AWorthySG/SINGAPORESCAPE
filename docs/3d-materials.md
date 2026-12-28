@@ -114,3 +114,11 @@ has territorial restrictions on using and displaying outputs. The
 [community Metal port](https://github.com/VladimirTalyzin/hunyuan3d-2.1-mac-rocm)
 provides the compatibility layer. The game has no dependency on either
 project and continues to use its own animated queen models.
+
+## Wild animals and bosses
+
+Use the character painting to identify the animal, then build its ribcage,
+shoulder line, jaw and supporting limbs into the silhouette. Keep paw pads
+on the ground and make the transition from neck to chest continuous. A
+creature should be recognisable without its surface pattern at combat zoom.
+Reserve sharp white reflections for the eye, wet tissue and polished trim.
