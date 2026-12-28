@@ -7,7 +7,7 @@ import {sheet} from '../../preview-3d/modelling.js';
 import {shade} from '../creatures/shapes.js';
 import {features} from './features.js';
 
-function lock(m,path,colour,normal=[0,0,1],height=.67) {
+export function lock(m,path,colour,normal=[0,0,1],height=.67) {
   if(m.coarse){
     const rows=path.map(([x,y,z,w])=>[x,y,z,w*.825,colour]);
     m.sweep(rows,6,true);

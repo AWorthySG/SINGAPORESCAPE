@@ -129,7 +129,7 @@ skills_tutor songkok amber coffee scroll specs
 slayer_master bare coffee cream sword sash
 story_messenger kerchief blue white letter sash
 transit_caretaker sun fern cream rake pack
-transit_hawker bare sky white pot moustache
+transit_hawker bare sky white tarik moustache
 transit_mapmaker hood jade cream map pack
 villager bare pine coffee greeting checks
 town_changi_adeline sun cream honey jars apron

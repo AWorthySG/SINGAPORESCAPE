@@ -69,10 +69,10 @@ function paint(m,s,p,arm,busy){
   const ready=busy*(.5+.5*Math.cos(3.83*t));
   const touch=busy*ease(.5+.5*Math.sin(1.369*t),.57,.952);
   const palette=[.402-.074*touch,.573+.041*ready,.422+.141*touch];
-  const at=[-.548+.075*ready+.554*touch,.764+.096*ready+.152*touch,.377+.056*ready+.237*touch];
+  const at=[-.565+.075*ready+.54*touch,.713+.092*ready+.12*touch,.395+.056*ready+.235*touch];
   arm(-1,at);arm(1,palette);
   m.group(...palette,-.49,()=>rigid(m,'palette/'+s.id,b=>tool(b,s)),1.177,-.67-.412*touch,-.136);
-  m.group(...at,-.134,()=>rigid(m,'tools/brush',brush),1,.173-.064*ready,.507-.262*ready-2.75*touch);
+  m.group(...at,-.134,()=>rigid(m,'tools/brush',brush),s.skin?1:.796,.173-.064*ready,.474-.123*ready-2.672*touch);
 }
 function turner(m,wok){
   surface(m,finish.wood,()=>m.frustum(0,.017,0,.028,.036,.247,leather,9));
