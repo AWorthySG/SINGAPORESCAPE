@@ -1,3 +1,4 @@
+import {proboscis,saddleMarkings} from './saddle.js';
 import {tines,cloudTail} from './tines.js';
 import {guardHair} from '../forms/coat.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
@@ -72,8 +73,9 @@ function head(m,p,c,tapir,cattle,goat,little,rare,bull){
   for(const d of sides){
     m.group(d*width*.817,.089,-.027,d*.51,()=>{
       const white=tapir?pearl:c;
-      pinna(m,d,tapir?.047:.059,tapir?.083:.112,white,tapir?mask:0xcf8874,tapir?.11:.733);
-    },1,-.273,-d*(tapir?.485:cattle?1.331:goat?1.721:1.067+.066*Math.sin(t*4+d)));
+      pinna(m,d,tapir?.047:.059,tapir?.083:.112,white,key==='malayan_tapir'?shade(c,1.456):tapir?mask:0xcf8874,tapir?.11:.733);
+    },tapir?(p.form?.habitat==='russet'?1.43:.63+(p.form?.fan??1)*.37):1,-.273,
+      -d*(tapir?(p.form?.stage==='elder'?.861:p.form?.stage==='ancient'?.279:.485):cattle?1.331:goat?1.721:1.067+.066*Math.sin(t*4+d)));
     antlerOrnament(m,key,d,t);
     earsAndHorns(m,p,d);
     if(antler||cattle||goat)surface(m,finish.horn,()=>rack(m,d,antler,rare,bull,goat,key==='celestial_qilin',p.form));
@@ -99,7 +101,8 @@ function head(m,p,c,tapir,cattle,goat,little,rare,bull){
       m.ellipsoid(d*nose*.549,-.097,z-.011,cattle?.021:.009,.012,.009,dark,8,4);
     }
   }
-  if(tapir){
+  if(tapir&&key==='malayan_tapir')proboscis(m,p,c);
+  else if(tapir){
     const spark=key==='thunder_tapir';
     const drop=.049*Math.sin(t*2)+.063*p.hit+(spark?.093:0);
     if(spark)for(const d of sides){
@@ -144,6 +147,7 @@ export function pasture(m,p) {
     [.071,r*.95,h-1.027*r,h+r*.955],[.179,r*.921,h-r*1.012,h+r*1.092],
     [.265,r*.797,h-r*.774,h+r],[.367,0,h,h]],c,{n:18,
     belly:tapir?hip:shade(c,1.293),back:hip,bib:tapir?-.92:-.541});
+  if(key==='malayan_tapir')saddleMarkings(m,p,skin,c);
   if(!tapir)guardHair(m,p,skin,c,pearl,{width:cattle?1.021:little?.561:.817});
   if(bull){
     for(let i=-2;i<=2;i++){
