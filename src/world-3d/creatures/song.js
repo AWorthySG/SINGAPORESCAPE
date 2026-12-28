@@ -1,3 +1,5 @@
+import {vaneTip} from './vanes.js';
+import {breast,birdHead} from './birdForms.js';
 import {sides,bead,rigid,gold,gleam} from '../../preview-3d/models/figure.js';
 import {eye,cheek,dark} from './shapes.js';
 
@@ -53,8 +55,7 @@ function fan(m,fire){
 }
 function sunbird(m,fire){
   const chin=fire?sun:blue,bib=fire?0xffe77b:silk;
-  m.ellipsoid(0,0,0,.171,.179,.177,fire?0x172a50:sun,13,8);
-  m.ellipsoid(0,-.087,.067,.149,.121,.128,chin,12,7);
+  birdHead(m,fire?0x172a50:sun,chin,.163,.184,.148);
   for(const d of sides){
     m.ellipsoid(d*.108,.014,.131,.053,.048,.027,shadow,10,6);
     m.ellipsoid(d*.108,.016,.139,.046,.045,.026,0xff9723,10,6);
@@ -85,8 +86,7 @@ export function batikSunbird(m,p){
     m.group(0,0,0,.111*Math.sin(t*4),()=>{
       if(m.coarse)fan(m,fire);else rigid(m,'batik/fan/'+fire,q=>fan(q,fire));
     },1,-.164-.216*hit);
-    m.ellipsoid(0,0,-.052,.19,.187,.32,fire?0xe83b1c:sun,14,8);
-    m.ellipsoid(0,-.056,.047,.159,.136,.205,0xffdc42,11,6);
+    breast(m,fire?0xe83b1c:sun,0xffdc42,.169,.153,.31);
     for(const d of sides){
       const angle=.581+.598*Math.sin(t*11+1.34*hit)-.209*hit;
       m.group(.126*d,.036,.004,.277*d,()=>{
@@ -103,13 +103,12 @@ export function batikSunbird(m,p){
 }
 
 function crest(m){
-  m.ellipsoid(0,.021,-.023,.203,.201,.176,velvet,13,8);
+  birdHead(m,velvet,plum,.169,.189,.159);
   for(const d of sides){
     for(let j=0;j<4;j++){
       const x=(.028+.036*j)*d,y=.199-.052*j;
-      m.curve([[.052*d,.069,.113,.041,velvet],[x,y,.03,.066,plum],
-        [x*1.386,y+.009,-.108,.068,j%2?plum:lilac],[x*1.378,y-.022,-.208,.04,plum],
-        [x*1.24,y-.083,-.273,.002,velvet]],9);
+      vaneTip(m,[.052*d,.077,.069],[x*1.082,y,-.073],
+        [x*1.493,y-.101,-.294],[.054,.019*d,0],j%2?plum:lilac,velvet,[0,1,0]);
     }
     m.group(.119*d,.012,.124,d*.56,()=>{
       m.ellipsoid(0,0,0,.058,.057,.035,0xb51628,11,6);
@@ -126,8 +125,9 @@ function coverts(m,d){
   for(let row=0;row<3;row++){
     for(let i=0;i<3-row;i++) {
       const z=.096-i*.089-row*.013,h=.027-i*.013+row*.033,x=d*(.042+.044*row);
-      m.curve([[0,.036,.09,.047,plum],[x,h,z,.069,plum],[x+.031*d,h-.029,z-.124,.072,lilac],
-        [x+.036*d,h-.093,z-.219+.044*row,.059,plum],[x+.009*d,h-.123,z-.29+.059*row,.004,velvet]],9);
+      vaneTip(m,[0,.041,.073],[x+.026*d,h-.029,z-.113],
+        [x+.032*d,h-.141,z-.33+.037*row],[0,.058,.004],
+        row===1?plum:velvet,i===1?lilac:plum,[d,0,0]);
     }
   }
 }
@@ -141,12 +141,12 @@ export function koel(m,p){
       [d*.124+.059*j,.013+lift,z+.128,.009,plum]],6);
   }
   m.group(0,h,0,0,()=>{
-    for(let j=-1;j<=1;j++){
-      m.curve([[0,-.011,-.164,.041,plum],[.06*j,-.039,-.292,.065,velvet],
-        [j*.086,-.123,-.482,.077,lilac],[j*.086,-.167,-.577,.046,plum],
-        [j*.091,-.178,-.617,.002,velvet]],8);
+    for(let j=-3;j<=3;j++){
+      vaneTip(m,[0,-.011,-.161],[j*.039,-.048,-.457],
+        [j*.064,-.144,-.819+.04*Math.abs(j)],[.053,.012*j,0],
+        j%2?plum:velvet,lilac,[0,1,0]);
     }
-    m.ellipsoid(0,0,0,.239,.232,.324,velvet,13,8);
+    breast(m,velvet,plum,.197,.192,.351);
     for(const d of sides){
       for(let j=0;j<3;j++){
         const y=.078-j*.079,z=.294-.007*j;
@@ -157,7 +157,7 @@ export function koel(m,p){
         if(m.coarse)coverts(m,d);else rigid(m,'koel/coverts/'+d,q=>coverts(q,d));
       },1,.081+.512*hit,d*(.06+.938*hit+.271*Number(p.windup)));
     }
-    m.group(0,.239-hit*.086,.127+hit*.142,.089*Math.sin(t*3),()=>{
+    m.group(0,.193-hit*.086,.204+hit*.132,.089*Math.sin(t*3),()=>{
       if(m.coarse)crest(m);else rigid(m,'koel/crest',crest);
       const angle=.342+.11*Math.sin(t*9)+.317*hit;
       for(const d of sides)m.group(0,-.05+.027*d,.151,0,()=>{

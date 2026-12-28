@@ -1,3 +1,5 @@
+import {vane} from './vanes.js';
+import {plumageForm,nape} from './birdForms.js';
 import {talons} from './primaries.js';
 import {contour,plate,rosette} from './contour.js';
 import {batikSunbird,koel} from './song.js';
@@ -11,26 +13,31 @@ import { bead } from '../../preview-3d/models/figure.js';
 const obsidian=0x40354f;
 function plume(m,x,y,z,a,b,length,w,c,tip,eyeSpot=false) {
   m.group(x,y,z,0,()=>{
-    m.ellipsoid(0,length*.494,0,w,length*.527,w*.464,c,8,4);
-    m.rod(0,.021,.013,0,length*.786,.023,.012,tip,5);
-    m.ellipsoid(0,length*.834,.02,w*.761,length*.154,w*.377,tip,7,4);
+    const at=vane(m,[[[-.004,0,0],[.004,0,0]],
+      [[-.384*w,length*.29,.011],[.472*w,length*.29,.011]],
+      [[-.726*w,length*.564,.009],[.861*w,length*.564,.009]],
+      [[-w,length*.81,-.022],[w,length*.81,-.022]],
+      [[-.714*w,length*.932,-.016],[.707*w,length*.932,-.016]],
+      [[-.002,length,-.036],[.002,length,-.036]]],c,tip,{camber:.023});
+    m.sweep([0,.231,.484,.61,.85].map(t=>[...at(t,.5,.005),.009-.006*t,tip]),5,true);
     if (eyeSpot) {
-      m.ellipsoid(0,length*.833,.039,w*.485,length*.111,.025,0xf0c22c,7,4);
+      m.ellipsoid(0,length*.828,.006,w*.576,length*.104,.016,0xf0c22c,7,4);
       for (const d of sides) {
-        m.ellipsoid(0,length*.842,.043*d,w*.31,length*.071,.028,0x124b86,7,4);
-        bead(m,.006,length*.856,.066*d,.017,0x8ce4e9);
+        m.ellipsoid(0,length*.838,.021*d,w*.323,length*.073,.018,0x124b86,7,4);
+        bead(m,.006,length*.856,.038*d,.015,0x8ce4e9);
       }
     }
   },1,b,a);
 }
 
-function fannedTail(m,key,y,hit,t) {
+function fannedTail(m,key,y,hit,t,form) {
   const fancy=key.includes('peafowl');
   const tilt=-.26+.062*Math.sin(t*3)-hit*.47;
   m.group(0,y,-.2,0,()=>{
-    for (let i=-6;i<=6;i++) {
+    const n=fancy?7:5;
+    for (let i=-n;i<=n;i++) {
       const col=fancy?0x289e94:0xd66736;
-      plume(m,0,0,-.056+.004*i*i,i*.218,0,.753+.087*Math.cos(i*.46),.119,
+      plume(m,0,0,-.056+.004*i*i,i*1.191*form.splay/n,0,form.tail*((fancy?.792:.746)+.101*Math.cos(i*.46)),fancy?.127:.152,
         i%2?col:shade(col,.759),fancy?0x71bd42:0xffb52e,true);
     }
   },1,tilt);
@@ -94,7 +101,7 @@ export function avian(m,p) {
   const fan=/peafowl|argus/.test(key),swift=/tern|petrel|eagle|kite|sunbird|firebird|garuda/.test(key);
   const hen=/junglefowl|phoenix|firebird|garuda/.test(key);
   const sun=key.includes('sunbird'),eagle=/eagle|garuda|kite/.test(key);
-  const duck=key==='ducks',cassowary=key.includes("cassowary");
+  const cassowary=key.includes("cassowary");
   const tuft=hen&&key!=='red_junglefowl'||fan||owl||cassowary;
   const color=p.art==='galecrest_tern'?[0x5666aa,0x9280d1,0xffecd9,0x9dabe3,0x219fbe,0xd47434]:feathers[key];
   const snow=/heron|stork|eagle|tern/.test(key);
@@ -103,17 +110,20 @@ export function avian(m,p) {
   const head=color?color[1]:owl?shade(mantle,1.126):snow?0xfff3de:cassowary?0x308cd7:mantle;
   const belly=p.belly??color?.[2]??(sun?gold:fan?shade(mantle,1.31):pearl);
   const wing=p.plume??color?.[3]??(snow?0x475176:fan?0x148275:shade(mantle,.74));
-  const h=(long?.528:swift?.561:owl?.353:.357)+Math.abs(step)*.046-.042*hit+(swift?.084*Math.sin(t*6):0);
+  const form=plumageForm(p);
+  const h=(long?.528:swift?.561:owl?.353:.357)*form.h+Math.abs(step)*.046-.042*hit+(swift?.084*Math.sin(t*6):0);
   const reach=.134*hit;
   const stretch=p.windup?.058:0;
   const tip=color?color[4]:hen||fan?gold:snow?0x8ebef4:shade(wing,1.55);
-  const width=owl?.211:long?.179:swift?.164:.184;
-  const depth=swift?.152:owl?.223:.184,tail=long?.458:swift?.494:.394;
-  if(fan)fannedTail(m,key,h-.131,hit,t);
+  const width=(owl?.211:long?.179:swift?.164:.184)*form.w;
+  const depth=(swift?.152:owl?.223:.184)*form.d,tail=long?.458:swift?.494:.394;
+  if(fan)fannedTail(m,key,h-.131,hit,t,form);
   else if(!tailFan(m,p,h))for(let j=-3;j<=3;j++){
     const c=hen?0xd3412a:wing;
-    quill(m,j*.019,h+.002,-.172,.044,(swift?.552:.447)-.022*Math.abs(j),
-      hen?.183:swift?.029:-.094,j*.036,c,tip);
+    const fork=/kite|tern/.test(key);
+    const reach=fork?.342+.079*Math.abs(j):(swift?.552:.447)-.022*Math.abs(j);
+    quill(m,j*.019,h+.002,-.172,.049,form.tail*reach,
+      hen?.183:swift?.029:-.094,j*.036*form.splay,c,tip);
   }
   const body=contour(m,[[-tail,0,h+.016,h+.016],[-.315,width*.549,h-.071,h+.096],
     [-.22,width*.751,h-.124,h+.127],[-.092,width*.921,h-depth*.913,h+depth*.843],
@@ -156,7 +166,7 @@ export function avian(m,p) {
     m.rod(.094*d,h-.095,-.012,.094*d,foot,z,.027,leg,6);
     for (const n of sides) m.rod(.094*d,foot,z,.094*d+.031*n,foot-.014,z+.098,.026,leg,5);
   }
-  wingSet(m,p,h,swift,wing,tip);
+  wingSet(m,p,h,swift,wing,tip,form);
   if(key==='crimson_sunbird'||key==='chinaberry_finch'){
     m.group(0,h-.229,.094,0,()=>{
       m.rod(-.201,0,0,.198,.013,0,.018,0x7f5624,6);
@@ -165,11 +175,11 @@ export function avian(m,p) {
       else for(let i=0;i<3;i++)bead(m,-.082-.044*i,.022,.016,.048,i===1?gold:0xe4452b);
     });
   }
-  const height=h+(long?.472:fan?.38:owl?.241:swift?.096:.204)+stretch-hit*(long?.218:.096);
+  const height=h+(long?.472:fan?.38:owl?.241:swift?.096:.204)*form.neck+stretch-hit*(long?.218:.096);
   const z=(owl?.134:fan?.198:long?.298:swift?.312:.241)+reach;
   const neck=fan?mantle:head;
   if(fan||long){
-    const a=cassowary?.106:.076;
+    const a=cassowary?.118:key==='grey_heron'?.062:.076;
     m.curve([[0,h-.028,.087,.104,mantle],[0,h+.106,.171,.108,neck],
       [0,h+.23-.076*hit,.186,a,neck],[0,height-.131,z-.136,a*.811,neck],
       [0,height-.026,z-.057,a,neck],[0,height,z,.065,neck]],11);
@@ -183,6 +193,7 @@ export function avian(m,p) {
       [-.479*r,.931*r,-r*.841,r*.867],[0,r,-.852*r,.931*r],
       [.461*r,.888*r,-.753*r,.831*r],[.819*r,.602*r,-.566*r,.569*r],
       [r,0,0,0]],head,{n:16,belly:eagle?pearl:shade(head,.906)});
+    nape(m,p,r,head,tip);
     for(const d of sides){
       if(owl){
         owlDisc(m,d,head,key);
@@ -211,7 +222,7 @@ export function avian(m,p) {
     if(p.art==='galecrest_tern'||key==='garuda_fledgling')for(let j=-1;j<=1;j++){
       quill(m,j*.031,r*.721,.011,.042,.24,.078,j*.047,head,tip);
     }
-    m.group(0,-.012,r*(owl?1.001:.808),0,()=>bill(m,key,long&&!cassowary,sun,eagle,owl,hit),owl?.78:1);
+    m.group(0,-.012,r*(owl?1.001:.808),0,()=>bill(m,key,long&&!cassowary,sun,eagle,owl,hit),(owl?.78:1)*form.bill);
     if(cassowary)m.lathe([[.071,.027,.084,0x8c563a],[.13,.036,.066,0xb67a42,-.016],
       [.209,.018,.051,0x9a6b42,-.031],[.234,0,0,0xd7b474,-.041]],9,true,true);
     else if(tuft&&!owl)for(let i=-1;i<=1;i++){

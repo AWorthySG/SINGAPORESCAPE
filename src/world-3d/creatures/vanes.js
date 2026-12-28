@@ -15,7 +15,7 @@ function normal(a,b,c,d){
 }
 export function vane(m,rows,c,edge,{camber=.012,band=.115,vein,axis=[0,0,1]}={}){
   const last=rows.length-1;
-  const stops=m.coarse===2?[0,.5,1]:[0,band,.44,.76,1-band,1];
+  const stops=m.coarse===2?[0,.5,1]:m.coarse?[0,.29,.5,.824,1]:[0,band,.44,.76,1-band,1];
   const at=(s,t,lift=0)=>{
     const u=Math.max(0,Math.min(1,s))*last,i=Math.min(last-1,Math.floor(u));
     const a=mix(rows[i][0],rows[i][1],t),b=mix(rows[i+1][0],rows[i+1][1],t);

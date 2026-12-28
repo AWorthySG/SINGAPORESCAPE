@@ -3,6 +3,7 @@ import { mitten } from './models/hands.js';
 import { finish, surface, tailoring } from './surfaces.js';
 import {henWing,fan,ruff,beak,bristles,snout} from './models/farm.js';
 import {pinna} from './models/pelage.js';
+import {birdHead,breast} from '../world-3d/creatures/birdForms.js';
 import {contour} from '../world-3d/creatures/contour.js';
 import {haunch,hoof} from '../world-3d/creatures/detail.js';
 import {iris,lock} from '../world-3d/creatures/shapes.js';
@@ -166,7 +167,7 @@ export function chicken(m, { time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
       [d*.092+j*.032,y+.012,z+.039,.024,gold],[d*.092+j*.061,y-.013,z+.108-j*j*.018,.009,glint]],6);
   }
   m.group(0, .311 + walk * Math.abs(Math.sin(phase)) * .044, peck * .163 - .069 * hurt, 0, () => {
-    m.ellipsoid(0, 0, 0, .239, .207, .282, plumage, 15, 9);
+    breast(m,plumage,cream,.218,.19,.31);
     for (const d of sides) {
       m.group(.187 * d, .084, .04, 0, () => {
         henWing(m,d,plumage);
@@ -175,8 +176,10 @@ export function chicken(m, { time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
     fan(m,plumage);
     // Snap forward, then lift the head separately from the legs.
     m.group(0, .101, .139, .12 * Math.sin(time * 3.2), () => {
-      m.ellipsoid(0, .109, .034, .143, .174, .141, plumage, 9, 5);
-      m.ellipsoid(0, .248, .078, .175, .168, .176, plumage, 14, 8);
+      m.lathe([[-.131,0,0,plumage],[.018,.164,.171,plumage,.047],
+        [.106,.129,.112,plumage,.046],[.177,.116,.112,plumage,.055],
+        [.23,.121,.109,plumage,.063],[.277,0,0,plumage,.076]],13,true,true);
+      m.group(0,.248,.078,0,()=>birdHead(m,plumage,cream,.167,.184,.153));
       ruff(m,plumage);
       for (const d of sides) {
         m.ellipsoid(d*.104,.268,.201,.054,.056,.029,0xe9a864,9,6);
@@ -185,9 +188,10 @@ export function chicken(m, { time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
         m.ellipsoid(.032 * d, .129, .228, .042, .069, .04, red, 6, 4);
       }
       beak(m);
-      for (let i = -1; i <= 1; i++) {
-        m.ellipsoid(0, .401 - .024 * i * i, .059 + .084 * i, .043, .094 - .013 * i * i,
-          .068, i ? red : coral, 10, 6);
+      for(let i=-2;i<=2;i++){
+        const z=.051+.049*i;
+        m.sweep([[0,.372-.006*i*i,z,.032,red],[0,.411-.006*i*i,z-.006,.039,coral],
+          [0,.476-.013*i*i,z-.034,.023,red],[0,.508-.018*i*i,z-.061,.002,coral]],7,true);
       }
     }, 1, .04 + peck * .984 - stretch * .24 + .076 * Math.sin(phase) * walk);
   }, 1, .133 * peck - .16 * hurt);

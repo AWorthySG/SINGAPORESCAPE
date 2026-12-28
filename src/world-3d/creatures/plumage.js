@@ -54,7 +54,7 @@ export function quill(m,x,y,z,w,len,rise,drift,c,tip,tilt=0){
   }
 }
 
-export function wingSet(m,p,h,swift,coat,edge){
+export function wingSet(m,p,h,swift,coat,edge,form){
   const {key,t,hit}=p;
   const phase=t*12+2.86*hit;
   const plover=key==='foampath_plover',petrel=key==='nightferry_petrel';
@@ -63,23 +63,25 @@ export function wingSet(m,p,h,swift,coat,edge){
     m.group(0,h,0,0,()=>{
       if(wide){
         const billow=key==='garuda_fledgling'?.752:/(sunbird|eagle|kite|tern|firebird)/.test(key)?.598:.285;
-        plumage(m,d,phase,/eagle|kite|garuda/.test(key)?.782:.624,coat,shade(coat,1.201),edge,7,billow);
+        const reach=form.wing*(/eagle|kite|garuda/.test(key)?.782:.624);
+        const n=key==='white_bellied_sea_eagle'?9:key==='copper_kite'?6:7;
+        plumage(m,d,phase,reach,coat,shade(coat,1.201),edge,n,billow);
       }else{
         const lift=.067+.057*Math.sin(t*4)+1.164*hit+(p.windup?.372:0);
         const owl=/owl|screech/.test(key);
-        m.group(d*(owl?.168:.143),.064,.027,-d*.11,()=>{
+        m.group(d*(owl?.168:.143)*form.w,.064,.027,-d*.11,()=>{
           contour(m,[[-.389,0,-.072,-.072],[-.329,.037,-.109,.006],
             [-.173,.067,-.151,.039],[-.063,.078,-.158,.068],[.054,.052,-.091,.049],
             [.099,0,-.038,-.038]],coat,{n:10,back:shade(coat,1.137)});
           for(let j=0;j<5;j++){
             const f=j/4;
             quill(m,d*(.024+.031*f),.003-f*.076,.043,.047,
-              .492-.144*f,-.048-.109*f,.044*d,coat,shade(edge,.806),-1.076*d);
+              (.473-.134*f)*form.wing,-.048-.091*f,.044*d,coat,shade(edge,.806),-1.076*d);
             if(!m.coarse)quill(m,d*(.037+.045*f),.061-f*.099,.073,.045,
-              .301-.084*f,-.061-.044*f,.009*d,shade(coat,1.128),
+              (.301-.084*f)*form.wing,-.061-.044*f,.009*d,shade(coat,1.128),
               key==='spotted_wood_owl'?pearl:edge,-1.213*d);
           }
-        },1,.064,lift*d);
+        },.869+.131*form.wing,.064,lift*d);
       }
       if(petrel||key==='kingcup_sunbird'){
         m.group(.143*d,.074,-.022,0,()=>{
