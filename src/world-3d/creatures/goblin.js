@@ -8,21 +8,21 @@ import {iris,lock,shade,dark,sides} from './shapes.js';
 
 const skin=0x8dbf2b,light=0xa9d43c,deep=0x5f8c1c,claw=0xf1e0a6;
 const hide=0x6b3a20,belt=0x54301f,trim=0xa8683a,brass=0xd08b34;
-const plank=[0x9a5527,0xae6530],stone=0xc3c0c8,flint=0x9a98a4,tuft=0x8a4a22;
+const plank=[0xb0642f,0xc67a3c],stone=0xc3c0c8,flint=0x9a98a4,tuft=0x8a4a22;
 
 // One closed strip for a hoop. Joined rods would cost four times as much.
 function hoop(m,x,y,z,r,w,col,n){
   m.sweep(Array.from({length:n+1},(_,i)=>{
     const a=i/n*Math.PI*2;
     return [x+r*Math.sin(a),y+r*Math.cos(a),z,w,col];
-  }),m.coarse?4:7);
+  }),m.coarse?4:5);
 }
 function foot(m,d,x,h,z){
   m.group(x,h,z,d*.31,()=>{
     m.ellipsoid(0,.037,.021,.074,.047,.112,skin,12,7);
     if(!m.coarse)for(let i=-1;i<=1;i++){
       const u=i*.047;
-      m.ellipsoid(u,.026,.119-.012*i*i,.031,.029,.052,light,8,5);
+      m.ellipsoid(u,.026,.119-.012*i*i,.031,.029,.052,light,7,4);
       if(!m.coarse)m.sweep([[u,.031,.153-.012*i*i,.017,claw],[u*1.07,.018,.194-.012*i*i,.002,claw]],5);
     }
   });
@@ -37,9 +37,9 @@ function leg(m,d,y,step){
   // Torn shorts end above the knee. The hem has a dark lining.
   surface(m,finish.leather,()=>{
     m.group(d*.142,y-.093,.056+z*.17,0,()=>{
-      const n=m.coarse?10:20;
+      const n=m.coarse?10:16;
       sheet(m,(u,v)=>{
-        const a=u*Math.PI*2,r=.108+.022*(1-v);
+        const a=u*Math.PI*2,r=(m.coarse?.147:.114)+.022*(1-v);
         const rag=(1-v)*.031*Math.sin(u*Math.PI*12);
         return [Math.sin(a)*r,-.058+v*.145+rag,Math.cos(a)*r*1.02];
       },n,2,(u,v)=>v<.1?belt:hide);
@@ -55,7 +55,7 @@ function torso(m){
     for(const d of sides){
       m.group(d*.074,.189,.121,d*.367,()=>m.ellipsoid(0,0,0,.084,.061,.045,light,13,8),1,-.16,d*.13);
       for(let i=0;i<3;i++)
-        m.ellipsoid(d*.036,.107-.054*i,.123-.012*i,.037,.026,.022,i?skin:light,8,5);
+        m.ellipsoid(d*.036,.107-.054*i,.123-.012*i,.037,.026,.022,i?skin:light,7,4);
       m.sweep([[d*.022,.257,.142,.014,light],[d*.081,.284,.121,.017,light],[d*.151,.281,.063,.006,skin]],6);
     }
   }
@@ -71,7 +71,7 @@ function torso(m){
     sheet(m,(u,v)=>{
       const p=strap(u),q=Math.sin(v*Math.PI)*.011;
       return [p[0]*(1+q*3),p[1]+(v-.5)*.053,p[2]*(1+q*2)];
-    },m.coarse?12:28,2,(u,v)=>v===.5?trim:belt);
+    },m.coarse?12:20,2,(u,v)=>v===.5?trim:belt);
   });
   if(!m.coarse)surface(m,finish.metal,()=>{
     for(const [x,y,z,r] of [[0,-.04,.151,.043],[.058,.081,.178,.029]]){
@@ -108,10 +108,10 @@ function shield(m){
     },8,2,(u,v)=>v===.5?0x74401f:belt);
   });
   surface(m,finish.metal,()=>{
-    hoop(m,0,0,.004,r,.022,0xb67536,m.coarse?12:28);
-    if(!m.coarse)hoop(m,0,0,.021,r*.985,.009,0xf0bd62,28);
-    if(!m.coarse)for(let i=0;i<10;i++){
-      const a=i*Math.PI/5;
+    hoop(m,0,0,.004,r,.022,0xb67536,m.coarse?12:20);
+    if(!m.coarse)hoop(m,0,0,.021,r*.985,.009,0xf0bd62,18);
+    if(!m.coarse)for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
       bead(m,Math.sin(a)*r,Math.cos(a)*r,.024,.014,0xffd98a);
     }
     m.group(0,0,dome,0,()=>m.lathe([[0,.091,.091,0x9d5c28],[.013,.092,.092,brass],
@@ -162,7 +162,7 @@ function arm(m,d,p){
   m.group(...hand,0,()=>{
     m.ellipsoid(0,0,0,.064,.066,.063,skin,12,7);
     if(!m.coarse&&leading){
-      for(let i=0;i<4;i++)m.ellipsoid(.008,.043-.029*i,.052,.047,.018,.029,light,8,5);
+      for(let i=0;i<4;i++)m.ellipsoid(.008,.043-.029*i,.052,.047,.018,.029,light,6,4);
       m.sweep([[.056,-.012,.017,.022,skin],[.036,.021,.064,.021,light],[.004,.034,.071,.012,light]],6);
     }
   });
@@ -187,14 +187,17 @@ function head(m){
     ear(m,d);
     m.ellipsoid(d*.121,-.036,.139,.061,.047,.046,light,12,7);
     // Slanted amber eyes sit under the brow, never on top of it.
-    m.group(d*.081,.031,.186,d*.31,()=>{
-      surface(m,finish.wet,()=>m.ellipsoid(0,0,-.004,.056,.043,.029,0xfff3cf,13,8));
-      iris(m,-d*.007,-.002,.017,.03,0xe0891c,0xfffef0,.43);
+    m.group(d*.083,.027,.197,d*.31,()=>{
+      surface(m,finish.wet,()=>m.ellipsoid(0,0,-.004,.061,.05,.031,0xfff3cf,13,8));
+      iris(m,-d*.007,-.002,.017,.034,0xe0891c,0xfffef0,.43);
+      // The street model has no modelled iris, so give it a plain pupil.
+      if(m.coarse)m.ellipsoid(-d*.007,-.004,.047,.017,.021,.009,dark,6,4);
     },1,0,d*.33);
-    m.curve([[d*.017,.039,.196,.021,skin],[d*.057,.071,.203,.024,light],
+    // At street distance a rounded ridge would shade the whole eye.
+    if(!m.coarse)m.curve([[d*.017,.039,.196,.021,skin],[d*.057,.071,.203,.024,light],
       [d*.119,.099,.179,.026,light],[d*.169,.111,.119,.011,skin]],8);
-    m.curve([[d*.021,.052,.227,.006,dark],[d*.057,.085,.231,.012,dark],
-      [d*.113,.113,.199,.015,dark],[d*.158,.129,.147,.003,dark]],7);
+    m.curve([[d*.021,.059,.226,.007,dark],[d*.057,.095,.223,.012,dark],
+      [d*.113,.127,.196,.013,dark],[d*.158,.141,.145,.003,dark]],7);
   }
   // Long bridge, round bulb and flared nostrils.
   m.curve([[0,.053,.183,.024,skin],[0,.006,.219,.026,light],[0,-.041,.253,.034,light],[0,-.067,.247,.021,skin]],10);
@@ -208,7 +211,9 @@ function head(m){
     const open=.049*Math.sqrt(Math.max(0,1-s**2.4));
     return [x,-.119+rise-v*open,.193-2.9*x*x+.004-.014*v];
   };
-  surface(m,finish.wet,()=>sheet(m,mouth,m.coarse?6:14,m.coarse?1:2,0x4a1420,true));
+  surface(m,finish.wet,()=>sheet(m,mouth,m.coarse?6:14,m.coarse?1:2,
+    // A pale gum line stands in for the separate teeth further away.
+    m.coarse?(u,v)=>v?0x4a1420:0xfff6d8:0x4a1420,true));
   if(!m.coarse)surface(m,finish.horn,()=>{
     for(let i=0;i<8;i++){
       const u=.13+i*.106,[x,y,z]=mouth(u,.06),long=i===1||i===6;
@@ -226,7 +231,7 @@ function head(m){
       [-.013,.201,.021,-.053,.217,-.031,.031],[.036,.193,-.004,.137,.121,-.041,.026],
       [-.051,.187,-.007,-.157,.063,-.043,.025],[.004,.192,-.047,.041,.171,-.119,.029],
       [.047,.187,.049,.119,.061,.057,.022],[-.031,.187,-.061,-.081,.097,-.137,.027]];
-    for(const h of m.coarse?hairs.slice(0,4):hairs)lock(m,...h,tuft,0xb86d34);
+    for(const h of m.coarse?hairs.slice(0,4):hairs.slice(0,6))lock(m,...h,tuft,0xb86d34);
   });
 }
 
@@ -237,7 +242,7 @@ export function goblin(m,p){
     m.group(0,y,.067*hit,0,()=>{
       torso(m);
       for(const d of sides)arm(m,d,p);
-      m.group(0,.418-.041*hit,.093+.071*hit,-.09,()=>head(m),1.13,.07+.11*hit,.041*step+.04);
+      m.group(0,.418-.041*hit,.093+.071*hit,-.09,()=>head(m),1.13,-.09+.11*hit,.041*step+.04);
     },1,.11+.13*hit);
   });
 }

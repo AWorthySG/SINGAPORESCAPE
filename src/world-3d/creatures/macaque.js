@@ -3,15 +3,20 @@
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {pelage,pinna} from '../../preview-3d/models/pelage.js';
 import {sheet} from '../../preview-3d/modelling.js';
-import {iris,lock,shade,dark,pearl,rose,sides} from './shapes.js';
+import {iris,shade,dark,pearl,rose,sides} from './shapes.js';
 
 const coat=0xa8702f,sun=0xcd9548,root=0x7a4a20,face=0xf6bd8a,blush=0xf9ce9f,cream=0xf7e2bd,paw=0xeda877;
 
+// Finer than the shared lock, and lighter. This coat uses two dozen of them.
+function lock(m,x,y,z,dx,dy,dz,r,c,tip){
+  m.sweep([[x,y,z,r*.81,c],[x+dx*.42,y+dy*.42+r*.21,z+dz*.42,r,c],
+    [x+dx*.76,y+dy*.76+r*.13,z+dz*.76,r*.54,tip],[x+dx,y+dy,z+dz,.001,tip]],m.coarse?5:6,true);
+}
 function digits(m,x,y,z,yaw,w){
   surface(m,finish.skin,()=>m.group(x,y,z,yaw,()=>{
     m.ellipsoid(0,.005,0,w,.042,w*1.16,paw,12,7);
     for(let i=-1.5;i<=1.5;i++)
-      m.ellipsoid(i*w*.47,-.007,w*(1.02-.07*i*i),w*.29,.029,w*.49,blush,m.coarse?6:9,m.coarse?4:6);
+      m.ellipsoid(i*w*.47,-.007,w*(1.02-.07*i*i),w*.29,.029,w*.49,blush,m.coarse?6:7,4);
   }));
 }
 function tail(m,t){
@@ -41,7 +46,7 @@ function limbs(m,p,d,up){
   const x=d*(.107+.119*hit),y=.047+.083*Math.max(0,swing)+.281*hit,z=.246+.076*swing+.226*hit;
   m.curve([[d*.134,.467+up,.036,.081,coat],[d*(.196+.031*hit),.327+.071*hit,.089,.077,coat],
     [d*(.151+.081*hit),.181+.181*hit,.169+.071*hit,.061,sun],[x,y+.031,z-.011,.047,coat]],12);
-  if(!m.coarse)for(let i=0;i<3;i++)
+  if(!m.coarse)for(let i=0;i<2;i++)
     lock(m,d*(.206-.011*i),.401-.081*i+.041*hit,.061+.027*i,d*.031,-.089,-.027,.033,coat,sun);
   digits(m,x,y,z+.021,d*.09,.061);
   const fz=.171-.121*swing,fy=.041+.053*Math.max(0,swing);
@@ -104,8 +109,8 @@ function head(m,hit){
     [-.049,.263,-.069,-.017,.041,-.171,.039],[.053,.263,-.077,.021,.036,-.171,.039],[-.171,.166,-.051,-.069,.031,-.141,.034],
     [.171,.166,-.051,.069,.031,-.141,.034],[0,.219,-.147,0,-.011,-.161,.041]];
   for(let i=0;i<crest.length;i+=m.coarse?3:1)lock(m,...crest[i],coat,sun);
-  if(!m.coarse)for(const d of sides)for(let i=0;i<5;i++)
-    lock(m,d*(.243-.023*i),.071-.061*i,.099-.002*i,d*(.061-.014*i),-.071,-.017,.026,i%2?coat:sun,sun);
+  if(!m.coarse)for(const d of sides)for(let i=0;i<4;i++)
+    lock(m,d*(.243-.023*i),.063-.071*i,.099-.002*i,d*(.061-.014*i),-.071,-.017,.026,i%2?coat:sun,sun);
 }
 
 export function macaque(m,p){

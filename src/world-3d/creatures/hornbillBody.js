@@ -10,10 +10,11 @@ const night=0x2a2634,slate=0x514b60,cream=0xfbeac6,ivory=0xfff6de,sand=0xe8c996,
 // behind the bird and larger angles fan out towards the wing tip.
 function vane(m,d,x,y,z,angle,length,width,base,tip,split=.38,droop=0){
   m.group(x,y,z,-d*angle,()=>{
-    const n=m.coarse?4:7;
-    m.lathe([[-.02,width*.28,.011,base],[length*split*.6,width*.82,.014,base],
-      [length*split,width*.94,.013,base],[length*(split+.04),width*.97,.013,tip],[length*.79,width,.011,tip],
-      [length*.94,width*.67,.008,tip],[length,0,0,tip]],n,true);
+    // Overlapping vanes hide most of each other. Six sides are enough.
+    const n=m.coarse?4:6;
+    m.lathe([[-.02,width*.31,.011,base],[length*split*.8,width*.92,.014,base],
+      [length*(split+.04),width*.97,.013,tip],[length*.81,width*.96,.011,tip],
+      [length*.95,width*.61,.007,tip],[length,0,0,tip]],n,true);
     // The quill runs down the pale part of a long feather only.
     if(!m.coarse&&split<.5)m.sweep([[0,length*split,.013,.005,sand],[0,length*.93,.009,.001,sand]],4);
   },1,-1.571-droop);
@@ -27,9 +28,9 @@ function wing(m,d,phase){
       const u=i/(n-1),x=d*(.03+.29*u);
       vane(m,d,x,-.006,-.03,.03+.2*u,.33+.035*u,.046*(6/n),night,ivory,.62,.06);
     }
-    for(let r=0;r<(m.coarse?1:3);r++)for(let i=0;i<n+1;i++){
+    for(let r=0;r<(m.coarse?1:2);r++)for(let i=0;i<n+1;i++){
       const u=i/n,x=d*(.01+.33*u);
-      vane(m,d,x,.009+.009*r,.012+.024*r,.02+.23*u,.225-.062*r,.041*(6/n),r%2?slate:night,r%2?night:slate,.7,.02);
+      vane(m,d,x,.009+.009*r,.012+.024*r,.02+.23*u,.225-.081*r,.041*(6/n),r%2?slate:night,r%2?night:slate,.7,.02);
     }
     m.curve([[-d*.02,0,.031,.056,night],[d*.17,.015,.061,.046,night],[d*.35,.01,.041,.036,night]],9);
     m.group(d*.34,.008,.026,0,()=>{
@@ -52,7 +53,7 @@ function tail(m){
     const u=n===1?0:i/(n-1)*2-1,a=u*.55;
     m.group(.035*u,.004-.012*Math.abs(u),-.26,-a,()=>{
       m.lathe([[-.03,.03,.012,cream],[.14,.056,.015,cream],[.18,.059,.015,night],[.275,.063,.014,night],
-        [.29,.063,.014,ivory],[.38,.055,.011,ivory],[.43-.03*u*u,0,0,ivory]],m.coarse?6:10,true);
+        [.29,.063,.014,ivory],[.38,.055,.011,ivory],[.43-.03*u*u,0,0,ivory]],m.coarse?6:8,true);
     },1,-1.63);
   }
   for(let i=0;i<(m.coarse?1:4);i++){
