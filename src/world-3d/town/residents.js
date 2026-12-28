@@ -17,7 +17,7 @@ import {bend as bendElbow} from '../../preview-3d/models/sleeves.js';
 import {features} from './features.js';
 import {expression} from './likeness.js';
 import { human } from './heads.js';
-import { defend } from './guard.js';
+import { defend, stance } from './guard.js';
 import { carries, cargo } from './cargo.js';
 import { tool } from './tools.js';
 import { portrait } from './portraits.js';
@@ -123,7 +123,8 @@ const rightHand=new Set(['town_kampong_rani','town_transit_mala','town_punggol_h
   'town_chinatown_jia_min','town_chinatown_xiu','town_kampong_rahim','town_transit_arun','transit_caretaker']);
 function body(m,s,p) {
   const {swing,walk,step,t,hit,calling,hurt}=p;
-  const guard=s.id.startsWith('watch_')||s.id.startsWith('mercenary_')&&s.trade!=='fists';
+  const guard=s.id.startsWith('watch_')||s.id.startsWith('mercenary_')||s.guard;
+  const pose=guard?stance(p,s):null;
   const cloak=['mage','light_priestess','shadow_broker','life_hiker','mercenary_duellist','farmer'].includes(s.id);
   const cloth=cloak?skin:s.cloth,trim=cloak?skin:s.trim;
   const fat=!s.skin,ranger=s.id==='rq_ranger_siti';
@@ -136,9 +137,11 @@ function body(m,s,p) {
   const greeting=calling?[.512+.096*Math.cos(t*16),1.079+wave*.436,.231]:
     talk?[.462+.137*accent,.681+.137*accent+up,.306+.147*accent]:null;
   for (const d of sides) {
-    const lift=Math.max(0,d*gait),k=lift*.098,z=d*(step*.152+.036*(1-walk));
+    const lift=Math.max(0,d*gait),lead=guard&&d===-1;
+    const k=lift*.098+(lead?pose.lift*(1-walk):0);
+    const z=d*(step*.152+(guard?-.074:.036)*(1-walk))+(lead?pose.foot*(1-walk):0);
     const plain=fat&&!ranger&&!guard;
-    const x=d*(plain?.136:guard?.171:.154),bend=.057+lift*.099;
+    const x=d*(plain?.136:guard?.191:.154),bend=.057+lift*.099+(guard?.047*pose.pull:0);
     if(plain){
       m.sweep([[d*.094,.244,0,.062,0xf7c67f],[d*.112,.175+k*.73,z*.45,.054,skin],
         [x,.084+k,z-.022,.046,skin]],9,true);
@@ -170,14 +173,16 @@ function body(m,s,p) {
   }
   const load=carries(s.trade);
   const bob=.009*Math.sin(t*3.4)+step*step*.038;
-  m.group(-.033*step,bob+.025,.102*hit,turn-(load?.036:.101)*step,()=>{
+  const tuck=guard?.034*pose.pull+.022*pose.hit:0;
+  const move=guard?pose.twist:0;
+  m.group(-.033*step-(guard?pose.hip:0),bob+.025-tuck,guard?.117*pose.hit-.048*pose.pull:.102*hit,turn+move-(load?.036:.101)*step,()=>{
     // Keep a distinct jawline and a visible, moving neck. The habit and
     // head are separate rigid parts, so a nod leaves a carried tray level.
     if(s.skin){
       m.lathe([[.703,.145,.138,shade(s.skin,.67)],[.782,.133,.124,shade(s.skin,.78)],
         [.863,.139,.131,s.skin],[.933,.168,.157]],14,true,true);
       const nod=(talk?.063*Math.sin(t*4.76):.014*Math.sin(t*2.71))+.058*hit;
-      m.group(0,1.153,.018,(talk?.095:.037)*Math.sin(t*1.59)-.059*step,()=>{
+      m.group(0,1.153,.018,(talk?.095:.037)*Math.sin(t*1.59)-.059*step-.717*move,()=>{
         m.group(0,-1.113,-.026,0,()=>{
           rigid(m,'town/head/'+s.id,b=>human(b,s),m.coarse);
           expression(m,s,guard,p);
@@ -203,7 +208,7 @@ function body(m,s,p) {
     const arm=(d,hand,open=hand===greeting)=>{
       const shoulder=d*(fat?.343:.319);
       const elbow=bendElbow([shoulder,.681,.032],hand,d);
-      if(cloak&&hand[1]<.782){
+      if(cloak&&hand[1]<.782&&!guard){
         if(Math.hypot(hand[0],hand[2])>.546)m.rod(shoulder,.691,.091,...hand,.072,skin,8);
         workingHand(m,d,hand,elbow,skin,open,s.skin?undefined:mitten);
         return;
@@ -222,7 +227,7 @@ function body(m,s,p) {
         cuff(.79,.067,fore),[...hand,.063]],m.coarse?7:11);
       workingHand(m,d,hand,elbow,s.skin||skin,open,s.skin?undefined:mitten);
     };
-    if (guard) defend(m,s,arm,p);
+    if (guard) defend(m,s,arm,p,pose);
     else if(s.skin&&portWork(m,s,p,arm,greeting))return;
     else if (carries(s.trade)) {
       const y=.547+.009*Math.cos(t*2.6),z=fat?.601:.527;
@@ -252,7 +257,7 @@ function body(m,s,p) {
       if(s.id==='hawker')m.group(...free,.26,()=>rigid(m,'prop/hawker/towel',foldedTowel),1.25);
       m.group(...hand,.073+.563*hit,()=>rigid(m,'prop/'+s.id,b=>tool(b,s)),perch?1.327:s.trade==='violin'?1.436:staff?1.19:1.061,.136*step+1.211*hit,staff?.144:-.073);
     }
-  },1,.136*hit-.137*hurt+accent*.027+(load?-.047:.047*walk),
+  },1,(guard?.145*pose.hit-.053*pose.pull:.136*hit)-.137*hurt+accent*.027+(load?-.047:.047*walk),
     calling?.071:talk&&p.gesture==='ask'?-.062*accent:.041*step);
 }
 
