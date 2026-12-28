@@ -1,4 +1,5 @@
 import {sides} from './figure.js';
+import {piping,sheet} from '../modelling.js';
 
 // Fit the front and back to the actual oval of the character. Turn the lower
 // edge out over the belt. A raised spine runs towards the collar and branches
@@ -45,6 +46,16 @@ function plate(m,p,front) {
   line(.008,p.shadow,u=>[2*u-1,.137],24);
   for(const d of sides) {
     line(.009,p.edge,t=>[d*(.072+.59*t),.488+.47*t]);
+    if(!m.coarse){
+      const lobe=(u,v)=>form(d*(.165+.469*u+.036*Math.sin(Math.PI*v)),
+        .267+.394*u+.144*v,.013+.017*Math.sin(Math.PI*v));
+      sheet(m,lobe,9,4,(_,v)=>v===0?p.shadow:v===1?p.edge:p.c);
+      piping(m,t=>lobe(t,.466),10,t=>.002+.003*Math.sin(t*Math.PI),p.shine,6);
+      for(let i=0;i<3;i++){
+        const k=.182+.171*i;
+        line(.004,p.shadow,t=>[d*(k+.089*Math.sin(t*Math.PI)),.156+.183*t],5);
+      }
+    }
     if(p.rank>=2)line(.006,p.shine,t=>[d*(.135+.571*t),.419+.433*t]);
     for(let j=0;j<3;j++){
       const [x,y,z]=form(d*(.359+j*.252),.179,.008);
@@ -73,6 +84,13 @@ export function pauldron(m,p,d) {
     for(let j=-2;j<=2;j++){
       const a=j*.485;
       m.ellipsoid(.171*Math.sin(a),.008,.189*Math.cos(a),.013,.014,.013,p.edge,7,4);
+    }
+    if(!m.coarse)for(let i=-2;i<=2;i++){
+      const a=.711*i;
+      m.group(0,0,0,a,()=>{
+        m.curve([[0,.159,.012,.005,p.shadow],[0,.149,.122,.007,p.edge],
+          [0,.103,.193,.008,p.shine],[0,.064,.211,.003,p.edge]],6);
+      });
     }
   },1,0,-d*.248);
 }

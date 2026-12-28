@@ -145,7 +145,7 @@ function shop(m,id,lod) {
       for(let i=-1;i<=1;i++)inlay(m,.334*i,1.268,-.157,.122,i>0?ocean:gold);
       for(let i=0;i<7;i++)m.frustum(0,.084+i*.019,.479,.231,.234,.007,0xcf742b,12);
     }
-    for (let i=-1;i<=1;i++) pot(m,.334*i,1.152,-.287,[ocean,terracotta,pearl][i+1],.131);
+    for (let i=-1;i<=1;i++) pot(m,.334*i,1.152,-.287,[ocean,terracotta,pearl][i+1],.131,lod?0:5+i);
     m.frustum(0,.146,.479,.231,.213,.181,jute,12);
     m.frustum(0,.066,.478,.213,.22,.07,wood,11);
   } else if (tea) {
@@ -237,8 +237,22 @@ function saw(m) {
 
 function loom(m) {
   for (const d of sides) {
-    for (const a of sides) m.rod(.427*d,1.146,0,.427*d,.043,a*.376,.044,wood,6);
-    m.rod(-.526,.646+d*.482,-d*.159+.181,.529,.646+d*.482,-d*.159+.181,.062,cedar,8);
+    const y=.646+d*.482,z=-d*.159+.181;
+    surface(m,F.timber,()=>{
+      for (const a of sides) m.rod(.427*d,1.146,0,.427*d,.043,a*.376,.044,wood,9);
+      m.rod(-.526,y,z,.529,y,z,.062,cedar,14);
+      if(!m.coarse){
+        m.rod(.427*d,.31,-.285,.427*d,.31,.285,.026,teak,7);
+        m.rod(.427*d,.036,-.412,.427*d,.036,.406,.047,teak,7);
+      }
+    });
+    if(!m.coarse)surface(m,F.bronze,()=>{
+      for(const side of sides){
+        m.rod(.371*side,y,z,.399*side,y,z,.07,gold,13);
+        m.rod(.494*side,y,z,.53*side,y,z,.067,0xac6a26,13);
+        m.rod(.529*side,y,z,.561*side,y,z,.031,gold,7);
+      }
+    });
   }
   textile(m,m.coarse===2);
 }

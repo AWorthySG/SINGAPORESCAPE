@@ -1,3 +1,4 @@
+import { pelage,pinna } from '../../preview-3d/models/pelage.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {haunch,hoof as splitHoof,ruff} from '../creatures/detail.js';
 import {joint,sides,shade,gold,gleam,gem,badge,brass,cream,red,teal,ice,slate,dark,pearl,bell,bead,blossom} from './forms.js';
@@ -45,6 +46,12 @@ function hide(m,p,s,chip){
   const h=s.deer?.257:s.bull?.331:.298;
   m.ellipsoid(0,0,-.044,w,h,.424,chip?shade(c,.821):c,16,9);
   m.ellipsoid(0,.025,.081,w*1.035,h*1.014,.302,c,13,8);
+  if(!s.rock)for(const d of sides){
+    m.group(0,0,-.044,0,()=>{
+      pelage(m,[w,h,.424],1.06*d,2.861*d,.648,.633,.183*d,c,shade(c,1.142),12);
+      if(!chip)pelage(m,[w,h,.424],1.445*d,2.964*d,.188,.583,.169*d,shade(c,.876),c,12);
+    });
+  }
   if(!s.rock&&!s.deer)for(const d of sides){
     ruff(m,w*.917*d,.102,.016,1.471*d,-d*.372,.153,.165,c,shade(c,1.088),6);
     ruff(m,w*.828*d,.073,-.235,1.961*d,-d*.343,.106,.161,c,shade(c,1.094),4);
@@ -127,7 +134,10 @@ function cheeks(m,p,s){
     [-.022,w,.263,c,.031],[.098,w*.892,.22,c,.018],[.18,w*.583,.151,c,.017],
     [.229,.086,.081,c],[.243,0,0]],17,true);
   for(const d of sides){
-    m.group(d*(w*.713),.099,-.032,.36*d,()=>{
+    if(!m.coarse)m.group(d*w*.769,.143,-.035,.399*d,()=>{
+      pinna(m,d,s.deer?.062:.086,s.deer?.116:.091,k,0xf49482,s.deer?.949:.738);
+    },1,-.22,-d*(s.deer?.892:s.bull?1.392:.741));
+    else m.group(d*(w*.713),.099,-.032,.36*d,()=>{
       const ear=s.deer?.168:.139;
       m.sweep([[0,0,0,.044,c],[0,.069,.004,.086,k],[0,ear,-.021,.043,c],[.02*d,ear+.027,-.03,.003,horn]],9);
       m.ellipsoid(0,.086,.047,.051,.071,.024,0xf59383,9,5);
@@ -171,9 +181,18 @@ function nose(m,p,s,chip){
     m.ellipsoid(0,-.211,.279,.091,.032,.031,rouge,9,6);
   }
   m.ellipsoid(0,-.082,.236,.198,.139,.108,s.wheat?cream:shade(p.c,1.312),13,8);
-  m.ellipsoid(0,-.07,.309,.141,.104,.087,skin,15,8);
+  // Flared cartilage, recessed nostrils and a wet rim instead of a globe.
+  surface(m,finish.skin,()=>m.group(0,-.071,.277,0,()=>{
+    m.lathe([[-.069,0,0,shade(skin,.687)],[-.054,.114,.076,shade(skin,.827)],
+      [.024,.151,.109,skin],[.077,.142,.105,skin],[.098,.139,.103,shade(skin,1.12)],
+      [.113,.132,.094,skin],[.115,.099,.073,shade(skin,.873)],[.11,0,0]],24,true,true);
+  },1,Math.PI*.5));
   for(const d of sides){
     m.group(.055*d,-.067,.391,.223*d,()=>{
+      if(!m.coarse)surface(m,finish.wet,()=>m.group(0,0,0,0,()=>{
+        m.lathe([[-.014,.038,.054,shade(skin,.86)],[.004,.036,.051,shade(skin,1.217)],
+          [.013,.029,.044,shade(skin,.784)],[.006,.023,.039,ink],[.003,0,0]],14,true);
+      },1,Math.PI*.5));
       m.ellipsoid(0,-.002,0,.031,.047,.013,shade(skin,.77),10,6);
       m.ellipsoid(0,.001,.007,.019,.036,.012,chip?mahogany:ink,10,6);
     },1,.028,-.244*d);

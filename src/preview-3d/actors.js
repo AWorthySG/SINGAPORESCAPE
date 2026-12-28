@@ -1,6 +1,7 @@
 import { closedHand } from './models/hands.js';
 import { finish, surface, tailoring } from './surfaces.js';
 import {henWing,fan,ruff,beak,bristles,snout} from './models/farm.js';
+import {pinna,pelage} from './models/pelage.js';
 import { mount } from './models/contact.js';
 import { greeting, greetingPose, signal } from './models/greeting.js';
 import { fightingStance } from './models/stance.js';
@@ -202,6 +203,9 @@ export function boar(m, { key = 'wild_boar', time = 0, walk = 0, swing = 0, hurt
     m.ellipsoid(0, .012, -.076, .36, .357, .513, fur, 15, 9);
     m.ellipsoid(0, -.121, -.023, .327, .226, .452, 0xdc965a, 9, 5);
     bristles(m,fur,mane,key==='wild_boar');
+    if(!m.coarse)surface(m,finish.fur,()=>m.group(0,.012,-.076,0,()=>{
+      for(const d of sides)pelage(m,[.36,.357,.513],d*.95,d*2.95,.861,.76,d*.289,fur,mane,9);
+    }));
     const swish = Math.sin(7 * time);
     m.rod(0, .074, -.513, swish * .097, .174, -.683, .026, leather, 6);
     m.ellipsoid(swish * .097, .199, -.695, .046, .077, .052, mane, 6, 4);
@@ -209,10 +213,14 @@ export function boar(m, { key = 'wild_boar', time = 0, walk = 0, swing = 0, hurt
       m.ellipsoid(0, 0, .051, .362, .351, .314, fur, 16, 9);
       m.ellipsoid(0, -.12, .204, .304, .224, .196, 0xe69862, 9, 5);
       for (const d of sides) {
-        m.group(.262 * d, .227, .013, 0, () => {
-          m.ellipsoid(0, 0, 0, .106, .194, .07, mane, 11, 6);
-          m.ellipsoid(0, .018, .05, .071, .124, .038, 0xffbf75, 10, 6);
-        }, 1, 0, -.734 * d);
+        m.group(.262*d,.227,.013,d*.349,()=>{
+          if(m.coarse)m.ellipsoid(0,0,0,.106,.194,.07,mane,9,5);
+          else pinna(m,d,.111,.169,mane,0xef9064,.743);
+        },1,-.213,-.447*d);
+        if(!m.coarse)surface(m,finish.fur,()=>m.group(0,0,.051,0,()=>{
+          pelage(m,[.362,.351,.314],.727*d,d*2.529,.543,.681,d*.334,fur,mane,8);
+          pelage(m,[.362,.351,.314],.792*d,d*2.191,.007,.637,d*.282,fur,0xe29566,7);
+        }));
         eye(m, .141 * d, .059, .343, .058);
       }
       snout(m,fur,mane,key==='wild_boar');

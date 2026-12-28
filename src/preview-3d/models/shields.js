@@ -4,8 +4,21 @@ import {badge,bead,brass,gleam,gold,ink,leather,loop,pearl,rigid,sides,stroke,ta
 import {inlay,petal} from './etching.js';
 import {stitch} from './apparel.js';
 import {holly,snowCrystal} from '../../world-3d/winter/figures.js';
+import {sheet,piping,tint} from '../modelling.js';
+import {finish,piece,surface} from '../surfaces.js';
 
 function grip(m,p){
+  surface(m,finish.leather,()=>{
+    // A curved forearm strap and turned edge, left open for the hand.
+    for(const d of sides){
+      const strap=(u,v)=>{
+        const a=(u-.5)*Math.PI;
+        return [d*(.071+.069*v),.107*Math.sin(a),.121-.112*Math.cos(a)];
+      };
+      sheet(m,strap,12,2,(_,v)=>v===0?brass:leather);
+      for(const v of [0,1])piping(m,t=>strap(t,v),10,.004,brass,5);
+    }
+  });
   for(const d of sides) {
     m.rod(.095*d,0,.008,.095*d,0,.146,.026,p.shadow,8);
     m.ellipsoid(.095*d,0,.108,.053,.083,.019,leather,10,5);
@@ -15,9 +28,18 @@ function grip(m,p){
   for(let i=-2;i<=2;i++)m.rod(.039*i-.006,0,0,.039*i+.006,0,0,.025,brass,8);
 }
 function boss(m,p,r,h){
-  m.ellipsoid(0,.018,h,r,r,.032,p.shadow,13,6);
-  loop(m,0,.018,h+.017,r*.99,r*.99,.014,p.edge);
-  stitch(m,p,0,.018,h+.034,r*.896);
+  m.group(0,.018,h,0,()=>{
+    m.lathe([[-.014,0,0,p.shadow],[-.012,r*1.17,r*1.17,p.shadow],
+      [.004,r*1.15,r*1.15,p.edge],[.018,r*1.085,r*1.085,p.shine],
+      [.021,r*1.047,r*1.047,p.edge],[.019,r*.969,r*.969,p.shadow],
+      [.023,r*.902,r*.902,p.shadow],[.032,r*.836,r*.836,p.c],
+      [.039,r*.659,r*.659,p.shadow],[.041,0,0,p.shadow]],28,true,true);
+  },1,Math.PI/2);
+  for(let i=0;i<8;i++){
+    const a=(i+.5)*Math.PI/4;
+    bead(m,r*1.047*Math.sin(a),.018+r*1.047*Math.cos(a),h+.021,.008,p.shine);
+  }
+  stitch(m,p,0,.018,h+.042,r*.849);
 }
 
 function plate(m,p){
@@ -38,13 +60,24 @@ function plate(m,p){
     const [x,y]=contour[i%n];
     return [s*x,s*y,h-.058*(x*s/.26)**2];
   };
+  const roll=!wooden&&!granite&&!house&&!m.coarse;
+  const edgeAt=(i,t,r,h)=>{
+    const a=at(i,r,h),b=at(i+1,r,h);
+    return a.map((k,j)=>k+(b[j]-k)*t);
+  };
   for(let i=0;i<n;i++){
     const j=i+1;
     m.tri(at(i,1,.132),at(j,1,.132),[0,0,.13],p.shadow);
     m.quad(at(i,1,.132),at(i,1,.175),at(j,1,.175),at(j,1,.132),p.shadow);
     m.quad(at(i,1,.175),at(i,.926,.192),at(j,.926,.192),at(j,1,.175),i%4?edge:gleam);
     m.quad(at(i,.926,.192),at(i,.828,.185),at(j,.828,.185),at(j,.926,.192),i%3?edge:p.shadow);
-    m.tri(at(i,.828,.185),[0,0,.209],at(j,.828,.185),i%n<n/2?p.c:p.shine);
+    if(roll){
+      const rim=(u,v)=>edgeAt(i,u,.828-.822*v,.185+.032*v*(2-v));
+      sheet(m,rim,3,4,(u,v)=>v===0?p.shadow:v===1?p.c:i<n/2?p.c:tint(p.c,1.12));
+      piping(m,u=>edgeAt(i,u,.953,.19),3,.006,p.shine,5);
+      piping(m,u=>edgeAt(i,u,.804,.192),3,.004,p.edge,5);
+      piping(m,u=>edgeAt(i,u,.689,.201),3,.003,p.shadow,4);
+    }else m.tri(at(i,.828,.185),[0,0,.209],at(j,.828,.185),i<n/2?p.c:p.shine);
     if(!house&&!(i%2))bead(m,...at(i,.902,.192),.013,granite?ink:gold);
   }
   if(wooden){
@@ -144,7 +177,6 @@ function round(m,p){
     }
   }
 }
-import {finish,piece} from '../surfaces.js';
 export function shield(m,p){
   piece(m,p,p.base==='treant_shield'?finish.wood:finish.metal,()=>shieldShell(m,p));
 }

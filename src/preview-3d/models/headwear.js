@@ -1,3 +1,6 @@
+import { fieldHat } from './fieldHat.js';
+import { earGuard } from './armourDetail.js';
+import { finish, surface, tailoring } from '../surfaces.js';
 import {mitre,wrap} from './folds.js';
 import {visor,ridge,crest,headband,enchanted} from './crests.js';
 import {peakCap,forageCap,weave,bikeHelmet} from './workcaps.js';
@@ -106,15 +109,7 @@ function helm(m,id,hat,cloth,edge) {
   const shade=ruby?0x601431:bronze?brass:metal;
   m.lathe([[1.247,.367,.343,shade,0,-.078],[1.286,.395,.362,rim,0,-.074],
     [1.342,.382,.346,shell,0,-.054],[1.477,.314,.269,shell],[1.561,.169,.166,shell],[1.59,0,0]],24,true);
-  if (hat!=='horns') for (const d of sides) {
-    m.group(.381*d,1.112,.067,.82*d,()=>{
-      m.block(0,0,0,.148,.362,.159,shade,.042);
-      m.block(0,.003,.043,.145,.34,.119,shell,.04);
-      m.rod(-.06,-.14,.089,.065,-.138,.089,.021,rim,7);
-      bead(m,0,.122,.089,.049,rim);
-      if (hat==='kabuto') for (let i=-1;i<=1;i++) m.block(0,i*.129-.034,.093,.239,.109,.049,red,.012);
-    },1,0,d*.127);
-  }
+  if (hat!=='horns') for(const d of sides)earGuard(m,d,shell,rim,shade,hat==='kabuto');
   if(hat==='visor'||plume)visor(m,id);
   if(hat==='helm')ridge(m,id);
   if(plume)crest(m,id);
@@ -149,7 +144,8 @@ function cap(m,id,hat,dark,main,edge) {
   const brim=woven?brass:industrial?0xdf7017:dark;
   const radius=wide?.562:industrial?.435:.375;
   const depth=wide?.522:industrial?.391:.355;
-  if (hat==='western') stetson(m);
+  if (boonie)fieldHat(m,dark,main,edge);
+  else if (hat==='western')surface(m,finish.leather,()=>stetson(m),tailoring);
   else m.lathe([[1.264,.29,.283,brim,0,-.082],[1.28,radius,depth,brim,0,-.069],
     [1.313,radius,depth,colour,0,-.069],[1.36,conical?.411:.376,conical?.375:.341,colour,0,-.044],
     [1.39,.35,.318,conical?0xfdbb58:colour],
@@ -184,7 +180,7 @@ function cap(m,id,hat,dark,main,edge) {
 }
 
 export function headwear(m,id,[dark,main,edge,hat]) {
-  if (['kabuto','helm','plume','horns','visor'].includes(hat)) return helm(m,id,hat,main,edge);
+  if (['kabuto','helm','plume','horns','visor'].includes(hat)) return surface(m,finish.metal,()=>helm(m,id,hat,main,edge),tailoring);
   if (['officer','cap','straw','conical','hardhat','rescue','boonie','cycle','western','beret','marshal'].includes(hat))
     return cap(m,id,hat,dark,main,edge);
   if (hat==='hood') {

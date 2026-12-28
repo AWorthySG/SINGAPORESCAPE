@@ -1,6 +1,7 @@
 import { shade, sides, steel, navy, glass, gold, cream, white, jade, blossom, rosette } from '../ports/masonry.js';
 import { finish as F, surface } from '../../preview-3d/surfaces.js';
 import { courses, mix, windowLight } from '../../preview-3d/carpentry.js';
+import {piping,sheet} from '../../preview-3d/modelling.js';
 
 function height(style,u,v) {
   const a=Math.abs(u),arch=Math.sqrt(Math.max(0,1-u*u));
@@ -32,12 +33,34 @@ function flat(m,p,y,w,d,tone) {
   for(const s of sides){
     m.box(0,y-.04,d*.499*s,w-r*2,.021,.028,s>0?0xffdf94:cap);
     m.box(0,y+.06,(d*.5-.096)*s,w-r*2,.019,.032,edge);
+    if(d>.87&&w>1.55)surface(m,F.zinc,()=>{
+      const side=w*.5-r;
+      sheet(m,(u,v)=>[(2*u-1)*side,y+.042+.057*v,d*s*(.481-.013*v)],1,1,(_,v)=>v?cap:edge);
+      piping(m,t=>[(2*t-1)*side,y+.103,d*s*.467],2,.014,cap,6);
+      for(let i=-1;i<=1;i++){
+        const x=i*side*.721;
+        m.box(x,y-.108,s*(.5*d-.041),.441,.022,.037,navy);
+        m.box(x,y-.116,s*(.5*d-.027),.373,.018,.026,0xffecbc);
+      }
+    });
   }
   const n=Math.max(4,Math.ceil(w/.267));
   for(let i=1;i<n;i++) {
     const x=w*(i/n-.5);
     m.box(x,y+.059,0,.017,.019,d-.203,mix(tone,white,.33));
   }
+  if((p.kind==='viaduct'||p.kind==='cutting')&&d>1)surface(m,F.metal,()=>{
+    // Open steel truss fastened between the boarding hall and fascia.
+    for(const s of sides){
+      const z=s*(d*.5-.063);
+      m.box(0,y-.174,z,w-.306,.023,.037,edge);
+      for(let j=0;j<n;j++){
+        const point=i=>[(i/n-.5)*(w-.31),y-(i%2?.069:.174),z];
+        m.rod(...point(j),...point(j+1),.014,cap,5);
+      }
+      for(const x of [-.351*w,0,.351*w])m.rod(x,y-.147,z,x,y-.147,s*.552,.023,steel,6);
+    }
+  });
   if(p.has('vents')&&w>1.8){
     const x=-.24*w;
     courses(m,x,-.109,[[y+.048,.68,.39,.06,edge],[y+.18,.594,.315,.04,steel]],2);

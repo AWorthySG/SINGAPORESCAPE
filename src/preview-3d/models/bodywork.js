@@ -2,6 +2,7 @@
 // narrows into the waist and rolls over the bonnet in one continuous skin.
 import { finish,surface,tailoring } from '../surfaces.js';
 import { ink,pearl,silver,sides } from './figure.js';
+import {fascia,tread} from './headlamps.js';
 
 const dark=0x142e41,steel=0x50667b,chrome=0xceecee,glass=0x306089,black=0x171f30;
 export const enamel=new Map([...tailoring,[ink,finish.matte],[dark,finish.matte],
@@ -56,15 +57,6 @@ export function pressedPanels(m,bus,c,end){
   for(const d of sides){
     m.curve([[d*.586,.506,-end+.108,.028,pearl],[d*.612,.497,-end+.243,.027],
       [d*.608,.484,.024,.023],[d*.612,.497,end-.223,.021],[d*.58,.504,end-.108,.011]],7);
-    m.ellipsoid(.429*d,.408,end-.013,.161,.081,.056,dark,14,7);
-    m.ellipsoid(.429*d,.415,end+.004,.139,.063,.055,chrome,14,7);
-    for(const j of sides){
-      const x=d*(.423+j*.052);
-      m.rod(x,.416,end+.04,x,.416,end+.057,.039,glass,12);
-      m.rod(x,.416,end+.056,x,.416,end+.062,.029,0xffefb3,12);
-    }
-    m.curve([[d*.31,.35,end+.018,.008,chrome],[d*.421,.357,end+.036,.009],
-      [d*.538,.377,end+.043,.008]],7);
     m.ellipsoid(.45*d,.407,-end+.019,.145,.087,.065,0xbe2c30,14,7);
     m.ellipsoid(.452*d,.433,-end-.024,.086,.014,.022,0xffecd5,10,5);
     const x=bus?.691:.689,z=bus?.977:.427,h=bus?1.071:.819;
@@ -76,11 +68,7 @@ export function pressedPanels(m,bus,c,end){
     m.rod(x*d-.032,h-.02,z-.084,x*d+.023,h+.026,z-.084,.007,pearl,5);
     m.rod(d*.556,.205,.113,d*.553,.205,-.118,.039,dark,8);
   }
-  m.ellipsoid(0,.384,end,.273,.091,.039,dark,22,8);
-  for(let i=-1;i<=1;i++){
-    m.curve([[-.23,.384+.033*i,end+.018,.006,silver],[0,.384+.032*i,end+.044,.009],
-      [.23,.384+.033*i,end+.018,.006]],6);
-  }
+  fascia(m,bus,end);
   for(const d of sides)m.block(0,.259,d*(end+.022),.263,.091,.031,dark,.012);
   if(bus)return;
   // Separate bonnet and rear deck. Broad rolled shoulders taper around
@@ -102,6 +90,7 @@ export function pressedPanels(m,bus,c,end){
 export function tyre(m,scooter){
   const rim=scooter?.049:.078,r=scooter?.132:.207;
   surface(m,finish.matte,()=>{
+    if(!m.coarse)tread(m,r,rim);
     m.group(0,0,0,0,()=>m.lathe([
       [-rim,0,0,black],[-rim,r*.764,r*.764,black],[-rim*.867,r*.922,r*.922,0x293242],
       [-rim*.581,r,r,0x292c39],[rim*.564,r,r,0x202632],[rim*.881,r*.934,r*.934,0x383d46],
@@ -134,8 +123,6 @@ export function cabin(m,c){
       [.55*d,.932,1.078,.041,dark],[.552*d,.634,1.106,.061,dark]],12);
     m.curve([[.557*d,.588,1.111,.019,c],[.568*d,.931,1.085,.023],
       [.554*d,1.127,1.047,.019]],8);
-    m.curve([[.585*d,.641,.161,.047,dark],[.58*d,1.118,.154,.042],
-      [.568*d,1.574,.147,.044]],9);
     m.curve([[.585*d,.641,.161,.047,dark],[.58*d,1.118,.154,.042],
       [.568*d,1.574,.147,.044]],9);
     m.curve([[.569*d,.624,.119,.042,c],[.574*d,.609,.936,.037],

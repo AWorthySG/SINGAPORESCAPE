@@ -3,6 +3,7 @@ import {gaze,blush,frown,ink,sculpture} from './finish.js';
 
 import {fist,helm,sabaton} from './volcanic.js';
 import {gaussPlate,horseshoe,maskPlate} from './lodestone.js';
+import {inlay,visorTrim,runeHeart} from './lapidary.js';
 const steel=0x97a2b6,flash=0xffc538;
 function ore(m,x,y,z,w,h,d,c,n=8){
   m.ellipsoid(x,y,z,w,h,d,c,n,5);
@@ -52,6 +53,7 @@ function shoulders(m,p,s,chip){
       }
     },1,0,-.273*d);
     ore(m,.117*d,-.04,.111,.17,.176,.143,c,10);
+    if(s.rune&&!m.coarse)inlay(m,d,c,chip);
   }
   const belt=s.smith?0x8e4c33:s.slag?steel:s.iron?brass:s.effigy?gold:s.rune?brass:c;
   m.frustum(0,-.169,0,.231,.262,.087,belt,11);
@@ -70,6 +72,7 @@ function plate(m,p,s){
   const {c,k,accent}=p;
   if(s.effigy||s.iron||s.rune){
     helm(m,p,s);
+    if(s.rune&&!m.coarse)visorTrim(m,c,k);
     m.ellipsoid(0,-.008,.144,.188,.089,.066,ink,14,8);
     for(const d of sides){
       const x=.085*d;
@@ -173,6 +176,10 @@ export function construct(m,p){
       sculpture(m,key+'/face/'+c,q=>plate(q,p,s));
     },1,.166*drive);
     const core=chip=>{
+      if(s.rune&&!m.coarse){
+        sculpture(m,key+'/socket/'+c+'/'+chip,q=>runeHeart(q,c,chip));
+        return;
+      }
       if(s.iron||s.effigy||s.rune){
         if(s.iron){
           m.block(0,-.066,.212,.268,.142,.13,slate,.036);

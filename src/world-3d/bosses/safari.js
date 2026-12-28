@@ -1,3 +1,6 @@
+import {felineMuzzle,pelage,pinna} from '../../preview-3d/models/pelage.js';
+import {iris} from '../creatures/shapes.js';
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import { rig,joint,bead,sides,gold,brass,dark,gleam,cream,loop } from './forms.js';
 
 const stripe=0xffead2,belly=0xffdcac,velvet=0x46539a,blush=0xec7186,shadow=0x29305f;
@@ -99,13 +102,15 @@ function paw(m,p,d,y,z,front){
 function face(m,p){
   const skull=[.363,.302,.291];
   for(const d of sides){
-    m.ellipsoid(.241*d,.193,-.058,.123,.121,.092,shadow,12,7);
-    m.ellipsoid(.242*d,.188,-.02,.101,.106,.072,velvet,12,7);
-    m.ellipsoid(.242*d,.186,.019,.073,.076,.054,belly,11,6);
-    bead(m,.244*d,.191,.058,.042,0xffaca1);
+    m.group(d*.241,.213,-.048,d*.471,()=>{
+      pinna(m,d,.117,.126,shadow,0xffb29b,.069);
+    },1,-.079,-d*.253);
   }
   m.ellipsoid(0,0,0,...skull,p.c,22,14);
   for(const d of sides){
+    pelage(m,skull,.938*d,2.677*d,.621,.366,.236*d,p.c,0x636fbe,12);
+    pelage(m,skull,.788*d,2.317*d,-.023,.491,.401*d,velvet,0x7787cd,12);
+    pelage(m,skull,.618*d,1.742*d,-.294,.467,.362*d,stripe,cream,9);
     const marks=[[-.224,-.508],[.055,-.222],[.349,.194]];
     for(const [j,[a,b]] of marks.entries()){
       pelt(m,skull,[[d*(.669+.049*j),a,.004],[1.056*d,(2*a+b)/3,.083],
@@ -113,8 +118,11 @@ function face(m,p){
     }
     pelt(m,skull,[[0,.722,.079],[d*.223,.738,.076],[d*.512,.707,.011]],p.k);
     pelt(m,skull,[[0,.51,.072],[d*.238,.521,.041],[d*.419,.512,.001]],p.k);
-    m.ellipsoid(d*.129,.03,.268,.036,.043,.029,dark,10,7);
-    bead(m,d*.129-.009,.045,.293,.011,gleam);
+    m.group(d*.13,.029,.272,.267*d,()=>{
+      m.ellipsoid(0,0,0,.059,.054,.027,shadow,13,7);
+      iris(m,0,0,.019,.041,0xb96325,cream,.96);
+      m.curve([[-.049*d,.016,.029,.005,dark],[0,.047,.029,.011,dark],[.064*d,.022,.006,.003,shadow]],6);
+    });
     m.curve([[d*.064,.093,.279,.009,shadow],[d*.1,.106,.268,.018,dark],
       [d*.17,.152,.211,.019,dark],[d*.184,.154,.198,.004,shadow]],7);
     m.group(d*.227,-.034,.223,d*.633,()=>{
@@ -136,11 +144,7 @@ function face(m,p){
     m.ellipsoid(0,-.196,.286,.073,.024,.045,blush,9,5);
     for(const d of sides)m.frustum(.091*d,-.158,.293,.003,.023,.078,cream,7);
   }
-  // A single, broad cream muzzle with a short frown.
-  m.ellipsoid(0,-.102+roar,.229,.187,.116,.099,belly,16,9);
-  m.ellipsoid(0,-.09+roar,.241,.179,.113,.097,cream,15,9);
-  m.curve([[-.046,-.073+roar,.341,.006,dark],[0,-.055+roar,.344,.011,dark],
-    [.046,-.073+roar,.341,.006,dark]],6);
+  felineMuzzle(m,roar,velvet,cream,dark);
 }
 function tiger(m,p){
   const stride=p.step,lean=p.drive*.119-.051*p.prep;
@@ -150,6 +154,10 @@ function tiger(m,p){
   joint(m,p,0,.259,high+.034,-.106,.189,chipped=>{
     m.group(0,high,-.032,0,()=>{
       m.ellipsoid(0,0,0,...body,p.c,16,11);
+      if(!chipped)for(const d of sides){
+        pelage(m,body,d*.938,d*2.627,.26,.43,.127*d,p.c,velvet,9);
+        pelage(m,body,d*1.049,d*2.993,-.014,.6,.199*d,shadow,p.c,12);
+      }
       for(const d of sides)for(let j=0;j<4;j++){
         if(chipped&&j%2)continue;
         const v=.422-j*.291;
@@ -171,7 +179,7 @@ function tiger(m,p){
     paw(m,p,d,.081+.081*Math.max(0,d*stride)+.177*attack+.096*p.prep*(d>0),
       .212+d*stride*.093+.305*attack,true);
   }
-  lantern(m,p,high+.16+.009*p.beat);
+  surface(m,finish.metal,()=>lantern(m,p,high+.16+.009*p.beat));
   m.group(.024*stride,high+.424+.019*p.beat-.042*p.prep,.06+lean,stepAngle(p),()=>face(m,p),1,.127*p.prep-.095*p.drive,.041*stride);
 }
 const stepAngle=p=>.1*p.step+.032*p.beat+.101*p.drive;

@@ -1,6 +1,7 @@
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/terrain.js';
 import { GroundCover } from './groundCover.js';
+import { bank } from './bank.js';
 import { TerrainFx } from '../render/terrainfx.js';
 import { drawDistrictFloors } from '../render/districtscenery.js';
 import { drawBoardwalkSurface } from '../render/boardwalk.js';
@@ -14,7 +15,7 @@ const colours=['#92c66a','#dbad75','#469dc1','#f2cc8b','#e9ccb1','#b77a4d','#67a
 // A 16x16 patch follows the world's stairs and cliffs. It references the
 // same paintings and country-specific paving as the original renderer.
 // Objects stay separate so harvesting or damaging one takes effect at once.
-function geometry(w,x0,z0,mesh) {
+function geometry(w,x0,z0,mesh,lean) {
   mesh.reset();
   let shore=0,street=0;
   const endX=Math.min(x0+N,w.width),endZ=Math.min(z0+N,w.height),e=.0001;
@@ -55,6 +56,8 @@ function geometry(w,x0,z0,mesh) {
       else if(terrain===TERRAIN.PATH)surface=-3;
     }
     if(surface)street|=cell;
+    else if(terrain===TERRAIN.SAND)surface=-4;
+    else if(terrain===TERRAIN.GRASS||terrain===TERRAIN.DARKGRASS)surface=-5;
     texturedFace(mesh,...p,u,v,u+1/N,v+1/N,col,col,surface);
     for (let i=0;i<4;i++) {
       const a=p[i],b=p[(i+1)%4],dx=b[0]-a[0],dz=b[2]-a[2];
@@ -64,6 +67,9 @@ function geometry(w,x0,z0,mesh) {
       const left=other(a,1),right=other(b,-1);
       if (a[1]<=left+.001 && b[1]<=right+.001) continue;
       const shade=water?0xd5b581:0xc99972;
+      if(water&&(surface===-4||surface===-5)&&a[1]===0&&b[1]===0){
+        bank(mesh,a,b,u,v,N,surface===-4,lean);
+      }
       texturedFace(mesh,a,b,[b[0],Math.min(b[1],right),b[2]],[a[0],Math.min(a[1],left),a[2]],
         u+.004,v+.004,u+.056,v+.056,shade,0x865a56);
     }
@@ -109,7 +115,8 @@ export class Ground {
   }
   patch(w,x,z) {
     const gl=this.gl;
-    const zones=geometry(w,x,z,this.mesh);
+    const game=this.renderer.game||{};
+    const zones=geometry(w,x,z,this.mesh,game.lowFx||game.desktopEco||game.deviceProfile?.detected==='phone');
     const buffer=gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.bufferData(gl.ARRAY_BUFFER,this.mesh.buffer,gl.STATIC_DRAW);

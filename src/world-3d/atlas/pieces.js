@@ -98,7 +98,7 @@ function miniature(game,entry,source,animal){
   }
   if(!part.count)return null;
   let radius=.051,lo=Infinity,hi=-Infinity;
-  const data=part.buffer;
+  const data=part.copy();
   for(let j=0;j<data.length;j+=9){
     radius=Math.max(radius,Math.abs(data[j]),Math.abs(data[j+2]));
     lo=Math.min(lo,data[j+1]);hi=Math.max(hi,data[j+1]);
@@ -144,7 +144,7 @@ export function explorer(game,m,s,x,y,z,scale){
         s.jobClass=classId;
         const p=new Mesh();p.coarse=1;
         hero(p,{classId,time:.56,kit:gearFor(game,classId)});
-        s.playerModel=p.buffer;
+        s.playerModel=p.copy();
       }
       m.group(0,.159,0,-.501,()=>m.append(s.playerModel),cab?.46:.783);
     }

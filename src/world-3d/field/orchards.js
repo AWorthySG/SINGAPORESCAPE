@@ -5,6 +5,7 @@ import {blade} from '../../preview-3d/botany.js';
 import {finish as F,surface} from '../../preview-3d/surfaces.js';
 import {rind,ribbedPod} from './rinds.js';
 import {blades} from './sprays.js';
+import {coffeeBush} from './coffea.js';
 
 function slice(m,c,k,seed,ripe){
   if(!ripe)return;
@@ -171,6 +172,7 @@ function melons(m,p,lod,ripe){
 }
 export function orchard(m,p,lod,ripe){
   const {detail:k,form,seed}=p;
+  if(!lod&&(k==='coffee'||k==='liberica'))return coffeeBush(m,p,ripe);
   if(form==='palm')return palm(m,p,lod,ripe);
   if(form==='melon')return melons(m,p,lod,ripe);
   const shrub=form==='berry'||k==='chilli'||k==='finger'||k==='firefly'||k==='sea'||k==='lime';

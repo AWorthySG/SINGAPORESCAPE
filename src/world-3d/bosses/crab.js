@@ -3,6 +3,7 @@ import {sculpture,frown,blush,gaze,ink,rouge} from './finish.js';
 import {cape,trim,cobalt,glaze,juice} from './reef.js';
 import {mudVent,circlet} from './estuary.js';
 import {pincer} from './pincer.js';
+import {mantle,walkingLeg} from '../creatures/shellwork.js';
 
 const shore={
   my_slipway_lobster:{long:1,twin:1,coil:1},
@@ -30,7 +31,9 @@ function claws(m,p,s,d,y) {
     const foot=x+.19+.046*Math.sin(i*1.811);
     const height=.207+.019*i+.041*phase*p.step;
     const tone=s.cap?gold:s.queen?glaze:s.mud?0xba5121:c;
-    m.curve([[x*d,y-.083,z*.693,.066,shade(tone,.713)],[kx*d,height,z,.067,tone],
+    if(!m.coarse)walkingLeg(m,s,d,[x*d,y-.083,z*.693],[kx*d,height,z],
+      [(foot+.022)*d,.158+h,ankle],[(foot-.046)*d,.012+h,ankle+.03],tone);
+    else m.curve([[x*d,y-.083,z*.693,.066,shade(tone,.713)],[kx*d,height,z,.067,tone],
       [(foot+.022)*d,.158+h,ankle,.056,tone],[foot*d,.071+h,ankle+.016,.034,shade(tone,.889)],
       [(foot-.046)*d,.012+h,ankle+.03,.003,s.kelp||s.queen?gold:tone]],9);
     m.ellipsoid(kx*d,height,z,.068,.063,.067,s.queen?cobalt:s.cap?juice:tone,9,6);
@@ -44,6 +47,7 @@ function body(m,p,s,broken){
   m.ellipsoid(0,-.038,0,.344,.206,.297,face,17,9);
   m.ellipsoid(0,-.081,.047,.352,.141,.315,s.long?0xe57b55:0xffd9a4,17,8);
   m.ellipsoid(0,.041,-.021,.411,.242,.324,broken?shade(col,.799):col,17,8);
+  if(!m.coarse)mantle(m,col,broken,s.net||s.mud||s.long||s.coral);
   m.ellipsoid(0,.017,.147,.318,.151,.238,face,16,8);
   if(!m.coarse)for(let i=0;i<2;i++){
     const h=-.149-.026*i;

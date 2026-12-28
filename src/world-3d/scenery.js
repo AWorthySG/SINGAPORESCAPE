@@ -38,8 +38,8 @@ function flames(m,x,y,z,w,t) {
 // A wide field of view or low-effects mode can select a lightweight
 // silhouette well before the distance cut-off. Give the mesh builder
 // the same hint for bevels, foliage, skylight and the shared buffer key.
-function putSite(instances,lod,key,draw,x,y,z,yaw,scale,lean,cut) {
-  instances.put(key,draw,x,y,z,yaw,scale,lean,cut,0,null,lod);
+function putSite(instances,lod,close,key,draw,x,y,z,yaw,scale,lean,cut) {
+  instances.put(key,draw,x,y,z,yaw,scale,lean,cut,0,null,lod,close);
 }
 
 function drawObject(scene,o,decor) {
@@ -59,6 +59,11 @@ function drawObject(scene,o,decor) {
   // player is standing. Keep the existing low-effects budget on phones.
   const nearby=d<=(scene.small?2.9:4.3)&&!game.lowFx&&base.scale>=16;
   const lod=!hot&&!nearby&&(d>12||base.scale<25||game.lowFx&&d>5);
+  // Keep expensive close-ups local. The ordinary and distance meshes
+  // remain cached independently when the player steps away from a site.
+  const close=!game.lowFx&&!game.desktopEco&&!game.fxTrim&&!lod&&(
+    game.photoMode?d<(scene.small?2.95:5.35)&&base.scale>44:
+    !scene.small&&!(game.autoRenderStep>=1)&&nearby&&(selected||d<1.92&&base.scale>76));
   const sway=!scene.calm&&o.shakeT>0?.055*Math.sin(o.shakeT*.09)*Math.min(1,o.shakeT/280):0;
   const yaw=(o.x*5+o.y*17)%12*.52;
   // Full-size geometry, contact shadows and pointer bounds at every angle.
@@ -81,20 +86,20 @@ function drawObject(scene,o,decor) {
     const size=o.depleted?1:s;
     const far=lod||!hot&&!nearby&&(d>(scene.small?6.8:9.7)||base.scale<31);
     harvest(scene,o,key,x,y,z,yaw,s,!far);
-    putSite(instances,far,'tree/'+key+'/'+fieldArt(o)+'/'+far,m=>treeModel(m,o,far,key),
+    putSite(instances,far,close,'tree/'+key+'/'+fieldArt(o)+'/'+far,m=>treeModel(m,o,far,key),
       x+sway,y,z,yaw,size,o.depleted||scene.calm?0:scene.renderer.amb.lean(o,now),cut);
     shadows.at(x,z,w*.54,w*.39,.39);
     shadows.at(x+.048,z-.024,.31,.238,.45);
   } else if (type==='rock') {
     w=1.34; h=rockHeight(o);
     harvest(scene,o,id,x,y,z,yaw,1,!lod);
-    putSite(instances,lod,'ore/'+fieldArt(o)+'/'+!!o.depleted+'/'+lod,m=>outcrop(m,o,lod),x+sway,y,z,yaw);
+    putSite(instances,lod,close,'ore/'+fieldArt(o)+'/'+!!o.depleted+'/'+lod,m=>outcrop(m,o,lod),x+sway,y,z,yaw);
     shadows.at(x,z,.659,.491,.49);
   } else if (type==='fishing') {
     w=1.121; h=bankHeight(o);
     if (!o.depleted) {
       schoolHere=school(scene,o,x,y,z,hot);
-      putSite(instances,lod,'bank/'+fieldArt(o)+'/'+lod,m=>fishBank(m,o,lod),x,y,z,0);
+      putSite(instances,lod,close,'bank/'+fieldArt(o)+'/'+lod,m=>fishBank(m,o,lod),x,y,z,0);
       const pool=bankPool(game,o,hot);
       if(lod)instances.put('shoal/'+id+'/'+fieldArt(o),m=>shoal(m,o,0,def.catches,0),x,y,z,yaw+(scene.calm?0:clock*.58));
       else {
@@ -112,7 +117,7 @@ function drawObject(scene,o,decor) {
     const [bake,width,height,state,motion]=field;
     w=width; h=height;
     cut=hidden(w,h,fd);
-    putSite(instances,lod,'field/'+id+'/'+state+'/'+Number(lod),bake,x+sway,y,z,0,1,o.depleted||scene.calm?0:scene.renderer.amb.lean(o,now),cut);
+    putSite(instances,lod,close,'field/'+id+'/'+state+'/'+Number(lod),bake,x+sway,y,z,0,1,o.depleted||scene.calm?0:scene.renderer.amb.lean(o,now),cut);
     if (motion) animate(motion,x+sway,1,scene.calm?0:clock+(x+z*7)%11);
     if (type!=='dive') shadows.at(x,z,w*.534,w*.388,.381);
     if (type==='range'||type==='fire'||type==='enchant') overlay.light(view.project(x,z,h*.6),.824);
@@ -122,7 +127,7 @@ function drawObject(scene,o,decor) {
     h=height*ratio; w=width*ratio;
     cut=hidden(w,h,def.backdrop||decor?Math.max(fd,w*.576):fd);
     const size=scale*ratio,cx=x+shudder(o,now,scene.calm);
-    putSite(instances,lod,'place/'+cache,bake,cx,y,z,0,size,0,cut);
+    putSite(instances,lod,close,'place/'+cache,bake,cx,y,z,0,size,0,cut);
     if(motion)animate(motion,cx,size,scene.calm?0:clock);
     if (o.siege?.burning)flames(scene.covering(cut,mesh),cx,y+h*.613,z,w,scene.calm?0:clock);
     if(!o.offshore)shadows.at(x,z,w*.65,fd*.65);

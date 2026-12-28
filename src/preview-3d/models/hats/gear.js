@@ -6,6 +6,36 @@ import {imprint} from '../../../world-3d/items/imprints.js';
 import {band,dome,halo,hood,peaked,plume,royal} from './bases.js';
 import {holiday} from './christmas.js';
 import {lanternCrown} from './lantern.js';
+import {sheet,piping,tint} from '../../modelling.js';
+import {piece,garment,finish,surface} from '../../surfaces.js';
+
+// A folded brow with an unobstructed centre for the smith's jewel. The
+// opening is narrower on the inside, so the cut reads from above and below.
+function brow(m,p) {
+  const arc=(a,v,lift=0)=>{
+    const r=.416+.017*Math.sin(v*Math.PI)-.075*v*v+lift;
+    return [r*Math.sin(a),.143*v-.028-.031*(1-Math.abs(a)),r*Math.cos(a)];
+  };
+  surface(m,finish.leather,()=>{
+    sheet(m,(u,v)=>arc(2.06*u-1.03,v,-.014),26,4,tint(p.shadow,.38));
+    piping(m,u=>arc(u*2-1,.024,-.008),28,.014,0x612e1a);
+  });
+  sheet(m,(u,v)=>arc(.44*u-.22,v),6,6,p.c);
+  for(const d of sides)for(let j=0;j<4;j++){
+    const a=.22+j*.2,slot=(u,v,l=0)=>arc(d*(a+u*.2),v,l);
+    const cut=u=>.526+.259*Math.sqrt(Math.max(0,1-(u*2-1)**2));
+    const foot=u=>.199+.048*(1-Math.sin(u*Math.PI));
+    for(const start of [0,.74])sheet(m,(u,v)=>slot(start+.26*u,v),2,6,p.c,d<0);
+    const edge=(u,v)=>slot(.26+.48*u,v);
+    for(const [line,top] of [[foot,false],[cut,true]]) {
+      sheet(m,(u,v)=>edge(u,top?line(u)+(1-line(u))*v:line(u)*v),6,2,p.c,d<0);
+      sheet(m,(u,v)=>slot(.26+.48*u,line(u),-.014*v),6,1,top?p.shadow:p.edge,(d<0)!==top);
+    }
+    for(const x of [.26,.74])sheet(m,(u,v)=>slot(x,foot(0)+(cut(0)-foot(0))*u,-.014*v),2,1,p.shadow,(d<0)!==(x<.5));
+    if(j%2)bead(m,...slot(.997,.139,.003),.0103,p.shine);
+  }
+  for(const h of [0,1])piping(m,u=>arc(u*2.04-1.02,h),32,.009,p.edge);
+}
 
 function nape(m,p){
   // Wrap the nape behind both cheeks. Leave the entire smile unobstructed.
@@ -49,7 +79,8 @@ function plate(m,p){
       .143+.049*j,j%2?p.edge:p.shine,-d*(1.01-j*.347));
   }
   if(!light&&!guard)plume(m,p,.181,champion?gold:p.gem);
-  if(!light) {
+  if(!light&&!m.coarse)brow(m,p);
+  else if(!light) {
     for(let j=-6;j<6;j++){
       const pos=(i,f)=>{
         const a=i*.138,r=f?.402:.376;
@@ -60,7 +91,7 @@ function plate(m,p){
       if(j%2===0&&j!==0)bead(m,...pos(j,1),.014,p.shine);
     }
   }
-  inlay(m,0,.049,.408,.074,p);
+  inlay(m,0,.049,!light&&!m.coarse?.431:.408,.074,p);
 }
 function robes(m,p){
   m.ellipsoid(0,.023,0,.499,.059,.441,p.shadow,19,6);
@@ -114,7 +145,6 @@ function tricorn(m,p){
   });
   crest(m,0,.112,.381,.081,p);
 }
-import {piece,garment,finish} from '../../surfaces.js';
 export function headpiece(m,p){
   const forged=/halo|helm|crown|tiara|circlet/.test(p.base);
   return piece(m,p,forged?finish.metal:garment(p),()=>crownShape(m,p));

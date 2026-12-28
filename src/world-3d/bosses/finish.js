@@ -11,10 +11,10 @@ export function sculpture(m,key,draw){
   if(m.coarse)draw(m);
   else rigid(m,'portrait/beast/'+key,draw);
 }
-export function gaze(m,x,y,z,r,brow=1,hue=ink,turn=.223){
+export function gaze(m,x,y,z,r,brow=1,hue=ink,turn=.223,pupil=0){
   const d=Math.sign(x)||1;
   m.group(x,y,z,d*turn,()=>{
-    iris(m,0,0,0,r,hue,snow);
+    iris(m,0,0,0,r,hue,snow,pupil);
     if(brow) {
       m.curve([[-1.067*r*d,.322*r,.605*r,.116*r,dark],[-.66*r*d,.696*r,.618*r,.271*r,dark],
         [.534*r*d,(.833+.531*brow)*r,.263*r,.339*r,dark],

@@ -1,3 +1,4 @@
+import { bindRelief, reliefFragment } from './relief.js';
 import { finishFragment, finishVertex } from './finishLight.js';
 import { sightFragment, sightUniforms } from './sight.js';
 // Hand-painted lighting for the pose viewer, the district and the adventure.
@@ -54,7 +55,7 @@ export const placeInWorld=`
     return q+origin.xyz;
   }
 `;
-const vertex=sun=>`
+const vertex=(sun,detail)=>`
   attribute vec3 position, normal;
   attribute vec4 colour;
   ${placeInWorld}
@@ -64,6 +65,7 @@ const vertex=sun=>`
   uniform float parallelView;
   uniform vec2 focal, outline;
   varying mediump vec3 paint, n, view;
+  ${detail?'varying highp vec3 reliefPoint;':''}
   ${finishVertex}
   void main() {
     vec3 p=posed(position)-eye;
@@ -77,6 +79,7 @@ const vertex=sun=>`
     vec2 xy=focal*vec2(dot(p,right),dot(p,up));
     gl_Position=vec4(xy+edge*outline*d,d*1.002-.19,d);
     n=N; unpackPaint(); view=-p;
+    ${detail?'reliefPoint=p;':''}
     if (parallelView>0.5) {
       // The match board uses parallel projection. A round's ground contact
       // must stay under the same pointer at every depth on the court.
@@ -84,33 +87,40 @@ const vertex=sun=>`
       view=-forward;
     }
   }`;
-const fragment=sun=>`
-  precision mediump float;
+const fragment=(sun,detail)=>`
+  ${detail?'#extension GL_OES_standard_derivatives : enable':''}
+  precision ${detail?'highp':'mediump'} float;
+  uniform vec4 keyLight;
+  uniform vec2 climate;
   varying mediump vec3 paint, n, view;
   ${finishFragment}
+  ${detail?'uniform float smoothOnly;'+reliefFragment:''}
   uniform float ink;
   uniform vec3 tint;
   ${sun?.fragment||''}
   ${sun?'varying mediump float cut;'+sightFragment:''}
   ${sun?'uniform vec3 mist; uniform float haze,clipFloor;':''}
   void main() {
+    vec3 N=n*inversesqrt(max(dot(n,n),.00001)), V=normalize(view);
+    if (dot(N,V)<0.) N=-N;
+    float cavity=1.,roughness=.54;
+    vec3 shape=N;
+    ${detail?'if(smoothOnly<.5)N=reliefNormal(N,cavity,roughness);':''}
     ${sun?'if(sunlight.z<clipFloor) discard; reveal(cut);':''}
     if (ink>0.5) { gl_FragColor=vec4(.105,.091,.168,1.); return; }
-    vec3 N=normalize(n), V=normalize(view);
-    if (dot(N,V)<0.) N=-N;
-    float key=dot(N,vec3(-.50,.8124,.30));
+    float key=dot(N,keyLight.xyz);
     // The portraits have an inked seam at a turned cheek or overlapping
     // petal. Bake the soft transition into the normal response, including
     // instanced animals and plants that have no second silhouette pass.
     float light=.41*smoothstep(-.185,.186,key)+.59*max(0.,key);
-    float facing=clamp(dot(N,V),0.,1.);
-    vec3 H=vec3(-.5,.8124,.3)+V;
+    float facing=clamp(dot(shape,V),0.,1.);
+    vec3 H=keyLight.xyz+V;
     H*=inversesqrt(max(dot(H,H),.001));
-    float spec=max(0.,dot(N,H));
+    float spec=clamp(dot(N,H),0.,1.);
     float rim=pow(1.-facing,3.);
     vec3 colour;
     if(grain.z>.5) {
-      colour=portraitLight(N,V,key,spec,facing,rim);
+      colour=portraitLight(N,V,key,spec,facing,rim,roughness)*cavity;
     } else {
     // Buildings and landscape retain the district's illustrated lighting.
     float gold=smoothstep(.15,.44,paint.r-paint.b)*smoothstep(.41,.64,paint.g);
@@ -130,15 +140,32 @@ const fragment=sun=>`
     vec3 peak=max(colour-.891,vec3(0.));
     vec3 span=vec3(.162,.151,.139);
     colour=min(colour,vec3(.891))+span*peak/(peak+span);
-    float contour=grain.z>.5?.233*rim+.182*(1.-smoothstep(.035,.24,facing)):
+    float contour=grain.z>.5?.132*rim+.121*(1.-smoothstep(.02,.21,facing)):
       .44*rim+.34*(1.-smoothstep(.067,.39,facing));
     colour=mix(colour,vec3(.111,.075,.169),contour);
     vec3 lit=colour*tint;
     ${sun?`
-      float shade=shadeAt(.00185+.0024*(1.-max(key,0.)));
-      lit*=1.-shade*vec3(.197,.168,.092);
+      float shade=shadeAt(.00085+.0021*(1.-max(key,0.)));
+      lit*=1.-shade*vec3(.274,.232,.158);
       vec3 nearby=lanternLight();
       lit+=nearby*(.134+.64*paint)*(.87+.16*max(0.,N.y));
+      // Luminous parts are behind the glass or mounted on the sign. Lift
+      // those surfaces after the daylight shadows but before the haze, so
+      // the same windows and headlights appear in the water reflection.
+      if(grain.z>31.5){
+        float power=smoothstep(.078,.53,climate.y+.143*climate.x);
+        float tag=floor(grain.z+.5);
+        if(tag==50.){
+          vec2 room=grain.xy+clamp(V.xy,vec2(-.56),vec2(.56))*.043;
+          float blind=smoothstep(.12,.27,abs(fract(room.y*9.83)-.5));
+          float post=smoothstep(.023,.068,abs(fract(room.x*3.19)-.5));
+          vec3 interior=vec3(1.,.646,.284)*(.801+.124*blind)*(.826+.174*post);
+          lit=mix(lit,interior+.178*lit,power*(.378+.397*facing));
+        }else{
+          vec3 source=tag==47.?paint*1.089:tag==42.?vec3(1.,.953,.819):vec3(.751,.936,1.);
+          lit=mix(lit,max(lit,source),power*.946);
+        }
+      }
       float fog=smoothstep(haze+.5,haze+25.,length(view));
       lit=mix(lit,mist,fog*.93);
     `:''}
@@ -149,17 +176,41 @@ const fragment=sun=>`
 // Internal details (fingers, eyes, seams) never receive a second black border.
 // Only bit 1 is borrowed, leaving bit 0 for the moving ground shadows.
 export class Painter {
-  constructor(gl,sun=null) {
+  constructor(gl,sun=null,relief=true) {
     this.gl=gl; this.sun=sun;
-    this.p=program(gl,vertex(sun),fragment(sun),['position','normal','colour','origin','turn','stepX','stepY','stepZ']);
+    const compile=detail=>program(gl,vertex(sun,detail),fragment(sun,detail),
+      ['position','normal','colour','origin','turn','stepX','stepY','stepZ']);
+    // Relief is optional on WebGL 1. Keep a derivative-free painter for
+    // older GPUs and drivers with small per-fragment instruction budgets.
+    if(relief&&gl.getExtension('OES_standard_derivatives')&&gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision){
+      try{this.p=compile(true);}catch{ /* use the lightweight pass below */ }
+    }
+    this.p??=compile(false);
     this.stencil=gl.getContextAttributes().stencil;
-    this.u=uniforms(gl,this.p,'eye right up forward focal outline ink tint parallelView sunGrid canopy softness mist haze clipFloor lamps lampGrid leadWindow otherWindow');
+    this.u=uniforms(gl,this.p,'eye right up forward focal outline ink tint parallelView keyLight climate craft smoothOnly sunGrid sunSlope canopy softness mist haze clipFloor lamps lampGrid leadWindow otherWindow');
   }
   begin(cam,tint) {
     const {gl,u}=this;
     gl.useProgram(this.p);
     viewpoint(gl,u,cam);
     gl.uniform3fv(u.tint,tint);
+    bindRelief(gl,u);
+    // Skip the fine normal map for the lower-resolution mirror and as
+    // soon as adaptive quality steps down, even during an existing scene.
+    // A uniform branch keeps the derivative calculation coherent.
+    gl.uniform1f(u.smoothOnly,this.sun?.detail===false||cam.reflectionPlane!=null?1:0);
+    const sky=this.sun?.light;
+    if(sky){
+      const [x,y,z]=sky.sunRay;
+      const blend=Math.min(1,y*3.2);
+      const a=x*blend,b=y*blend+1-blend,c=z*blend;
+      const k=1/Math.hypot(a,b,c);
+      gl.uniform4f(u.keyLight,a*k,b*k,c*k,sky.direct);
+      gl.uniform2f(u.climate,sky.wet,sky.night);
+    }else{
+      gl.uniform4f(u.keyLight,-.50,.8124,.30,1);
+      gl.uniform2f(u.climate,0,0);
+    }
     gl.uniform1f(u.parallelView,cam.parallelView?1:0);
     gl.uniform2f(u.outline,0,0);
     gl.uniform1f(u.ink,0);

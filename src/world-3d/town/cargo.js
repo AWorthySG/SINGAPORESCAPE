@@ -3,6 +3,7 @@ import { leaves, flower } from '../../preview-3d/models/headwear.js';
 import { speciality } from './streetVendors.js';
 import { keepsake } from './keepsakes.js';
 import { shade } from '../creatures/shapes.js';
+import { finish,surface } from '../../preview-3d/surfaces.js';
 
 const scarlet=0xd93d31,leaf=0x608f35,sea=0x20789b,clay=0xb25b3e,reed=0xd99548,white=0xfff7e6;
 export function woven(m,r=.265) {
@@ -70,7 +71,14 @@ function parcels(m,k,trim) {
       for (let i=0;i<2;i++) for (const d of sides)
         m.block(d*.127-(i?.041:0),-.056+.12*i,0,.243,.111,.213,i?scarlet:clay,.013);
     } else {
-      m.block(0,0,0,.536,.153,.241,reed,.012);
+      surface(m,finish.wood,()=>m.block(0,0,0,.536,.153,.241,reed,.012));
+      if(k==='beam'&&!m.coarse)for(const d of sides){
+        m.group(d*.268,0,0,d*Math.PI*.5,()=>{
+          for(let j=0;j<3;j++)loop(m,.021,-.004,.001,.027+j*.021,.013+j*.014,
+            .003,j===1?0xbb7235:0xf2c06e,12);
+        });
+        m.rod(.184*d,-.059,.123,.244*d,-.059,.123,.005,0xbb7235,5);
+      }
       for (let i=-3;i<=3;i++) m.box(i*.062,.037,.126,.009,i%2?.058:.079,.012,brass);
       if (k==='stool') for (const d of sides) for (const f of sides)
         m.rod(.176*d,-.064,.081*f,d*.211,-.311,.106*f,.022,leather,5);

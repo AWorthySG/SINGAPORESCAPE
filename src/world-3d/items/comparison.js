@@ -25,7 +25,7 @@ function specimen(row){
   for(let i=0;i<vertices.length;i+=9)for(let j=0;j<3;j++){
     vertices[i+j]=(vertices[i+j]-centre[j])/size;
   }
-  return vertices.slice();
+  return scratch.copy();
 }
 function stand(m,x,r,q,i){
   const tint=pigment(QUALITY[q]?.color,i?jade:0x476da5);

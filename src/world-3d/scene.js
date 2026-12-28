@@ -1,3 +1,4 @@
+import { contactLight } from '../preview-3d/contactLight.js';
 import { fitting } from './fitting.js';
 import { canDisplayItem } from './replica.js';
 import { collected,noteGathering } from './gathered.js';
@@ -12,6 +13,7 @@ import { motionOK } from '../render/juice.js';
 import { Mesh } from '../preview-3d/mesh.js';
 import { Painter, bindMesh } from '../preview-3d/paint.js';
 import { Horizon, skyPaint } from './horizon.js';
+import { daylight } from './daylight.js';
 import { Sun } from './sun.js';
 import { IslandView } from './view.js';
 import { Instances, Shadows } from './instances.js';
@@ -33,22 +35,6 @@ import { arenaLayer } from './arena.js';
 import { Portrait, stage } from './portrait.js';
 import { Overlay } from './overlay.js';
 
-function sunlight(game,clock,weather) {
-  const day=game.daylightFactor();
-  const night=1-day;
-  const wet=weather.wet||0;
-  const sunset=Math.sin(day*Math.PI);
-  const dim=wet*.089;
-  const tint=[1-.333*night+.04*sunset-dim,1-.302*night-.055*sunset-dim,1-.127*night-.09*sunset-dim];
-  const phase=game.dayPhase()*Math.PI*2,moon=night>.51;
-  const az=phase+(moon?Math.PI:0)-.526;
-  const height=.047+Math.abs(Math.cos(phase))*.288;
-  const scale=1/Math.hypot(1,height);
-  const sunRay=[-Math.sin(az)*scale,height*scale,-Math.cos(az)*scale,moon?.19:1];
-  return {clock,night,tint,wet,sunRay,mist:[.166+.501*day+.16*sunset,.279+.571*day,.45+.52*day],
-    actor:tint.map(c=>.27+.73*c)};
-}
-
 export class WorldScene {
   constructor(renderer,changed) {
     this.game=renderer.game;
@@ -67,7 +53,7 @@ export class WorldScene {
       this.sun=new Sun(gl);
       this.lamps=this.sun.lanterns;
       this.horizon=new Horizon(gl);
-      this.painter=new Painter(gl,this.sun);
+      this.painter=new Painter(gl,this.sun,!this.game.lowFx&&!this.game.desktopEco);
       this.reflection=new Reflection(gl);
       this.surface=new Surfaces(gl,this.sun,this.reflection);
       this.ground=new Ground(renderer,this.surface);
@@ -159,7 +145,7 @@ export class WorldScene {
     // its muzzle directly from the rig and never consumes that frame queue.
     if (r._shotHands) r._shotHands.shots.length=0;
     r.weather.update(game,dt);
-    this.light=sunlight(game,this.calm?0:this.clock,r.weather.state);
+    this.light=daylight(game.dayPhase(),game.daylightFactor(),this.calm?0:this.clock,r.weather.state.wet);
     view.update(dt);
     this.resize();
     const {radius,x,z}=view;
@@ -205,12 +191,13 @@ export class WorldScene {
     shadows.draw(view);
     marks.draw(view);
     this.instances.draw(view,this.light.tint);
-    surface.start(view,this.light);
+    surface.start(view,this.light,true);
     art.draw();
     if(figures.count){
       bindMesh(gl,this.stream);
       this.painter.draw(view,0,figures.count,game.lowFx?0:Math.min(2.15,1.19+5.1/view.distance),this.light.actor);
     }
+    contactLight(gl,view,this.stream,figures.count,this);
     this.foreground.forEach((m,cut)=>this.batch(m,0,this.light.actor,cut));
     this.batch(mesh,0,[1,1,1]);
     marks.draw(view,marks.glass);

@@ -1,6 +1,8 @@
 // Back and side construction of the crowns. Heights and depths match the
 // elliptical profiles in headwear.js. Every piece turns with its wearer.
 import { badge, bead, brass, gold, gleam, ink, leather, pearl, sides, silver, stroke, tau } from './figure.js';
+import { sheet,piping,tint } from '../modelling.js';
+import { finish,surface } from '../surfaces.js';
 
 function nape(m,id,hat,shade,shell,rim) {
   const samurai=hat==='kabuto',solid=hat==='helm',horned=hat==='horns';
@@ -103,7 +105,7 @@ function sportsCap(m,hat,dark,cloth,edge) {
   }
   if(!brim&&!green)return;
   const c=brim?leather:green?0x485725:dark;
-  m.lathe([[1.368,.383,.348,c],[1.38,.38,.347,brim?0xce7d35:c],
+  if(!green)m.lathe([[1.368,.383,.348,c],[1.38,.38,.347,brim?0xce7d35:c],
     [1.392,.369,.34,c],[1.447,.351,.317,brim?gold:edge],[1.457,.344,.311]],24,true);
   for(let i=-3;i<=3;i++){
     const a=Math.PI+i*.47;
@@ -113,6 +115,15 @@ function sportsCap(m,hat,dark,cloth,edge) {
     });
   }
   if(brim) {
+    if(!m.coarse)surface(m,finish.metal,()=>{
+      for(const d of sides)for(const a of [.476,.905,1.289]){
+        m.group(Math.sin(a)*.368*d,1.412,Math.cos(a)*.34,d*a,()=>{
+          m.ellipsoid(0,0,0,.025,.029,.011,brass,10,5);
+          m.ellipsoid(0,0,.006,.017,.019,.011,gold,10,5);
+          bead(m,0,0,.015,.009,0x32bab1);
+        },1,-.31);
+      }
+    });
     m.block(.325,1.411,-.149,.055,.096,.123,gold,.019);
     m.block(.344,1.411,-.158,.042,.061,.071,leather,.012);
   }
@@ -130,6 +141,33 @@ export function stetson(m) {
   const c=[0x6a2f22,0x713429,0xf2b457,0xa6502d];
   for(let i=0;i<36;i++)for(let j=0;j<4;j++)
     m.quad(brim(i,j),brim(i+1,j),brim(i+1,j+1),brim(i,j+1),c[j]);
+  if(!m.coarse){
+    // A blocked felt crown pinched in at the front and hollowed across
+    // the top. The valleys end above the headband, following its ellipse.
+    const rows=[[.379,.346,1.357],[.355,.329,1.459],[.344,.303,1.541],
+      [.324,.281,1.597],[.278,.248,1.624],[.196,.212,1.594],
+      [.129,.174,1.519],[.036,.083,1.499],[.001,.001,1.497]];
+    const crown=(u,v)=>{
+      const a=u*tau,s=Math.sin(a),f=Math.cos(a);
+      const j=v*(rows.length-1),i=Math.min(rows.length-2,Math.floor(j));
+      const [w,l,y]=rows[i].map((x,k)=>x+(rows[i+1][k]-x)*(j-i));
+      const press=.21*Math.exp(-6*(Math.abs(s)-.602)**2)*Math.max(f,0)**1.7;
+      const t=Math.sin(v*Math.PI);
+      return [s*w*(1-press*t),y+t*(.041*s*s-.023*f),f*l*(1-t*press)];
+    };
+    sheet(m,crown,36,12,(u,v)=>tint(0xbe6235,.87+.184*Math.sin(4.6*v)+.061*Math.sin(18.85*u)));
+    for(const h of [1.382,1.441])piping(m,t=>[Math.sin(t*tau)*(h<1.4?.381:.36),h,
+      Math.cos(t*tau)*(h<1.4?.35:.331)],36,.0064,h<1.4?0xeea65b:0xffcb76,5);
+    for(let i=0;i<54;i++){
+      const seam=t=>{
+        const j=36*(i+t*.61)/54;
+        const a=brim(j,3),b=brim(j,4);
+        return a.map((c,k)=>c*.834+b[k]*.166+(k===1?.002:0));
+      };
+      m.rod(...seam(0),...seam(1),.0033,0xfdd187,4);
+    }
+    return;
+  }
   // The crown is pinched lengthwise instead of rounded like a helmet.
   m.lathe([[1.359,.379,.345,0x8f4226],[1.432,.348,.322,0xa84f28],
     [1.562,.277,.278,0xc7743a],[1.598,.227,.23,0xa85327],

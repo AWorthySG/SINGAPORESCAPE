@@ -1,4 +1,5 @@
 import { sightFragment, sightUniforms } from '../preview-3d/sight.js';
+import { bindRelief, grainSample } from '../preview-3d/relief.js';
 import { sampleVertex, sampleFragment } from './sun.js';
 import { program, uniforms, viewpoint, bindMesh } from '../preview-3d/paint.js';
 
@@ -25,11 +26,17 @@ const vertex=`
     skim=1.-clamp(-normalize(p).y,0.,1.);
     depth=d;
   }`;
-const fragment=`
+const fragment=fine=>`
   precision highp float;
   ${sampleFragment}
   ${sightFragment}
+  ${fine?grainSample:`
+    const float relief=0.;
+    vec4 microSample(float kind,vec2 p) {return vec4(.5);}
+  `}
   uniform sampler2D page;
+  ${fine?'uniform float relief;':''}
+  uniform float illustration;
   uniform vec3 tint,mist;
   uniform float clock,haze,wet;
   varying mediump vec3 uv,paint;
@@ -56,12 +63,23 @@ const fragment=`
     glow*=glow; glow*=glow; glow*=glow;
     return (.36*glow+.64*glow*glow*glow*glow)*sunRay.w;
   }
+  // Ripples are tied to a patch of water, with a separate impact time
+  // for each droplet. They stop with the weather and reduced motion.
+  vec2 rainRing(vec2 point) {
+    vec2 cell=floor(point),q=fract(point)-.5;
+    vec2 seed=fract(cell*vec2(.1733,.3141)+cell.yx*vec2(.467,.241));
+    float phase=fract(1.67*clock+dot(seed,vec2(3.092,4.177)));
+    q+=.24*(seed-.5);
+    float r=length(q);
+    float band=r-.343*phase;
+    return q*(1.-smoothstep(.0,.051,abs(band)))*cos(band*68.)*(1.-phase)*6.;
+  }
   void main() {
     vec4 tex=texture2D(page,uv.xy);
     if (tex.a<.36) discard;
-    if(uv.z< -1.5)reveal(-uv.z-1.);
+    if(illustration>.5&&uv.z< -1.5)reveal(-uv.z-1.);
     vec3 lit=tex.rgb*paint*tint;
-    float water=uv.z;
+    float water=illustration>.5?0.:uv.z;
     float detail=1.-smoothstep(10.,36.,depth);
     float shadow=shadeAt(.0008);
     if (water>0.) {
@@ -74,30 +92,69 @@ const fragment=`
       float foam=smoothstep(.745,.808,shore+tide)*(1.-smoothstep(.84,.921,shore+tide));
       float edge=smoothstep(.882,.988,shore+.049*a);
       vec2 wave=vec2(.61*c+.39*b,.68*a+.32*b)*(.43+.57*detail);
-      float fresnel=.217+.468*skim*skim;
+      // Crossing swell carries short wind waves. Use the same normal for
+      // the moving reflection, the sun path and grazing-angle reflectance.
+      if(relief>.5&&detail>.04){
+        vec2 r0=microSample(31.,world*.548+clock*vec2(.037,-.048)).rg-.5;
+        vec2 r1=microSample(31.,world.yx*1.43+clock*vec2(-.089,.063)).gr-.5;
+        wave+=detail*(1.+wet*.91)*(r0*1.76+r1*.896);
+        if(wet>.08)wave+=wet*detail*.76*rainRing(world*2.37);
+      }
+      float glance=clamp(1.-dot(-normalize(incident),normalize(vec3(wave.x*.126,1.,wave.y*.126))),0.,1.);
+      float fresnel=.186+.184*glance+.571*glance*glance*glance*glance*glance;
       vec3 env=imageOf(wave*vec2(.006,.013));
       // Warm shafts travel independently of the foam at the shoreline.
       float caustic=1.-smoothstep(.018,.173,abs(c-.4*a+.35*b));
-      lit+=tint*(vec3(.012,.035,.046)*a+vec3(.041,.071,.058)*caustic*shore*detail);
-      lit=mix(lit,vec3(.31,.81,.74)*tint,shore*.331);
+      float lens=1.-smoothstep(.007,.155,abs(b*.77-c*.536+a*.49));
+      float caustics=caustic*.67+lens*.43+caustic*lens*.84;
+      vec3 sand=tint*vec3(.697,.806,.549);
+      float bed=smoothstep(.33,1.,shore+.038*c);
+      lit=mix(lit,lit*vec3(.71,.827,.887),1.-shore);
+      lit=mix(lit,vec3(.253,.781,.703)*tint,shore*.381);
+      lit=mix(lit,sand,.391*bed);
+      lit+=tint*(vec3(.012,.035,.046)*a+vec3(.091,.151,.127)*caustics*shore*detail*(1.-wet*.79));
       lit=mix(lit,env,fresnel*(1.-shore*.169));
       lit+=vec3(1.,.929,.761)*(.136*sparkle*detail+.423*highlight(wave*.115))*(1.-wet*.783);
-      lit=mix(lit,vec3(.882,.994,.938)*tint,.382*edge+.371*foam*(.75+.25*a));
-    } else if(wet>.02&&water<0.) {
-      // Broken puddles. Wood darkens with the rain and compacted paths
-      // retain less standing water than the town squares.
-      float gain=water< -2.5?.51:water< -1.5?.69:1.;
-      float a=sin(world.y*3.17+sin(world.x*1.83));
-      float b=cos(world.x*4.81-world.y*.971);
-      float c=sin(world.x*16.43+world.y*3.584+clock*2.);
-      float pools=smoothstep(.21,1.32,a+b+.112*c+wet*.66);
-      vec2 ripple=vec2(.002*a,.0038*c)*detail;
-      vec3 env=imageOf(ripple);
-      lit*=1.-.128*wet;
-      lit=mix(lit,env,wet*gain*(.046+(.188+.346*skim)*pools));
-      lit+=.147*wet*gain*skim*pools*vec3(.83,.95,1.)*highlight(ripple*11.);
+      float flecks=smoothstep(-.42,.83,a+b+.54*c);
+      lit=mix(lit,vec3(.882,.994,.938)*tint,.311*edge+.539*foam*(.34+.66*flecks));
+    } else if(water< -5.5) {
+      float f=clamp(-water-6.,0.,1.);
+      float run=sin(4.3*world.x+5.2*world.y+.81*clock);
+      float toe=smoothstep(.044,.79,f);
+      float w=.65+.125*sin(2.1*clock+world.x*1.4+world.y*2.7)+.052*run;
+      float lip=1.-smoothstep(.005,.094,abs(w-f));
+      lit=mix(lit,tint*vec3(.453,.367,.261),toe*.673);
+      lit=mix(lit,tint*vec3(.923,.982,.94),lip*detail*(.221+.114*run));
+      if(relief>.5)lit*=.891+.202*microSample(0.,world*1.7).b;
+    } else if(water<0.) {
+      float paved=step(-3.5,water);
+      if(relief>.5&&detail>.03){
+        // Height variation on the original paving, boards and earth.
+        float kind=water< -4.5?28.:water< -3.5?0.:water< -2.5?12.:water< -1.5?22.:17.;
+        vec2 scale=kind==22.?vec2(2.32,.82):kind==28.?vec2(1.51):vec2(1.096);
+        vec4 grain=microSample(kind,world*scale);
+        vec2 slope=grain.rg-.5;
+        float ridge=dot(slope,sunRay.xz)*sunRay.w;
+        float cavity=(grain.b-.5)*(kind==28.?.273:.394);
+        lit*=1.+detail*(cavity+.348*ridge);
+        lit+=tint*detail*max(ridge,0.)*.054;
+      }
+      if(wet>.02&&paved>.5) {
+        // Wood and compacted paths hold less water than town squares.
+        float gain=water< -2.5?.51:water< -1.5?.69:1.;
+        float a=sin(world.y*3.17+sin(world.x*1.83));
+        float b=cos(world.x*4.81-world.y*.971);
+        float c=sin(world.x*16.43+world.y*3.584+clock*2.);
+        float pools=smoothstep(.21,1.32,a+b+.112*c+wet*.66);
+        vec2 ripple=vec2(.002*a,.0038*c)*detail;
+        if(relief>.5&&pools>.01)ripple+=.018*detail*wet*rainRing(world*2.597);
+        vec3 env=imageOf(ripple);
+        lit*=1.-.128*wet;
+        lit=mix(lit,env,wet*gain*(.046+(.188+.346*skim)*pools));
+        lit+=.147*wet*gain*skim*pools*vec3(.83,.95,1.)*highlight(ripple*11.);
+      }else if(paved<.5)lit*=1.-wet*.119;
     }
-    lit*=1.-shadow*vec3(.278,.231,.147);
+    lit*=1.-shadow*vec3(.298,.259,.18);
     lit+=lanternLight()*(.255+.71*tex.rgb)*(water > 0. ? .64 : 1.);
     float fog=smoothstep(haze+.5,haze+25.,depth);
     gl_FragColor=vec4(mix(lit,mist,fog*.93),1.);
@@ -110,15 +167,23 @@ export class Surfaces {
     // Older mobile WebGL 1 drivers only support mediump for fragments.
     const highp=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision;
     const shader=s=>highp?s:s.replaceAll('highp','mediump');
-    this.p=program(gl,shader(vertex),shader(fragment));
-    this.u=uniforms(gl,this.p,'eye right up forward focal page clock tint mist haze wet sunGrid canopy softness mirror reflectMap sunRay lamps lampGrid leadWindow otherWindow');
+    // A small fragment budget should cost ripples and surface grain only.
+    // Keep terrain, the sun and illustrated props on the basic shader.
+    if(highp){
+      try{this.p=program(gl,vertex,fragment(true));}catch{ /* try the smaller shader */ }
+    }
+    this.p??=program(gl,shader(vertex),shader(fragment(false)));
+    this.u=uniforms(gl,this.p,'eye right up forward focal page craft relief illustration clock tint mist haze wet sunGrid sunSlope canopy softness mirror reflectMap sunRay lamps lampGrid leadWindow otherWindow');
     this.stream=gl.createBuffer();
   }
-  start(view,light) {
+  start(view,light,illustration=false) {
     const {gl,u}=this;
     gl.useProgram(this.p);
     viewpoint(gl,u,view);
     this.sun.bind(u,view);
+    bindRelief(gl,u);
+    gl.uniform1f(u.relief,this.sun.detail?1:0);
+    gl.uniform1f(u.illustration,illustration?1:0);
     sightUniforms(gl,u,view);
     this.reflection.bind(u);
     gl.uniform4fv(u.sunRay,light.sunRay);

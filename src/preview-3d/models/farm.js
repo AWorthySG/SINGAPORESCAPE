@@ -1,4 +1,6 @@
 import {sides,gold,leather,pearl,ink,skin,bead,rigid} from './figure.js';
+import {finish,surface} from '../surfaces.js';
+import {sheet,piping} from '../modelling.js';
 
 const summer=0xffedc4,tan=0xf6c993;
 function cover(m,d,c){
@@ -77,10 +79,22 @@ export function snout(m,fur,mane,natural){
       [d*.195,.179,.287,.017,mane],[d*.21,.182,.261,.003,mane]],7);
   }
   m.ellipsoid(0,-.104,.374,.195,.141,.084,0xbf5d47,14,8);
-  m.ellipsoid(0,-.079,.414,.178,.13,.097,0xff8367,14,8);
-  for(const d of sides){
-    m.ellipsoid(.069*d,-.087,.499,.031,.052,.017,0x672436,9,6);
-    if(!m.coarse)m.ellipsoid(.068*d,-.118,.514,.014,.012,.007,0xac483d,7,4);
-  }
-  m.ellipsoid(-.038,.016,.466,.049,.014,.01,0xffd9bc,9,5);
+  surface(m,finish.skin,()=>m.ellipsoid(0,-.079,.414,.178,.13,.097,0xf68a72,18,9));
+  surface(m,finish.wet,()=>{
+    for(const d of sides){
+      if(m.coarse){m.ellipsoid(.069*d,-.087,.499,.031,.052,.017,0x672436,9,6);continue;}
+      const nostril=(u,v)=>{
+        const a=u*Math.PI*2,r=.57+.57*v;
+        const x=d*(.067+.033*r*Math.cos(a)+.006*Math.sin(a)),y=-.087+.052*r*Math.sin(a);
+        return [x,y,.516-.017*v+.014*Math.sin(v*Math.PI)-.21*x*x-1.37*(y+.083)**2];
+      };
+      sheet(m,nostril,16,5,(_,v)=>v<.37?0x86332d:v<.7?0xffb388:0xe66a59,d>0);
+      m.ellipsoid(.067*d,-.087,.508,.027,.048,.009,0x4a1921,14,7);
+      for(let j=0;j<3;j++){
+        const h=-.126-.019*j;
+        piping(m,u=>[d*(.118+.067*u),h+.014*u,.479-.071*u-.012*j],5,
+          u=>.0027*(1-u*.951),0xffd8b0,5);
+      }
+    }
+  });
 }

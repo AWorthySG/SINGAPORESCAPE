@@ -1,4 +1,5 @@
 import {primary,mantle} from './primaries.js';
+import {casque,hornbillBeak} from './hornbill.js';
 import {vane} from './detail.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {eye,cheek,lock,shade,pearl,dark,rose,gold,sides} from './shapes.js';
@@ -154,7 +155,7 @@ export function bird(m,p) {
       }
       for(const d of sides){
         m.ellipsoid(d*.137,-.021,.112,.081,.106,.072,pearl,10,6);
-        eye(m,d*.114,.031,.173,.045,true);
+        eye(m,d*.114,.031,.173,.045,true,horn?0x975232:0x382d49);
         if(blue)m.ellipsoid(.181*d,-.04,.105,.036,.053,.057,0xee8135,8,5);
       }
       if(!m.coarse)for(const d of sides)m.group(.166*d,.052,.077,d*.943,()=>{
@@ -162,14 +163,17 @@ export function bird(m,p) {
           i%2?accent:c,shade(c,1.145),d*.312,.024);
       });
       if(horn)surface(m,finish.horn,()=>{
+        if(!m.coarse){
+          m.group(0,-.013,.132,0,()=>hornbillBeak(m,.039+.183*hit,false),.788);
+          m.group(0,-.023,.044,0,()=>casque(m,true),.642);
+          return;
+        }
         // The casque arches above the orange bill and stops short of the hook.
         m.curve([[0,-.027,.104,.083,0xffb632],[0,.004,.211,.101],[0,.009,.331,.074,0xf98524],
           [0,-.031,.457,.045,0xe66421],[0,-.11,.49,.004]],12);
         m.curve([[0,-.068,.146,.067,0xe56a18],[0,-.074,.237,.068],[0,-.077,.361,.038],[0,-.104,.451,.006]],10);
         m.curve([[0,.073,.136,.067,0xd63218],[0,.102,.218,.072,0xfb6719],
           [0,.132,.276,.048,gold],[0,.202,.287,.009]],10);
-        if(!m.coarse)for(const d of sides)
-          m.curve([[.075*d,-.056,.175,.01,dark],[.071*d,-.057,.247,.009],[.046*d,-.054,.375,.008],[.021*d,-.08,.472,.004]],5);
       });else{
         m.sweep([[0,-.027,.157,.065,dark],[0,-.016,.291,.05,0x465478],[0,-.046,.483,.004]],9);
         m.sweep([[0,-.071,.157,.041,0xe44d24],[0,-.075,.286,.031,dark],[0,-.046,.471,.004]],8);

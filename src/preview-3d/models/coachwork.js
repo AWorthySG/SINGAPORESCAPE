@@ -1,4 +1,6 @@
 import { bead, gold, gleam, ink, pearl, sides, silver, stroke } from './figure.js';
+import {sheet,piping} from '../modelling.js';
+import {surface,finish} from '../surfaces.js';
 
 const teal=0x0e846b, dim=0x183454, glass=0x346184, sky=0x75b5c3, silverBlue=0xb7d7e3;
 function plate(m,bus) {
@@ -98,8 +100,27 @@ export function fittings(m,bus) {
   for(const d of sides) {
     for(const side of sides){
       const center=(bus?.798:.634)*side;
-      const edge=i=>[.616*d,.211+.238*Math.sin(i*Math.PI/8),center+.24*Math.cos(i*Math.PI/8)];
-      for(let i=0;i<8;i++)m.rod(...edge(i),...edge(i+1),.017,dim,6);
+      const edge=(t,v=0)=>{
+        const a=t*Math.PI,h=Math.sin(a);
+        const r=.226+.082*v;
+        return [d*(.646+.029*Math.sin(v*Math.PI)-.055*v*v),
+          .202+h*r,center+Math.cos(a)*(r+.012)];
+      };
+      // Curved metal pressed over a deep rubber lip. Lower edges fold
+      // back to the sill, clear of the swept volume of the steering tyre.
+      const shade=bus?0x5f972e:0x086356;
+      const paint=bus?0x92ce39:0x09956d;
+      sheet(m,edge,16,4,(_,v)=>v===0?dim:v===.25?shade:paint,d<0);
+      sheet(m,(t,v)=>{const p=edge(t);p[0]-=d*.065*v;return p;},16,1,dim,d>0);
+      surface(m,finish.matte,()=>piping(m,t=>edge(t,.027),16,.011,0x162637,6));
+    }
+    if(!bus){
+      m.curve([[.591*d,.616,.373,.012,dim],[.571*d,.848,.191,.017],
+        [.541*d,1.027,-.013,.014],[.513*d,1.134,-.288,.008]],7);
+      m.rod(.609*d,.471,-.326,.607*d,.308,-.293,.006,dim,5);
+      m.rod(.605*d,.601,-.332,.612*d,.473,-.326,.006,dim,5);
+      m.block(.61*d,.252,.003,.041,.041,.756,0x163243,.016);
+      m.rod(.628*d,.27,-.339,.628*d,.27,.34,.008,silver,6);
     }
   }
 }

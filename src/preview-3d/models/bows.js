@@ -2,6 +2,7 @@
 // yaw as the riser to place the drawing hand even during a tilted volley.
 import {gold,leather,pearl,silver,sides,rigid,bead} from './figure.js';
 import {inlay,petal,binding} from './etching.js';
+import {piping,sheet} from '../modelling.js';
 
 const shortwood={c:0xad592c,shadow:leather,edge:gold,shine:0xd48941,gem:0xf6db7b,rank:1,mark:'leaf'};
 const yew={...shortwood,c:0x79472d,shine:0xcd7e45,gem:0x22b5bc,mark:'wings'};
@@ -36,6 +37,27 @@ function limb(m,d,tension,p,long) {
   const w=long?.038:.033;
   m.curve([[0,d*.214,.012,w,p.c],[...mid,w*.904,p.c],[...elbow,w*.73,p.edge],
     [...tip,.021,p.shadow],[...end,.011]],8);
+  if(!m.coarse){
+    // Visible laminations use the moving limb control points, so there
+    // is no detached ornament or rigid strip as the string is drawn.
+    const arc=[[0,d*.214,.012],mid,elbow,tip],span=(u,v)=>{
+      const i=Math.min(2,Math.floor(u*3)),a=3*u-i;
+      const at=k=>arc[Math.max(0,Math.min(3,k))];
+      const [x,y,z]=arc[i].map((p,k)=>{
+        const q=arc[i+1][k],dy=(q-at(i-1)[k])*.5,dz=(at(i+2)[k]-p)*.5;
+        return p+(q-p)*a*a*(3-2*a)+a*(1-a)*(dy*(1-a)-dz*a);
+      });
+      const r=w*(1.141-.488*u),s=2*v-1;
+      return [x+s*r*.901,y+d*.004*u,z+r*(.982-.295*s*s)];
+    };
+    sheet(m,span,15,4,(_,v)=>v===.5?p.shine:p.c,d>0);
+    for(const v of [0,1])piping(m,u=>span(u,v),15,u=>.005-.002*u,p.edge,5);
+    for(const u of [.073,.118,.733,.791,.852]){
+      const [x,y,z]=span(u,.5),r=w*(1.141-.488*u);
+      piping(m,t=>[x+Math.sin(t*6.283)*r,y+d*.168*r*Math.cos(6.283*t),
+        z+r*(Math.cos(t*6.283)-.932)],10,.0048,u<.2?leather:p.shadow,5);
+    }
+  }
   // A second strip of horn follows the arched back of each limb.
   m.curve([[0,d*.226,.044,.011,p.shine],[0,mid[1]+d*.013,mid[2]+w*.748,.009],
     [0,elbow[1]+d*.017,elbow[2]+w*.529,.006]],5);

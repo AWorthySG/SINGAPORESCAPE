@@ -1,16 +1,18 @@
 // Surface detail in object space. The reflected studio sky is intentionally
 // broad so it reads on hand-sized metal, even with a low sun or a small phone.
-// UVs come from each part's *local* mesh. No screen-space noise or texture IO.
+// UVs come from each part's local mesh. The optional relief pass uses
+// the same coordinates so grain follows the surface through a moving pose.
 export const finishVertex=`
   varying mediump vec3 grain;
   void unpackPaint(){
     if(colour.a<.5){
       paint=colour.rgb;
-      float id=floor(.5+255.*colour.a);
+      float tag=floor(.5+255.*colour.a);
+      float id=mod(tag,32.);
       vec2 uv=vec2(position.x+.547*position.z,position.y-.379*position.z);
       if(id==19.||id==20.||id==28.||id==30.)uv=position.xz;
       else if(id==18.||(id>=21.&&id<=23.)||id==27.)uv=vec2(position.x+.89*position.z,position.y);
-      grain=vec3(uv,id);
+      grain=vec3(uv,tag);
     }else{
       vec3 code=floor(colour.rgb*.5+.0625);
       paint=colour.rgb-2.*code;
@@ -20,25 +22,41 @@ export const finishVertex=`
 `;
 export const finishFragment=`
   varying mediump vec3 grain;
-  vec3 portraitLight(vec3 N,vec3 V,float key,float spec,float facing,float rim){
-    float kind=grain.z;
+  // A normalised GGX highlight. Bound the peak in sRGB so a moving metal
+  // edge reads as a highlight even when the sun covers less than a pixel.
+  float distribution(float cosine,float roughness){
+    float a=max(.036,roughness*roughness);
+    float width=a*a;
+    float c=cosine*cosine;
+    float lobe=width/(max(0.,1.-c)+c*width);
+    return lobe*lobe;
+  }
+  vec3 portraitLight(vec3 N,vec3 V,float key,float spec,float facing,float rim,float rough){
+    float kind=mod(floor(grain.z+.5),32.);
+    float wet=climate.x*smoothstep(-.26,.82,N.y);
+    float direct=keyLight.w;
+    float skyLight=1.-.46*climate.y;
+    float sheet=wet*step(16.5,kind);
+    rough=mix(rough,.192,.72*sheet);
     float front=smoothstep(-.49,.95,key);
     float lift=max(0.,N.y), bounce=max(0.,-N.y);
     float velvet=(1.-facing)*(1.-facing);
-    float soft=pow(spec,13.);
-    float hard=soft*soft*soft*soft;
-    float kick=smoothstep(.27,1.,dot(N,vec3(.61,.48,-.63)));
+    float soft=pow(spec,8.+9.*(1.-rough))*(.16+.84*direct);
+    float hard=mix(pow(spec,58.),distribution(spec,.17+.68*rough),.61)*direct;
+    float kick=smoothstep(.27,1.,dot(N,normalize(vec3(-keyLight.x,.45,-keyLight.z))));
     vec3 reflection=reflect(-V,N);
     float horizon=reflection.y+.12*reflection.x;
     float sky=smoothstep(-.21,.32,horizon);
-    float strip=1.-smoothstep(.018,.17,abs(horizon-.34-.08*reflection.z));
-    float gleam=1.-smoothstep(.04,.21,abs(reflection.x+.54*reflection.y-.52));
+    float strip=(1.-smoothstep(.016,.095+.23*rough,abs(horizon-.34-.08*reflection.z)))*skyLight;
+    float gleam=(1.-smoothstep(.029,.087+.31*rough,abs(reflection.x+.54*reflection.y-.52)))*skyLight;
     float warm=max(0.,.33-key*key*2.);
-    vec3 sun=vec3(1.,.909,.73);
+    vec3 sun=mix(vec3(1.,.928,.802),vec3(.59,.758,1.),smoothstep(.42,.82,climate.y));
     vec3 blue=vec3(.68,.842,1.);
-    vec3 base=paint*(vec3(.517,.556,.658)+blue*.121*lift+vec3(.528,.46,.342)*front+
-      vec3(.186,.092,.047)*bounce+.084*max(0.,key));
-    base+=blue*kick*(.103+.176*velvet)+sun*.057*rim;
+    vec3 open=vec3(.507,.54,.613)+blue*(.16*lift+.03)+vec3(.17,.106,.058)*bounce;
+    vec3 diffuse=mix(vec3(.212,.217,.238)+.103*lift,
+      sun*(.455*front+.137*max(0.,key)),direct);
+    vec3 base=paint*(open+diffuse);
+    base+=blue*kick*(.072+.174*velvet)*skyLight+sun*.039*rim;
     // Fade fine patterning beyond arm's length. Orthographic galleries
     // have a unit view vector. Distant crowds only need the broad shading.
     float closeup=1.-smoothstep(3.5,10.4,length(view));
@@ -58,7 +76,11 @@ export const finishFragment=`
         float band=abs(fract(.85*p.x-.69*p.y+.14*reflection.x)-.5);
         float streak=1.-smoothstep(.038,.095,band);
         base=base*mix(.72,.96,cloud)+blue*(.178*cloud+.127*velvet+.124*strip);
-        base+=blue*(.125*streak*detail+.084*gleam)+sun*(.106*soft+.466*hard);
+        base+=blue*(.077*streak*detail+.093*gleam)+sun*(.106*soft+.466*hard);
+        // Office panes have a darker interior behind the reflective glass.
+        // Keep their banding aligned with the facade as the camera moves.
+        float interior=smoothstep(.11,.28,abs(fract(p.y*2.4)-.5));
+        base*=.95+.082*interior;
       }else if(kind<19.5){
         // Rounded clay pan tiles with a staggered lap at the foot.
         float row=p.y*6.;
@@ -85,7 +107,9 @@ export const finishFragment=`
         base+=sun*(.071-.047*bark)*soft;
       }else if(kind<24.5){
         base*=1.+.055*wash+.047*detail*sin(p.x*74.+wash)*sin(86.*p.y);
+        float through=max(0.,-dot(V,keyLight.xyz));
         base+=paint*(.137*bounce+.082*warm+.044*velvet)+sun*(.057*soft+.033*hard);
+        base+=paint*vec3(.36,.422,.137)*through*through*direct*(.35+.65*abs(key));
       }else if(kind<25.5){
         float fault=sin(44.*p.y+13.*p.x+1.65*wash);
         base*=1.+.058*wash+detail*(.049*fault+.048*sin(118.*p.x)*sin(87.*p.y));
@@ -108,7 +132,8 @@ export const finishFragment=`
       }
     }else if(kind<1.5){
       // Skin. Warm light travels through the cheek beyond the terminator.
-      base+=paint*(vec3(.129,.054,.018)*warm+.046)+sun*(.056*soft+.021*hard);
+      float wrap=smoothstep(-.54,.04,key)*(1.-smoothstep(.04,.68,key));
+      base+=paint*(vec3(.153,.054,.014)*wrap*direct+.031)+sun*(.046*soft+.021*hard);
     }else if(kind<2.5){
       float weave=sin(221.*p.x+27.*p.y)*sin(206.*p.y-24.*p.x);
       base*=1.+.027*weave*closeup;
@@ -118,10 +143,12 @@ export const finishFragment=`
       base=base*(1.+.037*nap*closeup)+sun*(.131*soft+.076*hard+.03*rim);
     }else if(kind<4.5){
       // Distinct horizon, key softbox and return edge on polished metal.
-      vec3 mirror=mix(vec3(.317,.279,.314),vec3(.923,1.06,1.24),sky);
+      vec3 mirror=mix(vec3(.251,.258,.303),vec3(.932,1.052,1.224),sky);
       mirror+=vec3(.457,.238,.085)*smoothstep(.33,.83,-horizon);
-      base=base*.409+paint*mirror*.681;
-      base+=(paint*.48+vec3(.52))*(blue*(.278*strip+.103*gleam+.128*rim)+sun*(.182*soft+.673*hard));
+      float horizonBand=1.-smoothstep(.0,.076+.15*rough,abs(horizon+.138));
+      mirror*=1.-.26*horizonBand;
+      base=base*.346+paint*mirror*.735;
+      base+=(paint*.56+vec3(.44))*(blue*(.259*strip+.118*gleam+.172*rim)+sun*(.154*soft+.823*hard));
     }else if(kind<5.5){
       float growth=p.x*67.+2.4*sin(p.y*8.+p.x*9.)+.71*sin(p.x*23.+p.y*16.);
       base*=1.+(.062*sin(growth)+.027*sin(3.*growth))*closeup;
@@ -154,6 +181,10 @@ export const finishFragment=`
     }else if(kind<14.5){
       base+=paint*.073+sun*.018*soft;
     }
+    float fresnel=.039+.961*velvet*velvet*(1.-facing);
+    float coat=sheet*(.24+.76*rough);
+    base*=1.-.136*coat;
+    base+=coat*(blue*(fresnel*(.107+.376*sky)+.099*strip)+sun*(.161*soft+.361*hard));
     return base;
   }
 `;

@@ -71,8 +71,23 @@ function dot(m,x,y,a,b,c,z=.012) {
   const pt=i=>face(x+Math.cos(i*tau/16)*a,y+Math.sin(i*tau/16)*b,z);
   for (let i=0;i<16;i++) m.tri(face(x,y,z+.003),pt(i),pt(i+1),c);
 }
+// Apply blush on the pear-shaped face with a radial colour falloff. Equal
+// normals across the rings avoid hard sticker edges under raking light.
+function blush(m,side,hurt) {
+  const inks=hurt?[0xff6f5d,0xff7967,0xff9178,0xffae8e]:[0xff8792,0xff9294,0xffa294,0xffbe9f];
+  const emit=(r,i)=>{
+    const a=i*tau/24,t=r/3;
+    const x=side*.247+.091*t*Math.cos(a),y=.97+.071*t*Math.sin(a);
+    const [u,v,w]=face(x,y,.007+.008*(1-t*t));
+    m.vertex(u,v,w,x/.172,.21,w/.143,inks[r]);
+  };
+  for(let j=0;j<3;j++)for(let i=0;i<24;i++){
+    emit(j,i);emit(j+1,i);emit(j+1,i+1);
+    if(j){emit(j,i);emit(j+1,i+1);emit(j,i+1);}
+  }
+}
 function expression(m,hurt,brim,driver) {
-  m.lathe(shape,28,true,true);
+  m.lathe(shape,38,true,true);
   // Warmth where the little face meets the collar and the soft cast
   // shadow immediately below a hat. Leave the eyes and smile untouched.
   const v=m.data;
@@ -101,7 +116,7 @@ function expression(m,hurt,brim,driver) {
     if(driver){
       dot(m,d*.246,.964,.076,.068,ink);
       dot(m,d*.246,.966,.058,.051,fill,.017);
-    } else dot(m,d*.249,.97,.085,.067,fill);
+    } else blush(m,d,hurt);
     for (let i=-1;i<=1;i++) {
       const x=d*.245+i*.034;
       stroke(m,[face(x-.011,.952,.021),face(x+.013,.985,.021)],.0065,0xf86b88,4);

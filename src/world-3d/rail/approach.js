@@ -1,6 +1,6 @@
 import { letters } from '../city/letters.js';
 import { facing, courses, mix, windowLight } from '../../preview-3d/carpentry.js';
-import { finish as F, surface } from '../../preview-3d/surfaces.js';
+import { finish as F, illuminated, surface } from '../../preview-3d/surfaces.js';
 import { sides, steel, ink, cream, navy, white, slate, gold, stone, plank } from '../ports/masonry.js';
 
 const enamel=0x172b38, sun=0xffcd50, silver=0xb6cdd1;
@@ -74,9 +74,11 @@ function fascia(m,p) {
   for(let i=0;i<n;i++){
     const x=-.608+.277*(i+.5)/n;
     facing(m,x,1.081,.871,.271/n,.121,lines[i]);
-    if(!p.lod&&n===1&&p.sign?.badges?.[0])letters(m,x,1.081,.876,.248,.086,p.sign.badges[0].code,white);
+    if(!p.lod&&n===1&&p.sign?.badges?.[0])surface(m,illuminated.sign,
+      ()=>letters(m,x,1.081,.876,.248,.086,p.sign.badges[0].code,white));
   }
-  if(!p.lod&&p.sign?.name)letters(m,.146,1.081,.875,.888,.097,p.sign.name.toUpperCase(),white);
+  if(!p.lod&&p.sign?.name)surface(m,illuminated.sign,
+    ()=>letters(m,.146,1.081,.875,.888,.097,p.sign.name.toUpperCase(),white));
   else facing(m,.146,1.083,.875,.713,.038,white);
   if(!p.lod) {
     for(const d of sides){
@@ -84,7 +86,7 @@ function fascia(m,p) {
       // A backlit route map to one side of the entrance.
       if(p.has('lift')&&d===1||d===-1&&!p.has('lift'))continue;
       m.block(.598*d,.655,.449,.145,.31,.071,navy,.017);
-      facing(m,.598*d,.662,.49,.122,.265,cream);
+      surface(m,illuminated.sign,()=>facing(m,.598*d,.662,.49,.122,.265,cream));
       facing(m,.598*d,.766,.494,.115,.043,p.line);
       for(let j=0;j<3;j++)facing(m,.598*d,.703-j*.043,.494,.091,.013,j?steel:gold);
     }

@@ -1,5 +1,6 @@
 import { surface,finish as F } from '../../preview-3d/surfaces.js';
 import { mix } from '../../preview-3d/carpentry.js';
+import { piping, sheet } from '../../preview-3d/modelling.js';
 import { boulder,pebble } from '../../preview-3d/strata.js';
 import { point as quartz } from './minerals/crystals.js';
 import { tau,wood,jute,pearl,teak,gold,sides } from './details.js';
@@ -39,7 +40,8 @@ export function branching(m,x,y,z,a,size,c,lod,curled=false){
     surface(m,F.wet,()=>{
       for(let i=0;i<n;i++){
         const side=i%2===0?-1:1;
-        const dx=side*(.086+i*.044),h=.573-.029*i,v=(i%3-1)*.118;
+        const twist=Math.sin(i*3.848+size*3.14),warm=mix(c,0xffecbd,.22+.12*twist);
+        const dx=side*(.086+i*.044),h=.573-.029*i+.047*twist,v=(i%3-1)*.118;
         const stem=[[0,.004,0,.053,d],[dx*.377,.151,.247*v,.049,d],
           [dx*.824,.262,v,.038,c],[dx,h*.91,v*.566,.025,c],
           [dx+side*(curled?.062:.028),h+.021,v*.733,.018,l]];
@@ -49,6 +51,16 @@ export function branching(m,x,y,z,a,size,c,lod,curled=false){
         if(lod)continue;
         const tip=stem[stem.length-1];
         if(!curled)m.ellipsoid(tip[0],tip[1],tip[2],.026,.033,.026,l,6,4);
+        // Corallites grow off the older branch. Vary the direction around
+        // the parent, keeping the youngest tips lighter than the colony.
+        const [u0,y0,z0]=stem[2],[u1,y1,z1]=stem[3];
+        for(let j=0;j<7;j++){
+          const t=(j+.3)/7,a=2.4*j+i*3.854;
+          const x=u0+t*(u1-u0),y=y0+t*(y1-y0),z=z0+t*(z1-z0);
+          const r=.055-.014*t+.008*Math.cos(a*3);
+          m.sweep([[x,y,z,.015,c],[x+r*Math.sin(a),y+.028,z+r*Math.cos(a),.011,warm],
+            [x+1.03*r*Math.sin(a),y+.034,z+1.03*r*Math.cos(a),0,l]],4,true);
+        }
         for(let j=1;j<=3;j++){
           const k=j===2?1:2,s=(j===3?-1:1)*side;
           const [u,b,w]=stem[k],z=w+(j%2?.049:-.038),r=b+.079+.024*j;
@@ -92,8 +104,21 @@ export function seaGlass(m,gem,blue,lod){
     const light=blue?0x39d7ff:i%2?0x40dac2:0x86db39;
     const palette=[0x0b3640,base,light,mix(light,pearl,.346),0xedffff];
     m.group(.249*Math.sin(a),.105,.24*Math.cos(a),a,()=>{
-      boulder(m,.155,.176,.222,palette,i,.052,true,F.crystal);
-      m.rod(-.043,.138,.151,.119,.139,.085,.006,0xb6fff7,4);
+      if(lod)return boulder(m,.155,.176,.222,palette,i,.052,true,F.crystal);
+      // Worn bottle wall fragments. Preserve the curved outside and a
+      // ragged frosted rim, with a darker inner edge where glass is thick.
+      const edge=(u,v)=>{
+        const a=tau*u,r=(.936+.081*Math.sin(3*a+i)+.064*Math.cos(5*a+3*i))*
+          [0,.68,.942,1,.956,.652,0][v];
+        const x=r*Math.sin(a),z=r*Math.cos(a);
+        return [.158*x,.036+.035*x+.091*x*x+.029*z+[.064,.064,.056,.028,.006,0,0][v],.221*z];
+      };
+      const colours=[base,light,palette[3],palette[4],palette[2],palette[1],base];
+      surface(m,F.glazing,()=>{
+        sheet(m,(u,v)=>edge(u,Math.round(6*v)),21,6,
+          (u,v)=>mix(colours[Math.round(6*v)],palette[4],.112*(1-Math.cos(12*tau*u))),true);
+        piping(m,t=>edge(.318+.234*t,2),6,t=>.0038*Math.sin(Math.PI*t),0xd4fff7,4);
+      });
     },i%2?.859:1,-.43+i*.239,i*.104);
   }
 }

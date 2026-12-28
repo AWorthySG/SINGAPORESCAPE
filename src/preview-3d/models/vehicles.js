@@ -33,8 +33,9 @@ function chassis(m,bus) {
     for (const d of sides) {
       for (let j=0;j<3;j++) {
         const z=.001-.387*j;
-        m.block(d*.579,.938,z,.051,.511,.339,windowBlue,.024);
-        m.rod(d*.608,.764,z-.131,d*.608,1.152,z+.109,.011,sky,5);
+        m.block(d*.579,.938,z,.051,.511,.339,ink,.024);
+        surface(m,finish.glazing,()=>m.block(d*.597,.938,z,.027,.491,.305,windowBlue,.013));
+        m.rod(d*.612,.764,z-.131,d*.612,1.152,z+.109,.007,sky,5);
         m.block(d*.615,.689,z,.016,.039,.303,0x5fb3ba);
       }
     }
@@ -49,7 +50,7 @@ function chassis(m,bus) {
       for (const d of sides) m.box(x+.033*d,.653,1.239,.012,.079,.01,gold);
     }
   } else {
-    m.block(0,.855,-.477,1.086,.566,.388,windowBlue,.081);
+    surface(m,finish.glazing,()=>m.block(0,.855,-.477,1.086,.566,.388,windowBlue,.081));
     m.block(0,1.157,-.457,1.144,.117,.448,cream,.058);
     for (const d of sides) {
       m.block(d*.598,.633,-.114,.036,.117,.796,cream,.017);

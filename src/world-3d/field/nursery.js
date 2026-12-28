@@ -1,4 +1,5 @@
 import { blade,leaflet } from '../../preview-3d/botany.js';
+import { sheath } from '../../preview-3d/models/groves/newGrowth.js';
 import { mix } from '../../preview-3d/carpentry.js';
 import { finish as F,surface } from '../../preview-3d/surfaces.js';
 import { pebble } from '../../preview-3d/strata.js';
@@ -99,6 +100,19 @@ function companion(m,k,lod){
   }else if(k==='cane'){
     for(let i=-1;i<=1;i++)m.group(i*.069,0,-.012*i,0,()=>{
       const h=.174-.019*i;
+      if(!lod){
+        const culm=[0x5b2b17,0x6a8021,0x909628,0xb4a837];
+        for(let j=0;j<4;j++)m.group(0,h*j,0,2.35*j+i,()=>{
+          surface(m,F.cane,()=>m.lathe([[0,.028,.028,0x7a3d22],[.012,.032,.032,0xbf823c],
+            [.019,.033,.033,culm[3]],[h*.446,.028,.028,culm[2]],[h-.024,.031,.031,0x8d831e],
+            [h-.008,.032,.032,0x743422],[h,.029,.029,0x743422]],9,true,true));
+          sheath(m,.031,.088,culm,j<2);
+        });
+        for(let k=0;k<6;k++)m.group(0,h*3.861,0,k*2.4+.76*i,()=>{
+          blade(m,.021,.091,.168-.053*(k%3),-.09+.039*k,0x437b1c,0xa5c430,.033,6,true);
+        });
+        return;
+      }
       for(let j=0;j<4;j++){
         m.frustum(0,h*j+h*.5,0,.031,.027,h,0xbbad33,8);
         m.frustum(0,h*(j+1),0,.035,.034,.017,0x8c4338,8);

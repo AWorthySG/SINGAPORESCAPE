@@ -1,4 +1,4 @@
-import { surface, finish as F } from './surfaces.js';
+import { surface, finish as F, illuminated } from './surfaces.js';
 
 // Flat artwork fixed to a wall. At map scale a joint or a louvre should
 // have a single face, not six solids all hiding behind the same surface.
@@ -44,14 +44,31 @@ export function courses(m,x,z,rows,steps=3) {
 // Flush panels behind projecting frames. Paint the dark interior, the
 // reflected sky above eye level and one oblique reflection in the glass.
 // Gradients are real vertices so the inexpensive album renderer sees them.
-export function windowLight(m,x,y,z,w,h,tint,flash=true){
+export function windowLight(m,x,y,z,w,h,tint,flash=true,open=null){
   const left=x-w/2,right=x+w/2,bottom=y-h/2,top=y+h/2;
   const base=m.paint?.(tint)?.mid??tint;
   const dark=mix(base,0x102036,.53),sky=mix(base,0xc0f5ef,.29);
   const point=(u,v,c)=>m.vertex(u,v,z,0,0,1,c);
-  surface(m,F.glazing,()=>{
+  const occupied=open??(Math.cos(x*9.871+y*23.415+z*4.757+w*14.369)>.08);
+  surface(m,occupied?illuminated.window:F.glazing,()=>{
     point(left,bottom,dark);point(right,bottom,dark);point(right,top,sky);
     point(left,bottom,dark);point(right,top,sky);point(left,top,sky);
+    if(m.coarse!==2&&w>.182&&h>.184){
+      // Set the pane into a shadowed reveal. A pale lower return and a
+      // narrow inner seal give the sill thickness without a solid cuboid.
+      const depth=Math.min(.019,w*.041,h*.039);
+      surface(m,F.zinc,()=>{
+        const shade=mix(base,0x122836,.68),trim=mix(base,0xc0c5be,.57);
+        const band=(a,b,c,d)=>m.quad(a,b,c,d,shade);
+        band([left,top,z+depth],[right,top,z+depth],[right,top-depth,z],[left,top-depth,z]);
+        for(const x of [left,right]){
+          const dx=x===left?depth*.684:-depth*.684;
+          band([x,bottom,z+depth],[x,top,z+depth],[x+dx,top-depth,z],[x+dx,bottom,z]);
+        }
+        m.quad([left,bottom,z],[right,bottom,z],[right,bottom-depth*.44,z+depth*1.63],
+          [left,bottom-depth*.44,z+depth*1.63],trim);
+      });
+    }
     if(!flash||m.coarse===2)return;
     const r=Math.min(.119,w*.2,h*.19),b=mix(tint,0xdbeceb,.59);
     m.quad([left+.04*w,top,z+.003],[left+r+.04*w,top,z+.003],

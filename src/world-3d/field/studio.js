@@ -1,8 +1,9 @@
 import { surface,finish as F } from '../../preview-3d/surfaces.js';
 import { courses,mix } from '../../preview-3d/carpentry.js';
+import { sheet,piping } from '../../preview-3d/modelling.js';
 import { jade,slate,ink,teak,wood,jute,cedar,gold,pink,pearl,silver,sides,tau,loop } from './details.js';
 
-export function vessel(m,x,y,z,c,s=.175){
+export function vessel(m,x,y,z,c,s=.175,pattern=0){
   const deep=mix(c,0x471a1e,.451),light=mix(c,0xffd295,.346);
   m.group(x,y,z,0,()=>{
     surface(m,F.glaze,()=>m.lathe([[0,.499,.499,deep],[.043,.552,.552,c],[.122,.52,.52,deep],
@@ -11,6 +12,22 @@ export function vessel(m,x,y,z,c,s=.175){
       [1.49,.573,.573,light],[1.56,.598,.598,light],[1.62,.499,.499,c],
       [1.613,.431,.431,deep],[1.432,.419,.419,teak],[1.343,0,0,ink]],17,true,true));
     surface(m,F.glaze,()=>m.frustum(0,.889,0,.993,.983,.033,light,18));
+    if(pattern&&!m.coarse)surface(m,F.glaze,()=>{
+      // The slip decoration wraps around the shoulder and returns at the
+      // seam. Each jar has a different number of strokes per turn.
+      const count=48;
+      const rim=(t,d)=>{
+        const a=tau*t;
+        const b=.151*Math.sin(a*pattern)+.018*d;
+        const r=b>=0?1.022-b*.488:1.022+b*.187;
+        return [r*Math.sin(a),.811+b,r*Math.cos(a)];
+      };
+      for(const d of sides)piping(m,t=>rim(t,d),count,.018,c===pearl?0x224a88:0xffce72,4);
+      for(let i=0;i<pattern;i++){
+        const a=tau*i/ pattern;
+        m.ellipsoid(.958*Math.sin(a),.646,.958*Math.cos(a),.047,.067,.047,c===pearl?0x32579c:pearl,5,3);
+      }
+    });
   },s);
 }
 export function flask(m,x,y,z,c){
@@ -86,10 +103,26 @@ function motif(m,x,y,z,r,c){
 export function textile(m,lod) {
   surface(m,F.cloth,()=>{
     m.group(0,.649,.189,0,()=>{
-      m.box(0,0,0,.674,1.048,.025,0xb51b4a);
+      // The tensioned centre carries the wax print. Outside the print
+      // the free selvages soften and ripple slightly between the rollers.
+      const cloth=(s,t)=>{
+        const x=.343*s,y=1.035*(t-.5),f=Math.sin(Math.PI*t);
+        return [x,y,.012+f*(.013*Math.sin(34*x+.59*t)-.008)*s**4];
+      };
+      if(lod)m.box(0,0,0,.674,1.048,.025,0xb51b4a);
+      else sheet(m,(u,v)=>cloth(2*u-1,v),26,18,(u,v)=>mix(0x9e123b,0xdc2356,.39+.19*Math.cos(22*u+v)),false);
       for(const d of sides){
-        m.box(.282*d,0,.013,.027,1.041,.012,jute);
-        m.box(.326*d,0,.019,.009,1.017,.009,pink);
+        if(lod){
+          m.box(.282*d,0,.013,.027,1.041,.012,jute);
+          continue;
+        }
+        for(const s of [.777,.846,.984])piping(m,t=>cloth(d*s,t),14,s>.96?.006:.004,s>.96?pink:jute,4);
+        for(let j=0;j<18;j++){
+          const t=(j+.5)/18;
+          const at=(s,t)=>{const p=cloth(s*d,t);p[2]+=.003;return p;};
+          m.quad(at(.794,t),at(.898,t-.024),at(.959,t),at(.898,t+.024),jute);
+          m.tri(at(.851,t),at(.898,t+.014),at(.923,t),pink);
+        }
       }
       for(let i=-1;i<2;i++){
         motif(m,.025*i,i*.297,.019,i?.104:.177,i?jute:gold);
@@ -98,7 +131,7 @@ export function textile(m,lod) {
             [.199*d,.274*i+.043,.023,.007,gold],[.131*d,.267*i+.086,.023,.003,pink]],4);
         }
       }
-      if(!lod)for(const d of sides)for(let j=-10;j<=10;j++)m.rod(.24*d,j*.047,.018,.24*d,j*.047,.023,.011,gold,5);
+      if(!lod)for(const d of sides)for(let j=-10;j<=10;j++)m.rod(.24*d,j*.047,.007,.24*d,j*.047,.021,.009,gold,5);
     },1,-.321);
     m.rod(-.511,.121,.428,-.139,.121,.428,.106,0xb31f49,14);
     for(let i=0;i<4;i++)m.rod(-.473+i*.096,.121,.427,-.446+i*.096,.121,.427,.108,jute,13);
@@ -148,4 +181,13 @@ export function wheel(m,lod){
     const r=.253-.058*j;
     m.frustum(0,.705,.061,r,r,.008,j?0xa78055:0xffcb74,17);
   }
+  if(!lod)surface(m,F.metal,()=>{
+    for(const r of [.081,.137,.201,.253])piping(m,t=>[r*Math.sin(t*tau),.713,.061+r*Math.cos(t*tau)],27,.004,slate,4);
+    for(const d of sides){
+      m.frustum(d*.19,.71,.061,.011,.009,.019,silver,7);
+      // Bolts and bearings hold the two wooden flywheel braces.
+      m.rod(d*.197,.394,.069,d*.418,.189,.251,.018,slate,7);
+      m.ellipsoid(.407*d,.204,.248,.025,.023,.026,silver,6,3);
+    }
+  });
 }

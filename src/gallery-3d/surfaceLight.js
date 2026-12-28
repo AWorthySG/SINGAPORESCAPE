@@ -4,7 +4,7 @@
 const smooth=(a,b,v)=>{const k=Math.min(1,Math.max(0,(v-a)/(b-a)));return k*k*(3-2*k);};
 const pearl=(x,s)=>x<=.891?x:.891+s*(x-.891)/(x-.891+s);
 export function surfaceLight(out,tag,x,y,z,fwd,key,fall,rim,spec,r,g,b){
-  const kind=tag&255;
+  const kind=tag&31;
   const front=smooth(-.49,.95,key),lift=Math.max(0,y),bounce=Math.max(0,-y),velvet=fall*fall;
   const soft=spec**13,hard=soft*soft*soft*soft;
   const kick=smooth(.27,1,.61*x+.48*y-.63*z);

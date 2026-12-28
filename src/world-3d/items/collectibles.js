@@ -20,7 +20,7 @@ export function collectible(id,item) {
 function encrusted(m,id) {
   const clean=new Mesh();
   if(!exhibit(clean,id.slice(10)))return;
-  const s=seedOf(id),a=clean.buffer;
+  const s=seedOf(id),a=clean.modelView;
   const earth=[.463,.311,.222];
   let points=0;
   for(let j=0;j<a.length;j+=27){

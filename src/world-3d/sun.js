@@ -2,25 +2,28 @@
 // by the figure painter. A texel records the highest point along its ray,
 // so trees can shade a staircase or a boat on a different water level.
 import { Lanterns } from './lanterns.js';
+import { daylight } from './daylight.js';
 import { program, uniforms, bindMesh, placeInWorld } from '../preview-3d/paint.js';
 
 export const sampleVertex=`
   uniform vec3 sunGrid;
+  uniform mediump vec2 sunSlope;
   varying mediump vec3 sunlight;
   vec3 sunUV(vec3 world) {
-    vec2 floorAt=world.xz-sunGrid.xy+vec2(.61546,-.36928)*world.y;
+    vec2 floorAt=world.xz-sunGrid.xy+sunSlope*world.y;
     return vec3(floorAt*sunGrid.z+.5,(world.y+2.)*.05);
   }
 `;
 export const sampleFragment=`
   uniform sampler2D canopy,lamps;
   uniform float lampGrid;
-  uniform vec2 softness;
+  uniform vec3 softness;
+  uniform mediump vec2 sunSlope;
   varying mediump vec3 sunlight;
   vec3 lanternLight() {
     if(lampGrid<=0.)return vec3(0.);
     float y=sunlight.z*20.-2.;
-    vec2 p=sunlight.xy-vec2(.61546,-.36928)*y*lampGrid;
+    vec2 p=sunlight.xy-sunSlope*y*lampGrid;
     float rim=max(abs(p.x-.5),abs(p.y-.5));
     if(rim>.493)return vec3(0.);
     vec4 s=texture2D(lamps,p);
@@ -28,10 +31,12 @@ export const sampleFragment=`
     float diff=s.a*5./scale-.15-y;
     return s.rgb*(1.-smoothstep(.392,.493,rim))/(1.+diff*diff*.42);
   }
-  float blocked(vec2 sampleAt,float height) {
+  float gapAt(vec2 sampleAt,float height) {
     vec2 high=texture2D(canopy,sampleAt).rg;
-    float diff=dot(high,vec2(1.,.00392157))-height;
-    return smoothstep(.0008,.0028,diff);
+    return dot(high,vec2(1.,.00392157))-height;
+  }
+  float blocked(vec2 sampleAt,float height) {
+    return smoothstep(.0004,.00196,gapAt(sampleAt,height));
   }
   float shadeAt(float bias) {
     if(softness.y<=0.) return 0.;
@@ -39,10 +44,22 @@ export const sampleFragment=`
     float edge=max(abs(uv.x-.5),abs(uv.y-.5));
     if(edge>.496) return 0.;
     float h=sunlight.z+bias;
+    // Use the local blocker height. A roof high above the pavement gets
+    // a softer penumbra than a boot in contact with it. Keep the small
+    // atlas at four taps and avoid temporal noise on the camera orbit.
     vec2 tx=vec2(softness.x,.39*softness.x);
     vec2 ty=vec2(-tx.y,tx.x);
     float shade=blocked(uv+tx,h)+blocked(uv-tx,h)+blocked(uv+ty,h)+blocked(uv-ty,h);
-    return shade*.25*softness.y*(1.-smoothstep(.374,.496,edge));
+    shade*=.25;
+    if(softness.z>0.){
+      float gap=gapAt(uv,h);
+      float spread=softness.z*mix(.61,2.52,smoothstep(.002,.119,gap+.038*shade));
+      vec2 a=(tx+ty)*spread;
+      vec2 b=(tx-ty)*spread;
+      float outer=blocked(uv+a,h)+blocked(uv-a,h)+blocked(uv+b,h)+blocked(uv-b,h);
+      shade=.49*shade+.10*smoothstep(.0004,.00196,gap)+.1025*outer;
+    }
+    return shade*softness.y*(1.-smoothstep(.374,.496,edge));
   }
 `;
 const vertex=`
@@ -66,10 +83,12 @@ const fragment=`
 export class Sun {
   constructor(gl) {
     this.gl=gl;
+    // A duel may ask for the world painter before the first field frame.
+    this.light=daylight(.5,1,0,0);
     this.lanterns=new Lanterns(gl);
     this.vertex=sampleVertex; this.fragment=sampleFragment;
     this.p=program(gl,vertex,fragment,['position','normal','colour','origin','turn','stepX','stepY','stepZ']);
-    this.u=uniforms(gl,this.p,'sunGrid');
+    this.u=uniforms(gl,this.p,'sunGrid sunSlope');
     this.tex=gl.createTexture();
     this.grid=[0,0,0];
     gl.bindTexture(gl.TEXTURE_2D,this.tex);
@@ -100,16 +119,19 @@ export class Sun {
   cast(scene) {
     const {gl,view,stream,figures,game,instances,canvas}=scene;
     this.amount=0;
+    this.light=scene.light;
+    this.soft=!scene.small&&!(game.autoRenderStep>=1);
+    this.detail=!game.lowFx&&!game.desktopEco&&!game.fxTrim&&!(game.autoRenderStep>=2);
     if(game.lowFx||game.desktopEco||game.fxTrim)return;
-    if(!this.map&&!this.failed&&scene.light.night<=.957)this.init(scene.small);
+    if(!this.map&&!this.failed&&this.light.direct>.025)this.init(scene.small);
     // Snap to the atlas, independent of view rotation, to avoid visible
     // crawling along window sills and fingers as the camera follows.
     const span=Math.min(46,Math.ceil(view.distance*1.15+4)*2);
     const step=span/(this.size||768);
     this.grid=[Math.round(view.x/step)*step,Math.round(view.z/step)*step,1/span];
     this.lanterns.paint(scene,this.grid);
-    if(this.failed||scene.light.night>.957)return;
-    this.amount=(1-.786*scene.light.night)*(1-(scene.renderer.weather.state.wet||0)*.49);
+    if(this.failed||this.light.direct<=.025||this.light.moon&&scene.small)return;
+    this.amount=this.light.direct;
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D,null);
     gl.activeTexture(gl.TEXTURE0);
@@ -118,6 +140,7 @@ export class Sun {
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.p);
     gl.uniform3fv(this.u.sunGrid,this.grid);
+    gl.uniform2fv(this.u.sunSlope,this.light.slope);
     instances.render(true);
     if(figures.count) {
       bindMesh(gl,stream);
@@ -134,7 +157,9 @@ export class Sun {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D,this.tex);
     gl.uniform1i(u.canopy,1);
-    gl.uniform2f(u.softness,.79/(this.size||1),view.parallelView?0:this.amount||0);
+    gl.uniform3f(u.softness,.74/(this.size||1),view.parallelView?0:this.amount||0,
+      this.soft&&view.reflectionPlane==null?1+this.light.wet*.42:0);
+    gl.uniform2fv(u.sunSlope,this.light.slope);
     gl.uniform3fv(u.sunGrid,this.grid);
     gl.activeTexture(gl.TEXTURE0);
   }

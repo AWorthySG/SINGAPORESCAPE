@@ -1,4 +1,5 @@
 import {finish,surface} from '../../preview-3d/surfaces.js';
+import {sheet,piping} from '../../preview-3d/modelling.js';
 import {TOOL_TIERS} from '../../data/tooltiers.js';
 import {brass,gold,pearl,glass,steel,silver,slate,ink,wood,cedar,teak,jute,red,berry,night,
   sides,tau,shade,loop,stroke,badge,bead,hoop,tone} from './materials.js';
@@ -28,6 +29,14 @@ function handle(m,h,t,c){
       const r=.074-i*.001;
       m.lathe([[-.009,r*.96,r*.96,dy],[-.002,r,r,dy],[.006,r*.94,r*.94]],14,true);
     },1,0,-.15);
+    if(!m.coarse){
+      const wrap=(u,h)=>{
+        const r=.074-.01*u,a=u*tau*5.6;
+        return [r*Math.sin(a),.045+.188*u+h,r*Math.cos(a)];
+      };
+      piping(m,u=>wrap(u,0),94,.0045,shade(cedar,.65),5);
+      piping(m,u=>wrap(u,.005),94,.0025,shade(cedar,1.43),4);
+    }
   });
   m.frustum(0,.025,0,.056,.079,.05,c,9);
   trim(m,t,c,.278,.061);
@@ -199,6 +208,26 @@ function axe(m,c,t,pick){
   handle(m,.896,t,c);
   m.frustum(0,.771,0,.077,.094,.214,shade(c,.82),9);
   trim(m,t,c,.594,.069);
+  if(!m.coarse)surface(m,finish.metal,()=>{
+    // An exposed wedge through the eye and two pinned cheeks securing
+    // the striking head. Keep the blade separate from its socket.
+    m.frustum(0,.892,0,.075,.067,.034,shade(c,.712),16);
+    m.ellipsoid(0,.907,0,.052,.006,.046,wood,14,4);
+    m.block(0,.914,0,.089,.01,.014,silver);
+    for(const d of sides){
+      const cheek=(u,v)=>{
+        const w=.084*Math.sin(Math.PI*(.048+.79*v))+.015;
+        return [(2*u-1)*w,.61+.265*v,d*(.092+.018*v-.02*(2*u-1)**2)];
+      };
+      sheet(m,cheek,5,8,shade(c,1.063),d<0);
+      for(const edge of [0,1])piping(m,u=>cheek(edge,u),8,.006,shade(c,.71),5);
+      for(const h of [.19,.753]){
+        const [x,y,z]=cheek(.5,h);
+        m.ellipsoid(x,y,z,.022,.022,.01,shade(c,.43),9,4);
+        m.ellipsoid(x,y,z+d*.006,.015,.015,.013,h>.5?silver:brass,9,4);
+      }
+    }
+  });
   if(pick){
     for(const d of sides){
       m.curve([[0,.819,0,.089,c],[.141*d,.822,0,.076],[.258*d,.799,0,.067],

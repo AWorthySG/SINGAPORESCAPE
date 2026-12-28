@@ -1,5 +1,7 @@
 import {eye,shade,cheek,pearl,dark,sides,smile} from './shapes.js';
 import {bead} from '../../preview-3d/models/figure.js';
+import {mantle,walkingLeg} from './shellwork.js';
+import {piping} from '../../preview-3d/modelling.js';
 
 // The larger fiddler claw curls inwards. The thumb pivots around the base
 // of the palm and meets the fixed finger only at contact.
@@ -12,7 +14,15 @@ function claw(m,d,c,edge,snap){
       [.024*d,.213,.058,.019],[.061*d,.239,.036,.004]],8);
     if(!m.coarse)for(let i=0;i<3;i++)bead(m,d*(-.006+.018*i),.098+.037*i,.074,.021,edge);
   },1,.046,d*(.312-.599*snap));
-  if(!m.coarse)m.ellipsoid(-d*.072,.029,.117,.02,.041,.011,shade(c,1.821),7,4);
+  if(!m.coarse){
+    m.ellipsoid(-d*.072,.029,.117,.02,.041,.011,shade(c,1.821),7,4);
+    for(let j=0;j<4;j++){
+      const y=.125+.039*j,x=d*(.064-.006*j),z=.012+.012*j;
+      m.sweep([[x+d*.019,y,z,.015,c],[x,y,z,.013,edge],[x-d*.026,y-.009,z,.0007,pearl]],6);
+    }
+    for(const sign of sides)piping(m,t=>[sign*.112*Math.sin(t*Math.PI)*d,
+      -.078+.213*t,.112-.041*Math.sin(t*Math.PI)],7,.006,shade(c,1.27),5);
+  }
 }
 const coat={
   fiddler_crab:[0xfc9723,0x278cd1,0xffc23b,0xff7120],
@@ -30,6 +40,11 @@ export function crab(m,p){
       const z=j*.116-.221,a=d*(j%2?-step:step);
       const x=d*(.524+.04*Math.sin(j*1.079));
       const knee=y+.037+a*.039;
+      if(!m.coarse){
+        walkingLeg(m,p,d,[d*.246,y-.029,z*.718],[x,knee+.014,z*1.23],
+          [x*1.147,.166+.038*a,z*1.548],[x*1.097+.04*a,.014+.077*Math.max(0,a),z*1.709],c,true);
+        continue;
+      }
       m.curve([[d*.236,y-.032,z*.716,.059,c],[x*.809,knee,z,.051,k],
         [x,knee-.039,z*1.232,.05,c],[x*1.09,.113+.039*a,z*1.511,.044,shade(c,.778)],
         [x*1.024+.043*a,.022+.079*Math.max(0,a),z*1.618,.006]],7);
@@ -40,6 +55,14 @@ export function crab(m,p){
     [y+.155,.382,.27,0xff9522],[y+.251,.282,.226,k],[y+.305,.146,.126,0xffca4b],[y+.327,0,0,k]],18,true,true);
   else m.lathe([[y-.056,.23,.202,c],[y,.404,.298,c],[y+.067,.441,.289,k],[y+.09,.42,.274,back],
     [y+.19,.328,.246,back],[y+.252,.174,.144,shade(back,1.176)],[y+.266,0,0]],17,true);
+  if(!m.coarse){
+    m.group(0,y-.022,0,0,()=>mantle(m,giant?c:back,false,giant),.978);
+    for(let j=0;j<3;j++){
+      const r=.89-.115*j;
+      piping(m,t=>[Math.sin((t-.5)*2.48)*.385*r,y-.073-.038*j,
+        .038+.259*Math.cos((t-.5)*2.48)*r],15,.009,shade(dock?0xb1ecf9:pearl,.765),5);
+    }
+  }
   for(const d of sides){
     for(let j=0;j<3;j++){
       const x=.228+.059*j;
@@ -51,7 +74,7 @@ export function crab(m,p){
       m.rod(.117*d,y+.123,.157,.136*d,y+dy,.153,.035,k,7);
       bead(m,d*.136,y+dy,.156,.077,k);
     }
-    eye(m,.135*d,y+dy,fiddle?.193:giant?.265:.248,.053,giant||key==='mud_crab');
+    eye(m,.135*d,y+dy,fiddle?.193:giant?.265:.248,.053,giant||key==='mud_crab',dock?0x318392:0x9f4222);
     cheek(m,.2*d,y+(fiddle?.081:.054),giant?.264:.245,giant?.054:.04);
     const master=fiddle&&d===1;
     const ready=.028*Math.sin(6*t)-.08*hit;

@@ -3,6 +3,7 @@
 import { sides, white, glass, navy, steel, brick, cream, brass, gold, stone, jade, loop, shade,
   pillar, archWindow, lantern, panes, blossom, plank, dial, badge, bead } from '../ports/masonry.js';
 import { courses, windowLight } from '../../preview-3d/carpentry.js';
+import { surface,finish } from '../../preview-3d/surfaces.js';
 const sky=0x9ddde1, pink=0xe3769c;
 function daylight(m,x,y,z,w,d,edge=steel) {
   m.box(x,y,z,w,.195,d,edge);
@@ -33,11 +34,19 @@ function cycleDeck(m) {
   }
   m.box(-.215,1.659,.261,1.911,.032,.061,0xc6d7c5);
   m.rod(-1.142,1.738,.293,.699,1.738,.293,.009,steel,5);
+  surface(m,finish.zinc,()=>{
+    for(let j=-5;j<=5;j++)m.box(-.221+j*.161,1.998,-.08,.016,.018,.644,0x98bdb7);
+    for(let j=-3;j<=3;j++)m.rod(-.221+j*.291,1.65,.291,-.221+j*.291,1.742,.291,.009,steel,5);
+  });
   for(let j=-1;j<=1;j++) {
     const x=-.202+j*.585;
     m.group(x,1.783,.209,0,()=>{
       for(const s of sides){
         loop(m,s*.16,0,0,.102,.101,.019,cream,9);
+        for(let k=0;k<4;k++){
+          const dx=.095*Math.cos(k*.785),dy=.095*Math.sin(k*.785);
+          m.rod(s*.16-dx,-dy,0,s*.16+dx,dy,0,.004,steel,4);
+        }
         m.rod(.151*s,.002,0,.084*s,.133,0,.018,gold,5);
         m.rod(.161*s,0,0,0,.02,0,.018,sky,5);
       }
@@ -70,6 +79,17 @@ export function identity(m,p) {
       if(i)m.box(0,1.245,.172*i,3.399,.066,.081,cream);
     }
     for(const a of sides)m.box(0,1.102,a*.691,3.533,.129,.064,cream);
+    if(!lod)for(const d of sides){
+      // Concrete returns and cable conduits below the wide three-track deck.
+      const x=1.133*d;
+      for(const s of sides){
+        const z=.621*s;
+        m.curve([[x,.517,z,.055,steel],[x,.773,z,.067,cream],
+          [x+.173*d,.894,z,.059,cream],[x+.422*d,1.039,z,.032,steel]],7);
+        m.rod(-1.679,1.06,z+ .069*s,1.679,1.06,z+.069*s,.014,steel,6);
+      }
+      m.rod(x-.018*d,1.164,.749,x+.332*d,1.164,.749,.018,gold,6);
+    }
   }
   if(id==='pasir_ris'||id==='bedok'||id==='kembangan'||id==='kallang'||id==='tampines'||id==='woodlands') {
     const tint=id==='pasir_ris'?pink:id==='woodlands'?jade:id==='tampines'?brass:steel;

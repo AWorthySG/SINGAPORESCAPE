@@ -1,3 +1,4 @@
+import { contactLight } from './contactLight.js';
 import { Software } from '../gallery-3d/software.js';
 import { Perspective } from './perspective.js';
 import { replay } from './awakening/studio.js';
@@ -129,6 +130,7 @@ export function showcase() {
     gl.bufferData(gl.ARRAY_BUFFER,m.litBuffer,gl.STREAM_DRAW);
     painter.draw(cam,0,pre,0);
     painter.draw(cam,pre,body-pre,1.2);
+    contactLight(gl,cam,stream,body,null,gpu);
     painter.draw(cam,body,m.count-body,0);
     screen.clearRect(0,0,canvas.width,canvas.height);
     screen.drawImage(gpu,0,0);

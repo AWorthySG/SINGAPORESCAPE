@@ -7,6 +7,7 @@ import { flyer, cabins, supertree } from './city/bay.js';
 import { sands } from './precincts/skyline.js';
 import { malaya } from './ports/malaya.js';
 import { riau } from './ports/riau.js';
+import { CloudBank } from './atmosphere.js';
 
 const tau=Math.PI*2;
 const rgb=c=>'rgb('+c.map(n=>Math.round(clamp(n,0,1)*255)).join(',')+')';
@@ -48,7 +49,6 @@ export function skyPaint(g,scene) {
   sky.addColorStop(1,rgb(mix(mist,[.046,.531,.673],.67)));
   g.fillStyle=sky;g.fillRect(0,0,w,h);
   if(horizon<0||scene.small&&game.lowFx)return;
-  const phase=game.dayPhase();
   if(night>.594){
     g.fillStyle='white';
     for(let i=0;i<192;i++){
@@ -60,11 +60,10 @@ export function skyPaint(g,scene) {
     }
     g.globalAlpha=1;
   }
-  const moon=night>.51;
-  const az=tau*(phase+(moon?.5:0))-.526;
-  const body=towards(view,az,.047+Math.abs(Math.cos(phase*tau))*.288);
+  const {moon,sunRay:[x,y,z]}=light;
+  const body=towards(view,Math.atan2(-x,-z),y/Math.hypot(x,z));
   if(body&&body.x>-96&&body.x<w+96&&body.y>-80) {
-    g.globalAlpha=1-.739*wet;
+    g.globalAlpha=(1-.739*wet)*clamp(y*24,0,1);
     disk(g,body.x,body.y,Math.max(11,focal*.033),moon?'#fffadc':'#fff9cc',
       moon?'rgba(210,236,255,.55)':'rgba(255,203,111,.71)');
     g.globalAlpha=1;
@@ -131,6 +130,7 @@ function city(m,view,world,time) {
 
 export class Horizon {
   constructor(gl) {
+    // The character and equipment portrait views reuse this painter.
     this.painter=new Painter(gl);
     this.stream=gl.createBuffer();
     this.mesh=new Mesh();
@@ -141,6 +141,14 @@ export class Horizon {
     const {angle}=view;
     this.layers=null;
     if(view.pitch>Math.atan(view.height*.5/view.focal)+.188)return;
+    this.cloudLight=null;
+    if(!game.lowFx&&!game.desktopEco&&!game.fxTrim&&!(game.autoRenderStep>=1)&&
+      (!scene.small||game.photoMode)&&view.forward[1]+view.up[1]*view.height*.5/view.focal>.013){
+      if(this.clouds===undefined){
+        try{this.clouds=new CloudBank(gl);}catch{this.clouds=null;}
+      }
+      if(this.clouds)this.cloudLight=light;
+    }
     const m=this.mesh;
     m.reset();
     const home=!game.world.country,malay=game.world.country==='Malaysia';
@@ -160,7 +168,7 @@ export class Horizon {
         lowRise(m,i*3+j,home||malay&&j===2,light.night>.543));
     }
     const sky=m.count;
-    for(let i=0;i<(detail?22:11);i++){
+    if(!this.cloudLight)for(let i=0;i<(detail?22:11);i++){
       const a=i*2.40321+.0024*time;
       face(a,69,4.852+noise(86+i)*14.237,()=>cumulus(m,i,time,light.wet>.489));
     }
@@ -180,6 +188,7 @@ export class Horizon {
   paint(view){
     if(!this.layers)return;
     const gl=this.painter.gl;
+    if(this.cloudLight)this.clouds.draw(view,this.cloudLight);
     const cam={width:view.width,height:view.height,eye:[0,0,0],
       right:view.right,forward:view.forward,up:view.up,focal:view.focal};
     bindMesh(gl,this.stream);

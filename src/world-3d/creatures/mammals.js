@@ -1,3 +1,4 @@
+import {pinna} from '../../preview-3d/models/pelage.js';
 import {gather,tailCurl,mane} from './rummage.js';
 import {otters} from './riverbank.js';
 import {eye,shade,cheek,lock,smile,pearl,dark,rose,sides} from './shapes.js';
@@ -9,9 +10,9 @@ const honey=0xe39e61;
 function ears(m,x,y,z,r,c,inside) {
   for (const d of sides) {
     m.group(d*x,y,z,d*.247,()=>{
+      if(!m.coarse)return pinna(m,d,r,r*.983,c,inside);
       m.ellipsoid(0,0,0,r,r*.979,r*.49,c,11,6);
       m.ellipsoid(0,-r*.024,r*.222,r*.74,r*.759,r*.39,inside,9,5);
-      if(!m.coarse)m.ellipsoid(-.14*d*r,-.252*r,.371*r,r*.412,r*.466,r*.309,shade(inside,.785),8,5);
     });
   }
 }
@@ -76,7 +77,7 @@ export function monkey(m,p) {
       if(macaque)m.ellipsoid(d*.139,-.066,.198,.139,.119,.086,0xffbb7c,11,7);
       if(leaf)m.ellipsoid(a,.034,.228,.128,.122,.069,c,10,6);
       if(leaf)m.ellipsoid(a,.033,.27,.079,.081,.036,pearl,9,5);
-      eye(m,a,.032,leaf?.31:.276,leaf?.061:.048,hit>.68);
+      eye(m,a,.032,leaf?.31:.276,leaf?.061:.048,hit>.68,0x81442a);
       if(macaque||leaf){
         m.curve([[.053*d,.102,.264,.009,dark],[.093*d,.122,.276,.021,dark],
           [.164*d,.158,.238,.016,0x4a2921],[.19*d,.149,.214,.004,c]],7);
@@ -193,7 +194,7 @@ export function mammal(m,p) {
         m.group(.133*d,.018,.185,0,()=>m.ellipsoid(0,0,0,.125,.095,.064,warm,11,7),1,0,.34*d);
         m.ellipsoid(.135*d,.121,.18,.072,.025,.033,k,8,4);
       }else if(hound)m.ellipsoid(.117*d,.122,.182,.059,.031,.035,k,8,4);
-      eye(m,.117*d,.027,civet?.248:.217,rat?.054:.05,wild||key==='rat'||key==='banded_palm_civet');
+      eye(m,.117*d,.027,civet?.248:.217,rat?.054:.05,wild||key==='rat'||key==='banded_palm_civet',civet?0xa77538:0x552e2a);
       cheek(m,.188*d,-.036,.188,wild?.066:.052);
       if(!m.coarse)for(let j=0;j<2;j++)
         lock(m,.206*d,-.033-j*.057,.087,.093*d,-.037-.041*j,-.049,.048,c,shade(c,1.166));

@@ -3,6 +3,7 @@
 // share limb proportions but have different joints, tools and materials.
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {sides,shade,cream,ice,gold,brass,slate,gem} from './forms.js';
+import {runeKnuckle} from './lapidary.js';
 
 export function fist(m,p,s,d,chip){
   const {c,k}=p;
@@ -23,7 +24,8 @@ export function fist(m,p,s,d,chip){
       m.curve([[0,.067,-.043,.047,deep],[0,.044,.003,.061,light],[0,.011,.041,.054,c],
         [0,-.047,.037,.048,c],[0,-.072,-.021,.039,deep],[0,-.049,-.046,.019,deep]],8);
       if(!m.coarse){
-        m.ellipsoid(0,.016,.086,.029,.019,.012,s.smith?shade(c,1.26):k,7,4);
+        if(s.rune)runeKnuckle(m,c,k);
+        else m.ellipsoid(0,.016,.086,.029,.019,.012,s.smith?shade(c,1.26):k,7,4);
         if(s.effigy)m.curve([[-.018,.046,.068,.006,brass],[0,.008,.099,.008,hot],[.006,-.024,.081,.003,hot]],5);
       }
     },1,0,d*.076);

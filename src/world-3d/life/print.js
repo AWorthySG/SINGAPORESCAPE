@@ -68,7 +68,7 @@ function printing(m,s,time){
       batik(cloth,e,full?null:step,false);
       // Fold the immersed portion just under the dye. The liquid hides
       // the folded layers both from above and from the side.
-      const vertices=cloth.buffer;
+      const vertices=cloth.modelView;
       for(let i=1;i<vertices.length;i+=9)vertices[i]=Math.max(.224-top,vertices[i]);
       m.append(vertices);
     });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Mesh } from '../src/preview-3d/mesh.js';
 import { landscape } from '../src/preview-3d/landscape.js';
-import { surface, finish } from '../src/preview-3d/surfaces.js';
+import { surface, finish, illuminated } from '../src/preview-3d/surfaces.js';
 import { stationModel } from '../src/world-3d/rail/index.js';
 import { portModel } from '../src/world-3d/ports/index.js';
 import { treeModel } from '../src/world-3d/groves.js';
@@ -27,6 +27,7 @@ test('a nested worksite keeps explicit finishes and leaves the next mesh clean',
 
 test('station, harvest and siege meshes carry valid finishes at both detail levels', () => {
   const m = new Mesh();
+  const valid = new Set([...Object.values(finish), ...Object.values(illuminated)]);
   for (const far of [false, true]) {
     const sites = [
       ...['mayflower', 'ang_mo_kio'].map(stationId =>
@@ -46,7 +47,7 @@ test('station, harvest and siege meshes carry valid finishes at both detail leve
       assert.ok(m.litBuffer.every(Number.isFinite));
       for (let i = 0; i < m.count; i += 3) {
         const id = m.surfaces[i] & 255;
-        assert.ok(id > 0 && id <= finish.pool);
+        assert.ok(valid.has(id));
         assert.equal(m.surfaces[i + 1] & 255, id);
         assert.equal(m.surfaces[i + 2] & 255, id);
       }

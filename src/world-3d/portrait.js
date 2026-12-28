@@ -1,3 +1,4 @@
+import { contactLight } from '../preview-3d/contactLight.js';
 // Borrow a small viewport of the world canvas after it has been composited.
 // Each consumer keeps a 2D copy, so opening a roster of 57 cards never
 // creates 57 WebGL contexts or 57 additional animation loops.
@@ -94,6 +95,7 @@ export class Portrait {
       gl.bufferData(gl.ARRAY_BUFFER,m.litBuffer,gl.STREAM_DRAW);
       this.painter.draw(cam,0,pre,0);
       this.painter.draw(cam,pre,body-pre,edge??Math.min(2.4,Math.max(1,height*.0065)));
+      if(!this.scene.game.lowFx&&!this.scene.game.desktopEco&&!this.scene.game.fxTrim)contactLight(gl,cam,stream,body);
       this.painter.draw(cam,body,m.count-body,0);
       ctx.save();
       try {
