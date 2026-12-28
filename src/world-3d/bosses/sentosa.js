@@ -74,8 +74,8 @@ function foot(m,d,y,z,p){
 }
 function fountain(m,p,broken){
   const energy=p.drive,heat=p.rage?.015:0;
-  const length=broken?.116:.464+.287*energy+.04*p.prep;
-  const arc=t=>-.098+(.271+.112*energy)*t-(.509+.128*energy)*t*t;
+  const length=broken?.116:.583+.312*energy+.04*p.prep;
+  const arc=t=>-.098+(.247+.154*energy)*t-(.593+.144*energy)*t*t;
   const z=t=>.318+t*length;
   const rad=t=>broken?.012:.044+.009*Math.cos(t*5.4+p.t*8.3)+heat+energy*.016;
   const range=[0,.165,.363,.527,.691,.852,1];
@@ -122,8 +122,8 @@ function guardian(m,p){
   for(const d of sides){
     foot(m,d,.081+.069*Math.max(0,-d*step)+(d>0?.03*drive:0),.187+.061*d*step+.051*drive,p);
   }
-  const y=.731+.014*beat-.069*prep+.042*drive;
-  m.group(0,y,.135+.117*drive,step*.095,()=>{
+  const y=.793+.014*beat-.069*prep+.042*drive;
+  m.group(0,y,.154+.117*drive,step*.095+.154*(1-drive),()=>{
     whiskers(m,p);
     joint(m,p,0,.292,.082,-.016,.174,chip=>{
       sculpture(m,'merlion/marble/'+chip,q=>{
@@ -148,6 +148,6 @@ function guardian(m,p){
       joint(m,p,1,-.068,-.088,.304,.119,chip=>jaw(m,p,chip));
       joint(m,p,2,0,-.118,.518,.101,chip=>fountain(m,p,chip));
     });
-  },1,.052*prep-.129*drive+.021*beat,step*.052);
+  },.947,.052*prep-.129*drive+.021*beat-.071,step*.052);
 }
 export const waterfront=rig(guardian,1.429,1.188,chalk,wave,foam);

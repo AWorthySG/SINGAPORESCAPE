@@ -258,13 +258,15 @@ function lion(m,p){
   const sun=p.key==='lion_of_light',star=p.key==='starfall_lion';
   const royal=!sun&&!star;
   const skin=star?ivory:sun?blond:body;
-  const lean=.106*p.drive-.081*p.prep,h=.367+.011*p.beat+.044*Math.abs(p.step);
+  const rest=(1-p.drive)*(1-.79*p.prep)*(1-.7*(p.walk||0));
+  const lean=.106*p.drive-.081*p.prep+(star?.163:sun?-.026:.027)*rest;
+  const h=(star?.387:sun?.317:.386)+.011*p.beat+.044*Math.abs(p.step);
   const fur=sun?dawn:star?lapis:poppy;
   const sway=Math.sin(p.t*3.03)*.057;
   // Back legs are tucked under the haunches while resting. The entire
   // chest rolls over the leading paw when it comes down.
   m.lathe([[h-.323,0,0,skin,-.093],[h-.275,.193,.214,shade(skin,.816),-.092],
-    [h-.181,.244,.296,skin,-.064],[h-.073,.242,.283,skin,-.016],
+    [h-.181,.244,star?.383:.296,skin,star?-.127:-.064],[h-.073,.242,star?.342:.283,skin,star?-.061:-.016],
     [h+.059,.237,.268,skin,.024+lean*.78],[h+.136,.249,.233,skin,.057+lean],
     [h+.223,.237,.184,skin,.082+lean],[h+.311,.171,.137,skin,.092+lean],
     [h+.387,0,0,skin,.096+lean]],20,true,true);
@@ -273,21 +275,34 @@ function lion(m,p){
   }
   for(const d of sides){
     const foot=Math.max(0,p.step*d);
-    haunch(m,d*.218,h-.022,-.188,d*.277,.078+.062*foot,-.039-.092*p.step*d,.117,skin,false,d,true);
-    lionPaw(m,d*.277,.078+.062*foot,-.039-.092*p.step*d,d,.1,skin);
-    if(star)for(let i=0;i<2;i++)m.curve([[.331*d,.217+.064*i,-.241,.022,brass],
-      [.405*d,.255+.061*i,-.156,.021,gold],[.351*d,.201+.042*i,-.062,.012,gleam]],6);
+    const rear=(star?-.258-.071*d*rest:sun?.019:-.048)-.092*p.step*d;
+    // Carry the hip down into the folded hock on the seated rulers.
+    // Starfall stands on the toes with the knee clear of the belly.
+    const rise=.062*foot,haunchZ=star?-.244:-.141;
+    m.group(.232*d,.078+rise,haunchZ,.078*d,()=>{
+      const fold=rear-haunchZ,stifle=star?.061:.121;
+      const height=h+.056-rise;
+      m.lathe([[-.053,0,0,skin,fold*.719],[-.034,.079,.117,skin,fold*.697],
+        [.026,.091,.127,skin,fold*.628-.024],[.113,.096,.132,skin,fold*.355-.046],
+        [height*.411,.113,.154,skin,.008],[height*.518,.132,.181,skin,stifle*.521],
+        [height*.692,.136,.192,skin,stifle*.713],[height*.864,.119,.174,skin,.016],
+        [height*.966,.069,.128,skin,-.023],[height,0,0,skin,-.059]],m.coarse?8:14,true,true);
+      if(!m.coarse)ruff(m,d*.107,height*.772,-.003,d*1.581,-d*.23,.071,.139,skin,ivory,4);
+    });
+    lionPaw(m,d*.277,.078+.062*foot,rear,d,star?.121:.1,skin);
+    if(star)for(let i=0;i<2;i++)m.curve([[.331*d,.217+.064*i,rear-.111,.022,brass],
+      [.405*d,.255+.061*i,rear-.064,.021,gold],[.351*d,.201+.042*i,rear+.053,.012,gleam]],6);
     const strike=d>0;
-    const z=.224+.087*p.step*d+(strike?.208*p.drive-.066*p.prep:0);
-    const y=.096+(strike?(royal?.235:.011)+.132*p.prep+.113*p.drive:0)+.081*Math.max(0,-p.step*d);
-    const x=d*(royal&&strike?.382:.149)+p.drive*.039;
+    const z=.224+(star?.124+.094*d:royal?.042*d:0)*rest+.087*p.step*d+(strike?.208*p.drive-.066*p.prep:0);
+    const y=.096+(strike?(royal?.297:.011)+.132*p.prep+.113*p.drive:0)+.081*Math.max(0,-p.step*d);
+    const x=d*(royal&&strike?.407:star?.222:.149)+p.drive*.039;
     if(royal&&strike||y>h-.041){
       m.curve([[d*.164,h+.132,.048+lean,.096,skin],[d*.224,h+.042,.071+lean,.109,skin],
         [x*.876,y-.044,z-.078,.077,skin],[x,y,z,.079,skin]],11);
     }else haunch(m,d*.168,h+.069,.132+lean,x,y,z,.092,skin,true,d,true);
     const paw=broken=>{
       if(royal&&strike){
-        m.group(x,y,z+.091,.111,()=>keris(m,broken),1,.173+p.drive*1.021-p.prep*.917,-.27+p.drive*.857);
+        m.group(x,y,z+.091,.111,()=>keris(m,broken),1.151,.048+p.drive*1.021-p.prep*.917,-.212+p.drive*.857);
         m.ellipsoid(x,y,z+.062,.094,.106,.102,skin,11,6);
         for(let j=-1;j<=1;j++)m.ellipsoid(x+.026,y+.052*j,z+.136,.066,.039,.061,skin,10,6);
       }else {
@@ -303,9 +318,12 @@ function lion(m,p){
     if(!sun&&strike)joint(m,p,1,x,y,z+.108,.151,paw);
     else paw(false);
   }
-  const tip=[-.488+sway*.632,.422+.04*p.beat,star?-.512:-.197];
-  m.curve([[0,h-.085,-.239,.069,skin],[-.17,.206,-.401,.049,skin],
-    [-.36,.182,-.416,.043,skin],[-.479,.232,-.371,.039,skin],[...tip,.031,skin]],9);
+  const side=royal?-1:1;
+  const tip=[side*(star?.362:.443)+sway*.632,(star?.642:sun?.445:.511)+.049*p.beat,star?-.542:-.197];
+  m.curve([[0,h-.085,-.239,.069,skin],[side*.139,.228,-.427,.049,skin],
+    [side*.297,.217,star?-.562:-.408,.043,skin],[side*.416,.252,star?-.643:-.361,.044,skin],
+    [side*.484,.342,star?-.688:-.304,.041,skin],[side*.481,star?.465:.381,star?-.664:-.249,.038,skin],
+    [tip[0]+side*.064,tip[1]-(star?.077:.032),tip[2]-.039,.037,skin],[...tip,.031,skin]],9);
   tuft(m,...tip,star?.962:.818,-1,fur,sun?gold:star?ice:0xff7443,.031+sway,.103);
   if(star)for(const i of sides)tuft(m,tip[0]+i*.036,tip[1]-.012,tip[2]+.014,.687,i,lake,ice,-i*.324+sway,.099);
   joint(m,p,2,0,h+.084,.316+lean,.103,broke=>{
@@ -314,8 +332,10 @@ function lion(m,p){
       gem(m,0,h+.067,.331+lean,.063,star?ice:sun?0x3abf69:gold);
     }else m.ellipsoid(0,h+.15,.307+lean,.091,.069,.059,skin,8,5);
   });
-  m.group(.034*p.step,h+(star?.414:.42)+.012*p.beat-.043*p.prep-.085*p.drive,.093+lean,
-    .069*p.step-.109*p.drive,()=>head(m,p,sun,star),1,-.021-.221*p.drive+.133*p.prep,.027*p.beat);
+  m.group(.034*p.step,h+(star?.314:sun?.437:.459)+.012*p.beat-.043*p.prep-.085*p.drive,.093+lean,
+    .069*p.step-.109*p.drive+(star?.163:royal?-.089:.146)*rest,
+    ()=>head(m,p,sun,star),star?1.042:sun?.941:1.031,(star?.084:sun?-.103:-.021)-.221*p.drive+.133*p.prep,
+    .027*p.beat+(royal?.062:sun?-.079:0)*rest);
 }
 export const royalLions={
   lion_of_light:rig(lion,1.119,1.409,blond,dawn,gold),

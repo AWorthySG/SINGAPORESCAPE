@@ -13,10 +13,10 @@ function tail(m,p){
   const rows=[];
   for(let i=0;i<=32;i++){
     const u=i/32,t=u*Math.PI;
-    const x=.02+.288*(1-Math.cos(t*1.594))+.065*u*Math.sin(p.t*3.1-3*u);
-    const y=.208+.267*u*u-.115*Math.sin(t*1.78)+.047*u*Math.sin(p.t*2.72);
+    const x=.02+.257*(1-Math.cos(t*1.299))+.096*u*Math.sin(p.t*3.1-3*u);
+    const y=.279+.384*u*u-.089*Math.sin(t*2.03)+.056*u*Math.sin(p.t*2.72);
     const z=-.287-.336*Math.sin(t*.987)+.092*u;
-    const r=(.072-.024*u)*(i===32?.01:i===31?.921:1);
+    const r=(.083-.016*u)*(i===32?.01:i===31?.921:1);
     if(i===32){
       const last=rows.at(-1);
       rows.push([(x+last[0])*.5,(y+last[1])*.5,(z+last[2])*.5,.036,stripe]);
@@ -91,7 +91,7 @@ const highElbow=(y,lift,a)=>lift+(y-lift)*(.531-.291*a);
 
 function tiger(m,p){
   const sway=.017*p.step,lean=.097*p.drive-.064*p.prep;
-  const high=.539+.024*Math.abs(p.step)-.032*p.prep+.011*p.beat;
+  const high=.572+.024*Math.abs(p.step)-.032*p.prep+.011*p.beat;
   tail(m,p);
   joint(m,p,0,.196,.371,-.119,.174,chipped=>{
     const skin=contour(m,[[-.472,0,.25,.25],[-.42,.154,.099,.389],
@@ -117,10 +117,10 @@ function tiger(m,p){
   m.curve([[0,high-.071,.059,.174,p.c],[0,high+.037,.107,.212,p.c],
     [sway,high+.122,.123+lean*.53,.202,p.c],[sway,high+.209,.156+lean,.171,p.c]],16);
   surface(m,finish.metal,()=>lantern(m,p,high+.009*p.beat));
-  m.group(sway,high+.23-.043*p.prep,.188+lean,.096*p.step+.044*p.beat+.097*p.drive,()=>{
+  m.group(sway,high+.252-.043*p.prep,.182+lean,.096*p.step+.044*p.beat+.097*p.drive+.212*(1-p.drive),()=>{
     whiskers(m,p);
     predatorFace(m,p,p.c,stripe,p.k,{boss:true,stripes:true});
-  },1.434,.127*p.prep-.061*p.drive,.041*p.step);
+  },1.546,.127*p.prep-.061*p.drive-.098,.041*p.step-.067*(1-p.drive));
 }
 
 export const safariTiger=rig(tiger,1.098,1.141,0x464c91,stripe,gold);

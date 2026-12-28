@@ -90,11 +90,11 @@ function head(m,p,index){
   const bite=Math.max(0,1-Math.abs(p.swing-.54-index*.088)*4.969)*(p.maim?.487:1);
   const orchard=p.art==='lair_mangrove_hydra';
   const lean=bite*.262+.043*noise-.071*p.prep;
-  const x=index*((orchard?.383:.379)+.039*p.prep)+noise*.029;
-  const y=(centre?.943:.697)+.044*noise-.102*bite+.021*p.prep;
+  const x=index*((orchard?.383:.438)+.042*p.prep)+noise*.037;
+  const y=(centre?orchard?.951:1.045:.703-index*(orchard?.066:.057))+.044*noise-.102*bite+.021*p.prep;
   const z=(centre?-.037:.116)-.056*index+lean;
   const skin=shade(p.c,centre?1.083:1.008);
-  const arch=index*(orchard?.156:.134)+.062*noise;
+  const arch=index*(orchard?.156:.214)+.074*noise;
   const neck=[
     [index*.066,.199,-.108,.122,rind],[index*.111,.291,-.051,.121,green],
     [x*.542-arch*.47,.322+.211*(y-.322),.034,.093,green],
@@ -123,7 +123,7 @@ function head(m,p,index){
       mouth(p.maim);
       vine(m,p,p.spent);
     }
-  },centre?1.152:.978,(orchard?-.119:-.089)+.201*bite-.152*p.prep,index*.112+.034*noise);
+  },centre?1.209:1.036,(orchard?-.119:-.089)+.201*bite-.152*p.prep,index*.112+.034*noise);
 }
 function hydra(m,p){
   joint(m,p,0,.179,.253,.281,.149,chip=>base(m,p,chip));

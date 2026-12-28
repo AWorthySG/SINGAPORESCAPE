@@ -138,8 +138,11 @@ function claw(m,p,s,y,d,b){
   const {c,drive,step,prep}=p;
   const leading=d<0&&b>0;
   const reach=leading?drive:b>0&&s.hunter?.741*drive:0;
-  const z=(s.hunter?.331:.228)*b-.063+.083*d*step*b+reach*.307;
-  const h=.093+.064*Math.max(0,d*step*b)+reach*.108+(leading?.117*prep:0);
+  const rest=(1-drive)*(1-prep)*(1-(p.walk||0));
+  const stride=s.jasper?.133:s.nian?.081:s.clock?.041:s.harimau?.136:s.sultan?-.083:s.moon?.049:0;
+  const z=(s.hunter?.331:.228)*b-.063+.083*d*step*b+reach*.307+rest*stride*b*d+
+    (s.jasper&&leading?.119:s.harimau&&b>0?.103:s.clock&&leading?.147:0)*rest;
+  const h=.093+.064*Math.max(0,d*step*b)+reach*.108+(leading?.117*prep+(s.clock?.137:s.jasper?.097:0)*rest:0);
   const x=(s.hunter?.199:.204)*d;
   const draw=chip=>{
     haunch(m,.163*d,y+(b>0?.032:.026),b*.257-.086,x,h,z,b>0?.087:.092,c,b>0,d,s.royal);
@@ -234,21 +237,27 @@ export function cat(m,p){
   const s=catKind(p.key);
   const {drive,step,beat,prep}=p;
   const pounce=s.hunter?Math.sin(Math.PI*drive)*.069:0;
-  const y=(s.storm?.328:s.shadow?.38:s.hunter?.362:s.matron?.332:s.jackal?.39:.391)+.044*Math.abs(step)-.056*prep+pounce;
-  const h=y+(s.royal?.411:s.storm?.119:s.hunter?.181:s.cat?.249:.28)+.039*beat-(s.hunter?.048:.029)*drive-.036*prep;
+  const y=(s.storm?.328:s.shadow?.38:s.hunter?.362:s.matron?.332:s.jackal?.39:s.jasper?.445:s.clock?.376:s.harimau?.343:s.sultan?.422:.391)+.044*Math.abs(step)-.056*prep+pounce;
+  const rest=(1-drive)*(1-prep)*(1-.79*(p.walk||0));
+  const reach=s.moon?.037:s.clock?-.059:s.jasper?.037:s.nian?.122:s.harimau?.143:s.sultan?.027:0;
+  const rise=s.moon?.056:s.clock?.026:s.nian?-.101:s.harimau?-.059:s.sultan?.096:0;
+  const h=y+rise*rest+(s.royal?.411:s.storm?.119:s.hunter?.181:s.cat?.249:.28)+.039*beat-(s.hunter?.048:.029)*drive-.036*prep;
   train(m,p,s,y);
   const body=chip=>m.group(0,y,-.104,0,()=>sculpture(m,'flanks/'+p.key+'/'+p.c+'/'+chip,q=>fit(q,p,s,chip)),
     1,s.hunter?(s.storm?.226:.151)+.16*prep-.131*drive:.057);
   if(s.royal)body(false);
   else joint(m,p,0,.144,y+.179,-.119,.157,body);
   for(const d of sides)for(const b of sides)if(b>0||!s.moon)claw(m,p,s,y,d,b);
-  const headZ=(s.storm?.354:s.ash?.337:s.hunter?.311:s.jackal?.283:.224)+drive*.191-.046*prep;
+  const headZ=(s.storm?.354:s.ash?.337:s.hunter?.311:s.jackal?.283:.224)+drive*.191-.046*prep+rest*reach;
   m.curve([[0,y+.044,.057,.156,p.c],[0,y+.082,.124,.197,p.c],
     [0,h-.046,headZ-.094,.174,p.c],[0,h,headZ,.105,p.c]],12);
   neck(m,p,s,y);
-  m.group(0,h,headZ,step*.113+beat*.053,()=>{
+  const turn=s.clock?-.174:s.harimau?.149:s.sultan?.118:s.jasper?.204:s.moon?-.181:s.nian?.185:0;
+  const pitch=s.moon?-.178:s.clock?-.087:s.nian?.138:s.jasper?.071:s.sultan?-.111:0;
+  m.group(0,h,headZ,step*.113+beat*.053+turn*rest,()=>{
     whiskers(m,p);
     if(s.royal)pageant(m,p,s);
     else catFace(m,p,s);
-  },s.cat?1.09:s.hunter?.926:s.royal?1.035:.97,.199*drive-.152*prep,s.clock?.107*beat:.033*step);
+  },s.cat?1.09:s.hunter?.926:s.clock?1.135:s.jasper?1.102:s.royal?1.035:.97,
+    .199*drive-.152*prep+pitch*rest,s.clock?.159*beat+.116*rest:.033*step);
 }

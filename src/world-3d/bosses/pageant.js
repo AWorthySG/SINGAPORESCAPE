@@ -1,3 +1,4 @@
+import {contour} from '../creatures/contour.js';
 import {scroll} from './brush.js';
 import {joint,gem,bead,shade,sides,gold,brass,cream,pink,red,ice,teal,gleam,loop,badge} from './forms.js';
 import {tuft,gaze,blush,sculpture,snow,ink,tau} from './finish.js';
@@ -79,7 +80,19 @@ function locks(m,p,s,chip){
 }
 function lion(m,p,s){
   const h=s.moon?cream:0xed5e30;
-  m.ellipsoid(0,.023,.046,.281,.232,.242,h,15,9);
+  const w=s.jasper?.286:.276;
+  contour(m,[[-.218,0,0,0],[-.163,.174,-.146,.148],[-.081,w*.904,-.182,.207],
+    [.001,w,-.176,.236],[.088,w*.911,-.169,.249],[.156,w*.844,-.137,.205],
+    [.21,.179,-.107,.137],[.25,.132,-.088,.096],[.279,.073,-.055,.041],
+    [.292,0,-.026,-.026]],h,{belly:s.moon?snow:0xf9ad6d,back:shade(h,1.098),n:18});
+  for(const d of sides){
+    for(let j=0;j<3;j++){
+      const x=(.146+.031*j)*d,y=.116+.014*j;
+      m.curve([[.048*d,.096,.223,.013,h],[x,y,.216-j*.022,.035,s.moon?cream:gold],
+        [x+.064*d,y+.056,.152-.039*j,.026,s.moon?snow:0xff9c21],
+        [x+.101*d,y+.084,.084-j*.042,.001,s.moon?gold:brass]],6);
+    }
+  }
   for(const d of sides){
     m.ellipsoid(.207*d,.151,.081,.082,.081,.05,h,10,6);
     m.ellipsoid(.207*d,.158,.115,.054,.056,.034,0xf69978,9,6);
