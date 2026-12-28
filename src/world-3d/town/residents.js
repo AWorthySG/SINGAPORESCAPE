@@ -1,5 +1,7 @@
+import { slipper } from '../../preview-3d/models/mascot.js';
+import { fitJacket } from '../../preview-3d/models/fitMascot.js';
 import { drape } from '../../preview-3d/models/drape.js';
-import { workingHand } from '../../preview-3d/models/hands.js';
+import { mitten, workingHand } from '../../preview-3d/models/hands.js';
 import { finish, surface } from '../../preview-3d/surfaces.js';
 import { badge, bead, gold, ink, leather, loop, pearl, rigid, sides, skin, smile } from '../../preview-3d/models/figure.js';
 import { specialCoat,trimCoat } from './marketDress.js';
@@ -106,7 +108,8 @@ function outfit(m,s,guard) {
   else fieldTrips(m,s);
   if (extra==='bow') for (const d of sides) m.ellipsoid(.077*d,.698,r*.946,.079,.053,.041,trim,9,4);
   if (!s.skin&&extra==='moustache') for (const d of sides) {
-    m.group(d*.078,.929,.407,0,()=>m.ellipsoid(0,0,0,.078,.037,.023,0x705351,8,4),1,0,-d*.321);
+    m.curve([[.032*d,.995,.38,.012,0x56383a],[.097*d,1,.383,.024,0x705351],
+      [.16*d,.983,.356,.017,0x705351],[.195*d,1.005,.335,0]],8);
   }
 }
 
@@ -129,13 +132,19 @@ function body(m,s,p) {
   const greeting=calling?[.477,1.206+wave,.246]:talk?[.462+.137*accent,.681+.151*accent+up,.306+.161*accent]:null;
   for (const d of sides) {
     const lift=Math.max(0,d*gait),k=lift*.098,z=d*(step*.152+.036*(1-walk));
-    const x=d*(guard?.171:.154),bend=.057+lift*.099;
+    const plain=fat&&!ranger&&!guard;
+    const x=d*(plain?.136:guard?.171:.154),bend=.057+lift*.099;
+    if(plain){
+      m.sweep([[d*.094,.244,0,.062,0xf7c67f],[d*.112,.175+k*.73,z*.45,.054,skin],
+        [x,.084+k,z-.022,.046,skin]],9,true);
+      m.group(x,.088+k,z,d*.119,()=>rigid(m,'soles/mascot',slipper),1,-.258*lift*step*d);
+      continue;
+    }
     m.sweep([[.137*d,.39,-.015,.119,ink],[.145*d,.318,.021+.24*z,.108,ink],
       [.153*d,.241+k*.72,bend+z*.57,.093,guard?ink:0x40354b],
       [x,.193+k,z+.029,.086,ink],[x,.091+k,z-.026,.073]],m.coarse?7:12,true);
     const foot=guard?ink:fat&&!ranger?0xffd699:leather;
     m.group(x,.087+k,z,d*.119,()=>surface(m,fat&&!ranger?finish.skin:finish.leather,()=>{
-      if(fat&&!ranger&&!guard){m.ellipsoid(0,0,.019,.136,.083,.164,foot,12,6);return;}
       m.lathe([[-.085,.079,.112,ink,.036],[-.07,.111,.159,ink,.048],
         [-.046,.12,.163,foot,.048],[-.009,.119,.162,foot,.047],
         [.026,.113,.139,foot,.026],[.061,.096,.098,0x472b35,-.019],
@@ -167,8 +176,8 @@ function body(m,s,p) {
         m.group(0,-1.113,-.026,0,()=>rigid(m,'town/head/'+s.id,b=>human(b,s,guard)));
       },.918,nod,-.021*step);
     }else{
-      smile(m);
-      rigid(m,'town/cap/'+s.id,b=>localHead(b,s));
+      smile(m,0,s.cap==='bare'?0:1);
+      rigid(m,'town/cap/'+s.id,b=>b.group(0,.023,0,0,()=>localHead(b,s)));
     }
     rigid(m,'town/'+s.id,b=>{
       outfit(b,s,guard);
@@ -181,13 +190,14 @@ function body(m,s,p) {
           [d*.142,.792,.182,.011],[d*.086,.751,.264,.011],[0,.697,.324,.009]],6);
       }
       drape(b,0,!s.skin?'hero':guard?'plate':s.extra==='apron'||s.extra==='brocade'?'gown':'tunic');
+      if(!s.skin)fitJacket(b);
     });
     const arm=(d,hand)=>{
-      const shoulder= d*(fat?.388:.319);
+      const shoulder=d*(fat?.343:.319);
       const elbow=[d*(fat?.47:.395),.49+.56*(hand[1]-.47),.12+.21*hand[2]];
       if(cloak&&hand[1]<.782){
         if(Math.hypot(hand[0],hand[2])>.546)m.rod(shoulder,.691,.091,...hand,.072,skin,8);
-        workingHand(m,d,hand,elbow,skin,hand===greeting);
+        workingHand(m,d,hand,elbow,skin,hand===greeting,s.skin?undefined:mitten);
         return;
       }
       const upper=(t,r,c)=>[shoulder+(elbow[0]-shoulder)*t,.681+(elbow[1]-.681)*t,
@@ -202,7 +212,7 @@ function body(m,s,p) {
       m.sweep([[...elbow,.083,fore],cuff(.25,.09,fore),cuff(.52,.075,fore),
         cuff(.59,.082,guard?gold:shade(sleeve,1.127)),cuff(.675,.082,fore),
         cuff(.79,.067,fore),[...hand,.063]],m.coarse?7:11);
-      workingHand(m,d,hand,elbow,s.skin||skin,hand===greeting);
+      workingHand(m,d,hand,elbow,s.skin||skin,hand===greeting,s.skin?undefined:mitten);
     };
     if (guard) defend(m,s,arm,p);
     else if (carries(s.trade)) {

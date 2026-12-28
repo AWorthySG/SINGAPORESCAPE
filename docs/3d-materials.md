@@ -36,8 +36,10 @@ Assign a finish with `surface(m, finish.leather, draw)`. The finish applies
 to whole triangles. The low five bits of the tag identify the material.
 Bit 5 marks an illuminated window, lamp, strip or sign. Use the named
 `illuminated` values in `surfaces.js`. The studio and software viewer read
-the same base material and the world adds light at dusk. Keep the complete
-tag below 128 for the packed instance format.
+the same base material and the world adds light at dusk. Bit 6 selects the
+mascot's enamel topcoat. Its ivory uses the skin index and the printed
+details use the matte index. Enamel never sets the illumination flag. Keep
+the complete tag below 128 for the packed instance format.
 
 The WebGL 1 passes share texture units.
 
@@ -83,3 +85,32 @@ cross, arched closed eyes, striped pink cheeks and open smile should read
 even in a crowd. Each class has its own front and back references in
 `assets/creatures/hero/mascot/`. Check the hat, collar and silhouette against
 both views. Keep costume changes separate from the pose and weapon grips.
+
+The face in `models/mascot.js` is a curved surface with its own normals.
+The cheek stripes, closed eyelids, lip and cross follow the same profile.
+`smile` caches the brow position, blush and crowd detail independently.
+Keep both crowd sizes centred on the same cheek and crown as the close
+model. Use the lower brow under fitted helmets. Keep human hands on human
+residents and the soft mitten on mascots.
+
+Fit a garment in its local space before caching it. Use `fitJacket` only
+on the worn part so the equipment stands and item views retain their
+proportions. Sleeves, tools and boots keep the existing joint positions.
+Use the oval feet when no shoes are visible and the fitted gear model when
+it is equipped. The Fisher keeps the sandals from the class portrait.
+
+## Private queen studies on Apple Silicon
+
+Run `python3 tools/queen-studio/package.py` with a new output ZIP path to
+package the instructions, launcher, offline viewer and original transparent
+Bunian Queen and Queen of a Thousand Lamps paintings. The package includes
+no model weights. Open `Start here.html` from the extracted folder. The
+launcher only installs the third-party code and weights after confirmation
+on the Mac. Use one sculpt at a time and add the paint stage separately.
+
+Keep generated studies outside the game and the repository. Tencent's
+[Hunyuan3D-2.1 community licence](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1/blob/cb8965df64dd1b462fd77cbe86d7728e6b2e23ef/LICENSE)
+has territorial restrictions on using and displaying outputs. The
+[community Metal port](https://github.com/VladimirTalyzin/hunyuan3d-2.1-mac-rocm)
+provides the compatibility layer. The game has no dependency on either
+project and continues to use its own animated queen models.

@@ -1,7 +1,8 @@
 // A companion can be seen from any side. Give each one its old silhouette,
 // including the tail, shell, wings, little working tools and nursery markings.
 import { badge, bead, gleam, gold, ink, leather, loop, pearl, sides, smile, stroke } from '../../preview-3d/models/figure.js';
-import { closedHand } from '../../preview-3d/models/hands.js';
+import { slipper } from '../../preview-3d/models/mascot.js';
+import { mitten } from '../../preview-3d/models/hands.js';
 import { surface,finish } from '../../preview-3d/surfaces.js';
 import { animalTrim } from '../modelFinish.js';
 import { primary, talons, mantle } from './primaries.js';
@@ -387,25 +388,29 @@ function keepsake(m,{c,id,t}) {
 }
 
 function mascot(m,{id,t,s}) {
-  m.group(0,.018,0,0,()=>smile(m),.46);
   const bee=id==='beekeeping',tinker=id==='tinkering',pot=id==='orchids';
+  m.group(0,.018,0,0,()=>smile(m,0,bee||tinker||id==='kampong_keeping'?1:0),.46);
   const c=tinker?leather:pot?jade:bee?gold:coral;
   for (const d of sides) {
-    m.ellipsoid(.085*d,.045+.051*Math.max(0,s*d),.076*s*d,.067,.041,.079,leather,8,4);
+    m.group(.068*d,.047+.051*Math.max(0,s*d),.076*s*d,.069*d,()=>slipper(m),.541);
     const x=.166*d;
     m.curve([[x,.302,.04,.04,pearl],[.196*d,.247,.116,.044,pearl],
       [x,.229,.164,.029,pearl]],8);
-    m.group(x,.226,.186,-.304*d,()=>closedHand(m,d,pearl,0xfff4d0),.53,-.564,d*.162);
+    m.group(x,.226,.186,-.304*d,()=>mitten(m,d,pearl,0xfff4d0),.53,-.564,d*.162);
   }
-  m.ellipsoid(0,.228,0,.211,.127,.178,c,14,6);
-  m.frustum(0,.294,0,.213,.211,.031,bee||tinker?leather:pearl,14);
+  const band=bee||tinker?leather:pearl;
+  m.lathe([[.122,.089,.075,band],[.133,.124,.115,c],[.176,.156,.146,c],
+    [.244,.181,.159,c],[.286,.185,.165,band],[.299,.189,.168,band],
+    [.311,.184,.164,c],[.32,.131,.126]],19,true);
   if (tinker) {
-    goggles(m,.577,0);
+    // The tinker's goggles are pushed up on the crown when walking.
+    m.ellipsoid(0,.632,-.018,.147,.086,.146,0x284269,15,8);
+    m.group(0,.644,-.023,0,()=>goggles(m,0,0),.806,-.197);
     for (let i=0;i<8;i++) m.group(.144,.225,.211,0,()=>m.box(0,.104,0,.033,.048,.045,gold),1,0,i*.785);
     loop(m,.144,.225,.211,.075,.075,.033,gold,9);
     m.rod(-.181,.138,.161,-.145,.332,.198,.027,0xabc7d8);
   } else if (bee||id==='kampong_keeping') {
-    hat(m,.589,0,bee?pearl:0xefb44c);
+    hat(m,.626,0,bee?pearl:0xefb44c);
     if (bee) {
       m.group(.007,.206,.219,0,()=>{
         for(let i=0;i<4;i++)m.ellipsoid(0,i*.046-.063,0,.146-i*.016,.043,.082-i*.006,i%2?gold:amber,12,6);

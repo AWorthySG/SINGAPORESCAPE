@@ -19,7 +19,9 @@ export function metal(m,start,colour) {
 export function freeHand(m,p,side) {
   const {trim,kit,active:a,ready:r,release:k,stride}=p;
   const raise=side===p.side?k:0;
-  const hand=[side*(.495-.24*raise),.553+.136*a+.067*r,.244+.521*raise+.069*stride*side];
+  const relaxed=kit?.shield&&side===1?0:1-a;
+  const hand=[side*(.477-.222*raise-.041*relaxed),.532+.157*a+.067*r-.134*relaxed,
+    .239+.526*raise+(.074+.084*relaxed)*stride*side-.127*relaxed];
   arm(m,side,hand,trim);
   if (side===1&&kit?.shield&&!carryGuard(m,kit,hand,.52-.38*a)) m.group(...hand,.52-.38*a,()=>{
     starterShield(m,'backup',kit.guard);

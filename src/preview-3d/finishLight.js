@@ -61,7 +61,31 @@ export const finishFragment=`
     // have a unit view vector. Distant crowds only need the broad shading.
     float closeup=1.-smoothstep(3.5,10.4,length(view));
     vec2 p=grain.xy;
-    if(kind>16.5){
+    if(grain.z>63.5){
+      // A smooth topcoat over the printed mascot. A wide warm return
+      // rounds the sides, with a small specular core that moves on turns.
+      // The navy details need to stay dark at every camera distance.
+      float gloss=pow(spec,109.)*direct;
+      if(kind<1.5){
+        float through=1.-smoothstep(.015,.64,abs(key+.17));
+        // A softbox high on the left and a slim return opposite it.
+        // Sample with the reflected view so both glints travel over a
+        // turning character. Soften their edges in a distant crowd.
+        float side=dot(reflection,vec3(-.836,.542,.081));
+        float catchLight=smoothstep(.945,.997,side);
+        float glint=smoothstep(.981,.999,side)*closeup;
+        float echo=smoothstep(.958,.997,dot(reflection,vec3(.911,.402,.090)));
+        float roll=velvet*(1.-.56*bounce);
+        base=base*.818+paint*(vec3(.192,.112,.057)*through*direct+.173);
+        base+=vec3(.302,.128,.033)*roll*skyLight;
+        base+=sun*(.111*soft+.244*gloss+.13*catchLight*skyLight);
+        base+=blue*(.044*strip+.08*velvet+.141*echo*skyLight);
+        base+=vec3(1.,.991,.936)*(.294*glint+.177*smoothstep(.96,.999,spec))*direct;
+      }else{
+        base=mix(base,paint,.52)+sun*(.084*soft+.311*gloss)*closeup;
+        base+=blue*(.046*velvet+.032*strip);
+      }
+    }else if(kind>16.5){
       // A street is normally seen from further away than a portrait.
       // Lose the fine grain first. Broad reflections follow the orbit.
       float detail=1.-smoothstep(6.,18.,length(view));

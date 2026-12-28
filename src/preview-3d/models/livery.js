@@ -120,13 +120,13 @@ export function lapels(m,id,[dark,main,edge,,cut,detail]) {
   for(const d of sides) {
     const b=[.182*d,.759,.41],c=[.118*d,.621,.442];
     m.quad(a,b,c,v,shirt);
-    const slope=[[.259*d,.765,.397],[.155*d,.682,.445],v];
+    const slope=[[.214*d,.768,.413],[.155*d,.682,.445],v];
     stroke(m,slope,.019,dark);
     stroke(m,slope.map(([x,y,z])=>[x,y,z+.014]),.01,high?pearl:flapColour,5);
     if(!medical) {
       const light=suit&&id!=='financial_advisor'&&id!=='tuition_teacher'?flapColour:shirt;
-      flap(m,d,flapColour,light,dark,[[.296,.783,.357],[.203,.762,.418],
-        [.044,tip+.02,.469],[.18,tip+.072,.448],[.263,.716,.416]]);
+      flap(m,d,flapColour,light,dark,[[.271,.772,.368],[.181,.751,.419],
+        [.032,tip+.013,.461],[.15,tip+.059,.454],[.246,.701,.419]]);
       m.tri([0,.71,.465],[.183*d,.776,.433],[.098*d,.647,.478],shirt);
     }
   }

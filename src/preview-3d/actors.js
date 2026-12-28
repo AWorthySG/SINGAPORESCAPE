@@ -1,4 +1,5 @@
-import { closedHand } from './models/hands.js';
+import { slipper } from './models/mascot.js';
+import { mitten } from './models/hands.js';
 import { finish, surface, tailoring } from './surfaces.js';
 import {henWing,fan,ruff,beak,bristles,snout} from './models/farm.js';
 import {pinna,pelage} from './models/pelage.js';
@@ -92,10 +93,16 @@ function dressedHero(m,p) {
 }
 
 export function guide(m, { time = 0, walk = 0, hurt = 0 } = {}) {
-  boots(m, Math.sin(time * 10) * walk, Math.cos(time * 10) * walk, true);
+  const stride=Math.sin(time*10)*walk;
+  for(const d of sides){
+    const step=.081*Math.max(0,d*walk*Math.cos(time*10)),z=d*(.131*stride+.031);
+    m.sweep([[d*.091,.235,0,.062,skin],[d*.106,.163+step,z*.41,.054,skin],
+      [d*.136,.093+step,z-.022,.041,skin]],9);
+    m.group(d*.136,.088+step,z,d*.123,()=>slipper(m),1,-.18*stride*d);
+  }
   m.group(0, .018 * Math.sin(time * 2.9), 0, .068 * Math.sin(time * 1.7), () => {
-    smile(m, hurt);
-    m.group(0,1.357,-.031,0,()=>{
+    smile(m,hurt,1);
+    m.group(0,1.374,-.031,0,()=>{
       rings(m, [[-.048,.281,.279,leather],[-.039,.549,.44,brass],[-.011,.551,.45,gold],
         [.014,.537,.448,glint],[.047,.353,.341,leaf],[.096,.333,.321,gold],[.174,.288,.266,0xefaa3b],
         [.236,.183,.168,0xffd275],[.265,0,0]],24);
@@ -107,8 +114,8 @@ export function guide(m, { time = 0, walk = 0, hurt = 0 } = {}) {
         });
       }
     },1,-.018,.096);
-    rings(m, [[.701, .429, .4, leaf, 0, .104], [.8, .425, .401, lime, 0, .122],
-      [.825, .405, .387, leaf, 0, .12]], 16);
+    rings(m, [[.701,.366,.351,leaf,0,.104],[.748,.393,.372,leaf,0,.116],[.788,.399,.371,lime,0,.122],
+      [.821,.391,.371,leaf,0,.112],[.824,.345,.32,pine,0,.109]],28);
     for (const d of sides) {
       m.group(.067 * d, .519, .377, 0, () => m.ellipsoid(0, 0, 0, .042, .159, .046, leaf, 6, 4), 1, 0, d * .51);
     }
@@ -117,10 +124,10 @@ export function guide(m, { time = 0, walk = 0, hurt = 0 } = {}) {
     const wave = .5 + .5 * Math.sin(time * 2.49);
     const x=-.461-wave*.078,y=.67+.172*wave;
     m.curve([[-.328,.674,.038,.087,leaf],[-.449,.584+.071*wave,.071,.085,leaf],[x,y-.033,.131,.062,skin]],10);
-    m.group(x,y,.143,.097,()=>closedHand(m,-1,skin,cream,false,true),1.024,.06,2.91-.426*wave);
+    m.group(x,y,.143,.097,()=>mitten(m,-1,skin,cream,false,true),1.024,.06,2.91-.426*wave);
     m.curve([[.343,.674,.036,.094,leaf],[.466,.559,.136,.084,leaf],
       [.454,.61,.246,.063,skin]],10);
-    m.group(.445,.628,.305,-.29,()=>closedHand(m,1,skin,cream),1.096,.23,.12);
+    m.group(.445,.628,.305,-.29,()=>mitten(m,1,skin,cream),1.096,.23,.12);
     for (let i = 0; i < 3; i++) {
       m.group(.308 + .12 * i, .757, .394, i % 2 ? -.47 : .47, () => {
         m.box(0, 0, 0, .137, .301, .018, i % 2 ? 0xf2b75b : 0xffdc92);
@@ -227,4 +234,3 @@ export function boar(m, { key = 'wild_boar', time = 0, walk = 0, swing = 0, hurt
     }, 1, .417 * brace - .376 * rush + .063 * walk * Math.sin(phase));
   }, 1, -.125 * hurt, .04 * Math.sin(phase) * walk);
 }
-
