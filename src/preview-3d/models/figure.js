@@ -1,4 +1,5 @@
-import { finish, surface } from '../surfaces.js';
+import { enamel, surface } from '../surfaces.js';
+import { mascot } from './mascot.js';
 import { wash } from './wash.js';
 import { Mesh } from '../mesh.js';
 
@@ -51,99 +52,23 @@ export function badge(m,x,y,z,r,c,points=4) {
   for (let i=0;i<points*2;i++) m.tri(p(i+1),p(i),[x,y,z+r*.36],i%2?c:gleam);
 }
 
-const shape=[
-  [.123,0,0,0xd3864c],[.16,.155,.147,0xe3a163],[.22,.246,.222,0xf3bc78],
-  [.32,.333,.287,0xffd990],[.49,.407,.357,skin],[.68,.445,.39,skin],
-  [.83,.446,.392,pearl],[1.0,.423,.375,pearl],[1.14,.387,.35,pearl],
-  [1.26,.33,.31,pearl],[1.36,.257,.235,pearl],[1.432,.159,.144,pearl],
-  [1.471,.068,.065,pearl],[1.48,0,0],
-];
-
-// Place each brush mark on the actual curved surface, including the cheeks
-// at the edges of the face. Nothing floats in front of the nose on rotation.
-function face(x,y,extra=.01) {
-  const k=shape.findIndex(r=>r[0]>y);
-  const [ay,ax,az]=shape[k-1], [by,bx,bz]=shape[k];
-  const t=(y-ay)/(by-ay),u=x/(ax+(bx-ax)*t);
-  return [x,y,(az+(bz-az)*t)*Math.sqrt(Math.max(0,1-u*u))+extra];
-}
-function dot(m,x,y,a,b,c,z=.012) {
-  const pt=i=>face(x+Math.cos(i*tau/16)*a,y+Math.sin(i*tau/16)*b,z);
-  for (let i=0;i<16;i++) m.tri(face(x,y,z+.003),pt(i),pt(i+1),c);
-}
-// Apply blush on the pear-shaped face with a radial colour falloff. Equal
-// normals across the rings avoid hard sticker edges under raking light.
-function blush(m,side,hurt) {
-  const inks=hurt?[0xff6f5d,0xff7967,0xff9178,0xffae8e]:[0xff8792,0xff9294,0xffa294,0xffbe9f];
-  const emit=(r,i)=>{
-    const a=i*tau/24,t=r/3;
-    const x=side*.247+.091*t*Math.cos(a),y=.97+.071*t*Math.sin(a);
-    const [u,v,w]=face(x,y,.007+.008*(1-t*t));
-    m.vertex(u,v,w,x/.172,.21,w/.143,inks[r]);
-  };
-  for(let j=0;j<3;j++)for(let i=0;i<24;i++){
-    emit(j,i);emit(j+1,i);emit(j+1,i+1);
-    if(j){emit(j,i);emit(j+1,i+1);emit(j,i+1);}
+// Keep the brow below the brim, including from the raised gameplay camera.
+function brimHeight(m) {
+  if(m.attire?.helmPattern)return 1;
+  switch(m.sleeve?.hat){
+    case 'bare':case 'wreath':case 'pencil':case 'flower':case 'daisy':
+    case 'curl':case 'curls':case 'part':case 'tuft':case 'bun':
+    case 'comb':case 'quiff':case 'headphones':return 0;
+    case 'hood':case 'ribbon':case 'sunglasses':case undefined:return .54;
+    default:return 1;
   }
 }
-function expression(m,hurt,brim,driver) {
-  m.lathe(shape,38,true,true);
-  // Warmth where the little face meets the collar and the soft cast
-  // shadow immediately below a hat. Leave the eyes and smile untouched.
-  const v=m.data;
-  for(let i=0;i<m.count*9;i+=9){
-    const x=Math.abs(v[i]),y=v[i+1];
-    const collar=Math.max(0,1-Math.abs(y-.776)*5.35);
-    const side=Math.max(0,Math.min(1,(x-.174)*4.1));
-    const top=Math.max(0,Math.min(1,(y-1.057)*3.94));
-    const shade=brim*(.14*top+.076*side)+.123*collar;
-    // The ivory in the portraits turns to peach around the temples.
-    const amber=Math.min(1,Math.max(0,(1.48-y)*1.62));
-    v[i+6]*=1-.51*shade;
-    v[i+7]*=.995-.061*amber-.93*shade-.077*side;
-    v[i+8]*=.927-.183*amber-.964*shade-.139*side;
-  }
-  const fill=hurt?0xff7659:0xff9290;
-  stroke(m,[face(0,1.184),face(0,1.25),face(0,1.307)],.023,ink,7,true);
-  stroke(m,[face(-.058,1.251),face(.058,1.251)],.021,ink,7,true);
-  for (const d of sides) {
-    const eye=[];
-    for (let i=-4;i<=4;i++) {
-      const a=i*Math.PI/9;
-      eye.push(face(d*.158+.075*Math.sin(a),1.05+.067*Math.cos(a)));
-    }
-    stroke(m,eye,.022,ink,7,true);
-    if(driver){
-      dot(m,d*.246,.964,.076,.068,ink);
-      dot(m,d*.246,.966,.058,.051,fill,.017);
-    } else blush(m,d,hurt);
-    for (let i=-1;i<=1;i++) {
-      const x=d*.245+i*.034;
-      stroke(m,[face(x-.011,.952,.021),face(x+.013,.985,.021)],.0065,0xf86b88,4);
-    }
-    dot(m,d*.219,.998,.018,.011,0xffd4ca,.022);
-  }
-  // A scooped upper lip, wine-coloured mouth cavity and pink tongue.
-  for (const layer of [0,1,2]) {
-    const pt=(u,low)=>{
-      const curve=Math.sqrt(Math.max(0,1-u*u));
-      const x=u*[.097,.076,.059][layer];
-      const y=[1.02,1,.934][layer]-(low?[.154,.113,.041][layer]:[.014,.011,-.013][layer])*curve;
-      return face(x,y,.016+.006*layer);
-    };
-    for (let i=-7;i<7;i++) {
-      const a=i/7,b=(i+1)/7;
-      m.quad(pt(a,true),pt(b,true),pt(b,false),pt(a,false),[ink,0x8d2345,0xff7580][layer]);
-    }
-  }
-  dot(m,-.021,.932,.018,.008,0xffbbad,.036);
-}
-export function smile(m,hurt=0) {
-  const p=m.sleeve;
-  const brim=m.attire?.helmPattern||p?.cut==='field'||p?.ceremonial||p?.id==='pistoler'?1:
-    p?.id==='novice'||p?.id==='monk'||!p?0:.65;
-  const driver=p?.id==='grab_driver';
-  rigid(m,(hurt>.15?'blush/':'smile/')+brim+(driver?'/driver':''),part=>surface(part,finish.skin,()=>expression(part,hurt>.15,brim,driver)));
+export function smile(m,hurt=0,brim=brimHeight(m)) {
+  // Use separate caches for the player's portrait and the two crowd sizes.
+  // A visitor crossing the horizon must never change the local player's face.
+  const detail=m.coarse===2?2:m.coarse?1:0;
+  rigid(m,(hurt>.15?'blush/':'smile/')+brim+'/'+detail,
+    part=>mascot(part,hurt>.15,brim,'smile',detail));
 }
 
 export function boots(m,stride,walking,bare=false,draw=null) {
@@ -159,7 +84,8 @@ export function boots(m,stride,walking,bare=false,draw=null) {
     const z=d*(.035*(1-Math.abs(stride))*(1-(stance?.z?1:0))+stride*.181)*(1-(kick?.balance||0))+(stance?.z||0)*(front?1:-.664)+.046+.184*chamber+.577*drive;
     const step=gait+(front?stance?.raise||0:roll*.115)+.147*chamber+.32*drive;
     const pitch=-.34*phase*stride*d+roll+.403*chamber-1.201*drive;
-    const x=d*(.166+(stance?.wide||0)-.097*drive);
+    const soft=!bare&&!m.attire?.footwear&&!m.attire?.greaves&&m.sleeve&&m.sleeve.id!=='fisher';
+    const x=d*((soft?.137:.166)+(stance?.wide||0)-.097*drive);
     if(kick&&kick.lift>.006) {
       const hip=[.129*d-.097*d*kick.balance,.216,.063];
       const knee=[.148*d-.077*d*drive,.183+.207*chamber+.172*drive,.113+.196*chamber+.243*drive];
@@ -167,6 +93,12 @@ export function boots(m,stride,walking,bare=false,draw=null) {
         z+.078*Math.sin(pitch)-.044*Math.cos(pitch)];
       m.curve([[...hip,.112,bare?skin:ink],[...knee,.098,bare?skin:ink],
         [...ankle,.076,bare?skin:pearl]],11);
+    }else if(soft){
+      // The little oval feet tuck under the body at rest. Only expose a
+      // rounded ankle as the foot reaches out for a step or a lunge.
+      surface(m,enamel.ivory,()=>m.sweep([
+        [d*.084,.247,.014,.056,0xf7be81],[d*.094,.182+step*.62,z*.48,.059,0xf9ce93],
+        [x*.93,.109+step,z-.018,.046,0xffedc2],[x,.067+step,z,.041]],10,true));
     }else{
       // Keep a continuous line from hip to boot through a deep lunge.
       const trouser=bare?skin:m.attire?.greaves?.shadow??m.sleeve?.shadow??ink;

@@ -51,17 +51,63 @@ function nape(m,id,hat,shade,shell,rim) {
   }
 }
 
+// Continuous turned hem from one collarbone around the brow to the
+// other. A shallow crease holds the piping and a second crease folds
+// back towards the lining. Both follow the fabric around the temples.
+export function hood(m,id,dark,cloth,edge) {
+  const rogue=id==='rogue',ranger=id==='ranger',zealot=id==='zealot';
+  const thread=rogue?0xffb1bc:ranger?gold:edge;
+  const rise=zealot?.079:ranger?.049:rogue?.029:.006;
+  const lip=(u,r,h,z)=>{
+    const a=(u-.5)*4.42,s=Math.sin(a),c=Math.cos(a),l=Math.abs(s);
+    const brow=Math.max(0,c);
+    const pinch=1-.167*Math.max(0,-c);
+    const dip=.138*brow*l;
+    const flare=.006*Math.sin(4*a)*s;
+    return [(r+flare)*s*pinch,1.054+h*c-dip+rise*brow**6,
+      z+.047*l+.054*Math.max(0,-c)];
+  };
+  const ring=[
+    [.306,.414,-.155],[.341,.448,.035],[.362,.457,.136],
+    [.378,.465,.209],[.393,.478,.233],[.409,.498,.234],
+    [.423,.511,.223],[.446,.526,.203],[.46,.535,.167],
+    [.468,.542,.086],[.469,.544,-.052],[.44,.49,-.186],
+    [.399,.417,-.268],[.297,.355,-.27]
+  ];
+  const seam=[dark,dark,dark,thread,rogue?0xd65391:ranger?0x84a335:tint(cloth,1.31),
+    dark,cloth,cloth,cloth,cloth,cloth,dark,dark];
+  const band=(u,t)=>{
+    const j=Math.min(ring.length-2,Math.floor(t)),a=ring[j],b=ring[j+1];
+    const at=k=>a[k]+(t-j)*(b[k]-a[k]);
+    return lip(u,at(0),at(1),at(2));
+  };
+  sheet(m,(u,v)=>band(u,v*13),48,13,(u,v)=>tint(seam[Math.min(12,Math.round(v*13))],
+    .974+.026*Math.cos(21*u)*Math.cos(6*v)));
+  piping(m,t=>band(t,4.34),50,.009,thread,7);
+  piping(m,t=>band(t,2.61),50,.006,tint(dark,.74),6);
+  m.ellipsoid(0,1.127,-.189,.445,.429,.26,cloth,24,15);
+  for (const d of sides){
+    m.curve([[d*.26,.716,.025,.062,dark],[d*.309,.801,-.071,.116,cloth],
+      [d*.319,.93,-.112,.106,cloth],[d*.334,1.143,-.109,.085,cloth],
+      [d*.312,1.268,-.107,.055,dark]],10);
+  }
+  if(zealot)m.group(...band(.634,6.5),.385,()=>{
+    m.ellipsoid(0,-.011,0,.066,.072,.041,brass,13,7);
+    m.curve([[0,-.062,.012,.009,0xe6390c],[0,-.012,.031,.061,0xff600c],
+      [-.014,.027,.031,.046,0xffac16],[.003,.088,.029,.019,gold],
+      [.026,.126,.028,0,gleam]],10);
+    m.curve([[0,-.055,.067,0,gold],[0,-.022,.079,.024,gleam],
+      [-.007,.001,.081,.017,gleam],[.004,.046,.07,0,gold]],7);
+  },1,-.12,-.364);
+}
 function lining(m,id,shade,cloth,edge) {
   // Find the actual elliptical intersection of each stitched meridian.
   const pt=(a,t,z=.004)=>[.446*Math.sin(a)*Math.sin(t),
     1.127+.43*Math.cos(t),-.189-(.26+z)*Math.cos(a)*Math.sin(t)];
   for(const d of sides) {
-    const points=Array.from({length:12},(_,j)=>pt(d*(.165+.56*j/11),.04+j*.208));
-    stroke(m,points,.009,shade,5);
-    for(let i=1;i<9;i+=2)m.rod(...points[i],...points[i+1],.0096,edge,4);
-    // Turned edge along the side of the face.
-    stroke(m,[[.402*d,.857,-.229],[.427*d,1.006,-.295],[.389*d,1.147,-.287],
-      [.348*d,1.303,-.239],[.266*d,1.44,-.162]],.012,cloth,5);
+    const curve=(v,h)=>pt(d*(.165+.56*v),.082+v*2.232,h);
+    piping(m,t=>curve(t,.003),25,.0086,shade);
+    for(let i=0;i<12;i++)piping(m,t=>curve((i+.24+.54*t)/12,.009),3,.0047,edge,5);
   }
   const rogue=id==='rogue';
   const archer=id==='archer'||id==='ranger';

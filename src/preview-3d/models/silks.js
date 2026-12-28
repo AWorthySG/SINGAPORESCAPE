@@ -1,3 +1,4 @@
+import {sheet} from '../modelling.js';
 import {follow,studs} from './regalia.js';
 import {badge,bead,brass,gleam,gold,ink,leather,pearl,sides,stroke,tau} from './figure.js';
 import {flower,leaves} from './headwear.js';
@@ -16,13 +17,11 @@ function sash(m,sign,c,light,shade,width,drop,top,lift) {
     const puff=.027*Math.sin(Math.PI*t)+.014*Math.sin(t*2*tau)*(1-t*.49);
     return follow(a,y,lift+puff+.013*Math.cos(a*2.125));
   };
-  for(let j=-16;j<16;j++){
-    const a=j*tau/32,b=(j+1)*tau/32;
-    for(let i=0;i<7;i++) {
-      const t=steps[i],u=steps[i+1];
-      m.quad(point(a,t),point(a,u),point(b,u),point(b,t),tint[i]);
-    }
-  }
+  // A continuous folded band gives the silk a long highlight as it turns.
+  sheet(m,(u,v)=>{
+    const t=v*7,j=Math.min(6,Math.floor(t));
+    return point(tau*(u-.5),steps[j]+(t-j)*(steps[j+1]-steps[j]));
+  },40,7,(u,v)=>tint[Math.min(6,Math.round(7*v))],true);
 }
 function buckle(m,side,angle,y,scale=1) {
   // The leather band runs under the archers' shoulders. Pull it away

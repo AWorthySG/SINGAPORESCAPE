@@ -1,45 +1,51 @@
-import { finish,surface,tailoring } from '../../preview-3d/surfaces.js';
-import { closedHand } from '../../preview-3d/models/hands.js';
+import { mascot,slipper } from '../../preview-3d/models/mascot.js';
+import { enamel,finish,surface,tailoring } from '../../preview-3d/surfaces.js';
+import { mitten } from '../../preview-3d/models/hands.js';
 import { wardrobes } from '../../preview-3d/models/wardrobe.js';
-import { bead, badge, gold, gleam, ink, pearl, sides, stroke, smile } from '../../preview-3d/models/figure.js';
+import { bead, badge, gold, gleam, ink, pearl, sides, stroke, smile, rigid } from '../../preview-3d/models/figure.js';
 import { costume } from '../../preview-3d/models/costume.js';
 import { ease } from '../../preview-3d/models/joints.js';
 const pink=0xf68096,coral=0xe25b6f,brass=0xcd7b33,leaf=0x7ad3b5,blue=0x6cafeb,teal=0x288784;
 export function baby(m,b,s,moving,pose={}) {
-  surface(m,finish.skin,()=>littleOne(m,b,s,moving,pose),tailoring);
+  surface(m,enamel.ivory,()=>littleOne(m,b,s,moving,pose),tailoring);
+}
+// Keep the nursery's rounder proportions and match the animated hands,
+// bottle, nappy and crown. The same print wraps around a smaller head.
+function tiny(m,expression) {
+  rigid(m,'nursery/'+expression,part=>{
+    mascot(part,false,0,expression);
+    const data=part.data;
+    for(let i=0;i<part.count*9;i+=9){
+      const y=data[i+1],top=Math.max(0,y-1.09),t=(y-.119)*2.28;
+      data[i]*=.563;data[i+2]*=.554;
+      data[i+1]=y*.447+.004-.026*Math.sin(t)+.201*top*top;
+      data[i+3]/=.563;data[i+4]/=.447-.05928*Math.cos(t)+.402*top;
+      data[i+5]/=.554;
+    }
+  });
 }
 function littleOne(m,b,s,moving,pose) {
   const recent=b.last&&b.cooldown>6;
   const sleepy=pose.sleepy??(!moving&&(recent?b.last==='nap':b.need==='nap'));
   const happy=recent&&b.lastMatched&&!sleepy;
   for (const d of sides) {
-    m.ellipsoid(.092*d,.044+.04*Math.max(0,s*d),.057*s*d,.077,.04,.062,pearl,10,6);
+    m.group(.087*d,.053+.04*Math.max(0,s*d),.057*s*d,.079*d,()=>rigid(m,'soles/mascot',slipper),.624);
   }
   m.group(0,0,0,0,()=>{
-    m.lathe([[.054,0,0,0xf2af76],[.087,.136,.112,0xffdfa5],[.172,.202,.171,pearl],[.336,.219,.189,pearl],
-      [.511,.191,.169,pearl],[.632,.136,.114,pearl],[.686,.076,.066,pearl],[.704,0,0]],18,true);
-    m.rod(0,.528,.174,0,.627,.121,.013,ink);
-    m.rod(-.041,.577,.143,.041,.577,.143,.012,ink);
+    tiny(m,sleepy?'sleep':happy?'cheer':'smile');
     for (const d of sides) {
-      const x=.092*d,y=.444;
-      stroke(m,[[x-d*.043,y,.182],[x,y+(sleepy?-.024:.032),.164],[x+d*.04,y,.136]],.011,ink,7,true);
-      m.ellipsoid(.124*d,.388,.149,.039,.036,.018,0xff8199,10,5);
       const arm=happy?.411:.272+.044*d*s;
       const hand=pose.hand?.(d)||[.25*d,arm,.069];
-      m.sweep([[.183*d,.302,.017,.041,0xffcf96],[.211*d,.294+.04*(arm-.272),.096,.038,pearl],
-        [...hand,.031,pearl]],7);
-      m.group(...hand,0,()=>closedHand(m,d,pearl,0xfff5dc,false,happy),.509,-.4,d*.16);
-    }
-    if (sleepy) m.ellipsoid(0,.366,.187,.019,.024,.011,ink);
-    else {
-      m.ellipsoid(0,.379,.189,.05,happy?.057:.039,.018,ink);
-      m.ellipsoid(0,.37,.196,.04,happy?.04:.027,.018,0xf67893);
+      const elbow=[.224*d,.266+.34*(arm-.272),.066];
+      m.curve([[.161*d,.307,.027,.049,0xffcf96],[...elbow,.045,pearl],
+        [hand[0]*.78+elbow[0]*.22,hand[1]*.78+elbow[1]*.22,hand[2]*.78+elbow[2]*.22,.037,pearl],
+        [...hand,.031,pearl]],9);
+      m.group(...hand,0,()=>mitten(m,d,pearl,0xfff5dc,false,happy),.509,-.4,d*.16);
     }
     surface(m,finish.cloth,()=>m.lathe([[.091,.14,.123,0xa1daf1],[.144,.194,.174,0xe9f6fe],
       [.203,.214,.186,0x6ec3e6],[.222,.215,.189,0xabe8f8]],20,true));
     m.ellipsoid(0,.163,.181,.032,.04,.011,0xffce54,8,4);
     for(const d of sides) {
-      m.ellipsoid(d*.088,.414,.164,.009,.005,.008,0xffcfc2,6,3);
       m.ellipsoid(d*.147,.166,.128,.019,.021,.011,0x88b7ee,7,4);
     }
     if(pose.crown){
@@ -180,14 +186,14 @@ export function nursery(m,s,t) {
     m.group(0,.072,0,0,()=>{
       for(const d of sides) m.ellipsoid(-.083+d*.113,-.017,-.099-d*.039,.097,.057,.117,0x723626,11,6);
       m.group(-.119,-.089,-.18,.333,()=>{
-        smile(m);
+        smile(m,0,1);
         costume(m,wardrobes[adult]?adult:'novice',t,0,s.kit);
       },.651);
       m.group(.151,h,.157,-.851,()=>baby(m,face,.11*swing,false,pose),.75,-.156,-.088);
       for(const d of sides) {
         const pt=d===1?[.252,h+.092,.317]:[-.012,h+.119,.259];
         m.curve([[-.102+.221*d,.389,-.081,.058,0xf4b266],[.278*d,.246,.199,.059,pearl],[...pt,.047,pearl]],8);
-        bead(m,...pt,.079,pearl);
+        m.group(...pt,0,()=>mitten(m,d,pearl),.715,-.38,d*.21);
       }
     },1,0,sway);
   } else if(nap) {

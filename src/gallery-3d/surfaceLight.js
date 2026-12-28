@@ -20,7 +20,21 @@ export function surfaceLight(out,tag,x,y,z,fwd,key,fall,rim,spec,r,g,b){
   let B=b*(.658+.121*lift+.342*front+.047*bounce+sun)+cool+.73*edge;
   let shine=0,blue=0,colour=0,grain=1;
   const u=(((tag>>>8)&1023)-512)/144,v=((tag>>>18)-512)/144;
-  switch(kind){
+  if(tag&64){
+    if(kind===1){
+      const wrap=1-smooth(.015,.64,Math.abs(key+.17));
+      const side=-.836*rx+.542*ry+.081*rz,roll=velvet*(1-.56*bounce);
+      R=R*.818+r*(.173+.192*wrap)+.302*roll;
+      G=G*.818+g*(.173+.112*wrap)+.128*roll;
+      B=B*.818+b*(.173+.057*wrap)+.033*roll;
+      shine=.111*soft+.244*hard*hard+.13*smooth(.945,.997,side)+
+        .294*smooth(.981,.999,side)+.177*smooth(.96,.999,spec);
+      blue=.044*strip+.08*velvet+.141*smooth(.958,.997,.911*rx+.402*ry+.09*rz);
+    }else{
+      R=.48*R+.52*r;G=.48*G+.52*g;B=.48*B+.52*b;
+      shine=.084*soft+.311*hard*hard;blue=.046*velvet+.032*strip;
+    }
+  }else switch(kind){
     case 1:
       R+=r*.129*warm;G+=g*.054*warm;B+=b*.018*warm;
       colour=.046;shine=.056*soft+.021*hard;break;

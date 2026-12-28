@@ -1,3 +1,4 @@
+import { slipper } from './mascot.js';
 import { finish, surface, tailoring } from '../surfaces.js';
 import {inlay} from './etching.js';
 import {bootShape} from './apparel.js';
@@ -93,6 +94,7 @@ export function shoe(m,side,id,look) {
     });
   }
   if(m.attire?.footwear)return bootShape(m,side,m.attire.footwear);
+  if(!look&&!p&&id!=='fisher')return rigid(m,'soles/mascot',slipper);
   const [shade,cloth,trim,,cut]=wardrobes[id]||wardrobes.novice;
   const kind=style(id,cut,look);
   rigid(m,'shoe/'+id+'/'+side+'/'+kind,obj=>surface(obj,kind==='sabatons'?finish.metal:finish.leather,()=>pair(obj,id,cut,kind,side,shade,cloth,trim),tailoring));

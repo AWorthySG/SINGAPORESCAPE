@@ -1,7 +1,8 @@
-// Clothing is built around the egg-shaped mascot. Keep the brow and smile
+// Clothing follows the rounded A-Worthy body. Keep the brow and smile
 // clear, including when looking down from the street camera.
+import { finish,surface } from '../../preview-3d/surfaces.js';
 import {badge,bead,brass,gold,gleam,ink,pearl,leather,loop,sides,stroke} from '../../preview-3d/models/figure.js';
-import {flower,headwear} from '../../preview-3d/models/headwear.js';
+import {flower,headwear,glasses} from '../../preview-3d/models/headwear.js';
 import {shade} from '../creatures/shapes.js';
 
 const hair=0x302038,scarlet=0xe12b3c,navy=0x21336a;
@@ -15,7 +16,7 @@ function brim(m,s,hat,c) {
   const flat=hat==='sun'||hat==='site'||hat==='rainhat'||hat==='feather';
   const w=hat==='site'?.488:hat==='rainhat'?.546:.582;
   const thread=hat==='sun'||hat==='baker'?brass:hat==='rainhat'?navy:hat==='netcap'?0x9a889a:gold;
-  m.group(0,1.331,-.021,0,()=>{
+  m.group(0,1.363,-.021,0,()=>{
     if(flat) {
       m.ellipsoid(0,-.022,0,w,.042,w*.893,thread,16,4);
       m.ellipsoid(0,.003,0,w-.012,.045,w*.88,c,16,5);
@@ -59,8 +60,8 @@ export function localHead(m,s) {
   const {cap:hat,cloth,trim,id,extra}=s;
   const dark=shade(cloth,.68);
   if(id==='story_messenger'){
-    m.group(0,1.331,0,.31,()=>{
-      m.ellipsoid(0,.054,-.026,.334,.171,.321,pearl,14,8);
+    m.group(0,1.375,0,.31,()=>{
+      m.ellipsoid(0,.054,-.026,.334,.171,.321,pearl,18,9);
       m.frustum(0,.008,0,.351,.323,.083,0xefe2d6,17);
       for(const d of sides)m.group(-.314,0,.036,0,()=>m.ellipsoid(-.09,.018,0,.112,.05,.058,pearl,10,5),1,0,d*.54);
     },1,0,.201);
@@ -70,22 +71,49 @@ export function localHead(m,s) {
   const locks=hat==='grey'||hat==='beretStar'?0xb8a29d:
     id==='life_auntie_kim'?0x1d2740:id==='hawker'?0x773c24:id==='town_marina_jolene'?0x8b4122:id==='museum_curator'?0x693b2b:hair;
   if (curls||['bun','flower','knots','bowtie','kerchief','sports','comb','part','tuft','pilot','beretRed','netcap'].includes(hat)) {
-    m.ellipsoid(0,1.207,-.116,.413,.342,.346,locks,15,8);
-    for (let i=-5;i<6;i++) {
-      const a=i*.302,x=Math.sin(a),z=Math.cos(a);
-      m.group(.367*x,1.402-.213*Math.abs(x)**3+(curls?.03*(i%2):.043*x),.236*z-.035,a,()=>{
-        m.ellipsoid(0,0,0,curls?.122:.128,curls?.12:.091,.124,locks,8,5);
-        m.ellipsoid(-.039,.039,.087,.037,.019,.021,shade(locks,1.3),6,3);
-      },1,.137,curls?.03:-.366);
-    }
-    for(const d of sides) {
-      if (hat==='knots'||hat==='bowtie'||hat==='bun'||hat==='flower') {
-        if(d<0||hat==='knots')bead(m,.25*d,1.399,-.167,.19,locks);
-        if(hat==='knots')m.rod(d*.294,1.458,.05,d*.477,.81,-.07,.027,scarlet,6);
+    surface(m,finish.hair,()=>{
+      const dark=shade(locks,.67),light=shade(locks,1.427);
+      m.ellipsoid(0,1.211,-.117,.394,.346,.318,dark,19,10);
+      // Part the fringe over the brow. Roll each curl back into the cap
+      // at the temples and leave room for the frame of a pair of glasses.
+      for(let j=-5;j<=5;j++){
+        const a=j*.302,x=Math.sin(a),z=Math.cos(a);
+        const y=1.424-.178*Math.abs(x)**3+(curls?.02*(j%2):.034*x);
+        m.group(.344*x,y,.222*z-.04,a,()=>{
+          const r=curls?.121:.095;
+          m.curve([[-.046,.016,-.203,.028,dark],[-.038,.019,-.098,.099,dark],
+            [.003,.018,-.016,r,locks],[.033,-.031,.034,.077,locks],
+            [curls?-.013:.073,-.103,.011,.032,dark],[-.007,-.134,-.043,0]],9);
+          m.curve([[-.078,.063,.037,.001,light],[-.056,.046,.081,.006],
+            [-.03,.037,.098,.006],[-.011,.012,.11,.001]],5);
+        },1,.137,curls?.03:-.366);
       }
-      if(curls||hat==='flower')for(let j=0;j<3;j++)
-        bead(m,d*(.381+j*.013),1.098-.117*j,-.106,.126,locks);
-      if(['flower','bun','beretPink','knots','bowtie'].includes(hat))bead(m,d*.421,.921,.068,.045,gold);
+      for(const d of sides){
+        if(hat==='knots'||hat==='bowtie'||hat==='bun'||hat==='flower'){
+          if(d<0||hat==='knots'){
+            m.ellipsoid(.25*d,1.4,-.17,.176,.162,.162,locks,15,8);
+            for(let j=-1;j<=1;j++){
+              m.curve([[.237*d,1.34,-.02,.029,dark],[(.312+.068*j)*d,1.47,-.064,.046,locks],
+                [(.279+.076*j)*d,1.518,-.151,.061,locks],
+                [(.235+.067*j)*d,1.468,-.253,.05,dark],[.211*d,1.379,-.284,0]],9);
+            }
+          }
+        }
+        if(curls||hat==='flower'){
+          for(const z of [-.188,-.074])m.curve([[d*.296,1.319,z,.031,dark],
+            [d*.379,1.171,z,.095,locks],[d*.355,1.063,z+.026,.1,locks],
+            [d*.416,.946,z-.009,.083,locks],[d*.384,.84,z+.022,.069,dark],
+            [d*.437,.768,z+.066,.037,locks],[d*.46,.839,z+.069,0]],9);
+        }
+      }
+    });
+    for(const d of sides){
+      if(hat==='knots')m.rod(d*.294,1.458,.05,d*.477,.81,-.07,.027,scarlet,6);
+      if(['flower','bun','beretPink','knots','bowtie'].includes(hat)){
+        m.curve([[d*.377,1.073,.019,.013,gold],[d*.389,.976,.038,.01],
+          [d*.399,.929,.055,.017]],6);
+        m.ellipsoid(d*.399,.921,.055,.038,.052,.036,gold,9,6);
+      }
     }
     if(hat==='flower'||hat==='bun')flower(m,-.292,1.351,.223,.117,id==='town_kampong_hana'?pearl:trim);
   }
@@ -153,16 +181,16 @@ export function localHead(m,s) {
       m.frustum(-.396,.821,-.166,.118,.123,.044,scarlet,10);
     }
   }
-  if (extra==='specs') {
-    for (const d of sides) loop(m,.159*d,1.049,.397,.134,.134,.017,leather,14);
-    m.rod(-.044,1.074,.407,.044,1.074,.407,.017,gold,6);
-  }
+  if(extra==='specs')glasses(m,leather);
   if (id==='mercenary_duellist') for(let i=0;i<6;i++) {
     m.ellipsoid(.287+i*.043,1.591+.096*Math.sin(i*.548),-.084,.083,.069,.046,i%2?0x26956b:0x53c882,7,4);
   }
   if (id==='town_kranji_jit'){
-    m.ellipsoid(0,.878,.338,.211,.144,.098,ink,12,6);
-    m.ellipsoid(0,.948,.424,.086,.052,.037,0xe1565d,8,5);
+    for(let j=-4;j<=4;j++){
+      const x=.054*j,k=Math.abs(j)/4,z=.361-.079*k*k;
+      m.curve([[x,.834+.164*k,z-.043,.031,ink],[x,.814+.105*k,z,.056,ink],
+        [x*.96,.732+.077*k,z+.05,.052,0x302038],[x*.83,.644+.116*k,z+.061,0]],8);
+    }
   }
 }
 export function villageDress(m,s,r){

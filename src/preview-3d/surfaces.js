@@ -14,6 +14,11 @@ export const illuminated=Object.freeze({
   window:32+finish.glazing, lamp:32+finish.crystal, strip:32+finish.glaze, sign:32+finish.matte
 });
 
+// The printed face and the ivory underneath it share the soft, polished
+// finish of the title mascot. Keep the ordinary skin and matte swatches
+// for the rest of the cast, including human residents wearing gloves.
+export const enamel=Object.freeze({ivory:64+finish.skin,ink:64+finish.matte});
+
 // All the drawing callbacks, including rigid parts inside an animated pose,
 // use the same mesh. Restore the parent's finish when a detail is complete.
 export function surface(m,kind,draw,swatches=null) {
