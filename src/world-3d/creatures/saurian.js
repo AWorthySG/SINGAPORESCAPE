@@ -1,0 +1,116 @@
+import {finish,surface} from '../../preview-3d/surfaces.js';
+import {contour,marking,plate} from './contour.js';
+import {shade,sides,dark,pearl,iris} from './shapes.js';
+import {sculpture} from '../bosses/finish.js';
+
+const profiles={
+  // Length, nose width, flare of cheek, height of crown, eye, iris.
+  hydra:[.252,.071,.161,.116,.035,0xf4a125],
+  cobra:[.258,.073,.145,.095,.032,0xcc821e],
+  python:[.283,.058,.132,.082,.028,0xd5bb55],
+  viper:[.235,.058,.166,.101,.032,0xf5af28],
+  whip:[.376,.023,.102,.078,.028,0xc8c846],
+  crocodile:[.453,.093,.169,.074,.027,0xe8c24d],
+  monitor:[.314,.061,.14,.092,.027,0xc7a151],
+  turtle:[.199,.087,.138,.114,.043,0x328991],
+  gecko:[.228,.065,.153,.115,.048,0xc5782a],
+  skink:[.285,.049,.128,.089,.03,0xb55927],
+  drake:[.319,.085,.169,.141,.037,0xff982c]
+};
+
+export function skull(m,kind,c,k,belly){
+  const [z,w,flare,h,r,hue]=profiles[kind];
+  const croc=kind==='crocodile',turtle=kind==='turtle',whip=kind==='whip';
+  const brow=croc?.028:.04,eyeZ=croc?.074:.097;
+  const nose=whip?.041:croc?.003:turtle?.006:0;
+  const face=contour(m,[[-.154,0,.011,.011],[-.117,flare*.72,-.054,h*.78],
+    [-.048,flare*.986,-.073,h*.973,-.158],[.007,flare,-.067,h,-.189],
+    [.068,flare*.877,-.057,h*.885,-.144],[.122,flare*.742,-.051,h*.541,-.239],
+    [.14+.383*(z-.183),w*1.132,-.043,h*.307,-.134],
+    [z-.043,w,-.039+nose,.038+nose],[z-.012,w*.881,-.041+nose,.032+nose],
+    [z,0,-.006+nose,-.006+nose]],c,{n:18,belly,bib:-.587,side:shade(c,.836)});
+  for(const d of sides){
+    const x=flare*(croc?.684:whip?.626:.691)*d;
+    m.group(x,brow,eyeZ,croc?.68*d:.898*d,()=>{
+      const socket=shade(c,.495);
+      m.ellipsoid(0,0,-.006,r*1.375,r*1.224,r*.69,socket,12,7);
+      iris(m,0,.003,.005,r,hue,0xfffde9,turtle||kind==='gecko'?.944:croc?.599:kind==='monitor'?.817:.356);
+      m.curve([[-1.52*r*d,r*.38,-.005,.002,k],[-.744*r*d,r*.96,.012,r*.324,c],
+        [.041*r*d,r*1.327,.006,r*.507,c],[1.308*r*d,r*1.302,-.009,r*.518,k],
+        [2.473*r*d,r*1.05,-.037,.002,k]],7);
+      if(!turtle)m.curve([[-1.62*r*d,-r*.042,-.008,.002,dark],
+        [-.564*r*d,r*.769,.018,.006,dark],[.624*r*d,r*.96,.013,.006,dark],
+        [1.507*r*d,r*.932,-.006,.001,socket]],5);
+      if(!m.coarse)m.curve([[-r*d,-r*.307,.008,.002,belly],[.013*d,-.966*r,.009,.005,k],
+        [r*1.227*d,-.334*r,.001,.003,k],[r*2.155*d,.113*r,-.011,.001,c]],5);
+    },1,-.256,d*.057);
+    if(!whip)m.group(.503*w*d,.022+nose,z-.034,.47*d,()=>{
+      m.ellipsoid(0,0,0,w*.324,.015,.027,shade(c,1.068),9,5);
+      m.ellipsoid(.003*d,.009,.011,w*.144,.006,.011,shade(c,.358),8,4);
+    },1,-.239);
+    if(!turtle)marking(m,face,[[-.119,1.628*d,.001],[-.067,1.633*d,.016],
+      [-.013,1.623*d,.019],[.036,1.502*d,.011],[.077,1.43*d,.002]],shade(c,.6));
+    if(m.coarse)continue;
+    for(let j=0;j<4;j++)for(let i=0;i<(j<2?3:2);i++){
+      const angle=.204+i*.452+(j%2)*.158;
+      plate(m,face,-.089+.052*j,d*angle,.034,.22,
+        i===1?shade(c,.97):c,.008);
+    }
+    for(let j=0;j<(croc?6:2);j++){
+      const u=.129+(z-.171)*j/(croc?6:2);
+      plate(m,face,u,d*.416,.024,.334,c,.006);
+    }
+  }
+  if(!m.coarse)for(let i=0;i<5;i++)plate(m,face,-.086+i*.052,0,.032,.236,
+    i===2?k:c,.008);
+}
+
+export function lowerJaw(m,kind,c,belly,open,{broken=false,fork=0}={}){
+  const [z,w,flare]=profiles[kind];
+  const croc=kind==='crocodile',drake=kind==='drake',turtle=kind==='turtle';
+  const angular=kind==='whip',deep=croc?.057:.079;
+  const bite=.029+(turtle?.347:croc?.428:.616)*open;
+  const tip=angular?.043:0;
+  // A dark palate at the roof and floor prevents a view through the head
+  // as both jaws separate. Only the mandible and tongue turn on this hinge.
+  m.group(0,-.034,.002,0,()=>{
+    m.ellipsoid(0,.003,z*.45,w*1.114,.012,z*.519,dark,10,4);
+    m.group(0,0,0,0,()=>{
+      contour(m,[[-.072,0,-.011,-.011],[-.029,.741*flare,-deep*.56,.009],
+        [.037,.889*flare,-deep,.003,-.077],[.103,.744*flare,-deep*.93,-.002],
+        [z-.064,w*1.051,-deep*.812+tip,-.006+tip],[z-.021,w*.827,-deep*.553+tip,-.009+tip],
+        [z-.007,0,-.021+tip,-.021+tip]],belly,{n:14,back:dark,bib:-.726});
+      if(open>.05)m.ellipsoid(0,-.004,z*.539,w*.808,.01,z*.364,0x973842,9,5);
+      if(fork>.004&&!broken){
+        const start=z-.043;
+        m.curve([[0,.002,start-.064,.012,0x9a2240],[0,.004,start,.009,0xe74962],
+          [0,tip+.002,z+.014,.008,0xf65363],[0,tip-.021,z+.68*fork,.005,0xff5e6a]],6);
+        for(const d of sides)m.sweep([[0,tip-.021,z+.68*fork,.006,0xf65363],
+          [.019*d,tip-.023,z+fork*.874,.004,0xfa6070],[.032*d,tip-.013,z+fork,0,0xff8b8b]],5,true);
+      }
+    },1,bite);
+    if(!broken&&!turtle&&!angular&&kind!=='monitor'&&kind!=='gecko'&&kind!=='skink')surface(m,finish.horn,()=>{
+      for(const d of sides){
+        if(croc||drake){
+          const n=croc?8:4;
+          for(let j=0;j<n;j++){
+            const t=j/(n-1),h=j%3===1?.046:.025;
+            const u=(w*.927+(.718*flare-w*.927)*(1-t)**2)*d,v=.091+(z-.126)*t;
+            m.sweep([[u,.012,v,.013,pearl],[u,-h*.55,v-.003,.009,pearl],
+              [u*.963,-h,v-.011,.001,0xfffcdd]],6,true);
+          }
+        }else{
+          const u=d*w*.837,v=z-.038;
+          const length=(kind==='python'?.039:.071)+.033*open;
+          m.curve([[u,.012,v,.014,pearl],[u,.003-length*.342,v+.008,.012,pearl],
+            [u*.95,-length*.792,v+.002,.006,0xfffce3],[u*.883,-length,v-.013,0,0xfffcdd]],7);
+        }
+      }
+    });
+  });
+}
+
+export function scaledHead(m,kind,c,k,belly,open,options){
+  sculpture(m,['skull',kind,c,k,belly].join('/'),q=>skull(q,kind,c,k,belly));
+  lowerJaw(m,kind,c,belly,open,options);
+}

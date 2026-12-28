@@ -1,5 +1,6 @@
 import {sheet,piping} from '../../preview-3d/modelling.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
+import {marking} from './contour.js';
 import {sides,shade} from './shapes.js';
 
 // A thick leading edge rolls into a sharp trailing edge. Both sides
@@ -40,14 +41,14 @@ export function tailFin(m,d,h,c,edge,shark) {
   foil(m,(u,v)=>[0,d*h*v,.072-.253*v-.211*u*(1-v)*(.789-.324*Math.sin(v*Math.PI))],
     0,.063,c,edge,shark&&d<0);
 }
-export function gills(m,d,edge){
-  for(let j=0;j<5;j++) {
-    const slit=(u,v)=>{
-      const y=.075-.148*u,z=.191-.036*j-.036*Math.sin(u*Math.PI)-.014*v;
-      const r=.239-.113*Math.max(0,z-.058);
-      return [d*(Math.sqrt(r*r-y*y)+.006-.004*v),y,z];
-    };
-    sheet(m,slit,7,2,(u,v)=>v===0?shade(edge,.561):shade(edge,1.263),d<0);
-    piping(m,u=>slit(u,0),7,u=>.001+.003*Math.sin(u*Math.PI),shade(edge,.581),5);
+// Follow the real flank so the arches stay embedded through every tail stroke.
+export function gills(m,body,d,edge,scale=1){
+  const count=m.coarse?3:5;
+  for(let j=0;j<count;j++){
+    const z=(.194-.15*j/(count-1))*scale,w=(m.coarse?.009:.006)*scale;
+    const slit=[[z,1.029*d,.001],[z-.023,1.287*d,w],[z-.027,1.551*d,w],
+      [z-.014,1.807*d,w*.816],[z,1.938*d,.001]];
+    marking(m,body,slit,shade(edge,.589));
+    if(!m.coarse)marking(m,body,slit.map(([q,a,r])=>[q+r*1.52,a,r*.509]),shade(edge,1.43));
   }
 }

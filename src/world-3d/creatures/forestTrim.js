@@ -1,55 +1,14 @@
 // Species details follow local pose axes, including the animal's head or
 // shoulder when it dips to attack. Distant herds retain the main silhouettes.
-import {dark,pearl,rose,gold,shade,lock,sides} from './shapes.js';
-import {bead,badge} from '../../preview-3d/models/figure.js';
+import {pinna} from '../../preview-3d/models/pelage.js';
+import {pearl,rose,gold,lock,sides} from './shapes.js';
+import {bead} from '../../preview-3d/models/figure.js';
 import {blossom,leaf} from '../field/details.js';
 
-export function brushTail(m,p,h,c,trim,fox){
-  const {key,t,hit}=p;
-  const light=key==='tail_light_fox',mirror=key==='mirror_fox';
-  const back=shade(c,.594),sway=Math.sin(t*3.8)*.096;
-  const curl=(sign,high,reach,tone)=>{
-    const x=sign*(.354+reach+.13*hit);
-    const tip=h+high+.048*Math.sin(t*4);
-    const r=fox?.126:key==='black_panther'?.064:.078;
-    const dark=fox?tone:back;
-    const path=[[0,h,-.311,.076,tone],[x*.611,h+.024,-.482,r,dark],
-      [x,h+.117,-.504,r,tone],[x+sway,h+.256,-.494,r*(fox?1.23:.98),dark],
-      [x*1.043+sway,tip-.149,-.418,r*(fox?1.168:1),light?0xff384a:fox?trim:tone],
-      [x*.888+sway,tip-.044,-.361,r*.799,fox?trim:back],[x*.697+sway,tip,-.325,r*.571],[x*.623+sway,tip-.019,-.303,.01]];
-    m.curve(path,9);
-    if(p.art==='wildform_nebula_sunda_cat'||key==='tiger_cub'||key==='kelong_mouser'){
-      const moon=p.art==='wildform_nebula_sunda_cat';
-      for(let i=0;i<3;i++)m.curve([[x-.067,h+.171+i*.109,-.497,.023,moon?0xffedbb:dark],
-        [x+sway*.519,h+.137+i*.117,-.398,.029],[x+.072+sway,h+.19+i*.116,-.462,.009]],6);
-    }
-    if(light||mirror)badge(m,x+sway,tip-.19,-.281,.063,light?gold:pearl);
-  };
-  curl(1,.525,fox?.127:.066,c);
-  if(mirror)curl(-1,.613,.151,shade(c,1.188));
-}
-export function prowlerMarks(m,p,h){
-  const {key,t}=p;
-  const mirror=key==='mirror_fox',nebula=key==='nebula_sunda_cat';
-  const onyx=key==='onyx_stalker';
-  if(nebula||onyx||mirror) {
-    for(const d of sides)for(let j=0;j<4;j++){
-      const y=h+.085+.079*Math.sin(j*4.39);
-      m.group(d*(.229-.018*(j-2)**2),y,-.298+j*.139,d*1.57,()=>{
-        badge(m,0,0,0,(onyx?.026:.042)+.009*Math.sin(t*2+j),mirror||nebula?0xcbf5ff:0xba7bff);
-      });
-    }
-  }
-  if(key==='tail_light_fox'||key==='copperbrush_fox'||key==='tiger_cub'){
-    for(let j=-2;j<=2;j++){
-      lock(m,.056*j,h+.076,.252,.074*j,-.221+.013*j*j,.062,.061,pearl,shade(pearl,.863));
-    }
-  }
-}
 export function antlerOrnament(m,key,d,t){
   if(key==='ginger_grove_stag'){
-    leaf(m,.195*d,.292,.013,d*1.371,.182,0x699e24,.741);
-    blossom(m,.199*d,.253,.038,.121,0xf34945);
+    leaf(m,.169*d,.27,-.03,d*1.371,.182,0x699e24,.741);
+    blossom(m,.166*d,.266,-.009,.098,0xf34945);
   }else if(key==='celestial_qilin'){
     m.curve([[d*.143,.037,.162,.027,pearl],[d*.193,-.062,.275,.019],
       [d*.288,-.073,.35,.014],[d*.355,.042,.341,.009],[d*.305,.061,.29,.004]],7);
@@ -63,24 +22,30 @@ export function antlerOrnament(m,key,d,t){
   if(key==='rainforest_brocket')m.curve([[d*.112,.133,0,.048,0x7e472f],[d*.116,.23,-.046,.032],
     [d*.098,.335,-.162,.004]],7);
   if(key==='peppercorn_fawn'&&d<0) {
-    leaf(m,-.14,.143,.12,-1.699,.179,0x699e2e,.036);
-    blossom(m,-.184,.181,.082,.094,0xffc33e);
+    leaf(m,-.096,.113,-.024,-1.699,.119,0x699e2e,.036);
+    blossom(m,-.132,.133,.013,.066,0xffc33e);
   }
 }
-export function flank(m,p,d,h){
+export function flank(m,p,d,h,skin){
   const {key}=p;
   if(key==='thunder_tapir'){
-    const pts=[[.264,.194,.066],[.318,.1,.16],[.289,.088,.064],[.293,-.056,.146],[.284,-.028,.08],[.188,-.204,.187]];
-    const points=pts.map(([x,y,z])=>[x*d,y+h,z]);
-    for(let i=0;i<points.length-1;i++)m.rod(...points[i],...points[i+1],.016,0x61dafa,6);
+    const points=[[-.04,.54],[.111,1.132],[.012,1.079],[.056,1.832],[-.017,1.749],[.006,2.417]];
+    const path=[];
+    for(let j=1;j<points.length;j++){
+      const [z,a]=points[j-1],[u,b]=points[j];
+      for(let i=0;i<4;i++){
+        const f=i/4;
+        path.push([...skin(z+f*(u-z),d*(a+f*(b-a)),.008).slice(0,3),j===5&&i===3?.002:.012,0x61dafa]);
+      }
+    }
+    m.sweep(path,6,true);
   }
   if(key==='pine_shadow_hind'||key==='ginger_mouse_deer'){
     const stripe=key==='pine_shadow_hind'?0x422437:pearl;
-    for(let i=0;i<2;i++){
-      const y=h+.087*i;
-      m.curve([[.216*d,y,-.27,.011,stripe],[.237*d,y+.016,-.16,.028],
-        [.246*d,y-.005,-.044,.022],[.219*d,y+.064,.106,.007]],6);
-    }
+    for(let i=0;i<2;i++)m.sweep(Array.from({length:11},(_,j)=>{
+      const z=-.317+.042*j,a=1.466-.371*i+.092*Math.cos(j*.853);
+      return [...skin(z,a*d,.003).slice(0,3),.001+.012*Math.sin(j*.314),stripe];
+    }),6,true);
   }
   if(key==='celestial_qilin'||key==='ginger_grove_stag'||key==='aurora_hart'){
     for(let i=0;i<4;i++){
@@ -92,7 +57,7 @@ export function flank(m,p,d,h){
 export function groveHead(m,p,c){
   const {key}=p;
   if(key==='plantain_squirrel'){
-    for(const d of sides)m.ellipsoid(.023*d,-.13,.263,.019,.034,.015,pearl,7,5);
+    for(const d of sides)m.ellipsoid(.015*d,-.104,.241,.014,.027,.011,pearl,7,5);
   }else if(key==='cloud_dome_bunny'){
     blossom(m,.148,.156,.08,.124,0x524cde);
     for(const d of sides)leaf(m,.133,.137,.076,d,.115,0x419955,.74);
@@ -100,13 +65,10 @@ export function groveHead(m,p,c){
   else if(key==='fernfoot_hare'){
     for(const d of sides)leaf(m,d*.13,.117,0,d*1.951,.479,0x59982a,.267,.197);
   }else if(key==='sun_bear'){
-    for(const d of sides)m.ellipsoid(.148*d,.084,.133,.045,.019,.029,0xfd9d34,8,5);
+    for(const d of sides)m.ellipsoid(.105*d,.095,.126,.039,.014,.017,0xfd9d34,8,5);
   }else if(key==='lychee_glider'){
     for(const d of sides){
-      m.group(.16*d,.019,-.006,0,()=>{
-        m.ellipsoid(0,.097,0,.121,.229,.066,c,10,6);
-        m.ellipsoid(0,.11,.035,.086,.188,.047,rose,9,6);
-      },1,-.219,-d*.422);
+      m.group(.149*d,.15,-.046,d*.416,()=>pinna(m,d,.09,.139,c,rose,.77),1,-.219,-d*.422);
     }
   }
 }

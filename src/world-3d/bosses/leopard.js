@@ -1,5 +1,6 @@
 // A rosette follows the curve of a shoulder or cheek. A few dark plates
 // stay solid so the pattern still reads in the distance.
+import {rosette} from '../creatures/contour.js';
 import {sides,cream,gleam} from './forms.js';
 
 const soot=0x42202a,amber=0xc4681f,fog=0xbcc8e1;
@@ -12,18 +13,15 @@ function spot(m,x,y,z,yaw,pitch,w,h,ring=false) {
     }
   },1,pitch,-.127);
 }
-export function cloudCoat(m,r) {
+export function cloudCoat(m,flank) {
   for(const d of sides) {
     for(let i=0;i<6;i++) {
       const z=.267-.118*i;
       for(let j=0;j<3;j++){
         const a=.449+.576*j+.089*Math.sin(i*1.487+j);
         const q=z+(j%2?-.059:0);
-        const radial=Math.sqrt(1-(q/.43)**2);
         const big=(i+j)%2===0||j===1;
-        const w=big?.057:.034,h=big?.074:.038;
-        spot(m,d*r*radial*Math.sin(a),.254*radial*Math.cos(a),q,Math.atan2(d*Math.sin(a)*radial,q/.47),
-          a-1.571,w,h,big);
+        rosette(m,flank,q,a*d,big?.059:.027,big?.261:.144,soot,big?amber:soot);
       }
     }
     // A ribbon of mist curls in on itself, with a thin silver leading edge.
@@ -32,22 +30,12 @@ export function cloudCoat(m,r) {
     },1,0,.19*d);
   }
 }
-export function leopardFace(m,c) {
+export function leopardFace(m,c,skull) {
   for(const d of sides) {
-    for(let j=0;j<4;j++){
-      const up=j===2?.051:.109;
-      const x=[.177,.221,.264,.21][j],z=.248*Math.sqrt(1-(x/.298)**2-(up/.249)**2);
-      spot(m,d*x,up,z,d*(.71+j*.19),-.39,j===3?.025:.019,.031,j===1);
-    }
-    for(let j=0;j<3;j++)for(let i=0;i<(j===2?2:4);i++){
-      const a=.213+i*.375+j*.096,h=.127+.048*j;
-      const v=Math.sqrt(1-(h/.249)**2);
-      spot(m,d*.298*v*Math.sin(a),h,.25*v*Math.cos(a),d*a,-.64-j*.191,.02,.027);
-    }
-    for(let i=0;i<4;i++){
-      const a=1.82+i*.355;
-      spot(m,d*.298*Math.sin(a),.03,.244*Math.cos(a),d*a,-.072,.036,.049,true);
-      spot(m,d*.267*Math.sin(a+.17),.111,.219*Math.cos(a+.17),d*(a+.17),-.48,.026,.032);
+    for(let i=0;i<5;i++)for(let j=0;j<3;j++){
+      const z=-.177+i*.071-.021*(j%2);
+      const a=d*(.219+j*.562+.134*(i%2));
+      rosette(m,skull,z,a,.017+.011*(j%2),.127,soot,i%2?amber:soot);
     }
     m.curve([[.151*d,.154,-.012,.083,soot],[.21*d,.228,-.009,.063,soot],
       [.268*d,.281,-.041,.003,soot]],8);

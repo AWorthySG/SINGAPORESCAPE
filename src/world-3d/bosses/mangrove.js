@@ -1,21 +1,22 @@
 import { finish, surface } from '../../preview-3d/surfaces.js';
-import { iris } from '../creatures/shapes.js';
+import { skull,lowerJaw } from '../creatures/saurian.js';
+import { leaf as blade } from '../field/details.js';
 import { vane } from '../creatures/detail.js';
 import { bloomHead,mangroveRoots } from './mangroveBloom.js';
 import { throat } from './belly.js';
-import {snakeMask,ventral} from './scutes.js';
+import {coilSkin} from './scutes.js';
 import {sculpture} from './finish.js';
-import { rig,joint,bead,sides,shade,dark,gleam,cream,gold,wood } from './forms.js';
+import { rig,joint,sides,shade,gold,wood } from './forms.js';
 
-const leaf=0xd5eb4d,green=0x91bf26,light=0xf3fb83,rind=0x58812a;
-const flax=0xfde887,blush=0xf67871,root=0xcc793e;
+const leaf=0xd5eb4d,green=0x78ad26,light=0xf3fb83,rind=0x386644;
+const flax=0xfde887,root=0xcc793e;
 const tau=2*Math.PI;
 function knot(m,a,z,d){
   surface(m,finish.wood,()=>rootKnot(m,a,z,d));
 }
 function rootKnot(m,a,z,d){
   const bend=.051*d;
-  m.curve([[a,.341,z-.22,.027,wood],[a,.387,z-.162,.038,root],[a,.336,z-.042,.046,root],
+  m.curve([[a*.61,.204,z-.262,.039,wood],[a,.335,z-.22,.027,wood],[a,.386,z-.162,.038,root],[a,.336,z-.042,.046,root],
     [a+bend,.22,z,.032,root],[a-.005,.107,z+.021,.021,wood],
     [a+.015,.039,z+.048,.012,wood]],9);
   m.curve([[a+bend,.221,z,.032,root],[a+d*.111,.158,z-.037,.025,root],
@@ -34,128 +35,86 @@ function rootKnot(m,a,z,d){
   m.curve([[a,.386,z-.137,.011,gold],[a,.318,z+.001,.01,0xf7b346],
     [a+bend,.216,z+.026,.007,root],[a,.142,z+.043,.001,wood]],5);
 }
+function coil(m,chipped){
+  // The narrowing outer tail crosses under the second loop and then rises
+  // into the shoulders. Vary both height and radius to avoid stacked rings.
+  const rows=[],steps=m.coarse?42:112;
+  for(let i=0;i<=steps;i++){
+    const t=i/steps,a=(2.077*t-.389)*tau;
+    const r=.114*Math.min(1,.015+t*7.2)*(.987+.05*Math.sin(2*a));
+    const spread=.537-.349*t+.023*Math.cos(2*a+.86);
+    const x=spread*Math.sin(a),z=spread*.866*Math.cos(a)-.051;
+    const y=.007+r+.212*Math.max(0,1.622*t-.624)+.008*Math.sin(3*a)*t;
+    const hue=t<.538?0x518227:0x68982a;
+    rows.push([x,y,z,r,hue]);
+  }
+  coilSkin(m,rows,flax,chipped);
+  for(const d of sides){
+    knot(m,d*.273,.441,d);
+    if(!chipped&&d<0)knot(m,.036,.524,d);
+    m.group(0,.019,0,d*2.247,()=>knot(m,d*.207,.365,d),.856);
+  }
+}
 function base(m,p,chipped){
   if(p.art==='lair_mangrove_hydra')return mangroveRoots(m,chipped);
-  const {step}=p;
-  const rows=[];
-  for(let i=0;i<=56;i++){
-    const t=i/56,a=(t*2.24+.425)*tau;
-    const u=.435-.165*t*t,r=.121+.011*Math.sin(a);
-    const x=u*Math.sin(a),z=.813*u*Math.cos(a);
-    const y=.118+.212*t+.021*Math.sin(.829*a)*t+.015*Math.cos(a)*step;
-    const tone=t<.46?0x63912d:green;
-    rows.push([x,y,z,r*Math.min(1,t*26,(1-t)*26),tone]);
-    if(i%2||i>49)continue;
-    const damage=chipped&&(i%3===1);
-    const outer=u+.066;
-    m.group(Math.sin(a)*outer,y+.061,z+.071*Math.cos(a),a,()=>{
-      m.ellipsoid(0,0,0,.097,.059,.054,damage?rind:i%4?0x9ec926:0xb4d432,11,6);
-      if(!damage&&!m.coarse){
-        ventral(m,i%4?green:leaf);
-        m.ellipsoid(.018,.03,.034,.044,.015,.014,leaf,8,4);
-        for(const k of sides)vane(m,.039*k,-.003,.052,.046,.088,
-          i%4?green:0x98bc21,leaf,.12*k,-.01);
-      }
-    },1,.247);
-  }
-  m.sweep(rows,m.coarse?10:18,true);
-  m.ellipsoid(0,.091,0,.489,.091,.409,flax,16,7);
-  m.ellipsoid(0,.213,-.038,.374,.156,.329,green,13,7);
-  for(const d of sides){
-    knot(m,d*.283,.422,d);
-    if(!chipped&&d===-1)knot(m,.049,.451,d);
-    m.group(0,.017,0,d*2.147,()=>knot(m,d*.22,.365,d),.856);
-  }
+  sculpture(m,'hydra/coil/'+chipped,q=>coil(q,chipped));
 }
+
 function vine(m,p,broken){
-  m.ellipsoid(-.058,.119,-.021,.091,.046,.068,green,8,5);
-  if(broken)return;
-  m.curve([[-.119,.138,-.006,.029,rind],[-.086,.181,.047,.035,leaf],
-    [-.029,.177,.088,.042,leaf],[.039,.151,.109,.034,green],[.079,.109,.12,.004,rind]],9);
-  m.curve([[-.072,.123,-.056,.026,rind],[-.012,.181,-.047,.041,leaf],
-    [.051,.171,.009,.04,green],[.094,.144,.047,.007,rind]],8);
-  m.curve([[-.112,.186,.032,.004,cream],[-.078,.206,.057,.009,light],
-    [-.029,.201,.109,.006,light],[.042,.166,.133,.001,cream]],5);
-}
-function mouth(m,p,open,chipped){
-  if(open>.069){
-    const low=-.049-.041*open;
-    m.ellipsoid(0,low,.157,.07,.018+.054*open,.046,dark,10,6);
-    m.ellipsoid(0,low-.043*open,.181,.054,.019,.034,0xde6773,9,5);
-    for(const d of sides){
-      if(!chipped)m.frustum(d*.049,low+.007,.191,.003,.017,.069,cream,7);
-      if(open>.3)m.curve([[0,low-.044,.201,.011,blush],
-        [0,low-.049,.202,.011,blush],[d*.023,low-.073,.224+open*.043,.002,0xeb4263]],5);
+  surface(m,finish.leaf,()=>{
+    for(let j=-2;j<=2;j++){
+      const s=Math.abs(j),h=broken?.113:.222-.026*s;
+      blade(m,j*.04,.065,-.025,Math.PI-.249*j,h,j%2?green:0x96bb26,.604,.195);
     }
-  }else{
-    m.curve([[-.044,-.05,.17,.006,dark],[-.026,-.03,.184,.01,dark],
-      [.006,-.023,.186,.009,dark],[.031,-.035,.181,.009,dark],[.038,-.051,.17,.005,dark]],6);
-    if(!chipped)for(const d of sides)m.curve([[d*.035,-.041,.176,.012,flax],
-      [d*.039,-.059,.184,.008,cream],[d*.034,-.074,.182,0,cream]],7);
+    if(broken)return;
+    const wave=.019*Math.sin(4*p.t);
+    m.curve([[-.078,.085,-.027,.018,rind],[-.041,.138,.003,.021,leaf],
+      [.026,.137+wave,.009,.024,green],[.067,.133+wave,.042,.016,leaf],
+      [.071,.112,.065,.001,light]],8);
+  });
+}
+
+function shield(m,skin){
+  skull(m,'hydra',skin,leaf,flax);
+  if(!m.coarse)for(const d of sides){
+    m.group(.131*d,.025,-.057,d*1.929,()=>{
+      for(let j=0;j<4;j++)vane(m,d*(.032*j-.033),.032+.014*j,-.007,
+        .039,.111-.012*j,j===1?leaf:green,leaf,.283*d,.036);
+    });
   }
 }
+
 function head(m,p,index){
   const centre=index===0;
   const noise=Math.sin(p.t*(p.rage?4.84:3.94)+index*2.2);
   const bite=Math.max(0,1-Math.abs(p.swing-.54-index*.088)*4.969)*(p.maim?.487:1);
   const orchard=p.art==='lair_mangrove_hydra';
-  const lean=bite*.181+.033*noise-.041*p.prep;
-  const x=index*((orchard?.383:.357)+.039*p.prep)+noise*.029;
-  const y=(centre?.927:.701)+.033*noise-.098*bite+.021*p.prep;
-  const z=(centre?-.062:.091)-.042*index+lean;
-  const skin=shade(p.c,centre?1.044:1.016);
-  const arch=index*.076+.056*noise;
+  const lean=bite*.262+.043*noise-.071*p.prep;
+  const x=index*((orchard?.383:.379)+.039*p.prep)+noise*.029;
+  const y=(centre?.943:.697)+.044*noise-.102*bite+.021*p.prep;
+  const z=(centre?-.037:.116)-.056*index+lean;
+  const skin=shade(p.c,centre?1.083:1.008);
+  const arch=index*.116+.061*noise;
   const neck=[
-    [index*.115,.249,-.02,.143,rind],[index*.147,.338,.047,.119,green],
-    [x*.522-arch*.599,.31+.36*(y-.31),-.031,.092,green],
-    [x*.811+arch*.378,.31+.647*(y-.31),z*.23-.092,.074,green],
-    [x+.59*arch,y-.078,z-.093,.094,skin],[x,y,z,.115,skin],
+    [index*.066,.199,-.108,.122,rind],[index*.111,.291,-.051,.121,green],
+    [x*.542-arch*.47,.322+.211*(y-.322),.034,.093,green],
+    [x*.826+arch*.334,.324+.536*(y-.324),z*.27-.043,.084,green],
+    [x+arch*.456,y-.134,z-.162,.073,green],
+    [x+arch*.384,y-.061,z-.119,.08,skin],[x,y,z-.015,.092,skin],
   ];
   surface(m,finish.scale,()=>throat(m,neck,flax));
-  m.group(x,y,z,(orchard?.417:.16)*index+.057*noise,()=>{
+  m.group(x,y,z,(orchard?.417:.349-.142*bite)*index+.096*noise,()=>{
     if(orchard)return bloomHead(m,p,bite,centre);
-    m.ellipsoid(0,0,0,.192,.156,.16,skin,22,12);
-    if(!m.coarse){
-      sculpture(m,'hydra/head/'+skin,q=>snakeMask(q,skin));
-      // A fan of actual leaf scales follows each skull through the bite.
-      surface(m,finish.leaf,()=>{
-        for(let j=-2;j<=2;j++){
-          const f=Math.abs(j);
-          m.curve([[j*.054,.016,-.103,.027,rind],[j*.062,.081,-.125,.045,green],
-            [j*.079,.144-.026*f,-.163,.026,leaf],[j*.095,.166-.034*f,-.203,.002,light]],9);
-        }
-      });
-      for(const d of sides){
-        m.group(.148*d,.007,-.074,d*2.031,()=>{
-          for(let j=0;j<3;j++)vane(m,(j-1)*.042,.046,.014,.038,.124-.011*j,
-            j===1?green:leaf,green,.109*d,.025);
-        });
-      }
-    }
-    m.ellipsoid(0,-.051,.052,.191,.112,.128,skin,14,9);
-    m.ellipsoid(0,-.098,.046,.15,.078,.106,flax,12,7);
-    for(const d of sides){
-      iris(m,.097*d,.012,.141,.034,m.coarse?dark:0xce7e16,cream,.435);
-      if(!m.coarse)m.group(d*.156,.07,.015,d*1.176,()=>{
-        for(let i=0;i<3;i++)vane(m,-.034+i*.031,.02-i*.016,-.004,.025,.058,
-          i%2?green:skin,light,.128*d,.016);
-      });
-      m.curve([[d*.049,.031,.159,.006,dark],[d*.078,.041,.152,.011,dark],
-        [d*.132,.079,.087,.012,dark],[d*.149,.089,.061,.004,dark]],6);
-      m.group(d*.14,-.043,.135,.682*d,()=>{
-        m.ellipsoid(0,0,0,.035,.034,.013,blush,10,6);
-        for(let i=-1;i<=1;i++)m.rod(-.006+i*.014,-.013,.011,.006+i*.014,.013,.013,.004,0xffc9ab,5);
-      });
-      if(!m.coarse)m.ellipsoid(d*.145,.048,-.011,.031,.021,.053,light,7,4);
-    }
+    sculpture(m,'hydra/head/'+skin,q=>shield(q,skin));
+    const mouth=broken=>lowerJaw(m,'hydra',skin,flax,bite,{broken,fork:bite*.132});
     if(centre){
-      joint(m,p,1,0,-.056,.17,.079,chip=>mouth(m,p,bite,chip));
-      joint(m,p,2,-.021,.168,.033,.096,chip=>vine(m,p,chip));
+      joint(m,p,1,0,-.058-.051*bite,.213,.094,mouth);
+      joint(m,p,2,-.015,.161,-.063,.091,chip=>vine(m,p,chip));
     }else{
-      mouth(m,p,bite,p.maim);
+      mouth(p.maim);
       vine(m,p,p.spent);
     }
-  },centre?1.155:.969,(orchard?-.119:-.009)+.294*bite-.197*p.prep,index*.175+.034*noise);
+  },centre?1.152:.978,(orchard?-.119:-.089)+.201*bite-.152*p.prep,index*.112+.034*noise);
 }
 function hydra(m,p){
   joint(m,p,0,.179,.253,.281,.149,chip=>base(m,p,chip));

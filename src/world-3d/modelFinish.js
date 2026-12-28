@@ -77,9 +77,9 @@ layer(f.scale,`
   monitor_lizard monsoon_weaver moonvine_empress moonwake_drake mossback mudskipper
   my_danga_jailer my_danga_skipper my_jetty_serpent my_jonker_pangolin my_tile_terrapin oarfish
   oriental_whip_snake pandan_gourami pangolin parade_midnight paradise_tree_snake
-  pepper_vine_snake pepper_viper plankwalk_skink porcelain_krait reef_shark reservoir_serpent
+  pepper_vine_snake pepper_viper plankwalk_skink porcelain_krait reservoir_serpent
   reticulated_python rift_tyrant rift_wyvern rose_reef_turtle saffron_reliquary sailcloth_turtle
-  saltwater_crocodile sea_snake sea_turtle sentosa_megalodon shard_lancer shelter_gecko
+  saltwater_crocodile sea_snake sea_turtle shard_lancer shelter_gecko
   shipwake_trevally shore_pit_viper silk_of_night solstice_koi spitting_cobra spotted_seahorse
   squall_drake storm_drake sunken_sapphire sunlit_bronzeback sunstone_agama sunstripe_halfbeak
   tessera_gecko tideline_terrapin timah_drake todak todak_king toman_snakehead toman_tyrant
@@ -101,7 +101,7 @@ layer(f.wet,`
   laksa_slime lemon_tree_frog longfin_reef_squid lumpur_slime malayan_flying_frog minyak_shade
   mist_nozzle_sprite moon_jellyfish moss_cape_frog my_gold_frog my_mural_kraken nipa_drummer
   paper_lantern_wisp penanggal pinepool_toad pink_dolphin puddle_wisp rainwindow_spirit
-  sentosa_kraken signal_box_ghost slag_slime star_syrup_wisp stormglass_ray swamp_slime
+  reef_shark sentosa_megalodon sentosa_kraken signal_box_ghost slag_slime star_syrup_wisp stormglass_ray swamp_slime
   thunderwindow_spirit tideweaver transit_puddle_wisp typhoon_mother typhoon_wisp will_o_wisp
   wraith
 `);

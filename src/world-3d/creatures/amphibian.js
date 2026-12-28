@@ -1,0 +1,76 @@
+import {contour,marking,rosette} from './contour.js';
+import {shade,iris,dark,pearl,sides} from './shapes.js';
+
+// The spine slopes towards the folded hips and the wide head is almost
+// level with the shoulders. Only the throat expands when a frog calls.
+export function toadBack(m,c,pads,rise){
+  const back=contour(m,[[-.438,0,-.078,-.078],[-.373,.149,-.139,.059],
+    [-.274,.226,-.167,.141],[-.129,.264,-.187,.203+rise],
+    [-.011,.263,-.186,.221+rise],[.104,.234,-.147,.197+rise],
+    [.217,.181,-.089,.185],[.259,0,.055,.055]],c,
+    {n:18,belly:pads,bib:-.357,back:shade(c,.883)});
+  for(const d of sides){
+    marking(m,back,[[-.335,.536*d,.002],[-.275,.722*d,.014],[-.04,.655*d,.019],
+      [.069,.773*d,.016],[.183,.847*d,.001]],shade(c,1.238));
+    for(let i=0;i<(m.coarse?3:6);i++){
+      rosette(m,back,-.276+.074*i,d*(1.441-.251*(i%2)),.027,.189,shade(c,.672));
+    }
+  }
+}
+
+export function toadFace(m,c,lip,{boss=false,frown=false,drum=false,stone=false}={}){
+  const skull=contour(m,[[-.247,0,.016,.016],[-.156,.207,-.082,.112],
+    [-.021,.273,-.104,.151],[.071,.311,-.118,.116],
+    [.147,.278,-.099,.082],[.201,.197,-.086,.073],[.242,.102,-.073,.052],
+    [.264,0,-.019,-.019]],c,{belly:lip,n:22,bib:-.167,back:shade(c,1.128)});
+  for(const d of sides){
+    const r=drum?.064:boss?.052:.049;
+    const irisC=stone?0x936347:drum?0xad51ac:0xffbe35;
+    m.group(.154*d,.106,.071,.39*d,()=>{
+      contour(m,[[-.193,0,-.017,-.017],[-.139,.059,-.044,.049],
+        [-.032,.104,-.068,.092],[.031,.096,-.057,.104],[.086,.078,-.049,.071],
+        [.108,.056,-.041,.047],[.131,0,0,0]],c,{back:shade(c,1.149),n:14});
+      m.ellipsoid(0,.018,.094,.081,.074,.034,drum?0x6b2e72:shade(c,.62),12,7);
+      iris(m,0,.018,.113,r,irisC,0xfff5ef,.965);
+      m.curve([[-.081*d,.025,.084,.004,c],[-.052*d,.051,.114,.015,c],
+        [-.013*d,frown?.063:.09,.111,.02,c],[.052*d,.09,.079,.024,c],
+        [.093*d,.052,.016,.006,shade(c,.754)]],7);
+      if(frown)m.curve([[-.064*d,.019,.117,.003,dark],[-.027*d,.042,.137,.01,dark],
+        [.059*d,.094,.104,.003,dark]],6);
+    });
+    rosette(m,skull,.151,d*1.737,.031,.182,stone?0xb9766e:0xf09c72);
+    rosette(m,skull,.219,d*.341,.009,.098,dark);
+    marking(m,skull,[[.192,1.81*d,.001],[.208,1.976*d,.007],
+      [.227,2.179*d,.006],[.249,2.38*d,.003]],shade(c,.481));
+  }
+}
+
+export function throatSac(m,c,puff){
+  contour(m,[[-.05,0,-.027,-.027],[.066,.18,-.119,.074],[.162,.212,-.137-puff*.29,.098],
+    [.236+puff*.462,.161+puff*.22,-.113-puff*.32,.099],
+    [.286+puff*.844,.107,-.104,.072],[.318+puff,0,-.006,-.006]],c,
+    {back:shade(c,1.059),n:16,belly:shade(c,.917)});
+}
+
+export function toes(m,x,y,z,d,c,web=false){
+  let prev;
+  for(let i=-1;i<=1;i++){
+    const tip=[x+i*(web?.077:.059),y-.023,z+.131-.037*i*i];
+    if(prev&&web)m.tri([x,y,z],tip,prev,shade(c,.784));
+    m.curve([[x,y,z,.023,c],[x+i*.026,y+.009,z+.035,.016,c],
+      [tip[0],tip[1]+.003,tip[2]-.02,.009,c],[...tip,.014,c]],6);
+    m.ellipsoid(...tip,web?.028:.021,.013,web?.034:.025,c,8,4);
+    prev=tip;
+  }
+  if(!m.coarse)m.curve([[x,y,z,.024,c],[x+.044*d,y-.016,z-.043,.014,shade(c,.806)],
+    [x+.059*d,y-.018,z-.052,.002,pearl]],5);
+}
+export function foldedLeg(m,d,c,pads,tuck=0){
+  const x=d*(.381+tuck*.057);
+  m.curve([[.166*d,.208,-.261,.053,c],[.266*d,.232,-.156,.104,c],
+    [.336*d,.218,-.041,.116,c],[.342*d,.138,.006,.078,c]],12);
+  m.curve([[.342*d,.151,-.014,.073,c],[x,.116,-.141,.071,shade(c,1.106)],
+    [d*.316,.089,-.332,.038,c],[d*.341,.047,-.255,.032,pads],
+    [d*.361,.037,-.142,.032,pads]],9);
+  toes(m,.361*d,.039,-.157,d,pads,true);
+}

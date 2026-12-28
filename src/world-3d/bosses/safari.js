@@ -1,46 +1,31 @@
-import {felineMuzzle,pelage,pinna} from '../../preview-3d/models/pelage.js';
-import {iris} from '../creatures/shapes.js';
+import {contour,marking} from '../creatures/contour.js';
+import {predatorFace} from '../creatures/masks.js';
+import {paddedFoot,flankMarks} from '../creatures/prowlers.js';
+import {lock} from '../creatures/shapes.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
-import { rig,joint,bead,sides,gold,brass,dark,gleam,cream,loop } from './forms.js';
+import {rig,joint,bead,sides,gold,brass,dark,gleam,loop} from './forms.js';
 
-const stripe=0xffead2,belly=0xffdcac,velvet=0x46539a,blush=0xec7186,shadow=0x29305f;
+const stripe=0xffead2,belly=0xffdcac,velvet=0x535fa7,shadow=0x29305f;
 
-// A tapered marking laid against an ellipsoid. The coloured patches turn
-// with the cheeks, haunches and forepaws even at grazing viewing angles.
-function pelt(m,shape,path,tint){
-  const [w,h,d]=shape;
-  const skin=(a,v)=>{
-    const r=Math.sqrt(Math.max(0,1-v*v));
-    return [r*(w+.004)*Math.sin(a),v*(h+.004),r*(d+.004)*Math.cos(a)];
-  };
-  let l,r;
-  for(let j=1;j<path.length;j++){
-    const [a,v,b]=path[j-1],[c,t,w]=path[j];
-    const n=Math.max(1,Math.ceil(Math.max(Math.abs(a-c),Math.abs(v-t))*5));
-    for(let k=j===1?0:1;k<=n;k++){
-      const u=k/n,q=a+(c-a)*u,y=v+(t-v)*u,h=b+(w-b)*u;
-      const lo=skin(q,y-h),hi=skin(q,y+h);
-      if(l)m.quad(l,r,hi,lo,tint);
-      l=lo;r=hi;
-    }
-  }
-}
 function tail(m,p){
-  const rows=[],pulse=p.t*3.776;
-  for(let i=0;i<=16;i++){
-    const u=i/16,phase=u*Math.PI;
-    const x=.126+.337*Math.sin(phase*.814)+u*.047*Math.sin(pulse-2.71*u);
-    const z=-.217-.189*Math.sin(phase)-.065*u;
-    const y=.169+.539*(u*u*(3-2*u))+.038*u*Math.sin(pulse);
-    const tint=(i>>1)%2?stripe:p.c;
-    rows.push([x,y,z,.079-.013*Math.cos(phase),tint]);
+  const rows=[];
+  for(let i=0;i<=32;i++){
+    const u=i/32,t=u*Math.PI;
+    const x=.02+.288*(1-Math.cos(t*1.594))+.065*u*Math.sin(p.t*3.1-3*u);
+    const y=.208+.267*u*u-.115*Math.sin(t*1.78)+.047*u*Math.sin(p.t*2.72);
+    const z=-.287-.336*Math.sin(t*.987)+.092*u;
+    const r=(.072-.024*u)*(i===32?.01:i===31?.921:1);
+    if(i===32){
+      const last=rows.at(-1);
+      rows.push([(x+last[0])*.5,(y+last[1])*.5,(z+last[2])*.5,.036,stripe]);
+    }
+    rows.push([x,y,z,r,((i>>2)%2||i===32)?stripe:p.c]);
   }
-  m.sweep(rows,11);
-  bead(m,...rows.at(-1).slice(0,3),.09,p.c);
+  m.sweep(rows,m.coarse?8:13);
 }
 function lantern(m,p,y){
-  m.frustum(0,y,.052,.279,.294,.067,gold,19);
-  for(const k of sides)m.frustum(0,y+k*.034,.052,.294,.296,.014,k<0?brass:gleam,19);
+  m.frustum(0,y,.103,.226,.241,.067,gold,19);
+  for(const k of sides)m.frustum(0,y+k*.034,.103,.239,.243,.014,k<0?brass:gleam,19);
   m.group(0,y,.342,0,()=>{
     loop(m,0,-.026,0,.053,.051,.016,brass,14);
     loop(m,0,-.025,.007,.046,.046,.011,gold,14);
@@ -57,130 +42,82 @@ function lantern(m,p,y){
     },1,-.154-.552*p.drive+.163*p.prep,.158*p.step+.064*p.beat);
   });
 }
-function paw(m,p,d,y,z,front){
-  const x=(front?.154:.249)*d;
-  const attack=front&&d>0;
-  const slide=attack?p.drive*.129:0;
-  const reach=x-slide;
-  const leg=()=>{
-    m.curve([[d*.162,.466,.069,.085,p.c],[d*.169,.317,.11,.111,p.c],
-      [reach,.109+y,z-.041,.09,p.c],[reach,y,z,.093,p.c]],10);
-    // The bands follow the local forearm from elbow to wrist.
-    const elbow=[d*.169,.317,.11],wrist=[reach,y,z];
-    const ax=wrist[0]-elbow[0],ay=wrist[1]-elbow[1],az=wrist[2]-elbow[2];
-    const length=Math.hypot(ax,ay,az);
-    if(length>.137)for(const fraction of [.169,.522]){
-      const centre=elbow.map((a,j)=>a+(wrist[j]-a)*fraction);
-      m.group(...centre,Math.atan2(ax,az),()=>{
-        const r=.111-.015*fraction;
-        const angle=Math.atan2(d,.265)-Math.atan2(ax,az);
-        const path=[];
-        for(let i=0;i<=7;i++){
-          const t=i/7,q=angle-1.132+2.353*t;
-          const width=.004+.022*Math.sin(Math.PI*t);
-          path.push([Math.sin(q)*r,.036*t-.016,Math.cos(q)*r,width,stripe]);
-        }
-        m.sweep(path,7);
-      },1,Math.atan2(Math.hypot(ax,az),ay));
+
+function seatedLeg(m,p,d,y,chipped){
+  const x=.212*d,z=-.251;
+  m.group(x,.02,z,d*.103,()=>{
+    const skin=contour(m,[[-.223,0,.134,.134],[-.17,.082,.061,.231],[-.092,.12,.022,.308],
+      [.005,.132,.009,.328],[.088,.128,.032,.309],[.146,.097,.071,.264],[.184,0,.162,.162]],
+      p.c,{back:velvet,n:14});
+    if(!chipped)for(let i=0;i<3;i++){
+      const z=-.104+.081*i;
+      marking(m,skin,[[z,.49*d,.01],[z+.023,1.082*d,.028],[z+.033,1.76*d,.023],
+        [z+.054,2.108*d,.001]],stripe,.006);
     }
-  };
-  if(front)leg();
-  m.ellipsoid(reach,y,z,.106,.081,.137,p.c,12,7);
-  if(!front)return;
-  joint(m,p,1,reach,y+.023,z+.115,.113,chipped=>{
-    for(let j=-1;j<=1;j++){
-      const xx=reach+j*.053,zz=z+.079-j*j*.013;
-      m.ellipsoid(xx,y-.012,zz,.047,.063,.07,velvet,9,6);
-      if(!chipped&&(attack?p.drive+p.prep*.41:p.drive*.3)>.1){
-        const rise=attack?p.drive:.137;
-        m.curve([[xx,y-.026,zz+.034,.019,stripe],[xx,y-.013,zz+.075,.018,cream],
-          [xx,y-.014+rise*.019,zz+.072+rise*.054,.002,gleam]],6);
-      }
+  },1-.119*p.prep);
+  paddedFoot(m,x+.029*d,y,-.124+.036*d*p.step,.084,velvet);
+}
+
+function foreleg(m,p,d,y){
+  const attack=d>0?p.drive:0,step=p.step*d;
+  const x=.162*d-.087*attack;
+  const z=.221+.127*step+.381*attack-.042*p.prep;
+  const lift=.067+.085*Math.max(0,step)+.241*attack+(d>0?.129*p.prep:0);
+  const elbow=[d*.184,highElbow(y,lift,attack),.071+step*.041+.14*attack];
+  const shoulder=[d*.154,y-.027,.107];
+  // Follow the forearm axis even on a horizontal sweep. A horizontal
+  // stack of wrist sections would flatten as the paw approached the elbow.
+  m.curve([[.139*d,y+.052,.087,.056,p.c],[...shoulder,.109,p.c],
+    [.183*d,y-.093,.089,.111,p.c],[...elbow,.086,p.c]],11);
+  joint(m,p,1,x,lift,z+.082,.105,chipped=>{
+    const rows=[];
+    for(let i=0;i<=12;i++){
+      const t=i/12;
+      const u=elbow[0]*(1-t)+x*t+.018*d*Math.sin(Math.PI*t);
+      const h=elbow[1]*(1-t)+lift*t;
+      const v=elbow[2]*(1-t)+z*t+.027*Math.sin(Math.PI*t);
+      const r=.086-.026*t+.007*Math.cos(t*1.92*Math.PI);
+      rows.push([u,h,v,r,!chipped&&(i===4||i===8)?stripe:p.c]);
     }
+    m.sweep(rows,m.coarse?7:12);
+    m.group(x,lift,z,0,()=>{
+      paddedFoot(m,0,0,0,.098,velvet,chipped?0:attack+.137*p.drive);
+    },1,-.224*attack);
   });
 }
-function face(m,p){
-  const skull=[.363,.302,.291];
-  for(const d of sides){
-    m.group(d*.241,.213,-.048,d*.471,()=>{
-      pinna(m,d,.117,.126,shadow,0xffb29b,.069);
-    },1,-.079,-d*.253);
-  }
-  m.ellipsoid(0,0,0,...skull,p.c,22,14);
-  for(const d of sides){
-    pelage(m,skull,.938*d,2.677*d,.621,.366,.236*d,p.c,0x636fbe,12);
-    pelage(m,skull,.788*d,2.317*d,-.023,.491,.401*d,velvet,0x7787cd,12);
-    pelage(m,skull,.618*d,1.742*d,-.294,.467,.362*d,stripe,cream,9);
-    const marks=[[-.224,-.508],[.055,-.222],[.349,.194]];
-    for(const [j,[a,b]] of marks.entries()){
-      pelt(m,skull,[[d*(.669+.049*j),a,.004],[1.056*d,(2*a+b)/3,.083],
-        [1.356*d,(a+b*2)/3,.104],[1.713*d,b,.094],[1.97*d,b+.016,.053],[d*2.2,b+.051,.002]],p.k);
-    }
-    pelt(m,skull,[[0,.722,.079],[d*.223,.738,.076],[d*.512,.707,.011]],p.k);
-    pelt(m,skull,[[0,.51,.072],[d*.238,.521,.041],[d*.419,.512,.001]],p.k);
-    m.group(d*.13,.029,.272,.267*d,()=>{
-      m.ellipsoid(0,0,0,.059,.054,.027,shadow,13,7);
-      iris(m,0,0,.019,.041,0xb96325,cream,.96);
-      m.curve([[-.049*d,.016,.029,.005,dark],[0,.047,.029,.011,dark],[.064*d,.022,.006,.003,shadow]],6);
-    });
-    m.curve([[d*.064,.093,.279,.009,shadow],[d*.1,.106,.268,.018,dark],
-      [d*.17,.152,.211,.019,dark],[d*.184,.154,.198,.004,shadow]],7);
-    m.group(d*.227,-.034,.223,d*.633,()=>{
-      m.ellipsoid(0,0,0,.059,.048,.011,blush,10,6);
-      for(let j=-1;j<=1;j++)m.rod(j*.023-.011,-.023,.011,j*.023+.011,.023,.011,.005,0xffc2b1,5);
-    });
-    joint(m,p,2,d*.225,-.075,.224,.097,chipped=>{
-      for(let j=0;j<3;j++){
-        const end=chipped?.216:.327+j*.013;
-        m.curve([[.124*d,-.062-j*.017,.309,.006,cream],[.212*d,-.065-.022*j,.274,.006,0xf9d8b7],
-          [d*end,-.052-.031*j,.224,.002,cream]],5);
-      }
-    });
-  }
-  pelt(m,skull,[[-.08,.638,.17],[0,.661,.228],[.08,.638,.17]],stripe);
-  const roar=p.drive*.046;
-  if(roar>.003) {
-    m.ellipsoid(0,-.152,.252,.119,.074,.069,dark,10,6);
-    m.ellipsoid(0,-.196,.286,.073,.024,.045,blush,9,5);
-    for(const d of sides)m.frustum(.091*d,-.158,.293,.003,.023,.078,cream,7);
-  }
-  felineMuzzle(m,roar,velvet,cream,dark);
-}
+const highElbow=(y,lift,a)=>lift+(y-lift)*(.531-.291*a);
+
 function tiger(m,p){
-  const stride=p.step,lean=p.drive*.119-.051*p.prep;
-  const high=.355+.031*Math.abs(stride)+lean*.388;
-  const body=[.302,.334,.288];
+  const sway=.017*p.step,lean=.097*p.drive-.064*p.prep;
+  const high=.539+.024*Math.abs(p.step)-.032*p.prep+.011*p.beat;
   tail(m,p);
-  joint(m,p,0,.259,high+.034,-.106,.189,chipped=>{
-    m.group(0,high,-.032,0,()=>{
-      m.ellipsoid(0,0,0,...body,p.c,16,11);
-      if(!chipped)for(const d of sides){
-        pelage(m,body,d*.938,d*2.627,.26,.43,.127*d,p.c,velvet,9);
-        pelage(m,body,d*1.049,d*2.993,-.014,.6,.199*d,shadow,p.c,12);
-      }
-      for(const d of sides)for(let j=0;j<4;j++){
-        if(chipped&&j%2)continue;
-        const v=.422-j*.291;
-        pelt(m,body,[[d*1.011,v-.076,.004],[d*1.52,v,.066],[d*2.313,v+.025,.127],
-          [d*2.789,v+.05,.083],[d*3.144,v+.061,.041]],stripe);
-      }
-    });
-    for(const d of sides)m.ellipsoid(.223*d,.181,-.107,.173,.172,.222,p.c,11,7);
+  joint(m,p,0,.196,.371,-.119,.174,chipped=>{
+    const skin=contour(m,[[-.472,0,.25,.25],[-.42,.154,.099,.389],
+      [-.333,.232,.041,.481],[-.214,.241,.05,.529],[-.088,.216,.094,high+.032],
+      [.021,.222,.126,high+.092],[.118,.214,.157,high+.126],
+      [.217,.168,.201,high+.114],[.289,.117,.349,high+.073],[.327,0,high-.01,high-.01]],
+      p.c,{n:22,belly,back:velvet});
+    if(!chipped)flankMarks(m,skin,p.c,p.k,true,false);
+    for(const d of sides)seatedLeg(m,p,d,.059+.03*Math.max(0,-d*p.step),chipped);
   });
-  m.ellipsoid(0,high,.068,.214,.299,.219,belly,12,8);
-  if(!p.arm)for(const d of sides)for(let j=0;j<3;j++){
-    m.curve([[.131*d,high+.163-.046*j,.141,.022,shadow],
-      [.217*d,high+.116-.054*j,.113,.036,j%2?stripe:velvet],
-      [.264*d,high+.094-.041*j,.063,.006,stripe]],7);
-  }
+  // A pale throat under the collar, narrowing to a point above the keel.
+  m.group(0,high,.164,0,()=>{
+    m.lathe([[-.353,0,0,belly,-.052],[-.277,.113,.085,belly,-.033],
+      [-.128,.139,.131,belly,.014],[.017,.149,.123,stripe,.014],
+      [.101,.138,.111,stripe],[.137,0,0,stripe]],15,true,true);
+  });
   for(const d of sides){
-    paw(m,p,d,.079-.044*Math.min(0,d*stride),-.008-d*stride*.07,false);
-    const attack=d===1?p.drive:0;
-    paw(m,p,d,.081+.081*Math.max(0,d*stride)+.177*attack+.096*p.prep*(d>0),
-      .212+d*stride*.093+.305*attack,true);
+    foreleg(m,p,d,high);
+    if(!m.coarse&&!p.arm)for(let i=0;i<4;i++)
+      lock(m,.169*d,high+.063-i*.043,.099,.084*d,-.093,.007-i*.014,.042,
+        i===2?stripe:p.c,i%2?velvet:stripe);
   }
-  surface(m,finish.metal,()=>lantern(m,p,high+.16+.009*p.beat));
-  m.group(.024*stride,high+.424+.019*p.beat-.042*p.prep,.06+lean,stepAngle(p),()=>face(m,p),1,.127*p.prep-.095*p.drive,.041*stride);
+  m.curve([[0,high-.071,.059,.174,p.c],[0,high+.037,.107,.212,p.c],
+    [sway,high+.122,.123+lean*.53,.202,p.c],[sway,high+.209,.156+lean,.171,p.c]],16);
+  surface(m,finish.metal,()=>lantern(m,p,high+.009*p.beat));
+  m.group(sway,high+.23-.043*p.prep,.188+lean,.096*p.step+.044*p.beat+.097*p.drive,()=>{
+    predatorFace(m,p,p.c,stripe,p.k,{boss:true,stripes:true});
+  },1.434,.127*p.prep-.061*p.drive,.041*p.step);
 }
-const stepAngle=p=>.1*p.step+.032*p.beat+.101*p.drive;
+
 export const safariTiger=rig(tiger,1.098,1.141,0x464c91,stripe,gold);

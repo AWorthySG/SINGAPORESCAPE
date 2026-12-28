@@ -61,7 +61,43 @@ export const finishFragment=`
     // have a unit view vector. Distant crowds only need the broad shading.
     float closeup=1.-smoothstep(3.5,10.4,length(view));
     vec2 p=grain.xy;
-    if(grain.z>63.5){
+    if(grain.z>95.5){
+      // Fur and keratin scatter the key light. Tint the edge with the
+      // coat, so a dark animal stays dark when it turns towards the sky.
+      // Keep low-frequency colour breaks longer than individual hairs.
+      float nearCoat=1.-smoothstep(6.,16.,length(view));
+      float ripple=sin(17.3*p.x+9.7*p.y)*sin(23.4*p.y-11.8*p.x);
+      float fibre=sin(61.*p.x+4.75*ripple-29.*p.y);
+      float roll=kick*skyLight*velvet;
+      vec3 edge=mix(paint,blue,.24);
+      vec3 coat=paint*(open+diffuse)*(.873+.133*front+.055*lift);
+      coat+=edge*(.037*kick+.089*roll)+paint*sun*(.079*bounce+.048*warm);
+      if(kind<7.5){
+        float feather=step(6.5,kind);
+        // Staggered barbs break up broad patches without the old, repeated
+        // wood grain. The coarsest variation is readable at combat zoom.
+        float tufts=fibre*sin(46.*p.y+8.*ripple+feather*19.*p.x);
+        float nap=sin(125.*p.x+fibre*3.2+54.*p.y)*sin(103.*p.y-82.*p.x);
+        coat*=1.+nearCoat*(.042*ripple+.061*tufts*closeup)+.047*nap*closeup*closeup;
+        coat+=edge*(.038*soft+.043*roll+feather*.031*hard);
+      }else if(kind<8.5){
+        vec2 row=p*vec2(12.,18.);
+        float lip=fract(row.y+.175*cos(6.283*row.x+3.142*floor(row.y)));
+        float seam=smoothstep(.704,.968,lip)-smoothstep(.958,1.,lip);
+        coat*=1.+.044*ripple*nearCoat+(.038-.186*seam)*closeup;
+        // A broad satin reflection distinct from wet eyes and gems.
+        coat+=mix(paint,sun,.33)*(.063*soft+.038*hard+.015*strip);
+      }else if(kind<9.5){
+        // Moist skin has a broken sheen. Reserve the small white glint for
+        // the separate eye material, including on tiny moving instances.
+        coat*=1.+.036*ripple*nearCoat;
+        coat+=mix(paint,sun,.56)*(.105*soft+.177*hard+.048*strip)*(.91+.09*fibre);
+      }else{
+        coat*=1.+.04*ripple*nearCoat+.027*fibre*closeup;
+        coat+=mix(paint,sun,.39)*(.075*soft+.08*hard+.02*strip);
+      }
+      base=coat+wet*mix(paint,blue,.34)*(.074*soft+.094*hard+.028*sky);
+    }else if(grain.z>63.5){
       // A smooth topcoat over the printed mascot. A wide warm return
       // rounds the sides, with a small specular core that moves on turns.
       // The navy details need to stay dark at every camera distance.

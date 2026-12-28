@@ -1,12 +1,15 @@
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {gather,tailCurl,mane} from './rummage.js';
 import {otters} from './riverbank.js';
-import {eye,shade,cheek,lock,smile,pearl,dark,rose,sides} from './shapes.js';
+import {eye,iris,shade,cheek,lock,smile,pearl,dark,rose,sides} from './shapes.js';
+import {contour,rosette} from './contour.js';
+import {predatorFace} from './masks.js';
+import {paddedFoot} from './prowlers.js';
+import {haunch} from './detail.js';
 import { leaf as frond } from '../field/details.js';
 import { bead } from '../../preview-3d/models/figure.js';
 export { bat,bird } from './flight.js';
 
-const honey=0xe39e61;
 function ears(m,x,y,z,r,c,inside) {
   for (const d of sides) {
     m.group(d*x,y,z,d*.247,()=>{
@@ -136,13 +139,13 @@ export function mammal(m,p) {
   const {t,step,hit,key}=p;
   if(key==='river_otter'||key==='smooth_otter')return otters(m,p);
   const rat=key.endsWith('rat'),civet=key.endsWith('civet');
-  const wild=key==='wild_dog',pup=key==='stray_dog',hound=pup||wild,candy=key==='biscuit_rat';
+  const wild=key==='wild_dog',hound=key==='stray_dog'||wild,candy=key==='biscuit_rat';
   const [base,k]=p.art==='dusktail_civet'?[0x983875,0xffb84f]:coat[key]||[p.c,p.k];
   const c=p.hurt>.4?shade(base,1.35):base;
   const warm=shade(c,.74),sock=wild?dark:civet?warm:rat?rose:k;
   const sitting=key==='field_rat'||key==='dock_rat';
-  const h=(hound?.387:.28)+Math.abs(step)*.038;
-  const head=h+(hound?.255:sitting?.277:.141)-hit*.113;
+  const h=(hound?.413:civet?.327:.273)+Math.abs(step)*.038;
+  const head=h+(hound?.234:sitting?.262:.128)-hit*.113;
   const reach=(sitting?.174:.356)+.13*hit+.014*Math.sin(3*t);
   tail(m,p,c,k);
   if(sitting)gather(m,p,c,k,h);
@@ -151,65 +154,64 @@ export function mammal(m,p) {
       bead(m,0,0,0,.143,0xffa222);
       frond(m,-.016,.096,.019,-1.53,.175,0x66a628,.726);
     },1,.065,-.276);
-    m.ellipsoid(0,h,-.071,.251,.245,hound?.415:.461,c,14,9);
-    m.ellipsoid(0,h-.055,.07,.201,.211,.327,k,12,6);
-    for (const d of sides) {
+    const b=hound?.85:civet?.88:1,depth=hound?.157:civet?.146:.194;
+    const skin=contour(m,[[-.548,0,h,h],[-.488,.128*b,h-.079,h+.119],
+      [-.379,.196*b,h-.135,h+.176],[-.259,.205*b,h-.123,h+.173],
+      [-.097,.192*b,h-depth*.769,h+.153],[.027,.198*b,h-depth,h+.168],
+      [.186,.205*b,h-depth*1.084,h+.172],[.274,.164*b,h-depth*.833,h+.164],
+      [.329,.116*b,h-.046,h+.133],[.387,0,h+.062,h+.062]],
+      c,{n:16,belly:k,bib:-.47,back:civet?warm:shade(c,1.07)});
+    m.curve([[0,h+.009,.165,.112,c],[0,h+.081,.217,.154,c],
+      [0,head-.052,reach-.107,hound?.143:.133,c],[0,head,reach,.077,c]],12);
+    for(const d of sides){
       if(hound)mane(m,d,c,k,h);
-      for (const a of sides) {
-        const x=d*.158,z=a*.238-.037;
-        const foot=z+step*a*d*.113,up=Math.max(0,d*a*step)*.073;
-        m.curve([[x,h+.025,z,.096,c],[x,h*.611,z-.031,.092,c],
-          [x,.127+up,foot-.014,.059,c],[x,.069+up,foot,.063,sock]],8);
-        m.ellipsoid(x,.068+up,foot+.029,.089,.068,.116,sock,9,5);
-        if(!m.coarse&&a===1)for(let j=-1;j<2;j++)
-          m.ellipsoid(x+j*.04,.052+up,foot+.123-.012*j*j,.029,.032,.031,sock,6,4);
+      for(const a of sides){
+        const front=a>0,r=hound?.068:civet?.059:.05;
+        const x=d*(rat?.146:.131),z=front?.189:-.332,s=a*d*step;
+        const foot=z+s*.122+(front?.109*hit:-.045*hit),y=r*.741+.113*Math.max(0,s);
+        haunch(m,x,h,z,x,y,foot,r,c,front,d,rat);
+        paddedFoot(m,x,y,foot,r*1.13,sock,civet?.117:0);
       }
-      if(civet)for(let j=0;j<3;j++){
-        m.ellipsoid(d*.234,h+.03*(j%2),-.31+j*.115,.039,.075,.038,warm,7,4);
+      if(civet)for(let j=0;j<6;j++){
+        const z=-.411+j*.117;
+        rosette(m,skin,z,d*(.708+.142*(j%2)),.036,.251,warm);
+        if(j<5)rosette(m,skin,z+.042,d*(1.327-.067*(j%2)),.031,.211,shade(c,.491));
       }
     }
   }
-  if(candy)for(let i=0;i<3;i++)m.ellipsoid(.054*i-.054,.523,.002,.027,.028,.03,pearl,6,5);
+  if(candy)for(let i=-1;i<=1;i++)bead(m,.054*i,h+.172,.002,.025,pearl);
   m.group(0,head,reach,.056*Math.sin(t*3.3),()=>{
-    m.ellipsoid(0,0,0,.279,.253,.246,c,16,9);
-    if(rat||civet)ears(m,rat?.23:.21,rat?.188:.156,-.051,rat?.146:civet?.092:.075,
-      civet?warm:c,rose);
+    if(hound)return predatorFace(m,p,c,k,warm,{fox:true});
+    const snout=rat?.297:.271;
+    const brow=contour(m,[[-.231,0,0,0],[-.161,.153,-.091,.129],[-.084,.201,-.126,.178],
+      [.009,.212,-.151,.163,-.111],[.088,.184,-.141,.134,-.092],
+      [.165,.114,-.128,.078],[.203,.08,-.116,.005],[snout-.029,.048,-.106,-.021],
+      [snout,0,-.059,-.059]],c,{belly:k,n:20,bib:-.217,back:shade(c,1.115)});
+    ears(m,rat?.168:.154,rat?.16:.124,-.067,rat?.114:.072,civet?warm:c,rose);
     for(const d of sides){
-      if(pup){
-        const drop=.017*Math.sin(t*5);
-        m.group(.232*d,.129,-.021,d*.214,()=>{
-          m.ellipsoid(0,-.058,0,.12,.187,.1,warm,12,7);
-          if(!m.coarse)for(let j=-1;j<2;j++)
-            lock(m,d*.049,-.097,j*.053,d*.01,-.139+j*.014,.012,.041,warm,c);
-        },1,.14+step*.217,-d*(.369+drop+hit*.41));
-      }else if(wild){
-        m.group(d*.182,.185,-.062,0,()=>{
-          m.frustum(0,0,0,.127,.021,.293,warm,9);
-          m.tri([-.076,-.052,.085],[.08,-.052,.085],[0,.112,.034],rose);
-        },1,0,-d*.47);
+      if(civet)rosette(m,brow,.134,d*1.17,.089,.53,shade(warm,.612));
+      const [x,y,z]=brow(.143,1.14*d,-.004);
+      m.group(x,y,z,.771*d,()=>{
+        if(civet){
+          m.ellipsoid(-.003*d,-.001,-.019,.091,.078,.033,shade(warm,.57),11,6);
+          m.curve([[.074*d,-.03,-.012,.001,k],[.08*d,.014,-.017,.011,k],
+            [.041*d,.067,.009,.013,k],[.001,.078,-.007,.003,k]],6);
+        }else m.ellipsoid(0,0,-.008,.047,.047,.017,shade(warm,.59),10,6);
+        iris(m,0,.003,.009,rat?.039:.037,rat?0x764427:0xa77538,0xfffeef,.913);
+        if(key==='rat'||key==='banded_palm_civet')m.curve([[-.054*d,.014,-.002,.002,dark],
+          [-.014*d,.039,.008,.009,dark],[.035*d,.067,-.008,.001,dark]],6);
+      });
+      if(!m.coarse)for(let j=0;j<2;j++){
+        lock(m,.146*d,-.028-j*.044,.081,.082*d,-.052-.026*j,-.083,.025,c,shade(c,1.166));
       }
-      if(hound)for(let i=0;i<3;i++)
-        lock(m,d*.183,.045-i*.067,.093,.134*d,-.075-i*.021,-.019,.059,c,i===2?k:shade(c,1.161));
-      if(civet){
-        m.group(.133*d,.018,.185,0,()=>m.ellipsoid(0,0,0,.125,.095,.064,warm,11,7),1,0,.34*d);
-        m.ellipsoid(.135*d,.121,.18,.072,.025,.033,k,8,4);
-      }else if(hound)m.ellipsoid(.117*d,.122,.182,.059,.031,.035,k,8,4);
-      eye(m,.117*d,.027,civet?.248:.217,rat?.054:.05,wild||key==='rat'||key==='banded_palm_civet',civet?0xa77538:0x552e2a);
-      cheek(m,.188*d,-.036,.188,wild?.066:.052);
-      if(!m.coarse)for(let j=0;j<2;j++)
-        lock(m,.206*d,-.033-j*.057,.087,.093*d,-.037-.041*j,-.049,.048,c,shade(c,1.166));
-      m.ellipsoid(.052*d,-.083,.205,.112,.088,.12,k,11,6);
-      if(!hound)for(let j=-1;j<=1;j++)m.curve([[d*.086,-.079,.306,.006,dark],
-        [d*.209,-.046+.039*j,.32,.006,rat?pearl:dark],
-        [d*.312,-.102+.069*j,.269,.002,rat?pearl:dark]],6);
+      for(let j=-1;j<=1;j++)m.curve([[d*.043,-.071,snout-.034,.003,dark],
+        [d*.136,-.038+.026*j,snout+.004,.002,rat?pearl:dark],
+        [d*.236,-.079+.047*j,snout-.027,.0004,rat?pearl:dark]],5);
+      m.curve([[0,-.079,snout-.001,.004,dark],[d*.028,-.09,snout-.022,.006,dark],
+        [d*.054,-.084,snout-.046,.003,dark],[d*.071,-.069,snout-.069,.001,dark]],5);
     }
-    m.ellipsoid(0,-.041,.315,.053,.035,.042,candy?0xd5273b:rat?rose:dark,10,6);
-    if(!m.coarse)m.ellipsoid(-.012,-.033,.355,.013,.008,.009,pearl,6,4);
-    if(pup||civet) {
-      m.ellipsoid(0,-.134,.298,.065,.046+hit*.032,.032,dark,10,5);
-      m.ellipsoid(0,-.163-.021*hit,.316,.044,.057+hit*.038,.018,rose,9,5);
-      if(pup)for(let i=-1;i<2;i++)lock(m,.046*i,.195,.081,.04,.095-.017*i*i,-.036,.043,c,honey);
-    }else smile(m,0,-.123,.318,.073);
-    if(rat&&!m.coarse)for(const d of sides)m.block(.015*d,-.146,.314,.029,.038,.024,pearl,.007);
-  },1,.106*hit,.046*step);
+    m.ellipsoid(0,-.046,snout-.003,.04,.025,.026,candy?0xd5273b:rat?0xe98682:dark,11,6);
+    if(!m.coarse)bead(m,-.012,-.037,snout+.017,.006,pearl);
+    if(rat)for(const d of sides)m.ellipsoid(.013*d,-.104,snout-.017,.012,.023,.011,pearl,7,5);
+  },hound?1.09:1,.054+.128*hit,.046*step);
 }

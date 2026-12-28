@@ -20,7 +20,23 @@ export function surfaceLight(out,tag,x,y,z,fwd,key,fall,rim,spec,r,g,b){
   let B=b*(.658+.121*lift+.342*front+.047*bounce+sun)+cool+.73*edge;
   let shine=0,blue=0,colour=0,grain=1;
   const u=(((tag>>>8)&1023)-512)/144,v=((tag>>>18)-512)/144;
-  if(tag&64){
+  if((tag&96)===96){
+    // The software gallery keeps the same broad backlight and the same
+    // separation between a dry coat and a wet cornea as the WebGL path.
+    const roll=kick*velvet,fringe=.037*kick+.089*roll;
+    const fur=kind===6||kind===7;
+    const silk=fur?.038*soft+.043*roll+(kind===7?.031*hard:0):0;
+    const k=kind===8?.063*soft+.038*hard+.015*strip:
+      kind===9?.105*soft+.177*hard+.048*strip:kind===11?.075*soft+.08*hard+.02*strip:0;
+    const white=kind===9?.56:kind===11?.39:.33;
+    const diff=.873+.133*front+.055*lift;
+    R=(R-.68*cool-edge)*diff;
+    G=(G-.842*cool-.909*edge)*diff;
+    B=(B-cool-.73*edge)*diff;
+    colour=.76*(fringe+silk)+(1-white)*k+.079*bounce+.048*warm;
+    blue=.24*(fringe+silk);shine=white*k;
+    grain+=.042*Math.sin(17.3*u+9.7*v)*Math.sin(23.4*v-11.8*u);
+  }else if(tag&64){
     if(kind===1){
       const wrap=1-smooth(.015,.64,Math.abs(key+.17));
       const side=-.836*rx+.542*ry+.081*rz,roll=velvet*(1-.56*bounce);

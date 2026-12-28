@@ -1,0 +1,85 @@
+import {shade,sides,dark,iris} from './shapes.js';
+import {contour,marking,rosette} from './contour.js';
+import {finish,surface} from '../../preview-3d/surfaces.js';
+
+// A broad femur, a narrow knee, a tapering tibia and a planted hooked toe.
+// The eight legs alternate in two sets of four when the animal runs.
+export function jointedLeg(m,d,root,knee,heel,toe,c,r,band,tufts=false){
+  const low=shade(c,.64),top=shade(c,1.118),n=m.coarse?5:8;
+  const at=(a,b,u)=>a.map((x,i)=>x+(b[i]-x)*u);
+  m.sweep([[...root,.741*r,low],[...at(root,knee,.264),r,c],
+    [...at(root,knee,.563),r*1.068,top],[...at(root,knee,.837),r*.81,band],
+    [...knee,r*.704,low],[...at(knee,heel,.157),r*.907,band],
+    [...at(knee,heel,.492),r*.829,c],[...at(knee,heel,.806),r*.579,low],
+    [...heel,r*.426,low],[...at(heel,toe,.257),r*.461,band],
+    [...at(heel,toe,.827),r*.339,low],[...toe,.223*r,dark],
+    [toe[0]-.026*d,toe[1]-.009,toe[2]+.014,.001,dark]],n,true);
+  if(!m.coarse&&tufts)for(let j=0;j<5;j++){
+    const [x,y,z]=at(knee,heel,.116+.16*j);
+    m.sweep([[x+r*.449*d,y,z,.009,c],[x+r*.775*d,y+.011,z-.022,.011,band],
+      [x+r*1.496*d,y+.024,z-.049,.0004,top]],4,true);
+  }
+}
+
+export function spiderFace(m,c,trim,angry,large=false,scorpion=false){
+  const h=large?.176:.141;
+  const shell=contour(m,[[-.24,0,.012,.012],[-.152,.137,-.079,h*.686],
+    [-.073,.191,-.101,h*.931],[.023,.199,-.131,h],[.108,.184,-.124,h*.856],
+    [.176,.137,-.092,h*.548],[.216,.083,-.069,.042],[.235,0,-.029,-.029]],
+    c,{n:16,back:trim,belly:shade(c,.713)});
+  for(const d of sides){
+    const r=large?.043:.033;
+    m.group(.083*d,.022,.196,d*.513,()=>{
+      m.ellipsoid(0,0,-.008,r*1.337,r*1.278,r*.61,shade(c,.477),9,6);
+      iris(m,0,0,.008,r,0x9f582e,0xfff4ed,.856);
+      if(angry)m.curve([[-.041*d,.006,.014,.003,dark],[0,.038,.016,.01,dark],
+        [.063*d,.053,-.022,.002,dark]],6);
+    });
+    for(let j=0;j<(scorpion?1:3);j++){
+      const [x,y,z]=shell(.141-.059*j,d*(.679+j*.21));
+      m.group(x,y,z,.91*d,()=>iris(m,0,0,0,.014,0x432138));
+    }
+    rosette(m,shell,.153,d*1.828,.019,.136,0xfb927f);
+    const ember=shade(c,.653);
+    m.curve([[.082*d,-.044,.132,.041,c],[.086*d,-.081,.208,.037,ember],
+      [.057*d,-.093,.239,.022,trim],[.042*d,-.127,.237,.001,dark]],7);
+    if(!m.coarse)m.curve([[.119*d,-.05,.107,.023,c],[.16*d,-.073,.18,.026,c],
+      [.143*d,-.119,.22,.017,trim],[.113*d,-.126,.232,.005,dark]],6);
+  }
+}
+
+export function abdomen(m,c,k,spider,fuzz){
+  const r=spider?1:.796;
+  const body=contour(m,[[-.538,0,.038,.038],[-.479,.13*r,-.061,.149],
+    [-.367,.212*r,-.104,.229*r],[-.251,.232*r,-.123,.24*r],
+    [-.163,.212*r,-.116,.212*r],[-.08,.164*r,-.096,.137],
+    [.003,.102*r,-.083,.086],[.099,0,.012,.012]],
+    c,{back:shade(c,.889),n:18});
+  for(let i=0;i<5;i++){
+    const z=-.436+.074*i,ink=i%2?k:shade(k,.884);
+    for(const d of sides){
+      marking(m,body,[[z,0,.008],[z-.018,.694*d,.019],
+        [z-(spider?.041:.017),1.252*d,.011],[z-.02,1.767*d,.001]],ink);
+      if(!m.coarse&&fuzz)for(let j=0;j<5;j++){
+        const [x,y,b]=body(z,d*(j+.26*(i%2))*.372);
+        m.sweep([[x,y,b,.011,c],[x*1.06,y*1.053,b-.023,.012,ink],
+          [x*1.07,y*1.082,b-.05,.0001,k]],4,true);
+      }
+    }
+  }
+}
+export function sting(m,path,c,k){
+  const root=shade(c,.64);
+  surface(m,finish.horn,()=>{
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],b=path[i];
+      const knot=(u,r,col)=>[...a.map((v,j)=>v*(1-u)+b[j]*u),r,col];
+      m.sweep([knot(-.09,.046,root),knot(.22,.061,c),knot(.684,.069,k),
+        knot(.903,.059,c),knot(1.094,.043,root)],8,true);
+    }
+    const [x,y,z]=path.at(-1);
+    m.curve([[x,y,z,.053,c],[x,y-.029,z+.068,.061,k],
+      [x,y-.102,z+.119,.046,c],[x,y-.171,z+.116,.02,root],
+      [x,y-.211,z+.069,.001,dark]],9);
+  });
+}

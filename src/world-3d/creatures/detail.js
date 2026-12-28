@@ -56,18 +56,29 @@ export function vane(m,x,y,z,w,h,c,tip,slant=0,rise=0){
 // Keep the toe at the rig's contact point even on a deep wind-up.
 export function haunch(m,x,h,z,u,y,v,r,c,front,side,stocky=false){
   const run=v-z,rise=h-y;
-  if(m.coarse===2)return m.rod(x,h,z,u,y,v,r,c,6);
-  const weight=stocky?1.54:1.35;
-  const back=front?1:-1;
-  const bend=back*r*.68,upper=x+.29*(u-x);
-  const light=shade(c,1.102),shadow=shade(c,.789);
-  m.curve([[x,h+r*.85,z,r*.67,c],
-    [upper,h,z+run*.083,weight*r,c],
-    [upper+.159*r*side,h-.31*rise,z+run*.365+bend*.344,weight*.884*r,light],
-    [u+.05*r*side,h-.56*rise,z+run*.652+bend,r*.885,c],
-    [u,h-.797*rise,v-run*.131+back*.14*r,.715*r,shadow],
-    [u,y+.253*r,v,.796*r,shadow],[u,y,v+.1*r,.47*r,shadow]],m.coarse?7:10);
-  if(!m.coarse)m.ellipsoid(upper+side*r*.262,h+.091*r,z+run*.113,r*1.114,r*1.464,r*1.119,c,10,6);
+  const base=shade(c,.78),light=shade(c,1.073);
+  const row=(f,width,depth,reach,offset,colour,bulge=0)=>[
+    y+f*rise,r*width,r*depth,colour,z+run*reach+offset*r,0,
+    x+(u-x)*reach+side*r*bulge];
+  // Hock projects behind the rear paw. The stifle folds in front of it.
+  // On the other leg the elbow folds back and the carpus tips forward.
+  // Follow one profile up through the shoulder, without a ball at the joint.
+  const w=stocky?1.138:1;
+  const rows=[
+    row(-.045,0,0,1,.12,base),row(.04,.706,.72,1,.071,base),
+    row(.166,.632,.644,.942,front?.041:-.587,base),
+    row(.321,.692,.829,.828,front?-.061:-.88,c),
+    row(.434,.807,1.05,.69,front?-.274:-.748,c),
+    row(.506,w*.91,w*1.24,.584,front?-.393:-.402,c,.039),
+    row(.614,w*1.04,w*(front?1.203:1.49),.443,front?-.414:.051,c,.087),
+    row(.733,w*1.174,w*(front?1.366:1.83),.249,front?-.263:.234,c,.151),
+    row(.907,w*1.258,w*(front?1.41:1.934),.09,-.063,light,.084),
+    row(1.058,w*1.098,w*(front?1.336:1.641),0,front?.052:-.127,c,-.085),
+    row(1.18,w*.811,w*1.052,0,front?-.076:-.125,c,-.265),
+    row(1.258,0,0,0,-.168,c,-.591)
+  ];
+  m.lathe(m.coarse===2?rows.filter((_,i)=>i!==1&&i!==4&&i!==6&&i!==10):rows,
+    m.coarse===2?6:m.coarse?8:12,true,true);
 }
 export function hoof(m,x,y,z,r,c){
   surface(m,finish.horn,()=>{

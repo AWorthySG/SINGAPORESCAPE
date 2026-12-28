@@ -64,16 +64,3 @@ export function mantle(m,c,broken,spiky){
     }
   });
 }
-
-export function cuttingEdge(m,d,c,moving=false){
-  const enamel=shade(c,1.62),root=shade(c,.616);
-  surface(m,F.horn,()=>{
-    const n=moving?3:4;
-    for(let j=0;j<n;j++){
-      const t=j/(n-1),x=d*(moving?-.017+.008*t:.025-.016*t),y=moving?.068+.072*t:.111+.106*t;
-      const dx=d*(moving?1:-1),w=.016-.007*t,z=moving?.004+.011*t:.019;
-      m.sweep([[x-.007*dx,y,z,w,root],[x+.004*dx,y-.004,z,.893*w,enamel],
-        [x+w*1.63*dx,y-.012,z+.001,.001,0xffefce]],6,true);
-    }
-  });
-}

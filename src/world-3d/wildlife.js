@@ -1,4 +1,4 @@
-import { finish, surface, tailoring } from '../preview-3d/surfaces.js';
+import { animalCoat, finish, surface, tailoring } from '../preview-3d/surfaces.js';
 import { animalFinish, animalTrim } from './modelFinish.js';
 import { painted } from './paint/palette.js';
 import { wildPaint } from './paint/wild.js';
@@ -29,6 +29,10 @@ import { monkey, mammal, bird, bat } from './creatures/mammals.js';
 import { slime, serpent, crab, swimmer, reptile, bug, jelly } from './creatures/wetland.js';
 import { ghost, pitcher, brute } from './creatures/fantasy.js';
 
+// A pale patch of fur or feathers takes the same light as the surrounding
+// coat. Talons, eyes and exposed teeth have their own explicit surfaces.
+const coatTrim=new Map(animalTrim);
+coatTrim.delete(0xffebca);
 const species={};
 function add(draw,w,h,ids) {
   for (const id of ids.split(' ')) species[id]={draw,w,h};
@@ -166,8 +170,9 @@ export function creature(m,model,n,time,walk,swing,hurt,calling=false,parts=null
   const hit=Math.max(0,1-Math.abs(swing-.54)*3.16);
   const p={time,t:time,c,k:shade(c,1.492),key,art,step:Math.sin(time*14)*walk,walk,swing,hurt,hit,
     windup:!!(n.windup||n.castT>0||n.mech?.type==='cast'),calling,parts,gesture,phase:creaturePhase(n)};
-  const material=animalFinish(model,key);
+  const base=animalFinish(model,key);
+  const material=model.name||key==='guide'?base:animalCoat(base);
   surface(m,material,()=>painted(m,bossPaint[art]||wildPaint[art],()=>model.draw(m,p),n.def.fieldTint),
-    material===finish.cloth?tailoring:animalTrim);
+    material===finish.cloth?tailoring:material>=96?coatTrim:animalTrim);
   if (parts) anatomyAnchors(m,p,model.w,model.h);
 }

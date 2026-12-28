@@ -1,3 +1,6 @@
+import {contour,rosette} from './contour.js';
+import {carapace,chela} from './carapace.js';
+import {mantle} from './shellwork.js';
 import {limb} from './detail.js';
 import { bead } from '../../preview-3d/models/figure.js';
 // Intertidal species. A scuttling gait, separately hinged pincers and
@@ -44,17 +47,6 @@ export function horseshoe(m,p) {
     m.group(0,.105,-.471,0,()=>m.frustum(0,.295,0,.074,.004,.617,b,7),1,-.877+.858*hit);
   },1,hit*.266);
 }
-function claw(m,d,c,k,hit,crush) {
-  m.ellipsoid(0,-.009,0,.134,.137,.121,c,11,7);
-  m.curve([[d*.051,0,.021,.071,c],[d*.123,.123,.04,.063],[d*.084,.216,.05,.051,k],
-    [d*.011,.257,.081,.008]],8);
-  if(!m.coarse)m.ellipsoid(-d*.046,.029,.103,.021,.051,.014,pearl,7,4);
-  m.group(0,.037,.011,0,()=>{
-    m.ellipsoid(-d*.059,.061,-.01,.073,.143,.092,k,7,5);
-    m.frustum(-d*.085,.199,.005,.055,.004,.104,k,6);
-
-  },1,crush,.117*d+hit*.26*d);
-}
 function bucket(m,p,c) {
   const bend=.135*Math.sin(p.t*4);
   const a=[.216,.564,.02],b=[.409,.981-.317*p.hit,.088],d=[.663,.673+bend-.239*p.hit,.225+.47*p.hit];
@@ -77,25 +69,32 @@ export function shellback(m,p) {
   const c=key==='brassclaw'?0xbb6533:tank?0xffbd12:iron?0x414b64:wave?0x389686:coconut?0xa54e9c:sun?0xfba634:shell?0xeb6832:tile?0xd9742e:p.c;
   const rim=tile||sun||iron?gold:ghost||wave||coconut?pearl:shade(c,1.473);
   const y=.327+.029*Math.sin(t*5)+Math.abs(p.step)*.038;
-  legs(m,p,y-.049,.481,c);
+  for(const d of sides)for(let j=0;j<4;j++){
+    const stride=d*(j%2?-1:1)*p.step;
+    const dx=.042*Math.sin(j*1.113),z=(j-1.5)*.138-.048;
+    limb(m,.252*d,y-.069,z*.64,[(.453+dx)*d,y+.01+stride*.052,z-.041],
+      (.533+dx+stride*.053)*d,.023+Math.max(stride*.093,0),z*1.371-.056,.052,c);
+  }
   m.group(0,y,.063+.145*hit,0,()=>{
-    m.ellipsoid(0,.012,0,.395,.246,.296,c,11,6);
-    m.ellipsoid(0,-.041,.087,.312,.164,.229,shade(c,1.61),10,6);
+    m.group(0,0,0,0,()=>{
+      carapace(m,c,c,shade(c,1.561),{spots:coconut||fiddler||ghost});
+      if(!m.coarse&&!shell)mantle(m,c,false,ghost||iron||coconut);
+    },.876);
     const stalk=ghost||fiddler||coconut||shell;
     for (const d of sides) {
       if (stalk) {
         m.rod(d*.119,.147,.108,d*.156,.327,.18,.039,rim,6);
-        m.ellipsoid(d*.156,.319,.179,.079,.084,.081,c,8,5);
-        eye(m,d*.152,.335,.231,.051,ghost);
-      } else eye(m,d*.126,.029,.294,.049,iron||tank);
-      m.rod(0,-.062,.315,.061*d,-.033,.312,.011,dark,5);
+        m.ellipsoid(d*.156,.319,.179,.063,.071,.064,c,8,5);
+        eye(m,d*.153,.323,.224,.045,ghost);
+      } else eye(m,d*.126,.029,.302,.044,iron||tank);
+      m.rod(0,-.057,.338,.057*d,-.029,.334,.008,dark,5);
       if(key==='id_pier_fiddler') for (let j=0;j<3;j++) bead(m,d*(.22-j*.034),.211,.078-j*.099,.032,j%2?pearl:gold);
       if (tank&&d>0) continue;
       const large=(ghost||iron||fiddler)&&d>0;
       const reach=large?hit*.361:hit*.192;
       const x=(.421-.093*hit)*d,y=.009+.039*Math.sin(t*4)*d+(large?.144:0),z=.232+reach;
       m.rod(d*.269,-.038,.034,x,y,z,.062,c,6);
-      m.group(x,y,z,-.423*d,()=>claw(m,d,c,iron?0x959aaa:rim,hit,.412),large?1.55:wave?1.27:1.05,1.1*hit+.218,-.57*d);
+      m.group(x,y,z,-.423*d,()=>chela(m,d,c,iron?0x959aaa:rim,hit),large?1.42:wave?1.135:.992,.914*hit+.154,-.423*d);
     }
     if (shell) {
       for(const d of sides) {
@@ -145,15 +144,41 @@ export function shrimp(m,p) {
   const y=mud?.253:.482+.091*wave;
   if (mud) legs(m,p,y,.312,c);
   m.group(0,y,hit*.15,0,()=>{
-    for (let i=0;i<7;i++) {
-      const r=.174-.013*i,z=mud?-.421*Math.sin(i*.438):-.114*i;
-      const v=mud?.281*(1-Math.cos(i*.438)):i*(.079-.021*i);
-      m.ellipsoid(.055*wave*i/5,v,z,r,r,r*.98,i%2?k:c,8,5);
-      if(i===6) for (const d of sides) m.ellipsoid(d*.069,v,z-.101,.117,.058,.132,c,7,4);
+    // Interlocking abdominal segments follow the same flexion as the
+    // tail fan. The mud lobster carries its tail up over the shield.
+    const path=[];
+    for(let i=0;i<8;i++){
+      const z=mud?-.469*Math.sin(i*.397):-.108*i;
+      const v=mud?.288*(1-Math.cos(i*.397)):i*(.059-.013*i)+.009*i*wave;
+      path.push([.061*wave*i/7,v,z,.163-.014*i,i%2?k:c]);
     }
-    m.ellipsoid(0,.043,.173,.223,.201,.218,c,10,6);
+    for(let j=1;j<path.length;j++){
+      const a=path[j-1],b=path[j],r=a[3],mid=(i,v)=>a[i]+v*(b[i]-a[i]);
+      m.sweep([[a[0],a[1],a[2],r*.916,shade(c,.761)],
+        [mid(0,.365),mid(1,.365),mid(2,.365),r,a[4]],
+        [mid(0,.804),mid(1,.804),mid(2,.804),r*.942,c],
+        [b[0],b[1],b[2],r*.869,shade(k,1.068)],
+        [mid(0,1.082),mid(1,1.082),mid(2,1.082),r*.647,c]],m.coarse?7:12,true);
+    }
+    m.group(...path[7].slice(0,3),0,()=>{
+      for(let i=-2;i<=2;i++)m.group(0,0,0,i*.419,()=>{
+        contour(m,[[-.203,0,0,0],[-.172,.056,-.014,.029],[-.111,.057,-.023,.033],
+          [-.026,.033,-.029,.034],[.033,0,0,0]],c,{n:8,back:k});
+      });
+    },1,mud?2.784:-.382);
+    const shield=contour(m,[[-.206,0,.041,.041],[-.087,.154,-.108,.161],
+      [.01,.182,-.128,.203],[.118,.197,-.139,.222],[.24,.181,-.092,.199],
+      [.312,.139,-.06,.164],[.358,.096,-.052,.131],[.414,0,.049,.049]],
+      c,{belly:shade(k,1.264),back:k,n:16});
+    if(!m.coarse)for(const d of sides)for(let j=0;j<4;j++){
+      rosette(m,shield,-.079+.076*j,d*1.158,.019,.113,k);
+    }
+    m.sweep([[0,.146,.186,.039,c],[0,.173,.324,.026,k],[0,.212,.478,.001,k]],7,true);
     for (const d of sides) {
-      eye(m,.109*d,.113,.342,.049,mud);
+      m.group(.104*d,.116,.333,d*.657,()=>{
+        m.ellipsoid(0,0,-.009,.058,.057,.038,shade(c,.711),10,5);
+        eye(m,0,0,.018,.039,mud);
+      });
       const tip=[d*(.308+.051*step),.217+wave*.137,.492+.052*hit];
       swoop(m,[[.08*d,.149,.252],[.117*d,.341,.333],[d*.219,.347,.42],tip],.018,pistol?pearl:c,5);
       if (!mud) for (let i=0;i<3;i++) m.rod(d*.082,-.059,-i*.122,d*.211,-.208+wave*.063,.024-i*.163,.017,k,5);
@@ -161,7 +186,7 @@ export function shrimp(m,p) {
       if(knob&&large)bead(m,x,-.032,.297+hit*.29,.151,0xef7030);
       if(mud)for(let j=0;j<3;j++)m.rod(.074*d,-.052,.043-.126*j,d*.228,-.213,-.157*j,.029,k,6);
       m.rod(.108*d,-.028,.211,x,-.072,.296+hit*.29,.043,c,6);
-      m.group(x,-.072,.301+hit*.29,-.16*d,()=>claw(m,d,blue?gold:!pistol&&large?0xee4870:c,pistol?gold:k,hit,.321),large?1.41:.81,.831+.463*hit);
+      m.group(x,-.072,.301+hit*.29,-.16*d,()=>chela(m,d,blue?gold:!pistol&&large?0xee4870:c,pistol?gold:k,hit),large?1.328:.807,.693+.438*hit);
     }
   },1,mud?0:wave*.094);
 }

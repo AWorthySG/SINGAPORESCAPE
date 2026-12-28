@@ -1,4 +1,5 @@
-import {ruff} from '../creatures/detail.js';
+import {contour,marking} from '../creatures/contour.js';
+import {haunch,ruff} from '../creatures/detail.js';
 import {cloudCoat,spottedPaw} from './leopard.js';
 import {flukes} from './flukes.js';
 import {stormTrain,stormCoat,stormPaw} from './squall.js';
@@ -12,23 +13,29 @@ import {plume} from './flight.js';
 function fit(m,p,s,chip) {
   const {c,k,accent}=p;
   const r=s.hunter?.249:s.cat?.298:.277;
-  m.ellipsoid(0,0,0,r,.256,s.moon?.285:.429,c,16,10);
-  m.ellipsoid(0,-.059,.151,r*.834,.203,.316,s.storm?0x333345:s.hunter&&!s.ash&&!s.cloud?k:s.clock?gold:s.royal?c:cream,14,9);
+  const bib=s.storm?0x333345:s.hunter&&!s.ash&&!s.cloud?k:s.clock?gold:s.royal?c:cream;
+  const b=s.moon?.696:s.royal?.94:1.111;
+  const flank=contour(m,[[-.498*b,0,.018,.018],[-.424*b,r*.612,-.121,.142],
+    [-.318*b,r*.891,-.139,.209,.111],[-.181*b,r*.859,-.122,.19,.147],
+    [-.019*b,r*.964,-.161,.215,.129],[.111*b,r,-.196,.233,.144],
+    [.228*b,r*.904,-.205,.237],[.328*b,r*.711,-.168,.202],
+    [.398*b,r*.454,-.088,.147],[.444*b,0,.054,.054]],
+    c,{n:20,belly:bib,bib:-.561,back:shade(c,.933)});
   if(chip)return;
-  if(!s.clock&&!s.royal)for(const d of sides){
-    ruff(m,r*.964*d,.065,.059,1.339*d,.174*d,.14,.121,c,shade(c,1.143),6);
-    ruff(m,r*.816*d,.067,-.197,1.923*d,.274*d,.084,.127,c,shade(c,1.089),4);
+  if(!s.royal)for(const d of sides){
+    ruff(m,r*.92*d,.074,.074,1.339*d,.174*d,.127,.114,c,shade(c,1.143),6);
+    ruff(m,r*.787*d,.054,-.179,1.923*d,.274*d,.086,.12,c,shade(c,1.089),4);
   }
   if(s.tiger||s.matron){
-    for(const d of sides)for(let i=0;i<5;i++) {
-      const z=.183-i*.114;
-      const width=r*Math.sqrt(1-(z/.43)**2);
-      const h=width*.934;
-        m.curve([[0,h*.939,z,.031,k],[d*width*.54,h*.798,z-.034,.035,k],
-          [d*width*.844,h*.525,z+.019,.027,k],[d*width*1.01,h*.103,z-.013,.007,k]],8);
+    for(const d of sides)for(let i=0;i<6;i++){
+      const z=.258-i*.134;
+      marking(m,flank,[[z,0,.023],[z-.027,.49*d,.034],[z+.011,.851*d,.029],
+        [z+.029,d*1.187,.017],[z-.014,d*(1.51+.319*(i%2)),.002]],k);
+      if(i%2&&!m.coarse)marking(m,flank,[[z-.021,.517*d,.001],
+        [z-.049,.962*d,.014],[z-.034,1.458*d,.001]],k);
     }
   }
-  if(s.cloud)cloudCoat(m,r);
+  if(s.cloud)cloudCoat(m,flank);
   if(s.storm)return stormCoat(m);
   if(s.hunter&&!s.cloud){
     const hue=s.ash?accent:k,light=s.ash?0xd68bf5:0xc06af2;
@@ -64,9 +71,13 @@ function train(m,p,s,y){
   const end=[.426+wave,.661+rise-.094*drive,-.397+.094*prep];
   if(s.storm)return stormTrain(m,p,y,wave);
   if(s.moon)return flukes(m,p,true);
-  const path=[[0,y,-.321,.081,c],[.118,.256,-.548,.06,c],[.289,.271,-.661,.059,k],
-    [.401,.361,-.584,.05,c],[.459,.441,-.507,.055,k],[.479,.554+rise*.471,-.442,.057,c],
-    [...end,.062,k],[end[0]-.096,end[1]-.018,end[2]+.033,.049,c]];
+  const path=[[0,y,-.321,.076,c],[.101,.301,-.543,.055,c],[.244,.258,-.663,.049,k],
+    [.369,.282,-.642,.046,c],[.461,.364,-.571,.045,k],
+    [.502+wave*.26,.471+rise*.192,-.488,.044,c],
+    [.496+wave*.624,.584+rise*.672-.051*drive,-.426,.043,k],
+    [...end,.042,c],[end[0]-.066,end[1]+.018,end[2]+.027,.039,k],
+    [end[0]-.103,end[1]+.01,end[2]+.029,.028,k],
+    [end[0]-.122,end[1]-.004,end[2]+.025,.002,k]];
   if(s.jackal) {
     for(let i=-1;i<=1;i++){
       const x=.37+.126*i,h=.559+rise-.067*i;
@@ -76,11 +87,6 @@ function train(m,p,s,y){
     return;
   }
   m.curve(path,9);
-  bead(m,...path[path.length-1]);
-  if(s.cat||s.tiger||s.cloud)for(let i=2;i<=5;i++) {
-    const [x,y,z]=path[i];
-    bead(m,x,y,z,.061,i%2?c:k);
-  }
   if(s.matron)joint(m,p,2,...end,.099,chip=>{
     if(!chip) {
       for(const d of sides)loop(m,end[0]+.045*d,end[1],end[2]+.042,.043,.059,.017,gold,9);
@@ -106,10 +112,9 @@ function claw(m,p,s,y,d,b){
   const reach=leading?drive:b>0&&s.hunter?.741*drive:0;
   const z=(s.hunter?.331:.228)*b-.063+.083*d*step*b+reach*.307;
   const h=.093+.064*Math.max(0,d*step*b)+reach*.108+(leading?.117*prep:0);
-  const x=(s.hunter?.247:.219)*d;
+  const x=(s.hunter?.199:.204)*d;
   const draw=chip=>{
-    m.curve([[.176*d,y-.018,b*.192-.077,.118,c],[.219*d,y-.078,b*.149-.089,.112,c],
-      [x,h+.064,z-.046,.089,c],[x,h,z,.068,c]],9);
+    haunch(m,.163*d,y+(b>0?.032:.026),b*.257-.086,x,h,z,b>0?.087:.092,c,b>0,d,s.royal);
     const polish=s.jasper||s.nian||s.clock;
     const nail=polish?gold:s.storm?ice:s.shadow?0xde9cff:s.ash?ink:cream;
     pad(m,x,h,z,.122,s.nian||s.moon?cream:c,nail,chip);
@@ -199,7 +204,7 @@ export function cat(m,p){
   const s=catKind(p.key);
   const {drive,step,beat,prep}=p;
   const pounce=s.hunter?Math.sin(Math.PI*drive)*.069:0;
-  const y=(s.hunter?.301:s.cat?.258:.366)+.044*Math.abs(step)-.056*prep+pounce;
+  const y=(s.hunter?.363:s.cat?.354:.391)+.044*Math.abs(step)-.056*prep+pounce;
   const h=y+(s.royal?.411:s.storm?.119:s.hunter?.181:s.cat?.249:.28)+.039*beat-(s.hunter?.048:.029)*drive-.036*prep;
   train(m,p,s,y);
   const body=chip=>m.group(0,y,-.104,0,()=>sculpture(m,'flanks/'+p.key+'/'+p.c+'/'+chip,q=>fit(q,p,s,chip)),
@@ -207,9 +212,12 @@ export function cat(m,p){
   if(s.royal)body(false);
   else joint(m,p,0,.144,y+.179,-.119,.157,body);
   for(const d of sides)for(const b of sides)if(b>0||!s.moon)claw(m,p,s,y,d,b);
+  const headZ=(s.hunter?.311:.224)+drive*.191-.046*prep;
+  m.curve([[0,y+.044,.057,.156,p.c],[0,y+.082,.124,.197,p.c],
+    [0,h-.046,headZ-.094,.174,p.c],[0,h,headZ,.105,p.c]],12);
   neck(m,p,s,y);
-  m.group(0,h,(s.hunter?.294:.196)+drive*.191-.046*prep,step*.113+beat*.053,()=>{
+  m.group(0,h,headZ,step*.113+beat*.053,()=>{
     if(s.royal)pageant(m,p,s);
     else catFace(m,p,s);
-  },s.cat?1.21:s.hunter?.996:1.035,.199*drive-.152*prep,s.clock?.107*beat:.033*step);
+  },s.cat?1.09:s.hunter?.926:s.royal?1.035:.97,.199*drive-.152*prep,s.clock?.107*beat:.033*step);
 }
