@@ -1,7 +1,7 @@
 // The HUD and Stats share the same effect list. Keep captions about the part
 // that's still running (a skill's opening hit or a potion's instant heal is over).
 import { TICK_MS } from '../config.js';
-import { ABILITY_BY_ID } from '../data/abilities.js';
+import { abilityForClass } from '../data/abilities.js';
 import { PRAYER_BY_ID, STACK_CAP, STACK_SHARE } from '../data/prayers.js';
 import { POTIONS } from '../data/trades.js';
 import { activeEffects, fxText } from '../game/statsheet.js';
@@ -135,7 +135,7 @@ export function enrichBuffs(game, effects) {
   const tickLeft = ms => Math.max(1, ms - (game.tickAcc || 0));
   const rows = effects.map(source => {
     const entry = { ...source, detail: activeBuffEffect(game, source) };
-    if (entry.name === 'Brace') entry.name = ABILITY_BY_ID[game.braceAbility]?.name || entry.name;
+    if (entry.name === 'Brace') entry.name = abilityForClass(game.braceAbility, game.jobClass)?.name || entry.name;
     // Potions, meals and Blessed count down per frame. Only tick timers need
     // the elapsed fraction of this tick deducted from their remaining time.
     if (entry.left > 0 && (entry.kind === 'combat' || entry.glyphKind || (entry.kind === 'blessing' && entry.name !== 'Blessed'))) {

@@ -694,7 +694,7 @@ export const CHAPTERS = [
             '**X** activates a buff or spends your class resource on a powerful hit. For Bus Captains, Grab PHV Drivers and Delivery Riders, this is your strongest attack.',
             '**C**: your class\'s own basic skill.',
             `**${CLASS_TECHNIQUE_SHORTCUT}**: your extra class technique, available alongside **C** from combat level ${CLASS_TECHNIQUE_LEVEL} for most classes. The Samurai starts with Scabbard Check.`,
-            '**V**: Second Wind, a heal.',
+            '**V** restores 30% of your maximum life. Each class also gets its own short bonus.',
             '**B** activates your ultimate from combat level 45 for your biggest burst of damage. Count every hit in a flurry. All active ultimates are instant, including magic ultimates. Rangers empower their shots with Deadeye. Bus Captains, Grab PHV Drivers and Delivery Riders have a permanent vehicle passive from level 1.',
           ] },
           'The skills on the bar swap with your weapon. You can queue a skill during a basic attack. It waits for the swing to finish. Each skill keeps its own cooldown.',

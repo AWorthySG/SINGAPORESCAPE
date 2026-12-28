@@ -124,7 +124,7 @@ import {
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, critMultiplier, expectedCritMultiplier, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
   playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, foeLevelXpPercent, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
   bossTypeOf, bossTypeDmgMult, bossGrazeMult, bossBreakMult, staggerFoe, expireDamageStacks } from './combat.js';
-import { ABILITY_BY_ID, abilitiesFor, vehiclePassive, AWORTHY_RESOLVE, CLASS_TECHNIQUES, CLASS_TECHNIQUE_SHORTCUT, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
+import { ABILITY_BY_ID, abilityForClass, abilitiesFor, vehiclePassive, AWORTHY_RESOLVE, CLASS_TECHNIQUES, CLASS_TECHNIQUE_SHORTCUT, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
 import { DOT_KINDS } from '../data/bossAbilities.js';
@@ -4145,7 +4145,7 @@ export class Game extends GameFields {
 
   /** Activate (or arm) a combat ability from the action bar / hotkey. */
   activateAbility(id, manual = false) {
-    const ab = ABILITY_BY_ID[id];
+    const ab = abilityForClass(id, this.jobClass);
     if (!ab || !this._canUseClassTechnique(ab, true)) return;
     if (!this.player.alive || this.playerStun > 0) return;
     if (this.casting?.id === id) { this._cancelCast(); return; }
@@ -4227,7 +4227,7 @@ export class Game extends GameFields {
       } else this.braceTicks = ab.guardTicks;
       this.braceAbility = ab.id;
       this.braceCounter = ab.counter || 0;   // a guard that strikes back (see resolveNpcAttack)
-      this.msg('You brace for impact — incoming damage halved!', 'system');
+      this.msg(`${ab.name} — incoming damage halved!`, 'system');
       this.spawnSparkle(this.player, '#7fd8ff', 12);
       abilityAccent(this);
       this.bus.emit('sfx', 'ability:guard');
@@ -4259,7 +4259,12 @@ export class Game extends GameFields {
     } else if (ab.kind === 'heal') {
       const heal = Math.max(1, Math.round(this.maxHp() * ab.healFrac));
       this.player.hp = Math.min(this.maxHp(), this.player.hp + heal);
-      this.msg(`${ab.name} restores ${heal} life.`, 'system');
+      if (ab.key === 'V' && ab.buff) {
+        // Like the instant heal this never consumes an armed attack or
+        // interrupts a cast. A refresh replaces only the previous V.
+        this.stackBuffs[id] = { id, name: ab.name, ...ab.buff, until: this.tickCount + ab.ticks };
+        this.msg(ab.name + ' · ' + ab.desc, 'system');
+      } else this.msg(`${ab.name} restores ${heal} life.`, 'system');
       this.spawnSparkle(this.player, '#7fff8f', 14);
       abilityAccent(this);
       this.bus.emit('hp');

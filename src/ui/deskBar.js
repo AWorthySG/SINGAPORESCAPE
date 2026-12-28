@@ -3,7 +3,7 @@
 import { TICK_MS } from '../config.js';
 import { ITEMS } from '../data/items.js';
 import { CHARM_MS, glyphDetails } from '../data/enchanting.js';
-import { ABILITY_BY_ID } from '../data/abilities.js';
+import { ABILITY_BY_ID, abilityForClass } from '../data/abilities.js';
 import { TACKLE, tackleForItem } from '../data/fishingWaters.js';
 import { QUICK_SLOT_KEYS, keyOwner, shortcutLabel } from '../data/keyboard.js';
 import { QUALITY, qualityName } from '../game/loot.js';
@@ -42,7 +42,7 @@ function charmHint(id) {
 
 const slotHint = slot => slot?.hint ? ' · ' + slot.hint : '';
 
-function slotData(value) {
+function slotData(value, cls) {
   if (own(QB_ACTIONS, value)) {
     const a = QB_ACTIONS[value];
     return { value, label: a.label, group: a.group, icon: size => qbIconHTML(a.icon, size), action: a };
@@ -50,7 +50,7 @@ function slotData(value) {
   if (typeof value !== 'string') return null;
   const [kind, id, quality] = value.split('|');
   if (kind === 'ability' && own(ABILITY_BY_ID, id)) {
-    const ab = ABILITY_BY_ID[id];
+    const ab = abilityForClass(id, cls);
     // Retired vehicle shortcuts become empty, assignable slots on this device.
     if (ab.kind === 'passive') return null;
     return { value, label: ab.name, group: 'Abilities', icon: size => abilityIconHTML(id, size), ability: ab };
@@ -92,7 +92,7 @@ function optionList(game) {
   const values = new Set(game.currentAbilities().map(a => 'ability|' + a.id));
   for (const s of game.inventory.slots) if (s && itemType(s.id)) values.add(token(s));
   for (const key of Object.keys(QB_ACTIONS)) values.add(key);
-  return [...values].map(slotData).filter(Boolean);
+  return [...values].map(value => slotData(value, game.jobClass)).filter(Boolean);
 }
 
 function editBar(ui, values, enabled, start, save) {
@@ -117,7 +117,7 @@ function editBar(ui, values, enabled, start, save) {
     function paint() {
       let selectedTitle = '';
       preview.innerHTML = draft.map((value, i) => {
-        const a = slotData(value);
+        const a = slotData(value, g.jobClass);
         const name = 'Slot ' + (i + 1) + ' · ' + (a?.label || 'Empty') + slotHint(a);
         if (i === selected) selectedTitle = name;
         return '<button type="button" data-slot="' + i + '" aria-pressed="' + (i === selected) + '" title="' + esc(name) + '" aria-label="' + esc(name) + '">'
@@ -228,10 +228,11 @@ export function installDeskBar(ui) {
     const manual = manualComboCue(game);
     buttons.forEach((b, i) => {
       const value = slots[i], key = keyAt(game, i);
-      if (b._value !== value || b._chord !== key) {
+      if (b._value !== value || b._chord !== key || b._job !== game.jobClass) {
+        b._job = game.jobClass;
         b._value = value;
         b._chord = key;
-        b._slot = slotData(value);
+        b._slot = slotData(value, game.jobClass);
         b.firstElementChild.innerHTML = b._slot ? b._slot.icon(26) : '+';
         b.children[1].textContent = shortKey(key);
         if (key) b.setAttribute('aria-keyshortcuts', key);
@@ -294,7 +295,7 @@ export function installDeskBar(ui) {
     refresh();
   });
   function trigger(i) {
-    const slot = slotData(values()[i]);
+    const slot = slotData(values()[i], game.jobClass);
     if (slot) useSlot(ui, slot);
     else ui.openDeskBar(i);
   }

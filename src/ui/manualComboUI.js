@@ -38,7 +38,7 @@ export function manualComboGuide(game, cls) {
     <p><b>Auto Battle</b> can start these combos or follow your lead against monsters. Set Skills to <b>Use them</b>, set Class combos to <b>Auto</b> and enable each step. It tries for boosted finishes when the conditions are met. Survival and specialisation combos come first.</p>
     <p>A boosted finish can open a different pair. Follow the lit skills to keep chaining. Release a boosted finish within two seconds of the second skill for a perfect finish and a short extra bonus.</p>
     ${style}${rows.map(route).join('')}
-    <p>Choose <b>Manual</b> to control each combo step while Auto Battle keeps attacking. Passives, Second Wind and armour skills stay outside the combo.</p>
+    <p>Choose <b>Manual</b> to control each combo step while Auto Battle keeps attacking. Passives, your recovery skill and armour skills stay outside the combo.</p>
   </details>`;
 }
 

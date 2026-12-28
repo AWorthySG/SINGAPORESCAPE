@@ -5847,7 +5847,7 @@ export class UI {
     const timing = `<p class="cp-head timing-guide">${own
       ? `<b>SP <span data-current-sp>${skillPointLabel(g)}</span> · Skill Haste ${hasteLabel(g)}</b>`
       : '<b>Base times before Haste</b>'} · Recover ${SP_REGEN} skill points per second. ASPD counts basic attacks per second. Skill Haste shortens only the variable part of casts and cooldowns.</p>`;
-    const cast = '<p class="cp-head"><b>Casting</b> · Stand still and keep your target in range. You spend SP and start the cooldown when the skill fires. Press the same skill again to cancel for free. Moving, getting stunned, losing your target or changing weapons, spells or targets also cancels the cast. You can use Second Wind safely. Other ready skills interrupt the cast.</p>';
+    const cast = '<p class="cp-head"><b>Casting</b> · Stand still and keep your target in range. You spend SP and start the cooldown when the skill fires. Press the same skill again to cancel for free. Moving, getting stunned, losing your target or changing weapons, spells or targets also cancels the cast. Your recovery skill can be used during a cast. Other ready skills interrupt the cast.</p>';
     const note = `<div class="cp-head"><b>Skill damage</b> · Before critical hits, a full skill strike beats your strongest normal attack. ${escapeHtml(ACTIVE_STRIKE_NOTE)}</div>`;
     const subjects = cls.id === 'tuition_teacher' ? tuitionGuideHTML() : '';
     const tip = JOB_TIPS[cls.id];

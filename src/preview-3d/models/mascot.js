@@ -3,15 +3,15 @@ import { enamel, surface } from '../surfaces.js';
 // Rounded ends on a nearly parallel body. In the character paintings the
 // widest point is at the cheeks. Roll smoothly from the cheek into the
 // crown, with a much gentler curve towards the collar below it.
-const width=.364, depth=.338, brow=.973, crown=.523;
+const width=.371, depth=.343, brow=.973, crown=.523;
 const tau=2*Math.PI, navy=0x14132d;
 const body=[
   [.119,0,0,0xaf5e47],[.125,.079,.077,0xcd7953],[.142,.138,.131,0xe7935b],
-  [.167,.178,.168,0xfebb72],[.198,.209,.193,0xffd686],[.229,.229,.218,0xffe3a0],
-  [.268,.255,.239,0xffe8aa],[.327,.281,.262,0xffefbf],[.407,.304,.287,0xfff0c5],
+  [.167,.183,.17,0xfebb72],[.198,.209,.193,0xffd686],[.229,.231,.217,0xffe3a0],
+  [.268,.258,.238,0xffe8aa],[.327,.281,.262,0xffefbf],[.407,.304,.287,0xfff0c5],
   [.5,.323,.306,0xfff3d1],[.605,.338,.317,0xffe6b8],
-  [.714,.349,.324,0xffdfab],[.792,.357,.331,0xffe5bf],
-  [.844,.361,.335,0xffedcb],[.913,.363,.337,0xffefd5],[brow,width,depth,0xfff3d9],
+  [.714,.352,.325,0xffdfab],[.792,.363,.336,0xffe5bf],
+  [.844,.368,.34,0xffedbf],[.913,.370,.342,0xfff1ce],[brow,width,depth,0xfff4d8],
 ];
 for(let i=1;i<=16;i++){
   const a=i*Math.PI/32,r=i===16?0:Math.cos(a);
@@ -35,9 +35,9 @@ function shell(m,brim,detail) {
     const cheek=clamp((Math.abs(x)-.126)*4.53);
     const side=cheek*cheek*(3-2*cheek);
     const under=clamp(1-(y-.773)**2*91);
-    const above=clamp((y-1.084)*4.31)*brim;
+    const above=clamp((y-1.108)*4.69)*brim;
     const back=clamp(.42-z*1.84);
-    const amber=side*.83+back*.327+under*.397+above*.46;
+    const amber=side*.83+back*.314+under*.741+above*.49;
     // Analytic normals give the dome a smooth reflection right up to
     // the pole. The lower curve flows into the clothing at the shoulders.
     if(y>=brow-.0001){
@@ -49,17 +49,17 @@ function shell(m,brim,detail) {
     // belong to the light, rather than being painted into the body.
     const returnLight=clamp((z+.015)*4.2)*clamp((y-.67)*2.6);
     const left=clamp((-x-.08)*6.1)*returnLight;
-    data[i+6]*=1-.027*amber-.138*above;
-    data[i+7]*=1-.211*amber-.154*above-.029*left;
-    data[i+8]*=1-.413*amber-.089*above-.074*left;
+    data[i+6]*=1-.037*amber-.123*above;
+    data[i+7]*=1-.197*amber-.191*above-.029*left;
+    data[i+8]*=1-.387*amber-.166*above-.074*left;
     if(z>.117&&y>.801&&y<1.421){
       // Soft pigment beneath the raised blush and a warm contact
       // shadow beneath the little forehead mark. Both turn with the face.
-      const apple=Math.exp(-((Math.abs(x)-.214)**2*93+(y-.941)**2*137));
+      const apple=Math.exp(-((Math.abs(x)-.218)**2*74+(y-.947)**2*106));
       const border=Math.exp(-(x*x*256+(y-1.236+.065*brim)**2*151));
       data[i+6]*=1-.043*border;
-      data[i+7]*=1-.216*apple-.091*border;
-      data[i+8]*=1-.132*apple-.091*border;
+      data[i+7]*=1-.259*apple-.091*border;
+      data[i+8]*=1-.154*apple-.091*border;
     }
   }
 }
@@ -84,10 +84,10 @@ function line(m,path,r,colour,n=9) {
 }
 function cheek(m,d,hurt,detail) {
   const n=detail===2?12:detail?16:24,step=detail?2:1;
-  const x=.214*d,y=.951;
+  const x=.218*d,y=.949;
   const colour=hurt?[0xfe674d,0xff694f,0xff8167,0xff9882,0xffb592]:
-    [0xff6487,0xff7393,0xff7d94,0xff91a4,0xffb39f];
-  const at=(a,b)=>onFace(x+.072*a,y+.06*b,.004+.007*(1-a*a-b*b));
+    [0xff5774,0xff637c,0xff727d,0xff827c,0xffa38a];
+  const at=(a,b)=>onFace(x+.078*a,y+.066*b,.003+.003*(1-a*a-b*b));
   // Warp the hatching and its ground together around the cheek. Interpolate
   // the normals on the blush so the edges stay soft in a close portrait.
   const dot=(k,j)=>{
@@ -107,9 +107,9 @@ function cheek(m,d,hurt,detail) {
       const t=j*half*.5;
       const a=i*.429+.463*t,b=t-i*.134;
       const [l,h]=at(a,b);
-      stripe.push([l,h,.0148-.007*(a*a+b*b)]);
+      stripe.push([l,h,.0098-.004*(a*a+b*b)]);
     }
-    line(m,stripe,.0057,hurt?0xdf463d:0xe94d78,5);
+    line(m,stripe,.0053,hurt?0xe53e35:0xeb465b,5);
   }
   if(!detail)m.ellipsoid(...onFace(x-.021,y+.042,.011),.012,.006,.005,0xffdfdb,8,5);
 }
@@ -120,8 +120,8 @@ function smile(m,cheer,detail) {
   const n=detail===2?12:detail?20:32,inner=detail?12:24;
   const rim=(u,r,lift)=>{
     const a=tau*u,top=Math.sin(a),v=Math.cos(a);
-    const bow=top>0?top*((cheer?.07:.053)+.038*v*v):top*(cheer?.095:.078);
-    return onFace(.091*v*r,.933+r*(.039*v*v+bow),lift);
+    const bow=top>0?top*((cheer?.064:.046)+.012*v*v):top*(cheer?.104:.085);
+    return onFace(.097*v*r,.93+r*(.045*v*v+bow),lift);
   };
   const rows=[[1,.004,0x6f3a43],[.985,.012,navy],[.938,.017,navy],[.821,.018,navy],
     [.774,.014,0x210c22],[.74,.007,0x521029],[.546,.006,0x811832],[0,.005,0xa22342]];
@@ -136,9 +136,9 @@ function smile(m,cheer,detail) {
     if(i!==rows.length-1){ring(i,j);ring(i-1,j+1);ring(i,j+1);}
   }
   const tongue=(j,k)=>{
-    const a=tau*j/inner,l=k/3,x=.059*l*Math.cos(a),y=.91-.007*cheer+(.034+.009*cheer)*l*Math.sin(a);
+    const a=tau*j/inner,l=k/3,x=.066*l*Math.cos(a),y=.904-.009*cheer+(.037+.005*cheer)*l*Math.sin(a);
     const v=.014+.011*(1-l*l);
-    m.vertex(...onFace(x,y,v),x*7,(y-.91)*18,1,[0xff9caa,0xff849b,0xff6a88,0xd83766][k]);
+    m.vertex(...onFace(x,y,v),x*7,(y-.91)*18,1,[0xffafa0,0xff9696,0xff7283,0xea4162][k]);
   };
   for(let k=1;k<=3;k++)for(let j=0;j<inner;j++){
     tongue(j,k);tongue(j+1,k);tongue(j,k-1);
@@ -165,18 +165,18 @@ export function mascot(m,hurt,brim,expression='smile',detail=0){
     for(const d of [-1,1])cheek(m,d,hurt,detail);
   });
   surface(m,enamel.ink,()=>{
-    const y=1.253-.065*brim;
+    const y=1.255-.058*brim;
     const cross=[-2,-1,0,1,2];
-    line(m,cross.map(i=>[i*.024,y,.005]),.0186,navy,sides);
-    line(m,cross.map(i=>[0,y+i*.026,.006]),.0194,navy,sides);
+    line(m,cross.map(i=>[i*.025,y,.004]),.0211,navy,sides);
+    line(m,cross.map(i=>[0,y+i*.027,.004]),.0217,navy,sides);
     for(const d of [-1,1]){
       const lid=[];
       for(let i=-6;i<=6;i+=detail?2:1){
         const a=i*.233;
-        const y=asleep?1.084-.031*Math.cos(a):1.038+.061*Math.cos(a);
-        lid.push([d*(.14+.064*Math.sin(a)),y-.004*Math.sin(a),.006]);
+        const y=asleep?1.084-.031*Math.cos(a):1.035+.052*Math.cos(a);
+        lid.push([d*(.143+.07*Math.sin(a)),y-.005*Math.sin(a),.004]);
       }
-      line(m,lid,.0186,navy,sides);
+      line(m,lid,.0199,navy,sides);
     }
     if(asleep)m.ellipsoid(0,.929,.336,.028,.034,.014,navy,12,7);
     else smile(m,expression==='cheer',detail);
