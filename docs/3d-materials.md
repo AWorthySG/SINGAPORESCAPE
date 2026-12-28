@@ -75,3 +75,11 @@ remain available with reduced effects. Fine normal detail needs high
 fragment precision and standard derivatives. Basic material shading works
 without them. No model files, texture downloads or external generation
 services are required by these effects.
+
+## A-Worthy character art
+
+Use the ivory mascot on the title screen for the base figure. The forehead
+cross, arched closed eyes, striped pink cheeks and open smile should read
+even in a crowd. Each class has its own front and back references in
+`assets/creatures/hero/mascot/`. Check the hat, collar and silhouette against
+both views. Keep costume changes separate from the pose and weapon grips.
