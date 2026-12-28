@@ -1,3 +1,4 @@
+import {syrup} from '../forms/sprouts.js';
 // Surface details use the same squash envelope as the main body. The
 // moving glints and trapped bubbles follow the jelly even while hopping.
 import {blade} from './foliage.js';
@@ -74,7 +75,8 @@ export function dewdrop(m,p,body,r){
   m.curve([[.132,body-.052,-.064,.074,malachite],[.048,body+.019,-.076,.076,lime],
     [-.082,body+.052,-.101,.069,lime],[-.19,body+.022,-.091,.044,0x88ca0d],
     [-.2,body-.031,-.063,.026,lemon],[-.156,body-.056,-.049,.003,lime]],9);
-  m.group(0,body,0,0,()=>{for(const d of sides)bud(m,d);},1,0,.137*Math.sin(p.t*3));
+  syrup(m,p,body,edge);
+  m.group(0,body,0,0,()=>{for(const d of sides)bud(m,d);},p.form?.fan??1,0,.137*Math.sin(p.t*3));
   for(const d of sides){
     m.group(r*.343*d,body*.467,r*.86,d*.328,()=>{
       m.ellipsoid(0,0,0,.073,.082,.05,ink,12,7);

@@ -1,3 +1,4 @@
+import {syrup} from '../forms/sprouts.js';
 import {builder} from '../forms/strata.js';
 import {uniform,plumes} from '../forms/uniforms.js';
 import {fittings,spoils} from '../forms/hands.js';
@@ -238,6 +239,7 @@ export function morsel(m,p) {
   const c=mud?0x985f3c:soot?0xd34a19:0xe67923;
   const edge=slime(m,{...p,c,k:shade(c,1.373)});
   const y=.534+.03*Math.sin(p.t*5)+.125*Math.abs(p.step)-.12*p.hit;
+  syrup(m,p,y,edge);
   if(mud) {
     m.curve([[.013,y-.076,-.017,.036,wood],[.079,y+.151,0,.028,wood],[.043,y+.237,-.016,.016,wood]],6);
     for(const d of sides)m.group(.074,y+.126,0,d*1.359,()=>blade(m,.247,.094,.317,green,.016*d,true),1,-.414*d-.418);

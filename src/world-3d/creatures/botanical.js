@@ -1,3 +1,4 @@
+import {gardens,inflorescence} from '../forms/sprouts.js';
 import {blade,whorl,trap} from './foliage.js';
 import {vane,vaneTip} from './vanes.js';
 import {streamer} from './vapours.js';
@@ -131,11 +132,12 @@ export function bloom(m,p) {
       [.167*d,y+.02,z+.133,.063,shade(wood,1.247)],[.178*d,y+.052,z+.169,.009,wood]],8);
   }
   m.group(0,h,.255*hit,.054*Math.sin(t*2),()=>{
-    if(tree){fig(m,p);return;}
+    if(tree){fig(m,p);gardens(m,p);return;}
     m.group(0,-.228,0,.434,()=>whorl(m,wisp?5:violet?8:7,cloud?.379:.452,.177,
       cloud?0xec83a2:wisp?0x6b9b72:0x6caa31,cloud?.133:.027,wisp?.062:.094,-.061*hit,true));
     bud(m,-.224,red?.253:.281,red?.312:.238,c,petal);
-    if(wisp||red||cloud)bracts(m,p,red,cloud,c,petal);
+    if(vine||violet)inflorescence(m,p,petal);
+    else if(wisp||red||cloud)bracts(m,p,red,cloud,c,petal);
     else{
       const n=ixora?10:vine?4:6;
       for(let j=0;j<=n;j++){
@@ -181,6 +183,7 @@ export function jug(m,p) {
   const y=.286+.029*Math.sin(t*4)+.041*Math.abs(p.step);
   m.group(0,.088,0,0,()=>whorl(m,lure?7:6,.516,.171,green,.078,.116,.07*hit,true));
   m.group(0,y,.169*hit,0,()=>{
+    gardens(m,p);
     m.lathe([[-.19,0,0,c],[-.146,.172,.154,shade(c,.711),-.017],
       [-.07,.242,.21,c],[.049,.275,.243,c],[.148,.245,.235,c],[.218,lure?.17:.215,lure?.152:.193,c],
       [.311,.219,.191,shade(c,1.258)],[.372,.286,.263,c],[.39,.264,.249,lip],
@@ -206,6 +209,7 @@ export function dryad(m,p) {
   const {hit,t,key}=p, fern=key==='casuarina_dryad', hair=fern?0x66a735:0x9375b3;
   const y=.433+.073*Math.sin(t*3);
   m.group(0,y,.173*hit,0,()=>{
+    gardens(m,p);
     m.lathe([[-.294,0,0,green,-.276,0,-.105],[-.206,.134,.106,hair,-.121],
       [-.092,.136,.111,green,-.019],[.008,.092,.085,0x577f31],
       [.093,.104,.128,hair],[.149,.117,.103,0x6d9c23],

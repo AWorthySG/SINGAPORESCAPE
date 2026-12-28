@@ -1,3 +1,4 @@
+import {gardens} from '../forms/sprouts.js';
 import {ghostLight,remnants} from '../forms/haunts.js';
 import {blade} from './foliage.js';
 import {cheek,shade,smile,dark,pearl,sides,eye} from './shapes.js';
@@ -113,6 +114,7 @@ export function pitcher(m,p) {
   for(let i=-1;i<=1;i++)m.group(0,y-.053,reach-.063,Math.PI+.402*i,
     ()=>blade(m,.378,.123,.467,green,i*.053),1,-.738+.191*i);
   for(const d of sides)m.group(.087*d,y-.113,reach-.088,2.57*d,()=>blade(m,.357,.1,.311,light,.012),1,-1.068);
+  m.group(0,y,reach,0,()=>gardens(m,p));
   const gape=.425+.063*Math.sin(t*3)-hit*.338;
   for(const d of sides)m.group(0,y,reach,0,()=>jaw(m,d===1),1,-d*gape);
 }
