@@ -217,7 +217,7 @@ export function classDetails(root,api){
     image(b,'icons/ability-'+(skill.art||skill.id)+'.webp');
     el(b,'b','',skill.kind==='passive'?'∞':skill.code);
     el(b,'span','',skill.name);
-    b.title=skill.desc;
+    b.title=skill.fieldDesc;
   }
   const info=el(root,'div','card');
   if(s.emote){
@@ -229,7 +229,7 @@ export function classDetails(root,api){
     el(info,'p','stat',a.kind==='passive'?'Always active':[
       a.costSP?a.costSP+' SP':'',a.cooldown?a.cooldown+'s cooldown':'',a.cast?a.cast+'s cast':'',
     ].filter(Boolean).join(' · '));
-    el(info,'p','',a.desc);
+    el(info,'p','',a.fieldDesc);
   }else{
     el(info,'strong','','Playing the '+row.name);
     el(info,'p','',row.note);

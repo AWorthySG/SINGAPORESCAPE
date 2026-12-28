@@ -1,7 +1,7 @@
 import { lastTrain } from './actions/transit.js';
 import { motionFor } from './actions/index.js';
 import { fannedBore } from './models/firearms.js';
-import { release } from './models/contact.js';
+import { release,muzzleAxis } from './models/contact.js';
 import { tether } from './actions/stream.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
 import { classAttackArt } from '../data/classAttackArt.js';
@@ -51,14 +51,16 @@ export function fleck(m, x, y, z, r, h, colour) {
 }
 
 function flash(m, rifle, t) {
-  const size = (rifle ? .46 : .29) * (1 - 2.8*t);
-  if (size < .01) return;
-  m.frustum(0, 0, 0, .036, .098, .094, gold, 5);
+  const fade=Math.max(0,1-3.11*t);
+  if(fade<.046)return;
+  const size=(rifle?.413:.276)*fade;
+  const bloom=Math.sqrt(fade)*(rifle?1:.835);
+  m.frustum(0,0,0,.036*bloom,.098*bloom,.094*bloom,gold,7);
   for (let i = 0; i < 6; i++) {
     const a = i * tau / 6, w = size * (i % 2 ? .52 : .34);
-    m.tri(polar(a-.6,.048), polar(a+.6,.048), polar(a,w,size*.62), i % 2 ? gold : ember);
+    m.tri(polar(a-.6,.048*bloom), polar(a+.6,.048*bloom), polar(a,w,size*.62), i % 2 ? gold : ember);
   }
-  m.frustum(0, size*.51, 0, .079, 0, size, ivory, 6);
+  m.frustum(0, size*.51, 0, .079*bloom, 0, size, ivory, 7);
 }
 
 function spell(m, cls, id, t, paint,shot) {
@@ -175,7 +177,8 @@ export function projectile(m, shot, actor) {
       (from.y||0)+muzzle[1]*scale,from.z+(muzzle[2]*Math.cos(yaw)-muzzle[0]*Math.sin(yaw))*scale]:[x,y,z];
     // The flare stays on the recoiling barrel. The tracer keeps its
     // original heading even if the next hand has already started moving.
-    m.group(...base,bearing,()=>flash(m,rifle,t),1,Math.PI/2+Math.atan2(drop,flight));
+    const axis=muzzle&&muzzleAxis(actor,cls,hitIndex);
+    m.group(...base,axis?yaw+axis.yaw:bearing,()=>flash(m,rifle,t),scale,Math.PI/2+(axis?axis.pitch:Math.atan2(drop,flight)));
   }
   m.group(...tip,bearing,()=>{
     if (gun) tracer(m,shot,rifle,flight,id==='collateral'?ember:id==='bullet_hell'?0x76ffe1:

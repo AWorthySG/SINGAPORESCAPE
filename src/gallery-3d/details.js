@@ -28,6 +28,7 @@ function creature(root,api){
   const living=row.section==='people';
   const moves=el(root,'div','pillset');
   const actions=living?[['idle','Rest'],['walk','Walk'],['speak','Talk']]:[['idle','Rest'],['walk','Walk'],['attack','Attack']];
+  if(living&&/^(mercenary_|aworthling$|town_guard$|arena_rival$)/.test(row.id))actions.push(['attack','Attack']);
   for(const [pose,name] of actions)key(moves,name,()=>{
     s.mode=pose;s.speaking=pose==='speak';s.gesture='speak';
     if(s.inspect&&pose==='attack')api.viewer.preview(1.38);
@@ -36,6 +37,12 @@ function creature(root,api){
   },pose===s.mode);
   if(s.parts)encounter(root,api);
   else if(row.lineage)specimen(root,api);
+  if(living&&(row.home||row.def?.occupation||row.def?.zone)){
+    const facts=el(root,'div','card stats');
+    stat(facts,'Work',row.def.occupation);
+    stat(facts,'Location',row.home||row.def.zone);
+    stat(facts,'Country',row.region);
+  }
   if(row.level){
     const d=row.def;
     const facts=el(root,'div','card stats');

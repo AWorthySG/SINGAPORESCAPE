@@ -11,6 +11,7 @@ import { wardrobes } from '../preview-3d/models/wardrobe.js';
 import { AWAKENINGS } from '../data/awakenings.js';
 import { RESIDENTS } from '../data/consequences.js';
 import { MORAL_EVENTS } from '../data/moralEvents.js';
+import { SETTLEMENT_RAIDS } from '../data/townRaids.js';
 import { NPCS } from '../data/npcs.js';
 import { ITEMS } from '../data/items.js';
 import { OBJECTS } from '../data/objects.js';
@@ -69,12 +70,14 @@ export function assemble(){
   // The single-file gallery embeds the compact portraits and overseas
   // pictures. The larger species sheets are only on the hosted gallery.
   const offline=typeof document!=='undefined'&&!!document.getElementById('album-art');
+  const settlements=new Map(SETTLEMENT_RAIDS.map(place=>[place.id,place]));
   for(const [id,d] of Object.entries(NPCS)){
     if(!speciesFor({npcId:id,def:d}))continue;
     const section=d.boss||d.worldBoss?'boss':d.attackable?'animal':'people';
     const group=section==='people'?human(d.role)||'Locals':d.summit?'Summit':d.monsoon?'Monsoon':d.parade?'Christmas':
       d.fieldParent?'Fieldwork':d.level>=10000?'Level 10,000+':d.level>=1000?'Level 1,000–9,999':d.level>=100?'Level 100–999':'Level 1–99';
-    const region=d.country||'Singapore';
+    const home=d.settlement?settlements.get(d.settlement):null;
+    const region=d.country||home?.country||'Singapore';
     const boss=section==='boss';
     const portrait=boss?'creatures/'+(region==='Singapore'?'boss-portraits':'overseas')+'/'+(d.fieldParent||id)+'.webp':null;
     // Only load a wildlife painting on request. The species sheet is
@@ -84,8 +87,8 @@ export function assemble(){
       (d.artFamily||d.family||id)+'.webp':null;
     const lineage=boss?d.fieldParent||id:animal?d.family||id:null;
     const place=boss&&region!=='Singapore'?region:group;
-    const keywords=[d.habitat,d.zone,region,group,d.ability?.name,...(boss?bossAnatomy(id,d):[])].filter(Boolean).join(' ');
-    add(section,id,d.name,place,d.examine,{def:d,keywords,level:d.level,portrait,reference,lineage,region});
+    const keywords=[d.habitat,d.zone,region,group,d.occupation,home?.name,d.ability?.name,...(boss?bossAnatomy(id,d):[])].filter(Boolean).join(' ');
+    add(section,id,d.name,place,d.examine,{def:d,keywords,level:d.level,portrait,reference,lineage,region,home:home?.name});
   }
   // These guests do not have permanent spawn rows. A portrait still
   // uses the same id as the actor who greets you on the street.
