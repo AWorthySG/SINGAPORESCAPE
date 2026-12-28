@@ -1,6 +1,7 @@
 // The steering wheel, key and sling bag can also be lifted out of the rig
 // and viewed as inventory pieces. Start the strap exactly at the palm.
 import {loop,rigid,ink,pearl,silver,bead,stroke,tau,sides,gold} from './figure.js';
+import {finish,surface} from '../surfaces.js';
 import {crest,inlay} from './etching.js';
 const fleet=0x008d67,navy=0x1f3142;
 const original={c:fleet,edge:gold,shadow:0x0a674b,gem:0x96db48,mark:'stars',rank:1};
@@ -11,19 +12,38 @@ export function slingBag(m,pattern) {
       stroke(m,[[0,0,0],[d*.077,-.014,0],[d*.247,-.189,0],[d*.244,-.266,0]],.021,navy,6);
       m.group(.241*d,-.228,0,Math.PI/2,()=>loop(m,0,0,0,.036,.046,.013,p.edge,8));
     }
-    m.block(0,-.355,0,.483,.371,.348,p.shadow,.041);
-    m.block(0,-.329,0,.493,.287,.352,p.c,.038);
-    m.block(0,-.189,0,.504,.087,.367,p.shadow,.024);
-    m.block(0,-.177,0,.501,.059,.369,p.c,.019);
+    // A soft insulated carrier with a folded zip-over top. The piping,
+    // buckles and name pocket pick up the equipped bag's metal and colour.
+    surface(m,finish.cloth,()=>{
+      m.block(0,-.355,0,.473,.373,.348,p.shadow,.064);
+      m.block(0,-.329,0,.481,.287,.352,p.c,.064);
+      m.block(0,-.328,0,.431,.243,.365,0x34725e,.071);
+    });
+    m.block(0,-.189,0,.496,.087,.367,p.shadow,.037);
+    m.block(0,-.177,0,.496,.059,.369,p.c,.027);
     m.box(0,-.221,0,.477,.014,.371,p.edge);
     for(const d of sides){
       m.group(0,-.336,.178*d,d===1?0:Math.PI,()=>{
-        m.box(0,-.104,.001,.457,.031,.013,pearl);
-        m.block(0,-.006,.011,.276,.139,.023,p.shadow,.011);
-        m.block(0,.021,.022,.278,.074,.013,p.c,.006);
-        inlay(m,0,.004,.032,.054,p);
-        m.box(.184,.083,.009,.031,.054,.017,p.edge);
-        m.box(-.184,.079,.009,.031,.055,.017,p.edge);
+        m.block(0,-.114,.009,.36,.033,.02,pearl,.009);
+        m.block(0,-.036,.012,.301,.113,.029,p.shadow,.012);
+        m.block(0,.012,.029,.293,.045,.024,0x1f6759,.012);
+        for(const s of sides){
+          m.block(s*.174,.011,.002,.026,.19,.018,navy,.009);
+          m.block(s*.174,.051,.012,.051,.064,.024,p.edge,.01);
+          m.box(s*.174,.051,.026,.029,.029,.006,navy);
+          m.box(s*.174,.076,.023,.042,.008,.006,silver);
+        }
+        // Stitched steam and bowl motif from the rider's backpack.
+        m.group(0,-.033,.045,0,()=>{
+          m.lathe([[-.033,.031,.008,pearl],[-.021,.06,.009],[-.001,.073,.009]],12,true,true);
+          m.rod(-.079,.002,0,.079,.002,0,.008,p.edge,7);
+          for(let j=-1;j<=1;j++){
+            const x=j*.036;
+            m.curve([[x,.015,0,.006,pearl],[x+.005,.031,0,.005],[x-.004,.052,0,.004]],4);
+          }
+        });
+        for(let j=0;j<11;j++)m.box(-.131+j*.026,.111,.014,.012,.009,.014,p.edge);
+        m.rod(.126,.108,.022,.102,.067,.033,.009,silver,6);
       });
       m.group(.248*d,-.338,0,d*Math.PI/2,()=>{
         m.block(0,-.018,0,.209,.191,.04,p.shadow,.017);
