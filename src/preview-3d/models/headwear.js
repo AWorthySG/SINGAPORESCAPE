@@ -1,3 +1,4 @@
+import { sallet,tricorn,circlet,hornBands } from './finials.js';
 import { headTie } from './sashes.js';
 import { hairdo } from './locks.js';
 import { fieldHat } from './fieldHat.js';
@@ -58,9 +59,9 @@ function helm(m,id,hat,cloth,edge) {
     [1.342,.382,.346,shell,0,-.054],[1.477,.314,.269,shell],[1.561,.169,.166,shell],[1.59,0,0]],24,true);
   if (hat!=='horns') for(const d of sides)earGuard(m,d,shell,rim,shade,hat==='kabuto');
   if(hat==='visor'||plume)visor(m,id);
-  if(hat==='helm')ridge(m,id);
+  if(hat==='helm'){ ridge(m,id);sallet(m,id); }
   if(plume)crest(m,id);
-  if(hat==='horns')headband(m,id);
+  if(hat==='horns'){headband(m,id);hornBands(m);}
   if (hat==='horns'||hat==='kabuto') {
     for (const d of sides) {
       const horn=hat==='horns';
@@ -169,19 +170,10 @@ export function headwear(m,id,[dark,main,edge,hat]) {
     leaves(m,.232,1.368,.156,.78);
     flower(m,.247,1.386,.213,.13,hat==='flower'?0xff4789:white);
   }
-  if (hat==='tricorn') {
-    m.ellipsoid(0,1.397,-.053,.401,.222,.373,navy);
-    const points=[[-.5,1.47,.087],[-.342,1.437,.296],[0,1.635,.376],[.342,1.437,.296],[.5,1.47,.087]];
-    for (let i=1;i<points.length;i++) {
-      const a=points[i-1],b=points[i],low=([x,,z])=>[x*.81,1.323,z*.963];
-      m.quad(low(a),low(b),b,a,navy);
-      m.rod(...a,...b,.028,gold);
-    }
-    headband(m,id);
-    badge(m,0,1.491,.382,.058,gold);
-  }
+  if (hat==='tricorn')tricorn(m);
   if (hat==='circlet') {
     m.lathe([[1.27,.343,.321,brass,0,-.065],[1.285,.361,.334,gold,0,-.067],[1.344,.333,.302,gleam,0,-.061],[1.365,.324,.296]],24);
+    circlet(m);
     headband(m,id);
   }
   if (hat==='sunglasses') for (const d of sides) {

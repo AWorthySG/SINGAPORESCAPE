@@ -1,3 +1,4 @@
+import { shoulderPiece } from './pauldrons.js';
 import { pelt } from './sashes.js';
 import { onShoulder } from './fitMascot.js';
 import { mitten } from './hands.js';
@@ -40,6 +41,7 @@ export function bend(shoulder,hand,d){
 
 function cap(m,p,d) {
   const {trim,shadow,cloth,cut,armour,practical}=p;
+  if(shoulderPiece(m,p,d))return;
   const x=.432*d;
   if(armour){
     m.group(x,.658,.032,0,()=>{
