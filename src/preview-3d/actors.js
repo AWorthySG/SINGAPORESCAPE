@@ -1,3 +1,4 @@
+import { sunHelmet,neckerchief,streetPlan } from './models/districtGuide.js';
 import { slipper } from './models/mascot.js';
 import { mitten } from './models/hands.js';
 import { finish, surface, tailoring } from './surfaces.js';
@@ -108,41 +109,16 @@ export function guide(m, { time = 0, walk = 0, hurt = 0 } = {}) {
   }
   m.group(0, .018 * Math.sin(time * 2.9), 0, .068 * Math.sin(time * 1.7), () => {
     smile(m,hurt,1);
-    m.group(0,1.374,-.031,0,()=>{
-      rings(m, [[-.048,.281,.279,leather],[-.039,.549,.44,brass],[-.011,.551,.45,gold],
-        [.014,.537,.448,glint],[.047,.353,.341,leaf],[.096,.333,.321,gold],[.174,.288,.266,0xefaa3b],
-        [.236,.183,.168,0xffd275],[.265,0,0]],24);
-      for(let j=-6;j<=6;j++) {
-        const a=j*.285;
-        m.group(0,0,0,a,()=>{
-          m.rod(-.013,.023,.39,.019,.029,.397,.007,0xffdf9b,5);
-          m.rod(-.038,.117,.302,.015,.124,.302,.005,0xffe097,5);
-        });
-      }
-    },1,-.018,.096);
-    rings(m, [[.701,.366,.351,leaf,0,.104],[.748,.393,.372,leaf,0,.116],[.788,.399,.371,lime,0,.122],
-      [.821,.391,.371,leaf,0,.112],[.824,.345,.32,pine,0,.109]],28);
-    for (const d of sides) {
-      m.group(.067 * d, .519, .377, 0, () => m.ellipsoid(0, 0, 0, .042, .159, .046, leaf, 6, 4), 1, 0, d * .51);
-    }
-    m.ellipsoid(0, .64, .408, .083, .083, .086, leaf, 11, 6);
-    m.ellipsoid(-.023,.672,.473,.017,.026,.013,lime,7,4);
+    sunHelmet(m);
     const wave = .5 + .5 * Math.sin(time * 2.49);
+    neckerchief(m,wave,stride);
     const x=-.461-wave*.078,y=.67+.172*wave;
     m.curve([[-.328,.674,.038,.087,leaf],[-.449,.584+.071*wave,.071,.085,leaf],[x,y-.033,.131,.062,skin]],10);
     m.group(x,y,.143,.097,()=>mitten(m,-1,skin,cream,false,true),1.024,.06,2.91-.426*wave);
     m.curve([[.343,.674,.036,.094,leaf],[.466,.559,.136,.084,leaf],
       [.454,.61,.246,.063,skin]],10);
     m.group(.445,.628,.305,-.29,()=>mitten(m,1,skin,cream),1.096,.23,.12);
-    for (let i = 0; i < 3; i++) {
-      m.group(.308 + .12 * i, .757, .394, i % 2 ? -.47 : .47, () => {
-        m.box(0, 0, 0, .137, .301, .018, i % 2 ? 0xf2b75b : 0xffdc92);
-        m.box(0, .028 - .044 * (i % 2), .011, .125, .044, .009, 0xe99141);
-        m.box(0, .081, .011, .125, .022, .01, 0x9eb34d);
-        m.rod(-.067,-.15,.012,-.067,.15,.012,.006,leather,5);
-        m.rod(-.05,-.032,.018,.034,-.093,.018,.009,0x5caeae,5);
-      });
-    }
+    m.group(.479,.721,.397,-.38,()=>streetPlan(m),.947,-.089,.136+.058*wave);
   });
 }
 
