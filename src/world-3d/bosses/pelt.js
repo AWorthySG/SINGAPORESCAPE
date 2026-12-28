@@ -33,6 +33,16 @@ function tigerFace(m,p,s){
         pinna(m,d,point?.091:.083,point?.133:.084,point?c:k,s.shadow?0x765d96:pink,point?1.123:.096);
       },1,-.17,-.412*d);
     }
+    if(s.shadow){
+      for(let i=0;i<3;i++){
+        const x=.127+i*.045;
+        m.curve([[d*x,.057-i*.047,.148,.039,c],[d*(x+.047),.066-i*.054,.092,.066,c],
+          [d*(x+.098),.087-i*.065,-.013,.038,shade(c,1.31)],
+          [d*(x+.133),.144-i*.082,-.109,.002,k]],8);
+      }
+      m.curve([[.049*d,.179,.105,.039,c],[.048*d,.226,.038,.06,k],
+        [.052*d,.246,-.069,.047,k],[.035*d,.301,-.153,.019,p.accent],[.032*d,.362,-.166,.002,p.accent]],8);
+    }
     if(s.tiger||s.cat){
       for(let i=0;i<3;i++){
         const z=-.084+.089*i;
@@ -84,7 +94,7 @@ function tigerFace(m,p,s){
 function muzzle(m,p,s,chip){
   const {drive,prep,beat}=p;
   const fur=s.storm||s.shadow?0x413d5e:cream;
-  const nose=s.jackal?.428:.357;
+  const nose=s.jackal?.399:s.matron?.317:s.shadow?.322:s.storm?.343:.351;
   const open=chip?.011:.152*prep+.489*drive+(s.cloud?.181:.042);
   contour(m,[[.094,0,-.046,-.046],[.153,.137,-.141,.062],[.229,.127,-.126,.056],
     [nose-.077,.116,-.128,.021],[nose-.039,.106,-.117,.004],

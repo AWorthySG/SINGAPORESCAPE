@@ -1,6 +1,7 @@
 import {contour,marking} from '../creatures/contour.js';
 import {predatorFace} from '../creatures/masks.js';
-import {paddedFoot,flankMarks} from '../creatures/prowlers.js';
+import {lionPaw} from './lionpaw.js';
+import {flankMarks} from '../creatures/prowlers.js';
 import {lock} from '../creatures/shapes.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {rig,joint,bead,sides,gold,brass,dark,gleam,loop} from './forms.js';
@@ -55,7 +56,7 @@ function seatedLeg(m,p,d,y,chipped){
         [z+.054,2.108*d,.001]],stripe,.006);
     }
   },1-.119*p.prep);
-  paddedFoot(m,x+.029*d,y,-.124+.036*d*p.step,.084,velvet);
+  lionPaw(m,x+.029*d,y,-.124+.036*d*p.step,d,.084,velvet);
 }
 
 function foreleg(m,p,d,y){
@@ -81,7 +82,7 @@ function foreleg(m,p,d,y){
     }
     m.sweep(rows,m.coarse?7:12);
     m.group(x,lift,z,0,()=>{
-      paddedFoot(m,0,0,0,.098,velvet,chipped?0:attack+.137*p.drive);
+      lionPaw(m,0,0,0,d,.096,velvet,chipped||attack<.069?null:belly,attack);
     },1,-.224*attack);
   });
 }

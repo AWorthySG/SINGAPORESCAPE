@@ -1,6 +1,7 @@
 import {scroll} from './brush.js';
 import {rig, joint, sides, shade, dark, red, brass, gold, cream, gleam, ice, gem, loop, badge} from './forms.js';
-import {sculpture,tuft,gaze,pad,tau} from './finish.js';
+import {lionPaw} from './lionpaw.js';
+import {sculpture,tuft,gaze,tau} from './finish.js';
 import {contour,rosette} from '../creatures/contour.js';
 import {haunch,ruff} from '../creatures/detail.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
@@ -271,7 +272,7 @@ function lion(m,p){
   for(const d of sides){
     const foot=Math.max(0,p.step*d);
     haunch(m,d*.218,h-.022,-.188,d*.277,.078+.062*foot,-.039-.092*p.step*d,.117,skin,false,d,true);
-    pad(m,d*.277,.078+.062*foot,-.039-.092*p.step*d,.101,skin,null);
+    lionPaw(m,d*.277,.078+.062*foot,-.039-.092*p.step*d,d,.1,skin);
     if(star)for(let i=0;i<2;i++)m.curve([[.331*d,.217+.064*i,-.241,.022,brass],
       [.405*d,.255+.061*i,-.156,.021,gold],[.351*d,.201+.042*i,-.062,.012,gleam]],6);
     const strike=d>0;
@@ -288,7 +289,7 @@ function lion(m,p){
         m.ellipsoid(x,y,z+.062,.094,.106,.102,skin,11,6);
         for(let j=-1;j<=1;j++)m.ellipsoid(x+.026,y+.052*j,z+.136,.066,.039,.061,skin,10,6);
       }else {
-        pad(m,x,y,z,star?.137:.118,skin,star?gold:null,broken);
+        lionPaw(m,x,y,z,d,star?.131:sun?.111:.119,skin,star&&!broken?gold:null,strike?p.drive:0);
         if(star&&!broken)for(const side of sides){
           m.curve([[x,y+.15,z+.019,.015,gold],[x+side*.062,y+.101,z+.069,.021,gold],
             [x+side*.117,y+.069,z-.003,.007,gleam]],6);
