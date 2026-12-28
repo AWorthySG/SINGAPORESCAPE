@@ -9,15 +9,28 @@ import {eye,lock,shade,pearl,dark,gold,sides} from './shapes.js';
 
 // Three membrane bays, each tensioned between two moving finger bones.
 // Bend the wrist down a fraction after the shoulder on the upstroke.
-export function membrane(m,d,phase,coat,skin,venous){
+export function membrane(m,d,phase,coat,skin,venous,form){
   const sweep=Math.sin(phase)*.535;
   m.group(.108*d,0,-.034,0,()=>{
     const arm=[0,.053,.038],wrist=[.217*d,.244,.021];
     const lag=.046*Math.cos(phase);
     const digits=[[.031*d,-.107,-.111],[.23*d,-.081+lag,-.157],[.416*d,.027+lag,-.12],[.56*d,.264+lag,.007]];
+    const {stage,rank=0,reach=1,fan=1,mane=1}=form||{};
+    for(let i=1;i<=3;i++){
+      digits[i][0]*=fan;
+      digits[i][1]*=mane;
+      digits[i][2]*=reach;
+    }
+    wrist[1]*=reach;
     m.rod(...arm,...wrist,.032,coat,7);
     for(let i=0;i<digits.length;i++){
       const b=digits[i];
+      if(i&&rank>2){
+        const [x,y,z]=b;
+        const white=stage==='divine'||stage==='celestial';
+        m.curve([[x,y,z,.021,coat],[x+d*.033,y-.049,z-.036,.019,white?gold:venous],
+          [x+d*.041,y-.096*reach,z-.058,.003,white?pearl:coat]],6);
+      }
       if(i===0)m.tri(arm,b,wrist,skin);
       else{
         const a=digits[i-1];

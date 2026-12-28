@@ -1,3 +1,5 @@
+import {uniform,plumes} from '../forms/uniforms.js';
+import {fittings,spoils} from '../forms/hands.js';
 import {blade} from './foliage.js';
 import {crag,foundry,strata,fist} from './masonry.js';
 import {guardFace,boundShield,tabard} from './masksGuard.js';
@@ -67,6 +69,7 @@ export function sentry(m,p) {
       [-.014,.212,.187,c],[.123,.244,.193,trim],[.17,.173,.111,c],[.172,0,0]],18,true);
     m.box(0,-.061,.18,.093,.078,.04,gold);
     tabard(m,p,c,armoured);
+    uniform(m,p,c);
     for(const d of sides) {
       const hand=[d*(smuggle||scribe?.211:.326),-.052+.059*d*step+.134*hit,.133+hit*.254+(smuggle||scribe?.2:0)];
       m.curve([[d*.187,.102,0,.081,c],[d*.278,.048,.011,.073,c],
@@ -77,10 +80,11 @@ export function sentry(m,p) {
       },1,.203,.544*d);
       m.group(...hand,-d*.283,()=>closedHand(m,d,bones?pearl:c,bones?pearl:shade(c,1.157),
         !bones),.823,.049,d*.146);
+      if(pirate&&d>0)m.group(...hand,0,()=>spoils(m,p));
       if ((pirate||maj||key==='bronze_warrior')&&d<0) {
-        m.group(...hand,.324,()=>surface(m,finish.metal,()=>cutlass(m,steel)),1,.17+hit*1.117,.497);
+        m.group(...hand,.324,()=>surface(m,finish.metal,()=>{cutlass(m,steel);fittings(m,p);}),.451+.549*(p.form?.reach??1),.17+hit*1.117,.497);
       } else if(d>0&&armoured&&!scribe&&!temple) {
-        m.group(...hand,.463-.279*hit,()=>boundShield(m,p,c));
+        m.group(...hand,.463-.279*hit,()=>boundShield(m,p,c),.49+.51*(p.form?.fan??1));
       } else if(d>0&&(temple||straw)) {
         m.group(...hand,0,()=>{
           m.rod(0,-.372,0,0,.599,0,.026,temple?brass:wood,6);
@@ -101,6 +105,7 @@ export function sentry(m,p) {
       m.frustum(0,.481,0,.411,.375,.047,wood,13);
       for(let j=-3;j<=3;j++) m.frustum(.095*j,.452,.303-j*j*.014,0,.063,.131,c,6);
     } else if(pirate) {
+      plumes(m,p,.602,true);
       m.ellipsoid(0,.523,.043,.321,.174,.278,wood,10,5);
       m.lathe([[.458,.244,.237,wood],[.519,.372,.315,0x643224],[.592,.431,.361,wood],
         [.619,.438,.374,gold],[.627,.406,.343,wood],[.641,.291,.249,wood]],9,true,true);

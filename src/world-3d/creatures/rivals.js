@@ -1,3 +1,5 @@
+import {uniform,helm,plumes} from '../forms/uniforms.js';
+import {fittings} from '../forms/hands.js';
 // The wandering band, not the town guard. Their gear is attached to the
 // striking hand so a flintlock, a dagger and a polearm have different reach.
 import {deathMask} from './bone.js';
@@ -79,7 +81,21 @@ function hat(m){
 }
 function head(m,p,c){
   const {key}=p,bandit=key==='bandit',outlaw=key==='outlaw',skeleton=key==='skeleton',toy=key==='toyol';
-  if(skeleton)return deathMask(m,p,bone,0x68dae0,.108+p.hit*.463);
+  if(skeleton){
+    deathMask(m,p,bone,0x68dae0,.108+p.hit*.463);
+    return helm(m,p);
+  }
+  if(outlaw)plumes(m,p,.189);
+  if(bandit&&p.form?.rank>1){
+    const {stage,mane,rays}=p.form;
+    const fox=stage==='feral'||stage==='wild';
+    for(const d of sides){
+      if(fox)m.curve([[.139*d,.116,-.016,.092,leather],[.187*d,.231,-.104,.077,cloth],
+        [.264*d,.389,-.096,.011,leather]],8);
+      else for(let i=0;i<rays;i++)lock(m,.194*d,.137-.049*i,.098,.154*d,.132*mane-.027*i,-.097,
+        .054,stage==='elder'?bone:leather,cloth);
+    }
+  }
   if(bandit){
     m.lathe([[-.268,0,0,leather],[-.222,.214,.223,cloth],
       [-.094,.319,.272,cloth],[.044,.308,.246,cloth,-.023],
@@ -188,6 +204,7 @@ export function brute(m,p){
   }
   if(outlaw||bandit)cloak(m,t,hit,outlaw?ink:cloth,outlaw?wine:leather);
   m.group(0,y,.071*hit,0,()=>{
+    uniform(m,p,dress);
     if(p.art==='wildform_goblin') {
       for(let i=0;i<7;i++)leaf(m,0,.572,0,i*.897,.417,0x6b9424,.083,.354);
       bead(m,0,.624,0,.081,0x7dbd43);
@@ -214,7 +231,7 @@ export function brute(m,p){
         m.block(0,-.096,.226,.089,.068,.026,gold,.012);
         if(toy&&!unarmed)for(let j=0;j<9;j++)leaf(m,0,-.122,.019,j*.698,.269,0x788333,-.477,.278);
       }
-      if(imp)for(const d of sides)membrane(m,d,t*8,0x6a1b37,0xdf433a,0x992331);
+      if(imp)for(const d of sides)membrane(m,d,t*8,0x6a1b37,0xdf433a,0x992331,p.form);
       if(outlaw){
         for(const d of sides)m.curve([[0,.133,-.132,.051,red],[-.156,.143,-.267,.056],
           [-.307,.156+.046*d*Math.sin(t*6),-.356,.049,wine],[-.445,.145+.102*d,-.483,.007]],7);
@@ -233,10 +250,10 @@ export function brute(m,p){
         [...hand,skel?.026:.049]],8);
       if(skel)bead(m,...elbow,.048,bone);
       m.group(...hand,-d*.24,()=>closedHand(m,d,skin,shade(skin,1.143),!skel),skel?.719:.89);
-      if(hold)m.group(hand[0],hand[1],hand[2]+.064,0,()=>buckler(m,skel));
+      if(hold)m.group(hand[0],hand[1],hand[2]+.064,0,()=>buckler(m,skel),.434+.566*(p.form?.fan??1));
       if(leading&&!toy){
         const angle=outlaw?-.013-.278*draw:guard?.83+draw*.814-prep*.76:.386+draw*1.313-prep*.771;
-        m.group(...hand,.157,()=>weapon(m,key,hit),1,angle,(outlaw?0:.27)*(1-draw));
+        m.group(...hand,.157,()=>{weapon(m,key,hit);fittings(m,p);},.431+.569*(p.form?.reach??1),angle,(outlaw?0:.27)*(1-draw));
       }
     }
     m.group(0,(skel?.453:.383)-.057*hit,.049+.083*hit,0,()=>head(m,p,skin),guard?.936:bandit?.913:1,.146*hit,.045*step);
