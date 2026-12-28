@@ -1,6 +1,6 @@
 import {contour,marking} from './contour.js';
 import {vane,vaneTip} from './vanes.js';
-import {dewdrop} from './dew.js';
+import {dewdrop,puddle} from './dew.js';
 import {dorsal,flipper,tailFin,gills} from './foils.js';
 import {eye,cheek,shade,smile,pearl,rose,dark,gold,sides} from './shapes.js';
 import {bead} from '../../preview-3d/models/figure.js';
@@ -13,19 +13,27 @@ export function slime(m,p) {
   const body=.59+.03*Math.sin(t*5)+.125*Math.abs(step)-.12*hit;
   const r=.456-.539*(body-.59);
   if(key==='swamp_slime')return dewdrop(m,p,body,r);
-  m.lathe([[.009,0,0,shade(c,.57)],[.023,r*.737,r*.746,shade(c,.83)],
-    [body*.129,r*.942,r*.929,c],[body*.32,r,r,c],[body*.514,r*.944,r*.92,c],
-    [body*.789,r*.721,r*.697,c,-.017],[body*.925,r*.523,r*.51,c,-.041],
-    [body,r*.26,r*.25,shade(c,1.236),-.048],[body+.049,.061,.056,, -.092,0,.017],
-    [body+.104,0,0,,-.149,0,.085]],20,true);
-  for (const d of sides) {
-    eye(m,.153*d,body*.462,r*.887,.064);
-    cheek(m,.222*d,body*.329,r*.866,.059);
+  const mud=key==='lumpur_slime',hot=key==='slag_slime';
+  const molten=hot?0xffb526:mud?0x93552e:0xffc04c;
+  const top=mud?.85:hot?.89:1,ang=hot?.191:mud?.234:.336;
+  const edge=puddle(m,p,[[.01,0,0,shade(c,.394)],[.021,r*.911,r*.949,shade(c,.712)],
+    [body*.095,r*1.053,r,molten],[body*ang,r*.972,r*.963,c],
+    [body*.482,r*.904,r*.898,c],[body*.592,r*.819,r*.817,shade(c,1.064)],
+    [body*.709,r*(hot?.777:.71),r*.701,c,-.012],
+    [body*top,r*(mud?.539:.476),r*.476,shade(c,.859),-.019,0,hot?-.065:.003],
+    [body+.018,.129,.116,shade(c,1.128),-.031,0,hot?-.091:.016],
+    [body+.026,0,0,molten,-.048,0,hot?-.109:.047]],hot?5:mud?8:6);
+  for(const d of sides){
+    if(mud){
+      m.curve([[.088*d,body*.49,r*.881,.007,dark],[.143*d,body*.568,r*.824,.017,dark],
+        [.211*d,body*.512,r*.766,.006,dark]],6);
+    }else eye(m,.147*d,body*.486,r*.843,.052,hot,hot?0xffaf27:null);
+    if(!hot)cheek(m,.218*d,body*.351,r*.826,.048);
   }
-  smile(m,0,body*.288,r*.996,.056,.014);
-  m.ellipsoid(-.125,body*.788,r*.612-.013,.061,.045,.038,0xfff9c3,10,5);
-  bead(m,-.211,body*.701,r*.606,.026,pearl);
-
+  if(hot)m.curve([[-.063,body*.331,r*.955,.004,dark],[0,body*.368,r*.951,.014,dark],
+    [.05,body*.324,r*.96,.006,dark]],6);
+  else smile(m,0,body*.341,r*.963,mud?.087:.061,.013);
+  return edge;
 }
 
 // The shark's spine sweeps horizontally. A dolphin uses a vertical stroke

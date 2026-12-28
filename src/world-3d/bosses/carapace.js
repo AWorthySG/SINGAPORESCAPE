@@ -1,5 +1,7 @@
 import {jointedLeg,spiderFace} from '../creatures/arachnids.js';
-import {contour,marking} from '../creatures/contour.js';
+import {vane,vaneTip} from '../creatures/vanes.js';
+import {whorl} from '../creatures/foliage.js';
+import {contour,marking,plate,rosette} from '../creatures/contour.js';
 import {joint,bead,gem,loop,shade,blossom,sides,gold,brass,gleam,red,cream} from './forms.js';
 import {sculpture,coronet,gaze,blush,frown,ink,snow,tau} from './finish.js';
 import {frill} from '../../preview-3d/models/groves/foliage.js';
@@ -33,13 +35,22 @@ function footwork(m,p,s,y){
       if(s.reel)gem(m,x,raised,z+.037,.042,red);
       continue;
     }
-    m.curve([[d*.159,y-.031,z*.394,.069,tint],[d*.291,y+.059,z*.723,.069,k],
-      [x,kneeY,z,.061,tint]],8);
-    m.ellipsoid(x,kneeY,z,.069,.074,.069,high,9,6);
     const a=[x*1.273,kneeY*.594,z*1.286];
-    m.curve([[x,kneeY,z,.059,tint],[x*1.169,kneeY*.819,z*1.164,.064,high],
-      [...a,.046,tint],[x*1.349,footY+.101,footZ-.021,.046,tint],
-      [x*1.322,footY,footZ,.004,s.spider?snow:ink]],8);
+    jointedLeg(m,d,[.159*d,y-.031,z*.394],[x,kneeY,z],a,[x*1.377,footY,footZ],
+      tint,s.horn?.073:s.roach?.051:.064,high);
+    if(s.horn){
+      for(let j=0;j<3;j++){
+        const h=.016*j;
+        m.curve([[x+d*h,kneeY-h*.898,z-h,.028,c],[x+d*(h+.069),kneeY+.061-h,z-.024,.031,k],
+          [x+d*(h+.102),kneeY+.093-h,z-.086,.001,gold]],6);
+      }
+    }else if(s.roach){
+      for(let j=0;j<3;j++){
+        const u=.224*j;
+        m.sweep([[x*(1.085+.27*u),kneeY*(.864-.406*u),z*(1.083+.199*u),.011,brass],
+          [x*(1.208+.27*u),kneeY*(.864-.446*u),z*(1.224+.199*u),.002,high]],5);
+      }
+    }
     if(s.glow) {
       m.ellipsoid(...a,.057,.046,.054,gold,9,5);
       gem(m,x,kneeY,z+.047,.04,s.reel?red:gleam);
@@ -59,9 +70,13 @@ function armour(m,p,s,chip){
       tone,{n:20,belly:shade(c,.683),back:shade(tone,1.063)});
     if(chip)return;
   }else{
-    m.ellipsoid(0,0,0,.339,.292,.381,c,15,10);
+    const w=s.glow?.33:s.horn?.35:.298;
+    skin=contour(m,[[-.509,0,.049,.049],[-.43,w*.347,-.071,.187],
+      [-.35,w*.739,-.109,.293,.066],[-.191,w*.973,-.182,s.horn?.298:.364,.119],
+      [-.043,w,-.208,s.roach?.229:.379,.066],[.089,w*.951,-.183,.317,.085],
+      [.194,w*.841,-.143,.216,.018],[.264,w*.579,-.134,.121],[.351,0,.03,.03]],
+      chip?c:base,{n:20,belly:shade(c,.614),back:s.glow?0xffdf35:c});
     if(chip)return;
-    m.ellipsoid(0,.079,-.023,.32,.302,.391,base,15,10);
   }
   if(s.spider||s.glow){
     const rim=s.reel?gold:s.queen?0xf1b7ef:brass;
@@ -70,17 +85,22 @@ function armour(m,p,s,chip){
       marking(m,skin,[[-.4,angle*.791,.002],[-.236,angle,.007],[.04,angle,.006],
         [.218,angle*.956,.006],[.309,angle*.881,.001]],rim);
     }
-    else for(let j=0;j<10;j++){
-      const a=j*tau/10,curve=[];
-      for(let i=0;i<=6;i++){
-        const u=i*Math.PI/11;
-        curve.push([.327*Math.sin(u)*Math.sin(a),.078+.309*Math.cos(u),
-          -.023+.401*Math.sin(u)*Math.cos(a),.016,rim]);
+    else for(let j=-6;j<=6;j++){
+      const row=[];
+      for(let i=0;i<=12;i++){
+        const z=-.438+i*.061;
+        row.push([...skin(z,.417*j,.006).slice(0,3),.011,rim]);
       }
-      m.curve(curve,6);
+      m.sweep(row,6);
     }
     if(s.queen){
-      m.group(0,.361,.109,0,()=>coronet(m,.104,0xd54bef),1,.316);
+      m.group(0,.357,.069,0,()=>coronet(m,.104,0xd54bef),1,.316);
+      for(const d of sides)for(let i=0;i<4;i++){
+        const z=.099-i*.116;
+        const [x,y,h]=skin(z,1.429*d);
+        vaneTip(m,[x*.91,y,h],[x+d*.079,y+.061,h-.044],
+          [x+d*.108,y+.124,h-.147],[.018*d,.042,.038],0xdfa7ef,0x682065,[d,0,0]);
+      }
       for(let j=0;j<6;j++){
         const path=[];
         for(let i=-11;i<=11;i++){
@@ -99,32 +119,34 @@ function armour(m,p,s,chip){
       gem(m,0,.369,.071,.083,red);
       bead(m,0,.392,-.013,.061,red);
     }else {
-      for(let i=0;i<7;i++)m.group(0,.277,0,tau*i/7,()=>{
-        m.curve([[0,.024,.012,.021,0x376023],[0,.088,.151,.078,0x5e7f24],
-          [.012,.063,.24,.074,0x82a422],[.031,-.031,.348,.005,0xd8e35a]],8);
-      });
-      m.group(0,.312,-.011,0,()=>frill(m,sap,.351,12,-.279,7,true));
+      m.group(0,.327,-.083,0,()=>whorl(m,9,.444,.123,0x53913a,-.09,.247,0,true));
+      for(const d of sides)for(let j=0;j<4;j++)
+        rosette(m,skin,-.261+.112*j,d*1.107,.041,.194,brass,gleam);
       m.group(0,.359,-.009,0,()=>frill(m,sap,.239,8,.076,3,true));
     }
   }
-  if(s.roach||s.horn)for(const d of sides)m.group(.146*d,.121,-.027,0,()=>{
-    m.ellipsoid(0,0,0,.178,.198,.397,s.horn?0x5d3169:0xbc6126,13,9);
-    if(s.horn){
-      for(let j=0;j<5;j++){
-        const z=j*.123-.239;
-        m.ellipsoid(d*.122,-.081,z,.098,.123,.096,0x45236e,8,6);
-        m.ellipsoid(d*.134,-.062,z+.024,.091,.077,.081,0xae79cc,8,6);
-        m.rod(d*.183,-.089,z-.022,d*.169,-.051,z+.069,.012,gold,5);
+  if(s.horn)for(const d of sides)for(let i=0;i<4;i++){
+    for(let j=0;j<6;j++){
+      const z=-.327+.1*j+.031*(i%2),angle=d*(.271+i*.518);
+      const edge=i<2?gold:0x9959cb;
+      plate(m,skin,z,angle,.099,.352,i?i%2?0x582c8a:0x6b328f:0x8d6126,.051);
+      if(!m.coarse){
+        const arc=[];
+        for(let k=-3;k<=3;k++)arc.push([...skin(z-.012-.013*Math.abs(k),
+          angle+k*.081,.043-.002*Math.abs(k)).slice(0,3),.008,edge]);
+        m.sweep(arc,5);
       }
-      for(let i=0;i<5;i++){
-        const z=-.219+.099*i;
-        m.ellipsoid(.092*d,.116,z,.079,.089,.064,brass,9,6);
-        m.ellipsoid(.118*d,.132,z,.066,.073,.044,gold,9,6);
-      }
-    }else{
-      m.curve([[0,.059,.325,.014,0xd8792e],[0,.187,.097,.024,0xf49119],[0,.194,-.093,.021,0xf87c30],[0,.116,-.306,.011,gold]],6);
     }
-  },1,-.214,-d*.413);
+  }
+  if(s.roach)for(const d of sides){
+    const cover=vane(m,[
+      [[d*.061,.161,.214],[d*.151,.14,.18]],[[d*.011,.304,.117],[d*.29,.133,.079]],
+      [[d*.016,.331,-.051],[d*.358,.096,-.108]],[[d*.028,.326,-.236],[d*.319,.058,-.329]],
+      [[d*.066,.279,-.344],[d*.228,.056,-.447]],[[d*.158,.114,-.541],[d*.164,.096,-.546]]
+    ],0xc6732b,0x742a13,{camber:.146,axis:[d*.69,.724,0]});
+    for(let j=0;j<4;j++)m.curve([0,.178,.412,.647,.871,1].map(u=>[
+      ...cover(u,.078+j*.269,.007),j===0?.01:.005,0xffad56]),6);
+  }
 }
 function cape(m,p,d){
   m.group(.118*d,.261,.128,-d*.246,()=>{
@@ -150,8 +172,10 @@ function princess(m,p,s,chip){
     m.group(0,.162,.019,0,()=>coronet(m,s.reel?.169:.126,s.queen?0xad28b8:red));
     return;
   }
-  m.ellipsoid(0,0,-.006,.224,.192,.206,c,14,10);
-  m.ellipsoid(0,-.012,.081,.208,.166,.147,face,14,9);
+  contour(m,[[-.207,0,0,0],[-.114,.138,-.107,.142],[-.024,.211,-.161,.182],
+    [.062,.228,-.148,.171,.156,face],[.107,.192,-.124,.139,.151,face],
+    [.179,.145,-.096,.098,.039,face],[.219,.1,-.082,.051,-.073,face],[.239,0,-.01,-.01]],
+    c,{n:16,belly:shade(face,.719)});
   for(const d of sides){
     if(s.glow)m.ellipsoid(d*.104,.013,.191,.077,.073,.044,brass,10,7);
     gaze(m,.101*d,.013,.214,s.glow?.061:.046,s.horn||s.reel?1.221:s.roach?.773:s.glow?0:.331,s.horn?0xeead25:ink,.391);
@@ -206,8 +230,9 @@ export function carapace(m,p){
     if(s.roach)for(const d of sides){
       cape(m,p,d);
       m.group(d*.313,.119,.036,d*1.227,()=>{
-        m.ellipsoid(0,0,0,.224,.102,.077,cream,11,7);
-        blossom(m,.024,0,.078,.069,red,gold);
+        vaneTip(m,[-.221,.089,.011],[0,.007,.064],[.221,-.147,.058],
+          [.059,.119,.011],cream,red);
+        blossom(m,.024,0,.11,.081,red,gold);
       });
     }
   },1,.053*beat-.193*prep,.069*p.step);

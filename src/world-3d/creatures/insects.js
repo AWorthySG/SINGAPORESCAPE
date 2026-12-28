@@ -1,20 +1,13 @@
 import {hornet} from './hornet.js';
 import {wingPrint,tuft} from './wingPrints.js';
-import {contour,rosette} from './contour.js';
+import {contour,rosette,plate} from './contour.js';
 import {vaneTip} from './vanes.js';
 import {ruff} from './detail.js';
 import {hopper,flowerMantis} from './leafWalkers.js';
 import {eye,cheek,dark,gold,shade,sides,swoop,pearl} from './shapes.js';
-import {bead,stroke} from '../../preview-3d/models/figure.js';
+import {bead} from '../../preview-3d/models/figure.js';
 export {chitin} from './coleoptera.js';
 
-function antenna(m,c,x,y,z,dx,h,bend) {
-  for (const d of sides) {
-    const tip=[dx*d,y+h,z+bend];
-    swoop(m,[[d*x,y,z],[(x*.572+dx*.428)*d,y+h*.809,z+bend*.244],tip],.019,c);
-    bead(m,...tip,.023,c);
-  }
-}
 function face(m,x,y,z,r,c,bite=false) {
   for (const d of sides) {
     eye(m,d*x,y,z,r,bite);
@@ -100,45 +93,103 @@ export function moth(m,p) {
     if(habitat==='pale'&&!fast)ruff(m,0,.053,.208,0,.3,.066,.085,pearl,c);
   },1,hit*.727);
 }
+// Shoulder plates pivot over the curved spine. The legs run a wave
+// down each side without detaching the first plate during a lunge.
+function centipede(m,p){
+  const {t,c,hit}=p;
+  const count=10;
+  const pos=i=>{
+    const u=i/count;
+    return [.124*Math.sin(i*.823+t*4.24),.117+(.174+.146*hit)*Math.max(0,1-i*.257)**2,
+      .409-.952*u+.228*hit*(1-u)];
+  };
+  for(let i=1;i<=count;i++){
+    const [x,y,z]=pos(i),a=pos(i-1),b=pos(i+1);
+    const yaw=Math.atan2(a[0]-b[0],a[2]-b[2]);
+    const h=-Math.atan2(a[1]-b[1],Math.hypot(a[0]-b[0],a[2]-b[2]));
+    const r=1-.377*(i/count)**3;
+    const f=Math.hypot(a[2]-z,a[0]-x,a[1]-y);
+    m.group(x,y,z,yaw,()=>{
+      const k=shade(c,.613);
+      const carapace=contour(m,[[-.103,0,.011,.011],[-.067,.107*r,-.06*r,.102*r],
+        [-.034,.143*r,-.079*r,.118*r,0,shade(c,1.15)],[.024,.137*r,-.073*r,.104*r],
+        [.046,.124*r,-.067*r,.091*r,0,k],[f*.931,.091*r,-.063*r,.063*r],[f+.047,0,0,0]],
+        c,{n:12,belly:k});
+      if(!m.coarse)for(const d of sides)plate(m,carapace,-.024,1.433*d,.031,.34,shade(gold,.861));
+    },1,h);
+    for(const d of sides){
+      const gait=Math.sin(t*9.8-i*.773+d*1.571);
+      const tipZ=z+.064*gait;
+      const foot=.018+.061*Math.max(0,Math.cos(t*9.8-i*.773+d*1.571));
+      m.sweep([[x+d*.079*r,y,z,.028,shade(c,.69)],[x+d*.154*r,y+.028,z+.02,.035,gold],
+        [x+d*.202*r,y*.7,tipZ,.022,0xf8942e],[x+d*.216*r,foot,tipZ+.028,.016,gold],
+        [x+d*.191*r,foot-.012,tipZ+.056,.002,dark]],6,true);
+      if(i===count)m.curve([[x,y,z,.036,c],[x+d*.08,y+.019,z-.057,.022,gold],
+        [x+d*.113,y+.128,z-.096,.011,c],[x+d*.152,y+.206,z-.057,.001,dark]],6);
+    }
+  }
+  m.group(...pos(0),.23*Math.cos(t*4.24),()=>{
+    contour(m,[[-.214,0,-.06,-.06],[-.127,.102,-.118,.087],
+      [-.039,.171,-.13,.141],[.034,.18,-.131,.167],[.107,.134,-.119,.113],
+      [.154,.08,-.074,.028],[.181,0,-.041,-.041]],shade(c,1.132),{n:14,belly:shade(c,.657)});
+    face(m,.092,.019,.132,.038,pearl,true);
+    for(const d of sides){
+      const f=.043*Math.sin(t*6.17+d);
+      m.curve([[d*.081,.11,.031,.027,c],[d*.113,.18,.066,.023,gold],
+        [d*.221,.241,.097,.019,0xd78336],[d*.292,.239+f,.126,.016,gold],
+        [d*.319,.182+f,.153,.004,dark]],6);
+      m.curve([[d*.1,-.064,.086,.038,c],[d*.113,-.08,.164,.031,pearl],
+        [d*(.091-.042*hit),-.096,.218,.021,pearl],[d*(.044-.034*hit),-.143,.24,.002,0xa26633]],7);
+    }
+  },1,.167+.184*hit);
+}
+
+function coil(m,p,jade){
+  const base=jade?0x1a7d68:0xcd4c23;
+  const light=jade?0x94fb8b:0xffce3b;
+  const n=m.coarse?38:66;
+  for(const d of sides){
+    const cable=[];
+    const rib=[];
+    for(let j=0;j<=n;j++){
+      const u=j/n,a=13.346*u-.977,r=.012+.273*u**1.408;
+      const b=.02+.079*u;
+      const x=d*(.218-.135*u*u);
+      const y=.397+Math.sin(a)*r,z=-.171+Math.cos(a)*r;
+      cable.push([x,y,z,b,j%4===0?shade(base,.811):base]);
+      rib.push([x+d*b*.933,y,z,b*.174,light]);
+      if(!m.coarse&&j%3===1)bead(m,x+d*b*.827,y-.019*Math.cos(a),z+.023*Math.sin(a),b*.23,light);
+    }
+    m.sweep(cable,m.coarse?7:10,true);
+    m.sweep(rib,5,true);
+  }
+  m.lathe([[.103,0,0,base,-.192],[.173,.127,.243,base,-.184],
+    [.326,.189,.318,shade(base,.93),-.154],[.466,.154,.293,base,-.148],
+    [.569,.124,.237,base,-.139],[.662,.096,.161,base,-.138],[.673,0,0,base,-.127]],16,true,true);
+  m.lathe([[.581,.066,.064,base,-.133],[.669,.113,.117,gold,-.133],
+    [.692,.119,.114,shade(gold,.599),-.133],[.709,.055,.058,gold,-.133],
+    [.743,.045,.042,light,-.133],[.781,0,0,pearl,-.133]],10,true);
+}
+
 export function segmented(m,p) {
   const {key,t,c,hit}=p;
-  const many=key.includes('centipede'),head=.418+hit*.204;
-  const h=.254+.228*hit,y=many?h:.261;
-  const pos=i=>[.113*Math.sin(i*.946+t*5),.109+.151*Math.max(0,1-i*.353),head-i*.114];
-  for (let i=0;i<9;i++) {
-    const a=pos(i);
-    m.ellipsoid(...a,.141,.112,.133,i%2?shade(c,.818):c,8,5);
-    if (many) for (const d of sides) {
-      m.rod(...a,a[0]+d*.182,.044+.03*Math.sin(t*8+i),a[2]+.08,.022,gold,5);
-    }
+  if(key.includes('centipede'))return centipede(m,p);
+  const jade=p.art==='wildform_lantern_snail';
+  const x=.094*Math.sin(t*3.82),h=.289+.079*hit,z=.383+.227*hit;
+  const foot=contour(m,[[-.646,0,.043,.043],[-.537,.12,.013,.132],
+    [-.389,.169,.011,.207],[-.143,.191,.008,.242],[.048,.186,.011,.275],
+    [.168,.143,.021,.293,-.156,c,.034*x],[z-.093,.126,.06,h+.067,.054,c,x*.778],
+    [z,.152,h-.171,h+.116,.037,c,x],[z+.103,.109,h-.106,h+.084,.06,c,x],
+    [z+.157,0,h-.036,h-.036,0,c,x]],c,{n:16,belly:0xffdc92,bib:-.349});
+  m.group(0,0,0,.04*Math.sin(t*3.113),()=>coil(m,p,jade),1,.047*hit);
+  for(const d of sides){
+    const f=.045*Math.sin(t*3.443+d);
+    m.curve([[x+.06*d,h+.041,z+.029,.031,c],[x+.107*d,h+.16,z+.04,.019,c],
+      [x+.153*d,h+.209+f,z+.077,.022,shade(c,1.164)],[x+.142*d,h+.269+f,z+.101,.048,c]],8);
+    eye(m,x+.142*d,h+.269+f,z+.138,.054,false,jade?0x46ffbb:0xf8ac24);
+    cheek(m,x+d*.085,h-.036,z+.114,.039);
+    for(let j=0;j<8;j++)rosette(m,foot,-.497+j*.099,d*(1.687+.166*(j%2)),.023,.107,0xf9d66a);
   }
-  if (!many&&!key.includes('slug')) {
-    const jade=p.art==='wildform_lantern_snail';
-    m.ellipsoid(0,.391,-.213,.257,.336,.337,jade?0x168577:0xe07532,14,9);
-    for(const d of sides) {
-      const spiral=[];
-      for(let j=0;j<25;j++) {
-        const a=j*.497,r=.025+j*.011;
-        spiral.push([d*.261*Math.sqrt(1-(r/.339)**2),.398+Math.sin(a)*r,-.209+Math.cos(a)*r,.019,jade?0x98ef85:0xffbe33]);
-      }
-      m.curve(spiral,6);
-    }
-    for (const d of sides) for (let j=0;j<13;j++) {
-      const a=j*.673,r=.021+j*.016;
-      bead(m,.221*d,.389+Math.sin(a)*r,-.169+Math.cos(a)*r,.031,gold);
-    }
-    m.frustum(0,.721,-.208,.092,.051,.064,gold,9);
-    m.frustum(0,.768,-.208,.036,.003,.078,pearl,7);
-  }
-  m.group(pos(0)[0],y,head,0,()=>{
-    m.ellipsoid(0,0,0,.162,.152,.159,c,9,6);
-    if (many) {
-      face(m,.093,.019,.128,.039,pearl,true);
-      antenna(m,dark,.06,.121,.04,.244,.153,.089);
-    } else for (const d of sides) {
-      stroke(m,[[.067*d,.04,.046],[.1*d,.199,.078],[.153*d,.289,.13]],.029,c);
-      eye(m,.153*d,.29,.143,.061);
-      cheek(m,d*.101,.03,.132,.039);
-    }
-  });
+  m.curve([[x-.047,h-.032,z+.146,.003,dark],[x,h-.061,z+.152,.012,dark],
+    [x+.047,h-.032,z+.146,.003,dark]],5);
 }

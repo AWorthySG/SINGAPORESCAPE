@@ -1,3 +1,4 @@
+import {lobe} from './silkwork.js';
 import {vane} from '../creatures/vanes.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
@@ -152,31 +153,8 @@ export function magnet(m,p){
   }
 }
 export function wings(m,p,d){
-  for(const j of sides){
-    const low=j<0;
-    m.group(d*(low?.26:.306),j*.127,-.052,0,()=>{
-      m.ellipsoid(0,0,0,.327,.183,.051,gold,16,9);
-      m.ellipsoid(0,0,.004,.309,.17,.058,p.c,15,9);
-      m.ellipsoid(-.035*d,0,.013,.256,.147,.056,low?amethyst:0x753088,14,8);
-      for(let i=-1;i<=1;i++){
-        m.curve([[-.29*d,0,.008,.003,pearl],[-.157*d,i*.079,.052,.012,0xde7deb],
-          [.018*d,i*.127,.055,.009,pink],[.267*d,i*.069,.033,.003,gold]],6);
-      }
-      m.ellipsoid(.127*d,.035,.052,.076,.079,.022,gold,10,7);
-      m.ellipsoid(.107*d,.058,.066,.067,.064,.017,p.c,12,7);
-      for(let i=-1;i<=1;i++) {
-        bead(m,(.249-.03*i*i)*d,.071*i,.044,.016,cream);
-        bead(m,-.033*d,.061*i,.063,.014,i?pink:gold);
-      }
-      if(low){
-        m.group(.219*d,-.091,0,0,()=>{
-          m.frustum(0,-.099,0,.042,.018,.132,p.c,10);
-          m.frustum(0,-.039,0,.029,.031,.023,gold,10);
-          bead(m,0,-.014,0,.026,gold);
-        },1,0,d*.483);
-      }
-    },low?.791:1.026,0,j*.536*d);
-  }
+  lobe(m,d,{moon:true},true);
+  lobe(m,d,{moon:true},false);
 }
 export function plumes(m,d){
   m.curve([[.104*d,.136,.106,.031,brass],[.181*d,.311,.07,.029,gold],

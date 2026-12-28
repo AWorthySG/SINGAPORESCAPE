@@ -1,6 +1,6 @@
 import {eye,shade,cheek,pearl,dark,sides,smile} from './shapes.js';
 import {vane,vaneTip} from './vanes.js';
-import {contour,marking} from './contour.js';
+import {contour,marking,rosette} from './contour.js';
 import {bead} from '../../preview-3d/models/figure.js';
 import {jointedLeg,spiderFace,abdomen,sting} from './arachnids.js';
 import {mantle,walkingLeg} from './shellwork.js';
@@ -175,7 +175,17 @@ export function bug(m,p){
     }
   }
   m.group(0,y,0,0,()=>{
-    abdomen(m,c,k,!scorp,fuzz);
+    const shell=abdomen(m,c,k,!scorp,fuzz);
+    if(!scorp&&!fuzz){
+      marking(m,shell,[[-.491,0,.003],[-.392,0,.029],[-.232,0,.041],[-.123,0,.004]],shade(k,1.346));
+      for(const d of sides)for(let j=0;j<4;j++){
+        const z=-.408+.074*j,a=d*(.581+.29*(j%2));
+        rosette(m,shell,z,a,.027,.174,shade(c,.513),k);
+        const [x,h,b]=shell(z,a);
+        m.sweep([[x,h,b,.018,c],[x+.011*d,h+.026,b-.027,.011,k],
+          [x+.024*d,h+.042,b-.051,.001,k]],5);
+      }
+    }
     if(fuzz||stage||p.form?.habitat)for(const d of sides){
       const n=Math.min(7,2+rays);
       for(let i=0;i<n;i++){

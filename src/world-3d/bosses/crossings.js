@@ -323,7 +323,8 @@ function lantern(m,p) {
         if(d<0)joint(m,p,0,-.341,.181,-.048,.159,wing);else wing(false);
       },1,-.145,d*(.219+flap));
     }
-    m.ellipsoid(0,.079,.088,.242,.184,.171,pearl,13,8);
+    contour(m,[[-.119,0,.072,.072],[-.04,.19,-.01,.203],[.073,.229,-.103,.259],
+      [.166,.197,-.073,.208],[.223,.141,-.044,.163],[.266,0,.054,.054]],pearl,{back:cream,n:16});
     for(const d of sides){
       for(let j=0;j<3;j++){
         m.curve([[.068*d,.189,.136,.031,cream],[.152*d,.23+j*.021,.083,.042,0xffda98],
@@ -340,7 +341,9 @@ function lantern(m,p) {
       for(let i=0;i<3;i++)tuft(m,.117*d,-.014,.152,.489,d,pearl,cream,d*(-1.066-.446*i));
     }
     joint(m,p,2,0,-.146,.04,.173,b=>{
-      m.ellipsoid(0,-.151,.039,.176,.186,.17,b?dark:0xff9524,10,6);
+      m.lathe([[-.394,0,0,brass],[-.288,.126,.112,b?dark:gold,.021],
+        [-.219,.158,.151,b?dark:0xff9c29,.038],[-.114,.179,.181,b?dark:0xffcf6b,.041],
+        [-.039,.159,.142,brass,.03],[.033,0,0,cream]],12,true,true);
       for(let j=-1;j<=1;j++)m.frustum(0,-.151+.091*j,.042,.184-.024*j*j,.184-.024*j*j,.031,gold,10);
       if(!b)flame(m,0,-.201,.174,.143+.163*prep,gold,t);
       for(const d of sides) m.group(.116*d,-.292,.017,0,()=>spike(m,0,0,0,.046,.143,c,3.093),1,-.24*drive,d*.211);

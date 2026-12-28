@@ -1,3 +1,5 @@
+import {vane,vaneTip} from './vanes.js';
+import {streamer} from './vapours.js';
 import { badge, bead } from '../../preview-3d/models/figure.js';
 import { eye, cheek, smile, sides, dark, shade } from './shapes.js';
 
@@ -8,47 +10,55 @@ export function quill(m,p) {
   const astral=p.art==='astral_quill';
   const ink=astral?0x322067:0x4e217f, tip=astral?0xff97db:0x80dbff;
   const swing=Math.sin(t*3.3),lift=Math.sin(t*5.1);
-  const spot=(u,d=0)=>[.21*u+.162*u*u+.03*swing*u+d,.071+.689*u,.04*Math.sin(4*u+t)*u-.079*u];
+  const spot=(u,d=0)=>[(astral?.394:.279)*u+.191*u*u+.032*swing*u+d,
+    .071+(astral?.622:.713)*u,.072*Math.sin(4*u+t)*u-.082*u];
   m.group(-.147,.376+.061*swing-.094*hit,.257*hit,.216*swing,()=>{
-    for(const d of sides){
-      for(let i=0;i<9;i++){
-        const u=i/10, v=.247*Math.sin(.62+2.83*u)*(1-.278*u);
-        const c=[0x9966ea,0x6956d7,0x5677e8,0x8b4ada,0xc16ee3][(i+(d===1?1:0))%5];
-        const [x,y,z]=spot(u),curl=d*v+.037*u;
-        m.group(x,y,z,0,()=>{
-          m.curve([[0,0,0,.041,ink],[curl*.59,.063,.002,.095,c],
-            [curl,.143,.005,.078,shade(c,1.18)],[curl+.018,.212+.028*lift,.012,.033,tip],
-            [curl-.029*d,.249+.037*lift,.005,.001]],8);
-          if(!m.coarse)for(const face of sides)m.curve([[0,.005,.046*face,.013,tip],
-            [curl*.59,.077,.094*face,.009],[curl,.144,.078*face,.002]],5);
-        },1,.08*lift);
-      }
+    const n=astral?12:10;
+    const colours=astral?[0x6035a6,0x3347ad,0x6041b4,0x7845c8,0x4726a3]:
+      [0x9966ea,0x6956d7,0x5677e8,0x8b4ada,0xc16ee3];
+    for(const d of sides)for(let i=0;i<n;i++){
+      const u=i/n;
+      const [x,y,z]=spot(u);
+      const span=Math.sin(.524+2.583*u);
+      const reach=(d===1?.336:.228)*span+.025;
+      const rise=(d===1?.196:.311)*(1-u*.606)*(.949+.176*Math.sin(i*2.467));
+      const w=astral?.049:.064,arc=(i%3===0?.073:.026)*lift;
+      const rows=[0,.187,.369,.582,.792,.916,1].map(v=>{
+        const width=w*(.051+Math.sin(Math.PI*v)**.768);
+        return sides.map(q=>[x+d*reach*v+.057*v-.037*d*v**4+q*width*(d===1?.081:1.126),
+          y+rise*v+q*width*(d===1?1.006:.839)+.021*Math.sin(v*4.398)+arc*v*v,
+          z+.049*Math.sin(2.41*v)+q*.016]);
+      });
+      const tone=colours[(i+(d===1?1:0))%colours.length];
+      const at=vane(m,rows,tone,i%4===0?tip:ink,{camber:.014,vein:shade(tone,1.241),band:.054});
+      if(!m.coarse&&i%2===0)m.sweep([0,.21,.43,.62,.87,1].map(v=>[
+        ...at(v,.45,.002),.006-.004*v,v>.66?tip:shade(tone,1.453)]),5);
     }
-    m.curve(Array.from({length:11},(_,i)=>{
-      const [x,y,z]=spot(i*.1);
-      return [x,y,z+.076,.024-.0016*i,i<5?0xffbd75:0xffeeba];
+    m.curve(Array.from({length:13},(_,i)=>{
+      const [x,y,z]=spot(i/12);
+      return [x,y,z+.026,.025-.0017*i,i<6?0xffbd75:0xffeeba];
     }),7);
-    if(!m.coarse)m.curve(Array.from({length:10},(_,i)=>{
-      const [x,y,z]=spot(i*.1);
-      return [x,y,z-.086,.016-.001*i,i<4?0xf4a371:0xf9d597];
-    }),6);
     for(let i=0;i<3;i++) {
       const a=.243*i;
-      m.curve([[-.027,.011,0,.067,ink],[.037,-.118+a*.11,-.01,.084,0x723ccb],
-        [.228+a*.253,-.219+a*.167,-.009,.061,0x9c83fb],[.386+a*.21,-.138+a*.193,.044,.044,tip],
-        [.382+a*.138,-.061+.211*a,.071,.002]],7);
+      streamer(m,p,[[-.027,.011,0,.067],[.037,-.118+a*.11,-.01,.089],
+        [.228+a*.253,-.219+a*.167,-.009,.065],[.386+a*.21,-.138+a*.193,.044,.044],
+        [.382+a*.138,-.061+.211*a,.071,.002]],astral?0x6543be:0xa741d5,i===1?tip:ink,.792*i);
     }
-    m.ellipsoid(0,0,.044,.16,.135,.119,0xb677ee,13,8);
+    m.lathe([[-.124,0,0,ink,.041],[-.106,.061,.077,0xd08af1,.039],
+      [-.047,.138,.116,0xc17df5,.04],[.026,.153,.122,0xe3a8fc,.043],
+      [.076,.12,.101,0xac63de,.036],[.149,.056,.045,ink,.017],[.192,0,0,ink]],
+      14,true,true);
     for (const d of sides){
       for(let j=0;j<3;j++){
         const y=.048-j*.059;
-        m.curve([[d*.062,y,.019,.032,ink],[d*.114,y-.01,.049,.046,0xa264f1],
-          [d*.168,y-.016,.071,.037,0xe39bfa],[d*.222,y+.015,.063,.014,tip],
-          [d*.226,y+.059,.059,.001,tip]],7);
+        vaneTip(m,[d*.066,y,.027],[d*.149,y-.011,.06],[d*.222,y+.059,.032],
+          [.01*d,.039,.006],j===1?tip:0xa554e1,ink);
       }
       eye(m,.069*d,.012,.153,.036);
       cheek(m,d*.106,-.025,.137,.029);
-      badge(m,d*.212+.163,.486+.095*d,.044,.056+.009*lift,0xfff2b7);
+      const x=d*.212+.163,y=.486+.095*d;
+      m.sweep([[x,y-.051,.067,0,tip],[x,y,.067,.016,0xfff6ae],[x,y+.051,.067,0,tip]],5);
+      m.sweep([[x-.039,y,.066,0,tip],[x,y,.066,.014,0xfff6ae],[x+.039,y,.066,0,tip]],5);
       if(!m.coarse)for(let j=1;j<=8;j++){
         const [u,v,w]=spot(.087*j);
         const x=u+.129*d*(.3+.68*Math.sin(1.321*j+.415*d)**2);

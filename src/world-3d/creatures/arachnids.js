@@ -67,6 +67,7 @@ export function abdomen(m,c,k,spider,fuzz){
       }
     }
   }
+  return body;
 }
 export function sting(m,path,c,k){
   const root=shade(c,.64);
