@@ -32,7 +32,20 @@ function footwork(m,p,s,y){
       const raised=kneeY+.076;
       jointedLeg(m,d,[.113*d,y-.022,.031+z*.338],[x,raised,z],
         [x*1.318,.127+footY*.712,z*1.43],[x*1.468,footY,footZ],tint,s.queen?.061:.057,high,s.queen);
-      if(s.reel)gem(m,x,raised,z+.037,.042,red);
+      if(s.reel){
+        const hinge=[x*1.318,.127+footY*.712,z*1.43];
+        m.group(x,raised,z,d*1.418,()=>{
+          m.group(0,0,0,0,()=>{
+            m.frustum(0,0,0,.071,.071,.066,brass,10);
+            m.frustum(0,.038,0,.044,.044,.031,gold,8);
+            m.frustum(0,.056,0,.024,.024,.013,ink,6);
+          },1,1.57);
+          gem(m,0,0,.063,.018,red);
+        });
+        const piston=(f,r,col)=>[x+(hinge[0]-x)*f+d*.027,raised+(hinge[1]-raised)*f,z+(hinge[2]-z)*f+.029,r,col];
+        m.sweep([piston(.087,.021,brass),piston(.146,.024,gold),piston(.53,.022,brass),
+          piston(.538,.011,gleam),piston(.921,.011,gold)],6);
+      }
       continue;
     }
     const a=[x*1.273,kneeY*.594,z*1.286];
@@ -109,10 +122,11 @@ function armour(m,p,s,chip){
         marking(m,skin,path,0xed99ea,.008);
       }
     }else if(s.reel){
-      for(const d of sides)m.group(d*.29,.142,.013,d*1.371,()=>{
-        cog(m,0,0,.039,.094,.019);
-        cog(m,.114*d,.103,.003,.053,.293);
-      },1,-.221);
+      for(const d of sides)for(let j=0;j<7;j++){
+        const z=-.321+j*.071;
+        const p=skin(z,d*(j%2?.898:.51));
+        bead(m,p[0],p[1],p[2],.014,gleam);
+      }
       for(let i=0;i<6;i++)m.group(0,.202,0,i*tau/6,()=>{
         m.group(0,.006,.317,0,()=>cog(m,0,0,0,.083,.375*i),1,-.461);
       });
@@ -169,7 +183,9 @@ function princess(m,p,s,chip){
   const face=s.queen?k:s.reel||s.glow?0xffb278:s.roach?0xe96624:c;
   if(s.spider){
     m.group(0,.004,-.024,0,()=>spiderFace(m,c,face,true,true),1.122);
-    m.group(0,.162,.019,0,()=>coronet(m,s.reel?.169:.126,s.queen?0xad28b8:red));
+    if(s.reel)m.group(0,.162,.019,0,()=>coronet(m,.187,red));
+    if(s.queen)for(const d of sides)m.curve([[d*.043,.046,.172,.012,0xf6bbe8],
+      [d*.117,.089,.153,.019,k],[d*.166,.146,.063,.018,cream],[d*.175,.17,.022,.004,k]],6);
     return;
   }
   contour(m,[[-.207,0,0,0],[-.114,.138,-.107,.142],[-.024,.211,-.161,.182],
@@ -205,6 +221,12 @@ export function carapace(m,p){
   footwork(m,p,s,y);
   m.group(0,y+.064,-.182-.106*prep+.036*drive,0,()=>{
     joint(m,p,0,.186,.202,.13,.176,chip=>sculpture(m,key+'/shell/'+c+'/'+chip,q=>armour(q,p,s,chip)));
+    if(s.reel&&!p.arm)for(const d of sides)m.group(d*.298,.131,.013,d*1.371,()=>{
+      const turn=p.t*(p.rage?2.084:1.166)+p.swing*.417;
+      cog(m,0,0,.048,.103,d*turn);
+      cog(m,.115*d,.121,.022,.062,-d*turn*1.672+.191);
+      cog(m,.071*d,-.139,.017,.047,-d*turn*2.189-.261);
+    },1,-.221);
     if(s.spider)joint(m,p,2,.237,.227,-.202,.146,chip=>{
       for(const d of sides){
         if(chip&&d>0)continue;
@@ -215,7 +237,13 @@ export function carapace(m,p){
             Math.abs(j)===2?.091:.075,.039,j%2?gleam:gold,11);
           m.group(x,.281,-.186,0,()=>cog(m,0,0,0,.061,p.t*2.113*d),1,-1.57);
         }else for(let i=0;i<3;i++){
-          m.ellipsoid((.091+.044*i)*d,.368-.037*i,-.116-.044*i,.069,.078,.068,i%2?0xf4c0d1:cream,9,7);
+          m.group((.108+.044*i)*d,.349-.034*i,-.108-.047*i,-d*.36,()=>{
+            const c=i%2?0xecacdb:0xd8cefb;
+            m.lathe([[-.089,0,0,c],[-.057,.039,.04,c],[.011,.055,.057,cream],
+              [.063,.038,.037,c],[.115,0,0,cream]],9,true,true);
+            if(!m.coarse)for(const v of sides)m.sweep([[-v*.023,-.056,.022,.002,cream],
+              [-v*.045,-.011,.045,.005,cream],[v*.027,.054,.039,.002,cream]],5);
+          },1,-.34,d*.28);
         }
       }
     });
