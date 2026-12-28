@@ -132,8 +132,8 @@ export function mantle(m,id,motion,dark,main,trim,p=null) {
   const cloak=p&&(/cloak|moon|mantle|banyan/.test(base)||p.rank>=4);
   const plume=p?.job==='ranger'||base.includes('hornbill');
   const festive=!!p?.season;
-  const {time,walk,stride=0,release=0,tuck=0}=motion;
-  const flutter=.05+.53*walk+.4*release+.31*tuck;
+  const {time,walk,stride=0,release=0,tuck=0,drag=0}=motion;
+  const flutter=.05+.53*walk+.4*release+.31*tuck+.25*Math.abs(drag);
   const wind=Math.sin(3.57*time)*.017-.055*stride;
   const rogue=p?base==='shadow_cloak':id==='rogue';
   const pointed=p?pennant||p.job==='knight'||p.mark==='stars':rogue||id==='swordsman'||id==='knight';
@@ -147,9 +147,9 @@ export function mantle(m,id,motion,dark,main,trim,p=null) {
     if(scallop)rim+=.071*(1-Math.cos(4*u*Math.PI))*w;
     if(festive)rim+=.039*(1-Math.cos(6*u*Math.PI))*w;
     if(plume)rim+=.044*Math.sin(4*u*Math.PI)*w;
-    const ripple=.017*Math.cos(3.33*Math.PI*u+.357*t)*(.58+a+t*.37);
+    const ripple=.017*Math.cos(3.33*Math.PI*u+.357*t+drag*t)*(.58+a+t*.37);
     return [
-      width*u*(.356+t*.067)+wind*w,
+      width*u*(.356+t*.067)+wind*w+.195*drag*w,
       .761-(length-rim)*t+w*(.062*flutter+.021*flutter*Math.sin(7*time+3*u)),
       -.462+.149*u*u*width-(.042+.186*flutter)*t-.026*Math.sin(t*Math.PI)
         +ripple+.018*w*Math.sin(time*4.1+u*3.25)-h

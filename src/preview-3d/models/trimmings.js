@@ -11,10 +11,10 @@ function pen(m,color) {
 }
 function pencilBraid(m) {
   const silk=0x49213c,root=0x2b1530;
-  for(const d of sides){
-    m.curve([[.219*d,1.362,.062,.017,root],[.249*d,1.33,-.058,.043,silk],
-      [.224*d,1.329,-.183,.056,silk],[.069*d,1.292,-.311,.044,root],
-      [0,1.264,-.313,.001,root]],10);
+  // Keep the braid rooted at the nape and the bald dome intact in front.
+  for(const d of sides) {
+    m.curve([[.136*d,1.371,-.143,.017,root],[.158*d,1.35,-.223,.04,silk],
+      [.091*d,1.306,-.28,.048,silk],[.031*d,1.267,-.32,.02,root]],9);
   }
   for(let i=0;i<4;i++){
     const y=1.271-.116*i,d=i%2?-1:1;
@@ -61,12 +61,14 @@ export function workHair(m,id) {
         }
       });
     }
-    if(green)for(let j=-1;j<=1;j++){
-      const a=3.34+j*.57;
-      m.curve([[.282*Math.sin(a),1.378,.265*Math.cos(a),.053,leather],
-        [.412*Math.sin(a),1.151,.383*Math.cos(a),.062,0x8c4425],
-        [.333*Math.sin(a),.941,.375*Math.cos(a),.042,0x612825],
-        [.431*Math.sin(a),.884,.399*Math.cos(a),0,0x4e211c]],9);
+    if(green){
+      m.ellipsoid(0,1.245,-.262,.218,.166,.114,leather,16,9);
+      for(let j=-1;j<=1;j++){
+        const x=.132*j;
+        m.curve([[x*.55,1.339,-.239,.048,leather],
+          [x,1.165,-.352,.083,0x8c4425],[x+.042,.933,-.385,.057,0x612825],
+          [x-.032,.824,-.383,.031,0x612825],[x-.061,.861,-.402,0,0x4e211c]],9);
+      }
     }
   }
   if(id==='tuition_teacher'){

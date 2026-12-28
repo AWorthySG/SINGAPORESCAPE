@@ -44,24 +44,7 @@ function woodAxe(m,edge) {
   m.frustum(0, .704, 0, .057, .057, .052, gold, 6);
 }
 
-function swordMotion({t, ready, release, active, stride, tuck, axe, skill}) {
-  const guard = !axe && (skill==='parry' || skill==='swordsman_technique');
-  const block = guard ? active : skill==='riposte' ? ready : 0;
-  const high = skill==='swordsman_technique' ? block : 0;
-  const overhead = axe || skill==='heroic_strike', thrust = skill==='riposte';
-  const strike = guard ? 0 : release;
-  const focus = skill==='battle_focus';
-  const arc = guard || thrust || overhead ? 0 : (focus ? 1.18 : 1)*(ease(t,.53,.71)-ease(t,.71,1));
-  const chop = overhead ? ease(t,.53,.73)-ease(t,.73,1) : 0;
-  const lift = (guard ? 0 : ready) * (overhead ? 1.23 : thrust ? .18 : 1);
-  const hand = [-.472+.33*strike+.363*arc+.085*block,
-    .565+(focus ? .166 : .39)*lift+.123*strike-.143*chop+.14*block,
-    .219+(thrust ? .53 : .379)*strike-.12*lift+.066*stride+.252*block+.176*arc];
-  const yaw = overhead ? -.15+.24*strike : thrust ? -.23+.34*strike : -.38-.84*lift+.49*strike+1.29*arc;
-  const pitch = .716-(overhead ? 1.01 : .23)*lift+.796*strike+.52*chop+.52*arc-.513*block;
-  return {hand,yaw,pitch:pitch*(1-tuck),roll:.105*(1-strike)-.516*block,
-    arc,lift,block,high,strike,guard};
-}
+import {swordMotion,knifeMotion} from './models/fencing.js';
 function sword(m,p) {
   const {axe,implement,trim,kit,stride}=p;
   const {hand,yaw,pitch,roll,arc,lift,block,high,strike,guard}=swordMotion(p);
@@ -76,19 +59,6 @@ function sword(m,p) {
   },1,-.44*high);
 }
 
-function knifeMotion(p,d) {
-  const {side,skill,t,stride,ready,release}=p;
-  const thrust=skill==='backstab'||skill==='shadow_step';
-  const cross=p.both||skill==='vanish'||skill==='rogue_technique';
-  const cut=d===side||cross;
-  const wind=cut?ready:0,hit=cut?release:0;
-  const sweep=!cut||thrust?0:ease(t,.53,.683)-ease(t,.683,1);
-  const hand=[d*(.464+.134*wind-.326*hit-.161*sweep),
-    .537+.292*wind+.162*hit+(cross?d*.142*hit:0)-.144*sweep,
-    .281+.08*d*stride-.219*wind+(thrust?.512:.411)*hit+.172*sweep];
-  const yaw=d*(.43+.84*wind-(cross?.83:.64)*hit-1.13*sweep);
-  return {hand,yaw,pitch:.74+.809*hit-.59*wind+.516*sweep,roll:-d*.245,cut};
-}
 function knives(m,p) {
   for(const d of sides){
     if(d>0&&p.kit?.dual===false){freeHand(m,p,d);continue;}

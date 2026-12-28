@@ -6,57 +6,7 @@ export {shuriken};
 import { arm, ease } from './joints.js';
 import { bead, gold, ink, leather, pearl, sides } from './figure.js';
 
-// Z X C B and the alternate technique each have a different point of
-// leverage. Even the very heavy grips follow the exact shaft between palms.
-const swings={
-  paladin:['chop','smite','salute','prayer','skyfall','guard'],
-  knight:['cut','thrust','wall','guard','skyfall','prayer'],
-  berserker:['chop','wide','rage','drain','alternate','guard'],
-  juggernaut:['smite','crush','brace','guard','skyfall','swing'],
-  gladiator:['cut','wide','salute','drain','skyfall','swing'],
-  lancer:['thrust','pierce','salute','set','volley','wall'],
-  samurai:['cut','draw','salute','prayer','alternate','sheath'],
-  halberdier:['swing','wide','set','brace','alternate','thrust'],
-};
-const slot={Z:1,X:2,C:3,B:4,T:5};
-function motion(p) {
-  const {id,ready:r,release:k,t,hit,stride,tuck}=p;
-  const action=swings[id][slot[p.slot]||0];
-  const two=id!=='paladin'&&id!=='knight';
-  const sign=hit%2?1:-1;
-  const high=['skyfall','crush','smite','chop'].includes(action);
-  const drive=['thrust','pierce','volley'].includes(action);
-  const anchor=['set','wall','guard','sheath','brace'].includes(action);
-  const restore=['prayer','drain'].includes(action);
-  const roar=action==='salute'||action==='rage';
-  const draw=action==='draw'||action==='sheath';
-  const wide=action==='wide'||action==='swing';
-  const u=ease(t,.53,.726)-ease(t,.726,1);
-  const swing=!drive&&!anchor&&!roar&&!restore;
-  const over=action==='skyfall'?1.45:action==='smite'?1.18:1;
-  const strokeX=drive?.115:wide?.33:.224;
-  const sweep=swing&&!high?u:0;
-  const push=action==='pierce'?.235:action==='volley'?.115:0;
-  const active=anchor?r+k:0;
-  const lift=(high?.393*over:drive?-.085:draw?-.079:.163)*r;
-  // Keep a heavy weapon chambered across the joins in a multi-swing
-  // motion. Leave the first wind-up and the final return to rest intact.
-  const linked=p.total>1&&(p.hit>0&&t<.28||p.hit+1<p.total&&t>.58);
-  const rest=(1-p.active)*(linked?.27:1);
-  const x=(two?-.222+.254*rest:-.492)+r*(draw?.488:high?.039:sign*strokeX)
-    +k*(roar?-.144:drive?.221:restore?.165:draw?-.089:two?.134:.266)-sign*sweep*.269;
-  const y=.596-(two?.165:0)*rest+lift+(roar?(action==='rage'?.617:.473):restore?.117:anchor?.176:.084)*k
-    +.025*stride*(1-p.active)-(high?.182:0)*u;
-  const z=(two?.523:.301)+(drive?.367+push:roar?.097:restore?.049:.247)*k
-    -.093*r+.063*stride*(1-p.active);
-  const pitch=.569+(two?(id==='lancer'||id==='halberdier'?.591:.445):0)*rest+(drive?.491:high?-.819*over:draw?.812:roar?-.642:.24)*r
-    +(drive?1.006:roar?-.613:anchor?-.391:restore?-.526:.95)*k
-    +u*(action==='crush'?.625:high?.43:0)+tuck*.387;
-  const yaw=(two?-.23:-.29)*rest+(drive||high?0:draw?1.097:sign*(wide?1.513:1.26))*r
-    +(drive?0:draw?-.29:anchor?.615:high?0:sign*.136)*k-sign*sweep*(wide?1.48:.941);
-  const roll=two?.578*rest-(action==='set'?.392:anchor?1.19:.054)*active:-.164*active;
-  return {hand:[x,y,z],yaw,pitch,roll,shift:two?.213:0,action,two,active,restore,swing,drive};
-}
+import { weaponMotion as motion,moveSet as swings } from './leverage.js';
 function hew(m,p){
   const {id,trim,release:k}=p;
   const {hand:[x,y,z],yaw,pitch,roll,two,action,active,restore,swing,drive}=motion(p);
