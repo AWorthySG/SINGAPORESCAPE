@@ -42,7 +42,7 @@ function job({id,name,style,weapon,desc}) {
   });
   const [range,damage,seconds]=practice[id];
   return {id,name,style,weapon,range,damage,seconds,skills,
-    desc:(JOB_KITS[id]?.summary||desc).replaceAll('tiles','metres'),
+    desc:(JOB_KITS[id]?.summary||desc).replaceAll('tiles','metres').replaceAll(' tile',' metre'),
     ride:skills.find(a=>a.ride)?.ride};
 }
 export const ROSTER=CLASSES.map(job);

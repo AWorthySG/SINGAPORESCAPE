@@ -141,7 +141,7 @@ export function pistols(m,p) {
 export function rifle(m,p) {
   const {t,skill,trim,tuck,stride,kit}=p;
   const brace=skill==='hold_breath'||skill==='collateral';
-  const check=!!p.recovery,shoulder=brace?.298:.393;
+  const check=p.support,shoulder=brace?.298:.393;
   const lift=ease(t,0,shoulder)-ease(t,.765,1);
   const seat=ease(t,.073,shoulder+.03)-ease(t,.783,1);
   const kick=check?0:phase(t,.531,.583,.767)*(skill==='collateral'?1.206:skill==='sniper_technique'?.814:1);

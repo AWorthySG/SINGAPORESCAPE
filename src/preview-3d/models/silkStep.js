@@ -63,7 +63,7 @@ function braid(m,p,hand,root,guard,sway,back) {
 }
 export function ribbon(m,p) {
   const {slot,t,trim,stride}=p;
-  const guard=slot==='C',sway=slot==='T'||!!p.recovery,back=slot==='B'&&p.hit%2;
+  const guard=p.support&&slot==='C',sway=p.support&&(slot==='T'||!!p.recovery),back=slot==='B'&&p.hit%2;
   const [x,y,z,yaw,pitch,roll]=wrist(p,guard,sway,back);
   const open=p.flow?.open??p.active;
   const active=ease(t,.065,.42)-ease(t,.53,.965);

@@ -62,7 +62,7 @@ function pose(game,p,time,calm) {
   const island=game.sharedIsland;
   const guest=p.visitor&&!p.mine&&!island?.hiddenPeers?.has(p.visitor)?island?.peers?.get(p.visitor):null;
   const kit=p.kit??(p.mine?gearFor(game,classId):guest?.cls===classId?sharedKit(guest):null);
-  return {classId,skillId,walk,tool:cls?.weapon,kit,
+  return {classId,skillId,walk,strike:p.attack,tool:cls?.weapon,kit,
     x:0,z:0,time,hurt:p.hurt||0,travel:time*2.63,...contactPose(calm||p.down?0:u||0,hits,skillId)};
 }
 function effects(m,p,rig,x,z,yaw,h) {

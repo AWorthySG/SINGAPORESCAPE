@@ -77,7 +77,7 @@ export function simLane(m,s,t,yaw,tilt,width,height) {
   const {e,casting,rest,u,hurt}=moment(s,t*1000);
   const boss=s.trace.target.boss;
   const a=1.247+yaw,x=reach*.5*Math.sin(a),z=reach*.5*Math.cos(a);
-  const p={classId:cls,kit,skillId:rest?null:e.id,tool:weapon,time:t,yaw:a,vehicle,
+  const p={classId:cls,kit,strike:!rest,skillId:rest?null:e.id,tool:weapon,time:t,yaw:a,vehicle,
     ...contactPose(rest?0:u,e.hits),x:-x,z:-z,y:0};
   const r=reach*.5+(vehicle?1.708:1.323);
   m.frustum(0,-.138,0,r-.089,r,.146,0x244147,34);

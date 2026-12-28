@@ -92,6 +92,22 @@ function overhead(p,id,two,pole,rest,action) {
   // axe through the helmet. Clear the leading knee on the way back.
   const loop=two?[-.228,.571,.429,-1.063,.636,.218]:[-.532,.649,.205,-1.026,.537,.209];
   const raised=two?[-.188,up,.525,-.651,.126,.316]:[-.524,up,.336,-.798,-.219,.302];
+  if(heavy&&smash){
+    // The contact is the lower face of the hammer at .53, not the
+    // moment the shaft is horizontal. The player sinks into the stop,
+    // wrists yield, then lift the head just clear of the pavement.
+    const strong=action==='skyfall';
+    const wind=strong?[-.203,1.279,.438,-.674,-.207,.241]:raised;
+    const stop=[-.055,.664,.577,.052,1.688,.041];
+    const settle=[-.081,.657,.56,.061,1.66,.044];
+    return track(p.t,[[0,rest],[.144,loop],[strong?.284:.241,wind],
+      [.381,[-.167,1.079,.549,-.381,strong?.281:.498,.192]],
+      [.464,[-.1,.902,.609,-.123,.966,.077],1.211],
+      [.515,[-.054,.728,.596,.019,1.531,.049],1.21],[.53,stop,0],
+      [.566,[-.068,.691,.569,.044,strong?1.566:1.609,.063]],
+      [.622,settle],[.713,[-.099,.657,.544,-.05,1.624,.094]],
+      [.862,[-.064,.537,.46,-.41,1.233,.359]],[1,rest]]);
+  }
   const swing=[two?-.113:-.396,.947,.593,-.452,.614,.149];
   const drive=[two?-.051:-.165,.715,reach+.041,-.065,pitch,.013];
   const arrest=[two?-.071:-.201,hammer?.664:.591,reach,.141,stop,.082];
@@ -154,14 +170,14 @@ function counterstroke(p,id,act,two,pole,rest){
 export function weaponMotion(p) {
   const {id,t,stride,tuck}=p;
   const two=id!=='paladin'&&id!=='knight',pole=id==='lancer'||id==='halberdier';
-  const action=p.recovery?relief[id]:moveSet[id][slot[p.slot]||0];
+  const chosen=p.recovery?relief[id]:moveSet[id][slot[p.slot]||0];
+  const action=p.support&&!raised.has(chosen)?'guard':chosen;
   const rest=two?[.032,.431,.523,-.23,pole?1.16:1.014,.578]:[-.492,.596,.301,-.29,.569,0];
-  const counter=!!p.counter;
   const high=action==='crush'||action==='skyfall'||action==='smite'||action==='chop';
   const drive=action==='thrust'||action==='volley'||action==='pierce';
-  const support=raised.has(action)&&!counter;
+  const support=p.support;
   const hold=support?parried(id,action,p,two,pole,rest):null;
-  const wind=counter&&raised.has(action);
+  const wind=!support&&raised.has(action);
   const result=wind?counterstroke(p,id,action,two,pole,rest):hold?hold.result:drive?thrust(p,id,two,pole,rest,action):
     high?overhead(p,id,two,pole,rest,action):sweep(p,id,two,rest,action);
   const [x,y,z,yaw,pitch,roll]=result;

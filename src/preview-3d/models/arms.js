@@ -47,7 +47,7 @@ function paired(m,p) {
       if(scale>.01)m.group(...hand,yaw,()=>shuriken(m,.226,pat),scale,pitch,roll);
     } else if (id==='corsair') {
       if(cut)edge(m,p,pairedMotion,d,pat);
-      const swig=key==='C'&&d===1?ease(t,0,.102)-ease(t,.712,.863):0;
+      const swig=p.skill==='grog'&&d===1?ease(t,0,.102)-ease(t,.712,.863):0;
       if(swig<.998)m.group(...hand,yaw,()=>blade(m,id,d,pat),scale*(1-swig),pitch,roll);
       if(swig>.001)m.group(...hand,yaw,()=>{
         m.frustum(0,.021,0,.098,.117,.22,leather,10);

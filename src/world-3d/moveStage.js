@@ -45,7 +45,9 @@ export function animation(s,elapsed){
   const attack=!!cast||s.action==='attack';
   const beat=attack?(s.phase??Math.min(1,elapsed*1.38)):0;
   const plan=cast?sampleActiveSkill(cast.id,beat,{jobClass:id,weapon,dual,variant:s.variant}):null;
-  const contacts=actionBeats(cast?.id,plan?.hits||HERO_CLIPS[weaponClipId(weapon,dual,s.variant)]?.hits,s.variant?({never_skip_leg_day:2,queue_marshal_b:3,karung_guni_b:5})[cast?.id]:undefined);
+  // A heal or a guard has a single continuous gesture, even when the
+  // basic clip would alternate hands. A passive has no strike markers.
+  const contacts=plan&&plan.kind!=='combat'?[]:actionBeats(cast?.id,plan?.hits||HERO_CLIPS[weaponClipId(weapon,dual,s.variant)]?.hits,s.variant?({never_skip_leg_day:2,queue_marshal_b:3,karung_guni_b:5})[cast?.id]:undefined);
   if(plan?.kind==='combat'&&contacts!==plan.hits)plan.hits=contacts;
   const frame=plan||{kind:'combat',u:beat,hits:contacts};
   const shot=attack&&frame.kind==='combat'?s.volley||arenaVolley(id,weapon,cast?.id,s.spell||null):null;

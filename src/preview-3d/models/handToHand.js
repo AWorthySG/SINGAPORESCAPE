@@ -11,14 +11,14 @@ const hold=[.317,.764,.49,.051,.235,.483];
 function duelling(p,d,lead){
   const a=p.hit?guard:cutlass,b=p.hit+1===p.total?cutlass:guard;
   const {slot,hit}=p;
-  if(slot==='C'&&d===1) {
+  if(p.skill==='grog'&&d===1) {
     // The cup passes the mouth on the backswing. The other hand still
     // delivers the strike which Swig of Grog actually inflicts.
     const drink=[.092,.905,.488,.03,-.948,.236];
     return [[0,a],[.078,[.504,.503,.259,.036,.23,-.064]],
       [.279,drink],[.411,drink],[.563,[.348,.628,.498,.185,-.268,.13]],[.826,a],[1,b]];
   }
-  if(slot==='T'||p.recovery) {
+  if(p.support) {
     const side=d<0?.075:-.047;
     const parry=[.34,.808+side,.482+side,.051,.37+side,1.021];
     const loose=[.686,.611,.304,.935,.87,-.183];
@@ -44,7 +44,7 @@ const load=[.465,.625,.268,.036,-.133,.067];
 function fists(p,d,lead){
   const a=p.hit?pair:ready,b=p.hit+1===p.total?ready:pair;
   const claw=p.id==='brawler',slot=p.slot;
-  const guard=slot==='T'||slot==='C'&&!p.counter;
+  const guard=p.support;
   if(p.recovery){
     const one=d<0;
     const wrap=one?[.097,.694,.51,-1.238,-.164,.832]:[.192,.583,.546,.552,.337,.341];
@@ -81,7 +81,7 @@ const star=[.464,.625,.242,.03,.662,.71];
 const pass=[.355,.706,.381,.495,.51,.944];
 function throwing(p,d,lead){
   const a=p.hit?pass:star,b=p.hit+1===p.total?star:pass;
-  if(p.recovery||p.slot==='T'||p.slot==='X') {
+  if(p.support) {
     const cross=[-.092,.673-d*.127,.461,.144,.09,1.03];
     const out=p.slot==='X'?[.674,1.042,.353,1.213,.497,1.109]:
       p.recovery?[.391,.523,.263,.109,.469,.609]:[.613,.863,.33,.413,.402,.421];
@@ -100,13 +100,17 @@ function throwing(p,d,lead){
 
 export function pairedMotion(p,d) {
   const corsair=p.id==='corsair',ninja=p.id==='ninja';
-  const lead=p.slot==='C'&&corsair?d<0:p.both||d===p.side;
+  const finish=p.hit+1===p.total&&(p.skill==='feral_frenzy'||p.skill==='hundred_fists'||p.skill==='broadside');
+  // Two claws finish side by side. Guard and strike still use the
+  // authored hand for every earlier beat.
+  if(finish&&p.total>2&&!p.both&&p.kit?.dual!==false)p={...p,both:true};
+  const lead=p.skill==='grog'&&corsair?d<0:p.both||d===p.side;
   const row=corsair?duelling:ninja?throwing:fists;
-  const throws=ninja&&lead&&(!p.slot||p.slot==='Z'||p.slot==='B'||p.counter);
+  const throws=ninja&&lead&&!p.support;
   const [x,y,z,yaw,pitch,roll]=!p.t&&!p.hit?(corsair?cutlass:ninja?star:ready):track(p.t,row(p,d,lead));
   const idle=(1-(p.flow?.open??p.active));
   const scale=throws&&p.t>=.53?ease(p.t,.791,.859):1;
   return {hand:[x*d,y+.034*d*p.stride*idle,z+.062*d*p.stride*idle],
     yaw:d*yaw,pitch,roll:d*roll,scale:corsair?.924:scale,
-    cut:corsair&&lead&&p.slot!=='T'&&!p.recovery};
+    cut:corsair&&lead&&!p.support};
 }

@@ -4,7 +4,7 @@ import {track} from './leverage.js';
 // cut. Keep the cross-guard in front of the hand, including the recovery.
 export function swordMotion(p){
   const {t,skill,stride,ready,release,active,tuck}=p;
-  const high=skill==='swordsman_technique',guard=high||skill==='parry'||!!p.recovery;
+  const high=skill==='swordsman_technique',guard=p.support;
   const top=skill==='heroic_strike',lunge=skill==='riposte',low=skill==='battle_focus';
   const idle=[-.484,.568,.236,-.368,.696,.149];
   const set=[-.458,.696,.428,-.208,.646,-.239];
@@ -27,7 +27,7 @@ export function swordMotion(p){
     frames=[[0,idle],[.194,[-.602,.787,.202,-.952,.571,.246]],
       [.312,[-.462,1.23,.426,-.283,-.066,.324]],
       [.437,[-.332,1.055,.563,-.331,.568,.19]],[.53,[-.16,.816,.642,-.121,1.307,.062],1.52],
-      [.682,[-.113,.487,.574,.531,1.795,-.067]],
+      [.682,[-.113,.487,.574,.531,1.712,-.067]],
       [.862,[-.453,.453,.408,.289,1.231,.133]],[1,idle]];
   }else{
     frames=[[0,idle],[.28,[-.641,low?.72:.899,.171,-1.41,low?1.325:.899,.27]],
@@ -49,7 +49,7 @@ export function knifeMotion(p,d) {
   const {side,skill,t,stride,active}=p;
   const thrust=skill==='backstab'||skill==='shadow_step';
   const cross=p.both||skill==='vanish'||skill==='rogue_technique';
-  const cut=d===side||cross;
+  const cut=!p.support&&(d===side||cross);
   const guard=[d*.354,.767,.402,d*.254,.517,d*-.293];
   const rest=[d*.464,.537,.281,d*.43,.74,-d*.245];
   const first=!p.hit,last=p.hit+1===p.total;
@@ -65,5 +65,5 @@ export function knifeMotion(p,d) {
     cut?[[0,start],[.26,lift],[.53,deliver,1.433],[.661,stop],[.847,guard],[1,end]]:
     [[0,start],[.29,counter],[.559,[.503*d,.65,.186,.815*d,.53,-.156*d]],[1,end]];
   const [x,y,z,yaw,pitch,roll]=track(t,frames);
-  return {hand:[x,y,z+.076*d*stride*(1-active)],yaw,pitch,roll,cut:cut&&!p.recovery};
+  return {hand:[x,y,z+.076*d*stride*(1-active)],yaw,pitch,roll,cut};
 }

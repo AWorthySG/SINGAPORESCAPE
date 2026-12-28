@@ -30,7 +30,21 @@ const repeated={dinner_rush:3,finishing_cut:3,overtime:2,never_skip_leg_day:1,
   queue_marshal_b:2,karung_guni_b:3,assassinate:3,cutlass_flurry:3,sea_legs:2,berserk_rage:2,
   champions_wrath:3,iron_tempest:3,phalanx:4,rampage:4,rend:2,adrenaline_rush:2,twin_fists:2,grand_finale:5};
 const multi=[null,null,[.355,.672],[.262,.509,.753],[.222,.417,.613,.807],[.199,.354,.507,.66,.811]];
+// Several rolls can be delivered by the same physical pass. Wind up
+// once and group the shortest cuts in pairs, with time to return to guard.
+// Pass the primary impact at the centre of the strip. No damage events
+// or projectiles are generated here.
+const flurries={
+  broadside:[.245,.484,.74],
+  thousand_cuts:[.256,.525,.728],
+  feral_frenzy:[.251,.413,.565,.749],
+  hundred_fists:[.221,.38,.525,.738],
+};
 export function actionBeats(id,beats,count){
+  if(Object.hasOwn(flurries,id)&&(!count||count>1)){
+    const chain=flurries[id];
+    if(chain.length>(beats?.length||1))return chain;
+  }
   if(!id||!Object.hasOwn(repeated,id))return beats;
   const n=Math.min(5,count||repeated[id]);
   return n>(beats?.length||1)?multi[n]:beats;

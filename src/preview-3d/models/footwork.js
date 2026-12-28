@@ -85,7 +85,7 @@ export function transfer(id,p,skill,hand,stance,tuck) {
   const bow=bows.has(id),scoped=stocked.has(id);
   const sit=skill?.id==='second_wind',shield=skill?.kind==='guard'||skill?.kind==='heal';
   const pivot=flourish.has(id);
-  const driving=skill?.kind==='attack'||!skill||skill?.strike||skill?.hits;
+  const driving=p.strike??(!skill||skill.kind==='attack'||!!skill.strike);
   const weightScale=strong?1.21:push?1.16:shield?.55:driving?1:.72;
   const planted=(1-Math.min(1,Math.abs(p.walk||0)))*(1-tuck);
   const open=wave(0,.281,.768,.997);
@@ -106,7 +106,10 @@ export function transfer(id,p,skill,hand,stance,tuck) {
   // When an offhand alternates, maintain the planted foot and switch
   // shoulder. Never exchange both feet at a hit boundary.
   const hip=stance.lead=aerial?stance.lead:lead;
-  const tempo=side*(.93*pass-.91*coil+.25*unwind);
+  // Let the smaller strokes between the lead-in and the finisher
+  // come from the elbow. The hips stay low through a burst.
+  const rapid=total>2,link=rapid&&!first&&!last;
+  const tempo=side*((link?.59:.93)*pass-(rapid&&!first?.447:.91)*coil+.25*unwind);
   const calm=shield&&!driving||sit;
   const knee=weightScale*(.031+weight*.04);
   const bias=weightScale*planted;
@@ -157,6 +160,14 @@ export function transfer(id,p,skill,hand,stance,tuck) {
     stance.heel=(.154+.128*weight)*(scoped||bow?.171:1)*pass*bias;
     stance.pivot=(.118+.176*weight)*back*bias;
     stance.toe=(.091*pass+.096*root)*bias;
+  }
+  if(rapid&&!aerial&&!calm&&!bow&&!scoped&&id!=='pistoler'){
+    const base=wave(.133,.607,.53,.942);
+    rise=rise*.56-knee*.426*base;
+    pull=pull*(link?.441:.672)+advance*.331*base;
+    lean=lean*(link?.41:.712)+advance*.296*base;
+    bank*=link?.58:.893;
+    stance.heel=stance.heel*.64+.072*base*bias;
   }
   const bridge=(first?0:1-ease(t,0,.372))+(last?0:ease(t,.685,1));
   const brace=(.014*ready+.018*pass-.028*coil)*hip;

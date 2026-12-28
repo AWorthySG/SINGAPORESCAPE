@@ -42,6 +42,12 @@ function dressedHero(m,p) {
   const id = Object.hasOwn(wardrobes,p.classId) ? p.classId : p.tool==='bow' || p.tool==='shortbow' ? 'archer' : 'swordsman';
   const axe = p.tool==='axe'||p.gather==='woodcut', melee = axe || !!p.gather || (CLASS_BY_ID[id]?.style||'melee')==='melee';
   const skill=abilityForClass(skillId,id);
+  // Duel, raid and practice rules can assign a hit to an otherwise
+  // preparatory move (e.g. the Ranger's draw). The simulation owns that
+  // choice. Never spawn an extra strike or round from the pose.
+  const strike=p.strike??(!skill||skill.kind==='attack'||!!skill.strike);
+  const support=!!skill&&!strike;
+  const counter=!!skill&&strike&&skill.kind!=='attack';
   const pace = p.pace??time * 13, stride = p.obstacle?.step??Math.sin(pace) * walk;
   const tuck = Math.sin(dodge * Math.PI);
   const ready = ease(swing,0,.28)-ease(swing,.28,.53);
@@ -91,7 +97,7 @@ function dressedHero(m,p) {
         const hands=p.gather&&!axe?work:wield;
         const kit=p.gather?null:p.kit;
         const grip=kit?.grip||id;
-        hands(m, {id:grip, kit, time, flow, recovery:skill?.motion, support:!!skill&&skill.kind!=='attack'&&!skill.strike&&!skill.hits, counter:!!skill?.strike, skill:skillId, trails:p.trails!==false, t:swing, ready, release, active, stride, tuck,
+        hands(m, {id:grip, kit, time, flow, recovery:skill?.motion, support, counter, skill:skillId, trails:p.trails!==false, t:swing, ready, release, active, stride, tuck,
           work:p.gather,channels:p.channels,fishing:p.fishing,implement:p.implement,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:fishing?(p.bank||0)-bob:p.bank,
           side, both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[kit?.outfit||id][2]});
       }, 1, lean+.006*breath+(gesture?.nod||0), -(.037 * stride+(p.corner||0)) * (1-active)+(gesture?.tilt||0)+(flow?.bank||0));
