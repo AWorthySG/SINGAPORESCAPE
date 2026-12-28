@@ -35,7 +35,7 @@ export function mitre(m) {
       [.354,.332,1.36,.048],[.337,.314,1.381,.047],[.366,.229,1.506,.165],
       [.357,.227,1.54,.162],[.332,.21,1.543,.145],[.307,.176,1.522,.122],
       [.256,.081,1.472,.089],[0,0,1.495,0]][j];
-    return [s*rx,y+raise*peak,c*rz];
+    return [s*rx*(1+.068*peak),y+raise*peak+(j>3?.083*peak**3:0),c*rz];
   };
   const colours=[brass,gold,gleam,pearl,0xf2ab34,gleam,0xffd58e,0xca863c,0x94532f];
   for(let i=0;i<32;i++)for(let j=0;j<9;j++)
@@ -45,13 +45,17 @@ export function mitre(m) {
       const a=d<0?16:0;
       stroke(m,[2,3,4,5,6].map(j=>rim(a+6*s,j)),.011,gold,6);
     }
-    m.group(0,1.547,.283*d,d===1?0:Math.PI,()=>{
+    m.group(0,1.581,.29*d,d===1?0:Math.PI,()=>{
       if(d<0)return badge(m,0,0,.014,.086,gold,6);
       m.block(0,0,0,.059,.183,.028,brass,.009);
       m.block(0,.021,.003,.159,.053,.033,brass,.007);
       m.block(0,0,.016,.041,.171,.028,gold,.007);
       m.block(0,.022,.019,.145,.038,.028,gold,.007);
       bead(m,0,.02,.038,.024,gleam);
+      for(const s of sides){
+        m.rod(.095*s,-.098,.005,.115*s,.091,-.059,.011,gold,7);
+        bead(m,s*.111,.067,-.033,.021,gleam);
+      }
     },1,-.353);
   }
 }

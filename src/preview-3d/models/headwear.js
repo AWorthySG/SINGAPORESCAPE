@@ -7,7 +7,7 @@ import { finish, surface, tailoring } from '../surfaces.js';
 import {mitre,wrap} from './folds.js';
 import {visor,ridge,crest,headband,enchanted} from './crests.js';
 import {peakCap,forageCap,weave,bikeHelmet} from './workcaps.js';
-import { hood,stetson } from './millinery.js';
+import { crown,hood,stetson } from './millinery.js';
 import { badge, bead, brass, gleam, gold, ink, leather, pearl, sides, silver, steel, stroke } from './figure.js';
 
 const leaf=0x6caa34, pale=0xd6f360, red=0xe12236, hair=0x412431, white=0xfff8e9;
@@ -136,7 +136,7 @@ export function headwear(m,id,[dark,main,edge,hat]) {
   }
   if (hat==='wizard'||hat==='witch') {
     const d=hat==='wizard'?1:-1;
-    m.group(0,1.366,0,0,()=>enchanted(m,hat==='witch',main,dark),1,0,-.067*d);
+    m.group(0,1.366,0,0,()=>crown(m,d,()=>enchanted(m,hat==='witch',main,dark)),1,0,-.108*d);
   }
   if (hat==='mitre') mitre(m);
   if (hat==='fez') {
@@ -148,13 +148,19 @@ export function headwear(m,id,[dark,main,edge,hat]) {
   if (hat==='turban') wrap(m,dark,main,edge);
   if (hat==='ribbon'||hat==='chef') headTie(m,id);
   if (hat==='wreath') {
-    m.ellipsoid(0,1.059,-.232,.469,.441,.268,hair,20,11);
+    m.ellipsoid(0,1.109,-.18,.432,.435,.31,hair,20,11);
+    m.ellipsoid(0,1.417,-.039,.328,.127,.279,0x55232a,22,10);
+    for(const d of sides){
+      m.curve([[0,1.467,.135,.061,hair],[.191*d,1.414,.137,.096,0x6f3725],
+        [.334*d,1.28,.112,.067,0x592721],[.371*d,1.057,.078,.043,hair],
+        [.384*d,.849,.142,.022,hair],[.409*d,.747,.113,0,hair]],9);
+    }
     for(let j=-5;j<=5;j++){
       const a=.288*j,x=Math.sin(a),z=Math.cos(a),t=Math.abs(j)/5;
       const c=j%2?0x6e351d:0x602b20;
       m.curve([[.242*x,1.391,-.149*z-.023,.084,hair],[.388*x,1.159,-.336*z-.088,.111,c],
-        [.421*x,.867,-.359*z-.084,.112,c],[.446*x,.55,-.397*z-.073,.092,c],
-        [.49*x,.391-.065*t,-.417*z-.052,.062,hair],[.525*x,.33-.09*t,-.403*z-.071,0]],8);
+        [.421*x,.867,-.359*z-.084,.112,c],[.446*x+.034*Math.cos(j*1.33),.569,-.397*z-.073,.094,c],
+        [.485*x+.043*Math.sin(j),.411-.065*t,-.417*z-.052,.057,0x874421],[.52*x+.043*Math.sin(j),.319-.09*t+.043*Math.cos(j*2.24),-.403*z-.071,0]],8);
       m.curve([[.45*x,1.171,-.42*z-.088,.003,0x964e2b],[.493*x,1.032,-.45*z-.084,.016,0x964e2b],
         [.557*x,.697,-.486*z-.081,0]],5);
     }

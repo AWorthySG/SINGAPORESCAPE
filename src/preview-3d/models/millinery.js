@@ -57,41 +57,74 @@ function nape(m,id,hat,shade,shell,rim) {
 export function hood(m,id,dark,cloth,edge) {
   const rogue=id==='rogue',ranger=id==='ranger',zealot=id==='zealot';
   const thread=rogue?0xffb1bc:ranger?gold:edge;
-  const rise=zealot?.079:ranger?.049:rogue?.029:.006;
+  const rise=zealot?.119:ranger?.065:rogue?.086:.041;
   const lip=(u,r,h,z)=>{
     const a=(u-.5)*4.42,s=Math.sin(a),c=Math.cos(a),l=Math.abs(s);
     const brow=Math.max(0,c);
     const pinch=1-.167*Math.max(0,-c);
-    const dip=.138*brow*l;
+    const dip=(ranger?.062:rogue?.12:.14)*brow*l;
+    const pleat=.019*Math.sin(3.82*a)**2;
+    const dart=(ranger?.103:.077)+.027*Math.cos(3*a)+pleat;
     const flare=.006*Math.sin(4*a)*s;
-    return [(r+flare)*s*pinch,1.054+h*c-dip+rise*brow**6,
-      z+.047*l+.054*Math.max(0,-c)];
+    return [(r+flare+pleat*.42)*s*pinch,1.054+h*c-dip+rise*brow**6,
+      z+.047*l+.054*Math.max(0,-c)+dart*Math.min(1,Math.max(0,(z+.23)/.39))];
   };
   const ring=[
     [.306,.414,-.155],[.341,.448,.035],[.362,.457,.136],
     [.378,.465,.209],[.393,.478,.233],[.409,.498,.234],
     [.423,.511,.223],[.446,.526,.203],[.46,.535,.167],
-    [.468,.542,.086],[.469,.544,-.052],[.44,.49,-.186],
-    [.399,.417,-.268],[.297,.355,-.27]
+    [.468,.542,.086],[.469,.544,-.052]
   ];
   const seam=[dark,dark,dark,thread,rogue?0xd65391:ranger?0x84a335:tint(cloth,1.31),
-    dark,cloth,cloth,cloth,cloth,cloth,dark,dark];
+    dark,cloth,cloth,cloth,cloth,cloth];
   const band=(u,t)=>{
     const j=Math.min(ring.length-2,Math.floor(t)),a=ring[j],b=ring[j+1];
     const at=k=>a[k]+(t-j)*(b[k]-a[k]);
     return lip(u,at(0),at(1),at(2));
   };
-  sheet(m,(u,v)=>band(u,v*13),48,13,(u,v)=>tint(seam[Math.min(12,Math.round(v*13))],
+  sheet(m,(u,v)=>band(u,v*10),48,10,(u,v)=>tint(seam[Math.min(10,Math.round(v*10))],
     .974+.026*Math.cos(21*u)*Math.cos(6*v)));
   piping(m,t=>band(t,4.34),50,.009,thread,7);
   piping(m,t=>band(t,2.61),50,.006,tint(dark,.74),6);
-  m.ellipsoid(0,1.127,-.189,.445,.429,.26,cloth,24,15);
-  for (const d of sides){
-    m.curve([[d*.26,.716,.025,.062,dark],[d*.309,.801,-.071,.116,cloth],
-      [d*.319,.93,-.112,.106,cloth],[d*.334,1.143,-.109,.085,cloth],
-      [d*.312,1.268,-.107,.055,dark]],10);
+  // Bias-bound face opening. A standing collar closes the bottom tips.
+  for(const d of sides) {
+    const side=(t,k)=>band(.5+d*t*.482,k);
+    const welt=rogue?0xff9656:ranger?0xe9b647:zealot?gold:0xa8d042;
+    piping(m,t=>side(t,4.86),26,.024,tint(dark,.78));
+    piping(m,t=>side(t,4.68),26,.016,welt);
+    for(let i=0;i<7;i++) {
+      const a=.087+i*.102;
+      piping(m,t=>side(a+t*.051,6.1+.3*t),2,.0053,welt,4);
+    }
+    if(zealot||rogue){
+      const seam=(t,k)=>side(.207+.651*t,7.42+k+.457*Math.cos(17*t));
+      piping(m,t=>seam(t,0),25,.011,rogue?0xb04496:0xd65449);
+    }
   }
-  if(zealot)m.group(...band(.634,6.5),.385,()=>{
+  // Cut the nape out of the same section as the hood opening. Keep the
+  // seam continuous around the side and the raised point of the hood.
+  const rear=(u,v,bias=0)=>{
+    const [x,y,z]=band(u,10),a=v*Math.PI*.5,s=Math.sin(a),c=Math.cos(a);
+    const fold=Math.sin(v*Math.PI)*Math.sin(u*24-v)*.012;
+    return [x*c*(1+fold),1.115+(y-1.115)*c+fold,z*c-.484*s-bias];
+  };
+  sheet(m,rear,48,13,(u,v)=>tint(cloth,.974+.057*Math.cos(23*u-2*v)));
+  const low=(u,v)=>{
+    const s=Math.sin(u*Math.PI),[x,y,z]=rear(0,v);
+    return [x*(1-u*2),y-.156*s*(1-v),z-.032*s*Math.sin(v*Math.PI)];
+  };
+  sheet(m,low,18,13,(u,v)=>tint(cloth,.61+.407*v),true);
+  for(const d of sides){
+    const seam=(v,h)=>rear(.5+d*(.044+.285*v),v*.806,h);
+    piping(m,t=>seam(t,.005),18,.009,dark);
+    for(let i=0;i<13;i++)piping(m,t=>seam((i+.11+.52*t)/13,.012),2,.0047,thread,5);
+    // Turn the lining into the scarf rather than leaving an open side.
+    sheet(m,(u,v)=>{
+      const [x,y,z]=band(d<0?0:1,10*u);
+      return [x*(1-.22*v),y-.053*v,z-.051*v];
+    },13,2,dark,d<0);
+  }
+  if(zealot)m.group(...band(.634,5.7),.385,()=>{
     m.ellipsoid(0,-.011,0,.066,.072,.041,brass,13,7);
     m.curve([[0,-.062,.012,.009,0xe6390c],[0,-.012,.031,.061,0xff600c],
       [-.014,.027,.031,.046,0xffac16],[.003,.088,.029,.019,gold],
@@ -101,17 +134,9 @@ export function hood(m,id,dark,cloth,edge) {
   },1,-.12,-.364);
 }
 function lining(m,id,shade,cloth,edge) {
-  // Find the actual elliptical intersection of each stitched meridian.
-  const pt=(a,t,z=.004)=>[.446*Math.sin(a)*Math.sin(t),
-    1.127+.43*Math.cos(t),-.189-(.26+z)*Math.cos(a)*Math.sin(t)];
-  for(const d of sides) {
-    const curve=(v,h)=>pt(d*(.165+.56*v),.082+v*2.232,h);
-    piping(m,t=>curve(t,.003),25,.0086,shade);
-    for(let i=0;i<12;i++)piping(m,t=>curve((i+.24+.54*t)/12,.009),3,.0047,edge,5);
-  }
   const rogue=id==='rogue';
   const archer=id==='archer'||id==='ranger';
-  m.group(0,1.115,-.449,Math.PI,()=>{
+  m.group(0,1.115,-.486,Math.PI,()=>{
     if(archer){
       const green=id==='archer'?0xc9eb48:0x8dbc3e;
       for(const d of sides) {
@@ -220,6 +245,26 @@ export function stetson(m) {
     [1.582,.118,.207,0x773524],[1.535,.037,.136,0x793724],[1.529,0,0]],24,true);
 }
 
+// Shape in the tilted hat's frame. Mesh vertices already include the
+// parent transforms, even in the equipment preview and on an NPC.
+export function crown(m,d,draw) {
+  const start=m.count;
+  draw();
+  const a=m.data,b=m.mat,k=d<0?.51:.383;
+  const scale2=b[3]**2+b[4]**2+b[5]**2;
+  for(let i=start*9;i<m.count*9;i+=9) {
+    const local=((a[i]-b[9])*b[3]+(a[i+1]-b[10])*b[4]+(a[i+2]-b[11])*b[5])/scale2;
+    if(local<.067)continue;
+    let correction=0;
+    for(let j=0;j<3;j++){
+      const shift=k*b[3+j]+d*.126*b[j];
+      a[i+j]+=(local-.067)*shift;
+      correction+=a[i+3+j]*shift;
+    }
+    for(let j=0;j<3;j++)a[i+3+j]-=correction*b[j+3]/(scale2*(1+k));
+  }
+}
+
 export function hatTrim(m,id,[shade,cloth,edge,hat]) {
   if(hat==='hood') lining(m,id,shade,cloth,edge);
   else if(['visor','helm','plume','horns','kabuto'].includes(hat)){
@@ -228,7 +273,7 @@ export function hatTrim(m,id,[shade,cloth,edge,hat]) {
       red?cloth:warm?0xe99017:0x607da6,warm?gold:red?edge:silver);
   } else if(hat==='wizard'||hat==='witch') {
     const d=hat==='wizard'?1:-1;
-    m.group(0,1.366,0,0,()=>{
+    m.group(0,1.366,0,0,()=>crown(m,d,()=>{
       for(const [x,y,z,r] of [[-.217,.143,-.224,.031],[-.065,.19,-.266,.057],[.044,.251,-.224,.032],[.213,.173,-.21,.034]]){
         m.group(x*d,y,z,Math.PI-.83*x*d,()=>badge(m,0,0,.007,r,gold,5),1,-.54);
       }
@@ -239,7 +284,7 @@ export function hatTrim(m,id,[shade,cloth,edge,hat]) {
           bead(m,0,0,.017,.014,i?gleam:0x5fefed);
         },1,-.52);
       }
-    },1,0,-.067*d);
+    }),1,0,-.108*d);
   } else if(hat==='fez') {
     for(const d of sides){
       const c=gold;
