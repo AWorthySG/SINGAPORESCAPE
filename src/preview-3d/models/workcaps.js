@@ -105,8 +105,14 @@ export function bikeHelmet(m,dark,main,edge) {
     },1,-.315);
   }
   for(const d of sides) {
-    const p=[.421*d,1.313,.051];
-    stroke(m,[p,[d*.45,1.084,.03],[d*.452,.859,.143]],.017,dark);
-    m.block(.454*d,.941,.104,.03,.072,.093,ink,.012);
+    // A Y-shaped strap meets just below the temple and runs back into
+    // the collar, keeping the face clear through the scooter lean.
+    for(const sign of sides){
+      m.curve([[.372*d,1.326,.145*sign,.015,dark],
+        [.361*d,1.137,.086*sign,.015],[.364*d,1.001,.019,.016],
+        [.336*d,.86,.122,.016],[.219*d,.69,.271,.014]],7);
+    }
+    m.block(.367*d,.991,.02,.036,.062,.069,ink,.012);
+    m.block(.381*d,.995,.02,.012,.029,.042,main,.005);
   }
 }

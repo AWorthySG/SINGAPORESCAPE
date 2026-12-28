@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' file: data: blob:; script-src 'unsafe-inline' 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>The two queens · A-Worthy Adventure</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf1dd;color:#14202b;font:500 16px/1.48 ui-rounded,"Avenir Next",system-ui,sans-serif}
+h1,h2,h3,p{margin:0}a{color:#1b5853;text-underline-offset:3px}
+main{width:min(1230px,94vw);margin:0 auto;padding:28px 0 50px}
+header,nav,.row,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:19px}h1{font:900 clamp(35px,5vw,59px)/1.07 Georgia,serif;letter-spacing:-.046em}
+.kicker{color:#356255;font-size:13px;font-weight:850;letter-spacing:.14em;text-transform:uppercase;margin-bottom:5px}
+.spread{display:grid;gap:20px;grid-template-columns:minmax(0,1.55fr) minmax(310px,1fr);align-items:start}
+.stage,article{border:2px solid #14202b;border-radius:22px;box-shadow:0 4px #14202b22;overflow:hidden}
+.stage{background:#173c40;position:sticky;top:15px;color:#fffaf0}
+#space{height:clamp(370px,57vh,710px);text-align:center;position:relative;background:radial-gradient(ellipse at 50% 40%,#377e70,#1f4a4f 59%,#112f34)}
+#original,canvas{height:100%;width:100%;display:block;object-fit:contain}
+#original{padding:16px 4% 31px;filter:drop-shadow(0 16px 13px #0b212aa8)}
+canvas{cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+.stage.hot{outline:5px solid #e19d28}#label{position:absolute;inset:auto 0 9px;font-size:14px;color:#ffe09d;pointer-events:none;font-weight:750}
+[hidden]{display:none!important}
+.bar{background:#122d33;padding:13px 17px}.bar div{display:flex;gap:6px}
+.row{padding:11px 13px}.row button{flex:1;white-space:nowrap;font-size:15px}
+button,.button{border:2px solid #14202b;border-radius:30px;background:#fffaf0;color:#14202b;cursor:pointer;line-height:1.15;font-family:inherit;font-weight:800;font-size:16px;padding:11px 16px;text-decoration:none}
+button:hover,.button:hover{background:#fde9b6}
+button[aria-pressed=true],.primary{background:#8fdcac}
+button:disabled{opacity:.45;cursor:default}
+#hint{font-size:14px;margin:12px 20px 16px;color:#e6f2e9}
+article{background:#fffaf0;padding:20px 22px;margin:0 0 17px}
+h2{font-size:23px;letter-spacing:-.035em;margin-bottom:7px}
+h3{font-size:17px;margin:14px 0 3px}p+p{margin-top:8px}
+figure{margin:0}figure img{display:block;margin:auto;height:126px;max-width:100%;object-fit:contain}
+figcaption{font-weight:800;font-size:14px}
+aside{margin:16px 0;padding:14px 17px;border-radius:15px;background:#fde9b6;color:#533815}
+li+li{margin-top:10px}ol{padding-left:21px}
+details{border-top:1px solid #14202b30;margin-top:13px;padding-top:11px}
+summary{cursor:pointer;font-weight:800;color:#1c5752;margin-bottom:6px}
+code,kbd{overflow-wrap:anywhere;font-family:ui-monospace,monospace;background:#eadfc8;padding:1px 5px;border-radius:5px;font-size:.92em}
+kbd{color:white;background:#1f4a4f}small{color:#56656b}#status{font-weight:800}.pair{display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:10px}
+@media(max-width:880px){.spread{grid-template-columns:1fr}.stage{position:static}#space{height:50vh}header{gap:16px}.row button{white-space:normal}.bar div{flex-wrap:wrap}}
+</style>
+<main>
+<header><div><div class="kicker">A-Worthy Adventure &nbsp; / &nbsp; Model workshop</div><h1>The two queens</h1></div>
+<nav><a class="button" href="#install">Mac setup</a><button id="browse" class="primary">Open local GLB</button></nav></header>
+<div class="spread">
+<section class="stage" id="drop" aria-label="Original art and local 3D viewer">
+<div class="row"><button id="bunian" aria-pressed="true">Bunian Queen</button><button id="lamps" aria-pressed="false">Queen of a Thousand Lamps</button></div>
+<div id="space">
+<img id="original" alt="Bunian Queen with her flower crown and leaf dress" src="Originals/bunian_queen.webp">
+<canvas hidden tabindex="0" aria-label="Rotate the model by dragging or using arrow keys. Use plus and minus to zoom."></canvas>
+<div id="label">Original illustration</div>
+</div>
+<div class="bar"><span id="status" role="status">Reference art</span>
+<div><button id="flip" disabled>View model</button><button id="reset" disabled>Centre</button></div></div>
+<p id="hint">Drop a Sculpt.glb, Light.glb or Painted.glb here. Drag to turn, scroll to zoom, or press the arrow keys. Files stay on your Mac.</p>
+<input hidden type="file" id="file" accept=".glb,model/gltf-binary">
+</section>
+<div>
+<article id="install">
+<div class="kicker">Apple Silicon &nbsp; · &nbsp; 24 GB</div>
+<h2>Start with a sculpture</h2>
+<p>This kit runs Hunyuan3D-2.1 locally. The two original illustrations are included. Your Mac creates the 3D files. There is no generation subscription or cloud GPU in this workflow.</p>
+<aside><b>For private work in eligible regions.</b> Read <a href="https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1/blob/cb8965df64dd1b462fd77cbe86d7728e6b2e23ef/LICENSE">Tencent’s licence</a> before installation. It excludes the EU, UK and South Korea, including display of the outputs. Keep generated models off the worldwide game until appropriate rights are in place.</aside>
+<ol>
+<li>Use a native Apple Silicon Terminal with <a href="https://www.python.org/downloads/release/python-3119/">Python 3.11</a> and Apple Command Line Tools installed. Allow around <b>50 GB free</b> for both stages, temporary files and swap.</li>
+<li>Keep this folder together. Open <b>Queens.command</b> and select <kbd>S</kbd>. Read the setup prompt. The first setup downloads about 15 GB of model weights plus Python packages.</li>
+<li>Plug in the Mac and close memory-heavy apps. Reopen the command and try <kbd>L1</kbd> for Bunian Queen or <kbd>L2</kbd> for Queen of a Thousand Lamps. These sculpt at 24 steps on a 128 grid. Run one job at a time.</li>
+<li>For finer details, use <kbd>1</kbd> or <kbd>2</kbd> for the corresponding queen at 30 steps on a 192 grid.</li>
+<li>Finder selects <b>Sculpt.glb</b>. Drop it on this page. Turn it to inspect the side and back. If you run the same queen again, a new folder and a new seed keep the first sculpt safe.</li>
+</ol>
+<details><summary>Opening the launcher from Terminal</summary>
+<p>If Python is missing, use the universal macOS installer above or <code>brew install python@3.11</code>. For Apple’s tools, use <code>xcode-select --install</code> and finish installation first.</p>
+<p>Review the launcher source before running it. In Terminal type <code>/bin/bash </code> followed by a space, drag <b>Queens.command</b> into the window, then press Return. Leave macOS security settings enabled.</p></details>
+</article>
+<article>
+<h2>Add the surface colours</h2>
+<p>Choose <kbd>T</kbd> once to download the optional texture models. Allow about 11 GB or more. Choose <kbd>3</kbd> or <kbd>4</kbd> to paint the most recent successful sculpt of the corresponding queen.</p>
+<p>On 24 GB, try <kbd>L3</kbd> or <kbd>L4</kbd> first. They keep the six 256-pixel views and halve the render and texture dimensions, giving a 1,024-pixel texture. The regular <kbd>3</kbd> and <kbd>4</kbd> use a 2,048-pixel texture.</p>
+<p><b>Painting may still run out of memory.</b> The port’s 24 GB M4 Pro example used about 8 GB of swap with the memory limit disabled. This launcher keeps PyTorch’s allocation limit in place. Results and timing on the M5 are unverified. A failed paint job leaves the original shape intact.</p>
+<div class="pair"><figure><img src="Originals/bunian_queen.webp" alt=""><figcaption>1 &nbsp; Sculpt &nbsp; / &nbsp; 3 &nbsp; Paint</figcaption></figure>
+<figure><img src="Originals/thousand_lamps.webp" alt=""><figcaption>2 &nbsp; Sculpt &nbsp; / &nbsp; 4 &nbsp; Paint</figcaption></figure></div>
+<h3>What to look for</h3>
+<p><b>Bunian Queen.</b> Follow the sweep of the pale hair around the pointed ears. Check that the three blossoms and folded hands read separately from the leaves.</p>
+<p><b>Queen of a Thousand Lamps.</b> Look for space between the wrists and each lamp, and between the sash and skirt. A single image cannot specify the back of the gown. Thin chains may need hand modelling.</p>
+<details><summary>Files and further modelling</summary>
+<p>Choose <kbd>F</kbd> to open <code>~/A-Worthy-Queens-2.1/Results</code>. Keep the original GLB and Session.json. Light.glb is a reduced geometry copy when the sculpt exceeds 22,000 triangles. For the textured version keep Painted.glb or the complete OBJ and material folder.</p>
+<p>These are static studies. To animate them, separate Bunian’s flower crown, hair, sleeves and layered skirt, and separate the lamp queen’s two wrists, silk panels, lamp cords and lantern clusters. Preserve the game’s attack poses and breakable parts.</p>
+</details>
+<details><summary>Downloads, cost and removal</summary>
+<p>This independent kit uses <a href="https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1/tree/cb8965df64dd1b462fd77cbe86d7728e6b2e23ef">Tencent’s release</a> and a <a href="https://github.com/VladimirTalyzin/hunyuan3d-2.1-mac-rocm/tree/6f4b63bd6419406f40291bca23a7c849bcaae2a3">community Metal port</a>. Setup downloads from GitHub, PyPI and Hugging Face. Each generation runs offline using the downloaded weights. Electricity, storage and metered internet can still cost money. The package includes no weights and no paid API.</p>
+<p>Keep the Results folder somewhere safe before removing the workshop folder in your home directory. The launcher installs its Python environment and model downloads there. It does not change your game, saves or online character.</p>
+</details>
+</article>
+</div></div>
+</main>
+<script src="viewer.js"></script>
+</html>

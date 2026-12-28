@@ -1,11 +1,12 @@
+import { hairdo } from './locks.js';
 import { fieldHat } from './fieldHat.js';
 import { earGuard } from './armourDetail.js';
 import { finish, surface, tailoring } from '../surfaces.js';
 import {mitre,wrap} from './folds.js';
 import {visor,ridge,crest,headband,enchanted} from './crests.js';
 import {peakCap,forageCap,weave,bikeHelmet} from './workcaps.js';
-import { stetson } from './millinery.js';
-import { badge, bead, brass, gleam, gold, ink, leather, loop, pearl, sides, silver, steel, stroke } from './figure.js';
+import { hood,stetson } from './millinery.js';
+import { badge, bead, brass, gleam, gold, ink, leather, pearl, sides, silver, steel, stroke } from './figure.js';
 
 const leaf=0x6caa34, pale=0xd6f360, red=0xe12236, hair=0x412431, white=0xfff8e9;
 const metal=0x4a5e83, shadow=0x2e233a, navy=0x102e48;
@@ -22,83 +23,28 @@ export function leaves(m,x,y,z,size=1) {
     m.rod(0,0,.029,0,.105,.029,.006,0x356728,5);
   },size,0,.3+d*.84);
 }
-function glasses(m,colour) {
-  for (const d of sides) {
-    m.group(d*.16,1.085,.378,d*.37,()=>{
-      loop(m,0,0,0,.125,.112,.016,colour);
-      m.rod(d*.124,0,0,d*.235,.011,-.079,.013,colour);
-      m.rod(-.086,.089,.012,-.047,.122,.012,.009,white,5);
+export function glasses(m,colour) {
+  for(const d of sides){
+    m.group(d*.148,1.062,.343,d*.37,()=>{
+      const rim=[];
+      for(let i=0;i<=32;i++){
+        const a=i*Math.PI/16;
+        rim.push([.109*Math.sin(a),.101*Math.cos(a),.003*Math.cos(2*a),.0125,colour]);
+      }
+      m.sweep(rim,8);
+      m.curve([[d*.108,.003,0,.013,colour],[d*.17,.009,-.064,.011],
+        [d*.246,.003,-.178,.011],[d*.286,-.018,-.243,.009],
+        [d*.323,-.036,-.315,.007]],7);
+      m.ellipsoid(d*.107,.004,-.003,.017,.02,.015,colour,9,6);
+      m.ellipsoid(d*.11,.005,.011,.007,.007,.004,gold,8,4);
+      // Let the eyes show through the frames even against a bright sky.
+      m.curve([[-.084,.029,.005,0,white],[-.073,.055,.008,.0045],
+        [-.049,.075,.009,.005],[-.034,.082,.009,0]],5);
+      m.curve([[.044,-.098,.011,0,gleam],[.067,-.08,.012,.003],
+        [.079,-.064,.012,0]],5);
     });
   }
-  m.rod(-.049,1.083,.422,.049,1.083,.422,.015,colour);
-}
-
-function hairdo(m,id,hat,accent) {
-  const brown=id==='financial_advisor'||id==='karaoke_host';
-  const colour=brown?0x793a23:0x26223a;
-  if (hat==='part') {
-    for (const d of [-1,0,1]) m.ellipsoid(.077*d,1.448,.055,.063,.084,.123,colour,9,5);
-  }
-  if (['tuft','curl','curls'].includes(hat)) {
-    if (hat==='tuft') {
-      m.group(-.043,1.447,.126,0,()=>{
-        m.ellipsoid(.03,.012,0,.116,.076,.093,colour,10,5);
-        m.ellipsoid(-.063,.049,.018,.057,.053,.066,colour,9,5);
-        m.rod(-.081,.071,.089,.06,.044,.09,.011,0x77505a);
-      },1,0,-.22);
-    } else {
-      loop(m,-.027,1.507,.12,.069,.071,.028,brass,10);
-      bead(m,-.008,1.486,.133,.038,hair);
-      if (hat==='curls') loop(m,.076,1.467,.123,.035,.039,.019,brass,8);
-    }
-  }
-  if (['comb','quiff','headphones'].includes(hat)) {
-    m.group(.011,1.404,.023,0,()=>{
-      m.ellipsoid(0,0,-.042,.305,.114,.225,colour,14,6);
-      for (let i=0;i<3;i++) {
-        const z=i*.074;
-        m.ellipsoid(.016-.025*i,.059-i*.03,z,.266,.089,.087,colour,12,5);
-        m.ellipsoid(-.055,.13-i*.032,z+.03,.136,.013,.03,brown?0xb36631:0x565374,10,4);
-      }
-    },1,0,hat==='comb'?.236:-.117);
-  }
-  if (hat==='bun') {
-    bead(m,0,1.502,-.059,.119,hair);
-    m.frustum(0,1.448,-.061,.109,.121,.038,accent);
-    badge(m,0,1.515,.069,.051,gold);
-  }
-  if (hat==='headphones') {
-    for (const d of sides) {
-      stroke(m,[[d*.417,1.15,0],[d*.346,1.378,0],[d*.201,1.488,0]],.036,ink);
-      m.ellipsoid(d*.404,1.101,.029,.104,.177,.133,ink);
-      m.ellipsoid(d*.431,1.101,.029,.098,.151,.122,0x15b8ae);
-      m.ellipsoid(d*.51,1.101,.029,.027,.089,.073,gleam,8,6);
-    }
-  }
-}
-
-function hood(m,id,dark,cloth,edge) {
-  // The opening follows a pointed arch. The lining widens at the back,
-  // wrapping the face without cutting into the expression.
-  const ranger=id==='ranger',rogue=id==='rogue';
-  const pt=(a,r,back,high)=>{
-    const sn=Math.sin(a),c=Math.max(0,Math.cos(a));
-    const arch=c**1.74*(1-.276*Math.abs(sn));
-    return [sn*r,1.014+high*arch,back+.043*Math.abs(sn)];
-  };
-  const heights=[.28,.539,.553,.589,.61,.593,.477];
-  const widths=[.426,.431,.445,.472,.493,.488,.426],zs=[-.285,.153,.214,.196,.146,-.09,-.218];
-  const colours=[dark,dark,ranger?gold:edge,rogue?0xab3786:cloth,cloth,dark];
-  const v=(s,j)=>pt(s*Math.PI/28,widths[j],zs[j],heights[j]);
-  for (let i=-14;i<14;i++) {
-    for (let j=0;j<6;j++) m.quad(v(i,j),v(i+1,j),v(i+1,j+1),v(i,j+1),colours[j]);
-    m.rod(...v(i,2),...v(i+1,2),.009,rogue?0xffc8c2:ranger?gleam:edge,5);
-  }
-  m.ellipsoid(0,1.127,-.189,.445,.429,.26,cloth,18,9);
-  for (const d of sides) {
-    m.ellipsoid(d*.401,.983,-.044,.092,.301,.247,cloth,12,6);
-    stroke(m,[[.401*d,.82,.187],[d*.445,1.03,.249],[d*.401,1.17,.239]],.021,ranger?gold:edge);
-  }
+  m.curve([[-.048,1.062,.382,.012,colour],[0,1.076,.39,.011],[.048,1.062,.382,.012]],8);
 }
 
 function helm(m,id,hat,cloth,edge) {
@@ -185,10 +131,6 @@ export function headwear(m,id,[dark,main,edge,hat]) {
     return cap(m,id,hat,dark,main,edge);
   if (hat==='hood') {
     hood(m,id,dark,main,edge);
-    if (id==='zealot') {
-      m.ellipsoid(.287,1.395,.233,.064,.126,.045,0xff6b14);
-      m.ellipsoid(.28,1.36,.264,.049,.083,.032,gleam);
-    }
   }
   if (hat==='wizard'||hat==='witch') {
     const d=hat==='wizard'?1:-1;
@@ -269,11 +211,14 @@ export function headwear(m,id,[dark,main,edge,hat]) {
   }
   if (id==='tuition_teacher') {
     glasses(m,ink);
-    m.group(.28,1.33,.002,0,()=>{
-      m.frustum(0,0,0,.028,.031,.314,gold,6);
-      m.frustum(0,.162,0,.031,.031,.057,0xe84069,6);
-      m.frustum(0,.126,0,.035,.035,.026,silver,6);
-    },1,0,-.337);
+    m.group(.272,1.305,.087,0,()=>{
+      m.frustum(0,-.009,0,.036,.037,.301,0xee8917,6);
+      m.rod(-.014,-.137,.029,-.014,.094,.03,.008,gleam,5);
+      m.frustum(0,.154,0,.04,.041,.067,0xf04e71,12);
+      m.frustum(0,.112,0,.042,.042,.039,silver,12);
+      for(const y of [.1,.123])m.frustum(0,y,0,.043,.043,.006,steel,12);
+      m.frustum(0,-.181,0,.008,.035,.049,pearl,6);
+    },1,0,-.424);
   }
   if (id==='kopitiam_barista') glasses(m,leather);
   hairdo(m,id,hat,edge);

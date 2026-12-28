@@ -1,4 +1,5 @@
-import { closedHand } from './hands.js';
+import { onShoulder } from './fitMascot.js';
+import { mitten } from './hands.js';
 import { finish, surface, tailoring } from '../surfaces.js';
 import { badge, brass, gold, gleam, leather, pearl, rigid, skin, sides } from './figure.js';
 import { wardrobes } from './wardrobe.js';
@@ -8,13 +9,13 @@ export function sleeveStyle(id){
   if(!id||!Object.hasOwn(wardrobes,id))return null;
   let style=palettes.get(id);
   if(style)return style;
-  const [shadow,cloth,trim,,cut,detail]=wardrobes[id];
+  const [shadow,cloth,trim,hat,cut,detail]=wardrobes[id];
   const armour=cut==='cuirass'||cut==='plates';
   const wrap=cut==='sash'||cut==='wrap'||cut==='vest';
   const ceremonial=cut==='mantle'||cut==='robe';
   const practical=cut==='field'||cut==='reflector'||cut==='apron';
   const rolled=id==='pistoler'||cut==='apron'||id==='merchant'||cut==='vest';
-  style={id,shadow,cloth,trim,cut,detail,armour,wrap,ceremonial,practical,rolled};
+  style={id,shadow,cloth,trim,hat,cut,detail,armour,wrap,ceremonial,practical,rolled};
   palettes.set(id,style);
   return style;
 }
@@ -26,11 +27,12 @@ export function bend(shoulder,hand,d){
   const dx=hand[0]-shoulder[0],dy=hand[1]-shoulder[1],dz=hand[2]-shoulder[2];
   const reach=Math.hypot(dx,dy,dz)||.001;
   const s=dx/reach,t=dy/reach,w=dz/reach;
-  const outward=d*(.607+.38*Math.max(0,-d*dx));
+  const resting=Math.max(0,Math.min(1,(-dy-.062)*5.1))*Math.max(0,Math.min(1,(.38-dz)*4.12));
+  const outward=d*(.54+.38*Math.max(0,-d*dx));
   const dot=outward*s-.975*t+.044*w;
   const a=outward-s*dot,b=-.975-t*dot,c=.044-w*dot;
   const fall=1/(1+Math.pow(reach/.604,4.4));
-  const r=(.044+.222*fall)/Math.sqrt(a*a+b*b+c*c+.065);
+  const r=(.044+.213*fall)*(1-.735*resting)/Math.sqrt(a*a+b*b+c*c+.065);
   const f=.476-.056*fall;
   return [shoulder[0]+dx*f+a*r,shoulder[1]+dy*f+b*r,shoulder[2]+dz*f+c*r];
 }
@@ -90,7 +92,7 @@ export function sleeve(m,d,base,elbow,hand,edge){
   // The thicker elbow is shared by both segments. The cap sits on the
   // shoulder socket, including in the two-handed swing and the bow draw.
   if(!kit?.mail) {
-    if(p&&!low)m.group(0,0,0,m.stance?.turn||0,()=>rigid(m,'shoulder/'+p.id+'/'+d,b=>surface(b,armoured?finish.metal:finish.cloth,()=>cap(b,p,d),tailoring)));
+    if(p&&!low)onShoulder(m,d,()=>rigid(m,'shoulder/'+p.id+'/'+d,b=>surface(b,armoured?finish.metal:finish.cloth,()=>cap(b,p,d),tailoring)));
     else m.ellipsoid(...base,.131,.125,.146,colour,8,4);
   }
   if(low){
@@ -138,9 +140,9 @@ function grip(m,p,d,r,trim){
   const soft=p.wrap,plate=p.armour;
   const bright=p.rolled?pearl:trim;
   const band=soft?0xffda92:p.ceremonial?gold:p.shadow;
-  const glove=p.cut==='suit'||p.id==='ranger'||p.id==='sniper'||p.id==='pistoler';
-  const colour=glove?0x9e5331:plate?0xedb676:skin;
-  const piping=glove?0xd0844b:plate?0xffd88e:0xffd79d;
+  const glove=p.id==='ranger'||p.id==='sniper'||p.id==='pistoler';
+  const colour=glove?0xb0663e:plate?0xf4bb6a:skin;
+  const piping=glove?0xd8955b:plate?0xffe5a6:pearl;
   m.lathe([[.061,.069,.069,band],[.077,.092,.091,bright],[.104,.106,.102,band],
     [.13,.097,.097,band],[.144,.097,.097,bright],[.159,.09,.092,p.shadow],[.184,.077,.078]],14,true);
   if(soft)for(const i of [0,1])m.group(0,.112+.031*i,0,0,()=>m.frustum(0,0,0,.101,.101,.015,pearl,9),1,0,d*(.207-i*.324));
@@ -148,7 +150,7 @@ function grip(m,p,d,r,trim){
     m.ellipsoid(.091*d,.111,.017,.019,.022,.021,plate?gleam:brass,7,4);
     m.ellipsoid(.099*d,.115,.021,.013,.012,.012,gleam,6,3);
   }
-  closedHand(m,d,colour,piping,glove||plate);
+  mitten(m,d,colour,piping,glove||plate);
   if(glove||plate){
     m.ellipsoid(d*.096,-.014,0,.017,.051,.047,plate?trim:leather,8,5);
     m.ellipsoid(d*.106,.004,.005,.012,.019,.019,plate?gleam:bright,7,4);
@@ -158,7 +160,7 @@ export function fingerless(m,d,trim,ring){
   const p=m.sleeve;
   if(!p||m.coarse===2){
     m.frustum(0,.116,0,.089,.091,.048,trim,7);
-    closedHand(m,d,skin);
+    mitten(m,d,skin);
     return;
   }
   rigid(m,'mitt/'+p.id+'/'+trim+'/'+d+'/'+!!ring,g=>grip(g,p,d,ring,trim));

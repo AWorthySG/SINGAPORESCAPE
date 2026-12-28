@@ -42,7 +42,7 @@ export function crest(m,id) {
 export function ridge(m,id) {
   const maroon=id==='halberdier',dark=maroon?0x62162c:0x2c364e;
   const rim=maroon?0xe7a354:silver,mid=maroon?0xb5374d:0x69799a;
-  const line=[[1.273,.378,.061],[1.316,.386,.135],[1.504,.299,.13],
+  const line=[[1.308,.361,.061],[1.345,.369,.135],[1.504,.299,.13],
     [1.622,.186,.108],[1.653,.011,.08],[1.584,-.18,.063],[1.4,-.323,.041]];
   for(const d of sides)for(let j=1;j<line.length;j++){
     const at=(i,w)=>{

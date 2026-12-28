@@ -1,4 +1,28 @@
-import {finish, surface} from '../surfaces.js';
+import {enamel, finish, surface} from '../surfaces.js';
+
+// A soft rounded fist with one thumb. Keep the palm centred at the tool
+// socket and curl the thumb around the handle, even when the wrist turns.
+// Human residents and creatures use the fingered hand below.
+export function mitten(m,d,c,light=c,glove=false,open=false){
+  surface(m,glove?finish.leather:enamel.ivory,()=>{
+    const fill=glove?c:0xffdfae,top=glove?light:0xfff4da;
+    const stretch=open?1.21:1;
+    m.lathe([[-.108*stretch,0,0,fill,.009],
+      [-.101*stretch,.044,.041,fill,.011],[-.078*stretch,.077,.074,c,.009],
+      [-.046,.1,.092,top,.007],[-.008,.106,.101,top,.004],
+      [.036,.098,.094,top,0],[.065,.084,.079,c,-.006],
+      [.087,.065,.06,fill,-.009],[.098,0,0,fill,-.011]],16,true,true);
+    if(m.coarse===2)return;
+    const curl=open?.051:.003;
+    m.sweep([[-.046*d,.031,.018,.039,fill],[-.069*d,.027,.037,.048,c],
+      [-(.082+curl*.46)*d,.012,.055,.043,top],[-(.079+curl)*d,-.008,.067,.036,top],
+      [-(.069+curl)*d,-.024,.073,.025,c],[-(.061+curl)*d,-.033,.077,.001,fill]],10,true);
+    if(glove){
+      for(const s of [-1,1])m.sweep([[s*.022,.06,-.079,.003,light],
+        [s*.025,.024,-.095,.004],[s*.025,-.012,-.097,.004],[s*.023,-.056,-.084,.001]],5);
+    }
+  });
+}
 
 // The centre of the palm is the contact used by weapons, baskets, steering
 // wheels and tools. Fingers curl in front, with the little finger tucked back.
@@ -33,10 +57,10 @@ export function closedHand(m,d,c,light=c,glove=false,open=false) {
 }
 
 // The cuff, knuckles and carried object share the same wrist pivot.
-export function workingHand(m,d,hand,elbow,skin,open=false){
+export function workingHand(m,d,hand,elbow,skin,open=false,draw=closedHand){
   const [x,y,z]=hand;
   const u=elbow[0]-x,v=elbow[1]-y,w=elbow[2]-z;
   const yaw=Math.atan2(u,w),pitch=Math.atan2(Math.hypot(u,w),v);
   const turn=-Math.atan2(Math.sin(yaw)*Math.cos(pitch),Math.cos(yaw));
-  m.group(x,y,z,yaw,()=>m.group(0,0,0,turn,()=>closedHand(m,d,skin,skin,false,open)),1,pitch);
+  m.group(x,y,z,yaw,()=>m.group(0,0,0,turn,()=>draw(m,d,skin,skin,false,open)),1,pitch);
 }

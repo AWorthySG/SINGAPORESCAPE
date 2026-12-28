@@ -172,6 +172,7 @@ export const reliefFragment=`
     vec3 p=dFdx(reliefPoint),q=dFdy(reliefPoint);
     float footprint=56.*max(length(a),length(b));
     float weight=(1.-smoothstep(.72,3.1,footprint))*step(.5,kind);
+    if(grain.z>63.5)weight*=.06;
     // Take derivatives outside all per-pixel branches. The stored UVs are
     // continuous across triangle edges even where a swatch repeats.
     vec4 relief=microSample(kind,uv);

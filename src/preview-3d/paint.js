@@ -142,6 +142,7 @@ const fragment=(sun,detail)=>`
     colour=min(colour,vec3(.891))+span*peak/(peak+span);
     float contour=grain.z>.5?.132*rim+.121*(1.-smoothstep(.02,.21,facing)):
       .44*rim+.34*(1.-smoothstep(.067,.39,facing));
+    if(grain.z>63.5)contour+=.38*(1.-smoothstep(.012,.237,facing));
     colour=mix(colour,vec3(.111,.075,.169),contour);
     vec3 lit=colour*tint;
     ${sun?`
@@ -152,7 +153,7 @@ const fragment=(sun,detail)=>`
       // Luminous parts are behind the glass or mounted on the sign. Lift
       // those surfaces after the daylight shadows but before the haze, so
       // the same windows and headlights appear in the water reflection.
-      if(grain.z>31.5){
+      if(grain.z>31.5&&grain.z<63.5){
         float power=smoothstep(.078,.53,climate.y+.143*climate.x);
         float tag=floor(grain.z+.5);
         if(tag==50.){

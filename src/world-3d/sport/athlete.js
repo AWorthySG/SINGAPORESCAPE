@@ -1,3 +1,6 @@
+import { fitJacket } from '../../preview-3d/models/fitMascot.js';
+import { mitten } from '../../preview-3d/models/hands.js';
+import { finish,surface,tailoring } from '../../preview-3d/surfaces.js';
 import { sides,rigid,bead,ink,smile,skin,pearl,gold } from '../../preview-3d/models/figure.js';
 import { wardrobes } from '../../preview-3d/models/wardrobe.js';
 
@@ -8,7 +11,8 @@ export const boots=[0xb12237,0xee493c,0x1b3962];
 
 function shirt(m,colours,mine,role){
   const [shadow,swatch,shorts]=colours;
-  smile(m);
+  smile(m,0,1);
+  const start=m.count;
   const edge=mine?wardrobes[mine]?.[2]??gold:gold;
   // The shirt wraps the Worthling, including the back facing the camera.
   m.lathe([[.173,.313,.277,ink],[.204,.357,.315,shorts],[.328,.387,.346,shadow],
@@ -28,6 +32,7 @@ function shirt(m,colours,mine,role){
       }
     });
   }
+  fitJacket(m,start);
   m.lathe([[1.308,.312,.307,shadow],[1.334,.312,.299,swatch],[1.39,.248,.221,edge],
     [1.403,.224,.206]],18);
   if(mine){
@@ -43,26 +48,23 @@ function shirt(m,colours,mine,role){
   }
 }
 export function athlete(m,shirtTeam,cls,role='player') {
-  rigid(m,'games/'+role+'/'+(cls||'visitor'),g=>shirt(g,shirtTeam,cls,role));
+  surface(m,finish.cloth,()=>rigid(m,'games/'+role+'/'+shirtTeam[1]+'/'+(cls||'visitor'),
+    g=>shirt(g,shirtTeam,cls,role)),tailoring);
 }
 // Bend from both endpoints. The wrist stays planted on the grip even
 // during a short late swing or a save at full stretch.
 export function arm(m,d,hand,team,glove=false) {
-  const a=[d*.361,.673,.012],b=hand;
+  const a=[d*.337,.673,.012],b=hand;
   const len=Math.hypot(...b.map((n,i)=>n-a[i]));
   const slack=Math.sqrt(Math.max(0,.239*.239-len*len*.25));
   const elbow=[(a[0]+b[0])*.5+d*slack*.688,(a[1]+b[1])*.5-slack*.873,(a[2]+b[2])*.5-.052];
   const cuff=b.map((n,i)=>n*.752+elbow[i]*.248);
-  m.rod(...a,...elbow,.105,team[1],8);
-  bead(m,...a,.119,team[1]);
-  bead(m,...elbow,.092,team[0]);
-  m.rod(...elbow,...b,.076,skin,7);
-  m.rod(...cuff,...b,.087,team[0],7);
-  if(glove){
-    m.block(...b,.234,.216,.207,pearl,.043);
-    m.ellipsoid(b[0]-.107*d,b[1]-.034,b[2]+.051,.066,.084,.078,pearl,7,4);
-    for(const side of sides)m.box(b[0]+.042*side,b[1]+.016,b[2]+.11,.022,.096,.014,team[0]);
-  }else bead(m,...b,.101,skin);
+  surface(m,finish.cloth,()=>m.curve([[...a,.105,team[1]],
+    [...elbow,.088,team[0]],[...cuff,.076,skin],[...b,.071,team[0]]],10),tailoring);
+  m.ellipsoid(...a,.109,.105,.116,team[1],12,8);
+  m.group(...b,0,()=>mitten(m,d,glove?pearl:skin,pearl,glove),glove?1.16:1);
+  if(glove)for(const s of sides)m.curve([[b[0]+.042*s,b[1]+.067,b[2]+.081,.009,team[0]],
+    [b[0]+.042*s,b[1]+.016,b[2]+.106,.012],[b[0]+.042*s,b[1]-.045,b[2]+.111,.009]],6);
 }
 export function foot(m,d,knee,heel,team,tilt=0){
   m.rod(.151*d,.306,0,...knee,.105,team[2],7);

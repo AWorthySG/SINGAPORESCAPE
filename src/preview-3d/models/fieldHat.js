@@ -9,7 +9,7 @@ export function fieldHat(m,dark,cloth,edge) {
     const s=Math.sin(a),c=Math.cos(a);
     const fold=.031*Math.sin(3*a+.52)+.048*s*s-.043*c*c+.018*Math.sin(5*a+.9);
     const dr=.19*v+.026*v*v*Math.sin(2*a+1);
-    return [(.38+dr)*s,1.338+lift+.017*c-.027*v+v*v*fold,(.347+dr)*c];
+    return [(.38+dr)*s,1.338+lift+.017*c-.027*v+v*v*(fold+.047*Math.max(0,c)),(.347+dr)*c];
   };
   surface(m,finish.cloth,()=>{
     const top=(u,v)=>brim(u*tau,v);
@@ -49,8 +49,10 @@ export function fieldHat(m,dark,cloth,edge) {
         },1,-.226);
       }
       // Anchor each cord under the brim, out of the aiming line.
-      m.curve([[d*.384,1.342,.132,.012,leather],[d*.421,1.199,.13,.01],
-        [d*.439,.967,.113,.01],[d*.439,.819,.098,.011]],7);
+      m.curve([[d*.354,1.342,.105,.009,leather],[d*.363,1.196,.082,.01],
+        [d*.369,1.062,.044,.011],[d*.351,.937,-.113,.011],
+        [d*.244,.823,-.261,.01],[d*.119,.792,-.325,.008]],7);
+      m.ellipsoid(d*.364,1.12,.059,.016,.027,.014,brass,10,6);
     }
   });
 }

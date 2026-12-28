@@ -117,7 +117,8 @@ function uniforms(m,id,[shade,main,edge,,cut]) {
     for (const d of sides) m.rod(.213+d*.02,.595,.416,.221+d*.022,.67,.422,.011,d===1?gold:ink);
   }
   if(id==='financial_advisor')badge(m,.222,.635,.419,.041,gold,6);
-  if(id==='bus_captain'||id==='civil_servant'||id==='grab_driver') badgeReel(m,.199,.665,shade);
+  if(id==='bus_captain'||id==='grab_driver') badgeReel(m,.199,.665,shade);
+  if(id==='civil_servant')badge(m,.237,.578,.407,.052,shade,6);
   if(id==='startup_founder'||id==='unemployed')
     m.tri([-.131,.805,.439],[.131,.805,.439],[0,.641,.463],0xe9a035);
   if(id==='karung_guni'){

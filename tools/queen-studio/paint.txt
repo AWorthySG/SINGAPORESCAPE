@@ -1,0 +1,8 @@
+xatlas>=0.0.9
+pybind11>=2.13
+ninja>=1.11
+rembg[cpu]>=2.0.58
+onnxruntime>=1.19
+lmdb
+yapf
+addict

@@ -4,7 +4,7 @@ import {fingers,welt,treads,laces} from './cobbler.js';
 import {fluted,pauldron} from './forge.js';
 import {faulds} from './armourDetail.js';
 import {drape} from './drape.js';
-import {closedHand} from './hands.js';
+import {mitten} from './hands.js';
 import {finish,piece,garment} from '../surfaces.js';
 import {bead,badge,pearl,ink,gold,leather,sides,tau,stroke,rigid} from './figure.js';
 import {inlay,crest,petal} from './etching.js';
@@ -270,7 +270,7 @@ function knits(m,p,d,rack){
   const main=polar?pearl:plate?p.shadow:p.c;
   if(rack||polar){
     fingers(m,d,p,main,plate,polar);
-  }else closedHand(m,d,main,p.c,true);
+  }else mitten(m,d,main,p.c,true);
   if(p.base==='raid_forge_grips'){
     for(let i=0;i<3;i++){
       const y=.136-i*.061;
