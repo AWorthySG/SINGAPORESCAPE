@@ -9,6 +9,8 @@ import { listPorts,portTable } from './ports.js';
 import { ROSTER } from '../preview-3d/classes.js';
 import { wardrobes } from '../preview-3d/models/wardrobe.js';
 import { AWAKENINGS } from '../data/awakenings.js';
+import { RESIDENTS } from '../data/consequences.js';
+import { MORAL_EVENTS } from '../data/moralEvents.js';
 import { NPCS } from '../data/npcs.js';
 import { ITEMS } from '../data/items.js';
 import { OBJECTS } from '../data/objects.js';
@@ -85,6 +87,21 @@ export function assemble(){
     const keywords=[d.habitat,d.zone,region,group,d.ability?.name,...(boss?bossAnatomy(id,d):[])].filter(Boolean).join(' ');
     add(section,id,d.name,place,d.examine,{def:d,keywords,level:d.level,portrait,reference,lineage,region});
   }
+  // These guests do not have permanent spawn rows. A portrait still
+  // uses the same id as the actor who greets you on the street.
+  const guest=(id,name,group,examine,zone='Singapore')=>{
+    const def={name,level:0,attackable:false,examine,zone};
+    add('people',id,name,group,examine,{def,region:'Singapore',level:0,keywords:zone});
+  };
+  for(const [id,d] of Object.entries(RESIDENTS))guest(id,d.name,'Neighbours',d.examine,d.region);
+  for(const d of MORAL_EVENTS)guest('moral_'+d.id,d.name,'Encounters',d.text,d.zone);
+  for(const [art,name] of [['life_auntie_kim','Auntie Mariam'],['villager','Iskandar'],
+    ['town_kampong_salma','Salma'],['rq_madam_tan','Madam Tan']]){
+    guest('homecoming_'+art,name,'Homecoming','A neighbour celebrating at the Monument.','Kampong Glam');
+  }
+  guest('event_merchant','Lost merchant','Encounters','A travelling merchant looking for the way home.');
+  guest('story_messenger','Messenger','Encounters','A runner with a letter for you.');
+  guest('town_guard','Town Guard','Encounters','A member of the town watch.');
   for(const [id,p] of Object.entries(PET_BY_ID)){
     if(!p?.npcId)continue;
     add('pet',id,p.name,'Companions',p.desc,{pal:p});

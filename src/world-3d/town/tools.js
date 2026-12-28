@@ -3,12 +3,16 @@ import { finish, surface } from '../../preview-3d/surfaces.js';
 import { flower, leaves } from '../../preview-3d/models/headwear.js';
 import {speciality} from './streetVendors.js';
 import {brassKey} from './counter.js';
+import { encounterProp } from './meeting.js';
 import { keepsake } from './keepsakes.js';
 import { guardWeapon } from './guard.js';
 
 const leaf=0x66b440,sky=0x2393c0,red=0xd63445,wood=0xc68647;
 export function tool(m,s) {
-  if(speciality(m,s)||keepsake(m,s))return;
+  if(s.trade==='lantern'){
+    m.group(0,-.313,0,0,()=>keepsake(m,s));return;
+  }
+  if(encounterProp(m,s)||speciality(m,s)||keepsake(m,s))return;
   const {trade:k,cloth:c,trim}=s;
   const stick=(a,b,col=leather,r=.027)=>m.rod(0,a,0,0,b,0,r,col,7);
   if (k==='greeting'||k==='fists'||k==='salute'||k==='blessing') return;

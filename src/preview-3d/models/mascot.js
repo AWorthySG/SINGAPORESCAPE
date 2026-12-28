@@ -179,6 +179,7 @@ export function mascot(m,hurt,brim,expression='smile',detail=0){
       line(m,lid,.0199,navy,sides);
     }
     if(asleep)m.ellipsoid(0,.929,.336,.028,.034,.014,navy,12,7);
+    else if(expression==='upset')line(m,[-2,-1,0,1,2].map(i=>[.033*i,.952-.009*i*i,.006]),.016,navy,sides);
     else smile(m,expression==='cheer',detail);
   });
 }

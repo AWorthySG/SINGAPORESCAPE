@@ -79,6 +79,23 @@ for (let i=0;i<flags.length;i++) {
 
 // Singapore residents. Group rows by district to keep local details together.
 const town=`
+arena_rival tricorn indigo sky blade sash
+life_pagoda_keeper songkok red honey lantern sash
+moral_lost_child sports sky honey smallPurse pack
+moral_hawker_change bun amber red notes apron
+moral_beaten_bandit kerchief coffee charcoal bandage belt
+moral_lost_wallet sun teal cream bag vest
+moral_temple_box grey cream ruby collection sash
+moral_smuggler beanie navy jade sealed belt
+moral_rival_stall ribbon ruby white salt apron
+moral_farmer_drought conical olive honey pail checks
+moral_old_fisherman beanie coffee sky castnet moustache
+moral_wounded_scout beret indigo sky aid pack
+homecoming_life_auntie_kim curls coral cream pot apron
+homecoming_villager songkok teal sun telescope sash
+homecoming_town_kampong_salma hood orchid cream cakes apron
+homecoming_rq_madam_tan grey red sun vase specs
+town_guard helm navy red spear belt
 banker bare coffee red key bow
 event_merchant conical sky honey scroll pack
 farmer conical sky white seeds vest
@@ -187,5 +204,6 @@ town_ubin_siew curls orchid cream tonic apron`;
 for (const line of town.trim().split('\n')) {
   const [id,cap,c,edge,prop,style]=line.split(' ');
   add(id,cap,c,edge,prop,null,style);
+  if(id==='arena_rival'||id==='town_guard')people.get(id).guard=true;
 }
 export function portrait(id) { return people.get(id); }

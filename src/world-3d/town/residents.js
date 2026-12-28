@@ -1,4 +1,4 @@
-import { slipper } from '../../preview-3d/models/mascot.js';
+import { mascot,slipper } from '../../preview-3d/models/mascot.js';
 import { fitJacket } from '../../preview-3d/models/fitMascot.js';
 import { drape } from '../../preview-3d/models/drape.js';
 import { mitten, workingHand } from '../../preview-3d/models/hands.js';
@@ -6,11 +6,13 @@ import { finish, surface } from '../../preview-3d/surfaces.js';
 import { badge, bead, gold, ink, leather, loop, pearl, rigid, sides, skin, smile } from '../../preview-3d/models/figure.js';
 import { specialCoat,trimCoat } from './marketDress.js';
 import { fit,finishing,foldedTowel } from './counter.js';
+import {meetingDress} from './meeting.js';
 import { trimmings } from './silkwork.js';
 import { localHead, villageDress } from './costume.js';
 import { portDress } from './portDress.js';
 import { fieldTrips } from './fieldTrips.js';
-import { lucky } from './lucky.js';
+import { scout } from './lanternScout.js';
+import { lucky, stray } from './lucky.js';
 import { worthling } from '../../preview-3d/models/company.js';
 import { shade } from '../creatures/shapes.js';
 import {portWork} from './streetWork.js';
@@ -182,12 +184,14 @@ function body(m,s,p) {
         });
       },.918,nod,-.021*step);
     }else{
-      smile(m,0,s.cap==='bare'?0:1);
+      const expression=s.id==='moral_temple_box'?'sleep':s.id==='moral_lost_child'?'upset':null;
+      if(expression)rigid(m,'visitor/'+expression,b=>mascot(b,false,1,expression,m.coarse),m.coarse);
+      else smile(m,0,s.cap==='bare'?0:1);
       rigid(m,'town/cap/'+s.id,b=>b.group(0,.01,0,0,()=>localHead(b,s)),m.coarse);
     }
     rigid(m,'town/'+s.id,b=>{
       outfit(b,s,guard);
-      if(!s.skin)trimmings(b,s);
+      if(!s.skin){trimmings(b,s);meetingDress(b,s);}
       if(s.skin){
         b.lathe([[.771,.264,.239,s.cloth,0,.032],[.797,.252,.224,s.cloth,0,.026],
           [.814,.212,.189,shade(s.cloth,.78),0,.026],[.841,.182,.167,s.trim,0,.033],
@@ -243,6 +247,7 @@ function body(m,s,p) {
       const staff=['staff','sword','key','whistle','bell','paddle','broom','stick','rod','pump','wrench','trowel','ladle','hammer','jade','telescope','lantern','lamp','spray','spatula','bird','lens','seedling','violin','bow','castnet','cable','bicycle','coral','stool'].includes(s.trade);
       const hand=[-(staff?.559:.503)+.163*hit,(perch?.81:s.trade==='bell'?.774:.605)+.047*step+.091*hit,(fat?.455:staff?.423:.342)+.327*hit];
       if(s.id==='shopkeeper'){hand[0]=-.532;hand[1]=.701;hand[2]=.405;}
+      if(s.trade==='lantern'){hand[0]=-.536;hand[1]=.777;hand[2]=.321;}
       if(s.id==='life_hiker'){hand[0]=-.494;hand[1]=.596;}
       const free=greeting?.slice()||(salute?[.376,1.16+wave*.328,.247]:[.458,.491-.071*step+.013*Math.sin(t*3.31),.163+.051*step]);
       if(!greeting&&s.id==='life_hiker')free.splice(0,3,.31,.506,.296);
@@ -269,15 +274,21 @@ function body(m,s,p) {
 const actors=new Map();
 export function townModel(id) {
   if(actors.has(id))return actors.get(id);
-  if(id==='life_lucky'||id==='aworthling'){
-    const dog=id==='life_lucky';
-    const actor={name:id,material:dog?finish.fur:finish.cloth,w:dog?1.123:1.03,h:dog?.876:1.643,draw:dog?lucky:worthling};
+  if(id==='life_pagoda_scout'){
+    const actor={name:id,w:1.257,h:1.255,draw:scout,material:finish.cloth};
+    actors.set(id,actor);return actor;
+  }
+  if(id==='life_lucky'||id==='moral_stray_dog'||id==='aworthling'||id==='moral_lost_aworthling'){
+    const dog=id==='life_lucky'||id==='moral_stray_dog';
+    const draw=id==='life_lucky'?lucky:dog?stray:id==='aworthling'?worthling:
+      (m,p)=>m.group(0,0,0,0,()=>worthling(m,{...p,lost:true}),.832);
+    const actor={name:id,material:dog?finish.fur:finish.cloth,w:dog?1.123:1.03,h:dog?.876:id==='aworthling'?1.643:1.366,draw};
     actors.set(id,actor);
     return actor;
   }
   const spec=portrait(id);
   if (!spec) return null;
-  const scale=spec.skin?features(spec.id).scale:1;
+  const scale=spec.skin?features(spec.id).scale:spec.id==='moral_lost_child'?.774:1;
   const tall=['plume','wizard','halo','straw','sunhat','conical'].includes(spec.cap);
   actors.set(id,{
     material:finish.cloth,draw:(m,p)=>scale===1?body(m,spec,p):m.group(0,0,0,0,()=>body(m,spec,p),scale),

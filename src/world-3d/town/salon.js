@@ -32,7 +32,7 @@ const style={
   town_changi_adeline:['knot',0x6e3242],town_kranji_nasreen:['braid',0x2f1d23],
   town_rift_idris:['tuft',espresso],town_rift_esme:['braid',0x502434],
   town_transit_daniel:['grey',gray],life_auntie_kim:['curls',0x1d2740],
-  moral_lost_child:['pair',0x442337],moral_hawker_change:['high',cocoa],
+  moral_hawker_change:['high',cocoa],
   moral_old_fisherman:['grey',gray],homecoming_rq_madam_tan:['bun',0x816472],
   homecoming_life_auntie_kim:['knot',0x262a42]
 };
@@ -132,6 +132,7 @@ function fringe(m,cut,c,hat,dir) {
 
 export function salon(m,s){
   const {id,cap,trim}=s;
+  if(id==='moral_lost_child')return;
   const request=style[id]||cuts[cap];
   if(!request)return;
   const [cut,c]=request;

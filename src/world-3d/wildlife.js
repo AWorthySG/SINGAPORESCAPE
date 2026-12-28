@@ -153,7 +153,12 @@ function paintedSpecies(def,id) {
   return paintedForms.get(art);
 }
 function sharedRig(n) {
-  const person=townModel(n.artId||n.npcId);
+  // Event people often borrow a 2D portrait. Resolve the actual actor
+  // first, except for spawns implemented as a generic villager carrying
+  // a specific service portrait (the travelling shop and the messenger).
+  const person=n.npcId==='villager'&&n.artId
+    ?townModel(n.artId)||townModel('villager')
+    :townModel(n.npcId)||(n.artId&&townModel(n.artId));
   if (person) return person;
   const visitor=n.artId||n.def.family||n.npcId;
   if(Object.hasOwn(islandSpecies,visitor)) return islandSpecies[visitor];

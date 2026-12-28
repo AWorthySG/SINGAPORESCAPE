@@ -1,5 +1,6 @@
 import { bead, badge, gold, gleam, ink, brass, leather, loop, pearl, sides, silver, steel } from '../../preview-3d/models/figure.js';
 import { leaves, flower } from '../../preview-3d/models/headwear.js';
+import { encounterProp } from './meeting.js';
 import { speciality } from './streetVendors.js';
 import { keepsake } from './keepsakes.js';
 import { shade } from '../creatures/shapes.js';
@@ -148,10 +149,10 @@ const boxes=new Set('box parcel beam timber bricks ingot chest stool toolbox'.sp
 const ware=new Set('wok coffee pot soup mee latex pots jar tea vase tiffin plates'.split(' '));
 export function carries(trade) {
   return food.has(trade)||boxes.has(trade)||ware.has(trade)||
-    ['rice','binoculars','jars','tonic','cloak','wheel','cloth','batik','abacus','lights','cub','calf','ledger','board','letter','map'].includes(trade);
+    ['smallPurse','bandage','notes','aid','sealed','collection','rice','binoculars','jars','tonic','cloak','wheel','cloth','batik','abacus','lights','cub','calf','ledger','board','letter','map'].includes(trade);
 }
 export function cargo(m,s) {
-  if(speciality(m,s)||keepsake(m,s))return;
+  if(encounterProp(m,s)||speciality(m,s)||keepsake(m,s))return;
   const {trade:k,cloth,trim}=s;
   if(s.id==='life_ah_huat'){
     m.ellipsoid(0,-.051,0,.317,.054,.22,silver,14,5);
