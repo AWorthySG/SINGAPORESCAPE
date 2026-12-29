@@ -5,42 +5,13 @@ import {contour,plate,marking,rosette as fleck} from './contour.js';
 import {vane,vaneTip} from './vanes.js';
 import { rig, pearl, bead, eyes, loop, shade, spike, sides,
   dark, gold, brass, ice, cream, pink, moss, red } from '../bosses/forms.js';
-import { terrapin, frog, gecko } from './river.js';
+import {terrapin} from './river.js';
+import {welder} from '../forms/welder.js';
+import {prospect} from '../forms/nugget.js';
 import { shellback } from './littoral.js';
 import { ray } from './reef.js';
 import {jets} from '../forms/straitsFlight.js';
 import { moth } from './insects.js';
-
-function harbour(m,p) {
-  const {key,c,t,k,hit,step}=p;
-  if (key==='my_tile_terrapin') return terrapin(m,p);
-  if (key==='id_pier_fiddler') return shellback(m,p);
-  if (key==='id_sekupang_ray') return ray(m,p);
-  if (key==='id_ore_butterfly') return moth(m,p);
-  if (key==='my_gold_frog') {
-    frog(m,p);
-    const hop=Math.max(0,step*.222)+.165*Math.sin(p.swing*3.142);
-    m.group(0,.269+.023*Math.sin(t*5)+hop,.141*hit,0,()=>{
-      for(let j=-2;j<=2;j++) {
-        bead(m,.091*j,.221-.019*j*j,-.139,.046,k);
-        spike(m,.091*j,.211-.019*j*j,-.146,.059,.137,j%2?gold:0xde6021,-.34,-.151*j);
-      }
-    },1,.08*hit);
-    return;
-  }
-  gecko(m,p);
-  const y=.211+.032*Math.cos(4*t),z=.314+hit*.224;
-  m.group(0,y+.296,z+.133,0,()=>{
-    m.group(0,-.06,-.097,0,()=>m.frustum(0,0,0,.224,.211,.052,brass,12),1,.599);
-    m.rod(-.152,0,0,.152,0,0,.026,brass,6);
-    for(const d of sides) {
-      m.ellipsoid(.098*d,.003,0,.086,.076,.053,dark,9,6);
-      loop(m,.098*d,.003,.036,.079,.067,.016,gold,10);
-      bead(m,.087*d,.024,.041,.022,ice);
-    }
-  },1,-.599+.582*hit);
-  for(let j=-1;j<=1;j++) for(const d of sides) bead(m,d*.118,y+.108,.135*j+.109*hit,.036,j?gold:shade(c,1.483));
-}
 
 // Fin posture is the mudskipper's tell. The puffer flares its spines on
 // the wind-up, then releases the pressure as it lunges.
@@ -210,16 +181,16 @@ function slug(m,p) {
 export const islandTides={
   my_danga_skipper:rig(riverFish,.963,.947,0x159e9d,0xff6623),
   my_porcelain_myna:rig(jets,1.414,1.229,0x30385b,0x376fde,cream),
-  my_tile_terrapin:rig(harbour,1.083,.856,0x648957,0x197775),
+  my_tile_terrapin:rig(terrapin,1.083,.856,0x648957,0x197775),
   my_jetty_roller:rig(jets,1.414,1.184,0x114399,0x2131ab,0x12b9d8),
   id_spark_slug:rig(slug,.884,.94,0x47355b,gold),
-  id_sekupang_ray:rig(harbour,1.427,.963,0x0b5e91,ice),
-  id_welder_gecko:rig(harbour,1.037,.772,0x169e97,gold),
-  id_pier_fiddler:rig(harbour,1.355,1.06,0xe83821,0xffbf4f),
+  id_sekupang_ray:rig(ray,1.427,.963,0x0b5e91,ice),
+  id_welder_gecko:rig(welder,1.037,.772,0x169e97,gold),
+  id_pier_fiddler:rig(shellback,1.355,1.06,0xe83821,0xffbf4f),
   id_bintan_lory:rig(jets,1.443,1.217,0xe52237,0x53be37,0xe73e22),
   id_reef_puffer:rig(riverFish,1.016,1.024,0xed4439,0x1f6597),
   id_siak_whiskers:rig(riverFish,1.031,.952,0x718cb7,0xfac94c),
-  my_gold_frog:rig(harbour,1.062,.907,0xffb317,0xfff6a2),
+  my_gold_frog:rig(prospect,1.062,.907,0xffb317,0xfff6a2),
   id_pitcher_maw:rig(maw,1.083,1.238,0xca1841,0xffb432),
-  id_ore_butterfly:rig(harbour,1.317,1.327,0x126cc3,0xef6b23),
+  id_ore_butterfly:rig(moth,1.317,1.327,0x126cc3,0xef6b23),
 };
