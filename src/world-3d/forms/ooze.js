@@ -57,9 +57,24 @@ export function pads(m,p,edge,body,mode){
   for(const d of sides){
     const a=d*(mode%2?1.512:2.05);
     const u=[.044,.136,.117,.255,.121,.227][mode];
-    const start=edge(a,body*(mode===1?.416:.682),-.032);
+    const start=edge(a,body*(mode===1?.416:mode===3&&field?.854:.682),-.032);
     const h=u+.062*d+.042*Math.cos(p.t*3.69+d),l=field?.242:.169;
     m.group(...start,a,()=>{
+      if(mode===3&&field){
+        // An open pitcher on a fishing-line tendril. Its lid flicks on
+        // recoil, but the lower socket always rides the bouncing bell.
+        const b=h+.057*d,stalk=0x277340;
+        m.curve([[0,0,0,.048,k],[-.097,b*.719,l*.53,.027,stalk],
+          [.063,b,l,.017,0x8ac234],[.078,b-.091,l+.089,.021,stalk]],7);
+        m.group(.078,b-.049,l+.073,1.076*d,()=>{
+          m.lathe([[-.096,0,0,stalk],[-.064,.067,.067,0x7eac22],[.047,.082,.104,k],
+            [.114,.071,.085,0xff7d47],[.154,.109,.12,0xf36142],[.168,.099,.105,0xffc36e],
+            [.12,.066,.073,0x852246],[.069,0,0,0x361436]],11,true,true);
+          m.group(0,.147,-.097,0,()=>blade(m,.194,.106,.266,0xf16836,.016,true),
+            1,-1.213+.38*p.hit+.12*Math.sin(p.t*4.61+d));
+        },d>0?1.192:.862,.081,-.31*d);
+        return;
+      }
       m.curve([[0,0,0,.048,k],[-.042,h*.617,l*.441,.026,k],
         [.013,h,l,.013,0x9cad30]],7);
       m.group(.013,h,l,0,()=>blade(m,l,.098,.415,0x74ad2b,.024,true),1,-.216);

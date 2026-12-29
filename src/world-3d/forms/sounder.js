@@ -16,6 +16,11 @@ const local={
   young:[1.222,-.271,.107,-.066,.039],
   wild:[.863,-.076,-.212,.014,.127],
   feral:[.94,.47,-.083,.042,-.06],
+  elder:[.951,-.264,.171,.073,-.089],
+  dire:[.895,.023,-.097,-.054,.082],
+  mythic:[.89,.248,.174,.128,-.096],
+  celestial:[.84,-.321,-.269,.042,-.045],
+  divine:[1.015,-.144,.212,.069,-.117],
   primordial:[.771,-.284,-.204,.056,.084],
   eternal:[.834,.261,.172,-.051,.057],
 };
@@ -23,6 +28,9 @@ const field={
   young:[1.287,1.13,-.268,.179,-.088],
   wild:[1.206,.704,.249,-.099,.047],
   feral:[.953,-.269,.319,-.114,.092],
+  elder:[1.261,.722,-.168,-.046,.034],
+  dire:[.921,-.408,.278,.078,-.114],
+  celestial:[1.244,.271,.226,-.082,.051],
   primordial:[1.026,.616,.281,-.129,-.096],
   eternal:[.923,.432,-.387,.147,-.111],
   mythic:[1.031,.167,-.207,-.088,-.069],
@@ -31,7 +39,7 @@ const field={
 export function carriageFor(p){
   const {stage,habitat}=p.form||{};
   const [height,stance,headSize,tilt]=carriage[stage]||[.486,.164,1,0];
-  const [ear,fold,turn,lean,plant]=(habitat?field:local)[stage]||[];
+  const [ear,fold,turn,lean,plant]=(habitat?field:local)[stage]||(habitat?[1.12,.344,.242,-.114,.03]:[]);
   return {ear,fold,turn,lean,plant,height:height+(habitat?.03:0),stance:stance+(habitat?.018:0),
     headSize,tilt:tilt-(habitat?.042:0),armour:stage==='primordial'||stage==='mythic'};
 }
@@ -56,7 +64,7 @@ export function mantle(m,p,skin,c){
         plate(m,skin,z,1.064*d,.087,.336,shade(c,.843),.087);
       }
       const u=i/(long?6:ancient?5:3),h=(1-u*.531)*(long?.344:bright?.324:ancient?.166:anger?.274:.212);
-      const w=d*(rose?.237:bright?.24:ancient?habitat?.306:.193:brush?.056:.106);
+      const w=d*(habitat&&stage==='dire'?.277:rose?.237:bright?.24:ancient?habitat?.306:.193:brush?.056:.106);
       if(brush||long||bright){
         const wild=stage==='wild',length=wild?.224:long?.327:.266;
         const colour=bright?gold:long?0xffd892:shade(c,1.219);
@@ -105,8 +113,19 @@ export function jaw(m,p,c){
   if(strong||old||high)surface(m,finish.horn,()=>{
     for(const d of sides){
       const h=stage==='primordial'&&habitat?.45:old?.137:stage==='feral'?.188:stage==='divine'?.568:high?.411:.293;
-      const x=d*(old?.379:stage==='celestial'?.314:habitat?stage==='eternal'?.473:.356:.327);
+      const x=d*(old?(habitat?.362:.379):stage==='celestial'?.314:habitat?stage==='eternal'?.473:.356:.327);
       const tone=high?gold:0xe1bb91;
+      if(habitat&&(old||stage==='dire')){
+        // In the valley the outer tusks of an elder curl back to the
+        // cheeks. A dire boar wears long, forward-pointing cutters.
+        const ivory=old?0xffda8f:0xc79a61;
+        m.sweep([[d*.123,-.164,.146,.053,c],[d*.247,-.161,.231,.06,tone],
+          [d*.333,-.123,.322,.052,ivory],[d*(old?.417:.394),old?-.03:-.106,.423,.046,0xffe9ba],
+          [d*(old?.438:.421),old?.087:-.072,old?.394:.559,.032,pearl],
+          [d*(old?.391:.413),old?.164:.046,old?.296:.641,.017,pearl],
+          [d*(old?.302:.374),old?.166:.104,old?.218:.686,.001,pearl]],10,true);
+        continue;
+      }
       m.curve([[d*.113,-.146,.168,.052,shade(c,.611)],
         [d*.221,-.171,.231,.051,tone],[x,-.131+h*.191,.251,.041,0xffe2a2],
         [x*1.144,-.129+h*.613,.296,.026,pearl],

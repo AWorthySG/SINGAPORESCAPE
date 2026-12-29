@@ -93,6 +93,12 @@ function briar(m,p){
     [side*-.109,-.283,-.112,.143,k],[side*-.266,-.374,-.199,.115,blue],
     [side*-.391,-.323,-.267,.082,c],[side*-.414,-.193,-.303,.036,k],
     [side*-.32,-.166,-.337,0,ice]];
+  if(bright)for(let i=3;i<path.length;i++){
+    const t=(i-2)/6;
+    path[i][0]-=.167*side*t;
+    path[i][1]+=(habitat?.339:-.103)*t*t;
+    path[i][2]-=.21*t;
+  }
   if(sapling){
     // Open up a hooked root in place of the seedling's tight curl.
     for(let i=3;i<path.length;i++){
@@ -167,6 +173,22 @@ function briar(m,p){
       if(i%2===0)leaf(m,x,y,z,a+wind,.155*fan,i%3?0x9aba31:grass,.487,.423);
     }
     m.curve(garland,6);
+    if(bright){
+      // Broad leaves cradle the seed heads. The elder in the field has
+      // one tall spray on the outside of the leading curl.
+      for(const d of sides){
+        const x=d*(habitat?.271:.162),h=habitat?.369+.151*d:.259;
+        m.curve([[d*.114,.097,.014,.031,grass],[x*.862,.211,-.101,.024,grass],
+          [x,h-.057,-.152,.016,grass],[x+.078*d,h,-.117,.01,grass]],7);
+        m.group(x+.078*d,h,-.117,.498*d,()=>undyed(m,()=>{
+          blossom(m,0,0,0,habitat?.153:.122,habitat?0xffaca8:0xffeaa3,gold);
+        }),1,.881,-d*.252);
+        for(let i=0;i<3;i++){
+          vaneTip(m,[x*.862,.206,-.091],[x+.014*d,.241-.033*i,-.162],
+            [x+d*(.178-.041*i),h-.107*i,-.332],[.063*d,.021,.026],i%2?grass:0x98d136,0x538333);
+        }
+      }
+    }
     if(bright||habitat)m.group(.109,.108,.154,0,()=>blossom(m,0,0,0,.082,pearl),1,.864);
   },1,-.099+.117*p.hit,.067*p.step);
 }
@@ -214,6 +236,18 @@ function shadeSpirit(m,p){
   });
   m.group(0,.147,.05,0,()=>{
     mantle(m,p,c,k,{tip,veil:rank===10});
+    if(rank===11)for(const d of sides){
+      for(let i=0;i<4;i++){
+        const l=i*.119;
+        const h=habitat?.467-.081*i:.34+.054*(3-i);
+        const w=d*(.122+l);
+        vaneTip(m,[.049*d,.109,-.036],[w*.668,.316-.064*i,-.176],
+          [w*(habitat?1.39:1.08),h+.173-.046*i,-.28-.019*p.hit],
+          [d*.072,.033,.016],i%2?ink:k,gleam);
+        m.curve([[.062*d,.157,-.013,.015,k],[w*.668,.304-.064*i,-.167,.021,c],
+          [w*(habitat?1.39:1.08),h+.159-.046*i,-.272-.019*p.hit,.003,gleam]],5);
+      }
+    }
     m.lathe([[-.238,0,0,ink],[-.209,.122,.103,ink,.027],[-.121,.207,.181,ink,.027],
       [.005,.222,.197,0x160f26,.028],[.162,.164,.141,ink,.014],
       [.215,.08,.085,ink],[.219,0,0,ink]],18,true);
