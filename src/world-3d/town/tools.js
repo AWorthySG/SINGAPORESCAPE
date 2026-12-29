@@ -1,5 +1,5 @@
 import { bead, badge, gold, gleam, ink, brass, leather, loop, pearl, silver, steel, sides, stroke } from '../../preview-3d/models/figure.js';
-import { finish, surface } from '../../preview-3d/surfaces.js';
+import { bristle, finish, surface } from '../../preview-3d/surfaces.js';
 import { flower, leaves } from '../../preview-3d/models/headwear.js';
 import {speciality} from './streetVendors.js';
 import {brassKey} from './counter.js';
@@ -222,8 +222,25 @@ export function tool(m,s) {
     leaves(m,0,.09,0,1.19);
     if (k==='coral') flower(m,0,.23,.027,.084,red);
   } else if (k==='bow') {
-    stroke(m,[[0,-.412,0],[0,-.263,.093],[0,0,.071],[0,.25,.105],[0,.457,0]],.031,leather);
-    stick(-.412,.457,whiteThread,.007);
+    // Centre the grip on the palm and turn the bow out so the line
+    // between the string notches is clear of the stave and the thumb.
+    m.group(0,0,0,-1.03,()=>{
+      surface(m,finish.wood,()=>{
+        for(const d of sides)m.curve([
+          [0,d*.059,0,.028,0x663428],[0,d*.111,.024,.033,0x804123],
+          [0,d*.218,.013,.028,0xc5813b],[0,d*.349,-.062,.022,0xa96029],
+          [0,d*.444,-.184,.016,0x623625],[0,d*.503,-.201,.014,brass],
+          [0,d*.539,-.184,.005,0xffde9d]],m.coarse?6:9);
+      });
+      surface(m,finish.leather,()=>m.rod(0,-.11,0,0,.11,0,.033,leather,9));
+      surface(m,finish.metal,()=>{
+        for(const d of sides){
+          m.rod(0,d*.087,.011,0,d*.111,.023,.037,gold,10);
+          bead(m,0,.481*d,-.198,.021,brass);
+        }
+      });
+      surface(m,bristle,()=>m.rod(0,-.481,-.198,0,.481,-.198,.0055,whiteThread,5));
+    });
   } else if (k==='bird') {
     m.rod(-.115,.005,0,.138,.003,0,.029,wood,7);
     for (const d of sides){

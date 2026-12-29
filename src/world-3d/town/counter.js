@@ -12,7 +12,7 @@ function vest(m){
     const f=Math.max(0,Math.cos(a));
     const slit=.09*Math.max(0,1-4.4*Math.sqrt(2-2*Math.cos(a)));
     const y=.28+slit+v*(.517-.124*f**7-slit);
-    const r=.363+.096*v+.032*Math.sin(v*Math.PI)+z;
+    const r=.318+.141*v+.054*Math.sin(v*Math.PI)+z;
     return [r*Math.sin(a),y,r*.935*Math.cos(a)];
   };
   sheet(m,(u,v)=>fabric(tau*u,v),m.coarse?24:56,10,(u,v)=>tint(velvet,.837+.284*v+.066*Math.sin(7*tau*u)));
@@ -49,6 +49,15 @@ function vest(m){
       m.block(0,0,0,.093,.067,.016,brass,.006);
       m.box(0,0,.01,.071,.044,.009,velvet);
       m.rod(0,-.025,.019,0,.026,.019,.007,gold,6);
+    });
+    // A fob chain drapes between the top button and the welt pocket.
+    // Trace the actual vest surface so the chain stays on the velvet.
+    const chain=t=>fabric(.011+.706*t,.646-.185*t-.129*Math.sin(Math.PI*t),.037);
+    piping(m,chain,m.coarse?7:17,.0085,brass,5);
+    if(!m.coarse)for(let j=1;j<=13;j++)bead(m,...chain(j/14),.0095,j%2?gold:gleam);
+    m.group(...chain(1),.704,()=>{
+      m.rod(0,0,0,0,0,.009,.027,brass,10);
+      bead(m,0,0,.014,.016,gold);
     });
     for(const v of [.32,.645])m.group(...fabric(0,v,.02),0,()=>{
       m.rod(0,0,0,0,0,.019,.046,brass,14);
@@ -95,4 +104,10 @@ export function foldedTowel(m){
   m.curve([[-.064,-.16,.048,.058,cream],[-.066,-.028,.062,.065,0xfff9ee],
     [-.043,.084,.041,.078,cream],[.026,.101,-.018,.066,pearl],[.082,-.093,-.053,.046,cream]],9);
   m.ellipsoid(-.064,-.154,.057,.059,.023,.058,pearl,8,4);
+  // Woven borders follow the slight twist of the loose end.
+  for(const y of [-.127,-.097]){
+    const z=.048+.106*(y+.16);
+    m.lathe([[y-.009,.062,.062,0x833231,z,0,-.065],[y-.005,.063,.063,red,z,0,-.065],
+      [y+.006,.064,.064,0xe95b49,z+.001,0,-.065],[y+.009,.061,.061,cream,z+.001,0,-.065]],12,true);
+  }
 }

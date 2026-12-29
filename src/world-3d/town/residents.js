@@ -95,9 +95,9 @@ function body(m,s,p) {
       m.group(x,.088+k,z,d*.119,()=>rigid(m,'soles/mascot',slipper),1,-.258*lift*step*d);
       continue;
     }
-    m.sweep([[.137*d,.39,-.015,.119,ink],[.145*d,.318,.021+.24*z,.108,ink],
+    surface(m,finish.cloth,()=>m.sweep([[.137*d,.39,-.015,.119,ink],[.145*d,.318,.021+.24*z,.108,ink],
       [.153*d,.241+k*.72,bend+z*.57,.093,guard?ink:0x40354b],
-      [x,.193+k,z+.029,.086,ink],[x,.091+k,z-.026,.073]],m.coarse?7:12,true);
+      [x,.193+k,z+.029,.086,ink],[x,.091+k,z-.026,.073]],m.coarse?7:12,true));
     if(s.port||boots){
       m.group(x,.087+k,z,d*.119,()=>shoes(m,s,boots||undefined),boots?1.065:1,-.258*lift*step*d);
       continue;
@@ -138,6 +138,16 @@ function body(m,s,p) {
       if(!s.port){meetingDress(b,s);luggage(b,s);}
       drape(b,0,!s.port?'hero':guard?'plate':s.extra==='apron'||s.extra==='brocade'?'gown':'tunic');
       if(!s.port)fitJacket(b);
+      // Tuck the trousers under the jacket. The fabric must follow the
+      // body as the legs step apart, including when a guard lunges.
+      if(!cloak&&(s.port||boots||guard)){
+        const wool=guard?0x31304c:0x513548;
+        surface(b,finish.cloth,()=>b.lathe([
+          [.114,0,0,ink],[.131,.142,.133,ink],[.163,.195,.181,shade(wool,.72)],
+          [.204,.231,.217,wool],[.238,.253,.236,shade(wool,.85)],
+          [.279,.274,.256,shade(wool,.61)],[.326,.295,.27,ink]
+        ],m.coarse?12:20,true,true));
+      }
     },m.coarse);
     if(cloak&&s.id!=='life_hiker'){
       // Hang the mantle from the collar. Motion lags behind the body,
@@ -173,9 +183,22 @@ function body(m,s,p) {
       const sleeve=s.extra==='apron'||s.extra==='bow'||s.id==='hawker'?skin:street?cloth:trim;
       const fore=guard?leather:sleeve;
       const cuff=(t,r,c)=>[...hand.map((v,i)=>t*v+(1-t)*elbow[i]),r,c];
-      m.sweep([[...elbow,.083,fore],cuff(.25,.09,fore),cuff(.52,.075,fore),
-        cuff(.59,.082,guard?gold:street?trim:shade(sleeve,1.127)),cuff(.675,.082,fore),
-        cuff(.79,.067,fore),[...hand,.063]],m.coarse?7:11);
+      if(guard){
+        // The vambrace and both bands ride with the same elbow bend.
+        const n=m.coarse?7:12;
+        surface(m,finish.leather,()=>m.sweep([[...elbow,.08,ink],cuff(.105,.097,0x472737),
+          cuff(.237,.099,leather),cuff(.414,.089,0x844731),cuff(.629,.08,leather),
+          cuff(.819,.069,0x472737),[...hand,.061,ink]],n));
+        surface(m,finish.metal,()=>{
+          for(const [t,r] of [[.193,.104],[.681,.085]]){
+            m.sweep([cuff(t-.061,r-.006,0x74422d),cuff(t-.036,r,gold),
+              cuff(t+.022,r,0xffe59c),cuff(t+.053,r-.004,0x915727)],n);
+          }
+        });
+      }else surface(m,sleeve===skin?finish.skin:finish.cloth,()=>m.sweep([
+        [...elbow,.083,fore],cuff(.25,.09,fore),cuff(.52,.075,fore),
+        cuff(.59,.082,street?trim:shade(sleeve,1.127)),cuff(.675,.082,fore),
+        cuff(.79,.067,fore),[...hand,.063]],m.coarse?7:11));
       workingHand(m,d,hand,elbow,skin,open,mitten);
     };
     if(bike){
@@ -206,7 +229,7 @@ function body(m,s,p) {
       const hand=[-(staff?.559:.503)+.163*hit,(perch?.81:s.trade==='bell'?.774:.605)+.047*step+.091*hit,(s.port?(staff?.423:.342):.455)+.327*hit];
       if(s.id==='shopkeeper'){hand[0]=-.532;hand[1]=.701;hand[2]=.405;}
       if(s.trade==='lantern'){hand[0]=-.536;hand[1]=.777;hand[2]=.321;}
-      if(s.id==='life_hiker'){hand[0]=-.494;hand[1]=.596;}
+      if(s.id==='life_hiker'){hand[0]=-.532;hand[1]=.568;hand[2]=.38;}
       const free=greeting?.slice()||(salute?[.376,1.16+wave*.328,.247]:[.458,.491-.071*step+.013*Math.sin(t*3.31),.163+.051*step]);
       if(!greeting&&s.id==='life_hiker')free.splice(0,3,.448,.553-.037*step,.423);
       if(!greeting&&s.id==='light_priestess'){
@@ -224,7 +247,7 @@ function body(m,s,p) {
       arm(-side,free,s.id!=='life_hiker'&&(!!greeting||salute));
       if(s.id==='life_hiker')m.group(...free,.073,()=>rigid(m,'prop/hiker/flask',waterFlask,m.coarse),1,-.079,-.071);
       if(s.id==='hawker')m.group(...free,.26,()=>rigid(m,'prop/hawker/towel',foldedTowel),1.25);
-      m.group(...hand,.073+.563*hit,()=>rigid(m,'prop/'+s.id,b=>s.id==='town_transit_arun'?meal(b):tool(b,s),m.coarse),perch?1.327:s.trade==='violin'?1.436:staff?1.19:1.061,.136*step+1.211*hit,staff?.144:-.073);
+      m.group(...hand,.073+.563*hit,()=>rigid(m,'prop/'+s.id,b=>s.id==='town_transit_arun'?meal(b):tool(b,s),m.coarse),perch?1.327:s.trade==='violin'?1.436:staff?1.19:1.061,.136*step+1.211*hit,s.id==='life_hiker'?-.169:staff?.144:-.073);
     }
   },1,(guard?.145*pose.hit-.053*pose.pull:.136*hit)-.137*hurt+accent*.027+(load?-.047:.047*walk),
     calling?.071:talk&&p.gesture==='ask'?-.062*accent:.041*step);
