@@ -10,26 +10,31 @@ export function headTie(m,id) {
   const low=chef?0x941328:0x801328, main=boxer?0xda2546:0xd8172c, lip=chef?0xff8567:0xff5948;
   const band=(u,v,add=0)=>{
     const a=tau*u,c=Math.cos(a),s=Math.sin(a);
-    const fold=.008*Math.sin(v*8+d*s*2)+.004*Math.cos(a*5+v*3);
-    const rise=.041*c+.022*s*d+.013*Math.sin(3*a+.2);
-    const r=.378-.041*v+fold+add;
-    return [s*r,1.254+rise+(.111+.016*s)*v,c*(r*.94+.008)];
+    // The costume group is 24 mm above the face. Cut the inner band
+    // on the crown ellipse, including at the lowest point of the knot.
+    const rise=.016*c+.031*s*d+.012*Math.sin(3*a+.2);
+    const y=1.262+rise+(.112+.009*s)*v;
+    const fold=.006*Math.sin(v*11+d*s*2)+.003*Math.cos(a*5+v*3);
+    const head=Math.sqrt(1-((y+.024-.973)/.523)**2);
+    const seam=.022+fold+.007*Math.sin(Math.PI*v)+add;
+    return [s*(.371*head+seam),y,c*(.343*head+seam)];
   };
-  sheet(m,band,36,6,(u,v)=>v===0?low:v<.24?tint(main,.8):v>.86?lip:main);
+  sheet(m,band,44,8,(u,v)=>v===0?low:v<.24?tint(main,.8):v>.91?lip:
+    tint(main,1+.116*Math.sin(v*11+d*Math.sin(tau*u)*2)));
   for(const edge of [0,1]){
-    sheet(m,(u,v)=>band(u,edge,-.078*v),36,1,low);
-    piping(m,u=>band(u,edge,.003),36,.006,edge?lip:low,5);
+    sheet(m,(u,v)=>band(u,edge,-.044*v),44,1,low);
+    piping(m,u=>band(u,edge,.003),44,.005,edge?lip:low,5);
   }
-  piping(m,u=>band(u,.29+.16*Math.sin(u*tau*2.1),.002),36,.003,0xfb4742,5);
-  m.group(d*.347,1.314,.057,d*.36,()=>{
+  piping(m,u=>band(u,.285+.102*Math.sin(u*tau*2),.001),44,.0037,0xe43332,5);
+  m.group(d*.282,1.314,.057,d*.36,()=>{
     for(const side of sides){
       const fall=side===-1, length=(fall?.23:.209)*(chef?.65:1);
       const fold=(u,v,off=0)=>{
         const t=v*2-1;
-        const fan=(.032+.064*u)*(chef?.761:1);
-        const end=fall?(.064*Math.cos(Math.PI*t*.7)-.12):-.041*t*t;
+        const fan=(.039+.069*u)*(chef?.761:1);
+        const end=fall?(.042*Math.cos(Math.PI*t*.7)-.145):-.053*t*t;
         return [d*(u*length+.037*Math.sin(Math.PI*u)+end*u*u*u)+d*side*t*fan*.38,
-          side*u*(fall?.238:.151)+t*fan+.051*Math.sin(Math.PI*u),
+          side*u*(fall?.276:.083)+t*fan+.064*Math.sin(Math.PI*u),
           -.045+(.066*t*t-.015)*(.41+.59*u)-.029*u+.028*Math.sin(u*4+t)+off];
       };
       sheet(m,fold,9,6,(u,v)=>v===0||v===1?low:v>.68?lip:main);

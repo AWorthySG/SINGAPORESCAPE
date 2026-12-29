@@ -1,4 +1,5 @@
 import { sheet,piping as welting,tint } from '../modelling.js';
+import {finish,surface} from '../surfaces.js';
 import {faulds} from './armourDetail.js';
 import {bead,gold,brass,gleam,ink,leather,pearl,sides,silver,steel,stroke} from './figure.js';
 
@@ -104,20 +105,61 @@ function redCuirass(m,shade,cloth) {
     welting(m,t=>form(t,v),28,.014,ink);
     welting(m,t=>form(t,v,.013),28,.008,v?silver:0xec6e45);
   }
+  // The small steel pauldrons in the painting fold around the shoulder.
+  // They attach to leather tongues and overlap a sliding lower plate.
   for(const d of sides){
-    m.group(.319*d,.69,.333,d*.719,()=>{
-      const pad=(u,v)=>{
-        const a=u*Math.PI*2, w=1-v;
-        return [w*(.144*Math.sin(a)+.027*(1-Math.cos(a))*d),.142*w*Math.cos(a),
-          .024+.083*Math.sqrt(1-w*w)-.014*w*d*Math.sin(a)];
-      };
-      sheet(m,pad,24,6,(_,v)=>v<.17?steel:silver);
-      sheet(m,(u,v)=>{const [x,y,z]=pad(u,0);return [x,y,z-.089*v]},24,1,ink);
-      welting(m,u=>pad(u,0),24,.011,0x453451);
-      studs(m,-.021*d,-.008,.101,.028,0x8ba1ba,ink);
-    },1,0,d*.679);
+    surface(m,finish.leather,()=>{
+      const strap=(u,v)=>form(.5+d*(.201+.084*u-.055*v),.292+.674*v,.012);
+      sheet(m,strap,4,11,(u,v)=>u===0||u===1?0x341e28:v<.2?0x763523:0x994528,d<0);
+      for(const u of [.1,.9])welting(m,v=>strap(u,v),10,.004,0xd7814e);
+      m.group(...strap(.5,.185),.492*d,()=>studs(m,0,0,.006,.019,gold));
+    });
+    m.group(.347*d,.699,.23,d*.726,()=>{
+      for(let j=0;j<2;j++){
+        const panel=(u,v,h=0)=>{
+          const a=-.74+u*2.17,crest=Math.sin(Math.PI*u);
+          const x=.233*Math.sin(a),y=.072+.121*v-.103*(1-j)-.071*(1-v)*crest;
+          const z=.196*Math.cos(a)-.041*v*v+.026*crest+.023*j+h;
+          return [d*x,y-.029*u-.061*(v-.44)*(v-.44)-.022,z];
+        };
+        const edge=(u,v,h=0)=>panel(u,v,h);
+        sheet(m,panel,16,5,(u,v)=>v===0||u===1?0x394563:tint(j?0xadbcd7:0x7191b9,.925+.136*v+.052*Math.cos(11*u)),d<0);
+        for(const v of [0,1])sheet(m,(u,w)=>panel(u,v,-w*.033),16,1,0x343553);
+        for(const u of [0,1])sheet(m,(v,w)=>panel(u,v,-w*.033),5,1,0x343553);
+        welting(m,u=>edge(u,.01,.004),16,.011,0x262237);
+        welting(m,u=>edge(u,.115,.005),16,.0075,j?0xe4eef7:0xb1c6dc);
+        welting(m,v=>edge(.019,v,.003),7,.007,steel);
+        if(j){
+          // A rolled cap closes the front edge over the existing spaulder.
+          sheet(m,(u,v)=>{
+            const [x,y,z]=panel(u,1);
+            return [x*(1-.18*v),y+.026*Math.sin(v*3.38)-.071*v,z-v*.245];
+          },16,5,(u,v)=>v>.8?0x2c3351:tint(silver,1-.293*v),d<0);
+          welting(m,u=>panel(u,.985,.002),16,.007,silver);
+        }
+        for(const u of j?[.17,.715]:[.52]){
+          m.group(...panel(u,.422,.004),d*(u*2.17-.74),()=>studs(m,0,0,0,.021,0xacc9df,0x3d4666));
+        }
+      }
+    },.9,-.079,d*-.087);
+    // Two ridges and a tucked waist follow the breastplate all the
+    // way around the belly. Leave the two gold fasteners clear.
+    for(const slide of [0,.029])welting(m,v=>form(.5+d*(slide+.249-.196*v+.031*Math.sin(v*3.14)),
+      .121+.688*v,.006),15,slide?.0037:.007,slide?0xf36a4b:0x832130);
+    const guard=(u,v)=>form(.5+d*(.008+.377*u),.061+.114*v+.047*Math.sin(u*3),.009+.013*(1-v));
+    sheet(m,guard,15,3,(u,v)=>v===0?0x561126:tint(0x9e1426,.83+.2*v),d<0);
+    welting(m,u=>guard(u,.214),15,.0044,0xeaa54e);
   }
-  for(const v of [.342,.703])studs(m,...form(.5,v,.012),.048,gold,0x691a16);
+  for(const v of [.342,.703]){
+    const [x,y,z]=form(.5,v,.009);
+    m.group(x,y,z,0,()=>{
+      m.rod(0,0,-.018,0,0,.012,.061,0x571631,14);
+      m.rod(0,0,.004,0,0,.023,.052,0xb67027,14);
+      m.ellipsoid(0,0,.021,.044,.046,.016,gold,14,6);
+      m.rod(0,-.005,.037,0,-.005,.041,.012,0x9c421e,8);
+      m.ellipsoid(-.015,.014,.035,.012,.006,.003,gleam,6,4);
+    },.884,-.16);
+  }
 }
 
 function cuirass(m,id,[shade,cloth,edge]) {

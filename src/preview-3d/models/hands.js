@@ -1,25 +1,43 @@
 import {enamel, finish, surface} from '../surfaces.js';
+import { tint } from '../modelling.js';
 
-// A soft rounded fist with one thumb. Keep the palm centred at the tool
-// socket and curl the thumb around the handle, even when the wrist turns.
-// Human residents and creatures use the fingered hand below.
+// The A-Worthling's hands have one joined cushion of fingers. The outer
+// edge of that cushion takes the weight. Taper the inside under the thumb
+// so the grip still reads when looking straight along the forearm.
 export function mitten(m,d,c,light=c,glove=false,open=false){
   surface(m,glove?finish.leather:enamel.ivory,()=>{
-    const fill=glove?c:0xffdfae,top=glove?light:0xfff4da;
-    const stretch=open?1.21:1;
-    m.lathe([[-.108*stretch,0,0,fill,.009],
-      [-.101*stretch,.044,.041,fill,.011],[-.078*stretch,.077,.074,c,.009],
-      [-.046,.1,.092,top,.007],[-.008,.106,.101,top,.004],
-      [.036,.098,.094,top,0],[.065,.084,.079,c,-.006],
-      [.087,.065,.06,fill,-.009],[.098,0,0,fill,-.011]],16,true,true);
+    const palm=glove?c:0xffe3b4,top=glove?light:0xfff3d9;
+    const warm=glove?tint(c,.69):0xf4b278;
+    const edge=glove?tint(c,.53):0xe3996b;
+    const ext=open?1.236:1;
+    m.lathe([[-.109*ext,0,0,palm,.012,0,.013*d],
+      [-.105*ext,.042,.036,palm,.013,0,.013*d],
+      [-.091*ext,.073,.062,top,.014,0,.01*d],
+      [-.067*ext,.096,.079,top,.011,0,.007*d],
+      [-.036,.105,.094,top,0,0,.003*d],
+      [.006,.102,.092,palm,-.004],
+      [.036,.094,.086,palm,-.008],[.057,.078,.074,warm,-.011],
+      [.079,.067,.066,edge,-.009],[.103,.061,.056,palm,-.007],
+      [.112,0,0,palm,-.003]],m.coarse?10:16,true,true);
     if(m.coarse===2)return;
-    const curl=open?.051:.003;
-    m.sweep([[-.046*d,.031,.018,.039,fill],[-.069*d,.027,.037,.048,c],
-      [-(.082+curl*.46)*d,.012,.055,.043,top],[-(.079+curl)*d,-.008,.067,.036,top],
-      [-(.069+curl)*d,-.024,.073,.025,c],[-(.061+curl)*d,-.033,.077,.001,fill]],10,true);
-    if(glove){
-      for(const s of [-1,1])m.sweep([[s*.022,.06,-.079,.003,light],
-        [s*.025,.024,-.095,.004],[s*.025,-.012,-.097,.004],[s*.023,-.056,-.084,.001]],5);
+    const spread=open?.054:0;
+    // The thumb leaves the wrist and returns over the curled fingers.
+    const finger=(x,y,z,r,colour)=>[-d*x,y,z,r,colour];
+    m.sweep([finger(.033,.06,.016,.027,warm),finger(.069,.04,.026,.048,palm),
+      finger(.094+.39*spread,.019,.042,.046,top),finger(.102+.632*spread,-.005,.061,.041,top),
+      finger(.093+spread,-.033,.073,.036,palm),finger(.078+1.35*spread,-.047,.077,.027,palm),
+      finger(.068+1.51*spread,-.052,.074,.015,warm),finger(.064+1.566*spread,-.054,.073,0,edge)],10,true);
+    if(m.coarse)return;
+    for(const k of [-1,1]){
+      const x=k*.03*d;
+      // Two soft creases turn around the knuckle. Short, tapered ends
+      // keep the fingers joined when the open palm is foreshortened.
+      m.sweep([[x-.006*d,-.028,.086,.001,palm],[x,-.052*ext,.088,.003,glove?edge:warm],
+        [x+.005*d,-.078*ext,.081,.0036,glove?edge:warm],
+        [x+.009*d,-.096*ext,.062,.0032,glove?edge:warm],
+        [x+.011*d,-.106*ext,.034,.001,palm]],5,true);
+      if(glove)m.sweep([[x,.047,-.074,.001,warm],[x,.021,-.09,.004,light],
+        [x,-.014,-.092,.0048,top],[x+.006*d,-.064,-.067,.002,warm]],6,true);
     }
   });
 }
