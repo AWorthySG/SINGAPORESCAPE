@@ -202,6 +202,22 @@ function staff(m,i){
   }
 }
 
+function paradeShield(m){
+  // Convex bronze boss, radial fluting and a turned rim around a jade
+  // inset. The hand closes around the same central grip in all poses.
+  m.group(0,0,.213,0,()=>m.lathe([
+    [-.082,0,0,umber],[-.078,.216,.218,ochre],[-.087,.271,.272,brass],
+    [-.063,.294,.295,gold],[-.033,.281,.282,light],[-.037,.259,.26,brass],
+    [-.046,.239,.24,umber],[.021,.128,.127,jade],[.036,.085,.084,ochre],[.039,0,0,brass]
+  ],20,true,true),1,1.571);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6,x=Math.cos(a),y=Math.sin(a);
+    m.sweep([[.077*x,.077*y,.237,.027,brass],[.159*x,.159*y,.22,.034,gold],
+      [.229*x,.229*y,.174,.003,light]],6,true);
+    bead(m,.264*x,.264*y,.189,.017,umber);
+  }
+  boss(m,0,0,.247,.104,jade,gold);
+}
 export function guardian(m,p){
   const {step,hit}=p,i=phase(p);
   const y=.576+Math.abs(step)*.042-.077*hit;
@@ -231,8 +247,8 @@ export function guardian(m,p){
         m.curve([[.183*d,.164,.011,.052,brass],[.143*d,.109,.142,.034,ochre],
           [0,.017,.209,.044,gold]],7);
         const reach=d===s;
-        const grip=[(reach?.481:.434)*d,reach?-.037+.112*hit:-.174+.071*hit,
-          reach?.242+hit*.25:.072+step*d*.11];
+        const grip=[(reach?.481:i===2?.453:.434)*d,reach?-.037+.112*hit:-.174+.071*hit,
+          reach?.242+hit*.25:(i===2?.193:.072)+step*d*.11];
         m.curve([[.196*d,.079,0,.123,ochre],[.343*d,.007,.043,.099,brass],
           [...grip,.083,ochre]],9);
         m.group(d*.277,.116,.024,d*.338,()=>{
@@ -249,6 +265,7 @@ export function guardian(m,p){
         },1,.177,-.146*d);
         m.group(...grip,reach?.367*d:.31*d,()=>{
           if(reach)rigid(m,'temasek pole '+i,q=>staff(q,i),m.coarse);
+          else if(i===2)rigid(m,'temasek shield',paradeShield,m.coarse);
           m.block(0,0,0,.176,.19,.154,brass,.034);
           for(let j=-1;j<=1;j++)m.block(.017*d,j*.056,.061,.153,.054,.097,ochre,.021);
           m.block(-d*.069,.064,.069,.067,.133,.069,gold,.026);

@@ -113,11 +113,15 @@ function centipede(m,p){
   const {rays=3,stage,habitat}=p.form||{};
   const old=stage==='elder',high=stage==='ancient',curve=habitat?.211:high?.193:old?.151:.114;
   const count=10+Math.min(4,rays-3);
+  const arch=high&&habitat;
+  const tailLift=arch?.467:habitat&&!old?.191:0;
+  const raise=u=>tailLift*Math.max(0,(u-.652)/.348)**2;
   const pos=i=>{
     const u=i/count;
     return [curve*Math.sin(u*(high?6.2:old?9.6:7.7)+t*4.24),
-      .117+((high?.375:old?.221:habitat?.287:.174)+.146*hit)*Math.max(0,1-u*2.117)**2,
-      .409-(.952+.063*(count-10))*u+.228*hit*(1-u)];
+      .117+((arch?.264:high?.375:old?.221:habitat?.287:.174)+.146*hit)*Math.max(0,1-u*2.117)**2+
+        raise(u),
+      .409-(.952+.063*(count-10))*u+.228*hit*(1-u)+(arch?.172:0)*Math.max(0,(u-.712)/.288)**2];
   };
   for(let i=1;i<=count;i++){
     const [x,y,z]=pos(i),a=pos(i-1),b=pos(i+1);
@@ -141,9 +145,9 @@ function centipede(m,p){
     for(const d of sides){
       const gait=Math.sin(t*9.8-i*.773+d*1.571);
       const tipZ=z+.064*gait;
-      const foot=.018+.061*Math.max(0,Math.cos(t*9.8-i*.773+d*1.571));
+      const foot=.018+.061*Math.max(0,Math.cos(t*9.8-i*.773+d*1.571))+raise(i/count);
       m.sweep([[x+d*.079*r,y,z,.028,shade(c,.69)],[x+d*.154*r,y+.028,z+.02,.035,gold],
-        [x+d*.202*r,y*.7,tipZ,.022,0xf8942e],[x+d*.216*r,foot,tipZ+.028,.016,gold],
+        [x+d*.202*r,y*.7+.3*raise(i/count),tipZ,.022,0xf8942e],[x+d*.216*r,foot,tipZ+.028,.016,gold],
         [x+d*.191*r,foot-.012,tipZ+.056,.002,dark]],6,true);
       if(i===count)m.curve([[x,y,z,.036,c],[x+d*.08,y+.019,z-.057,.022,gold],
         [x+d*.113,y+.128,z-.096,.011,c],[x+d*.152,y+.206,z-.057,.001,dark]],6);
@@ -158,7 +162,7 @@ function centipede(m,p){
       const f=.043*Math.sin(t*6.17+d);
       if(stage||habitat)for(let j=0;j<(old?2:3);j++){
         vaneTip(m,[d*.113,.043,-.039],[d*.202,.139-.061*j,-.081],
-          [d*(.26+.064*j),.256-.102*j,-.117],[.024*d,.037,0],j%2?c:gold,shade(c,.689));
+          [d*(.26+.064*j),.256-.102*j+(arch?.151:0),-.117],[.024*d,.037,0],j%2?c:gold,shade(c,.689));
       }
       m.curve([[d*.081,.11,.031,.027,c],[d*.113,.18,.066,.023,gold],
         [d*.221,.241,.097,.019,0xd78336],[d*.292,.239+f,.126,.016,gold],

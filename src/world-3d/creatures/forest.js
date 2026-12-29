@@ -1,3 +1,4 @@
+import {ironTail} from '../forms/ironroot.js';
 import {brushTail} from '../forms/brushes.js';
 import {crescent,cloudFrill} from '../forms/moonHares.js';
 import {hareEar,harePose,forepaw,joyfulEye} from './hares.js';
@@ -137,23 +138,24 @@ export function burrower(m,p) {
       }
     }
     const extension=stage==='wild'?.291:stage==='feral'?.066:old?.156:big?.449:young?.212:.012;
-    const sweep=(habitat?1:-1)*(iron?.64:drum?.249:old?.813:young?.692:big?.348:.513);
+    const sweep=(habitat?1:-1)*(iron?(habitat?.446:.936):drum?.249:old?.813:young?.692:big?.348:.513);
     m.group(0,h-.046,-.441,sweep+.129*Math.sin(t*3.01),()=>{
-      const end=iron?.237:moss?.061:drum?.431:extension;
+      if(iron)return ironTail(m,p,c);
+      const end=moss?.061:drum?.431:extension;
       const tail=contour(m,[[-.806,0,end+.059,end+.059],[-.759,.033,end-.03,end+.055],[-.66,.059,end-.14,end-.011],
         [-.553,.085,.46*end-.158,.56*end+.005],[-.382,.107,.19*end-.192,.194*end],
         [-.21,.118,-.161,.043],[-.076,.142,-.082,.121],[.137,0,.034,.034]],
         c,{n:14,belly:buff});
       armour(m,tail,c,-.613,.1,7,m.coarse?2:3,.033);
-      if(drum||old||iron||big)for(let i=0;i<5;i++){
+      if(drum||old||big)for(let i=0;i<5;i++){
         const [x,y,z]=tail(-.303-i*.092,0);
-        const tip=iron||big?y+.163:y+.081;
+        const tip=big?y+.163:y+.081;
         m.sweep([[x,y-.027,z,.047,c],[x,y+.039,z-.033,.046,shade(c,1.113)],
-          [x,tip,z-.104,.002,iron?gold:buff]],6,true);
+          [x,tip,z-.104,.002,buff]],6,true);
       }
     },young?.746:stage==='feral'?1.18:1,up+(habitat?.233:0));
   }
-  m.group(0,h+.036+.046*hit,.293+hit*.103,.045*Math.sin(t*3),()=>{
+  m.group(0,h+(iron?.081:.036)+.046*hit,.293+hit*.103,.045*Math.sin(t*3),()=>{
     const brow=spines?c:buff,ink=shade(c,.618);
     const skull=contour(m,[[-.203,0,.022,.022],[-.137,.117,-.096,.099],
       [-.048,.168,-.129,.16],[.038,.164,-.132,.148],[.106,.122,-.119,.089],
@@ -182,7 +184,7 @@ export function burrower(m,p) {
         [.115*d,-.035+.017*j,.261,.002,pearl],[.193*d,-.066+.04*j,.254,.0004,pearl]],4);
     }
     surface(m,finish.wet,()=>m.ellipsoid(0,-.036,.263,.041,.025,.028,spines?rose:dark,11,6));
-  },young?1.113:old?1.054:1,(old?-.141:stage==='feral'?.354:habitat?.039:.159)-up);
+  },young?1.113:iron?1.062:old?1.054:1,(iron?(habitat?.037:-.191):old?-.141:stage==='feral'?.354:habitat?.039:.159)-up);
 }
 
 export function groveMammal(m,p) {
