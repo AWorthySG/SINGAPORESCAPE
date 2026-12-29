@@ -1,3 +1,4 @@
+import {scribe as mortar,guardian} from '../forms/tablet.js';
 import {courier} from '../forms/courier.js';
 import {scarecrow} from '../forms/padi.js';
 import {sailor} from '../forms/drift.js';
@@ -54,6 +55,8 @@ function helmet(m,c,h,crest) {
 
 // Cloth, a straw cloak or a bronze breastplate over the same leg rig.
 export function sentry(m,p) {
+  if(p.key==='mortar_scribe')return mortar(m,p);
+  if(p.key==='temasek_guardian')return guardian(m,p);
   if(p.key==='smuggler')return courier(m,p);
   if(p.key==='scarecrow')return scarecrow(m,p);
   if(p.key==='drowned_sailor')return sailor(m,p);
