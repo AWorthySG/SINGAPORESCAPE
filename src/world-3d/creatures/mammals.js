@@ -1,3 +1,4 @@
+import {flourish,muzzleTrim} from '../forms/quarters.js';
 import {winterCoat,guardHair} from '../forms/coat.js';
 import {ruff} from './detail.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
@@ -85,13 +86,15 @@ export function mammal(m,p) {
   const sitting=key==='field_rat'||key==='dock_rat';
   const idle=(1-(p.walk||0))*(1-hit);
   const banded=key==='banded_palm_civet',fruit=key==='orchard_civet',dock=key==='dock_rat';
+  const {stage,habitat}=p.form||{};
+  const change=stage==='feral'?-.062:stage==='young'?-.024:stage==='dire'?.082:stage==='elder'?.038:habitat?.029:0;
   const watch=(wild?.09:banded?.046:key==='rat'?-.044:0)*idle;
-  const h=(hound?.413:civet?.327:.273)+Math.abs(step)*.038+watch;
-  const head=h+(hound?.234:sitting?.262:.128)-hit*.113+
+  const h=(hound?.413:civet?.327:.273)+Math.abs(step)*.038+watch+(sitting?0:idle*change*.57);
+  const head=h+(hound?.234:sitting?.262:.128)-hit*.113+change*idle+
     (wild?.049:dock?.037:key==='rat'?.052:banded?.081:fruit?-.034:0)*idle;
   const reach=(sitting?.174:.356)+.13*hit+.014*Math.sin(3*t)+
     (wild?-.029:dock?.071:key==='rat'?.059:banded?.044:fruit?.074:0)*idle;
-  tail(m,p,c,k);
+  if(!flourish(m,p,c,k))tail(m,p,c,k);
   if(sitting)gather(m,p,c,k,h);
   else{
     if(key==='orchard_civet')m.group(0,h-.11,.419,0,()=>{
@@ -113,7 +116,7 @@ export function mammal(m,p) {
       for(const a of sides){
         const front=a>0,r=hound?.068:civet?.059:.05;
         const x=d*(rat?.146:.131),z=front?.189:-.332,s=a*d*step;
-        const stride=front&&d>0&&hound&&!wild?.136:0;
+        const stride=front&&d===(habitat?-1:1)?stage==='wild'?.124:hound&&!wild?.136:stage==='dire'?.088:0:0;
         const foot=z+s*.122+(front?.109*hit:-.045*hit)+
           (stride*1.107+.037*a*d+(banded?.067:fruit?.042:wild?.028:0)*a)*idle;
         const y=r*.741+.113*Math.max(0,s)+idle*stride;
@@ -130,7 +133,9 @@ export function mammal(m,p) {
   }
   if(candy)for(let i=-1;i<=1;i++)bead(m,.054*i,h+.172,.002,.025,pearl);
   const browse=(dock?.32:banded?.243:hound?.142:key==='rat'?.114:0)*idle;
-  m.group(0,head,reach,browse+.056*Math.sin(t*3.3),()=>{
+  const turn=stage==='young'?.237:stage==='elder'?-.261:habitat?-.176:0;
+  m.group(0,head,reach,browse+idle*turn+.056*Math.sin(t*3.3),()=>{
+    muzzleTrim(m,p,c,k,rat,civet,hound);
     if(hound)return predatorFace(m,p,c,k,warm,{fox:true});
     if(sitting)winterCoat(m,p,c,k);
     const snout=rat?dock?.346:candy?.277:.297:banded?.321:fruit?.246:.271;
@@ -138,7 +143,7 @@ export function mammal(m,p) {
       [.009,.212,-.151,.163,-.111],[.088,.184,-.141,.134,-.092],
       [.165,.114,-.128,.078],[.203,.08,-.116,.005],[snout-.029,.048,-.106,-.021],
       [snout,0,-.059,-.059]],c,{belly:k,n:20,bib:-.217,back:shade(c,1.115)});
-    ears(m,rat?.168:.154,rat?.16:.124,-.067,(rat?.114:.072)*(.671+.329*(p.form?.fan??1)),civet?warm:c,rose);
+    ears(m,rat?.168:.154,rat?.16:.124,-.067,(rat?stage==='young'?.147:stage==='elder'?.087:.114:stage==='dire'?.113:.072)*(.671+.329*(p.form?.fan??1)),civet?warm:c,rose);
     for(const d of sides){
       if(civet)rosette(m,brow,.134,d*1.17,.089,.53,shade(warm,.612));
       const [x,y,z]=brow(.143,1.14*d,-.004);

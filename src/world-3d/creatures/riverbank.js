@@ -1,3 +1,4 @@
+import {holdCatch,oar} from '../forms/harvest.js';
 import {winterCoat} from '../forms/coat.js';
 import {bead,rigid} from '../../preview-3d/models/figure.js';
 import {eye,iris,sides,dark,pearl,lock} from './shapes.js';
@@ -61,7 +62,10 @@ export function otters(m,p){
   const {t,hit,step}=p,river=p.key==='river_otter',float=river?1-(p.walk||0):0;
   const h=(river?.29:.271)+.017*Math.sin(t*4)+.019*Math.abs(step);
   const nod=hit*.142-.044*Number(p.windup),anchor=river?.096:.271;
-  const up=h+(river?.244:.128)+.058*float-.035*hit;
+  const {stage,habitat}=p.form||{};
+  const stalk=stage==='feral'?-.059:stage==='young'?.044:stage==='dire'?.117:stage==='elder'?.066:0;
+  const interest=(1-(p.walk||0))*(1-hit);
+  const up=h+(river?.244:.128)+.058*float-.035*hit+stalk*interest;
   const rows=river?
     [[-.367,0,h-.077,h-.077],[-.305,.12,h-.164,h+.028],
       [-.244,.181,h-.199,h+.124],[-.134,.209,h-.231,h+.228],
@@ -76,7 +80,8 @@ export function otters(m,p){
   m.curve([[0,h-.036,anchor-.07,.117,honey],[0,up-.08,anchor-.041,.152,chestnut],
     [0,up+.036,anchor+.051+nod,.129,chestnut]],12);
   const sway=.049*Math.sin(t*3);
-  if(river){
+  if(stage||habitat)oar(m,p,h,chestnut,honey,seal);
+  else if(river){
     const wrap=float*(1-.54*hit);
     m.curve([[0,h,-.211,.166,chestnut],[.203,h*.549,-.329,.114,seal],
       [.326,h*.478,-.139,.096,chestnut],[.356,h*.309,.086,.076,honey],
@@ -106,13 +111,15 @@ export function otters(m,p){
         [d*.163,y,grasp-.012,.054,honey]],9);
       m.group(d*.161,y,grasp,-.445*d,()=>paddedFoot(m,0,0,0,.066,chestnut),1,-.231);
     }else{
-      const y=.047+Math.max(-stride,0)+hit*.054,foot=.194-stride+hit*.129;
+      const lead=d===(habitat?-1:1)?(stage==='wild'?.124:stage==='young'?.057:habitat?.089:0)*interest:0;
+      const y=.047+Math.max(-stride,0)+hit*.054+lead,foot=.194-stride+hit*.129+lead;
       haunch(m,.117*d,h,.168,.121*d,y,foot,.057,chestnut,true,d);
       paddedFoot(m,d*.121,y,foot,.067,seal);
     }
   }
-  if(river)m.group(.036,h+.031+.145*hit,.376+.226*hit,Math.PI,()=>m.coarse?fish(m):rigid(m,'otter/catch',fish),1.077,0,-.514);
-  m.group(0,up+.083,anchor+.063+nod,.066*Math.sin(t*3),()=>{
+  if(river)holdCatch(m,p,fish,h+.031+.145*hit,.376+.226*hit);
+  m.group(0,up+.083,anchor+.063+nod,.066*Math.sin(t*3)+(habitat?-.222:stage?.142:0)*interest,()=>{
+    if(!river)holdCatch(m,p);
     winterCoat(m,p,chestnut,pearl);
     if(m.coarse)face(m,river);else rigid(m,'otter/face/'+river,q=>face(q,river));
   },river?1.072:.97,-.087+nod,river?.136:.034*step);
