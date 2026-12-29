@@ -1,3 +1,4 @@
+import {display} from '../forms/display.js';
 import {vane,vaneTip} from './vanes.js';
 import {plumageForm,nape} from './birdForms.js';
 import {talons} from './primaries.js';
@@ -47,28 +48,28 @@ function ocellus(m,at,peacock) {
 }
 function plume(m,x,y,z,a,b,length,w,c,tip,eyeSpot) {
   m.group(x,y,z,0,()=>{
+    const round=eyeSpot==='argus';
     const at=vane(m,[[[-.004,0,0],[.004,0,0]],
       [[-.384*w,length*.29,.011],[.472*w,length*.29,.011]],
       [[-.726*w,length*.564,.009],[.861*w,length*.564,.009]],
       [[-w,length*.81,-.022],[w,length*.81,-.022]],
-      [[-.714*w,length*.932,-.016],[.707*w,length*.932,-.016]],
+      [[-(round?.817:.607)*w,length*.932,-.016],[(round?.812:.604)*w,length*.932,-.016]],
       [[-.002,length,-.036],[.002,length,-.036]]],c,tip,{camber:.023});
     m.sweep([0,.231,.484,.61,.85].map(t=>[...at(t,.5,.005),.009-.006*t,tip]),5,true);
-    if(eyeSpot)ocellus(m,at,eyeSpot==='peacock');
-  },1,b,a);
-}
-
-function fannedTail(m,key,y,hit,t,form) {
-  const fancy=key.includes('peafowl');
-  const tilt=-.26+.062*Math.sin(t*3)-hit*.47;
-  m.group(0,y,-.2,0,()=>{
-    const n=fancy?7:5;
-    for (let i=-n;i<=n;i++) {
-      const col=fancy?0x189a88:0xd37437;
-      plume(m,0,0,-.056+.004*i*i,i*(fancy?1.222:1.638)*form.splay/n,0,form.tail*((fancy?.792:.746)+.101*Math.cos(i*.46)),fancy?.127:.152,
-        i%2?col:shade(col,.859),fancy?0x10404c:0x571f1a,fancy?'peacock':'argus');
+    if(eyeSpot){
+      ocellus(m,at,eyeSpot==='peacock');
+      if(!m.coarse){
+        const bright=round?0xb97338:0x17ac91;
+        // On the back only the shaft and a few transverse bars show.
+        m.sweep([0,.231,.42,.62,.881].map(t=>[...at(t,.5,-.006),.009-.007*t,bright]),5,true);
+        for(const d of sides)for(const u of [.367,.536,.697]){
+          m.sweep([[...at(u,.51,-.006),.005,bright],
+            [...at(u+.047,.5+.278*d,-.006),.004,bright],
+            [...at(u+.093,.5+.434*d,-.006),.001,tip]],4,true);
+        }
+      }
     }
-  },1,tilt);
+  },1,b,a);
 }
 
 function bill(m,key,long,sun,eagle,owl,hit){
@@ -147,7 +148,7 @@ export function avian(m,p) {
   const tip=color?color[4]:hen||fan?gold:snow?0x8ebef4:shade(wing,1.55);
   const width=(owl?.211:long?.179:swift?.164:.184)*form.w;
   const depth=(swift?.152:owl?.223:.184)*form.d,tail=long?.458:swift?.494:.394;
-  if(fan)fannedTail(m,key,h-.131,hit,t,form);
+  if(fan)display(m,p,h,form,plume);
   else if(!tailFan(m,p,h))for(let j=-3;j<=3;j++){
     const c=hen?0xd3412a:wing;
     const fork=/kite|tern/.test(key);
