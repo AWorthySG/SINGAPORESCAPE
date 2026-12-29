@@ -1,5 +1,5 @@
 import {sides,pearl,shade,gold} from './shapes.js';
-import {vaneTip} from './vanes.js';
+import {vane,vaneTip} from './vanes.js';
 import {bead} from '../../preview-3d/models/figure.js';
 import {leaf,blossom} from '../field/details.js';
 
@@ -13,12 +13,14 @@ export function scutes(m,p,w,l,h,c,rim){
   const tile=stock==='my_tile_terrapin',moss=stock==='mangrove_terrapin',wave=stock==='tideline_terrapin';
   const hawk=stock==='hawksbill_turtle',sky=stock==='cloudstep_tortoise';
   const ancient=stage==='ancient',elder=stage==='elder';
-  const taper=hawk?.203:wave?.117:moss?-.074:.026;
+  const tea=stock==='blacktea_terrapin';
+  const taper=hawk?(elder?.262:ancient?.088:.203):wave?.117:moss?-.074:tea?.13:tile?-.194:.026;
   const low=shade(c,.392),top=shade(c,1.287);
   const f=(x,z,r=0)=>{
     const u=Math.sqrt(Math.max(.012,1-.962*(x*x+z*z)));
     const rise=h*u*(1-.094*z);
-    return [w*x*(1+taper*z),.012+rise+r,l*z-.023];
+    const drape=tile?.074*Math.max(0,x*x+z*z-.64)*(1+Math.cos(14*Math.atan2(x,z))):0;
+    return [w*x*(1+taper*z),.012+rise+r-drape,l*z-.023];
   };
   const paint=new Map();
   const pt=(x,z,r,tone)=>{
@@ -183,13 +185,13 @@ export function scutes(m,p,w,l,h,c,rim){
       }
     });
   }
-  if(stock==='blacktea_terrapin'){
-    for(let i=-2;i<=2;i++){
-      const x=.064*i;
-      vaneTip(m,[x,.293,-.009],[x*1.5,.474,-.051],[x*2.837,.541+.07*Math.cos(1.573*i),-.218],
-        [.109,.009,.044],i%2?0x436928:0x72a838,0xb0b93e);
-      m.curve([[x,.303,-.009,.016,0x6b9038],[x*1.5,.467,-.034,.011,0xacc838],
-        [x*2.837,.541+.07*Math.cos(1.573*i),-.218,.002,gold]],5);
+  if(tea)teaShoots(m);
+  if(moss&&!habitat&&!stage)for(const d of sides){
+    for(let i=0;i<5;i++){
+      const z=-.41+.064*i+(d>0?.24:0),drop=.111+.12*Math.sin(Math.PI*i/4);
+      const pts=[.11,.5,.78,.95].map((r,j)=>[...f(d*r,z,.078),.041-.003*j,0x72a730]);
+      const [x,y,b]=pts[3];
+      m.curve([...pts,[x+.046*d,y-.052,b,.033,0x94bc37],[x+.061*d,y-drop,b,.005,0x6f9329]],6);
     }
   }
   if(sky)for(let j=0;j<5;j++){
@@ -199,5 +201,30 @@ export function scutes(m,p,w,l,h,c,rim){
       m.curve([[-.121,-.062,0,.082,0x9dccff],[0,.04,0,.126,pearl],[.113,.076,0,.083,0xdaedff],
         [.138,.012,.065,.049,0xffffe3],[.082,.006,.081,.021,0xb5c8f8]],9);
     });
+  }
+}
+
+// A bud with two mature tea leaves and two younger blades. The central
+// rib and lateral veins follow the folded leaf all the way to the tip.
+function teaShoots(m){
+  m.curve([[0,.29,0,.052,0x543522],[.019,.448,-.031,.034,0x774629],
+    [0,.604,-.066,.017,0x9aaf39],[.062,.746,-.137,.001,0xfaef92]],7);
+  for(const d of sides)for(let j=0;j<2;j++){
+    m.group(0,.364+.082*j,-.041,j?.712*d:1.948*d,()=>{
+      const rows=[];
+      for(let i=0;i<=10;i++){
+        const u=i/10,s=Math.sin(u*Math.PI),w=.003+Math.pow(s,.824)*(i%2?.176:.153);
+        const y=.126*s+u*(d>0?.277:.204),z=.576*u;
+        rows.push([[-w,y-.053*s,z],[w,y+.064*s,z]]);
+      }
+      const at=vane(m,rows,j?0x87ad24:0x488418,0x9fcf38,
+        {axis:[0,1,0],camber:.055,vein:0xb5cf4d,band:.063});
+      m.curve(rows.map((_,i)=>[...at(i/10,.5,.006),.016-.0014*i,0xdae564]),5);
+      if(!m.coarse)for(let i=1;i<=4;i++)for(const v of [.098,.902]){
+        const u=i*.165;
+        m.sweep([[...at(u,.5,.008),.006,0xd7e367],
+          [...at(u+.072,v*.5+.25,.007),.005,0xaed047],[...at(u+.176,v,.003),.001,0x8fab42]],4);
+      }
+    },j?.609:1,j?-.376:.027);
   }
 }

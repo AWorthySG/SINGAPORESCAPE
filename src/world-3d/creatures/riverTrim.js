@@ -17,11 +17,16 @@ export function shellTiles(m,p,cap,rim) {
           [.136,0,0,rim,-.041]],7);
         if(!m.coarse) {
           for(const d of sides){
-            bead(m,r*.788*d,.074,r*.34,.024,0xf8cf76);
-            bead(m,r*.894*d,.052,r*.283,.016,0xffe5ad);
-            bead(m,r*.611*d,.083,-r*.424,.023,0xffe5ad);
+            const barnacle=(x,y,z,s,tone)=>{
+              m.rod(r*x*.663,.014,r*z*.697,r*x,y,r*z,s*.796,0xb69365,6);
+              bead(m,r*x,y,r*z,s,tone);
+            };
+            barnacle(.788*d,.074,.34,.024,0xf8cf76);
+            barnacle(.847*d,.052,.283,.016,0xffe5ad);
+            barnacle(.611*d,.083,-.424,.023,0xffe5ad);
           }
-          blossom(m,-r*.44,.063,r*.81,.057,0xf9bf59);
+          m.rod(-r*.289,-.017,r*.506,-r*.44,.063,r*.751,.022,0xaa8651,6);
+          blossom(m,-r*.44,.063,r*.751,.058,0xf9bf59);
         }
       },1,0,Math.cos(2.3*i)*.108);
     }
@@ -30,7 +35,7 @@ export function shellTiles(m,p,cap,rim) {
   const rose=key==='rose_reef_turtle',sky=key==='cloudstep_tortoise',tile=key==='my_tile_terrapin';
   if(tile)for(let i=0;i<6;i++){
     const a=i*1.0472;
-    m.group(.259*Math.sin(a),.289,.278*Math.cos(a),a,()=>{
+    m.group(.259*Math.sin(a),.276,.278*Math.cos(a),a,()=>{
       m.group(0,0,0,0,()=>blossom(m,0,0,0,.101,i%2?0xf6609b:0xeac56c),1,-1.571);
     },1,.564);
   }
@@ -38,6 +43,21 @@ export function shellTiles(m,p,cap,rim) {
     const x=d*.36;
     m.curve([[x,.168,.033,.034,gold],[x,.24,.186,.021],[x,.267,.093,.016],
       [x,.232,.066,.016],[x,.213,.112,.006]],6);
+  }
+  if(rose)for(const d of sides){
+    // The tips split into rounded branchlets around a clear centre.
+    m.group(.11*d,.223,-.22,-d*.452,()=>{
+      const stem=(a,b,r,c)=>{m.rod(...a,...b,r,c,7);bead(m,...b,r,c);};
+      const a=[d*.131,.213,-.031],b=[d*.18,.299,-.03],c=[d*.276,.325,.032];
+      stem([0,-.051,.048],a,.057,0xae3246);
+      stem(a,b,.049,0xd14457);
+      stem(b,[d*.143,.461,-.013],.038,0xf9737f);
+      stem(b,c,.041,0xe5566b);
+      stem(c,[d*.319,.411,.051],.034,0xf38592);
+      stem(a,[d*.338,.179,-.074],.043,0xda4356);
+      stem([d*.253,.193,-.055],[d*.287,.257,-.078],.031,0xf78093);
+      stem([d*.08,.127,-.013],[d*.022,.273,-.092],.039,0xe24b6a);
+    },d<0?1:.799);
   }
   if(rose) for(let j=0;j<7;j++) {
     const a=.898*j,x=.246*Math.cos(a),z=.216*Math.sin(a);
