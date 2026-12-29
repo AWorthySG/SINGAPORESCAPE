@@ -16,6 +16,14 @@ function startGame() {
   return g;
 }
 
+// A world NPC can point back to the entire game. Keep a strict identity
+// check, but avoid printing that whole graph when two targets differ.
+function assertTarget(game, expected, message = 'auto battle target') {
+  const actual = game._autoPickTarget();
+  const label = n => n == null ? String(n) : `${n.npcId} #${n.entityId} at ${n.x},${n.y}`;
+  assert.ok(Object.is(actual, expected), `${message} — expected ${label(expected)}, got ${label(actual)}`);
+}
+
 function setup() {
   const g = startGame();
   // Two ordinary monsters near the player: one weak and close, one in range further off; and a champion further still.
@@ -33,13 +41,13 @@ function setup() {
 test('Nearest picks the closest monster, whatever its level', () => {
   const { g, near } = setup();
   g.autoCfg.priority = false;
-  assert.equal(g._autoPickTarget(), near);
+  assertTarget(g, near);
 });
 
 test('Champions & bosses first goes for the champion, then the rest', () => {
   const { g, near, champ } = setup();
   g.autoCfg.priority = true;
-  assert.equal(g._autoPickTarget(), champ);
+  assertTarget(g, champ);
   champ.alive = false;
   assert.ok(g._autoPickTarget(), 'with no champion, ordinary monsters are fought');
 });
@@ -48,11 +56,11 @@ test('Champions & bosses only fights nothing else unless attacked, and saves', (
   const { g, near, mid, champ } = setup();
   g.autoCfg.priority = 'only';
   g.autoCfg.champions = false;   // "only" overrides the Skip setting
-  assert.equal(g._autoPickTarget(), champ);
+  assertTarget(g, champ);
   champ.alive = false;
-  assert.equal(g._autoPickTarget(), null, 'ordinary monsters are left alone');
+  assertTarget(g, null, 'ordinary monsters are left alone');
   mid.target = g.player;
-  assert.equal(g._autoPickTarget(), mid, 'one attacking you is still answered');
+  assertTarget(g, mid, 'one attacking you is still answered');
   saveGame(g);
   const again = new Game(); again.start();
   assert.equal(again.autoCfg.priority, 'only');
@@ -74,13 +82,13 @@ function normalFirstArena() {
 
 test('Normal monsters first takes the farther ordinary monster, then falls back to both kinds of elite', () => {
   const { g, normal, champ, boss } = normalFirstArena();
-  assert.equal(g._autoPickTarget(), normal);
+  assertTarget(g, normal);
   normal.alive = false;
-  assert.equal(g._autoPickTarget(), boss, 'a nearby eligible boss is fought even with the separate Bosses switch off');
+  assertTarget(g, boss, 'a nearby eligible boss is fought even with the separate Bosses switch off');
   boss.alive = false;
-  assert.equal(g._autoPickTarget(), champ, 'a nearby eligible champion is fought even with the separate Champions switch off');
+  assertTarget(g, champ, 'a nearby eligible champion is fought even with the separate Champions switch off');
   champ.alive = false;
-  assert.equal(g._autoPickTarget(), null);
+  assertTarget(g, null);
 });
 
 test('Normal monsters first can use an elite fallback when the route to ordinary monsters is blocked', () => {
@@ -90,20 +98,20 @@ test('Normal monsters first can use an elite fallback when the route to ordinary
   // A wall across the test ground separates all four ordinary monsters from the player.
   g.pathCfg = () => ({ width: g.world.width, height: g.world.height,
     isBlocked: (px, py) => px === x + 3 || px < x - 3 || px > x + 12 || Math.abs(py - y) > 2 });
-  assert.equal(g._autoPickTarget(), boss, 'a blocked route is not enough to rule out the reachable elite');
+  assertTarget(g, boss, 'a blocked route is not enough to rule out the reachable elite');
 });
 
 test('Normal monsters first respects target filters and takes on an unsafe boss only in defence', () => {
   const { g, normal, champ, boss } = normalFirstArena();
   g.autoCfg.target = champ.npcId;
-  assert.equal(g._autoPickTarget(), champ, 'the chosen monster type narrows the hunt');
+  assertTarget(g, champ, 'the chosen monster type narrows the hunt');
   g.autoCfg.target = null;
   g._autoCanBeat = () => false;
   champ.alive = false;
   normal.alive = false;
-  assert.equal(g._autoPickTarget(), null, 'the mode leaves a boss that is too strong alone');
+  assertTarget(g, null, 'the mode leaves a boss that is too strong alone');
   boss.target = g.player;
-  assert.equal(g._autoPickTarget(), boss, 'a boss already fighting you is still answered');
+  assertTarget(g, boss, 'a boss already fighting you is still answered');
 });
 
 test('Normal monsters first and the separate elite switches survive a save', () => {
