@@ -1,7 +1,6 @@
 import {shade,gold,dark,pearl,sides} from './shapes.js';
 import {vane,vaneTip} from './vanes.js';
 import {contour,marking} from './contour.js';
-import {deathMask} from './bone.js';
 
 // Pairs of diverging lobes share their first two sections. The tapered
 // wake lags the leading edge, then sweeps through after the charge.
@@ -36,111 +35,6 @@ export function streamer(m,p,pts,c,rim,phase,axis=[0,0,1]){
     const spine=[.013,.261,.509,.746,.947].map(t=>[...at(t,.407,.004),
       .003+.008*Math.sin(t*Math.PI),rim]);
     m.sweep(spine,4,true);
-  }
-}
-
-function oil(m,p,c,k){
-  const glint=0xd2276c,indigo=0x69459b;
-  const {mane=1,reach=1,rays=3}=p.form||{};
-  const hook=Math.sin(p.t*3);
-  const skin=contour(m,[[-.46,0,.139,.139],[-.363,.094,.071,.171],
-    [-.253,.163,-.054,.254],[-.106,.243,-.151,.257],[.078,.249,-.156,.192],
-    [.181,.187,-.132,.103],[.257,.121,-.101,.021],[.294,0,-.047,-.047]],
-    c,{belly:shade(c,.669),n:18,back:shade(k,1.214)});
-  for(const d of sides){
-    const [x,y,z]=skin(.19,d*1.464);
-    m.group(x,y,z,d*.649,()=>{
-      m.ellipsoid(0,0,.006,.063,.032,.018,glint,10,6);
-      m.ellipsoid(-d*.007,0,.021,.041,.012,.008,0xffb037,9,5);
-      m.curve([[-.072*d,-.011,.004,.004,dark],[-.039*d,.017,.021,.013,dark],
-        [.079*d,.042,-.017,.021,c],[.101*d,.069,-.058,.002,indigo]],7);
-    },1,0,d*.493);
-    marking(m,skin,[[-.317,d*.548,.001],[-.168,d*.626,.039],
-      [-.056,d*.687,.017],[.141,d*.581,.001]],indigo);
-    marking(m,skin,[[-.218,d*.731,.001],[-.087,d*.82,.008],[.052,d*.797,.002]],0x448693);
-    const z0=.244+.276*p.hit;
-    const h=-.26+.061*Math.sin(p.t*4+d)+.114*p.hit;
-    const x0=d*(.381+.079*p.hit);
-    m.curve([[d*.087,-.149,-.049,.082,c],[d*.251,-.221,-.062,.059,indigo],
-      [d*.313,h-.04,.086,.057,c],[x0,h,z0,.048,c]],9);
-    for(let j=-1;j<=1;j++){
-      const r=(.146-.047*j*j)*reach;
-      m.curve([[x0,h,z0,.034,c],[x0+.053*j,h+.03,z0+.066,.025,k],
-        [x0+.066*j,h,z0+r,.017,indigo],[x0+.073*j,h-.08,z0+r+.033,.001,glint]],6);
-    }
-  }
-  m.curve([[-.084,-.083,.247,.003,k],[.011,-.111,.233,.012,glint],[.096,-.049,.241,.002,k]],5);
-  streamer(m,p,[[0,-.063,-.094,.116],[-.044,-.241,-.171,.162],
-    [-.141,-.412,-.271,.096],[-.268,-.447,-.264,.072],
-    [-.391,-.407,-.297,.034],[-.407,-.343,-.314,.001]],c,indigo,1);
-  for(let i=0;i<rays;i++){
-    const a=i*Math.PI*2/rays;
-    const x=Math.sin(a)*.212,z=Math.cos(a)*.136;
-    const l=.52+.031*hook+.046*Math.sin(i*1.963);
-    m.sweep([[.033,-.091,-.066,.071,c],[x,-.239,z,.06,c],[x*.843,-.366,z-.062,.023,k],
-      [x+.037*hook,-l*.819,z-.111,.013,k],[x,-l,z-.136,.027,c],[x,-l-.023,z-.142,0,c]],6,true);
-  }
-  streamer(m,p,[[0,.075,-.093,.106],[.089,.167,-.239,.089],
-    [.013,.233,-.351,.064],[-.168,.262*mane,-.452,.047],
-    [-.233,.168*mane,-.438,.023],[-.209,.15,-.391,.001]],c,indigo,4.13);
-}
-
-export function apparition(m,p,c,k){
-  const {mane=1,rays=3}=p.form||{};
-  if(p.key==='minyak_shade')return oil(m,p,c,k);
-  const ember=p.key==='penanggal';
-  const edge=ember?0xff9245:0xc77aee;
-  if(ember){
-    deathMask(m,p,0xe75355,0xffda65,.24+p.hit*.673,.891);
-    m.curve([[-.041,.039,.248,.004,gold],[0,.073,.261,.019,pearl],[.043,.041,.249,.003,gold]],6);
-  }else{
-    const face=contour(m,[[-.29,0,.054,.054],[-.212,.164,-.107,.197],
-      [-.061,.232,-.146,.223],[.093,.224,-.117,.174],[.191,.139,-.126,.05],
-      [.249,0,-.082,-.082]],c,{belly:shade(c,.676),n:14});
-    for(const d of sides)marking(m,face,[[.017,d*1.279,.001],[.103,d*1.448,.021],
-      [.184,d*1.739,.018],[.221,d*2.071,.002]],dark);
-  }
-  if(!ember)for(const d of sides){
-    m.group(.104*d,-.013,.208,d*.497,()=>{
-      m.curve([[-.074*d,-.029,-.011,.004,dark],[-.031*d,.009,.019,.016,dark],
-        [.029*d,.062,-.024,.016,dark],[.047*d,.109,-.074,.002,dark]],7);
-      m.ellipsoid(.006*d,.02,.011,.012,.017,.013,pearl,8,5);
-    });
-    const y=-.146+.038*Math.sin(p.t*5+d),z=.082+p.hit*.259;
-    m.curve([[.129*d,-.076,-.102,.067,c],[.246*d,y-.068,-.037,.07,k],[.314*d,y,z,.048,c]],7);
-    for(let i=-1;i<=1;i++)m.curve([[.312*d,y,z,.027,k],[.348*d+.029*i,y+.036,z+.072,.022,k],
-      [.318*d+.056*i,y-.017,z+.111,.014,edge],[.296*d+.057*i,y-.072,z+.089,.001,edge]],6);
-  }
-  const n=ember?5:4;
-  for(let j=0;j<n;j++){
-    const a=2*Math.PI*j/n,b=Math.cos(a),d=Math.sin(a);
-    const height=(ember?.38:.31)*(.74+.26*mane)*(.92+.277*b);
-    const drift=.146*d+.051*Math.cos(a+3.06*p.t);
-    const slots=ember?[
-      [d*.121,.069,b*.091-.063,.061],[d*.203,.173,b*.121-.091,.093],
-      [d*.25+.058,height*.68,b*.148-.191,.064],[d*.244+drift,height*.839,b*.178-.262,.04],
-      [d*.178+drift,height+.051*b,b*.133-.302,.023],[d*.158+drift,height+.043+.036*b,b*.136-.398,.001],
-    ]:[
-      [d*.167,-.031,b*.089-.013,.093],[d*.261,.117,b*.186-.071,.111],
-      [d*.319,height*.773,b*.228-.218,.08],[d*.326+drift,height,b*.229-.254,.056],
-      [d*.214+drift,height+.017,b*.186-.327,.032],[d*.196+drift,height-.063,b*.173-.364,.001],
-    ];
-    streamer(m,p,slots,j%2?c:k,edge,a);
-  }
-  const nTails=2+Math.min(4,rays);
-  for(let j=0;j<nTails;j++){
-    const f=j/(nTails-1),x=(f-.5)*.41,u=j%2?1:-1;
-    const a=j*2.223+p.t*2.989,swirl=.082*Math.cos(a);
-    const h=(ember?-.416:-.519)+.081*Math.sin(a*.677);
-    const trail=-.421+u*.163;
-    const points=[[x*.39,-.098,.011,.059],[x*.731,-.232,-.078,.094],
-      [x*1.284+swirl,h*.731,trail*.432,.078],
-      [2.008*x+swirl,h+.049*f,trail*.773,.059],
-      [2.386*x+.102*u,h+.044+u*.061,trail*.957,.046],
-      [2.164*x+.093*u+swirl,h+.136+.037*u,trail*1.256,.031],
-      [1.839*x+swirl,h+.183+u*.079,trail*1.487,.018],
-      [1.606*x+swirl,h+.094+u*.061,trail*1.603,.001]];
-    streamer(m,p,points,j%2?c:k,edge,6*f,[Math.sin(j*1.81),0,1]);
   }
 }
 

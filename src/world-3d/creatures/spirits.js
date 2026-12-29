@@ -9,7 +9,8 @@ import {jenglot} from '../forms/jenglot.js';
 import {tatters,whisper} from '../forms/haunts.js';
 // Folklore spirits. Loops trail the body and catch up with each lunge.
 // All accessories follow their owner's local frame, including from behind.
-import {apparition,streamingBody,rainWing} from './vapours.js';
+import {apparition} from '../forms/fireflight.js';
+import {streamingBody,rainWing} from './vapours.js';
 import {blackwater} from './blackwater.js';
 import { wisps } from './folklore.js';
 import { eye, smile, cheek, pearl, dark, gold, sides, shade } from './shapes.js';
@@ -78,7 +79,7 @@ export function flameSprite(m,p) {
   const phantom=key==='penanggal'||key==='minyak_shade';
   const y=.644+.078*Math.sin(t*4)-hit*.092,z=.306*hit;
   if(phantom||key==='hantu_raya'){
-    m.group(0,y,z,.081*Math.sin(t*3),()=>apparition(m,p,c,k),1,.279*hit,.034*Math.sin(t*4));
+    m.group(0,y,z,.081*Math.sin(t*3),()=>apparition(m,p),1,.279*hit,.034*Math.sin(t*4));
     return;
   }
   if (water) {
