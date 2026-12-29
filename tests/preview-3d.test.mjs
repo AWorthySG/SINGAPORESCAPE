@@ -189,6 +189,33 @@ test('the class shelf mixes styles and local jobs without reordering saved class
   }
 });
 
+test('the gallery pairs the sixth practice slot with the Adventure shortcut, including for screen readers', async (t) => {
+  const { classDetails } = await import('../src/gallery-3d/classes.js');
+  const { CLASS_TECHNIQUE_SHORTCUT } = await import('../src/data/keyboard.js');
+  const job = ROSTER.find(j => j.id === 'hawker');
+  const nodes = [];
+  function element() {
+    const node = { children: [], appendChild(child) { this.children.push(child); },
+      setAttribute(key, value) { this[key] = value; } };
+    nodes.push(node);
+    return node;
+  }
+  const previous = globalThis.document;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  });
+  globalThis.document = { createElement: element, getElementById: () => null };
+  classDetails(element(), { row: { ...job, job }, s: { action: 'idle' }, tab: 'moves' });
+  const skills = nodes.filter(n => n.className === 'btn-row');
+  assert.equal(skills.length, 6);
+  const last = skills[5];
+  const label = cls => last.children.find(n => n.className === cls).textContent;
+  assert.equal(String(label('practice-key')), '6');
+  assert.equal(label('field-key'), CLASS_TECHNIQUE_SHORTCUT);
+  assert.equal(last['aria-label'], job.skills[5].name + ' · Practice 6 · Adventure ' + CLASS_TECHNIQUE_SHORTCUT);
+});
+
 test('practice guides the first usable move, yields to a combo and returns to patrol', async () => {
   const { practiceOpener, moves } = await import('../src/preview-3d/combos.js');
   for (const job of ROSTER) {

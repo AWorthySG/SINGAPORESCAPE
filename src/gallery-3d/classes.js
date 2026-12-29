@@ -211,7 +211,7 @@ export function classDetails(root,api){
     }
   }
   el(root,'h3','','Skills');
-  el(root,'p','key-guide','Use the numbers in practice and the letters in Adventure.');
+  el(root,'p','key-guide','Practice uses 1 to 6. The keys on the right are the defaults in Adventure.');
   const options=el(root,'div','moves');
   for(const skill of row.job.skills) {
     const b=key(options,null,()=>move(skill.id),s.action===skill.id,'btn-row');
@@ -219,9 +219,11 @@ export function classDetails(root,api){
     const passive=skill.kind==='passive';
     el(b,'b','practice-key',passive?'∞':skill.slot);
     el(b,'span','',skill.name);
-    if(!passive)el(b,'kbd','field-key',skill.code);
+    // The combo book uses T internally. Adventure binds T to auto battle
+    // and gives the class technique its own shortcut (normally Shift+Z).
+    if(!passive)el(b,'kbd','field-key',skill.key);
     b.title=skill.fieldDesc;
-    b.setAttribute('aria-label',skill.name+(passive?' · Passive':' · Practice '+skill.slot+' · Adventure '+skill.code));
+    b.setAttribute('aria-label',skill.name+(passive?' · Passive':' · Practice '+skill.slot+' · Adventure '+skill.key));
   }
   const info=el(root,'div','card');
   if(s.emote){
