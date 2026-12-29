@@ -136,6 +136,7 @@ export class IslandView extends Camera {
       }
       const across=Math.abs(a*Math.cos(bearing)-b*Math.sin(bearing));
       range=Math.max((intro?6.7:4.46)+.961*Math.hypot(a,b),(across+(intro?4.622:2.669))*Math.min(h/w,1.66)*1.23);
+      if (story?.focusedSpeaker && story.monumentFocus) range+=1.85*story.monumentFocus;
     }
     // Limit the pitch change in an already close street view.
     const pitch=this.pitch=this.tilt+(clamp(this.tilt,.385,.59)-this.tilt)*shot;

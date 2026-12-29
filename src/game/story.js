@@ -34,6 +34,7 @@ import { findPath } from '../engine/pathfinding.js';
 import * as QC from './questchoices.js';   // the Good / Evil choice at each chapter's end
 import { chebyshev } from '../core/utils.js';
 import { TILE } from '../config.js';
+import { nearbyMonument } from './shrine.js';
 import { storyBadgeHTML } from '../render/icons.js';
 import { recoverSealCrate, sealCargoSceneLines, syncSealCargo } from './sealCargo.js';
 
@@ -266,7 +267,7 @@ export class Story {
     if (reply) raw.unshift(reply);
     const at = raw.findIndex((l) => QC.tierLine(this.game, l.who));
     if (at >= 0) raw.splice(at + 1, 0, { who: raw[at].who, text: QC.tierLine(this.game, raw[at].who) });
-    return raw.map((l) => ({ who: l.who, name: speakerName(l.who), text: l.text }));
+    return raw.map((l) => ({ ...l, name: speakerName(l.who) }));
   }
 
   /** A chapter is done: its choice now waits, and is put to you in the
@@ -329,6 +330,7 @@ export class Story {
     this.scene.letter = item.letter;
     this._sceneLoggedThrough = record ? -1 : null;
     this._focusNpc = null; this._focusFor = -1;
+    this._monument = null; this.monumentFocus = 0;
     this.seen.add(item.id);
     g.saveSoon = true;
     this._sceneChanged();
@@ -361,13 +363,26 @@ export class Story {
     if (s.update(dt)) this._sceneChanged();
     if (s.done) { this.scene = null; this.game.bus.emit('storyscene'); return base; }
     const pan = s.pan;
-    if (pan <= 0) return base;
     const line = s.line || s.lines[Math.min(s.i, s.lines.length - 1)];
-    if (this._focusFor !== s.i) { this._focusFor = s.i; this._focusNpc = s.letter ? null : this.speakerNpc(line?.who); }
+    if (this._focusFor !== s.i) {
+      this._focusFor = s.i;
+      this._focusNpc = s.letter ? null : this.speakerNpc(line?.who);
+      // The Guide points out the Monument. A letter or a replay on the
+      // other side of the island must never take the camera out of town.
+      if (pan && this._focusNpc && line?.landmark === 'shrine') this._monument = nearbyMonument(this.game, 6);
+    }
     const n = this._focusNpc;
-    if (!n) return base;
+    if (!n || pan <= 0) return base;
     const b = n.renderCenter();
-    return { x: base.x + (b.x - base.x) * 0.5 * pan, y: base.y + (b.y - base.y) * 0.5 * pan };
+    let x = (base.x + b.x) * .5, y = (base.y + b.y) * .5;
+    if (this._monument) {
+      const look = line?.landmark === 'shrine' ? 1 : 0;
+      // Ease into the wider view, and back out when revisiting the line.
+      if (!s.paused) this.monumentFocus += (look - this.monumentFocus) * (1 - Math.exp(-dt / 380));
+      x += ((this._monument.x + .5) * TILE - x) * .29 * this.monumentFocus;
+      y += ((this._monument.y + .5) * TILE - y) * .29 * this.monumentFocus;
+    }
+    return { x: base.x + (x - base.x) * pan, y: base.y + (y - base.y) * pan };
   }
 
   // ---------------- Story events ----------------

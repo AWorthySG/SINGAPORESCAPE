@@ -27,7 +27,7 @@ export const CHAPTERS = [
     intro: [
       { who: 'guide', text: 'Ah, you’re awake! Did you see it last night? A crack of purple light, right over the strait.' },
       { who: 'guide', text: 'Since then the rats, the roosters, even the goblins on the hill have gone a bit gila.' },
-      { who: 'guide', text: 'Help the folk of Kampong Glam and Chinatown, and honour the island’s two pillars. Maybe the old stones know something.' },
+      { who: 'guide', landmark: 'shrine', text: 'Help the folk of Kampong Glam and Chinatown, and honour the island’s two pillars. Maybe the old stones know something.' },
     ],
     outro: [
       { who: 'rq_madam_tan', text: 'The goblins only took my lanterns because they were frightened of the dark. Goblins! Frightened!' },

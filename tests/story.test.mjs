@@ -506,3 +506,25 @@ test('the story journal points to a saved shortcut and the homecoming', () => {
   g.bus.emit('story');
   assert.match(storyPanelHTML(g), /Homecoming in Kampong Glam/);
 });
+
+test('the Guide frames the Monument on the pillar line and a letter stays still', () => {
+  const g = newGame();
+  const base = g.player.renderCenter();
+  const lines = g.story.sceneLines(CHAPTERS[0], 'intro');
+  const intro = { id: 'ch1:intro', lines };
+  const scene = g.story.playScene(intro);
+  const opening = g.story.camera(base, SCENE_IN_MS);
+  assert.ok(g.story.focusedSpeaker);
+  while (!scene.line?.landmark && scene.i < lines.length - 1) {
+    g.story.camera(base, LINE_GUARD_MS);
+    g.story.sceneNext();
+  }
+  const end = g.story.camera(base, 1200);
+  assert.ok(end.y < opening.y, 'shift north to include the nearby Monument');
+  assert.equal(g.story.focusedSpeaker.npcId, 'guide');
+  g.story.sceneBack();
+  const back = g.story.camera(base, 1200);
+  assert.ok(back.y > end.y, 'ease back to the Guide');
+  g.story.playScene({ ...intro, letter: true, lines: [lines.find(l => l.landmark)] });
+  assert.deepEqual(g.story.camera(base, SCENE_IN_MS), base);
+});
