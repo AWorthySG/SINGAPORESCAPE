@@ -1,4 +1,4 @@
-import {piping} from '../modelling.js';
+import {piping,sheet,tint} from '../modelling.js';
 import {surface,finish} from '../surfaces.js';
 import {microphone} from './microphone.js';
 import {instrument,phone} from './instruments.js';
@@ -6,7 +6,7 @@ import {civic} from './civicTools.js';
 import {wardrobes} from './wardrobe.js';
 import {orb,censer} from './foci.js';
 import {serviceCarbine} from './firearms.js';
-import {bead,badge,brass,gold,ink,leather,loop,pearl,silver,steel,sides} from './figure.js';
+import {bead,badge,brass,gold,ink,leather,loop,pearl,silver,steel,sides,rigid,tau} from './figure.js';
 import {vendor} from './vendors.js';
 export {basket,durian} from './vendors.js';
 
@@ -71,6 +71,48 @@ export function implementInHand(m,id,p) {
   }
 }
 
+function purse(m){
+  surface(m,finish.leather,()=>{
+    const skin=(u,v)=>{
+      const angle=tau*u;
+      const gather=Math.sin(7*angle+.524*v);
+      const r=.042+.104*Math.sin(Math.PI*v)**.574-.034*v+.011*gather*(.25+.75*v);
+      return [r*Math.sin(angle),-.263+.231*v,.883*r*Math.cos(angle)];
+    };
+    sheet(m,skin,28,9,(u,v)=>tint(0xb66833,.763+.297*v+.121*Math.cos(7*u*tau)));
+    m.ellipsoid(0,-.014,0,.081,.064,.079,leather,12,5);
+    m.ellipsoid(0,-.256,0,.07,.014,.061,leather,12,5);
+    for(const a of [.141,.366])piping(m,v=>skin(a,.073+.742*v),10,.005,leather,5);
+    for(const d of sides)m.curve([[d*.018,-.041,.061,.013,brass],
+      [d*.079,-.084,.129,.009,gold],[d*.029,-.058,.132,.008,gold],[d*.114,-.156,.072,.006,brass]],6);
+  });
+  surface(m,finish.metal,()=>{
+    m.rod(0,-.154,.101,0,-.154,.139,.064,brass,14);
+    m.rod(0,-.154,.126,0,-.154,.147,.057,gold,14);
+    badge(m,0,-.154,.148,.043,0xffe392);
+    m.rod(-.098,-.003,.041,-.106,.008,.058,.039,gold,10);
+  });
+}
+function turner(m){
+  surface(m,finish.wood,()=>{
+    handle(m,.237,leather,.03);
+    for(const y of [-.094,.112,.139])m.frustum(0,y,0,.032,.032,.012,brass,10);
+  });
+  surface(m,finish.metal,()=>{
+    m.curve([[0,.175,0,.023,steel],[0,.267,.018,.018,silver],[0,.341,.008,.021,steel]],8);
+    const blade=(u,v)=>{
+      const a=u*2-1;
+      return [a*(.022+.078*Math.sin(v*1.821)**.654),.306+.198*v+.025*a*a*(1-v),
+        .017+.027*a*a-.036*Math.sin(v*2.363)];
+    };
+    sheet(m,blade,10,7,(u,v)=>tint(silver,.764+.241*v+.213*Math.cos(u*6.14)));
+    for(const u of [0,1])piping(m,v=>blade(u,v),10,.008,steel);
+    piping(m,u=>blade(u,1),10,.011,pearl);
+    for(let j=-1;j<=1;j++)piping(m,v=>blade(.5+.196*j,.416+v*.37),6,.006,steel,5);
+    bead(m,0,.348,.008,.013,brass);
+  });
+}
+
 export function otherTool(m,id) {
   switch (id) {
     case 'civil_servant':
@@ -83,16 +125,9 @@ export function otherTool(m,id) {
       for(let i=0;i<4;i++)m.box(-.003,.148-i*.032,.035,.194,.008,.007,steel);
       m.curve([[-.082,.019,.034,.008,ink],[-.044,.042,.034,.008],[-.031,.012,.034,.008],[.027,.027,.034,.008]],5);
       return;
-    case 'hawker':
-      handle(m,.351,steel,.028);
-      m.block(0,.413,0,.16,.177,.03,silver,.012);
-      return;
+    case 'hawker':return rigid(m,'tools/wok-turner',turner);
     case 'fisher': return; // The second hand turns the reel.
-    case 'merchant':
-      m.ellipsoid(0,-.111,0,.123,.136,.126,0xb26b32);
-      m.frustum(0,.01,0,.072,.099,.087,leather);
-      badge(m,0,-.114,.118,.059,gold);
-      return;
+    case 'merchant':return rigid(m,'tools/coins',purse);
     case 'barber':
       m.block(0,.093,0,.038,.368,.036,brass);
       for (let i=0;i<8;i++) m.box(.055,.03*i+.071,0,.106,.014,.032,gold);

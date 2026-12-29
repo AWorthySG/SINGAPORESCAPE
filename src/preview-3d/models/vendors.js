@@ -44,6 +44,20 @@ function wok(m,p,k){
       m.group(0,.026,.333,0,()=>loop(m,0,0,0,.095,.052,.013,p.c,11),1,Math.PI/2);
       for(const d of sides)for(const f of sides)bead(m,d*.032,.011,.266*f,.012,p.shine);
       m.group(0,-.122,0,0,()=>crest(m,0,0,0,.086,p),1,Math.PI/2);
+      // A coil of noodles remains in the bowl beneath the toss.
+      surface(m,finish.matte,()=>{
+        m.ellipsoid(0,.012,0,.234,.044,.216,0xae4d19,14,6);
+        for(let i=0;i<5;i++)piping(m,t=>{
+          const a=tau*t+i,r=.071+.029*i+.021*Math.sin(3*a+i);
+          return [r*Math.cos(a),.048+.011*Math.sin(3*a+i)-.004*i,.913*r*Math.sin(a)];
+        },19,.013,i%2?0xffc55c:0xffde86,5);
+        for(let j=0;j<7;j++){
+          const a=j*2.393;
+          m.group(.143*Math.cos(a),.061,.119*Math.sin(a),a,()=>{
+            m.ellipsoid(0,0,0,.016,.014,.043,j%2?red:green,7,4);
+          });
+        }
+      });
     });
   });
   // Tossed ingredients follow an arc above the pan and return to it.
@@ -51,7 +65,7 @@ function wok(m,p,k){
   m.group(0,.013,.438,0,()=>{
     for(let i=-2;i<=2;i++){
       const z=.059*Math.sin(i*3.52)+.105*flight;
-      const y=-.038+Math.abs(i)*.014+flight*(.263+.081*Math.cos(i*3));
+      const y=.054+Math.abs(i)*.012+flight*(.263+.081*Math.cos(i*3));
       m.group(.071*i,y,z,1.756*i,()=>{
         if(i%2){
           m.block(0,0,0,.081,.052,.067,buff,.009);
@@ -134,11 +148,20 @@ function cane(m,p){
   m.frustum(0,-.143,0,.034,.043,.047,p.c,8);
   m.frustum(0,.441,0,.045,.093,.128,p.c,10);
   for(const y of [.335,.357,.489])m.frustum(0,y,0,y>.45?.09:.05,y>.45?.093:.051,.014,p.edge,10);
-  m.ellipsoid(0,.559,0,.094,.098,.096,p.gem,11,7);
-  for(const d of sides)m.curve([[d*.041,.408,0,.023,p.edge],[d*.119,.511,0,.019],[d*.11,.583,0,.016],
-    [d*.173,.653,0,.008]],6);
-  inlay(m,0,.538,.093,.041,p);
-  badge(m,0,.574,.092,.04,gleam);
+  surface(m,finish.crystal,()=>{
+    const stone=p.rank>1?p.gem:0x139278;
+    m.lathe([[.468,0,0,p.shadow],[.514,.081,.079,stone],
+      [.582,.086,.086,tint(stone,1.228)],[.656,0,0,p.shine]],7,false);
+  });
+  surface(m,finish.metal,()=>{
+    for(const d of sides)m.curve([[d*.041,.408,0,.023,p.edge],[d*.121,.511,0,.021],
+      [d*.109,.603,0,.018],[d*.056,.654,0,.009]],7);
+    for(const i of [0,1])m.group(0,.562,0,Math.PI*i,()=>{
+      loop(m,0,0,.065,.075,.075,.009,p.edge,15);
+      badge(m,0,0,.088,.054,gleam);
+    });
+    bead(m,0,.659,0,.024,gleam);
+  });
 }
 function bell(m,p){
   m.curve([[-.129,-.163,0,.039,p.c],[-.155,-.064,0,.039],[-.102,0,0,.037],
