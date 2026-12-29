@@ -2,7 +2,7 @@
 // +Y leads from the pommel through the guard to the point. A two-handed
 // weapon fits over the forward hand with the lower wrap in the other palm.
 import {rigid,leather,brass,pearl,ink,gold,tau,sides,bead} from './figure.js';
-import {tint} from '../modelling.js';
+import {tint,piping,sheet} from '../modelling.js';
 import {crest,binding,inlay,petal} from './etching.js';
 
 const plain={c:0x91b9d9,shadow:0x44638b,shine:0xe8f5ff,edge:gold,gem:0x18cfd9,mark:'stars',rank:1};
@@ -16,7 +16,7 @@ const lengths={
   gladiator:[.153,-.333,1.531,.131,0],
 };
 const direction=(dir,f)=>dir*(f*f*.737+Math.pow(f,4)*.263);
-import {finish,piece} from '../surfaces.js';
+import {finish,piece,surface} from '../surfaces.js';
 export function bladePoint(id,d,p) {
   const section=lengths[id];
   if(section){
@@ -27,6 +27,15 @@ export function bladePoint(id,d,p) {
   if(id==='juggernaut')return [0,.991,.296];
   if(id==='berserker')return [0,1.082,.272];
   return [0,1.077,.028];
+}
+// A honed surface loses some of the oxide colour on a forged face.
+// Derive the cutting edge from the actual metal, including custom dyes.
+function honed(p,k=.48) {
+  const lift=(s,w)=>{
+    const n=(p.shine>>s)&255;
+    return Math.round(n+(w-n)*k);
+  };
+  return (lift(16,255)<<16)|(lift(8,250)<<8)|lift(0,234);
 }
 function steelwork(m,id,d,p){
   const [h,b,tip,width,curve]=lengths[id];
@@ -56,15 +65,20 @@ function steelwork(m,id,d,p){
       [x+r*.72,y,r*.174],[x+r,y,0],[x+r*.72,y,-r*.174],
       [x+(fold?.166*d*r:0),y,-r*.388],[x-r*.716,y,-r*.177]];
   };
-  const bevels=[p.shine,p.c,tint(p.c,1.24),p.shadow,tint(p.c,.68),p.shine,tint(p.c,1.18),tint(p.c,.854),p.shine];
-  const hues=fuller?[...bevels,...bevels]:[p.shine,p.c,p.shadow,fold?p.shadow:p.shine,fold?p.c:p.shine,p.c,p.shadow,p.shine];
+  const cutting=honed(p,.648);
+  const bevels=[cutting,tint(p.c,1.134),honed(p,.269),p.shadow,tint(p.c,.727),p.shine,tint(p.c,1.23),tint(p.c,.951),cutting];
+  const hues=fuller?[...bevels,...bevels]:[cutting,p.shine,p.c,fold?p.shadow:cutting,fold?p.c:cutting,p.shine,p.c,cutting];
   let prev=section(.018);
   for(let i=1;i<=segments;i++){
     const f=.018+(end-.018)*i/segments;
     const row=section(f);
     for(let j=0;j<row.length;j++){
       const k=(j+1)%row.length;
-      m.quad(prev[j],prev[k],row[k],row[j],hues[j]);
+      // Selective burnishing on both faces. Smooth grinding lines along
+      // the bevel follow the curved back of a sabre and the kris waves.
+      const stripe=j%(row.length/2),shinier=fuller?stripe===1||stripe===7:stripe===1;
+      const ink=shinier?tint(hues[j],1+.076*Math.cos(f*12.7-.492*j)):hues[j];
+      m.quad(prev[j],prev[k],row[k],row[j],ink);
     }
     // Flute beside the spine runs along the real curvature on both faces.
     if(i<segments-1&&!small&&!kris&&!fuller)for(const side of [1,7]){
@@ -78,7 +92,7 @@ function steelwork(m,id,d,p){
     prev=row;
   }
   const point=[bend(1)+(katana?.024*d:0),tip,0];
-  for(let j=0;j<prev.length;j++)m.tri(prev[j],prev[(j+1)%prev.length],point,fuller?hues[j]:j%2?hues[j]:p.shine);
+  for(let j=0;j<prev.length;j++)m.tri(prev[j],prev[(j+1)%prev.length],point,fuller?hues[j]:j%2?hues[j]:cutting);
   if(fuller)for(const side of sides){
     m.group(0,h+.101,side*.029,side<0?Math.PI:0,()=>{
       m.ellipsoid(0,0,0,.047,.058,.012,p.edge,14,5);
@@ -98,10 +112,12 @@ function steelwork(m,id,d,p){
       if(katana)for(const f of sides)m.box(0,0,.044*f,.018,.016,.006,p.gem);
     },1,0,(katana&&i%2?1:-1)*.37);
   }
-  m.frustum(0,b,0,.064,.045,.061,p.edge,8);
+  m.lathe([[b-.037,.034,.034,p.shadow],[b-.019,.057,.057,p.edge],[b-.01,.067,.067,honed(p,.39)],
+    [b+.002,.063,.063,p.c],[b+.021,.049,.049,p.edge],[b+.034,.048,.048,p.shine]],12,true);
   m.ellipsoid(0,b-.023,0,.047,.039,.044,p.gem,8,4);
   if(katana){
-    m.frustum(0,h,0,.127,.134,.031,p.edge,12);
+    m.lathe([[h-.021,.081,.081,p.shadow],[h-.015,.128,.128,p.c],[h-.011,.137,.137,p.shine],
+      [h+.007,.139,.139,p.edge],[h+.014,.135,.135,honed(p)],[h+.018,.081,.081,p.c]],22,true);
     m.frustum(0,h+.019,0,.098,.096,.022,p.shadow,10);
     for(let i=0;i<6;i++)m.group(0,0,0,tau*i/6,()=>bead(m,0,h,.124,.017,p.gem));
     m.block(0,h+.054,0,.119,.064,.064,p.edge,.01);
@@ -111,8 +127,18 @@ function steelwork(m,id,d,p){
   const w=small?.132:id==='gladiator'?.246:.195;
   const uplift=p.mark==='fang'||cut?-.093:p.rank>2?.095:.029;
   for(const side of sides){
-    m.sweep([[0,h,0,.054,p.edge],[w*.6*side,h+.013,0,.036],
-      [w*side,h+uplift*.615,0,.032],[w*1.139*side,h+uplift,0,.008]],7);
+    // Swept quillons with a tang-side lip and a bright chased edge.
+    // Rounded edges on the ricasso leave a clear transition to the grip.
+    const quillon=(u,v,r=0)=>{
+      const a=tau*v,wave=Math.sin(u*Math.PI);
+      const thickness=.047-.021*wave+.009*Math.cos(6*u)-.029*u**6+.007*u;
+      const rise=h+uplift*u*u+.011*wave;
+      return [w*1.103*u*side,rise+(thickness+r)*Math.cos(a),
+        (thickness*.701+.009+r)*Math.sin(a)];
+    };
+    sheet(m,quillon,12,8,(u,v)=>v===0||v===1?honed(p):v===.5?p.shadow:
+      v===.25||v===.75?p.c:p.edge,side>0);
+    for(const v of [.154,.844])piping(m,t=>quillon(t,v,.002),12,.005,honed(p,.27),4);
     if(fuller){
       m.group(side*w,h+uplift*.613,0,0,()=>{
         m.lathe([[-.034,.02,.022,p.shadow],[-.024,.036,.037,p.shine],
@@ -126,6 +152,7 @@ function steelwork(m,id,d,p){
     }
   }
   m.block(0,h+.03,0,width*1.64,.105,.091,p.shadow,.02);
+  m.block(0,h+.065,0,width*1.691,.019,.092,p.shine,.007);
   for(const f of sides)m.group(0,h+.021,.044*f,f<0?Math.PI:0,()=>{
     inlay(m,0,0,.005,small?.053:.073,p);
     if(!small&&p.rank>2)crest(m,0,.119,-.018,.05,p);
@@ -143,7 +170,7 @@ function steelwork(m,id,d,p){
 }
 export function blade(m,id,d=-1,p) {
   const cfg=p||plain;
-  rigid(m,'blade:'+id+':'+d+':'+cfg.id,part=>piece(part,cfg,finish.metal,()=>steelwork(part,id,d,cfg)));
+  rigid(m,'blade:'+id+':'+d+':'+cfg.id,part=>piece(part,cfg,finish.metal,()=>steelwork(part,id,d,cfg)),m.coarse?1:0);
 }
 
 // Crescent axe with forged cheeks and a thinner silver cutting edge. The
@@ -159,10 +186,10 @@ function cheek(m,d,p,jaw=false){
     }
     return;
   }
-  const n=8;
+  const n=m.coarse?10:20,cutting=honed(p,.683);
   const row=i=>{
     const u=i/n,f=u*2-1;
-    const y=.851+f*(.225+.045*p.rank/4),z=.311-.057*f*f;
+    const y=.851+f*(.225+.045*p.rank/4),z=.313-.073*f*f-.008*Math.cos(3.48*f);
     return [y,z];
   };
   for(const e of sides)for(let i=0;i<n;i++){
@@ -170,8 +197,15 @@ function cheek(m,d,p,jaw=false){
     const inner=(value)=>[e*.061,.85+.445*(value-.85),d*.009];
     const arc=(value,r)=>[e*.029,value,d*r];
     const blade=(value,r)=>[0,.85+(value-.85)*1.152,d*(r+.057)];
-    m.quad(inner(y),arc(y,z),arc(v,w),inner(v),p.c);
-    m.quad(arc(y,z),blade(y,z),blade(v,w),arc(v,w),p.shine);
+    const line=(value,r,t,h=0)=>[e*(.061-.032*t+h),.85+(.445+.555*t)*(value-.85),d*(.009+t*(r-.009))];
+    const strip=(a,b,colour,h=0,k=0)=>m.quad(line(y,z,a,h),line(y,z,b,k),line(v,w,b,k),line(v,w,a,h),colour);
+    strip(0,.219,p.shadow);
+    strip(.219,.285,p.edge,0,.008);
+    strip(.285,.739,tint(p.c,1+.071*Math.cos(6*i/n)),.008);
+    strip(.739,.791,p.shadow);
+    strip(.791,.827,p.shine,0,.005);
+    strip(.827,1,p.c,.005);
+    m.quad(arc(y,z),blade(y,z),blade(v,w),arc(v,w),cutting);
     if(i===0||i===n-1){
       const h=i===0?y:v,k=i===0?z:w,a=arc(h,k),b=inner(h);
       m.quad(a,b,[0,b[1],b[2]],[0,h,a[2]],p.shadow);
@@ -186,19 +220,34 @@ function cheek(m,d,p,jaw=false){
 }
 function point(m,x,y,z,p,scale=1){
   m.group(x,y,z,0,()=>{
-    m.frustum(0,0,0,.059,.125,.139,p.shadow,6);
-    m.frustum(0,.215,0,.125,0,.291,p.shine,6);
-    for(const d of sides){
-      m.tri([0,.066,.114*d],[.058,.079,.081*d],[0,.361,0],p.c);
-      m.tri([0,.066,.114*d],[0,.361,0],[-.058,.079,.081*d],p.c);
-      inlay(m,0,.051,.11*d,.047,p);
+    m.lathe([[-.124,.046,.046,p.shadow],[-.092,.064,.064,p.c],[-.065,.058,.058,p.edge],
+      [-.034,.069,.069,honed(p)],[-.019,.061,.061,p.shadow],[.047,.039,.039,p.shine]],12,true);
+    // A leaf point with a central ridge, sharpened side bevels and a
+    // real socket at the end of the shaft. Keep the reach used by edge().
+    const path=[[0,.049,.041],[.066,.129,.048],[.093,.127,.045],[.192,.085,.036],
+      [.312,.028,.016],[.361,.001,.001]];
+    for(const d of sides)for(const s of sides){
+      const point=(i,k)=>{
+        const [y,w,r]=path[i];
+        return [d*r*(1-k)**.762,y,s*k*w];
+      };
+      for(let i=0;i<path.length-1;i++)for(const [lo,hi,hue] of [[0,.184,honed(p,.31)],
+        [.184,.764,d===s?p.c:tint(p.c,1.176)],[.764,1,honed(p,.826)]]){
+        const a=point(i,lo),b=point(i+1,lo),c=point(i+1,hi),e=point(i,hi);
+        if(s===d)m.quad(a,b,c,e,hue);else m.quad(e,c,b,a,hue);
+      }
     }
+    for(const d of sides)m.group(d*.046,.066,0,d*Math.PI/2,()=>inlay(m,0,0,0,.042,p));
   },scale);
 }
 function hafted(m,id,p){
   const pole=id==='lancer'||id==='halberdier',axe=id==='berserker';
   const tail=pole?-.589:-.34,top=pole?1.37:.937;
-  m.frustum(0,(tail+top)*.5,0,.043,.036,top-tail,p.rank<2?leather:p.shadow,9);
+  surface(m,finish.wood,()=>{
+    m.lathe([[tail,.045,.045,p.shadow],[tail+.079,.046,.046,leather],[-.241,.042,.041,0x652a1b],
+      [.083,.039,.039,0x994c23],[top-.244,.038,.038,p.rank<2?leather:p.shadow],
+      [top,.044,.043,p.shadow]],11,true,true);
+  });
   for (const y of [tail,top-.24,top-.203,top])m.frustum(0,y,0,.059,.057,.041,p.edge,10);
   binding(m,0,-.031,0,.049,.46,p);
   m.frustum(0,tail-.051,0,.009,.053,.095,p.c,7);
@@ -228,9 +277,16 @@ function hafted(m,id,p){
     for(const f of sides)m.group(.104*f,.856,0,Math.PI*.5*f,()=>inlay(m,0,0,0,.091,p));
   }else if(id==='juggernaut'){
     m.block(0,.838,0,.338,.321,.479,p.c,.039);
+    for(const side of sides)m.group(0,.838,side*.198,0,()=>{
+      m.block(0,0,0,.346,.332,.04,honed(p),.013);
+      m.block(0,0,0,.35,.335,.024,p.edge,.01);
+    });
     for(const d of sides){
       m.block(0,.838,d*.259,.374,.351,.092,p.shine,.026);
       m.block(0,.838,d*.316,.279,.253,.029,p.shadow,.013);
+      m.block(0,.838,d*.326,.251,.229,.02,p.c,.009);
+      for(const x of sides)for(const y of sides)
+        m.ellipsoid(x*.149,.838+y*.132,d*.306,.019,.019,.01,p.edge,8,4);
       m.group(0,.838,d*.334,d===1?0:Math.PI,()=>crest(m,0,0,0,.101,p));
       m.group(d*.171,.838,0,Math.PI*.5*d,()=>{
         m.block(0,0,0,.391,.266,.029,p.shadow,.011);
@@ -243,16 +299,26 @@ function hafted(m,id,p){
     }
     m.frustum(0,1.011,0,.138,.098,.073,p.edge,8);
   }else{
-    m.ellipsoid(0,.801,0,.156,.194,.156,p.shadow,10,6);
-    for(let i=0;i<6;i++)m.group(0,.793,0,i*Math.PI/3,()=>{
-      m.lathe([[-.21,0,0,p.c,.09],[-.086,.034,.091,p.c,.14],
-        [.057,.048,.103,p.shine,.133],[.214,0,0,p.edge,.089]],6);
-      inlay(m,0,.028,.229,.047,p);
+    // Flanged mace. A turned core carries six recessed fins instead of a
+    // cluster of pyramids. Each rib returns to the socket at both ends.
+    m.lathe([[.504,.047,.047,p.edge],[.542,.074,.074,p.shadow],[.558,.087,.087,honed(p)],
+      [.581,.097,.097,p.c],[.615,.13,.13,p.edge],[.637,.131,.131,p.shine],
+      [.676,.118,.118,p.shadow],[.848,.125,.125,p.c],[.945,.112,.112,p.shadow],
+      [.961,.117,.117,honed(p)],[.981,.106,.106,p.edge],[.998,.088,.088,p.c],
+      [1.014,.055,.055,p.edge],[1.077,0,0,honed(p)]],18,true);
+    for(let i=0;i<6;i++)m.group(0,.796,0,i*Math.PI/3,()=>{
+      const face=(v,t)=>{
+        const s=Math.sin(v*Math.PI),swell=s**.57;
+        return [(.033+.013*s)*Math.sin(t*tau)*swell,
+          -.164+.339*v,.105+.061*swell-(.013+.057*swell)*Math.cos(t*tau)];
+      };
+      sheet(m,face,12,10,(v,t)=>t===.5?honed(p,.68):t===.4||t===.6?p.shine:t<.24||t>.76?p.shadow:p.c);
+      m.ellipsoid(0,.027,.221,.052,.057,.016,p.edge,10,5);
+      inlay(m,0,.027,.232,.043,p);
     });
-    m.frustum(0,.986,0,.078,0,.184,p.edge,7);
   }
 }
 export function heavyWeapon(m,id,p){
   if(lengths[id])return blade(m,id,-1,p);
-  rigid(m,'shaft:'+id+':'+p?.id,part=>piece(part,p||plain,finish.metal,()=>hafted(part,id,p||plain)));
+  rigid(m,'shaft:'+id+':'+p?.id,part=>piece(part,p||plain,finish.metal,()=>hafted(part,id,p||plain)),m.coarse?1:0);
 }

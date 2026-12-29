@@ -17,11 +17,12 @@ export function rigid(m,key,draw,detail=0) {
   // armour and wings. Never reuse a different species' painted parts.
   if(m.paint) key+='/wash/'+m.paint.id;
   if(m.material)key+='/surface/'+m.material;
+  if(m.tailored)key+='/wear';
   let data=parts.get(key);
   if (!data) {
     const part=new Mesh();
     if(detail)part.coarse=detail;
-    part.paint=m.paint;
+    part.paint=m.paint;part.tailored=m.tailored;
     part.material=m.material;part.swatches=m.swatches;
     draw(part);
     wash(part,key);
@@ -100,7 +101,7 @@ export function boots(m,stride,walking,bare=false,draw=null) {
       place+.046+.184*chamber+.577*drive+.151*(1-Math.cos(roll))+.062*Math.sin(roll);
     const step=gait+(lift||0)+.134*Math.sin(roll)+.147*chamber+.32*drive;
     const pitch=-.34*phase*stride*d+roll+(front?stance?.frontPitch||0:0)+.403*chamber-1.201*drive;
-    const soft=!bare&&!m.attire?.footwear&&!m.attire?.greaves&&m.sleeve&&m.sleeve.id!=='fisher';
+    const soft=!bare&&!m.sleeve?.look&&!m.attire?.footwear&&!m.attire?.greaves&&m.sleeve&&m.sleeve.id!=='fisher';
     const x=d*((soft?.137:.166)+ (stance?.wide||0)*(moved??1)-.097*drive);
     if(kick&&kick.lift>.006) {
       const hip=[.129*d-.097*d*kick.balance,.216,.063];
@@ -125,7 +126,7 @@ export function boots(m,stride,walking,bare=false,draw=null) {
         [x,.174+step,z-.021,.084,trouser],[x,.098+step,z-.034,.074]],10);
     }
     m.group(x,.088+step,z,d*(.111+pivot+toe),()=>{
-      if(draw&&!bare)return draw(d);
+      if(draw&&(!bare||m.sleeve?.look===3))return draw(d);
       m.ellipsoid(0,-.026,0,.132,.06,.172,bare?0xca8959:ink,12,6);
       m.ellipsoid(0,.007,.004,.129,.081,.168,bare?skin:0xa65538,12,6);
       if (!bare) {

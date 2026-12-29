@@ -16,6 +16,20 @@ export function crest(m,id) {
         [x+.238,high-.066,-.173,.06,c],[end-.035,1.775-.011*j*j,-.232,.047,0x143687],
         [end+.042,1.752-.009*j*j,-.271,.001]],8);
     }
+    // Combed horsehair over the mass of the plume. Break up the lower
+    // silhouette with finer curls that curl back over the faceted stand.
+    if(!m.coarse)surface(m,finish.hair,()=>{
+      for(let j=-5;j<=5;j++){
+        const x=j*.029,y=1.973-.0035*j*j;
+        const shift=.012*Math.cos(j*2.36);
+        const hi=j%3===0?0x5398ee:0x3275df;
+        m.sweep([[x*.362,1.682,.04,.004,0x192e79],[x,1.793,.108,.016,hi],
+          [x+.046,y-.049,.071,.019,hi],[x+.138,y-.008,-.051,.015,0x62a4f3],
+          [x+.224,y-.058,-.165,.014,0x2c5dc3],[x+.325,1.751-.005*j*j+shift,-.25,.018,0x112c88],
+          [x+.399,1.702+shift-.0047*j*j,-.299,.005,0x0e246e],
+          [x+.429,1.71+shift-.004*j*j,-.322,0]],5,true);
+      }
+    });
     m.curve([[-.088,1.742,.099,.001,0x8bcffa],[-.077,1.851,.104,.015,0x8bcffa],
       [-.035,1.909,.076,.011,0x66a9fa],[.052,1.958,.015,.001]],6);
     return;
@@ -35,6 +49,17 @@ export function crest(m,id) {
       [...point(j,.397,-.003),.065,c],[...point(j,.458,-.025),.057,j%2?0xff4645:0xf02a35],
       [...point(j,.487,-.031),.032,0xff7951],[...point(j,.493,-.033),0]],8,true);
   }
+  if(!m.coarse)surface(m,finish.hair,()=>{
+    for(let i=-13;i<=13;i++){
+      const mid=i*.541,l=.501+.014*Math.sin(i*2.29);
+      const d=i%2?1:-1;
+      const line=(t,k=0)=>point(mid*(.982+.083*t)+.181*t*t+.131*k*(1-t),
+        .24+(l-.24)*t,d*(.06+.019*Math.sin(3.94*t)-.029*t**5)-.03*t);
+      const low=i%3===0?0x9c1337:0xb5163b;
+      sheet(m,(t,v)=>line(t,v*2-1),6,2,(t,v)=>t>.84?0xff9156:
+        v===.5?0xff352f:low,d>0);
+    }
+  });
   m.block(0,1.577,.199,.078,.181,.113,brass,.014);
   m.block(0,1.581,.243,.063,.166,.044,gold,.009);
 }

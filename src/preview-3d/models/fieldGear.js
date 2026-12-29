@@ -1,4 +1,6 @@
 import { badge, bead, brass, gold, gleam, ink, leather, pearl, rigid, sides, silver, steel, stroke } from './figure.js';
+import {sheet,piping,tint} from '../modelling.js';
+import {surface,finish} from '../surfaces.js';
 import {stitch} from './apparel.js';
 import {inlay,petal} from './etching.js';
 import { leaves } from './headwear.js';
@@ -7,15 +9,27 @@ const pine=0x1d5d4a, cord=0xd18045, wine=0xa41b3b, teal=0x49e6d4;
 function shaft(m,long,i,p) {
   const tip=(long?.894:.793)-.039*Math.abs(i);
   const colour=p?.gem||(long?0xaee348:0xef5a29);
-  m.rod(0,0,0,0,tip-.3,0,.012,pearl,5);
   const a=tip-.3;
-  for(const d of sides) {
-    const f=d*.036;
-    m.quad([0,a-.185,0],[f,a-.136,0],[f,a-.036,0],[0,a-.073,0],d>0?colour:gold);
-    m.tri([0,a-.088,0],[f,a-.049,0],[f,a-.036,0],pearl);
-  }
-  m.frustum(0,a-.189,0,.014,.014,.025,ink,7);
-  m.frustum(0,a-.031,0,.014,.015,.022,colour,7);
+  surface(m,finish.wood,()=>m.rod(0,-.026,0,0,a,0,.012,0xe8b475,7));
+  // Three angled vanes wrap around the shaft. Their barred tips and
+  // separate nocks remain visible when the camera turns behind the hero.
+  surface(m,finish.feather,()=>{
+    for(let j=0;j<3;j++){
+      const dir=.34+i*.79+j*2.0944;
+      const vane=(t,k)=>{
+        const theta=dir+.38*t+.103*k;
+        const r=.008+k*(.037+.012*Math.sin(t*Math.PI)-.019*(1-t)**5);
+        return [Math.sin(theta)*r,a-.229+t*.137+.053*k+.005*Math.sin(t*9)*k,Math.cos(theta)*r];
+      };
+      sheet(m,vane,8,3,(t,k)=>t===.75?pearl:t===.875?tint(colour,.53):
+        tint(j===1?0xffc445:colour,.76+.349*k+.187*t));
+      piping(m,t=>vane(t,1),8,.0039,j===1?gold:colour,4);
+    }
+  });
+  m.frustum(0,a-.23,0,.015,.015,.026,ink,7);
+  m.frustum(0,a-.213,0,.015,.015,.01,gold,7);
+  m.frustum(0,a-.032,0,.016,.016,.019,colour,7);
+  for(const d of sides)m.rod(0,a-.026,.007*d,0,a+.008,.011*d,.006,pearl,5);
 }
 
 function casework(m,long) {
@@ -62,6 +76,17 @@ function arrows(m,id,long,p,walk=0,release=0,time=0,sway=0){
     },1,-.124+spring,-i*.147+sway+spring*.75);
   }
 }
+export function fletcherCase(m){
+  m.group(-.013,.633,-.536,0,()=>{
+    casework(m,true);
+    for(let i=-1;i<=1;i++)m.group(i*.066,.293,i?0:-.04,0,()=>{
+      if(m.coarse) {
+        m.rod(0,0,0,0,.487,0,.012,0xecba67,5);
+        for(const d of sides)m.tri([0,.292,0],[0,.439,0],[.052*d,.451,0],0xef4c32);
+      }else shaft(m,false,i,{gem:i===0?0xffb146:0xd63136});
+    },1,-.116,-.166*i);
+  },.814,-.147,.778);
+}
 export function quiverRack(m,p){
   m.group(0,0,0,Math.PI,()=>{
     arrowCase(m,p);
@@ -71,7 +96,7 @@ export function quiverRack(m,p){
 export function backQuiver(m,id,{stride=0,release=0,time,walk},p,overCape=false) {
   const long=id==='ranger';
   const sway=Math.sin(time*5.7)*walk*.021;
-  m.group(long?-.059:-.041,.699,overCape?-.617:-.493,0,()=>{
+  m.group(long?-.059:-.041,.699,overCape?-.641:-.527,0,()=>{
     rigid(m,'quiver/'+(p?.id||id),part=>p?arrowCase(part,p):casework(part,long));
     arrows(m,id,long,p,walk,release,time,sway);
   },1,-.092+sway,(long?.785:.864)-.044*stride+.051*release);
@@ -118,7 +143,10 @@ function sniper(m) {
 function drums(m,cloth) {
   m.block(0,.026,0,.322,.249,.103,0x501d32,.027);
   for (const d of sides) {
-    m.rod(.089*d,.171,.076,.293*d,.284,-.094,.028,gold,5);
+    m.curve([[.089*d,.128,.057,.021,leather],[.122*d,.163,.039,.028,wine],
+      [.237*d,.214,-.027,.027,wine],[.299*d,.217,-.072,.027],
+      [.361*d,.161,-.179,.027,leather]],8);
+    bead(m,.097*d,.146,.067,.023,gold);
     for(let i=0;i<2;i++)m.frustum(d*.142,-.021+i*.108,.058,.02,.023,.038,gold,6);
   }
   m.block(0,.01,.068,.309,.205,.039,cloth,.017);
@@ -152,8 +180,7 @@ function sixPoint(m,r,metal,c) {
   m.rod(0,0,.009,0,0,.025,r*.2,ink,10);
 }
 export function fieldGear(m,id,[shade,cloth,rim]) {
-  // The dancer's bow fastens the loose hair over the sash.
-  m.group(0,.553,id==='dancer'?-.507:-.411,Math.PI,()=>{
+  m.group(0,.553,-.411,Math.PI,()=>{
     switch(id){
       case 'pistoler': bandolier(m); break;
       case 'sniper': sniper(m); break;
@@ -187,21 +214,20 @@ export function fieldGear(m,id,[shade,cloth,rim]) {
         for(const y of [-.089,.102])stroke(m,[[-.254,y,-.071],[-.116,y,.005],[.116,y,.005],[.254,y,-.071]],.021,cord);
         break;
       case 'monk':
-        for(let i=-5;i<=5;i++) {
-          const a=i*.246;
-          bead(m,.446*Math.sin(a),.081+.167*(1-Math.cos(a)),.027-.408*(1-Math.cos(a)),.047,i%2?leather:brass);
-        }
-        m.frustum(0,-.009,.047,.033,.043,.101,gold,9);
-        m.frustum(0,-.11,.046,.063,.019,.144,wine,9);
-        break;
-      case 'dancer':
-        for(const d of sides){
-          m.group(.133*d,.042,.078,0,()=>m.ellipsoid(0,0,0,.128,.087,.041,d===1?rim:0xb1e6a2,10,5),1,0,d*.266);
-          stroke(m,[[0,.023,.078],[d*.102,-.136,.086],[d*.192,-.163,.041]],.032,rim);
-          bead(m,d*.192,-.163,.044,.035,gold);
-        }
-        bead(m,0,.033,.112,.067,gold);
-        badge(m,0,.033,.177,.052,pearl,6);
+        // The loop itself is continuous across front and back in silks.js.
+        // Nest the small rear knot under the last of its wooden beads.
+        m.group(0,.025,.096,0,()=>{
+          for(const d of sides){
+            const curve=t=>[Math.sin(t*Math.PI)*.079*d,-.066*Math.sin(2*t*Math.PI)-.03,.007+.012*d*t];
+            piping(m,curve,16,.012,wine,6);
+          }
+          m.frustum(0,-.059,.023,.034,.041,.048,gold,11);
+          for(let j=0;j<9;j++){
+            const x=Math.sin(j*6.283/9),z=Math.cos(j*6.283/9);
+            m.curve([[.018*x,-.073,.021+.018*z,.012,wine],[.028*x,-.12,.019+.027*z,.013],
+              [.046*x,-.206,.041*z-.003,.013,j%2?0xc22938:0xdf4832]],6);
+          }
+        });
         break;
       case 'juggernaut': case 'halberdier': case 'samurai':
         for(const d of sides) {

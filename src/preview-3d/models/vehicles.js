@@ -121,7 +121,7 @@ function delivery(m,p,turn,spin,recover){
     m.group(-.024*turn,-dip,z,0,()=>{
       const prev=m.stance;m.stance={turn:shoulders};
       m.group(0,0,0,look,()=>smile(m,hurt));
-      m.group(0,0,0,shoulders,()=>costume(m,id,time,walk,p.kit,{look,turn:shoulders,drag:.349*load-.331*follow}));
+      m.group(0,0,0,shoulders,()=>costume(m,id,time,walk,p.kit,{look,turn:shoulders,drag:.349*load-.331*follow,lightCloth:p.lightCloth}));
       const grasp=unlean(.339*Math.cos(yaw)+.024*turn,.759+dip,.477-.339*Math.sin(yaw)-z,pitch,bank);
       arm(m,1,grasp,fleet);
       const hand=[x-.019*coast,y,w+.056*Math.sin(time*5.81)*walk*(1-load-extension-follow*.27)];

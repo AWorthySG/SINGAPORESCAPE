@@ -1,7 +1,7 @@
 import { sunHelmet,neckerchief,streetPlan } from './models/districtGuide.js';
 import { slipper } from './models/mascot.js';
 import { mitten } from './models/hands.js';
-import { finish, surface, tailoring } from './surfaces.js';
+import { actorSurface, finish, tailoring } from './surfaces.js';
 import {henWing,fan,ruff,beak,bristles,snout} from './models/farm.js';
 import {pinna} from './models/pelage.js';
 import {birdHead,breast} from '../world-3d/creatures/birdForms.js';
@@ -32,10 +32,10 @@ const rings=(m,rows,n)=>m.lathe(rows,n,true);
 export function hero(m, p = {}) {
   const previous=m.attire,sleeve=m.sleeve,stance=m.stance;
   m.stance=null;
-  m.sleeve=p.kit?.costume?null:sleeveStyle(p.kit?.outfit||p.classId||p.kit?.grip);
+  m.sleeve=sleeveStyle(p.kit?.outfit||p.classId||p.kit?.grip,p.kit?.costume);
   m.attire=p.kit?.costume?null:p.kit;
   const old=mount(m,p);
-  try { surface(m,finish.cloth,()=>dressedHero(m,p),tailoring); } finally { m.mount=old;m.attire=previous;m.sleeve=sleeve;m.stance=stance; }
+  try { actorSurface(m,finish.cloth,()=>dressedHero(m,p),tailoring); } finally { m.mount=old;m.attire=previous;m.sleeve=sleeve;m.stance=stance; }
 }
 function dressedHero(m,p) {
   const { time = 0, walk = 0, swing = 0, hurt = 0, dodge = 0, skillId } = p;
@@ -58,7 +58,7 @@ function dressedHero(m,p) {
   const gesture=!busy&&p.emote?greetingPose(p):null;
   if(p.emote&&busy)signal(m,p.emote,p.reaction,id==='bus_captain'&&riding?2.436:2.018);
   if (riding) {
-    return vehicle(m,{id,time,walk,hurt,t:swing,ready,release,slot:skill?.alternate?'T':skill?.key,travel:p.travel,steer:p.steer,braking:p.braking,kit:p.kit});
+    return vehicle(m,{id,time,walk,hurt,t:swing,ready,release,slot:skill?.alternate?'T':skill?.key,travel:p.travel,steer:p.steer,braking:p.braking,kit:p.kit,lightCloth:p.lightCloth});
   }
   const defence = skill && (skill.kind==='heal' || skill.kind==='guard');
   const power = skill?.key==='B' || skillId==='assassinate';
@@ -95,7 +95,7 @@ function dressedHero(m,p) {
         side=>shoe(m,side,p.kit?.outfit||id,p.kit?.costume));
       m.group(shift+slip,bob,(flow?.z||0)-.066*hurt-(stance?.trail||0),0,()=>{
         m.group(0,0,0,look,()=>smile(m, hurt));
-        m.group(0,0,0,turn,()=>costume(m,id,time,walk,p.kit,{turn,look,stride,release,tuck,drag:flow?.drag||0}));
+        m.group(0,0,0,turn,()=>costume(m,id,time,walk,p.kit,{turn,look,stride,release,tuck,drag:flow?.drag||0,lightCloth:p.lightCloth}));
         if(gesture)return greeting(m,p.emote,p.reaction,p.kit?.trim||wardrobes[p.kit?.outfit||id][2]);
         const hands=p.gather&&!axe?work:wield;
         const kit=p.gather?null:p.kit;
@@ -108,7 +108,10 @@ function dressedHero(m,p) {
   }, 1, tau * ease(dodge, 0, 1), roll);
 }
 
-export function guide(m, { time = 0, walk = 0, hurt = 0 } = {}) {
+export function guide(m,p={}) {
+  return actorSurface(m,finish.cloth,()=>showMap(m,p),tailoring);
+}
+function showMap(m, { time = 0, walk = 0, hurt = 0 } = {}) {
   const stride=Math.sin(time*10)*walk;
   for(const d of sides){
     const step=.081*Math.max(0,d*walk*Math.cos(time*10)),z=d*(.131*stride+.031);
@@ -121,13 +124,17 @@ export function guide(m, { time = 0, walk = 0, hurt = 0 } = {}) {
     sunHelmet(m);
     const wave = .5 + .5 * Math.sin(time * 2.49);
     neckerchief(m,wave,stride);
-    const x=-.461-wave*.078,y=.67+.172*wave;
+    const x=-.482-wave*.084+.063*Math.sin(time*4.98),y=.69+.184*wave;
     m.curve([[-.328,.674,.038,.087,leaf],[-.449,.584+.071*wave,.071,.085,leaf],[x,y-.033,.131,.062,skin]],10);
-    m.group(x,y,.143,.097,()=>mitten(m,-1,skin,cream,false,true),1.024,.06,2.91-.426*wave);
+    m.group(x,y,.143,.097,()=>mitten(m,-1,skin,cream,false,true),1.024,.103,2.904-.644*Math.sin(time*4.98));
     m.curve([[.343,.674,.036,.094,leaf],[.466,.559,.136,.084,leaf],
       [.454,.61,.246,.063,skin]],10);
-    m.group(.445,.628,.305,-.29,()=>mitten(m,1,skin,cream),1.096,.23,.12);
-    m.group(.479,.721,.397,-.38,()=>streetPlan(m),.947,-.089,.136+.058*wave);
+    // Place the lower crease between the palm and thumb. Turn the map
+    // toward the listener while the other hand waves.
+    m.group(.441,.626,.308,-.243-.116*wave,()=>{
+      m.group(.064,.177,.073,0,()=>streetPlan(m),.984,-.083,.129+.068*wave);
+      m.group(0,0,.046,0,()=>mitten(m,1,skin,cream),1.047,-.341,.186);
+    },1,.104*stride);
   });
 }
 

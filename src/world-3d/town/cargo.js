@@ -1,5 +1,6 @@
 import { bead, badge, gold, gleam, ink, brass, leather, loop, pearl, sides, silver, steel } from '../../preview-3d/models/figure.js';
 import { leaves, flower } from '../../preview-3d/models/headwear.js';
+import {cane,goods} from './wares.js';
 import { encounterProp } from './meeting.js';
 import { speciality } from './streetVendors.js';
 import { keepsake } from './keepsakes.js';
@@ -8,6 +9,7 @@ import { finish,surface } from '../../preview-3d/surfaces.js';
 
 const scarlet=0xd93d31,leaf=0x608f35,sea=0x20789b,clay=0xb25b3e,reed=0xd99548,white=0xfff7e6;
 export function woven(m,r=.265) {
+  if(!m.coarse)return cane(m,r);
   m.frustum(0,0,0,r*.78,r,.186,reed,12);
   for (let i=0;i<12;i++) {
     const a=i*.524;
@@ -152,7 +154,7 @@ export function carries(trade) {
     ['smallPurse','bandage','notes','aid','sealed','collection','rice','binoculars','jars','tonic','cloak','wheel','cloth','batik','abacus','lights','cub','calf','ledger','board','letter','map'].includes(trade);
 }
 export function cargo(m,s) {
-  if(encounterProp(m,s)||speciality(m,s)||keepsake(m,s))return;
+  if(goods(m,s)||encounterProp(m,s)||speciality(m,s)||keepsake(m,s))return;
   const {trade:k,cloth,trim}=s;
   if(s.id==='life_ah_huat'){
     m.ellipsoid(0,-.051,0,.317,.054,.22,silver,14,5);

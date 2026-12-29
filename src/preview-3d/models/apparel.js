@@ -1,5 +1,6 @@
 // Garments are cut around the same pear-shaped body as the class costumes.
 // In a display case their sleeves and cuffs sit on an invisible form.
+import {jerkin,lapel,pleats} from './threadwork.js';
 import {fingers,welt,treads,laces} from './cobbler.js';
 import {fluted,pauldron} from './forge.js';
 import {faulds} from './armourDetail.js';
@@ -63,39 +64,22 @@ function cuirass(m,p,chain){
   stitch(m,p,0,.599,z+.046,.068);
 }
 function wrap(m,p,leatherwear,hide){
-  for(const d of sides){
-    if(leatherwear||hide){
-      m.group(d*.257,.466,.338,d*.622,()=>{
-        m.block(0,0,0,.136,.17,.071,p.shadow,.019);
-        m.block(0,.024,.037,.14,.077,.036,p.c,.016);
-        bead(m,0,.006,.062,.017,p.edge);
-      });
-      m.curve([[.327*d,.761,.32,.021,p.edge],[.133*d,.636,.424,.024],[0,.558,.439,.024],
-        [-.101*d,.459,.415,.022],[-.179*d,.389,.364,.021]],6);
-    }else{
-      m.group(0,.559,0,0,()=>m.lathe([[-.071,.451,.407,p.shadow],
-        [-.048,.461,.417,d<0?p.edge:p.c],[.048,.468,.431,p.shadow],[.069,.475,.43]],22,true),1,0,d*.252);
-      for(let j=0;j<3;j++)petal(m,d*.022,.554,.442,.036,.142-.026*j,
-        j%2?p.gem:p.edge,-d*(.659+.531*j));
-    }
+  if(leatherwear||hide){
+    jerkin(m,p,hide);
+    buckle(m,p);
+  }else{
+    lapel(m,p,true);
+    m.lathe([[.27,.347,.328,p.shadow],[.309,.389,.344,p.gem],[.329,.386,.341]],21);
   }
-  if(hide||leatherwear)buckle(m,p);
-  else m.lathe([[.27,.347,.328,p.shadow],[.309,.389,.344,p.gem],[.329,.386,.341]],21);
   collar(m,p);
-  stitch(m,p,0,.578,.459,.081);
+  if(p.field||p.theme||p.kind==='monsoon')stitch(m,p,0,.51,.51,.065);
 }
 function robe(m,p){
-  for(const d of sides){
-    const q=side=>[[d*.334,.734,.323+side],[d*.177,.594,.418+side],[d*.104,.459,.402+side],[d*.228,.261,.29+side]];
-    m.curve(q(0).map(a=>[...a,.049,p.shadow]),11);
-    m.curve(q(.043).map(a=>[...a,.012,p.edge]),7);
-    for(let i=0;i<3;i++)bead(m,d*(.173-.019*i),.598-i*.053,.464,.012,p.gem);
-  }
+  lapel(m,p,false);
   collar(m,p);
   m.lathe([[.228,.385,.347,p.shadow],[.237,.404,.361,p.edge],
     [.26,.408,.365,p.c],[.274,.405,.362,p.shadow],[.295,.396,.354]],32,true);
-  m.ellipsoid(0,.589,.45,.077,.081,.019,p.shadow,14,6);
-  stitch(m,p,0,.59,.474,.069);
+  if(p.field||p.theme||p.kind==='monsoon')stitch(m,p,0,.518,.51,.064);
 }
 function christmasCoat(m,p){
   switch(p.season){
@@ -198,7 +182,8 @@ export function hem(m,p,rack=false){
   m.lathe([[bottom,w,.918*w,p.shadow],[bottom+.022,w+.005,.918*w,p.edge],
     [bottom+.047,w,.911*w,p.c],[.318,.394,.367,p.shadow],[.342,.407,.375,p.edge],
     [.379,.416,.39,p.c],[.397,.382,.339]],18);
-  if(skirt||plate||p.season==='holly'){
+  if(skirt&&!p.season)pleats(m,p);
+  else if(skirt||plate||p.season==='holly'){
     for(let j=0;j<12;j++){
       const a=j*tau/12,u=shape(a-.24,.336,.409),v=shape(a+.24,.336,.409);
       const l=shape(a-.225,bottom+.024,w+.011),r=shape(a+.225,bottom+.024,w+.011);

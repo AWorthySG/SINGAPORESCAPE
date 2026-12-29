@@ -1,3 +1,4 @@
+import {apronBands,pocket} from './pockets.js';
 import {sheet,piping,tint} from '../modelling.js';
 import {follow} from './regalia.js';
 import {bead,brass,gleam,gold,ink,leather,pearl,sides,silver,tau} from './figure.js';
@@ -27,20 +28,11 @@ export function bib(m,id,shade) {
     const edge=d>0?1:0;
     piping(m,t=>pattern(edge,t),10,.016,dark);
     piping(m,t=>pattern(edge-.026*d,t),10,.005,thread,4);
-    const pt=pattern(edge,.961);
-    m.rod(...pt,.284*d,.777,.34,.028,dark,7);
-    bead(m,pt[0],pt[1],pt[2]+.013,.023,gold);
   }
   piping(m,u=>pattern(u,.983),19,.011,dark);
   piping(m,u=>pattern(u,.023),19,.012,dark);
-  const pocket=(u,v)=>{
-    const [x,y,z]=pattern(.209+.582*u,.238+.284*v+.017*(2*u-1)**2);
-    return [x,y,z+.029+.012*v+.016*Math.sin(Math.PI*u)];
-  };
-  sheet(m,pocket,16,3,(u,v)=>v>.98?thread:tint(dye,.86));
-  for(const v of [0,1])piping(m,t=>pocket(t,v),13,.01,dark);
-  for(const u of [0,1])piping(m,t=>pocket(u,t),4,.009,dark);
-  for(let i=0;i<7;i++)piping(m,t=>pocket((i+.12+.51*t)/7,.11),2,.0047,thread,4);
+  apronBands(m,pattern,dark,thread);
+  pocket(m,id,pattern,dye,dark,thread);
   if(id==='tailor') {
     const tape=t=>follow(.428+.09*Math.sin(t*5.9),.782-.412*t,.099+.028*t);
     sheet(m,(u,v)=>tape(v).map((p,j)=>j?p:p+(u-.5)*.065),3,14,0xff8fae,true);
@@ -55,43 +47,6 @@ export function bib(m,id,shade) {
   }
 }
 
-function hoodTrim(m,id,shade,main,edge){
-  const rider=id==='delivery_rider',trainer=id==='personal_trainer',driver=id==='grab_driver';
-  const tall=rider||trainer||driver;
-  const hue=trainer?pearl:rider?0xa5db42:driver?0x8ef1cd:main;
-  if(!tall) {
-    const neck=(u,v)=>{
-      const a=.06+u*(tau-.12);
-      const fall=.213*Math.abs(Math.sin(a/2));
-      return follow(a,.601+.079*v+fall+.014*Math.sin(a*6),.052+.029*Math.sin(Math.PI*v));
-    };
-    sheet(m,neck,38,5,(u,v)=>v<.2?shade:hue);
-    piping(m,t=>neck(t,1),40,.016,shade);
-    piping(m,t=>neck(t,.184),40,.011,edge);
-    for(const d of sides){
-      const a=d<0?.912:.088;
-      const root=neck(a,.514);
-      m.rod(...root,d*.193,.483,.436,.012,pearl,6);
-      m.frustum(d*.193,.488,.436,.019,.021,.059,edge,8);
-      bead(m,...root,.027,pearl);
-    }
-  } else {
-    for(const d of sides){
-      const collar=t=>follow(d*(.024+1.372*t),.595+.181*Math.sin(t*1.53),.045);
-      piping(m,collar,15,.036,shade);
-      piping(m,t=>collar(t).map((v,i)=>i===1?v+.016:v),15,.022,hue);
-      const armband=t=>follow(d*(.029+t*1.377),.327+t*.18,.021);
-      piping(m,armband,14,.019,hue);
-      if(driver||rider)piping(m,t=>armband(t).map((v,i)=>i===1?v+.038:v),15,.009,pearl);
-    }
-  }
-  for(const s of sides){
-    const seam=t=>follow(s*(.371+t*.64),.339+.142*t,.027);
-    piping(m,seam,8,.015,shade);
-    piping(m,t=>seam(t).map((v,i)=>i===1?v+.019:v),8,.008,hue);
-  }
-}
-
 function armband(m,dark,cloth,edge) {
   const cap=(a,v)=>follow(a,.576+.059*v,.028);
   sheet(m,(u,v)=>cap(tau*u,v),32,2,cloth);
@@ -99,7 +54,6 @@ function armband(m,dark,cloth,edge) {
 }
 
 export function workCoat(m,id,[dark,cloth,edge,,cut]) {
-  if(cut==='zip')hoodTrim(m,id,dark,cloth,edge);
   if(cut==='suit'||cut==='tunic'){
     const dinner=id==='wedding_emcee'||id==='karaoke_host';
     const teacher=id==='tuition_teacher';
@@ -107,24 +61,16 @@ export function workCoat(m,id,[dark,cloth,edge,,cut]) {
     const agent=id==='property_agent';
     const shine=dinner?id==='wedding_emcee'?0x411522:0xe04896:nurse?pearl:teacher?0xe6b4ff:tint(cloth,1.41);
     for(const d of sides){
-      const cutaway=(u,v)=>{
-        const a=.039+.57*u+.219*v*Math.sin(Math.PI*u);
-        const rise=(dinner?.484:.548)+.221*u;
-        return follow(d*a,rise+.103*v*(1-.52*u),.083+.018*Math.sin(v*Math.PI)-.042*u);
-      };
-      if(!nurse){
-        sheet(m,cutaway,10,3,(u,v)=>v<.15?dark:shine,d<0);
-        piping(m,u=>cutaway(u,0),11,.01,dark);
-        piping(m,u=>cutaway(u,1),11,.008,dinner?gold:pearl);
-      }
       const hem=t=>follow(d*(.054+.882*t),.275+.105*t+.047*Math.exp(-8*t),.028);
       piping(m,hem,12,.013,dark);
       piping(m,t=>hem(t).map((v,i)=>i===1?v+.015:v),12,.006,shine);
     }
     if(nurse){
       // Rolled mint piping and a pocket fob watch.
-      const band=t=>follow((t-.5)*2.69,.622+.142*Math.abs(2*t-1),.057);
-      piping(m,band,20,.021,pearl);
+      for(const d of sides){
+        const band=t=>follow(d*(.626+.739*t),.687+.07*t,.026);
+        piping(m,band,10,.017,pearl);
+      }
       m.rod(-.191,.631,.443,-.171,.531,.451,.01,silver,6);
       m.ellipsoid(-.171,.496,.454,.053,.053,.014,dark,13,6);
       m.ellipsoid(-.171,.496,.465,.043,.043,.012,pearl,13,6);

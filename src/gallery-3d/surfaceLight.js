@@ -37,18 +37,60 @@ export function surfaceLight(out,tag,x,y,z,fwd,key,fall,rim,spec,r,g,b){
     blue=.24*(fringe+silk);shine=white*k;
     grain+=.042*Math.sin(17.3*u+9.7*v)*Math.sin(23.4*v-11.8*u);
   }else if(tag&64){
-    if(kind===1){
-      const wrap=1-smooth(.015,.64,Math.abs(key+.17));
-      const side=-.836*rx+.542*ry+.081*rz,roll=velvet*(1-.56*bounce);
-      R=R*.818+r*(.173+.192*wrap)+.302*roll;
-      G=G*.818+g*(.173+.112*wrap)+.128*roll;
-      B=B*.818+b*(.173+.057*wrap)+.033*roll;
-      shine=.111*soft+.244*hard*hard+.13*smooth(.945,.997,side)+
-        .294*smooth(.981,.999,side)+.177*smooth(.96,.999,spec);
-      blue=.044*strip+.08*velvet+.141*smooth(.958,.997,.911*rx+.402*ry+.09*rz);
-    }else{
-      R=.48*R+.52*r;G=.48*G+.52*g;B=.48*B+.52*b;
-      shine=.084*soft+.311*hard*hard;blue=.046*velvet+.032*strip;
+    const wrap=smooth(-.78,.86,key),through=1-smooth(.015,.68,Math.abs(key+.17));
+    const lip=smooth(.48,.92,fall),back=kick*(.047+.154*velvet);
+    R-=.68*cool+edge;G-=.842*cool+.909*edge;B-=cool+.73*edge;
+    switch(kind){
+      case 0:
+        R=.833*R+r*(.178*through+.146*lip);
+        G=.833*G+g*(.057*through+.039*lip);
+        B=.833*B+b*(.031*through+.018*lip);
+        colour=.102+.093*wrap+.018*lift+.56*back;
+        shine=.055*soft+.026*hard;blue=.44*back;break;
+      case 1:{
+        const milk=.453+.059*lift+.068*bounce+.233*wrap;
+        R=R*.643+r*.124*through+.104*lip;
+        G=G*.643+g*.039*through+.039*lip;
+        B=B*.643+b*.012*through+.007*lip;
+        colour=milk*.357+.076+.033*wrap+.56*back;
+        const peach=Math.max(0,Math.min(1,(r-g)*2.75));
+        shine=(.081*soft+.041*hard+.024*gleam)*(.96-.64*peach);
+        colour+=(.043*front+.067*velvet)*(1-.653*peach);
+        blue=.44*back+.025*kick;break;
+      }
+      case 2:
+        grain=.901+.094*front+.029*Math.sin(20*u+13*v)*Math.sin(32*v-15*u);
+        colour=.064*bounce+.052*warm+.049*soft+.56*back;
+        blue=.44*back+.027*velvet+.013*soft;break;
+      case 3:{
+        const gloss=.12*soft+.075*hard+.073*velvet+.036*strip;
+        grain=.876+.118*front+.048*lift;
+        colour=.46*gloss+.56*back+.073*bounce;shine=.54*gloss;blue=.44*back;break;
+      }
+      case 4:{
+        const h=smooth(.251,.83,-horizon),panel=.702*(.65+.289*smooth(.006,.173,Math.abs(horizon+.086)));
+        const a=.279*strip+.126*gleam+.174*rim,k=.237*soft+.631*hard;
+        const wash=.344+.29*velvet,fill=.129*velvet+.061*lift;
+        const brush=.898+.054*Math.sin(96*u+5*v)*Math.sin(37*u-3.1*v);
+        R=.41*R+r*panel*(.328+.536*sky+.322*h)+(r+(1-r)*wash)*(brush*(.68*a+k)+fill*(1-.32*sky));
+        G=.41*G+g*panel*(.222+.718*sky+.207*h)+(g+(1-g)*wash)*(brush*(.842*a+.928*k)+fill*(.928-.086*sky));
+        B=.41*B+b*panel*(.194+.889*sky+.098*h)+(b+(1-b)*wash)*(brush*(a+.802*k)+fill*(.802+.198*sky));
+        blue=.047*kick*lip;break;
+      }
+      case 5:
+        grain=.932+.053*front+.061*Math.sin(u*59+2.6*Math.sin(8*v-13*u)+.83*Math.sin(17*v+8*u));
+        colour=.56*back;blue=.44*back;shine=.062*soft;break;
+      case 9:
+        grain=.591;colour=.38;shine=.044*soft+.381*hard*hard;blue=.042*strip+.065*velvet;break;
+      case 16:{
+        const lock=Math.sin(33*u+5*Math.sin(8*v));
+        const silk=1-smooth(.046,.335,Math.abs(horizon+.042*lock-.38));
+        const roll=.116*silk*front+.14*soft;
+        grain=.898+.094*front+.058*lock;
+        colour=.56*back+.61*roll;blue=.44*back+.39*roll;shine=.026*hard;break;
+      }
+      default:
+        grain=.27;colour=.73;shine=.03*soft+.044*hard;blue=.017*velvet;
     }
   }else switch(kind){
     case 1:

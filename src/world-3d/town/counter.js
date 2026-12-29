@@ -1,69 +1,63 @@
 // The familiar faces a new player meets around Kampong Glam. These coats
 // follow the round mascot body, even where the front opens into a V.
-import {bead,brass,gleam,gold,ink,leather,pearl,sides} from '../../preview-3d/models/figure.js';
-import {flower,leaves} from '../../preview-3d/models/headwear.js';
+import {bead,brass,gleam,gold,ink,pearl,sides,tau} from '../../preview-3d/models/figure.js';
+import {sheet,piping,tint} from '../../preview-3d/modelling.js';
+import {finish,surface} from '../../preview-3d/surfaces.js';
+import {leaves} from '../../preview-3d/models/headwear.js';
 
 const red=0xd32b2f,green=0x486322,leaf=0x789735,cream=0xffe3a8;
-function vest(m) {
-  const velvet=0x452938;
-  const edge=(i,k)=>{
-    const a=i*Math.PI/12;
-    const u=Math.cos(a),v=Math.sin(a),q=Math.abs(i);
-    const [r,y,c]=[
-      [.337,.296+.094*(q===0),ink],
-      [.365,.333+.089*(q===0),0x352230],
-      [.426,.469,velvet],
-      [.455,.667,0x644244],
-      [.457,.787-.082*Math.max(0,u),ink],
-      [.449,.809-.081*Math.max(0,u),0x392638]
-    ][k];
-    return [r*v,y,r*u*.917,v,[0,-.712,-.22,-.056,0,.54][k],u,c];
+function vest(m){
+  const velvet=0x4a2430,satin=0x814040;
+  const fabric=(a,v,z=0)=>{
+    const f=Math.max(0,Math.cos(a));
+    const slit=.09*Math.max(0,1-4.4*Math.sqrt(2-2*Math.cos(a)));
+    const y=.28+slit+v*(.517-.124*f**7-slit);
+    const r=.363+.096*v+.032*Math.sin(v*Math.PI)+z;
+    return [r*Math.sin(a),y,r*.935*Math.cos(a)];
   };
-  for(let i=-12;i<12;i++)for(let k=0;k<5;k++){
-    const a=edge(i,k),b=edge(i+1,k),c=edge(i+1,k+1),d=edge(i,k+1);
-    m.vertex(...a);m.vertex(...b);m.vertex(...d);
-    m.vertex(...b);m.vertex(...c);m.vertex(...d);
+  sheet(m,(u,v)=>fabric(tau*u,v),m.coarse?24:56,10,(u,v)=>tint(velvet,.837+.284*v+.066*Math.sin(7*tau*u)));
+  for(const j of [0,1])piping(m,t=>fabric(tau*t,j),48,.011,j?satin:ink);
+  for(const d of sides){
+    const lapel=(u,v)=>{
+      const a=d*(.024+.846*u);
+      return fabric(a,1-v*(.234+.141*Math.sin(3.14*u)),.018+.018*Math.sin(Math.PI*v));
+    };
+    sheet(m,lapel,12,6,(u,v)=>tint(satin,.835+.212*v),d>0);
+    piping(m,t=>lapel(t,1),13,.008,velvet);
+    const pocket=(u,v)=>fabric(d*(.344+.615*u),.344+.079*u+.064*v,.019);
+    sheet(m,pocket,7,3,satin,d<0);
+    piping(m,t=>pocket(t,.886),9,.007,ink);
+    piping(m,t=>fabric(.023*d,t,.012),12,.006,tint(velvet,1.67),5);
+    // Fold a butterfly bow from a strip pinched at its centre.
+    const wing=(u,v)=>{
+      const x=.019+.177*u+.011*Math.sin(6.283*v);
+      const y=.713+.026*u+(.039+.052*u)*Math.cos(tau*v-.119);
+      return [x*d,y,.452+.03*Math.sin(Math.PI*u)+(.03+.017*u)*Math.sin(tau*v)];
+    };
+    sheet(m,wing,9,16,(u,v)=>tint(red,.783+.23*u+.184*Math.cos(12.566*v)),d>0);
+    piping(m,t=>wing(.989,t),14,.009,0xaf1931);
+    piping(m,t=>wing(.047+.847*t,.221+.045*t),11,t=>.011*(1-t),0xff6f48);
+    m.group(.191*d,.738,.444,0,()=>m.ellipsoid(0,0,0,.008,.09,.039,0x8f1728,12,7),1,-.044,-d*.086);
   }
-  for(const d of sides)m.group(0,.738,.429,0,()=>{
-    m.ellipsoid(.093*d,0,0,.091,.086,.062,0x8b1621,12,6);
-    m.ellipsoid(.09*d,.009,.014,.084,.079,.059,red,12,6);
-    m.ellipsoid(.111*d,.044,.061,.043,.018,.012,0xff8165,7,3);
-  },1,0,d*.18);
-  m.block(0,.737,.491,.082,.096,.065,0xea4029,.023);
-  for(let i=0;i<2;i++){
-    bead(m,0,.489+i*.117,.402+i*.016,.048,brass);
-    bead(m,0,.498+i*.117,.412+i*.016,.041,gold);
-    bead(m,-.012,.51+i*.117,.446+i*.016,.012,gleam);
-  }
+  m.block(0,.72,.492,.093,.116,.083,0xc42734,.032);
+  piping(m,t=>[.019*Math.sin(t*2.9),.673+.094*t,.536],9,.006,0xeb5631);
+  const strap=(u,v)=>fabric(Math.PI+(u-.5)*3.007,.32+.122*v+.061*Math.cos(u*tau),.018);
+  sheet(m,strap,19,3,(u,v)=>tint(satin,.774+.294*v));
+  for(const k of [0,1])piping(m,t=>strap(t,k),18,.007,0x35202a,5);
+  surface(m,finish.metal,()=>{
+    m.group(...strap(.5,.489),Math.PI,()=>{
+      m.block(0,0,0,.093,.067,.016,brass,.006);
+      m.box(0,0,.01,.071,.044,.009,velvet);
+      m.rod(0,-.025,.019,0,.026,.019,.007,gold,6);
+    });
+    for(const v of [.32,.645])m.group(...fabric(0,v,.02),0,()=>{
+      m.rod(0,0,0,0,0,.019,.046,brass,14);
+      m.ellipsoid(0,.002,.018,.039,.041,.021,gold,12,7);
+      bead(m,-.009,.021,.033,.009,gleam);
+    });
+  });
 }
-function apron(m,checks) {
-  const cloth=checks?0xcd2928:0xfff8f0,trim=checks?0xea5441:0xe8d5c8;
-  const point=(u,v,z=0)=>{
-    const a=u*.163,r=.445+z+.028*Math.sin(v*.54);
-    return [r*Math.sin(a),.229+v*.081-.022*Math.cos(a),r*.917*Math.cos(a)];
-  };
-  m.lathe([[.187,.391,.344,ink],[.211,.442,.406,trim],[.341,.45,.413,cloth],
-    [.566,.467,.413,cloth],[.688,.456,.41,trim],[.707,.456,.407,ink],[.718,.449,.405]],20,true,true);
-  for(let i=-8;i<8;i++)for(let j=0;j<6;j++){
-    const c=!checks?cloth:(i+j)%2===0?cream:i%2?0xeb5430:0xf48560;
-    m.quad(point(i,j,.016),point(i+1,j,.016),point(i+1,j+1,.016),point(i,j+1,.016),c);
-  }
-  for(const d of sides) {
-    m.ellipsoid(d*.109,.546,-.477,.144,.067,.063,cream,9,4);
-    m.curve([[0,.538,-.473,.052,cream],[.174*d,.46,-.491,.051,pearl],[.246*d,.327,-.461,.036,cream]],6);
-  }
-  m.ellipsoid(0,.469,.449,.19,.123,.047,leather,13,6);
-  m.ellipsoid(0,.479,.46,.18,.115,.047,checks?cream:pearl,13,6);
-  m.block(0,.542,.483,.373,.065,.065,checks?cream:pearl,.021);
-  m.rod(-.142,.567,.513,.142,.567,.513,.012,brass,5);
-}
-function fieldKit(m,siti) {
-  // The expedition scarf rounds the back of the head below the sun hat.
-  if(siti) {
-    m.ellipsoid(0,1.052,-.174,.466,.414,.29,green,15,8);
-    for(const d of sides)m.curve([[.241*d,1.366,.092,.075,green],[.373*d,1.192,.07,.079,leaf],
-      [.421*d,.969,.05,.083,leaf],[.381*d,.864,.125,.112,green],[.227*d,.782,.381,.07,leaf]],8);
-  }
+function fieldKit(m) {
   m.lathe([[.722,.431,.414,green],[.77,.486,.445,leaf],[.808,.46,.423,green],[.843,.433,.403]],18,true,true);
   for(const d of sides){
     m.rod(.254*d,.743,.382,.124*d,.515,.44,.021,ink,6);
@@ -71,38 +65,16 @@ function fieldKit(m,siti) {
     m.ellipsoid(.279*d,.337,.29,.086,.058,.049,leaf,7,4);
   }
   bead(m,0,.752,.448,.067,leaf);
-  m.block(0,.642,-.491,.644,.683,.32,green,.069);
-  m.block(0,.742,-.61,.625,.342,.14,leaf,.047);
-  for(const d of sides){
-    m.block(.199*d,.644,-.696,.076,.22,.037,leather,.015);
-    m.block(.199*d,.631,-.716,.091,.043,.027,gold,.01);
-  }
-  leaves(m,0,1.43,.37,.548);
+  leaves(m,-.015,.733,.504,.395);
 }
 
 export function fit(m,s) {
-  switch(s.id){
-    case 'banker':vest(m);return true;
-    case 'hawker':apron(m,true);return true;
-    case 'life_ah_huat':
-      apron(m,false);
-      for(let i=0;i<2;i++)m.rod(-.29+.056*i,.839,.321,-.234+.056*i,.94,.362,.009,ink,5);
-      m.rod(-.288,.929,.321,-.182,.857,.379,.01,ink,6);
-      return true;
-  }
-  return false;
+  if(s.id!=='banker')return false;
+  vest(m);
+  return true;
 }
 export function finishing(m,s) {
-  if(s.id==='rq_ranger_siti'||s.id==='rq_ranger_boon')fieldKit(m,s.id==='rq_ranger_siti');
-  if(s.id==='life_faridah') {
-    m.lathe([[.586,.437,.406,0xa54491],[.658,.501,.479,0xd969a8],
-      [.708,.507,.456,0x983277],[.771,.489,.455,0xe775ae],[.804,.456,.408,0xf6a3c1]],20,true,true);
-    flower(m,.272,.795,.386,.079,0xf54e35);
-    for(let i=0;i<10;i++){
-      const a=i*Math.PI/5;
-      m.group(.469*Math.sin(a),.314+i%2*.108,.452*Math.cos(a),a,()=>flower(m,0,0,0,.067,0xff81a4));
-    }
-  }
+  if(s.id==='rq_ranger_siti'||s.id==='rq_ranger_boon')fieldKit(m);
 }
 export function brassKey(m) {
   // Rounded quatrefoil ring, thumb stop and two stepped teeth.

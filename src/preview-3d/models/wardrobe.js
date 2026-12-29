@@ -61,3 +61,16 @@ export const wardrobes={
   bubble_tea_barista:[0x9e325b,0xee7e8c,0xffcca7,'visorCap','apron','tea'],
   karaoke_host:[0x461040,0x76205f,0xe75296,'headphones','suit','sound'],
 };
+
+// The wardrobe can borrow another class's headdress, but the dye, sleeve
+// construction and shoe leather belong to the outfit the player picked.
+export const outfits={
+  1:[0x253d68,0xf9eed8,0x4066a2,'pencil','tunic','school'],
+  2:wardrobes.ns_regular,
+  3:[0x22375a,0xf6c340,0xfff5d8,'tuft','jersey','shorts'],
+  4:wardrobes.hawker,
+  5:[0x942037,0xe62a39,0xfff6dc,'tuft','jersey','lions'],
+  6:[0x21315f,0x286684,0xffc371,'flower','batik','batik'],
+  7:[0x781931,0xc92939,0xfff3db,'winter','winter','fir'],
+  8:[0x123f53,0x167664,0x9ce071,'visor','cuirass','hydra'],
+};

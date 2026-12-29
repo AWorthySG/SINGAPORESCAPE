@@ -28,6 +28,14 @@ export function sheet(m,form,across,up,pigment,flip=false) {
 
 // A rounded rolled edge, or a tapered seam that follows its parent form.
 export function piping(m,path,steps,radius,colour,sides=6) {
+  // At street distance the cross-section of a seam is smaller than
+  // one pixel. Sample the same path with fewer rings, preserving its
+  // endpoints and topology throughout the walk cycle.
+  if(m.coarse&&m.tailored){
+    const far=m.coarse===2;
+    if(steps>10)steps=Math.max(10,Math.min(far?16:24,Math.round(steps*(far?.531:.741))));
+    sides=Math.min(sides,far?4:5);
+  }
   const line=[];
   for(let j=0;j<=steps;j++){
     const t=j/steps;

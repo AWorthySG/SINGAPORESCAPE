@@ -153,6 +153,6 @@ export function hornBands(m) {
       for(const [h,r,c] of [[-.087,.112,brass],[-.051,.121,gold],[-.029,.105,ink],[0,.117,brass],[.015,.105,gold]])
         m.frustum(0,h,0,r,r,.021,c,14);
     },1,0,-d*1.373);
-    m.curve([[d*.411,1.396,.064,.015,0xd89358],[d*.511,1.46,.053,.007,0xd5995c],[d*.516,1.544,.042,0]],5);
+    for(const s of sides)bead(m,.333*d,1.394,s*.119,.019,gleam);
   }
 }

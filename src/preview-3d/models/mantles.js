@@ -1,3 +1,5 @@
+import {sheet,piping,tint} from '../modelling.js';
+import {finish,surface} from '../surfaces.js';
 import {embroidery,tied,wings} from './embroidery.js';
 import {inlay} from './etching.js';
 import { gold, gleam, pearl, sides, tau } from './figure.js';
@@ -5,13 +7,31 @@ import { gold, gleam, pearl, sides, tau } from './figure.js';
 // Coordinates of the needle follow the cloth. A rigid ornament attached to
 // the centre of a moving cloak would float out when the wearer lunges.
 function needle(m,point,silk,shade,inlay) {
-  const pt=(x,y,h=.012)=>point(x,.48+y*.72,h);
+  const pt=(x,y,h=.016)=>point(x,.48+y*.72,h);
+  // Split on cloth coordinates, never the current 3D distance. A flapping
+  // hem can then keep the same vertices as a resting one. Neighbouring
+  // triangles choose the same splits along a shared edge.
+  const stepX=m.coarse?.23:.148, stepY=m.coarse?.38:.243;
+  function span(a,b) {
+    return Math.max(Math.abs(a[0]-b[0])/stepX,Math.abs(a[1]-b[1])/stepY);
+  }
+  function patch(a,b,c,col,h){
+    const ab=span(a,b),bc=span(b,c),ca=span(c,a);
+    if(Math.max(ab,bc,ca)<=1) {
+      m.tri(pt(...a,h),pt(...b,h),pt(...c,h),col);
+      return;
+    }
+    if (bc>ab && bc>=ca) [a,b,c]=[b,c,a];
+    else if (ca>ab) [a,b,c]=[c,a,b];
+    const mid=[.5*(a[0]+b[0]),.5*(a[1]+b[1])];
+    patch(a,mid,c,col,h);
+    patch(mid,b,c,col,h);
+  }
   const panel=(q,colour=silk,h)=>{
-    const vs=q.map(([x,y])=>pt(x,y,h));
-    for (let i=1;i<vs.length-1;i++) {
+    for (let i=1;i<q.length-1;i++) {
       const a=q[0],b=q[i],c=q[i+1];
-      if ((b[0]-a[0])*(c[1]-a[1])>(b[1]-a[1])*(c[0]-a[0])) m.tri(vs[0],vs[i],vs[i+1],colour);
-      else m.tri(vs[0],vs[i+1],vs[i],colour);
+      if ((b[0]-a[0])*(c[1]-a[1])>(b[1]-a[1])*(c[0]-a[0])) patch(a,b,c,colour,h);
+      else patch(a,c,b,colour,h);
     }
   };
   function ribbon(path,width,col=silk,h=.017) {
@@ -138,7 +158,8 @@ export function mantle(m,id,motion,dark,main,trim,p=null) {
   const rogue=p?base==='shadow_cloak':id==='rogue';
   const pointed=p?pennant||p.job==='knight'||p.mark==='stars':rogue||id==='swordsman'||id==='knight';
   const short=p?plume:id==='lancer'||id==='gladiator';
-  const length=pennant?.65:short?.466:cloak?.63:rogue?.52:.566;
+  const cleric=id==='priest'||id==='paladin',spell=id==='wizard'||id==='sorcerer';
+  const length=pennant?.689:short?.584:cloak||cleric?.738:rogue?.664:spell?.72:.702;
   const width=pennant?.68:plume?.941:1;
   const point=(u,t,h=0)=>{
     const w=t*t, a=Math.abs(u);
@@ -147,26 +168,59 @@ export function mantle(m,id,motion,dark,main,trim,p=null) {
     if(scallop)rim+=.071*(1-Math.cos(4*u*Math.PI))*w;
     if(festive)rim+=.039*(1-Math.cos(6*u*Math.PI))*w;
     if(plume)rim+=.044*Math.sin(4*u*Math.PI)*w;
-    const ripple=.017*Math.cos(3.33*Math.PI*u+.357*t+drag*t)*(.58+a+t*.37);
+    if(!p){
+      if(rogue)rim+=.069*Math.abs(Math.sin(u*Math.PI*1.5));
+      if(id==='zealot')rim+=.052*Math.sin(3*u*Math.PI)**2;
+      if(id==='paladin')rim+=.048*Math.sin(2*u*Math.PI)**2;
+      if(id==='sorcerer')rim+=.049*Math.cos(2.5*Math.PI*u);
+    }
+    // The pleats begin narrow between the shoulders, then open into
+    // folds with a longer wavelength towards the free end. The centre
+    // stays quiet enough for embroidery to remain legible in motion.
+    const fall=1-(1-t)**3;
+    const edge=a**3;
+    const wave=3.41*Math.PI*u+.431*t+.132*Math.sin(u*4.9)+drag*t*.8;
+    const ridge=Math.cos(wave)+.228*Math.cos(2*wave+.57);
+    const ripple=(.014+.034*edge+.006*t)*ridge*(.14+.86*fall);
+    const fold=.009*Math.sin(9*u-.831)+.013*Math.sin(time*3.9-2.42*t+4*u);
+    const hem=.048*edge*(t-.346)+.039*edge*Math.sin(3.19*t);
     return [
-      width*u*(.356+t*.067)+wind*w+.195*drag*w,
-      .761-(length-rim)*t+w*(.062*flutter+.021*flutter*Math.sin(7*time+3*u)),
-      -.462+.149*u*u*width-(.042+.186*flutter)*t-.026*Math.sin(t*Math.PI)
-        +ripple+.018*w*Math.sin(time*4.1+u*3.25)-h
+      width*u*(.311+.184*t+.016*fall+.018*edge*Math.sin(wave))+
+        wind*w+.195*drag*w+fold*w,
+      .828-.053*edge-(length-rim)*t+hem+w*(.106*flutter+.031*flutter*Math.sin(7*time+3*u)+fold),
+      -.412+.181*u*u*width-(.091+.209*flutter)*fall-.034*Math.sin(t*Math.PI)
+        +ripple+.026*w*Math.sin(time*4.1+u*3.25)-h
     ];
   };
-  const steps=[0,.063,.257,.414,.593,.796,.866,.889,.958,1];
-  for(let i=-12;i<12;i++) {
-    const a=i/12,b=(i+1)/12;
-    let p=point(a,0),q=point(b,0);
-    for(let j=1;j<steps.length;j++) {
-      const t=steps[j],r=point(b,t),s=point(a,t);
-      const c=festive&&j===9?pearl:j===1||j===9||j===7||i===-12||i===11?trim:
-        j===8||Math.cos(3.33*Math.PI*(a+b)*.5+.357*t)>.837?dark:main;
-      m.quad(p,q,r,s,c);
-      p=s;q=r;
+  // A continuous normal around every fold. Rolled side seams have
+  // thickness at grazing angles, including from the front in a roll.
+  const low=m.coarse||motion.lightCloth,across=low?16:30;
+  const at=(u,t)=>point(u*2-1,t);
+  surface(m,finish.cloth,()=>{
+    sheet(m,at,across,low?7:12,(v,t)=>{
+      const u=2*v-1;
+      if(t===0||v===0||v===1)return dark;
+      const valley=Math.max(0,Math.cos(3.41*Math.PI*u+.43*t));
+      return tint(main,.831+.195*t+.054*Math.sin(5*u)-.206*valley*valley);
+    });
+    const stripe=(t,h,c)=>{
+      const face=(v,k)=>point(v*2-1,t+h*k,.003);
+      sheet(m,face,across,1,c);
+    };
+    stripe(.927,.073,dark);
+    stripe(.951,.024,festive?pearl:trim);
+    if(!low)stripe(.905,.009,trim);
+    for(const d of sides){
+      const selvage=(t,w)=>point(d*(.94+.06*w),t,.002);
+      sheet(m,selvage,10,1,dark,d>0);
+      piping(m,v=>point(.945*d,v,.005),12,.0064,trim,5);
+      piping(m,v=>point(d,v),12,.009,dark,6);
     }
-  }
+    piping(m,u=>at(u,1),across,.0095,dark,6);
+    const yoke=(u,v)=>point(u*2-1,.019+v*(.105+.079*Math.sin(u*Math.PI)),.014);
+    sheet(m,yoke,across,3,(u,v)=>v===1?dark:tint(main,1.103-.321*v));
+    piping(m,u=>yoke(u,.846),across,.0078,trim,5);
+  });
   const pen=needle(m,point,trim,dark,main);
   if(!p||!embroidery(p,pen))crest(p?.job||id,pen);
   if(p){

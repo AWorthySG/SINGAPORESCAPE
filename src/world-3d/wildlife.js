@@ -1,5 +1,5 @@
 import { growth, sculpt } from './forms/growth.js';
-import { animalCoat, finish, surface, tailoring } from '../preview-3d/surfaces.js';
+import { actorSurface, animalCoat, finish, surface, tailoring } from '../preview-3d/surfaces.js';
 import { animalFinish, animalTrim } from './modelFinish.js';
 import { painted } from './paint/palette.js';
 import { wildPaint } from './paint/wild.js';
@@ -200,7 +200,8 @@ export function creature(m,model,n,time,walk,swing,hurt,calling=false,parts=null
     windup:!!(n.windup||n.castT>0||n.mech?.type==='cast'),calling,parts,gesture,phase:creaturePhase(n)};
   const base=animalFinish(model,key);
   const material=model.name||key==='guide'?base:animalCoat(base);
-  surface(m,material,()=>painted(m,bossPaint[art]||wildPaint[art],()=>model.draw(m,p),n.def.fieldTint),
+  const paintBody=(model.name||key==='guide')&&base===finish.cloth?actorSurface:surface;
+  paintBody(m,material,()=>painted(m,bossPaint[art]||wildPaint[art],()=>model.draw(m,p),n.def.fieldTint),
     material===finish.cloth?tailoring:material>=96?coatTrim:animalTrim);
   if (parts) anatomyAnchors(m,p,model.w,model.h);
 }

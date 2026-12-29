@@ -56,3 +56,25 @@ export function fieldHat(m,dark,cloth,edge) {
     }
   });
 }
+
+// Folded foliage is tucked through a single loop of the boonie hat.
+export function sprig(m){
+  m.group(-.237,1.386,.292,-.597,()=>{
+    for(const [tilt,h,w,c] of [[.859,.194,.049,0x98bf37],[-.375,.172,.044,0x537b19],[.203,.202,.057,0x769432]]){
+      m.group(0,0,0,0,()=>{
+        const leaf=(u,v)=>{
+          const wave=Math.sin(Math.PI*v);
+          return [(u-.5)*2*w*wave**.727+.013*v*v,h*v-.026*v**5,
+            .049*v+.029*wave-.033*Math.abs(2*u-1)*wave];
+        };
+        sheet(m,leaf,6,9,(u,v)=>tint(c,.748+.382*u+.231*v));
+        piping(m,t=>leaf(.5,t),8,t=>.007*(1-.781*t),0xb6cd48,5);
+        if(!m.coarse)for(const d of sides)for(let j=1;j<=4;j++){
+          piping(m,t=>leaf(.5+.421*d*t,.151*j+.104*t),3,.0028,0xc7d75b,4);
+        }
+      },1,-.227,tilt);
+    }
+    m.block(0,.006,.022,.077,.049,.034,0x374020,.006);
+    m.block(0,.011,.041,.061,.029,.012,0x708331,.004);
+  });
+}

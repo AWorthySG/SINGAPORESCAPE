@@ -1,5 +1,6 @@
 // The seat meets the A-Worthling's forehead at the same height in every
 // outfit. Negative Y is reserved for the nape, headband and ear pieces.
+import {tint} from '../../modelling.js';
 import {bead,pearl,sides,tau,stroke} from '../figure.js';
 import {inlay} from '../etching.js';
 import {finish,surface} from '../../surfaces.js';
@@ -61,14 +62,16 @@ export function plume(m,p,baseY=.152,colour=p.gem){
       [0,baseY+.253,-.036,.069],[0,baseY+.221,-.201,.045],[0,baseY+.115,-.413,.004]],13);
     for(const d of sides)for(let i=0;i<6;i++){
       const x=d*(.014+i*.011),y=baseY+.097,z=.151-i*.012;
-      const a=baseY+.287-.0057*i*i;
-      m.curve([[d*.009,y,z,.026,colour],[x*.87,a-.077,.123-.031*i,.032,colour],
+      const a=baseY+.303-.0057*i*i;
+      const vane=tint(colour,(i%2?1.247:.972)*(1.03-i*.049));
+      const tip=tint(colour,1.192-i*.059);
+      m.curve([[d*.009,y,z,.026,tint(vane,.644)],[x*.87,a-.077,.123-.031*i,.032,vane],
         [x,a,-.073-.031*i,.03,colour],
-        [x*.941,a-.044,-.267-.019*i,.021,colour],[x*.713,a-.152,-.41-.019*i,.001]],8);
+        [x*.941,a-.044,-.267-.019*i,.021,colour],[x*.713,a-.152,-.41-.019*i,.001,tip]],8);
       if(!m.coarse) {
         // Trailing feather tips split away from the heavier central vane.
         const k=Math.sin(3*i+d);
-        m.sweep([[x*.793,a-.065,.087-.028*i,.009,colour],[x+d*.016,a+.029,-.082-.031*i,.012],
+        m.sweep([[x*.793,a-.065,.087-.028*i,.009,tip],[x+d*.016,a+.029,-.082-.031*i,.012],
           [x+d*.033,a-.003,-.235-.025*i,.011],[x*1.3+d*.038,a-.056+k*.021,-.343-.022*i,.007],
           [x*1.02+d*.026,a-.167+k*.037,-.432-.021*i,.0004]],6);
       }

@@ -5,9 +5,44 @@ import {speciality} from './streetVendors.js';
 import {brassKey} from './counter.js';
 import { encounterProp } from './meeting.js';
 import { keepsake } from './keepsakes.js';
-import { guardWeapon } from './guard.js';
+import { guardWeapon,rope } from './guard.js';
 
 const leaf=0x66b440,sky=0x2393c0,red=0xd63445,wood=0xc68647;
+function trekkingPoles(m){
+  for(const d of sides)m.group(.033*d,0,0,-.107*d,()=>{
+    surface(m,finish.metal,()=>{
+      m.rod(0,-.478,0,0,.251,0,.015,steel,7);
+      m.frustum(0,-.443,0,.023,.029,.044,ink,8);
+      for(const h of [-.181,.049]){
+        m.frustum(0,h,0,.022,.022,.179,d>0?0xc86525:0x2173a9,8);
+        m.frustum(0,h-.094,0,.022,.022,.026,silver,7);
+      }
+      m.frustum(0,-.326,0,.051,.038,.015,ink,8);
+    });
+    m.lathe([[.198,.017,.017,ink],[.218,.031,.03,ink],[.251,.033,.031,leather],
+      [.322,.028,.029,wood],[.373,.034,.031,brass],[.393,.041,.039,ink],
+      [.421,.036,.035,ink],[.437,0,0]],9,true);
+    m.curve([[0,.416,.034,.009,ink],[d*.063,.374,.031,.012],[d*.081,.276,.024,.014],
+      [d*.037,.257,.024,.011],[d*.01,.305,.029,.011]],6);
+  },1,d*.052,-.125*d);
+}
+
+function broom(m){
+  const count=m.coarse?7:14;
+  for(let i=0;i<count;i++){
+    const a=i*6.2832/count,x=Math.sin(a),z=Math.cos(a);
+    m.sweep([[.036*x,-.246,.036*z,.013,brass],[.063*x,-.332,.046*z,.022,wood],
+      [.099*x,-.409,.065*z,.026,i%2?0xcd8631:0xeaab4d],[.143*x,-.487+.017*z,.076*z,.019,i%2?gold:0xdead6b],
+      [.153*x,-.499+.019*z,.081*z,.008]],5,true);
+  }
+  m.lathe([[-.457,.121,.067,0xc28125],[-.391,.089,.05,gold],
+    [-.319,.063,.043,brass],[-.271,.042,.037,wood]],9,true);
+  for(let i=0;i<3;i++){
+    const r=.056+i*.006;
+    m.frustum(0,-.273-.017*i,0,r+.005,r,.017,leather,9);
+  }
+}
+
 export function tool(m,s) {
   if(s.trade==='lantern'){
     m.group(0,-.313,0,0,()=>keepsake(m,s));return;
@@ -15,20 +50,21 @@ export function tool(m,s) {
   if(encounterProp(m,s)||speciality(m,s)||keepsake(m,s))return;
   const {trade:k,cloth:c,trim}=s;
   const stick=(a,b,col=leather,r=.027)=>m.rod(0,a,0,0,b,0,r,col,7);
+  if(k==='rope')return rope(m);
   if (k==='greeting'||k==='fists'||k==='salute'||k==='blessing') return;
   if (k==='sword'||k==='blade'||k==='spear') return guardWeapon(m,k);
   if (['stick','broom','rake','paddle','rod','pump'].includes(k)) {
-    stick(-.464,k==='rod'?.771:.617,wood);
-    if(s.id==='life_hiker'){
-      m.rod(.05,-.467,.035,.079,.429,.054,.023,leather,7);
-      for(const d of [-1,0,1]){
-        m.frustum(.026+d*.033,-.447,.017,.041,.036,.101,ink,8);
-        m.frustum(.027+d*.034,.423,.019,.049,.044,.138,ink,8);
-      }
+    if(s.id==='life_hiker')return trekkingPoles(m);
+    if(s.id==='rq_rajoo'){
+      m.rod(0,-.475,0,0,.211,0,.023,leather,8);
+      m.frustum(0,-.463,0,.026,.027,.042,ink,8);
+      m.curve([[0,.19,0,.025,leather],[.009,.267,0,.032,wood],[.069,.279,0,.031],
+        [.107,.244,0,.028,brass],[.098,.197,0,.018]],9);
+      return;
     }
+    stick(k==='broom'?-.354:-.464,k==='rod'?.771:.617,wood);
     if (k==='broom') {
-      m.frustum(0,-.383,0,.176,.057,.234,gold,9);
-      for (let i=0;i<4;i++) m.rod((i-1.5)*.085,-.487,.06,(i-1.5)*.026,-.308,.029,.012,brass,4);
+      broom(m);
     } else if (k==='rake') {
       m.box(0,.579,0,.359,.04,.052,wood);
       for (let i=-2;i<=2;i++) m.rod(i*.077,.566,0,i*.082,.692,.047,.017,steel,5);
@@ -129,8 +165,8 @@ export function tool(m,s) {
     m.block(0,-.211,0,.331,.276,.198,wood,.044);
     m.block(0,-.137,.091,.316,.071,.046,leather,.013);
     badge(m,0,-.16,.126,.055,gold);
-  } else if (k==='rope'||k==='tape'||k==='beads') {
-    const col=k==='rope'?brass:k==='tape'?gold:leather;
+  } else if (k==='tape'||k==='beads') {
+    const col=k==='tape'?gold:leather;
     for (let j=0;j<3;j++) loop(m,0,-.076,.035*j,.124,.198,.022,col,12);
     if (k==='beads') for (let i=0;i<9;i++) bead(m,.123*Math.cos(i*.698),-.076+.191*Math.sin(i*.698),.071,.036,brass);
     else m.box(.115,-.134,.097,.044,.236,.024,trim);

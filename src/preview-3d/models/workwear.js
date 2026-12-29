@@ -1,5 +1,6 @@
 // Fittings at the scale of a little Worthling. The cap, shell and strap
 // are separate surfaces so a turn reveals the visor lining and side joints.
+import {lock} from './tresses.js';
 import {piping,sheet,tint} from '../modelling.js';
 import {finish,surface,tailoring} from '../surfaces.js';
 import {badge,bead,brass,gleam,gold,ink,leather,pearl,sides,silver,steel,tau} from './figure.js';
@@ -39,10 +40,16 @@ export function safetyShell(m,fire){
   },tailoring);
   if(fire) {
     // Leather front shield with a raised flame and a cloth neck shroud.
-    sheet(m,(u,v)=>{
-      const a=1.344+3.595*u,r=.396+.071*v+.015*Math.cos(a*8);
-      return [r*Math.sin(a),1.318-v*(.413+.044*Math.cos(a)),r*Math.cos(a)];
-    },32,4,(u,v)=>v>.92?trim:0x253448);
+    const shroud=(u,v)=>{
+      const a=1.344+3.595*u;
+      const r=.396+.063*v+(.011+.013*v)*Math.cos(a*13);
+      return [r*Math.sin(a),1.318-v*(.444+.048*Math.cos(a))+.013*v*Math.sin(a*5),
+        r*Math.cos(a)];
+    };
+    sheet(m,shroud,42,8,(u,v)=>v>.89?trim:tint(0x283548,.831+.143*Math.sin(31*u)+.183*v));
+    piping(m,t=>shroud(t,1),42,.013,ink,6);
+    for(const u of [0,1])piping(m,t=>shroud(u,t),9,.017,ink);
+    if(!m.coarse)for(let j=0;j<18;j++)piping(m,t=>shroud((j+.615*t)/18,.942),3,.006,gleam,4);
     m.group(0,1.457,.401,0,()=>{
       const shield=[[0,-.113],[.104,-.067],[.126,.059],[.067,.088],[0,.131],[-.067,.088],[-.126,.059],[-.104,-.067]];
       for(let i=0;i<8;i++){
@@ -63,57 +70,111 @@ export function safetyShell(m,fire){
     },1,-.161);
   }
   for(const d of sides) {
-    if(fire)m.curve([[.389*d,1.366,.037,.022,ink],[.399*d,1.094,.048,.02,leather],
-      [.382*d,.919,.008,.022,ink],[.305*d,.805,-.093,.012,ink]],7);
+    if(fire){
+      m.curve([[.381*d,1.366,.133,.018,ink],[.412*d,1.143,.117,.023,leather],
+        [.441*d,.958,.12,.022,ink],[.419*d,.885,.084,.021,ink],
+        [.363*d,.796,.032,.018,ink]],8);
+      m.group(.44*d,.977,.123,d*1.235,()=>{
+        m.block(0,0,0,.071,.08,.019,brass,.008);
+        m.block(0,0,.011,.05,.048,.012,ink,.004);
+      });
+    }
     m.rod(.365*d,1.36,.011,.419*d,1.36,.011,.035,steel,9);
     bead(m,.417*d,1.36,.011,.022,pearl);
   }
 }
 
+// The strap is cut on the mascot's crown, just above the brows at the
+// back. A small offset keeps both bound edges in contact at the temples.
+function crownAt(a,y,r=0){
+  const k=Math.sqrt(Math.max(0,1-((y-.949)/.523)**2));
+  return [Math.sin(a)*(.371*k+r),y,Math.cos(a)*(.343*k+r)];
+}
+
 export function fieldGlasses(m){
-  for (const d of sides) {
-    const band=t=>{
-      const a=.617+t*2.537;
-      return [d*.352*Math.sin(a),1.346-.125*t,.323*Math.cos(a)];
+  surface(m,finish.leather,()=>{
+    const band=(t,v,r=0)=>{
+      const a=.943+t*(tau-1.886);
+      return crownAt(a,1.225+.055*v+.092*Math.cos(a),.018+r);
     };
-    piping(m,band,19,.027,ink);
-    piping(m,t=>band(t).map((a,i)=>i===1?a+.016:a),18,.008,steel);
-    m.group(d*.131,1.382,.279,d*.4,()=>{
-      m.block(0,0,0,.258,.181,.076,ink,.036);
-      m.block(0,.006,.032,.224,.15,.067,steel,.032);
-      m.block(0,.004,.051,.206,.133,.049,0x164568,.023);
-      m.ellipsoid(0,.011,.072,.093,.049,.016,0x3d9bcc,12,6);
-      m.curve([[-.069,-.013,.088,.003,0x95e7f2],[-.035,.029,.089,.012,0xaffbff],
-        [.036,.045,.084,.002,pearl]],5);
-      bead(m,d*.102,.004,.052,.014,silver);
-    },1,-.425,d*.112);
-  }
+    sheet(m,band,32,3,ink);
+    for(const v of [0,1])piping(m,t=>band(t,v),32,.008,0x4a4564,5);
+    for(const d of sides)m.group(0,0,0,0,()=>{
+      const pt=band(d===1?0:1,.5);
+      m.curve([[...pt,.029,ink],[.267*d,1.342,.163,.028],
+        [.249*d,1.354,.193,.023,0x4b4371]],8);
+    });
+    m.rod(-.059,1.326,.301,.059,1.326,.301,.025,ink,9);
+  });
+  for(const d of sides)m.group(d*.137,1.345,.236,d*.527,()=>{
+    const point=(t,v,k=0)=>{
+      const a=t*tau,x=Math.sin(a),y=Math.cos(a);
+      const r=v**.64;
+      const shape=q=>Math.sign(q)*Math.abs(q)**.643;
+      return [.125*shape(x)*r,.091*shape(y)*r,.049-.032*r*r+k];
+    };
+    surface(m,finish.metal,()=>{
+      m.block(0,0,-.011,.251,.164,.077,ink,.04);
+      piping(m,t=>point(t,1),28,.02,ink,8);
+      piping(m,t=>point(t,.974,.016),28,.006,steel,5);
+      bead(m,d*.124,.011,.017,.015,silver);
+    });
+    surface(m,finish.crystal,()=>{
+      sheet(m,point,32,10,(u,v)=>{
+        const t=Math.cos(u*tau)*v;
+        return t>.12?tint(0x1a4c83,1+.533*t):tint(0x2f9bd2,.719-.417*t);
+      });
+      for(const j of [-1,1]){
+        const w=j>0?.016:.006;
+        const at=(u,v)=>{
+          const x=-.073+.098*u+.032*j+w*v,y=-.051+.123*u-.012*v;
+          const r=Math.min(1,(x/.125)**2+(y/.091)**2);
+          return [x,y,.055-.034*r];
+        };
+        sheet(m,at,9,2,j>0?0xcff7ff:0x77c3e8,true);
+      }
+    });
+  },1,-.646,d*.074);
 }
 
 export function teaVisor(m){
-  // A satin tie beneath a tilted, open-crown tennis visor.
-  for(const d of sides){
-    m.ellipsoid(d*.312,1.25,-.01,.104,.126,.136,0x9d4b26);
-    m.curve([[d*.267,1.328,.095,.064,0xbf6533],[d*.332,1.217,.096,.041,0x84321a],
-      [d*.342,1.186,.07,0,leather]],7);
+  for(const d of sides)surface(m,finish.hair,()=>{
+    for(let i=0;i<3;i++){
+      const z=i*.053-.057;
+      lock(m,[[d*.202,1.229,z-.073,.018],[d*.281,1.248,z-.036,.031],
+        [d*.313,1.203,z-.015,.049],[d*.349,1.158,z+.023,.061],
+        [d*.369,1.113,z+.056,.044],[d*.374,1.089,z+.084,.019],
+        [d*.394,1.112,z+.088,.001]],tint(0x8f3c22,1+.121*i),[d,.09,.332],.91);
+    }
+  });
+  const rim=(t,v,r=0)=>{
+    const a=t*tau;
+    return crownAt(a,1.232+.092*Math.cos(a)+.109*v,
+      .047+.021*Math.sin(a)**6+.009*Math.sin(v*3.142)+r);
+  };
+  sheet(m,rim,38,6,(u,v)=>tint(0x83b621,.872+.229*v+.055*Math.cos(tau*u*7)));
+  for(const v of [0,1]){
+    sheet(m,(u,t)=>rim(u,v,-.044*t),37,2,0x527518,v===1);
+    piping(m,u=>rim(u,v),36,.014,v?0xc5ed47:0x365720);
   }
-  const rim=(t,v)=>{
-    const a=t*tau,r=.376-.076*v;
-    return [r*Math.sin(a),1.253+.129*Math.cos(a)+.141*v,.933*r*Math.cos(a)];
+  const bill=(t,v,h=0)=>{
+    const a=(t-.5)*2.963,base=rim(a/tau,.03),p=1-(t*2-1)**2;
+    return [base[0]*(1+.231*v),base[1]-.062*p*v+.016*v+h+.036*Math.cos(a),
+      base[2]+p*v*.244];
   };
-  sheet(m,rim,32,4,(u,v)=>v>.89?0xd4f050:0x7ba729);
-  piping(m,u=>rim(u,0),32,.019,0x44641a);
-  const bill=(t,v)=>{
-    const a=(t-.5)*2.557,base=rim(a/tau,0),p=1-(t*2-1)**2;
-    return [base[0]*(1+.141*v),base[1]-.052*p*v+.036*v,base[2]+p*v*.231];
-  };
-  sheet(m,bill,22,5,0xb9d945);
-  piping(m,t=>bill(t,1),22,.016,0x4d771b);
-  piping(m,t=>bill(t,.94),22,.009,0xf8fc88);
-  m.group(.217,1.412,.257,.701,()=>{
-    m.ellipsoid(0,0,0,.07,.063,.023,0x477321);
-    badge(m,0,0,.017,.061,pearl,5);
-    bead(m,0,0,.037,.019,gold);
+  for(const d of sides)sheet(m,(t,v)=>bill(t,v,d*.011),26,6,d===1?0xa2cb33:0x4c7014,d>0);
+  piping(m,t=>bill(t,1),26,.015,0x406412);
+  if(!m.coarse)for(let j=1;j<24;j++)
+    piping(m,t=>bill((j+.652*t)/25,.852,.014),2,.0041,0xf9ee98,4);
+  m.group(...rim(.106,.507,.012),.682,()=>{
+    m.ellipsoid(0,0,0,.071,.059,.015,0x427222,12,5);
+    badge(m,0,0,.019,.053,pearl,5);
+    bead(m,0,0,.037,.017,gold);
+  },1,-.495);
+  m.group(...rim(.5,.427,.021),Math.PI,()=>{
+    m.block(0,0,0,.161,.074,.033,0x4d6a21,.013);
+    m.block(0,0,.019,.125,.051,.023,0xe5ed68,.009);
+    for(let j=-2;j<=2;j++)bead(m,j*.023,0,.023,.009,0x567e27);
   });
 }
 

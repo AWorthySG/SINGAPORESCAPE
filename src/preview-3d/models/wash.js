@@ -24,9 +24,24 @@ function behind(index,depth){
 function brush(i,x){
   return .46*behind(i,x)+.135*(behind(i+1,x)+behind(i-1,x)+behind(i-n,x)+behind(i+n,x));
 }
+// A narrow rail, links in mail and the folded edges of a gauntlet can
+// cross several cells in a single chamfer. Interpolate at cell centres
+// on these parts instead of snapping the highlight to integer positions.
+function smooth(index,u,v,depth){
+  const a=u-.5,b=v-.5,i=a|0,j=b|0,x=a-i,y=b-j;
+  const k=index+j*n+i;
+  return (1-y)*((1-x)*behind(k,depth)+x*behind(k+1,depth))+
+    y*((1-x)*behind(k+n,depth)+x*behind(k+n+1,depth));
+}
+const equipment=/^(?:keyboard|phone|microphone|sentry|plume|bearing|buckler|shoulder|gauntlet|shin|mitt|marksman|carbine|revolver|bow-grip|sling|camera|deck|siew|tarik|guide|steering-wheel|tackle|wok)(?:\/|:)/;
 const cacheable=/^(?:display|town|prop|load|helper|hat|cap|suit|hem|shoe|soles|wrist|shield|cloak|pendant|mantle|quiver|car|company|focus|vendor|coat|hatTrim|shirt|body|portrait|blade|grip|civic|bow|pistol|rifle|housing)(?:\/|:)/;
 export function wash(part,key){
-  if(part.count<384||part.count>92000||!cacheable.test(key))return;
+  if(part.count<384)return;
+  const fine=part.tailored&&!part.coarse&&equipment.test(key);
+  // Flowers and hair share the animated cap. The larger limit here
+  // only affects creation of a close-up model. Crowd parts stay small.
+  const locks=part.tailored&&key.startsWith('cap/dancer/');
+  if(part.count>(locks?160000:92000)||!fine&&!cacheable.test(key))return;
   const a=part.buffer;
   let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
   for(let i=0;i<a.length;i+=9){
@@ -37,6 +52,7 @@ export function wash(part,key){
   const size=Math.max(x1-x0,y1-y0,z1-z0);
   if(size<.071)return;
   const wardrobe=key.startsWith('suit/')||key.startsWith('cap/')||key.startsWith('shoe/');
+  const portrait=key.startsWith('town/head/');
   const e=(n-3)/size;
   field.fill(0);
   for(let i=0;i<a.length;i+=27){
@@ -55,13 +71,19 @@ export function wash(part,key){
   for(let i=0;i<a.length;i+=9){
     const x=(a[i]-x0)*e+1.5,y=(a[i+1]-y0)*e+1.5,z=(a[i+2]-z0)*e+1.5;
     const u=x|0,v=y|0,w=z|0;
-    const up=brush(w*n+u,y);
+    const up=fine?smooth(0,x,z,y):brush(w*n+u,y);
     const side=area+v*n+w,face=2*area+v*n+u;
     // Use the more open direction on each side so thin double-faced
     // ribbons and the back of an exposed collar are not painted black.
-    const a1=Math.min(brush(side,x),brush(side+2*area,n-x));
-    const a2=Math.min(brush(face,z),brush(face+2*area,n-z));
-    const deep=up*.123+(a1+a2)*.065;
+    const a1=fine?Math.min(smooth(area,z,y,x),smooth(3*area,z,y,n-x)):
+      Math.min(brush(side,x),brush(side+2*area,n-x));
+    const a2=fine?Math.min(smooth(2*area,x,y,z),smooth(4*area,x,y,n-z)):
+      Math.min(brush(face,z),brush(face+2*area,n-z));
+    // Preserve cast shadows from hair and hats. The nose, eyes and
+    // cheeks already have small-scale occlusion in their own surface.
+    const skin=portrait&&(part.surfaces?.[i/9]&255)===64;
+    const weight=skin?.358+.642*Math.min(1,Math.max(0,(a[i+1]-1.114)*6.1)):1;
+    const deep=(up*.123+(a1+a2)*.065)*weight*(fine?.861:locks?.756:1);
     const tint=1-deep;
     a[i+6]*=tint;
     a[i+7]*=tint-deep*.048;

@@ -5,14 +5,46 @@ import {bead,brass,gold,gleam,ink,leather,pearl,sides,tau} from './figure.js';
 
 export function kerchief(m,shadow,silk,trim,rise=0) {
   const line=(u,v)=>{
-    const a=(u-.5)*tau,fold=Math.sin(v*8.4+2*a);
-    const point=Math.max(0,Math.cos(a))**4;
-    const y=.687+rise+.079*v+.025*Math.sin(a)-(.177*(1-v)+.048)*point;
-    return follow(a,y,.063+.013*fold+.028*(1-v)*point);
+    const a=(u-.5)*tau;
+    const sway=Math.sin(a)+.35*Math.sin(3*a+.117);
+    const point=Math.max(0,Math.cos(a-.071))**4;
+    const seam=.411+.197*Math.sin(a+.648);
+    const fold=.017*Math.exp(-78*(v-seam)**2)+.007*Math.cos(12*v+2.141*a);
+    const y=.654+rise+.12*v+.023*sway-(.152*(1-v)+.041)*point;
+    const rim=.821-.092*Math.max(0,1-2*Math.abs(a)/Math.PI)+.005*Math.cos(a*5);
+    const bias=.056+.041*(1-v)*point+.011*Math.sin(5*a+4*v);
+    return follow(a,y+Math.max(0,rim-y)*v*v*v*v,bias+fold-.023*v);
   };
-  sheet(m,line,44,6,(u,v)=>v<.306?shadow:tint(silk,.944+.072*Math.sin(u*31+v*7)));
-  piping(m,t=>line(t,.072),42,.012,trim);
-  piping(m,t=>line(t,.993),42,.016,silk);
+  sheet(m,line,44,10,(u,v)=>{
+    const a=(u-.5)*tau;
+    return tint(v===0?shadow:silk,.904+.096*Math.sin(a*4+v*7)+.125*Math.cos(13*v+3*a));
+  });
+  // Turn the upper edge under the chin. This closes the gap that was
+  // especially visible when looking down over the Pistoler's shoulder.
+  const fold=(t,v)=>{
+    const [x,y,z]=line(t,1),s=1-.197*v;
+    return [x*s,y+.017*Math.sin(v*Math.PI)-.013*v,z*s];
+  };
+  sheet(m,fold,44,4,(t,v)=>tint(silk,1.142-.572*v));
+  piping(m,t=>line(t,0),42,.012,shadow);
+  piping(m,t=>line(t,.118),42,.008,trim);
+  if(silk===0xc83219){
+    for(let j=-7;j<=7;j++){
+      const t=.5+j*.045;
+      const spot=(u,v)=>line(t+.012*(u-.5),.371+.221*v+.062*Math.sin(45*t));
+      sheet(m,spot,3,4,tint(trim,.91));
+    }
+    m.group(-.307,.768,-.347,-2.39,()=>{
+      m.ellipsoid(0,0,0,.084,.072,.074,shadow,12,6);
+      m.ellipsoid(0,.018,.024,.069,.062,.061,silk,11,5);
+      for(const d of sides){
+        const tail=(u,v)=>[d*(.026+u*.113)+.094*(v-.5),-.174*u+.043*(v-.5)*d,
+          .09*u+.028*Math.sin(u*Math.PI)+.02*Math.sin(v*5.721)];
+        sheet(m,tail,9,5,(u,v)=>tint(silk,.79+.357*v));
+        piping(m,v=>tail(.782,v),7,.006,trim,5);
+      }
+    });
+  }
 }
 
 function ammunition(m,d) {
@@ -34,7 +66,23 @@ function ammunition(m,d) {
 
 function charm(m,id) {
   const jade=id==='merchant',golden=jade?0xffcb68:0xff7928;
-  const at=t=>follow(1.46*Math.sin((t-.5)*Math.PI),.675+.09*(2*t-1)**2,.072);
+  const at=t=>{
+    const a=1.578*Math.sin((t-.5)*Math.PI);
+    return follow(a,.675+.061*(2*t-1)**2,.068-.067*(2*t-1)**4);
+  };
+  if(jade){
+    const collar=(t,v)=>{
+      const a=(t-.5)*tau;
+      const y=.633+.104*v+.082*(1-Math.max(0,Math.cos(a))**3);
+      return follow(a,y,.026+.026*Math.sin(v*Math.PI)-.021*v);
+    };
+    sheet(m,collar,39,7,(t,v)=>tint(0x981944,.769+.298*Math.sin(v*2.71)));
+    piping(m,t=>collar(t,.877),38,.009,0xffca58);
+    if(!m.coarse)for(let j=-7;j<=7;j++){
+      const v=.5+j*.051;
+      m.ellipsoid(...at(v),.018,.02,.018,j%2?gold:gleam,8,5);
+    }
+  }
   piping(m,at,26,jade?.01:.013,jade?gold:0x943426);
   if(!jade)return;
   m.group(0,.58,.502,0,()=>{

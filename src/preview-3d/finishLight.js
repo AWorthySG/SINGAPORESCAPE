@@ -98,24 +98,79 @@ export const finishFragment=`
       }
       base=coat+wet*mix(paint,blue,.34)*(.074*soft+.094*hard+.028*sky);
     }else if(grain.z>63.5){
-      // A warm, matte body with a very broad light wrap. Keep small
-      // highlights for the lip and eyes. The cheeks are part of the
-      // body, so a moving reflection never erases their pink hatching.
-      if(kind<1.5){
-        float wrap=smoothstep(-.71,.65,key);
-        float through=1.-smoothstep(.045,.75,abs(key+.19));
-        float edge=velvet*(1.-.56*bounce);
-        float peach=clamp((paint.r-paint.g)*2.7,0.,1.);
-        vec3 scatter=vec3(.184,.082,.032)*through*direct;
-        vec3 warmFill=paint*(.157+.065*wrap+scatter);
-        base=base*.791+warmFill;
-        base+=vec3(.149,.064,.016)*edge*skyLight;
-        base+=sun*(.094*soft+.048*hard)*(1.-.59*peach);
-        base+=blue*(.038*kick+.061*velvet)*skyLight;
+      // Light scatters further through the ivory face than through a
+      // leather strap. Keep the dark side coloured even in open shade.
+      float wrap=smoothstep(-.78,.86,key);
+      float through=1.-smoothstep(.015,.68,abs(key+.17));
+      float lip=smoothstep(.48,.92,1.-facing);
+      float sculpt=1.-smoothstep(5.7,14.,length(view));
+      vec3 dye=paint*(open+diffuse);
+      vec3 back=mix(paint,blue,.44)*kick*skyLight;
+      if(kind<.5){
+        // Warm cheek against the cool sky. The specular lobe is mostly
+        // in the warm bounce on the cheekbones and tip of the nose.
+        vec3 blood=vec3(.178,.057,.031)*through*direct;
+        base=dye*.833+paint*(.102+.093*wrap+blood+.018*lift);
+        base+=back*(.033+.149*velvet)+sun*(.055*soft+.026*hard);
+        base+=paint*vec3(.146,.039,.018)*lip*skyLight;
+      }else if(kind<1.5){
+        float peach=clamp((paint.r-paint.g)*2.75,0.,1.);
+        vec3 milk=paint*(.453+.059*lift+.068*bounce+.233*wrap);
+        base=mix(dye,milk,.357)+paint*(.076+.033*wrap);
+        base+=paint*vec3(.124,.039,.012)*through*direct;
+        base+=back*(.05+.119*velvet)+vec3(.104,.039,.007)*lip*skyLight;
+        // A wide, soft reflection with a small brush of light on the
+        // turned edge. Keep a warm, diffuse centre on the blush.
+        float glaze=(.081*soft+.041*hard+.024*gleam)*(.96-.64*peach);
+        base+=sun*glaze+blue*.025*kick*skyLight;
+        base+=sun*paint*(.043*front+.067*velvet*direct)*(1.-.653*peach);
+      }else if(kind<2.5){
+        // Broad changes in the dye survive game scale. The real thread
+        // crossing is sampled only when its footprint is wide enough.
+        float bias=sin(20.*p.x+13.*p.y)*sin(32.*p.y-15.*p.x);
+        float pile=(.31+.69*velvet)*(.54+.46*rough);
+        base=dye*(.901+.094*front+.029*bias*sculpt);
+        base+=paint*sun*(.064*bounce+.052*warm+.049*soft);
+        base+=back*(.057+.252*pile)+blue*(.027*velvet+.013*soft);
+      }else if(kind<3.5){
+        float wax=clamp(1.32-rough,0.,1.);
+        vec3 gloss=mix(paint,sun,.54);
+        base=dye*(.876+.118*front+.048*lift);
+        base+=gloss*(.12*soft+.094*wax*hard+.073*velvet+.036*strip);
+        base+=back*(.047+.153*velvet)+paint*sun*.073*bounce;
+      }else if(kind<4.5){
+        // Satin-finished armour reflects the sky above and warm ground
+        // below. Keep the bright line on the bevel, darken the equator.
+        // Grinding marks run along the local metal stock. Keep a wide
+        // horizon on hammered faces and a cooler return at grazing angles.
+        float grainLine=sin(96.*p.x+5.*p.y)*sin(37.*p.x-3.1*p.y);
+        float brushed=(.926+.074*grainLine*sculpt)*(1.03-.136*rough);
+        vec3 gold=mix(paint,vec3(1.),.344+.29*velvet);
+        float slot=1.-smoothstep(.006,.173,abs(horizon+.086));
+        vec3 panel=mix(vec3(.328,.222,.194),vec3(.864,.94,1.083),sky);
+        panel+=vec3(.322,.207,.098)*smoothstep(.251,.83,-horizon);
+        panel*=.939-.289*slot;
+        base=.41*dye+.702*paint*panel;
+        base+=brushed*gold*(blue*(.279*strip+.126*gleam+.174*rim)+sun*(.237*soft+.631*hard));
+        base+=back*.089*lip+gold*mix(sun,blue,sky)*(.129*velvet+.061*lift)*skyLight;
+      }else if(kind<5.5){
+        float ring=p.x*59.+2.6*sin(8.*p.y-13.*p.x)+.83*sin(17.*p.y+8.*p.x);
+        base=dye*(.932+.053*front+.061*sculpt*sin(ring));
+        base+=sun*.062*soft+back*(.093+.093*velvet);
+      }else if(kind<9.5){
+        // Keep the pupil dark underneath the moist reflection.
+        base=mix(dye,paint,.391)*.971;
+        base+=blue*(.042*strip+.065*velvet)+sun*(.044*soft+.381*hard*hard);
+      }else if(kind<15.5){
+        // Printed ink sits just proud of the warm face.
+        base=mix(dye,paint,.73)+sun*(.03*soft+.044*hard);
+        base+=blue*.017*velvet;
       }else{
-        float core=pow(spec,52.)*direct*closeup;
-        base=mix(base,paint,.69)+sun*(.046*soft+.084*core);
-        base+=blue*.021*velvet;
+        float lock=sin(33.*p.x+5.*sin(8.*p.y));
+        float silk=1.-smoothstep(.046,.335,abs(horizon+.042*lock-.38));
+        base=dye*(.898+.094*front+.058*lock*sculpt);
+        base+=back*(.063+.151*velvet)+mix(blue,paint,.61)*(.116*silk*front+.14*soft);
+        base+=sun*.026*hard;
       }
     }else if(kind>16.5){
       // A street is normally seen from further away than a portrait.

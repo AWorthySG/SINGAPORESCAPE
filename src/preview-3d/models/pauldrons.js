@@ -88,7 +88,7 @@ function sailor(m,d) {
 }
 export function shoulderPiece(m,p,d) {
   const id=p.id;
-  if(id==='swordsman'||id==='gladiator'&&d<0)return false;
+  if(p.look||id==='swordsman'||id==='gladiator'&&d<0)return false;
   if(!p.armour&&id!=='paladin'&&id!=='corsair')return false;
   m.group(.438*d,.665,.015,0,()=>{
     if(id==='corsair')sailor(m,d);

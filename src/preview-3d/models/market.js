@@ -34,23 +34,36 @@ export function produce(m,p){
 
 export function pullCoffee(m,p) {
   const {slot,t,trim,stride,active}=p;
-  const a=slot==='C'||!!p.recovery,rush=slot==='B',wide=slot==='X';
+  const serve=slot==='C'||!!p.recovery,rush=slot==='B',wide=slot==='X';
   const draw=ease(t,.063,.48)-ease(t,.558,.96);
-  const lift=a?0:draw*(rush?.721:wide?.453:.588);
-  const stir=(wide?.237:rush?.144:.046)*Math.sin(t*Math.PI*2)*active;
-  const hand=[-.518-.193*draw+stir,.639+.186*draw+lift+.016*stride*(1-active),.486+.244*active];
-  const cup=[(a?.156:.097)+stir-(p.recovery?.175:a?.074:.272)*draw,(p.recovery?.688:a?.657:.286)*draw+.183*(1-draw),.521+.172*active];
+  const lift=serve?0:draw*(rush?.456:wide?.297:.386);
+  const stir=(wide?.177:rush?.121:.045)*Math.sin(t*Math.PI*2)*active;
+  // Lift the sock in a shallow arc. Roll the raised elbow out and keep
+  // the coffee and cup in front of the body as both hands come together.
+  const hand=[-.451-(serve?.106:.046)*draw+stir,.682+.11*draw+lift+.016*stride*(1-active),
+    .454+.096*active-.032*draw];
+  const x=hand[0]+.341,z=hand[2];
+  const fall=draw*(serve?0:1);
+  const cup=[.042+stir-(serve?.021:.147)*draw,(p.recovery?.648:serve?.601:.213)*draw+.163*(1-draw),
+    .482+.079*active-(serve?.093*draw:0)];
+  const tip=serve?(p.recovery?-.637:-.392)*draw:0;
   arm(m,-1,hand,trim);
-  arm(m,1,[cup[0]+.139,cup[1]+.097,cup[2]],gold);
+  arm(m,1,[cup[0]+.142,cup[1]+.111*Math.cos(tip),cup[2]+.111*Math.sin(tip)],gold);
   m.group(...hand,0,()=>implementInHand(m,p.id,p));
-  m.group(...cup,0,()=>drink(m),1,a?(p.recovery?-.755:-.448)*draw:0);
-  if(draw<.018||a)return;
-  const x=hand[0]+.341,h=hand[1]-.217,z=hand[2],end=cup[1]+.271;
-  const path=[];
-  for(let i=0;i<=11;i++){
-    const u=i/11;
-    path.push([x+(cup[0]-x)*u,h+(end-h)*u*u,z+(cup[2]-z)*u,.022*draw*(1-.296*u),i%4?0x924718:0xf4ba6e]);
+  m.group(...cup,0,()=>drink(m),1,tip);
+  const h=hand[1]-.215,end=cup[1]+.271;
+  if(fall<.018||h-end<.014)return;
+  // Accelerate vertically. The liquid narrows as its speed increases.
+  const path=[],radius=.021*Math.min(1,fall*4.8);
+  for(let i=0;i<=12;i++){
+    const u=i/12,d=u*(.321+.679*u),w=.0032*Math.sin(31*t+5*u)*Math.sin(Math.PI*u);
+    path.push([x+(cup[0]-x)*u+w,h+(end-h)*d,z+(cup[2]-z)*u,
+      radius/(1+.612*u),i<4?0x733522:0x9a4926]);
   }
-  m.sweep(path,6);
-  for(let i=0;i<4;i++)bead(m,cup[0]-.061+i*.034,end+.018*Math.sin(31*t+i),cup[2],.017*draw,i%2?gold:pearl);
+  m.sweep(path,8);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4+4*t;
+    bead(m,cup[0]+.03*Math.cos(a),end+.012*fall*(.5+.5*Math.sin(22*t+3*i)),
+      cup[2]+.028*Math.sin(a),.012*fall,i%2?0xe9aa57:0xffce82);
+  }
 }

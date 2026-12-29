@@ -159,13 +159,22 @@ export const reliefFragment=`
     float kind=mod(floor(grain.z+.5),32.);
     float scale=kind>16.5?1.19:kind==8.?3.82:3.08;
     if(kind==23.)scale=1.94;
+    bool tailored=grain.z>63.5&&grain.z<95.5;
+    if(tailored&&kind==0.)kind=1.;
     vec2 uv=grain.xy*scale;
+    // Bias-cut twill follows the moving costume, including the sleeves.
+    // Use a finer weave than on tarpaulins and canvas in the street.
+    if(tailored&&kind==2.)uv=mat2(1.417,.857,-.857,1.417)*uv;
     vec2 a=dFdx(uv),b=dFdy(uv);
     vec3 p=dFdx(reliefPoint),q=dFdy(reliefPoint);
     float footprint=56.*max(length(a),length(b));
     float weight=(1.-smoothstep(.72,3.1,footprint))*step(.5,kind);
     if(grain.z>95.5)weight*=kind==8.?.65:.74;
-    else if(grain.z>63.5)weight*=.06;
+    else if(tailored){
+      if(kind==1.)weight*=grain.z<64.5?.24:.074;
+      else if(kind==15.||kind==9.)weight=0.;
+      else weight*=kind==2.?.49:kind==16.?.52:.827;
+    }
     // Take derivatives outside all per-pixel branches. The stored UVs are
     // continuous across triangle edges even where a swatch repeats.
     vec4 relief=microSample(kind,uv);

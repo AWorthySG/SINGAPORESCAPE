@@ -2,6 +2,7 @@
 // expression, hair, finishing detail and stature. A negative stature
 // parts the hair to the left and favours the other side while at rest.
 const rolls=`
+ferry_attendant soft kind smile part clean 101
 johor_bahru_guide soft kind beam bob pearl 98
 johor_bahru_shop broad round grin curl beard -104
 johor_bahru_hawker round arc laugh veil rose 97

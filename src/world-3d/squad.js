@@ -62,7 +62,10 @@ function pose(game,p,time,calm) {
   const island=game.sharedIsland;
   const guest=p.visitor&&!p.mine&&!island?.hiddenPeers?.has(p.visitor)?island?.peers?.get(p.visitor):null;
   const kit=p.kit??(p.mine?gearFor(game,classId):guest?.cls===classId?sharedKit(guest):null);
-  return {classId,skillId,walk,strike:p.attack,tool:cls?.weapon,kit,
+  // Formation sizes are in screen pixels. Trim distant stitching,
+  // preserving the full face, gloves and weapon sockets through a hit.
+  const lightCloth=!game.photoMode&&!p.mine&&(game.lowFx||game.fxTrim||p.size<76);
+  return {classId,skillId,walk,strike:p.attack,tool:cls?.weapon,kit,lightCloth,
     x:0,z:0,time,hurt:p.hurt||0,travel:time*2.63,...contactPose(calm||p.down?0:u||0,hits,skillId)};
 }
 function effects(m,p,rig,x,z,yaw,h) {

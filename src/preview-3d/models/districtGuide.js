@@ -1,12 +1,22 @@
 import {surface,finish} from '../surfaces.js';
-import {piping,sheet} from '../modelling.js';
-import {bead,brass,gold,leather,rigid,sides,tau} from './figure.js';
+import {piping,sheet,tint} from '../modelling.js';
+import {bead,brass,gold,gleam,leather,pearl,rigid,sides,tau} from './figure.js';
 import {straw} from './strawBrims.js';
 
 const lime=0xa9d845,leaf=0x6ba334,pine=0x385726;
 export function sunHelmet(m){
   rigid(m,'guide/panama',g=>{
-    g.group(0,.072,-.038,.131,()=>straw(g,0xf9b549,leaf),1,-.036,.108);
+    g.group(0,.064,-.038,.131,()=>{
+      straw(g,0xf9b549,leaf);
+      g.group(.216,1.397,.281,.626,()=>{
+        g.ellipsoid(0,0,0,.055,.058,.016,brass,11,6);
+        g.ellipsoid(0,0,.013,.046,.05,.014,pine,11,6);
+        for(const d of sides)g.group(0,-.013,.026,0,()=>{
+          g.ellipsoid(0,.019,0,.012,.023,.007,d<0?gleam:lime,8,5);
+        },1,0,d*.671);
+        bead(g,0,-.019,.029,.009,pearl);
+      });
+    },1,-.036,.108);
   },m.coarse);
 }
 export function neckerchief(m,wave,walk){
@@ -24,8 +34,14 @@ export function neckerchief(m,wave,walk){
     });
   },m.coarse);
   for(const d of sides)m.group(.018*d,.644,.389,0,()=>{
-    const tail=(u,v)=>[.077*(1-v)*(2*u-1),-.247*v-.013*Math.sin(5*u)+.04*Math.abs(2*u-1),-.045*v+.032*Math.sin(6*u-3*v)];
-    sheet(m,tail,6,5,(u,v)=>v<.101?pine:u<.462?lime:leaf,true);
+    const tail=(u,v,b=0)=>{
+      const w=(u-.5)*2,s=Math.sin(v*3.14);
+      return [(.042+.038*s)*(1-v**3)*w,-.237*v-.007*Math.sin(5*u)+.033*Math.abs(w),
+        -.033*v+.018*Math.sin(5*u-3*v)+.021*s+b];
+    };
+    sheet(m,tail,9,9,(u,v)=>tint(leaf,.836+.217*Math.sin(7*u)+.14*v),true);
+    sheet(m,(u,v)=>tail(u,v,-.021),6,5,pine);
+    for(const k of [0,1])piping(m,t=>tail(k,t,-.008),9,.01,pine,5);
     piping(m,v=>tail(.591,v),6,.008,pine,5);
   },1,.051*walk,d*(.57+.111*wave+.163*walk));
 }
@@ -45,6 +61,17 @@ export function streetPlan(m){
     line(.137,.863,.408,.123,0xca753b,.01);
     line(.617,.104,.902,.884,0xa7b252,.014);
     piping(g,t=>at(t,.546+.091*Math.cos(7*t),.013),15,.014,0x68b4bd,6);
+    if(!g.coarse){
+      for(const [a,b,c,d,e] of [[.046,.561,.176,.834,0x7daf43],[.416,.736,.586,.887,0x68a457],
+        [.247,.319,.337,.427,0xe57a33],[.497,.126,.703,.291,0x64ad49],[.799,.219,.914,.44,0xdd8339]]){
+        sheet(g,(u,v)=>at(a+(c-a)*u,b+(d-b)*v,.006),5,3,e);
+      }
+      for(let i=0;i<3;i++){
+        const x=.26*i+.217;
+        line(x,.146,x+.013,.894,0xfff0d3,.006);
+        line(.052,x,.915,x+.192,0xfffcdd,.005);
+      }
+    }
     for(let j=0;j<8;j++)bead(g,...at(.1+.1*j,.179+.47*Math.abs(Math.sin(j*.717)),.02),.011,leather);
     bead(g,...at(.718,.764,.025),.046,0xc4232f);
     bead(g,...at(.718,.773,.065),.019,gold);

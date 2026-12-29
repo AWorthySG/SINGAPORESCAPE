@@ -7,52 +7,25 @@ import {sheet} from '../../preview-3d/modelling.js';
 import {shade} from '../creatures/shapes.js';
 import {features} from './features.js';
 
-export function lock(m,path,colour,normal=[0,0,1],height=.67) {
-  if(m.coarse){
-    const rows=path.map(([x,y,z,w])=>[x,y,z,w*.825,colour]);
-    m.sweep(rows,6,true);
-    return;
-  }
-  const normalise=([a,b,c])=>{
-    const n=Math.hypot(a,b,c)||1;
-    return [a/n,b/n,c/n];
-  };
-  const cross=([a,b,c],[x,y,z])=>normalise([b*z-c*y,c*x-a*z,a*y-b*x]);
-  const rows=[],last=path.length-1;
-  for(let i=0;i<last;i++){
-    const a=path[Math.max(0,i-1)],b=path[i],c=path[i+1],d=path[Math.min(last,i+2)];
-    rows.push(b,b.map((v,k)=>(9*(v+c[k])-a[k]-d[k])/16));
-  }
-  rows.push(path[last]);
-  const n=rows.length-1;
-  const frame=rows.map((row,j)=>{
-    const a=rows[Math.max(0,j-1)],b=rows[Math.min(n,j+1)];
-    const tangent=normalise([b[0]-a[0],b[1]-a[1],b[2]-a[2]]);
-    const left=cross(normal,tangent);
-    return [row,left,cross(tangent,left)];
-  });
-  sheet(m,(u,v)=>{
-    const [p,width,out]=frame[Math.round(v*n)];
-    const angle=tau*u+1.19;
-    const x=Math.cos(angle)*p[3],h=Math.sin(angle)*p[3]*height;
-    return [0,1,2].map(k=>p[k]+width[k]*x+out[k]*h);
-  },10,n,(u,v)=>shade(colour,.88+.11*Math.sin(v*Math.PI)+.183*Math.max(0,Math.cos(tau*(u-.091)))+.034*Math.cos(u*tau*3)));
-}
+import {lock} from '../../preview-3d/models/tresses.js';
+export {lock};
 
-function crown(m,f,tall) {
+function crown(m,f,tall,tucked) {
   const {locks:c}=f;
-  const h=tall?.371:.343;
+  const h=tall?.371:tucked?.314:.343;
   sheet(m,(u,v)=>{
     const a=u*tau,d=Math.cos(a);
     const front=Math.max(0,d);
     const bottom=-.349+.643*front-.741*Math.max(0,-d);
     const angle=bottom+(1.57-bottom)*v;
     const k=Math.cos(angle);
-    return [.436*k*Math.sin(a),1.195+h*Math.sin(angle),-.036+.395*k*d];
+    const top=Math.max(0,Math.sin(angle));
+    const width=k*(tucked?1-.134*top:1);
+    return [.436*width*Math.sin(a),1.195+h*Math.sin(angle),-.036+.395*width*d+(tucked?.027*top:0)];
   },m.coarse?14:28,m.coarse?5:11,(u,v)=>shade(c,.814+.224*v+.043*Math.cos(u*tau*13)));
 }
 
-function swept(m,f,short){
+function swept(m,f,short,band){
   const {locks:c,hand:d,style}=f;
   const b=style==='bob',arch=b?.078:style==='part'?.059:.033;
   // The strong part and two cascading wings are asymmetric. The shorter
@@ -62,10 +35,10 @@ function swept(m,f,short){
     const x=side;
     for(let j=0;j<(short?2:3);j++) {
       const k=[0,.063,.097][j];
-      const h=(short?1.267:1.351)+k+(long?-.008:.016)*j;
+      const h=(short?(band?1.228:1.267):1.351)+k+(long?-.008:.016)*j;
       const q=(long?.066:.013)+.022*Math.sin(3.47*j);
-      const width=short?.052:j===1?.098:.076;
-      const a=short?-.037:0;
+      const width=short?(band?.039:.052):j===1?.098:.076;
+      const a=short?(band?-.031:-.037):0;
       lock(m,[
         [d*(.104-k*.52),h+arch+.004,.197+a-k*.307,width*.586],
         [long?-.03*d:.157*d,h+arch+.037-k*.213,.31+a-k*.487,width*.882],
@@ -75,7 +48,21 @@ function swept(m,f,short){
         [x*(.408+k*.446),h-.167+q*.143,.011-k,.002],
       ],shade(c,1+.055*j),[x*.365,.269,1]);
     }
+    if(short&&!m.coarse){
+      lock(m,[[.042*d,1.321,.235,.02],[.141*x,1.259,.32,.046],
+        [.258*x,1.223,.263,.031],[.313*x,1.153,.191,.017],
+        [.332*x,1.139,.156,.002]],shade(c,1.126),[x*.399,.039,1],.566);
+    }
     if(b){
+      // Turn the bob out over the ear, ending in a fine silver lock.
+      if(!m.coarse){
+        lock(m,[[x*.211,1.454,.212,.017],[x*.316,1.357,.289,.043],
+          [x*.354,1.269,.278,.057],[x*.413,1.21,.229,.043],
+          [x*.501,1.219,.187,.023],[x*.545,1.268,.17,.002]],shade(c,1.281),[x*.279,.132,1]);
+        lock(m,[[x*.347,1.294,.197,.013],[x*.402,1.211,.222,.048],
+          [x*.462,1.137,.199,.039],[x*.413,1.056,.188,.021],
+          [x*.443,1.019,.186,.002]],shade(c,1.133),[x*.376,.038,1]);
+      }
       for(let j=0;j<3;j++){
         const q=j*.079;
         lock(m,[[x*.291,1.442,.156-q,.032],[x*(.398+q*.239),1.258,.139-q,.105],
@@ -90,26 +77,49 @@ function swept(m,f,short){
   }
 }
 
-function curls(m,f) {
+function curls(m,f){
   const {locks:c,hand:d}=f;
-  const quiet=f.style==='wave';
+  // Springy S-shaped forelocks and a longer wave over the crown. Each
+  // curl continues into its neighbour, hiding the roots at the hairline.
+  const loose=f.style==='wave';
   for(let i=-4;i<=4;i++){
-    const a=i*.367;const s=Math.sin(a),z=Math.cos(a);
-    const offset=Math.sin(i*3.92)*.041;
-    const h=1.396+offset-.092*Math.abs(s);
-    const r=(quiet?.088:.109)+offset*.29;
-    m.group(.36*s,h,.284*z,a,()=>{
-      lock(m,[[-.08*d,.056,-.114,r*.612],[-.102*d,.079,-.007,r*.969],
-        [-.036*d,.017,.044,r],[.064*d,-.012,.012,r*.831],
-        [.088*d,-.086,.019,r*.47],[.029*d,-.117,.071,.002]],shade(c,1.064+offset),[0,.179,1],.867);
+    const a=i*.369,s=Math.sin(a),z=Math.cos(a);
+    const lift=Math.sin(4.29*i-.62)*.026;
+    const h=1.401+lift-.108*Math.abs(s);
+    const r=(loose?.071:.082)+lift*.32;
+    m.group(.362*s,h,.293*z,a,()=>{
+      const k=1+.22*Math.sin(i*2.418);
+      const base=shade(c,1.073+lift*3.65);
+      lock(m,[[.025*d,.109,-.148,.025],[-.058*d,.091,-.065,r],
+        [-.06*d,.056,.016,r*1.124],[-.009*d,.019,.068,r],
+        [.069*d,-.019,.063,r*.884],[.09*d,-.069*k,.038,r*.573],
+        [.05*d,-.118*k,.069,.022],[-.014*d,-.106*k,.082,.001]],base,[0,.344,1],.731);
+      if(!m.coarse){
+        lock(m,[[-.059*d,.138,-.093,.014],[-.083*d,.071,.031,.043],
+          [-.041*d,.012,.083,.034],[.01*d,-.021,.102,.02],
+          [.037*d,-.055*k,.088,.001]],shade(base,1.154),[0,.156,1],.511);
+      }
     });
   }
   for(let i=-2;i<=2;i++) {
-    const x=i*.169;
-    const h=1.594-.031*i*i;
-    lock(m,[[x-.092,h-.029,-.135,.07],[x-.083,h-.027,.037,.126],
-      [x-.031,h,.145,.119],[x+.074,h-.053,.165,.076],[x+.135,h-.087,.136,.005]],
-      shade(c,1.041+i*.027),[.131,1,.569],.794);
+    const x=i*.141,h=1.517-.023*i*i+.018*Math.cos(4.58*i);
+    lock(m,[[x-.032*d,h-.082,-.171,.041],[x-.069*d,h-.014,-.084,.093],
+      [x-.042*d,h+.012,.047,.108],[x+.022*d,h-.019,.152,.09],
+      [x+.091*d,h-.068,.212,.061],[x+.1*d,h-.122,.189,.039],
+      [x+.064*d,h-.159,.204,.002]],shade(c,1.074+.051*i),[.156,1,.372],.732);
+  }
+  if(!m.coarse) {
+    const length=loose?.959:1.079;
+    for(const side of sides)m.group(.116*side,side===d?1.474:1.49,.14,side*.291,()=>{
+      const c1=shade(c,side===d?1.344:1.149);
+      lock(m,[[.18*side,-.026,-.142,.029],[.109*side,.029,-.071,.082],
+        [.027*side,.058,.036,.078],[-.048*side,.041,.058,.048],
+        [-.099*side,-.015,.091,.036],[-.18*side,-.067,.094,.023],
+        [-.206*side,-.035,.079,.002]],c1,[0,.463,.815]);
+      lock(m,[[.038*side,.023,.014,.018],[.089*side,.039,.048,.036],
+        [.141*side,.023,.063,.037],[.173*side,-.032,.091,.022],
+        [.197*side,-.039,.094,.01],[.222*side,-.026,.101,.001]],shade(c1,1.154),[0,.37,1]);
+    },length*(side===d?.94:.823),side*.12,side*.251);
   }
 }
 
@@ -125,8 +135,9 @@ function nape(m,f,high){
     const x=.399*cx,z=-.031+.376*cz,h=high?1.555:1.426;
     // A staggered nape, a small swirl at the crown and a softer edge
     // under hats. The part carries over from the forehead to the back.
-    lock(m,[[.066*d,h-.033,-.084,.027],[.59*x+.034*d,h-.068,.71*z,.089],
-      [x+.025*d,1.281+v,z,size],[x*1.081,1.152+v,z*1.079,size*.889],
+    const tuck=high?1:.851;
+    lock(m,[[.066*d,h-.033,-.084,.027],[.59*x+.034*d,h-.068,.71*z*tuck,.081],
+      [(x+.019*d)*tuck,1.28+v,z*tuck,size*tuck],[x*1.081,1.147+v,z*1.079,size*.889],
       [x*1.047-.014*d,1.064+v,z*.986,size*.81],
       [x*.918-.047*d,.942+v+.143*Math.abs(cx)-k,z*.876,.043],
       [x*.861-.038*d,.882+v+.166*Math.abs(cx)-k,z*.713,.001]],
@@ -169,11 +180,12 @@ export function hair(m,s) {
   const top=['grey','curl','bun'].includes(s.cap);
   const tied=['long','tail','longtail','pony','highpony'].includes(style);
   surface(m,finish.hair,()=>{
-    crown(m,f,top);
+    const band=s.cap==='band'||s.cap==='braid'||s.cap==='goggles';
+    crown(m,f,top,!top&&!band);
     if(style!=='long'&&!m.coarse)nape(m,f,top);
     if(tied)lengths(m,s,f);
-    if(style==='curl'||style==='wave'&&top)curls(m,f);
-    else swept(m,f,!top);
+    if((style==='curl'||style==='wave')&&top)curls(m,f);
+    else swept(m,f,!top,band);
     if(style==='knot'){
       m.group(-.192*d,1.369,-.311,0,()=>{
         m.ellipsoid(0,0,0,.222,.213,.218,c,17,10);

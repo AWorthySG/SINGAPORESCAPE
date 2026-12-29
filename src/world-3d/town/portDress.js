@@ -4,6 +4,7 @@ import {badge,bead,brass,gold,gleam,ink,leather,pearl,steel,sides,tau} from '../
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
 import {shade} from '../creatures/shapes.js';
+import {portShirt} from './workShirts.js';
 import {badgePin,colours} from './headpieces.js';
 
 const blue=0x3263b1,indigo=0x233653,red=0xcb303d;
@@ -127,13 +128,18 @@ function apron(m,s,palette){
 function satchel(m,d,h,c,kit){
   m.group(...polar(1.296*d,h,.018),1.29*d,()=>{
     surface(m,finish.leather,()=>{
+      if(m.coarse){
+        m.box(0,0,.061,.197,.162,.103,leather);
+        m.box(0,.041,.106,.201,.073,.021,c);
+        return;
+      }
       m.block(0,0,.052,.198,.176,.105,0x532c2b,.023);
       m.block(0,-.01,.073,.192,.146,.089,leather,.021);
       m.block(0,.036,.116,.205,.083,.027,c,.017);
       m.block(0,-.012,.123,.052,.076,.021,0x533028,.017);
       bead(m,0,-.023,.139,.014,gold);
     });
-    if(kit)for(const i of [-1,0,1])m.group(i*.052,.087,.05,0,()=>{
+    if(kit&&!m.coarse)for(const i of [-1,0,1])m.group(i*.052,.087,.05,0,()=>{
       m.frustum(0,.046,0,.013,.014,.133,i?brass:red,6);
       m.frustum(0,.117,0,.02,.016,.071,i?gold:steel,6);
     },1,0,-.16*i);
@@ -144,16 +150,41 @@ function harness(m,colour,dir=1) {
   sheet(m,strap,29,4,colour);
   for(const t of [.063,.937])piping(m,u=>strap(u,t),29,.005,shade(colour,1.38),5);
 }
+// The pads sit over the sleeve. The lower plate and rolled edge show
+// at the back as the wearer leans into a thrust.
+function shoulder(m,s,d,line,plated){
+  const blade=s.trade==='blade',spear=s.trade==='spear';
+  const low=blade?leather:shade(s.cloth,.679);
+  const {trim}=s;
+  const n=m.coarse?10:17;
+  if(!m.coarse)m.lathe([[-.097,.135,.163,low],[-.084,.165,.189,low],
+    [-.077,.171,.193,line],[-.071,.172,.191,brass],[-.064,.174,.188,plated],
+    [-.026,.169,.172,low]],n,true);
+  const curve=(u,v,bias=0)=>{
+    const a=tau*u,x=Math.sin(a),z=Math.cos(a),h=v*1.544;
+    const bulge=Math.sin(h*2),rib=.012*Math.cos(8*a)*bulge*(spear?1:.41);
+    const r=.193*Math.cos(h)+bias+rib;
+    return [x*r,-.047-.036*d*x*(1-v)+.149*Math.sin(h),z*r*(blade?.981:1.052)];
+  };
+  sheet(m,curve,n,m.coarse?5:9,(u,v)=>shade(trim,.767+.273*v+.123*Math.cos(4*tau*u)*Math.sin(v*Math.PI)));
+  piping(m,u=>curve(u,0),n,.011,line,5);
+  if(m.coarse)return;
+  piping(m,u=>curve(u,.139,.002),n,.005,shade(line,1.202),5);
+  for(let j=-1;j<=4;j++)bead(m,...curve(.081*d*j,.238,.003),.012,j%2===0?gleam:gold);
+  if(!blade)for(const u of [.125,.375])piping(m,v=>curve(d*u,.145+v*.71,.003),10,.006,line,5);
+}
 function armour(m,s){
   const field=s.id.includes('village_'),boat=s.trade==='hook',blade=s.trade==='blade';
   const {trim,cloth}=s;
-  const [,jewel,bright]=colours(s);
+  const [,jewel]=colours(s);
   const plated=shade(cloth,.793);
   const line=field?0xd1904e:gold;
-  for(let i=0;i<14;i++){
-    const a=i*tau/14;
+  const lames=m.coarse?10:14;
+  for(let i=0;i<lames;i++){
+    const a=i*tau/lames;
     m.group(...polar(a,.312,.014),a,()=>{
       const left=blade&&i%2===0;
+      if(m.coarse)return m.lathe([[-.078,.113,.021,line],[-.044,.127,.026,plated],[.072,.115,.024,left?trim:cloth]],7,true);
       m.lathe([[-.08,.071,.02,ink],[-.067,.091,.028,line],[-.047,.092,.028,plated],
         [.039,.086,.033,left?trim:cloth],[.073,.086,.028,plated]],10,true);
       if(!m.coarse)bead(m,0,-.028,.029,.013,line);
@@ -161,15 +192,29 @@ function armour(m,s){
   }
   waistband(m,.423,.113,ink,.029);
   waistband(m,.489,.041,trim,.024);
-  harness(m,boat?leather:trim,-1);
+  const colour=boat?leather:trim;
+  surface(m,finish.leather,()=>{
+    harness(m,colour,-1);
+    if(m.coarse)return;
+    // Set the webbing slider square to the diagonal strap.
+    m.group(...polar(-.317,.623,.034),-.317,()=>{
+      m.block(0,0,0,.085,.084,.022,brass,.007);
+      m.block(0,0,.012,.069,.064,.018,gleam,.007);
+      m.block(.007,-.002,.022,.06,.054,.011,shade(colour,.635),.005);
+      m.rod(-.037,0,.03,.014,0,.03,.008,gold,6);
+    },1,0,-.353);
+    for(let j=1;j<=4;j++){
+      const a=.116*j;
+      m.group(...polar(a,.578-.144*Math.sin(a),.028),a,()=>{
+        m.ellipsoid(0,0,0,.01,.01,.004,shade(colour,.48),7,4);
+      });
+    }
+  });
   m.group(0,.423,.391,0,()=>badgePin(m,s,.079));
   satchel(m,blade?-1:1,.394,shade(trim,.63),false);
   for(const d of sides){
-    m.group(.31*d,.696,.01,0,()=>surface(m,field?finish.leather:finish.metal,()=>{
-      m.lathe([[-.06,.149,.166,plated],[-.042,.166,.172,line],[-.028,.169,.173,trim],
-        [.026,.156,.153,trim],[.061,.122,.119,shade(trim,1.146)],[.084,.068,.073,trim],[.093,0,0]],16,true);
-      if(!m.coarse)bead(m,0,-.018,.169,.017,bright);
-    }),1,0,-d*.268);
+    m.group(.352*d,.722,.01,0,()=>surface(m,field?finish.leather:finish.metal,
+      ()=>shoulder(m,s,d,line,plated)),1,0,-d*.268);
   }
   m.group(0,.626,-.369,Math.PI,()=>badgePin(m,s,field?.084:.103));
   if(!blade)m.group(.154,.674,.339,.37,()=>badgePin(m,s,.056));
@@ -180,6 +225,14 @@ function armour(m,s){
     m.curve([[-.36,.344,-.271,.041,brass],[-.151,.506,-.385,.052,plated],
       [.143,.72,-.368,.053],[.36,.823,-.264,.046]],8);
     m.rod(.328,.813,-.278,.39,.851,-.261,.061,line,8);
+    if(!m.coarse){
+      m.rod(.382,.844,-.263,.398,.857,-.258,.052,brass,10);
+      m.rod(.396,.857,-.258,.401,.861,-.257,.035,ink,10);
+      const binding=(x,y,z)=>m.rod(x-.027,y-.019,z-.01,x,y,z,.057,leather,10);
+      for(let j=0;j<6;j++)binding(.317-.032*j,.803-.022*j,-.287-.015*j);
+      m.curve([[-.336,.366,-.318,.005,line],[-.146,.51,-.438,.008],
+        [.121,.705,-.427,.007],[.29,.792,-.337,.007]],5);
+    }
   }
 }
 
@@ -188,6 +241,11 @@ export function portDress(m,s) {
   const village=id.startsWith('village_'),watch=id.startsWith('watch_');
   const trade=k==='ingot'||k==='parcel'||k==='beam';
   if(watch)return armour(m,s);
+  portShirt(m,s,polar);
+  if(k==='buns'||k==='mee'){
+    skirt(m,.123,.369,c,-.004,k==='buns'?0xffdad5:trim);
+    if(!m.coarse)blossoms(m,0xf9c3c2,pearl,.138,.252,17);
+  }
   if(aprons[id])apron(m,s,aprons[id]);
   if(village||trade||k==='cable'){
     const smith=k==='ingot'||id.endsWith('_mechanic'),tools=k==='cable'||k==='beam'||smith;

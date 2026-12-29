@@ -296,6 +296,11 @@ function grip(m,p,motion) {
     inclin+=(target[4]-inclin)*amount;
     roll+=(target[5]-roll)*amount;
   }
+  if(id==='carpark_attendant'&&!recovery){
+    const offer=ease(k,.17,.901);
+    wrist[0]=Math.max(wrist[0],-.464+.261*offer);
+    wrist[2]=Math.max(wrist[2],.282+.258*offer);
+  }
   // Carry the device from the outside corner. The other hand meets
   // its opposite edge in the same rotated local coordinates.
   const laptop=id==='startup_founder';
@@ -360,9 +365,14 @@ function grip(m,p,motion) {
   if(showing)hand=[.435-(motion==='decree'?-.086:.134)*k,.458+(motion==='decree'?.413:.138)*k+.116*r,.241+.368*k];
   if(speaking)hand=[.415-.311*k,.578+.203*k,.298+.177*k];
   if(id==='property_agent'&&motion==='call')hand=[.487-.124*k,.581+.314*k,.283-.029*k];
+  let mark;
+  const write=tickets?ease(k,.18,.903):0;
   if(tickets) {
-    const at=touch(.217,.059+recoil*.042,.247);
-    hand=hand.map((v,i)=>v+(at[i]-v)*a);
+    // Keep the nib on the actual rotated form, including when the wrist
+    // tilts at the end of the stroke. Lift it between marks.
+    mark=touch(.015+.048*Math.sin(23*t),.121+.038*Math.sin(14*t),.059+.039*recoil);
+    const rest=touch(.207+.048*Math.sin(23*t),.182+.038*Math.sin(14*t),.202+.039*recoil);
+    hand=hand.map((v,i)=>v+(rest[i]-v)*write);
   }
   if(needle) {
     const seam=motion==='pull'||motion==='rip';
@@ -403,9 +413,15 @@ function grip(m,p,motion) {
     mid[1]-=.179-.078*k;mid[2]+=.129;
     m.curve([[...eye,.007,0xdd5989],[...mid,.007],[...end,.007]],6);
   }
-  if(showing||speaking||tickets||needle){
-    const tip=tickets?.196-2.31*k:showing?.196-.427*k:speaking?.196-.721*k:.196-.147*k;
-    const rotation=needle?.616*k:tickets?.314*k:speaking?.417*k:.081*k;
+  if(tickets){
+    const [x,y,z]=mark.map((v,i)=>(v-hand[i])*write+(1-write)*[-.03,.235,-.063][i]);
+    const tip=Math.atan2(z,y),tilt=Math.atan2(-x,Math.hypot(y,z));
+    m.group(...hand,0,()=>otherTool(m,id),1,tip,tilt);
+    return;
+  }
+  if(showing||speaking||needle){
+    const tip=showing?.196-.427*k:speaking?.196-.721*k:.196-.147*k;
+    const rotation=needle?.616*k:speaking?.417*k:.081*k;
     m.group(...hand,-.222-.141*arc,()=>otherTool(m,id),1,tip,rotation);
     return;
   }
