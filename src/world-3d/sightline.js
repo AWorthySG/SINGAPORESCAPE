@@ -1,5 +1,21 @@
 // Protect both ends of a conversation or a battle. Never relocate a tree,
 // change its interaction area, or move the building being attacked.
+// A resident can finish a walk just in front of the hero as a chapter
+// starts. Use the projected feet and depth at this camera angle. Scale is
+// pixels per tile, so the same clearance works in both orientations.
+function crossesActor(point, size, actor) {
+  if (!actor || point.scale < actor.scale) return false;
+  const span = point.scale * size;
+  return Math.abs(point.x - actor.x) < .47 * (span + actor.scale)
+    && point.y > actor.y - .4 * actor.scale && point.y < actor.y + 1.35 * span;
+}
+
+export function storyBystander(row, speaker, heroPoint, speakerPoint) {
+  const {n, pt, scale} = row;
+  if (n === speaker || n.attackable || n.ally || n.target || n.windup || !n.alive) return false;
+  return crossesActor(pt, scale, heroPoint) || crossesActor(pt, scale, speakerPoint);
+}
+
 function aperture(view,loc,height,radius) {
   if(!loc)return null;
   const {x,z}=loc,y=loc.y+height;
