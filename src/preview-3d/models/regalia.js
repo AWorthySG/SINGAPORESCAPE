@@ -68,6 +68,22 @@ function protection(m,id,[dark,main,edge]) {
         m.rod(x,y,z,x-.024*d,y+.084,z+.021,.011,0xffc15c,6);
       }
     }
+    // Contrasting silk ties thread successive lames in pairs. The
+    // crossing points sit on the outside of the lacquered plate.
+    for(const d of sides)for(let k=0;k<3;k++){
+      const a=d*(.191+k*.313);
+      for(let j=0;j<2;j++){
+        const h=.407+j*.132,rad=j?.477:.453;
+        for(const sign of sides){
+          const line=t=>{
+            const b=a+.098*(t-.5)*sign,r=rad+.031*t+.008*Math.sin(t*Math.PI);
+            return [Math.sin(b)*r,h+t*.13,Math.cos(b)*r*.947];
+          };
+          welting(m,line,5,.0093,sign>0?0xe78e36:0xffd678,5);
+          bead(m,...line(.043),.0131,brass);
+        }
+      }
+    }
     for(const d of sides)for(let k=0;k<3;k++){
       const a=d*(.14+.31*k);
       m.group(.312*Math.sin(a),.278,.33*Math.cos(a),a,()=>{
@@ -83,7 +99,16 @@ function protection(m,id,[dark,main,edge]) {
       piping(m,d,line,0xbdcce1,.019,shadow);
       for(const i of [0,1])piping(m,d,[[.62,.548-i*.131,.028],[.303,.497-i*.131,.04],[0,.462-i*.131,.061]],steel,.011,shadow);
     }
-    studs(m,0,.623,.467,.037,silver,ink);
+    m.group(0,.535,.474,0,()=>{
+      // A forged keel with a locking pin and a steel edge at each side.
+      const rib=(u,v)=>{
+        const w=(u-.5)*2;
+        return [(.042+.048*v)*w,-.136+.258*v,.027-.034*Math.abs(w)-.061*(1-v)**2];
+      };
+      sheet(m,rib,6,7,(u,v)=>u===.5?silver:v===0?ink:tint(steel,1+.416*u));
+      for(const d of [0,1])welting(m,t=>rib(d,t),8,.0078,silver);
+      studs(m,0,.052,.035,.031,silver,ink);
+    });
   } else if(!samurai){
     m.lathe([[.706,.49,.454,dark,0,.045],[.741,.496,.458,glint,0,.049],
       [.762,.486,.451,dark,0,.052],[.779,.473,.422]],24);
@@ -162,23 +187,70 @@ function redCuirass(m,shade,cloth) {
   }
 }
 
+// An outward breastbone tapers into two swept side plates. The light
+// rolls off the two halves differently as the wearer turns. The stamp
+// sits just under the gorget rather than sharing its flat plane.
+function breastplate(m,id,shade,cloth,edge) {
+  const knight=id==='knight',arena=id==='gladiator';
+  for(const d of sides) {
+    const panel=(u,v,lift=0)=>{
+      const a=d*(1.386*u+.018*v);
+      const y=.378+.069*u+v*(.282+.066*u)+.082*u*u;
+      const ridge=.049*Math.exp(-6.68*u);
+      const bow=Math.sin(Math.PI*u)*Math.sin(Math.PI*v);
+      return follow(a,y,ridge+.01+.039*bow-.028*u**7+lift);
+    };
+    sheet(m,panel,17,10,(u,v)=>u===0||v===1?shade:
+      tint(cloth,.879+.244*v+.097*Math.sin(u*8.4)),d<0);
+    const score=(t,k=0)=>{
+      const h=arena?1.02:knight?.78:.604;
+      const v=.153+(h-.414)*t+.091*Math.sin(3.14*t);
+      return panel(.131+.694*t,v+k,.007);
+    };
+    welting(m,t=>score(t),14,.011,shade,6);
+    welting(m,t=>score(t,.044),14,.0068,edge,5);
+    if(!m.coarse)for(let j=0;j<3;j++){
+      const plume=(t,s)=>{
+        const u=.183+.099*j+t*(.278-.045*j);
+        return panel(u,.365+.097*j+.152*t+.092*s*Math.sin(.94*Math.PI*t),.008);
+      };
+      if(knight)sheet(m,plume,7,3,(u,v)=>v<.49?edge:gleam,d<0);
+      else if(arena){
+        const [x,y,z]=panel(.227+.193*j,.257+.149*j,.017);
+        m.ellipsoid(x,y,z,.022,.022,.016,gold,7,5);
+      }else welting(m,t=>plume(t,.41),8,.008,silver,5);
+    }
+  }
+}
 function cuirass(m,id,[shade,cloth,edge]) {
   if(id==='swordsman')return redCuirass(m,shade,cloth);
   const knight=id==='knight',arena=id==='gladiator';
   const trim=arena?gold:edge;
   if(!m.coarse)faulds(m,cloth,shade,trim);
+  breastplate(m,id,shade,cloth,trim);
   for(const d of sides){
     piping(m,d,[[1.11,.784,.014],[.867,.752,.017],[.597,.693,.022],[.27,.632,.031],[0,.598,.047]],trim,.021,shade);
-    if(knight||arena)piping(m,d,[[1.018,.401,.015],[.692,.43,.021],[.402,.482,.024],[.154,.549,.045]],trim,.017,shade);
+    if(knight||arena)piping(m,d,[[1.018,.41,.017],[.692,.429,.029],[.402,.451,.037],[.154,.476,.055]],trim,.009,shade);
     if(!arena&&m.coarse)piping(m,d,[[1.11,.318,.032],[.719,.303,.04],[.362,.264,.063],[0,.227,.091]],trim,.013,shade);
   }
   if(knight)m.group(0,.573,.476,0,()=>escutcheon(m,0x094e9d,gold));
   if(arena){
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5;
+      m.group(0,.586,.472,0,()=>m.ellipsoid(0,.103,0,.019,.046,.011,i%2?gold:gleam,8,5),1,0,a);
+    }
     studs(m,0,.586,.478,.096,0xef9828,brass);
     studs(m,0,.591,.501,.066,gold,brass);
     bead(m,-.024,.617,.537,.016,gleam);
   }
-  if(id==='lancer')for(const y of [.448,.588])studs(m,0,y,y>.5?.449:.415,.036,gold,shade);
+  if(id==='lancer') {
+    const ridge=(t,s)=>[.068*s*Math.sin(t*Math.PI),.409+t*.259,.451+t*.043-.046*Math.abs(s)];
+    for(const d of sides){
+      sheet(m,(t,s)=>ridge(t,d*s),10,2,d===1?silver:steel,d>0);
+      welting(m,t=>ridge(t,d),10,.008,shade,5);
+    }
+    studs(m,0,.581,.485,.035,gold,shade);
+  }
 }
 function stitch(m,id,[shade,main,edge]) {
   const pirate=id==='corsair',west=id==='pistoler',trade=id==='merchant';

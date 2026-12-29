@@ -220,13 +220,24 @@ function cheek(m,d,p,jaw=false){
 }
 function point(m,x,y,z,p,scale=1){
   m.group(x,y,z,0,()=>{
-    m.frustum(0,0,0,.059,.125,.139,p.shadow,6);
-    m.frustum(0,.215,0,.125,0,.291,p.shine,6);
-    for(const d of sides){
-      m.tri([0,.066,.114*d],[.058,.079,.081*d],[0,.361,0],p.c);
-      m.tri([0,.066,.114*d],[0,.361,0],[-.058,.079,.081*d],p.c);
-      inlay(m,0,.051,.11*d,.047,p);
+    m.lathe([[-.124,.046,.046,p.shadow],[-.092,.064,.064,p.c],[-.065,.058,.058,p.edge],
+      [-.034,.069,.069,honed(p)],[-.019,.061,.061,p.shadow],[.047,.039,.039,p.shine]],12,true);
+    // A leaf point with a central ridge, sharpened side bevels and a
+    // real socket at the end of the shaft. Keep the reach used by edge().
+    const path=[[0,.049,.041],[.066,.129,.048],[.093,.127,.045],[.192,.085,.036],
+      [.312,.028,.016],[.361,.001,.001]];
+    for(const d of sides)for(const s of sides){
+      const point=(i,k)=>{
+        const [y,w,r]=path[i];
+        return [d*r*(1-k)**.762,y,s*k*w];
+      };
+      for(let i=0;i<path.length-1;i++)for(const [lo,hi,hue] of [[0,.184,honed(p,.31)],
+        [.184,.764,d===s?p.c:tint(p.c,1.176)],[.764,1,honed(p,.826)]]){
+        const a=point(i,lo),b=point(i+1,lo),c=point(i+1,hi),e=point(i,hi);
+        if(s===d)m.quad(a,b,c,e,hue);else m.quad(e,c,b,a,hue);
+      }
     }
+    for(const d of sides)m.group(d*.046,.066,0,d*Math.PI/2,()=>inlay(m,0,0,0,.042,p));
   },scale);
 }
 function hafted(m,id,p){

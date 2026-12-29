@@ -16,7 +16,7 @@ export function faceGuard(m,id) {
     return [s*r,1.243+c*.082+v*(.133+arch),c*(r*.942+.014-.012*v)];
   };
   const strip=(a,b,lo,hi,k,hue,div=2)=>
-    sheet(m,(u,v)=>point(a+(b-a)*u,lo+(hi-lo)*v,k),div,2,hue);
+    sheet(m,(u,v)=>point(a+(b-a)*u,lo+(hi-lo)*v,k),div,2,hue,a>b);
   surface(m,finish.matte,()=>strip(-span,span,.132,.88,-.041,0x141322,32));
   for(const [a,b,c] of [[0,.05,shadow],[.05,.112,edge],[.112,.192,plate],
     [.823,.904,plate],[.904,.957,edge],[.957,1,shadow]]){
@@ -32,7 +32,13 @@ export function faceGuard(m,id) {
       const nodes=rows.map((t,i)=>point(mid+sign*spanAt[i],t));
       for(let i=0;i<rows.length-1;i++){
         const r=mid+sign*gap*.5,p=nodes[i],q=nodes[i+1];
-        m.quad(p,point(r,rows[i]),point(r,rows[i+1]),q,plate);
+        const flared=(u,v)=>{
+          const k=i+v;
+          const h=rows[i]+v*(rows[i+1]-rows[i]);
+          const a=mid+sign*(spanAt[i]+v*(spanAt[i+1]-spanAt[i]));
+          return point(a+u*(r-a),h,.009*Math.cos(Math.PI*u/2)*Math.sin(.6283*k));
+        };
+        sheet(m,flared,2,1,(u,v)=>tint(plate,.941+.119*u+.026*v),sign<0);
         const inner=(k,offset)=>point(mid+sign*spanAt[k]*.84,rows[k]+offset,-.031);
         m.quad(p,q,inner(i+1,-.006),inner(i,.006),sign<0?shadow:0x46566c);
       }
@@ -73,8 +79,17 @@ export function earGuard(m,sign,shell,rim,shadow,samurai) {
     return [Math.sin(a)*w,.904+.41*v+.065*(u-.49)**2+.021*Math.cos(u*6.28)*(1-v),
       Math.cos(a)*w*.928];
   };
-  sheet(m,(u,v)=>form(u,v,-.024),8,5,leather);
-  sheet(m,form,9,8,(u,v)=>u===0||u===1||v<.125?shadow:shell);
+  sheet(m,(u,v)=>form(u,v,-.024),8,5,leather,sign>0);
+  sheet(m,form,9,8,(u,v)=>u===0||u===1||v<.125?shadow:shell,sign<0);
+  if(!samurai){
+    // Fold a reinforcement into the cheek piece. A recessed bed and
+    // polished rib keep the fluting legible when seen behind the visor.
+    const flute=(t,w)=>form(.492+.31*(w*2-1)*Math.sin(t*Math.PI),
+      .197+.606*t,.005+.017*Math.sin(w*Math.PI)*Math.sin(t*Math.PI));
+    sheet(m,flute,10,6,(t,w)=>w===0||w===1?shadow:tint(shell,.85+.198*w),sign>0);
+    piping(m,t=>flute(t,.5),10,.0067,rim,5);
+    for(const w of [0,1])piping(m,t=>flute(t,w),10,.0049,shadow,5);
+  }
   for(const u of [0,1]){
     sheet(m,(a,v)=>form(u,v,(a-1)*.026),1,6,shadow);
     piping(m,v=>form(u,v,.003),8,.007,rim);
@@ -84,8 +99,11 @@ export function earGuard(m,sign,shell,rim,shadow,samurai) {
     m.ellipsoid(...form(u,v,.004),.014,.014,.014,gold,7,4);
   if(samurai)for(let i=0;i<3;i++){
     const f=(u,v)=>form(u,i*.263+v*.251,.022-.018*v);
-    sheet(m,f,8,2,0x9d1629);
+    sheet(m,f,8,2,0x9d1629,sign<0);
     piping(m,t=>f(t,0),8,.012,brass);
+    for(const u of [.22,.75])for(const d of sides){
+      piping(m,t=>form(u+d*(t-.5)*.153,i*.263+.085+.254*t,.031+.006*Math.sin(t*Math.PI)),4,.0086,d<0?gold:0xe17138,5);
+    }
   }
 }
 

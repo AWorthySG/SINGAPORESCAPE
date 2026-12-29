@@ -12,16 +12,18 @@ function nape(m,id,hat,shade,shell,rim) {
   for (let j=0;j<number;j++) {
     const y=1.286-j*bands;
     const radius=.392+j*(samurai?.029:.034);
-    const point=(i,s)=>{
-      const a=i*.1571, r=radius+s*.048;
+    const point=(i,s,k=0)=>{
+      const a=i*.15708,r=radius+s*.048+.014*Math.sin(s*3.14159)+k;
       return [r*Math.sin(a),y-s*(bands+.011)+.038*(1-Math.cos(a)),-r*.916*Math.cos(a)];
     };
-    const steps=[0,.154,.237,.854,1];
-    const colour=[shade,samurai?0xff7341:rim,shell,shade];
-    for(let i=-10;i<10;i++) for(let k=0;k<4;k++) {
-      const a=steps[k],b=steps[k+1];
-      m.quad(point(i,a),point(i+1,a),point(i+1,b),point(i,b),colour[k]);
-    }
+    sheet(m,(u,v)=>point(20*u-10,v),m.coarse?20:32,6,(u,v)=>{
+      const flank=Math.sin(19*u+.137*j);
+      if(v===0||v===1)return shade;
+      if(v<.29)return samurai?0xff7341:rim;
+      return tint(shell,.854+.133*v+.087*flank);
+    });
+    piping(m,t=>point(t*20-10,.936,.005),m.coarse?18:26,.0091,shade,5);
+    if(samurai||solid)piping(m,t=>point(t*20-10,.813,.007),26,.0058,samurai?0xffb124:rim,5);
     for (const d of sides) for (const u of [2.37,6.53]) {
       const p=point(u*d,.49);
       if (samurai) for(const e of sides) {
