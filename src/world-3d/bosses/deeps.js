@@ -1,3 +1,4 @@
+import {surfaceHunter} from './riverLords.js';
 import {fork,cascade} from './riverFans.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {sail,caudal} from './saltwater.js';
@@ -227,6 +228,7 @@ export function reef(m,p) {
   const {key,t,c,drive,beat,prep}=p;
   const whale=key==='coral_leviathan',lamp=key==='lantern_maw',blue=key==='sunken_sapphire';
   const shark=key==='sentosa_megalodon',sword=key==='todak_king',snake=key==='toman_tyrant';
+  if((sword||snake)&&!p.form?.lair)return surfaceHunter(m,p,sword);
   const green=key==='crown_of_currents',koi=green||key==='arowana_emperor';
   const r=whale?.407:shark?.381:lamp?.336:koi?.274:.248;
   const high=whale?.348:shark?.327:lamp?.303:koi?.276:.258;
