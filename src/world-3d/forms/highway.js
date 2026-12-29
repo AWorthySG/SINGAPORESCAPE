@@ -5,6 +5,40 @@ import {sheet} from '../../preview-3d/modelling.js';
 
 const wine=0xa62c39,red=0xde3b48,brass=0xdc943e,ink=0x33243e,hide=0x683526,umber=0xa35626;
 
+// Stagger the feet and open the weapon shoulder in the resting pose.
+// Local and field fighters carry the same weapon into the same impact,
+// from different guards. Barrel pitch stays independent of the wrist.
+const grips={
+  // torso turn, foot stagger, weapon height, offhand height, wrist roll, pitch
+  bandit:[
+    [-.147,.061,.103,.028,.066,-.29],[.176,-.079,.018,.129,.374,.488],
+    [.231,.044,.113,.033,.081,-.442],[-.296,.137,.036,.148,.651,.233],
+    [.093,-.116,.207,.047,.129,-.214],[-.215,-.062,.063,.199,.297,.39],
+  ],
+  outlaw:[
+    [-.211,.097,.014,.087,0,.122],[.16,-.052,-.035,.124,0,-.347],
+    [.161,-.105,.031,.08,0,-.241],[-.214,.142,.092,.031,0,-.459],
+    [.297,.072,-.016,.157,0,.226],[-.144,-.065,.016,.186,0,.194],
+  ],
+  goblin:[
+    [.048,.029,0,0,.13,0],[-.231,.082,.062,.074,.33,.178],
+    [.314,-.143,.147,.092,.177,-.239],[-.281,.118,.021,-.057,.716,.416],
+    [.116,.096,.107,-.033,.519,.083],[-.149,.149,.162,.063,.104,-.168],
+  ],
+};
+export function grip(p){
+  const {rank,habitat}=p.form||{};
+  const row=grips[p.key]?.[rank];
+  if(!row||!habitat&&!rank)return;
+  const [turn,step,hand,off,roll,pitch]=row;
+  const rest=(1-.831*(p.walk||0))*(1-p.hit);
+  return {turn:(habitat?-turn:turn)*rest,
+    step:(habitat?-step:step)*rest,
+    weapon:habitat?off:hand,other:habitat?hand:off,
+    roll:habitat?(roll*.813+.213):roll,
+    pitch:habitat?-pitch*.876:pitch};
+}
+
 export function mantle(m,p,outlaw){
   const {t,hit,step}=p;
   const {rank=0,habitat,fan=1}=p.form||{};

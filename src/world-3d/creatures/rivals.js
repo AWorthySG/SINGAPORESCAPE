@@ -1,7 +1,7 @@
-import {mantle,hat,hoodSeam,swag} from '../forms/highway.js';
+import {mantle,hat,hoodSeam,swag,grip} from '../forms/highway.js';
 import {buckler,crest,visor} from '../forms/shieldwork.js';
 import {toyol} from '../forms/toyols.js';
-import {mossCover,cobble,boulderFist} from '../forms/pebbles.js';
+import {mossCover,cobble,boulderFist,fists} from '../forms/pebbles.js';
 import {overburden} from '../forms/strata.js';
 import {uniform,helm} from '../forms/uniforms.js';
 import {fittings} from '../forms/hands.js';
@@ -119,21 +119,20 @@ function head(m,p,c){
 function mossStone(m,p){
   const {hit,t,step}=p;
   const granite=0x676272,growth=0x779e38,clay=0x99846d;
-  const {habitat,stage}=p.form||{};
+  const {stage}=p.form||{};
   const height=stage==='young'?.306:stage==='elder'?.341:stage==='celestial'?.518:stage==='dire'?.489:.41;
   const y=height+.028*Math.abs(step)-hit*.061;
   m.group(0,y,0,0,()=>overburden(m,p));
   for(const d of sides){
-    const z=d*.156*step,b=.078+.096*Math.max(0,d*step);
+    const {hand,foot,scale}=fists(p,d);
+    const z=d*.156*step+foot,b=.078+.096*Math.max(0,d*step);
     m.rod(d*.161,y,0,d*.183,b,z,.116,granite,8);
     cobble(m,d*.183,b+.007,z+.048,.143,.101,.163,clay,d);
     if(!m.coarse)for(let j=-1;j<=1;j++)cobble(m,d*.183+.071*j,b-.011,z+.161,.051,.056,.069,granite,j);
     const punch=d===-1?hit:0;
-    const reach=stage==='feral'?.572:stage==='divine'?.52:stage==='young'?.378:.412;
-    const base=habitat?(stage==='dire'?.274:stage==='young'?.207:d>0?.394:.184):.239;
-    const hand=[d*(reach-.112*punch),base+.209*punch+.082*d*step,.18+.389*punch];
-    m.sweep([[d*.251,y+.188,.015,.156,granite],[d*.409,y+.051,.057,.17,clay],[...hand,.111]],7);
-    boulderFist(m,d,hand,granite,clay,punch);
+    const elbow=[hand[0]*.583+d*.18,y+.051+(hand[1]-.239)*.456,.057];
+    m.sweep([[d*.251,y+.188,.015,.156,granite],[...elbow,.156*scale,clay],[...hand,.111*scale]],7);
+    boulderFist(m,d,hand,granite,clay,punch,scale);
     crag(m,d*.353,y+.201,.039,.203,.179,.197,clay,.476*d);
     if(!m.coarse)for(let j=0;j<3;j++)crag(m,d*(.249+.076*j),y+.247,.176-.014*j,
       .056,.067,.053,granite,.302*j);
@@ -165,12 +164,12 @@ export function brute(m,p){
   if(key==='stone_golem')return mossStone(m,p);
   if(key==='toyol')return toyol(m,p);
   const skel=key==='skeleton',imp=key==='imp',guard=key==='goblin';
-  const outlaw=key==='outlaw',bandit=key==='bandit';
+  const outlaw=key==='outlaw',bandit=key==='bandit',gripPose=grip(p);
   const skin=p.art==='wildform_goblin'?0xf97d23:outlaw?pearl:bandit?0xffd88e:imp?0xcc3830:skel?bone:0x88bb36;
   const dress=outlaw?0x453042:bandit?0x9e562b:imp?skin:leather;
   const y=(imp?.406:skel?.522:guard?.451:.448)+.038*Math.abs(step)+.016*Math.sin(t*4)-.031*hit;
   for(const d of sides){
-    const z=d*step*.14+.048+d*.038;
+    const z=d*step*.14+.048+d*(.038+(gripPose?.step??0));
     const h=.079+Math.max(0,d*step*.105);
     m.sweep([[.089*d,y-.033,0,.081,skin],[(guard?.179:.144)*d,.234+.026*d*step,z+(guard?.084:.039),skel?.04:.061],
       [.151*d,h,z,skel?.034:.056]],7);
@@ -198,7 +197,7 @@ export function brute(m,p){
       }
     });
   }
-  m.group(0,y,.071*hit,0,()=>{
+  m.group(0,y,.071*hit,gripPose?.turn??0,()=>{
     if(imp)pinions(m,p);
     else uniform(m,p,dress);
     if(p.art==='wildform_goblin') {
@@ -253,6 +252,12 @@ export function brute(m,p){
         hand[0]+=reach*d;
         hand[1]+=leading?ready*(outlaw?.034:elder?.151:.036):elder?.154:0;
       }
+      if(gripPose){
+        const lift=(leading?gripPose.weapon:gripPose.other)*ready;
+        hand[1]+=lift;
+        elbow[1]+=.539*lift;
+        if(guard&&leading)hand[0]-=.066*ready;
+      }
       m.curve([[d*.148,.128,0,skel?.034:.083,dress],[...elbow,skel?.031:.068,skin],
         [...hand,skel?.026:.049]],8);
       if(bandit||outlaw){
@@ -270,7 +275,8 @@ export function brute(m,p){
       if(hold)m.group(hand[0],hand[1],hand[2]+.064,0,()=>buckler(m,p,skel),(.434+.566*(p.form?.fan??1))*(guard?1.167:1));
       if(leading){
         const angle=outlaw?-.013-.278*draw-(field?([.453,.178,.831,.525,.292,.157][p.form.rank]??.3)*ready:0):imp?.151+draw*1.334-prep*.598:guard?.114+draw*1.457-prep*.563:.386+draw*1.313-prep*.771;
-        m.group(...hand,.157,()=>{weapon(m,key,hit);fittings(m,p);},.431+.569*(p.form?.reach??1),angle,(outlaw?0:guard?.137:.27)*(1-draw));
+        m.group(...hand,.157,()=>{weapon(m,key,hit);fittings(m,p);},.431+.569*(p.form?.reach??1),angle+(gripPose?.pitch??0)*ready,
+          (outlaw?0:gripPose?.roll??(guard?.137:.27))*(1-draw));
       }
     }
     m.group(0,(skel?.453:imp?.347:guard?.371:.383)-.057*hit,(imp?.147:.049)+.083*hit,0,()=>head(m,p,skin),guard?.936:bandit?.913:1,.146*hit,.045*step);

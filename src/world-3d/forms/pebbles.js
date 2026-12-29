@@ -89,7 +89,37 @@ export function mossCover(m,x,y,z,scale){
   },scale);
 }
 
-export function boulderFist(m,d,hand,c,k,punch){
+// Width of reach, guard height, advance, knuckle size and step.
+// A planted fist carries weight. A raised one opens a gap to the torso.
+const stances={
+  young:      [.293,.158,.221,.764,.048],
+  wild:       [.467,.296,.309,.951,.081],
+  feral:      [.596,.212,.151,1.267,.144],
+  elder:      [.394,.166,.304,1.118,.038],
+  dire:       [.451,.352,.28,1.34,.098],
+  mythic:     [.552,.264,.164,1.153,.026],
+  primordial: [.463,.206,.284,1.286,.114],
+  eternal:    [.417,.453,.304,.917,.047],
+  celestial:  [.58,.376,.196,1.27,.099],
+  divine:     [.454,.484,.24,1.418,.148],
+};
+const pebble=[.412,.239,.18,1,0];
+export function fists(p,d){
+  const {stage,habitat,rank}=p.form||{};
+  const [width,lift,dz,size,step]=stances[stage]||pebble;
+  const strike=d<0?p.hit:0;
+  const clasp=stage==='young'||stage==='elder'||stage==='primordial';
+  const raised=habitat&&(rank===1||rank===6||rank===7?d<0:d>0);
+  const w=habitat?clasp?.183:.093:0;
+  const y=habitat?raised?(clasp?.299:.202):-.057:0;
+  const k=size*(habitat?(raised?.862:1.174):1);
+  const hand=[d*((width+w)*(1-strike)+.312*strike),
+    Math.max(.184*k,(lift+y)*(1-strike)+.464*strike+.072*d*p.step),
+    (dz+(habitat?raised?.091:-.084:0))*(1-strike)+.636*strike];
+  const foot=d*step*(habitat?-1:1)*(1-(p.walk||0))*(1-.642*p.hit);
+  return {hand,foot,scale:k};
+}
+export function boulderFist(m,d,hand,c,k,punch,scale=1){
   m.group(...hand,-d*(.271-.473*punch),()=>{
     crag(m,0,0,0,.171,.154,.158,c,.263*d);
     for(let i=-1;i<=1;i++){
@@ -100,5 +130,5 @@ export function boulderFist(m,d,hand,c,k,punch){
     cobble(m,-d*.124,.026,.032,.077,.097,.081,c,d);
     if(!m.coarse)m.curve([[-.093,.097,.071,.003,dark],[-.026,.077,.151,.01,shade(k,.625)],
       [.056,.071,.133,.004,c]],5);
-  },1,.427-.787*punch,-.154*d);
+  },scale,.427-.787*punch,-.154*d);
 }

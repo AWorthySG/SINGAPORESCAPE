@@ -213,6 +213,18 @@ function longcoat(m,p,style,c,sash){
   });
 }
 
+const guards={
+  '':[.213,.27,.52,.041],
+  young:[-.233,.091,.26,.108],
+  wild:[.389,.632,.982,.134],
+  feral:[-.157,.048,1.173,.064],
+  elder:[.296,.361,.229,.174],
+  mythic:[-.211,.069,.428,.061],
+  primordial:[.219,.682,.799,.082],
+  eternal:[.339,.321,1.096,.031],
+  celestial:[-.179,.433,.367,.069],
+  divine:[.416,.133,.99,.181],
+};
 export function crew(m,p){
   const {hit,step}=p,{stage,habitat,rank}=p.form;
   const style=patterns[stage||''];
@@ -223,7 +235,9 @@ export function crew(m,p){
     const knee=[d*.164,.223+Math.max(0,d*step)*.061,.047+.131*d*step+.109*hit];
     boots(m,p,y,d,knee,d===hand&&(habitat||rank===4));
   }
-  const twist=hand*(.214-.434*hit)-.081*step;
+  const [guard,tilt,roll,raise]=guards[stage||''];
+  const rest=(1-hit)*(1-.45*(p.walk||0));
+  const twist=hand*((habitat?guard:-guard)*rest-.22*hit)-.081*step;
   m.group(0,y,.112*hit,twist,()=>{
     longcoat(m,p,style,c,sash);
     m.group(0,.402,.032,-twist*.692,()=>crewHead(m,p,style,c,sash),
@@ -233,7 +247,9 @@ export function crew(m,p){
       const salute=rank===11&&habitat&&sword?1-hit:0;
       const wrist=sword?[d*(.342-.139*hit+.061*salute),.032-.074*step-.06*hit+.146*salute,.233+.323*hit]:
         [d*(.344+.076*hit),-.081+.064*step,.154-.146*hit];
-      const elbow=[.293*d,-.013,.029+(sword?.207:0)*hit];
+      const lift=(sword?raise:habitat?.163-raise:.03)*rest;
+      wrist[1]+=lift;
+      const elbow=[.293*d,-.013+.461*lift,.029+(sword?.207:0)*hit];
       m.curve([[.161*d,.119,.001,.091,c],[.236*d,.082,0,.099,c],[...elbow,.074,c],
         [...wrist,.055,bone]],8);
       const cuff=elbow.map((e,k)=>e*.379+wrist[k]*.621);
@@ -243,7 +259,7 @@ export function crew(m,p){
         closedHand(m,d,bone,pearl);
         if(sword)undyed(m,()=>surface(m,finish.metal,()=>cutlass(m,style,p)));
         else spoils(m,p);
-      },sword?.898:.783,sword?.326+hit*1.096:.095,sword?-d*((habitat?.797:.642)-.527*hit-.412*salute):.224*d);
+      },sword?.898:.783,sword?.326+hit*1.096+(tilt-.326)*rest:.095,sword?-d*(.269*hit+(habitat?roll:.204+.659*roll)*(1-hit)-.297*salute):.224*d);
     }
   },1,.184*hit-.051);
 }
