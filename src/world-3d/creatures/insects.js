@@ -28,7 +28,11 @@ export function moth(m,p) {
   const fast=stock.endsWith('darter'),flame=stock==='emberwing_darter';
   const stripe=fast?flame?0xffcc51:0x682336:/ember|birdwing|needle/.test(stock)?gold:pearl;
   const h=(fast?.607:.667)+.088*Math.sin(t*6.46)-hit*.203;
-  const power=Math.sin(t*(fast?29:14))*(fast?.39:.79);
+  const power=Math.sin(t*(fast?29:14))*(fast?.414:.634);
+  const fore=stock==='kaya_moth'?.324:stock==='pineveil_moth'?.589:stock==='needlewing_moth'?.281:
+    stock==='domelight_moth'?.366:stock==='ribbon_silk_moth'?.572:stock==='cloudspinner'?.673:.489;
+  const lower=stock==='kaya_moth'?.628:stock==='pineveil_moth'?.27:stock==='needlewing_moth'?.194:
+    stock==='domelight_moth'?.42:stock==='ribbon_silk_moth'?.334:stock==='cloudspinner'?.476:.431;
   const body=flame?0xdb5222:fast?0xbb393e:shade(c,.734);
   m.group(0,h,.169*hit,0,()=>{
     const len=fast?(flame?.512:.618):.32;
@@ -44,6 +48,11 @@ export function moth(m,p) {
     for(const d of sides){
       if(fast){
         for(let i=1;i<=5;i++)rosette(m,skin,-len*(.23+.12*i),d*.83,.013,.59,stripe);
+        if(flame||habitat){
+          const u=habitat?.171:.112;
+          vaneTip(m,[0,-.098,-len*.759],[d*u*.735,-.056,-len*.941],
+            [d*u,-.017,-len-.134],[.027,.029,0],stripe,body);
+        }
         m.sweep([[d*.009,-.119,-len,.014,body],[d*.026,-.101,-len-.061*reach,.001,stripe]],5);
       }else{
         ruff(m,.078*d,.044,.032,d*1.099,.102,.071,.152*s,stripe,pearl,5);
@@ -82,13 +91,17 @@ export function moth(m,p) {
       m.group(.056*d,.066,.029,0,()=>{
         for(const j of sides){
           const long=fast?(j>0?.29:.267):j>0?.33:.277;
-          const roll=fast?.212:j>0?.476:.425;
+          const roll=fast?(flame?.357:.159):j>0?fore:lower;
           const lift=j>0?.048:-.052;
           m.group(0,lift,-.018,-d*.171,()=>{
             m.group(d*long*.792,0,0,0,()=>wingPrint(m,p,d,j,long,fast?.072:.17,fast));
           },1,0,j*d*roll);
         }
-      },1,fast?-1.24:-.389,d*((fast?.087:.194)+power));
+      },1,fast?(flame?-.971:-1.232):-.421,d*((fast?flame?.219:.049:habitat?.077:.197)+power));
+    }
+    if(!fast&&!stock.includes('ore_butterfly')){
+      m.curve([[0,.04,.245,.012,dark],[0,-.043,.299,.01],[.018,-.109,.265,.008],
+        [.039,-.091,.208,.006],[.047,-.049,.236,.004],[.04,-.072,.267,.001]],5);
     }
     if(habitat==='pale'&&!fast)ruff(m,0,.053,.208,0,.3,.066,.085,pearl,c);
   },1,hit*.727);
@@ -98,10 +111,12 @@ export function moth(m,p) {
 function centipede(m,p){
   const {t,c,hit}=p;
   const {rays=3,stage,habitat}=p.form||{};
+  const old=stage==='elder',high=stage==='ancient',curve=habitat?.211:high?.193:old?.151:.114;
   const count=10+Math.min(4,rays-3);
   const pos=i=>{
     const u=i/count;
-    return [.124*Math.sin(u*8.23+t*4.24),.117+(.174+.146*hit)*Math.max(0,1-u*2.57)**2,
+    return [curve*Math.sin(u*(high?6.2:old?9.6:7.7)+t*4.24),
+      .117+((high?.375:old?.221:habitat?.287:.174)+.146*hit)*Math.max(0,1-u*2.117)**2,
       .409-(.952+.063*(count-10))*u+.228*hit*(1-u)];
   };
   for(let i=1;i<=count;i++){
@@ -116,10 +131,11 @@ function centipede(m,p){
         [-.034,.143*r,-.079*r,.118*r,0,shade(c,1.15)],[.024,.137*r,-.073*r,.104*r],
         [.046,.124*r,-.067*r,.091*r,0,k],[f*.931,.091*r,-.063*r,.063*r],[f+.047,0,0,0]],
         c,{n:12,belly:k});
-      if(stage==='ancient'||habitat)for(const d of sides){
+      if(high||habitat)for(const d of sides){
         m.sweep([[d*.072*r,.069*r,0,.032,c],[d*.122*r,.094*r,-.024,.016,k],
-          [d*.15*r,.147*r,-.062,.001,gold]],5,true);
+          [d*(high?.214:.149)*r,(habitat?.182:.147)*r,-.062,.001,gold]],5,true);
       }
+      if(old)plate(m,carapace,-.024,0,.092,1.394,i%2?gold:c,.056);
       if(!m.coarse)for(const d of sides)plate(m,carapace,-.024,1.433*d,.031,.34,shade(gold,.861));
     },1,h);
     for(const d of sides){
@@ -140,6 +156,10 @@ function centipede(m,p){
     face(m,.092,.019,.132,.038,pearl,true);
     for(const d of sides){
       const f=.043*Math.sin(t*6.17+d);
+      if(stage||habitat)for(let j=0;j<(old?2:3);j++){
+        vaneTip(m,[d*.113,.043,-.039],[d*.202,.139-.061*j,-.081],
+          [d*(.26+.064*j),.256-.102*j,-.117],[.024*d,.037,0],j%2?c:gold,shade(c,.689));
+      }
       m.curve([[d*.081,.11,.031,.027,c],[d*.113,.18,.066,.023,gold],
         [d*.221,.241,.097,.019,0xd78336],[d*.292,.239+f,.126,.016,gold],
         [d*.319,.182+f,.153,.004,dark]],6);
@@ -171,6 +191,13 @@ function coil(m,p,jade){
   m.lathe([[.103,0,0,base,-.192],[.173,.127,.243,base,-.184],
     [.326,.189,.318,shade(base,.93),-.154],[.466,.154,.293,base,-.148],
     [.569,.124,.237,base,-.139],[.662,.096,.161,base,-.138],[.673,0,0,base,-.127]],16,true,true);
+  if(jade)for(const d of sides){
+    for(let i=0;i<3;i++){
+      const x=(.052+.047*i)*d;
+      vaneTip(m,[x,.531,-.182],[x*1.372,.714,-.269+i*.047],
+        [d*(.231+.082*i),.896-.099*i,-.296+.094*i],[.064*d,.051,.026],light,base);
+    }
+  }
   m.lathe([[.581,.066,.064,base,-.133],[.669,.113,.117,gold,-.133],
     [.692,.119,.114,shade(gold,.599),-.133],[.709,.055,.058,gold,-.133],
     [.743,.045,.042,light,-.133],[.781,0,0,pearl,-.133]],10,true);
