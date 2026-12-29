@@ -1,3 +1,4 @@
+import {turnout,breathingSet} from './turnout.js';
 import {settle} from './tresses.js';
 import { bib,workCoat } from './workCoats.js';
 import { journey } from './travelDress.js';
@@ -50,12 +51,14 @@ function strap(m,side,c,quiver=false) {
 function pass(m,strap,colour) {
   // The lanyard rests on top of the lapels. A short brass clasp joins
   // both halves just above the tilted card and below the tie knot.
-  for (const d of sides) m.curve([[.156*d,.749,.453,.011,strap],
-    [.122*d,.673,.491,.012],[.073*d,.581,.505,.012],[.008*d,.493,.484,.012]],7);
-  m.group(0,.421,.44,0,()=>{
+  for (const d of sides) m.curve([[.262*d,.76,.384,.013,strap],
+    [.187*d,.667,.474,.013],[.116*d,.548,.522,.014],[.007*d,.464,.503,.013]],8);
+  m.group(0,.4,.457,0,()=>{
     m.block(0,0,0,.176,.128,.023,ink,.011);
     m.block(0,0,.014,.157,.106,.016,pearl,.007);
-    m.block(-.037,.004,.027,.048,.055,.009,colour,.004);
+    m.ellipsoid(-.038,.008,.033,.022,.031,.006,0xffdb9b,10,6);
+    for(const d of sides)bead(m,-.038+d*.009,.012,.04,.0038,ink);
+    m.ellipsoid(-.038,-.014,.038,.023,.012,.004,colour,9,4);
     for (const i of [-1,1])m.box(.034,.007+i*.014,.027,.053,.01,.007,ink);
     m.block(0,.06,.021,.033,.044,.014,gold,.006);
   },1,.311);
@@ -91,18 +94,7 @@ function jacket(m,id,palette) {
     pelt(m);
     for (const d of sides) for (const y of [.37,.489]) m.rod(.096*d,y,.419,-.095*d,y+.112,.419,.019,gold);
   }
-  if (cut==='apron') {
-    for (const d of sides) {
-      m.rod(.244*d,.796,.364,.184*d,.477,.38,.031,detail==='tape'&&d>0?edge:dark);
-      bead(m,d*.181,.608,.409,.025,gold);
-      m.rod(.293*d,.78,-.315,-.182*d,.428,-.386,.028,dark);
-    }
-    bib(m,id,dark);
-    if (detail==='tea') for (const i of [-1,0,1]) bead(m,i*.069,.436,.477,.023,ink);
-    if (detail==='blooms') flower(m,0,.482,.477,.062,gold);
-    if (detail==='scarf') bead(m,.139,.724,.424,.063,0xde1931);
-
-  }
+  if(cut==='apron')bib(m,id,dark);
   if (cut==='zip') {
     m.rod(0,.704,.432,0,.281,.319,.013,pearl,6);
     m.block(0,.666,.457,.048,.091,.026,silver,.012);
@@ -125,13 +117,7 @@ function jacket(m,id,palette) {
     if (detail==='pass') pass(m,dark,main);
   }
   if (cut==='reflector') {
-    for (const y of [.407,.632]) m.frustum(0,y,0,y>.5?.47:.424,y>.5?.479:.443,.068,edge,20);
-    m.block(0,.542,.445,.092,.364,.037,dark,.015);
-    if (id==='firefighter') for (const d of sides) {
-      m.frustum(.127*d,.624,-.437,.115,.108,.513,0xf3ca37,12);
-      m.frustum(.127*d,.639,-.437,.122,.122,.081,ink,12);
-    }
-    if (detail==='ticket') for (let i=0;i<3;i++) bead(m,0,.441+.103*i,.474,.021,gold);
+    turnout(m,id,dark,main,edge);
   }
   workCoat(m,id,palette);
   journey(m,id);
@@ -238,10 +224,6 @@ export function costume(m,id,time,walk,kit,motion={}) {
     if(kit?.mail&&!look){
       jacketShape(part,kit.mail);
       if(!hidePack)fieldGear(part,id,palette);
-      if(id==='firefighter')for(const d of sides){
-        part.frustum(.127*d,.624,-.437,.115,.108,.513,0xf3ca37,12);
-        part.frustum(.127*d,.639,-.437,.122,.122,.081,ink,12);
-      }
     }else{
       const plate=cut==='cuirass'||cut==='plates';
       surface(part,plate?finish.metal:finish.cloth,()=>jacket(part,id,palette),trimPalette);
@@ -251,6 +233,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
         tailoring(part,id,palette,hidePack);
       }
     }
+    if(id==='firefighter'&&!look&&!hidePack)breathingSet(part);
     if(!kit?.mail||look)drape(part,0,cut==='cuirass'||cut==='plates'?'mail':'hero');
     fitJacket(part);
   },clothLevel);

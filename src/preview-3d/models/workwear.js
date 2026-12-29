@@ -40,10 +40,16 @@ export function safetyShell(m,fire){
   },tailoring);
   if(fire) {
     // Leather front shield with a raised flame and a cloth neck shroud.
-    sheet(m,(u,v)=>{
-      const a=1.344+3.595*u,r=.396+.071*v+.015*Math.cos(a*8);
-      return [r*Math.sin(a),1.318-v*(.413+.044*Math.cos(a)),r*Math.cos(a)];
-    },32,4,(u,v)=>v>.92?trim:0x253448);
+    const shroud=(u,v)=>{
+      const a=1.344+3.595*u;
+      const r=.396+.063*v+(.011+.013*v)*Math.cos(a*13);
+      return [r*Math.sin(a),1.318-v*(.444+.048*Math.cos(a))+.013*v*Math.sin(a*5),
+        r*Math.cos(a)];
+    };
+    sheet(m,shroud,42,8,(u,v)=>v>.89?trim:tint(0x283548,.831+.143*Math.sin(31*u)+.183*v));
+    piping(m,t=>shroud(t,1),42,.013,ink,6);
+    for(const u of [0,1])piping(m,t=>shroud(u,t),9,.017,ink);
+    if(!m.coarse)for(let j=0;j<18;j++)piping(m,t=>shroud((j+.615*t)/18,.942),3,.006,gleam,4);
     m.group(0,1.457,.401,0,()=>{
       const shield=[[0,-.113],[.104,-.067],[.126,.059],[.067,.088],[0,.131],[-.067,.088],[-.126,.059],[-.104,-.067]];
       for(let i=0;i<8;i++){
@@ -64,8 +70,15 @@ export function safetyShell(m,fire){
     },1,-.161);
   }
   for(const d of sides) {
-    if(fire)m.curve([[.389*d,1.366,.037,.022,ink],[.399*d,1.094,.048,.02,leather],
-      [.382*d,.919,.008,.022,ink],[.305*d,.805,-.093,.012,ink]],7);
+    if(fire){
+      m.curve([[.381*d,1.366,.133,.018,ink],[.412*d,1.143,.117,.023,leather],
+        [.441*d,.958,.12,.022,ink],[.419*d,.885,.084,.021,ink],
+        [.363*d,.796,.032,.018,ink]],8);
+      m.group(.44*d,.977,.123,d*1.235,()=>{
+        m.block(0,0,0,.071,.08,.019,brass,.008);
+        m.block(0,0,.011,.05,.048,.012,ink,.004);
+      });
+    }
     m.rod(.365*d,1.36,.011,.419*d,1.36,.011,.035,steel,9);
     bead(m,.417*d,1.36,.011,.022,pearl);
   }
