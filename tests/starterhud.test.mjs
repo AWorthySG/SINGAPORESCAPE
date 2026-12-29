@@ -14,7 +14,7 @@ test('the first quest gives the fresh class one objective with its real action',
   game.jobClass = 'swordsman';
   const rows = whatNextTrackerRows(ui);
   const html = trackerHTML([...rows, '<div>Bandit bounty</div>'], false, { starter: true });
-  assert.match(html, /Your first quest.*Choose/);
+  assert.match(html, /Your first quest.*Pick a task/);
   assert.doesNotMatch(html, /Bandit bounty|trk-more|trk-fold/);
 });
 

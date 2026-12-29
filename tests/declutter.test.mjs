@@ -416,3 +416,18 @@ test('a tip waits while a region title card or a boss entrance is up (only the b
   g.cine.intro = null;
   assert.equal(nextTip(g), 'move', 'then it shows');
 });
+
+test('story and dialogue put the name on the speaker without changing the interact target', () => {
+  const guide = { alive: true, npcId: 'guide' }, officer = { alive: true, npcId: 'pest_officer' };
+  const g = { hover: { npc: officer }, story: { scene: {}, focusedSpeaker: guide } };
+  assert.equal(npcNameVisible(g, guide), true);
+  assert.equal(npcNameVisible(g, officer), false);
+  assert.equal(npcNameVisible(g, guide, 'off'), false);
+  g.story.focusedSpeaker = null;
+  assert.equal(npcNameVisible(g, officer), false);
+  g.story.scene = null;
+  g.ui = { modal: { kind: 'dialogue', speaker: guide } };
+  assert.equal(npcNameVisible(g, guide), true);
+  g.ui.modal = null;
+  assert.equal(npcNameVisible(g, officer), true);
+});

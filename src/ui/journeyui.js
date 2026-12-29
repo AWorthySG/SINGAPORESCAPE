@@ -20,8 +20,8 @@ export function openFirstJourney(ui) {
   ui.openModal(FIRST_JOURNEY_TITLE, (body) => {
     const choices = j.phase === 'explore' ? FIRST_JOURNEY_PLACES.map((name) => [name, PLACES[name], () => chooseFirstDestination(game, name)])
       : j.phase === 'offer' ? [
-        ['Combat', 'Defeat a rat on the slopes, then bank some loot.', () => chooseFirstJourney(game, 'combat')],
-        ['Gathering', 'Chop a tree and take your first logs to the bank.', () => chooseFirstJourney(game, 'gather')],
+        ['Combat', 'Defeat a rat on the slopes, then bank some loot.', () => chooseFirstJourney(game, 'combat'), 'attack'],
+        ['Gathering', 'Chop a tree and take your first logs to the bank.', () => chooseFirstJourney(game, 'gather'), 'woodcutting'],
       ] : [];
     const hint = document.createElement('p');
     hint.className = 'modal-hint';
@@ -30,13 +30,21 @@ export function openFirstJourney(ui) {
     body.appendChild(hint);
     // Each way to start is a mint row (its name bold, what it means under
     // it); leaving the quest is a plain cream one (hudoverlays.css).
-    for (const [title, detail, choose] of choices) {
+    for (const [title, detail, choose, skill] of choices) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'set-act jr-choice dlg-main';
       const name = document.createElement('b'), line = document.createElement('span');
       name.textContent = title;
       line.textContent = detail;
+      if (skill) {
+        const art = document.createElement('img');
+        art.src = 'assets/icons/skill-' + skill + '.webp';
+        art.alt = '';
+        art.width = art.height = 54;
+        button.classList.add('jr-illustrated');
+        button.appendChild(art);
+      }
       button.append(name, line);
       button.addEventListener('click', () => { ui.closeModal(); choose(); });
       body.appendChild(button);

@@ -56,7 +56,7 @@ function engagedBoss(player, npcs) {
 function nearBoss(n, boss, radius = 7) {
   return Math.max(Math.abs(n.x - boss.x), Math.abs(n.y - boss.y)) <= radius;
 }
-import { compactBystander, labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
+import { inConversation, worldSpeaker, compactBystander, labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { raceBadgeImage } from './raceart.js';
 import { TravelForecast, canPredict, canStreamArt, routeLanding } from './travelForecast.js';
 import { districtArtwork } from '../data/districtVisuals.js';
@@ -3380,7 +3380,8 @@ export class Renderer {
       ctx.restore();
     }
     if (game.aim) this._drawAim(cueContext, ox, oy);
-    if (game.input && game.input.inside) {
+    const speaking = inConversation(game);
+    if (!speaking && game.input && game.input.inside) {
       const tile = game.camera.screenToTile(game.input.mx, game.input.my, game.world?.relief);
       if (game.world.inBounds(tile.x, tile.y)) {
         this._drawHoverTile(tile, ox, oy);
@@ -3389,8 +3390,9 @@ export class Renderer {
     // Briefly emphasise the chosen target, then retain its normal focus ring.
     const selected = game.selectedWorldTarget?.();
     const last = game.actionPulse;
-    const intent = selected || (last && game.playMs - last.at < 460 ? last : null);
-    const hv = intent ? (intent.kind === 'npc' ? { npc: intent.ref } : { obj: intent.ref }) : game.hover;
+    const intent = speaking ? null : selected || (last && game.playMs - last.at < 460 ? last : null);
+    const speaker = speaking && worldSpeaker(game);
+    const hv = speaking ? (speaker ? { npc: speaker } : null) : intent ? (intent.kind === 'npc' ? { npc: intent.ref } : { obj: intent.ref }) : game.hover;
     if (hv && !hv.npc?.siegeBuilding && !hv.obj?.siege?.active) {
       const still = !motionOK(game);
       const emphasis = intent ? Math.max(0, 1 - (game.playMs - intent.at) / 460) : 0;
@@ -3401,7 +3403,7 @@ export class Renderer {
         const c = hv.npc.renderCenter();
         const sc = worldCreatureScale(hv.npc.def);
         cx = c.x - ox; cy = c.y - oy + creatureFoot(hv.npc.def, sc); rx = 11 * sc * pulse;
-        col = hv.npc.attackable ? 'rgba(255,122,90,0.85)' : 'rgba(127,224,208,0.85)';
+        col = speaker ? '#ffd053' : hv.npc.attackable ? 'rgba(255,122,90,0.85)' : 'rgba(127,224,208,0.85)';
       } else if (hv.obj && !hv.obj.depleted && (intent || !GROUND_NODE_RINGS.has(hv.obj.def?.type))) {
         cx = hv.obj.x * TILE + TILE / 2 - ox; cy = hv.obj.y * TILE + TILE * 0.72 - oy - tileLift(game.world?.relief, hv.obj.x, hv.obj.y);
         rx = 12 * pulse; col = 'rgba(255,215,115,0.8)';
@@ -3681,6 +3683,8 @@ export class Renderer {
       layout.reserve(hit.cx, hit.cy, hit.faceW / 2, hit.faceH / 2);
     }
     const mode = labelMode(game);
+    const speaking = inConversation(game);
+    const talker = speaking && worldSpeaker(game);
     // Hit numbers go down first, so the names, bars and tags drawn after them
     // always sit on top and stay readable in a crowded fight.
     this._drawSplats(ox, oy);
@@ -3725,7 +3729,7 @@ export class Renderer {
       const sc = worldCreatureScale(n.def);
       if (c.x - ox < -90 || c.x - ox > vw + 90 || c.y - oy < -90 || c.y - oy > vh + 60 + (boss ? 34 * sc : 0)) continue;
       const yo = creatureBarY(n.def, sc);
-      const focusedTown = smart && !n.attackable && game.hover?.npc === n;
+      const focusedTown = speaking ? talker === n : smart && !n.attackable && game.hover?.npc === n;
       const required = boss || targeted || focusedTown || moral || (named && questNpcIds(game).has(n.npcId));
       count++;
       a.n = n; a.c = c; a.sc = sc; a.yo = yo; a.boss = boss;
@@ -3766,7 +3770,7 @@ export class Renderer {
       this._overheadRow(c.y - oy + 12);
       const ambient = smart && !boss && !targeted && n.target !== game.player;
       let talking = false;
-      if (!incidental && (!named || !required) && n.chatTimer > 0 && n.chatText && (!ambient || ambientBubbles < 2)) {
+      if (!speaking && !incidental && (!named || !required) && n.chatTimer > 0 && n.chatText && (!ambient || ambientBubbles < 2)) {
         const px = c.x - ox, py = c.y - oy + yo - 18.5;
         const bubble = namePill(ctx, n.chatText, 'speech', this._pillRes);
         const hw = bubble.w / 2;

@@ -9,6 +9,7 @@ import { Reflection } from './reflection.js';
 // One presentation of the live Adventure. The 2.5D and 3D views share the
 // engine, combat clock, pointer surface, interface, save and network session.
 import { TILE } from '../config.js';
+import { inConversation, worldSpeaker } from '../render/worldlabels.js';
 import { motionOK } from '../render/juice.js';
 import { Mesh } from '../preview-3d/mesh.js';
 import { Painter, bindMesh } from '../preview-3d/paint.js';
@@ -156,7 +157,8 @@ export class WorldScene {
     this.lamps.begin(this);
     mesh.reset(); figures.reset(); this.locations.clear();
     art.begin(view,now); shadows.begin(game.world); overlay.begin(this); marks.begin(this);
-    this.speaker=game.story?.focusedSpeaker||(game.ui?.modal?.kind==='dialogue'?game.ui.modal.speaker:null);
+    this.conversation=inConversation(game);
+    this.speaker=worldSpeaker(game);
     prepareHero(this,frame,dt);
     characters(this);
     neighbours(this);

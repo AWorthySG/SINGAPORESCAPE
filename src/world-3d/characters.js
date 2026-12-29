@@ -153,7 +153,8 @@ function locals(scene,row) {
   const {n,x,y,z,scale,pt}=row;
   const d=Math.sqrt(row.range2);
   const isTarget=game.player.target===n||game.worldSelection?.ref===n||game.aim?.foe===n;
-  const focused=isTarget||game.hover?.npc===n;
+  const speaking=n===scene.speaker;
+  const focused=scene.conversation?speaking:isTarget||game.hover?.npc===n;
   const boss=!!(n.def.boss||n.worldBoss||n.def.worldBoss);
   const heroAlly=n.ally&&n.follower;
   const active=n.alive&&!n.stunTicks;
@@ -169,7 +170,6 @@ function locals(scene,row) {
   const entry=spawning?spawnPose(1-n.spawnT/350,n._spawnPose??={}):null;
   const show=scale*Math.max(.03,1-dying*dying)*(entry?Math.sqrt(entry.sx*entry.sy):1);
   let yaw=yawOf(n.facing);
-  const speaking=n===scene.speaker;
   const focus=speaking?game.player:n.allyTarget||n.target;
   if (focus&&!walk) {
     const p=position(focus);
@@ -269,12 +269,15 @@ function locals(scene,row) {
   // the screen. Keep urgent labels and the player's explicit All setting.
   const mode=labelMode(game);
   const prominent=mode!=='off'&&(boss||n.champion)&&(d<(boss?16:9)||threat||damaged);
-  const label=focused||quest||prominent||npcNameVisible(game,n,mode)
-    ||mode==='all'||(!enemy&&!heroAlly&&d<3.33&&mode!=='off');
-  const background=compactBystander(game,n,mode);
+  // Smart labels follow the same rules as the painted world. During a
+  // conversation, leave combat warnings visible and quiet the market.
+  const label=scene.conversation?speaking&&mode!=='off':
+    focused||quest||prominent||npcNameVisible(game,n,mode)||mode==='all';
+  const background=!speaking&&(compactBystander(game,n,mode)||
+    mode==='smart'&&enemy&&game.ui?._battleCardFoe===n&&!threat);
   if ((!background&&label)||damaged||threat||n.stunTicks||calling) {
     overlay.actor(top,n,{
-      name:label&&!background?n.name||n.def.name:'',enemy,quest,champion:n.champion,boss,target:isTarget,
+      name:label&&!background?n.name||n.def.name:'',enemy,quest:quest&&!speaking,champion:n.champion,boss,target:focused,
       ratio:enemy&&(focused||damaged||threat||(boss&&!background))?n.hp/n.maxHp:null,
       status:n.stunTicks?'Stunned':calling?'Help!':n.windup?'Winding up':n.raidResident&&n.protectedBy?'Guarded':'',
       priority:focused?11:boss?9:quest?8:n.windup?6:threat?4:2,
@@ -308,7 +311,7 @@ export function characters(scene) {
     row.range2=dx*dx+dz*dz;
     // A small bias lets two passing neighbours finish their strides
     // without repeatedly exchanging the last animated-model slot.
-    row.priority=row.range2-(row.detail&&scene.now-row.last<125?2.62:0)
+    row.priority=row.range2-(n===scene.speaker?96:0)-(row.detail&&scene.now-row.last<125?2.62:0)
       -(n.target===game.player||n.allyTarget?38:0)
       -(n.windup||n.castT>0||n.raidResident&&n.callUntil>game.tickCount?28:0)-(n.def.boss?44:0);
     row.last=scene.now;
