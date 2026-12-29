@@ -56,12 +56,6 @@ function tie(m,c,trim,large=false) {
   }
   bead(m,0,0,.027,.041,c);
 }
-function toolbelt(m,c) {
-  m.lathe([[.362,.416,.371,ink],[.379,.423,.38,c],[.452,.442,.404,ink],[.466,.442,.4]],24);
-  m.block(0,.412,.411,.124,.094,.027,silver,.009);
-  m.box(0,.411,.426,.076,.051,.013,ink);
-}
-
 function badgeReel(m,x,y,col) {
   m.group(x,y,.419,.394,()=>{
     m.rod(0,0,0,0,0,.039,.039,col,10);
@@ -90,7 +84,6 @@ function uniforms(m,id,[shade,main,edge,,cut]) {
   if(id==='tuition_teacher')argyle(m);
   if(['property_agent','middle_manager','wedding_emcee','financial_advisor'].includes(id))
     pinstripes(m,shade,edge,id==='property_agent');
-  if(['policeman','ns_regular','mrt_controller','wildlife_rescuer'].includes(id))toolbelt(m,shade);
   if (id==='staff_nurse') {
     m.group(.207,.559,.423,.458,()=>{
       m.block(0,0,0,.148,.112,.039,shade,.013);

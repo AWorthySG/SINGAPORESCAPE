@@ -1,13 +1,21 @@
+import {finish,surface} from '../surfaces.js';
+import {piping,sheet,tint} from '../modelling.js';
 import {badge,bead,brass,gold,gleam,ink,silver,pearl,sides,tau,stroke} from './figure.js';
 
 function bill(m,c,edge,width=.357) {
-  // A visor with a rolled rim and a dark underside under its peak.
-  const pt=(i,j)=>{
-    const a=i*Math.PI/20,depth=[.076,.291,.29,.276,.078][j],lip=[-.018,-.028,-.009,0,.022][j];
-    return [width*Math.sin(a),1.361+lip-.036*Math.sin(a)**2,.248+depth*Math.cos(a)];
+  // The glossy visor has a rounded lip that curves down at the temples.
+  const peak=(t,v,k=0)=>{
+    const a=(t-.5)*Math.PI,run=Math.cos(a);
+    const z=.242+(.063+.227*v)*run;
+    return [width*Math.sin(a)*(.809+.191*Math.sin(v*2.46)),1.329+.075*run-.042*v-.014*v*v+.009*Math.sin(v*Math.PI)+k,z];
   };
-  for(let i=-10;i<10;i++)for(let j=0;j<4;j++)
-    m.quad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),[ink,ink,edge,c][j]);
+  surface(m,finish.leather,()=>{
+    sheet(m,peak,24,5,(u,v)=>tint(c,.817+.255*v),true);
+    sheet(m,(u,v)=>peak(u,v,-.023),18,3,ink);
+    sheet(m,(u,v)=>peak(u,1,-.024*(1-v)),23,3,c);
+    piping(m,u=>peak(u,1,-.009),24,.011,c);
+    piping(m,u=>peak(u,.864,.004),24,.005,edge,5);
+  });
 }
 export function peakCap(m,id,shade,main,edge) {
   const transit=id==='mrt_controller',police=id==='policeman';
@@ -19,6 +27,15 @@ export function peakCap(m,id,shade,main,edge) {
     [1.42,.433,.391,shell,0,-.063],[1.48,.428,.379,shell,.008,-.075],
     [1.551,.348,.32,shell,.016,-.052],[1.596,.182,.19,shell,.031,-.043],[1.632,0,0]],28,true);
   bill(m,0x26314c,lip,.333);
+  const seam=t=>[.433*Math.sin(t*tau),1.467+.074*Math.max(0,Math.cos(t*tau)),.384*Math.cos(t*tau)+.008];
+  piping(m,seam,38,.009,police?0x304472:shade);
+  for(const d of sides)for(const i of [0,1]){
+    const a=d*(1.838+i*.235);
+    m.group(.425*Math.sin(a),1.442,.387*Math.cos(a)+.009,a,()=>{
+      m.ellipsoid(0,0,.006,.023,.019,.01,shade,10,5);
+      m.ellipsoid(0,0,.014,.014,.012,.006,ink,9,5);
+    });
+  }
   const visor=i=>{
     const a=i*.1112;
     return [.409*Math.sin(a),1.368+.061*Math.cos(a),.383*Math.cos(a)];
@@ -50,25 +67,48 @@ export function peakCap(m,id,shade,main,edge) {
   }
 }
 export function forageCap(m) {
-  m.lathe([[1.266,.347,.294,0x2f3220,0,-.078],[1.306,.373,.344,0x334221,0,-.056],
-    [1.354,.366,.337,0x586324,0,-.054,-.01],[1.366,.429,.39,0x627525,0,-.063,-.046],
-    [1.472,.411,.368,0x778438,0,-.042,-.066],[1.561,.326,.294,0x838f40,0,-.03,-.073],
-    [1.611,.177,.166,0x788037,0,0,-.075],[1.622,0,0]],26,true);
-  for(let i=0;i<23;i++){
-    const a=i*tau/23;
-    m.group(.412*Math.sin(a)-.064,1.441+.073*Math.cos(a),.372*Math.cos(a),a,()=>{
-      const c=i%3===1?0x98782d:i%3===2?0xa5a942:0x394821;
-      m.ellipsoid(0,.013,0,.042,.02,.009,c,7,4);
-      m.ellipsoid(.024,-.006,-.001,.027,.016,.012,c,7,4);
-    },1,0,Math.sin(i*13.488)*.82);
+  // A felt beret hangs to the left. Rotate the crown with the slouch
+  // and keep the narrow bound edge tight around the head.
+  m.lathe([[1.25,.34,.309,ink,0,-.068],[1.268,.378,.347,0x243421,0,-.068],
+    [1.335,.375,.336,0x405121,0,-.061],[1.36,.37,.342,0x344321,0,-.059],
+    [1.414,.358,.331,0x445722,0,-.044],[1.493,.321,.296,0x526820,0,-.034],[1.527,.224,.197,0x526820],[1.545,0,0]],31,true);
+  const angle=t=>t*tau;
+  const brim=t=>[.379*Math.sin(angle(t)),1.272+.067*Math.max(Math.cos(angle(t)),0),.347*Math.cos(angle(t))];
+  piping(m,brim,29,.009,ink);
+  const dome=(t,v)=>{
+    const a=angle(t),x=Math.sin(a),z=Math.cos(a);
+    const s=Math.sin(Math.PI*v),lip=Math.cos(v*.5*Math.PI);
+    const over=Math.max(0,-x);
+    const bias=-.109*(1-lip)-.093*s;
+    const r=lip*(.36+.162*s+.019*Math.sin(9*a-v)*Math.exp(-v*6));
+    const y=1.319+.284*Math.sin(.5*Math.PI*v)+lip*((.069+.036*s)*x+.042*z-.097*over**3*s)+.01*Math.sin(5*a)*s;
+    return [r*x+bias,y,.937*r*z];
+  };
+  sheet(m,dome,42,14,(t,v)=>tint(0x6d812e,.79+.327*v+.061*Math.sin(26*t+6*v)));
+  piping(m,t=>dome(t,.116),37,.008,0x53672b);
+  for(const d of sides){
+    const a=.479+.049*d;
+    const p=dome(a,.245);
+    m.group(...p,a*tau,()=>{
+      m.ellipsoid(0,0,.005,.026,.023,.009,0x30351e,9,4);
+      m.ellipsoid(0,0,.014,.016,.014,.005,ink,9,4);
+    });
   }
-  m.group(.181,1.473,.306,.572,()=>{
-    m.rod(0,0,0,0,0,.029,.084,0x213925,13);
-    m.rod(0,0,.026,0,0,.039,.068,gold,13);
-    m.rod(0,0,.038,0,0,.049,.049,0x31462b,13);
-    badge(m,0,0,.051,.041,pearl,6);
-  });
+  m.group(.182,1.481,.326,.513,()=>{
+    surface(m,finish.metal,()=>{
+      m.rod(0,0,-.018,0,0,.027,.091,0x26331f,19);
+      m.rod(0,0,.026,0,0,.04,.077,gold,19);
+      m.rod(0,0,.039,0,0,.048,.059,0xab5a24,16);
+      m.rod(0,0,.047,0,0,.052,.046,0x354726,13);
+      badge(m,0,0,.053,.045,pearl,6);
+      if(!m.coarse)for(let j=0;j<14;j++)
+        bead(m,.069*Math.sin(tau*j/14),.069*Math.cos(tau*j/14),.039,.009,gleam);
+    });
+  },1,-.161,.05);
+  for(const d of sides)m.curve([[0,1.301,-.339,.013,ink],
+    [d*.043,1.265,-.359,.014],[d*.038,1.186+d*.022,-.376,.011]],7);
 }
+
 export function weave(m,cone) {
   // The straw lattice adheres to the actual convex crown all the way
   // from eaves to tip, including the changing slope at the headband.
