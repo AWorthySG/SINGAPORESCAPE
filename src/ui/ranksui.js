@@ -65,13 +65,14 @@ export function wornIndicators(game, slot) {
   const description = `${quality} quality. ${name} mastery, rank ${rank} of ${MAX_RANK}. Refinement ${stars} of ${MAX_REFINE}. Enchantment lines ${lines} of ${MAX_ENCHANTS}.`
     + (glyphs ? ` ${glyphs} bound glyph${glyphs === 1 ? '' : 's'}.` : '');
   const grade = `<span class="eq-mark eq-mark-quality" aria-hidden="true" style="--grade:${QUALITY[q]?.color || '#68737c'}">${symbols.quality}${quality}</span>`;
-  const tile = grade + '<span class="eq-levels" aria-hidden="true">'
-    + badge('mastery', rank) + badge('refine', stars) + badge('enchant', lines) + '</span>';
+  const levels = (rank ? badge('mastery', rank) : '') + (stars ? badge('refine', stars) : '')
+    + (lines ? badge('enchant', lines) : '');
+  const tile = grade + (levels ? '<span class="eq-levels" aria-hidden="true">' + levels + '</span>' : '');
   const summary = `<span class="eq-progress" role="img" aria-label="${description}">`
     + badge('mastery', `Mastery ${rank}/${MAX_RANK} · ${name}`) + badge('refine', `Refine ${stars}/${MAX_REFINE}`)
     + badge('enchant', `Enchants ${lines}/${MAX_ENCHANTS}`)
     + (glyphs ? `<span class="eq-mark eq-bound">Glyphs ${glyphs}</span>` : '') + '</span>';
-  return { copy, q, description, grade, tile, summary };
+  return { copy, q, description, grade, tile, summary, upgraded: !!levels };
 }
 
 /** "rank 3 of 8, +45%" style facts for a mastery rank index. */

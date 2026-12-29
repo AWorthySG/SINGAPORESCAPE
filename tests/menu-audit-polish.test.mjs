@@ -187,3 +187,18 @@ test('materials open their sources from the Bag and offer sources alongside bank
   });
   assert.deepEqual(menus, [['Withdraw all', 'Where to get']]);
 });
+
+test('the opening Journal gives the first task its own action before the queue', () => {
+  const game = new Game();
+  game.jobClass = 'swordsman';
+  game.firstJourney = { phase: 'offer' };
+  const questPanel = { querySelector: () => null, querySelectorAll: () => [] };
+  const ui = { game, el: { questPanel }, _panelHidden: () => false, _filterPanelList() {} };
+  UI.prototype.renderQuestPanel.call(ui);
+  const html = questPanel.innerHTML;
+  assert.match(html, /<details class="journal-browse">/);
+  assert.match(html, /status counts include one raid/);
+  assert.match(html, /wn-journey[\s\S]*?>Pick a task<\/button>/);
+  assert.ok(html.indexOf('>Pick a task<') < html.indexOf('class="journal-plan"'));
+  assert.doesNotMatch(html, /data-wn-journey>Options/);
+});

@@ -1,0 +1,184 @@
+/* Share the compact skill view across both cameras and input types. */
+/* Show just the progress that changes. Details brings back descriptions,
+   passive bonuses and the golden-hour schedule on every skill. */
+#game-root :is(#sidepanel, .dw-scroll) .skill-details-toggle { display: block; min-height: 44px; flex: none; padding-inline: 7px; }
+#game-root #sidepanel .panel-tools[data-list-controls="skills"] { gap: 4px; margin-bottom: 6px; }
+#game-root #sidepanel .panel-tools[data-list-controls="skills"] select { max-width: 34%; }
+#game-root #sidepanel #skills-total { gap: 2px 8px; margin-bottom: 4px; padding: 5px 8px; border-radius: 12px; }
+#game-root #sidepanel #skills-total .sk-art { grid-row: span 2; width: 38px; height: 38px; border-radius: 10px; }
+#game-root #sidepanel #skills-total .sk-art :is(img, svg) { width: 32px; height: 32px; }
+#game-root #sidepanel #skills-total .sk-label { font-size: 13px; }
+#game-root #sidepanel #skills-total .sk-count { font-size: 18px; }
+#game-root #sidepanel #skills-total .sk-stats { grid-column: 3; grid-row: 1 / span 2; gap: 2px; }
+#game-root #sidepanel #skills-total .sk-stats > span { font-size: 12px; padding-inline: 6px; }
+#game-root #sidepanel #skills-total .sk-meter { grid-column: 2; height: 6px; }
+#game-root #sidepanel #skills-jump { padding: 4px 0; gap: 4px; margin-bottom: 5px; }
+#game-root #sidepanel #skills-jump button { min-height: 44px; padding-inline: 2px; font-size: 14px; }
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid { gap: 6px; }
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) :is(.skill-desc, .skill-tags) { display: none; }
+/* Compact still shows the net bonus and each active source. Details
+   restores the four regular sources including those currently at zero. */
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .sk-source.idle { display: none; }
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .sk-sources { padding-block: 0; }
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .sk-source { padding-block: 3px; }
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .skill-cell {
+  grid-template-columns: 40px minmax(0, 1fr) auto 9px;
+  grid-template-rows: auto auto auto;
+  gap: 2px 6px;
+  min-height: 62px;
+  padding: 6px;
+}
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .skill-cell[hidden] { display: none; }
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .skill-cell.has-guide::after { grid-row: 1 / 4; grid-column: 4; }
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .skill-icon { grid-row: 1 / 4; width: 40px; height: 40px; border-radius: 10px; }
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .skill-icon :is(img, svg) { width: 34px; height: 34px; }
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .skill-name { font-size: 16px; }
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .skill-lvl { grid-column: 3; grid-row: 1; padding-inline: 5px; }
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .skill-lvl .cur { font-size: 15px; }
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .skill-pace {
+  display: block; grid-row: 2; grid-column: 2 / 4; color: #385c59;
+  font: 800 13px/1.2 var(--font); font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .skill-xp { grid-row: 3; grid-column: 2 / 4; height: 7px; margin-top: 0; }
+#game-root :is(#sidepanel, .dw-scroll) #skills-grid:not(.skill-expanded) .skill-cell:has(.golden.on) .skill-icon { background: var(--sv-gold-soft); border-color: #aa6805; }
+
+/* The panel can also live in a detached desktop window. */
+#game-root :is(#sidepanel, .dw-scroll) .skill-overview,
+#game-root #quest-panel :is(.journal-browse, .journal-plan) {
+  margin: 0 0 7px;
+  background: #f5ebd9;
+  color: #14202b;
+  border: 1px solid #c7bba8;
+  border-radius: 13px;
+}
+#game-root .skill-overview > summary,
+#game-root #quest-panel :is(.journal-browse, .journal-plan) > summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  min-height: 44px;
+  border-radius: 12px;
+  list-style: none;
+  cursor: pointer;
+  background: #fffbf3;
+  color: #183c40;
+  font: 900 max(14px, var(--fs-xs))/1.2 var(--font);
+}
+#game-root .skill-overview > summary > span,
+#game-root #quest-panel :is(.journal-browse, .journal-plan) > summary > span {
+  margin-left: auto;
+  text-align: right;
+  font-weight: 800;
+  color: #365d57;
+}
+#game-root :is(.skill-overview, .journal-browse, .journal-plan) > summary::-webkit-details-marker { display: none; }
+#game-root .skill-overview > summary::after,
+#game-root #quest-panel :is(.journal-browse, .journal-plan) > summary::after {
+  content: "";
+  display: block;
+  flex: none;
+  width: .48em;
+  height: .48em;
+  margin: -2px 1px 0 6px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+#game-root .skill-overview[open] > summary::after,
+#game-root #quest-panel :is(.journal-browse, .journal-plan)[open] > summary::after { rotate: -135deg; margin-top: 3px; }
+#game-root .skill-overview > summary:focus-visible { outline: 3px solid #1f665e; outline-offset: 1px; }
+#game-root .skill-overview[open] > summary, #game-root #quest-panel :is(.journal-browse, .journal-plan)[open] > summary {
+  margin-bottom: 6px;
+  background: #d5efe2;
+}
+#game-root #quest-panel .journal-browse .journal-views { position: static; margin-block: 0 6px; }
+#game-root #quest-panel .journal-browse .jp-scope,
+#game-root #quest-panel .journal-plan .jp-quest-shortcut {
+  margin: 6px 10px 9px;
+  font: 700 max(14px, var(--fs-xs))/1.32 var(--font);
+  color: #3d5355;
+}
+#game-root #quest-panel .journal-heading { margin-block: 7px; }
+#game-root #quest-panel .wn-head { margin: 3px 0; }
+#game-root #quest-panel .wn-row.wn-journey .q-foot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 9px;
+}
+#game-root #quest-panel .wn-row.wn-journey .wn-text { text-align: start; }
+#game-root #quest-panel .wn-row.wn-journey .q-go {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 44px;
+}
+#game-root #quest-panel.journal-searching :is(.wn-head, .wn-card, .journal-plan:not([open])) { display: none; }
+#game-root :is(#sidepanel, .dw-scroll) .panel-view .bag-shortcuts {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0 4px;
+  margin-bottom: 3px;
+}
+#game-root :is(#sidepanel, .dw-scroll) .panel-view .bag-shortcuts button {
+  flex: 1 1 auto;
+  padding-inline: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#game-root :is(#sidepanel, .dw-scroll) .bag-usage {
+  flex: 1 1 auto;
+  padding-inline: 3px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  color: #3b5450;
+}
+#game-root #sidepanel .panel-view #inventory-bar #inv-filter { width: min(37%, 150px); max-width: none; }
+#game-root #sidepanel #equipment-layout .eq-levels {
+  display: flex;
+  justify-content: center;
+}
+#game-root #sidepanel #equipment-layout .eq-levels .eq-mark { flex: 1; }
+#game-root #sidepanel .eq-levelled:not(:has(.eq-levels)) > :is(img, svg) { grid-row: 2 / 4; }
+#game-root #sidepanel .cb-stat-action.cb-attributes-jump.has-count {
+  background: #ddf4e5;
+  border-color: #276957;
+}
+#game-root #sidepanel .cb-stat-action.cb-attributes-jump .cb-nav-count {
+  font-size: max(14px, var(--fs-xs));
+  white-space: normal;
+  background: none;
+  padding: 0;
+  color: #174b41;
+}
+
+#game-root #sidepanel .bag-shortcuts button[data-stars]:not([aria-pressed="true"]) { background: #ffe7aa; }
+#game-root #sidepanel #settings-panel .set-banner .sb-pills {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+#game-root #sidepanel #settings-panel .set-banner button.sb-pill {
+  flex: 1 1 auto;
+  min-height: 44px;
+  font: 900 max(14px, var(--fs-xs))/1.16 var(--font);
+  white-space: normal;
+  text-align: center;
+  justify-content: center;
+  border-radius: 12px;
+  padding: 5px 8px;
+  color: #14202b;
+  background: #fff6df;
+  box-shadow: 0 2px 0 #111e2c;
+  border: 1px solid #111e2c;
+  cursor: pointer;
+}
+#game-root #sidepanel #settings-panel .set-banner button.sb-pill.on { background: #bcf1d2; }
+#game-root #settings-panel button.sb-pill:focus-visible { outline: 3px solid #ffcf73; outline-offset: 1px; }
+#game-root #settings-panel button.sb-pill:active { translate: 0 2px; }
+#game-root #sidepanel #equipment-layout .eq-levelled:not(:has(.eq-levels)) > :is(img, svg, .aworthy-icon, .rod-item-icon) {
+  grid-row: 2 / 4;
+  height: 90%;
+}

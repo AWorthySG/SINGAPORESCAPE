@@ -68,7 +68,7 @@ export function whatNextHTML(game, goals = whatNext(game), { disclosure = false,
       + `<span class="wn-text"><b>${esc(g.title)}</b><span class="q-desc">${esc(g.text)}</span></span>`
       + `<button class="q-go wn-go" data-wn="${i}">${esc(g.go)}</button>`
       + (g.kind === 'resume' ? '<button class="q-go" data-wn-dismiss>Dismiss</button>' : '')
-      + (g.kind === 'journey' ? '<button class="q-go" data-wn-journey>Options</button>' : '') + '</div></div>';
+      + (g.kind === 'journey' && game.firstJourney?.phase !== 'offer' ? '<button class="q-go" data-wn-journey>Options</button>' : '') + '</div></div>';
   });
   return html + '</div>' + (disclosure ? '</details>' : '');
 }

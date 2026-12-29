@@ -31,11 +31,14 @@ test('worn indicators distinguish shared mastery from each hand’s actual upgra
   assert.match(off.summary, /Enchants 1\/3/);
 });
 
-test('starting gear shows zeroes while empty slots and ammo have no gear levels', () => {
+test('starting gear keeps zeroes in details and leaves the tile clear', () => {
   const equipment = new Equipment();
   equipment.set('weapon', 'bronze_dagger');
   const info = wornIndicators({ equipment }, 'weapon');
   assert.match(info.description, /Plain quality.*Novice mastery, rank 0 of 8.*Refinement 0 of 15.*Enchantment lines 0 of 3/);
+  assert.doesNotMatch(info.tile, /eq-levels/);
+  assert.match(info.summary, /Refine 0\/15/);
+  assert.match(info.tile, /Plain/);
   assert.equal(wornIndicators({ equipment }, 'ring'), null);
   equipment.setAmmo('bronze_arrow', 12);
   assert.equal(wornIndicators({ equipment }, 'ammo'), null);
