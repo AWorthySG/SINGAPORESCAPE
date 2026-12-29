@@ -1,3 +1,4 @@
+import {wall,grasp} from './wallbearers.js';
 import {relic} from './outcrop.js';
 import {waist,stance,breast,boulder,limb,giantFoot,fingers,lichen} from './burden.js';
 import {crag} from '../creatures/masonry.js';
@@ -118,12 +119,10 @@ function trunk(m,p,blue,grave,chip){
       [.279,.18,.093,.046,blue?gold:cream],[.253,.2,-.036,.046,cream]],7);
   }
 }
-function heave(m,p,chip,blue){
+function heave(m,p,chip){
   if(chip)return;
   const {drive,prep}=p;
-  m.group(blue?-.266:-.023,.239+.028*prep,-.079+.173*drive,0,()=>{
-    boulder(m,p,blue);
-  },blue?1.19:1,.61*drive,-.217*prep);
+  m.group(-.023,.239+.028*prep,-.079+.173*drive,0,()=>boulder(m,p,false),1,.61*drive,-.217*prep);
 }
 function knuckles(m,p,d,chip,bone,blue,grave,ox){
   fingers(m,p,d,chip,bone,grave,ox,blue||(!bone&&!grave&&d>0));
@@ -167,7 +166,7 @@ export function giant(m,p){
     for(const d of sides){
       const lifting=strong&&(d>0||blue),smash=drive*(lifting?1:d<0?.84:.413);
       const h=lifting?(blue?.346:.256)+.126*prep-.114*smash:grave&&d>0?.014:(skeleton?-.185:-.086)+.179*prep+.103*smash+d*.039*step;
-      const x=d*((lifting?(blue?.31:.371):skeleton?.459:.405)+.033*prep-.115*smash);
+      const x=d*(blue?.321:(lifting?.371:skeleton?.459:.405)+.033*prep-.115*smash);
       const z=(lifting?.002:.177)-.107*prep+.372*smash;
       const hand=chip=>{
         const elbow=(skeleton?.416:lifting?blue?.459:.492:.362)*d;
@@ -183,9 +182,17 @@ export function giant(m,p){
         if(strong)m.curve([[elbow-.084*d,midy+.016,-.033,.001,skin],[elbow-.063*d,midy+.019,-.034,.061,skin],[...pivot,.093,skin],[elbow+.076*d,midy-.017,-.051,.044,skin],[elbow+.088*d,midy-.017,-.051,.001,skin]],8);
         m.group(x,h,z,d*-.162,()=>{
           sculpture(m,key+'/fist/'+d+'/'+c+'/'+chip,q=>knuckles(q,p,d,chip,bone,blue,grave,ox));
+          if(p.form?.lair&&!chip)grasp(m,d,skeleton,grave);
           if(grave&&d>0)m.group(0,-.263,.069,0,()=>lantern(m),1,-smash*.6,.174*step);
-          if(lifting&&d>0)heave(m,p,chip,blue);
+          if(lifting&&!blue&&d>0)heave(m,p,chip);
         },1,lifting?-.143-.114*prep+.298*drive:.298*smash,lifting?-.08*d:.14*d);
+        // Both palms plant under a single load, including at full extension.
+        if(blue&&d>0&&!chip){
+          const gate=p.form?.lair;
+          m.group(0,h+(gate?.104:.176),z-.035,-.023*prep,()=>{
+            if(gate)wall(m);else boulder(m,p,true);
+          },gate?1.096:1.19,-.129-.113*prep+.312*drive);
+        }
       };
       if(d<0||lifting)joint(m,p,d<0?1:2,x,h,z+.054,.126,hand);else hand(false);
     }
