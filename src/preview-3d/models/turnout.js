@@ -48,9 +48,9 @@ export function turnout(m,id,dark,c,trim) {
   for(const d of sides){
     const neck=(u,v)=>{
       const drop=driver?.147:fire?.097:.122;
-      const a=.026+u*1.688;
+      const a=.026+u*(driver?1.236:1.688);
       const lift=Math.sin(a);
-      return follow(a*d,.695-drop+.043*v+drop*lift+.045*v*lift,.047+.03*Math.sin(Math.PI*v));
+      return follow(a*d,.695-drop+.043*v+drop*lift+.045*v*lift,(driver?.051-.032*u:.047)+.03*Math.sin(Math.PI*v));
     };
     sheet(m,neck,16,5,(u,v)=>tint(driver?ink:fire?dark:0xe5ef4b,.741+.363*v),d<0);
     piping(m,t=>neck(t,.87),16,.008,driver?gold:safety?pearl:steel,5);

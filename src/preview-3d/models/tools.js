@@ -1,3 +1,5 @@
+import {piping} from '../modelling.js';
+import {surface,finish} from '../surfaces.js';
 import {instrument,phone} from './instruments.js';
 import {civic} from './civicTools.js';
 import {wardrobes} from './wardrobe.js';
@@ -32,8 +34,20 @@ export function drink(m,tea=false) {
     for (let i=0;i<9;i++) bead(m,.09*Math.cos(i*.689),i%2*.042+.017,.09*Math.sin(i*.689),.026,ink);
     m.rod(0,.261,0,.042,.409,0,.023,red);
   } else {
-    m.frustum(0,.269,0,.093,.096,.009,leather,12);
-    loop(m,.102,.105,0,.068,.084,.018,pearl,8);
+    surface(m,finish.glaze,()=>{
+      const ring=t=>t*2*Math.PI;
+      piping(m,t=>[.121*Math.sin(ring(t)),.266,.121*Math.cos(ring(t))],24,.009,0x225387);
+      m.frustum(0,.219,0,.117,.119,.009,0x448fba,21);
+      m.frustum(0,-.027,0,.087,.091,.016,0x5187b1,18);
+      m.frustum(0,.269,0,.109,.111,.009,leather,20);
+      piping(m,t=>[.102+.067*Math.cos(ring(t)),.105+.084*Math.sin(ring(t)),0],18,.018,pearl);
+      for(const i of [-1,0,1]){
+        const a=i*.256;
+        m.group(.109*Math.sin(a),.121,.109*Math.cos(a),a,()=>{
+          m.group(0,0,0,0,()=>m.ellipsoid(0,0,0,.012,.024,.006,0x33699e,8,4),1,0,i*-.573);
+        });
+      }
+    });
   }
 }
 // Tools are modelled around the palm, with +Y along a shaft and +Z
@@ -107,6 +121,11 @@ export function otherTool(m,id) {
       return;
     case 'karaoke_host': handle(m,.137,ink); bead(m,0,.191,0,.071,silver); return;
     case 'tailor': m.rod(0,-.073,0,0,.356,0,.014,silver,5); return;
-    case 'carpark_attendant': handle(m,.167,ink,.025); return;
+    case 'carpark_attendant':
+      m.lathe([[-.172,0,0,steel],[-.161,.018,.018,silver],[-.139,.02,.02,0xc73224],
+        [-.117,.026,.026,ink],[.123,.026,.026,0x1b344e],[.197,.023,.023,silver],
+        [.205,.024,.024,gold],[.211,.023,.023,steel],[.244,.006,.006,ink],[.247,0,0]],10,true);
+      m.rod(-.025,-.12,0,-.024,-.049,0,.007,silver,6);
+      return;
   }
 }

@@ -59,7 +59,7 @@ function cap(m,p,d) {
     return;
   }
   const coat=cut==='coat'||cut==='suit';
-  const c=cut==='reflector'?trim:cloth;
+  const c=cut==='reflector'&&p.id!=='carpark_attendant'?trim:cloth;
   m.ellipsoid(x,.682,.029,.126,.13,.152,c,15,9);
   if(!p.wrap&&cut!=='fur'){
     m.curve([[.388*d,.785,-.031,.006,shadow],[.461*d,.785,.103,.008,shadow],

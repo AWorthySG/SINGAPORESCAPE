@@ -1,4 +1,6 @@
 // Small street-trade props, anchored at the point the character holds.
+import {surface,finish} from '../surfaces.js';
+import {piping,sheet,tint} from '../modelling.js';
 import {bead,badge,brass,gleam,ink,leather,loop,pearl,rigid,sides,silver,steel,stroke,tau} from './figure.js';
 import {binding,inlay,crest,petal} from './etching.js';
 import {flower,leaves} from './headwear.js';
@@ -135,31 +137,62 @@ function bell(m,p){
     crest(m,0,0,.018,.065,p);
   });
 }
-function kopi(m,p,k){
-  m.rod(-.114,-.027,0,.263,.062,0,.024,p.c,7);
-  m.rod(-.096,-.023,0,.103,.024,0,.036,p.shadow,8);
-  m.frustum(.341,-.069,0,.069,.138,.264,pearl,12);
-  for(let j=0;j<6;j++)m.group(.341,0,0,j*tau/6,()=>m.rod(0,-.193,.068,0,.055,.139,.006,buff,4));
-  m.frustum(.341,.077,0,.148,.15,.04,p.c,12);
-  m.frustum(.341,.094,0,.13,.131,.013,leather,12);
-  m.frustum(.341,-.213,0,.031,.073,.037,0x9e5333,9);
-  for(const d of sides)bead(m,.341+.053*d,.104,.012,.022,brass);
-  m.group(.341,.078,0,0,()=>{for(let j=0;j<5;j++)m.group(0,0,0,j*tau/5,()=>bead(m,0,0,.147,.015,p.edge));});
-  if(k>.141)m.ellipsoid(.341,-.247,0,.011,.037*k,.011,leather,5,4);
+function kopi(m,p){
+  m.rod(-.122,-.021,0,.231,.065,0,.021,silver,10);
+  m.rod(-.117,-.017,0,.127,.039,0,.035,leather,11);
+  for(let i=0;i<4;i++)m.rod(.053+.016*i,.021+.003*i,0,.059+.016*i,.023+.003*i,0,.037,brass,9);
+  m.group(.341,0,0,0,()=>{
+    // Draw the seams into the wet bottom of the filter and turn its hem
+    // over the metal hoop. Keep the spout above the liquid origin.
+    const cotton=(t,v)=>{
+      const a=t*tau,r=.019+.121*v**.582+.008*Math.sin(8*a+v)*Math.sin(v*Math.PI);
+      return [Math.sin(a)*r,-.225+.307*v,Math.cos(a)*r];
+    };
+    surface(m,finish.cloth,()=>{
+      sheet(m,cotton,25,9,(u,v)=>tint(v>.69?0xf0d1a3:v>.39?0xbd8145:0x7a351a,.922+.063*Math.sin(u*tau*8+v)));
+      for(let j=0;j<4;j++)piping(m,t=>cotton(j/4,t),8,.004,0xab6d3b,4);
+    });
+    surface(m,finish.metal,()=>{
+      for(const d of sides)m.curve([[-.142,.061,0,.02,p.c],[-.129,.069,d*.076,.013,p.c],
+        [-.082,.082,d*.112,.009,p.edge]],6);
+      piping(m,t=>cotton(t,1),24,.012,p.c,7);
+      piping(m,t=>cotton(t,.954),24,.007,p.shine);
+    });
+    m.frustum(0,.072,0,.135,.135,.017,0x54271c,25);
+    piping(m,t=>[.116*Math.cos(tau*t),.081,.116*Math.sin(tau*t)],22,.006,0xb26a31,5);
+    for(let j=0;j<7;j++){
+      const a=j*.391-.397;
+      bead(m,.098*Math.cos(a),.082,.098*Math.sin(a),.008+(j%2)*.005,0xe6a24f);
+    }
+  });
 }
 function boba(m,p,time,k){
-  m.frustum(0,.107,0,.088,.119,.278,0xe3a36f,14);
-  m.frustum(0,.079,0,.109,.116,.084,p.c,14);
-  m.frustum(0,.246,0,.129,.129,.033,p.shadow,14);
-  m.ellipsoid(0,.261,0,.121,.047,.121,p.shine,13,5);
-  for(let i=0;i<14;i++){
-    const y=(i%2)*.034-.006+.079*k*(.5+.5*Math.sin(time*8+i));
-    const a=i*tau/14+.26*k;
-    bead(m,(.085+.119*y)*Math.cos(a),y,(.085+.119*y)*Math.sin(a),.021,ink);
-  }
-  m.rod(0,.267,0,.046,.444,0,.023,p.edge,8);
-  m.rod(.046,.443,0,.047,.448,0,.016,p.shadow,7);
-  inlay(m,0,.081,.115,.046,p);
+  surface(m,finish.glaze,()=>{
+    m.lathe([[-.039,0,0,0x622525],[-.037,.085,.085,0x72442e],
+      [.025,.096,.096,0xc77b4c],[.077,.102,.102,0xe8a967],[.134,.109,.109,0xeda66e],
+      [.211,.119,.119,0xf5c784],[.223,.12,.12,0xffeed0],[.234,.121,.121,0xfff8e4],
+      [.245,.126,.126,0xff9aad],[.252,.129,.129,0xc43256],[.262,.128,.128,0xfd7998],
+      [.267,.113,.113,0xff9eb6],[.27,0,0]],21,true,true);
+    for(let i=0;i<7;i++){
+      const u=i*tau/7;
+      m.ellipsoid(.084*Math.cos(u),.269,.084*Math.sin(u),.011,.006,.01,pearl,7,4);
+    }
+    for(let i=0;i<17;i++){
+      const y=(i%2)*.032+.022+.077*k*(.5+.5*Math.sin(time*8+i));
+      const a=i*tau/17+.26*k;
+      const r=.088+.122*y;
+      const x=r*Math.cos(a),z=r*Math.sin(a);
+      m.ellipsoid(x,y,z,.023,.022,.022,i%3?0x31162c:0x54223f,9,6);
+      if(!m.coarse)bead(m,x*1.164,y+.013,z*1.164,.0047,0xfbe1d3);
+    }
+    m.rod(0,.254,0,.045,.458,0,.024,0xd82553,11);
+    m.rod(.044,.451,0,.046,.461,0,.025,0xff99aa,11);
+    m.rod(.046,.461,0,.047,.462,0,.019,ink,9);
+  });
+  m.frustum(0,.144,0,.115,.121,.076,p.c,16);
+  m.frustum(0,.177,0,.122,.123,.012,0xffbcd2,16);
+  m.ellipsoid(0,.149,.116,.047,.049,.013,pearl,13,7);
+  inlay(m,0,.148,.132,.037,p);
 }
 function crate(m,p){
   m.block(0,-.099,0,.532,.077,.338,leather,.017);
@@ -204,7 +237,7 @@ export function vendor(m,id,p,{time,t,slot,ready:r,release:k}){
     case 'hawker':return wok(m,p,slot==='C'?0:k);
     case 'tailor':return distaff(m,p,k);
     case 'barber':return clippers(m,p,k,r);
-    case 'kopitiam_barista':return kopi(m,p,k);
+    case 'kopitiam_barista':return kopi(m,p);
     case 'bubble_tea_barista':return boba(m,p,time,k);
   }
 }
