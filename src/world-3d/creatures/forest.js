@@ -61,14 +61,17 @@ function quills(m,skin,p,c){
   const {stage,habitat}=p.form||{};
   const count=(m.coarse?5:8)+(stage==='ancient'?2:stage==='elder'?1:0);
   const rows=m.coarse?3:habitat?6:5;
+  const old=stage==='elder',large=stage==='ancient';
   surface(m,finish.horn,()=>{
     for(let i=0;i<count;i++)for(let j=-rows;j<=rows;j++){
       const v=i/(count-1),angle=(j+(i%2)*.463)*1.59/rows;
       const [x,y,z]=skin(-.414+v*.633,angle,-.014);
       const length=(.451+.549*(p.form?.reach??1))*(.293+.118*Math.sin(v*3.97))*(.94+.12*Math.sin(3.44*j-2.871*i));
-      const spread=.601+.287*(p.form?.fan??1)+.531*v+(p.windup?.35:0)-.259*p.hit+.066*Math.sin(p.t*5+v*4+.3*j);
-      const dx=length*Math.sin(angle)*spread*.575,dy=length*Math.cos(angle)*spread;
-      const dz=length*(-1.122+.22*v);
+      const spread=(old?1.333:large?.807:habitat?.931:.601)+.287*(p.form?.fan??1)+.531*v+
+        (p.windup?.35:0)-.259*p.hit+.066*Math.sin(p.t*5+v*4+.3*j);
+      const fan=large||habitat?.789:old?.369:.572;
+      const dx=length*Math.sin(angle)*spread*fan,dy=length*Math.cos(angle)*spread;
+      const dz=length*((old?-.547:large?-1.411:-1.122)+.22*v+(habitat?.281*Math.cos(angle*2.811):0));
       const stem=(t,r,hue)=>[x+t*dx,y+t*dy*(1.18-.263*t),z+t*dz,r,hue];
       const light=shade(pearl,(i+j)%2?.989:.794);
       m.sweep([stem(0,.022,c),stem(.221,.026,dark),stem(.363,.024,light),
@@ -80,11 +83,13 @@ function quills(m,skin,p,c){
 
 export function burrower(m,p) {
   const {t,step,hit,key}=p;
-  const {stock=key,reach=1,fan=1,mane=1,rays=3}=p.form||{};
+  const {stock=key,reach=1,fan=1,mane=1,rays=3,stage,habitat}=p.form||{};
+  const old=stage==='elder',big=stage==='ancient'||stage==='dire',young=stage==='young';
   const spines=/quill|porcupine/.test(key),drum=key==='drumroot_pangolin',moss=stock==='mossback';
   const iron=stock==='ironroot_pangolin';
   const c=p.art==='ironroot_pangolin'?0x9c5246:drum?0xb4591e:spines?0x794534:key==='pangolin'?0xc66c31:p.c;
-  const h=.284+.037*Math.abs(step),up=(p.windup?.227:0)-hit*.083;
+  const h=(young?.241:old?.272:big?.316:.284)+.037*Math.abs(step);
+  const up=(p.windup?.227:0)-hit*.083;
   const buff=spines?shade(c,1.33):0xffc580;
   // High arched back, with a low waist flowing into the root of the tail.
   const body=contour(m,[[-.623,0,h-.084,h-.084],[-.516,.138,h-.126,h+.051],
@@ -97,7 +102,7 @@ export function burrower(m,p) {
     quills(m,body,p,c);
     m.curve([[0,h,-.36,.061,c],[0,h-.112,-.59,.046,c],[.052,h-.149,-.696,.008,dark]],7);
   }else{
-    const cuts=iron?6:moss?9:drum?7:8;
+    const cuts=iron?6:moss?8:drum?7:young?6:old?7:big?10:8;
     armour(m,body,c,-.473,.681/(cuts-1),cuts,m.coarse?3:5,(iron?.07:.043)*mane);
     if(moss||iron||drum||p.form?.sections)for(const d of sides){
       const n=2+Math.min(6,rays);
@@ -110,23 +115,40 @@ export function burrower(m,p) {
             vaneTip(m,[x,y,z],[x+.041*d,y+.062+i*.018,z-.04],
               [x+.071*d,y+.104-.022*i,z-.101-.016*i],[.034,0,.009],hue,shade(hue,.416));
           }
-          if(j%3===1)m.curve([[x,y,z,.009,hue],[x+.033*d,y+.118,z-.016,.007],
-            [x+.022*d,y+.14,z-.029,.029,0xf2c74a]],6);
+          if((j===1&&d>0)||(j===3&&d<0)||j===5){
+            const h=.121+.041*(j%3);
+            m.curve([[x,y,z,.013,hue],[x+.062*d,y+h*.617,z-.024,.009],
+              [x+.101*d,y+h,z-.099,.006,0x88aa26]],6);
+            for(let k=0;k<5;k++){
+              const u=(k+.1)/5,a=x+.093*u*d,b=y+h*u,s=k%2?-d:d;
+              vaneTip(m,[a,b,z-.085*u],[a+.031*s,b+.031,z-.081*u-.029],
+                [a+.08*s,b+.048,z-.091*u-.063],[.016*s,-.024,.008],hue,0x29491a);
+            }
+          }
         }else{
-          const control=(iron?.139:.079)*fan;
+          const control=(iron?.182:drum?.123:old?.142:big?.162:.079)*fan;
+          if(iron||big||habitat&&j%2===0)plate(m,body,a,d*.991,.077,.377,shade(c,.771),.064);
           m.sweep([[x,y-.023,z,.047,c],[x+d*.022,y+control*.347,z-.036,.043,shade(c,1.137)],
             [x+d*control*.53,y+control*.68,z-.108*reach,.002,iron?0xdab382:buff]],6,true);
         }
       }
     }
-    m.group(0,h-.046,-.441,-.441+.129*Math.sin(t*3.01),()=>{
-      const end=iron?.228:moss?.185:drum?.382:.012;
+    const extension=stage==='wild'?.291:stage==='feral'?.066:old?.156:big?.449:young?.212:.012;
+    const sweep=(habitat?1:-1)*(iron?.64:drum?.249:old?.813:young?.692:big?.348:.513);
+    m.group(0,h-.046,-.441,sweep+.129*Math.sin(t*3.01),()=>{
+      const end=iron?.237:moss?.061:drum?.431:extension;
       const tail=contour(m,[[-.806,0,end+.059,end+.059],[-.759,.033,end-.03,end+.055],[-.66,.059,end-.14,end-.011],
         [-.553,.085,.46*end-.158,.56*end+.005],[-.382,.107,.19*end-.192,.194*end],
         [-.21,.118,-.161,.043],[-.076,.142,-.082,.121],[.137,0,.034,.034]],
         c,{n:14,belly:buff});
       armour(m,tail,c,-.613,.1,7,m.coarse?2:3,.033);
-    },1,up);
+      if(drum||old||iron||big)for(let i=0;i<5;i++){
+        const [x,y,z]=tail(-.303-i*.092,0);
+        const tip=iron||big?y+.163:y+.081;
+        m.sweep([[x,y-.027,z,.047,c],[x,y+.039,z-.033,.046,shade(c,1.113)],
+          [x,tip,z-.104,.002,iron?gold:buff]],6,true);
+      }
+    },young?.746:stage==='feral'?1.18:1,up+(habitat?.233:0));
   }
   m.group(0,h+.036+.046*hit,.293+hit*.103,.045*Math.sin(t*3),()=>{
     const brow=spines?c:buff,ink=shade(c,.618);
@@ -157,7 +179,7 @@ export function burrower(m,p) {
         [.115*d,-.035+.017*j,.261,.002,pearl],[.193*d,-.066+.04*j,.254,.0004,pearl]],4);
     }
     surface(m,finish.wet,()=>m.ellipsoid(0,-.036,.263,.041,.025,.028,spines?rose:dark,11,6));
-  },1,.159-up);
+  },young?1.113:old?1.054:1,(old?-.141:stage==='feral'?.354:habitat?.039:.159)-up);
 }
 
 export function groveMammal(m,p) {
