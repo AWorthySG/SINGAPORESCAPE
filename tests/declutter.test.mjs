@@ -227,7 +227,8 @@ test('crowded champions show one name in the battle HUD on focus or attack', () 
   assert.equal(bossBarOpponent(g), undefined, 'Interact focus is a preview and leaves combat detection alone');
   assert.equal(battleBarFoe(g), near);
   assert.equal(bossBarModel(g, near).name, `★ ${near.name}`);
-  assert.equal(bossBarModel(g, near).kind, 'champion');
+  assert.equal(bossBarModel(g, near).kind, 'normal', 'a champion uses the compact monster strip');
+  assert.equal(bossBarModel(g, near).champion, true, 'the gold finish still distinguishes its rank');
 
   g.attackNpc(selected);
   near.target = p;
