@@ -152,6 +152,7 @@ suit('eternal_hat eternal_robe_top eternal_robe_bottom eternalhide_coif eternalh
   0xffefd6,0xe19420,0xffac22,'sun');
 suit('moonvine_diadem',0x73895c,0xd8d5ec,0xc48fe8,'moon');
 suit('lion_sun_robe',0xffdd9b,0xf69621,0xe67230,'sun');
+suit('studded_body',0x974733,0xf1ad5d,0xb6d4e4,'rivets');
 suit('coif',0x667895,0xd7e6ed,0xe6aa41,'rivets');
 suit('leather_body leather_chaps',0x8a4027,0xd17837,0xe6ac47,'bar');
 suit('dragonhide_coif dragonhide_body dragonhide_chaps',0x1b7240,0xffb532,0x9ee251,'scales');
