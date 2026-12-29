@@ -1,3 +1,4 @@
+import {nectar} from '../forms/canopy.js';
 import {gardens,inflorescence} from '../forms/sprouts.js';
 import {blade,whorl,trap} from './foliage.js';
 import {vane,vaneTip} from './vanes.js';
@@ -250,7 +251,7 @@ export function dryad(m,p) {
         [.31*d-.194-wind,h+.012+j%3*.029,.374*v-.094,.001]],base,shade(hair,.651),a,[d,.489,v]);
     }
     if(!fern){
-      for(const d of sides)blossom(m,.184*d,.496,.116,d<0?.127:.088,d<0?0xff8fcf:0xffedc6);
+      for(const d of sides)nectar(m,p,d,hair);
     }else for(let i=0;i<2;i++){
       m.group(-.269,.224-i*.119,.047-i*.144,0,()=>{
         m.lathe([[-.071,0,0,wood],[-.043,.036,.037,0xbd8526],[.013,.052,.051,wood],

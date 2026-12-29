@@ -1,3 +1,4 @@
+import {thumbs,calcar} from '../forms/canopy.js';
 import {vaneTip} from './vanes.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
@@ -25,7 +26,8 @@ export function span(m,p,d,coat,skin,rib){
   const palm=stock==='sugar_palm_bat',smoke=stock==='smogwing';
   const young=stage==='young',elder=stage==='elder',jagged=stage==='dire'||stage==='feral';
   const phase=p.t*12.48,beat=Math.sin(phase),lag=Math.cos(phase);
-  const lift=.109+.498*beat-.19*p.hit;
+  const eaves=stock==='eaves_bat';
+  const lift=(eaves?-.156:stage==='wild'?.233:stage==='elder'?.033:.109)+.498*beat-.19*p.hit;
   const bend=.252-.117*lag+.086*p.hit;
   const wrist=[.261*d,bend*(.673+.327*fan),.062];
   const elbow=[.083*d,.051+.025*beat,-.033];
@@ -40,6 +42,10 @@ export function span(m,p,d,coat,skin,rib){
     fingers[j][1]+=(vamp?.076:fox?-.036:bell?.033:durian?.058:sentry?-.064:.022)*(j-.5);
     if(fox||sentry)fingers[j][2]-=.122*(1.133-j/4);
     fingers[j][1]=fingers[j][1]*(.691+.309*fan)+(palm?-.084:smoke?.094:0)*(j-1);
+    if(eaves) {
+      fingers[j][0]*=1.057-.046*j;
+      fingers[j][1]+=(j===3?.176:-.131);
+    }
     if(young)fingers[j][1]-=.059*j;
     if(jagged)fingers[j][1]+=.139*(j-2);
     if(elder)fingers[j][2]-=.158;
@@ -92,7 +98,8 @@ export function span(m,p,d,coat,skin,rib){
         [x+.114*d,y+.105-.013*j,z-.011,.002,pearl]],6);
     }
     piping(m,leading,7,t=>.026-.024*t,rib,7);
-    if(p.key==='eaves_bat'||p.key==='brass_belfry_bat'){
+    thumbs(m,p,d,wristTip,tips,rib);
+    if(p.key==='brass_belfry_bat'){
       surface(m,finish.metal,()=>{
         m.curve([[...joint,.014,gold],[wristTip[0]-.064*d,wristTip[1]-.038,.093,.019,gold],
           [wristTip[0],wristTip[1],.089,.022,gold]],7);
@@ -101,7 +108,7 @@ export function span(m,p,d,coat,skin,rib){
             [d*.104,.04,.022,.018,0xffd479],[d*.084,.011,.029,.014,gold],[d*.064,.028,.029,.005,gold]],8);
         },1,0,d*lift);
       });
-      if(p.key==='brass_belfry_bat')for(let j=0;j<2;j++){
+      for(let j=0;j<2;j++){
         const offset=leading(.086+j*.345);
         m.group(...offset,0,()=>{
           m.curve([[0,.032,0,.018,gold],[0,.008,.077,.019,gold],[0,-.022,.114,.021,gold]],6);
@@ -129,7 +136,7 @@ function snout(m,p,c,k,dusk,vamp,fox){
     [z-.022,.054,-.063,.022],[z,0,-.029,-.029]],c,
     {n:18,belly:k,bib:-.52,back:shade(c,1.137)});
   for(const d of sides) {
-    const tall=vamp||p.key==='needle_roost_bat';
+    const tall=vamp||p.key==='needle_roost_bat'||stock==='eaves_bat';
     m.group(d*.144,.163,-.047,d*.362,()=>{
       pinna(m,d,(tall?.099:smoke?.112:.085)*(.72+.28*fan),(tall?.159:palm?.09:.132)*(.641+.359*reach),dusk,fox?0xb36747:vamp?0xb44061:0xdf8463,smoke?.54:1.25);
     },1,-.153-.188*p.hit,-d*(.287+.077*Math.cos(p.t*7.19)));
@@ -191,6 +198,7 @@ export function bat(m,p) {
       vaneTip(m,[0,-.133,-.166],[d*.033,-.237,-.22],
         [0,-fold-.06,-.324],[.073,.009,.043],skin,dusk,[0,.629,-.781]);
       const x=.087*d,y=-.263-.028*d*Math.sin(t*8.54);
+      calcar(m,p,d,x,y,-.201,c,skin);
       m.curve([[.051*d,-.127,-.146,.047,c],[.104*d,-.177,-.209,.041,c],
         [x,y,-.201,.018,dusk]],7);
       for(let i=-1;i<=1;i++)m.curve([[x,y+.019,-.204,.011,dusk],[x+i*.019,y-.021,-.176,.009,dusk],

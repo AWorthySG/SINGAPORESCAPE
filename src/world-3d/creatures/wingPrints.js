@@ -24,6 +24,7 @@ const wings={
 // outline belongs to the individual species even at crowd distance.
 const cuts={
   atlas_moth:[1.13,[-.08,-.53,-.75,-.73,-.57,-.15,.42,.38],[.13,.51,.78,.99,1.13,1.12,.92,.4]],
+  id_ore_butterfly:[1.27,[-.11,-.47,-.58,-.79,-.63,-.49,-.18,.814],[.11,.44,.84,1.076,1.406,1.227,1.368,.909]],
   common_birdwing:[1.16,[-.09,-.42,-.63,-.66,-.66,-.49,.03,.58],[.1,.42,.79,1.07,1.24,1.25,1.12,.6]],
   needlewing_moth:[1.14,[-.05,-.27,-.57,-.61,-.55,-.48,-.27,-.17],[.07,.48,.72,.77,.7,.54,.28,-.16]],
   pineveil_moth:[.98,[-.09,-.5,-.79,-.85,-.81,-.89,-.48,-.05],[.12,.57,.97,1.08,1.03,1.09,.71,-.02]],
@@ -56,7 +57,10 @@ export function wingPrint(m,p,d,j,r,h,fast) {
   const [fore,edge,spot,hind]=wings[art]||wings[id]||wings[p.key]||[p.c,shade(p.c,.576),pearl,p.k];
   const c=j>0?fore:hind;
   const {reach=1,fan=1,rays=3,habitat}=p.form||{};
-  const [l,bottom,top]=cuts[id]||cuts.common_birdwing;
+  const ore=id==='id_ore_butterfly';
+  const [l,bottom,top]=ore&&j<0?
+    [1.105,[-.1,-.46,-1.36,-1.83,-1.11,-1.46,-.61,-.31],[.11,.36,.64,.769,.714,.661,.471,-.22]]:
+    cuts[id]||cuts.common_birdwing;
   const long=r*l*(.916+.104*reach);
   const chord=h*(j<0&&!fast?1.07:1)*(.645+.355*fan);
   const rows=bottom.map((y,i)=>{
@@ -73,11 +77,26 @@ export function wingPrint(m,p,d,j,r,h,fast) {
   const outline=[rows[0]];
   for(let i=1;i<rows.length-1;i++){
     const blend=(a,b,t)=>a.map((p,k)=>p.map((v,j)=>v+(b[k][j]-v)*t));
-    const q=/emberdust|silverscript|cloudspinner/.test(id)?.079:.272;
+    const q=/ore_butterfly|emberdust|silverscript|cloudspinner/.test(id)?.079:.272;
     outline.push(blend(rows[i],rows[i-1],q),blend(rows[i],rows[i+1],q));
   }
   outline.push(rows.at(-1));
   const at=vane(m,m.coarse?rows:outline,c,edge,{camber:fast?.012:.023,band:fast?.055:.109,vein:shade(c,1.37)});
+  if(ore){
+    for(let i=0;i<3;i++){
+      const u=.476+.154*i,v=j<0?.231:.737;
+      const [x,y,z]=at(u,v,.019);
+      const r=.037-.003*i;
+      m.group(x,y,z,0,()=>{
+        m.lathe([[-r*.61,0,0,gold],[0,r*1.23,r*1.23,0xff9c10],[.009,r*.897,r*.897,0xbb2722],
+          [.043,r*.501,r*.501,0xee3e18],[.047,0,0,pearl]],6,false);
+      },1,1.57);
+    }
+    if(j<0){
+      const [x,y,z]=at(.405,.063);
+      vaneTip(m,[x,y+.048,z],[x+.016*d,y-.069,z],[x-.029*d,y-.177,z+.012],[d*.043,0,.011],edge,spot);
+    }
+  }
   if(m.coarse===2)return;
   const count=m.coarse?2:Math.min(6,rays+1);
   for(let i=0;i<count;i++){
