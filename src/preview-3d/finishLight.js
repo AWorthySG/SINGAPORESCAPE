@@ -161,6 +161,14 @@ export const finishFragment=`
         // Keep the pupil dark underneath the moist reflection.
         base=mix(dye,paint,.391)*.971;
         base+=blue*(.042*strip+.065*velvet)+sun*(.044*soft+.381*hard*hard);
+      }else if(kind==10.){
+        // Toughened plastic on the safety helmets. Keep the shell colour
+        // in shadow and let the sky roll across its curved upper surface.
+        float roll=smoothstep(-.3,.55,horizon);
+        vec3 satin=mix(sun,blue,sky*.64);
+        base=dye*(.80+.114*front+.052*roll)+paint*sun*.053*bounce;
+        base+=satin*(.103*soft+.158*hard+.079*strip+.064*gleam+.154*velvet)*(.922+.078*rough);
+        base+=back*(.079+.13*lip);
       }else if(kind<15.5){
         // Printed ink sits just proud of the warm face.
         base=mix(dye,paint,.73)+sun*(.03*soft+.044*hard);

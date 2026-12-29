@@ -30,9 +30,10 @@ export const animalCoat=kind=>wild.get(kind)??kind;
 // while giving its fibres, oiled leather and brushed edges a softer
 // response to light. The same brass on a building stays independent.
 // The low bits retain the original relief swatch. Slot 64 uses skin
-// so it can share its normal map with ivory at 65.
+// so it can share its normal map with ivory at 65. Moulded safety shells
+// borrow the faint crystal relief, with a broader satin highlight.
 export const costumeFinish=Object.freeze({
-  skin:64, cloth:66, leather:67, metal:68, wood:69, eyes:73, hair:80
+  skin:64, cloth:66, leather:67, metal:68, wood:69, eyes:73, shell:74, hair:80
 });
 const worn=new Map([
   [finish.skin,costumeFinish.skin],[finish.cloth,costumeFinish.cloth],

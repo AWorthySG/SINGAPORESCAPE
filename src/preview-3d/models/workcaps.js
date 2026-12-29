@@ -1,4 +1,4 @@
-import {finish,surface} from '../surfaces.js';
+import {costumeFinish,finish,surface,tailoring} from '../surfaces.js';
 import {piping,sheet,tint} from '../modelling.js';
 import {badge,bead,brass,gold,gleam,ink,silver,pearl,sides,tau,stroke} from './figure.js';
 
@@ -144,7 +144,7 @@ export function weave(m,cone) {
   }
   m.frustum(0,1.581,0,cone?.084:.17,cone?.038:.043,.065,0xf4b14e,16);
 }
-export function bikeHelmet(m,dark,main,edge) {
+function ridingShell(m,dark,main,edge) {
   // A swept tail with a rear reflector and two ventilation channels.
   m.curve([[0,1.57,-.134,.052,dark],[0,1.531,-.256,.056,main],
     [0,1.402,-.391,.046,main],[0,1.385,-.449,.009,dark]],9);
@@ -181,6 +181,10 @@ export function bikeHelmet(m,dark,main,edge) {
     const stripe=t=>at(d*(.424+.831*t),2.76,.004);
     piping(m,stripe,11,.018,pearl,6);
   }
+}
+
+export function bikeHelmet(m,dark,main,edge) {
+  surface(m,costumeFinish.shell,()=>ridingShell(m,dark,main,edge),tailoring);
   for(const d of sides) {
     // A Y-shaped strap meets just below the temple and runs back into
     // the collar, keeping the face clear through the scooter lean.
