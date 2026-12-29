@@ -1,3 +1,4 @@
+import {firefly,kerisSpirit} from '../forms/firefly.js';
 import {weather} from '../forms/weather.js';
 import {tide} from '../forms/tideSpirits.js';
 import {jinn,kuning} from '../forms/haze.js';
@@ -74,6 +75,8 @@ function kris(m,p) {
 }
 
 export function flameSprite(m,p) {
+  if(p.key==='kunang_kunang')return firefly(m,p);
+  if(p.key==='keris_spirit')return kerisSpirit(m,p);
   if(['rainwindow_spirit','thunderwindow_spirit','typhoon_wisp','puddle_wisp'].includes(p.key))return weather(m,p);
   if(p.key==='hantu_air'||p.key==='hantu_laut')return tide(m,p);
   const {key,t,hit}=p,c=p.art==='thunderwindow_spirit'?0x3c72c6:flameTone[key]??p.c,k=shade(c,1.313);
