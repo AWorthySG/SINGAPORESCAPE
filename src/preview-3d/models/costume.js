@@ -1,3 +1,4 @@
+import {hair} from './garland.js';
 import {tassel} from './folds.js';
 import {streetwear} from './streetwear.js';
 import {turnout,breathingSet} from './turnout.js';
@@ -183,9 +184,11 @@ export function costume(m,id,time,walk,kit,motion={}) {
     fitJacket(part);
   });
   const fitted=!look&&kit?.helmPattern;
+  const wreath=fitted&&id==='dancer'&&fitted.base.endsWith('_headdress');
   m.group(0,.024,0,(motion.look||0)-(motion.turn||0),()=>{
     const first=m.count;
     rigid(m,fitted?'hat/'+fitted.id:'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
+      if(wreath)surface(part,finish.hair,()=>hair(part));
       if(fitted)return part.group(0,fitted.family==='plate'?1.348:1.302,0,0,()=>headpiece(part,fitted));
       if(look===7)stockingCap(part,dark,cloth);
       else {
@@ -195,7 +198,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
       metal(part,0,kit?.helm);
     },clothLevel);
     if(!look&&!fitted&&id==='merchant')tassel(m,time,walk,motion);
-    if(!fitted&&(!look||look===1)&&(id==='dancer'||id==='tuition_teacher'||id==='florist'))
+    if(wreath||!fitted&&(!look||look===1)&&(id==='dancer'||id==='tuition_teacher'||id==='florist'))
       settle(m,first,time,walk,motion,id!=='dancer');
   });
   onCollar(m,()=>{

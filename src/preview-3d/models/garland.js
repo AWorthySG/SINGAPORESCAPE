@@ -20,7 +20,7 @@ export function blossom(m,colour,inside=0xff9522){
   m.ellipsoid(0,0,.321,.294,.294,.195,inside,11,6);
   if(!m.coarse)for(let j=0;j<6;j++)bead(m,.202*Math.sin(tau*j/6),.202*Math.cos(tau*j/6),.443,.057,gleam);
 }
-function hair(m){
+export function hair(m){
   const umber=0x49222a;
   const dome=(u,v)=>{
     const a=u*tau,c=Math.cos(a),s=Math.sin(a);

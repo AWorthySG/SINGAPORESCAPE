@@ -1,8 +1,9 @@
 // Equipment catalogue and worn headwear share the same mesh. The visual
 // centre of the brow is local Y=0. Keep the front of helms raised for aiming.
-import {badge,bead,gold,pearl,sides,tau} from '../figure.js';
+import {bead,gold,pearl,sides,tau} from '../figure.js';
 import {inlay,crest,petal} from '../etching.js';
 import {imprint} from '../../../world-3d/items/imprints.js';
+import {pointed,circlet} from './ceremony.js';
 import {band,dome,halo,hood,peaked,plume,royal} from './bases.js';
 import {holiday} from './christmas.js';
 import {lanternCrown} from './lantern.js';
@@ -93,22 +94,6 @@ function plate(m,p){
   }
   inlay(m,0,.049,!light&&!m.coarse?.431:.408,.074,p);
 }
-function robes(m,p){
-  m.ellipsoid(0,.023,0,.499,.059,.441,p.shadow,19,6);
-  m.ellipsoid(0,.044,0,.489,.051,.43,p.c,19,5);
-  m.lathe([[.006,.341,.319,p.c],[.179,.268,.232,p.c,-.028],[.318,.196,.173,p.c,-.087],
-    [.427,.121,.112,p.c,-.132],[.502,.103,.081,p.shadow,-.108,.028,.089],
-    [.513,.061,.052,p.c,-.089,0,.204],[.474,0,0,p.c,-.068,0,.323]],17,true);
-  m.lathe([[.087,.346,.313,p.shadow,-.011],[.107,.337,.306,p.edge,-.011],
-    [.149,.317,.287,p.shadow,-.021],[.163,.31,.279]],16,true);
-  crest(m,0,.149,.281,.082,p);
-  for(let i=0;i<7;i++)m.group(0,0,-.054,tau*i/7,()=>badge(m,0,.211+.034*(i%2),.254,.032,p.gem));
-  bead(m,.33,.468,-.065,.041,p.gem);
-  if(p.rank>1){
-    m.rod(.33,.468,-.065,.336,.327,-.066,.008,p.edge,6);
-    badge(m,.336,.316,-.055,.056,p.gem,5);
-  }
-}
 function scout(m,p){
   const hide=p.family==='hide';
   if(hide){
@@ -152,6 +137,7 @@ export function headpiece(m,p){
 function crownShape(m,p){
   if(p.season)holiday(m,p);
   else if(p.kind==='lantern')lanternCrown(m,p);
+  else if(p.base==='moonvine_diadem'||p.family==='dancewear'&&p.base.endsWith('_headdress'))circlet(m,p);
   else if(p.base==='blessed_halo')halo(m,p);
   else if(p.base==='expedition_sentosa')tricorn(m,p);
   else if(p.base==='expedition_tunnels'){
@@ -177,7 +163,7 @@ function crownShape(m,p){
       m.rod(d*.342,.037,.163,d*.418,-.092,.153,.009,p.edge,5);
       bead(m,d*.419,-.105,.154,.035,p.gem);
     }
-  }else if(p.family==='robes')robes(m,p);
+  }else if(p.family==='robes')pointed(m,p);
   else if(p.family==='hide'||p.family==='leather')scout(m,p);
   else plate(m,p);
   if(p.kind==='monsoon'){

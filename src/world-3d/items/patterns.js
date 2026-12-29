@@ -137,6 +137,43 @@ const workshops={
 };
 const monsoon=new Map(MONSOON_BOSSES.map((b,i)=>[b.id,collection(MONSOON_COLLECTIONS[i]?.paper)]));
 const lantern=new Map(LANTERN_COLLECTIONS.map(r=>[r.key,collection(r.paper)]));
+// Cloth dyes are independent of the metal or weapon at the same tier.
+// Match the painted item, then apply the owner's field finish below.
+const fabrics=new Map();
+function suit(ids,base,edge,gem,mark){
+  const swatch=[base,edge,gem,mark];
+  for(const id of ids.split(' '))fabrics.set(id,swatch);
+}
+suit('wizard_hat wizard_robe_top wizard_robe_bottom',0x203e93,0xffba37,0x9fdaff,'stars');
+suit('mystic_hat mystic_top mystic_bottom',0x702587,0xe6a951,0xff8bd7,'moon');
+suit('astral_hat astral_robe_top astral_robe_bottom starhide_coif starhide_body starhide_chaps',
+  0x203575,0xffbd39,0xffdf81,'stars');
+suit('eternal_hat eternal_robe_top eternal_robe_bottom eternalhide_coif eternalhide_body eternalhide_chaps',
+  0xffefd6,0xe19420,0xffac22,'sun');
+suit('moonvine_diadem',0x73895c,0xd8d5ec,0xc48fe8,'moon');
+suit('lion_sun_robe',0xffdd9b,0xf69621,0xe67230,'sun');
+suit('coif',0x667895,0xd7e6ed,0xe6aa41,'rivets');
+suit('leather_body leather_chaps',0x8a4027,0xd17837,0xe6ac47,'bar');
+suit('dragonhide_coif dragonhide_body dragonhide_chaps',0x1b7240,0xffb532,0x9ee251,'scales');
+suit('hydra_leather',0x639928,0xe49c3b,0x9bdd42,'scales');
+suit('silk_headdress',0x173454,0xffc456,0xf46385,'flower');
+suit('silk_dancer_top silk_dancer_skirt',0xff8b9d,0x286364,0xffca5c,'flower');
+suit('golden_headdress golden_dancer_top golden_dancer_skirt',0xffdfbd,0xda922e,0xf36b86,'flower');
+suit('jade_headdress jade_dancer_top jade_dancer_skirt',0x25955d,0xffbf45,0xff7084,'flower');
+suit('eternal_headdress eternal_dancer_top eternal_dancer_skirt',0xffedce,0xe59623,0xffae3e,'sun');
+for(const [tier,c,edge,gem] of [
+  ['aworthy',0x1d3466,0xffbb41,0x37dae8],['sunstone',0xa21b39,0xffb934,0xf76a29],
+  ['tempest',0x304886,0xcad9f3,0x6efbff],['verdant',0x15613e,0xffc44c,0x87dd37],
+  ['eclipse',0x391d4b,0xc48960,0xc763ed],['aurora',0x56798b,0xffbb9f,0x70edeb],
+]){
+  for(const cut of ['full_helm','platebody','platelegs','plateskirt','chainbody','med_helm','scout_hood',
+    'scout_jerkin','scout_breeches','hide_coif','hide_body','hide_chaps','hat','robe_top','robe_bottom',
+    'headdress','dancer_top','dancer_skirt','gauntlets','boots']){
+    const arcane=cut==='hat'||cut==='robe_top'||cut==='robe_bottom';
+    const main=arcane&&tier==='aworthy'?0xffe6ce:arcane&&tier==='aurora'?0xab79bd:c;
+    fabrics.set(tier+'_'+cut,[main,edge,gem,metals[tier][3]]);
+  }
+}
 const family={plate:0x6684ab,robes:0x643ea4,leather:0xad643b,hide:0x297961,dancewear:0xcc365e};
 const marks=['wave','bolt','knot','sun','leaf','scales','stars','fang','wings','moon'];
 function hueColour(h){
@@ -185,7 +222,7 @@ function design(id,item) {
     line=[c,eq?.family==='robes'?silver:gold,jewel(base,hueColour(seed%360)),marks[seed%marks.length]];
     rank=raw.sidegrade?3:Math.min(4,Math.floor(Math.max(0,...Object.values(eq?.req||{}))/65));
   }
-  const [metal,edge,stone,mark]=line;
+  const [metal,edge,stone,mark]=fabrics.get(base)||line;
   const find=finds.get(item.fieldMaterial);
   const gem=find?findColour(find):stone;
   const c=finishInlay(item,metal);
