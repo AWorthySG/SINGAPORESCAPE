@@ -1,3 +1,4 @@
+import {forge,gauntletTool} from './ironwood.js';
 import {deposit} from './outcrop.js';
 import {crag} from '../creatures/masonry.js';
 import {casing,mask,seam,moltenVein} from './basalt.js';
@@ -190,6 +191,7 @@ export function construct(m,p){
     if(d<0&&s.effigy)joint(m,p,2,x,h,z+.066,.12,boot);else boot(false);
   }
   m.group(0,height,.083*drive,.182*drive-.097*prep,()=>{
+    if(p.form?.lair&&!p.arm)forge(m,p,s);
     deposit(m,p,s);
     joint(m,p,0,-.169,.039,.086,.169,chip=>sculpture(m,key+'/coat/'+c+'/'+chip,q=>shoulders(q,p,s,chip)));
     m.group(0,(s.smith?.189:s.slag?.25:.234)-.051*drive+.011*beat,s.smith?.126:.062,-.117*drive,()=>{
@@ -233,13 +235,14 @@ export function construct(m,p){
         m.group(x,h,z,-.219*d,()=>{
           sculpture(m,key+'/glove/'+d+'/'+c+'/'+chip,q=>gauntlet(q,p,s,d,chip));
           if(chip)return;
+          if(p.form?.lair)gauntletTool(m,p,s,d);
           if(s.slag)m.sweep([[0,.02,.143,.054,flash],[.019*d,-.097,.19,.031,k],[.022*d,-.207-.043*beat,.184,.021,gold]],7);
           if(s.smith&&hard)m.group(0,0,0,0,()=>hammer(m,c,k),1,.109+1.619*drive-.664*prep,.287);
         },1,-.342*prep+(s.iron?-.314:.23)*slam,(s.effigy?.743:s.iron?.287:.071)*d);
       };
       if(hard||s.slag)joint(m,p,hard?1:2,x,h,z+(s.iron?.141:0),s.iron?.187:.143,fist);else fist(false);
     }
-    if(s.slag)for(const d of sides) {
+    if(s.slag&&!p.form?.lair)for(const d of sides) {
       const x=.163*d;
       m.frustum(x,.289,-.126,.093,.074,.324,brass,9);
       m.frustum(x,.465,-.126,.094,.09,.053,c,10);

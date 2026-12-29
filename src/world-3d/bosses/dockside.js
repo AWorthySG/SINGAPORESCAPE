@@ -34,14 +34,23 @@ const steel=0xbbc7cf;
 function derrick(m,p,s){
   const {prep,drive,beat,c}=p;
   const h=.892,z=s.rail?.019:-.061;
-  const angle=(s.rail?.566:.088)+(s.rail?.419:.716)*prep-(s.rail?.71:.33)*drive;
-  const length=s.rail?.827:.562;
+  const port=p.art==='lair_tuas_crane_colossus';
+  const angle=(s.rail?.566:port?.329:.088)+(s.rail?.419:.716)*prep-(s.rail?.71:.33)*drive;
+  const length=s.rail?.827:port?.671:.562;
   const radius=s.rail?.084:.058;
   const tackle=()=>joint(m,p,1,0,-.058,.026,.106,chip=>{
     m.block(0,0,0,.146,.106,.099,iron,.017);
     bars(m,0,0,.066,.131,.074);
-    if(p.art==='lair_tuas_crane_colossus'){
-      m.group(0,-.043,0,0,()=>hook(m,chip,false),1.239);
+    if(port){
+      // Twin cargo claws turn on their pins and close on the hit.
+      for(const d of sides){
+        m.group(.039*d,-.034,0,0,()=>{
+          m.curve([[0,.018,0,.027,iron],[.036*d,-.061,0,.031,gold],
+            [.073*d,-.134,0,.022,c],[.046*d,-.161,0,.018,iron],
+            [0,-.166,0,.001,high]].slice(0,chip&&d>0?2:5),8);
+          bolt(m,0,0,.048,.028);
+        },1,0,d*(.29+.42*prep-.559*drive));
+      }
       bead(m,0,-.046,.044,.042,gold);
     }else if(s.rail)m.group(0,-.006,.004,.103*beat,()=>hook(m,chip,false),1.369);
     else hook(m,chip,false);
@@ -53,6 +62,17 @@ function derrick(m,p,s){
     for(const d of sides){
       m.block(l*.5,radius*d,0,l,.036,.16,c,.008);
       if(!chip)m.rod(0,(radius+.015)*d,.071,l,(radius+.015)*d,.071,.008,gold,6);
+    }
+    if(port){
+      m.rod(.069,.026,0,-.033,.243,0,.039,iron,8);
+      m.rod(-.033,.242,-.08,-.033,.242,.08,.046,gold,9);
+      for(const d of sides){
+        m.rod(-.033,.261,.045*d,l,.083,.052*d,.011,iron,6);
+        m.rod(-.033,.261,.045*d,-.212,-.007,.053*d,.012,iron,6);
+      }
+      m.block(-.138,-.029,0,.319,.063,.122,c,.019);
+      m.block(-.243,-.071,0,.13,.172,.212,iron,.022);
+      bars(m,-.24,-.088,.108,.104,.069);
     }
     if(s.rail){
       // A plated port crane with an angled hazard band and hoist drum.
@@ -81,7 +101,7 @@ function derrick(m,p,s){
   const whole=()=>{
     handle(false);
     m.group(length,0,0,0,()=>{
-      const long=(s.rail?.473:.283)+.081*prep+(s.rail?.143:.246)*drive;
+      const long=(s.rail?.473:port?.406:.283)+.081*prep+(s.rail?.143:.246)*drive;
       const lift=chip=>{
         for(const d of sides)m.rod(d*.035,0,0,d*.029,-long*(chip?.347:1),0,.011,night,6);
       };

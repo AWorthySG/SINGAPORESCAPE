@@ -22,8 +22,6 @@ export function deposit(m,p,s){
         m.curve([[x,-.107,-.017,.047,wood],[x,.047,-.181,.041,p.k],
           [x,.29-.046*i,-.146,.036,brass],[d*.15,.299-.043*i,-.108,.029,slate]],9);
       }
-      m.frustum(d*.163,.512,-.126,.122,.072,.091,p.c,8);
-      m.frustum(d*.163,.562,-.126,.092,.131,.036,gold,8);
     }else if(s.molten){
       for(let i=0;i<3;i++){
         const x=d*(.227+.083*i);
