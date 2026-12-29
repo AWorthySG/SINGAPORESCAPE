@@ -11,7 +11,8 @@ import {paddedFoot} from './prowlers.js';
 import {haunch} from './detail.js';
 import { leaf as frond } from '../field/details.js';
 import { bead } from '../../preview-3d/models/figure.js';
-export { bat,bird } from './flight.js';
+export { bat } from './flight.js';
+export {bird} from '../forms/fishers.js';
 
 function ears(m,x,y,z,r,c,inside) {
   for (const d of sides) {

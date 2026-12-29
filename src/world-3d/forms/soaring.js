@@ -7,6 +7,9 @@ import {dark,gold,pearl,shade,sides} from '../creatures/shapes.js';
 // The small aerial insectivores have a pointed blade, the eagles a broad
 // fan of separated primary 'fingers', and the petrel a long bent elbow.
 const flight={
+  hornbill:[.497,.14,.568,.153,9,8.13,.521,.352],
+  kingfisher:[.363,-.037,.347,.149,8,13.74,.471,.413],
+  dawncarver:[.629,-.159,.498,.057,8,7.062,.367,.326],
   white_bellied_sea_eagle:[.557,.172,.578,.193,9,6.08,.327,.243],
   garuda_fledgling:[.582,.138,.648,.374,10,8.41,.454,.622],
   copper_kite:[.517,.009,.453,.128,7,7.52,.413,.13],
@@ -91,9 +94,9 @@ export function soaring(m,p,h,f,coat,tip){
   const [bend,tilt]=variations[f.profile];
   const family=flight[key]?key:p.key;
   const length=(.167+.118*spec[0]+(spec[2]>.52?.041:0))*(.63+.37*f.wing);
-  const phase=p.t*spec[5]+1.392*p.hit;
+  const phase=p.t*spec[5]+1.392*p.hit+(f.beat||0);
   const glide=family==='crimson_sunbird'?.144:family==='zenith_firebird'?.212:0;
-  const sweep=spec[7]+tilt+spec[6]*Math.sin(phase)-p.hit*.304+glide;
+  const sweep=spec[7]+tilt+spec[6]*Math.sin(phase)-p.hit*.304+glide+(f.incline||0);
   const lag=bend-.301*Math.cos(phase)+.126*p.hit;
   const bank=.086*Math.cos(3.414*p.t+.476*f.profile);
   const name='flight/'+(p.form?.id||key);
