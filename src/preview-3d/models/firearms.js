@@ -1,8 +1,9 @@
 // Authored in grip space. The camera can come right up to the cheekpiece,
 // while the old shot origins and the wrist pivots stay fixed.
+import {glass} from './optics.js';
 import {piping,sheet,tint} from '../modelling.js';
 import {finish,piece,surface} from '../surfaces.js';
-import {ink,brass,leather,steel,pearl,sides,tau,rigid,stroke} from './figure.js';
+import {ink,brass,leather,steel,sides,tau,rigid,stroke} from './figure.js';
 import {crest,inlay,ironwork} from './etching.js';
 const blue=0x1d2c42,nut=0x953f28;
 const service={...ironwork,c:0x516339,edge:0x81965a,gem:0xe4c348,shine:0x72805a};
@@ -20,27 +21,6 @@ function crown(m,y,z,r,p){
     [-r*.117,r*.659,r*.659,0x182336],[-r*.447,r*.653,r*.653,0x130f1b],
     [-r*.45,0,0]],16,false),1,Math.PI*.5);
   surface(m,finish.matte,()=>rim(m,y,z-r*.282,.002,r*.661,0x0d0e18));
-}
-function glass(m,y,z,r,back=false){
-  m.group(0,y,z,back?Math.PI:0,()=>{
-    surface(m,finish.crystal,()=>{
-      const lens=(a,t)=>{
-        const w=t*r;
-        return [w*Math.sin(a),w*Math.cos(a),r*.274*(1-t*t)];
-      };
-      sheet(m,(u,v)=>lens(tau*u,v),24,8,(u,v)=>{
-        const h=v*Math.cos(u*tau),c=h<-.56?0x169cad:h<-.26?0x26628b:
-          h<-.04?0x273d62:h<.249?0x418db1:0x88d0d7;
-        return tint(c,1.079-.667*v*v*v);
-      });
-      // A curved, broken reflection on the convex objective.
-      sheet(m,(u,v)=>{
-        const [x,h,d]=lens((u-.59)*1.867,.691+.194*Math.sin(u*Math.PI)*v);
-        return [x,h,d+.001];
-      },10,3,(_u,v)=>v>.67?0x85d5ec:0xe6ffff);
-      m.ellipsoid(-.353*r,.274*r,.231*r,.091*r,.092*r,.056*r,pearl,9,5);
-    });
-  });
 }
 function cheek(m,side,x,y,z,draw,scale=1){
   m.group(x*side,y,z,side*Math.PI/2,draw,scale);

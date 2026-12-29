@@ -1,5 +1,6 @@
 import {piping} from '../modelling.js';
 import {surface,finish} from '../surfaces.js';
+import {microphone} from './microphone.js';
 import {instrument,phone} from './instruments.js';
 import {civic} from './civicTools.js';
 import {wardrobes} from './wardrobe.js';
@@ -119,7 +120,7 @@ export function otherTool(m,id) {
       m.box(.041,.154,.013,.081,.017,.007,ink);
       for(let j=0;j<4;j++)m.box(0,.064-j*.032,.014,.177,.009,.007,steel);
       return;
-    case 'karaoke_host': handle(m,.137,ink); bead(m,0,.191,0,.071,silver); return;
+    case 'karaoke_host': m.group(0,-.01,0,0,()=>microphone(m),.795); return;
     case 'tailor': m.rod(0,-.073,0,0,.356,0,.014,silver,5); return;
     case 'carpark_attendant':
       m.lathe([[-.172,0,0,steel],[-.161,.018,.018,silver],[-.139,.02,.02,0xc73224],

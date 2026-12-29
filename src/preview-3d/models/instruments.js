@@ -1,6 +1,10 @@
 // Hinges, keys and screens are part of the model, so their angles follow
 // the palms on quiz, stamp, flash and presentation skills.
 import {ink,pearl,gold,gleam,steel,silver,sides,stroke,loop,bead,rigid} from './figure.js';
+import {glass} from './optics.js';
+import {microphone} from './microphone.js';
+import {sheet,piping} from '../modelling.js';
+import {finish,surface} from '../surfaces.js';
 import {crest,inlay} from './etching.js';
 const slate=0x213149,red=0xe94842,mint=0x35d5a6,blue=0x3583bc,navy=0x214475,green=0x287753;
 
@@ -8,7 +12,8 @@ const slate=0x213149,red=0xe94842,mint=0x35d5a6,blue=0x3583bc,navy=0x214475,gree
 function workbook(m,p,k,r){
   m.block(0,.138,-.013,.042,.355,.076,p.shadow,.012);
   for(const d of sides)m.group(0,.138,.009,-d*(.401+.311*r-.201*k),()=>{
-    rigid(m,'page:'+p.id+':'+d,m=>{
+    rigid(m,'page:'+p.id+':'+d,m=>surface(m,finish.paper,()=>{
+      const start=m.count;
       m.block(.122*d,0,-.017,.247,.344,.055,p.c,.011);
       m.block(.121*d,0,.012,.226,.322,.039,pearl,.009);
       m.box(.121*d,0,.004,.227,.323,.005,0xe1c994);
@@ -30,14 +35,37 @@ function workbook(m,p,k,r){
         }
         stroke(m,[[.112,.063,.046],[.141,.026,.047],[.206,.128,.047]],.009,red,5);
       }
+      if(!m.coarse){
+        for(let j=0;j<3;j++)m.box(.12*d,-.161,.001+j*.012,.224,.002,.003,0xc69969);
+        // A turned-down corner and a slim fabric bookmark stick out of
+        // the page block. Leave the spine flat for the six binding rings.
+        m.tri([.23*d,.164,.034],[.23*d,.119,.034],[.181*d,.164,.034],0xebc276);
+        piping(m,t=>[d*(.181+.049*t),.164-.045*t,.036],5,.0018,0xc89556,4);
+        if(d>0)surface(m,finish.cloth,()=>{
+          sheet(m,(u,v)=>[.174+.031*u,-.158-.057*v+.012*v*Math.sin(u*Math.PI),
+            .016-.037*v*v],6,6,red,true);
+        });
+        // Bend the pages, writing and the sketched curves together.
+        const a=m.data;
+        for(let i=start*9;i<m.count*9;i+=9){
+          if(a[i+2]<-.008)continue;
+          const x=Math.abs(a[i]),width=.241;
+          a[i+2]+=.013*Math.sin(Math.PI*x/width);
+          a[i+3]-=a[i+5]*(.013*Math.PI/width)*d*Math.cos(Math.PI*x/width);
+        }
+      }
       m.group(.122*d,0,-.05,Math.PI,()=>crest(m,0,0,0,.061,p));
-    });
+    }),m.coarse);
   });
   for(let j=0;j<6;j++)m.group(0,.013+j*.051,.024,0,()=>loop(m,0,0,0,.031,.029,.0045,p.edge,7),1,Math.PI/2);
 }
 function laptop(m,p,k,r){
   rigid(m,'keyboard:'+p.id,m=>{
     m.block(0,0,.101,.516,.039,.314,p.c,.014);
+    for(const d of sides){
+      m.block(d*.257,-.001,.074,.007,.011,.068,ink,.003);
+      for(let j=0;j<4;j++)m.box(d*.257,-.001,.125+.012*j,.007,.009,.006,p.shadow);
+    }
     m.block(0,.022,.111,.458,.017,.181,slate,.005);
     for(let j=0;j<3;j++)for(let i=-4;i<=4;i++)
       m.box(i*.049,.032,.062+.047*j,.038,.009,.032,i===4&&j===2?p.gem:steel);
@@ -51,6 +79,9 @@ function laptop(m,p,k,r){
       m.block(0,.179,.024,.466,.331,.019,slate,.006);
       m.block(0,.179,.041,.442,.307,.017,navy,.004);
       m.box(0,.308,.051,.419,.026,.004,steel);
+      m.ellipsoid(0,.344,.034,.006,.006,.004,ink,7,4);
+      for(let j=0;j<4;j++)m.box(0,.087+j*.051,.05,.393,.003,.002,0x35588c);
+      m.tri([.193,.291,.054],[.216,.291,.054],[.216,.106,.054],0x3364a6);
       for(let i=0;i<3;i++)bead(m,.137+.024*i,.306,.054,.008,[mint,gold,red][i]);
       for(let i=0;i<5;i++){
         const h=[.081,.134,.112,.164,.197][i];
@@ -71,37 +102,75 @@ function camera(m,p,k){
     m.block(0,.133,0,.146,.093,.092,ink,.012);
     m.block(0,.141,.051,.121,.066,.019,pearl,.006);
     m.frustum(-.147,.127,.036,.033,.033,.027,p.edge,11);
-    m.frustum(.151,.126,0,.042,.043,.037,p.c,11);
+    m.frustum(.151,.126,0,.042,.043,.037,p.c,17);
+    for(let j=0;j<12;j++){
+      const a=j*Math.PI/6;
+      m.rod(.151+.015*Math.sin(a),.147,.015*Math.cos(a),.151+.038*Math.sin(a),.147,
+        .038*Math.cos(a),.0029,j?ink:pearl,4);
+    }
+    m.block(0,.117,-.071,.104,.061,.029,ink,.009);
+    m.block(0,.119,-.088,.071,.044,.009,0x162e51,.004);
     for(const d of sides)m.block(.159*d,.011,-.073,.059,.081,.026,p.c,.011);
     m.block(0,-.006,-.079,.232,.151,.027,steel,.007);
     m.block(0,-.006,-.095,.217,.136,.012,blue,.006);
-    m.ellipsoid(.032,-.009,-.104,.056,.052,.006,p.gem,7,4);
+    m.group(.012,-.017,-.106,Math.PI,()=>{
+      m.ellipsoid(0,.001,0,.045,.048,.006,pearl,11,6);
+      for(const d of sides)m.curve([[.014*d,.011,.007,.002,ink],[.02*d,.017,.008,.003],
+        [.026*d,.011,.007,.002]],5);
+      m.ellipsoid(0,-.012,.007,.012,.006,.002,red,6,3);
+      for(const d of sides)for(const k of sides){
+        m.rod(.053*d,.034*k,.004,.069*d,.034*k,.004,.0024,mint,4);
+        m.rod(.069*d,.034*k,.004,.069*d,.018*k,.004,.0024,mint,4);
+      }
+    });
     m.rod(0,0,.058,0,0,.198,.104,p.shadow,14);
     for(let i=0;i<4;i++)m.rod(0,0,.087+i*.027,0,0,.097+i*.027,.108,i===1?p.edge:p.c,14);
     inlay(m,.154,.055,.083,.023,p);
   });
   m.group(0,0,.046*k,0,()=>{
-    m.rod(0,0,.152,0,0,.273,.116,ink,14);
-    for(const z of [.163,.245])m.rod(0,0,z,0,0,z+.013,.118,p.edge,14);
-    m.rod(0,0,.265,0,0,.281,.085,0x215396,14);
-    m.ellipsoid(0,0,.278,.064,.064,.016,0x2783bc,12,5);
-    m.ellipsoid(-.026,.024,.294,.022,.023,.007,0x78f4ef,7,4);
-    bead(m,-.032,.031,.301,.009,pearl);
+    rigid(m,'objective:'+p.id,b=>surface(b,finish.metal,()=>{
+      b.rod(0,0,.152,0,0,.288,.116,ink,24);
+      for(const z of [.163,.245])b.rod(0,0,z,0,0,z+.013,.118,p.edge,24);
+      if(!b.coarse)for(let j=0;j<32;j++)b.group(0,0,.216,0,()=>{
+        b.block(0,.116,0,.009,.009,.047,j%8?0x354055:pearl,.003);
+      },1,0,j*Math.PI/16);
+      b.rod(0,0,.282,0,0,.297,.099,slate,24);
+      glass(b,0,.299,.086);
+    }),m.coarse);
   });
 }
 
 export function phone(m,p) {
-  m.block(0,.116,0,.166,.291,.043,p?.c||slate,.018);
-  m.block(0,.121,.024,.148,.253,.016,ink,.007);
-  m.block(0,.123,.037,.134,.215,.014,0xec7ba0,.006);
-  m.ellipsoid(0,.144,.051,.049,.058,.009,pearl,9,5);
-  for(const d of sides)m.ellipsoid(d*.017,.157,.061,.008,.009,.004,ink,5,4);
-  m.ellipsoid(0,.125,.061,.013,.009,.004,red,6,4);
-  m.box(.018,.048,.048,.071,.012,.007,pearl);
-  bead(m,-.046,.048,.049,.016,mint);
-  m.box(0,.247,.041,.051,.009,.007,steel);
-  for(const d of sides)m.rod(.042*d,.212,-.018,.042*d,.212,-.034,.022,ink,8);
-  if(p)m.group(0,.104,-.022,Math.PI,()=>crest(m,0,0,0,.042,p));
+  rigid(m,'phone/'+(p?.id||'palm'),m=>surface(m,finish.metal,()=>{
+    m.block(0,.116,0,.166,.291,.043,p?.c||slate,.018);
+    m.block(0,.121,.024,.148,.253,.016,ink,.007);
+    m.block(0,.123,.037,.134,.215,.014,0xe67193,.006);
+    // A tilted pane with the same smile as the character behind it.
+    surface(m,finish.matte,()=>{
+      m.tri([-.067,.223,.045],[.025,.223,.045],[-.067,.123,.045],0xf399b1);
+      m.ellipsoid(0,.142,.05,.047,.064,.009,pearl,12,6);
+      for(const d of sides){
+        m.curve([[.011*d,.154,.061,.003,ink],[.018*d,.164,.062,.0037],
+          [.026*d,.154,.061,.003]],5);
+        m.ellipsoid(.03*d,.139,.06,.009,.006,.002,0xf5838a,6,3);
+      }
+      m.rod(0,.172,.061,0,.191,.061,.0029,ink,5);
+      m.rod(-.008,.183,.061,.008,.183,.061,.0029,ink,5);
+      m.ellipsoid(0,.131,.061,.013,.009,.004,ink,7,4);
+      m.ellipsoid(0,.128,.064,.009,.005,.003,red,6,4);
+      m.box(.018,.048,.048,.071,.012,.007,pearl);
+      bead(m,-.046,.048,.049,.016,mint);
+    });
+    m.box(0,.247,.041,.051,.009,.007,steel);
+    for(const d of sides){
+      const x=.042*d;
+      m.rod(x,.212,-.018,x,.212,-.034,.022,ink,10);
+      m.rod(x,.212,-.033,x,.212,-.037,.015,blue,9);
+      bead(m,x-.006,.216,-.039,.0045,pearl);
+      m.block(.083*d,.163,.001,.008,.049,.011,silver,.003);
+    }
+    if(p)m.group(0,.104,-.022,Math.PI,()=>crest(m,0,0,0,.042,p));
+  }),m.coarse);
 }
 function keys(m,p,remote,k){
   const w=remote?.164:.237;
@@ -156,17 +225,6 @@ export function instrument(m,id,p,k,r){
       bead(m,0,.377,0,.032,red);
       bead(m,0,.405,0,.012,pearl);
       return;
-    case 'wedding_emcee':
-      m.frustum(0,.027,0,.042,.052,.326,p.shadow,11);
-      m.frustum(0,.092,0,.051,.052,.138,p.c,11);
-      for(const y of [-.098,.16])m.frustum(0,y,0,.055,.055,.022,p.edge,11);
-      m.ellipsoid(0,.25,0,.097,.106,.097,p.c,14,8);
-      for(let i=-2;i<=2;i++){
-        const radius=.098-.0044*i*i;
-        m.frustum(0,.25+i*.031,0,radius,radius,.012,i===0?p.edge:p.shine,13);
-      }
-      m.block(0,.103,0,.152,.101,.132,p.c,.019);
-      for(const d of sides)m.group(0,.101,.067*d,d===1?0:Math.PI,()=>crest(m,0,0,0,.046,p));
-      return;
+    case 'wedding_emcee':return microphone(m,p);
   }
 }
