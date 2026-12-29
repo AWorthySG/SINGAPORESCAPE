@@ -1,3 +1,5 @@
+import {carriage} from '../forms/bearing.js';
+import {waderNeck,waderCrown,flightless} from '../forms/waders.js';
 import {display} from '../forms/display.js';
 import {vane,vaneTip} from './vanes.js';
 import {plumageForm,nape} from './birdForms.js';
@@ -75,9 +77,9 @@ function plume(m,x,y,z,a,b,length,w,c,tip,eyeSpot) {
 function bill(m,key,long,sun,eagle,owl,hit){
   const hook=eagle||owl,crow=key==='house_crow',duck=key==='ducks';
   const len=hook?.163:long?.384:sun?.247:duck?.194:crow?.215:.129;
-  const width=duck?.086:sun?.016:long?.032:eagle?.059:.041;
+  const width=duck?.086:sun?.016:long?key==='milky_stork'?.052:.034:eagle?.059:.041;
   const shadeC=sun||crow||key==='white_bellied_sea_eagle'||key==='rock_pigeon'?obsidian:
-    owl?0xd68420:gold;
+    owl?0xd68420:key==='grey_heron'?0xf39b25:gold;
   // Holding a little thickness up to the hook keeps raptor bills readable
   // from above. The lower mandible opens through the peck.
   if(hook){
@@ -86,7 +88,7 @@ function bill(m,key,long,sun,eagle,owl,hit){
       [.139,width*.278,-.081,-.014],[.142,0,-.106,-.106]],shadeC,{n:10,belly:dark});
     if(!m.coarse)for(const d of sides)m.ellipsoid(d*width*.827,.016,.034,.009,.006,.013,dark,7,4);
   }else{
-    const mid=long?.018:duck?.012:sun?.004:.027;
+    const mid=long?key==='milky_stork'?.041:.027:duck?.012:sun?.004:.027;
     contour(m,[[-.029,0,0,0],[0,width,-.019,mid*1.38],[.263*len,width*.968,-.013,mid],
       [.715*len,(duck?.978:.591)*width,sun?-.059:-.011,sun?-.039:mid*.47],
       [.953*len,width*(duck?.87:.158),sun?-.091:-.012,sun?-.079:0],
@@ -141,7 +143,7 @@ export function avian(m,p) {
   const head=color?color[1]:owl?shade(mantle,1.126):snow?0xfff3de:cassowary?0x308cd7:mantle;
   const belly=p.belly??color?.[2]??(sun?gold:fan?shade(mantle,1.31):pearl);
   const wing=p.plume??color?.[3]??(snow?0x475176:fan?0x148275:shade(mantle,.74));
-  const form=plumageForm(p);
+  const form=carriage(p,plumageForm(p),swift);
   const h=(long?.528:swift?.561:owl?.334:.357)*form.h+Math.abs(step)*.046-.042*hit+(swift?.084*Math.sin(t*6):0);
   const reach=.134*hit;
   const stretch=p.windup?.058:0;
@@ -161,6 +163,7 @@ export function avian(m,p) {
     [.028,width,h-depth,h+depth],[.139,width*.912,h-depth*.909,h+depth*.988],
     [.233,width*.644,h-depth*.612,h+depth*.857],[.298,0,h+.045,h+.045]],
     mantle,{n:16,back:shade(mantle,.914),belly,bib:owl?.165:swift?-.002:-.217});
+  if(cassowary)flightless(m,p,body,form,mantle,wing);
   if(!m.coarse)for(let i=0;i<5;i++)for(let j=-2;j<=2;j++){
     const crest=i===4?shade(mantle,1.067):mantle;
     plate(m,body,-.254+.091*i,(j+.41*(i%2))*.42,.075,.247,crest,.013);
@@ -190,8 +193,9 @@ export function avian(m,p) {
   for (const d of sides) {
     const stride=d*step;
     const perch=key==='crimson_sunbird'||key==='chinaberry_finch';
-    const foot=perch?h-.21:.049+Math.max(0,stride)*.121;
-    const z=perch?.064:.022+stride*.106;
+    const stepUp=d===form.side?form.lift:0;
+    const foot=perch?h-.21:.049+Math.max(0,stride)*.121+stepUp;
+    const z=perch?.064:.022+stride*.106+form.step*d+stepUp*.858;
     const leg=color?color[5]:long&&!eagle?0xd25e58:gold;
     if(swift&&!perch){
       // Fold the tarsus against the body in flight. The claws uncurl on attack.
@@ -217,6 +221,10 @@ export function avian(m,p) {
           [.105*d+.049*a,knee-.043,-.019,.001,shade(belly,.779)]],6);
       }
     }
+    if(cassowary){
+      m.curve([[d*.102,h-.097,-.017,.075,mantle],[d*.106,h*.553,-.034,.069,wing],
+        [d*.102,h*.431,-.048,.043,leg],[d*.094,foot+.029,z,.026,leg]],9);
+    }
     if(!m.coarse||perch){
       talons(m,d,h,foot,z,leg,perch);
       continue;
@@ -233,25 +241,26 @@ export function avian(m,p) {
       else for(let i=0;i<3;i++)bead(m,-.082-.044*i,.022,.016,.048,i===1?gold:0xe4452b);
     });
   }
-  const height=h+(long?.472:fan?.38:owl?.241:swift?.096:.204)*form.neck+stretch-hit*(long?.218:.096);
-  const z=(owl?.134:fan?.198:long?.298:swift?.312:.241)+reach;
+  const height=h+(long?.472:fan?.38:owl?.241:swift?.096:.204)*form.neck+stretch+form.rise-hit*(long?.218:.096);
+  const z=(owl?.134:fan?.198:long?.298:swift?.312:.241)+reach+form.reach;
   const neck=key==='great_argus'?0x993d2a:head;
-  if(fan||long){
-    const a=cassowary?.118:key==='grey_heron'?.062:.076;
+  if(long)waderNeck(m,p,form,h,height,z,mantle,neck);
+  else if(fan){
+    const a=.076;
     m.curve([[0,h-.028,.087,.104,mantle],[0,h+.106,.171,.108,neck],
       [0,h+.23-.076*hit,.186,a,neck],[0,height-.131,z-.136,a*.811,neck],
       [0,height-.026,z-.057,a,neck],[0,height,z,.065,neck]],11);
-    if(cassowary)for(const d of sides)m.curve([[d*.04,h+.241,.231,.012,0xdf3352],
-      [d*.049,h+.19,.283,.029,0xdf3352],[d*.053,h+.113,.262,.002,0xff5763]],7);
+
   }else m.curve([[0,h,.139,.094,mantle],[0,height-.071,z-.081,.127,neck],
     [0,height,z,.094,neck]],10);
   const r=owl?.212:long?.108:fan?.114:eagle?.127:sun?.126:.143;
-  m.group(0,height,z,.062*Math.sin(t*2.358),()=>{
+  m.group(0,height,z,form.turn+.062*Math.sin(t*2.358),()=>{
     const skull=contour(m,[[-1.19*r,0,0,0],[-.932*r,.629*r,-r*.539,r*.633],
       [-.479*r,.931*r,-r*.841,r*.867],[0,r,-.852*r,.931*r],
       [.461*r,.888*r,-.753*r,.831*r],[.819*r,.602*r,-.566*r,.569*r],
       [r,0,0,0]],head,{n:16,belly:eagle?pearl:shade(head,.906)});
-    if(key!=='spotted_wood_owl'||p.form?.stage||p.form?.habitat)nape(m,p,r,head,tip);
+    if(long)waderCrown(m,p,form,skull);
+    else if(key!=='spotted_wood_owl'||p.form?.stage||p.form?.habitat)nape(m,p,r,head,tip);
     for(const d of sides){
       if(owl){
         owlDisc(m,d,head,key);
@@ -300,12 +309,10 @@ export function avian(m,p) {
       quill(m,j*.031,r*.721,.011,.042,.24,.078,j*.047,head,tip);
     }
     m.group(0,-.012,r*(owl?1.001:.808),0,()=>bill(m,key,long&&!cassowary,sun,eagle,owl,hit),(owl?.78:1)*form.bill);
-    if(cassowary)m.lathe([[.071,.027,.084,0x8c563a],[.13,.036,.066,0xb67a42,-.016],
-      [.209,.018,.051,0x9a6b42,-.031],[.234,0,0,0xd7b474,-.041]],9,true,true);
-    else if(tuft&&!owl&&!fan)for(let i=-1;i<=1;i++){
+    if(tuft&&!owl&&!fan&&!cassowary)for(let i=-1;i<=1;i++){
       const end=[i*.062,r*(fan?1.92:1.362),-.087-i*.029];
       m.rod(0,r*.747,0,...end,fan?.006:.019,fan?dark:0xeb4930,6);
       bead(m,...end,.022,fan?tip:gold);
     }
-  },1,hit*.222,.051*Math.sin(t*3.274));
+  },1,hit*.222+form.nod,.051*Math.sin(t*3.274));
 }

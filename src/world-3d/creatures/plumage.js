@@ -69,11 +69,11 @@ export function wingSet(m,p,h,swift,coat,edge,form){
         const billow=key==='garuda_fledgling'?.752:/(sunbird|eagle|kite|tern|firebird)/.test(key)?.598:.285;
         const reach=form.wing*(/eagle|kite|garuda/.test(key)?.782:.624);
         const n=key==='white_bellied_sea_eagle'?9:key==='copper_kite'?6:7;
-        plumage(m,d,phase,reach,coat,shade(coat,1.201),edge,n,billow);
+        plumage(m,d,phase,reach,coat,shade(coat,1.201),edge,n,billow+(form.raise||0));
       }else{
-        const lift=.067+.057*Math.sin(t*4)+1.164*hit+(p.windup?.372:0);
+        const lift=.067+.057*Math.sin(t*4)+1.164*hit+(p.windup?.372:0)+(form.raise||0);
         const owl=/owl|screech/.test(key);
-        m.group(d*(owl?.168:.143)*form.w,.064,.027,-d*.11,()=>{
+        m.group(d*(owl?.168:.143)*form.w,.064,.027,-d*(.11+(form.raise||0)*.871),()=>{
           const folded=contour(m,[[-.389,0,-.072,-.072],[-.329,.037,-.109,.006],
             [-.173,.067,-.151,.039],[-.063,.078,-.158,.068],[.054,.052,-.091,.049],
             [.099,0,-.038,-.038]],coat,{n:10,back:shade(coat,1.137)});
