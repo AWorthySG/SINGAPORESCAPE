@@ -1,6 +1,6 @@
 // Christmas parade. Keep the original confection, instrument or ornament
 // as the dominant shape so silhouettes survive at the game's normal zoom.
-import {contour,marking} from './contour.js';
+import {contour} from './contour.js';
 import {vane,vaneTip} from './vanes.js';
 import { gold, pearl, dark, eye, cheek, shade, wing, sides } from './shapes.js';
 import { bead, badge, loop } from '../../preview-3d/models/figure.js';
@@ -13,7 +13,7 @@ import { snake, terrapin } from './river.js';
 import { confectionFlier } from './frostlings.js';
 import { shellback } from './littoral.js';
 import { spectre } from './spirits.js';
-import { boar } from '../../preview-3d/actors.js';
+import { truffle } from './truffle.js';
 const red=0xcb283d, cranberry=0x92203a, pine=0x23704a, leafC=0x54a234, toffee=0xd8863b,
   blue=0x18427b, pink=0xfc88ad, cream=0xfff7df, icing=0xfffafa;
 function face(m,z,r=.054) {
@@ -95,16 +95,7 @@ function festiveFauna(m,p) {
       break;
     }
     case 'parade_truffle':
-      boar(m,{...p,furColour:0x71352f,maneColour:0xe7c29d,backDetail:flank=>{
-        for(const d of sides)for(let j=0;j<5;j++){
-          const z=.222-.136*j;
-          marking(m,flank,[[z+.03,.046*d,.001],[z-.019,d*.55,.016],
-            [z-.031,d*.887,.018],[z-.087,1.28*d,.004]],0xffdfb7);
-          const [x,y,h]=flank(z,.426*d);
-          m.curve([[x,y-.016,h,.034,0xeac69b],[x+d*.031,y+.062,h-.061,.049,cream],
-            [x+d*.058,y+.081,h-.132,.027,0xe0aa73],[x+d*.079,y+.043,h-.189,.001,cream]],8);
-        }
-      }});
+      truffle(m,p);
       break;
     case 'parade_holly':
       prowler(m,{...p,key:'holly_fox',c:0xf1873b,k:pearl});

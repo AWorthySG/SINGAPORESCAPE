@@ -1,5 +1,6 @@
 import {contour,rosette} from './contour.js';
 import {vaneTip} from './vanes.js';
+import {copperback} from './copperback.js';
 import {carapace,chela} from './carapace.js';
 import {conch,mosaic,valve,sideRidge} from './tideline.js';
 import {mantle,walkingLeg} from './shellwork.js';
@@ -18,11 +19,10 @@ function legs(m,p,y,width,c) {
   }
 }
 export function horseshoe(m,p) {
-  const {key,step,hit}=p, reef=key==='copperback_horseshoe';
-  const y=.23+Math.abs(step)*.053;
-  const c=p.art==='reef_plateback'?0x399f9d:reef?0x447979:0xb46636,b=reef?0xf68436:0xfdb150;
+  const {key,step,hit}=p;
   const {stock=key,reach=1,fan=1,rays=3}=p.form||{};
-  const flat=stock==='reef_plateback';
+  if(key==='copperback_horseshoe'||stock==='reef_plateback')return copperback(m,p,stock==='reef_plateback');
+  const y=.23+Math.abs(step)*.053,c=0xb46636,b=0xfdb150;
   legs(m,p,y,.385,b);
   m.ellipsoid(0,y,.109,.383,.213,.375,0xea9551,10,6);
   m.group(0,y-.013,.02+hit*.131,0,()=>{
@@ -30,24 +30,23 @@ export function horseshoe(m,p) {
       [-.226,.267,-.061,.169],[-.146,.424,-.093,.192,-.219],[-.066,.474,-.099,.274,-.249],
       [.091,.451,-.089,.299,-.3],[.25,.383,-.051,.249,-.208],[.374,.262,-.038,.152,-.319],
       [.438,.149,-.029,.092],[.477,0,.028,.028]],c,{n:18,back:shade(c,1.126),belly:b});
-    const lip=reef?0x91d8c3:0xffc878;
+    const lip=0xffc878;
     for(const d of sides){
       const edge=[];
       for(let j=0;j<=14;j++)edge.push([...shield(-.191+.644*j/14,d*1.87).slice(0,3),.019,b]);
       m.sweep(edge,6);
-      for(let i=0;i<(flat?5:3);i++){
-        const v=d*(.302+i*(flat?.311:.508));
+      for(let i=0;i<3;i++){
+        const v=d*(.302+i*.508);
         const row=[];
-        for(let j=0;j<8;j++)row.push([...shield(-.18+j*.086,v,.006).slice(0,3),.009,reef?b:shade(c,.657)]);
+        for(let j=0;j<8;j++)row.push([...shield(-.18+j*.086,v,.006).slice(0,3),.009,shade(c,.657)]);
         m.sweep(row,5);
-        if(reef)rosette(m,shield,.253,v,.026,.119,lip);
       }
       m.group(d*.161,.104,.387,d*.363,()=>{
         m.ellipsoid(0,-.006,-.018,.066,.061,.059,shade(c,.624),8,5);
-        eye(m,0,0,.023,.04,reef,0xc88623,d);
+        eye(m,0,0,.023,.04,false,0xc88623,d);
       });
       m.sweep([[d*.342,.059,-.073,.078,c],[d*.416,.036,-.219,.046,b],
-        [d*(flat?.473:.393),.019,-.367*fan,.001,lip]],7,true);
+        [d*.393,.019,-.367*fan,.001,lip]],7,true);
       for(let j=0;j<Math.min(7,rays+1);j++){
         const v=-.225-.218*j/Math.min(7,rays+1),a=shield(v,d*1.19).slice(0,3);
         m.sweep([[...a,.033,b],[a[0]+.094*d,a[1]+.047*fan,v-.079*reach,.001,lip]],5,true);
