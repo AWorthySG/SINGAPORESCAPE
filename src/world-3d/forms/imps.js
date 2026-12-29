@@ -1,3 +1,5 @@
+import {undyed} from '../paint/palette.js';
+import {finish,surface} from '../../preview-3d/surfaces.js';
 import {vane,vaneTip} from '../creatures/vanes.js';
 import {sides,gold,pearl,dark,shade} from '../creatures/shapes.js';
 import {bead} from '../../preview-3d/models/figure.js';
@@ -16,7 +18,8 @@ const spreads=[
 
 function flight(m,p,d){
   const {rank=0,habitat,fan=1}=p.form||{};
-  const [lift,span,tip,n,rake]=spreads[rank]||spreads[0];
+  const [lift,span,tip,n,rake]=habitat&&rank===3?[.247,.881,-.015,4,.338]:
+    habitat&&rank===8?[.873,.827,.236,4,.157]:spreads[rank]||spreads[0];
   const stride=Math.sin(p.t*4.745),accent=rank>=10?gold:rank>=5?pearl:0xf48b58;
   const tall=rank===7||rank===9;
   const reach=span*(.84+.16*fan)*(habitat?.913:1);
@@ -79,8 +82,42 @@ export function pinions(m,p) {
     [[x-.023*s,y+.15,z+.067],[x-.023*s,y+.15,z+.067]]],rank>=10?gold:blood,hide);
 }
 
+// Each curl widens from the skull, then tightens into a forward hook.
+function ram(m,d,high){
+  const path=[];
+  for(let j=0;j<=13;j++){
+    const t=j/13,a=t*4.64-.516;
+    const r=.182-.059*t;
+    path.push([d*(.212+.088*t+r*Math.sin(a)),
+      .147+(high?.334:.097)*t+r*Math.cos(a)-.029,-.072+.237*t,
+      .096*(1-t**1.6)+.002,t<.12?hide:t>.852?pearl:j%2?0xe39a53:0xb06537]);
+  }
+  m.sweep([[.108*d,.124,-.009,.093,hide],...path],10,true);
+  if(!m.coarse)for(const j of [2,4,6,8]){
+    const [x,y,z,r]=path[j];
+    m.ellipsoid(x,y,z,r*1.046,r*1.046,r*1.043,0x893c27,9,6);
+  }
+}
+
 export function horns(m,p,d){
   const {rank=0,habitat,mane=1}=p.form||{};
+  if(rank===8){
+    undyed(m,()=>surface(m,finish.horn,()=>ram(m,d,!!habitat)));
+    if(habitat)m.curve([[d*.072,.167,-.054,.074,blood],[d*.082,.289,-.088,.046,hide],
+      [d*.041,.438,-.153,.021,gold],[d*.087,.521,-.21,.001,pearl]],8);
+    return;
+  }
+  if(rank===3){
+    const up=habitat?-.085:.341;
+    undyed(m,()=>surface(m,finish.horn,()=>m.curve([
+      [d*.094,.123,-.046,.081,0x2e1b34],[d*.181,.214,.014,.074,0x4d273a],
+      [d*.329,.182+up*.432,-.039,.061,0x6f343a],[d*.427,.201+up,-.061,.042,0xc58441],
+      [d*.481,.141+up,.004,.027,0xffc66d],[d*.513,.083+up,.104,.001,pearl]],10)));
+    if(habitat)for(let j=0;j<3;j++)m.curve([[d*.107,.151,-.021-j*.057,.067,blood],
+      [d*.119,.296-.053*j,-.103-j*.088,.044,hide],
+      [d*(.159+.049*j),.378-.036*j,-.166-j*.087,.001,gold]],7);
+    return;
+  }
   const curled=[0,2,4,8,11].includes(rank),swept=rank===3||rank===7;
   const x=curled?.208:swept?.277:.153;
   const y=rank===1?.277:.255+.079*mane;
@@ -96,6 +133,23 @@ export function horns(m,p,d){
   if(ivory)bead(m,d*.119,.217,.072,.023,gold);
 }
 
+export function ember(m,p){
+  // The brazier is fixed to the fist. Taper each tongue independently
+  // and trail it behind the bowl as the other arm lunges.
+  undyed(m,()=>{
+    surface(m,finish.bronze,()=>m.lathe([[.021,.021,.021,hide],[.084,.034,.034,gold],
+      [.114,.122,.122,0x7c452b],[.151,.156,.156,0xf7b64f],[.17,.157,.157,0x442e29],
+      [.198,.161,.161,gold],[.203,.147,.147,0x73241e],[.168,0,0,web]],11));
+    for(let j=-1;j<=1;j++){
+      const u=Math.sin(p.t*7.27+2.63*j);
+      m.curve([[j*.042,.159,0,.046,blood],[j*.061,.23,.019,.067,0xf66015],
+        [j*.078-.023*u,.31-.084*j*j,-.031,.053,0xffab1b],
+        [j*.087+.024*u,.421-.104*j*j+.036*u,-.052-.086*p.hit,.001,gold]],8);
+    }
+    m.curve([[0,.19,.081,.038,0xf18a28],[.01,.243,.084,.051,gold],
+      [-.041,.329,.044,.002,pearl]],7);
+  });
+}
 export function coals(m,c){
   // Ridges narrow toward the belly and curl at the wrist end.
   for(const d of sides){

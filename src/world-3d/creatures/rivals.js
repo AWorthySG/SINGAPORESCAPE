@@ -13,7 +13,7 @@ import {contour} from './contour.js';
 import {crag} from './masonry.js';
 import {closedHand} from '../../preview-3d/models/hands.js';
 import {cheek,shade,smile,lock,dark,rose,pearl,gold,sides} from './shapes.js';
-import {pinions,coals} from '../forms/imps.js';
+import {pinions,coals,ember} from '../forms/imps.js';
 import {bead,badge} from '../../preview-3d/models/figure.js';
 import {leaf,rosette} from '../field/details.js';
 
@@ -253,6 +253,17 @@ export function brute(m,p){
         elbow[0]+=reach*d*.663;
         hand[0]+=reach*d;
         hand[1]+=leading?ready*(outlaw?.034:elder?.151:.036):elder?.154:0;
+      }
+      if(imp&&p.form?.rank===8){
+        const light=!!p.form.habitat;
+        hand[0]+=d*(leading?.182*ready:.14);
+        hand[1]+=leading?.121*ready:light?.186-.079*hit:.049;
+        elbow[0]+=d*.062;
+        if(!leading&&light)m.group(...hand,0,()=>ember(m,p),1,-.125*hit);
+      }else if(imp&&p.form?.rank===3){
+        hand[1]+=leading?.17*ready:.096;
+        hand[0]+=d*(leading?.087*ready:.079);
+        elbow[1]+=.082;
       }
       if(gripPose){
         const lift=(leading?gripPose.weapon:gripPose.other)*ready;
