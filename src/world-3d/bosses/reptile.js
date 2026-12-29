@@ -68,9 +68,10 @@ function tail(m,p,white,chip,y) {
   for(let i=0;i<n;i++){
     const u=i/9,a=(white?1.87:2.863)*u;
     const x=p.form?.lair?(white?-.391-.212*Math.sin(a)+.679*u*u:
-      -.39-.242*Math.sin(a+.24)+.106*u):-.387-.111*Math.sin(a+.39)+.461*u*u;
+      -.39-.242*Math.sin(a+.24)+.106*u):white?-.387-.193*Math.sin(a+.39)+.292*u*u:
+        -.345-.314*Math.sin(a-.016)+.208*u*u;
     const z=-.429+.136*u+.254*lash+.046*p.beat*u;
-    const h=.382+(p.form?.lair?(white?.266:.441):.329)*Math.sin(a*.837)+.064*u-.149*u*lash;
+    const h=.382+(p.form?.lair?(white?.266:.441):white?.177:.438)*Math.sin(a*.837)+.064*u-.149*u*lash;
     const r=.096-.09*u;
     rows.push([x,h,z,r,white||i%2?c:edge]);
     if(!m.coarse&&i%2===0&&!white)m.ellipsoid(x+r*.054,h,z+r*.841,r*.316,r*.156,r*.17,gleam,6,4);
@@ -99,6 +100,22 @@ export function monitor(m,p){
   joint(m,p,2,-.438,.499,-.316+.24*p.drive,.131,hurt=>tail(m,p,white,hurt,y));
   m.group(0,y,.064*p.drive,0,()=>{
     if(p.form?.lair&&!p.arm)spinal(m,p,white);
+    else if(!p.arm){
+      for(const d of sides)for(let i=0;i<5;i++){
+        const x=(.121+i*.011)*d,z=.121-i*.118;
+        if(white){
+          const h=.319+.07*Math.sin(i*.96);
+          m.sweep([[x,.134,z,.064,0xcfbda6],[x+.023*d,.23,z-.016,.067,cream],
+            [x+.06*d,h,z-.046,.032,0xffd991],[x+.083*d,h+.067,z-.111,.002,cream]],6);
+        }else{
+          const length=.214-.014*i;
+          leaf(m,x,.173,z,d*(.865+.208*i),length+.112,0x43a046,.442);
+          m.curve([[x,.102,z,.036,reed],[x*1.349,.237,z-.069,.029,0x2c782b],
+            [x*1.541,.24,z-.126,.016,reed]],6);
+          if(i%2)rosette(m,x*1.563,.261,z-.116,.129,honey,5);
+        }
+      }
+    }
     joint(m,p,0,.184,.144,-.131,.181,hurt=>sculpture(m,p.key+'/ridge/'+p.c+'/'+hurt,q=>back(q,p,white,hurt)));
   });
   for(const d of sides)for(const k of sides) {
