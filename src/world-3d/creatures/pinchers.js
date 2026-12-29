@@ -1,3 +1,5 @@
+import {spurs,prongs} from '../forms/scuttle.js';
+import {rigid} from '../../preview-3d/models/figure.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {eye,shade,cheek,pearl,dark,sides,smile} from './shapes.js';
 import {vane,vaneTip} from './vanes.js';
@@ -36,6 +38,8 @@ export function crab(m,p){
   }
   m.group(0,y,0,0,()=>carapace(m,giant?c:back,c,dock?0xb1ecf9:pearl,
     {tall:giant,spots:!dock,fleck:mud?0xffc862:fiddle?0xa5efff:0}),.899);
+  if(p.form?.sections)m.group(0,y,0,0,()=>rigid(m,'tidal/spurs/'+p.form.id,
+    q=>spurs(q,p,back,k),m.coarse));
   if(!m.coarse){
     m.group(0,y-.022,0,0,()=>mantle(m,giant?c:back,false,giant),.978);
   }
@@ -70,7 +74,8 @@ export function crab(m,p){
     const ready=.028*Math.sin(6*t+d*.327);
     const x=d*((giant?.472:mud?.512:.526)-.163*strike);
     const high=master?.311:crusher?.236:raised?.219:dock?.114:fiddle?.018:-.054;
-    const h=y+high+ready*d+(.088-high)*strike;
+    const [display,weight]=prongs(p.form,d);
+    const h=y+high+ready*d+(.088-high)*strike+display*(1-strike);
     const z=(giant?.354:mud?.323:.258)+.361*strike;
     const elbow=[d*(.401+.062*strike),y-.047+.061*high,.183+.078*strike];
     const inner=shade(c,.581);
@@ -88,7 +93,7 @@ export function crab(m,p){
           m.ellipsoid(d*u,v,w,r,r*.817,r*.611,mud?0xffb343:pearl,8,4);
         }
       });
-    },size*(.759+.241*mane),tilt+(1.136-tilt)*strike,d*(turn*(1-strike)+.209*strike));
+    },size*(.759+.241*mane+weight),tilt+(1.136-tilt)*strike,d*(turn*(1-strike)+.209*strike));
   }
   if(mud){
     m.ellipsoid(0,y-.003,.347,.06,.047,.019,dark,13,7);

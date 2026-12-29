@@ -1,3 +1,4 @@
+import {scallops} from '../forms/tidepool.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {vaneTip} from './vanes.js';
@@ -20,12 +21,12 @@ export function valve(m,d,p){
     const y=d*(arch+(wave-.001)*v-.029-.031*Math.cos(a*1.622));
     return [x,y-(inside?.049:0)*d,z];
   };
-  const n=(m.coarse?4:8)*grooves;
+  const n=(m.coarse?4:6)*grooves;
   const glint=d<0?0x70d4df:0x699de2;
   const paint=(u,v)=>v>.978?pearl:v>.914?0x7774ab:v>.891?0xffdbb8:
     v>.86?0x6767a1:v>.769?0xd0b9b7:v>.717?0x4e528e:0x886da0;
   surface(m,finish.horn,()=>{
-    sheet(m,point,n,m.coarse?8:25,(u,v)=>shade(paint(u,v),.967-.177*Math.cos(grooves*tau*u)),d>0);
+    sheet(m,point,n,m.coarse?6:17,(u,v)=>shade(paint(u,v),.967-.177*Math.cos(grooves*tau*u)),d>0);
     sheet(m,(u,v)=>point(u,v,true),n,m.coarse?6:12,(u,v)=>v>.96?pearl:v>.883?0xa4caf1:v>.77?0x32acbe:
       v>.41?shade(glint,.904-.199*Math.cos(grooves*tau*u)):0x285481,d<0);
     sheet(m,(u,v)=>{const [x,y,z]=point(u,1);return [x,y-.049*d*v,z]},n,1,pearl,d>0);
@@ -38,6 +39,7 @@ export function valve(m,d,p){
       piping(m,v=>point(u,.21+.646*v,true),9,v=>.003+.006*v,0x75f6e6,5);
     }
   });
+  scallops(m,p,d,point,grooves);
   piping(m,u=>point(u,.896,true),n,.022,0x5fc6c9,7);
   piping(m,u=>point(u,1,true),n,.011,pearl,7);
   // Raised cushion over the adductor. It carries both eyes as one mass.
