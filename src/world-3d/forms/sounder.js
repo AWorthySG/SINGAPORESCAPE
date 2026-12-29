@@ -11,10 +11,28 @@ const carriage={
   primordial:[.412,.202,1.151,-.041],eternal:[.581,.188,1.031,-.116],
   celestial:[.523,.162,.981,-.216],divine:[.548,.193,1.061,.006],
 };
+// Position of the ears, angle of the neck and stagger of the feet.
+const local={
+  young:[1.222,-.271,.107,-.066,.039],
+  wild:[.863,-.076,-.212,.014,.127],
+  feral:[.94,.47,-.083,.042,-.06],
+  primordial:[.771,-.284,-.204,.056,.084],
+  eternal:[.834,.261,.172,-.051,.057],
+};
+const field={
+  young:[1.287,1.13,-.268,.179,-.088],
+  wild:[1.206,.704,.249,-.099,.047],
+  feral:[.953,-.269,.319,-.114,.092],
+  primordial:[1.026,.616,.281,-.129,-.096],
+  eternal:[.923,.432,-.387,.147,-.111],
+  mythic:[1.031,.167,-.207,-.088,-.069],
+  divine:[1.178,-.234,.317,.122,.084],
+};
 export function carriageFor(p){
   const {stage,habitat}=p.form||{};
   const [height,stance,headSize,tilt]=carriage[stage]||[.486,.164,1,0];
-  return {height:height+(habitat?.03:0),stance:stance+(habitat?.018:0),
+  const [ear,fold,turn,lean,plant]=(habitat?field:local)[stage]||[];
+  return {ear,fold,turn,lean,plant,height:height+(habitat?.03:0),stance:stance+(habitat?.018:0),
     headSize,tilt:tilt-(habitat?.042:0),armour:stage==='primordial'||stage==='mythic'};
 }
 export function mantle(m,p,skin,c){
@@ -38,13 +56,14 @@ export function mantle(m,p,skin,c){
         plate(m,skin,z,1.064*d,.087,.336,shade(c,.843),.087);
       }
       const u=i/(long?6:ancient?5:3),h=(1-u*.531)*(long?.344:bright?.324:ancient?.166:anger?.274:.212);
-      const w=d*(rose?.237:bright?.24:ancient?.193:brush?.056:.106);
+      const w=d*(rose?.237:bright?.24:ancient?habitat?.306:.193:brush?.056:.106);
       if(brush||long||bright){
         const wild=stage==='wild',length=wild?.224:long?.327:.266;
         const colour=bright?gold:long?0xffd892:shade(c,1.219);
         const set=stage==='divine'?3:2;
         for(let j=0;j<set;j++){
-          const edge=w*(.741+j*.37),l=h*(wild?.548:stage==='divine'?1.12:.84)*(1-.13*j);
+          const edge=w*(.741+j*.37)*(habitat?1.742:1);
+          const l=h*(wild?habitat?.327:1.19:stage==='divine'?1.12:habitat?.581:.84)*(1-.13*j);
           m.sweep([[x*.813,y-.052,z,.049,hue],
             [x+edge*.239,y+l*.326,z-.061,.046,colour],
             [x+edge*.617,y+l*.791,z-length*.677,.029,j===0?hue:colour],
@@ -60,6 +79,11 @@ export function mantle(m,p,skin,c){
           [x+w*.497,y+h*.726,z-.061,.038,i%2?shade(c,1.326):hue],
           [x+w,y+h,z-.197,.002,ancient?pearl:hue]],7);
       }
+    }
+    if(habitat&&ancient)for(let j=0;j<3;j++){
+      const z=.112-.157*j,a=skin(z,.571*d);
+      m.sweep([[a[0],a[1]-.034,z,.091,0x71412e],[a[0]+d*.063,a[1]+.074,z-.03,.083,hue],
+        [a[0]+d*.17,a[1]+.161,z-.09,.056,0xa36142],[a[0]+d*.231,a[1]+.271-.032*j,z-.174,.001,pearl]],7);
     }
     if(habitat&&!young)for(let j=0;j<3;j++){
       const z=.131-j*.16;
@@ -80,8 +104,8 @@ export function jaw(m,p,c){
   const high=stage==='eternal'||stage==='divine'||stage==='celestial'||stage==='mythic';
   if(strong||old||high)surface(m,finish.horn,()=>{
     for(const d of sides){
-      const h=old?.137:stage==='feral'?.188:stage==='divine'?.568:high?.411:.293;
-      const x=d*(old?.379:stage==='celestial'?.314:habitat?.356:.327);
+      const h=stage==='primordial'&&habitat?.45:old?.137:stage==='feral'?.188:stage==='divine'?.568:high?.411:.293;
+      const x=d*(old?.379:stage==='celestial'?.314:habitat?stage==='eternal'?.473:.356:.327);
       const tone=high?gold:0xe1bb91;
       m.curve([[d*.113,-.146,.168,.052,shade(c,.611)],
         [d*.221,-.171,.231,.051,tone],[x,-.131+h*.191,.251,.041,0xffe2a2],
@@ -93,8 +117,17 @@ export function jaw(m,p,c){
       }
     }
   });
+  if(habitat&&(stage==='eternal'||stage==='feral')){
+    const high=stage==='eternal';
+    for(const d of sides)for(let j=0;j<4;j++){
+      const x=d*.186,y=.093-j*.04,z=.046-j*.019,w=d*(.214-j*.017);
+      m.curve([[x,y,z,.056,c],[x+w*.54,y+.037,z-.091,.043,high?0xd38932:0x98482a],
+        [x+w,y+(high?.141:.184)-j*.028,z-.16,.024,high?gold:c],
+        [x+w*1.147,y+(high?.237:.217)-j*.041,z-.218,.001,high?pearl:0xe0b487]],6);
+    }
+  }
   if(habitat&&stage==='young')undyed(m,()=>{
-    m.group(.031,-.213,.494,0,()=>{
+    m.group(-.016,-.217,.474,0,()=>{
       m.lathe([[-.153,0,0,0xd98117],[-.033,.059,.059,0xf88921],[.042,.066,.049,0xe87c11],
         [.062,.029,.037,0xffc441],[.075,0,0,0xd47b12]],8);
       for(const d of sides)vaneTip(m,[0,.041,0],[d*.123,.046,-.011],

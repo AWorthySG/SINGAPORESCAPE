@@ -212,12 +212,12 @@ export function boar(m, { key = 'wild_boar', form, time = 0, walk = 0, swing = 0
   const fur = hurt > .31 ? 0xef9c69 : furColour;
   const mane = key==='wild_boar'?0x864129:maneColour;
   const breath=.018*Math.sin(time*3.7);
-  const {height=.486,stance=.164,headSize=1,tilt=0}=build||{};
+  const {height=.486,stance=.164,headSize=1,tilt=0,ear=1,fold=0,turn=0,lean=0,plant=0}=build||{};
   const h=height+breath-.067*brace+.024*rush;
   const charge=.201*rush-.093*(brace+hurt);
   for(const d of sides)for(const f of sides){
     const front=f>0,z=front?.174:-.376;
-    const foot=z+charge*.42+f*d*Math.sin(phase)*walk*.159;
+    const foot=z+charge*.42+f*d*Math.sin(phase)*walk*.159+plant*d*f*(1-walk)*(1-rush);
     const lift=Math.max(0,f*d*Math.cos(phase))*walk*.106;
     const ankle=d*stance;
     haunch(m,ankle,h,z+charge,ankle,lift+.062,foot,.079,fur,front,d,true);
@@ -234,7 +234,7 @@ export function boar(m, { key = 'wild_boar', form, time = 0, walk = 0, swing = 0
     m.curve([[0,.107,-.526,.021,mane],[swish*.4,.035,-.633,.019,fur],
       [swish,-.086,-.67,.013,mane],[swish,-.169,-.635,.009,mane]],6);
     lock(m,swish,-.143,-.649,.011,-.114,.045,.023,mane,ink);
-    m.group(0,.024,.326,.042*Math.sin(time*3.7),()=>{
+    m.group(0,.024,.326,.042*Math.sin(time*3.7)+turn*(1-rush),()=>{
       contour(m,[[-.221,0,.041,.041],[-.126,.216,-.11,.181],[-.037,.252,-.16,.219],
         [.061,.228,-.204,.186,-.148],[.159,.178,-.213,.136,-.12],
         [.249,.134,-.207,.034],[.339,.114,-.181,-.024],
@@ -242,7 +242,7 @@ export function boar(m, { key = 'wild_boar', form, time = 0, walk = 0, swing = 0
         {n:18,back:mane,belly:0xdd995d,bib:-.69});
       for(const d of sides){
         m.group(.159*d,.16,.008,d*.617,()=>pinna(m,d,.082,.114,mane,0xdb866f,1.089),
-          1,-.187,-.612*d);
+          ear,-.187-.116*fold,-(.612+fold*(.811+.189*d))*d);
         m.group(.168*d,.036,.146,d*.842,()=>{
           m.ellipsoid(0,0,-.003,.055,.043,.019,mane,11,7);
           iris(m,0,0,.004,.034,0xb1712f,cream,.704);
@@ -252,6 +252,6 @@ export function boar(m, { key = 'wild_boar', form, time = 0, walk = 0, swing = 0
       }
       snout(m,fur,mane,form);
       held?.();
-    },headSize,tilt+.383*brace-.348*rush+.046*walk*Math.sin(phase));
+    },headSize,tilt+.383*brace-.348*rush+.046*walk*Math.sin(phase),lean*(1-rush));
   },1,-.125*hurt,.039*Math.sin(phase)*walk);
 }
