@@ -1,3 +1,4 @@
+import {bracket,gyre} from './clockwork.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {joint,bead,loop,shade,sides,gold,brass,gleam,cream,pink,ice,amethyst} from './forms.js';
 import {gaze,blush,coronet,ink,sculpture,tau} from './finish.js';
@@ -61,6 +62,10 @@ export function mirror(m,p){
   const {key,c,drive,prep,beat,step}=p;
   const night=key==='midnight_mirror';
   m.group(0,.636+.048*beat-.074*prep,.182*drive,.17*step,()=>{
+    if(!p.arm&&!p.form?.lair){
+      if(night)sculpture(m,'midnight/stand',bracket);
+      else gyre(m,p);
+    }
     joint(m,p,0,-.291,.226,.087,.162,chip=>sculpture(m,key+'/rim/'+c+'/'+chip,q=>rim(q,p,night,chip)));
     joint(m,p,2,0,0,.213,.161,chip=>{
       if(!chip)for(const d of sides){

@@ -1,3 +1,4 @@
+import {heliotrope,sunHands} from './clockwork.js';
 import {laksa} from './raincrowns.js';
 import {lanternOak} from './lanternOak.js';
 import {tree} from './heartwood.js';
@@ -32,12 +33,14 @@ function oracle(m,p){
   });
   joint(m,p,1,-.19,.081,.207,.133,chip=>{
     rosette(m,0,.067,0,.477,k,9,.136,.368);
+    if(!chip&&sun&&!p.form?.lair)sculpture(m,'bloom/dial',heliotrope);
     if(!chip)for(const d of sides)root(m,.223*d,.227,.052,sun?brass:k,.053,.218*drive);
   });
   m.group(0,h,.096+.271*drive-.132*prep,0,()=>{
     m.group(0,0,0,0,()=>{
       joint(m,p,2,-.264,.187,.033,.173,chip=>sculpture(m,'head/'+key+'/'+c+'/'+chip,q=>(sun?sundial:laksa)(q,p,chip)));
     },1,0,(sun?.181*t:.12*beat)+drive*.677);
+    if(sun&&!p.spent&&!p.form?.lair)sunHands(m,p);
     m.ellipsoid(0,0,0,.244,.234,.169,cream,15,10);
     loop(m,0,0,.073,.237,.233,.021,gold,21);
     for(const d of sides) {

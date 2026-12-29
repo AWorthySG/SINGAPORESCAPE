@@ -1,3 +1,4 @@
+import {fork,cascade} from './riverFans.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {sail,caudal} from './saltwater.js';
 import {breakwater} from './reefcourt.js';
@@ -271,7 +272,7 @@ export function reef(m,p) {
           scroll(m,d*.057,0,-.188,d,.767,hue,cream,d*.774,d*.947);
         }
         m.curve([[0,0,0,r*.55,c],[0,.011,-.151,.093,c],[0,.013,-.217,.056,c]],10);
-        if(!chip)m.group(0,.014,-.196,-swing*.481,()=>p.form?.lair?caudal(m,p,s):tailLobes(m,p,s));
+        if(!chip)m.group(0,.014,-.196,-swing*.481,()=>p.form?.lair?caudal(m,p,s):green?fork(m,p):tailLobes(m,p,s));
       };
       if(whale||lamp)tail(false);
       else if(s.lair)joint(m,p,1,.072,-.234,.327,.157,tail);
@@ -279,6 +280,7 @@ export function reef(m,p) {
     },1,whale?swing*.643:.16-.184*drive,whale?1.571:.049);
     for(const d of sides){
       sideFin(m,p,s,d,shark?buoy:null);
+      if(green&&!p.form?.lair&&!p.maim)cascade(m,p,d);
       if(koi&&!green&&!p.maim)for(let i=0;i<2;i++)
         m.curve([[.196*d,.024,.145-i*.133,.037,0xf2a635],[d*.299,-.134,.051-i*.161,.069,0xf26d20],
           [d*.32,-.266,-.166-i*.099,.048,gold],[d*.274,-.206,-.335-i*.09,.003,cream]],8);

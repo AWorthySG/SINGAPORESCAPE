@@ -134,6 +134,38 @@ function tread(m,p,d,s){
     if(j>0)bolt(m,x,h+.126,z+.093,.033,s.ship?brass:high);
   }
 }
+function pilot(m){
+  // Sloped pilot and paired buffers on a broad rail undercarriage.
+  for(const d of sides){
+    m.rod(d*.254,.312,.286,d*.254,.312,.397,.032,night,8);
+    m.rod(d*.254,.312,.388,d*.254,.312,.425,.068,iron,10);
+    bolt(m,d*.254,.312,.428,.032);
+    m.block(d*.301,.451,.277,.137,.089,.071,night,.016);
+    m.rod(d*.301,.451,.304,d*.301,.451,.331,.033,gleam,9);
+    for(let i=0;i<7;i++){
+      const x=(i+.22)*.063*d,z=.459-.017*i;
+      m.rod(x*.836,.244,z-.082,x,.079,z,.028,i%2?ember:dark,6);
+    }
+    m.rod(0,.073,.473,d*.423,.073,.349,.022,high,7);
+    m.rod(0,.263,.381,d*.36,.263,.273,.026,ember,7);
+    m.frustum(d*.243,.864,-.187,.044,.044,.372,dark,10);
+    m.frustum(d*.243,1.043,-.187,.061,.061,.043,iron,10);
+    m.frustum(d*.243,1.061,-.187,.047,.047,.014,night,10);
+  }
+}
+function stays(m){
+  // Twin A-frames, counterweight and diagonal bracing.
+  for(const d of sides){
+    const x=d*.236-.111;
+    m.rod(x,.731,.141,x,1.071,-.118,.026,red,7);
+    m.rod(x,.713,-.231,x,1.071,-.118,.027,brass,7);
+    for(let i=0;i<3;i++)m.rod(x,.849+i*.064,.041-i*.049,x,.849+i*.064,-.181+i*.024,.009,night,6);
+    bolt(m,x,1.072,-.097,.041,gold);
+  }
+  m.rod(-.362,1.07,-.116,.131,1.07,-.116,.035,night,8);
+  m.block(-.117,.637,-.289,.578,.185,.152,dark,.027);
+  bars(m,-.117,.637,-.204,.529,.117);
+}
 function cab(m,p,s,chip){
   const {c}=p;
   const base=s.rail?.351:.283,frame=s.rail?ember:c;
@@ -177,6 +209,7 @@ function cab(m,p,s,chip){
   }
   m.block(-.057,.732,0,base*2.08,.091,.494,gold,.024);
   if(s.rail){
+    pilot(m);
     m.block(-.263,.619,-.144,.276,.426,.306,c,.014);
     for(const d of sides){
       const y=.581+.087*d,steel=d>0?0x2778ad:0x973b2d;
@@ -193,6 +226,7 @@ function cab(m,p,s,chip){
     for(let i=0;i<3;i++)m.rod(-.361+.109*i,.813,.087,-.361+.109*i,.921,.087,.009,gold,6);
     m.rod(-.381,.921,.087,-.136,.921,.087,.011,gold,6);
   }else{
+    stays(m);
     m.block(-.111,.864,-.014,.551,.207,.286,0xcc2828,.013);
     for(let i=-3;i<=3;i++)m.box(-.105+i*.064,.864,.137,.022,.177,.024,0xf34432);
     for(const h of [.763,.964])m.box(-.111,h,.131,.579,.026,.037,0x8c2326);
