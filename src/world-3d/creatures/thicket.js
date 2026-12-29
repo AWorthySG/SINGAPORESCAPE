@@ -136,10 +136,18 @@ export function thicket(m,p,wolf){
     haunch(m,x*.821,rise,a*.211,x*1.19,h,z,wolf?.081:.087,c,lead,d,!wolf);
     paddedFoot(m,x*1.19,h,z,.087,wolf?smoke:haze,wolf?.354:.121);
   }
-  m.group(0,rise,0,-.109*Math.sin(3*t),()=>{
+  const {stage,habitat}=p.form||{};
+  const sway=wolf?0:stage==='elder'?.521:stage==='ancient'?-.437:habitat?-.219:0;
+  m.group(0,rise,wolf?0:-.219,-.109*Math.sin(3*t),()=>{
     const tail=wolf?foxTail:thicketTail;
-    if(m.coarse)tail(m);else rigid(m,wolf?'ash/tail':'bearcat/tail',tail);
-  },1,.139*hit);
+    m.group(0,0,wolf?0:.219,0,()=>{
+      if(m.coarse)tail(m);else rigid(m,wolf?'ash/tail':'bearcat/tail',tail);
+      if(!wolf&&habitat){
+        blossom(m,.146,.627,-.144,.136,stage==='ancient'?0xec7952:0xd39531);
+        leaf(m,-.386,.558,-.133,-1.273,.268,0x9cc142,.724);
+      }
+    });
+  },1,.139*hit+(wolf?0:habitat?-.419:0),sway);
   m.group(0,rise,0,0,()=>{
     if(m.coarse)coat(m,wolf);else rigid(m,wolf?'ash/coat':'bearcat/coat',q=>coat(q,wolf));
   },1,wolf?.144+.061*hit:0);
