@@ -71,9 +71,10 @@ export function posture(p){
   const pale=habitat==='pale',russet=habitat==='russet';
   const align=1-p.hit*.914;
   const rings=p.key==='banded_krait',vip=p.key==='shore_pit_viper';
-  const tail=habitat&&rings?(russet?.546:pale?.003:.271):habitat&&vip?(russet?.238:pale?.036:.351):habitat?.121:0;
-  return {bed:footprint(p),x:.287*Math.tanh((x+dx+(pale?.104:habitat?-.111:0))/.287)*align,
-    h:(h+y+(pale?.094:habitat?-.067:0))*(1-.74*p.hit),
+  const dune=vip&&stage==='ancient'&&habitat;
+  const tail=dune?.526:habitat&&rings?(russet?.546:pale?.003:.271):habitat&&vip?(russet?.238:pale?.036:.351):habitat?.121:0;
+  return {bed:footprint(p),x:.287*Math.tanh((x+dx+(dune?-.246:pale?.104:habitat?-.111:0))/.287)*align,
+    h:(h+y+(dune?.153:0)+(pale?.094:habitat?-.067:0))*(1-.74*p.hit),
     yaw:(a+da+(pale||russet?.24:habitat?-.208:0))*align,pitch:(b+db)*align,
     lift:l+w+tail,sway:habitat||p.key==='cinnamon_kukri'?-1:1};
 }

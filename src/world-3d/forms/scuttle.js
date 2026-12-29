@@ -170,6 +170,8 @@ export function spurs(m,p,c,k){
 const presentation={
   feral_mud_crab:               [1,.268,.234,.105,.513],
   feral_giant_crab:             [-1,.096,.128,.047,-.317],
+  giant_crab:                  [-1,.197,.183,.108,-.182],
+  mud_crab:                    [1,.112,.228,.168,.68],
   elder_giant_crab:             [-1,.039,.174,.108,.357],
   wildform_elder_giant_crab:    [1,.053,-.114,-.128,-.797],
   wildform_dire_giant_crab:     [-1,.302,.192,.151,.719],
@@ -190,11 +192,11 @@ const presentation={
 };
 export function prongs(form,d){
   const {stage,habitat}=form||{};
-  if(!stage&&!habitat)return [0,0,0,0];
+  if(!stage&&!habitat&&!presentation[form?.id])return [0,0,0,0];
   const h=stage==='young'?.024:stage==='wild'?.109:stage==='feral'?.061:stage==='elder'?.131:
     stage==='ancient'?.206:stage==='dire'?.18:.019;
   const s=(habitat==='dusky'?-1:1)*d;
-  const flex=presentation[form.id];
+  const flex=presentation[form?.id];
   const lift=(s>0?1:-.42)*h+(habitat?.083:0);
   if(flex){
     const [side,up,mass,reach,yaw]=flex;

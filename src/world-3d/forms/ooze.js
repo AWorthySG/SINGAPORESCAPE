@@ -138,7 +138,24 @@ export function lava(m,p,edge,h,mode){
         [.042,d,.191,.007,0x957371]],5,true);
     });
   }
-  if(mode===2||mode===3||mode===5){
+  if(mode===4){
+    // The older field vent has a split lip with cooling slag running
+    // down the longer side. Alternate the two plumes on a short beat.
+    for(const d of sides){
+      const chimney=d>0?.364:.214;
+      m.group(d*.133,h-.131,-.084,0,()=>{
+        m.lathe([[0,.094,.096,0x4d292d],[.076,.132,.116,0x291f36],
+          [chimney*.758,.117,.087,0x70423f],[chimney,.127,.119,0x482732],
+          [chimney+.023,.111,.104,0xf39c32],[chimney+.024,.093,.074,0x941d25],
+          [chimney-.031,0,0,0xfe7515]],7);
+        for(let i=-1;i<=1;i++){
+          const y=chimney+.091+.068*d*pulse-.053*i*i;
+          vaneTip(m,[i*.067,chimney-.031,0],[i*.056,y-.027,.023],
+            [i*.039+.047,y+.091,-.043],[.041,.014,.021],0xffd461,0xef3d1c);
+        }
+      },1,-.214,-.369*d);
+    }
+  }else if(mode===2||mode===3||mode===5){
     const d=mode===3?-1:1;
     const length=mode===2?.439:.322;
     m.group(d*.101,h-.063,-.187,.432,()=>{

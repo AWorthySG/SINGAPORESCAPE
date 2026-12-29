@@ -21,6 +21,17 @@ export function relief(m,p,id,d,at,spec){
             [rise,r*.574,r*.62,trim],[rise+.009,r*.616,r*.571,root],
             [rise+.044,0,0,c]],9,true,true);
         },1,0,-d*.393);
+        if(!habitat&&i===1){
+          m.sweep([[x,y+.013,z,.034,root],[x+.057*d,y+.152,z,.021,root],
+            [x+.139*d,y+.198,z-.01,.017,c],[x+.189*d,y+.135,z+.023,.012,root]],6,true);
+          const a=x+.189*d,b=y+.132;
+          m.group(a,b,z+.024,0,()=>{
+            m.lathe([[-.144,0,0,root],[-.108,.046,.041,trim],
+              [-.066,.073,.073,0xffb000],[-.016,.061,.056,trim],[0,.021,.021,c]],8);
+            for(let j=-1;j<=1;j++)vaneTip(m,[0,0,0],[.058*j,.056,-.027],
+              [.079*j,.139-.047*j*j,-.077],[.035,.016,.017],trim,ink);
+          });
+        }
       }else{
         // Tall transverse ribs sweep out at the rim like gilt scallop valves.
         const row=[];

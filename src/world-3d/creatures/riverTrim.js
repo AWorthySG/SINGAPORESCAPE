@@ -40,9 +40,22 @@ export function shellTiles(m,p,cap,rim) {
     },1,.564);
   }
   if(sky)for(const d of sides) {
-    const x=d*.36;
-    m.curve([[x,.168,.033,.034,gold],[x,.24,.186,.021],[x,.267,.093,.016],
-      [x,.232,.066,.016],[x,.213,.112,.006]],6);
+    // Wind rolls over the shell rim, then curls back on itself. The
+    // upper wisp catches the light even on the small instance mesh.
+    for(let i=0;i<2;i++){
+      const h=.159+.087*i,z=.054-.147*i;
+      const w=.362+.107*i;
+      m.ellipsoid(w*d,h+.083,z-.091,.126,.129,.132,pearl,9,6);
+      m.ellipsoid((w+.136)*d,h+.129,z-.171,.092,.081,.109,0xdaf7ff,9,6);
+      m.curve([[.246*d,h,z,.072,0x719ed3],[w*d,h+.029,z-.053,.089,pearl],
+        [(w+.133)*d,h+.076,z-.158,.076,0xc1ecff],
+        [(w+.213)*d,h+.143,z-.208,.053,pearl],
+        [(w+.186)*d,h+.232,z-.176,.039,0xa6cfe9],
+        [(w+.104)*d,h+.233,z-.133,.029,pearl],
+        [(w+.127)*d,h+.163,z-.114,.007,0x9fbee6]],9);
+    }
+    vaneTip(m,[d*.141,.069,.212],[d*.324,.126,.297],
+      [d*.533,.298,.078],[.023,.057,.047],gold,pearl);
   }
   if(rose)for(const d of sides){
     // The tips split into rounded branchlets around a clear centre.

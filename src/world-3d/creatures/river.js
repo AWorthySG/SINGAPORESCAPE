@@ -101,9 +101,10 @@ export function terrapin(m,p) {
   // The wrist angle determines the shape of the silhouette from above.
   // Rear flippers are folded in for the reef species and splayed on the coast.
   const hawk=stock==='hawksbill_turtle',elder=hawk&&stage==='elder',old=hawk&&stage==='ancient';
-  const swim=reef?.736:anchor?1.846:old?1.547:elder?1.033:hawk&&habitat?.856:1.203;
-  const steer=reef?.543:anchor?.779:old?1.271:elder?.64:.979;
-  const wrist=reef?1.089:anchor?1.342:elder?1.431:old?.928:1.176;
+  const glider=hawk&&habitat&&!stage;
+  const swim=glider?1.759:reef?.736:anchor?1.846:old?1.547:elder?1.033:hawk&&habitat?.856:1.203;
+  const steer=glider?.583:reef?.543:anchor?.779:old?1.271:elder?.64:.979;
+  const wrist=glider?1.385:reef?1.089:anchor?1.342:elder?1.431:old?.928:1.176;
   const y=.246+.02*Math.sin(t*4)+Math.abs(step)*.052;
   m.group(0,y,.064*hit,0,()=>{
     m.ellipsoid(0,.011,.026,.378,.166,.422,c,10,6);
@@ -123,6 +124,19 @@ export function terrapin(m,p) {
       const q=d*u*step,x=d*(sea?.367:tiled?.362:stone?.325:tea?.285:.268),z=u*(stone?.288:.241)+.097*q;
       if (sea) m.group(x,-.076,z,(u>0?swim:steer)*d*u,()=>{
         m.group(0,0,0,u<0?Math.PI:0,()=>{
+          if(glider&&u>0){
+            const bend=-.117+.049*Math.sin(t*5.77+d*.274);
+            const fin=contour(m,[[-.124,0,.021,.021],[-.048,.059,-.048,.047],
+              [.052,.087,-.061,.064],[.131,.125,-.037,.057,.031,c,-.03*d],
+              [.216,.139,-.026,.054,.031,c,-.076*d],
+              [.326,.102,.337*bend-.023,.337*bend+.037,.017,c,-.096*d],
+              [.439,.074,bend-.021,bend+.021,0,c,-.142*d],
+              [.516,0,bend-.069,bend-.069,0,c,-.221*d]],c,{n:10,back:shade(c,1.272),belly:rim});
+            for(let i=0;i<(m.coarse?2:4);i++){
+              spot(m,fin,.124+.077*i,(i%2?.534:-.427)*d,.037,.384,rim,shade(cap,.792));
+            }
+            return;
+          }
           const fin=contour(m,[[-.177,0,.01,.01],[-.091,.068,-.073,.064],
             [.018,.112,-.061,.067],[.151,.105,-.039,.047,.03,c,-.025*d],
             [.27,.081,-.033,.029,0,c,-.104*d],[u>0?.441:.359,0,-.038,-.038,0,c,-.154*d]],
@@ -130,7 +144,7 @@ export function terrapin(m,p) {
           if(!m.coarse)for(let i=0;i<4;i++)spot(m,fin,.033+.056*i,(i%2?.61:-.36)*d,
             .021,.373,rim,shade(cap,.772));
         });
-      },(u>0?wrist:wave?.708:anchor?.726:old?.975:.865)*(.79+.21*fan),.348*Math.sin(t*5+u)+q*.267-(anchor?.184:reef?.091:0));
+      },(u>0?wrist:wave?.708:anchor?.726:old?.975:.865)*(.79+.21*fan),.348*Math.sin(t*5+u)+q*.267-(glider&&u>0?.491:anchor?.184:reef?.091:0));
       else {
         const base=-.174+Math.max(0,q*.076);
         m.group(x,base,z,0,()=>{
@@ -143,8 +157,8 @@ export function terrapin(m,p) {
         });
       }
     }
-    const z=(wave?.626:tiled?.624:reef?.536:old?.713:elder?.664:tea?.545:sea?.601:.563)+.192*hit;
-    const y=(reef?.301:anchor?.086:sea?.144:tiled?.105:sky?.184:tea?.213:stone?.162:.118)+.038*Math.cos(t*2)-hit*.053;
+    const z=(glider?.712:wave?.626:tiled?.624:reef?.536:old?.713:elder?.664:tea?.545:sea?.601:.563)+.192*hit;
+    const y=(glider?.238:reef?.301:anchor?.086:sea?.144:tiled?.105:sky?.257:tea?.213:stone?.162:.118)+.038*Math.cos(t*2)-hit*.053;
     m.curve([[0,-.021,.229,.122,c],[0,-.018,.359,.12,c],
       [0,y-.026,z-.065,.097,c],[0,y,z,.111,c]],11);
     m.group(0,y,z,.089*Math.sin(t*3.21),()=>{
@@ -214,6 +228,7 @@ export function snake(m,p) {
   const bow=posture(p),a=Math.sin(t*3),x=.113*a+.055*step+bow.x;
   // Raised lips stay clear of the outer coil during the wind-up. The
   // thickest adults can hold two loops beneath a folded neck.
+  const highCoil=key==='shore_pit_viper'&&p.form?.stage==='ancient'&&p.form.habitat;
   const crownHeight=key==='shore_pit_viper'&&p.form?.stage==='elder'
     ?(p.form?.habitat?.846:.681):.438;
   const y=Math.max(crownHeight-.11*hit,height+bow.h+.038*a-.281*hit),z=.197+.415*hit;
@@ -221,7 +236,7 @@ export function snake(m,p) {
   const belly=band?k:0xffebc3;
   const radius=r*(gilt||crown?1.038:sharp?.723:.828);
   const bed=bow.bed;
-  const uncoil=key==='spitting_cobra'||key==='paradise_tree_snake'||key==='shore_pit_viper'&&p.form?.stage==='elder';
+  const uncoil=highCoil||key==='spitting_cobra'||key==='paradise_tree_snake'||key==='shore_pit_viper'&&p.form?.stage==='elder';
   for(let i=0;i<=count;i++) {
     const f=i/count,angle=5.751-(1-f)*(turn+(uncoil?bed.turn:0));
     const loose=uncoil?1-f*f:0;
