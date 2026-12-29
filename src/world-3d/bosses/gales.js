@@ -1,3 +1,4 @@
+import {squall} from './lairSpirits.js';
 import {relics} from './oldTales.js';
 import {vane} from '../creatures/vanes.js';
 import {contour} from '../creatures/contour.js';
@@ -112,6 +113,7 @@ export function typhoon(m,p){
     [-.106,.26,.207,c],[.062,.304,.299,c],[.091,0,0,c]],12,true,true));
   m.group(0,h,.038+.113*drive,beat*.19,()=>{
     relics(m,p);
+    if(mother&&p.form?.lair)squall(m,p);
     joint(m,p,0,-.275,.161,.116,.137,chip=>sculpture(m,key+'/cloud/'+c+'/'+chip,q=>rumbles(q,p,mother,chip)));
     joint(m,p,2,0,-.042,.329,.112,chip=>{
       const w=mother?.069:.126;

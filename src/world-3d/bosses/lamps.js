@@ -1,4 +1,5 @@
 import {finish,illuminated,surface} from '../../preview-3d/surfaces.js';
+import {invocation,pavilion} from './lairSpirits.js';
 import {relics} from './oldTales.js';
 import {streamer} from '../creatures/vapours.js';
 import {contour,marking} from '../creatures/contour.js';
@@ -106,6 +107,7 @@ function lampSpirit(m,p){
   }
   m.group(0,.61+.031*beat,.097*drive,.176*step,()=>{
     relics(m,p);
+    if(p.form?.lair)pavilion(m,p);
     joint(m,p,0,-.149,.27,.048,.154,chip=>sculpture(m,p.key+'/veil/'+c+'/'+chip,q=>headdress(q,p,chip)));
     m.group(0,.071,.057,0,()=>portrait(m,c,.014),.842);
     for(const d of sides){
@@ -289,6 +291,7 @@ export function spirit(m,p){
   if(!s.bone)joint(m,p,2,s.oil?-.104:-.217,s.oil?.301:.173,s.oil?-.214:.137,.128,chip=>trail(m,p,s,chip));
   m.group(0,y,s.bone?.049*drive:.119*drive,.182*step,()=>{
     relics(m,p);
+    if(p.form?.lair)invocation(m,p,s);
     joint(m,p,0,-.196,.029,.052,.149,chip=>sculpture(m,key+'/gown/'+c+'/'+chip,q=>costume(q,p,s,chip)));
     if(!s.bone&&!p.arm)for(const d of sides){
       for(let j=0;j<3;j++)scroll(m,d*.127,.006-j*.106,.041,d,.66,

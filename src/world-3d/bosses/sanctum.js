@@ -1,5 +1,6 @@
 // Two very different storytellers. The wandering archivist has a living
 // face and a scroll. The field boss wears the closed eclipse mask.
+import {librarian} from './fairyCourt.js';
 import {walkingLeg} from '../creatures/shellwork.js';
 import {contour,marking,rosette} from '../creatures/contour.js';
 import {fin} from './fins.js';
@@ -57,6 +58,7 @@ function scholar(m,p){
         m.block(0,.031,0,.538,.074,.492,violet,.033);
         m.block(0,.01,0,.558,.019,.512,gold,.008);
         gem(m,0,.024,.26,.052,teal);
+        sculpture(m,'archivist/quill',librarian);
         m.rod(-.219,.017,.174,-.326,-.034,.219,.012,gold);
         m.frustum(-.33,-.123,.22,.043,.023,.152,gold,8);
       },1,.064,-.14);

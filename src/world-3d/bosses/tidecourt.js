@@ -1,3 +1,4 @@
+import {fairyCourt} from './fairyCourt.js';
 import {relics} from './oldTales.js';
 import {dress} from './courtDress.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
@@ -131,7 +132,7 @@ function mystery(m,p,chip){
 function arms(m,p,s,d,skin){
   const {drive,prep,beat}=p;
   const reach=drive*(d<0?1:.548);
-  const x=d*((s.sun?.476:s.mask?.184:s.bride?.116:.267)+.047*prep-.087*reach);
+  const x=d*((s.sun?.476:s.mask?.184:s.bride?(p.form?.lair?.213:.116):.267)+.047*prep-.087*reach);
   const y=(s.sun?.071:s.bride?-.047:s.diver?.023:-.066)+.043*d*beat+.087*prep+.032*reach;
   const z=(s.mask||s.bride?.244:s.sun?.244:.164)+.331*reach;
   const hand=chip=>{
@@ -177,6 +178,7 @@ export function sovereign(m,p){
   const y=(s.diver?.522:s.siren?.594:s.mask?.564:.47)+.026*beat-.033*prep;
   m.group(0,y,.082*drive,.109*step,()=>{
     relics(m,p);
+    fairyCourt(m,p,s);
     joint(m,p,0,-.184,s.diver?-.119:.036,-.09,.153,chip=>sculpture(m,key+'/coat/'+c+'/'+chip,q=>{
       if(s.diver)tide(q,p,chip);
       else if(s.mask)mystery(q,p,chip);
