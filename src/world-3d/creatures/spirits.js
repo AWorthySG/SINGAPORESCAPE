@@ -1,5 +1,6 @@
 import {riftThief} from '../forms/toyols.js';
-import {familiar} from './familiars.js';
+import {polong,jembalang} from './familiars.js';
+import {jenglot} from '../forms/jenglot.js';
 import {ribbons} from '../forms/haunts.js';
 // Folklore spirits. Loops trail the body and catch up with each lunge.
 // All accessories follow their owner's local frame, including from behind.
@@ -12,7 +13,6 @@ import { eye, smile, cheek, pearl, dark, gold, sides, shade } from './shapes.js'
 import { badge, bead } from '../../preview-3d/models/figure.js';
 import { rosette, blossom, leaf } from '../field/details.js';
 import { prowler } from './forest.js';
-import { brute } from './fantasy.js';
 import { chitin } from './insects.js';
 const hair=0x3b2446, ice=0x6de8f8,bronze=0xd78b26;
 
@@ -302,9 +302,7 @@ export function imp(m,p) {
       m.frustum(0,0,0,.059,.031,.092,gold,10);
       bead(m,0,-.046,0,.024,0xe09b24);
     });
-  } else {
-    const roots=key==='jembalang',rust=key==='jenglot',flask=key==='polong';
-    const c=roots?0x9d5426:rust?0xaa5c3c:flask?0xc93961:0x573373;
-    familiar(m,p,c,brute);
-  }
+  }else if(key==='polong')polong(m,p);
+  else if(key==='jembalang')jembalang(m,p);
+  else jenglot(m,p);
 }
