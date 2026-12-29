@@ -1,3 +1,4 @@
+import {tide} from '../forms/tideSpirits.js';
 import {jinn,kuning} from '../forms/haze.js';
 import {pocong,kumKum} from '../forms/veil.js';
 import {bunian} from '../forms/groveSpirit.js';
@@ -72,6 +73,7 @@ function kris(m,p) {
 }
 
 export function flameSprite(m,p) {
+  if(p.key==='hantu_air'||p.key==='hantu_laut')return tide(m,p);
   const {key,t,hit}=p,c=p.art==='thunderwindow_spirit'?0x3c72c6:flameTone[key]??p.c,k=shade(c,1.313);
   const lantern=key==='paper_lantern_wisp', beetle=key==='kunang_kunang', water=key==='puddle_wisp',signal=key==='signal_box_ghost';
   const fog=key==='mist_nozzle_sprite',vortex=key==='typhoon_wisp',bat=key==='rainwindow_spirit'&&p.art!=='thunderwindow_spirit';
