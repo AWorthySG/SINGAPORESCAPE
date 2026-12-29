@@ -31,7 +31,7 @@ import { installBossFinder, bossTrackRows, bossTrackStatus, drawBossLairs } from
 import { goToBoss, trackInfo } from '../game/bossfinder.js';
 import { heritageTownAt, rememberDestination } from '../game/destinations.js';
 import { favouriteControl, mountLandmarkControls, mountSavedDestinations } from './destinationui.js';
-import { CLASS_TIPS, classShelf } from '../data/classRoster.js';
+import { CLASS_PLAY, CLASS_TIPS, classShelf } from '../data/classRoster.js';
 import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, classWeaponNames, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, tomeOnly } from '../data/classes.js';
 import { SKILL_HOURS, windowLabel } from '../data/skillhours.js';
 import { JOB_KITS } from '../data/jobs/index.js';
@@ -1587,6 +1587,7 @@ export class UI {
       this._trkHTML = html;
       el.innerHTML = html;
       el.classList.toggle('trk-many', !!el.querySelector?.('.trk-multiple'));
+      el.classList.toggle('trk-raid', !!el.querySelector?.('.oq-raid'));
       const list = el.querySelector?.('.trk-rows');
       if (list && scroll) list.scrollTop = scroll;
       if (openedFromPicker) this._modalOpener = el.querySelector('.trk-more') || el.querySelector('.trk-fold');
@@ -7459,10 +7460,8 @@ export class UI {
           card.setAttribute('aria-pressed', 'false');
           const accent = classAccent(c.id);
           if (accent) card.style.setProperty('--class-accent-rgb', accent.rgb);
-          const { key: [pace, reach] } = classKeyPerks(c.id);
-          const facts = [['Weapon', WEAPON_TYPE_NAMES[c.weapon]], ['Reach', reach.chip], ['Pace', pace.chip.replace('every ', '')]];
           card.innerHTML = `<span class="class-pic has-stage" aria-hidden="true"><canvas class="class-stage"></canvas></span><span class="class-text"><b>${c.name}</b>`
-            + `<span class="class-facts">${facts.map(([name, value]) => `<span class="class-fact"><span>${name}</span> <strong>${value}</strong></span>`).join('')}</span></span>`
+            + `<span class="class-play">${escapeHtml(CLASS_PLAY[c.id] || c.desc)}</span></span>`
             + '<span class="class-preview-mark" aria-hidden="true">✓</span>';
           // The card's hero idles on its little stage (each a step out of time with the next).
           const actor = { classId: c.id, phase: (n++) * 431 };
@@ -7510,8 +7509,10 @@ export class UI {
     let next = 0;
     const stage = new HeroStage(el.querySelector('canvas'), (w, h, now) => {
       if (!still && now > next) { swingActor(actor, now); next = now + 2300; }
-      // Fit the tallest wind-up and the longest follow-through on the stage.
-      return [{ actor, x: w * 0.4, y: h * 0.81, scale: Math.min(w / 122, h / 92) }];
+      // A square phone stage has extra room above the hero. Keep the
+      // weapon's follow-through on the right, with the feet on the glow.
+      const square = w < 116 && h >= w * .95;
+      return [{ actor, x: w * .4, y: h * .81, scale: Math.min(w / (square ? 105 : 122), h / 92) }];
     }, { fps: 40, still, camera:this.game.camera, mode:'spot' });
     const show = (id, swing = false, picked = false) => {
       const c = CLASS_BY_ID[id];

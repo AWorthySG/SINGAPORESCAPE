@@ -50,7 +50,7 @@ test('no HUD container or page root asks for its state with :has()', () => {
 
 test('every state class the stylesheets read is set by the code that changes the state', () => {
   const css = sheets.map((f) => stripComments(read('styles/' + f))).join('\n');
-  const src = ['ui.js', 'panelsize.js', 'wavehud.js', 'worldeventsui.js', 'lifeskillui.js', 'playhud.js', 'compacthud.js', 'bossbar.js', 'storyui.js', 'quickbar.js', 'hudflags.js']
+  const src = ['ui.js', 'skillAim.js', 'panelsize.js', 'wavehud.js', 'worldeventsui.js', 'lifeskillui.js', 'playhud.js', 'compacthud.js', 'bossbar.js', 'storyui.js', 'quickbar.js', 'hudflags.js']
     .map((f) => read('src/ui/' + f)).join('\n');
   const rootFlags = ['panel-open', 'panel-wide', 'panel-big', 'panel-full', 'map-collapsed', 'map-long-name', 'log-open', 'tp-grave-on',
     'world-event-on', 'route-on', 'task-return-on', 'auto-pause-on', 'grave-on', 'aim-on', 'life-measuring', 'spec-off', 'quickbar-open',

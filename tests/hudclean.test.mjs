@@ -125,7 +125,7 @@ test('item descriptions stay up: through the bag redrawing under the mouse, and 
   assert.ok(TIP_LINGER_MS >= 500 && TIP_LINGER_MS <= 1500, 'a short linger');
   const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
   assert.match(ui, /el\.addEventListener\('mouseleave', \(\) => this\._lingerHide\(\)\);/, 'leaving an item lingers rather than closing at once');
-  assert.match(ui, /if \(host && o && !o\.isConnected && host\._tipGet\)/, 'a redrawn copy of the item keeps the tip');
+  assert.match(ui, /if \(host && o && !o\.isConnected && host\._tipGet && !ev\.buttons\)/, 'a redrawn copy of the item keeps the tip');
 });
 
 test('the collapsed log loot preview uses the header foreground colour', () => {

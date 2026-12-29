@@ -143,7 +143,7 @@ function levelXpBadge(fightLevel, foe, selected = false) {
   };
   if (foe?.townRaid) return {
     label: 'Raid · Cargo',
-    detail: 'Defeat the three street guards and all reinforcements for cargo and coins. During Pillage, raze every building too.',
+    detail: 'Defeat the three guards and all reinforcements for cargo and coins. These fights give no damage or kill XP. During Pillage, raze every building too.',
   };
   if (!fightLevel || !foe?.def?.level) return null;
   const bonus = foeLevelXpPercent(fightLevel, foe.def);
