@@ -1,3 +1,4 @@
+import {courtMane} from './dragonMane.js';
 import {vaneTip} from '../creatures/vanes.js';
 import {contour,plate} from '../creatures/contour.js';
 import {antler,paintedLocks,jadeEyes,jadeRuff} from './jade.js';
@@ -50,6 +51,7 @@ function crest(m,p,s){
       continue;
     }
     horn(m,p,s,d);
+    if(courtMane(m,p,s,d))continue;
     if(s.eternal||s.dawn){
       const dawn=s.dawn;
       // Long, backward sweeping flames grow from the cheekbones and
@@ -194,7 +196,7 @@ function jaw(m,p,s,chip){
 
 export function dragonHead(m,p,s) {
   const {drive,prep,c,beat}=p;
-  sculpture(m,'head/'+p.key+'/'+p.c,q=>profile(q,p,s));
+  sculpture(m,'head/'+(p.form?.id||p.key)+'/'+p.c,q=>profile(q,p,s));
   if(s.glass){
     joint(m,p,2,0,.148,.153,.111,chip=>{
       if(chip)return;
