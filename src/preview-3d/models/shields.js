@@ -194,6 +194,38 @@ export function carryGuard(m,kit,hand,yaw,pitch=0,scale=1){
   return true;
 }
 
+// The gilt border lies on the domed face. The knight has a laurel,
+// the swordsman a simple key fret and the paladin a narrow sun ring.
+function chasedRim(m,w,h,knight,cross){
+  const at=(a,r)=>[w*r*Math.sin(a),h*r*Math.cos(a),.224-.122*r*r];
+  for(const r of [.774,.799])piping(m,t=>at(t*tau,r),44,.004,r>.783?gold:brass,5);
+  if(cross){
+    for(let i=0;i<12;i++){
+      const a=tau*i/12;
+      m.curve([[...at(a-.117,.702),.002,gold],[...at(a,.622),.006,gleam],
+        [...at(a+.117,.702),.002,gold]],5);
+    }
+  }else if(knight){
+    for(const d of sides){
+      const arc=t=>d*(2.997-t*2.259);
+      piping(m,t=>at(arc(t),.632),22,.0052,brass,4);
+      for(let i=0;i<7;i++){
+        const a=arc(i/7);
+        for(const j of [-1,1]){
+          const tip=at(a-.203*d,.633+j*.092);
+          const heel=at(a,.631);
+          const outer=at(a-.113*d,.638+j*.081);
+          const inner=at(a-.11*d,.632+j*.009);
+          const centre=at(a-.108*d,.632+j*.046);
+          centre[2]+=.007;
+          m.tri(heel,outer,centre,gold);m.tri(outer,tip,centre,gleam);
+          m.tri(heel,inner,centre,brass);m.tri(inner,tip,centre,gold);
+        }
+      }
+    }
+    for(const a of [0,Math.PI])bead(m,...at(a,.648),.014,gleam);
+  }
+}
 // Keep the starter shields on the same grip as a shield equipped later.
 // The rolled metal wraps around the wood, with visible returns on both sides.
 export function starterShield(m,id,field,glint=gleam){
@@ -220,6 +252,7 @@ export function starterShield(m,id,field,glint=gleam){
       b.curve([[x*w*.375,y*h*.375,.199,.003,brass],
         [x*w*.559,y*h*.559,.185,.011,gold],[x*w*.741,y*h*.741,.159,.001,gleam]],6);
     }
+    if((knight||sun||cross)&&!b.coarse)chasedRim(b,w,h,knight,cross);
     if(cross){
       for(const d of sides)b.curve([[0,0,.208,.023,glint],
         [0,d*.072,.203,.024,glint],[0,d*.143,.188,.019,gold]],9);
@@ -232,5 +265,5 @@ export function starterShield(m,id,field,glint=gleam){
       badge(b,0,0,.228,.121,trim,sun?8:6);
       b.ellipsoid(0,0,.264,.028,.028,.014,knight?0x6cddff:gleam,10,6);
     }
-  }));
+  },m.coarse));
 }
