@@ -1,3 +1,4 @@
+import {giantBack} from './kilnback.js';
 import {wall,grasp} from './wallbearers.js';
 import {relic} from './outcrop.js';
 import {waist,stance,breast,boulder,limb,giantFoot,fingers,lichen} from './burden.js';
@@ -153,6 +154,7 @@ export function giant(m,p){
   }
   m.group(0,y,.069*drive,.241*prep-.191*drive,()=>{
     relic(m,p);
+    giantBack(m,p);
     joint(m,p,0,-.122,.043,.089,.169,chip=>sculpture(m,key+'/trunk/'+c+'/'+chip,q=>{
       if(skeleton)ribcage(q,p,chip);else if(ox)bones(q,p,chip);else trunk(q,p,blue,grave,chip);
     }));
@@ -174,6 +176,15 @@ export function giant(m,p){
         const pivot=[elbow,midy,-.043];
         limb(m,[.235*d,.126,0],pivot,d,skin,bone?'bone':'arm',bone?.062:.097);
         limb(m,pivot,[x,h,z],d,skin,bone?'pair':'wrist',bone?.053:.097);
+        if(ox&&!chip){
+          const n=m.coarse?4:6;
+          for(let i=0;i<n;i++){
+            const v=i/n;
+            m.group(x+d*(.067+.179*v),h-.044-.17*v+.14*smash*v,
+              z-.061-.22*v+.171*v*smash,0,()=>loop(m,0,0,0,.038,.066,.014,i%2?slate:brass,9),
+              1,i%2?.967:.031,d*.591);
+          }
+        }
         if(bone){
           jointsOfBone(m,...pivot,d,.864);
           jointsOfBone(m,x,h+.042,z-.073,d,.662);

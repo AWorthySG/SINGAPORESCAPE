@@ -1,3 +1,4 @@
+import {forgeBack} from './kilnback.js';
 import {forge,gauntletTool} from './ironwood.js';
 import {deposit} from './outcrop.js';
 import {crag} from '../creatures/masonry.js';
@@ -192,6 +193,7 @@ export function construct(m,p){
   }
   m.group(0,height,.083*drive,.182*drive-.097*prep,()=>{
     if(p.form?.lair&&!p.arm)forge(m,p,s);
+    if(!p.form?.lair)forgeBack(m,p,s);
     deposit(m,p,s);
     joint(m,p,0,-.169,.039,.086,.169,chip=>sculpture(m,key+'/coat/'+c+'/'+chip,q=>shoulders(q,p,s,chip)));
     m.group(0,(s.smith?.189:s.slag?.25:.234)-.051*drive+.011*beat,s.smith?.126:.062,-.117*drive,()=>{

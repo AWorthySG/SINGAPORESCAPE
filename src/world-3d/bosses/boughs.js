@@ -68,11 +68,67 @@ function lattice(m,chip){
   m.frustum(0,.247,0,.218,.198,.021,0x783a79,14);
   gem(m,0,.251,.067,.068,ice);
 }
+function woodland(m,p,s){
+  if(s.ghost){
+    for(const d of sides){
+      // The empty crown formed by stripped roots leans out of the mist.
+      for(let i=0;i<3;i++){
+        const x=(.166+i*.091)*d,h=.448-i*.059;
+        m.curve([[.079*d,-.096,-.092,.073,p.c],[x,.118,-.101,.051,ink],
+          [x*1.176,.228,-.248,.033,p.c],[x*1.173,h,-.136,.024,p.k],
+          [x*1.421,h+.058,-.061,.001,ice]],7);
+        if(!m.coarse)m.sweep([[x,.245,-.221,.024,p.c],[x*.841,.266,-.227,.016,p.k],
+          [x*.816,.339,-.21,.002,ice]],5);
+      }
+    }
+  }else if(s.bell){
+    for(const d of sides){
+      m.curve([[0,0,0,.097,p.c],[.163*d,.174,-.043,.041,p.c],
+        [.329*d,.353,-.061,.027,brass],[.489*d,.313,.091,.014,brass]],7);
+      m.group(.489*d,.313,.091,0,()=>{
+        m.lathe([[-.161,.086,.086,gold],[-.136,.096,.096,brass],[-.09,.056,.056,gold],
+          [-.03,.052,.052,brass],[.004,0,0,p.c]],10,true);
+        bead(m,0,-.184,0,.035,gleam);
+      });
+    }
+  }else if(s.tembusu){
+    // The broad horizontal limb is the old tembusu's dominant gesture.
+    m.curve([[-.079,-.128,0,.073,p.c],[-.278,.077,-.014,.06,p.c],
+      [-.517,.021,.087,.058,p.c],[-.673,.138,.144,.04,p.c],[-.716,.221,.169,.011,p.k]],8);
+    clump(m,p,s,-.71,.238,.158,.19,9);
+    clump(m,p,s,-.593,.184,.126,.131,8);
+  }else if(s.banyan){
+    for(const d of sides)for(let i=0;i<3;i++){
+      const x=(.349+.044*i)*d,z=-.181+.19*i;
+      m.curve([[.086*d,.067,0,.057,p.c],[x*.741,.187,z,.037,p.c],
+        [x,.17,z,.036,p.c],[x+.011*d,-.11,z+.047,.03,p.k],
+        [x-.068*d,-.338+.041*i,z,.016,p.c],[x-.004*d,-.513+.041*i,z-.056,.003,p.k]],7);
+      if(!m.coarse)blossom(m,x,.051,z+.051,.057,ice,gold,5);
+    }
+  }else if(s.fig){
+    for(const d of sides){
+      m.curve([[.11*d,.069,-.057,.086,p.c],[.189*d,.215,-.1,.055,p.c],
+        [.158*d,.462,-.123,.033,p.c],[.267*d,.522,-.078,.011,p.k]],7);
+      clump(m,p,s,.209*d,.517,-.08,.196,d+2);
+    }
+  }
+}
 function canopy(m,p,s,chip){
   const {c}=p;
   if(s.hive)return honeyTree(m,p,s,chip,clump);
   if(p.form?.lair)return rainCrown(m,p,s,chip,clump);
-  if(s.pink)return lattice(m,chip);
+  if(s.pink){
+    lattice(m,chip);
+    if(!chip)for(let j=0;j<10;j++){
+      m.group(0,.268,.009,j*tau/10,()=>{
+        const r=.492+.039*(j%2);
+        m.sweep([[0,-.032,.17,.016,ice],[0,.009,.381,.018,pink],[0,.105,r,.008,teal]],6);
+        m.group(0,.11,r,0,()=>gem(m,0,0,0,.04,j%2?ice:gleam));
+      });
+    }
+    return;
+  }
+  if(!chip)woodland(m,p,s);
   if(s.ghost||s.bell)return forks(m,p,s);
   const big=s.banyan, n=big?9:6;
   for(let i=0;i<n;i++){
