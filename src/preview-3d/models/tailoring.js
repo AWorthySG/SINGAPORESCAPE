@@ -402,14 +402,6 @@ function vendorPacks(m,id,shade,main,rim) {
         for(let i=-1;i<=1;i++)bead(m,.034*i,-.042,.065-.007*Math.abs(i),.016,ink);
       });
       break;
-    case 'delivery_rider':
-      m.group(0,.033,.222,0,()=>{
-        m.rod(-.155,-.03,0,.155,-.03,0,.026,pearl,6);
-        m.ellipsoid(0,-.051,0,.123,.081,.014,pearl,11,6);
-        for(let i=-1;i<=1;i++)stroke(m,[[.069*i,0,0],[.069*i-.018,.036,0],[.069*i,.081,0]],.011,pearl,6);
-        for(const d of sides)m.rod(.204*d,-.147,0,.204*d,.127,0,.016,shade,5);
-      });
-      break;
   }
 }
 

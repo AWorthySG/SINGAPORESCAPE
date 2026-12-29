@@ -1,3 +1,4 @@
+import {streetwear} from './streetwear.js';
 import {turnout,breathingSet} from './turnout.js';
 import {settle} from './tresses.js';
 import { bib,workCoat } from './workCoats.js';
@@ -21,7 +22,7 @@ import { backQuiver, fieldGear } from './fieldGear.js';
 import { hatTrim } from './millinery.js';
 import { mantle } from './mantles.js';
 import { metal } from './finish.js';
-import { bead, badge, gold, gleam, ink, leather, pearl, rigid, sides, silver, stroke } from './figure.js';
+import { bead, badge, gold, gleam, ink, leather, pearl, rigid, sides, stroke } from './figure.js';
 import { flower, headwear } from './headwear.js';
 import { wardrobes } from './wardrobe.js';
 
@@ -95,19 +96,7 @@ function jacket(m,id,palette) {
     for (const d of sides) for (const y of [.37,.489]) m.rod(.096*d,y,.419,-.095*d,y+.112,.419,.019,gold);
   }
   if(cut==='apron')bib(m,id,dark);
-  if (cut==='zip') {
-    m.rod(0,.704,.432,0,.281,.319,.013,pearl,6);
-    m.block(0,.666,.457,.048,.091,.026,silver,.012);
-    m.ellipsoid(0,.714,-.385,.315,.184,.115,dark,14,7);
-    if (id==='delivery_rider') {
-      m.block(0,.625,-.454,.543,.519,.27,dark,.047);
-      m.block(0,.654,-.501,.52,.453,.228,main,.039);
-      m.block(0,.773,-.611,.487,.054,.019,pearl);
-    }
-    if (detail==='heart') for (const d of sides) bead(m,.184+.023*d,.538,.4,.031,0xff99b8);
-    if (detail==='driver'||detail==='badge') m.block(.217,.547,.405,.112,.082,.024,edge,.009);
-    if (detail==='founder') badge(m,-.222,.582,.394,.066,edge);
-  }
+  if(cut==='zip')streetwear(m,id,dark,main,edge);
   if (cut==='field') {
     utility(m,id,palette);
     if (detail==='lens'||detail==='bobber') strap(m,1,leather);
