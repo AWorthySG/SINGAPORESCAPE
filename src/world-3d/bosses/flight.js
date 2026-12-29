@@ -59,7 +59,8 @@ const palettes={
 
 function fan(m,p,d,chipped,kind) {
   const {key}=p;
-  const [deep,mid,tip,low,light,high]=p.art==='lair_jago_rooster_king'?
+  const [deep,mid,tip,low,light,high]=key==='the_garuda'&&p.form?.lair?
+    [0x681438,0xa01a46,0x641131,0xffd778,gold,0xa71731]:p.art==='lair_jago_rooster_king'?
     [0x126965,0x169883,cream,0x38ac94,0x7ce7b6,0xb1dea6]:palettes[key];
   const fold=kind===1,owl=kind===2,glide=kind===3,stone=key==='ruby_garuda';
   const crowned=key==='the_garuda';
@@ -97,6 +98,14 @@ function fan(m,p,d,chipped,kind) {
     }
     if(!m.coarse||i%2===0)plume(m,X*.847,Y-.022,.032-.009*i,r*.922,h*.751,low,-d*(a+.046),fold?-.41:.144,light);
     if(!m.coarse||i%2!==0)plume(m,.04*d,Y-.006,.081-.004*i,r*.767,h*.55,high,-d*(a+.07),fold?-.368:.179,shade(high,1.31));
+  }
+  if(crowned&&local&&!chipped){
+    m.curve([[.065*d,-.071,.112,.026,brass],[.171*d,.057,.139,.062,gold],
+      [.219*d,.189,.177,.044,gleam],[.184*d,.329,.122,.013,brass],
+      [.116*d,.373,.081,.003,gold]],8);
+    gem(m,.173*d,.064,.183,.069,teal);
+    for(let i=0;i<3;i++)plume(m,.091*d,-.027-i*.024,.143,.056,.369-.053*i,
+      i%2?brass:gold,-d*(1.069+.344*i),.127,gleam);
   }
   if((swift||bell)&&!m.coarse)for(let j=0;j<2;j++){
     plume(m,(.104+.089*j)*d,.018-.055*j,.146,.038,.175-.018*j,swift?gold:red,-d*1.718,.059,swift?gleam:0xff9397);

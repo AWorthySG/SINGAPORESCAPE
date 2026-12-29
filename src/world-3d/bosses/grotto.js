@@ -16,7 +16,7 @@ export function waterGarden(m,p,rows){
       const [x,h,z,r]=rows[i];
       const t=i/(rows.length-1);
       const rise=Math.sin(t*3.1416);
-      const dr=.23*rise*fan*(i%2?1:.842);
+      const dr=.339*rise*fan*(i%2?1:.819);
       pairs.push([[x+.68*d*r,h,z-.44*r],[x+d*(r+dr),h+.138*rise,z-r-.13*rise]]);
     }
     fin(m,pairs,0x258478,0xedfdd3,.008,0x88dfb9);

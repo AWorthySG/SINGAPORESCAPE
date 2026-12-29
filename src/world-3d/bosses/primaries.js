@@ -6,7 +6,7 @@ import {contour} from '../creatures/contour.js';
 // pitch of wing, root sweep, number of primaries, leading and trailing
 // angles, length of leading and trailing feathers, mid-wing roundness.
 const profiles={
-  the_garuda:          [.161,.154,8,.489,2.376,1.24,.76,.06],
+  the_garuda:          [.324,.295,9,.38,2.09,1.337,.687,.118],
   celestial_garuda:   [-.139,.094,10,1.079,2.666,1.51,.51,.031],
   sea_eagle_sovereign:[-.093,.362,8,.713,2.59,1.121,.531,.128],
   great_argus_monarch:[.116,.911,6,1.392,2.783,1.251,.647,.313],
@@ -63,6 +63,19 @@ function streamer(m,p,d,i,fire){
 export function districtTail(m,p){
   const key=p.key;
   if(key==='jago_rooster_king')return sickles(m,p);
+  if(key==='the_garuda'){
+    // A forked train sweeps back with the feet when the talons come up.
+    for(const d of sides)for(let j=0;j<4;j++){
+      const x=d*(.132+j*.117),y=.127+.097*j+.071*p.beat+.156*p.drive;
+      const l=.613+.128*Math.min(j,2)-.113*(j===3);
+      const tip=[x,y,-l];
+      const bend=[x*.581,.378+.024*j,-.492];
+      vaneTip(m,[.066*d,.364,-.178],bend,tip,[.114,.009*d,.021*d],j%2?0xd83524:cream,brass,[0,1,0]);
+      const at=t=>tip.map((v,k)=>bend[k]*(1-t)+t*v);
+      vaneTip(m,at(.431),at(.81),[x*1.062,y-.025,-l-.041],[.051,.003*d,.017*d],gold,gleam,[0,1,0]);
+    }
+    return;
+  }
   if(key==='fenghuang'||key==='monsoon_kite'){
     const fire=key==='fenghuang';
     for(const d of sides)for(let i=0;i<(fire?3:2);i++)streamer(m,p,d,i,fire);

@@ -1,3 +1,4 @@
+import {landings,paddle} from './tidalGarden.js';
 import {pagoda,seagrass} from './mudflat.js';
 import {carapaceDome} from '../creatures/domes.js';
 import {contour,plate} from '../creatures/contour.js';
@@ -99,14 +100,15 @@ function place(m,s,chip,lair){
         },1,-.039);
       }
       if(lair){
-        palm(m,-.261,-.077,2.136,.713);palm(m,.221,-.136,.301,.87);
+        landings(m);
+        palm(m,-.272,-.119,2.136,1.267);palm(m,.269,-.116,.301,.812);
         for(const d of sides){
           m.group(d*.163,.243,.016,-.206*d,()=>{
             m.lathe([[0,.076,.066,brass],[.091,.047,.061,red],[.093,.107,.107,brass],
               [.116,.069,.071,red],[.181,.023,.022,gold],[.212,0,0,gold]],6);
           });
         }
-        return pagoda(m);
+        return m.group(0,-.013,.006,.26,()=>pagoda(m),1.122);
       }else{
         palm(m,-.155,-.07,2.34,1.059);palm(m,.165,-.014,.716,.866);
       }
@@ -198,8 +200,10 @@ function flipper(m,p,s,d,k,y,chip){
   const {c,k:hide}=p;
   const glide=p.step*d*k;
   const heavy=s.coral||s.lily||s.tower;
+  const isle=s.isle&&p.form?.lair;
   m.group(d*.211,y-.052,.237*k,d*(k>0?.981:2.257)+p.step*.248,()=>{
     const lift=.077*Math.max(0,glide);
+    if(isle&&k>0)return paddle(m,p,d,lift);
     if(!heavy) {
       const h=-.196+lift;
       const skin=contour(m,[[-.051,0,0,0],[.014,.089,-.057,.043],
@@ -219,8 +223,9 @@ function flipper(m,p,s,d,k,y,chip){
 export function tortoise(m,p) {
   const s=pools[p.key],y=.308+.031*Math.abs(p.step)+.012*p.beat;
   const bite=p.drive;
-  const head=(s.isle?.563:s.coral?.379:.299)+.018*p.beat+.103*p.prep-.096*bite;
-  const reach=(s.isle?.527:s.wave?.471:.411)+.196*bite-.107*p.prep;
+  const shore=s.isle&&p.form?.lair;
+  const head=(shore?.687:s.isle?.563:s.coral?.379:.299)+.018*p.beat+.103*p.prep-.096*bite;
+  const reach=(shore?.604:s.isle?.527:s.wave?.471:.411)+.196*bite-.107*p.prep;
   for(const k of sides)for(const d of sides){
     const leg=chip=>flipper(m,p,s,d,k,y,chip);
     if(s.lily&&k===1)joint(m,p,2,.391*d,.119,.311,.104,leg);
@@ -236,9 +241,10 @@ export function tortoise(m,p) {
     if(s.lily)top(p.arm);
     else joint(m,p,2,0,s.isle?.241:s.wave?.311:s.tower?.431:.207,.03,.16,top);
   },1,.034*p.step,-.027*p.step);
-  m.curve([[0,y-.059,.099,.143,p.c],[0,y-.107,.292,.126,ivory],
-    [0,(head+y)*.5-.044,reach-.091,.117,ivory],[0,head,reach,.116,p.c]],12);
-  m.group(.031*p.step,head,reach,.147*p.step,()=>{
+  const lean=shore?(.139+.03*p.beat)*(1-.911*bite):0;
+  m.curve([[0,y-.059,.099,.143,p.c],[-lean*.253,y-.107,.292,.126,ivory],
+    [lean*.212,(head+y)*.5-.044,reach-.091,.117,ivory],[lean,head,reach,.116,p.c]],12);
+  m.group(lean+.031*p.step,head,reach,lean*2.16+.147*p.step,()=>{
     const factor=s.isle?1.327:s.coral?1.467:s.lily?1.213:s.wave?1.268:1.432;
     m.group(0,0,0,0,()=>{
       sculpture(m,p.key+'/eyes/'+p.c,q=>face(q,p,s));

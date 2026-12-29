@@ -14,7 +14,18 @@ import {casque as hornbillCrest,hornbillBeak} from '../creatures/hornbill.js';
 function crests(m,p) {
   const {key,c,k,accent}=p;
   const eagle=key==='sea_eagle_sovereign',kite=key==='monsoon_kite',ruby=key==='ruby_garuda';
-  if(/the_garuda|typhoon_swallow|ubin_bellbird|great_argus_monarch|reedlight_owl/.test(key))
+  const regent=p.form?.lair&&key==='the_garuda';
+  if(regent){
+    m.lathe([[.143,.161,.144,brass],[.198,.182,.133,gold],[.247,.144,.109,red,-.005],
+      [.291,.138,.101,gold,-.029],[.327,.087,.091,brass,-.058],
+      [.417,.039,.043,gleam,-.105],[.527,0,0,gold,-.138]],9);
+    for(const d of sides)for(let i=0;i<3;i++){
+      plume(m,d*(.027+.046*i),.201,-.091,.052,.347-.044*i,
+        i%2?gold:red,-d*(.186+.194*i),-.464,gleam,.131);
+    }
+    gem(m,0,.281,.073,.06,teal);
+  }
+  else if(/the_garuda|typhoon_swallow|ubin_bellbird|great_argus_monarch|reedlight_owl/.test(key))
     m.group(0,.188*flightPlan(p).skull,-.019,0,()=>coronet(m,key==='great_argus_monarch'?.081:.139,key==='celestial_garuda'||key==='reedlight_owl'?0x3497ee:red));
   if(key==='the_garuda'){
     // Carry the circlet down to meet the brow, with a red cabochon

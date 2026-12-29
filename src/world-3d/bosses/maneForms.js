@@ -1,6 +1,5 @@
 import {vaneTip} from '../creatures/vanes.js';
 import {streamer} from '../creatures/vapours.js';
-import {blade} from '../creatures/foliage.js';
 import {sides,shade,cream,gold,brass,gleam,red,gem,loop,ice,teal} from './forms.js';
 
 // Territorial forms grow local features from the same animated sockets.
@@ -61,9 +60,16 @@ export function whiskers(m,p){
         m.curve([[.101*d,-.048,.152,.012,cream],[x,-.038+j*.033,.186,.012,gold],
           [.308*d,-.05+j*.06,.158,.009,gleam],[.377*d,-.014+j*.098+drift,.074,.001,cream]],6);
       }
-      for(let j=0;j<4;j++)m.group(.144*d,.094-j*.053,-.043,d*(1.677+.283*j),()=>{
-        blade(m,.244,.069,.376,j%2?0x6480cc:k,.061*d,false,0xa5c8f4);
-      },1,.437-j*.316);
+      // High cheek ruffs open away from the eyes and close at the neck.
+      for(let j=0;j<6;j++){
+        const h=.157-.047*j;
+        vaneTip(m,[d*.127,h,.052],[d*.234,h-.031,.097-j*.015],
+          [d*(.341-.022*j),h+.102-.062*j,-.094-.018*j],[d*.018,.069,.019],j%2?cream:c,k);
+      }
+      for(let j=-1;j<=1;j++){
+        vaneTip(m,[d*.123,.134,-.064],[d*(.189+.019*j),.209-.021*j,-.075],
+          [d*(.201+.047*j),.306-.033*j,-.179+.018*p.beat],[d*.032,.017,.018],j?k:c,cream);
+      }
       m.curve([[.083*d,-.063,.218,.026,brass],[.089*d,-.139,.24,.019,cream],
         [.077*d,-.192,.236,.004,gleam]],7);
     }else if(key==='harimau_jadian'){

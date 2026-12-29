@@ -1,3 +1,4 @@
+import {waterCrown} from './tidalGarden.js';
 import {gills,poise,pineTail} from './hoods.js';
 import {den,waterGarden,outcrop} from './grotto.js';
 import {throat} from './belly.js';
@@ -28,7 +29,7 @@ function whisker(m,d,broken){
 }
 function crest(m,p,s,hurt){
   const {c,k}=p;
-  if(s.lotus){lotus(m,hurt);return;}
+  if(s.lotus)return p.form?.lair?waterCrown(m,hurt):lotus(m,hurt);
   if(s.moon){
     if(!hurt) {
       for(const d of sides)for(let j=0;j<3;j++){
