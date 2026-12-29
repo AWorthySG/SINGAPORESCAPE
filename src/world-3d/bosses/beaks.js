@@ -1,3 +1,5 @@
+import {undyed} from '../paint/palette.js';
+import {ridge,catchFish} from './primaries.js';
 import {flightPlan} from './aerie.js';
 import {birdHead as crown} from '../creatures/birdForms.js';
 import {vaneTip} from '../creatures/vanes.js';
@@ -104,6 +106,7 @@ function casque(m,p) {
   const ruby=key==='my_perak_hornbill',storm=key==='monsoon_herald';
   joint(m,p,2,0,.186,.293,.131,chip=>{
     if(chip)return;
+    if(p.form?.lair)return sculpture(m,'casque/granite',ridge);
     if(!m.coarse){
       sculpture(m,'casque/'+key,q=>hornbillCrest(q,ruby,storm));
       if(ruby)gem(m,0,.246,.516,.056,cream);
@@ -215,6 +218,7 @@ export function birdHead(m,p,bill,owl) {
   else peck(false);
   if(crow)joint(m,p,2,.147,-.106,.459,.139,chip=>{
     if(chip)return;
+    if(p.form?.lair)return m.group(0,-.119,.377,1.369,()=>undyed(m,()=>catchFish(m)),1,.177+.352*drive+.088*beat);
     m.group(0,-.085,.346,.826,()=>{
       m.rod(0,0,-.118,0,0,.163,.025,cream,8);
       for(const d of sides)bead(m,.022*d,0,-.118,.032,cream);

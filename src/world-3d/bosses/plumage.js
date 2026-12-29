@@ -1,3 +1,4 @@
+import {districtTail,pinion} from './primaries.js';
 import {cape,flightPlan,train} from './aerie.js';
 import {rig,joint,bead,gem,shade,bell,blossom,pink,teal,gold,brass,gleam,pearl,cream,dark,red,ice,sides} from './forms.js';
 import {plume as feather,wings,talon} from './flight.js';
@@ -11,9 +12,10 @@ function fan(m,p,orchid) {
   joint(m,p,orchid?0:2,.589,.767,-.361,.141,chipped=>{
     for(let i=-6;i<=6;i++) {
       if(chipped&&i>0&&i%2===1)continue;
-      const a=i*((orchid?.187:.214)+.017*beat-.058*drive);
+      const high=p.form?.lair;
+      const a=i*((high?.191:orchid?.187:.214)+.017*beat-.058*drive);
       m.group(0,.293,-.291,0,()=>{
-        const h=(i%2?.776:.947)*(p.form?.lair?1.11-.012*Math.abs(i):1);
+        const h=high?(i%2?.713:1.19-.076*Math.abs(i)):(i%2?.776:.947);
         train(m,p,i,h,orchid);
         if(orchid&&i%2)blossom(m,0,h-.237,.078,.142,i%3?pink:0xc0146f);
       },1,-.139-.084*drive,-a);
@@ -23,6 +25,7 @@ function fan(m,p,orchid) {
 function tail(m,p) {
   const {key,t,c,k}=p;
   if(key==='great_argus_monarch'||key==='orchid_duchess')return fan(m,p,key==='orchid_duchess');
+  if(pinion(p))return districtTail(m,p);
   if (key==='seven_suns') {
     for(let i=-3;i<=3;i++)m.group(0,.303,-.214,0,()=>{
       feather(m,0,0,0,.108,1.051,i%2?red:gold,.02,.04,red);
@@ -36,9 +39,8 @@ function tail(m,p) {
     return;
   }
   if(key==='jago_rooster_king'){
-    const lair=p.art==='lair_jago_rooster_king';
     for(let i=-2;i<=2;i++) {
-      const d=i*.118,y=.741-.031*i*i+.045*Math.sin(t*4+i),tip=lair?0x75e0b4:0x478e77;
+      const d=i*.118,y=.741-.031*i*i+.045*Math.sin(t*4+i),tip=0x478e77;
       m.curve([[.012*i,.374,-.041,.057,0x163a3b],[d*.6,.62,-.309,.094,0x18655a],
         [d,y,-.481,.089,i%2?0x117b73:tip],[d*1.37,y-.113,-.655,.076,0x195566],
         [d*1.41,.26,-.663,.027,0x283257],[d,.228,-.546,.002,0x06918a]],9);
