@@ -49,7 +49,7 @@ export function spiderFace(m,c,trim,angry,large=false,scorpion=false){
 }
 
 export function abdomen(m,c,k,spider,fuzz){
-  const r=spider?1:.796;
+  const r=spider?fuzz?1.132:.912:.796;
   const body=contour(m,[[-.538,0,.038,.038],[-.479,.13*r,-.061,.149],
     [-.367,.212*r,-.104,.229*r],[-.251,.232*r,-.123,.24*r],
     [-.163,.212*r,-.116,.212*r],[-.08,.164*r,-.096,.137],
