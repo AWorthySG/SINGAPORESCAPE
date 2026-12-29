@@ -212,7 +212,9 @@ function oil(m,p){
           [.038+q,0,.01]],tones[j],.005+.0003*j);
       }
     });
-    const palm=[d*(.333+.073*hit),-.302+.055*Math.sin(t*4+d)+.137*hit,.193+.276*hit];
+    const open=[.333,.476,.404,.252,.351,.497][index];
+    const raise=[0,.137,-.082,-.034,.131,.047][index]*d;
+    const palm=[d*(open*(1-hit)+.406*hit),-.302+.055*Math.sin(t*4+d)+.137*hit+raise*(1-hit),.193+.276*hit];
     m.curve([[.079*d,-.113,-.028,.081,base],[.226*d,-.249,-.084,.064,pool],
       [d*.314,palm[1]-.047,.043,.061,base],[...palm,.061,ink]],9);
     for(let j=-1;j<=1;j++){
@@ -220,6 +222,17 @@ function oil(m,p){
       const r=.097-.03*j*j;
       m.curve([[x,y,z,.033,base],[x+.056*j,y+.047,z+.061,.026,pool],
         [x+.069*j,y+.024,z+r,.019,ink],[x+.061*j,y-.074,z+r+.021,.001,pink]],7);
+    }
+  }
+  if(index===1||index===4){
+    // A split, liquid crest trails the body. Its fine filaments turn
+    // over the thicker ridge as the shade leans forward.
+    for(let i=-2;i<=2;i++){
+      const x=i*.068,a=t*3.5+i*1.117;
+      const tip=[x*2.157+.061*Math.sin(a),.424-.031*i*i+.061*Math.cos(a),-.198-.148*hit];
+      m.curve([[x,.149,.049,.069,base],[x*1.036,.26-.014*i*i,.021,.049,pool],
+        [x*1.681,.344-.027*i*i,-.069,.024,ink],[...tip,.006,tones[i+2]]],8);
+      m.ellipsoid(...tip,.024,.031,.024,tones[i+2],7,5);
     }
   }
   m.ellipsoid(0,-.093,.266,.042,.021,.018,pink,10,6);

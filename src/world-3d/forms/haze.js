@@ -147,10 +147,12 @@ export function kuning(m,p){
         [.006,.221,.2,0xff9617],[.049,.161,.14,gold]],14,true,true);
     },1,.126,.451);
     for(const d of sides){
-      const x=.221*d,z=.089+hit*(d>0?.24:.103);
+      const reach=[.221,.32,.361,.276,.263,.376][i];
+      const up=[0,.071,-.073,.087,-.107,.136][i]*(1-hit)*d;
+      const x=(reach*(1-hit)+.217*hit)*d,z=.089+hit*(d>0?.24:.103);
       m.curve([[d*.133,.035,0,.064,citrus],[.207*d,-.041,.011,.069,gold],
-        [x,.013+.043*hit,z,.067,citrus]],9);
-      bead(m,x,.019+.047*hit,z,.07,citrus);
+        [x,up+.013+.043*hit,z,.067,citrus]],9);
+      bead(m,x,up+.019+.047*hit,z,.07,citrus);
     }
     for(const d of sides)vaneTip(m,[.117,.024,.144],[.157+.047*d,-.098,.207],
       [.232+.085*d,-.222,.208],[.053,.027,.012],0xf68c17,ember);
@@ -168,7 +170,7 @@ export function kuning(m,p){
       for(let j=-1;j<=1;j++){
         const side=j!==0;
         m.group(j*.073,.218-.059*j*j,-.026,0,()=>wick(m,t,j),
-          side?.619:[.967,1.123,1.224,.754,1.048,1.216][i],.1,-j*.603);
+          side?[.619,.821,.68,.436,1.286,.977][i]:[.967,1.123,1.224,.754,1.048,1.216][i],.1,-j*.603);
       }
     },1.23,.063*hit,.039*p.step);
     if(i===2||i===5){
@@ -180,11 +182,12 @@ export function kuning(m,p){
       badge(m,0,.342,.232,.048,brass);
     }
     const count=[2,3,4,2,3,4][i];
-    const w=[.429,.469,.467,.386,.442,.485][i];
+    const w=[.429,.521,.496,.377,.437,.594][i];
     for(const d of sides)for(let j=0;j<count;j++){
       const u=j/(count-1),a=t*4.881+u*2+d;
       const r=w+.073*Math.sin(u*3.14)-.024*u+.022*Math.cos(a);
-      const y=.442-.481*u+.029*Math.sin(a)+.107*hit;
+      const rise=(i===4||i===5)?.182+.117*d*Math.cos(u*3.54+t*2.136):0;
+      const y=.442-.481*u+.029*Math.sin(a)+.107*hit+rise;
       m.group(r*d,y,-.043-.122*Math.cos(u*3.14)+.237*hit,0,()=>wick(m,t,j),(count>3?.369:.489)+.061*Math.sin(a),.134,-d*.11);
     }
   },1,.109*hit);

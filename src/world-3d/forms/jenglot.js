@@ -16,8 +16,8 @@ function tresses(m,p,mode){
   const wave=Math.sin(p.t*4.751+mode);
   for(let j=0;j<count;j++){
     const a=1.286+3.713*j/(count-1),x=Math.sin(a),z=Math.cos(a);
-    const l=len*(.911+.137*Math.sin(j*3.884));
-    const v=x*width;
+    const l=len*(.911+.137*Math.sin(j*3.884))*(mode===3?.782:1);
+    const v=x*width*(mode===3?1.42:mode===5?1.276:1);
     const w=.079*Math.sin(p.t*3.192+j*.868);
     const rake=.101*Math.cos(1.616*j+mode);
     const curl=.11*Math.sin(j*1.218)+wave*.051;
@@ -91,7 +91,7 @@ export function jenglot(m,p){
       for(let i=-1;i<=1;i++)lock(m,.221*d,.174,i*.043+.113,.116*d,.012-.026*i,.051,
         .043,bark,copper);
     }
-    m.group(0,.382,.099+.043*hit,.16+.174*sway,()=>{
+    m.group(0,.382,.099+.043*hit,(mode===3||mode===5?-.276:.16)+.174*sway,()=>{
       m.lathe([[-.166,0,0,bark],[-.129,.128,.132,skin,.033],[-.037,.229,.191,skin,.023],
         [.071,.231,.213,skin],[.164,.167,.146,copper],[.213,0,0,base]],16,true,true);
       tresses(m,p,mode);

@@ -29,8 +29,8 @@ function conch(m,col){
 }
 
 function flukes(m,p,index){
-  const reach=[.34,.393,.485,.329,.472,.392][index];
-  const lift=[.109,-.161,.387,.287,.127,-.089][index];
+  const reach=[.34,.467,.564,.329,.472,.392][index];
+  const lift=[.109,-.193,.581,.287,.127,-.089][index];
   const wave=.321*Math.sin(p.t*3.82-.846)+.238*p.hit;
   const tail=contour(m,[[-.618,0,-.168,-.168],[-.533,.064,-.239,-.112],
     [-.441,.081,-.286,-.097],[-.303,.124,-.341,-.072],[-.139,.173,-.356,.001],
@@ -66,7 +66,8 @@ export function duyung(m,p){
   const waves=[7,8,9,6,8,9][index];
   const flow=[.39,.57,.478,.316,.42,.603][index];
   const y=.631+.061*Math.sin(t*3.82);
-  m.group(0,y,.329*hit,.077*Math.cos(t*3.82),()=>{
+  const yaw=[0,.259,-.264,.144,-.15,.309][index]*(1-hit);
+  m.group(0,y,.329*hit,.077*Math.cos(t*3.82)+yaw,()=>{
     flukes(m,p,index);
     contour(m,[[-.065,0,-.091,-.091],[.019,.134,-.201,.039],[.123,.18,-.194,.094],
       [.234,.167,-.121,.152],[.314,0,.033,.033]],ivory,{back:pearl,n:15});
@@ -112,7 +113,7 @@ export function duyung(m,p){
       if(index===1||index===2||index===5){
         const count=index===2?5:3;
         for(const d of sides)for(let j=0;j<count;j++){
-          const h=index===1?.169:index===5?.292:.349;
+          const h=index===1?.229:index===5?.292:.371;
           vaneTip(m,[.104*d,.173,-.02],[d*(.144+.041*j),.273,-.023],
             [d*(.121+.072*j),.233+h-.056*j,-.054-.051*j],
             [.05,.022,.006],j%2?ocean:water,j%2?jade:gold);
@@ -135,5 +136,5 @@ export function duyung(m,p){
         blossomClip(m,x,y,.146,i%2?pearl:0xffde6b,n>5?.062:.077,1.1*i);
       }
     },1,-.098+.18*hit,-.093+.053*p.step);
-  },1,.017+.074*Math.sin(t*3.82)+.137*hit,-.048);
+  },1,.017+.074*Math.sin(t*3.82)+.137*hit,-.048-.387*yaw);
 }
