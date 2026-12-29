@@ -80,6 +80,21 @@ function headdress(m,p,chip){
       m.curve([[0,.007,.226,.006,brass],[0,.078,.219,.011,0xf68a35],[0,.153,.195,.01,gold],
         [0,.223,.131,.004,brass]],6);
     });
+    if(!p.form?.lair)for(const d of sides){
+      for(let i=0;i<3;i++){
+        const shift=.147*d*i;
+        const arc=[];
+        for(let j=0;j<=10;j++){
+          const a=j/10*Math.PI*1.844;
+          const x=shift+d*(.018+.054*j/10)*Math.sin(a),y=.101+.051*Math.cos(a);
+          const z=(.227-.122*y)*Math.sqrt(Math.max(.012,1-(x/.328)**2));
+          arc.push([x,y,z+.01,.007,gold]);
+        }
+        m.sweep(arc,5);
+      }
+      m.curve([[.219*d,.188,0,.037,0x30254e],[.341*d,.147,0,.041,oil],
+        [.426*d,.197,-.011,.026,0x30254e],[.439*d,.267,0,.008,0x67497b]],7);
+    }
     m.frustum(0,.268,0,.091,.044,.049,red,10);
     bead(m,0,.313,0,.038,gold);
     for(const d of sides){
@@ -108,16 +123,24 @@ function lampSpirit(m,p){
   m.group(0,.61+.031*beat,.097*drive,.176*step,()=>{
     relics(m,p);
     if(p.form?.lair)pavilion(m,p);
-    joint(m,p,0,-.149,.27,.048,.154,chip=>sculpture(m,p.key+'/veil/'+c+'/'+chip,q=>headdress(q,p,chip)));
+    joint(m,p,0,-.149,.27,.048,.154,chip=>sculpture(m,(p.form?.id||p.key)+'/veil/'+c+'/'+chip,q=>headdress(q,p,chip)));
     m.group(0,.071,.057,0,()=>portrait(m,c,.014),.842);
     for(const d of sides){
       gaze(m,.073*d,.068,.226,.034,1.37,ink,.359);
       blush(m,.118*d,.02,.191,.031);
-      const x=d*(.368-.136*drive),y=.076+.041*d*beat+.091*prep,z=.126+.297*drive;
+      const wide=!p.form?.lair;
+      const x=d*(wide?.491-.194*drive:.368-.136*drive),y=.076+.041*d*beat+.091*prep,z=.126+.297*drive;
+      if(wide&&!(d<0?p.maim:p.spent)){
+        const b=.033*Math.sin(p.t*4+d);
+        m.curve([[x,y,z,.022,gold],[x+.081*d,y+.109,z,.031,0x2068cf],
+          [x-.028*d,y+.179,z-.028,.037,0x218be4],[x-.036*d,y+.242,z,.022,ice],
+          [x+.03*d,y+.314+b,z+.011,.001,cream]],8);
+        scroll(m,x+.028*d,y+.111,z+.011,d,.491,0x387cd9,ice,.119);
+      }
       m.curve([[d*.128,.111,.041,.03,brass],[d*.256,.124,.082,.024,red],[x,y,z,.017,gold]],7);
       m.group(x,y,z,-d*.141,()=>{
         joint(m,p,d<0?1:2,0,-.179,0,.119,chip=>{
-          m.group(0,-.173,0,0,()=>lantern(m,!chip));
+          m.group(0,-.173,0,0,()=>lantern(m,!chip),wide?1.17:1);
           if(!chip)for(let i=0;i<3;i++)bead(m,0,-.314-i*.041,0,.02,gold);
         });
       },1,-.684*drive,.187*d*beat);
