@@ -1,3 +1,4 @@
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {finsOfTheDeep} from './reefcourt.js';
 import {joint,bead,gem,shade,loop,sides,gold,gleam,brass,pink,teal,cream,ice,red,amethyst} from './forms.js';
 import {sculpture,coronet,gaze,blush,frown,ink,snow} from './finish.js';
@@ -43,7 +44,7 @@ function disc(m,path,i,side,emperor,c,k){
   const a=path[i-1],b=path[i+1],[x,y,z,r]=path[i];
   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
   const nx=side,ny=i<4?-1.32:-.33,nz=i<4?.265:1.61;
-  const t=(dx*nx+dy*ny+dz*nz)/(dx*dx+dy*dy+dz*dz);
+  const t=(dx*nx+dy*ny+dz*nz)/(dx*dx+dy*dy+dz*dz||1);
   const u=nx-dx*t,v=ny-dy*t,w=nz-dz*t,len=Math.hypot(u,v,w)||1;
   const arm=r*.85/len,rim=emperor?0xde95b9:shade(k,1.14);
   const h=shade(c,.56);
@@ -57,6 +58,7 @@ function arm(m,p,j,y,artist,emperor){
   const {t,drive,prep,c,k}=p;
   const a=(j+.5)*.785398,wave=Math.cos(t*(p.rage?5.81:3.47)+j);
   const lash=j===7,tool=j===0,sign=j>3?-1:1;
+  if(tool&&!artist&&!emperor)return grip(m,p,y);
   const pull=lash?drive:.044*wave,lift=.048*wave+(lash?.227*prep+.084*drive:0);
   const to=(artist?.553:emperor?.49:.521)+(p.form?.lair?.046:0)+.261*pull,base=.166-y+.157,end=base+lift;
   m.group(.134*Math.sin(a),y-.157,.134*Math.cos(a),a,()=>{
@@ -91,17 +93,41 @@ function arm(m,p,j,y,artist,emperor){
   },1,tool?-.136:0,.062*wave);
 }
 
+function helmPose(p){
+  return [.308+.027*p.beat,.277*p.beat+1.206*p.drive];
+}
+
+// Keep one arm hooked over the moving rim. Its root follows the mantle,
+// the middle flexes with the reach and the opposite arm stays free to lash.
+function grip(m,p,y){
+  const [height,angle]=helmPose(p),{c,k}=p;
+  const ca=Math.cos(angle),sa=Math.sin(angle),tilt=.038;
+  const hook=(radius,tangent,z,r,colour)=>{
+    const h=radius*sa+tangent*ca;
+    return [radius*ca-tangent*sa,height+h*Math.cos(tilt)-z*Math.sin(tilt),
+      .481+z*Math.cos(tilt)+h*Math.sin(tilt),r,colour];
+  };
+  const path=[[.068,y-.124,.138,.131,c],[.137,y-.27,.237,.116,c],
+    [.229,.144+.067*p.drive,.311,.093,c],hook(.264,-.088,-.058,.078,c),
+    hook(.249,.009,.015,.063,c),hook(.185,.032,.066,.046,c),
+    hook(.134,.019,.055,.036,c),hook(.111,.003,.008,.022,k),hook(.128,-.009,-.022,.005,k)];
+  m.curve(path,11);
+  if(m.coarse===2)return;
+  for(let i=2;i<6;i++)disc(m,path,i,1,false,c,k);
+}
 function wheel(m,chip) {
-  loop(m,0,0,.006,.172,.172,.028,brass,21);
+  surface(m,finish.wood,()=>loop(m,0,0,.006,.172,.172,.028,0x793619,29));
   if(!chip){
-    loop(m,0,0,.024,.166,.166,.017,gold,21);
+    loop(m,0,0,.024,.166,.166,.014,gold,27);
+    if(!m.coarse)loop(m,0,0,.024,.188,.188,.007,gleam,27);
     for(let i=0;i<8;i++)m.group(0,0,0,0,()=>{
-      m.rod(0,.01,0,0,.222,0,.014,brass,6);
-      m.ellipsoid(0,.216,0,.025,.041,.024,gold,8,6);
+      surface(m,finish.wood,()=>m.lathe([[.029,.019,.019,brass],[.066,.015,.015,brass],
+        [.079,.019,.019,gold],[.133,.011,.011,brass],[.181,.018,.018,brass],
+        [.201,.013,.013,gold],[.223,.019,.019,0xbb6525],[.248,.012,.012,gold],[.253,0,0,gleam]],7,true));
       bead(m,0,.165,.032,.014,gleam);
     },1,0,i*.7854);
   }
-  m.frustum(0,0,.02,.046,.037,.037,brass,7);
+  m.group(0,0,.013,0,()=>m.frustum(0,0,0,.056,.062,.049,brass,12),1,1.571);
   gem(m,0,0,.028,.064,chip?ink:gold);
 }
 function brush(m,chip,artist){
@@ -148,6 +174,19 @@ export function tentacles(m,p) {
         });
       }
       if(!chip)q.group(0,.286,-.019,0,()=>headdress(q,p,artist,emperor));
+      // Warm and dark chromatophores gather along the turning mantle.
+      // Omit the small spots on distant silhouettes.
+      if(!q.coarse)for(const d of sides)for(let j=0;j<4;j++){
+        const a=d*(1.174+j*.398);
+        const h=.069-.028*(j%2),w=.366+.007*(j%2);
+        q.group(Math.sin(a)*w,h,Math.cos(a)*.331,a,()=>{
+          for(let i=-1;i<=1;i++){
+            const r=i?.012:.019;
+            q.ellipsoid(i*.028,i?-.031:.001,i?.001:0,r,r*1.176,.008,
+              i?k:shade(c,.778),8,4);
+          }
+        });
+      }
       for(const d of sides){
         gaze(q,d*.151,.033,.309,.059,1.25,ink,.421);
         blush(q,d*.214,-.036,.275,.056,.588,emperor?0xd75b9f:0xff917f);
@@ -173,7 +212,11 @@ export function tentacles(m,p) {
       if(emperor)brush(m,p.spent,false);
       else joint(m,p,2,0,.392,0,.13,chip=>brush(m,chip,true));
     },1,.192+drive*1.016-.551*prep,-.623+.076*beat);
-  }else m.group(0,.308+.027*beat,.481,0,()=>{
-    joint(m,p,2,0,0,.031,.133,chip=>wheel(m,chip));
-  },1,.038,.277*beat+1.206*drive);
+  }else{
+    const [height,angle]=helmPose(p);
+    m.group(0,height,.481,0,()=>{
+      joint(m,p,2,0,0,.031,.133,chip=>sculpture(m,'wheel/'+chip,
+        q=>surface(q,finish.metal,()=>wheel(q,chip))));
+    },1,.038,angle);
+  }
 }

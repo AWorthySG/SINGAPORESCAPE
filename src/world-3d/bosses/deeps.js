@@ -1,3 +1,4 @@
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {breakwater} from './reefcourt.js';
 import {contour,plate,marking} from '../creatures/contour.js';
 import {breaker} from './wake.js';
@@ -119,7 +120,8 @@ function sight(m,p,s,chip) {
     }else {
       if(s.lamp||s.snake)m.ellipsoid(x,y,.376,.063,.062,.043,s.snake?0xff5721:0xffc048,10,6);
       if(s.shark){
-        gaze(m,.215*d,.074,.354,.044,.448,0xacb2b9,.833,1);
+        gaze(m,.214*d,.076,.354,.052,.683,0x4f6a83,.818,.847);
+        blush(m,.242*d,-.009,.332,.042,.788,0xf28989);
         continue;
       }
       const radar=s.whale?.056:s.koi?.047:.052;
@@ -128,21 +130,30 @@ function sight(m,p,s,chip) {
     }
   }
 }
-function buoy(m,p,s) {
-  m.group(s.r*1.019,-.107,.078,1.163,()=>{
-    const pts=[];
-    for(let i=0;i<=32;i++){
-      const t=i*tau/32;
-      pts.push([.163*Math.sin(t),.163*Math.cos(t),0,.049,(i>>2)%2?cream:0xf02f2a]);
-    }
-    m.sweep(pts,10);
-    for(let i=0;i<8;i++){
-      const a=i*tau/8+.3926;
-      m.rod(.156*Math.sin(a-.076),.156*Math.cos(a-.076),.049,.156*Math.sin(a+.076),.156*Math.cos(a+.076),.049,.005,cream,5);
-    }
-  },1,.115+p.beat*.338,-.142);
+function buoy(m){
+  m.group(0,-.15,-.036,.434,()=>sculpture(m,'lifebuoy',q=>{
+    surface(q,finish.cloth,()=>{
+      const pts=[];
+      for(let i=0;i<=40;i++){
+        const t=i*tau/40;
+        pts.push([.18*Math.sin(t),.18*Math.cos(t),0,.05,(Math.floor(i/5)%2)?cream:0xec3621]);
+      }
+      q.sweep(pts,12);
+      if(q.coarse)return;
+      const rope=[];
+      for(let i=0;i<=48;i++){
+        const a=i*tau/48,grip=.243-.013*Math.cos(a*4);
+        rope.push([Math.sin(a)*grip,Math.cos(a)*grip,.012,.006,0xeac58d]);
+      }
+      q.sweep(rope,5);
+      for(let i=0;i<4;i++)q.group(0,0,0,0,()=>{
+        q.curve([[0,.188,.045,.012,cream],[0,.219,.038,.012,cream],
+          [0,.238,.016,.013,cream],[0,.219,-.019,.012,cream]],6);
+        bead(q,0,.199,.047,.008,brass);
+      },1,0,i*tau/4);
+    });
+  }),1,1.336);
 }
-
 function lure(m,p){
   const x=-.153+.101*Math.sin(p.t*3.121),y=.198+.078*p.prep-.069*p.drive;
   const z=.614+.081*p.drive-.054*p.prep;
@@ -222,7 +233,7 @@ export function reef(m,p) {
       else joint(m,p,koi?2:1,.049,.034,-.32,.173,tail);
     },1,whale?swing*.643:.16-.184*drive,whale?1.571:.049);
     for(const d of sides){
-      sideFin(m,p,s,d);
+      sideFin(m,p,s,d,shark?buoy:null);
       if(koi&&!green&&!p.maim)for(let i=0;i<2;i++)
         m.curve([[.196*d,.024,.145-i*.133,.037,0xf2a635],[d*.299,-.134,.051-i*.161,.069,0xf26d20],
           [d*.32,-.266,-.166-i*.099,.048,gold],[d*.274,-.206,-.335-i*.09,.003,cream]],8);
@@ -260,6 +271,5 @@ export function reef(m,p) {
       });
     }
     if(lamp)lure(m,p);
-    if(shark)buoy(m,p,s);
   },1,.226*drive-.126-.25*prep,.107*beat+.159*drive);
 }
