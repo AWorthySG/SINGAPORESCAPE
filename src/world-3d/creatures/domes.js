@@ -1,3 +1,5 @@
+import {scutes} from './testudines.js';
+import {rigid} from '../../preview-3d/models/figure.js';
 import {shade} from './shapes.js';
 
 // The vertebral plates meet two rows of costals and a separate bevel
@@ -10,15 +12,22 @@ const sizes={
   mangrove_terrapin:[.449,.476,.342,11,.012],tideline_terrapin:[.453,.516,.226,12,.036],
   breakwater_shellback:[.419,.477,.236,10,.048],hawksbill_turtle:[.416,.537,.241,11,.039],
   watercress_terrapin:[.439,.481,.328,10,.012],sailcloth_turtle:[.417,.492,.277,12,.019],
-  blacktea_terrapin:[.433,.479,.356,9,.016],rose_reef_turtle:[.444,.542,.285,11,.017],
+  blacktea_terrapin:[.431,.518,.392,9,.016],rose_reef_turtle:[.444,.542,.285,11,.017],
   cloudstep_tortoise:[.444,.492,.379,10,.012],anchorback:[.443,.48,.321,8,.042],
-  my_tile_terrapin:[.453,.479,.314,10,.012],sea_turtle:[.391,.465,.209,12,.025],
+  my_tile_terrapin:[.521,.521,.334,10,.012],sea_turtle:[.391,.465,.209,12,.025],
 };
+const scuteShells=new Set(['mangrove_terrapin','hawksbill_turtle','breakwater_shellback',
+  'watercress_terrapin','tideline_terrapin','sailcloth_turtle','blacktea_terrapin',
+  'rose_reef_turtle','cloudstep_tortoise','anchorback','my_tile_terrapin']);
 const tau=Math.PI*2;
 export function carapaceDome(m,p,c,k,broken=false){
   const {stock=p.key,mane=1,fan=1,rays=3}=p.form||{};
   const [width,length,rise,sides,notch]=sizes[stock]||sizes[p.key]||sizes.mangrove_terrapin;
   const w=width*(.868+.132*fan),h=rise*(.778+.222*mane);
+  if(scuteShells.has(stock)){
+    rigid(m,'shell/'+(p.form?.id||stock)+'/'+c+'/'+k,q=>scutes(q,p,w,length,h,c,k),m.coarse);
+    return;
+  }
   const count=sides+(p.form?.stage?Math.min(3,rays-2):0);
   const low=shade(c,.482),light=shade(k,.924);
   const dome=(a,r,lift)=>{

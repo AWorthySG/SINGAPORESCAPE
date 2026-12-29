@@ -1,3 +1,6 @@
+import {vane} from '../creatures/vanes.js';
+import {surf} from './surge.js';
+import {fairyCourt} from './fairyCourt.js';
 import {relics} from './oldTales.js';
 import {dress} from './courtDress.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
@@ -56,6 +59,12 @@ function adorn(m,p,s){
   if(s.sun||s.leaf){
     if(s.sun)diadem(m,false);
     const x=s.sun?-.154:0,y=s.sun?.337:.366;
+    if(s.leaf&&!p.form?.lair)for(const d of sides){
+      m.group(.157*d,.302,.133,.428*d,()=>bloom(m,.079,0xffe486,cream,5),1,-.22,.2*d);
+      for(let i=0;i<3;i++)m.group((.144+.033*i)*d,.302,.035+.023*i,d*(.592+i*.246),()=>{
+        leaf(m,0,0,0,0,.172+i*.016,0x4c912e,.482,.528);
+      },1,-.666,-d*.176);
+    }
     for(const d of sides){
       m.group(x,y,.148,0,()=>{
         for(let i=0;i<2;i++)m.group(0,0,0,0,()=>{
@@ -65,7 +74,7 @@ function adorn(m,p,s){
       m.group(x+.111*d,y-.036,.211,.26*d,()=>bloom(m,s.sun?.057:.063,s.sun?gold:cream,pearl));
     }
     m.group(x,y,.204,s.sun?-.333:0,()=>{
-      bloom(m,s.sun?.103:.122,s.sun?0xf69517:0xff3868,s.sun?gleam:0xffb0c1,s.sun?6:5);
+      bloom(m,s.sun?.103:p.form?.lair?.122:.149,s.sun?0xf69517:0xff3868,s.sun?gleam:0xffb0c1,s.sun?6:5);
     },1,-.249,s.sun?.421:.081);
     return;
   }
@@ -88,9 +97,16 @@ function adorn(m,p,s){
     }
     gem(m,0,.331,.211,.059,pearl);
   }else{
+    if(s.bride&&!p.form?.lair)for(const d of sides){
+      m.group(.171*d,.284,.156,d*.422,()=>bloom(m,.074,cream,pearl,5));
+      m.group(.227*d,.259,.033,d*.742,()=>leaf(m,0,0,0,.721*d,.146,0x6e9c31,.564,.55));
+      m.curve([[.176*d,.265,.156,.012,gold],[.238*d,.216,.129,.009,cream],
+        [.264*d,.156,.127,.006,gleam]],6);
+      bead(m,.264*d,.149,.127,.022,pearl);
+    }
     for(let j=-2;j<=2;j++){
       const x=.09*j,y=.347-.014*j*j,z=.14-.007*j*j;
-      blossom(m,x,y,z,.061+(j===0?.031:0),cream,gold,6);
+      blossom(m,x,y,z,.061+(j===0?.031:0)+(s.bride&&!p.form?.lair?.013:0),cream,gold,6);
     }
   }
 }
@@ -131,7 +147,7 @@ function mystery(m,p,chip){
 function arms(m,p,s,d,skin){
   const {drive,prep,beat}=p;
   const reach=drive*(d<0?1:.548);
-  const x=d*((s.sun?.476:s.mask?.184:s.bride?.116:.267)+.047*prep-.087*reach);
+  const x=d*((s.sun?.476:s.mask?.184:s.bride?(p.form?.lair?.213:.116):.267)+.047*prep-.087*reach);
   const y=(s.sun?.071:s.bride?-.047:s.diver?.023:-.066)+.043*d*beat+.087*prep+.032*reach;
   const z=(s.mask||s.bride?.244:s.sun?.244:.164)+.331*reach;
   const hand=chip=>{
@@ -141,6 +157,28 @@ function arms(m,p,s,d,skin){
     m.curve([[.083*d,.017,.008,.031,silk],[.153*d,-.013,.039,.064,silk],
       [mid,-.059,.083,.057,silk],[(mid+x)*.5,(y-.051)*.5,(z+.07)*.5,sleeve?.081:.044,cloth],
       [x,y,z-.038,sleeve?.074:.034,cloth],[x,y,z,.019,cloth]],10);
+    if(s.bride&&!chip){
+      // A hanging sleeve follows the elbow and folds up as the hand
+      // reaches. Tie the cuff to the wrist instead of the dress mesh.
+      const rows=[[[d*.144,.043,.041],[d*.113,-.104,.06]],
+        [[mid,.006,.092],[mid+d*.031,-.216,.104]],
+        [[(x+mid)*.5,y+.054,(z+.078)*.5],[(x+mid)*.5+d*.069,y-.211,(z+.079)*.59]],
+        [[x,y+.042,z-.062],[x+d*.059,y-.136,z-.072]],
+        [[x,y+.033,z-.037],[x,y-.044,z-.039]]];
+      surface(m,finish.cloth,()=>{
+        vane(m,rows,0xfff1f7,0xe4ccde,{axis:[d,.08,0],camber:.063,vein:cream});
+        m.curve(rows.map(([,q],j)=>[...q,j%2?.015:.011,0xdcbdd5]),6);
+        m.rod(x,y,z-.056,x,y,z-.034,.056,0xf6c44b,9);
+      });
+    }else if(s.leaf&&!chip){
+      for(let j=-1;j<=1;j++){
+        m.group(x,y,z-.061,d*.28,()=>{
+          m.sweep([[.034*j,0,.024,.031,0x447d27],[d*.039+.047*j,-.004,.001,.029,0x86b63a],
+            [d*.059+.044*j,.052-.062*j*j,-.113,.001,0x4a8426]],6);
+        });
+      }
+      m.rod(x,y,z-.051,x,y,z-.033,.047,gold,8);
+    }
     if(!chip&&sleeve){
       m.curve([[x,y,z-.053,.079,s.sun?brass:gold],[x,y,z-.039,.08,s.sun?gold:plum],
         [x,y,z-.028,.063,cloth]],10);
@@ -174,13 +212,18 @@ export function sovereign(m,p){
     moon:key==='moonlit_siren',blue:key==='duyung_queen',diver:key==='pearl_diviner',mask:key==='eclipse_archivist'};
   s.siren=s.moon||s.blue;
   const skin=s.mask?plum:s.bride?pearl:s.diver?c:s.blue?0xb9e4ef:0xffd4ab;
-  const y=(s.diver?.522:s.siren?.594:s.mask?.564:.47)+.026*beat-.033*prep;
+  // The royal trains reach the floor. Let the hem on the low side
+  // skim it as the queen draws back or leans into a cast.
+  const y=(s.sun||s.bride) ? .507+.017*beat+.061*prep+.032*drive:
+    (s.diver?.522:s.siren?.594:s.mask?.564:.47)+.026*beat-.033*prep;
   m.group(0,y,.082*drive,.109*step,()=>{
     relics(m,p);
-    joint(m,p,0,-.184,s.diver?-.119:.036,-.09,.153,chip=>sculpture(m,key+'/coat/'+c+'/'+chip,q=>{
+    fairyCourt(m,p,s);
+    joint(m,p,0,-.184,s.diver?-.119:.036,-.09,.153,chip=>sculpture(m,(p.form?.id||key)+'/coat/'+c+'/'+chip,q=>{
       if(s.diver)tide(q,p,chip);
       else if(s.mask)mystery(q,p,chip);
       else tresses(q,p,s,chip);
+      if(s.siren&&!chip&&!p.form?.lair)surf(q,p,s);
       dress(q,p,s,chip);
       if(!s.mask)surface(q,finish.skin,()=>head(q,p,s,skin));
     }));
@@ -202,7 +245,7 @@ export function sovereign(m,p){
     }else if(s.mask){
       joint(m,p,2,0,.506,.061,.136,chip=>chart(m,chip));
       m.group(0,-.058+.027*beat,.287+.236*drive,0,()=>book(m,p.arm),1,-.442+.518*drive);
-    }else if(!s.diver)joint(m,p,2,0,.33,.121,.119,chip=>{if(!chip)sculpture(m,key+'/crown',q=>adorn(q,p,s));});
+    }else if(!s.diver)joint(m,p,2,0,.33,.121,.119,chip=>{if(!chip)sculpture(m,(p.form?.id||key)+'/crown',q=>adorn(q,p,s));});
     for(const d of sides)arms(m,p,s,d,skin);
   },1,.119*drive-.096*prep,.046*step);
 }

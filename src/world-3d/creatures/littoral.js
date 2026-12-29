@@ -1,5 +1,10 @@
+import {telson,feelers,snapper} from '../forms/tidepool.js';
+import {dredge} from '../forms/dredgers.js';
+import {prongs,spurs,shield} from '../forms/scuttle.js';
+import {rigid} from '../../preview-3d/models/figure.js';
 import {contour,rosette} from './contour.js';
 import {vaneTip} from './vanes.js';
+import {copperback} from './copperback.js';
 import {carapace,chela} from './carapace.js';
 import {conch,mosaic,valve,sideRidge} from './tideline.js';
 import {mantle,walkingLeg} from './shellwork.js';
@@ -18,11 +23,10 @@ function legs(m,p,y,width,c) {
   }
 }
 export function horseshoe(m,p) {
-  const {key,step,hit}=p, reef=key==='copperback_horseshoe';
-  const y=.23+Math.abs(step)*.053;
-  const c=p.art==='reef_plateback'?0x399f9d:reef?0x447979:0xb46636,b=reef?0xf68436:0xfdb150;
+  const {key,step,hit}=p;
   const {stock=key,reach=1,fan=1,rays=3}=p.form||{};
-  const flat=stock==='reef_plateback';
+  if(key==='copperback_horseshoe'||stock==='reef_plateback')return copperback(m,p,stock==='reef_plateback');
+  const y=.23+Math.abs(step)*.053,c=0xb46636,b=0xfdb150;
   legs(m,p,y,.385,b);
   m.ellipsoid(0,y,.109,.383,.213,.375,0xea9551,10,6);
   m.group(0,y-.013,.02+hit*.131,0,()=>{
@@ -30,57 +34,50 @@ export function horseshoe(m,p) {
       [-.226,.267,-.061,.169],[-.146,.424,-.093,.192,-.219],[-.066,.474,-.099,.274,-.249],
       [.091,.451,-.089,.299,-.3],[.25,.383,-.051,.249,-.208],[.374,.262,-.038,.152,-.319],
       [.438,.149,-.029,.092],[.477,0,.028,.028]],c,{n:18,back:shade(c,1.126),belly:b});
-    const lip=reef?0x91d8c3:0xffc878;
+    const lip=0xffc878;
     for(const d of sides){
       const edge=[];
       for(let j=0;j<=14;j++)edge.push([...shield(-.191+.644*j/14,d*1.87).slice(0,3),.019,b]);
       m.sweep(edge,6);
-      for(let i=0;i<(flat?5:3);i++){
-        const v=d*(.302+i*(flat?.311:.508));
+      for(let i=0;i<3;i++){
+        const v=d*(.302+i*.508);
         const row=[];
-        for(let j=0;j<8;j++)row.push([...shield(-.18+j*.086,v,.006).slice(0,3),.009,reef?b:shade(c,.657)]);
+        for(let j=0;j<8;j++)row.push([...shield(-.18+j*.086,v,.006).slice(0,3),.009,shade(c,.657)]);
         m.sweep(row,5);
-        if(reef)rosette(m,shield,.253,v,.026,.119,lip);
       }
       m.group(d*.161,.104,.387,d*.363,()=>{
         m.ellipsoid(0,-.006,-.018,.066,.061,.059,shade(c,.624),8,5);
-        eye(m,0,0,.023,.04,reef,0xc88623,d);
+        eye(m,0,0,.023,.04,false,0xc88623,d);
       });
       m.sweep([[d*.342,.059,-.073,.078,c],[d*.416,.036,-.219,.046,b],
-        [d*(flat?.473:.393),.019,-.367*fan,.001,lip]],7,true);
+        [d*.393,.019,-.367*fan,.001,lip]],7,true);
       for(let j=0;j<Math.min(7,rays+1);j++){
         const v=-.225-.218*j/Math.min(7,rays+1),a=shield(v,d*1.19).slice(0,3);
         m.sweep([[...a,.033,b],[a[0]+.094*d,a[1]+.047*fan,v-.079*reach,.001,lip]],5,true);
       }
     }
-    m.curve([[0,.04,-.413,.066,shade(c,.713)],[0,.092,-.562,.052,c],
-      [0,.143+.184*hit,-.674,.029,b],[0,.145+.37*hit,-.451-.471*reach+.21*hit,.001,lip]],8);
+    telson(m,p,shield,c,b);
   },1,hit*.266);
 }
-function bucket(m,p,c) {
+function steamGrab(m,p,c) {
   const bend=.135*Math.sin(p.t*4);
-  const brass=p.key==='brassclaw';
-  const a=[.216,.564,.02],b=[.409,.981-.317*p.hit,.088],d=[.663,.673+bend-.239*p.hit,.225+.47*p.hit];
+  const a=[.216,.564,.02];
+  const b=[.136,1.147-.32*p.hit,-.093];
+  const d=[.463,.782+bend-.229*p.hit,.213+.513*p.hit];
   for (const [u,v] of [[a,b],[b,d]]) {
     m.rod(...u,...v,.07,0x3d4151,6);
     m.rod(u[0],u[1],u[2]+.04,v[0],v[1],v[2]+.04,.055,c,6);
     m.ellipsoid(...v,.074,.074,.086,0x4c4b53,7,4);
   }
   m.group(...d,0,()=>{
-    if(brass){
-      // Counter-rotating brass jaws are the actual contact point.
-      m.frustum(0,-.012,0,.105,.06,.097,0x433538,10);
-      for(const side of sides){
-        m.group(.042*side,-.024,0,0,()=>{
-          m.curve([[0,0,0,.039,gold],[side*.063,-.081,.026,.044,c],
-            [side*.062,-.159,.046,.029,gold],[-.017*side,-.229,.054,.001,pearl]],8);
-        },1,0,side*(.297-.437*p.hit));
-      }
-      return;
+    // Counter-rotating brass jaws are the actual contact point.
+    m.frustum(0,-.012,0,.105,.06,.097,0x433538,10);
+    for(const side of sides){
+      m.group(.042*side,-.024,0,0,()=>{
+        m.curve([[0,0,0,.039,gold],[side*.063,-.081,.026,.044,c],
+          [side*.062,-.159,.046,.029,gold],[-.017*side,-.229,.054,.001,pearl]],8);
+      },1,0,side*(.297-.437*p.hit));
     }
-    m.block(0,-.105,0,.21,.197,.182,0x4a4e61,.046);
-    m.box(0,-.046,0,.227,.041,.199,gold);
-    for (let i=-1;i<=1;i++) m.box(i*.071,-.189,.087,.043,.125,.044,0x8f95a0);
   },1,p.hit*-.494);
 }
 export function shellback(m,p) {
@@ -106,6 +103,10 @@ export function shellback(m,p) {
       carapace(m,c,c,shade(c,1.561),{spots:coconut||fiddler||ghost});
       if(!m.coarse&&!shell)mantle(m,c,false,ghost||iron||coconut);
     },.876);
+    rigid(m,'tidal/shield/'+(p.form?.id||key)+'/'+c,q=>{
+      shield(q,p,c);
+      spurs(q,p,c,rim);
+    },m.coarse);
     if(key==='brassclaw')for(const d of sides){
       m.curve([[d*.125,.192,-.029,.056,0x563334],[d*.195,.365,-.021,.054,c],
         [d*.211,.483,-.056,.056,gold]],7);
@@ -136,12 +137,14 @@ export function shellback(m,p) {
       if (tank&&d>0) continue;
       const large=(ghost||iron||fiddler)&&d>0;
       const reach=large?hit*.361:hit*.192;
-      const x=(.421-.093*hit+(large?.046:0))*d;
-      const y=.009+.039*Math.sin(t*4)*d+(large?(fiddler?.212:.144):-.043);
+      const [display,weight,width,roll]=prongs(p.form,d);
+      const x=(.421-.093*hit+(large?.096:0)+(iron||fiddler?.076:0)+width*(1-hit))*d;
+      const rest=iron?.172:ghost?.079:key==='id_pier_fiddler'?.116:shell?-.091:wave?.087:-.038;
+      const y=rest+.039*Math.sin(t*4)*d+(large?(fiddler?.212:.144):-.043)+.786*display*(1-hit);
       const z=(wave||coconut?.318:.232)+reach;
       m.curve([[d*.257,-.034,.039,.057,c],[d*.367,-.097,.145,.066,shade(c,.749)],
         [x,y-.051,z-.069,.049,rim],[x,y,z,.057,c]],8);
-      m.group(x,y,z,-.423*d,()=>chela(m,d,c,iron?0x959aaa:rim,hit),(large?key==='id_pier_fiddler'?1.799:fiddler?1.561:1.42:wave?1.135:.992)*(.726+.274*mane),.914*hit+.154,-.423*d);
+      m.group(x,y,z,(ghost?-.145:-.423)*d,()=>chela(m,d,c,iron?0x959aaa:rim,hit,display>.194?.779:undefined),(large?key==='id_pier_fiddler'?1.799:fiddler?1.561:1.42:wave?1.135:.992)*(.726+.274*mane+weight),.914*hit+.154,(-.423+roll*(1-hit))*d);
     }
     if (shell) {
       conch(m,p);
@@ -161,11 +164,19 @@ export function shellback(m,p) {
         [x,.245,.191,.024],[x-.038*d,.206,.229,.008]],6);
     }
     if (coconut) {
+      const fresh=p.form?.stage==='elder',tree=p.form?.stage==='ancient';
       m.ellipsoid(0,-.05,.392,.142,.117,.118,0x823b21,8,5);
       m.frustum(0,.024,.392,.102,.139,.052,pearl,9);
+      if(fresh||tree){
+        m.curve([[.03,.046,.4,.014,rim],[.077,.138,.407,.014,rim],[.169,.179,.407,.013,rim]],6);
+        if(tree)for(const d of sides){
+          vaneTip(m,[-.029,.043,.387],[d*.093,.142,.387],[d*.178,.113,.415],[.018,.048,.012],0x38a971,0x96dd54);
+        }
+      }
     }
+    if(key==='excavator_crab')dredge(m,p,c);
   },1,.231*hit);
-  if (tank) bucket(m,p,c);
+  if (key==='brassclaw') steamGrab(m,p,c);
 }
 
 export function shrimp(m,p) {
@@ -186,7 +197,9 @@ export function shrimp(m,p) {
     for(let i=0;i<8;i++){
       const z=mud?-.469*Math.sin(i*.397):-(pistol?.094:violet?.086:.108)*i;
       const v=mud?.288*(1-Math.cos(i*.397)):i*(.059-.013*i)+.009*i*wave;
-      path.push([.061*wave*i/7,v,z,.163-.014*i,i%2?k:c]);
+      const curl=mud?(p.form?.stage==='elder'?.051:p.form?.stage==='ancient'?.122:0)*i*.177:Math.max(0,i-2)**2*(knob?.021:violet?.015:pistol?-.006:.002);
+      const s=p.form?.habitat?.591:1;
+      path.push([.061*wave*i/7+(1-s)*.03*i,v+s*curl,z*(knob?.837:1),.163-.014*i,i%2?k:c]);
     }
     for(let j=1;j<path.length;j++){
       const a=path[j-1],b=path[j],r=a[3],mid=(i,v)=>a[i]+v*(b[i]-a[i]);
@@ -195,6 +208,14 @@ export function shrimp(m,p) {
         [mid(0,.804),mid(1,.804),mid(2,.804),r*.942,c],
         [b[0],b[1],b[2],r*.869,shade(k,1.068)],
         [mid(0,1.082),mid(1,1.082),mid(2,1.082),r*.647,c]],m.coarse?7:12,true);
+    }
+    if(mud&&p.form?.habitat){
+      const [x,h,z]=path[6];
+      for(const d of sides)for(let i=0;i<3;i++){
+        const dx=d*(.103+.064*i);
+        vaneTip(m,[x,h,z],[x+dx*.79,h+.093,z-.067],[x+dx,h+.268-.048*i,z-.173],
+          [.067,.013,.023],c,k);
+      }
     }
     if(mud&&p.form?.sections){
       for(let j=1;j<=Math.min(6,rays-1);j++){
@@ -235,19 +256,20 @@ export function shrimp(m,p) {
         eye(m,0,0,.018,.039,mud,null,d);
       });
       const tip=[d*((violet?.492:pistol?.388:.308)+.051*step),.142+wave*.124,.331+.299*reach+.052*hit];
-      swoop(m,[[.08*d,.149,.252],[.117*d,.341,.333],[d*.219,.347,.42],tip],.018,pistol?pearl:c,5);
+      if(!mud)feelers(m,p,d,c,k,tip);
+      else {
+        const s=reach*.25;
+        m.curve([[.078*d,.149,.254,.027,c],[.104*d,.209+s*.721,.339,.021,k],
+          [.234*d,.214+s,.409,.015,c],[...tip,.009,c],[tip[0]+.108*d,tip[1]-.086,tip[2]+.016,.003,k]],6);
+      }
       if (!mud) for (let i=0;i<3;i++) m.rod(d*.082,-.059,-i*.122,d*.211,-.208+wave*.063,.024-i*.163,.017,k,5);
       const large=!mud&&d===1, x=d*(large?.32:.237);
-      if(knob&&large)for(let i=0;i<rays+2;i++){
-        const a=i*6.283/(rays+2);
-        m.ellipsoid(x+.133*Math.cos(a),-.039+.13*Math.sin(a),.297+hit*.29,.041,.046,.059,0xef7030,7,5);
-      }
-      if(pistol&&large)m.sweep([[x-.064,.083,.291+hit*.29,.047,shade(c,.738)],
-        [x+.034,.121,.371+hit*.29,.073,c],[x+.029,.116,.459+hit*.29,.041,k],
-        [x-.012,.061,.522+hit*.29,.001,pearl]],8,true);
       if(mud)for(let j=0;j<3;j++)m.rod(.074*d,-.052,.043-.126*j,d*.228,-.213,-.157*j,.029,k,6);
       m.rod(.108*d,-.028,.211,x,-.072,.296+hit*.29,.043,c,6);
-      m.group(x,-.072,.301+hit*.29,-.16*d,()=>chela(m,d,blue?gold:!pistol&&large?0xee4870:c,pistol?gold:k,hit),(large?(pistol?1.42:violet?1.129:1.328):.807)*(.71+.29*mane),.693+.438*hit);
+      m.group(x,-.072,.301+hit*.29,-.16*d,()=>{
+        if((pistol||knob)&&large)snapper(m,p,d,c,k);
+        else chela(m,d,blue?gold:large?0xee4870:c,pistol?gold:k,hit);
+      },(large?(pistol?1.419:knob?1.606:violet?1.129:1.328):.807)*(.71+.29*mane),.613+.483*hit);
     }
   },1,mud?0:wave*.094);
 }
@@ -270,7 +292,14 @@ export function clam(m,p) {
       m.ellipsoid(x*1.301,-.092,.322,.051,.031,.026,0xff8092,9,5);
     }
   },1,d<0?.041:-1.326+hit*.708+.054*Math.sin(t*4));
+  const {stage,habitat}=p.form||{};
+  const cluster=habitat&&stage==='elder';
   const pearlY=y+.193-.131*hit;
+  if(cluster)for(const d of sides) {
+    const x=d*(.241+.063*hit);
+    m.ellipsoid(x,y+.118,.239,.089,.088,.089,0xfbe2ec,12,7);
+    bead(m,x-.031,y+.161,.307,.026,pearl);
+  }
   m.group(0,pearlY,.193+hit*.05,0,()=>{
     m.ellipsoid(0,0,0,.146,.139,.141,0xffe3ec,16,9);
     m.ellipsoid(-.039,.06,.121,.039,.032,.014,0xfffdf5,10,6);

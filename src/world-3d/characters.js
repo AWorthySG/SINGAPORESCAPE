@@ -19,6 +19,7 @@ import { spawnFx } from '../render/combatfx.js';
 import { HURT_MS, spawnPose, worldCreatureScale } from '../render/creatureanim.js';
 import { firstDayContract, compactBystander, labelMode, npcNameVisible, questNpcIds } from '../render/worldlabels.js';
 import { speciesFor, creature, creaturePhase } from './wildlife.js';
+import { creatureLabel, rememberCrest } from './creatureLabels.js';
 import { partFrame, projectParts } from './bossParts.js';
 import { menuItem, serveDish } from './kitchen/menu.js';
 import { elevation } from './view.js';
@@ -193,7 +194,7 @@ function locals(scene,row) {
   const detail=essential||acting||(d<(moving||boss?11:6.6)&&scene.detail<scene.actorBudget&&figures.count<scene.vertexBudget);
   if(detail)scene.detail++;
   row.detail=!!detail;
-  let w=show,h=show,box;
+  let w=show,h=show,box,first=-1;
   if(n.heroLook?.jobClass&&n.heroLook.weapon&&n.arenaGhost) {
     const vehicle=n.arenaGhost.mounted;
     const size=show*(vehicle?.80:.853);
@@ -208,6 +209,7 @@ function locals(scene,row) {
     };
     if (detail) {
       figures.coarse=essential?0:scene.small||game.lowFx||game.fxTrim||d>4.35?1:0;
+      if(!heroAlly)first=figures.count;
       figures.group(x,y,z,yaw,()=>build(figures),s,-hurt*.135,dying*1.35);
       figures.coarse=0;
     } else {
@@ -224,7 +226,10 @@ function locals(scene,row) {
       const push=scene.calm?0:.156*Math.sin(swing*Math.PI)-.096*hurt;
       const render=(m,time=0,pace=0)=>{
         if(heroAlly)worthling(m,{time,walk:pace});
-        else creature(m,model,n,time,pace,0,0,calling);
+        else {
+          creature(m,model,n,time,pace,0,0,calling);
+          if(!pace)rememberCrest(model,m);
+        }
       };
       const sample=walk&&!scene.calm&&!telegraph&&!calling&&d<20?(m,a)=>render(m,a/rate,1):null;
       instances.put(key,render,x+push*Math.sin(yaw),y+bob,z+push*Math.cos(yaw),yaw,s,0,0,phase,sample);
@@ -278,7 +283,8 @@ function locals(scene,row) {
   const background=!speaking&&(compactBystander(game,n,mode)||
     mode==='smart'&&enemy&&game.ui?._battleCardFoe===n&&!threat);
   if ((!background&&label)||damaged||threat||n.stunTicks||calling) {
-    overlay.actor(top,n,{
+    const labelAt=heroAlly||n.arenaGhost?top:creatureLabel(scene,row,model,first,top,show);
+    overlay.actor(labelAt,n,{
       name:label&&!background?n.name||n.def.name:'',enemy,quest:quest&&!speaking,champion:n.champion,boss,target:focused,
       ratio:enemy&&(focused||damaged||threat||(boss&&!background))?n.hp/n.maxHp:null,
       status:n.stunTicks?'Stunned':calling?'Help!':n.windup?'Winding up':n.raidResident&&n.protectedBy?'Guarded':'',

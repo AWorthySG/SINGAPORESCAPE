@@ -203,5 +203,5 @@ export function creature(m,model,n,time,walk,swing,hurt,calling=false,parts=null
   const paintBody=(model.name||key==='guide')&&base===finish.cloth?actorSurface:surface;
   paintBody(m,material,()=>painted(m,bossPaint[art]||wildPaint[art],()=>model.draw(m,p),n.def.fieldTint),
     material===finish.cloth?tailoring:material>=96?coatTrim:animalTrim);
-  if (parts) anatomyAnchors(m,p,model.w,model.h);
+  if (parts&&!model.form?.sections) anatomyAnchors(m,p,model.w,model.h);
 }

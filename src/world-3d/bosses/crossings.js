@@ -1,3 +1,4 @@
+import {ferryDrummer} from './siamang.js';
 import {contour,marking} from '../creatures/contour.js';
 import {vaneTip,vane} from '../creatures/vanes.js';
 import {paddle,tailFin} from '../creatures/foils.js';
@@ -8,9 +9,9 @@ import {grin} from './phantoms.js';
 import { rig, joint, bead, eyes, spike, gem, leaf, rosette, loop, arc, toe, badge, flame,
   sides, dark, brass, red, slate, ice, pearl, cream, gleam, gold, moss, pink, amethyst } from './forms.js';
 
-function pound(m,p) {
+function rattanBear(m,p) {
   const {key,c,k,prep,drive,step}=p;
-  const drum=key==='id_ferry_drummer',y=.426+.064*Math.abs(step)+.123*prep-.093*drive;
+  const y=.426+.064*Math.abs(step)+.123*prep-.093*drive;
   for(const d of sides) {
     const z=.137+step*.114*d;
     const foot=.089+.069*Math.max(0,step*d);
@@ -18,69 +19,41 @@ function pound(m,p) {
     pad(m,d*.188,foot,z,.133,c,pearl);
   }
   joint(m,p,0,.212,y+.118,.097,.189,b=>{
-    m.group(0,y,0,0,()=>sculpture(m,key+'/chest/'+c+'/'+b,q=>mantle(q,p,drum,b)));
+    m.group(0,y,0,0,()=>sculpture(m,key+'/chest/'+c+'/'+b,q=>mantle(q,p,b)));
   });
   m.group(0,y+.297,.021,0,()=>{
     contour(m,[[-.239,0,.033,.033],[-.15,.211,-.097,.171],
       [-.036,.276,-.166,.242],[.067,.289,-.213,.211,-.114],
       [.149,.23,-.201,.141],[.203,.169,-.181,.071],[.234,.129,-.113,.026],
       [.249,0,-.063,-.063]],c,{n:18});
-    sculpture(m,key+'/snarl/'+c,q=>snarl(q,p,drum));
+    sculpture(m,key+'/snarl/'+c,q=>snarl(q,p));
     contour(m,[[.114,0,-.047,-.047],[.169,.144,-.159,.014],[.224,.162,-.18,-.006],
       [.286,.137,-.171,-.029],[.319,.081,-.107,-.039],[.326,0,-.061,-.061]],
-      drum?0x92605c:k,{n:16,belly:drum?0x6d4240:0xe59845});
+      k,{n:16,belly:0xe59845});
 
     m.ellipsoid(0,-.052,.312,.06,.036,.029,dark,7,5);
     grin(m,0,-.139,.309,.079,.663+.327*drive,true);
     for(const d of sides) {
-      const colour=drum?0x4a3541:0x201e31;
-      for(let j=0;j<3;j++)tuft(m,.214*d,.073-j*.07,.083,.689,d,colour,drum?0x98554a:0x5d382e,-d*(1.194+j*.367));
-      if(drum){
-        m.rod(.12*d,.181,.094,.306*d,.19,-.107,.021,red,7);
-        m.curve([[.277*d,.167,-.039,.036,red],[.36*d,.063,-.124,.028,red],
-          [.41*d,-.034,-.123,.022,red],[.454*d,.016,-.086,.002,gold]],7);
-      }
+      const colour=0x201e31;
+      for(let j=0;j<3;j++)tuft(m,.214*d,.073-j*.07,.083,.689,d,colour,0x5d382e,-d*(1.194+j*.367));
     }
 
   },1,-.144*prep);
   joint(m,p,2,0,y-.078,.324,.173,b=>{
-    if(drum) {
-      m.group(0,y-.114,.318,0,()=>{
-        m.frustum(0,0,0,.193,.198,.296,red,10);
-        for(const d of sides)m.frustum(0,d*.143,0,.22,.214,.044,brass,11);
-        m.frustum(0,.168,0,.193,.193,.011,b?dark:cream,11);
-        for(let j=0;j<8;j++) m.group(0,0,0,j*.785,()=>{
-          m.rod(-.076,-.118,.189,.06,.118,.192,.013,gold,5);
-          bead(m,0,.141,.211,.016,gold);
-        });
-        if(!b){
-          badge(m,0,0,.213,.086,gold,7);
-          loop(m,0,0,.196,.096,.096,.013,brass,13);
-        }
-        if(b) m.rod(-.104,.177,.086,.107,.179,-.096,.019,slate,5);
-      },1,.309);
-    } else if(!b) gem(m,0,y-.033,.312,.122,red);
+    if(!b)gem(m,0,y-.033,.312,.122,red);
   });
   for(const d of sides) {
-    // The drum plays three alternating contacts during one real strike.
-    const note=drum?Math.sin(3*Math.PI*p.swing)**2:drive;
-    const reach=drum?(d>0&&p.swing>.33&&p.swing<.67||d<0&&(p.swing<=.33||p.swing>=.67)?note:0):d<0?drive:.221*drive;
-    const x=(.444-.327*reach)*d,h=y+.271-.116*d-.169*reach+.11*d*reach+.126*prep;
-      const z=.206+.127*reach;
-      const palm=drum?[x,h,z]:[d*(.407-.149*reach),y+.091+.201*prep-.303*reach,.274+.192*reach];
+    const reach=d<0?drive:.221*drive;
+    const palm=[d*(.407-.149*reach),y+.091+.201*prep-.303*reach,.274+.192*reach];
     const arm=b=>{
       const elbow=[d*(.417-.041*reach),y+.019,.079];
       m.curve([[.236*d,y+.155,0,.102,c],[.343*d,y+.103,.011,.119,c],
         [...elbow,.093,c],[.5*(elbow[0]+palm[0]),.5*(elbow[1]+palm[1]),.5*(elbow[2]+palm[2]),.107,c],
         [...palm,.076,c]],10);
-      ruff(m,...elbow,d*1.453,.107,.093,.157,c,drum?0x705873:0x734338,6);
+      ruff(m,...elbow,d*1.453,.107,.093,.157,c,0x734338,6);
       m.group(...palm,.214*d,()=>{
-        punch(m,p,d,b,drum);
-        if(drum&&!b){
-          m.rod(0,0,-.114,0,0,.16,.016,brass,7);
-          bead(m,0,0,.161,.033,gold);
-        }
-      },1,drum?-.46+1.314*reach:.276*reach,d*.182);
+        punch(m,p,d,b);
+      },1,.276*reach,d*.182);
     };
     if(d<0)joint(m,p,1,...palm,.142,arm);
     else arm(false);
@@ -98,7 +71,13 @@ function matron(m,p) {
       if(i===0)joint(m,p,1,0,.121,.478+flex,.112,vine);else vine(false);
     });
   }
-  m.group(0,.399+.039*beat,.173*drive,0,()=>{
+  const y=.476+.028*beat,z=.173*drive;
+  // A fleshy column supports the bowed flower even when every petal
+  // has curled back for the strike.
+  m.curve([[0,.063,-.033,.137,moss],[-.034,.161,-.026,.123,k],
+    [.018,y-.179,z-.071,.107,moss],[0,y-.064,z-.044,.157,0x79952e],
+    [0,y,z,.134,moss]],11);
+  m.group(0,y,z,0,()=>{
     joint(m,p,0,-.256,.027,.027,.16,b=>{
       rosette(m,0,-.174,.017,.431,moss,7,.044);
       for(let i=0;i<5;i++) {
@@ -106,7 +85,9 @@ function matron(m,p) {
           if(b&&i===4)return;
           m.group(0,.025,.122,0,()=>{
             sculpture(m,p.key+'/petal/'+c,q=>petal(q,c));
-          },1,-1.282*drive+.166*prep);
+          // The leading petal lifts as the flower bows. Its neighbours
+          // open farther to the sides, keeping the fringe above the roots.
+          },1,-1.282*drive+.166*prep-(i===0?.369+.231*drive:.092));
         });
       }
     });
@@ -372,7 +353,7 @@ export const crossingsBosses={
   id_iron_magnet:rig(sound,1.317,1.14,0x4469a3,0xb2cede),
   id_reef_dugong:rig(sound,1.234,1.158,0x82a4c3,0xdaeadc),
   id_tide_oracle:rig(oracle,1.149,1.125,0x964ebe,0xffcae7),
-  id_rattan_bear:rig(pound,1.298,1.241,0x3d2b33,0xef9a47),
-  id_ferry_drummer:rig(pound,1.269,1.226,0x382d49,0xa5674a),
+  id_rattan_bear:rig(rattanBear,1.298,1.241,0x3d2b33,0xef9a47),
+  id_ferry_drummer:rig(ferryDrummer,1.269,1.226,0x382d49,0xa5674a),
   id_rafflesia_matron:rig(matron,1.164,.983,0xbd2339,0x80ac33),
 };

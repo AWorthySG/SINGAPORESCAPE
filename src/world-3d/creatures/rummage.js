@@ -20,10 +20,51 @@ function hawser(m){
     [.389,.031,.451,.035,0xe19745],[.481,.028,.442,.039,0xad5622]],7);
   for(let j=-1;j<=1;j++)m.rod(.476,.031,.44,.531,.017,.44+.038*j,.012,0xffb960,6);
 }
+// Paws close on the same point on both the reed panicle and the loose warp.
+// Keeping the grip in hand space stops the bundle slipping on a lunge.
+function glean(m,dock,elder,field){
+  if(dock){
+    const r=.029,b=field?0xc8d1bb:0xe6a752;
+    m.curve([[-.228,-.156,.038,.012,0x70402c],[-.217,-.028,.055,r,b],
+      [-.126,.016,0,r,b],[.003,-.01,.002,r,0x904827],[.143,.017,0,r,b],
+      [.231,.157,-.039,r,b],[.279,.212,-.096,r,0x904827],
+      [.329,.211,-.106,r,b],[.366,.132,-.073,r,b],[.271,.066,-.034,r,0xbe7e33],
+      [.219,.131,.018,.022,b],[.188,.134,.102,.004,b]],8);
+    for(let j=-1;j<=1;j++){
+      m.rod(-.228,-.139,.039,-.216+.033*j,-.218,.074,.008,b,5);
+      if(!m.coarse)m.rod(.193,.114+.025*j,-.005,.255,.126+.025*j,.018,.012,0x86472d,5);
+    }
+  }else{
+    const s=field?-1:1;
+    const h=elder?.282:field?.151:.102;
+    m.curve([[-.245*s,-.122,0,.004,0x648039],[0,0,0,.011,0xb09c30],
+      [.129*s,.061,-.006,.008,0xd3a13c],[.269*s,h,-.036,.009,0xc79631],
+      [.39*s,h+.027,-.067,.005,0xfbbc48],[.478*s,h-.019,-.099,.001,0xfec858]],6);
+    for(let i=0;i<7;i++){
+      m.group(s*(.237+.029*i),h+.014-.003*(i-3)**2,-.029-.008*i,0,()=>{
+        for(const d of sides)m.ellipsoid(.018*s,.024*d,0,.036,.016,.018,i%2?0xfab14c:0xffe583,8,4);
+      },1,.098, s*(.637-i*.179));
+    }
+    lock(m,.074*s,.042,-.007,.109*s,h*.939+.087,-.052,.025,0x7d942d,0xd8dc5b);
+  }
+}
 export function gather(m,p,c,k,h){
   const dock=p.key==='dock_rat',reach=.134*p.hit;
+  const {stage,habitat}=p.form||{};
+  const bundle=(stage==='elder'&&!habitat)||(stage==='ancient'&&habitat)||(!dock&&habitat&&!stage);
+  const brace=dock&&!bundle;
   if(dock){
-    if(m.coarse)hawser(m);else rigid(m,'dock/coil',hawser);
+    if(stage==='ancient'){
+      // A loose hawser end drapes over the shoulder of the old dock hand.
+      for(let i=0;i<3;i++){
+        const x=-.171-.043*i;
+        m.curve([[x+.124,h+.112,-.14,.026,0xd59043],[x,h+.291,-.211,.029,0xffcb74],
+          [x-.126,h+.257,-.156,.031,0xffda92],[x-.163,h+.061,-.223,.027,0xc0793d],
+          [x-.08,h-.044,-.303,.025,0xefb369],[x+.016,h+.114,-.214,.024,0xab6934]],8);
+      }
+    }else m.group(0,0,0,habitat?-1.439:.018,()=>{
+      if(m.coarse)hawser(m);else rigid(m,'dock/coil',hawser);
+    });
   }
   contour(m,[[-.341,0,h-.106,h-.106],[-.276,.123,h-.161,h+.037],
     [-.168,.199,h-.208,h+.126],[-.073,.209,h-.219,h+.194],
@@ -36,8 +77,8 @@ export function gather(m,p,c,k,h){
     ruff(m,d*.151,h+.061,-.15,d*1.989,.117,.076,.113,dock?shade(c,.877):c,shade(c,1.219),6);
     haunch(m,.156*d,h+.003,-.128,.171*d,h-.226+Math.max(0,z),z,.081,c,false,d,true);
     m.ellipsoid(.171*d,h-.228+Math.max(0,z),.052+z,.079,.048,.147,0xf8a392,10,5);
-    const y=h+(dock?-.187:.059)+reach*.172;
-    const hand=[d*(dock?.13:.062),y,.327+reach];
+    const y=h+(brace?-.187:.059)+reach*.172+(bundle?d*(dock?.012:habitat?-.041:.041):0);
+    const hand=[d*(dock?.13:bundle?.083:.062),y,.327+reach];
     m.curve([[.132*d,h+.118,.021,.067,c],[.18*d,h+.007,.108,.058,c],
       [d*.149,y,.257+reach,.043,shade(c,1.226)],hand.concat(.026,0xe28d78)],8);
     for(let i=-1;i<2;i++){
@@ -46,7 +87,9 @@ export function gather(m,p,c,k,h){
       lock(m,.176*d,h+.054+i*.033,-.019,d*.039,-.09,-.097,.034,c,shade(c,1.208));
     }
   }
-  if(!dock){
+  if(bundle){
+    m.group(0,h+.063+reach*.172,.335+reach,0,()=>glean(m,dock,stage==='elder',!!habitat));
+  }else if(!dock){
     m.group(0,h+.07,.338+reach,0,()=>{
       m.ellipsoid(0,0,0,.049,.093,.041,0xf8b74c,10,6);
       m.ellipsoid(.003,0,.016,.039,.087,.039,pearl,10,6);

@@ -1,3 +1,5 @@
+import {dragonFins} from '../forms/koi.js';
+import {swimmerPlan,pectoral,ventral,details,grazers} from '../forms/shoals.js';
 import {contour,marking,plate,rosette} from './contour.js';
 import {paddle} from './foils.js';
 import {bristle,surface} from '../../preview-3d/surfaces.js';
@@ -9,7 +11,7 @@ import {bead} from '../../preview-3d/models/figure.js';
 // Width, dorsal and ventral arcs, position of largest cross section,
 // peduncle height, caudal span, fork depth, back, flank, fins and trim.
 const fish={
-  mudskipper:        [.19,.148,.155,.211,.064,.153,.009,0x805026,0xd29439,0x365477,0xffd25c],
+  mudskipper:        [.186,.153,.146,.207,.054,.147,.009,0x805026,0xd29439,0x365477,0xffd25c],
   dugong:            [.222,.216,.211,.148,.067,.256,.145,0x548892,0x75a4a6,0x347384,0xf5dec2],
   toman_snakehead:   [.148,.136,.14,.097,.055,.156,.014,0x444c23,0xb1ac57,0x536127,0xd8d47d],
   archerfish:        [.136,.207,.216,.126,.045,.154,.062,0x965719,0xffae26,0xe08321,0xffdf94],
@@ -17,10 +19,10 @@ const fish={
   todak:             [.113,.148,.104,.103,.029,.218,.186,0x143878,0x3074c5,0x2349af,0x76e2f4],
   cloud_koi:         [.181,.203,.166,.049,.064,.217,.084,0xd64c12,0xff8831,0xf9dbc4,0xfffbf1],
   sunstripe_halfbeak:[.085,.098,.072,.127,.033,.157,.137,0x354f84,0x6da4d3,0x27598f,0xffba22],
-  harbour_scat:      [.16,.289,.237,.063,.076,.134,.021,0xaf5222,0xe6a533,0xee7223,0xffda67],
+  harbour_scat:      [.168,.292,.231,.035,.063,.171,.021,0xaf5222,0xe6a533,0xee7223,0xffda67],
   pandan_gourami:    [.126,.247,.261,.078,.058,.171,.044,0x18604b,0x84b84c,0x4d9143,0xc8d967],
   coral_bannerfish:  [.092,.276,.277,.038,.071,.144,.087,0x68394c,0xf59a33,0x221f3e,0xffe8dd],
-  shipwake_trevally: [.137,.151,.181,.107,.053,.216,.181,0x172846,0x506d9c,0x26457b,0xcce3ef],
+  shipwake_trevally: [.128,.174,.193,.107,.038,.238,.176,0x172846,0x506d9c,0x26457b,0xcce3ef],
   shard_lancer:      [.129,.119,.114,.022,.026,.244,.152,0x313057,0x606dc9,0x5160ae,0xc4fbff],
   solstice_koi:      [.172,.191,.188,.027,.059,.226,.143,0x258f84,0x4dc1b6,0xfdd36c,0xffefbb],
 };
@@ -60,7 +62,8 @@ function pigment(m,p,spec,skin,d){
   }
 }
 
-function seaCow(m,p,skin,trim,c,fan,s){
+function seaCow(m,p,skin,trim,c,fan,s,mode){
+  grazers(m,mode,skin,trim,s);
   const open=.018+p.hit*.044;
   m.ellipsoid(0,-.106-open*.37,.461,.092,.042+open,.072,trim,14,8);
   m.ellipsoid(0,-.085-open*.37,.505,.088,.023+open*.71,.047,dark,14,8);
@@ -85,19 +88,29 @@ function seaCow(m,p,skin,trim,c,fan,s){
       });
     });
     const fin=skin(.137,d*1.909,-.024).slice(0,3);
-    m.group(...fin,-.538*d,()=>paddle(m,d,c,shade(c,.787)),.696+.208*fan,
-      .402-.273*s+.281*p.hit,d*(.688+.15*s-.237*p.hit));
+    m.group(...fin,d*(-.538+.326*Math.sin(mode*2.49)),()=>paddle(m,d,c,shade(c,.787)),.696+.208*fan,
+      .402-.273*s+.281*p.hit,d*(.534+.281*s-.237*p.hit+.391*Math.sin(1.274*mode)));
   }
 }
 export function shoal(m,p) {
-  const {t,hit}=p,{stock=p.key,fan=1,reach=1}=p.form||{};
-  const spec=fish[stock]||fish[p.key]||fish.shipwake_trevally;
+  const {hit}=p,{stock=p.key,fan=1,reach=1}=p.form||{};
+  const {data:spec,mode,yaw,pitch,roll,phase}=swimmerPlan(p,fish[stock]||fish[p.key]||fish.shipwake_trevally);
   const [w,h,b,shoulder,base,,,,c,f,trim]=spec;
   const sea=stock==='dugong',lancer=stock==='shard_lancer',koi=stock.endsWith('koi');
   const mud=stock==='mudskipper',dart=/todak|halfbeak|lancer/.test(stock),tall=h>.231;
-  const s=Math.sin(5.683*t),beat=Math.sin(5.683*t-1.472);
-  const tx=sea?.012:beat*(mud?.106:.173),ty=sea?.121*beat:mud?-.081:.044*s;
-  m.group(0,(mud?.185+Math.abs(p.step)*.07:.493+.041*s),.208*hit,.118*s,()=>{
+  const s=Math.sin(phase),beat=Math.sin(phase-1.472);
+  const tx=sea?.012:beat*(mud?.106:.173),ty=sea?.121*beat:mud?.014+.021*beat:.044*s;
+  const water=mud?.222+Math.abs(p.step)*.053:koi?.642+.035*s:.493+.041*s;
+  const dive=(mud?.022:koi?-.026:-.087)+.063*beat+hit*.136+(koi?pitch*.412:mud?pitch*.299:pitch);
+  // The long lower lobe of the todak's fork comes very close to
+  // the bed as it raises its bill. Rise along the arc of the tail.
+  const y=stock==='todak'?Math.max(water,.107+spec[5]*(.699+.301*fan)-ty-.777*Math.sin(dive)):water;
+  const list=.104*s+roll;
+  // A mudskipper leans over its wrists, alternating support. Convert
+  // the sand plane back to fish coordinates before planting either fin.
+  const sand=mud?(x,z,lift)=>
+    ((lift-y+z*Math.sin(dive))/Math.cos(dive)-x*Math.sin(list))/Math.cos(list):null;
+  m.group(0,y,.208*hit,.118*s+yaw,()=>{
     const crown=sea?.911:dart?.55:tall?.293:mud?.93:.737;
     const head=stock==='toman_snakehead'||stock==='wild_arowana';
     const bite=head?.061:sea?-.031:0,chin=head?-.081:sea?-.129:-.044;
@@ -112,8 +125,9 @@ export function shoal(m,p) {
       [.457,w*(sea?.486:dart?.117:.233),chin*.693,h*.142+bite*.696,sea?-.221:0],
       [sea?.536:.49,0,bite,bite]
     ],c,{n:18,back:spec[7],side:shade(c,1.105),belly:sea?trim:pearl,bib:-.434});
-    tail(m,p,spec,tx,ty,s);
-    if(sea)return seaCow(m,p,skin,trim,c,fan,s);
+    tail(m,p,spec,tx,ty,s,mode);
+    if(sea)return seaCow(m,p,skin,trim,c,fan,s,mode);
+    ventral(m,p,skin,mode,spec,s);
     dorsal(m,p,skin,spec,s);
     for(const d of sides){
       pigment(m,p,spec,skin,d);
@@ -125,24 +139,12 @@ export function shoal(m,p) {
       });
       marking(m,skin,[[.209,d*.671,.003],[.164,d*1.483,.009],[.189,d*2.141,.011],[.262,d*2.47,.003]],spec[7]);
       marking(m,skin,[[.364,d*1.781,.003],[.423,d*1.671,.011],[.456,d*1.743,.013],[.479,3.141*d,.006]],dark);
-      const fin=skin(.149,d*1.893,-.019).slice(0,3);
-      const r=(mud?.134:.189)*(.696+.304*fan);
-      const dest=[d*(w+r),mud?-.177:-.141+.058*s,mud?.243:-.106];
-      const at=vaneTip(m,fin,[d*(w+.112),-.111,.034],dest,[d*.031,.053,.091],f,spec[7],[d*.71,.679,.051]);
-      if(!m.coarse)for(let i=0;i<4;i++){
-        const k=.198*i+.133;
-        m.sweep([[...at(.11,.5,.005),.006,f],[...at(.479,k,.005),.004,trim],
-          [...at(.914,k,.004),.001,trim]],4,true);
-      }
+      pectoral(m,p,d,skin,spec,mode,s,sand);
+      details(m,p,skin,spec,mode,d);
       if(koi||stock==='pandan_gourami')m.curve([[.066*d,-.132,.177,.016,f],
         [d*.129,-b-.055,.045,.013,trim],[d*(.171+s*.04),-b-.085,-.193*reach,.002,f]],6);
       if(koi){
-        m.curve([[d*.112,.144,.181,.034,gold],[d*.158,.264,.109,.027,gold],
-          [d*.183,.299,-.007,.003,trim]],7);
-        if(stock==='solstice_koi')for(let j=0;j<3;j++){
-          const z=.145-j*.045;
-          m.sweep([[d*.147,.229,z,.022,gold],[d*(.259-.018*j),.278+.045*j,z-.024,.002,trim]],6,true);
-        }
+        dragonFins(m,p,d,skin,spec,mode,s);
         m.curve([[d*.038,-.018,.427,.019,gold],[d*.171,-.051,.434,.012],
           [d*.243,.063+.054*s,.234*reach,.001]],6);
       }
@@ -162,5 +164,5 @@ export function shoal(m,p) {
         m.sweep([[d*.022,.066,.478,.009,c],[d*.036,.079,.523,.007,trim],[d*.047,.133,.56,.001,trim]],5,true);
       if(stock==='archerfish'&&hit>.062)for(let i=1;i<4;i++)bead(m,0,.056*i,.513+i*.223*hit,.033,0x72dfff);
     }
-  },1,(mud?.011:-.087)+.063*beat+hit*.136,.104*s);
+  },1,dive,list);
 }

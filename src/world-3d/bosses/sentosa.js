@@ -1,5 +1,7 @@
 // The waterfront guardian is carved from white curls above a blue-scaled
 // fish. Keep the three targets on the actual moving mane, jaw and jet.
+import {undyed} from '../paint/palette.js';
+import {breakers} from './crest.js';
 import {whiskers} from './maneForms.js';
 import {lionPaw} from './lionpaw.js';
 import {contour} from '../creatures/contour.js';
@@ -153,6 +155,7 @@ function guardian(m,p){
   m.group(0,y,.154+.117*drive,step*.083+.391*(1-drive),()=>{
     whiskers(m,p);
     joint(m,p,0,.292,.082,-.016,.174,chip=>{
+      if(p.form?.lair)return sculpture(m,'merlion/wave/'+chip,q=>breakers(q,chip));
       sculpture(m,'merlion/marble/'+chip,q=>{
         surface(q,finish.stone,()=>mane(q,chip));
         if(!chip)for(const d of sides)for(let i=0;i<3;i++)
@@ -174,7 +177,7 @@ function guardian(m,p){
     }
     m.group(0,0,.046,0,()=>{
       joint(m,p,1,-.068,-.088,.304,.119,chip=>jaw(m,p,chip));
-      fountain(m,p);
+      if(p.form?.lair)undyed(m,()=>fountain(m,p));else fountain(m,p);
     });
   },.947,.052*prep-.129*drive+.021*beat-.071,step*.052);
 }

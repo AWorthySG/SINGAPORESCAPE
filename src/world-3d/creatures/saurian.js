@@ -29,7 +29,16 @@ const profiles={
   turtle:[.199,.087,.138,.114,.043,0x328991],
   gecko:[.228,.065,.153,.115,.048,0xc5782a],
   skink:[.285,.049,.128,.089,.03,0xb55927],
-  drake:[.319,.085,.169,.141,.037,0xff982c]
+  drake:[.319,.085,.169,.141,.037,0xff982c],
+  drakePup:[.241,.074,.183,.154,.049,0xd47d21],
+  drakeBriar:[.331,.069,.163,.138,.033,0xfac540],
+  drakeOak:[.275,.108,.186,.14,.039,0xc54a1f],
+  drakeSky:[.303,.052,.138,.124,.044,0x66ccff],
+  drakeLance:[.366,.066,.157,.116,.031,0xff9a3e],
+  drakeThunder:[.312,.094,.178,.149,.034,0x40bfe7],
+  drakeRift:[.271,.058,.147,.139,.043,0xf270e5],
+  drakeCoal:[.248,.098,.173,.145,.044,0xec5232],
+  drakePearl:[.228,.073,.166,.143,.049,0xdd437b]
 };
 
 export function skull(m,kind,c,k,belly){
@@ -88,9 +97,9 @@ export function skull(m,kind,c,k,belly){
     i===2?k:c,.008);
 }
 
-export function lowerJaw(m,kind,c,belly,open,{broken=false,fork=0}={}){
+export function lowerJaw(m,kind,c,belly,open,{broken=false,fork=0,levelTongue=false}={}){
   const [z,w,flare]=profiles[kind];
-  const croc=kind==='crocodile'||kind==='gavial'||kind==='jailer',drake=kind==='drake',turtle=kind==='turtle';
+  const croc=kind==='crocodile'||kind==='gavial'||kind==='jailer',drake=kind.startsWith('drake'),turtle=kind==='turtle';
   const angular=kind==='whip',deep=croc?.057:.079;
   const bite=.029+(turtle?.347:croc?.428:.616)*open;
   const tip=angular?.043:0;
@@ -106,10 +115,14 @@ export function lowerJaw(m,kind,c,belly,open,{broken=false,fork=0}={}){
       if(open>.05)m.ellipsoid(0,-.004,z*.539,w*.808,.01,z*.364,0x973842,9,5);
       if(fork>.004&&!broken){
         const start=z-.043;
+        // A monitor smells the air with its tongue even when the lower
+        // jaw drops. Let the extending fork level out past the lip.
+        const lift=levelTongue?bite*.975:0;
+        const flick=(f,y)=>[tip+y+Math.sin(lift)*fork*f,z+Math.cos(lift)*fork*f];
         m.curve([[0,.002,start-.064,.012,0x9a2240],[0,.004,start,.009,0xe74962],
-          [0,tip+.002,z+.014,.008,0xf65363],[0,tip-.021,z+.68*fork,.005,0xff5e6a]],6);
-        for(const d of sides)m.sweep([[0,tip-.021,z+.68*fork,.006,0xf65363],
-          [.019*d,tip-.023,z+fork*.874,.004,0xfa6070],[.032*d,tip-.013,z+fork,0,0xff8b8b]],5,true);
+          [0,tip+.002,z+.014,.008,0xf65363],[0,...flick(.68,-.021),.005,0xff5e6a]],6);
+        for(const d of sides)m.sweep([[0,...flick(.68,-.021),.006,0xf65363],
+          [.019*d,...flick(.874,-.023),.004,0xfa6070],[.032*d,...flick(1,-.013),0,0xff8b8b]],5,true);
       }
     },1,bite);
     const lizard=['water','komodo','agama','monitor','skink','gecko'].includes(kind);

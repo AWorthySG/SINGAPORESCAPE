@@ -19,7 +19,7 @@ export function toadBack(m,c,pads,rise){
   return back;
 }
 
-export function toadFace(m,c,lip,{boss=false,frown=false,drum=false,stone=false,brow=1,gaze=0xffbe35,ridge=0}={}){
+export function toadFace(m,c,lip,{boss=false,frown=false,drum=false,stone=false,brow=1,gaze=0xffbe35,ridge=0,leaf=0}={}){
   const skull=contour(m,[[-.247,0,.016,.016],[-.156,.207,-.082,.112],
     [-.021,.273,-.104,.151],[.071,.311,-.118,.116],
     [.147,.278,-.099,.082],[.201,.197,-.086,.073],[.242,.102,-.073,.052],
@@ -36,6 +36,21 @@ export function toadFace(m,c,lip,{boss=false,frown=false,drum=false,stone=false,
       m.curve([[-.081*d,.025,.084,.004,c],[-.052*d,.051,.114,.015,c],
         [-.013*d,frown?.063:.09,.111,.02,c],[.052*d,.09,.079,.024,c],
         [.093*d,.052,.016,.006,shade(c,.754)]],7);
+      if(leaf){
+        // The upper eyelid tapers like a curled leaf. Its base is the
+        // same moving orbital ridge as the iris, never a separate hat.
+        const rim=shade(c,.648),vein=shade(c,1.322);
+        const edge=contour(m,[
+          [-.189,0,.102,.102,0,rim,d*.169],
+          [-.114,.047,.018,.071+.112*leaf,0,c,d*.112],
+          [-.048,.088,.009,.094+.148*leaf,0,c,d*.053],
+          [.017,.109,.047,.085+.077*leaf,0,c,d*.024],
+          [.073,.078,.047,.115,0,c,-d*.011],[.108,0,.081,.081]
+        ],c,{back:vein,bib:.042,belly:rim,n:12});
+        marking(m,edge,[[-.176,d*.28,.003],[-.117,d*.296,.009],[-.042,d*.153,.012],[.089,0,.003]],vein);
+        m.curve([[d*.015,.079,.09,.013,c],[d*.094,.074,.032,.022,rim],
+          [d*.201,.103,-.036,.012,vein],[d*.253,.134,-.08,.001,rim]],6);
+      }
       if(frown)m.curve([[-.064*d,.019,.117,.003,dark],[-.027*d,.042,.137,.01,dark],
         [.059*d,.094,.104,.003,dark]],6);
     },brow);

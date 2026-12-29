@@ -1,4 +1,5 @@
 import {surface,finish,bristle} from '../../preview-3d/surfaces.js';
+import {wingCase} from './silkDen.js';
 import {lairShell} from './shoreline.js';
 import {jointedLeg,spiderFace} from '../creatures/arachnids.js';
 import {vane,vaneTip} from '../creatures/vanes.js';
@@ -272,6 +273,7 @@ export function carapace(m,p){
   footwork(m,p,s,y);
   m.group(0,y+.064,-.182-.106*prep+.036*drive,0,()=>{
     lairShell(m,p,s);
+    wingCase(m,p,s);
     joint(m,p,0,.186,.202,.13,.176,chip=>sculpture(m,key+'/shell/'+c+'/'+chip,q=>armour(q,p,s,chip)));
     if(s.reel&&!p.arm)for(const d of sides)m.group(d*.298,.131,.013,d*1.371,()=>{
       const turn=p.t*(p.rage?2.084:1.166)+p.swing*.417;

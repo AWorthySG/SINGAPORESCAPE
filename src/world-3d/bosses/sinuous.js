@@ -2,6 +2,16 @@
 // the nape. Each pose leaves a pocket for its own bell, sun or censer.
 // The head travels in a separate strike joint. Blend the last sections
 // into that joint to carry the curve through the bite.
+// The lair wyrm threads its head back across a high, open S, the
+// so-called dragon gate. Keep the shoulder ring at the eighth knot.
+const gate=[
+  [.51,.191,.275,.048],[.451,.082,.102,.066],[.219,.088,-.087,.073],[-.116,.143,-.152,.098],
+  [-.329,.194,.023,.116],[-.28,.247,.197,.118],[-.042,.298,.254,.119],[.237,.407,.171,.115],
+  [.417,.578,-.058,.115],[.332,.808,-.271,.128],[.146,.967,-.301,.139],
+  [-.094,1.028,-.196,.142],[-.213,1.017,-.012,.145]
+];
+const gateSeat=[-.247,1.017,.164,-.372,8];
+const inGate=p=>p.key==='eternal_wyrm'&&p.form?.lair;
 const knots={
   eternal_wyrm:[
     [-.477,.107,.211,.053],[-.249,.072,.301,.065],[.028,.109,.247,.081],
@@ -64,11 +74,11 @@ const seats={
   lair_jade_dragon:[-.134,.932,.164,-.301,10]
 };
 
-export function crownSeat(p){return seats[p.key];}
+export function crownSeat(p){return inGate(p)?gateSeat:seats[p.key];}
 
 export function backLine(p,head){
   const {t,prep,c,key,drive}=p;
-  const rows=knots[key],n=rows.length;
+  const rows=inGate(p)?gate:knots[key],n=rows.length;
   const path=rows.map(([x,y,z,r],i)=>{
     const turns=(1-i/n)**3,lead=(i/n)**5;
     const a=t*3.31-i*.522;

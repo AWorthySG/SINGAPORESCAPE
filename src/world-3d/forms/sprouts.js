@@ -1,6 +1,5 @@
 import {blade,whorl} from '../creatures/foliage.js';
 import {crag} from '../creatures/masonry.js';
-import {vaneTip} from '../creatures/vanes.js';
 import {sides,gold,shade,pearl} from '../creatures/shapes.js';
 import {bead} from '../../preview-3d/models/figure.js';
 import {blossom} from '../field/details.js';
@@ -122,20 +121,10 @@ export function inflorescence(m,p,colour){
 }
 
 export function gardens(m,p){
-  const {stage,rays,reach,mane,fan,habitat}=p.form||{};
+  const {stage,rays,reach,fan,habitat}=p.form||{};
   if(!stage&&!habitat)return;
   const {key}=p;
-  if(key==='strangler_fig'||key==='casuarina_dryad'){
-    const evergreen=key==='casuarina_dryad';
-    for(const d of sides){
-      if(evergreen){
-        m.group(.147*d,.424,-.058,d*1.283,()=>{
-          for(let j=0;j<rays;j++)vaneTip(m,[0,-.096,0],[-.034+.019*j,.149,.12],
-            [-.163+j*.057,.293*mane-.043*j,.23],[.023,.006,.02],j%2?sap:leaf,0x225e2a);
-        });
-      }else shoot(m,p,d*.14,.167,0,.236*mane,leaf,Math.max(3,rays));
-    }
-  }else if(key==='carnivorous_plant'||key==='pitcher_plant'){
+  if(key==='carnivorous_plant'||key==='pitcher_plant'){
     const fly=key==='carnivorous_plant';
     for(const d of sides){
       const x=fan*.352*d,h=fly?.037:.329;

@@ -1,3 +1,6 @@
+import {waterCrown} from './tidalGarden.js';
+import {gills,poise,pineTail} from './hoods.js';
+import {den,waterGarden,outcrop} from './grotto.js';
 import {throat} from './belly.js';
 import {skull,lowerJaw} from '../creatures/saurian.js';
 import {vaneTip} from '../creatures/vanes.js';
@@ -26,7 +29,7 @@ function whisker(m,d,broken){
 }
 function crest(m,p,s,hurt){
   const {c,k}=p;
-  if(s.lotus){lotus(m,hurt);return;}
+  if(s.lotus)return p.form?.lair?waterCrown(m,hurt):lotus(m,hurt);
   if(s.moon){
     if(!hurt) {
       for(const d of sides)for(let j=0;j<3;j++){
@@ -73,7 +76,9 @@ function crest(m,p,s,hurt){
       }
     },1,-.49,.7854);
   }else if(s.rock) {
-    rosette(m,0,.159,.019,.143,0xa9be37,7,.143);
+    if(p.form?.lair){
+      if(!hurt)m.group(0,.026,0,0,()=>outcrop(m),1.27);
+    }else rosette(m,0,.159,.019,.143,0xa9be37,7,.143);
   }else if(s.chilli){
     for(const d of sides){
       leaf(m,d*.192,.107,-.064,d*.47+2.974,.263,0x65972a,.162);
@@ -99,7 +104,7 @@ function head(m,p,s){
   const {c,k}=p;
   const base=s.hydra?0xbd66b1:s.chilli?0xc93d26:s.rock?0xaa9478:s.wire?0x2e979b:c;
   if(s.hydra||s.wire||s.krait||s.jade||s.chilli||s.pine){
-    for(const d of sides)cobraFrill(m,p,s,d);
+    for(const d of sides)if(p.form?.lair||!gills(m,s,p,d))cobraFrill(m,p,s,d);
   }
   skull(m,skullType(s),base,s.jade?gold:k,s.belly);
   for(const d of sides){
@@ -108,7 +113,7 @@ function head(m,p,s){
       vaneTip(m,[d*.062,.086,.053],[d*.125,.087,.034],
         [d*.203,.097,-.081],[d*.024,.021,.024],shade(base,.831),edge);
     }
-    if(p.form?.lair){
+    if(p.form?.lair&&!(s.rock||s.lotus||s.krait||s.moon)){
       for(let i=0;i<3;i++){
         const y=.081-.047*i;
         vaneTip(m,[d*.071,y,.006],[d*.156,y+.032,-.087],
@@ -134,12 +139,13 @@ function neck(m,p,s,index){
   const aim=s.hydra?.54+.082*index:s.moon?.571:.54;
   const bite=Math.max(0,1-Math.abs(p.swing-aim)*(s.chilli?4.79:3.673))*(p.maim?.541:1);
   const pull=prep*(s.krait?.173:s.rock?.072:.132);
-  const x=index*(s.hydra?.377:.339)+(s.wire?-.109:s.lotus?.041:0)+phase*(s.moon?.103:.044)+.026*p.step;
-  const y=(s.moon?.978:s.lotus?.801:s.wire?.742:s.hydra?.986:.819)-.145*Math.abs(index)+.021*beat-.155*bite+.193*pull;
-  const z=(s.lotus?.129:.052)+.022*phase+Math.abs(index)*.103-pull+bite*(s.rock?.299:s.chilli?.516:.406);
+  const pose=poise(s,p,bite);
+  const x=(pose?.[0]||0)+index*(s.hydra?.377:.339)+(s.wire?-.109:s.lotus?.041:0)+phase*(s.moon?.103:.044)+.026*p.step;
+  const y=(pose?.[1]||0)+(s.moon?.978:s.lotus?.801:s.wire?.742:s.hydra?.986:.819)-.145*Math.abs(index)+.021*beat-.155*bite+.193*pull;
+  const z=(pose?.[2]||0)+(s.lotus?.129:.052)+.022*phase+Math.abs(index)*.103-pull+bite*(s.rock?.299:s.chilli?.516:.406);
   const rows=[];
   const n=m.coarse?9:17;
-  const lean=s.moon?-.267:s.wire?.168:s.lotus?-.176:s.krait||s.rock?-.177:-.14;
+  const lean=pose?pose[4]:s.moon?-.267:s.wire?.168:s.lotus?-.176:s.krait||s.rock?-.177:-.14;
   const rad=(s.lotus?.147:s.wire?.112:s.hydra?.141:s.krait?.118:s.rock?.158:s.moon?.109:.137)*sc;
   for(let i=0;i<=n;i++){
     const u=i/n;
@@ -163,7 +169,8 @@ function neck(m,p,s,index){
     }
   }
   throat(m,rows,s.belly);
-  const yaw=.076*phase-.207*bite+index*.211;
+  if(p.form?.lair&&s.lotus&&!p.arm)waterGarden(m,p,rows);
+  const yaw=(pose?.[3]||0)+.076*phase-.207*bite+index*.211;
   const scale=s.wire?1.244:s.hydra?1.392:s.rock?1.296:s.krait?1.513:s.lotus?1.431:1.381;
   const id=p.form?.id??p.key;
   m.group(x,y,z,yaw,()=>{
@@ -180,13 +187,18 @@ function neck(m,p,s,index){
     const jaw=chip=>m.group(0,0,0,0,()=>mouth(m,p,s,bite,chip),scale);
     if(!index&&!s.moon)joint(m,p,1,.073,-.079-.044*bite,.221*scale,.107,jaw);
     else jaw(p.maim);
-  },sc,(s.lotus?-.038:-.074)+.156*bite-.167*prep,.062*phase-index*.127);
+  },sc,(s.lotus?-.038:-.074)+.156*bite-.167*prep,.062*phase-index*.127+(pose?.[5]||0));
 }
 export function serpent(m,p){
   const s=species[p.key];
-  nest(m,p,s);
+  // The green coil ends in a pine sprig instead of the usual pointed tail.
+  if(s.pine&&!p.form?.lair){
+    nest(m,p,{...s,customTip:true});
+    pineTail(m,p);
+  }else nest(m,p,s);
   if(s.hydra)for(const d of sides)neck(m,p,s,d);
-  if(s.moon){
+  if(p.form?.lair)den(m,p,s);
+  else if(s.moon){
     m.group(0,.748,-.287,0,()=>{
       loop(m,0,0,0,.465,.478,.018,0xd591a9,28);
       loop(m,.007,.011,.021,.427,.439,.011,gleam,28);

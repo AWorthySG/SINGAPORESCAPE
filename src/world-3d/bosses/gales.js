@@ -1,3 +1,4 @@
+import {squall} from './lairSpirits.js';
 import {relics} from './oldTales.js';
 import {vane} from '../creatures/vanes.js';
 import {contour} from '../creatures/contour.js';
@@ -59,6 +60,32 @@ function gale(m,p,c,chip){
     }
   }
 }
+// Secondary funnels draw debris up the sides of the storm. The low
+// ends lag behind the anvil head when it rushes forward.
+function inflow(m,p){
+  for(const d of sides){
+    const t=p.t*4.1+1.472*d;
+    const path=[];
+    for(let j=0;j<=13;j++){
+      const a=j/13,r=.087*Math.sin(a*3.142),s=t+a*14.89;
+      path.push([d*(.312+.188*Math.sin(a*2.808))+.043*Math.sin(s),
+        .502-.471*a,-.046+.072*Math.cos(s)-a*.108*p.drive,.126-.122*a,j%3?p.c:p.k]);
+      if(j>5&&j%2){
+        const [x,y,z]=path[j];
+        bead(m,x+r*d,y,z,.031-j*.001,j%4===1?ice:0x728ac8);
+      }
+    }
+    m.curve(path,9);
+    for(const side of sides){
+      const wind=path.map(([x,y,z,r],i)=>{
+        const a=t+1.289*i;
+        return [x+(r+.021)*Math.cos(a)*side,y+.019*Math.cos(a),
+          z+(r+.024)*Math.sin(a)*side,.028*(1-i/14),side<0?0x638ad0:ice];
+      });
+      m.curve(wind,6);
+    }
+  }
+}
 function rumbles(m,p,mother,chip){
   const {c,k}=p;
   m.lathe([[-.213,0,0,k],[-.172,.283,.215,c],[-.07,.361,.27,c],
@@ -107,11 +134,13 @@ export function typhoon(m,p){
       [.479,.229,.22,c],[h+.033,0,0]],11,true,true);
     joint(m,p,1,.196,.251,.154,.124,chip=>gale(m,p,mother?0x91d7fb:0x5da6f2,chip));
   },1,.072*drive);
+  if(!mother&&!p.form?.lair&&!p.maim)inflow(m,p);
   if(mother&&!p.maim)for(let i=0;i<3;i++)m.group(0,.162,0,0,()=>cargo(m,i,spin+i*2.094));
   m.group(0,h-.117,.032+.076*drive,0,()=>m.lathe([[-.181,0,0,c],[-.154,.156,.166,k],
     [-.106,.26,.207,c],[.062,.304,.299,c],[.091,0,0,c]],12,true,true));
   m.group(0,h,.038+.113*drive,beat*.19,()=>{
     relics(m,p);
+    if(mother&&p.form?.lair)squall(m,p);
     joint(m,p,0,-.275,.161,.116,.137,chip=>sculpture(m,key+'/cloud/'+c+'/'+chip,q=>rumbles(q,p,mother,chip)));
     joint(m,p,2,0,-.042,.329,.112,chip=>{
       const w=mother?.069:.126;

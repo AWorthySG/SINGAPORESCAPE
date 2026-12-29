@@ -1,10 +1,13 @@
+import {season,canopy,branchlets,streambed,petals,ixora as cluster} from '../forms/forestFloor.js';
+import {urn,fluting} from '../forms/traps.js';
+import {nectar} from '../forms/canopy.js';
 import {gardens,inflorescence} from '../forms/sprouts.js';
 import {blade,whorl,trap} from './foliage.js';
 import {vane,vaneTip} from './vanes.js';
 import {streamer} from './vapours.js';
 import { eye, cheek, smile, shade, dark, gold, pearl, sides } from './shapes.js';
 import { bead } from '../../preview-3d/models/figure.js';
-import { leaf, rosette, blossom } from '../field/details.js';
+import { rosette } from '../field/details.js';
 import { groveMammal } from './forest.js';
 import { frog } from './river.js';
 
@@ -53,7 +56,8 @@ function fig(m,p){
       m.ellipsoid(d*(.307+f),.101+.041*(j%2),.171-.039*j,.041,.063,.043,j===0?0xb6262d:0xe84537,9,6);
     }
   }
-  m.group(0,.22,0,.377,()=>whorl(m,8,.511,.169,0x50822d,-.061,.167,.031*p.step,true));
+  canopy(m,p,season(p));
+  m.group(0,.22,0,.377,()=>whorl(m,8,.411,.156,0x50822d,-.007,.131,.031*p.step,true));
   m.group(0,.268,0,.426,()=>whorl(m,6,.356,.122,lime,.408,.394,.024*p.hit,true));
 }
 function bud(m,base,radius,top,c,tip){
@@ -101,11 +105,13 @@ export function bloom(m,p) {
   const {key,hit,step,t}=p;
   const red=key==='wild_torch_ginger',cloud=key==='sky_lotus',wisp=key==='ghost_gardenia', ixora=key==='dancing_ixora';
   const tree=key==='strangler_fig',violet=key==='hyacinth_tangle',vine=key==='supertree_vine';
-  const lift=cloud||wisp||violet;
-  const h=.477+.044*Math.sin(3*t)+.067*Math.abs(step)+.108*Number(lift)-hit*.043;
+  const lift=cloud||wisp||violet,mode=season(p);
+  const spread=[.387,.518,.571,.434,.491,.538][mode];
+  const h=.477+.044*Math.sin(3*t+mode)+.067*Math.abs(step)+.108*Number(lift)-hit*.043+
+    (tree||vine||violet?[.039,.108,.006,.068,.143,.027][mode]:0);
   const c=red?0xcc1c40:wisp?0xffffe8:ixora?0xffc84a:tree?0x5a3320:cloud?0xf695b3:vine?0x98bd3e:0x459a3e;
   const petal=red?0xfb4267:wisp?0xffedc6:cloud?0xff79ae:ixora?0xff581f:0xb36ddb;
-  if(tree||red) roots(m,p,h);
+  if(tree||red)roots(m,p,h,tree?spread:.337);
   if (cloud) {
     m.group(0,.074,0,.174,()=>whorl(m,6,.451,.207,0x428552,.114,.112,.083*hit,true));
     for(let j=0;j<5;j++) bead(m,.23*Math.sin(t*3+j*1.26),h-.253+.08*Math.cos(j+t*4),.23*Math.cos(t*3+j*1.26),.027,pearl);
@@ -131,27 +137,16 @@ export function bloom(m,p) {
       [.168*d,y+.109,z,.049,green],[.154*d,y,z,.071,wood],
       [.167*d,y+.02,z+.133,.063,shade(wood,1.247)],[.178*d,y+.052,z+.169,.009,wood]],8);
   }
-  m.group(0,h,.255*hit,.054*Math.sin(t*2),()=>{
-    if(tree){fig(m,p);gardens(m,p);return;}
+  m.group(0,h,.189*hit,.074*Math.sin(t*2+mode)+.173*Math.sin(mode*2.37)*(1-hit),()=>{
+    if(tree){fig(m,p);return;}
+    if(violet||vine)streambed(m,p,mode,vine);
+    else petals(m,p,red,cloud,ixora,petal);
     m.group(0,-.228,0,.434,()=>whorl(m,wisp?5:violet?8:7,cloud?.379:.452,.177,
       cloud?0xec83a2:wisp?0x6b9b72:0x6caa31,cloud?.133:.027,wisp?.062:.094,-.061*hit,true));
     bud(m,-.224,red?.253:.281,red?.312:.238,c,petal);
     if(vine||violet)inflorescence(m,p,petal);
     else if(wisp||red||cloud)bracts(m,p,red,cloud,c,petal);
-    else{
-      const n=ixora?10:vine?4:6;
-      for(let j=0;j<=n;j++){
-        const a=6.283*j/n,r=j===n?0:.241;
-        const x=r*Math.sin(a),z=r*Math.cos(a);
-        const top=j===n?.339:.201+.051*(j%2)-(ixora?.051*Math.cos(a):0);
-        m.curve([[.53*x,.062,.56*z,.025,green],[.939*x,top-.074,.921*z,.019,lime],
-          [x,top,z,.012,green]],6);
-        m.group(x,top,z,a,()=>{
-          blossom(m,0,0,0,ixora?.147:.138,j%2?petal:shade(petal,1.216),gold,ixora?4:5);
-          for(let k=-1;k<=1;k++)bead(m,.031*k,.038+.018*(k%2),0,.016,gold);
-        },1,j===n?-.524:.184);
-      }
-    }
+    else if(ixora)cluster(m,p);
     if(cloud){
       for(const d of sides){
         const x=.102*d;
@@ -180,12 +175,13 @@ export function bloom(m,p) {
 export function jug(m,p) {
   const {key,t,hit}=p, lure=key==='perfume_pitcher';
   const c=lure?0xb43258:0xe54148,lip=lure?0xe87d56:0xffc12d;
-  const y=.286+.029*Math.sin(t*4)+.041*Math.abs(p.step);
-  m.group(0,.088,0,0,()=>whorl(m,lure?7:6,.516,.171,green,.078,.116,.07*hit,true));
+  const plan=urn(p),{width,cap,roll,angle,shoulder,mode}=plan;
+  const y=.313+.029*Math.sin(t*4+mode)+.041*Math.abs(p.step);
+  m.group(0,.088,0,0,()=>whorl(m,lure?9:5+mode,.49+.017*mode,.158,green,.078+mode*.038,.116,.07*hit,true));
   m.group(0,y,.169*hit,0,()=>{
     gardens(m,p);
     m.lathe([[-.19,0,0,c],[-.146,.172,.154,shade(c,.711),-.017],
-      [-.07,.242,.21,c],[.049,.275,.243,c],[.148,.245,.235,c],[.218,lure?.17:.215,lure?.152:.193,c],
+      [-.07,.242*width,.21,c],[.049,.275*width,.243,c],[.148,.245*width,.235,c],[.218,shoulder,lure?.152:.193,c],
       [.311,.219,.191,shade(c,1.258)],[.372,.286,.263,c],[.39,.264,.249,lip],
       [.391,.235,.22,0x6f233e],[.193,.137,.123,dark],[.128,0,0]],18,true,true);
     for(const d of sides) {
@@ -200,16 +196,18 @@ export function jug(m,p) {
         m.group(.113*d,.046,-.116,d*2.671,()=>blade(m,.47,.087,.237,lime,d*.037),1,-.778);
       }
     }
-    grin(m,.107,.118,.219,.048,lure);
-    trap(m,lip,c,dark,(lure?-1.02:-.681+.123*Math.cos(t*3))*(1-hit));
-  },1,.361*hit);
+    fluting(m,p,plan,lip,c);
+    grin(m,.104*width,.118,.221,.048,lure);
+    trap(m,lip,c,dark,(-angle+.093*Math.cos(t*3+mode))*(1-hit),false,cap);
+  },1,.357*hit,roll*(1-hit));
 }
 
 export function dryad(m,p) {
   const {hit,t,key}=p, fern=key==='casuarina_dryad', hair=fern?0x66a735:0x9375b3;
-  const y=.433+.073*Math.sin(t*3);
-  m.group(0,y,.173*hit,0,()=>{
-    gardens(m,p);
+  const mode=season(p);
+  const y=.453+.063*Math.sin(t*3+mode);
+  m.group(0,y,.173*hit,.192*Math.sin(mode*1.72)*(1-hit),()=>{
+    if(fern)branchlets(m,p,mode,hair);
     m.lathe([[-.294,0,0,green,-.276,0,-.105],[-.206,.134,.106,hair,-.121],
       [-.092,.136,.111,green,-.019],[.008,.092,.085,0x577f31],
       [.093,.104,.128,hair],[.149,.117,.103,0x6d9c23],
@@ -217,7 +215,7 @@ export function dryad(m,p) {
     for(let j=0;j<9;j++){
       const a=j*.698,tone=j%2?hair:shade(hair,.766);
       const v=Math.sin(a),w=Math.cos(a);
-      const lag=.073*Math.sin(t*3.341+j);
+      const lag=.073*Math.sin(t*3.341+j+mode);
       streamer(m,p,[[v*.074,.039,w*.073,.024],[v*.139,-.096,w*.118-.047,.082],
         [v*.166+lag,-.159,w*.141-.162,.061],[v*.229+lag,-.299,w*.126-.277,.043],
         [v*.354,-.236+lag,w*.157-.339,.002]],tone,fern?0x3c722a:0x644278,j,[v,.24,w]);
@@ -244,21 +242,15 @@ export function dryad(m,p) {
     for(let j=0;j<14;j++){
       const a=.449*j,d=Math.sin(a),v=Math.cos(a),rear=v<.426,wind=.054*Math.sin(t*3.53+j);
       const base=j%3===0?shade(hair,.872):hair;
-      const h=rear?.122+.09*wind:.38;
+      const h=rear?[.143,.093,.194,.102,.057,.211][mode]+.09*wind:.406;
       streamer(m,p,[[0,.527,-.052,.055],[.161*d,.533,.131*v-.031,.099],
         [.214*d-.067,.448,.209*v,.071],[.268*d-.128,h+.046,.26*v-.046,.056],
         [.31*d-.194-wind,h+.012+j%3*.029,.374*v-.094,.001]],base,shade(hair,.651),a,[d,.489,v]);
     }
     if(!fern){
-      for(const d of sides)blossom(m,.184*d,.496,.116,d<0?.127:.088,d<0?0xff8fcf:0xffedc6);
-    }else for(let i=0;i<2;i++){
-      m.group(-.269,.224-i*.119,.047-i*.144,0,()=>{
-        m.lathe([[-.071,0,0,wood],[-.043,.036,.037,0xbd8526],[.013,.052,.051,wood],
-          [.069,.024,.024,0xc87e27],[.112,0,0,hair]],9,true);
-        for(let j=0;j<7;j++)bead(m,.039*Math.sin(j*2.4),.051-.015*j,.036*Math.cos(j*2.4),.018,j%2?wood:gold);
-      },1,.521,-.332);
+      for(const d of sides)nectar(m,p,d,hair);
     }
-  },1,.187*hit,.081*p.step);
+  },1,.187*hit,.081*p.step+.172*Math.cos(mode*2.607));
 }
 export function pondFriend(m,p) {
   if (p.key==='dewdrop_paddler') {

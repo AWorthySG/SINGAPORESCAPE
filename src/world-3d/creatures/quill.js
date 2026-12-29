@@ -7,22 +7,23 @@ import { eye, cheek, smile, sides, dark, shade } from './shapes.js';
 // lag the face as the quill dives. The underside has its own lilac edge.
 export function quill(m,p) {
   const {hit,t}=p;
-  const astral=p.art==='astral_quill';
+  const astral=p.form?.stock==='astral_quill'||p.art==='astral_quill';
+  const field=!!p.form?.habitat;
   const ink=astral?0x322067:0x4e217f, tip=astral?0xff97db:0x80dbff;
   const swing=Math.sin(t*3.3),lift=Math.sin(t*5.1);
-  const spot=(u,d=0)=>[(astral?.394:.279)*u+.191*u*u+.032*swing*u+d,
-    .071+(astral?.622:.713)*u,.072*Math.sin(4*u+t)*u-.082*u];
+  const spot=(u,d=0)=>[(astral?.486:.266)*u+(field?-.217:.183)*u*u+.032*swing*u+d,
+    .071+(astral?.511:.713)*u+(field?.114*u:0),.072*Math.sin(4*u+t)*u-.082*u];
   m.group(-.147,.376+.061*swing-.094*hit,.257*hit,.216*swing,()=>{
-    const n=astral?12:10;
+    const n=astral?12:field?8:10;
     const colours=astral?[0x6035a6,0x3347ad,0x6041b4,0x7845c8,0x4726a3]:
       [0x9966ea,0x6956d7,0x5677e8,0x8b4ada,0xc16ee3];
     for(const d of sides)for(let i=0;i<n;i++){
       const u=i/n;
       const [x,y,z]=spot(u);
       const span=Math.sin(.524+2.583*u);
-      const reach=(d===1?.336:.228)*span+.025;
+      const reach=(d===1?(astral?.363:.282):(field?.271:.184))*span*(astral&&i%3===1?.487:1)+.025;
       const rise=(d===1?.196:.311)*(1-u*.606)*(.949+.176*Math.sin(i*2.467));
-      const w=astral?.049:.064,arc=(i%3===0?.073:.026)*lift;
+      const w=astral?.043:.069,arc=(i%3===0?.073:.026)*lift;
       const rows=[0,.187,.369,.582,.792,.916,1].map(v=>{
         const width=w*(.051+Math.sin(Math.PI*v)**.768);
         return sides.map(q=>[x+d*reach*v+.057*v-.037*d*v**4+q*width*(d===1?.081:1.126),

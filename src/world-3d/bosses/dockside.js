@@ -34,14 +34,23 @@ const steel=0xbbc7cf;
 function derrick(m,p,s){
   const {prep,drive,beat,c}=p;
   const h=.892,z=s.rail?.019:-.061;
-  const angle=(s.rail?.566:.088)+(s.rail?.419:.716)*prep-(s.rail?.71:.33)*drive;
-  const length=s.rail?.827:.562;
+  const port=p.art==='lair_tuas_crane_colossus';
+  const angle=(s.rail?.566:port?.329:.088)+(s.rail?.419:.716)*prep-(s.rail?.71:.33)*drive;
+  const length=s.rail?.827:port?.671:.562;
   const radius=s.rail?.084:.058;
   const tackle=()=>joint(m,p,1,0,-.058,.026,.106,chip=>{
     m.block(0,0,0,.146,.106,.099,iron,.017);
     bars(m,0,0,.066,.131,.074);
-    if(p.art==='lair_tuas_crane_colossus'){
-      m.group(0,-.043,0,0,()=>hook(m,chip,false),1.239);
+    if(port){
+      // Twin cargo claws turn on their pins and close on the hit.
+      for(const d of sides){
+        m.group(.039*d,-.034,0,0,()=>{
+          m.curve([[0,.018,0,.027,iron],[.036*d,-.061,0,.031,gold],
+            [.073*d,-.134,0,.022,c],[.046*d,-.161,0,.018,iron],
+            [0,-.166,0,.001,high]].slice(0,chip&&d>0?2:5),8);
+          bolt(m,0,0,.048,.028);
+        },1,0,d*(.29+.42*prep-.559*drive));
+      }
       bead(m,0,-.046,.044,.042,gold);
     }else if(s.rail)m.group(0,-.006,.004,.103*beat,()=>hook(m,chip,false),1.369);
     else hook(m,chip,false);
@@ -53,6 +62,17 @@ function derrick(m,p,s){
     for(const d of sides){
       m.block(l*.5,radius*d,0,l,.036,.16,c,.008);
       if(!chip)m.rod(0,(radius+.015)*d,.071,l,(radius+.015)*d,.071,.008,gold,6);
+    }
+    if(port){
+      m.rod(.069,.026,0,-.033,.243,0,.039,iron,8);
+      m.rod(-.033,.242,-.08,-.033,.242,.08,.046,gold,9);
+      for(const d of sides){
+        m.rod(-.033,.261,.045*d,l,.083,.052*d,.011,iron,6);
+        m.rod(-.033,.261,.045*d,-.212,-.007,.053*d,.012,iron,6);
+      }
+      m.block(-.138,-.029,0,.319,.063,.122,c,.019);
+      m.block(-.243,-.071,0,.13,.172,.212,iron,.022);
+      bars(m,-.24,-.088,.108,.104,.069);
     }
     if(s.rail){
       // A plated port crane with an angled hazard band and hoist drum.
@@ -81,7 +101,7 @@ function derrick(m,p,s){
   const whole=()=>{
     handle(false);
     m.group(length,0,0,0,()=>{
-      const long=(s.rail?.473:.283)+.081*prep+(s.rail?.143:.246)*drive;
+      const long=(s.rail?.473:port?.406:.283)+.081*prep+(s.rail?.143:.246)*drive;
       const lift=chip=>{
         for(const d of sides)m.rod(d*.035,0,0,d*.029,-long*(chip?.347:1),0,.011,night,6);
       };
@@ -113,6 +133,38 @@ function tread(m,p,d,s){
     m.block(x,h-.034,z+.026,.193,.061,.248,night,.018);
     if(j>0)bolt(m,x,h+.126,z+.093,.033,s.ship?brass:high);
   }
+}
+function pilot(m){
+  // Sloped pilot and paired buffers on a broad rail undercarriage.
+  for(const d of sides){
+    m.rod(d*.254,.312,.286,d*.254,.312,.397,.032,night,8);
+    m.rod(d*.254,.312,.388,d*.254,.312,.425,.068,iron,10);
+    bolt(m,d*.254,.312,.428,.032);
+    m.block(d*.301,.451,.277,.137,.089,.071,night,.016);
+    m.rod(d*.301,.451,.304,d*.301,.451,.331,.033,gleam,9);
+    for(let i=0;i<7;i++){
+      const x=(i+.22)*.063*d,z=.459-.017*i;
+      m.rod(x*.836,.244,z-.082,x,.079,z,.028,i%2?ember:dark,6);
+    }
+    m.rod(0,.073,.473,d*.423,.073,.349,.022,high,7);
+    m.rod(0,.263,.381,d*.36,.263,.273,.026,ember,7);
+    m.frustum(d*.243,.864,-.187,.044,.044,.372,dark,10);
+    m.frustum(d*.243,1.043,-.187,.061,.061,.043,iron,10);
+    m.frustum(d*.243,1.061,-.187,.047,.047,.014,night,10);
+  }
+}
+function stays(m){
+  // Twin A-frames, counterweight and diagonal bracing.
+  for(const d of sides){
+    const x=d*.236-.111;
+    m.rod(x,.731,.141,x,1.071,-.118,.026,red,7);
+    m.rod(x,.713,-.231,x,1.071,-.118,.027,brass,7);
+    for(let i=0;i<3;i++)m.rod(x,.849+i*.064,.041-i*.049,x,.849+i*.064,-.181+i*.024,.009,night,6);
+    bolt(m,x,1.072,-.097,.041,gold);
+  }
+  m.rod(-.362,1.07,-.116,.131,1.07,-.116,.035,night,8);
+  m.block(-.117,.637,-.289,.578,.185,.152,dark,.027);
+  bars(m,-.117,.637,-.204,.529,.117);
 }
 function cab(m,p,s,chip){
   const {c}=p;
@@ -157,6 +209,7 @@ function cab(m,p,s,chip){
   }
   m.block(-.057,.732,0,base*2.08,.091,.494,gold,.024);
   if(s.rail){
+    pilot(m);
     m.block(-.263,.619,-.144,.276,.426,.306,c,.014);
     for(const d of sides){
       const y=.581+.087*d,steel=d>0?0x2778ad:0x973b2d;
@@ -173,6 +226,7 @@ function cab(m,p,s,chip){
     for(let i=0;i<3;i++)m.rod(-.361+.109*i,.813,.087,-.361+.109*i,.921,.087,.009,gold,6);
     m.rod(-.381,.921,.087,-.136,.921,.087,.011,gold,6);
   }else{
+    stays(m);
     m.block(-.111,.864,-.014,.551,.207,.286,0xcc2828,.013);
     for(let i=-3;i<=3;i++)m.box(-.105+i*.064,.864,.137,.022,.177,.024,0xf34432);
     for(const h of [.763,.964])m.box(-.111,h,.131,.579,.026,.037,0x8c2326);

@@ -230,7 +230,7 @@ export function tree(m,p){
   const fig=key==='strangler_fig_mother',hive=key==='tualang_treant',tembusu=key==='ancient_tembusu';
   const s={ghost,banyan,pink:pinkTree,bell:bellTree,fig,hive,tembusu};
   const h=(fig||banyan?.743:.671)+.022*beat-.077*drive+.038*prep;
-  m.group(0,ghost?.153+.063*beat:0,.066*drive,0,()=>{
+  m.group(0,ghost?.365+.049*beat:0,.066*drive,0,()=>{
     roots(m,p,s);
     const bark=chip=>trunk(m,p,s,h,chip);
     if(!ghost)joint(m,p,0,-.09,.391,.191,.149,bark);

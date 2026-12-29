@@ -1,4 +1,7 @@
+import {mantle} from './guardians.js';
+import {sunLocks} from './mantles.js';
 import {whiskers} from './maneForms.js';
+import {royalMane,dawnMane} from './crest.js';
 import {scroll} from './brush.js';
 import {rig, joint, sides, shade, dark, red, brass, gold, cream, gleam, ice, gem, loop, badge} from './forms.js';
 import {lionPaw} from './lionpaw.js';
@@ -198,13 +201,15 @@ function cheeks(m,sun,star){
 function head(m,p,sun,star){
   const open=p.drive*(p.spent?.236:1);
   joint(m,p,0,star?-.242:.267,.189,.047,.191,chip=>{
+    if(p.form?.lair)return sculpture(m,p.key+'/district/'+chip,q=>
+      (sun?dawnMane:royalMane)(q,chip));
     if(!chip&&!sun)for(const d of sides)for(let j=0;j<4;j++){
       const r=(star?.967:.62)-j*.024;
       scroll(m,d*.235,.227-.108*j,.049,d,r,star?lapis:poppy,star?0x739cf7:0xff8032,d*(.219-.219*j),d*.56);
     }
     sculpture(m,p.key+'/locks/'+chip,q=>mane(q,sun,star,chip));
   });
-  if(sun&&!p.arm){
+  if(sun&&!p.arm&&!p.form?.lair){
     m.group(0,.535+.024*p.beat,-.033,0,()=>{
       loop(m,0,0,0,.187,.187,.029,brass,22);
       loop(m,0,0,-.014,.186,.186,.025,gold,24);
@@ -257,12 +262,14 @@ function keris(m,lost) {
 function lion(m,p){
   const sun=p.key==='lion_of_light',star=p.key==='starfall_lion';
   const royal=!sun&&!star;
+  const cloak=royal&&p.form?.lair;
   const skin=star?ivory:sun?blond:body;
   const rest=(1-p.drive)*(1-.79*p.prep)*(1-.7*(p.walk||0));
   const lean=.106*p.drive-.081*p.prep+(star?.163:sun?-.026:.027)*rest;
   const h=(star?.387:sun?.317:.386)+.011*p.beat+.044*Math.abs(p.step);
   const fur=sun?dawn:star?lapis:poppy;
   const sway=Math.sin(p.t*3.03)*.057;
+  if(cloak&&!p.spent)mantle(m,p,h);
   // Back legs are tucked under the haunches while resting. The entire
   // chest rolls over the leading paw when it comes down.
   m.lathe([[h-.323,0,0,skin,-.093],[h-.275,.193,.214,shade(skin,.816),-.092],
@@ -295,14 +302,14 @@ function lion(m,p){
     const strike=d>0;
     const z=.224+(star?.124+.094*d:royal?.042*d:0)*rest+.087*p.step*d+(strike?.208*p.drive-.066*p.prep:0);
     const y=.096+(strike?(royal?.297:.011)+.132*p.prep+.113*p.drive:0)+.081*Math.max(0,-p.step*d);
-    const x=d*(royal&&strike?.407:star?.222:.149)+p.drive*.039;
+    const x=d*(royal&&strike?cloak?.523:.407:star?.222:cloak?.233:.149)+p.drive*.039;
     if(royal&&strike||y>h-.041){
       m.curve([[d*.164,h+.132,.048+lean,.096,skin],[d*.224,h+.042,.071+lean,.109,skin],
         [x*.876,y-.044,z-.078,.077,skin],[x,y,z,.079,skin]],11);
     }else haunch(m,d*.168,h+.069,.132+lean,x,y,z,.092,skin,true,d,true);
     const paw=broken=>{
       if(royal&&strike){
-        m.group(x,y,z+.091,.111,()=>keris(m,broken),1.151,.048+p.drive*1.021-p.prep*.917,-.212+p.drive*.857);
+        m.group(x,y,z+.091,.111,()=>keris(m,broken),1.151,.048+p.drive*1.021-p.prep*.917,-.212+p.drive*.857-(cloak?.402:0));
         m.ellipsoid(x,y,z+.062,.094,.106,.102,skin,11,6);
         for(let j=-1;j<=1;j++)m.ellipsoid(x+.026,y+.052*j,z+.136,.066,.039,.061,skin,10,6);
       }else {
@@ -333,8 +340,8 @@ function lion(m,p){
     }else m.ellipsoid(0,h+.15,.307+lean,.091,.069,.059,skin,8,5);
   });
   m.group(.034*p.step,h+(star?.314:sun?.437:.459)+.012*p.beat-.043*p.prep-.085*p.drive,.093+lean,
-    .069*p.step-.109*p.drive+(star?.163:royal?-.089:.146)*rest,
-    ()=>head(m,p,sun,star),star?1.042:sun?.941:1.031,(star?.084:sun?-.103:-.021)-.221*p.drive+.133*p.prep,
+    .069*p.step-.109*p.drive+(star?.163:cloak?.232:royal?-.089:.146)*rest,
+    ()=>{head(m,p,sun,star);sunLocks(m,p,sun,star);},star?1.042:sun?.941:1.031,(star?.084:sun?-.103:-.021)-.221*p.drive+.133*p.prep,
     .027*p.beat+(royal?.062:sun?-.079:0)*rest);
 }
 export const royalLions={

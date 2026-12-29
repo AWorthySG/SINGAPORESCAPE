@@ -42,18 +42,18 @@ function skirt(m,p,s,chip){
   }
 }
 
-function petals(m){
+function petals(m,flared){
   for(let i=0;i<3;i++){
-    const n=[11,9,7][i];
+    const n=flared?[13,10,7][i]:[11,9,7][i];
     const ring=[.192,.149,.107][i],width=[.099,.096,.083][i];
-    const length=[.224,.237,.208][i];
+    const length=flared?[.272,.263,.236][i]:[.224,.237,.208][i];
     for(let j=0;j<n;j++){
       const a=(j+.412*i)*tau/n;
-      const tint=[0x3d8127,0x74a829,0xb2ca2d][i];
+      const tint=flared?[0x18632c,0x69ab20,0xc5e63a][i]:[0x3d8127,0x74a829,0xb2ca2d][i];
       const hue=shade(tint,1+.14*Math.sin(6.818*j+2*i));
       m.group(0,-.226+.092*i,0,a,()=>{
         m.group(0,0,ring,0,()=>blade(m,length,width,.114,hue,.033*Math.cos(a*3),true,
-          shade(hue,1.354)),1,.943+.13*Math.cos(3*a+i),.176);
+          shade(hue,1.354)),1,(flared?.734:.943)+.13*Math.cos(3*a+i),.176);
       });
     }
   }
@@ -127,7 +127,7 @@ export function dress(m,p,s,chip){
     if(!s.siren&&!s.diver){
       skirt(m,p,s,chip);
       if(!chip){
-        if(s.leaf)surface(m,finish.leaf,()=>petals(m));
+        if(s.leaf)surface(m,finish.leaf,()=>petals(m,!p.form?.lair));
         else panels(m,s);
       }
     }

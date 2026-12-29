@@ -1,3 +1,4 @@
+import {grasp} from '../forms/moonHares.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {shade,rose} from './shapes.js';
 
@@ -26,13 +27,15 @@ export function hareEar(m,p,d,c,reach,fan){
       const panel=sleeve(.724,.939,inner);
       for(const row of panel)row[4]+=.019;
       m.lathe(panel,9,true,true);
-    },reach*(mochi?.933:1.071),.368+twitch,d*(mochi?.121+twitch:.307-twitch));
+    },reach*(mochi?1.184:1.13),.367+twitch,d*(mochi?.907+twitch:.241-twitch));
     return;
   }
-  const pitch=backward?1.038:snow?d>0?.631:1.034:star?.237:.385;
-  const roll=backward?.236:star?.157:snow?.346:.253;
-  const h=(backward?.213:star?.224:snow?.177:.194)*(.578+.422*reach);
-  const rx=roll*fan+(p.form?.stage==='elder'?.254:0)+twitch*.688;
+  const {habitat,stage}=p.form||{};
+  const jade=key==='jade_hare';
+  const pitch=backward?.837:snow?d>0?.417:.934:star?.137:jade&&habitat?(stage?.818:.216):.385;
+  const roll=backward?.391:star?.109:snow?.346:jade&&stage==='ancient'?.721:jade&&!stage&&habitat?.676:.243;
+  const h=(backward?.193:star?.241:snow?.216:jade&&stage==='elder'?.231:.194)*(.578+.422*reach);
+  const rx=roll*fan+(stage==='elder'&&d>0?.612:jade&&habitat&&d<0?(stage?.371:.676):0)+twitch*.688;
   m.group(.079*d,.108,-.063,.271*d,()=>{
     m.group(0,.8*h,0,0,()=>{
       pinna(m,d,backward?.088:star?.067:snow?.079:.073,h,
@@ -55,9 +58,9 @@ export function harePose(p,d,arm,ankle,h){
   }else if(key==='cloud_dome_bunny'){
     arm[0]=.139*d;arm[1]=h-.153+.091*d*step+.071*hit;
     arm[2]=.191+.083*d+.146*hit;
-  }else if(key==='dawn_mochi_hare'){
-    arm[0]=.09*d;arm[1]=h+.107*idle+.025*d*step;arm[2]=.414+.113*hit;
-    ankle[2]+=.045*idle;
+  }else if(key==='dawn_mochi_hare'||key==='jade_hare'){
+    grasp(p,h,d,arm);
+    if(key==='dawn_mochi_hare')ankle[2]+=.045*idle;
   }
 }
 export function forepaw(m,p,d,arm,h,c,rear){

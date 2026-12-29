@@ -1,4 +1,5 @@
 import {sides,cream,gold,shade,ice,brass,pink} from './forms.js';
+import {courtSail} from './fieldCrowns.js';
 import {fin} from './fins.js';
 import {vaneTip} from '../creatures/vanes.js';
 
@@ -7,6 +8,7 @@ import {vaneTip} from '../creatures/vanes.js';
 export function breakwater(m,p,s){
   if(!p.form?.lair||p.arm)return;
   const {c,k,beat,drive}=p;
+  if(s.koi&&!s.green)courtSail(m,p);
   if(s.shark){
     // A barbed harpoon shaft with a cut line trailing back from the barb.
     m.group(-.184,.159,.043,-.71,()=>{

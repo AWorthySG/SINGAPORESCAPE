@@ -101,7 +101,23 @@ export function tresses(m,p,s,chip){
           [d*(span-.041)+v*.71,-len*.968,z-.036,.033],
           [...tip,.002]
         ];
-        if(s.siren){
+        if(s.bride&&!p.form?.lair){
+          // A deep falling wave then a broad curl tucked towards the
+          // hem. The locks are part of the hair mass on both sides.
+          const w=.314+.105*f;
+          rows[2]=[d*(w-.013),.126,z-.072,.087];
+          rows[3]=[d*(w-.079),.013+.023*bend,z+.024,.091];
+          rows[4]=[d*(w+.041),-.123+.026*bend,z+.057,.104];
+          rows[5]=[d*(w+.059),-.229,z+.097,.081];
+          rows[6]=[d*(w-.011),-.331+.031*bend,z+.144,.065];
+          rows[7]=[d*(w+.081),-.399+.026*bend,z+.14,.004];
+        }else if(s.leaf&&!p.form?.lair){
+          rows[3]=[d*(span-.078),.059,z-.071,.061];
+          rows[4]=[d*(span+.022),-.052,z-.067,.076];
+          rows[5]=[d*(span+.04),-.138,z-.062,.057];
+          rows[6]=[d*(span+.091),-.178,z-.028,.034];
+          rows[7]=[d*(span+.104),-.101,z+.051,.001];
+        }else if(s.siren){
           rows[5]=[d*(span+.046),-.034,z-.033,.058];
           rows[6]=[d*(span+.086),.034+.036*bend,z-.088,.032];
           rows[7]=[d*(span+.048),.096+.044*bend,z-.113,.002];

@@ -1,6 +1,8 @@
+import {heliotrope,sunHands} from './clockwork.js';
+import {laksa} from './raincrowns.js';
 import {lanternOak} from './lanternOak.js';
 import {tree} from './heartwood.js';
-import {rig,joint,bead,gem,loop,shade,rosette,sides,gold,brass,red,pink,cream,moss,gleam} from './forms.js';
+import {rig,joint,gem,loop,shade,rosette,sides,gold,brass,red,pink,cream,moss} from './forms.js';
 import {plume} from './flight.js';
 import {coronet,sculpture,blush,gaze,tau,ink} from './finish.js';
 
@@ -8,31 +10,22 @@ function root(m,x,z,r,c,raise=0,reach=0) {
   m.curve([[x*.38,.427,z*.33,r,c],[x*.409,.226,z*.67,r*.91,c],[x*.789,.079+raise*.3,z*.736+reach*.433,r*.78,shade(c,1.181)],
     [x,.059+raise,z+reach,r*.536,c],[x*1.137,.038+raise*.69,z*1.076+reach,.016,c]],7);
 }
-function flower(m,p,sun,chip){
-  const {c,k}=p;
-  const count=sun?16:14;
-  if(sun)loop(m,0,0,-.041,.44,.44,.019,brass,28);
-  for(let i=0;i<count;i++){
+function sundial(m,p,chip){
+  loop(m,0,0,-.041,.44,.44,.019,brass,28);
+  for(let i=0;i<16;i++){
     if(chip&&i%3===0)continue;
-    const a=i*tau/count;
     m.group(0,0,0,0,()=>{
-      const hue=sun?0xce4919:0x21543c, light=sun?0xffc324:0x92c34a;
-      plume(m,0,.122,-.059,.113,.384,hue,.041,.263,light,.127);
-      plume(m,0,.122,.011,.091,.296,i%2?c:k,.156,.194,light,.092);
-      if(sun){
-        m.tri([-.067,.439,-.041],[.067,.439,-.041],[0,.569,-.041],gold);
-        m.sweep([[-.067,.438,-.041,.011,ink],[0,.569,-.041,.009,ink],[.067,.438,-.041,.011,ink]],6);
-      }else {
-        bead(m,0,.344,.091,.026,gold);
-        if(!m.coarse)bead(m,-.009,.354,.112,.009,gleam);
-      }
-    },1,0,a);
+      plume(m,0,.122,-.059,.113,.384,0xce4919,.041,.263,0xffc324,.127);
+      plume(m,0,.122,.011,.091,.296,i%2?p.c:p.k,.156,.194,0xffc324,.092);
+      m.tri([-.067,.439,-.041],[.067,.439,-.041],[0,.569,-.041],gold);
+      m.sweep([[-.067,.438,-.041,.011,ink],[0,.569,-.041,.009,ink],[.067,.438,-.041,.011,ink]],6);
+    },1,0,i*tau/16);
   }
 }
 
 function oracle(m,p){
   const {key,c,k,t,drive,step,beat,prep}=p,sun=key==='sundial_bloom';
-  const h=.568+.039*beat+.053*prep-.087*drive;
+  const h=.608+.037*beat+.043*prep+.018*drive;
   joint(m,p,0,0,.241,0,.108,chip=>{
     m.curve([[0,.043,0,.117,moss],[beat*.059,.286,-.027,.092,moss],
       [0,h,.07+.247*drive,chip?.047:.123,k]],10);
@@ -40,12 +33,14 @@ function oracle(m,p){
   });
   joint(m,p,1,-.19,.081,.207,.133,chip=>{
     rosette(m,0,.067,0,.477,k,9,.136,.368);
+    if(!chip&&sun&&!p.form?.lair)sculpture(m,'bloom/dial',heliotrope);
     if(!chip)for(const d of sides)root(m,.223*d,.227,.052,sun?brass:k,.053,.218*drive);
   });
   m.group(0,h,.096+.271*drive-.132*prep,0,()=>{
     m.group(0,0,0,0,()=>{
-      joint(m,p,2,-.264,.187,.033,.173,chip=>sculpture(m,'head/'+key+'/'+c+'/'+chip,q=>flower(q,p,sun,chip)));
+      joint(m,p,2,-.264,.187,.033,.173,chip=>sculpture(m,'head/'+key+'/'+c+'/'+chip,q=>(sun?sundial:laksa)(q,p,chip)));
     },1,0,(sun?.181*t:.12*beat)+drive*.677);
+    if(sun&&!p.spent&&!p.form?.lair)sunHands(m,p);
     m.ellipsoid(0,0,0,.244,.234,.169,cream,15,10);
     loop(m,0,0,.073,.237,.233,.021,gold,21);
     for(const d of sides) {

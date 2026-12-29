@@ -6,6 +6,7 @@ import {surface,finish} from '../../preview-3d/surfaces.js';
 import {scroll} from './brush.js';
 import {joint,shade,badge,bead,gem,loop,flame,gold,cream,red,brass,slate,pink,ice,teal,sides,gleam} from './forms.js';
 import {coronet,gaze,blush,ink,frown,tuft,snow,sculpture,tau} from './finish.js';
+import {mane,rushHat,outlawCap} from './warbands.js';
 import {plume} from './flight.js';
 const night=0x2d2456,shadeGold=0x984329;
 
@@ -174,7 +175,7 @@ function face(m,p,s){
 export function captain(m,p,s) {
   const {c,k,drive,beat}=p;
   if(s.goblin){
-    mischief(m,p,c,false,false);
+    mischief(m,p,c,false);
     for(const d of sides){
       m.curve([[0,-.122,.271,.009,ink],[d*.082,-.124,.268,.011,ink],
         [d*.129,-.091,.249,.005,ink],[d*.166,-.076,.187,.001,ink]],6);
@@ -187,7 +188,11 @@ export function captain(m,p,s) {
     m.lathe([[-.206,0,0,ink,.083],[-.159,.157,.093,ink,.085],
       [.012,.218,.177,0x190f2a,.037],[.16,.163,.133,ink,.021],[.211,0,0,ink]],14,true,true);
   }else sculpture(m,'captain/'+p.key+'/'+c,q=>face(q,p,s));
-  const cover=chip=>sculpture(m,'cap/'+p.key+'/'+c+'/'+chip,q=>headgear(q,p,s,chip));
+  if(p.form?.lair)mane(m,p,s);
+  const outlaw=p.form?.lair&&s.bear;
+  const cover=chip=>outlaw?sculpture(m,'wilds/cap',outlawCap):
+    p.form?.lair&&s.band?sculpture(m,'bedok/rain',rushHat):
+    sculpture(m,'cap/'+p.key+'/'+c+'/'+chip,q=>headgear(q,p,s,chip));
   if(s.goblin||s.war||s.black)joint(m,p,s.goblin?0:2,0,.151,.168,.173,cover);
   else cover(false);
   if(s.goblin)return;
@@ -199,7 +204,7 @@ export function captain(m,p,s) {
         m.ellipsoid(0,0,0,.056,.024,.012,0xff982f,9,6);
         m.ellipsoid(0,0,.004,.044,.013,.013,gleam,8,5);
       },1,0,d*.436);
-    }else gaze(m,d*.112,y,s.bear?.206:s.bake?.232:.218,s.bake?.052:.043,s.bake?.111:s.mage?.516:1.186,ink,.428);
+    }else if(!outlaw||d>0)gaze(m,d*.112,y,s.bear?.206:s.bake?.232:.218,s.bake?.052:.043,s.bake?.111:s.mage?.516:1.186,ink,.428);
     if(s.mage||s.navy||s.bake||s.band) {
       const hair=s.navy?s.reef?0x4be6c6:0x79eaf6:s.band?ink:cream;
       const y=-.067+.016*beat;

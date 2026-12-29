@@ -1,3 +1,4 @@
+import {reefBack} from './intertidal.js';
 import {shoreDress} from './shoreline.js';
 import {lobsterTail} from './uropods.js';
 import {sideRidge} from '../creatures/tideline.js';
@@ -32,8 +33,9 @@ function claws(m,p,s,d,y) {
     const x=.249+.082*Math.sin(.937*i);
     const z=.221-.151*i,ankle=z+.113*phase*pace+.19*z;
     const h=Math.max(0,phase*pace)*.081;
-    const kx=x+.131+.027*Math.sin(i+1);
-    const foot=x+.19+.046*Math.sin(i*1.811);
+    const spread=p.form?.lair?0:s.sand?.068:s.net?.046:s.queen?.022:s.long?-.018:s.cap?.016:s.coral?.08:0;
+    const kx=x+.131+spread+.027*Math.sin(i+1);
+    const foot=x+.19+spread+.046*Math.sin(i*1.811);
     const height=.207+.019*i+.041*phase*p.step;
     const tone=s.cap?gold:s.queen?glaze:s.mud?0xba5121:c;
     if(!m.coarse)walkingLeg(m,s,d,[x*d,y-.083,z*.693],[kx*d,height,z],
@@ -155,7 +157,35 @@ function feelers(m,p,s,y) {
   }
   if(s.mud)mudVent(m,p,y);
 }
+// A single armoured root branches above the back. Both tips belong to
+// the tail target and break away together. Wind-up separates the barbs
+// before their arcs converge just in front of the crown.
+function splitSting(m,p,y){
+  const hit=p.drive,draw=p.prep;
+  const end=y+.765-.252*hit+.096*draw,reach=.099+.622*hit-.099*draw;
+  const gap=.226-.148*hit+.123*draw;
+  joint(m,p,2,0,end,reach,.249,chip=>{
+    for(const d of sides){
+      const sway=.028*p.beat*d;
+      const path=[
+        [0,y,-.233],[d*.126,y+.067,-.376],
+        [d*.245,y+.212,-.437+.044*hit],[d*.326,y+.419,-.384+.192*hit],
+        [d*.384,y+.626+sway,-.296+.361*hit],
+        [d*.391,y+.767+sway,-.131+.423*hit],
+        [d*(gap+.067),end+.112,reach-.091],[d*gap,end+sway,reach]
+      ];
+      if(chip)path.splice(-3);
+      for(let j=2;j<path.length-1;j++){
+        const [x,h,z]=path[j];
+        m.sweep([[x,h,z,.041,0x914823],[x+.091*d,h+.057,z,.033,0xe78b28],
+          [x+.153*d,h+.133,z+.034,.002,cream]],7);
+      }
+      segments(m,path,0xc96c18,0xffc746,.967,chip);
+    }
+  });
+}
 function sting(m,p,y){
+  if(p.form?.lair)return splitSting(m,p,y);
   // Keep the telson outboard of the crown before the strike. The tail
   // uncurls from the base, so the distal joints cover the most ground.
   const swing=p.drive,draw=p.prep;
@@ -177,6 +207,7 @@ export function crustacean(m,p) {
   if(s.sand)sting(m,p,y);
   m.group(.027*p.step,y,.059*p.drive,.129*p.step,()=>{
     shoreDress(m,p,s);
+    reefBack(m,p,s);
     joint(m,p,0,0,.157,.008,.216,chip=>sculpture(m,p.key+'/armour/'+p.c+'/'+chip,q=>body(q,p,s,chip)));
     if(s.hot||s.net||s.queen||s.pearls){
       const a=s.pearls?-.108:s.queen?.149:.296;

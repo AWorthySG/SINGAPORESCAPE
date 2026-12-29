@@ -1,8 +1,11 @@
 import {joint,sides,dark,cream,gold,wood} from './forms.js';
 import {blush,sculpture} from './finish.js';
 
+import {contour} from '../creatures/contour.js';
+import {vaneTip} from '../creatures/vanes.js';
+
 const lime=0xbada39,amber=0xf85b19,pale=0xffebac;
-function blossoms(m,chip) {
+function blossoms(m,chip,centre) {
   for(let j=-4;j<=4;j++){
     const a=j*.459;
     const h=chip?.129:.273+(j%2?.034:0);
@@ -13,15 +16,33 @@ function blossoms(m,chip) {
         [0,-h,.087,.003,gold]],5);
     },chip?.679:1,0,a);
   }
+  if(!chip)for(const d of sides){
+    // Petiole and a folding sepal, with long stamens on the middle head.
+    for(let i=0;i<(centre?4:2);i++){
+      const w=.289-i*.044;
+      vaneTip(m,[.047*d,.078,-.081],[d*w*.815,.099+.029*i,-.124],
+        [d*w,.067+i*.081,-.218],[.041,.056,.026],i%2?0x498b27:0x6eb72a,0xdced5a);
+    }
+    if(centre)for(let i=0;i<2;i++){
+      const x=d*(.128+.129*i),y=.362-.081*i;
+      m.curve([[.039*d,.061,-.072,.023,0x9b450e],[.151*d,.204,-.182,.015,amber],
+        [x,y,-.226,.007,gold]],6);
+      m.ellipsoid(x,y,-.226,.031,.049,.023,gold,8,5);
+    }
+  }
   if(!chip)for(let j=-1;j<=1;j++)m.group(j*.066,.132,-.05,0,()=>{
     m.ellipsoid(0,.024,0,.048,.041,.092,j?0x649923:0x92c824,9,6);
   },1,-.286,.163*j);
 }
 function cheeks(m) {
-  m.ellipsoid(0,.024,0,.208,.148,.175,lime,16,10);
-  m.ellipsoid(0,-.053,.078,.204,.118,.135,pale,16,9);
-  m.ellipsoid(0,.006,.071,.211,.111,.153,lime,16,9);
-  m.ellipsoid(0,.018,.2,.136,.07,.12,lime,14,9);
+  contour(m,[[-.182,0,.014,.014],[-.151,.134,-.074,.129],
+    [-.067,.193,-.119,.17],[.037,.221,-.142,.165],[.132,.199,-.132,.14],
+    [.194,.178,-.093,.108],[.232,.148,-.064,.08],[.286,.133,-.044,.084],
+    [.31,.091,-.034,.053],[.32,0,.009,.009]],lime,{belly:pale,side:0xaecd27,n:20});
+  for(let j=-1;j<=1;j++){
+    vaneTip(m,[.047*j,.127,.111],[.062*j,.191,-.04],[.084*j,.169,-.18],
+      [.032,.009,.022],0x86ae1a,lime);
+  }
   for(const d of sides){
     m.ellipsoid(.069*d,.031,.253,.066,.053,.069,lime,12,8);
     m.ellipsoid(.071*d,.052,.314,.012,.018,.009,dark,8,5);
@@ -44,7 +65,7 @@ function smile(m,p,open,chip) {
   }
 }
 export function bloomHead(m,p,bite,centre) {
-  const face=chip=>sculpture(m,'hydra/bloom/flowers/'+chip,q=>blossoms(q,chip));
+  const face=chip=>sculpture(m,'hydra/bloom/flowers/'+centre+'/'+chip,q=>blossoms(q,chip,centre));
   sculpture(m,'hydra/bloom/smile',cheeks);
   if(centre){
     // Targets stay attached to the petals and jaws through the lunge.

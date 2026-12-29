@@ -118,7 +118,46 @@ function cheeks(m,p,otter,harvest,jade){
   }
 }
 
+// The moon hare has one folded ear and one alert ear. The outer hem
+// and inner lining turn together across the fold.
+function longEar(m,p,d){
+  const lift=.052*p.beat-.085*p.drive;
+  const drop=d>0;
+  const q=drop?.026+lift:.101+.033*p.prep;
+  const outer=.318;
+  const path=[
+    [.123*d,.104,-.073,.046],[.205*d,.184,-.059,.079],
+    [.296*d,.21+q,-.051,.091],[.377*d,.154+q+lift,-.018,.086],
+    [.423*d,.019+q+lift,.033,.065],[.401*d,-.043+q+lift,.071,.019]
+  ];
+  if(!drop)path.splice(2,4,[.232*d,.292,-.067,.096],[.203*d,outer+.108,-.081,.083],
+    [.131*d,.518+lift,-.108,.038],[.076*d,.538+lift,-.112,.007]);
+  m.curve(path.map(([x,y,z,r])=>[x,y,z,r,rice]),10);
+  m.curve(path.map(([x,y,z,r],i)=>[x,y,z+r*.711,i===0?.008:r*.561,i===1?0xde667c:0xff9288]),8);
+  if(drop&&!p.arm){
+    const [x,y,z]=path[3];
+    blossom(m,x,y,z+.093,.093,herb,gold,6);
+    for(let i=0;i<3;i++)bead(m,x+.031*i,y-.062-.033*i,z+.105,.02,gleam);
+  }
+}
+function courtEar(m,p,d){
+  const roll=.031*p.beat-.053*p.drive;
+  const path=[[.124,.095,-.086,.056],[.219,.155,-.091,.081],[.319,.213+roll,-.089,.089],
+    [.408,.157+roll,-.023,.093],[.429,.011+roll,.013,.073],[.391,-.034+roll,.043,.023]];
+  m.curve(path.map(([x,y,z,r],i)=>[x*d,y,z,r,i<4?p.c:0xe894ae]),10);
+  m.curve(path.map(([x,y,z,r],i)=>[x*d,y,z+.764*r,r*.52,i>2?0xf4adac:berry]),8);
+  if(!p.arm){
+    const [x,y,z]=path[4];
+    m.group(d*x,y+.046,z+.051,.112*d,()=>{
+      gem(m,0,0,.013,.041,0x38d0e4);
+      m.curve([[-.071,0,-.066,.012,brass],[0,-.016,.032,.012,gold],[.073,.013,-.052,.011,gleam]],7);
+      bead(m,0,-.052,.034,.021,gold);
+    });
+  }
+}
 function flick(m,p,d,otter,jade,regent){
+  if(regent&&!p.form?.lair)return courtEar(m,p,d);
+  if(jade&&p.form?.lair)return longEar(m,p,d);
   const l=otter?.074:regent?.173:jade?.228:.257;
   const width=otter?.068:regent?.109:jade?.104:.088;
   const tint=otter?wood:regent?0xca4570:0xf28b83;
@@ -135,7 +174,15 @@ export function critter(m,p) {
   const y=.34+.018*beat+.031*Math.abs(step);
   shoreside(m,p,y,otter);
   const lift=.065*prep-.039*drive;
-  if(otter)joint(m,p,2,-.439,.338,-.219,.157,chip=>{
+  if(otter)joint(m,p,2,p.form?.lair?-.537:-.439,.338,p.form?.lair?-.033:-.219,.157,chip=>{
+    if(p.form?.lair){
+      const a=.044*Math.sin(p.t*3.941);
+      const scull=[[0,.278,-.112,.131,c],[-.134,.167,-.24,.138,k],[-.352,.107,-.284,.111,c],
+        [-.508,.154,-.131,.093,k],[-.576,.311,-.037,.079,c],[-.562+a,.472,.09,.073,k],
+        [-.469+a,.554+.072*beat,.145,.051,c],[-.366+a,.572+.069*beat,.171,.002,k]];
+      m.curve(scull.slice(0,chip?4:8),12);
+      return;
+    }
     const path=[[0,.311,-.137,.152,c],[-.197,.192,-.279,.131,k],[-.356,.189,-.276,.118,c],
       [-.487,.344,-.184,.087,k],[-.481,.429+.064*beat,-.119,.074,c],
       [-.361,.516+.044*beat,-.126,.068,k],[-.284,.48,-.132,.023,c]];
@@ -148,6 +195,12 @@ export function critter(m,p) {
       [y-.169,.277,.25,hue,-.093],[y-.06,.296,.269,hue,-.063],
       [y+.038,.253,.23,hue,-.031],[y+.104,.211,.178,hue,-.016],
       [y+.192,.152,.132,hue,-.008],[y+.236,0,0,hue]],18,true,true);
+    if(regent&&!chip&&!p.form?.lair){
+      m.lathe([[y-.146,0,0,berry,-.108],[y-.122,.311,.266,berry,-.093],
+        [y-.091,.328,.283,brass,-.083],[y-.055,.319,.271,gold,-.079],[y+.078,.261,.203,berry,-.036],
+        [y+.119,.175,.161,0x692c71],[y+.124,0,0,berry]],18,true,true);
+      gem(m,0,y+.042,.224,.052,0x38d0e4);
+    }
     const bib=otter?0xffdca5:rice;
     m.lathe([[y-.269,0,0,bib,.074],[y-.241,.126,.074,bib,.109],
       [y-.14,.209,.127,bib,.113],[y-.046,.207,.119,bib,.121],

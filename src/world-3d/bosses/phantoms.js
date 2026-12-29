@@ -1,3 +1,5 @@
+import {shroud,hellPlate} from './wraiths.js';
+import {lairAspect,hunger} from './apparitions.js';
 import {relics} from './oldTales.js';
 import {sheet as fabric,piping} from '../../preview-3d/modelling.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
@@ -148,9 +150,6 @@ function bully(m,p,s,chip){
     m.frustum(0,.051,0,.19,.171,.153,0x352549,13);
     m.frustum(0,-.026,0,.199,.201,.03,gold,13);
   },1,0,.209);
-  for(const d of sides){
-    for(let i=0;i<3;i++)m.frustum(d*(.226+.056*i),-.343,.189-i*.064,.053,.053,.042+.052*i,gold,10);
-  }
 }
 function visage(m,p,s,chip){
   const {c}=p;
@@ -175,7 +174,7 @@ function visage(m,p,s,chip){
   }
   if(open)grin(m,0,.157,z+.015,.069,.757);
   else if(s.demon||s.toy)grin(m,0,.146,z+.031,.086,.351,true);
-  else if(s.hungry)frown(m,0,.16,z+.013,.043);
+  else if(s.hungry&&!p.form?.lair)frown(m,0,.16,z+.013,.043);
 }
 // Three flexed fingers and an opposing thumb. Carry the whole palm in
 // the wrist frame, so a broken claw cannot leave a second fist behind.
@@ -210,11 +209,24 @@ export function phantom(m,p) {
   const s={shroud:key==='hantu_tinggi',demon:key==='demon_lord',hungry:key==='hungry_ghost_king',
     sailor:key==='changi_phantom',shade:key==='shadow_sovereign',toy:key==='toyol_kingpin',earth:key==='jembalang_lord'};
   const float=s.shroud||s.sailor||s.hungry;
-  const h=float?(s.shroud?.549:s.hungry?.456:.51)+.047*beat:.381+.042*Math.abs(step)+.012*beat;
+  const h=float?(s.shroud?(p.form?.lair?.659:.682):s.hungry?.456:.51)+.047*beat:.381+.042*Math.abs(step)+.012*beat;
   if(!float)for(const d of sides){
     const y=.086+.085*Math.max(d*step,0),z=.126+.083*d*step;
     if(s.shade||s.demon)surface(m,finish.skin,()=>impFoot(m,p,s,d,y,z));
     else impFoot(m,p,s,d,y,z);
+  }
+  // Loose coins stay with the pile at his feet through the lunge.
+  if(s.toy)for(const d of sides)for(let i=0;i<3;i++){
+    const x=d*(.226+.062*i),z=.213-i*.084;
+    for(let j=0;j<2+i*2;j++){
+      m.frustum(x,.023+j*.022,z,.051,.055,.021,j%2?gold:brass,10);
+    }
+  }
+  if(s.toy&&!p.arm)for(let i=0;i<8;i++){
+    const a=i*tau/8,r=.281+.037*Math.cos(3*a);
+    for(let n=0;n<(i%3===0?2:1);n++){
+      m.frustum(r*Math.sin(a)+.012*n,.018+.021*n,(r+.027)*Math.cos(a),.048,.048,.022,gold,9);
+    }
   }
   m.group(0,h-.059*prep,.174*drive,.211*step,()=>{
     joint(m,p,0,-.237,s.shroud?-.087:.022,0,.137,chip=>{
@@ -228,18 +240,20 @@ export function phantom(m,p) {
         else bully(q,p,s,chip);
       });
       if(!chip&&(s.shade||s.demon)){
+        if(!p.form?.lair)for(const d of sides){
+          if(s.shade)shroud(m,p,d);
+          else m.group(0,.037*prep,.071*drive,0,()=>sculpture(m,'demon/guard/'+d,q=>hellPlate(q,d)));
+        }
         const lift=.185*drive+.053*prep+.038*beat+.062*Math.abs(step);
         m.group(0,.091,0,0,()=>m.group(0,-.091,0,0,()=>
           sculpture(m,key+'/velvet',q=>royalMantle(q,s))),1,lift,.049*step);
       }
     });
-    relics(m,p);
-    if(!p.arm&&s.toy)for(let i=0;i<8;i++) {
-      const a=i*tau/8;
-      m.frustum(.267*Math.sin(a),-.358,.312*Math.cos(a),.048,.048,.023,gold,9);
-    }
+    if(p.form?.lair)lairAspect(m,p,s);
+    if(!s.demon)relics(m,p);
     const expression=chip=>m.group(0,s.shroud||s.toy||s.earth?0:s.sailor?.011:s.hungry?.023:.044,s.shroud?.044:s.earth?.077:s.hungry?.044:.038,0,()=>
       sculpture(m,key+'/face/'+c+'/'+chip,q=>visage(q,p,s,chip)));
+    if(s.hungry&&p.form?.lair)hunger(m,p,p.spent);
     if(s.hungry||s.shroud)joint(m,p,2,0,.192,.172,.091,expression);
     else{
       expression(false);
@@ -262,9 +276,9 @@ export function phantom(m,p) {
     }
     if(s.shade)gem(m,0,.041,.32,.079,gold);
     for(const d of sides){
-      const reach=d<0?drive:drive*.786,wide=s.shroud?.352:s.shade?.313:s.demon?.363:.341;
+      const reach=d<0?drive:drive*.786,wide=s.shroud?(p.form?.lair?.481:.314):s.sailor&&!p.form?.lair?.389:s.shade?.313:s.demon?.363:.341;
       const x=d*(wide-.127*reach+.056*prep);
-      const y=(s.shade||s.demon?-.132:.003)+.097*prep+.05*reach+.029*d*beat;
+      const y=(s.shade||s.demon?-.132:s.shroud?p.form?.lair?-.231:.076:.003)+.097*prep+.05*reach+.029*d*beat;
       const z=(s.shade||s.demon?.219:s.earth?.225:.123)+(s.shroud?.48:.36)*reach;
       const hand=chip=>{
         const arm=()=>m.curve([[.216*d,.067,0,.081,c],[x,.011,.016,.085,s.sailor?navy:c],
@@ -278,9 +292,24 @@ export function phantom(m,p) {
             chip?.87:1,-.773-.327*reach,-d*(.143+.086*prep));
           return;
         }
-        arm();
+        if(s.shroud&&!p.form?.lair){
+          const turn=x+.114*d,k=p.k;
+          const curve=[[.159*d,.106,.003,.066,k],[.243*d,.132,.019,.084,c],
+            [x+.072*d,y+.021,.069+.107*reach,.073,c],
+            [turn,y-.064,.105+.238*reach,.054,c],[x+.057*d,y-.116,z-.056,.069,c],
+            [x-.014*d,y-.093,z,.079,c],[x-.016*d,y-.017,z+.016,.063,c],
+            [x+.031*d,y+.004,z+.03,.036,k],[x+.047*d,y-.047,z+.046,.007,c]];
+          m.curve(curve,9);
+          if(!chip){
+            m.curve(curve.slice(2).map(([a,b,v,r],i)=>[a,b,v+r*.942,i===6?.001:.011,i<4?0xd8c7f2:0xb19aca]),6);
+            return;
+          }
+        }else arm();
         const radius=s.earth?.145:.09;
-        if(s.sailor)m.rod(x,y,z-.087,x,y,z-.013,.105,navy,10);
+        if(s.sailor){
+          m.rod(x,y,z-.087,x,y,z-.013,.105,navy,10);
+          m.rod(x,y,z-.044,x,y,z-.019,.108,pearl,10);
+        }
         if(!chip&&!s.earth){
           m.group(x,y,z,-.344*d,()=>closedHand(m,d,c,shade(c,1.153),false,s.shroud),.94,.228,-d*.459);
           return;

@@ -1,3 +1,4 @@
+import {pads} from '../forms/ooze.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {syrup} from '../forms/sprouts.js';
 // Surface details use the same squash envelope as the main body. The
@@ -64,15 +65,16 @@ function glint(m,x,y,z,r){
   m.ellipsoid(x,y+.115*r,z+.142*r,r*.924,r*.849,r*.634,0x53edaa,9,5);
   bead(m,x-.258*r,y+.391*r,z+.64*r,r*.25,white);
 }
-export function dewdrop(m,p,body,r){
+export function dewdrop(m,p,{body,r,mode,ridge,n,lean}){
   const edge=puddle(m,p,[[.007,0,0,deep],[.029,r*.789,r*.79,0x0eba52],
     [body*.139,r*.973,r*.949,lime],[body*.218,r,r,0x339c20],
     [body*.478,r*.916,r*.939,deep],[body*.651,r*.792,r*.793,malachite,-.008],
-    [body*.823,r*.592,r*.586,0x66cf24,-.034,0,.036],
-    [body*.957,r*.379,r*.371,lime,-.074,0,.044],
+    [body*.823,r*(.479+ridge),r*(.501+ridge),0x66cf24,-.034,0,lean*.631],
+    [body*.957,r*.379,r*.371,lime,-.074,0,lean],
     [body+.016,r*.236,r*.246,0x74cc17,-.095,0,.023],
     [body+.064,.053,.053,lime,-.103,0,-.059],
-    [body+.102,0,0,0xbcec19,-.108,0,-.131]],7);
+    [body+.102,0,0,0xbcec19,-.108,0,-.131]],n);
+  pads(m,p,edge,body,mode);
   m.curve([[.132,body-.052,-.064,.074,malachite],[.048,body+.019,-.076,.076,lime],
     [-.082,body+.052,-.101,.069,lime],[-.19,body+.022,-.091,.044,0x88ca0d],
     [-.2,body-.031,-.063,.026,lemon],[-.156,body-.056,-.049,.003,lime]],9);

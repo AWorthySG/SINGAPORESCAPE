@@ -1,21 +1,20 @@
-import {vaneTip} from './vanes.js';
+import {carriageFor,mantle,jaw} from '../forms/sounder.js';
+import {vane,vaneTip} from './vanes.js';
 import {guardHair} from '../forms/coat.js';
 import { boar } from '../../preview-3d/actors.js';
-import { sides, shade, gold } from './shapes.js';
+import { sides, shade, gold,lock } from './shapes.js';
 import {rosette as patch,marking} from './contour.js';
 import { chitin } from './insects.js';
 import { leaf, rosette } from '../field/details.js';
 
 export function stagBeetle(m,p) {
   chitin(m,{...p,key:'kopi_grinder',c:0x73302a});
-  const q=.246+.193*p.hit;
-  for(const d of sides) m.sweep([[d*.091,.359,q+.042,.061,0x793229],[d*.187,.474,q+.167,.057,0x8a3820],
-    [d*.184,.633,q+.153,.047,0x63281f],[d*(.067-p.hit*.061),.732,q+.193,.003,0x48242b]],7);
 }
 
 export function wildBoar(m,p){
   const c=p.hurt>.31?0xef9c69:0xa65c3c;
-  boar(m,{...p,backDetail:skin=>{
+  boar(m,{...p,build:carriageFor(p),held:()=>jaw(m,p,c),backDetail:skin=>{
+    mantle(m,p,skin,c);
     guardHair(m,p,skin,c,0xd6a376,{width:1.284,bristle:true});
     if(p.form?.stage==='young')for(const d of sides)for(let i=0;i<3;i++){
       const a=d*(.652+.289*i);
@@ -47,14 +46,19 @@ const stature={
   granite_rusher: {height:.446,stance:.186,headSize:1.153,tilt:.061,armour:true},
   mudbath_boar:   {height:.419,stance:.192,headSize:1.086,tilt:-.204},
   gilded_trotter: {height:.54,stance:.157,headSize:.951,tilt:-.097},
-  sweetroot_hog:  {height:.423,stance:.149,headSize:.909,tilt:.043,armour:true},
-  coconut_rooter: {height:.471,stance:.16,headSize:1.079,tilt:-.027},
+  sweetroot_hog:  {height:.423,stance:.149,headSize:.909,tilt:.043,armour:true,bracePitch:.112},
+  coconut_rooter: {height:.471,stance:.16,headSize:1.079,tilt:-.027,bracePitch:.073},
 };
 export function hog(m,p) {
   const {key}=p;
   const goldie=key==='gilded_trotter',clay=key==='mudbath_boar',coco=key==='coconut_rooter',gem=key==='granite_rusher';
   const c=gem?0x777e96:clay?0x653a31:coco?0x885638:p.c;
   const held=()=>{
+    if(gem||goldie||clay)for(const d of sides){
+      const col=gem?0x96b8d9:goldie?gold:0x73452d;
+      m.sweep([[d*.132,-.111,.164,.073,c],[d*.245,-.046,.187,.051,col],
+        [d*(goldie?.367:.296),.099,.149,.036,col],[d*.332,goldie?.314:.182,.043,.001,shade(col,1.379)]],gem?5:8,!gem);
+    }
     if(!coco&&key!=='sweetroot_hog')return;
     m.group(.02,-.247,.441,coco?.178:-.079,()=>{
       if(coco){
@@ -89,6 +93,16 @@ export function hog(m,p) {
           [...bottom,.022,0x382222],[bottom[0],bottom[1]-.047,bottom[2],.001,col]],6,true);
       }
     }
+    if(coco)for(const d of sides)for(let i=0;i<4;i++){
+      const [x,y,z]=skin(.176-i*.153,.513*d);
+      const rows=[];
+      for(let j=0;j<=10;j++){
+        const u=j/10,b=.017+.064*Math.sin(Math.PI*u),w=d*(.222+.048*i)*u;
+        const h=y-.021+.118*Math.sin(u*3.237)-.082*u;
+        rows.push([[x+w-d*b,h,z-.313*u-b*.49],[x+w+d*b,h-.57*b,z-.313*u+.39*b]]);
+      }
+      vane(m,rows,i%2?0x4c7316:0x89a626,0x3a5212,{camber:.021,axis:[0,1,0],vein:0xa4c447});
+    }
     if(coco)for(let i=-2;i<=2;i++){
       const x=.061*i,tone=i%2?0xea8e4b:0xffbe64;
       vaneTip(m,[x,.198,.344],[x*1.141,.37-.015*i*i,.195],[x*1.752,.46-.031*i*i,.016-.035*i],
@@ -98,7 +112,24 @@ export function hog(m,p) {
       const [x,y,z]=skin(-.016-.183*j,0);
       m.group(x,y+.071,z,0,()=>m.frustum(0,0,0,.108,.107,.038,0xffc223,12),1,.649,.206*j);
     }
-    if(key==='verge_boar')rosette(m,0,.349,-.168,.223,0x71a53a,6,.368);
+    if(key==='verge_boar'){
+      const rose=p.form?.habitat;
+      rosette(m,0,.308,-.168,rose?.238:.319,0x71a53a,6,.368);
+      if(rose)for(const d of sides)for(let i=0;i<3;i++){
+        const x=(.07+.063*i)*d;
+        vaneTip(m,[x*.319,.211,-.168],[x,.465,-.161],
+          [x*1.736,.653-.069*i,-.084],[d*.087,.017,.027],i%2?0xfaa439:0xffe472,0xb95426);
+      }
+    }
+    if(key==='sweetroot_hog')for(let j=0;j<6;j++){
+      const z=.167-.097*j,w=1-.101*j,a=.38+.173*Math.sin(j*1.31);
+      const [x,y,b]=skin(z,.059);
+      lock(m,x,y-.049,b,.047*Math.sin(j),.204*w,-.232*w,.071*w,0x734330,0xf0a65c);
+      for(const d of sides){
+        const [u,v,k]=skin(z,d*a);
+        lock(m,u,v-.017,k,.071*d,.16*w,-.211*w,.053*w,0x9a5831,0xe4ae6d);
+      }
+    }
     if(coco||goldie||key==='verge_boar')for(let j=-2;j<=2;j++){
       const x=.069*j,h=.293-.017*j*j;
       m.curve([[x*.722,h-.145,.296,.041,c],[x,h,.241,.057,coco?0xaa6335:gold],

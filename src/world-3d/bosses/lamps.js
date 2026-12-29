@@ -1,4 +1,5 @@
 import {finish,illuminated,surface} from '../../preview-3d/surfaces.js';
+import {invocation,pavilion} from './lairSpirits.js';
 import {relics} from './oldTales.js';
 import {streamer} from '../creatures/vapours.js';
 import {contour,marking} from '../creatures/contour.js';
@@ -79,6 +80,21 @@ function headdress(m,p,chip){
       m.curve([[0,.007,.226,.006,brass],[0,.078,.219,.011,0xf68a35],[0,.153,.195,.01,gold],
         [0,.223,.131,.004,brass]],6);
     });
+    if(!p.form?.lair)for(const d of sides){
+      for(let i=0;i<3;i++){
+        const shift=.147*d*i;
+        const arc=[];
+        for(let j=0;j<=10;j++){
+          const a=j/10*Math.PI*1.844;
+          const x=shift+d*(.018+.054*j/10)*Math.sin(a),y=.101+.051*Math.cos(a);
+          const z=(.227-.122*y)*Math.sqrt(Math.max(.012,1-(x/.328)**2));
+          arc.push([x,y,z+.01,.007,gold]);
+        }
+        m.sweep(arc,5);
+      }
+      m.curve([[.219*d,.188,0,.037,0x30254e],[.341*d,.147,0,.041,oil],
+        [.426*d,.197,-.011,.026,0x30254e],[.439*d,.267,0,.008,0x67497b]],7);
+    }
     m.frustum(0,.268,0,.091,.044,.049,red,10);
     bead(m,0,.313,0,.038,gold);
     for(const d of sides){
@@ -106,16 +122,25 @@ function lampSpirit(m,p){
   }
   m.group(0,.61+.031*beat,.097*drive,.176*step,()=>{
     relics(m,p);
-    joint(m,p,0,-.149,.27,.048,.154,chip=>sculpture(m,p.key+'/veil/'+c+'/'+chip,q=>headdress(q,p,chip)));
+    if(p.form?.lair)pavilion(m,p);
+    joint(m,p,0,-.149,.27,.048,.154,chip=>sculpture(m,(p.form?.id||p.key)+'/veil/'+c+'/'+chip,q=>headdress(q,p,chip)));
     m.group(0,.071,.057,0,()=>portrait(m,c,.014),.842);
     for(const d of sides){
       gaze(m,.073*d,.068,.226,.034,1.37,ink,.359);
       blush(m,.118*d,.02,.191,.031);
-      const x=d*(.368-.136*drive),y=.076+.041*d*beat+.091*prep,z=.126+.297*drive;
+      const wide=!p.form?.lair;
+      const x=d*(wide?.491-.194*drive:.368-.136*drive),y=.076+.041*d*beat+.091*prep,z=.126+.297*drive;
+      if(wide&&!(d<0?p.maim:p.spent)){
+        const b=.033*Math.sin(p.t*4+d);
+        m.curve([[x,y,z,.022,gold],[x+.081*d,y+.109,z,.031,0x2068cf],
+          [x-.028*d,y+.179,z-.028,.037,0x218be4],[x-.036*d,y+.242,z,.022,ice],
+          [x+.03*d,y+.314+b,z+.011,.001,cream]],8);
+        scroll(m,x+.028*d,y+.111,z+.011,d,.491,0x387cd9,ice,.119);
+      }
       m.curve([[d*.128,.111,.041,.03,brass],[d*.256,.124,.082,.024,red],[x,y,z,.017,gold]],7);
       m.group(x,y,z,-d*.141,()=>{
         joint(m,p,d<0?1:2,0,-.179,0,.119,chip=>{
-          m.group(0,-.173,0,0,()=>lantern(m,!chip));
+          m.group(0,-.173,0,0,()=>lantern(m,!chip),wide?1.17:1);
           if(!chip)for(let i=0;i<3;i++)bead(m,0,-.314-i*.041,0,.02,gold);
         });
       },1,-.684*drive,.187*d*beat);
@@ -163,11 +188,44 @@ function trail(m,p,s,chip){
     }
   }
 }
-function throne(m,chip){
+function throne(m,chip,lair){
   const bone=0xeac898;
   m.ellipsoid(0,.096,-.077,.327,.393,.113,ink,13,8);
   m.block(0,-.219,-.057,.547,.179,.334,0x66183e,.049);
+  m.block(0,-.262,-.121,.581,.043,.267,brass,.014);
+  if(!chip){
+    loop(m,0,.123,-.173,.227,.296,.016,brass,20);
+    loop(m,0,.117,-.189,.117,.128,.012,gold,18);
+    gem(m,0,.12,-.217,.091,red);
+    for(let j=0;j<8;j++){
+      const a=j*Math.PI/4,x=Math.sin(a),y=Math.cos(a);
+      m.curve([[x*.069,.118+y*.073,-.207,.026,bone],[x*.13,.118+y*.167,-.189,.014,brass],
+        [x*.216,.118+y*.28,-.174,.004,gold]],6);
+      bead(m,x*.216,.118+y*.28,-.184,.024,cream);
+    }
+  }
   for(const d of sides){
+    m.curve([[d*.178,-.221,-.093,.061,brass],[d*.247,-.269,-.161,.041,bone],
+      [d*.239,-.357,-.209,.047,brass],[d*.311,-.377,-.234,.022,gold]],7);
+  }
+  for(const d of sides){
+    if(!lair&&(!chip||d>0)){
+      // Split the crest above the throne and continue down to carved feet.
+      m.curve([[.164*d,.346,-.156,.044,bone],[.308*d,.476,-.188,.039,cream],
+        [.269*d,.611,-.121,.019,gold],[.208*d,.639,-.044,.003,gleam]],8);
+      m.curve([[.11*d,.365,-.129,.054,brass],[.16*d,.529,-.141,.041,gold],
+        [.113*d,.641,-.084,.026,bone],[.081*d,.701,-.013,.003,cream]],8);
+      m.curve([[d*.291,-.353,.15,.063,brass],[.37*d,-.203,.172,.043,bone],
+        [d*.397,-.147,.163,.056,cream],[d*.373,-.053,.094,.033,brass]],7);
+      m.ellipsoid(.399*d,-.146,.18,.074,.064,.061,bone,10,6);
+      gem(m,.402*d,-.139,.239,.036,red);
+      m.rod(d*.329,.207,-.153,d*.313,.451,-.161,.026,bone,8);
+      for(let i=0;i<4;i++){
+        const y=.183+i*.081;
+        m.curve([[.302*d,y,-.151,.024,bone],[.409*d,y+.051,-.176,.034,brass],
+          [.477*d,y+.152,-.16,.002,cream]],6);
+      }
+    }
     m.curve([[.28*d,-.377,.177,.031,bone],[.312*d,-.13,.113,.04,pearl],[.34*d,.116,-.107,.037,bone],
       [.183*d,.437,-.157,.029,cream],[.026*d,.481,-.118,.016,bone]],8);
     for(let j=0;j<4;j++) {
@@ -184,7 +242,7 @@ function throne(m,chip){
 function costume(m,p,s,chip){
   const {c,k}=p;
   if(s.bone) {
-    throne(m,chip);
+    throne(m,chip,p.form?.lair);
     for(const d of sides)for(let i=0;i<4;i++){
       const x=(.127+.028*i)*d;
       m.curve([[.101*d,.339,.129,.069,oil],[x,.173,.172-.047*i,.071,0x441e33],
@@ -285,11 +343,15 @@ export function spirit(m,p){
   const {key,c,k,beat,step,prep,drive}=p;
   if(key==='punggol_lantern_spirit')return lampSpirit(m,p);
   const s={oil:key==='orang_minyak',bone:key==='jenglot_sovereign'};
-  const y=(s.bone?.414:s.oil?.512:.629)+.037*beat-.064*prep;
+  // Bank the hovering throne on an upward arc to clear the feet
+  // of the chair and the front of the gown on opposite beats.
+  const y=s.bone ? .445+.019*beat+.054*prep+.063*drive:
+    (s.oil?.512:.629)+.037*beat-.064*prep;
   if(!s.bone)joint(m,p,2,s.oil?-.104:-.217,s.oil?.301:.173,s.oil?-.214:.137,.128,chip=>trail(m,p,s,chip));
   m.group(0,y,s.bone?.049*drive:.119*drive,.182*step,()=>{
     relics(m,p);
-    joint(m,p,0,-.196,.029,.052,.149,chip=>sculpture(m,key+'/gown/'+c+'/'+chip,q=>costume(q,p,s,chip)));
+    if(p.form?.lair)invocation(m,p,s);
+    joint(m,p,0,-.196,.029,.052,.149,chip=>sculpture(m,(p.form?.id||key)+'/gown/'+c+'/'+chip,q=>costume(q,p,s,chip)));
     if(!s.bone&&!p.arm)for(const d of sides){
       for(let j=0;j<3;j++)scroll(m,d*.127,.006-j*.106,.041,d,.66,
         s.oil?0x201e3b:0x7d3498,s.oil?0x6a73a1:0xeb89ed,d*.14);

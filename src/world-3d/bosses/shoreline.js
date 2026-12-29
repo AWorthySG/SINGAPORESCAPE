@@ -1,3 +1,5 @@
+import {brood} from './fieldCrowns.js';
+import {undyed} from '../paint/palette.js';
 import {sides,shade,brass,gold,cream,ice,bead,loop} from './forms.js';
 import {blade} from '../creatures/foliage.js';
 import {vaneTip} from '../creatures/vanes.js';
@@ -21,16 +23,22 @@ export function shoreDress(m,p,s){
     },1.18,-.25,-.228);
   }
   for(const d of sides){
-    if(s.hot){
+    if(s.hot&&!p.spent)undyed(m,()=>{
       for(let j=0;j<3;j++){
-        const x=d*(.227+j*.034),h=.286+.076*j,z=.034-.104*j;
-        m.curve([[x*.861,.077,z,.073,0xa8161e],[x,.141,z,.062,0xce2424],
-          [x+d*.079,h-.069,z-.036,.042,0xf24121],[x+.158*d,h,z-.049,.021,0xd6231d],
-          [x+.231*d,h-.008,z-.11,.002,0xb91e1d]],9);
-        m.curve([[x*.771,.117,z-.021,.027,0x467629],[x,.146,z,.051,0x649129],
-          [x+.026*d,.178,z+.047,.004,0x8ca839]],7);
+        const x=d*(.229-.071*j),h=.439+.126*j,z=-.071-.077*j;
+        m.curve([[x*.874,.154,z,.035,0x362f16],[x,.271,z,.081,0xcd161d],
+          [x+d*.131,h-.141,z-.028,.071,0xf54116],[x+.239*d,h-.064,z-.052,.047,0xee261a],
+          [x+.268*d,h+.021,z-.094,.027,0xbd1013],[x+.216*d,h+.084,z-.1,.002,0x8d081e]],9);
+        m.curve([[x*.771,.117,z-.021,.027,0x467629],[x,.207,z,.081,0x649129],
+          [x+.029*d,.271,z+.073,.004,0x9aad37]],7);
+        vaneTip(m,[x,.228,z],[x+.096*d,.273,z-.103],
+          [x+.276*d,.296,z-.274],[.048*d,.029,.039],0x689120,0x46681c);
       }
-    }else if(s.mud){
+      for(let j=0;j<4;j++){
+        const x=d*(.125+j*.057),y=.309-.034*j;
+        m.ellipsoid(x,y,.153-j*.033,.034,.028,.043,j%2?0xffaf1d:0xffca59,9,6);
+      }
+    });else if(s.mud){
       // Tangled mangrove propagules lodge between the spines.
       m.curve([[.236*d,.036,-.083,.042,0x5e3625],[.309*d,.187,-.123,.026,0x854e24],
         [.292*d,.281,-.191,.022,0x754021],[.343*d,.361,-.217,.009,0x779a39]],7);
@@ -67,9 +75,18 @@ export function shoreDress(m,p,s){
 export function lairShell(m,p,s){
   if(!p.form?.lair||p.arm)return;
   if(s.queen&&!p.spent)for(const d of sides){
+    brood(m,p,d);
     // Silk suspended between a pair of spurs and the clutch.
     m.curve([[.146*d,.212,-.035,.039,p.c],[.291*d,.316,-.081,.032,p.k],
       [.363*d,.463,-.119,.016,p.c],[.301*d,.566,-.149,.004,cream]],7);
+    m.curve([[.234*d,.192,-.021,.05,p.c],[d*.418,.278,-.107,.043,p.k],
+      [d*.486,.401,-.126,.026,p.c],[d*.566,.509,-.097,.003,ice]],7);
+    for(let i=1;i<5;i++){
+      const f=i/5;
+      m.curve([[d*(.238+.079*f),.241+.261*f,-.111,.005,cream],
+        [d*(.36+.076*f),.219+.21*f,-.119,.004,ice],
+        [d*(.38+.174*f),.252+f*.25,-.111,.005,cream]],5);
+    }
     for(let i=0;i<4;i++){
       const y=.313+.061*i;
       m.curve([[.124*d,.316,-.102,.007,cream],[.226*d,y-.057,-.11,.006,ice],
@@ -83,6 +100,12 @@ export function lairShell(m,p,s){
         [.161,.135,.135,0xe4b68e],[.178,.131,.131,cream],[.167,.115,.116,0x56331e],
         [.159,0,0,0x43211b]],15,true);
       loop(m,.133,.093,0,.066,.051,.018,cream,11);
+      m.rod(-.061,.163,-.017,-.147,.377,-.076,.012,brass,7);
+      m.ellipsoid(-.147,.376,-.076,.032,.047,.017,gold,8,6);
+      for(let i=0;i<2;i++)m.group(0,.071,-.129,(i?1:-1)*.188,()=>{
+        m.block(-.143+i*.031,.086,.006,.153,.23,.083,0xbc5b28,.014);
+        m.block(-.143+i*.031,.08,.048,.129,.192,.016,0xffbc46,.011);
+      },1,0,i?.37:.73);
       for(const d of sides)m.sweep([[0,.041,.099,.003,0x4f8042],[.044*d,.092,.12,.024,0x42712f],
         [.096*d,.123,.087,.003,0x83a436]],6);
     },1.31,-.024,p.beat*.119);

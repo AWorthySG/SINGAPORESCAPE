@@ -1,3 +1,4 @@
+import {moonFan,seaLace} from './surge.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
 import {vaneTip} from '../creatures/vanes.js';
@@ -68,6 +69,10 @@ export function flukes(m,p,s,chip){
     }
     if(chip)return;
     const base=skin(.25,1),x=base[0],h=base[1],z=base[2];
+    if(!p.form?.lair){
+      if(s.moon)return moonFan(m,p,x,h,z);
+      seaLace(m,p,skin);
+    }
     for(const d of sides){
       const pairs=[];
       for(let i=0;i<=8;i++){

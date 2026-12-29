@@ -1,3 +1,4 @@
+import {carriage} from '../forms/bearing.js';
 import {vaneTip} from './vanes.js';
 import {breast,birdHead,nape} from './birdForms.js';
 import {sides,bead,rigid,gold,gleam} from '../../preview-3d/models/figure.js';
@@ -64,8 +65,8 @@ function sunbird(m,fire){
       [.166*d,.037,.063,.009,indigo],[.177*d,.092,.011,.002,blue]],6);
     for(let j=0;j<3;j++){
       const x=d*(.022+j*.042);
-      m.curve([[x*.85,-.067,.183-.012*j,.018,bib],[x,-.141,.176-.018*j,.028,chin],
-        [x,-.226+.017*j,.136-.017*j,.003,bib]],7);
+      m.curve([[x*.85,-.067,.183-.012*j,.018,bib],[x,-.12,.163-.018*j,.029,chin],
+        [x,-.178+.016*j,.115-.015*j,.004,bib]],7);
     }
   }
   if(fire)for(let j=-2;j<=2;j++){
@@ -88,7 +89,7 @@ export function batikSunbird(m,p){
     },1,-.164-.216*hit);
     breast(m,fire?0xe83b1c:sun,0xffdc42,.169,.153,.31);
     for(const d of sides){
-      const angle=.581+.598*Math.sin(t*11+1.34*hit)-.209*hit;
+      const angle=(fire?.294:.63)+(fire?.681:.581)*Math.sin(t*(fire?13:11)+1.34*hit)-.209*hit;
       m.group(.126*d,.036,.004,.277*d,()=>{
         if(m.coarse)batik(m,d,fire);else rigid(m,'batik/wing/'+d+'/'+fire,q=>batik(q,d,fire));
       },1,-.196,angle*d);
@@ -96,7 +97,7 @@ export function batikSunbird(m,p){
       for(const j of sides)m.curve([[d*.101,-.219,.016,.013,dark],[d*(.105+j*.031),-.239,.076,.012,dark],
         [d*(.105+j*.046),-.293,.076,.008,indigo],[d*(.099+j*.046),-.282,.041,.002,dark]],6);
     }
-    m.group(0,.121,.202,.126*Math.sin(t*2.41),()=>{
+    m.group(0,.121,.202,.126*Math.sin(t*2.41)+(fire?.29:-.183)*(1-hit),()=>{
       if(m.coarse)sunbird(m,fire);else rigid(m,'batik/head/'+fire,q=>sunbird(q,fire));
     },1,.353*hit-.112);
   },1,-.083-.101*Number(p.windup)+.14*hit);
@@ -132,9 +133,10 @@ function coverts(m,d){
   }
 }
 export function koel(m,p){
+  const pose=carriage(p,{},false);
   const {t,step,hit}=p,h=.349+.014*Math.sin(t*4)+.023*Math.abs(step);
   for(const d of sides){
-    const lift=Math.max(0,d*step)*.076,z=step*d*.081;
+    const lift=Math.max(0,d*step)*.076+(d===pose.side?pose.lift:0),z=step*d*.081+lift;
     m.rod(.106*d,h-.079,0,.113*d,.046+lift,z,.028,lilac,7);
     for(let j=-1;j<=1;j++)m.curve([[d*.113,.044+lift,z-.021,.023,lilac],
       [d*.116+.039*j,.047+lift,z+.068,.025,0xad9fd1],
@@ -145,7 +147,7 @@ export function koel(m,p){
     const extent=Math.min(5,rays);
     for(let j=-extent;j<=extent;j++){
       vaneTip(m,[0,-.011,-.161],[j*.039,-.048,-.457],
-        [j*.061*fan,-.144*mane,-.819*mane+.039*Math.abs(j)],[.053,.012*j,0],
+        [j*(.061+pose.profile*.008)*fan,-.122+pose.train*.681,-.783*mane+.039*Math.abs(j)],[.053,.012*j,0],
         j%2?plum:velvet,lilac,[0,1,0]);
     }
     breast(m,velvet,plum,.197,.192,.351);
@@ -155,19 +157,19 @@ export function koel(m,p){
         m.curve([[0,y,z,.016,velvet],[d*.067,y-.037,z,.024,plum],
           [d*.141,y,.228,.017,lilac],[d*.167,y+.037,.131,.003,velvet]],7);
       }
-      m.group(d*.143,.023,.049,-.053*d,()=>{
+      m.group(d*.143,.023,.049,-(.053+pose.raise)*d,()=>{
         if(m.coarse)coverts(m,d);else rigid(m,'koel/coverts/'+d,q=>coverts(q,d));
-      },1,.081+.512*hit,d*(.06+.938*hit+.271*Number(p.windup)));
+      },1,.081+.512*hit,d*(.06+pose.raise+.938*hit+.271*Number(p.windup)));
     }
-    m.group(0,.193-hit*.086,.204+hit*.132,.089*Math.sin(t*3),()=>{
+    m.group(0,.193-hit*.086+pose.rise*.58,.204+hit*.132+pose.reach*.562,pose.turn+.089*Math.sin(t*3),()=>{
       if(p.form?.sections)nape(m,p,.143,velvet,lilac);
       if(m.coarse)crest(m);else rigid(m,'koel/crest',crest);
-      const angle=.342+.11*Math.sin(t*9)+.317*hit;
+      const angle=.217+.046*pose.profile+.108*Math.sin(t*9)+.317*hit;
       for(const d of sides)m.group(0,-.05+.027*d,.151,0,()=>{
         m.curve([[0,0,-.013,.067,0x71b236],[0,.008,.092,.047,0xbcde2d],
           [0,-.006,.163,.026,0xffee58],[0,-.032*d,.204,.002,gold]],9);
         if(d<0)m.ellipsoid(0,.048,.072,.042,.019,.092,0xe7495e,9,6);
       },1,-d*angle);
-    },1,-.066+.19*hit);
+    },1,-.066+pose.nod+.19*hit);
   },1,.093*hit);
 }

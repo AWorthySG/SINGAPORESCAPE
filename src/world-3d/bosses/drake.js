@@ -1,4 +1,5 @@
-import {riftMantle} from './rift.js';
+import {turnTail,spines} from './streamers.js';
+import {riftMantle,gardenBack,flare} from './rift.js';
 import {joint,bead,gem,badge,shade,flame,sides,brass,gold,cream,pink,ice} from './forms.js';
 import {tuft,snow,sculpture} from './finish.js';
 import {fin} from './fins.js';
@@ -14,7 +15,8 @@ import {plate} from '../creatures/contour.js';
 // The inner membrane stretches from the shoulder to the body. Each
 // outer panel spans two wing fingers and bows between their pointed tips.
 function membrane(m,p,d){
-  const lift=.132+.117*Math.sin(p.t*5.92)+.354*p.prep-.563*p.drive;
+  const kiln=p.form?.lair;
+  const lift=(kiln?.536:.132)+.117*Math.sin(p.t*5.92)+.354*p.prep-.563*p.drive;
   const hot=p.arm?0x782937:0xc22918,ember=p.arm?0xb75b4a:0xff9025;
   m.group(.157*d,.491,-.077,-.156*d,()=>{
     const wrist=[.329*d,.565,-.173];
@@ -26,6 +28,12 @@ function membrane(m,p,d){
       [.827*d,.416,-.388,.002,cream]],9);
     m.sweep([[...wrist,.043,brass],[.341*d,.643,-.188,.034,gold],
       [.431*d,.72,-.226,.001,cream]],8,true);
+    if(kiln){
+      fingers[1]=[.972,.114,-.443];
+      fingers[2]=[.814,-.217,-.534];
+      fingers[3]=[.572,-.198,-.53];
+      if(!p.arm)flare(m,d,wrist);
+    }
     const edge=fingers.map(([x,y,z],i)=>[x*d,y+Math.sin(6.21*p.t-.362*i)*.039,z]);
     const point=edge[0];
     const tendon=[[.537*d,.577,-.232],[.768*d,.511,-.321]];
@@ -59,7 +67,7 @@ function membrane(m,p,d){
     // Tension at the leading edge follows the wrist through a downstroke.
     vane(m,[[[0,-.052,0],[0,.014,0]],[edge.at(-1),[.127*d,.18,-.121]],
       [edge.at(-2),[.227*d,.455,-.174]],[chord(.015),wrist]],hot,ember,{camber:.022});
-  },.924,-.121,d*lift);
+  },kiln?1.037:.924,-.121,d*lift);
 }
 const gleaming=[0xffc339,0xfff49e,0xffcb47];
 
@@ -68,6 +76,7 @@ function plates(m,p,s,chip){
   const r=s.glass?.212:s.round?.246:.222;
   const h=s.glass?.152:s.round?.211:.202;
   const flank=trunk(m,c,s.pale,r,h,chip);
+  if(!chip&&!p.form?.lair)spines(m,p,s);
   if(chip)return;
   if(s.stone||s.jade||s.round||s.fire)mantleScales(m,{key:p.key},flank,c,k);
   for(let i=-2;i<=2;i++){
@@ -141,7 +150,9 @@ function lowDrake(m,p,s,head){
     [.349+.24*wag,.127,-.724,.077,c],[.527+.59*wag,.206,-.701-.61*swipe,.058,c],
     [.586+.891*wag,.309+.046*beat,-.612-.806*swipe,.046,c],[...tail,.031,c],
     [tail[0]-.041,tail[1]+.071,tail[2]+.037,.003,k]];
+  turnTail(p,path,tail,wag,swipe);
   m.curve(path,11);
+  if(p.form?.lair&&!p.arm)gardenBack(m,p,s,y,tail);
   for(let i=2;i<6;i++){
     const [x,h,a,r]=path[i];
     const hue=s.glass?0xec5699:s.round?0xa038a7:s.jade?0x198248:s.fire?0xf77a1c:0xc39545;

@@ -1,5 +1,9 @@
 // Species details follow local pose axes, including the animal's head or
 // shoulder when it dips to attack. Distant herds retain the main silhouettes.
+import {vane,vaneTip} from './vanes.js';
+import {undyed} from '../paint/palette.js';
+import {surface,finish} from '../../preview-3d/surfaces.js';
+import {moonSnack} from '../forms/moonHares.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {pearl,rose,gold,lock,sides} from './shapes.js';
 import {bead} from '../../preview-3d/models/figure.js';
@@ -7,17 +11,41 @@ import {blossom,leaf} from '../field/details.js';
 
 export function antlerOrnament(m,key,d,t){
   if(key==='ginger_grove_stag'){
-    leaf(m,.169*d,.27,-.03,d*1.371,.182,0x699e24,.741);
-    blossom(m,.166*d,.266,-.009,.098,0xf34945);
+    undyed(m,()=>{
+      m.curve([[.141*d,.221,-.034,.021,0x5e381d],[.231*d,.203,.041,.018,0x684429],
+        [.32*d,.179,.051,.012,0x4a7919],[.417*d,.16,.069,.002,0x94aa2f]],6);
+      for(let j=0;j<3;j++){
+        const x=(.174+.059*j)*d,y=.209-.014*j,z=.019+.011*j;
+        vaneTip(m,[x,y,z],[x+.139*d,y+.089-.073*j,z-.026],[x+d*(.24-.032*j),y+.206-.181*j,z-.169],
+          [d*(.047-.042*j),-.055,.018],j%2?0x456923:0x77a333,0x95bc2c);
+      }
+      blossom(m,.205*d,.207,.086,.126,0xef4137);
+      blossom(m,.334*d,.171,.089,.073,0xff9155);
+    });
   }else if(key==='celestial_qilin'){
     m.curve([[d*.143,.037,.162,.027,pearl],[d*.193,-.062,.275,.019],
       [d*.288,-.073,.35,.014],[d*.355,.042,.341,.009],[d*.305,.061,.29,.004]],7);
   }else if(key==='aurora_hart'){
-    for(let j=0;j<2;j++){
-      const x=(.337+.056*j)*d,y=.244-.048*j;
-      m.curve([[.196*d,.328,.036,.039,j?0xcf75e4:0x6bdda7],[x,y,.009,.047],
-        [x+.095*d,y-.072,.014,.021,j?0x5aa6eb:pearl],[x+.053*d,.066+.055*Math.sin(t*4),-.079,.004]],8);
-    }
+    surface(m,finish.cloth,()=>undyed(m,()=>{
+      for(let j=0;j<2;j++){
+        const folds=[];
+        for(let i=0;i<=14;i++){
+          const u=i/14,v=Math.sin(Math.PI*u),curl=4.924*u+j*.614;
+          const drift=Math.sin(3.37*t+d*.683-4*u)*u;
+          const x=d*(.235+.334*u+.146*Math.sin(curl)+.091*drift);
+          const y=.348-u*(.553-.193*j)+.088*Math.sin(curl+.346)+.036*drift;
+          const z=.012-.493*u+.102*Math.sin(5.437*u+j*1.9)+.131*drift;
+          const half=.009+.056*Math.pow(v,.63),a=u*4.03+j*.726;
+          const dx=d*half*Math.sin(a),dy=half*Math.cos(a),dz=.036*Math.sin(a+.418);
+          folds.push([[x-dx,y-dy,z-dz],[x+dx,y+dy,z+dz]]);
+        }
+        vane(m,folds,j?0x9d55cd:0x47c9c2,j?0xffbdf6:0xc6fefa,
+          {camber:.013,vein:j?0xe6a2ff:0x6bddec,band:.113});
+      }
+      m.curve([[.177*d,.312,.039,.021,0x47c2cc],[.251*d,.376,.059,.031,0x9894e6],
+        [.328*d,.427,.084,.019,0xbe90f6],[.376*d,.451,.079,.014,0xf6a3ff]],6);
+      bead(m,.286*d,.388,.087,.053,0xfbb7e3);
+    }));
   }
   if(key==='rainforest_brocket')m.curve([[d*.112,.133,0,.048,0x7e472f],[d*.116,.23,-.046,.032],
     [d*.098,.335,-.162,.004]],7);
@@ -76,14 +104,9 @@ export function groveHead(m,p,c){
 export function snack(m,p,h) {
   const {key,hit}=p;
   if(!/treeshrew|squirrel|lychee|mochi|jade_hare/.test(key))return;
-  const mochi=key==='dawn_mochi_hare';
-  m.group(0,mochi?h+.147:h-.058+.036*hit,mochi?.476+.119*hit:.304+.176*hit,0,()=>{
-    if(key==='jade_hare') {
-      m.lathe([[-.126,.121,.091,0x167359],[-.082,.14,.102,0x42b377],[.045,.166,.123,0x15785e],
-        [.069,.164,.122],[.071,.123,.088,0x77c550],[.013,.071,.046],[.013,0,0]],12);
-      m.rod(0,.027,0,.114,.167,0,.027,0x479343,7);
-    }else if(key==='dawn_mochi_hare')bead(m,0,0,0,.106,0xff92be);
-    else if(key==='lychee_glider'){
+  if(key==='dawn_mochi_hare'||key==='jade_hare')return moonSnack(m,p,h);
+  m.group(0,h-.058+.036*hit,.304+.176*hit,0,()=>{
+    if(key==='lychee_glider'){
       bead(m,0,.027,0,.106,0xe83548);
       leaf(m,0,.113,0,-1.173,.146,0x72ad2b,.251);
       if(!m.coarse)for(let i=0;i<9;i++)bead(m,.088*Math.sin(i*2.4),-.014+.036*(i%3),.058,.018,0xff5a48);
@@ -97,10 +120,33 @@ export function snack(m,p,h) {
         }
         return;
       }
-      m.ellipsoid(0,0,0,.106,.091,.092,nut?0xbe3432:0x97552e,10,6);
-      m.frustum(0,.052,0,.107,.078,.042,nut?0xffac3b:0x723723,8);
+      if(nut){
+        // The split pericarp frames red mace wrapped around a dark nut.
+        m.ellipsoid(0,0,.043,.091,.111,.083,0x62231a,12,8);
+        for(const d of sides){
+          m.group(d*.087,-.006,-.014,-.27*d,()=>{
+            m.lathe([[-.123,0,0,0xe88c3e],[-.084,.049,.077,0xf9b343],
+              [-.017,.058,.097,0xe5782d],[.061,.046,.081,0xffbb52],
+              [.11,.023,.033,0xffcf65],[.117,0,0,0xbf5c23]],11,true,true);
+          },1,.083,-.362*d);
+          for(let j=0;j<3;j++){
+            const x=(.012+.028*j)*d,z=.128-.009*j*j;
+            m.curve([[x*.84,-.088,.068,.009,0xa42114],[x,-.043,z-.012,.014,0xee3921],
+              [x+.014*d,.009,z,.009,0xff6044],[x,.06,z-.012,.012,0xf12d11],
+              [d*.013,.109,.046,.005,0x9b1717]],6);
+          }
+        }
+        leaf(m,-.043,.084,-.038,-1.461,.203,0x74a427,.447,.616);
+      }else{
+        m.lathe([[-.117,0,0,0x642818],[-.093,.041,.033,0x8b371d],[-.047,.088,.079,0xbd5929],
+          [.036,.094,.089,0xd88239],[.048,.113,.101,0x66321a],[.075,.096,.089,0x8e461f],
+          [.089,.042,.037,0x643727],[.096,0,0,0x683519]],12,true,true);
+        if(!m.coarse)for(let j=0;j<14;j++){
+          const a=.4488*j;
+          m.ellipsoid(.097*Math.sin(a),.057,.091*Math.cos(a),.014,.017,.014,0x8e5029,7,4);
+        }
+      }
       m.rod(0,.076,0,-.021,.138,0,.014,0x643727,6);
-      if(nut)for(const d of sides)m.ellipsoid(.063*d,-.017,.037,.062,.093,.069,0xd68845,9,6);
     }
   },1,.13);
 }

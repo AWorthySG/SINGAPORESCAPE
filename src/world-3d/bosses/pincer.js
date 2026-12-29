@@ -1,3 +1,4 @@
+import {tidePosture,intertidalClip} from './tideclaws.js';
 import {sheet} from '../../preview-3d/modelling.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {joint,shade,bead,cream,gleam,gold,brass,ice,dark,teal,gem} from './forms.js';
@@ -133,16 +134,17 @@ export function pincer(m,p,s,d,y) {
   // Stagger near/far claw impacts. A disabled side draws back without
   // reducing the reach of the unaffected pincer.
   const hit=Math.max(0,1-Math.abs(p.swing-(positive?.606:.487))*4.589);
-  const [span,raise,across,pitch,roll,aperture,scale,bend]=cast[p.key];
+  const tidal=p.form?.lair&&tidePosture[p.key];
+  const [span,raise,across,pitch,roll,aperture,scale,bend]=tidal||cast[p.key];
   const low=s.hot&&!positive,small=s.coral&&!positive;
   const reach=(broken?.297:1)*(positive&&s.hot?.017:hit);
   const ready=1-reach;
   const lift=.043*d*p.beat*(s.admiral?.448:1);
   const extension=positive&&s.admiral?.077:0;
-  const x=((low?.401:span)-reach*.171-.039*p.prep)*d;
-  const guard=low?-.063:small?.023:raise;
+  const x=((low?(tidal?.506:.401):span)-reach*.171-.039*p.prep)*d;
+  const guard=low?(tidal?.076:-.063):small?.023:raise;
   const h=y+guard*ready+lift+.144*p.prep+.016*reach-(broken?.057:0);
-  const z=(low?.483:across)+.337*reach-.087*p.prep+extension;
+  const z=(low?(tidal?.303:.483):across)+.337*reach-.087*p.prep+extension;
   const elbow=[bend*d,h-.137,.061+.179*reach];
   const tone=s.queen?glaze:s.mud?shade(c,.717):c;
   const inner=shade(tone,.618),shoulder=[d*.264,y-.061,.075];
@@ -158,6 +160,10 @@ export function pincer(m,p,s,d,y) {
   m.group(x,h,z,-d*(.174+.112*reach),()=>{
     const draw=chip=>{
       if(s.admiral){cannon(m,chip,reach);return;}
+      if(tidal&&!(s.hot&&positive)){
+        const open=aperture*(.036+.964*ready)+.026*p.beat*d;
+        return intertidalClip(m,p,s,d,c,chip,open);
+      }
       sculpture(m,p.key+'/pincer/'+c+'/'+d+'/'+chip,q=>grip(q,s,d,s.shear?0xfa9838:c,chip));
       const snap=chip?.146:s.pearls?.314:aperture*(.074+.926*ready)+.043*p.beat*d;
       const hooked=!s.shear&&!s.queen&&!s.mud;
@@ -174,6 +180,6 @@ export function pincer(m,p,s,d,y) {
     };
     if(s.twin||d<0)joint(m,p,asset,0,.081,0,.163,draw);
     else draw(broken);
-  },ratio,(low?.681:pitch)*ready+1.362*reach-p.prep*.289,
-    d*((low?1.24:roll)*ready+.181*reach)+.096*p.beat);
+  },ratio,(low?(tidal?.438:.681):pitch)*ready+1.362*reach-p.prep*.289,
+    d*((low?(tidal?.496:1.24):roll)*ready+.181*reach)+.096*p.beat);
 }

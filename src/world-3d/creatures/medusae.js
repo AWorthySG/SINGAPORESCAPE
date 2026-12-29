@@ -39,7 +39,17 @@ const profiles={
 };
 const plain=[.312,8,.097,1,7,.87,1.01],ice=0xc4faff,violet=0x8155d9;
 const glow=[0x0c3ca9,0x3fbbe7,0x72f4ff,0x1d77e8,0x5240af,0xa084fb,0x514bd0];
-function bell(m,n,at,k){
+// Box jellies carry four pedalia. In the coastal population the four
+// corners are thicker, with a folded lappet over the root of each arm.
+const bells={
+  // flare of the rim, depth of the groove, radius of the dome, tilt, current
+  young:[.117,.025,1.09,.071,-.31],wild:[.097,.037,.817,-.254,.057],
+  feral:[.148,.071,.942,.212,.138],elder:[.204,.089,1.173,-.128,-.228],
+  dire:[.127,.067,.814,.327,-.236],mythic:[.214,.024,.936,-.318,.19],
+  primordial:[.182,.046,.783,.138,-.127],eternal:[.087,.082,.751,-.133,.307],
+  celestial:[.181,.039,1.219,.215,.296],divine:[.159,.088,1.104,-.204,-.233]
+};
+function bell(m,n,at,k,wide,drop,field){
   const stations=[0,.17,.316,.487,.66,.841,1];
   const per=m.coarse===2?3:m.coarse?4:7;
   const paints=glow.map(c=>m.paint?.(c)?.mid??c),light=m.paint?.(ice)?.mid??ice;
@@ -64,7 +74,9 @@ function bell(m,n,at,k){
       const f=l/count,az=(j+f)*tau/n;
       const [x,y,z]=at(1,az);
       const u=Math.sin(f*Math.PI);
-      lobe.push([[x*.994,y+.014,z*.994],[x*(1.041+.059*u),y-.027-.048*u,z*(1.041+.059*u)]]);
+      const flare=1.021+wide*u**(field?.68:1.37);
+      const depth=drop*(1+(j%2&&field?.894:0));
+      lobe.push([[x*.994,y+.014,z*.994],[x*flare,y-.027-depth*u,z*flare]]);
     }
     const skin=vane(m,lobe,0x6396ff,ice,{camber:.013,vein:k,axis:[Math.sin(a+Math.PI/n),0,Math.cos(a+Math.PI/n)]});
     if(m.coarse===2)continue;
@@ -80,55 +92,94 @@ function bell(m,n,at,k){
     m.sweep(stations.slice(1).map((v,i)=>[...at(v,a,.004),i===5?.005:.008,i<3?k:ice]),5,true);
   }
 }
-export function boxMedusa(m,p,skirt,c,k,f){
+export function boxMedusa(m,p,skirt,c,k,f,altitude){
   const {t,hit}=p;
   const {stage,habitat,fan=1,reach=1}=p.form||{};
   const [height,n,flare,ruffle,whips,curl,train]=profiles[stage]||plain;
-  const r=skirt*(1.03+.018*f);
-  const canopy=height*(1+.087*f),y0=-.034;
-  const at=(v,a,lift=0)=>{
-    const b=1.54*v,c=Math.cos(b),u=Math.sin(b),wave=Math.cos(a*n)*u*u;
-    const radius=r*u*(1+flare*.334*wave+.087*Math.cos(4*a))+lift*u;
-    return [Math.sin(a)*radius,y0+canopy*c+.019*wave+c*lift,Math.cos(a)*radius];
-  };
-  bell(m,n,at,k);
-  m.lathe([[-.121,0,0,ice],[-.117,r*.282,r*.282,0xbe98fe],[-.093,r*.657,r*.657,violet],
-    [-.077,r*.837,r*.837,c],[.041,r*.75,r*.75,0x58459f],[.053,0,0]],18,true,true);
+  const [wide,drop,round,tilt,drift]=bells[stage]||[.099,.056,1,-.051,-.114];
+  const field=!!habitat;
+  const offset=(p.form?.rank||0)*1.97+(field?3.124:0);
+  // Resolve the floor in the tilted bell's coordinates. When the crown
+  // rolls, the downhill whips curl sideways sooner than the uphill ones.
+  const pitch=tilt*.303*(1-hit),roll=tilt*(field?-1:1)*(1-hit);
+  const horizontal=Math.cos(pitch)*Math.sin(roll),along=Math.sin(pitch);
+  const vertical=Math.cos(pitch)*Math.cos(roll);
+  m.group(0,0,0,0,()=>{
+    const r=skirt*(1.03+.018*f)*(field?1.057-.271*tilt:.934+.197*tilt);
+    const canopy=height*(1+.087*f)*(field?.855+.237*round-tilt*.51:1);
+    const y0=-.034;
+    const at=(v,a,lift=0)=>{
+      const b=1.54*v,c=Math.cos(b),u=Math.sin(b),wave=Math.cos(a*n)*u*u;
+      const facets=(field?.126:.049)*Math.cos(4*a)*u;
+      const waist=field?1-.127*Math.sin(2.81*v)**2:1;
+      const radius=r*u**(round+(field?.176:0))*(1+flare*.473*wave+facets)*waist+lift*u;
+      return [Math.sin(a)*radius,y0+canopy*c+drop*.474*wave+c*lift,Math.cos(a)*radius];
+    };
+    bell(m,n,at,k,wide,drop,field);
+    if(field||stage==='primordial'||stage==='celestial'){
+      for(let j=0;j<4;j++){
+        const a=tau*j/4,rows=[];
+        const s=Math.sin(a),u=Math.cos(a);
+        const long=stage==='primordial'||stage==='eternal';
+        for(let i=0;i<=9;i++){
+          const t=i/9;
+          const [x,y,z]=at(.537+.456*t,a,-.008);
+          const w=.061*Math.sin(t*Math.PI)**.633;
+          const f=wide*1.38*t;
+          const h=(long?.22:.116)*t*t;
+          rows.push(sides.map(d=>[x+f*s+d*w*u,y-h,z+f*u-d*w*s]));
+        }
+        const ridge=vane(m,rows,0x644fcb,ice,{camber:.036,vein:k,axis:[s,0,u]});
+        m.sweep(rows.map((_,i)=>[...ridge(i/9,.518,.006),.015-.011*i/9,ice]),5,true);
+      }
+    }
+    m.lathe([[-.121,0,0,ice],[-.117,r*.282,r*.282,0xbe98fe],[-.093,r*.657,r*.657,violet],
+      [-.077,r*.837,r*.837,c],[.041,r*.75,r*.75,0x58459f],[.053,0,0]],18,true,true);
 
-  // Ribbons are frilled along opposed edges with a wider, soft base.
-  const oral=habitat==='pale'?5:habitat==='russet'?3:4;
-  for(let j=0;j<oral;j++){
-    const a=tau*j/oral+.341,s=Math.sin(a),u=Math.cos(a);
-    const l=(.374+.072*(j%2))*train;
-    const rows=[],mid=[];
-    const steps=m.coarse?8:19;
-    for(let b=0;b<=steps;b++){
-      const v=b/steps,phase=4.173*t+a-6.698*v;
-      const w=.054*ruffle*Math.pow(1-v,.58)+.003;
-      const x=.107*s+v*(.116*Math.cos(phase)-.114),y=-.09-v*l;
-      const z=.093*u+v*(.075*Math.sin(phase)+hit*.421);
-      const crimp=.018*Math.cos(phase*4.113)*(1-v*.831),theta=a+v*5.7;
-      mid.push([x,y,z,w*.561,b===steps?ice:violet]);
-      rows.push(sides.map(d=>[x+d*w*Math.cos(theta),y+d*crimp,z+d*w*Math.sin(theta)]));
+    // Ribbons are frilled along opposed edges with a wider, soft base.
+    const oral=habitat==='pale'?5:habitat==='russet'?3:4;
+    for(let j=0;j<oral;j++){
+      const a=tau*j/oral+.341,s=Math.sin(a),u=Math.cos(a);
+      const l=(.374+.072*(j%2))*train;
+      const rows=[],mid=[];
+      const steps=m.coarse?8:19;
+      for(let b=0;b<=steps;b++){
+        const v=b/steps,phase=4.173*t+a-6.698*v+offset;
+        const w=.054*ruffle*Math.pow(1-v,.58)+.003;
+        const x=.107*s+v*(.101*Math.cos(phase)+drift*.831),y=-.09-v*l;
+        const z=.093*u+v*(.075*Math.sin(phase)+hit*.421);
+        const crimp=.018*Math.cos(phase*4.113)*(1-v*.831),theta=a+v*5.7;
+        mid.push([x,y,z,w*.561,b===steps?ice:violet]);
+        rows.push(sides.map(d=>[x+d*w*Math.cos(theta),y+d*crimp,z+d*w*Math.sin(theta)]));
+      }
+      vane(m,rows,0xde8eff,0xc6e8ff,{vein:0xffdbf0,axis:[s,0,u]});
+      m.sweep(mid,6,true);
     }
-    vane(m,rows,0xde8eff,0xc6e8ff,{vein:0xffdbf0,axis:[s,0,u]});
-    m.sweep(mid,6,true);
-  }
-  const count=whips+(habitat==='dusky'?3:0);
-  for(let j=0;j<count;j++){
-    const a=tau*(j+.46)/count,sign=Math.sin(a);
-    const z0=.227*Math.cos(a),x0=.221*sign;
-    const l=(.405+.192*(j%3)*.5+.046*Math.sin(j*1.166))*train;
-    const rows=[],steps=m.coarse?8:21;
-    for(let b=0;b<=steps;b++){
-      const v=b/steps,q=4.1*t+1.18*a-v*8.364;
-      const trail=v*Math.cos(q)*.112;
-      const x=x0+v*(x0*fan*.264-.151)+trail+sign*.086*curl*Math.sin(v*3);
-      const z=z0+.118*v*Math.sin(q+.59)+.426*hit*v;
-      const y=-.063-v*l*(.89+.11*reach)+curl*.08*v*v*Math.sin(q-.61);
-      rows.push([x,y,z,.002+(.019+.006*(j%2))*(1-v**1.83),v>.91?ice:v>.74?k:j%2?c:0x634cd3]);
+    const count=whips+(habitat==='dusky'?3:0);
+    for(let j=0;j<count;j++){
+      const a=tau*(j+.46)/count+offset*.637,sign=Math.sin(a);
+      const z0=r*.648*Math.cos(a),x0=r*.642*sign;
+      const l=(.381+.179*(j%3)*.5+.042*Math.sin(j*1.166))*train*
+        (field?(j%2?.757:1.139):.984);
+      const rows=[],steps=m.coarse?8:21;
+      for(let b=0;b<=steps;b++){
+        const v=b/steps,q=4.1*t+1.18*a-v*(field?5.562:8.364)+offset;
+        const trail=v*Math.cos(q)*.112;
+        const x=x0+v*(x0*fan*(field?.548:.219)+drift)+trail+sign*.086*curl*Math.sin(v*3);
+        const z=z0+.118*v*Math.sin(q+.59)+.426*hit*v;
+        const fall=.063+v*l*(.89+.11*reach)-curl*.08*v*v*Math.sin(q-.61);
+        const clearance=(altitude-.079+horizontal*x-along*z)/vertical;
+        const tip=Math.max(0,fall-clearance+.098);
+        const y=-fall+tip*tip/(tip+.098);
+        rows.push([x+tip*drift,y,z+tip*.372,.002+(.019+.006*(j%2))*(1-v**1.83),v>.91?ice:v>.74?k:j%2?c:0x634cd3]);
+      }
+      m.sweep(rows,7,true);
+      if(field&&j%3===0){
+        const a=rows[steps-2],b=rows[steps];
+        m.sweep([[...a.slice(0,3),.009,c],[...rows[steps-1].slice(0,3),.027,k],
+          [...b.slice(0,3),.016,ice],[b[0],b[1]-.027,b[2],.002,ice]],7,true);
+      }
+      if(!m.coarse&&j%2===0)m.sweep(rows.map(([x,y,z,r])=>[x-.353*r,y,z+.881*r,r*.182,ice]),4);
     }
-    m.sweep(rows,7,true);
-    if(!m.coarse&&j%2===0)m.sweep(rows.map(([x,y,z,r])=>[x-.353*r,y,z+.881*r,r*.182,ice]),4);
-  }
+  },1,pitch,roll);
 }

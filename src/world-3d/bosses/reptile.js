@@ -1,3 +1,5 @@
+import {grove,votive} from './riverbank.js';
+import {frill,spinal} from './mudflat.js';
 import {contour,plate} from '../creatures/contour.js';
 import {skull,lowerJaw} from '../creatures/saurian.js';
 import {toadFace} from '../creatures/amphibian.js';
@@ -25,7 +27,9 @@ function back(m,p,white,chip){
     for(let i=0;i<2;i++)plate(m,hide,z,d*(.309+i*.591),length,.346,
       white?shade(c,j%2?.878:.95):j%3===1?honey:reed,i?.033:.057);
   }
-  if(white) {
+  if(white&&!p.form?.lair){
+    if(!chip)grove(m);
+  }else if(white) {
     for(let i=-2;i<=2;i++){
       if(chip&&i>0)continue;
       m.group(0,.207-.016*i*i,.121*i-.034,0,()=>{
@@ -66,9 +70,11 @@ function tail(m,p,white,chip,y) {
   const lash=p.drive*(chip?.49:1);
   for(let i=0;i<n;i++){
     const u=i/9,a=(white?1.87:2.863)*u;
-    const x=-.387-.111*Math.sin(a+.39)+.461*u*u;
+    const x=p.form?.lair?(white?-.391-.212*Math.sin(a)+.679*u*u:
+      -.39-.242*Math.sin(a+.24)+.106*u):white?-.387-.193*Math.sin(a+.39)+.292*u*u:
+        -.345-.314*Math.sin(a-.016)+.208*u*u;
     const z=-.429+.136*u+.254*lash+.046*p.beat*u;
-    const h=.382+.329*Math.sin(a*.837)+.064*u-.149*u*lash;
+    const h=.382+(p.form?.lair?(white?.266:.441):white?.177:.438)*Math.sin(a*.837)+.064*u-.149*u*lash;
     const r=.096-.09*u;
     rows.push([x,h,z,r,white||i%2?c:edge]);
     if(!m.coarse&&i%2===0&&!white)m.ellipsoid(x+r*.054,h,z+r*.841,r*.316,r*.156,r*.17,gleam,6,4);
@@ -86,7 +92,8 @@ function mask(m,p,white){
   }
   if(white)m.group(0,-.118,0,0,()=>{
     m.frustum(0,.192,-.021,.081,.082,.045,brass,10);
-    m.curve([[0,.211,-.021,.06,gold],[.024,.259,-.011,.057,yolk],[-.016,.312,-.038,.031,gold],
+    if(!p.form?.lair)votive(m);
+    else m.curve([[0,.211,-.021,.06,gold],[.024,.259,-.011,.057,yolk],[-.016,.312,-.038,.031,gold],
       [.006,.363,-.071,.008,gleam]],9);
     m.frustum(0,.21,-.021,.089,.087,.014,gleam,11);
   },.931);
@@ -96,7 +103,18 @@ export function monitor(m,p){
   const y=.294+.041*Math.abs(p.step)-.067*p.prep+.016*p.beat;
   joint(m,p,2,-.438,.499,-.316+.24*p.drive,.131,hurt=>tail(m,p,white,hurt,y));
   m.group(0,y,.064*p.drive,0,()=>{
-    joint(m,p,0,.184,.144,-.131,.181,hurt=>sculpture(m,p.key+'/ridge/'+p.c+'/'+hurt,q=>back(q,p,white,hurt)));
+    if(p.form?.lair&&!p.arm)spinal(m,p,white);
+    else if(!white&&!p.arm){
+      for(const d of sides)for(let i=0;i<5;i++){
+        const x=(.121+i*.011)*d,z=.121-i*.118;
+        const length=.214-.014*i;
+        leaf(m,x,.173,z,d*(.865+.208*i),length+.112,0x43a046,.442);
+        m.curve([[x,.102,z,.036,reed],[x*1.349,.237,z-.069,.029,0x2c782b],
+          [x*1.541,.24,z-.126,.016,reed]],6);
+        if(i%2)rosette(m,x*1.563,.261,z-.116,.129,honey,5);
+      }
+    }
+    joint(m,p,0,.184,.144,-.131,.181,hurt=>sculpture(m,(p.form?.id||p.key)+'/ridge/'+p.c+'/'+hurt,q=>back(q,p,white,hurt)));
   });
   for(const d of sides)for(const k of sides) {
     const foot=p.step*d*k;
@@ -119,10 +137,11 @@ export function monitor(m,p){
   }
   const pitch=white?-.068:-.059,h=y+.107+.067*p.prep;
   m.group(.033*p.step,h,.361+.21*p.drive,-.039*p.step,()=>{
+    if(p.form?.lair&&!p.arm)frill(m,p,white);
     sculpture(m,(p.form?.id??p.key)+'/head/'+p.c,q=>mask(q,p,white));
     joint(m,p,1,0,-.043,white?.391:.271,.104,broken=>{
       const fork=white?0:.127+.083*Math.sin(9*p.t)+.264*p.drive;
-      lowerJaw(m,white?'crocodile':'monitor',p.c,white?cream:flax,p.drive,{fork,broken});
+      lowerJaw(m,white?'crocodile':'monitor',p.c,white?cream:flax,p.drive,{fork,broken,levelTongue:!white});
     });
-  },white?1.284:1.347,pitch-.134*p.prep+.077*p.drive);
+  },white?1.284:1.347,pitch-.134*p.prep+(white?.077:-.029)*p.drive);
 }

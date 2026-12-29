@@ -1,6 +1,5 @@
-import {vaneTip} from './vanes.js';
-import { bead, badge, loop } from '../../preview-3d/models/figure.js';
-import { shade, dark, pearl, gold, sides } from './shapes.js';
+import { bead, loop } from '../../preview-3d/models/figure.js';
+import { shade, pearl, gold, sides } from './shapes.js';
 
 function cone(m,x,y,z) {
   m.block(x,y,z,.19,.039,.187,0x524651,.018);
@@ -42,7 +41,7 @@ export function stoneDetail(m,p,c) {
         loop(m,d*.319,.124,.142,.079,.084,.018,k,9);
         bead(m,d*.319,.124,.145,.044,0x53445f);
         for(let j=0;j<3;j++){
-          bead(m,d*.203,.13+j*.12,.271,.017,k);
+          if(!rust)bead(m,d*.203,.13+j*.12,.271,.017,k);
           m.rod(d*.414,.163,.087-j*.066,d*.42,.193,-.11-j*.066,.012,k,6);
         }
         if(rust) m.group(.317*d,.204,.038,0,()=>{
@@ -51,40 +50,5 @@ export function stoneDetail(m,p,c) {
         },1,.306,d*.817);
       }
     }
-  }
-}
-export function guardDetail(m,p,c) {
-  const {key,t}=p;
-  if(key==='cursed_pirate'||key==='bronze_warrior'){
-    for(let j=-1;j<=1;j++)m.curve([[0,.558,0,.054,gold],[-.076,.797-.05*j,.047*j,.061,0xee4126],
-      [-.271,.833,.054*j,.051,0x9c1f35],[-.412,.711+.052*j+.036*Math.sin(t*4),-.096,.003]],8);
-  }
-  if(key==='drowned_sailor'||key==='cursed_pirate'){
-    for(const d of sides) {
-      m.curve([[d*.161,.39,.133,.041,0x693621],[d*.217,.276,.18,.066],
-        [d*.27,.183,.21,.036,key==='drowned_sailor'?0x6c8d32:0x854823],[d*.193,.084,.156,.004]],7);
-      for(let i=0;i<3;i++)m.rod(d*.179,-.048+.067*i,.135,d*.037,.007+.045*i,.173,.014,0xd8a152,6);
-    }
-    if(key==='drowned_sailor')badge(m,.23,.421,.269,.084,0xef7344,5);
-  }
-  if(/mortar|bronze|majapahit|temasek/.test(key))for(const d of sides){
-    for(let j=0;j<4;j++) {
-      const k=j%2?gold:shade(c,.731);
-      m.group(d*.231,.121-j*.036,.022,0,()=>{
-        m.lathe([[-.054,0,0,c],[-.047,.111,.144,k],[-.032,.102,.149,k],
-          [.016,.088,.112,c],[.069,0,0,c]],10,true,true);
-      },1,-.121,.37*d);
-      vaneTip(m,[.16*d,.531-j*.041,.071],[.22*d,.512-j*.038,.073],
-        [.297*d,.511-j*.084,-.036],[.014*d,.046,.06],k,c,[d,0,0]);
-    }
-    m.curve([[.141*d,.492,.209,.022,0xac652d],[.194*d,.61,.163,.047,gold],
-      [.311*d,.681,.107,.006]],7);
-    bead(m,.112*d,.128,.217,.029,0xd94527);
-  }
-  if(key==='scarecrow'){
-    for(let j=0;j<16;j++)m.group(0,.518,.024,j*.393,()=>{
-      m.rod(0,0,.203,0,-.066,.441,.018,j%2?0xe39932:0xffdb7c,5);
-    });
-
   }
 }

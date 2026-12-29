@@ -1,4 +1,5 @@
-import {ribbons} from '../forms/haunts.js';
+import {rainLeaf,lotusReeds} from '../forms/bog.js';
+import {bogGrowth} from '../forms/haunts.js';
 import {bead,rigid,sides,tau} from '../../preview-3d/models/figure.js';
 import {streamer} from './vapours.js';
 import {blossom} from '../field/details.js';
@@ -69,10 +70,11 @@ function fringe(m,d,t){
 }
 export function blackwater(m,p){
   const {hit,step,t}=p;
+  const bloom=p.form?.id==='wildform_elder_blackwater_ghoul';
+  const rain=p.form?.id==='wildform_ancient_blackwater_ghoul';
   const bend=p.windup?.059:0,anchor=.377+.024*Math.abs(step)+.017*Math.sin(3*t)-bend;
   const h=anchor+.204-bend*.221+hit*.072;
   const reach=.063+hit*.204;
-  m.group(0,h,reach,0,()=>ribbons(m,p,jade,hair));
   for(const d of sides){
     const z=d*step*.126,y=.058+Math.max(0,d*step)*.071;
     m.curve([[.119*d,anchor,-.109,.072,jade],[.166*d,.221,.056+z,.076,jade],
@@ -84,6 +86,8 @@ export function blackwater(m,p){
     [0,h+.066,reach-.103,.149,jade],[0,h+.09,reach+.096,.063,jade]],11);
   m.group(0,anchor,-.109,0,()=>m.coarse?sarong(m):rigid(m,'blackwater/wrap',sarong),1,.081,.049*step);
   m.group(0,h+.128,reach+.061,-.096,()=>{
+    if(bloom)lotusReeds(m,p,hair);
+    else bogGrowth(m,p,hair);
     for(const d of sides){
       fringe(m,d,t);
       streamer(m,p,[[d*.086,.19,.018,.057],[d*.194,.125,.017,.066],
@@ -93,12 +97,29 @@ export function blackwater(m,p){
     if(m.coarse)snarl(m);else rigid(m,'blackwater/snarl',snarl);
   },1,.117-.209*hit,.053*step);
   for(const d of sides){
-    const u=Math.sin(t*3+d)*.037,handY=h-.252+hit*.163+u;
+    const hold=rain&&d<0;
+    const u=Math.sin(t*3+d)*.037;
+    const handY=h-.252+hit*.163+u+(hold?.251-.084*hit:bloom&&d>0?.139:0);
     const z=reach+.297+hit*.159+d*.031;
+    if(hold)rainLeaf(m,p,d*.273,handY,z+.054);
     m.curve([[d*.121,h+.006,reach-.118,.051,jade],[d*.214,h+.013,reach-.058,.074,mint],
-      [d*.267,h-.192+hit*.09,reach+.042,.054,jade],[d*.265,handY+.066,z-.157,.057,jade],
+      [d*.267,h-.192+hit*.09+(hold?.119:0),reach+.042,.054,jade],[d*.265,handY+.066,z-.157,.057,jade],
       [d*.273,handY,z,.038,mint]],8);
     if(!m.coarse)for(let j=0;j<3;j++)bead(m,(.274+j*.011)*d,h-.014-j*.044+hit*.036,reach-.041+.026*j,.014,spot);
+    if(hold){
+      // Wrap three fingers and an opposing thumb around the stalk.
+      const x=.273*d;
+      m.ellipsoid(x,handY,z,.069,.078,.064,jade,10,6);
+      for(let j=-1;j<=1;j++){
+        const y=handY+.042*j;
+        m.curve([[x-.043,y,z,.024,jade],[x-.052,y,z+.047,.024,mint],
+          [x-.024,y-.005,z+.088,.022,jade],[x+.021,y-.009,z+.091,.02,spot],
+          [x+.039,y-.011,z+.066,.009,hair]],7);
+      }
+      m.curve([[x+.053,handY+.022,z,.029,spot],[x+.069,handY+.044,z+.052,.026,jade],
+        [x+.011,handY+.064,z+.083,.014,mint]],7);
+      continue;
+    }
     m.ellipsoid(.278*d,handY,z,.077,.044,.069,jade,9,5);
     for(let j=-1;j<=1;j++){
       const x=.277*d+.045*j;

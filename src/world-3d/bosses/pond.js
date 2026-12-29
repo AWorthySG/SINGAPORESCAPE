@@ -1,3 +1,6 @@
+import {undyed} from '../paint/palette.js';
+import {carriages} from './backwater.js';
+import {fen} from './mudflat.js';
 import {contour,plate,rosette} from '../creatures/contour.js';
 import {vaneTip,vane} from '../creatures/vanes.js';
 import {toadBack,toadFace,throatSac,toes,foldedLeg} from '../creatures/amphibian.js';
@@ -51,13 +54,19 @@ function pad(m,d){
     }
   },1,.293,-d*.358);
 }
-function tadpole(m,d,x,z,r){
-  m.group(x,.05,z,.328*d,()=>{
-    m.curve([[0,0,0,.05,moss],[.043*d,.006,-.041,.031,lichen],[.061*d,.041,-.096,.014,moss],
-      [.119*d,.066,-.121,.001,light]],7);
+function tadpole(m,d,x,z,r,t){
+  const stroke=Math.sin(t*7.79+d*2.047+z*26);
+  m.group(x+.023*stroke,.067+.01*stroke,z,.328*d+.146*stroke,()=>{
+    undyed(m,()=>{
+      m.ellipsoid(0,-.054,-.018,.102,.016,.143,0x428f9d,12,5);
+      m.curve([[-.068*d,-.047,-.119,.003,0x348bb1],[0,-.042,-.094,.008,0xaff1e1],
+        [.074*d,-.048,-.133,.003,0x5fc6cd]],5);
+    });
+    m.curve([[0,0,0,.05,moss],[.043*d,.006,-.041,.031,lichen],[(.056+.047*stroke)*d,.041,-.096,.022,moss],
+      [(.086+.109*stroke)*d,.066,-.183,.001,light]],7);
     m.ellipsoid(0,0,.016,.062,.053,.062,0xb7c735,9,6);
     m.ellipsoid(0,-.005,.024,.062,.045,.066,cream,9,6);
-    for(const j of sides)gaze(m,.027*j,.014,.083,.011,0);
+    for(const j of sides)gaze(m,.028*j,.017,.081,.016,0);
     blush(m,-.032,-.003,.078,.014,.463);
   },r);
 }
@@ -166,6 +175,10 @@ export function frog(m,p){
           }else rosette(m,skin,z,d*(.941+.316*(j%2)),.041,.226,s.jade?0x158769:lichen,s.drum?light:p.k);
         }
       },s.quarry?1.154:s.pond?1.103:1.061);
+      if(p.form?.lair&&!chip)fen(m,p,base,s.quarry);
+      else if(!chip){
+        m.group(0,base,0,0,()=>sculpture(m,p.key+'/saddle',q=>carriages(q,p,s)));
+      }
       if(s.quarry&&!chip)for(const d of sides){
         for(let j=0;j<4;j++){
           const x=d*(.311+.05*Math.sin(j)),z=-.249+.148*j;
@@ -249,7 +262,7 @@ export function frog(m,p){
     }
   });
   if(s.pond)for(const d of sides){
-    tadpole(m,d,d*.343,.248,.993);
-    tadpole(m,d,d*.442,.117,.779);
+    tadpole(m,d,d*.374,.311,1.06,p.t);
+    tadpole(m,d,d*.483,.161,.809,p.t);
   }
 }

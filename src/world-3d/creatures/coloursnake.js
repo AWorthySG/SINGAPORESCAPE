@@ -9,7 +9,7 @@ const snakes={
   cloudscale_viper:    [.143,.733,8.73,.841,.166,'viper'],
   shore_pit_viper:     [.132,.679,9.32,.889,.129,'viper'],
   spitting_cobra:      [.099,.959,8.56,.823,.134,'cobra'],
-  cinnamon_kukri:      [.108,.711,9.09,.862,.148,'kukri'],
+  cinnamon_kukri:      [.087,.756,9.72,.742,.202,'kukri'],
   sunlit_bronzeback:   [.077,.893,7.04,.654,.164,'bronzeback'],
   paradise_tree_snake: [.079,.829,7.53,.821,.196,'paradise'],
   banded_krait:        [.097,.769,8.25,.852,.161,'krait'],
@@ -43,8 +43,15 @@ export function snakeCoat(key,c,k,belly){
 export function ready(p){
   const [mass,height,turn,depth,bend,kind]=snakes[p.key]||snakes.shore_pit_viper;
   const {mane=1,reach=1,fan=1}=p.form||{};
-  return {r:mass*(.81+.19*mane),height:height*(.75+.25*reach),
-    turn:turn+.401*(fan-1),depth,bend:bend*fan,kind};
+  // Wind each shoreline variety around the hind third. Keep the end of
+  // the spiral fixed where the neck takes off for the strike.
+  const field=p.form?.habitat,adder=p.key==='shore_pit_viper',rings=p.key==='banded_krait';
+  const [girth,up,loops,spread,neck]=field&&adder?
+    (field==='russet'?[.863,.217,-1.16,.769,1.124]:field==='dusky'?[1.049,.03,.369,.877,1.339]:[.938,.087,-.41,1,1.078]):
+    field&&rings?(field==='russet'?[1.137,-.132,1.145,1.061,.814]:
+      field==='dusky'?[.891,.142,.92,.821,1.214]:[.909,.071,-.7,.92,.97]):[1,0,0,1,1];
+  return {r:mass*girth*(.81+.19*mane),height:height*(.75+.25*reach)+up,
+    turn:turn+loops+.401*(fan-1),depth:depth*spread,bend:bend*fan*neck,kind};
 }
 
 export function superciliary(m,p,c,k,sharp){

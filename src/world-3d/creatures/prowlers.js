@@ -1,3 +1,6 @@
+import {woodlandBrush} from '../forms/brushTails.js';
+import {embers,talisman,sideburns} from '../forms/bajang.js';
+import {mane,clouds,constellation} from '../forms/felids.js';
 import {bearing,catTail} from './felines.js';
 import {guardHair} from '../forms/coat.js';
 import {contour,marking,rosette} from './contour.js';
@@ -34,11 +37,12 @@ export function flankMarks(m,skin,c,ink,stripes,spots){
 }
 
 function tail(m,p,y,c,trim,ink,fox){
-  const mirror=p.key==='mirror_fox',tip=p.key==='tail_light_fox'?0xff4a43:trim;
+  const tip=trim;
   const sway=.091*Math.sin(3*p.t),lynx=p.key.includes('lynx');
   if(lynx)return m.curve([[0,y,-.413,.048,c],[.015,y+.117,-.58,.065,c],
     [.046,y+.168,-.621,.032,ink],[.059,y+.2,-.613,0,ink]],8);
   if(fox){
+    if(woodlandBrush(m,p,y,c,trim,ink))return;
     if(p.form?.stock==='riverbend_fox'){
       const path=[[0,y,-.386,.043,c],[.081,y-.069,-.552,.064,ink],
         [.229,y-.132,-.629,.087,c],[.372+sway*.192,y-.117,-.467,.106,c],
@@ -51,17 +55,7 @@ function tail(m,p,y,c,trim,ink,fox){
       }
       return;
     }
-    if(p.key==='bajang_fox'){
-      const high=0xbc63d7,soot=0x371f55;
-      m.curve([[0,y,-.423,.069,c],[.162,y+.038,-.517,.108,soot],
-        [.262,y+.187,-.571,.118,soot],[.196,y+.314,-.538,.108,c],
-        [.193+sway,y+.438,-.507,.082,high],[.279+sway,y+.479,-.524,.048,high],
-        [.342+sway,y+.514,-.552,.024,high],[.356+sway,y+.571,-.58,.001,trim]],11);
-      for(const d of sides)m.curve([[.181,y+.144,-.538,.053,soot],
-        [.231+.097*d,y+.16,-.587,.071,c],[.18+.174*d,y+.315,-.539,.047,high],
-        [.16+.102*d+sway,y+.39,-.527,.004,trim]],8);
-      return;
-    }
+    if(p.key==='bajang_fox')return embers(m,p,y);
     const brush=d=>{
       const x=(.345+.051*p.hit)*d+sway;
       const h=y+.471+.043*Math.sin(3.6*p.t+d);
@@ -70,7 +64,6 @@ function tail(m,p,y,c,trim,ink,fox){
         [x*1.168,y+.149,-.778,.142,c],[x*1.197,h-.215,-.794,.116,tip],
         [x*1.132,h-.094,-.802,.091,tip],[x*.928,h-.027,-.785,.044,tip],
         [x*.821,h+.056,-.773,.001,tip]],13);
-      if(mirror||p.key==='tail_light_fox')badge(m,x*1.152,h-.177,-.679,.049,mirror?pearl:gold);
       if(!m.coarse)for(let j=0;j<9;j++){
         const a=j*.698,dx=.077*Math.sin(a),dz=.077*Math.cos(a);
         lock(m,x*1.177+dx,h-.179,-.788+dz,.438*dx+.026*d,-.146+.033*Math.sin(j*2.207),
@@ -78,7 +71,6 @@ function tail(m,p,y,c,trim,ink,fox){
       }
     };
     brush(1);
-    if(mirror)brush(-1);
     return;
   }
   catTail(m,p,y,c,trim,ink);
@@ -86,11 +78,12 @@ function tail(m,p,y,c,trim,ink,fox){
 
 function insignia(m,p,skin,y){
   const {key,t}=p;
-  if(/onyx|mirror|nebula/.test(key))for(const d of sides)for(let i=0;i<4;i++){
+  if(key==='onyx_stalker'||key==='nebula_sunda_cat')constellation(m,p,skin);
+  if(key==='mirror_fox')for(const d of sides)for(let i=0;i<4;i++){
     const z=-.328+i*.139,a=d*(.774+.206*Math.sin(i*3.2));
     const [x,u,v,nx,,nz]=skin(z,a,.006);
     m.group(x,u,v,Math.atan2(nx,nz),()=>{
-      badge(m,0,0,0,.028+.006*Math.sin(t*2+i),key==='onyx_stalker'?0xba7bff:0xcbf5ff);
+      badge(m,0,0,0,.028+.006*Math.sin(t*2+i),0xcbf5ff);
     },1,-.58);
   }
   if(/tabby|mouser/.test(key))m.group(0,y+.061,.281,0,()=>{
@@ -124,7 +117,8 @@ export function prowler(m,p){
   }
   const skin=contour(m,torso,c,
     {back:shade(c,.92),belly:trim,n:16,bib:fox?-.49:-.687});
-  flankMarks(m,skin,c,ink,stripes,spots);
+  if(key==='clouded_leopard')clouds(m,skin,c,ink);
+  else flankMarks(m,skin,c,ink,stripes,spots);
   guardHair(m,p,skin,c,trim,{width:long?.801:fox?.962:.857,bristle:key==='onyx_stalker'});
   tail(m,p,rump+.043,c,trim,ink,fox);
   for(const d of sides)for(const a of sides){
@@ -156,7 +150,10 @@ export function prowler(m,p){
     });
   }
   insignia(m,p,skin,chest);
+  if(key==='bajang_fox')talisman(m,p,chest);
   m.group(.016*step,h,reach,pose.turn+.086*Math.sin(p.t*2.24),()=>{
+    mane(m,p,c,trim,ink);
     predatorFace(m,p,c,trim,ink,{fox,spots,stripes});
+    if(key==='bajang_fox')sideburns(m,p);
   },pose.skull*(young?1.139:fox?.923:long?1.019:.993),pose.pitch+.112*hit-.041,.047*step);
 }

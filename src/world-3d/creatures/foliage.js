@@ -35,7 +35,7 @@ export function whorl(m,n,radius,spread,c,tilt,fall,wave=0,heart=false){
 
 // The peristome folds back into the throat. The lid rotates about
 // the hinge at the rear, keeping its ribs attached as the jaws close.
-export function trap(m,rim,skin,deep,angle,toothed=false){
+export function trap(m,rim,skin,deep,angle,toothed=false,cap=1){
   const h=toothed?.373:.391,z=toothed?.245:.251;
   const count=m.coarse?20:40;
   const round=(a,rise=0,r=.267)=>[Math.sin(a)*r,h+.017*Math.sin(a*5)+rise,Math.cos(a)*r*.944];
@@ -59,8 +59,8 @@ export function trap(m,rim,skin,deep,angle,toothed=false){
     const widths=[.047,.147,.211,.265,.276,.274,.242,.179,.1,.006];
     for(let i=0;i<widths.length;i++){
       const u=i/9;
-      rows.push(sides.map(d=>[d*widths[i],.029*Math.sin(u*4.146)+.03*u*u,
-        .538*u+(toothed?.017:.003)*Math.sin(6.23*u+d)]));
+      rows.push(sides.map(d=>[d*widths[i]*(1+(cap-1)*Math.sin(Math.PI*u)),.029*Math.sin(u*4.146)+.03*u*u,
+        .538*u*(1+(cap-1)*.766)+(toothed?.017:.003)*Math.sin(6.23*u+d)]));
     }
     const point=vane(m,rows,skin,rim,{axis:[0,1,0],camber:toothed?.131:.115,vein:shade(skin,1.21)});
     for(let j=-2;j<=2;j++){

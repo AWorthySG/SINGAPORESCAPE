@@ -69,11 +69,11 @@ export function wingSet(m,p,h,swift,coat,edge,form){
         const billow=key==='garuda_fledgling'?.752:/(sunbird|eagle|kite|tern|firebird)/.test(key)?.598:.285;
         const reach=form.wing*(/eagle|kite|garuda/.test(key)?.782:.624);
         const n=key==='white_bellied_sea_eagle'?9:key==='copper_kite'?6:7;
-        plumage(m,d,phase,reach,coat,shade(coat,1.201),edge,n,billow);
+        plumage(m,d,phase,reach,coat,shade(coat,1.201),edge,n,billow+(form.raise||0));
       }else{
-        const lift=.067+.057*Math.sin(t*4)+1.164*hit+(p.windup?.372:0);
+        const lift=.067+.057*Math.sin(t*4)+1.164*hit+(p.windup?.372:0)+(form.raise||0);
         const owl=/owl|screech/.test(key);
-        m.group(d*(owl?.168:.143)*form.w,.064,.027,-d*.11,()=>{
+        m.group(d*(owl?.168:.143)*form.w,.064,.027,-d*(.11+(form.raise||0)*.871),()=>{
           const folded=contour(m,[[-.389,0,-.072,-.072],[-.329,.037,-.109,.006],
             [-.173,.067,-.151,.039],[-.063,.078,-.158,.068],[.054,.052,-.091,.049],
             [.099,0,-.038,-.038]],coat,{n:10,back:shade(coat,1.137)});
@@ -111,52 +111,52 @@ export function wingSet(m,p,h,swift,coat,edge,form){
   }
 }
 export function tailFan(m,p,h){
-  const {key,t}=p;
-  const rooster=key==='red_junglefowl';
-  const flame=key==='phoenix_chick';
-  const night=key==='nightferry_petrel';
-  if(night){
+  if(p.key==='nightferry_petrel'){
     for(let i=-3;i<=3;i++){
       quill(m,i*.024,h+.022,-.182,.041,.574-.062*Math.abs(i),-.018,.029*i,0x354371,0x71789a);
     }
     return true;
   }
-  if(!rooster&&!flame)return false;
-  const sway=.07*Math.sin(t*5);
-  for(let i=-2;i<=2;i++){
-    const c=rooster?(i%2?0x13736d:0x27374b):(i%2?0xffbc25:0xe93419);
-    const a=.344+.046*i;
-    m.curve([[0,h-.022,-.182,.039,c],[.054*i,h+.183,-.326,.072],
-      [.096*i+sway,h+a,-.441,.061,flame?gold:shade(c,1.171)],
-      [.091*i+sway,h+a-.063,-.595,.051,c],[.086*i+sway,h+a-(flame?-.059:.232),-.689,.007]],7);
-  }
-  return true;
+  return false;
 }
 export function headMark(m,key){
-  if(key==='red_junglefowl'){
-    for(let i=-1;i<2;i++)m.ellipsoid(0,.202-.019*i*i,i*.086,.027,.084,.059,0xe92e21,9,5);
-    m.ellipsoid(0,-.112,.192,.024,.077,.038,0xbe171c,9,5);
-  }
   if(key==='chinaberry_finch'){
     bead(m,0,-.047,.281,.069,0xb51d32);
     leaf(m,0,.018,.282,1.32,.083,0x369c3e,.682);
   }
-  if(key==='reedpipe_owl'){
-    m.rod(-.227,-.113,.293,.227,-.111,.313,.029,0xc88038,8);
-    for(let i=-2;i<=2;i++)bead(m,.077*i,-.112,.332,.011,0x6c3318);
-  }
   if(key==='strawcap_owl') {
-    m.frustum(0,.213,0,.312,.284,.03,0xe4a04b,15);
-    m.lathe([[.217,.227,.193,0x9c6232],[.248,.212,.191,0xffca69],[.337,.149,.142],[.358,0,0]],14,true);
-    for(let i=0;i<14;i++) {
-      const a=i*.449,x=Math.sin(a),z=Math.cos(a);
-      m.rod(.264*x,.206,.264*z,x*.339,.185+.01*(i%2),z*.321,.012,0xfabe53,5);
+    // The woven brim tips down at the back. Keep the leading edge
+    // high enough for both eyes to remain visible on the downstroke.
+    m.lathe([[.148,.484,.418,0x8a5428,-.059,-.08],
+      [.168,.502,.431,0xd38f36,-.054,-.08],[.189,.47,.394,0xe9bb65,-.052,-.073],
+      [.237,.252,.222,0xf7cd77,0,-.017],[.253,.219,.19,0xc68e41],
+      [.273,.147,.11,0x996231],[.212,.216,.18,0x9c562c],
+      [.148,.484,.418,0x744521,-.059,-.08]],28,true,true);
+    m.lathe([[.128,.133,.131,0x71421a],[.182,.195,.167,0x98672a],[.217,.227,.193,0x9c6232],[.248,.212,.191,0xffca69],[.337,.149,.142],[.358,0,0]],14,true);
+    for(let j=0;j<3;j++)m.lathe([[.235+j*.017,.235-j*.014,.218-j*.013,j===1?gold:0x8a4d1e],
+      [.253+j*.017,.222-j*.014,.204-j*.013,j===1?gold:0x79391c]],19,true,true);
+    if(!m.coarse)for(let i=0;i<2;i++){
+      const strand=[];
+      for(let j=0;j<=64;j++){
+        const a=j*.09817477,b=12*a+i*Math.PI;
+        const r=.23+.006*Math.cos(b);
+        strand.push([Math.sin(a)*r,.259+.011*Math.sin(b),Math.cos(a)*(r-.014),
+          .008,i?0xffdc87:0x97471f]);
+      }
+      m.sweep(strand,5);
+    }
+    for(let i=0;i<28;i++) {
+      const a=i*.224399475,x=Math.sin(a),z=Math.cos(a);
+      const r=.521+.032*Math.sin(a*7+.24);
+      m.sweep([[.246*x,.232+.009*z,.212*z,.011,0xad692d],
+        [.467*x,.193+.073*Math.max(0,z),.392*z-.053,.009,0xffda7d],
+        [x*r,.157+.08*Math.max(0,z)+.021*Math.sin(5*a),z*r*.86-.054,.004,0xbf853a]],5,true);
     }
   }
   if(key==='celadon_screech')badge(m,0,.188,.208,.077,gold);
   for(const d of sides){
-    if(/heron|koel|phoenix|myna/.test(key))for(let i=0;i<3;i++){
-      const c=key==='grey_heron'?0x283751:key==='phoenix_chick'?0xec431f:dark;
+    if(/myna/.test(key))for(let i=0;i<3;i++){
+      const c=dark;
       lock(m,d*.047,.064+i*.012,-.027,.049*d,.007+.023*i,-.148-i*.025,.024,c,shade(c,1.166));
     }
     if(/pitta|plover/.test(key)){
@@ -164,6 +164,5 @@ export function headMark(m,key){
         [d*.191,.049,.033,.034],[d*.157,.087,-.093,.015]],7);
       m.curve([[0,.117,.141,.019,pearl],[.142*d,.109,.094,.034],[.19*d,.064,-.028,.016]],7);
     }
-    if(key==='grey_heron')lock(m,.04*d,.069,.002,.046*d,.006,-.31,.015,dark);
   }
 }

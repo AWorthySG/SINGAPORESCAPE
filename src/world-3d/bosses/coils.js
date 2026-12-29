@@ -1,3 +1,5 @@
+import {lamellae} from './dragonMane.js';
+import {brocade} from './streamers.js';
 import {vaneTip} from '../creatures/vanes.js';
 import {backLine} from './sinuous.js';
 import {throat} from './belly.js';
@@ -8,6 +10,7 @@ import {plume} from './flight.js';
 
 export function scales(m,p,path,s,broken=false){
   const {c,k}=p;
+  const scaled=!p.form?.lair&&(s.eternal||s.dawn||s.censer||s.night||s.zenith);
   const under=s.zenith||s.night?0xbae1ff:s.brick?0xfb9243:s.pale;
   if(s.brick)m.curve(path,12);
   else {
@@ -18,7 +21,7 @@ export function scales(m,p,path,s,broken=false){
       if(!m.coarse)rows.push([mid(0),mid(1),mid(2),mid(3),b[4]]);
       rows.push(c);
     }
-    throat(m,rows,under);
+    throat(m,rows,under,scaled&&!broken?lamellae(m,p,s):null);
   }
   if(broken)return;
   for(let i=1;i<path.length-1;i++){
@@ -53,6 +56,7 @@ export function scales(m,p,path,s,broken=false){
         if(!m.coarse)m.curve([[0,off,.031,.012,trim],[-.022,off+length*.36*spine,.033,.01,trim],[-.073,off+length*.727*spine,-.002,.001,cream]],5);
       }
       if((s.zenith||s.censer)&&y>.25)m.group(0,spine*r*.931,.067,0,()=>gem(m,0,0,0,r*.309,trim));
+      if(scaled)return;
       if(!m.coarse){
         // Fish-scale rosettes along the outside of the coil.
         for(const d of sides)m.group(0,0,0,0,()=>{
@@ -72,17 +76,19 @@ function hand(m,p,s,d,tip){
   const {c,step,drive,prep}=p;
   const lead=d<0;
   const reach=lead?drive:drive*.312;
-  const rest=s.eternal?(lead?[-.214,.363,.224]:[.124,.509,.301]):
-    s.dawn?(lead?[-.099,.414,.274]:[.317,.472,.304]):
+  const rest=s.eternal&&p.form?.lair?(lead?[-.279,.544,.314]:[.294,.58,.259]):
+    s.eternal?(lead?[-.214,.363,.224]:[.124,.509,.301]):
+    s.dawn?(lead?[.023,.448,.302]:[.303,.467,.304]):
     s.censer?[d*.173,.271,.363]:s.song?[d*.306,.367,.24]:
     s.mist?[d*.208,.424,.209]:s.zenith?[d*.23,.314,.263]:[d*.259,.411,.237];
-  const x=rest[0]+d*(.024*step+.054*prep+.049*reach);
-  const y=rest[1]+.041*prep+.126*reach,z=rest[2]+.301*reach-.078*prep;
+  const x=rest[0]+d*(.024*step+.054*prep+(s.dawn&&lead?.091:.049)*reach);
+  const y=rest[1]+.041*prep+.126*reach+(s.dawn?.041*p.beat:0);
+  const z=rest[2]+(s.dawn&&!lead?.137*drive:.301*reach-.078*prep);
   const draw=chip=>{
-    const elbow=[x+.079*d,y+.079+.137*prep,z-.221];
+    const elbow=[x+(s.dawn&&lead?.147:.079)*d,y+.079+.137*prep,z-.221];
     const wrist=[x+.036*d,y+.017,z-.089];
     m.curve([[tip[0],tip[1],tip[2],.074,c],
-      [(elbow[0]+tip[0])*.5+d*.046,(tip[1]+elbow[1])*.5,tip[2]+.023,.091,c],
+      [(elbow[0]+tip[0])*.5+d*.046,(tip[1]+elbow[1])*.5,tip[2]+.023+(s.dawn?.069:0),.091,c],
       [...elbow,.059,shade(c,.914)],[...wrist,.071,c],[x,y,z,.054,c]],9);
     for(let i=0;i<(s.dawn||s.eternal?3:2);i++){
       const [u,v,w]=elbow,k=s.night?pink:s.zenith?ice:i===1?cream:s.mane;
@@ -185,14 +191,15 @@ function wish(m,p,s,chip){
 // and the tip is carried all the way around the back during a lunge.
 export function coils(m,p,s,head) {
   const {drive}=p;
-  const near=s.eternal?7:s.dawn?10:3,far=s.eternal?4:s.dawn?4:5;
+  const near=s.eternal?7:s.dawn?5:3,far=s.eternal?4:s.dawn?3:5;
   const {path,anchor}=backLine(p,head),tail=path[0];
   joint(m,p,0,anchor[0],anchor[1],anchor[2],anchor[3],chip=>scales(m,p,path,s,chip));
   const end=chip=>{
     if(chip)return;
+    if(s.song&&!p.form?.lair)return brocade(m,p,tail);
     if(s.eternal||s.dawn||s.night){
       const [x,y,z]=tail;
-      const d=s.eternal?-1:1,n=s.night?2:3;
+      const d=s.eternal&&!p.form?.lair?-1:1,n=s.night?2:3;
       for(let j=-n;j<=n;j++){
         const u=j/n,h=Math.sin(u*1.266)*.113;
         const v=(.189-.045*u*u)*(s.night?.833:1);
@@ -216,5 +223,8 @@ export function coils(m,p,s,head) {
     const spot=s.night?[0,.396,.412]:s.censer?[0,.139,.526]:s.song?[0,.302,.421]:[s.dawn?.168:0,.555,.396+.137*drive];
     joint(m,p,2,...spot,.129,chip=>wish(m,p,s,chip));
   }
-  for(const d of sides)hand(m,p,s,d,path.at(d<0?-near:-far));
+  for(const d of sides){
+    const left=s.eternal&&p.form?.lair?d>0:d<0;
+    hand(m,p,s,d,path.at(left?-near:-far));
+  }
 }
