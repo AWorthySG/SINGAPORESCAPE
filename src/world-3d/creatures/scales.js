@@ -116,11 +116,11 @@ export function serpent(m,p) {
   },cobra?1.077:sea?.943:1.147,-.09+hit*.223+bow.pitch);
 }
 
-function shell(m,y,p){
+function shell(m,y,p,dome){
   const rim=0x71381d;
-  const skin=contour(m,[[-.504,0,y,y],[-.451,.194,y-.021,y+.099],
-    [-.319,.317,y-.039,y+.203],[-.151,.389,y-.054,y+.256],[.059,.397,y-.062,y+.27],
-    [.247,.362,y-.042,y+.241],[.383,.264,y-.03,y+.139],[.47,0,y+.021,y+.021]],
+  const skin=contour(m,[[-.504,0,y,y],[-.451,.194,y-.021,y+.362*dome],
+    [-.319,.317,y-.039,y+.751*dome],[-.151,.389,y-.054,y+.942*dome],[.059,.397,y-.062,y+dome],
+    [.247,.362,y-.042,y+.897*dome],[.383,.264,y-.03,y+.517*dome],[.47,0,y+.021,y+.021]],
     0x995224,{back:rim,belly:0xfad768,n:20});
   carapaceAge(m,p,skin);
   const band=[];
@@ -141,7 +141,7 @@ function shell(m,y,p){
   }
 }
 function paddle(m,d,j,y,z,t,hit,c,k,shape){
-  m.group(d*.212,y-.018,z,d*(j<0?.481:.15),()=>{
+  m.group(d*.269,y-.049,z,d*(j<0?.511+shape.sweep*.38:shape.sweep*(1-.41*hit)+.334*hit),()=>{
     m.group(0,0,0,0,()=>{
       m.lathe([[0,.074,.062,c],[.104,.083,.097,c,-.004,0,-.02*d],
         [.186,.073,.121,k,-.019,0,-.064*d],[.24,.051,.122,c,-.034,0,-.09*d],
@@ -152,7 +152,8 @@ function paddle(m,d,j,y,z,t,hit,c,k,shape){
         m.ellipsoid(u,s,v,.048,.036,.044,a%2?0x369c68:0x237d58,8,5);
       }
     },1,0,-d*1.571);
-  },j>0?1+shape.splay*2:.771,-.169,d*(.353*Math.sin(t*6+j)-.396*hit+shape.tail*.721));
+  },j>0?1+shape.splay*2:.771,-.169,
+    d*((.227+.116*shape.splay)*Math.sin(t*6+j)-.307*hit+shape.bank*(j>0?.82:.313)-.087)+shape.roll*(1-hit));
 }
 const tints={
   saltwater_crocodile:[0x6a9635,0xffe08d,0x477231],monitor_lizard:[0xc88a28,0xffdd88,0x986020],
@@ -239,7 +240,7 @@ export function reptile(m,p){
   const y=(turtle?.311:croc?.186:.217)+.014*Math.sin(t*3)+.021*Math.abs(step);
   if(turtle){
     m.ellipsoid(0,y-.033,0,.311,.14,.443,k,13,7);
-    shell(m,y,p);
+    shell(m,y,p,shape.dome);
   }else{
     back(m,y,p,c,k,rear);
     const tail=.119*Math.sin(t*3.7)+.121*step;
@@ -291,7 +292,7 @@ export function reptile(m,p){
   const h=y+shape.head+(turtle?.109:croc?.037:wet?.174:heavy?.098:.149)+.019*Math.sin(3.2*t)+.031*hit;
   m.curve([[0,y+.016,.183,.128,c],[0,y+.047+shape.head*.379,.309+.146*shape.neck,.122,c],
     [0,h-.027,z-.096,turtle?.087:.101,c],[0,h,z,.077,c]],11);
-  m.group(0,h,z,.076*Math.sin(t*2)-shape.side*shape.curl*.624,()=>{
+  m.group(0,h,z,.076*Math.sin(t*2)+(turtle?shape.turn:-shape.side*shape.curl*.624),()=>{
     const fork=turtle||croc?0:Math.max(.015,.202*Math.sin(8*t))+.137*hit;
     if(heavy||wet){
       const g=heavy?.151:.099;

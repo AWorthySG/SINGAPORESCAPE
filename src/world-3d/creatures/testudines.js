@@ -111,6 +111,17 @@ export function scutes(m,p,w,l,h,c,rim){
     // have ridged side scutes and pairs of exposed rear points.
     if(moss&&(habitat||elder||ancient)){
       const n=ancient?6:elder?4:2;
+      if(ancient){
+        const [x,y,z]=f(.233*d,-.136,.024);
+        const x1=x+.09*d,y1=y+(habitat?.397:.358);
+        m.curve([[x,y-.036,z,.056,0x623b24],[x+.043*d,y+.173,z-.056,.041,0x8c572c],
+          [x-.016*d,y+.234,z-.083,.027,0x633521],[x1,y1,z-.091,.019,0xb07535]],7);
+        for(let i=0;i<4;i++){
+          const a=i*1.571+.38*d;
+          leaf(m,x1,y1,z-.091,a,.171,i%2?0x77a836:0x458041,.367,.438);
+        }
+        if(d<0)blossom(m,x1,y1+.041,z-.079,.088,0xffdc62);
+      }
       for(let j=0;j<n;j++){
         const u=d*(.378+.117*Math.sin(j*3.931)),v=-.393+j*.142;
         const [x,y,z]=f(u,v,.012),s=(habitat?.311:.213)*(.789+.187*Math.cos(6.786*j+d*1.277));

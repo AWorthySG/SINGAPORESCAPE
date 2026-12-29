@@ -81,7 +81,36 @@ export function dorsalScales(m,p,path,c,k){
 export function carapaceAge(m,p,skin){
   const {stage,rays,habitat,fan,mane}=p.form||{};
   if(!stage&&!habitat)return;
+  // A juvenile carries a little drift sprig. The older offshore animals
+  // have a rug of sea fans or a ridge of worn shell teeth.
+  if(stage==='young'&&habitat){
+    const [x,y,z]=skin(-.171,1.071);
+    for(let j=0;j<5;j++)m.group(x,y,z,1.257*j,()=>blade(m,.312,.071,.241,
+      j%2?0x93c844:0x679443,.013,true),1,-.81-j*.122);
+  }
+  if(stage==='dire'||stage==='feral'){
+    const dire=stage==='dire';
+    for(let j=0;j<5;j++){
+      const z=.272-.14*j,[x,y]=skin(z,0);
+      const rise=(dire?.211:habitat?.093:.157)*(.728+.297*Math.sin(.801*j));
+      const w=(dire?.072:.046);
+      m.sweep([[x,y-.029,z,w,0x874218],[x,y+.04,z-.044,w,0xc76422],
+        [x,y+rise*.664,z-.081,.041,0xffaa38],[x,y+rise,z-.145,.001,pearl]],7,false);
+    }
+  }
   for(const d of sides){
+    if(habitat&&stage==='elder'){
+      const [x,y,z]=skin(-.174,d*.717);
+      for(let j=-1;j<=1;j++){
+        const h=.322-.081*j*j,col=j?0xf7a660:0xfe754f;
+        const tip=x+d*(.079+j*.139);
+        m.curve([[x,y-.057,z,.032,col],[x+d*.081,y+.074,z-.047,.027,col],
+          [tip,y+h*.677,z-.113,.018,col],[tip+.071*d,y+h,z-.141,.011,0xffd3a7]],6);
+        for(const side of sides)m.curve([[tip,y+h*.686,z-.112,.016,col],
+          [tip+side*.063,y+h*.714,z-.117,.011,col],
+          [tip+side*.074,y+h*.887,z-.098,.006,pearl]],6);
+      }
+    }
     for(let i=0;i<rays;i++){
       const u=i/rays,z=.276-.579*u,angle=d*(.818+.43*Math.sin(u*3.6));
       const [x,y,b,nx,ny]=skin(z,angle);

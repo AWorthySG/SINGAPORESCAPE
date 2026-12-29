@@ -73,11 +73,27 @@ const movement={
   eternal:[.151,.125,.573,.243,.008],celestial:[.251,.036,.173,.326,.034],
   divine:[.109,.115,.561,-.122,.092],
 };
+// Sweep, downstroke, asymmetric bank, shell rise and neck rotation.
+const stroke={
+  local:[.247,.053,.028,.272,-.128],young:[-.343,.286,.139,.234,.278],
+  wild:[.458,.141,-.153,.218,-.187],feral:[.76,.307,.166,.253,.15],
+  elder:[.11,.239,-.054,.321,.213],dire:[.494,.628,.162,.291,-.096],
+};
+const ocean={
+  local:[.63,.083,-.267,.289,.289],young:[.314,.572,-.19,.263,-.33],
+  wild:[-.306,.526,.074,.211,.264],feral:[.02,.062,.03,.259,-.276],
+  elder:[.683,.277,.237,.28,-.215],dire:[-.106,.579,-.18,.351,.248],
+};
 export function counterbalance(p){
   const {stage,habitat}=p.form||{};
   const [head,neck,tail,curl,splay]=movement[stage]||[0,0,0,0,0];
   const wet=p.key==='water_monitor',heavy=p.key==='komodo_dragon',turtle=p.key==='sea_turtle';
-  return {head:((heavy?.052:wet?.037:turtle?.104:0)+head+(habitat?.049:0))*(1-.746*p.hit),
+  if(turtle){
+    const [sweep,bank,roll,dome,turn]=(habitat?ocean:stroke)[stage||'local']||stroke.local;
+    return {head:(.091+head*.911+(habitat?.028:0))*(1-.746*p.hit),
+      neck:neck+(habitat?.043:0),splay,sweep,bank,roll,dome,turn:turn*(1-p.hit)};
+  }
+  return {head:((heavy?.052:wet?.037:0)+head+(habitat?.049:0))*(1-.746*p.hit),
     neck:neck+(habitat?.043:0),tail:tail+(wet?.309:0)+(habitat?.126:0),
     curl,side:habitat?-1:1,splay:splay+(habitat?.032:0)};
 }
