@@ -69,6 +69,16 @@ export function safetyShell(m,fire){
       m.ellipsoid(0,.004,.054,.041,.041,.019,pearl,12,5);
     },1,-.161);
   }
+  if(!fire){
+    // A marked pencil clips under the hard hat's right-hand rim.
+    m.group(.375,1.383,.061,1.465,()=>{
+      m.frustum(0,.039,0,.019,.019,.289,0xf68720,6);
+      m.frustum(0,.162,0,.022,.022,.042,steel,9);
+      m.frustum(0,.191,0,.018,.018,.021,0xff454f,9);
+      m.frustum(0,-.119,0,.004,.019,.051,pearl,7);
+      m.block(0,.021,.012,.055,.062,.041,ink,.007);
+    },1,-1.317);
+  }
   for(const d of sides) {
     if(fire){
       m.curve([[.381*d,1.366,.133,.018,ink],[.412*d,1.143,.117,.023,leather],
@@ -91,22 +101,24 @@ function crownAt(a,y,r=0){
   return [Math.sin(a)*(.371*k+r),y,Math.cos(a)*(.343*k+r)];
 }
 
-export function fieldGlasses(m){
+export function fieldGlasses(m,cap=false){
   surface(m,finish.leather,()=>{
     const band=(t,v,r=0)=>{
       const a=.943+t*(tau-1.886);
+      if(cap)return [.386*Math.sin(a),1.35+.054*v+.069*Math.cos(a),.362*Math.cos(a)];
       return crownAt(a,1.225+.055*v+.092*Math.cos(a),.018+r);
     };
     sheet(m,band,32,3,ink);
     for(const v of [0,1])piping(m,t=>band(t,v),32,.008,0x4a4564,5);
     for(const d of sides)m.group(0,0,0,0,()=>{
       const pt=band(d===1?0:1,.5);
-      m.curve([[...pt,.029,ink],[.267*d,1.342,.163,.028],
-        [.249*d,1.354,.193,.023,0x4b4371]],8);
+      m.curve([[...pt,.029,ink],[.267*d,cap?1.401:1.342,cap?.31:.163,.028],
+        [.249*d,cap?1.42:1.354,cap?.336:.193,.023,0x4b4371]],8);
     });
-    m.rod(-.059,1.326,.301,.059,1.326,.301,.025,ink,9);
+    const bridge=cap?.439:.301,y=cap?1.429:1.326;
+    m.rod(-.059,y,bridge,.059,y,bridge,.025,ink,9);
   });
-  for(const d of sides)m.group(d*.137,1.345,.236,d*.527,()=>{
+  for(const d of sides)m.group(d*.137,cap?1.437:1.345,cap?.398:.236,d*.527,()=>{
     const point=(t,v,k=0)=>{
       const a=t*tau,x=Math.sin(a),y=Math.cos(a);
       const r=v**.64;
@@ -134,10 +146,32 @@ export function fieldGlasses(m){
         sheet(m,at,9,2,j>0?0xcff7ff:0x77c3e8,true);
       }
     });
-  },1,-.646,d*.074);
+  },1,cap?-.131:-.646,d*.074);
 }
 
 export function teaVisor(m){
+  // Tie the hair back clear of the drinks. Keep the bun above the open
+  // visor and let the temple locks fall just under the strap.
+  surface(m,finish.hair,()=>{
+    const hair=(u,v)=>{
+      const a=tau*u,f=.46+.384*Math.cos(a)+.071*Math.sin(a*2);
+      const phi=f+(Math.PI*.5-f)*v,r=.392*Math.cos(phi);
+      return [Math.sin(a)*r,.948+.543*Math.sin(phi),.932*r*Math.cos(a)-.022];
+    };
+    sheet(m,hair,32,8,(u,v)=>tint(0x853d29,.94+.182*v+.115*Math.sin(14*tau*u)));
+    for(let j=0;j<9;j++)piping(m,t=>hair(j/9+.09*t,.062+t*.872),11,.006,0x5d2927,5);
+    m.group(0,1.473,-.144,0,()=>{
+      m.ellipsoid(0,.034,0,.145,.123,.139,0x703023,15,7);
+      for(let j=0;j<7;j++){
+        const a=j*tau/7;
+        lock(m,[[.09*Math.sin(a),-.046,.097*Math.cos(a),.01],
+          [.135*Math.sin(a),.037,.131*Math.cos(a),.042],
+          [.093*Math.sin(a+.319),.13,.075*Math.cos(a+.319),.052],
+          [0,.143,0,.021]],j%2?0xb45331:0x8b3d2b,[Math.sin(a),.513,Math.cos(a)]);
+      }
+      m.frustum(0,-.023,0,.143,.156,.052,0xfb82a1,18);
+    });
+  });
   for(const d of sides)surface(m,finish.hair,()=>{
     for(let i=0;i<3;i++){
       const z=i*.053-.057;
@@ -149,32 +183,34 @@ export function teaVisor(m){
   });
   const rim=(t,v,r=0)=>{
     const a=t*tau;
-    return crownAt(a,1.232+.092*Math.cos(a)+.109*v,
-      .047+.021*Math.sin(a)**6+.009*Math.sin(v*3.142)+r);
+    return crownAt(a,1.216+.074*Math.cos(a)+.112*v,
+      .077+.021*Math.sin(a)**6+.009*Math.sin(v*3.142)+r);
   };
-  sheet(m,rim,38,6,(u,v)=>tint(0x83b621,.872+.229*v+.055*Math.cos(tau*u*7)));
+  sheet(m,rim,38,6,(u,v)=>tint(0xed7b98,.872+.229*v+.055*Math.cos(tau*u*7)));
   for(const v of [0,1]){
-    sheet(m,(u,t)=>rim(u,v,-.044*t),37,2,0x527518,v===1);
-    piping(m,u=>rim(u,v),36,.014,v?0xc5ed47:0x365720);
+    sheet(m,(u,t)=>rim(u,v,-.044*t),37,2,0x7b2849,v===1);
+    piping(m,u=>rim(u,v),36,.014,v?0xffc3ce:0x912d53);
   }
   const bill=(t,v,h=0)=>{
     const a=(t-.5)*2.963,base=rim(a/tau,.03),p=1-(t*2-1)**2;
     return [base[0]*(1+.231*v),base[1]-.062*p*v+.016*v+h+.036*Math.cos(a),
       base[2]+p*v*.244];
   };
-  for(const d of sides)sheet(m,(t,v)=>bill(t,v,d*.011),26,6,d===1?0xa2cb33:0x4c7014,d>0);
-  piping(m,t=>bill(t,1),26,.015,0x406412);
+  for(const d of sides)sheet(m,(t,v)=>bill(t,v,d*.011),26,6,d===1?0xf9849d:0x9b3157,d>0);
+  piping(m,t=>bill(t,1),26,.015,0x852147);
   if(!m.coarse)for(let j=1;j<24;j++)
     piping(m,t=>bill((j+.652*t)/25,.852,.014),2,.0041,0xf9ee98,4);
-  m.group(...rim(.106,.507,.012),.682,()=>{
-    m.ellipsoid(0,0,0,.071,.059,.015,0x427222,12,5);
-    badge(m,0,0,.019,.053,pearl,5);
-    bead(m,0,0,.037,.017,gold);
+  m.group(...rim(.079,.461,.021),.512,()=>{
+    m.ellipsoid(0,0,0,.084,.073,.016,0x8f1c49,12,6);
+    m.frustum(0,0,.024,.033,.045,.082,pearl,9);
+    m.rod(-.048,.038,.028,.048,.038,.028,.008,gleam,6);
+    m.rod(.018,.033,.021,.038,.074,.026,.007,0x60224f,6);
+    for(const d of [-1,0,1])bead(m,.017*d,-.019+.008*Math.abs(d),.061,.008,ink);
   },1,-.495);
   m.group(...rim(.5,.427,.021),Math.PI,()=>{
-    m.block(0,0,0,.161,.074,.033,0x4d6a21,.013);
-    m.block(0,0,.019,.125,.051,.023,0xe5ed68,.009);
-    for(let j=-2;j<=2;j++)bead(m,j*.023,0,.023,.009,0x567e27);
+    m.block(0,0,0,.161,.074,.033,0x962347,.013);
+    m.block(0,0,.019,.125,.051,.023,0xffd9dc,.009);
+    for(let j=-2;j<=2;j++)bead(m,j*.023,0,.023,.009,0xb44363);
   });
 }
 
@@ -196,7 +232,7 @@ export function capInsignia(m,id){
       }
     }
   }
-  if(!police&&!train){
+  if(!police&&!train&&id!=='bus_captain'){
     const trim=t=>[.429*Math.sin(t*tau),1.432+.076*Math.cos(t*tau),.393*Math.cos(t*tau)];
     piping(m,trim,34,.023,pearl);
     m.block(0,1.522,.412,.168,.128,.032,0x192e46,.014);

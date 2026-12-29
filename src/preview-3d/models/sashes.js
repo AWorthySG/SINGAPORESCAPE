@@ -47,16 +47,22 @@ export function headTie(m,id) {
       [.024,.077,.078,lip],[.066,.082,.068,main],[.084,.042,.033,low],[.085,0,0]],14,true,true);
   },1,0,-.241*d);
   if(!chef)return;
-  // The hawker's toque is gathered at a band and pleated, like the
-  // cotton cap in the job portrait.
-  m.group(.13,1.429,-.031,0,()=>{
-    m.lathe([[0,.115,.122,ink],[.026,.161,.152,0xe4ded2],[.09,.16,.153,pearl],
-      [.105,.171,.166,0xc2ac95],[.115,.166,.156,pearl]],26,true);
-    sheet(m,(u,v)=>{
-      const a=u*tau,r=(.205+.019*Math.cos(a*10+.62*v))*Math.sin(1.013+v*2.128);
-      return [r*Math.sin(a),.091+.202*v+.017*Math.sin(v*3.14)*Math.cos(3*a),r*Math.cos(a)];
-    },50,8,(u,v)=>v<.12?0xd3c6b4:Math.cos(10*tau*u+.62*v)>.1?0xfffdf6:0xeee4de);
-  },1,0,-.204);
+  // The whole toque now gathers into the tied cotton band. The low
+  // front lip leaves the mascot mark clear from a high camera.
+  const top=(u,v)=>{
+    const a=tau*u,fold=Math.cos(a*12+v*.69),loft=Math.sin(Math.PI*v);
+    const r=(.318+.052*Math.sin(v*3.65)+(.009+.012*loft)*fold)*Math.cos(Math.PI*.5*v**3.1);
+    return [r*Math.sin(a)+.044*v,1.32+.31*v+.021*Math.cos(a*3)*loft-.024*v*Math.sin(a),
+      r*.901*Math.cos(a)-.043*v];
+  };
+  sheet(m,top,m.coarse?36:60,10,(u,v)=>tint(pearl,.878+.114*v+.076*Math.cos(12*tau*u+.69*v)));
+  const cuff=(u,v)=>{
+    const a=tau*u,r=.333+.018*v;
+    return [r*Math.sin(a),1.297+.089*v+.017*Math.cos(a),.923*r*Math.cos(a)];
+  };
+  sheet(m,cuff,32,4,(u,v)=>v<.5?low:main);
+  piping(m,t=>cuff(t,.85),32,.009,pearl);
+  piping(m,t=>cuff(t,0),32,.011,low);
 }
 
 // Layer a broken silhouette over a compact skin. Each lock has a high

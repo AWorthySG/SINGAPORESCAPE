@@ -1,6 +1,6 @@
 // Lightweight shared class identities. The 3D practice district needs the
 // same weapons and descriptions without initialising gear or saved inventory.
-import { PROFESSIONS } from './professions.js';
+import { PROFESSIONS, PROFESSION_BY_ID } from './professions.js';
 
 export const CLASSES = [
   // Melee
@@ -37,3 +37,23 @@ export const CLASSES = [
 ];
 
 export const CLASS_BY_ID = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
+
+// A job can fight in melee without wearing a knight's helmet. Share the
+// distinction with the world model, the portrait and the loading sprite.
+export function classHeadwear(id) {
+  if (Object.hasOwn(PROFESSION_BY_ID, id)) return 'work';
+  return CLASS_BY_ID[id]?.style === 'melee' ? 'plate' : 'standard';
+}
+
+// Match the two body facings, menu portraits and the driver in a vehicle.
+// Offline packages continue to use the unversioned file as their lookup key.
+export function classArtRevision(id) {
+  const hat = classHeadwear(id);
+  if (hat === 'work') return 'job-headwear';
+  if (hat === 'plate') return 'plated-helm';
+  return id === 'dancer' ? 'long-hair' : null;
+}
+
+export function classPortrait(id) {
+  return 'creatures/hero/' + id + '.webp?v=' + (classArtRevision(id) || 'baby-aworthling');
+}

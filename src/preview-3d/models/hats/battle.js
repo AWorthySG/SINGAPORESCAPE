@@ -4,32 +4,18 @@
 import {sheet,piping,tint} from '../../modelling.js';
 import {finish,surface,tailoring} from '../../surfaces.js';
 import {bead,leather,sides,tau} from '../figure.js';
-import {battleCrest,tradeBadge} from './insignia.js';
+import {battleCrest} from './insignia.js';
 
-// Plate, rim, lining, crown rise, length of cheek piece and working brim.
+// Plate, rim, lining, crown rise, length of cheek piece.
 // The Knight, Samurai, Lancer, Gladiator, Berserker, Halberdier and
 // Juggernaut already have individual plated designs in headwear.js.
 const patterns={
-  swordsman:        [0x809bc4,0xe5efff,0xc32238,.327,.332,0],
-  paladin:          [0xffdf90,0xfff9e6,0xa55b20,.34,.316,0],
-  rogue:            [0x594377,0xc2c1eb,0x951e72,.36,.29,0],
-  corsair:          [0x1f5377,0xffc34d,0x152447,.316,.306,0],
-  brawler:          [0xbf672c,0xffd086,0x94321c,.249,.324,0],
-  monk:             [0xb97639,0xffdb7e,0xbe371a,.247,.137,0],
-  hawker:           [0xc8d4da,0xfff2d6,0xc6263a,.252,.127,0],
-  delivery_rider:   [0x66972c,0xd1fb68,0x275d39,.281,.184,.116],
-  civil_servant:    [0x6883af,0xf1ddaf,0x1b3366,.274,.152,.115],
-  policeman:        [0x30456b,0xdce9f7,0x172135,.302,.205,.145],
-  unemployed:       [0x358c95,0x8ff6e2,0x17354f,.289,.204,0],
-  estate_technician:[0xf4a72d,0xffeda8,0x20566b,.286,.14,.122],
-  bus_captain:      [0x974566,0xffd9a2,0x532444,.277,.176,.147],
-  barber:           [0x858ead,0xe7f2ff,0xb32845,.29,.162,0],
-  property_agent:   [0x955f44,0xffcf65,0x781938,.296,.158,.074],
-  personal_trainer: [0xcd472c,0xffd978,0x57222b,.25,.18,0],
-  queue_marshal:    [0xe98d27,0x75e5ea,0x214959,.275,.155,.142],
-  durian_seller:    [0x999b38,0xe9cf6c,0x4b633d,.314,.124,.175],
-  karung_guni:      [0x95643a,0xffdd89,0x344644,.302,.156,.203],
-  grab_driver:      [0x168467,0xb8fff2,0x103d40,.259,.164,.126],
+  swordsman:        [0x809bc4,0xe5efff,0xc32238,.327,.332],
+  paladin:          [0xffdf90,0xfff9e6,0xa55b20,.34,.316],
+  rogue:            [0x594377,0xc2c1eb,0x951e72,.36,.29],
+  corsair:          [0x1f5377,0xffc34d,0x152447,.316,.306],
+  brawler:          [0xbf672c,0xffd086,0x94321c,.249,.324],
+  monk:             [0xb97639,0xffdb7e,0xbe371a,.247,.137],
 };
 
 function cheeks(m,d,id,plate,edge,lining,drop){
@@ -74,25 +60,12 @@ function nape(m,plate,edge,drop){
   }
 }
 
-function peak(m,span,plate,edge,lining){
-  const brim=(u,v,y=0)=>{
-    const a=(u-.5)*(span>.16?tau:2.682),c=Math.cos(a),s=Math.sin(a);
-    const r=.348+(.052+span*(span>.16?1:Math.pow(c,2)))*v;
-    return [s*r,1.306+.048*c-.039*v*v+.016*s*s+y,.92*c*r];
-  };
-  const n=m.coarse?17:32;
-  sheet(m,brim,n,5,(u,v)=>tint(plate,.963+.193*v),true);
-  sheet(m,(u,v)=>brim(u,v,-.021),n,3,lining);
-  piping(m,t=>brim(t,1,-.01),n,.013,edge,6);
-  if(!m.coarse)piping(m,t=>brim(t,.823,.003),n,.005,lining,4);
-}
-
 export function battleHelmet(m,id) {
   const pattern=patterns[id];
   if(!pattern)return false;
-  const [plate,edge,lining,height,drop,span]=pattern;
-  const ribs=id==='monk'?12:id==='estate_technician'?4:drop>.22?8:6;
-  const fluting=id==='rogue'||id==='monk'||id==='personal_trainer';
+  const [plate,edge,lining,height,drop]=pattern;
+  const ribs=id==='monk'?12:8;
+  const fluting=id==='rogue'||id==='monk';
   const n=m.coarse?24:48;
   const point=(a,v,off=0)=>{
     const phi=v*1.570796,rib=Math.cos(a*ribs),c=Math.cos(a);
@@ -121,8 +94,7 @@ export function battleHelmet(m,id) {
     for(let j=0;j<12;j++)if(j%3)bead(m,...brow(j/12,.5,.006),.015,edge);
     nape(m,plate,edge,drop);
     for(const d of sides)cheeks(m,d,id,plate,edge,lining,drop);
-    if(span)peak(m,span,plate,edge,lining);
-    if(!battleCrest(m,id,plate,edge,lining))tradeBadge(m,id,plate,edge,lining);
+    battleCrest(m,id,plate,edge,lining);
   },tailoring);
   return true;
 }

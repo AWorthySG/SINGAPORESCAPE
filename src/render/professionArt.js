@@ -1,4 +1,5 @@
 import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
+import { classArtRevision } from '../data/classRoster.js';
 import { weaponTypeOf } from '../data/classes.js';
 import { heroCanvasPoint } from './actorlight.js';
 import { drawPictureTool } from './heroanim.js';
@@ -51,7 +52,7 @@ const OUTFIT_REVISIONS = {
   startup_founder: { query: '?v=grey-hoodie' },
 };
 export function professionArtRevision(id, part) {
-  if (part === 'head' && (id === 'bus_captain' || id === 'delivery_rider' || id === 'grab_driver')) return '?v=plated-helm';
+  if (part === 'head' && (id === 'bus_captain' || id === 'delivery_rider' || id === 'grab_driver')) return '?v=' + classArtRevision(id);
   const outfit = OUTFIT_REVISIONS[id];
   return outfit && (!part || !outfit.parts || outfit.parts.has(part)) ? outfit.query : '';
 }

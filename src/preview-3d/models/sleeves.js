@@ -4,7 +4,7 @@ import { onShoulder } from './fitMascot.js';
 import { mitten } from './hands.js';
 import { finish, surface, tailoring } from '../surfaces.js';
 import { badge, brass, gold, gleam, leather, pearl, rigid, skin, sides } from './figure.js';
-import {CLASS_BY_ID} from '../../data/classRoster.js';
+import {classHeadwear} from '../../data/classRoster.js';
 import { outfits, wardrobes } from './wardrobe.js';
 
 const palettes=new Map();
@@ -19,8 +19,9 @@ export function sleeveStyle(id,look=0){
   const ceremonial=cut==='mantle'||cut==='robe';
   const practical=cut==='field'||cut==='reflector'||cut==='apron';
   const rolled=id==='pistoler'||cut==='apron'||id==='merchant'||cut==='vest';
-  const brim=!look&&CLASS_BY_ID[id]?.style==='melee'?'helm':hat;
-  style={id:key,shadow,cloth,trim,hat:brim,cut,detail,armour,wrap,ceremonial,practical,rolled,look};
+  const headwear=!look&&classHeadwear(id);
+  const brim=headwear==='plate'?'helm':hat;
+  style={id:key,shadow,cloth,trim,hat:brim,headwear,cut,detail,armour,wrap,ceremonial,practical,rolled,look};
   palettes.set(key,style);
   return style;
 }

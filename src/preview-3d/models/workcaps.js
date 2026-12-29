@@ -18,10 +18,10 @@ function bill(m,c,edge,width=.357) {
   });
 }
 export function peakCap(m,id,shade,main,edge) {
-  const transit=id==='mrt_controller',police=id==='policeman';
-  const shell=police?0x192d50:main;
+  const bus=id==='bus_captain',transit=id==='mrt_controller',police=id==='policeman';
+  const shell=police?0x192d50:bus?0x843159:main;
   const trim=police?silver:transit?gold:pearl;
-  const lip=police?0x58708c:transit?0xfead2d:0xce651b;
+  const lip=police?0x58708c:bus?0xd892aa:transit?0xfead2d:0xce651b;
   m.lathe([[1.257,.327,.303,ink,0,-.069],[1.29,.386,.353,shade,0,-.06],
     [1.369,.381,.35,lip,0,-.047],[1.394,.396,.366,shell,0,-.053],
     [1.42,.433,.391,shell,0,-.063],[1.48,.428,.379,shell,.008,-.075],
@@ -42,7 +42,20 @@ export function peakCap(m,id,shade,main,edge) {
   };
   for(let i=-12;i<12;i++)m.rod(...visor(i),...visor(i+1),.011,trim,5);
   for(const d of sides)bead(m,...visor(12*d),.026,lip);
-  if(police) {
+  if(bus){
+    // A front-on windscreen, split destination board and two headlamps.
+    m.group(0,1.519,.394,0,()=>{
+      m.block(0,0,0,.163,.145,.035,ink,.018);
+      m.block(0,.002,.019,.152,.133,.022,gold,.013);
+      m.block(0,.009,.034,.121,.061,.013,shade,.007);
+      m.box(0,.004,.043,.009,.062,.01,gleam);
+      m.block(0,.053,.038,.08,.009,.01,gleam,.004);
+      for(const d of sides){
+        bead(m,.049*d,-.037,.036,.014,pearl);
+        m.block(.048*d,-.072,.014,.031,.026,.017,ink,.006);
+      }
+    },1.17,-.2);
+  }else if(police) {
     m.ellipsoid(0,1.516,.401,.057,.078,.018,silver,12,6);
     m.ellipsoid(.003,1.525,.415,.041,.054,.01,0xeff5ff,9,4);
     for(const d of sides){
@@ -142,17 +155,31 @@ export function bikeHelmet(m,dark,main,edge) {
     m.curve([[.33*d,1.402,-.161,.012,dark],[.25*d,1.423,-.301,.036,ink],
       [.121*d,1.413,-.391,0,ink]],7);
   }
-  m.lathe([[1.242,.338,.291,dark,0,-.069],[1.272,.393,.363,ink,0,-.076],
+  const rows=[[1.242,.338,.291,dark,0,-.069],[1.272,.393,.363,ink,0,-.076],
     [1.291,.404,.367,main,0,-.071],[1.367,.416,.371,main,0,-.062],
     [1.486,.384,.346,main,0,-.051],[1.578,.303,.293,main,0,-.01],
-    [1.635,.165,.159,main],[1.646,0,0]],24,true);
-  for(let i=-2;i<3;i++){
-    const a=i*.413;
-    m.group(0,1.479,0,a,()=>{
-      m.ellipsoid(0,0,.36,.057,.094,.012,dark,10,5);
-      m.ellipsoid(0,.009,.368,.044,.077,.012,ink,10,5);
-      stroke(m,[[-.046,-.048,.37],[0,-.084,.37],[.046,-.048,.37]],.008,edge,4);
-    },1,-.315);
+    [1.635,.165,.159,main],[1.646,0,0]];
+  m.lathe(rows,28,true);
+  // Set the intake openings into the curved shell. Their rims follow
+  // the same rise over the forehead as the surrounding green panels.
+  const at=(a,f,offset)=>{
+    const k=Math.floor(f),lo=rows[k],hi=rows[k+1];
+    const lerp=j=>(lo[j]||0)*(k+1-f)+(hi[j]||0)*(f-k);
+    const front=Math.max(0,1-Math.abs(a)*2/Math.PI);
+    return [(lerp(1)+offset)*Math.sin(a),lerp(0)-lerp(5)*front+offset*.5,
+      (lerp(2)+offset)*Math.cos(a)];
+  };
+  for(let i=-2;i<=2;i++){
+    const vent=(u,v,k=.005)=>{
+      const t=u*tau;
+      return at(i*.419+Math.sin(t)*v*.139,4.334+Math.cos(t)*v*.976,k);
+    };
+    sheet(m,vent,16,4,(u,v)=>v<.83?ink:dark);
+    piping(m,t=>vent(t,1,.009),16,.008,edge,5);
+  }
+  for(const d of sides){
+    const stripe=t=>at(d*(.424+.831*t),2.76,.004);
+    piping(m,stripe,11,.018,pearl,6);
   }
   for(const d of sides) {
     // A Y-shaped strap meets just below the temple and runs back into

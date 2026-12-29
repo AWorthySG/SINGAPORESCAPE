@@ -17,10 +17,11 @@ import {
 } from '../game/expeditions.js';
 import { qualityName } from '../game/loot.js';
 import { itemArtSrc } from '../render/icons.js';
+import { classPortrait } from '../data/classRoster.js';
 import { motionOff } from './motion.js';
 
 const bossArt = id => 'assets/creatures/bosses/' + id + '.webp';
-const heroArt = cls => 'assets/creatures/hero/' + cls + '.webp';
+const heroArt = cls => 'assets/' + classPortrait(cls);
 const siteArt = place => place.country ? 'assets/overseas/' + place.landmark + '.webp' : 'assets/world/obj-' + place.landmark + '.webp';
 const seconds = ms => (ms / 1000).toFixed(1) + 's';
 const number = n => n.toLocaleString('en-SG');

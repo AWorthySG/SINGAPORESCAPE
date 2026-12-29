@@ -63,11 +63,12 @@ export function badge(m,x,y,z,r,c,points=4) {
 
 // Keep the brow below the brim, including from the raised gameplay camera.
 function brimHeight(m) {
-  if(m.attire?.helmPattern)return 1;
+  if(m.attire?.helmPattern&&m.sleeve?.headwear!=='work')return 1;
   switch(m.sleeve?.hat){
     case 'bare':case 'wreath':case 'pencil':case 'flower':case 'daisy':
     case 'curl':case 'curls':case 'part':case 'tuft':case 'bun':
-    case 'comb':case 'quiff':case 'headphones':return 0;
+    case 'comb':case 'quiff':case 'headphones':case 'agent':case 'clerk':case 'manager':
+    case 'pins':case 'bow':return 0;
     case 'hood':case 'ribbon':case 'sunglasses':case undefined:return .54;
     default:return 1;
   }

@@ -21,7 +21,7 @@ import {surface,finish,tailoring as trimPalette} from '../surfaces.js';
 import {jacketShape,hem} from './apparel.js';
 import {headpiece} from './hats/gear.js';
 import {battleHelmet} from './hats/battle.js';
-import {CLASS_BY_ID} from '../../data/classRoster.js';
+import {classHeadwear} from '../../data/classRoster.js';
 import { tailoring } from './tailoring.js';
 import { backQuiver, fieldGear } from './fieldGear.js';
 import { hatTrim } from './millinery.js';
@@ -185,11 +185,12 @@ export function costume(m,id,time,walk,kit,motion={}) {
     hem(part,kit.greaves);
     fitJacket(part);
   },clothLevel);
-  // Preserve an explicitly chosen costume or a fitted suit's plated
-  // headpiece. A soft hood or circlet contributes its finish to the class
-  // helmet instead of replacing it. Nothing changes in the equipment slots.
-  const melee=!look&&CLASS_BY_ID[id]?.style==='melee';
-  const worn=!look&&kit?.helmPattern;
+  // Job uniforms keep their own headgear even when a helmet is equipped.
+  // A chosen costume still owns the whole look. Gear stats are independent.
+  const headwearType=!look&&classHeadwear(id);
+  const melee=headwearType==='plate', work=headwearType==='work';
+  const worn=!look&&!work&&kit?.helmPattern;
+  const dye=work?0:kit?.helm;
   const fitted=worn&&(!melee||worn.family==='plate'&&/helm(et)?$/.test(worn.base))?worn:null;
   const wreath=fitted&&id==='dancer'&&fitted.base.endsWith('_headdress');
   // Keep the top of a fitted helmet just clear of the crown. Decorations
@@ -198,7 +199,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
     /helm(?:et)?$/.test(fitted.base)?1.262:1.348;
   m.group(0,.024,0,(motion.look||0)-(motion.turn||0),()=>{
     const first=m.count;
-    rigid(m,fitted?'hat/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
+    rigid(m,fitted?'hat/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(dye||0),part=>{
       if(wreath)surface(part,finish.hair,()=>hair(part));
       if(fitted)return part.group(0,level,0,0,()=>headpiece(part,fitted));
       if(look===7)stockingCap(part,dark,cloth);
@@ -206,7 +207,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
         headwear(part,id,palette);
         hatTrim(part,id,palette);
       }
-      metal(part,0,kit?.helm);
+      metal(part,0,dye);
     },clothLevel);
     if(!look&&!fitted&&id==='merchant')tassel(m,time,walk,motion);
     if(wreath||!fitted&&(!look||look===1)&&(id==='dancer'||id==='tuition_teacher'||id==='florist'))

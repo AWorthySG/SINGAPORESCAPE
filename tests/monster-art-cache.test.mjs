@@ -5,10 +5,10 @@ import { runInNewContext } from 'node:vm';
 import { abilityIconHTML, hudAbilityIcon, itemArtSrc, itemIconSVG } from '../src/render/icons.js';
 import { bossPortraitSrc, heroArtSrc, portraitFor } from '../src/render/sprites.js';
 import { loadMascotBody, mascotBodySrc } from '../src/render/mascotHero.js';
-import { drawFisherVest, FISHER_VEST_ART } from '../src/render/professionArt.js';
+import { drawFisherVest, FISHER_VEST_ART, professionRigSrc } from '../src/render/professionArt.js';
 import { CLASSES } from '../src/data/classes.js';
 import { CLASS_TECHNIQUES } from '../src/data/abilities.js';
-import { NEIGHBOURHOOD_PROFESSIONS } from '../src/data/neighbourhoodProfessions.js';
+import { PROFESSION_BY_ID } from '../src/data/professions.js';
 import { raceBadgeImage } from '../src/render/raceart.js';
 import { RACES } from '../src/data/races.js';
 
@@ -246,13 +246,13 @@ test('repainted field finds share a fresh sticker URL in inventory and on the gr
 
 test('all Baby A-Worthling portraits update for returning players', async () => {
   const { previous, revised, request, requests, seed, setOffline } = artworkCache();
-  const updated = new Set(NEIGHBOURHOOD_PROFESSIONS.map(({ id }) => id));
   for (const { id, style } of CLASSES) {
     const path = `assets/creatures/hero/${id}.webp`;
     const portrait = heroArtSrc(id);
-    const version = style === 'melee' ? 'plated-helm' : updated.has(id) ? 'baby-aworthling-outfits' : ({ fisher: 'fishing-vest', dancer: 'long-hair' }[id] || 'baby-aworthling');
+    const version = PROFESSION_BY_ID[id] ? 'job-headwear' : style === 'melee' ? 'plated-helm'
+      : id === 'dancer' ? 'long-hair' : 'baby-aworthling';
     assert.equal(portrait, `${path}?v=${version}`);
-    seed(updated.has(id) ? `${path}?v=profession-mascots` : path);
+    seed(PROFESSION_BY_ID[id] && style === 'melee' ? `${path}?v=plated-helm` : path);
     setOffline(true);
     assert.equal(await request(portrait), previous);
     setOffline(false);
@@ -261,16 +261,23 @@ test('all Baby A-Worthling portraits update for returning players', async () => 
   }
 });
 
+test('vehicle heads and job portraits request the same art release', () => {
+  for (const id of ['bus_captain', 'delivery_rider', 'grab_driver']) {
+    assert.equal(professionRigSrc(id, 'head'), 'assets/creatures/hero/rig/' + id + '-head.webp?v=job-headwear');
+    assert.ok(heroArtSrc(id).endsWith('?v=job-headwear'));
+  }
+});
+
 test('the repainted professions reload both mascot facings and retain offline fallbacks', async () => {
   const { previous, revised, request, requests, seed, setOffline } = artworkCache();
   const previousImage = globalThis.Image;
   globalThis.Image = class {};
   try {
-    for (const { id, style } of CLASSES.filter(c => c.style === 'melee' || NEIGHBOURHOOD_PROFESSIONS.some(p => p.id === c.id))) {
+    for (const { id } of CLASSES.filter(c => c.style === 'melee' || PROFESSION_BY_ID[c.id])) {
       for (const rear of [false, true]) {
         const path = mascotBodySrc(id, rear);
         const src = loadMascotBody(id, rear).src;
-        assert.equal(src, `${path}?v=${style === 'melee' ? 'plated-helm' : 'baby-aworthling-outfits'}`);
+        assert.equal(src, `${path}?v=${PROFESSION_BY_ID[id] ? 'job-headwear' : 'plated-helm'}`);
         seed(`${path}?v=profession-mascots`);
         setOffline(true);
         assert.equal(await request(src), previous);
