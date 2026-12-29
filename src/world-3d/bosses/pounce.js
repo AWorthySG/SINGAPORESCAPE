@@ -1,3 +1,4 @@
+import {burningTail,relic} from './guardians.js';
 import {newMane,runner} from './mantles.js';
 import {whiskers} from './maneForms.js';
 import {contour,marking,rosette} from '../creatures/contour.js';
@@ -98,6 +99,7 @@ function train(m,p,s,y){
   const rise=.084*Math.sin(t*3.021),wave=.078*Math.sin(3.021*t-.476);
   const end=[(s.clock?.553:s.nian?.37:.426)+wave,
     (s.clock?.754:s.jasper?.88:s.matron?.588:.661)+rise-.094*drive,-.397+.094*prep];
+  if(s.jasper&&!p.form?.lair)return burningTail(m,p,y,wave);
   if(s.storm)return stormTrain(m,p,y,wave);
   if(s.moon)return flukes(m,p,true);
   // The tail balances the shoulders during a rake. The leopard's
@@ -205,10 +207,14 @@ function claw(m,p,s,y,d,b){
   const reach=leading?drive:b>0&&s.hunter?.741*drive:0;
   const rest=(1-drive)*(1-prep)*(1-(p.walk||0));
   const stride=s.jasper?.133:s.nian?.081:s.clock?.041:s.harimau?.136:s.sultan?-.083:s.moon?.049:0;
+  const perched=s.jasper&&leading&&!p.spent&&!p.maim;
   const z=(s.hunter?.331:.228)*b-.063+.083*d*step*b+reach*.307+rest*stride*b*d+
-    (s.jasper&&leading?.119:s.harimau&&b>0?.103:s.clock&&leading?.147:0)*rest;
-  const h=.093+.064*Math.max(0,d*step*b)+reach*.108+(leading?.117*prep+(s.clock?.137:s.jasper?.097:0)*rest:0);
-  const x=(s.hunter?.199:.204)*d;
+    (perched?.271:s.jasper&&leading?.119:s.harimau&&b>0?.103:s.clock&&leading?.147:0)*rest;
+  // The guardian strikes over the relic. The full length of the toes
+  // must clear its rim on both the forward stroke and the recovery.
+  const h=perched?.393+.081*prep+.037*reach+.062*Math.max(0,-step):
+    .093+.064*Math.max(0,d*step*b)+reach*.108+(leading?.117*prep+(s.clock?.137:s.jasper?.097:0)*rest:0);
+  const x=(s.hunter?.199:perched?.244+.067*reach:.204)*d;
   const draw=chip=>{
     haunch(m,.163*d,y+(b>0?.032:.026),b*.257-.086,x,h,z,b>0?.087:.092,c,b>0,d,s.royal);
     const polish=s.jasper||s.nian||s.clock;
@@ -229,14 +235,7 @@ function claw(m,p,s,y,d,b){
       m.frustum(x,h+.061,z-.057,.121,.12,.019,gold,11);
       gem(m,x,h+.101,z+.061,.036,s.jasper?teal:s.clock?red:gold);
     }
-    if(s.jasper&&leading&&!chip){
-      m.ellipsoid(x,h+.031,z+.133,.128,.128,.128,gold,13,8);
-      badge(m,x,h+.036,z+.261,.077,brass,8);
-      for(let i=0;i<5;i++)m.group(x,h+.031,z+.133,0,()=>{
-        loop(m,0,0,0,.127,.127,.006,brass,13);
-      },1,i*.627,i*.261);
-      gem(m,x,h+.038,z+.263,.043,red);
-    }
+
   };
   if(!s.bite&&leading)joint(m,p,1,x,h,z+.109,.118,draw);
   else if(s.shadow&&b<0&&d>0)joint(m,p,2,x,h,z+.064,.114,draw);
@@ -257,27 +256,7 @@ function neck(m,p,s,y){
       gem(m,0,.064,.014,.033,cream);
     },1,.214,-.474);
   }
-  if(s.jasper&&p.form?.lair&&!p.spent){
-    // A pierced stone prayer wheel takes the place of the round ball.
-    m.group(-.291,y-.032,.441+.122*drive,-.193,()=>{
-      loop(m,0,0,0,.201,.201,.044,brass,18);
-      loop(m,0,0,.043,.169,.169,.015,gleam,18);
-      for(let i=0;i<8;i++)m.group(0,0,0,0,()=>{
-        m.rod(0,.029,0,0,.185,0,.017,gold,6);
-        bead(m,0,.202,.044,.019,teal);
-      },1,0,i*.7854);
-      gem(m,0,0,.023,.093,teal);
-      gem(m,0,0,-.034,.076,teal);
-    },1,.234-.472*drive,.119*p.step+.469*drive);
-  }else if(s.jasper&&!p.spent){
-    m.group(-.244,y-.048,.367+.087*drive,.161,()=>{
-      m.ellipsoid(0,0,0,.166,.16,.162,0xf38d13,14,8);
-      for(let j=0;j<6;j++)m.group(0,0,0,j*1.047,()=>{
-        m.curve([[0,-.149,.014,.012,brass],[.052,-.047,.151,.014,gold],
-          [.031,.086,.139,.013,gleam],[0,.153,.009,.009,brass]],6);
-      });
-    },1.03,.62*drive,p.step*.357);
-  }
+  if(s.jasper&&!p.spent&&!p.maim)relic(m,p);
   if(s.band||s.clock||s.nian||s.jasper){
     const tint=s.clock?teal:s.harimau?red:s.jasper?brass:gold;
     m.group(0,y+.059,.103,0,()=>m.frustum(0,0,0,.235,.227,.047,tint,14),1,.282);
@@ -312,6 +291,7 @@ function neck(m,p,s,y){
 }
 export function cat(m,p){
   const s=catKind(p.key);
+  if(s.jasper&&!p.form?.lair)p={...p,c:p.hurt>.32?0xff8134:0xca3720};
   const {drive,step,beat,prep}=p;
   const pounce=s.hunter?Math.sin(Math.PI*drive)*.069:0;
   const y=(s.storm?.328:s.shadow?.38:s.hunter?.362:s.matron?.332:s.jackal?.39:s.jasper?.445:s.clock?.376:s.harimau?.343:s.sultan?.422:.391)+.044*Math.abs(step)-.056*prep+pounce;
