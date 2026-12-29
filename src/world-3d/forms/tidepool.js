@@ -1,6 +1,6 @@
 import {genalSpines} from './reefs.js';
 import {shade,sides,pearl,gold} from '../creatures/shapes.js';
-import {vaneTip} from '../creatures/vanes.js';
+import {vane,vaneTip} from '../creatures/vanes.js';
 import {bead} from '../../preview-3d/models/figure.js';
 
 export function telson(m,p,skin,c,k){
@@ -17,6 +17,25 @@ export function telson(m,p,skin,c,k){
     }
   }
   const tilt=(flared?.597:elder?.231:dire?.481:wild?.204:young?.023:feral?.369:.054)+(habitat?.093:0);
+  if(feral&&!habitat){
+    // Plates overlap like a folded shield. Fold back the outer points
+    // but retain the curve along the centre of each plate.
+    for(let i=0;i<4;i++){
+      const z=.121-.123*i,h=.094+.059*i;
+      const rows=[];
+      for(let j=-4;j<=4;j++){
+        const u=j*.286,[x,y]=skin(z,u),r=Math.cos(u);
+        rows.push([[x,y-.019,z+.063],[x*1.309,y+h*r+.023,z-.119*r-.039]]);
+      }
+      const plate=vane(m,rows,i%2?0xb2512e:0xe38136,k,{axis:[0,1,0],camber:.049});
+      const ridge=[0,.128,.25,.38,.5,.62,.75,.872,1];
+      vane(m,ridge.map(u=>{
+        const [x,y,b]=plate(u,1);
+        return [[x,y,b],[x*.73,y*.526-.027,b+.05]];
+      }),shade(c,.731),c,{camber:.009,axis:[0,0,-1]});
+      m.sweep(ridge.map(u=>[...plate(u,1,.005),.014,k]),7);
+    }
+  }
   const lift=tilt+.29*p.hit;
   const tip=[.089*Math.sin(3*p.t)*reach,lift+.118,-.47-.491*reach+.17*p.hit];
   const shaft=[[0,.04,-.413,.066,shade(c,.713)],[0,.092,-.562,.052,c],

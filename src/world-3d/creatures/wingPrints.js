@@ -104,6 +104,14 @@ export function wingPrint(m,p,d,j,r,h,fast) {
   }
   outline.push(rows.at(-1));
   const at=vane(m,m.coarse?rows:outline,c,edge,{camber:fast?.012:.023,band:fast?.055:.109,vein:shade(c,1.37)});
+  if(id==='scarlet_darter'&&habitat){
+    // The opaque pterostigma stays at the leading edge even in a bank.
+    const path=[.503,.713,.896].map((u,l)=>[...at(u,.793,.003),[.004,.017,.008][l],dark]);
+    m.sweep(path,6,true);
+    m.sweep(path.map(([x,y,z,r])=>[x,y-.005,z+.005,r*.747,spot]),6,true);
+    for(let j=0;j<2;j++)m.sweep([.05,.23,.42,.629,.812,.96].map(t=>[
+      ...at(.379+.128*j+.037*Math.sin(t*Math.PI),t,.002),.009,dark]),5);
+  }
   if(ore){
     for(let i=0;i<3;i++){
       const u=.476+.154*i,v=j<0?.231:.737;

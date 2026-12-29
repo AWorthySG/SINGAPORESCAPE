@@ -287,6 +287,20 @@ export function bug(m,p){
   m.group(0,y,0,0,()=>{
     const shell=abdomen(m,c,k,!scorp,fuzz);
     if(!scorp&&!fuzz){
+      if(p.form?.id==='wild_jungle_spider'){
+        // Sweep the two long dorsal spines back from the oval abdomen.
+        for(const d of sides){
+          const [x,h,b]=shell(-.337,.922*d);
+          m.curve([[x*.677,h-.044,b,.071,0xb23729],[x+.105*d,h+.031,b-.048,.067,0xee8236],
+            [x+.235*d,h+.121,b-.109,.056,0x3e2937],[x+.304*d,h+.263,b-.093,.038,0x472336],
+            [x+.316*d,h+.39,b+.048,.018,0xe5af4f],[x+.241*d,h+.47,b+.112,.001,pearl]],9);
+          for(let j=0;j<2;j++){
+            const [a,y,z]=shell(-.233+j*.114,.792*d);
+            m.curve([[a,y-.019,z,.056,c],[a+.098*d,y+.062,z,.05,k],
+              [a+.155*d,y+.136-.083*j,z+.053,.003,0x492333]],7);
+          }
+        }
+      }
       marking(m,shell,[[-.491,0,.003],[-.392,0,.029],[-.232,0,.041],[-.123,0,.004]],shade(k,1.346));
       for(const d of sides)for(let j=0;j<4;j++){
         const z=-.408+.074*j,a=d*(.581+.29*(j%2));

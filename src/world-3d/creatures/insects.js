@@ -91,13 +91,13 @@ export function moth(m,p) {
       m.group(.056*d,.066,.029,0,()=>{
         for(const j of sides){
           const long=fast?(j>0?.29:.267):j>0?.33:.277;
-          const roll=fast?(flame?.357:.159):j>0?fore:lower;
+          const roll=fast?(flame?.357:stock==='scarlet_darter'&&habitat?.523:.159):j>0?fore:lower;
           const lift=j>0?.048:-.052;
           m.group(0,lift,-.018,-d*.171,()=>{
             m.group(d*long*.792,0,0,0,()=>wingPrint(m,p,d,j,long,fast?.072:.17,fast));
           },1,0,j*d*roll);
         }
-      },1,fast?(flame?-.971:-1.232):-.421,d*((fast?flame?.219:.049:habitat?.077:.197)+power));
+      },1,fast?(flame?-.971:-1.232):-.421,d*((fast?flame?.219:stock==='scarlet_darter'&&habitat?.318:.049:habitat?.077:.197)+power));
     }
     if(!fast&&!stock.includes('ore_butterfly')){
       m.curve([[0,.04,.245,.012,dark],[0,-.043,.299,.01],[.018,-.109,.265,.008],

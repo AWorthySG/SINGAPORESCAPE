@@ -72,6 +72,18 @@ export function hornProfile(m,d,form){
     return true;
   }
   if(stock==='sambar_deer'){
+    if(stage==='wild'&&!habitat){
+      // The broad beam bends back on itself before it forks. The brow
+      // tine reaches forward, clear of the ear throughout the head turn.
+      m.curve([[d*.079,.081,0,.043,bone],[d*.144,.206,-.045,.041,bone],
+        [d*.371,.27,-.186,.037,0x845734],[d*.47,.425,-.311,.027,bone],
+        [d*.386,.577,-.405,.021,honey],[d*.239,.673,-.418,.002,pearl]],9);
+      m.curve([[d*.151,.208,-.051,.033,bone],[d*.252,.295,.058,.031,bone],
+        [d*.231,.414,.124,.015,honey],[d*.184,.465,.15,.002,pearl]],7);
+      m.curve([[d*.437,.369,-.286,.032,bone],[d*.579,.469,-.199,.021,honey],
+        [d*.606,.573,-.126,.003,pearl]],8);
+      return true;
+    }
     const young=stage==='young',n=young?0:stage==='feral'?1:stage==='wild'?2:old?4:3;
     const s=(young?.149:old?.419:.284)+w,h=(young?.213:old?.417:stage==='feral'?.605:.496)+w;
     const rows=[[.081*d,.081,0,.031,bone]];
