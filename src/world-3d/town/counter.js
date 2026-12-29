@@ -57,13 +57,7 @@ function vest(m){
     });
   });
 }
-function fieldKit(m,siti) {
-  // The expedition scarf rounds the back of the head below the sun hat.
-  if(siti) {
-    m.ellipsoid(0,1.052,-.174,.466,.414,.29,green,15,8);
-    for(const d of sides)m.curve([[.241*d,1.366,.092,.075,green],[.373*d,1.192,.07,.079,leaf],
-      [.421*d,.969,.05,.083,leaf],[.381*d,.864,.125,.112,green],[.227*d,.782,.381,.07,leaf]],8);
-  }
+function fieldKit(m) {
   m.lathe([[.722,.431,.414,green],[.77,.486,.445,leaf],[.808,.46,.423,green],[.843,.433,.403]],18,true,true);
   for(const d of sides){
     m.rod(.254*d,.743,.382,.124*d,.515,.44,.021,ink,6);
@@ -71,7 +65,7 @@ function fieldKit(m,siti) {
     m.ellipsoid(.279*d,.337,.29,.086,.058,.049,leaf,7,4);
   }
   bead(m,0,.752,.448,.067,leaf);
-  leaves(m,0,1.43,.37,.548);
+  leaves(m,-.015,.733,.504,.395);
 }
 
 export function fit(m,s) {
@@ -80,7 +74,7 @@ export function fit(m,s) {
   return true;
 }
 export function finishing(m,s) {
-  if(s.id==='rq_ranger_siti'||s.id==='rq_ranger_boon')fieldKit(m,s.id==='rq_ranger_siti');
+  if(s.id==='rq_ranger_siti'||s.id==='rq_ranger_boon')fieldKit(m);
 }
 export function brassKey(m) {
   // Rounded quatrefoil ring, thumb stop and two stepped teeth.
