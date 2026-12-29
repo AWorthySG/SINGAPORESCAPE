@@ -1,5 +1,6 @@
 // Primary feathers reach past the elbow. The smaller coverts overlap the
 // roots so even a raised or damaged wing has continuous plumage.
+import {primary,reach} from './quills.js';
 import {pinion} from './primaries.js';
 import {flightPlan} from './aerie.js';
 import {vane} from '../creatures/vanes.js';
@@ -63,7 +64,7 @@ function fan(m,p,d,chipped,kind) {
   const fold=kind===1,owl=kind===2,glide=kind===3,stone=key==='ruby_garuda';
   const crowned=key==='the_garuda';
   const swift=key==='typhoon_swallow',kite=key==='id_barelang_kite',bell=key==='ubin_bellbird';
-  const plan=flightPlan(p);
+  const plan=flightPlan(p),shape=primary(p);
   const length=plan.wing*(fold?.423:swift?.627:owl?.468:glide?.749:stone?.683:.604)*(chipped?.577:1);
   const local=pinion(p),n=local?local[2]:plan.n;
   m.ellipsoid(.084*d,-.056,-.032,.197,fold?.147:.179,.109,deep,10,6);
@@ -76,8 +77,8 @@ function fan(m,p,d,chipped,kind) {
   for(let i=n-1;i>=0;i--) {
     const u=i/(n-1),X=d*(.117-.036*u),Y=.055-.177*u;
     const a=local?local[3]+(local[4]-local[3])*u:plan.a*(1-u)+(fold?1.786:owl?.97:glide?.687:stone?.63:/garuda/.test(key)?.808:.748)
-      +(fold?.899:swift?.857:bell?1.108:owl?1.189:kite?.98:glide?1.409:1.466)*u;
-    const h=local?length*((1-u)*local[5]+u*local[6]+Math.sin(u*3.14)*local[7]):length*(1-u*(fold?.456:swift?.542:glide?.411:crowned?.297:.369))*(1+.118*Math.sin(3.14*u));
+      +(fold?.899:swift?.857:bell?1.108:owl?1.189:kite?.98:glide?1.409:1.466)*u+(shape?.[3]??0)*(1-u);
+    const h=shape?length*reach(shape[0],u):local?length*((1-u)*local[5]+u*local[6]+Math.sin(u*3.14)*local[7]):length*(1-u*(fold?.456:swift?.542:glide?.411:crowned?.297:.369))*(1+.118*Math.sin(3.14*u));
     const r=(fold?.071:crowned?.107:swift?.084:owl?.092:glide?.104:.102)*(1-.361*u);
     if(stone){
       m.group(X,Y,-.036,0,()=>{
@@ -85,7 +86,7 @@ function fan(m,p,d,chipped,kind) {
           [h*.881,r*.506,r*.299,0xff4545],[h,0,0,pink]],5,false);
         m.rod(0,h*.659,r*.641,0,h*.921,r*.178,.005,cream);
       },1,.141,-a*d);
-    } else plume(m,X,Y,-.02-.013*i,r,h,mid,-d*a,fold?-.49:.127,tip);
+    } else plume(m,X,Y,-.02-.013*i,r,h,mid,-d*a,shape?shape[2]*(1-.4*u):fold?-.49:.127,tip);
     if(crowned){
       // Alternating scarlet primaries and cream coverts follow the
       // outer fan, even when one wing loses its outermost feathers.
@@ -124,7 +125,7 @@ export function wings(m,p,owl) {
       key==='sea_eagle_sovereign'?-.205:key==='seven_suns'?-.468:key==='monsoon_kite'?.098:
       key==='id_barelang_kite'?.013:key==='ruby_garuda'?-.087:key==='the_garuda'?.047:-.214;
     const roll=local?local[0]+flap*(fold?.086:.251)-.487*drive+.422*prep:fold?-.158+.052*p.beat+.707*prep-.424*drive:
-      level+flap*(owl?.086:glide?.222:.245)-.547*drive+.469*prep;
+      (primary(p)?.[1]??level)+flap*(owl?.086:glide?.222:.245)-.547*drive+.469*prep;
     const pitch=fold?.114:-.113+.272*drive;
     m.group(.184*d,.59+.067*prep,-.052,local?local[1]*d:fold?.857*d:(key==='my_perak_hornbill'?.33:glide?.081:.101)*d,()=>{
       const spread=chip=>sculpture(m,'flights/'+(p.form?.id??key)+'/'+d+'/'+chip,q=>fan(q,p,d,chip,span));

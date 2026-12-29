@@ -8,15 +8,17 @@ import {ink,coronet,tuft,frown,gaze,blush,pad,sculpture,tau,snow} from './finish
 import {plume} from './flight.js';
 
 function batWing(m,p,s,d){
-  const fore=[0,.04,.021],wrist=[.225*d,s.fig?.237:.276,.021];
+  const fore=[0,.04,.021],wrist=[(s.fig?.225:.302)*d,s.fig?.237:.291,.021];
   const grove=s.fig&&s.local;
-  const tip=[d*(grove?.721:s.fig?.604:.517),grove?.211:s.fig?.362:.423,-.082];
+  const tip=[d*(grove?.721:s.fig?.687:.559),grove?.211:s.fig?.174:.541,-.082];
   const digits=grove?[tip,[d*.619,-.103,-.084],[d*.49,-.271,-.019],
     [d*.32,-.439,-.068],[d*.019,-.188,-.08]]:[tip,[d*.522,.132,-.063],[d*.453,-.073,-.071],
     [d*.299,s.fig?-.256:-.201,-.119],[d*.024,-.165,-.087]];
+  if(s.fig&&!grove)digits.splice(1,3,[d*.536,-.034,-.091],[d*.395,-.219,-.101],[d*.196,-.317,-.143]);
+  if(!s.fig)digits.splice(1,3,[.617*d,.207,-.073],[d*.526,-.014,-.027],[d*.267,-.229,-.101]);
   const vein=s.fig?0xdd9230:0x302538,web=s.fig?0xad3d7a:0x456f2a;
   m.curve([[...fore,.041,p.c],[d*.078,.173,.007,.047,p.c],[...wrist,.031,p.k],
-    [d*.364,.337,-.022,.022,p.c],[...tip,.004,vein]],8);
+    [d*.364,s.fig?.244:.373,-.022,.022,p.c],[...tip,.004,vein]],8);
   m.curve([[...wrist,.023,p.k],[d*.198,wrist[1]+.066,.021,.018,vein],
     [d*.216,wrist[1]+.099,.04,.002,cream]],6);
   for(let i=0;i<4;i++){
@@ -37,6 +39,12 @@ function batWing(m,p,s,d){
     }
   }
   m.tri(fore,wrist,digits.at(-1),web);
+  if(!s.fig){
+    for(let i=0;i<3;i++){
+      const [x,y,z]=digits[i];
+      m.curve([[x*.86,y*.921,z,.019,ink],[x,y,z,.029,p.c],[x+.056*d,y+.071,z+.069,.002,cream]],7);
+    }
+  }
 }
 function feelers(m,p,s){
   for(const d of sides){
@@ -109,6 +117,12 @@ function fruitBat(m,p,s){
     if(!chip){
       for(let i=-2;i<=2;i++)tuft(m,i*.062,-.059,.093-.011*i*i,.58,i>0?1:-1,s.fig?0xaa508c:0x633463,pink,Math.PI+.412*i);
       gem(m,0,-.137,.209,.068,gold);
+      if(!s.fig)for(let j=0;j<5;j++){
+        m.group(0,-.051,.036,(j-2)*.625,()=>{
+          vaneTip(m,[0,.118,.019],[0,.017,.233],[0,-.112,.244],
+            [.083,.018,.016],0x4d8f28,0x9ecd3b);
+        });
+      }
     }
   });
   for(const d of sides)pad(m,d*.092,-.267,.046,.052,c,cream);
@@ -135,7 +149,14 @@ function fruitBat(m,p,s){
       }
       rosette(m,0,.328,0,.227,0x6a991e,6,.19);
     });
-    else m.group(0,.164,.043,0,()=>coronet(m,.092,0xad327f));
+    else m.group(0,.164,.043,0,()=>{
+      coronet(m,.094,0xad327f);
+      for(let j=0;j<4;j++){
+        m.group(0,.052,0,j*1.571,()=>{
+          vaneTip(m,[0,0,.031],[0,.087,.136],[0,.096,.212],[.056,0,.019],0x427625,0x96d23d);
+        });
+      }
+    });
   },1,.163*drive);
   if(!s.fig)joint(m,p,2,0,-.189,.156,.087,chip=>{
     if(chip)return;

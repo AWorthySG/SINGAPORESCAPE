@@ -1,3 +1,4 @@
+import {regent,crestFeathers} from './quills.js';
 import {districtTail,pinion} from './primaries.js';
 import {cape,flightPlan,train} from './aerie.js';
 import {rig,joint,bead,gem,shade,bell,blossom,pink,teal,gold,brass,gleam,pearl,cream,dark,red,ice,sides} from './forms.js';
@@ -15,9 +16,9 @@ function fan(m,p,orchid) {
       const high=p.form?.lair;
       const a=i*((high?.191:orchid?.187:.214)+.017*beat-.058*drive);
       m.group(0,.293,-.291,0,()=>{
-        const h=high?(i%2?.713:1.19-.076*Math.abs(i)):(i%2?.776:.947);
+        const h=high?(i%2?.713:1.19-.076*Math.abs(i)):orchid?(.996+.201*Math.cos(i*1.174)-.029*Math.abs(i)):(.67+.437*Math.abs(i)/6);
         train(m,p,i,h,orchid);
-        if(orchid&&i%2)blossom(m,0,h-.237,.078,.142,i%3?pink:0xc0146f);
+        if(orchid&&i%2)blossom(m,0,h-.195,.092,high?.142:.174,i%3?pink:0xc0146f);
       },1,-.139-.084*drive,-a);
     }
   });
@@ -138,6 +139,7 @@ function bird(m,p) {
       }
     }
     if(key==='kenyalang_ubin')perch(m);
+    regent(m,p);
     tail(m,p);
     wings(m,p,owl);
     if(key==='orchid_duchess'||key==='kenyalang_ubin')mantle(false);
@@ -145,7 +147,7 @@ function bird(m,p) {
     for(const d of sides)talon(m,p,d,flying);
     const h=(owl?.717:.776)+.207*(flightPlan(p).stride-1)+.023*beat+.049*p.prep-.099*drive;
     const bob=owl?.431*Math.sin(.7*t)*(1-drive):bill||crow?.232*Math.sin(t*1.36)*(1-drive):step*.136;
-    m.group(0,h,(flying?.186:.123)+.182*drive-.065*p.prep,bob,()=>birdHead(m,p,bill,owl&&!song),owl?.973:.926,.36*drive-.144*p.prep);
+    m.group(0,h,(flying?.186:.123)+.182*drive-.065*p.prep,bob,()=>{birdHead(m,p,bill,owl&&!song);crestFeathers(m,p);},owl?.973:.926,.36*drive-.144*p.prep);
     if (sun||key==='ubin_bellbird')joint(m,p,2,0,.384,.299,.099,chipped=>{
       if(chipped) return;
       if(sun){
