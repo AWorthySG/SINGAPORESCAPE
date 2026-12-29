@@ -10,7 +10,7 @@ import {scaledHead} from './saurian.js';
 import { hood, frogCloak, shellTiles, scalePattern } from './riverTrim.js';
 import { contour,marking,rosette as spot } from './contour.js';
 import { dark, gold, pearl, sides, shade, swoop } from './shapes.js';
-import { bead, badge } from '../../preview-3d/models/figure.js';
+import { bead, badge, loop } from '../../preview-3d/models/figure.js';
 import { rosette, blossom, leaf } from '../field/details.js';
 
 export function frog(m,p) {
@@ -112,16 +112,16 @@ export function terrapin(m,p) {
     }
     for (const d of sides) for(const u of sides) {
       const q=d*u*step,x=d*(sea?.367:.268),z=u*.241+.097*q;
-      if (sea) m.group(x,-.076,z,.712*d*u,()=>{
+      if (sea) m.group(x,-.076,z,(u>0?1.203:.979)*d*u,()=>{
         m.group(0,0,0,u<0?Math.PI:0,()=>{
           const fin=contour(m,[[-.177,0,.01,.01],[-.091,.068,-.073,.064],
             [.018,.112,-.061,.067],[.151,.105,-.039,.047,.03,c,-.025*d],
-            [.27,.052,-.032,.021,0,c,-.104*d],[.359,0,-.038,-.038,0,c,-.179*d]],
+            [.27,.081,-.033,.029,0,c,-.104*d],[u>0?.441:.359,0,-.038,-.038,0,c,-.154*d]],
             c,{n:10,back:shade(c,1.119),belly:rim});
           if(!m.coarse)for(let i=0;i<4;i++)spot(m,fin,.033+.056*i,(i%2?.61:-.36)*d,
             .021,.373,rim,shade(cap,.772));
         });
-      },.79+.21*fan,.348*Math.sin(t*5+u)+q*.267);
+      },(u>0?1.176:wave?.708:.865)*(.79+.21*fan),.348*Math.sin(t*5+u)+q*.267);
       else {
         const base=-.174+Math.max(0,q*.076);
         m.group(x,base,z,0,()=>{
@@ -134,14 +134,15 @@ export function terrapin(m,p) {
         });
       }
     }
-    const z=(wave?.561:.499)+.205*hit,y=.063+.043*Math.cos(t*2)-hit*.039;
+    const z=(wave?.626:tiled?.591:sea?.601:.563)+.192*hit;
+    const y=(sea?.144:tiled?.128:sky?.184:.118)+.038*Math.cos(t*2)-hit*.053;
     m.curve([[0,-.021,.229,.122,c],[0,-.018,.359,.12,c],
       [0,y-.026,z-.065,.097,c],[0,y,z,.111,c]],11);
     m.group(0,y,z,.089*Math.sin(t*3.21),()=>{
       scaledHead(m,'turtle',c,rim,shade(c,1.321),.12+hit*.87);
       if(key==='hawksbill_turtle')for(const d of sides)for(let j=0;j<3;j++)
         m.ellipsoid(.128*d,.023-j*.023,-.059+j*.036,.01,.017,.016,cap,7,5);
-    },sea?1.124:1.232,-.08+.225*hit);
+    },sea?1.374:1.369,-.109+.225*hit);
     if(stock==='mangrove_terrapin'){
       for(let i=0;i<rays+1;i++){
         const a=-1.54-i*.39,x=.364*Math.sin(a),z=.419*Math.cos(a);
@@ -155,8 +156,17 @@ export function terrapin(m,p) {
     }
     if(sail) {
       m.rod(0,.224,-.047,0,.821,-.047,.022,0x875328);
-      m.tri([-.282,.369,-.049],[-.019,.381,-.06],[-.017,.787,-.059],pearl);
-      m.tri([.266,.344,-.054],[.027,.377,-.041],[.026,.689,-.039],0xf26b47);
+      for(const d of sides){
+        const edge=d<0?.4:.285;
+        const strips=[];
+        for(let j=0;j<=7;j++){
+          const u=j/7,v=1-u,h=.371+u*edge;
+          const air=.043*Math.sin(t*3.563)*v;
+          strips.push([[.019*d,h,-.049],[d*(.021+v*.281),h-.053*v,-.066+air]]);
+        }
+        vane(m,strips,d<0?pearl:0xf26b47,0xd5975d,{camber:.079,vein:gold});
+        m.curve(strips.map(([,b])=>[...b,.006,0x9f502a]),6);
+      }
       m.tri([0,.769,-.05],[0,.866,-.05],[.177,.824,-.068],gold);
     }
     if(reef) {
@@ -168,9 +178,18 @@ export function terrapin(m,p) {
     }
     if(cress||tea) for(const d of sides) leaf(m,0,.351,0,d*1.571,.193,0x80b732,1);
     if(anchor) {
-      m.rod(0,.497,-.12,0,.421,.132,.037,gold);
-      m.rod(-.146,.489,-.085,.146,.489,-.085,.025,gold);
-      for(const d of sides) swoop(m,[[0,.421,.127],[.146*d,.392,.111],[.212*d,.39,.041]],.039,gold);
+      m.group(0,.402,-.062,0,()=>{
+        m.rod(0,.209,0,0,-.066,0,.036,gold);
+        m.rod(-.141,.126,0,.141,.126,0,.023,gold);
+        loop(m,0,.236,0,.049,.056,.014,gold,12);
+        for(const d of sides){
+          swoop(m,[[0,-.076,0],[.126*d,-.049,0],[.194*d,.028,0]],.031,gold);
+          m.sweep([[.191*d,.031,0,.054,gold],[.173*d,.094,0,.003,pearl]],5);
+        }
+        for(let i=0;i<7;i++)m.group(.051*i,.224-.064*i,.012+.054*i,i%2?.817:-.511,()=>{
+          loop(m,0,0,0,.029,.061,.009,0x738193,10);
+        },1,-.459,.61);
+      },1,.321,.293);
     }
   });
 }
