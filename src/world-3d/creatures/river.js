@@ -21,6 +21,7 @@ export function frog(m,p) {
   const flying=key==='malayan_flying_frog',ember=key==='cauldron_toad';
   const {stock=key,reach=1,fan=1,rays=3,mane=1,stage,habitat}=p.form||{};
   const amber=stock==='amberfoot_glider',plum=p.art==='wildform_malayan_flying_frog',dew=key==='dewdrop_paddler';
+  const bull=stock==='bullfrog',croak=bull&&stage==='elder',grand=bull&&stage==='ancient';
   const c=lemon?0xffce34:pine?0xac7645:ember?0xab4233:plum?0xb0679e:amber?0x9dc41e:drain?0x82952a:p.c;
   const light=shade(c,1.34),pads=flying?0xf47816:dew?0x74ddff:light;
   const hop=Math.max(0,step*.222)+.165*Math.sin(p.swing*3.142);
@@ -29,7 +30,8 @@ export function frog(m,p) {
   const y=(drain?.279:.238)+.014*Math.sin(t*5)+bound;
   m.group(0,y,.141*hit,0,()=>{
     const throatColour=ember||drain?0xffb326:lemon||dew||amber?0xffed89:pearl;
-    const puff=(drain?.048:.019)*(.84+Math.cos(t*5))+(drain?.039:.008)+(p.windup?.043:0);
+    const puff=(drain?.048:croak?.039:.019)*(.84+Math.cos(t*5))+
+      (drain?.039:croak?.057:grand?.028:.008)+(p.windup?.043:0);
     const back=toadBack(m,c,throatColour,(pine?.051:lemon?-.022:.022)*mane);
     if(flying&&(amber||plum||p.form?.habitat))for(const d of sides){
       const count=amber?4:2;
@@ -46,20 +48,22 @@ export function frog(m,p) {
       const [x,b,y]=back(z,d*v,.001);
       m.ellipsoid(x,b,y,.023,.02,.033,i%2?light:shade(c,.791),7,4);
     }
-    const headH=drain?.244:lemon?.152:amber?.129:dew?.168:stage==='elder'?.196:.128;
-    m.group(0,headH,.119,0,()=>toadFace(m,c,throatColour,{frown:ember||pine,
-      brow:amber?1.198:drain?.881:lemon?1.117:dew?1.238:pine?1.027:1,ridge:crest?.019:.008,
+    const headH=drain?.244:lemon?.152:amber?.129:dew?.168:croak&&habitat?.232:stage==='elder'?.196:grand?(habitat?.108:.165):.128;
+    m.group(0,headH,.119,0,()=>toadFace(m,c,throatColour,{frown:ember||pine||grand&&habitat,
+      brow:amber?1.198:drain?.881:lemon?1.117:dew?1.238:pine?1.027:grand&&!habitat?1.276:croak?.941:1,ridge:crest?.019:.008,
       gaze:amber?0xf97014:flying?0x8bc23a:lemon?0x725412:0xffbe35}),
     lemon?.878:drain?.929:dew?.972:stage==='ancient'?1.103:1,lemon?-.209:drain?-.17:-.045);
     frogCloak(m,p,c,back);
-    m.group(0,drain?.017:-.052,drain?.022:0,0,()=>throatSac(m,throatColour,puff),drain?1.341:stage==='elder'?1.141:1,drain?-.047:0);
+    const sacSize=drain?1.341:croak?(habitat?1.411:1.213):grand&&!habitat?1.103:1;
+    m.group(0,drain?.017:croak?.028:grand&&!habitat?-.023:-.052,drain?.022:0,0,
+      ()=>throatSac(m,croak&&habitat?0xffcf6d:throatColour,puff),sacSize,drain?-.047:croak?.022:0);
     for (const d of sides) {
-      const stretch=(lemon?.856:amber?.851:flying?.412:drain?.343:0)+.485*hit;
-      const lift=dew&&d>0||habitat&&glide&&d<0;
+      const stretch=(lemon?.856:amber?.851:flying?.412:drain?.343:grand?(habitat?.241:.648):croak?.167:0)+.485*hit;
+      const lift=dew&&d>0||habitat&&(glide&&d<0||grand&&d>0);
       const beat=lift?.29+.066*Math.sin(4*t):0;
       m.group(0,-.228,0,0,()=>foldedLeg(m,d,c,pads,p.hit,stretch));
-      const x=d*(.291+(flying?.182:0)*Math.max(0,step)+(glide||dew?.098:lemon?.121:drain?.094:0)+(amber?.141:0)+.092*hit)*(.814+.186*fan);
-      const z=(lemon?.386:flying?.281:.24)+hit*.243;
+      const x=d*(.291+(flying?.182:0)*Math.max(0,step)+(glide||dew?.098:lemon?.121:drain?.094:0)+(amber?.141:grand?(habitat?.135:.099):croak?.065:0)+.092*hit)*(.814+.186*fan);
+      const z=(lemon?.386:flying?.281:grand?(habitat?.322:.412):croak?.129:.24)+hit*.243;
       const v=-.189+Math.max(0,d*step*.108)+hit*.136+(lemon?.207:amber?.189:drain?.027:0)+beat;
       if(glide||dew||lemon){
         const at=vane(m,[

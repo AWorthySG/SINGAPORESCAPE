@@ -10,7 +10,7 @@ const coils={
   cloudscale_viper:    [-.106,.024,-.167,-.044,.153],
   shore_pit_viper:     [ .163,-.08, .206, .081,.031],
   spitting_cobra:      [-.117,.041,-.231,-.116,.146],
-  cinnamon_kukri:      [ .217,-.09, .013, .153,.326],
+  cinnamon_kukri:      [ .275,.014, .183, .023,.581],
   sunlit_bronzeback:   [-.178,.097,-.265,-.216,.027],
   paradise_tree_snake: [-.161,-.05,-.205,-.109,.092],
   banded_krait:        [ .112,-.08, .171, .048,.014],
@@ -35,10 +35,12 @@ export function posture(p){
   const [dx,y,da,db,w]=winding[stage]||[0,0,0,0,0];
   const pale=habitat==='pale',russet=habitat==='russet';
   const align=1-p.hit*.914;
+  const rings=p.key==='banded_krait',vip=p.key==='shore_pit_viper';
+  const tail=habitat&&rings?(russet?.546:pale?.003:.271):habitat&&vip?(russet?.238:pale?.036:.351):habitat?.121:0;
   return {x:.287*Math.tanh((x+dx+(pale?.104:habitat?-.111:0))/.287)*align,
     h:(h+y+(pale?.094:habitat?-.067:0))*(1-.74*p.hit),
     yaw:(a+da+(pale||russet?.24:habitat?-.208:0))*align,pitch:(b+db)*align,
-    lift:l+w+(habitat?.121:0),sway:habitat?-1:1};
+    lift:l+w+tail,sway:habitat||p.key==='cinnamon_kukri'?-1:1};
 }
 
 // Model the bright end of a tail as a real continuation of the outer

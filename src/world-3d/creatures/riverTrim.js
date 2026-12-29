@@ -98,12 +98,12 @@ export function frogCloak(m,p,c,back) {
   }
   for(const d of sides){
     if(bull&&stage){
-      const old=stage==='ancient',w=habitat?.143:.093;
+      const old=stage==='ancient',w=old?(habitat?.112:.189):habitat?.061:.132;
       for(let i=0;i<(old?5:3);i++){
         const z=.047-i*.077,[x,y]=back(z,d*(old?.84:.527));
-        const h=(old?.147:.099)*(1-.107*i);
+        const h=(old?(habitat?.308:.125):habitat?.129:.235)*(1-.124*i);
         m.curve([[x,y-.04,z,w*.64,c],[x+d*w*.411,y+h*.449,z-.033,w*.471,shade(c,1.195)],
-          [x+d*w,y+h,z-.103,.004,0xf6d986]],7);
+          [x+d*w,y+h,z-(old&&!habitat?.197:.103),.004,0xf6d986]],7);
       }
     }
     if(drain||bull&&habitat){
