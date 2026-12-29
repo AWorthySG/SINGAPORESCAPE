@@ -63,7 +63,7 @@ export function badge(m,x,y,z,r,c,points=4) {
 
 // Keep the brow below the brim, including from the raised gameplay camera.
 function brimHeight(m) {
-  if(m.attire?.helmPattern)return 1;
+  if(m.attire?.helmPattern&&m.sleeve?.headwear!=='work')return 1;
   switch(m.sleeve?.hat){
     case 'bare':case 'wreath':case 'pencil':case 'flower':case 'daisy':
     case 'curl':case 'curls':case 'part':case 'tuft':case 'bun':
