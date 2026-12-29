@@ -1,28 +1,20 @@
 import { scaledHead } from './saurian.js';
-import { predatorFace } from './masks.js';
+import {whelp} from '../forms/waterCubs.js';
 import { lock, pearl, dark, gold, sides, shade } from './shapes.js';
-import { bead, badge } from '../../preview-3d/models/figure.js';
+import { badge } from '../../preview-3d/models/figure.js';
 import {drakeFlight,mantleScales} from './dragons.js';
 import {vaneTip} from './vanes.js';
 import {trunk,talonLeg} from './hide.js';
 
-function muzzle(m,p,c,k,mer){
+function muzzle(m,p,c,k){
   const {hit,t,key}=p;
   const beard=key==='chimney_wyrm',comet=key==='comet_mane_drake',ink=key==='inkpool_dragon';
   const forest=key==='forest_drake',storm=key==='storm_drake',rift=key==='rift_wyvern';
-  if(mer||comet||beard)for(let j=0;j<14;j++){
+  if(comet||beard)for(let j=0;j<14;j++){
     const a=j*Math.PI/7,x=Math.sin(a),y=Math.cos(a);
-    const tone=mer?j%2?0xf6992b:0xffbd52:comet?0xd63d73:0x472832;
+    const tone=comet?0xd63d73:0x472832;
     lock(m,x*.128,y*.102,-.046,x*(.173+.021*(j%2)),.178*y+.017,-.202,.073,tone,
-      mer?0xffd871:comet?0xff9d67:0xb84d28);
-  }
-  if(mer){
-    predatorFace(m,{...p,key:'tiger_cub'},c,k,0xaf5c24);
-    const r=.032+.009*Math.sin(t*7);
-    m.curve([[0,-.095,.219,.013,0x4faad8],[0,-.061,.283,r,0x85ecff],
-      [0,-.043,.37+.037*hit,r*.77,0x77dfff],[0,-.13,.512+.224*hit,.012,0x49b7e3]],8);
-    bead(m,0,-.16,.538+.226*hit,.021,0x4bbcda);
-    return;
+      comet?0xff9d67:0xb84d28);
   }
   scaledHead(m,'drake',c,k,k,hit);
   for(const d of sides){
@@ -91,31 +83,32 @@ function inkDragon(m,p,c) {
     for(const d of sides)for(let j=0;j<4;j++)m.curve([[d*.118,.151,-.053,.073,0x372671],
       [d*(.228+.011*j),.21-j*.074,-.253,.071,0x6352b6],
       [d*.354,.211-j*.087+x,-.303,.037],[d*.424,.259-j*.084,-.431,.002]],7);
-    muzzle(m,p,c,0xdfceff,false);
+    muzzle(m,p,c,0xdfceff);
   },1.201,.137*hit-.059);
 }
 export function drake(m,p) {
-  const {key,hit,t,step}=p,mer=key==='merlion_whelp',ash=key==='chimney_wyrm';
+  const {key,hit,t,step}=p,ash=key==='chimney_wyrm';
+  if(key==='merlion_whelp')return whelp(m,p);
   const cloud=key==='squall_drake',ink=key==='inkpool_dragon',kiln=key==='kiln_dragonet';
   const comet=key==='comet_mane_drake', airborne=cloud||comet||ink||key==='moonwake_drake';
   const forest=key==='forest_drake',storm=key==='storm_drake',rift=key==='rift_wyvern';
-  const c=forest?0x438d2d:storm?0x1f74cc:rift?0x914699:mer?0xffc56b:ash?0x924026:kiln?0xd24a28:ink?0x433977:cloud?0x2474a2:comet?0xeb4c79:p.c;
-  const k=forest?0xb4d644:storm?0xc7eaff:rift?0xf79adc:mer?0xffe6a8:ash?0xe4af6e:kiln?0xffc352:airborne?0xffe9b0:shade(c,1.49);
+  const c=forest?0x438d2d:storm?0x1f74cc:rift?0x914699:ash?0x924026:kiln?0xd24a28:ink?0x433977:cloud?0x2474a2:comet?0xeb4c79:p.c;
+  const k=forest?0xb4d644:storm?0xc7eaff:rift?0xf79adc:ash?0xe4af6e:kiln?0xffc352:airborne?0xffe9b0:shade(c,1.49);
   if(ink)return inkDragon(m,p,c);
   const lift=Math.sin(t*6.2),swish=Math.sin(t*3);
   const {mane=1,reach=1}=p.form||{};
-  const bulk=kiln||ash,w=mer?.219:bulk?.252:rift?.208:airborne?.169:storm?.186:.218;
+  const bulk=kiln||ash,w=bulk?.252:rift?.208:airborne?.169:storm?.186:.218;
   const hip=bulk?.288:forest?.386:storm?.397:airborne?.337:.341;
   const y=airborne?.203-.069*lift:.024*Math.abs(step);
   m.group(0,y,hit*.169,0,()=>{
-    const tx=-.386+swish*.097,tail=mer?0x28afa5:c;
+    const tx=-.386+swish*.097,tail=c;
     const tip=[tx-.156,.381+swish*.094,-.416];
     m.curve([[0,.374,-.21,.116,tail],[.028,.317,-.417,.12,tail],
       [-.047,.226,-.592,.085,tail],[-.246,.187,-.712,.073,tail],
-      [tx,.214,-.651,.062,tail],[tx-.087,.27,-.53,.043,tail],[...tip,mer?.024:.003,k]],11);
-    if(!mer&&!ash)drakeFlight(m,p,c,k);
-    if(mer||comet||cloud||storm)for(const d of sides)for(let i=0;i<3;i++){
-      const colour=mer?0x66e8c8:comet?i%2?0xffcf66:0xf25488:i%2?0xa5eeff:0x6b97de;
+      [tx,.214,-.651,.062,tail],[tx-.087,.27,-.53,.043,tail],[...tip,.003,k]],11);
+    if(!ash)drakeFlight(m,p,c,k);
+    if(comet||cloud||storm)for(const d of sides)for(let i=0;i<3;i++){
+      const colour=comet?i%2?0xffcf66:0xf25488:i%2?0xa5eeff:0x6b97de;
       lock(m,...tip,d*(.071+i*.042),.254-i*.032+lift*.039,-.052+i*.028,.038,colour,k);
     }
     if(rift||key==='moonwake_drake'){
@@ -123,16 +116,12 @@ export function drake(m,p) {
       for(const d of sides)vaneTip(m,[x,y-.03,z],[x+d*.061,y+.074,z-.021],
         [x+d*.081,y+.152*reach,z+.047],[.04,.011,.012],k,shade(c,.51));
     }
-    if(mer){
-      for(const d of sides)vaneTip(m,tip,[tx+d*.037,.455,-.503],
-        [tx+d*.176,.622,-.464],[.061,.011,.051],0x68d4aa,0x268286);
-    }
     m.group(0,hip,0,0,()=>{
       const skin=trunk(m,c,k,w,bulk?.219:storm?.164:airborne?.158:.186);
       mantleScales(m,p,skin,c,k);
     });
     for(const d of sides)for(const v of sides){
-      if(mer&&v<0||rift&&v>0)continue;
+      if(rift&&v>0)continue;
       const q=d*v*step,z=v*.269+q*.115-.035+(airborne?-.172:0);
       const up=.059+.078*Math.max(0,q)+(airborne?.074+.033*v:0);
       talonLeg(m,d,v>0,(w+.007)*d,up,z,hip,c,k);
@@ -146,7 +135,7 @@ export function drake(m,p) {
         [0,root+.118,-.069-r,.033,shade(plate,1.224)],[0,root+.166*mane,-.131-r,.001,pearl]],9);
     }
 
-    const h=(bulk?.576:storm?.734:forest?.78:mer?.622:.668)+.029*swish-hit*.152,z=.322+.204*hit;
+    const h=(bulk?.576:storm?.734:forest?.78:.668)+.029*swish-hit*.152,z=.322+.204*hit;
     if(ash)for(let j=-3;j<=3;j++){
       vaneTip(m,[.011*j,h-.039,z+.047],[.053*j,h-.17+.008*j*j,z+.121],
         [.065*j,h-.297+.013*j*j,z+.103],[.061,.012,.023],0xf2c381,0x944522);
@@ -156,8 +145,8 @@ export function drake(m,p) {
     m.curve([[0,.268,.249,.085,k],[0,.381,.308,.104,k],
       [0,h-.093,z+.008,.079,k],[0,h,z+.032,.063,k]],10);
     m.group(0,h,z,swish*.127,()=>{
-      muzzle(m,p,c,k,mer);
+      muzzle(m,p,c,k);
       if(key==='moonwake_drake')badge(m,0,.092,.109,.047,0x69fff5,5);
-    },mer?1.148:1.119,hit*.133-.046);
+    },1.119,hit*.133-.046);
   });
 }
