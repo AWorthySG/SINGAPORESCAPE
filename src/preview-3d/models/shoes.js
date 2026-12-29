@@ -5,7 +5,7 @@ import {bootShape} from './apparel.js';
 import { rigid, brass, gold, ink, leather, pearl, silver, stroke } from './figure.js';
 import { outfits, wardrobes } from './wardrobe.js';
 
-const armour = new Set(['knight','lancer','juggernaut','gladiator','halberdier','paladin']);
+const armour = new Set(['swordsman','knight','lancer','juggernaut','gladiator','halberdier','paladin']);
 const sneakers = new Set(['delivery_rider','unemployed','personal_trainer','startup_founder','social_influencer','carpark_attendant']);
 const clogs = new Set(['hawker','tailor','florist','kopitiam_barista','staff_nurse','bubble_tea_barista','barber']);
 const sandals = new Set(['monk','fisher','durian_seller','karung_guni','dancer','samurai']);
@@ -96,8 +96,12 @@ export function shoe(m,side,id,look) {
     });
   }
   if(m.attire?.footwear)return bootShape(m,side,m.attire.footwear);
-  if(!look&&!p&&id!=='fisher')return rigid(m,'soles/mascot',slipper);
+  // A player's starting uniform includes fitted shoes. Equipment above
+  // still owns the whole foot, and a plain mascot keeps its ivory soles.
+  if(!look&&!p&&(!id||id==='novice'||!Object.hasOwn(wardrobes,id)))return rigid(m,'soles/mascot',slipper);
   const [shade,cloth,trim,,cut]=outfits[look]||wardrobes[id]||wardrobes.novice;
   const kind=style(id,cut,look);
-  rigid(m,'shoe/'+(look||id)+'/'+side+'/'+kind,obj=>surface(obj,kind==='sabatons'?finish.metal:finish.leather,()=>pair(obj,id,cut,kind,side,shade,cloth,trim),tailoring));
+  const material=kind==='sabatons'?finish.metal:kind==='soft'||kind==='trainer'?finish.cloth:finish.leather;
+  rigid(m,'shoe/'+(look||id)+'/'+side+'/'+kind,obj=>surface(obj,material,
+    ()=>pair(obj,id,cut,kind,side,shade,cloth,trim),tailoring),m.coarse);
 }

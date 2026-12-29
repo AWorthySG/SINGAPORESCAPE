@@ -36,12 +36,25 @@ export function peakCap(m,id,shade,main,edge) {
       m.ellipsoid(0,0,.014,.014,.012,.006,ink,9,5);
     });
   }
-  const visor=i=>{
-    const a=i*.1112;
-    return [.409*Math.sin(a),1.368+.061*Math.cos(a),.383*Math.cos(a)];
+  // The cord hangs from brass buttons at the temples and curves around
+  // the cap band. Leave an opening in front only for the transit badge.
+  const cord=(t,lift=0)=>{
+    const a=(t-.5)*2.756,u=Math.cos(a);
+    return [(.408+.022*u)*Math.sin(a),1.364+.054*u-.027*u*u+lift,
+      (.38+.022*u)*u];
   };
-  for(let i=-12;i<12;i++)m.rod(...visor(i),...visor(i+1),.011,trim,5);
-  for(const d of sides)bead(m,...visor(12*d),.026,lip);
+  surface(m,finish.metal,()=>{
+    piping(m,cord,26,.012,trim,6);
+    if(!m.coarse)piping(m,t=>cord(t,.009),24,.0037,police?gleam:gold,4);
+    for(const d of sides){
+      const [x,y,z]=cord(d===1?1:0);
+      m.group(x,y,z,d*1.342,()=>{
+        m.ellipsoid(0,0,0,.034,.034,.019,shade,12,5);
+        m.ellipsoid(0,0,.013,.027,.027,.017,police?silver:gold,11,5);
+        if(!m.coarse)bead(m,-.006,.009,.028,.007,gleam);
+      });
+    }
+  });
   if(bus){
     // A front-on windscreen, split destination board and two headlamps.
     m.group(0,1.519,.394,0,()=>{
@@ -159,7 +172,7 @@ function ridingShell(m,dark,main,edge) {
     [1.291,.404,.367,main,0,-.071],[1.367,.416,.371,main,0,-.062],
     [1.486,.384,.346,main,0,-.051],[1.578,.303,.293,main,0,-.01],
     [1.635,.165,.159,main],[1.646,0,0]];
-  m.lathe(rows,28,true);
+  m.lathe(rows,m.coarse?24:44,true);
   // Set the intake openings into the curved shell. Their rims follow
   // the same rise over the forehead as the surrounding green panels.
   const at=(a,f,offset)=>{
@@ -174,8 +187,8 @@ function ridingShell(m,dark,main,edge) {
       const t=u*tau;
       return at(i*.419+Math.sin(t)*v*.139,4.334+Math.cos(t)*v*.976,k);
     };
-    sheet(m,vent,16,4,(u,v)=>v<.83?ink:dark);
-    piping(m,t=>vent(t,1,.009),16,.008,edge,5);
+    surface(m,finish.matte,()=>sheet(m,vent,m.coarse?12:20,4,(u,v)=>v<.83?ink:dark));
+    piping(m,t=>vent(t,1,.009),m.coarse?12:20,.007,edge,5);
   }
   for(const d of sides){
     const stripe=t=>at(d*(.424+.831*t),2.76,.004);

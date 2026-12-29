@@ -25,6 +25,9 @@ export const enamel=Object.freeze({ivory:64+finish.skin,ink:64+finish.matte});
 const wild=new Map([finish.fur,finish.feather,finish.scale,finish.horn,finish.wet]
   .map(kind=>[kind,96+kind]));
 export const animalCoat=kind=>wild.get(kind)??kind;
+// A jelly body shares the smooth relief of crystal. Its eyes still have
+// independent wet highlights and the bud uses the leaf finish.
+export const gel=96+finish.crystal;
 
 // Keep the colour of a suit or boot when it is placed on a character,
 // while giving its fibres, oiled leather and brushed edges a softer

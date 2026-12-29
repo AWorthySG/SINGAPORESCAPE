@@ -1,4 +1,4 @@
-import {finish as f, tailoring} from '../preview-3d/surfaces.js';
+import {finish as f, gel, tailoring} from '../preview-3d/surfaces.js';
 
 // The underlying animal decides how light falls on it. A new tint or a lair
 // variation inherits the same finish. In particular the Meranti Monarch is a
@@ -95,15 +95,16 @@ layer(f.stone,`
   sandcastle_golem slag_titan stone_golem summit_cairn ubin_stone_frog
 `);
 layer(f.wet,`
-  box_jellyfish bullfrog cauldron_toad drainpipe_croaker dusky_reef_squid estuarine_stingray
+  bullfrog cauldron_toad drainpipe_croaker dusky_reef_squid estuarine_stingray
   hantu_air hantu_laut hungry_typhoon id_reef_dugong id_sekupang_ray id_spark_slug
   ink_emperor jade_bellkeeper kranji_bullfrog_emperor
-  laksa_slime lemon_tree_frog longfin_reef_squid lumpur_slime malayan_flying_frog
-  mist_nozzle_sprite moon_jellyfish moss_cape_frog my_gold_frog my_mural_kraken nipa_drummer
+  lemon_tree_frog longfin_reef_squid malayan_flying_frog
+  mist_nozzle_sprite moss_cape_frog my_gold_frog my_mural_kraken nipa_drummer
   pinepool_toad pink_dolphin puddle_wisp
-  reef_shark sentosa_megalodon sentosa_kraken slag_slime stormglass_ray swamp_slime
+  reef_shark sentosa_megalodon sentosa_kraken stormglass_ray
   tideweaver transit_puddle_wisp typhoon_mother
 `);
+layer(gel,'swamp_slime slag_slime laksa_slime lumpur_slime moon_jellyfish box_jellyfish');
 layer(f.paper,'paper_lantern_wisp');
 layer(f.horn,'kunang_kunang');
 layer(f.cloth,'wraith jungle_wraith');

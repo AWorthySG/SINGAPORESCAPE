@@ -1,3 +1,4 @@
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {boxMedusa,clover} from './medusae.js';
 import {contour,marking} from './contour.js';
 import {vane,vaneTip} from './vanes.js';
@@ -24,16 +25,21 @@ export function slime(m,p) {
     [body*top,r*(mud?.539:.476),r*.476,shade(c,.859),-.019,0,hot?-.065:.003],
     [body+.018,.129,.116,shade(c,1.128),-.031,0,hot?-.091:.016],
     [body+.026,0,0,molten,-.048,0,hot?-.109:.047]],hot?5:mud?8:6);
-  for(const d of sides){
-    if(mud){
-      m.curve([[.088*d,body*.49,r*.881,.007,dark],[.143*d,body*.568,r*.824,.017,dark],
-        [.211*d,body*.512,r*.766,.006,dark]],6);
-    }else eye(m,.147*d,body*.486,r*.843,.052,hot,hot?0xffaf27:null);
-    if(!hot)cheek(m,.218*d,body*.351,r*.826,.048);
-  }
-  if(hot)m.curve([[-.063,body*.331,r*.955,.004,dark],[0,body*.368,r*.951,.014,dark],
-    [.05,body*.324,r*.96,.006,dark]],6);
-  else smile(m,0,body*.341,r*.963,mud?.087:.061,.013);
+  surface(m,finish.matte,()=>{
+    for(const d of sides){
+      const a=d*.389;
+      if(mud){
+        m.curve([[...edge(d*.225,body*.49,.006),.007,dark],[...edge(a,body*.568,.009),.017,dark],
+          [...edge(d*.551,body*.512,.005),.006,dark]],6);
+      }else m.group(...edge(a,body*.486,.008),a,()=>eye(m,d*.001,0,0,.052,hot,hot?0xffaf27:null));
+      if(!hot)m.group(...edge(d*.556,body*.351,.006),d*.556,()=>cheek(m,0,0,0,.048));
+    }
+    // Bend the lip around the moving surface, including on a landing.
+    const a=hot?.142:mud?.206:.141;
+    const h=hot?body*.368:body*.341,corner=hot?body*.326:h+r*a*.38;
+    m.curve([[...edge(-a,corner,.005),.006,dark],[...edge(0,h,.009),.014,dark],
+      [...edge(a,corner,.005),.006,dark]],6);
+  });
   return edge;
 }
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Mesh } from '../src/preview-3d/mesh.js';
-import { animalCoat, enamel, finish, illuminated, surface } from '../src/preview-3d/surfaces.js';
+import { animalCoat, enamel, finish, gel, illuminated, surface } from '../src/preview-3d/surfaces.js';
 import { contour, marking } from '../src/world-3d/creatures/contour.js';
 import { creature, speciesFor } from '../src/world-3d/wildlife.js';
 import { NPCS } from '../src/data/npcs.js';
@@ -44,7 +44,7 @@ test('animated monsters carry the same coat tags into their retained and dynamic
   const samples = [
     ['tiger_cub', finish.fur], ['spotted_wood_owl', finish.feather],
     ['storm_drake', finish.scale], ['kiln_dragonet', finish.scale],
-    ['reef_shark', finish.wet], ['giant_crab', finish.horn], ['flying_fox', finish.fur],
+    ['swamp_slime', gel], ['reef_shark', finish.wet], ['giant_crab', finish.horn], ['flying_fox', finish.fur],
   ];
   const m = new Mesh();
   for (const [npcId, kind] of samples) {
@@ -58,6 +58,10 @@ test('animated monsters carry the same coat tags into their retained and dynamic
       const mesh = m.copy(), stream = m.litBuffer;
       const slot = mesh.surfaces.findIndex(v => (v & 255) === animalCoat(kind));
       assert.ok(slot >= 0, npcId);
+      if (kind === gel) {
+        assert.ok(mesh.surfaces.some(tag => (tag & 255) === finish.wet), 'corneas');
+        assert.ok(mesh.surfaces.some(tag => (tag & 255) === finish.leaf), 'bud');
+      }
       assert.equal(Math.floor(stream[slot * 9 + 8] / 2), animalCoat(kind), npcId);
       assert.ok(stream.every(Number.isFinite), npcId);
     }

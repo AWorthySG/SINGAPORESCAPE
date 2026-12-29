@@ -102,8 +102,9 @@ export function boots(m,stride,walking,bare=false,draw=null) {
       place+.046+.184*chamber+.577*drive+.151*(1-Math.cos(roll))+.062*Math.sin(roll);
     const step=gait+(lift||0)+.134*Math.sin(roll)+.147*chamber+.32*drive;
     const pitch=-.34*phase*stride*d+roll+(front?stance?.frontPitch||0:0)+.403*chamber-1.201*drive;
-    const soft=!bare&&!m.sleeve?.look&&!m.attire?.footwear&&!m.attire?.greaves&&m.sleeve&&m.sleeve.id!=='fisher';
-    const x=d*((soft?.137:.166)+ (stance?.wide||0)*(moved??1)-.097*drive);
+    const uniform=!bare&&!m.sleeve?.look&&!m.attire?.footwear&&!m.attire?.greaves&&m.sleeve;
+    const soft=uniform&&m.sleeve.id==='novice';
+    const x=d*((soft?.137:uniform?.153:.166)+ (stance?.wide||0)*(moved??1)-.097*drive);
     if(kick&&kick.lift>.006) {
       const hip=[.129*d-.097*d*kick.balance,.216,.063];
       const knee=[.148*d-.077*d*drive,.183+.207*chamber+.172*drive,.113+.196*chamber+.243*drive];

@@ -104,6 +104,12 @@ const fragment=(sun,detail)=>`
     vec3 N=n*inversesqrt(max(dot(n,n),.00001)), V=normalize(view);
     if (dot(N,V)<0.) N=-N;
     float cavity=1.,roughness=.54;
+    // Projected size of a thread in this view. Measure the original
+    // coordinates before any discard or branching on a material. The
+    // broad colour and silhouette still work on small, moving actors.
+    ${detail?`vec2 pixel=fwidth(grain.xy);
+    float fine=(1.-smoothstep(.0024,.0105,max(pixel.x,pixel.y)))*(1.-smoothOnly);`
+      :'float fine=0.;'}
     vec3 shape=N;
     ${detail?'if(smoothOnly<.5)N=reliefNormal(N,cavity,roughness);':''}
     ${sun?'if(sunlight.z<clipFloor) discard; reveal(cut);':''}
@@ -120,7 +126,7 @@ const fragment=(sun,detail)=>`
     float rim=pow(1.-facing,3.);
     vec3 colour;
     if(grain.z>.5) {
-      colour=portraitLight(N,V,key,spec,facing,rim,roughness)*cavity;
+      colour=portraitLight(N,V,key,spec,facing,rim,roughness,fine)*cavity;
     } else {
     // Buildings and landscape retain the district's illustrated lighting.
     float gold=smoothstep(.15,.44,paint.r-paint.b)*smoothstep(.41,.64,paint.g);

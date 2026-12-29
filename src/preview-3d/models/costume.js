@@ -75,7 +75,7 @@ function jacket(m,id,palette) {
   const long=cut==='robe'||cut==='mantle'&&id!=='ranger',waist=cut==='wrap'||cut==='sash';
   const seam=long?gold:edge;
   // Close short uniforms over the lower curve. Keep the cream at the
-  // bottom visible between the edges of a wrap, breastplate or mantle.
+  // bottom visible under open wraps. Armour has a fitted lining below.
   const closed=detail==='hydra'||['jersey','batik','winter','field','zip','tunic','suit','reflector','apron'].includes(cut);
   const lower=detail==='lions'||detail==='hydra'||cut==='winter'||detail==='school';
   const hem=closed?[[.111,0,0,dark],[.12,.111,.103,dark],[.137,.164,.146,dark],
@@ -179,6 +179,14 @@ export function costume(m,id,time,walk,kit,motion={}) {
     if(id==='firefighter'&&!look&&!hidePack)breathingSet(part);
     if(!kit?.mail||look)drape(part,0,cut==='cuirass'||cut==='plates'?'mail':'hero');
     fitJacket(part);
+    // Separate the plate skirt from the articulated boots with a soft
+    // padded lining. Stop at the lower rim so bright piping stays clear.
+    if(!look&&!kit?.mail&&(cut==='cuirass'||cut==='plates'||detail==='quiver')){
+      surface(part,finish.cloth,()=>part.lathe([
+        [.114,0,0,ink],[.131,.142,.133,tint(dark,.5)],[.163,.195,.181,tint(dark,.87)],
+        [.204,.231,.217,dark],[.232,.246,.23,tint(dark,.75)],[.255,.258,.244,tint(dark,.5)]
+      ],clothLevel?12:20,true,true));
+    }
   },clothLevel);
   if(!look&&!kit?.mail)onCollar(m,()=>ties(m,id,time,walk,motion,palette));
   if(!look&&kit?.greaves)rigid(m,'hem/'+kit.greaves.id,part=>{

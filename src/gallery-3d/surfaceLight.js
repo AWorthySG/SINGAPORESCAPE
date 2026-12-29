@@ -35,6 +35,11 @@ export function surfaceLight(out,tag,x,y,z,fwd,key,fall,rim,spec,r,g,b){
     B=(B-cool-.73*edge)*diff;
     colour=.76*(fringe+silk)+(1-white)*k+.079*bounce+.048*warm;
     blue=.24*(fringe+silk);shine=white*k;
+    if(kind===10){
+      const scatter=.19*smooth(.15,.86,fall)+.103*roll+.041*lift;
+      grain=.84+.21*front;colour+=.168*bounce+.084*warm+.48*scatter;
+      blue+=.52*scatter+.104*gleam;shine+=.07*soft+.229*hard+.211*hard*hard;
+    }
     grain+=.042*Math.sin(17.3*u+9.7*v)*Math.sin(23.4*v-11.8*u);
   }else if(tag&64){
     const wrap=smooth(-.78,.86,key),through=1-smooth(.015,.68,Math.abs(key+.17));
@@ -82,6 +87,12 @@ export function surfaceLight(out,tag,x,y,z,fwd,key,fall,rim,spec,r,g,b){
         colour=.56*back;blue=.44*back;shine=.062*soft;break;
       case 9:
         grain=.591;colour=.38;shine=.044*soft+.381*hard*hard;blue=.042*strip+.065*velvet;break;
+      case 10:{
+        const satin=.103*soft+.158*hard+.079*strip+.064*gleam+.154*velvet;
+        grain=.80+.114*front+.052*smooth(-.3,.55,horizon);
+        colour=.053*bounce+.56*back;shine=satin*(1-.64*sky);
+        blue=.44*back+.64*sky*satin;break;
+      }
       case 16:{
         const lock=Math.sin(33*u+5*Math.sin(8*v));
         const silk=1-smooth(.046,.335,Math.abs(horizon+.042*lock-.38));

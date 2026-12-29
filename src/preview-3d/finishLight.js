@@ -31,7 +31,24 @@ export const finishFragment=`
     float lobe=width/(max(0.,1.-c)+c*width);
     return lobe*lobe;
   }
-  vec3 portraitLight(vec3 N,vec3 V,float key,float spec,float facing,float rim,float rough){
+  // Crossing fibres vary the dye as well as the bump. Fade the finer
+  // thread first, so a moving silhouette never turns into a noisy plaid.
+  float woven(vec2 p,float fine,float bend){
+    if(fine<.01)return 1.;
+    float nap=sin(dot(p,vec2(79.,43.))+bend)*cos(dot(p,vec2(-53.,71.))+.95*bend);
+    float warp=sin(dot(p,vec2(342.,156.))+.41*bend);
+    float weft=cos(dot(p,vec2(-226.,315.))+.51*nap);
+    float yarn=sin(dot(p,vec2(633.,244.))+.56*nap);
+    return 1.+fine*(.042*nap+.102*warp*weft+fine*.051*yarn);
+  }
+  float tooling(vec2 p,float fine){
+    if(fine<.01)return 1.;
+    float stroke=796.*p.y+.97*sin(23.*p.x+4.5*p.y)+17.2*p.x+.8*sin(132.*p.y+2.72*p.x);
+    float brush=sin(stroke)*sin(167.*p.y+1.6*sin(9.*p.x))+.49*cos(1.79*stroke);
+    float nick=max(0.,1.-12.*abs(sin(34.*p.y+15.25*p.x+.18*sin(7.*p.x+p.y))));
+    return 1.+fine*(.046*brush-.155*nick*smoothstep(.27,.92,sin(dot(p,vec2(26.,-13.)))));
+  }
+  vec3 portraitLight(vec3 N,vec3 V,float key,float spec,float facing,float rim,float rough,float fine){
     float kind=mod(floor(grain.z+.5),32.);
     float wet=climate.x*smoothstep(-.26,.82,N.y);
     float direct=keyLight.w;
@@ -60,6 +77,7 @@ export const finishFragment=`
     // Fade fine patterning beyond arm's length. Orthographic galleries
     // have a unit view vector. Distant crowds only need the broad shading.
     float closeup=1.-smoothstep(3.5,10.4,length(view));
+    fine*=closeup;
     vec2 p=grain.xy;
     if(grain.z>95.5){
       // Fur and keratin scatter the key light. Tint the edge with the
@@ -74,27 +92,45 @@ export const finishFragment=`
       coat+=edge*(.037*kick+.089*roll)+paint*sun*(.079*bounce+.048*warm);
       if(kind<7.5){
         float feather=step(6.5,kind);
-        // Staggered barbs break up broad patches without the old, repeated
-        // wood grain. The coarsest variation is readable at combat zoom.
-        float tufts=fibre*sin(46.*p.y+8.*ripple+feather*19.*p.x);
-        float nap=sin(125.*p.x+fibre*3.2+54.*p.y)*sin(103.*p.y-82.*p.x);
-        coat*=1.+nearCoat*(.042*ripple+.061*tufts*closeup)+.047*nap*closeup*closeup;
-        coat+=edge*(.038*soft+.043*roll+feather*.031*hard);
+        // Short clumps of underfur and narrower, paired feather barbs.
+        // The soft outer edge picks up the sky rather than a glassy stripe.
+        float curl=sin(36.*p.y+8.*ripple+feather*19.*p.x);
+        float nap=fibre*curl;
+        float guard=0.;
+        if(fine>.01){
+          vec2 axis=vec2(186.,-73.)+feather*vec2(-74.,207.);
+          float comb=dot(axis,p)+2.86*nap+1.73*ripple;
+          guard=sin(comb)*cos(.57*comb+61.*p.y+fibre);
+        }
+        coat*=.967+nearCoat*(.047*ripple+.039*nap*closeup)+fine*.106*guard;
+        coat+=edge*(.039*soft+.086*roll+feather*.036*hard);
+        coat+=mix(paint,sun,.32)*(.083*velvet+.044*warm)*direct;
       }else if(kind<8.5){
-        vec2 row=p*vec2(12.,18.);
-        float lip=fract(row.y+.175*cos(6.283*row.x+3.142*floor(row.y)));
-        float seam=smoothstep(.704,.968,lip)-smoothstep(.958,1.,lip);
-        coat*=1.+.044*ripple*nearCoat+(.038-.186*seam)*closeup;
-        // A broad satin reflection distinct from wet eyes and gems.
-        coat+=mix(paint,sun,.33)*(.063*soft+.038*hard+.015*strip);
+        // Place the dark edge and the polished lip on the actual ridges
+        // of the scale swatch (four scales by six rows at 3.82 repeats).
+        vec2 row=p*vec2(15.28,22.92);
+        float lip=fract(row.y+.173*cos(6.283185*row.x+3.141593*floor(row.y)));
+        float seam=smoothstep(.743,.964,lip)-smoothstep(.964,1.,lip);
+        float ridge=smoothstep(.31,.78,lip)-smoothstep(.78,.945,lip);
+        coat*=.987+.045*ripple*nearCoat+(.019+.065*ridge-.223*seam)*closeup;
+        coat+=mix(paint,sun,.29)*(.057*soft+.059*hard+.032*strip)*(.85+fine*ridge*.68);
+        coat+=edge*(.076*velvet+.018*kick);
       }else if(kind<9.5){
         // Moist skin has a broken sheen. Reserve the small white glint for
         // the separate eye material, including on tiny moving instances.
         coat*=1.+.036*ripple*nearCoat;
         coat+=mix(paint,sun,.56)*(.105*soft+.177*hard+.048*strip)*(.91+.09*fibre);
+      }else if(kind<10.5){
+        // Translucent colour return in the meniscus. Keep the interior
+        // saturated and catch small reflections along the turning edge.
+        float scatter=smoothstep(.15,.86,1.-facing);
+        coat=coat*(.84+.21*front+.029*ripple*nearCoat)+paint*(.168*bounce+.084*warm);
+        coat+=mix(blue,paint,.48)*(.19*scatter+.103*roll+.041*lift);
+        coat+=sun*(.07*soft+.229*hard+.211*hard*hard)+blue*.104*gleam;
       }else{
-        coat*=1.+.04*ripple*nearCoat+.027*fibre*closeup;
-        coat+=mix(paint,sun,.39)*(.075*soft+.08*hard+.02*strip);
+        float fluting=sin(dot(p,vec2(35.,143.))+1.93*ripple);
+        coat*=1.+.035*ripple*nearCoat+.055*fluting*fine;
+        coat+=mix(paint,sun,.36)*(.065*soft+.103*hard+.041*strip+.053*velvet);
       }
       base=coat+wet*mix(paint,blue,.34)*(.074*soft+.094*hard+.028*sky);
     }else if(grain.z>63.5){
@@ -128,16 +164,18 @@ export const finishFragment=`
         // Broad changes in the dye survive game scale. The real thread
         // crossing is sampled only when its footprint is wide enough.
         float bias=sin(20.*p.x+13.*p.y)*sin(32.*p.y-15.*p.x);
-        float pile=(.31+.69*velvet)*(.54+.46*rough);
-        base=dye*(.901+.094*front+.029*bias*sculpt);
-        base+=paint*sun*(.064*bounce+.052*warm+.049*soft);
-        base+=back*(.057+.252*pile)+blue*(.027*velvet+.013*soft);
+        float pile=(.28+.72*velvet)*(.54+.46*rough);
+        vec3 thread=mix(paint,blue,.41);
+        base=dye*(.877+.106*front+.043*bias*sculpt)*woven(p,fine,bias);
+        base+=paint*sun*(.064*bounce+.052*warm+.034*soft);
+        base+=back*(.057+.252*pile)+thread*(.094*velvet+.039*kick)*skyLight;
       }else if(kind<3.5){
         float wax=clamp(1.32-rough,0.,1.);
         vec3 gloss=mix(paint,sun,.54);
         base=dye*(.876+.118*front+.048*lift);
         base+=gloss*(.12*soft+.094*wax*hard+.073*velvet+.036*strip);
         base+=back*(.047+.153*velvet)+paint*sun*.073*bounce;
+        base*=.986+.052*fine*sin(p.y*114.+2.5*sin(51.*p.x));
       }else if(kind<4.5){
         // Satin-finished armour reflects the sky above and warm ground
         // below. Keep the bright line on the bevel, darken the equator.
@@ -150,8 +188,8 @@ export const finishFragment=`
         vec3 panel=mix(vec3(.328,.222,.194),vec3(.864,.94,1.083),sky);
         panel+=vec3(.322,.207,.098)*smoothstep(.251,.83,-horizon);
         panel*=.939-.289*slot;
-        base=.41*dye+.702*paint*panel;
-        base+=brushed*gold*(blue*(.279*strip+.126*gleam+.174*rim)+sun*(.237*soft+.631*hard));
+        base=(.398*dye+.718*paint*panel)*tooling(p,fine)*(.892+.11*sky);
+        base+=brushed*gold*(blue*(.321*strip+.151*gleam+.201*rim)+sun*(.237*soft+.631*hard));
         base+=back*.089*lip+gold*mix(sun,blue,sky)*(.129*velvet+.061*lift)*skyLight;
       }else if(kind<5.5){
         float ring=p.x*59.+2.6*sin(8.*p.y-13.*p.x)+.83*sin(17.*p.y+8.*p.x);
@@ -178,7 +216,9 @@ export const finishFragment=`
         float silk=1.-smoothstep(.046,.335,abs(horizon+.042*lock-.38));
         base=dye*(.898+.094*front+.058*lock*sculpt);
         base+=back*(.063+.151*velvet)+mix(blue,paint,.61)*(.116*silk*front+.14*soft);
-        base+=sun*.026*hard;
+        float flyaway=sin(181.*p.x+8.*lock+55.*p.y)*sin(129.*p.x+15.*p.y);
+        base*=1.+.082*fine*flyaway;
+        base+=sun*(.027*hard+.052*silk*rim);
       }
     }else if(kind>16.5){
       // A street is normally seen from further away than a portrait.
@@ -254,9 +294,9 @@ export const finishFragment=`
       float wrap=smoothstep(-.54,.04,key)*(1.-smoothstep(.04,.68,key));
       base+=paint*(vec3(.153,.054,.014)*wrap*direct+.031)+sun*(.046*soft+.021*hard);
     }else if(kind<2.5){
-      float weave=sin(221.*p.x+27.*p.y)*sin(206.*p.y-24.*p.x);
-      base*=1.+.027*weave*closeup;
-      base+=blue*(velvet*.087+.027*soft);
+      float fold=sin(20.*p.x+13.*p.y)*sin(32.*p.y-15.*p.x);
+      base*=woven(p,fine,fold)*(.978+.032*fold*closeup);
+      base+=mix(paint,blue,.56)*(velvet*.108+.022*soft+.033*kick);
     }else if(kind<3.5){
       float nap=sin(155.*p.x+sin(83.*p.y))*sin(171.*p.y+17.*p.x);
       base=base*(1.+.037*nap*closeup)+sun*(.131*soft+.076*hard+.03*rim);
@@ -266,7 +306,7 @@ export const finishFragment=`
       mirror+=vec3(.457,.238,.085)*smoothstep(.33,.83,-horizon);
       float horizonBand=1.-smoothstep(.0,.076+.15*rough,abs(horizon+.138));
       mirror*=1.-.26*horizonBand;
-      base=base*.346+paint*mirror*.735;
+      base=(base*.346+paint*mirror*.735)*tooling(p,fine);
       base+=(paint*.56+vec3(.44))*(blue*(.259*strip+.118*gleam+.172*rim)+sun*(.154*soft+.823*hard));
     }else if(kind<5.5){
       float growth=p.x*67.+2.4*sin(p.y*8.+p.x*9.)+.71*sin(p.x*23.+p.y*16.);
@@ -276,7 +316,7 @@ export const finishFragment=`
       float plumage=kind>6.5&&kind<7.5?1.:0.;
       float lock=sin(36.*p.x+7.*p.y)+.37*sin(36.*p.y);
       float strand=sin(177.*p.x+lock*3.4+p.y*(24.+plumage*52.));
-      base*=1.+closeup*(.032*lock+.044*strand);
+      base*=1.+closeup*.037*lock+fine*.081*strand;
       base+=mix(paint,blue,.43)*(velvet*.181+.089*soft+plumage*.09*hard);
       if(kind>15.5)base+=blue*.125*soft;
     }else if(kind<10.5){
