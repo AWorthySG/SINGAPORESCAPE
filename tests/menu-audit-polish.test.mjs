@@ -28,6 +28,31 @@ function element(tag) {
   };
 }
 
+test('opening Skills under a tap or a stationary cursor leaves the list clear until a mouse moves', () => {
+  const cell = element('button'), seen = [];
+  const ui = {
+    showTooltip(_event, text, owner) { seen.push(text); this._tipOwner = owner; },
+    moveTooltip() { seen.push('move'); },
+    _lingerHide() { seen.push('leave'); },
+  };
+  UI.prototype._tip.call(ui, cell, () => 'Melee');
+  cell.events.mouseenter?.({});
+  cell.events.mousemove?.({});
+  cell.events.pointermove({ pointerType: 'touch' });
+  cell.events.pointermove({ pointerType: 'mouse', buttons: 1 });
+  cell.events.pointerleave({});
+  assert.deepEqual(seen, []);
+  cell.events.pointermove({ pointerType: 'mouse' });
+  cell.events.pointermove({ pointerType: 'mouse' });
+  cell.events.pointerleave({});
+  assert.deepEqual(seen, ['Melee', 'move', 'leave']);
+  ui._cardOpen = true;
+  cell.events.pointermove({ pointerType: 'mouse' });
+  cell.events.pointerleave({});
+  assert.equal(seen.length, 3);
+  assert.equal(typeof cell.events.touchstart, 'function');
+});
+
 test('a Journal view only advertises a shortcut if it has one', () => {
   const row = element('div');
   row.querySelectorAll = () => [];
