@@ -118,5 +118,5 @@ export function nest(m,p,s){
     });
   });
   if(s.wire||s.lotus||s.rock)joint(m,p,2,.435,s.wire?.649:.341,-.137,.145,chip=>tail(m,p,s,chip));
-  else if(!s.moon&&!s.hydra)tail(m,p,s,false);
+  else if(!s.moon&&!s.hydra&&!s.customTip)tail(m,p,s,false);
 }
