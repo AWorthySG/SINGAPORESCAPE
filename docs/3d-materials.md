@@ -36,10 +36,13 @@ Assign a finish with `surface(m, finish.leather, draw)`. The finish applies
 to whole triangles. The low five bits of the tag identify the material.
 Bit 5 marks an illuminated window, lamp, strip or sign. Use the named
 `illuminated` values in `surfaces.js`. The studio and software viewer read
-the same base material and the world adds light at dusk. Bit 6 selects the
-mascot's enamel topcoat. Its ivory uses the skin index and the printed
-details use the matte index. Enamel never sets the illumination flag. Keep
-the complete tag below 128 for the packed instance format.
+the same base material and the world adds light at dusk. Bit 6 selects
+an actor finish. On the mascot, ivory and ink use 65 and 79. In the human
+and clothing range, 64 is skin, 66 cloth, 67 leather, 68 metal, 69 wood,
+73 eyes and 80 hair. Skin uses the relief of cell 1. Animal coats have
+their own range above 96. Keep the complete tag below 128 for the packed
+instance format. In meshes shared with the environment, enter
+`actorSurface` at the figure rather than changing the building or prop.
 
 The WebGL 1 passes share texture units.
 
@@ -98,6 +101,20 @@ on the worn part so the equipment stands and item views retain their
 proportions. Sleeves, tools and boots keep the existing joint positions.
 Use the oval feet when no shoes are visible and the fitted gear model when
 it is equipped. The Fisher keeps the sandals from the class portrait.
+
+For equipment, `items/patterns.js` supplies the dye from the material and
+garment cut. Apply fieldwork after choosing that dye. The same fitted hood
+or crown should appear on the item stand and the player. Keep attachments
+that depend on the wearer, such as the Dancer’s hair, in the retained hat
+key. Animate the tails and hair after appending the retained part. The
+same garment can be drawn with lower stitch counts on a phone.
+
+In the town models, keep the scalp, collar, hair and hands in the same
+local reference frame as the head and load. `sculpt.js` sets up the cheek
+and bridge, `gaze.js` follows the sockets and `likeness.js` poses the mouth.
+Keep blink and speech geometry stable in the shared walking poses. Use
+the nearer model for an individual conversation and the lower detail
+versions for background groups.
 
 ## Private queen studies on Apple Silicon
 
