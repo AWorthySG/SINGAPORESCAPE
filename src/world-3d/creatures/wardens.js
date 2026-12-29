@@ -1,3 +1,4 @@
+import {works,hammer} from './earthworks.js';
 import {syrup} from '../forms/sprouts.js';
 import {builder} from '../forms/strata.js';
 import {uniform,plumes} from '../forms/uniforms.js';
@@ -171,9 +172,10 @@ export function golem(m,p) {
     builder(m,p,c,detail);
     if(!fire&&!salt)stoneDetail(m,p,c);
     const rounded=pebble||mud;
-    if(fire||salt||deck)foundry(m,p,c,detail);
+    works(m,p,c,detail);
+    if(fire||salt)foundry(m,p,c,detail);
     else if(rounded||brick)strata(m,p,c,detail,mud,pebble);
-    else {
+    else if(!deck){
       m.lathe([[-.223,0,0,c],[-.179,.207,.174,shade(c,.75)],[-.061,.24,.212,c],
         [.061,.292,.216,c],[.145,.251,.199,c],[.175,.167,.152,detail],[.209,0,0]],11,true,true);
       if(tower){
@@ -197,8 +199,11 @@ export function golem(m,p) {
     }
     for(const d of sides) {
       const slam=d<0?hit:.047;
-      const hand=[d*(.403-.071*slam),-.021+slam*.169+step*.047*d,.114+.353*slam];
+      const lift=pebble&&d>0?.311:brick?.062:tower?-.046:iron&&d<0?.12:deck?-.085:fire?.102:-.021;
+      const arm=pebble&&d>0?.492:deck||iron||tower?.477:mud?.357:.411;
+      const hand=[d*(arm-.071*slam),lift+slam*(.148-lift)+step*.047*d,.114+.353*slam];
       fist(m,p,d,hand,c,detail);
+      if(deck||salt||pebble)hammer(m,p,d,hand,c,detail);
       if(iron) {
         m.frustum(.346*d,.228,0,.091,.09,.113,iron?gold:detail,7);
         m.rod(.346*d,.267,0,.344*d,.402,.009,.051,steel,6);
@@ -208,10 +213,6 @@ export function golem(m,p) {
     }
     if (!deck&&!salt&&!fire) mask(m,brick?.119:.126,.291,pebble?.263:mud?.274:brick?.248:key==='concrete_golem'?.209:tower?.248:.231,
       brick?.042:.046,!pebble&&!mud);
-    if(deck) for(let j=0;j<3;j++) {
-      m.box(0,.123*j-.161,.209,.438,.026,.013,shade(c,.554));
-      m.box(j%2?-.086:.086,.123*j-.101,.211,.023,.114,.016,shade(c,.611));
-    }
     if(tower) {
       for(let i=-1;i<=1;i++) for(const d of sides) m.box(.171*i,.492,.129*d,.117,.124,.117,sand);
       m.rod(.089,.471,0,.089,.718,0,.017,wood);

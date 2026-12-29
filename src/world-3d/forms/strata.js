@@ -29,12 +29,78 @@ function thicket(m,p,d,c,y){
       ()=>blade(m,.108*fan+.024*(i%3),.051,.621,i%2?c:shade(c,1.419),.027*d,false),1,-.12-.267*(i%4));
   });
 }
+function outcrops(m,p,d,tone){
+  const {stage,habitat,reach}=p.form;
+  const young=stage==='young',feral=stage==='feral';
+  if(young||feral){
+    const x=d*(young?.369:.421);
+    const y=young?.336:.324;
+    crag(m,x,y,.063,.139,.126,.119,tone,.483*d);
+    if(feral)m.sweep([[x,y-.114,0,.12,granite],[x+.14*d,y+.045,-.01,.097,granite],
+      [x+.27*d,y+.083,-.127,.003,tone]],6);
+  }
+  if(stage==='wild'||stage==='elder'||young){
+    const rise=young?.111:stage==='wild'?.386:.307;
+    const dir=stage==='wild'?1:stage==='elder'?-1:d;
+    if(dir===d||young){
+      const x=.309*d;
+      m.curve([[x,.287,-.073,.066,loam],[x+.114*d,.441,-.128,.056,loam],
+        [x+.169*d,.41+rise,-.179,.027,0x4f8131]],8);
+      const n=young?2:stage==='elder'?4:5;
+      for(let i=0;i<n;i++)m.group(x+.169*d,.39+rise,-.18,i*6.283/n,
+        ()=>blade(m,young?.102:.22,.067,.741,i%2?0x97b154:0x6f9828,.03*d,false),1,-.626+.16*i);
+    }
+  }
+  if(stage==='elder'||stage==='primordial'){
+    for(let i=0;i<3;i++){
+      const x=d*(.265+.033*i);
+      crag(m,x,.376+.077*i,-.139,.163-i*.018,.076,.124,shade(granite,1.422-.112*i),.469*d*i);
+    }
+  }
+  if(stage==='divine'){
+    for(let i=0;i<3;i++){
+      const x=.176-.058*i;
+      m.sweep([[x*d,.433,-.189,.079,granite],[x*d,.681,-.171,.084,tone],
+        [(x+.059)*d,.911+.069*i,-.225,.001,pearl]],6,false);
+    }
+  }
+  if(stage==='celestial'||stage==='mythic'||stage==='divine'){
+    const n=stage==='mythic'?3:stage==='celestial'?4:5;
+    for(let i=0;i<n;i++){
+      const x=.167+.037*i;
+      m.group(x*d,.226,-.168,0,()=>{
+        m.lathe([[-.138,0,0,granite],[-.064,.071,.081,granite],[.319,.076,.069,tone],
+          [.483,.049,.051,shade(tone,1.253)],[.562,0,0,pearl]],6);
+      },.868+.17*i,-.377,-d*(.167+.153*i));
+    }
+  }
+  if(!habitat)return;
+  // Each hillside has its own outcrop type. Fan-folded shale, chalk
+  // stacks or a rust-coloured arch. Keep the approach to both fists clear.
+  if(habitat==='pale'){
+    for(let i=0;i<3;i++){
+      const x=d*(.346+.069*i);
+      crag(m,x,.29+i*.076,-.133,.113,.144,.142,shade(tone,1.317),.281*i);
+      crag(m,x,.427+i*.076,-.126,.092,.057,.108,0xe9d9be,-.211*d);
+    }
+  }else if(habitat==='russet'){
+    m.curve([[d*.274,.254,-.137,.081,tone],[d*.407,.535,-.271,.092,granite],
+      [d*.207,.839,-.286,.071,0xcb7837],[0,.883,-.268,.079,tone]],6);
+  }else{
+    for(let i=0;i<(young?2:4);i++){
+      const x=.421*d,y=.204-.051*i,z=-.132+i*.067;
+      m.sweep([[x*.631,y,z,.069,granite],[x,y+.071,z,.086,tone],
+        [x+.247*d*reach,y+.164-.068*i,z-.145,.021,0x928478]],5,false);
+    }
+  }
+}
 export function overburden(m,p){
   const {stage,rays,habitat,rank,mane,reach}=p.form||{};
   if(!stage&&!habitat)return;
   const blue=stage==='mythic'||stage==='eternal',high=stage==='celestial'||stage==='divine';
   const seam=blue?0x399dac:high?0xeaaa3b:stage==='dire'?0xcf4429:0x9b895c;
   for(const d of sides){
+    outcrops(m,p,d,seam);
     if(habitat||stage==='wild'||stage==='elder'||stage==='primordial'){
       thicket(m,p,d,habitat?0x527532:0x83a32b,.361);
     }
