@@ -1,4 +1,4 @@
-import {hoist,mudSapling,seaGate} from './keep.js';
+import {hoist,mudSapling,seaGate,plantain} from './keep.js';
 import {loop,bead} from '../../preview-3d/models/figure.js';
 import {vane,vaneTip} from '../creatures/vanes.js';
 import {sides,dark,pearl,gold} from '../creatures/shapes.js';
@@ -142,7 +142,7 @@ export function superstructure(m,p,c,detail){
   if(!habitat&&!stage)return;
   if(!habitat&&stage==='ancient'&&p.key==='rebar_golem')hoist(m,p);
   if(!habitat&&stage==='ancient'&&p.key==='sandcastle_golem')seaGate(m,p,c,detail);
-  if(habitat&&stage==='elder'&&p.key==='mud_golem')mudSapling(m,p);
+  if(stage==='elder'&&p.key==='mud_golem')(habitat?mudSapling:plantain)(m,p);
   for(const d of sides){
     if(p.key==='sandcastle_golem')tideFort(m,p,d,c,detail);
     if(p.key==='rebar_golem')rebar(m,p,d,c);

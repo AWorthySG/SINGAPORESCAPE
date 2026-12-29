@@ -57,8 +57,9 @@ export function holdCatch(m,p,fish,y,z){
   const pick=habitat?river?kinds[habitat]||kinds.field:kinds[stage?stage+'Field':'field']:kinds[stage];
   const draw=pick?food[pick]:fish;
   if(!draw)return;
-  const scale=river?pick==='loach'?1.13:1.077:stage==='young'?.649:.79;
-  const roll=(habitat?1:-1)*(pick==='scallop'?.19:river?.514:.248);
+  const raised=!river&&habitat&&stage==='wild';
+  const scale=river?pick==='loach'?1.13:1.077:raised?1.159:stage==='young'?.649:.79;
+  const roll=(habitat?1:-1)*(pick==='scallop'?.19:raised?.432:river?.514:.248);
   const show=()=>m.coarse?draw(m):rigid(m,'otter/'+(pick||'catch'),draw);
   if(river)m.group(.036,y,z,Math.PI,show,scale,0,roll);
   else m.group(0,pick==='scallop'?-.153:-.094,.258,habitat?Math.PI:0,show,scale,.089,roll);
@@ -74,6 +75,14 @@ export function oar(m,p,h,c,k,tip){
   const {stage,habitat}=p.form||{};
   const [span,height,end,bend]=turns[stage]||turns.field,river=p.key==='river_otter';
   const d=habitat?-1:1,z=river?-.226:-.401;
+  if(!river&&habitat&&stage==='wild'){
+    const shift=.151*Math.sin(p.t*3.941)-.284*p.hit;
+    m.curve([[0,h-.031,z,.141,tip],[-.081,h-.057,-.607,.107,c],
+      [-.3,h-.063,-.772,.09,c],[-.457,h+.074,-.823,.072,k],
+      [-.48+shift*.22,h+.258,-.771,.055,k],[-.38+shift*.51,h+.418,-.637,.048,c],
+      [-.223+shift,h+.462,-.491,.036,c],[-.092+shift,h+.391,-.405,.008,tip]],10);
+    return;
+  }
   const tail=[[0,h-.035,z,.143,tip],[.078*d,h*.691,z-.193,.106,c]];
   for(let i=1;i<=7;i++){
     const u=i/7,t=Math.sin(2.091*u),sway=.063*Math.sin(4.5*p.t-3*u)*(1+p.step*.51);

@@ -64,8 +64,8 @@ function armour(m,skin,c,start,step,count,rows,height){
 // Curve the entire shingled surface, including the dark underlayer.
 // Each plate and its normal sits on the same arc as the tail beneath.
 function curledTail(m,p,c,buff,drum,moss){
-  const field=p.form?.stage==='feral';
-  const turn=(drum?2.93:moss?1.42:field?1.814:2.446)+.117*Math.sin(2.474*p.t)-.529*p.hit;
+  const field=p.form?.stage==='feral',hook=field&&!p.form.habitat;
+  const turn=(drum?2.93:moss?1.42:hook?2.661:field?1.814:2.446)+.117*Math.sin(2.474*p.t)-.529*p.hit;
   const length=drum?1.034:moss?.697:field?.956:.827;
   const start=drum?-.147:field?.022:-.271;
   const arc=length/turn;
@@ -181,7 +181,7 @@ export function burrower(m,p) {
     const sweep=moss?-1.273:stage==='feral'&&habitat?1.201:(habitat?1:-1)*(iron?(habitat?.446:.936):drum?.249:old?.813:young?.692:big?.348:.513);
     m.group(0,h-.046,-.441,sweep+.129*Math.sin(t*3.01),()=>{
       if(iron)return ironTail(m,p,c);
-      if(moss||drum||habitat&&(!stage||stage==='feral'))return curledTail(m,p,c,buff,drum,moss);
+      if(moss||drum||stage==='feral'||habitat&&!stage)return curledTail(m,p,c,buff,drum,moss);
       const end=extension;
       const tail=contour(m,[[-.806,0,end+.059,end+.059],[-.759,.033,end-.03,end+.055],[-.66,.059,end-.14,end-.011],
         [-.553,.085,.46*end-.158,.56*end+.005],[-.382,.107,.19*end-.192,.194*end],
@@ -243,6 +243,7 @@ export function groveMammal(m,p) {
   const russet=p.form?.habitat==='russet',pearlCoat=p.form?.habitat==='pale';
   const nectar=bear&&p.form?.habitat==='dusky';
   const ancient=bear&&p.form?.stage==='ancient';
+  const challenge=bear&&stage==='elder'&&!habitat;
   const forager=bear&&!old&&!nectar;
   const climb=bear?(senior?.126:old?.083:nectar?.059:.017):0;
   // A slow loris brings its wrists together overhead as a threat
@@ -293,6 +294,14 @@ export function groveMammal(m,p) {
     const arm=bear?[d*spread+.036*step,h+height+.129*hit+.091*step*d,
       (lift?.213:nectar?.227:guard?.311:old?.16:.217)+(lift?-.056:swing?.371:.242)*hit-.039*step*d]:food?[.104*d,h-.048,.288+hit*.182]:[w*d,h+(glide?.137:.033)+.089*hit-reach*.3,.144+hit*.22-reach];
     const ankle=[(glide?.338:forager?.165:nectar?.153:.138)*d,glide?h-.19:.062+.106*Math.max(0,d*step),glide?-.246:reach-.013+(nectar||forager?.058*d:0)];
+    if(challenge){
+      // Plant the feet, open the shoulders and raise one forepaw first.
+      // The wrist comes forward and down with the strike.
+      const guard=(1-hit)*(1-.491*(p.walk||0));
+      arm[0]=d*(.244+.169*guard);
+      arm[1]=h+.066+(.287+.097*d)*guard+.039*step*d;
+      arm[2]=.247+.279*hit;
+    }
     if(glide){
       // A bank moves fingertips, ankle and the attached membrane as
       // one. Keep the leading wrist shy of the tip of the nose.
@@ -330,12 +339,16 @@ export function groveMammal(m,p) {
         lock(m,side,h+.149-.054*f,.101-.081*f,.066*d,-.072-.034*f,-.057,.029,c,shade(c,1.19));
       }
       m.curve([[.128*d,h+(bear?.144:.103),.029,radius,c],
-        [d*(glide?.277:lift?.302:swing?.288:bear?.231:.166),h+(glide?.114:lift?.033:bear?.048:.006),.096+hit*.119,radius*.882,c],
+        [d*(glide?.277:lift?.302:swing?.288:challenge?.324:bear?.231:.166),h+(glide?.114:lift?.033:challenge?.144:bear?.048:.006),.096+hit*.119,radius*.882,c],
         [arm[0],arm[1]+(glide?0:.021),arm[2]-.022,radius*.743,rear]],9);
       if(lift)m.group(arm[0]+.014,arm[1]+.131,arm[2]+.065,-.309,()=>honeycomb(m,t),1,-.119,.086);
       m.group(...arm,lift?-.45:swing?.2+.467*hit:food?-d*.59:d*.147,()=>{
-        paddedFoot(m,0,0,0,radius,food?c:rear,bear?guard||swing?.945:.677:.128);
-      },1,glide?.223:food?-.171:lift?-.213:nectar?-.66:swing?.168+.532*hit:bear?guard?.218:.881:.578);
+        paddedFoot(m,0,0,0,radius,food?c:rear,bear?guard||swing||challenge?.945:.677:.128);
+        if(challenge){
+          m.ellipsoid(0,-.062,.031,.062,.013,.055,0xac7554,10,5);
+          for(let i=-1;i<=1;i++)m.ellipsoid(.059*i,-.062,.133-.019*i*i,.024,.014,.027,0xc38c62,8,5);
+        }
+      },1,glide?.223:food?-.171:lift?-.213:nectar?-.66:swing?.168+.532*hit:challenge?-1.266+1.731*hit:bear?guard?.218:.881:.578);
     }
     if(glide){
       m.curve([[.122*d,h,-.157,.049,c],[.213*d,h-.113,-.147,.052,c],[...ankle,.033,c]],7);

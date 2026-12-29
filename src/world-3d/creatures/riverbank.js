@@ -63,7 +63,7 @@ export function otters(m,p){
   const h=(river?.29:.271)+.017*Math.sin(t*4)+.019*Math.abs(step);
   const nod=hit*.142-.044*Number(p.windup),anchor=river?.096:.271;
   const {stage,habitat}=p.form||{};
-  const stalk=stage==='feral'?-.059:stage==='young'?.044:stage==='dire'?.117:stage==='elder'?.066:0;
+  const stalk=!river&&stage==='wild'&&habitat?.126:stage==='feral'?-.059:stage==='young'?.044:stage==='dire'?.117:stage==='elder'?.066:0;
   const interest=(1-(p.walk||0))*(1-hit);
   const up=h+(river?.244:.128)+.058*float-.035*hit+stalk*interest;
   const rows=river?

@@ -88,6 +88,38 @@ export function seaGate(m,p,c,cap){
   });
 }
 
+// A rain-soaked earthen shoulder bed. The overlapping bracts hide
+// the fruit stems, with the pendant flower moving under its own weight.
+export function plantain(m,p){
+  const stem=0x536920,heart=0xb42c59;
+  const sway=.031*Math.sin(p.t*3.869)-.117*p.hit;
+  for(const d of sides){
+    const h=d===1?.662:.547;
+    m.curve([[.281*d,.146,-.152,.077,stem],[.237*d,.324,-.237,.064,0x91a62a],
+      [.259*d,h-.119,-.22+sway,.043,stem],[.336*d,h,-.17+sway,.021,stem]],8);
+    for(let j=0;j<6;j++){
+      const a=j*Math.PI/3+.117,x=Math.cos(a)*.309,z=Math.sin(a)*.256;
+      const u=.333*d,v=-.17+sway;
+      const y=h+.119+.065*(j%2);
+      const blade=vaneTip(m,[u,h-.016,v],[u+x*.51,y,v+z*.5],[u+x,h+.03*(j-2),v+z],
+        [-z*.311,0,x*.302],j%2?0x3c832a:0x7faa25,stem,[0,1,0]);
+      if(!m.coarse)m.sweep([[...blade(.07,.5,.005),.012,stem],
+        [...blade(.52,.5,.004),.009,0xdbdc49],[...blade(.978,.5,.003),.001,stem]],5);
+    }
+    if(d<0)continue;
+    m.curve([[.318,h-.019,-.194+sway,.032,stem],[.416,h-.053,-.108+sway,.023,stem],
+      [.471,h-.176,-.017+sway,.016,stem]],7);
+    m.group(.454,h-.161,-.021+sway,0,()=>{
+      for(let i=0;i<5;i++){
+        const a=i*1.257;
+        m.group(0,-.023*(i%2),0,a,()=>m.curve([[0,0,0,.023,stem],[0,-.046,.092,.042,0xffbd2c],
+          [0,.014,.141,.03,0xffef44],[0,.066,.149,.006,0x613620]],7));
+      }
+      m.lathe([[-.191,0,0,heart],[-.089,.065,.061,0xe25e76],[-.058,.049,.043,heart],
+        [-.026,.005,.006,stem],[.016,0,0,stem]],8,true,true);
+    },1,sway,-.133);
+  }
+}
 export function mudSapling(m,p){
   // Retain the seedling on the forehead. A second, heavier stem takes
   // root in the back and its leaves follow the topmost branch.
