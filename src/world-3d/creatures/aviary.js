@@ -1,12 +1,13 @@
 import {vane,vaneTip} from './vanes.js';
 import {plumageForm,nape} from './birdForms.js';
 import {talons} from './primaries.js';
-import {contour,plate,rosette} from './contour.js';
+import {sheet} from '../../preview-3d/modelling.js';
+import {contour,plate,rosette,marking} from './contour.js';
 import {batikSunbird,koel} from './song.js';
 import {feathers,wingSet,tailFan,headMark,quill} from './plumage.js';
 // Tucked coverts, long primaries and the tail are separate from the breast.
 // Walking species can raise their wings without lifting off the floor.
-import { iris, shade, pearl, dark, gold, sides } from './shapes.js';
+import { iris, shade, cheek, pearl, dark, gold, sides } from './shapes.js';
 import { blossom, leaf } from '../field/details.js';
 import { bead } from '../../preview-3d/models/figure.js';
 
@@ -99,23 +100,25 @@ function bill(m,key,long,sun,eagle,owl,hit){
 }
 
 function owlDisc(m,d,head,key){
-  const bright=/screech|watchtower/.test(key);
-  m.group(.084*d,-.006,.182,d*.374,()=>{
-    // A continuous concave facial ruff with feathery outer tips, centred on the orbit.
-    const r=shade(head,1.36);
-    m.ellipsoid(0,0,-.014,.112,.121,.044,r,14,7);
-    if(!m.coarse)for(let j=0;j<16;j++){
-      const a=j*Math.PI/8;
-      const c=shade(pearl,j%2?.948:1.034);
-      m.group(0,0,.012,0,()=>{
-        m.lathe([[0,0,0,head],[.036,.019,.019,r],[.081,.028,.015,c],
-          [.111,.021,.011,pearl,-.012],[.125,0,0,pearl,-.03]],6,true,true);
-      },1,0,a);
-    }
-    m.ellipsoid(0,0,.025,.066,.077,.023,shade(head,.542),11,6);
-    iris(m,0,.006,.045,.051,0xe6a229,0xfff9e7,.948);
-    m.curve([[-.067*d,.056,.036,.002,head],[-.028*d,.064,.041,.011,head],
-      [.023*d,.093,.029,.02,head],[.131*d,bright?.146:.107,-.023,.001,head]],7);
+  const bright=/screech|watchtower/.test(key),wood=key==='spotted_wood_owl';
+  m.group(.078*d,-.012,.177,d*.337,()=>{
+    // The facial disc is cupped around the eye. Feathers turn back into
+    // the skull at the edge instead of projecting beyond it like spikes.
+    const line=[[0,.009,head],[.037,.021,0x623121],[.061,.032,0xe8964d],
+      [.073,.034,0xffebb8],[.099,.024,pearl],[.119,.005,0xffdfa7],
+      [.129,-.02,shade(head,.736)],[.108,-.052,head]];
+    sheet(m,(u,v)=>{
+      const a=u*6.283185,s=Math.sin(a),c=Math.cos(a);
+      const [r,z]=line[Math.round(v*7)];
+      const ridge=.004*Math.sin(18*a+v*1.2);
+      const w=r+v*ridge;
+      return [s*w*(1-.207*Math.max(0,-s*d)),c*w*1.061,z+ridge-.018*(s*d)**2];
+    },m.coarse?22:48,7,(u,v)=>shade(line[Math.round(v*7)][2],.978+.064*Math.cos(113.097*u+v)));
+    m.ellipsoid(0,.004,.02,.059,.062,.023,shade(head,.448),14,8);
+    iris(m,0,.007,.032,.049,wood?0x784132:0xd4922b,0xfff9e7,.978);
+    if(wood)cheek(m,.047*d,-.061,.022,.035);
+    m.curve([[-.067*d,.056,.03,.002,head],[-.018*d,.076,.035,.009,head],
+      [.024*d,.084,.028,.012,head],[.094*d,bright?.131:.063,-.004,.001,head]],7);
     if(bright)plume(m,.052*d,.089,-.071,-.719*d,-.391,.181,.054,head,pearl);
   });
 }
@@ -138,7 +141,7 @@ export function avian(m,p) {
   const belly=p.belly??color?.[2]??(sun?gold:fan?shade(mantle,1.31):pearl);
   const wing=p.plume??color?.[3]??(snow?0x475176:fan?0x148275:shade(mantle,.74));
   const form=plumageForm(p);
-  const h=(long?.528:swift?.561:owl?.353:.357)*form.h+Math.abs(step)*.046-.042*hit+(swift?.084*Math.sin(t*6):0);
+  const h=(long?.528:swift?.561:owl?.334:.357)*form.h+Math.abs(step)*.046-.042*hit+(swift?.084*Math.sin(t*6):0);
   const reach=.134*hit;
   const stretch=p.windup?.058:0;
   const tip=color?color[4]:hen||fan?gold:snow?0x8ebef4:shade(wing,1.55);
@@ -161,10 +164,26 @@ export function avian(m,p) {
     const crest=i===4?shade(mantle,1.067):mantle;
     plate(m,body,-.254+.091*i,(j+.41*(i%2))*.42,.075,.247,crest,.013);
   }
-  if(owl||key==='rock_pigeon'||key==='kingcup_sunbird')for(const d of sides){
+  if(owl&&m.coarse!==2){
+    // Staggered bars cross the soft breast. Surface coordinates keep
+    // the feather borders attached as the chest tips into a dive.
+    for(let i=0;i<(m.coarse?3:4);i++){
+      const z=[.279,.26,.239,.186][i],arc=1.638-i*.173;
+      const path=[];
+      for(let j=-14;j<=14;j++){
+        const f=j/14,scallop=.5+.5*Math.cos(Math.PI*3*f+.47*i);
+        const y=z-(.096+.012*i)*f*f;
+        const slope=y<.23?1.92:1;
+        path.push([y-.0051*scallop*slope,Math.PI+arc*f,
+          (.0039+.0012*i)*slope*(1-.726*f**6)]);
+      }
+      marking(m,body,path,shade(wing,1.244));
+    }
+  }
+  if(!owl&&(key==='rock_pigeon'||key==='kingcup_sunbird'))for(const d of sides){
     for(let j=0;j<3;j++){
-      const tint=owl?shade(wing,1.318):key==='rock_pigeon'?(j===1?0x9447b0:0x40ae82):belly;
-      rosette(m,body,.167+j*.034,d*(owl?2.118:.932)+d*j*.231,.021,.173,tint);
+      const tint=key==='rock_pigeon'?(j===1?0x9447b0:0x40ae82):belly;
+      rosette(m,body,.167+j*.034,d*.932+d*j*.231,.021,.173,tint);
     }
   }
   for (const d of sides) {
@@ -185,6 +204,17 @@ export function avian(m,p) {
           [a,y-.032,claw+.051,.007,dark],[a,y-.042,claw+.04,.001,dark]],5);
       }
       continue;
+    }
+    if(owl){
+      const knee=(h+foot)*.5;
+      m.curve([[.087*d,h-.106,.011,.052,belly],[.112*d,knee,-.041,.055,belly],
+        [.101*d,knee*.56+foot*.44,(z-.041)*.5,.034,shade(belly,.941)],
+        [.094*d,foot+.029,z,.021,shade(belly,.712)]],9);
+      if(!m.coarse)for(const a of sides){
+        m.curve([[.112*d+.029*a,knee+.039,-.009,.028,belly],
+          [.11*d+.045*a,knee-.017,-.008,.015,belly],
+          [.105*d+.049*a,knee-.043,-.019,.001,shade(belly,.779)]],6);
+      }
     }
     if(!m.coarse||perch){
       talons(m,d,h,foot,z,leg,perch);
@@ -220,13 +250,14 @@ export function avian(m,p) {
       [-.479*r,.931*r,-r*.841,r*.867],[0,r,-.852*r,.931*r],
       [.461*r,.888*r,-.753*r,.831*r],[.819*r,.602*r,-.566*r,.569*r],
       [r,0,0,0]],head,{n:16,belly:eagle?pearl:shade(head,.906)});
-    nape(m,p,r,head,tip);
+    if(key!=='spotted_wood_owl'||p.form?.stage||p.form?.habitat)nape(m,p,r,head,tip);
     for(const d of sides){
       if(owl){
         owlDisc(m,d,head,key);
         if(key==='spotted_wood_owl')for(let j=0;j<5;j++){
-          rosette(m,skull,.071-.016*(j%2),d*(.184+.319*j),.014,.071,pearl);
-          if(!m.coarse)rosette(m,skull,-.046,d*(.313+.333*j),.012,.073,pearl);
+          rosette(m,skull,.064-.023*(j%2),d*(.184+.319*j),.017,.091,pearl);
+          if(!m.coarse)rosette(m,skull,-.046,d*(.313+.333*j),.014,.079,pearl);
+          if(!m.coarse)rosette(m,skull,-.132,d*(.142+.342*j),.014,.093,pearl);
         }
         continue;
       }
