@@ -2,64 +2,10 @@ import {surface,finish} from '../../preview-3d/surfaces.js';
 import {bead,gold,ink,loop,pearl,rigid,sides} from '../../preview-3d/models/figure.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
 import {shade} from '../creatures/shapes.js';
-import {features} from './features.js';
+import {gaze} from './gaze.js';
+import {profile,sculpt,featuresAtRest,tint} from './sculpt.js';
 
 const pi=Math.PI;
-function tint(a,b,v){
-  const q=k=>Math.round(((a>>k)&255)*(1-v)+((b>>k)&255)*v);
-  return q(16)<<16|q(8)<<8|q(0);
-}
-const profiles=new Map();
-function profile(spec){
-  if(profiles.has(spec.id))return profiles.get(spec.id);
-  const skin=spec.skin,f=features(spec.id);
-  const {width:w,jaw,lift}=f;
-  const chin=shade(skin,.79),cheek=tint(skin,0xf8845f,.119);
-  const rings=[
-    [.753+lift,0,0,chin,.092],
-    [.785+lift,.153*jaw,.164,shade(skin,.902),.091],
-    [.827+lift,.231*jaw,.226,skin,.078],
-    [.901+lift,.316*jaw,.284,skin,.061],
-    [.996,.386*w,.321,cheek,.051],
-    [1.04,.407*w,.328,cheek,.046],
-    [1.093,.415*w,.331,skin,.038],
-    [1.162,.411*w,.326,skin,.032],
-    [1.231,.399*w,.323,skin,.023],
-    [1.309,.376,.305,shade(skin,.954),.014],
-    [1.393,.312,.268,shade(skin,.909),.003],
-    [1.463,.209,.18,chin,-.004],[1.499,.127,.097,chin,-.007],[1.511,0,0,chin,-.007],
-  ];
-  const at=(x,y)=>{
-    let j=0;
-    while(j+2<rings.length&&rings[j+1][0]<y)j++;
-    const row=rings[j],n=rings[j+1],v=(y-row[0])/(n[0]-row[0]);
-    const read=k=>row[k]+(n[k]-row[k])*v;
-    const u=x/Math.max(.01,read(1));
-    return read(4)+read(2)*Math.sqrt(Math.max(0,1-u*u));
-  };
-  const form={...f,rings,at,skin};
-  profiles.set(spec.id,form);
-  return form;
-}
-
-function cheek(m,p,d) {
-  const {skin,at,width:w}=p;
-  const rouge=tint(skin,0xe04549,p.grey?.209:.342);
-  const point=(u,v)=>{
-    const a=2*pi*u;
-    const x=(.228+.078*Math.cos(a)*v)*d*w;
-    const y=1.014+.04*Math.sin(a)*v+.012*Math.cos(a)*v;
-    return [x,y,at(x,y)+.004+.006*(1-v)];
-  };
-  sheet(m,point,10,3,(_,v)=>tint(rouge,skin,v*v*.687),d>0);
-  if(!m.coarse&&p.grey)for(const k of [0,1]){
-    piping(m,t=>{
-      const x=(.246+.044*t)*d*w,y=1.063+.016*k-.026*t;
-      return [x,y,at(x,y)+.006];
-    },4,t=>.0038*Math.sin(t*pi)+.0004,shade(skin,.761),4);
-  }
-}
-
 function ear(m,p,d){
   const {skin,width:w}=p;
   const shadow=tint(skin,0x69212d,.38);
@@ -74,43 +20,48 @@ function ear(m,p,d){
     }
   });
 }
-function nose(m,p){
-  const col=p.skin,brown=tint(col,0x781e23,.39),base=tint(col,0xe26344,.168);
-  const w=p.shape==='broad'?.046:p.grey?.043:.033;
-  m.lathe([[1.006,0,0,brown,.374],[1.017,w*.733,.017,brown,.376],
-    [1.031,w,.027,base,.383],[1.045,w*.826,.027,tint(col,0xffdaa8,.294),.38],
-    [1.063,w*.601,.024,col,.366],[1.113,.017,.013,col,.352],[1.166,0,0,col,.335]],12,true,true);
-  for (const d of sides) {
-    m.ellipsoid(w*.711*d,1.026,.389,.009,.004,.006,brown,7,4);
-    if(!m.coarse&&p.grey)m.ellipsoid(w*.854*d,1.029,.376,.019,.013,.014,base,8,5);
-  }
-}
-function mouth(m,p,open) {
-  const {at,smile,skin,lift,hand,detail}=p;
+function mouth(m,p,talk) {
+  const {at,smile,skin,hand}=p;
   const joy=smile==='laugh'||smile==='grin'||smile==='beam';
-  const teeth=smile==='grin'||smile==='laugh';
+  const teeth=smile==='grin'||smile==='laugh'||smile==='beam'&&p.grey;
   const stern=smile==='stern',calm=smile==='calm';
-  const w=open?.074:joy?.108:stern?.083:.089;
-  const h=open?.066:smile==='laugh'?.091:smile==='beam'?.072:teeth?.058:stern?.004:calm?.01:.022;
-  const lip=tint(skin,0x73202b,.534),depth=0x501d29;
-  const centre=.962+lift*.81-(detail==='beard'||detail==='goatee'?.019:0);
-  const draw=(s,v,e=0)=>{
+  const stretch=talk/3;
+  const w=(joy?.107:stern?.082:.089)*(1-.23*stretch);
+  const rest=smile==='laugh'?.082:smile==='beam'?.059:teeth?.052:stern?.003:calm?.006:.011;
+  const h=rest*(1-stretch)+.072*stretch;
+  const lip=tint(skin,0x9c2533,.473);
+  const centre=p.mouthY+.012+(joy?.003:0)+.004*stretch;
+  const draw=(s,v,e=0,k=0)=>{
     const x=s*w;
-    const slope=(smile==='wry'?.019:calm?.007:.003)*hand*s;
-    const bow=stern?-.009:joy?.023:.016;
-    const y=centre+bow*s*s+slope-v*h*Math.pow(Math.max(0,1-s*s),.83);
-    return [x,y,at(x,y)+.009+e];
+    const slope=(smile==='wry'?.017:calm?.006:.003)*hand*s;
+    const bow=(stern?-.006:joy?.02:.015)*(1-.753*stretch);
+    const y=centre+bow*s*s+slope-v*h*Math.max(0,1-s*s)**.842+k;
+    return [x,y,at(x,y)+.007+e];
   };
-  sheet(m,(u,v)=>draw(2*u-1,v),14,3,(_,v)=>v>.97?0x931f35:depth);
-  piping(m,t=>draw(2*t-1,0,.002),14,t=>.004+.004*Math.sin(t*pi),tint(skin,0x390f22,.818),5);
-  if(joy||open){
-    sheet(m,(u,v)=>draw((u-.5)*1.387,.945-v*.363*Math.sin(u*pi),.004),10,2,0xf77671,true);
-    if(teeth)sheet(m,(u,v)=>draw((u-.5)*1.691,.065+v*.31,.005),10,2,pearl,true);
+  const dark=tint(skin,0x300e1b,.891);
+  sheet(m,(u,v)=>draw(2*u-1,v),14,4,(u,v)=>tint(0x34101d,0x902036,.146+.82*v*v),true);
+  if(joy||talk){
+    sheet(m,(u,v)=>draw((u-.5)*1.546,.959-v*.326*Math.sin(u*pi),.004),12,3,
+      (u,v)=>v<.5?0xbf3946:0xfb8080);
+    if(teeth)sheet(m,(u,v)=>draw((u-.5)*1.778,.043+v*.332,.006),12,3,
+      (u,v)=>tint(0xce916e,pearl,.596+.368*Math.sin(pi*u)+v*.034),true);
   }
-  if(!m.coarse) {
-    piping(m,t=>draw(1.451*t-.726,1,.001),9,t=>.005*Math.sin(t*pi)+.001,lip,5);
-    if(!stern)for(const d of sides)bead(m,...draw(d*.949,.209),.007,lip);
+  if(!m.coarse){
+    const rim=(t,u,lower)=>{
+      const s=2*t-1;
+      const r=Math.sin(t*pi);
+      const cupid=.017-.007*Math.exp(-s*s*24);
+      const lift=(lower?-.016:cupid)*r*(stern?.648:1);
+      return draw(s,lower?1:0,.005*Math.sin(u*pi)-.01*u*u,lift*u);
+    };
+    for(const lower of [0,1]){
+      sheet(m,(t,u)=>rim(t,u,lower),16,4,(t,u)=>u===1?skin:
+        tint(lip,lower?0xffb492:0x8b2231,(lower?.497:.22)*Math.sin(u*pi)),!!lower);
+    }
+    if(!stern)for(const d of sides)
+      m.ellipsoid(...draw(d*.959,.226),.008,.006,.005,tint(skin,dark,.57),7,4);
   }
+  piping(m,t=>draw(2*t-1,.026,.002),14,t=>.0027+.0024*Math.sin(t*pi),dark,5);
 }
 
 function whiskers(m,p) {
@@ -119,10 +70,11 @@ function whiskers(m,p) {
   const grey=k==='grey'||k==='silverlip';
   const base=grey?0xbcb0a4:k==='salt'?0x55434b:locks;
   if(k==='shadow'){
-    if(!m.coarse)for(const d of sides)for(let i=0;i<19;i++){
-      const x=d*(.013+i*.014);
-      const y=.851+.065*i*i/361+.009*Math.sin(i*2.4);
-      m.ellipsoid(x,y,at(x,y)+.003,.008,.009,.005,tint(p.skin,base,.278),5,4);
+    if(!m.coarse)for(const d of sides)for(let i=0;i<37;i++){
+      const x=d*(.007+i*.0071);
+      const y=.833+.09*i*i/1369+.016*Math.sin(i*2.36)+d*.006;
+      const u=x+d*.003;
+      m.rod(x,y,at(x,y)+.003,u,y+.008,at(u,y+.008)+.004,.00163,tint(p.skin,base,.41),4);
     }
     return;
   }
@@ -140,22 +92,32 @@ function whiskers(m,p) {
           [x*.889,y-.044,z-.017,size*.893,c],[x*.78,y-(goatee?.124:.083),z-.083,.002,c]],6);
       }
     }
-    const thick=k==='pencil'||k==='goatee'?.016:k==='beard'?.032:.028;
-    const edge=k==='pencil'||k==='goatee'?.116:k==='salt'?.154:.164;
-    const tip=k==='walrus'?-.037:k==='grey'?.031:.014;
-    m.curve([[0,.997,.384,.01,base],[.049*d,1.002,.387,thick,base],
-      [d*edge*.69,.99,.376,thick*.974],[d*edge,.992+tip,.356,.003]],8);
-    if(k==='salt'||grey)m.curve([[.021*d,1.014,.407,.004,0xcebbb0],
-      [.089*d,1.007,.405,.005],[d*edge,.995+tip,.361,.001]],5);
+    const thick=k==='pencil'||k==='goatee'?.013:k==='beard'?.031:.028;
+    const edge=k==='pencil'||k==='goatee'?.123:k==='salt'?.153:.16;
+    const curl=k==='walrus'?-.042:grey?.019:-.003;
+    const moustache=(t,v,r=0)=>{
+      const s=Math.sin(t*pi),x=edge*d*t;
+      const y=.989+.012*s+curl*t**3+v*thick*(.23+.83*s**.57);
+      const z=at(x,y)+.008+.009*s+thick*(1-v*v)*s;
+      return [x,y,z+r];
+    };
+    sheet(m,(u,v)=>moustache(u,2*v-1),16,6,(t,v)=>shade(base,
+      .693+.272*v+.168*Math.sin(t*3*pi+v*2)+.182*Math.sin(v*pi)),d<0);
+    if(!m.coarse)for(let i=0;i<6;i++){
+      const c=k==='salt'||grey?i%3?shade(base,.9):0xe3d7cc:shade(base,1.33);
+      const start=.022+i*.071;
+      piping(m,t=>moustache(start+(.847-.042*i)*t,.866-(1.472-i*.21)*t,.0036),9,
+        t=>.0005+.00296*Math.sin(pi*t),c,4);
+    }
   }
 }
 
 export function headForm(m,s) {
   const p=profile(s);
   surface(m,finish.skin,()=>{
-    m.lathe(p.rings,28,true,true);
-    for (const d of sides){ear(m,p,d);cheek(m,p,d);}
-    nose(m,p);
+    sculpt(m,p);
+    for (const d of sides)ear(m,p,d);
+    featuresAtRest(m,p);
   });
   surface(m,finish.hair,()=>whiskers(m,p));
   if(s.extra==='specs')surface(m,finish.metal,()=>{
@@ -170,63 +132,16 @@ export function headForm(m,s) {
   });
 }
 
-function gaze(m,p,d,closed,guard) {
-  const {at,locks,spacing,eye,width,skin}=p;
-  const lash=0x361d29,smiling=p.gaze==='arc';
-  const x=d*spacing*width,y=1.102-p.lift*.16;
-  const w=eye*1.161,h=eye;
-  const surfaceAt=(s,q,b=0)=>{
-    const u=x+s*w*d,v=y+q*h+s*(guard?.012:.004);
-    return [u,v,at(u,v)+.012+.023*Math.max(0,1-s*s-q*q)+b];
-  };
-  const arch=s=>Math.sqrt(Math.max(0,1-s*s));
-  const upper=s=>smiling||closed?-.126+.497*(1-s*s):arch(s)*(.963-.074*s);
-  const dark=shade(locks,p.grey?.633:1);
-  if(!smiling&&!closed) {
-    sheet(m,(t,v)=>{
-      const s=t*2-1;
-      return surfaceAt(s,upper(s)*v-.728*arch(s)*(1-v));
-    },12,5,(_,v)=>v>.971?tint(skin,0x876256,.568):0xffefda,d<0);
-    // Paint an iris under the lid, conforming to the eye surface. A warm
-    // rim and two small catchlights keep the pupils clear at game scale.
-    const iris=(u,v)=>{
-      const s=-.096+v*.689*Math.cos(2*pi*u),q=.116+.811*v*Math.sin(2*pi*u);
-      return surfaceAt(s,Math.min(upper(s)-.026,q),.005);
-    };
-    sheet(m,iris,16,6,(u,v)=>v>.956?lash:v>.612?u>.54?0x9c552b:0x543034:0x301a24,d>0);
-    m.ellipsoid(...surfaceAt(-.109,.153,.012),.473*h,.59*h,.006,0x211824,11,6);
-    m.ellipsoid(...surfaceAt(-.317*d,.439,.021),h*.212,h*.23,.009,pearl,8,5);
-    m.ellipsoid(...surfaceAt(.169*d,-.194,.02),.099*h,.107*h,.006,0xffdfb3,6,4);
-    if(!m.coarse)piping(m,t=>{
-      const s=t*1.824-.858;
-      return surfaceAt(s,-.751*arch(s),.003);
-    },9,t=>.002+.003*Math.sin(pi*t),tint(skin,0x570f1f,.677),4);
-  }
-  piping(m,t=>{
-    const s=2.079*t-1;
-    return surfaceAt(s,upper(Math.min(s,1)),.009);
-  },12,t=>.004+.011*Math.sin(pi*t)*(smiling?1.36:1),lash,6);
-  if(!closed&&p.gaze==='bright') {
-    const a=surfaceAt(.796,upper(.796),.011);
-    m.curve([[...a,.009,lash],[a[0]+.018*d,a[1]+.009,a[2]-.003,.012],
-      [a[0]+.037*d,a[1]+.027,a[2]-.01,.002]],5);
-  }
-  const raise=guard&&p.smile==='stern'?.011:0;
-  piping(m,t=>{
-    const a=.146*t-.072;
-    const b=x+a*d;
-    const v=y+.091+raise*(t*2-1)+p.slope*(t-.54)+.023*Math.sin(t*pi);
-    return [b,v,at(b,v)+.012];
-  },10,t=>.003+p.brow*(1-.63*t)*Math.pow(Math.max(0,Math.sin(.207+t*2.926)),.66),dark,6);
-}
-
 export function expression(m,s,guard,p) {
   const f=profile(s),time=p.t||0;
-  const closed=p.hurt>.6||(!m.coarse&&(time+.887+f.spacing*63.11+f.scale*1.571)%3.917<.117);
-  const speak=!!p.calling||!!p.gesture&&Math.sin(time*14)>.03;
+  const cycle=3.631+(f.scale-.927)*6.1;
+  const phase=(time+.759+f.spacing*63.11+f.scale*1.571)%cycle;
+  const lid=p.hurt>.6?3:m.coarse?0:phase<.047?1:phase<.061?2:phase<.126?3:phase<.153?2:phase<.185?1:0;
+  const syllable=.497+.319*Math.sin(time*13.74)+.161*Math.sin(time*5.33+.483);
+  const speak=p.calling?3:p.gesture?Math.round(3*syllable):0;
   const key=s.id+(m.coarse?'/far':'/near');
-  rigid(m,'town/eyes/'+key+'/'+Number(closed),mesh=>surface(mesh,finish.skin,()=>{
-    for(const d of sides)gaze(mesh,f,d,closed,guard);
+  rigid(m,'town/eyes/'+key+'/'+lid,mesh=>surface(mesh,finish.skin,()=>{
+    for(const d of sides)gaze(mesh,f,d,lid,guard);
   }),m.coarse);
   rigid(m,'town/mouth/'+key+'/'+Number(speak),
     mesh=>surface(mesh,finish.skin,()=>mouth(mesh,f,speak)),m.coarse);

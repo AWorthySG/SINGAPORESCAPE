@@ -37,6 +37,7 @@ export function wash(part,key){
   const size=Math.max(x1-x0,y1-y0,z1-z0);
   if(size<.071)return;
   const wardrobe=key.startsWith('suit/')||key.startsWith('cap/')||key.startsWith('shoe/');
+  const portrait=key.startsWith('town/head/');
   const e=(n-3)/size;
   field.fill(0);
   for(let i=0;i<a.length;i+=27){
@@ -61,7 +62,11 @@ export function wash(part,key){
     // ribbons and the back of an exposed collar are not painted black.
     const a1=Math.min(brush(side,x),brush(side+2*area,n-x));
     const a2=Math.min(brush(face,z),brush(face+2*area,n-z));
-    const deep=up*.123+(a1+a2)*.065;
+    // Preserve cast shadows from hair and hats. The nose, eyes and
+    // cheeks already have small-scale occlusion in their own surface.
+    const skin=portrait&&(part.surfaces?.[i/9]&255)===64;
+    const weight=skin?.358+.642*Math.min(1,Math.max(0,(a[i+1]-1.114)*6.1)):1;
+    const deep=(up*.123+(a1+a2)*.065)*weight;
     const tint=1-deep;
     a[i+6]*=tint;
     a[i+7]*=tint-deep*.048;
