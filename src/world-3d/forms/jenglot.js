@@ -8,7 +8,7 @@ const bark=0x813d21,skin=0xc67843,base=0x382332,hair=0x533039,copper=0xad6944;
 const styles=[
   // Length of the rear locks, flare, sweep, forelock height, braids.
   [.573,.333,.096,.246,0],[.473,.403,-.137,.327,2],[.532,.351,.172,.306,3],
-  [.539,.408,.185,.222,1],[.633,.331,-.048,.293,2],[.549,.327,-.123,.342,4]
+  [.401,.511,.107,.294,1],[.677,.363,-.081,.331,2],[.549,.327,-.123,.342,4]
 ];
 function tresses(m,p,mode){
   const [len,width,sweep,h,n]=styles[mode];
@@ -52,6 +52,15 @@ function tresses(m,p,mode){
       m.curve([[x,.123-h,.07,.035,copper],[x+.026*d,.071-h,.103,.048,base],
         [x+dx,.049-h,.089,.033,hair]],6);
     }
+    if(mode===3||mode===4){
+      // Elongate the swept temple locks, holding them back with two
+      // copper bindings. Longer tresses are weighted towards the tips.
+      const x1=(mode===4?.293:.433)*d,y1=mode===4?.421:.266;
+      m.curve([[.159*d,.143,-.051,.087,hair],[.216*d,.252,-.119,.072,copper],
+        [x1*.937,y1+.037,-.211,.069,hair],[x1,y1+.083,-.259,.042,base],
+        [x1+.088*d,y1+.113,-.303,.002,copper]],8);
+      bead(m,x1*.947,y1+.037,-.209,.071,gold);
+    }
     const y=.091-.071*n;
     bead(m,x,y,.083,.039,gold);
     lock(m,x,y,.083,.164*d,-.191,.031*wave,.049,base,copper);
@@ -75,7 +84,7 @@ export function jenglot(m,p){
       });
     }
     for(const d of sides){
-      const wrist=[d*(.217+.031*sway),.069+d*.032*sway,.251+.287*hit];
+      const wrist=[d*(.217+.031*sway+(mode===3?.134:mode===4?.091:0)),.069+d*.032*sway+(mode===4?.141:0),.251+.287*hit];
       m.curve([[d*.14,.159,.017,.074,bark],[d*.253,.171,.083,.053,skin],
         [d*.26,.143,wrist[2]*.684,.044,copper],[...wrist,.039,skin]],8);
       m.group(...wrist,-.213*d,()=>digits(m,d,skin,.984,true,.052),1,.398);

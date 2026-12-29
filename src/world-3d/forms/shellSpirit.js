@@ -30,7 +30,7 @@ function conch(m,col){
 
 function flukes(m,p,index){
   const reach=[.34,.393,.485,.329,.472,.392][index];
-  const lift=[.109,.02,.21,.287,.127,-.089][index];
+  const lift=[.109,-.161,.387,.287,.127,-.089][index];
   const wave=.321*Math.sin(p.t*3.82-.846)+.238*p.hit;
   const tail=contour(m,[[-.618,0,-.168,-.168],[-.533,.064,-.239,-.112],
     [-.441,.081,-.286,-.097],[-.303,.124,-.341,-.072],[-.139,.173,-.356,.001],
@@ -97,7 +97,7 @@ export function duyung(m,p){
         const x=Math.sin(a),h=.112+.109*Math.cos(a);
         const k=.056*Math.sin(t*3.7+i*1.927),u=i%2;
         const back=flow*(.809+.203*Math.sin(i*4.3)+.042*u);
-        const end=h-.056-.077*Math.abs(x)+.123*k+.113*Math.sin(1.93*i);
+        const end=h-.056-.077*Math.abs(x)+.123*k+.113*Math.sin(1.93*i)+(index===2?.156:index===1?-.156:0);
         const rows=[[.172*x,h,.123,.058,water],[.218*x,h+.052,.012,.081,jade],
           [.258*x,h-.001,-.125,.083,u?sea:jade],[.274*x,h-.091,-.239,.076,jade],
           [.249*x+.234*k,end-.053,-.215-back*.44,.063,water],
@@ -112,7 +112,7 @@ export function duyung(m,p){
       if(index===1||index===2||index===5){
         const count=index===2?5:3;
         for(const d of sides)for(let j=0;j<count;j++){
-          const h=index===1?.209:index===5?.292:.266;
+          const h=index===1?.169:index===5?.292:.349;
           vaneTip(m,[.104*d,.173,-.02],[d*(.144+.041*j),.273,-.023],
             [d*(.121+.072*j),.233+h-.056*j,-.054-.051*j],
             [.05,.022,.006],j%2?ocean:water,j%2?jade:gold);

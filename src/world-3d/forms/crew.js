@@ -92,9 +92,9 @@ function crewHead(m,p,style,hue,flag){
   const plume=stage==='elder'||stage==='celestial'?pearl:stage==='divine'?gold:flag;
   for(let i=0;i<count+(habitat?1:0);i++){
     const d=side*((rank===8||rank===10||rank===11)&&i%2===1?-1:1),u=i/Math.max(count,1);
-    const wide=rank===3||rank===7||rank===9;
+    const wide=rank===3||rank===7||rank===9||rank===8&&habitat;
     const x=d*((wide?.607:.486)+(wide?.158:.123)*Math.sin(u*2.42));
-    const h=.281+rise+(wide?.013:.103)-.137*u+.042*Math.cos(u*2.821);
+    const h=.281+rise+(rank===11&&habitat?.187+.158*Math.cos(i*2.069):wide?.013:.103)-.137*u+.042*Math.cos(u*2.821);
     const z=-.144-.161*u;
     const root=fold?.206:.156;
     const beat=.064*Math.sin(3.154*p.t-u*2.1);
@@ -230,7 +230,8 @@ export function crew(m,p){
       1,-.173*hit,.092*hand-.024*step);
     for(const d of sides){
       const sword=d===hand;
-      const wrist=sword?[d*(.342-.139*hit),.032-.074*step-.06*hit,.233+.323*hit]:
+      const salute=rank===11&&habitat&&sword?1-hit:0;
+      const wrist=sword?[d*(.342-.139*hit+.061*salute),.032-.074*step-.06*hit+.146*salute,.233+.323*hit]:
         [d*(.344+.076*hit),-.081+.064*step,.154-.146*hit];
       const elbow=[.293*d,-.013,.029+(sword?.207:0)*hit];
       m.curve([[.161*d,.119,.001,.091,c],[.236*d,.082,0,.099,c],[...elbow,.074,c],
@@ -242,7 +243,7 @@ export function crew(m,p){
         closedHand(m,d,bone,pearl);
         if(sword)undyed(m,()=>surface(m,finish.metal,()=>cutlass(m,style,p)));
         else spoils(m,p);
-      },sword?.898:.783,sword?.326+hit*1.096:.095,sword?-d*((habitat?.797:.642)-.527*hit):.224*d);
+      },sword?.898:.783,sword?.326+hit*1.096:.095,sword?-d*((habitat?.797:.642)-.527*hit-.412*salute):.224*d);
     }
   },1,.184*hit-.051);
 }

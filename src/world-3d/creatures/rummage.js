@@ -36,7 +36,7 @@ function glean(m,dock,elder,field){
     }
   }else{
     const s=field?-1:1;
-    const h=elder?.282:.102;
+    const h=elder?.282:field?.151:.102;
     m.curve([[-.245*s,-.122,0,.004,0x648039],[0,0,0,.011,0xb09c30],
       [.129*s,.061,-.006,.008,0xd3a13c],[.269*s,h,-.036,.009,0xc79631],
       [.39*s,h+.027,-.067,.005,0xfbbc48],[.478*s,h-.019,-.099,.001,0xfec858]],6);
@@ -54,7 +54,15 @@ export function gather(m,p,c,k,h){
   const bundle=(stage==='elder'&&!habitat)||(stage==='ancient'&&habitat)||(!dock&&habitat&&!stage);
   const brace=dock&&!bundle;
   if(dock){
-    if(stage!=='ancient')m.group(0,0,0,habitat?-1.439:.018,()=>{
+    if(stage==='ancient'){
+      // A loose hawser end drapes over the shoulder of the old dock hand.
+      for(let i=0;i<3;i++){
+        const x=-.171-.043*i;
+        m.curve([[x+.124,h+.112,-.14,.026,0xd59043],[x,h+.291,-.211,.029,0xffcb74],
+          [x-.126,h+.257,-.156,.031,0xffda92],[x-.163,h+.061,-.223,.027,0xc0793d],
+          [x-.08,h-.044,-.303,.025,0xefb369],[x+.016,h+.114,-.214,.024,0xab6934]],8);
+      }
+    }else m.group(0,0,0,habitat?-1.439:.018,()=>{
       if(m.coarse)hawser(m);else rigid(m,'dock/coil',hawser);
     });
   }

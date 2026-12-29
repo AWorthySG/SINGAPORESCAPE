@@ -20,19 +20,20 @@ export function flourish(m,p,c,k){
   if(!rat&&!civet&&!long&&p.key!=='stray_dog')return false;
   const small=rat&&p.key!=='rat',sway=Math.sin(4.7*p.t);
   const knots=arcs[stage]||arcs.field;
-  const angle=habitat?-1:1,field=!!habitat;
+  const sailor=p.key==='dock_rat',wheat=p.key==='field_rat';
+  const angle=!!habitat!==sailor?-1:1,field=!!habitat;
   const base=civet?shade(c,.582):rat?0xcd7762:c;
   const rows=[[0,rat?.213:long?.423:.307,small?-.214:-.352,rat?.041:.097,base]];
   for(let i=0;i<knots.length;i++){
     const [x,y,z]=knots[i],u=(i+1)/knots.length;
     const w=(.041+.037*Math.sin(3.777*u)+.018*p.step)*u;
     const dx=x*(field?1.157:1)+u*(field?small?.321:.207:0)+sway*w;
-    const dy=Math.max(.049,y*(small?.941:long?1.167:rat?.782:1)+
+    const dy=Math.max(.049,y*(sailor?(stage==='ancient'?.596:1.113):wheat&&stage==='ancient'?1.213:small?.941:long?1.167:rat?.782:1)+
       (rat?0:long?.151:.089)+(field?(.127-.114*u)*u:0));
     const r=rat?.043-.041*u*u:civet?.094*(1-.943*u**4):
       (.088+.051*Math.sin(2.918*u))*(1-.971*u**7);
     const ink=rat?i<2?0xeb8083:0xff998f:civet?i%2?base:k:u>.549?k:c;
-    rows.push([dx*angle,dy,z+(small?.133:long?-.051:0)+.083*u*p.hit,r,ink]);
+    rows.push([dx*angle,dy,z+(sailor?-.171*u:0)+(small?.133:long?-.051:0)+.083*u*p.hit,r,ink]);
   }
   m.curve(rows,rat?7:10);
   if(!rat&&!civet){
