@@ -230,24 +230,30 @@ test('crowded champions show one name in the battle HUD on focus or attack', () 
   assert.equal(bossBarModel(g, near).kind, 'normal', 'a champion uses the compact monster strip');
   assert.equal(bossBarModel(g, near).champion, true, 'the gold finish still distinguishes its rank');
 
-  g.attackNpc(selected);
+  // Test the switch from preview to selection before the next swing. A
+  // cleave can also draw other champions into the fight, in which case the
+  // bar would correctly stay visible after the two selected foes fall.
+  assert.ok(g.attackNpc(selected, { swingNow: false }));
   near.target = p;
   assert.ok(crowd.every((n) => !npcNameVisible(g, n)), 'Smart keeps even focused, attacking and selected champions off the playfield');
-  assert.equal(battleBarFoe(g), selected, 'the selected champion takes over from the preview');
+  assert.ok(battleBarFoe(g) === selected, 'the selected champion takes over from the preview');
   assert.ok(crowd.every((n) => !npcNameVisible(g, n, 'all')), 'All keeps champion names in the portrait');
   assert.ok(crowd.every((n) => !npcNameVisible(g, n, 'off')));
 
   const boss = new NPC('goblin_warchief', p.x, p.y + 2, 0, {});
   boss.target = p;
   crowd.push(boss);
-  assert.equal(battleBarFoe(g), boss, 'an engaged boss keeps its main bar');
+  assert.ok(battleBarFoe(g) === boss, 'an engaged boss keeps its main bar');
   assert.equal(bossBarModel(g, boss).target, null, 'an unrelated champion does not share the boss card');
 
   p.clearAction();
   near.alive = false;
   selected.alive = false;
   boss.alive = false;
-  assert.equal(battleBarFoe(g), null, 'a fainted champion clears even if it was in focus');
+  assert.ok(battleBarFoe(g) === null, 'a fainted champion clears even if it was in focus');
+  const next = crowd[2];
+  next.target = p;
+  assert.ok(battleBarFoe(g) === next, 'another active attacker takes the empty bar');
 });
 
 test('collateral and ongoing damage share summaries while direct hits keep their own numbers', () => {
