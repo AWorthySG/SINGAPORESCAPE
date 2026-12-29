@@ -7,11 +7,11 @@ import {surface,finish} from '../../preview-3d/surfaces.js';
 
 // A high scapula in the bovids, an arched loin on the tapir, a low
 // mobile shoulder beneath the pangolin's plate rows.
-export function barrel(m,p,s,chip=false){
-  const {c,k}=p;
+export function barrel(m,p,s){
+  const {c}=p;
   const {tapir,bull,ant,rhino,ore,elephant,serow}=s;
   const w=serow?.232:ore?.377:elephant?.318:tapir?.341:ant?.288:.333;
-  const h=serow?.193:ant?.207:ore?.204:.263;
+  const h=serow?.193:ant?.249:ore?.204:.263;
   const crest=bull?.108:rhino?.073:serow?.069:.029;
   const tail=tapir?.318:h*.92;
   const saddle=tapir?pearl:c;
@@ -21,14 +21,7 @@ export function barrel(m,p,s,chip=false){
     [.029,w*.986,-h,h+crest*.731,.157,c],[.123,w,-h*.892,h+crest,.121,c],
     [.23,w*.877,-h*.733,h*.87+crest,.058,c],[.303,w*.647,-h*.431,h*.871,.062,c],
     [.408,0,.061,.061]],c,{n:20,back:shade(c,1.111),belly:shade(c,.731),bib:-.796});
-  if(ant){
-    for(const d of sides)for(let j=0;j<6;j++)for(let a=1;a<=4;a++){
-      if(chip&&d>0&&j>2)continue;
-      const z=-.386+j*.114-(a%2)*.041;
-      const col=a%2?0xde4024:0xb91d34;
-      plate(m,skin,z,a*.443*d,.131,.353,col,.059);
-    }
-  }else for(const d of sides){
+  for(const d of sides){
     if(elephant||rhino)for(let j=0;j<5;j++){
       const z=.233-j*.058;
       const a=(.029+j*.021);
