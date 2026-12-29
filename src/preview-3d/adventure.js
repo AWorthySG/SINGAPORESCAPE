@@ -57,6 +57,7 @@ export class Adventure {
     if (steps.length && !this.clear(a,steps[0],.28)) steps.unshift(centre(start));
     return steps;
   }
+  get practising() { return (this.target || this.chosen)?.kind === 'dummy'; }
   get goal() { return route.find(([kind])=>!this.done.has(kind)); }
   nearest(kind) {
     let result=null, best=Infinity;
@@ -128,7 +129,6 @@ export class Adventure {
     const dummy=this.entities.find(e=>e.kind==='dummy');
     this.select(dummy);
     this.emit('practice');
-    this.emit('notice','Practice targets · chain the gold skills');
   }
   dodge(move) {
     const p=this.player;

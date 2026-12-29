@@ -271,12 +271,12 @@ export function installAppNavigation(ui, title, sync, sessionCurrent, hideSplash
     icon.width = icon.height = 34;
     const text = document.createElement('span');
     const caption = document.createElement('small');
-    text.textContent = browserEdition ? 'Play online in 3D' : 'Play together';
+    text.textContent = browserEdition ? 'Play online with friends' : 'Play together';
     caption.textContent = browserEdition ? 'Separate account save · Back up first' : '2.5D and 3D share the same island';
     text.append(caption);
     control.append(icon, text);
     if (browserEdition) {
-      control.href = 'https://adventure.a-worthy.com/?view=3d';
+      control.href = 'https://adventure.a-worthy.com/';
       control.rel = 'noreferrer';
     } else {
       control.type = 'button';

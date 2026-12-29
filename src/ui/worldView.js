@@ -92,6 +92,8 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     ui.worldZoom.refresh();
     const choice=renderer.three||loading&&wanted?'3d':'2d';
     for(const b of atLaunch) b.setAttribute('aria-pressed',String(b.dataset.worldView===choice));
+    const online = document.querySelector('#splash a.launch-together');
+    if (online) online.search = '?view=' + choice;
     if (note) {
       note.hidden=(!loading||!wanted)&&!unavailable;
       note.textContent=unavailable|| (loading?'Preparing the 3D world…':'');

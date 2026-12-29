@@ -14,6 +14,7 @@ const preview=byId('district-preview');
 const canvas=byId('world'), panel=byId('panel'), overlay=byId('markers');
 const route=new URLSearchParams(location.search);
 const camera=new Camera(), game=new Adventure(event,route.get('class'));
+const touch=matchMedia('(pointer: coarse)');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 game.calm=reduced.matches;
 reduced.addEventListener?.('change',()=>{game.calm=reduced.matches;});
@@ -26,8 +27,14 @@ const lowGraphics=route.get('graphics')==='software';
 function text(el,value) {
   if (el.textContent!==String(value)) el.textContent=value;
 }
-function dialog(title,body,actions) {
+function dialog(title,body,actions,guide=false) {
   input.reset();
+  const face=byId('guideFace');
+  face.hidden=!guide;
+  if (guide && !face.src) {
+    const path='creatures/townsfolk/guide.webp';
+    face.src=portable?JSON.parse(byId('class-art').textContent)[path]:'../assets/'+path;
+  }
   text(byId('panelTitle'),title); text(byId('panelText'),body);
   const buttons=byId('panelActions');
   buttons.replaceChildren();
@@ -52,7 +59,14 @@ function fullGame() {
     [['Play in 3D',()=>location.assign('../?view=3d')],['2.5D',()=>location.assign('../?view=2d')],['Stay here']]);
 }
 function help() {
-  dialog('Explore Kampong Glam',[
+  const instructions=touch.matches?[
+    'Tap the gold objective to walk to your next stop. You can also tap the ground or use the thumbstick.',
+    'Drag to turn the camera. Pinch to zoom. Tap the compass to face north.',
+    'Tap a character, tree or name to interact. Move away to stop attacking.',
+    'Tap your class and choose Practise on targets. Start with the gold skill, then follow the next gold edge. Hold a skill to read what it does.',
+    'A mint edge marks an opening. To change a lesson or crew order, tap the subject or order.',
+    'Tap Dodge before the red circle fills.',
+  ]:[
     'Tap the gold objective to walk to your next stop. Or tap the ground, use the thumbstick or move with WASD.',
     'Drag to orbit and tilt. Pinch or scroll to zoom. Z and X rotate the camera. R faces north.',
     'Tap a character, tree or nameplate to interact. E picks a nearby target. Attacks continue until you move or press Esc.',
@@ -60,6 +74,9 @@ function help() {
     'Use 1–6 or tap a skill. Gold edges mark combo follow-ups. Each step gives you 4.8 seconds. Attacks wait for the current swing to finish. You regain 6 SP each second.',
     'Mint edges mark an opening for your class. Tap your subject or order, or press F, to change lessons as a Tuition Teacher or direct the Merchant’s crew. The square supplies training ammunition and coins.',
     'Press Shift or tap Dodge to roll clear before a red circle fills. Training weapons have unlimited ammunition.',
+  ];
+  dialog('Explore Kampong Glam',[
+    ...instructions,
     renderer.software?'Compatibility graphics are active. The camera and controls work the same way. Enable graphics acceleration for fuller shadows and smoother animation.':'Accelerated 3D graphics are active.',
     'This is a practice district. Leaving resets the preview, including its bank. Your main character keeps their own progress.',
   ].join('\n\n'),[['Continue'],['Full game',fullGame]]);
@@ -76,11 +93,16 @@ function event(type,data) {
     const lane=numbers.filter(n=>n.e===data.e).length%3;
     numbers.push({el,at:game.time,e:data.e,offset:[22,-23,0][lane]});
   } else if (type==='practice') {
+    text(byId('notice'),'');
     camera.angle=-1.29; camera.tilt=.47; camera.zoom=11;
   } else if (type==='trees') updateSun=true;
   else if (type==='guide') {
-    dialog('Kampung Guide','Welcome to the market! I’ve restored your health.\n\nHelp me gather timber and chase off the wild boars beyond the arch. The bank is under the gold coin sign on the west side of the square.',
-      game.goal ? [[game.goal[1],()=>game.objective()],['Explore on my own']] : [['Keep exploring']]);
+    const tree=game.goal?.[0]==='tree' && game.nearest('tree');
+    const request=tree
+      ? 'Could you gather a log for me? I’ve marked the '+tree.name+' for you.'
+      : 'The boars are just beyond the arch. Look for the gold coin on the west side of the square to find the bank.';
+    dialog('Kampung Guide','You’re back at full health.\n\n'+request,
+      game.goal ? [[game.goal[1],()=>game.objective()],['Explore on my own']] : [['Keep exploring']],true);
   } else if (type==='bank') {
     const line=bag=>bag.coins+' coins · '+bag.logs+' logs';
     const {bank,bag}=game;
@@ -96,7 +118,10 @@ function event(type,data) {
 
 function syncHud() {
   const p=game.player;
-  text(byId('goal'),game.goal?.[1] || 'Patrol complete');
+  const goal=game.goal;
+  const first=goal?.[0]==='guide' && !game.target;
+  text(byId('goal'),game.practising && goal?'Resume patrol':
+    first && touch.matches?'Tap to meet the guide':goal?.[1] || 'Patrol complete');
   text(byId('progress'),game.done.size+'/5');
   text(byId('coins'),game.bag.coins);
   text(byId('logs'),game.bag.logs);
@@ -112,19 +137,24 @@ function position(el,x,y) {
   el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-100%)';
 }
 function projectPins() {
-  const next=game.goal && game.nearest(game.goal[0]);
+  const practising=game.practising;
+  const next=!practising && game.goal && game.nearest(game.goal[0]);
+  const hero=camera.onScreen(game.player.x,1.1,game.player.z);
   const visible=[];
   const candidates=[game.target,next,game.focus,...game.entities];
   const shown=new Set();
   for (const e of candidates) {
     if (!e?.active || shown.has(e)) continue;
     const lock=e===game.target, goal=e===next;
+    if (practising && e.kind!=='dummy' && !e.alert) continue;
     const d=distance(e,game.player);
     if (!lock && !goal && !(e.enemy && (d<5.8 || e.alert)) && !(e.kind==='guide' && d<5)
-        && !(e.kind==='bank' && d<10) && !(e.kind==='tree' && e===game.focus)) continue;
+        && !(e.kind==='bank' && d<4 && !next) && !(e.kind==='tree' && e===game.focus)) continue;
     const pt=camera.onScreen(e.x,heights[e.kind],e.z);
     if (!pt || pt.x<54 || pt.x>camera.width-54 || pt.y<47 || pt.y>camera.height-22) continue;
     const x=pt.x,y=pt.y-5;
+    // Never place a bystander's label through the player’s face.
+    if (hero && Math.abs(hero.x-x)<96 && Math.abs(hero.y-y+16)<42 && !lock && !goal) continue;
     if (visible.some(p=>Math.abs(p.x-x)<134 && Math.abs(p.y-y)<44)) continue;
     visible.push({x,y}); shown.add(e);
     if (!pins.has(e)) {
@@ -282,5 +312,8 @@ const path=game.job.id===route.get('class')&&/^[0-2]$/.test(selected)
 if(path)game.drill.specialise(path);
 if(route.get('practice')==='1')game.practice();
 if(path)event('notice',game.job.name+' · '+path.name);
-else if(route.get('practice')!=='1')event('notice','Choose a class · Q   /   Practise · P');
+if (touch.matches) {
+  text(byId('controls'),'Tap the ground to walk. Drag to turn and pinch to zoom. Tap your class to change it. Hold a skill to read its effects.');
+  byId('swap').title='Change class and view skills';
+}
 start();

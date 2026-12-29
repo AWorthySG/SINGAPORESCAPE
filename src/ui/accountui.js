@@ -183,7 +183,7 @@ const VIEWS = {
     <button data-switch>Switch account</button></div>`,
 
   login: (c) => `${heading(privateEdition ? 'Open a local profile' : 'Log in to play')}${localHint}
-    ${privateEdition ? '' : '<p class="acct-lead">Use one character in 2.5D and 3D. Choose your view after signing in. Friends can play together in either view.</p>'}
+    ${privateEdition ? '' : '<p class="acct-lead">Play with friends in 2.5D or 3D. You can switch views at any time.</p>'}
     ${c.status === 'signedOut' ? `<p class="acct-warn" role="alert">${esc(STATUS_TEXT.signedOut)}</p>` : ''}
     <form class="acct-form" method="post">
       ${field('username', 'Username', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" required')}
@@ -194,6 +194,7 @@ const VIEWS = {
     </form>
     <button class="acct-link" type="button" data-go="recover">Forgot your password?</button>
     ${gate ? `<nav class="trial-links" aria-label="Play without signing in">
+      <h3>Play without signing in</h3>
       <button class="acct-practice" type="button" data-practice>Practise in 3D<small>Try all 57 classes</small></button>
       <button type="button" class="acct-practice" data-album>3D gallery<small>Models and outfits</small></button>
       <button type="button" class="acct-practice" data-match="arena">Local Arena<small>Duel or team up</small></button>

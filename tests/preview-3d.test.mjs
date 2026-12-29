@@ -172,3 +172,40 @@ test('Hex and Chaos Storm spread one curse and Soul Siphon heals its caster',()=
   advance(g,1.1);
   assert.ok(g.entities.filter(e=>e.kind==='dummy').every(e=>e.curseUntil>g.time));
 });
+
+test('the class shelf mixes styles and local jobs without reordering saved classes', async () => {
+  const { CLASS_TIPS, classShelf } = await import('../src/data/classRoster.js');
+  const before = ROSTER.map(job => job.id);
+  const shelf = classShelf(ROSTER);
+  assert.deepEqual(shelf.slice(0, 2).map(job => job.id), ['swordsman', 'hawker']);
+  assert.deepEqual(new Set(shelf), new Set(ROSTER));
+  assert.equal(shelf.length, ROSTER.length);
+  assert.deepEqual(ROSTER.map(job => job.id), before);
+  for (const job of shelf) assert.match(CLASS_TIPS[job.id], /^.{10,72}\.$/, job.id);
+});
+
+test('practice guides the first usable move, yields to a combo and returns to patrol', async () => {
+  const { practiceOpener, moves } = await import('../src/preview-3d/combos.js');
+  for (const job of ROSTER) {
+    const g = new Adventure(() => {}, job.id);
+    assert.equal(practiceOpener(g), null);
+    g.practice();
+    const opener = practiceOpener(g);
+    assert.ok(opener && opener.kind !== 'passive', job.id);
+    assert.ok(moves[job.id].some(([pair]) => pair[0] === opener.code), job.id);
+    if (job.id === 'swordsman') {
+      assert.equal(opener.name, 'Parry');
+      assert.equal(opener.slot, 3);
+      assert.equal(job.skills[5].art, 'shield_wall');
+    }
+    g.cooldowns[opener.id] = g.time + 3;
+    assert.notEqual(practiceOpener(g), opener);
+    g.combo = { until: g.time + 1 };
+    assert.equal(practiceOpener(g), null);
+    g.combo = null;
+    g.objective();
+    assert.equal(g.target.kind, 'guide');
+    assert.equal(g.practising, false);
+    assert.equal(practiceOpener(g), null);
+  }
+});

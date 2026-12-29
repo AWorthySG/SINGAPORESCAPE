@@ -31,6 +31,7 @@ import { installBossFinder, bossTrackRows, bossTrackStatus, drawBossLairs } from
 import { goToBoss, trackInfo } from '../game/bossfinder.js';
 import { heritageTownAt, rememberDestination } from '../game/destinations.js';
 import { favouriteControl, mountLandmarkControls, mountSavedDestinations } from './destinationui.js';
+import { CLASS_TIPS, classShelf } from '../data/classRoster.js';
 import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, classWeaponNames, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, tomeOnly } from '../data/classes.js';
 import { SKILL_HOURS, windowLabel } from '../data/skillhours.js';
 import { JOB_KITS } from '../data/jobs/index.js';
@@ -7406,7 +7407,7 @@ export class UI {
       };
       let n = 0;
       for (const { id, blurb } of groups) {
-        const group = CLASSES.filter((c) => attrForMode(c.style) === id);
+        const group = classShelf(CLASSES.filter((c) => attrForMode(c.style) === id));
         const name = ATTR_NAMES[id];
         const sec = document.createElement('section');
         sec.className = 'class-section';
@@ -7459,7 +7460,7 @@ export class UI {
       }
       installMatch(body, changing ? g.jobClass : null, preview,
         (id, onBack) => mountClassTrial(body, id, { still, camera:g.camera, onBack }));
-      preview(changing ? CLASS_BY_ID[g.jobClass] : CLASSES[0], false);
+      preview(changing ? CLASS_BY_ID[g.jobClass] : CLASS_BY_ID.swordsman, false);
     };
     this.openModal(changing ? 'Change your class' : 'Choose Your Class', render,
       changing ? { back: () => openNewcomer(this), backLabel: 'Beginner guide' } : { locked: true });
@@ -7500,7 +7501,7 @@ export class UI {
         el.querySelector('.class-spot-name b').textContent = c.name;
         el.querySelector('.class-spot-name span').textContent = WEAPON_TYPE_NAMES[c.weapon];
         const perks = classPerks(id);
-        el.querySelector('.class-spot-sig').textContent = perks[0]?.text || c.desc;
+        el.querySelector('.class-spot-sig').textContent = CLASS_TIPS[id] || c.desc;
         const { key } = classKeyPerks(id);
         el.querySelector('.class-spot-perks').innerHTML = key.map((p) => `<li title="${escapeHtml(p.text)}"${p.label === 'Speed' || p.label === 'Reach' ? ' class="terse"' : ''}><b>${p.icon} <span>${p.label}</span></b> ${p.chip}</li>`).join('');
         if (!el.classList.contains('open')) more.textContent = 'All perks';

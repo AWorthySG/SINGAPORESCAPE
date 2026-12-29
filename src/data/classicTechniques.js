@@ -6,7 +6,7 @@ export const CLASSIC_TECHNIQUES = {
     desc: 'Strike your target and stun them for 1.2 seconds.',
   },
   swordsman: {
-    name: 'High Guard', kind: 'buff', ticks: 8, healFrac: 0.07, buff: { reduce: 0.22 },
+    name: 'High Guard', art: 'shield_wall', kind: 'buff', ticks: 8, healFrac: 0.07, buff: { reduce: 0.22 },
     desc: 'Restore 7% of your maximum life and take 22% less damage from attacks for 4.8 seconds.',
   },
   corsair: {

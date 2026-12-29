@@ -90,3 +90,77 @@
   #game-root.field-hud #interact-btn.talk-action .ib-noun { display: none; }
   #game-root.field-hud #phone-pocket #minimap-dock #tp-row #tp-grave { height: auto; min-height: 50px; }
 }
+
+/* Keep the brand in its own row above the street name, even on a short
+   laptop with a returning character and a long equipment list. */
+@media (orientation: landscape) {
+  body:not(.account-required) #splash.title-keyart-on.ready {
+    padding-top: max(clamp(70px, 6.5vw, 96px), calc(env(safe-area-inset-top) + 76px));
+  }
+  body:not(.account-required) #splash.title-keyart-on.ready .splash-inner {
+    box-sizing: border-box;
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding-inline: 4px;
+  }
+}
+@media (orientation: landscape) and (max-height: 800px) {
+  #splash.title-keyart-on.ready .splash-title { font-size: clamp(38px, 9vh, 72px); }
+  #splash.title-keyart-on.ready .splash-sub { margin-block: 10px 14px; }
+}
+@media (orientation: landscape) and (max-height: 510px) {
+  body:not(.account-required) #splash.title-keyart-on.ready { padding-top: max(10px, env(safe-area-inset-top)); }
+  #splash.title-keyart-on.ready .splash-brand { display: none; }
+}
+#acct-overlay .acct-card .trial-links h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  grid-column: 1 / -1;
+  margin: 0 0 3px;
+  font: 900 16px/1.22 var(--font);
+}
+#acct-overlay .trial-links h3::before, #acct-overlay .trial-links h3::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid #48645266;
+}
+#acct-overlay .acct-card .trial-links button.acct-practice {
+  min-height: 44px;
+  background: #fffaf0;
+  color: #183c40;
+  border-color: #59766f;
+  box-shadow: 0 2px #48645244;
+}
+#acct-overlay .acct-card .trial-links button.acct-practice small { color: #3a5b56; }
+#acct-overlay .acct-card .trial-links button[data-practice] { background: #d6f3e2; }
+#acct-overlay .acct-card .trial-links button:is(:hover, :focus-visible) {
+  background: #cef4dd;
+  filter: none;
+  outline: 2px solid #1f4a4f;
+  outline-offset: 1px;
+}
+
+#game-root #modal-body .class-spot-sig {
+  display: block;
+  overflow: visible;
+  text-wrap: pretty;
+  min-height: 0;
+}
+@media (max-width: 590px) and (min-height: 561px) {
+  #game-root #modal-body .class-spot {
+    --stage-size: clamp(82px, 25vw, 110px);
+    grid-template-columns: var(--stage-size) minmax(0, 1fr) auto;
+  }
+  #game-root .class-spot .class-spot-stage {
+    width: var(--stage-size);
+    height: var(--stage-size);
+    align-self: center;
+  }
+}
+@media (max-height: 560px) {
+  /* A pinned preview plus the full perk list would hide the entire rail. */
+  #game-root #modal-body .class-picker-shelf:has(.class-spot.open) { position: relative; top: auto; }
+}

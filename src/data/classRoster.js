@@ -57,3 +57,73 @@ export function classArtRevision(id) {
 export function classPortrait(id) {
   return 'creatures/hero/' + id + '.webp?v=' + (classArtRevision(id) || 'baby-aworthling');
 }
+
+// Lead each shelf with a familiar role and a local job. Leave the canonical
+// order alone for saved characters, rewards, hotkeys and random selections.
+const featured = ['swordsman', 'hawker', 'archer', 'fisher', 'wizard', 'tuition_teacher'];
+export function classShelf(classes) {
+  const first = featured.map(id => classes.find(c => c.id === id)).filter(Boolean);
+  return [...first, ...classes.filter(c => !first.includes(c))];
+}
+
+// One complete, playable tip for small screens. The full signature, numbers
+// and exceptions remain in the class book and the perk list.
+export const CLASS_TIPS = {
+  rogue: 'Equip a dagger in each hand to hit twice.',
+  swordsman: 'Use Parry to halve incoming damage and strike back.',
+  corsair: 'Use Sea Legs to swing your scimitars faster.',
+  paladin: 'Use Holy Aura before Smite to recover more life.',
+  knight: 'Shield Wall stuns a foe and softens incoming hits.',
+  berserker: 'Use Great Cleave to make nearby enemies bleed.',
+  juggernaut: 'Turn on Iron Skin to reflect hits when surrounded.',
+  gladiator: 'Swing your two-handed sword through a group.',
+  lancer: 'Use Impale, then hit the same foe to make it bleed.',
+  brawler: 'Stay on one foe to build up Open Wounds.',
+  samurai: 'Block with Scabbard Check, then strike with Iaijutsu.',
+  halberdier: 'Use Hold the Line when enemies get too close.',
+  monk: 'Keep punching to build Chi and recover life.',
+  merchant: 'Hire Bodyguards brings allies into the fight.',
+  archer: 'Aim at a group so your extra arrows hit nearby foes.',
+  ranger: 'Line up foes so your longbow shot goes through them.',
+  pistoler: 'Wield two pistols to fire twice with each attack.',
+  sniper: 'Use Hold Your Breath before a long shot.',
+  ninja: 'Cast Shadow Clone before Thousand Blades.',
+  wizard: 'Use Meteor to stun your main target.',
+  sorcerer: 'Hex a foe to draw more life with Soul Siphon.',
+  priest: 'Cast an attacking spell to heal yourself as you hit.',
+  zealot: 'Hit the same foe again to trigger holy fire.',
+  dancer: 'Use Tempo to build Rhythm for harder whip strikes.',
+  hawker: 'Build Heat with Spatula Tap, then use Wok Sweep.',
+  fisher: 'Step back before Reel In for a stronger pull.',
+  tailor: 'Use Unpick Seam, then Double Lining to heal.',
+  delivery_rider: 'Ride between hits to build Momentum.',
+  tuition_teacher: 'Save a subject with Worked Example before Pop Quiz.',
+  civil_servant: 'Use Log Case, then block with Service Counter.',
+  policeman: 'Use Apprehend as a foe winds up a heavy attack.',
+  ns_regular: 'Stand still after Sighting Shot to steady your aim.',
+  unemployed: 'Catch rain with Take Shelter to fuel your next move.',
+  firefighter: 'Chill a foe, then spread it with Sweep the Line.',
+  staff_nurse: 'First Aid stores spare healing for when life runs low.',
+  estate_technician: 'Use Loosen Fittings to break a foe’s armour.',
+  bus_captain: 'Use Brake Check to add a stop, then U-turn to stun.',
+  barber: 'Stack cuts with Quick Snip before Finishing Cut.',
+  florist: 'Collect all three flowers for a stronger Full Display.',
+  wildlife_rescuer: 'Let the foe move to tighten your net after Net Cast.',
+  social_influencer: 'Build Hype with Ring Light Flash to win viewers.',
+  financial_advisor: 'Keep hitting one foe to build Interest.',
+  property_agent: 'Stay near your Rare Unit to build Urgency faster.',
+  middle_manager: 'Build Agenda, then use Synergy to start a meeting.',
+  startup_founder: 'Save your Runway for Hockey-Stick Growth.',
+  personal_trainer: 'Build Reps, then use Feel the Burn to earn a rest.',
+  grab_driver: 'Use Pick-up and Drop-off on the same foe.',
+  kopitiam_barista: 'Use Kopi Pull to prepare a Whole Table Order.',
+  mrt_controller: 'Set a red signal, then use Stand Clear to stun.',
+  queue_marshal: 'Stay close to your barrier to build Order faster.',
+  durian_seller: 'Save Ripeness to stun foes with Closing-Time Crate.',
+  wedding_emcee: 'Land three different skills to speed up your attacks.',
+  carpark_attendant: 'Wait for your ticket to expire before Overtime Charge.',
+  karung_guni: 'Collect scrap and use Spare Parts to heal.',
+  event_photographer: 'Step sideways after Test Flash for a stronger shot.',
+  bubble_tea_barista: 'Choose Less Ice to heal or Ice Shake to guard.',
+  karaoke_host: 'Start with Song Select, then strike on the beat.',
+};
