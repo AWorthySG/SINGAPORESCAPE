@@ -8,7 +8,7 @@ import { chain, updateCombo } from './combos.js';
 const seconds=TICK_MS/1000;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const facing=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
-const point=({x,z})=>({x,z});
+export const point=({x,z})=>({x,z});
 
 function mod(g,key) {
   return g.drill.buffMod(key);

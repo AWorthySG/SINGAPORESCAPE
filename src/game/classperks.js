@@ -129,7 +129,9 @@ export function classKeyPerks(classId) {
   const perks = classPerks(classId).slice(1);
   const find = (label) => perks.find((p) => p.label === label);
   const third = KEY_TRAIT.map(find).find(Boolean);
-  const chipText = (p) => (p.label === 'Speed' ? p.text.replace('Attacks ', '')
+  const chipText = (p) => (p.label === 'Strong against' && p.text.length > 24
+    ? `${p.text.split(', ')[0]} + ${p.text.split(', ').length - 1} more`
+    : p.label === 'Speed' ? p.text.replace('Attacks ', '')
     : p.label === 'Cleave' ? `${p.text.split('%')[0]}% splash`
       : p.label === 'Critical' ? p.chip
         : p.label === 'Second weapon' ? p.text.replace('Can also wield ', '')

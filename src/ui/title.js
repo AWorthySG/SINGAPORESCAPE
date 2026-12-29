@@ -15,7 +15,7 @@ import { requestGameFrame, setGameTimeout, clearGameTimer } from '../core/loop-c
 import { drawPlayer, drawShadow, heroArtSrc } from '../render/sprites.js';
 import { drawRide, hasCab, rideHead } from '../render/vehicleRide.js';
 import { vehiclePassive } from '../data/abilities.js';
-import { FISHER_FLIP_FLOP_ART, loadMascotBody, mascotBodySrc } from '../render/mascotHero.js';
+import { FISHER_FLIP_FLOP_ART, loadMascotBody, mascotBodyUrl } from '../render/mascotHero.js';
 import { CIVIL_SERVANT_SHIRT_ART, FISHER_VEST_ART } from '../render/professionArt.js';
 import { sampleHeroClip, sampleActiveSkill, blendHeroFrame, weaponClipId, HERO_CLIPS } from '../render/heroanim.js';
 import { fxImage } from '../render/fxart.js';
@@ -165,7 +165,7 @@ export function trackImages(tracker, scope = globalThis) {
 // ---------------- Heroes on a stage ----------------
 /** The portrait and body load together before the class preview starts. */
 export function heroIdleArt(classId) {
-  const portrait = heroArtSrc(classId), body = mascotBodySrc(classId);
+  const portrait = heroArtSrc(classId), body = mascotBodyUrl(classId);
   if (!portrait || !body) return [];
   const art = [portrait, body];
   if (classId === 'fisher') art.push(FISHER_VEST_ART, FISHER_FLIP_FLOP_ART);
@@ -182,7 +182,7 @@ export function warmHero(classId) {
       _heroArt.set(classId, [rideHead(classId)]);
       return;
     }
-    const body = mascotBodySrc(classId);
+    const body = mascotBodyUrl(classId);
     for (const src of heroIdleArt(classId)) {
       if (src === body) imgs.push(loadMascotBody(classId));
       else {

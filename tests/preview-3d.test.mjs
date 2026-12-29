@@ -174,14 +174,18 @@ test('Hex and Chaos Storm spread one curse and Soul Siphon heals its caster',()=
 });
 
 test('the class shelf mixes styles and local jobs without reordering saved classes', async () => {
-  const { CLASS_TIPS, classShelf } = await import('../src/data/classRoster.js');
+  const { CLASS_PLAY, CLASS_TIPS, classShelf } = await import('../src/data/classRoster.js');
   const before = ROSTER.map(job => job.id);
   const shelf = classShelf(ROSTER);
   assert.deepEqual(shelf.slice(0, 2).map(job => job.id), ['swordsman', 'hawker']);
   assert.deepEqual(new Set(shelf), new Set(ROSTER));
   assert.equal(shelf.length, ROSTER.length);
   assert.deepEqual(ROSTER.map(job => job.id), before);
-  for (const job of shelf) assert.match(CLASS_TIPS[job.id], /^.{10,72}\.$/, job.id);
+  for (const job of shelf) {
+    assert.match(CLASS_PLAY[job.id], /^.{10,54}\.$/, job.id);
+    assert.match(CLASS_TIPS[job.id], /^.{10,72}\.$/, job.id);
+    assert.notEqual(CLASS_PLAY[job.id], CLASS_TIPS[job.id]);
+  }
 });
 
 test('practice guides the first usable move, yields to a combo and returns to patrol', async () => {
@@ -208,4 +212,15 @@ test('practice guides the first usable move, yields to a combo and returns to pa
     assert.equal(g.practising, false);
     assert.equal(practiceOpener(g), null);
   }
+});
+
+test('a ground tap and a dodge use a snapshot of their original practice coordinates', () => {
+  const g = new Adventure();
+  const tile = { x: g.player.x, z: g.player.z };
+  const start = { ...tile };
+  g.walkTo(tile);
+  g.burst(tile, 'dodge');
+  tile.x += 1;
+  assert.deepEqual(g.path.at(-1), start);
+  assert.deepEqual(g.bursts.at(-1), { ...start, kind: 'dodge', t: 0 });
 });

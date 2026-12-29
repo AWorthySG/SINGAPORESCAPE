@@ -3,7 +3,7 @@ import { layout } from './town.js';
 import { MAX_SP } from '../game/skillTiming.js';
 import { jobById } from './classes.js';
 import { Drill } from './tactics.js';
-import { requestSkill, startSwing, advanceSwing, cancelSwing, enemyBlow, tickCombat } from './combat.js';
+import { point, requestSkill, startSwing, advanceSwing, cancelSwing, enemyBlow, tickCombat } from './combat.js';
 
 export const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const facing = (a,b) => Math.atan2(b.x-a.x,b.z-a.z);

@@ -22,13 +22,23 @@ export function mascotBodySrc(classId, rear = false) {
 // egg itself puts them.
 const MASCOT_SIDE_HAIR = { dancer: 18 };
 
+// The title's preload list and the body drawn in the world must use the
+// same revision. Keep mascotBodySrc as the on-disk path for offline copies.
+function mascotImageUrl(src) {
+  const id = src?.match(/mascot\/([a-z_]+?)(-back)?\.webp$/)?.[1];
+  const revision = id && classArtRevision(id);
+  return revision ? `${src}?v=${revision}` : src;
+}
+
+export function mascotBodyUrl(classId, rear = false) {
+  return mascotImageUrl(mascotBodySrc(classId, rear));
+}
+
 function loadMascotImage(src) {
   if (!src || typeof Image === 'undefined') return null;
   if (!images.has(src)) {
     const img = new Image();
-    const id = src.match(/mascot\/([a-z_]+?)(-back)?\.webp$/)?.[1];
-    const revision = classArtRevision(id);
-    img.src = revision ? `${src}?v=${revision}` : src;
+    img.src = mascotImageUrl(src);
     images.set(src, img);
   }
   return images.get(src);

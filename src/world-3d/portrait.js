@@ -131,7 +131,10 @@ export function stage(view,ctx,mode,a,frame,now,w,h) {
       tilt:.134,range:a.inReach?Math.abs(offset)/Math.sin(1.326):0,lane,
       shot:kind?{kind,color:magic?.color,form:magic?.form,element:magic?.el}:null});
   }
-  const zoom=Math.min(1,w/h)*(ride?.3:card?.426:.376);
+  // The phone spotlight is square and has room for a closer portrait.
+  // Keep more space around a vehicle or a long weapon on the wider stage.
+  const spot=mode==='spot' && w<116 && h>=w*.95;
+  const zoom=Math.min(1,w/h)*(ride?.3:card?.426:spot?.404:.376);
   return view.portrait(ctx,{...pose,yaw:card?-.297:.403+.094*Math.sin(time*1.72),zoom,
     y:ride?.765:.816,x:card?.5:.466});
 }
