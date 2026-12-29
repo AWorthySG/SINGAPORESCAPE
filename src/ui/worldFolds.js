@@ -56,7 +56,9 @@ export function installWorldFolds(root, resize) {
       else persist();
       resize();
     });
-    show(saved?.[key] === true);
+    // Keep player choices, including an explicit request for the expanded
+    // HUD. New players see the target and their moves before advanced stats.
+    show(saved?.[key] ?? (key === 'target' || key === 'tray'));
     mount.appendChild(button);
   }
 
