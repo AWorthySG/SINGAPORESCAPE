@@ -2,7 +2,7 @@ import {surface,finish} from '../../preview-3d/surfaces.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
 import {vane,vaneTip} from '../creatures/vanes.js';
 import {blade} from '../creatures/foliage.js';
-import {shade,sides,cream,gold,pearl,gleam,bead,gem} from './forms.js';
+import {shade,sides,cream,gold,brass,pearl,gleam,bead,gem} from './forms.js';
 import {tau} from './finish.js';
 
 // Tailored underdress with a flared, pleated skirt. The fitted centre
