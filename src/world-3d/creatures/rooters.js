@@ -8,9 +8,6 @@ import { leaf, rosette } from '../field/details.js';
 
 export function stagBeetle(m,p) {
   chitin(m,{...p,key:'kopi_grinder',c:0x73302a});
-  const q=.246+.193*p.hit;
-  for(const d of sides) m.sweep([[d*.091,.359,q+.042,.061,0x793229],[d*.187,.474,q+.167,.057,0x8a3820],
-    [d*.184,.633,q+.153,.047,0x63281f],[d*(.067-p.hit*.061),.732,q+.193,.003,0x48242b]],7);
 }
 
 export function wildBoar(m,p){
