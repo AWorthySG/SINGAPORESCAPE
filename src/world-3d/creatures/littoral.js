@@ -137,14 +137,14 @@ export function shellback(m,p) {
       if (tank&&d>0) continue;
       const large=(ghost||iron||fiddler)&&d>0;
       const reach=large?hit*.361:hit*.192;
-      const x=(.421-.093*hit+(large?.096:0)+(iron||fiddler?.076:0))*d;
-      const [display,weight]=prongs(p.form,d);
+      const [display,weight,width,roll]=prongs(p.form,d);
+      const x=(.421-.093*hit+(large?.096:0)+(iron||fiddler?.076:0)+width*(1-hit))*d;
       const rest=iron?.172:ghost?.079:key==='id_pier_fiddler'?.116:shell?-.091:wave?.087:-.038;
       const y=rest+.039*Math.sin(t*4)*d+(large?(fiddler?.212:.144):-.043)+.786*display*(1-hit);
       const z=(wave||coconut?.318:.232)+reach;
       m.curve([[d*.257,-.034,.039,.057,c],[d*.367,-.097,.145,.066,shade(c,.749)],
         [x,y-.051,z-.069,.049,rim],[x,y,z,.057,c]],8);
-      m.group(x,y,z,-.423*d,()=>chela(m,d,c,iron?0x959aaa:rim,hit),(large?key==='id_pier_fiddler'?1.799:fiddler?1.561:1.42:wave?1.135:.992)*(.726+.274*mane+weight),.914*hit+.154,-.423*d);
+      m.group(x,y,z,(ghost?-.145:-.423)*d,()=>chela(m,d,c,iron?0x959aaa:rim,hit,display>.194?.779:undefined),(large?key==='id_pier_fiddler'?1.799:fiddler?1.561:1.42:wave?1.135:.992)*(.726+.274*mane+weight),.914*hit+.154,(-.423+roll*(1-hit))*d);
     }
     if (shell) {
       conch(m,p);

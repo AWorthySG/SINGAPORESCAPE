@@ -17,9 +17,28 @@ const strides={
   celestial:[.106,.061,.1,.053,-.181],
   divine:[.071,.124,.059,.201,.17],
 };
+// Tarantulas balance on the rear six feet in a warning pose. Keep the
+// spread and height of the forelegs independent of the abdomen.
+const threat={
+  wild_tarantula:             [.146,.011,.116,.157, .031],
+  wildform_elder_tarantula:   [.143,-.081,.057,.056, .09],
+  wildform_divine_tarantula:  [-.037,.064,.178,.339,-.047],
+  wildform_dire_tarantula:    [.166,-.137,.152,.029, .093],
+  wildform_eternal_tarantula: [.234,-.168,.002,.211, .028],
+  elder_tarantula:            [-.042,.046,.014,.176,-.049],
+  dire_tarantula:             [.011,.084,.105,.334, .028],
+  eternal_tarantula:          [-.006,.017,-.022,.211,-.017],
+  divine_tarantula:           [.097,.018,-.032,.074, .138],
+};
 export function footing(p,fuzz,scorp){
   const {stage,habitat}=p.form||{};
   const [span,knee,leg,lift,tail]=strides[stage]||[0,0,0,0,0];
+  const pose=fuzz&&threat[p.form?.id];
+  if(pose){
+    const [width,h,l,up,open]=pose;
+    return {span:span+width,knee:knee+h,leg:leg+l,lift:up,
+      lead:habitat?-1:1,wide:1.194,open,tail};
+  }
   return {span:span+(fuzz?-.034:scorp?.049:.023)+(habitat?.042:0),
     knee:knee+(fuzz?.003:scorp?-.047:.082)+(habitat?.048:0),
     leg:leg+(scorp?-.051:fuzz?-.019:.061),

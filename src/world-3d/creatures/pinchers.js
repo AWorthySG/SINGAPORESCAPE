@@ -77,9 +77,9 @@ export function crab(m,p){
     const raised=master||crusher||giant&&lead;
     const strike=Math.min(1,hit*(1+.196*d));
     const ready=.028*Math.sin(6*t+d*.327);
-    const x=d*((giant?.472:mud?.512:.526)-.163*strike+stance*(1-strike));
+    const [display,weight,width,roll]=prongs(p.form,d);
+    const x=d*((giant?.472:mud?.512:.526)-.163*strike+(stance+width)*(1-strike));
     const high=master?.311:crusher?.236:raised?.219:dock?.114:fiddle?.018:-.054;
-    const [display,weight]=prongs(p.form,d);
     const offset=wild?lead?.082:-.07:feral?lead?-.081:.205:young?.013:0;
     const h=y+high+ready*d+(.088-high)*strike+(display+offset)*(1-strike);
     const z=(giant?.354:mud?.323:.258)+.361*strike;
@@ -90,10 +90,10 @@ export function crab(m,p){
     m.sweep([[...elbow,.046,inner],[elbow[0]*.843+x*.157,elbow[1]+.026,elbow[2]+.022,.073,c],
       [.326*elbow[0]+.674*x,h-.037,z-.031,.085,clamp],[x,h,z,.068,inner]],9,true);
     const size=master?1.42:fiddle?.591:dock?.855:crusher?1.242:mud?.895:giant?1.127:1;
-    const tilt=master?-.19:crusher?-.123:raised?.117:dock?.653:.341;
+    const tilt=master?-.19:crusher?-.123:raised?.117:dock?(display>.208?.217:.653):.341;
     const turn=feral?lead?-.961:-.419:wild?lead?.119:1.613:master?-.436:crusher?-.314:raised?-.293:dock?.694:.94;
     m.group(x,h,z,-d*(.226+.107*strike),()=>{
-      chela(m,d,clamp,mud?0x35243a:dock?pearl:k,strike,feral?.834:low?.298:undefined);
+      chela(m,d,clamp,mud?0x35243a:dock?pearl:k,strike,feral?.834:low?.298:display>.287?.779:undefined);
       if((mud||giant)&&(feral||stage==='dire')&&lead){
         for(let i=0;i<3;i++){
           const f=i/2,x=(.108+.022*f)*d;
@@ -106,7 +106,7 @@ export function crab(m,p){
           m.ellipsoid(d*u,v,w,r,r*.817,r*.611,mud?0xffb343:pearl,8,4);
         }
       });
-    },size*(.759+.241*mane+weight),tilt+(1.136-tilt)*strike,d*(turn*(1-strike)+.209*strike));
+    },size*(.759+.241*mane+weight),tilt+(1.136-tilt)*strike,d*((turn+roll)*(1-strike)+.209*strike));
   }
   if(mud){
     m.ellipsoid(0,y-.003,.347,.06,.047,.019,dark,13,7);
@@ -252,7 +252,7 @@ export function bug(m,p){
     for(let j=0;j<4;j++){
       const a=(j%2?-step:step)*d;
       const z=(j-1.5)*(.158+stance.leg*.32);
-      const x=d*(.453-.042*Math.abs(j-1.5)+stance.span)*(.74+.26*fan);
+      const x=d*(.453-.042*Math.abs(j-1.5)+stance.span+(stance.open||0)*(j-1.5))*(.74+.26*fan);
       const lead=j===3&&(d===stance.lead||stage==='dire');
       const lift=.074*Math.max(0,a)+(j===3?.116*hit:0)+(lead?stance.lift*(1-.79*hit):0);
       const knee=[x*.911,y+.121+stance.knee+.041*a+.444*lift,z*1.22];

@@ -164,12 +164,42 @@ export function spurs(m,p,c,k){
     }
   }
 }
+// Direction of the major chela, extra lift, mass, spread of the elbow
+// and roll at rest. At contact the fingers still close on the face of
+// the same target. These adjustments apply to the shell's own growth.
+const presentation={
+  feral_mud_crab:               [1,.268,.234,.105,.513],
+  feral_giant_crab:             [-1,.096,.128,.047,-.317],
+  elder_giant_crab:             [-1,.039,.174,.108,.357],
+  wildform_elder_giant_crab:    [1,.053,-.114,-.128,-.797],
+  wildform_dire_giant_crab:     [-1,.302,.192,.151,.719],
+  dire_mud_crab:                [1,.036,.211,.13,.987],
+  elder_mud_crab:               [1,-.079,.088,-.047,-.601],
+  ancient_fiddler_crab:         [1,-.017,.098,.17,-.85],
+  elder_fiddler_crab:           [1,.063,-.094,-.063,.304],
+  wildform_ancient_kelong_crab: [-1,.253,.299,.089,-1.014],
+  ancient_kelong_crab:          [1,-.017,.129,.116,.316],
+  ancient_ghost_crab:           [1,.176,-.09,.023,-.421],
+  wildform_ancient_ghost_crab:  [-1,.262,.336,.116,.748],
+  elder_ghost_crab:             [1,-.082,.132,.118,-.684],
+  wildform_elder_ghost_crab:    [-1,.117,.077,-.051,.216],
+  ancient_coconut_crab:         [1,.072,.242,.113,-.184],
+  wildform_ancient_coconut_crab:[-1,.224,.383,.007,.138],
+  elder_coconut_crab:           [1,-.019,.276,.176,-.681],
+  wildform_elder_coconut_crab:  [1,.187,.362,.074,.372],
+};
 export function prongs(form,d){
   const {stage,habitat}=form||{};
-  if(!stage&&!habitat)return [0,0];
+  if(!stage&&!habitat)return [0,0,0,0];
   const h=stage==='young'?.024:stage==='wild'?.109:stage==='feral'?.061:stage==='elder'?.131:
     stage==='ancient'?.206:stage==='dire'?.18:.019;
   const s=(habitat==='dusky'?-1:1)*d;
-  return [(s>0?1:-.42)*h+(habitat?.083:0),
-    (stage==='elder'||stage==='dire'?.166:stage==='wild'?.064:stage==='young'?-.129:.026)*s+(habitat?.073:0)];
+  const flex=presentation[form.id];
+  const lift=(s>0?1:-.42)*h+(habitat?.083:0);
+  if(flex){
+    const [side,up,mass,reach,yaw]=flex;
+    return side===d?[lift+up,mass,reach,yaw]:[lift*.554+.022,.044,reach*.311,-.285*yaw];
+  }
+  return [lift,
+    (stage==='elder'||stage==='dire'?.166:stage==='wild'?.064:stage==='young'?-.129:.026)*s+(habitat?.073:0),0,0];
 }
