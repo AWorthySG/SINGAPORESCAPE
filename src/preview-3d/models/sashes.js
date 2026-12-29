@@ -1,7 +1,7 @@
 // Tied silk follows the curve of the crown. Model both lips of the
 // folded ends so they have thickness from above and from behind.
 import { sheet,piping,tint } from '../modelling.js';
-import { finish,surface } from '../surfaces.js';
+import { finish,surface,animalCoat } from '../surfaces.js';
 import { gold,ink,pearl,sides,tau } from './figure.js';
 
 export function headTie(m,id) {
@@ -59,31 +59,55 @@ export function headTie(m,id) {
   },1,0,-.204);
 }
 
-function leatherRuff(m,cap,side) {
-  for(let j=0;j<5;j++) {
-    const z=.13-j*.065;
-    const y=.781-Math.abs(j-2)*.017;
-    const x=cap+.034*side;
-    m.sweep([[x,y-.068,z,.021,0x915338],[x+.046*side,y,z,.07,0xf4c488],
-      [x+.119*side,y-.036,z,.047,pearl],[x+.144*side,y-.11-.021*(j%2),z+.013,.001,0xffdb93]],8,true);
-  }
+// Layer a broken silhouette over a compact skin. Each lock has a high
+// centre and two flattened sides. The tips follow the grain of the ruff,
+// combed out from the throat and then down over the two shoulder pads.
+function tuft(m,x,y,z,slant,width,drop,depth,tone,shadow) {
+  const lock=(u,v)=>{
+    const w=2*u-1;
+    const belly=Math.sin(Math.PI*v);
+    const s=width*(1+.382*belly-v*v);
+    return [x+s*w+slant*v*v,y-drop*v+.24*width*w-.012*w*w,
+      z+depth*(.14+.67*belly+.57*v)-w*w*s*.52+.092*w*width];
+  };
+  sheet(m,lock,m.coarse?2:4,5,(u,v)=>v===0?shadow:
+    tint(tone,1.051-.324*Math.abs(u-.52)+.141*v-.507*Math.max(0,.6-v)),true);
+}
+function ruff(m,cap,side) {
+  m.group(cap,.734,0,side*1.57,()=>{
+    m.ellipsoid(0,0,.042,.18,.083,.117,0xc6874d,11,6);
+    for(let j=-3;j<=3;j++){
+      const y=.095-Math.abs(j)*.014,z=.065-.01*Math.abs(j);
+      tuft(m,j*.049,y,z,.011*j,.052,.177+.021*Math.cos(j*11.31),.103,
+        j%3?pearl:0xffcb7c,0x924c24);
+    }
+  });
 }
 
 export function pelt(m,cap,side) {
-  surface(m,finish.fur,()=>{
-    if(side)return leatherRuff(m,cap,side);
-    for(let row=0;row<2;row++){
-      const count=row?22:17;
+  surface(m,animalCoat(finish.fur),()=>{
+    if(side)return ruff(m,cap,side);
+    const hide=(u,v)=>{
+      const a=u*tau,t=v*Math.PI-.38,r=Math.sin(t)*.072;
+      const s=Math.sin(a),c=Math.cos(a);
+      return [(r+.451)*s,.736-.092*c+.083*Math.cos(t),(.424+r)*c];
+    };
+    sheet(m,hide,32,8,(u,v)=>v<.5?0xf5ce8d:0xb5713f,true);
+    for(let row=0;row<(m.coarse?2:3);row++){
+      const count=[16,23,26][row],w=[.103,.076,.055][row];
       for(let j=0;j<count;j++){
-        const a=tau*(j+.5)/count;
-        const edge=.744-.09*Math.cos(a);
-        const tilt=Math.sin(a)*.04;
-        const tone=row?0xffdfaa:0xca8452;
-        const tip=(row?.134:.174)+.052*Math.cos(a*7.1);
-        m.group(.402*Math.sin(a),edge+.032*row,.373*Math.cos(a),a,()=>{
-          m.sweep([[0,.042,-.045,.033,0x8d4826],[0,.016,.036,.081,tone],
-            [tilt,-.018,.079,.069,row?pearl:0xfaba73],[tilt*1.57,-.062,.105,.042,tone],
-            [tilt*2,-tip+.036*row,.103-.035*row,.001,row?0xffe0a1:0xda9760]],8,true);
+        const a=tau*(j+.42*row+.033*Math.sin(j*7))/count;
+        const s=Math.sin(a),c=Math.cos(a);
+        const sweep=s*.062+.032*Math.cos(7*a-row*.43);
+        const edge=.734-.088*c+.013*Math.sin(4*a);
+        const shade=row===0?0x914928:0xcd9155;
+        const col=row===0?0xe79c59:row===1?0xffdeac:pearl;
+        const h=.222-.038*row+.033*Math.sin(a*7.1)+.019*Math.cos(a*3.96-row);
+        m.group(.462*s,edge,.424*c,a,()=>{
+          tuft(m,0,.018+row*.038,.003+row*.006,sweep,w,h,.108-row*.016,col,shade);
+          if(!m.coarse&&row===1){
+            tuft(m,.026,.044,.061,sweep*.67,.026,h*.753,.067,0xffeec8,col);
+          }
         });
       }
     }
@@ -99,9 +123,15 @@ export function vestOpening(m,d,shade,thread) {
       const r=.369+.13*(1-(1-v)**2)+.05*u*(1-v)+.013*Math.sin(Math.PI*u);
       return [r*Math.sin(a),h,(r*.917+.022)*Math.cos(a)];
     };
-    sheet(m,form,14,6,(u,v)=>u<.08||v===0?shade:(v<.34?0x8c3f1e:0xb35626));
+    sheet(m,form,18,9,(u,v)=>u<.08||v===0?shade:tint(0xab5427,.824+.217*v+.064*Math.sin(11*u-3*v)),d<0);
     for(const v of [0,1])piping(m,t=>form(t,v),13,.009,thread);
     piping(m,t=>form(0,t),10,.011,thread);
+    const welt=(t,h=0)=>{
+      const [x,y,z]=form(.713+.212*(1-t)**2,t);
+      return [x+d*(.006+h),y,z+.005+h];
+    };
+    piping(m,t=>welt(t),11,.013,0x542124,5);
+    if(!m.coarse)for(let i=0;i<7;i++)piping(m,t=>welt((i+.17+.512*t)/7,.01),2,.0046,0xe8a24d,4);
     for(let i=0;i<6;i++) {
       const pt=t=>form(.049,(i+.144+t*.61)/6);
       m.rod(...pt(0),...pt(1),.004,0xffce79,4);

@@ -1,7 +1,7 @@
 import {sheet,piping,tint} from '../modelling.js';
 import {surface,finish} from '../surfaces.js';
 import {follow,studs} from './regalia.js';
-import {bead,brass,gleam,gold,sides,tau} from './figure.js';
+import {bead,brass,gleam,gold,leather,sides,tau} from './figure.js';
 import {flower,leaves} from './headwear.js';
 
 function sash(m,sign,c,light,shade,width,drop,top,lift) {

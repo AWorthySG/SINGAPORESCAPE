@@ -121,8 +121,9 @@ export const finishFragment=`
         base+=back*(.05+.119*velvet)+vec3(.104,.039,.007)*lip*skyLight;
         // A wide, soft reflection with a small brush of light on the
         // turned edge. Keep a warm, diffuse centre on the blush.
-        float glaze=(.072*soft+.024*hard+.019*gleam)*(.96-.64*peach);
+        float glaze=(.081*soft+.041*hard+.024*gleam)*(.96-.64*peach);
         base+=sun*glaze+blue*.025*kick*skyLight;
+        base+=sun*paint*(.043*front+.067*velvet*direct)*(1.-.653*peach);
       }else if(kind<2.5){
         // Broad changes in the dye survive game scale. The real thread
         // crossing is sampled only when its footprint is wide enough.
@@ -140,14 +141,18 @@ export const finishFragment=`
       }else if(kind<4.5){
         // Satin-finished armour reflects the sky above and warm ground
         // below. Keep the bright line on the bevel, darken the equator.
-        vec3 gold=mix(paint,vec3(1.),.27);
+        // Grinding marks run along the local metal stock. Keep a wide
+        // horizon on hammered faces and a cooler return at grazing angles.
+        float grainLine=sin(96.*p.x+5.*p.y)*sin(37.*p.x-3.1*p.y);
+        float brushed=(.926+.074*grainLine*sculpt)*(1.03-.136*rough);
+        vec3 gold=mix(paint,vec3(1.),.344+.29*velvet);
         float slot=1.-smoothstep(.006,.173,abs(horizon+.086));
         vec3 panel=mix(vec3(.328,.222,.194),vec3(.864,.94,1.083),sky);
         panel+=vec3(.322,.207,.098)*smoothstep(.251,.83,-horizon);
         panel*=.939-.289*slot;
-        base=.421*dye+.67*paint*panel;
-        base+=gold*(blue*(.204*strip+.083*gleam+.139*rim)+sun*(.16*soft+.588*hard));
-        base+=back*.071*lip;
+        base=.41*dye+.702*paint*panel;
+        base+=brushed*gold*(blue*(.279*strip+.126*gleam+.174*rim)+sun*(.237*soft+.631*hard));
+        base+=back*.089*lip+gold*mix(sun,blue,sky)*(.129*velvet+.061*lift)*skyLight;
       }else if(kind<5.5){
         float ring=p.x*59.+2.6*sin(8.*p.y-13.*p.x)+.83*sin(17.*p.y+8.*p.x);
         base=dye*(.932+.053*front+.061*sculpt*sin(ring));

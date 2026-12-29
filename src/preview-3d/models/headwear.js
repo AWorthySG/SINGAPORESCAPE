@@ -1,3 +1,4 @@
+import {sheet,piping,tint} from '../modelling.js';
 import { workHair,outdoorTrim } from './trimmings.js';
 import { safetyShell,fieldGlasses,teaVisor,capInsignia } from './workwear.js';
 import { sallet,tricorn,circlet,hornBands } from './finials.js';
@@ -51,6 +52,24 @@ export function glasses(m,colour) {
   m.curve([[-.048,1.062,.382,.012,colour],[0,1.076,.39,.011],[.048,1.062,.382,.012]],8);
 }
 
+function horn(m,d){
+  // Sweep a tapered oval along the bend. The ridges on the wide root
+  // narrow towards a smooth, warm translucent tip.
+  const point=(u,v,r=0)=>{
+    const a=u*2*Math.PI,b=1.947*v;
+    const s=Math.sin(b),c=Math.cos(b);
+    const radius=(.096-.069*v-.026*v**4)*(1+.033*Math.cos(7*a+4.41*v))+r;
+    const x=.328+.214*s;
+    return [d*(x+radius*Math.cos(a)*s),1.377+.212*(1-c)-radius*Math.cos(a)*c,
+      .015*v+.901*radius*Math.sin(a)];
+  };
+  surface(m,finish.horn,()=>{
+    sheet(m,point,14,19,(u,v)=>tint(v<.17?0xd18b47:v<.29?0xf3c381:v>.902?0xf5be64:pearl,
+      .983+.074*Math.cos(6.28*u)+.041*Math.sin(28*v)),d>0);
+    for(let j=0;j<4;j++)piping(m,t=>point(t,.187+j*.069,.001),14,.0036,
+      j===0?0xbe7140:j===1?0xdc975a:0xf3ce88,4);
+  });
+}
 function helm(m,id,hat,cloth,edge) {
   const plume=id==='gladiator'||id==='lancer';
   const bronze=id==='gladiator'||id==='berserker',ruby=id==='halberdier'||id==='samurai';
@@ -66,10 +85,8 @@ function helm(m,id,hat,cloth,edge) {
   if(hat==='horns'){headband(m,id);hornBands(m);}
   if (hat==='horns'||hat==='kabuto') {
     for (const d of sides) {
-      const horn=hat==='horns';
-      if (horn) {
-        m.curve([[.279*d,1.372,0,.107,0xd49458],[.439*d,1.391,0,.082,pearl],
-          [.526*d,1.48,0,.068,pearl],[.514*d,1.582,0,.049,pearl],[.473*d,1.687,0,0]],10);
+      if (hat==='horns') {
+        horn(m,d);
       } else {
         m.curve([[0,1.484,.316,.068,gold],[.158*d,1.504,.307,.06,gold],
           [.263*d,1.587,.293,.051,gold],[.296*d,1.694,.275,.032,gold],[.273*d,1.803,.267,0]],10);
