@@ -1,3 +1,4 @@
+import {cocoa,pandan,peppermint} from '../forms/bakery.js';
 import {crumb,dancer,hollyFox,redDeer} from '../forms/confection.js';
 import {choir,tinsel} from '../forms/carol.js';
 import {bauble,lanternJelly} from '../forms/goldwork.js';
@@ -48,116 +49,6 @@ function festiveFauna(m,p) {
   }
 }
 
-function confections(m,p) {
-  const {key,t,hit}=p;
-  const c=key==='parade_mint'?0xf8d6a4:key==='parade_pandan'?0x8dbe35:0x186367;
-  if (key==='parade_cocoa') {
-    m.lathe([[0,0,0,c],[.043,.263,.264,c],[.139,.347,.347,c],[.399,.38,.38,gold],
-      [.458,.391,.391,gold],[.458,.339,.339,0x5c2c29],[.416,0,0]],12,true);
-    loop(m,-.387,.277,0,.141,.116,.037,gold,11);
-    for(let i=0;i<6;i++)m.group(0,.231,.371,0,()=>{
-      m.rod(0,0,0,0,.147,0,.012,gold,6);
-      for(const d of sides)m.rod(0,.073,0,.036*d,.102,0,.011,gold,5);
-    },1,0,i*1.0472);
-    m.lathe([[.324,0,0,toffee],[.397,.149,.167,0x6f3621],[.491,.159,.146,0x923f26,.039],[.638,.128,.109,pearl,.05],[.656,0,0]],14,true,true);
-    m.group(0,.603+.071*Math.sin(t*4),.048+.18*hit,0,()=>{
-      contour(m,[[-.232,0,0,0],[-.153,.167,-.134,.146],[-.048,.237,-.159,.207],
-        [.039,.241,-.177,.212],[.121,.207,-.158,.146],[.186,.164,-.126,.061],
-        [.231,.083,-.106,.019],[.243,0,-.019,-.019]],0x904a31,{n:16,belly:pearl});
-      for(const d of sides){
-        eye(m,d*.104,.037,.199,.044);
-        m.ellipsoid(.054*d,-.042,.211,.076,.049,.041,pearl,10,5);
-        m.group(.183*d,.124,-.041,d*.313,()=>{
-          m.ellipsoid(0,0,0,.063,.069,.04,0x783622,9,5);
-          m.ellipsoid(0,0,.026,.042,.042,.017,0xd58261,7,4);
-        });
-        m.curve([[.181*d,-.187,.106,.064,0x743329],[.178*d,-.116,.179,.059,0x873527],
-          [.134*d,-.116,.247,.034,pearl]],7);
-        for(let j=0;j<3;j++){
-          m.curve([[d*.063,-.021-j*.015,.226,.004,dark],[d*.163,-.011-j*.03,.253,.004,dark],
-            [d*.267,.029-j*.052,.241,.001,dark]],5);
-          bead(m,.135*d+.013*(j-1),-.114,.246+.012*j,.018,0xf4c7ab);
-        }
-      }
-      m.ellipsoid(0,-.012,.251,.042,.027,.024,dark,8,6);
-      m.curve([[-.044,-.076,.235,.005,dark],[0,-.088,.238,.011,dark],[.044,-.076,.235,.005,dark]],6);
-      m.block(-.142,-.167,.261,.113,.093,.102,cream,.024);
-    });
-  } else if(key==='parade_mint') {
-    const y=.356+.046*Math.sin(t*5),z=.367+.227*hit;
-    const body=contour(m,[[-.61,0,.051,.051],[-.416,.137,.023,.187],
-      [-.228,.226,.019,.226],[.016,.221,.012,.251],[.171,.158,.042,.246,-.193],
-      [z-.068,.131,.094,y+.081],[z,.176,y-.174,y+.128],
-      [z+.088,.13,y-.111,y+.082],[z+.147,0,y-.018,y-.018]],c,
-      {n:14,back:0x75bf73,belly:pearl,bib:-.301});
-    for(const d of sides){
-      const z0=z+.05;
-      m.curve([[.071*d,y+.056,z,.053,0x75bf73],[.127*d,y+.177,z0,.031,0x73bf7b],
-        [.151*d,y+.239,z0+.012,.061,0x9bc87d]],8);
-      eye(m,.151*d,y+.239,z0+.061,.052);
-      cheek(m,d*.109,y-.041,z+.101,.044);
-      const edge=[];
-      for(let j=0;j<9;j++){
-        const [x,h,v]=body(-.489+.083*j,d*1.959);
-        edge.push([x,h,v,.019,0x80b56b]);
-      }
-      m.curve(edge,6);
-    }
-    m.ellipsoid(0,y-.036,z+.148,.041,.047,.018,cranberry,8,6);
-    // A continuous spiral of candy, with matching twists on the far face.
-    for(const d of sides){
-      const outer=[],inlay=[];
-      for(let j=0;j<=54;j++){
-        const f=j/54,a=f*12.891+.146,r=.013+.271*f;
-        const radius=.046+.061*f;
-        const h=.453+r*Math.sin(a),u=-.147+r*Math.cos(a);
-        const x=d*(.153-.05*f*f);
-        const hue=(j%18<9)?cream:red;
-        outer.push([x,h,u,radius,hue]);
-        inlay.push([x+d*radius*.944,h+.024*Math.sin(a+.71),u+.024*Math.cos(a+.71),.011,shade(hue,.781)]);
-      }
-      m.sweep(outer,10);
-      m.sweep(inlay,5);
-    }
-    m.group(0,.455,-.146,0,()=>{
-      m.lathe([[-.164,0,0,red],[-.151,.26,.26,cream],[-.12,.344,.344,red],
-        [.12,.342,.342,red],[.154,.274,.274,cream],[.164,0,0,red]],20,true);
-      for(let j=0;j<7;j++) m.group(0,0,0,.8976*j,()=>{
-        vane(m,[-1,-.5,0,.5,1].map(v=>[-1,1].map(d=>{
-          const a=v*.218+.181*d;
-          return [.351*Math.sin(a),v*.116,.351*Math.cos(a)];
-        })),cream,0xffe9bc,{axis:[0,0,1],camber:.003});
-      });
-    },1,0,Math.PI/2);
-  } else {
-    // Rounded layers leave room for the scalloped edge of the frosting.
-    const rim=.437;
-    for(let j=0;j<4;j++){
-      const h=.061+.13*j;
-      m.lathe([[h,0,0,c],[h+.014,rim-.024,.367,j%2?cream:shade(c,.76)],
-        [h+.039,rim,.387,j%2?pearl:c],[h+.116,rim,.387,j%2?pearl:c],
-        [h+.147,rim-.029,.353,pearl],[h+.151,0,0]],18,true,true);
-    }
-    m.lathe([[.551,.418,.361,cream],[.609,.442,.387,icing],[.666,.401,.359,icing],
-      [.69,.29,.287,cream],[.691,0,0]],18,true);
-    for(let i=0;i<12;i++){
-      const a=i*.5236;
-      const v=.031*Math.sin(7.87*i);
-      m.group(0,.603,0,a,()=>{
-        m.curve([[0,.014,.398,.043,icing],[0,-.042,.379,.036,cream],
-          [.011,-.052+v,.371,.032,icing],[.008,-.086+v,.364,.004,cream]],7);
-      });
-    }
-    for(let j=-1;j<=1;j++) {
-      m.frustum(j*.201,.783,0,.046,.043,.231,red,7);
-      m.frustum(j*.201,.817,0,.047,.048,.045,pearl,7);
-      m.curve([[j*.201,.904,0,.016,red],[j*.201,.942,0,.041,0xf67315],
-        [j*.201,.993,-.017,.028,gold],[j*.201+.024*Math.cos(6*t+j),1.061,.004,.002,cream]],7);
-    }
-    m.group(0,.351,0,0,()=>face(m,.377));
-    for(const d of sides) bead(m,.346*d,.116,.241+hit*.183,.101,c);
-  }
-}
 function couriers(m,p) {
   const {t,hit,key,step}=p;
   const bird=key==='parade_post',redcoat=key==='parade_drum';
@@ -451,7 +342,9 @@ function toys(m,p) {
   });
 }
 export function parade(m,p) {
-  if(/cocoa|mint|pandan/.test(p.key)) return confections(m,p);
+  if(p.key==='parade_cocoa')return cocoa(m,p);
+  if(p.key==='parade_pandan')return pandan(m,p);
+  if(p.key==='parade_mint')return peppermint(m,p);
   if(/_post|_drum|_puff/.test(p.key)) return couriers(m,p);
   if(/_rocker|_kite|_sleigh|_train|_parcel/.test(p.key)) return toys(m,p);
   festiveFauna(m,p);
