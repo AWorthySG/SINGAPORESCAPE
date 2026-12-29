@@ -1,7 +1,7 @@
 import {vaneTip} from './vanes.js';
-import { bead, badge, loop } from '../../preview-3d/models/figure.js';
-import { blossom, leaf } from '../field/details.js';
-import { shade, gold, pearl, sides } from './shapes.js';
+import { bead, badge } from '../../preview-3d/models/figure.js';
+import { blossom } from '../field/details.js';
+import { gold, pearl, sides } from './shapes.js';
 
 function spiral(m,p,x,y,z,d,size,c,tip) {
   const wave=Math.sin(3.6*p.t+5*y);
@@ -59,42 +59,6 @@ export function wisps(m,p,c,k) {
         m.ellipsoid(0,0,0,.125,.023,.164,0x4d8a2c,10,5);
         blossom(m,0,.049,0,.074,0xf78cb9);
       });
-    }
-  }
-}
-export function locks(m,p,c,hair) {
-  const {key,t}=p;
-  const pale=key==='hantu_kum_kum',sash=key==='jinn';
-  if(key==='pocong') {
-    for(const d of sides) m.curve([[0,.268,-.016,.022,c],[.125*d,.356,-.02,.042],
-      [.102*d,.441,-.061,.036],[.04*d,.417,-.071,.011]],7);
-    return;
-  }
-  if(pale) {
-    m.rod(.317,-.612,.264,.317,-.128,.277,.022,0x673624,7);
-    loop(m,.317,-.072,.277,.089,.099,.019,0xffb837,10);
-    m.frustum(.317,-.094,.306,.063,.024,.082,gold,8);
-  }
-  for(const d of sides) {
-    if(sash||key==='mambang_kuning') {
-      for(let i=0;i<4;i++)bead(m,d*.047*i,-.183+.012*i,.192-.016*i*i,.029,gold);
-      spiral(m,p,.086*d,-.503,.095,d,.949,c,shade(c,1.534));
-    }
-    if(key==='bunian'||key==='duyung') {
-      for(let i=0;i<3;i++){
-        const x=.184*d,y=.182-i*.074,z=.109-.053*i;
-        leaf(m,x,y,z,d*1.17,.191,0x8bc531,.26-i*.5);
-        blossom(m,x+.039*d,y,z+.021,.065,i%2?0xffd977:pearl);
-      }
-    }
-    const root=pale?0xffe0e4:/wraith|whisper/.test(key)?c:hair;
-    const end=shade(root,1.266);
-    for(let j=0;j<3;j++) {
-      const a=.068*Math.sin(t*3+2*j+d),x=(.189+.036*j)*d,z=.082-.101*j;
-      m.curve([[x*.82,.139,z,.052,root],[x,-.037,z+.024,.059],
-        [x+.044*d,-.189,z-.021,.059,shade(root,1.113)],[x+a,-.336,z-.135,.041,root],
-        [x+.142*d,-.41,z-.084,.036,end],[x+.201*d,-.304+a,z-.049,.018],
-        [x+.136*d,-.297,z-.024,.003]],8);
     }
   }
 }

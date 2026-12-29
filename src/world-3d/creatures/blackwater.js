@@ -1,4 +1,4 @@
-import {ribbons} from '../forms/haunts.js';
+import {bogGrowth} from '../forms/haunts.js';
 import {bead,rigid,sides,tau} from '../../preview-3d/models/figure.js';
 import {streamer} from './vapours.js';
 import {blossom} from '../field/details.js';
@@ -72,7 +72,6 @@ export function blackwater(m,p){
   const bend=p.windup?.059:0,anchor=.377+.024*Math.abs(step)+.017*Math.sin(3*t)-bend;
   const h=anchor+.204-bend*.221+hit*.072;
   const reach=.063+hit*.204;
-  m.group(0,h,reach,0,()=>ribbons(m,p,jade,hair));
   for(const d of sides){
     const z=d*step*.126,y=.058+Math.max(0,d*step)*.071;
     m.curve([[.119*d,anchor,-.109,.072,jade],[.166*d,.221,.056+z,.076,jade],
@@ -84,6 +83,7 @@ export function blackwater(m,p){
     [0,h+.066,reach-.103,.149,jade],[0,h+.09,reach+.096,.063,jade]],11);
   m.group(0,anchor,-.109,0,()=>m.coarse?sarong(m):rigid(m,'blackwater/wrap',sarong),1,.081,.049*step);
   m.group(0,h+.128,reach+.061,-.096,()=>{
+    bogGrowth(m,p,hair);
     for(const d of sides){
       fringe(m,d,t);
       streamer(m,p,[[d*.086,.19,.018,.057],[d*.194,.125,.017,.066],

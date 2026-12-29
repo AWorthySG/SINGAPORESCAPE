@@ -6,20 +6,18 @@ import {pontianak,langsuir} from '../forms/nightSpirits.js';
 import {riftThief} from '../forms/toyols.js';
 import {polong,jembalang} from './familiars.js';
 import {jenglot} from '../forms/jenglot.js';
-import {ribbons} from '../forms/haunts.js';
+import {tatters,whisper} from '../forms/haunts.js';
 // Folklore spirits. Loops trail the body and catch up with each lunge.
 // All accessories follow their owner's local frame, including from behind.
-import {vaneTip} from './vanes.js';
-import {mantle,robe,portrait} from './drapery.js';
-import {streamer,apparition,streamingBody,rainWing} from './vapours.js';
+import {apparition,streamingBody,rainWing} from './vapours.js';
 import {blackwater} from './blackwater.js';
-import { wisps, locks } from './folklore.js';
+import { wisps } from './folklore.js';
 import { eye, smile, cheek, pearl, dark, gold, sides, shade } from './shapes.js';
 import { badge, bead } from '../../preview-3d/models/figure.js';
-import { rosette, blossom, leaf } from '../field/details.js';
+import { rosette, blossom } from '../field/details.js';
 import { prowler } from './forest.js';
 import {pelesit} from '../forms/bottles.js';
-const hair=0x3b2446, ice=0x6de8f8,bronze=0xd78b26;
+const ice=0x6de8f8,bronze=0xd78b26;
 
 const flameTone={
   penanggal:0xe64453,hantu_raya:0x8549c7,puddle_wisp:0x36bcfb,typhoon_wisp:0x6295ed,
@@ -49,12 +47,6 @@ function cloud(m,c,x,y,z,r) {
     const a=i*1.257;
     bead(m,x+Math.sin(a)*r*.57,y+Math.cos(a)*r*.41,z,r*(i%2?.53:.866),i%2?shade(c,1.243):c);
   }
-}
-function mist(m,c,t,reach) {
-  const q=Math.sin(t*3);
-  m.sweep([[-.367,.213+.067*q,-.303,0,c],[-.253,.146,-.303,.044,c],[-.259,.093,-.16,.071,c],
-    [-.072,.139,-.086,.112,c],[.094,.211,.021,.129,c],[.129,.302,-.036+reach*.238,.148,c],
-    [0,.434,reach*.791,.202,shade(c,1.325)],[0,.537,reach,.198,c]],10);
 }
 function flame(m,c,x,y,z,d,q=0) {
   m.sweep([[x,y,z,.113,c],[x+.054*d,y+.104,z-.038,.092,shade(c,1.24)],[x-.051*d,y+.183,z-.112,.062,c],
@@ -160,138 +152,11 @@ export function flameSprite(m,p) {
 }
 const green=0x54833d;
 
-export function spectre(m,p) {
-  const {key,hit,t}=p,hood=/wraith|whisper|kum_kum/.test(key),ruin=key==='ruin_wraith';
-  if(key==='jinn')return jinn(m,p);
-  if(key==='mambang_kuning')return kuning(m,p);
-  if(key==='pocong')return pocong(m,p);
-  if(key==='hantu_kum_kum')return kumKum(m,p);
-  if(key==='bunian')return bunian(m,p);
-  if(key==='duyung')return duyung(m,p);
-  if(key==='pontianak')return pontianak(m,p);
-  if(key==='langsuir')return langsuir(m,p);
-  if(key==='blackwater_ghoul')return blackwater(m,p);
-  const bride=key==='langsuir',wrapped=key==='pocong';
-  const lamp=key==='jinn',fish=key==='duyung',blossoms=key==='bunian',tiny=key==='hantu_kum_kum';
-  const golden=key==='mambang_kuning',flow=key==='violet_whisper';
-  const wind=.054*Math.sin(3*t);
-  const c=ruin?0xb08254:flow?0xa670de:lamp?0x7744ab:golden?0xed8e18:tiny?0xf096b4:blossoms?0x70a837:hood?p.c:fish?0x45bdb2:0xffebd4;
-  const k=shade(c,1.428),hue=lamp?0x4c2c88:fish?0x217d80:blossoms?0x4d7d32:golden?0xce5225:hair;
-  const skin=lamp?0xae73dc:golden?0xffbf28:wrapped?0xbd814c:hood&&!flow&&!tiny?0x271d30:flow?0xd6b2f4:pearl;
-  const y=.734+wind-.089*hit,z=.233*hit;
-  const trailing=lamp||flow||golden;
-  if(trailing&&!flow) mist(m,c,t,z);
-  m.group(0,y,z,0,()=>{
-    locks(m,p,c,hue);
-    ribbons(m,p,c,hue);
-    const {reach=1,mane=1}=p.form||{};
-    if(fish) {
-      m.sweep([[0,-.21,0,.146,c],[.011,-.36,.028,.184,0x42bda8],[-.115,-.51,.079,.125,c],
-        [-.263,-.466,.156,.081,k],[-.318,-.331,.269,.036,k]],8);
-      for(const d of sides){
-        const lean=.055*Math.sin(t*4+.4*d);
-        vaneTip(m,[-.319,-.359,.254],[-.374+d*.078,-.274,.316],
-          [-.429+(d*.152+lean)*reach,-.136,.291+d*.107],[.06,-.026*d,0],0x73e6cf,c);
-      }
-      for(let i=0;i<5;i++)vaneTip(m,[-.087,-.365,.14],
-        [-.144+.054*i,-.439,.178],[-.207+.069*i,-.511,.201],
-        [.04,0,.008],i%2?0x57d7ca:0x5494cb,0x213e78);
-      m.ellipsoid(0,-.191,.061,.153,.138,.146,skin,8,5);
-    } else {
-      if(wrapped){
-        m.lathe([[-.687,.004,.004,c,-.14],[-.646,.091,.093,c,-.107],[-.551,.116,.118,c,-.06],
-          [-.508,.066,.083,c,-.04],[-.422,.146,.131,c],[-.341,.112,.118,c],
-          [-.243,.163,.151,c],[-.143,.101,.116,c],[-.102,.01,.01,c]],13,true);
-        for(let i=0;i<3;i++){
-          const y=-.196-i*.145,r=.155-i*.022;
-          m.group(0,y,-.021*i,0,()=>m.lathe([[-.103,r*.82,r*.84,0xb78b6b],
-            [-.096,r*.91,r*.917,0xe9bb93],[-.091,r*.941,r*.933,0xf8dcb7],
-            [-.078,r*.982,r*.96,0xb58b73],[-.069,r*1.02,r,c],[-.04,r*1.11,r*1.062,c],
-            [.001,r*1.01,r,pearl],[.053,r*.839,r*.882,c]],12,true),1,.23,(i%2?.47:-.38));
-        }
-      }else{
-        robe(m,p,c,ruin?0x624025:tiny?pearl:lamp?gold:k,{
-          pleats:ruin?9:flow?5:blossoms?8:bride?11:7,
-          width:golden||lamp?.146:bride?.284:tiny?.197:.214,
-          length:flow||ruin?.442:tiny?.532:lamp?.343:blossoms?.499:bride?.681:.569,
-          wind:ruin?.247:bride?.108:flow?.393:tiny?.037:trailing?.07:blossoms?.062:.402,
-          ragged:ruin
-        });
-        if(blossoms||tiny||golden)for(const d of sides){
-          const end=golden?-.612:tiny?-.629:-.648;
-          const leg=golden?skin:tiny?0x73314c:0xe5b773;
-          m.curve([[d*.067,-.273,0,.062,leg],[d*.086,-.469,-.027,.057],
-            [d*.113,end+.042,-.043+.079*d*p.step,.032],[d*.117,end,-.026,.037],
-            [d*.171,end,.055,.023]],7);
-        }
-      }
-      if(golden||lamp) {
-        m.frustum(0,-.292,0,.194,.175,.054,gold,10);
-        bead(m,0,-.284,.162,.049,0xa03147);
-      }
-      if(blossoms) for(let i=0;i<8;i++) leaf(m,0,-.158,0,i*.785,.367,i%2?0x99c633:green,-1.106,.5);
-      if(golden) for(let j=0;j<3;j++)m.curve([[-.104,-.193-.041*j,.081,.024,0xd7461a],
-        [-.03,-.263-.055*j,.149,.032,c],[.151,-.247-.047*j,.093,.016,0xfeaf2b]],7);
-    }
-    if (!wrapped) for (const d of sides) {
-      const elbow=[d*(flow?.186:.228),-.276+hit*.093,.03];
-      const tip=[d*(flow?.072:bride?.176:tiny?.302:.298),-.214+wind*d+.16*hit+(blossoms?.139:0),
-        (bride||ruin?.256:tiny||flow?.236:.166)+hit*.271];
-      const sleeve=bride||ruin||tiny||flow;
-      m.curve([[d*.093,-.166,-.037,.053,c],[d*.159,-.195,0,.072,c],
-        [...elbow,.047,c],[...tip,sleeve?.068:.032,sleeve?c:skin]],8);
-      if(sleeve)streamer(m,p,[[tip[0],tip[1]+.004,tip[2]-.037,.064],
-        [elbow[0]*1.19,elbow[1]-.028,elbow[2]+.126,.082],[elbow[0]*1.26,elbow[1]-.174,-.011,.053],
-        [elbow[0]*1.37,elbow[1]-.158,-.156,.003]],c,shade(c,.825),d);
-      const [a,b,f]=tip;
-      m.ellipsoid(a,b,f+.023,.052,.041,.066,skin,7,4);
-      for(let i=-1;i<=1;i++){
-        const extra=(ruin||bride?.046:.009)*reach;
-        m.curve([[a+i*.024,b,f+.037,.015,skin],[a+i*.031,b+.019,f+.067+extra,.013,skin],
-          [a+i*.039,b-.012-extra,f+.093+extra,.004,ruin?gold:skin]],5);
-      }
-      if(lamp) m.frustum(a,b-.044,f-.024,.059,.067,.028,gold,8);
-    }
-    portrait(m,skin,lamp?.01:0);
-    if(hood||wrapped) {
-      mantle(m,p,c,tiny?pearl:wrapped?0xd69866:ruin?0x754731:k,
-        {ruin,wrap:wrapped,veil:tiny,tip:wrapped?.013:flow?-.182:tiny?.077:-.138});
-      if(flow||ruin)streamer(m,p,[[0,.204,-.049,.074],[-.101,.246,-.144,.087],
-        [-.226,.268,-.228,.053],[-.293,.253,-.318,.04],[-.37,.31,-.361,.002]],c,k,0);
-      if(wrapped) {
-        for(const d of sides)vaneTip(m,[0,.235,0],[.056*d,.324,-.016],
-          [.139*d,.394,-.074],[.071,.009,0],c,0xdba079);
-        m.frustum(0,.26,0,.081,.072,.041,0xbf9172,8);
-      }
-    } else {
-      m.ellipsoid(0,.102,-.067,.277,.197,.237,golden?c:hue,11,6);
-      if(!golden)for(let i=0;i<7;i++) {
-        const a=1.24+.626*i;
-        const x=.219*Math.sin(a),z=.224*Math.cos(a),mote=wind*(i%2?1:-1);
-        const length=bride?1.32:fish?.79:1,spread=(fish?.39:.297)*mane;
-        streamer(m,p,[[x*.62,.166,z*.673,.08],[x,.058,z,.091],[x*1.124,-.143*length,z-.068,.083],
-          [x*1.06+mote,-.252*length,z-spread*.62,.067],[x*1.24,-.343*length,z-spread*1.13,.044],
-          [x*1.4+mote,-.247*length,z-spread*1.45,.025],[x*1.13,-.291*length,z-spread*1.67,.001]],hue,shade(hue,1.357),i);
-      }
-      if(!golden){
-        for(const d of sides)m.curve([[-.067,.203,.04,.042,hue],[.053*d-.039,.192,.126,.066,shade(hue,1.21)],
-          [.171*d,.123,.141,.049,hue],[.202*d,.027,.12,.028,hue],[.167*d,-.027,.152,.002,hue]],8);
-      }
-      if(lamp) {
-        m.ellipsoid(-.117,.218,-.157,.152,.14,.156,hue,8,6);
-        m.frustum(-.114,.274,-.173,.119,.124,.054,gold,8);
-        flame(m,hue,-.138,.282,-.225,-1,wind);
-      } else if(golden) {
-        for(let i=-1;i<=1;i++) flame(m,i%2?c:gold,.141*i,.127-.069*i*i,-.04,i===-1?-1:1);
-      } else if(blossoms||bride||fish) {
-        rosette(m,0,.222,0,.353,green,8,-.104,.319);
-        blossom(m,-.161,.174,.112,.109,fish?gold:pearl);
-        if(fish) blossom(m,.142,.19,.114,.093,pearl);
-      }
-    }
-    face(m,.19,.013,.09,.046,ruin,ruin||hood&&!tiny&&!flow?gold:null,tiny||golden);
-    if(fish) badge(m,0,-.237,.278,.116,gold,5);
-  },1,.163*hit,.062*p.step);
+const spectres={blackwater_ghoul:blackwater,pontianak,langsuir,pocong,bunian,duyung,
+  ruin_wraith:tatters,violet_whisper:whisper,jinn,mambang_kuning:kuning,hantu_kum_kum:kumKum};
+
+export function spectre(m,p){
+  return spectres[p.key](m,p);
 }
 
 export function imp(m,p) {
