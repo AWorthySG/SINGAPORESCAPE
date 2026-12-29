@@ -185,11 +185,15 @@ export function costume(m,id,time,walk,kit,motion={}) {
   });
   const fitted=!look&&kit?.helmPattern;
   const wreath=fitted&&id==='dancer'&&fitted.base.endsWith('_headdress');
+  // Keep the top of a fitted helmet just clear of the crown. Decorations
+  // that float above the hairline still sit on their original mount.
+  const level=fitted?.family!=='plate'?1.302:
+    /helm(?:et)?$/.test(fitted.base)?1.262:1.348;
   m.group(0,.024,0,(motion.look||0)-(motion.turn||0),()=>{
     const first=m.count;
-    rigid(m,fitted?'hat/'+fitted.id:'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
+    rigid(m,fitted?'hat/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
       if(wreath)surface(part,finish.hair,()=>hair(part));
-      if(fitted)return part.group(0,fitted.family==='plate'?1.348:1.302,0,0,()=>headpiece(part,fitted));
+      if(fitted)return part.group(0,level,0,0,()=>headpiece(part,fitted));
       if(look===7)stockingCap(part,dark,cloth);
       else {
         headwear(part,id,palette);

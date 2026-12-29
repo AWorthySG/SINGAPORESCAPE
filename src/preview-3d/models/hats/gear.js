@@ -1,10 +1,12 @@
 // Equipment catalogue and worn headwear share the same mesh. The visual
 // centre of the brow is local Y=0. Keep the front of helms raised for aiming.
 import {bead,gold,pearl,sides,tau} from '../figure.js';
+import {blossom} from '../garland.js';
 import {inlay,crest,petal} from '../etching.js';
 import {imprint} from '../../../world-3d/items/imprints.js';
+import {coif} from './coifs.js';
 import {pointed,circlet} from './ceremony.js';
-import {band,dome,halo,hood,peaked,plume,royal} from './bases.js';
+import {band,dome,halo,peaked,plume,royal} from './bases.js';
 import {holiday} from './christmas.js';
 import {lanternCrown} from './lantern.js';
 import {sheet,piping,tint} from '../../modelling.js';
@@ -46,7 +48,7 @@ function nape(m,p){
   };
   const rows=[[.066,.386,p.c],[.019,.412,p.shadow],[-.018,.423,p.c],
     [-.146,.44,p.c],[-.176,.454,p.edge],[-.195,.454,p.shadow],
-    [-.234,.451,p.c],[-.258,.474,p.edge],[-.281,.471,p.shadow],[-.282,.444,p.shadow],
+    [-.234,.451,p.c],[-.309,.455,p.edge],[-.331,.452,p.shadow],[-.332,.434,p.shadow],
     [-.195,.425,p.shadow],[.046,.361]];
   for(let i=0;i<30;i++)for(let j=1;j<rows.length;j++){
     const a=rows[j-1],b=rows[j];
@@ -54,7 +56,48 @@ function nape(m,p){
   }
   for(let j=2;j<30;j+=2)bead(m,...arc(j,-.124,.448),.016,p.edge);
 }
+const plumes={aworthy:0x2e326f,sunstone:0xe22e3e,tempest:0x2689e3,verdant:0x7fb337,
+  eclipse:0x682277,aurora:0xffa7da};
+// Follow the shallow curve behind the visor with two sculpted wings.
+// The upper socket and chevron stay clear of the cross and eyebrows.
+function device(m,p,line) {
+  const top=(x,y,bias)=>[x,y,.424-.926*x*x-.313*(y-.029)+bias];
+  const solar=line==='sunstone',wing=line==='tempest',leaf=line==='verdant';
+  for(const d of sides){
+    if(solar||leaf)for(let k=0;k<5;k++){
+      const a=.198+.221*k;
+      const x=d*Math.sin(a),y=Math.cos(a);
+      const feather=(t,v)=>{
+        const r=.057+t*(.083+.021*(k%2));
+        const f=Math.sin(Math.PI*t)**.69;
+        const w=.023*f*(2*v-1);
+        return top(x*r+w*y,.056+y*r-w*x,.012+.017*f*Math.sin(v*Math.PI));
+      };
+      sheet(m,feather,8,4,k%2?p.edge:leaf?p.gem:0xff8e2e,true);
+    }
+    for(let k=0;k<(wing?3:1);k++){
+      const vane=(t,v)=>{
+        const x=d*(.029+.291*t);
+        const h=.077+.018*k+.017*k*t+.127*t*t-.037*Math.sin(t*3.22);
+        const w=Math.sin(t*Math.PI)**.697*(wing?.018:.036);
+        return top(x,h+w*(2*v-1),.021+.024*Math.sin(v*Math.PI));
+      };
+      sheet(m,vane,16,4,(u,v)=>v===.5?p.edge:wing&&k===2?p.gem:tint(p.edge,.781),d<0);
+      if(!m.coarse)piping(m,t=>vane(t,.515),16,.005,p.shine,5);
+    }
+    if(leaf&&d===1)m.group(.272,.111,.251,.879,()=>blossom(m,0xf97971),.086);
+  }
+  m.group(0,.079,.429,0,()=>{
+    const emblem=line==='eclipse'||solar||line==='aworthy';
+    m.ellipsoid(0,0,0,.078,.092,.022,p.shadow,10,5);
+    m.ellipsoid(0,0,.012,.072,.082,.024,p.edge,10,5);
+    m.ellipsoid(0,0,.031,.064,.073,.016,p.c,10,5);
+    if(emblem)crest(m,0,0,.048,.064,p);
+    else inlay(m,0,0,.042,.069,p);
+  },1,-.253);
+}
 function plate(m,p){
+  const line=p.base.split('_')[0],royal=!p.base.includes('_med_')&&plumes[line];
   const light=p.base.includes('_med_');
   const guard=p.base==='slayer_helmet',champion=p.base==='champions_helm';
   dome(m,p,p.c,1.144);
@@ -67,10 +110,11 @@ function plate(m,p){
     if(!light){
       // Cheek pieces follow the side profile. The front remains open.
       m.group(d*.387,-.074,.081,d*1.222,()=>{
-        m.lathe([[-.194,.04,.041,p.shadow],[-.169,.111,.051,edge],[-.132,.123,.052,p.c],
+        m.lathe([[-.271,.04,.041,p.shadow],[-.249,.114,.051,edge],[-.201,.128,.052,p.c],
           [.063,.141,.061,p.c],[.132,.109,.053,p.shadow],[.147,0,0]],15,true);
         inlay(m,0,.018,.069,.052,p);
-        for(let j=0;j<3;j++)m.box((j-1)*.043,-.083,.049,.013,.052,.015,p.shadow);
+        for(let j=0;j<3;j++)m.block((j-1)*.047,-.121,.05,.018,.101,.015,p.shadow,.004);
+        for(const d of sides)bead(m,.094*d,-.192,.044,.014,p.edge);
       });
     }
     if(guard||p.mark==='fang'||p.mark==='scales'){
@@ -79,7 +123,7 @@ function plate(m,p){
     }else if(p.rank>=3)for(let j=0;j<3;j++)petal(m,d*.266,.071,.236,.042,
       .143+.049*j,j%2?p.edge:p.shine,-d*(1.01-j*.347));
   }
-  if(!light&&!guard)plume(m,p,.181,champion?gold:p.gem);
+  if(!light&&!guard)plume(m,p,.181,champion?gold:royal||p.gem);
   if(!light&&!m.coarse)brow(m,p);
   else if(!light) {
     for(let j=-6;j<6;j++){
@@ -92,30 +136,10 @@ function plate(m,p){
       if(j%2===0&&j!==0)bead(m,...pos(j,1),.014,p.shine);
     }
   }
-  inlay(m,0,.049,!light&&!m.coarse?.431:.408,.074,p);
+  if(royal)device(m,p,line);
+  else inlay(m,0,.049,!light&&!m.coarse?.431:.408,.074,p);
 }
-function scout(m,p){
-  const hide=p.family==='hide';
-  if(hide){
-    dome(m,p);
-    band(m,p,p.shadow);
-    m.ellipsoid(0,.02,.349,.246,.033,.121,p.c,14,5);
-    for(const d of sides){
-      m.ellipsoid(.36*d,-.014,.03,.06,.129,.081,p.shadow,9,5);
-      inlay(m,d*.366,-.041,.108,.036,p);
-    }
-    for(let j=0;j<(p.rank>=3?3:1);j++)m.group(-.286,.076,.214,-.496,()=>{
-      petal(m,0,0,0,.044,.333-.038*j,j===0?p.gem:p.shine,.631+j*.33);
-    });
-  }else{
-    hood(m,p);
-    m.curve([[0,.094,.327,.044,p.shadow],[0,.217,.147,.041],
-      [0,.261,-.061,.061,p.c],[0,.204,-.264,.059],[0,.128,-.416,.013]],8);
-    for(const d of sides)m.curve([[d*.414,-.164,.159,.022,p.edge],[d*.343,.008,.171,.02],
-      [d*.162,.073,.318,.019],[0,-.024,.356,.016]],7);
-  }
-  inlay(m,0,.068,.359,.048,p);
-}
+
 function tricorn(m,p){
   dome(m,p);
   for(let j=0;j<3;j++)m.group(0,0,0,tau*j/3,()=>{
@@ -164,7 +188,7 @@ function crownShape(m,p){
       bead(m,d*.419,-.105,.154,.035,p.gem);
     }
   }else if(p.family==='robes')pointed(m,p);
-  else if(p.family==='hide'||p.family==='leather')scout(m,p);
+  else if(p.family==='hide'||p.family==='leather')coif(m,p);
   else plate(m,p);
   if(p.kind==='monsoon'){
     m.ellipsoid(0,.092,.397,.091,.091,.029,pearl,10,4);
