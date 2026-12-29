@@ -1,3 +1,4 @@
+import {counterbalance} from '../forms/reptile.js';
 import {posture,tailCurl,crownTail} from '../forms/strike.js';
 import {browScales,dorsalScales,carapaceAge,backRidge} from '../forms/moults.js';
 import {snakeCoat} from './coloursnake.js';
@@ -139,7 +140,7 @@ function shell(m,y,p){
     }
   }
 }
-function paddle(m,d,j,y,z,t,hit,c,k){
+function paddle(m,d,j,y,z,t,hit,c,k,shape){
   m.group(d*.212,y-.018,z,d*(j<0?.481:.15),()=>{
     m.group(0,0,0,0,()=>{
       m.lathe([[0,.074,.062,c],[.104,.083,.097,c,-.004,0,-.02*d],
@@ -151,7 +152,7 @@ function paddle(m,d,j,y,z,t,hit,c,k){
         m.ellipsoid(u,s,v,.048,.036,.044,a%2?0x369c68:0x237d58,8,5);
       }
     },1,0,-d*1.571);
-  },j>0?1:.771,-.169,d*(.353*Math.sin(t*6+j)-.396*hit));
+  },j>0?1+shape.splay*2:.771,-.169,d*(.353*Math.sin(t*6+j)-.396*hit+shape.tail*.721));
 }
 const tints={
   saltwater_crocodile:[0x6a9635,0xffe08d,0x477231],monitor_lizard:[0xc88a28,0xffdd88,0x986020],
@@ -204,16 +205,16 @@ function back(m,y,p,c,k,rear){
   }
 }
 
-function leg(m,p,d,j,y,c,k){
+function leg(m,p,d,j,y,c,k,shape){
   const front=j>0,a=d*j*p.step;
   const z=.245*j+.108*a+.066*p.hit*(front?1:-1);
   const lift=.048+.069*Math.max(0,a);
-  const x=.317*d,jointZ=.177*j+.033*a;
+  const x=(.317+shape.splay)*d,jointZ=.177*j+.033*a;
   const shadeC=shade(c,.776),top=shade(c,1.1);
   // Splayed elbows, palms held low, opposing rear toes. Each tip and
   // keratin claw follows its own digit during the stride.
   m.curve([[d*.116,y+.019,.231*j,.056,c],[d*.214,y-.017,.225*j,.076,c],
-    [d*.301,y-.041,jointZ,.056,top],[d*.322,(lift+y)*.503,z-.029,.048,c],
+    [d*(.301+.84*shape.splay),y-.041,jointZ,.056,top],[d*(.322+shape.splay),(lift+y)*.503,z-.029,.048,c],
     [x,lift,z,.031,shadeC]],8);
   m.group(x,lift,z,d*(front?.312:.892),()=>{
     contour(m,[[-.055,0,0,0],[-.014,.047,-.019,.029],[.041,.067,-.031,.029],
@@ -233,6 +234,7 @@ export function reptile(m,p){
   const {hit,step,t,key}=p;
   const croc=key==='saltwater_crocodile',turtle=key==='sea_turtle';
   const wet=key==='water_monitor',monitor=key==='monitor_lizard';
+  const shape=counterbalance(p);
   const [c,k,rear]=tints[key]||[p.c,p.k,shade(p.c,.716)];
   const y=(turtle?.311:croc?.186:.217)+.014*Math.sin(t*3)+.021*Math.abs(step);
   if(turtle){
@@ -241,14 +243,15 @@ export function reptile(m,p){
   }else{
     back(m,y,p,c,k,rear);
     const tail=.119*Math.sin(t*3.7)+.121*step;
-    const {reach=1,fan=1,mane=1,stage,rank=0}=p.form||{};
+    const {reach=1,fan=1,stage,rank=0}=p.form||{};
     const end=(croc?.913:monitor?.657:wet?.957:.803)*(.689+.311*reach);
     const rows=[];
     for(let i=0;i<=16;i++){
       const u=i/16;
-      const x=u*u*(end+tail)*.87+(monitor?.314*Math.sin(u*u*Math.PI*1.149):0);
+      const x=shape.side*(u*u*(end+tail)*.87+(monitor?.314*Math.sin(u*u*Math.PI*1.149):0)
+        +shape.curl*u*Math.sin(u*Math.PI*1.083));
       const z=-.293-.731*Math.sin(u*(croc?2.367:wet?2.421:2.747));
-      const lift=y*(1-.806*u)+(.073+(rank>5?.236:0)*mane)*u**3+(monitor?.414:wet?.049:0)*u*u-(monitor?.191*u**14:0);
+      const lift=y*(1-.806*u)+(.073+shape.tail)*u**3+(monitor?.414:wet?.049:0)*u*u-(monitor?.191*u**14:0);
       const r=(croc?.163:wet?.106:monitor?.132:.156)*(1-.982*u);
       const band=monitor?i%4===3?0xf5ad47:i%4===0?0xb86317:c:wet&&i%3===1?k:i%3===1?rear:c;
       rows.push([x,lift,z,r,band]);
@@ -280,15 +283,15 @@ export function reptile(m,p){
     }
   }
   for(const d of sides)for(const j of sides){
-    if(turtle)paddle(m,d,j,y,.228*j+.116*d*j*step,t,hit,c,k);
-    else leg(m,p,d,j,y,c,wet?dark:k);
+    if(turtle)paddle(m,d,j,y,.228*j+.116*d*j*step,t,hit,c,k,shape);
+    else leg(m,p,d,j,y,c,wet?dark:k,shape);
   }
-  const z=(turtle?.508:croc?.486:.547)+.159*hit;
+  const z=(turtle?.508:croc?.486:.547)+.159*hit+shape.neck;
   const heavy=key==='komodo_dragon';
-  const h=y+(turtle?.109:croc?.037:wet?.174:heavy?.098:.149)+.019*Math.sin(3.2*t)+.031*hit;
-  m.curve([[0,y+.016,.183,.128,c],[0,y+.047,.309,.122,c],
+  const h=y+shape.head+(turtle?.109:croc?.037:wet?.174:heavy?.098:.149)+.019*Math.sin(3.2*t)+.031*hit;
+  m.curve([[0,y+.016,.183,.128,c],[0,y+.047+shape.head*.379,.309+.146*shape.neck,.122,c],
     [0,h-.027,z-.096,turtle?.087:.101,c],[0,h,z,.077,c]],11);
-  m.group(0,h,z,.076*Math.sin(t*2),()=>{
+  m.group(0,h,z,.076*Math.sin(t*2)-shape.side*shape.curl*.624,()=>{
     const fork=turtle||croc?0:Math.max(.015,.202*Math.sin(8*t))+.137*hit;
     if(heavy||wet){
       const g=heavy?.151:.099;
@@ -300,5 +303,5 @@ export function reptile(m,p){
     }
     if(!turtle)browScales(m,p,c,rear);
     scaledHead(m,croc?'crocodile':turtle?'turtle':heavy?'komodo':wet?'water':'monitor',c,rear,k,hit,{fork});
-  },croc?1.143:turtle?1.035:heavy?1.147:1.024,-.059-.151*hit);
+  },croc?1.143:turtle?1.035:heavy?1.147:1.024,-.059-.151*hit-.704*shape.head);
 }

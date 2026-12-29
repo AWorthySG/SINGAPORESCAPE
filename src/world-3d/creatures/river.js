@@ -1,3 +1,4 @@
+import {lizardTail,mosaic} from '../forms/reptile.js';
 import {posture,tailCurl,crownTail,cheekFans} from '../forms/strike.js';
 import {browScales,dorsalScales} from '../forms/moults.js';
 import {ready,snakeCoat,superciliary} from './coloursnake.js';
@@ -260,15 +261,13 @@ export function gecko(m,p) {
   const y=.211+.032*Math.cos(4*t),a=.111*Math.sin(t*4.2);
   m.group(0,y,.109*hit,0,()=>{
     // The tail tapers continuously past the hip and curls up into a fine tip.
-    const taper=tile?1.51:wall?1.166:fern?.681:.842;
-    const lift=wall?.741:fern?.611:sun?.83:flare?.953:1.312;
     const tail=[[0,.009,-.146,.134,c],[.023,-.014,-.313,.099,c],
       [.11,-.046,-.479,.078,k],[.239,-.079,-.553,.067,c],
       [.407,-.081,-.543,.061,k],[.532+a*.5,-.049,-.437,.055,c],
       [.583+a*.7,.024,-.351,.042,c],[.573+a,.134,-.291,.037,k],
       [.526+a,.221,-.244,.031,c],[.448+a,.273,-.206,.024,c],
       [.38+a,.279,-.173,.015,k],[.349+a,.241,-.138,.001,k]];
-    m.curve(tail.map(([x,y,z,r,h],i)=>[x*(sun?.886:1),y>0?y*lift:y,z,r*(1+(taper-1)*Math.min(1,i/4)),h]),9);
+    lizardTail(m,p,tail,c,k,a);
     const back=contour(m,[[-.413,0,-.014,-.014],[-.26,.131,-.097,.1],
       [-.109,.163,-.123,.132],[.015,wall?.182:sun?.171:.149,-.121,.147],[.149,.142,-.098,.145],
       [.241,.107,-.059,.142],[.331+.107*hit,.112,.013,.184],
@@ -280,25 +279,27 @@ export function gecko(m,p) {
         spot(m,back,-.244+i*.077,d*(.414+.24*(i%2)),.031,.215,i%2?shade(c,.653):k);
     }
     for (const d of sides) for (const u of sides) {
-      const x=d*.273,z=u*.205+d*step*u*.081,v=-.168+.061*Math.max(0,d*u*step);
+      const wave=wall&&!tile&&d<0&&u===1;
+      const x=d*.273,z=u*.205+d*step*u*.081,v=wave?.126+.042*Math.sin(5*t)-hit*.131:-.168+.061*Math.max(0,d*u*step);
       m.curve([[d*.114,0,.133*u,.05,c],[d*.183,.011,.132*u,.071,c],
-        [x,-.036,z-.087,.046,c],[x*1.159,v*.74,z-.048,.034,k],[x*1.21,v,z,.028,k]],8);
+        [x,wave?.043:-.036,z-.087,.046,c],[x*1.159,v*.74,z-.048,.034,k],[x*1.21,v,z,.028,k]],8);
       for(let j=-1;j<=1;j++) {
-        const end=[x*1.341+j*.073,v-.011,z+.108-j*j*.028];
+        const end=[x*1.341+j*.073,v+(wave?.124-j*j*.028:-.011),z+(wave?.076:.108-j*j*.028)];
         m.curve([[x*1.186,v+.013,z-.027,.021,c],[x*1.207+.023*j,v,z+.033,.018,k],
-          [x*1.315+j*.051,v-.004,z+.074-j*j*.016,.013,c],[...end,.008,k]],5);
+          [x*1.315+j*.051,v+(wave?.067:-.004),z+.074-j*j*.016,.013,c],[...end,.008,k]],5);
         if(wall)pads(m,end,x,j,tile,k);
       }
     }
+    if(tile)mosaic(m,back);
     if(wall)for(let j=-3;j<=3;j++)for(const d of sides)
       spot(m,back,.083*j,1.521*d,.022,.207,j%2?k:tile?0x175993:0xff993b);
     if(fern||flare)sail(m,p,back,fern,sun);
     const z=.314+hit*.115;
-    m.group(0,sun?.169:.123,z,0,()=>{
+    m.group(0,sun?.17:wall&&!tile?.167:.123,z,wall&&!tile?-.246:0,()=>{
       if(flare)frill(m,p,sun);
       scaledHead(m,wall?'gecko':sun?'agama':'skink',flare?0xf4672c:c,k,k,.053+hit*.61);
       if(tile&&!m.coarse)for(let j=-1;j<=1;j++)
         m.ellipsoid(.048*j,.108-.009*j*j,.001,.021,.012,.023,j?k:0xef893b,7,4);
-    },wall?1.135:1.084,.142*hit-(sun?.211:fern?.121:0));
+    },wall&&!tile?1.29:tile?1.119:1.084,.142*hit-(sun?.241:fern?.131:wall&&!tile?.261:0));
   });
 }
