@@ -1,3 +1,4 @@
+import {genalSpines} from './reefs.js';
 import {shade,sides,pearl,gold} from '../creatures/shapes.js';
 import {vaneTip} from '../creatures/vanes.js';
 import {bead} from '../../preview-3d/models/figure.js';
@@ -23,6 +24,7 @@ export function telson(m,p,skin,c,k){
   m.curve(shaft,8);
   if(!stage&&!habitat)return;
   for(const d of sides){
+    if(habitat&&(!stage||dire))genalSpines(m,skin,d,dire,c,k);
     if(habitat||elder||dire){
       const x=d*(habitat?.123:.078);
       vaneTip(m,[0,.084,-.534],[x*.812,.123+.363*lift,-.697],

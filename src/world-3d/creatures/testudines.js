@@ -1,3 +1,4 @@
+import {breakwaterLight,fanCoral} from '../forms/reefs.js';
 import {sides,pearl,shade,gold} from './shapes.js';
 import {vane,vaneTip} from './vanes.js';
 import {bead} from '../../preview-3d/models/figure.js';
@@ -148,7 +149,9 @@ export function scutes(m,p,w,l,h,c,rim){
         [x,y+(elder?.113:.211)-.014*i,z-.137,.005,c]],6,false);
     }
   }
+  if(hawk&&ancient&&habitat)fanCoral(m,f);
   if(stock==='breakwater_shellback'&&habitat){
+    breakwaterLight(m);
     for(const d of sides)for(let i=0;i<3;i++){
       const x=.28*d,y=.351-.06*i,z=-.196+.169*i;
       m.sweep([[x*.811,y-.059,z,.082,0x6e5e81],[x+.048*d,y+.043,z,.093,0xc589df],
