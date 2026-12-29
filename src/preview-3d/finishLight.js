@@ -114,7 +114,7 @@ export const finishFragment=`
         float lip=fract(row.y+.173*cos(6.283185*row.x+3.141593*floor(row.y)));
         float seam=smoothstep(.743,.964,lip)-smoothstep(.964,1.,lip);
         float ridge=smoothstep(.31,.78,lip)-smoothstep(.78,.945,lip);
-        coat*=.987+.045*ripple*nearCoat+(.019+.065*ridge-.223*seam)*closeup;
+        coat*=.987+.045*ripple*nearCoat+(.019+.065*ridge-.19*seam)*fine;
         coat+=mix(paint,sun,.29)*(.057*soft+.059*hard+.032*strip)*(.85+fine*ridge*.68);
         coat+=edge*(.076*velvet+.018*kick);
       }else if(kind<9.5){

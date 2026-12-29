@@ -7,14 +7,56 @@ import {shade,dark,sides} from './shapes.js';
 import {scaledHead} from './saurian.js';
 import {contour,plate,rosette} from './contour.js';
 import {coilSkin} from '../bosses/scutes.js';
-import {hood} from './riverTrim.js';
+import {sheet} from '../../preview-3d/modelling.js';
+
+// The hood is an extension of the ribs. Its centre, tilt and spread
+// follow the upper half of the swept neck, even at full extension.
+function cobraFan(m,p,rings,c){
+  const n=rings.length-1;
+  const width=(.279+.049*(p.form?.fan??1))*(1-.43*p.hit);
+  const ribs=rings.map((ring,j)=>{
+    const v=j/n,h=ring.length-1;
+    const front=ring[h/2],back=ring[0],right=ring[h*.75];
+    const arch=Math.pow(Math.max(0,Math.sin(Math.PI*v)),.582)*(.654+.578*v);
+    const centre=[],normal=[],side=[];
+    for(let i=0;i<3;i++){
+      centre.push((front[i]+back[i])*.5);
+      normal.push((front[i]-back[i])*.5);
+      side.push((i===0?.71:0)+.29*(right[i]-centre[i])/.089);
+    }
+    return {centre,normal,side,span:width*arch};
+  });
+  const at=(u,v)=>{
+    const {centre,normal,side,span}=ribs[Math.round(v*n)];
+    const a=Math.PI*2*u,x=Math.sin(a),z=Math.cos(a);
+    const offset=span*x;
+    // The outer rims curl towards the face. Taper inside the first
+    // and last neck rings, leaving the gold throat plates uncovered.
+    const lift=(.654*z-.186+.829*x*x)*Math.min(1,span*11);
+    return centre.map((f,i)=>f+offset*side[i]+lift*normal[i]);
+  };
+  const olive=shade(c,.741),dark=shade(c,.457);
+  sheet(m,at,m.coarse?20:48,n,(u,v)=>{
+    const a=Math.PI*2*u,x=Math.abs(Math.sin(a)),z=Math.cos(a);
+    if(z<-.001){
+      const bars=Math.abs(5*v-.41*x-Math.round(5*v-.41*x));
+      return bars<.135?0xceaa4b:bars<.229?dark:olive;
+    }
+    const edge=x-.104*Math.cos(v*6.2);
+    if(edge>.965)return 0x282019;
+    if(edge>.854)return 0xe98c16;
+    if(edge>.683)return 0xffe286;
+    if(edge>.562)return 0x372619;
+    return edge>.364?shade(c,1.087):0x493922;
+  });
+}
 
 // One continuous coil leads into the neck. The hood rises with the cobra,
 // and the python keeps its diamond pattern along the outside of the coil.
 export function serpent(m,p) {
   const {t,hit,step,key}=p;
   const cobra=key==='king_cobra',sea=key==='sea_snake';
-  const c=cobra?0x767b24:sea?0x1468a7:0xeaa342;
+  const c=cobra?0x838528:sea?0x1468a7:0xeaa342;
   const k=cobra?0xffcd52:sea?0xffbf36:0xffd786;
   const belly=cobra?0xfddb80:sea?0xffef98:0xffe9ab;
   const wiggle=.082*Math.sin(t*4.5);
@@ -22,7 +64,7 @@ export function serpent(m,p) {
   const path=[],count=m.coarse?25:67;
   for(let i=0;i<=count;i++){
     const f=i/count,a=f*8.011-4.076,r=(sea?.536:cobra?.473:.485)-f*(sea?.331:.255)+.063*Math.sin(a*2.18+.6);
-    const size=(sea?.067:cobra?.09:.135-.029*f)*Math.min(1,6.108*f);
+    const size=(sea?.067:cobra?.098:.135-.029*f)*Math.min(1,6.108*f);
     const x=Math.sin(a)*r*(1.061-.063*f),z=Math.cos(a)*r*.833-.036;
     const y=.008+size+.134*f*f;
     const band=sea&&Math.floor(f*16)%2===1;
@@ -43,12 +85,24 @@ export function serpent(m,p) {
   const neck=[[foot[0]+.027,foot[1]-.031,foot[2]-.011,.052,c],
     [foot[0],foot[1],foot[2],.084,c],[-.211,.285,-.112,.093,c],
     [-.128,.419-.083*hit,-.041,.078,c],
-    [x-.031,y*.691+.024*hit,z*.297-.114,(cobra?.086:.073)*(.836+.164*mane),sea?k:c],
-    [x+.022,y-.119,z-.142,.071,sea?k:c],[x,y,z-.014,.074,c]];
-  throat(m,neck,belly);
+    [x-.031,y*.691+.024*hit,z*.297-.114,(cobra?.102:.073)*(.836+.164*mane),sea?k:c],
+    [x+.022,y-.119,z-.142,cobra?.095:.071,sea?k:c],[x,y,z-.014,.074,c]];
+  if(cobra){
+    // Continue the coil's tangent into the raised neck. A sharper bend
+    // here exposes the underside where two throat sections would meet.
+    neck[0]=[foot[0]+.037,foot[1]-.028,foot[2]-.022,.071,c];
+    neck[1]=[foot[0],foot[1]-.012,foot[2],.09,c];
+    neck[2]=[foot[0]-.021,.287,foot[2]+.053,.096,c];
+    neck[3]=[-.135+.062*hit,.458-.117*hit,-.066+.029*hit,.093,c];
+    neck[4][2]+=.141*hit;
+    const rings=[];
+    throat(m,neck,belly,(row,i,n)=>{
+      if(i*2>=n-1)rings.push(row);
+    });
+    cobraFan(m,p,rings,c);
+  }else throat(m,neck,belly);
   m.group(x,y,z,-.137*Math.sin(t*3),()=>{
     browScales(m,p,c,k,sea);
-    if(cobra)hood(m,p,c,false);
     scaledHead(m,cobra?'cobra':sea?'viper':'python',c,k,belly,hit,
       {fork:Math.max(0,.073+.087*Math.sin(t*7.332))+.143*hit});
   },cobra?1.077:sea?.943:1.147,-.09+hit*.223);
@@ -118,6 +172,18 @@ function back(m,y,p,c,k,rear){
     }
   }
   if(m.coarse===2)return;
+  if(p.key==='monitor_lizard'){
+    // Cream ocelli break into smaller pale flecks at the shoulders.
+    for(const d of sides)for(let i=0;i<6;i++){
+      const z=-.348+.113*i,a=(.99+.147*Math.sin(i*1.417))*d;
+      rosette(m,skin,z,a,i===0?.029:.043,.181,0xffb43b,0xffecac);
+      if(!m.coarse){
+        rosette(m,skin,z+.059,a-.352*d,.018,.087,0xffe6a8);
+        rosette(m,skin,z+.042,a+.474*d,.013,.072,0xffd46c);
+      }
+    }
+    return;
+  }
   for(let i=0;i<10;i++){
     const z=-.428+.084*i;
     for(const d of sides){
@@ -173,11 +239,12 @@ export function reptile(m,p){
     const rows=[];
     for(let i=0;i<=16;i++){
       const u=i/16;
-      const x=u*u*(end+tail)*.87;
+      const x=u*u*(end+tail)*.87+(monitor?.314*Math.sin(u*u*Math.PI*1.149):0);
       const z=-.293-.731*Math.sin(u*(croc?2.367:wet?2.421:2.747));
-      const lift=y*(1-.806*u)+(.073+(rank>5?.236:0)*mane)*u**3+(monitor?.238:wet?.049:0)*u*u;
+      const lift=y*(1-.806*u)+(.073+(rank>5?.236:0)*mane)*u**3+(monitor?.414:wet?.049:0)*u*u-(monitor?.191*u**14:0);
       const r=(croc?.163:wet?.106:monitor?.132:.156)*(1-.982*u);
-      rows.push([x,lift,z,r,wet&&i%3===1?k:i%3===1?rear:c]);
+      const band=monitor?i%4===3?0xf5ad47:i%4===0?0xb86317:c:wet&&i%3===1?k:i%3===1?rear:c;
+      rows.push([x,lift,z,r,band]);
       if(croc&&i>1&&i<12&&!m.coarse)for(const d of sides){
         m.sweep([[x+d*r*.267,lift+.769*r,z,.37*r,rear],
           [x+d*r*.418,lift+1.236*r,z-.015,r*.205,c],

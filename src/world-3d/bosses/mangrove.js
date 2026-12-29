@@ -104,7 +104,7 @@ function head(m,p,index){
     [x*.97+arch*.188,level(.742),z*.834-.131,.081+.011*bite,green],
     [x+arch*.119,level(.917),z-.093,.08,skin],[x,y,z-.028,.091,skin],
   ];
-  surface(m,finish.scale,()=>throat(m,neck,flax,orchard?null:(row,i,n)=>{
+  surface(m,finish.scale,()=>throat(m,neck,flax,orchard||m.coarse?null:(row,i,n)=>{
     if(i<4||i>n-4||i%3!==0)return;
     // The pale front plates have an ochre lip, the darker sides carry
     // short fins which flare as each head draws back independently.

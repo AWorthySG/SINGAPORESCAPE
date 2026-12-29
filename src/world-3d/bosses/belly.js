@@ -68,7 +68,7 @@ export function throat(m,knots,cream,trim) {
     }
     // A fin or coloured stripe samples the exact swept ring. This keeps
     // its base under the same scale when the neck leans forward to bite.
-    if(trim&&!coarse)trim(current,i,rows.length);
+    if(trim)trim(current,i,rows.length);
     previous=current;
   }
 }
