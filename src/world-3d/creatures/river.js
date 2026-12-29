@@ -13,18 +13,19 @@ import { hood, frogCloak, shellTiles, scalePattern } from './riverTrim.js';
 import { contour,marking,rosette as spot } from './contour.js';
 import { dark, gold, pearl, sides, shade, swoop } from './shapes.js';
 import { bead, badge, loop } from '../../preview-3d/models/figure.js';
-import { rosette, blossom, leaf } from '../field/details.js';
+import { blossom, leaf } from '../field/details.js';
 
 export function frog(m,p) {
   const {t,hit,step,key}=p;
   const moss=key==='moss_cape_frog',lemon=key==='lemon_tree_frog',pine=key==='pinepool_toad',drain=key==='drainpipe_croaker';
   const flying=key==='malayan_flying_frog',ember=key==='cauldron_toad';
-  const {stock=key,reach=1,fan=1,rays=3,mane=1}=p.form||{};
+  const {stock=key,reach=1,fan=1,rays=3,mane=1,stage,habitat}=p.form||{};
   const amber=stock==='amberfoot_glider',plum=p.art==='wildform_malayan_flying_frog',dew=key==='dewdrop_paddler';
   const c=lemon?0xffce34:pine?0xac7645:ember?0xab4233:plum?0xb0679e:amber?0x9dc41e:drain?0x82952a:p.c;
   const light=shade(c,1.34),pads=flying?0xf47816:dew?0x74ddff:light;
   const hop=Math.max(0,step*.222)+.165*Math.sin(p.swing*3.142);
-  const bound=(lemon?.141:amber?.107:flying?.052:0)+hop;
+  const glide=amber||flying;
+  const bound=(lemon?.197:amber?.191:flying?.086:dew?.033:0)+hop;
   const y=(drain?.279:.238)+.014*Math.sin(t*5)+bound;
   m.group(0,y,.141*hit,0,()=>{
     const throatColour=ember||drain?0xffb326:lemon||dew||amber?0xffed89:pearl;
@@ -45,24 +46,26 @@ export function frog(m,p) {
       const [x,b,y]=back(z,d*v,.001);
       m.ellipsoid(x,b,y,.023,.02,.033,i%2?light:shade(c,.791),7,4);
     }
-    const headH=drain?.177:lemon?.142:amber?.129:.128;
+    const headH=drain?.244:lemon?.152:amber?.129:dew?.168:stage==='elder'?.196:.128;
     m.group(0,headH,.119,0,()=>toadFace(m,c,throatColour,{frown:ember||pine,
-      brow:amber?1.198:drain?.931:lemon?1.118:1,ridge:crest?.019:.008,
+      brow:amber?1.198:drain?.881:lemon?1.117:dew?1.238:pine?1.027:1,ridge:crest?.019:.008,
       gaze:amber?0xf97014:flying?0x8bc23a:lemon?0x725412:0xffbe35}),
-    lemon?.878:drain?.929:1,lemon?-.209:-.045);
-    frogCloak(m,p,c);
-    m.group(0,-.052,0,0,()=>throatSac(m,throatColour,puff));
+    lemon?.878:drain?.929:dew?.972:stage==='ancient'?1.103:1,lemon?-.209:drain?-.17:-.045);
+    frogCloak(m,p,c,back);
+    m.group(0,drain?.017:-.052,drain?.022:0,0,()=>throatSac(m,throatColour,puff),drain?1.341:stage==='elder'?1.141:1,drain?-.047:0);
     for (const d of sides) {
-      const stretch=(lemon?.656:amber?.51:flying?.161:0)+.485*hit;
+      const stretch=(lemon?.856:amber?.851:flying?.412:drain?.343:0)+.485*hit;
+      const lift=dew&&d>0||habitat&&glide&&d<0;
+      const beat=lift?.29+.066*Math.sin(4*t):0;
       m.group(0,-.228,0,0,()=>foldedLeg(m,d,c,pads,p.hit,stretch));
-      const x=d*(.291+(flying?.182:0)*Math.max(0,step)+(flying||dew?.081:lemon?.094:0)+(amber?.105:0)+.092*hit)*(.814+.186*fan);
+      const x=d*(.291+(flying?.182:0)*Math.max(0,step)+(glide||dew?.098:lemon?.121:drain?.094:0)+(amber?.141:0)+.092*hit)*(.814+.186*fan);
       const z=(lemon?.386:flying?.281:.24)+hit*.243;
-      const v=-.189+Math.max(0,d*step*.108)+hit*.136+(lemon?.142:amber?.059:0);
-      if(flying||dew||lemon){
+      const v=-.189+Math.max(0,d*step*.108)+hit*.136+(lemon?.207:amber?.189:drain?.027:0)+beat;
+      if(glide||dew||lemon){
         const at=vane(m,[
           [[.174*d,.01,.022],[.191*d,.025,.109]],
-          [[d*.271,-.071,-.214],[d*.253,-.019,.13]],
-          [[d*(.341+.082*stretch),-.133,-.215-.124*stretch],[x*.908,v+.062,z-.037]],
+          [[d*.271,-.071,-.214],[d*(.276+(amber?.089:0)),-.052+beat*.309,.043]],
+          [[d*(.341+.082*stretch),-.133,-.215-.124*stretch],[x*.968,(v-.087)*.5+beat*.126,z-.097]],
           [[x*.932,v+.012,z-.138],[x,v,z]]
         ],shade(c,1.17),amber?0xff8431:shade(c,.67),{axis:[0,1,0],vein:pads});
         if(!m.coarse)for(let i=0;i<3;i++){
@@ -70,23 +73,17 @@ export function frog(m,p) {
             [...at(.955,.236*i+.231,.005),.002,light]],4);
         }
       }
-      m.curve([[.181*d,.051,.037,.057,c],[d*.276,-.052,.015,.058,c],
-        [x*.968,(v-.087)*.5,z-.097,.044,light],[x,v,z,.028,c]],8);
-      m.group(x,v,z,0,()=>toes(m,0,0,0,d,pads,flying||dew||lemon),(.757+.243*reach)*(amber?1.318:lemon?1.11:1));
+      m.curve([[.181*d,.051,.037,.057,c],[d*(.276+(amber?.089:0)),-.052+beat*.309,.015,.058,c],
+        [x*.968,(v-.087)*.5+beat*.126,z-.097,.044,light],[x,v,z,.028,c]],8);
+      m.group(x,v,z,d*(glide?.419:.109),()=>toes(m,0,0,0,d,pads,glide||dew||lemon),(.757+.243*reach)*(amber?1.408:lemon||dew?1.256:1),lift?-1.226:lemon?-.671:0);
     }
-    const lip=headH-.019+(lemon?.049:0);
-    m.ellipsoid(0,lip,.366,.104,.034+.036*hit,.023,dark,10,6);
-    m.ellipsoid(0,lip-.021,.381,.073,.026,.014,0xef6761,9,5);
-    if (hit>0) m.sweep([[0,.118,.366,.031,0xff8a87],[.061,.104,.391+.402*hit,.03,0xf46b7d],[.038,.118,.412+.652*hit,.02,0xff9486]],6);
-    if (moss) {
-      rosette(m,0,.248,-.128,.433,0x609d32,7,.223);
-      for(const d of sides) leaf(m,d*.041,.301,-.132,d*1.4,.189,0xaad238,1.201);
-    }
-    if (ember) for(let i=0;i<9;i++) {
-      const a=i*2.39;
-      m.frustum(Math.cos(a)*.208,.223-i*.014,-.159+Math.sin(a)*.091,.117,.019,.219,ember?i%2?gold:0xe94a36:i%2?0x7c432a:0xb57e46,6);
-    }
-  },1,(amber?.074:lemon?-.116:.047)+.08*hit);
+    const lip=headH-.019+(lemon||drain?.043:0);
+    const mouth=lemon?.333:drain?.344:stage==='ancient'?.397:.366;
+    m.ellipsoid(0,lip,mouth,.104,.034+.036*hit,.023,dark,10,6);
+    m.ellipsoid(0,lip-.021,mouth+.015,.073,.026,.014,0xef6761,9,5);
+    if (hit>0) m.sweep([[0,lip,mouth,.031,0xff8a87],[.061,lip-.014,.391+.402*hit,.03,0xf46b7d],[.038,lip,.412+.652*hit,.02,0xff9486]],6);
+  },1,(amber?.114:lemon?-.251:dew?-.091:drain?-.127:.047)+.08*hit,
+  glide&&habitat?.144:lemon?.16:0);
 }
 
 export function terrapin(m,p) {

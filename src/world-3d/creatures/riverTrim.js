@@ -1,6 +1,7 @@
-import { contour,marking,rosette } from './contour.js';
+import { contour,marking,rosette,plate } from './contour.js';
 import { bead} from '../../preview-3d/models/figure.js';
-import { blossom, leaf } from '../field/details.js';
+import {vaneTip} from './vanes.js';
+import { blossom } from '../field/details.js';
 import { dark, gold, pearl, shade, sides } from './shapes.js';
 
 export function shellTiles(m,p,cap,rim) {
@@ -47,24 +48,73 @@ export function shellTiles(m,p,cap,rim) {
   }
 }
 
-export function frogCloak(m,p,c) {
-  const {key,art}=p;
-  const moss=key==='moss_cape_frog',pine=key==='pinepool_toad';
-  const glider=key==='malayan_flying_frog';
-  if(moss||pine)for(let j=0;j<9;j++){
-    const a=j*.681;
-    m.group(0,.284,-.144,a,()=>{
-      m.curve([[0,0,0,.062,shade(c,.824)],[0,.047,.151,.098,c],
-        [0,.024,.255,.076,shade(c,1.27)],[0,-.126,.327,.008]],7);
-      if(moss) leaf(m,0,.042,.208,0,.142,0xc1df3f,.31);
+// Keep each shingle seated on the moving back. Staggered rows leave
+// visible gaps between the overlapping needles, scales and fronds.
+export function frogCloak(m,p,c,back) {
+  const {key}=p,{stage,habitat}=p.form||{};
+  const moss=key==='moss_cape_frog',pine=key==='pinepool_toad',bull=key==='bullfrog';
+  const glider=key==='malayan_flying_frog',ember=key==='cauldron_toad',drain=key==='drainpipe_croaker';
+  if(moss||pine)for(const d of sides){
+    for(let j=0;j<4;j++){
+      const z=.024-.089*j;
+      for(let i=0;i<(m.coarse?2:3);i++){
+        const u=(.216+.457*i+.131*(j%2))*d;
+        const [x,y]=back(z,u),a=i*.52;
+        const h=.196-.072*a+.018*Math.sin(3*p.t+j+i);
+        const tip=[x+d*(.104+.075*a),y+(moss?-.051:h*.337)-a*.118,z-(moss?.224:.177)];
+        const k=moss?(i%2?0x70a225:0x9bb93c):shade(c,1.248-.161*(j%2));
+        if(pine)plate(m,back,z,u,.077,.449,c,.051);
+        vaneTip(m,[x*.874,y-.028,z],[x+d*.106,y+h*.64,z-.087],tip,
+          [.098,.011*d,.023*d],k,shade(c,.681),[d*a,1-a,0]);
+        if(moss&&!m.coarse)m.curve([[x,y,z,.011,0x85ac21],
+          [x+.102*d,y+h*.731,z-.086,.007,0xc8de4d],[...tip,.001,0xbccc42]],5);
+      }
+    }
+    if(moss){
+      const x=d*.106;
+      m.curve([[x,.192,-.106,.014,c],[x*1.31,.334,-.142,.011,0x72a412],
+        [x*2.12,.474,-.083,.004,0xaec533]],6);
+      for(let i=0;i<5;i++){
+        const r=i/5,s=i%2?-1:1,a=x*1.35+.079*d*r,y=.327+.143*r,z=-.14+.055*r;
+        vaneTip(m,[a,y,z],[a+.047*d*s,y+.047,z-.022],
+          [a+d*s*(.121-.074*r),y+.074,z-.066],[.009,.031,.016],
+          i%2?0xa7c739:0x8ab417,0x3c600c);
+      }
+    }
+  }
+  if(ember){
+    // A lip of cooled rock with short volcanic vents and a molten centre.
+    m.group(0,.133,-.154,0,()=>{
+      m.lathe([[-.088,.186,.192,c],[.053,.246,.209,0x552328],
+        [.137,.199,.167,0x722729],[.178,.231,.181,0x392330],
+        [.193,.152,.127,0x542229],[.158,.137,.118,0xfe5d16],
+        [.176,0,0,gold]],13,true,true);
+      for(let i=0;i<6;i++){
+        const a=i*1.0472,x=Math.cos(a)*.177,z=Math.sin(a)*.151;
+        m.sweep([[x,.081,z,.063,0x492130],[x*1.142,.174,z*1.051,.051,c],
+          [x*1.161,.224+(i%2)*.054,z*1.181,.006,0xffab21]],6,true);
+      }
     });
   }
-  if(!m.coarse)for(const d of sides)for(let i=0;i<5;i++){
-    const h=.087-.038*i;
-    const x=(.254+.012*i)*d;
-    const z=.033-i*.06;
-    bead(m,x,h,z,.031,shade(c,.721));
-    bead(m,x+d*.008,h+.009,z,.024,glider?art==='wildform_malayan_flying_frog'?0xff7893:gold:shade(c,1.54));
+  for(const d of sides){
+    if(bull&&stage){
+      const old=stage==='ancient',w=habitat?.143:.093;
+      for(let i=0;i<(old?5:3);i++){
+        const z=.047-i*.077,[x,y]=back(z,d*(old?.84:.527));
+        const h=(old?.147:.099)*(1-.107*i);
+        m.curve([[x,y-.04,z,w*.64,c],[x+d*w*.411,y+h*.449,z-.033,w*.471,shade(c,1.195)],
+          [x+d*w,y+h,z-.103,.004,0xf6d986]],7);
+      }
+    }
+    if(drain||bull&&habitat){
+      const r=(drain?.079:.094)+.012*Math.cos(p.t*5);
+      m.ellipsoid(d*.241,.029,.161,r,r*.852,r*.838,drain?0xffce4c:0xe3d477,10,6);
+    }
+    if(!m.coarse)for(let i=0;i<5;i++){
+      const [x,y,z]=back(.046-i*.059,1.298*d);
+      bead(m,x,y,z,.029,shade(c,.721));
+      bead(m,x+d*.008,y+.011,z,.023,glider?habitat?0xff7893:gold:shade(c,1.54));
+    }
   }
 }
 
