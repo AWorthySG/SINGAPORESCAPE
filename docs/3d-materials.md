@@ -159,3 +159,22 @@ Contact time belongs to the simulation. In the local swing, the point of
 release is 0.53. Keep the feet under the load, move the body before the
 hand, then allow the equipment to settle. Place a projectile socket in
 the same transform as the moving muzzle, arrow or implement.
+
+### Fitting a character
+
+Use the game camera height as well as a close portrait when shaping a
+costume. At game scale, check the silhouette against the background, the
+open space around the hands and the band of light between headwear and
+the eyes. At portrait scale, follow the edge around a cuff, the back of
+a collar, the underside of a brim and the lining of a cape. Model the
+thickness where the player can see both sides.
+
+A crease needs a reason. Gather cloth at a tie or a seam, pull it taut
+across the load and let the free edge fall. Keep tight dark accents at
+the overlap, fading into the material around it. Soft bounced colour
+under the brim and under the chin lets the face stay legible. Preserve
+the closed smile even when the gaze follows a target.
+
+Compare an outfit at rest, at full reach and from the back with the
+same light and focal length. Show bare hands as well as gloves. A prop
+needs to meet the palm at every grip, including when it changes hands.
