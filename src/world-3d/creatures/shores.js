@@ -3,13 +3,12 @@ import {iris} from './shapes.js';
 import {blade,whorl,trap} from './foliage.js';
 import {contour,plate,marking,rosette as fleck} from './contour.js';
 import {vane,vaneTip} from './vanes.js';
-import { rig, eye, pearl, badge, bead, eyes, loop, shade, spike, sides, blossom,
+import { rig, pearl, bead, eyes, loop, shade, spike, sides,
   dark, gold, brass, ice, cream, pink, moss, red } from '../bosses/forms.js';
 import { terrapin, frog, gecko } from './river.js';
 import { shellback } from './littoral.js';
 import { ray } from './reef.js';
-import {primary,talons} from './primaries.js';
-import {quill} from './plumage.js';
+import {jets} from '../forms/straitsFlight.js';
 import { moth } from './insects.js';
 
 function harbour(m,p) {
@@ -145,77 +144,6 @@ function riverFish(m,p) {
       }
     }else sail(m,p,skin,skip);
   },1,-.124*prep+.17*drive);
-}
-function jets(m,p) {
-  const {key,c,k,t,drive,prep,accent}=p;
-  const lory=key==='id_bintan_lory',myna=key==='my_porcelain_myna';
-  const y=.656+.079*Math.sin(t*6)+.113*prep-.196*drive;
-  m.group(0,y,.252*drive,0,()=>{
-    const neck=myna?cream:lory?0xffd52b:0x5cd9f9;
-    const sway=t*(lory?13.87:myna?10.42:11.7)+.59*drive;
-    const length=lory?.55:myna?.392:.506;
-    for(let j=-2;j<=2;j++){
-      quill(m,j*.024,-.03+.014*Math.abs(j),-.125,.067,length-.025*j*j,
-        -.156+.049*Math.sin(sway-.74),.094*j,lory?c:myna?0x41446b:k,myna?cream:lory?red:ice,j*.14);
-    }
-    contour(m,[[-.309,0,0,0],[-.173,.126,-.089,.107,.08],
-      [-.043,.179,-.157,.141],[.079,.196,-.18,.176,-.052],
-      [.139,.182,-.173,.189,-.062],[.204,.144,-.14,.176],
-      [.256,.083,-.041,.129],[.273,0,.032,.032]],lory?c:myna?c:accent,
-      {belly:myna?cream:accent,n:16,back:c});
-    for(const d of sides){
-      const count=m.coarse?5:myna?7:lory?8:9;
-      m.group(.121*d,.068,.021,0,()=>{
-        m.curve([[0,0,.008,.078,c],[.124*d,.059,.067,.064,k],[.237*d,.093,.064,.053,k],
-          [.338*d,.121,.071,.008,myna?cream:k]],9);
-        for(let j=0;j<count;j++){
-          const edge=lory?0x87d834:myna?0xefe9ff:0x29439c;
-          primary(m,d,sway,myna?.603:lory?.641:.691,edge,k,myna?cream:shade(k,1.36),j/(count-1),myna?0x4059a7:lory?null:cream);
-        }
-        for(let i=0;i<6;i++){
-          const u=i*.062;
-          vaneTip(m,[.059*d,.061,.03-u*.356],[d*(.188-.11*u),.125,.091-.961*u],
-            [d*(.348-.316*u),.119,.1-1.352*u],[d*.018,0,.048],
-            myna?0x405aca:lory?0x89d43a:0x19b4f2,shade(k,.821),[0,1,0]);
-        }
-        if(myna)m.group(.262*d,.154,-.019,0,()=>blossom(m,0,0,0,.083,cream,0x3652d8));
-      },1,.128,d*(.584+.548*Math.sin(sway)));
-      talons(m,d,-.024,-.234,.031+.069*drive,lory?0x73453d:gold,true);
-      for(let i=0;i<3;i++){
-        const u=i*.039;
-        vaneTip(m,[d*.126,.029-u,.214],[d*.175,-.049-u,.124],[d*.197,-.056-1.31*u,-.069],
-          [d*.01,.039,.006],myna?cream:lory?0xf13f26:0x1dced2,shade(c,.91),[d,0,0]);
-      }
-    }
-    if(!myna&&!lory) {
-      loop(m,0,-.248,.104,.108,.048,.015,red,14);
-      badge(m,0,-.338,.128,.094,gold,9);
-      bead(m,0,-.338,.144,.033,red);
-    }
-    m.group(0,.146,.149,.107*Math.sin(t*5.31),()=>{
-      const mask=lory?0x3539a0:myna?gold:0x1d2851,bill=lory?0xf49716:myna?gold:0xd33922;
-      const skin=contour(m,[[-.21,0,.018,.018],[-.146,.12,-.086,.122],
-        [-.047,.187,-.115,.177],[.018,.194,-.141,.166],[.094,.169,-.14,.137,-.094],
-        [.166,.112,-.096,.093],[.198,.039,-.063,.026],[.206,0,-.022,-.022]],c,
-        {belly:myna?c:lory?accent:neck,n:17});
-      for(const d of sides){
-        marking(m,skin,[[.158,d*1.533,.021],[.109,d*1.716,.067],
-          [.023,d*1.923,.048],[-.061,d*2.062,.003]],mask);
-        eye(m,d*.111,.019,.15,.047,true,myna?0xed971b:0x88b9f5);
-        vaneTip(m,[.042*d,.038,.183],[d*.123,.08,.146],[d*.211,.132,-.107],
-          [.017*d,.031,-.012],c,shade(c,.72));
-      }
-      contour(m,[[.132,0,-.021,-.021],[.177,.081,-.054,.016],[.211,.073,-.054,.017],
-        [.261,.039,-.063,-.004],[.294,.02,lory?-.102:-.052,-.026],
-        [lory?.307:myna?.354:.328,0,lory?-.131:-.049,lory?-.131:-.049]],bill,{n:12,belly:brass});
-      m.group(0,-.055,.164,0,()=>{
-        contour(m,[[-.022,0,0,0],[0,.06,-.059,.014],[.055,.064,-.051,.004],
-          [.098,.032,-.033,.004],[lory?.12:.142,0,.006,.006]],bill,{back:0x722348,belly:shade(bill,.77),n:10});
-      },1,.136+.49*drive);
-      for(let i=-2;i<=2;i++)quill(m,i*.039,.132,.019,.045,.287-.028*Math.abs(i),.063-.016*i*i,.044*i,
-        c,myna?gold:lory?0xff5846:0x2a66d4,-.153*i);
-    });
-  },1,-.32*prep+.29*drive);
 }
 function maw(m,p) {
   const {c,k,drive,beat,t,prep}=p;
