@@ -129,7 +129,9 @@ export function bird(m,p){
   const tip=horn?pearl:dawn?0xffc537:0x2bcfdb;
   const belly=horn?pearl:dawn?0xffeda7:0xf39324;
   const phase=(horn?8.13:13.74)*p.t+b[7]+(habitat?1.57:0);
-  const h=.586+.058*Math.sin(phase-.548)-.122*p.hit;
+  // Flare out of the dive before the long casque touches the surface.
+  const flare=stage==='feral'||stage==='dire';
+  const h=.586+.058*Math.sin(phase-.548)-(flare?.028:.122)*p.hit;
   const lift=habitat?-.174:0;
   const bank=(habitat?-.175:.091)+.033*Math.sin(p.t*3);
   m.group(0,h,.146*p.hit,0,()=>{
@@ -150,6 +152,6 @@ export function bird(m,p){
     const z=(horn?.243:.209)+.126*p.hit;
     m.curve([[0,.031,.136,.12,c],[0,.047,.19,.147,c],[0,y,z,.089,pearl]],12);
     m.group(0,y,z,(habitat?-b[5]:b[5])*(1-p.hit),()=>head(m,p,b,c,tip,horn,dawn),
-      stage==='young'?1.071:1,b[6]+.212*p.hit);
-  },1,.141*p.hit+.181*b[6],bank);
+      stage==='young'?1.071:1,b[6]+(flare?.093:.212)*p.hit);
+  },1,(flare?.028:.141)*p.hit+.181*b[6],bank);
 }

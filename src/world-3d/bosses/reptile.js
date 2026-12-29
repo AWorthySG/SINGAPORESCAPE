@@ -141,7 +141,7 @@ export function monitor(m,p){
     sculpture(m,(p.form?.id??p.key)+'/head/'+p.c,q=>mask(q,p,white));
     joint(m,p,1,0,-.043,white?.391:.271,.104,broken=>{
       const fork=white?0:.127+.083*Math.sin(9*p.t)+.264*p.drive;
-      lowerJaw(m,white?'crocodile':'monitor',p.c,white?cream:flax,p.drive,{fork,broken});
+      lowerJaw(m,white?'crocodile':'monitor',p.c,white?cream:flax,p.drive,{fork,broken,levelTongue:!white});
     });
-  },white?1.284:1.347,pitch-.134*p.prep+.077*p.drive);
+  },white?1.284:1.347,pitch-.134*p.prep+(white?.077:-.029)*p.drive);
 }

@@ -19,7 +19,7 @@ import {leaf,rosette} from '../field/details.js';
 
 const wine=0x982734,red=0xdd3941,brass=0xc4782d,leather=0x73402d,cloth=0xa9602d;
 const ink=0x2b2038,bone=0xffe4b6,silver=0xb8cfe4,steel=0x5c7291;
-function weapon(m,key,hit){
+function weapon(m,key,hit,scale){
   if(key==='outlaw'){
     m.rod(0,-.096,-.037,0,.11,.032,.039,leather,8);
     m.rod(0,.069,-.117,0,.078,.34,.048,ink,8);
@@ -33,7 +33,9 @@ function weapon(m,key,hit){
   }
   const spear=key==='goblin',fork=key==='imp',tall=spear||fork;
   const length=tall?.478:.354;
-  m.rod(0,tall?-.373:-.131,0,0,tall?.336:.137,0,.031,fork?wine:leather,8);
+  // Grip a longer fork closer to the butt so that the prongs extend
+  // past the claws without the heel cutting through the path.
+  m.rod(0,fork?-.309/scale:tall?-.373:-.131,0,0,tall?.336:.137,0,.031,fork?wine:leather,8);
   if(fork) {
     m.curve([[-.148,.466,0,.023,wine],[-.12,.293,0,.023,red],[0,.274,0,.033,red],
       [.125,.301,0,.022,red],[.148,.466,0,.023,wine]],8);
@@ -275,7 +277,8 @@ export function brute(m,p){
       if(hold)m.group(hand[0],hand[1],hand[2]+.064,0,()=>buckler(m,p,skel),(.434+.566*(p.form?.fan??1))*(guard?1.167:1));
       if(leading){
         const angle=outlaw?-.013-.278*draw-(field?([.453,.178,.831,.525,.292,.157][p.form.rank]??.3)*ready:0):imp?.151+draw*1.334-prep*.598:guard?.114+draw*1.457-prep*.563:.386+draw*1.313-prep*.771;
-        m.group(...hand,.157,()=>{weapon(m,key,hit);fittings(m,p);},.431+.569*(p.form?.reach??1),angle+(gripPose?.pitch??0)*ready,
+        const size=.431+.569*(p.form?.reach??1);
+        m.group(...hand,.157,()=>{weapon(m,key,hit,size);fittings(m,p);},size,angle+(gripPose?.pitch??0)*ready,
           (outlaw?0:gripPose?.roll??(guard?.137:.27))*(1-draw));
       }
     }

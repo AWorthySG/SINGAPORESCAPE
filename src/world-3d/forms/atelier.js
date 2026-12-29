@@ -60,7 +60,10 @@ function profile(m){
 function brush(m,p,y){
   const {hit,prep,t,step}=p;
   const x=.033+.136*hit+.061*prep,z=.413+.263*hit;
-  const angle=.799-.247*prep+.993*hit+.044*Math.sin(3*t);
+  // Lift both hands about the same shaft as the knees flex. Keep the
+  // tip of the loaded brush just brushing the ground at full crouch.
+  const tilt=.799-.247*prep+.993*hit+.044*Math.sin(3*t);
+  const angle=Math.max(tilt,Math.acos(Math.min(1,(y-.075)/.543)));
   const axis=[-Math.sin(angle),-Math.cos(angle),.141+.681*hit];
   const at=s=>[x+s*axis[0],y-.043+s*axis[1],z+s*axis[2]];
   for(const d of sides){
