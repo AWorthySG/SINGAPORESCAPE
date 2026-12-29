@@ -74,6 +74,13 @@ export function growth(id,def,rig){
     depth.push(blend(1,i));
     if(i<4)lengths.push(blend(2,i));
   }
+  if(id==='wildform_elder_hantu_kum_kum'){
+    // The lantern hangs well outside the shawl. A taper through it
+    // would shear its straight brass ribs when the cane swings.
+    width.fill(1.014,1);
+    depth.fill(1.023,1);
+    lengths.fill(1.022,1);
+  }
   if(flat&&stage==='young'){
     width[0]=.79;width[3]+=.051;
     depth[3]+=.147;depth[4]+=.128;

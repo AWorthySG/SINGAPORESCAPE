@@ -59,16 +59,17 @@ export function owlWings(m,p,h,c,edge,f){
   const [yaw,pitch,len,spread,count]=shapes[p.key];
   const lift=p.hit*.863+(p.windup?.377:0);
   const breath=.039*Math.sin(p.t*4.371);
-  const flare=p.key==='spotted_wood_owl'&&f.profile===4?.551*(1-p.hit):0;
-  const sweep=Math.max(.04,yaw-f.raise*.918-lift-flare);
-  const high=pitch+breath+lift*.726+f.raise*.52+flare*.947;
+  const spreadHigh=p.key==='spotted_wood_owl'&&p.form?.habitat&&p.form.stage==='elder';
+  const flare=spreadHigh?.983+.061*Math.cos(p.t*4)-.812*p.hit:0;
+  const sweep=spreadHigh?.572+.419*p.hit:Math.max(.04,yaw-f.raise*.918-lift);
+  const high=spreadHigh?.71*flare+breath:pitch+breath+lift*.726+f.raise*.52;
   for(const d of sides){
     const hinge=.166*f.w;
-    m.group(hinge*d,h+.071,.091,sweep*d,()=>{
+    m.group(hinge*d,h+.071,spreadHigh?-.099:.091,sweep*d,()=>{
       m.ellipsoid(.059*d,-.007,-.023,.125,.096,.071,c,9,6);
       for(let j=0;j<3;j++)lock(m,.056*d,.028-.041*j,.028,
         d*(.168-.01*j),-.006*j,.044,.034,c,j%2?c:shade(c,1.239));
-      const length=len*(.709+.291*f.wing);
+      const length=len*(.709+.291*f.wing)*(spreadHigh?1.306:1);
       const key='owl/wing/'+(p.form?.id||p.key)+'/'+d;
       rigid(m,key,q=>fan(q,d,p.key,c,edge,length,spread*f.fan,count),m.coarse);
     },1,-.029,high*d);
@@ -102,6 +103,16 @@ export function earFans(m,p,f,c){
         [d*.226,.123,.021,.018,paddy],[d*.212,.092,.03,.004,jade]],7);
     }
   }else if(key==='spotted_wood_owl'&&f.profile){
+    if(p.form?.habitat&&p.form.stage==='elder'){
+      // Swept ear coverts have a pale inner barb and two dark tips.
+      for(const d of sides)for(let j=0;j<3;j++){
+        const x=d*(.093+j*.036),h=.163-j*.027;
+        const feather=vaneTip(m,[x*.876,h-.038,.037],[x+.067*d,h+.079,.022],
+          [x+d*(.142+.024*j),h+.213-.04*j,-.082],[.063,.011,-.007],c,twine);
+        m.sweep([[...feather(.05,.5,.004),.007,paddy],[...feather(.483,.49,.007),.017,pearl],
+          [...feather(.813,.49,.004),.002,paddy]],5);
+      }
+    }
     // Different broods have a smooth brow or a longer spotted hood.
     for(const d of sides)for(let i=0;i<f.profile+2;i++){
       const a=.334+.713*i/(f.profile+1);

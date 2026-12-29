@@ -1,3 +1,5 @@
+import {undyed} from '../paint/palette.js';
+import {surface,finish,illuminated} from '../../preview-3d/surfaces.js';
 import {sheet} from '../../preview-3d/modelling.js';
 import {vane} from '../creatures/vanes.js';
 import {mantle,robe} from '../creatures/drapery.js';
@@ -88,7 +90,32 @@ export function pocong(m,p){
   },1,.14+.238*p.hit,.142*wind+(habitat?-.198:rank===1?-.213:rank===3?.142:0)*(1-p.hit));
 }
 
+function lanternCane(m,p){
+  const h=.611+.037*Math.cos(p.t*3.77)-.067*p.hit;
+  m.curve([[0,-.365+.089*p.hit,0,.019,wood],[0,-.139,0,.025,wood],[0,0,0,.029,wood],
+    [.056,.191,0,.023,wood],[.034,h-.193,.017,.031,wood],[.087,h-.014,.011,.023,wood],
+    [.178,h+.066,0,.024,wood],[.269,h+.024,.014,.019,wood],[.271,h-.066,0,.012,gold]],9);
+  undyed(m,()=>m.group(.271,h-.066,0,0,()=>{
+    loop(m,0,-.026,0,.019,.031,.008,gold,8);
+    surface(m,illuminated.lamp,()=>m.lathe([[-.299,.061,.056,plum],
+      [-.251,.117,.116,0xff6c36],[-.184,.132,.126,0xffdc60],[-.117,.119,.114,0xff6a2e],
+      [-.069,.057,.059,0xbd2442]],13,true,true));
+    surface(m,finish.bronze,()=>{
+      m.frustum(0,-.063,0,.102,.053,.048,gold,10);
+      m.frustum(0,-.301,0,.061,.094,.034,gold,10);
+      for(let j=0;j<6;j++){
+        const x=Math.cos(j*1.047),z=Math.sin(j*1.047);
+        m.curve([[.069*x,-.074,.072*z,.008,plum],[.133*x,-.172,.128*z,.01,plum],
+          [.123*x,-.24,.12*z,.009,plum],[.063*x,-.306,.065*z,.008,plum]],6);
+      }
+    });
+    for(let j=-1;j<=1;j++)m.sweep([[0,-.311,0,.017,wood],[.022*j,-.36,.012,.023,plum],
+      [.034*j,-.45+.02*j,.024,.002,0xe53446]],6,true);
+  },1,.364*Math.sin(p.t*4)+.303*p.hit,-.189*p.step));
+}
+
 function bellCane(m,p,i){
+  if(i===4)return lanternCane(m,p);
   const n=i===2||i===4||i===3?2:1;
   const arch=[[0,-.39+.088*p.hit,-.027,.018,wood],[0,-.316+.036*p.hit,-.005,.023,wood],[.024,-.251,.019,.019,wood],
     [0,-.139,0,.021,wood],[0,-.012,0,.028,wood],[.034,.087,.015,.029,wood],

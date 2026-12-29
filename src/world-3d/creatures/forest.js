@@ -98,6 +98,7 @@ function quills(m,skin,p,c){
   const count=(m.coarse?5:8)+(stage==='ancient'?2:stage==='elder'?1:0);
   const rows=m.coarse?3:habitat?6:5;
   const old=stage==='elder',large=stage==='ancient';
+  const parted=large&&habitat&&p.key==='malayan_porcupine';
   surface(m,finish.horn,()=>{
     for(let i=0;i<count;i++)for(let j=-rows;j<=rows;j++){
       const v=i/(count-1),angle=(j+(i%2)*.463)*1.59/rows;
@@ -108,7 +109,14 @@ function quills(m,skin,p,c){
       const fan=large||habitat?.789:old?.369:.572;
       const dx=length*Math.sin(angle)*spread*fan,dy=length*Math.cos(angle)*spread;
       const dz=length*((old?-.547:large?-1.411:-1.122)+.22*v+(habitat?.281*Math.cos(angle*2.811):0));
-      const stem=(t,r,hue)=>[x+t*dx,y+t*dy*(1.18-.263*t),z+t*dz,r,hue];
+      // Two rows of flexible guard quills arch over the harder spines.
+      // The lower ranks flatten away from the muzzle into a side fan.
+      const high=parted&&Math.abs(angle)<.483;
+      const crest=high?.277+.182*v:0;
+      const curl=parted?.223*Math.sin(angle*2.086):0;
+      const stem=(t,r,hue)=>[x+t*dx*(parted?1.188:1)+curl*t*t,
+        y+t*dy*(1.18-.263*t)*(parted?.702:1)+crest*t*(1.476-.538*t),
+        z+t*dz+(high?.193*Math.sin(t*3.142)-.137*t:0),high?r*1.211:r,hue];
       const light=shade(pearl,(i+j)%2?.989:.794);
       m.sweep([stem(0,.022,c),stem(.221,.026,dark),stem(.363,.024,light),
         stem(.513,.022,light),stem(.574,.021,dark),stem(.798,.014,dark),

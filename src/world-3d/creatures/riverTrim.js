@@ -1,3 +1,4 @@
+import {undyed} from '../paint/palette.js';
 import { contour,marking,rosette,plate } from './contour.js';
 import { bead} from '../../preview-3d/models/figure.js';
 import {vaneTip} from './vanes.js';
@@ -172,7 +173,8 @@ export function hood(m,p,c,gilt){
   // lies behind the throat in the alert pose and folds back into the strike.
   m.group(0,0,-.143,0,()=>{
     const field=p.form?.habitat,rank=p.form?.stage;
-    const w=(gilt?.337:field?(rank==='elder'?.32:.369):.238)*(.116+.884*(p.form?.fan??1));
+    const royal=gilt&&field&&rank==='ancient';
+    const w=(royal?.411:gilt?.337:field?(rank==='elder'?.32:.369):.238)*(.116+.884*(p.form?.fan??1));
     const hood=contour(m,[[-.338,0,.071,.071],[-.283,w*.368,.013,.099],
       [-.226,w*.713,.006,.107],[-.158,w*.94,-.032,.099],
       [-.071,w,-.034,.063],[.009,w*.879,-.039,.059],
@@ -185,6 +187,28 @@ export function hood(m,p,c,gilt){
           [z,1.944*d,.017],[z+.027,1.497*d,.012],[z+.041,d*1.068,.002]],edge);
       }
       rosette(m,hood,-.073,d*.689,.053,.287,edge,dark);
+      if(royal)undyed(m,()=>{
+        // The paired gold fins pivot with the hood. The red stones are
+        // seated on both faces, including the back visible when chased.
+        for(let j=0;j<4;j++){
+          const u=.119+.054*j,h=.047-.042*j;
+          const x=.217+.117*j,k=.374-.059*j;
+          const blade=vaneTip(m,[d*u,.046,h],[d*(u+.061),.066,(k+h)*.57],
+            [d*x,-.016,k],[d*.078,.022,-.019*j],gold,0xa05215,[0,1,0]);
+          const [a,b,z]=blade(.5,.5,.005);
+          for(const face of sides){
+            m.ellipsoid(a,b+face*.014-.019,z,.04,.034,.055,0xad1631,8,5);
+            if(!m.coarse)bead(m,a-.009,b+.043*face-.019,z+.021,.012,pearl);
+          }
+        }
+        const h=hood(-.083,1.652*d).slice(0,3);
+        m.curve([[...h,.031,edge],[d*(w+.053),.073,-.174,.021,gold],
+          [d*(w-.041),.107,-.297,.017,edge],[d*.162,.081,-.289,.014,gold],
+          [d*.113,.076,-.224,.009,edge]],7);
+        const ax=d*(w+.04),az=-.213;
+        m.ellipsoid(ax,.101,az,.051,.034,.07,0xca2649,9,7);
+        bead(m,ax,.129,az+.029,.016,pearl);
+      });
       if(gilt)m.curve([[d*.213,-.117,0,.023,edge],[d*.277,.023,.023,.036,gold],
         [d*.216,.146,.111,.019,0xffd260],[d*.084,.186,.186,.001,edge]],8);
     }
