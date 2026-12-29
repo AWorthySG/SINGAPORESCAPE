@@ -1,5 +1,5 @@
 import {embers,talisman,sideburns} from '../forms/bajang.js';
-import {mane,clouds} from '../forms/felids.js';
+import {mane,clouds,constellation} from '../forms/felids.js';
 import {bearing,catTail} from './felines.js';
 import {guardHair} from '../forms/coat.js';
 import {contour,marking,rosette} from './contour.js';
@@ -78,11 +78,12 @@ function tail(m,p,y,c,trim,ink,fox){
 
 function insignia(m,p,skin,y){
   const {key,t}=p;
-  if(/onyx|mirror|nebula/.test(key))for(const d of sides)for(let i=0;i<4;i++){
+  if(key==='onyx_stalker'||key==='nebula_sunda_cat')constellation(m,p,skin);
+  if(key==='mirror_fox')for(const d of sides)for(let i=0;i<4;i++){
     const z=-.328+i*.139,a=d*(.774+.206*Math.sin(i*3.2));
     const [x,u,v,nx,,nz]=skin(z,a,.006);
     m.group(x,u,v,Math.atan2(nx,nz),()=>{
-      badge(m,0,0,0,.028+.006*Math.sin(t*2+i),key==='onyx_stalker'?0xba7bff:0xcbf5ff);
+      badge(m,0,0,0,.028+.006*Math.sin(t*2+i),0xcbf5ff);
     },1,-.58);
   }
   if(/tabby|mouser/.test(key))m.group(0,y+.061,.281,0,()=>{

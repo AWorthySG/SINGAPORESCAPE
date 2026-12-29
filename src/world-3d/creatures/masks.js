@@ -4,6 +4,7 @@ import {pinna} from '../../preview-3d/models/pelage.js';
 import {bristle,finish,surface} from '../../preview-3d/surfaces.js';
 import {contour,marking,rosette} from './contour.js';
 import {iris,dark,pearl,shade,sides,lock} from './shapes.js';
+import {vaneTip} from './vanes.js';
 import {joint} from '../bosses/joints.js';
 import {badge,bead} from '../../preview-3d/models/figure.js';
 
@@ -121,6 +122,27 @@ function blaze(m,skull,hue){
     edge=[a,b];
   }
 }
+function sardine(m,p){
+  // The fish lies crosswise in the jaws. Model both faces, so that the
+  // gill, forked caudal fin and the eye still read on the far side.
+  m.group(0,-.117,.222,Math.PI/2,()=>{
+    const blue=0x367fab,light=0x8cdbff;
+    const flank=contour(m,[[-.164,0,0,0],[-.136,.013,-.012,.017],
+      [-.088,.023,-.032,.041],[.016,.039,-.054,.056],[.096,.034,-.04,.044],
+      [.138,.019,-.017,.024],[.156,0,.001,.001]],light,
+      {n:m.coarse?8:13,back:blue,belly:pearl,bib:-.313});
+    for(const d of sides){
+      vaneTip(m,[0,0,-.114],[0,.016*d,-.167],[0,.077*d,-.216],
+        [.007,.016*d,.037],blue,0x254686,[1,0,0]);
+      const [x,y,z]=flank(.108,1.282*d);
+      m.ellipsoid(x,y,z,.007,.013,.012,dark,8,4);
+      marking(m,flank,[[.076,.43*d,.001],[.058,1.54*d,.006],[.077,2.63*d,.001]],blue);
+      vaneTip(m,[.024*d,-.011,.048],[d*.064,-.044,.016],[d*.073,-.069,-.017],
+        [.004,.006,.023],blue,light);
+    }
+  },1,.107+.137*p.step,.038*p.hit);
+}
+
 export function predatorFace(m,p,c,trim,ink,{fox=false,boss=false,spots=false,stripes=false}={}){
   const {key}=p;
   const calm=fox||/cub|tabby|mouser|sunda|sundrop/.test(key);
@@ -160,7 +182,7 @@ export function predatorFace(m,p,c,trim,ink,{fox=false,boss=false,spots=false,st
     // Flattened, swept cheek locks break the outline under the ear.
     for(let i=0;i<(m.coarse?2:4);i++){
       const base=fox||i<2?trim:c;
-      const out=(fox?.098:.065)-.008*Math.abs(i-1);
+      const out=(fox?.098:key==='tiger_cub'?.122:key==='nightjar_lynx'?.14:key==='kelong_mouser'?.104:.065)-.008*Math.abs(i-1);
       lock(m,.13*d,-.079+.029*i,.061+.007*i,d*out,-.074+.015*i,-.077,
         .036,base,i===2&&stripes?ink:shade(base,1.135));
     }
@@ -182,9 +204,5 @@ export function predatorFace(m,p,c,trim,ink,{fox=false,boss=false,spots=false,st
   muzzle(m,p,c,trim,fox,boss,calm);
   if(key==='mirror_fox')badge(m,0,.115,.124,.048,0x73dbed);
   if(key==='tail_light_fox')bead(m,.004,.141,.079,.025,0xff5749);
-  if(key==='kelong_mouser'){
-    m.ellipsoid(0,-.114,.226,.133,.037,.031,0x4c9bcc,10,5);
-    m.tri([-.088,-.113,.228],[-.164,-.054,.226],[-.164,-.179,.226],0x2969a1);
-    bead(m,.092,-.107,.254,.009,dark);
-  }
+  if(key==='kelong_mouser')sardine(m,p);
 }

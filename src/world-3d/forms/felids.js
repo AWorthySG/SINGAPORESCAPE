@@ -37,6 +37,48 @@ const sweep={
   belly:[[.131,-.074,-.585],[.281,-.14,-.617],[.486,-.131,-.485],[.571,-.123,-.216],[.486,-.134,.03],[.354,-.105,.135],[.293,-.02,.221]],
   lift:[[.013,.112,-.587],[.084,.322,-.614],[.014,.509,-.541],[.099,.583,-.489],[.341,.639,-.451],[.483,.608,-.379],[.526,.505,-.319]],
 };
+// Offsets from the sacrum at the base of the tail. These arcs remain
+// distinct at low detail, including the tight overhand hook of a Sunda
+// cat and the long, low counterbalance of a fishing cat.
+const tracks={
+  // path, basal radius, number of markings, body side
+  black_panther:[[[.097,-.082,-.534],[.251,-.057,-.615],[.393,.043,-.571],[.452,.192,-.537],
+    [.433,.322,-.441],[.367,.431,-.384],[.251,.457,-.369],[.204,.399,-.35]],.077,0,1],
+  onyx_stalker:[[[.03,.039,-.554],[.021,.184,-.674],[.062,.335,-.691],[.146,.409,-.6],
+    [.247,.453,-.477],[.324,.44,-.331],[.362,.378,-.217],[.31,.297,-.189]],.058,0,1],
+  kelong_mouser:[[[.093,-.071,-.525],[.241,-.107,-.596],[.403,-.085,-.568],[.553,.041,-.481],
+    [.595,.213,-.329],[.557,.336,-.229],[.417,.381,-.217],[.35,.356,-.273]],.074,4,1],
+  nebula_sunda_cat:[[[.094,.079,-.556],[.213,.22,-.536],[.278,.352,-.449],[.266,.467,-.296],
+    [.187,.519,-.119],[.049,.526,-.029],[-.08,.478,-.056],[-.096,.389,-.111]],.103,5,1],
+  sundrop_leopard:[[[.083,-.104,-.568],[.229,-.145,-.691],[.342,-.104,-.639],[.447,.019,-.523],
+    [.492,.197,-.438],[.46,.357,-.301],[.391,.42,-.229],[.336,.374,-.213]],.085,6,1],
+  tiger_cub:[[[.077,-.054,-.553],[.213,.002,-.637],[.289,.149,-.601],[.248,.301,-.571],
+    [.298,.432,-.553],[.405,.482,-.51],[.51,.472,-.459],[.551,.401,-.38]],.077,4,1],
+  void_deck_tabby:[[[.119,.024,-.526],[.18,.162,-.563],[.169,.296,-.499],[.227,.368,-.361],
+    [.318,.404,-.19],[.312,.467,-.039],[.241,.487,-.012],[.179,.456,-.081]],.081,5,-1],
+};
+function switchback(m,p,y,c,k,ink,track){
+  const [points,r,bands,side]=track;
+  const chain=[[0,y,-.385,r,c]];
+  const pale=p.key==='tiger_cub'||p.key==='kelong_mouser';
+  // In flight the tail uncoils. Let the wave reach the tip after
+  // the shoulders have already dropped into the pounce.
+  for(let i=0;i<points.length;i++){
+    const [x,h,z]=points[i],u=(i+1)/points.length;
+    const t=p.t*3.71-2.41*u+p.step;
+    const a=x*side+.061*u*Math.sin(t);
+    const b=Math.max(.077,y+h+u*(.048*Math.cos(t)-.124*p.hit));
+    const e=z-.204*p.hit*u*u;
+    const [ax,by,ez]=chain.at(-1);
+    for(let j=1;j<=3;j++){
+      const f=j/3,q=(i+f)/points.length,cap=i===7&&j>1;
+      const radius=r*(1-.328*q+.171*q**6)*(cap?j===3?.133:.777:1);
+      const colour=pale&&q>.843?k:bands&&Math.floor(q*bands*2)%2===1?ink:c;
+      chain.push([ax+(a-ax)*f,by+(b-by)*f,ez+(e-ez)*f,radius,colour]);
+    }
+  }
+  smoothChain(m,chain);
+}
 const carriage={
   clouded_leopard:['elder','ancient','base','plume','belly'],
   tiger_cub:['lift','low','bow','base','ancient'],
@@ -45,6 +87,11 @@ const carriage={
 };
 export function balance(m,p,y,c,trim,ink){
   const {stage,habitat,id,stock}=p.form||{};
+  const track=tracks[id||p.key];
+  if(track){
+    switchback(m,p,y,c,trim,ink,track);
+    return true;
+  }
   if(!stances[id])return false;
   const col=stage==='elder'?0:stage==='ancient'?1:-1;
   const points=sweep[carriage[stock][col+(habitat?3:0)]];
@@ -63,6 +110,10 @@ export function balance(m,p,y,c,trim,ink){
     const base=panther?c:j===6?trim:ink;
     chain.push([.5*(a+xx),.5*(b+yy),.5*(e+zz),r,base],[xx,yy,zz,j===6?.015:r,j===6?base:c]);
   }
+  smoothChain(m,chain);
+  return true;
+}
+function smoothChain(m,chain){
   // Smooth the centre line independently of both the coloured rings
   // and the final cap so the joints never kink at a band boundary.
   for(let pass=0;pass<4;pass++){
@@ -71,7 +122,6 @@ export function balance(m,p,y,c,trim,ink){
     for(let i=1;i<chain.length-1;i++)chain[i]=next[i];
   }
   m.curve(chain,m.coarse?7:11);
-  return true;
 }
 
 export function mane(m,p,c,k,ink){
@@ -93,6 +143,26 @@ export function mane(m,p,c,k,ink){
     if(habitat&&!plum){
       m.curve([[d*.088,-.052,.167,.019,k],[d*.087,-.109,.191,.016,pearl],
         [d*.081,old?-.193:-.153,.173,.002,pearl]],7);
+    }
+  }
+}
+
+// Place the stars in the fur itself. Both arms of the flare follow
+// the flank normal through a wind-up, turn or landing.
+export function constellation(m,p,skin){
+  const onyx=p.key==='onyx_stalker';
+  for(const d of sides)for(let i=0;i<4;i++){
+    const z=-.357+i*.174,a=d*[.839,1.238,.571,1.102][i];
+    const s=(i%2?.857:1.144)*(1+.093*Math.sin(p.t*3.4+i));
+    if(onyx)rosette(m,skin,z,a,.072*s,.406*s,0x422161,0x8f42ce);
+    if(!m.coarse||onyx){
+      const colour=onyx?0xdf98ff:0xffcdff;
+      for(let j=0;j<(m.coarse?1:2);j++){
+        const w=(j?.035:.077)*s,h=(j?.258:.484)*s;
+        const path=[[z,a-h,.001],[z-.004,a-h*.17,.012],[z,a,w],
+          [z+.004,a+h*.17,.012],[z,a+h,.001]];
+        marking(m,skin,path,j?0xffeefc:colour,.009+.0016*j);
+      }
     }
   }
 }

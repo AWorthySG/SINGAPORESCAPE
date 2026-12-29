@@ -6,14 +6,14 @@ import {balance,crouch} from '../forms/felids.js';
 const pose={
   // hip, shoulder, head, muzzle reach, front foot, rear foot, chest, paw, skull, yaw, pitch
   clouded_leopard:[-.024,-.057,.006,.018, .03, .056,1.13,1.11,1.08,.076,-.047],
-  sundrop_leopard:[-.226, .022,.147,-.065,-.033,.194,1.06,1.04,1.09,.204,-.25],
-  nightjar_lynx:  [.041, .004,.049, .012,.066, .016,1.04,1.14,1.06,.123,-.09],
-  black_panther:  [-.096,-.066,.006,-.022,.014,.073,1.05,1.11,1.045,.138,.012],
-  onyx_stalker:   [-.022,-.143,-.049,.074,.141,-.058,.968,1.07,.979,.038,-.043],
-  nebula_sunda_cat:[-.034,-.192,-.046,.052,.106,.052,.962,1.12,1.05,.21,.023],
-  kelong_mouser:  [-.165,-.172,-.049,.087,.174, .107,1.12,1.13,1.056,-.02,.008],
-  void_deck_tabby:[.056,-.212,-.052,.095,.207,.043,1.087,1.132,1.069,.158,-.161],
-  tiger_cub:      [-.037,.024,.071,.021,.046,.068,1.119,1.067,1.061,.091,-.174],
+  sundrop_leopard:[-.244,.035,.162,-.118,-.036,.236,1.062,1.091,1.21,.355,-.223],
+  nightjar_lynx:  [.037,.049,.033, .018,.087,-.029,1.132,1.247,1.121,.166,-.084,.108],
+  black_panther:  [-.215,-.044,.134,-.068,-.027,.188,1.122,1.19,1.21,.237,-.107],
+  onyx_stalker:   [.063,-.178,-.039,.107,.185,-.031,1.069,1.21,1.124,.142,.037],
+  nebula_sunda_cat:[-.007,-.209,-.078,.087,.179,.047,1.097,1.256,1.211,.09,.128],
+  kelong_mouser:  [-.178,-.207,-.038,.092,.21,.107,1.12,1.13,1.183,.261,-.083],
+  void_deck_tabby:[.048,-.222,-.011,.11,.221,.056,1.083,1.172,1.237,.187,-.224],
+  tiger_cub:      [-.088,-.011,.087,.079,.052,.156,1.16,1.233,1.122,.138,-.19,.167],
   mirror_fox:     [.012,.058,.047,.016,.045,-.062,.939,.96,1.031,.206,-.162],
   tail_light_fox: [-.04,-.184,-.07,.093,.137,-.012,1,.984,1.087,.047,.086],
   copperbrush_fox:[.027,-.037,.063,.059,.102,-.093,.929,1.035,1.056,.14,-.17],
@@ -35,20 +35,13 @@ export function bearing({form,key,hit,walk,t,windup}){
 const tails={
   // sweep across the back, length, rise, sag, tip curl, thickness
   clouded_leopard:[.86,.337,.381,.091,.156,1.214],
-  sundrop_leopard:[1.38,.329,.261,.106,.228,1.19],
-  tiger_cub:      [.985,.312,.481,.059,.136,1.17],
-  void_deck_tabby:[1.18,.224,.419,.025,.112,1.21],
-  kelong_mouser:  [.88,.343,.319,.103,.121,1.05],
-  nebula_sunda_cat:[.81,.347,.478,.074,.164,1.33],
-  onyx_stalker:   [.973,.371,.311,.123,.069,.926],
-  black_panther:  [1.142,.326,.323,.117,.167,1.093]
 };
 
 export function catTail(m,p,y,c,trim,ink){
   if(balance(m,p,y,c,trim,ink))return;
   const [curl,length,rise,sag,end,width]=tails[p.key]||tails.clouded_leopard;
   const pale=p.art==='wildform_nebula_sunda_cat'?0xfff2d6:c;
-  const banded=/cub|tabby|mouser|leopard|sunda/.test(p.key);
+  const banded=p.key==='clouded_leopard';
   const sway=Math.sin(2.81*p.t)+.413*p.step;
   const flick=.068*Math.cos(4.26*p.t);
   const rows=[];
