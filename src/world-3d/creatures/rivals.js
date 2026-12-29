@@ -1,3 +1,4 @@
+import {mossCover,cobble,boulderFist} from '../forms/pebbles.js';
 import {overburden} from '../forms/strata.js';
 import {uniform,helm,plumes} from '../forms/uniforms.js';
 import {fittings} from '../forms/hands.js';
@@ -148,26 +149,30 @@ function mossStone(m,p){
   for(const d of sides){
     const z=d*.156*step,b=.078+.096*Math.max(0,d*step);
     m.rod(d*.161,y,0,d*.183,b,z,.116,granite,8);
-    m.block(d*.183,b,z+.069,.241,.169,.255,clay,.049);
+    cobble(m,d*.183,b+.007,z+.048,.143,.101,.163,clay,d);
+    if(!m.coarse)for(let j=-1;j<=1;j++)cobble(m,d*.183+.071*j,b-.011,z+.161,.051,.056,.069,granite,j);
     const punch=d===-1?hit:0;
     const hand=[d*(.412-.112*punch),.239+.209*punch+.082*d*step,.18+.389*punch];
     m.sweep([[d*.251,y+.188,.015,.156,granite],[d*.409,y+.051,.057,.17,clay],[...hand,.111]],7);
-    m.block(...hand,.275,.232,.263,granite,.077);
-    for(let j=-1;j<2;j++)m.block(hand[0]+j*.08,hand[1]-.037,hand[2]+.099,.081,.141,.091,clay,.023);
+    boulderFist(m,d,hand,granite,clay,punch);
     crag(m,d*.353,y+.201,.039,.203,.179,.197,clay,.476*d);
     if(!m.coarse)for(let j=0;j<3;j++)crag(m,d*(.249+.076*j),y+.247,.176-.014*j,
       .056,.067,.053,granite,.302*j);
     m.ellipsoid(d*.342,y+.324,.052,.167,.069,.157,growth,9,5);
-    if(!m.coarse)rosette(m,d*.376,y+.38,.081,.086,growth,5,.79);
+    if(!m.coarse)mossCover(m,.357*d,y+.353,.053,d===1?.82:.657);
   }
   m.lathe([[y-.216,.17,.111,granite],[y-.138,.244,.192],[y+.109,.347,.249,clay],[y+.216,.211,.163],[y+.24,0,0]],8);
+  for(const d of sides){
+    cobble(m,d*.134,y+.071,.139,.163,.108,.112,granite,d);
+    crag(m,.106*d,y-.064,.121,.105,.089,.101,clay,-.471*d);
+  }
   m.group(0,y+.419+.015*Math.sin(4*t),.063+.157*hit,0,()=>{
     crag(m,0,0,-.017,.274,.207,.221,granite,.128);
     crag(m,0,-.131,.109,.224,.104,.151,clay,-.069);
-    m.box(0,-.104,.248,.231,.022,.022,dark);
+    m.curve([[-.132,-.119,.204,.008,dark],[-.051,-.092,.252,.016,dark],[.081,-.093,.252,.017,dark],[.148,-.121,.19,.006,dark]],6);
     for(const d of sides) {
       m.ellipsoid(d*.108,.014,.204,.071,.04,.037,0xffa833,8,5);
-      m.group(d*.124,.086,.197,0,()=>m.block(0,0,0,.223,.118,.131,clay,.029),1,0,d*.413);
+      m.group(d*.124,.086,.197,-d*.231,()=>crag(m,0,0,0,.127,.051,.073,clay,.167*d),1,0,d*.403);
     }
     m.ellipsoid(-.051,.19,0,.226,.073,.164,growth,9,5);
     rosette(m,.021,.214,0,.142,0x469347,5,.66);

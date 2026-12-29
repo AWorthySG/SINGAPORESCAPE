@@ -1,3 +1,4 @@
+import {cairn} from '../forms/pebbles.js';
 import {works,hammer} from './earthworks.js';
 import {syrup} from '../forms/sprouts.js';
 import {builder} from '../forms/strata.js';
@@ -150,15 +151,7 @@ export function golem(m,p) {
   const c=tower?0xf39943:deck?0xa54d28:fire?0x68423d:mud?0xb37241:brick?0xce5c37:salt?0x456581:p.c;
   const detail=fire?0xff6d28:tower?sand:deck?0x6a3933:pebble?0xb4b0a8:iron?gold:shade(c,1.277);
   const h=.471+.043*Math.abs(step)+.013*Math.sin(t*4)-.057*hit;
-  if(key==='summit_cairn') {
-    for (const d of sides) m.ellipsoid(.158*d,.079,.074*step*d,.126,.072,.121,c,7,5);
-    for(let i=0;i<4;i++) {
-      const r=.433-.104*i;
-      crag(m,-.023*i+.043*Math.cos(t*3+i),h*.64+.227*i-.018*i*i,hit*(.205+i*.033),r,.193-.036*i,r*.812,i%2?detail:c,-.097+.093*i);
-    }
-    mask(m,.138,h*.64+.039,.337+.205*hit,.064,false);
-    return;
-  }
+  if(key==='summit_cairn')return cairn(m,p,h,c,detail,mask);
   for(const d of sides) {
     const z=d*step*.114,y=.098+.088*Math.max(0,step*d);
     m.group(.175*d,y,z,d*.124,()=>{
