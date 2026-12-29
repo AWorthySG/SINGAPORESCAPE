@@ -158,6 +158,10 @@ export function renderQuestJournal(ui, panel) {
   const inOrder = jobs ? [] : lists[id].map((d) => ({ d, guide: game.questGuide(d.id) }));
   if (id === 'notStarted') inOrder.sort((a, b) => (a.guide.kind === 'none') - (b.guide.kind === 'none'));
   const main = id === 'active' && lists.active.find((d) => d.id === game.primaryQuestId);
+  if (main) {
+    const index = inOrder.findIndex(({ d }) => d === main);
+    if (index > 0) inOrder.unshift(...inOrder.splice(index, 1));
+  }
   const key = (action) => `<kbd>${esc(shortcutLabel(game.shortcutBindings, action))}</kbd>`;
   const shortcut = id === 'active' && lists.active.length ? `<p class="jp-quest-shortcut">
     ${key('J')} or ${key('Shift+Q')} · ${main ? `Next step for <b>${esc(main.name)}</b>` : game.autoQuestQueue.length && aq !== 'slayer' ? 'Next step for the first quest in your queue.' : 'Next available step. Set a main quest to choose.'}</p>` : '';
@@ -167,7 +171,7 @@ export function renderQuestJournal(ui, panel) {
     questCard(game, d, id, guide, openBriefs.has(d.id), game.autoQuest && d.id === aq));
   if (id === raid.state) {
     if (id === 'done') cards.push(raid.html);
-    else cards.unshift(raid.html);
+    else cards.splice(main ? 1 : 0, 0, raid.html);
   }
   const points = game.questPoints(), awards = game.achievements?.size || 0;
   // The summary banner: quests done (with a meter), quest points and awards.
@@ -191,8 +195,12 @@ export function renderQuestJournal(ui, panel) {
     <summary data-journal-focus="plan">Auto quest · ${game.autoQuest ? 'On' : 'Off'}<span>${game.autoQuestQueue.length ? game.autoQuestQueue.length + ' queued' : 'Plan a route'}</span></summary>
     ${autoQuestHTML(game, aq)}${queue}${shortcut}${previewHint}</details>`;
   const lead = id === 'notStarted' && !hasActive;
-  const parts = [lead ? advice : '', plan, `
-    <h3 class="journal-heading">${heading}</h3>`, ...(cards.length ? cards : [`<p class="journal-empty">${empty}</p>`]), `
+  const headingHTML = `<h3 class="journal-heading">${heading}</h3>`;
+  const rows = cards.length ? cards : [`<p class="journal-empty">${empty}</p>`];
+  // Keep the player’s own current objective above queue controls whenever
+  // they're playing manually. A running queue keeps its stop button first.
+  const pinned = id === 'active' && !game.autoQuest && cards.length;
+  const parts = [lead ? advice : '', ...(pinned ? [headingHTML, rows[0], plan, ...rows.slice(1)] : [plan, headingHTML, ...rows]), `
     <details class="journal-extras"${extrasOpen ? ' open' : ''}><summary data-journal-focus="activities"><span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-objective', '&#127919;', 28)}</span><span class="jp-row-label">Other goals and bounties</span>${game.worldEvents?.active ? ' <span class="q-chip active">Event live</span>' : ''}</summary>
     ${lead ? '' : advice}${pathJournalHTML(ui)}${activitiesHTML(game)}</details>`].map(pictures);
   const html = parts.join('');

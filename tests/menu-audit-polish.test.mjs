@@ -96,9 +96,13 @@ test('active quest cards are rendered once above the optional Journal details', 
   assert.match(html, /<details class="quest-row cross-card"><summary/);
   assert.match(html, /data-journal-view="active"[^>]*aria-pressed="true"/);
   assert.match(html, /data-main-quest="rq_kampong_glam"[^>]*aria-pressed="false"[^>]*>Set main/);
+  game.quests.bone_collector.state = 'active';
   game.setPrimaryQuest(target);
   game.shortcutBindings = { J: 'Shift+J' };
   UI.prototype.renderQuestPanel.call(ui);
+  const pinned = questPanel.innerHTML.indexOf('data-quest="rq_kampong_glam"');
+  assert.ok(pinned >= 0 && pinned < questPanel.innerHTML.indexOf('class="journal-plan"'));
+  assert.ok(pinned < questPanel.innerHTML.indexOf('data-quest="bone_collector"'));
   assert.match(questPanel.innerHTML, /data-main-quest="rq_kampong_glam"[^>]*aria-pressed="true"[^>]*>Main quest/);
   assert.match(questPanel.innerHTML, /<kbd>Shift\+J<\/kbd> or <kbd>Shift\+Q<\/kbd> · Next step for/);
   assert.doesNotMatch(html, /class="journal-art"/);
