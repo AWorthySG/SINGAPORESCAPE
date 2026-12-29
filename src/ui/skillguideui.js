@@ -1283,7 +1283,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
   if (!skill || itemId) stack.push({ view: 'resources', cat: 'all', search: '', shown: PAGE });
   if (itemId) stack.push({ view: 'item', id: itemId });
   const top = () => stack[stack.length - 1];
-  let listEl = null, opening = true;
+  let listEl = null, opening = true, countryTabs = [];
 
   const titleFor = (v) => (v.view === 'skill' ? `${skillName(v.skill)} guide` : v.view === 'item' ? iname(v.id) : 'Resources');
   const foldsFor = (skill) => ((ui._sgxFold ||= {})[skill] ||= {});
@@ -1293,7 +1293,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     listEl._cards = null;   // a redraw replaces any cards still waiting to be added
     if (v.view !== 'skill') { listEl.innerHTML = resourcesListHTML(game, v).html; return; }
     const list = skillListHTML(game, v.skill, v);
-    for (const button of listEl.parentElement.querySelectorAll('.sg-country-tabs [data-resource-country]')) {
+    for (const button of countryTabs) {
       button.querySelector('span').textContent = list.counts[button.dataset.resourceCountry] || 0;
     }
     if (!gradual || !addCardsGradually(list)) listEl.innerHTML = list.html;
@@ -1369,6 +1369,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     updateTitle();
     body.innerHTML = '';
     listEl = null;
+    countryTabs = [];
     if (v.view === 'skill') {
       if (ui.modal) ui.modal.syncLifeAuto = null;
       renderSkill(body, v);
@@ -1439,6 +1440,9 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const away = sources && v.country !== 'all' && v.country !== resourceCountry(game);
     if (sources && v.filter !== 'restore') {
       body.insertAdjacentHTML('beforeend', resourceCountryTabs(v.country, {}));
+      // The tabs stay mounted while a search redraws the cards. Keep their
+      // own references instead of walking the entire guide on each keystroke.
+      countryTabs = body.querySelectorAll?.('.sg-country-tabs [data-resource-country]') || [];
       if (away) {
         const via = game.world?.country && v.country !== 'Singapore' ? ' via Singapore' : '';
         const help = `You’re in ${resourceCountry(game)}. Travel to ${v.country}${via} to use these sources.`;
