@@ -74,6 +74,14 @@ export function palette(swatches,style) {
   list.set(style,lookup);
   return lookup;
 }
+// Regional dyes belong on the animal. Keep the original pigments on
+// water, fire and other materials that need to read the same in any lair.
+export function undyed(m,draw){
+  const previous=m.paint;
+  m.paint=null;
+  try{return draw();}
+  finally{m.paint=previous;}
+}
 export function painted(m,swatches,draw,style) {
   if(!swatches)return draw();
   const previous=m.paint;

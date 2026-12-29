@@ -1,4 +1,5 @@
 import {whiskers} from './maneForms.js';
+import {royalMane,dawnMane} from './crest.js';
 import {scroll} from './brush.js';
 import {rig, joint, sides, shade, dark, red, brass, gold, cream, gleam, ice, gem, loop, badge} from './forms.js';
 import {lionPaw} from './lionpaw.js';
@@ -198,13 +199,15 @@ function cheeks(m,sun,star){
 function head(m,p,sun,star){
   const open=p.drive*(p.spent?.236:1);
   joint(m,p,0,star?-.242:.267,.189,.047,.191,chip=>{
+    if(p.form?.lair)return sculpture(m,p.key+'/district/'+chip,q=>
+      (sun?dawnMane:royalMane)(q,chip));
     if(!chip&&!sun)for(const d of sides)for(let j=0;j<4;j++){
       const r=(star?.967:.62)-j*.024;
       scroll(m,d*.235,.227-.108*j,.049,d,r,star?lapis:poppy,star?0x739cf7:0xff8032,d*(.219-.219*j),d*.56);
     }
     sculpture(m,p.key+'/locks/'+chip,q=>mane(q,sun,star,chip));
   });
-  if(sun&&!p.arm){
+  if(sun&&!p.arm&&!p.form?.lair){
     m.group(0,.535+.024*p.beat,-.033,0,()=>{
       loop(m,0,0,0,.187,.187,.029,brass,22);
       loop(m,0,0,-.014,.186,.186,.025,gold,24);

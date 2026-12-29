@@ -2,7 +2,6 @@ import {vaneTip} from '../creatures/vanes.js';
 import {streamer} from '../creatures/vapours.js';
 import {blade} from '../creatures/foliage.js';
 import {sides,shade,cream,gold,brass,gleam,red,gem,loop,ice,teal} from './forms.js';
-import {fin} from './fins.js';
 
 // Territorial forms grow local features from the same animated sockets.
 // A ruff, fin or guard follows its owner's neck even mid-pounce.
@@ -11,13 +10,6 @@ export function whiskers(m,p){
   const {key,c,k,beat}=p;
   for(const d of sides){
     if(key==='merlion'){
-      const rays=[];
-      for(let j=0;j<=6;j++){
-        const a=.461*j-1.218;
-        rays.push([[d*.217,.124*Math.cos(a),-.021],
-          [d*(.394+.069*Math.cos(a)),.037+.296*Math.sin(a),-.141-.094*Math.cos(a)]]);
-      }
-      fin(m,rays,0x54afee,0x194e8f,.011,ice);
       for(let j=0;j<3;j++)m.curve([[.108*d,-.083,.251,.019,cream],
         [.226*d,-.169,.238,.039,ice],[.311*d,-.214+.069*j,.156,.031,0x2e83c1],
         [.461*d,-.247+.071*j+.06*beat,.032,.002,cream]],7);
@@ -47,18 +39,40 @@ export function whiskers(m,p){
         [.208*d,.304-.159*i,-.207,.027],[.261*d,.392-.211*i,-.298,.002]],
         i%2?k:0x7935a4,0xde98ff,beat+d*i);
     }else if(key==='nian_beast'){
+      // Folded festival streamers, drawn outwards in the rush.
+      const fly=p.drive*.174;
+      for(let i=0;i<2;i++){
+        const x=d*(.39+.116*i),h=.313-.109*i;
+        m.curve([[.117*d,.079,-.057,.032,brass],[x*.837,h,-.17,.019,gold],
+          [x,h+.151,-.237,.006,gold]],6);
+        vaneTip(m,[x*.81,h-.027,-.187],[x,h+.078,-.232],
+          [x+d*.183,h+.014+.061*beat,-.373-fly],[.017,.116,.063],i?red:gold,brass);
+        m.curve([[x,h+.074,-.24,.019,gold],[x+.12*d,h+.038,-.276,.011,gleam],
+          [x+.227*d,h-.018+.061*beat,-.469-fly,.003,red]],6);
+      }
       m.curve([[.138*d,.17,.048,.083,brass],[.231*d,.25,-.086,.068,red],
         [.311*d,.381,-.134,.057,gold],[.274*d,.453,-.046,.028,brass],[.195*d,.411,.023,.003,gleam]],9);
       for(let j=-1;j<=1;j++)m.curve([[.129*d,-.102,.214,.023,red],
         [.246*d,-.14,.276,.021,gold],[.39*d,-.122+.066*j,.197,.014,red],
         [.48*d,-.106+.134*j,.103+.097*beat,.002,gold]],7);
     }else if(key==='night_safari_tiger'){
+      if(!p.spent)for(let j=-1;j<=1;j++){
+        const x=.216*d,drift=.051*Math.sin(5.374*p.t+j);
+        m.curve([[.101*d,-.048,.152,.012,cream],[x,-.038+j*.033,.186,.012,gold],
+          [.308*d,-.05+j*.06,.158,.009,gleam],[.377*d,-.014+j*.098+drift,.074,.001,cream]],6);
+      }
       for(let j=0;j<4;j++)m.group(.144*d,.094-j*.053,-.043,d*(1.677+.283*j),()=>{
         blade(m,.244,.069,.376,j%2?0x6480cc:k,.061*d,false,0xa5c8f4);
       },1,.437-j*.316);
       m.curve([[.083*d,-.063,.218,.026,brass],[.089*d,-.139,.24,.019,cream],
         [.077*d,-.192,.236,.004,gleam]],7);
     }else if(key==='harimau_jadian'){
+      // Two sweeping ear brushes and the long guards of the canopy coat.
+      for(let i=0;i<2;i++){
+        m.curve([[d*.141,.123,-.02,.052,c],[d*.182,.214,-.073,.041,k],
+          [d*(.181+.057*i),.263+.028*i,-.114,.031,cream],
+          [d*(.168+.132*i),.399-.073*i+.017*p.beat,-.209,.001,k]],8);
+      }
       for(let j=0;j<4;j++){
         const x=(.169+j*.024)*d;
         vaneTip(m,[.169*d,.092,.083],[x,.084-j*.054,.147],

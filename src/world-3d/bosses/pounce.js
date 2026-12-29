@@ -100,6 +100,28 @@ function train(m,p,s,y){
   if(s.moon)return flukes(m,p,true);
   // The tail balances the shoulders during a rake. The leopard's
   // longer tail sinks behind the haunch before the tip rises.
+  if(s.shadow&&p.form?.lair){
+    // One root parts into a long balancing plume and a second, shorter
+    // counterweight. They trail the paw at different points in the stride.
+    for(const d of sides){
+      const h=(d<0?.81:.971)+d*.073*Math.sin(3*t+.61*d)-.132*drive;
+      const x=.589+d*wave-.094*prep;
+      const tip=[d*(x-.152),h-.017,-.525+.105*drive];
+      const path=[[0,y+.035,-.348,.078,c],[.052*d,y-.006,-.481,.072,c],
+        [.127*d,y-.061,-.628,.066,c],[.269*d,.284,-.759,.061,k],[d*.381,.315,-.781,.055,c]];
+      for(let i=0;i<8;i++){
+        const a=-1.24+.393*i,u=i/7;
+        path.push([d*(x-.094+.158*Math.cos(a)),.328+(h-.328)*(.481+.519*Math.sin(a)),
+          -.757+.149*u+.074*u*u+.08*u*drive,.056-.022*u,i<3?k:c]);
+      }
+      path.push([...tip,.017,accent]);
+      m.curve(path,9);
+      m.group(...tip,.71*d,()=>{
+        for(let j=-1;j<2;j++)plumeLock(m,.028*d*j,.017*j,0,d,.523*d-.83*j,.911+.032*j);
+      },1,.342,.215*beat*d);
+    }
+    return;
+  }
   if(s.hunter){
     const a=s.cloud?.128:s.shadow?.19:.248,q=s.shadow?.174:s.cloud?.108:.162;
     const b=s.shadow?.207:.046,bend=wave+.072*drive-.091*prep;
@@ -223,7 +245,19 @@ function neck(m,p,s,y){
       gem(m,0,.064,.014,.033,cream);
     },1,.214,-.474);
   }
-  if(s.jasper&&!p.spent){
+  if(s.jasper&&p.form?.lair&&!p.spent){
+    // A pierced stone prayer wheel takes the place of the round ball.
+    m.group(-.291,y-.032,.441+.122*drive,-.193,()=>{
+      loop(m,0,0,0,.201,.201,.044,brass,18);
+      loop(m,0,0,.043,.169,.169,.015,gleam,18);
+      for(let i=0;i<8;i++)m.group(0,0,0,0,()=>{
+        m.rod(0,.029,0,0,.185,0,.017,gold,6);
+        bead(m,0,.202,.044,.019,teal);
+      },1,0,i*.7854);
+      gem(m,0,0,.023,.093,teal);
+      gem(m,0,0,-.034,.076,teal);
+    },1,.234-.472*drive,.119*p.step+.469*drive);
+  }else if(s.jasper&&!p.spent){
     m.group(-.244,y-.048,.367+.087*drive,.161,()=>{
       m.ellipsoid(0,0,0,.166,.16,.162,0xf38d13,14,8);
       for(let j=0;j<6;j++)m.group(0,0,0,j*1.047,()=>{
