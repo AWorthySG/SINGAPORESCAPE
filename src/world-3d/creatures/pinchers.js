@@ -19,13 +19,16 @@ const coat={
 export function crab(m,p){
   const {step,key,t,hit}=p;
   const [c,back,k,clamp]=coat[key];
-  const {fan=1,reach=1,mane=1,rays=3}=p.form||{};
+  const {fan=1,reach=1,mane=1,rays=3,stage,habitat}=p.form||{};
+  const wild=stage==='wild',feral=stage==='feral',young=stage==='young';
+  const rear=!!habitat&&feral,low=wild||young,old=stage==='ancient';
+  const stance=feral?.113:wild?-.046:young?-.081:stage==='dire'?.072:0;
   const fiddle=key==='fiddler_crab',dock=key==='kelong_crab',giant=key==='giant_crab',mud=key==='mud_crab';
-  const y=.283+.023*Math.abs(step)+.011*Math.sin(4*t);
+  const y=.283+(wild?.037:feral?-.028:0)+.023*Math.abs(step)+.011*Math.sin(4*t);
   for(const d of sides){
     for(let j=0;j<4;j++){
       const z=j*.116-.221,a=d*(j%2?-step:step);
-      const x=d*(.524+.04*Math.sin(j*1.079));
+      const x=d*(.524+stance+.04*Math.sin(j*1.079));
       const knee=y+.037+a*.039;
       if(!m.coarse){
         walkingLeg(m,p,d,[d*.246,y-.029,z*.718],[x,knee+.014,z*1.23],
@@ -69,14 +72,16 @@ export function crab(m,p){
     m.group(.202*d,y+.014,.275,.544*d,()=>cheek(m,0,0,0,giant?.046:.042));
     // Fiddlers display a greatly enlarged signalling claw. The mud
     // crab carries a crushing claw high and a smaller cutter down low.
-    const master=fiddle&&d===1,crusher=mud&&d===1;
-    const raised=master||crusher||giant&&d===1;
+    const lead=d===(rear||mud&&wild&&!habitat?-1:1);
+    const master=fiddle&&lead,crusher=mud&&lead;
+    const raised=master||crusher||giant&&lead;
     const strike=Math.min(1,hit*(1+.196*d));
     const ready=.028*Math.sin(6*t+d*.327);
-    const x=d*((giant?.472:mud?.512:.526)-.163*strike);
+    const x=d*((giant?.472:mud?.512:.526)-.163*strike+stance*(1-strike));
     const high=master?.311:crusher?.236:raised?.219:dock?.114:fiddle?.018:-.054;
     const [display,weight]=prongs(p.form,d);
-    const h=y+high+ready*d+(.088-high)*strike+display*(1-strike);
+    const offset=wild?lead?.082:-.07:feral?lead?-.081:.205:young?.013:0;
+    const h=y+high+ready*d+(.088-high)*strike+(display+offset)*(1-strike);
     const z=(giant?.354:mud?.323:.258)+.361*strike;
     const elbow=[d*(.401+.062*strike),y-.047+.061*high,.183+.078*strike];
     const inner=shade(c,.581);
@@ -86,9 +91,16 @@ export function crab(m,p){
       [.326*elbow[0]+.674*x,h-.037,z-.031,.085,clamp],[x,h,z,.068,inner]],9,true);
     const size=master?1.42:fiddle?.591:dock?.855:crusher?1.242:mud?.895:giant?1.127:1;
     const tilt=master?-.19:crusher?-.123:raised?.117:dock?.653:.341;
-    const turn=master?-.436:crusher?-.314:raised?-.293:dock?.694:.94;
+    const turn=feral?lead?-.961:-.419:wild?lead?.119:1.613:master?-.436:crusher?-.314:raised?-.293:dock?.694:.94;
     m.group(x,h,z,-d*(.226+.107*strike),()=>{
-      chela(m,d,clamp,mud?0x35243a:dock?pearl:k,strike);
+      chela(m,d,clamp,mud?0x35243a:dock?pearl:k,strike,feral?.834:low?.298:undefined);
+      if((mud||giant)&&(feral||stage==='dire')&&lead){
+        for(let i=0;i<3;i++){
+          const f=i/2,x=(.108+.022*f)*d;
+          m.sweep([[x,.08-.094*f,0,.037,clamp],[x+.073*d,.089-.118*f,-.009,.027,back],
+            [x+.139*d,.138-.174*f,-.043,.002,k]],6,true);
+        }
+      }
       if(!m.coarse&&(mud||master))surface(m,finish.horn,()=>{
         for(const [u,v,w,r] of [[.024,-.042,.104,.019],[.069,-.013,.097,.014],[.052,.024,.109,.011]]){
           m.ellipsoid(d*u,v,w,r,r*.817,r*.611,mud?0xffb343:pearl,8,4);
@@ -118,6 +130,16 @@ export function crab(m,p){
           }
           m.sweep(strand,m.coarse?5:7,true);
         }
+      }
+      if(old||habitat){
+        const side=habitat?-1:1;
+        m.curve([[-.198,.16,-.041,.017,rope],[-.319,.209,-.112,.021,rope],
+          [-.373,.321,-.099,.017,rope],[-.319,.394,-.044,.012,rope]],7);
+        m.group(-.319,.382,-.045,side*.362,()=>{
+          m.ellipsoid(0,.007,0,.091,.123,.078,old?pearl:0xe5ab3b,10,6);
+          m.frustum(0,.012,0,.097,.094,.062,0xba382b,10);
+          m.rod(0,-.151,0,0,.149,0,.02,rope,7);
+        },old?1.124:.744,.269,.612*side);
       }
       m.group(.159,.202,-.034,-.342,()=>{
         m.lathe([[-.102,0,0,0x163958],[-.091,.047,.047,0x163958],[-.063,.08,.08,0xec3531],

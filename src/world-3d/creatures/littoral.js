@@ -164,8 +164,15 @@ export function shellback(m,p) {
         [x,.245,.191,.024],[x-.038*d,.206,.229,.008]],6);
     }
     if (coconut) {
+      const fresh=p.form?.stage==='elder',tree=p.form?.stage==='ancient';
       m.ellipsoid(0,-.05,.392,.142,.117,.118,0x823b21,8,5);
       m.frustum(0,.024,.392,.102,.139,.052,pearl,9);
+      if(fresh||tree){
+        m.curve([[.03,.046,.4,.014,rim],[.077,.138,.407,.014,rim],[.169,.179,.407,.013,rim]],6);
+        if(tree)for(const d of sides){
+          vaneTip(m,[-.029,.043,.387],[d*.093,.142,.387],[d*.178,.113,.415],[.018,.048,.012],0x38a971,0x96dd54);
+        }
+      }
     }
     if(key==='excavator_crab')dredge(m,p,c);
   },1,.231*hit);
@@ -285,7 +292,14 @@ export function clam(m,p) {
       m.ellipsoid(x*1.301,-.092,.322,.051,.031,.026,0xff8092,9,5);
     }
   },1,d<0?.041:-1.326+hit*.708+.054*Math.sin(t*4));
+  const {stage,habitat}=p.form||{};
+  const cluster=habitat&&stage==='elder';
   const pearlY=y+.193-.131*hit;
+  if(cluster)for(const d of sides) {
+    const x=d*(.241+.063*hit);
+    m.ellipsoid(x,y+.118,.239,.089,.088,.089,0xfbe2ec,12,7);
+    bead(m,x-.031,y+.161,.307,.026,pearl);
+  }
   m.group(0,pearlY,.193+hit*.05,0,()=>{
     m.ellipsoid(0,0,0,.146,.139,.141,0xffe3ec,16,9);
     m.ellipsoid(-.039,.06,.121,.039,.032,.014,0xfffdf5,10,6);

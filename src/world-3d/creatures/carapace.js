@@ -53,9 +53,9 @@ export function finger(m,d,c,edge,chip=false){
   });
 }
 
-export function chela(m,d,c,edge,hit){
+export function chela(m,d,c,edge,hit,aperture=.53){
   palm(m,d,c,edge);
-  m.group(-.043*d,.052,.049,0,()=>finger(m,d,c,edge),1,0,d*(.53-.54*hit));
+  m.group(-.043*d,.052,.049,0,()=>finger(m,d,c,edge),1,0,d*(aperture*(1-hit)-.01*hit));
 }
 
 export function carapace(m,top,face,belly,{broken=false,spots=false,tall=false,fleck=0}={}){

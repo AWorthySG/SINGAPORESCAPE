@@ -5,7 +5,17 @@ import {bead} from '../../preview-3d/models/figure.js';
 export function telson(m,p,skin,c,k){
   const {stage,habitat,reach=1}=p.form||{};
   const young=stage==='young',elder=stage==='elder',dire=stage==='dire',wild=stage==='wild',feral=stage==='feral';
-  const tilt=(elder?.231:dire?.481:wild?.204:young?.023:feral?.369:.054)+(habitat?.093:0);
+  const flared=habitat&&feral;
+  if(habitat&&young){
+    // A sheltered juvenile carries a small cluster of kettle barnacles.
+    for(const [x,z,r] of [[-.218,-.023,.103],[.196,.007,.118],[.012,.115,.079],[.046,-.124,.122]]){
+      m.group(x,.256,z,0,()=>{
+        m.lathe([[-.081,.118,.106,c],[.051,.107,.091,k],[.165,.069,.066,0xffecb3],
+          [.194,.06,.061,pearl],[.189,.039,.039,0x673e24],[.137,0,0,0x4e3422]],8,false);
+      },r/.083,-.21,-x*2.68);
+    }
+  }
+  const tilt=(flared?.597:elder?.231:dire?.481:wild?.204:young?.023:feral?.369:.054)+(habitat?.093:0);
   const lift=tilt+.29*p.hit;
   const tip=[.089*Math.sin(3*p.t)*reach,lift+.118,-.47-.491*reach+.17*p.hit];
   const shaft=[[0,.04,-.413,.066,shade(c,.713)],[0,.092,-.562,.052,c],
@@ -27,9 +37,9 @@ export function telson(m,p,skin,c,k){
         bead(m,a,b,z,.061,k);
         continue;
       }
-      const width=feral?.224:wild?.157:.077;
-      const h=elder?.118:dire?.209:wild?.073:.049;
-      m.sweep([[a,b-.032,z,.066,c],[a+.038*d,b+.057,z-.039,.051,shade(c,1.108)],
+      const width=flared?.343:feral?.224:wild?.157:.077;
+      const h=flared?.237:elder?.118:dire?.209:wild?(habitat?.073:.146):.049;
+      m.sweep([[a,b-.032,z,.066,c],[a+(flared?.141:.038)*d,b+(flared?.167:.057),z-.039,flared?.092:.051,shade(c,1.108)],
         [a+d*width,b+h*(.811+.377*Math.sin(v*Math.PI)),z-.129,.003,k]],7,false);
       if(habitat&&j%2===0)vaneTip(m,[a,b,z],[x,b+.031,z-.048],[x*.978,b-.107,z-.214],
         [.019*d,.044,.042],c,k);
