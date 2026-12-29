@@ -24,17 +24,26 @@ function sickles(m,p){
   const {beat,drive}=p;
   for(let i=-3;i<=3;i++){
     const l=Math.abs(i),d=Math.sign(i)||1;
-    const rows=[],n=m.coarse?9:17;
+    const rows=[],n=m.coarse?12:23;
     for(let j=0;j<=n;j++){
       const u=j/n,v=Math.sin(Math.PI*u);
-      const x=i*(.014+.111*u)+d*.061*v;
-      const h=.449+(.496-.079*l)*v+.141*u-.312*u*u;
-      const z=-.123-.835*u+.18*u*u+.129*drive*v;
-      const y=h+.052*beat*u+.083*drive*v,r=.01+.081*v**.64;
-      rows.push(sides.map(s=>[x+s*r,y+s*r*.343*d,z+s*r*.374*d]));
+      // Two tall primaries clear the head in front view. The rachis
+      // bends back on itself as it drops and flexes late in a lunge.
+      const length=l===1?.929:l===0?.793:l===2?.725:.544;
+      const tip=u*Math.sin(p.t*4.17-3*u-.244*l);
+      const x=i*(.022+.158*u)+(l?d*(.032+.054*l)*v:0);
+      const h=.435+length*v+.217*u-.311*u*u;
+      const z=-.122-(1.563-.099*l)*u+.621*u**3+.154*drive*v+.041*tip;
+      const y=h+.047*beat*u+.071*tip+.057*drive*v,r=.003+.081*v**.71;
+      rows.push(sides.map(s=>[x+s*r,y+s*r*d*(.521-.722*u),z+s*r*.429*d]));
     }
-    const at=vane(m,rows,i%2?0x47b095:0x135852,0x123849,
-      {vein:0x89ddae,camber:.021,axis:[0,.688,.726]});
+    const at=vane(m,rows,l===1?0x12838a:l===3?0x55bda3:0x204c71,0x142f52,
+      {vein:0x89ddae,camber:.037,axis:[0,1,0]});
+    if(!m.coarse)for(const side of sides)for(let j=0;j<5;j++){
+      const a=.234+.109*j;
+      m.sweep([[...at(a,.5,.003),.005,0x118989],[...at(a+.061,.5+.315*side,.003),.006,0x73d7b9],
+        [...at(a+.109,.5+.513*side,.003),.001,teal]],4,true);
+    }
     if(!m.coarse)m.sweep(Array.from({length:n},(_,j)=>{
       const u=j/n;
       return [...at(u,.5,.004),.008-.006*u,gold];

@@ -3,7 +3,7 @@ import { pinna } from '../../preview-3d/models/pelage.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {haunch,hoof as splitHoof,ruff} from '../creatures/detail.js';
 import {joint,sides,shade,gold,gleam,gem,badge,brass,cream,loop,red,teal,ice,slate,dark,pearl,bell,bead,blossom} from './forms.js';
-import {lairHorns,braid,goldenMane,rainwoodTusks} from './terraces.js';
+import {lairHorns,braid,goldenMane,rainwoodTusks,rainwoodMantle} from './terraces.js';
 import {antlers,bullHorns} from './antlers.js';
 import {earOfCorn} from './hare.js';
 import {sculpture,coronet,gaze,blush,tuft,tau,ink,rouge} from './finish.js';
@@ -371,7 +371,10 @@ export function hoof(m,p) {
     for(const d of sides)sculpture(m,'guards/'+p.key+'/'+d,q=>neckGuard(q,s,d));
   },1,.063*velocity);
   joint(m,p,0,.202,y+.149,-.089,.191,chip=>{
-    m.group(0,y,lean*.49,0,()=>sculpture(m,p.key+'/body/'+p.c+'/'+chip,q=>hide(q,p,s,chip)),1,.063*velocity);
+    m.group(0,y,lean*.49,0,()=>{
+      sculpture(m,p.key+'/body/'+p.c+'/'+chip,q=>hide(q,p,s,chip));
+      if(p.form?.lair&&s.king&&!chip)sculpture(m,'rainwood/sapling',rainwoodMantle);
+    },1,.063*velocity);
   });
   const high=y+(s.deer?.261:s.bull?.154:s.rock?.074:s.wheat?.19:.122)-velocity;
   const front=(s.deer?.274:s.rock?.384:s.wheat?.293:s.boar?.283:.249)+lean;

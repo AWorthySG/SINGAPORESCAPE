@@ -1,4 +1,5 @@
 import {finish,surface} from '../../preview-3d/surfaces.js';
+import {undyed} from '../paint/palette.js';
 import {vaneTip} from '../creatures/vanes.js';
 import {sides,brass,cream,gold,gleam,bell,gem,blossom} from './forms.js';
 import {sculpture} from './finish.js';
@@ -36,6 +37,41 @@ function rack(m,d,wood,broken){
     for(let j=0;j<3;j++)m.group(d*(.249+j*.023),.141+.009*j,.011+.009*j,d*-.34,()=>{
       m.frustum(0,0,0,.125,.121,.013,j%2?brass:gleam,12);
     },1,0,-1.188*d);
+  }
+}
+// The old king carries young rainforest shoots in his armour. Two
+// leaf fans grow from a single fork at the withers, behind the ears.
+export function rainwoodMantle(m){
+  for(const d of sides){
+    const height=d<0?.054:0;
+    surface(m,finish.bark,()=>{
+      m.curve([[d*.043,.169,-.036,.083,teak],[d*.212,.328,-.112,.065,cane],
+        [d*.363,.442,-.131,.044,teak],[d*.442,.586+height,-.11,.025,cane],
+        [d*.531,.655+height,-.114,.005,fern]],9);
+      m.curve([[d*.294,.402,-.119,.044,teak],[d*.451,.46,-.214,.021,cane],
+        [d*.588,.484,-.266,.004,cane]],8);
+    });
+    undyed(m,()=>surface(m,finish.leaf,()=>{
+      for(let j=0;j<7;j++){
+        const a=-.742+j*.533,L=.232+.07*(j%2),x=Math.sin(a)*d,y=Math.cos(a);
+        const h=.518+height-.039*(j%2),b=.407*d,z=-.117-j*.014;
+        const leaf=vaneTip(m,[b,h,z],[b+.134*x,h+.167*y,z-.014],
+          [b+L*x,h+L*y,z+.057],[d*.071*y,-.073*x*d,-.024],
+          j%2?0xa2c736:0x378b45,0x295b2b);
+        if(!m.coarse)m.sweep([[...leaf(.051,.5,.003),.007,cane],[...leaf(.515,.5,.003),.005,lime],
+          [...leaf(.937,.5,.003),.001,husk]],5,true);
+      }
+      for(let i=0;i<3;i++)vaneTip(m,[d*.32,.414,-.139],
+        [d*(.294+.076*i),.553,-.248],[d*(.188+.088*i),.629-.029*i,-.369],
+        [.059,.004,.017],i===1?lime:fern,teak);
+    }));
+    undyed(m,()=>{
+      for(let j=0;j<3;j++){
+        const x=d*(.393+.052*j),h=.485+height-.034*(j%2),z=-.065-.026*j;
+        m.rod(d*.415,.535+height,-.136,x,h,z,.008,cane,5);
+        m.ellipsoid(x,h,z,.037,.046,.039,j===0?0xfd8a28:0xd73723,8,5);
+      }
+    });
   }
 }
 export function lairHorns(m,wood,chip){

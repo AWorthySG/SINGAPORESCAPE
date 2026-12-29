@@ -1,6 +1,7 @@
+import {undyed} from '../paint/palette.js';
 import {vaneTip} from '../creatures/vanes.js';
 import {streamer} from '../creatures/vapours.js';
-import {sides,shade,cream,gold,brass,gleam,red,gem,loop,ice,teal} from './forms.js';
+import {sides,shade,cream,gold,brass,gleam,red,gem,loop,ice,teal,bell} from './forms.js';
 
 // Territorial forms grow local features from the same animated sockets.
 // A ruff, fin or guard follows its owner's neck even mid-pounce.
@@ -51,6 +52,26 @@ export function whiskers(m,p){
     }else if(key==='nian_beast'){
       // Folded festival streamers, drawn outwards in the rush.
       const fly=p.drive*.174;
+      // The bells lag behind the outer bend before swinging forward.
+      const lift=.047*beat-.097*p.drive;
+      const drop=Math.sin(5.86*p.t+.51*d)*.026;
+      undyed(m,()=>{
+        const bx=.507*d,by=.518+lift+drop,bz=.081-fly;
+        m.curve([[.087*d,.23,.123,.031,brass],[.191*d,.482,.073,.023,red],
+          [.302*d,.612+lift*.4,.035-fly*.5,.017,gold],[.439*d,.645+lift,.058-fly,.016,red],
+          [.512*d,.599+lift,.082-fly,.013,gold],[bx,by,bz,.007,brass]],7);
+        for(let j=0;j<4;j++){
+          const u=j/4,x=d*(.211+.236*u),h=.507+lift*.48+.139*Math.sin(1.51*u);
+          vaneTip(m,[x,h,.078-fly*.54],[x+d*.017,h+.081,.031-fly*.46],
+            [x+d*(.09-.029*j),h+.174-.021*j,-.074-fly*.45],[.049,.006,.014],
+            j%2?gold:red,0xa12921);
+        }
+        m.group(bx,by,bz,0,()=>{
+          bell(m,0,-.095,0,.068);
+          for(let j=-1;j<=1;j++)m.curve([[0,-.099,0,.019,brass],
+            [j*.022,-.155,-.023,.025,red],[j*.049,-.238,-.041-fly*.47,.003,0xe83b1a]],7);
+        },1,.147+.174*beat+.337*p.drive,d*(.176+drop*4));
+      });
       for(let i=0;i<2;i++){
         const x=d*(.39+.116*i),h=.313-.109*i;
         m.curve([[.117*d,.079,-.057,.032,brass],[x*.837,h,-.17,.019,gold],

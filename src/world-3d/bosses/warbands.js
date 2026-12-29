@@ -1,3 +1,4 @@
+import {undyed} from '../paint/palette.js';
 import {plume} from './flight.js';
 import {vaneTip} from '../creatures/vanes.js';
 import {sides,bead,cream,slate,brass,red,ice,gold,wood,gem} from './forms.js';
@@ -107,6 +108,43 @@ export function harness(m,p,s){
         [-.023,.031,.031,brass],[.021,.044,.044,wood],[.05,.025,.025,gold],[.051,0,0]],10);
     },1,.191,d*.226+.066*p.beat);
   }
+}
+export function outlawCap(m){
+  // Dropped on the patched side, cocked on the other. The front band
+  // sits proud of the brim so it reads even from the high play camera.
+  const felt=0x214858,lining=0x112036,leather=0x753620;
+  undyed(m,()=>{
+    m.group(-.018,.197,-.017,0,()=>{
+      surface(m,finish.cloth,()=>m.lathe([
+        [-.018,.187,.167,lining],[-.049,.362,.305,lining],[-.033,.402,.349,lining],
+        [-.012,.411,.356,brass],[.003,.411,.355,gold],[.009,.385,.343,felt],
+        [.006,.288,.266,felt],[.021,.251,.221,felt],[.105,.252,.205,felt,-.015],
+        [.179,.209,.172,felt,-.049],[.233,.152,.126,felt,-.115],
+        [.254,.091,.097,felt,-.17],[.236,0,0,lining,-.215]],20,true,true));
+      surface(m,finish.leather,()=>m.lathe([[.023,.257,.225,brass],
+        [.035,.261,.227,leather],[.087,.258,.216,leather,-.01],
+        [.099,.25,.21,brass,-.014]],18));
+      surface(m,finish.metal,()=>{
+        gem(m,.036,.065,.222,.063,gold);
+        gem(m,.036,.065,.251,.039,red);
+        for(const d of sides)bead(m,.119*d,.062,.193,.014,gold);
+      });
+      surface(m,finish.feather,()=>{
+        plume(m,-.193,.038,.137,.071,.423,0xdf5d2c,.528,-.089,0xffcf4c,.271);
+        plume(m,-.173,.034,.143,.059,.363,0xcd2d23,.961,-.044,0xfba62c,.216);
+      });
+    },1,-.071,.143);
+    surface(m,finish.leather,()=>{
+      m.curve([[-.248,.141,.064,.024,leather],[-.195,.102,.163,.019,lining],
+        [-.103,.026,.228,.023,lining],[.001,.115,.211,.018,lining],[.088,.19,.141,.018,lining]],7);
+      m.group(-.111,.024,.218,-.422,()=>{
+        m.ellipsoid(0,0,0,.079,.069,.031,leather,11,6);
+        m.ellipsoid(0,0,.006,.069,.063,.031,lining,11,6);
+        for(const d of sides)bead(m,d*.06,.013,.027,.009,gold);
+        gem(m,0,.008,.038,.022,gold);
+      },1,0,-.147);
+    });
+  });
 }
 export function rushHat(m){
   m.lathe([[.126,0,0,ink],[.119,.399,.387,0x98632a],
