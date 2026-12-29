@@ -2,6 +2,7 @@ import { AWAKENINGS, COMBO_TICKS } from '../data/awakenings.js';
 import { TICK_MS } from '../config.js';
 import { sequenceSkills } from './awakening/timeline.js';
 import { practiceCondition, practiceReward } from './awakening/practice.js';
+import { classPortrait } from '../data/classRoster.js';
 import { ROSTER } from './classes.js';
 import { moves, conditions } from './combos.js';
 import { prize } from '../data/comboRewards.js';
@@ -26,8 +27,8 @@ const timer=n=>n>=1 ? Math.ceil(n)+'s' : (Math.ceil(n*10)/10)+'s';
 // The downloadable preview embeds these same paintings so it also works offline.
 export function classUI(game,panel,reset) {
   const embedded=JSON.parse(byId('class-art')?.textContent || '{}');
-  const file=path=>embedded[path] || '../assets/'+path;
-  const portrait=job=>file('creatures/hero/'+job.id+'.webp');
+  const file=path=>embedded[path.split('?')[0]] || '../assets/'+path;
+  const portrait=job=>file(classPortrait(job.id));
   function picture(src) {
     const img=element('img');
     img.alt=''; img.draggable=false; img.src=src;

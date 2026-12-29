@@ -44,3 +44,16 @@ export function classHeadwear(id) {
   if (Object.hasOwn(PROFESSION_BY_ID, id)) return 'work';
   return CLASS_BY_ID[id]?.style === 'melee' ? 'plate' : 'standard';
 }
+
+// Match the two body facings, menu portraits and the driver in a vehicle.
+// Offline packages continue to use the unversioned file as their lookup key.
+export function classArtRevision(id) {
+  const hat = classHeadwear(id);
+  if (hat === 'work') return 'job-headwear';
+  if (hat === 'plate') return 'plated-helm';
+  return id === 'dancer' ? 'long-hair' : null;
+}
+
+export function classPortrait(id) {
+  return 'creatures/hero/' + id + '.webp?v=' + (classArtRevision(id) || 'baby-aworthling');
+}

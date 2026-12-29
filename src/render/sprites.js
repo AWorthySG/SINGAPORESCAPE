@@ -23,7 +23,7 @@ import { lifePose } from '../game/creaturelife.js';   // a monster asleep, grazi
 import { itemIconImage } from './icons.js';
 import { CROPS, DURIAN_CULTIVARS, farmProgress } from '../data/trades.js';
 import { classAccent } from '../data/classColours.js';
-import { CLASSES, CLASS_BY_ID } from '../data/classes.js';
+import { CLASSES, classHeadwear, classPortrait } from '../data/classRoster.js';
 import { drawHeroRig } from './heroRig.js';
 import { drawRangedHeroRig } from './rangedHeroRig.js';
 import { drawHeroArm, drawPictureTool, drawWeaponTrail, heroLocalPoint } from './heroanim.js';
@@ -32,7 +32,7 @@ import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor, releaseActorLights } from './actorlight.js';
 import { drawEquippedArms } from './appearanceart.js';
 import { PROFESSION_RIG_CLASSES, drawProfessionRig } from './professionArt.js';
-import { drawMascotHero, mascotBodyImage, mascotBodySrc, mascotFootImage, classArtRevision } from './mascotHero.js';
+import { drawMascotHero, mascotBodyImage, mascotBodySrc, mascotFootImage } from './mascotHero.js';
 import { outfitOptions } from '../game/personal.js';
 import { equippedOffhand, exactWeapons, releasedItem, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
@@ -2766,8 +2766,7 @@ export const HERO_STYLES = ['melee', 'ranged', 'magic'];
 export const CLASS_HERO_ART = new Set(CLASSES.map(({ id }) => id));
 export function heroArtSrc(classId) {
   if (!CLASS_HERO_ART.has(classId)) return null;
-  const revision = classArtRevision(classId) || (classId === 'fisher' ? 'fishing-vest' : classId === 'dancer' ? 'long-hair' : 'baby-aworthling');
-  return `assets/creatures/hero/${classId}.webp?v=${revision}`;
+  return 'assets/' + classPortrait(classId);
 }
 const _heroImg = new SourceArtCache({ release: releaseActorLights });
 function heroImage(style) {
@@ -3128,7 +3127,8 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
     const dancer = style === 'dance';
     // Drawn at the painted heroes' size: the mascot is scaled up from the feet.
     if (dancer) { c.translate(0, 13); c.scale(1.3, 1.3); c.translate(0, -13); }
-    const showArmour = !exact && opts.hasBody;
+    const headwear = classHeadwear(opts.outfitClass || opts.jobClass);
+    const showArmour = headwear !== 'work' && !exact && opts.hasBody;
     const body = dancer ? '#EF8AB4' : showArmour ? '#b9c2cc' : '#C0392B';
     const q = strideKey();
     const was = _anim.stride; _anim.stride = q;
@@ -3143,7 +3143,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
     }
     // The hero's body (capsule, armour, helm) is cached per look and walk pose;
     // the cape, weapon and halo stay live because they animate continuously.
-    const showHelm = CLASS_BY_ID[opts.outfitClass || opts.jobClass]?.style === 'melee' || (!exact && opts.hasHelm);
+    const showHelm = headwear === 'plate' || (headwear !== 'work' && !exact && opts.hasHelm);
     drawCached(c, `hero|${dancer ? 'd' : showArmour ? 1 : 0}|${showHelm ? 1 : 0}|${q}`, MASCOT_BOX, (c) => {
     mascot(c, { shirt: body });
     if (dancer) {

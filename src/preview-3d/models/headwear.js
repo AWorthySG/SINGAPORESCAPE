@@ -1,4 +1,6 @@
 import {sheet,piping,tint} from '../modelling.js';
+import {workStyle} from './hats/studio.js';
+import {softHat} from './hats/work.js';
 import { workHair,outdoorTrim } from './trimmings.js';
 import { safetyShell,fieldGlasses,teaVisor,capInsignia } from './workwear.js';
 import { sallet,tricorn,circlet,hornBands } from './finials.js';
@@ -106,14 +108,23 @@ function helm(m,id,hat,cloth,edge) {
 }
 
 function cap(m,id,hat,dark,main,edge) {
-  if(hat==='officer'){peakCap(m,id,dark,main,edge);return capInsignia(m,id);}
+  if(hat==='field'){
+    fieldHat(m,0x575331,0xcea754,0xecc16d);
+    m.group(0,1.465,.344,0,()=>{
+      m.ellipsoid(0,0,0,.101,.084,.024,dark,16,6);
+      for(const d of [-1,0,1])bead(m,d*.042,.041-Math.abs(d)*.026,.026,.018,pearl);
+      bead(m,0,-.021,.027,.034,pearl);
+    },1,-.219);
+    return;
+  }
+  if(hat==='officer'||hat==='bus'){peakCap(m,id,dark,main,edge);return capInsignia(m,id);}
   if(hat==='rescue'||hat==='hardhat')return safetyShell(m,hat==='rescue');
   if(hat==='beret')return forageCap(m);
   if(hat==='cycle')return bikeHelmet(m,dark,main,edge);
   const conical=hat==='conical', boonie=hat==='boonie';
   const woven=hat==='straw'||conical,wide=boonie||woven||hat==='western';
   const colour=woven?0xe9a24b:hat==='western'?0x934021:
-    id==='wildlife_rescuer'?0xecc16d:main;
+    main;
   const brim=woven?brass:dark;
   const radius=wide?.562:.375,depth=wide?.522:.355;
   if (boonie)fieldHat(m,dark,main,edge);
@@ -135,9 +146,6 @@ function cap(m,id,hat,dark,main,edge) {
     m.tri([-.071,1.476,.343],[0,1.369,.359],[.071,1.476,.343],gold);
     bead(m,0,1.509,.342,.04,0x065957);
     bead(m,-.009,1.518,.368,.017,0x7efbd3);
-  } else if (id==='wildlife_rescuer') {
-    for (const d of [-1,0,1]) bead(m,d*.043,1.509-Math.abs(d)*.028,.317,.021,ink);
-    bead(m,0,1.433,.323,.036,ink);
   } else if (hat==='western') {
     m.ellipsoid(0,1.437,.325,.067,.076,.023,edge);
     badge(m,0,1.445,.352,.06,gold,5);
@@ -148,8 +156,14 @@ function cap(m,id,hat,dark,main,edge) {
 
 export function headwear(m,id,[dark,main,edge,hat]) {
   if (['kabuto','helm','plume','horns','visor'].includes(hat)) return surface(m,finish.metal,()=>helm(m,id,hat,main,edge),tailoring);
-  if (['officer','cap','straw','conical','hardhat','rescue','boonie','cycle','western','beret','marshal'].includes(hat))
-    {cap(m,id,hat,dark,main,edge);return outdoorTrim(m,id);}
+  if (['beanie','scrubs','bucket','snapback','service','sweatband'].includes(hat)){
+    softHat(m,hat,dark,main,edge);
+    if(hat==='service')glasses(m,leather);
+    if(hat==='sweatband')hairdo(m,id,'tuft',edge);
+    return;
+  }
+  if (['officer','bus','field','cap','straw','conical','hardhat','rescue','boonie','cycle','western','beret','marshal'].includes(hat))
+    {cap(m,id,hat,dark,main,edge);if(hat==='marshal')workStyle(m,hat);return outdoorTrim(m,id);}
   if (hat==='hood') {
     surface(m,finish.cloth,()=>hood(m,id,dark,main,edge),tailoring);
   }
@@ -168,10 +182,11 @@ export function headwear(m,id,[dark,main,edge,hat]) {
     circlet(m);
     headband(m,id);
   }
-  if (hat==='sunglasses') fieldGlasses(m);
+  if (hat==='newsboy')softHat(m,hat,dark,main,edge);
+  if (hat==='sunglasses'||hat==='newsboy') fieldGlasses(m,hat==='newsboy');
   if (hat==='visorCap') teaVisor(m);
   if(id==='tuition_teacher')glasses(m,ink);
-  if (id==='kopitiam_barista') glasses(m,leather);
   hairdo(m,id,hat,edge);
+  workStyle(m,id==='wedding_emcee'?'emcee':hat);
   workHair(m,id);
 }

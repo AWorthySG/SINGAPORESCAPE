@@ -76,12 +76,22 @@ function driver(ctx, cls, x, y, height) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(height / 40, height / 40);
-  oval(ctx, 22, 20, 20, 19, car ? '#00ac73' : bus ? '#503446' : '#78d730');
-  oval(ctx, 25, 24, 17, 15, '#ffdbab');
-  // The steel brow, mark and open cheek guards match the loaded plate.
-  oval(ctx, 22, 11, 20, 10, car ? '#168467' : bus ? '#974566' : '#66972c');
-  panel(ctx, 3, 11, 39, 3, 1, '#ffe1a2', ink, 1.1);
-  for (const x of [5, 39]) panel(ctx, x, 13, 4, 11, 2, '#7688a4', ink, 1.1);
+  oval(ctx, 23, 22, 17, 17, '#ffe8bd');
+  if (bus) {
+    path(ctx, [4, 8, 9, 4, 24, 1, 40, 4, 43, 8, 40, 13, 8, 13], '#883155', ink, 1.7);
+    panel(ctx, 10, 10, 34, 3.5, 1.6, ink);
+    panel(ctx, 22, 4.5, 7, 6, 1, '#ffcd55', ink, .9);
+    panel(ctx, 23, 5.5, 5, 2.5, .5, ink, null);
+  } else if (car) {
+    oval(ctx, 22, 9, 17, 9, '#00a471', ink, 1.6);
+    oval(ctx, 29, 12, 16, 2, '#cbfff1', ink, 1.4);
+    oval(ctx, 25, 6, 2.5, 2.5, '#ffcf55', ink, .9);
+  } else {
+    oval(ctx, 23, 9, 19, 9, '#96cf27', ink, 1.7);
+    panel(ctx, 5, 11, 36, 3, 1, '#daff76', ink, 1);
+    for (const x of [13, 19, 25, 31]) oval(ctx, x, 6, 1.6, 3.1, ink, null);
+    for (const x of [6, 39]) path(ctx, [x, 12, x + 1, 27], null, '#397027', 1.8);
+  }
   path(ctx, [23, 17.5, 28, 17.5], null, ink, 1.5);
   path(ctx, [25.5, 15, 25.5, 20], null, ink, 1.5);
   for (const eye of [19, 33]) path(ctx, [eye - 3, 23, eye, 20, eye + 3, 23], null);

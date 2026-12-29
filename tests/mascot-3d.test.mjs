@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CLASSES } from '../src/data/classRoster.js';
+import { CLASSES, classHeadwear } from '../src/data/classRoster.js';
+import { PROFESSIONS, PROFESSION_BY_ID } from '../src/data/professions.js';
+import { sleeveStyle } from '../src/preview-3d/models/sleeves.js';
 import { Mesh } from '../src/preview-3d/mesh.js';
 import { hero } from '../src/preview-3d/actors.js';
 import { OVERSEAS_RESIDENTS } from '../src/data/overseasResidents.js';
@@ -66,7 +68,8 @@ test('all playable classes share the enamel figure and release the parent outfit
     assert.equal(m.material, finish.leather, id);
     assert.equal(m.count % 3, 0, id);
     assert.ok(m.buffer.every(Number.isFinite), id);
-    if (style === 'melee') {
+    if (style === 'melee' && !PROFESSION_BY_ID[id]) {
+      assert.equal(classHeadwear(id), 'plate', id);
       // Exclude the breastplate, weapon and any trim below the forehead.
       assert.ok(m.modelView.surfaces.some((tag, i) => {
         const kind = tag & 255;
@@ -77,6 +80,33 @@ test('all playable classes share the enamel figure and release the parent outfit
       assert.ok(m.modelView.surfaces.some(tag => (tag & 255) === finish), id);
     }
   }
+});
+
+test('job headgear follows the profession even with an equipped metal helmet', () => {
+  for (const { id } of PROFESSIONS) {
+    assert.equal(classHeadwear(id), 'work', id);
+    assert.equal(sleeveStyle(id).headwear, 'work', id);
+    assert.notEqual(sleeveStyle(id).hat, 'helm', id);
+  }
+  const roles = {
+    hawker: 'chef', civil_servant: 'clerk', bus_captain: 'bus', delivery_rider: 'cycle',
+    grab_driver: 'cap', policeman: 'officer', ns_regular: 'beret', estate_technician: 'hardhat',
+    staff_nurse: 'scrubs', firefighter: 'rescue', personal_trainer: 'sweatband',
+  };
+  for (const [id, style] of Object.entries(roles)) {
+    assert.equal(sleeveStyle(id).hat, style, id);
+    const m = new Mesh();
+    const p = { classId: id, time: .34, onFoot: true, kit: { armed: false } };
+    hero(m, p);
+    const uniform = m.buffer.slice();
+    m.reset();
+    p.kit.helm = 0x881111;
+    p.kit.helmPattern = { id: 'iron_helm', family: 'plate', base: 'helm' };
+    hero(m, p);
+    assert.deepEqual(m.buffer, uniform, id);
+  }
+  assert.equal(sleeveStyle('bus_captain', 7).hat, 'winter');
+  assert.equal(sleeveStyle('knight', 4).hat, 'chef');
 });
 
 test('residents, watch patrols, story visitors and the ferry attendant share the player face', () => {

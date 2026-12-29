@@ -1,3 +1,4 @@
+import { classPortrait } from '../data/classRoster.js';
 import { book,collections,byKey } from './catalogue.js';
 
 export const $=id=>document.getElementById(id);
@@ -34,7 +35,7 @@ export function image(root,path){
   const img=el(root,'img');
   img.alt='';img.decoding='async';
   img.onerror=()=>img.remove();
-  img.src=art[path]||'../assets/'+path;
+  img.src=art[path.split('?')[0]]||'../assets/'+path;
   return img;
 }
 export function note(text){
@@ -90,7 +91,7 @@ export function library(visit){
     for(const r of results.slice(page*chunk,(page+1)*chunk)){
       const b=key(list,null,()=>choose(r),undefined,'entry');
       b.setAttribute('aria-current',String(active===r));
-      if(r.job)image(b,'creatures/hero/'+r.id+'.webp');
+      if(r.job)image(b,classPortrait(r.id));
       else if(r.portrait)image(b,r.portrait);
       else{
         const letter=r.stop?.codes[0]||r.name.split(/[\s-]+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();

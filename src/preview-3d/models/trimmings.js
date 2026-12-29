@@ -3,12 +3,12 @@ import {lock} from './tresses.js';
 import {blossom} from './garland.js';
 import {piping,sheet,tint} from '../modelling.js';
 import {finish,surface} from '../surfaces.js';
-import {badge,bead,brass,gold,gleam,ink,leather,pearl,silver,sides,tau} from './figure.js';
+import {bead,brass,gold,gleam,ink,leather,pearl,silver,sides,tau} from './figure.js';
 
 // One sharpened pencil is held against the temple by a plait. Keep
 // the eraser proud of the scalp, with the point ending behind the rim.
 function pencil(m){
-  m.group(.287,1.311,.127,.214,()=>{
+  m.group(.313,1.346,.151,.418,()=>{
     surface(m,finish.wood,()=>{
       m.frustum(0,.003,0,.032,.033,.266,0xffb21e,6);
       m.frustum(0,-.153,0,.009,.033,.057,0xffdc91,6);
@@ -21,7 +21,7 @@ function pencil(m){
       for(const y of [.121,.132,.151])m.frustum(0,y,0,.036,.037,.005,0x516785,12);
     });
     m.lathe([[.155,.033,.033,0xbb2451],[.186,.032,.032,0xf4547c],[.201,.027,.027,0xff6c8a],[.204,0,0]],12,true);
-  },1,-.26,.433);
+  },1.11,-.19,-.37);
 }
 
 function pencilBraid(m) {
@@ -62,9 +62,9 @@ function pencilBraid(m) {
 
 function orchids(m,d,pink) {
   for(const j of [-1,1,0]){
-    const x=d*(.212+.078*j),z=.167-.042*j;
-    const y=1.369-.029*j-.021*j*j;
-    const q=j===0?.119:.076,purple=pink?0xdc3482:0xef9b42;
+    const x=d*(.222+.081*j),z=.259-.069*j;
+    const y=1.391-.045*j-.021*j*j;
+    const q=j===0?.124:.085,purple=pink?0xdc3482:0xef9b42;
     const petal=j?0xffdcb0:pink?0xff88bc:pearl;
     m.group(x,y,z,(.76+.22*j)*d,()=>{
       m.ellipsoid(0,0,-.039,q*.493,.041,.071,0x507a36,11,6);
@@ -119,37 +119,17 @@ export function workHair(m,id) {
     surface(m,finish.hair,()=>pencilBraid(m));
     pencil(m);
   }
-  if(id==='staff_nurse'){
-    // Elastic and plait at the base of the bun.
-    m.group(0,1.449,-.071,0,()=>{
-      for(let i=0;i<13;i++){
-        const a=tau*i/13;
-        m.ellipsoid(.113*Math.sin(a),.021*Math.sin(a*4),.11*Math.cos(a),.039,.038,.039,i%2?0x5fbea0:0xaaf6cc,9,4);
-      }
-    });
-    for(const d of sides){
-      m.curve([[d*.154,1.411,.124,.002,ink],[.187*d,1.442,.024,.036,0x291e36],
-        [.096*d,1.446,-.084,.042,0x493352],[d*.024,1.421,-.149,0,ink]],8);
-    }
-  }
   if(id==='barber') {
-    m.group(-.234,1.35,.119,-.224,()=>{
+    m.group(-.282,1.393,.216,-.598,()=>{
       m.block(0,0,0,.226,.032,.033,0xb52535,.009);
       for(let i=-5;i<=5;i++)m.box(i*.019,-.038,0,.011,.064,.018,0x9c152b);
-    },1,0,.834);
+    },1.26,0,.957);
   }
   if(id==='financial_advisor'){
     m.group(.237,1.326,.134,.234,()=>{
       m.block(0,0,0,.111,.025,.023,gold,.009);
       m.block(0,.029,0,.089,.012,.016,gleam,.005);
     },1,0,-.42);
-  }
-  if(id==='social_influencer') {
-    for(const d of sides){
-      const x=.143*d;
-      m.ellipsoid(x,1.35,.157,.064,.067,.024,0xf54383,12,7);
-      m.group(x,1.35,.182,.472*d,()=>badge(m,0,0,0,.057,0xffe5dd,5));
-    }
   }
 }
 
@@ -158,7 +138,7 @@ export function outdoorTrim(m,id){
     const wild=id==='wildlife_rescuer',driver=id==='grab_driver';
     const c=driver?0x006548:wild?0x6b532a:0x8d4d1f;
     // Six crown sections and the folded sweat band.
-    for(let i=0;i<6;i++){
+    if(!wild)for(let i=0;i<6;i++){
       const a=tau*i/6+.524;
       const seam=(u)=>{
         const v=1.512*u,r=.381*Math.cos(v)**.56;
@@ -166,28 +146,22 @@ export function outdoorTrim(m,id){
       };
       piping(m,seam,10,.007,c,5);
     }
-    bead(m,0,1.605,0,.033,driver?0xaaefcf:wild?leather:0x5fddc0);
+    if(!wild)bead(m,0,1.605,0,.033,driver?0xaaefcf:0x5fddc0);
     if(wild){
       for(const d of sides){
         const chin=t=>[d*(.369-.071*t**8+.029*Math.sin(t*3)),1.345-.56*t,.061-.184*t];
         piping(m,chin,11,.011,c);
         bead(m,...chin(.828),.021,gold);
       }
-      const braid=t=>[.432*Math.sin(t*tau),1.342+.039*Math.cos(t*tau),.445*Math.cos(t*tau)];
-      sheet(m,(u,v)=>{
-        const [x,y,z]=braid(u);
-        return [x*(1-.237*v),y+.013*v,z*(1-.223*v)];
-      },32,3,0xe3be71);
-      piping(m,braid,32,.015,0x65432a);
     }else if(!driver){
       const seam=t=>[.324*Math.sin(t*tau),1.459,.301*Math.cos(t*tau)];
       piping(m,seam,34,.026,0x46c6b8);
       piping(m,t=>seam(t).map((x,k)=>k===1?x+.014:x),34,.008,pearl);
     }
   }
-  if(id==='fisher'||id==='karung_guni'||id==='durian_seller'){
+  if(id==='fisher'||id==='durian_seller'){
     const fish=id==='fisher',fruit=id==='durian_seller';
-    const c=fruit?0x5a861b:fish?0x9f5b1a:0x15645e;
+    const c=fruit?0x5a861b:0x9f5b1a;
     const band=(u,v)=>{
       const a=tau*u,r=(fish?.322:.367)+.023*Math.sin(a*4)-.038*v;
       return [r*Math.sin(a),1.409+.039*v+.016*Math.sin(a*2),r*Math.cos(a)*.94];
@@ -204,10 +178,6 @@ export function outdoorTrim(m,id){
       m.curve([[-.203,1.382,.248,.016,0x275720],
         [-.27-.046*j,1.492-.012*j,.241,.047,j?0x6b9b20:0x9cd338],
         [-.304-j*.093,1.596-.036*j*j,.168,0,0xbce04e]],6);
-    }
-    if(!fish&&!fruit){
-      for(const j of [-1,0,1])m.curve([[-.234,1.421,-.208,.026,c],[-.349,1.328,-.284,.032,c],
-        [-.314+.032*j,1.151+.068*j,-.309,.025,0xf6a533],[-.431,1.076+.057*j,-.31,0,c]],6);
     }
   }
 }
