@@ -176,8 +176,9 @@ function grip(m,p,d,r,trim){
   const soft=p.wrap,plate=p.armour;
   const bright=p.rolled?pearl:trim;
   const band=soft?0xffda92:p.ceremonial?gold:p.shadow;
-  const glove=p.id==='ranger'||p.id==='sniper'||p.id==='pistoler';
-  const colour=glove?0x9c5133:plate?0x58382e:skin;
+  const tab=p.id==='archer'&&d<0;
+  const glove=tab||p.id==='ranger'||p.id==='sniper'||p.id==='pistoler';
+  const colour=tab?0x78442c:glove?0x9c5133:plate?0x58382e:skin;
   const edge=glove?0xd8955b:plate?0x99613e:pearl;
   m.lathe([[.061,.069,.069,band],[.077,.092,.091,bright],[.104,.106,.102,band],
     [.13,.097,.097,band],[.144,.097,.097,bright],[.159,.09,.092,p.shadow],[.184,.077,.078]],14,true);
@@ -189,6 +190,13 @@ function grip(m,p,d,r,trim){
   mitten(m,d,colour,edge,glove||plate);
   if(glove||plate){
     knuckles(m,d,bright,plate);
+    if(tab||p.id==='ranger'){
+      surface(m,finish.leather,()=>{
+        m.frustum(0,.107,0,.108,.106,.042,leather,14);
+        for(const t of [.091,.123])m.frustum(0,t,0,.109,.109,.006,0xda9146,14);
+      });
+      surface(m,finish.metal,()=>m.ellipsoid(.108*d,.108,-.014,.012,.018,.018,gold,7,5));
+    }
     m.ellipsoid(d*.096,-.014,0,.017,.051,.047,plate?trim:leather,8,5);
     m.ellipsoid(d*.106,.004,.005,.012,.019,.019,plate?gleam:bright,7,4);
   }

@@ -1,16 +1,32 @@
 // Elemental crowns retain the exact spell origin from the combat rig.
 // Static seats and shafts can be batched while the stone turns independently.
-import {rigid,leather,pearl,ink,gold,gleam,tau,sides,bead,badge,loop} from './figure.js';
+import {rigid,leather,pearl,ink,gold,gleam,tau,sides,bead,loop} from './figure.js';
 import {finish,piece,surface} from '../surfaces.js';
+import {tint} from '../modelling.js';
 import {crest,binding,inlay,petal} from './etching.js';
 const wand={c:0x713aa2,edge:gold,gem:0xff99ed,shadow:0x392c51,shine:0xad8eee,rank:1,mark:'stars'};
 const staff={...wand,c:0x476ab1,gem:0x49deeb,shadow:0x33346e,shine:0x9feaff,rank:2,mark:'moon'};
 const lamp={...wand,c:0xc67327,gem:0xff5b21,shadow:0x773821,shine:0xe69c38,rank:2,mark:'sun'};
 function spire(m,p,y,r){
-  m.frustum(0,y-.668*r,0,0,r,1.336*r,p.gem,6);
-  m.frustum(0,y+.68*r,0,r,0,1.36*r,p.shine,6);
-  m.tri([-.813*r,y,.5*r],[0,y,r],[0,y+1.36*r,0],p.gem);
-  badge(m,-.337*r,y+.237*r,.764*r,.226*r,pearl,4);
+  // Offset the crown facets from the pavilion. Highlights alternate as
+  // the stone turns, while the girdle remains centred in the same seat.
+  const n=8,top=[0,y+1.36*r,0],tip=[0,y-1.336*r,0];
+  const ring=(w,h,turn)=>Array.from({length:n},(_,i)=>{
+    const a=(i+turn)*tau/n;
+    return [r*w*Math.sin(a),y+h*r,r*w*Math.cos(a)];
+  });
+  const lower=ring(.984,-.104,0),upper=ring(1,.021,0);
+  const crown=ring(.672,.717,.5),base=ring(.62,-.684,.5);
+  for(let i=0;i<n;i++){
+    const j=(i+1)%n;
+    m.tri(crown[i],crown[j],top,i%4===1?pearl:i%2?p.shine:p.gem);
+    m.tri(upper[i],upper[j],crown[i],i%2?p.gem:tint(p.shine,.85));
+    m.tri(upper[j],crown[j],crown[i],i%4===3?pearl:p.shine);
+    m.quad(lower[i],lower[j],upper[j],upper[i],tint(p.gem,1.23));
+    m.tri(lower[j],lower[i],base[i],i%3?tint(p.gem,.812):p.shine);
+    m.tri(lower[j],base[i],base[j],i%2?p.gem:p.c);
+    m.tri(base[j],base[i],tip,i%2?p.c:tint(p.gem,.69));
+  }
 }
 function cradle(m,p){
   for(const d of sides){
@@ -103,7 +119,8 @@ export function focus(m,wizard,time,pattern,release=0) {
   const y=wizard?.806:.662;
   m.group(0,y,0,time*2.397+release*1.376,()=>surface(m,finish.crystal,()=>{
     if(p.mark==='sun')m.ellipsoid(0,0,0,.1,.101,.1,p.gem,18,10);
-    else spire(m,p,p.base==='death_staff'?.048:0,p.base==='death_staff'?.072:.091);
+    else rigid(m,'crystal/'+p.id+'/'+p.gem+'/'+p.shine+'/'+p.c+'/'+(p.base||''),
+      b=>spire(b,p,p.base==='death_staff'?.048:0,p.base==='death_staff'?.072:.091));
   }),1+.066*release);
 }
 export function orb(m,time,active,pattern){

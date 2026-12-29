@@ -1,6 +1,8 @@
 // The nock is expressed in bow coordinates. Apply the same roll, pitch and
 // yaw as the riser to place the drawing hand even during a tilted volley.
-import {gold,leather,pearl,silver,sides,rigid,bead} from './figure.js';
+import {gold,leather,pearl,silver,steel,sides,rigid,bead} from './figure.js';
+import {finish,piece,surface,bristle} from '../surfaces.js';
+import {fletching} from './fieldGear.js';
 import {inlay,petal,binding} from './etching.js';
 import {piping,sheet} from '../modelling.js';
 
@@ -83,7 +85,6 @@ function limb(m,d,tension,p,long) {
   bead(m,...tip,.026,p.gem);
   return tip;
 }
-import {finish,piece} from '../surfaces.js';
 export function archedBow(m,long,tension,nock,string,pattern,arrowLength=0){
   return piece(m,pattern,finish.wood,()=>bowFrame(m,long,tension,nock,string,pattern,arrowLength));
 }
@@ -92,19 +93,28 @@ function bowFrame(m,long,tension,nock,string,pattern,arrowLength){
   rigid(m,'bow-grip:'+long+':'+p.id,m=>riser(m,p,long));
   for(const d of sides){
     const tip=limb(m,d,tension,p,long);
-    m.rod(...tip,0,nock,string,.006,pearl,5);
+    surface(m,bristle,()=>m.rod(...tip,0,nock,string,.006,pearl,5));
+    const near=tip.map((x,i)=>.112*x+.888*[0,nock,string][i]);
+    m.rod(...near,0,nock,string,.008,p.shadow,6);
   }
-  if(arrowLength>0)arrow(m,nock,string,p,arrowLength);
+  if(arrowLength>0)arrow(m,nock,string,pattern,arrowLength,long);
 }
-export function arrow(m,nock,string,pattern,arrowLength){
-    const p=pattern||shortwood;
-    const head=string+arrowLength;
-    m.rod(0,nock,string,0,nock,head-.069,.012,leather,6);
-    m.rod(0,nock,string,0,nock,string+.06,.015,p.edge,6);
-    m.group(0,nock,string,0,()=>{
-      for(let j=0;j<3;j++)m.group(0,0,0,0,()=>{
-        m.quad([0,.009,.03],[0,.009,.169],[0,.046,.108],[0,.056,.024],j===0?pearl:p.gem);
-      },1,0,j*Math.PI*2/3);
+export function arrow(m,nock,string,pattern,arrowLength,long=false){
+  // The nock follows the string, so the same feathered shaft travels
+  // from the drawing hand to the rest without sliding at full draw.
+  const p=pattern||(long?yew:shortwood);
+  m.group(0,nock,string,0,()=>{
+    surface(m,finish.wood,()=>m.rod(0,0,0,0,0,arrowLength-.066,.012,0xbc7435,7));
+    m.group(0,0,0,0,()=>fletching(m,long,pattern),1,-Math.PI/2);
+    surface(m,finish.metal,()=>{
+      m.rod(0,0,arrowLength-.138,0,0,arrowLength-.074,.016,p.edge,7);
+      const point=[0,0,arrowLength],heel=[0,0,arrowLength-.115];
+      const ridge=[[0,.043,heel[2]],[.014,0,heel[2]+.023],[0,-.043,heel[2]],[-.014,0,heel[2]+.023]];
+      for(let i=0;i<4;i++){
+        const a=ridge[i],b=ridge[(i+1)%4];
+        m.tri(a,point,b,i%2?steel:silver);
+        m.tri(a,b,heel,steel);
+      }
     });
-    m.sweep([[0,nock,head-.137,.013,p.edge],[0,nock,head-.101,.038,silver],[0,nock,head,0]],5);
+  });
 }
