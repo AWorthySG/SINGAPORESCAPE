@@ -1,3 +1,4 @@
+import {brocade} from './streamers.js';
 import {vaneTip} from '../creatures/vanes.js';
 import {backLine} from './sinuous.js';
 import {throat} from './belly.js';
@@ -191,6 +192,7 @@ export function coils(m,p,s,head) {
   joint(m,p,0,anchor[0],anchor[1],anchor[2],anchor[3],chip=>scales(m,p,path,s,chip));
   const end=chip=>{
     if(chip)return;
+    if(s.song&&!p.form?.lair)return brocade(m,p,tail);
     if(s.eternal||s.dawn||s.night){
       const [x,y,z]=tail;
       const d=s.eternal&&!p.form?.lair?-1:1,n=s.night?2:3;

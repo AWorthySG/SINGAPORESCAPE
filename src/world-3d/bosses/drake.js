@@ -1,3 +1,4 @@
+import {turnTail,spines} from './streamers.js';
 import {riftMantle,gardenBack,flare} from './rift.js';
 import {joint,bead,gem,badge,shade,flame,sides,brass,gold,cream,pink,ice} from './forms.js';
 import {tuft,snow,sculpture} from './finish.js';
@@ -75,6 +76,7 @@ function plates(m,p,s,chip){
   const r=s.glass?.212:s.round?.246:.222;
   const h=s.glass?.152:s.round?.211:.202;
   const flank=trunk(m,c,s.pale,r,h,chip);
+  if(!chip&&!p.form?.lair)spines(m,p,s);
   if(chip)return;
   if(s.stone||s.jade||s.round||s.fire)mantleScales(m,{key:p.key},flank,c,k);
   for(let i=-2;i<=2;i++){
@@ -148,6 +150,7 @@ function lowDrake(m,p,s,head){
     [.349+.24*wag,.127,-.724,.077,c],[.527+.59*wag,.206,-.701-.61*swipe,.058,c],
     [.586+.891*wag,.309+.046*beat,-.612-.806*swipe,.046,c],[...tail,.031,c],
     [tail[0]-.041,tail[1]+.071,tail[2]+.037,.003,k]];
+  turnTail(p,path,tail,wag,swipe);
   m.curve(path,11);
   if(p.form?.lair&&!p.arm)gardenBack(m,p,s,y,tail);
   for(let i=2;i<6;i++){
