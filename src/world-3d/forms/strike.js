@@ -29,6 +29,41 @@ const winding={
   eternal:[.154,.201,.037,-.206,.077],celestial:[-.096,.023,-.22,-.038,.304],
   divine:[.135,.178,.052,-.101,.469],
 };
+// Footprint of a resting coil. Start from the neck and work outwards
+// so shifts of the free tail cannot open a seam under the throat.
+// Entries are extra radians, side reach, fore/aft spread, stack and lean.
+const beds={
+  young:     [ .361, .93,1.17,.013, .071],
+  wild:      [-.582,1.21, .91,.083,-.116],
+  feral:     [ .968,1.12,1.05,.037, .108],
+  elder:     [-.957, .93,1.21,.127, .034],
+  dire:      [1.423,1.19, .92,.087,-.074],
+  mythic:    [-.119,1.04,1.17,.141,-.064],
+  primordial:[1.717,1.18, .94,.041, .139],
+  eternal:   [-.804,1.09,1.17,.113,-.087],
+  celestial: [ .327,1.19, .96,.063, .146],
+  divine:    [1.23, .93,1.09,.182, .046],
+};
+function footprint(p){
+  const {stage,habitat}=p.form||{};
+  const [arc,w,d,h,lean]=beds[stage]||[0,1,1,0,0];
+  const king=p.key==='king_cobra',sea=p.key==='sea_snake';
+  const pinch=stage==='young'||stage==='feral'||stage==='elder'||stage==='eternal';
+  const radius=sea?1.169:king?.978:1;
+  let turn=arc+(sea?-1.143:king?.171:0);
+  let width=w*radius,depth=d,tilt=lean;
+  if(habitat){
+    // Flatter spread for shoreline hunters. A heavy python rests its
+    // forebody over the previous loop and trails a longer exposed tip.
+    const broad=(habitat==='dusky')!==pinch;
+    turn+=(broad?-1.614:1.484);
+    width*=broad?1.284:.874;
+    depth*=broad?.848:1.276;
+    tilt+=(broad?-.216:.239);
+  }
+  return {turn:Math.max(-2.384,Math.min(2.885,turn)),width,depth,tilt,
+    stack:h*.547+(sea?-.007:king?.015:habitat?.079:.049)};
+}
 export function posture(p){
   const {stage,habitat}=p.form||{};
   const [x,h,a,b,l]=coils[p.key]||[0,0,0,0,0];
@@ -37,7 +72,7 @@ export function posture(p){
   const align=1-p.hit*.914;
   const rings=p.key==='banded_krait',vip=p.key==='shore_pit_viper';
   const tail=habitat&&rings?(russet?.546:pale?.003:.271):habitat&&vip?(russet?.238:pale?.036:.351):habitat?.121:0;
-  return {x:.287*Math.tanh((x+dx+(pale?.104:habitat?-.111:0))/.287)*align,
+  return {bed:footprint(p),x:.287*Math.tanh((x+dx+(pale?.104:habitat?-.111:0))/.287)*align,
     h:(h+y+(pale?.094:habitat?-.067:0))*(1-.74*p.hit),
     yaw:(a+da+(pale||russet?.24:habitat?-.208:0))*align,pitch:(b+db)*align,
     lift:l+w+tail,sway:habitat||p.key==='cinnamon_kukri'?-1:1};

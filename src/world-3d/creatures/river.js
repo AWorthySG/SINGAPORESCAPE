@@ -212,15 +212,25 @@ export function snake(m,p) {
   const k=key==='paradise_tree_snake'?0xf5772d:key==='cinnamon_kukri'?0x7e4031:porcelain?0xf5f4ed:cloud?0x369f71:gilt?0x239967:band?fire?0xfa6431:gold:shade(c,1.254);
   const {r,height,turn,depth,bend,kind}=ready(p);
   const bow=posture(p),a=Math.sin(t*3),x=.113*a+.055*step+bow.x;
-  const y=Math.max(.438-.11*hit,height+bow.h+.038*a-.281*hit),z=.197+.415*hit;
+  // Raised lips stay clear of the outer coil during the wind-up. The
+  // thickest adults can hold two loops beneath a folded neck.
+  const crownHeight=key==='shore_pit_viper'&&p.form?.stage==='elder'
+    ?(p.form?.habitat?.846:.681):.438;
+  const y=Math.max(crownHeight-.11*hit,height+bow.h+.038*a-.281*hit),z=.197+.415*hit;
   const path=[],count=m.coarse?24:60;
   const belly=band?k:0xffebc3;
   const radius=r*(gilt||crown?1.038:sharp?.723:.828);
+  const bed=bow.bed;
+  const uncoil=key==='spitting_cobra'||key==='paradise_tree_snake'||key==='shore_pit_viper'&&p.form?.stage==='elder';
   for(let i=0;i<=count;i++) {
-    const f=i/count,angle=5.751-(1-f)*turn,q=.487-.255*f+.034*Math.cos(angle*2.419);
+    const f=i/count,angle=5.751-(1-f)*(turn+(uncoil?bed.turn:0));
+    const loose=uncoil?1-f*f:0;
+    const q=.487-.255*f+.034*Math.cos(angle*2.419)+loose*(p.form?.habitat?.096:.049)*(1-f);
     const size=r*Math.min(1,f*4.34)*(1-.149*f+.096*Math.sin(3.1*f));
     const lift=tailCurl(f,bow);
-    const b=[q*Math.cos(angle)+.167*lift*bow.sway,size+.151*f*f+lift,q*depth*Math.sin(angle)-.059,size,
+    const b=[q*Math.cos(angle)*(1+(bed.width-1)*loose)+.167*lift*bow.sway+.314*bed.tilt*loose,
+      size+.151*f*f+lift+(uncoil?bed.stack*Math.sin(Math.PI*f*f):0),
+      q*depth*Math.sin(angle)*(1+(bed.depth-1)*loose)-.059,size,
       Math.floor((band?21:10)*f)%2===1?k:c];
     path.push(b);
     if(i>count*.229&&i%Math.floor(count/5)===0&&vine)

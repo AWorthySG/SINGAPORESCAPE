@@ -18,12 +18,13 @@ function cobraFan(m,p,rings,c){
   const {stage,habitat}=p.form||{};
   const tall=stage==='wild'||stage==='dire',broad=stage==='elder'||habitat==='pale';
   const young=stage==='young';
-  const width=(young?.184:broad?.393:tall?.331:.284)+.047*(p.form?.fan??1);
+  const width=(young?.184:broad?.375:tall?.331:.284)+.047*(p.form?.fan??1)
+    +(habitat?(tall?.021:young?.08:stage==='feral'?.173:.138):0);
   const ribs=rings.map((ring,j)=>{
     const v=j/n,h=ring.length-1;
     const front=ring[h/2],back=ring[0],right=ring[h*.75];
     const arch=Math.pow(Math.max(0,Math.sin(Math.PI*v)),tall?.38:young?.96:.582)*(.654+.578*v);
-    const scallop=habitat?1-.134*Math.sin(7*Math.PI*v):1;
+    const scallop=habitat?1-.086*Math.sin(5*Math.PI*v)-.149*Math.cos(4.9*v):1;
     const centre=[],normal=[],side=[];
     for(let i=0;i<3;i++){
       centre.push((front[i]+back[i])*.5);
@@ -68,11 +69,18 @@ export function serpent(m,p) {
   const wiggle=.082*Math.sin(t*4.5);
   const {reach=1,mane=1}=p.form||{};
   const bow=posture(p),path=[],count=m.coarse?25:67;
+  const {width,depth,turn,tilt,stack}=bow.bed;
+  const field=!!p.form?.habitat;
   for(let i=0;i<=count;i++){
-    const f=i/count,a=f*8.011-4.076,r=(sea?.536:cobra?.473:.485)-f*(sea?.331:.255)+.063*Math.sin(a*2.18+.6);
+    const f=i/count,loose=1-f*f*f,a=3.935-(1-f)*(8.011+turn);
+    const flare=field?.137+tilt*.097:.049;
+    const r=(sea?.536:cobra?.473:.485)-f*(sea?.331:.255)+.063*Math.sin(a*2.18+.6)
+      +flare*loose*(1-f)*(1+.613*Math.sin(a*3.015+turn));
     const size=(sea?.067:cobra?.098:.135-.029*f)*Math.min(1,6.108*f);
-    const x=Math.sin(a)*r*(1.061-.063*f),z=Math.cos(a)*r*.833-.036;
-    const y=.008+size+.134*f*f+tailCurl(f,bow);
+    const side=Math.sin(a)*r,front=Math.cos(a)*r;
+    const x=side*(1.061-.063*f+(width-1)*loose)+front*tilt*loose;
+    const z=front*(.833+(depth-1)*loose*.821)-.036;
+    const y=.008+size+.134*f*f+tailCurl(f,bow)+stack*Math.sin(Math.PI*f*f);
     const band=sea&&Math.floor(f*16)%2===1;
     path.push([x,y,z,size,band?k:!cobra&&!sea&&Math.floor(f*24)%3===2?0x9b5732:c]);
   }
@@ -81,13 +89,20 @@ export function serpent(m,p) {
   crownTail(m,p,path,c,k);
   if(sea){
     // Flattened, laterally compressed tail for swimming.
-    const [a,b,j]=path[2],lift=tailCurl(2/count,bow);
-    vane(m,[[[a-.166,.143+lift,j+.172],[a-.166,.138+lift,j+.172]],
-      [[a-.138,.042+lift,j+.109],[a-.138,.202+lift,j+.109]],
-      [[a-.039,.011+lift,j+.023],[a-.039,.166+lift,j+.023]],
-      [[a,b-.012,j],[a,b+.012,j]]],c,k,{axis:[1,0,0],camber:.022});
+    const fin=[];
+    const width=(p.form?.stage==='elder'?.171:field?.141:.105)*(.819+.181*mane);
+    const end=Math.max(4,Math.round(count*.154));
+    for(let i=0;i<=end;i++){
+      const [x,y,z]=path[i],u=i/end;
+      const l=width*Math.pow(Math.sin(Math.PI*u),.728),r=Math.min(y-.002,l*.859);
+      fin.push([[x,y-r,z],[x,y+l*1.289,z]]);
+    }
+    const tang=[path[end][2]-path[0][2],path[0][0]-path[end][0]];
+    const len=Math.hypot(...tang)||1;
+    vane(m,fin,c,k,{axis:[tang[0]/len,0,tang[1]/len],camber:.016});
   }
-  const x=wiggle+.067*step+bow.x,z=.131+.492*hit;
+  const x=wiggle+.067*step+bow.x+(1-hit)*tilt*(sea?.793:.338);
+  const z=.131+.492*hit+(1-hit)*(sea?.127:field&&cobra?.109:0);
   const y=Math.max(.577-.173*hit,bow.h+(sea?.73:cobra?.936:.783)*(.847+.153*reach)+.031*Math.sin(t*4)-.316*hit);
   const foot=path.at(-1);
   const neck=[[foot[0]+.027,foot[1]-.031,foot[2]-.011,.052,c],
