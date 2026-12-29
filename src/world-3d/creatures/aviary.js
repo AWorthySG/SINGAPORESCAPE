@@ -1,3 +1,4 @@
+import {loftBill,collar,train,offering} from '../forms/loft.js';
 import {carriage} from '../forms/bearing.js';
 import {waderNeck,waderCrown,flightless} from '../forms/waders.js';
 import {display} from '../forms/display.js';
@@ -77,13 +78,16 @@ function plume(m,x,y,z,a,b,length,w,c,tip,eyeSpot) {
 function bill(m,key,long,sun,eagle,owl,hit){
   const hook=eagle||owl,crow=key==='house_crow',duck=key==='ducks';
   const len=hook?.163:long?.384:sun?.247:duck?.194:crow?.215:.129;
-  const width=duck?.086:sun?.016:long?key==='milky_stork'?.052:.034:eagle?.059:.041;
+  const width=crow?.052:duck?.086:sun?.016:long?key==='milky_stork'?.052:.034:eagle?.059:.041;
   const shadeC=sun||crow||key==='white_bellied_sea_eagle'||key==='rock_pigeon'?obsidian:
     owl?0xd68420:key==='grey_heron'?0xf39b25:gold;
   // Holding a little thickness up to the hook keeps raptor bills readable
   // from above. The lower mandible opens through the peck.
-  if(hook){
-    contour(m,[[-.04,0,0,0],[0,width,-.02,.047],[.059,width*.79,-.021,.042],
+  if(hook||crow){
+    if(crow)contour(m,[[-.046,0,0,0],[0,width,-.024,.058],[.074,.051,-.021,.041],
+      [.149,.039,-.018,.023],[.198,.023,-.027,-.001],[.217,.012,-.049,-.021],[.222,0,-.056,-.056]],
+      0x322739,{n:11,back:0x524b68,belly:dark});
+    else contour(m,[[-.04,0,0,0],[0,width,-.02,.047],[.059,width*.79,-.021,.042],
       [.099,width*.602,-.033,.028],[.123,width*.409,-.051,.012],
       [.139,width*.278,-.081,-.014],[.142,0,-.106,-.106]],shadeC,{n:10,belly:dark});
     if(!m.coarse)for(const d of sides)m.ellipsoid(d*width*.827,.016,.034,.009,.006,.013,dark,7,4);
@@ -151,7 +155,7 @@ export function avian(m,p) {
   const width=(owl?.211:long?.179:swift?.164:.184)*form.w;
   const depth=(swift?.152:owl?.223:.184)*form.d,tail=long?.458:swift?.494:.394;
   if(fan)display(m,p,h,form,plume);
-  else if(!tailFan(m,p,h))for(let j=-3;j<=3;j++){
+  else if(!train(m,p,form,h,wing,tip)&&!tailFan(m,p,h))for(let j=-3;j<=3;j++){
     const c=hen?0xd3412a:wing;
     const fork=/kite|tern/.test(key);
     const reach=fork?.342+.079*Math.abs(j):(swift?.552:.447)-.022*Math.abs(j);
@@ -184,9 +188,10 @@ export function avian(m,p) {
       marking(m,body,path,shade(wing,1.244));
     }
   }
-  if(!owl&&(key==='rock_pigeon'||key==='kingcup_sunbird'))for(const d of sides){
+  collar(m,p,h,body,mantle,tip);
+  if(key==='kingcup_sunbird')for(const d of sides){
     for(let j=0;j<3;j++){
-      const tint=key==='rock_pigeon'?(j===1?0x9447b0:0x40ae82):belly;
+      const tint=belly;
       rosette(m,body,.167+j*.034,d*.932+d*j*.231,.021,.173,tint);
     }
   }
@@ -260,7 +265,7 @@ export function avian(m,p) {
       [.461*r,.888*r,-.753*r,.831*r],[.819*r,.602*r,-.566*r,.569*r],
       [r,0,0,0]],head,{n:16,belly:eagle?pearl:shade(head,.906)});
     if(long)waderCrown(m,p,form,skull);
-    else if(key!=='spotted_wood_owl'||p.form?.stage||p.form?.habitat)nape(m,p,r,head,tip);
+    else if(!loftBill(m,key,form,skull,head,tip)&&(key!=='spotted_wood_owl'||p.form?.stage||p.form?.habitat))nape(m,p,r,head,tip);
     for(const d of sides){
       if(owl){
         owlDisc(m,d,head,key);
@@ -308,7 +313,10 @@ export function avian(m,p) {
     if(p.art==='galecrest_tern'||key==='garuda_fledgling')for(let j=-1;j<=1;j++){
       quill(m,j*.031,r*.721,.011,.042,.24,.078,j*.047,head,tip);
     }
-    m.group(0,-.012,r*(owl?1.001:.808),0,()=>bill(m,key,long&&!cassowary,sun,eagle,owl,hit),(owl?.78:1)*form.bill);
+    m.group(0,-.012,r*(owl?1.001:.808),0,()=>{
+      bill(m,key,long&&!cassowary,sun,eagle,owl,hit);
+      offering(m,key,form);
+    },(owl?.78:1)*form.bill);
     if(tuft&&!owl&&!fan&&!cassowary)for(let i=-1;i<=1;i++){
       const end=[i*.062,r*(fan?1.92:1.362),-.087-i*.029];
       m.rod(0,r*.747,0,...end,fan?.006:.019,fan?dark:0xeb4930,6);
