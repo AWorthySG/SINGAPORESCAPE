@@ -94,12 +94,13 @@ export function ridge(m){
     m.group(.102*d,.226,.113,d*1.55,()=>gem(m,0,0,0,.064,teal));
   }
 }
-export function catchFish(m){
-  contour(m,[[-.301,0,0,0],[-.221,.029,-.024,.027],[-.095,.051,-.097,.093],
+export function catchFish(m,t){
+  const flick=.058*Math.sin(9.9*t);
+  contour(m,[[-.301,0,flick,flick],[-.221,.029,-.024+flick*.52,.027+flick*.52],[-.095,.051,-.097,.093],
     [.012,.069,-.109,.102],[.139,.076,-.089,.093],[.237,.052,-.051,.05],
     [.273,0,.002,.002]],0x50bbc8,{n:13,belly:cream,back:0x155478});
   for(const d of sides){
-    vaneTip(m,[0,0,-.192],[0,.043*d,-.288],[0,.151*d,-.393],
+    vaneTip(m,[0,flick*.37,-.192],[0,.043*d+flick,-.288],[0,.151*d+flick*1.63,-.393],
       [.018,.05,.01],teal,0x1a597e,[1,0,0]);
     m.ellipsoid(d*.068,.026,.169,.016,.027,.024,0x34213b,9,5);
     bead(m,.083*d,.039,.179,.008,gleam);

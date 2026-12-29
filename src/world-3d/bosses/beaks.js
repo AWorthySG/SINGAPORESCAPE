@@ -218,7 +218,7 @@ export function birdHead(m,p,bill,owl) {
   else peck(false);
   if(crow)joint(m,p,2,.147,-.106,.459,.139,chip=>{
     if(chip)return;
-    if(p.form?.lair)return m.group(0,-.119,.377,1.369,()=>undyed(m,()=>catchFish(m)),1,.177+.352*drive+.088*beat);
+    if(p.form?.lair)return m.group(0,-.119,.377,1.369,()=>undyed(m,()=>catchFish(m,p.t)),1,.177+.352*drive+.088*beat);
     m.group(0,-.085,.346,.826,()=>{
       m.rod(0,0,-.118,0,0,.163,.025,cream,8);
       for(const d of sides)bead(m,.022*d,0,-.118,.032,cream);

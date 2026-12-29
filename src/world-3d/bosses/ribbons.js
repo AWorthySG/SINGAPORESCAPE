@@ -45,6 +45,14 @@ function skyRay(m,p){
             [.752,.121,-.178,1,.19,.09],[.938,.098,-.067,1.072,.13,.034],
             [1.129,.051,-.023,1.141,.059,-.012]
           ].map(([u,v,w,x,y,z])=>[[u*d*len,v,w],[x*d*len,y,z]]);
+          if(p.form?.lair&&!chip)for(let j=2;j<7;j++){
+            const t=(j-1)*.2;
+            for(const a of frame[j]){
+              a[0]*=1+.126*t;
+              a[1]+=.29*t*t-.057*t;
+              a[2]-=.251*t*t+.203*t;
+            }
+          }
           const at=vane(m,frame,0x1d8dac,0x292366,{camber:.043,vein:0x2dabc4,axis:[0,1,0]});
           if(!chip&&p.form?.lair)for(let j=2;j<=4;j++){
             const [x,y,z]=frame[j][0];
@@ -137,7 +145,23 @@ export function ribbon(m,p) {
     [.16+flow,.117,-.181,.08,c],[.298+flow,.256,-.025,.096,c],[.188,.376,.047,.106,c],
     [-.056,.436,.041,.117,c],[-.259,.536,.017,.118,c],[-.254-flow,.716-.091*drive,-.051,.123,c],
     [-.111,.839-.166*drive,.016,.124,c],[x,y,z,.117,c]];
-  joint(m,p,0,-.244,.592,.066,.149,chip=>{
+  if(p.form?.lair){
+    // A broad spiral on the ocean oar and a double bend for the eel.
+    // All fin roots are read back from this moving backbone.
+    const sweep=oar?[
+      [-.317,.173,-.341],[-.107,.104,-.232],[.199,.108,-.169],[.416,.267,-.013],
+      [.293,.45,.137],[-.042,.371,.243],[-.388,.48,.102],[-.432,.762,-.091],[-.168,.94,-.064]
+    ]:[
+      [-.261,.161,-.28],[-.101,.094,-.399],[.19,.167,-.413],[.227,.346,-.303],
+      [.009,.413,-.082],[-.294,.366,.057],[-.453,.517,.136],[-.368,.762,.048],[-.161,.803,-.062]
+    ];
+    for(let j=0;j<9;j++){
+      const v=j/9,r=path[j][3];
+      const [a,b,h]=sweep[j];
+      path[j]=[a+flow*(1-v),b-.162*drive*v*v,h+.119*drive*v,r*(oar?.912:1.074),path[j][4]];
+    }
+  }
+  joint(m,p,0,path[6][0]+.015,path[6][1]+.056,path[6][2]+.049,.149,chip=>{
     glitter(m,path,oar,voided,big,chip);
   });
   if(!voided){
@@ -161,7 +185,7 @@ export function ribbon(m,p) {
   joint(m,p,2,-.26,.856,.008,.157,chip=>{
     const shapes=path.slice(1,9).map(([x,y,z,r],i)=>{
       const [u,v]=path[i],[a,b]=path[i+2],ang=Math.atan2(b-v,a-u);
-      const off=r*(chip?.911:(i%2?1.828:2.287));
+      const off=r*(chip?.911:p.form?.lair?(i%2?1.443:3.251):(i%2?1.828:2.287));
       return [[x,y,z],[x-Math.sin(ang)*off,y+Math.cos(ang)*off,z-.102]];
     });
     const rays=[];
