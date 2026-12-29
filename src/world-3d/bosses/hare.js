@@ -140,7 +140,23 @@ function longEar(m,p,d){
     for(let i=0;i<3;i++)bead(m,x+.031*i,y-.062-.033*i,z+.105,.02,gleam);
   }
 }
+function courtEar(m,p,d){
+  const roll=.031*p.beat-.053*p.drive;
+  const path=[[.124,.095,-.086,.056],[.219,.155,-.091,.081],[.319,.213+roll,-.089,.089],
+    [.408,.157+roll,-.023,.093],[.429,.011+roll,.013,.073],[.391,-.034+roll,.043,.023]];
+  m.curve(path.map(([x,y,z,r],i)=>[x*d,y,z,r,i<4?p.c:0xe894ae]),10);
+  m.curve(path.map(([x,y,z,r],i)=>[x*d,y,z+.764*r,r*.52,i>2?0xf4adac:berry]),8);
+  if(!p.arm){
+    const [x,y,z]=path[4];
+    m.group(d*x,y+.046,z+.051,.112*d,()=>{
+      gem(m,0,0,.013,.041,0x38d0e4);
+      m.curve([[-.071,0,-.066,.012,brass],[0,-.016,.032,.012,gold],[.073,.013,-.052,.011,gleam]],7);
+      bead(m,0,-.052,.034,.021,gold);
+    });
+  }
+}
 function flick(m,p,d,otter,jade,regent){
+  if(regent&&!p.form?.lair)return courtEar(m,p,d);
   if(jade&&p.form?.lair)return longEar(m,p,d);
   const l=otter?.074:regent?.173:jade?.228:.257;
   const width=otter?.068:regent?.109:jade?.104:.088;
@@ -179,6 +195,12 @@ export function critter(m,p) {
       [y-.169,.277,.25,hue,-.093],[y-.06,.296,.269,hue,-.063],
       [y+.038,.253,.23,hue,-.031],[y+.104,.211,.178,hue,-.016],
       [y+.192,.152,.132,hue,-.008],[y+.236,0,0,hue]],18,true,true);
+    if(regent&&!chip&&!p.form?.lair){
+      m.lathe([[y-.146,0,0,berry,-.108],[y-.122,.311,.266,berry,-.093],
+        [y-.091,.328,.283,brass,-.083],[y-.055,.319,.271,gold,-.079],[y+.078,.261,.203,berry,-.036],
+        [y+.119,.175,.161,0x692c71],[y+.124,0,0,berry]],18,true,true);
+      gem(m,0,y+.042,.224,.052,0x38d0e4);
+    }
     const bib=otter?0xffdca5:rice;
     m.lathe([[y-.269,0,0,bib,.074],[y-.241,.126,.074,bib,.109],
       [y-.14,.209,.127,bib,.113],[y-.046,.207,.119,bib,.121],

@@ -1,3 +1,4 @@
+import {surf} from './surge.js';
 import {fairyCourt} from './fairyCourt.js';
 import {relics} from './oldTales.js';
 import {dress} from './courtDress.js';
@@ -183,6 +184,7 @@ export function sovereign(m,p){
       if(s.diver)tide(q,p,chip);
       else if(s.mask)mystery(q,p,chip);
       else tresses(q,p,s,chip);
+      if(s.siren&&!chip&&!p.form?.lair)surf(q,p,s);
       dress(q,p,s,chip);
       if(!s.mask)surface(q,finish.skin,()=>head(q,p,s,skin));
     }));
