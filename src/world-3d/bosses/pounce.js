@@ -1,3 +1,4 @@
+import {newMane,runner} from './mantles.js';
 import {whiskers} from './maneForms.js';
 import {contour,marking,rosette} from '../creatures/contour.js';
 import {haunch,ruff} from '../creatures/detail.js';
@@ -95,7 +96,8 @@ function fit(m,p,s,chip) {
 function train(m,p,s,y){
   const {t,c,k,accent,drive,prep,beat}=p;
   const rise=.084*Math.sin(t*3.021),wave=.078*Math.sin(3.021*t-.476);
-  const end=[.426+wave,.661+rise-.094*drive,-.397+.094*prep];
+  const end=[(s.clock?.553:s.nian?.37:.426)+wave,
+    (s.clock?.754:s.jasper?.88:s.matron?.588:.661)+rise-.094*drive,-.397+.094*prep];
   if(s.storm)return stormTrain(m,p,y,wave);
   if(s.moon)return flukes(m,p,true);
   // The tail balances the shoulders during a rake. The leopard's
@@ -166,6 +168,16 @@ function train(m,p,s,y){
         [x,.41,-.458,.112,c],[x+.061,h,-.431,.077,cream],[x-.021,h+.163,-.383,.002,cream]],10);
     }
     return;
+  }
+  if(s.sultan||s.harimau){
+    const side=s.sultan?1:-1;
+    for(let i=1;i<path.length;i++){
+      const u=i/(path.length-1);
+      path[i][0]*=side*(s.sultan?.976:1.153);
+      path[i][1]+=u*(s.sultan?.238:-.104);
+      path[i][2]+=u*.146;
+      path[i][3]*=s.sultan?1.216:1.114;
+    }
   }
   m.curve(path,9);
   if(s.matron)joint(m,p,2,...end,.099,chip=>{
@@ -308,6 +320,7 @@ export function cat(m,p){
   const rise=s.moon?.056:s.clock?.026:s.nian?-.101:s.harimau?-.059:s.sultan?.096:0;
   const h=y+rise*rest+(s.royal?.411:s.storm?.119:s.hunter?.181:s.cat?.249:.28)+.039*beat-(s.hunter?.048:.029)*drive-.036*prep;
   train(m,p,s,y);
+  m.group(0,y,-.064,0,()=>runner(m,p,s));
   const body=chip=>m.group(0,y,-.104,0,()=>sculpture(m,'flanks/'+p.key+'/'+p.c+'/'+chip,q=>fit(q,p,s,chip)),
     1,s.hunter?(s.storm?.226:.151)+.16*prep-.131*drive:.057);
   if(s.royal)body(false);
@@ -320,6 +333,7 @@ export function cat(m,p){
   const turn=s.clock?-.174:s.harimau?.149:s.sultan?.118:s.jasper?.204:s.moon?-.181:s.nian?.185:0;
   const pitch=s.moon?-.178:s.clock?-.087:s.nian?.138:s.jasper?.071:s.sultan?-.111:0;
   m.group(0,h,headZ,step*.113+beat*.053+turn*rest,()=>{
+    newMane(m,p,s);
     whiskers(m,p);
     if(s.royal)pageant(m,p,s);
     else catFace(m,p,s);

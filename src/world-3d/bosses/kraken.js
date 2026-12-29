@@ -109,19 +109,29 @@ function arm(m,p,j,y,artist,emperor){
   m.group(.134*Math.sin(a),y-.157,.134*Math.cos(a),a,()=>{
     const curl=chip=>{
       const col=artist?pigment[j]:shade(c,1.154);
-      const liftArm=artist&&!tool&&!lash&&j%3!==0?.298:emperor&&j%2?.138:0;
+      const liftArm=p.form?.lair?(artist&&!tool&&!lash&&j%3!==0?.298:emperor&&j%2?.138:0):
+        lash||tool?0:artist?(j===2||j===5?.164:.487):
+        emperor?(j===1||j===6?.407:.07):j===2||j===5?.294:.031;
       const path=[[0,.061,0,.134,shade(c,.79)],[.012*sign,-.063,.117,.121,shade(c,.934)],[.041*sign,base,.239,.097,c],
         [.088*sign,base+.019+lift*.519,chip?.26:to-.099,chip?.058:.079,c]];
       if(!chip){
         path.push([.119*sign,end+.124+liftArm*.47,to,.067,c],[.076*sign,end+.242+liftArm,to-.013,.052,col],
           [-.017*sign,end+.208+liftArm,to-.073,.035,col],[-.031*sign,end+.135+liftArm,to-.079,.02,col],
           [.021*sign,end+.128+liftArm,to-.051,.004,col]);
+        if(liftArm>.381){
+          // Long mantle arms narrow into a whorl behind the head. The
+          // artist carries the paint into the stroke, the emperor coils in.
+          for(let i=4;i<path.length;i++){
+            path[i][0]+=sign*(i-4)*(artist?.019:.039);
+            path[i][2]+=artist?.086:-.019;
+          }
+        }
         if(artist){
-          bead(m,.068*sign,end+.243+liftArm,to-.013,.048,col);
+          bead(m,path[5][0],end+.243+liftArm,path[5][2],.048,col);
           if(liftArm){
-            m.curve([[.052*sign,end+.222+liftArm,to,.013,col],
-              [.074*sign,end+.283+liftArm,to+.069,.027,col],[.15*sign,end+.316+liftArm,to+.08,.004,col]],7);
-            bead(m,.153*sign,end+.337+liftArm,to+.096,.023,col);
+            const [x,h,z]=path[5];
+            m.curve([[x,h,z,.013,col],[x+.051*sign,h+.054,z+.069,.027,col],[x+.086*sign,h+.096,z+.082,.004,col]],7);
+            bead(m,x+.111*sign,h+.122,z+.087,.023,col);
           }
           if(lash&&drive>.39)bead(m,.054*sign,end+.239,to+.122*drive,.029,col);
         }

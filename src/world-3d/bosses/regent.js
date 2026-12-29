@@ -1,3 +1,4 @@
+import {sunLocks} from './mantles.js';
 import {whiskers} from './maneForms.js';
 import {royalMane,dawnMane} from './crest.js';
 import {scroll} from './brush.js';
@@ -337,7 +338,7 @@ function lion(m,p){
   });
   m.group(.034*p.step,h+(star?.314:sun?.437:.459)+.012*p.beat-.043*p.prep-.085*p.drive,.093+lean,
     .069*p.step-.109*p.drive+(star?.163:royal?-.089:.146)*rest,
-    ()=>head(m,p,sun,star),star?1.042:sun?.941:1.031,(star?.084:sun?-.103:-.021)-.221*p.drive+.133*p.prep,
+    ()=>{head(m,p,sun,star);sunLocks(m,p,sun,star);},star?1.042:sun?.941:1.031,(star?.084:sun?-.103:-.021)-.221*p.drive+.133*p.prep,
     .027*p.beat+(royal?.062:sun?-.079:0)*rest);
 }
 export const royalLions={
