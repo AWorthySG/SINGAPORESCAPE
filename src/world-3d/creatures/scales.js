@@ -167,7 +167,7 @@ function paddle(m,d,j,y,z,t,hit,c,k,shape){
         m.ellipsoid(u,s,v,.048,.036,.044,a%2?0x369c68:0x237d58,8,5);
       }
     },1,0,-d*1.571);
-  },j>0?1+shape.splay*2:.771,-.169,
+  },j>0?1+shape.splay*2:shape.rear,-.169,
     d*((.227+.116*shape.splay)*Math.sin(t*6+j)-.307*hit+shape.bank*(j>0?.82:.313)-.087)+shape.roll*(1-hit));
 }
 const tints={
@@ -223,7 +223,7 @@ function back(m,y,p,c,k,rear){
 
 function leg(m,p,d,j,y,c,k,shape){
   const front=j>0,a=d*j*p.step;
-  const z=.245*j+.108*a+.066*p.hit*(front?1:-1);
+  const z=.245*j+.108*a+.066*p.hit*(front?1:-1)+shape.pace*d*j;
   const lift=.048+.069*Math.max(0,a);
   const x=(.317+shape.splay)*d,jointZ=.177*j+.033*a;
   const shadeC=shade(c,.776),top=shade(c,1.1);
@@ -260,15 +260,15 @@ export function reptile(m,p){
     back(m,y,p,c,k,rear);
     const tail=.119*Math.sin(t*3.7)+.121*step;
     const {reach=1,fan=1,stage,rank=0}=p.form||{};
-    const end=(croc?.913:monitor?.657:wet?.957:.803)*(.689+.311*reach);
+    const end=(croc?.913:monitor?.657:wet?.957:.803)*(.689+.311*reach)*shape.length;
     const rows=[];
     for(let i=0;i<=16;i++){
       const u=i/16;
       const x=shape.side*(u*u*(end+tail)*.87+(monitor?.314*Math.sin(u*u*Math.PI*1.149):0)
         +shape.curl*u*Math.sin(u*Math.PI*1.083));
-      const z=-.293-.731*Math.sin(u*(croc?2.367:wet?2.421:2.747));
+      const z=-.293-shape.swing*Math.sin(u*(shape.bend??(croc?2.367:wet?2.421:2.747)));
       const lift=y*(1-.806*u)+(.073+shape.tail)*u**3+(monitor?.414:wet?.049:0)*u*u-(monitor?.191*u**14:0);
-      const r=(croc?.163:wet?.106:monitor?.132:.156)*(1-.982*u);
+      const r=(croc?.163:wet?.106:monitor?.132:.156)*(1-.982*u)*shape.girth;
       const band=monitor?i%4===3?0xf5ad47:i%4===0?0xb86317:c:wet&&i%3===1?k:i%3===1?rear:c;
       rows.push([x,lift,z,r,band]);
       if(croc&&i>1&&i<12&&!m.coarse)for(const d of sides){
@@ -311,6 +311,16 @@ export function reptile(m,p){
     const fork=turtle||croc?0:Math.max(.015,.202*Math.sin(8*t))+.137*hit;
     if(heavy||wet){
       const g=heavy?.151:.099;
+      if(heavy&&p.form?.habitat){
+        const fan=p.form.stage==='feral'?.274:.227;
+        // The dewlap hangs from the lower jaw and folds in on the bite.
+        const rows=[];
+        for(let i=0;i<=9;i++){
+          const u=i/9,b=-.228+.339*u,a=Math.sin(u*Math.PI);
+          rows.push([[0,-.032,b],[0,-.061-a*fan*(1-.414*hit),b-.047*a]]);
+        }
+        vane(m,rows,rear,k,{axis:[1,0,0],camber:.019,vein:shade(c,1.296)});
+      }
       const skin=contour(m,[[-.247,0,-.07,-.07],[-.183,g*.823,-g-.016,.033],
         [-.078,g*.934,-g*1.323,.067],[.021,g,-g*1.169,.056],
         [.083,g*.758,-g*.77,.022],[.107,0,-.052,-.052]],c,{belly:k,n:14});

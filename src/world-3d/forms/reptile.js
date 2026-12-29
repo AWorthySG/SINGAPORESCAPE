@@ -84,6 +84,16 @@ const ocean={
   wild:[-.306,.526,.074,.211,.264],feral:[.02,.062,.03,.259,-.276],
   elder:[.683,.277,.237,.28,-.215],dire:[-.106,.579,-.18,.351,.248],
 };
+// Reach of the free end, depth of the bend, turn at the hip, taper,
+// throat clearance, foreleg spread and offset of the leading hand.
+const trails={
+  wildform_saltwater_crocodile:[.619,.964,1.951,1.112,.074,.063,.082],
+  wildform_feral_saltwater_crocodile:[1.194,.804,2.317,1.108,.032,.067,-.077],
+  wildform_komodo_dragon:[.947,.601,3.274,.913,.121,-.032,-.092],
+  wildform_feral_komodo_dragon:[.756,.723,3.069,.867,.153,-.04,.063],
+  celestial_saltwater_crocodile:[1.316,.991,2.214,1.126,.034,.037,.032],
+  mythic_saltwater_crocodile:[.91,.653,3.067,1.076,.129,.089,-.073],
+};
 export function counterbalance(p){
   const {stage,habitat}=p.form||{};
   const [head,neck,tail,curl,splay]=movement[stage]||[0,0,0,0,0];
@@ -91,9 +101,12 @@ export function counterbalance(p){
   if(turtle){
     const [sweep,bank,roll,dome,turn]=(habitat?ocean:stroke)[stage||'local']||stroke.local;
     return {head:(.091+head*.911+(habitat?.028:0))*(1-.746*p.hit),
-      neck:neck+(habitat?.043:0),splay,sweep,bank,roll,dome,turn:turn*(1-p.hit)};
+      neck:neck+(habitat?.043:0),splay:splay+(stage==='wild'?(habitat?.116:.079):0),
+      sweep,bank,roll,dome,turn:turn*(1-p.hit),rear:habitat?.931:stage==='wild'?.58:.771};
   }
-  return {head:((heavy?.052:wet?.037:0)+head+(habitat?.049:0))*(1-.746*p.hit),
+  const [length=1,swing=.731,bend,girth=1,rise=0,width=0,pace=0]=trails[p.form?.id]||[];
+  return {head:((heavy?.052:wet?.037:0)+head+(habitat?.049:0)+rise)*(1-.746*p.hit),
     neck:neck+(habitat?.043:0),tail:tail+(wet?.309:0)+(habitat?.126:0),
-    curl,side:habitat?-1:1,splay:splay+(habitat?.032:0)};
+    curl,side:habitat?-1:1,splay:splay+(habitat?.032:0)+width,
+    length,swing,bend,girth,pace:pace*(1-p.hit)*(1-(p.walk||0))};
 }
