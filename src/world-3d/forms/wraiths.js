@@ -267,6 +267,27 @@ function shadeSpirit(m,p){
   });
   m.group(0,.147,.05,0,()=>{
     mantle(m,p,c,k,{tip,veil:rank===10});
+    if(habitat&&rank===10)undyed(m,()=>{
+      // A pair of brass astrolabe arcs fasten to the mantle. A small
+      // captured star slides between the two engraved channels.
+      for(const d of sides){
+        const arc=(a,r,z)=>[d*(.063+r*Math.sin(a)),.036+r*Math.cos(a),z];
+        for(const r of [.396,.45])m.sweep(Array.from({length:17},(_,i)=>{
+          const a=.104+i*.146;
+          return [...arc(a,r,-.136),.018,i%3?gold:0xb36b26];
+        }),8,true);
+        m.curve([[d*.172,-.159,-.111,.043,0x392968],[d*.356,-.292,-.135,.031,gold],
+          [d*.471,-.137,-.136,.013,0xa1664d]],8);
+        for(let j=0;j<8;j++){
+          const a=.104+j*.298;
+          m.rod(...arc(a,.382,-.136),...arc(a,j%2?.493:.454,-.136),.011,0xe79429,6);
+          if(j%2)bead(m,...arc(a,.491,-.136),.021,ice);
+        }
+        const a=1.206+d*.848*Math.cos(p.t*1.522);
+        badge(m,...arc(a,.421,-.105),.083,ice,4);
+        bead(m,...arc(a,.421,-.091),.031,pearl);
+      }
+    });
     if(p.form?.id==='mythic_wraith')crescentCowl(m,p);
     if(rank===11)for(const d of sides){
       for(let i=0;i<4;i++){

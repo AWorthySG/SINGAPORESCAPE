@@ -181,6 +181,19 @@ export function kuning(m,p){
       }
       badge(m,0,.342,.232,.048,brass);
     }
+    if(i===2){
+      // A radial train of flames fans open during the wind-up. Its
+      // longer central flame stays behind the face in the leap.
+      for(let j=-4;j<=4;j++){
+        const a=j*.394,x=Math.sin(a),v=Math.cos(a),z=-.102-.026*(j%2);
+        const r=(j%2?.529:.646)+.047*Math.cos(p.t*5.917-j*.721)+.066*Number(p.windup);
+        const end=[x*r,.218+v*r,z-.159-.126*p.hit];
+        const at=vaneTip(m,[x*.129,.209+v*.09,z],[x*.342,.238+v*.353,z-.109],
+          end,[v*.126,-x*.117,.027],j%2?0xff6825:gold,0xb83c19);
+        m.curve([[...at(.126,.5,.009),.021,ember],[...at(.513,.5,.018),.039,citrus],
+          [...at(.919,.5,.017),.001,pearl]],7);
+      }
+    }
     const count=[2,3,4,2,3,4][i];
     const w=[.429,.521,.496,.377,.437,.594][i];
     for(const d of sides)for(let j=0;j<count;j++){

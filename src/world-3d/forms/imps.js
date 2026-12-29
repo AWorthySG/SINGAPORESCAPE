@@ -18,7 +18,9 @@ const spreads=[
 
 function flight(m,p,d){
   const {rank=0,habitat,fan=1}=p.form||{};
-  const [lift,span,tip,n,rake]=habitat&&rank===3?[.247,.881,-.015,4,.338]:
+  const [lift,span,tip,n,rake]=habitat&&rank===5?[.92,.53,.533,4,.294]:
+    habitat&&rank===4?[.361,.852,-.109,3,.143]:
+    habitat&&rank===3?[.247,.881,-.015,4,.338]:
     habitat&&rank===8?[.873,.827,.236,4,.157]:spreads[rank]||spreads[0];
   const stride=Math.sin(p.t*4.745),accent=rank>=10?gold:rank>=5?pearl:0xf48b58;
   const tall=rank===7||rank===9;
@@ -101,6 +103,30 @@ function ram(m,d,high){
 
 export function horns(m,p,d){
   const {rank=0,habitat,mane=1}=p.form||{};
+  if(habitat&&rank===4){
+    // Old furnace keepers have swept ivory horns and a plait under
+    // each cheek. The braids follow the tilt of the jaw.
+    undyed(m,()=>{
+      m.curve([[d*.085,.144,-.029,.084,hide],[d*.204,.251,-.046,.081,0xbe8152],
+        [d*.346,.308,-.129,.059,0xefd393],[d*.439,.437,-.181,.039,pearl],
+        [d*.409,.52,-.109,.024,0xfff0cf],[d*.316,.471,-.031,.001,pearl]],9);
+      for(let i=0;i<3;i++)m.curve([[d*.132,-.074,.143,.046,0x795633],
+        [d*(.184-.035*i),-.181,.202,.041,0xffe0b6],
+        [d*.133,-.249,.213,.03,0xeaa876],
+        [d*(.15-.019*i),-.328,.228,.001,pearl]],7);
+      m.frustum(d*.134,-.254,.214,.045,.054,.036,gold,8);
+    });
+    return;
+  }
+  if(habitat&&rank===5){
+    undyed(m,()=>{
+      for(let j=0;j<3;j++)m.curve([[.108*d,.141,-.037,.061,0x501938],
+        [d*(.241+.019*j),.236-.052*j,-.046,.056,0x5c3859],
+        [d*(.372+.049*j),.269-.082*j,.033,.042,0x903d64],
+        [d*(.483+.029*j),.389-.156*j,.094,.003,0xffd362]],9);
+    });
+    return;
+  }
   if(rank===8){
     undyed(m,()=>surface(m,finish.horn,()=>ram(m,d,!!habitat)));
     if(habitat)m.curve([[d*.072,.167,-.054,.074,blood],[d*.082,.289,-.088,.046,hide],
