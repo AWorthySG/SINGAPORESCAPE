@@ -332,12 +332,22 @@ export function installPhoneDock(ui) {
         row.setAttribute('role', 'group');
         row.setAttribute('aria-label', 'Quick actions');
         row.append(...actions[tab]());
-        section.prepend(row);
+        if (tab === 'skills') {
+          const more = node('details', 'skill-overview');
+          const summary = node('summary');
+          summary.append(node('b', 'skill-brief', 'Total level ' + ui.game.skills.totalLevel().toLocaleString('en-SG')),
+            node('span', '', 'Training & perks'));
+          more.append(summary, row);
+          // Move the actual banner, including the running Focus clock. It
+          // remains mounted when the window is detached or the fold shuts.
+          for (const el of section.querySelectorAll('#skills-total, #skills-jump')) more.append(el);
+          section.prepend(more);
+        } else section.prepend(row);
         mounted.add(section);
       }
       if (tab === 'equipment') gear();
     };
-    return { show, gear, bag, note: notices.note };
+    return { show, gear, note: notices.note };
   }
   const tools = node('div', 'pd-tools');
   subtabs.after(tools);
@@ -361,15 +371,5 @@ export function installPhoneDock(ui) {
     }
     gear();
   }
-  function bag(actions) {
-    const select = !touch && actions.querySelector('[data-select]');
-    for (const [id, text] of [['materials', 'Materials'], ['tackle', 'Bait & lures']]) {
-      const b = node('button', '', text);
-      b.type = 'button';
-      b.dataset.filter = id;
-      if (select) select.before(b);
-      else actions.append(b);
-    }
-  }
-  return { show, gear, bag, note: notices.note };
+  return { show, gear, note: notices.note };
 }

@@ -4,13 +4,15 @@ import { chebyshev } from '../core/utils.js';
 export function bossBarOpponent(game) {
   const p = game.player, target = p.target;
   const near = game.nearbyNpcs ? game.nearbyNpcs() : game.npcs;
-  const engaged = (n) => n?.alive && chebyshev(n.x, n.y, p.x, p.y) <= 16 &&
+  // A healer can remain selected for the frame its boss disappears. Let
+  // the next actual attacker take the strip as soon as the encounter ends.
+  const engaged = (n) => n?.alive && (!n.mechHealer || n.mechHealer.alive) && chebyshev(n.x, n.y, p.x, p.y) <= 16 &&
     (n.target === p || target === n || target?.mechHealer === n || n.combatLatch > 0);
   const targetBoss = target?.mechHealer || (target?.def.boss ? target : null);
   return (engaged(targetBoss) ? targetBoss : null)
     || near.find(n => engaged(n) && n.def.boss)
     || (target?.attackable && engaged(target) ? target : null)
-    || near.find(n => n.target === p && engaged(n) && n.attackable);
+    || near.find(n => n.target === p && engaged(n) && (n.attackable ?? n.champion));
 }
 
 /** The monster at Interact focus, including an explicit selection in the field. */

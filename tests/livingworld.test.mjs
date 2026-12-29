@@ -118,7 +118,18 @@ test('someone you click stops, turns to you, and waits; then carries on', () => 
   setHour(g, 23);
   run(g, 2);   // she sets off home
   assert.ok(z.isMoving || z.path.length, 'walking home');
-  g.defaultNpcAction(z);
+  // A changed stall layout can put her next step right beside the player.
+  // Start two tiles from her actual stopping point to exercise the walk.
+  const standOff = gap => {
+    const x = z.isMoving ? z.tx : z.x, y = z.isMoving ? z.ty : z.y;
+    const [dx, dy] = [[gap, 0], [-gap, 0], [0, gap], [0, -gap]]
+      .find(([a, b]) => !g.world.isBlocked(x + a, y + b));
+    const p = g.player;
+    p.stopNow(); p.clearAction();
+    p.x = p.tx = x + dx; p.y = p.ty = y + dy;
+  };
+  standOff(2);
+  assert.ok(g.defaultNpcAction(z), 'start the walk to a moving speaker');
   const action = g.player.action;
   assert.equal(action?.type, 'talk');
   run(g, 3);
@@ -127,9 +138,14 @@ test('someone you click stops, turns to you, and waits; then carries on', () => 
   assert.ok(Math.abs(action.target.x - stopped.x) <= 0 && Math.abs(action.target.y - stopped.y) <= 0, 'you walk to where she stands');
   const p = g.player;
   assert.deepEqual(z.facing, { dx: Math.sign(p.x - z.x), dy: Math.sign(p.y - z.y) }, 'she turned to you');
-  // While you talk (a dialogue box open beside her) she stays put.
-  g.ui = new Proxy({ modal: { kind: 'dialogue' } }, { get: (t, k) => (k in t ? t[k] : () => {}) });
-  p.clearAction();
+  // Beside her, Talk should instead open the dialogue right away.
+  standOff(1);
+  let speaker;
+  const ui = { modal: null, openDialogue(n) { speaker = n; this.modal = { kind: 'dialogue', speaker: n }; } };
+  g.ui = new Proxy(ui, { get: (t, k) => (k in t ? t[k] : () => {}) });
+  g.defaultNpcAction(z);
+  assert.ok(speaker === z, 'the adjacent speaker opens immediately');
+  assert.ok(!p.action, 'no stale walk to the speaker');
   run(g, HOLD_TICKS + 10);
   assert.deepEqual({ x: z.x, y: z.y }, stopped, 'she waits while you talk');
   // Done talking: she goes on home.

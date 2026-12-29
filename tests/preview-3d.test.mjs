@@ -28,7 +28,8 @@ test('ground picking follows the orbit, screen size and camera zoom', () => {
 
 test('3D field trip has local inventory, a working bank, and regrowing trees', () => {
   const game=new Adventure();
-  game.objective();
+  assert.equal(game.focus.kind, 'guide', 'Talk and the gold objective agree before the first tap');
+  game.select(game.focus);
   advance(game,3);
   assert.equal(game.goal[0],'tree');
   const tree=game.nearest('tree');
@@ -171,4 +172,56 @@ test('Hex and Chaos Storm spread one curse and Soul Siphon heals its caster',()=
   g.useSkill(4);
   advance(g,1.1);
   assert.ok(g.entities.filter(e=>e.kind==='dummy').every(e=>e.curseUntil>g.time));
+});
+
+test('the class shelf mixes styles and local jobs without reordering saved classes', async () => {
+  const { CLASS_PLAY, CLASS_TIPS, classShelf } = await import('../src/data/classRoster.js');
+  const before = ROSTER.map(job => job.id);
+  const shelf = classShelf(ROSTER);
+  assert.deepEqual(shelf.slice(0, 2).map(job => job.id), ['swordsman', 'hawker']);
+  assert.deepEqual(new Set(shelf), new Set(ROSTER));
+  assert.equal(shelf.length, ROSTER.length);
+  assert.deepEqual(ROSTER.map(job => job.id), before);
+  for (const job of shelf) {
+    assert.match(CLASS_PLAY[job.id], /^.{10,54}\.$/, job.id);
+    assert.match(CLASS_TIPS[job.id], /^.{10,72}\.$/, job.id);
+    assert.notEqual(CLASS_PLAY[job.id], CLASS_TIPS[job.id]);
+  }
+});
+
+test('practice guides the first usable move, yields to a combo and returns to patrol', async () => {
+  const { practiceOpener, moves } = await import('../src/preview-3d/combos.js');
+  for (const job of ROSTER) {
+    const g = new Adventure(() => {}, job.id);
+    assert.equal(practiceOpener(g), null);
+    g.practice();
+    const opener = practiceOpener(g);
+    assert.ok(opener && opener.kind !== 'passive', job.id);
+    assert.ok(moves[job.id].some(([pair]) => pair[0] === opener.code), job.id);
+    if (job.id === 'swordsman') {
+      assert.equal(opener.name, 'Parry');
+      assert.equal(opener.slot, 3);
+      assert.equal(job.skills[5].art, 'shield_wall');
+    }
+    g.cooldowns[opener.id] = g.time + 3;
+    assert.notEqual(practiceOpener(g), opener);
+    g.combo = { until: g.time + 1 };
+    assert.equal(practiceOpener(g), null);
+    g.combo = null;
+    g.objective();
+    assert.equal(g.target.kind, 'guide');
+    assert.equal(g.practising, false);
+    assert.equal(practiceOpener(g), null);
+  }
+});
+
+test('a ground tap and a dodge use a snapshot of their original practice coordinates', () => {
+  const g = new Adventure();
+  const tile = { x: g.player.x, z: g.player.z };
+  const start = { ...tile };
+  g.walkTo(tile);
+  g.burst(tile, 'dodge');
+  tile.x += 1;
+  assert.deepEqual(g.path.at(-1), start);
+  assert.deepEqual(g.bursts.at(-1), { ...start, kind: 'dodge', t: 0 });
 });

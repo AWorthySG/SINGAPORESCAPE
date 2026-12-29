@@ -31,6 +31,7 @@ import { installBossFinder, bossTrackRows, bossTrackStatus, drawBossLairs } from
 import { goToBoss, trackInfo } from '../game/bossfinder.js';
 import { heritageTownAt, rememberDestination } from '../game/destinations.js';
 import { favouriteControl, mountLandmarkControls, mountSavedDestinations } from './destinationui.js';
+import { CLASS_PLAY, CLASS_TIPS, classShelf } from '../data/classRoster.js';
 import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, classWeaponNames, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, tomeOnly } from '../data/classes.js';
 import { SKILL_HOURS, windowLabel } from '../data/skillhours.js';
 import { JOB_KITS } from '../data/jobs/index.js';
@@ -988,6 +989,7 @@ export class UI {
     // Walking past things changes it often: the words are edited in place when
     // the caption keeps its shape (a new structure restyles the HUD, see setText).
     const [verb, noun] = interactCaption(label, target);
+    btn.classList.toggle('talk-action', verb === 'Talk to' || verb === 'Talk');
     const words = btn.querySelector('.ib-verb');
     const a = words.firstChild, b = a?.nextSibling;
     const nounText = b?.className === 'ib-noun' && !b.nextSibling && b.firstChild?.nodeType === 3 && b.firstChild === b.lastChild ? b.firstChild : null;
@@ -1585,6 +1587,7 @@ export class UI {
       this._trkHTML = html;
       el.innerHTML = html;
       el.classList.toggle('trk-many', !!el.querySelector?.('.trk-multiple'));
+      el.classList.toggle('trk-raid', !!el.querySelector?.('.oq-raid'));
       const list = el.querySelector?.('.trk-rows');
       if (list && scroll) list.scrollTop = scroll;
       if (openedFromPicker) this._modalOpener = el.querySelector('.trk-more') || el.querySelector('.trk-fold');
@@ -1820,6 +1823,7 @@ export class UI {
   setCombatHud(active) {
     if (!!this._combatHud === active) return;
     this._combatHud = active;
+    if (active) this.lane?.onEngage?.();
     if (this._applyChatFold && !this._collapse.chatPinned) this._applyChatFold(active || !!this._collapse.chat);
   }
 
@@ -2665,6 +2669,7 @@ export class UI {
         const terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
         const filter = select?.value;
         const active = terms.length > 0 || !!filter;
+        if (view === 'quests') list.classList.toggle('journal-searching', active);
         if (view === 'equipment') {
           panel.classList.toggle('gear-filtered', active);
           this._syncGearFilterLabel?.();
@@ -2723,18 +2728,16 @@ export class UI {
     filter.add(new Option('Favourites', 'favourites'), 1);
     const actions = document.createElement('div');
     actions.className = 'bag-shortcuts';
-    actions.innerHTML = '<button type="button" data-filter="favourites">★ Favourites</button>'
-      + '<button type="button" data-filter="gear">Gear</button><button type="button" data-filter="food">Food</button>'
-      + '<button type="button" data-select>Select</button>'
+    actions.innerHTML = '<span class="bag-usage"></span><button type="button" data-stars aria-pressed="false">★ Favourites</button><button type="button" data-select>Select items</button>'
       + '<button type="button" data-fave="yes" hidden>★ Add</button><button type="button" data-fave="no" hidden>Remove ★</button>'
       + '<button type="button" data-cancel hidden>Cancel</button>';
-    this.phoneDock?.bag(actions);
+    this._invTools.usage = actions.querySelector('.bag-usage');
     empty.before(actions);
     actions.addEventListener('click', (e) => {
       const button = e.target.closest('button');
       if (!button) return;
-      const { filter: category, fave, select } = button.dataset;
-      if (category) filter.value = filter.value === category ? 'all' : category;
+      const { fave, select, stars } = button.dataset;
+      if (stars != null) filter.value = filter.value === 'favourites' ? 'all' : 'favourites';
       else if (select != null) this._bagSelection = new Set();
       else {
         const ids = this._bagSelection;
@@ -2745,10 +2748,10 @@ export class UI {
     });
     this._invTools.sync = () => {
       const selected = this._bagSelection;
-      for (const b of actions.querySelectorAll('[data-filter]')) {
-        b.hidden = !!selected;
-        setAttr(b, 'aria-pressed', filter.value === b.dataset.filter);
-      }
+      if (this._invTools.usage) this._invTools.usage.hidden = !!selected;
+      const stars = actions.querySelector('[data-stars]');
+      stars.hidden = !!selected;
+      setAttr(stars, 'aria-pressed', filter.value === 'favourites');
       actions.querySelector('[data-select]').hidden = !!selected;
       actions.querySelector('[data-cancel]').hidden = !selected;
       for (const b of actions.querySelectorAll('[data-fave]')) {
@@ -2848,13 +2851,15 @@ export class UI {
       if (show) { order.push(i); if (s) count++; }
       i++;
     }
+    const usage = this._invTools?.usage;
+    if (usage) setText(usage, filtering ? count + (count === 1 ? ' match' : ' matches') : count + ' / ' + slots.length + ' slots');
     const empty = this._invTools?.empty;
     if (empty) {
       empty.hidden = count > 0;
       const noMatch = filter + ':' + !!query;
       if (!count && this._invTools.noMatch !== noMatch) {
         this._invTools.noMatch = noMatch;
-        empty.textContent = filter === 'favourites' && !query ? 'No favourites here yet. Hold an item or use Select to add favourites.' : filtering ? 'No items match. Try another name or category.' : 'Your bag is empty.';
+        empty.textContent = filter === 'favourites' && !query ? 'No favourites here yet. Hold an item or use Select items to add favourites.' : filtering ? 'No items match. Try another name or category.' : 'Your bag is empty.';
         if (filtering) empty.appendChild(this._invTools.clear);
       }
     }
@@ -3242,7 +3247,7 @@ export class UI {
     const worn = EQUIP_SLOTS.filter((s) => equipment.get(s));
     const indicators = new Map(worn.map((slot) => [slot, wornIndicators(this.game, slot)]));
     const legend = layout.querySelector('.eq-key');
-    if (!worn.some((slot) => indicators.get(slot))) legend?.remove();
+    if (!worn.some((slot) => indicators.get(slot)?.upgraded)) legend?.remove();
     else if (!legend) layout.insertAdjacentHTML('afterbegin', wornKeyHTML);
     // Keep unchanged tiles (and their touch handlers and focus) in place.
     // Mastery advances frequently, but a visible rank rarely changes.
@@ -4403,6 +4408,8 @@ export class UI {
     if (changedLevel && this.el.skillsTotal) {
       const total = this.el.skillsTotal;
       total.innerHTML = this._skillsBanner(rows);
+      const brief = total.parentElement?.querySelector?.('.skill-brief');
+      if (brief) setText(brief, 'Total level ' + formatNumber(g.skills.totalLevel()));
       this._skillsPanel.focusLabel = total.querySelector('.sk-focus-label');
       this._skillsPanel.focusTime = total.querySelector('.sk-focus-time');
     }
@@ -5394,7 +5401,7 @@ export class UI {
     s.meter.style.setProperty('--fill', String(Math.min(1, g.statPoints() / MAX_STAT_POINTS)));
     // The overview's Attributes row counts the points waiting to be spent.
     const count = this._combatStatsNav?.querySelector('.cb-nav-count');
-    if (count) { count.hidden = !free; count.parentElement?.classList.toggle('has-count', !!free); set(count, free ? `${formatNumber(free)} unspent` : ''); }
+    if (count) { count.hidden = !free; count.parentElement?.classList.toggle('has-count', !!free); set(count, free ? `Spend ${formatNumber(free)} ${free === 1 ? 'point' : 'points'}` : ''); }
     for (const k of ATTRS) {
       const r = s.rows[k];
       r.row.classList.toggle('main', k === main);
@@ -6012,7 +6019,11 @@ export class UI {
     const jump = p.appendChild(document.createElement('nav'));
     jump.className = 'set-jump';
     jump.setAttribute('aria-label', 'Settings sections');
-    p.appendChild(settingsBanner(this.game, p));
+    const banner = p.appendChild(settingsBanner(this.game, p));
+    // Jump to the real setting. The summary never changes a preference.
+    banner.querySelector('.sb-sound').addEventListener('click', () => this.revealSetting('Sound'));
+    banner.querySelector('.sb-gfx').addEventListener('click', () => this.revealSetting('Graphics'));
+    banner.querySelector('.sb-layout').addEventListener('click', () => this.openTouchLayout());
     let group = p;
     // The search index follows the actual controls (including optional ones).
     // Rebuild it with the panel so no match points at a discarded button.
@@ -6455,7 +6466,7 @@ export class UI {
     hint.className = 'hint';
     hint.textContent = 'Use active skills when their cooldown ends and you have enough SP. Stand still until the cast finishes. Passive skills are always on. Eat food to heal and bank your loot. Your progress auto-saves.';
     group.appendChild(hint);
-    showSettingsPage(p, this._setPage || 'Account');   // the last section chosen, kept through a rebuild
+    showSettingsPage(p, this._setPage || account.dataset.page);   // the last section chosen, kept through a rebuild
   }
 
   openGuide3D() { adventureGuide(this); }
@@ -6564,13 +6575,15 @@ export class UI {
   updateBossBar() {
     if (!this.el.bossBar) return;
     const boss = battleBarFoe(this.game);
+    if (boss && !this._battleCardFoe) this.lane?.onEngage?.();
     this._battleCardFoe = boss;
     this._renderClassPlaystyleCue();
     const on = !!boss;
     renderBossParts(this, on ? boss : null);
     document.body.classList.toggle('boss-on', on);   // lets the tracker/tips move out of its way
-    if (!on) { this.el.bossBar.classList.add('hidden'); this.lane?.setWarning?.(false); return; }
-    this.el.bossBar.classList.remove('hidden');
+    this.el.bossBar.classList.toggle('hidden', !on);
+    this.placeReaction?.();
+    if (!on) { this.lane?.setWarning?.(false); return; }
     renderBossBar(this, boss);   // name, life, mechanic badge, threat frame, portrait (bossbar.js)
     this.lane?.setWarning?.(this.el.bossBar.classList.contains('warn'));
   }
@@ -7053,7 +7066,11 @@ export class UI {
     }
     t.innerHTML = html;
     // Choose the reading size before measuring, including custom ammo and shop tips.
-    t.classList.toggle('item-hover', !!owner?.matches?.(ITEM_SLOTS));
+    const item = !!owner?.matches?.(ITEM_SLOTS);
+    t.classList.toggle('item-hover', item);
+    // Prefer the empty side of a docked or floating bag. Remember the edge
+    // for this hover, rather than remeasuring the window on every mousemove.
+    this._tipPanel = item ? owner.closest?.('.dw-window, #sidepanel')?.getBoundingClientRect() : null;
     t.classList.toggle('skill-hover', skill);
     t.classList.toggle('above-skill', !!point.above);
     t.classList.toggle('arena-hover', skill && owner.matches('.lb-skill'));
@@ -7117,10 +7134,19 @@ export class UI {
     };
     const parent = t.offsetParent;
     const width = parent?.clientWidth || window.innerWidth;
-    t.style.left = e.above ? Math.max(8, Math.min(e.clientX - t.offsetWidth / 2, width - t.offsetWidth - 8)) + 'px'
-      : place(e.clientX, t.offsetWidth, width);
-    t.style.top = e.above ? (e.above - t.offsetHeight) + 'px'
-      : place(e.clientY, t.offsetHeight, parent?.clientHeight || window.innerHeight);
+    const height = parent?.clientHeight || window.innerHeight;
+    const panel = this._tipPanel;
+    const w = t.offsetWidth, h = t.offsetHeight;
+    const edge = panel && (panel.left >= w + 18 ? panel.left - w - 10 :
+      width - panel.right >= w + 18 ? panel.right + 10 : null);
+    if (edge != null && !e.above) {
+      t.style.left = edge + 'px';
+      t.style.top = Math.max(8, Math.min(e.clientY - h / 2, height - h - 8)) + 'px';
+    } else {
+      t.style.left = e.above ? Math.max(8, Math.min(e.clientX - w / 2, width - w - 8)) + 'px'
+        : place(e.clientX, w, width);
+      t.style.top = e.above ? (e.above - h) + 'px' : place(e.clientY, h, height);
+    }
     t.classList.toggle('tip-scroll', t.scrollHeight > t.clientHeight);
   }
 
@@ -7404,7 +7430,7 @@ export class UI {
       };
       let n = 0;
       for (const { id, blurb } of groups) {
-        const group = CLASSES.filter((c) => attrForMode(c.style) === id);
+        const group = classShelf(CLASSES.filter((c) => attrForMode(c.style) === id));
         const name = ATTR_NAMES[id];
         const sec = document.createElement('section');
         sec.className = 'class-section';
@@ -7434,10 +7460,8 @@ export class UI {
           card.setAttribute('aria-pressed', 'false');
           const accent = classAccent(c.id);
           if (accent) card.style.setProperty('--class-accent-rgb', accent.rgb);
-          const { key: [pace, reach] } = classKeyPerks(c.id);
-          const facts = [['Weapon', WEAPON_TYPE_NAMES[c.weapon]], ['Reach', reach.chip], ['Pace', pace.chip.replace('every ', '')]];
           card.innerHTML = `<span class="class-pic has-stage" aria-hidden="true"><canvas class="class-stage"></canvas></span><span class="class-text"><b>${c.name}</b>`
-            + `<span class="class-facts">${facts.map(([name, value]) => `<span class="class-fact"><span>${name}</span> <strong>${value}</strong></span>`).join('')}</span></span>`
+            + `<span class="class-play">${escapeHtml(CLASS_PLAY[c.id] || c.desc)}</span></span>`
             + '<span class="class-preview-mark" aria-hidden="true">✓</span>';
           // The card's hero idles on its little stage (each a step out of time with the next).
           const actor = { classId: c.id, phase: (n++) * 431 };
@@ -7457,7 +7481,7 @@ export class UI {
       }
       installMatch(body, changing ? g.jobClass : null, preview,
         (id, onBack) => mountClassTrial(body, id, { still, camera:g.camera, onBack }));
-      preview(changing ? CLASS_BY_ID[g.jobClass] : CLASSES[0], false);
+      preview(changing ? CLASS_BY_ID[g.jobClass] : CLASS_BY_ID.swordsman, false);
     };
     this.openModal(changing ? 'Change your class' : 'Choose Your Class', render,
       changing ? { back: () => openNewcomer(this), backLabel: 'Beginner guide' } : { locked: true });
@@ -7485,8 +7509,10 @@ export class UI {
     let next = 0;
     const stage = new HeroStage(el.querySelector('canvas'), (w, h, now) => {
       if (!still && now > next) { swingActor(actor, now); next = now + 2300; }
-      // Fit the tallest wind-up and the longest follow-through on the stage.
-      return [{ actor, x: w * 0.4, y: h * 0.81, scale: Math.min(w / 122, h / 92) }];
+      // A square phone stage has extra room above the hero. Keep the
+      // weapon's follow-through on the right, with the feet on the glow.
+      const square = w < 116 && h >= w * .95;
+      return [{ actor, x: w * .4, y: h * .81, scale: Math.min(w / (square ? 105 : 122), h / 92) }];
     }, { fps: 40, still, camera:this.game.camera, mode:'spot' });
     const show = (id, swing = false, picked = false) => {
       const c = CLASS_BY_ID[id];
@@ -7498,7 +7524,7 @@ export class UI {
         el.querySelector('.class-spot-name b').textContent = c.name;
         el.querySelector('.class-spot-name span').textContent = WEAPON_TYPE_NAMES[c.weapon];
         const perks = classPerks(id);
-        el.querySelector('.class-spot-sig').textContent = perks[0]?.text || c.desc;
+        el.querySelector('.class-spot-sig').textContent = CLASS_TIPS[id] || c.desc;
         const { key } = classKeyPerks(id);
         el.querySelector('.class-spot-perks').innerHTML = key.map((p) => `<li title="${escapeHtml(p.text)}"${p.label === 'Speed' || p.label === 'Reach' ? ' class="terse"' : ''}><b>${p.icon} <span>${p.label}</span></b> ${p.chip}</li>`).join('');
         if (!el.classList.contains('open')) more.textContent = 'All perks';
@@ -7935,7 +7961,12 @@ export class UI {
       for (const [id, name] of [['atlas', 'Singapore atlas'], ['terrain', 'Playable terrain']]) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = name;
+        const full = document.createElement('span'), short = document.createElement('span');
+        full.textContent = name;
+        short.textContent = id === 'atlas' ? 'Atlas' : 'Terrain';
+        short.className = 'wm-short';
+        b.setAttribute('aria-label', name);
+        b.append(full, short);
         b.dataset.mapView = id;
         b.setAttribute('aria-pressed', String(id === mode));
         b.addEventListener('click', () => {

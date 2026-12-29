@@ -10,7 +10,7 @@ test('level-gap XP follows the current monster and fight level even when threat 
   assert.match(bonus().detail, /fight level is 100/);
   assert.match(bonus().detail, /damaging and defeating/);
   game.fightLevel = () => 200;
-  assert.equal(bonus().label, 'Level gap +0% XP');
+  assert.equal(bonus(), null, 'no level-gap badge without a bonus');
   foe.def = { level: 2000, boss: true };
   assert.equal(bonus().label, 'Level gap +300% XP');
   foe.def = { level: 600 };

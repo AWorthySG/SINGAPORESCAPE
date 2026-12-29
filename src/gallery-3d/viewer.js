@@ -8,6 +8,7 @@ import { sequenceSkills, sequenceStep } from '../preview-3d/awakening/timeline.j
 import { makePainter } from './painter.js';
 import { paintBack,shade } from './backdrop.js';
 import { stage } from './stage.js';
+import { image } from './library.js';
 
 export function viewer(notify,selectSite,selectPart) {
   const $=id=>document.getElementById(id);
@@ -310,7 +311,7 @@ export function viewer(notify,selectSite,selectPart) {
       release(){borrowed=false;last=0;request();},
     };
   }
-  return {display,request,lend,current:()=>s,
+  return {display,request,lend,image,current:()=>s,
     freeze:t=>{elapsed=t;running=spin=false;last=0;started();},
     preview:(still=0)=>{elapsed=calm.matches?still:0;running=!calm.matches;last=0;started();},seek:t=>{elapsed=t;last=0;request();},reset:()=>{reset();request();}};
 }

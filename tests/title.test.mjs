@@ -266,7 +266,7 @@ test('the splash keeps #splash-enter and the loading bar, and class cards previe
   for (const cls of ['title-skyline', 'title-heroes', 'title-particles', 'title-fade', 'sl-fill', 'sl-tip']) assert.ok(splash.includes(`class="${cls}"`), cls);
   assert.match(html, /<link rel="stylesheet" href="styles\/title.css" \/>/);
   const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
-  const pick = ui.slice(ui.indexOf('  openStyleChoice() {'), ui.indexOf('  closeModal() {'));
+  const pick = ui.slice(ui.indexOf('  openStyleChoice('), ui.indexOf('  closeModal() {'));
   // Cards are native buttons that select a preview. The spotlight commits it.
   assert.match(pick, /<b>\$\{c\.name\}<\/b>/);
   assert.match(pick, /const card = document\.createElement\('button'\)/);
@@ -275,7 +275,10 @@ test('the splash keeps #splash-enter and the loading bar, and class cards previe
   assert.equal(pick.match(/g\.chooseClass\(/g).length, 1);
   assert.match(pick, /const roles = document\.createElement\('nav'\)/);
   assert.match(pick, /link\.href = `#\$\{sectionId\}`/);
-  assert.match(pick, /\[\['Weapon', .*\], \['Reach', .*\], \['Pace', .*\]\]/);
+  assert.match(pick, /class="class-play".+CLASS_PLAY\[c\.id\]/);
+  assert.match(pick, /class-spot-sig.+CLASS_TIPS\[id\]/);
+  assert.match(pick, /class-spot-name span.+WEAPON_TYPE_NAMES\[c\.weapon\]/);
+  assert.match(pick, /class-spot-perks.+key\.map/);
   const css = readFileSync(new URL('../styles/title.css', import.meta.url), 'utf8');
   assert.match(css, /\.class-picker-shelf \{\s*position: sticky/);
   assert.match(css, /#splash\.loading #splash-enter \{ display: none; \}/);

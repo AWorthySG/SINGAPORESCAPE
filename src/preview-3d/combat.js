@@ -8,7 +8,7 @@ import { chain, updateCombo } from './combos.js';
 const seconds=TICK_MS/1000;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const facing=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
-const point=({x,z})=>({x,z});
+export const point=({x,z})=>({x,z});
 
 function mod(g,key) {
   return g.drill.buffMod(key);
@@ -50,7 +50,7 @@ export function requestSkill(g,index) {
   }
   if (skill.attack && !g.target?.enemy) {
     const foe=g.chosen || nearby(g,g.player,12)[0] || g.nearest('chicken') || g.nearest('boar');
-    if (!foe) { g.emit('notice','Select a foe or press P to practise.'); return false; }
+    if (!foe) { g.emit('notice','Choose a foe or a practice target.'); return false; }
     g.select(foe);
   }
   // A last-second guard or heal protects immediately even mid-swing.

@@ -188,3 +188,32 @@ test('the ring warning counts down, then tells you when you are outside', () => 
   Object.assign(s.fighters[0], { x: rule.x, y: rule.y });
   assert.equal(ringNotice(s, 0, rule.full + 1000), '');
 });
+
+test('compact local controls give every available move a distinct short label and its own artwork', async () => {
+  const { compactMove } = await import('../src/local-3d/duelHud.js');
+  const { VALID_CLASSES, moveKeysFor } = await import('../src/arena/rules.js');
+  const { duelSkill } = await import('../src/ui/duelSkills.js');
+  for (const cls of VALID_CLASSES) {
+    const labels = new Set();
+    for (const key of moveKeysFor(cls)) {
+      const move = duelSkill(cls, key), label = compactMove(cls, key);
+      assert.ok(label && label.length <= 10, cls + ' ' + key);
+      assert.ok(!labels.has(label), cls + ' ' + label);
+      labels.add(label);
+      assert.ok(existsSync('assets/icons/ability-' + (move.art || move.id) + '.webp'), cls + ' ' + move.name);
+    }
+  }
+});
+
+test('local duels and free-for-alls identify individual seats and paired teams share a name', async () => {
+  const { Contest } = await import('../src/local-3d/duel.js');
+  const seats = ['P1', 'CPU 1', 'P2', 'CPU 2'].map(tag => ({ cls: 'swordsman', tag, local: tag.startsWith('P') }));
+  const config = mode => ({ mode, duration: 180000, seed: 21 });
+  const duel = new Contest(seats.slice(0,2), config('1v1'));
+  assert.deepEqual(duel.sides.slice(0,2), ['P1','CPU 1']);
+  const teams = new Contest(seats, config('2v2'));
+  assert.deepEqual(teams.sides.slice(0,2), ['Jade','Peach']);
+  const solo = new Contest(seats, config('ffa4'));
+  assert.deepEqual(solo.sides, seats.map(p => p.tag));
+});
+

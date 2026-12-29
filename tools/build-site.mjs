@@ -140,7 +140,7 @@ function browserPage(html) {
     .replace(/<meta charset="[^"]+"\s*\/?>/i, tag => tag + '\n  ' + browserPolicy)
     .replaceAll('https://adventure.a-worthy.com/', 'https://adventure-3d.a-worthy.com/')
     .replaceAll('A-Worthy Adventure – your cosy kampong adventure', 'A-Worthy Adventure 3D')
-    .replace('Explore the A-Worthy World, any way you like.', '3D edition · Saves in this browser');
+    .replace('Explore the A-Worthy World, any way you like.', 'Your character is saved in this browser. Switch views at any time.');
 }
 
 function buildPreview(out, dir, sharedEntry = '', browser3D = false) {

@@ -140,10 +140,6 @@ export function renderQuestJournal(ui, panel) {
   // The journal is first built at startup behind a closed tab. Its pictures
   // (one per quest card and reward) then load only once the tab opens.
   const pictures = ui._panelHidden?.(panel) ? lazyIcons : (html) => html;
-  if (!ui._journalViewport && typeof matchMedia === 'function') {
-    ui._journalViewport = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 500px)');
-    ui._journalViewport.addEventListener?.('change', () => ui.renderQuestPanel());
-  }
   const lists = { active: [], notStarted: [], done: [], classJobs: classJobsList(game) };
   for (const d of QUESTS) (lists[game.quests[d.id]?.state] || lists.notStarted).push(d);
   // The raid guide has its own progress and manual battles. Count its
@@ -157,14 +153,15 @@ export function renderQuestJournal(ui, panel) {
   const [id, , heading, empty] = view;
   const done = lists.done.length, aq = game.autoQuestPick();
   const goals = (ui._wnGoals = whatNext(game)).filter((g) => g.kind !== 'quest' || game.quests[g.quest]?.state !== 'active');
-  const advice = whatNextHTML(game, goals, {
-    disclosure: ui._journalViewport?.matches && !hasActive,
-    open: panel.querySelector('.journal-recommendations')?.open,
-  });
+  const advice = whatNextHTML(game, goals);
   const jobs = id === 'classJobs';
   const inOrder = jobs ? [] : lists[id].map((d) => ({ d, guide: game.questGuide(d.id) }));
   if (id === 'notStarted') inOrder.sort((a, b) => (a.guide.kind === 'none') - (b.guide.kind === 'none'));
   const main = id === 'active' && lists.active.find((d) => d.id === game.primaryQuestId);
+  if (main) {
+    const index = inOrder.findIndex(({ d }) => d === main);
+    if (index > 0) inOrder.unshift(...inOrder.splice(index, 1));
+  }
   const key = (action) => `<kbd>${esc(shortcutLabel(game.shortcutBindings, action))}</kbd>`;
   const shortcut = id === 'active' && lists.active.length ? `<p class="jp-quest-shortcut">
     ${key('J')} or ${key('Shift+Q')} · ${main ? `Next step for <b>${esc(main.name)}</b>` : game.autoQuestQueue.length && aq !== 'slayer' ? 'Next step for the first quest in your queue.' : 'Next available step. Set a main quest to choose.'}</p>` : '';
@@ -174,7 +171,7 @@ export function renderQuestJournal(ui, panel) {
     questCard(game, d, id, guide, openBriefs.has(d.id), game.autoQuest && d.id === aq));
   if (id === raid.state) {
     if (id === 'done') cards.push(raid.html);
-    else cards.unshift(raid.html);
+    else cards.splice(main ? 1 : 0, 0, raid.html);
   }
   const points = game.questPoints(), awards = game.achievements?.size || 0;
   // The summary banner: quests done (with a meter), quest points and awards.
@@ -191,10 +188,21 @@ export function renderQuestJournal(ui, panel) {
     ? '<p class="jp-quest-shortcut">XP shown includes your current bonuses. Rewards use the bonuses active when you finish.</p>' : '';
   const order = panel.querySelector('.jp-queue details');
   const queue = queuePanelHTML(game, order?.open ?? true, jobs);
-  const parts = [autoQuestHTML(game, aq), queue, hasActive || jobs ? '' : advice, `
-    <h3 class="journal-heading">${heading}</h3>`, previewHint, shortcut, ...(cards.length ? cards : [`<p class="journal-empty">${empty}</p>`]), `
+  // Keep Auto visible during a run. Otherwise, put the suggested action
+  // first. Its row is wired to the same live goal as the HUD.
+  const controlsOpen = panel.querySelector('.journal-plan')?.open ?? !!game.autoQuest;
+  const plan = `<details class="journal-plan"${controlsOpen ? ' open' : ''}>
+    <summary data-journal-focus="plan">Auto quest · ${game.autoQuest ? 'On' : 'Off'}<span>${game.autoQuestQueue.length ? game.autoQuestQueue.length + ' queued' : 'Plan a route'}</span></summary>
+    ${autoQuestHTML(game, aq)}${queue}${shortcut}${previewHint}</details>`;
+  const lead = id === 'notStarted' && !hasActive;
+  const headingHTML = `<h3 class="journal-heading">${heading}</h3>`;
+  const rows = cards.length ? cards : [`<p class="journal-empty">${empty}</p>`];
+  // Keep the player’s own current objective above queue controls whenever
+  // they're playing manually. A running queue keeps its stop button first.
+  const pinned = id === 'active' && !game.autoQuest && cards.length;
+  const parts = [lead ? advice : '', ...(pinned ? [headingHTML, rows[0], plan, ...rows.slice(1)] : [plan, headingHTML, ...rows]), `
     <details class="journal-extras"${extrasOpen ? ' open' : ''}><summary data-journal-focus="activities"><span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-objective', '&#127919;', 28)}</span><span class="jp-row-label">Other goals and bounties</span>${game.worldEvents?.active ? ' <span class="q-chip active">Event live</span>' : ''}</summary>
-    ${hasActive ? advice : ''}${pathJournalHTML(ui)}${activitiesHTML(game)}</details>`].map(pictures);
+    ${lead ? '' : advice}${pathJournalHTML(ui)}${activitiesHTML(game)}</details>`].map(pictures);
   const html = parts.join('');
   // The "What next?" rows read the latest goals when tapped, so a row kept
   // from an earlier draw (its text unchanged) runs today's goal, not a stale copy.
@@ -203,7 +211,11 @@ export function renderQuestJournal(ui, panel) {
   // Keep the filter buttons mounted while counts change, including during a tap.
   let content = panel.querySelector('.journal-content'), focusKey, fresh = null;
   if (!content) {
-    panel.innerHTML = `${stats}<div class="journal-views" role="group" aria-label="Quest status">${filters}</div><div class="journal-content">${html}</div>`;
+    panel.innerHTML = `<details class="journal-browse">
+      <summary><b data-current-view>${view[1]} · ${count(id)}</b><span>Filter &amp; progress</span></summary>
+      <div class="journal-views" role="group" aria-label="Quest status">${filters}</div>${stats}
+      <p class="jp-scope">The status counts include one raid. Island progress counts the ${QUESTS.length} island quests only.</p>
+      </details><div class="journal-content">${html}</div>`;
     content = panel.querySelector('.journal-content') || panel;
     ui._journalParts = null;   // the next change makes every piece once
     for (const b of panel.querySelectorAll('[data-journal-view]')) b.addEventListener('click', () => {
@@ -212,7 +224,9 @@ export function renderQuestJournal(ui, panel) {
       ui.renderQuestPanel();
       const scroller = panel.closest('.dw-scroll, #panel-body');
       if (scroller) scroller.scrollTop = 0;
-      b.focus({ preventScroll: true });
+      const browse = panel.querySelector('.journal-browse');
+      browse.open = false;
+      browse.querySelector('summary').focus({ preventScroll: true });
     });
     // A new award updates the banner's count straight away.
     if (!ui._journalAwardsBus && game.bus?.on) {
@@ -227,6 +241,7 @@ export function renderQuestJournal(ui, panel) {
     // makes the browser restyle that part of the panel.
     const tally = panel.querySelector('.journal-tally');
     const put = (el, value) => { if (el && el.textContent !== String(value)) el.textContent = value; };
+    put(panel.querySelector('[data-current-view]'), view[1] + ' · ' + count(id));
     put(tally.querySelector('[data-journal-done]'), done);
     put(tally.querySelector('[data-journal-points]'), points);
     put(tally.querySelector('[data-journal-awards]'), awards);

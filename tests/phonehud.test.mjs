@@ -48,7 +48,9 @@ test('the touch layout keeps the log, the map dock and the sheet clear of their 
   assert.match(touch, /bottom: var\(--hud-log-bottom\);\s+\/\* the food slot is over on the right here \*\//);
   // A two-line area name in the dock moves the row below it down.
   // (On the rows that read it, not #game-root: a value changed there restyles the whole HUD.)
-  assert.match(touch, /#game-root\.map-long-name:not\(\.map-collapsed\) :is\([^)]*#quickbar[^)]*\) \{ --hud-map-bottom: calc\(var\(--hud-map-size\) \+ 86px\); \}/);
+  // The additional 52px leaves the row of travel controls free.
+  assert.match(touch, /--hud-map-bottom: calc\(var\(--hud-map-size\) \+ 72px \+ 52px\)/);
+  assert.match(touch, /#game-root\.map-long-name:not\(\.map-collapsed\) :is\([^)]*#quickbar[^)]*\) \{ --hud-map-bottom: calc\(var\(--hud-map-size\) \+ 86px \+ 52px\); \}/);
   // A full-height phone sheet hides what it would cut in half.
   assert.match(touch, /#game-root\.panel-full :is\(#minimap-panel #minimap-dock, #quest-tracker, #wave-hud\) \{ visibility: hidden;/);
   // The open log has full-size tap targets and sits above the joystick in landscape.

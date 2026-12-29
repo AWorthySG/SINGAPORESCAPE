@@ -390,7 +390,9 @@ export function buildWorld({ groves: withGroves = true } = {}) {
   placeNpc('light_priestess', 61, 49); // near the Monument, with its steps free
   placeNpc('shadow_broker', 48, 47);   // lurking near the bank — the path of corruption
   placeNpc('villager', 60, 54, 3);
-  placeNpc('pest_officer', 58, 56);   // Pest Control: daily culling contracts (culling.js), by the town's chickens
+  // Leave the tile directly in front of the arrival point clear in both
+  // views. Aziz is still beside the chickens, on the market side of the path.
+  placeNpc('pest_officer', 61, 56);
   // A few little chickens right at spawn: harmless and killable. They waddle
   // about clucking, but never attack.
   const CHATTY_CHICKEN = { statMul: 0.5, aggressive: false, chatter: ['Cluck cluck!', 'Bawk bawk!', 'Cluck!'] };

@@ -37,6 +37,7 @@ function initial(host){
 
 function controls(host,camp,state){
   const {seats}=state;
+  const touch=matchMedia('(pointer: coarse)');
   const main=camp.page('setup','Party boss practice');
   const backdrop=add(main,'div','studio');
   const stage=add(backdrop,'div','stage');
@@ -84,12 +85,13 @@ function controls(host,camp,state){
       const header=add(card,'div','member-top');
       const kit=raidKit(seat.cls);
       const name='Member '+(i+1);
-      const tag=seat.local?'P'+(++humans)+' · '+ROWS[humans-1]:'Ally';
+      const tag=seat.local?'P'+(++humans)+(touch.matches?'':' · '+ROWS[humans-1]):'Ally';
       add(header,'strong','',tag);
       if(i){
         choose(header,name+' control',roles,seat.local?'local':'ally',k=>{seat.local=k==='local';refresh();});
         if(seats.length>2)button(header,'−',()=>{seats.splice(i,1);refresh();},'minus').setAttribute('aria-label','Remove '+name);
       }
+      if(seat.local&&touch.matches)add(card,'small','touch-help','Attack · Skill · Guard · Aid');
       const fields=add(card,'div','gear');
       choose(fields,name+' class',roster,seat.cls,id=>{seat.cls=id;refresh();});
       choose(fields,name+' relic',relics,seat.perk,k=>{seat.perk=k;refresh();});
@@ -111,12 +113,13 @@ function controls(host,camp,state){
       add(stack,'strong','',pair.name);
       add(stack,'p','',pair.detail);
     }
-    add(settings,'p','note',names.size?'Trigger a link with both techniques within 2.5 seconds. Either class can lead.':'Pick different classes to unlock team skills.');
+    add(settings,'p','note',names.size?'Use Skill with two different classes within 2.5 seconds to trigger a link.':'Pick different classes to unlock team skills.');
     add(settings,'h3','','Controls');
-    add(settings,'p','','Use the four keys beside your number, tap the buttons, or connect a standard gamepad per player. Press Space or Start to pause.');
-    for(const [i,tip] of ['Hold Attack to repeat','Use your Technique to start or finish a link','Guard just before impact','Use Aid to revive or heal'].entries()){
+    add(settings,'p','',touch.matches?'Use the buttons beside your player number. Tap Pause to stop the clock.':'Use the four keys beside your number or connect a gamepad for each player. Press Space or Start to pause.');
+    for(const [i,tip] of ['Hold Attack to repeat','Use Skill to start or finish a link','Guard just before impact','Use Aid to revive or heal'].entries()){
       const row=add(settings,'div','hint');
-      add(row,'kbd','','AXBY'[i]);add(row,'span','',tip);
+      if(!touch.matches)add(row,'kbd','','AXBY'[i]);
+      add(row,'span','',tip);
     }
     start.textContent='Start · '+humans+' local'+(seats.length>humans?' + '+(seats.length-humans)+(seats.length-humans===1?' ally':' allies'):'');
     restore(settings,focus);

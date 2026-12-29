@@ -80,3 +80,25 @@ test('each card opens with a painted chip, unless it brings its own picture', ()
   assert.doesNotMatch(cardHTML({ id: 2, kind: 'tip', count: 1, html: 'hi' }), /nl-chip/);
   assert.doesNotMatch(cardHTML({ id: 3, kind: 'note', count: 1, html: 'hi' }, 0, true), /nl-chip/, 'not in the waiting list');
 });
+
+test('a Golden hours reminder moves to the log during combat without removing a warning', () => {
+  const log = [];
+  const ui = { game: { msg: text => log.push(text) } };
+  const lane = new NoticeLane(ui);
+  const reminder = { kind: 'banner', tag: 'golden-hours', html: '<b>Golden hours</b>Tinkering +50% XP' };
+  lane.push(reminder);
+  assert.equal(log.length, 0);
+  lane.push({ kind: 'boss-warning', html: 'Guard', priority: 5 });
+  ui._battleCardFoe = {};
+  lane.onEngage();
+  lane.onEngage();
+  assert.deepEqual(log, ['Golden hours Tinkering +50% XP']);
+  assert.equal(lane.has('banner'), false);
+  assert.equal(lane.has('boss-warning'), true);
+  lane.push({ ...reminder, html: '<b>Golden hours</b>Fishing +50% XP' });
+  assert.equal(log[1], 'Golden hours Fishing +50% XP');
+  assert.equal(lane.queue.items.length, 1);
+  ui._battleCardFoe = null;
+  lane.push(reminder);
+  assert.equal(lane.has('banner'), true);
+});

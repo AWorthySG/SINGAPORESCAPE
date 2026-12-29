@@ -22,8 +22,7 @@ export function healOf(game, id, max = game.maxHp()) {
 
 /** What a tap would use: { index, id, count, heal, drink } or null when you
  *  carry nothing that heals. */
-export function quickUseChoice(game) {
-  const max = game.maxHp();   // once, not once per kind of item carried
+export function quickUseChoice(game, max = game.maxHp()) {
   const missing = Math.max(0, max - game.player.hp);
   // On long saves, look up just the food and healing potions. Slot order
   // still resolves equal heals and includes split stacks of the same item.

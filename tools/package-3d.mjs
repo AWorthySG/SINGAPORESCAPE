@@ -13,6 +13,7 @@ const paintings={};
 function embed(file) {
   paintings[file]??=inline(join(site,'assets',file));
 }
+embed('creatures/townsfolk/guide.webp');
 for (const job of ROSTER) {
   embed('creatures/hero/'+job.id+'.webp');
   for (const skill of job.skills) embed('icons/ability-'+(skill.art||skill.id)+'.webp');

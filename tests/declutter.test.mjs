@@ -12,7 +12,7 @@ import { NPC } from '../src/game/npc.js';
 import { foeDebuffs } from '../src/game/debuffs.js';
 import { Renderer } from '../src/render/renderer.js';
 import {
-  labelMode, nextLabelMode, objectLabelVisible, npcNameVisible, isLabelledObject,
+  firstDayContract, labelMode, nextLabelMode, objectLabelVisible, npcNameVisible, isLabelledObject,
   foeInBattleStrip, targetTag, foeDetails, NEAR_LABEL_TILES, NEAR_LABEL_MAX, NEAR_LABEL_MS, objectLabelAlpha,
 } from '../src/render/worldlabels.js';
 import { TIPS, nextTip, markTipSeen, markAllTipsSeen } from '../src/ui/tips.js';
@@ -227,26 +227,33 @@ test('crowded champions show one name in the battle HUD on focus or attack', () 
   assert.equal(bossBarOpponent(g), undefined, 'Interact focus is a preview and leaves combat detection alone');
   assert.equal(battleBarFoe(g), near);
   assert.equal(bossBarModel(g, near).name, `★ ${near.name}`);
-  assert.equal(bossBarModel(g, near).kind, 'champion');
+  assert.equal(bossBarModel(g, near).kind, 'normal', 'a champion uses the compact monster strip');
+  assert.equal(bossBarModel(g, near).champion, true, 'the gold finish still distinguishes its rank');
 
-  g.attackNpc(selected);
+  // Test the switch from preview to selection before the next swing. A
+  // cleave can also draw other champions into the fight, in which case the
+  // bar would correctly stay visible after the two selected foes fall.
+  assert.ok(g.attackNpc(selected, { swingNow: false }));
   near.target = p;
   assert.ok(crowd.every((n) => !npcNameVisible(g, n)), 'Smart keeps even focused, attacking and selected champions off the playfield');
-  assert.equal(battleBarFoe(g), selected, 'the selected champion takes over from the preview');
+  assert.ok(battleBarFoe(g) === selected, 'the selected champion takes over from the preview');
   assert.ok(crowd.every((n) => !npcNameVisible(g, n, 'all')), 'All keeps champion names in the portrait');
   assert.ok(crowd.every((n) => !npcNameVisible(g, n, 'off')));
 
   const boss = new NPC('goblin_warchief', p.x, p.y + 2, 0, {});
   boss.target = p;
   crowd.push(boss);
-  assert.equal(battleBarFoe(g), boss, 'an engaged boss keeps its main bar');
+  assert.ok(battleBarFoe(g) === boss, 'an engaged boss keeps its main bar');
   assert.equal(bossBarModel(g, boss).target, null, 'an unrelated champion does not share the boss card');
 
   p.clearAction();
   near.alive = false;
   selected.alive = false;
   boss.alive = false;
-  assert.equal(battleBarFoe(g), null, 'a fainted champion clears even if it was in focus');
+  assert.ok(battleBarFoe(g) === null, 'a fainted champion clears even if it was in focus');
+  const next = crowd[2];
+  next.target = p;
+  assert.ok(battleBarFoe(g) === next, 'another active attacker takes the empty bar');
 });
 
 test('collateral and ongoing damage share summaries while direct hits keep their own numbers', () => {
@@ -415,4 +422,25 @@ test('a tip waits while a region title card or a boss entrance is up (only the b
   assert.equal(nextTip(g), null, 'and for a boss entrance banner');
   g.cine.intro = null;
   assert.equal(nextTip(g), 'move', 'then it shows');
+});
+
+test('story and dialogue put the name on the speaker without changing the interact target', () => {
+  const guide = { alive: true, npcId: 'guide' }, officer = { alive: true, npcId: 'pest_officer' };
+  const g = { hover: { npc: officer }, story: { scene: {}, focusedSpeaker: guide } };
+  assert.equal(npcNameVisible(g, guide), true);
+  assert.equal(npcNameVisible(g, officer), false);
+  assert.equal(npcNameVisible(g, guide, 'off'), false);
+  g.story.focusedSpeaker = null;
+  assert.equal(npcNameVisible(g, officer), false);
+  g.story.scene = null;
+  g.ui = { modal: { kind: 'dialogue', speaker: guide } };
+  assert.equal(npcNameVisible(g, guide), true);
+  g.ui.modal = null;
+  assert.equal(npcNameVisible(g, officer), true);
+  g.firstJourney = { phase: 'offer' };
+  assert.equal(firstDayContract(g, officer), false, 'hover already identifies Aziz');
+  g.hover = null;
+  assert.equal(firstDayContract(g, officer), true);
+  g.firstJourney.phase = 'field';
+  assert.equal(firstDayContract(g, officer), false);
 });

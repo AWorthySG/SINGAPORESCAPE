@@ -15,7 +15,7 @@ import { requestGameFrame, setGameTimeout, clearGameTimer } from '../core/loop-c
 import { drawPlayer, drawShadow, heroArtSrc } from '../render/sprites.js';
 import { drawRide, hasCab, rideHead } from '../render/vehicleRide.js';
 import { vehiclePassive } from '../data/abilities.js';
-import { FISHER_FLIP_FLOP_ART, loadMascotBody, mascotBodySrc } from '../render/mascotHero.js';
+import { FISHER_FLIP_FLOP_ART, loadMascotBody, mascotBodyUrl } from '../render/mascotHero.js';
 import { CIVIL_SERVANT_SHIRT_ART, FISHER_VEST_ART } from '../render/professionArt.js';
 import { sampleHeroClip, sampleActiveSkill, blendHeroFrame, weaponClipId, HERO_CLIPS } from '../render/heroanim.js';
 import { fxImage } from '../render/fxart.js';
@@ -23,6 +23,7 @@ import { depthTarget } from '../render/depthview.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { canDualWield, starterOffhand } from '../game/equipment.js';
 import { TILE } from '../config.js';
+import { harbourBehind } from '../gallery-3d/backdrop.js';
 import { cosySkylineSvg, dressTitle } from './cosytitle.js';
 import { gearMarkIcon } from './gearmarkui.js';
 import { equippedWeaponAppearance } from '../game/appearance.js';
@@ -165,7 +166,7 @@ export function trackImages(tracker, scope = globalThis) {
 // ---------------- Heroes on a stage ----------------
 /** The portrait and body load together before the class preview starts. */
 export function heroIdleArt(classId) {
-  const portrait = heroArtSrc(classId), body = mascotBodySrc(classId);
+  const portrait = heroArtSrc(classId), body = mascotBodyUrl(classId);
   if (!portrait || !body) return [];
   const art = [portrait, body];
   if (classId === 'fisher') art.push(FISHER_VEST_ART, FISHER_FLIP_FLOP_ART);
@@ -182,7 +183,7 @@ export function warmHero(classId) {
       _heroArt.set(classId, [rideHead(classId)]);
       return;
     }
-    const body = mascotBodySrc(classId);
+    const body = mascotBodyUrl(classId);
     for (const src of heroIdleArt(classId)) {
       if (src === body) imgs.push(loadMascotBody(classId));
       else {
@@ -325,6 +326,7 @@ export class HeroStage {
         a.actor.in3D=true;
         const {frame}=stagePose(a.actor,now,this.still,cls);
         if(view.stage(ctx,this.mode,a,frame,now,w,h)) {
+          if (this.mode === 'spot') harbourBehind(ctx);
           c.classList.add('model-stage');
           this.picture=view;
           this._drawn++;
@@ -340,6 +342,7 @@ export class HeroStage {
         a.actor.playback?.draw?.(ctx, now, 0, (a.targetX - a.x) / a.scale, a.actor.fx);
       }
     }
+    if (this.mode === 'spot') harbourBehind(ctx);
     // Still stages stop redrawing after a while: only once every hero is on it.
     if (all) this._drawn++;
   }

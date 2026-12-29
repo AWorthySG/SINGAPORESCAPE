@@ -1,0 +1,238 @@
+/* Navigation belongs beside the island on short, wide screens. Keep the
+   viewport on its own layer so zoom and pan use the true painting bounds. */
+#game-root #modal-body .wm-view-switch .wm-short { display: none; }
+#game-root #modal-body .atlas-chart { position: relative; min-width: 0; }
+#game-root #modal-body .atlas-map .atlas-pin { width: 32px; height: 32px; }
+@media (pointer: coarse) {
+  #game-root #modal-body .atlas-map .atlas-pin { width: 44px; height: 44px; }
+}
+#game-root #modal-body .atlas-map .atlas-pin[data-count]::before {
+  content: attr(data-count);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: #fef3d7;
+  color: #183c40;
+  border: 2px solid #183c40;
+  box-shadow: 0 2px 0 #132c31, 0 0 0 1px #fff5d9;
+  font: 950 14px/1 var(--font);
+}
+#game-root #modal-body .atlas-map .atlas-pin[data-count]::after { display: none; }
+#game-root #modal-body .atlas-map .atlas-pin[aria-pressed="true"]::before {
+  box-shadow: 0 0 0 2px #14202b, 0 0 0 5px #ffe09a, 0 4px 6px #10223080;
+}
+#game-root #modal-body .atlas-map .atlas-pin[data-count][aria-pressed="true"]::before {
+  background: #214741;
+  border-color: #fff5d9;
+  color: #fff5d9;
+}
+#game-root #modal-body .atlas-pin:focus-visible { outline: 3px solid #ffdc85; outline-offset: -1px; }
+#game-root #modal-body .atlas-nearby:not([hidden]) {
+  position: absolute;
+  z-index: 4;
+  inset: auto 6px 6px auto;
+  width: min(325px, 100% - 12px);
+  max-height: calc(100% - 62px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--mg-cream);
+  color: var(--mg-ink);
+  border: 2px solid var(--mg-ink);
+  box-shadow: 0 3px 0 #14202b, 0 5px 14px #12203348;
+  overflow: hidden;
+}
+#game-root #modal-body .atlas-nearby header {
+  background: var(--mg-strip);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 3px 4px 3px 12px;
+  color: var(--mg-cream-hi);
+  font-size: max(15px,var(--fs-xs));
+}
+#game-root #modal-body .atlas-nearby button {
+  min-height: 44px;
+  margin: 0;
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+  border-radius: 10px;
+  border: 1px solid #8b9585;
+  padding: 6px 10px;
+  text-align: start;
+  font: 850 max(15px,var(--fs-xs))/1.25 var(--font);
+  cursor: pointer;
+}
+#game-root #modal-body .atlas-nearby header button {
+  min-width: 44px;
+  text-align: center;
+  font-size: 23px;
+  line-height: 1;
+  border: 2px solid var(--mg-ink);
+  border-radius: 50%;
+}
+#game-root #modal-body .atlas-nearby button:is([aria-pressed="true"], :hover) { background: #abebca; }
+#game-root #modal-body .atlas-nearby button:focus-visible { outline: 3px solid #b07313; outline-offset: -3px; }
+#game-root #modal-body .atlas-choices {
+  display: grid;
+  padding: 6px;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+/* A native picker with a wrapping, two-line face. Keep the level in every
+   option for comparisons and preserve the native list and keyboard input. */
+#game-root #modal-body .atlas-destination .atlas-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 28px 6px 10px;
+  overflow-wrap: anywhere;
+  color: var(--mg-ink);
+  background: var(--mg-cream-hi);
+  border: 2px solid var(--mg-ink);
+  border-radius: 14px;
+  font: 850 max(16px, var(--fs-xs))/1.25 var(--font);
+}
+#game-root #modal-body .atlas-destination .atlas-choice::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  pointer-events: none;
+}
+#game-root #modal-body .atlas-destination .atlas-choice small {
+  display: block;
+  color: #305b56;
+  font-size: max(14px, .9em);
+}
+#game-root #modal-body .atlas-destination .atlas-choice select {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  min-height: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+#game-root #modal-body .atlas-destination .atlas-choice:focus-within { outline: 3px solid #24665f; outline-offset: 2px; }
+#game-root #modal-body :is(.wm-info,.atlas-destination):has(> .wm-travel-preview) > .wm-route-actions,
+#game-root #modal-body .wm-saved-row .wm-go[hidden] { display: none; }
+
+@media (max-width: 580px), (max-height: 540px) and (orientation: landscape) {
+  #game-root #modal-body .wm-view-switch:has(.wm-mrt) {
+    display: grid;
+    grid-template-columns: .85fr 1.1fr .76fr 1.29fr;
+    width: 100%;
+    gap: 2px;
+    border-radius: 18px;
+  }
+  #game-root #modal-body .wm-view-switch:has(.wm-mrt) button {
+    min-width: 0;
+    border-radius: 13px;
+    padding: 5px 2px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  #game-root #modal-body .wm-view-switch [data-map-view] > span:first-child,
+  #game-root #modal-body .wm-view-switch .wm-mrt > :not(span.wm-short) { display: none; }
+  #game-root #modal-body .wm-view-switch button .wm-short { display: inline; }
+  #game-root #modal-body .wm-map-header input.wm-search {
+    background-size: 21px;
+    background-position: 7px center;
+    padding-inline: 32px 5px;
+  }
+  #game-root #modal-body .wm-map-header .wm-map-search .wm-go {
+    padding-inline: 6px;
+    font-size: 14px;
+    max-width: 6em;
+  }
+  #game-root #modal-body:has(> .wm-map-header) .map-zoom { gap: 5px; }
+  #game-root #modal-body:has(> .wm-map-header) .map-zoom [data-zoom="centre"] { padding-inline: 6px; font-size: 14px; }
+}
+@media (max-width: 580px) and (orientation: portrait) {
+  #game-root #modal-body:has(> .wm-map-header) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    grid-auto-rows: max-content;
+    gap: 9px;
+  }
+  #game-root #modal-body .wm-map-header { display: contents; }
+  #game-root #modal-body :is(.wm-landmarks, .wm-landmark-editor, .wm-map-header > .wm-warn, .wm-saved-destinations) { order: 2; }
+  #game-root #modal-body :is(.wm-current-event, .map-field-actions) { order: 3; }
+  #game-root #modal-body .wm-map-header .wm-map-search { width: 100%; margin: 0; }
+}
+@media (max-width: 365px) {
+  #game-root #modal-body .wm-map-header input.wm-search { padding-inline-start: 9px; background-image: none; }
+  #game-root #modal-body:has(> .wm-map-header) .map-zoom [data-zoom="centre"]::before { content: none; }
+}
+
+/* The left column stays put as the player scrolls through the right-hand
+   controls. The flat and 3D charts use the same space and input coordinates. */
+@media (min-width: 550px) and (max-height: 540px) and (orientation: landscape) {
+  #game-root #modal-window:has(.wm-map-header) { width: min(99vw, 1080px); max-height: calc(100dvh - 8px); }
+  #game-root #modal-body:has(> .wm-map-header) {
+    --chart-height: max(135px, calc(100dvh - 150px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(274px, 37%, 350px);
+    grid-auto-rows: max-content;
+    align-items: start;
+    align-content: start;
+    padding: 8px;
+    gap: 8px 12px;
+    min-height: 0;
+    overscroll-behavior: contain;
+  }
+  #game-root #modal-body:has(> .wm-map-header) :is(.wm-map-header, .atlas, .atlas-stage, .wm-terrain,
+    .wm-map-stage:has(.relief-panel:not(.rm-closed)), .relief-panel:not(.rm-closed)) {
+    display: contents;
+    container-type: normal;
+  }
+  #game-root #modal-body:has(> .wm-map-header) :where(.wm-map-header > *, .wm-current-destination,
+      .wm-saved-destinations, .map-field-actions, .wm-map-side, .atlas-destination,
+      .atlas-layer, .atlas-rail-hint, .atlas-credit, .relief-panel:not(.rm-closed) > :not(.relief-stage)) {
+    grid-column: 2;
+    order: 3;
+    min-width: 0;
+    margin-block: 0;
+  }
+  #game-root #modal-body:has(> .wm-map-header) :is(.wm-view-switch, .wm-map-search, .wm-search-panel) { order: 0; }
+  #game-root #modal-body:has(> .wm-map-header) :is(.wm-map-side, .atlas-destination, .relief-panel:not(.rm-closed) .relief-controls) { order: 1; }
+  #game-root #modal-body:has(> .wm-map-header) :is(.wm-current-destination, .atlas-layer, .atlas-rail-hint, .relief-panel:not(.rm-closed) .relief-rail) { order: 2; }
+  #game-root #modal-body:has(> .wm-map-header) .atlas-credit { order: 4; }
+  #game-root #modal-body:has(> .wm-map-header) :is(.wm-map-stage, .atlas-chart, .relief-panel:not(.rm-closed) .relief-stage) {
+    position: sticky;
+    top: 0;
+    grid-column: 1;
+    grid-row: 1 / span 16;
+    min-width: 0;
+    align-self: start;
+  }
+  #game-root #modal-body:has(> .wm-map-header) :is(.atlas-map, .wm-viewport) {
+    width: 100%;
+    height: var(--chart-height);
+    aspect-ratio: auto;
+  }
+  #game-root #modal-body:has(> .wm-map-header) .wm-map-stage:has(.rm-closed) .wm-viewport {
+    height: max(120px, var(--chart-height) - 50px);
+  }
+  #game-root #modal-body:has(> .wm-map-header) .relief-stage { height: calc(var(--chart-height) + 52px); max-height: none; }
+  #game-root #modal-body:has(> .wm-map-header) :is(.wm-map-side, .atlas-destination) { gap: 7px; }
+  #game-root #modal-body:has(> .wm-map-header) .wm-map-header input.wm-search { padding-inline-start: 10px; background-image: none; }
+  #game-root #modal-body:has(> .wm-map-header) .atlas-destination > label { gap: 16px; }
+  #game-root #modal-body:has(> .wm-map-header) :is(.atlas-destination,.wm-info) > .wm-route-actions {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  #game-root #modal-body:has(> .wm-map-header) .wm-route-actions .wm-go { padding-inline: 6px; overflow-wrap: anywhere; }
+  #game-root #modal-body:has(> .wm-map-header) .map-zoom [data-zoom="centre"]::before { content: none; }
+}

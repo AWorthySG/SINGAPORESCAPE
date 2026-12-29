@@ -110,7 +110,12 @@ export function drawLiving(m, game, camera) {
       ring(m, .024, .089, .078, 0x179375);
     });
   }
-  if (target?.active||game.chosen) selection(m, target||game.chosen, time);
+  const selected = target?.active ? target : game.chosen;
+  if (selected) selection(m, selected, time);
+  else if (!game.done?.has('guide')) {
+    const guide = game.focus;
+    if (guide?.kind === 'guide') selection(m, guide, game.calm ? 0 : time);
+  }
   const {position:pos,field}=game.drill.summary();
   if (pos) {
     const col=pos.ready?0x58ffd6:0xffd55c;

@@ -22,13 +22,23 @@ export function mascotBodySrc(classId, rear = false) {
 // egg itself puts them.
 const MASCOT_SIDE_HAIR = { dancer: 18 };
 
+// The title's preload list and the body drawn in the world must use the
+// same revision. Keep mascotBodySrc as the on-disk path for offline copies.
+function mascotImageUrl(src) {
+  const id = src?.match(/mascot\/([a-z_]+?)(-back)?\.webp$/)?.[1];
+  const revision = id && classArtRevision(id);
+  return revision ? `${src}?v=${revision}` : src;
+}
+
+export function mascotBodyUrl(classId, rear = false) {
+  return mascotImageUrl(mascotBodySrc(classId, rear));
+}
+
 function loadMascotImage(src) {
   if (!src || typeof Image === 'undefined') return null;
   if (!images.has(src)) {
     const img = new Image();
-    const id = src.match(/mascot\/([a-z_]+?)(-back)?\.webp$/)?.[1];
-    const revision = classArtRevision(id);
-    img.src = revision ? `${src}?v=${revision}` : src;
+    img.src = mascotImageUrl(src);
     images.set(src, img);
   }
   return images.get(src);
@@ -136,7 +146,7 @@ function costumeTrim(c, id, x, y, w, h, rear, face) {
   c.save();
   c.translate(x, y);
   c.scale(w / 130, h / 236);
-  c.strokeStyle = '#232332';
+  c.strokeStyle = '#22304a';
   c.lineJoin = 'round';
   c.lineWidth = 3;
   function patch(fill, ...coords) {
@@ -157,7 +167,7 @@ function costumeTrim(c, id, x, y, w, h, rear, face) {
   } else if (id === 5) {
     patch('#da3437', 9,135, 65,161, 121,135, 120,181, 104,208, 65,222, 27,208, 10,181);
     c.translate(65,201); c.scale(face < 0 ? -1 : 1, 1);
-    c.font = 'bold 40px sans-serif'; c.textAlign = 'center';
+    c.font = '900 40px Nunito, sans-serif'; c.textAlign = 'center';
     c.strokeText('65',0,0); c.fillStyle = '#fff5d9'; c.fillText('65',0,0);
   } else if (id === 6) {
     for (const [a,b] of [[36,172],[88,184],[52,207]]) {

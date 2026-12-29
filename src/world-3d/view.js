@@ -7,7 +7,7 @@ import { surfaceAt, MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
 import { Camera, clamp } from '../preview-3d/camera.js';
 
 const step=RELIEF_STEP/TILE;
-const angles={explore:[.827,13.5],street:[.274,7.36],follow:[.391,6.323],battle:[1.014,15.6]};
+const angles={explore:[.706,12.9],street:[.274,7.36],follow:[.391,6.323],battle:[1.014,15.6]};
 const tau=Math.PI*2;
 function clean(n,fallback) { return Number.isFinite(n)?n:fallback; }
 export function elevation(world,x,z) {
@@ -121,17 +121,26 @@ export class IslandView extends Camera {
     // actors visible in portrait orientation and never rotate movement.
     const story=this.game.story,intro=this.game.cine?.intro;
     const subject=story?.focusedSpeaker||intro?.npc;
-    let shot=0,range=0;
+    let shot=0,range=0,bearing=this.angle;
     if(subject&&!this.game.photoMode&&!this.game.aim&&motionOK(this.game)){
       const origin=this.game.player.renderCenter(),end=subject.renderCenter();
       const a=(origin.x-end.x)/TILE,b=(origin.y-end.y)/TILE;
-      const across=Math.abs(a*Math.cos(this.angle)-b*Math.sin(this.angle));
-      range=Math.max((intro?6.7:4.46)+.961*Math.hypot(a,b),(across+(intro?4.622:2.669))*Math.min(h/w,1.66)*1.23);
       shot=story?.focusedSpeaker?story.scene.pan:introCurve(intro.t).pan*.575;
+      // Give the two speakers separate silhouettes. Only lean the current
+      // shot, never the player's saved orbit or the direction of movement.
+      if (story?.focusedSpeaker && a*a+b*b>.01) {
+        const side=a*Math.cos(this.angle)-b*Math.sin(this.angle);
+        const depth=a*Math.sin(this.angle)+b*Math.cos(this.angle);
+        const turn=Math.atan2(depth,Math.abs(side))*(side<0?1:-1);
+        bearing+=clamp(turn,-.36,.36)*shot;
+      }
+      const across=Math.abs(a*Math.cos(bearing)-b*Math.sin(bearing));
+      range=Math.max((intro?6.7:4.46)+.961*Math.hypot(a,b),(across+(intro?4.622:2.669))*Math.min(h/w,1.66)*1.23);
+      if (story?.focusedSpeaker && story.monumentFocus) range+=1.85*story.monumentFocus;
     }
     // Limit the pitch change in an already close street view.
     const pitch=this.pitch=this.tilt+(clamp(this.tilt,.385,.59)-this.tilt)*shot;
-    const c=Math.cos(this.angle),s=Math.sin(this.angle),u=Math.sin(pitch),v=Math.cos(pitch);
+    const c=Math.cos(bearing),s=Math.sin(bearing),u=Math.sin(pitch),v=Math.cos(pitch);
     this.right=[c,0,-s];
     this.up=[-s*u,v,-c*u];
     this.forward=[-s*v,-u,-c*v];

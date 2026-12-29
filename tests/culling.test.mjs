@@ -358,6 +358,7 @@ test('Officer Aziz stands in Kampong Glam where you can walk to him, and the win
   const g = newGame();
   const o = g.npcs.find((n) => n.npcId === 'pest_officer');
   assert.ok(o, 'the officer is placed');
+  assert.ok(Math.abs(o.x - 58) >= 2, 'leave the arrival sightline clear');
   assert.equal(g.world.zoneAt(o.x, o.y).name, 'Kampong Glam');
   assert.equal(o.def.role, 'dialogue');
   assert.ok(findPath(g.pathCfg(), { x: 56, y: 50 }, { x: o.x, y: o.y }, { reachAdjacent: true }).length > 0, 'reachable from the plaza');

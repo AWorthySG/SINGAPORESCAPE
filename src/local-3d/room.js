@@ -68,7 +68,7 @@ export function room({ui,viewer},mode,title){
     }
     engine=viewer?viewer.lend():lender(game);
   }catch(err){close();throw err;}
-  return {engine,root,nav,ui,page,close,calm,
+  return {engine,root,nav,ui,page,close,calm,image:viewer?.image,
     leave(fn){leave=fn;},
     replaceExit(label,fn){nav.replaceChildren();return button(nav,label,fn,'exit');},
     get closed(){return dead;},

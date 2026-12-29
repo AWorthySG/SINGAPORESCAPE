@@ -80,7 +80,7 @@ export function firstJourneyGoal(game) {
   const j = game.firstJourney;
   if (!game.jobClass || !j || j.phase === 'done' || j.phase === 'skipped') return null;
   const detail = {
-    offer: ['Choose combat or gathering to help out in Kampong Glam.', 'Choose'],
+    offer: ['Choose combat or gathering to help out in Kampong Glam.', 'Pick a task'],
     field: j.route === 'combat' ? ['Defeat a rat. Loot goes to your bag.', 'Find a rat'] : ['Chop a tree to gather your first logs.', 'Find a tree'],
     bank: ['Deposit an item or some coins at the bank.', 'Bank'],
     explore: [j.destination ? `Travel to ${j.destination}.` : 'Choose a district to visit and earn 250 coins.', 'Explore'],

@@ -6,7 +6,7 @@ import { applyRow, applyScreen } from './projection.js';
 
 function ram(ctx) {
   ctx.lineWidth = 2;
-  ctx.strokeStyle = '#281f27';
+  ctx.strokeStyle = '#22304a';
   ctx.fillStyle = '#9e5126';
   ctx.beginPath();
   ctx.roundRect(-34, -6, 33, 12, 4);
@@ -32,7 +32,7 @@ function ram(ctx) {
 
 function torch(ctx) {
   ctx.fillStyle = '#a1562d';
-  ctx.strokeStyle = '#412638';
+  ctx.strokeStyle = '#22304a';
   ctx.lineWidth = 2;
   ctx.fillRect(-16, -2, 17, 4);
   ctx.strokeRect(-16, -2, 17, 4);

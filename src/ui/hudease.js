@@ -2,6 +2,7 @@
 // button's short caption, the foldable Objectives tracker, the phone sheet's
 // half / full snap, and the quick-use slot's button. ui.js calls in here.
 import { onRedraw } from './uifx.js';
+import { hpBand } from '../render/playerhp.js';
 import { quickUseChoice, quickUse } from '../game/quickuse.js';
 import { itemIconSVG, glyphArtHTML } from '../render/icons.js';
 import { shortNumber } from '../core/utils.js';
@@ -185,11 +186,14 @@ export class QuickSlot {
   render() {
     const b = this._button();
     if (!b) return;
-    const c = quickUseChoice(this.game);
-    const sig = c ? `${c.id}|${c.count}` : '';
+    const max = this.game.maxHp();
+    const c = quickUseChoice(this.game, max);
+    const low = !!c && this.game.player.alive && hpBand(this.game.player.hp / max) === 2;
+    const sig = c ? `${c.id}|${c.count}|${low}` : '';
     if (sig === this._sig) return;
     this._sig = sig;
     b.classList.toggle('hidden', !c);
+    b.classList.toggle('heal-now', !!low);
     if (!c) return;
     b.innerHTML = `${itemIconSVG(c.id, 30)}<span class="qs-n">${shortNumber(c.count)}</span>`;
     const what = `${c.drink ? 'Drink' : 'Eat'} ${getItem(c.id).name.toLowerCase()}`;

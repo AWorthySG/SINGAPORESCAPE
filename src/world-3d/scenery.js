@@ -172,7 +172,7 @@ function drawObject(scene,o,decor) {
   lampAt(scene,o,rail,port,decor,x,y,z,w,h);
   if (decor) {
     const label=o.streetName||o.design?.label;
-    if (label&&d<(o.streetName?3.8:4.6)&&!cut&&!game.photoMode) {
+    if (label&&d<(o.streetName?3.8:4.6)&&!cut&&!game.photoMode&&!scene.conversation) {
       const pt=view.onScreen(x,y+h,z);
       if (pt) overlay.tag(pt,label,1,'resource');
     }
@@ -202,6 +202,7 @@ function drawObject(scene,o,decor) {
     overlay.tag(top,'Monument '+pct+'%',10,pct<=25?'danger':'friend',pct/100);
     return;
   }
+  if (scene.conversation && !o.siege?.active) return;
   if (route) overlay.route(o,route,top,d);
   const peek=game.peekLabels&&!game.ui?.modal&&(!o.depleted||type==='tree'||type==='rock')&&def.verb&&
     Math.max(Math.abs(game.player.x-o.x),Math.abs(game.player.y-o.y))<=6;

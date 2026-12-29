@@ -43,6 +43,17 @@ export function isLabelledObject(o) {
   return !!o && LABELLED_TYPES.has(o.def?.type) && !!o.def.label && !o.depleted;
 }
 
+// A conversation owns the focus even between lines, when there is no
+// visible speaker. Do not change the selection or the next interact action.
+export function inConversation(game) {
+  return !!(game.story?.scene || game.ui?.modal?.kind === 'dialogue');
+}
+
+export function worldSpeaker(game) {
+  if (game.story?.scene) return game.story.focusedSpeaker || null;
+  return game.ui?.modal?.kind === 'dialogue' ? game.ui.modal.speaker || null : null;
+}
+
 const _box = [];   // scratch for the world's spatial lookup (nearbyWorkable)
 
 /** Nodes near you that your tools can work, nearest first (at most
@@ -95,7 +106,7 @@ export function nearLabelAlpha(game, o) {
 /** How strongly this tree / rock / fishing spot shows its name pill, 0 to 1
  *  (0 = no pill; a brief nearby label fades out at the end). */
 export function objectLabelAlpha(game, o, mode = labelMode(game)) {
-  if (!isLabelledObject(o) || mode === 'off') return 0;
+  if (!isLabelledObject(o) || mode === 'off' || inConversation(game)) return 0;
   if (mode === 'all') return 1;
   if (game.hover?.obj === o) return 1;
   if (game.player?.action?.obj === o) return 1;
@@ -135,9 +146,18 @@ export function questNpcIds(game) {
   return ids;
 }
 
+/** A quiet marker for optional contracts while the player chooses a first
+ *  activity. A deliberate selection, the speaker or a fight takes priority. */
+export function firstDayContract(game, npc) {
+  return npc?.npcId === 'pest_officer' && npc.alive && game.firstJourney?.phase === 'offer'
+    && labelMode(game) === 'smart' && !inConversation(game) && !game.photoMode
+    && !game.player?.target && !game.aim && game.hover?.npc !== npc && game.worldSelection?.ref !== npc;
+}
+
 /** Should this townsperson show their name over their head? */
 export function npcNameVisible(game, n, mode = labelMode(game)) {
   if (!n?.alive || n.attackable || n.champion || n.def?.boss || mode === 'off') return false;
+  if (inConversation(game)) return worldSpeaker(game) === n;
   return mode === 'all' || game.hover?.npc === n || questNpcIds(game).has(n.npcId);
 }
 

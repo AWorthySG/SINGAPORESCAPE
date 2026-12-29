@@ -7,11 +7,11 @@ const PRESETS = {
   combat: ['Combat', 105, 90, 100],
   life: ['Life skills', 95, 90, 90],
 };
-// Start the wide 3D view a step smaller. A saved slider value wins, and
+// Start both wide views a step smaller. A saved slider value wins, and
 // Reset preset uses exactly the defaults shown in the layout editor.
 function preset(size, key) {
   const [, scale, map, opacity] = PRESETS[key];
-  const reduction = size.startsWith('3D') && innerWidth >= 1024 && innerHeight > 600 ? 10 : 0;
+  const reduction = innerWidth >= 1024 && innerHeight > 600 ? 10 : 0;
   return { scale: scale - reduction, map: map - reduction, opacity, compact: key === 'life', anchors: {} };
 }
 const PIECES = {
@@ -118,7 +118,7 @@ export function installDeskLayout(ui) {
     ui.worldLabelBounds = null;
     if (!media.matches) return;
     const spatial = root.classList.contains('world-3d');
-    const split = spatial && innerWidth >= 1024 && innerHeight > 600 && panel?.classList.contains('collapsed')
+    const split = innerWidth >= 1024 && innerHeight > 600 && panel?.classList.contains('collapsed')
       && !root.classList.contains('pvp-scene');
     // Keep the visible controls separate. Gaps in the dock are open ground.
     const dock = split && document.getElementById('centre-hud');
@@ -133,7 +133,7 @@ export function installDeskLayout(ui) {
     // margin is only 7.2 screen pixels, so collision avoidance would
     // otherwise move the whole bar away from its own children. Reserve
     // their final positions for the log and plates once the dock is set.
-    const prompts = spatial ? [combo, pause].map(boxOf).filter(Boolean) : [];
+    const prompts = spatial || split ? [combo, pause].map(boxOf).filter(Boolean) : [];
     const reservePrompts = (dx, dy) => {
       for (const rect of prompts) {
         const box = { ...rect, x: rect.x + dx, y: rect.y + dy };
@@ -188,10 +188,10 @@ export function installDeskLayout(ui) {
   function apply() {
     const p = current();
     ui.worldLabelBounds = null;
-    // In 3D the action bar spans the space between the safe edge and
+    // The split action bar spans the space between the safe edge and
     // inventory. Size the controls inside that space, even at 150% HUD
     // scale. Do this on layout changes, never while the camera is moving.
-    const split = root.classList.contains('world-3d') && media.matches &&
+    const split = media.matches &&
       innerWidth >= 1024 && innerHeight >= 601;
     if (split) {
       const z = parseFloat(getComputedStyle(root).getPropertyValue('--hud-z')) || 1;
@@ -234,7 +234,7 @@ export function installDeskLayout(ui) {
   ui.openDeskLayout = () => {
     if (!media.matches || editor) return;
     const original = JSON.stringify(state);
-    const folds = wide() && root.classList.contains('world-3d') && !root.classList.contains('pvp-scene')
+    const folds = wide() && !root.classList.contains('pvp-scene')
       ? ui.editWorldFolds : null;
     editor = makeEditor(size, state, apply, saved => {
       editor = null;
@@ -263,7 +263,7 @@ function makeEditor(size, state, apply, finish, folds) {
       '<label>' + name + '<input data-range="' + key + '" type="range" step="5" min="' + (key === 'opacity' ? 50 : 75) + '" max="' + (key === 'opacity' ? 100 : 150) + '"><output></output></label>').join('')}
     <label class="desk-check"><input type="checkbox"> Compact spacing</label>
     ${folds ? `<fieldset class="desk-folds">
-      <legend>Show on the 3D HUD</legend>
+      <legend>Show on the HUD</legend>
       <button type="button" data-all="fold">Fold all</button>
       <button type="button" data-all="show">Show all</button>
     </fieldset>` : ''}

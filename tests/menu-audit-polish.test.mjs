@@ -96,9 +96,13 @@ test('active quest cards are rendered once above the optional Journal details', 
   assert.match(html, /<details class="quest-row cross-card"><summary/);
   assert.match(html, /data-journal-view="active"[^>]*aria-pressed="true"/);
   assert.match(html, /data-main-quest="rq_kampong_glam"[^>]*aria-pressed="false"[^>]*>Set main/);
+  game.quests.bone_collector.state = 'active';
   game.setPrimaryQuest(target);
   game.shortcutBindings = { J: 'Shift+J' };
   UI.prototype.renderQuestPanel.call(ui);
+  const pinned = questPanel.innerHTML.indexOf('data-quest="rq_kampong_glam"');
+  assert.ok(pinned >= 0 && pinned < questPanel.innerHTML.indexOf('class="journal-plan"'));
+  assert.ok(pinned < questPanel.innerHTML.indexOf('data-quest="bone_collector"'));
   assert.match(questPanel.innerHTML, /data-main-quest="rq_kampong_glam"[^>]*aria-pressed="true"[^>]*>Main quest/);
   assert.match(questPanel.innerHTML, /<kbd>Shift\+J<\/kbd> or <kbd>Shift\+Q<\/kbd> · Next step for/);
   assert.doesNotMatch(html, /class="journal-art"/);
@@ -186,4 +190,19 @@ test('materials open their sources from the Bag and offer sources alongside bank
     cell.events.contextmenu({ preventDefault() {}, clientX: 0, clientY: 0 });
   });
   assert.deepEqual(menus, [['Withdraw all', 'Where to get']]);
+});
+
+test('the opening Journal gives the first task its own action before the queue', () => {
+  const game = new Game();
+  game.jobClass = 'swordsman';
+  game.firstJourney = { phase: 'offer' };
+  const questPanel = { querySelector: () => null, querySelectorAll: () => [] };
+  const ui = { game, el: { questPanel }, _panelHidden: () => false, _filterPanelList() {} };
+  UI.prototype.renderQuestPanel.call(ui);
+  const html = questPanel.innerHTML;
+  assert.match(html, /<details class="journal-browse">/);
+  assert.match(html, /status counts include one raid/);
+  assert.match(html, /wn-journey[\s\S]*?>Pick a task<\/button>/);
+  assert.ok(html.indexOf('>Pick a task<') < html.indexOf('class="journal-plan"'));
+  assert.doesNotMatch(html, /data-wn-journey>Options/);
 });

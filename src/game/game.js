@@ -6648,7 +6648,7 @@ export class Game extends GameFields {
     if (opened.length) {
       const names = opened.map((s) => SKILL_BY_ID[s]?.name || s).join(' and ');
       const pct = Math.round((GOLDEN_HOUR_XP - 1) * 100);
-      this.banner(`<span class="big">Golden hours</span>${names} +${pct}% XP`);
+      this.banner(`<span class="big">Golden hours</span>${names} +${pct}% XP`, 'golden-hours');
     }
     this.bus.emit('skills');
   }

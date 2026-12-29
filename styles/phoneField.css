@@ -1049,11 +1049,39 @@
     width: auto;
     max-width: 100%;
   }
+  /* A 324px landscape panel has about 306px inside its rim. Keep the
+     five usual controls in one row. Extra online tools use balanced rows. */
   #game-root.phone-compact #phone-pocket #phone-map-tools {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0,1fr));
-    gap: 6px;
+    grid-template-columns: repeat(auto-fit, minmax(45px, 1fr));
+    gap: 5px;
   }
+  #game-root.phone-compact #phone-pocket #phone-map-tools:has(> :nth-child(6 of button:not(.hidden,[hidden]))) {
+    grid-template-columns: repeat(3, minmax(0,1fr));
+  }
+  #game-root.phone-compact #phone-pocket #phone-map-tools:has(> :nth-child(7 of button:not(.hidden,[hidden]))) {
+    grid-template-columns: repeat(4, minmax(0,1fr));
+  }
+  #game-root.phone-compact #phone-pocket[data-page="travel"] > header button {
+    position: relative;
+    box-sizing: border-box;
+    border-radius: 50%;
+    color: #14202b;
+    background: radial-gradient(circle, #fbf0de 14px, #14202b 15px 16px, transparent 17px);
+  }
+  #game-root.phone-compact #phone-pocket[data-page="travel"] > header button img { display: none; }
+  #game-root.phone-compact #phone-pocket[data-page="travel"] > header button::before,
+  #game-root.phone-compact #phone-pocket[data-page="travel"] > header button::after {
+    content: "";
+    position: absolute;
+    width: 15px;
+    height: 2.5px;
+    border-radius: 2px;
+    background: currentColor;
+    rotate: 45deg;
+  }
+  #game-root.phone-compact #phone-pocket[data-page="travel"] > header button::after { rotate: -45deg; }
+  #game-root.phone-compact #phone-pocket[data-page="travel"] > header button:active { translate: 0 2px; }
   #game-root.phone-compact #phone-pocket #phone-map-tools > button:not(.hidden,[hidden]) {
     display: grid;
     position: relative;
@@ -1085,13 +1113,32 @@
     white-space: normal;
     text-align: center;
   }
-  #phone-map-tools #view-3d::after { content: "View"; }
-  #phone-map-tools #minimap-zoom::after { content: "Minimap"; }
+  #game-root.phone-compact #phone-pocket #phone-map-tools > #view-3d[data-current-view]:not(.hidden,[hidden]) { font-size: 0; }
+  #game-root.phone-compact #phone-pocket #phone-map-tools > #view-3d[data-current-view]::before {
+    position: static;
+    content: attr(data-current-view);
+    font: 950 17px/1.15 var(--font);
+  }
+  #phone-map-tools #view-3d::after { content: "Use 3D"; }
+  #phone-map-tools #view-3d[data-current-view="3D"]::after { content: "Tools"; }
+  #phone-map-tools #view-3d:disabled::after { content: "Loading"; }
+  #game-root.phone-compact #phone-pocket #phone-map-tools #minimap-collapse :is(img, svg, .aworthy-icon) {
+    width: 22px;
+    height: 22px;
+    max-height: 22px;
+    object-fit: contain;
+  }
+  #game-root.phone-compact #phone-pocket #phone-map-tools #minimap-collapse:not(.hidden,[hidden]) {
+    background-color: #184247;
+    background-size: 22px 22px;
+    background-position: 50% 8px;
+  }
+  #phone-map-tools #minimap-zoom::after { content: "Zoom"; }
   #phone-map-tools #sgphone-button::after { content: "Phone"; }
   #phone-map-tools #island-toggle::after { content: "Players"; }
   #phone-map-tools #photo-btn::after { content: "Photo"; }
-  #phone-map-tools #minimap-collapse::after { content: "Fold map"; }
-  #phone-map-tools #minimap-collapse[aria-expanded="false"]::after { content: "Show map"; }
+  #phone-map-tools #minimap-collapse::after { content: "Fold"; }
+  #phone-map-tools #minimap-collapse[aria-expanded="false"]::after { content: "Show"; }
   #game-root.phone-compact #phone-pocket #view-actions:not([hidden]) { display: grid; }
   #game-root.phone-compact #phone-pocket #view-actions #view-orbit { touch-action: none; }
   #game-root.phone-compact #phone-pocket #minimap-dock #xp-hud { display: none; }

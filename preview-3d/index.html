@@ -82,6 +82,7 @@
         <span class="track" aria-hidden="true"><span id="spfill"></span></span>
         <span class="sr">Skill points</span><span id="sp">100/100</span>
       </div>
+      <div id="effects" aria-label="Active effects"></div>
       <div class="bag">
         <span>
           <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -109,7 +110,7 @@
       <div id="skillSlots"></div>
       <div class="messages">
         <p id="notice" role="status" aria-live="polite"></p>
-        <p id="skillCue"></p>
+        <p id="skillCue"></p><span class="sr" role="status" id="spokenMove"></span>
         <div id="tactic" hidden>
           <strong id="momentum"></strong>
           <span id="suggestion"></span>
@@ -147,6 +148,7 @@
 
     <dialog id="panel" aria-labelledby="panelTitle" aria-describedby="panelText">
       <div class="heading">
+        <img id="guideFace" width="54" height="54" alt="" hidden>
         <h2 id="panelTitle"></h2>
         <button id="close" type="button" aria-label="Close">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6" stroke-width="3"/></svg>

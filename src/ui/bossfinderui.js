@@ -419,7 +419,11 @@ export function installBossFinder(ui) {
     const g = ui.game;
     // A region with a lair says so as you walk in (once a region a session).
     const zone = g.currentZoneName;
-    if (zone && zone !== ui._bossZone) {
+    // Keep the welcome and the route back from a defeat clear. Mark the
+    // region as seen only once the player can use the recommendation.
+    const busy = g.firstJourney?.phase === 'offer' || g.play?.grave || !g.player?.alive || !g.jobClass
+      || ui._battleCardFoe || ui._combatHud || g.story?.scene;
+    if (!busy && zone && zone !== ui._bossZone) {
       ui._bossZone = zone;
       const html = !seenRegions.has(zone) && g.bossAlerts !== false && g.jobClass && regionLairNote(g, zone);
       seenRegions.add(zone);

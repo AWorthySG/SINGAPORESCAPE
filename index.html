@@ -204,6 +204,9 @@
   <link rel="stylesheet" href="styles/world3d.css" />
   <link rel="stylesheet" href="styles/training3d.css" />
   <link rel="stylesheet" href="styles/phoneField.css" />
+  <link rel="stylesheet" href="styles/fieldFocus.css" />
+  <link rel="stylesheet" href="styles/panelFocus.css" />
+  <link rel="stylesheet" href="styles/mapFocus.css" />
   <!-- island preload: the prepared island's download, started early (src/data/launchIsland.js) -->
   <script>
   // The published game reads its island from a ready-made file, which
@@ -516,6 +519,7 @@
     'src/game/parade.js',
     'src/ui/bossfinderui.js',
     'src/ui/destinationui.js',
+    'src/data/classRoster.js',
     'src/data/jobs/index.js',
     'src/data/jobs/street.js',
     'src/data/classColours.js',
@@ -762,6 +766,7 @@
     'src/data/railCases.js',
     'src/render/mascotHero.js',
     'src/render/professionArt.js',
+    'src/gallery-3d/backdrop.js',
     'src/ui/cosytitle.js',
     'src/game/encyclopedia.js',
     'src/ui/taskreturn.js',
@@ -892,7 +897,6 @@
     'src/data/monsoonCombat.js',
     'src/data/paradeCombat.js',
     'src/data/summitCombat.js',
-    'src/data/classRoster.js',
     'src/data/unlocks.js',
     'src/data/sailing.js',
     'src/data/islandmusic.js',
@@ -1161,7 +1165,7 @@
   <!-- /modulepreload -->
 </head>
 <body class="account-required">
-  <div id="game-root">
+  <div id="game-root" class="field-hud">
     <!-- World rendering -->
     <canvas id="game-canvas"></canvas>
     <div id="cast-progress" hidden>

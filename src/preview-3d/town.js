@@ -33,7 +33,7 @@ export function layout() {
   }
   place(arch,0,9,0,1,4);
   place(fountain,2,-3,2.93,2.93,1.7);
-  visit('guide','Kampung Guide',-2.1,1.6,{yaw:.64});
+  visit('guide','Kampong Guide',-2.1,1.6,{yaw:.64});
   visit('bank','Bank of Singapore',-7,-3,{yaw:Math.PI/2});
   const varieties=['Angsana','Coconut palm','Trumpet tree'];
   for (const [x,z,v] of [

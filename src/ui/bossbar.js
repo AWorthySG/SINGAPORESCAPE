@@ -143,15 +143,16 @@ function levelXpBadge(fightLevel, foe, selected = false) {
   };
   if (foe?.townRaid) return {
     label: 'Raid · Cargo',
-    detail: 'Defeat the three street guards and all reinforcements for cargo and coins. During Pillage, raze every building too.',
+    detail: 'Defeat the three guards and all reinforcements for cargo and coins. These fights give no damage or kill XP. During Pillage, raze every building too.',
   };
   if (!fightLevel || !foe?.def?.level) return null;
   const bonus = foeLevelXpPercent(fightLevel, foe.def);
+  if (!bonus) return null;
   const label = selected ? foe.name : 'Level gap';
   return {
     label: `${label} +${bonus}% XP`,
     detail: `Your fight level is ${fightLevel}. You earn +${bonus}% combat XP for damaging and defeating ${foe.name} (Lv ${foe.def.level}). `
-      + (bonus ? 'This stacks with your other XP bonuses.' : 'Target an enemy above your fight level for a bonus.'),
+      + 'This stacks with your other XP bonuses.',
   };
 }
 
@@ -445,6 +446,7 @@ export function renderBossBar(ui, boss) {
   for (const t of THREATS) bar.classList.toggle(`threat-${t}`, m.threat === t);
   bar.classList.toggle('enraged', m.enraged);
   bar.classList.toggle('warn', !!m.warning);
+  bar.classList.toggle('has-opening', m.warning?.kind === 'exposed');
   bar.classList.toggle('has-target', !!m.target);
   setText(b.name, m.name);
   if (b.rank.dataset.rank !== m.rank) {

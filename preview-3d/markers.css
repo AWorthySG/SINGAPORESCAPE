@@ -39,3 +39,13 @@
 @media (max-height:500px) {
   #markers .pin { padding: 4px 7px; }
 }
+
+@media (pointer: coarse) {
+  /* A wider pickup area without making every nameplate a billboard. */
+  #markers .pin:is(.goal, .lock) { min-height: 44px; padding-inline: 11px; }
+  #markers .pin:is(.goal, .lock) span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

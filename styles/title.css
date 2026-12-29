@@ -326,9 +326,15 @@ body.title-on > :not(#splash):not(#game-root):not(script) { visibility: hidden !
 .class-picker .class-card { scroll-margin-top: 190px; }
 .class-picker .class-card::after { content: none; }
 .class-text { flex: 1; }
-.class-facts { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .8fr) minmax(0, .62fr); gap: 5px; margin-top: 3px; }
-.class-fact { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-xs); color: var(--aw-text-sec); }
-.class-fact strong { font-weight: 900; color: var(--aw-text); overflow-wrap: anywhere; }
+.class-card .class-text > b { padding-inline-end: 16px; }
+.class-card .class-play {
+  margin-top: 3px;
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--aw-text-sec);
+  text-wrap: pretty;
+}
 .class-preview-mark {
   position: absolute; top: 6px; right: 7px; width: 16px; height: 16px; display: none; place-items: center;
   border-radius: 50%; background: var(--aw-accent); color: #fff; font-size: 11px; line-height: 1;
@@ -412,7 +418,7 @@ body.title-on > :not(#splash):not(#game-root):not(script) { visibility: hidden !
   .class-picker .class-card { scroll-margin-top: 177px; }
   .class-card .class-pic.has-stage { width: 50px; height: 50px; }
   .class-card .class-text > b { font-size: var(--class-reading); }
-  .class-fact { font-size: var(--class-small); }
+  .class-card .class-play { font-size: var(--class-small); }
 }
 
 @media (max-width: 420px) {

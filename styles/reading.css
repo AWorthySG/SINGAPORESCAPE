@@ -200,7 +200,7 @@ body:not(.menu-big) #game-root #modal-window { --terrain-label-extra: 1; }
 #game-root #tooltip.touch-card .tc-actions > button { font-size: var(--item-note); }
 #game-root #modal-window .dw-strip { font-weight: 750; }
 #game-root #modal-window .dw-strip select { font-size: 15px; background: #fffaf0; }
-#game-root #modal-body .class-fact { font-size: var(--fs-xs); }
+#game-root #modal-body .class-play { font-size: var(--class-small, var(--fs-sm)); }
 #game-root #modal-body .class-spot-sig { line-height: 1.32; }
 #game-root #modal-body .class-card[aria-pressed="true"] { background-color: #e4f3e9; }
 #game-root #modal-body .class-role-nav a { letter-spacing: 0; font-weight: 850; }

@@ -702,9 +702,15 @@ button:disabled { cursor: default; filter: grayscale(.6) brightness(.82); }
   #classList { display:flex; overflow-y:hidden; scroll-snap-type:x proximity; }
   #classList button { flex:none; width:130px; scroll-snap-align:start; }
   #classDetails { min-height:0; }
-  .classHero { display:block; }
-  #classDetails .editPose { float:right; margin:0 0 8px 8px; }
-  #classDetails .classHero:after { display:block; content:''; clear:both; }
+  .classHero { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
+  .classHero > :first-child { grid-area:1/2; }
+  .classHero > :last-child { grid-area:1/1; }
+  #className { overflow-wrap:anywhere; }
+  #className span { display:block; margin:4px 0; }
+  #classDetails .editPose button { min-height:44px; }
+  #classDetails .classHero img { display:block; width:84px; height:84px; }
+  #classList button { width:clamp(112px,32vw,130px); min-height:48px; }
+  #classBook .filters :is(input,select) { min-height:44px; }
 }
 @media(max-height:470px) and (min-width:581px) {
   .editPose canvas { width:100px; height:98px; }
@@ -731,7 +737,7 @@ button:disabled { cursor: default; filter: grayscale(.6) brightness(.82); }
 #skillBar:has(#skillTip:not([hidden])) .messages { visibility:hidden; }
 @media(max-height:510px) {
   #tactic:not([hidden]) { padding:3px 7px; gap:2px 5px; }
-  .messages:has(#tactic:not([hidden])) #notice:not([hidden]) ~ #skillCue:not(:empty) + #tactic #suggestion { display:none; }
+  .messages:has(#tactic:not([hidden])) #notice:not([hidden]) ~ #skillCue:not(:empty) ~ #tactic #suggestion { display:none; }
 }
 
 /* Opt-in practice specialisations. The mint inset can share a slot with
@@ -749,3 +755,96 @@ button:disabled { cursor: default; filter: grayscale(.6) brightness(.82); }
 .pathButtons button { min-width:0; min-height:42px; white-space:normal; font-size:15px; padding:6px; }
 .pathButtons [aria-pressed=true] { color:#fffce4; background:#16454b; border-color:#0f2a3f; }
 .pathOutcome .comboLine { color:#134344; background:#c1f5d3; padding:7px 10px; border-radius:10px; }
+
+/* The journal owns arrival and combat instructions. Leave the centre clear
+   for the model, the current pin and the area that a telegraph will hit. */
+#guideFace { object-fit: contain; margin-right: -3px; }
+#guideFace:not([hidden]) + h2 { flex: 1; }
+#effects {
+  padding: 3px 0 1px;
+  color: #c6ffdd;
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+#effects:empty { display: none; }
+#skillSlots button.follow {
+  border-color: #51370b;
+  box-shadow: 0 0 0 3px var(--gold), inset 0 0 0 2px #ffdf89;
+}
+#skillSlots button.follow .skillState { font-weight: 1000; }
+#classDetails .comboExample summary { min-height: 44px; padding-block: 10px; }
+#classDetails .comboExample { padding-block: 0; }
+#classDetails .comboExample[open] { padding-bottom: 10px; }
+@media (max-width: 760px) and (min-height: 511px), (max-width: 519px) {
+  #skillBar .messages {
+    position: fixed;
+    inset: calc(var(--top) + 122px) calc(var(--right) + 56px) auto var(--left);
+    transform: none;
+    margin-inline: auto;
+    width: min(390px, calc(100vw - var(--left) - var(--right) - 56px));
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  #tactic:not([hidden]) { padding: 4px 9px; }
+  .messages:has(#skillCue:not(:empty)) #suggestion { display: none; }
+  #nextOrder:not([hidden]) { min-height: 44px; }
+  #effects:not(:empty) ~ .bag { display: none; }
+}
+@media (max-width: 510px) and (min-height: 501px) {
+  #home svg { display: none; }
+  #home .wide { display: inline; }
+  #home { width: 90px; padding: 0 4px; }
+  .district { width: min(270px, calc(100% - var(--left) - var(--right) - 150px)); }
+}
+@media (max-width: 401px) {
+  .place .crest { display: none; }
+  .place { display: flex; flex-direction: column-reverse; align-items: start; padding: 6px 9px; }
+  #objective svg { display: none; }
+}
+@media (max-height: 510px) and (min-width: 520px) {
+  #skillBar .messages {
+    position: fixed;
+    bottom: auto;
+    top: var(--top);
+    width: min(430px, calc(100% - var(--left) - var(--right) - 524px));
+    left: calc(50% + 32px);
+    min-width: 0;
+  }
+  #effects { font-size: 13px; }
+  #effects:not(:empty) ~ .bag { display: none; }
+  #skillBar .messages:has(#skillCue:not(:empty)) #notice { display:none; }
+}
+@media (max-height: 510px) and (min-width: 520px) and (max-width: 706px) {
+  #skillBar .messages { position: absolute; top: auto; bottom: calc(100% + 5px); left: 50%; width: 100%; }
+}
+
+/* Match the Guide's request, the marked tree and the counter in the bag. */
+#objective:not(.gathering) .log-mark,
+#objective.gathering > svg:not(.log-mark,.go) { display: none; }
+#objective.gathering .log-mark, #panelActions .log-mark, #markers .pin.timber .log-mark {
+  display: block;
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+#markers .pin[hidden] { display: none; }
+#markers .pin.timber .log-mark {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+#markers .pin.timber:not([hidden]) {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: 4px;
+  align-items: center;
+}
+#markers .pin.timber .log-mark { grid-area: 1 / 1; }
+#markers .pin.timber b { grid-column: 1 / -1; }
+#panelActions button { gap: 6px; }
+@media (max-width: 365px) {
+  #objective.gathering .log-mark { display: none; }
+}

@@ -3,7 +3,7 @@ import { layout } from './town.js';
 import { MAX_SP } from '../game/skillTiming.js';
 import { jobById } from './classes.js';
 import { Drill } from './tactics.js';
-import { requestSkill, startSwing, advanceSwing, cancelSwing, enemyBlow, tickCombat } from './combat.js';
+import { point, requestSkill, startSwing, advanceSwing, cancelSwing, enemyBlow, tickCombat } from './combat.js';
 
 export const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const facing = (a,b) => Math.atan2(b.x-a.x,b.z-a.z);
@@ -57,6 +57,7 @@ export class Adventure {
     if (steps.length && !this.clear(a,steps[0],.28)) steps.unshift(centre(start));
     return steps;
   }
+  get practising() { return (this.target || this.chosen)?.kind === 'dummy'; }
   get goal() { return route.find(([kind])=>!this.done.has(kind)); }
   nearest(kind) {
     let result=null, best=Infinity;
@@ -72,6 +73,12 @@ export class Adventure {
     if (this.chosen) return this.chosen;
     const nearby=this.nearest();
     if (nearby && distance(this.player,nearby)<2.25) return nearby;
+    // At the entrance, the primary action and the gold objective should
+    // introduce the same Guide. Explicit selections and close targets win.
+    if (!this.done.has('guide')) {
+      const guide = this.nearest('guide');
+      if (guide && distance(this.player, guide) < 4.25) return guide;
+    }
     const foe=this.nearest('chicken'), boar=this.nearest('boar');
     if (!foe || (boar && distance(boar,this.player)<distance(foe,this.player))) return boar;
     return foe;
@@ -128,7 +135,6 @@ export class Adventure {
     const dummy=this.entities.find(e=>e.kind==='dummy');
     this.select(dummy);
     this.emit('practice');
-    this.emit('notice','Practice targets · chain the gold skills');
   }
   dodge(move) {
     const p=this.player;

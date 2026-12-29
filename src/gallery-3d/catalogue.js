@@ -7,6 +7,7 @@ import { sailingPassage } from '../game/sailing.js';
 import { LOOT } from '../arena/islandLoot.js';
 import { listPorts,portTable } from './ports.js';
 import { ROSTER } from '../preview-3d/classes.js';
+import { classShelf } from '../data/classRoster.js';
 import { wardrobes } from '../preview-3d/models/wardrobe.js';
 import { AWAKENINGS } from '../data/awakenings.js';
 import { RESIDENTS } from '../data/consequences.js';
@@ -60,7 +61,7 @@ const inventory={furniture:'Furniture',dish:'Hawker dishes',orchid:'Orchids',kit
   raw:'Ingredients',ammo:'Ammunition',food:'Food',tea:'Tea',farm:'Produce',potion:'Potions',tool:'Tools'};
 export function assemble(){
   if(byKey.size)return;
-  for(const job of ROSTER){
+  for(const job of classShelf(ROSTER)){
     const paths=AWAKENINGS[job.id];
     const keywords=[job.weapon,...job.skills.map(x=>x.name),...paths.flatMap(x=>[x.name,x.finisher])].join(' ');
     add('class',job.id,job.name,human(job.style),job.desc,{job,paths,keywords,accent:colour(wardrobes[job.id][1])});

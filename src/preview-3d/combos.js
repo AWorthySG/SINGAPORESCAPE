@@ -92,3 +92,14 @@ export function chain(g,skill,foe) {
   const routes=moves[job.id].filter(r=>r!==previous && r[0][0]===key);
   g.combo=routes.length?open('Chain',routes.map(r=>r[0][1]),{routes}):null;
 }
+
+// Recommend an available route, not a fixed slot. A passive ride, an empty
+// SP bar or a cooldown left from an earlier drill must never get a gold rim.
+export function practiceOpener(g) {
+  if (!g.practising || g.queuedSkill || g.combo?.until > g.time || !g.player.hp) return null;
+  for (const [keys] of moves[g.job.id]) {
+    const skill = codeFor(g.job, keys[0]);
+    if (skill && skill.kind !== 'passive' && g.sp >= skill.costSP && !(g.cooldowns[skill.id] > g.time)) return skill;
+  }
+  return null;
+}

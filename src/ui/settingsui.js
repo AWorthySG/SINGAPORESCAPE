@@ -662,7 +662,7 @@ export function settingsBanner(game, panel) {
   el.className = 'set-banner';
   el.innerHTML = `<span class="sb-art" aria-hidden="true">${tabIconSVG('settings', 44)}</span>`
     + '<span class="sb-main"><b>Settings</b><span>Saves as you play</span></span>'
-    + '<span class="sb-pills"><span class="sb-pill sb-sound"></span><span class="sb-pill sb-gfx"></span></span>';
+    + '<span class="sb-pills"><button type="button" class="sb-pill sb-sound"></button><button type="button" class="sb-pill sb-gfx"></button><button type="button" class="sb-pill sb-layout">Touch layout</button></span>';
   const sound = el.querySelector('.sb-sound'), gfx = el.querySelector('.sb-gfx');
   el.refresh = () => {
     const on = !(game.audio && game.audio.muted), preset = graphicsPreset(game);

@@ -275,7 +275,7 @@ export function mountMapSearch(header, game, onChoose, markers) {
   const input = document.createElement('input');
   input.type = 'search';
   input.className = 'wm-search';
-  input.placeholder = 'Search map or MRT code';
+  input.placeholder = 'Place or MRT code';
   input.setAttribute('aria-label', 'Search resources, districts, stations, MRT codes and landmarks');
   input.autocomplete = 'off';
   input.spellcheck = false;
@@ -388,7 +388,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   map.className = 'wm-terrain';
   map.innerHTML = `
     <div class="wm-map-stage">
-      <div class="map-viewport wm-viewport" tabindex="0" role="region" aria-label="Playable terrain. Arrow keys pan, plus or minus zoom, Enter starts travel to the selected point.">
+      <div class="map-viewport wm-viewport" tabindex="0" role="region" aria-label="Playable terrain. Arrow keys pan, plus or minus zoom, Enter opens the selected route.">
         <canvas class="worldmap-canvas" aria-hidden="true"></canvas>
         <span class="map-north" aria-hidden="true">N</span>
       </div>
@@ -873,8 +873,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
 
     if (sel && inside(X(sel.x), Y(sel.y))) {
       const x = X(sel.x), y = Y(sel.y);
-      c.lineWidth = 3; c.strokeStyle = INK; c.beginPath(); c.arc(x, y, 11, 0, Math.PI * 2); c.stroke();
-      c.lineWidth = 2; c.strokeStyle = '#ffe09a'; c.stroke();
+      c.lineWidth = 5; c.strokeStyle = INK; c.beginPath(); c.arc(x, y, 11, 0, Math.PI * 2); c.stroke();
+      c.lineWidth = 3; c.strokeStyle = '#ffe09a'; c.stroke();
     }
     if (inside(px, py)) {
       c.beginPath(); c.arc(px, py, 6, 0, Math.PI * 2);
