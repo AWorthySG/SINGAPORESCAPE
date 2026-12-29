@@ -25,7 +25,7 @@ function sundial(m,p,chip){
 
 function oracle(m,p){
   const {key,c,k,t,drive,step,beat,prep}=p,sun=key==='sundial_bloom';
-  const h=.568+.039*beat+.053*prep-.087*drive;
+  const h=.608+.037*beat+.043*prep+.018*drive;
   joint(m,p,0,0,.241,0,.108,chip=>{
     m.curve([[0,.043,0,.117,moss],[beat*.059,.286,-.027,.092,moss],
       [0,h,.07+.247*drive,chip?.047:.123,k]],10);

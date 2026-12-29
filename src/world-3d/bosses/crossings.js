@@ -71,7 +71,13 @@ function matron(m,p) {
       if(i===0)joint(m,p,1,0,.121,.478+flex,.112,vine);else vine(false);
     });
   }
-  m.group(0,.399+.039*beat,.173*drive,0,()=>{
+  const y=.476+.028*beat,z=.173*drive;
+  // A fleshy column supports the bowed flower even when every petal
+  // has curled back for the strike.
+  m.curve([[0,.063,-.033,.137,moss],[-.034,.161,-.026,.123,k],
+    [.018,y-.179,z-.071,.107,moss],[0,y-.064,z-.044,.157,0x79952e],
+    [0,y,z,.134,moss]],11);
+  m.group(0,y,z,0,()=>{
     joint(m,p,0,-.256,.027,.027,.16,b=>{
       rosette(m,0,-.174,.017,.431,moss,7,.044);
       for(let i=0;i<5;i++) {
@@ -79,7 +85,9 @@ function matron(m,p) {
           if(b&&i===4)return;
           m.group(0,.025,.122,0,()=>{
             sculpture(m,p.key+'/petal/'+c,q=>petal(q,c));
-          },1,-1.282*drive+.166*prep);
+          // The leading petal lifts as the flower bows. Its neighbours
+          // open farther to the sides, keeping the fringe above the roots.
+          },1,-1.282*drive+.166*prep-(i===0?.369+.231*drive:.092));
         });
       }
     });

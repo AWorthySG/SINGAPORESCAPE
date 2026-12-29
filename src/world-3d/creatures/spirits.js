@@ -20,7 +20,7 @@ import {pelesit} from '../forms/bottles.js';
 
 function phantom(m,p){
   const {t,hit}=p;
-  m.group(0,.644+.078*Math.sin(t*4)-hit*.092,.306*hit,.081*Math.sin(t*3),
+  m.group(0,(p.key==='minyak_shade'?.781:.644)+.078*Math.sin(t*4)-hit*.092,.306*hit,.081*Math.sin(t*3),
     ()=>apparition(m,p),1,.279*hit,.034*Math.sin(t*4));
 }
 

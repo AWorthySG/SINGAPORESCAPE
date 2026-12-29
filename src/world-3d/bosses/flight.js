@@ -136,12 +136,14 @@ export function wings(m,p,owl) {
     const roll=local?local[0]+flap*(fold?.086:.251)-.487*drive+.422*prep:fold?-.158+.052*p.beat+.707*prep-.424*drive:
       (primary(p)?.[1]??level)+flap*(owl?.086:glide?.222:.245)-.547*drive+.469*prep;
     const pitch=fold?.114:-.113+.272*drive;
+    // Brace the long secondaries on the perch at the end of a downbeat.
+    const angle=key==='kenyalang_ubin'?roll+.256*Math.log1p(Math.exp((-.224-roll)/.256)):roll;
     m.group(.184*d,.59+.067*prep,-.052,local?local[1]*d:fold?.857*d:(key==='my_perak_hornbill'?.33:glide?.081:.101)*d,()=>{
       const spread=chip=>sculpture(m,'flights/'+(p.form?.id??key)+'/'+d+'/'+chip,q=>fan(q,p,d,chip,span));
       if(torn&&d>0)joint(m,p,2,.392,.087,.007,.153,spread);
       else if(key==='kenyalang_ubin'&&d<0)joint(m,p,0,-.296,.018,.076,.142,spread);
       else spread(false);
-    },1,pitch,d*roll);
+    },1,pitch,d*angle);
   }
 }
 

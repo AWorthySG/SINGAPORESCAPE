@@ -52,8 +52,8 @@ export function starKite(m,p){
     for(let j=0;j<=16;j++){
       const f=j/16;
       const x=-.41*f+.076*f*Math.sin(f*9.337-t*5.163);
-      const y=-.059-.613*f+.132*f*f*Math.cos(9.41*f+t*4.647);
-      const z=-.066-(.48+.363*hit)*f;
+      const y=-.059-.613*f+f*f*(.183-.061*hit+.107*Math.cos(9.41*f+t*4.647));
+      const z=-.066-(.48+.363*hit)*f-.114*f*f;
       const w=.043+.009*Math.sin(t*4.33+j);
       strip.push([[x-w,y,z+.016],[x+w,y-.011,z-.016]]);
       if(j===9||j===14)m.group(x,y,z,.29*Math.cos(4.4*t+f),()=>{

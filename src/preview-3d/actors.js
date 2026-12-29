@@ -252,6 +252,6 @@ export function boar(m, { key = 'wild_boar', form, time = 0, walk = 0, swing = 0
       }
       snout(m,fur,mane,form);
       held?.();
-    },headSize,tilt+.383*brace-.348*rush+.046*walk*Math.sin(phase),lean*(1-rush));
+    },headSize,tilt+(build?.bracePitch??.383)*brace-.348*rush+.046*walk*Math.sin(phase),lean*(1-rush));
   },1,-.125*hurt,.039*Math.sin(phase)*walk);
 }

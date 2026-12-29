@@ -46,8 +46,8 @@ const stature={
   granite_rusher: {height:.446,stance:.186,headSize:1.153,tilt:.061,armour:true},
   mudbath_boar:   {height:.419,stance:.192,headSize:1.086,tilt:-.204},
   gilded_trotter: {height:.54,stance:.157,headSize:.951,tilt:-.097},
-  sweetroot_hog:  {height:.423,stance:.149,headSize:.909,tilt:.043,armour:true},
-  coconut_rooter: {height:.471,stance:.16,headSize:1.079,tilt:-.027},
+  sweetroot_hog:  {height:.423,stance:.149,headSize:.909,tilt:.043,armour:true,bracePitch:.112},
+  coconut_rooter: {height:.471,stance:.16,headSize:1.079,tilt:-.027,bracePitch:.073},
 };
 export function hog(m,p) {
   const {key}=p;

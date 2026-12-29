@@ -44,7 +44,7 @@ export function bunian(m,p){
       [d*.159,.036,z+.11,.023,skin]],7);
     m.rod(d*.118,.077,z,d*.118,.099,z,.041,gold,8);
   }
-  m.group(0,.771+.019*Math.abs(step)-hit*.061,hit*.122,[0,.227,-.174,.147,-.311,.276][i]*(1-hit),()=>{
+  m.group(0,.782+.019*Math.abs(step)+hit*.063,hit*.122,[0,.227,-.174,.147,-.311,.276][i]*(1-hit),()=>{
     m.lathe([[-.53,0,0,deep],[-.472,.193,.188,deep],[-.316,.13,.114,leaf],
       [-.184,.147,.131,light],[-.128,.087,.091,skin],[-.09,0,0,skin]],12,true,true);
     for(let layer=0;layer<2;layer++){

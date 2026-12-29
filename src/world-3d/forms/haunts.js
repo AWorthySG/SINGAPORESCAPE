@@ -15,7 +15,8 @@ export function tatters(m,p){
   const spread=[.37,.481,.538,.319,.474,.553][index];
   const reach=.203+.329*p.hit;
   const shade=index===1||index===4?old:0xc18a4f;
-  m.group(0,.659+.054*wind-.112*p.hit,.16*p.hit,0,()=>{
+  const rise=Math.max(0,len-.441)*.969;
+  m.group(0,.692+rise+.045*wind-.059*p.hit,.16*p.hit,0,()=>{
     robe(m,p,shade,old,{length:len,width:spread*.55,pleats:8,ragged:true,wind:.184});
     m.lathe([[-.199,0,0,ash],[-.123,.18,.12,ash,.047],[.02,.218,.172,ash,.023],
       [.161,.129,.12,ash,.016],[.197,0,0,ash]],14,true);

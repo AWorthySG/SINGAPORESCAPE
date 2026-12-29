@@ -170,7 +170,7 @@ export function flutter(m,p){
   const fig=key==='sultan_of_figs',fruit=fig||key==='mangosteen_marshal';
   const s={thorn:key==='needlewing_matriarch',atlas:key==='atlas_moth_empress',orchid:key==='orchid_veil',
     mirage:key==='orchid_mirage',fruit,fig,local:p.form?.lair};
-  const flap=Math.sin(t*(p.rage?8.731:6.392)),y=.548+.068*Math.sin(t*4.37)-.124*drive;
+  const flap=Math.sin(t*(p.rage?8.731:6.392)),y=(s.mirage?.671:s.atlas?.631:.548)+.068*Math.sin(t*4.37)-.124*drive;
   m.group(0,y,.261*drive-.111*prep,0,()=>{
     for(const d of sides)m.group(d*.126,.016,-.068,d*(.108+.422*flap+.424*drive-.244*prep),()=>{
       const wing=chip=>sculpture(m,'silkwings/'+(p.form?.id??key)+'/'+d+'/'+chip,q=>{

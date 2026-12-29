@@ -295,7 +295,7 @@ function shadeSpirit(m,p){
 
 export function ghost(m,p){
   const forest=p.key==='jungle_wraith',flame=p.key==='will_o_wisp';
-  const y=(forest?.564:.529)+.043*Math.sin(p.t*4)-.089*p.hit;
+  const y=(forest?.564:flame?.529:.674)+.043*Math.sin(p.t*4)-.089*p.hit;
   m.group(0,y,.232*p.hit,0,()=>{
     if(forest)briar(m,p);
     else if(flame)wisp(m,p);

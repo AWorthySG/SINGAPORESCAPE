@@ -123,7 +123,7 @@ export function pontianak(m,p){
   const curl=[-.031,-.419,.163,.519,-.138,.357][rank];
   const drift=habitat?-1:1;
   const length=[.586,.437,.464,.632,.837,.714][rank];
-  const h=.611+.037*Math.sin(p.t*4.471)-.093*p.hit;
+  const h=.785+.037*Math.sin(p.t*4.471)-.064*p.hit;
   m.group(0,h,.271*p.hit,.051*drift,()=>{
     // A billowing, tapering shroud, with the open end pointing back.
     const train=(u,v)=>{
@@ -131,7 +131,9 @@ export function pontianak(m,p){
       const pleat=.021*Math.cos(8*a+2*v);
       const r=.125+.019*Math.sin(v*9.13)+.056*v+pleat;
       const wave=.051*Math.sin(4.162*p.t-6.71*v+2*a);
-      const y=-.111-.437*v+(rank===1?.234:.081)*k+wave*k;
+      // The last fold streams back into the slipstream instead of
+      // hanging vertically when she accelerates.
+      const y=-.111-.413*v+(rank===1?.251:.192)*k+(wave+.041*p.hit)*k;
       return [r*Math.sin(a)+drift*.108*k,y+r*Math.cos(a)*v,
         r*Math.cos(a)*(1-v)-k*(length+.246*p.hit)+.029*v+.032*k*Math.sin(a*6)];
     };
@@ -185,7 +187,7 @@ export function langsuir(m,p){
   const sway=Math.sin(3.319*p.t);
   const spread=[.244,.44,.241,.318,.424,.491][index];
   const yaw=[.083,.287,-.188,-.161,-.242,.206][index]*(1-p.hit);
-  m.group(0,.786+.031*sway-.071*p.hit,.204*p.hit,yaw,()=>{
+  m.group(0,.852+.031*sway-.016*p.hit,.204*p.hit,yaw,()=>{
     robe(m,p,linen,index===1||index===5?gold:pale,{length:.73,width,pleats:11,wind:.167,flare:.093});
     for(const d of sides){
       const raised=side===d;

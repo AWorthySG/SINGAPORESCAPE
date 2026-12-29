@@ -161,7 +161,7 @@ export function ribbon(m,p) {
   const big=p.key==='void_jaws',oar=p.key==='abyssal_oarfish',voided=big||p.key==='void_eel_leviathan';
   const den=p.form?.lair,high=!den&&!oar;
   const x=(high&&big?.143:.202)+.087*beat;
-  const y=(high?(big?.662:voided?.893:.982):.824)-.233*drive+.039*prep;
+  const y=(high?(big?.688:voided?.893:.982):.824)-(big?.131:.233)*drive+.039*prep;
   const z=.148+.368*drive-.138*prep;
   const flow=Math.sin(t*3.137)*.045;
   const path=[[-.222+flow,.194,-.319,.047,k],[-.074,.114,-.29,.067,c],
