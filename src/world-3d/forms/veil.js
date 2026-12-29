@@ -29,8 +29,8 @@ function knot(m,p,rank,d){
   }
   if(rank>1||f){
     const reach=rank===3?.136:rank===2?.351:.257;
-    const x=d*(f?[.339,.271,.424,.365,.488][rank]:rank===4?.403:.283);
-    const y=f?-(rank===1?.211:rank===3?.399:rank===4?.047:.163):-.014;
+    const x=d*(f?[.339,.452,.424,.365,.488][rank]:rank===4?.403:.283);
+    const y=f?-(rank===1?.107:rank===3?.399:rank===4?.047:.163):-.014;
     const ribbon=vane(m,[[[0,0,0],[0,.031,.024]],[[a,.082,-.061],[a,.101,-.049]],
       [[x*.85,y-.073,-.14],[x*.782,y+.047,-.161]],
       [[x+flutter,y-.108,-.231],[x-.043*d+flutter,y-.012,-.245]],
@@ -69,7 +69,7 @@ export function pocong(m,p){
       m.curve([[d*.069,.217,-.069,.044,wrap],[d*.166,.166,.124,.041,pearl],
         [d*.236,.041,.131,.034,wrap],[d*.211,-.082,.091,.031,fold],
         [d*.077,-.207,.114,.029,pearl]],8);
-      m.group(0,.249,-.038,0,()=>knot(m,p,rank,d),1,.153*p.hit,(habitat?-.274:.07)*d);
+      m.group(0,.249,-.038,0,()=>knot(m,p,rank,d),1,.153*p.hit,(habitat?(rank===1?.187:-.274):.07)*d);
     }
     m.frustum(0,.261,-.033,.086,.069,.038,seam,10);
     m.frustum(0,.29,-.033,.077,.063,.023,wrap,10);
@@ -89,7 +89,7 @@ export function pocong(m,p){
 }
 
 function bellCane(m,p,i){
-  const n=i===2||i===4?2:1;
+  const n=i===2||i===4||i===3?2:1;
   const arch=[[0,-.39+.088*p.hit,-.027,.018,wood],[0,-.316+.036*p.hit,-.005,.023,wood],[.024,-.251,.019,.019,wood],
     [0,-.139,0,.021,wood],[0,-.012,0,.028,wood],[.034,.087,.015,.029,wood],
     [.093,.112,.019,.025,wood],[.149,.087,.023,.023,wood],[.142,.024,.033,.018,wood]];
@@ -153,7 +153,7 @@ export function kumKum(m,p){
         m.group(x,y,z,Math.PI-(j/18-.5)*2.91,()=>blossomClip(m,0,0,.017,light,.042));
       }
     }
-    const wrist=[side*[.253,.323,.401,.279,.371,.313][i],-.215+.046*hit,.218+.163*hit];
+    const wrist=[side*[.253,.323,.401,.418,.371,.313][i],(i===3?-.044:-.215)+.046*hit,.218+.163*hit];
     m.group(...wrist,side===1?0:Math.PI,()=>bellCane(m,p,i),1,.133*side+.062*step,-.042);
     for(const d of sides){
       const stick=d===side;
@@ -163,6 +163,16 @@ export function kumKum(m,p){
       fingers(m,p,d,at,skin);
     }
     m.group(0,-.021,.112,0,()=>{
+      if(i===3){
+        // A matching flower on the veil sits at the centre of the comb.
+        for(let j=-2;j<=2;j++){
+          const x=j*.058,h=.431-j*j*.024;
+          m.curve([[x*.537,.135,.059,.021,plum],[x,.24,.025,.017,gold],
+            [x*1.229,h,.046,.008,gold]],7);
+          bead(m,x*1.229,h,.046,.022,pearl);
+        }
+        blossomClip(m,0,.289,.159,light,.101);
+      }
       if(i===1||i===2||i===4||i===5){
         const high=i===2||i===5;
         const x=high?-.106:.187;

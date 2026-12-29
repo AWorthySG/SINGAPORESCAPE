@@ -73,7 +73,7 @@ export function jinn(m,p){
   m.group(0,y,.253*hit,0,()=>{
     // A narrowing waist flares into smoke that curls away from the
     // open hand. Both plumes stay anchored to the moving belt.
-    const wide=[.531,.549,.594,.443,.602,.563][i];
+    const wide=[.531,.549,.594,.443,.602,.81][i];
     for(let j=0;j<(m.coarse===2?2:4);j++){
       const h=.08*Math.sin(j*1.571),z=.103*Math.cos(j*1.571);
       const x=d*wide*(1+.137*Math.sin(4*j));
@@ -88,7 +88,7 @@ export function jinn(m,p){
     for(const k of sides){
       const palm=d===k;
       const shoulder=[k*.176,.153,0],elbow=[k*(palm?.303:.327),.021,.063];
-      const at=[k*(palm?.433-hit*.213:.34),palm?[.14,.169,.069,.24,.003,.219][i]+.076*hit:-.121+.05*hit,
+      const at=[k*(palm?.433-hit*.213:i===5?.429:.34),palm?[.14,.169,.069,.24,.003,.341][i]+.076*hit:(i===5?.079:-.121)+.05*hit,
         palm?.156+.314*hit:.127];
       m.curve([[...shoulder,.083,purple],[k*.238,.124,.017,.091,purple],
         [...elbow,.059,purple],[(elbow[0]+at[0])*.5,(elbow[1]+at[1])*.5,(elbow[2]+at[2])*.5,.064,glow],

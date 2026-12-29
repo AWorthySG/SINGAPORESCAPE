@@ -118,8 +118,8 @@ function drape(m,p,bride,d,root,end,hem){
 
 export function pontianak(m,p){
   const {rank=0,habitat,fan=1}=p.form||{};
-  const spread=[1.13,.86,1.55,1.46,1.26,1.83][rank];
-  const curl=[-.031,-.092,.163,.519,-.138,.357][rank];
+  const spread=[1.13,.704,1.55,1.46,1.26,1.83][rank];
+  const curl=[-.031,-.419,.163,.519,-.138,.357][rank];
   const drift=habitat?-1:1;
   const length=[.586,.437,.464,.632,.837,.714][rank];
   const h=.611+.037*Math.sin(p.t*4.471)-.093*p.hit;
@@ -130,7 +130,7 @@ export function pontianak(m,p){
       const pleat=.021*Math.cos(8*a+2*v);
       const r=.125+.019*Math.sin(v*9.13)+.056*v+pleat;
       const wave=.051*Math.sin(4.162*p.t-6.71*v+2*a);
-      const y=-.111-.437*v+.081*k+wave*k;
+      const y=-.111-.437*v+(rank===1?.234:.081)*k+wave*k;
       return [r*Math.sin(a)+drift*.108*k,y+r*Math.cos(a)*v,
         r*Math.cos(a)*(1-v)-k*(length+.246*p.hit)+.029*v+.032*k*Math.sin(a*6)];
     };
@@ -145,14 +145,19 @@ export function pontianak(m,p){
         [x+.048,y+.003,z-.166,0,pearl]],7);
     }
     for(const d of sides){
-      const y=-.221+.124*p.hit+[.059,.022,.124,.158,.01,.107][rank]*d*drift;
-      const hand=[(.229+.043*fan)*d,y,(rank===4?.279:.187)+.267*p.hit];
+      const y=-.221+.124*p.hit+[.059,.205,.124,.158,.01,.107][rank]*d*drift;
+      const hand=[(.229+.043*fan+(rank===1?.096:0))*d,y,(rank===4?.279:.187)+.267*p.hit];
       drape(m,p,false,d,[d*.107,-.128,.008],hand,.167);
       fingers(m,p,d,hand,pearl,true);
     }
     guise(m,pearl,0x9c437d,false,.144);
     crownHair(m,hair,drift);
     hairFall(m,p,false,length,spread,curl);
+    if(rank===1&&!habitat){
+      m.curve([[.132,.137,.151,.021,berry],[.203,.159,.088,.019,rose],
+        [.273,.239,.041,.033,rose],[.32,.328,.013,.007,berry]],7);
+      blossomClip(m,.211,.178,.13,rose,.088);
+    }
     if(habitat||rank===4){
       const n=rank===1||rank===5?2:1;
       for(let i=0;i<n;i++){

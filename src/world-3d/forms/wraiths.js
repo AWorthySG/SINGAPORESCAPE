@@ -86,12 +86,22 @@ function briar(m,p){
   const {rank=0,habitat,fan=1,reach=1}=p.form||{};
   const c=0x6bcbe9,k=0xb0effb,bright=rank===4,side=habitat?-1:1;
   const wind=.066*Math.sin(p.t*3.67);
-  const length=rank===1?.328:rank===3?.771:.61;
+  const length=rank===1?.328:rank===3?.771:rank===2?(habitat?.395:.746):.61;
+  const sapling=rank===2;
   const path=[[0,.076,.062,.141,c],[.041*side,-.024,.051,.13,k],
     [.158*side,-.146,-.007,.154,c],[.047*side,-.229,-.062,.128,blue],
     [side*-.109,-.283,-.112,.143,k],[side*-.266,-.374,-.199,.115,blue],
     [side*-.391,-.323,-.267,.082,c],[side*-.414,-.193,-.303,.036,k],
     [side*-.32,-.166,-.337,0,ice]];
+  if(sapling){
+    // Open up a hooked root in place of the seedling's tight curl.
+    for(let i=3;i<path.length;i++){
+      const u=(i-2)/6;
+      path[i][0]-=side*(habitat?.183:.067)*u;
+      path[i][1]+=(habitat?.317:-.136)*u*u;
+      path[i][2]-=.112*u;
+    }
+  }
   vapour(m,p,path,1.4,.45);
   // A continuous vine winds twice around the trunk, with a leaf at
   // each node. Connect it at the hip rather than the head.
@@ -108,14 +118,15 @@ function briar(m,p){
   m.curve(branch,6);
   for(const d of sides){
     // A tapering sleeve curves back on itself under the wrist.
-    const y=.057+.049*d+.123*p.hit;
+    const reachUp=sapling&&d===side;
+    const y=.057+.049*d+.123*p.hit+(sapling?(reachUp?.213:-.102)*(1-.81*p.hit):0);
     m.curve([[.026*d,.006,.056,.072,c],[.198*d,y-.143,.101,.062,blue],
       [d*.262,y-.089,.204,.059,c],[d*.317,y,.304+.148*p.hit,.047,k]],8);
     for(let j=-1;j<=1;j++)m.curve([[.317*d,y,.304+.148*p.hit,.024,c],
       [(.354+.029*j)*d,y+.074,.331+.163*p.hit,.017,k],
       [(.371+.034*j)*d,y+.048,.392+.179*p.hit,0,ice]],6);
     for(let j=0;j<(rank===1?1:3);j++){
-      const x=d*(.229+.073*j)*fan,h=.154+.082*j;
+      const x=d*(.229+.073*j+(sapling?.082:0))*fan,h=.154+.082*j+(sapling?(habitat?-.163:.061)*j:0);
       vapour(m,p,[[.081*d,.179,-.017,.079,c],[d*.202,h-.079,-.097,.078,k],
         [x,h-.126,-.199,.071,c],[x+d*.077,h-.056,-.257,.059,blue],
         [x+d*.079,h+.034,-.289,.045,k],[x,h+.077,-length*.703,.036,k],
@@ -138,10 +149,12 @@ function briar(m,p){
       m.curve([[d*.041,.039,.202,.007,blue],[d*.092,.073,.183,.013,blue],
         [d*.149,.063,.153,.004,grass]],6);
       if(rank>1||habitat){
-        const h=rank===2?.185:bright?.227:.123;
+        const h=sapling?(habitat?.294:.221)+.071*d:bright?.227:.123;
         const x=(rank===3?.271:.146)*d;
         m.curve([[d*.097,.121,.034,.029,grass],[x,.191,-.04,.017,grass],
           [x+.063*d,.153+h,-.073,.012,grass],[x,.161+h,-.132,0,grass]],6);
+        if(sapling&&d===side)m.group(x+.056*d,.153+h,-.06,-.516*d,()=>
+          blossom(m,0,0,0,.141,habitat?0xffca4c:0xff8ea3),1,.881);
         for(let i=0;i<(bright?5:2);i++)
           leaf(m,x+.047*d,.153+h,-.066,i*2.39,bright?.189:.137,i%2?grass:0x8ac93d,.393,.411);
       }
@@ -167,7 +180,13 @@ const hoods=[
 
 function shadeSpirit(m,p){
   const {rank=0,habitat,reach=1}=p.form||{};
-  const [tip,height,depth,width]=hoods[rank]||hoods[0];
+  const [tip,arch,depth,hem]=hoods[rank]||hoods[0];
+  // In the field line, tilt the mantle into the wind and let one hand
+  // lead the attack. The wrist and trailing strips share the same sway.
+  const height=arch+(habitat?(rank===4?.637:rank===9?.352:-.025):0);
+  const width=hem*(habitat?(rank===4?.62:rank===9?1.317:.918):1);
+  const side=rank%2===0?1:-1;
+  const drift=habitat?.057*Math.sin(3.1*p.t+rank):0;
   const c=0x4c2682,k=0x985bd0,rag=0x37174f;
   const gleam=rank>=10?gold:rank===4?pearl:0xb17feb;
   const raised=rank===3||rank===5||rank>=7;
@@ -176,9 +195,11 @@ function shadeSpirit(m,p){
     m.lathe([[-.251,0,0,ink],[-.159,.147,.143,c,-.036],
       [.051,.21,.183,c],[.171,.182,.147,k],[.248,0,0,ink]],13,true,true);
     for(const d of sides){
-      const h=.024+.038*d-.019*(rank%2);
-      const palm=[d*(.36-.091*p.hit),h+.155*p.hit,.159+.226*p.hit];
-      const wrist=[d*.338,h+.046,.078+.133*p.hit];
+      const hand=habitat?(d===side?.198:-.105)+drift*d:0;
+      const reachOut=habitat?(d===side?.096:.024)*(1-.747*p.hit):0;
+      const h=.024+.038*d-.019*(rank%2)+hand*(1-.6*p.hit);
+      const palm=[d*(.36+reachOut-.091*p.hit),h+.155*p.hit,.159+.226*p.hit];
+      const wrist=[d*(.338+.641*reachOut),h+.046,.078+.133*p.hit];
       m.curve([[.112*d,.039,0,.079,c],[d*.225,.056,-.063,.103,rag],
         [d*.301,h-.067,-.017,.092,c],[...wrist,.11,k],[...palm,.066,rag]],9);
       for(let i=-1;i<=1;i++){
@@ -202,7 +223,7 @@ function shadeSpirit(m,p){
         m.ellipsoid(0,.001,.007,.031,.044,.014,pearl,11,6);
       },1,0,raised?d*.433:.094*d);
       if(raised||habitat){
-        const h=rank===5?.344:habitat?.192:rank===11?.398:.232;
+        const h=rank===5?.344:habitat?(rank===9?.481:rank===4?.271:.192):rank===11?.398:.232;
         const x=d*(rank===3?.207:rank===8?.372:.281);
         m.curve([[d*.174,.101,0,.046,ink],[d*.226,.186,-.076,.062,c],
           [x,h*.752+.112,-.146,.043,k],[x-.062*d,h+.128,-.186,0,gleam]],9);
@@ -221,7 +242,7 @@ function shadeSpirit(m,p){
     const n=rank===1?2:rank>=7?5:4;
     for(let i=0;i<n;i++){
       const f=i/(n-1),x=d*(width-.126*f),y=.076-.413*f;
-      const k0=height*(1-f),h=y+k0;
+      const k0=height*(1-f),h=y+k0+d*drift;
       const length=depth*(.806+.194*reach)*(.795+.254*f);
       const a=habitat?-.103:.091;
       vapour(m,p,[[d*.104,y*.7,0,.091,rag],[x*.726,y-.024,-.173,.108,c],
