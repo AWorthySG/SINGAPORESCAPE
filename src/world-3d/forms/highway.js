@@ -11,7 +11,8 @@ export function mantle(m,p,outlaw){
   const waves=outlaw?3:4,long=outlaw||rank===4;
   const trim=habitat?0xffd472:outlaw?0xa83842:brass;
   const cloth=outlaw?0x432339:rank===4?0x714034:0x9e4523;
-  const span=(long?.306:.216)*fan;
+  const trail=habitat&&(outlaw||rank===4);
+  const span=(long?.306:.216)*fan*(trail?(rank===2?1.346:1.237):1);
   // Three radiating folds twist behind the shoulders. The hem lifts
   // first on the side opposite the striking hand.
   const cape=(u,v)=>{
@@ -20,7 +21,8 @@ export function mantle(m,p,outlaw){
     const fold=Math.sin(waves*u*6.2831853+3*v+Math.sin(t*3.719)*v*.69);
     const z=-.157+.091*a*a-.038*v-.173*v*k-.057*Math.sin(v*Math.PI)-k*.22*hit;
     const wave=k*(.028*fold+.047*Math.sin(t*4.835+3*u)+.096*hit*(1-.62*a));
-    return [x,.145-(long?.461:.394)*v+wave,z+(.016+.049*v)*fold+.054*Math.cos(t*4.31)*k];
+    const lift=trail?k*(.172+(.164+.034*(rank%3))*a+.079*Math.cos(a*3+t*3.128)):0;
+    return [x,.145-(long?.461:.394)*v+wave+lift,z-1.076*lift+(.016+.049*v)*fold+.054*Math.cos(t*4.31)*k];
   };
   const n=m.coarse?12:24;
   sheet(m,cape,n,m.coarse?5:9,(u,v)=>v>.955?trim:u<.06||u>.94?shade(cloth,1.266):cloth);
@@ -70,15 +72,16 @@ export function hat(m,p){
   const {rank=0,habitat}=p.form||{};
   const colour=rank===3?ink:habitat?0x473139:0x643728;
   const edge=rank===4||rank===5?gold:brass;
-  const w=[.411,.337,.424,.465,.381,.467][rank]||.397;
+  const w=(habitat?[.479,.372,.498,.446,.406,.431]:[.411,.337,.424,.465,.381,.467])[rank]||.397;
   const high=(rank>=4)||habitat;
-  const h=[.378,.319,.357,.318,.475,.413][rank]+(habitat?.037:0);
+  const h=(habitat?[.335,.413,.478,.394,.507,.445]:[.378,.319,.357,.318,.475,.413])[rank]??.378;
   const crown=rank===4?.23:rank===1?.093:.174;
   const curl=rank===3||rank===5;
   const brim=(u,v,offset=0)=>{
     const a=u*6.2831853,x=Math.sin(a),z=Math.cos(a);
     const r=.216+(w-.216)*v;
-    const lip=curl?.188*x**6:rank===2?.147*(.48-.48*Math.cos(3*a)):.035*x*x;
+    const lip=habitat&&rank===3?.189*(.5-.5*Math.cos(3*a)):habitat&&rank===2?.214*x**6:
+      habitat&&rank===0?.169*Math.max(0,-x)**2:curl?.188*x**6:rank===2?.147*(.48-.48*Math.cos(3*a)):.035*x*x;
     const y=.133+.017*v+lip*v*v-.025*z*v-.034*x;
     return [x*r,y+offset,z*r*.931];
   };
@@ -91,10 +94,18 @@ export function hat(m,p){
     [h-.023,crown+.033,.173,colour,-.023],[h,crown,.146,colour,-.048],
     [h-.039,.114,.054,ink,-.051],[h-.041,0,0,ink]],16,true,true);
   const small=rank===1;
-  plume(m,p,-.14,.201,.224,small?.711:high?1.161:1,-1,rank===4?pearl:red);
-  if(high)plume(m,p,-.15,.199,.219,.719,-1,rank===5?0xe5962c:wine);
+  plume(m,p,-.14,.201,.224,small?.711:habitat?([1.146,0,1.044,1.433,1.26,1.066][rank]??.95):high?1.161:1,-1,rank===4?pearl:red);
+  if(habitat){
+    // A rolled felt cord follows the lifted brim. Feather shafts
+    // diverge on the cocked side of the hat.
+    m.sweep(Array.from({length:n+1},(_,i)=>[...brim(i/n,.861,.005),.011,ink]),6);
+    for(let j=0;j<(rank===3?3:2);j++){
+      m.group(-.136,.214,.187,-.47-.455*j,()=>plume(m,p,0,0,0,.842+.153*j,-1,
+        j?0x459583:pearl),1,0,-.253*j);
+    }
+  }else if(high)plume(m,p,-.15,.199,.219,.719,-1,rank===5?0xe5962c:wine);
   if(rank>1){
-    const n=rank===3?1:rank===5?3:2;
+    const n=habitat&&rank===3?0:rank===3?1:rank===5?3:2;
     for(let j=0;j<n;j++){
       plume(m,p,.216,.199,.069-.079*j,(rank===4?1.014:.879)-.152*j,1,
         rank===4||j===1?pearl:rank===5?0x499da2:red);
@@ -143,7 +154,7 @@ export function hoodSeam(m,p){
     for(const d of sides)for(let j=0;j<(rank>2?3:1);j++){
       const x=d*(.131+.058*j);
       vaneTip(m,[x*.77,.172-.032*j,-.035],[x,.293-.036*j,-.062],
-        [x+(rank===2?.154:.068)*d,(rank===0||rank===5?.492:.398)-.064*j,-.193],[.066,.022,.021],bright?pearl:0x518e47,brass);
+        [x+(rank===2?.154:rank===4?.066+.082*j:.068)*d,(rank===4?.521:rank===0||rank===5?.492:.398)-.064*j,-.193],[.066,.022,.021],bright?pearl:0x518e47,brass);
     }
   }
 }

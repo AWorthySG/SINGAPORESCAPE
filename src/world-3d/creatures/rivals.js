@@ -244,6 +244,15 @@ export function brute(m,p){
         -.017+.061*d*step+(outlaw&&leading?.116:0)+.067*draw+.068*prep+(bandit&&!leading?.061:0),
         (hold?.221:imp?.227:bandit?.235:outlaw?.189:.147)+draw*(guard||imp?.361:.178)+(leading&&guard?-.113*prep:0)];
       const elbow=[(guard&&leading?.353:.306)*d,.06-.071*prep,.016+.051*draw];
+      const field=(bandit||outlaw)&&p.form?.habitat;
+      const elder=bandit&&field&&p.form.rank===4;
+      const ready=(1-draw)*(1-.5*prep);
+      if(field){
+        const reach=leading?ready*(outlaw?([.048,.017,.092,.077,.033,.026][p.form.rank]??.04):.053):elder?.063:.029;
+        elbow[0]+=reach*d*.663;
+        hand[0]+=reach*d;
+        hand[1]+=leading?ready*(outlaw?.034:elder?.151:.036):elder?.154:0;
+      }
       m.curve([[d*.148,.128,0,skel?.034:.083,dress],[...elbow,skel?.031:.068,skin],
         [...hand,skel?.026:.049]],8);
       if(bandit||outlaw){
@@ -260,7 +269,7 @@ export function brute(m,p){
       if(bandit&&!leading)m.group(...hand,.081,()=>swag(m,p));
       if(hold)m.group(hand[0],hand[1],hand[2]+.064,0,()=>buckler(m,p,skel),(.434+.566*(p.form?.fan??1))*(guard?1.167:1));
       if(leading){
-        const angle=outlaw?-.013-.278*draw:imp?.151+draw*1.334-prep*.598:guard?.114+draw*1.457-prep*.563:.386+draw*1.313-prep*.771;
+        const angle=outlaw?-.013-.278*draw-(field?([.453,.178,.831,.525,.292,.157][p.form.rank]??.3)*ready:0):imp?.151+draw*1.334-prep*.598:guard?.114+draw*1.457-prep*.563:.386+draw*1.313-prep*.771;
         m.group(...hand,.157,()=>{weapon(m,key,hit);fittings(m,p);},.431+.569*(p.form?.reach??1),angle,(outlaw?0:guard?.137:.27)*(1-draw));
       }
     }
