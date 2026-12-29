@@ -1,3 +1,4 @@
+import {streamers,hackles,crownFlames} from '../forms/streamers.js';
 import {loftBill,collar,train,offering} from '../forms/loft.js';
 import {carriage} from '../forms/bearing.js';
 import {waderNeck,waderCrown,flightless} from '../forms/waders.js';
@@ -136,6 +137,7 @@ export function avian(m,p) {
   if(key==='asian_koel')return koel(m,p);
   const owl=/_owl|owlet|screech/.test(key),long=/stork|heron|crane|cassowary/.test(key);
   const fan=/peafowl|argus/.test(key),swift=/tern|petrel|eagle|kite|sunbird|firebird|garuda/.test(key);
+  const domestic=key==='phoenix_chick'||key==='red_junglefowl';
   const hen=/junglefowl|phoenix|firebird|garuda/.test(key);
   const sun=key.includes('sunbird'),eagle=/eagle|garuda|kite/.test(key);
   const cassowary=key.includes("cassowary");
@@ -155,6 +157,7 @@ export function avian(m,p) {
   const width=(owl?.211:long?.179:swift?.164:.184)*form.w;
   const depth=(swift?.152:owl?.223:.184)*form.d,tail=long?.458:swift?.494:.394;
   if(fan)display(m,p,h,form,plume);
+  else if(domestic)streamers(m,p,form,h);
   else if(!train(m,p,form,h,wing,tip)&&!tailFan(m,p,h))for(let j=-3;j<=3;j++){
     const c=hen?0xd3412a:wing;
     const fork=/kite|tern/.test(key);
@@ -188,6 +191,7 @@ export function avian(m,p) {
       marking(m,body,path,shade(wing,1.244));
     }
   }
+  if(domestic)hackles(m,p,form,h);
   collar(m,p,h,body,mantle,tip);
   if(key==='kingcup_sunbird')for(const d of sides){
     for(let j=0;j<3;j++){
@@ -265,6 +269,7 @@ export function avian(m,p) {
       [.461*r,.888*r,-.753*r,.831*r],[.819*r,.602*r,-.566*r,.569*r],
       [r,0,0,0]],head,{n:16,belly:eagle?pearl:shade(head,.906)});
     if(long)waderCrown(m,p,form,skull);
+    else if(domestic)crownFlames(m,p,form);
     else if(!loftBill(m,key,form,skull,head,tip)&&(key!=='spotted_wood_owl'||p.form?.stage||p.form?.habitat))nape(m,p,r,head,tip);
     for(const d of sides){
       if(owl){
@@ -309,7 +314,7 @@ export function avian(m,p) {
           [.027,-i*.006,.006],bronze?0xa56c47:0x45baca,tuft,[0,.69,.86]);
       }
     }
-    m.group(0,0,0,0,()=>headMark(m,key),owl?.86:r/.206);
+    if(!domestic)m.group(0,0,0,0,()=>headMark(m,key),owl?.86:r/.206);
     if(p.art==='galecrest_tern'||key==='garuda_fledgling')for(let j=-1;j<=1;j++){
       quill(m,j*.031,r*.721,.011,.042,.24,.078,j*.047,head,tip);
     }
@@ -317,7 +322,7 @@ export function avian(m,p) {
       bill(m,key,long&&!cassowary,sun,eagle,owl,hit);
       offering(m,key,form);
     },(owl?.78:1)*form.bill);
-    if(tuft&&!owl&&!fan&&!cassowary)for(let i=-1;i<=1;i++){
+    if(tuft&&!owl&&!fan&&!cassowary&&!domestic)for(let i=-1;i<=1;i++){
       const end=[i*.062,r*(fan?1.92:1.362),-.087-i*.029];
       m.rod(0,r*.747,0,...end,fan?.006:.019,fan?dark:0xeb4930,6);
       bead(m,...end,.022,fan?tip:gold);

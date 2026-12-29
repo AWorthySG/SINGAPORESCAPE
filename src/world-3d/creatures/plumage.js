@@ -111,32 +111,15 @@ export function wingSet(m,p,h,swift,coat,edge,form){
   }
 }
 export function tailFan(m,p,h){
-  const {key,t}=p;
-  const rooster=key==='red_junglefowl';
-  const flame=key==='phoenix_chick';
-  const night=key==='nightferry_petrel';
-  if(night){
+  if(p.key==='nightferry_petrel'){
     for(let i=-3;i<=3;i++){
       quill(m,i*.024,h+.022,-.182,.041,.574-.062*Math.abs(i),-.018,.029*i,0x354371,0x71789a);
     }
     return true;
   }
-  if(!rooster&&!flame)return false;
-  const sway=.07*Math.sin(t*5);
-  for(let i=-2;i<=2;i++){
-    const c=rooster?(i%2?0x13736d:0x27374b):(i%2?0xffbc25:0xe93419);
-    const a=.344+.046*i;
-    m.curve([[0,h-.022,-.182,.039,c],[.054*i,h+.183,-.326,.072],
-      [.096*i+sway,h+a,-.441,.061,flame?gold:shade(c,1.171)],
-      [.091*i+sway,h+a-.063,-.595,.051,c],[.086*i+sway,h+a-(flame?-.059:.232),-.689,.007]],7);
-  }
-  return true;
+  return false;
 }
 export function headMark(m,key){
-  if(key==='red_junglefowl'){
-    for(let i=-1;i<2;i++)m.ellipsoid(0,.202-.019*i*i,i*.086,.027,.084,.059,0xe92e21,9,5);
-    m.ellipsoid(0,-.112,.192,.024,.077,.038,0xbe171c,9,5);
-  }
   if(key==='chinaberry_finch'){
     bead(m,0,-.047,.281,.069,0xb51d32);
     leaf(m,0,.018,.282,1.32,.083,0x369c3e,.682);
@@ -155,8 +138,8 @@ export function headMark(m,key){
   }
   if(key==='celadon_screech')badge(m,0,.188,.208,.077,gold);
   for(const d of sides){
-    if(/heron|koel|phoenix|myna/.test(key))for(let i=0;i<3;i++){
-      const c=key==='grey_heron'?0x283751:key==='phoenix_chick'?0xec431f:dark;
+    if(/myna/.test(key))for(let i=0;i<3;i++){
+      const c=dark;
       lock(m,d*.047,.064+i*.012,-.027,.049*d,.007+.023*i,-.148-i*.025,.024,c,shade(c,1.166));
     }
     if(/pitta|plover/.test(key)){
@@ -164,6 +147,5 @@ export function headMark(m,key){
         [d*.191,.049,.033,.034],[d*.157,.087,-.093,.015]],7);
       m.curve([[0,.117,.141,.019,pearl],[.142*d,.109,.094,.034],[.19*d,.064,-.028,.016]],7);
     }
-    if(key==='grey_heron')lock(m,.04*d,.069,.002,.046*d,.006,-.31,.015,dark);
   }
 }

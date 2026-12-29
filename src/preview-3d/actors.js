@@ -154,10 +154,17 @@ export function chicken(m, { form, time = 0, walk = 0, swing = 0, hurt = 0 } = {
   const {stage,habitat,rays=3,mane=1,fan:spread=1}=form||{};
   const young=stage==='young',spurred=stage==='feral'||stage==='dire';
   const plumage = hurt > .29 ? 0xffd0c2 : young?0xffdb79:0xfff4d7;
-  const wing = Math.sin(time * 6.25) * .08 + peck * .925 + walk * .18;
+  const idle=(1-walk)*(1-peck);
+  const tilt=young?-.21:stage==='wild'?.18:stage==='dire'?-.157:stage==='feral'?.26:habitat?.133:0;
+  const step=(young?.051:stage==='feral'?.098:stage==='wild'?.074:habitat?.047:0)*idle;
+  const rest=habitat?stage==='feral'?.222:stage==='elder'?.478:.698:spurred?.369:young?.108:0;
+  const wing = Math.sin(time * 6.25) * .08 + peck * .925 + walk * .18+rest*idle;
   for (const d of sides) {
-    const z = d * Math.sin(phase) * walk * .115;
-    const y = .036 + Math.max(0, d * Math.cos(phase)) * walk * .087;
+    const lift=d===(habitat?-1:1)?step:0;
+    const z = d * Math.sin(phase) * walk * .115+lift*.933;
+    const y = .036 + Math.max(0, d * Math.cos(phase)) * walk * .087+lift;
+    if(spurred)m.curve([[d*.092,y+.064,z-.013,.021,brass],
+      [d*.117,y+.038,z-.071,.014,gold],[d*.121,y+.067,z-.122,.002,glint]],6);
     m.rod(d * .092, .214, -.04, d * .092, y, z, .025, brass, 7);
     for(let j=-1;j<=1;j++)m.curve([[d*.092,y,z-.032,.021,brass],
       [d*.092+j*.032,y+.012,z+.039,.024,gold],[d*.092+j*.061,y-.013,z+.108-j*j*.018,.009,glint]],6);
@@ -165,13 +172,14 @@ export function chicken(m, { form, time = 0, walk = 0, swing = 0, hurt = 0 } = {
   m.group(0, .311 + walk * Math.abs(Math.sin(phase)) * .044, peck * .163 - .069 * hurt, 0, () => {
     breast(m,plumage,cream,.218,.19,.31);
     for (const d of sides) {
-      m.group(.187 * d, .084, .04, 0, () => {
+      m.group(.187 * d, .084, .04, -d*rest*idle, () => {
         henWing(m,d,plumage);
       }, 1, -.22, wing * d);
     }
-    fan(m,plumage,form);
+    m.group(0,0,0,habitat?-.267:0,()=>fan(m,plumage,form),1,
+      (young?-.426:stage==='feral'?.334:habitat?-.293:0)*idle);
     // Snap forward, then lift the head separately from the legs.
-    m.group(0, .101, .139, .12 * Math.sin(time * 3.2), () => {
+    m.group(0, .101, .139, .12 * Math.sin(time * 3.2)+(habitat?-.369:stage==='elder'?.267:0)*idle, () => {
       m.lathe([[-.131,0,0,plumage],[.018,.164,.171,plumage,.047],
         [.106,.129,.112,plumage,.046],[.177,.116,.112,plumage,.055],
         [.23,.121,.109,plumage,.063],[.277,0,0,plumage,.076]],13,true,true);
@@ -193,7 +201,7 @@ export function chicken(m, { form, time = 0, walk = 0, swing = 0, hurt = 0 } = {
         m.sweep([[0,.366-.029*q*q,z,.032,red],[x*.31,.38+h*.29,z-a*.112,.038,coral],
           [x*.63,.381+h*.733,z-a*.519,.025,red],[x*spread,.384+h,z-a,.002,coral]],7,true);
       }
-    }, 1, .04 + peck * .984 - stretch * .24 + .076 * Math.sin(phase) * walk);
+    }, young?.917:1, .04 + tilt*idle + peck * .984 - stretch * .24 + .076 * Math.sin(phase) * walk);
   }, 1, .133 * peck - .16 * hurt);
 }
 
