@@ -118,7 +118,30 @@ function cheeks(m,p,otter,harvest,jade){
   }
 }
 
+// The moon hare has one folded ear and one alert ear. The outer hem
+// and inner lining turn together across the fold.
+function longEar(m,p,d){
+  const lift=.052*p.beat-.085*p.drive;
+  const drop=d>0;
+  const q=drop?.026+lift:.101+.033*p.prep;
+  const outer=.318;
+  const path=[
+    [.123*d,.104,-.073,.046],[.205*d,.184,-.059,.079],
+    [.296*d,.21+q,-.051,.091],[.377*d,.154+q+lift,-.018,.086],
+    [.423*d,.019+q+lift,.033,.065],[.401*d,-.043+q+lift,.071,.019]
+  ];
+  if(!drop)path.splice(2,4,[.232*d,.292,-.067,.096],[.203*d,outer+.108,-.081,.083],
+    [.131*d,.518+lift,-.108,.038],[.076*d,.538+lift,-.112,.007]);
+  m.curve(path.map(([x,y,z,r])=>[x,y,z,r,rice]),10);
+  m.curve(path.map(([x,y,z,r],i)=>[x,y,z+r*.711,i===0?.008:r*.561,i===1?0xde667c:0xff9288]),8);
+  if(drop&&!p.arm){
+    const [x,y,z]=path[3];
+    blossom(m,x,y,z+.093,.093,herb,gold,6);
+    for(let i=0;i<3;i++)bead(m,x+.031*i,y-.062-.033*i,z+.105,.02,gleam);
+  }
+}
 function flick(m,p,d,otter,jade,regent){
+  if(jade&&p.form?.lair)return longEar(m,p,d);
   const l=otter?.074:regent?.173:jade?.228:.257;
   const width=otter?.068:regent?.109:jade?.104:.088;
   const tint=otter?wood:regent?0xca4570:0xf28b83;
@@ -135,7 +158,15 @@ export function critter(m,p) {
   const y=.34+.018*beat+.031*Math.abs(step);
   shoreside(m,p,y,otter);
   const lift=.065*prep-.039*drive;
-  if(otter)joint(m,p,2,-.439,.338,-.219,.157,chip=>{
+  if(otter)joint(m,p,2,p.form?.lair?-.537:-.439,.338,p.form?.lair?-.033:-.219,.157,chip=>{
+    if(p.form?.lair){
+      const a=.044*Math.sin(p.t*3.941);
+      const scull=[[0,.278,-.112,.131,c],[-.134,.167,-.24,.138,k],[-.352,.107,-.284,.111,c],
+        [-.508,.154,-.131,.093,k],[-.576,.311,-.037,.079,c],[-.562+a,.472,.09,.073,k],
+        [-.469+a,.554+.072*beat,.145,.051,c],[-.366+a,.572+.069*beat,.171,.002,k]];
+      m.curve(scull.slice(0,chip?4:8),12);
+      return;
+    }
     const path=[[0,.311,-.137,.152,c],[-.197,.192,-.279,.131,k],[-.356,.189,-.276,.118,c],
       [-.487,.344,-.184,.087,k],[-.481,.429+.064*beat,-.119,.074,c],
       [-.361,.516+.044*beat,-.126,.068,k],[-.284,.48,-.132,.023,c]];

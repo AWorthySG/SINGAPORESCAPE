@@ -59,6 +59,17 @@ export function shoreside(m,p,y,otter){
   if(!p.form?.lair||p.arm)return;
   for(const d of sides){
     if(otter){
+      // Water rolls out from the paddle of the tail in a thin crest.
+      const w=.039*Math.sin(p.t*4+d);
+      const r=d>0?1:.71;
+      for(let i=-1;i<=1;i++){
+        const x=(.43+.087*i)*d,h=r*(.318+w-.075*i*i);
+        const u=-.153*i;
+        m.curve([[.17*d,.021,.58*u,.028,0x238fa8],[x*.872,.041,u,.06,0x31a4bd],
+          [x,.104,u,.048,0x41bbdc],[x+.041*d,h*.768,u+.035,.032,0x67ddea],
+          [x+.031*d,h*.936,u+.012,.024,0xd8fffa],[x,h*.916,u-.015,.006,0xeffefe]],8);
+        m.ellipsoid(x+.04*d,h+.039,u-.018,.019,.033,.024,0xd8fffa,8,5);
+      }
       // Reeds tied across the fishing basket.
       m.group(.19*d,y+.013,-.239,d*.648,()=>{
         m.lathe([[-.23,0,0,wood],[-.169,.098,.104,brass],[.01,.113,.116,wood],

@@ -96,6 +96,25 @@ function mask(m){
     m.ellipsoid(d*.064,-.016,.234,.011,.014,.007,stem,7,4);
   }
 }
+// A ripe split fruit opens into two spine-covered valves. The cream
+// sutures and the ochre seed pockets are visible through the split.
+function valves(m) {
+  for(const d of sides){
+    m.group(.167*d,.271,-.129,d*.168,()=>{
+      m.lathe([[-.129,0,0,stem],[-.042,.14,.109,rind],[.128,.171,.104,olive],
+        [.309,.139,.068,0xc3c033],[.431,.063,.036,stem],[.48,0,0,stem]],11,true);
+      m.lathe([[.008,0,0,cream,.056],[.129,.149,.069,cream,.064],
+        [.267,.136,.041,pith,.054],[.415,0,0,cream,.041]],11,true);
+      for(let i=0;i<3;i++){
+        const y=.103+i*.099;
+        m.ellipsoid(.021*d*(i%2?1:-1),y,.111-i*.017,.084-i*.009,.074,.053,flesh,9,5);
+        for(const side of sides)burr(m,side*(.133-.017*i),y,-.041,.115-i*.009,side*1.941,1.384);
+        burr(m,0,y,-.072,.109,Math.PI,1.191);
+      }
+      vaneTip(m,[0,.367,.036],[.104*d,.461,.08],[.218*d,.446,.014],[.018,.039,.059],olive,rind);
+    },1.127,-.206,-.728*d);
+  }
+}
 export function fruit(m,p) {
   const {step,beat,drive,prep}=p;
   const h=.57+.042*Math.abs(step)-.072*prep-.047*drive+.013*beat;
@@ -114,6 +133,7 @@ export function fruit(m,p) {
     burr(m,d*.232,h-.29,.057,.122,d*1.016,1.46);
   }
   m.group(0,h,z,.119*prep-.144*drive,()=>{
+    if(p.form?.lair&&!p.arm)sculpture(m,'durian/five-seams',valves);
     if(p.form?.lair&&!p.arm)for(const side of sides)for(let i=0;i<3;i++){
       const a=.142*i;
       m.curve([[side*.163,.166,-.154,.066,stem],[side*.312,.196-a,-.259,.077,olive],
