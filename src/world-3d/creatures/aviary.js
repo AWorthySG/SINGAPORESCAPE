@@ -1,3 +1,4 @@
+import {owlWings,earFans,flute,throat} from '../forms/nocturne.js';
 import {streamers,hackles,crownFlames} from '../forms/streamers.js';
 import {loftBill,collar,train,offering} from '../forms/loft.js';
 import {carriage} from '../forms/bearing.js';
@@ -122,12 +123,16 @@ function owlDisc(m,d,head,key){
       const w=r+v*ridge;
       return [s*w*(1-.207*Math.max(0,-s*d)),c*w*1.061,z+ridge-.018*(s*d)**2];
     },m.coarse?22:48,7,(u,v)=>shade(line[Math.round(v*7)][2],.978+.064*Math.cos(113.097*u+v)));
-    m.ellipsoid(0,.004,.02,.059,.062,.023,shade(head,.448),14,8);
-    iris(m,0,.007,.032,.049,wood?0x784132:0xd4922b,0xfff9e7,.978);
-    if(wood)cheek(m,.047*d,-.061,.022,.035);
+    if(key==='strawcap_owl'&&d<0){
+      m.curve([[-.058,.004,.033,.004,dark],[-.005,.032,.044,.012,dark],[.059,-.011,.033,.003,dark]],7);
+    }else{
+      const r=key==='rainbarrel_owlet'?.063:bright?.044:.051;
+      m.ellipsoid(0,.004,.02,r*1.182,r*1.25,.022,shade(head,.448),14,8);
+      iris(m,0,.007,.032,r,wood?0x784132:0xd4922b,0xfff9e7,.978);
+    }
+    if(!bright)cheek(m,.047*d,-.066,.026,wood?.035:.041);
     m.curve([[-.067*d,.056,.03,.002,head],[-.018*d,.076,.035,.009,head],
       [.024*d,.084,.028,.012,head],[.094*d,bright?.131:.063,-.004,.001,head]],7);
-    if(bright)plume(m,.052*d,.089,-.071,-.719*d,-.391,.181,.054,head,pearl);
   });
 }
 
@@ -175,7 +180,7 @@ export function avian(m,p) {
     const crest=i===4?shade(mantle,1.067):mantle;
     plate(m,body,-.254+.091*i,(j+.41*(i%2))*.42,.075,.247,crest,.013);
   }
-  if(owl&&m.coarse!==2){
+  if(owl&&m.coarse!==2&&!throat(m,key,body)){
     // Staggered bars cross the soft breast. Surface coordinates keep
     // the feather borders attached as the chest tips into a dive.
     for(let i=0;i<(m.coarse?3:4);i++){
@@ -201,9 +206,10 @@ export function avian(m,p) {
   }
   for (const d of sides) {
     const stride=d*step;
-    const perch=key==='crimson_sunbird'||key==='chinaberry_finch';
+    const reed=key==='reedpipe_owl';
+    const perch=reed||key==='crimson_sunbird'||key==='chinaberry_finch';
     const stepUp=d===form.side?form.lift:0;
-    const foot=perch?h-.21:.049+Math.max(0,stride)*.121+stepUp;
+    const foot=perch?h-(reed?.229:.21):.049+Math.max(0,stride)*.121+stepUp;
     const z=perch?.064:.022+stride*.106+form.step*d+stepUp*.858;
     const leg=color?color[5]:long&&!eagle?0xd25e58:gold;
     if(swift&&!perch){
@@ -241,7 +247,10 @@ export function avian(m,p) {
     m.rod(.094*d,h-.095,-.012,.094*d,foot,z,.027,leg,6);
     for (const n of sides) m.rod(.094*d,foot,z,.094*d+.031*n,foot-.014,z+.098,.026,leg,5);
   }
-  wingSet(m,p,h,swift,wing,tip,form);
+  if(owl){
+    owlWings(m,p,h,wing,tip,form);
+    if(key==='reedpipe_owl')flute(m,h-.253);
+  }else wingSet(m,p,h,swift,wing,tip,form);
   if(key==='crimson_sunbird'||key==='chinaberry_finch'){
     m.group(0,h-.229,.094,0,()=>{
       m.rod(-.201,0,0,.198,.013,0,.018,0x7f5624,6);
@@ -269,8 +278,9 @@ export function avian(m,p) {
       [.461*r,.888*r,-.753*r,.831*r],[.819*r,.602*r,-.566*r,.569*r],
       [r,0,0,0]],head,{n:16,belly:eagle?pearl:shade(head,.906)});
     if(long)waderCrown(m,p,form,skull);
+    else if(owl)earFans(m,p,form,head);
     else if(domestic)crownFlames(m,p,form);
-    else if(!loftBill(m,key,form,skull,head,tip)&&(key!=='spotted_wood_owl'||p.form?.stage||p.form?.habitat))nape(m,p,r,head,tip);
+    else if(!loftBill(m,key,form,skull,head,tip))nape(m,p,r,head,tip);
     for(const d of sides){
       if(owl){
         owlDisc(m,d,head,key);
