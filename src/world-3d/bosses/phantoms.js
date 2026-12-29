@@ -1,3 +1,4 @@
+import {shroud,hellPlate} from './wraiths.js';
 import {lairAspect,hunger} from './apparitions.js';
 import {relics} from './oldTales.js';
 import {sheet as fabric,piping} from '../../preview-3d/modelling.js';
@@ -229,6 +230,10 @@ export function phantom(m,p) {
         else bully(q,p,s,chip);
       });
       if(!chip&&(s.shade||s.demon)){
+        if(!p.form?.lair)for(const d of sides){
+          if(s.shade)shroud(m,p,d);
+          else m.group(0,.037*prep,.071*drive,0,()=>sculpture(m,'demon/guard/'+d,q=>hellPlate(q,d)));
+        }
         const lift=.185*drive+.053*prep+.038*beat+.062*Math.abs(step);
         m.group(0,.091,0,0,()=>m.group(0,-.091,0,0,()=>
           sculpture(m,key+'/velvet',q=>royalMantle(q,s))),1,lift,.049*step);

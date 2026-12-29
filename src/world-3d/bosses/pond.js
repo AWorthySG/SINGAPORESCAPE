@@ -1,4 +1,5 @@
 import {undyed} from '../paint/palette.js';
+import {carriages} from './backwater.js';
 import {fen} from './mudflat.js';
 import {contour,plate,rosette} from '../creatures/contour.js';
 import {vaneTip,vane} from '../creatures/vanes.js';
@@ -175,6 +176,9 @@ export function frog(m,p){
         }
       },s.quarry?1.154:s.pond?1.103:1.061);
       if(p.form?.lair&&!chip)fen(m,p,base,s.quarry);
+      else if(!chip){
+        m.group(0,base,0,0,()=>sculpture(m,p.key+'/saddle',q=>carriages(q,p,s)));
+      }
       if(s.quarry&&!chip)for(const d of sides){
         for(let j=0;j<4;j++){
           const x=d*(.311+.05*Math.sin(j)),z=-.249+.148*j;
