@@ -90,7 +90,9 @@ export const finishFragment=`
       vec3 edge=mix(paint,blue,.24);
       vec3 coat=paint*(open+diffuse)*(.873+.133*front+.055*lift);
       coat+=edge*(.037*kick+.089*roll)+paint*sun*(.079*bounce+.048*warm);
-      if(kind<7.5){
+      if(kind>15.5){
+        coat=mix(coat,paint,.44)+edge*.116*roll;
+      }else if(kind<7.5){
         float feather=step(6.5,kind);
         // Short clumps of underfur and narrower, paired feather barbs.
         // The soft outer edge picks up the sky rather than a glassy stripe.

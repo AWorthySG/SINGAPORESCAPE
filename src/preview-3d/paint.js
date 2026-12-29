@@ -77,8 +77,9 @@ const vertex=(sun,detail)=>`
     vec3 N=nrm*inversesqrt(max(dot(nrm,nrm),1.e-16));
     vec2 edge=vec2(dot(N,right),dot(N,up));
     vec2 xy=focal*vec2(dot(p,right),dot(p,up));
-    gl_Position=vec4(xy+edge*outline*d,d*1.002-.19,d);
     n=N; unpackPaint(); view=-p;
+    if(abs(grain.z-112.)<.5)edge*=.14;
+    gl_Position=vec4(xy+edge*outline*d,d*1.002-.19,d);
     ${detail?'reliefPoint=p;':''}
     if (parallelView>0.5) {
       // The match board uses parallel projection. A round's ground contact

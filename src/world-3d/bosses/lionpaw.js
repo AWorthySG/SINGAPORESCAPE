@@ -4,7 +4,7 @@ import {surface,finish} from '../../preview-3d/surfaces.js';
 
 // From the heel to the middle phalanges. The two outer toes sit higher
 // and further back. The claws roll forward as the wrist opens on a rake.
-export function lionPaw(m,x,y,z,d,r,c,tip,reach=0,sock=c){
+export function lionPaw(m,x,y,z,d,r,c,tip,reach=0,sock=c,retract=false){
   m.group(x,y,z,d*(.075+.093*reach),()=>{
     const sole=shade(c,.53),highlight=shade(c,1.09);
     contour(m,[[-1,0,.11,.11],[-.82,.56,-.41,.63],[-.44,.784,-.652,.91,.103],
@@ -21,9 +21,12 @@ export function lionPaw(m,x,y,z,d,r,c,tip,reach=0,sock=c){
           sock,{n:8,belly:shade(sock,.57),back:shade(sock,1.06)});
         if(tip)surface(m,finish.horn,()=>{
           const length=.703+reach*.404-edge*.038;
-          m.curve([[0,.029,.341,.139,shade(tip,.651)],
-            [0,.066,.516,.144,tip],[j*.017,.056+.059*reach,length,.084,tip],
-            [j*.023,-.082-.096*reach,length+.126,.006,tip]],6);
+          // A relaxed cat keeps its claws inside the toe. Preserve the
+          // number of vertices while the tips extend during a swipe.
+          const tuck=retract?.553*(1-Math.min(1,reach*1.45)):0;
+          m.curve([[0,.029,.341-tuck,.139,shade(tip,.651)],
+            [0,.066,.516-tuck,.144,tip],[j*.017,.056+.059*reach,length-tuck,.084,tip],
+            [j*.023,-.082-.096*reach,length+.126-tuck,.006,tip]],6);
         });
       },1-edge*.06);
     }

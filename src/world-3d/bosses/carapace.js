@@ -1,3 +1,4 @@
+import {surface,finish,bristle} from '../../preview-3d/surfaces.js';
 import {lairShell} from './shoreline.js';
 import {jointedLeg,spiderFace} from '../creatures/arachnids.js';
 import {vane,vaneTip} from '../creatures/vanes.js';
@@ -41,9 +42,26 @@ function footwork(m,p,s,y){
     const tint=s.glow||s.reel?brass:s.horn?0x713079:c;
     const high=s.glow||s.reel?gold:s.queen?0xed8afd:s.horn?0xb892ee:0xffaf4e;
     if(s.spider){
-      const raised=kneeY+.076;
-      jointedLeg(m,d,[.113*d,y-.022,.031+z*.338],[x,raised,z],
-        [x*1.318,.127+footY*.712,z*1.43],[x*1.468,footY,footZ],tint,s.queen?.061:.057,high,s.queen);
+      const raised=kneeY+(s.queen?.054-.094*Math.abs(j):.076);
+      const knee=[x,raised,z+(s.queen&&lead?.056*drive:0)];
+      const ankle=[x*1.318,.127+footY*.712,z*1.43+(s.queen&&lead?.127*drive:0)];
+      const toe=[x*(s.queen?1.545:1.468),footY,footZ];
+      const leg=()=>jointedLeg(m,d,[.113*d,y-.022,.031+z*.338],knee,ankle,toe,tint,s.queen?.066:.057,high,s.queen);
+      if(s.queen)surface(m,finish.fur,leg);
+      else leg();
+      if(s.queen&&!p.arm){
+        // A chitin kneecap covers the bend. Two silk-coloured bands
+        // follow the tibia through the forward reach of the bite.
+        const at=(t,r,col)=>[...knee.map((k,i)=>k+(ankle[i]-k)*t),r,col];
+        surface(m,finish.horn,()=>{
+          m.sweep([at(.006,.042,0x582655),at(.126,.069,0x864087),at(.192,.065,0xffe5db),
+            at(.281,.063,0xffbcba),at(.294,.053,0x753069)],8,true);
+          vaneTip(m,[x,raised-.067,knee[2]],[x+d*.05,raised+.006,knee[2]-.021],
+            [x+d*.078,raised+.036,knee[2]-.079],[d*.009,.016,.039],high,0x7d347a,[d,.21,0]);
+          if(m.coarse)return;
+          m.sweep([at(.581,.058,0x953a8e),at(.626,.055,0xffe6d2),at(.676,.047,0xca76b8)],7,true);
+        });
+      }
       if(s.reel){
         const hinge=[x*1.318,.127+footY*.712,z*1.43];
         m.group(x,raised,z,d*1.418,()=>{
@@ -82,6 +100,34 @@ function footwork(m,p,s,y){
     }
   }
 }
+// Project a radial web onto the shell, from its high point to the
+// flanks. A small inward bow separates the spokes from the silk rings.
+function silk(m,skin){
+  const n=10;
+  const thread=(a,r,offset=0)=>{
+    const z=-.073+.363*r*Math.cos(a),angle=r*1.923*Math.sin(a);
+    return skin(z,angle,.009+offset).slice(0,3);
+  };
+  const count=m.coarse?2:4,parts=m.coarse?3:5,steps=m.coarse?6:11;
+  surface(m,bristle,()=>{
+    for(let i=0;i<n;i++){
+      const theta=tau*i/n;
+      m.sweep(Array.from({length:steps+1},(_,k)=>[...thread(theta,k/steps),
+        .0076-.004*k/steps,k<6?0xffdfcf:0xffc1e7]),5);
+    }
+    for(let ring=1;ring<=count;ring++){
+      const rows=[];
+      for(let k=0;k<=n*parts;k++){
+        const u=k/parts;
+        const a=u*tau/n,r=ring/count*(1-.153*Math.sin(Math.PI*(u%1)));
+        const point=thread(a,r,.002);
+        rows.push([...point,.0046,ring%2?0xfff5ec:0xffc3de]);
+        if(!m.coarse&&k%(2*parts)===0&&k<n*parts)bead(m,...point,.009,cream);
+      }
+      m.sweep(rows,4);
+    }
+  });
+}
 function armour(m,p,s,chip){
   const {k,c}=p;
   const base=s.glow?0xff9818:s.reel?0x5a3121:k;
@@ -105,7 +151,8 @@ function armour(m,p,s,chip){
   }
   if(s.spider||s.glow){
     const rim=s.reel?gold:s.queen?0xf1b7ef:brass;
-    if(s.spider)for(const d of sides)for(let j=0;j<6;j++){
+    if(s.queen)silk(m,skin);
+    else if(s.spider)for(const d of sides)for(let j=0;j<6;j++){
       const angle=(j+.181)*.354*d;
       marking(m,skin,[[-.4,angle*.791,.002],[-.236,angle,.007],[.04,angle,.006],
         [.218,angle*.956,.006],[.309,angle*.881,.001]],rim);
@@ -119,19 +166,11 @@ function armour(m,p,s,chip){
       m.sweep(row,6);
     }
     if(s.queen){
-      m.group(0,.357,.069,0,()=>coronet(m,.104,0xd54bef),1,.316);
       for(const d of sides)for(let i=0;i<4;i++){
         const z=.099-i*.116;
         const [x,y,h]=skin(z,1.429*d);
         vaneTip(m,[x*.91,y,h],[x+d*.079,y+.061,h-.044],
           [x+d*.108,y+.124,h-.147],[.018*d,.042,.038],0xdfa7ef,0x682065,[d,0,0]);
-      }
-      for(let j=0;j<6;j++){
-        const path=[];
-        for(let i=-11;i<=11;i++){
-          path.push([-.334+.097*j-.026*(Math.abs(i)%2),i*.177,.005]);
-        }
-        marking(m,skin,path,0xed99ea,.008);
       }
     }else if(s.reel){
       for(const d of sides)for(let j=0;j<7;j++){
@@ -279,6 +318,9 @@ export function carapace(m,p){
   },1,.053*beat-.193*prep,.069*p.step);
   m.group(0,y+.074-.071*drive+.091*prep,.216+.211*drive,.124*p.step,()=>{
     sculpture(m,key+'/eyes/'+c,q=>princess(q,p,s));
+    if(s.queen&&!p.arm)m.group(0,.176,.018,0,()=>{
+      sculpture(m,'spider/diadem',q=>coronet(q,.132,0xe72451));
+    },1,.169,-.13);
     joint(m,p,1,0,-.116,.212,.116,chip=>{
       for(const d of sides){
         const X=s.spider?.132:.116,x=chip?.111:(X-.079*drive);

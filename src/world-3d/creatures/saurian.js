@@ -1,5 +1,5 @@
 import {finish,surface} from '../../preview-3d/surfaces.js';
-import {contour,marking,plate} from './contour.js';
+import {contour,marking,plate,rosette} from './contour.js';
 import {shade,sides,dark,pearl,iris} from './shapes.js';
 import {sculpture} from '../bosses/finish.js';
 
@@ -10,6 +10,7 @@ const profiles={
   anode:[.236,.078,.152,.099,.029,0x17c3d6],
   // Length, nose width, flare of cheek, height of crown, eye, iris.
   hydra:[.252,.071,.161,.116,.035,0xf4a125],
+  mangrove:[.228,.092,.176,.137,.041,0xe8b72f],
   bronzeback:[.306,.045,.117,.076,.035,0xe7bc4e],
   paradise:[.243,.053,.118,.073,.036,0xe7cc4b],
   kukri:[.219,.066,.126,.089,.024,0xaf792b],
@@ -34,7 +35,8 @@ const profiles={
 export function skull(m,kind,c,k,belly){
   const [z,w,flare,h,r,hue]=profiles[kind];
   const croc=kind==='crocodile'||kind==='gavial'||kind==='jailer',turtle=kind==='turtle',whip=kind==='whip';
-  const brow=croc?.028:.04,eyeZ=croc?.074:.097;
+  const mangrove=kind==='mangrove';
+  const brow=croc?.028:mangrove?.047:.04,eyeZ=croc?.074:mangrove?.112:.097;
   const nose=whip?.041:croc?.003:turtle?.006:0;
   const face=contour(m,[[-.154,0,.011,.011],[-.117,flare*.72,-.054,h*.78],
     [-.048,flare*.986,-.073,h*.973,-.158],[.007,flare,-.067,h,-.189],
@@ -43,11 +45,11 @@ export function skull(m,kind,c,k,belly){
     [z-.043,w,-.039+nose,.038+nose],[z-.012,w*.881,-.041+nose,.032+nose],
     [z,0,-.006+nose,-.006+nose]],c,{n:18,belly,bib:-.587,side:shade(c,.836)});
   for(const d of sides){
-    const x=flare*(croc?.684:whip?.626:.691)*d;
-    m.group(x,brow,eyeZ,croc?.68*d:.898*d,()=>{
+    const x=flare*(croc?.684:whip?.626:mangrove?.599:.691)*d;
+    m.group(x,brow,eyeZ,(croc?.68:mangrove?.662:.898)*d,()=>{
       const socket=shade(c,.495);
       m.ellipsoid(0,0,-.006,r*1.375,r*1.224,r*.69,socket,12,7);
-      iris(m,0,.003,.005,r,hue,0xfffde9,turtle||kind==='gecko'?.944:croc?.599:['monitor','water','komodo','bronzeback','paradise','krait','kukri'].includes(kind)?.817:.356);
+      iris(m,0,.003,.005,r,hue,0xfffde9,turtle||kind==='gecko'?.944:mangrove?.728:croc?.599:['monitor','water','komodo','bronzeback','paradise','krait','kukri'].includes(kind)?.817:.356);
       m.curve([[-1.52*r*d,r*.38,-.005,.002,k],[-.744*r*d,r*.96,.012,r*.324,c],
         [.041*r*d,r*1.327,.006,r*.507,c],[1.308*r*d,r*1.302,-.009,r*.518,k],
         [2.473*r*d,r*1.05,-.037,.002,k]],7);
@@ -57,6 +59,14 @@ export function skull(m,kind,c,k,belly){
       if(!m.coarse)m.curve([[-r*d,-r*.307,.008,.002,belly],[.013*d,-.966*r,.009,.005,k],
         [r*1.227*d,-.334*r,.001,.003,k],[r*2.155*d,.113*r,-.011,.001,c]],5);
     },1,-.256,d*.057);
+    if(mangrove){
+      rosette(m,face,.105,d*1.797,.033,.221,0xff9677,0xf97b62);
+      if(!m.coarse)for(let i=-1;i<=1;i++){
+        const h=.106+i*.014;
+        marking(m,face,[[h-.005,1.93*d,.001],[h,1.818*d,.003],
+          [h+.006,1.709*d,.001]],0xffddaa,.009);
+      }
+    }
     if(!whip)m.group(.503*w*d,.022+nose,z-.034,.47*d,()=>{
       m.ellipsoid(0,0,0,w*.324,.015,.027,shade(c,1.068),9,5);
       m.ellipsoid(.003*d,.009,.011,w*.144,.006,.011,shade(c,.358),8,4);

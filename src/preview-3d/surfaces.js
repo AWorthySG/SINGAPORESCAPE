@@ -28,6 +28,9 @@ export const animalCoat=kind=>wild.get(kind)??kind;
 // A jelly body shares the smooth relief of crystal. Its eyes still have
 // independent wet highlights and the bud uses the leaf finish.
 export const gel=96+finish.crystal;
+// Strand geometry already carries its own taper. A full-width silhouette
+// would turn a cat's whiskers and a moth's antennae into stiff rods.
+export const bristle=96+finish.hair;
 
 // Keep the colour of a suit or boot when it is placed on a character,
 // while giving its fibres, oiled leather and brushed edges a softer

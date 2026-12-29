@@ -4,7 +4,7 @@ import {predatorFace} from '../creatures/masks.js';
 import {lionPaw} from './lionpaw.js';
 import {flankMarks} from '../creatures/prowlers.js';
 import {lock} from '../creatures/shapes.js';
-import {surface,finish} from '../../preview-3d/surfaces.js';
+import {surface,finish,illuminated} from '../../preview-3d/surfaces.js';
 import {rig,joint,bead,sides,gold,brass,dark,gleam,loop} from './forms.js';
 
 const stripe=0xffead2,belly=0xffdcac,velvet=0x535fa7,shadow=0x29305f;
@@ -33,13 +33,17 @@ function lantern(m,p,y){
     loop(m,0,-.025,.007,.046,.046,.011,gold,14);
     const warm=p.windup?0xff7042:p.rage?0xff9a27:0xffda6e;
     m.group(0,-.073,.013,0,()=>{
-      m.lathe([[-.198,.071,.058,brass],[-.184,.092,.076,gold],[-.162,.076,.064,dark],
-        [-.15,.068,.061,warm],[-.049,.087,.071,dark],[-.032,.101,.083,gold],[.007,.041,.039,brass],[.023,0,0,gold]],8);
+      m.lathe([[-.2,0,0,brass],[-.196,.071,.058,brass],[-.184,.092,.076,gold],
+        [-.17,.088,.071,gleam],[-.16,.076,.066,brass]],10,true);
+      surface(m,illuminated.lamp,()=>m.lathe([[-.164,.073,.064,0xff8c32],[-.11,.078,.067,warm],
+        [-.077,.082,.07,0xffee9f],[-.044,.087,.076,warm]],10,true,true));
+      m.lathe([[-.053,.089,.077,dark],[-.047,.101,.083,gold],[-.03,.099,.082,gleam],
+        [-.023,.067,.062,brass],[.007,.041,.039,gold],[.023,0,0,brass]],10);
       for(let j=0;j<4;j++){
         const a=j*Math.PI/2+.431;
         m.rod(.068*Math.sin(a),-.163,.06*Math.cos(a),.092*Math.sin(a),-.034,.08*Math.cos(a),.009,shadow,6);
       }
-      m.ellipsoid(0,-.104,.063,.019,.032+.008*p.beat,.009,gleam,7,5);
+      surface(m,illuminated.lamp,()=>m.ellipsoid(0,-.104,.067,.019,.032+.008*p.beat,.009,gleam,7,5));
       bead(m,0,-.204,0,.018,gold);
     },1,-.154-.552*p.drive+.163*p.prep,.158*p.step+.064*p.beat);
   });

@@ -1,7 +1,7 @@
 // Predator heads share a skull plan. The stop, length of the snout, cheek
 // bones, jaw hinge and the set of the ears change between species.
 import {pinna} from '../../preview-3d/models/pelage.js';
-import {finish,surface} from '../../preview-3d/surfaces.js';
+import {bristle,finish,surface} from '../../preview-3d/surfaces.js';
 import {contour,marking,rosette} from './contour.js';
 import {iris,dark,pearl,shade,sides,lock} from './shapes.js';
 import {joint} from '../bosses/joints.js';
@@ -50,17 +50,18 @@ function gaze(m,d,hue,calm,boss,fox){
 }
 
 function whiskers(m,p,d,z,trim,boss){
-  const draw=broken=>{
+  const draw=broken=>surface(m,bristle,()=>{
     if(m.coarse===2)return;
     const ink=trim===pearl?0x704230:0xffddac;
     for(let j=0;j<(m.coarse?2:3);j++){
       const y=-.063-.011*j,q=z-.033-.009*j;
       if(!m.coarse)bead(m,d*.069,y,q,.0035,dark);
-      m.curve([[.063*d,y,q-.003,.0026,ink],[.113*d,y+.009-j*.009,q,.0015,ink],
-        [d*(broken?.141:.186),y+.017-j*.019,q-.007,.0011,trim],
-        [d*(broken?.15:.251+j*.014),y+.023-j*.036,q-.026,.0002,trim]],4);
+      const s=.006*Math.sin(p.t*4.1+j*.57)*d;
+      m.curve([[.063*d,y,q-.003,.0028,ink],[.113*d,y+.009-j*.009,q,.0022,ink],
+        [d*(broken?.141:.18),y+.019-j*.019+s*.267,q-.009,.0014,trim],
+        [d*(broken?.15:.251+j*.014),y+.018-j*.033+s,q-.056,.00025,trim]],5);
     }
-  };
+  });
   if(boss)joint(m,p,2,d*.174,-.079,z-.057,.064,draw);
   else draw(false);
 }
@@ -106,6 +107,20 @@ function muzzle(m,p,c,trim,fox,boss,calm){
   }));
 }
 
+// Along the spine the stripe must widen across the angular coordinate.
+// marking() widens in Z and would collapse to a line at this angle.
+function blaze(m,skull,hue){
+  const tone=m.paint?.(hue)?.mid??hue;
+  let edge;
+  for(const [z,w] of [[-.074,.014],[-.033,.078],[.017,.097],[.066,.074],[.101,.099],[.127,.077],[.146,.01]]){
+    const a=[...skull(z,-w,.007),tone],b=[...skull(z,w,.007),tone];
+    if(edge){
+      m.vertex(...edge[0]);m.vertex(...a);m.vertex(...edge[1]);
+      m.vertex(...a);m.vertex(...b);m.vertex(...edge[1]);
+    }
+    edge=[a,b];
+  }
+}
 export function predatorFace(m,p,c,trim,ink,{fox=false,boss=false,spots=false,stripes=false}={}){
   const {key}=p;
   const calm=fox||/cub|tabby|mouser|sunda|sundrop/.test(key);
@@ -118,7 +133,20 @@ export function predatorFace(m,p,c,trim,ink,{fox=false,boss=false,spots=false,st
   const amber=/panther|stalker|sunda/.test(key)?0x71d9bb:boss?0xf69235:0xbf641e;
   for(const d of sides){
     ear(m,p,d,c,pointed,fox);
-    if(stripes||spots){
+    if(boss&&stripes){
+      for(let i=0;i<3;i++){
+        const z=-.032+.064*i;
+        marking(m,skull,[[z,.006,.009],[z+.009,.31*d,.014],
+          [z+.012,.557*d,.009],[z+.031,.719*d,.001]],ink);
+        const a=1.112+.341*i;
+        marking(m,skull,[[-.136,d*(a-.188),.001],[-.079,d*a,.022],
+          [.012,d*(a+.109),.023],[.075,d*(a+.198),.014],[.11,d*(a+.307),.001]],ink);
+      }
+      m.group(.143*d,-.023,.108,d*.803,()=>{
+        m.ellipsoid(0,0,0,.031,.022,.008,0xff8492,9,5);
+        if(!m.coarse)for(const j of [-1,0,1])m.rod(j*.012-.002,-.01,.008,j*.012+.004,.008,.009,.002,0xffcec2,4);
+      });
+    }else if(stripes||spots){
       for(let i=0;i<3;i++){
         const z=-.096+.064*i;
         if(!m.coarse||i!==1)marking(m,skull,[[z,.001,.012],[z+.015,.5*d,.023],
@@ -150,7 +178,7 @@ export function predatorFace(m,p,c,trim,ink,{fox=false,boss=false,spots=false,st
   if(key==='stray_dog')for(let i=-1;i<2;i++){
     lock(m,.043*i,.128,.066,.029,.076-.021*i*i,-.041,.037,c,shade(c,1.201));
   }
-  if(boss)marking(m,skull,[[-.027,0,.003],[.029,0,.018],[.107,0,.003]],ink,.009);
+  if(boss)blaze(m,skull,ink);
   muzzle(m,p,c,trim,fox,boss,calm);
   if(key==='mirror_fox')badge(m,0,.115,.124,.048,0x73dbed);
   if(key==='tail_light_fox')bead(m,.004,.141,.079,.025,0xff5749);
