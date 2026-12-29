@@ -86,6 +86,53 @@ function cowl(m,id,shade,cloth,edge){
       piping(m,t=>roll((j+.15+.591*t)/11,.815,.005),3,.004,ranger?gold:0xff9da9,4);
   }
 }
+function checks(m){
+  const seam=(a,y,k)=>follow(a,y,.02+k);
+  const teal=0x137b73,green=0x3ca084,ochre=0xffb743;
+  const cloth=(u,v)=>seam(u*tau,.277+.439*v,-.003);
+  sheet(m,cloth,48,14,(u,v)=>{
+    const row=Math.round(v*14)%4<2,col=Math.round(u*48)%4<2;
+    return row?col?green:teal:col?teal:0x115351;
+  });
+  for(let i=0;i<12;i++){
+    const a=(i+.281)*tau/12;
+    for(const d of [0,1]){
+      if(m.coarse&&d)continue;
+      const p=t=>seam(a+d*.089,.279+.432*t,.003);
+      piping(m,p,7,d?.004:.006,d?0x72c299:0xecca74,4);
+    }
+  }
+  for(let j=0;j<4;j++){
+    const a=j*.111+.302;
+    piping(m,t=>seam(t*tau,a,.004),37,.006,j%2===1?ochre:0x8ebd89,4);
+  }
+  for(const d of sides){
+    const line=(t,v)=>follow(d*(.029+t*1.548),.572+.158*Math.min(1,t*1.973)+v*(.102-.047*t),.044);
+    sheet(m,line,17,4,(t,v)=>tint(teal,.874+.262*v),d<0);
+    piping(m,t=>line(t,.081),17,.009,0x124647);
+    piping(m,t=>line(t,.173),17,.006,0xb7debc);
+  }
+  const patch=(u,v)=>follow(-.526+.418*(u-.5)+v*.049,.482+.211*v+.027*u,.058);
+  sheet(m,patch,7,6,(u,v)=>tint(ochre,.835+.167*v));
+  for(const j of [0,1]){
+    piping(m,t=>patch(j,t),8,.008,0x64311c);
+    piping(m,t=>patch(t,j),7,.008,0x703919);
+    for(let i=0;i<4;i++){
+      piping(m,t=>patch(j?.902:.105,(i+.23+.581*t)/4),2,.005,0xffecbc,4);
+      piping(m,t=>patch((i+.23+.581*t)/4,j?.902:.105),2,.005,0xffecbc,4);
+    }
+  }
+}
+
+function workPocket(m,c,shade,thread) {
+  const panel=(u,v)=>follow(.512+(u-.5)*.431,.322+v*.15+.016*(2*u-1)**4,.046+.019*Math.sin(u*Math.PI));
+  sheet(m,panel,9,5,(u,v)=>tint(c,.772+.241*v));
+  for(const d of [0,1])piping(m,t=>panel(d,t),7,.009,shade);
+  for(const v of [0,1])piping(m,t=>panel(t,v),7,.009,shade);
+  piping(m,t=>panel(t,.909),7,.008,thread);
+  for(let i=0;i<5;i++)piping(m,t=>panel((i+.212+t*.576)/5,.116),2,.004,thread,4);
+}
+
 const wraps={
   rogue:[0x64125e,0xb63594,0xf283ba],
   ninja:[0x4c1d6e,0x963897,0xff8ddb],
@@ -113,6 +160,12 @@ export function silks(m,id,palette) {
     return;
   }
   if(id==='durian_seller'||id==='karung_guni'||id==='novice'){
+    if(id==='karung_guni') {
+      checks(m);
+      workPocket(m,main,dark,0xbad1a1);
+      buckle(m,1,-.063,.512,.859);
+      return;
+    }
     sash(m,1,main,light,dark,.163,.154,.611,.023);
     if(id!=='durian_seller'){
       buckle(m,1,-.063,.512,.859);
@@ -121,11 +174,11 @@ export function silks(m,id,palette) {
         for(const d of sides)for(const s of sides)m.rod(.055*d,.047*s,.019,.038*d,.032*s,.019,.006,dark,4);
       });
     } else {
-      m.group(.193,.451,.392,.38,()=>{
-        m.block(0,0,0,.176,.123,.023,shade,.007);
-        m.block(0,-.012,.016,.149,.091,.023,main,.007);
-      });
-      leaves(m,-.229,.421,.397,1.041);
+      workPocket(m,main,dark,0xffb759);
+      m.group(...follow(-.534,.422,.107),-.527,()=>{
+        leaves(m,0,0,0,1.294);
+        bead(m,0,-.012,.027,.018,gold);
+      },1,-.061,-.349);
     }
     return;
   }

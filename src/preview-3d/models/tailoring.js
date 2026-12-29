@@ -1,8 +1,9 @@
+import {creel,durianBasket,newspaperSack,rucksack} from './packs.js';
 import { badge, bead, brass, gold, gleam, ink, leather, loop, pearl, silver, sides, steel, stroke, tau } from './figure.js';
 import { satchel } from './fieldGear.js';
 import { flower, leaves } from './headwear.js';
 
-const thread=0xfff2cd, coral=0xf24755, navy=0x19334a,grass=0x61982b,leaf=0xb4de37, aqua=0x68e7da;
+const thread=0xfff2cd, coral=0xf24755, navy=0x19334a,grass=0x61982b, aqua=0x68e7da;
 const rows=[[.24,.291,.27],[.333,.385,.336],[.485,.435,.393],[.66,.473,.418],[.738,.471,.422],[.812,.465,.417]];
 function cloth(a,y,bias=.003) {
   const k=rows.findIndex(([top])=>top>y);
@@ -101,12 +102,6 @@ function uniforms(m,id,[shade,main,edge,,cut]) {
   if(id==='civil_servant')badge(m,.237,.578,.407,.052,shade,6);
   if(id==='startup_founder'||id==='unemployed')
     m.tri([-.131,.805,.439],[.131,.805,.439],[0,.641,.463],0xe9a035);
-  if(id==='karung_guni'){
-    m.group(-.241,.636,.396,-.481,()=>{
-      m.block(0,0,0,.157,.122,.034,0xffa54a,.012);
-      for(let i=-1;i<=1;i++)m.box(i*.044,-.044,.02,.029,.009,.009,ink);
-    });
-  }
 }
 
 function harness(m,c,deployed=false) {
@@ -119,14 +114,7 @@ function harness(m,c,deployed=false) {
 }
 function pack(m,cloth,shade,edge) {
   harness(m,shade,true);
-  m.block(0,.023,.041,.352,.352,.173,shade,.036);
-  m.block(0,.013,.072,.321,.305,.167,cloth,.032);
-  m.block(0,.126,.137,.337,.117,.075,shade,.021);
-  m.block(0,.132,.158,.317,.092,.058,cloth,.017);
-  for(const d of sides) {
-    m.block(d*.088,.042,.168,.028,.227,.022,shade,.006);
-    m.block(d*.088,.065,.181,.052,.047,.014,edge,.006);
-  }
+  rucksack(m,cloth,shade,edge);
 }
 function radio(m,x,y,z) {
   m.group(x,y,z,x*1.51,()=>{
@@ -188,8 +176,8 @@ function fieldPacks(m,id,shade,main,rim) {
       break;
     case 'wildlife_rescuer':
       pack(m,0xa8944c,shade,0xffcf71);
-      for(let j=-1;j<=1;j++)bead(m,j*.034,.144-.021*Math.abs(j),.189,.016,ink);
-      m.ellipsoid(0,.092,.192,.039,.024,.016,ink,8,4);
+      for(let j=-1;j<=1;j++)bead(m,j*.034,.144-.021*Math.abs(j),.208,.016,ink);
+      m.ellipsoid(0,.098,.216,.039,.024,.016,ink,8,4);
       for(const d of sides) m.group(.197*d,.029,.041,0,()=>{
         m.frustum(0,-.044,0,.053,.057,.161,0x196e72,8);
         m.frustum(0,.045,0,.047,.033,.035,silver,8);
@@ -197,8 +185,8 @@ function fieldPacks(m,id,shade,main,rim) {
       break;
     case 'staff_nurse':
       pack(m,pearl,0x399781,0xffeded);
-      m.block(0,.035,.197,.045,.134,.016,coral,.006);
-      m.block(0,.035,.199,.126,.045,.017,coral,.006);
+      m.block(0,.035,.224,.045,.134,.016,coral,.006);
+      m.block(0,.035,.226,.126,.045,.017,coral,.006);
       break;
     case 'estate_technician':
       harness(m,shade);
@@ -231,18 +219,7 @@ function fieldPacks(m,id,shade,main,rim) {
       });
       break;
     case 'fisher':
-      // Woven creel with two cork floats clipped to the shoulder strap.
-      m.ellipsoid(0,-.035,.067,.17,.12,.1,0xa46225,12,6);
-      for(let i=-2;i<=2;i++)m.rod(.048*i,-.121,.131,.046*i,.047,.135,.008,0xf9c662,5);
-      for(let i=-1;i<=1;i++)m.rod(-.111,i*.043-.037,.149,.111,i*.043-.037,.149,.008,0xffe997,5);
-      m.block(0,.053,.083,.318,.065,.137,0xcb8626,.027);
-      for(const d of sides) {
-        const x=.186*d;
-        m.rod(.091*d,.016,.021,x,.122,0,.013,ink,5);
-        bead(m,x,.141,.028,.049,pearl);
-        m.frustum(x,.157,.028,.053,.036,.038,coral,10);
-        m.rod(x,.175,.029,x,.212,.029,.011,ink,5);
-      }
+      creel(m);
       break;
     case 'carpark_attendant':
       harness(m,shade);
@@ -353,21 +330,12 @@ function vendorPacks(m,id,shade,main,rim) {
       });
       break;
     case 'durian_seller':
-      harness(m,shade);
-      m.ellipsoid(0,0,.073,.156,.164,.113,grass,10,6);
-      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)
-        m.group(.074*i,.069*j,.176-.024*(i*i+j*j),.419*i,()=>{
-          m.frustum(0,.014,0,.046,0,.068,i===j?0xe5d943:leaf,6);
-        },1,1.57-.438*j);
-      m.rod(0,.123,.072,.054,.219,.053,.021,leather,6);
+      durianBasket(m,shade);
       break;
     case 'karung_guni':
-      m.ellipsoid(0,-.033,.073,.168,.166,.116,0xc38a57,11,6);
-      m.frustum(0,.127,.074,.057,.09,.099,0xf1bc73,8);
-      m.frustum(0,.104,.074,.075,.075,.035,shade,8);
-      for(let i=0;i<2;i++)m.rod(-.129,.144+i*.044,.082,.115,.188+i*.043,.082,.034,pearl,8);
-      m.block(0,-.057,.188,.149,.103,.019,0xf2be74,.009);
-      for(const d of sides)m.rod(-.047,d*.039-.057,.201,.047,-.057-d*.039,.201,.006,leather,5);
+      m.curve([[-.365,.212,-.154,.035,leather],[-.242,.167,-.032,.042],
+        [-.111,.086,.073,.036],[.123,-.023,.097,.041],[.311,-.123,-.142,.031]],8);
+      newspaperSack(m,shade);
       break;
     case 'wedding_emcee':
       flower(m,.143,.087,.044,.091,pearl);
