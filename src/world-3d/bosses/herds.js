@@ -294,7 +294,6 @@ function nose(m,p,s,chip){
 function horns(m,p,s,chip){
   if(p.form?.lair&&s.king)return rainwoodTusks(m,chip);
   for(const d of sides){
-    const r=horn;
     if(s.rock||s.wheat){
       const iceFang=[[d*.131,-.098,.18,.081,mineral],[d*.203,-.154,.284,.086,0xd6ae85],
         [d*.308,-.161,.383,.08,horn],[d*.379,-.096,.439,.062,cream],
@@ -310,8 +309,8 @@ function horns(m,p,s,chip){
     }
     const broad=s.king?.049:0;
     const reach=p.form?.lair?.099:0;
-    const path=[[d*.121,-.146,.189,.062,brass],[d*.177,-.161,.28,.057,r],
-      [d*(.208+broad),-.113,.362,.043,cream],[d*(.231+broad),-.026,.41,.036,r],
+    const path=[[d*.121,-.146,.189,.062,brass],[d*.177,-.161,.28,.057,horn],
+      [d*(.208+broad),-.113,.362,.043,cream],[d*(.231+broad),-.026,.41,.036,horn],
       [d*(.212+broad),.057,.434,.023,cream],[d*.178,.096+reach,.438,.002,horn]];
     if(chip&&d>0)path.splice(2);
     surface(m,finish.horn,()=>m.curve(path,13));

@@ -212,7 +212,10 @@ export function sovereign(m,p){
     moon:key==='moonlit_siren',blue:key==='duyung_queen',diver:key==='pearl_diviner',mask:key==='eclipse_archivist'};
   s.siren=s.moon||s.blue;
   const skin=s.mask?plum:s.bride?pearl:s.diver?c:s.blue?0xb9e4ef:0xffd4ab;
-  const y=(s.diver?.522:s.siren?.594:s.mask?.564:.47)+.026*beat-.033*prep;
+  // The royal trains reach the floor. Let the hem on the low side
+  // skim it as the queen draws back or leans into a cast.
+  const y=(s.sun||s.bride) ? .507+.017*beat+.061*prep+.032*drive:
+    (s.diver?.522:s.siren?.594:s.mask?.564:.47)+.026*beat-.033*prep;
   m.group(0,y,.082*drive,.109*step,()=>{
     relics(m,p);
     fairyCourt(m,p,s);

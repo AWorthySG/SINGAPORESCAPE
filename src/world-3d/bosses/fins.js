@@ -46,7 +46,7 @@ export function dorsal(m,p,s){
 const redFin=0xcd411b;
 export function tailLobes(m,p,s){
   const fork=s.shark||s.sword||s.snake;
-  const {c,accent}=p;
+  const {c}=p;
   if(s.shark){
     m.group(0,0,0,0,()=>sculpture(m,'caudal/megalodon/'+c,q=>{
       for(const d of sides)tailFin(q,d,d>0?.311:.219,c,shade(c,.69),true);

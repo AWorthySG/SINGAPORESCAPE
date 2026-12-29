@@ -153,7 +153,7 @@ function haunt(m,d,p){
 }
 export function lairAspect(m,p,s){
   if(p.arm)return;
-  if(s.toy&&!p.spent)sculpture(m,'toyol/vault',treasury);
+  if(s.toy&&!p.spent)m.group(0,.06*p.prep,0,0,()=>sculpture(m,'toyol/vault',treasury),1,.076*p.prep);
   if(s.earth)sculpture(m,'clay/stonecrop',foothills);
   if(s.hungry)undyed(m,()=>sculpture(m,'hunger/offerings',offering));
   if(s.sailor)sculpture(m,'changi/coaster',q=>cutter(q,cream));

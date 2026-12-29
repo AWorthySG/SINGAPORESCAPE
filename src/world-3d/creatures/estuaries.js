@@ -100,8 +100,11 @@ export function shoal(m,p) {
   const mud=stock==='mudskipper',dart=/todak|halfbeak|lancer/.test(stock),tall=h>.231;
   const s=Math.sin(phase),beat=Math.sin(phase-1.472);
   const tx=sea?.012:beat*(mud?.106:.173),ty=sea?.121*beat:mud?.014+.021*beat:.044*s;
-  const y=mud?.222+Math.abs(p.step)*.053:koi?.642+.035*s:.493+.041*s;
+  const water=mud?.222+Math.abs(p.step)*.053:koi?.642+.035*s:.493+.041*s;
   const dive=(mud?.022:koi?-.026:-.087)+.063*beat+hit*.136+(koi?pitch*.412:mud?pitch*.299:pitch);
+  // The long lower lobe of the todak's fork comes very close to
+  // the bed as it raises its bill. Rise along the arc of the tail.
+  const y=stock==='todak'?Math.max(water,.107+spec[5]*(.699+.301*fan)-ty-.777*Math.sin(dive)):water;
   const list=.104*s+roll;
   // A mudskipper leans over its wrists, alternating support. Convert
   // the sand plane back to fish coordinates before planting either fin.

@@ -89,10 +89,12 @@ export function whiskered(m,p,d,skin){
     const wave=.074*Math.sin(3.47*t+1.155*j+.97*d);
     const u=j===0?.488:j===1?.352:.207,v=j===0?.127:j===1?-.089:-.231;
     const a=j===0?.126:j===1?.107:.064;
+    // The bottom barbels trail outwards as the fish noses down.
+    const lift=j===0?0:Math.max(0,(j===2?.074:-.063)-.061*beat-wave+.081*drive-.061*p.prep);
     m.curve([[a*d,.004-.032*j,.39,.016,pearl],[a*d*1.71,v*.761,.467,.012,0xffedd8],
-      [u*d*.794,v+.017*beat,.523,.009,0xf5e8d1],
-      [u*d,v+wave-.126,.463+.061*drive,.006,0xe7dac9],
-      [(u+.021)*d,v+wave-.205,.364+.061*drive,.001,pearl]],6);
+      [u*d*.794,v+.017*beat+.251*lift,.523,.009,0xf5e8d1],
+      [(u+.22*lift)*d,v+wave-.126+.693*lift,.463+.061*drive-.17*lift,.006,0xe7dac9],
+      [(u+.021+.51*lift)*d,v+wave-.205+lift,.364+.061*drive-.56*lift,.001,pearl]],6);
   }
   marking(m,skin,[[-.432,1.421*d,.004],[-.214,1.414*d,.014],
     [.053,1.576*d,.019],[.163,1.476*d,.003]],pearl);

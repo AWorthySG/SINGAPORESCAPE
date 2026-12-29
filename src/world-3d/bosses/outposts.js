@@ -226,18 +226,16 @@ function charge(m,p) {
         }
         if(tapir)return proboscis(m,p);
         if(ore)return carmineJaw(m,p,b);
-        {
-          const tone=ant?0xffbc97:bull?0xffb572:shade(c,1.26),len=ant?.42:.363;
-          contour(m,[[.062,0,-.082,-.082],[.114,.142,-.152,.019],[.172,.153,-.169,.036],
-            [.222,.141,-.179,.049],[len-.061,ant?.083:.154,-.156,.008],
-            [len-.02,ant?.059:.096,-.128,-.023],[len,0,-.071,-.071]],
-            tone,{n:16,belly:shade(tone,.731),bib:-.713});
-          if(ant) {
-            bead(m,0,-.073,.414,.042,dark);
-            if(!b)m.curve([[0,-.112,.387,.009,red],[.017,-.133,.44,.011,0xdb5272],
-              [.03,-.142,.461+.132*drive,.006,pink],[.021,-.121,.47+.168*drive,.001,pink]],5);
-          } else for(const d of sides)bead(m,.06*d,-.072,.341,.022,dark);
-        }
+        const tone=ant?0xffbc97:bull?0xffb572:shade(c,1.26),len=ant?.42:.363;
+        contour(m,[[.062,0,-.082,-.082],[.114,.142,-.152,.019],[.172,.153,-.169,.036],
+          [.222,.141,-.179,.049],[len-.061,ant?.083:.154,-.156,.008],
+          [len-.02,ant?.059:.096,-.128,-.023],[len,0,-.071,-.071]],
+          tone,{n:16,belly:shade(tone,.731),bib:-.713});
+        if(ant) {
+          bead(m,0,-.073,.414,.042,dark);
+          if(!b)m.curve([[0,-.112,.387,.009,red],[.017,-.133,.44,.011,0xdb5272],
+            [.03,-.142,.461+.132*drive,.006,pink],[.021,-.121,.47+.168*drive,.001,pink]],5);
+        } else for(const d of sides)bead(m,.06*d,-.072,.341,.022,dark);
         if(rhino) {
           m.group(0,-.013,.334,0,()=>{
             if(b)return spike(m,0,0,0,.096,.116,brass);

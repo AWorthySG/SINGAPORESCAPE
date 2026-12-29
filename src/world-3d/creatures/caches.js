@@ -15,9 +15,12 @@ import {vaneTip} from './vanes.js';
 // prehensile tail behind the shoulders. Both keep their balance with it.
 function ringtail(m,p,c,k,cat,baker,otter){
   const u=.067*Math.sin(4.35*p.t);
-  const body=otter?[[0,-.08,-.118,.139],[.111,-.203,-.289,.116],
-    [.241,-.281,-.314,.092],[.392+u,-.301,-.221,.074],
-    [.453+u,-.318,-.028,.049],[.407+u,-.296,.101,.034],[.316+u,-.248,.168,.003]]:
+  // The seated otter draws its tail round the haunch as it crouches.
+  const brace=.089*p.prep+.012*p.drive;
+  const body=otter?[[0,-.08,-.118,.139],[.111,-.203+.69*brace,-.289,.116],
+    [.241,-.281+brace,-.314,.092],[.392+u,-.301+brace,-.221,.074],
+    [.453+u,-.318+brace,-.028,.049],[.407+u,-.296+brace,.101,.034],
+    [.316+u,-.248+1.23*brace,.168,.003]]:
     baker?[[0,.022,-.307,.088],[-.151,.065,-.497,.096],[-.282,.216,-.544,.114],
       [-.294+u,.411,-.548,.118],[-.191+u,.588,-.534,.132],[-.017+u,.675,-.517,.126],
       [.167+u,.657,-.5,.098],[.261+u,.552,-.482,.071],[.252+u,.454,-.479,.053],

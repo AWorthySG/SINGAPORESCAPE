@@ -343,7 +343,10 @@ export function spirit(m,p){
   const {key,c,k,beat,step,prep,drive}=p;
   if(key==='punggol_lantern_spirit')return lampSpirit(m,p);
   const s={oil:key==='orang_minyak',bone:key==='jenglot_sovereign'};
-  const y=(s.bone?.414:s.oil?.512:.629)+.037*beat-.064*prep;
+  // Bank the hovering throne on an upward arc to clear the feet
+  // of the chair and the front of the gown on opposite beats.
+  const y=s.bone ? .445+.019*beat+.054*prep+.063*drive:
+    (s.oil?.512:.629)+.037*beat-.064*prep;
   if(!s.bone)joint(m,p,2,s.oil?-.104:-.217,s.oil?.301:.173,s.oil?-.214:.137,.128,chip=>trail(m,p,s,chip));
   m.group(0,y,s.bone?.049*drive:.119*drive,.182*step,()=>{
     relics(m,p);

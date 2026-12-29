@@ -150,9 +150,6 @@ function bully(m,p,s,chip){
     m.frustum(0,.051,0,.19,.171,.153,0x352549,13);
     m.frustum(0,-.026,0,.199,.201,.03,gold,13);
   },1,0,.209);
-  for(const d of sides){
-    for(let i=0;i<3;i++)m.frustum(d*(.226+.056*i),-.343,.189-i*.064,.053,.053,.042+.052*i,gold,10);
-  }
 }
 function visage(m,p,s,chip){
   const {c}=p;
@@ -218,6 +215,19 @@ export function phantom(m,p) {
     if(s.shade||s.demon)surface(m,finish.skin,()=>impFoot(m,p,s,d,y,z));
     else impFoot(m,p,s,d,y,z);
   }
+  // Loose coins stay with the pile at his feet through the lunge.
+  if(s.toy)for(const d of sides)for(let i=0;i<3;i++){
+    const x=d*(.226+.062*i),z=.213-i*.084;
+    for(let j=0;j<2+i*2;j++){
+      m.frustum(x,.023+j*.022,z,.051,.055,.021,j%2?gold:brass,10);
+    }
+  }
+  if(s.toy&&!p.arm)for(let i=0;i<8;i++){
+    const a=i*tau/8,r=.281+.037*Math.cos(3*a);
+    for(let n=0;n<(i%3===0?2:1);n++){
+      m.frustum(r*Math.sin(a)+.012*n,.018+.021*n,(r+.027)*Math.cos(a),.048,.048,.022,gold,9);
+    }
+  }
   m.group(0,h-.059*prep,.174*drive,.211*step,()=>{
     joint(m,p,0,-.237,s.shroud?-.087:.022,0,.137,chip=>{
       if(float)veil(m,p,s,chip);
@@ -241,10 +251,6 @@ export function phantom(m,p) {
     });
     if(p.form?.lair)lairAspect(m,p,s);
     if(!s.demon)relics(m,p);
-    if(!p.arm&&s.toy)for(let i=0;i<8;i++) {
-      const a=i*tau/8;
-      m.frustum(.267*Math.sin(a),-.358,.312*Math.cos(a),.048,.048,.023,gold,9);
-    }
     const expression=chip=>m.group(0,s.shroud||s.toy||s.earth?0:s.sailor?.011:s.hungry?.023:.044,s.shroud?.044:s.earth?.077:s.hungry?.044:.038,0,()=>
       sculpture(m,key+'/face/'+c+'/'+chip,q=>visage(q,p,s,chip)));
     if(s.hungry&&p.form?.lair)hunger(m,p,p.spent);
