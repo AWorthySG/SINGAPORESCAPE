@@ -71,3 +71,30 @@ export function lock(m,path,colour,normal=[0,0,1],height=.67) {
     },true);
   }
 }
+
+// Apply a bend to the appended instance only. The shared hairstyle and
+// all moving parts above the collar retain their original coordinates.
+export function settle(m,start,time,walk,motion,plait){
+  const a=m.mat;
+  const scale2=a[3]*a[3]+a[4]*a[4]+a[5]*a[5];
+  const inv=1/Math.max(1e-6,scale2);
+  const release=motion.release||0,drag=motion.drag||0;
+  const twist=(motion.look||0)-(motion.turn||0);
+  const stride=motion.stride||0,wind=Math.min(1,Math.abs(drag)+.55*release+.72*walk);
+  const x=(.008+.015*walk)*Math.sin(3.96*time-1.496)+stride*.056+.072*drag+.044*twist;
+  const z=-.013*stride-.081*wind-.009*Math.cos(time*2.14);
+  const ox=x*a[0]+z*a[6],oy=x*a[1]+z*a[7],oz=x*a[2]+z*a[8];
+  const d=m.data,length=plait?.623:.827;
+  const top=plait?1.269:1.123;
+  for(let j=start*9;j<m.count*9;j+=9){
+    const y=((d[j]-a[9])*a[3]+(d[j+1]-a[10])*a[4]+(d[j+2]-a[11])*a[5])*inv;
+    if(y>=top)continue;
+    const w=(top-y)/length;
+    const k=w*w;
+    d[j]+=k*ox;d[j+1]+=k*oy;d[j+2]+=k*oz;
+    // Inverse transpose of the bend. Its displacement is perpendicular
+    // to the local Y axis, so the inverse is just the reverse shear.
+    const c=(ox*d[j+3]+oy*d[j+4]+oz*d[j+5])*inv*2*w/length;
+    d[j+3]+=c*a[3];d[j+4]+=c*a[4];d[j+5]+=c*a[5];
+  }
+}

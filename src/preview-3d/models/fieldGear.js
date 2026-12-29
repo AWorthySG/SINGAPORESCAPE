@@ -166,8 +166,7 @@ function sixPoint(m,r,metal,c) {
   m.rod(0,0,.009,0,0,.025,r*.2,ink,10);
 }
 export function fieldGear(m,id,[shade,cloth,rim]) {
-  // The dancer's bow fastens the loose hair over the sash.
-  m.group(0,.553,id==='dancer'?-.507:-.411,Math.PI,()=>{
+  m.group(0,.553,-.411,Math.PI,()=>{
     switch(id){
       case 'pistoler': bandolier(m); break;
       case 'sniper': sniper(m); break;
@@ -207,15 +206,6 @@ export function fieldGear(m,id,[shade,cloth,rim]) {
         }
         m.frustum(0,-.009,.047,.033,.043,.101,gold,9);
         m.frustum(0,-.11,.046,.063,.019,.144,wine,9);
-        break;
-      case 'dancer':
-        for(const d of sides){
-          m.group(.133*d,.042,.078,0,()=>m.ellipsoid(0,0,0,.128,.087,.041,d===1?rim:0xb1e6a2,10,5),1,0,d*.266);
-          stroke(m,[[0,.023,.078],[d*.102,-.136,.086],[d*.192,-.163,.041]],.032,rim);
-          bead(m,d*.192,-.163,.044,.035,gold);
-        }
-        bead(m,0,.033,.112,.067,gold);
-        badge(m,0,.033,.177,.052,pearl,6);
         break;
       case 'juggernaut': case 'halberdier': case 'samurai':
         for(const d of sides) {

@@ -3,6 +3,7 @@ import { workHair,outdoorTrim } from './trimmings.js';
 import { safetyShell,fieldGlasses,teaVisor,capInsignia } from './workwear.js';
 import { sallet,tricorn,circlet,hornBands } from './finials.js';
 import { headTie } from './sashes.js';
+import {garland} from './garland.js';
 import { hairdo } from './locks.js';
 import { fieldHat } from './fieldHat.js';
 import { earGuard } from './armourDetail.js';
@@ -13,7 +14,7 @@ import {peakCap,forageCap,weave,bikeHelmet} from './workcaps.js';
 import { crown,hood,stetson } from './millinery.js';
 import { badge, bead, brass, gleam, gold, ink, leather, pearl, sides, silver, steel, stroke } from './figure.js';
 
-const leaf=0x6caa34, pale=0xd6f360, red=0xe12236, hair=0x412431, white=0xfff8e9;
+const leaf=0x6caa34, pale=0xd6f360, red=0xe12236, white=0xfff8e9;
 const metal=0x4a5e83, shadow=0x2e233a, navy=0x102e48;
 export function flower(m,x,y,z,r,c) {
   for (let i=0;i<5;i++) {
@@ -30,16 +31,21 @@ export function leaves(m,x,y,z,size=1) {
 }
 export function glasses(m,colour) {
   for(const d of sides){
-    m.group(d*.148,1.062,.343,d*.37,()=>{
+    m.group(d*.148,1.061,.343,d*.37,()=>{
       const rim=[];
       for(let i=0;i<=32;i++){
         const a=i*Math.PI/16;
         rim.push([.109*Math.sin(a),.101*Math.cos(a),.003*Math.cos(2*a),.0125,colour]);
       }
       m.sweep(rim,8);
-      m.curve([[d*.108,.003,0,.013,colour],[d*.17,.009,-.064,.011],
-        [d*.246,.003,-.178,.011],[d*.286,-.018,-.243,.009],
-        [d*.323,-.036,-.315,.007]],7);
+      m.curve([[d*.108,.003,0,.013,colour],[d*.191,.009,-.049,.012],
+        [d*.271,.002,-.12,.011],[d*.318,-.003,-.184,.011],
+        [d*.357,-.014,-.249,.012],[d*.383,-.052,-.301,.009],
+        [d*.377,-.079,-.339,.005]],7);
+      if(!m.coarse){
+        m.rod(d*.172,.008,-.032,d*.206,.009,-.057,.014,gold,8);
+        bead(m,.18*d,.019,-.036,.006,gleam);
+      }
       m.ellipsoid(d*.107,.004,-.003,.017,.02,.015,colour,9,6);
       m.ellipsoid(d*.11,.005,.011,.007,.007,.004,gold,8,4);
       // Let the eyes show through the frames even against a bright sky.
@@ -49,7 +55,7 @@ export function glasses(m,colour) {
         [.079,-.064,.012,0]],5);
     });
   }
-  m.curve([[-.048,1.062,.382,.012,colour],[0,1.076,.39,.011],[.048,1.062,.382,.012]],8);
+  m.curve([[-.048,1.061,.382,.012,colour],[0,1.075,.39,.011],[.048,1.061,.382,.012]],8);
 }
 
 function horn(m,d){
@@ -159,31 +165,7 @@ export function headwear(m,id,[dark,main,edge,hat]) {
   }
   if (hat==='turban') wrap(m,dark,main,edge);
   if (hat==='ribbon'||hat==='chef') headTie(m,id);
-  if (hat==='wreath') {
-    m.ellipsoid(0,1.109,-.18,.432,.435,.31,hair,20,11);
-    m.ellipsoid(0,1.417,-.039,.328,.127,.279,0x55232a,22,10);
-    for(const d of sides){
-      m.curve([[0,1.467,.135,.061,hair],[.191*d,1.414,.137,.096,0x6f3725],
-        [.334*d,1.28,.112,.067,0x592721],[.371*d,1.057,.078,.043,hair],
-        [.384*d,.849,.142,.022,hair],[.409*d,.747,.113,0,hair]],9);
-    }
-    for(let j=-5;j<=5;j++){
-      const a=.288*j,x=Math.sin(a),z=Math.cos(a),t=Math.abs(j)/5;
-      const c=j%2?0x6e351d:0x602b20;
-      m.curve([[.242*x,1.391,-.149*z-.023,.084,hair],[.388*x,1.159,-.336*z-.088,.111,c],
-        [.421*x,.867,-.359*z-.084,.112,c],[.446*x+.034*Math.cos(j*1.33),.569,-.397*z-.073,.094,c],
-        [.485*x+.043*Math.sin(j),.411-.065*t,-.417*z-.052,.057,0x874421],[.52*x+.043*Math.sin(j),.319-.09*t+.043*Math.cos(j*2.24),-.403*z-.071,0]],8);
-      m.curve([[.45*x,1.171,-.42*z-.088,.003,0x964e2b],[.493*x,1.032,-.45*z-.084,.016,0x964e2b],
-        [.557*x,.697,-.486*z-.081,0]],5);
-    }
-    for(const d of sides) {
-      leaves(m,d*.302,1.327,.167,.875);
-      leaves(m,d*.17,1.422,.154,.712);
-    }
-    for(let i=-3;i<=3;i++)m.group(i*.111,1.493-i*i*.015,.202-Math.abs(i)*.019,i*.271,()=>{
-      flower(m,0,0,0,i?.099:.111,[white,0xffab33,0xf44175,white][Math.abs(i)]);
-    },1,-.197);
-  }
+  if(hat==='wreath')garland(m);
   if (hat==='tricorn')tricorn(m);
   if (hat==='circlet') {
     m.lathe([[1.27,.343,.321,brass,0,-.065],[1.285,.361,.334,gold,0,-.067],[1.344,.333,.302,gleam,0,-.061],[1.365,.324,.296]],24);
@@ -192,17 +174,7 @@ export function headwear(m,id,[dark,main,edge,hat]) {
   }
   if (hat==='sunglasses') fieldGlasses(m);
   if (hat==='visorCap') teaVisor(m);
-  if (id==='tuition_teacher') {
-    glasses(m,ink);
-    m.group(.272,1.305,.087,0,()=>{
-      m.frustum(0,-.009,0,.036,.037,.301,0xee8917,6);
-      m.rod(-.014,-.137,.029,-.014,.094,.03,.008,gleam,5);
-      m.frustum(0,.154,0,.04,.041,.067,0xf04e71,12);
-      m.frustum(0,.112,0,.042,.042,.039,silver,12);
-      for(const y of [.1,.123])m.frustum(0,y,0,.043,.043,.006,steel,12);
-      m.frustum(0,-.181,0,.008,.035,.049,pearl,6);
-    },1,0,-.424);
-  }
+  if(id==='tuition_teacher')glasses(m,ink);
   if (id==='kopitiam_barista') glasses(m,leather);
   hairdo(m,id,hat,edge);
   workHair(m,id);

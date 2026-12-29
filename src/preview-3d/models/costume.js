@@ -1,3 +1,4 @@
+import {settle} from './tresses.js';
 import { bib,workCoat } from './workCoats.js';
 import { journey } from './travelDress.js';
 import { pelt, vestOpening } from './sashes.js';
@@ -259,19 +260,24 @@ export function costume(m,id,time,walk,kit,motion={}) {
     fitJacket(part);
   });
   const fitted=!look&&kit?.helmPattern;
-  m.group(0,.024,0,(motion.look||0)-(motion.turn||0),()=>rigid(m,fitted?'hat/'+fitted.id:'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
-    if(fitted)return part.group(0,fitted.family==='plate'?1.348:1.302,0,0,()=>headpiece(part,fitted));
-    if(look===7) {
-      part.curve([[0,1.351,0,.304,cloth],[.045,1.553,0,.183,cloth],
-        [.252,1.613,0,.09,cloth],[.427,1.474,0,.03,cloth]],18);
-      for(let i=0;i<18;i++)bead(part,.306*Math.sin(i*.349),1.347,.259*Math.cos(i*.349),.07,pearl);
-      bead(part,.437,1.441,0,.101,pearl);
-    } else {
-      headwear(part,id,palette);
-      hatTrim(part,id,palette);
-    }
-    metal(part,0,kit?.helm);
-  },clothLevel));
+  m.group(0,.024,0,(motion.look||0)-(motion.turn||0),()=>{
+    const first=m.count;
+    rigid(m,fitted?'hat/'+fitted.id:'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
+      if(fitted)return part.group(0,fitted.family==='plate'?1.348:1.302,0,0,()=>headpiece(part,fitted));
+      if(look===7) {
+        part.curve([[0,1.351,0,.304,cloth],[.045,1.553,0,.183,cloth],
+          [.252,1.613,0,.09,cloth],[.427,1.474,0,.03,cloth]],18);
+        for(let i=0;i<18;i++)bead(part,.306*Math.sin(i*.349),1.347,.259*Math.cos(i*.349),.07,pearl);
+        bead(part,.437,1.441,0,.101,pearl);
+      } else {
+        headwear(part,id,palette);
+        hatTrim(part,id,palette);
+      }
+      metal(part,0,kit?.helm);
+    },clothLevel);
+    if(!fitted&&!look&&(id==='dancer'||id==='tuition_teacher'||id==='florist'))
+      settle(m,first,time,walk,motion,id!=='dancer');
+  });
   onCollar(m,()=>{
     if (detail==='quiver'||aux?.quiver) backQuiver(m,id,{time,walk,...motion},aux?.quiver?aux:null,covered);
     if(aux?.box)fishingPack(m,aux,motion.stride||0,covered);
