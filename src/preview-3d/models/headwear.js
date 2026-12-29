@@ -5,10 +5,10 @@ import { sallet,tricorn,circlet,hornBands } from './finials.js';
 import { headTie } from './sashes.js';
 import {garland} from './garland.js';
 import { hairdo } from './locks.js';
-import { fieldHat } from './fieldHat.js';
+import {fieldHat,sprig} from './fieldHat.js';
 import { earGuard } from './armourDetail.js';
 import { finish, surface, tailoring } from '../surfaces.js';
-import {mitre,wrap} from './folds.js';
+import {mitre,silkCap,wrap} from './folds.js';
 import {visor,ridge,crest,headband,enchanted} from './crests.js';
 import {peakCap,forageCap,weave,bikeHelmet} from './workcaps.js';
 import { crown,hood,stetson } from './millinery.js';
@@ -142,7 +142,8 @@ function cap(m,id,hat,dark,main,edge) {
     m.ellipsoid(0,1.437,.325,.067,.076,.023,edge);
     badge(m,0,1.445,.352,.06,gold,5);
   }
-  if (boonie||id==='durian_seller') leaves(m,-.272,1.415,.317,1.03);
+  if(boonie)sprig(m);
+  if (id==='durian_seller') leaves(m,-.272,1.415,.317,1.03);
 }
 
 export function headwear(m,id,[dark,main,edge,hat]) {
@@ -157,12 +158,7 @@ export function headwear(m,id,[dark,main,edge,hat]) {
     m.group(0,1.366,0,0,()=>crown(m,d,()=>enchanted(m,hat==='witch',main,dark)),1,0,-.108*d);
   }
   if (hat==='mitre') mitre(m);
-  if (hat==='fez') {
-    m.lathe([[1.305,.315,.309,brass,0,-.028],[1.34,.337,.321,gold,0,-.024],
-      [1.402,.314,.31,main,0,-.022],[1.523,.237,.259,gold],
-      [1.545,.231,.252,main],[1.673,.092,.085,main],[1.688,0,0]],20,true);
-    bead(m,0,1.683,0,.059,gold);
-  }
+  if (hat==='fez') silkCap(m,dark,main,edge);
   if (hat==='turban') wrap(m,dark,main,edge);
   if (hat==='ribbon'||hat==='chef') headTie(m,id);
   if(hat==='wreath')garland(m);

@@ -1,29 +1,88 @@
+import {sheet,piping,tint} from '../modelling.js';
 import { badge, bead, brass, gleam, gold, pearl, sides, stroke, tau } from './figure.js';
 
-// A bias-cut head wrap. The falling edge needs more room at the temple
-// than the high edge at the crown, especially viewed from behind.
-export function wrap(m,dark,cloth,edge) {
-  m.lathe([[1.25,.329,.302,dark],[1.327,.351,.316,cloth],
-    [1.427,.324,.296,cloth],[1.527,.246,.235,0xa339a2],
-    [1.577,.119,.153,cloth],[1.592,0,0]],24,true,true);
-  const seam=[[-.011,-.021],[0,.023],[.029,.035],[.093,.027],[.107,.029],[.118,.024],[.129,-.022]];
-  const colours=[dark,0x521465,cloth,0xa641a5,edge,cloth];
-  function fold(i,j){
-    const a=i*tau/36,s=Math.sin(a),c=Math.cos(a);
-    const [dy,extra]=seam[j];
-    const y=1.317+.161*s+dy;
-    const u=Math.max(0,y-1.287),r=.361+extra-.314*(y-1.287)-.34*u*u;
-    return [s*r,y,c*r*.921];
+// Two broad wrapped bands overlap above the forehead cross. The leading
+// edge makes the inverted V of the class portrait. The reverse band turns
+// over the rear of the head and terminates in a knot at the nape.
+export function wrap(m,dark,cloth,edge){
+  m.lathe([[1.244,.34,.304,dark],[1.282,.367,.329,dark],
+    [1.38,.364,.327,cloth],[1.455,.328,.304,cloth],[1.543,.241,.222,0xa339a2],
+    [1.59,.143,.134,cloth],[1.612,0,0,cloth]],36,true,true);
+  for(const d of sides) {
+    const band=(u,v)=>{
+      const a=u*tau;
+      const s=Math.sin(a+.069),c=Math.cos(a+.069);
+      const f=Math.max(0,c);
+      const y=1.215+.159*v+.142*f**5+.055*(1-v)*Math.max(-c,0)+.079*d*s;
+      const lift=(.015+.011*f)*d*s;
+      const overlap=.014*d*Math.cos(a);
+      const fold=.016*Math.cos(9*v+2.61*s+d)*Math.sin(Math.PI*v);
+      const h=Math.max(0,y-1.263);
+      const r=.392-.102*h-1.036*h*h+.029*Math.sin(Math.PI*v)+lift+overlap+fold;
+      return [r*s,y,r*.934*c];
+    };
+    sheet(m,band,46,9,(u,v)=>tint(d>0?0x963598:cloth,.837+.181*Math.sin(v*5.202+u*tau)+.162*v));
+    piping(m,t=>band(t,0),42,.013,dark);
+    piping(m,t=>band(t,.928),43,.008,tint(edge,.884),5);
   }
-  for(let i=0;i<36;i++)for(let j=0;j<6;j++)
-    m.quad(fold(i,j),fold(i+1,j),fold(i+1,j+1),fold(i,j+1),colours[j]);
-  // Two folds end in a knot at the low temple.
-  m.ellipsoid(-.418,1.221,-.042,.087,.102,.093,cloth,11,7);
-  for(const d of sides){
-    m.curve([[-.45,1.226,-.051,.039,dark],[-.527,1.226+.073*d,-.114,.07,cloth],
-      [-.613,1.24+.117*d,-.199,.052,0x9b3294],[-.644,1.215+.168*d,-.264,0]],8);
-    m.rod(-.455,1.201,.015,-.571,1.24+.082*d,-.071,.01,edge,5);
+  m.group(.333,1.231,-.231,2.157,()=>{
+    m.ellipsoid(0,0,0,.102,.079,.083,dark,14,8);
+    m.ellipsoid(-.014,.013,.025,.091,.072,.082,cloth,13,6);
+    for(const d of sides){
+      const sash=(u,v)=>{
+        const x=(v-.5)*.127;
+        const s=Math.sin(Math.PI*u);
+        const y=-u*(.214+.055*d)-x*d*.37-.055*Math.abs(v-.5)*u;
+        return [x+d*.127*u,y,.023+.047*s+.084*u*u+x*x*6.33+.027*d*v*s];
+      };
+      sheet(m,sash,11,6,(u,v)=>tint(cloth,.821+.419*v+.078*Math.sin(13*u-v)));
+      for(const k of [0,1])piping(m,t=>sash(t,k),10,.008,dark,5);
+      piping(m,v=>sash(.915,v),7,.007,edge,5);
+    }
+    m.curve([[-.053,-.066,0,.018,dark],[-.047,-.033,.092,.021,cloth],
+      [.029,.054,.104,.02,0xab47a9],[.047,.063,.028,.017,dark]],7);
+  },1,.19,.104);
+}
+
+export function silkCap(m,dark,c,edge){
+  const crown=(t,v)=>{
+    const a=tau*t;
+    const y=1.298+.352*Math.sin(v*Math.PI*.5)+.043*(1-v)*Math.cos(a);
+    const radius=(.342-.031*v)*Math.cos(.5*Math.PI*v)*(1+.032*Math.sin(8*a)*Math.sin(v*Math.PI));
+    return [radius*Math.sin(a),y,.965*radius*Math.cos(a)];
+  };
+  sheet(m,crown,40,11,(t,v)=>tint(c,.895+.195*Math.sin(t*tau*8)+.177*v));
+  for(let j=0;j<8;j++) {
+    const start=(j-.241)/8;
+    piping(m,t=>crown(start,.136+.828*t),11,.011,dark,5);
+    piping(m,t=>crown(start+.007,.166+.758*t),10,.0045,0xff9e97,5);
   }
+  for(const [h,r,dye] of [[.004,.021,dark],[.059,.03,0x812041],[.122,.017,0xe69023],[.152,.009,edge]]){
+    piping(m,u=>crown(u,h),44,r,dye);
+  }
+  m.lathe([[1.616,.082,.082,brass],[1.653,.069,.069,gold],[1.664,.045,.045,gleam],
+    [1.682,.061,.061,brass],[1.723,.042,.042,gold],[1.744,0,0,gleam]],18,true,true);
+  m.group(0,1.418,.335,0,()=>{
+    m.ellipsoid(0,0,0,.058,.064,.024,gold,16,8);
+    m.ellipsoid(0,.003,.019,.04,.046,.022,0x037453,14,7);
+    bead(m,-.013,.016,.04,.011,pearl);
+  },1,-.285);
+  m.curve([[0,1.664,-.03,.012,brass],[-.142,1.65,-.085,.014,gold],
+    [-.238,1.562,-.172,.014],[-.281,1.45,-.216,.014]],8);
+}
+
+export function tassel(m,time,walk,motion){
+  const drive=(motion.stride||0)*.39+.097*Math.sin(time*3.32);
+  const bend=.224*(motion.release||0)+.183*walk;
+  m.group(-.281,1.45,-.216,Math.PI+.861,()=>{
+    bead(m,0,-.017,0,.041,brass);
+    m.frustum(0,-.046,0,.039,.034,.018,gleam,11);
+    for(let j=0;j<8;j++){
+      const x=Math.sin(j*tau/8),z=Math.cos(j*tau/8);
+      m.curve([[.021*x,-.052,.021*z,.012,brass],
+        [.025*x,-.097,.026*z,.014,gold],[.043*x,-.179+.013*x,.042*z,.011,j%2?gleam:gold]],5);
+    }
+  },1,-.258-bend,drive);
 }
 
 // A mitre is folded flat at the crown. The two peaks and curved hollow

@@ -86,6 +86,46 @@ function cowl(m,id,shade,cloth,edge){
       piping(m,t=>roll((j+.15+.591*t)/11,.815,.005),3,.004,ranger?gold:0xff9da9,4);
   }
 }
+function mala(m){
+  // Thread the beads on a single loop draped over both shoulders. Each
+  // segment follows the local tangent, also in the rear camera.
+  const at=a=>{
+    const y=.591+.169*Math.sin(a)**2+.018*(1-Math.cos(a));
+    return follow(a,y,.057+.022*Math.cos(a)**2+.005*Math.sin(3*a));
+  };
+  const count=m.coarse?24:30;
+  const n=m.coarse?7:11;
+  const step=tau/count;
+  piping(m,t=>at(t*tau),count,.016,0x5e2221,5);
+  surface(m,finish.wood,()=>{
+    for(let i=0;i<count;i++){
+      const a=i*step;
+      const goldBead=i===0||i===count/2||i===4||i===count-4;
+      const c=goldBead?gold:i%2?0x8b341b:0xa13e18;
+      const radius=(goldBead?.055:.049)*(m.coarse?1.097:1);
+      m.group(...at(a),a,()=>{
+        m.ellipsoid(0,0,0,radius,radius,radius*.986,c,n,m.coarse?4:7);
+        if(goldBead)surface(m,finish.metal,()=>{
+          m.rod(-radius*.225,0,0,radius*.225,0,0,radius*1.032,brass,n);
+          m.rod(-.006,0,0,.006,0,0,radius*1.065,gleam,n);
+        });
+        if(!m.coarse)bead(m,-.016,.023,.039,.009,goldBead?gleam:0xe79857);
+      });
+    }
+  });
+}
+function pleats(m,c,shade) {
+  for(const d of sides){
+    const fold=(u,v)=>{
+      const a=u*1.57;
+      const y=.288+.17*a+.096*v+.027*Math.sin(2.574*a-.481);
+      return follow(d*a,y,.028+.018*Math.sin(2*a+2.82*v)+.027*Math.sin(v*Math.PI));
+    };
+    sheet(m,fold,22,7,(u,v)=>tint(c,.842+.217*v+.104*Math.cos(6*v+u)),d<0);
+    piping(m,t=>fold(t,.052),22,.009,shade,5);
+  }
+}
+
 function checks(m){
   const seam=(a,y,k)=>follow(a,y,.02+k);
   const teal=0x137b73,green=0x3ca084,ochre=0xffb743;
@@ -150,13 +190,8 @@ export function silks(m,id,palette) {
   if(id==='monk') {
     sash(m,1,main,light,dark,.203,.148,.633,.022);
     sash(m,1,cloth,light,dark,.158,.163,.496,.028);
-    for(let i=-7;i<=7;i++){
-      const a=i*.206,y=.596+.206*(1-Math.cos(a));
-      const [x,,z]=follow(a,y,.058);
-      bead(m,x,y,z,.053,leather);
-      bead(m,x,y+.006,z+.007,.046,i%2?0x934022:0xb75922);
-      bead(m,x-.014,y+.028,z+.042,.012,0xf4a957);
-    }
+    pleats(m,main,dark);
+    mala(m);
     return;
   }
   if(id==='durian_seller'||id==='karung_guni'||id==='novice'){

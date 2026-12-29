@@ -132,7 +132,10 @@ function sniper(m) {
 function drums(m,cloth) {
   m.block(0,.026,0,.322,.249,.103,0x501d32,.027);
   for (const d of sides) {
-    m.rod(.089*d,.171,.076,.293*d,.284,-.094,.028,gold,5);
+    m.curve([[.089*d,.128,.057,.021,leather],[.122*d,.163,.039,.028,wine],
+      [.237*d,.214,-.027,.027,wine],[.299*d,.217,-.072,.027],
+      [.361*d,.161,-.179,.027,leather]],8);
+    bead(m,.097*d,.146,.067,.023,gold);
     for(let i=0;i<2;i++)m.frustum(d*.142,-.021+i*.108,.058,.02,.023,.038,gold,6);
   }
   m.block(0,.01,.068,.309,.205,.039,cloth,.017);
@@ -200,12 +203,20 @@ export function fieldGear(m,id,[shade,cloth,rim]) {
         for(const y of [-.089,.102])stroke(m,[[-.254,y,-.071],[-.116,y,.005],[.116,y,.005],[.254,y,-.071]],.021,cord);
         break;
       case 'monk':
-        for(let i=-5;i<=5;i++) {
-          const a=i*.246;
-          bead(m,.446*Math.sin(a),.081+.167*(1-Math.cos(a)),.027-.408*(1-Math.cos(a)),.047,i%2?leather:brass);
-        }
-        m.frustum(0,-.009,.047,.033,.043,.101,gold,9);
-        m.frustum(0,-.11,.046,.063,.019,.144,wine,9);
+        // The loop itself is continuous across front and back in silks.js.
+        // Nest the small rear knot under the last of its wooden beads.
+        m.group(0,.025,.096,0,()=>{
+          for(const d of sides){
+            const curve=t=>[Math.sin(t*Math.PI)*.079*d,-.066*Math.sin(2*t*Math.PI)-.03,.007+.012*d*t];
+            piping(m,curve,16,.012,wine,6);
+          }
+          m.frustum(0,-.059,.023,.034,.041,.048,gold,11);
+          for(let j=0;j<9;j++){
+            const x=Math.sin(j*6.283/9),z=Math.cos(j*6.283/9);
+            m.curve([[.018*x,-.073,.021+.018*z,.012,wine],[.028*x,-.12,.019+.027*z,.013],
+              [.046*x,-.206,.041*z-.003,.013,j%2?0xc22938:0xdf4832]],6);
+          }
+        });
         break;
       case 'juggernaut': case 'halberdier': case 'samurai':
         for(const d of sides) {

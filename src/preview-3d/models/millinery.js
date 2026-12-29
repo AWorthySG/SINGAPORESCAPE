@@ -322,12 +322,5 @@ export function hatTrim(m,id,[shade,cloth,edge,hat]) {
         },1,-.52);
       }
     }),1,0,-.108*d);
-  } else if(hat==='fez') {
-    for(const d of sides){
-      const c=gold;
-      stroke(m,[[d*.142,1.392,-.292],[d*.136,1.509,-.247],[0,1.547,-.271]],.012,c,5);
-    }
-    stroke(m,[[0,1.696,0],[-.163,1.62,-.135],[-.243,1.551,-.189],[-.296,1.411,-.309]],.012,gold);
-    m.frustum(-.295,1.356,-.303,.045,.016,.12,gold);
   } else sportsCap(m,hat,shade,cloth,edge);
 }

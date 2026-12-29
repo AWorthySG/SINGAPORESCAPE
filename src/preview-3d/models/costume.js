@@ -1,3 +1,4 @@
+import {tassel} from './folds.js';
 import {streetwear} from './streetwear.js';
 import {turnout,breathingSet} from './turnout.js';
 import {settle} from './tresses.js';
@@ -248,6 +249,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
       }
       metal(part,0,kit?.helm);
     },clothLevel);
+    if(!look&&!fitted&&id==='merchant')tassel(m,time,walk,motion);
     if(!fitted&&!look&&(id==='dancer'||id==='tuition_teacher'||id==='florist'))
       settle(m,first,time,walk,motion,id!=='dancer');
   });
