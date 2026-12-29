@@ -1,3 +1,4 @@
+import {riftThief} from '../forms/toyols.js';
 import {familiar} from './familiars.js';
 import {ribbons} from '../forms/haunts.js';
 // Folklore spirits. Loops trail the body and catch up with each lunge.
@@ -282,6 +283,7 @@ export function spectre(m,p) {
 
 export function imp(m,p) {
   const {key,t,hit}=p;
+  if(key==='rift_toyol')return riftThief(m,p);
   if (key==='pelesit') {
     chitin(m,p);
     m.group(0,.381,-.048,0,()=>{

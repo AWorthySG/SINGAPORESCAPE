@@ -1,3 +1,4 @@
+import {toyol} from '../forms/toyols.js';
 import {mossCover,cobble,boulderFist} from '../forms/pebbles.js';
 import {overburden} from '../forms/strata.js';
 import {uniform,helm,plumes} from '../forms/uniforms.js';
@@ -184,6 +185,7 @@ function mossStone(m,p){
 export function brute(m,p){
   const {step,hit,key,t,unarmed}=p;
   if(key==='stone_golem')return mossStone(m,p);
+  if(key==='toyol'&&!unarmed)return toyol(m,p);
   const skel=key==='skeleton',imp=key==='imp',toy=key==='toyol',guard=key==='goblin';
   const outlaw=key==='outlaw',bandit=key==='bandit';
   const skin=p.art==='wildform_goblin'?0xf97d23:outlaw?pearl:bandit?0xffd88e:imp?0xcc3830:skel?bone:guard?0x88bb36:unarmed?p.c:0xbdc637;
