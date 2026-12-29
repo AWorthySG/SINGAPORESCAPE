@@ -65,11 +65,8 @@ export function specialCoat(m,s){
       for(const d of sides)m.ellipsoid(.086*d,.561,.456,.092,.072,.043,red,9,5);
       break;
     case 'life_hiker':
-      m.block(0,.623,-.467,.713,.643,.314,0x50711e,.084);
-      m.block(0,.749,-.606,.688,.244,.167,leaf,.059);
       m.frustum(0,.755,0,.468,.446,.081,0x617f1a,18);
       for(const d of sides){
-        m.block(.361*d,.589,-.384,.207,.288,.239,leaf,.052);
         m.group(0,.749,.431,0,()=>m.ellipsoid(0,-.094,0,.041,.137,.043,leaf,9,5),1,0,d*.814);
       }
       bead(m,0,.742,.427,.072,leaf);

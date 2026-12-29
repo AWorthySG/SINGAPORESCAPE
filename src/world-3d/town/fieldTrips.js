@@ -15,23 +15,6 @@ function fieldGlass(m,x,y,z,k){
     m.block(0,.021,-.004,.206,.092,.075,0x45465a,.019);
   },k);
 }
-function trailPack(m,id){
-  const camp=id==='rq_kamal';
-  const color=camp?canvas:green;
-  for(const d of sides) {
-    m.block(.31*d,.488,-.382,.168,.279,.187,color,.031);
-    m.block(.312*d,.551,-.33,.179,.093,.143,leather,.024);
-    m.box(.307*d,.528,-.26,.042,.049,.016,gold);
-  }
-  if(camp){
-    m.rod(-.394,.921,-.478,.394,.921,-.478,.14,0xd99346,11);
-    for(const d of sides){
-      m.rod(.203*d,.921,-.478,.264*d,.921,-.478,.151,leather,11);
-      m.rod(.394*d,.921,-.478,.409*d,.921,-.478,.089,gleam,10);
-      m.rod(.408*d,.921,-.478,.416*d,.921,-.478,.042,canvas,8);
-    }
-  }
-}
 function waterBottle(m,x,y,z){
   m.frustum(x,y,z,.072,.069,.213,0x206eb7,10);
   m.frustum(x,y+.11,z,.072,.041,.04,0x83ccf0,10);
@@ -45,8 +28,7 @@ function pocket(m,x,y,z,c) {
 }
 
 export function fieldTrips(m,s) {
-  const {id,extra}=s;
-  if(extra==='pack' && id!=='event_merchant') trailPack(m,id);
+  const {id}=s;
   if(id==='event_merchant'){
     m.frustum(0,.501,-.456,.25,.338,.513,canvas,12);
     for(const y of [.336,.519,.688])m.frustum(0,y,-.456,.283+(y-.336)*.193,.291+(y-.336)*.193,.022,leather,11);

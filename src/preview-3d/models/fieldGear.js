@@ -76,6 +76,17 @@ function arrows(m,id,long,p,walk=0,release=0,time=0,sway=0){
     },1,-.124+spring,-i*.147+sway+spring*.75);
   }
 }
+export function fletcherCase(m){
+  m.group(-.013,.633,-.536,0,()=>{
+    casework(m,true);
+    for(let i=-1;i<=1;i++)m.group(i*.066,.293,i?0:-.04,0,()=>{
+      if(m.coarse) {
+        m.rod(0,0,0,0,.487,0,.012,0xecba67,5);
+        for(const d of sides)m.tri([0,.292,0],[0,.439,0],[.052*d,.451,0],0xef4c32);
+      }else shaft(m,false,i,{gem:i===0?0xffb146:0xd63136});
+    },1,-.116,-.166*i);
+  },.814,-.147,.778);
+}
 export function quiverRack(m,p){
   m.group(0,0,0,Math.PI,()=>{
     arrowCase(m,p);

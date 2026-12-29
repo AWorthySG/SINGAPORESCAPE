@@ -1,3 +1,5 @@
+import {fletcherCase} from '../../preview-3d/models/fieldGear.js';
+import {luggage,tanks} from './luggage.js';
 import { mascot,slipper } from '../../preview-3d/models/mascot.js';
 import { fitJacket } from '../../preview-3d/models/fitMascot.js';
 import { drape } from '../../preview-3d/models/drape.js';
@@ -52,7 +54,7 @@ function outfit(m,s,guard) {
   if(s.skin)return portDress(m,s);
   // The camera spends as much time behind a host as in front.
   const q=.924*r;
-  if (extra==='apron'||extra==='pack'||extra==='vest'||extra==='checks') {
+  if (extra==='apron'||extra==='vest'||extra==='checks') {
     for (const d of sides) {
       m.rod(.171*d,.749,-q+.035,-.163*d,.413,-q+.033,.027,trim,6);
       m.rod(.173*d,.736,q-.032,.136*d,.605,q+.016,.024,trim,6);
@@ -98,12 +100,8 @@ function outfit(m,s,guard) {
     }
   }
   if (extra==='star'||extra==='pass') badge(m,.128,.681,r*.873+.031,.066,gold,6);
-  if (extra==='pack'||extra==='quiver'||extra==='scuba') {
-    m.block(0,.583,-.417,.548,.56,.217,dark);
-    m.block(0,.686,-.504,.517,.237,.096,trim);
-    if (extra==='quiver') for (let i=-1;i<=1;i++) m.rod(i*.101,.841,-.428,i*.161,1.162,-.463,.022,gold);
-    if (extra==='scuba') for (const d of sides) m.frustum(.131*d,.632,-.527,.117,.117,.617,gold,11);
-  }
+  if(extra==='scuba')tanks(m);
+  if(extra==='quiver')fletcherCase(m);
   villageDress(m,s,r);
   finishing(m,s);
   trimCoat(m,s);
@@ -189,7 +187,7 @@ function body(m,s,p) {
     }
     rigid(m,'town/'+s.id,b=>{
       outfit(b,s,guard);
-      if(!s.skin){trimmings(b,s);meetingDress(b,s);}
+      if(!s.skin){trimmings(b,s);meetingDress(b,s);luggage(b,s);}
       if(s.skin){
         b.lathe([[.771,.264,.239,s.cloth,0,.032],[.797,.252,.224,s.cloth,0,.026],
           [.814,.212,.189,shade(s.cloth,.78),0,.026],[.841,.182,.167,s.trim,0,.033],

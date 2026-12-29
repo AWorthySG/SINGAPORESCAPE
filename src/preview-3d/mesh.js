@@ -35,7 +35,7 @@ export class Mesh {
   }
   reset() {
     this.count = 0; this.level = 0; this.mat = identity; this.paint = undefined;
-    this.marked=false;this.material=0;this.swatches=null;this.site=null;this.fauna=false;
+    this.marked=false;this.material=0;this.swatches=null;this.site=null;this.fauna=false;this.tailored=false;
   }
   get litBuffer(){return paintedStream(this);}
   // A borrowed view for immediate append, including the material channel.
@@ -226,7 +226,7 @@ export class Mesh {
   sweep(rows,n=8,blend=false) {
     // Keep all joint stations, but use fewer sides on distant whiskers,
     // legs and horns. A fixed count keeps the gait's four poses aligned.
-    if(this.fauna&&this.coarse){
+    if((this.fauna||this.tailored)&&this.coarse){
       const thin=n<=8,far=this.coarse===2;
       if(thin&&rows.every(row=>row[3]<.022))n=Math.min(n,far?3:4);
       else n=Math.min(n,far?(thin?4:7):thin?5:9);
@@ -350,7 +350,7 @@ export class Mesh {
     if(!(rx>0&&ry>0&&rz>0))return;
     if(this.coarse){
       const size=Math.max(rx,ry,rz),small=size<.086;
-      if(this.fauna){
+      if(this.fauna||this.tailored&&small){
         const far=this.coarse===2;
         if(size<.023){
           n=Math.min(n,far?4:5);
@@ -399,7 +399,7 @@ export class Mesh {
     col=wash?.mid??col;
     const ramp=wash&&h>.083&&Math.max(b,t)>.055;
     const foot=ramp?wash.low:col,lip=ramp?wash.light:col;
-    if(this.fauna&&this.coarse){
+    if((this.fauna||this.tailored)&&this.coarse){
       const small=Math.max(b,t)<.035;
       n=Math.min(n,this.coarse===2?(small?3:6):small?4:8);
     }

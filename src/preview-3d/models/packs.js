@@ -128,7 +128,7 @@ export function rucksack(m,c,shade,edge) {
     const z=flat(Math.cos(a))*(.056+.035*b+.009*Math.cos(10*v+a));
     return [x,-.154+.347*v,.064+z];
   };
-  sheet(m,shell,26,9,(t,v)=>tint(c,.749+.279*v+.057*Math.cos(t*tau*9+v*3)));
+  sheet(m,shell,m.coarse?14:26,m.coarse?5:9,(t,v)=>tint(c,.749+.279*v+.057*Math.cos(t*tau*9+v*3)));
   for(const v of [0,1]){
     const edge=t=>shell(t,v);
     piping(m,edge,26,.015,shade);
@@ -139,13 +139,13 @@ export function rucksack(m,c,shade,edge) {
     return [x,.077+.035*(2*u-1)**2+.139*Math.sin(fold),
       .057+(.142-.021*(2*u-1)**4)*Math.cos(fold)];
   };
-  sheet(m,yoke,14,7,(u,v)=>tint(c,.977+.24*v));
+  sheet(m,yoke,m.coarse?8:14,m.coarse?4:7,(u,v)=>tint(c,.977+.24*v));
   piping(m,t=>yoke(t,0),15,.011,shade);
   piping(m,t=>yoke(t,.095),15,.004,edge);
   for(const d of sides){
     const tab=(u,v)=>[.092*d+.036*(u-.5),-.102+.302*v,
       .164+.046*Math.sin(2.9*v)*Math.sin(2.9*v)-.028*(2*v-1)**6];
-    sheet(m,tab,3,13,shade);
+    sheet(m,tab,m.coarse?1:3,m.coarse?6:13,shade);
     m.group(.092*d,.055,.213,0,()=>{
       m.block(0,0,0,.061,.067,.034,shade,.011);
       m.block(0,.004,.011,.052,.055,.023,edge,.006);

@@ -71,12 +71,6 @@ function fieldKit(m,siti) {
     m.ellipsoid(.279*d,.337,.29,.086,.058,.049,leaf,7,4);
   }
   bead(m,0,.752,.448,.067,leaf);
-  m.block(0,.642,-.491,.644,.683,.32,green,.069);
-  m.block(0,.742,-.61,.625,.342,.14,leaf,.047);
-  for(const d of sides){
-    m.block(.199*d,.644,-.696,.076,.22,.037,leather,.015);
-    m.block(.199*d,.631,-.716,.091,.043,.027,gold,.01);
-  }
   leaves(m,0,1.43,.37,.548);
 }
 
