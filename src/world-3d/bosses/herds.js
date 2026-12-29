@@ -44,7 +44,7 @@ function quartz(m,x,y,z,r,tilt){
 }
 function hide(m,p,s,chip){
   const {c,k}=p;
-  const w=s.deer?.283:s.bull?.339:.321;
+  const w=s.deer?.283:s.bull?.339:s.rock?.373:s.wheat?.294:.321;
   const h=s.deer?.257:s.bull?.331:.298;
   const coat=chip?shade(c,.821):c;
   const rib=contour(m,[
@@ -84,7 +84,7 @@ function hide(m,p,s,chip){
       m.lathe([[y-.134,0,0,mineral,z,0,x],[y-.068,.145,.129,mineral,z,0,x],
         [y+.064,.136,.122,j%2?slate:mineral,z-.018,0,x],
         [y+.133,.079,.082,0x74657a,z-.049,0,x-.011*i],[y+.143,0,0,slate,z-.046,0,x]],7);
-      if(!i)quartz(m,x,y+.133,z,1.206-.138*Math.abs(j),.28*Math.sin(3*j));
+      if(!i)quartz(m,x,y+.107,z,1.378-.212*j,.21*Math.sin(2*j));
       else if(!m.coarse)m.rod(x+.104*i,y-.112,z+.118,x+.148*i,y+.017,z+.031,.01,ice,5);
     }
   }
@@ -143,6 +143,15 @@ function tail(m,p,s,y){
     m.curve([[0,y+.14,-.349,.037,p.c],[-.108,y-.056,-.443,.029,acorn],[-.254,y-.074,-.515,.025,mahogany],
       [-.346,y+.024,-.541,.023,mahogany],[-.311+sweep,y+.104,-.467,.022,brass]],8);
     tuft(m,-.311+sweep,y+.104,-.467,.571,1,s.grass?acorn:mahogany,s.grass?amber:honey,.678);
+  }else if(s.rock){
+    const x=-.266+sweep;
+    m.sweep([[0,y+.069,-.386,.062,mineral],[-.084,y+.092,-.514,.051,slate],
+      [-.176,y+.141,-.527,.04,mineral],[x,y+.164,-.451,.026,ice]],7,true);
+    quartz(m,x,y+.141,-.458,.484,.383);
+  }else if(s.wheat){
+    m.curve([[0,y,-.386,.044,p.c],[-.047,y-.046,-.523,.026,mahogany],
+      [-.169,y+.052,-.626,.027,amber],[-.191+sweep,y+.147,-.614,.023,honey]],7);
+    earOfCorn(m,-.191+sweep,y+.147,-.614,.622,.633,-.589);
   }else if(s.deer)m.curve([[0,y+.007,-.394,.071,p.c],[0,y+.076,-.461,.061,cream],
     [.031+sweep*.317,y+.184,-.473,.001,p.c]],9);
   else m.curve([[0,y,-.395,.042,p.c],[-.049,y+.069,-.523,.036,p.c],
@@ -285,14 +294,27 @@ function nose(m,p,s,chip){
 function horns(m,p,s,chip){
   if(p.form?.lair&&s.king)return rainwoodTusks(m,chip);
   for(const d of sides){
-    const r=s.rock?ice:horn;
-    const broad=s.rock?.028:s.king?.049:s.wheat?.006:0;
+    const r=horn;
+    if(s.rock||s.wheat){
+      const iceFang=[[d*.131,-.098,.18,.081,mineral],[d*.203,-.154,.284,.086,0xd6ae85],
+        [d*.308,-.161,.383,.08,horn],[d*.379,-.096,.439,.062,cream],
+        [d*.409,.017,.434,.034,pearl],[d*.362,.153,.427,.002,cream]];
+      const small=[[d*.117,-.149,.189,.058,brass],[d*.174,-.182,.287,.064,honey],
+        [d*.253,-.147,.421,.052,cream],[d*.271,-.061,.471,.029,horn],
+        [d*.238,.022,.492,.002,cream]];
+      const row=s.rock?iceFang:small;
+      if(chip&&d>0)row.splice(2);
+      surface(m,finish.horn,()=>m.sweep(row,11,true));
+      if(chip&&d>0)m.ellipsoid(...row[1].slice(0,3),.076,.068,.047,0x946048,8,6);
+      continue;
+    }
+    const broad=s.king?.049:0;
     const reach=p.form?.lair?.099:0;
     const path=[[d*.121,-.146,.189,.062,brass],[d*.177,-.161,.28,.057,r],
       [d*(.208+broad),-.113,.362,.043,cream],[d*(.231+broad),-.026,.41,.036,r],
       [d*(.212+broad),.057,.434,.023,cream],[d*.178,.096+reach,.438,.002,horn]];
     if(chip&&d>0)path.splice(2);
-    surface(m,finish.horn,()=>m.curve(path,s.rock?8:13));
+    surface(m,finish.horn,()=>m.curve(path,13));
     if(chip&&d>0)m.ellipsoid(...path[1].slice(0,3),.064,.062,.04,0x905740,8,5);
     else if(p.form?.lair)m.sweep([[d*.126,-.134,.214,.039,brass],
       [d*.147,-.181,.354,.027,cream],[d*.161,-.155,.452,.001,horn]],7,true);
@@ -339,7 +361,7 @@ export function hoof(m,p) {
   const lean=p.drive*(s.bull?.174:.133)-.06*p.prep;
   const velocity=p.prep*.069+p.drive*.027;
   for(const d of sides)for(const k of sides){
-    const x=d*(s.deer?.158:.174);
+    const x=d*(s.deer?.158:s.rock?.221:s.wheat?.16:.174);
     const draw=chip=>hoofLeg(m,p,s,d,k,x,y,chip);
     if(s.deer&&k===1)joint(m,p,1,x,.119,.303,.098,draw);
     else if(s.bull&&k===-1)joint(m,p,2,x,.119,-.228,.109,draw);
@@ -352,8 +374,8 @@ export function hoof(m,p) {
   joint(m,p,0,.202,y+.149,-.089,.191,chip=>{
     m.group(0,y,lean*.49,0,()=>sculpture(m,p.key+'/body/'+p.c+'/'+chip,q=>hide(q,p,s,chip)),1,.063*velocity);
   });
-  const high=y+(s.deer?.261:s.bull?.154:.122)-velocity;
-  const front=(s.deer?.274:s.boar?.283:.249)+lean;
+  const high=y+(s.deer?.261:s.bull?.154:s.rock?.074:s.wheat?.19:.122)-velocity;
+  const front=(s.deer?.274:s.rock?.384:s.wheat?.293:s.boar?.283:.249)+lean;
   m.curve([[0,y-.067,.038,.189,p.c],[0,y+.113,.159,.191,p.c],[0,high,front,.19,p.c]],11);
   if(p.form?.lair&&s.grass)for(const d of sides){
     for(let i=0;i<4;i++){
@@ -366,6 +388,19 @@ export function hoof(m,p) {
   m.group(0,high,front,.088*rhythm-.091*p.drive,()=>{
     sculpture(m,p.key+'/face/'+p.c,q=>cheeks(q,p,s));
     const target=chip=>nose(m,p,s,chip);
+    if(s.rock&&!p.arm)for(const d of sides) {
+      // Faceted forehead plates overlap the cheek on a low charge.
+      for(let i=0;i<3;i++){
+        const x=d*(.064+.066*i);
+        m.group(x,.164-.031*i,.133-.037*i,.312*d,()=>{
+          m.lathe([[-.042,.072,.104,mineral],[.029,.093,.154,slate],
+            [.083,.081,.122,0x394667],[.187,.037,.071,mineral,-.053],
+            [.234,0,0,0x779caa,-.116]],6);
+          m.sweep([[0,.032,.152,.009,ice],[0,.107,.081,.013,0x44c8fd],
+            [0,.167,.022,.002,cream]],5);
+        },1,-.626,-.27*d*i);
+      }
+    }
     if(s.boar&&!s.wheat)joint(m,p,2,0,-.051,.35,.131,target);
     else if(s.grass)joint(m,p,1,0,-.104,.341,.134,target);
     else target(false);

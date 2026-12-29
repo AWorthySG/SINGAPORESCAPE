@@ -62,6 +62,21 @@ function vanes(m,s,d){
 export function newMane(m,p,s){
   if(p.form?.lair||p.arm)return;
   if(s.sultan&&p.spent)return;
+  if(s.ash){
+    // Wisps of ash frame the shoulders and taper away behind the
+    // rounded ears. Short cheek tufts move with the skull.
+    sculpture(m,'ash/ruff',q=>{
+      for(const d of sides)for(let j=0;j<9;j++){
+        const a=.12+.371*j,z=-.131-.022*Math.sin(2*a);
+        const x=d*Math.sin(a),h=Math.cos(a);
+        const r=.398+.039*(j%2)+.034*Math.sin(2.32*a);
+        vaneTip(q,[x*.129,h*.117,-.019],[x*.282,h*.289,z+.082],
+          [r*x+d*.022,r*h+.053,z-.152],[.119*h,-.127*x,.059],j%2?0xb977db:0x9454ab,0x582266);
+        vaneTip(q,[x*.147,h*.116,.052],[x*.261,h*.233,.076],
+          [x*.349,h*.361+.038,z],[.082*h,-.083*x,.012],j%2?0xe7bbf4:0x9954be,0x713884);
+      }
+    });
+  }
   if(s.royal&&!s.clock||s.matron||s.jackal||s.sultan)sculpture(m,'tresses/'+p.key,q=>{
     for(const d of sides)vanes(q,s,d);
   });
