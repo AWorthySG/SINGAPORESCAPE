@@ -1,3 +1,4 @@
+import {embers,talisman,sideburns} from '../forms/bajang.js';
 import {mane,clouds} from '../forms/felids.js';
 import {bearing,catTail} from './felines.js';
 import {guardHair} from '../forms/coat.js';
@@ -52,17 +53,7 @@ function tail(m,p,y,c,trim,ink,fox){
       }
       return;
     }
-    if(p.key==='bajang_fox'){
-      const high=0xbc63d7,soot=0x371f55;
-      m.curve([[0,y,-.423,.069,c],[.162,y+.038,-.517,.108,soot],
-        [.262,y+.187,-.571,.118,soot],[.196,y+.314,-.538,.108,c],
-        [.193+sway,y+.438,-.507,.082,high],[.279+sway,y+.479,-.524,.048,high],
-        [.342+sway,y+.514,-.552,.024,high],[.356+sway,y+.571,-.58,.001,trim]],11);
-      for(const d of sides)m.curve([[.181,y+.144,-.538,.053,soot],
-        [.231+.097*d,y+.16,-.587,.071,c],[.18+.174*d,y+.315,-.539,.047,high],
-        [.16+.102*d+sway,y+.39,-.527,.004,trim]],8);
-      return;
-    }
+    if(p.key==='bajang_fox')return embers(m,p,y);
     const brush=d=>{
       const x=(.345+.051*p.hit)*d+sway;
       const h=y+.471+.043*Math.sin(3.6*p.t+d);
@@ -158,8 +149,10 @@ export function prowler(m,p){
     });
   }
   insignia(m,p,skin,chest);
+  if(key==='bajang_fox')talisman(m,p,chest);
   m.group(.016*step,h,reach,pose.turn+.086*Math.sin(p.t*2.24),()=>{
     mane(m,p,c,trim,ink);
     predatorFace(m,p,c,trim,ink,{fox,spots,stripes});
+    if(key==='bajang_fox')sideburns(m,p);
   },pose.skull*(young?1.139:fox?.923:long?1.019:.993),pose.pitch+.112*hit-.041,.047*step);
 }

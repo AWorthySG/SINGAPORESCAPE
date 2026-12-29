@@ -13,7 +13,7 @@ import { eye, smile, cheek, pearl, dark, gold, sides, shade } from './shapes.js'
 import { badge, bead } from '../../preview-3d/models/figure.js';
 import { rosette, blossom, leaf } from '../field/details.js';
 import { prowler } from './forest.js';
-import { chitin } from './insects.js';
+import {pelesit} from '../forms/bottles.js';
 const hair=0x3b2446, ice=0x6de8f8,bronze=0xd78b26;
 
 const flameTone={
@@ -282,27 +282,11 @@ export function spectre(m,p) {
 }
 
 export function imp(m,p) {
-  const {key,t,hit}=p;
+  const {key}=p;
   if(key==='rift_toyol')return riftThief(m,p);
-  if (key==='pelesit') {
-    chitin(m,p);
-    m.group(0,.381,-.048,0,()=>{
-      m.frustum(0,.103,0,.126,.128,.219,0x39caca,8);
-      m.frustum(0,.229,0,.127,.066,.055,ice,8);
-      m.frustum(0,.284,0,.061,.079,.072,bronze,8);
-    },1,-.311);
-  } else if (key==='bajang') {
-    prowler(m,{...p,key:'bajang_fox',c:0x764071,k:0x9d5baf});
-    flame(m,0x4f315a,-.352,.418,-.318,-1,.062*Math.cos(t*4));
-    for(let i=-3;i<=3;i++){
-      const a=i*.417;
-      bead(m,.177*Math.sin(a),.362+.059*(1-Math.cos(a)),.219+.174*Math.cos(a),.041,0xd33045);
-    }
-    m.group(0,.29,.402,.172,()=>{
-      m.frustum(0,0,0,.059,.031,.092,gold,10);
-      bead(m,0,-.046,0,.024,0xe09b24);
-    });
-  }else if(key==='polong')polong(m,p);
+  if(key==='pelesit')return pelesit(m,p);
+  if(key==='bajang')return prowler(m,{...p,key:'bajang_fox',c:0x764071,k:0x9d5baf});
+  if(key==='polong')polong(m,p);
   else if(key==='jembalang')jembalang(m,p);
   else jenglot(m,p);
 }

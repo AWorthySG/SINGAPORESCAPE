@@ -7,7 +7,7 @@ import {vane,vaneTip} from './vanes.js';
 import {streamer} from './vapours.js';
 import { eye, cheek, smile, shade, dark, gold, pearl, sides } from './shapes.js';
 import { bead } from '../../preview-3d/models/figure.js';
-import { leaf, rosette } from '../field/details.js';
+import { rosette } from '../field/details.js';
 import { groveMammal } from './forest.js';
 import { frog } from './river.js';
 
