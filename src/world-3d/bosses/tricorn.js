@@ -6,6 +6,7 @@ import {surface,finish} from '../../preview-3d/surfaces.js';
 import {scroll} from './brush.js';
 import {joint,shade,badge,bead,gem,loop,flame,gold,cream,red,brass,slate,pink,ice,teal,sides,gleam} from './forms.js';
 import {coronet,gaze,blush,ink,frown,tuft,snow,sculpture,tau} from './finish.js';
+import {mane,rushHat} from './warbands.js';
 import {plume} from './flight.js';
 const night=0x2d2456,shadeGold=0x984329;
 
@@ -187,7 +188,9 @@ export function captain(m,p,s) {
     m.lathe([[-.206,0,0,ink,.083],[-.159,.157,.093,ink,.085],
       [.012,.218,.177,0x190f2a,.037],[.16,.163,.133,ink,.021],[.211,0,0,ink]],14,true,true);
   }else sculpture(m,'captain/'+p.key+'/'+c,q=>face(q,p,s));
-  const cover=chip=>sculpture(m,'cap/'+p.key+'/'+c+'/'+chip,q=>headgear(q,p,s,chip));
+  if(p.form?.lair)mane(m,p,s);
+  const cover=chip=>p.form?.lair&&s.band?sculpture(m,'bedok/rain',rushHat):
+    sculpture(m,'cap/'+p.key+'/'+c+'/'+chip,q=>headgear(q,p,s,chip));
   if(s.goblin||s.war||s.black)joint(m,p,s.goblin?0:2,0,.151,.168,.173,cover);
   else cover(false);
   if(s.goblin)return;

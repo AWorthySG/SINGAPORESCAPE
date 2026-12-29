@@ -1,3 +1,4 @@
+import {harness} from './warbands.js';
 import {costume,pennant} from './tailoring.js';
 import {lionPaw} from './lionpaw.js';
 import {contour} from '../creatures/contour.js';
@@ -72,7 +73,8 @@ function crew(m,p) {
   if(!s.reef&&!s.black)for(const d of sides)boots(m,p,s,d,y);
   m.group(0,y,.101*drive-.026*prep,.216*drive-.171*prep,()=>{
     costume(m,p,s);
-    if(s.goblin&&!p.arm)pennant(m,p);
+    if(p.form?.lair)harness(m,p,s);
+    else if(s.goblin&&!p.arm)pennant(m,p);
     if(!p.arm)for(const d of sides){
       if(s.navy||s.black)for(let i=0;i<3;i++){
         const tint=s.black?0x502276:s.reef?0x128886:0x23677d;
