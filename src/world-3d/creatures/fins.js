@@ -1,10 +1,11 @@
+import {streamer} from '../forms/koi.js';
 import {sides,shade,pearl} from './shapes.js';
 import {tailFin} from './foils.js';
 import {vane,vaneTip} from './vanes.js';
 
 // The tail hinge follows the last body ring. A dolphin or dugong lifts
 // both lobes together. The fish flex the peduncle from side to side.
-export function tail(m,p,spec,tx,ty,s){
+export function tail(m,p,spec,tx,ty,s,mode=0){
   const [,,,,base,span,fork,back,,,trim]=spec,c=spec[9];
   const {stock=p.key,fan=1,reach=1,rays=3}=p.form||{};
   const koi=stock.endsWith('koi'),dugong=stock==='dugong';
@@ -37,16 +38,13 @@ export function tail(m,p,spec,tx,ty,s){
         m.sweep([[...fin(.034,.458,.005),.009,c],[...fin(.478,.095+.79*u,.006),.006,trim],
           [...fin(.889,.083+.848*u,.004),.001,trim]],4,true);
       }
-      if(koi){
-        const [x,y,z]=fin(.93,.74);
-        vaneTip(m,[x,y,z],[x+.051*s,y+.069*d,z-.119],[x+.116*s,y+.031*d,z-.208*reach],
-          [0,.054,.023],trim,c,[1,0,0]);
-      }
+      if(koi)streamer(m,p,d,fin(.38,.676),mode);
     }
   });
 }
 
 export function dorsal(m,p,body,spec,s){
+  const mode=(p.form?.stage==='elder'?1:p.form?.stage==='ancient'?2:0)+(p.form?.habitat?3:0);
   const {stock=p.key,fan=1,reach=1,rays=3}=p.form||{},c=spec[9],edge=spec[7],trim=spec[10];
   const [fore,aft,h,trail,lobes]={
     mudskipper:[.178,-.361,.132,.012,2],toman_snakehead:[.167,-.44,.063,.029,1],
@@ -54,7 +52,7 @@ export function dorsal(m,p,body,spec,s){
     todak:[.189,-.394,.305,.142,1],cloud_koi:[.151,-.404,.108,.083,2],
     sunstripe_halfbeak:[-.184,-.367,.116,.087,1],harbour_scat:[.196,-.368,.087,.041,1],
     pandan_gourami:[.157,-.361,.092,.079,1],coral_bannerfish:[.19,-.341,.154,.262,1],
-    shipwake_trevally:[.156,-.309,.129,.138,1],shard_lancer:[.209,-.381,.264,.181,3],
+    shipwake_trevally:[.147,-.387,.117,.081,1],shard_lancer:[.209,-.381,.264,.181,3],
     solstice_koi:[.147,-.364,.168,.132,2],
   }[stock]||[.17,-.369,.132,.139,1];
   const banner=stock==='coral_bannerfish',scat=stock==='harbour_scat',sail=stock==='todak';
@@ -63,10 +61,14 @@ export function dorsal(m,p,body,spec,s){
   for(let i=0;i<=n;i++){
     const u=i/n,z=fore*(1-u)+aft*u;
     const anchor=body(z,0,-.015).slice(0,3);
-    const l=Math.sin(Math.PI*u)**.68*(lobes>1?.452+.659*Math.abs(Math.sin(u*Math.PI*lobes)):1);
-    const area=l*(sail?1.21-.487*u:1.48-1.095*u);
-    const top=h*Math.max(.033,area)*(i%2||!scat?1:.623)*(.692+.308*fan);
-    rows.push([anchor,[anchor[0]+s*.021,anchor[1]+top,z-trail*(.06+.944*l)*reach]]);
+    const number=lobes+[0,1,0,0,1,2][mode];
+    const shape=[1,1.182,.852+u,.618+1.562*u,1.397,1.607][mode];
+    const l=Math.sin(Math.PI*u)**.68*(number>1?.452+.659*Math.abs(Math.sin(u*Math.PI*number)):1);
+    const trevally=stock==='shipwake_trevally',low=stock==='toman_snakehead';
+    const area=trevally?(u<.378?.016+1.981*Math.sin(u*Math.PI*2.645)**.6:.381*l):
+      l*(sail?1.21-.487*u:low?.847+.66*u:1.48-1.095*u);
+    const top=h*shape*Math.max(.033,area)*(i%2||!scat?1:.623)*(.692+.308*fan);
+    rows.push([anchor,[anchor[0]+s*.021,anchor[1]+top,z-(trail+mode*.011)*(.06+.944*l)*reach]]);
   }
   const at=vane(m,rows,c,edge,{axis:[1,0,0],camber:.01,vein:shade(c,1.331)});
   for(let j=1;j<n;j+=m.coarse?3:1){
