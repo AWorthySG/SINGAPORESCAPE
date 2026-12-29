@@ -1,4 +1,5 @@
 import {telson,feelers,snapper} from '../forms/tidepool.js';
+import {dredge} from '../forms/dredgers.js';
 import {prongs,spurs,shield} from '../forms/scuttle.js';
 import {rigid} from '../../preview-3d/models/figure.js';
 import {contour,rosette} from './contour.js';
@@ -58,32 +59,25 @@ export function horseshoe(m,p) {
     telson(m,p,shield,c,b);
   },1,hit*.266);
 }
-function bucket(m,p,c) {
+function steamGrab(m,p,c) {
   const bend=.135*Math.sin(p.t*4);
-  const brass=p.key==='brassclaw';
   const a=[.216,.564,.02];
-  const b=brass?[.136,1.147-.32*p.hit,-.093]:[.409,.981-.317*p.hit,.088];
-  const d=brass?[.463,.782+bend-.229*p.hit,.213+.513*p.hit]:[.663,.673+bend-.239*p.hit,.225+.47*p.hit];
+  const b=[.136,1.147-.32*p.hit,-.093];
+  const d=[.463,.782+bend-.229*p.hit,.213+.513*p.hit];
   for (const [u,v] of [[a,b],[b,d]]) {
     m.rod(...u,...v,.07,0x3d4151,6);
     m.rod(u[0],u[1],u[2]+.04,v[0],v[1],v[2]+.04,.055,c,6);
     m.ellipsoid(...v,.074,.074,.086,0x4c4b53,7,4);
   }
   m.group(...d,0,()=>{
-    if(brass){
-      // Counter-rotating brass jaws are the actual contact point.
-      m.frustum(0,-.012,0,.105,.06,.097,0x433538,10);
-      for(const side of sides){
-        m.group(.042*side,-.024,0,0,()=>{
-          m.curve([[0,0,0,.039,gold],[side*.063,-.081,.026,.044,c],
-            [side*.062,-.159,.046,.029,gold],[-.017*side,-.229,.054,.001,pearl]],8);
-        },1,0,side*(.297-.437*p.hit));
-      }
-      return;
+    // Counter-rotating brass jaws are the actual contact point.
+    m.frustum(0,-.012,0,.105,.06,.097,0x433538,10);
+    for(const side of sides){
+      m.group(.042*side,-.024,0,0,()=>{
+        m.curve([[0,0,0,.039,gold],[side*.063,-.081,.026,.044,c],
+          [side*.062,-.159,.046,.029,gold],[-.017*side,-.229,.054,.001,pearl]],8);
+      },1,0,side*(.297-.437*p.hit));
     }
-    m.block(0,-.105,0,.21,.197,.182,0x4a4e61,.046);
-    m.box(0,-.046,0,.227,.041,.199,gold);
-    for (let i=-1;i<=1;i++) m.box(i*.071,-.189,.087,.043,.125,.044,0x8f95a0);
   },1,p.hit*-.494);
 }
 export function shellback(m,p) {
@@ -173,8 +167,9 @@ export function shellback(m,p) {
       m.ellipsoid(0,-.05,.392,.142,.117,.118,0x823b21,8,5);
       m.frustum(0,.024,.392,.102,.139,.052,pearl,9);
     }
+    if(key==='excavator_crab')dredge(m,p,c);
   },1,.231*hit);
-  if (tank) bucket(m,p,c);
+  if (key==='brassclaw') steamGrab(m,p,c);
 }
 
 export function shrimp(m,p) {
