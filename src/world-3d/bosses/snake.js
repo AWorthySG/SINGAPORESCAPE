@@ -1,3 +1,4 @@
+import {den,waterGarden,outcrop} from './grotto.js';
 import {throat} from './belly.js';
 import {skull,lowerJaw} from '../creatures/saurian.js';
 import {vaneTip} from '../creatures/vanes.js';
@@ -73,7 +74,9 @@ function crest(m,p,s,hurt){
       }
     },1,-.49,.7854);
   }else if(s.rock) {
-    rosette(m,0,.159,.019,.143,0xa9be37,7,.143);
+    if(p.form?.lair){
+      if(!hurt)m.group(0,.026,0,0,()=>outcrop(m),1.27);
+    }else rosette(m,0,.159,.019,.143,0xa9be37,7,.143);
   }else if(s.chilli){
     for(const d of sides){
       leaf(m,d*.192,.107,-.064,d*.47+2.974,.263,0x65972a,.162);
@@ -108,7 +111,7 @@ function head(m,p,s){
       vaneTip(m,[d*.062,.086,.053],[d*.125,.087,.034],
         [d*.203,.097,-.081],[d*.024,.021,.024],shade(base,.831),edge);
     }
-    if(p.form?.lair){
+    if(p.form?.lair&&!(s.rock||s.lotus||s.krait||s.moon)){
       for(let i=0;i<3;i++){
         const y=.081-.047*i;
         vaneTip(m,[d*.071,y,.006],[d*.156,y+.032,-.087],
@@ -163,6 +166,7 @@ function neck(m,p,s,index){
     }
   }
   throat(m,rows,s.belly);
+  if(p.form?.lair&&s.lotus&&!p.arm)waterGarden(m,p,rows);
   const yaw=.076*phase-.207*bite+index*.211;
   const scale=s.wire?1.244:s.hydra?1.392:s.rock?1.296:s.krait?1.513:s.lotus?1.431:1.381;
   const id=p.form?.id??p.key;
@@ -186,7 +190,8 @@ export function serpent(m,p){
   const s=species[p.key];
   nest(m,p,s);
   if(s.hydra)for(const d of sides)neck(m,p,s,d);
-  if(s.moon){
+  if(p.form?.lair)den(m,p,s);
+  else if(s.moon){
     m.group(0,.748,-.287,0,()=>{
       loop(m,0,0,0,.465,.478,.018,0xd591a9,28);
       loop(m,.007,.011,.021,.427,.439,.011,gleam,28);

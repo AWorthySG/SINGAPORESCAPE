@@ -72,7 +72,8 @@ function hand(m,p,s,d,tip){
   const {c,step,drive,prep}=p;
   const lead=d<0;
   const reach=lead?drive:drive*.312;
-  const rest=s.eternal?(lead?[-.214,.363,.224]:[.124,.509,.301]):
+  const rest=s.eternal&&p.form?.lair?(lead?[-.279,.544,.314]:[.294,.58,.259]):
+    s.eternal?(lead?[-.214,.363,.224]:[.124,.509,.301]):
     s.dawn?(lead?[-.099,.414,.274]:[.317,.472,.304]):
     s.censer?[d*.173,.271,.363]:s.song?[d*.306,.367,.24]:
     s.mist?[d*.208,.424,.209]:s.zenith?[d*.23,.314,.263]:[d*.259,.411,.237];
@@ -192,7 +193,7 @@ export function coils(m,p,s,head) {
     if(chip)return;
     if(s.eternal||s.dawn||s.night){
       const [x,y,z]=tail;
-      const d=s.eternal?-1:1,n=s.night?2:3;
+      const d=s.eternal&&!p.form?.lair?-1:1,n=s.night?2:3;
       for(let j=-n;j<=n;j++){
         const u=j/n,h=Math.sin(u*1.266)*.113;
         const v=(.189-.045*u*u)*(s.night?.833:1);
@@ -216,5 +217,8 @@ export function coils(m,p,s,head) {
     const spot=s.night?[0,.396,.412]:s.censer?[0,.139,.526]:s.song?[0,.302,.421]:[s.dawn?.168:0,.555,.396+.137*drive];
     joint(m,p,2,...spot,.129,chip=>wish(m,p,s,chip));
   }
-  for(const d of sides)hand(m,p,s,d,path.at(d<0?-near:-far));
+  for(const d of sides){
+    const left=s.eternal&&p.form?.lair?d>0:d<0;
+    hand(m,p,s,d,path.at(left?-near:-far));
+  }
 }
