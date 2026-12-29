@@ -8,8 +8,8 @@ import {ruff} from './detail.js';
 // The patagium spans the wrist, ankle, flank and tail. Its leading edge
 // follows the wrist, and its trailing edge bellies under the glider.
 export function glideWeb(m,p,d,arm,ankle,h,c){
-  const rain=p.key==='rainveil_colugo',red=p.key==='lychee_glider',nut=p.key==='my_nutmeg_glider';
-  const rim=shade(c,1.359),belly=red?0xffc0b3:rain?0xf7ac6a:nut?0xfad59b:0xeab776;
+  const red=p.key==='lychee_glider',nut=p.key==='my_nutmeg_glider';
+  const rim=shade(c,1.359),belly=red?0xffc0b3:nut?0xfad59b:0xeab776;
   const edge=v=>{
     const f=Math.sin(Math.PI*v);
     return arm.map((x,j)=>x+(ankle[j]-x)*v+f*(j===0?(red?.019:.052)*d:j===1?-.061:-.082));
@@ -30,10 +30,6 @@ export function glideWeb(m,p,d,arm,ankle,h,c){
       const v=j*.189;
       piping(m,u=>at(.261+.722*u,v+.124*Math.sin(Math.PI*u)),n,
         u=>.002+.005*Math.sin(u*Math.PI),shade(belly,.736),4);
-    }
-    if(rain)for(let i=0;i<7;i++){
-      const [x,y,z]=at(i%2?.642:.871,.13+i*.111);
-      m.ellipsoid(x,y,z,.019,.014,.022,pearl,6,4);
     }
     const [x,y,z]=ankle;
     vaneTip(m,[x,y,z],[.156*d,h-.122,-.348],[0,h-.078,-.457],[.029,.026,.074],rim,c,[0,1,0]);

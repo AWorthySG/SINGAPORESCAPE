@@ -1,5 +1,6 @@
 import {hareEar,harePose,forepaw,joyfulEye} from './hares.js';
 import {winterCoat} from '../forms/coat.js';
+import {rainveil} from './rainveil.js';
 import {tufts,whiskerPad,glideWeb} from './canopy.js';
 import {vaneTip} from './vanes.js';
 import {contour,plate,rosette} from './contour.js';
@@ -161,12 +162,13 @@ export function burrower(m,p) {
 
 export function groveMammal(m,p) {
   const {key,t,step,hit}=p;
+  if(key==='rainveil_colugo')return rainveil(m,p);
   if(key==='binturong')return thicket(m,p,false);
   const glide=/colugo|glider/.test(key),bear=key==='sun_bear';
   const hare=/hare|bunny|cottontail|rabbit/.test(key),loris=key==='slow_loris';
   const tail=!bear&&!hare&&!loris&&!glide;
-  const c=p.art==='wildform_rainveil_colugo'?0xb98162:key==='dawn_mochi_hare'?0xff9abb:bear?0x483134:key==='plantain_squirrel'?0xc77632:key==='nutmeg_treeshrew'?0xad5026:
-    key==='lychee_glider'?0xec7475:key==='colugo'?0xb47043:key==='rainveil_colugo'?0xc36535:loris?0xb06e39:key==='jade_hare'?0xfff4ec:p.c;
+  const c=key==='dawn_mochi_hare'?0xff9abb:bear?0x483134:key==='plantain_squirrel'?0xc77632:key==='nutmeg_treeshrew'?0xad5026:
+    key==='lychee_glider'?0xec7475:key==='colugo'?0xb47043:loris?0xb06e39:key==='jade_hare'?0xfff4ec:p.c;
   const shrew=key==='nutmeg_treeshrew',squirrel=key==='plantain_squirrel';
   const old=p.form?.stage==='elder'||p.form?.stage==='ancient';
   const russet=p.form?.habitat==='russet',pearlCoat=p.form?.habitat==='pale';
