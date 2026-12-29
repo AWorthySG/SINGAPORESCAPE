@@ -1,3 +1,4 @@
+import {hoist,mudSapling,seaGate} from './keep.js';
 import {loop,bead} from '../../preview-3d/models/figure.js';
 import {vane,vaneTip} from '../creatures/vanes.js';
 import {sides,dark,pearl,gold} from '../creatures/shapes.js';
@@ -55,7 +56,7 @@ function tideFort(m,p,d,c,trim){
     return;
   }
   if(habitat==='dusky'){coral(m,d,0xe17952);return;}
-  const x=.352*d,h=habitat?.467:stage==='elder'?.632:.7;
+  const x=(stage==='ancient'&&!habitat?.448:.352)*d,h=habitat?.467:stage==='elder'?.632:.579;
   watch(m,x,h,-.063,c,trim);
   if(habitat){
     // White coral turrets on a low, wide sandbar.
@@ -68,8 +69,8 @@ function tideFort(m,p,d,c,trim){
   }else if(stage==='elder'){
     pennant(m,d,h,x,-.063,p.t*5+d*.987);
   }else{
-    m.frustum(x,h+.143,-.063,.139,.011,.324,brick,10);
-    bead(m,x,h+.318,-.063,.024,gold);
+    m.frustum(x,h+.096,-.063,.139,.021,.192,brick,10);
+    bead(m,x,h+.207,-.063,.024,gold);
   }
 }
 function exhaust(m,d,c,high){
@@ -139,6 +140,9 @@ function rebar(m,p,d,c){
 export function superstructure(m,p,c,detail){
   const {habitat,stage}=p.form||{};
   if(!habitat&&!stage)return;
+  if(!habitat&&stage==='ancient'&&p.key==='rebar_golem')hoist(m,p);
+  if(!habitat&&stage==='ancient'&&p.key==='sandcastle_golem')seaGate(m,p,c,detail);
+  if(habitat&&stage==='elder'&&p.key==='mud_golem')mudSapling(m,p);
   for(const d of sides){
     if(p.key==='sandcastle_golem')tideFort(m,p,d,c,detail);
     if(p.key==='rebar_golem')rebar(m,p,d,c);
