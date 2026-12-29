@@ -1,3 +1,4 @@
+import {pouring,bank,lava,noodles} from '../forms/ooze.js';
 import {cairn} from '../forms/pebbles.js';
 import {works,hammer} from './earthworks.js';
 import {syrup} from '../forms/sprouts.js';
@@ -232,41 +233,42 @@ export function morsel(m,p) {
   const soot=p.key==='slag_slime',mud=p.key==='lumpur_slime';
   const c=mud?0x985f3c:soot?0xd34a19:0xe67923;
   const edge=slime(m,{...p,c,k:shade(c,1.373)});
-  const y=.534+.03*Math.sin(p.t*5)+.125*Math.abs(p.step)-.12*p.hit;
+  const {body,mode,lean}=pouring(p);
+  const y=body-.056;
   syrup(m,p,y,edge);
   if(mud) {
     m.curve([[.013,y-.076,-.017,.036,wood],[.079,y+.151,0,.028,wood],[.043,y+.237,-.016,.016,wood]],6);
     for(const d of sides)m.group(.074,y+.126,0,d*1.359,()=>blade(m,.247,.094,.317,green,.016*d,true),1,-.414*d-.418);
-    m.group(-.204,y+.058,.063,-.431,()=>{
-      m.curve([[.079,-.116,0,.031,0xba4221],[0,0,0,.029,red],[-.023,.074,.022,.063,0xf85417],
-        [.004,.141,.024,.04,0xd33915],[.067,.164,.021,.006,0xee5716]],8);
-      m.curve([[0,.058,.031,.042,red],[.06,.088,.029,.035,0xff8527],[.084,.133,.034,.004,red]],7);
-    },1,0,.421);
+    bank(m,p,edge,y,mode);
     for(let j=0;j<6;j++){
       const a=1.078*j+.737;
       crag(m,...edge(a,.087,-.022),.081,.062,.054,j%2?0xf7c566:0xd18c41,.261*j);
     }
   }else if(soot){
+    lava(m,p,edge,y,mode);
     for(let j=0;j<8;j++){
       const a=2.397*j+.636,v=j%2;
+      if(Math.cos(a)>.802&&!v)continue;
       crag(m,...edge(a,v?y-.093:.113,-.043),.116,.102,.098,j%2?0x45333f:0x46424e,.417*j);
     }
-    m.group(-.093,y+.023,-.031,0,()=>{
+    m.group(lean-.067,y+.023,-.031,0,()=>{
       m.lathe([[-.084,.116,.106,steel],[.027,.111,.11,0x544147],[.122,.116,.116,brass],
         [.149,.125,.125,0x634544],[.164,.088,.088,0x472f34],[.086,.082,.082,0xfe9e26],[.064,0,0]],12);
       m.curve([[0,.083,0,.066,0xf98719],[.016,.159,-.039,.051,0xffb327],
         [-.062+.023*Math.sin(p.t*5),.251,-.028,.003,0xff5831]],7);
     },1,-.107,.389);
-    m.group(.239,.108,.339,.731,()=>{
+    m.group(...edge(.731,.106,-.039),.731,()=>{
       m.lathe([[-.073,.104,.104,0x34243c],[.029,.116,.116,steel],[.051,.127,.127,brass],
         [.071,.104,.103,steel],[.076,.069,.069,0x352937],[.022,.064,.064,dark],[0,0,0]],10);
     },1,Math.PI/2);
   }else{
+    noodles(m,p,edge,y,mode);
     for(let j=0;j<3;j++){
       const line=[];
       for(let i=0;i<=18;i++){
         const a=2*Math.PI*i/18+.106*j;
-        line.push([...edge(a,.077+.034*j+.017*Math.sin(5*a+j*.59),.012),.019,j%2?0xffc047:0xffdd88]);
+        const level=Math.min(body*.211,.157);
+        line.push([...edge(a,level*(.421+.252*j+.106*Math.sin(5*a+j*.59)),.012),.019,j%2?0xffc047:0xffdd88]);
       }
       m.curve(line,6);
     }

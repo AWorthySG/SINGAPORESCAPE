@@ -1,3 +1,4 @@
+import {pouring} from '../forms/ooze.js';
 import {pelagic,hide,snap} from '../forms/pelagic.js';
 import {sculpture} from '../bosses/finish.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
@@ -12,21 +13,21 @@ export {crab,bug} from './pinchers.js';
 export {serpent,reptile} from './scales.js';
 
 export function slime(m,p) {
-  const {t,hit,step,key}=p;
-  const c=p.c;
-  const body=.59+.03*Math.sin(t*5)+.125*Math.abs(step)-.12*hit;
-  const r=.456-.539*(body-.59);
-  if(key==='swamp_slime')return dewdrop(m,p,body,r);
+  const {key,c}=p;
+  const form=pouring(p);
+  const {body,r,ridge,n,lean}=form;
+  if(key==='swamp_slime')return dewdrop(m,p,form);
   const mud=key==='lumpur_slime',hot=key==='slag_slime';
   const molten=hot?0xffb526:mud?0x93552e:0xffc04c;
-  const top=mud?.85:hot?.89:1,ang=hot?.191:mud?.234:.336;
+  const top=mud?.85:hot?.89:.907,ang=hot?.191:mud?.234:.336;
+  const neck=(mud?.402:hot?.391:.514)+ridge;
   const edge=puddle(m,p,[[.01,0,0,shade(c,.394)],[.021,r*.911,r*.949,shade(c,.712)],
-    [body*.095,r*1.053,r,molten],[body*ang,r*.972,r*.963,c],
-    [body*.482,r*.904,r*.898,c],[body*.592,r*.819,r*.817,shade(c,1.064)],
-    [body*.709,r*(hot?.777:.71),r*.701,c,-.012],
-    [body*top,r*(mud?.539:.476),r*.476,shade(c,.859),-.019,0,hot?-.065:.003],
-    [body+.018,.129,.116,shade(c,1.128),-.031,0,hot?-.091:.016],
-    [body+.026,0,0,molten,-.048,0,hot?-.109:.047]],hot?5:mud?8:6);
+    [body*.095,r*1.053,r,molten],[body*ang,r*(mud?.877:hot?.967:1.014),r*.963,c],
+    [body*.482,r*(mud?.782:.929),r*.898,c],[body*.592,r*(hot?.754:.838),r*.817,shade(c,1.064),-.008,0,lean*.274],
+    [body*.709,r*(hot?.669:mud?.593:.719),r*.701,c,-.012,0,lean*.422],
+    [body*top,r*neck,r*.476,shade(c,.859),-.019,0,lean*.888],
+    [body+.018,.129,.116,shade(c,1.128),-.031,0,lean],
+    [body+.026,0,0,molten,-.048,0,lean*1.1]],n);
   surface(m,finish.matte,()=>{
     for(const d of sides){
       const a=d*.389;
