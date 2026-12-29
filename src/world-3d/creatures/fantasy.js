@@ -1,3 +1,4 @@
+import {trapPlan,guardLeaves,cilia} from '../forms/traps.js';
 import {gardens} from '../forms/sprouts.js';
 import {ghostLight,remnants} from '../forms/haunts.js';
 import {blade} from './foliage.js';
@@ -69,7 +70,7 @@ export function ghost(m,p){
 
 // Each jaw is a half pod on a rear hinge. The teeth grow from the flat
 // lip, travel with that hinge and interleave when the trap snaps shut.
-function jaw(m,upper){
+function jaw(m,upper,plan){
   const c=upper?0x6b9d25:0xbacc40;
   m.group(0,0,.205,0,()=>{
     m.lathe([[0,.271,.291,0x7d2248],[.019,.294,.319,0xee6048],[.047,.286,.31,0xeecf47],
@@ -82,11 +83,12 @@ function jaw(m,upper){
         [.09*Math.sin(a),.206,.132*Math.cos(a)-.091,.003,c]],5);
     }
     m.ellipsoid(0,.001,0,.246,.009,.258,0x90203e,16,5);
-    const n=upper?7:6;
+    cilia(m,upper,plan);
+    const n=plan.teeth-(upper?0:1);
     for(let j=0;j<n;j++){
-      const a=(j-(n-1)/2)*.452;
+      const a=(j-(n-1)/2)*2.706/(plan.teeth-1);
       const x=Math.sin(a)*.238,z=Math.cos(a)*.236;
-      m.curve([[x,.014,z,.033,0xdcc88c],[x*.971,-.03,z*.971,.022,pearl],
+      m.curve([[x,.014,z,.211/plan.teeth,0xdcc88c],[x*.971,-.03,z*.971,.151/plan.teeth,pearl],
         [x*.879,-(j%2?.071:.097),z*.879,.002,pearl]],7);
       if(!m.coarse) {
         const u=a+.176;
@@ -98,23 +100,17 @@ function jaw(m,upper){
   },1,0,upper?0:Math.PI);
 }
 export function pitcher(m,p) {
-  const {t,hit,step}=p,y=.649+.039*Math.sin(t*4)-.153*hit;
-  const reach=-.117+.311*hit;
+  const plan=trapPlan(p),{lean,y,z,gape,size,mode}=plan;
   const green=0x538525,light=0x85c134;
-  for(let i=0;i<7;i++){
-    const a=i*.898,z=Math.cos(a),x=Math.sin(a),wave=step*(i%2?1:-1);
-    m.curve([[0,.194,0,.121,green],[x*.162,.175,z*.149,.089],
-      [x*.269,.066,z*.273,.053,light],[x*.399,.061+.041*wave,z*.379,.028],
-      [x*.422,.133+.047*wave,z*.375,.004]],7);
-    m.group(0,.126,0,a,()=>blade(m,.473,.123,.394,i%2?green:light,.035*wave),1,-.259-.114*(i%3));
-  }
+  guardLeaves(m,p,plan);
   if(!m.coarse)blossom(m,-.251,.204,.168,.126,0xffad43);
-  m.curve([[0,.082,0,.108,green],[-.071,.294,-.086,.097],
-    [-.106,.418,-.157,.083,light],[0,y,reach,.072]],10);
-  for(let i=-1;i<=1;i++)m.group(0,y-.053,reach-.063,Math.PI+.402*i,
-    ()=>blade(m,.378,.123,.467,green,i*.053),1,-.738+.191*i);
-  for(const d of sides)m.group(.087*d,y-.113,reach-.088,2.57*d,()=>blade(m,.357,.1,.311,light,.012),1,-1.068);
-  m.group(0,y,reach,0,()=>gardens(m,p));
-  const gape=.425+.063*Math.sin(t*3)-hit*.338;
-  for(const d of sides)m.group(0,y,reach,0,()=>jaw(m,d===1),1,-d*gape);
+  m.group(lean*.524,y,z,lean*1.26,()=>{
+    for(let i=-1;i<=1;i++)m.group(0,-.053,-.063,Math.PI+.402*i,
+      ()=>blade(m,.378,.123,.467,green,i*.053),1,-.738+.191*i);
+    for(const d of sides)m.group(.087*d,-.113,-.088,2.57*d,()=>{
+      blade(m,.357,.1,.311,light,.012);
+    },1,-1.068);
+    gardens(m,p);
+    for(const d of sides)m.group(0,0,0,0,()=>jaw(m,d===1,plan),1,-d*gape);
+  },size,.112*Math.sin(mode*2.211)-p.hit*.143,lean*.476);
 }

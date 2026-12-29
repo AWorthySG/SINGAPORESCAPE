@@ -1,3 +1,4 @@
+import {urn,fluting} from '../forms/traps.js';
 import {nectar} from '../forms/canopy.js';
 import {gardens,inflorescence} from '../forms/sprouts.js';
 import {blade,whorl,trap} from './foliage.js';
@@ -181,12 +182,13 @@ export function bloom(m,p) {
 export function jug(m,p) {
   const {key,t,hit}=p, lure=key==='perfume_pitcher';
   const c=lure?0xb43258:0xe54148,lip=lure?0xe87d56:0xffc12d;
-  const y=.286+.029*Math.sin(t*4)+.041*Math.abs(p.step);
-  m.group(0,.088,0,0,()=>whorl(m,lure?7:6,.516,.171,green,.078,.116,.07*hit,true));
+  const plan=urn(p),{width,cap,roll,angle,shoulder,mode}=plan;
+  const y=.313+.029*Math.sin(t*4+mode)+.041*Math.abs(p.step);
+  m.group(0,.088,0,0,()=>whorl(m,lure?9:5+mode,.49+.017*mode,.158,green,.078+mode*.038,.116,.07*hit,true));
   m.group(0,y,.169*hit,0,()=>{
     gardens(m,p);
     m.lathe([[-.19,0,0,c],[-.146,.172,.154,shade(c,.711),-.017],
-      [-.07,.242,.21,c],[.049,.275,.243,c],[.148,.245,.235,c],[.218,lure?.17:.215,lure?.152:.193,c],
+      [-.07,.242*width,.21,c],[.049,.275*width,.243,c],[.148,.245*width,.235,c],[.218,shoulder,lure?.152:.193,c],
       [.311,.219,.191,shade(c,1.258)],[.372,.286,.263,c],[.39,.264,.249,lip],
       [.391,.235,.22,0x6f233e],[.193,.137,.123,dark],[.128,0,0]],18,true,true);
     for(const d of sides) {
@@ -201,9 +203,10 @@ export function jug(m,p) {
         m.group(.113*d,.046,-.116,d*2.671,()=>blade(m,.47,.087,.237,lime,d*.037),1,-.778);
       }
     }
-    grin(m,.107,.118,.219,.048,lure);
-    trap(m,lip,c,dark,(lure?-1.02:-.681+.123*Math.cos(t*3))*(1-hit));
-  },1,.361*hit);
+    fluting(m,p,plan,lip,c);
+    grin(m,.104*width,.118,.221,.048,lure);
+    trap(m,lip,c,dark,(-angle+.093*Math.cos(t*3+mode))*(1-hit),false,cap);
+  },1,.357*hit,roll*(1-hit));
 }
 
 export function dryad(m,p) {
