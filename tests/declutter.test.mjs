@@ -12,7 +12,7 @@ import { NPC } from '../src/game/npc.js';
 import { foeDebuffs } from '../src/game/debuffs.js';
 import { Renderer } from '../src/render/renderer.js';
 import {
-  labelMode, nextLabelMode, objectLabelVisible, npcNameVisible, isLabelledObject,
+  firstDayContract, labelMode, nextLabelMode, objectLabelVisible, npcNameVisible, isLabelledObject,
   foeInBattleStrip, targetTag, foeDetails, NEAR_LABEL_TILES, NEAR_LABEL_MAX, NEAR_LABEL_MS, objectLabelAlpha,
 } from '../src/render/worldlabels.js';
 import { TIPS, nextTip, markTipSeen, markAllTipsSeen } from '../src/ui/tips.js';
@@ -431,4 +431,10 @@ test('story and dialogue put the name on the speaker without changing the intera
   assert.equal(npcNameVisible(g, guide), true);
   g.ui.modal = null;
   assert.equal(npcNameVisible(g, officer), true);
+  g.firstJourney = { phase: 'offer' };
+  assert.equal(firstDayContract(g, officer), false, 'hover already identifies Aziz');
+  g.hover = null;
+  assert.equal(firstDayContract(g, officer), true);
+  g.firstJourney.phase = 'field';
+  assert.equal(firstDayContract(g, officer), false);
 });

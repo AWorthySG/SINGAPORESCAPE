@@ -314,5 +314,5 @@ export function classUI(game,panel,reset) {
     book.scrollTop=0;
     list.querySelector('[aria-pressed="true"]').scrollIntoView({block:'nearest',inline:'nearest'});
   }
-  return {sync,open,showing:()=>!book.hidden && !!viewer,frame:now=>viewer?.frame(now)};
+  return {sync,open,file,showing:()=>!book.hidden && !!viewer,frame:now=>viewer?.frame(now)};
 }

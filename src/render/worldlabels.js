@@ -146,6 +146,14 @@ export function questNpcIds(game) {
   return ids;
 }
 
+/** A quiet marker for optional contracts while the player chooses a first
+ *  activity. A deliberate selection, the speaker or a fight takes priority. */
+export function firstDayContract(game, npc) {
+  return npc?.npcId === 'pest_officer' && npc.alive && game.firstJourney?.phase === 'offer'
+    && labelMode(game) === 'smart' && !inConversation(game) && !game.photoMode
+    && !game.player?.target && !game.aim && game.hover?.npc !== npc && game.worldSelection?.ref !== npc;
+}
+
 /** Should this townsperson show their name over their head? */
 export function npcNameVisible(game, n, mode = labelMode(game)) {
   if (!n?.alive || n.attackable || n.champion || n.def?.boss || mode === 'off') return false;

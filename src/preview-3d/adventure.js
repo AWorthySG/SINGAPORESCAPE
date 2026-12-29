@@ -73,6 +73,12 @@ export class Adventure {
     if (this.chosen) return this.chosen;
     const nearby=this.nearest();
     if (nearby && distance(this.player,nearby)<2.25) return nearby;
+    // At the entrance, the primary action and the gold objective should
+    // introduce the same Guide. Explicit selections and close targets win.
+    if (!this.done.has('guide')) {
+      const guide = this.nearest('guide');
+      if (guide && distance(this.player, guide) < 4.25) return guide;
+    }
     const foe=this.nearest('chicken'), boar=this.nearest('boar');
     if (!foe || (boar && distance(boar,this.player)<distance(foe,this.player))) return boar;
     return foe;

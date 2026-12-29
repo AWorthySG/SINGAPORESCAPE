@@ -28,7 +28,8 @@ test('ground picking follows the orbit, screen size and camera zoom', () => {
 
 test('3D field trip has local inventory, a working bank, and regrowing trees', () => {
   const game=new Adventure();
-  game.objective();
+  assert.equal(game.focus.kind, 'guide', 'Talk and the gold objective agree before the first tap');
+  game.select(game.focus);
   advance(game,3);
   assert.equal(game.goal[0],'tree');
   const tree=game.nearest('tree');

@@ -56,7 +56,7 @@ function engagedBoss(player, npcs) {
 function nearBoss(n, boss, radius = 7) {
   return Math.max(Math.abs(n.x - boss.x), Math.abs(n.y - boss.y)) <= radius;
 }
-import { inConversation, worldSpeaker, compactBystander, labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
+import { inConversation, worldSpeaker, firstDayContract, compactBystander, labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { raceBadgeImage } from './raceart.js';
 import { TravelForecast, canPredict, canStreamArt, routeLanding } from './travelForecast.js';
 import { districtArtwork } from '../data/districtVisuals.js';
@@ -1168,6 +1168,9 @@ export class Renderer {
     const drawActor = ({ item: n, pose, lift }, sprites) => {
       const { cx, cy, bodyY, sc, sx, sy, offX, offY, windAge, turn, poseTime, greeting, bystander, stillPose, trimActor } = pose;
       const sp = pose.spawning ? n._spawnPose : null;
+      if (firstDayContract(game, n)) {
+        drawMarker(ctx, 'hover-friend', cx, cy + creatureFoot(n.def, sc), 22 * sc);
+      }
       // A player approaching from behind can stand entirely inside the
       // silhouette. Let them and the floor warnings show through the body.
       let alpha = 1;

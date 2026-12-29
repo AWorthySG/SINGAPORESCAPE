@@ -17,7 +17,7 @@ import { clamp } from '../preview-3d/camera.js';
 import { HERO_CLIPS } from '../render/heroanim.js';
 import { spawnFx } from '../render/combatfx.js';
 import { HURT_MS, spawnPose, worldCreatureScale } from '../render/creatureanim.js';
-import { compactBystander, labelMode, npcNameVisible, questNpcIds } from '../render/worldlabels.js';
+import { firstDayContract, compactBystander, labelMode, npcNameVisible, questNpcIds } from '../render/worldlabels.js';
 import { speciesFor, creature, creaturePhase } from './wildlife.js';
 import { partFrame, projectParts } from './bossParts.js';
 import { menuItem, serveDish } from './kitchen/menu.js';
@@ -261,6 +261,7 @@ function locals(scene,row) {
   view.hit('npc',n,ground,box?.w||w*pt.scale,height);
   if (game.photoMode) return;
   if (focused) scene.ring(x,z,Math.max(.485,radius*1.23),n.attackable?0xf44438:0xffd053,.063);
+  else if (firstDayContract(game,n)) scene.ring(x,z,.39,0x75c9b6,.037);
   if (focused||d<7||boss) condition(scene.mesh,n,t,loc,game.tickCount);
   const enemy=n.attackable, quest=!enemy&&questNpcIds(game).has(n.npcId);
   const threat=enemy&&(n.target===game.player||n.windup);

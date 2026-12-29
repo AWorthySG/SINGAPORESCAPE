@@ -19,6 +19,14 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 game.calm=reduced.matches;
 reduced.addEventListener?.('change',()=>{game.calm=reduced.matches;});
 const pins=new Map(), numbers=[];
+// Repeat the player's own log symbol from the bag at every hand-off.
+function logIcon() {
+  const icon=byId('logs').parentElement.querySelector('svg').cloneNode(true);
+  icon.classList.add('log-mark');
+  return icon;
+}
+const objective=byId('objective');
+objective.prepend(logIcon());
 const labels={guide:'Talk',bank:'Bank',chicken:'Attack',boar:'Attack',tree:'Chop',dummy:'Practise'};
 const heights={guide:1.72,bank:2.18,boar:1.28,chicken:1.1,tree:3.95,dummy:1.7};
 let renderer, lost=false, noticeUntil=0, updateSun=false, cpuCanvas;
@@ -32,8 +40,7 @@ function dialog(title,body,actions,guide=false) {
   const face=byId('guideFace');
   face.hidden=!guide;
   if (guide && !face.src) {
-    const path='creatures/townsfolk/guide.webp';
-    face.src=portable?JSON.parse(byId('class-art').textContent)[path]:'../assets/'+path;
+    face.src=classes.file('creatures/townsfolk/guide.webp?v=3');
   }
   text(byId('panelTitle'),title); text(byId('panelText'),body);
   const buttons=byId('panelActions');
@@ -41,6 +48,7 @@ function dialog(title,body,actions,guide=false) {
   for (const [label,action] of actions) {
     const button=document.createElement('button');
     button.textContent=label;
+    if (guide && action && game.goal?.[0]==='tree') button.prepend(logIcon());
     button.onclick=()=>{ panel.close(); action?.(); };
     buttons.appendChild(button);
   }
@@ -101,7 +109,7 @@ function event(type,data) {
     const request=tree
       ? 'Could you gather a log for me? I’ve marked the '+tree.name+' for you.'
       : 'The boars are just beyond the arch. Look for the gold coin on the west side of the square to find the bank.';
-    dialog('Kampung Guide','You’re back at full health.\n\n'+request,
+    dialog('Kampong Guide','You’re back at full health.\n\n'+request,
       game.goal ? [[game.goal[1],()=>game.objective()],['Explore on my own']] : [['Keep exploring']],true);
   } else if (type==='bank') {
     const line=bag=>bag.coins+' coins · '+bag.logs+' logs';
@@ -120,6 +128,8 @@ function syncHud() {
   const p=game.player;
   const goal=game.goal;
   const first=goal?.[0]==='guide' && !game.target;
+  const gathering=!game.practising && goal?.[0]==='tree';
+  if (objective.classList.contains('gathering')!==gathering) objective.classList.toggle('gathering',gathering);
   text(byId('goal'),game.practising && goal?'Resume patrol':
     first && touch.matches?'Tap to meet the guide':goal?.[1] || 'Patrol complete');
   text(byId('progress'),game.done.size+'/5');
@@ -141,7 +151,8 @@ function projectPins() {
   const next=!practising && game.goal && game.nearest(game.goal[0]);
   const hero=camera.onScreen(game.player.x,1.1,game.player.z);
   const visible=[];
-  const candidates=[game.target,next,game.focus,...game.entities];
+  const focus=game.focus;
+  const candidates=[game.target,next,focus,...game.entities];
   const shown=new Set();
   for (const e of candidates) {
     if (!e?.active || shown.has(e)) continue;
@@ -149,7 +160,7 @@ function projectPins() {
     if (practising && e.kind!=='dummy' && !e.alert) continue;
     const d=distance(e,game.player);
     if (!lock && !goal && !(e.enemy && (d<5.8 || e.alert)) && !(e.kind==='guide' && d<5)
-        && !(e.kind==='bank' && d<4 && !next) && !(e.kind==='tree' && e===game.focus)) continue;
+        && !(e.kind==='bank' && d<4 && !next) && !(e.kind==='tree' && e===focus)) continue;
     const pt=camera.onScreen(e.x,heights[e.kind],e.z);
     if (!pt || pt.x<54 || pt.x>camera.width-54 || pt.y<47 || pt.y>camera.height-22) continue;
     const x=pt.x,y=pt.y-5;
@@ -160,15 +171,16 @@ function projectPins() {
     if (!pins.has(e)) {
       const b=document.createElement('button');
       b.appendChild(document.createElement('span'));
+      if (e.kind==='tree') b.appendChild(logIcon());
       b.appendChild(document.createElement('b'));
       b.onclick=()=>{ b.blur(); game.select(e); };
       overlay.appendChild(b); pins.set(e,b);
     }
     const b=pins.get(e);
     b.hidden=false;
-    b.className='pin'+(lock?' lock':goal?' goal':'');
+    b.className='pin'+(lock&&e.enemy?' lock':goal||lock?' goal':'')+(e.kind==='tree'?' timber':'');
     const hp=e.max && (lock || e.alert);
-    text(b.firstChild,(goal?'◆ ':'')+(e.kind==='bank'?'Bank':e.name)+(hp?' · '+e.hp:''));
+    text(b.firstChild,(goal && e.kind!=='tree'?'◆ ':'')+(e.kind==='bank'?'Bank':e.name)+(hp?' · '+e.hp:''));
     b.lastChild.hidden=!hp;
     if (hp) b.style.setProperty('--left-hp',100*e.hp/e.max+'%');
     position(b,x,y);
