@@ -9,8 +9,10 @@ import {plume} from './flight.js';
 
 function batWing(m,p,s,d){
   const fore=[0,.04,.021],wrist=[.225*d,s.fig?.237:.276,.021];
-  const tip=[d*(s.fig?.604:.517),s.fig?.362:.423,-.082];
-  const digits=[tip,[d*.522,.132,-.063],[d*.453,-.073,-.071],
+  const grove=s.fig&&s.local;
+  const tip=[d*(grove?.721:s.fig?.604:.517),grove?.211:s.fig?.362:.423,-.082];
+  const digits=grove?[tip,[d*.619,-.103,-.084],[d*.49,-.271,-.019],
+    [d*.32,-.439,-.068],[d*.019,-.188,-.08]]:[tip,[d*.522,.132,-.063],[d*.453,-.073,-.071],
     [d*.299,s.fig?-.256:-.201,-.119],[d*.024,-.165,-.087]];
   const vein=s.fig?0xdd9230:0x302538,web=s.fig?0xad3d7a:0x456f2a;
   m.curve([[...fore,.041,p.c],[d*.078,.173,.007,.047,p.c],[...wrist,.031,p.k],
@@ -25,7 +27,7 @@ function batWing(m,p,s,d){
       rows.push([a,b].map(v=>v.map((x,k)=>u[k]+(x-u[k])*f)));
     }
     // The skin bows away from the bones between two fingers.
-    const at=vane(m,rows,web,vein,{camber:.031,vein:shade(web,1.226)});
+    const at=vane(m,rows,web,vein,{camber:grove?.052:.031,vein:shade(web,1.226)});
     m.sweep(rows.map(([a],j)=>[...a,.018-.002*j,s.fig?gold:ink]),6);
     if(!m.coarse)m.curve([.13,.4,.621,.793,.95].map(v=>[...at(v,.522,.005),.004,vein]),5);
     if(i!==3){
@@ -146,7 +148,7 @@ export function flutter(m,p){
   const {key,t,drive,prep,c}=p;
   const fig=key==='sultan_of_figs',fruit=fig||key==='mangosteen_marshal';
   const s={thorn:key==='needlewing_matriarch',atlas:key==='atlas_moth_empress',orchid:key==='orchid_veil',
-    mirage:key==='orchid_mirage',fruit,fig};
+    mirage:key==='orchid_mirage',fruit,fig,local:p.form?.lair};
   const flap=Math.sin(t*(p.rage?8.731:6.392)),y=.548+.068*Math.sin(t*4.37)-.124*drive;
   m.group(0,y,.261*drive-.111*prep,0,()=>{
     for(const d of sides)m.group(d*.126,.016,-.068,d*(.108+.422*flap+.424*drive-.244*prep),()=>{

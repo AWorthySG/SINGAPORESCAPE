@@ -5,6 +5,20 @@ import {shade,bead,blossom,sides,cream,gold,pink,gleam} from './forms.js';
 // The hook of the Atlas, the notched orchid lip and the swallowtail
 // of the night moth are identifiable from the back as well as the face.
 const outlines={
+  // Glass Gardens has a very broad, swept moth with a hooked tip.
+  // The Casuarina Woods form forks at the base of its narrow forewing.
+  glass:[
+    [[-.028,-.078,-.133,-.102,-.058,-.031,.033,.093,.132,.146,.043],
+      [.048,.163,.251,.334,.389,.391,.362,.382,.33,.247,.054]],
+    [[-.062,-.147,-.241,-.221,-.264,-.337,-.311,-.36,-.253,-.194,-.116],
+      [.057,.047,.021,.067,.096,.085,.016,-.015,-.04,-.066,-.107]]
+  ],
+  needles:[
+    [[-.061,-.096,-.112,-.061,.036,.061,.131,.115,.159,.293,.472],
+      [.033,.122,.266,.345,.462,.564,.542,.617,.682,.655,.479]],
+    [[-.041,-.116,-.269,-.401,-.521,-.459,-.305,-.368,-.228,-.159,-.084],
+      [.047,.061,.094,.116,.13,.098,.051,.027,.012,-.006,-.079]]
+  ],
   atlas:[
     [[-.04,-.096,-.132,-.111,-.024,.058,.132,.177,.23,.353,.316],
       [.052,.173,.271,.366,.443,.476,.495,.507,.514,.483,.331]],
@@ -47,9 +61,9 @@ function eyespot(m,at,x,y,w,h,rim,c,f=.006){
 }
 
 export function lobe(m,d,s,lower){
-  const kind=s.thorn?'needle':s.atlas?'atlas':s.orchid?'orchid':s.moon?'moon':'mirage';
+  const kind=s.local&&s.atlas?'glass':s.local&&s.thorn?'needles':s.thorn?'needle':s.atlas?'atlas':s.orchid?'orchid':s.moon?'moon':'mirage';
   const [bottom,top]=outlines[kind][Number(lower)];
-  const reach=lower?s.moon?.521:.484:s.atlas?.616:.658;
+  const reach=s.local&&s.thorn?(lower?.671:.524):s.local&&s.atlas?(lower?.599:.792):lower?s.moon?.521:.484:s.atlas?.616:.658;
   const rim=s.thorn?0x342136:s.atlas?0x611721:s.moon?0xe9a136:0x702044;
   const tone=s.thorn?lower?0xe76624:0x50963c:s.moon?lower?0x5c3da5:0x74278f:
     s.atlas?0xc33827:s.orchid&&lower?0x69b845:s.mirage?0xe0429c:0xb4326b;
