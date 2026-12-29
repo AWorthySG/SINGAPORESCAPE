@@ -160,10 +160,10 @@ export function jelly(m,p) {
   const f=Math.sin(t*4+lag),y=.804+.073*f-(lantern?.194:.109)*hit;
   const rim=lantern?gold:moon?0xf18cc6:0x915df7;
   const {reach=1,fan=1,mane=1,rays=3}=p.form||{};
-  const skirt=(.355-.027*f)*(.771+.229*fan);
+  const skirt=(.355-.027*f)*(.771+.229*fan)*(moon?[1,1.102,.962,.936,1.019,.873][shape]:1);
   m.group(0,y,.155*hit,0,()=>{
     if(!moon&&!lantern)return boxMedusa(m,p,skirt,c,k,f,y);
-    const canopy=moon?[.279,.266,.352,.32,.354,.246][shape]:.342;
+    const canopy=moon?[.279,.216,.352,.32,.354,.431][shape]:.342;
     m.lathe([[-.047,0,0,rim],[-.103,skirt*.706,skirt*.706,c],
       [-.056,skirt,skirt,rim],[-.017,skirt*.977,skirt*.977,k],
       [.017,skirt*.932,skirt*.932,c],[.091,skirt*.914,skirt*.914,c],
@@ -192,14 +192,14 @@ export function jelly(m,p) {
     for(let j=0;j<arms;j++){
       const a=j*6.2832/arms,x=.202*Math.sin(a),z=.197*Math.cos(a);
       const radius=moon?[.052,.046,.04,.056,.041,.037][shape]:j%2?.024:.019;
-      const length=(moon?[.374,.311,.446,.351,.444,.347][shape]+.063*(j%2):.476+.061*(j%3))*(.79+.21*reach);
+      const length=(moon?[.374,.446,.446,.351,.444,.529][shape]+.063*(j%2):.476+.061*(j%3))*(.79+.21*reach);
       const tips=[],steps=m.coarse?7:14;
       for(let i=0;i<=steps;i++){
         const s=i/steps,dx=Math.sin(t*4.256+a+s*5.728+lag),dz=Math.cos(t*4+a-s*4.291);
         const wave=Math.sin(s*2.682);
-        const arc=moon?.071:.105,trail=moon?field?(long?-.177:-.087):(long?.212:.081):.162;
+        const arc=moon?(long?.117:.071):.105,trail=moon?field?(long?-.256:-.087):(long?.212:.081):.162;
         const r=radius*(1.186-.339*wave+.177*Math.cos(s*7.87))*(1-s**8)+.002;
-        tips.push([x*(1+wave*(moon&&cape?.634:.352))+s*(arc*dx-trail),-.062-s*length,
+        tips.push([x*(1+wave*(moon&&cape?1.023:.352))+s*(arc*dx-trail),-.062-s*length,
           z*(1+wave*.377)+dz*arc*s+.361*hit*s,r,s>.894?k:j%2?c:rim]);
       }
       m.sweep(tips,9,true);
@@ -237,5 +237,5 @@ export function jelly(m,p) {
       const a=-.536-.179*j;
       bead(m,skirt*Math.sin(a)*.788,canopy*.61,skirt*Math.cos(a)*.788,.023-j*.004,pearl);
     }
-  },1,0,moon?[0,.237,-.169,-.186,.102,.304][shape]*(1-hit):0);
+  },1,0,moon?[0,.163,-.169,-.186,.102,-.379][shape]*(1-hit):0);
 }

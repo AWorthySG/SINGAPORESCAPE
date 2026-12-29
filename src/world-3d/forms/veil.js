@@ -12,8 +12,8 @@ const pinkSilk=0xf6a1bf,light=0xffeae8,wood=0x76452b;
 // Crossed strips on either side of the central knot. The cloth is
 // pleated at the loose end and changes its pitch as the spirit hops.
 function knot(m,p,rank,d){
-  const h=[.168,.109,.117,.309,.214][rank];
-  const w=[.187,.126,.312,.137,.278][rank];
+  const h=[.168,.073,.117,.309,.214][rank];
+  const w=[.187,.287,.312,.137,.278][rank];
   const f=p.form?.habitat;
   const a=(f?.144:.111)*d;
   const flutter=.034*Math.sin(p.t*4.7+d);
@@ -29,8 +29,8 @@ function knot(m,p,rank,d){
   }
   if(rank>1||f){
     const reach=rank===3?.136:rank===2?.351:.257;
-    const x=d*(f?[.339,.452,.424,.365,.488][rank]:rank===4?.403:.283);
-    const y=f?-(rank===1?.107:rank===3?.399:rank===4?.047:.163):-.014;
+    const x=d*(f?[.339,.452,.424,.548,.488][rank]:rank===4?.403:.283);
+    const y=f?-(rank===1?.107:rank===3?.238:rank===4?.047:.163):-.014;
     const ribbon=vane(m,[[[0,0,0],[0,.031,.024]],[[a,.082,-.061],[a,.101,-.049]],
       [[x*.85,y-.073,-.14],[x*.782,y+.047,-.161]],
       [[x+flutter,y-.108,-.231],[x-.043*d+flutter,y-.012,-.245]],
@@ -48,7 +48,7 @@ export function pocong(m,p){
     for(let j=0;j<3;j++){
       const w=(.173-.031*j)*(rank===1?.91:1);
       const tie=w*.49,h=.105-.014*j;
-      const shift=(1-j)*.018;
+      const shift=(1-j)*.018+(rank===1?.057:rank===3&&habitat?-.052:0)*j*(1-p.hit);
       m.group(shift,-.259-.146*j,-j*.054-.033*p.hit*j,0,()=>{
         m.lathe([[-h*1.18,0,0,seam],[-h*1.087,tie,tie,seam],[-h*.912,w*.734,w*.671,fold],
           [-h*.577,w*.965,w*.871,wrap],[-.006,w,w*.951,wrap],[h*.633,w*.93,w*.912,pearl],
@@ -85,7 +85,7 @@ export function pocong(m,p){
       m.curve([[0,-.247,.134,.019,seam],[d*.139,-.232,.137,.031,fold],
         [d*.213,-.281,.079,.028,wrap],[d*.184,-.337,.007,.006,wrap]],7);
     }
-  },1,.14+.238*p.hit,.142*wind);
+  },1,.14+.238*p.hit,.142*wind+(habitat?-.198:rank===1?-.213:rank===3?.142:0)*(1-p.hit));
 }
 
 function bellCane(m,p,i){
@@ -137,9 +137,10 @@ export function kumKum(m,p){
     // curls, with one row of embroidery pinned to the same vertices.
     const cape=(u,v)=>{
       const a=(u-.5)*3.34,b=Math.sin(a),c=Math.cos(a);
-      const k=v*v,f=Math.cos(u*Math.PI*18),r=.238+v*.132+.016*f*v;
+      const k=v*v,f=Math.cos(u*Math.PI*18);
+      const r=.238+v*[.132,.161,.119,.083,.198,.246][i]+.016*f*v;
       const y=.176-.061*b*b-v*(.201+len*.573)+k*.021*f;
-      return [b*r,y,-.011-r*c-k*.174];
+      return [b*r,y,-.011-r*c-k*[.174,.276,.117,.178,.314,.216][i]];
     };
     const samples=m.coarse?16:36;
     sheet(m,cape,samples,7,(u,v)=>v>.962?light:shade(pink,.898+.132*Math.cos(u*56.548)));
@@ -157,12 +158,30 @@ export function kumKum(m,p){
     m.group(...wrist,side===1?0:Math.PI,()=>bellCane(m,p,i),1,.133*side+.062*step,-.042);
     for(const d of sides){
       const stick=d===side;
-      const at=stick?wrist:[d*.326,-.246+.126*hit+.042*step,.159+.281*hit];
+      const reach=[.326,.471,.291,.224,.352,.486][i];
+      const raise=[0,.169,.071,.228,.014,.139][i];
+      const at=stick?wrist:[d*(reach*(1-hit)+.293*hit),-.246+raise*(1-hit)+.126*hit+.042*step,.159+.281*hit];
       m.curve([[.127*d,-.167,0,.061,pink],[.237*d,-.266,.046,.068,pinkSilk],
         [at[0],at[1]-.016,at[2]-.051,.084,pink],[...at,.061,light]],9);
       fingers(m,p,d,at,skin);
     }
     m.group(0,-.021,.112,0,()=>{
+      if(i===1||i===4){
+        // A fan of pleated silk pinned to the opposite temple.
+        const rows=[];
+        for(let j=0;j<=10;j++){
+          const a=.717+j*.132;
+          const r=(j%2?.344:.393)+.017*Math.cos(t*3.71+j);
+          rows.push([[-side*.147,.121,.033],[-side*(.093+Math.sin(a)*r),.113+r*Math.cos(a),-.034-(j%2)*.052]]);
+          if(j%2===0){
+            const [x,y,z]=rows[j][1];
+            m.rod(...rows[j][0],x,y,z,.009,gold,5);
+            bead(m,x,y,z,.021,pearl);
+          }
+        }
+        vane(m,rows,pink,plum,{camber:.019,vein:light});
+        blossomClip(m,-side*.194,.156,.129,light,.091);
+      }
       if(i===3){
         // A matching flower on the veil sits at the centre of the comb.
         for(let j=-2;j<=2;j++){

@@ -80,9 +80,10 @@ function hairFall(m,p,bride,len,fan,curl){
     const h=len*(.771+.11*offset+.123*Math.sin(q*3.14));
     const k=x*fan+.017*offset;
     const phase=p.t*3.971-i*.813;
-    const back=bride?.369+.043*offset:len+.138+.081*offset;
+    const flare=bride?Math.abs(curl)*(.233+.767*Math.sin(a)**2):0;
+    const back=bride?.369+.043*offset+flare:len+.138+.081*offset;
     const w=Math.sin(phase)*.079;
-    const tip=bride?-.839*h-.084:curl*.54-.138*h+.623*w+.065*offset;
+    const tip=bride?Math.max(-.682,-.839*h-.084+flare*(d===Math.sign(curl)?.914:.586)):curl*.54-.138*h+.623*w+.065*offset;
     const tone=i%3?hair:0x412648;
     const z0=z-p.hit*(bride?.165:.234);
     const mid=bride?tip*.49:tip*.434-.061;
@@ -179,14 +180,17 @@ export function pontianak(m,p){
 export function langsuir(m,p){
   const index=phase(p);
   const side=index>=3?1:-1;
-  const width=[.257,.37,.32,.235,.326,.363][index];
+  const width=[.257,.321,.384,.235,.326,.363][index];
   const fall=[.691,.773,.848,.786,.619,.936][index];
   const sway=Math.sin(3.319*p.t);
-  m.group(0,.786+.031*sway-.071*p.hit,.204*p.hit,-.083*side,()=>{
+  const spread=[.244,.44,.241,.318,.424,.491][index];
+  const yaw=[.083,.287,-.188,-.161,-.242,.206][index]*(1-p.hit);
+  m.group(0,.786+.031*sway-.071*p.hit,.204*p.hit,yaw,()=>{
     robe(m,p,linen,index===1||index===5?gold:pale,{length:.73,width,pleats:11,wind:.167,flare:.093});
     for(const d of sides){
       const raised=side===d;
-      const hand=[d*(raised?.278:.223),-.218+[.074,.124,.038,.14,.016,.099][index]*d*side+.162*p.hit,.251+.25*p.hit];
+      const hand=[d*(spread*(raised?1:.784)*(1-p.hit)+.233*p.hit),
+        -.218+[.074,.138,.038,.14,.016,.099][index]*d*side+.162*p.hit,.251+.25*p.hit];
       drape(m,p,true,d,[.126*d,-.153,0],hand,raised?.339:.264);
       fingers(m,p,d,hand,pearl,true);
       m.curve([[0,-.26,.125,.014,gold],[d*.107,-.188,.137,.011,gold],
@@ -196,7 +200,19 @@ export function langsuir(m,p){
     bead(m,0,-.261,.139,.027,0xcb345d);
     guise(m,linen,0x863e52,false,-.106);
     crownHair(m,hair,side);
-    hairFall(m,p,true,fall,[1.28,1.83,1.56,1.037,1.42,1.922][index],0);
+    hairFall(m,p,true,fall,[1.28,1.619,2.23,1.037,1.42,1.922][index],
+      [0,-.316,.086,.144,-.111,.331][index]);
+    if(index===2||index===5)for(const d of sides){
+      // Gold combs grip both temples. The hanging beads track the head.
+      const root=[d*.155,.141,.062];
+      for(let i=0;i<4;i++){
+        const tip=[d*(.136+.079*i),.392-.063*i,.003-.029*i];
+        m.curve([[...root,.021,gold],[d*(.172+.03*i),.218-.034*i,.051,.017,gold],
+          [...tip,.008,0xffe48b]],6);
+        bead(m,...tip,.019,i===0?berry:pearl);
+        if(i===3)for(let j=1;j<=4;j++)bead(m,tip[0]+.009*j*sway,tip[1]-.037*j,tip[2],.018,j%2?gold:pearl);
+      }
+    }
     const n=[1,3,5,2,3,5][index];
     for(let i=0;i<n;i++){
       const x=(.147-.076*i)*side,y=.162+.044*Math.sin(1.12*i);
