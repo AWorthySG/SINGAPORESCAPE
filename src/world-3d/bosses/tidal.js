@@ -5,6 +5,34 @@ import {sides,pearl,shade,ice,pink,gold,brass} from './forms.js';
 import {tau} from './finish.js';
 import {fin} from './fins.js';
 
+// The outer lip flares away from the shell. A continuous spiral runs
+// from its widest shoulder to the apex instead of a stack of beads.
+export function conch(m,moon){
+  surface(m,finish.horn,()=>{
+    const blush=moon?0xf49a89:0x79cabb,coral=moon?0xbc5b49:0x41888e;
+    const flare=t=>.088*(1-t)**.901+.002;
+    m.lathe([[.023,.018,.018,coral],[.064,.046,.05,blush],[.109,.078,.072,pearl],
+      [.13,.088,.088,pearl],[.171,.074,.071,blush],[.202,.056,.056,pearl],
+      [.26,.028,.03,blush],[.308,.004,.004,pearl],[.314,0,0,coral]],m.coarse?9:18,true,true);
+    const ridge=(t,h=0)=>{
+      const a=t*tau*3.38,r=flare(t)+h;
+      return [r*Math.sin(a),.124+t*.187,r*Math.cos(a)];
+    };
+    piping(m,t=>ridge(t,.001),m.coarse?21:54,t=>.016*(1-t)+.002,blush,6);
+    if(!m.coarse)piping(m,t=>ridge(t,.004).map((q,i)=>i===1?q+.007*(1-t):q),
+      44,t=>.011*(1-t)+.001,pearl,5);
+    m.group(-.023,.102,.065,-.20,()=>{
+      m.ellipsoid(0,0,0,.085,.061,.023,coral,11,5);
+      m.ellipsoid(0,.006,.017,.064,.046,.012,0x9a4741,10,6);
+      const mouth=t=>{
+        const a=t*tau,r=.089+.012*Math.sin(a*3);
+        return [Math.sin(a)*r,.068*Math.cos(a),.022+.008*Math.sin(a*4)];
+      };
+      piping(m,mouth,m.coarse?14:30,t=>.014-.006*Math.cos(t*tau),pearl,6);
+    },1,.193,-.691);
+  });
+}
+
 // A curl in the water. Sections follow the tail from waist to peduncle.
 // The collar of each scale sits over its neighbour towards the fins.
 export function flukes(m,p,s,chip){

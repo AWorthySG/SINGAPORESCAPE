@@ -167,6 +167,9 @@ export function surfaceLight(out,tag,x,y,z,fwd,key,fall,rim,spec,r,g,b){
       }
     }
   }
+  if((tag&255)===42){
+    R=Math.max(R,r*1.23+.13);G=Math.max(G,g*1.056+.045);B=Math.max(B,b*.784);
+  }
   const line=.233*rim+.182*(1-smooth(.035,.24,1-fall)),cover=255*(1-line);
   out[3]=line*28.31+pearl(R*grain+r*colour+shine+.68*blue,.162)*cover;
   out[4]=line*19.12+pearl(G*grain+g*colour+.909*shine+.842*blue,.151)*cover;

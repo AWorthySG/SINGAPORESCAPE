@@ -340,6 +340,9 @@ export const finishFragment=`
     }else if(kind<14.5){
       base+=paint*.073+sun*.018*soft;
     }
+    // A lit wick stays warm even when the cage faces away from the sun.
+    // Preserve the ruby ends of the glass. The night pass lifts it further.
+    if(abs(grain.z-42.)<.5)base=max(base,paint*vec3(1.23,1.056,.784)+vec3(.13,.045,0.));
     float fresnel=.039+.961*velvet*velvet*(1.-facing);
     float coat=sheet*(.24+.76*rough);
     base*=1.-.136*coat;

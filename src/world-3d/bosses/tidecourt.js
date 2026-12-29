@@ -1,7 +1,8 @@
 import {relics} from './oldTales.js';
 import {dress} from './courtDress.js';
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {closedHand} from '../../preview-3d/models/hands.js';
-import {tresses,diadem} from './ringlets.js';
+import {tresses,diadem,bloom} from './ringlets.js';
 import {mantle,portrait} from '../creatures/drapery.js';
 import {ear} from '../creatures/fiends.js';
 import {scroll,cresting} from './brush.js';
@@ -9,8 +10,8 @@ import {joint,bead,loop,gem,blossom,leaf,shade,sides,slate,red,gold,brass,pearl,
 import {gaze,blush,frown,ink,sculpture,tau,tuft} from './finish.js';
 import {billow} from './gales.js';
 import {grin,smile} from './phantoms.js';
-import {lantern} from './lamps.js';
-import {flukes,scallop} from './tidal.js';
+import {procession} from './lamps.js';
+import {flukes,scallop,conch} from './tidal.js';
 
 const shell=0xffb5a6,navy=0x312049,plum=0x8f4bc7;
 function tide(m,p,chip){
@@ -27,9 +28,9 @@ function band(m,x,y,z,r,c){
 function head(m,p,s,skin){
   m.group(0,.152,.048,0,()=>portrait(m,skin,s.blue?.004:.012),.912);
   for(const d of sides){
-    if(s.sun||s.moon||s.diver||s.blue)gaze(m,.087*d,.153,.221,.038,s.blue?0:1,ink,.333);
+    if(s.sun||s.moon||s.diver||s.blue)gaze(m,.087*d,.152,.221,.04,s.blue?0:.814,s.sun?0x532418:s.moon?0x44215e:ink,.38,s.sun||s.moon?.77:0);
     else smile(m,.087*d,.156,.222,.046,d);
-    if(!s.diver)blush(m,.134*d,.1,.179,.046);
+    if(!s.diver)blush(m,.133*d,.108,.185,.042,.57,s.leaf?0xff828e:0xea826a);
     if(s.leaf){
       m.group(.163*d,.141,.137,d*.377,()=>ear(m,d,.223,skin,0xd18a73,.065),.816);
     }
@@ -40,7 +41,7 @@ function head(m,p,s,skin){
     }
   }
   if(s.sun||s.moon)frown(m,0,.099,.236,.031);
-  else if(!s.diver)grin(m,0,.087,.233,.051,.786);
+  else if(!s.diver)grin(m,0,.091,.233,.049,.67);
   if(s.diver) {
     for(let j=-1;j<=1;j++)m.group(0,.291,-.013,0,()=>{
       m.lathe([[-.067,0,0,cream],[-.041,.214,.186,pearl,.013],
@@ -52,10 +53,28 @@ function head(m,p,s,skin){
   }
 }
 function adorn(m,p,s){
-  if(s.sun)diadem(m,false);
+  if(s.sun||s.leaf){
+    if(s.sun)diadem(m,false);
+    const x=s.sun?-.154:0,y=s.sun?.337:.366;
+    for(const d of sides){
+      m.group(x,y,.148,0,()=>{
+        for(let i=0;i<2;i++)m.group(0,0,0,0,()=>{
+          m.group(0,0,0,0,()=>leaf(m,0,0,0,0,i?.193:.169,s.sun?0xe59417:0x70b428,.714,.35),1,-.954);
+        },1,0,d*(.618+i*.68));
+      });
+      m.group(x+.111*d,y-.036,.211,.26*d,()=>bloom(m,s.sun?.057:.063,s.sun?gold:cream,pearl));
+    }
+    m.group(x,y,.204,s.sun?-.333:0,()=>{
+      bloom(m,s.sun?.103:.122,s.sun?0xf69517:0xff3868,s.sun?gleam:0xffb0c1,s.sun?6:5);
+    },1,-.249,s.sun?.421:.081);
+    return;
+  }
   if(s.moon){
     m.group(-.138,.276,.137,0,()=>scallop(m,.147,false),1,-.171,.579);
-    bead(m,-.139,.284,.164,.043,pearl);
+    for(let j=-2;j<=2;j++){
+      const t=.471*j;
+      bead(m,-.144+.057*Math.sin(t),.283+.042*(1-Math.cos(t)),.193+.018*Math.sin(t),.029-.007*Math.abs(j),pearl);
+    }
   }else if(s.blue){
     for(const d of sides){
       m.curve([[0,.297,.123,.023,pink],[.063*d,.366,.189,.029,pink],[.126*d,.383,.193,.026,pink],
@@ -71,8 +90,7 @@ function adorn(m,p,s){
   }else{
     for(let j=-2;j<=2;j++){
       const x=.09*j,y=.347-.014*j*j,z=.14-.007*j*j;
-      if(!s.bride)m.group(x,y,.071,0,()=>leaf(m,0,0,0,0,.135,s.sun?0xba6618:0x6ea738,.714,.339),1,-.412,-.452*j);
-      blossom(m,x,y,z,.061+(j===0?.031:0),s.sun?gold:j===0&&s.leaf?0xff5276:cream,gold,6);
+      blossom(m,x,y,z,.061+(j===0?.031:0),cream,gold,6);
     }
   }
 }
@@ -113,14 +131,15 @@ function mystery(m,p,chip){
 function arms(m,p,s,d,skin){
   const {drive,prep,beat}=p;
   const reach=drive*(d<0?1:.548);
-  const x=d*((s.sun?.413:s.mask?.184:s.bride?.116:.267)+.047*prep-.087*reach);
+  const x=d*((s.sun?.476:s.mask?.184:s.bride?.116:.267)+.047*prep-.087*reach);
   const y=(s.sun?.071:s.bride?-.047:s.diver?.023:-.066)+.043*d*beat+.087*prep+.032*reach;
-  const z=(s.mask||s.bride?.244:.164)+.331*reach;
+  const z=(s.mask||s.bride?.244:s.sun?.244:.164)+.331*reach;
   const hand=chip=>{
     const sleeve=s.sun||s.mask,cloth=s.siren||s.diver?skin:p.c;
     const mid=d*(s.sun?.283:s.bride?.193:.223);
-    m.curve([[.083*d,.017,.008,.031,p.c],[.153*d,-.013,.039,.064,p.c],
-      [mid,-.059,.083,.057,p.c],[(mid+x)*.5,(y-.051)*.5,(z+.07)*.5,sleeve?.081:.044,cloth],
+    const silk=s.sun?0xcb401c:p.c;
+    m.curve([[.083*d,.017,.008,.031,silk],[.153*d,-.013,.039,.064,silk],
+      [mid,-.059,.083,.057,silk],[(mid+x)*.5,(y-.051)*.5,(z+.07)*.5,sleeve?.081:.044,cloth],
       [x,y,z-.038,sleeve?.074:.034,cloth],[x,y,z,.019,cloth]],10);
     if(!chip&&sleeve){
       m.curve([[x,y,z-.053,.079,s.sun?brass:gold],[x,y,z-.039,.08,s.sun?gold:plum],
@@ -128,10 +147,7 @@ function arms(m,p,s,d,skin){
     }
     m.group(x,y,z,d*.161,()=>closedHand(m,d,skin,shade(skin,1.12),false,s.bride),.593,.161,-d*1.416);
     if(chip)return;
-    if(s.sun)for(let j=-1;j<=1;j++)m.group(x+.071*j,y-.201,z+.048*j,-.22*d,()=>{
-      m.rod(0,.161,0,-.101*j,.29,-.066*j,.009,brass,6);
-      lantern(m);
-    },.669,-.416*reach,.246*beat);
+    if(s.sun)m.group(x,y,z,0,()=>procession(m,p,d,reach));
     if(s.diver&&d>0) {
       m.ellipsoid(x,y+.123,z,.091,.091,.091,0xf9c4dc,14,8);
       m.ellipsoid(x-.031,y+.153,z+.081,.023,.021,.013,cream,10,6);
@@ -142,13 +158,8 @@ function arms(m,p,s,d,skin){
     },1,-.241+1.017*reach,.624);
     if((s.leaf||s.siren)&&d===(s.leaf?-1:1))m.group(x,y,z,0,()=>{
       m.rod(0,-.196,0,0,.164,0,.018,gold,9);
-      if(s.leaf)blossom(m,0,.179,0,.096,pink,gold,7);
-      else {
-        for(let i=0;i<5;i++){
-          const r=.076-i*.012;
-          m.ellipsoid(.018*i,.137+i*.04,0,r,r*.749,r*.876,i%2?shell:cream,12,7);
-        }
-      }
+      if(s.leaf)m.group(0,.18,0,0,()=>sculpture(m,'bud/pink',q=>bloom(q,.095,0xf8447f,0xffc3b5)));
+      else sculpture(m,'conch/'+s.moon,q=>conch(q,s.moon));
     },1,.051+reach*.827,-d*.357);
     if(s.bride)for(let i=-1;i<=1;i++)m.sweep([[x+.024*i,y,z+.016,.024,pearl],
       [x+.028*i,y-.041,z+.054,.019,skin],[x+.028*i,y-.106,z+.059,.002,cream]],6);
@@ -171,7 +182,7 @@ export function sovereign(m,p){
       else if(s.mask)mystery(q,p,chip);
       else tresses(q,p,s,chip);
       dress(q,p,s,chip);
-      if(!s.mask)head(q,p,s,skin);
+      if(!s.mask)surface(q,finish.skin,()=>head(q,p,s,skin));
     }));
     if(s.diver){
       if(!p.arm)for(const d of sides)m.group(d*.219,-.406,.16,d*.712,()=>cresting(m,0,0,0,.707,0x269696,0x8ce4db),1,0,d*.163);
@@ -191,7 +202,7 @@ export function sovereign(m,p){
     }else if(s.mask){
       joint(m,p,2,0,.506,.061,.136,chip=>chart(m,chip));
       m.group(0,-.058+.027*beat,.287+.236*drive,0,()=>book(m,p.arm),1,-.442+.518*drive);
-    }else if(!s.diver)joint(m,p,2,0,.33,.121,.119,chip=>{if(!chip)adorn(m,p,s);});
+    }else if(!s.diver)joint(m,p,2,0,.33,.121,.119,chip=>{if(!chip)sculpture(m,key+'/crown',q=>adorn(q,p,s));});
     for(const d of sides)arms(m,p,s,d,skin);
   },1,.119*drive-.096*prep,.046*step);
 }
