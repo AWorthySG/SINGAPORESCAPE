@@ -92,7 +92,7 @@ const sceneFragment = `
     if(grain.z>.5){
       vec3 H=sunDirection+V;
       H*=inversesqrt(max(dot(H,H),.001));
-      rgb=portraitLight(N,V,dot(N,sunDirection),max(0.,dot(N,H)),clamp(dot(N,V),0.,1.),rim,.54,0.);
+      rgb=portraitLight(N,V,dot(N,sunDirection),max(0.,dot(N,H)),clamp(dot(N,V),0.,1.),rim,.54,0.,0.);
       rgb*=.819+.181*daylight;
     }
     // Soft aerial perspective keeps the distant blocks behind the street.

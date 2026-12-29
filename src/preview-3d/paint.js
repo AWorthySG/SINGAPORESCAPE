@@ -109,8 +109,10 @@ const fragment=(sun,detail)=>`
     // coordinates before any discard or branching on a material. The
     // broad colour and silhouette still work on small, moving actors.
     ${detail?`vec2 pixel=fwidth(grain.xy);
-    float fine=(1.-smoothstep(.0024,.0105,max(pixel.x,pixel.y)))*(1.-smoothOnly);`
-      :'float fine=0.;'}
+    float px=max(pixel.x,pixel.y);
+    float fine=(1.-smoothstep(.0024,.0105,px))*(1.-smoothOnly);
+    float resolved=(1.-smoothstep(.009,.028,px))*(1.-smoothOnly);`
+      :'float fine=0.,resolved=0.;'}
     vec3 shape=N;
     ${detail?'if(smoothOnly<.5)N=reliefNormal(N,cavity,roughness);':''}
     ${sun?'if(sunlight.z<clipFloor) discard; reveal(cut);':''}
@@ -127,7 +129,7 @@ const fragment=(sun,detail)=>`
     float rim=pow(1.-facing,3.);
     vec3 colour;
     if(grain.z>.5) {
-      colour=portraitLight(N,V,key,spec,facing,rim,roughness,fine)*cavity;
+      colour=portraitLight(N,V,key,spec,facing,rim,roughness,fine,resolved)*cavity;
     } else {
     // Buildings and landscape retain the district's illustrated lighting.
     float gold=smoothstep(.15,.44,paint.r-paint.b)*smoothstep(.41,.64,paint.g);

@@ -48,7 +48,7 @@ export const finishFragment=`
     float nick=max(0.,1.-12.*abs(sin(34.*p.y+15.25*p.x+.18*sin(7.*p.x+p.y))));
     return 1.+fine*(.046*brush-.155*nick*smoothstep(.27,.92,sin(dot(p,vec2(26.,-13.)))));
   }
-  vec3 portraitLight(vec3 N,vec3 V,float key,float spec,float facing,float rim,float rough,float fine){
+  vec3 portraitLight(vec3 N,vec3 V,float key,float spec,float facing,float rim,float rough,float fine,float resolved){
     float kind=mod(floor(grain.z+.5),32.);
     float wet=climate.x*smoothstep(-.26,.82,N.y);
     float direct=keyLight.w;
@@ -76,14 +76,19 @@ export const finishFragment=`
     base+=blue*kick*(.072+.174*velvet)*skyLight+sun*.039*rim;
     // Fade fine patterning beyond arm's length. Orthographic galleries
     // have a unit view vector. Distant crowds only need the broad shading.
-    float closeup=1.-smoothstep(3.5,10.4,length(view));
-    fine*=closeup;
+    float distanceToEye=length(view);
+    float closeup=1.-smoothstep(3.5,10.4,distanceToEye);
+    // The battle camera is 15.6 units away. A boss at this distance
+    // can fill as many pixels as a close-up. Use the measured footprint
+    // for coats and costumes while keeping the distant crowd inexpensive.
+    float legible=grain.z>63.5?resolved*(1.-smoothstep(17.,24.,distanceToEye)):0.;
+    fine*=max(closeup,legible);
     vec2 p=grain.xy;
     if(grain.z>95.5){
       // Fur and keratin scatter the key light. Tint the edge with the
       // coat, so a dark animal stays dark when it turns towards the sky.
       // Keep low-frequency colour breaks longer than individual hairs.
-      float nearCoat=1.-smoothstep(6.,16.,length(view));
+      float nearCoat=max(legible,1.-smoothstep(6.,16.,distanceToEye));
       float ripple=sin(17.3*p.x+9.7*p.y)*sin(23.4*p.y-11.8*p.x);
       float fibre=sin(61.*p.x+4.75*ripple-29.*p.y);
       float roll=kick*skyLight*velvet;
@@ -104,7 +109,7 @@ export const finishFragment=`
           float comb=dot(axis,p)+2.86*nap+1.73*ripple;
           guard=sin(comb)*cos(.57*comb+61.*p.y+fibre);
         }
-        coat*=.967+nearCoat*(.047*ripple+.039*nap*closeup)+fine*.106*guard;
+        coat*=.967+nearCoat*(.047*ripple+.039*nap*max(legible,closeup))+fine*.106*guard;
         coat+=edge*(.039*soft+.086*roll+feather*.036*hard);
         coat+=mix(paint,sun,.32)*(.083*velvet+.044*warm)*direct;
       }else if(kind<8.5){
@@ -141,7 +146,7 @@ export const finishFragment=`
       float wrap=smoothstep(-.78,.86,key);
       float through=1.-smoothstep(.015,.68,abs(key+.17));
       float lip=smoothstep(.48,.92,1.-facing);
-      float sculpt=1.-smoothstep(5.7,14.,length(view));
+      float sculpt=max(legible,1.-smoothstep(5.7,14.,distanceToEye));
       vec3 dye=paint*(open+diffuse);
       vec3 back=mix(paint,blue,.44)*kick*skyLight;
       if(kind<.5){
