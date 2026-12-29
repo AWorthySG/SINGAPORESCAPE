@@ -23,7 +23,7 @@ import { lifePose } from '../game/creaturelife.js';   // a monster asleep, grazi
 import { itemIconImage } from './icons.js';
 import { CROPS, DURIAN_CULTIVARS, farmProgress } from '../data/trades.js';
 import { classAccent } from '../data/classColours.js';
-import { CLASSES } from '../data/classes.js';
+import { CLASSES, CLASS_BY_ID } from '../data/classes.js';
 import { drawHeroRig } from './heroRig.js';
 import { drawRangedHeroRig } from './rangedHeroRig.js';
 import { drawHeroArm, drawPictureTool, drawWeaponTrail, heroLocalPoint } from './heroanim.js';
@@ -32,7 +32,7 @@ import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor, releaseActorLights } from './actorlight.js';
 import { drawEquippedArms } from './appearanceart.js';
 import { PROFESSION_RIG_CLASSES, drawProfessionRig } from './professionArt.js';
-import { drawMascotHero, mascotBodyImage, mascotBodySrc, mascotFootImage, neighbourhoodArtRevision } from './mascotHero.js';
+import { drawMascotHero, mascotBodyImage, mascotBodySrc, mascotFootImage, classArtRevision } from './mascotHero.js';
 import { outfitOptions } from '../game/personal.js';
 import { equippedOffhand, exactWeapons, releasedItem, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
@@ -200,6 +200,7 @@ const SHOWCASE_BOSSES_V8 = new Set(['chilli_crab', 'merlion', 'eternal_wyrm']);
 // together. Other creatures can keep using their cached art.
 const HUNT_PAINTINGS = new Set([...MONSOON_MONSTERS, ...MONSOON_BOSSES, ...PARADE_MONSTERS, ...PARADE_BOSSES].map(m => m.id));
 function monsterArtRevision(id) {
+  if (Object.hasOwn(WATCH_ART, id)) return '?v=port-mascot';
   if (HUNT_PAINTINGS.has(id)) return '?v=11';
   if (PAINTED_SPECIES_V9.has(id)) return '?v=9';
   if (SHOWCASE_BOSSES_V8.has(id)) return '?v=8';
@@ -392,6 +393,7 @@ const TOWN_ART = new Set([
   'aworthling',   // the Merchant's follower: a copy of the Merchant's own in-game picture (hero/mascot/merchant.webp), drawn smaller
   // The living world's residents (data/consequences.js RESIDENTS), drawn by their own id.
   'life_faridah', 'life_ah_huat', 'life_auntie_kim', 'life_ubin_mum', 'life_ubin_dad', 'life_hiker', 'life_lucky',
+  'life_pagoda_keeper', 'life_pagoda_scout', 'moral_stray_dog',
   // The region quest givers (data/regionQuests.js REGION_GIVERS), and the world
   // event's lost merchant (worldevents.js draws him by this id, `artId`).
   'rq_zainab', 'rq_madam_tan', 'rq_ranger_siti', 'rq_uncle_seng', 'rq_rajoo', 'rq_mei_ling', 'rq_darren', 'rq_rosnah',
@@ -429,7 +431,8 @@ const townFile = (id) => (TOWN_ART.has(id) ? id : TOWN_ALIAS[id] || null);
 const REPAINTED_TOWN_ART = new Set(['banker', 'guide', 'hawker', 'pest_officer', 'shopkeeper', 'skills_tutor']);
 // (The A-Worthling's picture became a copy of the Merchant's in December 2026.)
 // (The Duellist, every hired mercenary's look, took up a feathered tricorn.)
-const townArtRevision = (id) => REPAINTED_TOWN_ART.has(id) ? '?v=3' : id === 'aworthling' ? '?v=merchant' : id === 'mercenary_duellist' ? '?v=tricorn' : '';
+const townArtRevision = (id) => Object.hasOwn(OVERSEAS_RESIDENTS, id) || id === 'life_lucky'
+  ? '?v=port-mascot' : REPAINTED_TOWN_ART.has(id) ? '?v=3' : id === 'aworthling' ? '?v=merchant' : id === 'mercenary_duellist' ? '?v=tricorn' : '';
 export const townArtSrc = (id) => TOWN_ART.has(id) ? `assets/creatures/townsfolk/${id}.webp${townArtRevision(id)}` : null;
 export function townPortrait(id) {
   const src = townArtSrc(townFile(id));
@@ -1701,11 +1704,11 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
 }
 
 // Monsters render via colour-tinted archetypes (def.sprite + def.color). Townsfolk
-// keep bespoke human palettes. Bosses get an aura + crown and are scaled by the caller.
+// keep their own mascot outfits. Bosses get an aura + crown and are scaled by the caller.
 export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
-  // A resident who borrows a monster's body (Lucky the dog) stands as townsfolk
-  // once their own picture has loaded; until then (or headless) the monster art.
-  const arch = opts.sprite && !townImage(npcId)?.naturalWidth && ARCH[opts.sprite];
+  // A story character can borrow a creature's stats. While its own art
+  // streams in, draw the mascot fallback, never the monster underneath.
+  const arch = opts.sprite && !townFile(npcId) && ARCH[opts.sprite];
   if (arch) return staged(ctx, cx, cy, opts, paintMonster, true, npcId, arch);
   const p = TOWN[npcId] || TOWN.villager;
   const timg = townImage(npcId);
@@ -2763,7 +2766,7 @@ export const HERO_STYLES = ['melee', 'ranged', 'magic'];
 export const CLASS_HERO_ART = new Set(CLASSES.map(({ id }) => id));
 export function heroArtSrc(classId) {
   if (!CLASS_HERO_ART.has(classId)) return null;
-  const revision = neighbourhoodArtRevision(classId) || (classId === 'fisher' ? 'fishing-vest' : classId === 'dancer' ? 'long-hair' : 'baby-aworthling');
+  const revision = classArtRevision(classId) || (classId === 'fisher' ? 'fishing-vest' : classId === 'dancer' ? 'long-hair' : 'baby-aworthling');
   return `assets/creatures/hero/${classId}.webp?v=${revision}`;
 }
 const _heroImg = new SourceArtCache({ release: releaseActorLights });
@@ -3140,9 +3143,9 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
     }
     // The hero's body (capsule, armour, helm) is cached per look and walk pose;
     // the cape, weapon and halo stay live because they animate continuously.
-    const showHelm = !exact && opts.hasHelm;
+    const showHelm = CLASS_BY_ID[opts.outfitClass || opts.jobClass]?.style === 'melee' || (!exact && opts.hasHelm);
     drawCached(c, `hero|${dancer ? 'd' : showArmour ? 1 : 0}|${showHelm ? 1 : 0}|${q}`, MASCOT_BOX, (c) => {
-    mascot(c, { shirt: body, noCross: showHelm && !dancer });
+    mascot(c, { shirt: body });
     if (dancer) {
       // A flared silk skirt with a gold waistband, and a feathered headdress.
       path(c, () => { c.moveTo(-6.5, 5); c.lineTo(6.5, 5); c.quadraticCurveTo(10, 10, 10.5, 13); c.quadraticCurveTo(0, 15.5, -10.5, 13); c.quadraticCurveTo(-10, 10, -6.5, 5); });
@@ -3166,11 +3169,14 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       c.fillStyle = '#F5B82E'; circle(c, -3.4, 2.2, 1.3); c.fill(); line(c, M_INK, 0.7);
     }
     if (showHelm && !dancer) {
-      path(c, () => { c.arc(0, -12, 7.6, Math.PI, 0); c.closePath(); }); fill(c, '#9aa6b2'); line(c, M_INK, 1.2);
-      rr(c, -7.8, -13.4, 15.6, 2.2, 1); fill(c, '#cfd6dd'); line(c, M_INK, 0.8);
-      c.fillStyle = '#b9c2cc'; rr(c, -1.4, -22, 2.8, 3.4, 1); c.fill();
-      c.fillStyle = '#C0392B'; path(c, () => { c.moveTo(-1.4, -21); c.quadraticCurveTo(-5.5, -23.5, -4.5, -28); c.quadraticCurveTo(-1, -24.5, 1.4, -22); }); c.fill(); // plume
-      c.fillStyle = 'rgba(255,255,255,0.4)'; rr(c, -5.5, -17.5, 3, 1, 0.5); c.fill();
+      path(c, () => { c.arc(0, -16.9, 7.7, Math.PI, 0); c.closePath(); }); fill(c, '#879fc0'); line(c, M_INK, 1.2);
+      for (const x of [-8.2, 5.8]) {
+        rr(c, x, -18.1, 2.4, 6.5, 1); fill(c, '#9db3d2'); line(c, M_INK, .8);
+        circle(c, x + 1.2, -14.3, .65); fill(c, '#ffd275');
+      }
+      rr(c, -8.2, -18.8, 16.4, 1.9, .8); fill(c, '#dfecd9'); line(c, M_INK, .8);
+      rr(c, -.95, -25, 1.9, 6.8, .7); fill(c, '#e3f0ff'); line(c, M_INK, .65);
+      circle(c, 0, -18.4, 1.33); fill(c, '#C0392B'); line(c, M_INK, .65);
     }
     });
     _anim.stride = was;

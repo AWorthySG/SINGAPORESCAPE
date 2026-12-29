@@ -190,60 +190,27 @@ export function stance(p,s) {
     +ease(u,.732,.816)-ease(u,.832,.958))*.064};
 }
 
-// Work in hilt space. The palm follows the angle of the weapon and the
-// thumb crosses the index finger, even through an overhead hook strike.
-function hold(m,d,s){
-  surface(m,finish.skin,()=>{
-    const c=s.skin,warm=shade(c,.812),light=shade(c,1.067),n=m.coarse?7:12;
-    m.ellipsoid(.039*d,-.002,-.031,.062,.083,.061,warm,n,m.coarse?4:7);
-    m.ellipsoid(.009*d,.023,-.048,.078,.064,.046,c,n,m.coarse?4:7);
-    if(m.coarse===2){
-      m.ellipsoid(0,0,.027,.088,.092,.057,c,8,5);
-      return;
-    }
-    const pt=(x,y,z,r,col)=>[x*d,y,z,r,col];
-    for(let j=0;j<4;j++){
-      const y=.057-.04*j,r=.0255-.0008*j,h=.078-.004*Math.abs(j-1);
-      m.sweep([pt(h*.93,y,-.047,r,warm),pt(h,y+.003,.003,r*1.19,c),
-        pt(.054,y+.002,.049,r,light),pt(.022,y+.002,.066,r,light),
-        pt(-.013,y,.064,r,c),pt(-.041,y-.006,.04,r*.883,c),
-        pt(-.047,y-.008,.022,r*.41,warm)],m.coarse?5:8,true);
-    }
-    m.sweep([pt(.012,.042,-.054,.026,warm),pt(-.039,.04,-.052,.041,c),
-      pt(-.067,.032,-.02,.038,c),pt(-.077,.021,.018,.034,light),
-      pt(-.069,.009,.056,.031,light),pt(-.046,-.002,.071,.024,c),
-      pt(-.037,-.007,.075,.009,warm)],m.coarse?6:10,true);
-    if(!m.coarse)m.group(-.062*d,.005,.08,-.702*d,()=>{
-      m.ellipsoid(0,0,0,.016,.018,.006,shade(light,1.127),9,5);
-    });
-  });
-}
 export function defend(m,s,arm,p,pose) {
   const {kind,u,pull,hit,follow,charge}=pose;
   const {step,t}=p;
   const [x,y,z,yaw,pitch,roll]=track(charge?.263:u,forms[kind]);
   const grip=[x,y+.047*step+.012*Math.sin(t*2.9),z];
-  const wrap=!!s.skin&&kind!=='fists';
-  arm(-1,grip,false,wrap);
+  arm(-1,grip);
   if(kind!=='fists')m.group(...grip,yaw,()=>{
-    if(wrap)rigid(m,'sentry/grip/'+s.skin,b=>hold(b,-1,s),m.coarse);
     rigid(m,'sentry/weapon/'+kind,b=>guardWeapon(b,kind),m.coarse);
   },1,pitch-.057*step,roll);
   const brace=.642+.077*pull+.019*Math.cos(t*3.01);
   if(kind==='spear'&&s.id!=='mercenary_spear_guard'){
     const left=[.436-.247*pull+.052*hit,brace,.358+.167*pull-.14*hit];
-    arm(1,left,false,wrap);
+    arm(1,left);
     m.group(...left,.48-.383*pull+.454*hit,()=>rigid(m,'sentry/shield/'+s.id,b=>{
-      if(wrap)hold(b,1,s);
       surface(b,finish.metal,()=>shield(b,s));
     },m.coarse),
       1,.067-.142*pull,.043*step-.113*hit);
   }else if(kind==='hook'){
     const left=[.474+.057*hit,.617+.11*pull+.083*follow-.053*step,.287-.101*hit];
-    arm(1,left,false,wrap);
+    arm(1,left);
     m.group(...left,.398,()=>{
-      if(wrap)m.group(0,.02,0,0,()=>rigid(m,'sentry/coilHand/'+s.skin,g=>hold(g,1,s),m.coarse),
-        1,.078,-1.312);
       rigid(m,'sentry/coil',rope,m.coarse);
     },1,.097*step-.17*hit,.122*step);
   }else if(kind==='fists'){

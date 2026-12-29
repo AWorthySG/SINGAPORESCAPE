@@ -72,7 +72,7 @@ test('a monster cast uses one reusable silhouette, follows facing and sun, and w
     const castHero = (opacity = 1, lift = 0, pose = null) => depth.castHeroShadow(ctx, heroOpts(), 100, 60, 1, shadowVec(0.5), opacity, lift, pose);
     painted.length = 0;
     assert.equal(castHero(), true);
-    assert.deepEqual(painted, ['assets/creatures/hero/mascot/rogue.webp', 'assets/icons/item-bronze_dagger.webp']);
+    assert.deepEqual(painted, ['assets/creatures/hero/mascot/rogue.webp?v=plated-helm', 'assets/icons/item-bronze_dagger.webp']);
     const hero = draws.at(-1);
     assert.deepEqual(hero.matrix.slice(4), [100, 60]);
     assert.notEqual(hero.image, town.image, 'the hero and the townsperson each cast their own outline');
@@ -120,7 +120,7 @@ test('a monster cast uses one reusable silhouette, follows facing and sun, and w
     pending = '';
     painted.length = 0;
     assert.equal(castHero(), true);
-    assert.deepEqual(painted, ['assets/creatures/hero/mascot/rogue-back.webp', 'assets/icons/item-iron_dagger.webp']);
+    assert.deepEqual(painted, ['assets/creatures/hero/mascot/rogue-back.webp?v=plated-helm', 'assets/icons/item-iron_dagger.webp']);
     assert.notEqual(draws.at(-1).image, hero.image);
     assert.equal(canvases, 10, 'a changed rear stance bakes once');
   } finally {

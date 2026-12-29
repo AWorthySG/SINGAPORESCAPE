@@ -101,7 +101,7 @@ export function silks(m,s){
   }
 }
 export function goods(m,s) {
-  if(!s.skin)return false;
+  if(!s.port)return false;
   if(m.coarse){
     if(s.trade!=='net')return false;
     for(let j=-3;j<=3;j++){

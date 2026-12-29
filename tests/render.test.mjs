@@ -1123,14 +1123,10 @@ test('art pack 10: residents, zone signs, story objects and UI badges use their 
   const { townArt, worldArt } = await import('../src/render/sprites.js');
   const { RESIDENTS } = await import('../src/data/consequences.js');
   const { UI_ICONS, uiIconHTML } = await import('../src/render/icons.js');
-  // Every living-world resident has their own townsfolk picture, except one
-  // drawn as a creature (artId, #1012), which wears that creature's painting.
-  const { speciesArt } = await import('../src/render/sprites.js');
-  const { getNpc } = await import('../src/data/npcs.js');
-  for (const [id, r] of Object.entries(RESIDENTS)) {
-    if (r.artId) assert.ok(speciesArt().has(getNpc(r.artId)?.family), `${id} wears the ${r.artId}'s painting`);
-    // The Chinatown pagoda keeper (#1157) still awaits a painting.
-    else if (id !== 'life_pagoda_keeper') assert.ok(townArt().has(id), `${id} has its own townsfolk art`);
+  // Residents have their own portraits, including the scout whose dialogue
+  // still uses the goblin definition.
+  for (const id of Object.keys(RESIDENTS)) {
+    assert.ok(townArt().has(id), `${id} has its own townsfolk art`);
   }
   // Each resource zone's signpost wears its skill's sign; ordinary signs stay plain.
   const { buildWorld } = await import('../src/data/world.js');

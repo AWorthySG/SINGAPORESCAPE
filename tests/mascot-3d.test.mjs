@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { CLASSES } from '../src/data/classRoster.js';
 import { Mesh } from '../src/preview-3d/mesh.js';
 import { hero } from '../src/preview-3d/actors.js';
-import { enamel, finish } from '../src/preview-3d/surfaces.js';
+import { OVERSEAS_RESIDENTS } from '../src/data/overseasResidents.js';
+import { WATCH_ART } from '../src/data/raidWatch.js';
+import { townModel } from '../src/world-3d/town/residents.js';
+import { creature } from '../src/world-3d/wildlife.js';
+import { ticketAttendant } from '../src/world-3d/city/service.js';
+import { costumeFinish, enamel, finish } from '../src/preview-3d/surfaces.js';
 import { smile } from '../src/preview-3d/models/figure.js';
 import { fitJacket } from '../src/preview-3d/models/fitMascot.js';
 
@@ -52,7 +57,7 @@ test('crowd meshes keep their silhouette and do not replace the close portrait',
 
 test('all playable classes share the enamel figure and release the parent outfit and material', () => {
   const m = new Mesh(), parent = { id: 'parent' };
-  for (const { id } of CLASSES) {
+  for (const { id, style } of CLASSES) {
     m.reset();
     m.material = finish.leather;
     m.attire = parent;
@@ -61,8 +66,33 @@ test('all playable classes share the enamel figure and release the parent outfit
     assert.equal(m.material, finish.leather, id);
     assert.equal(m.count % 3, 0, id);
     assert.ok(m.buffer.every(Number.isFinite), id);
+    if (style === 'melee') {
+      // Exclude the breastplate, weapon and any trim below the forehead.
+      assert.ok(m.modelView.surfaces.some((tag, i) => {
+        const kind = tag & 255;
+        return m.data[i * 9 + 1] > 1.33 && (kind === costumeFinish.metal || kind === finish.metal);
+      }), id + ' wears a plated helmet');
+    }
     for (const finish of [enamel.ink, enamel.ivory]) {
       assert.ok(m.modelView.surfaces.some(tag => (tag & 255) === finish), id);
+    }
+  }
+});
+
+test('residents, watch patrols, story visitors and the ferry attendant share the player face', () => {
+  const m = new Mesh();
+  const ids = [...Object.keys(OVERSEAS_RESIDENTS), ...Object.keys(WATCH_ART),
+    'life_pagoda_keeper', 'life_pagoda_scout', 'life_lucky', 'moral_stray_dog', 'ferry_attendant'];
+  for (const id of ids) {
+    m.reset();
+    if (id === 'ferry_attendant') ticketAttendant(m, true, .3);
+    else {
+      const model = townModel(id);
+      assert.ok(model, id);
+      creature(m, model, { npcId: id, def: { role: 'villager' }, alive: true }, .3, 0, 0, 0);
+    }
+    for (const material of [enamel.ink, enamel.ivory]) {
+      assert.ok(m.modelView.surfaces.some(tag => (tag & 255) === material), id);
     }
   }
 });

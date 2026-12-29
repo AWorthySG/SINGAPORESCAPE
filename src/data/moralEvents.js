@@ -55,7 +55,7 @@ export const MORAL_EVENTS = [
     after: { good: 'Selling kaya toast now. Honest work, lah!', evil: 'Ugh... not you again...' },
   },
   {
-    id: 'stray_dog', art: 'stray_dog', name: 'Injured stray dog', zone: 'MacRitchie Reservoir', x: 40, y: 58,
+    id: 'stray_dog', art: 'stray_dog', portrait: 'moral_stray_dog', name: 'Injured stray dog', zone: 'MacRitchie Reservoir', x: 40, y: 58,
     text: 'A skinny stray limps towards you, one paw bloody from a fishing hook. It has an expensive-looking old collar.',
     good: { label: 'Pull out the hook and feed it (Good)', karma: 10, skill: 'hunter', xp: 0.3, bless: true,
       outcome: 'You ease the hook out and share your food. It licks your hand and trots off, tail wagging.' },

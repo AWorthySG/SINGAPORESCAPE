@@ -78,6 +78,12 @@ function driver(ctx, cls, x, y, height) {
   ctx.scale(height / 40, height / 40);
   oval(ctx, 22, 20, 20, 19, car ? '#00ac73' : bus ? '#503446' : '#78d730');
   oval(ctx, 25, 24, 17, 15, '#ffdbab');
+  // The steel brow, mark and open cheek guards match the loaded plate.
+  oval(ctx, 22, 11, 20, 10, car ? '#168467' : bus ? '#974566' : '#66972c');
+  panel(ctx, 3, 11, 39, 3, 1, '#ffe1a2', ink, 1.1);
+  for (const x of [5, 39]) panel(ctx, x, 13, 4, 11, 2, '#7688a4', ink, 1.1);
+  path(ctx, [23, 17.5, 28, 17.5], null, ink, 1.5);
+  path(ctx, [25.5, 15, 25.5, 20], null, ink, 1.5);
   for (const eye of [19, 33]) path(ctx, [eye - 3, 23, eye, 20, eye + 3, 23], null);
   path(ctx, [21, 27, 26, 32, 31, 27], '#fa7161', ink, 2);
   ctx.restore();

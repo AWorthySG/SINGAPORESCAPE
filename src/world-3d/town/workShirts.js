@@ -1,4 +1,4 @@
-import {bead,brass,gold,gleam,ink,pearl,sides,tau} from '../../preview-3d/models/figure.js';
+import {bead,brass,gold,gleam,ink,pearl,sides,skin,tau} from '../../preview-3d/models/figure.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {shade} from '../creatures/shapes.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
@@ -128,6 +128,6 @@ export function portSleeve(m,s,guard,start,elbow,hand){
       low(.474,.09,col),low(.547,.102,light),low(.618,.092,dark),
       low(.675,.091,rolledEdge),low(.771,.087,rolledEdge),low(.82,.074,dark)],n,true));
   }
-  surface(m,finish.skin,()=>m.sweep([low(short?.287:.653,short?.076:.062,shade(s.skin,.737)),
-    low(.821,.065,s.skin),low(1,.059,s.skin)],n,true));
+  surface(m,finish.skin,()=>m.sweep([low(short?.287:.653,short?.076:.062,shade(skin,.737)),
+    low(.821,.065,skin),low(1,.059,skin)],n,true));
 }

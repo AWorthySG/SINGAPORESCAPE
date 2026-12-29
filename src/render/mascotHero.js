@@ -17,7 +17,10 @@ export function mascotBodySrc(classId, rear = false) {
 
 // Repainted portraits and bodies share a fresh URL revision.
 const neighbourhoodIds = new Set(NEIGHBOURHOOD_PROFESSIONS.map(({ id }) => id));
-export const neighbourhoodArtRevision = (classId) => neighbourhoodIds.has(classId) ? 'baby-aworthling-outfits' : null;
+export function classArtRevision(classId) {
+  if (CLASS_BY_ID[classId]?.style === 'melee') return 'plated-helm';
+  return neighbourhoodIds.has(classId) ? 'baby-aworthling-outfits' : null;
+}
 const MASCOT_REVISIONS = { startup_founder: 'grey-hoodie', dancer: 'long-hair' };
 // Long hair painted past the egg's sides widens a picture by this many pixels
 // each side (the Dancer's, December 2026). Hands and feet still go where the
@@ -29,7 +32,7 @@ function loadMascotImage(src) {
   if (!images.has(src)) {
     const img = new Image();
     const id = src.match(/mascot\/([a-z_]+?)(-back)?\.webp$/)?.[1];
-    const revision = neighbourhoodArtRevision(id) || MASCOT_REVISIONS[id];
+    const revision = classArtRevision(id) || MASCOT_REVISIONS[id];
     img.src = revision ? `${src}?v=${revision}` : src;
     images.set(src, img);
   }

@@ -35,7 +35,7 @@ for(const [type,ids] of Object.entries(street))for(const id of ids.split(' '))sh
 export const footwearFor=id=>shoesByName.get(id);
 
 function openShoe(m,s,sole,c){
-  const colour=s.skin||skin;
+  const colour=skin;
   const band=s.trade==='paddle'||s.trade==='buns'?s.trim:c;
   surface(m,finish.skin,()=>{
     m.lathe([[-.061,.094,.133,colour,.032],[-.05,.104,.144,colour,.035],
@@ -88,7 +88,7 @@ function shoe(m,s,k){
   };
   sheet(m,foot,n,m.coarse?4:9,(u,v)=>shade(c,.853+.285*v+.053*Math.cos(tau*u*2)));
   if(low){
-    surface(m,finish.skin,()=>m.ellipsoid(0,.081,-.019,.083,.064,.084,(s.skin||skin),11,6));
+    surface(m,finish.skin,()=>m.ellipsoid(0,.081,-.019,.083,.064,.084,skin,11,6));
     m.ellipsoid(0,.05,.097,.041,.018,.043,trim,9,4);
     bead(m,0,.064,.116,.015,gold);
   }else {
