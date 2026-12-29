@@ -1,6 +1,7 @@
 import {shade,sides,pearl,rose,dark,gold,iris,lock} from './shapes.js';
 import {vane,vaneTip} from './vanes.js';
 import {contour,marking} from './contour.js';
+import {horns} from '../forms/imps.js';
 import {loop} from '../../preview-3d/models/figure.js';
 
 export function ear(m,d,length,c,inner,fold=0){
@@ -19,11 +20,11 @@ export function ear(m,d,length,c,inner,fold=0){
     [a*.663,.074,-.01,.002,c]],6);
 }
 
-export function mischief(m,p,c,toy,imp){
-  const {fan=1,reach=1,mane=1}=p.form||{};
+export function mischief(m,p,c,imp){
+  const {fan=1,reach=1}=p.form||{};
   const bone=0xffebbe;
-  const w=toy?.241:imp?.208:.258;
-  const muzzle=toy?.269:imp?.315:.348;
+  const w=imp?.208:.258;
+  const muzzle=imp?.315:.348;
   const lower=shade(c,.878);
   const head=contour(m,[[-.261,0,.021,.021],[-.212,.149,-.104,.143],
     [-.102,w*.914,-.156,.216],[-.006,w,-.207,.233,-.123],
@@ -32,17 +33,15 @@ export function mischief(m,p,c,toy,imp){
     c,{belly:lower,n:16,back:shade(c,1.079)});
   for(const d of sides){
     m.group(d*w*.832,.017,.002,d*.222,()=>{
-      ear(m,d,(toy?.34:imp?.194:.288)*(.513+.487*fan),c,toy?0xe48f55:imp?0x832847:0xab6b37,toy?-.31:imp?.181:-.057);
-      if(!toy&&d>0)loop(m,.087,-.082,.018,.025,.042,.009,gold,9);
+      ear(m,d,(imp?.194:.288)*(.513+.487*fan),c,imp?0x832847:0xab6b37,imp?.181:-.057);
+      if(d>0)loop(m,.087,-.082,.018,.025,.042,.009,gold,9);
     });
-    if(imp)m.curve([[d*.117,.123,-.009,.073,0x63283c],[d*.151,.247,-.025,.064,0x4d2030],
-      [d*.194,.326,-.103,.034,0x995448],[d*.149,.389*mane,-.196,0,0xf9c373]],9);
-    const x=w*.443,r=toy?.05:imp?.038:.042;
+    if(imp)horns(m,p,d);
+    const x=w*.443,r=imp?.044:.042;
     m.group(d*x,.036,.19,d*.343,()=>{
       m.ellipsoid(0,0,-.011,r*1.717,r*1.278,.041,shade(c,.493),11,6);
-      iris(m,0,.003,.012,r,imp?0xffd128:toy?0x804830:0xda6e20,pearl,imp?.662:.878);
-      const b=toy?.032:-.009;
-      m.curve([[-.078*d,.036+b,.014,.007,lower],[-.037*d,.039+b,.031,.027,lower],
+      iris(m,0,.003,imp?.016:.012,r,imp?0xffd128:0xda6e20,pearl,imp?.662:.878);
+      m.curve([[-.078*d,.027,.014,.007,lower],[-.037*d,.03,.031,.027,lower],
         [.041*d,.082,.018,.034,c],[.117*d,.084,-.021,.018,lower],
         [.141*d,.144,-.099,.001,dark]],7);
       m.sweep([[-.041*d,-.027,.014,.006,lower],[.024*d,-.051,.014,.014,shade(c,1.233)],
@@ -50,11 +49,11 @@ export function mischief(m,p,c,toy,imp){
     });
     if(!m.coarse)marking(m,head,[[-.103,1.771*d,.001],[.018,d*1.879,.022],
       [.127,d*1.837,.013],[.159,d*1.928,.002]],shade(c,.793));
-    if(!toy)m.sweep([[d*.106,-.136,.218,.019,bone],[d*.119,-.108,.257,.022,pearl],
+    m.sweep([[d*.106,-.136,.218,.019,bone],[d*.119,-.108,.257,.022,pearl],
       [d*.131,-.059,.267,.013,bone],[d*.122,-.024,.249,.001,pearl]],7,true);
   }
   m.group(0,.001,.161,0,()=>{
-    const l=(toy?.131:.207)*(.741+.259*reach);
+    const l=(imp?.149:.199)*(.741+.259*reach);
     contour(m,[[-.077,0,.014,.014],[-.012,.046,-.042,.079],
       [.093,.071,-.068,.021],[l*.811,.059,-.081,.001],[l,0,-.069,-.069]],
       c,{n:11,belly:shade(c,.708)});
@@ -63,7 +62,7 @@ export function mischief(m,p,c,toy,imp){
   m.group(0,-.104,.097,0,()=>{
     contour(m,[[-.156,0,-.027,-.027],[-.056,.165,-.084,.018],[.071,.162,-.103,.018],
       [.139,.105,-.079,.007],[.181,0,-.011,-.011]],lower,{n:12,back:dark});
-    if(toy||p.hit>.213)m.ellipsoid(0,.013,.096,.076,.014,.061,rose,9,6);
+    if(p.hit>.213)m.ellipsoid(0,.013,.096,.076,.014,.061,rose,9,6);
   },1,.041+.273*p.hit);
   m.curve([[-.135,-.063,.199,.003,dark],[-.073,-.108,.247,.011,dark],
     [.026,-.108,.277,.01,dark],[.147,-.046,.183,.003,dark]],6);

@@ -175,7 +175,7 @@ function face(m,p,s){
 export function captain(m,p,s) {
   const {c,k,drive,beat}=p;
   if(s.goblin){
-    mischief(m,p,c,false,false);
+    mischief(m,p,c,false);
     for(const d of sides){
       m.curve([[0,-.122,.271,.009,ink],[d*.082,-.124,.268,.011,ink],
         [d*.129,-.091,.249,.005,ink],[d*.166,-.076,.187,.001,ink]],6);

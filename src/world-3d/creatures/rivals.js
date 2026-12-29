@@ -11,7 +11,7 @@ import {contour} from './contour.js';
 import {crag} from './masonry.js';
 import {closedHand} from '../../preview-3d/models/hands.js';
 import {eye,cheek,shade,smile,lock,dark,rose,pearl,gold,sides} from './shapes.js';
-import {membrane} from './flight.js';
+import {pinions,coals} from '../forms/imps.js';
 import {bead,loop,badge} from '../../preview-3d/models/figure.js';
 import {leaf,rosette} from '../field/details.js';
 
@@ -83,7 +83,7 @@ function hat(m){
   bead(m,-.141,.206,.216,.043,gold);
 }
 function head(m,p,c){
-  const {key}=p,bandit=key==='bandit',outlaw=key==='outlaw',skeleton=key==='skeleton',toy=key==='toyol';
+  const {key}=p,bandit=key==='bandit',outlaw=key==='outlaw',skeleton=key==='skeleton';
   if(skeleton){
     deathMask(m,p,bone,0x68dae0,.108+p.hit*.463);
     return helm(m,p);
@@ -136,9 +136,8 @@ function head(m,p,c){
       [-.083,.237,.264,wine,.009],[-.041,.237,.247,red,.018],[-.029,.141,.206,wine,.012]],14,true,true);
     m.curve([[-.22,-.031,.123,.017,red],[0,-.071,.269,.021],[.223,-.039,.118,.016]],8);
   }else{
-    mischief(m,p,c,toy,imp);
-    if(!imp&&!p.unarmed)browLocks(m,toy?0x91ab35:ink,toy?0xcecf44:0x684029,
-      3+Math.floor((p.form?.rays||3)*.43),toy?.106:.051);
+    mischief(m,p,c,imp);
+    if(!imp)browLocks(m,ink,0x684029,3+Math.floor((p.form?.rays||3)*.43),.051);
   }
 }
 
@@ -183,20 +182,20 @@ function mossStone(m,p){
 }
 
 export function brute(m,p){
-  const {step,hit,key,t,unarmed}=p;
+  const {step,hit,key,t}=p;
   if(key==='stone_golem')return mossStone(m,p);
-  if(key==='toyol'&&!unarmed)return toyol(m,p);
-  const skel=key==='skeleton',imp=key==='imp',toy=key==='toyol',guard=key==='goblin';
+  if(key==='toyol')return toyol(m,p);
+  const skel=key==='skeleton',imp=key==='imp',guard=key==='goblin';
   const outlaw=key==='outlaw',bandit=key==='bandit';
-  const skin=p.art==='wildform_goblin'?0xf97d23:outlaw?pearl:bandit?0xffd88e:imp?0xcc3830:skel?bone:guard?0x88bb36:unarmed?p.c:0xbdc637;
-  const dress=outlaw?0x46303d:bandit?0x9e562b:imp||toy?skin:leather;
-  const y=(toy?.478:imp?.461:skel?.522:guard?.479:.448)+.038*Math.abs(step)+.016*Math.sin(t*4)-.031*hit;
+  const skin=p.art==='wildform_goblin'?0xf97d23:outlaw?pearl:bandit?0xffd88e:imp?0xcc3830:skel?bone:0x88bb36;
+  const dress=outlaw?0x46303d:bandit?0x9e562b:imp?skin:leather;
+  const y=(imp?.406:skel?.522:guard?.479:.448)+.038*Math.abs(step)+.016*Math.sin(t*4)-.031*hit;
   for(const d of sides){
     const z=d*step*.14+.048+d*.038;
     const h=.079+Math.max(0,d*step*.105);
     m.sweep([[.089*d,y-.033,0,.081,skin],[.144*d,.234+.026*d*step,z+.039,skel?.04:.061],
       [.151*d,h,z,skel?.034:.056]],7);
-    const barefoot=skel||toy||imp;
+    const barefoot=skel||imp;
     m.group(.15*d,h,z,.246*d,()=>{
       if(skel)m.curve([[0,.197,.027,.034,bone],[.016*d,.114,.019,.018,bone],
         [0,.026,.016,.029,bone]],6);
@@ -213,8 +212,8 @@ export function brute(m,p){
   }
   if(outlaw||bandit)cloak(m,t,hit,outlaw?ink:cloth,outlaw?wine:leather);
   m.group(0,y,.071*hit,0,()=>{
-    p.bodyTrim?.();
-    if(!unarmed&&key!=='toyol')uniform(m,p,dress);
+    if(imp)pinions(m,p);
+    else uniform(m,p,dress);
     if(p.art==='wildform_goblin') {
       for(let i=0;i<7;i++)leaf(m,0,.572,0,i*.897,.417,0x6b9424,.083,.354);
       bead(m,0,.624,0,.081,0x7dbd43);
@@ -230,7 +229,7 @@ export function brute(m,p){
         [.191,.099*j+.074,.03,.026]],7);
       m.ellipsoid(0,-.12,0,.168,.063,.106,bone,11,6);
     }else{
-      const waist=toy?.151:guard?.186:imp?.124:.203;
+      const waist=guard?.186:imp?.139:.203;
       m.lathe([[-.191,0,0,leather],[-.134,waist*.93,.151,dress,.02],
         [-.078,waist,.143,dress,.026],[.003,waist*.904,.136,dress,.014],
         [.098,waist+.044,.163,dress],[.161,waist+.021,.123,dress,.017],
@@ -239,9 +238,7 @@ export function brute(m,p){
         if(guard||outlaw||bandit)m.rod(-.131,.177,.123,.145,-.053,.162,.041,brass,8);
         m.frustum(0,-.093,.014,.219,.221,.067,leather,12);
         m.block(0,-.096,.226,.089,.068,.026,gold,.012);
-        if(toy&&!unarmed)for(let j=0;j<9;j++)leaf(m,0,-.122,.019,j*.698,.269,0x788333,-.477,.278);
-      }
-      if(imp)for(const d of sides)membrane(m,d,t*8,0x6a1b37,0xdf433a,0x992331,p.form);
+      }else coals(m,skin);
       if(outlaw){
         for(const d of sides)m.curve([[0,.133,-.132,.051,red],[-.156,.143,-.267,.056],
           [-.307,.156+.046*d*Math.sin(t*6),-.356,.049,wine],[-.445,.145+.102*d,-.483,.007]],7);
@@ -252,21 +249,20 @@ export function brute(m,p){
       const prep=p.windup?1:Math.max(0,1-Math.abs((p.swing||0)-.24)*4.11);
       const draw=leading?hit:0;
       const hold=!leading&&(guard||skel);
-      const hand=[d*(.304+.057*prep-.084*draw),
+      const hand=[d*((imp?.343:.304)+.057*prep-.084*draw),
         -.017+.061*d*step+(outlaw&&leading?.116:0)+.067*draw+.068*prep,
-        (hold?.221:.147)+draw*(guard?.361:.178)+(leading&&guard?-.113*prep:0)];
+        (hold?.221:imp?.227:.147)+draw*(guard||imp?.361:.178)+(leading&&guard?-.113*prep:0)];
       const elbow=[.306*d,.06-.071*prep,.016+.051*draw];
       m.curve([[d*.148,.128,0,skel?.034:.083,dress],[...elbow,skel?.031:.068,skin],
         [...hand,skel?.026:.049]],8);
       if(skel)bead(m,...elbow,.048,bone);
       m.group(...hand,-d*.24,()=>closedHand(m,d,skin,shade(skin,1.143),!skel),skel?.719:.89);
-      if(p.handTrim)m.group(...hand,0,()=>p.handTrim(d));
       if(hold)m.group(hand[0],hand[1],hand[2]+.064,0,()=>buckler(m,skel),.434+.566*(p.form?.fan??1));
-      if(leading&&!toy){
-        const angle=outlaw?-.013-.278*draw:guard?.83+draw*.814-prep*.76:.386+draw*1.313-prep*.771;
+      if(leading){
+        const angle=outlaw?-.013-.278*draw:imp?.151+draw*1.334-prep*.598:guard?.83+draw*.814-prep*.76:.386+draw*1.313-prep*.771;
         m.group(...hand,.157,()=>{weapon(m,key,hit);fittings(m,p);},.431+.569*(p.form?.reach??1),angle,(outlaw?0:.27)*(1-draw));
       }
     }
-    m.group(0,(skel?.453:.383)-.057*hit,.049+.083*hit,0,()=>{head(m,p,skin);p.headTrim?.();},guard?.936:bandit?.913:1,.146*hit,.045*step);
+    m.group(0,(skel?.453:imp?.347:.383)-.057*hit,(imp?.147:.049)+.083*hit,0,()=>head(m,p,skin),guard?.936:bandit?.913:1,.146*hit,.045*step);
   },1,.125*hit);
 }

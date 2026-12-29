@@ -65,17 +65,7 @@ export function uniform(m,p,c){
   const bright=stage==='celestial'||stage==='divine',old=stage==='elder'||stage==='ancient';
   const crew=key==='cursed_pirate'||key==='drowned_sailor',band=key==='bandit'||key==='outlaw';
   const royal=key==='bronze_warrior'||key==='temasek_guardian'||key==='majapahit_revenant';
-  const scare=key==='scarecrow',wings=key==='imp';
-  if(wings){
-    const n=stage==='young'?1:Math.min(rays,6);
-    for(const d of sides)for(let j=0;j<n;j++){
-      const u=j/n;
-      vaneTip(m,[d*.087,.047,-.061],[d*(.172+.09*u),.061-.176*u,-.173],
-        [d*(.259+.245*u),.219*mane-.442*u,-.251-.074*reach],
-        [.033,.052,.011],j%2?red:0x6a244e,bright?gold:ink);
-    }
-    if(rank<6)return;
-  }
+  const scare=key==='scarecrow';
   if(scare){for(const d of sides)harvest(m,p,d);return;}
   if(!stage||stage==='young'||stage==='wild'||key==='smuggler')roll(m,band?red:shade(c,1.384),.129);
   if(crew&&old||habitat&&band){
