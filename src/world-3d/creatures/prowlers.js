@@ -1,3 +1,4 @@
+import {mane,clouds} from '../forms/felids.js';
 import {bearing,catTail} from './felines.js';
 import {guardHair} from '../forms/coat.js';
 import {contour,marking,rosette} from './contour.js';
@@ -124,7 +125,8 @@ export function prowler(m,p){
   }
   const skin=contour(m,torso,c,
     {back:shade(c,.92),belly:trim,n:16,bib:fox?-.49:-.687});
-  flankMarks(m,skin,c,ink,stripes,spots);
+  if(key==='clouded_leopard')clouds(m,skin,c,ink);
+  else flankMarks(m,skin,c,ink,stripes,spots);
   guardHair(m,p,skin,c,trim,{width:long?.801:fox?.962:.857,bristle:key==='onyx_stalker'});
   tail(m,p,rump+.043,c,trim,ink,fox);
   for(const d of sides)for(const a of sides){
@@ -157,6 +159,7 @@ export function prowler(m,p){
   }
   insignia(m,p,skin,chest);
   m.group(.016*step,h,reach,pose.turn+.086*Math.sin(p.t*2.24),()=>{
+    mane(m,p,c,trim,ink);
     predatorFace(m,p,c,trim,ink,{fox,spots,stripes});
   },pose.skull*(young?1.139:fox?.923:long?1.019:.993),pose.pitch+.112*hit-.041,.047*step);
 }

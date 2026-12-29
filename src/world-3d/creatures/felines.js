@@ -1,3 +1,5 @@
+import {balance,crouch} from '../forms/felids.js';
+
 // Heights and reaches at rest are offsets from the running stance. Draw
 // the shoulder down for a stalk or stretch, the pelvis down for a sit.
 // The paws return to the gait as the animal moves or commits to a pounce.
@@ -20,9 +22,9 @@ const pose={
   riverbend_fox:  [-.197,-.053,.061,-.034,-.011,.151,1.057,1,1.042,.143,-.139],
 };
 export function bearing({form,key,hit,walk,t,windup}){
-  const [hip,shoulder,head,nose,front,rear,breadth,paw,skull,turn,pitch]=pose[form?.stock]||pose[key]||pose.clouded_leopard;
+  const [hip,shoulder,head,nose,front,rear,breadth,paw,skull,turn,pitch,raised]=crouch(form)||pose[form?.stock]||pose[key]||pose.clouded_leopard;
   const rest=(1-.95*(walk||0))*(1-hit)*(windup?.72:1);
-  const lift=key==='tiger_cub'?.133:key==='mirror_fox'?.191:key==='copperbrush_fox'?.082:0;
+  const lift=raised??(key==='tiger_cub'?.133:key==='mirror_fox'?.191:key==='copperbrush_fox'?.082:0);
   return {rump:hip*rest,withers:shoulder*rest,head:head*rest,nose:nose*rest,
     front:front*rest,rear:rear*rest,raise:lift*rest*(1+.168*Math.sin(3.745*t)),
     turn:turn*rest,pitch:pitch*rest,breadth,paw,skull};
@@ -43,6 +45,7 @@ const tails={
 };
 
 export function catTail(m,p,y,c,trim,ink){
+  if(balance(m,p,y,c,trim,ink))return;
   const [curl,length,rise,sag,end,width]=tails[p.key]||tails.clouded_leopard;
   const pale=p.art==='wildform_nebula_sunda_cat'?0xfff2d6:c;
   const banded=/cub|tabby|mouser|leopard|sunda/.test(p.key);
