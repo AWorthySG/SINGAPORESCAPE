@@ -103,6 +103,15 @@ function crest(m,p,s){
       },1,-.814-.116*i);
     }
   }
+  if(s.stone){
+    m.group(0,.146,.134,0,()=>gem(m,0,0,0,.057,0xe34a24),1,-.571);
+    for(const d of sides){
+      m.curve([[d*.006,.086,.194,.007,brass],[d*.065,.149,.131,.021,gold],
+        [d*.093,.21,.053,.031,cream],[d*.069,.252,-.107,.002,gleam]],8);
+      m.curve([[d*.066,-.085,.376,.011,cream],[d*.129,-.083,.312,.017,cream],
+        [d*.14,-.084,.194,.021,s.pale],[d*.18,-.074,.141,.003,cream]],7);
+    }
+  }
   if(s.zenith)m.group(0,.201,.034,0,()=>coronet(m,.148,0x8054ba));
   if(s.censer)gem(m,0,.163,.162,.071,red);
   if(s.night)badge(m,0,.156,.178,.072,gold,5);
@@ -139,8 +148,8 @@ function profile(m,p,s){
       m.ellipsoid(0,0,0,.047,.027,.036,shade(tip,1.067),11,6);
       m.ellipsoid(.004*d,.014,.023,.015,.008,.013,ink,9,4);
     },1,-.176);
-    m.curve([[.05*d,.068,.209,.009,gold],[.119*d,.111,.151,.026,s.brick?cream:base],
-      [.166*d,.129,.091,.029,s.brick?cream:base],[.232*d,.191,.024,.002,s.mane]],8);
+    m.curve([[.05*d,.068,.209,.009,gold],[.119*d,.111,.151,.026,s.brick||s.stone?cream:base],
+      [.166*d,.129,.091,.029,s.brick||s.stone?cream:base],[.232*d,.191,.024,.002,s.mane]],8);
   }
   for(const d of sides){
     if(s.jade||s.mist){jadeEyes(m,d,s);continue;}
@@ -150,7 +159,8 @@ function profile(m,p,s){
       m.ellipsoid(x*d,.039,z-.022,.094,.084,.051,slate,13,9);
       m.ellipsoid(x*d,.038,z-.007,.085,.078,.052,0xf34983,13,9);
       gaze(m,x*d,.042,z+.032,.064,1.243,ink,.451);
-    }else gaze(m,x*d,.033,z,s.round?.043:.04,s.round?1.32:1.112,s.fire?0xff9534:0xb87027,.757,.46);
+    }else if(s.stone)gaze(m,d*.149,.036,.174,.044,1.116,0xe9a027,.701,.478);
+    else gaze(m,x*d,.033,z,s.round?.043:.04,s.round?1.32:1.112,s.fire?0xff9534:0xb87027,.757,.46);
     if(baby)blush(m,d*.173,-.049,z-.051,.032,.837);
     if(baby)m.ellipsoid(d*.036,.001,.277,.011,.009,.011,ink,7,4);
   }

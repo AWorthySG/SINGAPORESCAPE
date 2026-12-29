@@ -112,6 +112,25 @@ function forepaw(m,p,s,d,b,y){
   else limb(false);
 }
 
+// Re-sample the same throat line for the ventral scales and their
+// edges. The collar then flexes with the neck while the jaws lunge.
+function forestThroat(m,head,y,pale) {
+  const [x,h,z]=head;
+  const rows=[];
+  for(let i=0;i<=5;i++){
+    const t=i/5,b=(1-t)*(1-t),v=t*t;
+    const width=.119-.038*t,part=2*t*(1-t);
+    const cx=x*t,cy=(y-.083)*b+(y+.142)*part+(h-.046)*v;
+    const cz=.191*b+.296*part+(z+.039)*v;
+    rows.push([cx,cy,cz,width,pale]);
+    if(i!==5){
+      const c=i%2?0xffe3a4:cream;
+      m.curve([[-1,0],[-.748,.599],[0,.962],[.748,.599],[1,0]].map(([a,t])=>
+        [cx+width*a,cy-.024*t,cz+width*t,.006+.008*t,c]),6);
+    }
+  }
+  m.sweep(rows,14);
+}
 function lowDrake(m,p,s,head){
   const {key,c,k,drive,prep,beat,step}=p;
   const [x,h,z]=head;
@@ -134,11 +153,17 @@ function lowDrake(m,p,s,head){
       [tail[0]-.227,tail[1]+.113,tail[2]+.021,.049,0x117e7a],
       [tail[0]-.217,tail[1]-.002,tail[2]+.039,.039,0x61dcc2],[tail[0]-.139,tail[1]+.022,tail[2]+.046,.003,cream]],9);
   }
-  if(s.stone||s.jade||s.round)for(let j=-2;j<=2;j++){
+  if(s.stone)for(let j=-2;j<=2;j++){
+    const [a,b,z]=tail,dx=.073*j,dy=.213-.027*j*j;
+    vaneTip(m,[a,b-.041,z-.022],[a+dx*.817,b+.39*dy,z+.055],
+      [a+1.433*dx-.091,b+dy,z+.172],[.056,-.022*j,.021],
+      j%2?0x418536:0x9cae28,0x1f663b,[0,-.123,1]);
+  }
+  if(s.jade||s.round)for(let j=-2;j<=2;j++){
     const [a,b,z]=tail;
-    const tip=s.round?0x9853eb:s.stone?0x6b9b31:0x18a969;
+    const tip=s.round?0x9853eb:0x18a969;
     vaneTip(m,[a,b-.059,z-.018],[a+.045*j,b+.073,z+.019],
-      [a+.103*j,b+.211-.022*j*j,z+(s.stone?.147:.058)],[.054,-.011*j,.014],tip,s.round?ice:k);
+      [a+.103*j,b+.211-.022*j*j,z+.058],[.054,-.011*j,.014],tip,s.round?ice:k);
   }
   if(s.stone||s.round)for(let j=1;j<6;j++) {
     const [u,h,z,r]=path[j];
@@ -147,7 +172,7 @@ function lowDrake(m,p,s,head){
       [u+.116*d,h+r+.128-j*.011,z-.13],[.047,.016,.017],ridge,s.stone?0xf4cf77:pink);
   }
   if(s.fire)flame(m,...tail,.173,gold,p.t);
-  else if(s.stone||s.jade)for(let i=-1;i<=1;i++)tuft(m,...tail,.64,i,k,s.jade?0x9fed6e:gold,i*.778);
+  else if(s.jade)for(let i=-1;i<=1;i++)tuft(m,...tail,.64,i,k,0x9fed6e,i*.778);
   if(s.fire)for(const d of sides) {
     membrane(m,p,d);
     if(!p.arm)for(let j=0;j<3;j++)flame(m,d*(.211+.046*j),.449-.011*j,-.128*j,.281+.054*j,0xf47312,p.t+j);
@@ -163,12 +188,13 @@ function lowDrake(m,p,s,head){
         [d*(.149-.007*i),level+.058,back-.196],[.017,.044,-.021],
         s.jade?0x139066:0x6f9626,i%2?k:cream,[d*.816,.311,.079]);
     }
-    if(!s.round&&!s.glass)m.curve([[0,y-.031,.236,.111,s.pale],[0,y+.058,.272,.088,s.pale],
+    if(s.stone)forestThroat(m,head,y,s.pale);
+    else if(!s.round&&!s.glass)m.curve([[0,y-.031,.236,.111,s.pale],[0,y+.058,.272,.088,s.pale],
       [x,h-.119,z+.054,.083,s.pale],[x,h,z+.023,.081,s.pale]],9);
   });
   for(const d of sides)for(const b of sides)forepaw(m,p,s,d,b,y);
   if(s.glass)return;
-  const throat=[0,y-.014,.383+.118*drive];
+  const throat=s.stone?[x*.14,y-.015,.345+.014*drive]:[0,y-.014,.383+.118*drive];
   joint(m,p,2,...throat,.114,chip=>{
     if(chip)return;
     if(s.jade){
@@ -178,8 +204,15 @@ function lowDrake(m,p,s,head){
         bead(m,-.021,.026,.069,.016,snow);
       });
     }else if(s.stone){
-      m.ellipsoid(...throat,.098,.103,.064,0xb4ad63,10,6);
-      for(let i=-1;i<=1;i++)bead(m,i*.031,y+.068-i*i*.034,throat[2]+.049,.021,cream);
+      m.group(...throat,0,()=>{
+        for(const d of sides){
+          m.curve([[d*.154,.07,-.154,.019,brass],[d*.128,.034,-.083,.023,gold],
+            [d*.086,.021,-.021,.021,cream],[0,.015,-.019,.017,brass]],7);
+          vaneTip(m,[0,-.012,-.018],[d*.08,-.021,-.013],[d*.136,.014,-.049],
+            [.007,.035,0],0xb6b841,0x476c25);
+        }
+        gem(m,0,0,0,.069,0xe28429);
+      });
     }else if(s.round){
       badge(m,0,y-.023,.353,.087,ice,5);
       gem(m,0,y-.023,.365,.043,0xdf5ebd);

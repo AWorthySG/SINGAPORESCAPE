@@ -1,5 +1,6 @@
 import {cream,brass,gleam,gold,shade} from './forms.js';
 import {ink,blush,gaze} from './finish.js';
+import {vaneTip} from '../creatures/vanes.js';
 import {scroll} from './brush.js';
 
 export function antler(m,d,cloud) {
@@ -13,11 +14,31 @@ export function antler(m,d,cloud) {
       [.071*d,.119,-.029,.007,gleam],[.112*d,.153,-.076,.002,gleam]],6);
   },f);
 }
+// The drake's leaf-shaped cheek plates sweep past the neck. Stagger
+// their roots so the eye socket stays open from a three-quarter view.
+function forestFrill(m,d) {
+  for(let j=0;j<4;j++){
+    const y=.118-.062*j,z=.052+.012*j;
+    const lift=.156-.079*j,reach=.37+.13*Math.sin(.7+j*.973);
+    const base=[d*.152,y,z],bend=[d*(.241+.019*j),y+lift*.57,-reach*.39];
+    const tip=[d*(.309+.029*j),y+lift,-reach];
+    const col=[0x97bd35,0x51a12e,0x2c843b,0x75a522][j];
+    vaneTip(m,base,bend,tip,[d*.014,.082,.024-.019*j],col,0x245525,[.88*d,.26,.315]);
+    if(!m.coarse)m.curve([[...base,.019,0x4d772c],[bend[0]+d*.021,bend[1]+.006,bend[2],.012,0xe7d771],
+      [d*(.334+.021*j),y+lift*.88,-reach*.781,.002,gold]],6);
+  }
+  for(let j=0;j<3;j++){
+    const y=.069-.067*j;
+    m.curve([[d*.111,y,.114,.035,0xa5673e],[d*.198,y-.011,.097,.033,0xe6ac5e],
+      [d*.274,y+.027,.024,.029,cream],[d*.31,y+.073,-.078,.001,gleam]],8);
+  }
+}
 export function paintedLocks(m,d,s){
-  const fog=s.mist,cliff=s.stone;
-  const shadow=fog?0x9169b5:cliff?0x326335:0x158663;
-  const colour=fog?0xdfbefc:cliff?0x7db52f:0x37c679;
-  const light=fog?0xffefd8:cliff?0xf7f680:0xb2fbb2;
+  if(s.stone)return forestFrill(m,d);
+  const fog=s.mist;
+  const shadow=fog?0x9169b5:0x158663;
+  const colour=fog?0xdfbefc:0x37c679;
+  const light=fog?0xffefd8:0xb2fbb2;
   for(let j=0;j<(m.coarse?2:4);j++) {
     const y=.13-.077*j;
     const c=j%2?colour:shadow;
@@ -30,7 +51,7 @@ export function paintedLocks(m,d,s){
     },fog?1.06:.933,.17-.29*j);
   }
   for(let j=0;j<3;j++) {
-    const tint=fog?0xffefbf:cliff?j===0?0xdca446:0xe2ed6f:j===2?0x30a05a:0xa8e945;
+    const tint=fog?0xffefbf:j===2?0x30a05a:0xa8e945;
     m.curve([[.137*d,.025-.043*j,.054,.042,shadow],[.222*d,.022-.049*j,.027,.056,tint],
       [.292*d,.013-.063*j,-.045,.04,tint],[.362*d,.055-.06*j,-.129,.001,light]],8);
   }
@@ -47,7 +68,7 @@ export function jadeEyes(m,d,s){
 }
 export function jadeRuff(m,c,s) {
   for(let j=-1;j<=1;j++){
-    const col=s.mist?cream:s.jade?0x53d473:c;
+    const col=s.mist||s.stone?cream:s.jade?0x53d473:c;
     m.curve([[j*.046,-.019,.088,.023,shade(col,.73)],
       [j*.049,-.057,.109,.046,col],[j*.067,-.094,.101,.031,col],[j*.089,-.132,.092,0]],8);
   }
