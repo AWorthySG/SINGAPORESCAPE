@@ -988,6 +988,7 @@ export class UI {
     // Walking past things changes it often: the words are edited in place when
     // the caption keeps its shape (a new structure restyles the HUD, see setText).
     const [verb, noun] = interactCaption(label, target);
+    btn.classList.toggle('talk-action', verb === 'Talk to' || verb === 'Talk');
     const words = btn.querySelector('.ib-verb');
     const a = words.firstChild, b = a?.nextSibling;
     const nounText = b?.className === 'ib-noun' && !b.nextSibling && b.firstChild?.nodeType === 3 && b.firstChild === b.lastChild ? b.firstChild : null;
@@ -6569,8 +6570,9 @@ export class UI {
     const on = !!boss;
     renderBossParts(this, on ? boss : null);
     document.body.classList.toggle('boss-on', on);   // lets the tracker/tips move out of its way
-    if (!on) { this.el.bossBar.classList.add('hidden'); this.lane?.setWarning?.(false); return; }
-    this.el.bossBar.classList.remove('hidden');
+    this.el.bossBar.classList.toggle('hidden', !on);
+    this.placeReaction?.();
+    if (!on) { this.lane?.setWarning?.(false); return; }
     renderBossBar(this, boss);   // name, life, mechanic badge, threat frame, portrait (bossbar.js)
     this.lane?.setWarning?.(this.el.bossBar.classList.contains('warn'));
   }

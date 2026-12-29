@@ -12,6 +12,8 @@ import { SKILL_BY_ID } from '../data/skills.js';
 import { xpText } from '../game/skillset.js';
 import { skillIconSVG, uiIconHTML } from '../render/icons.js';
 import { onRedraw } from './uifx.js';
+import { TICK_MS } from '../config.js';
+import { fmtMs } from '../game/playbalance.js';
 import { hudFlag } from './hudflags.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -90,7 +92,9 @@ class TeleportButtons {
     const T = this.game.teleports, el = this._panel();
     if (!el || !T) return;
     const town = T.status('town'), grave = T.status('grave');
-    const sig = `${town.status}|${grave.status}|${T.hasGrave()}`;
+    const left = this.game.play?.grave?.left;
+    const time = left != null ? fmtMs(left * TICK_MS) : '';
+    const sig = `${town.status}|${grave.status}|${T.hasGrave()}|${time}`;
     if (sig === this._sig) return;
     this._sig = sig;
     const set = (b, st) => {
@@ -102,7 +106,9 @@ class TeleportButtons {
     const gb = el.querySelector('#tp-grave');
     gb.classList.toggle('hidden', !T.hasGrave());
     hudFlag('tp-grave-on', T.hasGrave());   // the map dock makes room for it (hudflags.js)
-    set(gb, grave);
+    // The teleport channel has its own countdown. Keep that uninterrupted.
+    const caption = grave.ready && time ? grave.status.replace(/ away$/, '') + ' · ' + time + ' left' : grave.status;
+    set(gb, { ...grave, status: caption });
   }
 }
 

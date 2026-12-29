@@ -1,0 +1,92 @@
+/* The reaction belongs to the attacker. A damage opening on the selected
+   target can wait until the timed response ends. Keep hazard warnings live. */
+#game-root.reacting #boss-bar.has-opening #boss-bar-warnings { display: none; }
+#game-root.reacting #boss-bar.has-opening {
+  animation: none;
+  box-shadow: var(--ho-shadow);
+}
+#game-root.field-hud #battle-react:not([hidden]) {
+  pointer-events: auto;
+  font-variant-numeric: tabular-nums;
+  border-color: var(--cue);
+}
+#game-root.field-hud #battle-react:is([data-phase="guard"], [data-phase="interrupt"]) {
+  color: #fffaf0;
+  background: linear-gradient(110deg, #783627, #9a3f33);
+}
+#game-root.field-hud #quick-slot.heal-now:not(.hidden) {
+  outline: 3px solid #ffdc84;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 6px #14202b;
+  background: #fff1cd;
+}
+#game-root.field-hud #minimap-dock #tp-row #tp-grave .ab-status {
+  max-width: none;
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.12;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 1024px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root.field-hud:not(.pvp-scene, .hud-min) #boss-bar > #battle-react:not([hidden]) {
+    position: relative;
+    inset: auto;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(60px, 1fr) minmax(0, auto) auto;
+    order: 1;
+    width: 100%;
+    min-height: 52px;
+    margin: 5px 0 2px;
+    padding: 6px 10px;
+    gap: 4px 9px;
+    border: 2px solid var(--cue);
+    border-radius: 12px;
+    box-shadow: 0 2px 0 rgb(20 32 43 / 45%);
+    font-size: clamp(17px, 1.35vw, 21px);
+  }
+  #game-root #boss-bar > #battle-react small { grid-area: 1 / 1; }
+  #game-root #boss-bar > #battle-react b { grid-area: 1 / 2; }
+  #game-root #boss-bar > #battle-react .bc-time { grid-area: 1 / 3; min-width: 4.4em; text-align: center; }
+  #game-root #boss-bar > #battle-react .bc-track { height: 7px; margin: 0; }
+  #game-root.field-hud #boss-bar #fold-target {
+    width: auto;
+    gap: 7px;
+    padding-inline: 9px;
+  }
+  #game-root.field-hud #boss-bar #fold-target::before { content: "Details"; font-size: 13px; }
+  @container target-card (max-width: 365px) {
+    #game-root.field-hud #boss-bar #fold-target::before { content: none; }
+  }
+  #game-root.field-hud.folded-tray:not(.pvp-scene, .life-active) #sidepanel.collapsed ~ #centre-hud::after {
+    grid-row: 1 / 4;
+  }
+  #game-root.field-hud.folded-tray:not(.pvp-scene, .life-active) #sidepanel.collapsed ~ #centre-hud #ability-bar > #desktop-combat {
+    margin-bottom: 9px;
+  }
+  /* Avoid moving an action just as the player reaches for it. */
+  #game-root.reacting:not(.panel-open, .hud-min) :is(#quest-tracker, #chatbox.collapsed, #minimap-dock):not(:hover, :focus-within) {
+    opacity: .73;
+  }
+}
+@media (pointer: coarse) {
+  /* Slots and the mirrored offsets come from thumbPad.js in both states.
+     Only unlocked skills occupy the field. The class panel shows all moves. */
+  #game-root.field-hud:not(.pvp-scene) #ability-bar #ability-buttons .ability-btn.locked { display: none; }
+  #game-root.field-hud[data-hud-mode="explore"]:not(.moves-open, .pvp-scene, .life-active)
+      :is(#quick-slot, #interact-btn, #aim-cancel) {
+    width: var(--thumb-size, 44px);
+    height: var(--thumb-size, 44px);
+    right: calc(var(--pad-r) + var(--thumb-x, 0px));
+    left: auto;
+    bottom: calc(var(--pad-b) + var(--thumb-y, 0px));
+  }
+  #game-root.field-hud.left-handed[data-hud-mode="explore"]:not(.moves-open, .pvp-scene, .life-active)
+      :is(#quick-slot, #interact-btn, #aim-cancel) {
+    left: calc(var(--hud-left) + var(--thumb-x, 0px));
+    right: auto;
+  }
+  #game-root.field-hud #interact-btn.talk-action .ib-verb { font-size: 0; }
+  #game-root.field-hud #interact-btn.talk-action .ib-verb::before { content: "Talk"; font-size: 13px; font-weight: 900; }
+  #game-root.field-hud #interact-btn.talk-action .ib-noun { display: none; }
+  #game-root.field-hud #phone-pocket #minimap-dock #tp-row #tp-grave { height: auto; min-height: 50px; }
+}

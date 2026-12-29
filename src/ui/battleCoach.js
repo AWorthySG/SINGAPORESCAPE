@@ -182,21 +182,39 @@ export function installBattleCoach(ui) {
   btn.hidden = true;
   btn.innerHTML = '<b></b><span class="bc-time" aria-hidden="true"></span><small></small><span class="bc-track" aria-hidden="true"><i></i></span>';
   const [action, clock, target, track] = btn.children;
+  action.setAttribute('aria-live', 'polite');
   root.append(btn);
+  // Keep the response beside the selected foe on a wide screen. The incoming
+  // blow may come from a different foe. Keep its own name and input binding.
+  // Touch players retain the thumb target, even without a selected enemy.
+  const wide = window.matchMedia('(min-width: 1024px) and (min-height: 601px) and (hover: hover) and (pointer: fine)');
+  const bar = ui.el?.bossBar;
+  ui.placeReaction = () => {
+    const host = wide.matches && bar && !bar.classList.contains('hidden') ? bar : root;
+    if (btn.parentNode !== host) host.append(btn);
+  };
+  wide.addEventListener('change', ui.placeReaction);
+  ui.placeReaction();
   let timer;
   function refresh() {
     if (timer != null) clearGameTimer(timer);
     timer = null;
     const cue = !document.hidden && !keyboardBlocked(ui, g) && reactionCue(g);
-    btn.hidden = !cue;
+    if (btn.hidden === !!cue) {
+      btn.hidden = !cue;
+      root.classList.toggle('reacting', !!cue);
+    }
     if (!cue) return;
     const duration = reactionWindow(cue.kind);
     const wait = cue.left > duration;
     const key = shortcutLabel(g.shortcutBindings, REACTION_SHORTCUT);
-    btn.dataset.phase = wait ? 'wait' : cue.kind;
-    action.textContent = cue.label + (key && !ui.phoneField?.active ? ' · ' + key.replace('Shift+', '⇧') : '');
+    const phase = wait ? 'wait' : cue.kind;
+    if (btn.dataset.phase !== phase) btn.dataset.phase = phase;
+    const label = cue.label + (key && !ui.phoneField?.active ? ' · ' + key.replace('Shift+', '⇧') : '');
+    if (action.textContent !== label) action.textContent = label;
     clock.textContent = wait ? 'Wait' : (Math.ceil(cue.left / 10) / 100).toFixed(2) + 's';
-    target.textContent = (cue.kind === 'counter' ? reactionStyle(g)[2] + '× · ' : '') + cue.foe.name;
+    const from = (cue.kind === 'counter' ? reactionStyle(g)[2] + '× · ' : '') + cue.foe.name;
+    if (target.textContent !== from) target.textContent = from;
     track.firstChild.style.transform = 'scaleX(' + Math.max(0, Math.min(1, cue.left / duration)) + ')';
     btn.setAttribute('aria-disabled', String(wait));
     timer = setGameTimeout(refresh, wait ? Math.max(cue.left - duration, 16) : 40);
