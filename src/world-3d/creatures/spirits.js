@@ -1,3 +1,4 @@
+import {pocong,kumKum} from '../forms/veil.js';
 import {bunian} from '../forms/groveSpirit.js';
 import {duyung} from '../forms/shellSpirit.js';
 import {pontianak,langsuir} from '../forms/nightSpirits.js';
@@ -160,6 +161,8 @@ const green=0x54833d;
 
 export function spectre(m,p) {
   const {key,hit,t}=p,hood=/wraith|whisper|kum_kum/.test(key),ruin=key==='ruin_wraith';
+  if(key==='pocong')return pocong(m,p);
+  if(key==='hantu_kum_kum')return kumKum(m,p);
   if(key==='bunian')return bunian(m,p);
   if(key==='duyung')return duyung(m,p);
   if(key==='pontianak')return pontianak(m,p);
