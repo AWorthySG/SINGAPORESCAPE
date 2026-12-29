@@ -1,5 +1,6 @@
 // Species details follow local pose axes, including the animal's head or
 // shoulder when it dips to attack. Distant herds retain the main silhouettes.
+import {moonSnack} from '../forms/moonHares.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {pearl,rose,gold,lock,sides} from './shapes.js';
 import {bead} from '../../preview-3d/models/figure.js';
@@ -76,15 +77,9 @@ export function groveHead(m,p,c){
 export function snack(m,p,h) {
   const {key,hit}=p;
   if(!/treeshrew|squirrel|lychee|mochi|jade_hare/.test(key))return;
-  const mochi=key==='dawn_mochi_hare';
-  m.group(0,mochi?h+.147:h-.058+.036*hit,mochi?.476+.119*hit:.304+.176*hit,0,()=>{
-    if(key==='jade_hare') {
-      if(p.form?.habitat)for(let i=-1;i<=1;i++)leaf(m,i*.053,.046,0,1.414*i,.201,0x7fa425,.751+.139*i);
-      m.lathe([[-.126,.121,.091,0x167359],[-.082,.14,.102,0x42b377],[.045,.166,.123,0x15785e],
-        [.069,.164,.122],[.071,.123,.088,0x77c550],[.013,.071,.046],[.013,0,0]],12);
-      m.rod(0,.027,0,.114,.167,0,.027,0x479343,7);
-    }else if(key==='dawn_mochi_hare')bead(m,0,0,0,.106,0xff92be);
-    else if(key==='lychee_glider'){
+  if(key==='dawn_mochi_hare'||key==='jade_hare')return moonSnack(m,p,h);
+  m.group(0,h-.058+.036*hit,.304+.176*hit,0,()=>{
+    if(key==='lychee_glider'){
       bead(m,0,.027,0,.106,0xe83548);
       leaf(m,0,.113,0,-1.173,.146,0x72ad2b,.251);
       if(!m.coarse)for(let i=0;i<9;i++)bead(m,.088*Math.sin(i*2.4),-.014+.036*(i%3),.058,.018,0xff5a48);

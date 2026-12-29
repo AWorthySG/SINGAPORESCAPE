@@ -1,3 +1,4 @@
+import {crescent,cloudFrill} from '../forms/moonHares.js';
 import {hareEar,harePose,forepaw,joyfulEye} from './hares.js';
 import {honeycomb} from '../forms/nectar.js';
 import {winterCoat} from '../forms/coat.js';
@@ -265,6 +266,7 @@ export function groveMammal(m,p) {
   }
   treeTrim(m,p,h,c,coat);
   tufts(m,p,h,c,coat);
+  if(key==='cloud_dome_bunny')cloudFrill(m,h);
   if(hare){
     m.ellipsoid(0,h-.032,-.364,.104,.098,.112,pearl,11,6);
     if(!m.coarse)for(let i=-2;i<=2;i++){
@@ -410,7 +412,8 @@ export function groveMammal(m,p) {
       }
       if(!old)m.ellipsoid(0,-.112,.284,.034,.023,.016,0xed7487,9,6);
     }
-    if (key==='jade_hare'||key==='comet_hare') m.group(0,.117,.132,0,()=>badge(m,0,0,0,.062,gold,5),1,-.412);
+    if(key==='jade_hare')m.group(0,.133,.128,0,()=>crescent(m),.871,-.452,.107);
+    if(key==='comet_hare')m.group(0,.117,.132,0,()=>badge(m,0,0,0,.062,gold,5),1,-.412);
   },loris?1.107:bear&&old?1.069:key==='cloud_dome_bunny'?1.087:1,
     (nectar?.171:bear?-.106:loris?old?-.17:-.063:shrew?.093:key==='dawn_mochi_hare'||key==='radish_hare'?-.211:hare?-.082:.012)+.094*hit,.05*step);
 }
