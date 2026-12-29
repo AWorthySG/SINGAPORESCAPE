@@ -2,11 +2,14 @@ import { heritageService } from '../../render/heritagewalk.js';
 import { servingPose, ticketPresence } from '../../render/streetlife.js';
 import { isEssential } from '../../game/townlife.js';
 import { human } from '../town/heads.js';
+import { expression } from '../town/likeness.js';
+import { actorSurface,finish,tailoring } from '../../preview-3d/surfaces.js';
+import { rigid } from '../../preview-3d/models/figure.js';
 import { elevation } from '../view.js';
 import { gold, cream, teak, glass, sea, navy, sides, white, lantern, bead } from '../ports/masonry.js';
 
 const arrivals=new WeakMap();
-const uniform={cap:'cap',skin:0xd89362,trim:gold,cloth:sea};
+const uniform={id:'ferry_attendant',cap:'cap',skin:0xd89362,trim:gold,cloth:sea};
 export function ticketWindow(scene,o,x,y,z) {
   if(o.art!=='obj-ferry_landing'&&o.objId!=='ferry_landing')return;
   const {game,now,heroPos,calm,mesh:m}=scene;
@@ -19,9 +22,16 @@ export function ticketWindow(scene,o,x,y,z) {
   const yaw=Math.max(-.713,Math.min(.713,Math.atan2(heroPos.x-x+.441,heroPos.z-z)));
   scene.figures.group(x-.442,y+.338+k*.374,z-.093,yaw,()=>{
     const fig=scene.figures;
-    human(fig,uniform,false);
-    fig.frustum(0,.574,0,.408,.319,.627,sea,10);
-    fig.frustum(0,.818,0,.339,.311,.131,white,10);
+    actorSurface(fig,finish.cloth,()=>{
+      rigid(fig,'town/head/'+uniform.id,b=>human(b,uniform),1);
+      expression(fig,uniform,false,{t:calm?0:scene.clock,gesture:near&&!calm});
+      fig.lathe([[.287,.356,.299,navy],[.591,.371,.351,sea],[.701,.356,.335,sea],
+        [.79,.328,.303,navy],[.843,.261,.244,white],[.874,.177,.167,white]],16,true);
+      for(const d of sides){
+        fig.tri([0,.66,.352],[d*.193,.812,.251],[d*.129,.711,.332],white);
+      }
+      for(const h of [.542,.637])bead(fig,0,h,.358,.021,gold);
+    },tailoring);
     for(const d of sides){
       const raised=d>0&&near;
       const wave=raised&&!calm?.076*Math.sin(scene.clock*4.31):0;

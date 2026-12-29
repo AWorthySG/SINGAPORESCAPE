@@ -110,10 +110,15 @@ export function crest(m,s){
 export function bandana(m,s){
   const scout=s.cap==='braid',colour=s.trim;
   const at=(u,v,offset=0)=>{
-    const a=(u-.5)*tau,x=Math.sin(a),z=Math.cos(a),r=.463+offset-.014*v;
-    return [x*r,1.248+.127*v-.043*x+.025*Math.sin(a*2.15)*v,z*.887*r];
+    const a=(u-.5)*tau,x=Math.sin(a),z=Math.cos(a),r=.474+offset-.014*v+.013*Math.sin(Math.PI*v)+.003*Math.sin(13*u+7*v);
+    const top=v**5,edge=r-.037*top-.03*Math.max(0,-z)*top;
+    return [x*edge,1.248+.127*v-.043*x+.025*Math.sin(a*2)*v,z*.887*edge];
   };
-  sheet(m,at,m.coarse?16:32,5,(u,v)=>shade(colour,.806+.245*v+.088*Math.sin(12*v+13*u)));
+  sheet(m,at,m.coarse?22:40,7,(u,v)=>shade(colour,.826+.241*v+.113*Math.sin(12*v+13*u)));
+  if(!m.coarse){
+    for(const v of [.153,.862])piping(m,u=>at(u,v,.004),38,.0047,shade(colour,1.328),4);
+    for(let j=-6;j<=6;j++)piping(m,t=>at(.5+(j+.671*t)*.024,.153,.009),2,.0042,gleam,4);
+  }
   for(const v of [0,1])piping(m,u=>at(u,v),24,v?.009:.012,v?shade(colour,1.21):shade(colour,.57),5);
   m.group(-.404,1.318,-.106,-1.41,()=>{
     for(const d of sides){
@@ -126,7 +131,7 @@ export function bandana(m,s){
   if(scout) {
     m.group(...at(.419,.537,.017),-.55,()=>badgePin(m,s,.118));
     for(let j=0;j<5;j++)bead(m,...at(.485+j*.044,.565,.008),.019,j%2?gold:gleam);
-  }else{
+  }else if(s.cap!=='goggles'){
     for(let j=-4;j<=4;j++){
       m.group(...at(.5+.039*j,.516,.008),j*.245,()=>{
         m.group(0,0,0,0,()=>m.block(0,0,0,.046,.046,.009,gold,.006),1,0,.756);

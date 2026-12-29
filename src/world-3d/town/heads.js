@@ -1,8 +1,9 @@
 import { surface, finish } from '../../preview-3d/surfaces.js';
-import { bead, gold, ink, pearl, sides, silver, stroke } from '../../preview-3d/models/figure.js';
+import { bead, brass, gold, ink, sides, silver, stroke } from '../../preview-3d/models/figure.js';
 import { shade } from '../creatures/shapes.js';
 
 import {badgePin,bandana,crest,strawHat} from './headpieces.js';
+import {foldedCloth,goggles,workCap} from './portHats.js';
 import {headForm} from './likeness.js';
 import {hair} from './hair.js';
 import {headscarf} from './headscarves.js';
@@ -20,7 +21,11 @@ export function human(m,spec) {
     strawHat(m,spec);
   } else if (cap==='braid'||cap==='band') {
     bandana(m,spec);
-  } else if (cap==='plume'||cap==='hardhat'||cap==='cap') {
+  } else if(cap==='fold'||cap==='post') {
+    foldedCloth(m,spec);
+  } else if(cap==='cap') {
+    surface(m,finish.cloth,()=>workCap(m,spec));
+  } else if (cap==='plume'||cap==='hardhat') {
     const helm=cap==='plume', site=cap==='hardhat';
     const base=helm?silver:site?gold:trim;
     surface(m,helm?finish.metal:site?finish.matte:finish.cloth,()=>m.lathe([
@@ -38,12 +43,11 @@ export function human(m,spec) {
       m.group(0,1.378,.401,0,()=>badgePin(m,spec,.106));
       crest(m,spec);
     } else {
-      surface(m,site?finish.matte:finish.cloth,()=>{
+      surface(m,finish.matte,()=>{
         m.lathe([[1.289,.39,.26,shade(base,.71),.221],[1.303,.427,.309,shade(base,.84),.228],
           [1.317,.429,.307,base,.228],[1.333,.393,.273,base,.219],
           [1.347,.284,.201,base,.181],[1.349,0,0]],25,true);
-        if(site) {
-          if(!m.coarse){
+        if(!m.coarse){
             m.block(0,1.433,.369,.191,.099,.019,0xe8a42a,.015);
             m.block(0,1.435,.381,.171,.079,.009,0xffecb8,.011);
             for(const d of sides){
@@ -64,44 +68,18 @@ export function human(m,spec) {
               m.ellipsoid(0,0,0,.025,.01,.008,0x8e451b,8,4);
             });
           }
-        }else{
-          bead(m,0,1.622,0,.033,shade(base,.86));
-          for(const d of sides)m.curve([[.253*d,1.352,.333,.006,shade(base,.74)],
-            [.208*d,1.486,.29,.009],[.128*d,1.575,.198,.008],[0,1.623,0,.007]],5);
-        }
       });
     }
+  } else if(cap==='goggles') {
+    bandana(m,{...spec,trim:cloth});
+    goggles(m);
   } else {
-    const tall=cap==='kopiah',band=cap==='goggles'||cap==='post'||cap==='fold';
-    const fabric=cap==='kopiah'?ink:band?cloth:trim;
+    const tall=cap==='kopiah';
+    const fabric=tall?ink:trim;
     m.lathe([[1.245,.436,.371,ink],[1.284,.444,.383,gold],[1.301,.448,.384,fabric],
       [tall?1.562:1.391,.444,.379,shade(fabric,1.18)],[tall?1.596:1.424,.406,.341,fabric],
-      [tall?1.605:1.511,0,0]],14);
-    if (cap==='fold'||cap==='post') {
-      // The village watch folds the end of a tanjak up into a pointed crest.
-      for (const d of sides) {
-        const x=d*.511,y=cap==='fold'?1.63:1.551;
-        const a=[d*.258,1.364,.291],b=[x,y,.137],p=[-.064,1.466,.327],back=[d*.287,1.389,.164];
-        m.tri(a,b,p,cloth);m.tri(a,back,b,shade(cloth,.75));m.tri(p,b,back,trim);
-        m.rod(...p,...b,.014,trim,5);
-      }
-      m.group(-.076,1.465,-.031,-.11,()=>{
-        m.block(0,0,0,.783,.201,.607,cloth,.067);
-        m.block(0,-.092,0,.8,.055,.628,trim,.02);
-      },1,.04,.136);
-    }
-    if (cap==='goggles') {
-      m.rod(-.293,1.393,.363,.293,1.392,.363,.037,0x724029,7);
-      for(const d of sides){
-        m.rod(.285*d,1.388,.362,.443*d,1.365,.057,.033,0x724029,6);
-        m.block(.389*d,1.365,.201,.044,.104,.086,gold,.016);
-      }
-      for (const k of sides) {
-        m.ellipsoid(k*.146,1.397,.382,.147,.12,.061,ink,9,5);
-        m.ellipsoid(k*.146,1.407,.406,.116,.092,.048,0x709bd1,9,5);
-        bead(m,k*.146-.03,1.441,.451,.029,pearl);
-      }
-    } else if (cap!=='kopiah') {
+      [tall?1.605:1.511,0,0]],24,true);
+    if(!tall) {
       m.group(-.252,1.341,.324,-.483,()=>badgePin(m,spec,.093));
       for(let j=-1;j<=3;j++){
         const a=j*.277;
@@ -109,5 +87,10 @@ export function human(m,spec) {
       }
     }
   }
-  if (extra==='pencil') m.rod(-.44,1.133,.139,-.586,1.466,.045,.021,0xffb240,5);
+  if(extra==='pencil')surface(m,finish.wood,()=>{
+    m.curve([[-.389,1.118,.132,.021,0xc44b2f],[-.401,1.141,.13,.024,brass],
+      [-.412,1.165,.127,.024,0xfbb148],[-.517,1.392,.103,.024,0xffc256],
+      [-.52,1.399,.102,.024,0xffe292],[-.54,1.443,.097,.008,ink],
+      [-.546,1.456,.096,.001]],6);
+  });
 }
