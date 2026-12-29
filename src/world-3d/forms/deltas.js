@@ -12,7 +12,7 @@ const morphs={
   wildform_elder_estuarine_stingray:[.726,.886,.914,-.012,.189,1.819,-.063,.616,-.258],
   wildform_ancient_estuarine_stingray:[.684,1.614,.822,-.203,.331,.938,.186,.317,.577],
   stormglass_ray:[.846,1.419,.623,-.174,.204,2.312,.196,.541,-.352],
-  id_sekupang_ray:[.751,.542,.497,-.042,.161,1.046,.281,.298,-.44]
+  id_sekupang_ray:[.754,.373,.743,-.039,.171,1.049,.326,.429,-.467]
 };
 export function rayShape(p){
   return morphs[p.form?.id]||morphs[p.key]||morphs.estuarine_stingray;
@@ -28,9 +28,28 @@ export function wingMembrane(m,p,d,shape,c,spots){
     const front=.367*(1-u)**fore+.043*Math.sin(3.142*u);
     const rear=-.406*(1-u)**aft+.018*Math.sin(6.283*u);
     const z=back*u+.047*swish*u;
-    rows.push([[x,y-.036*(1-u),rear+z],[x,y+.024*swish,front+z+.014]]);
+    const tip=jetty?1-u**6:1;
+    rows.push([[x,y-.036*(1-u),rear+z],[x,y+.024*swish*tip,front+z+.014*tip]]);
   }
-  const wing=vane(m,rows,c,shade(c,.662),{axis:[0,1,0],camber:.082,vein:shade(c,1.153),band:.074});
+  const wing=vane(m,rows,c,jetty?0x9be2fa:shade(c,.662),{axis:[0,1,0],camber:.082,vein:shade(c,1.153),band:.074});
+  if(jetty){
+    const edge=[];
+    for(let i=0;i<=n;i++){
+      const u=i/n,s=Math.sin(u*Math.PI);
+      const [x,y,z]=wing(u,1);
+      edge.push([[x,y,z],[x-d*.034*s,y-.096*s,z-.037-.046*s]]);
+      if(i%3===0&&u<.902){
+        const a=wing(u,.829,.007);
+        m.ellipsoid(...a,.024,.009,.031,0xabfff0,8,4);
+        const b=wing(u+.044,.294,.006);
+        m.ellipsoid(...b,.015,.009,.02,0x71e6fd,7,4);
+      }
+    }
+    vane(m,edge,0xd7faff,0x85d9ff,{axis:[0,0,1],camber:.026});
+    const dart=wing(.259,.883,-.034);
+    vaneTip(m,dart,[dart[0]+.009*d,dart[1]-.078,dart[2]+.042],
+      [dart[0]-.057*d,dart[1]-.183,dart[2]+.079],[d*.046,0,.039],0xe6faff,0x67c6ee);
+  }
   const ribs=m.coarse?3:p.form?.rays+4||7;
   for(let j=0;j<ribs;j++){
     const u=.174+.707*j/ribs;
@@ -47,12 +66,12 @@ export function wingMembrane(m,p,d,shape,c,spots){
       if(!m.coarse)m.ellipsoid(x,y+.004,z,.026-.004*j,.011,.021-.003*j,shade(c,1.277),7,4);
     }
   }
-  if(glass||jetty||p.form?.stage==='ancient'){
-    const qty=glass?5:jetty?1:3;
+  if(glass||p.form?.stage==='ancient'){
+    const qty=glass?5:3;
     for(let i=0;i<qty;i++){
       const u=.893-.096*i,t=wing(u,.186);
       const x=t[0]+d*(.148+.047*i);
-      const h=(glass?.277:jetty?.188:.084)-.024*i;
+      const h=(glass?.277:.084)-.024*i;
       vaneTip(m,t,[x,t[1]+h*.473,t[2]-.106],
         [x+d*.102,t[1]+h,t[2]-.186-.027*i],[.034*d,.012,.085],i%2?c:spots,shade(c,.627),[0,1,0]);
     }
@@ -69,10 +88,14 @@ export function spine(m,p,shape,c,spots,skin){
     const y=.023+height*(1-Math.cos(2.944*u))*.5+.201*p.hit*Math.sin(Math.PI*u);
     const z=-.334-.471*Math.sin(s*.826)+.496*u**2*p.hit;
     const r=i===17?.001:.042*(1-u)**1.718+.007;
-    tail.push([x,y,z,r,i>15?dark:i%4===1?spots:c]);
+    const hook=jetty&&i>7?(i-7)**2*.047:0;
+    tail.push([x+.127*Math.sin(hook),y+(jetty&&i>9?.117*(1-Math.cos(hook)):0),z,
+      i===17&&jetty?.021:r,i>15?dark:i%4===1?spots:c]);
   }
-  m.sweep(tail,m.coarse?6:9,true);
-  for(const d of sides){
+  if(jetty)m.curve(tail,9);else m.sweep(tail,m.coarse?6:9,true);
+  if(jetty){
+    m.ellipsoid(...tail[17].slice(0,3),.047,.032,.039,shade(c,1.116),10,5);
+  }else for(const d of sides){
     const [x,y,z]=tail[14];
     m.sweep([[x,y,z,.016,dark],[x+.019*d,y+.018,z+.063,.017,spots],
       [x+.046*d,y+.077,z+.097,.001,dark]],6);

@@ -1,10 +1,10 @@
 import {caudal,flipper,sail,whiskered} from '../forms/estuary.js';
 import {iris} from './shapes.js';
-import {blade,whorl,trap} from './foliage.js';
+import {pitcher} from '../forms/nepenthes.js';
 import {contour,plate,marking,rosette as fleck} from './contour.js';
-import {vane,vaneTip} from './vanes.js';
-import { rig, pearl, bead, eyes, loop, shade, spike, sides,
-  dark, gold, brass, ice, cream, pink, moss, red } from '../bosses/forms.js';
+import {vane} from './vanes.js';
+import { rig, pearl, bead, loop, shade, spike, sides,
+  dark, gold, brass, ice, cream, pink } from '../bosses/forms.js';
 import {terrapin} from './river.js';
 import {welder} from '../forms/welder.js';
 import {prospect} from '../forms/nugget.js';
@@ -116,27 +116,6 @@ function riverFish(m,p) {
     }else sail(m,p,skin,skip);
   },1,-.124*prep+.17*drive);
 }
-function maw(m,p) {
-  const {c,k,drive,beat,t,prep}=p;
-  m.group(0,.071,0,0,()=>whorl(m,8,.492,.123,moss,.079,.108,.04*beat));
-  m.group(0,.32+.047*beat,.18*drive,0,()=>{
-    m.lathe([[-.314,0,0,c],[-.218,.216,.189,0x879e34,-.064],[-.116,.243,.204,0xabc23b,-.041],
-      [.021,.253,.238,c,-.022],[.159,.225,.216,c],[.242,.213,.201,c],[.34,.273,.249,c],
-      [.369,.262,.24,c],[.377,.232,.211,0x681839],[.126,.088,.079,dark],[.045,0,0]],18,true,true);
-    for(let j=0;j<17;j++){
-      const a=j*2.4,f=.086+.092*Math.sin(j*.703);
-      m.ellipsoid(.239*Math.sin(a),f,.216*Math.cos(a)-.014,.021,.033,.021,j%2?0xffcd44:0xdc334c,7,4);
-    }
-    for(const d of sides){
-      m.curve([[d*.113,-.247,0,.064,moss],[d*.325,-.116,-.005,.058],[d*.396,.122,-.046,.033],
-        [d*.466,.178,.051,.027],[d*.492,.074,.123,.009]],8);
-      for(let j=0;j<3;j++)m.group(.093*d,-.192,0,d*(1.168+.87*j),()=>{
-        blade(m,.488,.092,.641,moss,.057*d);
-      },1,-.607-.067*j);
-    }
-    trap(m,0xf54558,c,0x761a42,(-1.031-.17*prep+.077*Math.sin(t*4.189))*(1-drive),true);
-  },1,.286+.451*drive);
-}
 function slug(m,p) {
   const {c,t,beat,drive,prep}=p;
   const y=.342+.075*prep+.038*beat-.063*drive;
@@ -147,36 +126,64 @@ function slug(m,p) {
     [-.144,.198,.011,.278,-.21,c,sway(-.144)],[0,.204,.011,.31,-.383,c,sway(0)],
     [.106,.202,.016,y+.078,-.31,c,sway(.106)],[z-.082,.17,.024,y+.129,-.097,c,x],
     [z,.172,.049,y+.144,.021,c,x],[z+.097,.139,y-.155,y+.099,.089,c,x],
-    [z+.158,0,y-.039,y-.039,0,c,x]],c,{n:18,belly:gold,bib:-.419});
+    [z+.158,0,y-.039,y-.039,0,c,x]],c,{n:20,belly:shade(c,.781),bib:-.419});
   for(const d of sides){
-    const line=[];
-    for(let j=0;j<=14;j++){
-      const a=(1.782+.114*Math.sin(j*1.659))*d;
-      const f=-.486+(z+.516)*j/14;
+    const line=[],frill=[],edge=[];
+    const n=m.coarse?21:46;
+    for(let j=0;j<=n;j++){
+      const r=j/n,phase=r*21.73+5.61*t;
+      const a=(1.866+.144*Math.sin(phase))*d;
+      const f=-.526+(z+.537)*r;
       const [u,v,w]=skin(f,a);
-      const r=.017+.016*Math.sin(j*.219);
-      line.push([u+d*.006,v-.018,w,r,gold]);
-      if(j%2===0&&j>1&&j<13){
-        marking(m,skin,[[f-.011,d*.036,.006],[f-.07,d*.432,.019],[f-.037,d*.876,.009],
-          [f-.079,d*1.487,.02],[f,d*1.841,.01]],0xffcd24);
-      }
+      const width=(.119+.052*Math.sin(phase))*Math.sin(r*Math.PI);
+      line.push([u,v,w,.011+.003*Math.sin(phase),gold]);
+      const hem=[u+d*width,.046+.026*Math.cos(phase+.79),w-.032];
+      frill.push([[u,v,w],hem]);
+      edge.push([...hem,.015,0xffcb2f]);
     }
-    m.curve(line,6);
-    vane(m,line.map(([a,b,h],j)=>[[a,b,h],[a+d*(.064+.024*Math.sin(j*2.47)),.028+.024*Math.cos(j*2.4),h-.035]]),
-      0x3b2644,gold,{camber:.039,axis:[0,1,0]});
+    for(let j=1;j<=5;j++){
+      const f=-.441+.152*j;
+      const path=[[f-.011,d*.036,.011],[f-.07,d*.432,.016],[f-.037,d*.876,.014],
+        [f-.079,d*1.487,.015],[f,d*1.947,.009]];
+      marking(m,skin,path,0xe49917);
+      marking(m,skin,path.map(([z,a,w])=>[z,a,w*.351]),0xfff7a2,.008);
+    }
+    m.sweep(line,6);
+    m.sweep(edge,6);
+    vane(m,frill,0x3b2644,0x8c472a,{camber:.031,axis:[0,1,0]});
+    const [x0,y0,z0]=skin(z+.073,1.865*d);
+    marking(m,skin,[[z-.093,1.413*d,.009],[z+.036,1.791*d,.023],
+      [z+.071,1.917*d,.013],[z+.127,1.887*d,.001]],gold);
+    m.ellipsoid(x0,y0,z0,.022,.021,.026,0xffa01d,8,4);
   }
   m.group(x,y,z,0,()=>{
-      m.curve([[0,-.037,.127,.03,0x44162a],[0,-.062,.134,.04,0x7a142b],[0,-.107,.11,.018,0xfa7967]],7);
-      for(const d of sides)spike(m,.033*d,-.037,.151,.015,.032,cream,Math.PI);
-      eyes(m,.096,.017,.132,.042,true);
-      for(const d of sides) {
-        const a=(.242+.039*beat)*d;
-        m.curve([[.058*d,.116,-.042,.031,dark],[.112*d,.249,-.061,.02,gold],[a,.366+.111*prep,-.061,.016,gold],[a*1.113,.31+.12*prep,.082,.006,cream]],7);
-        bead(m,a*1.113,.31+.12*prep,.082,.044+.032*drive,0xffea83);
-        m.curve([[a*1.11,.31+.12*prep,.082,.014,cream],[d*.34,.338,.043,.021,gold],[d*.397,.289,.009,.011],
-          [d*.451,.316,-.022,.003]],5);
+    m.ellipsoid(0,-.066,.154,.069,.059,.028,0x471329,11,7);
+    m.ellipsoid(0,-.087,.172,.04,.031,.014,0xeb5034,10,5);
+    for(const d of sides){
+      spike(m,.037*d,-.032,.181,.014,.036,cream,Math.PI);
+      m.group(.089*d,.019,.116,.264*d,()=>{
+        m.ellipsoid(0,0,0,.069,.066,.032,0xfd9821,12,7);
+        iris(m,-.006*d,.003,.026,.048,0xff8b13,cream,.797);
+        m.curve([[-.076*d,.011,.062,.009,dark],[-.012*d,.049,.061,.023,dark],
+          [.079*d,.081,-.003,.014,c],[.136*d,.037,-.094,.002,gold]],6);
+      });
+      const a=(.224+.031*beat)*d;
+      const tip=[a*1.36,.272+.128*prep,.081];
+      m.curve([[.052*d,.108,-.016,.033,dark],[.091*d,.231,-.06,.026,dark],
+        [a*.731,.357+.116*prep,-.051,.019,0x894918],
+        [a*1.23,.391+.11*prep,.051,.014,gold],[a*1.457,.356+.13*prep,.064,.011,gold],
+        [...tip,.012,cream]],8);
+      const power=.038+.041*(drive+prep*.473);
+      bead(m,...tip,power,0xffce36);
+      bead(m,tip[0]-.012,tip[1]+.007,tip[2]+power*.597,power*.646,0xfffee1);
+      for(let j=0;j<2;j++){
+        const dy=.054+.123*prep-.113*j,dt=.023*Math.sin(t*27+j);
+        m.sweep([[...tip,.009,gold],[d*.379,dy+.249+dt,.032,.013,gold],
+          [d*.391,dy+.207+dt,.045,.012,cream],[d*.441,dy+.232,.065,.009,gold],
+          [d*(.481+.107*drive),dy+.22+dt,.049,.001,gold]],5);
       }
-    },1,.104*drive);
+    }
+  },1,.104*drive);
 }
 export const islandTides={
   my_danga_skipper:rig(riverFish,.963,.947,0x159e9d,0xff6623),
@@ -191,6 +198,6 @@ export const islandTides={
   id_reef_puffer:rig(riverFish,1.016,1.024,0xed4439,0x1f6597),
   id_siak_whiskers:rig(riverFish,1.031,.952,0x718cb7,0xfac94c),
   my_gold_frog:rig(prospect,1.062,.907,0xffb317,0xfff6a2),
-  id_pitcher_maw:rig(maw,1.083,1.238,0xca1841,0xffb432),
+  id_pitcher_maw:rig(pitcher,1.083,1.238,0xca1841,0xffb432),
   id_ore_butterfly:rig(moth,1.317,1.327,0x126cc3,0xef6b23),
 };
