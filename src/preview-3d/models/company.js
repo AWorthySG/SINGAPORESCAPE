@@ -4,13 +4,13 @@ import { track } from './leverage.js';
 import { piping } from '../modelling.js';
 import { fitJacket } from './fitMascot.js';
 import { mitten, workingHand } from './hands.js';
-import { surface, finish, tailoring } from '../surfaces.js';
+import { actorSurface, finish, tailoring } from '../surfaces.js';
 import { smile, rigid, sides, gold, gleam, leather, ink, brass, skin, badge } from './figure.js';
 
 // Smaller than the merchant and much cheaper to animate as a group. Use a
 // red velvet jacket, double row of buttons and the gold-tipped pillbox cap.
 export function worthling(m,{time=0,walk=0,swing=0,hurt=0,lost=false}) {
-  return surface(m,finish.cloth,()=>page(m,time,walk,swing,hurt,lost),tailoring);
+  return actorSurface(m,finish.cloth,()=>page(m,time,walk,swing,hurt,lost),tailoring);
 }
 const waiting=[.449,.514,.191,0];
 const throwCoin=[

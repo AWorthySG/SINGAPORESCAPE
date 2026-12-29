@@ -1,7 +1,7 @@
 import { sunHelmet,neckerchief,streetPlan } from './models/districtGuide.js';
 import { slipper } from './models/mascot.js';
 import { mitten } from './models/hands.js';
-import { finish, surface, tailoring } from './surfaces.js';
+import { actorSurface, finish, tailoring } from './surfaces.js';
 import {henWing,fan,ruff,beak,bristles,snout} from './models/farm.js';
 import {pinna} from './models/pelage.js';
 import {birdHead,breast} from '../world-3d/creatures/birdForms.js';
@@ -35,7 +35,7 @@ export function hero(m, p = {}) {
   m.sleeve=p.kit?.costume?null:sleeveStyle(p.kit?.outfit||p.classId||p.kit?.grip);
   m.attire=p.kit?.costume?null:p.kit;
   const old=mount(m,p);
-  try { surface(m,finish.cloth,()=>dressedHero(m,p),tailoring); } finally { m.mount=old;m.attire=previous;m.sleeve=sleeve;m.stance=stance; }
+  try { actorSurface(m,finish.cloth,()=>dressedHero(m,p),tailoring); } finally { m.mount=old;m.attire=previous;m.sleeve=sleeve;m.stance=stance; }
 }
 function dressedHero(m,p) {
   const { time = 0, walk = 0, swing = 0, hurt = 0, dodge = 0, skillId } = p;

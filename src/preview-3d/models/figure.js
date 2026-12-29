@@ -17,11 +17,12 @@ export function rigid(m,key,draw,detail=0) {
   // armour and wings. Never reuse a different species' painted parts.
   if(m.paint) key+='/wash/'+m.paint.id;
   if(m.material)key+='/surface/'+m.material;
+  if(m.tailored)key+='/wear';
   let data=parts.get(key);
   if (!data) {
     const part=new Mesh();
     if(detail)part.coarse=detail;
-    part.paint=m.paint;
+    part.paint=m.paint;part.tailored=m.tailored;
     part.material=m.material;part.swatches=m.swatches;
     draw(part);
     wash(part,key);

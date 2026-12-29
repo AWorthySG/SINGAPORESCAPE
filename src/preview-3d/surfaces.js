@@ -27,12 +27,43 @@ const wild=new Map([finish.fur,finish.feather,finish.scale,finish.horn,finish.we
   .map(kind=>[kind,96+kind]));
 export const animalCoat=kind=>wild.get(kind)??kind;
 
+// Keep the colour of a suit or boot when it is placed on a character,
+// while giving its fibres, oiled leather and brushed edges a softer
+// response to light. The same brass on a building stays independent.
+// The low bits retain the original relief swatch. Slot 64 uses skin
+// so it can share its normal map with ivory at 65.
+export const costumeFinish=Object.freeze({
+  skin:64, cloth:66, leather:67, metal:68, wood:69, eyes:73, hair:80
+});
+const worn=new Map([
+  [finish.skin,costumeFinish.skin],[finish.cloth,costumeFinish.cloth],
+  [finish.leather,costumeFinish.leather],[finish.metal,costumeFinish.metal],
+  [finish.wood,costumeFinish.wood],[finish.hair,costumeFinish.hair],
+]);
+const dyeBooks=new WeakMap();
+function dyes(swatches) {
+  if(!swatches)return null;
+  let book=dyeBooks.get(swatches);
+  if(!book){
+    book=new Map();
+    for(const [c,kind] of swatches)book.set(c,worn.get(kind)??kind);
+    dyeBooks.set(swatches,book);
+  }
+  return book;
+}
+export function actorSurface(m,kind,draw,swatches=null) {
+  const old=m.tailored;
+  m.tailored=true;
+  try{return surface(m,kind,draw,swatches);}
+  finally{m.tailored=old;}
+}
+
 // All the drawing callbacks, including rigid parts inside an animated pose,
 // use the same mesh. Restore the parent's finish when a detail is complete.
 export function surface(m,kind,draw,swatches=null) {
   const old=m.material, palette=m.swatches;
-  m.material=old>=96&&kind!==finish.wet?animalCoat(kind):kind;
-  m.swatches=swatches;
+  m.material=m.tailored?(worn.get(kind)??kind):old>=96&&kind!==finish.wet?animalCoat(kind):kind;
+  m.swatches=m.tailored?dyes(swatches):swatches;
   try { return draw(); }
   finally { m.material=old; m.swatches=palette; }
 }
