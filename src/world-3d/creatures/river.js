@@ -1,3 +1,4 @@
+import {posture,tailCurl,crownTail,cheekFans} from '../forms/strike.js';
 import {browScales,dorsalScales} from '../forms/moults.js';
 import {ready,snakeCoat,superciliary} from './coloursnake.js';
 import {sail,frill,pads} from './frills.js';
@@ -202,15 +203,16 @@ export function snake(m,p) {
   const c=slim?0x89c428:key==='spitting_cobra'?0x493130:key==='paradise_tree_snake'?0x6faf28:gilt?0x138459:cloud?0x208379:porcelain?0x3658b0:band?0x2e2838:p.c;
   const k=key==='paradise_tree_snake'?0xf5772d:key==='cinnamon_kukri'?0x7e4031:porcelain?0xf5f4ed:cloud?0x369f71:gilt?0x239967:band?fire?0xfa6431:gold:shade(c,1.254);
   const {r,height,turn,depth,bend,kind}=ready(p);
-  const a=Math.sin(t*3),x=.113*a+.055*step;
-  const y=height+.038*a-.281*hit,z=.197+.415*hit;
+  const bow=posture(p),a=Math.sin(t*3),x=.113*a+.055*step+bow.x;
+  const y=Math.max(.438-.11*hit,height+bow.h+.038*a-.281*hit),z=.197+.415*hit;
   const path=[],count=m.coarse?24:60;
   const belly=band?k:0xffebc3;
   const radius=r*(gilt||crown?1.038:sharp?.723:.828);
   for(let i=0;i<=count;i++) {
     const f=i/count,angle=5.751-(1-f)*turn,q=.487-.255*f+.034*Math.cos(angle*2.419);
     const size=r*Math.min(1,f*4.34)*(1-.149*f+.096*Math.sin(3.1*f));
-    const b=[q*Math.cos(angle),size+.151*f*f,q*depth*Math.sin(angle)-.059,size,
+    const lift=tailCurl(f,bow);
+    const b=[q*Math.cos(angle)+.167*lift*bow.sway,size+.151*f*f+lift,q*depth*Math.sin(angle)-.059,size,
       Math.floor((band?21:10)*f)%2===1?k:c];
     path.push(b);
     if(i>count*.229&&i%Math.floor(count/5)===0&&vine)
@@ -218,6 +220,7 @@ export function snake(m,p) {
     else if(i>count*.214&&i%Math.floor(count/7)===1&&(cloud||porcelain||gilt))
       scalePattern(m,p,b[0],b[1],b[2],size,angle,c);
   }
+  crownTail(m,p,path,c,k);
   const base=path.at(-1);
   const root=[.177,base[1]+.048,-.068,r*.93,c];
   path.push(root);
@@ -226,11 +229,12 @@ export function snake(m,p) {
   const rise=y-root[1];
   const neck=[base,root,[.101,root[1]+rise*.18,-.024,radius,k],
     [-bend*.43-.046*hit,root[1]+rise*.367,.019,radius*.935,c],
-    [-bend+.036*a,root[1]+rise*.617,z*.31,radius*.847,band?k:c],
+    [-bend+.036*a+.231*bow.x,root[1]+rise*.617,z*.31,radius*.847,band?k:c],
     [x*.51-bend*.737,root[1]+rise*.873,z*.704,radius*.807,band?k:c],
     [x,y,z,radius*.918,c]];
   throat(m,neck,belly);
-  m.group(x,y,z,-.081*a,()=>{
+  m.group(x,y,z,-.081*a+bow.yaw,()=>{
+    cheekFans(m,p,c,k);
     browScales(m,p,c,k,false);
     if(crown)hood(m,p,c,gilt);
     superciliary(m,p,c,k,sharp&&!gilt);
@@ -245,7 +249,7 @@ export function snake(m,p) {
       m.curve([[0,.079,.049,.034,gold],[0,.146,-.014,.027],
         [0,.167,-.118,.015],[0,.221,-.173,.001]],8);
     }
-  },slim?.812:gilt?1.211:sharp?1.181:band?.951:1.035,.192*hit-.061);
+  },slim?.812:gilt?1.211:sharp?1.181:band?.951:1.035,.192*hit-.061+bow.pitch);
 }
 
 export function gecko(m,p) {

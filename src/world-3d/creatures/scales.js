@@ -1,3 +1,4 @@
+import {posture,tailCurl,crownTail} from '../forms/strike.js';
 import {browScales,dorsalScales,carapaceAge,backRidge} from '../forms/moults.js';
 import {snakeCoat} from './coloursnake.js';
 import {vane} from './vanes.js';
@@ -13,18 +14,22 @@ import {sheet} from '../../preview-3d/modelling.js';
 // follow the upper half of the swept neck, even at full extension.
 function cobraFan(m,p,rings,c){
   const n=rings.length-1;
-  const width=(.279+.049*(p.form?.fan??1))*(1-.43*p.hit);
+  const {stage,habitat}=p.form||{};
+  const tall=stage==='wild'||stage==='dire',broad=stage==='elder'||habitat==='pale';
+  const young=stage==='young';
+  const width=(young?.184:broad?.393:tall?.331:.284)+.047*(p.form?.fan??1);
   const ribs=rings.map((ring,j)=>{
     const v=j/n,h=ring.length-1;
     const front=ring[h/2],back=ring[0],right=ring[h*.75];
-    const arch=Math.pow(Math.max(0,Math.sin(Math.PI*v)),.582)*(.654+.578*v);
+    const arch=Math.pow(Math.max(0,Math.sin(Math.PI*v)),tall?.38:young?.96:.582)*(.654+.578*v);
+    const scallop=habitat?1-.134*Math.sin(7*Math.PI*v):1;
     const centre=[],normal=[],side=[];
     for(let i=0;i<3;i++){
       centre.push((front[i]+back[i])*.5);
       normal.push((front[i]-back[i])*.5);
       side.push((i===0?.71:0)+.29*(right[i]-centre[i])/.089);
     }
-    return {centre,normal,side,span:width*arch};
+    return {centre,normal,side,span:width*arch*scallop*(1-.43*p.hit)};
   });
   const at=(u,v)=>{
     const {centre,normal,side,span}=ribs[Math.round(v*n)];
@@ -61,32 +66,34 @@ export function serpent(m,p) {
   const belly=cobra?0xfddb80:sea?0xffef98:0xffe9ab;
   const wiggle=.082*Math.sin(t*4.5);
   const {reach=1,mane=1}=p.form||{};
-  const path=[],count=m.coarse?25:67;
+  const bow=posture(p),path=[],count=m.coarse?25:67;
   for(let i=0;i<=count;i++){
     const f=i/count,a=f*8.011-4.076,r=(sea?.536:cobra?.473:.485)-f*(sea?.331:.255)+.063*Math.sin(a*2.18+.6);
     const size=(sea?.067:cobra?.098:.135-.029*f)*Math.min(1,6.108*f);
     const x=Math.sin(a)*r*(1.061-.063*f),z=Math.cos(a)*r*.833-.036;
-    const y=.008+size+.134*f*f;
+    const y=.008+size+.134*f*f+tailCurl(f,bow);
     const band=sea&&Math.floor(f*16)%2===1;
     path.push([x,y,z,size,band?k:!cobra&&!sea&&Math.floor(f*24)%3===2?0x9b5732:c]);
   }
   coilSkin(m,path,belly,false,snakeCoat(key,c,k,belly));
   dorsalScales(m,p,path,c,k);
+  crownTail(m,p,path,c,k);
   if(sea){
     // Flattened, laterally compressed tail for swimming.
-    const [a,b,j]=path[2];
-    vane(m,[[[a-.166,.143,j+.172],[a-.166,.138,j+.172]],
-      [[a-.138,.042,j+.109],[a-.138,.202,j+.109]],
-      [[a-.039,.011,j+.023],[a-.039,.166,j+.023]],
+    const [a,b,j]=path[2],lift=tailCurl(2/count,bow);
+    vane(m,[[[a-.166,.143+lift,j+.172],[a-.166,.138+lift,j+.172]],
+      [[a-.138,.042+lift,j+.109],[a-.138,.202+lift,j+.109]],
+      [[a-.039,.011+lift,j+.023],[a-.039,.166+lift,j+.023]],
       [[a,b-.012,j],[a,b+.012,j]]],c,k,{axis:[1,0,0],camber:.022});
   }
-  const x=wiggle+.067*step,z=.131+.492*hit,y=(sea?.73:cobra?.936:.783)*(.847+.153*reach)+.031*Math.sin(t*4)-.316*hit;
+  const x=wiggle+.067*step+bow.x,z=.131+.492*hit;
+  const y=Math.max(.577-.173*hit,bow.h+(sea?.73:cobra?.936:.783)*(.847+.153*reach)+.031*Math.sin(t*4)-.316*hit);
   const foot=path.at(-1);
   const neck=[[foot[0]+.027,foot[1]-.031,foot[2]-.011,.052,c],
     [foot[0],foot[1],foot[2],.084,c],[-.211,.285,-.112,.093,c],
-    [-.128,.419-.083*hit,-.041,.078,c],
-    [x-.031,y*.691+.024*hit,z*.297-.114,(cobra?.102:.073)*(.836+.164*mane),sea?k:c],
-    [x+.022,y-.119,z-.142,cobra?.095:.071,sea?k:c],[x,y,z-.014,.074,c]];
+    [-.146+x*.16,.408-.083*hit,-.041,.078,c],
+    [x*.542-.041,y*.671+.024*hit,z*.297-.114,(cobra?.102:.073)*(.836+.164*mane),sea?k:c],
+    [x*.896+.012,y-.111,z-.112,cobra?.095:.071,sea?k:c],[x,y,z-.014,.074,c]];
   if(cobra){
     // Continue the coil's tangent into the raised neck. A sharper bend
     // here exposes the underside where two throat sections would meet.
@@ -101,11 +108,11 @@ export function serpent(m,p) {
     });
     cobraFan(m,p,rings,c);
   }else throat(m,neck,belly);
-  m.group(x,y,z,-.137*Math.sin(t*3),()=>{
+  m.group(x,y,z,-.137*Math.sin(t*3)+bow.yaw,()=>{
     browScales(m,p,c,k,sea);
     scaledHead(m,cobra?'cobra':sea?'viper':'python',c,k,belly,hit,
       {fork:Math.max(0,.073+.087*Math.sin(t*7.332))+.143*hit});
-  },cobra?1.077:sea?.943:1.147,-.09+hit*.223);
+  },cobra?1.077:sea?.943:1.147,-.09+hit*.223+bow.pitch);
 }
 
 function shell(m,y,p){
