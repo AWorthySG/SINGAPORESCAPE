@@ -97,6 +97,10 @@ export function impFoot(m,p,s,d,y,z){
       [.117,.106,-.071,.031],[.18,0,-.031,-.031]],c,{n:11,belly:shade(c,.72)});
     for(let i=0;i<n;i++){
       const u=(i-(n-1)*.5)*(s.shade?.088:.073);
+      if(s.shade){
+        m.ellipsoid(u,-.013,.114,.064,.062,.073,c,10,6);
+        continue;
+      }
       m.curve([[u*.742,.024,.029,.049,c],[u,-.017,.108,.052,c],
         [u*1.079,-.04,.163,.031,c],[u*1.141,-.046,.214,.002,s.earth?cream:s.demon?gold:c]],8);
     }

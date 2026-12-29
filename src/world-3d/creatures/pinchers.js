@@ -182,11 +182,11 @@ export function bug(m,p){
     const tail=[];
     for(let i=0;i<=8;i++){
       const a=i/8,q=a*3.666-.446;
-      const x=(1-a)*.136+(.082+.045*fan)*Math.sin(2*t)*a;
+      const x=(1-a)*.136+(.082+.045*fan)*Math.sin(2*t)*a-(sand?.238:.163)*a*(1-.407*hit);
       const u=.39-.249*Math.cos(q)+.078*Math.sin(q);
       const z=-.194-.326*Math.sin(q);
       const point=[x,(u+.121*a)*(.784+.216*reach)*(sand?1.043:.866)-hit*.313*a*a,
-        z+(sand?-.041:.075)*a+.556*hit*a*a];
+        z+(sand?.176:.108)*a+.507*hit*a*a];
       tail.push(point);
     }
     sting(m,tail,c,k);
