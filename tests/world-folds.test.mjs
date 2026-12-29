@@ -4,7 +4,9 @@ import { installWorldFolds } from '../src/ui/worldFolds.js';
 
 function screen() {
   const nodes = new Map(), classes = new Set();
+  const handles = new Set();
   const mount = {
+    classList: { add: s => handles.add(s) },
     appendChild: b => nodes.set(b.id, b),
     querySelectorAll: () => [],
     querySelector: () => null,
@@ -23,7 +25,7 @@ function screen() {
     },
   };
   const edit = installWorldFolds(root, () => {});
-  return { nodes, classes, edit };
+  return { nodes, classes, edit, handles };
 }
 
 test('HUD choices are independent and restored without saving a character', t => {
@@ -36,7 +38,8 @@ test('HUD choices are independent and restored without saving a character', t =>
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
     getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value),
   } });
-  const { nodes, classes } = screen();
+  const { nodes, classes, handles } = screen();
+  assert.ok(handles.has('has-fold-handle'));
   for (const kind of ['target', 'tray', 'menu', 'effects']) {
     const button = nodes.get('fold-' + kind);
     if (kind === 'target' || kind === 'tray') {

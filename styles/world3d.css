@@ -1272,7 +1272,7 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
 
   /* The handle is separate from the tab buttons. Closing the drawer leaves
      a labelled Menu button and releases the entire area above it. */
-  #game-root.field-hud:not(.pvp-scene) #sidepanel.collapsed:has(#fold-menu) {
+  #game-root.field-hud:not(.pvp-scene) #sidepanel.collapsed.has-fold-handle {
     grid-template-columns: 29px minmax(0, 1fr);
     grid-template-areas: "fold tabs";
   }
@@ -1303,7 +1303,7 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
     font-size: clamp(13px, 1.14vw, 15px);
   }
   #game-root.field-hud.folded-menu:not(.pvp-scene, .panel-open) { --nav-span: 112px; }
-  #game-root.field-hud.folded-menu:not(.pvp-scene) #sidepanel.collapsed:has(#fold-menu) {
+  #game-root.field-hud.folded-menu:not(.pvp-scene) #sidepanel.collapsed.has-fold-handle {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "fold";
   }
@@ -1327,8 +1327,8 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
     height: 36px;
     margin: 5px 9px 5px 0;
   }
-  #game-root.field-hud:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud:has(#fold-tray) #ability-bar > #desktop-combat,
-  #game-root.field-hud:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud:has(#fold-tray) #life-actions:not([hidden]) {
+  #game-root.field-hud:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud.has-fold-handle #ability-bar > #desktop-combat,
+  #game-root.field-hud:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud.has-fold-handle #life-actions:not([hidden]) {
     margin-right: 49px;
   }
   #game-root.field-hud.life-active:not(.pvp-scene) #sidepanel.collapsed ~ #centre-hud > #fold-tray {
@@ -1359,7 +1359,7 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
 
   /* Effects can be reduced to counts and timers. Their original buttons
      still open the full scrolling lists, even while summaries are folded. */
-  #game-root.field-hud:not(.pvp-scene) #desk-effects:not([hidden]):has(#fold-effects) {
+  #game-root.field-hud:not(.pvp-scene) #desk-effects:not([hidden]).has-fold-handle {
     grid-template-columns: minmax(0, 1fr) 29px;
     width: clamp(317px, calc(23vw / var(--hud-z, 1)), 414px);
     gap: 3px;

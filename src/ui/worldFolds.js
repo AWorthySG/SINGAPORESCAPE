@@ -60,6 +60,9 @@ export function installWorldFolds(root, resize) {
     // HUD. New players see the target and their moves before advanced stats.
     show(saved?.[key] ?? (key === 'target' || key === 'tray'));
     mount.appendChild(button);
+    // A stable flag avoids scanning inventory and ability descendants
+    // for this handle each time a slot changes.
+    mount.classList.add('has-fold-handle');
   }
 
   // The target and effects aren't always on screen. The layout editor
