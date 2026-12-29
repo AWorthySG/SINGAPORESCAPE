@@ -39,7 +39,16 @@ export function toadFace(m,c,lip,{boss=false,frown=false,drum=false,stone=false,
       if(frown)m.curve([[-.064*d,.019,.117,.003,dark],[-.027*d,.042,.137,.01,dark],
         [.059*d,.094,.104,.003,dark]],6);
     },brow);
-    rosette(m,skull,.151,d*1.737,.031,.182,stone?0xb9766e:0xf09c72);
+    // The circular tympanum sits below and just behind the eye.
+    // Bind it to the head so the far-side spot never shows through.
+    rosette(m,skull,-.018,d*1.121,.043,.318,shade(c,.627),shade(c,.89));
+    marking(m,skull,[[-.168,.856*d,.002],[-.049,.901*d,.016],[.052,.903*d,.013],
+      [.117,1.113*d,.008],[.16,1.127*d,.001]],shade(c,1.316));
+    rosette(m,skull,.179,d*1.407,.036,.187,stone?0xca7b67:0xf78f79);
+    if(!m.coarse)for(let i=0;i<3;i++){
+      const z=.119-.044*i;
+      rosette(m,skull,z,d*(1.521+.173*Math.sin(i*9)),.011,.057,shade(c,.623));
+    }
     rosette(m,skull,.219,d*.341,.009,.098,dark);
     marking(m,skull,[[.192,1.81*d,.001],[.208,1.976*d,.007],
       [.227,2.179*d,.006],[.249,2.38*d,.003]],shade(c,.481));
@@ -47,10 +56,19 @@ export function toadFace(m,c,lip,{boss=false,frown=false,drum=false,stone=false,
 }
 
 export function throatSac(m,c,puff){
-  contour(m,[[-.05,0,-.027,-.027],[.066,.18,-.119,.074],[.162,.212,-.137-puff*.29,.098],
+  const sac=contour(m,[[-.05,0,-.027,-.027],[.066,.18,-.119,.074],[.162,.212,-.137-puff*.29,.098],
     [.236+puff*.462,.161+puff*.22,-.113-puff*.32,.099],
     [.286+puff*.844,.107,-.104,.072],[.318+puff,0,-.006,-.006]],c,
     {back:shade(c,1.059),n:16,belly:shade(c,.917)});
+  if(!m.coarse)for(const d of sides){
+    // Folds stretch flat as the throat fills.
+    const fold=Math.max(.001,.009-.067*puff);
+    for(let i=0;i<2;i++){
+      const y=.802+.402*i;
+      marking(m,sac,[[.083,d*(y-.47),.001],[.163,d*(y-.03),fold],
+        [.217+.332*puff,d*y,.62*fold],[.271+.504*puff,d*(y-.083),.001]],shade(c,.842));
+    }
+  }
 }
 
 export function toes(m,x,y,z,d,c,web=false){
