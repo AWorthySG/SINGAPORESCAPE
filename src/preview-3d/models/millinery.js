@@ -100,7 +100,7 @@ export function hood(m,id,dark,cloth,edge) {
     const facing=v<=.35?.72+.81*v:1;
     return tint(seam[Math.min(10,Math.round(v*10))],(high+3.47*dart)*facing);
   };
-  sheet(m,(u,v)=>band(u,v*10),64,10,bandShadow);
+  sheet(m,(u,v)=>band(u,v*10),m.coarse?36:64,10,bandShadow);
   const welt=rogue?0xfeb373:ranger?0xe2b153:zealot?gold:0xd2e979;
   const skive=(t,k,bias=0)=>{
     const [x,y,z]=band(t,k),a=(t-.5)*4.42;
@@ -114,7 +114,7 @@ export function hood(m,id,dark,cloth,edge) {
   piping(m,t=>skive(t,6.84,.003),64,.0075,rogue?0xd660a5:ranger?0x70bb8a:zealot?0xdc633c:0xacca4a);
   for(const d of sides){
     const side=(t,k,r)=>skive(.5+d*t*.495,k,r);
-    for(let j=0;j<17;j++){
+    if(!m.coarse)for(let j=0;j<17;j++){
       const a=(j+.17)/17;
       piping(m,t=>side(a+t*.031,5.53+.31*t,.008),2,.0048,thread,4);
     }
@@ -142,17 +142,17 @@ export function hood(m,id,dark,cloth,edge) {
     const fold=Math.sin(v*Math.PI)*(.024*Math.sin(u*24-v)+.017*Math.sin(u*41+v*2));
     return [x*c*(1+fold),1.115+(y-1.115)*c+fold,z*c-.484*s-bias];
   };
-  sheet(m,rear,64,15,(u,v)=>tint(cloth,.911+.081*Math.cos(23*u-2*v)
+  sheet(m,rear,m.coarse?36:64,m.coarse?8:15,(u,v)=>tint(cloth,.911+.081*Math.cos(23*u-2*v)
     +.082*Math.sin(u*Math.PI)+.112*Math.sin(41*u+v*2)*Math.sin(v*Math.PI)));
   const low=(u,v)=>{
     const s=Math.sin(u*Math.PI),[x,y,z]=rear(0,v);
     return [x*(1-u*2),y-.156*s*(1-v),z-.032*s*Math.sin(v*Math.PI)];
   };
-  sheet(m,low,18,13,(u,v)=>tint(cloth,.61+.407*v),true);
+  sheet(m,low,18,m.coarse?8:15,(u,v)=>tint(cloth,.61+.407*v),true);
   for(const d of sides){
     const seam=(v,h)=>rear(.5+d*(.044+.285*v),v*.806,h);
     piping(m,t=>seam(t,.005),18,.009,dark);
-    for(let i=0;i<13;i++)piping(m,t=>seam((i+.11+.52*t)/13,.012),2,.0047,thread,5);
+    if(!m.coarse)for(let i=0;i<13;i++)piping(m,t=>seam((i+.11+.52*t)/13,.012),2,.0047,thread,5);
     // Turn the lining into the scarf rather than leaving an open side.
     sheet(m,(u,v)=>{
       const [x,y,z]=band(d<0?0:1,10*u);

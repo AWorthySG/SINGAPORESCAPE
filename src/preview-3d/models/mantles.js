@@ -194,7 +194,7 @@ export function mantle(m,id,motion,dark,main,trim,p=null) {
   };
   // A continuous normal around every fold. Rolled side seams have
   // thickness at grazing angles, including from the front in a roll.
-  const low=m.coarse,across=low?16:30;
+  const low=m.coarse||motion.lightCloth,across=low?16:30;
   const at=(u,t)=>point(u*2-1,t);
   surface(m,finish.cloth,()=>{
     sheet(m,at,across,low?7:12,(v,t)=>{

@@ -3,7 +3,8 @@ import { journey } from './travelDress.js';
 import { pelt, vestOpening } from './sashes.js';
 import {fitJacket,onCollar} from './fitMascot.js';
 import {printMotif} from './batik.js';
-import {silks,vestments,ties} from './silks.js';
+import {vestments} from './vestments.js';
+import {silks,ties} from './silks.js';
 import {sheet,piping,tint} from '../modelling.js';
 import {regalia,follow} from './regalia.js';
 import {utility,lapels} from './livery.js';
@@ -220,6 +221,9 @@ function specialTrim(m,look) {
   }
 }
 export function costume(m,id,time,walk,kit,motion={}) {
+  // Only simplify the garment. Even at the reduced effects setting the
+  // player keeps the same expression, finger placement and silhouette.
+  const clothLevel=m.coarse||motion.lightCloth?1:0;
   const look=kit?.costume||0;
   if(kit?.outfit&&wardrobes[kit.outfit])id=kit.outfit;
   const palette=fabric[look]||wardrobes[id];
@@ -248,7 +252,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
     }
     if(!kit?.mail||look)drape(part,0,cut==='cuirass'||cut==='plates'?'mail':'hero');
     fitJacket(part);
-  });
+  },clothLevel);
   if(!look&&!kit?.mail)onCollar(m,()=>ties(m,id,time,walk,motion,palette));
   if(!look&&kit?.greaves)rigid(m,'hem/'+kit.greaves.id,part=>{
     hem(part,kit.greaves);
@@ -267,7 +271,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
       hatTrim(part,id,palette);
     }
     metal(part,0,kit?.helm);
-  }));
+  },clothLevel));
   onCollar(m,()=>{
     if (detail==='quiver'||aux?.quiver) backQuiver(m,id,{time,walk,...motion},aux?.quiver?aux:null,covered);
     if(aux?.box)fishingPack(m,aux,motion.stride||0,covered);

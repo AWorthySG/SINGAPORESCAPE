@@ -95,7 +95,7 @@ function dressedHero(m,p) {
         side=>shoe(m,side,p.kit?.outfit||id,p.kit?.costume));
       m.group(shift+slip,bob,(flow?.z||0)-.066*hurt-(stance?.trail||0),0,()=>{
         m.group(0,0,0,look,()=>smile(m, hurt));
-        m.group(0,0,0,turn,()=>costume(m,id,time,walk,p.kit,{turn,look,stride,release,tuck,drag:flow?.drag||0}));
+        m.group(0,0,0,turn,()=>costume(m,id,time,walk,p.kit,{turn,look,stride,release,tuck,drag:flow?.drag||0,lightCloth:p.lightCloth}));
         if(gesture)return greeting(m,p.emote,p.reaction,p.kit?.trim||wardrobes[p.kit?.outfit||id][2]);
         const hands=p.gather&&!axe?work:wield;
         const kit=p.gather?null:p.kit;

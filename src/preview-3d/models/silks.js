@@ -1,13 +1,9 @@
 import {sheet,piping,tint} from '../modelling.js';
 import {surface,finish} from '../surfaces.js';
 import {follow,studs} from './regalia.js';
-import {badge,bead,brass,gleam,gold,ink,leather,pearl,sides,stroke,tau} from './figure.js';
+import {bead,brass,gleam,gold,sides,tau} from './figure.js';
 import {flower,leaves} from './headwear.js';
 
-function rope(m,path,r,dark,c) {
-  stroke(m,path,r*1.34,dark,6);
-  stroke(m,path.map(([x,y,z])=>[x,y,z+r*.61]),r,c,7);
-}
 function sash(m,sign,c,light,shade,width,drop,top,lift) {
   // A rolled top seam across each strip. The small overlap at the
   // crossing is intentional. Varying the depth avoids a flat X shape.
@@ -37,7 +33,7 @@ function buckle(m,side,angle,y,scale=1) {
     sheet(m,body,34,4,(u,v)=>tint(0x8f3922,.857+.24*v+.121*Math.sin(17*u)),side<0);
     for(const d of sides){
       piping(m,t=>point((t-.5)*2.371,d,.003),28,.0095,0x411c23,5);
-      for(let j=-9;j<9;j++){
+      if(!m.coarse)for(let j=-9;j<9;j++){
         if(Math.abs(j*.111-angle)<.22)continue;
         piping(m,t=>point((j+t*.563)*.111,d*.656,.008),2,.0039,0xfab557,4);
       }
@@ -80,13 +76,13 @@ function cowl(m,id,shade,cloth,edge){
       const tube=(.023*pleat+.031*Math.sin(t*Math.PI))*(.791+.237*s);
       return follow(d*a,y,.044+lift+tube-.013*t+.003*d);
     };
-    sheet(m,roll,27,10,(u,t)=>{
+    sheet(m,roll,m.coarse?15:26,m.coarse?6:10,(u,t)=>{
       const pigment=t<.09||t>.99?shade:cloth;
       return tint(pigment,.92+.201*Math.sin(t*8.175+.57*Math.sin(u*7)+.67*d)+.085*Math.cos(u*5));
     },d>0);
     piping(m,t=>roll(t,1,.001),27,.011,shade,5);
     piping(m,t=>roll(t,.103,.004),27,.007,edge,5);
-    if(ranger||rogue)for(let j=0;j<11;j++)
+    if(!m.coarse&&(ranger||rogue))for(let j=0;j<11;j++)
       piping(m,t=>roll((j+.15+.591*t)/11,.815,.005),3,.004,ranger?gold:0xff9da9,4);
   }
 }
@@ -160,88 +156,6 @@ export function silks(m,id,palette) {
       m.group(.217*d,.669,.458,d*.426,()=>leaves(m,0,0,0,.31));
       m.group(.212*d,.413,.407,d*.426,()=>flower(m,0,0,.012,.039,0xffb58d));
     }
-  }
-}
-
-function embroidery(m,id,colour,trim) {
-  const priest=id==='priest',blue=id==='wizard',sorcerer=id==='sorcerer';
-  const zealot=id==='zealot',paladin=id==='paladin';
-  const bright=blue||sorcerer?trim:gold;
-  for(const d of sides){
-    const hem=[[0,.644,.468],[.066*d,.494,.424],[.129*d,.366,.392],[.192*d,.264,.354],[.292*d,.195,.282]];
-    if(paladin||zealot){
-      const bottom=[[.416*d,.39,.113],[.317*d,.327,.272],[.17*d,.265,.376],[0,.219,.397]];
-      rope(m,bottom,.019,colour,gold);
-    }
-    if(!paladin)rope(m,hem,.017,colour,gold);
-    if(blue||sorcerer||zealot) {
-      for(let i=0;i<4;i++){
-        const a=.949+i*.367;
-        const pt=y=>[.428*d*Math.sin(a),y+.032*Math.cos(a*4),.384*Math.cos(a)];
-        m.rod(...pt(.196),...pt(.316),.009,colour,5);
-        if(zealot&&i===0) {
-          const a=[.352*d,.231,.236];
-          stroke(m,[a,[.314*d,.393,.276],[.292*d,.352,.306],[.241*d,.47,.364]],.012,0xff8f2b,5);
-        }
-      }
-      if(blue) for(const [a,y,r] of [[.548,.424,.039],[.719,.505,.02],[.796,.366,.019],[.937,.44,.029]]){
-        m.group(...follow(a*d,y,.029),a*d,()=>badge(m,0,0,0,r,r>.025?gold:bright,5));
-      }
-      if(sorcerer) {
-        const line=[];
-        for(let i=0;i<=13;i++){
-          const a=i*.422,h=.105-i*.005;
-          line.push(follow(d*(.681+Math.cos(a)*h*2.27),.436+Math.sin(a)*h,.033));
-        }
-        stroke(m,line,.013,0xe9ab52,6);
-      }
-    }
-    if(priest) {
-      // Gold-edged tails fold over the front of the robe.
-      const panel=(x,t)=>{
-        const u=.166+t*.081+x*.084;
-        return [u*d,.726-t*.445,.465-.035*t-.066*t*t-.03*x];
-      };
-      for(let j=0;j<5;j++){
-        const lo=j*.2,hi=lo+.2;
-        m.quad(panel(-1,lo),panel(1,lo),panel(1,hi),panel(-1,hi),j===4?gleam:pearl);
-        for(const u of sides)m.rod(...panel(u,lo),...panel(u,hi),.011,gold,6);
-      }
-      m.rod(...panel(0,.391),...panel(0,.74),.021,brass,6);
-      m.rod(...panel(-.617,.516),...panel(.617,.516),.018,gold,6);
-    }
-  }
-}
-export function vestments(m,id,[shade,main,edge]) {
-  const zealot=id==='zealot',sorcerer=id==='sorcerer';
-  const paladin=id==='paladin',priest=id==='priest';
-  m.lathe([[.166,.413,.376,shade],[.19,.427,.384,gold],[.214,.423,.381,main],[.281,.396,.354]],28,true);
-  embroidery(m,id,shade,edge);
-  for(const d of sides){
-    rope(m,[[.427*d,.777,.215],[.32*d,.737,.338],[.18*d,.672,.421],[0,.628,.466]],.021,shade,gold);
-    if(paladin){
-      m.group(.322*d,.675,.327,d*.606,()=>{
-        m.ellipsoid(0,0,0,.181,.122,.091,brass,11,6);
-        m.ellipsoid(0,.012,.008,.183,.111,.091,pearl,11,6);
-        rope(m,[[-.13,.018,.06],[0,-.041,.1],[.132,.018,.064]],.011,brass,gold);
-      },1,0,.213*d);
-    }
-  }
-  if(sorcerer){
-    const pt=i=>[.094*Math.cos(i*.457),.617+.093*Math.sin(i*.457),.507,.006+.032*Math.sin((i-2)*Math.PI/10),gold];
-    m.curve(Array.from({length:11},(_,i)=>pt(i+2)),8);
-    badge(m,.063,.623,.521,.044,gleam,5);
-  } else if(paladin) {
-    m.block(0,.547,.472,.079,.249,.036,brass,.017);
-    m.block(0,.594,.479,.203,.08,.045,brass,.014);
-    m.block(0,.551,.496,.044,.228,.027,gold,.008);
-    m.block(0,.594,.498,.177,.046,.032,gold,.008);
-    bead(m,0,.596,.519,.024,gleam);
-  } else if(priest)studs(m,0,.604,.486,.06,gold,brass);
-  else {
-    badge(m,0,.623,.481,.131,brass,zealot?4:5);
-    badge(m,0,.63,.505,.112,gold,zealot?4:5);
-    bead(m,0,.629,.549,.029,zealot?0xf65026:gleam);
   }
 }
 
