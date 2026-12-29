@@ -276,7 +276,8 @@ export function installAppNavigation(ui, title, sync, sessionCurrent, hideSplash
     text.append(caption);
     control.append(icon, text);
     if (browserEdition) {
-      control.href = 'https://adventure.a-worthy.com/';
+      const view = views.querySelector?.('[aria-pressed="true"]')?.dataset.worldView;
+      control.href = 'https://adventure.a-worthy.com/' + (view ? '?view=' + view : '');
       control.rel = 'noreferrer';
     } else {
       control.type = 'button';

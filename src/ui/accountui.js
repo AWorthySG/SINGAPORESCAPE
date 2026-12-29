@@ -195,10 +195,10 @@ const VIEWS = {
     <button class="acct-link" type="button" data-go="recover">Forgot your password?</button>
     ${gate ? `<nav class="trial-links" aria-label="Play without signing in">
       <h3>Play without signing in</h3>
-      <button class="acct-practice" type="button" data-practice>Practise in 3D<small>Try all 57 classes</small></button>
-      <button type="button" class="acct-practice" data-album>3D gallery<small>Models and outfits</small></button>
+      <button class="acct-practice" type="button" data-practice>Try the game in 3D<small>Explore all 57 classes. Practice progress isn’t saved.</small></button>
+      <button type="button" class="acct-practice" data-album>3D gallery<small>Outfits</small></button>
       <button type="button" class="acct-practice" data-match="arena">Local Arena<small>Duel or team up</small></button>
-      <button type="button" class="acct-practice" data-match="party">Local bosses<small>1–4 on one device</small></button>
+      <button type="button" class="acct-practice" data-match="party">Local bosses<small>1–4 players</small></button>
     </nav>` : ''}`,
 
   signup: () => `${heading(privateEdition ? 'Create a local account' : 'Create an account')}${localHint}

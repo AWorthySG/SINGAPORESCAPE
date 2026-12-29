@@ -140,7 +140,6 @@
   justify-content: center;
 }
 #game-root #sidepanel #equipment-layout .eq-levels .eq-mark { flex: 1; }
-#game-root #sidepanel .eq-levelled:not(:has(.eq-levels)) > :is(img, svg) { grid-row: 2 / 4; }
 #game-root #sidepanel .cb-stat-action.cb-attributes-jump.has-count {
   background: #ddf4e5;
   border-color: #276957;

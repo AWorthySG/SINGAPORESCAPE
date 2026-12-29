@@ -1822,6 +1822,7 @@ export class UI {
   setCombatHud(active) {
     if (!!this._combatHud === active) return;
     this._combatHud = active;
+    if (active) this.lane?.onEngage?.();
     if (this._applyChatFold && !this._collapse.chatPinned) this._applyChatFold(active || !!this._collapse.chat);
   }
 
@@ -6573,6 +6574,7 @@ export class UI {
   updateBossBar() {
     if (!this.el.bossBar) return;
     const boss = battleBarFoe(this.game);
+    if (boss && !this._battleCardFoe) this.lane?.onEngage?.();
     this._battleCardFoe = boss;
     this._renderClassPlaystyleCue();
     const on = !!boss;

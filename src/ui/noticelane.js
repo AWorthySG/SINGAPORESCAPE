@@ -94,6 +94,10 @@ export class NoticeLane {
   push(n) {
     const html = noticeHTML(n);
     if (!html) return null;
+    if (n.tag === 'golden-hours' && (this.ui?._battleCardFoe || this.ui?._combatHud)) {
+      this.ui.game.msg(wordsOf(html), 'system');
+      return null;
+    }
     const item = this.queue.push({ ...n, html }, this.clock());
     if (n.icon) item.icon = n.icon;
     this.ui?.phoneDock?.note(item, wordsOf(html.replace(ACT_BUTTON, '')));
@@ -112,6 +116,15 @@ export class NoticeLane {
   }
 
   has(kind) { return this.queue.has(kind); }
+
+  // A bonus can already be on screen when a monster is selected. Move its
+  // text to the log once. Leave combat, drops and actionable notices alone.
+  onEngage() {
+    for (const item of this.queue.items) {
+      if (item.tag === 'golden-hours') this.ui.game.msg(wordsOf(item.html), 'system');
+    }
+    if (this.queue.dismissTag('golden-hours', this.clock())) this.renderSoon();
+  }
   setWarning(active) {
     if (active && this.ui?._touchLayout?.matches) this.listOpen = false;
     if (this.queue.setWarning(active, this.clock())) this.renderSoon();

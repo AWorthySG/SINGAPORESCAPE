@@ -173,3 +173,44 @@
 #game-root #modal-body > .jr-choice.jr-illustrated > b { grid-area: 1 / 2; }
 #game-root #modal-body > .jr-choice.jr-illustrated > span { grid-area: 2 / 2; }
 #game-root #modal-body > .jr-choice.jr-illustrated::after { grid-area: 1 / 3 / 3; }
+
+/* One clear first try, followed by the three other ways to explore. */
+#acct-overlay[data-view="login"] .acct-card .trial-links {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  margin-top: 4px;
+  gap: 7px;
+}
+#acct-overlay[data-view="login"] .acct-card .trial-links .acct-practice {
+  padding-inline: 4px;
+  border-radius: 14px;
+  line-height: 1.2;
+  text-wrap: balance;
+  overflow-wrap: normal;
+}
+#acct-overlay[data-view="login"] .acct-card .trial-links [data-practice] {
+  grid-column: 1 / -1;
+  background: linear-gradient(#dbf8e6,#beebd4);
+  border-color: #205b50;
+  font-size: 16px;
+  box-shadow: inset 0 2px #ffffff80, 0 2px 0 #124539;
+}
+#acct-overlay[data-view="login"] .acct-card .trial-links [data-practice] small { display: block; font-size: 13px; }
+#acct-overlay[data-view="login"] .acct-card .trial-links .acct-practice:active { transform: translateY(2px); box-shadow: none; }
+@media (max-width:480px), (max-height:740px) {
+  #acct-overlay[data-view="login"] .acct-card .trial-links .acct-practice:not([data-practice]) { font-size: 14px; }
+  #acct-overlay[data-view="login"] .acct-card .trial-links .acct-practice:not([data-practice]) small { display: none; }
+  #acct-overlay[data-view="login"] .acct-body h2 { padding-block: 9px; margin-bottom: 10px; }
+  #acct-overlay[data-view="login"] .acct-lead { margin-bottom: 10px; }
+  #acct-overlay[data-view="login"] .acct-form { gap: 8px; }
+  #acct-overlay[data-view="login"] .acct-actions { gap: 6px; }
+  #acct-overlay[data-view="login"] .acct-actions button { flex-basis: 105px; padding-inline: 7px; }
+}
+@media (pointer:coarse) {
+  /* The dark rims meet between neighbouring slots. This follows all four
+     thumb layouts without adding a rectangular overlay to the scene. */
+  #game-root.field-hud:is(.moves-open,[data-hud-mode="combat"]):not(.pvp-scene)
+      #ability-bar #ability-buttons .ability-btn:not(.armed,.queued,.mc-next,.aw-next,.aiming,:focus-visible) {
+    box-shadow: 0 2px 0 #122834, 0 0 0 5px #123343b0, 0 4px 9px #10253160, inset 0 2px #fff8;
+  }
+}
+
