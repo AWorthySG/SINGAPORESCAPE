@@ -7,10 +7,10 @@ import { bead, badge, loop } from '../../preview-3d/models/figure.js';
 import { rosette, leaf } from '../field/details.js';
 import { groveMammal, pasture, prowler } from './forest.js';
 import { avian } from './aviary.js';
-import { mammal, bat } from './mammals.js';
+import { mammal } from './mammals.js';
 import { jelly } from './wetland.js';
 import { snake, terrapin } from './river.js';
-import { drake } from './drakes.js';
+import { confectionFlier } from './frostlings.js';
 import { shellback } from './littoral.js';
 import { spectre } from './spirits.js';
 import { boar } from '../../preview-3d/actors.js';
@@ -111,8 +111,7 @@ function festiveFauna(m,p) {
       berries(m,0,.312,.402+.111*hit);
       break;
     case 'parade_waffle':
-      bat(m,{...p,c:0x9b5280,k:toffee});
-      badge(m,0,.911+.061*Math.sin(t*8)-hit*.23,.217,.088,gold,5);
+      confectionFlier(m,p,true);
       break;
     case 'parade_wreath':
       avian(m,{...p,c:0x8c744a,k:pearl,key:'wreath_owl'});
@@ -181,15 +180,13 @@ function festiveFauna(m,p) {
       });
       break;
     case 'parade_comet':
-      drake(m,{...p,key:'moonwake_drake',c:0x52c8d6,k:ice});
-      badge(m,0,.979-.069*Math.sin(t*6.2)-.147*hit,.518+.166*hit,.101,gold,5);
+      confectionFlier(m,p,false);
       break;
     case 'parade_dancer':
       ballet(m,p);
       break;
   }
 }
-const ice=0xcdf8ff;
 
 function confections(m,p) {
   const {key,t,hit}=p;
