@@ -4,21 +4,22 @@ import { onShoulder } from './fitMascot.js';
 import { mitten } from './hands.js';
 import { finish, surface, tailoring } from '../surfaces.js';
 import { badge, brass, gold, gleam, leather, pearl, rigid, skin, sides } from './figure.js';
-import { wardrobes } from './wardrobe.js';
+import { outfits, wardrobes } from './wardrobe.js';
 
 const palettes=new Map();
-export function sleeveStyle(id){
+export function sleeveStyle(id,look=0){
   if(!id||!Object.hasOwn(wardrobes,id))return null;
-  let style=palettes.get(id);
+  const key=outfits[look]?'costume-'+look:id;
+  let style=palettes.get(key);
   if(style)return style;
-  const [shadow,cloth,trim,hat,cut,detail]=wardrobes[id];
+  const [shadow,cloth,trim,hat,cut,detail]=outfits[look]||wardrobes[id];
   const armour=cut==='cuirass'||cut==='plates';
   const wrap=cut==='sash'||cut==='wrap'||cut==='vest';
   const ceremonial=cut==='mantle'||cut==='robe';
   const practical=cut==='field'||cut==='reflector'||cut==='apron';
   const rolled=id==='pistoler'||cut==='apron'||id==='merchant'||cut==='vest';
-  style={id,shadow,cloth,trim,hat,cut,detail,armour,wrap,ceremonial,practical,rolled};
-  palettes.set(id,style);
+  style={id:key,shadow,cloth,trim,hat,cut,detail,armour,wrap,ceremonial,practical,rolled,look};
+  palettes.set(key,style);
   return style;
 }
 
@@ -78,7 +79,10 @@ function cap(m,p,d) {
       if(coat)for(const a of sides)m.box(a*.062,.016,0,.013,.01,.17,trim);
     },1,0,-d*.329);
     if(cut==='reflector')m.ellipsoid(x,.681,.166,.051,.023,.019,pearl,7,4);
-  }else if(!p.wrap)badge(m,x,.72,.181,.044,trim);
+  }else if(!p.wrap&&cut!=='jersey'){
+    m.ellipsoid(x,.71,.168,.047,.048,.014,shadow,10,6);
+    badge(m,x,.71,.18,.041,trim);
+  }
 }
 
 const point=(a,b,t,r,c)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,r,c];
@@ -86,7 +90,7 @@ const point=(a,b,t,r,c)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])
 export function sleeve(m,d,base,elbow,hand,edge){
   const kit=m.attire;
   const p=m.sleeve;
-  const accent=kit?.mail?.edge??edge;
+  const accent=kit?.mail?.edge??(p?.look?p.trim:edge);
   const dark=kit?.mail?.shadow??p?.shadow??leather;
   const colour=kit?.mail?.c??p?.cloth??edge;
   const armoured=p?.armour||kit?.mail?.family==='plate';
@@ -161,6 +165,7 @@ function grip(m,p,d,r,trim){
 }
 export function fingerless(m,d,trim,ring){
   const p=m.sleeve;
+  if(p?.look)trim=p.trim;
   if(!p||m.coarse===2){
     m.frustum(0,.116,0,.089,.091,.048,trim,7);
     mitten(m,d,skin);

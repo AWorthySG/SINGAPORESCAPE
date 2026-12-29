@@ -24,9 +24,10 @@ import { backQuiver, fieldGear } from './fieldGear.js';
 import { hatTrim } from './millinery.js';
 import { mantle } from './mantles.js';
 import { metal } from './finish.js';
-import { bead, badge, gold, gleam, ink, leather, pearl, rigid, sides, stroke } from './figure.js';
-import { flower, headwear } from './headwear.js';
-import { wardrobes } from './wardrobe.js';
+import { bead, gold, gleam, ink, leather, pearl, rigid, sides, stroke } from './figure.js';
+import { headwear } from './headwear.js';
+import { outfits, wardrobes } from './wardrobe.js';
+import { occasion,stockingCap } from './occasion.js';
 
 function strap(m,side,c,quiver=false) {
   // A broad strap goes under the back-mounted case and turns around
@@ -72,9 +73,10 @@ function jacket(m,id,palette) {
   const seam=long?gold:edge;
   // Close short uniforms over the lower curve. Keep the cream at the
   // bottom visible between the edges of a wrap, breastplate or mantle.
-  const closed=cut==='field'||cut==='zip'||cut==='tunic'||cut==='suit'||cut==='reflector'||cut==='apron';
+  const closed=detail==='hydra'||['jersey','batik','winter','field','zip','tunic','suit','reflector','apron'].includes(cut);
+  const lower=detail==='lions'||detail==='hydra'||cut==='winter'||detail==='school';
   const hem=closed?[[.111,0,0,dark],[.12,.111,.103,dark],[.137,.164,.146,dark],
-    [.169,.228,.201,main],[.208,.275,.253,main],[.27,.332,.292,main]]:
+    [.169,.228,.201,lower?dark:main],[.208,.275,.253,lower?dark:main],[.27,.332,.292,lower?dark:main]]:
     long?[[.155,.263,.246,ink],[.159,.338,.319,dark],[.182,.387,.354,gold],
       [.201,.397,.359,dark],[.258,.392,.357,main]]:
     [[.229,.274,.265,ink],[.248,.306,.284,dark],[.27,.333,.301,main]];
@@ -84,10 +86,9 @@ function jacket(m,id,palette) {
     [.66,.473,.418,main],[.738,.471,.422,dark,0,.072],
     [.777,.477,.426,seam,0,.093],[.812,.465,.417,dark,0,.099],
     [.812,.371,.338,dark,0,.099]],32,true);
+  if (['school','lions','shorts','batik','fir','hydra'].includes(detail))return occasion(m,palette);
   if (cut==='cuirass'||cut==='plates'||cut==='coat'||cut==='vest') {
-    if (detail==='hydra') {
-      m.lathe([[.334,.394,.354,dark],[.358,.408,.366,leather],[.423,.434,.393,seam],[.436,.428,.39]],24);
-    } else regalia(m,id,palette);
+    regalia(m,id,palette);
     if (detail==='bandolier')for(const d of sides)strap(m,d,leather);
   }
   if (waist||id==='ranger') silks(m,id,palette);
@@ -147,64 +148,13 @@ function scarf(m,[cloth,resist,print],time,walk) {
 
 // The numbered trims follow OUTFITS in game/personal. The two training
 // looks share a base but have different hems, footwear and embroidery.
-const fabric={
-  1:[0x273e6a,0xfbf1db,0x355386,'pencil','tunic','school'],
-  3:[0x243651,0xf6cf55,pearl,'tuft','jersey','shorts'],
-  5:[0x90223c,0xe9353e,pearl,'tuft','jersey','lions'],
-  6:[0x293861,0x366584,0xffdb8c,'flower','apron','batik'],
-  7:[0x832f46,0xcb273f,pearl,'winter','winter','fir'],
-  8:[0x153d51,0x197c69,0xb7f57b,'visor','cuirass','hydra'],
-};
-function specialTrim(m,look) {
-  if (look===1) {
-    m.frustum(0,.591,.478,.055,.034,.246,0x324979,5);
-    bead(m,0,.587,.527,.021,gold);
-    badge(m,.199,.651,.454,.048,gold,6);
-  } else if (look===3) {
-    m.lathe([[.192,.286,.275,ink],[.259,.382,.329,0x202e51],
-      [.417,.437,.395,0x263151],[.454,.442,.401,pearl]],20);
-    for(const d of sides)m.rod(.413*d,.442,.113,.347*d,.246,.116,.021,pearl,5);
-  } else if (look===5) {
-    for(const d of sides) {
-      m.group(0,0,0,d===1?0:Math.PI,()=>{
-        for(const a of sides)m.rod(a*.275,.746,.372,0,.631,.474,.029,pearl);
-        // Sew 65 into each face of the shirt.
-        for(const a of sides) {
-          const x=.077*a;
-          for(const y of [.371,.462,.553])m.box(x,y,.433,.109,.024,.026,pearl);
-          m.box(x-.048,.51,.433,.026,.113,.026,pearl);
-          m.box(x+.048,.416,.433,.026,.105,.026,pearl);
-          if(a<0)m.box(x-.048,.416,.433,.026,.105,.026,pearl);
-        }
-      });
-    }
-  } else if (look===6) {
-    for(const [x,y] of [[-.16,.563],[.12,.437],[.194,.664]])
-      flower(m,x,y,.456,.079,0xff93b6);
-  } else if (look===7) {
-    for(let i=0;i<20;i++){
-      const a=i*.31416;
-      bead(m,.451*Math.cos(a),.69,.425*Math.sin(a),.074,pearl);
-    }
-    m.lathe([[.364,.412,.362,leather],[.457,.444,.402,ink],[.465,.404,.372]],20);
-    m.block(0,.409,.406,.131,.113,.038,gold,.014);
-    m.box(0,.41,.429,.081,.058,.016,ink);
-  } else if (look===8) {
-    m.ellipsoid(0,.584,.449,.21,.163,.046,0x115644,14,7);
-    for(let i=-1;i<=1;i++) {
-      const h=.596-.045*Math.abs(i),x=i*.11;
-      bead(m,x,h,.481,.066,0xb5ee58);
-      bead(m,x,h+.019,.536,.021,ink);
-    }
-  }
-}
 export function costume(m,id,time,walk,kit,motion={}) {
   // Only simplify the garment. Even at the reduced effects setting the
   // player keeps the same expression, finger placement and silhouette.
   const clothLevel=m.coarse||motion.lightCloth?1:0;
   const look=kit?.costume||0;
   if(kit?.outfit&&wardrobes[kit.outfit])id=kit.outfit;
-  const palette=fabric[look]||wardrobes[id];
+  const palette=outfits[look]||wardrobes[id];
   const [dark,cloth,edge,,cut,detail]=palette;
   const trailing=cut==='mantle'||cut==='robe'||cut==='cuirass'||detail==='jewel';
   const aux=kit?.guardPattern;
@@ -218,8 +168,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
     }else{
       const plate=cut==='cuirass'||cut==='plates';
       surface(part,plate?finish.metal:finish.cloth,()=>jacket(part,id,palette),trimPalette);
-      if(look) specialTrim(part,look);
-      else{
+      if(!look||look===2||look===4){
         if(!hidePack)fieldGear(part,id,palette);
         tailoring(part,id,palette,hidePack);
       }
@@ -238,19 +187,15 @@ export function costume(m,id,time,walk,kit,motion={}) {
     const first=m.count;
     rigid(m,fitted?'hat/'+fitted.id:'cap/'+id+'/'+look+'/'+(kit?.helm||0),part=>{
       if(fitted)return part.group(0,fitted.family==='plate'?1.348:1.302,0,0,()=>headpiece(part,fitted));
-      if(look===7) {
-        part.curve([[0,1.351,0,.304,cloth],[.045,1.553,0,.183,cloth],
-          [.252,1.613,0,.09,cloth],[.427,1.474,0,.03,cloth]],18);
-        for(let i=0;i<18;i++)bead(part,.306*Math.sin(i*.349),1.347,.259*Math.cos(i*.349),.07,pearl);
-        bead(part,.437,1.441,0,.101,pearl);
-      } else {
+      if(look===7)stockingCap(part,dark,cloth);
+      else {
         headwear(part,id,palette);
         hatTrim(part,id,palette);
       }
       metal(part,0,kit?.helm);
     },clothLevel);
     if(!look&&!fitted&&id==='merchant')tassel(m,time,walk,motion);
-    if(!fitted&&!look&&(id==='dancer'||id==='tuition_teacher'||id==='florist'))
+    if(!fitted&&(!look||look===1)&&(id==='dancer'||id==='tuition_teacher'||id==='florist'))
       settle(m,first,time,walk,motion,id!=='dancer');
   });
   onCollar(m,()=>{
