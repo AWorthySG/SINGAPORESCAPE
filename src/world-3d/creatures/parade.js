@@ -1,3 +1,4 @@
+import {bauble,lanternJelly} from '../forms/goldwork.js';
 import {snowglobe,wreath} from '../forms/garland.js';
 import {bow,berries,santa} from '../forms/trimmings.js';
 // Christmas parade. Keep the original confection, instrument or ornament
@@ -97,17 +98,9 @@ function festiveFauna(m,p) {
       }
       bow(m,.13*Math.sin(t*3),.607-hit*.258,.333+hit*.307);
       break;
-    case 'parade_bauble':
-      shellback(m,{...p,key:'sampan_fiddler',c:0xe45b2a});
-      m.ellipsoid(0,.495,-.127,.338,.31,.33,cranberry,11,7);
-      for(let j=-1;j<=1;j++) badge(m,.18*j,.68,-.093+.202*Math.cos(j),.077,gold,5);
-      loop(m,0,.809,-.129,.081,.078,.025,gold,9);
-      break;
+    case 'parade_bauble':return bauble(m,p);
     case 'parade_globe':return snowglobe(m,p);
-    case 'parade_lantern':
-      jelly(m,{...p,c:0xda4331,k:gold});
-      loop(m,0,1.134+.073*Math.sin(t*4)-.194*hit,-.031,.06,.074,.021,gold,10);
-      break;
+    case 'parade_lantern':return lanternJelly(m,p);
     case 'parade_choir':
       spectre(m,{...p,key:'violet_whisper'});
       santa(m,.943+.07*Math.sin(t*3),.091,.99);
