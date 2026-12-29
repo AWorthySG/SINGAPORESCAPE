@@ -188,11 +188,44 @@ function trail(m,p,s,chip){
     }
   }
 }
-function throne(m,chip){
+function throne(m,chip,lair){
   const bone=0xeac898;
   m.ellipsoid(0,.096,-.077,.327,.393,.113,ink,13,8);
   m.block(0,-.219,-.057,.547,.179,.334,0x66183e,.049);
+  m.block(0,-.262,-.121,.581,.043,.267,brass,.014);
+  if(!chip){
+    loop(m,0,.123,-.173,.227,.296,.016,brass,20);
+    loop(m,0,.117,-.189,.117,.128,.012,gold,18);
+    gem(m,0,.12,-.217,.091,red);
+    for(let j=0;j<8;j++){
+      const a=j*Math.PI/4,x=Math.sin(a),y=Math.cos(a);
+      m.curve([[x*.069,.118+y*.073,-.207,.026,bone],[x*.13,.118+y*.167,-.189,.014,brass],
+        [x*.216,.118+y*.28,-.174,.004,gold]],6);
+      bead(m,x*.216,.118+y*.28,-.184,.024,cream);
+    }
+  }
   for(const d of sides){
+    m.curve([[d*.178,-.221,-.093,.061,brass],[d*.247,-.269,-.161,.041,bone],
+      [d*.239,-.357,-.209,.047,brass],[d*.311,-.377,-.234,.022,gold]],7);
+  }
+  for(const d of sides){
+    if(!lair&&(!chip||d>0)){
+      // Split the crest above the throne and continue down to carved feet.
+      m.curve([[.164*d,.346,-.156,.044,bone],[.308*d,.476,-.188,.039,cream],
+        [.269*d,.611,-.121,.019,gold],[.208*d,.639,-.044,.003,gleam]],8);
+      m.curve([[.11*d,.365,-.129,.054,brass],[.16*d,.529,-.141,.041,gold],
+        [.113*d,.641,-.084,.026,bone],[.081*d,.701,-.013,.003,cream]],8);
+      m.curve([[d*.291,-.353,.15,.063,brass],[.37*d,-.203,.172,.043,bone],
+        [d*.397,-.147,.163,.056,cream],[d*.373,-.053,.094,.033,brass]],7);
+      m.ellipsoid(.399*d,-.146,.18,.074,.064,.061,bone,10,6);
+      gem(m,.402*d,-.139,.239,.036,red);
+      m.rod(d*.329,.207,-.153,d*.313,.451,-.161,.026,bone,8);
+      for(let i=0;i<4;i++){
+        const y=.183+i*.081;
+        m.curve([[.302*d,y,-.151,.024,bone],[.409*d,y+.051,-.176,.034,brass],
+          [.477*d,y+.152,-.16,.002,cream]],6);
+      }
+    }
     m.curve([[.28*d,-.377,.177,.031,bone],[.312*d,-.13,.113,.04,pearl],[.34*d,.116,-.107,.037,bone],
       [.183*d,.437,-.157,.029,cream],[.026*d,.481,-.118,.016,bone]],8);
     for(let j=0;j<4;j++) {
@@ -209,7 +242,7 @@ function throne(m,chip){
 function costume(m,p,s,chip){
   const {c,k}=p;
   if(s.bone) {
-    throne(m,chip);
+    throne(m,chip,p.form?.lair);
     for(const d of sides)for(let i=0;i<4;i++){
       const x=(.127+.028*i)*d;
       m.curve([[.101*d,.339,.129,.069,oil],[x,.173,.172-.047*i,.071,0x441e33],
@@ -315,7 +348,7 @@ export function spirit(m,p){
   m.group(0,y,s.bone?.049*drive:.119*drive,.182*step,()=>{
     relics(m,p);
     if(p.form?.lair)invocation(m,p,s);
-    joint(m,p,0,-.196,.029,.052,.149,chip=>sculpture(m,key+'/gown/'+c+'/'+chip,q=>costume(q,p,s,chip)));
+    joint(m,p,0,-.196,.029,.052,.149,chip=>sculpture(m,(p.form?.id||key)+'/gown/'+c+'/'+chip,q=>costume(q,p,s,chip)));
     if(!s.bone&&!p.arm)for(const d of sides){
       for(let j=0;j<3;j++)scroll(m,d*.127,.006-j*.106,.041,d,.66,
         s.oil?0x201e3b:0x7d3498,s.oil?0x6a73a1:0xeb89ed,d*.14);

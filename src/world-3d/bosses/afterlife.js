@@ -10,20 +10,21 @@ import {shade,cream,gold,slate,sides} from './forms.js';
 const tau=Math.PI*2;
 export function veil(m,p,s,chip){
   const {c,k}=p;
-  const n=s.shroud?11:s.hungry?7:9;
+  const curling=s.shroud&&!p.form?.lair;
+  const n=curling?8:s.shroud?11:s.hungry?7:9;
   const rim=s.shroud?0xffd5ec:s.hungry?0xd5f691:0x9acfff;
   const taper=s.hungry?.133:s.sailor?.172:.326;
-  const height=s.shroud?(p.form?.lair?.562:.427):s.hungry?.273:.323;
+  const height=s.shroud?(p.form?.lair?.562:.427):s.hungry?.273:s.sailor&&!p.form?.lair?.378:.323;
   // Cloth hung from the brow drifts laterally as the body rushes
   // forward. Rolls around the hem are continuations of those folds.
   const form=(t,u)=>{
     const a=t*tau;
     const wave=Math.sin(n*a+.44*Math.cos(p.t*3-u));
     const w=Math.cos(a*3+p.t*2.117);
-    const r=s.shroud?.201+.168*u*u:s.hungry?.193+.123*u-.156*u**4:.239+.062*u;
-    const width=r+(.052*u*u+.009*u)*wave;
+    const r=curling?.201+.157*u**3:s.shroud?.201+.168*u*u:s.hungry?.193+.123*u-.156*u**4:.239+.062*u;
+    const width=r+(.052*u*u+.009*u)*wave-(s.sailor?.047*Math.sin(u*Math.PI):0);
     const h=taper-(taper+height)*u+.028*u*u*(wave+w);
-    const drift=(s.sailor?.116:s.shroud?.027:.058)*u*u;
+    const drift=(s.sailor?.082:s.shroud?.027:.058)*u*u;
     return [width*Math.sin(a)+.043*w*u,h,
       width*(s.sailor?.873:.811)*Math.cos(a)-drift-.119*u*u*p.drive];
   };
@@ -39,6 +40,19 @@ export function veil(m,p,s,chip){
     if(chip&&i>=n*.58&&i<n*.92)continue;
     const a=(i+.25)*tau/n,d=Math.sin(a),z=Math.cos(a);
     const [x,h,v]=form((i+.25)/n,.841);
+    if(curling){
+      // Turn the drape back under itself into a scalloped, rolled hem.
+      m.group(x,h,v,a,()=>{
+        const pts=[];
+        for(let j=0;j<=14;j++){
+          const u=j/14,q=1.95*Math.PI*u+.243,r=.127*(1-.741*u);
+          pts.push([-.043+r*Math.sin(q),-.064+r*Math.cos(q),
+            .101*u-.029*(1-u),.091-.051*u,j>9?0xb6a7d2:c]);
+        }
+        m.curve(pts,8);
+      },1.061,0,.35*Math.sin(i+p.t*2));
+      continue;
+    }
     const length=(s.sailor?.273:s.hungry?.176:.128)+.072*Math.sin(i*2.481);
     const lean=d*.083+.027*Math.sin(i*2.39);
     streamer(m,p,[[x,h+.061,v,.078],[x+.035*d,h-.043,v+.021*z,.089],
