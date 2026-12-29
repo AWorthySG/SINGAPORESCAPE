@@ -7,30 +7,7 @@ import {cacheRaid} from './caches.js';
 import { monkey } from './mammals.js';
 import { hog, stagBeetle } from './rooters.js';
 
-function snack(m,key) {
-  if(key==='my_bakery_binturong') {
-    m.ellipsoid(0,0,0,.19,.105,.113,0xbe5923,11,6);
-    for(let j=-1;j<=1;j++) m.group(j*.091,.049,.023,.267,()=>{
-      m.ellipsoid(0,0,0,.027,.066,.086,0xf7cc74,8,5);
-    });
-  } else if(key==='my_kaya_otter') {
-    for(let j=-1;j<=1;j++) m.block(0,j*.043,0,.333,.048,.234,j===0?0x84b237:0xce6528);
-    m.block(0,.068,0,.302,.02,.198,0xffd687);
-    m.block(.014,.084,.016,.093,.031,.077,cream);
-  } else if(key==='my_nutmeg_glider') {
-    for(const d of sides) leaf(m,0,0,0,d*1.6,.237,0x73a128,.561);
-    m.ellipsoid(0,.003,.018,.101,.126,.087,0x903421,8,6);
-    for(let j=-1;j<=1;j++) m.rod(j*.071,-.087,.089,j*.056,.096,.089,.018,0xe94921,5);
-  } else if(key==='id_durian_bat') {
-    const c=0x729420;
-    m.ellipsoid(0,0,0,.148,.166,.146,c,9,6);
-    for(let j=0;j<15;j++) m.group(0,0,0,2.4*j,()=>{
-      const a=Math.acos(1-2*(j+.5)/15);
-      spike(m,0,.134*Math.cos(a),.115*Math.sin(a),.053,.094,j%3?0xc4c636:moss,a);
-    });
-    m.rod(0,.105,.006,.03,.212,.022,.028,brass,6);
-  }
-}
+import {snack} from '../forms/pantry.js';
 function thieves(m,p) {
   cacheRaid(m,p,snack,bell);
 }
