@@ -153,19 +153,22 @@ export function jelly(m,p) {
   const peach=p.art==='wildform_moon_jellyfish';
   const c=lantern?p.c:peach?0xf67867:moon?0x946bdd:0x3673ed;
   const k=lantern?gold:peach?0xffd486:moon?0xe8b6f9:0x5bdfff;
-  const f=Math.sin(t*4),y=.804+.073*f-.194*hit;
+  const field=!!p.form?.habitat;
+  const shape=moon?(p.form?.stage==='elder'?1:p.form?.stage==='ancient'?2:0)+(field?3:0):0;
+  const lag=moon?shape*1.564:lantern?0:(p.form?.rank||0)*1.89+(field?3.53:0);
+  const f=Math.sin(t*4+lag),y=.804+.073*f-(lantern?.194:.109)*hit;
   const rim=lantern?gold:moon?0xf18cc6:0x915df7;
   const {reach=1,fan=1,mane=1,rays=3}=p.form||{};
   const skirt=(.355-.027*f)*(.771+.229*fan);
   m.group(0,y,.155*hit,0,()=>{
-    if(!moon&&!lantern)return boxMedusa(m,p,skirt,c,k,f);
-    const canopy=moon?.275:.342;
+    if(!moon&&!lantern)return boxMedusa(m,p,skirt,c,k,f,y);
+    const canopy=moon?[.279,.266,.352,.32,.354,.246][shape]:.342;
     m.lathe([[-.047,0,0,rim],[-.103,skirt*.706,skirt*.706,c],
       [-.056,skirt,skirt,rim],[-.017,skirt*.977,skirt*.977,k],
       [.017,skirt*.932,skirt*.932,c],[.091,skirt*.914,skirt*.914,c],
       [canopy*.598,skirt*.793,skirt*.793,shade(c,1.162)],
       [canopy*.879,skirt*.503,skirt*.503,c],[canopy,skirt*.231,skirt*.231,k],[canopy*1.02,0,0]],20,true,true);
-    const n=moon?8+rays:10+rays;
+    const n=moon?[10,13,8,9,11,14][shape]:10+rays;
     for(let i=0;i<n;i++){
       const a=i*6.2832/n,u=Math.sin(a),v=Math.cos(a);
       m.group(0,0,0,a,()=>{
@@ -173,7 +176,7 @@ export function jelly(m,p) {
         for(let j=0;j<=6;j++){
           const f=j/6,s=(f-.5)*6.2832/n;
           lobe.push([[skirt*Math.sin(s),.003,skirt*Math.cos(s)*.951],
-            [skirt*Math.sin(s)*1.095,-.071-.071*mane*Math.sin(Math.PI*f)**.681,skirt*Math.cos(s)*1.061]]);
+            [skirt*Math.sin(s)*1.095,-.071-(moon&&shape%2?.105:.071)*mane*Math.sin(Math.PI*f)**.681,skirt*Math.cos(s)*1.061]]);
         }
         vane(m,lobe,c,rim,{vein:k});
       });
@@ -187,42 +190,51 @@ export function jelly(m,p) {
     const long=p.form?.stage==='ancient',cape=p.form?.stage==='elder';
     for(let j=0;j<arms;j++){
       const a=j*6.2832/arms,x=.202*Math.sin(a),z=.197*Math.cos(a);
-      const radius=moon?.052:j%2?.024:.019;
-      const length=(moon?.374+.053*(j%2):.476+.061*(j%3))*(.79+.21*reach);
+      const radius=moon?[.052,.046,.04,.056,.041,.037][shape]:j%2?.024:.019;
+      const length=(moon?[.374,.311,.446,.351,.444,.347][shape]+.063*(j%2):.476+.061*(j%3))*(.79+.21*reach);
       const tips=[],steps=m.coarse?7:14;
       for(let i=0;i<=steps;i++){
-        const s=i/steps,dx=Math.sin(t*4.256+a+s*5.728),dz=Math.cos(t*4+a-s*4.291);
+        const s=i/steps,dx=Math.sin(t*4.256+a+s*5.728+lag),dz=Math.cos(t*4+a-s*4.291);
         const wave=Math.sin(s*2.682);
-        const arc=moon?.067:.105,trail=moon?(long?.16:.08):.162;
+        const arc=moon?.071:.105,trail=moon?field?(long?-.177:-.087):(long?.212:.081):.162;
         const r=radius*(1.186-.339*wave+.177*Math.cos(s*7.87))*(1-s**8)+.002;
-        tips.push([x*(1+wave*.352)+s*(arc*dx-trail),-.062-s*length,
+        tips.push([x*(1+wave*(moon&&cape?.634:.352))+s*(arc*dx-trail),-.062-s*length,
           z*(1+wave*.377)+dz*arc*s+.361*hit*s,r,s>.894?k:j%2?c:rim]);
       }
       m.sweep(tips,9,true);
-      if(j%2&&moon&&(!m.coarse||cape))vane(m,tips.map(([x,y,z,r],j)=>{
-        const w=r*(1.142+.203*Math.cos(j*1.658));
+      if(j%2&&moon&&(!m.coarse||cape||field))vane(m,tips.map(([x,y,z,r],j)=>{
+        const w=r*((field?1.773:1.142)+.301*Math.cos(j*1.658));
         return [[x-w,y,z-.011],[x+w,y,z+.007]];
       }),k,c);
       if(!m.coarse)m.sweep(tips.map(([x,y,z,r])=>[x+r*.441,y,z+r*.839,.002+.156*r,k]),4);
     }
     for(const d of sides){
-      const z=skirt*.898;
       if(moon){
-        if(peach)m.curve([[d*.183,.043,z-.023,.009,dark],[d*.141,.079,z+.008,.015],
-          [d*.102,.081,z+.026,.015],[d*.073,.062,z+.036,.01]],7);
+        // Project the expression onto each bell instead of floating in
+        // front of the smaller, narrower field forms.
+        const at=(x,y,r)=>{
+          const a=.93-.016*Math.min(1,y/.091);
+          const z=skirt*Math.sqrt(a*a-x*x);
+          return [d*x*skirt,y,z+.004,r,dark];
+        };
+        if(peach)m.curve([at(.489,.043,.009),at(.429,.079,.015),
+          at(.263,.081,.015),at(.211,.062,.01)],7);
         else{
-          m.sweep([[d*.188,.109,z-.025,.013,dark],[d*.087,.063,z+.037,.015],[d*.192,.017,z-.004,.012]],6);
-          m.sweep([[d*.207,.066,z-.03,.011,dark],[d*.091,.063,z+.037,.01]],6);
+          m.sweep([at(.534,.109,.013),at(.256,.063,.015),at(.492,.034,.012)],6);
+          m.sweep([at(.588,.066,.011),at(.256,.063,.01)],6);
         }
-      }else eye(m,d*.136,.071,z,.052);
-      cheek(m,d*.207,.014,skirt*.805,.054);
+        m.group(...at(.561,.024,.001).slice(0,3),d*.671,()=>cheek(m,0,0,0,.05));
+      }else{
+        eye(m,d*.136,.071,skirt*.898,.052);
+        cheek(m,d*.207,.014,skirt*.805,.054);
+      }
     }
-    smile(m,0,.004,skirt+.02,.045,.012);
+    smile(m,0,.016,moon?skirt*.956:skirt+.02,.045,.012);
     if(lantern)for(const d of sides)m.curve([[d*.091,.257,.192,.014,gold],[d*.215,.143,.226,.021],
       [d*.28,.086,.208,.019],[d*.286,.149,.171,.008]],6);
     if(!m.coarse)for(let j=0;j<4;j++){
       const a=-.536-.179*j;
       bead(m,skirt*Math.sin(a)*.788,canopy*.61,skirt*Math.cos(a)*.788,.023-j*.004,pearl);
     }
-  });
+  },1,0,moon?[0,.237,-.169,-.186,.102,.304][shape]*(1-hit):0);
 }
