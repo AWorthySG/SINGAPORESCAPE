@@ -1,3 +1,5 @@
+import {raptorCrown,claws} from '../forms/raptors.js';
+import {rudder,soaring} from '../forms/soaring.js';
 import {owlWings,earFans,flute,throat} from '../forms/nocturne.js';
 import {streamers,hackles,crownFlames} from '../forms/streamers.js';
 import {loftBill,collar,train,offering} from '../forms/loft.js';
@@ -146,7 +148,7 @@ export function avian(m,p) {
   const hen=/junglefowl|phoenix|firebird|garuda/.test(key);
   const sun=key.includes('sunbird'),eagle=/eagle|garuda|kite/.test(key);
   const cassowary=key.includes("cassowary");
-  const tuft=hen&&key!=='red_junglefowl'||fan||owl||cassowary;
+  const hunter=key==='white_bellied_sea_eagle'||key==='garuda_fledgling'||key==='copper_kite';
   const color=p.art==='galecrest_tern'?[0x5666aa,0x9280d1,0xffecd9,0x9dabe3,0x219fbe,0xd47434]:feathers[key];
   const snow=/heron|stork|eagle|tern/.test(key);
   const mantle=color?color[0]:key==='great_argus'?0xac5630:key==='sentosa_peafowl'?0x1574af:
@@ -163,7 +165,7 @@ export function avian(m,p) {
   const depth=(swift?.152:owl?.223:.184)*form.d,tail=long?.458:swift?.494:.394;
   if(fan)display(m,p,h,form,plume);
   else if(domestic)streamers(m,p,form,h);
-  else if(!train(m,p,form,h,wing,tip)&&!tailFan(m,p,h))for(let j=-3;j<=3;j++){
+  else if(!(swift&&rudder(m,p,h,form,wing,tip))&&!train(m,p,form,h,wing,tip)&&!tailFan(m,p,h))for(let j=-3;j<=3;j++){
     const c=hen?0xd3412a:wing;
     const fork=/kite|tern/.test(key);
     const reach=fork?.342+.079*Math.abs(j):(swift?.552:.447)-.022*Math.abs(j);
@@ -204,10 +206,12 @@ export function avian(m,p) {
       rosette(m,body,.167+j*.034,d*.932+d*j*.231,.021,.173,tint);
     }
   }
-  for (const d of sides) {
+  const roost=key==='crimson_sunbird'&&form.profile%2===0;
+  if(hunter)claws(m,p,form,h,belly);
+  else for (const d of sides) {
     const stride=d*step;
     const reed=key==='reedpipe_owl';
-    const perch=reed||key==='crimson_sunbird'||key==='chinaberry_finch';
+    const perch=reed||roost||key==='chinaberry_finch';
     const stepUp=d===form.side?form.lift:0;
     const foot=perch?h-(reed?.229:.21):.049+Math.max(0,stride)*.121+stepUp;
     const z=perch?.064:.022+stride*.106+form.step*d+stepUp*.858;
@@ -250,8 +254,8 @@ export function avian(m,p) {
   if(owl){
     owlWings(m,p,h,wing,tip,form);
     if(key==='reedpipe_owl')flute(m,h-.253);
-  }else wingSet(m,p,h,swift,wing,tip,form);
-  if(key==='crimson_sunbird'||key==='chinaberry_finch'){
+  }else if(!(swift&&soaring(m,p,h,form,wing,tip)))wingSet(m,p,h,swift,wing,tip,form);
+  if(roost||key==='chinaberry_finch'){
     m.group(0,h-.229,.094,0,()=>{
       m.rod(-.201,0,0,.198,.013,0,.018,0x7f5624,6);
       leaf(m,.039,0,0,1.23,.211,0x70ad27,.266);
@@ -278,6 +282,7 @@ export function avian(m,p) {
       [.461*r,.888*r,-.753*r,.831*r],[.819*r,.602*r,-.566*r,.569*r],
       [r,0,0,0]],head,{n:16,belly:eagle?pearl:shade(head,.906)});
     if(long)waderCrown(m,p,form,skull);
+    else if(swift)raptorCrown(m,p,form,skull,head,tip);
     else if(owl)earFans(m,p,form,head);
     else if(domestic)crownFlames(m,p,form);
     else if(!loftBill(m,key,form,skull,head,tip))nape(m,p,r,head,tip);
@@ -325,17 +330,9 @@ export function avian(m,p) {
       }
     }
     if(!domestic)m.group(0,0,0,0,()=>headMark(m,key),owl?.86:r/.206);
-    if(p.art==='galecrest_tern'||key==='garuda_fledgling')for(let j=-1;j<=1;j++){
-      quill(m,j*.031,r*.721,.011,.042,.24,.078,j*.047,head,tip);
-    }
     m.group(0,-.012,r*(owl?1.001:.808),0,()=>{
       bill(m,key,long&&!cassowary,sun,eagle,owl,hit);
       offering(m,key,form);
     },(owl?.78:1)*form.bill);
-    if(tuft&&!owl&&!fan&&!cassowary&&!domestic)for(let i=-1;i<=1;i++){
-      const end=[i*.062,r*(fan?1.92:1.362),-.087-i*.029];
-      m.rod(0,r*.747,0,...end,fan?.006:.019,fan?dark:0xeb4930,6);
-      bead(m,...end,.022,fan?tip:gold);
-    }
   },1,hit*.222+form.nod,.051*Math.sin(t*3.274));
 }

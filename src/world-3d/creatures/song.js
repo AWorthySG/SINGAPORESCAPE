@@ -65,8 +65,8 @@ function sunbird(m,fire){
       [.166*d,.037,.063,.009,indigo],[.177*d,.092,.011,.002,blue]],6);
     for(let j=0;j<3;j++){
       const x=d*(.022+j*.042);
-      m.curve([[x*.85,-.067,.183-.012*j,.018,bib],[x,-.141,.176-.018*j,.028,chin],
-        [x,-.226+.017*j,.136-.017*j,.003,bib]],7);
+      m.curve([[x*.85,-.067,.183-.012*j,.018,bib],[x,-.12,.163-.018*j,.029,chin],
+        [x,-.178+.016*j,.115-.015*j,.004,bib]],7);
     }
   }
   if(fire)for(let j=-2;j<=2;j++){
@@ -89,7 +89,7 @@ export function batikSunbird(m,p){
     },1,-.164-.216*hit);
     breast(m,fire?0xe83b1c:sun,0xffdc42,.169,.153,.31);
     for(const d of sides){
-      const angle=.581+.598*Math.sin(t*11+1.34*hit)-.209*hit;
+      const angle=(fire?.294:.63)+(fire?.681:.581)*Math.sin(t*(fire?13:11)+1.34*hit)-.209*hit;
       m.group(.126*d,.036,.004,.277*d,()=>{
         if(m.coarse)batik(m,d,fire);else rigid(m,'batik/wing/'+d+'/'+fire,q=>batik(q,d,fire));
       },1,-.196,angle*d);
@@ -97,7 +97,7 @@ export function batikSunbird(m,p){
       for(const j of sides)m.curve([[d*.101,-.219,.016,.013,dark],[d*(.105+j*.031),-.239,.076,.012,dark],
         [d*(.105+j*.046),-.293,.076,.008,indigo],[d*(.099+j*.046),-.282,.041,.002,dark]],6);
     }
-    m.group(0,.121,.202,.126*Math.sin(t*2.41),()=>{
+    m.group(0,.121,.202,.126*Math.sin(t*2.41)+(fire?.29:-.183)*(1-hit),()=>{
       if(m.coarse)sunbird(m,fire);else rigid(m,'batik/head/'+fire,q=>sunbird(q,fire));
     },1,.353*hit-.112);
   },1,-.083-.101*Number(p.windup)+.14*hit);

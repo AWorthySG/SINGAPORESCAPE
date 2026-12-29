@@ -129,6 +129,16 @@ export function headMark(m,key){
     m.lathe([[.217,.227,.193,0x9c6232],[.248,.212,.191,0xffca69],[.337,.149,.142],[.358,0,0]],14,true);
     for(let j=0;j<3;j++)m.lathe([[.235+j*.017,.235-j*.014,.218-j*.013,j===1?gold:0x8a4d1e],
       [.253+j*.017,.222-j*.014,.204-j*.013,j===1?gold:0x79391c]],19,true,true);
+    if(!m.coarse)for(let i=0;i<2;i++){
+      const strand=[];
+      for(let j=0;j<=64;j++){
+        const a=j*.09817477,b=12*a+i*Math.PI;
+        const r=.23+.006*Math.cos(b);
+        strand.push([Math.sin(a)*r,.259+.011*Math.sin(b),Math.cos(a)*(r-.014),
+          .008,i?0xffdc87:0x97471f]);
+      }
+      m.sweep(strand,5);
+    }
     for(let i=0;i<14;i++) {
       const a=i*.449,x=Math.sin(a),z=Math.cos(a);
       m.rod(.264*x,.206,.264*z,x*.339,.185+.01*(i%2),z*.321,.012,0xfabe53,5);
