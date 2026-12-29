@@ -3,6 +3,7 @@ import { pinna } from '../../preview-3d/models/pelage.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {haunch,hoof as splitHoof,ruff} from '../creatures/detail.js';
 import {joint,sides,shade,gold,gleam,gem,badge,brass,cream,loop,red,teal,ice,slate,dark,pearl,bell,bead,blossom} from './forms.js';
+import {lairHorns,braid,goldenMane,rainwoodTusks} from './terraces.js';
 import {antlers,bullHorns} from './antlers.js';
 import {earOfCorn} from './hare.js';
 import {sculpture,coronet,gaze,blush,tuft,tau,ink,rouge} from './finish.js';
@@ -282,6 +283,7 @@ function nose(m,p,s,chip){
   }
 }
 function horns(m,p,s,chip){
+  if(p.form?.lair&&s.king)return rainwoodTusks(m,chip);
   for(const d of sides){
     const r=s.rock?ice:horn;
     const broad=s.rock?.028:s.king?.049:s.wheat?.006:0;
@@ -334,17 +336,7 @@ export function hoof(m,p) {
       earOfCorn(m,d*.232,y+.214,z,-d*(.212+.083*i),.698+.077*i,.171*d);
     }
   }
-  if(p.art==='lair_kranji_buffalo_king'){
-    for(const d of sides){
-      for(let j=0;j<5;j++) {
-        const u=j*.051;
-        m.curve([[.206*d,high-.129,front-u,.044,brass],
-          [.298*d,high-.164,front-u,.051,gold],[.324*d,high-.255-.037*p.beat,front-u,.003,gleam]],7);
-      }
-    }
-    m.group(0,high-.278,front+.272,0,()=>bell(m,0,-.113,0,.084,gold),1,-.121,.234*p.step);
-  }
-  if(s.deer||s.bull||s.wheat)collar(m,s,high-.136,front);
+  if(s.deer||s.bull&&(!p.form?.lair||s.grass)||s.wheat)collar(m,s,high-.136,front);
   const tilt=p.prep*(s.deer?.149:.318)-p.drive*(s.bull?.166:.244);
   m.group(0,high,front,.088*rhythm-.091*p.drive,()=>{
     sculpture(m,p.key+'/face/'+p.c,q=>cheeks(q,p,s));
@@ -354,20 +346,16 @@ export function hoof(m,p) {
     else target(false);
     if(s.deer)joint(m,p,2,.228,.366,-.1,.233,chip=>antlers(m,p,s,chip));
     else if(s.bull){
-      if(p.art==='lair_kranji_buffalo_king'&&!p.maim)for(const d of sides){
-        m.curve([[.172*d,.109,.012,.072,0x996121],[.31*d,.131,.027,.083,0xf8b728],
-          [.433*d,.249,.086,.064,gold],[.401*d,.376,.103,.019,gleam],
-          [.312*d,.38,.141,.002,cream]],10);
-      }
-      const horns=chip=>sculpture(m,p.key+'/horns/'+chip,q=>bullHorns(q,p,s.grass,chip));
+      if(p.form?.lair&&!s.grass)braid(m,p);
+      const horns=chip=>p.form?.lair?lairHorns(m,s.grass,chip):
+        sculpture(m,p.key+'/horns/'+chip,q=>bullHorns(q,p,s.grass,chip));
       if(s.grass)horns(p.arm);
       else joint(m,p,1,.433,.151,.024,.154,horns);
     }else{
       joint(m,p,1,.201,-.059,.341,.136,chip=>horns(m,p,s,chip));
       if(s.wheat)joint(m,p,2,.249,.133,0,.131,chip=>{
-        for(const d of sides)for(let j=0;j<(chip?1:4);j++){
-          earOfCorn(m,d*.248,.018,-.094+.032*j,-d*(.236+.188*j),.914+.076*j,d*.276);
-        }
+        if(!chip)return sculpture(m,'sorghum/panicles',goldenMane);
+        for(const d of sides)earOfCorn(m,d*.248,.018,-.094,-d*.236,.914,d*.276);
       });
     }
   },s.deer?1.147:1,tilt+.042*p.beat,-.039*rhythm);
