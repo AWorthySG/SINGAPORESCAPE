@@ -13,12 +13,7 @@ The previous Shared island Worker version is `c9faec8d-e098-412f-a426-668c58686d
 ## Publish an update
 
 1. Keep automatic Vercel builds disabled. The account API continues to use the existing origin, cookies and authorisation. An API change requires its own compatible release.
-2. Build into two separate fresh directories outside the source tree.
-
-   ```sh
-   node tools/build-site.mjs --online --out /tmp/awa-online
-   node tools/build-site.mjs --static-3d --out /tmp/awa-browser
-   ```
+2. Use `npm run deploy -- --connector` for a connector publication. Leave this process running in a terminal with stdin open. It builds the two editions in a new private directory, prints the path, and waits. Use its `online/` and `browser/` subdirectories in the following steps. Place any temporary manifests or upload files alongside those directories, outside both public trees. Do not write access tokens into the release.
 
 3. If the multiplayer protocol changes, release the [shared island Worker](../shared-island/README.md) first. Preserve the production script name, compatibility date and namespaces in [the metadata](../shared-island/metadata.json).
 4. Publish the online directory to **aworthy-adventure-online** using Workers Static Assets direct upload. Send the asset manifest, upload missing hashes, then publish the asset completion token with `html_handling` set to `auto-trailing-slash`, `not_found_handling` set to `none` and `run_worker_first` set to `false`. Pass [the header rules](_headers) as the assets configuration’s `_headers` field. This is a static-only site with no script, bindings, KV or new database. Only the generated public files belong on the host.
@@ -29,5 +24,9 @@ The previous Shared island Worker version is `c9faec8d-e098-412f-a426-668c58686d
    - `adventure.a-worthy.com/_vercel/*`
 
 6. Publish the browser directory separately to the existing **aworthy-adventure-3d** assets site at `adventure-3d.a-worthy.com`. Keep its same-origin connection policy and browser storage separate. It has no account API. The [transfer guide](../../docs/hybrid-play.md) covers bringing a browser character online.
+
+7. When both publishers report success, enter `published` and press Return in the waiting terminal. On failure, enter `cancel` or close stdin. The command removes its own staging directory on completion, cancellation, build failure or a handled interruption. It never scans the workspace or deletes other releases. Keep the two previous backup builds separate from staging.
+
+A command-line publisher can use `npm run deploy -- <publisher> [arguments]`. The wrapper appends the absolute paths of the online and browser directories, in that order. The publisher must wait for both uploads to finish before exiting. Temporary files beneath their shared parent are removed when it exits, including on errors. A standalone `node tools/build-site.mjs --out <path>` still keeps its output for packaging or an intentional backup.
 
 Hosting the game files as static assets keeps them off the API origin and avoids a second server build. The existing API, save storage, live sockets and Durable Objects still use the account’s allowances. Asset uploads cannot establish a future zero-cost guarantee.

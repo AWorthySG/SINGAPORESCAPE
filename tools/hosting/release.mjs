@@ -25,8 +25,8 @@ export async function withRelease(publish, { parent = tmpdir(), build = buildSit
   }
   process.once('exit', remove);
   try {
-    build({ online: true, out: online });
-    build({ browser3D: true, out: browser });
+    await build({ online: true, out: online });
+    await build({ browser3D: true, out: browser });
     return await publish({ root, online, browser });
   } finally {
     process.off('exit', remove);
@@ -58,6 +58,7 @@ async function connector({ root }, signal) {
     throw new Error('Connector publication was interrupted');
   } finally {
     lines.close();
+    process.stdin.pause();
   }
 }
 

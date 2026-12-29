@@ -12,9 +12,26 @@ import {salon} from './salon.js';
 import {strawHat} from './headpieces.js';
 import {shade} from '../creatures/shapes.js';
 
+export function faceDetails(m,{id,extra}){
+  if(extra==='specs')glasses(m,leather);
+  if(extra==='moustache'){
+    const grey=id==='rq_osman'||id==='rq_ah_peng'||id==='rq_uncle_seng'||id==='transit_hawker';
+    const c=grey?0x86675f:0x3d222a;
+    const down=id==='rq_osman'||id==='town_kranji_muthu';
+    surface(m,finish.hair,()=>{
+      for(const d of sides){
+        lock(m,[[.009*d,.97,.344,.008],[.046*d,.979,.351,.022],[.099*d,.963,.349,.024],
+          [.148*d,.953,.34,.016],[.173*d,down?.942:.978,.323,.002]],c);
+        if(!m.coarse)lock(m,[[.013*d,.973,.348,.006],[.049*d,.983,.359,.008],
+          [.107*d,.968,.355,.007],[.153*d,.953,.344,.001]],grey?0xc4b3a0:0x975f45);
+      }
+    });
+  }
+}
+
 const scarlet=0xe12b3c,navy=0x21336a;
 export function localHead(m,s) {
-  const {cap:hat,cloth,trim,id,extra}=s;
+  const {cap:hat,cloth,trim,id}=s;
   const dark=shade(cloth,.68);
   if(id!=='story_messenger')salon(m,s);
   if(scarf(m,s))return;
@@ -49,20 +66,7 @@ export function localHead(m,s) {
       badge(m,-.183,1.438,.34,.042,gold,6);
     }
   }
-  if(extra==='specs')glasses(m,leather);
-  if(extra==='moustache'){
-    const grey=id==='rq_osman'||id==='rq_ah_peng'||id==='rq_uncle_seng'||id==='transit_hawker';
-    const c=grey?0x86675f:0x3d222a;
-    const down=id==='rq_osman'||id==='town_kranji_muthu';
-    surface(m,finish.hair,()=>{
-      for(const d of sides){
-        lock(m,[[.009*d,.97,.344,.008],[.046*d,.979,.351,.022],[.099*d,.963,.349,.024],
-          [.148*d,.953,.34,.016],[.173*d,down?.942:.978,.323,.002]],c);
-        if(!m.coarse)lock(m,[[.013*d,.973,.348,.006],[.049*d,.983,.359,.008],
-          [.107*d,.968,.355,.007],[.153*d,.953,.344,.001]],grey?0xc4b3a0:0x975f45);
-      }
-    });
-  }
+  faceDetails(m,s);
   if (id==='mercenary_duellist') for(let i=0;i<6;i++) {
     m.ellipsoid(.287+i*.043,1.591+.096*Math.sin(i*.548),-.084,.083,.069,.046,i%2?0x26956b:0x53c882,7,4);
   }

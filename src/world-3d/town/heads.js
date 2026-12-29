@@ -5,12 +5,37 @@ import { shade } from '../creatures/shapes.js';
 import {morion} from './watch.js';
 import {badgePin,bandana,strawHat} from './headpieces.js';
 import {foldedCloth,goggles,workCap} from './portHats.js';
-import {headForm} from './likeness.js';
-import {hair} from './hair.js';
+import {faceDetails} from './costume.js';
+import {features} from './features.js';
+import {hair,lock} from './hair.js';
 import {headscarf} from './headscarves.js';
-export function human(m,spec) {
+// The same crown line serves every port. Keep the fringe above the mark
+// and leave room for the cheek paint when the owner turns to greet us.
+export function portHead(m,spec) {
+  const f=features(spec.id);
+  // The thicker fringe and folded scarves need a little more clearance
+  // than a metal helmet. Keep hair and cloth on one mount when lifting.
+  const raised=['band','braid','fold','post','goggles','kopiah'].includes(spec.cap);
+  const fringe=spec.cap==='curl'||spec.cap==='grey';
+  m.group(0,raised?.208:fringe?.189:spec.cap==='plume'?.18:.163,-.01,0,()=>headdress(m,spec),.895);
+  faceDetails(m,spec);
+  if(f.detail==='pearl'||f.detail==='flower'){
+    for(const d of sides){
+      m.rod(.366*d,1.026,-.013,.389*d,.966,.034,.008,gold,6);
+      bead(m,.389*d,.948,.034,.024,0xfff5d1);
+    }
+  }
+  if(spec.extra==='beard'){
+    for(const d of sides)for(let i=0;i<4;i++){
+      const x=d*(.025+i*.055),h=.064*i/3,z=.34-x*x;
+      lock(m,[[x,.83+h,z-.011,.037],[x,.794+h,z+.024,.048],
+        [.94*x,.73+h,z+.036,.038],[x*.79,.664+h,z+.041,.001]],f.locks);
+    }
+  }
+}
+
+function headdress(m,spec) {
   const {cap,trim,cloth,extra}=spec;
-  headForm(m,spec);
   if (cap==='scarf'||extra==='scarf') {
     headscarf(m,spec);
     if (cap==='scarf') return;

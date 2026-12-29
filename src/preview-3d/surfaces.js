@@ -15,8 +15,7 @@ export const illuminated=Object.freeze({
 });
 
 // The printed face and the ivory body have their own soft light response.
-// Keep the ordinary skin and matte swatches
-// for the rest of the cast, including human residents wearing gloves.
+// Mittens use the same enamel even when the sleeves use fabric or leather.
 export const enamel=Object.freeze({ivory:64+finish.skin,ink:64+finish.matte});
 
 // A separate range for animals. The low bits keep the original relief map.

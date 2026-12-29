@@ -1,15 +1,39 @@
 import { heritageService } from '../../render/heritagewalk.js';
 import { servingPose, ticketPresence } from '../../render/streetlife.js';
 import { isEssential } from '../../game/townlife.js';
-import { human } from '../town/heads.js';
-import { expression } from '../town/likeness.js';
+import { portHead } from '../town/heads.js';
 import { actorSurface,finish,tailoring } from '../../preview-3d/surfaces.js';
-import { rigid } from '../../preview-3d/models/figure.js';
+import {mitten} from '../../preview-3d/models/hands.js';
+import { rigid, skin, smile } from '../../preview-3d/models/figure.js';
 import { elevation } from '../view.js';
 import { gold, cream, teak, glass, sea, navy, sides, white, lantern, bead } from '../ports/masonry.js';
 
 const arrivals=new WeakMap();
-const uniform={id:'ferry_attendant',cap:'cap',skin:0xd89362,trim:gold,cloth:sea};
+const uniform={id:'ferry_attendant',cap:'cap',port:true,trim:gold,cloth:sea};
+export function ticketAttendant(fig,near,clock) {
+  actorSurface(fig,finish.cloth,()=>{
+    smile(fig,0,1);
+    rigid(fig,'town/cap/'+uniform.id,b=>portHead(b,uniform),1);
+    fig.lathe([[.287,.356,.299,navy],[.591,.376,.358,sea],[.715,.38,.355,sea],
+      [.75,.379,.348,navy],[.777,.372,.347,white],[.785,.35,.32,white]],20,true);
+    for(const d of sides)fig.tri([0,.61,.366],[d*.205,.762,.302],[d*.13,.695,.346],white);
+    for(const h of [.512,.601])bead(fig,0,h,.365,.021,gold);
+    for(const d of sides){
+      const raised=d>0&&near;
+      const u=raised?1.007+.076*Math.sin(clock*4.31):.686;
+      fig.curve([[d*.27,.698,.03,.108,sea],[d*.472,.647,.146,.1,sea],
+        [d*.542,u-.061,.362,.092,navy],[d*.56,u,.405,.066,skin]],9);
+      fig.group(.561*d,u,.409,0,()=>mitten(fig,d,skin),1,-.246,.329*d);
+      if(raised){
+        fig.block(.592,u+.148,.398,.18,.211,.033,cream,.01);
+        fig.block(.592,u+.217,.418,.18,.032,.007,sea,.003);
+        fig.block(.592,u+.175,.418,.105,.01,.007,navy,.002);
+        fig.block(.592,u+.15,.418,.075,.01,.007,navy,.002);
+      }
+    }
+  },tailoring);
+}
+
 export function ticketWindow(scene,o,x,y,z) {
   if(o.art!=='obj-ferry_landing'&&o.objId!=='ferry_landing')return;
   const {game,now,heroPos,calm,mesh:m}=scene;
@@ -20,27 +44,8 @@ export function ticketWindow(scene,o,x,y,z) {
   arrivals.set(o,{presence,at:now});
   const k=1-(1-presence)**2;
   const yaw=Math.max(-.713,Math.min(.713,Math.atan2(heroPos.x-x+.441,heroPos.z-z)));
-  scene.figures.group(x-.442,y+.338+k*.374,z-.093,yaw,()=>{
-    const fig=scene.figures;
-    actorSurface(fig,finish.cloth,()=>{
-      rigid(fig,'town/head/'+uniform.id,b=>human(b,uniform),1);
-      expression(fig,uniform,false,{t:calm?0:scene.clock,gesture:near&&!calm});
-      fig.lathe([[.287,.356,.299,navy],[.591,.371,.351,sea],[.701,.356,.335,sea],
-        [.79,.328,.303,navy],[.843,.261,.244,white],[.874,.177,.167,white]],16,true);
-      for(const d of sides){
-        fig.tri([0,.66,.352],[d*.193,.812,.251],[d*.129,.711,.332],white);
-      }
-      for(const h of [.542,.637])bead(fig,0,h,.358,.021,gold);
-    },tailoring);
-    for(const d of sides){
-      const raised=d>0&&near;
-      const wave=raised&&!calm?.076*Math.sin(scene.clock*4.31):0;
-      const u=raised?1.007+wave:.686;
-      fig.rod(d*.244,.759,.073,d*.559,u,.405,.085,sea,6);
-      bead(fig,.561*d,u,.409,.107,uniform.skin);
-      if(raised)fig.box(.592,u+.135,.4,.17,.207,.032,cream);
-    }
-  },.348);
+  scene.figures.group(x-.442,y+.338+k*.374,z-.093,yaw,
+    ()=>ticketAttendant(scene.figures,near,calm?0:scene.clock),.348);
   m.box(x-.441,y+.726,z-.065,.378,.244,.052,navy);
   m.box(x-.441,y+.742,z-.03,.323,.168,.027,glass);
   for(let i=0;i<3;i++)m.box(x-.447,y+.702+.047*i,z-.014,.194,.017,.012,white);

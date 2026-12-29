@@ -6202,7 +6202,7 @@ export class Game extends GameFields {
       // Spawn options keep a monster's art (the stray dog) from rolling champion.
       const n = new NPC(ev.art, spot.x, spot.y, 0, { aggressive: false });
       n.npcId = `moral_${ev.id}`;
-      n.artId = ev.art;
+      n.artId = ev.portrait || ev.art;
       n.wander = 0;
       n.def = { ...n.def, name: ev.name, attackable: false, aggressive: false, aggroRange: 0, role: 'dialogue', dialogue: null, shop: null,
         moral: ev.id, examine: 'Someone who could use a hand... or be taken advantage of.' };

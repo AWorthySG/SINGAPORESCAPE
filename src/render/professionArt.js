@@ -51,6 +51,7 @@ const OUTFIT_REVISIONS = {
   startup_founder: { query: '?v=grey-hoodie' },
 };
 export function professionArtRevision(id, part) {
+  if (part === 'head' && (id === 'bus_captain' || id === 'delivery_rider' || id === 'grab_driver')) return '?v=plated-helm';
   const outfit = OUTFIT_REVISIONS[id];
   return outfit && (!part || !outfit.parts || outfit.parts.has(part)) ? outfit.query : '';
 }

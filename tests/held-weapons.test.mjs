@@ -333,7 +333,7 @@ test('equipping, swapping and clearing a shield updates the exact front and rear
   equipment.set('shield', 'wooden_shield');
   const versions = poses.map((facing, index) => {
     const draws = render(facing);
-    const body = `assets/creatures/hero/mascot/swordsman${index ? '-back' : ''}.webp`;
+    const body = `assets/creatures/hero/mascot/swordsman${index ? '-back' : ''}.webp?v=plated-helm`;
     assert.ok(filenames(draws).includes(body));
     assert.deepEqual(filenames(items(draws)).sort(), [icon('bronze_sword'), icon('wooden_shield')]);
     return draws.find(({ src }) => src === icon('wooden_shield'));

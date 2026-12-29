@@ -7,61 +7,60 @@ const shirts={
   amber:0xe27b24,sun:0xe5aa35,honey:0xf3c760,coffee:0x754432,sand:0xc48648,cream:0xffe4af,white:0xfff7de,
   steel:0x6f8097,charcoal:0x372f41,indigo:0x48498b,coral:0xef7a62,aqua:0x49c5ba,
 };
-const skins=[0xffcf9b,0xffaf75,0xd98048,0xa35231];
 const people=new Map();
-function add(key,cap,shirt,trim,trade,skin,extra='') {
-  people.set(key,{id:key,cap,cloth:shirts[shirt],trim:shirts[trim],trade,skin:skins[skin],extra});
+function add(key,cap,shirt,trim,trade,extra='',port=true) {
+  people.set(key,{id:key,cap,cloth:shirts[shirt],trim:shirts[trim],trade,port,extra});
 }
 const places=['johor_bahru','melaka','george_town','batam','tanjung_pinang','pekanbaru'];
-// Cloth, sash and complexion belong to the person in each port. The
+// Cloth, sash and accessories belong to the person in each port. The
 // trades around the causeway share a cut, but not a single town uniform.
 const trades=[
-  ['blue jade 1','amber red 2','coffee blue 1'],
-  ['coral pine 1','blue red 1','red blue 1'],
-  ['rose blue 0','coffee red 2','pine red 2'],
-  ['jade blue 1','jade pine 3','pine ruby 3'],
-  ['red amber 1','coffee blue 1','red teal 1'],
-  ['cream honey 2','pine sun 2','jade amber 2'],
+  ['blue jade','amber red','coffee blue'],
+  ['coral pine','blue red','red blue'],
+  ['rose blue','coffee red','pine red'],
+  ['jade blue','jade pine','pine ruby'],
+  ['red amber','coffee blue','red teal'],
+  ['cream honey','pine sun','jade amber'],
 ];
 for (const [i,port] of places.entries()) {
   for (const [j,line] of trades[i].entries()) {
-    const [c,e,tone]=line.split(' ');
+    const [c,e]=line.split(' ');
     add(port+['_carpenter','_porter','_smith'][j],['hardhat','band','goggles'][j],c,e,
-      ['beam','parcel','ingot'][j],Number(tone),j===0?'pencil':j===1&&(i===4||i===1)?'specs':
+      ['beam','parcel','ingot'][j],j===0?'pencil':j===1&&(i===4||i===1)?'specs':
       j===1&&(i===5||i===2)||j===2&&i!==2?'moustache':'');
   }
 }
 // Hosts, provisioners and food stalls are the people a visitor meets first.
-add('johor_bahru_guide','grey','ruby','white','cakes',0,'checks');
-add('johor_bahru_shop','curl','honey','cream','parcels',2,'beard');
-add('johor_bahru_hawker','scarf','pine','jade','mee',1,'apron');
-add('melaka_guide','straw','teal','white','bell',2,'moustache');
-add('melaka_shop','bun','orchid','pink','vase',0,'brocade');
-add('melaka_hawker','curl','white','pine','tarik',2,'apron');
-add('george_town_guide','grey','indigo','white','palette',0,'specs');
-add('george_town_shop','scarf','navy','pink','spices',0,'brocade');
-add('george_town_hawker','cap','white','red','wok',1,'apron');
-add('batam_guide','hardhat','blue','sun','cable',1,'belt');
-add('batam_shop','grey','blue','sand','toolbox',1,'specs');
-add('batam_hawker','curl','pine','charcoal','satay',1,'apron');
-add('tanjung_pinang_guide','sunhat','pine','orchid','castnet',1,'scarf');
-add('tanjung_pinang_shop','bun','ruby','honey','tea',0,'apron');
-add('tanjung_pinang_hawker','scarf','indigo','sky','buns',1,'apron');
-add('pekanbaru_guide','cap','blue','navy','paddle',2,'moustache');
-add('pekanbaru_shop','scarf','rose','sun','cloth',1,'brocade');
-add('pekanbaru_hawker','kopiah','pine','cream','soup',1,'moustache');
+add('johor_bahru_guide','grey','ruby','white','cakes','checks');
+add('johor_bahru_shop','curl','honey','cream','parcels','beard');
+add('johor_bahru_hawker','scarf','pine','jade','mee','apron');
+add('melaka_guide','straw','teal','white','bell','moustache');
+add('melaka_shop','bun','orchid','pink','vase','brocade');
+add('melaka_hawker','curl','white','pine','tarik','apron');
+add('george_town_guide','grey','indigo','white','palette','specs');
+add('george_town_shop','scarf','navy','pink','spices','brocade');
+add('george_town_hawker','cap','white','red','wok','apron');
+add('batam_guide','hardhat','blue','sun','cable','belt');
+add('batam_shop','grey','blue','sand','toolbox','specs');
+add('batam_hawker','curl','pine','charcoal','satay','apron');
+add('tanjung_pinang_guide','sunhat','pine','orchid','castnet','scarf');
+add('tanjung_pinang_shop','bun','ruby','honey','tea','apron');
+add('tanjung_pinang_hawker','scarf','indigo','sky','buns','apron');
+add('pekanbaru_guide','cap','blue','navy','paddle','moustache');
+add('pekanbaru_shop','scarf','rose','sun','cloth','brocade');
+add('pekanbaru_hawker','kopiah','pine','cream','soup','moustache');
 const villages=[
-  'grower pineapple conical 1 teal sun|sawyer timber band 1 cream sun|tapper latex conical 3 amber honey',
-  'potter vase band 0 blue navy|clerk ledger band 2 pine blue|kilner bricks band 3 amber blue',
-  'tea_picker leaves conical 0 pine red|spicer jars band 2 amber red|miller flour band 2 amber red',
-  'mechanic wrench cap 3 blue navy|shipwright wheel band 2 teal pine|weaver batik band 3 rose pine',
-  'angler fish conical 2 red blue|netmaker net band 0 jade red|salter salt conical 2 blue red',
-  'basketmaker basket conical 0 navy sun|miller sago band 2 pine honey|roaster coffee band 2 amber sand',
+  'grower pineapple conical teal sun|sawyer timber band cream sun|tapper latex conical amber honey',
+  'potter vase band blue navy|clerk ledger band pine blue|kilner bricks band amber blue',
+  'tea_picker leaves conical pine red|spicer jars band amber red|miller flour band amber red',
+  'mechanic wrench cap blue navy|shipwright wheel band teal pine|weaver batik band rose pine',
+  'angler fish conical red blue|netmaker net band jade red|salter salt conical blue red',
+  'basketmaker basket conical navy sun|miller sago band pine honey|roaster coffee band amber sand',
 ];
 for (const [i,row] of villages.entries()) {
   for (const entry of row.split('|')) {
-    const [job,trade,cap,skin,c,trim]=entry.split(' ');
-    add('village_'+places[i]+'_'+job,cap,c,trim,trade,Number(skin),
+    const [job,trade,cap,c,trim]=entry.split(' ');
+    add('village_'+places[i]+'_'+job,cap,c,trim,trade,
       job==='clerk'?'specs':['miller','spicer','roaster','angler','salter'].includes(job)?'moustache':'');
   }
 }
@@ -72,9 +71,9 @@ const flags=['navy red','red navy','teal amber','navy amber','plum jade','pine r
 for (let i=0;i<flags.length;i++) {
   const id='watch_'+(i>5?'village_':'')+places[i%6]+'_';
   const [cloth,trim]=flags[i].split(' ');
-  add(id+'warden','plume',cloth,trim,'spear',[3,1,3,1,2,2,1,1,2,1,1,3][i],'medal');
-  add(id+'boat',i>5?'fold':'post',cloth,trim,'hook',[3,2,1,3,3,2,2,3,1,1,2,3][i],[0,2,5,6,7,11].includes(i)?'moustache':'medal');
-  add(id+'scout','braid',cloth,trim,'blade',[0,1,1,2,2,3,2,1,3,1,2,2][i],'bow');
+  add(id+'warden','plume',cloth,trim,'spear','medal');
+  add(id+'boat',i>5?'fold':'post',cloth,trim,'hook',[0,2,5,6,7,11].includes(i)?'moustache':'medal');
+  add(id+'scout','braid',cloth,trim,'blade','bow');
 }
 
 // Singapore residents. Group rows by district to keep local details together.
@@ -203,7 +202,7 @@ town_ubin_salleh songkok blue cream rope belt
 town_ubin_siew curls orchid cream tonic apron`;
 for (const line of town.trim().split('\n')) {
   const [id,cap,c,edge,prop,style]=line.split(' ');
-  add(id,cap,c,edge,prop,null,style);
+  add(id,cap,c,edge,prop,style,false);
   if(id==='arena_rival'||id==='town_guard')people.get(id).guard=true;
 }
 export function portrait(id) { return people.get(id); }

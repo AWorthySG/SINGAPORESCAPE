@@ -99,7 +99,7 @@ test('the shore reflection uses the same locked facing and animated turn as the 
       const sprite = playerSpriteOptions(game, anim, time, false);
       const visible = draw((ctx) => drawPlayer(ctx, 48, 46, sprite));
       const reflected = draw((ctx) => shore.drawReflections(ctx, game, [], 0, 0, 128, 128, time, false, anim, sprite));
-      assert.deepEqual(visible.body, [mascotBodySrc('rogue', rear)]);
+      assert.deepEqual(visible.body, [mascotBodySrc('rogue', rear) + '?v=plated-helm']);
       assert.ok(visible.scales[0] < 0, 'it faces the locked target during the swing');
       assert.deepEqual(reflected, visible);
     }

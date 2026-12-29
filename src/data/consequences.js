@@ -28,7 +28,7 @@ export const RESIDENTS = {
     lines: ['Take a stool when the lanterns are lit.', 'It is good to hear the lane busy again.'],
   },
   life_pagoda_scout: {
-    name: 'Goblin scout', art: 'goblin', artId: 'goblin', region: 'Chinatown', at: [91, 53], routine: 'rover',
+    name: 'Goblin scout', art: 'goblin', region: 'Chinatown', at: [91, 53], routine: 'rover',
     examine: 'A young hill scout who comes down to Lantern Court to visit the neighbours.',
     lines: ['Your old lantern is still lit up on the hill.', 'I know the paths the big people walk past.'],
   },

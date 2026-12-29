@@ -20,6 +20,8 @@ import {drape} from './drape.js';
 import {surface,finish,tailoring as trimPalette} from '../surfaces.js';
 import {jacketShape,hem} from './apparel.js';
 import {headpiece} from './hats/gear.js';
+import {battleHelmet} from './hats/battle.js';
+import {CLASS_BY_ID} from '../../data/classRoster.js';
 import { tailoring } from './tailoring.js';
 import { backQuiver, fieldGear } from './fieldGear.js';
 import { hatTrim } from './millinery.js';
@@ -183,7 +185,12 @@ export function costume(m,id,time,walk,kit,motion={}) {
     hem(part,kit.greaves);
     fitJacket(part);
   },clothLevel);
-  const fitted=!look&&kit?.helmPattern;
+  // Preserve an explicitly chosen costume or a fitted suit's plated
+  // headpiece. A soft hood or circlet contributes its finish to the class
+  // helmet instead of replacing it. Nothing changes in the equipment slots.
+  const melee=!look&&CLASS_BY_ID[id]?.style==='melee';
+  const worn=!look&&kit?.helmPattern;
+  const fitted=worn&&(!melee||worn.family==='plate'&&/helm(et)?$/.test(worn.base))?worn:null;
   const wreath=fitted&&id==='dancer'&&fitted.base.endsWith('_headdress');
   // Keep the top of a fitted helmet just clear of the crown. Decorations
   // that float above the hairline still sit on their original mount.
@@ -195,7 +202,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
       if(wreath)surface(part,finish.hair,()=>hair(part));
       if(fitted)return part.group(0,level,0,0,()=>headpiece(part,fitted));
       if(look===7)stockingCap(part,dark,cloth);
-      else {
+      else if(!melee||!battleHelmet(part,id)){
         headwear(part,id,palette);
         hatTrim(part,id,palette);
       }
