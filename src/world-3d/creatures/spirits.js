@@ -1,3 +1,4 @@
+import {pontianak,langsuir} from '../forms/nightSpirits.js';
 import {riftThief} from '../forms/toyols.js';
 import {polong,jembalang} from './familiars.js';
 import {jenglot} from '../forms/jenglot.js';
@@ -157,6 +158,8 @@ const green=0x54833d;
 
 export function spectre(m,p) {
   const {key,hit,t}=p,hood=/wraith|whisper|kum_kum/.test(key),ruin=key==='ruin_wraith';
+  if(key==='pontianak')return pontianak(m,p);
+  if(key==='langsuir')return langsuir(m,p);
   if(key==='blackwater_ghoul')return blackwater(m,p);
   const bride=key==='langsuir',wrapped=key==='pocong';
   const lamp=key==='jinn',fish=key==='duyung',blossoms=key==='bunian',tiny=key==='hantu_kum_kum';
