@@ -1,3 +1,4 @@
+import {lapidary,sapphireTail,silkTail,knots,cheekFolds} from './courtFins.js';
 import {surfaceHunter} from './riverLords.js';
 import {fork,cascade} from './riverFans.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
@@ -64,6 +65,7 @@ function scales(m,p,s,chip,skin){
 function shell(m,p,s,chip){
   const {c,k}=p;
   const {r,high:h}=s;
+  if(s.blue&&!p.form?.lair)return lapidary(m,p,chip);
   if(s.shark){
     const skin=contour(m,[[-.475,0,.016,.016],[-.396,.129,-.109,.132],
       [-.31,.182,-.158,.193],[-.184,.242,-.219,.241],[-.034,.307,-.258,.287],
@@ -142,17 +144,20 @@ function shell(m,p,s,chip){
 function sight(m,p,s,chip) {
   const {r}=s;
   for(const d of sides){
-    const x=r*d*.582;
+    const x=r*d*(s.blue?.552:.582);
     const y=s.lamp?.11:.096;
     if(s.blue&&!chip) {
-      m.ellipsoid(x,y,.378,.127,.123,.064,gold,13,8);
-      m.ellipsoid(x,y,.398,.112,.107,.062,0x258aec,13,8);
-      m.ellipsoid(x,y,.422,.096,.092,.056,0x7cdfff,12,8);
-      gaze(m,x,y,.46,.074,1.367,ink,.416);
-      m.group(d*r*.927,.077,.172,d*1.284,()=>{
-        m.block(0,0,0,.157,.158,.066,brass,.027);
-        m.block(0,0,.022,.139,.137,.059,gold,.023);
-        gem(m,0,0,.056,.077,ice);
+      m.group(x,y-.017,.361,d*.563,()=>{
+        m.ellipsoid(0,0,-.009,.119,.114,.043,gold,13,8);
+        m.ellipsoid(0,0,.001,.111,.108,.041,0x258aec,13,8);
+        m.ellipsoid(0,0,.009,.094,.096,.039,0x7cdfff,12,8);
+        gaze(m,.008*d,.004,.034,.079,1.081,0x9f4b14,.158,.617);
+      });
+      m.group(d*r*.937,.066,.142,d*1.284,()=>{
+        m.block(0,0,0,.184,.184,.067,brass,.021);
+        m.block(0,0,.022,.164,.164,.058,gold,.016);
+        m.block(0,0,.043,.135,.135,.044,0x143678,.011);
+        gem(m,0,0,.059,.093,ice);
       },1,.006,.687);
     }else {
       if(s.lamp||s.snake)m.ellipsoid(x,y,.376,.063,.062,.043,s.snake?0xff5721:0xffc048,10,6);
@@ -233,6 +238,7 @@ export function reef(m,p) {
   const r=whale?.407:shark?.381:lamp?.336:koi?.274:.248;
   const high=whale?.348:shark?.327:lamp?.303:koi?.276:.258;
   const s={whale,lamp,blue,shark,sword,snake,koi,green,r,high,lair:p.art==='lair_todak_king'};
+  const emperor=koi&&!green&&!p.form?.lair;
   const lean=beat*.171-(whale||shark?.186:sword?.387:.309)+.301*drive;
   if((sword&&!s.lair||snake)&&!p.maim){
     breaker(m,p,sword);
@@ -255,7 +261,7 @@ export function reef(m,p) {
       cresting(m,.137,.043,-.116,.907,0x38b6d1,cream);
     });
     const swing=Math.sin(t*5.27)*.379+drive*.673-.436*prep;
-    m.group(0,.011,-.312,whale?0:s.lair?-.286*swing:-swing,()=>{
+    m.group(0,blue?.064:.011,-.312,whale?0:s.lair?-.286*swing:-swing,()=>{
       const tail=chip=>{
         if(s.lair&&!chip){
           const flare=.048*Math.sin(5.57*t);
@@ -269,21 +275,24 @@ export function reef(m,p) {
           }
           return;
         }
-        if(koi&&!green&&!chip)for(const d of sides){
+        if(koi&&!green&&!emperor&&!chip)for(const d of sides){
           const hue=d>0?0xed531e:0xffbd4b;
           scroll(m,d*.057,0,-.188,d,.767,hue,cream,d*.774,d*.947);
         }
         m.curve([[0,0,0,r*.55,c],[0,.011,-.151,.093,c],[0,.013,-.217,.056,c]],10);
-        if(!chip)m.group(0,.014,-.196,-swing*.481,()=>p.form?.lair?caudal(m,p,s):green?fork(m,p):tailLobes(m,p,s));
+        if(!chip)m.group(0,.014,-.196,-swing*.481,()=>p.form?.lair?caudal(m,p,s):green?fork(m,p):blue?sapphireTail(m,p):emperor?silkTail(m,p):tailLobes(m,p,s));
       };
       if(whale||lamp)tail(false);
       else if(s.lair)joint(m,p,1,.072,-.234,.327,.157,tail);
       else joint(m,p,koi?2:1,.049,.034,-.32,.173,tail);
     },1,whale?swing*.643:.16-.184*drive,whale?1.571:.049);
     for(const d of sides){
-      sideFin(m,p,s,d,shark?buoy:null);
+      if(emperor){
+        cheekFolds(m,p,d);
+        if(!p.maim)knots(m,p,d);
+      }else sideFin(m,p,s,d,shark?buoy:null);
       if(green&&!p.form?.lair&&!p.maim)cascade(m,p,d);
-      if(koi&&!green&&!p.maim)for(let i=0;i<2;i++)
+      if(koi&&!green&&!emperor&&!p.maim)for(let i=0;i<2;i++)
         m.curve([[.196*d,.024,.145-i*.133,.037,0xf2a635],[d*.299,-.134,.051-i*.161,.069,0xf26d20],
           [d*.32,-.266,-.166-i*.099,.048,gold],[d*.274,-.206,-.335-i*.09,.003,cream]],8);
     }
@@ -304,7 +313,7 @@ export function reef(m,p) {
       joint(m,p,1,0,-.029,.52,.119,chip=>{
         frown(m,0,-.057-.016*drive,.48,.097);
         barbels(m,p,s,chip);
-        if(!green&&!chip)gem(m,0,.017,.481,.047,teal);
+        if(!green&&!chip)gem(m,0,.017,.481,emperor?.067:.047,teal);
       });
     }else if(sword){
       joint(m,p,2,0,.021,.707,.128,chip=>{
