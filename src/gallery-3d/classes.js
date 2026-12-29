@@ -117,7 +117,7 @@ function teamSkills(root,api){
   const card=el(root,'div','card');
   el(card,'strong','',(member.special?'★ ':'')+pair.name);
   el(card,'p','stat',pair.detail);
-  el(card,'p','','Use both techniques within '+LINK_MS/1000+' seconds. Either class can go first.');
+  el(card,'p','','Use Skill for both classes within '+LINK_MS/1000+' seconds. Either class can go first.');
   const order=el(root,'div','moves');
   for(const [i,step] of steps.entries()){
     const label=i===2?'Team bonus':names[i];
@@ -211,13 +211,17 @@ export function classDetails(root,api){
     }
   }
   el(root,'h3','','Skills');
+  el(root,'p','key-guide','Use the numbers in practice and the letters in Adventure.');
   const options=el(root,'div','moves');
   for(const skill of row.job.skills) {
     const b=key(options,null,()=>move(skill.id),s.action===skill.id,'btn-row');
     image(b,'icons/ability-'+(skill.art||skill.id)+'.webp');
-    el(b,'b','',skill.kind==='passive'?'∞':skill.code);
+    const passive=skill.kind==='passive';
+    el(b,'b','practice-key',passive?'∞':skill.slot);
     el(b,'span','',skill.name);
+    if(!passive)el(b,'kbd','field-key',skill.code);
     b.title=skill.fieldDesc;
+    b.setAttribute('aria-label',skill.name+(passive?' · Passive':' · Practice '+skill.slot+' · Adventure '+skill.code));
   }
   const info=el(root,'div','card');
   if(s.emote){

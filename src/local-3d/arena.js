@@ -41,6 +41,7 @@ function defaults(host){
 
 function arena(host,camp,state){
   const main=camp.page('setup','Local Arena');
+  const touch=matchMedia('(pointer: coarse)');
   const stageBox=add(main,'div','studio');
   const stage=add(stageBox,'div','stage');
   const canvas=add(stage,'canvas');
@@ -94,13 +95,21 @@ function arena(host,camp,state){
     add(list,'strong','lead','Same screen · 1–4 local players');
     pair('mode','length',['Mode','Time'],[types,lengths]);
     pair('track','difficulty',['Setting','Computer skill'],[plots,levels]);
+    const picks=add(list,'div','actions');
+    picks.setAttribute('role','group');
+    picks.setAttribute('aria-label','Players on this device');
+    function preset(name,next,mode=state.mode){
+      const active=mode===state.mode&&lineup.every((p,i)=>p.local===(next[i]!=='bot'));
+      const choice=button(picks,name,()=>{state.mode=mode;state.players=next;refresh();});
+      choice.setAttribute('aria-label',name);
+      choice.setAttribute('aria-pressed',String(active));
+    }
+    preset('Solo',['auto','bot','bot','bot']);
+    preset('Two rivals',['auto','auto','bot','bot']);
+    preset('Team up',['auto','bot','auto','bot'],'2v2');
+    if(state.mode!=='1v1')preset('Four players',initial.map(()=>'auto'));
     if(players>1)choose(list,'First controller',Array.from({length:players},(_,i)=>[i+1,'First gamepad → P'+(i+1)]),
       Math.min(players,state.first),v=>{state.first=Number(v);refresh();});
-    const picks=add(list,'div','actions');
-    button(picks,'Solo',()=>{state.players=['auto','bot','bot','bot'];refresh();});
-    button(picks,'Two rivals',()=>{state.players=['auto','auto','bot','bot'];refresh();});
-    button(picks,'Team up',()=>{state.mode='2v2';state.players=['auto','bot','auto','bot'];refresh();});
-    if(state.mode!=='1v1')button(picks,'Four players',()=>{state.players=initial.map(()=>'auto');refresh();});
     add(list,'p','note','Lock on repeats basic attacks in range. Manual waits for a tap or hold. Move and choose skills yourself in both modes.');
     for(const [i,p] of lineup.entries()){
       const card=add(list,'div','member');
@@ -111,14 +120,14 @@ function arena(host,camp,state){
       choose(header,'Seat '+(i+1)+' control',i?seats:seats.slice(0,2),state.players[i],v=>{state.players[i]=v;refresh();});
       choose(card,'Seat '+(i+1)+' class',names,p.cls,cls=>{state.classes[i]=cls;refresh();});
       const meta=PROFILES[p.cls];
-      add(card,'b','',meta.role+(p.local?' · '+directions[seat]:''));
+      add(card,'b','',meta.role+(p.local?' · '+(touch.matches?'Drag to move':directions[seat]):''));
       add(card,'p','',meta.plan);
       const details=add(card,'details');
       add(details,'summary','','Skills & costs');
       for(const key of moveKeysFor(p.cls)){
         const move=duelSkill(p.cls,key),idx=order.indexOf(key);
         const {cooldown,cost}=liveTiming(p.cls,key);
-        const input=seat>=0?(cap(idx,seat)+' · '):'';
+        const input=seat>=0&&!touch.matches?(cap(idx,seat)+' · '):'';
         add(details,'strong','',input+move.name);
         add(details,'small','',cost+' SP · '+(cooldown/1000)+'s cooldown');
         add(details,'p','',liveSkillText(p.cls,key));
@@ -131,14 +140,18 @@ function arena(host,camp,state){
     add(list,'h3','','How to play');
     add(list,'p','','Take the centre to score a point each second. Keep inside the closing ring. Points break ties or add to your life in 2 vs 2.');
     add(list,'p','','Drag a skill to preview the hit area and release to cast. Drag back to cancel. Drag Attack towards a rival to switch your lock.');
-    add(list,'p','','Guard while moving to dodge, or stay still to block. Space or Start pauses.');
-    add(list,'p','note','P1 moves with WASD. P2 uses arrows. The rest can use touch or gamepads. Start gamepads at P3 when P1 and P2 share the keyboard.');
-    for(const [j,label] of ['Hit','Skill 1','Skill 2','Technique','Ultimate','Guard'].entries()){
-      const row=add(list,'div','hint');
+    add(list,'p','','Guard while moving to dodge, or stay still to block.');
+    const guide=add(list,'details');
+    guide.open=!touch.matches;
+    add(guide,'summary','','Keyboard and gamepad');
+    add(guide,'p','note','P1 moves with WASD. P2 uses arrows. Other players can use touch or gamepads. Space or Start pauses the match.');
+    for(const [j,label] of ['Hit','First skill','Second skill','Technique','Ultimate','Guard'].entries()){
+      const row=add(guide,'div','hint');
       add(row,'kbd','',cap(j,0));add(row,'kbd','',cap(j,1));add(row,'kbd','',symbols[j]);
       add(row,'span','',label);
     }
-    add(list,'p','note','Controllers use the left stick to walk and the right stick to aim. Your outfit is cosmetic. No online rank or rewards are at stake.');
+    add(guide,'p','note','Use the left stick to walk and the right stick to aim. Start gamepads at P3 when P1 and P2 share the keyboard.');
+    add(list,'p','note','Your outfit is cosmetic. Local matches leave your Arena rank unchanged.');
     start.textContent='Start · '+players+' local'+(bots?' + '+bots+' CPU':'');
     restore(list,focus);
   }

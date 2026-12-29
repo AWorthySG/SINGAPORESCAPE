@@ -1,4 +1,4 @@
-import { Contest,teamPaint,teamNames } from './duel.js';
+import { Contest,teamPaint } from './duel.js';
 import { sticks } from './sticks.js';
 import { play } from './play.js';
 import { add,button,timeText } from './controls.js';
@@ -14,7 +14,7 @@ function replay(camp,run,at,back){
 
 function report(camp,run,launch,edit){
   const s=run.live;
-  const label=s.winner<0?'Draw':teamNames[s.winner]+' wins';
+  const label=s.winner<0?'Draw':run.sides[s.winner]+' wins';
   const main=camp.page('results','Arena results');
   const sheet=add(main,'div','report');
   const head=add(sheet,'div','summary');
@@ -31,7 +31,7 @@ function report(camp,run,launch,edit){
   const results=add(split,'div','stats');
   for(const group of s.standings){
     const {team,points,life}=group;
-    add(results,'h3','',teamNames[team]+' · '+life+' HP');
+    add(results,'h3','',run.sides[team]+' · '+life+' HP');
     add(results,'small','',points+' centre points');
     for(const i of s.ranking.filter(i=>s.fighters[i].team===team)){
       const p=run.seats[i],stats=p.score;

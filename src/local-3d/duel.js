@@ -40,6 +40,12 @@ export class Contest {
     this.config=config;
     this.locals=this.seats.flatMap((s,i)=>s.local?[i]:[]);
     this.live=createLiveMatch(this.seats.map(p=>p.cls),OPEN,{map:'court',mode:config.mode,duration:config.duration});
+    // Solo sides are announced with the same tag as their fighter.
+    // A team with two seats needs its shared colour name.
+    this.sides=teamNames.map((name,team)=>{
+      const members=this.live.fighters.filter(f=>f.team===team);
+      return members.length===1?this.seats[members[0].seat].tag:name;
+    });
     this.marks=[];
     this.index=0;
     this.frames=[capture(this.live,this.seats)];
@@ -100,7 +106,7 @@ export class Contest {
     if(!previous.ring&&s.ring)this.mark(s.now,'Ring closing','break');
     if(previous.holder!==s.holder&&s.holder>=0&&s.holder!=null&&
         (!this.controlAt||s.now-this.controlAt>16000)){
-      this.mark(s.now,teamNames[s.holder]+' took the centre','aid');this.controlAt=s.now;
+      this.mark(s.now,this.sides[s.holder]+' took the centre','aid');this.controlAt=s.now;
     }
     for(const e of s.events){
       if(e.id<=this.index)continue;

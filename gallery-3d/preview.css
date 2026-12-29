@@ -245,3 +245,27 @@ body.wide #hint{display:none}
 #body details.card label {margin-bottom:.55rem;}
 #body .fish-row[aria-pressed] {flex-wrap:wrap;justify-content:space-between;}
 #body .fish-row[aria-pressed] span {font-variant-numeric:tabular-nums;}
+
+/* Keep a route back to the same edition alongside Browse and Save. */
+@media(max-width:700px),(max-height:550px){
+  header #back{display:flex;gap:2px;min-height:44px;padding:6px 8px 6px 4px;font-size:.9rem}
+  #back svg{width:17px}
+  header .tools button{min-height:44px}
+  .brand strong{line-height:1.06}
+}
+@media(max-width:435px){
+  header .brand svg{display:none}
+  header .tools .compact{min-width:40px;padding-inline:8px}
+}
+@media(max-width:363px){
+  header #back{flex-direction:column;padding:3px 5px;font-size:.78rem}
+  header .brand strong{font-size:.9rem}
+  header .tools{gap:3px}
+}
+#body .key-guide{font-size:.94rem;color:var(--muted);margin-bottom:9px}
+#body .moves .btn-row img + b.practice-key{display:grid}
+#body .field-key{border:1px solid #bca888;border-bottom-width:2px;border-radius:7px;padding:4px 6px;font:900 .85rem/1 Nunito,sans-serif}
+@media(pointer:coarse){
+  #body :is(.key-guide,.field-key),#body .moves .btn-row img + b.practice-key{display:none}
+}
+

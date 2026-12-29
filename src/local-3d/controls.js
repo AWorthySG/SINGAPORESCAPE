@@ -45,7 +45,7 @@ function teamLine(run,r,link,bar){
       if(pair){next=q;break;}
     }
     const who=next?next.name.split(' · ')[0]:null;
-    set(link,pair?who+' · Technique for '+pair.name+' · '+timer(left):'Link open · '+timer(left));
+    set(link,pair?who+' · Skill for '+pair.name+' · '+timer(left):'Link open · '+timer(left));
     width(bar,left/LINK_MS);
     return next?.id;
   }
@@ -56,7 +56,7 @@ function teamLine(run,r,link,bar){
     return;
   }
   set(link,r.markUntil>now?'Exposed · +20% damage for '+timer(r.markUntil-now):
-    'Link two different classes’ techniques within 2.5s');
+    'Use Skill with two classes within 2.5s');
   width(bar,0);
 }
 
@@ -82,7 +82,7 @@ function warning(r,row){
   width(row.rule,left/(w.hitsAt-w.startedAt));
 }
 
-const labels={attack:'Attack',guard:'Guard',skill:'Technique',aid:'Aid'};
+const labels={attack:'Attack',guard:'Guard',skill:'Skill',aid:'Aid'};
 const keys=['A','X','B','Y'];
 export function panel(root,run,replay=false){
   const head=add(root,'div','status');
@@ -160,14 +160,17 @@ export function panel(root,run,replay=false){
       if(r.phase>1)say('Phase 2 · Watch the next attack');
       lastPhase=r.phase;
     }
-    set(title,boss.name+' · '+r.phase);
+    set(title,(replay?boss.name+' · ':'')+'Phase '+r.phase);
     set(health,r.hp+' / '+r.maxHp);
     width(bar,r.hp/r.maxHp);
     set(clock,timeText(r.endsAt-Math.max(now,r.startsAt)));
     clock.classList.toggle('camp-last',now>=r.endsAt-15000);
     cue.dataset.signal=w?w.breakLeft?'break':'guard':'';
     warning(r,{tone,rule});
-    const linkId=teamLine(run,r,link,chain);
+    // Keep the stage steady during the warning. The safety cue takes
+    // priority over a link until the hit lands or is interrupted.
+    label.classList.toggle('camp-quiet',!!w);
+    const linkId=w?null:teamLine(run,r,link,chain);
     for(const [i,p] of players.entries()){
       const a=members[i],target=w?.targets.includes(p.id);
       a.tile.classList.toggle('camp-mark',!!target&&p.guardUntil<w.hitsAt);
@@ -181,7 +184,7 @@ export function panel(root,run,replay=false){
       const stop=remaining>0||!p.hp||now<r.startsAt||r.status!=='active'||key==='aid'&&full;
       const pulse=!stop&&(
         key==='guard'&&target&&p.guardUntil<w.hitsAt&&w.hitsAt-now<=1660||
-        key==='aid'&&players.some(q=>!q.hp)||
+        key==='aid'&&!w&&players.some(q=>!q.hp)||
         key==='skill'&&(p.id===linkId||w?.breakLeft>0));
       b.button.setAttribute('aria-disabled',String(stop));
       b.button.classList.toggle('camp-ready',pulse);
