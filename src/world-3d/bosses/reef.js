@@ -1,3 +1,5 @@
+import {sheet} from '../../preview-3d/modelling.js';
+import {finish,surface} from '../../preview-3d/surfaces.js';
 import {proa,mangrove} from './estuary.js';
 import {scroll} from './brush.js';
 import {sides,shade,bead,loop,leaf,gem,badge,cream,pearl,gleam,gold,brass,red,ice,pink,teal,slate,dark} from './forms.js';
@@ -13,18 +15,31 @@ export function pearlDrop(m,x,y,z,r){
   if(!m.coarse)m.ellipsoid(x-.319*r,y+.311*r,z+.819*r,r*.317,r*.278,r*.218,0xffffff,8,5);
 }
 function chilli(m,chip){
-  const citrus=0xffb324;
-  m.ellipsoid(0,.249,0,.321,.091,.273,juice,15,8);
-  for(let i=0;i<11;i++){
-    const a=i*tau/11,x=.297*Math.sin(a),z=.249*Math.cos(a);
-    const y=.228-(.061+.029*Math.sin(4.34*i));
-    m.group(x,y,z,a,()=>{
-      m.curve([[0,.111,-.076,.061,juice],[.031,.076,.017,.052,citrus],
-        [.043,.036,.039,.038,juice],[.047,.007-.029*(i%3),.073,.02,juice]],8);
-      m.ellipsoid(.047,.007-.029*(i%3),.071,.034,.043,.034,citrus,8,5);
-      if(!m.coarse)m.rod(0,.066,.041,.016,.05,.063,.005,gleam,4);
-    });
-    if(i%2)m.group(x*.931,.311,z*.917,a,()=>m.block(0,0,0,.077,.052,.048,0x81bb28,.009),1,.13,.34);
+  // A continuous pool with a turned-under edge. Leave room above the
+  // eyes for the brow line, including when the garnish is knocked off.
+  const sauce=[
+    [.001,.352,0,0xff991c],[.31,.337,0,0xffb536],[.673,.284,.045,juice],
+    [.819,.238,.17,0xff8214],[.903,.211,.487,0xffa024],[.947,.197,.899,0xff9420],
+    [.937,.179,1,0xed5d12],[.904,.177,.93,0xb93110],[.665,.148,.407,0xa92c0b],
+  ];
+  surface(m,finish.wet,()=>{
+    sheet(m,(u,v)=>{
+      const a=u*tau,x=Math.sin(a),z=Math.cos(a);
+      const [r,h,w]=sauce[Math.round(v*8)];
+      const flow=.5+.5*Math.cos(9*a+.825*Math.sin(4*a)+.33);
+      const shadeEye=z>.65?Math.min(1,Math.abs(Math.abs(x)-.397)*4.06):1;
+      const drop=(.042+.099*shadeEye)*flow**1.68*(chip?.572:1);
+      const rim=r+w*.048*Math.sin(5*a+.56)-w*.083*flow;
+      return [.445*x*rim,h-w*drop+.012*r*Math.sin(6*a),(.336+.031*z)*z*rim+.013];
+    },m.coarse?36:81,8,(_,v)=>sauce[Math.round(v*8)][3],true);
+  });
+  if(!m.coarse)for(let j=0;j<7;j++){
+    const a=j*tau/7+.11,x=.284*Math.sin(a),z=.221*Math.cos(a);
+    m.group(x,.284,z,a,()=>{
+      m.lathe([[-.034,.037,.026,0x427824],[-.018,.042,.028,0x57a529],
+        [.037,.044,.026,0x8abe2d],[.041,.042,.027,0xdcf063],[.041,.027,.015,0xe1ef7b],
+        [.035,.023,.013,0x628316],[.001,.019,.011,0x42772a]],10,true);
+    },.848+.123*Math.sin(j*3.57),.529,.266*Math.sin(j*2));
   }
   if(chip)return;
   m.curve([[-.233,.533,.034,.019,kelp],[-.166,.491,.02,.027,kelp],

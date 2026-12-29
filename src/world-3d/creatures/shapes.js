@@ -46,10 +46,9 @@ export function iris(m,x,y,z,r,hue,glint=0xfffef0,pupil=0){
   });
 }
 
-export function eye(m,x,y,z,r,angry=false,hue=null) {
+export function eye(m,x,y,z,r,angry=false,hue=null,d=Math.sign(x)||1) {
   iris(m,x,y,z,r,hue??dark,0xfffef0,hue?.973:0);
   if (angry) {
-    const d=Math.sign(x)||1;
     m.curve([[x-r*1.056*d,y+r*.518,z+r*.638,r*.064,dark],
       [x-r*.53*d,y+r*.774,z+r*.687,r*.246,dark],
       [x+r*.449*d,y+r*1.247,z+r*.526,r*.271,dark],

@@ -1,3 +1,4 @@
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {eye,shade,cheek,pearl,dark,sides,smile} from './shapes.js';
 import {vane,vaneTip} from './vanes.js';
 import {contour,marking,rosette} from './contour.js';
@@ -9,14 +10,14 @@ import {carapace,chela} from './carapace.js';
 const coat={
   fiddler_crab:[0xfc9723,0x278cd1,0xffc23b,0xff7120],
   kelong_crab:[0x247dbf,0x224ba0,0xcaf7fa,0x1f83c1],
-  mud_crab:[0x777b38,0x424f31,0xffad54,0x545b34],
+  mud_crab:[0x788133,0x445532,0xffbd49,0x597635],
   giant_crab:[0xef611b,0xdb4223,0xffb645,0xf67414],
 };
 export function crab(m,p){
   const {step,key,t,hit}=p;
   const [c,back,k,clamp]=coat[key];
   const {fan=1,reach=1,mane=1,rays=3}=p.form||{};
-  const fiddle=key==='fiddler_crab',dock=key==='kelong_crab',giant=key==='giant_crab';
+  const fiddle=key==='fiddler_crab',dock=key==='kelong_crab',giant=key==='giant_crab',mud=key==='mud_crab';
   const y=.283+.023*Math.abs(step)+.011*Math.sin(4*t);
   for(const d of sides){
     for(let j=0;j<4;j++){
@@ -34,7 +35,7 @@ export function crab(m,p){
     }
   }
   m.group(0,y,0,0,()=>carapace(m,giant?c:back,c,dock?0xb1ecf9:pearl,
-    {tall:giant,spots:!dock}),.899);
+    {tall:giant,spots:!dock,fleck:mud?0xffc862:fiddle?0xa5efff:0}),.899);
   if(!m.coarse){
     m.group(0,y-.022,0,0,()=>mantle(m,giant?c:back,false,giant),.978);
   }
@@ -51,34 +52,75 @@ export function crab(m,p){
       m.sweep([[x,y+.109,z,.038,back],[x+.055*d,y+.158,z-.013,.026,c],
         [x+.126*d*fan,y+.171*reach,z-.076,.001,k]],6,true);
     }
-    const dy=fiddle?.395:giant?.115:.102;
+    const dy=fiddle?.37:giant?.112:.092;
     if(fiddle){
       m.rod(.117*d,y+.123,.157,.136*d,y+dy,.153,.026,k,7);
       bead(m,d*.136,y+dy,.156,.077,k);
     }
     m.group(.132*d,y+dy,fiddle?.194:.292,d*.39,()=>{
       if(!fiddle)m.ellipsoid(0,0,-.016,.064,.063,.041,shade(c,.546),11,6);
-      eye(m,0,0,.009,.044,giant||key==='mud_crab',dock?0x318392:0x9f4222);
+      eye(m,0,0,.009,fiddle?.055:.049,giant||mud,dock?0x318392:0x733524,d);
     });
-    cheek(m,.206*d,y+.021,.269,giant?.034:.031);
-    const master=fiddle&&d===1;
-    const ready=.028*Math.sin(6*t)-.08*hit;
-    const palm=[d*((giant?.411:.526)-.149*hit),y+(master?.218:fiddle?-.028:giant?.092+.118*d:.132)+ready*d,(giant?.386:.259)+.339*hit];
-    m.curve([[d*.24,y+.009,.131,.069,c],[d*.409,y-.051,.226,.062],[...palm,.073,clamp]],7);
-    m.group(...palm,-d*.243,()=>chela(m,d,clamp,dock?pearl:k,hit),
-      (master?1.313:fiddle?.564:dock?.82:giant?1.071:.905)*(.759+.241*mane),
-      (dock?.723:giant?.539-.382*d:.181)+.801*hit,(master?-.306:giant?.062:.287)*d);
+    m.group(.202*d,y+.014,.275,.544*d,()=>cheek(m,0,0,0,giant?.046:.042));
+    // Fiddlers display a greatly enlarged signalling claw. The mud
+    // crab carries a crushing claw high and a smaller cutter down low.
+    const master=fiddle&&d===1,crusher=mud&&d===1;
+    const raised=master||crusher||giant&&d===1;
+    const strike=Math.min(1,hit*(1+.196*d));
+    const ready=.028*Math.sin(6*t+d*.327);
+    const x=d*((giant?.472:mud?.512:.526)-.163*strike);
+    const high=master?.311:crusher?.236:raised?.219:dock?.114:fiddle?.018:-.054;
+    const h=y+high+ready*d+(.088-high)*strike;
+    const z=(giant?.354:mud?.323:.258)+.361*strike;
+    const elbow=[d*(.401+.062*strike),y-.047+.061*high,.183+.078*strike];
+    const inner=shade(c,.581);
+    m.sweep([[d*.223,y-.015,.116,.066,inner],[.331*d,y-.017,.132,.088,c],
+      [...elbow,.044,inner]],8,true);
+    m.sweep([[...elbow,.046,inner],[elbow[0]*.843+x*.157,elbow[1]+.026,elbow[2]+.022,.073,c],
+      [.326*elbow[0]+.674*x,h-.037,z-.031,.085,clamp],[x,h,z,.068,inner]],9,true);
+    const size=master?1.42:fiddle?.591:dock?.855:crusher?1.242:mud?.895:giant?1.127:1;
+    const tilt=master?-.19:crusher?-.123:raised?.117:dock?.653:.341;
+    const turn=master?-.436:crusher?-.314:raised?-.293:dock?.694:.94;
+    m.group(x,h,z,-d*(.226+.107*strike),()=>{
+      chela(m,d,clamp,mud?0x35243a:dock?pearl:k,strike);
+      if(!m.coarse&&(mud||master))surface(m,finish.horn,()=>{
+        for(const [u,v,w,r] of [[.024,-.042,.104,.019],[.069,-.013,.097,.014],[.052,.024,.109,.011]]){
+          m.ellipsoid(d*u,v,w,r,r*.817,r*.611,mud?0xffb343:pearl,8,4);
+        }
+      });
+    },size*(.759+.241*mane),tilt+(1.136-tilt)*strike,d*(turn*(1-strike)+.209*strike));
   }
-  smile(m,0,y-.012,.351,.057,.009);
+  if(mud){
+    m.ellipsoid(0,y-.003,.347,.06,.047,.019,dark,13,7);
+    m.ellipsoid(0,y+.035,.36,.061,.021,.012,c,10,5);
+    m.ellipsoid(0,y-.024,.362,.04,.022,.009,0xfd7384,10,6);
+  }else smile(m,0,y-.012,.351,.057,.009);
   if(dock) {
     m.group(.069,y+.067,0,0,()=>{
-      for(let j=-1;j<2;j++) {
-        const a=.133*j;
-        m.curve([[-.383,.0,a,.021,0xf1be6c],[-.258,.143,a,.021],[0,.203,a,.019],[.26,.137,a,.02],[.336,0,a,.016]],7);
-        m.curve([[a,.019,-.305,.021,0xfade94],[a,.161,-.169,.019],[a,.211,0,.021],[a,.169,.151,.019],[a,.091,.257,.019]],7);
+      const rope=0xf8cd86;
+      // Each strand wraps over the dome to the shell rim, crossing
+      // over and under the transverse ropes at alternating knots.
+      for(let j=-1;j<=1;j++){
+        const a=.14*j;
+        for(let axis=0;axis<2;axis++){
+          const strand=[];
+          for(let i=-6;i<=6;i++){
+            const u=i/6,x=axis?a:u*.378-.064,z=axis?u*.31:a;
+            const h=.222*Math.sqrt(Math.max(0,1-((x+.064)/.428)**2-(z/.366)**2));
+            const knot=.009*(axis?1:-1)*Math.cos(u*Math.PI*2+j*Math.PI);
+            strand.push([x,h-.019+knot,z,.015,rope]);
+          }
+          m.sweep(strand,m.coarse?5:7,true);
+        }
       }
-      m.group(.17,.238,-.019,-.342,()=>{
-        m.lathe([[-.094,0,0,0xec3531],[-.037,.087,.087,pearl],[.036,.087,.087,0xe43c29],[.095,0,0]],11,true);
+      m.group(.159,.202,-.034,-.342,()=>{
+        m.lathe([[-.102,0,0,0x163958],[-.091,.047,.047,0x163958],[-.063,.08,.08,0xec3531],
+          [-.021,.099,.099,0xe13a27],[-.015,.1,.1,pearl],[.028,.097,.097,pearl],
+          [.034,.095,.095,0xe5472e],[.082,.067,.067,0xeb3924],[.103,.021,.021,0x922a29],
+          [.104,0,0]],15,true);
+        m.frustum(0,.105,0,.022,.019,.022,rope,8);
+        m.curve([[0,.112,0,.012,rope],[-.04,.146,0,.012],[-.126,.12,.016,.011],
+          [-.22,.048,.013,.014],[-.317,-.009,0,.012]],7);
       },1,.175,.632);
     },1,0,-.153);
   }
