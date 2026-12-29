@@ -275,7 +275,7 @@ export function avian(m,p) {
 
   }else m.curve([[0,h,.139,.094,mantle],[0,height-.071,z-.081,.127,neck],
     [0,height,z,.094,neck]],10);
-  const r=owl?.212:long?.108:fan?.114:eagle?.127:sun?.126:.143;
+  const r=owl?.212:cassowary?.126:long?.108:fan?.114:eagle?.127:sun?.126:.143;
   m.group(0,height,z,form.turn+.062*Math.sin(t*2.358),()=>{
     const skull=contour(m,[[-1.19*r,0,0,0],[-.932*r,.629*r,-r*.539,r*.633],
       [-.479*r,.931*r,-r*.841,r*.867],[0,r,-.852*r,.931*r],

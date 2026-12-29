@@ -27,8 +27,10 @@ export function fan(m,c,form){
   const n=young?3:rays+2;
   for(let j=0;j<n;j++){
     const i=j/(n-1)*4-2;
-    const h=(young?.192:.357-.027*i*i)*mane;
-    const x=i*fan,L=.371*reach;
+    const elder=stage==='elder'&&habitat;
+    const h=(young?.192:(elder?.439:.357)-.027*i*i)*mane;
+    const x=i*fan*(elder?1.61:stage==='wild'&&habitat?.711:1);
+    const L=(elder?.307:stage==='wild'&&habitat?.46:.371)*reach;
     const parts=[[0,.003,-.161,.044,tan],[i*.036,.071,-.236,.066,tan],
       [.056*x,h*.604,-L*.837,.061,c],[x*.069,.806*h,-L*.942,.047,j%2?pearl:tips]];
     if(rooster||stage==='elder')parts.push([x*.077,h,-L-.071,.042,tips],

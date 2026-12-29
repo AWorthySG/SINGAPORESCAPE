@@ -125,8 +125,14 @@ export function headMark(m,key){
     leaf(m,0,.018,.282,1.32,.083,0x369c3e,.682);
   }
   if(key==='strawcap_owl') {
-    m.frustum(0,.209,0,.354,.302,.026,0xd98f36,24);
-    m.lathe([[.217,.227,.193,0x9c6232],[.248,.212,.191,0xffca69],[.337,.149,.142],[.358,0,0]],14,true);
+    // The woven brim tips down at the back. Keep the leading edge
+    // high enough for both eyes to remain visible on the downstroke.
+    m.lathe([[.148,.484,.418,0x8a5428,-.059,-.08],
+      [.168,.502,.431,0xd38f36,-.054,-.08],[.189,.47,.394,0xe9bb65,-.052,-.073],
+      [.237,.252,.222,0xf7cd77,0,-.017],[.253,.219,.19,0xc68e41],
+      [.273,.147,.11,0x996231],[.212,.216,.18,0x9c562c],
+      [.148,.484,.418,0x744521,-.059,-.08]],28,true,true);
+    m.lathe([[.128,.133,.131,0x71421a],[.182,.195,.167,0x98672a],[.217,.227,.193,0x9c6232],[.248,.212,.191,0xffca69],[.337,.149,.142],[.358,0,0]],14,true);
     for(let j=0;j<3;j++)m.lathe([[.235+j*.017,.235-j*.014,.218-j*.013,j===1?gold:0x8a4d1e],
       [.253+j*.017,.222-j*.014,.204-j*.013,j===1?gold:0x79391c]],19,true,true);
     if(!m.coarse)for(let i=0;i<2;i++){
@@ -139,9 +145,12 @@ export function headMark(m,key){
       }
       m.sweep(strand,5);
     }
-    for(let i=0;i<14;i++) {
-      const a=i*.449,x=Math.sin(a),z=Math.cos(a);
-      m.rod(.264*x,.206,.264*z,x*.339,.185+.01*(i%2),z*.321,.012,0xfabe53,5);
+    for(let i=0;i<28;i++) {
+      const a=i*.224399475,x=Math.sin(a),z=Math.cos(a);
+      const r=.521+.032*Math.sin(a*7+.24);
+      m.sweep([[.246*x,.232+.009*z,.212*z,.011,0xad692d],
+        [.467*x,.193+.073*Math.max(0,z),.392*z-.053,.009,0xffda7d],
+        [x*r,.157+.08*Math.max(0,z)+.021*Math.sin(5*a),z*r*.86-.054,.004,0xbf853a]],5,true);
     }
   }
   if(key==='celadon_screech')badge(m,0,.188,.208,.077,gold);

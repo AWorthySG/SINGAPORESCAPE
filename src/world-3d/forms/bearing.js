@@ -35,11 +35,22 @@ export function carriage(p,form,swift){
   const idle=(1-p.hit)*(1-(p.walk||0)*.873);
   const facing=habitat?-1:1;
   const owl=/owl|screech/.test(p.key);
-  const high=heavy?.816:1;
+  if(heavy){
+    // Cassowaries run with a low head and lead with one long stride.
+    // Each posture closes on the same contact point at full extension.
+    const [up,dz,yaw,tip,push,stride]=[
+      [.071,.058,.234,-.147,.019,.069],[-.08,.234,-.131,.251,.047,.172],
+      [.184,-.062,.391,-.233,.136,.069],[-.039,.258,.356,.114,.098,.183],
+      [.101,.026,-.413,-.092,.152,-.183],[.151,.119,.037,.064,.086,.117],
+    ][profile];
+    return {...form,profile,mane,billReach,fan,side:facing,step:stride*idle,lift:push*idle,train:sweep,
+      rise:up*idle,reach:dz*idle,turn:yaw*idle,nod:tip*idle,raise:spread*.17*(1-p.hit),
+      extra:profile===2||profile===5};
+  }
   return {...form,profile,mane,billReach,fan,side:facing,step:step*idle,lift:lift*idle,train:sweep,
-    rise:rise*high*idle,reach:reach*idle*(owl?.48:1),
+    rise:rise*idle,reach:reach*idle*(owl?.48:1),
     turn:turn*idle*(owl?1.62:1),nod:nod*idle,
-    raise:spread*(heavy?.22:1)*(1-p.hit),
+    raise:spread*(1-p.hit),
     extra:profile===2||profile===5,
   };
 }

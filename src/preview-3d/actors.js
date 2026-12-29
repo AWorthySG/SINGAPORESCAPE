@@ -157,7 +157,7 @@ export function chicken(m, { form, time = 0, walk = 0, swing = 0, hurt = 0 } = {
   const idle=(1-walk)*(1-peck);
   const tilt=young?-.21:stage==='wild'?.18:stage==='dire'?-.157:stage==='feral'?.26:habitat?.133:0;
   const step=(young?.051:stage==='feral'?.098:stage==='wild'?.074:habitat?.047:0)*idle;
-  const rest=habitat?stage==='feral'?.222:stage==='elder'?.478:.698:spurred?.369:young?.108:0;
+  const rest=habitat?stage==='feral'?.222:stage==='elder'?.92:stage==='wild'?.208:stage==='dire'?1.079:.698:spurred?.369:young?.108:0;
   const wing = Math.sin(time * 6.25) * .08 + peck * .925 + walk * .18+rest*idle;
   for (const d of sides) {
     const lift=d===(habitat?-1:1)?step:0;
@@ -177,9 +177,9 @@ export function chicken(m, { form, time = 0, walk = 0, swing = 0, hurt = 0 } = {
       }, 1, -.22, wing * d);
     }
     m.group(0,0,0,habitat?-.267:0,()=>fan(m,plumage,form),1,
-      (young?-.426:stage==='feral'?.334:habitat?-.293:0)*idle);
+      (young?-.426:stage==='feral'?.334:stage==='elder'&&habitat?.426:habitat?-.293:0)*idle);
     // Snap forward, then lift the head separately from the legs.
-    m.group(0, .101, .139, .12 * Math.sin(time * 3.2)+(habitat?-.369:stage==='elder'?.267:0)*idle, () => {
+    m.group(0, .101, .139, .12 * Math.sin(time * 3.2)+(habitat&&stage==='elder'?.329:habitat?-.369:stage==='elder'?.267:0)*idle, () => {
       m.lathe([[-.131,0,0,plumage],[.018,.164,.171,plumage,.047],
         [.106,.129,.112,plumage,.046],[.177,.116,.112,plumage,.055],
         [.23,.121,.109,plumage,.063],[.277,0,0,plumage,.076]],13,true,true);

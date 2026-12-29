@@ -8,7 +8,7 @@ const shapes={
   // opening angle, shoulder lift, fan length, spread of tips, primaries
   spotted_wood_owl:[1.239,-.526,.391,.326,6],
   rainbarrel_owlet:[1.192,-.731,.327,.287,5],
-  strawcap_owl:[.826,.087,.373,.311,6],
+  strawcap_owl:[.391,-.814,.338,.261,6],
   watchtower_owl:[1.416,-.736,.471,.351,7],
   reedpipe_owl:[.091,.824,.446,.471,7],
   celadon_screech:[1.173,-.663,.391,.318,6],
@@ -59,8 +59,9 @@ export function owlWings(m,p,h,c,edge,f){
   const [yaw,pitch,len,spread,count]=shapes[p.key];
   const lift=p.hit*.863+(p.windup?.377:0);
   const breath=.039*Math.sin(p.t*4.371);
-  const sweep=Math.max(.04,yaw-f.raise*.918-lift);
-  const high=pitch+breath+lift*.726+f.raise*.52;
+  const flare=p.key==='spotted_wood_owl'&&f.profile===4?.551*(1-p.hit):0;
+  const sweep=Math.max(.04,yaw-f.raise*.918-lift-flare);
+  const high=pitch+breath+lift*.726+f.raise*.52+flare*.947;
   for(const d of sides){
     const hinge=.166*f.w;
     m.group(hinge*d,h+.071,.091,sweep*d,()=>{

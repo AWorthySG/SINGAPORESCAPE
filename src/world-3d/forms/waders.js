@@ -69,11 +69,11 @@ export function waderCrown(m,p,form,skull){
   if(cass){
     // The keratin casque is laterally compressed with sloping ribs.
     surface(m,finish.horn,()=>{
-      const h=.156*form.mane+(form.extra?.121:.052);
-      const back=.094+.104*form.billReach+(form.profile===3?.084:0);
+      const h=[.225,.297,.329,.257,.316,.349][form.profile];
+      const back=[.193,.297,.212,.337,.238,.306][form.profile];
       m.lathe([[.049,.017,.045,mask,.008],[.069,.046,.096,0x6c422b,-.018],
-        [.119,.058,.114,0x966228,-.034],[h*.719,.049,.107,0xbd8146,-back*.39],
-        [h*.914,.036,.082,0xdfaa59,-back*.753],[h,.01,.063,0xc78c3e,-back*.876],
+        [.119,.058,.114,0x966228,-.034],[h*.719,.058,.128,0xbd8146,-back*.39],
+        [h*.914,.042,.093,0xdfaa59,-back*.753],[h,.023,.063,0xc78c3e,-back*.876],
         [h+.019,0,0,0x734024,-back]],11,true,true);
       for(const d of sides)for(let i=0;i<4;i++){
         const z=.059-.047*i;
@@ -85,6 +85,14 @@ export function waderCrown(m,p,form,skull){
 }
 
 export function flightless(m,p,skin,form,c,k){
+  if(form.extra||form.profile===4){
+    // The spine feathers form a high dark saddle on older birds.
+    for(let j=0;j<9;j++)for(const d of sides){
+      const [x,y,z]=skin(.184-j*.054,d*(.161+.033*(j%3)));
+      const h=(form.extra?.159:.091)*(1.131-j*.077);
+      lock(m,x,y-.026,z,d*.062,h,-.217+.029*Math.sin(j*2.31),.044,c,shade(c,1.337));
+    }
+  }
   // The long hair-like double shafts cover the wing stubs and fall down
   // the flanks in several overlapping courses.
   for(const d of sides){
