@@ -1,4 +1,5 @@
 import { Mesh } from '../../preview-3d/mesh.js';
+import { anatomyAnchors } from '../bosses/joints.js';
 
 // Bones keep their attack timing and parent transforms. The five sections
 // run from the ground to the crown on upright rigs and from the rump to
@@ -130,16 +131,22 @@ export function sculpt(m,p,body,form){
   body.draw(local,q);
   fit(local.data,local.count*9,form.sections);
   const a=m.mat;
+  // A champion can use the fallback claws or eyes. Place those in the
+  // source rig too, before the sweep lengthens the spine and widens its
+  // head. Transform two rim points with the centre to fit the reticle.
+  if(p.parts)anatomyAnchors(local,q,body.w,body.h);
   if(p.parts)for(const mark of p.parts.marks){
     const point=mark?.point;
     if(!point||(!mark.visible&&!p.parts.inspect))continue;
-    const v=[point.x,point.y,point.z,0,0,0];
-    fit(v,9,form.sections);
+    const v=[point.x,point.y,point.z,0,0,0,0,0,0,
+      point.x+point.rx,point.y,point.z,0,0,0,0,0,0,
+      point.x,point.y+point.ry,point.z,0,0,0,0,0,0];
+    fit(v,v.length,form.sections);
     const [x,y,z]=v,size=Math.hypot(a[0],a[1],a[2]);
     point.x=x*a[0]+y*a[3]+z*a[6]+a[9];
     point.y=x*a[1]+y*a[4]+z*a[7]+a[10];
     point.z=x*a[2]+y*a[5]+z*a[8]+a[11];
-    point.rx*=size;point.ry*=size;
+    point.rx=(v[9]-x)*size;point.ry=(v[19]-y)*size;
   }
   m.append(local.modelView);
 }
