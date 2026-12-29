@@ -161,6 +161,7 @@ export function salon(m,s){
       [1.281,.362,.295,c,-.066],[1.417,.301,.256,c,-.045],[1.488,.218,.207,c,-.036],
       [hat?1.512:1.559,.011,.015,c,-.039]],20,true);
     if(cut==='round'||cut==='curls')curls(m,c,cut,hat);
+    else if(cap==='kerchief')m.group(0,.085,-.036,0,()=>fringe(m,'tuft',c,true,d));
     else fringe(m,cut,c,hat,d);
     const bun=['bun','pair','twist','knot','high'].includes(cut);
     if(bun){

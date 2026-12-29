@@ -1,5 +1,6 @@
 // Clothing follows the rounded A-Worthy body. Keep the brow and smile
 // clear, including when looking down from the street camera.
+import {toque,bandanna,goggles} from './headbands.js';
 import {localCap} from './milliner.js';
 import {scarf} from './scarves.js';
 import {lock} from './hair.js';
@@ -11,42 +12,15 @@ import {salon} from './salon.js';
 import {strawHat} from './headpieces.js';
 import {shade} from '../creatures/shapes.js';
 
-const hair=0x302038,scarlet=0xe12b3c,navy=0x21336a;
-function goggles(m,s) {
-  const dive=s.cap==='diver',frame=dive?0x498fd0:0x66312b;
-  m.ellipsoid(0,1.204,-.098,.395,.333,.291,dive?navy:hair,14,8);
-  for (const d of sides) {
-    m.group(.144*d,1.35,.263,d*.32,()=>{
-      m.ellipsoid(0,0,0,.158,.114,.074,ink,11,6);
-      m.ellipsoid(0,0,.026,.143,.096,.073,frame,10,6);
-      m.ellipsoid(0,.004,.047,.124,.081,.062,0x275284,11,5);
-      m.ellipsoid(-.033,.027,.106,.059,.017,.009,0xa8f5ff,7,4);
-    });
-    m.rod(d*.26,1.345,.199,d*.398,1.211,.024,.039,frame,7);
-  }
-}
+const scarlet=0xe12b3c,navy=0x21336a;
 export function localHead(m,s) {
   const {cap:hat,cloth,trim,id,extra}=s;
   const dark=shade(cloth,.68);
-  if(id==='story_messenger'){
-    m.group(0,1.375,0,.31,()=>{
-      m.ellipsoid(0,.054,-.026,.334,.171,.321,pearl,18,9);
-      m.frustum(0,.008,0,.351,.323,.083,0xefe2d6,17);
-      for(const d of sides)m.group(-.314,0,.036,0,()=>m.ellipsoid(-.09,.018,0,.112,.05,.058,pearl,10,5),1,0,d*.54);
-    },1,0,.201);
-    return;
-  }
-  salon(m,s);
+  if(id!=='story_messenger')salon(m,s);
   if(scarf(m,s))return;
-  if(id==='life_ah_huat'){
-    m.ellipsoid(0,1.357,-.059,.374,.197,.341,scarlet,17,8);
-    for(const d of sides)m.group(-.339,1.326,.11,0,()=>m.ellipsoid(-.116,.026,0,.153,.073,.076,scarlet,10,6),1,0,d*.464);
-    bead(m,-.357,1.318,.133,.076,0xbd1e22);
-    return;
-  }
-  if(localCap(m,s)){
-    // Eyewear, pins, facial hair and tools are fitted below.
-  }else if(hat==='halo'){
+  if(id==='life_ah_huat'||hat==='bowtie'||hat==='kerchief')return bandanna(m,s);
+  if(hat==='chef')toque(m);
+  else if(hat==='halo'){
     m.group(0,1.619,0,0,()=>loop(m,0,0,0,.256,.242,.034,gold),1,1.57);
     m.ellipsoid(0,1.04,-.152,.465,.458,.296,pearl,14,7);
     for(const d of sides) stroke(m,[[d*.228,1.421,.142],[d*.383,1.21,.134],[d*.48,.837,.058],[d*.55,.722,.113]],.047,gold);
@@ -61,18 +35,11 @@ export function localHead(m,s) {
       m.rod(.267,1.39,.29,.529,1.671,.193,.009,gold);
     }
   } else if(hat==='pilot'||hat==='diver')goggles(m,s);
-  else if(hat==='bowtie'||hat==='kerchief') {
-    const c=hat==='kerchief'?pearl:trim;
-    m.frustum(0,1.338,0,.382,.356,.086,c,16);
-    for (const d of sides) m.group(-.175,1.413,.269,0,()=>{
-      m.ellipsoid(.102*d,.05,0,.114,.065,.052,c,9,4);
-    },1,0,d*.427);
-    bead(m,-.175,1.424,.307,.065,c);
-  } else if(hat==='wrap') {
+  else if(hat==='wrap') {
     headwear(m,id,[dark,pearl,gold,'turban']);
   } else if(hat==='turban'&&id==='town_kranji_jit'){
     headwear(m,id,[0x192751,0x3556ad,0xff9f78,'turban']);
-  } else if (!['flower','curls','grey','bun','knots','comb','part','tuft'].includes(hat)) {
+  } else if (!localCap(m,s)&&!['flower','curls','grey','bun','knots','comb','part','tuft'].includes(hat)) {
     const crown=id==='rq_ah_peng'?scarlet:id==='town_changi_dev'?0x335097:hat==='tricorn'?navy:cloth;
     headwear(m,id,[dark,crown,trim,hat]);
     if(id==='rq_ah_peng'){
