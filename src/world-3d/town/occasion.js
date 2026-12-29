@@ -6,7 +6,7 @@ import {badge,bead,gold,gleam,ink,leather,pearl,sides,tau} from '../../preview-3
 import {finish,surface} from '../../preview-3d/surfaces.js';
 
 const mix=(a,b,t)=>a+(b-a)*t;
-function cutCloth(m,k,silk,lower,hem){
+export function cutCloth(m,k,silk,lower,hem){
   const jacket=k==='tang'||k==='coat'||k==='pocket';
   const bell=k==='stars'||k==='orchid'||k==='songket';
   const fan=k==='pleats'||k==='sari'||k==='scarf';
@@ -47,9 +47,9 @@ function cutCloth(m,k,silk,lower,hem){
       const [x,y,z]=point(u,v),f=1-(v?.183:.448)*w;
       return [x*f,y+(v?.006:.013)*w,z*f];
     },count,2,tint(v?silk:lower,.689),!v);
-    piping(m,u=>point(u,v),48,.012,tint(v?silk:hem,.65),6);
+    piping(m,u=>point(u,v),m.coarse?29:48,.012,tint(v?silk:hem,.65),6);
   }
-  piping(m,u=>point(u,.029),48,.011,k==='sari'?pearl:hem,5);
+  piping(m,u=>point(u,.029),m.coarse?29:48,.011,k==='sari'?pearl:hem,5);
   return garment;
 }
 

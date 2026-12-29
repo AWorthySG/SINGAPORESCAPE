@@ -25,15 +25,6 @@ export function keepsake(m,s){
       m.block(0,.173,.051,.073,.128,.152,ink,.022);
       m.rod(0,.209,.036,.075,.359,.037,.042,silver,7);
       return true;
-    case 'bicycle':{
-      loop(m,0,-.223,.034,.247,.247,.036,ink,18);
-      loop(m,0,-.223,.034,.21,.21,.013,silver,15);
-      for(let j=0;j<8;j++)m.rod(0,-.223,.034,Math.sin(j*.7854)*.217,-.223+Math.cos(j*.7854)*.217,.034,.009,steel,4);
-      m.rod(0,-.223,.065,.101,.128,.087,.034,gold);
-      m.rod(-.17,.128,.089,.269,.128,.089,.028,steel);
-      for(const d of sides)bead(m,.052+.219*d,.128,.089,.046,ink);
-      return true;
-    }
     case 'coral':
       for(const d of [-1,0,1]){
         const x=.117*d,y=d?.248:.341;

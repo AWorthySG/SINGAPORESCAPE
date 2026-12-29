@@ -147,3 +147,46 @@ export function scarf(m,s){
   },1,0,-.667);
   return true;
 }
+
+// The light keeper's veil clears the cheeks and opens over the cape.
+// Gold binding joins the two edges at the top, just below the halo.
+export function veil(m) {
+  const rows=[
+    // hem, width, depth, opening angle
+    [.692,.532,.483,.922],[.762,.483,.474,.973],[.916,.438,.433,.946],
+    [1.071,.417,.421,.953],[1.246,.391,.399,.904],[1.357,.333,.334,.731],
+    [1.423,.279,.296,.522],[1.477,.194,.239,.289],[1.496,.141,.171,.096],
+    [1.506,.114,.127,0],[1.52,.068,.084,0],[1.529,0,0,0]
+  ];
+  const edge=(u,v,b=0)=>{
+    const j=Math.min(10,Math.floor(v)),q=rows[j],r=rows[j+1];
+    const f=i=>q[i]+(v-j)*(r[i]-q[i]);
+    const a=f(3)+u*(tau-2*f(3)),x=Math.sin(a),z=Math.cos(a);
+    const lower=1-v/11,flare=(.021*Math.sin(a*13+.471*v)+.014*Math.cos(a*7-v*.716))*lower;
+    return [x*(f(1)+flare+b),f(0)+(.029*Math.cos(7*a)-.091*z)*lower**3,
+      z*(f(2)+flare+b)-.039+.081*Math.max(z,0)*lower];
+  };
+  sheet(m,(u,v)=>edge(u,v*11),m.coarse?23:49,11,
+    (u,v)=>tint(pearl,.933+.065*Math.cos(tau*10*u+v*5)));
+  for(const d of [0,1]){
+    const trim=(u,v)=>edge(d?1-.022*u:.022*u,v*9.045,.006);
+    sheet(m,trim,4,16,(u,v)=>tint(gold,.714+.418*u),d>0);
+    piping(m,t=>trim(0,t),18,.014,brass);
+    piping(m,t=>trim(1,t),18,.008,gold);
+    if(!m.coarse)piping(m,t=>trim(.488,t),21,.009,0xffe8a5);
+  }
+  piping(m,u=>edge(u,0),42,.013,brass);
+  piping(m,u=>edge(u,.344,.003),42,.009,gold);
+  m.group(0,1.684,0,0,()=>{
+    const ring=(t,r,h=0)=>[r*Math.sin(tau*t),h,r*Math.cos(tau*t)];
+    for(const d of sides){
+      piping(m,t=>ring(t,.271,d*.016),27,.012,gold);
+    }
+    piping(m,t=>ring(t,.266),27,.017,0xe78b12);
+    piping(m,t=>ring(t,.284,.007),27,.006,0xfff3b7,5);
+    for(let j=0;j<12;j++){
+      const a=(j+.5)/12;
+      bead(m,...ring(a,.279,.005),j%3?.012:.019,pearl);
+    }
+  },1,-.128,-.041);
+}

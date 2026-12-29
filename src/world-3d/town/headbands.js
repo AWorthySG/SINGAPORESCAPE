@@ -89,6 +89,7 @@ export function goggles(m,s) {
   sheet(m,belt,m.coarse?16:31,3,dive?navy:leather);
   for(const k of [.075,.926])piping(m,t=>belt(t,k),27,.007,ink);
   surface(m,finish.metal,()=>{
+    const n=m.coarse?12:20;
     for(const d of sides){
       const x=dive?.145:.164;
       m.group(x*d,dive?1.363:1.386,dive?.253:.289,d*.37,()=>{
@@ -97,14 +98,14 @@ export function goggles(m,s) {
           const a=tau*u;
           return [rx*Math.sin(a)*(1-.135*v),ry*Math.cos(a)*(1-.135*v),-.035+.117*v];
         };
-        sheet(m,point,20,4,(_,v)=>v<.363?ink:frame,true);
-        for(const k of [.227,.838,1])piping(m,t=>point(t,k),21,k===1?.018:.013,k===.838?ink:frame);
+        sheet(m,point,n,m.coarse?2:4,(_,v)=>v<.363?ink:frame,true);
+        for(const k of m.coarse?[1]:[.227,.838,1])piping(m,t=>point(t,k),n,k===1?.018:.013,k===.838?ink:frame);
         surface(m,finish.crystal,()=>{
           const lens=(u,v)=>{
             const [x,y]=point(u,1);
             return [x*(1-v),y*(1-v),.078+.043*(2-v)*v];
           };
-          sheet(m,lens,20,6,(u,v)=>{
+          sheet(m,lens,n,m.coarse?3:6,(u,v)=>{
             const f=Math.cos(tau*u)*(1-v);
             return f>.51?0x2e4366:f>.133?0x4f81ad:f>-.522?0x143362:0x4481a5;
           },true);

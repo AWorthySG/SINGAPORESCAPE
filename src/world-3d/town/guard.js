@@ -91,7 +91,7 @@ export function guardWeapon(m,kind) {
   });
 }
 
-function rope(m) {
+export function rope(m) {
   surface(m,finish.cane,()=>{
     if(m.coarse){
       const coil=[];
