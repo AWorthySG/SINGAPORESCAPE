@@ -102,11 +102,31 @@ export function atlasDestination(place, world) {
   return destination;
 }
 
+// Work in screen pixels so a cluster naturally breaks up on zoom. Anchors
+// arrive in priority order, with the selection first. Avoid transitive
+// grouping that could turn a whole rail line into one oversized menu.
+export function groupAtlasPins(order, frame, spacing) {
+  const points = [];
+  for (const point of order) {
+    const sx = frame.left + point.x * frame.scale, sy = frame.top + point.y * frame.scale;
+    if (sx < 8 || sy < 8 || sx > frame.width - 8 || sy > frame.height - 8) continue;
+    let closest, distance = spacing * spacing;
+    for (const anchor of points) {
+      const d = (anchor.sx - sx) ** 2 + (anchor.sy - sy) ** 2;
+      if (d < distance) { closest = anchor; distance = d; }
+    }
+    if (closest) closest.members.push(point.p);
+    else points.push({ ...point, sx, sy, members: [point.p] });
+  }
+  return points;
+}
+
 export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onTravel, onSelect, travelWarning, resolveDestination, still, makeFavourite }) {
   const atlas = document.createElement('div');
   atlas.className = 'atlas';
   atlas.innerHTML = `
     <div class="atlas-stage">
+      <div class="atlas-chart">
       <div class="atlas-map map-viewport" tabindex="0" role="region" aria-label="Geographic map of Singapore. Use arrow keys to pan, plus or minus to zoom.">
         <div class="atlas-paint">
           <img src="assets/maps/singapore-atlas.webp" alt="" width="1200" height="800" draggable="false" />
@@ -116,11 +136,21 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
         </div>
         <span class="map-north" aria-hidden="true">N</span>
       </div>
+      <section class="atlas-nearby" aria-label="Nearby destinations" hidden>
+        <header><b>Choose a destination</b><button type="button" aria-label="Close nearby destinations">×</button></header>
+        <div class="atlas-choices"></div>
+      </section>
+      </div>
       <label class="atlas-layer" hidden>MRT lines <select aria-label="Show MRT lines on the atlas"></select></label>
       <p class="atlas-rail-hint" hidden>Zoom in for more stops or pick one under Destination.</p>
     </div>
     <div class="atlas-destination">
-      <label>Destination <select></select></label>
+      <label>Destination
+        <span class="atlas-choice">
+          <span aria-hidden="true"><strong></strong><small></small></span>
+          <select aria-label="Destination"></select>
+        </span>
+      </label>
       <div class="atlas-codes" hidden></div>
       <div class="wm-route-actions">
         <button class="wm-go atlas-go" type="button">Travel here</button>
@@ -145,6 +175,9 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
   const map = atlas.querySelector('.atlas-map');
   const paint = atlas.querySelector('.atlas-paint');
   const select = atlas.querySelector('.atlas-destination select');
+  const name = atlas.querySelector('.atlas-choice strong'), level = atlas.querySelector('.atlas-choice small');
+  const nearby = atlas.querySelector('.atlas-nearby'), choices = nearby.querySelector('.atlas-choices');
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)');
   const codes = atlas.querySelector('.atlas-codes');
   const layer = atlas.querySelector('.atlas-layer select');
   const hint = atlas.querySelector('.atlas-rail-hint');
@@ -171,6 +204,44 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
     || (landmark.label !== currentZone && rail.find(p => p.label === currentZone)) || landmark;
   let destination, view, byImportance;
   const refreshFavourite = () => favourite.replaceChildren(...(destination && makeFavourite ? [makeFavourite(destination)] : []));
+  let opener = null;
+  function closeNearby(returnFocus = false) {
+    if (!opener) return;
+    nearby.hidden = true;
+    opener.setAttribute('aria-expanded', 'false');
+    if (returnFocus) opener.focus({ preventScroll: true });
+    choices.replaceChildren();
+    opener = null;
+  }
+  nearby.querySelector('button').addEventListener('click', () => closeNearby(true));
+  nearby.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeNearby(true);
+  });
+  function pickPin(pin, p) {
+    const members = pins.get(p.id)?.members;
+    if (!members || members.length === 1) return choose(p);
+    if (opener === pin) return closeNearby(true);
+    closeNearby();
+    opener = pin;
+    opener.setAttribute('aria-expanded', 'true');
+    for (const next of members) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.textContent = placeLabel(next);
+      row.setAttribute('aria-pressed', String(next === place));
+      row.addEventListener('click', () => {
+        choose(next);
+        pins.get(next.id)?.pin.focus({ preventScroll: true });
+      });
+      choices.append(row);
+    }
+    nearby.hidden = false;
+    choices.scrollTop = 0;
+    choices.firstElementChild.focus({ preventScroll: true });
+  }
   function addPin(p) {
     const pin = document.createElement('button');
     pin.type = 'button';
@@ -194,16 +265,19 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
       label.appendChild(levels);
     }
     pin.appendChild(label);
-    pin.addEventListener('click', () => choose(p));
+    pin.addEventListener('click', () => pickPin(pin, p));
     map.appendChild(pin);
     pins.set(p.id, { p, pin, label, x: left * ATLAS_WIDTH / 100, y: top * ATLAS_HEIGHT / 100 });
   }
   function choose(next, fitLine = false) {
+    closeNearby();
     pins.get(place.id)?.pin.setAttribute('aria-pressed', 'false');
     place = next;
     if (!place.rail) landmark = place;
     pins.get(place.id)?.pin.setAttribute('aria-pressed', 'true');
     select.value = place.id;
+    name.textContent = place.label;
+    level.textContent = !place.rail && bands.get(place.zone) ? 'Lv ' + bands.get(place.zone).label : '';
     destination = resolveDestination(place);
     onSelect?.(destination);
     refreshFavourite();
@@ -221,11 +295,9 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
     const route = accessOf(place) === 'ferry' ? (origin ? `In-game ferry from ${origin}` : 'In-game ferry crossing')
       : accessOf(place) === 'mrt' ? 'In-game MRT and walking' : 'Walking route';
     const setting = place.kind === 'fictional' ? 'Fantasy district' : place.realLabel ? `Inspired by ${place.realLabel}` : '';
-    const band = bands.get(place.zone);
-    const levels = band && (!caution || game.world.zoneAt(destination.x, destination.y)?.wilderness) && `Monsters Lv ${band.label}`;
     const accessNote = place.rail ? [place.rail.preview && (place.rail.workingName ? 'Future stop · Working name' : 'Future stop · Open in game'), place.rail.blurb]
       : place.workshops ? ['Bank and shops', place.workshops] : [setting, route];
-    access.textContent = [levels, ...accessNote].filter(Boolean).join(' · ');
+    access.textContent = accessNote.filter(Boolean).join(' · ');
     const detail = ATLAS_INSETS[place.id];
     inset.hidden = !detail;
     if (detail) {
@@ -306,14 +378,27 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
       const chosen = pins.get(place.id);
       const order = chosen ? [chosen, ...byImportance.filter((p) => p !== chosen)] : byImportance;
       const used = [{ left: 0, top: 0, right: 36, bottom: 40 }];
-      // Keep the selected stop and interchanges first. Further stops appear
-      // as they separate on zoom. The picker always includes the whole line.
-      const points = [];
-      for (const p of order) {
-        const sx = f.left + p.x * f.scale, sy = f.top + p.y * f.scale;
-        const show = pinInView(f, p) && (!p.p.rail || !points.some(q => (sx - q.sx) ** 2 + (sy - q.sy) ** 2 < 23 ** 2));
-        if (p.pin.hidden === show) p.pin.hidden = !show;
-        if (show) points.push({ ...p, sx, sy });
+      const points = groupAtlasPins(order, f, coarse.matches ? 44 : 32);
+      const visible = new Set(points.map(p => p.pin));
+      for (const { pin } of order) if (pin.hidden === visible.has(pin)) pin.hidden = !pin.hidden;
+      if (opener && opener.hidden) closeNearby();
+      for (const { pin, p, members } of points) {
+        const record = pins.get(p.id);
+        const count = members.length;
+        if (opener === pin && record.members?.some((m, i) => m !== members[i])) closeNearby();
+        if (record.members?.length !== count) {
+          if (opener === pin) closeNearby();
+          if (count > 1) {
+            pin.dataset.count = String(count);
+            pin.setAttribute('aria-label', `${count} places near ${p.label}. Choose a destination`);
+            pin.setAttribute('aria-expanded', 'false');
+          } else {
+            delete pin.dataset.count;
+            pin.setAttribute('aria-label', placeLabel(p));
+            pin.removeAttribute('aria-expanded');
+          }
+        }
+        record.members = members;
       }
       // Read label sizes before positioning the pins in this frame.
       for (const p of points) {
@@ -321,16 +406,20 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
         p.h = p.label.offsetHeight;
       }
       // A neighbouring pin is just as distracting as a neighbouring label.
-      for (const { sx, sy } of points) used.push({ left: sx - 6, top: sy - 6, right: sx + 6, bottom: sy + 6 });
+      for (const { sx, sy, members } of points) {
+        const r = members.length > 1 ? 14 : 9;
+        used.push({ left: sx - r, top: sy - r, right: sx + r, bottom: sy + r });
+      }
       paint.style.transform = `translate3d(${f.left}px, ${f.top}px, 0) scale(${f.scale})`;
       if (layer.value) railMap.style.strokeWidth = String(2.5 / f.scale);
       const limit = Math.max(3, Math.floor((f.width * f.height) / 15000));
       let named = 0;
       for (const p of points) {
         const { sx, sy, w, h } = p;
-        const box = (!p.p.rail || named < limit) && placeMapLabel(used, f, sx, sy, w, h, 11, p.p.side);
+        const gap = p.members.length > 1 ? 18 : 13;
+        const box = named < limit && placeMapLabel(used, f, sx, sy, w, h, gap, p.p.side);
         if (box) named++;
-        const position = box || placeMapLabel([], f, sx, sy, w, h, 11, p.p.side);
+        const position = box || placeMapLabel([], f, sx, sy, w, h, gap, p.p.side);
         if (!box && position && p.p.id === place.id) used.push(position);
         p.pin.style.left = `${sx}px`;
         p.pin.style.top = `${sy}px`;

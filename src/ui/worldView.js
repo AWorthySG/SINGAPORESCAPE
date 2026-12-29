@@ -104,8 +104,9 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     // The photo-on stylesheet temporarily hides the whole HUD. Keeping a
     // second hidden flag here could strand the control after a retake.
     launcher.disabled=loading;
-    launcher.textContent=loading?'…':renderer.three?'↻':'3D';
-    launcher.title=renderer.three?'Camera controls · Drag to orbit':'Play in 3D';
+    launcher.textContent=loading?'…':'3D';
+    launcher.setAttribute('data-current-view',loading?'…':spatial?'3D':'2.5D');
+    launcher.title=loading?'Preparing the 3D world…':spatial?'3D camera options or switch to 2.5D':'Using 2.5D · Switch to 3D';
     launcher.setAttribute('aria-label',launcher.title);
     launcher.setAttribute('aria-expanded',String(!menu.hidden));
     ui.refreshIslandCamera?.(!!renderer.three, loading);
@@ -182,7 +183,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
       ui.phoneDock?.gear?.();
       if (rememberChoice) prefer(true);
       game.msg(matchMedia('(pointer:coarse)').matches
-        ?'3D · Drag open ground to turn, pinch to zoom. Use ↻ for camera options.'
+        ?'3D · Drag open ground to turn, pinch to zoom. Tap 3D for camera options.'
         :'3D · Drag open ground or the middle mouse button to turn. Scroll to zoom.','system');
       changed();
     } catch (error) { if (wanted) renderer.leave3D(error); }

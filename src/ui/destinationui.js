@@ -50,6 +50,7 @@ export function clearMapTravelPreview(status) {
   if (preview) {
     preview.game.bus?.emit('warm-route', null);
     preview.panel.remove();
+    if (preview.trigger) preview.trigger.hidden = false;
     preview.status.hidden = true;
     openPreviews.delete(windowBody);
   }
@@ -117,7 +118,8 @@ export function showMapTravelPreview(status, game, target, confirm, trigger) {
     actions.append(cancel);
     panel.append(actions);
     status.before(panel);
-    openPreviews.set(routeWindow(status), { panel, status, game });
+    if (trigger) trigger.hidden = true;
+    openPreviews.set(routeWindow(status), { panel, status, game, trigger });
     game.bus?.emit('warm-route', { x: target.x, y: target.y, legs: routes[0].legs });
     panel.focus();
   }));

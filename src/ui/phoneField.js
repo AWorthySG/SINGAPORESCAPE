@@ -137,7 +137,7 @@ export function installPhoneField(ui) {
       setText(clock, ui._dnWhen || '');
       take('minimap-dock');
       const block = create(content, 'div', 'phone-map-tools', '');
-      for (const name of ['minimap-zoom', 'view-3d', 'sgphone-button', 'island-toggle', 'photo-btn', 'home-btn', 'minimap-collapse']) {
+      for (const name of ['minimap-zoom', 'minimap-collapse', 'view-3d', 'sgphone-button', 'island-toggle', 'photo-btn', 'home-btn']) {
         take(name, block);
       }
       take('view-actions');

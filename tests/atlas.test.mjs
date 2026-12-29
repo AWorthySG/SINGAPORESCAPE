@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ATLAS_INSETS, ATLAS_PLACES, atlasDestination, atlasPoint, atlasRailPlaces } from '../src/ui/atlas.js';
+import { ATLAS_INSETS, ATLAS_PLACES, atlasDestination, atlasPoint, atlasRailPlaces, groupAtlasPins } from '../src/ui/atlas.js';
 import { MRT_NETWORK } from '../src/data/mrtNetwork.js';
 import { GEOGRAPHIC_PLACES, GEOGRAPHIC_PLACE_BY_ID } from '../src/data/geography.js';
 import { trainingBand } from '../src/data/trainingBands.js';
@@ -187,4 +187,17 @@ test('the map displays route feedback before searching and cancels a closed map 
   frames.shift()();
   frames.shift()();
   assert.equal(attempts, 2);
+});
+
+test('atlas clusters keep the selected point and split with zoom without hiding a chain of stops', () => {
+  const order = [20, 48, 78, 202].map(x => ({ x, y: 30, p: { label: 'Stop ' + x } }));
+  const frame = { width: 200, height: 100, left: 0, top: 0, scale: 1 };
+  const small = groupAtlasPins(order, frame, 44);
+  assert.equal(small.length, 2);
+  assert.equal(small[0].p, order[0].p);
+  assert.deepEqual(small[0].members, [order[0].p, order[1].p]);
+  assert.deepEqual(small[1].members, [order[2].p]);
+  const large = groupAtlasPins(order, { ...frame, scale: 2 }, 44);
+  assert.deepEqual(large.map(point => point.members.length), [1, 1, 1]);
+  assert.equal(large[2].sx, 156);
 });

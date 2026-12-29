@@ -1051,7 +1051,7 @@
   }
   #game-root.phone-compact #phone-pocket #phone-map-tools {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0,1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(58px, 30%), 1fr));
     gap: 6px;
   }
   #game-root.phone-compact #phone-pocket #phone-map-tools > button:not(.hidden,[hidden]) {
@@ -1085,13 +1085,32 @@
     white-space: normal;
     text-align: center;
   }
-  #phone-map-tools #view-3d::after { content: "View"; }
+  #game-root.phone-compact #phone-pocket #phone-map-tools > #view-3d[data-current-view]:not(.hidden,[hidden]) { font-size: 0; }
+  #game-root.phone-compact #phone-pocket #phone-map-tools > #view-3d[data-current-view]::before {
+    position: static;
+    content: attr(data-current-view);
+    font: 950 17px/1.15 var(--font);
+  }
+  #phone-map-tools #view-3d::after { content: "Use 3D"; }
+  #phone-map-tools #view-3d[data-current-view="3D"]::after { content: "Options"; }
+  #phone-map-tools #view-3d:disabled::after { content: "Loading"; }
+  #game-root.phone-compact #phone-pocket #phone-map-tools #minimap-collapse :is(img, svg, .aworthy-icon) {
+    width: 22px;
+    height: 22px;
+    max-height: 22px;
+    object-fit: contain;
+  }
+  #game-root.phone-compact #phone-pocket #phone-map-tools #minimap-collapse:not(.hidden,[hidden]) {
+    background-color: #184247;
+    background-size: 22px 22px;
+    background-position: 50% 8px;
+  }
   #phone-map-tools #minimap-zoom::after { content: "Minimap"; }
   #phone-map-tools #sgphone-button::after { content: "Phone"; }
   #phone-map-tools #island-toggle::after { content: "Players"; }
   #phone-map-tools #photo-btn::after { content: "Photo"; }
-  #phone-map-tools #minimap-collapse::after { content: "Fold map"; }
-  #phone-map-tools #minimap-collapse[aria-expanded="false"]::after { content: "Show map"; }
+  #phone-map-tools #minimap-collapse::after { content: "Fold"; }
+  #phone-map-tools #minimap-collapse[aria-expanded="false"]::after { content: "Show"; }
   #game-root.phone-compact #phone-pocket #view-actions:not([hidden]) { display: grid; }
   #game-root.phone-compact #phone-pocket #view-actions #view-orbit { touch-action: none; }
   #game-root.phone-compact #phone-pocket #minimap-dock #xp-hud { display: none; }

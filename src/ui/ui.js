@@ -7958,7 +7958,12 @@ export class UI {
       for (const [id, name] of [['atlas', 'Singapore atlas'], ['terrain', 'Playable terrain']]) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = name;
+        const full = document.createElement('span'), short = document.createElement('span');
+        full.textContent = name;
+        short.textContent = id === 'atlas' ? 'Atlas' : 'Terrain';
+        short.className = 'wm-short';
+        b.setAttribute('aria-label', name);
+        b.append(full, short);
         b.dataset.mapView = id;
         b.setAttribute('aria-pressed', String(id === mode));
         b.addEventListener('click', () => {
