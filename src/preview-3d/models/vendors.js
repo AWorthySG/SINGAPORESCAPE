@@ -80,8 +80,21 @@ function clippers(m,p,k,r){
   for(const d of sides)m.group(0,.088,0,0,()=>{
     loop(m,0,-.097,.025*d,.054,.067,.014,p.shadow,11);
     m.rod(0,-.043,.024*d,0,.056,.021*d,.024,p.c,7);
-    m.sweep([[0,.019,.021*d,.023,p.c],[.011*d,.112,.021*d,.031],[.022*d,.298,.021*d,.014],[.014*d,.405,.021*d,0]],6);
-    m.tri([-.017*d,.061,.05*d],[-.008*d,.263,.041*d],[.014*d,.405,.021*d],p.shine);
+    // Two offset blades pass each other at the brass pivot. The tint
+    // belongs to the grips, with a bevel on both faces of each blade.
+    surface(m,finish.metal,()=>{
+      const z=.012*d;
+      m.lathe([[.003,.019,.011,steel,z],[.029,.029,.013,silver,z,0,.002*d],
+        [.093,.031,.012,silver,z,0,.006*d],[.246,.024,.009,silver,z,0,.013*d],
+        [.342,.014,.006,steel,z,0,.018*d],[.405,0,0,pearl,z,0,.024*d]],6,true,true);
+      for(const side of sides){
+        const heel=[-.023*d,.051,z],tip=[.024*d,.405,z];
+        const a=[-.002*d,.053,z+.013*side],b=[.012*d,.246,z+.01*side];
+        const edge=[-.011*d,.246,z];
+        m.quad(heel,a,b,edge,pearl);
+        m.tri(edge,b,tip,p.shine);
+      }
+    });
     if(d===-1)m.curve([[0,-.151,-.026,.012,p.edge],[-.03,-.185,-.026,.01],[-.076,-.186,-.028,.007]],5);
   },1,0,d*(.421+.116*r-.413*k));
   bead(m,0,.088,.021,.036,p.edge);
