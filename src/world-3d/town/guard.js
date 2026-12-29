@@ -93,6 +93,14 @@ export function guardWeapon(m,kind) {
 
 function rope(m) {
   surface(m,finish.cane,()=>{
+    if(m.coarse){
+      const coil=[];
+      for(let j=0;j<=13;j++)coil.push([.15*Math.sin(j*tau/13),
+        .176*Math.cos(j*tau/13)-.146,0,.037,0xcd8541]);
+      m.sweep(coil,6);
+      m.rod(0,.026,-.057,0,.026,.056,.023,leather,5);
+      return;
+    }
     for(let j=0;j<3;j++){
       const ring=[];
       for(let i=0;i<=19;i++)ring.push([(.144+.004*j)*Math.sin(tau*i/19),.176*Math.cos(tau*i/19)-.146,
@@ -175,7 +183,7 @@ export function defend(m,s,arm,p,pose) {
   }else if(kind==='hook'){
     const left=[.474+.057*hit,.617+.11*pull+.083*follow-.053*step,.287-.101*hit];
     arm(1,left);
-    m.group(...left,.398,()=>rigid(m,'sentry/coil',rope),1,.097*step-.17*hit,.122*step);
+    m.group(...left,.398,()=>rigid(m,'sentry/coil',rope,m.coarse),1,.097*step-.17*hit,.122*step);
   }else if(kind==='fists'){
     arm(1,[.366-.078*hit,brace+.09*hit,.319+.156*hit]);
   }else{

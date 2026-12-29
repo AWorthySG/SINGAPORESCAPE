@@ -4,6 +4,7 @@ import {badge,bead,brass,gold,gleam,ink,leather,pearl,steel,sides,tau} from '../
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
 import {shade} from '../creatures/shapes.js';
+import {portShirt} from './workShirts.js';
 import {badgePin,colours} from './headpieces.js';
 
 const blue=0x3263b1,indigo=0x233653,red=0xcb303d;
@@ -127,13 +128,18 @@ function apron(m,s,palette){
 function satchel(m,d,h,c,kit){
   m.group(...polar(1.296*d,h,.018),1.29*d,()=>{
     surface(m,finish.leather,()=>{
+      if(m.coarse){
+        m.box(0,0,.061,.197,.162,.103,leather);
+        m.box(0,.041,.106,.201,.073,.021,c);
+        return;
+      }
       m.block(0,0,.052,.198,.176,.105,0x532c2b,.023);
       m.block(0,-.01,.073,.192,.146,.089,leather,.021);
       m.block(0,.036,.116,.205,.083,.027,c,.017);
       m.block(0,-.012,.123,.052,.076,.021,0x533028,.017);
       bead(m,0,-.023,.139,.014,gold);
     });
-    if(kit)for(const i of [-1,0,1])m.group(i*.052,.087,.05,0,()=>{
+    if(kit&&!m.coarse)for(const i of [-1,0,1])m.group(i*.052,.087,.05,0,()=>{
       m.frustum(0,.046,0,.013,.014,.133,i?brass:red,6);
       m.frustum(0,.117,0,.02,.016,.071,i?gold:steel,6);
     },1,0,-.16*i);
@@ -150,10 +156,12 @@ function armour(m,s){
   const [,jewel,bright]=colours(s);
   const plated=shade(cloth,.793);
   const line=field?0xd1904e:gold;
-  for(let i=0;i<14;i++){
-    const a=i*tau/14;
+  const lames=m.coarse?10:14;
+  for(let i=0;i<lames;i++){
+    const a=i*tau/lames;
     m.group(...polar(a,.312,.014),a,()=>{
       const left=blade&&i%2===0;
+      if(m.coarse)return m.lathe([[-.078,.113,.021,line],[-.044,.127,.026,plated],[.072,.115,.024,left?trim:cloth]],7,true);
       m.lathe([[-.08,.071,.02,ink],[-.067,.091,.028,line],[-.047,.092,.028,plated],
         [.039,.086,.033,left?trim:cloth],[.073,.086,.028,plated]],10,true);
       if(!m.coarse)bead(m,0,-.028,.029,.013,line);
@@ -165,9 +173,9 @@ function armour(m,s){
   m.group(0,.423,.391,0,()=>badgePin(m,s,.079));
   satchel(m,blade?-1:1,.394,shade(trim,.63),false);
   for(const d of sides){
-    m.group(.31*d,.696,.01,0,()=>surface(m,field?finish.leather:finish.metal,()=>{
-      m.lathe([[-.06,.149,.166,plated],[-.042,.166,.172,line],[-.028,.169,.173,trim],
-        [.026,.156,.153,trim],[.061,.122,.119,shade(trim,1.146)],[.084,.068,.073,trim],[.093,0,0]],16,true);
+    m.group(.343*d,.718,.01,0,()=>surface(m,field?finish.leather:finish.metal,()=>{
+      m.lathe([[-.06,.149,.166,plated],[-.042,.178,.18,line],[-.028,.182,.183,trim],
+        [.026,.173,.165,trim],[.061,.122,.119,shade(trim,1.146)],[.084,.068,.073,trim],[.093,0,0]],m.coarse?9:16,true);
       if(!m.coarse)bead(m,0,-.018,.169,.017,bright);
     }),1,0,-d*.268);
   }
@@ -188,6 +196,11 @@ export function portDress(m,s) {
   const village=id.startsWith('village_'),watch=id.startsWith('watch_');
   const trade=k==='ingot'||k==='parcel'||k==='beam';
   if(watch)return armour(m,s);
+  portShirt(m,s,polar);
+  if(k==='buns'||k==='mee'){
+    skirt(m,.123,.369,c,-.004,k==='buns'?0xffdad5:trim);
+    if(!m.coarse)blossoms(m,0xf9c3c2,pearl,.138,.252,17);
+  }
   if(aprons[id])apron(m,s,aprons[id]);
   if(village||trade||k==='cable'){
     const smith=k==='ingot'||id.endsWith('_mechanic'),tools=k==='cable'||k==='beam'||smith;

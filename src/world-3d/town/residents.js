@@ -9,6 +9,9 @@ import { fit,finishing,foldedTowel } from './counter.js';
 import {meetingDress} from './meeting.js';
 import { trimmings } from './silkwork.js';
 import { localHead, villageDress } from './costume.js';
+import {bearing} from './bearing.js';
+import {portSleeve} from './workShirts.js';
+import {shoes} from './footwear.js';
 import { portDress } from './portDress.js';
 import { fieldTrips } from './fieldTrips.js';
 import { scout } from './lanternScout.js';
@@ -146,6 +149,10 @@ function body(m,s,p) {
     m.sweep([[.137*d,.39,-.015,.119,ink],[.145*d,.318,.021+.24*z,.108,ink],
       [.153*d,.241+k*.72,bend+z*.57,.093,guard?ink:0x40354b],
       [x,.193+k,z+.029,.086,ink],[x,.091+k,z-.026,.073]],m.coarse?7:12,true);
+    if(s.skin){
+      m.group(x,.087+k,z,d*.119,()=>shoes(m,s),1,-.258*lift*step*d);
+      continue;
+    }
     const foot=guard?ink:fat&&!ranger?0xffd699:leather;
     m.group(x,.087+k,z,d*.119,()=>surface(m,fat&&!ranger?finish.skin:finish.leather,()=>{
       m.lathe([[-.085,.079,.112,ink,.036],[-.07,.111,.159,ink,.048],
@@ -154,15 +161,6 @@ function body(m,s,p) {
         [.099,.096,.094,guard?trim:0xb87740,-.024],[.115,.103,.102,ink,-.024],
         [.129,.093,.093]],15,true);
       if(ranger)m.block(0,.051,.098,.093,.041,.028,0xc58346,.011);
-      if(s.skin&&!m.coarse){
-        const lace=guard?0x6a5864:0xdf9860;
-        for(const d of sides)m.sweep([[.073*d,-.021,.171,.006,0x582a2a],
-          [.066*d,.019,.151,.009],[.057*d,.043,.123,.009],[.061*d,.081,.044,.006]],5);
-        for(let j=0;j<3;j++){
-          const y=.023+j*.015,z=.173-.028*j;
-          m.sweep([[-.066,y-.009,z-.029,.006,lace],[0,y,z,.008],[.066,y-.009,z-.029,.006]],5);
-        }
-      }
     }),1,-.258*lift*step*d);
 
   }
@@ -203,12 +201,17 @@ function body(m,s,p) {
       drape(b,0,!s.skin?'hero':guard?'plate':s.extra==='apron'||s.extra==='brocade'?'gown':'tunic');
       if(!s.skin)fitJacket(b);
     },m.coarse);
-    const arm=(d,hand,open=hand===greeting)=>{
+    const arm=(d,hand,open=hand===greeting,support=false)=>{
       const shoulder=d*(fat?.343:.319);
       const elbow=bendElbow([shoulder,.681,.032],hand,d);
       if(cloak&&hand[1]<.782&&!guard){
         if(Math.hypot(hand[0],hand[2])>.374)m.rod(shoulder,.691,.091,...hand,.065,skin,8);
-        workingHand(m,d,hand,elbow,skin,open,s.skin?undefined:mitten);
+        workingHand(m,d,hand,elbow,skin,open,mitten);
+        return;
+      }
+      if(s.skin){
+        portSleeve(m,s,guard,[shoulder,.681,.032],elbow,hand);
+        if(!support)workingHand(m,d,hand,elbow,s.skin,open);
         return;
       }
       const upper=(t,r,c)=>[shoulder+(elbow[0]-shoulder)*t,.681+(elbow[1]-.681)*t,
@@ -217,18 +220,19 @@ function body(m,s,p) {
         upper(.32,.117,cloth),upper(.53,.106,cloth),upper(.69,.112,guard?trim:shade(cloth,1.09)),
         upper(.785,.108,cloth),upper(.861,.094,cloth),[...elbow,.084,cloth]],m.coarse?7:12);
       m.ellipsoid(...elbow,.092,.092,.095,cloth,10,6);
-      const sleeve=s.extra==='apron'||s.extra==='bow'||s.id==='hawker'?s.skin||skin:trim;
+      const sleeve=s.extra==='apron'||s.extra==='bow'||s.id==='hawker'?skin:trim;
       const fore=guard?leather:sleeve;
       const cuff=(t,r,c)=>[...hand.map((v,i)=>t*v+(1-t)*elbow[i]),r,c];
       m.sweep([[...elbow,.083,fore],cuff(.25,.09,fore),cuff(.52,.075,fore),
         cuff(.59,.082,guard?gold:shade(sleeve,1.127)),cuff(.675,.082,fore),
         cuff(.79,.067,fore),[...hand,.063]],m.coarse?7:11);
-      workingHand(m,d,hand,elbow,s.skin||skin,open,s.skin?undefined:mitten);
+      workingHand(m,d,hand,elbow,skin,open,mitten);
     };
     if (guard) defend(m,s,arm,p,pose);
     else if((s.skin||s.trade==='tarik'||s.trade==='palette')&&portWork(m,s,p,arm,greeting))return;
     else if(!s.skin&&!greeting&&craftPose(m,s,arm,p))return;
-    else if (carries(s.trade)) {
+    else if(s.skin&&load)bearing(m,s,p,greeting,arm);
+    else if(load) {
       const y=(s.trade==='chest'?.446:s.trade==='reeds'?.406:.547)+.009*Math.cos(t*2.6),z=fat?.562:.527;
       const side=sideLoad.has(s.id)&&!greeting;
       const second=carriesExtra(s.id)&&!greeting;
@@ -241,7 +245,7 @@ function body(m,s,p) {
       arm(-1,left);
       const hold=s.id==='life_faridah'?[center,top+.268,z]:[side?.421:second?.195:.242,top-(second?.096:.046),z-.025];
       arm(1,greeting||hold);
-      m.group(center,top,z,0,()=>rigid(m,'load/'+s.id,g=>cargo(g,s)),side||second?.994:1.116,0,calling?-.194:0);
+      m.group(center,top,z,0,()=>rigid(m,'load/'+s.id,g=>cargo(g,s),m.coarse),side||second?.994:1.116,0,calling?-.194:0);
     } else {
       const salute=s.trade==='salute',perch=s.trade==='bird';
       const staff=['staff','sword','key','whistle','bell','paddle','broom','stick','rod','pump','wrench','trowel','ladle','hammer','jade','telescope','lantern','lamp','spray','spatula','bird','lens','seedling','violin','bow','castnet','cable','bicycle','coral','stool'].includes(s.trade);

@@ -96,7 +96,7 @@ function whiskers(m,p) {
     const edge=k==='pencil'||k==='goatee'?.123:k==='salt'?.153:.16;
     const curl=k==='walrus'?-.042:grey?.019:-.003;
     const moustache=(t,v,r=0)=>{
-      const s=Math.sin(t*pi),x=edge*d*t;
+      const s=Math.max(0,Math.sin(t*pi)),x=edge*d*t;
       const y=.989+.012*s+curl*t**3+v*thick*(.23+.83*s**.57);
       const z=at(x,y)+.008+.009*s+thick*(1-v*v)*s;
       return [x,y,z+r];
@@ -106,7 +106,8 @@ function whiskers(m,p) {
     if(!m.coarse)for(let i=0;i<6;i++){
       const c=k==='salt'||grey?i%3?shade(base,.9):0xe3d7cc:shade(base,1.33);
       const start=.022+i*.071;
-      piping(m,t=>moustache(start+(.847-.042*i)*t,.866-(1.472-i*.21)*t,.0036),9,
+      const end=.878+.021*i;
+      piping(m,t=>moustache(start+(end-start)*t,.866-(1.472-i*.21)*t,.0036),9,
         t=>.0005+.00296*Math.sin(pi*t),c,4);
     }
   }

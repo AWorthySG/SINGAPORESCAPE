@@ -11,7 +11,7 @@ function end(m,d,c,border,wide) {
     const y=1.015-v*(wide?.582:.482)-.062*r*v;
     return [x,y,z];
   };
-  sheet(m,flap,8,11,(u,v)=>v>.883||u===0?border:shade(c,.919+.128*Math.sin(u*tau)),d>0);
+  sheet(m,flap,m.coarse?5:8,m.coarse?6:11,(u,v)=>v>.883||u===0?border:shade(c,.919+.128*Math.sin(u*tau)),d>0);
   piping(m,t=>flap(.94,t),9,.008,border,5);
   piping(m,t=>flap(t,.923),8,.007,c,5);
 }
@@ -36,9 +36,9 @@ export function headscarf(m,s) {
     return [sin*(.464*rad-.153*drop+ripple),y,
       Math.cos(a)*(.418*rad-.165*drop+ripple)-.028+.035*front+.019*Math.sin(3*a)*(1-v)];
   };
-  sheet(m,dome,m.coarse?32:56,m.coarse?8:16,(u,v)=>shade(c,
+  sheet(m,dome,m.coarse?22:56,m.coarse?6:16,(u,v)=>shade(c,
     .928+.157*v+.081*Math.cos(u*9.41*tau+v*3.44)*(1-v)));
-  piping(m,t=>dome(t,0),m.coarse?32:56,.013,dark,5);
+  piping(m,t=>dome(t,0),m.coarse?22:56,.013,dark,5);
   // A turned face binding in three folds. Ease each panel to its own
   // temple rather than continuing the round top across the forehead.
   for(const sign of sides){
@@ -48,8 +48,8 @@ export function headscarf(m,s) {
       const k=.009+.009*flare+r;
       return [x+sign*k*Math.sin(t*1.961),y+.006*flare,z+k*Math.cos(t*1.961)];
     };
-    sheet(m,edge,23,5,(u,v)=>shade(c,1.114-.206*v+.079*Math.sin(10*v)),sign<0);
-    piping(m,t=>edge(t,.234,.002),24,.0068,border,5);
+    sheet(m,edge,m.coarse?12:23,m.coarse?3:5,(u,v)=>shade(c,1.114-.206*v+.079*Math.sin(10*v)),sign<0);
+    piping(m,t=>edge(t,.234,.002),m.coarse?12:24,.0068,border,5);
     if(!m.coarse)for(let i=1;i<13;i++)piping(m,t=>edge((i+t*.641)/13,.67,.004),2,.0037,
       r||apron?pearl:shade(border,1.17),4);
   }
@@ -62,7 +62,7 @@ export function headscarf(m,s) {
       [.358*a,1.255,.242,.016],[x,1.128,.155,.017],[.408*a,1.01,.179,.014],
       [.355*a,.906,.202,.012],[.233*a,.859,.251,.007]];
     m.curve(seam,7);
-    if(!hat)for(let j=0;j<3;j++){
+    if(!hat&&!m.coarse)for(let j=0;j<3;j++){
       const f=t=>dome(a*(.123+.052*j+.235*t),.137+.049*j+.161*Math.sin(t*Math.PI));
       piping(m,t=>f(t),17,t=>.001+.009*Math.sin(t*Math.PI),j===1?shade(c,.794):shade(c,1.126),5);
     }
@@ -75,8 +75,8 @@ export function headscarf(m,s) {
     const swell=.019*Math.sin(11*v+2.371*h);
     return [h*(.363+.053*v+swell),f-.079*Math.max(0,z)*Math.sin(v*Math.PI),z*(.279+.054*v+swell)-.025];
   };
-  sheet(m,shawl,28,11,(u,v)=>v>.98?border:v<.12?dark:shade(c,.983+.121*Math.sin(11*v+2.371*Math.sin(tau*u))),true);
-  piping(m,t=>shawl(t,.633),22,.011,border,6);
+  sheet(m,shawl,m.coarse?16:28,m.coarse?6:11,(u,v)=>v>.98?border:v<.12?dark:shade(c,.983+.121*Math.sin(11*v+2.371*Math.sin(tau*u))),true);
+  piping(m,t=>shawl(t,.633),m.coarse?12:22,.011,border,6);
   for(let j=0;j<2;j++)m.curve([[.389*d,.966-.047*j,.121,.009,c],
     [.31*d,.813-.039*j,.23,.051,shade(c,.911)],
     [.107*d,.76-.051*j,.317,.043,c],[-.124*d,.743-.061*j,.303,.042,border],

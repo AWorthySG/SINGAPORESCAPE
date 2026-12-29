@@ -34,7 +34,7 @@ for (const [i,port] of places.entries()) {
 // Hosts, provisioners and food stalls are the people a visitor meets first.
 add('johor_bahru_guide','grey','ruby','white','cakes',0,'checks');
 add('johor_bahru_shop','curl','honey','cream','parcels',2,'beard');
-add('johor_bahru_hawker','scarf','amber','jade','mee',1,'apron');
+add('johor_bahru_hawker','scarf','pine','jade','mee',1,'apron');
 add('melaka_guide','straw','teal','white','bell',2,'moustache');
 add('melaka_shop','bun','orchid','pink','vase',0,'brocade');
 add('melaka_hawker','curl','white','pine','tarik',2,'apron');
@@ -46,8 +46,8 @@ add('batam_shop','grey','blue','sand','toolbox',1,'specs');
 add('batam_hawker','curl','pine','charcoal','satay',1,'apron');
 add('tanjung_pinang_guide','sunhat','pine','orchid','castnet',1,'scarf');
 add('tanjung_pinang_shop','bun','ruby','honey','tea',0,'apron');
-add('tanjung_pinang_hawker','scarf','rose','blue','buns',1,'apron');
-add('pekanbaru_guide','cap','amber','navy','paddle',2,'moustache');
+add('tanjung_pinang_hawker','scarf','indigo','sky','buns',1,'apron');
+add('pekanbaru_guide','cap','blue','navy','paddle',2,'moustache');
 add('pekanbaru_shop','scarf','rose','sun','cloth',1,'brocade');
 add('pekanbaru_hawker','kopiah','pine','cream','soup',1,'moustache');
 const villages=[

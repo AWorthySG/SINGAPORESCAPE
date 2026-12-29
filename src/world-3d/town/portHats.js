@@ -56,14 +56,15 @@ export function foldedCloth(m,s){
     return [radii*Math.sin(a),1.246+.171*v+.073*Math.sin(a+.921)*v-.022*Math.cos(a),
       .864*radii*Math.cos(a)];
   };
-  sheet(m,drape,36,8,(u,v)=>shade(c,.916+.182*Math.sin(11*v+6.21*u)));
-  for(const v of [.071,.851])piping(m,t=>drape(t,v,.005),36,.009,trim);
+  const steps=m.coarse?20:36;
+  sheet(m,drape,steps,m.coarse?4:8,(u,v)=>shade(c,.916+.182*Math.sin(11*v+6.21*u)));
+  for(const v of [.071,.851])piping(m,t=>drape(t,v,.005),steps,.009,trim);
   const crown=(u,v)=>{
     const a=u*tau,w=Math.cos(v*Math.PI*.5)*.461;
     return [Math.sin(a)*w-.022*v,1.303+Math.sin(v*Math.PI*.5)*(.27+.023*(1-v)*Math.sin(a*2)),
       Math.cos(a)*w*.875-.017*w];
   };
-  sheet(m,crown,31,8,(u,v)=>shade(c,.73+.053*Math.sin(25*u)+.22*v));
+  sheet(m,crown,m.coarse?16:31,m.coarse?5:8,(u,v)=>shade(c,.73+.053*Math.sin(25*u)+.22*v));
   const fold=(t,w,side,r=0)=>{
     const a=(t-.407)*(side<0?2.516:2.173);
     const front=side>0;
@@ -73,14 +74,16 @@ export function foldedCloth(m,s){
     const radius=.484+.015*crease-.014*w+(front?.016:0)+r+(front?.094*t**9*w:0);
     return [radius*Math.sin(a),y+w*rise,.853*radius*Math.cos(a)];
   };
+  const folds=m.coarse?12:21;
   for(const side of sides){
     const cloth=side<0?trim:c;
-    sheet(m,(t,w)=>fold(t,w,side),21,7,(t,w)=>shade(cloth,.949+.219*Math.sin(6.219*w-2*t)));
-    piping(m,t=>fold(t,.034,side,.002),21,.012,shade(cloth,.627));
-    piping(m,t=>fold(t,.913,side,.006),21,.0084,side<0?c:trim);
+    sheet(m,(t,w)=>fold(t,w,side),folds,m.coarse?4:7,(t,w)=>shade(cloth,.949+.219*Math.sin(6.219*w-2*t)));
+    piping(m,t=>fold(t,.034,side,.002),folds,.012,shade(cloth,.627));
+    piping(m,t=>fold(t,.913,side,.006),folds,.0084,side<0?c:trim);
     if(side>0)for(let i=0;i<7;i++){
       const t=.271+.094*i;
       m.group(...fold(t,.563,side,.012),(t-.407)*2.173,()=>{
+        if(m.coarse)return m.box(0,0,0,.034,.034,.011,gold);
         m.block(0,0,0,.034,.034,.011,gold,.004);
         bead(m,0,0,.006,.009,gleam);
       },1,0,.723);
