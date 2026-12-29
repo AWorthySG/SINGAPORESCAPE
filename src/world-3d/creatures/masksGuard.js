@@ -8,7 +8,7 @@ import {surface,finish} from '../../preview-3d/surfaces.js';
 
 const jade=0x468b82,wine=0x952b37,bronze=0x93502b,blue=0x475472;
 
-function runner(m){
+export function runner(m){
   const fur=0x414051,tip=0x8f8ba0;
   const face=contour(m,[[-.249,0,0,0],[-.167,.162,-.139,.154],[-.049,.214,-.191,.198],
     [.079,.206,-.171,.169],[.166,.169,-.141,.096],[.241,.096,-.11,.023],
@@ -25,7 +25,7 @@ function runner(m){
   m.ellipsoid(0,-.052,.323,.063,.038,.044,dark,9,6);
 }
 
-function burlap(m){
+export function burlap(m){
   surface(m,finish.cloth,()=>{
     m.lathe([[-.201,0,0,0xbb7634],[-.167,.146,.143,0xc38040,.029],
       [-.089,.223,.204,0xebae59,.023],[.076,.236,.219,0xeeb666],
@@ -35,10 +35,13 @@ function burlap(m){
         m.ellipsoid(0,0,0,.046,.044,.018,dark,10,6);
         for(const i of sides)m.rod(.019*i,-.019,.016,-.019*i,.019,.017,.005,pearl,4);
       });
-      for(let j=0;j<4;j++){
-        const z=.219-j*j*.013;
-        m.rod(.049*j*d,-.078+.004*j*j,z,.046*(j+1)*d,-.078+.004*(j+1)**2,z-.021,.007,dark,5);
-        m.rod(.048*j*d,-.064+.004*j*j,z+.006,.048*j*d+.006,-.096+.004*j*j,z-.011,.006,dark,4);
+      const seam=Array.from({length:6},(_,j)=>{
+        const x=j*.034;
+        return [x*d,-.078+.002*j*j,.023+.206*Math.sqrt(1-(x/.225)**2),.007,dark];
+      });
+      m.sweep(seam,6);
+      for(const [x,y,z] of seam.slice(1)){
+        m.rod(x-.003,y+.014,z-.002,x+.004,y-.015,z+.003,.006,dark,5);
       }
       for(let j=0;j<6;j++){
         const f=j/5;
