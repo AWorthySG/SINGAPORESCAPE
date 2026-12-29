@@ -6,9 +6,9 @@ const ink=0x163071,blue=0x2e5cae,sand=0xfdbf40,scarlet=0xc92a26,bark=0x793621;
 // Each carpus has its own resting pose, palm and cutting edge. The
 // moving jaw meets the fixed one at the end of the same attack window.
 export const tidePosture={
-  chilli_crab:         [.51,.246,.162,.145,.279,.673,1.182,.464],
+  chilli_crab:         [.547,.194,.231,.292,.781,.673,1.182,.506],
   kelong_king_crab:    [.499,.115,.259,.311,-.39,.69,1.132,.552],
-  sand_scorpion_king:  [.514,.123,.324,.224,-.07,.354,1.11,.494],
+  sand_scorpion_king:  [.517,.144,.336,.149,.424,.52,1.155,.558],
   bakau_mud_lobster:   [.434,.094,.406,.786,-.423,.453,1.064,.564],
   sergeant_ketam:      [.559,.155,.224,.176,.089,.241,1.231,.582],
   porcelain_tide_queen:[.469,.13,.259,.424,.388,.567,1.079,.466],

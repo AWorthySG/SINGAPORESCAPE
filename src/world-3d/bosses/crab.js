@@ -157,33 +157,46 @@ function feelers(m,p,s,y) {
   }
   if(s.mud)mudVent(m,p,y);
 }
+// A single armoured root branches above the back. Both tips belong to
+// the tail target and break away together. Wind-up separates the barbs
+// before their arcs converge just in front of the crown.
+function splitSting(m,p,y){
+  const hit=p.drive,draw=p.prep;
+  const end=y+.765-.252*hit+.096*draw,reach=.099+.622*hit-.099*draw;
+  const gap=.226-.148*hit+.123*draw;
+  joint(m,p,2,0,end,reach,.249,chip=>{
+    for(const d of sides){
+      const sway=.028*p.beat*d;
+      const path=[
+        [0,y,-.233],[d*.126,y+.067,-.376],
+        [d*.245,y+.212,-.437+.044*hit],[d*.326,y+.419,-.384+.192*hit],
+        [d*.384,y+.626+sway,-.296+.361*hit],
+        [d*.391,y+.767+sway,-.131+.423*hit],
+        [d*(gap+.067),end+.112,reach-.091],[d*gap,end+sway,reach]
+      ];
+      if(chip)path.splice(-3);
+      for(let j=2;j<path.length-1;j++){
+        const [x,h,z]=path[j];
+        m.sweep([[x,h,z,.041,0x914823],[x+.091*d,h+.057,z,.033,0xe78b28],
+          [x+.153*d,h+.133,z+.034,.002,cream]],7);
+      }
+      segments(m,path,0xc96c18,0xffc746,.967,chip);
+    }
+  });
+}
 function sting(m,p,y){
+  if(p.form?.lair)return splitSting(m,p,y);
   // Keep the telson outboard of the crown before the strike. The tail
   // uncurls from the base, so the distal joints cover the most ground.
   const swing=p.drive,draw=p.prep;
-  const lair=p.form?.lair;
-  const x=(lair?.014:-.351)+.029*p.beat;
-  const tip=[x+.175*swing,y+.593-.198*swing+.028*draw+(lair?.125:0),
-    .147+.534*swing-.131*draw-(lair?.031:0)];
+  const x=-.351+.029*p.beat;
+  const tip=[x+.175*swing,y+.593-.198*swing+.028*draw,.147+.534*swing-.131*draw];
   joint(m,p,2,...tip,.133,chip=>{
     const path=[[0,y,-.175],[-.166,y+.039,-.374],
       [-.311,y+.162,-.421+.043*swing],[-.438,y+.356,-.379+.14*swing],
       [-.512,y+.563,-.257+.263*swing],[-.497+.07*swing,y+.678,-.111+.394*swing-.044*draw],
       [x-.063+.126*swing,y+.682-.049*swing,.024+.482*swing-.064*draw],tip];
-    if(lair){
-      for(let i=1;i<path.length-1;i++){
-        const u=i/(path.length-1);
-        path[i][0]+=Math.sin(Math.PI*u)*.313;
-        path[i][1]+=.184*Math.sin(u*2.392);
-        path[i][2]-=.142*Math.sin(u*2.92);
-      }
-    }
     if(chip)path.splice(-3);
-    if(lair&&!chip)for(let i=2;i<6;i++){
-      const [a,b,c]=path[i];
-      for(const d of sides)m.curve([[a,b,c,.052,0x963d1d],[a+d*.118,b+.064,c,.041,0xe1902c],
-        [a+d*.142,b+.129,c+.027,.001,0xffec99]],7);
-    }
     segments(m,path,0xc96c18,0xffc746,1.216,chip);
   });
 }

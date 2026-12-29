@@ -1,5 +1,6 @@
 import {vane,vaneTip} from '../creatures/vanes.js';
 import {crag} from '../creatures/masonry.js';
+import {blade} from '../creatures/foliage.js';
 import {streamer} from '../creatures/vapours.js';
 import {sides,red,cream,wood,brass,gold,ice,gleam,gem,bead,leaf} from './forms.js';
 import {sculpture,ink} from './finish.js';
@@ -107,6 +108,23 @@ function treasury(m){
 }
 function foothills(m){
   for(const d of sides){
+    // An exposed basalt ridge, with a wind-pruned canopy on its ledges.
+    for(let j=0;j<3;j++){
+      const x=d*(.123+.128*j),h=.621-.107*j,z=-.198-.028*j;
+      crag(m,x,h-.161,z,.132,.236,.157,0x683431,d*.196);
+      crag(m,x+.025*d,h-.038,z,.123,.119,.123,0xa44b37,d*.271);
+      m.curve([[x,h-.121,z,.053,wood],[x+.069*d,h+.079,z-.023,.039,wood],
+        [x+.151*d,h+.112,z,.024,brass],[x+.195*d,h+.096,z+.079,.003,wood]],6);
+      for(let k=-1;k<=1;k++){
+        const tx=x+d*(.086+.079*k),ty=h+.101+.042*(1-k*k);
+        const c=k?0x588032:0x91a32c;
+        m.ellipsoid(tx,ty,z+.013,.113,.063,.118,c,7,5);
+        for(let i=0;i<3;i++)m.group(tx,ty+.023,z+.011,d*(.226+.651*k+2.166*i),()=>{
+          blade(m,.159+.023*i,.068,.381,i===2?c:0x91a521,.013);
+        });
+        leaf(m,tx,ty+.047,z+.028,d*(.544+.41*k),.137,0xb1bd3e,.533);
+      }
+    }
     for(let i=0;i<3;i++){
       const x=d*(.152+.157*i),h=.453-.119*i,z=-.194+.029*i;
       crag(m,x,h*.5-.051,z,.153,h*.736,.164,0x723937,d*.14);
