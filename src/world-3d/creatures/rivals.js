@@ -119,7 +119,9 @@ function head(m,p,c){
 function mossStone(m,p){
   const {hit,t,step}=p;
   const granite=0x676272,growth=0x779e38,clay=0x99846d;
-  const y=.41+.028*Math.abs(step)-hit*.061;
+  const {habitat,stage}=p.form||{};
+  const height=stage==='young'?.306:stage==='elder'?.341:stage==='celestial'?.518:stage==='dire'?.489:.41;
+  const y=height+.028*Math.abs(step)-hit*.061;
   m.group(0,y,0,0,()=>overburden(m,p));
   for(const d of sides){
     const z=d*.156*step,b=.078+.096*Math.max(0,d*step);
@@ -127,7 +129,9 @@ function mossStone(m,p){
     cobble(m,d*.183,b+.007,z+.048,.143,.101,.163,clay,d);
     if(!m.coarse)for(let j=-1;j<=1;j++)cobble(m,d*.183+.071*j,b-.011,z+.161,.051,.056,.069,granite,j);
     const punch=d===-1?hit:0;
-    const hand=[d*(.412-.112*punch),.239+.209*punch+.082*d*step,.18+.389*punch];
+    const reach=stage==='feral'?.572:stage==='divine'?.52:stage==='young'?.378:.412;
+    const base=habitat?(stage==='dire'?.274:stage==='young'?.207:d>0?.394:.184):.239;
+    const hand=[d*(reach-.112*punch),base+.209*punch+.082*d*step,.18+.389*punch];
     m.sweep([[d*.251,y+.188,.015,.156,granite],[d*.409,y+.051,.057,.17,clay],[...hand,.111]],7);
     boulderFist(m,d,hand,granite,clay,punch);
     crag(m,d*.353,y+.201,.039,.203,.179,.197,clay,.476*d);

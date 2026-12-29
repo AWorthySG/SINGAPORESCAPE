@@ -47,16 +47,19 @@ export function golem(m,p) {
   const pebble=key==='gravel_greeter',salt=key==='saltbolt_golem',iron=key==='rebar_golem',fire=key==='kiln_sentinel';
   const c=tower?0xf39943:deck?0xa54d28:fire?0x68423d:mud?0xb37241:brick?0xce5c37:salt?0x456581:p.c;
   const detail=fire?0xff6d28:tower?sand:deck?0x6a3933:pebble?0xb4b0a8:iron?gold:shade(c,1.277);
-  const h=.471+.043*Math.abs(step)+.013*Math.sin(t*4)-.057*hit;
+  const field=!!p.form?.habitat;
+  const high=p.form?.stage==='elder',ancient=p.form?.stage==='ancient';
+  const stance=field?(high?.221:ancient?.237:.151):.175;
+  const h=(field?(high?.389:ancient?.411:.547):.471)+.043*Math.abs(step)+.013*Math.sin(t*4)-.057*hit;
   if(key==='summit_cairn')return cairn(m,p,h,c,detail,mask);
   for(const d of sides) {
     const z=d*step*.114,y=.098+.088*Math.max(0,step*d);
-    m.group(.175*d,y,z,d*.124,()=>{
+    m.group(.938*stance*d,y,z,d*(field?.263:.124),()=>{
       m.lathe([[-.094,0,0,detail],[-.084,.128,.15,shade(c,.762),.019],[-.052,.136,.179,c,.024],
         [.011,.128,.166,c,.027],[.049,.112,.139,c,.009],[.104,.087,.094,detail],[.126,0,0]],11,true);
       if(!m.coarse)for(let j=-1;j<=1;j++)m.ellipsoid(j*.072,-.028,.154-j*j*.024,.051,.057,.066,c,7,4);
     });
-    m.curve([[d*.168,y,z,.085,detail],[d*.171,y+.104,z+.036,.092,c],[d*.159,h-.027,0,.108,detail]],8);
+    m.curve([[d*stance,y,z,.085,detail],[d*stance,y+.147,z+.052,.092,c],[d*.159,h-.027,0,.108,detail]],8);
   }
   m.group(0,h,hit*.156,0,()=>{
     builder(m,p,c,detail);
@@ -91,7 +94,8 @@ export function golem(m,p) {
       const slam=d<0?hit:.047;
       const lift=pebble&&d>0?.311:brick?.062:tower?-.046:iron&&d<0?.12:deck?-.085:fire?.102:-.021;
       const arm=pebble&&d>0?.492:deck||iron||tower?.477:mud?.357:.411;
-      const hand=[d*(arm-.071*slam),lift+slam*(.148-lift)+step*.047*d,.114+.353*slam];
+      const hold=lift+(field?(high?.131*d:ancient?.092:-.058)+.052*d:0);
+      const hand=[d*(arm-.071*slam+(field?.089:0)),hold+slam*(.148-hold)+step*.047*d,.114+.353*slam];
       fist(m,p,d,hand,c,detail);
       if(deck||salt||pebble)hammer(m,p,d,hand,c,detail);
       if(iron) {
@@ -105,8 +109,10 @@ export function golem(m,p) {
       brick?.042:.046,!pebble&&!mud);
     if(tower) {
       for(let i=-1;i<=1;i++) for(const d of sides) m.box(.171*i,.492,.129*d,.117,.124,.117,sand);
-      m.rod(.089,.471,0,.089,.718,0,.017,wood);
-      m.tri([.089,.705,0],[.089,.596,0],[.298,.674,.074*Math.sin(4*t)],red);
+      if(!high&&!field){
+        m.rod(.089,.471,0,.089,.718,0,.017,wood);
+        m.tri([.089,.705,0],[.089,.596,0],[.298,.674,.074*Math.sin(4*t)],red);
+      }
       badge(m,0,.036,.222,.068,0xed5943,5);
     }
     if(mud||pebble) rosette(m,0,.487,0,pebble?.167:.216,0x639b38,5,.698);
