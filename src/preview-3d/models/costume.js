@@ -4,7 +4,8 @@ import { pelt, vestOpening } from './sashes.js';
 import {fitJacket,onCollar} from './fitMascot.js';
 import {printMotif} from './batik.js';
 import {silks,vestments,ties} from './silks.js';
-import {regalia} from './regalia.js';
+import {sheet,piping,tint} from '../modelling.js';
+import {regalia,follow} from './regalia.js';
 import {utility,lapels} from './livery.js';
 import {wornPendant} from './jewels.js';
 import {fishingPack} from './offhand.js';
@@ -21,15 +22,28 @@ import { bead, badge, gold, gleam, ink, leather, pearl, rigid, sides, silver, st
 import { flower, headwear } from './headwear.js';
 import { wardrobes } from './wardrobe.js';
 
-function strap(m,side,c,back=false) {
-  const dir=back?-1:1;
-  const path=[[-.323*side,.782,.313*dir],[-.165*side,.65,.398*dir],[0,.546,.412*dir],
-    [.161*side,.434,.377*dir],[.279*side,.347,.258*dir]];
-  stroke(m,path,.046,c,7,true);
-  m.group(0,.54,dir*.438,0,()=>{
+function strap(m,side,c,quiver=false) {
+  // A broad strap goes under the back-mounted case and turns around
+  // the coat towards the front strap at each shoulder.
+  const at=(t,k=0,r=0)=>{
+    const a=(t-.5)*2.68;
+    const lift=(quiver?.094:.046)-.016*Math.abs(a)-(quiver?.114:.062)*(a/1.34)**8;
+    return follow(Math.PI+side*a,.553-.177*a+k*.048,lift+r);
+  };
+  surface(m,finish.leather,()=>{
+    sheet(m,(t,v)=>at(t,2*v-1,.008*Math.sin(v*Math.PI)),32,5,
+      (t,v)=>v===0||v===1?tint(c,.69):tint(c,1.104+.129*v),side<0);
+    for(const d of sides) {
+      piping(m,u=>at(u,d),27,.007,tint(c,.629),5);
+      for(let j=0;j<14;j++)piping(m,t=>at((j+.183+t*.593)/14,.701*d,.007),2,.004,0xe6924a,4);
+    }
+  });
+  const t=quiver?.23:.497;
+  m.group(...at(t,0,.014),Math.PI+side*(t-.5)*2.68,()=>{
     m.block(0,0,0,.139,.116,.031,gold,.009);
-    m.block(0,0,dir*.019,.089,.067,.017,leather,.006);
-  },1,0,-side*.59);
+    m.block(0,0,.019,.089,.067,.017,leather,.006);
+    m.block(.029,0,.029,.049,.018,.012,gleam,.005);
+  },1,0,-side*.414);
 }
 function pass(m,strap,colour) {
   // The lanyard rests on top of the lapels. A short brass clasp joins
@@ -66,7 +80,7 @@ function jacket(m,id,palette) {
     if (detail==='hydra') {
       m.lathe([[.334,.394,.354,dark],[.358,.408,.366,leather],[.423,.434,.393,seam],[.436,.428,.39]],24);
     } else regalia(m,id,palette);
-    if (detail==='bandolier')for(const d of sides)strap(m,d,leather,true);
+    if (detail==='bandolier')for(const d of sides)strap(m,d,leather);
   }
   if (waist||id==='ranger') silks(m,id,palette);
   else if (long) vestments(m,id,palette);
@@ -102,7 +116,7 @@ function jacket(m,id,palette) {
   }
   if (cut==='field') {
     utility(m,id,palette);
-    if (detail==='lens'||detail==='bobber') strap(m,1,leather,true);
+    if (detail==='lens'||detail==='bobber') strap(m,1,leather);
   }
   if (cut==='tunic'||cut==='suit') {
     lapels(m,id,palette);

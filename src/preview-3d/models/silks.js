@@ -1,4 +1,5 @@
-import {sheet} from '../modelling.js';
+import {sheet,piping,tint} from '../modelling.js';
+import {surface,finish} from '../surfaces.js';
 import {follow,studs} from './regalia.js';
 import {badge,bead,brass,gleam,gold,ink,leather,pearl,sides,stroke,tau} from './figure.js';
 import {flower,leaves} from './headwear.js';
@@ -24,32 +25,70 @@ function sash(m,sign,c,light,shade,width,drop,top,lift) {
   },40,7,(u,v)=>tint[Math.min(6,Math.round(7*v))],true);
 }
 function buckle(m,side,angle,y,scale=1) {
-  // The leather band runs under the archers' shoulders. Pull it away
-  // from the cloth only at the buckle and the two keeper loops.
-  const p=(i,s,u=0)=>{
-    const a=i*.104;
-    const v=.347+.325*(a+.882)/1.759+s*.054;
-    return follow(a*side,v,.105-.031*Math.abs(a)+u);
+  // Turn both ends of the raised strap into the armholes, following the
+  // quilted silk even where it rolls under the lower curve of the belly.
+  const point=(a,s,u=0)=>{
+    const height=.511+.182*a+s*.055;
+    const lift=.091-.016*a*a-.077*Math.max(0,Math.abs(a)-.743)**2*3.91;
+    return follow(a*side,height,lift+u);
   };
-  for(let j=-8;j<8;j++){
-    const q=(a,s,r)=>p(a,s,r);
-    m.quad(q(j,-1,0),q(j+1,-1,0),q(j+1,1,0),q(j,1,0),leather);
+  surface(m,finish.leather,()=>{
+    const body=(u,v)=>point((u-.5)*2.371,2*v-1,.007*Math.sin(v*3.14159));
+    sheet(m,body,34,4,(u,v)=>tint(0x8f3922,.857+.24*v+.121*Math.sin(17*u)),side<0);
     for(const d of sides){
-      m.rod(...p(j,d),...p(j+1,d),.009,ink,5);
-      if(j%2===0)m.rod(...p(j,d*.66,.004),...p(j+.57,d*.66,.004),.0045,brass,5);
+      piping(m,t=>point((t-.5)*2.371,d,.003),28,.0095,0x411c23,5);
+      for(let j=-9;j<9;j++){
+        if(Math.abs(j*.111-angle)<.22)continue;
+        piping(m,t=>point((j+t*.563)*.111,d*.656,.008),2,.0039,0xfab557,4);
+      }
     }
-  }
-  for(const d of sides){
-    const end=follow(d*side*.934,d<0?.356:.672,.014);
-    m.tri(p(d*8,-1),p(d*8,1),end,leather);
-  }
-  m.group(...follow(angle,y,.117),angle,()=>{
-    m.block(0,0,0,.177,.143,.041,brass,.016);
-    m.block(0,.004,.009,.171,.134,.039,gold,.013);
-    m.block(0,0,.029,.117,.084,.015,leather,.006);
-    m.rod(.01,0,.04,.083,0,.046,.009,gleam,6);
-    for(const d of sides)m.block(.121*d,0,.004,.027,.126,.027,0xb26931,.007);
+  });
+  m.group(...follow(angle,y,.105),angle,()=>{
+    // A folded keeper, hollow frame and an actual tongue.
+    m.block(0,0,-.006,.192,.156,.022,0x541e1f,.009);
+    surface(m,finish.metal,()=>{
+      for(const d of sides){
+        m.block(.079*d,0,.014,.029,.144,.033,0xd67c23,.012);
+        m.block(.079*d,.003,.02,.025,.14,.029,gold,.012);
+        m.block(0,.062*d,.014,.168,.025,.037,0xd67c23,.012);
+        m.block(0,.062*d,.02,.162,.022,.033,d<0?gold:gleam,.011);
+      }
+      m.rod(-.013,0,.034,.082,0,.042,.01,gleam,7);
+      m.rod(.074,-.026,.024,.074,.026,.024,.019,gold,8);
+    });
+    for(const d of sides){
+      m.group(.122*d,0,-.013,d*.201,()=>{
+        m.block(0,0,0,.035,.118,.03,0x59251c,.009);
+        m.block(0,.002,.008,.027,.11,.028,0xbb5b2d,.008);
+        bead(m,0,.014,.02,.009,gleam);
+      });
+    }
   },scale,0,side*.366);
+}
+function cowl(m,id,shade,cloth,edge){
+  const ranger=id==='ranger',rogue=id==='rogue';
+  const depth=ranger?.206:rogue?.161:.185;
+  for(const d of sides) {
+    // The rolled shoulder lies on the two diagonal folds, picked up at
+    // the point of the V. Real underturn at the edges catches rim light.
+    const roll=(u,t,lift=0)=>{
+      const a=u*2.348,s=Math.sin(u*Math.PI);
+      const r=.81+.22*s;
+      const drop=(.168+.052*s-.053*Math.cos(a*2.91))*(.69+.31*Math.sin(t*Math.PI));
+      const y=.85-depth*Math.exp(-a*1.62)-t*drop*r+.011*Math.sin(8*a-.83*t);
+      const pleat=.5+.5*Math.sin(8.175*t+.617*Math.sin(a*3)+.74*d);
+      const tube=(.023*pleat+.031*Math.sin(t*Math.PI))*(.791+.237*s);
+      return follow(d*a,y,.044+lift+tube-.013*t+.003*d);
+    };
+    sheet(m,roll,27,10,(u,t)=>{
+      const pigment=t<.09||t>.99?shade:cloth;
+      return tint(pigment,.92+.201*Math.sin(t*8.175+.57*Math.sin(u*7)+.67*d)+.085*Math.cos(u*5));
+    },d>0);
+    piping(m,t=>roll(t,1,.001),27,.011,shade,5);
+    piping(m,t=>roll(t,.103,.004),27,.007,edge,5);
+    if(ranger||rogue)for(let j=0;j<11;j++)
+      piping(m,t=>roll((j+.15+.591*t)/11,.815,.005),3,.004,ranger?gold:0xff9da9,4);
+  }
 }
 const wraps={
   rogue:[0x64125e,0xb63594,0xf283ba],
@@ -99,9 +138,10 @@ export function silks(m,id,palette) {
   sash(m,1,dancer?cloth:main,dancer?0xffb091:light,shade,.157,.152,.544,.044);
   sash(m,-1,dark,light,shade,.161,.115,.691,.029);
   sash(m,1,main,light,dark,.126,.098,.687,.054);
+  if(id==='archer'||ranger||id==='rogue')cowl(m,id,shade,main,light);
   if(id==='archer'||ranger){
     buckle(m,1,ranger?.337:0,ranger?.568:.513,ranger?.839:.96);
-    if(ranger)studs(m,0,.668,.526,.057,gold,leather);
+    if(ranger)studs(m,0,.659,.525,.057,gold,leather);
   }
   if(id==='ninja'){
     m.group(.217,.56,.458,.432,()=>{

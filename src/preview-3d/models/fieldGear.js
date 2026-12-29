@@ -1,4 +1,6 @@
 import { badge, bead, brass, gold, gleam, ink, leather, pearl, rigid, sides, silver, steel, stroke } from './figure.js';
+import {sheet,piping,tint} from '../modelling.js';
+import {surface,finish} from '../surfaces.js';
 import {stitch} from './apparel.js';
 import {inlay,petal} from './etching.js';
 import { leaves } from './headwear.js';
@@ -7,15 +9,27 @@ const pine=0x1d5d4a, cord=0xd18045, wine=0xa41b3b, teal=0x49e6d4;
 function shaft(m,long,i,p) {
   const tip=(long?.894:.793)-.039*Math.abs(i);
   const colour=p?.gem||(long?0xaee348:0xef5a29);
-  m.rod(0,0,0,0,tip-.3,0,.012,pearl,5);
   const a=tip-.3;
-  for(const d of sides) {
-    const f=d*.036;
-    m.quad([0,a-.185,0],[f,a-.136,0],[f,a-.036,0],[0,a-.073,0],d>0?colour:gold);
-    m.tri([0,a-.088,0],[f,a-.049,0],[f,a-.036,0],pearl);
-  }
-  m.frustum(0,a-.189,0,.014,.014,.025,ink,7);
-  m.frustum(0,a-.031,0,.014,.015,.022,colour,7);
+  surface(m,finish.wood,()=>m.rod(0,-.026,0,0,a,0,.012,0xe8b475,7));
+  // Three angled vanes wrap around the shaft. Their barred tips and
+  // separate nocks remain visible when the camera turns behind the hero.
+  surface(m,finish.feather,()=>{
+    for(let j=0;j<3;j++){
+      const dir=.34+i*.79+j*2.0944;
+      const vane=(t,k)=>{
+        const theta=dir+.38*t+.103*k;
+        const r=.008+k*(.037+.012*Math.sin(t*Math.PI)-.019*(1-t)**5);
+        return [Math.sin(theta)*r,a-.229+t*.137+.053*k+.005*Math.sin(t*9)*k,Math.cos(theta)*r];
+      };
+      sheet(m,vane,8,3,(t,k)=>t===.75?pearl:t===.875?tint(colour,.53):
+        tint(j===1?0xffc445:colour,.76+.349*k+.187*t));
+      piping(m,t=>vane(t,1),8,.0039,j===1?gold:colour,4);
+    }
+  });
+  m.frustum(0,a-.23,0,.015,.015,.026,ink,7);
+  m.frustum(0,a-.213,0,.015,.015,.01,gold,7);
+  m.frustum(0,a-.032,0,.016,.016,.019,colour,7);
+  for(const d of sides)m.rod(0,a-.026,.007*d,0,a+.008,.011*d,.006,pearl,5);
 }
 
 function casework(m,long) {
@@ -71,7 +85,7 @@ export function quiverRack(m,p){
 export function backQuiver(m,id,{stride=0,release=0,time,walk},p,overCape=false) {
   const long=id==='ranger';
   const sway=Math.sin(time*5.7)*walk*.021;
-  m.group(long?-.059:-.041,.699,overCape?-.617:-.493,0,()=>{
+  m.group(long?-.059:-.041,.699,overCape?-.641:-.527,0,()=>{
     rigid(m,'quiver/'+(p?.id||id),part=>p?arrowCase(part,p):casework(part,long));
     arrows(m,id,long,p,walk,release,time,sway);
   },1,-.092+sway,(long?.785:.864)-.044*stride+.051*release);

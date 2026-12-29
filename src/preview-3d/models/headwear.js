@@ -127,7 +127,7 @@ export function headwear(m,id,[dark,main,edge,hat]) {
   if (['officer','cap','straw','conical','hardhat','rescue','boonie','cycle','western','beret','marshal'].includes(hat))
     {cap(m,id,hat,dark,main,edge);return outdoorTrim(m,id);}
   if (hat==='hood') {
-    hood(m,id,dark,main,edge);
+    surface(m,finish.cloth,()=>hood(m,id,dark,main,edge),tailoring);
   }
   if (hat==='wizard'||hat==='witch') {
     const d=hat==='wizard'?1:-1;
