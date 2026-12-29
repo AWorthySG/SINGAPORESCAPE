@@ -43,6 +43,22 @@ export function tines(m,d,form,bone,base,tip){
   const id=form?.stock,paths=racks[id];
   if(!paths)return false;
   const crystal=id==='glasshorn_stag',jelly=id==='parade_jelly';
+  if(id==='celestial_qilin'&&(form?.stage||form?.habitat)){
+    const field=!!form.habitat,ancient=form.stage==='ancient';
+    const n=ancient?5:form.stage==='elder'?3:2;
+    for(let j=0;j<n;j++){
+      const u=j/n,w=d*(field?.461:.269)*(1-.462*u),y=.611+.107*form.mane-.331*u;
+      m.curve([[.13*d,.196,-.056,.039,base],
+        [.16*d,.322,-.132-.026*u,.039,bone],[w*.866,.401-.067*u,-.239+.216*u,.028,bone],
+        [w,y-.112,-.265+.317*u,.019,tip],[w*(ancient?.671:.826),y,-.312+.386*u,.001,pearl]],7);
+    }
+    if(field){
+      const start=[d*.199,.338,-.146,.013,gold];
+      m.curve([start,[d*.296,.346,-.113,.011,gold],
+        [d*.449,.304,.008,.008,pearl],[d*.483,.251,.053,.006,pearl]],6);
+      bead(m,.483*d,.229,.053,.043,gold);
+    }
+  }
   if(jelly){bone=0xe32961;tip=0xfdbcc6;base=0xb02d45;}
   if(crystal){bone=0x8bbed9;tip=0xf3f9ff;base=0x6d638d;}
   for(const row of paths){

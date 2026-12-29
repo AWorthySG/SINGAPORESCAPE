@@ -61,6 +61,38 @@ function armour(m,skin,c,start,step,count,rows,height){
   });
 }
 
+// Curve the entire shingled surface, including the dark underlayer.
+// Each plate and its normal sits on the same arc as the tail beneath.
+function curledTail(m,p,c,buff,drum,moss){
+  const field=p.form?.stage==='feral';
+  const turn=(drum?2.93:moss?1.42:field?1.814:2.446)+.117*Math.sin(2.474*p.t)-.529*p.hit;
+  const length=drum?1.034:moss?.697:field?.956:.827;
+  const start=drum?-.147:field?.022:-.271;
+  const arc=length/turn;
+  const skin=(z,a,h=0)=>{
+    const u=Math.max(0,Math.min(1,-z)),b=start+turn*u;
+    const ny=Math.cos(b),nz=Math.sin(b),x=Math.sin(a),y=Math.cos(a);
+    const r=.143*Math.sqrt(1-u)*(1-.192*u)+h;
+    return [x*r,arc*(Math.cos(start)-ny)+r*y*ny,arc*(Math.sin(start)-nz)+r*y*nz,
+      x,y*ny,y*nz];
+  };
+  // Overlap the belly with a rounded seat. A plane across the base
+  // of the sweep would show when the tail swings out on the flank.
+  m.ellipsoid(0,.009,.029,.144,.142,.137,shade(c,.803),12,7);
+  sheet(m,(u,v)=>skin(-v,u*6.2831853),m.coarse?8:16,m.coarse?12:26,
+    u=>Math.cos(6.2831853*u)<-.44?buff:shade(c,.737));
+  const n=drum?9:field?8:7;
+  armour(m,skin,c,-.847,.779/(n-1),n,m.coarse?2:3,field?.051:.034);
+  if(moss||field)for(let i=0;i<5;i++){
+    const z=-.233-.133*i,d=i%2?1:-1;
+    const [x,y,b,nx,ny,nz]=skin(z,.495*d,.026);
+    const r=.128+.039*Math.sin(i*1.56);
+    vaneTip(m,[x,y-.012,b],[x+nx*r,y+ny*r*.902,b+nz*r*.627],
+      [x+nx*r*2.013,y+(ny+.469)*r,b+(nz-.275)*r],[.038,.008,.036],
+      moss?0x669d27:c,moss?0xb8d649:buff);
+  }
+}
+
 function quills(m,skin,p,c){
   const {stage,habitat}=p.form||{};
   const count=(m.coarse?5:8)+(stage==='ancient'?2:stage==='elder'?1:0);
@@ -138,22 +170,23 @@ export function burrower(m,p) {
       }
     }
     const extension=stage==='wild'?.291:stage==='feral'?.066:old?.156:big?.449:young?.212:.012;
-    const sweep=(habitat?1:-1)*(iron?(habitat?.446:.936):drum?.249:old?.813:young?.692:big?.348:.513);
+    const sweep=moss?-1.273:stage==='feral'&&habitat?1.201:(habitat?1:-1)*(iron?(habitat?.446:.936):drum?.249:old?.813:young?.692:big?.348:.513);
     m.group(0,h-.046,-.441,sweep+.129*Math.sin(t*3.01),()=>{
       if(iron)return ironTail(m,p,c);
-      const end=moss?.061:drum?.431:extension;
+      if(moss||drum||habitat&&(!stage||stage==='feral'))return curledTail(m,p,c,buff,drum,moss);
+      const end=extension;
       const tail=contour(m,[[-.806,0,end+.059,end+.059],[-.759,.033,end-.03,end+.055],[-.66,.059,end-.14,end-.011],
         [-.553,.085,.46*end-.158,.56*end+.005],[-.382,.107,.19*end-.192,.194*end],
         [-.21,.118,-.161,.043],[-.076,.142,-.082,.121],[.137,0,.034,.034]],
         c,{n:14,belly:buff});
       armour(m,tail,c,-.613,.1,7,m.coarse?2:3,.033);
-      if(drum||old||big)for(let i=0;i<5;i++){
+      if(old||big)for(let i=0;i<5;i++){
         const [x,y,z]=tail(-.303-i*.092,0);
         const tip=big?y+.163:y+.081;
         m.sweep([[x,y-.027,z,.047,c],[x,y+.039,z-.033,.046,shade(c,1.113)],
           [x,tip,z-.104,.002,buff]],6,true);
       }
-    },young?.746:stage==='feral'?1.18:1,up+(habitat?.233:0));
+    },young?.746:stage==='feral'?1.18:1,up+(habitat&&stage&&stage!=='feral'?.233:0));
   }
   m.group(0,h+(iron?.081:.036)+.046*hit,.293+hit*.103,.045*Math.sin(t*3),()=>{
     const brow=spines?c:buff,ink=shade(c,.618);
