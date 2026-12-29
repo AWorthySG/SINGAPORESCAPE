@@ -150,10 +150,33 @@ function harness(m,colour,dir=1) {
   sheet(m,strap,29,4,colour);
   for(const t of [.063,.937])piping(m,u=>strap(u,t),29,.005,shade(colour,1.38),5);
 }
+// The pads sit over the sleeve. The lower plate and rolled edge show
+// at the back as the wearer leans into a thrust.
+function shoulder(m,s,d,line,plated){
+  const blade=s.trade==='blade',spear=s.trade==='spear';
+  const low=blade?leather:shade(s.cloth,.679);
+  const {trim}=s;
+  const n=m.coarse?10:17;
+  if(!m.coarse)m.lathe([[-.097,.135,.163,low],[-.084,.165,.189,low],
+    [-.077,.171,.193,line],[-.071,.172,.191,brass],[-.064,.174,.188,plated],
+    [-.026,.169,.172,low]],n,true);
+  const curve=(u,v,bias=0)=>{
+    const a=tau*u,x=Math.sin(a),z=Math.cos(a),h=v*1.544;
+    const bulge=Math.sin(h*2),rib=.012*Math.cos(8*a)*bulge*(spear?1:.41);
+    const r=.193*Math.cos(h)+bias+rib;
+    return [x*r,-.047-.036*d*x*(1-v)+.149*Math.sin(h),z*r*(blade?.981:1.052)];
+  };
+  sheet(m,curve,n,m.coarse?5:9,(u,v)=>shade(trim,.767+.273*v+.123*Math.cos(4*tau*u)*Math.sin(v*Math.PI)));
+  piping(m,u=>curve(u,0),n,.011,line,5);
+  if(m.coarse)return;
+  piping(m,u=>curve(u,.139,.002),n,.005,shade(line,1.202),5);
+  for(let j=-1;j<=4;j++)bead(m,...curve(.081*d*j,.238,.003),.012,j%2===0?gleam:gold);
+  if(!blade)for(const u of [.125,.375])piping(m,v=>curve(d*u,.145+v*.71,.003),10,.006,line,5);
+}
 function armour(m,s){
   const field=s.id.includes('village_'),boat=s.trade==='hook',blade=s.trade==='blade';
   const {trim,cloth}=s;
-  const [,jewel,bright]=colours(s);
+  const [,jewel]=colours(s);
   const plated=shade(cloth,.793);
   const line=field?0xd1904e:gold;
   const lames=m.coarse?10:14;
@@ -169,15 +192,29 @@ function armour(m,s){
   }
   waistband(m,.423,.113,ink,.029);
   waistband(m,.489,.041,trim,.024);
-  harness(m,boat?leather:trim,-1);
+  const colour=boat?leather:trim;
+  surface(m,finish.leather,()=>{
+    harness(m,colour,-1);
+    if(m.coarse)return;
+    // Set the webbing slider square to the diagonal strap.
+    m.group(...polar(-.317,.623,.034),-.317,()=>{
+      m.block(0,0,0,.085,.084,.022,brass,.007);
+      m.block(0,0,.012,.069,.064,.018,gleam,.007);
+      m.block(.007,-.002,.022,.06,.054,.011,shade(colour,.635),.005);
+      m.rod(-.037,0,.03,.014,0,.03,.008,gold,6);
+    },1,0,-.353);
+    for(let j=1;j<=4;j++){
+      const a=.116*j;
+      m.group(...polar(a,.578-.144*Math.sin(a),.028),a,()=>{
+        m.ellipsoid(0,0,0,.01,.01,.004,shade(colour,.48),7,4);
+      });
+    }
+  });
   m.group(0,.423,.391,0,()=>badgePin(m,s,.079));
   satchel(m,blade?-1:1,.394,shade(trim,.63),false);
   for(const d of sides){
-    m.group(.343*d,.718,.01,0,()=>surface(m,field?finish.leather:finish.metal,()=>{
-      m.lathe([[-.06,.149,.166,plated],[-.042,.178,.18,line],[-.028,.182,.183,trim],
-        [.026,.173,.165,trim],[.061,.122,.119,shade(trim,1.146)],[.084,.068,.073,trim],[.093,0,0]],m.coarse?9:16,true);
-      if(!m.coarse)bead(m,0,-.018,.169,.017,bright);
-    }),1,0,-d*.268);
+    m.group(.352*d,.722,.01,0,()=>surface(m,field?finish.leather:finish.metal,
+      ()=>shoulder(m,s,d,line,plated)),1,0,-d*.268);
   }
   m.group(0,.626,-.369,Math.PI,()=>badgePin(m,s,field?.084:.103));
   if(!blade)m.group(.154,.674,.339,.37,()=>badgePin(m,s,.056));
@@ -188,6 +225,14 @@ function armour(m,s){
     m.curve([[-.36,.344,-.271,.041,brass],[-.151,.506,-.385,.052,plated],
       [.143,.72,-.368,.053],[.36,.823,-.264,.046]],8);
     m.rod(.328,.813,-.278,.39,.851,-.261,.061,line,8);
+    if(!m.coarse){
+      m.rod(.382,.844,-.263,.398,.857,-.258,.052,brass,10);
+      m.rod(.396,.857,-.258,.401,.861,-.257,.035,ink,10);
+      const binding=(x,y,z)=>m.rod(x-.027,y-.019,z-.01,x,y,z,.057,leather,10);
+      for(let j=0;j<6;j++)binding(.317-.032*j,.803-.022*j,-.287-.015*j);
+      m.curve([[-.336,.366,-.318,.005,line],[-.146,.51,-.438,.008],
+        [.121,.705,-.427,.007],[.29,.792,-.337,.007]],5);
+    }
   }
 }
 

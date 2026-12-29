@@ -67,44 +67,30 @@ export function colours(s) {
 export function badgePin(m,s,w){
   const [n,jewel,petal]=colours(s);
   m.group(0,0,0,0,()=>{
-    m.ellipsoid(0,0,0,1,1,.291,shade(s.cloth,.67),12,6);
-    if(m.coarse)badge(m,0,0,.311,.816,gold,n);
-    else{
-      for(let i=0;i<n;i++)m.group(0,0,.251,0,()=>{
-        m.ellipsoid(0,.584,0,.142,.31,.129,petal,8,4);
-      },1,0,tau*i/n);
-    }
-    bead(m,0,0,.288,.348,brass);
-    bead(m,0,0,.423,.274,jewel);
-    if(!m.coarse)bead(m,-.073,.119,.629,.079,pearl);
+    m.ellipsoid(0,0,0,1,1,.24,shade(s.cloth,.568),12,5);
+    surface(m,finish.metal,()=>{
+      if(m.coarse)badge(m,0,0,.232,.914,gold,n);
+      else{
+        if(w>.09)piping(m,t=>[Math.sin(tau*t)*.961,Math.cos(tau*t)*.961,.058],24,.048,brass,5);
+        const wide=Math.min(.368,1.638/n);
+        for(let i=0;i<n;i++)m.group(0,0,.17,0,()=>{
+          // Engraved centre fold and a pointed tip, like the petals
+          // painted on the shields. The base tucks under the stone.
+          const at=(u,v)=>{
+            const b=2*u-1,q=Math.sin(v*Math.PI)**.806;
+            return [b*wide*q,.196+.762*v,.047+.15*q+.151*(1-v)-.127*Math.abs(b)*q];
+          };
+          sheet(m,at,4,7,(u,v)=>shade(petal,.671+.336*u+.182*v+.163*Math.sin(u*Math.PI)));
+          if(w>.09)piping(m,v=>at(.5,v*.82),6,v=>.031*(1-v*.672),gleam,4);
+        },1,0,tau*i/n);
+      }
+      bead(m,0,0,.293,.352,brass);
+    });
+    surface(m,finish.crystal,()=>{
+      bead(m,0,0,.423,.287,jewel);
+      if(!m.coarse)bead(m,-.073,.119,.641,.071,pearl);
+    });
   },w);
-}
-
-export function crest(m,s){
-  const base=s.trim;
-  surface(m,finish.metal,()=>{
-    m.lathe([[1.584,.071,.083,ink],[1.635,.094,.11,brass],[1.66,.082,.088,gold],
-      [1.702,.056,.06,brass],[1.722,.073,.074,gleam]],13,true);
-  });
-  surface(m,finish.feather,()=>{
-    const side=s.id.includes('village_')?1:-1;
-    const at=(t,u,o=0)=>{
-      const f=Math.sqrt(Math.max(0,Math.sin(Math.PI*t)));
-      const w=(u-.5)*.178*f+.009*Math.sin(17*t);
-      return [side*(.672*t+.047*t*t),1.696+.229*Math.sin(2.771*t)-.318*t*t*t+w,
-        -.008-.467*t+.063*f+.104*t*w+.068*f*Math.sin(Math.PI*u)+o];
-    };
-    for(const d of sides){
-      const c=d===1?base:shade(base,.77);
-      sheet(m,(t,u)=>at(t,u,d<0?-.027:0),14,4,(t,u)=>shade(c,.843+.223*u+.09*Math.sin(12*t)),d*side<0);
-    }
-    piping(m,t=>at(t,.502,.004),15,t=>.019-.016*t,shade(base,1.28),6);
-    if(!m.coarse)for(const d of sides)for(let j=1;j<=7;j++){
-      const a=j*.109;
-      piping(m,t=>at(a+t*.112,.5+d*t*.55,.006),4,t=>.009*(1-t)+.001,
-        shade(base,j%2===0?1.24:.804),4);
-    }
-  });
 }
 
 export function bandana(m,s){

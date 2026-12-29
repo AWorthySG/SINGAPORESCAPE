@@ -1,5 +1,6 @@
 import {badge,bead,brass,gold,gleam,ink,leather,pearl,rigid,sides,silver,steel,tau} from '../../preview-3d/models/figure.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
+import {piping} from '../../preview-3d/modelling.js';
 import {track} from '../../preview-3d/models/leverage.js';
 import {ease} from '../../preview-3d/models/joints.js';
 import {shade} from '../creatures/shapes.js';
@@ -14,6 +15,7 @@ export function shield(m,s) {
   const back=pts(.981,.115);
   const rows=[back,pts(1,.142),pts(.974,.169),pts(.84,.168),pts(.797,.162),pts(.253,.207)];
   const colours=[ink,brass,gold,ink,plate];
+  const watch=s.id.startsWith('watch_');
   for(let j=0;j<v.length;j++){
     const k=(j+1)%v.length;
     m.tri([0,0,.127],back[j],back[k],0x472922);
@@ -23,10 +25,18 @@ export function shield(m,s) {
     }
     m.tri(rows[5][k],rows[5][j],[0,0,.214],plate);
     if(j%2===0)bead(m,...rows[3][j],.014,gleam);
+    if(!m.coarse){
+      for(const h of [2,4])m.rod(...rows[h][j],...rows[h][k],.006,h===2?gleam:brass,6);
+      m.rod(...back[j],...back[k],.01,leather,6);
+    }
   }
+  if(!m.coarse)surface(m,finish.leather,()=>{
+    for(const d of sides)m.curve([[.125*d,.139,.105,.023,leather],[.151*d,.056,.064,.022],
+      [.17*d,-.012,.072,.019],[.116*d,-.084,.097,.016]],7);
+  });
   for(const d of sides)m.rod(0,.102*d,.119,0,.097*d,0,.022,brass,7);
   m.rod(0,-.114,0,0,.114,0,.034,leather,7);
-  if(s.id.startsWith('watch_'))m.group(0,.019,.203,0,()=>badgePin(m,s,.133));
+  if(watch)m.group(0,.019,.205,0,()=>badgePin(m,s,.163));
   else badge(m,0,.012,.21,.12,gold,7);
 }
 function steelEdge(m,kind) {
@@ -38,6 +48,16 @@ function steelEdge(m,kind) {
     const w=Math.min(1,(1-t)*(bend?3.18:4.5));
     return [bend*t*t+k*width*w*(1-.316*t*t),.124+t*reach,d*.024*w*(1-Math.abs(k))];
   };
+  if(bend&&!m.coarse){
+    for(const d of sides){
+      const fuller=(t,r=0)=>{
+        const [x,y,z]=ring(.53+7.96*t,-.31,d);
+        return [x+r,y,z];
+      };
+      piping(m,t=>fuller(t),18,t=>.0051-.002*t,shade(steel,.715),5);
+      piping(m,t=>fuller(t,.008),18,.0027,silver,4);
+    }
+  }
   for(const d of sides)for(let j=0;j<10;j++)for(const k of sides){
     const a=ring(j,k,d),b=ring(j+1,k,d),p=ring(j,0,d),q=ring(j+1,0,d);
     const c=d===k?silver:steel;
@@ -69,6 +89,11 @@ export function guardWeapon(m,kind) {
     m.lathe([[-.535,.019,.019,ink],[-.519,.041,.041,brass],[-.488,.04,.04,gold],
       [-.483,.031,.031,0x6e3123],[.528,.028,.028,0x9f5532],[.574,.036,.036,brass],
       [.701,.039,.039,0x5b352e]],10,true);
+  });
+  if(!m.coarse)surface(m,finish.leather,()=>{
+    const grip=(t,o=0)=>[.031*Math.sin(9*tau*t),-.136+.272*t+o,.031*Math.cos(9*tau*t)];
+    piping(m,t=>grip(t),88,.007,0x512920,5);
+    piping(m,t=>grip(t,.01),88,.004,0xbd7335,4);
   });
   for(const y of [-.132,.128,.508,.653])m.frustum(0,y,0,.038,.038,.021,gold,8);
   surface(m,finish.metal,()=>{
@@ -165,25 +190,62 @@ export function stance(p,s) {
     +ease(u,.732,.816)-ease(u,.832,.958))*.064};
 }
 
+// Work in hilt space. The palm follows the angle of the weapon and the
+// thumb crosses the index finger, even through an overhead hook strike.
+function hold(m,d,s){
+  surface(m,finish.skin,()=>{
+    const c=s.skin,warm=shade(c,.812),light=shade(c,1.067),n=m.coarse?7:12;
+    m.ellipsoid(.039*d,-.002,-.031,.062,.083,.061,warm,n,m.coarse?4:7);
+    m.ellipsoid(.009*d,.023,-.048,.078,.064,.046,c,n,m.coarse?4:7);
+    if(m.coarse===2){
+      m.ellipsoid(0,0,.027,.088,.092,.057,c,8,5);
+      return;
+    }
+    const pt=(x,y,z,r,col)=>[x*d,y,z,r,col];
+    for(let j=0;j<4;j++){
+      const y=.057-.04*j,r=.0255-.0008*j,h=.078-.004*Math.abs(j-1);
+      m.sweep([pt(h*.93,y,-.047,r,warm),pt(h,y+.003,.003,r*1.19,c),
+        pt(.054,y+.002,.049,r,light),pt(.022,y+.002,.066,r,light),
+        pt(-.013,y,.064,r,c),pt(-.041,y-.006,.04,r*.883,c),
+        pt(-.047,y-.008,.022,r*.41,warm)],m.coarse?5:8,true);
+    }
+    m.sweep([pt(.012,.042,-.054,.026,warm),pt(-.039,.04,-.052,.041,c),
+      pt(-.067,.032,-.02,.038,c),pt(-.077,.021,.018,.034,light),
+      pt(-.069,.009,.056,.031,light),pt(-.046,-.002,.071,.024,c),
+      pt(-.037,-.007,.075,.009,warm)],m.coarse?6:10,true);
+    if(!m.coarse)m.group(-.062*d,.005,.08,-.702*d,()=>{
+      m.ellipsoid(0,0,0,.016,.018,.006,shade(light,1.127),9,5);
+    });
+  });
+}
 export function defend(m,s,arm,p,pose) {
   const {kind,u,pull,hit,follow,charge}=pose;
   const {step,t}=p;
   const [x,y,z,yaw,pitch,roll]=track(charge?.263:u,forms[kind]);
   const grip=[x,y+.047*step+.012*Math.sin(t*2.9),z];
-  arm(-1,grip);
+  const wrap=!!s.skin&&kind!=='fists';
+  arm(-1,grip,false,wrap);
   if(kind!=='fists')m.group(...grip,yaw,()=>{
+    if(wrap)rigid(m,'sentry/grip/'+s.skin,b=>hold(b,-1,s),m.coarse);
     rigid(m,'sentry/weapon/'+kind,b=>guardWeapon(b,kind),m.coarse);
   },1,pitch-.057*step,roll);
   const brace=.642+.077*pull+.019*Math.cos(t*3.01);
   if(kind==='spear'&&s.id!=='mercenary_spear_guard'){
     const left=[.436-.247*pull+.052*hit,brace,.358+.167*pull-.14*hit];
-    arm(1,left);
-    m.group(...left,.48-.383*pull+.454*hit,()=>rigid(m,'sentry/shield/'+s.id,b=>shield(b,s),m.coarse),
+    arm(1,left,false,wrap);
+    m.group(...left,.48-.383*pull+.454*hit,()=>rigid(m,'sentry/shield/'+s.id,b=>{
+      if(wrap)hold(b,1,s);
+      surface(b,finish.metal,()=>shield(b,s));
+    },m.coarse),
       1,.067-.142*pull,.043*step-.113*hit);
   }else if(kind==='hook'){
     const left=[.474+.057*hit,.617+.11*pull+.083*follow-.053*step,.287-.101*hit];
-    arm(1,left);
-    m.group(...left,.398,()=>rigid(m,'sentry/coil',rope,m.coarse),1,.097*step-.17*hit,.122*step);
+    arm(1,left,false,wrap);
+    m.group(...left,.398,()=>{
+      if(wrap)m.group(0,.02,0,0,()=>rigid(m,'sentry/coilHand/'+s.skin,g=>hold(g,1,s),m.coarse),
+        1,.078,-1.312);
+      rigid(m,'sentry/coil',rope,m.coarse);
+    },1,.097*step-.17*hit,.122*step);
   }else if(kind==='fists'){
     arm(1,[.366-.078*hit,brace+.09*hit,.319+.156*hit]);
   }else{

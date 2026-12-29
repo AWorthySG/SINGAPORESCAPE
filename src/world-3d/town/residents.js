@@ -28,6 +28,7 @@ import {bend as bendElbow} from '../../preview-3d/models/sleeves.js';
 import {carriesExtra,craftPose,extraHand,meal} from './handwork.js';
 import {features} from './features.js';
 import {expression} from './likeness.js';
+import { plume } from './watch.js';
 import { human } from './heads.js';
 import { defend, stance } from './guard.js';
 import { carries, cargo } from './cargo.js';
@@ -127,6 +128,7 @@ function body(m,s,p) {
       m.group(0,1.153,.018,(talk?.095:.037)*Math.sin(t*1.59)-.059*step-.717*move,()=>{
         m.group(0,-1.113,-.026,0,()=>{
           rigid(m,'town/head/'+s.id,b=>human(b,s),m.coarse);
+          if(s.cap==='plume')plume(m,s,p);
           expression(m,s,guard,p);
         });
       },.918,nod,-.021*step);
@@ -241,7 +243,7 @@ function body(m,s,p) {
       arm(-side,free,s.id!=='life_hiker'&&(!!greeting||salute));
       if(s.id==='life_hiker')m.group(...free,.073,()=>rigid(m,'prop/hiker/flask',waterFlask,m.coarse),1,-.079,-.071);
       if(s.id==='hawker')m.group(...free,.26,()=>rigid(m,'prop/hawker/towel',foldedTowel),1.25);
-      m.group(...hand,.073+.563*hit,()=>rigid(m,'prop/'+s.id,b=>s.id==='town_transit_arun'?meal(b):tool(b,s)),perch?1.327:s.trade==='violin'?1.436:staff?1.19:1.061,.136*step+1.211*hit,staff?.144:-.073);
+      m.group(...hand,.073+.563*hit,()=>rigid(m,'prop/'+s.id,b=>s.id==='town_transit_arun'?meal(b):tool(b,s),m.coarse),perch?1.327:s.trade==='violin'?1.436:staff?1.19:1.061,.136*step+1.211*hit,staff?.144:-.073);
     }
   },1,(guard?.145*pose.hit-.053*pose.pull:.136*hit)-.137*hurt+accent*.027+(load?-.047:.047*walk),
     calling?.071:talk&&p.gesture==='ask'?-.062*accent:.041*step);
