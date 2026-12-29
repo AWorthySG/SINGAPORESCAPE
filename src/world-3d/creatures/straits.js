@@ -4,26 +4,15 @@ import { gold, dark, bead, bell, sides, cream, brass, ice, pearl, slate, moss,
   spike, gem, leaf, rosette, rig, blossom } from '../bosses/forms.js';
 import {barrel,weightLeg,elephantHead,serowHead} from './heavy.js';
 import {cacheRaid} from './caches.js';
-import { monkey } from './mammals.js';
-import { hog, stagBeetle } from './rooters.js';
+import {artist} from '../forms/atelier.js';
+import {hog} from './rooters.js';
+import {resinStag} from '../forms/resin.js';
 
 import {snack} from '../forms/pantry.js';
 function thieves(m,p) {
   cacheRaid(m,p,snack,bell);
 }
 
-function artist(m,p) {
-  const {step,hit,t}=p;
-  monkey(m,p);
-  const y=.67+.034*Math.sin(t*4)-.046*hit,colors=[0xe53594,ice,gold];
-  for(let j=-1;j<=1;j++) bead(m,.107*j,y+.211,.146+.052*(1-j*j),.051,colors[j+1]);
-  m.group(.27+.15*hit,.269+.13*step+.23*hit,.22+.281*hit,.051,()=>{
-    m.rod(0,-.179,0,0,.249,0,.033,0xb16633,7);
-    m.frustum(0,.23,0,.046,.061,.089,gold,7);
-    m.sweep([[0,.252,0,.055,pearl],[0,.33,0,.077,ice],[.026,.434,0,.012,0x2453cf]],8);
-    if (hit>.43) for(let j=0;j<3;j++) bead(m,.066*j,.483+.077*hit,.066*j,.026,colors[j]);
-  },1,.34+1.32*hit,-.36);
-}
 function grove(m,p) {
   const {key,t,drive,c,step,prep}=p;
   if(key==='id_sago_boar') {
@@ -33,12 +22,6 @@ function grove(m,p) {
       m.rod(x*.7,.68,-.223,x,y,-.222-.117*i*i,.037,brass,7);
       rosette(m,x,y,-.222-.117*i*i,i?.26:.343,moss,7,-.151);
     }
-    return;
-  }
-  if(key==='my_resin_stag') {
-    stagBeetle(m,p);
-    m.ellipsoid(0,.398,-.109,.232,.194,.251,0xac4124,10,5);
-    for(let i=-1;i<=1;i++) gem(m,.122*i,.48-.011*i*i,.045,.071,i?gold:0xff8f18);
     return;
   }
   const elephant=key==='id_peat_elephant';
@@ -90,6 +73,6 @@ export const islandGrove={
   id_durian_bat:rig(thieves,1.464,1.218,0x693848,0xfab15e),
   id_sago_boar:rig(grove,1.213,1.324,0x48343a,0xfeb376),
   my_cloud_serow:rig(grove,1.027,1.29,0x647090,pearl),
-  my_resin_stag:rig(grove,.982,.921,0xb54c19,gold),
+  my_resin_stag:rig(resinStag,.982,.921,0xb54c19,gold),
   id_peat_elephant:rig(grove,1.165,1.109,0x7b5d55,0xd6b69b),
 };

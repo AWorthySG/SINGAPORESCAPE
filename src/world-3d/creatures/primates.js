@@ -176,11 +176,11 @@ function parasol(m,p,hand,reach,fan){
 }
 export function monkey(m,p){
   const {t,step,hit,key}=p,{fan=1,mane=1,reach=1,habitat}=p.form||{};
-  const ape=key==='orangutan',leaf=key==='banded_leaf_monkey',artist=key==='my_paint_langur';
-  const c=ape?0xc9551c:leaf?0x544d64:artist?p.c:0x985124;
-  const skin=leaf?0xb8a2a3:ape?0xb47855:artist?p.k:0xffc48e;
-  const fur=ape?0xf38628:leaf?0x8e87a2:artist?p.c:0xcc772a;
-  const paw=ape?0x8c4935:leaf?0x342a3b:artist?0x704033:0xd78952;
+  const ape=key==='orangutan',leaf=key==='banded_leaf_monkey';
+  const c=ape?0xc9551c:leaf?0x544d64:0x985124;
+  const skin=leaf?0xb8a2a3:ape?0xb47855:0xffc48e;
+  const fur=ape?0xf38628:leaf?0x8e87a2:0xcc772a;
+  const paw=ape?0x8c4935:leaf?0x342a3b:0xd78952;
   const {stage}=p.form||{};
   const pick=leaf||stage==='young'||stage==='wild'||habitat&&stage!=='feral'&&stage!=='dire';
   const rise=leaf?.109:stage==='young'?-.021:stage==='elder'?.029:stage==='dire'?.054:0;
@@ -193,23 +193,21 @@ export function monkey(m,p){
     m.curve([[d*.113,y-.094,-.179,.103,c],[d*.181,y-.13,-.119,.129,fur],
       [...knee,.104,c],[foot[0],foot[1]+.044,foot[2]-.051,.061,c],[...foot,.036,paw]],10);
     m.group(...foot,d*.203,()=>grasp(m,d,paw),.883);
-    const carry=pick&&!ape&&!artist&&d===(habitat?-1:1);
+    const carry=pick&&!ape&&d===(habitat?-1:1);
     const pose=carry?(stage==='young'?.133:stage==='elder'?.247:.212)+.027*Math.sin(5*t):ape&&d>0?.191:.064;
-    const hand=artist?[d*(.27+.15*hit),.269+.13*d*step+.23*hit,.22+.281*hit]:
-      [d*((ape?.394:carry?.289:leaf?.223:stage==='feral'?.313:.171)+.069*hit),pose+.061*Math.max(0,-d*step)+(carry?.133:.216)*hit,
+    const hand=[d*((ape?.394:carry?.289:leaf?.223:stage==='feral'?.313:.171)+.069*hit),pose+.061*Math.max(0,-d*step)+(carry?.133:.216)*hit,
         .208+.076*step*d+.32*hit+(carry?.079:0)];
     const elbow=[d*(ape?.39:carry?.311:.247),y-.073+.07*hit,.088+.071*hit];
     forearm(m,d,[d*.179,y+.124,.014],elbow,hand,(ape?.109:leaf?.058:.072)*(.839+.161*mane),c,fur);
     if(ape)ruff(m,elbow[0],elbow[1]+.013,elbow[2],d*1.112,.111,.114,.188,c,fur,6);
     if(leaf)m.sweep([[...hand,.044,pearl],[hand[0],hand[1]+.06,hand[2]-.039,.053,pearl]],8);
-    m.group(...hand,d*.147,()=>grasp(m,d,paw,artist||carry||ape&&d>0||hit>.3),ape?1.073:.832,hit*.696,artist?.731:0);
+    m.group(...hand,d*.147,()=>grasp(m,d,paw,carry||ape&&d>0||hit>.3),ape?1.073:.832,hit*.696);
     if(ape&&d===1)parasol(m,p,hand,.726+.274*reach,fan);
     if(carry)m.group(...hand,.147*d,()=>forage(m,p,d,leaf),leaf?1:.852,hit*.696);
   }
-  m.group(0,artist?.67+.034*Math.sin(t*4)-hit*.046:y+.274,
-    (artist?.028:.121)+.095*hit,.079*step,()=>{
-    simianFace(m,p,{ape,leaf:leaf||artist,c,fur,skin,paw});
-    if(!artist)simianProfile(m,p,c,fur,leaf,ape);
+  m.group(0,y+.274,.121+.095*hit,.079*step,()=>{
+    simianFace(m,p,{ape,leaf,c,fur,skin,paw});
+    simianProfile(m,p,c,fur,leaf,ape);
     if(!ape&&habitat&&stage==='dire')for(const d of sides)
       ruff(m,.179*d,-.09,.077,d*.973,.109,.132,.239,c,fur,6);
     if(habitat==='russet'||habitat==='local')for(const d of sides)
