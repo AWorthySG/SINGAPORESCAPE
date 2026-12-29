@@ -1,3 +1,4 @@
+import {simianTail,simianProfile,forage} from '../forms/arboreal.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {contour,marking} from './contour.js';
@@ -144,26 +145,34 @@ export function simianChest(m,p,c,k,ape=false){
     ruff(m,d*.169,.064,-.071,d*1.526,.064,.126,.174*mane,c,shade(c,1.126));
   }
 }
-function parasol(m,hand,reach,fan){
-  const [x,y,z]=hand,h=1.111;
+function parasol(m,p,hand,reach,fan){
+  const {stage,habitat}=p.form||{};
+  const old=stage==='elder',high=stage==='ancient';
+  const [x,y,z]=hand,h=(high?1.317:old?1.144:1.113)+.036*p.step-.054*p.hit;
   m.curve([[x,y-.092,z,.021,0x716019],[x+.021,y+.166,z,.019,0x557226],
-    [x*.807,.937,.077,.022],[.036,h,.052,.015]],7);
-  m.group(.036,h,.052,0,()=>{
-    for(let j=0;j<8;j++){
-      m.group(0,0,0,j*.7854,()=>{
-        const length=.389*reach*.36+.287+.043*Math.sin(j*2.21);
+    [x*1.193,h-.097,.051,.022],[x*.679,h,.052,.015]],7);
+  m.group(x*.679,h,.052,0,()=>{
+    const count=high?11:old?6:8;
+    for(let j=0;j<count;j++){
+      m.group(0,0,0,j*2*Math.PI/count,()=>{
+        const length=.389*reach*.36+(high?.364:old?.292:.237)+.043*Math.sin(j*2.21);
         const rows=[];
         for(let i=0;i<=8;i++){
           const u=i/8,z=u*length,r=(.053*Math.sin(u*Math.PI)+.106*u)*(i===8?.141:1);
-          const h=-.134*u*u+.057*Math.sin(u*3.141);
+          const h=(old?-.213:high?-.086:-.127)*u*u+.057*Math.sin(u*3.141);
           rows.push([[-r,h-.018,z],[r,h-.016,z]]);
         }
         const at=vane(m,rows,j%2?0x638824:0x769d1c,0x355724,{axis:[0,1,0],camber:.047,vein:0xb5d151});
         const rib=rows.map((r,i)=>[...at(i/8,.496,.006),.012-i*.001,0xb7d858]);
         m.sweep(rib,5);
       });
+      if(habitat||high)for(let i=0;i<2;i++){
+        const a=j*2*Math.PI/count;
+        m.curve([[0,0,0,.014,0x568a27],[.12*Math.cos(a),.061,.117*Math.sin(a),.037,0x82b632],
+          [.27*Math.cos(a),.183-.093*i,.179*Math.sin(a),.001,0xf5be43]],6);
+      }
     }
-  },.811+.189*fan,-.127,-.098);
+  },.811+.189*fan,-.097,habitat?.244:old?-.301:-.176);
 }
 export function monkey(m,p){
   const {t,step,hit,key}=p,{fan=1,mane=1,reach=1,habitat}=p.form||{};
@@ -172,36 +181,38 @@ export function monkey(m,p){
   const skin=leaf?0xb8a2a3:ape?0xb47855:artist?p.k:0xffc48e;
   const fur=ape?0xf38628:leaf?0x8e87a2:artist?p.c:0xcc772a;
   const paw=ape?0x8c4935:leaf?0x342a3b:artist?0x704033:0xd78952;
-  const y=.407+.021*Math.sin(4*t)+.034*Math.abs(step)-hit*.072;
+  const {stage}=p.form||{};
+  const pick=leaf||stage==='young'||stage==='wild'||habitat&&stage!=='feral'&&stage!=='dire';
+  const rise=leaf?.109:stage==='young'?-.021:stage==='elder'?.029:stage==='dire'?.054:0;
+  const y=.407+rise+.021*Math.sin(4*t)+.034*Math.abs(step)-hit*.072;
   m.group(0,y,-.039,.102*step,()=>simianChest(m,p,c,leaf?pearl:ape?fur:skin,ape),1,.174+.21*hit);
-  if(!ape){
-    const a=.079*Math.sin(3.83*t);
-    const len=.717+.283*reach;
-    m.curve([[0,y-.135,-.166,.059,c],[.036,.142,-.323,.052,c],[.161,.112,-.414,.046,fur],
-      [.329,.157,-.416,.041,c],[.429+a,.298*len,-.362,.036,fur],
-      [.448+a,.427*len,-.333,.032,c],[.424+a,.521*len,-.291,.029,c],[.365+a,.58*len,-.255,.027,fur],
-      [.273+a,.553*len,-.236,.019,c],[.279+a,.481*len,-.204,.003,fur]],9);
-  }
+  if(!ape)simianTail(m,p,leaf,y,c,fur);
   for(const d of sides){
     const foot=[d*(ape?.221:.182),.05+.054*Math.max(0,d*step),-.061-.088*d*step];
     const knee=[d*(ape?.232:.203),y-.173,.011];
     m.curve([[d*.113,y-.094,-.179,.103,c],[d*.181,y-.13,-.119,.129,fur],
       [...knee,.104,c],[foot[0],foot[1]+.044,foot[2]-.051,.061,c],[...foot,.036,paw]],10);
     m.group(...foot,d*.203,()=>grasp(m,d,paw),.883);
+    const carry=pick&&!ape&&!artist&&d===(habitat?-1:1);
+    const pose=carry?(stage==='young'?.133:stage==='elder'?.247:.212)+.027*Math.sin(5*t):ape&&d>0?.191:.064;
     const hand=artist?[d*(.27+.15*hit),.269+.13*d*step+.23*hit,.22+.281*hit]:
-      [d*((ape?.341:.176)+.069*hit),(ape&&d>0?.189:.064)+.061*Math.max(0,-d*step)+.216*hit,
-        .208+.076*step*d+.32*hit];
-    const elbow=[d*(ape?.331:.247),y-.073+.07*hit,.088+.071*hit];
-    forearm(m,d,[d*.179,y+.124,.014],elbow,hand,(ape?.109:.072)*(.839+.161*mane),c,fur);
+      [d*((ape?.394:carry?.289:leaf?.223:stage==='feral'?.313:.171)+.069*hit),pose+.061*Math.max(0,-d*step)+(carry?.133:.216)*hit,
+        .208+.076*step*d+.32*hit+(carry?.079:0)];
+    const elbow=[d*(ape?.39:carry?.311:.247),y-.073+.07*hit,.088+.071*hit];
+    forearm(m,d,[d*.179,y+.124,.014],elbow,hand,(ape?.109:leaf?.058:.072)*(.839+.161*mane),c,fur);
     if(ape)ruff(m,elbow[0],elbow[1]+.013,elbow[2],d*1.112,.111,.114,.188,c,fur,6);
     if(leaf)m.sweep([[...hand,.044,pearl],[hand[0],hand[1]+.06,hand[2]-.039,.053,pearl]],8);
-    m.group(...hand,d*.147,()=>grasp(m,d,paw,artist||ape&&d>0||hit>.3),ape?1.073:.832,hit*.696,artist?.731:0);
-    if(ape&&d===1)parasol(m,hand,.726+.274*reach,fan);
+    m.group(...hand,d*.147,()=>grasp(m,d,paw,artist||carry||ape&&d>0||hit>.3),ape?1.073:.832,hit*.696,artist?.731:0);
+    if(ape&&d===1)parasol(m,p,hand,.726+.274*reach,fan);
+    if(carry)m.group(...hand,.147*d,()=>forage(m,p,d,leaf),leaf?1:.852,hit*.696);
   }
   m.group(0,artist?.67+.034*Math.sin(t*4)-hit*.046:y+.274,
     (artist?.028:.121)+.095*hit,.079*step,()=>{
     simianFace(m,p,{ape,leaf:leaf||artist,c,fur,skin,paw});
+    if(!artist)simianProfile(m,p,c,fur,leaf,ape);
+    if(!ape&&habitat&&stage==='dire')for(const d of sides)
+      ruff(m,.179*d,-.09,.077,d*.973,.109,.132,.239,c,fur,6);
     if(habitat==='russet'||habitat==='local')for(const d of sides)
       ruff(m,d*.173,-.021,.142,d*.67,.161,.064,.152*mane,c,fur,4);
-  },ape?1.087:1.021,.039+.135*hit,-.051*step);
+  },ape?1.087:leaf?.918:1.021,.039+.135*hit,-.051*step);
 }
