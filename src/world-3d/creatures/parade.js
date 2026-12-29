@@ -1,3 +1,4 @@
+import {choir,tinsel} from '../forms/carol.js';
 import {bauble,lanternJelly} from '../forms/goldwork.js';
 import {snowglobe,wreath} from '../forms/garland.js';
 import {bow,berries,santa} from '../forms/trimmings.js';
@@ -90,25 +91,11 @@ function festiveFauna(m,p) {
       pasture(m,{...p,key:'jelly_deer',c:0xea4057,k:0xfc9298});
       for(const d of sides) for(let j=-1;j<=1;j++)bead(m,.205*d,.524,j*.11-.093,.035,pearl);
       break;
-    case 'parade_tinsel':
-      snake(m,{...p,key:'tinsel',c:0xd39524,k:pearl});
-      for(let i=0;i<21;i++) {
-        const a=.2992*i,x=.313*Math.sin(a),z=.323*Math.cos(a)-.079;
-        m.frustum(x,.232,z,.087,.009,.151,i%2?gold:toffee,5);
-      }
-      bow(m,.13*Math.sin(t*3),.607-hit*.258,.333+hit*.307);
-      break;
+    case 'parade_tinsel':return tinsel(m,p);
     case 'parade_bauble':return bauble(m,p);
     case 'parade_globe':return snowglobe(m,p);
     case 'parade_lantern':return lanternJelly(m,p);
-    case 'parade_choir':
-      spectre(m,{...p,key:'violet_whisper'});
-      santa(m,.943+.07*Math.sin(t*3),.091,.99);
-      for(const d of sides) m.group(d*.111,.492,.28+hit*.225,-.37*d,()=>{
-        m.block(0,0,0,.213,.239,.052,pine,.017);
-        badge(m,0,0,.034,.079,gold);
-      });
-      break;
+    case 'parade_choir':return choir(m,p);
     case 'parade_comet':
       confectionFlier(m,p,false);
       break;
