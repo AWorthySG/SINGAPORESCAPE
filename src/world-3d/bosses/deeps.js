@@ -1,3 +1,4 @@
+import {anglerBody,hookedTail} from './angler.js';
 import {lapidary,sapphireTail,silkTail,knots,cheekFolds} from './courtFins.js';
 import {surfaceHunter} from './riverLords.js';
 import {fork,cascade} from './riverFans.js';
@@ -65,6 +66,7 @@ function scales(m,p,s,chip,skin){
 function shell(m,p,s,chip){
   const {c,k}=p;
   const {r,high:h}=s;
+  if(s.lamp)return anglerBody(m,p,chip);
   if(s.blue&&!p.form?.lair)return lapidary(m,p,chip);
   if(s.shark){
     const skin=contour(m,[[-.475,0,.016,.016],[-.396,.129,-.109,.132],
@@ -129,13 +131,7 @@ function shell(m,p,s,chip){
     }
   }else{
     if(!chip&&!(s.snake&&p.form?.lair))dorsal(m,p,s);
-    if(s.lamp){
-      for(const d of sides)for(let i=0;i<3;i++) {
-        const z=.164-.057*i,x=d*r*Math.sqrt(1-(z/.49)**2);
-        m.curve([[x*.909,.148,z,.004,k],[x*.984,.097,z+.022,.013,ink],
-          [x*1.01,.008,z+.03,.01,ink],[x*.967,-.082,z+.01,.004,slate]],7);
-      }
-    }else scales(m,p,s,chip,body);
+    scales(m,p,s,chip,body);
   }
   if(s.koi&&!s.green||s.sword&&!s.lair||s.snake||s.blue)
     m.group(0,h*.934,.136,.013,()=>coronet(m,.134,s.blue?ice:red));
@@ -201,23 +197,31 @@ function buoy(m){
   }),1,1.336);
 }
 function lure(m,p){
-  const x=-.153+.101*Math.sin(p.t*3.121),y=.198+.078*p.prep-.069*p.drive;
+  const x=-.167+.076*Math.sin(p.t*3.121),y=.279+.052*p.prep-.027*p.drive;
   const z=.614+.081*p.drive-.054*p.prep;
   m.curve([[0,.231,.167,.029,slate],[x*.321,.432,.25,.021,slate],[x,.493,.462,.014,slate],
     [x,.415,z,.011,slate],[x,y+.112,z,.009,gold]],8);
   m.group(x,y,z,0,()=>{
-    joint(m,p,2,0,0,0,.102,chip=>{
+    joint(m,p,2,.121,-.011,.044,.179,chip=>{
       if(chip)return;
-      const glow=p.windup?0xff5c31:p.rage?0xff9d31:0xffda57;
-      m.lathe([[-.151,.011,.012,red],[-.092,.033,.031,brass],[-.086,.064,.064,gold],[-.071,.07,.07,red],
-        [-.052,.076,.076,glow],[0,.096,.096,gleam],[.055,.071,.071,glow],[.076,.063,.063,red],
-        [.09,.063,.063,gold],[.102,.037,.037,brass],[.131,.017,.016]],11,true);
-      for(let j=0;j<6;j++)m.group(0,0,0,j*1.0472,()=>{
-        m.curve([[0,-.073,.066,.007,brass],[0,0,.098,.006,gold],[0,.073,.066,.007,brass]],5);
-      });
-      bead(m,0,.013,.092,.016,cream);
+      const x2=.373+.052*p.beat,y2=.078-.023*p.drive;
+      m.curve([[0,.123,0,.013,brass],[.168,.254,.011,.014,brass],[x2,.254,.024,.011,gold],
+        [x2,y2+.091,.026,.009,gold]],7);
+      m.group(x2,y2,.026,0,()=>lampion(m,p),.713,.036,-.486*p.beat);
+      lampion(m,p);
     });
   },1,.382*p.drive,.347*p.beat);
+}
+function lampion(m,p){
+  const glow=p.windup?0xff5c31:p.rage?0xff9d31:0xffda57;
+  m.lathe([[-.151,.011,.012,red],[-.092,.033,.031,brass],[-.086,.064,.064,gold],[-.071,.07,.07,red],
+    [-.052,.076,.076,glow],[0,.096,.096,gleam],[.055,.071,.071,glow],[.076,.063,.063,red],
+    [.09,.063,.063,gold],[.102,.037,.037,brass],[.131,.017,.016]],11,true);
+  for(let j=0;j<6;j++)m.group(0,0,0,j*1.0472,()=>{
+    m.curve([[0,-.073,.066,.007,brass],[0,0,.098,.006,gold],[0,.073,.066,.007,brass]],5);
+  });
+  bead(m,0,.013,.092,.016,cream);
+  m.frustum(0,-.147,0,.026,.013,.071,red,8);
 }
 
 function barbels(m,p,s,chip){
@@ -261,7 +265,8 @@ export function reef(m,p) {
       cresting(m,.137,.043,-.116,.907,0x38b6d1,cream);
     });
     const swing=Math.sin(t*5.27)*.379+drive*.673-.436*prep;
-    m.group(0,blue?.064:.011,-.312,whale?0:s.lair?-.286*swing:-swing,()=>{
+    if(lamp)hookedTail(m,p);
+    else m.group(0,blue?.064:.011,-.312,whale?0:s.lair?-.286*swing:-swing,()=>{
       const tail=chip=>{
         if(s.lair&&!chip){
           const flare=.048*Math.sin(5.57*t);
@@ -282,7 +287,7 @@ export function reef(m,p) {
         m.curve([[0,0,0,r*.55,c],[0,.011,-.151,.093,c],[0,.013,-.217,.056,c]],10);
         if(!chip)m.group(0,.014,-.196,-swing*.481,()=>p.form?.lair?caudal(m,p,s):green?fork(m,p):blue?sapphireTail(m,p):emperor?silkTail(m,p):tailLobes(m,p,s));
       };
-      if(whale||lamp)tail(false);
+      if(whale)tail(false);
       else if(s.lair)joint(m,p,1,.072,-.234,.327,.157,tail);
       else joint(m,p,koi?2:1,.049,.034,-.32,.173,tail);
     },1,whale?swing*.643:.16-.184*drive,whale?1.571:.049);

@@ -30,14 +30,7 @@ export function dorsal(m,p,s){
     m.group(0,.035,-.067,0,()=>reefDorsal(m,c,shade(c,.73),true),1.251);
     return;
   }
-  if(s.lamp){
-    m.group(0,.196,-.094,0,()=>{
-      m.lathe([[0,.059,.191,c],[.121,.048,.133,c,-.038],[.218,.033,.079,shade(c,1.125),-.072],
-        [.276,.021,.046,shade(c,1.376),-.136],[.314,0,0,cream,-.216]],10,true);
-      m.curve([[0,.053,.164,.009,k],[0,.173,.054,.009,k],[0,.252,-.059,.007,k],[0,.313,-.215,.003,k]],5);
-    });
-    return;
-  }
+
   const colour=s.lair?0xd93223:s.blue?0x4364e8:s.sword?0x2e4dd9:s.green?0x26a076:s.snake?0x5c8723:redFin;
   const rib=s.blue?ice:s.green?0xd8f193:gold;
   const fan=[];
@@ -60,19 +53,19 @@ export function tailLobes(m,p,s){
     }),1.287);
     return;
   }
-  if(s.whale||s.lamp){
+  if(s.whale){
     for(const d of sides) {
-      const r=s.whale?.378:s.lamp?.248:d>0?.419:.274;
-      const tip=s.whale?-.28:s.lamp?-.217:d>0?-.408:-.213;
+      const r=.378;
+      const tip=-.28;
       const axis=[1,0,0];
-      const leading=s.shark?-.06:-.013;
+      const leading=-.013;
       const rows=[[[0,0,.058],[0,0,-.147]],
         [[0,.236*d*r,leading],[0,.242*d*r,-.182]],
         [[0,.611*d*r,tip*.289],[0,.617*d*r,tip*.317-.141]],
         [[0,.892*d*r,tip*.723],[0,.907*d*r,tip*.813-.068]],
         [[0,r*d,tip],[0,r*d,tip-.006]]];
-      for(const side of sides)vane(m,rows,c,s.lamp?accent:shade(c,.654),
-        {camber:s.lamp?.019:.041,axis:axis.map(x=>x*side),vein:shade(c,1.142)});
+      for(const side of sides)vane(m,rows,c,shade(c,.654),
+        {camber:.041,axis:axis.map(x=>x*side),vein:shade(c,1.142)});
       m.curve(rows.map(([v],i)=>[...v,[.041,.031,.022,.014,.001][i],c]),7);
     }
     return;
@@ -127,7 +120,7 @@ export function sideFin(m,p,s,d,wear){
 export function fangs(m,p,r,chip,hue=cream,fang=false,shark=false){
   const y=r*(.563+.273*p.prep+.512*p.drive),n=fang?4:3;
   // Anchor the upper teeth under the projecting rostrum as the jaw drops.
-  const top=shark?r*.563:y;
+  const top=shark?r*.563:fang?r*(.61+.073*p.drive):y;
   m.ellipsoid(0,-y*.303-(y-top)*.347,.025,r,y-(y-top)*.347,.064,0x30152d,14,9);
   m.ellipsoid(0,-y*.902,.061,r*.686,y*.341,.037,0xc54458,11,6);
   for(const d of sides) {
