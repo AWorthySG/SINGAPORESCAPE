@@ -1,5 +1,5 @@
 import {finish,surface} from '../../preview-3d/surfaces.js';
-import {bead,brass,gleam,gold,ink,leather,rigid,sides,tau} from '../../preview-3d/models/figure.js';
+import {bead,brass,gleam,gold,ink,leather,rigid,sides,skin,tau} from '../../preview-3d/models/figure.js';
 import {piping,sheet} from '../../preview-3d/modelling.js';
 import {shade} from '../creatures/shapes.js';
 
@@ -17,16 +17,34 @@ function kind(s){
   return 'hike';
 }
 
+// Match the portrait. Bare A-Worthlings keep the small ivory slippers.
+// The other residents wear the shoes for their particular trade.
+const street={
+  slip:'town_changi_adeline town_kranji_hoon town_chinatown_aifong town_punggol_fen town_ubin_siew town_marina_celia town_kampong_salma museum_curator town_changi_dev town_temasek_farah rq_kumar rq_priya town_punggol_han town_chinatown_jia_min town_kranji_jit town_marina_jolene town_transit_leena town_rift_linette rq_madam_tan homecoming_rq_madam_tan town_ubin_aminah rq_zainab town_transit_mala town_ubin_mariam town_marina_maya town_punggol_meena town_temasek_meiqi town_temasek_ming town_kranji_muthu town_kranji_nasreen town_changi_noreen town_kampong_hana town_kranji_iman town_kampong_rani homecoming_town_kampong_salma town_temasek_suraya town_changi_suresh town_chinatown_xiu',
+  hike:'rq_mei_ling town_punggol_elaine town_kampong_faris town_rift_halimah marina_high_roller town_marina_imran town_changi_jasmine rq_keeper_hui transit_caretaker moral_old_fisherman rq_osman town_ubin_hassan town_ubin_salleh town_temasek_prakash rq_ranger_boon rq_ranger_siti rq_kamal town_marina_wei town_rift_yusuf rq_aisha',
+  watch:'town_transit_arun skills_tutor rq_wei_jie rq_hafiz rq_goh jade_merchant moral_wounded_scout',
+  forge:'town_transit_daniel town_rift_idris rq_rajoo pest_officer town_kampong_rahim town_punggol_samir',
+  deck:'rq_diver_kai rq_nadia fletcher homecoming_villager life_pagoda_keeper rq_lin',
+  lace:'town_chinatown_beng life_ubin_dad town_ubin_kenny',
+  rubber:'town_ubin_lina',
+  lemon:'town_transit_suhana',
+  sandal:'rq_uncle_seng',
+};
+const shoesByName=new Map();
+for(const [type,ids] of Object.entries(street))for(const id of ids.split(' '))shoesByName.set(id,type);
+export const footwearFor=id=>shoesByName.get(id);
+
 function openShoe(m,s,sole,c){
+  const colour=s.skin||skin;
   const band=s.trade==='paddle'||s.trade==='buns'?s.trim:c;
   surface(m,finish.skin,()=>{
-    m.lathe([[-.061,.094,.133,s.skin,.032],[-.05,.104,.144,s.skin,.035],
-      [-.028,.101,.132,s.skin,.028],[-.003,.094,.108,s.skin,.008],
-      [.029,.079,.084,s.skin,-.012],[.078,.074,.079,s.skin,-.021],
-      [.119,.082,.08,s.skin,-.007]],m.coarse?9:17,true);
+    m.lathe([[-.061,.094,.133,colour,.032],[-.05,.104,.144,colour,.035],
+      [-.028,.101,.132,colour,.028],[-.003,.094,.108,colour,.008],
+      [.029,.079,.084,colour,-.012],[.078,.074,.079,colour,-.021],
+      [.119,.082,.08,colour,-.007]],m.coarse?9:17,true);
     if(!m.coarse)for(let j=-2;j<=2;j++){
       const x=j*.036;
-      m.ellipsoid(x,-.039,.157-.008*j*j,.021,.019,.034,s.skin,8,4);
+      m.ellipsoid(x,-.039,.157-.008*j*j,.021,.019,.034,colour,8,4);
     }
   });
   for(const d of sides){
@@ -48,9 +66,9 @@ function openShoe(m,s,sole,c){
 function shoe(m,s,k){
   const duty=k==='watch'||k==='scout'||k==='deck';
   const low=k==='slip',light=k==='sandal';
-  const sea=k==='rubber',steel=k==='forge';
-  const c=sea?0x654b2c:k==='scout'?0x532d37:k==='deck'?0x62382b:duty?0x302636:
-    low?0x41253a:steel?0x42313a:k==='hike'?0x522f2b:leather;
+  const sea=k==='rubber'||k==='lemon',steel=k==='forge';
+  const c=k==='lemon'?0xf8aa0e:sea?0x654b2c:k==='scout'?0x532d37:k==='deck'?0x62382b:duty?0x302636:
+    low?s.id==='town_transit_leena'?0xb6173c:0x41253a:steel?0x42313a:k==='hike'?0x522f2b:leather;
   const sole=shade(c,.59),welt=light?0xb26732:shade(c,1.184);
   const trim=sea?0xb88445:low?s.trim:duty?gold:steel?0xf3b044:0xe8a366;
   const h=light?-.061:-.048;
@@ -70,7 +88,7 @@ function shoe(m,s,k){
   };
   sheet(m,foot,n,m.coarse?4:9,(u,v)=>shade(c,.853+.285*v+.053*Math.cos(tau*u*2)));
   if(low){
-    surface(m,finish.skin,()=>m.ellipsoid(0,.081,-.019,.083,.064,.084,s.skin,11,6));
+    surface(m,finish.skin,()=>m.ellipsoid(0,.081,-.019,.083,.064,.084,(s.skin||skin),11,6));
     m.ellipsoid(0,.05,.097,.041,.018,.043,trim,9,4);
     bead(m,0,.064,.116,.015,gold);
   }else {
@@ -111,8 +129,7 @@ function shoe(m,s,k){
     piping(m,at,2,.0027,shade(trim,.746),4);
   }
 }
-export function shoes(m,s){
-  const k=kind(s);
+export function shoes(m,s,k=kind(s)){
   const key='port/shoe/'+k+(k==='slip'||k==='sandal'?'/'+s.id:'');
   rigid(m,key,b=>surface(b,finish.leather,()=>shoe(b,s,k)),m.coarse);
 }

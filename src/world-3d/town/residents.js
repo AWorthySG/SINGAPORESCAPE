@@ -15,7 +15,7 @@ import { trimmings } from './silkwork.js';
 import { localHead, villageDress } from './costume.js';
 import {bearing} from './bearing.js';
 import {portSleeve} from './workShirts.js';
-import {shoes} from './footwear.js';
+import {shoes,footwearFor} from './footwear.js';
 import { portDress } from './portDress.js';
 import { fieldTrips } from './fieldTrips.js';
 import { scout } from './lanternScout.js';
@@ -122,7 +122,7 @@ function body(m,s,p) {
   const cloak=['mage','light_priestess','shadow_broker','life_hiker','mercenary_duellist','farmer'].includes(s.id);
   const style=!s.skin&&tailoringOf(s.id);
   const cloth=cloak?skin:style?style[1]:s.cloth,trim=cloak?skin:style?style[3]:s.trim;
-  const fat=!s.skin,ranger=s.id==='rq_ranger_siti';
+  const fat=!s.skin,boots=!s.skin&&footwearFor(s.id);
   const wave=calling?Math.sin(t*16)*.13:0;
   const gait=Math.cos(t*14)*walk;
   const talk=!!p.gesture&&!walk&&!swing&&!calling;
@@ -135,7 +135,7 @@ function body(m,s,p) {
     const lift=Math.max(0,d*gait),lead=guard&&d===-1;
     const k=lift*.098+(lead?pose.lift*(1-walk):0);
     const z=d*(step*.152+(guard?-.074:.036)*(1-walk))+(lead?pose.foot*(1-walk):0);
-    const plain=fat&&!ranger&&!guard;
+    const plain=fat&&!boots&&!guard;
     const x=d*(plain?.136:guard?.191:.154),bend=.057+lift*.099+(guard?.047*pose.pull:0);
     if(plain){
       m.sweep([[d*.094,.244,0,.062,0xf7c67f],[d*.112,.175+k*.73,z*.45,.054,skin],
@@ -146,18 +146,16 @@ function body(m,s,p) {
     m.sweep([[.137*d,.39,-.015,.119,ink],[.145*d,.318,.021+.24*z,.108,ink],
       [.153*d,.241+k*.72,bend+z*.57,.093,guard?ink:0x40354b],
       [x,.193+k,z+.029,.086,ink],[x,.091+k,z-.026,.073]],m.coarse?7:12,true);
-    if(s.skin){
-      m.group(x,.087+k,z,d*.119,()=>shoes(m,s),1,-.258*lift*step*d);
+    if(s.skin||boots){
+      m.group(x,.087+k,z,d*.119,()=>shoes(m,s,boots||undefined),boots?1.065:1,-.258*lift*step*d);
       continue;
     }
-    const foot=guard?ink:fat&&!ranger?0xffd699:leather;
-    m.group(x,.087+k,z,d*.119,()=>surface(m,fat&&!ranger?finish.skin:finish.leather,()=>{
+    m.group(x,.087+k,z,d*.119,()=>surface(m,finish.leather,()=>{
       m.lathe([[-.085,.079,.112,ink,.036],[-.07,.111,.159,ink,.048],
-        [-.046,.12,.163,foot,.048],[-.009,.119,.162,foot,.047],
-        [.026,.113,.139,foot,.026],[.061,.096,.098,0x472b35,-.019],
-        [.099,.096,.094,guard?trim:0xb87740,-.024],[.115,.103,.102,ink,-.024],
+        [-.046,.12,.163,ink,.048],[-.009,.119,.162,ink,.047],
+        [.026,.113,.139,ink,.026],[.061,.096,.098,0x472b35,-.019],
+        [.099,.096,.094,trim,-.024],[.115,.103,.102,ink,-.024],
         [.129,.093,.093]],15,true);
-      if(ranger)m.block(0,.051,.098,.093,.041,.028,0xc58346,.011);
     }),1,-.258*lift*step*d);
 
   }

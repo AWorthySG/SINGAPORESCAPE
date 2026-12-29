@@ -95,10 +95,6 @@ export function fieldTrips(m,s) {
   if (id==='rq_rajoo'||id==='rq_monk'){
     for(let i=0;i<8;i++){const a=(i-3.5)*.229;bead(m,.466*Math.sin(a),.651-.097*Math.cos(2*a),.443*Math.cos(a),.031,leather);}
   }
-  if(id==='life_auntie_kim'||id==='town_punggol_fen'){
-    m.block(0,.382,.408,.257,.157,.045,id==='town_punggol_fen'?pearl:0xd62735,.019);
-    m.box(0,.441,.435,.259,.024,.012,pearl);
-  }
   if(id==='jade_merchant'){
     m.frustum(0,.435,0,.475,.473,.087,0xa53125,16);
     m.block(0,.447,.469,.142,.103,.036,gold,.012);

@@ -40,11 +40,6 @@ function woven(m,s,cols) {
   m.lathe([[.497,r,.421,ink],[.537,r+.028,.42,c],[.724,r+.029,.412,town?0x2e8c56:c,0,.04],
     [.796,.459,.399,ink,0,.093],[.808,.449,.396]],21,true,true);
 }
-function pocket(m,c,x=0,z=.467){
-  m.ellipsoid(x,.417,z,.143,.087,.023,brass,10,5);
-  m.ellipsoid(x,.426,z+.012,.137,.084,.023,c,10,5);
-  m.block(x,.477,z+.024,.284,.032,.032,cream,.011);
-}
 function bag(m,x,y,z,colour,seal){
   m.block(x,y,z,.291,.221,.109,leather,.032);
   m.block(x,y+.014,z+.011,.276,.214,.119,colour,.034);
@@ -86,10 +81,6 @@ export function trimCoat(m,s){
       m.curve([[.346,.783,.232,.038,leather],[.11,.646,.431,.044,brass],[-.197,.478,.428,.044,brass],
         [-.343,.423,.308,.038,leather]],6);
       bag(m,-.346,.366,.346,brass,gold);break;
-    case 'shopkeeper':
-      pocket(m,0xf7c270);
-      for(const d of sides)bead(m,.147*d,.645,.413,.029,gold);
-      break;
     case 'slayer_master':
       for(const d of [-1,0,1]){
         m.curve([[d*.124,.697,.447,.036,cream],[d*.128,.632,.461,.03,pearl],[d*.116,.564,.444,0,cream]],6);

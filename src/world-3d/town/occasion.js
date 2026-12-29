@@ -1,5 +1,6 @@
 // Cut the dress from the surface that the needlework follows. An angled
 // hem or a tapered waist must carry its embroidery round to the back.
+import {vendor} from './aprons.js';
 import {piping,sheet,tint} from '../../preview-3d/modelling.js';
 import {badge,bead,gold,gleam,ink,leather,pearl,sides,tau} from '../../preview-3d/models/figure.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
@@ -270,6 +271,7 @@ function halfCape(m,g,c,hem) {
 export function dressTown(m,s,style) {
   const [k,silk,lower,hem,motif]=style;
   const g=cutCloth(m,k,silk,lower,hem);
+  if(k==='apron')return vendor(m,s,g,hem,motif);
   if(k==='stars')halfCape(m,g,silk,hem);
   else if(k==='sari'||k==='pleats'||k==='scarf')draped(m,g,k,silk,hem);
   else frogging(m,g,k,silk,hem,motif);

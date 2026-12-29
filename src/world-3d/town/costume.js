@@ -87,10 +87,7 @@ export function localHead(m,s) {
       m.ellipsoid(0,-.026,.28,.349,.035,.259,base,15,5);
       m.ellipsoid(0,.059,.354,.087,.084,.031,id==='pest_officer'?scarlet:0x939136,9,5);
       badge(m,0,.057,.39,.065,gold,6);
-      if(id==='rq_aisha') for (const d of sides) {
-        m.ellipsoid(d*.389,-.262,-.058,.122,.217,.148,hair,9,5);
-        bead(m,d*.392,-.419,-.077,.149,hair);
-      }
+
     },1,0,.106);
   }else if(hat==='halo'){
     m.group(0,1.619,0,0,()=>loop(m,0,0,0,.256,.242,.034,gold),1,1.57);
