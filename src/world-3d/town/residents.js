@@ -1,3 +1,5 @@
+import {dressTown} from './occasion.js';
+import {tailoringOf} from './textiles.js';
 import {fletcherCase} from '../../preview-3d/models/fieldGear.js';
 import {luggage,tanks} from './luggage.js';
 import { mascot,slipper } from '../../preview-3d/models/mascot.js';
@@ -5,7 +7,7 @@ import { fitJacket } from '../../preview-3d/models/fitMascot.js';
 import { drape } from '../../preview-3d/models/drape.js';
 import { mitten, workingHand } from '../../preview-3d/models/hands.js';
 import { finish, surface } from '../../preview-3d/surfaces.js';
-import { badge, bead, gold, ink, leather, loop, pearl, rigid, sides, skin, smile } from '../../preview-3d/models/figure.js';
+import { badge, bead, gold, ink, leather, rigid, sides, skin, smile } from '../../preview-3d/models/figure.js';
 import { specialCoat,trimCoat } from './marketDress.js';
 import { fit,finishing,foldedTowel } from './counter.js';
 import {meetingDress} from './meeting.js';
@@ -32,7 +34,7 @@ import { tool } from './tools.js';
 import { portrait } from './portraits.js';
 
 function outfit(m,s,guard) {
-  const {cloth:c,trim,extra,cap}=s;
+  const {cloth:c,trim,extra}=s;
   const dark=shade(c,.62);
   if(fit(m,s)||specialCoat(m,s))return;
   const skirt=!guard&&['apron','brocade','checks','star'].includes(extra);
@@ -107,10 +109,6 @@ function outfit(m,s,guard) {
   trimCoat(m,s);
   fieldTrips(m,s);
   if (extra==='bow') for (const d of sides) m.ellipsoid(.077*d,.698,r*.946,.079,.053,.041,trim,9,4);
-  if (!s.skin&&extra==='moustache') for (const d of sides) {
-    m.curve([[.032*d,.995,.38,.012,0x56383a],[.097*d,1,.383,.024,0x705351],
-      [.16*d,.983,.356,.017,0x705351],[.195*d,1.005,.335,0]],8);
-  }
 }
 
 const sideLoad=new Set(['farmer','life_ah_huat','life_faridah','story_messenger','rq_goh','town_marina_maya','town_transit_suhana','town_ubin_hassan']);
@@ -122,7 +120,8 @@ function body(m,s,p) {
   const guard=s.id.startsWith('watch_')||s.id.startsWith('mercenary_')||s.guard;
   const pose=guard?stance(p,s):null;
   const cloak=['mage','light_priestess','shadow_broker','life_hiker','mercenary_duellist','farmer'].includes(s.id);
-  const cloth=cloak?skin:s.cloth,trim=cloak?skin:s.trim;
+  const style=!s.skin&&tailoringOf(s.id);
+  const cloth=cloak?skin:style?style[1]:s.cloth,trim=cloak?skin:style?style[3]:s.trim;
   const fat=!s.skin,ranger=s.id==='rq_ranger_siti';
   const wave=calling?Math.sin(t*16)*.13:0;
   const gait=Math.cos(t*14)*walk;
@@ -186,8 +185,15 @@ function body(m,s,p) {
       rigid(m,'town/cap/'+s.id,b=>b.group(0,.01,0,0,()=>localHead(b,s)),m.coarse);
     }
     rigid(m,'town/'+s.id,b=>{
-      outfit(b,s,guard);
-      if(!s.skin){trimmings(b,s);meetingDress(b,s);luggage(b,s);}
+      if(style){
+        dressTown(b,s,style);
+        trimCoat(b,s);
+        fieldTrips(b,s);
+      }else{
+        outfit(b,s,guard);
+        if(!s.skin)trimmings(b,s);
+      }
+      if(!s.skin){meetingDress(b,s);luggage(b,s);}
       if(s.skin){
         b.lathe([[.771,.264,.239,s.cloth,0,.032],[.797,.252,.224,s.cloth,0,.026],
           [.814,.212,.189,shade(s.cloth,.78),0,.026],[.841,.182,.167,s.trim,0,.033],

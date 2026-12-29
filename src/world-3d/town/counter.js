@@ -1,7 +1,7 @@
 // The familiar faces a new player meets around Kampong Glam. These coats
 // follow the round mascot body, even where the front opens into a V.
 import {bead,brass,gleam,gold,ink,leather,pearl,sides} from '../../preview-3d/models/figure.js';
-import {flower,leaves} from '../../preview-3d/models/headwear.js';
+import {leaves} from '../../preview-3d/models/headwear.js';
 
 const red=0xd32b2f,green=0x486322,leaf=0x789735,cream=0xffe3a8;
 function vest(m) {
@@ -88,15 +88,6 @@ export function fit(m,s) {
 }
 export function finishing(m,s) {
   if(s.id==='rq_ranger_siti'||s.id==='rq_ranger_boon')fieldKit(m,s.id==='rq_ranger_siti');
-  if(s.id==='life_faridah') {
-    m.lathe([[.586,.437,.406,0xa54491],[.658,.501,.479,0xd969a8],
-      [.708,.507,.456,0x983277],[.771,.489,.455,0xe775ae],[.804,.456,.408,0xf6a3c1]],20,true,true);
-    flower(m,.272,.795,.386,.079,0xf54e35);
-    for(let i=0;i<10;i++){
-      const a=i*Math.PI/5;
-      m.group(.469*Math.sin(a),.314+i%2*.108,.452*Math.cos(a),a,()=>flower(m,0,0,0,.067,0xff81a4));
-    }
-  }
 }
 export function brassKey(m) {
   // Rounded quatrefoil ring, thumb stop and two stepped teeth.

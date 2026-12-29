@@ -5,8 +5,9 @@ import { badge, bead, brass, gleam, gold, pearl, sides, stroke, tau } from './fi
 // edge makes the inverted V of the class portrait. The reverse band turns
 // over the rear of the head and terminates in a knot at the nape.
 export function wrap(m,dark,cloth,edge){
+  const crown=cloth===0x77227e?0xa339a2:tint(cloth,1.12);
   m.lathe([[1.244,.34,.304,dark],[1.282,.367,.329,dark],
-    [1.38,.364,.327,cloth],[1.455,.328,.304,cloth],[1.543,.241,.222,0xa339a2],
+    [1.38,.364,.327,cloth],[1.455,.328,.304,cloth],[1.543,.241,.222,crown],
     [1.59,.143,.134,cloth],[1.612,0,0,cloth]],36,true,true);
   for(const d of sides) {
     const band=(u,v)=>{
@@ -21,7 +22,7 @@ export function wrap(m,dark,cloth,edge){
       const r=.392-.102*h-1.036*h*h+.029*Math.sin(Math.PI*v)+lift+overlap+fold;
       return [r*s,y,r*.934*c];
     };
-    sheet(m,band,46,9,(u,v)=>tint(d>0?0x963598:cloth,.837+.181*Math.sin(v*5.202+u*tau)+.162*v));
+    sheet(m,band,46,9,(u,v)=>tint(d>0?tint(cloth,1.2):cloth,.837+.181*Math.sin(v*5.202+u*tau)+.162*v));
     piping(m,t=>band(t,0),42,.013,dark);
     piping(m,t=>band(t,.928),43,.008,tint(edge,.884),5);
   }
@@ -40,7 +41,7 @@ export function wrap(m,dark,cloth,edge){
       piping(m,v=>sash(.915,v),7,.007,edge,5);
     }
     m.curve([[-.053,-.066,0,.018,dark],[-.047,-.033,.092,.021,cloth],
-      [.029,.054,.104,.02,0xab47a9],[.047,.063,.028,.017,dark]],7);
+      [.029,.054,.104,.02,crown],[.047,.063,.028,.017,dark]],7);
   },1,.19,.104);
 }
 

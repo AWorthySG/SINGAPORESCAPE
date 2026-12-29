@@ -108,20 +108,11 @@ export function trimCoat(m,s){
         for(const d of sides)m.ellipsoid(.091*d,0,0,.11,.07,.057,gold,9,4);
         bead(m,0,0,.019,.066,0xf4b321);
       },1,0,.49);break;
-    case 'town_chinatown_xiu':case 'town_chinatown_jia_min':
-      for(let j=0;j<3;j++)m.rod(-.084,.37+.105*j,.431,.084,.37+.105*j,.431,.013,gold,5);
-      break;
     case 'museum_curator':
       m.group(-.396,1.113,.067,0,()=>flower(m,0,0,0,.087,pearl));break;
     case 'life_auntie_kim':case 'town_kranji_nasreen':case 'town_ubin_siew':
       for(const d of sides)bead(m,.437*d,.941,.061,.047,gold);break;
     case 'fletcher':case 'mercenary_sellsword':
       bag(m,-.318,.407,.314,leather,brass);break;
-    case 'town_rift_linette':case 'rq_lin':case 'town_rift_esme':
-      for(let i=-4;i<5;i++){
-        const a=i*.362;
-        m.group(.455*Math.sin(a),.334+.073*Math.cos(i*3),.439*Math.cos(a),a,()=>badge(m,0,0,0,.052,gleam));
-      }
-      break;
   }
 }

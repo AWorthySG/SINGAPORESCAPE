@@ -1,27 +1,22 @@
 // Cut on the broad tailor's form. fitJacket shapes all layers together on
 // an A-Worthling so that lapels, straps and embroidery stay sewn on.
-import {badge,bead,brass,gold,gleam,ink,leather,pearl,sides,steel,silver,tau} from '../../preview-3d/models/figure.js';
+import {badge,bead,brass,gold,ink,leather,pearl,sides,steel,silver,tau} from '../../preview-3d/models/figure.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
-import {flower,leaves} from '../../preview-3d/models/headwear.js';
+import {leaves} from '../../preview-3d/models/headwear.js';
 import {shade} from '../creatures/shapes.js';
 
-const red=0xda272c,navy=0x25345b,plum=0x622345,green=0x477021;
+const red=0xda272c,green=0x477021;
 const table={
   // The repeated trades have different cuts, fastenings and accents.
   linen:'shopkeeper life_ah_huat town_kranji_iman town_ubin_siew town_temasek_ming town_rift_idris',
-  mandarin:'jade_merchant rq_madam_tan rq_ah_peng town_chinatown_jia_min town_chinatown_hock town_chinatown_xiu town_kranji_jit homecoming_rq_madam_tan',
-  petals:'museum_curator rq_zainab rq_rosnah rq_priya town_kampong_hana town_kampong_rani town_chinatown_aifong town_ubin_mariam town_marina_jolene town_rift_halimah town_ubin_aminah town_kranji_nasreen town_temasek_suraya town_transit_mala life_ubin_mum',
   epaulettes:'rq_wei_jie rq_hafiz rq_goh town_marina_maya town_changi_dev town_transit_arun rq_ranger_siti',
   storm:'rq_darren rq_diver_kai town_ubin_lina town_transit_suhana',
   tailored:'slayer_master skills_tutor rq_uncle_seng rq_rajoo rq_kumar rq_keeper_hui transit_mapmaker town_kampong_rahim town_marina_wei town_punggol_samir town_temasek_farah town_temasek_prakash town_changi_jasmine town_punggol_han town_chinatown_beng town_transit_daniel',
   ranger:'pest_officer transit_caretaker rq_ranger_boon rq_mei_ling rq_aisha rq_kamal rq_nadia town_punggol_elaine town_rift_yusuf',
   garden:'town_punggol_fen town_kranji_hoon town_transit_leena town_kampong_salma town_kampong_faris town_changi_adeline town_marina_celia life_auntie_kim homecoming_town_kampong_salma homecoming_life_auntie_kim',
-  checks:'rq_osman town_kranji_muthu town_temasek_meiqi town_punggol_meena town_changi_noreen town_marina_imran',
   sailor:'farmer life_ubin_dad town_ubin_hassan town_ubin_salleh town_ubin_kenny',
-  night:'rq_lin town_rift_linette town_rift_esme',
   pouch:'marina_high_roller fletcher event_merchant story_messenger',
-  folds:'rq_monk transit_hawker life_faridah',
 };
 const tails=new Map();
 for(const [k,list] of Object.entries(table))for(const id of list.split(' '))tails.set(id,k);
@@ -69,24 +64,6 @@ function skirt(m,top,base,c,hem,slack=.029){
   sheet(m,flow,m.coarse?19:45,7,(u,v)=>shade(c,.921+.071*v+.048*Math.sin(u*113.0973)));
   piping(m,u=>flow(u,.024),36,.012,hem,5);
   return flow;
-}
-function stitching(m,flow,h,c,petals){
-  const n=m.coarse?11:21;
-  for(let j=0;j<n;j++){
-    const u=j/n,a=u*tau;
-    const v=h+(j%2?.043:0);
-    m.group(...flow(u,v),a,()=>{
-      if(petals&&j%2===0&&!m.coarse){
-        for(let k=0;k<5;k++)m.group(0,0,.01,0,()=>{
-          m.ellipsoid(0,.031,.008,.021,.032,.011,k%2?c:shade(c,1.13),6,3);
-        },1,0,tau*k/5+a);
-        bead(m,0,0,.021,.018,gleam);
-      }else{
-        badge(m,0,0,.008,.032,j%2?gold:c,petals?5:4);
-        if(!m.coarse)bead(m,0,0,.018,.011,pearl);
-      }
-    });
-  }
 }
 function smock(m,c,edgeColour,token) {
   const front=(u,v)=>{
@@ -165,26 +142,7 @@ export function trimmings(m,s){
   const {id,cloth:c,trim:t}=s;
   const cut=tails.get(id);
   if(id.startsWith('mercenary_')||s.guard)return hired(m,s);
-  if(cut==='mandarin'){
-    const flow=skirt(m,.63,.188,c,shade(t,.875));
-    for(const v of [.087,.966])piping(m,u=>flow(u,v),32,.008,t,5);
-    edge(m,.048,.048,(a,u)=>.224+.501*u,t,.011,.073);
-    for(const y of [.321,.45,.573,.684]){
-      m.curve([[-.117,y,.456,.013,t],[0,y,.491,.015],[.121,y,.451,.011]],6);
-      for(const d of sides)m.ellipsoid(.109*d,y,.466,.034,.021,.023,gold,8,5);
-    }
-  }else if(cut==='petals'){
-    const flow=skirt(m,.588,.169,c,t);
-    stitching(m,flow,.216,t,true);
-    for(const d of sides){
-      const point=(u,v)=>at(d*(.015+u*1.479),.589+.164*v-.17*u*u,.042-.029*v);
-      sheet(m,point,14,5,(u,v)=>shade(c,1.012+.113*v),d<0);
-      piping(m,u=>point(u,.03),14,.009,t,5);
-      piping(m,v=>point(.01,v),7,.008,t,5);
-    }
-    if(id==='museum_curator')collar(m,pearl);
-    else flower(m,-.106,.661,.457,.054,shade(t,1.049));
-  }else if(cut==='epaulettes'){
+  if(cut==='epaulettes'){
     collar(m,shade(c,.781));
     for(const d of sides){
       m.group(d*.36,.774,.123,d*.57,()=>{
@@ -212,26 +170,6 @@ export function trimmings(m,s){
     for(let j=0;j<2;j++)band(m,.43+j*.19,.049,id==='rq_darren'?gold:id==='rq_diver_kai'?silver:pearl);
     edge(m,0,0,(_,v)=>.292+.462*v,ink,.014,.041);
     m.block(0,.678,.483,.039,.078,.024,silver,.009);
-  }else if(cut==='night'){
-    const flow=skirt(m,.609,.143,c,t,.042);
-    stitching(m,flow,.17,gleam,false);
-    for(let j=0;j<8;j++){
-      const a=tau*j/8;
-      m.group(...flow(j/8,.538+.118*Math.cos(7*j)),a,()=>badge(m,0,0,0,.041,gold,4));
-    }
-  }else if(cut==='checks'){
-    const colour=id==='town_punggol_meena'||id==='town_changi_noreen'?green:c;
-    const f=skirt(m,.51,.18,colour,t);
-    for(let j=0;j<28;j++)piping(m,v=>f(j/28,v),6,.008,j%2?shade(colour,.63):t,4);
-    for(let j=0;j<5;j++)piping(m,u=>f(u,(j+.5)/5),31,.006,j%2?t:pearl,4);
-  }else if(cut==='folds'){
-    const isMonk=s.id==='rq_monk';
-    const flow=skirt(m,.641,.178,c,t,.027);
-    for(let j=0;j<4;j++){
-      const fold=u=>flow(u,(.148+j*.174)+.118*Math.sin(tau*u));
-      piping(m,fold,31,.026,shade(c,.741),7);
-    }
-    harness(m,isMonk?0xffa51d:t,1);
   }else if(cut==='pouch'){
     if(s.trade!=='letter')harness(m,id==='marina_high_roller'?gold:leather,1);
     if(id==='marina_high_roller'){

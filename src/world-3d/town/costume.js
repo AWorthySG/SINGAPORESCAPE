@@ -1,5 +1,6 @@
 // Clothing follows the rounded A-Worthy body. Keep the brow and smile
 // clear, including when looking down from the street camera.
+import {lock} from './hair.js';
 import { finish,surface } from '../../preview-3d/surfaces.js';
 import {badge,bead,brass,gold,gleam,ink,pearl,leather,loop,sides,stroke} from '../../preview-3d/models/figure.js';
 import {flower,headwear,glasses} from '../../preview-3d/models/headwear.js';
@@ -131,6 +132,8 @@ export function localHead(m,s) {
       }
     }
     if(!wrap)m.group(0,.116,-.024,0,()=>straw(m,0xe6a149,leather,'sun'),1,-.039,.047);
+  } else if(hat==='turban'&&id==='town_kranji_jit'){
+    headwear(m,id,[0x192751,0x3556ad,0xff9f78,'turban']);
   } else if (!['flower','curls','grey','bun','knots','comb','part','tuft'].includes(hat)) {
     const crown=id==='rq_ah_peng'?scarlet:id==='town_changi_dev'?0x335097:hat==='tricorn'?navy:cloth;
     headwear(m,id,[dark,crown,trim,hat]);
@@ -149,6 +152,19 @@ export function localHead(m,s) {
     }
   }
   if(extra==='specs')glasses(m,leather);
+  if(extra==='moustache'){
+    const grey=id==='rq_osman'||id==='rq_ah_peng'||id==='rq_uncle_seng'||id==='transit_hawker';
+    const c=grey?0x86675f:0x3d222a;
+    const down=id==='rq_osman'||id==='town_kranji_muthu';
+    surface(m,finish.hair,()=>{
+      for(const d of sides){
+        lock(m,[[.009*d,.97,.344,.008],[.046*d,.979,.351,.022],[.099*d,.963,.349,.024],
+          [.148*d,.953,.34,.016],[.173*d,down?.942:.978,.323,.002]],c);
+        if(!m.coarse)lock(m,[[.013*d,.973,.348,.006],[.049*d,.983,.359,.008],
+          [.107*d,.968,.355,.007],[.153*d,.953,.344,.001]],grey?0xc4b3a0:0x975f45);
+      }
+    });
+  }
   if (id==='mercenary_duellist') for(let i=0;i<6;i++) {
     m.ellipsoid(.287+i*.043,1.591+.096*Math.sin(i*.548),-.084,.083,.069,.046,i%2?0x26956b:0x53c882,7,4);
   }
