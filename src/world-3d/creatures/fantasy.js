@@ -1,72 +1,10 @@
 import {trapPlan,guardLeaves,cilia} from '../forms/traps.js';
 import {gardens} from '../forms/sprouts.js';
-import {ghostLight,remnants} from '../forms/haunts.js';
+export {ghost} from '../forms/wraiths.js';
 import {blade} from './foliage.js';
-import {cheek,shade,smile,dark,pearl,sides,eye} from './shapes.js';
-import {mantle,robe} from './drapery.js';
-import {streamer} from './vapours.js';
-import {blossom,leaf} from '../field/details.js';
+import {shade,pearl,sides} from './shapes.js';
+import {blossom} from '../field/details.js';
 export {brute} from './rivals.js';
-
-export function ghost(m,p){
-  const {t,key,hit}=p;
-  const forest=key==='jungle_wraith',wisp=key==='will_o_wisp';
-  const c=forest?0x459ad8:wisp?0x26b7e5:0x492873;
-  const halo=forest?0xb6edfb:wisp?0x8df4fd:0x9b63cb;
-  const y=.576+.046*Math.sin(t*4)-.142*hit;
-  const wake=Math.sin(t*4.3)*.054;
-  m.group(0,y,.241*hit,0,()=>{
-    if(wisp){
-      ghostLight(m,p,c,halo);
-      for(const d of sides){
-        m.curve([[d*.171,0,-.071,.089,0x268ac4],[d*.186,.149,-.182,.081,c],
-          [d*.279,.221,-.199,.039,halo],[d*(.32+wake),.189,-.293,.002]],8);
-        m.curve([[d*.07+.035,.024,.218,.014,dark],[d*.122,.064,.232,.018],
-          [d*.18,.031,.201,.009]],6);
-        cheek(m,.177*d,-.032,.193,.052);
-      }
-      const {reach=1}=p.form||{};
-      for(const d of sides)streamer(m,p,[[.182*d,-.123,.016,.063],[.295*d,.021,-.067,.043],
-        [.262*d,.096,-.151,.052],[.328*d,.204,-.267*reach,.027],[.351*d,.289,-.394*reach,.001]],
-        0x346bce,halo,d);
-      smile(m,0,-.068,.229,.05,.013);
-      return;
-    }
-    remnants(m,p,c,halo);
-    m.group(0,.067,.049,0,()=>{
-      robe(m,p,c,halo,{length:.28,width:.217,pleats:forest?5:7,wind:forest?.353:.279,ragged:!forest});
-      m.lathe([[-.197,.002,.002,c,.037],[-.148,.135,.126,c,.029],[-.059,.211,.202,c,.05],
-        [.034,.229,.209,c,.049],[.151,.171,.142,c,.032],[.227,.004,.004,c,.014]],15,true);
-      mantle(m,p,c,halo,{tip:forest?.176:-.203});
-      const mask=forest?0xdff9fe:0x201532;
-      m.lathe([[-.183,.002,.002,mask,.132],[-.137,.133,.09,mask,.135],
-        [-.048,.199,.139,mask,.149],[.061,.209,.127,mask,.135],
-        [.145,.161,.078,mask,.152],[.207,.004,.004,mask,.107]],15,true);
-    },1.106);
-    streamer(m,p,[[-.033,.238,.016,.105],[-.15,.323,-.096,.097],
-      [-.219,.312,-.206,.067],[-.283,.388,-.216,.039],[-.369+wake,.441,-.163,.002]],c,halo,0);
-    for(const d of sides){
-      if(forest)eye(m,.095*d,.056,.316,.043);
-      else m.ellipsoid(.094*d,.071,.318,.036,.055,.033,pearl,9,5);
-      m.curve([[d*.191,-.063,0,.066,c],[d*.303,-.07,.153,.081],
-        [d*.31,-.061+.126*hit,.259+hit*.258,.043,halo]],8);
-      for(let j=-1;j<=1;j++)m.curve([[d*.31,-.069+.126*hit,.234+hit*.258,.026,c],
-        [d*.32+j*.039,-.042+.126*hit,.296+hit*.258,.023,halo],
-        [d*.318+j*.051,-.092+.126*hit,.362+hit*.258,.001,halo]],6);
-      if(forest){
-        const vine=[];
-        for(let i=0;i<9;i++){
-          const a=.102+i*.433;
-          const x=d*.29*Math.sin(a),y=.314*Math.cos(a)+.044,z=.139+Math.cos(3*a)*.117;
-          vine.push([x,y,z,.016,0x486926]);
-          if(i%2===0)leaf(m,x,y,z,d*1.232,.129,0x83c732,.684,.346);
-        }
-        m.curve(vine,6);
-      }
-    }
-    if(forest)smile(m,0,-.019,.331,.048,.011);
-  },1,.164*hit);
-}
 
 // Each jaw is a half pod on a rear hinge. The teeth grow from the flat
 // lip, travel with that hinge and interleave when the trap snaps shut.
