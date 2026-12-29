@@ -1,3 +1,4 @@
+import {finish,illuminated,surface} from '../../preview-3d/surfaces.js';
 import {relics} from './oldTales.js';
 import {streamer} from '../creatures/vapours.js';
 import {contour,marking} from '../creatures/contour.js';
@@ -12,15 +13,50 @@ import {grin} from './phantoms.js';
 
 const fire=0xff9126,oil=0x191b30;
 export function lantern(m,lit=true){
-  m.lathe([[-.102,.072,.072,brass],[-.087,.09,.088,red],[-.068,.084,.082,lit?fire:wood],[-.014,.094,.094,lit?gold:slate],
-    [.05,.089,.089,lit?0xffb841:wood],[.078,.086,.086,red],[.091,.099,.096,gold],[.131,.037,.036,brass],[.144,0,0]],12,true);
-  loop(m,0,.147,0,.039,.039,.008,brass,11);
-  for(let i=0;i<6;i++)m.group(0,0,0,tau*i/6,()=>{
-    m.curve([[0,-.089,.076,.008,brass],[0,0,.096,.008,brass],[0,.084,.081,.008,brass]],5);
+  const n=m.coarse?8:16;
+  surface(m,lit?illuminated.lamp:finish.glazing,()=>{
+    m.lathe([[-.099,.052,.052,lit?red:slate],[-.078,.077,.077,lit?fire:wood],
+      [-.042,.091,.091,lit?0xffbd39:slate],[-.009,.093,.093,lit?0xfff3b3:wood],
+      [.024,.092,.092,lit?0xffdd6a:slate],[.068,.084,.084,lit?fire:wood],
+      [.09,.054,.054,lit?red:slate]],n,true,true);
   });
-  if(lit)m.ellipsoid(0,0,.079,.023,.054,.017,cream,10,6);
-  m.frustum(0,-.139,0,.022,.012,.083,red,7);
-  bead(m,0,-.114,0,.019,gold);
+  surface(m,finish.metal,()=>{
+    m.lathe([[-.114,0,0,brass],[-.108,.059,.059,brass],[-.091,.092,.092,gold],
+      [-.081,.09,.09,brass],[-.074,.079,.079,red]],n,true);
+    m.lathe([[.069,.081,.081,brass],[.076,.096,.096,gold],[.088,.1,.1,brass],
+      [.093,.09,.09,red],[.112,.059,.059,gold],[.126,.036,.036,brass],[.137,0,0,gold]],n,true);
+    loop(m,0,.146,0,.033,.039,.007,brass,10);
+    const ribs=m.coarse===2?4:6;
+    for(let i=0;i<ribs;i++)m.group(0,0,0,tau*(i+.5)/ribs,()=>{
+      m.sweep([[0,-.085,.076,.007,brass],[0,-.043,.093,.006,gold],
+        [0,.011,.097,.005,brass],[0,.078,.083,.007,brass]],4);
+    });
+  });
+  if(lit&&!m.coarse)m.ellipsoid(-.019,.014,.091,.011,.028,.006,cream,7,4);
+  m.lathe([[-.209,.026,.026,0xa61522],[-.188,.022,.022,red],[-.147,.011,.011,red],
+    [-.137,.015,.015,gold],[-.122,.01,.01,red]],7,true);
+  bead(m,0,-.116,0,.017,gold);
+}
+
+// The portable yoke moves with the wrist. Suspend each lamp from its
+// own hook so the glass swings behind a thrust without leaving the chain.
+export function procession(m,p,d,reach){
+  m.group(0,0,.005,.21*d,()=>{
+    m.curve([[-.136,-.044,0,.014,brass],[-.094,-.014,0,.016,wood],
+      [0,.008,0,.015,brass],[.094,-.014,0,.016,wood],[.136,-.044,0,.014,brass]],7);
+    for(let i=-1;i<=1;i++){
+      const chain=i?.064:.161;
+      const sway=Math.sin(p.t*3.5+.61*i+.52*d);
+      const size=i?.605:.665;
+      m.group(.134*i,i?-.043:0,0,.093*i,()=>{
+        m.rod(0,0,0,0,-chain,0,.007,brass,5);
+        if(!m.coarse)bead(m,0,-chain*.56,0,.013,gold);
+        m.group(0,-chain-.184*size,0,0,()=>{
+          sculpture(m,'lamp/portable',q=>lantern(q));
+        },size);
+      },1,.39*reach+.111*sway,.087*sway-.049*i);
+    }
+  });
 }
 function headdress(m,p,chip){
   const {c,k}=p;

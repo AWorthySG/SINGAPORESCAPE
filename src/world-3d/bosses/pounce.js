@@ -1,5 +1,5 @@
 import {whiskers} from './maneForms.js';
-import {contour,marking} from '../creatures/contour.js';
+import {contour,marking,rosette} from '../creatures/contour.js';
 import {haunch,ruff} from '../creatures/detail.js';
 import {cloudCoat,spottedPaw} from './leopard.js';
 import {flukes} from './flukes.js';
@@ -12,14 +12,30 @@ import {catFace,catKind} from './pelt.js';
 import {pageant} from './pageant.js';
 import {plume} from './flight.js';
 
+// The panther's violet crest flows from the shoulder towards the hip.
+// Carry a narrow pink edge round the bend to separate overlapping locks.
+function plumeLock(m,x,y,z,d,lift,length){
+  m.group(x,y,z,0,()=>{
+    const arc=[[0,0,0,.037,0x4a245a],[.031*d,.063,.004,.059,0x773398],
+      [.049*d,.122,-.059,.051,0xae4cdc],[.058*d,.107,-.133,.043,0x9d34ca],
+      [.059*d,.084,-.193,.028,0x8e25bc],[.076*d,.101,-.243,.021,0xc45bf0],
+      [.088*d,.154,-.266,.012,0xf185fb],[.083*d,.186,-.233,.001,0xffc3ff]];
+    m.curve(arc,9);
+    if(!m.coarse)for(const k of [-1,1]){
+      const ridge=arc.slice(1).map(([a,b,c,r],j)=>[a+d*r*.83,b+k*r*.54,c,
+        j===6?.001:r*.13,k<0?0x692785:j<2?0xfdb6ff:0xf97df6]);
+      m.curve(ridge,5);
+    }
+  },length,lift,-.32*d);
+}
 function fit(m,p,s,chip) {
   const {c,k,accent}=p;
   const r=s.hunter?.249:s.cat?.298:.277;
   const bib=s.storm?0x333345:s.hunter&&!s.ash&&!s.cloud?k:s.clock?gold:s.royal?c:cream;
   const b=s.moon?.696:s.royal?.94:1.111;
   const flank=contour(m,[[-.498*b,0,.018,.018],[-.424*b,r*.612,-.121,.142],
-    [-.318*b,r*.891,-.139,.209,.111],[-.181*b,r*.859,-.122,.19,.147],
-    [-.019*b,r*.964,-.161,.215,.129],[.111*b,r,-.196,.233,.144],
+    [-.318*b,r*.891,-.139,.209,.111],[-.181*b,r*.859,s.hunter?-.084:-.122,.19,.147],
+    [-.019*b,r*.964,s.hunter?-.122:-.161,.215,.129],[.111*b,r,-.196,.233,.144],
     [.228*b,r*.904,-.205,.237],[.328*b,r*.711,-.168,.202],
     [.398*b,r*.454,-.088,.147],[.444*b,0,.054,.054]],
     c,{n:20,belly:bib,bib:-.561,back:shade(c,.933)});
@@ -39,7 +55,16 @@ function fit(m,p,s,chip) {
   }
   if(s.cloud)cloudCoat(m,flank);
   if(s.storm)return stormCoat(m);
-  if(s.hunter&&!s.cloud){
+  if(s.shadow){
+    for(const d of sides){
+      for(let j=0;j<3;j++){
+        plumeLock(m,(.118+.039*j)*d,.152-.052*j,.183-.108*j,d,.233-j*.171,1.08-j*.123);
+        if(m.coarse)continue;
+        for(let i=0;i<3;i++)rosette(m,flank,.161-.155*j-.028*(i%2),d*(1.225+.289*i),
+          .035,.112,0x322341,0x493254);
+      }
+    }
+  }else if(s.hunter&&!s.cloud){
     const hue=s.ash?accent:k,light=s.ash?0xd68bf5:0xc06af2;
     for(const d of sides)for(let i=0;i<5;i++){
       const z=.189-i*.116;
@@ -88,7 +113,13 @@ function train(m,p,s,y){
       [.238+bend,a+.217+q*.78+rise,-.87,.019,k],
       [.236+bend,a+.201+q*.78+rise,-.883,.002,k]];
     m.curve(tail,10);
-    if(s.shadow||s.ash){
+    if(s.shadow){
+      const [x,h,z]=tail[8];
+      m.group(x,h,z,-.34,()=>{
+        plumeLock(m,-.019,0,0,-1,.274,1.046);
+        plumeLock(m,-.014,-.047,0,1,-.339,.774);
+      },1,0,.392-.151*beat);
+    }else if(s.ash){
       const [x,h,z]=tail[8];
       for(let j=-1;j<=1;j++)m.curve([[x+.016,h-.066,z-.018,.031,k],
         [x-.013,h+.016+j*.029,z+.008,.038,k],
@@ -151,7 +182,7 @@ function claw(m,p,s,y,d,b){
     const coat=s.nian||s.moon?cream:c;
     const width=s.cloud?.11:s.jackal?.103:s.storm?.126:s.matron?.111:.118;
     lionPaw(m,x,h,z,d,b>0?width:width*.922,coat,chip?null:nail,chip?0:reach,
-      (s.sultan||s.cloud)&&!chip?cream:coat);
+      (s.sultan||s.cloud)&&!chip?cream:coat,s.shadow||s.cloud||s.tiger);
     if(s.sultan&&!chip){
       for(let i=0;i<2;i++)m.curve([[x+.04*d,h+.143-.036*i,z-.137,.008,p.k],
         [x+.09*d,h+.128-.037*i,z-.062,.017,p.k],[x+.033*d,h+.126-.031*i,z+.034,.002,p.k]],6);

@@ -156,14 +156,18 @@ function feelers(m,p,s,y) {
   if(s.mud)mudVent(m,p,y);
 }
 function sting(m,p,y){
-  const tip=[-.197+.061*p.beat,y+.586-p.drive*.229,.051+p.drive*.523-.116*p.prep];
+  // Keep the telson outboard of the crown before the strike. The tail
+  // uncurls from the base, so the distal joints cover the most ground.
+  const swing=p.drive,draw=p.prep;
+  const x=-.351+.029*p.beat;
+  const tip=[x+.175*swing,y+.593-.198*swing+.028*draw,.147+.534*swing-.131*draw];
   joint(m,p,2,...tip,.133,chip=>{
-    const path=[[0,y,-.163,.11,brass],[-.146,y+.046,-.361,.097,brass],[-.23,y+.126,-.416,.1,brass],
-      [-.344,y+.244,-.339,.094,brass],[-.391,y+.402,-.256,.086,brass],
-      [-.363,y+.523,-.141,.085,brass],[-.293,y+.624,-.066+p.drive*.2,.082,brass],[...tip,.07,gold]];
+    const path=[[0,y,-.175],[-.166,y+.039,-.374],
+      [-.311,y+.162,-.421+.043*swing],[-.438,y+.356,-.379+.14*swing],
+      [-.512,y+.563,-.257+.263*swing],[-.497+.07*swing,y+.678,-.111+.394*swing-.044*draw],
+      [x-.063+.126*swing,y+.682-.049*swing,.024+.482*swing-.064*draw],tip];
     if(chip)path.splice(-3);
-    if(chip)m.curve(path,10);
-    else segments(m,path.map(q=>q.slice(0,3)),0xc16913,gold);
+    segments(m,path,0xc96c18,0xffc746,1.216,chip);
   });
 }
 export function crustacean(m,p) {

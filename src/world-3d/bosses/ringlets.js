@@ -17,7 +17,13 @@ function smooth(rows){
   return out.concat([rows.at(-1)]);
 }
 function lock(m,rows,c,lustre,d,front=true){
-  const strip=vane(m,rows,c,shade(c,.724),{camber:front?.034:-.032,vein:shade(c,1.148)});
+  // Round the sweep of the short temple locks too. Long locks have
+  // already been resampled along the curl.
+  if(!m.coarse&&rows.length===6){
+    const left=smooth(rows.map(row=>row[0])),right=smooth(rows.map(row=>row[1]));
+    rows=left.map((edge,i)=>[edge,right[i]]);
+  }
+  const strip=vane(m,rows,c,shade(c,.673),{camber:front?.034:-.032,vein:shade(c,1.148)});
   if(m.coarse)return;
   const f=front?1:-1;
   for(let j=0;j<2;j++){
@@ -39,8 +45,8 @@ function coil(m,c){
 }
 
 export function tresses(m,p,s,chip){
-  const c=s.sun?0x692c26:s.leaf?0xfbe8b2:s.blue?0x16adab:s.moon?0xa878cb:0x35213e;
-  const lustre=s.sun?0xbc6441:s.leaf?0xfff8e6:s.blue?0x5bf3d6:s.moon?0xdfb9f2:0x76537f;
+  const c=s.sun?0x4b2321:s.leaf?0xffecbd:s.blue?0x16adab:s.moon?0x793ca5:0x35213e;
+  const lustre=s.sun?0xbc6945:s.leaf?0xfff8e6:s.blue?0x5bf3d6:s.moon?0xb583e9:0x76537f;
   surface(m,finish.hair,()=>{
     const low=shade(c,.874);
     m.lathe([[-.151,0,0,low,-.106],[-.088,.154,.088,low,-.118],
@@ -61,12 +67,19 @@ export function tresses(m,p,s,chip){
       const fringe=dx*d<0;
       const tint=shade(c,fringe?1.079:.948);
       lock(m,[
-        [[dx,.321,.126],[dx+.046*d,.353,.058]],
-        [[.079*d,.283,.187],[.142*d,.327,.093]],
-        [[.151*d,.217,.173],[.223*d,.274,.076]],
-        [[.18*d,.138,.121],[.238*d,.179,.078]],
-        [[.193*d,.069,.111],[.219*d,.101,.063]],
-        [[.183*d,.028,.124],[.188*d,.026,.128]]],tint,lustre,d);
+        [[dx,.312,.167],[dx+.04*d,.361,.063]],
+        [[.075*d,fringe?.246:.269,.213],[.116*d,.357,.121]],
+        [[.154*d,.211,.185],[.221*d,.286,.113]],
+        [[.19*d,.145,.143],[.248*d,.172,.082]],
+        [[.183*d,.079,.124],[.231*d,.1,.09]],
+        [[.199*d,.032,.153],[.198*d,.03,.158]]],tint,lustre,d);
+      if(!m.coarse){
+        // A shorter overlapping strand softens the straight edge over
+        // the brow without covering the expression in the front view.
+        m.curve([[dx,.326,.154,.006,tint],[.046*d,fringe?.272:.292,.189,.026,tint],
+          [.109*d,fringe?.238:.256,.192,.019,c],[.165*d,.221,.17,.007,c],
+          [.183*d,.199,.157,.001,lustre]],7);
+      }
       m.curve([[dx,.296,.086,.034,c],[.134*d,.285,.11,.059,c],[.19*d,.219,.067,.047,c],
         [.202*d,.146,.046,.038,c],[.203*d,.077,.078,.003,c]],9);
       if(chip)continue;
@@ -74,7 +87,7 @@ export function tresses(m,p,s,chip){
       for(let j=0;j<n;j++){
         const f=j/(n-1),x=(.195-f*.097)*d,z=.049-f*.248;
         const bend=Math.sin(j*3.44+d);
-        const span=(s.siren?.337:s.bride?.282:.266)+.051*f;
+        const span=(s.siren?.337:s.bride?.282:s.sun?.242:.286)+.051*f;
         const len=(s.siren?.135:s.sun?.244:s.bride?.367:.231)+.036*bend;
         const v=(s.siren?.097:s.bride?.026:.061)*d;
         const root=[.076*d,.297,z*.8],tip=[d*span+v,-len+(s.siren?.109:0),z-.087];
@@ -93,7 +106,7 @@ export function tresses(m,p,s,chip){
           rows[6]=[d*(span+.086),.034+.036*bend,z-.088,.032];
           rows[7]=[d*(span+.048),.096+.044*bend,z-.113,.002];
         }
-        const dye=shade(c,.832+.28*Math.cos(f*2.18+.314));
+        const dye=shade(c,.91+.236*Math.cos(f*2.18+.314));
         const knots=m.coarse?rows:smooth(rows);
         m.curve(knots.map(([u,h,l,r])=>[u,h,l,r*.86,dye]),9);
         const sign=j>=2?-1:1;
@@ -117,6 +130,32 @@ export function tresses(m,p,s,chip){
   });
 }
 
+// Layered petals, cupped round the stamens. The white buds beside
+// the pink hibiscus and the small gilded comb use the same setting.
+export function bloom(m,r,hue,tip,n=5){
+  m.group(0,0,0,0,()=>{
+    surface(m,finish.leaf,()=>{
+      for(let i=0;i<n;i++)m.group(0,0,0,0,()=>{
+        const w=n===5?.508:.394;
+        const petal=vane(m,[
+          [[-.091,.024,.01],[.099,.026,.037]],
+          [[-.288,.321,.044],[.31,.316,.142]],
+          [[-w,.639,.128],[w,.578,.266]],
+          [[-.361,.886,.176],[.303,.906,.224]],
+          [[-.174,.934,.133],[.177,.994,.203]],
+          [[.009,.97,.116],[.021,.96,.166]]
+        ],hue,tip,{camber:-.062,vein:shade(hue,1.19)});
+        if(!m.coarse&&r>.075)piping(m,u=>petal(.043+.604*u,.5+.042*u,.014),5,u=>.026*(1-u)+.003,tip,4);
+      },1,0,i*tau/n+.061);
+    });
+    m.ellipsoid(0,0,.191,.232,.225,.139,gold,10,5);
+    if(!m.coarse)for(let i=0;i<5;i++){
+      const a=tau*i/5,x=Math.sin(a)*.162,y=Math.cos(a)*.162;
+      m.rod(0,0,.207,x,y,.413,.02,gold,4);
+      m.ellipsoid(x,y,.424,.053,.055,.065,0xffeb8b,6,3);
+    }
+  },r);
+}
 export function diadem(m,chip){
   if(chip)return;
   surface(m,finish.bronze,()=>{

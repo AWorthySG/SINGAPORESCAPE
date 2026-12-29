@@ -44,7 +44,7 @@ export function horseshoe(m,p) {
       }
       m.group(d*.161,.104,.387,d*.363,()=>{
         m.ellipsoid(0,-.006,-.018,.066,.061,.059,shade(c,.624),8,5);
-        eye(m,0,0,.023,.04,reef,0xc88623);
+        eye(m,0,0,.023,.04,reef,0xc88623,d);
       });
       m.sweep([[d*.342,.059,-.073,.078,c],[d*.416,.036,-.219,.046,b],
         [d*(flat?.473:.393),.019,-.367*fan,.001,lip]],7,true);
@@ -232,7 +232,7 @@ export function shrimp(m,p) {
     for (const d of sides) {
       m.group(.104*d,.116,.333,d*.657,()=>{
         m.ellipsoid(0,0,-.009,.058,.057,.038,shade(c,.711),10,5);
-        eye(m,0,0,.018,.039,mud);
+        eye(m,0,0,.018,.039,mud,null,d);
       });
       const tip=[d*((violet?.492:pistol?.388:.308)+.051*step),.142+wave*.124,.331+.299*reach+.052*hit];
       swoop(m,[[.08*d,.149,.252],[.117*d,.341,.333],[d*.219,.347,.42],tip],.018,pistol?pearl:c,5);

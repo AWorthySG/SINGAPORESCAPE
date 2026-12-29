@@ -82,10 +82,16 @@ export function impTorso(m,p,s){
   m.lathe([[-.331,0,0,c],[-.269,hip,.186,c],[-.166,.289,.232,c],
     [-.08,stock?.273:.299,.247,c,.013],[.042,stock?.304:.241,.203,c],
     [.131,.192,.127,c],[.164,0,0,c]],15,true,true);
-  if(s.demon||s.shade)contour(m,[[.046,0,-.063,-.063],
-    [.123,.191,-.218,.064],[.202,.203,-.231,.076],[.26,.141,-.198,.026],
-    [.281,.087,-.169,-.019],[.293,0,-.087,-.087]],
-    s.shade?0xef90db:0xff9d71,{n:16,belly:s.shade?0x9a4491:0xb34042});
+  if(s.demon||s.shade){
+    // Grade the belly from chin to hip. A radial underside on the end
+    // of a forward-facing contour leaves a dark notch at its centre.
+    const light=s.shade?0xef90db:0xffad79,turn=s.shade?0xd16cbd:0xe87b53;
+    m.lathe([[-.239,0,0,shade(turn,.76),.154],[-.221,.091,.084,turn,.161],
+      [-.184,.151,.119,turn,.157],[-.132,.186,.141,light,.151],
+      [-.071,.193,.151,light,.151],[-.017,.184,.151,light,.144],
+      [.038,.147,.117,turn,.141],[.064,.076,.058,turn,.137],
+      [.073,0,0,turn,.134]],18,true,true);
+  }
 }
 
 export function impFoot(m,p,s,d,y,z){
@@ -97,8 +103,13 @@ export function impFoot(m,p,s,d,y,z){
       [.117,.106,-.071,.031],[.18,0,-.031,-.031]],c,{n:11,belly:shade(c,.72)});
     for(let i=0;i<n;i++){
       const u=(i-(n-1)*.5)*(s.shade?.088:.073);
+      if(s.shade){
+        m.ellipsoid(u,-.013,.114,.064,.062,.073,c,14,9);
+        continue;
+      }
       m.curve([[u*.742,.024,.029,.049,c],[u,-.017,.108,.052,c],
-        [u*1.079,-.04,.163,.031,c],[u*1.141,-.046,.214,.002,s.earth?cream:s.demon?gold:c]],8);
+        [u*1.079,-.04,.163,.031,s.demon?0xffb053:c],
+          [u*1.141,-.046,.214,.002,s.earth||s.demon?cream:c]],8);
     }
   });
 }

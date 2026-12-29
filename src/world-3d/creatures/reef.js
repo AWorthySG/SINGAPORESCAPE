@@ -135,7 +135,7 @@ export function ribbon(m,p){
       const spot=skin(.134,d*1.323);
       m.group(...spot.slice(0,3),d*.744,()=>{
         m.ellipsoid(0,0,-.001,.046,.052,.031,shade(crest,.644),9,6);
-        eye(m,0,.001,.013,.037,eel,pony?0x945422:eel?0xd173c4:0x395075);
+        eye(m,0,.001,.013,.037,eel,pony?0x945422:eel?0xd173c4:0x395075,d);
       });
       marking(m,skin,[[.007,d*.948,.004],[.014,d*1.683,.012],[.043,d*2.563,.002]],crest);
       if(!pony){

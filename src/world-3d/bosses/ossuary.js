@@ -1,6 +1,7 @@
 // The Colossus' skeleton is a cage with its own cold light. Keep space
 // between the ribs and expose more of the core when the chest breaks.
-import {bead,sides,pearl,cream,ice,gold} from './forms.js';
+import {illuminated,surface} from '../../preview-3d/surfaces.js';
+import {bead,sides,pearl,cream,ice,gold,gem} from './forms.js';
 import {ink,coronet} from './finish.js';
 const amber=0xaa693e,ivory=0xffd995,light=0xfff1c7,deep=0x063860,blue=0x008eee;
 function littleSkull(m,x,y,z,d,r) {
@@ -21,7 +22,7 @@ export function ribcage(m,p,chip){
   for(let j=0;j<5;j++){
     const y=(j-2)*.073;
     m.ellipsoid(0,y,.081,.149-.008*(j-2)**2,.036,.107,blue,12,6);
-    m.ellipsoid(0,y,.119,.094,.021,.076,ice,10,6);
+    surface(m,illuminated.sign,()=>m.ellipsoid(0,y,.119,.094,.021,.076,ice,10,6));
   }
   m.curve([[0,-.161,-.119,.042,amber],[0,-.004,-.183,.043,c],[0,.27,-.117,.051,ivory]],8);
   for(let j=0;j<6;j++){
@@ -51,13 +52,25 @@ export function ribcage(m,p,chip){
       }
       littleSkull(m,d*.037,.002,.117,d*.421,.99);
     },1,0,-d*.224);
-    littleSkull(m,d*.111,-.186,.078,d*.671,.843);
+    m.curve([[0,-.151,.183,.028,amber],[d*.123,-.134,.15,.033,ivory],
+      [d*.201,-.119,.051,.036,light],[d*.17,-.132,-.097,.023,c]],8);
+    for(let i=0;i<3;i++){
+      const x=d*(.114+.038*i);
+      m.curve([[x,-.145,.089-.056*i,.032,amber],[x+.036*d,-.194,.093-.054*i,.041,c],
+        [x+.047*d,-.263,.112-.042*i,.009,light]],8);
+    }
+    littleSkull(m,d*.131,-.169,.137,d*.671,.761);
     for(let j=0;j<3;j++) {
       const x=.048*j*d;
       m.curve([[x,-.14,.019,.044,ink],[x*1.12,-.211,.077,.042,j===1?0x493855:0x26233d],
         [x*1.24,-.325+.06*j,.092,.003,0x50264d]],7);
     }
   }
+  m.group(0,-.156,.188,0,()=>{
+    gem(m,0,0,0,.056,blue);
+    const rows=[[0,-.032,.014,.008,amber],[-.008,-.073,.022,.022,ice],[0,-.111,.017,.001,deep]];
+    if(!m.coarse)surface(m,illuminated.sign,()=>m.sweep(rows,5,true));
+  });
   m.curve([[0,-.158,.141,.012,light],[0,-.081,.22,.021,ivory],[0,.052,.229,.019,light],[0,.17,.214,.037,pearl]],8);
 }
 export function crownedSkull(m,p,chip){
@@ -71,8 +84,10 @@ export function crownedSkull(m,p,chip){
       m.ellipsoid(0,.006,0,.068,.064,.032,ink,10,6);
       m.ellipsoid(.001,.011,.014,.047,.045,.024,deep,10,6);
       if(!chip){
-        bead(m,-.007*d,.008,.031,.027,blue);
-        bead(m,-.013*d,.013,.052,.014,ice);
+        surface(m,illuminated.sign,()=>{
+          bead(m,-.007*d,.008,.031,.031,blue);
+          bead(m,-.013*d,.013,.052,.019,ice);
+        });
         bead(m,-.015*d,.017,.063,.008,pearl);
       }
       m.curve([[-d*.077,.027,.012,.017,ivory],[-d*.035,.048,.037,.029,light],
@@ -92,6 +107,29 @@ export function crownedSkull(m,p,chip){
   }
   if(!chip)m.group(0,.139,-.003,0,()=>coronet(m,.142,ice,gold,0xb6530a),1,0,-.122);
   else m.curve([[-.09,.115,.108,.008,ink],[0,.075,.175,.005,amber],[.008,.106,.15,.011,ink],[.082,.125,.119,.002,ink]],6);
+}
+export function knucklePlates(m,d){
+  // Branch along the metacarpals. Each plate terminates just above a
+  // finger joint so a chipped gauntlet can still close around the wrist.
+  for(let j=0;j<4;j++) {
+    const x=d*(j-1.5)*.061;
+    m.curve([[x*.31,.07,-.071,.017,amber],[x*.784,.103,-.011,.031,ivory],
+      [x,.081,.079,.022,light],[x*1.086,.053,.111,.029,ivory],
+      [x*1.092,.034,.146,.016,amber]],7);
+    if(j===1||j===3)m.curve([[x,.066,.021,.024,ivory],[x+.007*d,.128,.019,.017,pearl],
+      [x+.018*d,.159,-.019,.001,light]],7);
+  }
+  for(const y of [.032,.073])m.curve([[d*.124,y,-.103,.012,amber],[d*.145,y-.019,.026,.026,ivory],
+    [d*.087,y-.019,.092,.019,light],[d*.026,y+.022,.116,.008,pearl]],7);
+  littleSkull(m,d*.119,.012,.029,d*1.19,.72);
+}
+export function shinPlates(m,x,y,z,d,scale){
+  m.group(x,y,z,d*.12,()=>{
+    littleSkull(m,0,.009,.058,0,.681);
+    for(const v of sides)m.curve([[v*.062,.056,.044,.012,amber],
+      [v*.074,.019,.081,.023,ivory],[v*.068,-.058,.087,.019,light],
+      [v*.021,-.116,.076,.002,pearl]],8);
+  },scale);
 }
 export function jointsOfBone(m,x,y,z,d,k){
   m.group(x,y,z,.211*d,()=>{

@@ -81,6 +81,23 @@ function neckerchief(m){
     sheet(m,tip,10,7,(u,v)=>tint(leaf,.891+.194*Math.sin(9*v)),d<0);
     piping(m,t=>tip(.94,t),9,.007,0x4d6118);
   }
+  // Short lanyard and a pocket compass pinned below the scarf knot.
+  surface(m,finish.leather,()=>m.curve([[-.028,.685,.453,.009,leather],
+    [-.019,.607,.436,.009],[0,.583,.43,.008],[.026,.667,.451,.009]],6));
+  m.group(0,.505,.415,0,()=>{
+    surface(m,finish.metal,()=>{
+      m.rod(0,0,-.019,0,0,.013,.099,brass,18);
+      m.rod(0,0,.01,0,0,.028,.092,gold,18);
+      m.rod(0,0,.024,0,0,.031,.079,0x13374b,18);
+      if(!m.coarse)for(let i=0;i<8;i++){
+        const a=tau*i/8;
+        bead(m,.065*Math.sin(a),.065*Math.cos(a),.032,.007,cream);
+      }
+      for(const d of sides)m.sweep([[0,0,.04,.019,d>0?red:pearl],
+        [.031*d,.057*d,.04,.001,d>0?0xf78453:pearl]],5,true);
+      bead(m,0,0,.049,.012,gleam);
+    });
+  },1,-.139);
   m.block(0,.733,.438,.114,.121,.098,0x6a9429,.036);
   m.curve([[-.02,.68,.479,.007,0x567120],[-.01,.739,.487,.006],[.019,.786,.481,.009]],5);
 }

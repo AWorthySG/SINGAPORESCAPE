@@ -1,5 +1,6 @@
 import {apronBands,pocket} from './pockets.js';
 import {sheet,piping,tint} from '../modelling.js';
+import {surface,finish} from '../surfaces.js';
 import {follow} from './regalia.js';
 import {bead,brass,gleam,gold,ink,leather,pearl,sides,silver,tau} from './figure.js';
 
@@ -42,8 +43,53 @@ export function bib(m,id,shade) {
     }
   }
   if(id==='barber'){
-    for(const d of sides)for(let i=0;i<3;i++)
-      m.rod(d*.279,.673,.347,d*(.142+.047*i),.773,.383,.012,pearl);
+    // A rolled, striped cotton towel drapes over the left apron strap.
+    const towel=(u,v)=>{
+      const a=.531+.276*u-.228*v+.051*Math.sin(v*Math.PI);
+      const y=.784-.309*v+.039*u-.017*Math.sin(4.67*u)*v;
+      return follow(a,y,.084+.018*Math.cos(u*9.45)+.037*v*v);
+    };
+    sheet(m,towel,9,8,u=>tint(pearl,.916+.061*Math.cos(u*9.45)),true);
+    for(const t of [0,1])piping(m,v=>towel(t,v),9,.009,pearl,5);
+    for(const t of [.738,.844,.984])piping(m,u=>towel(u,t),12,.008,t>.91?pearl:0x49648e,5);
+    if(!m.coarse)for(let j=0;j<7;j++){
+      const [x,y,z]=towel(.072+.142*j,1);
+      m.rod(x,y,z,x-.006,y-.027,z+.004,.006,pearl,5);
+    }
+  }
+}
+
+function stethoscope(m){
+  const tube=0x1b475b;
+  for(const d of sides){
+    m.curve([[.389*d,.741,.257,.021,tube],[.301*d,.786,.381,.022,tube],
+      [.16*d,.721,.491,.022,tube],[.117*d,.617,.523,.023,tube],
+      [.076*d,.563,.531,.024,tube]],8);
+    surface(m,finish.metal,()=>m.curve([[.093*d,.589,.524,.022,silver],
+      [.063*d,.541,.524,.018,silver],[0,.518,.511,.016,silver]],8));
+  }
+  m.curve([[0,.52,.512,.022,tube],[-.018,.411,.482,.019,tube],
+    [.021,.369,.454,.019,tube],[.112,.398,.449,.017,tube],[.15,.444,.452,.017,tube]],8);
+  m.group(.145,.452,.463,.212,()=>{
+    surface(m,finish.metal,()=>{
+      m.rod(0,0,-.038,0,0,.005,.063,ink,14);
+      m.rod(0,0,-.007,0,0,.016,.055,silver,14);
+      m.ellipsoid(0,0,.018,.043,.043,.012,pearl,12,6);
+    });
+  });
+}
+function captain(m,dark){
+  const silk=0x5f234a;
+  // Folded route tie between the shirt points. Keep the radio badge visible.
+  m.lathe([[.378,0,0,dark,.43],[.409,.069,.014,silk,.454],
+    [.56,.044,.019,silk,.49],[.639,.031,.017,silk,.502],
+    [.689,.073,.031,0x942960,.509],[.714,.052,.016,silk,.491]],8,true,true);
+  surface(m,finish.metal,()=>m.block(0,.518,.509,.119,.022,.013,gold,.005));
+  for(const d of sides){
+    const seam=(u,v)=>follow(d*(.788+.674*u),.736+.067*v+.016*u,.059-.019*u);
+    sheet(m,seam,9,2,silk,d<0);
+    for(const t of [.222,.343,.465])piping(m,v=>seam(t,v),4,.008,gleam,5);
+    bead(m,...seam(.81,.5),.018,gold);
   }
 }
 
@@ -66,6 +112,7 @@ export function workCoat(m,id,[dark,cloth,edge,,cut]) {
       piping(m,t=>hem(t).map((v,i)=>i===1?v+.015:v),12,.006,shine);
     }
     if(nurse){
+      stethoscope(m);
       // Rolled mint piping and a pocket fob watch.
       for(const d of sides){
         const band=t=>follow(d*(.626+.739*t),.687+.07*t,.026);
@@ -95,6 +142,7 @@ export function workCoat(m,id,[dark,cloth,edge,,cut]) {
       });
     }
   }
+  if(id==='bus_captain')captain(m,dark);
   if(id==='queue_marshal')armband(m,dark,edge,pearl);
   if(id==='fisher'||id==='ns_regular'||id==='wildlife_rescuer'){
     const web=id==='wildlife_rescuer'?leather:id==='ns_regular'?0x282e1c:0x584124;

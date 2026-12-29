@@ -2,7 +2,7 @@ import {surface,finish} from '../../preview-3d/surfaces.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
 import {vane,vaneTip} from '../creatures/vanes.js';
 import {blade} from '../creatures/foliage.js';
-import {shade,sides,cream,gold,pearl,gleam,brass,bead,gem} from './forms.js';
+import {shade,sides,cream,gold,brass,pearl,gleam,bead,gem} from './forms.js';
 import {tau} from './finish.js';
 
 // Tailored underdress with a flared, pleated skirt. The fitted centre
@@ -59,16 +59,47 @@ function petals(m){
   }
 }
 
+// Couch a repeating flower in gold thread onto the actual folded silk.
+// Each petal is an inlay. It turns with the panel and narrows at the tip.
+function brocade(m,at,hem,j){
+  if(m.coarse===2)return;
+  const high=0xffdd74,low=0xe38825;
+  const thread=(u,v)=>at(u,v,.009);
+  for(const v of [.056,.936])
+    piping(m,u=>thread(.07+u*.801,v),8,.006,hem,4);
+  if(m.coarse)return;
+  const centre=.574+(j%2?.004:-.02);
+  const petal=(u,v,du,dv,w)=>{
+    const p=at(u,v,.009),q=at(u+du,v+dv,.009);
+    const l=Math.hypot(du,dv)||1;
+    const point=(s,t)=>at(u+du*s+dv*w*t/l,v+dv*s-du*w*t*1.82/l,.012);
+    const lobe=point(.52,1),other=point(.52,-1),ridge=point(.54,0);
+    ridge[2]+=.006;
+    m.tri(p,lobe,ridge,low);m.tri(p,ridge,other,high);
+    m.tri(lobe,q,ridge,hem);m.tri(ridge,q,other,high);
+  };
+  for(let i=0;i<6;i++){
+    const angle=tau*i/6;
+    petal(centre,.515,.095*Math.cos(angle),.191*Math.sin(angle),.029);
+  }
+  bead(m,...at(centre,.515,.019),.012,gleam);
+  for(const d of sides){
+    const vine=t=>thread(.25+.521*t,.5+d*(.266+.07*Math.sin(t*9.6)));
+    piping(m,vine,11,.0039,high,4);
+    for(let k=0;k<3;k++)petal(.291+.157*k,.5+d*(.224-.023*k),.071,d*.103,.018);
+  }
+  piping(m,t=>thread(.743+.062*Math.sin(t*Math.PI),.071+.858*t),10,.007,hem,4);
+}
 function panels(m,s){
-  const dye=s.sun?0xf4aa29:s.bride?pearl:0x763096;
+  const dye=s.sun?0xb63428:s.bride?pearl:0x763096;
   const hem=s.sun?0xffe684:s.bride?0xe9d7ec:0xd280ff;
   const n=s.sun?7:s.mask?9:6;
   for(let j=0;j<n;j++){
     const a=(j+.5)*tau/n,offset=.031*Math.sin(7.36*j);
     const height=s.mask?-.31+offset:-.423+.016*Math.sin(a);
-    const width=s.bride?.153:s.sun?.175:.113;
+    const width=s.bride?.153:s.sun?.184:.113;
     const twist=s.mask?.124:s.sun?.046:-.014;
-    const r=s.mask?.414:s.sun?.342:.361;
+    const r=s.mask?.414:s.sun?.354:.361;
     m.group(0,0,0,a,()=>{
       const garment=vane(m,[
         [[-.037,-.033,.119],[.027,-.039,.117]],
@@ -78,19 +109,17 @@ function panels(m,s){
         [[-width+twist,height+.034,r-.03],[width+twist,height+.038,r-.021]],
         [[-width*.61+twist,height+.009,r+.02],[width*.482+twist,height+.014,r+.011]],
         [[twist-.015,height+.027,r+.049],[twist-.013,height+.022,r+.049]]
-      ],j%2?dye:shade(dye,.864),s.sun?0x96431c:s.mask?0x3e175e:0xc9b2cc,
+      ],j%2?dye:shade(dye,.864),s.sun?0xf6b838:s.mask?0x3e175e:0xc9b2cc,
         {band:.061,vein:shade(dye,1.142),camber:.042});
-      if(!m.coarse)for(const v of [.037,.943]){
-        piping(m,u=>garment(u,v,.002),7,.004,hem,4);
-        if(s.sun)for(let i=0;i<3;i++)bead(m,...garment(.629+i*.074,.72,.006),i===1?.014:.008,i===1?brass:hem);
-      }
+      if(s.sun)brocade(m,garment,hem,j);
+      else if(!m.coarse)for(const v of [.037,.943])piping(m,u=>garment(u,v,.002),7,.004,hem,4);
     });
   }
 }
 export function dress(m,p,s,chip){
   const {c,k}=p;
   const hem=s.leaf?0xa4cc4c:s.siren?0xffe2cb:s.bride?cream:s.mask?0xf1a4fe:gold;
-  const silk=s.mask?0x552779:s.leaf?0x709726:s.diver?0x26557b:s.blue?0x319b90:s.moon?0x644c9a:c;
+  const silk=s.mask?0x552779:s.leaf?0x709726:s.diver?0x26557b:s.blue?0x319b90:s.moon?0x644c9a:s.sun?0x9e2721:c;
   surface(m,finish.cloth,()=>{
     m.lathe([[-.246,0,0,silk],[-.201,.166,.141,silk],[-.148,.135,.114,silk],
       [-.112,.129,.119,hem],[-.086,.148,.133,silk],[-.042,.178,.142,silk],
@@ -109,6 +138,21 @@ export function dress(m,p,s,chip){
       if(s.siren)for(let j=0;j<3;j++)vaneTip(m,[0,-.119,.132],[d*(.041+j*.024),-.072,.159],
         [d*(.074+.041*j),-.012-.019*j,.119],[.034,.004,.002],s.moon?0xd9a9e9:0x92d5bf,pearl);
     }
-    if(!s.siren)gem(m,0,-.102,.142,.026,hem);
+    if(s.sun||s.leaf){
+      for(const d of sides){
+        if(s.sun){
+          m.curve([[.147*d,.018,.086,.01,brass],[.108*d,-.026,.144,.019,gold],
+            [.037*d,-.082,.183,.017,gleam],[.013*d,-.102,.177,.006,gold]],6);
+        }else{
+          surface(m,finish.leaf,()=>{
+            vaneTip(m,[0,-.065,.177],[.101*d,-.019,.191],[.202*d,-.05,.125],
+              [0,.039,.002],0x93c922,0x375e21);
+            vaneTip(m,[0,-.065,.171],[.071*d,-.094,.215],[.119*d,-.168,.243],
+              [.043*d,-.011,0],0xbce042,0x476a28);
+          });
+        }
+      }
+      gem(m,0,s.sun?-.087:-.063,s.sun?.198:.204,s.sun?.048:.045,s.sun?0xffc62e:0xffba31);
+    }else if(!s.siren)gem(m,0,-.102,.142,.026,hem);
   });
 }

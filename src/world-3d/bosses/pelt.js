@@ -1,6 +1,6 @@
 import {contour,marking} from '../creatures/contour.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
-import {finish,surface} from '../../preview-3d/surfaces.js';
+import {bristle,finish,surface} from '../../preview-3d/surfaces.js';
 import {leopardFace} from './leopard.js';
 import {flash} from './squall.js';
 import {scroll} from './brush.js';
@@ -34,14 +34,20 @@ function tigerFace(m,p,s){
       },1,-.17,-.412*d);
     }
     if(s.shadow){
+      marking(m,skull,[[.218,.277*d,.001],[.174,.286*d,.016],[.113,.487*d,.022],
+        [.043,.523*d,.018],[.008,.407*d,.001]],0xaa4dd7);
+      marking(m,skull,[[.219,.712*d,.002],[.162,.847*d,.016],[.09,1.005*d,.001]],0xed78ee);
       for(let i=0;i<3;i++){
         const x=.127+i*.045;
         m.curve([[d*x,.057-i*.047,.148,.039,c],[d*(x+.047),.066-i*.054,.092,.066,c],
           [d*(x+.098),.087-i*.065,-.013,.038,shade(c,1.31)],
           [d*(x+.133),.144-i*.082,-.109,.002,k]],8);
       }
-      m.curve([[.049*d,.179,.105,.039,c],[.048*d,.226,.038,.06,k],
-        [.052*d,.246,-.069,.047,k],[.035*d,.301,-.153,.019,p.accent],[.032*d,.362,-.166,.002,p.accent]],8);
+      m.curve([[.071*d,.159,.153,.022,c],[.083*d,.208,.099,.047,k],
+        [.102*d,.254,-.007,.042,k],[.139*d,.291,-.103,.025,p.accent],
+        [.158*d,.346,-.188,.002,p.accent]],8);
+      m.curve([[.081*d,.191,.151,.003,k],[.107*d,.243,.091,.009,p.accent],
+        [.127*d,.288,-.013,.008,0xf6a4ff],[.155*d,.311,-.11,.001,0xffccfe]],6);
     }
     if(s.tiger||s.cat){
       for(let i=0;i<3;i++){
@@ -80,6 +86,8 @@ function tigerFace(m,p,s){
       },1,-1.2+.144*i);
     }
   }
+  if(s.shadow)m.curve([[0,.153,.184,.012,k],[0,.207,.117,.048,0xa944ce],
+    [0,.287,.042,.039,0xca6bfa],[0,.334,-.057,.022,0xff96f7],[0,.385,-.122,.002,0xffccff]],9);
   if(s.cloud)leopardFace(m,c,skull);
   if(s.sultan){
     for(const d of sides)for(let j=0;j<3;j++)tuft(m,.139*d,.141-j*.079,.051,.747,d,0xff9f25,cream,-d*1.235);
@@ -116,11 +124,11 @@ function muzzle(m,p,s,chip){
       m.curve([[d*.079,-.092,nose-.042,.018,snow],[d*.079,-.126,nose-.038,.016,cream],
         [d*.074,-.151-.023*open,nose-.047,.001,cream]],7);
     });
-    if(!chip||!s.ash)for(let i=-1;i<=1;i++){
+    if(!chip||!s.ash)surface(m,bristle,()=>{for(let i=-1;i<=1;i++){
       const tint=s.storm?0x6097bd:s.ash||s.shadow?p.accent:ink;
-      m.curve([[.083*d,-.062+.016*i,nose-.018,.003,tint],[.171*d,-.044+.03*i,nose+.006,.002,tint],
+      m.curve([[.083*d,-.062+.016*i,nose-.018,.0032,tint],[.171*d,-.044+.03*i,nose+.006,.0024,tint],
         [.276*d,-.068+.047*i,nose-.044,.0015,tint],[d*.343,-.093+.053*i+.014*beat,nose-.066,.0003,tint]],5);
-    }
+    }});
   }
   surface(m,finish.wet,()=>{
     const top=s.storm?0x83364e:s.shadow?0x251931:0x733746;

@@ -116,8 +116,8 @@ export function vendor(m,s,g,c,edge){
     });
   }
   const pocket=(u,v)=>{
-    const l=checked?.281:work?.347:waist?.273:.241;
-    const y=half?.092:.149,h=half?.434:linen?.276:.377;
+    const l=checked?.192:work?.347:waist?.273:.241;
+    const y=half?.092:checked?.184:.149,h=half?.434:linen?.276:checked?.318:.377;
     const sag=Math.sin(Math.PI*u);
     return front(.5+(2*u-1)*l,y+h*v-.044*sag+.052*(2*u-1)**4,.016+.035*sag+.017*waist);
   };

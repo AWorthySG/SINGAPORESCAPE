@@ -98,6 +98,10 @@ test('job headgear follows the profession even with an equipped metal helmet', (
     const m = new Mesh();
     const p = { classId: id, time: .34, onFoot: true, kit: { armed: false } };
     hero(m, p);
+    if (['cycle', 'hardhat', 'rescue'].includes(style)) {
+      assert.ok(m.modelView.surfaces.some((tag, i) =>
+        (tag & 255) === costumeFinish.shell && m.data[i * 9 + 1] > 1.33), id);
+    }
     const uniform = m.buffer.slice();
     m.reset();
     p.kit.helm = 0x881111;

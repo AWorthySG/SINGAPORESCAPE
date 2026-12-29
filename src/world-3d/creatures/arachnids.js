@@ -69,18 +69,29 @@ export function abdomen(m,c,k,spider,fuzz){
   }
   return body;
 }
-export function sting(m,path,c,k){
+export function sting(m,path,c,k,size=1,broken=false){
   const root=shade(c,.64);
   surface(m,finish.horn,()=>{
     for(let i=1;i<path.length;i++){
       const a=path[i-1],b=path[i];
-      const knot=(u,r,col)=>[...a.map((v,j)=>v*(1-u)+b[j]*u),r,col];
-      m.sweep([knot(-.09,.046,root),knot(.22,.061,c),knot(.684,.069,k),
-        knot(.903,.059,c),knot(1.094,.043,root)],8,true);
+      const knot=(u,r,col)=>[...a.map((v,j)=>v*(1-u)+b[j]*u),r*size,col];
+      m.sweep([knot(-.129,.041,root),knot(.046,.06,root),knot(.17,.073,c),
+        knot(.464,.077,k),knot(.752,.071,c),knot(.87,.067,k),
+        knot(.929,.061,c),knot(1.115,.04,root)],m.coarse?7:11,true);
     }
     const [x,y,z]=path.at(-1);
-    m.curve([[x,y,z,.053,c],[x,y-.029,z+.068,.061,k],
-      [x,y-.102,z+.119,.046,c],[x,y-.171,z+.116,.02,root],
-      [x,y-.211,z+.069,.001,dark]],9);
+    if(broken){
+      m.ellipsoid(x,y,z,.06,.043,.055,root,9,5);
+      return;
+    }
+    // A swollen venom sac narrows abruptly into a dark, recurved barb.
+    m.group(x,y,z,0,()=>{
+      m.sweep([[0,.026,-.035,.037,root],[0,.009,.012,.061,c],
+        [0,-.026,.063,.077,k],[0,-.078,.101,.069,c],
+        [0,-.112,.118,.041,root],[0,-.132,.122,.027,root],
+        [0,-.173,.116,.019,0x582c31],[0,-.211,.096,.011,dark],[0,-.247,.046,.001,dark]],10,true);
+      if(!m.coarse)for(const d of sides)m.curve([[.014*d,.008,.072,.006,k],
+        [.033*d,-.024,.119,.011,k],[.017*d,-.078,.163,.007,c],[0,-.119,.15,.002,root]],6);
+    },size);
   });
 }

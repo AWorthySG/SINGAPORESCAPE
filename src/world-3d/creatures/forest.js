@@ -4,6 +4,7 @@ import {tufts,whiskerPad,glideWeb} from './canopy.js';
 import {vaneTip} from './vanes.js';
 import {contour,plate,rosette} from './contour.js';
 import {paddedFoot} from './prowlers.js';
+import {sheet} from '../../preview-3d/modelling.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {haunch} from './detail.js';
@@ -25,6 +26,22 @@ function toes(m,p,h,span,x,r,sock,fur) {
 export {prowler} from './prowlers.js';
 export {pasture} from './pasture.js';
 
+// Each scute is rooted towards the shoulders. Curve its free edge over
+// the next row towards the tail, with a central ridge and a dark lip.
+function scute(m,skin,z,a,w,arc,c,h){
+  if(m.coarse)return plate(m,skin,z,a,w,arc,c,h);
+  const rows=[[.91,.23,.032],[.628,.875,.214],[.06,1.061,.631],[-.53,.87,.947],
+    [-.849,.631,1],[-1,.171,.862],[-1.023,.138,.643]];
+  sheet(m,(u,v)=>{
+    const [t,span,f]=rows[Math.round(6*v)];
+    const side=2*u-1;
+    const fold=1-.367*side*side+.115*(1-Math.abs(side));
+    return skin(z+w*(t+.143*side*side),a+side*span*arc,.002+h*f*fold);
+  },4,6,(u,v)=>{
+    const rib=1-Math.abs(2*u-1);
+    return shade(c,v>.97?.543:v>.814?.724:.717+.239*rib+.233*v);
+  });
+}
 function armour(m,skin,c,start,step,count,rows,height){
   surface(m,finish.horn,()=>{
     for(let i=0;i<count;i++){
@@ -33,7 +50,7 @@ function armour(m,skin,c,start,step,count,rows,height){
         const a=(j+turn)*(1.857/rows);
         const width=step*(.908+.058*Math.sin(3.87*j+2.9*i));
         const tint=shade(c,.944+.094*Math.sin(.43*i-1.62*j)+.071*Math.cos(j*.41));
-        plate(m,skin,z,a,width,1.248/rows,tint,height);
+        scute(m,skin,z,a,width*1.052,1.174/rows,tint,height);
       }
     }
   });
@@ -80,7 +97,7 @@ export function burrower(m,p) {
     m.curve([[0,h,-.36,.061,c],[0,h-.112,-.59,.046,c],[.052,h-.149,-.696,.008,dark]],7);
   }else{
     const cuts=iron?6:moss?9:drum?7:8;
-    armour(m,body,c,-.473,.681/(cuts-1),cuts,m.coarse?3:5,(iron?.083:.051)*mane);
+    armour(m,body,c,-.473,.681/(cuts-1),cuts,m.coarse?3:5,(iron?.07:.043)*mane);
     if(moss||iron||drum||p.form?.sections)for(const d of sides){
       const n=2+Math.min(6,rays);
       for(let j=0;j<n;j++){
@@ -117,18 +134,22 @@ export function burrower(m,p) {
       [.184,.075,-.096,.02],[.251,.051,-.077,-.013],[.282,0,-.043,-.043]],
       brow,{back:c,belly:spines?buff:pearl,n:18,bib:-.21});
     if(!spines)for(let i=0;i<3;i++)for(let j=-2;j<=2;j++){
-      plate(m,skull,-.106+i*.063,.415*j+(.133*(i%2)),.056,.248,c,.016);
+      scute(m,skull,-.108+i*.062,.403*j+.174*(i%2),.058,.258,c,.02);
     }
     for(const d of sides){
       if(spines)m.group(.124*d,.104,-.033,.491*d,()=>pinna(m,d,.048,.048,c,rose));
       const [x,y,z]=skull(.092,1.344*d,-.003);
       m.group(x,y,z,.853*d,()=>{
         m.ellipsoid(0,0,-.002,.038,.036,.008,ink,10,6);
-        iris(m,0,0,0,.029,0xa54d29,0xfff8ea,.966);
+        iris(m,0,0,0,spines?.029:.034,0xa54d29,0xfff8ea,.966);
         if(spines||drum)m.curve([[-.024*d,.018,.008,.002,dark],[0,.031,.011,.008,dark],
           [.054*d,.058,-.017,.001,dark]],5);
       });
-      rosette(m,skull,.086,d*1.78,.029,.116,spines?0xc55848:0xf69576);
+      rosette(m,skull,.086,d*1.853,spines?.029:.036,spines?.116:.158,spines?0xc55848:0xf69576);
+      if(!spines&&!m.coarse)for(let j=-1;j<=1;j++){
+        const spot=skull(.089+j*.016,d*1.854,.007);
+        m.rod(spot[0],spot[1]-.008,spot[2]-.003,spot[0]+.004*d,spot[1]+.008,spot[2]+.003,.0028,pearl,4);
+      }
       m.curve([[0,-.068,.26,.004,dark],[.04*d,-.069,.236,.005,dark],
         [.075*d,-.065,.185,.004,dark],[.096*d,-.045,.148,.001,dark]],6);
       if(spines)for(let j=-1;j<=1;j++)m.curve([[d*.052,-.042,.227,.003,pearl],

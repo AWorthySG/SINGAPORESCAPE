@@ -87,6 +87,15 @@ function pocketItem(m,id,c) {
     });
   }
   if(id==='policeman'){
+    // The shoulder mic connects to the radio already fitted on the belt.
+    m.group(...follow(-.578,.649,.078),-.571,()=>{
+      m.block(0,0,0,.119,.139,.052,ink,.022);
+      m.block(0,0,.021,.097,.112,.03,0x384a62,.016);
+      for(let j=0;j<4;j++)m.box(0,.032-j*.021,.04,.069-.005*j,.009,.009,ink);
+      bead(m,.027,.047,.04,.009,0x74f2ab);
+      m.block(-.061,.016,0,.02,.049,.027,0xc78a4a,.005);
+    },1,0,.157);
+    piping(m,u=>follow(-.583-1.472*u,.579+.083*u-.101*Math.sin(Math.PI*u),.077-.029*u),22,.011,ink,6);
     m.group(...follow(.568,.635,.066),.532,()=>{
       m.ellipsoid(0,0,0,.047,.054,.014,ink,12,7);
       m.ellipsoid(0,0,.009,.04,.047,.013,silver,12,6);

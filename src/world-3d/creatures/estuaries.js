@@ -1,4 +1,6 @@
 import {contour,marking,plate,rosette} from './contour.js';
+import {paddle} from './foils.js';
+import {bristle,surface} from '../../preview-3d/surfaces.js';
 import {tail,dorsal} from './fins.js';
 import {vaneTip} from './vanes.js';
 import {sides,shade,eye,dark,pearl,gold} from './shapes.js';
@@ -58,6 +60,35 @@ function pigment(m,p,spec,skin,d){
   }
 }
 
+function seaCow(m,p,skin,trim,c,fan,s){
+  const open=.018+p.hit*.044;
+  m.ellipsoid(0,-.106-open*.37,.461,.092,.042+open,.072,trim,14,8);
+  m.ellipsoid(0,-.085-open*.37,.505,.088,.023+open*.71,.047,dark,14,8);
+  m.ellipsoid(0,-.104-open*.53,.535,.047,.014+open*.37,.019,0xf4777f,10,6);
+  for(const d of sides){
+    const [x,y,z,nx,ny,nz]=skin(.369,d*1.124,.001);
+    m.group(x,y,z,Math.atan2(nx,nz),()=>{
+      m.ellipsoid(0,0,-.009,.042,.045,.023,shade(c,.749),10,6);
+      eye(m,0,0,.008,.032,false,0x865131);
+    },1,-Math.asin(ny));
+    m.group(d*.061,-.036,.467,d*.107,()=>{
+      contour(m,[[-.107,0,.011,.011],[-.049,.076,-.077,.081],[.014,.087,-.082,.079],
+        [.064,.073,-.081,.056],[.103,.046,-.063,.029],[.121,0,-.016,-.016]],
+        trim,{n:16,back:shade(trim,1.17),belly:shade(trim,.864)});
+      m.ellipsoid(-d*.027,.053,.063,.012,.008,.014,dark,8,5);
+      if(!m.coarse)surface(m,bristle,()=>{
+        for(let i=0;i<4;i++){
+          const a=.008-.013*i;
+          m.curve([[d*.041,a,.089,.004,shade(trim,.52)],[d*.076,a-.007,.098,.002,trim],
+            [d*(.102+.009*i),a-.023,.094-.006*i,.001,trim]],5);
+        }
+      });
+    });
+    const fin=skin(.137,d*1.909,-.024).slice(0,3);
+    m.group(...fin,-.538*d,()=>paddle(m,d,c,shade(c,.787)),.696+.208*fan,
+      .402-.273*s+.281*p.hit,d*(.688+.15*s-.237*p.hit));
+  }
+}
 export function shoal(m,p) {
   const {t,hit}=p,{stock=p.key,fan=1,reach=1}=p.form||{};
   const spec=fish[stock]||fish[p.key]||fish.shipwake_trevally;
@@ -82,30 +113,21 @@ export function shoal(m,p) {
       [sea?.536:.49,0,bite,bite]
     ],c,{n:18,back:spec[7],side:shade(c,1.105),belly:sea?trim:pearl,bib:-.434});
     tail(m,p,spec,tx,ty,s);
-    if(!sea)dorsal(m,p,skin,spec,s);
+    if(sea)return seaCow(m,p,skin,trim,c,fan,s);
+    dorsal(m,p,skin,spec,s);
     for(const d of sides){
       pigment(m,p,spec,skin,d);
-      const eyeAt=skin(tall?.308:sea?.344:.329,d*(mud?.416:1.21),.002);
-      const radius=sea?.029:dart?.034:mud?.068:.043;
+      const eyeAt=skin(tall?.308:.329,d*(mud?.416:1.21),.002);
+      const radius=dart?.034:mud?.068:.043;
       m.group(eyeAt[0],eyeAt[1]+(mud?.046:0),eyeAt[2],d*(mud?.253:.831),()=>{
         m.ellipsoid(0,0,-.003,radius*1.17,radius*1.261,radius*.977,mud?gold:spec[7],10,6);
         eye(m,0,0,radius*.512,radius,head&&p.windup,0x785137);
       });
-      if(!sea){
-        marking(m,skin,[[.209,d*.671,.003],[.164,d*1.483,.009],[.189,d*2.141,.011],[.262,d*2.47,.003]],spec[7]);
-        marking(m,skin,[[.364,d*1.781,.003],[.423,d*1.671,.011],[.456,d*1.743,.013],[.479,3.141*d,.006]],dark);
-      }else{
-        m.sweep([[.039*d,.026,.44,.013,dark],[.039*d,.033,.447,.011]],6);
-        marking(m,skin,[[.327,1.601*d,.001],[.417,1.91*d,.007],[.483,2.188*d,.014],
-          [.504,d*3.141,.008]],dark);
-        if(!m.coarse)for(let i=0;i<5;i++){
-          const [x,y,z]=skin(.437+i*.014,1.53*d);
-          m.sweep([[x,y,z,.006,0x6f6054],[x+d*.041,y-.05+i*.009,z+.058,.001,trim]],5,true);
-        }
-      }
+      marking(m,skin,[[.209,d*.671,.003],[.164,d*1.483,.009],[.189,d*2.141,.011],[.262,d*2.47,.003]],spec[7]);
+      marking(m,skin,[[.364,d*1.781,.003],[.423,d*1.671,.011],[.456,d*1.743,.013],[.479,3.141*d,.006]],dark);
       const fin=skin(.149,d*1.893,-.019).slice(0,3);
-      const r=(sea?.219:mud?.134:.189)*(.696+.304*fan);
-      const dest=[d*(w+r),mud?-.177:sea?-.224+.056*s:-.141+.058*s,sea?-.184:mud?.243:-.106];
+      const r=(mud?.134:.189)*(.696+.304*fan);
+      const dest=[d*(w+r),mud?-.177:-.141+.058*s,mud?.243:-.106];
       const at=vaneTip(m,fin,[d*(w+.112),-.111,.034],dest,[d*.031,.053,.091],f,spec[7],[d*.71,.679,.051]);
       if(!m.coarse)for(let i=0;i<4;i++){
         const k=.198*i+.133;
@@ -130,7 +152,7 @@ export function shoal(m,p) {
       m.sweep([[0,y,.379,.049,spec[7]],[0,y,.514,.028,lancer?trim:c],[0,y+.024,.414+len,.001,f]],7,true);
       if(lancer)for(const d of sides)vaneTip(m,[0,y,.437],[d*.039,.043,.559],
         [d*.014,.062,.48+.65*len],[0,.017,.033],trim,spec[7],[0,1,0]);
-    }else if(!sea){
+    }else{
       m.group(0,bite-.011,.458,0,()=>{
         m.lathe([[-.023,.026,.017,shade(c,.69)],[-.011,.042,.034,c],[.002,.044,.041,shade(c,1.072)],
           [.013+.026*hit,.043,.04,0x502532],[.021+.025*hit,.048,.039,c],

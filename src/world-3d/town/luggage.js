@@ -72,11 +72,23 @@ function blanket(m,shade){
 function yoke(m,shade,small=false) {
   for(const d of sides){
     const seat=(u,v)=>{
-      const a=d*(.617+1.932*v+.141*(u-.5));
+      const loop=small?.183*Math.sin(v*Math.PI):0;
+      const a=d*(.617+1.932*v+.141*(u-.5)+loop);
       const y=.438+.298*Math.sin(Math.PI*v)**.58+.177*(1-v)**4;
-      const r=.467+.009*Math.sin(Math.PI*u)+(small?-.026:0);
+      const r=.467+.009*Math.sin(Math.PI*u)+(small?-.021:0);
       return [Math.sin(a)*r,y,Math.cos(a)*(r-.022)];
     };
+    if(small){
+      // The hiker wears no tunic. Return the strap below the arm to
+      // meet the back of the pack instead of ending at a floating buckle.
+      const sling=(u,v)=>{
+        const a=d*(.617+1.932*v+.141*(u-.5));
+        const drop=Math.sin(Math.PI*v),r=.446+.009*Math.sin(Math.PI*u)-.111*drop**.73;
+        return [Math.sin(a)*r,.615-.177*v-.213*drop,Math.cos(a)*(r-.022)];
+      };
+      sheet(m,sling,3,15,(u,v)=>tint(shade,.798+.28*u),d>0);
+      for(const u of [0,1])piping(m,t=>sling(u,t),14,.005,tint(shade,1.193),4);
+    }
     sheet(m,seat,3,16,(u,v)=>tint(shade,.863+.363*u),d<0);
     for(const u of [0,1])piping(m,t=>seat(u,t),13,.006,tint(shade,1.182),4);
     m.group(...seat(.5,.036),.678*d,()=>{

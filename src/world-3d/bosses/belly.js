@@ -22,7 +22,7 @@ function spine(knots){
   }
   return rows;
 }
-export function throat(m,knots,cream) {
+export function throat(m,knots,cream,trim) {
   const coarse=!!m.coarse,ring=rings[coarse?0:1],n=ring.length-1;
   const rows=coarse||knots.length>7?knots:spine(knots);
   const left=n*3/8,right=n*5/8;
@@ -66,6 +66,9 @@ export function throat(m,knots,cream) {
         row(previous,j,i-1);row(current,j+1,i);row(current,j,i);
       }
     }
+    // A fin or coloured stripe samples the exact swept ring. This keeps
+    // its base under the same scale when the neck leans forward to bite.
+    if(trim)trim(current,i,rows.length);
     previous=current;
   }
 }

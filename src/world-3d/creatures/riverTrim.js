@@ -69,12 +69,11 @@ export function frogCloak(m,p,c) {
 }
 
 export function hood(m,p,c,gilt){
-  const king=p.key==='king_cobra';
-  const edge=gilt?0xf9b327:king?0xf6b94b:0xc68c4d;
+  const edge=gilt?0xf9b327:0xc68c4d;
   // Spread from the ribs at the base of the neck. A single tapered hood
   // lies behind the throat in the alert pose and folds back into the strike.
   m.group(0,0,-.143,0,()=>{
-    const w=(gilt?.337:king?.293:.238)*(.116+.884*(p.form?.fan??1));
+    const w=(gilt?.337:.238)*(.116+.884*(p.form?.fan??1));
     const hood=contour(m,[[-.338,0,.071,.071],[-.283,w*.368,.013,.099],
       [-.226,w*.713,.006,.107],[-.158,w*.94,-.032,.099],
       [-.071,w,-.034,.063],[.009,w*.879,-.039,.059],

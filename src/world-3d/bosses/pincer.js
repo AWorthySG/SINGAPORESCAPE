@@ -1,3 +1,5 @@
+import {sheet} from '../../preview-3d/modelling.js';
+import {finish,surface} from '../../preview-3d/surfaces.js';
 import {joint,shade,bead,cream,gleam,gold,brass,ice,dark,teal,gem} from './forms.js';
 import {sculpture} from './finish.js';
 import {spottedClaw} from './estuary.js';
@@ -13,7 +15,7 @@ const cast={
   id_ropecutter:     [.527,.081,.377,.431,.281,.571,1.254,.536],
   chilli_crab:       [.553,.161,.21,.04,.213,.52,1.181,.557],
   kelong_king_crab:  [.536,.169,.213,.171,-.178,.394,1.137,.496],
-  sand_scorpion_king:[.534,-.037,.361,.864,-.429,.652,.947,.629],
+  sand_scorpion_king:[.495,.014,.392,.239,-.567,.507,1.161,.612],
   bakau_mud_lobster: [.497,-.042,.449,1.084,-.157,.561,1.069,.574],
   sergeant_ketam:    [.529,.125,.194,.129,.339,.153,1.077,.504],
   porcelain_tide_queen:[.49,-.031,.425,1.024,.137,.513,1.021,.587],
@@ -101,14 +103,26 @@ function grip(m,s,d,c,chip) {
 }
 
 function bread(m){
-  m.group(0,.246,0,0,()=>{
-    m.ellipsoid(0,0,0,.131,.128,.124,cream,15,8);
-    for(let j=0;j<7;j++){
-      m.group(0,0,0,j*.898,()=>{
-        m.curve([[0,.057,.095,.012,0xffebbf],[.007,.108,.056,.011,0xefd398],[.017,.123,0,.006,0xffdc98]],5);
-      });
-    }
-  });
+  // Pinched steamed bun. The filling is held between the finger and
+  // fixed claw, while the pleats twist into the indentation on top.
+  m.group(0,.24,.012,0,()=>surface(m,finish.matte,()=>{
+    const profile=[
+      [-.099,.002,0xb06537],[-.095,.082,0xc18148],[-.075,.123,0xffcf82],
+      [-.021,.144,0xffe2ad],[.043,.143,cream],[.083,.122,0xfff6e1],
+      [.118,.081,0xffefd0],[.13,.031,0xffebbf],[.114,.014,0xe5ad64],
+      [.109,.001,0xc59055],
+    ];
+    sheet(m,(u,v)=>{
+      const [y,r]=profile[Math.round(v*9)];
+      const a=u*6.283185,fold=(.5+.5*Math.cos(8*a))**2;
+      const gather=Math.max(0,Math.sin((v-.342)*4.667));
+      const w=r-.014*fold*gather;
+      return [Math.sin(a+.857*v)*w,y-.016*gather*fold,Math.cos(a+.857*v)*w];
+    },m.coarse?16:40,9,(u,v)=>{
+      const c=profile[Math.round(v*9)][2];
+      return v>.39&&Math.cos(50.2655*u)>.937?shade(c,.867):c;
+    });
+  }),1,.283,-.238);
 }
 
 export function pincer(m,p,s,d,y) {

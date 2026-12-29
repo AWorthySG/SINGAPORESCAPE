@@ -58,7 +58,7 @@ export function chela(m,d,c,edge,hit){
   m.group(-.043*d,.052,.049,0,()=>finger(m,d,c,edge),1,0,d*(.53-.54*hit));
 }
 
-export function carapace(m,top,face,belly,{broken=false,spots=false,tall=false}={}){
+export function carapace(m,top,face,belly,{broken=false,spots=false,tall=false,fleck=0}={}){
   const high=tall?.307:.265,shadeC=shade(top,.724),base=broken?shade(top,.747):top;
   const shell=contour(m,[[-.354,0,.047,.047],[-.304,.212,-.062,.163],
     [-.214,.361,-.117,high*.86,.174],[-.101,.411,-.166,high,.161],
@@ -76,7 +76,7 @@ export function carapace(m,top,face,belly,{broken=false,spots=false,tall=false}=
       [.047,1.164*d,.006],[.139,1.292*d,.001]],shadeC);
     if(spots)for(let i=0;i<5;i++){
       const a=(.689+.248*(i%2))*d;
-      rosette(m,shell,-.181+.085*i,a,.019+.007*Math.cos(i),.084,shade(top,1.342));
+      rosette(m,shell,-.181+.085*i,a,(fleck?.032:.019)+.007*Math.cos(i),fleck?.132:.084,fleck||shade(top,1.342));
     }
     for(let j=0;j<3;j++){
       const z=.075+.085*j;

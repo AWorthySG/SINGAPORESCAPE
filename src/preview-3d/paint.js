@@ -77,8 +77,9 @@ const vertex=(sun,detail)=>`
     vec3 N=nrm*inversesqrt(max(dot(nrm,nrm),1.e-16));
     vec2 edge=vec2(dot(N,right),dot(N,up));
     vec2 xy=focal*vec2(dot(p,right),dot(p,up));
-    gl_Position=vec4(xy+edge*outline*d,d*1.002-.19,d);
     n=N; unpackPaint(); view=-p;
+    if(abs(grain.z-112.)<.5)edge*=.14;
+    gl_Position=vec4(xy+edge*outline*d,d*1.002-.19,d);
     ${detail?'reliefPoint=p;':''}
     if (parallelView>0.5) {
       // The match board uses parallel projection. A round's ground contact
@@ -104,6 +105,14 @@ const fragment=(sun,detail)=>`
     vec3 N=n*inversesqrt(max(dot(n,n),.00001)), V=normalize(view);
     if (dot(N,V)<0.) N=-N;
     float cavity=1.,roughness=.54;
+    // Projected size of a thread in this view. Measure the original
+    // coordinates before any discard or branching on a material. The
+    // broad colour and silhouette still work on small, moving actors.
+    ${detail?`vec2 pixel=fwidth(grain.xy);
+    float px=max(pixel.x,pixel.y);
+    float fine=(1.-smoothstep(.0024,.0105,px))*(1.-smoothOnly);
+    float resolved=(1.-smoothstep(.009,.028,px))*(1.-smoothOnly);`
+      :'float fine=0.,resolved=0.;'}
     vec3 shape=N;
     ${detail?'if(smoothOnly<.5)N=reliefNormal(N,cavity,roughness);':''}
     ${sun?'if(sunlight.z<clipFloor) discard; reveal(cut);':''}
@@ -120,7 +129,7 @@ const fragment=(sun,detail)=>`
     float rim=pow(1.-facing,3.);
     vec3 colour;
     if(grain.z>.5) {
-      colour=portraitLight(N,V,key,spec,facing,rim,roughness)*cavity;
+      colour=portraitLight(N,V,key,spec,facing,rim,roughness,fine,resolved)*cavity;
     } else {
     // Buildings and landscape retain the district's illustrated lighting.
     float gold=smoothstep(.15,.44,paint.r-paint.b)*smoothstep(.41,.64,paint.g);

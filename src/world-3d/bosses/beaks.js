@@ -14,6 +14,16 @@ function crests(m,p) {
   const eagle=key==='sea_eagle_sovereign',kite=key==='monsoon_kite',ruby=key==='ruby_garuda';
   if(/the_garuda|typhoon_swallow|ubin_bellbird|great_argus_monarch|reedlight_owl/.test(key))
     m.group(0,.188*flightPlan(p).skull,-.019,0,()=>coronet(m,key==='great_argus_monarch'?.081:.139,key==='celestial_garuda'||key==='reedlight_owl'?0x3497ee:red));
+  if(key==='the_garuda'){
+    // Carry the circlet down to meet the brow, with a red cabochon
+    // nestled between the two swept gold vanes.
+    for(const d of sides){
+      m.curve([[0,.155,.208,.024,brass],[d*.086,.167,.182,.023,gold],
+        [d*.141,.183,.098,.025,gold],[d*.174,.227,.036,.006,gleam]],9);
+      plume(m,.123*d,.129,.072,.039,.151,gold,-d*.772,-.568,gleam);
+    }
+    m.group(0,.156,.188,0,()=>gem(m,0,0,0,.051,red),1,-.434);
+  }
   if(key==='jago_rooster_king') {
     if(p.art==='lair_jago_rooster_king')royalComb(m);
     for(let i=-1;i<=1;i++){
@@ -145,7 +155,8 @@ export function birdHead(m,p,bill,owl) {
         blush(q,d*.149,-.034,.197,.054,.668);
         continue;
       }
-      const r=bill?.045:.039;
+      if(key==='the_garuda')blush(q,d*.146,-.054,.193,.052,.633,0xf47a85);
+      const r=bill?.045:key==='the_garuda'?.045:.039;
       const hue=fire?0x77c994:key.includes('celestial')?0x5acedc:rooster?0xca3924:0xd58f1d;
       q.group(d*(bill?.15:.131),.028,bill?.212:.203,d*.693,()=>{
         q.ellipsoid(0,0,-.014,r*1.451,r*1.322,.033,shade(base,.467),10,7);

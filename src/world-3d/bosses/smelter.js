@@ -1,12 +1,12 @@
 import {deposit} from './outcrop.js';
 import {crag} from '../creatures/masonry.js';
-import {casing,mask,seam} from './basalt.js';
+import {casing,mask,seam,moltenVein} from './basalt.js';
 import {joint,bead,loop,shade,sides,slate,red,gold,brass,pearl,cream,wood,ice,gem,flame} from './forms.js';
 import {gaze,blush,frown,ink,sculpture} from './finish.js';
 
 import {fist,helm,sabaton} from './volcanic.js';
 import {gaussPlate,horseshoe,maskPlate} from './lodestone.js';
-import {inlay,visorTrim,runeHeart} from './lapidary.js';
+import {inlay,visorTrim,runeHeart,shoulderSeal} from './lapidary.js';
 const steel=0x97a2b6,flash=0xffc538;
 function ore(m,x,y,z,w,h,d,c,n=8){
   crag(m,x,y,z,w,h,d,c,(n-9)*.218);
@@ -46,7 +46,7 @@ function shoulders(m,p,s,chip){
       }
       ore(m,0,0,0,.184,.157,.182,c);
       if(s.rune){
-        loop(m,0,.043,.12,.127,.097,.018,gold,10);
+        shoulderSeal(m,d,c);
       }else{
         ore(m,d*.048,.082,0,.155,.094,.148,shade(c,1.13),7);
         fissure(m,[[-.086*d,-.071,.166,.009],[.021*d,.023,.181,.014],
@@ -56,6 +56,22 @@ function shoulders(m,p,s,chip){
     ore(m,.117*d,-.04,.111,.17,.176,.143,c,10);
     if(s.rune&&!m.coarse)inlay(m,d,c,chip);
   }
+  if(s.rune||s.molten)m.group(0,0,0,Math.PI,()=>{
+    if(s.rune){
+      m.lathe([[-.193,.025,.021,slate,.151],[-.099,.121,.041,c,.192],
+        [.091,.134,.043,k,.212],[.174,.039,.029,gold,.175]],7,false);
+      if(!chip)m.group(0,.019,.211,0,()=>{
+        gem(m,0,0,0,.072,ice);
+        for(const d of sides)m.curve([[d*.012,-.133,.011,.006,gold],
+          [d*.066,-.044,.043,.011,ice],[.084*d,.054,.04,.009,ice],
+          [.031*d,.129,.019,.006,gold]],6);
+      });
+    }else if(!chip){
+      moltenVein(m,[[-.214,.094,.181,.111],[-.13,.066,.201,.729],
+        [-.117,.003,.198],[.007,-.029,.215],[.074,-.116,.204,.664],
+        [.176,-.141,.15,.132]],.019);
+    }
+  });
   const belt=s.smith?0x8e4c33:s.slag?steel:s.iron?brass:s.effigy?gold:s.rune?brass:c;
   m.frustum(0,-.169,0,.231,.262,.087,belt,11);
   for(const d of sides)if(s.slag||s.smith||s.iron)bead(m,.144*d,-.164,.202,.027,gold);
@@ -67,7 +83,7 @@ function shoulders(m,p,s,chip){
       m.block(d*.029,-.227,.234,.051,.137,.047,pearl,.013);
     }
   }
-  if(s.slag||s.molten)fissure(m,[[-.236,-.092,.176,.001],[-.153,-.106,.243,.019],[.086,-.048,.259,.023],[.163,.07,.22,.002]],k,flash);
+  if(s.slag)fissure(m,[[-.236,-.092,.176,.001],[-.153,-.106,.243,.019],[.086,-.048,.259,.023],[.163,.07,.22,.002]],k,flash);
 }
 function plate(m,p,s){
   const {c,k,accent}=p;
@@ -100,7 +116,7 @@ function plate(m,p,s){
   mask(m,p,s);
   for(const d of sides){
     gaze(m,d*.094,.009,.198,.039,1.349,s.smith?0xfc3864:ink,.298);
-    if(!s.smith)blush(m,.159*d,-.054,.153,.053);
+    if(!s.smith)blush(m,.159*d,-.054,s.molten?.167:.153,s.molten?.072:.053);
   }
   if(s.smith) {
     for(let i=-2;i<=2;i++)m.rod(.041*i,-.062-i%2*.018,.201,.041*(i+1),-.062-(i+1)%2*.018,.19,.012,jaw,5);
@@ -142,8 +158,8 @@ function gauntlet(m,p,s,d,chip){
       ore(m,.087*i,-.031,.104,.068,.081,.071,c,8);
       crag(m,.087*i,-.079,.084,.052,.064,.057,shade(c,.831),-.091*i);
     }
-    seam(m,[[-.062,.005,.179],[-.021,-.027,.188],[.012,-.027,.179],
-      [.041,-.061,.164]],c,k,flash,.008);
+    moltenVein(m,[[-.151*d,.009,.058,.147],[-.099*d,.059,.112],
+      [-.041*d,.083,.133],[.022*d,.066,.144],[.076*d,.034,.153,.83],[.129*d,-.033,.144,.276]],.017);
     fissure(m,[[-.149*d,.007,.009,.009],[-.067*d,.041,.127,.012],
       [0,.033,.139,.016],[.054*d,.103,.081,.004]],k,flash);
   }
@@ -199,8 +215,10 @@ export function construct(m,p){
         flame(m,0,-.19,.266,.114+.032*beat,k,p.t);
         for(let j=-1;j<=1;j++)m.rod(.049*j,-.173,.286,.049*j,-.071,.286,.01,brass,6);
       }else{
-        fissure(m,[[-.094,-.161,.228,.004],[-.036,-.094,.254,.012],
-          [.041,-.045,.261,.021],[.036,.018,.256,.019],[.119,.093,.221,.005]],k,gold);
+        moltenVein(m,[[-.244,-.095,.182,.109],[-.169,-.087,.259,.756],
+          [-.066,-.105,.252],[.022,-.049,.248],[.04,.004,.247],[.049,.087,.225,.113]],.031);
+        moltenVein(m,[[.022,-.049,.253,.803],[.116,-.096,.26],
+          [.157,-.106,.251,.769],[.249,-.063,.181,.106]],.027);
       }
     };
     if(!s.effigy&&!s.slag)joint(m,p,2,0,-.096,.257,.102,core);else core(false);

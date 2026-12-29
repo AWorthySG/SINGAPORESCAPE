@@ -65,7 +65,7 @@ export function moth(m,p) {
       m.group(x,.091,.215,d*.502,()=>{
         const r=fast?.063:.049;
         m.ellipsoid(0,0,-.008,r*1.117,r*1.293,r*.93,shade(body,.582),10,6);
-        eye(m,0,0,.027,r,flame,fast?0x593629:0x533e2c);
+        eye(m,0,0,.027,r,flame,fast?0x593629:0x533e2c,d);
       });
       if(fast){
         m.sweep([[x*.38,.131,.203,.009,dark],[x*.75,.22,.208,.005],[x,.233,.206,.001]],5);

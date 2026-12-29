@@ -1,3 +1,4 @@
+import {sheet,piping,tint} from '../modelling.js';
 import { shoulderPiece } from './pauldrons.js';
 import { pelt } from './sashes.js';
 import { onShoulder } from './fitMascot.js';
@@ -145,14 +146,40 @@ export function sleeve(m,d,base,elbow,hand,edge){
   }
 }
 
+// Overlapping lames cover the back of a gauntlet. Their centres follow
+// the existing mitten so the palm and thumb still meet the weapon grip.
+function knuckles(m,d,trim,plate){
+  const base=plate?0x7391b8:0x884327,light=plate?0xd8edff:0xc78142;
+  surface(m,plate?finish.metal:finish.leather,()=>{
+    const n=plate?3:1;
+    for(let i=0;i<n;i++){
+      const at=(u,v,lift=0)=>{
+        const a=(u-.5)*2.604+.29*d;
+        const t=(i+v)/n;
+        const y=.062-.148*t-.009*Math.cos(a*1.74);
+        const radius=.084+.025*Math.sin(t*2.93)-.009*t+.006*v+lift;
+        return [Math.sin(a)*radius+.006*d*t,y,
+          -.93*Math.cos(a)*radius-.009+.018*t];
+      };
+      sheet(m,at,10,4,(u,v)=>v<.2?tint(base,.644):v>.93?light:tint(base,.83+.426*v));
+      piping(m,u=>at(u,.961,.001),10,.0037,i?light:trim,4);
+      if(!i)for(const u of [.134,.872]){
+        const [x,y,z]=at(u,.32,.004);
+        m.ellipsoid(x,y,z,.008,.008,.008,plate?gold:brass,6,4);
+      }
+    }
+  });
+}
+
 function grip(m,p,d,r,trim){
   // Keep the palm centred around the same weapon socket at every angle.
   const soft=p.wrap,plate=p.armour;
   const bright=p.rolled?pearl:trim;
   const band=soft?0xffda92:p.ceremonial?gold:p.shadow;
-  const glove=p.id==='ranger'||p.id==='sniper'||p.id==='pistoler';
-  const colour=glove?0xb0663e:plate?0xf4bb6a:skin;
-  const piping=glove?0xd8955b:plate?0xffe5a6:pearl;
+  const tab=p.id==='archer'&&d<0;
+  const glove=tab||p.id==='ranger'||p.id==='sniper'||p.id==='pistoler';
+  const colour=tab?0x78442c:glove?0x9c5133:plate?0x58382e:skin;
+  const edge=glove?0xd8955b:plate?0x99613e:pearl;
   m.lathe([[.061,.069,.069,band],[.077,.092,.091,bright],[.104,.106,.102,band],
     [.13,.097,.097,band],[.144,.097,.097,bright],[.159,.09,.092,p.shadow],[.184,.077,.078]],14,true);
   if(soft)for(const i of [0,1])m.group(0,.112+.031*i,0,0,()=>m.frustum(0,0,0,.101,.101,.015,pearl,9),1,0,d*(.207-i*.324));
@@ -160,8 +187,16 @@ function grip(m,p,d,r,trim){
     m.ellipsoid(.091*d,.111,.017,.019,.022,.021,plate?gleam:brass,7,4);
     m.ellipsoid(.099*d,.115,.021,.013,.012,.012,gleam,6,3);
   }
-  mitten(m,d,colour,piping,glove||plate);
+  mitten(m,d,colour,edge,glove||plate);
   if(glove||plate){
+    knuckles(m,d,bright,plate);
+    if(tab||p.id==='ranger'){
+      surface(m,finish.leather,()=>{
+        m.frustum(0,.107,0,.108,.106,.042,leather,14);
+        for(const t of [.091,.123])m.frustum(0,t,0,.109,.109,.006,0xda9146,14);
+      });
+      surface(m,finish.metal,()=>m.ellipsoid(.108*d,.108,-.014,.012,.018,.018,gold,7,5));
+    }
     m.ellipsoid(d*.096,-.014,0,.017,.051,.047,plate?trim:leather,8,5);
     m.ellipsoid(d*.106,.004,.005,.012,.019,.019,plate?gleam:bright,7,4);
   }

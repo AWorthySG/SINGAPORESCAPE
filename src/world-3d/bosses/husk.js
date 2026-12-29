@@ -1,8 +1,9 @@
+import {finish,surface} from '../../preview-3d/surfaces.js';
 import {contour} from '../creatures/contour.js';
 import {paddedFoot} from '../creatures/paws.js';
 import {vaneTip} from '../creatures/vanes.js';
-import {sides,joint,shade,gold,gleam,red,cream,dark} from './forms.js';
-import {sculpture,coronet,frown,gaze,tau,plastron} from './finish.js';
+import {sides,joint,gold,gleam,red,cream,dark} from './forms.js';
+import {sculpture,coronet,frown,gaze,tau} from './finish.js';
 
 const rind=0x789d27,stem=0x6b4131,olive=0x63803a,pith=0xffda6b,flesh=0xffbb28;
 function burr(m,x,y,z,length,az,tilt,stub=false) {
@@ -14,31 +15,57 @@ function burr(m,x,y,z,length,az,tilt,stub=false) {
     if(!stub&&!m.coarse)m.tri([.023,h,-.022],[0,h*.228,r*.742],[r*.362,h*.439,r*.61],gleam);
   },1,tilt);
 }
+// A durian thorn has a wide polygonal foot, a pronounced ridge and a
+// much paler tip. Fit the base directly to the curved shell, then grow
+// each point along its local surface normal rather than a world axis.
+function thorn(m,skin,z,a,h,dx,arc,chip){
+  const q=skin(z,a,.002);
+  const peak=[q[0]+q[3]*h,q[1]+q[4]*h+.021,q[2]+q[5]*h-.047];
+  let old;
+  for(let i=0;i<=5;i++){
+    const az=tau*i/5+.196;
+    const base=skin(z+dx*Math.sin(az),a+arc*Math.cos(az),-.004).slice(0,3);
+    const rim=base.map((x,k)=>.476*x+.524*peak[k]);
+    if(old){
+      m.quad(old.base,base,rim,old.rim,i%2?0x67931a:0x92ab24);
+      m.tri(old.rim,rim,peak,chip?stem:i%2?0xffca51:0xffe47a);
+    }
+    old={base,rim};
+  }
+}
 function husk(m,chip){
-  contour(m,[[-.507,0,.054,.054],[-.421,.192,-.146,.245],
+  const shell=contour(m,[[-.507,0,.054,.054],[-.421,.192,-.146,.245],
     [-.311,.333,-.249,.354],[-.181,.389,-.282,.427,.071],
     [-.055,.398,-.297,.45],[.064,.366,-.266,.423,.115],
     [.176,.329,-.193,.351,.18],[.244,.22,-.127,.224],
     [.311,0,.039,.039]],rind,{back:0xa0ac32,belly:olive,n:20});
-  for(let j=-2;j<=3;j++){
-    const n=(m.coarse?14:18)-2*Math.max(0,j-1);
-    for(let i=0;i<n;i++){
-      const a=tau*(i+.5*(j%2))/n;
-      if(Math.cos(a)>.601&&j<=1)continue;
-      const pitch=j*.334;
-      const x=.356*Math.sin(a)*Math.cos(pitch);
-      const z=.331*Math.cos(a)*Math.cos(pitch)-.087;
-      const y=.08+.381*Math.sin(pitch);
-      burr(m,x,y,z,.168+.041*Math.cos(5.419*i+j),a,1.391-pitch,chip&&j>0&&i%3);
+  const count=m.coarse?7:10;
+  for(let i=0;i<count;i++){
+    const f=i/(count-1),z=-.439+.658*f;
+    const span=m.coarse?5:7;
+    for(let j=-span;j<=span;j++){
+      const a=(j+.473*(i%2))*2.023/span+.034*Math.sin(3.12*j+1.012*i);
+      // Keep a clear recess for the stalk, crown and moving face.
+      if((Math.abs(a)<.45&&z>-.204&&z<.043)||(z>.105&&Math.abs(a)>.693))continue;
+      const stub=chip&&(i+j)%3!==0;
+      const height=(stub?.043:.128+.032*Math.cos(3.517*i+5.11*j))*(z>.156?.624:1);
+      thorn(m,shell,z,a,height,.482/(count-1),1.543/span,stub);
     }
   }
   if(!chip){
-    m.curve([[0,.363,-.124,.071,stem],[.026,.467,-.144,.054,stem],[.083,.492,-.134,.043,stem]],9);
-    m.group(.019,.512,-.081,0,()=>coronet(m,.129,red),1,.236,-.176);
+    m.curve([[0,.363,-.124,.071,stem],[.026,.471,-.124,.065,stem],[.061,.533,-.104,.053,stem]],9);
+    for(const d of sides)vaneTip(m,[.027,.473,-.104],[d*.127,.527,-.051],
+      [d*.229,.498,-.131],[0,.017,.072],0x729d27,olive,[0,1,0]);
+    m.group(.019,.539,-.081,0,()=>coronet(m,.147,red),1,.206,-.176);
   }
 }
 function fist(m,d,damaged){
-  m.ellipsoid(0,0,0,.157,.178,.146,rind,11,7);
+  const scale=contour(m,[[-.172,0,.038,.038],[-.091,.133,-.086,.152],
+    [.004,.164,-.159,.176],[.087,.146,-.14,.117],[.156,.084,-.113,.027],[.177,0,-.086,-.086]],
+    rind,{belly:flesh,n:14});
+  for(let j=-1;j<=1;j++)for(let t=-1;t<=1;t++){
+    thorn(m,scale,.081*j,.703*t,damaged?.041:.078+.021*Math.cos(j+2.11*t),.061,.541,damaged);
+  }
   m.ellipsoid(0,-.069,.057,.123,.126,.106,flesh,12,7);
   for(let i=-1;i<=1;i++){
     const x=.063*i;
@@ -46,7 +73,7 @@ function fist(m,d,damaged){
     if(!damaged)m.curve([[x,-.074,.137,.031,gold],[x,-.098,.182,.024,pith],
       [x,-.136,.219,.001,cream]],7);
   }
-  for(let i=-2;i<=2;i++)burr(m,.082*d,.069,.047*i,.103+.033*Math.cos(i*2),d*(1.263-.526*i),.791,damaged);
+  for(let i=-1;i<=1;i++)burr(m,.122*d,.027,.083*i,.088+.027*Math.cos(i*2),d*(1.49-.383*i),1.097,damaged);
 }
 function mask(m){
   contour(m,[[-.226,0,0,0],[-.124,.161,-.114,.173],[-.042,.215,-.179,.202],
@@ -56,8 +83,8 @@ function mask(m){
   for(const d of sides){
     for(let i=-1;i<=1;i++)burr(m,d*.163,.023+i*.091,.098,.141+.043*i,d*.948,1.182-.381*i);
     gaze(m,d*.106,.011,.174,.037,1.231,dark,.482);
-    m.curve([[d*.031,.014,.189,.024,stem],[d*.086,.058,.192,.038,pith],
-      [d*.171,.127,.118,.051,gleam],[d*.211,.148,.063,.005,rind]],9);
+    m.curve([[d*.024,.026,.19,.013,stem],[d*.086,.067,.192,.028,pith],
+      [d*.171,.127,.118,.039,gleam],[d*.211,.148,.063,.005,rind]],9);
   }
   contour(m,[[-.046,0,-.074,-.074],[.041,.17,-.177,-.014],[.119,.212,-.228,.003],
     [.201,.161,-.206,.021],[.244,.114,-.169,-.017],[.274,0,-.073,-.073]],pith,
@@ -95,8 +122,15 @@ export function fruit(m,p) {
     }
     joint(m,p,0,.201,.261,-.151,.213,chip=>sculpture(m,'durian/husk/'+chip,q=>husk(q,chip)));
     joint(m,p,2,0,-.128,.302,.152,chip=>{
-      plastron(m,0,-.13,.19,.21,chip?stem:flesh,chip?olive:gleam);
-      if(!chip)m.ellipsoid(0,-.124,.257,.099,.151,.066,pith,12,8);
+      surface(m,finish.matte,()=>{
+        for(let i=0;i<3;i++){
+          const w=.227-.031*i;
+          const h=-.039-.084*i,z=.193-.019*i;
+          m.lathe([[-.064+h,.011,.013,stem,z],[-.054+h,.796*w,.086,chip?olive:0xc06e1c,z, .026],
+            [-.023+h,w,.119,chip?stem:flesh,z,.028],[h+.021,w,.115,chip?olive:pith,z,.019],
+            [.069+h,w*.73,.052,chip?stem:gleam,z],[.071+h,.036,.001,olive,z]],18,true,true);
+        }
+      });
     });
     for(const d of sides){
       const punch=d===-1?drive:.043*beat;

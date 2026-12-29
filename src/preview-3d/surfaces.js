@@ -25,14 +25,21 @@ export const enamel=Object.freeze({ivory:64+finish.skin,ink:64+finish.matte});
 const wild=new Map([finish.fur,finish.feather,finish.scale,finish.horn,finish.wet]
   .map(kind=>[kind,96+kind]));
 export const animalCoat=kind=>wild.get(kind)??kind;
+// A jelly body shares the smooth relief of crystal. Its eyes still have
+// independent wet highlights and the bud uses the leaf finish.
+export const gel=96+finish.crystal;
+// Strand geometry already carries its own taper. A full-width silhouette
+// would turn a cat's whiskers and a moth's antennae into stiff rods.
+export const bristle=96+finish.hair;
 
 // Keep the colour of a suit or boot when it is placed on a character,
 // while giving its fibres, oiled leather and brushed edges a softer
 // response to light. The same brass on a building stays independent.
 // The low bits retain the original relief swatch. Slot 64 uses skin
-// so it can share its normal map with ivory at 65.
+// so it can share its normal map with ivory at 65. Moulded safety shells
+// borrow the faint crystal relief, with a broader satin highlight.
 export const costumeFinish=Object.freeze({
-  skin:64, cloth:66, leather:67, metal:68, wood:69, eyes:73, hair:80
+  skin:64, cloth:66, leather:67, metal:68, wood:69, eyes:73, shell:74, hair:80
 });
 const worn=new Map([
   [finish.skin,costumeFinish.skin],[finish.cloth,costumeFinish.cloth],

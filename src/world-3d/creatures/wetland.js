@@ -1,3 +1,5 @@
+import {sculpture} from '../bosses/finish.js';
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {boxMedusa,clover} from './medusae.js';
 import {contour,marking} from './contour.js';
 import {vane,vaneTip} from './vanes.js';
@@ -24,16 +26,21 @@ export function slime(m,p) {
     [body*top,r*(mud?.539:.476),r*.476,shade(c,.859),-.019,0,hot?-.065:.003],
     [body+.018,.129,.116,shade(c,1.128),-.031,0,hot?-.091:.016],
     [body+.026,0,0,molten,-.048,0,hot?-.109:.047]],hot?5:mud?8:6);
-  for(const d of sides){
-    if(mud){
-      m.curve([[.088*d,body*.49,r*.881,.007,dark],[.143*d,body*.568,r*.824,.017,dark],
-        [.211*d,body*.512,r*.766,.006,dark]],6);
-    }else eye(m,.147*d,body*.486,r*.843,.052,hot,hot?0xffaf27:null);
-    if(!hot)cheek(m,.218*d,body*.351,r*.826,.048);
-  }
-  if(hot)m.curve([[-.063,body*.331,r*.955,.004,dark],[0,body*.368,r*.951,.014,dark],
-    [.05,body*.324,r*.96,.006,dark]],6);
-  else smile(m,0,body*.341,r*.963,mud?.087:.061,.013);
+  surface(m,finish.matte,()=>{
+    for(const d of sides){
+      const a=d*.389;
+      if(mud){
+        m.curve([[...edge(d*.225,body*.49,.006),.007,dark],[...edge(a,body*.568,.009),.017,dark],
+          [...edge(d*.551,body*.512,.005),.006,dark]],6);
+      }else m.group(...edge(a,body*.486,.008),a,()=>eye(m,d*.001,0,0,.052,hot,hot?0xffaf27:null));
+      if(!hot)m.group(...edge(d*.556,body*.351,.006),d*.556,()=>cheek(m,0,0,0,.048));
+    }
+    // Bend the lip around the moving surface, including on a landing.
+    const a=hot?.142:mud?.206:.141;
+    const h=hot?body*.368:body*.341,corner=hot?body*.326:h+r*a*.38;
+    m.curve([[...edge(-a,corner,.005),.006,dark],[...edge(0,h,.009),.014,dark],
+      [...edge(a,corner,.005),.006,dark]],6);
+  });
   return edge;
 }
 
@@ -46,7 +53,8 @@ export function swimmer(m,p) {
   const c=shark?0x3075b1:0xff83a1,fin=shark?0x1e4c8b:0xee598c;
   const trim=shark?0xfff9e6:0xffe0d5;
   const y=.448+.072*Math.sin(t*4)-.093*hit;
-  const wiggle=Math.sin(t*9)*.196;
+  const stroke=t*(shark?6.1:5.32)+hit*1.56;
+  const wiggle=Math.sin(stroke)*(shark?.163:.139);
   const tx=shark?wiggle:0,ty=shark?0:wiggle;
   m.group(0,y,.193*hit,0,()=>{
     const body=contour(m,[
@@ -57,7 +65,7 @@ export function swimmer(m,p) {
       [.116,.207,-.186,.208,.031],[.24,.182,-.154,.185,.033],
       ...(shark?[[.354,.157,-.103,.139,-.076],[.446,.112,-.021,.092,-.17],
         [.53,.068,.012,.059,-.219],[.592,0,.024,.024]]:
-        [[.337,.153,-.114,.153],[.404,.122,-.066,.116],[.473,.074,-.024,.06],[.504,0,.014,.014]])
+        [[.329,.166,-.119,.191],[.388,.145,-.092,.154],[.426,.123,-.045,.107],[.464,.087,-.018,.033],[.482,0,.012,.012]])
     ],c,{belly:trim,n:20,bib:-.326,side:shade(c,1.076),back:shade(c,.85)});
     if(shark){
       // A smaller second dorsal and paired ventral fins on the tail stock.
@@ -86,28 +94,34 @@ export function swimmer(m,p) {
         }
       }
     }
-    if(!m.coarse)m.group(0,.119,0,0,()=>m.group(0,-.119,0,0,()=>dorsal(m,c,fin,shark)),.69+.31*fan);
-    else m.sweep([[0,.139,.03,.107,c],[0,.282,-.082,.069,fin],[0,.436,-.149,.004]],8);
+    // Reuse the foils independently of the bend in the tail. The delay
+    // between peduncle and flukes gives the swimming stroke a soft return.
+    m.group(0,.119,0,0,()=>m.group(0,-.119,0,0,()=>{
+      sculpture(m,'dorsal/'+key,q=>dorsal(q,c,fin,shark));
+    }),.69+.31*fan);
+    const flex=.291*Math.cos(stroke-.628);
     for(const d of sides){
-      m.group(d*.14,-.038,.054,-d*.147,()=>{
-        if(!m.coarse)flipper(m,d,c,fin,shark);
-        else m.sweep([[0,0,.018,.082,c],[d*.157,-.039,-.051,.073],[d*.28,-.094,-.144,.034,fin],
-          [d*.327,-.114,-.239,.002]],7);
-      },1,0,d*.14*Math.sin(t*6));
-      m.group(tx,ty,-.593,0,()=>{
-        const len=(shark?(d>0?.329:.242):.283)*(.717+.283*reach);
-        if(!m.coarse)tailFin(m,d,len,c,fin,shark);
-        else m.sweep([[0,0,.053,.057,c],[0,d*.097,-.039,.078,fin],[0,d*len*.776,-.096,.044],
-          [0,d*len,-.173,.003]],8);
-      },1,0,shark?.12*wiggle:1.571);
+      m.group(d*.143,-.032,.081,-d*.147,()=>{
+        sculpture(m,'flipper/'+key+'/'+d,q=>flipper(q,d,c,fin,shark));
+      },1,-.131*hit,d*(.129*Math.sin(t*4.28)-.164*hit));
+      m.group(tx,ty,-.593,shark?-flex:0,()=>{
+        const len=(shark?(d>0?.312:.211):.308)*(.717+.283*reach);
+        sculpture(m,'tail-fin/'+key+'/'+d+'/'+len,q=>tailFin(q,d,len,c,fin,shark));
+      },1,shark?0:flex,shark?.12*wiggle:1.571);
       const [x,y,z]=body(shark?.375:.354,(shark?1.358:1.496)*d,0);
       m.group(x,y,z,d*(shark?1.125:1.026),()=>{
-        const r=shark?.027:.032;
+        const r=shark?.032:.039;
         m.ellipsoid(0,0,-.004,r*1.324,r*1.153,r*.589,shade(fin,.739),10,6);
         eye(m,0,0,0,r,false,shark?0x739b9c:0x493952);
       });
       if(shark){
         gills(m,body,d,fin);
+        marking(m,body,[[-.512,1.509*d,.001],[-.32,1.621*d,.007],
+          [-.113,1.736*d,.012],[.033,1.882*d,.005]],0x9ccae3);
+        if(!m.coarse)for(let j=0;j<3;j++){
+          const z=-.317+.09*j;
+          marking(m,body,[[z,.237*d,.004],[z+.033,.827*d,.017],[z+.028,1.303*d,.001]],shade(c,.699));
+        }
         marking(m,body,[[.47,1.421*d,.001],[.496,1.607*d,.01],[.512,1.728*d,.002]],0x142837);
         marking(m,body,[[.293,1.81*d,.001],[.356,2.05*d,.013],[.441,2.38*d,.021],
           [.481,3.145*d,.017]],dark);
@@ -128,8 +142,10 @@ export function swimmer(m,p) {
         for(let j=-2;j<=2;j++)m.frustum(.05*j,.006,.2-.013*j*j,.014,0,.036,pearl,5);
       },1,.482*hit);
     }else{
-      m.ellipsoid(0,-.013,.456,.096,.054,.21,c,12,7);
-      m.ellipsoid(0,-.057,.471,.089,.036,.173,trim,11,6);
+      contour(m,[[.324,0,-.008,-.008],[.392,.114,-.049,.056],[.456,.089,-.047,.038],
+        [.548,.071,-.043,.031],[.623,.056,-.048,.023],[.659,0,-.014,-.014]],
+        c,{n:16,back:shade(c,1.077),belly:rose});
+      m.ellipsoid(0,-.055,.467,.084,.033,.168,trim,12,6);
       for(const d of sides)m.curve([[.134*d,-.034,.392,.011,0xa83960],[.092*d,-.056,.467,.009],[.042*d,-.043,.622,.006]],6);
     }
   },1,.172*Math.sin(t*3)+.177*hit);

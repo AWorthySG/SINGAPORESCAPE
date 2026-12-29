@@ -91,7 +91,7 @@ export function bow(m,p) {
   arm(m,1,[x,y,z],trim,[.497-(rain?.128:.314)*brace,.491+(rain?.509:.247)*brace,.207+.341*brace]);
   arm(m,-1,hand,trim,[-.547-(rain?.006:.124)*hold,.489+(rain?.435:.448)*hold,.193+(rain?.137:.034)*hold]);
   const carry=t>=.097&&t<.219;
-  if(carry)m.group(...hand,yaw-.507*(1-acquire),()=>arrow(m,0,0,kit?.pattern,length),
+  if(carry)m.group(...hand,yaw-.507*(1-acquire),()=>arrow(m,0,0,kit?.pattern,length,long),
     ease(t,.097,.163),pitch-.369*(1-acquire),roll);
   m.group(x,y,z,yaw,()=>{
     archedBow(m,long,tension,nockY,string,kit?.pattern,t>=.219&&t<.53?length:0);

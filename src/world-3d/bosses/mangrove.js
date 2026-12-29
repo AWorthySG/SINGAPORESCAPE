@@ -1,6 +1,7 @@
 import { finish, surface } from '../../preview-3d/surfaces.js';
 import { skull,lowerJaw } from '../creatures/saurian.js';
 import { leaf as blade } from '../field/details.js';
+import { vaneTip } from '../creatures/vanes.js';
 import { vane } from '../creatures/detail.js';
 import { bloomHead,mangroveRoots } from './mangroveBloom.js';
 import { throat } from './belly.js';
@@ -68,14 +69,14 @@ function vine(m,p,broken){
     }
     if(broken)return;
     const wave=.019*Math.sin(4*p.t);
-    m.curve([[-.078,.085,-.027,.018,rind],[-.041,.138,.003,.021,leaf],
-      [.026,.137+wave,.009,.024,green],[.067,.133+wave,.042,.016,leaf],
-      [.071,.112,.065,.001,light]],8);
+    m.curve([[-.092,.126,.001,.008,rind],[-.074,.169,.026,.024,leaf],
+      [-.013,.179+wave,.048,.033,green],[.041,.15+wave,.074,.026,leaf],
+      [.058,.134,.093,.019,light],[.038,.117,.118,.002,leaf]],9);
   });
 }
 
 function shield(m,skin){
-  skull(m,'hydra',skin,leaf,flax);
+  skull(m,'mangrove',skin,leaf,flax);
   if(!m.coarse)for(const d of sides){
     m.group(.131*d,.025,-.057,d*1.929,()=>{
       for(let j=0;j<4;j++)vane(m,d*(.032*j-.033),.032+.014*j,-.007,
@@ -95,14 +96,31 @@ function head(m,p,index){
   const z=(centre?-.037:.116)-.056*index+lean;
   const skin=shade(p.c,centre?1.083:1.008);
   const arch=index*(orchard?.156:.214)+.074*noise;
+  const level=t=>.291+(y-.291)*t;
   const neck=[
     [index*.066,.199,-.108,.122,rind],[index*.111,.291,-.051,.121,green],
-    [x*.542-arch*.47,.322+.211*(y-.322),.034,.093,green],
-    [x*.826+arch*.334,.324+.536*(y-.324),z*.27-.043,.084,green],
-    [x+arch*.456,y-.134,z-.162,.073,green],
-    [x+arch*.384,y-.061,z-.119,.08,skin],[x,y,z-.015,.092,skin],
+    [x*.481-arch*.203,level(.251),z*.197-.071,.104+.009*noise,green],
+    [x*.791+arch*.034,level(.518),z*.481-.101,.094+.008*bite,green],
+    [x*.97+arch*.188,level(.742),z*.834-.131,.081+.011*bite,green],
+    [x+arch*.119,level(.917),z-.093,.08,skin],[x,y,z-.028,.091,skin],
   ];
-  surface(m,finish.scale,()=>throat(m,neck,flax));
+  surface(m,finish.scale,()=>throat(m,neck,flax,orchard||m.coarse?null:(row,i,n)=>{
+    if(i<4||i>n-4||i%3!==0)return;
+    // The pale front plates have an ochre lip, the darker sides carry
+    // short fins which flare as each head draws back independently.
+    const band=row.slice(9,16).map(([x,y,z,u,v,w],j)=>[
+      x+.001*u,y+.001*v,z+.001*w,.001+.002*Math.sin(j*Math.PI/6),0xab762c]);
+    m.sweep(band,4);
+    if(p.spent||i%6!==0)return;
+    for(const d of sides){
+      const [x,y,z,dx,dy,dz]=row[12+6*d];
+      const s=.063+.039*p.prep+.012*Math.sin(noise+i);
+      vaneTip(m,[x-.007*dx,y-.012,z-.007*dz],
+        [x+s*.66*dx,y+s*(.23+dy),z-.032],
+        [x+s*dx,y+s*(.66+dy),z-.078],
+        [0,.024,.018],i===6?green:leaf,rind,[d,0,0]);
+    }
+  }));
   // The lateral leaves ride separate swallowing muscles on each neck.
   if(!p.spent)for(let j=2;j<=4;j++){
     const [v,w,z0,r]=neck[j];
@@ -115,7 +133,7 @@ function head(m,p,index){
   m.group(x,y,z,(orchard?.417:.349-.142*bite)*index+.096*noise,()=>{
     if(orchard)return bloomHead(m,p,bite,centre);
     sculpture(m,'hydra/head/'+skin,q=>shield(q,skin));
-    const mouth=broken=>lowerJaw(m,'hydra',skin,flax,bite,{broken,fork:bite*.132});
+    const mouth=broken=>lowerJaw(m,'mangrove',skin,flax,bite,{broken,fork:bite*.132});
     if(centre){
       joint(m,p,1,0,-.058-.051*bite,.213,.094,mouth);
       joint(m,p,2,-.015,.161,-.063,.091,chip=>vine(m,p,chip));

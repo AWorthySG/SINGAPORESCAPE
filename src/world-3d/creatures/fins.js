@@ -1,4 +1,5 @@
 import {sides,shade,pearl} from './shapes.js';
+import {tailFin} from './foils.js';
 import {vane,vaneTip} from './vanes.js';
 
 // The tail hinge follows the last body ring. A dolphin or dugong lifts
@@ -8,19 +9,24 @@ export function tail(m,p,spec,tx,ty,s){
   const {stock=p.key,fan=1,reach=1,rays=3}=p.form||{};
   const koi=stock.endsWith('koi'),dugong=stock==='dugong';
   const rounded=fork<=.062;
-  const shape=dugong?[0,.62,.896,1,.98,.879,.546,.26]:
-    rounded?[.17,.556,.791,.949,1,.924,.692,.018]:
+  const shape=rounded?[.17,.556,.791,.949,1,.924,.692,.018]:
       koi?[.23,.605,.849,1,.913,.842,.755,.669]:[.183,.417,.604,.762,.896,.987,1,1.016];
+  if(dugong){
+    m.group(tx,ty,-.458,0,()=>{
+      for(const d of sides)tailFin(m,d,span*(.72+.28*fan),c,back,false);
+    },.804+.196*reach,s*.279,1.571);
+    return;
+  }
   m.group(tx,ty,-.469,.178*s,()=>{
     for(const d of sides){
       const height=(.699+.301*fan)*span*(stock==='sunstripe_halfbeak'&&d<0?1.42:1);
       const rows=shape.map((v,i)=>{
         const t=i/(shape.length-1),fall=.024*Math.sin(t*4+p.t*4.7);
-        const len=(dugong?.234:koi?.301:rounded?.214:.277)*(.721+.279*reach);
+        const len=(koi?.301:rounded?.214:.277)*(.721+.279*reach);
         const y=base*(1-t),x=fall*t+(koi?.063:.014)*s*t;
         const low=rounded?-.022:Math.min(1,Math.max(0,(t-.113)/.887))**1.12;
         const top=v*height+y;
-        const lower=rounded?low*height:dugong?height*(t*.252):height*low*(.814+.72*fork)-.012*(1-t);
+        const lower=rounded?low*height:height*low*(.814+.72*fork)-.012*(1-t);
         const rear=rounded?-len*t:-len*t-.091*(1-t)*(.527+2*fork);
         return [[x,d*lower,rear],[x-.009,d*top,-len*t+.048*(1-t)+.051*Math.sin(t*3.141)]];
       });
@@ -37,7 +43,7 @@ export function tail(m,p,spec,tx,ty,s){
           [0,.054,.023],trim,c,[1,0,0]);
       }
     }
-  },1,dugong?s*.279:0,dugong?1.571:0);
+  });
 }
 
 export function dorsal(m,p,body,spec,s){

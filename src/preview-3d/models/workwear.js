@@ -2,7 +2,7 @@
 // are separate surfaces so a turn reveals the visor lining and side joints.
 import {lock} from './tresses.js';
 import {piping,sheet,tint} from '../modelling.js';
-import {finish,surface,tailoring} from '../surfaces.js';
+import {costumeFinish,finish,surface,tailoring} from '../surfaces.js';
 import {badge,bead,brass,gleam,gold,ink,leather,pearl,sides,silver,steel,tau} from './figure.js';
 
 export function safetyShell(m,fire){
@@ -21,7 +21,7 @@ export function safetyShell(m,fire){
     const y=1.325+(fire?.021:.036)*c-(fire?.101:.028)*back*v*v;
     return [Math.sin(a)*x,y-.026*v+.009*Math.sin(v*3.14),c*(x-.03)];
   };
-  surface(m,finish.matte,()=>{
+  surface(m,costumeFinish.shell,()=>{
     sheet(m,(u,v)=>dome(tau*u,v),40,10,(u,v)=>tint(high,.91+.062*Math.sin(u*tau*5)+.118*v));
     sheet(m,lip,42,5,high);
     sheet(m,(u,v)=>lip(u,v).map((q,j)=>j===1?q-.023:q),42,3,fire?ink:amber,true);

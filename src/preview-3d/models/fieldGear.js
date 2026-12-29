@@ -8,9 +8,12 @@ import { leaves } from './headwear.js';
 const pine=0x1d5d4a, cord=0xd18045, wine=0xa41b3b, teal=0x49e6d4;
 function shaft(m,long,i,p) {
   const tip=(long?.894:.793)-.039*Math.abs(i);
-  const colour=p?.gem||(long?0xaee348:0xef5a29);
   const a=tip-.3;
   surface(m,finish.wood,()=>m.rod(0,-.026,0,0,a,0,.012,0xe8b475,7));
+  fletching(m,long,p,a,i);
+}
+export function fletching(m,long,p,a=0,i=0){
+  const colour=p?.gem||(long?0xaee348:0xef5a29);
   // Three angled vanes wrap around the shaft. Their barred tips and
   // separate nocks remain visible when the camera turns behind the hero.
   surface(m,finish.feather,()=>{

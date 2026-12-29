@@ -1,3 +1,4 @@
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {syrup} from '../forms/sprouts.js';
 // Surface details use the same squash envelope as the main body. The
 // moving glints and trapped bubbles follow the jelly even while hopping.
@@ -10,7 +11,7 @@ const white=0xfaffed,foam=0xa6f6cf,ink=0x102331;
 
 function bud(m,d){
   m.group(.048,.076,-.107,d*1.17,()=>{
-    blade(m,.239,.086,.068,0x6dbd18,d*.017,true,lemon);
+    surface(m,finish.leaf,()=>blade(m,.239,.086,.068,0x6dbd18,d*.017,true,lemon));
   },d<0?.857:.757,d<0?-.321:-.014);
 }
 
@@ -78,18 +79,23 @@ export function dewdrop(m,p,body,r){
   syrup(m,p,body,edge);
   m.group(0,body,0,0,()=>{for(const d of sides)bud(m,d);},p.form?.fan??1,0,.137*Math.sin(p.t*3));
   for(const d of sides){
-    m.group(r*.343*d,body*.467,r*.86,d*.328,()=>{
+    // Sample each side independently. The two eyes ride different
+    // ripples on landing, so a fixed socket can sink behind the jelly.
+    const angle=d*.378;
+    surface(m,finish.wet,()=>m.group(...edge(angle,body*.467,.002),angle,()=>{
       m.ellipsoid(0,0,0,.073,.082,.05,ink,12,7);
       m.ellipsoid(0,-.031,.021,.056,.044,.036,0x093329,11,6);
       m.ellipsoid(0,-.046,.047,.039,.022,.012,0x3dc751,9,5);
       bead(m,-.017,.029,.045,.023,white);
       bead(m,.027,-.029,.053,.008,foam);
-    });
-    cheek(m,.218*d,body*.313,r*.86,.051);
+    }));
+    surface(m,finish.matte,()=>m.group(...edge(d*.559,body*.31,.003),d*.559,()=>cheek(m,0,0,0,.053)));
   }
-  m.ellipsoid(0,body*.344,r*.985,.024,.021,.013,ink,8,5);
-  m.ellipsoid(0,body*.329,r*.996,.014,.008,.008,0xff7970,6,4);
-  m.group(-.129,body*.794,r*.51,-.469,()=>{
+  surface(m,finish.matte,()=>m.group(...edge(0,body*.342,.004),0,()=>{
+    m.ellipsoid(0,0,0,.033,.028,.014,ink,9,6);
+    m.ellipsoid(0,-.011,.012,.019,.009,.005,0xff7970,7,4);
+  }));
+  m.group(...edge(-.5,body*.794,-.018),-.5,()=>{
     m.ellipsoid(0,0,0,.07,.03,.048,0xeaff9b,10,5);
     m.ellipsoid(.012,.016,.005,.047,.021,.034,white,9,5);
   },1,-.664,-.254);

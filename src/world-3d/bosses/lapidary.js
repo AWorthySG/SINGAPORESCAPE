@@ -1,4 +1,4 @@
-import { finish as F,surface } from '../../preview-3d/surfaces.js';
+import { finish as F,surface,illuminated } from '../../preview-3d/surfaces.js';
 import { piping } from '../../preview-3d/modelling.js';
 import { shade,ice,cream,gold,brass,sides } from './forms.js';
 
@@ -36,6 +36,22 @@ export function runeHeart(m,c,broken){
       }
     });
   },1,1.571);
+}
+
+// A carved spiral sits on the flat face of each pentagonal shoulder.
+// Accents on the bevel echo the retaining clips around the chest stone.
+export function shoulderSeal(m,d,c){
+  m.group(.037*d,.044,.161,d*.219,()=>{
+    m.lathe([[-.037,0,0,0x153460],[-.031,.153,.153,shade(c,.641)],
+      [-.014,.163,.163,c],[.002,.151,.151,0x56d1e9],[.018,.136,.136,c],
+      [.029,.128,.128,0x164f89],[.037,0,0,0x0a4c7f]],6,false);
+    const rows=[[-.093,0],[-.026,.087],[.079,.029],[.026,-.056],[-.043,-.019],[-.011,.025],[.021,.009]];
+    surface(m,illuminated.sign,()=>m.sweep(rows.map(([x,z])=>[x*d,.041,z,.011,ice]),6));
+    if(!m.coarse)for(let i=0;i<3;i++)m.group(0,0,0,i*2.094,()=>{
+      m.curve([[0,-.028,.159,.015,brass],[0,.021,.151,.019,gold],
+        [0,.033,.121,.013,cream],[0,.039,.111,.001,gold]],7);
+    });
+  },.859,1.283,.122*d);
 }
 
 // Raised ore bands with a much narrower light-coloured centre. Their ends

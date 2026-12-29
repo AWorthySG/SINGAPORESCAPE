@@ -1,5 +1,5 @@
 import {contour,plate,rosette} from '../creatures/contour.js';
-import {vaneTip} from '../creatures/vanes.js';
+import {vaneTip,vane} from '../creatures/vanes.js';
 import {toadBack,toadFace,throatSac,toes,foldedLeg} from '../creatures/amphibian.js';
 import {joint,sides,bead,gem,gold,gleam,brass,leaf,blossom,pink,red,dark,cream,loop} from './forms.js';
 import {blush,coronet,gaze,sculpture,tau,ink,rouge} from './finish.js';
@@ -13,6 +13,43 @@ function lawn(m,x,y,z,w){
       m.ellipsoid(.084*Math.sin(a),.028+.017*(j%2),.057*Math.cos(a),.056,.04,.052,j%2===0?light:moss,9,5);
     }
   },w);
+}
+function lotus(m,scale){
+  // Two rings of cupped petals with alternating tips, above a yellow pod.
+  m.group(0,0,0,0,()=>{
+    for(let i=0;i<(m.coarse?7:12);i++){
+      const inner=i%2;
+      m.group(0,0,0,tau*i/(m.coarse?7:12),()=>{
+        vane(m,[[[-.014,0,.008],[.014,0,.008]],
+          [[-.043,.027,.043],[.043,.026,.043]],
+          [[-.045,.061,.083-.03*inner],[.045,.061,.083-.03*inner]],
+          [[-.022,.082+.017*inner,.086-.03*inner],[.022,.082+.017*inner,.086-.03*inner]],
+          [[-.001,.098+.036*inner,.093-.039*inner],[.001,.098+.036*inner,.093-.039*inner]]],
+          inner?0xff719d:0xee3987,inner?0xffe6e6:0xff9bc5,{camber:.013,vein:0xffced6});
+      });
+    }
+    m.ellipsoid(0,.062,0,.052,.037,.052,gold,10,6);
+    if(!m.coarse)for(let j=0;j<7;j++)bead(m,.028*Math.sin(7.92*j),.094,.028*Math.cos(7.92*j),.008,gleam);
+  },scale,.431);
+}
+function pad(m,d){
+  m.group(.141*d,.201,-.026,d*.426,()=>{
+    const n=m.coarse?10:20,core=[0,0,0];
+    let old;
+    for(let i=0;i<=n;i++){
+      const a=.273+(tau-.546)*i/n;
+      const x=.153*Math.sin(a),z=.229*Math.cos(a)+.09;
+      const edge=[x,.041*Math.cos(a)+.019*Math.sin(4*a),z];
+      const bend=[x*.657,.041+.031*Math.sin(2*a),z*.668];
+      if(old){
+        m.tri(core,bend,old.bend,0x57892b);
+        m.quad(old.bend,bend,edge,old.edge,i%3?moss:lichen);
+        if(i%2===0||i===n)m.sweep([[0,.011,0,.009,light],
+          [bend[0],bend[1]+.006,bend[2],.005,light],[...edge,.001,0xffed89]],5);
+      }
+      old={bend,edge};
+    }
+  },1,.293,-d*.358);
 }
 function tadpole(m,d,x,z,r){
   m.group(x,.05,z,.328*d,()=>{
@@ -69,8 +106,14 @@ function cheeks(m,p,s,chip){
       for(let i=0;i<3;i++)bead(m,(.187+.039*i)*d,.182,.084,.024,i===2?0xe6ba34:lichen);
     }
   }
-  if(s.stone&&!chip)lawn(m,0,.207,-.081,.983);
-  if(s.drum||s.pond)m.group(0,.209,0,0,()=>coronet(m,s.pond?.103:.127,s.pond?0xb76629:0xb76bd0),1,.281);
+  if(s.stone&&!chip){
+    lawn(m,0,.178,-.081,.968);
+    for(const d of sides){
+      m.ellipsoid(.108*d,.129,-.103,.054,.041,.058,lichen,7,4);
+      m.ellipsoid(.142*d,.132,-.098,.034,.027,.038,light,7,4);
+    }
+  }
+  if(s.drum||s.pond)m.group(0,.169,.021,0,()=>coronet(m,s.pond?.103:.127,s.pond?0xb76629:0xb76bd0),1,.281);
   if(s.pond&&p.form?.lair&&!chip){
     for(const d of sides)for(let j=0;j<4;j++)
       vaneTip(m,[.117*d,.151,-.038],[d*(.147+.046*j),.233,-.117],
@@ -132,14 +175,17 @@ export function frog(m,p){
       }
       if(s.stone&&!chip)lawn(m,.162,base+.017,-.246,.938);
       if(s.pond||s.drum)for(const d of sides){
-        if(!chip||d<0)for(let i=0;i<3;i++)leaf(m,d*.052,base+.173,-.052,d*(1.643+i*.46),.474,
+        if(chip&&d>0)continue;
+        if(s.pond)m.group(0,base+.024,-.052,d*1.287,()=>pad(m,d));
+        else for(let i=0;i<3;i++)leaf(m,d*.052,base+.173,-.052,d*(1.643+i*.46),.353,
           i%2?moss:lichen,-.183,.493);
       }
       if(s.pond&&!chip){
-        m.curve([[-.207,.289,-.137,.013,moss],[-.372,.542,-.133,.022,moss],
-          [-.397,.753,-.109,.009,lichen]],7);
-        blossom(m,-.392,.741,-.113,.117,pink,gold,8);
-        blossom(m,-.231,.364,.149,.061,pink,gleam,7);
+        const y=base+.374+.024*p.beat-.036*p.drive;
+        m.curve([[-.179,base-.015,-.137,.019,moss],[-.303,base+.212,-.149,.018,moss],
+          [-.349,y,-.111,.013,lichen]],8);
+        m.group(-.349,y,-.111,-.083*p.beat,()=>sculpture(m,'pond/lotus',q=>lotus(q,1.174)),1,0,.183);
+        m.group(-.237,base+.038,.189,-.467,()=>sculpture(m,'pond/bud',q=>lotus(q,.681)),1,.763);
       }
       m.group(0,lift,.104,.067*p.step,()=>{
         sculpture(m,(p.form?.id??p.key)+'/brow/'+p.c+'/'+chip,q=>cheeks(q,p,s,chip));
@@ -151,7 +197,8 @@ export function frog(m,p){
     },1,-.115*p.prep);
     const belly=chip=>{
       const draw=s.pond?(chip?.007:.071+.057*p.prep+.027*p.beat):.024;
-      m.group(0,base-.062,0,0,()=>throatSac(m,chip?0xc29765:0xffe7b4,draw),1.05);
+      const y=s.pond?base-.006:s.stone?base-.032:base-.057;
+      m.group(0,y,0,0,()=>throatSac(m,chip?0xc29765:0xffe7b4,draw),s.pond?1.164:1.05);
     };
     if(s.pond)joint(m,p,2,0,base-.029,.311,.143,belly);
     else belly(false);
@@ -165,8 +212,8 @@ export function frog(m,p){
       else leg(false);
       const front=chip=>{
         const impact=Math.max(0,1-Math.abs(p.swing-.511-.099*d)*7.867);
-        const y=s.drum?.311+.169*p.prep-.089*impact:.047+.115*Math.max(0,d*p.step);
-        const x=d*(s.drum?.086:s.stone?.274:.254),z=s.drum?.382:s.pond?.278:.235;
+        const y=s.drum?.371+.123*p.prep-.046*impact:.047+.115*Math.max(0,d*p.step);
+        const x=d*(s.drum?.076:s.stone?.274:.268),z=s.drum?.29:s.pond?.302:.235;
         m.curve([[d*.147,base+.045,.019,.053,p.c],[d*.228,base+.021,.068,.079,p.c],
           [d*.291,base-.057,.111,.054,p.c],[.447*x+d*.161,y+.106,z-.097,.062,p.c],
           [x,y+.047,z-.052,.043,p.c],[x,y,z,.026,p.c]],10);
@@ -176,13 +223,28 @@ export function frog(m,p){
     }
     if(s.drum)joint(m,p,2,0,.166,.386,.149,chip=>drum(m,p,chip));
     if(s.jade){
-      for(let j=0;j<=28;j++){
+      // The string stays visible between the beads and under the arms.
+      const cord=Array.from({length:29},(_,j)=>{
         const a=tau*j/28;
-        bead(m,.3*Math.sin(a),.31-.086*Math.cos(a),.341*Math.cos(a),.037,j%2===0?rope:0xdf7347);
+        const back=Math.max(0,-Math.cos(a));
+        return [(.301-.043*back)*Math.sin(a),base+.02-.078*Math.cos(a),(.349-.043*back)*Math.cos(a)];
+      });
+      m.sweep(cord.map(point=>[...point,.016,rope]),7);
+      for(let j=0;j<28;j++)bead(m,...cord[j],.032,j%2===0?rope:0xdf7347);
+      const y=base-.057;
+      gem(m,0,y,.356,.075,gold);
+      if(!m.coarse)for(let j=-1;j<=1;j++){
+        m.curve([[0,y-.034,.357,.008,brass],[.009*j,y-.059,.36,.013,red],
+          [.021*j,y-.114,.357,.007,rope],[.024*j,y-.126,.358,.002,gleam]],6);
       }
-      gem(m,0,.219,.345,.077,gold);
       m.group(.217,.597,-.202,.416,()=>{
-        joint(m,p,2,0,0,.136,.147,chip=>bronze(m,p,chip));
+        joint(m,p,2,0,0,.136,.147,chip=>{
+          bronze(m,p,chip);
+          if(!chip)m.curve([[-.181,-.047,.053,.011,rope],[-.071,.174,.035,.014,rope],
+            [0,.205,.003,.011,red],[.012,.207,-.046,.014,rope],
+            [.027,.063,-.152,.013,rope],[.021,-.128,-.148,.016,rope],
+            [-.046,-.191,-.064,.011,rope]],7);
+        });
       },1.355,-.059+.36*p.drive,.103*p.beat+.251);
     }
   });

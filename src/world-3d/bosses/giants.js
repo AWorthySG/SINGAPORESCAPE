@@ -3,7 +3,7 @@ import {waist,stance,breast,boulder,limb,giantFoot,fingers,lichen} from './burde
 import {crag} from '../creatures/masonry.js';
 import {deathMask} from '../creatures/bone.js';
 import {portrait} from '../creatures/drapery.js';
-import {ribcage,crownedSkull,jointsOfBone} from './ossuary.js';
+import {ribcage,crownedSkull,jointsOfBone,shinPlates,knucklePlates} from './ossuary.js';
 import {joint,bead,arc,loop,spike,shade,sides,slate,red,gold,brass,pearl,cream,wood} from './forms.js';
 import {tuft,gaze,blush,frown,ink,sculpture} from './finish.js';
 
@@ -127,6 +127,7 @@ function heave(m,p,chip,blue){
 }
 function knuckles(m,p,d,chip,bone,blue,grave,ox){
   fingers(m,p,d,chip,bone,grave,ox,blue||(!bone&&!grave&&d>0));
+  if(bone&&!ox&&!chip)knucklePlates(m,d);
   if(ox||!bone&&!grave)shackle(m,0,blue||!bone&&d>0?-.079:.082,-.044,.937);
   if(ox&&!chip)for(let i=0;i<4;i++)m.group(.133*d,-.011-i*.067,0,i%2*1.266,()=>arc(m,0,0,0,.046,slate,10));
   if(grave)for(let i=-1;i<=1;i++)lichen(m,i*.062,.119,-.016,i?0x91b425:0xb1d132,d);
@@ -146,6 +147,7 @@ export function giant(m,p){
     else limb(m,[.114*d,y-.122,0],knee,d,skin,bone?'bone':'arm',bone?.061:.099);
     if(!strong)limb(m,knee,[w,h,z],d,skin,bone?'pair':'calf',bone?.053:.087);
     if(bone)jointsOfBone(m,...knee,d,.717);
+    if(skeleton)shinPlates(m,...knee,d,.961);
     if(grave)crag(m,...knee,.09,.086,.097,skin);
     giantFoot(m,d,w,h,z,skin,bone,grave,blue);
     if(ox||strong)shackle(m,w,h+.039,z,.761);
