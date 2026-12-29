@@ -1,3 +1,4 @@
+import {crew} from '../forms/crew.js';
 import {pouring,bank,lava,noodles} from '../forms/ooze.js';
 import {cairn} from '../forms/pebbles.js';
 import {works,hammer} from './earthworks.js';
@@ -50,6 +51,7 @@ function helmet(m,c,h,crest) {
 
 // Cloth, a straw cloak or a bronze breastplate over the same leg rig.
 export function sentry(m,p) {
+  if(p.key==='cursed_pirate')return crew(m,p);
   const {t,key,step,hit}=p;
   const pirate=key==='cursed_pirate',smuggle=key==='smuggler',wet=key==='drowned_sailor',straw=key==='scarecrow';
   const temple=key==='temasek_guardian',scribe=key==='mortar_scribe',maj=/majapahit|bronze_oath/.test(key);
