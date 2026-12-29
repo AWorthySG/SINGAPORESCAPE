@@ -24,7 +24,7 @@ export function mischief(m,p,c,imp){
   const {fan=1,reach=1}=p.form||{};
   const bone=0xffebbe;
   const w=imp?.208:.258;
-  const muzzle=imp?.315:.348;
+  const muzzle=imp?.287:.264;
   const lower=shade(c,.878);
   const head=contour(m,[[-.261,0,.021,.021],[-.212,.149,-.104,.143],
     [-.102,w*.914,-.156,.216],[-.006,w,-.207,.233,-.123],
@@ -37,35 +37,49 @@ export function mischief(m,p,c,imp){
       if(d>0)loop(m,.087,-.082,.018,.025,.042,.009,gold,9);
     });
     if(imp)horns(m,p,d);
-    const x=w*.443,r=imp?.044:.042;
-    m.group(d*x,.036,.19,d*.343,()=>{
+    const x=w*.433,r=imp?.044:.051;
+    m.group(d*x,.033,imp?.19:.203,d*.376,()=>{
       m.ellipsoid(0,0,-.011,r*1.717,r*1.278,.041,shade(c,.493),11,6);
-      iris(m,0,.003,imp?.016:.012,r,imp?0xffd128:0xda6e20,pearl,imp?.662:.878);
+      iris(m,0,.003,.023,r,imp?0xffd128:0xda6e20,pearl,imp?.662:.878);
       m.curve([[-.078*d,.027,.014,.007,lower],[-.037*d,.03,.031,.027,lower],
-        [.041*d,.082,.018,.034,c],[.117*d,.084,-.021,.018,lower],
+        [.041*d,.073,.025,.032,c],[.117*d,.084,-.021,.018,lower],
         [.141*d,.144,-.099,.001,dark]],7);
       m.sweep([[-.041*d,-.027,.014,.006,lower],[.024*d,-.051,.014,.014,shade(c,1.233)],
         [.081*d,-.016,-.006,.009,c],[.104*d,.029,-.041,.001,c]],6,true);
     });
     if(!m.coarse)marking(m,head,[[-.103,1.771*d,.001],[.018,d*1.879,.022],
       [.127,d*1.837,.013],[.159,d*1.928,.002]],shade(c,.793));
-    m.sweep([[d*.106,-.136,.218,.019,bone],[d*.119,-.108,.257,.022,pearl],
-      [d*.131,-.059,.267,.013,bone],[d*.122,-.024,.249,.001,pearl]],7,true);
   }
-  m.group(0,.001,.161,0,()=>{
-    const l=(imp?.149:.199)*(.741+.259*reach);
+  m.group(0,.029,.161,0,()=>{
+    const l=(imp?.133:.156)*(.859+.141*reach);
     contour(m,[[-.077,0,.014,.014],[-.012,.046,-.042,.079],
       [.093,.071,-.068,.021],[l*.811,.059,-.081,.001],[l,0,-.069,-.069]],
       c,{n:11,belly:shade(c,.708)});
     for(const d of sides)m.ellipsoid(d*.046,-.056,l*.809,.013,.011,.013,lower,7,4);
   });
-  m.group(0,-.104,.097,0,()=>{
-    contour(m,[[-.156,0,-.027,-.027],[-.056,.165,-.084,.018],[.071,.162,-.103,.018],
-      [.139,.105,-.079,.007],[.181,0,-.011,-.011]],lower,{n:12,back:dark});
-    if(p.hit>.213)m.ellipsoid(0,.013,.096,.076,.014,.061,rose,9,6);
-  },1,.041+.273*p.hit);
-  m.curve([[-.135,-.063,.199,.003,dark],[-.073,-.108,.247,.011,dark],
-    [.026,-.108,.277,.01,dark],[.147,-.046,.183,.003,dark]],6);
+  const gape=.031+.041*p.hit;
+  // Wrap the grin around the muzzle. The lower lip trails the upper
+  // canines as the jaw hinges open.
+  const lips=[];
+  for(let i=-5;i<=5;i++){
+    const f=i/5,x=f*.151,a=f*f,h=-.096+.046*a,z=.289-.097*a;
+    lips.push([[x,h-.003-gape*(1-a),z-.011],[x,h,z]]);
+  }
+  m.group(0,-.089,.119,0,()=>{
+    contour(m,[[-.144,0,-.033,-.033],[-.054,.169,-.093,.027],[.067,.169,-.117,.009],
+      [.143,.1,-.087,-.019],[.164,0,-.047,-.047]],lower,{n:12,back:dark});
+  },1,.111+.23*p.hit);
+  vane(m,lips,dark,shade(c,.374),{camber:.003,vein:dark});
+  m.sweep(lips.map(([a],i)=>[...a,.002+.011*Math.sin(i*.314),c]),6);
+  for(const d of sides){
+    for(let j=0;j<2;j++){
+      const x=.024+j*.038;
+      m.sweep([[x*d,-.084,.286-.014*j,.018,bone],[x*d,-.118-.009*j,.292-.018*j,.002,pearl]],6);
+    }
+    m.sweep([[d*.104,-.145,.223,.026,bone],[d*.112,-.108,.254,.023,pearl],
+      [d*.125,-.06,.269,.013,bone],[d*.122,-.026,.245,.001,pearl]],7,true);
+  }
+  if(p.hit>.22)m.ellipsoid(0,-.149,.272,.044,.012,.017,rose,8,4);
 }
 
 export function browLocks(m,c,k,n,lean=0){
