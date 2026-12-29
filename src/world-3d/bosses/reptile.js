@@ -1,3 +1,4 @@
+import {frill,spinal} from './mudflat.js';
 import {contour,plate} from '../creatures/contour.js';
 import {skull,lowerJaw} from '../creatures/saurian.js';
 import {toadFace} from '../creatures/amphibian.js';
@@ -66,9 +67,10 @@ function tail(m,p,white,chip,y) {
   const lash=p.drive*(chip?.49:1);
   for(let i=0;i<n;i++){
     const u=i/9,a=(white?1.87:2.863)*u;
-    const x=-.387-.111*Math.sin(a+.39)+.461*u*u;
+    const x=p.form?.lair?(white?-.391-.212*Math.sin(a)+.679*u*u:
+      -.39-.242*Math.sin(a+.24)+.106*u):-.387-.111*Math.sin(a+.39)+.461*u*u;
     const z=-.429+.136*u+.254*lash+.046*p.beat*u;
-    const h=.382+.329*Math.sin(a*.837)+.064*u-.149*u*lash;
+    const h=.382+(p.form?.lair?(white?.266:.441):.329)*Math.sin(a*.837)+.064*u-.149*u*lash;
     const r=.096-.09*u;
     rows.push([x,h,z,r,white||i%2?c:edge]);
     if(!m.coarse&&i%2===0&&!white)m.ellipsoid(x+r*.054,h,z+r*.841,r*.316,r*.156,r*.17,gleam,6,4);
@@ -96,6 +98,7 @@ export function monitor(m,p){
   const y=.294+.041*Math.abs(p.step)-.067*p.prep+.016*p.beat;
   joint(m,p,2,-.438,.499,-.316+.24*p.drive,.131,hurt=>tail(m,p,white,hurt,y));
   m.group(0,y,.064*p.drive,0,()=>{
+    if(p.form?.lair&&!p.arm)spinal(m,p,white);
     joint(m,p,0,.184,.144,-.131,.181,hurt=>sculpture(m,p.key+'/ridge/'+p.c+'/'+hurt,q=>back(q,p,white,hurt)));
   });
   for(const d of sides)for(const k of sides) {
@@ -119,6 +122,7 @@ export function monitor(m,p){
   }
   const pitch=white?-.068:-.059,h=y+.107+.067*p.prep;
   m.group(.033*p.step,h,.361+.21*p.drive,-.039*p.step,()=>{
+    if(p.form?.lair&&!p.arm)frill(m,p,white);
     sculpture(m,(p.form?.id??p.key)+'/head/'+p.c,q=>mask(q,p,white));
     joint(m,p,1,0,-.043,white?.391:.271,.104,broken=>{
       const fork=white?0:.127+.083*Math.sin(9*p.t)+.264*p.drive;

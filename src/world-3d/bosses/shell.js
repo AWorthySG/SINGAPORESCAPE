@@ -1,3 +1,4 @@
+import {pagoda,seagrass} from './mudflat.js';
 import {carapaceDome} from '../creatures/domes.js';
 import {contour,plate} from '../creatures/contour.js';
 import {skull,lowerJaw} from '../creatures/saurian.js';
@@ -43,8 +44,7 @@ function place(m,s,chip,lair){
               [.116,.069,.071,red],[.181,.023,.022,gold],[.212,0,0,gold]],6);
           });
         }
-        m.lathe([[.411,.108,.103,red],[.489,.094,.091,cream],
-          [.507,.151,.134,brass],[.579,.047,.044,red],[.642,0,0,gold]],6);
+        return pagoda(m);
       }else{
         palm(m,-.155,-.07,2.34,1.059);palm(m,.165,-.014,.716,.866);
       }
@@ -82,6 +82,7 @@ function place(m,s,chip,lair){
   if(s.wave&&!chip){
     m.group(0,.164,-.048,0,()=>cresting(m,0,0,0,.802,0x217697,ice));
   }
+  if(s.coral&&lair&&!chip)seagrass(m);
   if(s.coral&&!chip)for(const d of sides){
     branch(m,d*.103,.199,.029,d,lair?1.334:.931);
     if(lair)branch(m,d*.241,.146,-.047,d,.983);
