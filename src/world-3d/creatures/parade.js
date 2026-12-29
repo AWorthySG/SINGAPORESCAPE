@@ -1,3 +1,5 @@
+import {snowglobe,wreath} from '../forms/garland.js';
+import {bow,berries,santa} from '../forms/trimmings.js';
 // Christmas parade. Keep the original confection, instrument or ornament
 // as the dominant shape so silhouettes survive at the game's normal zoom.
 import {contour} from './contour.js';
@@ -24,28 +26,6 @@ function face(m,z,r=.054) {
   m.ellipsoid(0,-.052,z+.021,.053,.048,.016,dark,7,4);
   bead(m,0,-.074,z+.026,.025,red);
 }
-function bow(m,x,y,z,c=red) {
-  for(const d of sides) {
-    m.group(x+.084*d,y,z,0,()=>{
-      m.ellipsoid(0,0,0,.103,.067,.049,c,7,4);
-      m.tri([0,0,0],[-.041,-.148,.013],[d*.081,-.119,.001],c);
-    },1,0,d*.332);
-  }
-  bead(m,x,y,z+.017,.059,gold);
-}
-function santa(m,y,z,r) {
-  m.group(0,y,z,0,()=>{
-    m.sweep([[0,0,0,.246,red],[0,.113,-.063,.176,red],[-.087,.173,-.119,.111,cranberry],
-      [-.242,.186,-.126,.052,red],[-.324,.102,-.078,.02,red]],10);
-    for(let i=0;i<11;i++) bead(m,.237*Math.sin(.571*i),0,.236*Math.cos(.571*i),.084,icing);
-    bead(m,-.343,.083,-.031,.104,icing);
-  },r);
-}
-function berries(m,x,y,z) {
-  for(const d of sides) leaf(m,x,y,z,d*1.481,.192,pine,.51,.461);
-  for(let i=-1;i<2;i++) bead(m,x+.062*i,y+.031*(1-i*i),z+.029,.049,i%2?red:cranberry);
-}
-
 // The nutcracker ballet squirrel winds up on a key through the back of
 // the bodice. The satin hem billows as she pivots into the strike.
 function ballet(m,p){
@@ -104,31 +84,7 @@ function festiveFauna(m,p) {
     case 'parade_waffle':
       confectionFlier(m,p,true);
       break;
-    case 'parade_wreath':
-      avian(m,{...p,c:0x8c744a,k:pearl,key:'wreath_owl'});
-      for(let j=0;j<13;j++) {
-        const x=.369*Math.sin(j*.483),y=.481+.364*Math.cos(j*.483);
-        m.ellipsoid(x,y,.182,.099,.124,.093,j%2?pine:leafC,7,4);
-        leaf(m,x,y,.22,1.5*Math.sin(j*.483),.158,j%2?0x54a32f:0x2c8245,Math.cos(j*.483),.434);
-        if(j%3===0)bead(m,x,y,.287,.034,red);
-      }
-      for(const d of sides){
-        const y=.734+d*.038;
-        m.group(.261*d,y,.283,.317*d,()=>{
-          for(let i=0;i<4;i++){
-            const n=m.coarse?4:7;
-            for(let j=0;j<n;j++)m.group(0,0,0,j*6.283/n+.47*i,()=>{
-              const w=.047-.006*i,h=.047-.035*i;
-              m.curve([[0,h,0,.021,toffee],[0,h-.021,w,.027,0x74391f],
-                [0,h-.047,w+.009,.008,0xffc483]],6);
-            });
-          }
-        },1,.161,.729*d);
-        berries(m,.334*d,.421,.267);
-      }
-      berries(m,-.054,.856,.256);
-      bow(m,0,.149,.317);
-      break;
+    case 'parade_wreath':return wreath(m,p);
     case 'parade_jelly':
       pasture(m,{...p,key:'jelly_deer',c:0xea4057,k:0xfc9298});
       for(const d of sides) for(let j=-1;j<=1;j++)bead(m,.205*d,.524,j*.11-.093,.035,pearl);
@@ -147,17 +103,7 @@ function festiveFauna(m,p) {
       for(let j=-1;j<=1;j++) badge(m,.18*j,.68,-.093+.202*Math.cos(j),.077,gold,5);
       loop(m,0,.809,-.129,.081,.078,.025,gold,9);
       break;
-    case 'parade_globe':
-      terrapin(m,{...p,key:'snow_turtle',c:0x62a294});
-      m.ellipsoid(0,.573,-.064,.31,.323,.312,0x4792c1,12,7);
-      m.frustum(0,.406,0,.338,.321,.071,gold,12);
-      m.box(.043,.608,.195,.208,.146,.091,red);
-      m.frustum(.043,.716,.195,.198,0,.149,icing,4);
-      m.box(.032,.603,.249,.063,.071,.036,gold);
-      for(let j=0;j<5;j++) bead(m,-.232+.041*j,.633+j*.034,.171,.021,icing);
-      berries(m,0,.453,.262);
-      santa(m,.419,.524,.571);
-      break;
+    case 'parade_globe':return snowglobe(m,p);
     case 'parade_lantern':
       jelly(m,{...p,c:0xda4331,k:gold});
       loop(m,0,1.134+.073*Math.sin(t*4)-.194*hit,-.031,.06,.074,.021,gold,10);
