@@ -1,3 +1,4 @@
+import {brood} from './fieldCrowns.js';
 import {undyed} from '../paint/palette.js';
 import {sides,shade,brass,gold,cream,ice,bead,loop} from './forms.js';
 import {blade} from '../creatures/foliage.js';
@@ -74,6 +75,7 @@ export function shoreDress(m,p,s){
 export function lairShell(m,p,s){
   if(!p.form?.lair||p.arm)return;
   if(s.queen&&!p.spent)for(const d of sides){
+    brood(m,p,d);
     // Silk suspended between a pair of spurs and the clutch.
     m.curve([[.146*d,.212,-.035,.039,p.c],[.291*d,.316,-.081,.032,p.k],
       [.363*d,.463,-.119,.016,p.c],[.301*d,.566,-.149,.004,cream]],7);

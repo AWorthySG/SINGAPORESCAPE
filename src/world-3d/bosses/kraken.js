@@ -1,3 +1,4 @@
+import {wreck} from './fieldCrowns.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {seaArms} from './saltwater.js';
 import {finsOfTheDeep} from './reefcourt.js';
@@ -5,6 +6,7 @@ import {joint,bead,gem,shade,loop,sides,gold,gleam,brass,pink,teal,cream,ice,red
 import {sculpture,coronet,gaze,blush,frown,ink,snow} from './finish.js';
 const pigment=[pink,teal,amethyst,gold,ice,0xe86a42,0x304bbc,red];
 function headdress(m,p,artist,emperor){
+  if(p.form?.lair&&p.key==='sentosa_kraken')return wreck(m);
   if(artist) {
     m.group(-.034,0,.017,.02,()=>{
       m.ellipsoid(0,.041,.003,.314,.117,.289,0x332766,14,9);
@@ -202,7 +204,7 @@ export function tentacles(m,p) {
   m.group(0,y,-.023+.061*drive,.111*beat,()=>{
     finsOfTheDeep(m,p);
     seaArms(m,p);
-    joint(m,p,0,0,.229,.083,.214,chip=>sculpture(m,key+'/head/'+c+'/'+chip,q=>{
+    joint(m,p,0,0,.229,.083,.214,chip=>sculpture(m,(p.form?.id??key)+'/head/'+c+'/'+chip,q=>{
       const dark=shade(c,.69),light=shade(c,1.138);
       // A flared skirt runs into the face. The mantle gathers toward
       // the crown, with a swept-back lobe under the painter's beret.

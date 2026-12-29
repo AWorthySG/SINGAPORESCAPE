@@ -1,3 +1,4 @@
+import {fruitCrown} from './fieldCrowns.js';
 import {tails} from './shoreline.js';
 import {vane,vaneTip} from '../creatures/vanes.js';
 import {lobe} from './silkwork.js';
@@ -141,8 +142,9 @@ function fruitBat(m,p,s){
       if(!chip)for(const d of sides)m.sweep([[.043*d,-.046,.218,.018,cream],[.047*d,-.061,.227,.018,cream],[.049*d,-.092-.031*drive,.241,.001,cream]],7);
       bead(m,0,-.031,.231,.032,0xf08491);
     });
-    if(s.fig)joint(m,p,2,0,.267,.017,.123,chip=>{
+    if(s.fig)joint(m,p,2,0,s.local?.438:.267,.017,s.local?.223:.123,chip=>{
       if(chip)return;
+      if(s.local)return fruitCrown(m,p);
       for(let i=-1;i<=1;i++){
         m.ellipsoid(.12*i,.217-.046*i*i,.067,.067,.084,.069,0xb42d74,11,6);
         m.rod(.12*i,.268,.067,0,.353,0,.013,gold,6);
