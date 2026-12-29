@@ -1,3 +1,4 @@
+import {rainCrown,honeyTree} from './raincrowns.js';
 import {canopyLife} from './rainwood.js';
 import {spray} from '../../preview-3d/models/groves/newGrowth.js';
 import {vane} from '../creatures/vanes.js';
@@ -69,6 +70,8 @@ function lattice(m,chip){
 }
 function canopy(m,p,s,chip){
   const {c}=p;
+  if(s.hive)return honeyTree(m,p,s,chip,clump);
+  if(p.form?.lair)return rainCrown(m,p,s,chip,clump);
   if(s.pink)return lattice(m,chip);
   if(s.ghost||s.bell)return forks(m,p,s);
   const big=s.banyan, n=big?9:6;
@@ -91,7 +94,7 @@ function canopy(m,p,s,chip){
 export function crownOfTree(m,p,s,y) {
   m.group(0,y,.018,.049*p.beat,()=>{
     canopyLife(m,p,s);
-    const grow=chip=>sculpture(m,'crown/'+p.key+'/'+p.c+'/'+chip,q=>canopy(q,p,s,chip));
-    if(s.pink)joint(m,p,2,.066,.213,.178,.197,grow);else grow(false);
+    const grow=chip=>sculpture(m,'crown/'+(p.form?.id||p.key)+'/'+p.c+'/'+chip,q=>canopy(q,p,s,chip));
+    if(s.pink)joint(m,p,2,.066,.213,.178,.197,grow);else grow(!!p.form?.lair&&p.arm);
   },1,.143*p.drive,.048*p.beat);
 }
