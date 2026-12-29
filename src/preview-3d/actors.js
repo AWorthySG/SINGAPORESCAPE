@@ -58,7 +58,7 @@ function dressedHero(m,p) {
   const gesture=!busy&&p.emote?greetingPose(p):null;
   if(p.emote&&busy)signal(m,p.emote,p.reaction,id==='bus_captain'&&riding?2.436:2.018);
   if (riding) {
-    return vehicle(m,{id,time,walk,hurt,t:swing,ready,release,slot:skill?.alternate?'T':skill?.key,travel:p.travel,steer:p.steer,braking:p.braking,kit:p.kit});
+    return vehicle(m,{id,time,walk,hurt,t:swing,ready,release,slot:skill?.alternate?'T':skill?.key,travel:p.travel,steer:p.steer,braking:p.braking,kit:p.kit,lightCloth:p.lightCloth});
   }
   const defence = skill && (skill.kind==='heal' || skill.kind==='guard');
   const power = skill?.key==='B' || skillId==='assassinate';

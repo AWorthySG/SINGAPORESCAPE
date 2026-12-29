@@ -182,7 +182,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
   if(!look&&kit?.greaves)rigid(m,'hem/'+kit.greaves.id,part=>{
     hem(part,kit.greaves);
     fitJacket(part);
-  });
+  },clothLevel);
   const fitted=!look&&kit?.helmPattern;
   const wreath=fitted&&id==='dancer'&&fitted.base.endsWith('_headdress');
   // Keep the top of a fitted helmet just clear of the crown. Decorations

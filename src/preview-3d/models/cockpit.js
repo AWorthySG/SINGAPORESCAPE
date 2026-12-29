@@ -99,7 +99,7 @@ export function drive(m,p,bus,steer,yaw,bump,stop,check){
       const look=.206*steer-.104*yaw;
       const shoulders=.276*steer-.164*yaw;
       m.group(0,0,0,look,()=>smile(m,hurt));
-      m.group(0,0,0,shoulders,()=>costume(m,id,time,walk,kit,{turn:shoulders,look,drag:-yaw*.31}));
+      m.group(0,0,0,shoulders,()=>costume(m,id,time,walk,kit,{turn:shoulders,look,drag:-yaw*.31,lightCloth:p.lightCloth}));
       const last=m.stance;
       m.stance={turn:shoulders};
       for(const d of sides){

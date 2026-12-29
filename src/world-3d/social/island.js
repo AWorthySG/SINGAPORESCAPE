@@ -41,6 +41,13 @@ export function visiting(scene){
     shadows.at(x,z,cab?.942:.481,cab?.784:.314);
     if(animate){
       animated++;
+      // A moving companion keeps the same rig. Stitch the full outfit
+      // when the camera can see the seams, or the user picks a player.
+      // Keep the choice local to this frame, outside the shared kit.
+      const width=(base?.scale??0)*s;
+      pose.lightCloth=!!(!p.selected&&!game.photoMode&&(
+        game.lowFx||game.fxTrim||width<47||
+        (scene.small||game.desktopEco)&&animated>1&&width<86));
       figures.group(x,y,z,yaw,()=>hero(figures,pose),s);
     }else{
       // Instances share a mesh for equal appearances. Never retain a
