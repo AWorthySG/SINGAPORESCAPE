@@ -119,6 +119,21 @@ function aim(m,p,motion) {
   },1,pitch,roll);
 }
 
+// Put the spatula tip on the moving food, with the hand above the rim.
+// The pan and its contents are drawn in Y-X-Z order. Transform the
+// contact point in that same order before bringing the elbow forward.
+function scoop(pan,hand,yaw,pitch,roll,amount,stir,chop){
+  const x=stir?.093*Math.sin(yaw*4.78):.027;
+  const y=chop?.073:.099;
+  const z=.414+(stir?.097*Math.cos(yaw*4.78):0);
+  const u=x*Math.cos(roll)-y*Math.sin(roll),v=y*Math.cos(roll)+x*Math.sin(roll);
+  const w=v*Math.sin(pitch)+z*Math.cos(pitch);
+  const aim=[pan[0]+u*Math.cos(yaw)+w*Math.sin(yaw),
+    pan[1]+v*Math.cos(pitch)-z*Math.sin(pitch),pan[2]+w*Math.cos(yaw)-u*Math.sin(yaw)];
+  // Offset from tip to grip at full extension, along the tool’s local Y axis.
+  const offset=[.372,.186,-.252];
+  for(let i=0;i<3;i++)hand[i]+=(aim[i]+offset[i]-hand[i])*amount;
+}
 function wok(m,p,motion) {
   const {trim,release:k,ready:r,t,hit}=p;
   const stir=motion==='stir',serve=motion==='flame'||motion==='toss';
@@ -144,6 +159,11 @@ function wok(m,p,motion) {
   }
   turner[1]+=.156*bridge;
   turner[2]+=.087*bridge;
+  const panYaw=.365+(stir?.947:.452)*plane;
+  const panTilt=(block?-.187:serve?-.386:-.192)*k+.185*r;
+  const panRoll=-.414*plane;
+  const meet=block?0:ease(k,.064,.887);
+  if(meet)scoop(pan,turner,panYaw,panTilt,panRoll,meet,stir,chop);
   if(cover){
     pan[0]-=.275*cover;
     pan[1]-=.097*cover;
@@ -159,9 +179,12 @@ function wok(m,p,motion) {
       m.frustum(0,.17,0,.069,.06,.028,gold,12);
     },1,Math.PI/2);
   },cover);
-  m.group(...pan,.365+(stir?.947:.452)*plane,()=>implementInHand(m,p.id,p),1,
-    (block?-.187:serve?-.386:-.192)*k+.185*r,-.414*plane);
-  if(cover<.977)m.group(...turner,-.576,()=>otherTool(m,p.id),1-cover,.668+(chop?1.367:.947)*k-.551*r,.336*plane);
+  m.group(...pan,panYaw,()=>implementInHand(m,p.id,p),1,panTilt,panRoll);
+  if(cover<.977){
+    const lift=.668+(chop?1.367:.947)*k-.551*r;
+    m.group(...turner,-.576-.399*meet,()=>otherTool(m,p.id),1-cover,
+      lift+(1.963-lift)*meet,.336*plane*(1-meet));
+  }
 }
 
 // Each target describes the wrist at full extension. Separate pull-through,
