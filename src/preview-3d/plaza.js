@@ -217,6 +217,30 @@ function bay(m) {
   m.box(.44, 9.968, 0, 15.18, .164, 2.91, 0x618e85);
 }
 
+// A quiet outline of the Flyer on the far side of the shophouses. From
+// the playable street the wheel is always seen from the front. Two narrow
+// bands and the 28 capsules share the static mesh with the outer streets.
+function observationWheel(m) {
+  const hub = 5.91, radius = 4.18;
+  const point = (a, r) => [Math.sin(a) * r, hub + Math.cos(a) * r, 0];
+  for (const s of [-1, 1]) {
+    m.rod(2.17 * s, 0, .4, 0, hub, .13, .109, 0x597b89, 5);
+  }
+  for (let i = 0; i < 28; i++) {
+    const a = tau * i / 28, b = tau * (i + 1) / 28;
+    m.quad(point(a, radius), point(a, radius - .132),
+      point(b, radius - .132), point(b, radius), 0x4d7584);
+    m.quad(point(a, radius - .26), point(a, radius - .316),
+      point(b, radius - .316), point(b, radius - .26), 0x698c9d);
+    if (i % 2 === 0) {
+      m.tri(point(a, 0), point(a + .009, radius), point(a - .009, radius), 0x6c91a0);
+    }
+    const [x, y] = point(a, radius + .045);
+    m.box(x, y, 0, .339, .228, .236, 0x395e74);
+  }
+  m.box(0, hub, .08, .39, .39, .44, 0x577486);
+}
+
 function skyline(m) {
   for (let i = 0; i < 4; i++) {
     m.group(0, 0, 0, i * tau / 4, () => {
@@ -228,11 +252,26 @@ function skyline(m) {
       }
       for (let j = -8; j <= 8; j++) {
         if (i === 2 && Math.abs(j) <= 2) continue;
+        if (i === 0 && j >= 3 && j <= 5) continue;
         const x = j * 4.31, w = 2.27 + 1.75 * noise(i, j, 11);
-        // The view along the mosque's axis keeps clear sky above the dome.
-        const h = 4.4 + noise(i, j, 53) * (i === 0 && Math.abs(j) < 3 ? 1.65 : 10.25);
+        // Keep the dome against open sky. At the starting pitch the
+        // highest parapet used to vanish through the top of the viewport.
+        if (i === 0 && j >= -6 && j <= -4) {
+          m.group(x, 0, -40, 0, () => highRise(m, 2.93, j === -5 ? 9.9 : 9.26, 2));
+          continue;
+        }
+        const variation = i !== 0 ? 10.25 : Math.abs(j) < 3 ? .56 : 3.86;
+        const h = 4.4 + noise(i, j, 53) * variation;
         m.group(x, 0, -39.46 - noise(i, j, 6) * 2.45, 0, () =>
           highRise(m, w, h, (i + j + 8) % 4));
+      }
+      if (i === 0) {
+        // Linked roof gardens on the left balance the wheel on the right.
+        for (const h of [6.65, 8.98]) {
+          m.box(-21.55, h, -40, 11.73, .28, 3.02, 0x5c8183);
+          m.box(-21.55, h - .143, -40, 11.81, .091, 3.09, 0xd3dfd8);
+        }
+        m.group(15.66, 0, -39.75, -.28, () => observationWheel(m));
       }
       if (i === 2) m.group(0, 0, -39.5, 0, () => bay(m));
     });
