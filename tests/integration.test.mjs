@@ -3274,7 +3274,8 @@ test('auto battle priority: bosses, then champions (mini-bosses), then ordinary 
   game.autoCfg.bosses = true;
   assert.equal(game._autoPickTarget(), boss, 'boss first');
   game.npcs = [mob, champ];
-  assert.equal(game._autoPickTarget(), champ, 'then the champion, over a closer ordinary goblin');
+  // Report the expectation without expanding the two linked NPC worlds.
+  assert.ok(game._autoPickTarget() === champ, 'then the champion, over a closer ordinary goblin');
   game.npcs = [mob];
   assert.equal(game._autoPickTarget(), mob);
 });
@@ -4926,11 +4927,11 @@ test('auto battle: fight champions but skip bosses; packs and hurt monsters firs
   boss.x = boss.tx = boss.spawnX = p.x + 9; boss.y = boss.ty = boss.spawnY = p.y;
   game.npcs = [mob, champ, boss];
   game.autoCfg.bosses = false; game.autoCfg.champions = true;
-  assert.equal(game._autoPickTarget(), champ, 'champions on, bosses off: the champion');
+  assert.ok(game._autoPickTarget() === champ, 'champions on, bosses off: the champion');
   game.autoCfg.champions = false;
   assert.equal(game._autoPickTarget(), mob, 'both off: an ordinary monster');
   champ.target = p;
-  assert.equal(game._autoPickTarget(), champ, 'a champion attacking you is still fought');
+  assert.ok(game._autoPickTarget() === champ, 'a champion attacking you is still fought');
   // A goblin in a pack beats a lone one a tile closer.
   const lone = calm(new NPC('goblin', p.x + 4, p.y, 0, {}));
   const packed = [0, 1, 2].map((i) => calm(new NPC('goblin', p.x - 5, p.y + i - 1, 0, {})));
@@ -6576,7 +6577,7 @@ test('auto battle "Targets: Nearest" really picks the closest; "Bosses & champio
   game.autoCfg.priority = false;
   assert.equal(game._autoPickTarget(), mob, 'Nearest: the closer goblin, not the champion further off');
   game.autoCfg.priority = true;
-  assert.equal(game._autoPickTarget(), champ, 'Bosses & champions: the champion');
+  assert.ok(game._autoPickTarget() === champ, 'Bosses & champions: the champion');
   // Mid-fight: fighting an ordinary goblin when a champion walks up switches to it.
   game.npcs = [mob];
   mob.maxHp = mob.hp = 99999; mob.def = { ...mob.def, aggressive: false, maxHit: 0 };
@@ -6586,7 +6587,7 @@ test('auto battle "Targets: Nearest" really picks the closest; "Bosses & champio
   champ.def = { ...champ.def, aggressive: false };
   game.npcs.push(champ);
   step(game, 4);
-  assert.equal(p.action?.npc, champ, 'switched to the champion that turned up');
+  assert.ok(p.action?.npc === champ, 'switched to the champion that turned up');
   // ...but "Nearest" keeps to the fight at hand.
   game.toggleAutoBattle(false); p.clearAction();
   game.autoCfg.priority = false;
