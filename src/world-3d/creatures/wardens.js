@@ -1,4 +1,5 @@
-import {scribe as mortar,guardian} from '../forms/tablet.js';
+import {warrior,revenant,oath} from '../forms/legion.js';
+import {scribe,guardian} from '../forms/tablet.js';
 import {courier} from '../forms/courier.js';
 import {scarecrow} from '../forms/padi.js';
 import {sailor} from '../forms/drift.js';
@@ -8,18 +9,13 @@ import {cairn} from '../forms/pebbles.js';
 import {works,hammer} from './earthworks.js';
 import {syrup} from '../forms/sprouts.js';
 import {builder} from '../forms/strata.js';
-import {uniform,plumes} from '../forms/uniforms.js';
-import {fittings,spoils} from '../forms/hands.js';
 import {blade} from './foliage.js';
 import {crag,foundry,strata,fist} from './masonry.js';
-import {guardFace,boundShield,tabard} from './masksGuard.js';
 import {vaneTip} from './vanes.js';
-import {closedHand} from '../../preview-3d/models/hands.js';
-import {surface,finish} from '../../preview-3d/surfaces.js';
-import { stoneDetail, guardDetail } from './armour.js';
+import {stoneDetail} from './armour.js';
 import { eye, cheek, pearl, dark, gold, sides, shade } from './shapes.js';
-import { bead, badge, loop } from '../../preview-3d/models/figure.js';
-import { rosette, leaf } from '../field/details.js';
+import { badge, loop } from '../../preview-3d/models/figure.js';
+import { rosette } from '../field/details.js';
 import { slime } from './wetland.js';
 
 const wood=0x80432a,red=0xbb353e,brass=0xc07635,sand=0xf3c279,steel=0xc3d4e4;
@@ -35,125 +31,14 @@ function mask(m,x,y,z,r,angry,glow) {
   }
   m.ellipsoid(0,y-.077,z+.021,.083,angry?.023:.053,.021,dark,7,4);
 }
-function cutlass(m,c) {
-  m.frustum(0,.025,0,.029,.024,.201,wood,7);
-  m.rod(-.091,.112,0,.084,.112,0,.029,gold,6);
-  m.sweep([[0,.091,0,.036,c],[.035,.272,0,.051,c],[.039,.438,0,.054,c],
-    [0,.555,0,.039,c],[-.112,.686,.027,.002,pearl]],6);
-}
-function helmet(m,c,h,crest) {
-  m.ellipsoid(0,h,0,.312,.197,.294,c,11,6);
-  m.group(0,h,0,0,()=>m.lathe([[-.051,.317,.323,brass],[-.041,.323,.332,gold],
-    [-.023,.32,.328,c],[.003,.318,.321,gold],[.02,.314,.314,brass],[.023,.302,.302,c]],22,true));
-  for(const d of sides) {
-    m.block(.237*d,h-.123,.112,.081,.249,.194,c,.027);
-    bead(m,.238*d,h-.097,.212,.039,gold);
-  }
-  if(crest) m.sweep([[0,h+.134,.087,.061,brass],[0,h+.279,.047,.088,red],[0,h+.284,-.158,.09,red],
-    [0,h+.188,-.29,.072,red],[0,h+.161,-.505,.003,red]],8);
-}
+const sentries={
+  cursed_pirate:crew,drowned_sailor:sailor,smuggler:courier,scarecrow,
+  temasek_guardian:guardian,mortar_scribe:scribe,bronze_warrior:warrior,
+  majapahit_revenant:revenant,bronze_oath:oath,
+};
 
-// Cloth, a straw cloak or a bronze breastplate over the same leg rig.
-export function sentry(m,p) {
-  if(p.key==='mortar_scribe')return mortar(m,p);
-  if(p.key==='temasek_guardian')return guardian(m,p);
-  if(p.key==='smuggler')return courier(m,p);
-  if(p.key==='scarecrow')return scarecrow(m,p);
-  if(p.key==='drowned_sailor')return sailor(m,p);
-  if(p.key==='cursed_pirate')return crew(m,p);
-  const {t,key,step,hit}=p;
-  const pirate=key==='cursed_pirate',smuggle=key==='smuggler',wet=key==='drowned_sailor',straw=key==='scarecrow';
-  const temple=key==='temasek_guardian',scribe=key==='mortar_scribe',maj=/majapahit|bronze_oath/.test(key);
-  const armoured=!pirate&&!wet&&!smuggle&&!straw, bones=pirate||wet||maj;
-  const c=temple?0xedac45:scribe?0xc6a071:armoured?brass:pirate?0x794231:smuggle?0x30334b:wet?0x458780:0xe39b38;
-  const trim=straw?0xffcf80:smuggle?0x7a4331:armoured?gold:wet?0x66c5b1:red;
-  const oath=key==='bronze_oath';
-  const y=(temple?.527:smuggle?.454:straw?.536:oath?.512:.481)+.037*Math.abs(step)-.05*hit;
-  for (const d of sides) {
-    const foot=[d*.152,.073+Math.max(0,step*d)*.103,d*step*.181];
-    const boot=armoured?c:wood;
-    m.curve([[d*.127,y-.061,0,.092,bones?pearl:c],[d*.152,.206,foot[2]+.052,.085,c],
-      [...foot,.061,boot]],9);
-    m.group(...foot,.113*d,()=>surface(m,armoured?finish.metal:finish.leather,()=>{
-      m.lathe([[-.073,0,0,dark],[-.063,.093,.131,dark,.043],[-.043,.096,.134,boot,.047],
-        [.003,.096,.126,boot,.039],[.043,.086,.093,boot,.012],[.087,.083,.076,trim],
-        [.109,.089,.08,trim],[.119,0,0,boot]],13,true);
-    }));
-  }
-  m.group(0,y,.101*hit,0,()=>{
-    m.lathe([[-.219,0,0,c],[-.211,.266,.201,trim],[-.149,.258,.193,c],[-.07,.183,.157,wood],
-      [-.014,.212,.187,c],[.123,.244,.193,trim],[.17,.173,.111,c],[.172,0,0]],18,true);
-    m.box(0,-.061,.18,.093,.078,.04,gold);
-    tabard(m,p,c,armoured);
-    uniform(m,p,c);
-    for(const d of sides) {
-      const hand=[d*(smuggle||scribe?.211:.326),-.052+.059*d*step+.134*hit,.133+hit*.254+(smuggle||scribe?.2:0)];
-      m.curve([[d*.187,.102,0,.081,c],[d*.278,.048,.011,.073,c],
-        [d*.321,-.054,.078+.126*hit,.068,bones?pearl:c],[...hand,.052,bones?pearl:c]],9);
-      m.group(d*.221,.084,.022,-.081*d,()=>{
-        m.lathe([[-.108,0,0,c],[-.084,.093,.118,trim],[-.067,.103,.124,c],
-          [.011,.092,.109,c],[.089,.079,.081,trim],[.107,0,0,c]],10,true,true);
-      },1,.203,.544*d);
-      m.group(...hand,-d*.283,()=>closedHand(m,d,bones?pearl:c,bones?pearl:shade(c,1.157),
-        !bones),.823,.049,d*.146);
-      if(pirate&&d>0)m.group(...hand,0,()=>spoils(m,p));
-      if ((pirate||maj||key==='bronze_warrior')&&d<0) {
-        m.group(...hand,.324,()=>surface(m,finish.metal,()=>{cutlass(m,steel);fittings(m,p);}),.451+.549*(p.form?.reach??1),.17+hit*1.117,.497);
-      } else if(d>0&&armoured&&!scribe&&!temple) {
-        m.group(...hand,.463-.279*hit,()=>boundShield(m,p,c),.49+.51*(p.form?.fan??1));
-      } else if(d>0&&(temple||straw)) {
-        m.group(...hand,0,()=>{
-          m.rod(0,-.372,0,0,.599,0,.026,temple?brass:wood,6);
-          if(temple)m.frustum(0,.682,0,.078,0,.244,gold,5);
-          else m.rod(0,.421,0,.109,.54,.02,.024,wood);
-        },1,.183+hit*.97);
-      }
-    }
-    if(smuggle||scribe) {
-      m.block(0,-.034,.333,.417,.254,.201,scribe?sand:wood,.019);
-      if(smuggle) for(const d of sides) m.box(.112*d,-.034,.332,.046,.244,.232,brass);
-      else for(let i=0;i<3;i++) m.box(0,-.084+.063*i,.447,.196+.031*i,.021,.022,wood);
-    }
-    guardDetail(m,p,c);
-    guardFace(m,p,c);
-    if (straw) {
-      m.frustum(0,.59,0,.453,.053,.271,trim,13);
-      m.frustum(0,.481,0,.411,.375,.047,wood,13);
-      for(let j=-3;j<=3;j++) m.frustum(.095*j,.452,.303-j*j*.014,0,.063,.131,c,6);
-    } else if(pirate) {
-      plumes(m,p,.602,true);
-      m.ellipsoid(0,.523,.043,.321,.174,.278,wood,10,5);
-      m.lathe([[.458,.244,.237,wood],[.519,.372,.315,0x643224],[.592,.431,.361,wood],
-        [.619,.438,.374,gold],[.627,.406,.343,wood],[.641,.291,.249,wood]],9,true,true);
-      m.frustum(0,.461,0,.304,.304,.043,red,11);
-      badge(m,0,.542,.348,.061,pearl,5);
-    } else if(smuggle||wet) {
-      m.ellipsoid(0,.496,.055,.336,.141,.268,wet?pearl:0x464052,11,6);
-      m.ellipsoid(0,.48,.241,.302,.047,.153,c,9,4);
-      if(wet) for(const d of sides) leaf(m,.221*d,.521,.072,d*1.43,.224,0x64963a,-1.421);
-      else {
-        m.frustum(0,.258,.054,.251,.286,.091,0x272337,10);
-        m.sweep([[0,-.124,-.084,.106,0x36304a],[.147,-.081,-.238,.094,0x433852],[.247,.028,-.32,.076,c],
-          [.279,.156,-.536,.049,c],[.188,.129,-.657,.016,0x645678]],7);
-      }
-    } else {
-      surface(m,finish.metal,()=>helmet(m,c,.487,!temple&&!scribe&&!maj));
-      if(temple||scribe||maj) {
-        const h=oath?.703:temple?.814:scribe?.681:.788;
-        m.lathe([[.577,.23,.211,brass],[.615,.251,.219,gold],[.653,.171,.193,c],
-          [h,.113,.104,brass],[h+.033,.127,.123,gold],[h+.142,0,0,c]],oath?6:9,true,true);
-        if(maj)for(const d of sides){
-          for(let j=0;j<(oath?2:4);j++){
-            const g=(oath?.394:.436)-j*.029;
-            vaneTip(m,[d*.107,.538,.121],[d*.241,.586-.044*j,.064],
-              [d*g,h+.012-.094*j,-.094],[.014*d,.048,.017],
-              oath?0x488f8d:gold,oath?0x194e61:brass);
-          }
-        }
-        badge(m,0,.536,.329,.082,scribe?0x438c74:gold,6);
-      }
-    }
-  },1,hit*.216);
+export function sentry(m,p){
+  return sentries[p.key](m,p);
 }
 
 export function golem(m,p) {
