@@ -1,5 +1,6 @@
 import { landscape } from './landscape.js';
 import { Mesh } from './mesh.js';
+import { finish } from './surfaces.js';
 import { mosque, shophouse, arch, stall } from './architecture.js';
 import { lamp, fountain, bench, planter, tree, stump, treeScale, treeSpecies } from './garden.js';
 import { plaza } from './plaza.js';
@@ -79,6 +80,21 @@ function lanterns(m,z) {
   }
 }
 
+// Cool the canopy beside the south gate a little so the Guide and the
+// sunlit plaza stand out. This is a one-time tint on the district mesh.
+// Leave the trunks, harvest targets and the trees in the full game alone.
+function gateShade(mesh, start) {
+  const {data, surfaces} = mesh;
+  for (let v = start; v < mesh.count; v++) {
+    const kind = surfaces[v] & 255;
+    if (kind !== finish.foliage && kind !== finish.leaf) continue;
+    const i = v * 9 + 6;
+    data[i] = data[i] * .76 + .035;
+    data[i+1] = data[i+1] * .77 + .064;
+    data[i+2] = data[i+2] * .81 + .078;
+  }
+}
+
 export function buildTown({props},coarse=0) {
   const mesh=new Mesh(), parts=[];
   mesh.coarse=coarse;
@@ -101,8 +117,10 @@ export function buildTown({props},coarse=0) {
   });
   for (const {model,bounds:b,yaw,variant,node} of props) {
     mesh.distant=coarse&&node&&Math.abs(b.x)>9;
+    const start = mesh.count;
     batch(()=>mesh.group(b.x,0,b.z,yaw,()=>landscape(mesh,node?'tree':'town',()=>model(mesh,variant))),b.h>1.8 ? {...b,w:b.w||5} : null,
       node ? ()=>!node.active : null);
+    if (node && b.z > 5 && b.z < 11) gateShade(mesh, start);
     if (node) batch(()=>mesh.group(b.x,0,b.z,yaw,()=>landscape(mesh,'tree',()=>stump(mesh,treeSpecies[variant])),treeScale[variant]),null,()=>node.active);
   }
   for (const z of [-7,1]) batch(()=>lanterns(mesh,z),{x:0,z,w:15,d:.2,h:4.5});

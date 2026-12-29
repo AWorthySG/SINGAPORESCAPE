@@ -264,7 +264,11 @@ body.wide #hint{display:none}
 }
 #body .key-guide{font-size:.94rem;color:var(--muted);margin-bottom:9px}
 #body .moves .btn-row img + b.practice-key{display:grid}
-#body .field-key{border:1px solid #bca888;border-bottom-width:2px;border-radius:7px;padding:4px 6px;font:900 .85rem/1 Nunito,sans-serif}
+#body .field-key{flex:none;white-space:nowrap;border:1px solid #bca888;border-bottom-width:2px;border-radius:7px;padding:4px 6px;font:900 .85rem/1 Nunito,sans-serif}
+#body .practice-key + span{min-width:0;overflow-wrap:anywhere}
+@media(pointer:fine) and (max-width:600px){
+  #body .key-guide + .moves{grid-template-columns:minmax(0,1fr)}
+}
 @media(pointer:coarse){
   #body :is(.key-guide,.field-key),#body .moves .btn-row img + b.practice-key{display:none}
 }

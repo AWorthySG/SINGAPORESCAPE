@@ -134,7 +134,14 @@
   font-variant-numeric: tabular-nums;
   color: #3b5450;
 }
-#game-root #sidepanel .panel-view #inventory-bar #inv-filter { width: min(37%, 150px); max-width: none; }
+/* The grid already reserves a column for the category. Let the select
+   fill it, including when search gets its own row on a narrow phone. */
+#game-root #sidepanel .panel-view #inventory-bar #inv-filter { width: 100%; max-width: none; }
+@container svview (min-width: 336px) {
+  #game-root #sidepanel .panel-view #inventory-bar {
+    grid-template-columns: minmax(0, 1fr) min(42%, 148px) var(--inv-control);
+  }
+}
 #game-root #sidepanel #equipment-layout .eq-levels {
   display: flex;
   justify-content: center;

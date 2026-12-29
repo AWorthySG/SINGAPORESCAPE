@@ -8,7 +8,7 @@ import { Game } from '../src/game/game.js';
 import { Renderer } from '../src/render/renderer.js';
 import { wayfindingInfo } from '../src/game/wayfinding.js';
 import { wayfindingSign } from '../src/render/wayfindingArt.js';
-import { COLLAPSE_V, UI } from '../src/ui/ui.js';
+import { COLLAPSE_V, TIP_LINGER_MS, UI } from '../src/ui/ui.js';
 
 function recordingCtx() {
   const calls = [];
@@ -120,12 +120,50 @@ test('Minimal HUD folds the menu to its tab icons instead of hiding it', () => {
   assert.match(css, /#game-root\.hud-min #sidepanel:not\(:hover, :focus-within, \.collapsed, \.panel-pinned\) #panel-body \{ display: none; \}/);
 });
 
-test('item descriptions stay up: through the bag redrawing under the mouse, and a moment after it leaves', async () => {
-  const { TIP_LINGER_MS } = await import('../src/ui/ui.js');
+test('item descriptions stay up: through the bag redrawing under the mouse, and a moment after it leaves', (t) => {
   assert.ok(TIP_LINGER_MS >= 500 && TIP_LINGER_MS <= 1500, 'a short linger');
-  const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
-  assert.match(ui, /el\.addEventListener\('mouseleave', \(\) => this\._lingerHide\(\)\);/, 'leaving an item lingers rather than closing at once');
-  assert.match(ui, /if \(host && o && !o\.isConnected && host\._tipGet && !ev\.buttons\)/, 'a redrawn copy of the item keeps the tip');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const listenerTarget = () => ({
+    events: {}, addEventListener(name, fn) { this.events[name] = fn; },
+  });
+  for (const key of ['document', 'window']) {
+    const previous = globalThis[key];
+    t.after(() => {
+      if (previous === undefined) delete globalThis[key];
+      else globalThis[key] = previous;
+    });
+    globalThis[key] = listenerTarget();
+  }
+  const classes = new Set(['hidden']);
+  const tooltip = { classList: {
+    toggle() {}, contains: name => classes.has(name),
+    add: name => classes.add(name), remove: name => classes.delete(name),
+  } };
+  const ui = Object.assign(Object.create(UI.prototype), { el: { tooltip }, moveTooltip() {} });
+  function slot(label) {
+    const cell = { ...listenerTarget(), dataset: {}, isConnected: true,
+      closest: selector => selector === '[data-tip-host]' ? cell : null };
+    ui._tip(cell, () => label);
+    return cell;
+  }
+  const first = slot('Kaya toast × 2');
+  first.events.pointermove({ pointerType: 'mouse', buttons: 0 });
+  assert.equal(tooltip.innerHTML, 'Kaya toast × 2');
+  assert.ok(!classes.has('hidden'));
+  first.events.pointerleave();
+  t.mock.timers.tick(TIP_LINGER_MS - 1);
+  assert.ok(!classes.has('hidden'), 'leaving an item lingers rather than closing at once');
+
+  first.isConnected = false;
+  const fresh = slot('Kaya toast × 3');
+  document.events.mousemove({ type: 'mousemove', target: fresh, buttons: 0 });
+  t.mock.timers.tick(TIP_LINGER_MS);
+  assert.equal(ui._tipOwner, fresh, 'the redrawn copy takes over the tip');
+  assert.equal(tooltip.innerHTML, 'Kaya toast × 3');
+  assert.ok(!classes.has('hidden'), 'the original timer was cancelled');
+  fresh.events.pointerleave();
+  t.mock.timers.tick(TIP_LINGER_MS);
+  assert.ok(classes.has('hidden'), 'the tip closes after the second leave');
 });
 
 test('the collapsed log loot preview uses the header foreground colour', () => {

@@ -699,8 +699,14 @@ button:disabled { cursor: default; filter: grayscale(.6) brightness(.82); }
   .filters { grid-template-columns:minmax(0,1fr) auto auto; padding:6px; }
   .filters input { grid-column:auto; }
   #classList, #classDetails { overflow:auto; }
-  #classList { display:flex; overflow-y:hidden; scroll-snap-type:x proximity; }
-  #classList button { flex:none; width:130px; scroll-snap-align:start; }
+  #classList { display:flex; overflow-y:hidden; scroll-snap-type:x proximity; scroll-padding-inline:8px; }
+  /* A fixed share of the viewport clips even Swordsman beside its picture.
+     Size chips to their names and wrap the longest jobs at word boundaries. */
+  #classList button {
+    flex:none; width:max-content; min-width:112px; max-width:190px;
+    padding-inline:7px; min-height:48px; scroll-snap-align:start;
+    overflow-wrap:anywhere;
+  }
   #classDetails { min-height:0; }
   .classHero { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
   .classHero > :first-child { grid-area:1/2; }
@@ -709,7 +715,7 @@ button:disabled { cursor: default; filter: grayscale(.6) brightness(.82); }
   #className span { display:block; margin:4px 0; }
   #classDetails .editPose button { min-height:44px; }
   #classDetails .classHero img { display:block; width:84px; height:84px; }
-  #classList button { width:clamp(112px,32vw,130px); min-height:48px; }
+  #classActions button { min-width:0; overflow-wrap:anywhere; }
   #classBook .filters :is(input,select) { min-height:44px; }
 }
 @media(max-height:470px) and (min-width:581px) {

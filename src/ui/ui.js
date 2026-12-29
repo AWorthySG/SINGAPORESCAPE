@@ -7068,9 +7068,10 @@ export class UI {
     // Choose the reading size before measuring, including custom ammo and shop tips.
     const item = !!owner?.matches?.(ITEM_SLOTS);
     t.classList.toggle('item-hover', item);
-    // Prefer the empty side of a docked or floating bag. Remember the edge
+    // Prefer the empty side of a docked or floating panel. Remember the edge
     // for this hover, rather than remeasuring the window on every mousemove.
-    this._tipPanel = item ? owner.closest?.('.dw-window, #sidepanel')?.getBoundingClientRect() : null;
+    this._tipPanel = item || owner?.matches?.('.skill-cell')
+      ? owner.closest?.('.dw-window, #sidepanel')?.getBoundingClientRect() : null;
     t.classList.toggle('skill-hover', skill);
     t.classList.toggle('above-skill', !!point.above);
     t.classList.toggle('arena-hover', skill && owner.matches('.lb-skill'));
@@ -7180,9 +7181,24 @@ export class UI {
     const get = () => (typeof html === 'function' ? html() : html);
     el.dataset.tipHost = '';   // marks it for the tip guard (a redrawn copy keeps the tip)
     el._tipGet = get;
-    el.addEventListener('mouseenter', (e) => { if (this._touchUsed) return; const h = get(); if (h) this.showTooltip(e, h, el); });
-    el.addEventListener('mousemove', (e) => { if (!this._touchUsed) { clearGameTimer(this._tipLinger); this._tipLingerArmed = false; this.moveTooltip(e); } });
-    el.addEventListener('mouseleave', () => this._lingerHide());
+    // Opening a panel can put a row under a stationary pointer. A tap can
+    // also synthesise mouse events there. Wait for real mouse movement and
+    // keep long press available on the same device.
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || e.buttons || this._cardOpen) return;
+      if (this._tipOwner !== el) {
+        const h = get();
+        if (h) this.showTooltip(e, h, el);
+        else this.hideTooltip();
+        return;
+      }
+      clearGameTimer(this._tipLinger);
+      this._tipLingerArmed = false;
+      this.moveTooltip(e);
+    });
+    el.addEventListener('pointerleave', () => {
+      if (this._tipOwner === el && !this._cardOpen) this._lingerHide();
+    });
     let timer = 0, sx = 0, sy = 0, fired = false, touching = false, moved = false;
     const endHold = () => {
       clearGameTimer(timer);
@@ -7199,7 +7215,7 @@ export class UI {
     };
     el.addEventListener('touchstart', (e) => {
       endHold();
-      this._touchUsed = true; touching = true; fired = false; moved = e.touches.length !== 1;
+      touching = true; fired = false; moved = e.touches.length !== 1;
       if (moved) return;
       const t = e.touches[0]; sx = t.clientX; sy = t.clientY;
       if (actions) el.classList.add('holding-item');

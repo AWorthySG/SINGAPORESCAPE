@@ -22,6 +22,7 @@ import { speciesFor, creature, creaturePhase } from './wildlife.js';
 import { partFrame, projectParts } from './bossParts.js';
 import { menuItem, serveDish } from './kitchen/menu.js';
 import { elevation } from './view.js';
+import { storyBystander } from './sightline.js';
 
 // renderCenter already includes the old isometric elevation. Recover true
 // map coordinates before sampling the height in 3D, including moving targets.
@@ -319,6 +320,14 @@ export function characters(scene) {
     actors.push(row);
   }
   actors.sort((a,b)=>a.priority-b.priority);
-  for(const row of actors)locals(scene,row);
+  // Frame only the scripted conversation. Keep every resident in the
+  // simulation and restore the street as soon as the shot ends.
+  const story=game.story?.scene && scene.speaker && view.clearSight && !game.photoMode;
+  const heroPoint=story && view.onScreen(px,scene.heroPos.y,pz);
+  const speakerPoint=story && actors.find(row=>row.n===scene.speaker)?.pt;
+  for(const row of actors) {
+    if(story && storyBystander(row,scene.speaker,heroPoint,speakerPoint))continue;
+    locals(scene,row);
+  }
   visiting(scene);
 }

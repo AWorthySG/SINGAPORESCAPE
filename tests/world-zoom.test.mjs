@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { TILE } from '../src/config.js';
 import { Camera } from '../src/engine/camera.js';
 import { IslandView } from '../src/world-3d/view.js';
+import { storyBystander } from '../src/world-3d/sightline.js';
 import { zoomStep } from '../src/ui/worldZoom.js';
 
 function setup(w, h) {
@@ -69,4 +70,19 @@ test('button steps advance from the percentage visible after a pinch', () => {
   assert.equal(zoomStep(1.0002, -1), .9);
   assert.equal(zoomStep(1.075, -1), 1);
   assert.equal(zoomStep(1.075, 1), 1.1);
+});
+
+test('a chapter keeps both speakers in view without hiding a threat or the rest of the market', () => {
+  const guide = { alive: true }, resident = { alive: true };
+  const player = { x: 845, y: 484, scale: 110 }, speaker = { x: 550, y: 405, scale: 98 };
+  const blocks = (x, y, scale, n = resident) => storyBystander(
+    { n, pt: { x, y, scale }, scale: 1 }, guide, player, speaker);
+  assert.equal(blocks(785, 595, 125), true, 'in front of the player');
+  assert.equal(blocks(546, 492, 112), true, 'in front of the Guide');
+  assert.equal(blocks(785, 595, 125, guide), false);
+  assert.equal(blocks(785, 595, 125, { alive: true, attackable: true }), false);
+  assert.equal(blocks(785, 595, 125, { alive: true, ally: true }), false);
+  assert.equal(blocks(845, 469, 101), false, 'behind the player');
+  assert.equal(blocks(1150, 610, 124), false, 'beside the conversation');
+  assert.equal(blocks(845, 735, 124), false, 'below the conversation');
 });
