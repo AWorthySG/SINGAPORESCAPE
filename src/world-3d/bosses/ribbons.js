@@ -77,6 +77,11 @@ function skyRay(m,p){
         [.008,-.379,-.073,.074,c],[.191,-.339,.021,.057,k]];
       if(!chip)path.push([.24,-.221,.102,.047,0x9e52bd],[.143,-.177,.119,.026,amethyst],[.106,-.263,.134,.002,pink]);
       m.curve(path,10);
+      if(!chip&&!p.form?.lair)for(const d of sides){
+        const [x,y,z]=path[3];
+        m.curve([[x,y,z,.038,k],[x+.157*d,y-.067,z-.039,.025,amethyst],
+          [x+.377*d,y-.074,z-.134,.015,pink],[x+.506*d,y+.081+.042*p.beat,z-.209,.004,ice]],6);
+      }
       if(!chip){
         const rows=path.slice(1,-1).map(([x,y,z,r],i)=>[x+.019*(i%2),y-.013,z+r,.011,i%2?gold:gleam]);
         m.sweep(rows,6);
@@ -135,20 +140,38 @@ function ribbonFace(m,p,big){
   joint(m,p,1,0,-.036,front,big?.188:.114,jaw);
 }
 
+// A low, heavy ambush coil, a high arched night ribbon and a tighter
+// upright eel. The snout, neck, dorsal and targeting markers read the
+// same joints so the outlines survive a fast turn or a broken crest.
+const lowJaw=[
+  [-.354,.228,-.283],[-.207,.119,-.144],[.016,.103,-.242],[.192,.213,-.287],
+  [.052,.296,-.069],[-.169,.31,.085],[-.401,.406,.038],[-.416,.61,-.094],[-.177,.718,-.109]
+];
+const highSilk=[
+  [-.121,.197,-.314],[.085,.104,-.293],[.314,.165,-.21],[.326,.328,-.019],
+  [.12,.41,.181],[-.162,.424,.183],[-.313,.594,.021],[-.218,.827,-.133],[-.113,1.019,-.084]
+];
+const deepEel=[
+  [-.224,.204,-.279],[-.071,.095,-.146],[.161,.136,.081],[.173,.262,.187],
+  [-.043,.359,.211],[-.231,.458,.103],[-.238,.597,-.099],[-.159,.784,-.247],[.019,.902,-.163]
+];
 export function ribbon(m,p) {
   if(p.key==='monsoon_weaver')return skyRay(m,p);
   const {c,k,t,beat,drive,accent,prep}=p;
   const big=p.key==='void_jaws',oar=p.key==='abyssal_oarfish',voided=big||p.key==='void_eel_leviathan';
-  const x=.202+.087*beat,y=.824-.233*drive+.039*prep,z=.148+.368*drive-.138*prep;
+  const den=p.form?.lair,high=!den&&!oar;
+  const x=(high&&big?.143:.202)+.087*beat;
+  const y=(high?(big?.662:voided?.893:.982):.824)-.233*drive+.039*prep;
+  const z=.148+.368*drive-.138*prep;
   const flow=Math.sin(t*3.137)*.045;
   const path=[[-.222+flow,.194,-.319,.047,k],[-.074,.114,-.29,.067,c],
     [.16+flow,.117,-.181,.08,c],[.298+flow,.256,-.025,.096,c],[.188,.376,.047,.106,c],
     [-.056,.436,.041,.117,c],[-.259,.536,.017,.118,c],[-.254-flow,.716-.091*drive,-.051,.123,c],
     [-.111,.839-.166*drive,.016,.124,c],[x,y,z,.117,c]];
-  if(p.form?.lair){
+  if(den||high){
     // A broad spiral on the ocean oar and a double bend for the eel.
     // All fin roots are read back from this moving backbone.
-    const sweep=oar?[
+    const sweep=high?(big?lowJaw:voided?deepEel:highSilk):oar?[
       [-.317,.173,-.341],[-.107,.104,-.232],[.199,.108,-.169],[.416,.267,-.013],
       [.293,.45,.137],[-.042,.371,.243],[-.388,.48,.102],[-.432,.762,-.091],[-.168,.94,-.064]
     ]:[
@@ -158,7 +181,7 @@ export function ribbon(m,p) {
     for(let j=0;j<9;j++){
       const v=j/9,r=path[j][3];
       const [a,b,h]=sweep[j];
-      path[j]=[a+flow*(1-v),b-.162*drive*v*v,h+.119*drive*v,r*(oar?.912:1.074),path[j][4]];
+      path[j]=[a+flow*(1-v),b-.162*drive*v*v,h+.119*drive*v,r*(high?(big?1.233:.921):oar?.912:1.074),path[j][4]];
     }
   }
   joint(m,p,0,path[6][0]+.015,path[6][1]+.056,path[6][2]+.049,.149,chip=>{
@@ -167,26 +190,27 @@ export function ribbon(m,p) {
   if(!voided){
     if(oar) joint(m,p,1,path[0][0]-.114,path[0][1],path[0][2],.134,chip=>lyre(m,p,path,chip));
     else lyre(m,p,path,false);
-    joint(m,p,2,-.133,.913-.171*drive,.057,.184,chip=>rubyFins(m,p,path,oar,chip));
+    joint(m,p,2,path[8][0]-.022,path[8][1]+.074,path[8][2]+.041,.184,chip=>rubyFins(m,p,path,oar,chip));
     m.group(x,y,z,1.057-.846*drive,()=>{ribbonHead(m,p,oar);finsOfTheDeep(m,p);},1,.294*drive-.011);
     return;
   }
   const end=chip=>{
+    const [X,Y,Z]=path[0];
     if(!chip)for(const d of sides){
       const dye=0x852fa2;
-      m.curve([[path[0][0]+.114,.147,-.286,.046,k],[path[0][0]-.014,.18,-.303,.066,dye],
-        [path[0][0]-.123,.15+.112*d,-.273,.045,dye],
-        [path[0][0]-.223,.139+.112*d+.038*beat,-.33,.008,pink]],8);
-      plume(m,path[0][0],.213,-.318,.067,.254,d<0?accent:k,-d*.556,-1.097,accent);
-      bead(m,path[0][0]+d*.086,.31,-.432,.034,pink);
+      m.curve([[X+.114,Y-.047,Z+.033,.046,k],[X-.014,Y-.014,Z+.016,.066,dye],
+        [X-.123,Y-.044+.112*d,Z+.046,.045,dye],
+        [X-.223,Y-.055+.102*d+.028*beat,Z-.011,.008,pink]],8);
+      plume(m,X,Y+.019,Z+.001,.067,.254,d<0?accent:k,-d*.556,-1.097,accent);
+      bead(m,X+d*.086,Y+.116,Z-.113,.034,pink);
     }
   };
   end(false);
-  joint(m,p,2,-.26,.856,.008,.157,chip=>{
+  joint(m,p,2,path[7][0],path[7][1]+.121,path[7][2]+.061,.157,chip=>{
     const shapes=path.slice(1,9).map(([x,y,z,r],i)=>{
       const [u,v]=path[i],[a,b]=path[i+2],ang=Math.atan2(b-v,a-u);
-      const off=r*(chip?.911:p.form?.lair?(i%2?1.443:3.251):(i%2?1.828:2.287));
-      return [[x,y,z],[x-Math.sin(ang)*off,y+Math.cos(ang)*off,z-.102]];
+      const off=r*(chip?.911:p.form?.lair?(i%2?1.443:3.251):big?(i%2?1.533:2.553):(1.321+.33*i));
+      return [[x,y,z],[x-Math.sin(ang)*off,Math.max(.058,y+Math.cos(ang)*off),z-.102]];
     });
     const rays=[];
     for(let i=0;i<shapes.length;i++){
@@ -200,7 +224,7 @@ export function ribbon(m,p) {
       const hue=0x8735be;
       const flare=big?.337:.213;
       vaneTip(m,[a,b,h-.061],[a-.143,b+dir*(flare-.112),h-.138],
-        [a-.228,b+dir*flare,h-.191],[.053,.023*dir,-.011],accent,hue);
+        [a-.228,Math.max(.047,b+dir*flare),h-.191],[.053,.023*dir,-.011],accent,hue);
     }
     fin(m,rays,0x532791,pink,.012,accent);
     m.group(x,y,z,.917-.689*drive,()=>streamer(m,p,chip),1,.328*drive-.104);

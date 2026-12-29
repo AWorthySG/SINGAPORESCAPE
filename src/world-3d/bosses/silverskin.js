@@ -101,11 +101,26 @@ export function rubyFins(m,p,path,oar,chip){
     const rise=tall?1:-1,dx=-Math.sin(angle),dy=Math.cos(angle);
     if(chip&&tall)continue;
     const X=x+r*dx*.69,Y=y+r*dy*.69;
+    if(!oar&&!p.form?.lair){
+      if(i%2===0||i===5)continue;
+      const h=.143+.083*Math.cos(i*1.131);
+      const pulse=.044*Math.sin(p.t*3.816-i);
+      pennant(m,[[X,Y,z,.039],[X-.094,Y+h*.536*rise,z-.128,.074],
+        [X-.168,Y+h*rise,z-.189,.043],[X-.269,Y+(h+.091)*rise+pulse,z-.237,.023],
+        [X-.416,Y+(h+.061)*rise+pulse,z-.194,.002]],tint,lilac,light);
+      continue;
+    }
     const w=tall?.063:.039,out=tall?(oar?.154:.104):.109;
     pennant(m,[[X,Y,z,w,tint],[X+.061*dx-.072,Y+out*.538*rise+.06*dy,z-.07,w*.834],
       [X+.096*dx-.202,Y+out*rise+.044*dy,z-.104,w*.51],
       [X-.27,Y+.107*rise+.045*dy,z-.118+.04*p.beat,w*.206],
       [X-.313,Y+.053*rise,z-.128,.002]],tall?tint:0x42236c,tall?hue:amethyst,tall?light:lilac);
+    if(oar&&!p.form?.lair&&i>14){
+      const xOffset=(i-15)*.045;
+      pennant(m,[[X,Y,z,.026],[X-xOffset,Y+.136,z-.094,.032],
+        [X+.041-xOffset,Y+.283,z-.121,.012],[X+.103-xOffset,Y+.29+.041*p.beat,z-.104,.003]],
+        tint,redLight,light);
+    }
     if((oar||p.form?.lair)&&i>11&&i%2===0&&!m.coarse) {
       const lift=.102+.101*u;
       pennant(m,[[X,Y,z-.017,.049],[X-.109,Y+lift*.653,z-.04,.054],
