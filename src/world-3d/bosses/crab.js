@@ -1,3 +1,4 @@
+import {reefBack} from './intertidal.js';
 import {shoreDress} from './shoreline.js';
 import {lobsterTail} from './uropods.js';
 import {sideRidge} from '../creatures/tideline.js';
@@ -32,8 +33,9 @@ function claws(m,p,s,d,y) {
     const x=.249+.082*Math.sin(.937*i);
     const z=.221-.151*i,ankle=z+.113*phase*pace+.19*z;
     const h=Math.max(0,phase*pace)*.081;
-    const kx=x+.131+.027*Math.sin(i+1);
-    const foot=x+.19+.046*Math.sin(i*1.811);
+    const spread=p.form?.lair?0:s.sand?.068:s.net?.046:s.queen?.022:s.long?-.018:s.cap?.016:s.coral?.08:0;
+    const kx=x+.131+spread+.027*Math.sin(i+1);
+    const foot=x+.19+spread+.046*Math.sin(i*1.811);
     const height=.207+.019*i+.041*phase*p.step;
     const tone=s.cap?gold:s.queen?glaze:s.mud?0xba5121:c;
     if(!m.coarse)walkingLeg(m,s,d,[x*d,y-.083,z*.693],[kx*d,height,z],
@@ -192,6 +194,7 @@ export function crustacean(m,p) {
   if(s.sand)sting(m,p,y);
   m.group(.027*p.step,y,.059*p.drive,.129*p.step,()=>{
     shoreDress(m,p,s);
+    reefBack(m,p,s);
     joint(m,p,0,0,.157,.008,.216,chip=>sculpture(m,p.key+'/armour/'+p.c+'/'+chip,q=>body(q,p,s,chip)));
     if(s.hot||s.net||s.queen||s.pearls){
       const a=s.pearls?-.108:s.queen?.149:.296;
