@@ -1,4 +1,4 @@
-import {hornProfile,poll,withers} from '../forms/hoofstock.js';
+import {hornProfile,poll,withers,graze} from '../forms/hoofstock.js';
 import {proboscis,saddleMarkings} from './saddle.js';
 import {tines,cloudTail} from './tines.js';
 import {guardHair} from '../forms/coat.js';
@@ -76,9 +76,9 @@ function head(m,p,c,tapir,cattle,goat,little,rare,bull){
   for(const d of sides){
     m.group(d*width*.817,.089,-.027,d*.51,()=>{
       const white=tapir?pearl:c;
-      pinna(m,d,tapir?.047:.059,tapir?.083:.112,white,key==='malayan_tapir'?shade(c,1.456):tapir?mask:0xcf8874,tapir?.11:.733);
+      pinna(m,d,tapir?.057:little?.074:.059,tapir?.109:little?.142:.112,white,key==='malayan_tapir'?shade(c,1.456):tapir?mask:0xcf8874,tapir?.11:.733);
     },tapir?(p.form?.habitat==='russet'?1.43:.63+(p.form?.fan??1)*.37):little&&habitat?1.346:stage==='elder'?1.191:1,-.273,
-      -d*(tapir?(p.form?.stage==='elder'?.861:p.form?.stage==='ancient'?.279:.485):cattle?1.331:goat?1.721:habitat?.611:stage==='ancient'?.741:1.067+.066*Math.sin(t*4+d)));
+      -d*(graze(p)?.[7]??(tapir?(p.form?.stage==='elder'?.861:p.form?.stage==='ancient'?.279:.485):cattle?1.331:goat?1.721:habitat?.611:stage==='ancient'?.741:1.067+.066*Math.sin(t*4+d))));
     poll(m,p,d,c);
     antlerOrnament(m,key,d,t);
     earsAndHorns(m,p,d);
@@ -136,15 +136,16 @@ export function pasture(m,p) {
 
   const {stage,habitat}=p.form||{};
   const mature=stage==='ancient',old=stage==='elder';
+  const [body=0,elevate=0,ahead=0,yaw=0,angle=0,hoofLift=0,stance=0]=graze(p)||[];
   const extra=mature?.054:old?-.042:stage==='young'?-.084:habitat?.021:0;
   const fawn=key==='peppercorn_fawn',mouseling=key==='ginger_mouse_deer';
   const calm=fawn&&!p.windup?Math.max(0,1-p.walk-Math.max(0,Math.sin(p.swing*Math.PI))):0;
   const h=(fawn?.424-.242*calm:key==='kancil'?.401:mouseling?.46:key==='thunder_tapir'?.458:
-    tapir?.392:bull?.471:cattle?.518:goat?.49:little?.462:.601)+extra+.025*Math.abs(step);
+    tapir?.392:bull?.471:cattle?.518:goat?.49:little?.462:.601)+extra+body+.025*Math.abs(step);
   const rest=(1-(p.walk||0))*(1-hit)*(p.windup?.38:1);
   const leap=key==='rainforest_brocket'||key==='jelly_deer';
   const tall=key==='aurora_hart'||key==='celestial_qilin';
-  const highStep=key==='aurora_hart'?.173:key==='celestial_qilin'?.136:key==='ginger_grove_stag'?.068:0;
+  const highStep=hoofLift||(key==='aurora_hart'?.173:key==='celestial_qilin'?.136:key==='ginger_grove_stag'?.068:0);
   const r=bull?.287:tapir?.249:cattle?.241:goat?.174:key==='kancil'?.177:fawn?.167:little?.144:.176;
   const hip=shade(c,.84),saddle=tapir?0xffeddb:c;
   const skin=contour(m,[[-.558,0,h,h],[-.498,r*.66,h-r*.513,h+.774*r,.152],
@@ -179,7 +180,7 @@ export function pasture(m,p) {
       const front=a>0,k=step*d*a,z=front?.194:-.379,x=r*.687*d;
       const offset=leap?(front?.145+.085*d:-.156+.108*d):front&&d>0?highStep*.869:
         goat?.041*d*a:key==='glasshorn_stag'?.046*d:bull?.036*a:0;
-      const reach=z+.157*k+(front?.091*hit:-.055*hit)+.025*d+offset*rest;
+      const reach=z+.157*k+(front?.091*hit:-.055*hit)+.025*d+(offset+stance*(front?d:-.499*d))*rest;
       const lift=Math.max(0,k)*.125+(front&&p.windup?.074:0)+
         (leap?front?.157-.056*d:.017+.016*d:front&&d>0?highStep:0)*rest;
       const size=cattle?.078:tapir?.074:goat?.051:little?.041:.048;
@@ -193,8 +194,8 @@ export function pasture(m,p) {
           [x*1.16,h*.488,wrist,.037,shade(c,1.138)],[x*1.124,lift+.058,foot,.026,pearl],
           [x*1.12,lift+.028,foot,.021,c]],9);
         hoof(m,x*1.12,lift,foot,size*1.073,sock);
-      }else if(front&&(leap||highStep&&d>0)){
-        const r=size,tuck=leap?(d>0?.403:1):key==='ginger_grove_stag'?.476:.864;
+      }else if(front&&(leap||highStep>.031&&d>0&&!cattle&&!tapir)){
+        const r=size,tuck=leap?(d>0?.403:1):key==='ginger_grove_stag'?.476:Math.min(.864,highStep*7.3);
         const bend=tuck*rest,q=lift*(leap?.44:.414);
         const elbow=z+(reach-z)*.231-.066*rest;
         const joint=reach+.122*bend,l=.426*h+q;
@@ -230,16 +231,16 @@ export function pasture(m,p) {
   else if(p.form?.stock!=='pine_shadow_hind')lock(m,0,h+.037,-.462,swish,.146,-.147,.061,c,pearl);
   const neck=p.form?.stock==='pine_shadow_hind'?.335:tapir?.116:bull?.157:cattle?.214:
     goat?.237:fawn?.228:mouseling?.176:key==='kancil'?.201:little?.248:.398;
-  const dz=hit*.166,z=.405+dz+(key==='sambar_deer'?.092:goat?.063:tall?-.047:leap?.051:0)*rest;
-  const tilt=(old?.074:mature?-.089:0)+(habitat?-.059:0);
-  const high=h+neck-tilt*rest+(key==='sambar_deer'?-.093:goat?-.081:tall?.047:key==='glasshorn_stag'?-.024:0)*rest-(tapir?.08:little?.13:.209)*hit+(p.windup?.089:0);
+  const dz=hit*.166,z=.405+dz+ahead*rest+(key==='sambar_deer'?.092:goat?.063:tall?-.047:leap?.051:0)*rest;
+  const tilt=angle+(old?.074:mature?-.089:0)+(habitat?-.059:0);
+  const high=h+neck+(elevate-tilt+angle)*rest+(key==='sambar_deer'?-.093:goat?-.081:tall?.047:key==='glasshorn_stag'?-.024:0)*rest-(tapir?.08:little?.13:.209)*hit+(p.windup?.089:0);
   const wide=tapir||cattle?.144:little?.083:.102;
   m.curve([[0,h,.136,r*.691,c],[0,h+neck*.164,.201,r*.818,c],
     [0,(h+high)*.5,z*.714,wide*1.124,c],[0,high-.061,z-.076,wide,c],
     [0,high,z,wide*.887,c]],13);
   if(cattle||goat)bell(m,high-.139,z-.093,cattle);
-  const glance=goat?.246:tall?.171:key==='sambar_deer'?.293:key==='ginger_grove_stag'?.14:cattle&&!bull?.076:0;
+  const glance=yaw||(goat?.246:tall?.171:key==='sambar_deer'?.293:key==='ginger_grove_stag'?.14:cattle&&!bull?.076:0);
   m.group(.014*step,high,z,.07*Math.sin(t*2.71)+(glance+(old?.154:habitat?-.207:mature?.18:0))*rest,()=>head(m,p,c,tapir,cattle,goat,little,rare,bull),
-    fawn?1.194:mouseling?.848:little?.988:cattle?1.116:goat?1.136:tall?.979:1.052,
+    fawn?1.194:mouseling?.934:little?.988:cattle?1.116:goat?1.136:tall?.979:1.052,
     (tapir&&key!=='thunder_tapir'?.063:bull?.138:fawn?-.144:mouseling?.141:leap?-.169:key==='sambar_deer'?.197:goat?.122:-.042)+.25*hit+tilt*rest,.046*step-.193*glance);
 }

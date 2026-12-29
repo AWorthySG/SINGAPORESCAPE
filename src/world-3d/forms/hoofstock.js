@@ -3,6 +3,28 @@ import {vaneTip} from '../creatures/vanes.js';
 import {plate,marking} from '../creatures/contour.js';
 import {ruff} from '../creatures/detail.js';
 
+// Local stances are released on the run. Offset the eye line, gaze and
+// raised forehoof independently from the stance of the other three legs.
+//                          body, nose y, nose z, turn, pitch, lift, stride, ear spread
+const grazing={
+  malayan_tapir:              [-.041,.059,.014,.157,-.127,.016,.041,.567],
+  elder_malayan_tapir:        [-.009,.194,-.005,.291,-.272,.092,.069,.944],
+  wildform_elder_malayan_tapir:[ .04,-.047,.094,-.266,.116,.012,.119,1.185],
+  wildform_elder_coney_island_cow:[.034,.119,.009,.297,-.261,.113,.087,1.64],
+  ginger_mouse_deer:          [-.106,.041,.073,.409,.077,.009,.109,.77],
+  wildform_ginger_mouse_deer: [-.034,.087,-.036,-.196,-.284,.119,.037,.971],
+  pine_shadow_hind:           [ .028,.022,-.029,.667,-.073,.067,.11,.762],
+  kancil:                     [-.096,.046,.037,.171,-.014,.089,.094,1.041],
+  elder_kancil:               [ .043,.107,-.036,-.332,-.217,.03,.054,.63],
+  ancient_kancil:             [-.019,-.133,.107,.224,.259,.072,.134,1.17],
+  wildform_kancil:            [-.047,-.092,.043,.237,.133,.036,.047,.609],
+  wildform_elder_kancil:      [ .006,.131,-.014,.149,-.085,.135,.069,.939],
+  wildform_ancient_kancil:    [-.061,-.037,.078,-.224,.041,.051,.122,.786],
+};
+export function graze(p){
+  return grazing[p.form?.id||p.key];
+}
+
 // Keep horn roots on the frontal bone. The curve after the first node
 // is species-specific. Age affects the sweep as well as the tip length.
 export function hornProfile(m,d,form){
@@ -36,6 +58,13 @@ export function hornProfile(m,d,form){
     return true;
   }
   if(stock==='coney_island_cow'){
+    if(old&&habitat){
+      m.curve([[.099*d,.078,-.03,.043,bone],[.247*d,.143,-.107,.069,bone],
+        [.362*d,.207,-.146,.053,honey],[.4*d,.339,-.089,.041,0xffe9bd],
+        [.311*d,.464,.029,.029,honey],[.243*d,.456,.11,.014,honey],
+        [.211*d,.399,.137,.001,pearl]],10);
+      return true;
+    }
     const s=old?.366:senior?.287:.226;
     m.curve([[.096*d,.092,-.051,.043,bone],[.191*d,.148,-.083,.052,honey],
       [d*(s+w),.205,-.093,.034,0xffecb7],[d*(s+.047),senior?.368:.27,-.041,.019,honey],

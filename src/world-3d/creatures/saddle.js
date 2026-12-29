@@ -9,11 +9,11 @@ export function proboscis(m,p,c){
   const dusky=habitat==='dusky',russet=habitat==='russet',pale=habitat==='pale';
   const inhale=Math.sin(3.18*p.t),sense=.5+.5*Math.sin(1.8*p.t);
   const up=(dusky?.061:pale?.072:elder?-.054:old?.032:russet?-.014:0)+.053*p.hit;
-  const z=(russet?.303:dusky?.37:pale?.391:elder?.317:old?.347:.328)+.012*sense;
+  const z=(russet?.303:dusky?.399:pale?.391:elder?.368:old?.347:.328)+.012*sense;
   const y=(russet?-.177:dusky?-.213:pale?-.169:elder?-.214:old?-.249:-.214)+up+.021*inhale;
   const r=old?.054:russet?.038:elder?.049:.042;
   const x=(old?.031:elder?.048:.023)*Math.sin(2.45*p.t+.79);
-  const lift=pale?.047:old||dusky?.041:0;
+  const lift=pale?.047:elder&&!habitat?.096:old||dusky?.041:0;
   const tip=shade(c,old?1.236:1.105);
   m.curve([[0,-.035,.146,.093,c],[0,-.053,.195,.093,c],
     [x*.073,-.081,.241,.089,c],[x*.166,-.107+.3*up,.269,.077,c],
@@ -54,7 +54,7 @@ export function saddleMarkings(m,p,skin,c){
       for(let j=0;j<n;j++){
         const a=(.193+j*.132)*d;
         const [x,y,z]=skin(.104+.033*Math.cos(j*.764),a,-.01);
-        const len=old?.079:.052;
+        const len=old?.079:habitat?.119:.075;
         m.curve([[x,y,z,.023,c],[x+.018*d,y+len*.398,z-.017,.024,c],
           [x+.021*d,y+len*.571,z-.044,.013,shade(c,1.298)],
           [x+.027*d,y+len*(.829+.139*Math.sin(2*j)),z-.093,.001,paleHair]],6);
