@@ -237,9 +237,12 @@ export function groveMammal(m,p) {
   const ancient=bear&&p.form?.stage==='ancient';
   const forager=bear&&!old&&!nectar;
   const climb=bear?(senior?.126:old?.083:nectar?.059:.017):0;
-  const h=(loris?senior?.292:old?.206:.254:squirrel?.322:shrew?.261:.294)+Math.abs(step)*.061+
+  // A slow loris brings its wrists together overhead as a threat
+  // display, then reaches forward and down as it springs.
+  const guardPose=loris&&russet&&!stage?(1-hit)*(1-(p.walk||0)):0;
+  const h=(loris?senior?.292:old?.206:.254+.034*guardPose:squirrel?.322:shrew?.261:.294)+Math.abs(step)*.061+
     (glide?.25+.117*Math.sin(t*4):0)+(bear?.139+climb:0);
-  const y=h+(loris?old?.181:.139:bear?.354:shrew?(habitat?.087:.209):squirrel?(senior?.302:old?.172:.243):.211)-.105*hit;
+  const y=h+(loris?old?.181:.139+.061*guardPose:bear?.354:shrew?(habitat?.087:.209):squirrel?(senior?.302:old?.172:.243):.211)-.105*hit;
   const rear=shade(c,.804);
   const trim=bear?0xf1ac53:pearl;
   const z=(glide?.263:loris?.207:hare?.203:bear?.108:shrew?.17:.143)+.18*hit;
@@ -296,15 +299,19 @@ export function groveMammal(m,p) {
     if(loris){
       const stretch=(1-(p.walk||0))*(1-hit);
       const lead=d===(habitat?-1:1);
-      const paw=.042+.114*Math.max(0,-d*step)+hit*.094+(old&&lead?(senior?.225:.107)*stretch:0);
-      const place=.237-reach+.169*hit+stretch*(lead&&old?.178:habitat?.068:0);
-      const x=d*(.137+(old&&lead?.136:habitat?.063:0)*stretch);
+      const round=russet&&!stage?Math.sin(Math.PI*guardPose):0;
+      const paw=guardPose*(h+.374+.009*d+.023*Math.sin(t*4))+.042+.114*Math.max(0,-d*step)+hit*.094+(old&&lead?(senior?.225:.107)*stretch:0);
+      const place=.237-reach+.169*hit+stretch*(lead&&old?.178:habitat?.068:0)-.174*guardPose+.246*hit*(russet?1:0)+.041*round;
+      const x=d*(.137+(old&&lead?.136:habitat?.063:0)*stretch-.143*guardPose+.161*round);
       // A reaching loris uncurls a long forearm. Keep the wrist
       // inside the palm even when the leading paw lifts to the cheek.
-      const elbow=[x*.887,h-.062+.033*step,.134+hit*.041];
+      const elbow=[x*.887+.231*d*guardPose,h-.062+.033*step+.329*guardPose,.134+hit*(russet?.207:.041)-.026*guardPose];
       m.curve([[d*.113,h+.046,.052,.076,c],[...elbow,.073,c],
-        [x,(paw+elbow[1])*.496,place*.637+.044,.05,c],[x,paw,place,.041,rear]],9);
-      paddedFoot(m,x,paw,place,.066,rear);
+        [x+.132*d*guardPose,(paw+elbow[1])*.496+.057*guardPose,place*.637+.044,.05,c],[x,paw,place,.041,rear]],9);
+      if(guardPose){
+        m.group(x,paw,place,.268*d*guardPose,()=>paddedFoot(m,0,0,0,.066,rear),1,
+          .347*guardPose,-.239*d*guardPose);
+      }else paddedFoot(m,x,paw,place,.066,rear);
     }else if(key==='dancer'){
       // The extended arms are attached with the costume in parade.js.
     }else if(hare&&key!=='jade_hare')forepaw(m,p,d,arm,h,c,rear);

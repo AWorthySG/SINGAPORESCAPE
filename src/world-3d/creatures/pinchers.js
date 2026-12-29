@@ -251,6 +251,17 @@ export function bug(m,p){
   for(const d of sides){
     for(let j=0;j<4;j++){
       const a=(j%2?-step:step)*d;
+      if(j===3&&p.form?.id==='wildform_wild_tarantula'){
+        // Rear up on the hind six, then drive the raised forelegs
+        // forward in one continuous arc as the fangs come down.
+        const rear=1-hit,hang=.044*Math.sin(5*t+.641*d);
+        const knee=[d*(.324+.025*rear),y+.105+.206*rear+hang,.218+.101*hit];
+        const ankle=[d*(.294+.077*hit),y+.528*rear+hang,.411+.187*hit];
+        const foot=[d*(.233+.038*rear),.139+.674*rear+hang,.594+.13*hit];
+        jointedLeg(m,d,[.107*d,y-.011,.118],knee,ankle,foot,c,.073,k,true);
+        bristles(m,p,d,knee,j,c,k,true);
+        continue;
+      }
       const z=(j-1.5)*(.158+stance.leg*.32);
       const x=d*(.453-.042*Math.abs(j-1.5)+stance.span+(stance.open||0)*(j-1.5))*(.74+.26*fan);
       const lead=j===3&&(d===stance.lead||stage==='dire');

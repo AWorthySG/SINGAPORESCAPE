@@ -26,7 +26,7 @@ const local={
 };
 const field={
   young:[1.287,1.13,-.268,.179,-.088],
-  wild:[1.206,.704,.249,-.099,.047],
+  wild:[1.267,.397,-.268,.035,.06],
   feral:[.953,-.269,.319,-.114,.092],
   elder:[1.261,.722,-.168,-.046,.034],
   dire:[.921,-.408,.278,.078,-.114],
@@ -48,6 +48,23 @@ export function mantle(m,p,skin,c){
   const long=stage==='eternal',bright=stage==='celestial'||stage==='divine';
   const ancient=stage==='primordial',brush=stage==='elder'||stage==='wild',young=stage==='young';
   const rose=stage==='mythic',anger=stage==='feral'||stage==='dire';
+  if(stage==='wild'&&habitat){
+    // A stiff brush of black guard hairs stands up between the ears.
+    // The shorter bristles along the spine still move with the flank.
+    const set=.027*Math.sin(p.time*6.1);
+    for(let i=0;i<7;i++){
+      const z=.237-.094*i;
+      const [x,y]=skin(z,0);
+      const high=.301-.026*i+.037*(i%2),dark=shade(c,.464);
+      const tip=shade(c,1.536);
+      for(const d of sides){
+        const dx=d*(.122-.013*i),f=d*.028+set;
+        m.sweep([[x,y-.076,z,.068,c],[x+dx*.29,y+.084,z-.041,.068,dark],
+          [x+dx*.66,y+.7*high,z-.132,.043,dark],
+          [x+dx+f,y+high,z-.192,.002,tip]],8,true);
+      }
+    }
+  }
   const hue=bright?gold:long?0xdeb37f:shade(c,.586);
   for(const d of sides){
     if(young||!stage){
@@ -106,10 +123,32 @@ export function mantle(m,p,skin,c){
 
 // A second, outward-sweeping tusk pair on the big boars. It starts
 // below the jawline and pivots with the snout through a charge.
+function whiskers(m,p,c){
+  // Flat, splayed facial whiskers grow from the cheeks behind the tusks.
+  // Shorter upper strands lift first as the boar tosses its head.
+  const time=p.time;
+  for(const d of sides)for(let i=0;i<6;i++){
+    const a=i*.281+.021;
+    const v=.026*Math.sin(4.2*time+d+.493*i);
+    const x=.161+.044*Math.sin(a*2),z=.158+.041*Math.sin(a);
+    const h=-.002-.026*i;
+    const span=d*(.179+.083*Math.cos(a));
+    const y=h+.042-.139*Math.sin(a)+v+.049*p.hit;
+    const root=shade(c,.866),end=i&1?0xfdc389:0xffddb5;
+    m.curve([[x*d*.691,h,z,.034,c],[x*d,h-.018,z+.019,.043,root],
+      [d*x+span*.475,h-.052,z-.022,.04,0xc97844],
+      [d*x+span*.832,y-.051,z-.051,.021,end],
+      [d*x+span,y,z-.153+.031*Math.sin(i*7.25),.001,end]],7);
+    if(!m.coarse)vaneTip(m,[d*x,h,z+.03],[d*x+span*.564,h-.061,z+.022],
+      [d*x+span*1.106,y-.039,z-.077],[.013*d,.013,.016],end,root);
+  }
+}
+
 export function jaw(m,p,c){
   const {stage,habitat}=p.form||{};
   const old=stage==='elder',strong=stage==='primordial'||stage==='dire'||stage==='feral';
   const high=stage==='eternal'||stage==='divine'||stage==='celestial'||stage==='mythic';
+  if(!stage&&habitat)whiskers(m,p,c);
   if(strong||old||high)surface(m,finish.horn,()=>{
     for(const d of sides){
       const h=stage==='primordial'&&habitat?.45:old?.137:stage==='feral'?.188:stage==='divine'?.568:high?.411:.293;

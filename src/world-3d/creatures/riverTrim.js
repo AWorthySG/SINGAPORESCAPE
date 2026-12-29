@@ -130,6 +130,21 @@ export function frogCloak(m,p,c,back) {
     });
   }
   for(const d of sides){
+    if(bull&&habitat&&stage==='elder'){
+      const inflating=.5+.5*Math.sin(5*p.t);
+      const x=d*(.251+.012*inflating);
+      // An older caller has a pair of pleated cheek sacs. Their
+      // lower folds soften as they draw breath for the next call.
+      m.group(x,.059,.169,d*.429,()=>{
+        const sac=contour(m,[[-.137,0,.013,.013],[-.108,.064,-.067,.067],
+          [-.034,.111,-.128,.094],[.039,.123,-.133,.084],[.098,.093,-.109,.04],
+          [.138,.067,-.096,-.027],[.163,0,-.061,-.061]],
+          0xeeac2f,{n:16,belly:0xbc7143,back:0xffdc78,bib:-.34});
+        if(!m.coarse)for(const a of [.72,1.118,1.592,2.067]){
+          marking(m,sac,[[-.098,a*d,.001],[.009,a*d,.007+.005*(1-inflating)],[.132,a*d,.001]],0xae602b);
+        }
+      },.863+inflating*.226+.091*p.hit);
+    }
     if(bull&&stage){
       const old=stage==='ancient',w=old?(habitat?.112:.189):habitat?.061:.132;
       for(let i=0;i<(old?5:3);i++){
@@ -139,7 +154,7 @@ export function frogCloak(m,p,c,back) {
           [x+d*w,y+h,z-(old&&!habitat?.197:.103),.004,0xf6d986]],7);
       }
     }
-    if(drain||bull&&habitat){
+    if(drain||bull&&habitat&&stage!=='elder'){
       const r=(drain?.079:.094)+.012*Math.cos(p.t*5);
       m.ellipsoid(d*.241,.029,.161,r,r*.852,r*.838,drain?0xffce4c:0xe3d477,10,6);
     }

@@ -20,6 +20,8 @@ const strides={
 // Tarantulas balance on the rear six feet in a warning pose. Keep the
 // spread and height of the forelegs independent of the abdomen.
 const threat={
+  wildform_wild_tarantula:    [.102,-.088,.083,.257, .024],
+  wildform_tarantula:         [.035,.128,-.052,.108,-.103],
   wild_tarantula:             [.146,.011,.116,.157, .031],
   wildform_elder_tarantula:   [.143,-.081,.057,.056, .09],
   wildform_divine_tarantula:  [-.037,.064,.178,.339,-.047],
