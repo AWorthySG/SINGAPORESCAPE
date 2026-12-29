@@ -311,6 +311,28 @@ function collar(m,s,y,z){
   if(s.bull)bell(m,0,y-.183,z+.131,.078,gold);
   else gem(m,0,y-.093,z+.163,.077,s.rain?forest:ice);
 }
+function neckGuard(m,s,d){
+  if(s.rain){
+    for(let j=0;j<3;j++)m.curve([[d*.106,.216,-.114*j,.031,forest],
+      [d*.241,.159,-.117*j,.046,0x73a128],[.241*d,.026,-.144*j,.027,forest],
+      [d*.318,-.184-.043*j,-.161*j,.009,0x98c646]],6);
+  }else if(s.grass){
+    for(let j=0;j<3;j++)m.curve([[d*.109,.101,-.102*j,.051,forest],
+      [d*.144,.247,-.086*j,.053,0x85a734],[.233*d,.412-.034*j,-.192*j,.023,straw],
+      [.272*d,.446-.057*j,.055-.195*j,.003,cream]],7);
+  }else if(s.rock){
+    for(let j=0;j<4;j++)m.group(.232*d,.049,.102-.099*j,0,()=>{
+      m.lathe([[-.05,.068,.071,mineral],[.048,.076,.073,0x665881],
+        [.193,.05,.047,0x246599],[.279,0,0,ice,-.073]],5);
+    },1,-.322,-d*(1.064-.171*j));
+  }else if(s.bull){
+    m.group(.219*d,.089,-.124,0,()=>{
+      m.lathe([[-.099,.121,.127,brass],[.087,.148,.164,mahogany],
+        [.133,.136,.134,gold],[.16,.114,.103,brass],[.19,0,0,mahogany]],9);
+      for(let i=-1;i<=1;i++)m.rod(.099*d,0,.091*i,.154*d,.16,.091*i,.014,straw,6);
+    },1,-.233,-d*.671);
+  }
+}
 export function hoof(m,p) {
   const s=groups[p.key],rhythm=p.step;
   const y=(s.deer?.432:s.rock?.375:.39)+.04*Math.abs(rhythm)+.01*p.beat;
@@ -324,6 +346,9 @@ export function hoof(m,p) {
     else draw(false);
   }
   tail(m,p,s,y);
+  if(!p.form?.lair&&!p.arm&&(s.rain||s.bull||s.rock))m.group(0,y,lean*.49,0,()=>{
+    for(const d of sides)sculpture(m,'guards/'+p.key+'/'+d,q=>neckGuard(q,s,d));
+  },1,.063*velocity);
   joint(m,p,0,.202,y+.149,-.089,.191,chip=>{
     m.group(0,y,lean*.49,0,()=>sculpture(m,p.key+'/body/'+p.c+'/'+chip,q=>hide(q,p,s,chip)),1,.063*velocity);
   });
