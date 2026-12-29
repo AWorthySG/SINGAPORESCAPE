@@ -1,3 +1,4 @@
+import {woodlandBrush} from '../forms/brushTails.js';
 import {embers,talisman,sideburns} from '../forms/bajang.js';
 import {mane,clouds,constellation} from '../forms/felids.js';
 import {bearing,catTail} from './felines.js';
@@ -36,11 +37,12 @@ export function flankMarks(m,skin,c,ink,stripes,spots){
 }
 
 function tail(m,p,y,c,trim,ink,fox){
-  const mirror=p.key==='mirror_fox',tip=p.key==='tail_light_fox'?0xff4a43:trim;
+  const tip=trim;
   const sway=.091*Math.sin(3*p.t),lynx=p.key.includes('lynx');
   if(lynx)return m.curve([[0,y,-.413,.048,c],[.015,y+.117,-.58,.065,c],
     [.046,y+.168,-.621,.032,ink],[.059,y+.2,-.613,0,ink]],8);
   if(fox){
+    if(woodlandBrush(m,p,y,c,trim,ink))return;
     if(p.form?.stock==='riverbend_fox'){
       const path=[[0,y,-.386,.043,c],[.081,y-.069,-.552,.064,ink],
         [.229,y-.132,-.629,.087,c],[.372+sway*.192,y-.117,-.467,.106,c],
@@ -62,7 +64,6 @@ function tail(m,p,y,c,trim,ink,fox){
         [x*1.168,y+.149,-.778,.142,c],[x*1.197,h-.215,-.794,.116,tip],
         [x*1.132,h-.094,-.802,.091,tip],[x*.928,h-.027,-.785,.044,tip],
         [x*.821,h+.056,-.773,.001,tip]],13);
-      if(mirror||p.key==='tail_light_fox')badge(m,x*1.152,h-.177,-.679,.049,mirror?pearl:gold);
       if(!m.coarse)for(let j=0;j<9;j++){
         const a=j*.698,dx=.077*Math.sin(a),dz=.077*Math.cos(a);
         lock(m,x*1.177+dx,h-.179,-.788+dz,.438*dx+.026*d,-.146+.033*Math.sin(j*2.207),
@@ -70,7 +71,6 @@ function tail(m,p,y,c,trim,ink,fox){
       }
     };
     brush(1);
-    if(mirror)brush(-1);
     return;
   }
   catTail(m,p,y,c,trim,ink);

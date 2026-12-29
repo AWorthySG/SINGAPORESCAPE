@@ -1,5 +1,8 @@
 // Species details follow local pose axes, including the animal's head or
 // shoulder when it dips to attack. Distant herds retain the main silhouettes.
+import {vane,vaneTip} from './vanes.js';
+import {undyed} from '../paint/palette.js';
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {moonSnack} from '../forms/moonHares.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {pearl,rose,gold,lock,sides} from './shapes.js';
@@ -8,17 +11,41 @@ import {blossom,leaf} from '../field/details.js';
 
 export function antlerOrnament(m,key,d,t){
   if(key==='ginger_grove_stag'){
-    leaf(m,.169*d,.27,-.03,d*1.371,.182,0x699e24,.741);
-    blossom(m,.166*d,.266,-.009,.098,0xf34945);
+    undyed(m,()=>{
+      m.curve([[.141*d,.221,-.034,.021,0x5e381d],[.231*d,.203,.041,.018,0x684429],
+        [.32*d,.179,.051,.012,0x4a7919],[.417*d,.16,.069,.002,0x94aa2f]],6);
+      for(let j=0;j<3;j++){
+        const x=(.174+.059*j)*d,y=.209-.014*j,z=.019+.011*j;
+        vaneTip(m,[x,y,z],[x+.139*d,y+.089-.073*j,z-.026],[x+d*(.24-.032*j),y+.206-.181*j,z-.169],
+          [d*(.047-.042*j),-.055,.018],j%2?0x456923:0x77a333,0x95bc2c);
+      }
+      blossom(m,.205*d,.207,.086,.126,0xef4137);
+      blossom(m,.334*d,.171,.089,.073,0xff9155);
+    });
   }else if(key==='celestial_qilin'){
     m.curve([[d*.143,.037,.162,.027,pearl],[d*.193,-.062,.275,.019],
       [d*.288,-.073,.35,.014],[d*.355,.042,.341,.009],[d*.305,.061,.29,.004]],7);
   }else if(key==='aurora_hart'){
-    for(let j=0;j<2;j++){
-      const x=(.337+.056*j)*d,y=.244-.048*j;
-      m.curve([[.196*d,.328,.036,.039,j?0xcf75e4:0x6bdda7],[x,y,.009,.047],
-        [x+.095*d,y-.072,.014,.021,j?0x5aa6eb:pearl],[x+.053*d,.066+.055*Math.sin(t*4),-.079,.004]],8);
-    }
+    surface(m,finish.cloth,()=>undyed(m,()=>{
+      for(let j=0;j<2;j++){
+        const folds=[];
+        for(let i=0;i<=14;i++){
+          const u=i/14,v=Math.sin(Math.PI*u),curl=4.924*u+j*.614;
+          const drift=Math.sin(3.37*t+d*.683-4*u)*u;
+          const x=d*(.235+.334*u+.146*Math.sin(curl)+.091*drift);
+          const y=.348-u*(.553-.193*j)+.088*Math.sin(curl+.346)+.036*drift;
+          const z=.012-.493*u+.102*Math.sin(5.437*u+j*1.9)+.131*drift;
+          const half=.009+.056*Math.pow(v,.63),a=u*4.03+j*.726;
+          const dx=d*half*Math.sin(a),dy=half*Math.cos(a),dz=.036*Math.sin(a+.418);
+          folds.push([[x-dx,y-dy,z-dz],[x+dx,y+dy,z+dz]]);
+        }
+        vane(m,folds,j?0x9d55cd:0x47c9c2,j?0xffbdf6:0xc6fefa,
+          {camber:.013,vein:j?0xe6a2ff:0x6bddec,band:.113});
+      }
+      m.curve([[.177*d,.312,.039,.021,0x47c2cc],[.251*d,.376,.059,.031,0x9894e6],
+        [.328*d,.427,.084,.019,0xbe90f6],[.376*d,.451,.079,.014,0xf6a3ff]],6);
+      bead(m,.286*d,.388,.087,.053,0xfbb7e3);
+    }));
   }
   if(key==='rainforest_brocket')m.curve([[d*.112,.133,0,.048,0x7e472f],[d*.116,.23,-.046,.032],
     [d*.098,.335,-.162,.004]],7);

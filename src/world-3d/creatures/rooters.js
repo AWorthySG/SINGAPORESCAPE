@@ -2,7 +2,7 @@ import {carriageFor,mantle,jaw} from '../forms/sounder.js';
 import {vane,vaneTip} from './vanes.js';
 import {guardHair} from '../forms/coat.js';
 import { boar } from '../../preview-3d/actors.js';
-import { sides, shade, gold } from './shapes.js';
+import { sides, shade, gold,lock } from './shapes.js';
 import {rosette as patch,marking} from './contour.js';
 import { chitin } from './insects.js';
 import { leaf, rosette } from '../field/details.js';
@@ -119,6 +119,15 @@ export function hog(m,p) {
         const x=(.07+.063*i)*d;
         vaneTip(m,[x*.319,.211,-.168],[x,.465,-.161],
           [x*1.736,.653-.069*i,-.084],[d*.087,.017,.027],i%2?0xfaa439:0xffe472,0xb95426);
+      }
+    }
+    if(key==='sweetroot_hog')for(let j=0;j<6;j++){
+      const z=.167-.097*j,w=1-.101*j,a=.38+.173*Math.sin(j*1.31);
+      const [x,y,b]=skin(z,.059);
+      lock(m,x,y-.049,b,.047*Math.sin(j),.204*w,-.232*w,.071*w,0x734330,0xf0a65c);
+      for(const d of sides){
+        const [u,v,k]=skin(z,d*a);
+        lock(m,u,v-.017,k,.071*d,.16*w,-.211*w,.053*w,0x9a5831,0xe4ae6d);
       }
     }
     if(coco||goldie||key==='verge_boar')for(let j=-2;j<=2;j++){

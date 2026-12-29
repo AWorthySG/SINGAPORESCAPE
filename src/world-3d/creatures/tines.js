@@ -1,3 +1,5 @@
+import {surface,finish} from '../../preview-3d/surfaces.js';
+import {undyed} from '../paint/palette.js';
 import {shade,pearl,gold} from './shapes.js';
 import {bead} from '../../preview-3d/models/figure.js';
 
@@ -49,7 +51,14 @@ export function tines(m,d,form,bone,base,tip){
     const [x,y,z]=pts.at(-1);
     if(jelly)bead(m,x,y,z,.029,0xf586a4);
     if(id==='aurora_hart')bead(m,x,y,z,.016,0xf99dd9);
-    if(!m.coarse&&crystal)m.sweep(pts.map(([x,y,z,r],i)=>[x,y,z+r*.85,i?.003:.001,pearl]),4,true);
+    if(crystal)surface(m,finish.crystal,()=>undyed(m,()=>{
+      const a=pts.at(-3),b=pts.at(-2),u=x-b[0],v=y-b[1],w=z-b[2];
+      const radius=.038+Math.abs(u)*.083;
+      m.sweep([[...a.slice(0,3),.012,0x476193],
+        [...b.slice(0,3),radius,0x688ac7],[x,y,z,radius*.733,0xaaedff],
+        [x+u*.468,y+.042+v*.722,z+w*.821,.001,pearl]],5,false);
+      if(!m.coarse)m.sweep(pts.map(([x,y,z,r],i)=>[x,y,z+r*.85,i?.003:.001,pearl]),4,true);
+    }));
   }
   return true;
 }
