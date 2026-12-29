@@ -6,46 +6,57 @@ import {plate,marking} from './contour.js';
 
 // The wrists lead the downbeat. Each finger has a distinct span and the
 // trailing edge curls back during recovery, keeping light under the folds.
-export function drakeFlight(m,p,c,k){
-  const {key,t,hit}=p;
-  const {fan=1,reach=1,rays=3}=p.form||{};
-  const beat=Math.sin(t*6.2),sweep=Math.sin(t*6.2-.81);
+export function drakeFlight(m,p,c,k,plan){
+  const {key,hit}=p;
+  const {fan=1}=p.form||{};
+  const beat=Math.sin(plan.beat),sweep=Math.sin(plan.beat-.81);
   const storm=key==='storm_drake',squall=key==='squall_drake',frost=key==='moonwake_drake';
   const comet=key==='comet_mane_drake',rift=key==='rift_wyvern',kiln=key==='kiln_dragonet';
-  const r=(comet?.73:kiln?.372:storm?.913:rift?.59:squall?.829:.624)*(.64+.36*fan);
+  const r=(comet?.73:kiln?.372:storm?.913:rift?.59:squall?.829:.624)*(.904+.096*fan)*plan.length;
   const light=storm?0xa9faff:squall?0xffdf7f:rift?0xffaadf:frost?0x85faff:pearl;
   const sail=storm?0x2045b8:squall?0x4597bb:rift?0xbd61cc:kiln?0xffa238:frost?0x63ab97:shade(c,1.169);
   const bone=shade(c,.632);
-  for(const d of sides)m.group(d*.113,.441,.049,d*(.096+.212*hit),()=>{
-    const wrist=[r*.491*d,r*(comet?.219:.413),-.048];
-    const tip=[r*1.123*d,r*((rift?.287:storm?.372:.499)+.107*sweep),-.118-.149*hit];
+  const roll=plan.fold+(kiln?.269:comet||squall?.563:.292)*beat+.186*hit;
+  const ceiling=plan.forest?.519-.397*plan.h+.049*plan.turn:comet?.643:.73;
+  const bank=ceiling*Math.tanh(Math.max(-.153,roll)/ceiling);
+  for(const d of sides)m.group(d*.133,.461,.049,d*(.096+.212*hit+.153*bank),()=>{
+    const wrist=[r*.491*d,r*(comet?.219:plan.camber+.069),-.048];
+    const tip=[r*1.123*d,r*(.963*plan.camber+.137*sweep),-.118-.149*hit];
     if(comet){
-      for(let layer=0;layer<3;layer++){
-        const n=(layer===0?7:layer===1?5:4)+(rays>4?2:0);
-        for(let j=0;j<n;j++){
-          const u=j/(n-1);
-          const x=r*(.29+.523*u)*d,y=r*(.112+.226*u),z=.031*layer;
-          const l=(.294-layer*.073)*(.87+.216*u)*reach;
-          const base=[x*.472,y*.434,z-.03];
-          const bend=[x,y-.039,z-.121];
-          const end=[x+l*(.23+.804*u)*d,y+l*(-.694+1.646*u)+.058*sweep,z-l];
-          const color=layer===2?0xce355e:layer===1?0xff9f69:0xffdbb2;
-          vaneTip(m,base,bend,end,[.053*d,-.086,.016],color,
-            layer?0x9b2340:j%2?0xfd876e:0xffb777,[d*.291,.632,.717]);
+      // The primaries spread out from the wrist. A shorter row lies on
+      // each face of the wing, so cream tips are visible in both views.
+      for(let j=0;j<9;j++){
+        const u=j/8,t=.051+u*.692,turn=1.609*u-.882;
+        const x=r*t*d,y=r*(.091+.181*u),v=.526-.056*Math.cos(u*Math.PI);
+        const origin=[x*.726,y*.732,-.032];
+        const mid=[x+.226*d*Math.cos(turn),y+.228*Math.sin(turn),-.141+.042*sweep];
+        const tip=[x+v*d*Math.cos(turn),y+v*Math.sin(turn)+.037*sweep,-.282+.064*u];
+        const wing=vaneTip(m,origin,mid,tip,[-.133*d*Math.sin(turn),.129*Math.cos(turn),-.039],
+          j%2?0xffc69c:0xffeed5,0xf38c65);
+        if(!m.coarse)m.sweep([[...wing(.071,.477,.004),.011,0xff9161],[...wing(.477,.5,.004),.008,gold],
+          [...wing(.856,.497,.004),.002,pearl]],4,true);
+        for(const face of sides){
+          if(m.coarse===2&&face<0)continue;
+          const w=.091*face;
+          vaneTip(m,[origin[0]*.751,origin[1],origin[2]+w*.3],
+            [x+.143*d*Math.cos(turn),y+.131*Math.sin(turn),-.093+w],
+            [mid[0]+d*.101,mid[1]+.063*Math.sin(turn),mid[2]+w*.725],
+            [-.088*d*Math.sin(turn),.097*Math.cos(turn),-.016],
+            j%2?0xf16a78:0xdb4472,0x9f2b55);
         }
       }
-      m.curve([[0,0,0,.069,c],[...wrist,.056,c],[r*.72*d,r*.336,.02,.053,0xda355e],
-        [r*.96*d,r*.312+.053*sweep,.003,.004,k]],8);
+      m.curve([[0,0,0,.062,c],[...wrist,.061,c],[r*.72*d,r*.313,.012,.044,0xda355e],
+        [r*.926*d,r*.344+.054*sweep,-.081,.004,k]],8);
       return;
     }
-    const count=rift?5:kiln?3:4;
+    const count=plan.n;
     const root=[-.016*d,-.067,-.297];
     const ribs=[root];
     for(let j=1;j<count;j++){
       const u=j/count,angle=u*1.504;
       const span=Math.sin(angle);
-      const y=-.181+.415*u*u+.071*sweep;
-      const z=-.179-.321*Math.cos(angle);
+      const y=-.231+plan.camber*u*u+.114*sweep-.062*(j%2);
+      const z=-.179-(plan.field?.456:.313)*Math.cos(angle);
       ribs.push([d*r*(.062+.961*span),r*(y+(storm&&j%2?.133:0)),z-(squall?.087:.02)]);
     }
     ribs.push(tip);
@@ -56,6 +67,11 @@ export function drakeFlight(m,p,c,k){
         const edge=a.map((x,i)=>(x+b[i])*.5+(i===1?.043:i===2?.049:0));
         m.tri(wrist,a,edge,sail);m.tri(wrist,edge,b,shade(sail,.818));
         m.rod(...wrist,...a,.012,bone,5);
+      }
+      if(squall||frost){
+        const x=a[0]+d*(squall?.131:.116),y=a[1]-(squall?.226:.086);
+        vaneTip(m,wrist,a,[x,y,a[2]-.151],[.043*d,.052,-.021],
+          squall?0x194d83:0x77d4c2,squall?0xf6ce69:0xb2ebff);
       }
       if(j&&(storm||squall||rift||frost)){
         const at=(u,v,y)=>a.map((x,i)=>wrist[i]+((x-wrist[i])*(1-u)+(b[i]-wrist[i])*u)*v+(i===1?y:i===2?.023:0));
@@ -73,14 +89,14 @@ export function drakeFlight(m,p,c,k){
       }
     }
     m.tri([0,0,0],wrist,root,shade(sail,.718));
-    const edge=[r*.793*d,r*.463,.001];
+    const edge=[r*.793*d,r*(plan.camber+.078*sweep),-.053];
     vane(m,[[wrist,wrist],[wrist.map((x,i)=>(x+tip[i])*.5),edge],[tip,tip]],
       shade(sail,.821),bone,{axis:[0,1,0],camber:.004});
     m.curve([[0,0,0,.042,bone],[r*.221*d,r*.138,.019,.027,c],
       [...wrist,.038,bone],[...edge,.021,c],[...tip,.001,k]],7);
     m.curve([[...wrist,.019,bone],[wrist[0]+.033*d,wrist[1]+.065,wrist[2]+.016,.016,k],
       [wrist[0]-.042*d,wrist[1]+.089,wrist[2]+.057,.001,pearl]],6);
-  },1,.127*beat,d*(.317+(kiln?.293:.568)*beat+.331*hit));
+  },1,.164*beat,d*bank);
 }
 
 export function mantleScales(m,p,skin,c,k){

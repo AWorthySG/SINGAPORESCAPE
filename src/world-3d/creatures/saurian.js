@@ -29,7 +29,16 @@ const profiles={
   turtle:[.199,.087,.138,.114,.043,0x328991],
   gecko:[.228,.065,.153,.115,.048,0xc5782a],
   skink:[.285,.049,.128,.089,.03,0xb55927],
-  drake:[.319,.085,.169,.141,.037,0xff982c]
+  drake:[.319,.085,.169,.141,.037,0xff982c],
+  drakePup:[.241,.074,.183,.154,.049,0xd47d21],
+  drakeBriar:[.331,.069,.163,.138,.033,0xfac540],
+  drakeOak:[.275,.108,.186,.14,.039,0xc54a1f],
+  drakeSky:[.303,.052,.138,.124,.044,0x66ccff],
+  drakeLance:[.366,.066,.157,.116,.031,0xff9a3e],
+  drakeThunder:[.312,.094,.178,.149,.034,0x40bfe7],
+  drakeRift:[.271,.058,.147,.139,.043,0xf270e5],
+  drakeCoal:[.248,.098,.173,.145,.044,0xec5232],
+  drakePearl:[.228,.073,.166,.143,.049,0xdd437b]
 };
 
 export function skull(m,kind,c,k,belly){
@@ -90,7 +99,7 @@ export function skull(m,kind,c,k,belly){
 
 export function lowerJaw(m,kind,c,belly,open,{broken=false,fork=0}={}){
   const [z,w,flare]=profiles[kind];
-  const croc=kind==='crocodile'||kind==='gavial'||kind==='jailer',drake=kind==='drake',turtle=kind==='turtle';
+  const croc=kind==='crocodile'||kind==='gavial'||kind==='jailer',drake=kind.startsWith('drake'),turtle=kind==='turtle';
   const angular=kind==='whip',deep=croc?.057:.079;
   const bite=.029+(turtle?.347:croc?.428:.616)*open;
   const tip=angular?.043:0;
