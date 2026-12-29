@@ -13,7 +13,7 @@ export function veil(m,p,s,chip){
   const n=s.shroud?11:s.hungry?7:9;
   const rim=s.shroud?0xffd5ec:s.hungry?0xd5f691:0x9acfff;
   const taper=s.hungry?.133:s.sailor?.172:.326;
-  const height=s.shroud?.427:s.hungry?.273:.323;
+  const height=s.shroud?(p.form?.lair?.562:.427):s.hungry?.273:.323;
   // Cloth hung from the brow drifts laterally as the body rushes
   // forward. Rolls around the hem are continuations of those folds.
   const form=(t,u)=>{

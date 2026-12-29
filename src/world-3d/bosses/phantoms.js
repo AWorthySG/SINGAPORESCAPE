@@ -1,3 +1,4 @@
+import {lairAspect,hunger} from './apparitions.js';
 import {relics} from './oldTales.js';
 import {sheet as fabric,piping} from '../../preview-3d/modelling.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
@@ -175,7 +176,7 @@ function visage(m,p,s,chip){
   }
   if(open)grin(m,0,.157,z+.015,.069,.757);
   else if(s.demon||s.toy)grin(m,0,.146,z+.031,.086,.351,true);
-  else if(s.hungry)frown(m,0,.16,z+.013,.043);
+  else if(s.hungry&&!p.form?.lair)frown(m,0,.16,z+.013,.043);
 }
 // Three flexed fingers and an opposing thumb. Carry the whole palm in
 // the wrist frame, so a broken claw cannot leave a second fist behind.
@@ -210,7 +211,7 @@ export function phantom(m,p) {
   const s={shroud:key==='hantu_tinggi',demon:key==='demon_lord',hungry:key==='hungry_ghost_king',
     sailor:key==='changi_phantom',shade:key==='shadow_sovereign',toy:key==='toyol_kingpin',earth:key==='jembalang_lord'};
   const float=s.shroud||s.sailor||s.hungry;
-  const h=float?(s.shroud?.549:s.hungry?.456:.51)+.047*beat:.381+.042*Math.abs(step)+.012*beat;
+  const h=float?(s.shroud?(p.form?.lair?.659:.549):s.hungry?.456:.51)+.047*beat:.381+.042*Math.abs(step)+.012*beat;
   if(!float)for(const d of sides){
     const y=.086+.085*Math.max(d*step,0),z=.126+.083*d*step;
     if(s.shade||s.demon)surface(m,finish.skin,()=>impFoot(m,p,s,d,y,z));
@@ -233,13 +234,15 @@ export function phantom(m,p) {
           sculpture(m,key+'/velvet',q=>royalMantle(q,s))),1,lift,.049*step);
       }
     });
-    relics(m,p);
+    if(p.form?.lair)lairAspect(m,p,s);
+    if(!s.demon)relics(m,p);
     if(!p.arm&&s.toy)for(let i=0;i<8;i++) {
       const a=i*tau/8;
       m.frustum(.267*Math.sin(a),-.358,.312*Math.cos(a),.048,.048,.023,gold,9);
     }
     const expression=chip=>m.group(0,s.shroud||s.toy||s.earth?0:s.sailor?.011:s.hungry?.023:.044,s.shroud?.044:s.earth?.077:s.hungry?.044:.038,0,()=>
       sculpture(m,key+'/face/'+c+'/'+chip,q=>visage(q,p,s,chip)));
+    if(s.hungry&&p.form?.lair)hunger(m,p,p.spent);
     if(s.hungry||s.shroud)joint(m,p,2,0,.192,.172,.091,expression);
     else{
       expression(false);
@@ -262,9 +265,9 @@ export function phantom(m,p) {
     }
     if(s.shade)gem(m,0,.041,.32,.079,gold);
     for(const d of sides){
-      const reach=d<0?drive:drive*.786,wide=s.shroud?.352:s.shade?.313:s.demon?.363:.341;
+      const reach=d<0?drive:drive*.786,wide=s.shroud?(p.form?.lair?.481:.352):s.shade?.313:s.demon?.363:.341;
       const x=d*(wide-.127*reach+.056*prep);
-      const y=(s.shade||s.demon?-.132:.003)+.097*prep+.05*reach+.029*d*beat;
+      const y=(s.shade||s.demon?-.132:s.shroud&&p.form?.lair?-.231:.003)+.097*prep+.05*reach+.029*d*beat;
       const z=(s.shade||s.demon?.219:s.earth?.225:.123)+(s.shroud?.48:.36)*reach;
       const hand=chip=>{
         const arm=()=>m.curve([[.216*d,.067,0,.081,c],[x,.011,.016,.085,s.sailor?navy:c],

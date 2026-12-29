@@ -22,18 +22,6 @@ export function relics(m,p){
   const {c,k,key,beat}=p;
   for(const d of sides){
     switch(key){
-      case 'demon_lord':{
-        const spine=[.146*d,.181,-.066];
-        for(let j=0;j<4;j++){
-          const x=d*(.548-.056*j);
-          const h=.283-.146*j+.074*beat;
-          vaneTip(m,spine,[d*.351,.149-.049*j,-.197],[x,h,-.266],
-            [.032*d,.107,.019],0x772041,0x451f36);
-          m.curve([[...spine,.023,brass],[d*.321,.169-.046*j,-.182,.029,k],
-            [x*.943,h+.041,-.243,.016,c],[x,h,-.256,.002,cream]],6);
-        }
-        break;
-      }
       case 'shadow_sovereign':
         for(let j=0;j<3;j++)streamer(m,p,[[d*.142,.128,-.016,.044],[d*.296,.083-.024*j,-.116,.066],
           [d*.363,.212-.096*j,-.21,.061],[d*.437,.239-.111*j,-.207,.039],
