@@ -48,6 +48,16 @@ export function flipper(m,d,c,edge,shark) {
       .097-(shark?.149:.11)*v-.146*v*v-u*chord];
   },1,.067,c,edge,shark);
 }
+// Sea cows steer with broad paddles. Give the leading edge a soft
+// knuckle and narrow the blade behind it, with a rounded trailing tip.
+export function paddle(m,d,c,edge){
+  m.lathe([[-.341,0,0,edge,-.139,0,d*.044],
+    [-.322,.021,.062,edge,-.121,0,d*.051],[-.285,.035,.092,c,-.098,0,d*.057],
+    [-.224,.047,.117,c,-.067,0,d*.059],[-.157,.065,.125,shade(c,1.093),-.035,0,d*.041],
+    [-.071,.078,.121,c,-.012,0,d*.014],[.011,.062,.093,c],[.069,.014,.029,c],[.076,0,0,c]],14,true,true);
+  if(!m.coarse)m.curve([[d*.048,-.051,.086,.002,c],[d*.081,-.134,.064,.009,shade(c,1.259)],
+    [d*.091,-.215,.027,.006,shade(c,1.216)],[d*.072,-.286,-.029,.001,c]],6);
+}
 export function tailFin(m,d,h,c,edge,shark) {
   foil(m,(u,v)=>{
     const lead=shark?.073-(d>0?.318:.203)*v+.026*Math.sin(Math.PI*v):

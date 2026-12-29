@@ -44,7 +44,8 @@ test('animated monsters carry the same coat tags into their retained and dynamic
   const samples = [
     ['tiger_cub', finish.fur], ['spotted_wood_owl', finish.feather],
     ['storm_drake', finish.scale], ['kiln_dragonet', finish.scale],
-    ['night_safari_tiger', finish.fur], ['swamp_slime', gel], ['reef_shark', finish.wet], ['giant_crab', finish.horn], ['flying_fox', finish.fur],
+    ['night_safari_tiger', finish.fur], ['swamp_slime', gel], ['reef_shark', finish.wet],
+    ['dugong', finish.wet], ['coral_leviathan', finish.wet], ['giant_crab', finish.horn], ['flying_fox', finish.fur],
   ];
   const m = new Mesh();
   for (const [npcId, kind] of samples) {

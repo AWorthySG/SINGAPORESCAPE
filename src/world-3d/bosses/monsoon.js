@@ -1,5 +1,5 @@
 import {lobe} from './silkwork.js';
-import {vane} from '../creatures/vanes.js';
+import {vane,vaneTip} from '../creatures/vanes.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
 import {ruff} from '../creatures/detail.js';
@@ -117,16 +117,22 @@ export function visors(m,p,shark){
         m.ellipsoid(0,-.011,.023,.047,.036,.027,gold,10,6);
         gaze(m,0,.002,.031,.034,.88,ink,.01);
       });
-    }else gaze(m,d*.16,.089,.107,.046,1.04,ink,.571);
+    }else gaze(m,d*.161,.095,.118,.047,1.299,0x9e6435,.578,.837);
     if(shark){
       m.group(d*.143,.159,.091,d*.29,()=>{
         m.block(0,0,0,.188,.064,.107,steel,.016);
         m.block(0,.027,0,.159,.074,.117,c,.016);
       },1,0,d*.368);
     }else {
-      m.curve([[d*.081,.149,.002,.028,0x3f772e],[.201*d,.133,-.043,.051,0x9bb537],
-        [.307*d,.067,-.139,.03,0x5a8325],[.334*d,.027,-.232,.002,0x669727]],7);
-      m.ellipsoid(.126*d,-.011,.142,.11,.093,.124,c,12,7);
+      m.curve([[d*.028,.189,.041,.017,mossy],[.127*d,.188,.016,.03,0x7d942e],
+        [.218*d,.171,-.077,.028,0x426326],[.287*d,.115,-.158,.019,0x669727]],7);
+      for(let i=0;i<5;i++){
+        const a=i*.294;
+        const x=d*.261*Math.sin(a),z=.042-.156*(1-Math.cos(a));
+        vaneTip(m,[x,.196-.034*i/4,z],[x+.046*d,.231-.011*i,z+.021],
+          [x+.083*d,.272-.019*i,z-.029],[d*.034,-.023,.01],i%2?0x9dba39:0x76a831,0x43571d);
+      }
+      m.ellipsoid(.126*d,-.017,.126,.098,.085,.103,c,12,7);
       m.curve([[.05*d,.177,.019,.013,mossy],[.093*d,.227,-.016,.036,0x94ad26],
         [.161*d,.273,-.08,.002,0x6e9d29]],7);
     }

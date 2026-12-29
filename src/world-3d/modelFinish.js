@@ -68,8 +68,8 @@ layer(f.scale,`
   abyssal_oarfish anchorback ancient_naga archerfish arowana_emperor banded_krait biawak_besar
   blacktea_terrapin breakwater_terrapin buaya_putih casuarina_coil censer_wyrm changeable_lizard
   chimney_wyrm cinnabar_kiln cinnamon_kukri cloud_koi cloudscale_viper cloudstep_tortoise
-  comet_mane_drake coral_bannerfish coral_leviathan crown_of_currents dragon_kiln_wyrm
-  dragon_of_first_light drumroot_pangolin dugong eclipse_hydra ember_thread eternal_wyrm
+  comet_mane_drake coral_bannerfish crown_of_currents dragon_kiln_wyrm
+  dragon_of_first_light drumroot_pangolin eclipse_hydra ember_thread eternal_wyrm
   fern_sail_lizard forest_drake glass_tide glasshouse_basilisk harbour_scat hawksbill_turtle
   id_reef_puffer id_siak_whiskers id_songket_weaver id_swamp_gavial id_welder_gecko inkpool_dragon
   jade_dragon kiln_dragonet king_cobra komodo_dragon krait_matriarch kusu_tortoise
@@ -95,7 +95,7 @@ layer(f.stone,`
   sandcastle_golem slag_titan stone_golem summit_cairn ubin_stone_frog
 `);
 layer(f.wet,`
-  bullfrog cauldron_toad drainpipe_croaker dusky_reef_squid estuarine_stingray
+  bullfrog cauldron_toad coral_leviathan drainpipe_croaker dugong dusky_reef_squid estuarine_stingray
   hantu_air hantu_laut hungry_typhoon id_reef_dugong id_sekupang_ray id_spark_slug
   ink_emperor jade_bellkeeper kranji_bullfrog_emperor
   lemon_tree_frog longfin_reef_squid malayan_flying_frog

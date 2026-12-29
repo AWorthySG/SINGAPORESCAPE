@@ -90,7 +90,7 @@ export function tailLobes(m,p,s){
 export function sideFin(m,p,s,d,wear){
   const {c,beat,drive,prep}=p;
   const long=s.sword||s.shark||s.whale;
-  const l=s.whale?.358:long?.312:.226;
+  const l=long?.312:.226;
   const pitch=.119+beat*.348+drive*.481-.432*prep;
   m.group(d*s.r*.796,-.056,.106,-d*((s.shark?.467:.663)+.148*p.beat),()=>{
     if(s.shark){
@@ -99,7 +99,17 @@ export function sideFin(m,p,s,d,wear){
         [-.306,.027,.077,c,-.105],[-.223,.042,.083,c,-.064],[-.151,.057,.109,c,-.031],
         [-.048,.064,.144,shade(c,1.143),-.01],[.048,.044,.089,c],[.094,0,0,c]],13,true,true);
       if(d>0&&wear)wear(m);
-    }else if(s.whale||s.lamp){
+    }else if(s.whale){
+      // Round the leading edge and carry the thinner trailing edge
+      // away from the cheek as the flipper sweeps down and back.
+      const rim=shade(c,1.236);
+      m.lathe([[-.371,0,0,c,-.167,0,.028*d],[-.359,.019,.044,shade(c,.876),-.159,0,.034*d],
+        [-.332,.038,.086,c,-.129,0,.042*d],[-.267,.051,.128,c,-.092,0,.048*d],
+        [-.193,.073,.158,c,-.058,0,.038*d],[-.121,.092,.153,rim,-.013,0,.019*d],
+        [-.054,.101,.136,rim,.017],[.018,.081,.102,c,.023],[.073,.032,.041,c],[.078,0,0,c]],16,true,true);
+      if(!m.coarse)m.curve([[.082*d,-.057,.099,.002,ice],[.097*d,-.134,.073,.011,ice],
+        [.091*d,-.211,.034,.007,rim],[.079*d,-.292,-.058,.002,c]],6);
+    }else if(s.lamp){
       m.lathe([[-l,0,0,c,-l*.37],[-l*.897,.054,.072,shade(c,1.032),-l*.34],
         [-l*.469,.073,.143,c,-l*.19],[0,.066,.111,c],[.051,0,0,c]],10,true);
       if(!m.coarse)m.curve([[0,-.061,.101,.009,shade(c,1.285)],[0,-.147,.076,.012,shade(c,1.485)],[0,-l,-l*.361,.001,c]],5);
@@ -112,7 +122,7 @@ export function sideFin(m,p,s,d,wear){
       }
       fin(m,rows,s.lair?0xe53f26:s.sword?0x2152cd:s.green?0x23825d:c,s.blue?ice:gold,.009,s.lair?0xff7634:s.sword?0x6582f4:s.green?gold:p.accent);
     }
-  },1,pitch,d*(s.shark?.761:long?.436:.517));
+  },1,pitch,d*(s.shark?.761:s.whale?.578+.209*beat+.285*prep-.225*drive:long?.436:.517));
 }
 export function fangs(m,p,r,chip,hue=cream,fang=false,shark=false){
   const y=r*(.563+.273*p.prep+.512*p.drive),n=fang?4:3;

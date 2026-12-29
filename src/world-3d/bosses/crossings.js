@@ -1,5 +1,6 @@
 import {contour,marking} from '../creatures/contour.js';
 import {vaneTip,vane} from '../creatures/vanes.js';
+import {paddle,tailFin} from '../creatures/foils.js';
 import {haunch,ruff} from '../creatures/detail.js';
 import {gaze,blush,ink,tuft,pad,sculpture} from './finish.js';
 import {mantle,punch,snarl,wings,plumes,visors,magnet,bolt,crest,fringe,petal} from './monsoon.js';
@@ -138,10 +139,10 @@ function sound(m,p) {
         [.012,.321,-.271,.278],[.144,.306,-.258,.258],[.238,.289,-.201,.239],
         [.349,.253,-.161,shark?.117:.211],[.43,.172,-.092,shark?.076:.144],
         [.501,.083,-.044,.079],[.523,0,.038,.038]],c,{n:20,belly:k,bib:-.312});
-      for(const d of sides)for(let i=0;i<(shark?5:3);i++){
+      if(shark)for(const d of sides)for(let i=0;i<5;i++){
         const z=.279-.046*i;
         marking(m,skin,[[z,d*.84,.003],[z-.029,d*1.242,.013],
-          [z-.034,d*1.63,.01],[z,d*2.006,.003]],shark?dark:0x718898);
+          [z-.034,d*1.63,.01],[z,d*2.006,.003]],dark);
       }
       if(shark) {
         if(!b)for(const d of sides)for(let i=0;i<3;i++){
@@ -173,8 +174,18 @@ function sound(m,p) {
             leaf(m,.119*d,.231,z,d*(1.039+.169*j),.293,0x246339,.351,.331);
             leaf(m,.109*d,.248,z,d*(1.923-.251*j),.242,0x669836,.438,.274);
           }
-          m.curve([[.129*d,.204,.218,.019,0x396728],[.211*d,.019,.351,.033,0x4d8036],
-            [.231*d,-.227,.261,.022,moss],[.202*d,-.33,.142,.014,0x91b531],[.257*d,-.386,.193,.001,0x79a552]],7);
+          // A garland of sea grapes curves below the muzzle. The ends
+          // stream back during the charge instead of crossing the eyes.
+          m.curve([[.087*d,.257,.193,.019,0x396728],[.246*d,.107,.283,.025,0x4d8036],
+            [.251*d,-.131,.263,.021,moss],[.144*d,-.241,.221,.017,0x91b531],
+            [0,-.276,.195,.011,0x516826]],7);
+          for(let j=0;j<6;j++){
+            const a=.224+j*.269,x=.26*d*Math.cos(a),y=-.264*Math.sin(a),z=.293-.082*Math.sin(a);
+            const w=.137+.041*Math.sin(j*2.633);
+            vaneTip(m,[x,y,z],[x*1.113,y-.591*w,z+.039],[x*1.182+.019*beat,y-w,z-.023-.092*drive],
+              [.049,.016*d,-.005],j%2?0x80a429:0x456a2f,0x274219);
+            bead(m,x,y,z+.021,.022+(j%3)*.006,j%2?0xc1be39:0x91af34);
+          }
         }
         if(!b)for(const d of sides)for(let i=0;i<4;i++){
           const z=-.262+.139*i;
@@ -193,11 +204,16 @@ function sound(m,p) {
       }
     });
     for(const d of sides) {
+      if(!shark){
+        m.group(.25*d,-.069,.126,-d*.443,
+          ()=>paddle(m,d,c,0x596579),1.347,.379+.186*beat+.25*drive,d*(.813-.34*drive+.198*prep+.146*beat));
+        continue;
+      }
       m.group(.249*d,-.071,.107,-.686*d,()=>{
-        const far=shark?.497:.396;
+        const far=.497;
         vane(m,[[[0,.018,-.153],[0,.003,.081]],[[.149*d,-.011,-.133],[.139*d,.017,.083]],
-          [[.281*d,-.045,-.149],[.283*d,.013,.067]],[[d*(far-.056),-.079,-.143],[d*(far-.061),-.023,shark?-.064:.014]],
-          [[d*far,-.081,-.132],[d*far,-.074,-.119]]],c,shark?slate:k,{camber:.048,axis:[0,1,0]});
+          [[.281*d,-.045,-.149],[.283*d,.013,.067]],[[d*(far-.056),-.079,-.143],[d*(far-.061),-.023,-.064]],
+          [[d*far,-.081,-.132],[d*far,-.074,-.119]]],c,slate,{camber:.048,axis:[0,1,0]});
       },1,.046,d*(-.26-.354*drive+.057*beat));
     }
     const tail=b=>{
@@ -208,9 +224,7 @@ function sound(m,p) {
           if(shark){
             vaneTip(m,[0,.034,-.214],[0,.133*d,-.329],[0,d*(d>0?.35:.257),-.514],
               [0,.026,.096],c,slate,[1,0,0]);
-          }else vane(m,[[[0,.037,-.344],[0,.044,-.151]],[[d*.112,.021,-.387],[d*.117,.039,-.161]],
-            [[d*.239,.023,-.394],[d*.21,.046,-.198]],[[d*.337,.063,-.428],[d*.338,.061,-.421]]],
-            c,k,{axis:[0,1,0],camber:.044});
+          }else m.group(0,.039,-.243,0,()=>tailFin(m,d,.347,c,0x64758b,false),1.093,0,1.571);
         }
       },1,shark?0:h);
     };
@@ -227,10 +241,12 @@ function sound(m,p) {
                 [d*.104,.027*j-.047,.118,.004,cream],[d*.159,.044*j-.107,.112,.001,cream]],5);
             });
           }
-          grin(m,0,-.117,.188,.088,.617);
+          m.ellipsoid(0,-.143-.024*drive,.174,.105,.079,.097,k,14,7);
+          m.ellipsoid(0,-.137-.023*drive,.207,.084,.057+.028*drive,.079,ink,12,6);
+          m.ellipsoid(0,-.164-.041*drive,.267,.051,.024,.022,0xdc6059,10,6);
           for(const d of sides) bead(m,.048*d,.011,.243,.018,slate);
           if(!b)for(let i=-1;i<=1;i++){
-            vaneTip(m,[0,-.114,.21],[i*.047,-.153,.281],[i*.112,-.195+.015*i,.311],
+            vaneTip(m,[.063,-.113,.243],[.078+i*.034,-.154,.266],[.111+i*.098,-.209+.036*i,.322],
               [.039,.007*i,-.006],i?moss:0x9cc451,0x296c45);
           }
         }else{
@@ -261,7 +277,7 @@ function sound(m,p) {
         },1,-.076,.072);
       });
     });
-  },1,-.079*prep+.137*drive);
+  },1,(shark?0:-.283+.139*drive)-.079*prep+.137*drive);
 }
 
 function oracle(m,p) {
