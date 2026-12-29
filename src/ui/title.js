@@ -23,6 +23,7 @@ import { depthTarget } from '../render/depthview.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { canDualWield, starterOffhand } from '../game/equipment.js';
 import { TILE } from '../config.js';
+import { harbourBehind } from '../gallery-3d/backdrop.js';
 import { cosySkylineSvg, dressTitle } from './cosytitle.js';
 import { gearMarkIcon } from './gearmarkui.js';
 import { equippedWeaponAppearance } from '../game/appearance.js';
@@ -325,6 +326,7 @@ export class HeroStage {
         a.actor.in3D=true;
         const {frame}=stagePose(a.actor,now,this.still,cls);
         if(view.stage(ctx,this.mode,a,frame,now,w,h)) {
+          if (this.mode === 'spot') harbourBehind(ctx);
           c.classList.add('model-stage');
           this.picture=view;
           this._drawn++;
@@ -340,6 +342,7 @@ export class HeroStage {
         a.actor.playback?.draw?.(ctx, now, 0, (a.targetX - a.x) / a.scale, a.actor.fx);
       }
     }
+    if (this.mode === 'spot') harbourBehind(ctx);
     // Still stages stop redrawing after a while: only once every hero is on it.
     if (all) this._drawn++;
   }

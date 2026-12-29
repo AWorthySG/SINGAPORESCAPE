@@ -1,5 +1,6 @@
 import { contactLight } from './contactLight.js';
 import { Software } from '../gallery-3d/software.js';
+import { harbourBehind } from '../gallery-3d/backdrop.js';
 import { Perspective } from './perspective.js';
 import { replay } from './awakening/studio.js';
 import { duration, beats, sequenceSkills, sequenceStep } from './awakening/timeline.js';
@@ -107,6 +108,7 @@ export function showcase() {
     const cam={width,height,eye:[0,.86+6*s,6*c],right:[1,0,0],up:[0,c,-s],forward:[0,-s,-c],
       focal:Math.min(width,height)*(job.ride?.ram?1.94:skill?2.13:2.55)};
     paint(cam,pre,body);
+    harbourBehind(screen);
   }
   function paint(cam,pre,body){
     if (!gl || gl.isContextLost()){

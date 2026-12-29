@@ -164,3 +164,32 @@ export function shade(g,w,h,subject,zoom){
   gradient.addColorStop(0,colour);gradient.addColorStop(1,'#162a4f00');
   g.fillStyle=gradient;g.fillRect(-1,-1,2,2);g.restore();
 }
+
+// The same just-visible waterfront behind the selected hero in both
+// pickers. Paint once at device resolution. The small cards stay plain.
+const portraitBanks = new WeakMap();
+export function harbourBehind(ctx) {
+  const canvas = ctx.canvas;
+  if (!canvas?.ownerDocument) return;
+  const { width, height } = canvas;
+  if (!width || !height) return;
+  let bank = portraitBanks.get(canvas);
+  if (!bank || bank.width !== width || bank.height !== height) {
+    bank = canvas.ownerDocument.createElement('canvas');
+    bank.width = width;
+    bank.height = height;
+    const sky = bank.getContext('2d');
+    if (!sky) return;
+    paintBack(sky, width, height, 'day');
+    // At 100 CSS pixels even the windows are close to the size of an eye.
+    // Soften the detail, leaving the model and its shadow at full contrast.
+    sky.fillStyle = 'rgba(245, 246, 222, .24)';
+    sky.fillRect(0, 0, width, height);
+    portraitBanks.set(canvas, bank);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.drawImage(bank, 0, 0);
+  ctx.restore();
+}
