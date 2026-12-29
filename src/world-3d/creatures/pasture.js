@@ -1,3 +1,4 @@
+import {hornProfile,poll,withers} from '../forms/hoofstock.js';
 import {proboscis,saddleMarkings} from './saddle.js';
 import {tines,cloudTail} from './tines.js';
 import {guardHair} from '../forms/coat.js';
@@ -23,6 +24,7 @@ function bell(m,h,z,wide){
 }
 
 function rack(m,d,antler,rare,bull,goat,qilin,form){
+  if(hornProfile(m,d,form))return;
   const bone=qilin?0xf6a431:rare?0x79e3e4:0x966035;
   const base=shade(bone,.694),tip=shade(bone,1.564);
   if(antler){
@@ -61,6 +63,7 @@ function rack(m,d,antler,rare,bull,goat,qilin,form){
 
 function head(m,p,c,tapir,cattle,goat,little,rare,bull){
   const {key,t}=p,antler=!little&&!goat&&!cattle&&!tapir;
+  const {stage,habitat}=p.form||{};
   const width=cattle?.186:tapir?.152:.136;
   const nose=cattle?.119:tapir?.079:.064,z=cattle?.315:tapir?.269:.291;
   const lip=cattle?bull?0x805f53:0xe7968c:tapir?c:0xffdfb0;
@@ -74,8 +77,9 @@ function head(m,p,c,tapir,cattle,goat,little,rare,bull){
     m.group(d*width*.817,.089,-.027,d*.51,()=>{
       const white=tapir?pearl:c;
       pinna(m,d,tapir?.047:.059,tapir?.083:.112,white,key==='malayan_tapir'?shade(c,1.456):tapir?mask:0xcf8874,tapir?.11:.733);
-    },tapir?(p.form?.habitat==='russet'?1.43:.63+(p.form?.fan??1)*.37):1,-.273,
-      -d*(tapir?(p.form?.stage==='elder'?.861:p.form?.stage==='ancient'?.279:.485):cattle?1.331:goat?1.721:1.067+.066*Math.sin(t*4+d)));
+    },tapir?(p.form?.habitat==='russet'?1.43:.63+(p.form?.fan??1)*.37):little&&habitat?1.346:stage==='elder'?1.191:1,-.273,
+      -d*(tapir?(p.form?.stage==='elder'?.861:p.form?.stage==='ancient'?.279:.485):cattle?1.331:goat?1.721:habitat?.611:stage==='ancient'?.741:1.067+.066*Math.sin(t*4+d)));
+    poll(m,p,d,c);
     antlerOrnament(m,key,d,t);
     earsAndHorns(m,p,d);
     if(antler||cattle||goat)surface(m,finish.horn,()=>rack(m,d,antler,rare,bull,goat,key==='celestial_qilin',p.form));
@@ -130,10 +134,13 @@ export function pasture(m,p) {
   const c=key==='ginger_mouse_deer'?0xb35b27:key==='aurora_hart'?0x378c91:tapir?0x403751:key==='rainforest_brocket'?0xce7437:key==='ginger_grove_stag'?0xbb692a:key==='peppercorn_fawn'?0x935732:key==='pine_shadow_hind'?0x987355:goat||key.includes('cow')?0xffedcf:key==='celestial_qilin'?0xffbd38:p.c;
   const sock=rare?gold:0x433040;
 
+  const {stage,habitat}=p.form||{};
+  const mature=stage==='ancient',old=stage==='elder';
+  const extra=mature?.054:old?-.042:stage==='young'?-.084:habitat?.021:0;
   const fawn=key==='peppercorn_fawn',mouseling=key==='ginger_mouse_deer';
   const calm=fawn&&!p.windup?Math.max(0,1-p.walk-Math.max(0,Math.sin(p.swing*Math.PI))):0;
   const h=(fawn?.424-.242*calm:key==='kancil'?.401:mouseling?.46:key==='thunder_tapir'?.458:
-    tapir?.392:bull?.471:cattle?.518:goat?.49:little?.462:.601)+.025*Math.abs(step);
+    tapir?.392:bull?.471:cattle?.518:goat?.49:little?.462:.601)+extra+.025*Math.abs(step);
   const rest=(1-(p.walk||0))*(1-hit)*(p.windup?.38:1);
   const leap=key==='rainforest_brocket'||key==='jelly_deer';
   const tall=key==='aurora_hart'||key==='celestial_qilin';
@@ -147,6 +154,7 @@ export function pasture(m,p) {
     [.071,r*.95,h-1.027*r,h+r*.955],[.179,r*.921,h-r*1.012,h+r*1.092],
     [.265,r*.797,h-r*.774,h+r],[.367,0,h,h]],c,{n:18,
     belly:tapir?hip:shade(c,1.293),back:hip,bib:tapir?-.92:-.541});
+  withers(m,p,skin,c);
   if(key==='malayan_tapir')saddleMarkings(m,p,skin,c);
   if(!tapir)guardHair(m,p,skin,c,pearl,{width:cattle?1.021:little?.561:.817});
   if(bull){
@@ -223,14 +231,15 @@ export function pasture(m,p) {
   const neck=p.form?.stock==='pine_shadow_hind'?.335:tapir?.116:bull?.157:cattle?.214:
     goat?.237:fawn?.228:mouseling?.176:key==='kancil'?.201:little?.248:.398;
   const dz=hit*.166,z=.405+dz+(key==='sambar_deer'?.092:goat?.063:tall?-.047:leap?.051:0)*rest;
-  const high=h+neck+(key==='sambar_deer'?-.093:goat?-.081:tall?.047:key==='glasshorn_stag'?-.024:0)*rest-(tapir?.08:little?.13:.209)*hit+(p.windup?.089:0);
+  const tilt=(old?.074:mature?-.089:0)+(habitat?-.059:0);
+  const high=h+neck-tilt*rest+(key==='sambar_deer'?-.093:goat?-.081:tall?.047:key==='glasshorn_stag'?-.024:0)*rest-(tapir?.08:little?.13:.209)*hit+(p.windup?.089:0);
   const wide=tapir||cattle?.144:little?.083:.102;
   m.curve([[0,h,.136,r*.691,c],[0,h+neck*.164,.201,r*.818,c],
     [0,(h+high)*.5,z*.714,wide*1.124,c],[0,high-.061,z-.076,wide,c],
     [0,high,z,wide*.887,c]],13);
   if(cattle||goat)bell(m,high-.139,z-.093,cattle);
   const glance=goat?.246:tall?.171:key==='sambar_deer'?.293:key==='ginger_grove_stag'?.14:cattle&&!bull?.076:0;
-  m.group(.014*step,high,z,.07*Math.sin(t*2.71)+glance*rest,()=>head(m,p,c,tapir,cattle,goat,little,rare,bull),
+  m.group(.014*step,high,z,.07*Math.sin(t*2.71)+(glance+(old?.154:habitat?-.207:mature?.18:0))*rest,()=>head(m,p,c,tapir,cattle,goat,little,rare,bull),
     fawn?1.194:mouseling?.848:little?.988:cattle?1.116:goat?1.136:tall?.979:1.052,
-    (tapir&&key!=='thunder_tapir'?.063:bull?.138:fawn?-.144:mouseling?.141:leap?-.169:key==='sambar_deer'?.197:goat?.122:-.042)+.25*hit,.046*step-.193*glance);
+    (tapir&&key!=='thunder_tapir'?.063:bull?.138:fawn?-.144:mouseling?.141:leap?-.169:key==='sambar_deer'?.197:goat?.122:-.042)+.25*hit+tilt*rest,.046*step-.193*glance);
 }
