@@ -104,8 +104,8 @@ export function kerisSpirit(m,p){
       [.102,.239,.213,brass],[.167,.173,.143,gold,-.026],
       [.247,.089,.067,brass,-.082,0,.039*hand],[.297,0,0,silk,-.152,0,.119*hand]],17,true,true);
     expression(m,brass,true,false,true);
-    const y=.046+.107*hit;
-    const x=hand*(.296-.069*hit),grip=[x,y,.208+.264*hit];
+    const y=.042-.071*hit;
+    const x=hand*(.296+.038*hit),grip=[x,y,.208+.264*hit];
     m.curve([[.136*hand,-.089,-.011,.091,bronze],[.291*hand,-.041,.096,.061,brass],
       [...grip,.057,gold]],8);
     m.group(...grip,.263*hand,()=>undyed(m,()=>keris(m,p,i)),1,-.273-hit*1.201,-.35*hand+.1*p.step);

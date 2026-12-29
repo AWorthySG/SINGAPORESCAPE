@@ -23,9 +23,13 @@ export function expression(m,c,angry=false,closed=false,laugh=false){
     },1,0,angry?d*.36:.146*d);
   }
   if(laugh){
-    m.ellipsoid(0,-.078,.244,.062,.064,.019,dark,11,6);
-    m.ellipsoid(.003,-.109,.257,.039,.023,.009,0xec6161,10,5);
-    m.curve([[-.062,-.052,.236,.004,c],[0,-.042,.261,.019,c],[.062,-.052,.236,.004,c]],6);
+    // The mouth sits below the widest ring. Angle its lower edge back
+    // into the chin so the tongue stays inside even from above.
+    m.group(0,-.077,.229,0,()=>{
+      m.ellipsoid(0,0,0,.062,.062,.022,dark,12,7);
+      m.ellipsoid(.002,-.029,.018,.039,.023,.008,0xec6161,10,5);
+      m.curve([[-.062,.027,-.003,.003,c],[0,.034,.016,.01,c],[.062,.027,-.003,.003,c]],6);
+    },1,.283);
   }else smile(m,0,-.068,.251,.039,.011);
 }
 
