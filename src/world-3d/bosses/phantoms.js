@@ -87,11 +87,10 @@ function royalMantle(m,s){
     piping(m,t=>at(t,1),n,.013,edge,6);
     if(!m.coarse)piping(m,t=>at(t,.942,.006),n,.006,edge,5);
     // Padded collar surrounds the clasp and remains above both wrists.
-    for(const d of sides){
-      m.curve([[0,.057,.294,.032,edge],[d*.139,.065,.292,.054,cape],
-        [d*.28,.092,.173,.077,cape],[d*.307,.114,.018,.063,cape],
-        [d*.24,.117,-.124,.041,cape],[0,.107,-.233,.063,cape]],10);
-    }
+    const shoulder=d=>[[0,.057,.294,.032,edge],[d*.139,.065,.292,.054,cape],
+      [d*.28,.092,.173,.077,cape],[d*.307,.114,.018,.063,cape],
+      [d*.24,.117,-.124,.053,cape],[d*.131,.112,-.211,.062,cape]];
+    m.curve([...shoulder(-1),[0,.107,-.233,.062,cape],...shoulder(1).reverse()],10);
   });
   surface(m,finish.metal,()=>{
     for(const d of sides){
@@ -102,6 +101,18 @@ function royalMantle(m,s){
     }
     if(!m.coarse)for(let i=0;i<9;i++){
       const u=(i+.5)/9;
+      // Embroider a scalloped edge on the Sovereign and tongues of flame
+      // on the Demon Lord. Both stay on the flared fabric as it lifts.
+      if(s.shade){
+        fabric(m,(t,q)=>at(u+(t-.5)/9,
+          .805-.083*Math.sin(Math.PI*t)+.012*q,.009),9,1,0xf8a8cf,true);
+        fabric(m,(t,q)=>at(u+.009*(t-q),.751+.052*(t+q-1),.013),
+          2,2,gleam,true);
+      }else{
+        const length=i%2?.161:.208;
+        fabric(m,(t,q)=>at(u+.009*Math.sin(7.4*q)+(t-.5)*.043*Math.sin(Math.PI*q**.71),
+          .885-length*q,.009),4,9,(t,q)=>q>.67||t>.66?gold:t>.27?0xf55a2c:brass,true);
+      }
       const diamond=(t,q)=>at(u+.013*(t-q),.883+.042*(t+q-1),.012);
       fabric(m,diamond,2,2,i%2?brass:gold,true);
     }
@@ -166,6 +177,34 @@ function visage(m,p,s,chip){
   else if(s.demon||s.toy)grin(m,0,.146,z+.031,.086,.351,true);
   else if(s.hungry)frown(m,0,.16,z+.013,.043);
 }
+// Three flexed fingers and an opposing thumb. Carry the whole palm in
+// the wrist frame, so a broken claw cannot leave a second fist behind.
+function impHand(m,d,c,demon,chip){
+  surface(m,finish.skin,()=>{
+    const warm=shade(c,1.118);
+    m.lathe([[-.076,0,0,c,.028],[-.062,.069,.054,c,.018],
+      [-.027,.096,.077,c,.008],[.025,.097,.085,warm],
+      [.059,.084,.078,c,-.013],[.086,.071,.059,c,-.023],
+      [.107,0,0,c,-.032]],14,true,true);
+    m.curve([[-.049*d,.036,.014,.042,c],[-.089*d,.015,.042,.041,c],
+      [-.092*d,-.013,.069,.029,warm],[-.073*d,-.027,.083,.012,warm],
+      [-.067*d,-.026,.084,.001,c]],8);
+    for(let j=-1;j<=1;j++){
+      const x=j*.055*d,r=j===0?.036:.031,z=.053-.012*j*j;
+      const end=demon&&!chip?-.084:-.064;
+      m.curve([[.81*x,.013,z-.008,r,c],[x,-.029,z+.021,r+.003,warm],
+        [1.053*x,end+.009,z+.018,r,c],[x,end-.009,z+.005,.026,c],
+        [x,end-.017,z-.02,.005,c]],9);
+      if(demon&&!chip)surface(m,finish.horn,()=>m.curve([
+        [x,end+.019,z+.038,.017,0xe59752],[x,end+.002,z+.043,.022,0xffdb7a],
+        [x,end-.026,z+.036,.013,cream],[.95*x,end-.043,z+.008,.001,cream]],7));
+    }
+    if(!demon&&!chip)surface(m,finish.metal,()=>m.lathe([
+      [.052,.091,.086,brass,-.01],[.058,.093,.087,gold,-.01],
+      [.078,.085,.078,gleam,-.018],[.083,.083,.073,gold,-.019]],14,true,true));
+  });
+}
+
 export function phantom(m,p) {
   const {key,c,drive,prep,beat,step}=p;
   const s={shroud:key==='hantu_tinggi',demon:key==='demon_lord',hungry:key==='hungry_ghost_king',
@@ -230,11 +269,19 @@ export function phantom(m,p) {
       const hand=chip=>{
         const arm=()=>m.curve([[.216*d,.067,0,.081,c],[x,.011,.016,.085,s.sailor?navy:c],
           [x,y,z,.067,s.sailor?pearl:c]],8);
-        if(s.shade||s.demon)surface(m,finish.skin,arm);
-        else arm();
+        if(s.shade||s.demon){
+          surface(m,finish.skin,()=>m.curve([[.213*d,.062,0,.074,c],
+            [.283*d,.046,.034,.089,c],[x+.029*d,y+.107+.049*reach,.092+.199*reach,.077,c],
+            [x,y+.048,z-.065,.082,c],[x,y,z,.062,c]],10));
+          m.group(x,y,z,d*(-.328+.156*reach),()=>sculpture(m,
+            key+'/wrist/'+d+'/'+c+'/'+chip,q=>impHand(q,d,c,s.demon,chip)),
+            chip?.87:1,-.773-.327*reach,-d*(.143+.086*prep));
+          return;
+        }
+        arm();
         const radius=s.earth?.145:.09;
         if(s.sailor)m.rod(x,y,z-.087,x,y,z-.013,.105,navy,10);
-        if(!chip&&!s.earth&&!s.demon){
+        if(!chip&&!s.earth){
           m.group(x,y,z,-.344*d,()=>closedHand(m,d,c,shade(c,1.153),false,s.shroud),.94,.228,-d*.459);
           return;
         }
@@ -246,11 +293,11 @@ export function phantom(m,p) {
           m.sweep([[x-.085,y+.058,z+.114,.009,gold],[x+.004,y+.007,z+.148,.016,0xff7812],
             [x+.077,y+.039,z+.132,.009,gold],[x+.119,y-.009,z+.079,.004,gold]],6);
           m.sweep([[x,y,z+.148,.011,0xff7821],[x-.023,y-.107,z+.097,.006,gold]],6);
-        }
-        if(!chip&&!s.shade&&!s.sailor)for(let i=-1;i<=1;i++){
-          const u=x+i*radius*.449;
-          m.curve([[u,y,z+.033,.031,c],[u,y-.013,z+.071,.027,c],
-            [u,y-.057,z+.096,s.demon||s.earth?.003:.019,s.earth?cream:c]],6);
+          for(let i=-1;i<=1;i++){
+            const u=x+i*radius*.449;
+            m.curve([[u,y,z+.033,.031,c],[u,y-.013,z+.071,.027,c],
+              [u,y-.057,z+.096,.003,cream]],6);
+          }
         }
       };
       if(d<0)joint(m,p,1,x,y,z,.103,hand);else hand(false);
