@@ -25,9 +25,10 @@ export function span(m,p,d,coat,skin,rib){
   const {stock=p.key,reach=1,fan=1,habitat,stage,rays=3}=p.form||{};
   const palm=stock==='sugar_palm_bat',smoke=stock==='smogwing';
   const young=stage==='young',elder=stage==='elder',jagged=stage==='dire'||stage==='feral';
-  const phase=p.t*12.48,beat=Math.sin(phase),lag=Math.cos(phase);
+  const pace=stock==='flying_fox'?8.071:smoke?9.212:palm?13.286:stock==='vampire_bat'?14.327:12.48;
+  const phase=p.t*pace,beat=Math.sin(phase),lag=Math.cos(phase);
   const eaves=stock==='eaves_bat';
-  const lift=(eaves?-.156:stage==='wild'?.233:stage==='elder'?.033:.109)+.498*beat-.19*p.hit;
+  const lift=(smoke?-.122:palm?.231:eaves?-.156:stage==='wild'?.233:stage==='elder'?.033:.109)+.498*beat-.19*p.hit;
   const bend=.252-.117*lag+.086*p.hit;
   const wrist=[.261*d,bend*(.673+.327*fan),.062];
   const elbow=[.083*d,.051+.025*beat,-.033];
@@ -42,6 +43,15 @@ export function span(m,p,d,coat,skin,rib){
     fingers[j][1]+=(vamp?.076:fox?-.036:bell?.033:durian?.058:sentry?-.064:.022)*(j-.5);
     if(fox||sentry)fingers[j][2]-=.122*(1.133-j/4);
     fingers[j][1]=fingers[j][1]*(.691+.309*fan)+(palm?-.084:smoke?.094:0)*(j-1);
+    if(smoke){
+      fingers[j][0]+=d*.031*j;
+      fingers[j][1]-=j===2?.162:.034;
+      fingers[j][2]-=.097*j;
+    }
+    if(palm){
+      fingers[j][0]*=.897;
+      fingers[j][1]+=.169*Math.sin(2.17*j);
+    }
     if(eaves) {
       fingers[j][0]*=1.057-.046*j;
       fingers[j][1]+=(j===3?.176:-.131);
@@ -137,6 +147,9 @@ function snout(m,p,c,k,dusk,vamp,fox){
     {n:18,belly:k,bib:-.52,back:shade(c,1.137)});
   for(const d of sides) {
     const tall=vamp||p.key==='needle_roost_bat'||stock==='eaves_bat';
+    if(smoke)for(let j=0;j<3;j++)vaneTip(m,[d*.109,.095,-.045],
+      [d*.137,.231-.039*j,-.147],[d*(.19+.048*j),.201-j*.036,-.364],
+      [.025,.047,.012],c,dusk,[0,.373,1]);
     m.group(d*.144,.163,-.047,d*.362,()=>{
       pinna(m,d,(tall?.099:smoke?.112:.085)*(.72+.28*fan),(tall?.159:palm?.09:.132)*(.641+.359*reach),dusk,fox?0xb36747:vamp?0xb44061:0xdf8463,smoke?.54:1.25);
     },1,-.153-.188*p.hit,-d*(.287+.077*Math.cos(p.t*7.19)));
@@ -173,6 +186,17 @@ function snout(m,p,c,k,dusk,vamp,fox){
       m.curve([[d*.05,.011,end-.037,.015,pearl],[d*.049,-.027,end-.031,.01,pearl],
         [d*.042,vamp?-.083:-.046,end-.034,.001,pearl]],6);
   });
+  if(p.form?.id==='fruit_bat'){
+    m.group(0,-.056,z-.012,-.141,()=>{
+      for(const d of sides){
+        m.curve([[0,0,0,.008,0x704323],[d*.035,-.048,.048,.007,0x966023],
+          [d*.052,-.114,.053,.005,0x6f531f]],5);
+        m.ellipsoid(d*.061,-.135+d*.016,.049,.056,.063,.057,d<0?0xc92525:0xff6434,9,6);
+        vaneTip(m,[.031*d,-.052,.041],[.084*d,-.064,.054],
+          [.173*d,-.094,.023],[.007,.032,.01],0x8a9f34,0x406529);
+      }
+    },1,.23*Math.sin(p.t*6)-.376*p.hit);
+  }
   m.ellipsoid(0,-.005,z-.013,.043,vamp?.038:.024,.028,nose,12,6);
   for(const d of sides)m.ellipsoid(.022*d,.002,z+.009,.009,.007,.007,dark,6,4);
 }
@@ -191,6 +215,13 @@ export function bat(m,p) {
         {n:14,belly:k,bib:-.276,back:shade(c,.802)});
     },1,-.361+.257*hit);
     for(const d of sides){
+      if(fox&&!p.form?.stage){
+        for(let i=0;i<5;i++){
+          const u=i/4;
+          ruff(m,d*(.119-.097*u),-.033-u*.114,.146,d*.831,.46,.063,.146,
+            i%2?0xdc7c26:k,0xffb430,5);
+        }
+      }
       if(fox||vamp)ruff(m,d*.111,-.037,.075,.56*d,.39,.094,.203,k,
         fox?0xf2bd74:0x752b61,8);
       // Tail membrane extends between the hind feet with a free tip.
