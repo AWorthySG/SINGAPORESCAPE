@@ -1,3 +1,4 @@
+import {pelagic,hide,snap} from '../forms/pelagic.js';
 import {sculpture} from '../bosses/finish.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {boxMedusa,clover} from './medusae.js';
@@ -49,24 +50,29 @@ export function slime(m,p) {
 export function swimmer(m,p) {
   const {t,hit,key}=p;
   const shark=key==='reef_shark';
+  const plan=pelagic(p,shark);
+  const {width:w,crown:h,hull:b,phase,rank,beak,field}=plan;
+  const shape=key+'/'+rank+'/'+field;
   const {reach=1,fan=1,mane=1,rays=3}=p.form||{};
   const c=shark?0x3075b1:0xff83a1,fin=shark?0x1e4c8b:0xee598c;
   const trim=shark?0xfff9e6:0xffe0d5;
   const y=.448+.072*Math.sin(t*4)-.093*hit;
-  const stroke=t*(shark?6.1:5.32)+hit*1.56;
+  const stroke=t*(shark?6.1:5.32)*(1-.08*(plan.wing-1))+hit*1.56+phase;
   const wiggle=Math.sin(stroke)*(shark?.163:.139);
   const tx=shark?wiggle:0,ty=shark?0:wiggle;
-  m.group(0,y,.193*hit,0,()=>{
+  m.group(0,y,.193*hit,plan.yaw,()=>{
     const body=contour(m,[
       [-.668,0,ty,ty,0,fin,tx],[-.595,.04,ty-.056,ty+.049,0,fin,tx],
       [-.47,.072,ty*.619-.074,ty*.619+.078,.041,c,tx*.633],
-      [-.341,.112,ty*.22-.107,ty*.22+.127,.037,c,tx*.276],
-      [-.171,.161,-.159,.183,.029],[-.025,.193,-.183,.214,.011],
-      [.116,.207,-.186,.208,.031],[.24,.182,-.154,.185,.033],
-      ...(shark?[[.354,.157,-.103,.139,-.076],[.446,.112,-.021,.092,-.17],
-        [.53,.068,.012,.059,-.219],[.592,0,.024,.024]]:
-        [[.329,.166,-.119,.191],[.388,.145,-.092,.154],[.426,.123,-.045,.107],[.464,.087,-.018,.033],[.482,0,.012,.012]])
+      [-.341,.112*b,ty*.22-.107*b,ty*.22+.127*b,.037,c,tx*.276],
+      [-.171,.161*b,-.159*b,.183*b,.029],[-.025,.193*b,-.183*b,.214*b,.011],
+      [.116,.143+.064*w,-.186*b,.208*b,.031],[.24,.091*(1+w),-.154,.185*h,.033],
+      ...(shark?[[.354,.157*w,-.103,.139*h,-.076],[.446,.112*w,-.021,.092*h,-.17],
+        [.53,.068*w,.012,.059*h,-.219],[beak,0,.024,.024]]:
+        [[.329,.166*w,-.119,.191*h],[.388,.145*w,-.092,.154*h],[.426,.123*w,-.045,.107*h],
+          [.464,.087,-.018,.033],[.482,0,.012,.012]])
     ],c,{belly:trim,n:20,bib:-.326,side:shade(c,1.076),back:shade(c,.85)});
+    hide(m,plan,body,shark,c,fin);
     if(shark){
       // A smaller second dorsal and paired ventral fins on the tail stock.
       vaneTip(m,[tx*.421,.049+.317*ty,-.316],[tx*.463,.119,-.337],
@@ -97,20 +103,20 @@ export function swimmer(m,p) {
     // Reuse the foils independently of the bend in the tail. The delay
     // between peduncle and flukes gives the swimming stroke a soft return.
     m.group(0,.119,0,0,()=>m.group(0,-.119,0,0,()=>{
-      sculpture(m,'dorsal/'+key,q=>dorsal(q,c,fin,shark));
+      sculpture(m,'dorsal/'+shape,q=>dorsal(q,c,fin,shark,plan));
     }),.69+.31*fan);
     const flex=.291*Math.cos(stroke-.628);
     for(const d of sides){
-      m.group(d*.143,-.032,.081,-d*.147,()=>{
-        sculpture(m,'flipper/'+key+'/'+d,q=>flipper(q,d,c,fin,shark));
-      },1,-.131*hit,d*(.129*Math.sin(t*4.28)-.164*hit));
+      m.group(d*.141*b,-.032,.081,d*(plan.rake-.99)*.531-d*.167,()=>{
+        sculpture(m,'flipper/'+shape+'/'+d,q=>flipper(q,d,c,fin,shark,plan));
+      },1,-.131*hit,d*(.207*Math.sin(t*4.28+phase)-.164*hit+plan.roll*.291));
       m.group(tx,ty,-.593,shark?-flex:0,()=>{
         const len=(shark?(d>0?.312:.211):.308)*(.717+.283*reach);
-        sculpture(m,'tail-fin/'+key+'/'+d+'/'+len,q=>tailFin(q,d,len,c,fin,shark));
+        sculpture(m,'tail-fin/'+shape+'/'+d+'/'+len,q=>tailFin(q,d,len,c,fin,shark,plan));
       },1,shark?0:flex,shark?.12*wiggle:1.571);
       const [x,y,z]=body(shark?.375:.354,(shark?1.358:1.496)*d,0);
       m.group(x,y,z,d*(shark?1.125:1.026),()=>{
-        const r=shark?.032:.039;
+        const r=(shark?.032:.039)*(rank===1?1.29:1);
         m.ellipsoid(0,0,-.004,r*1.324,r*1.153,r*.589,shade(fin,.739),10,6);
         eye(m,0,0,0,r,false,shark?0x739b9c:0x493952);
       });
@@ -131,24 +137,15 @@ export function swimmer(m,p) {
           [.389,1.902*d,.001]],rose);
       }
     }
-    if(shark){
-      m.ellipsoid(0,-.048,.415,.143,.065+hit*.034,.095,dark,14,7);
-      for(let j=-2;j<=2;j++)
-        m.frustum(j*.054,-.036+hit*.011,.503-.014*j*j,0,.019,.057,pearl,5);
-      m.group(0,-.087,.287,0,()=>{
-        contour(m,[[-.171,0,-.021,-.021],[-.026,.157,-.089,.041],
-          [.069,.154,-.076,.024],[.158,.125,-.057,.001],[.216,.061,-.034,-.004],
-          [.224,0,-.011,-.011]],trim,{n:14,belly:shade(trim,.881)});
-        for(let j=-2;j<=2;j++)m.frustum(.05*j,.006,.2-.013*j*j,.014,0,.036,pearl,5);
-      },1,.482*hit);
-    }else{
+    if(shark)snap(m,plan,hit,trim);
+    else{
       contour(m,[[.324,0,-.008,-.008],[.392,.114,-.049,.056],[.456,.089,-.047,.038],
-        [.548,.071,-.043,.031],[.623,.056,-.048,.023],[.659,0,-.014,-.014]],
+        [.449+(beak-.449)*.469,.071,-.043,.031],[beak-.035,.056,-.048,.023],[beak,0,-.014,-.014]],
         c,{n:16,back:shade(c,1.077),belly:rose});
-      m.ellipsoid(0,-.055,.467,.084,.033,.168,trim,12,6);
-      for(const d of sides)m.curve([[.134*d,-.034,.392,.011,0xa83960],[.092*d,-.056,.467,.009],[.042*d,-.043,.622,.006]],6);
+      m.ellipsoid(0,-.055,.294+(beak-.294)*.468,.084,.033,(beak-.294)*.47,trim,12,6);
+      for(const d of sides)m.curve([[.134*w*d,-.034,.392,.011,0xa83960],[.092*d,-.056,.467,.009],[.042*d,-.043,beak-.035,.006]],6);
     }
-  },1,.172*Math.sin(t*3)+.177*hit);
+  },1,.172*Math.sin(t*3+phase)+.177*hit+plan.pitch,plan.roll);
 }
 export function jelly(m,p) {
   const {t,hit,key}=p;

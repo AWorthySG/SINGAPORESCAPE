@@ -30,22 +30,25 @@ function foil(m,form,n,thickness,base,edge,blacktip) {
   });
 }
 
-export function dorsal(m,c,edge,shark) {
+export function dorsal(m,c,edge,shark,profile) {
   foil(m,(u,v)=>{
     const curl=Math.sin(v*Math.PI);
     const lead=shark?.144-.158*v-.163*v*v:.104-.146*v-.204*v*v;
     const chord=(shark?.353:.411)*(1-v)**(shark?.862:.692)*(.938-(shark?.401:.54)*curl);
     const height=shark?.138+.271*v+.033*curl:.147+.198*v+.079*curl;
-    return [0,height-.025*u*(1-v),lead-u*chord];
+    if(!profile)return [0,height-.025*u*(1-v),lead-u*chord];
+    const {rise,rake,notch}=profile;
+    const cut=notch?.066*u*Math.max(0,1-12*Math.abs(v-.66)):0;
+    return [0,.151+(height-.151)*rise-.025*u*(1-v),lead-u*chord+(1-rake)*v*.331+cut];
   },0,shark?.064:.071,c,edge,shark);
 }
-export function flipper(m,d,c,edge,shark) {
+export function flipper(m,d,c,edge,shark,profile) {
   foil(m,(u,v)=>{
     const bend=Math.sin(v*Math.PI),rounded=Math.sqrt(1-v);
-    const length=shark?.326:.281;
+    const length=(shark?.326:.281)*(profile?.wing??1);
     const chord=shark?.242*(1-v)**.847*(1-.251*bend):.198*rounded*(1-.223*bend);
     return [d*(length*v-.044*u*(1-v)+.025*bend),-(shark?.136:.17)*v-.042*bend+.032*u*(1-v),
-      .097-(shark?.149:.11)*v-.146*v*v-u*chord];
+      .097-(shark?.149:.11)*v-.146*v*v*(profile?.rake??1)-u*chord];
   },1,.067,c,edge,shark);
 }
 // Sea cows steer with broad paddles. Give the leading edge a soft
@@ -58,13 +61,16 @@ export function paddle(m,d,c,edge){
   if(!m.coarse)m.curve([[d*.048,-.051,.086,.002,c],[d*.081,-.134,.064,.009,shade(c,1.259)],
     [d*.091,-.215,.027,.006,shade(c,1.216)],[d*.072,-.286,-.029,.001,c]],6);
 }
-export function tailFin(m,d,h,c,edge,shark) {
+export function tailFin(m,d,h,c,edge,shark,profile) {
   foil(m,(u,v)=>{
     const lead=shark?.073-(d>0?.318:.203)*v+.026*Math.sin(Math.PI*v):
       .072-.079*v-.171*v*v;
     const fork=Math.sin(Math.PI*v);
     const chord=shark?.219*(1-v)**.784*(.92-.309*fork):.201*Math.sqrt(1-v)*(.803+.227*fork);
-    return [shark?0:.041*fork,d*h*v,lead-u*chord];
+    const top=shark&&d>0,ratio=profile?.fork??1;
+    const extension=top?(ratio-1)*v:0;
+    return [shark?0:.041*fork,d*h*v*(top?ratio:Math.sqrt(ratio)),
+      lead-u*chord-.369*extension];
   },0,.056,c,edge,shark&&d<0);
 }
 // Follow the real flank so the arches stay embedded through every tail stroke.
