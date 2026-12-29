@@ -9,6 +9,34 @@ import {leaf} from '../field/details.js';
 
 const sand=0xe1ac69,linen=0xffdc9d,old=0x71472e,ash=0x28182b;
 
+function lintel(m,p,wind){
+  // Each broken corner of the arch is strapped to a shoulder.
+  // The pieces separate when the spirit extends its arms.
+  for(const d of sides){
+    m.group(.236*d,.021,-.084,0,()=>{
+      m.block(0,.017,0,.147,.123,.196,old,.026);
+      m.block(0,.096,0,.188,.039,.226,linen,.011);
+      m.lathe([[.109,.089,.087,sand],[.163,.065,.062,old],
+        [.302,.061,.061,sand],[.312,.093,.087,old],[.336,.092,.086,linen]],8,true);
+      for(let i=0;i<(d===1?2:4);i++){
+        const a=(i+.487)*.344;
+        const x=-d*.237*(1-Math.cos(a)),y=.346+.239*Math.sin(a);
+        m.group(x,y,0,0,()=>{
+          m.block(0,0,0,.131,.078,.127,i%2?sand:old,.012);
+          m.block(0,.008,.067,.073,.042,.021,linen,.006);
+        },1,0,d*a);
+      }
+      for(let j=0;j<3;j++){
+        const x=.108*d,z=.106-.092*j;
+        m.sweep([[x*.37,.087,z,.033,old],[x*1.439,.096,z-.021,.032,sand],
+          [x*2.151,.222+.046*j,z-.041,.005,linen]],6,true);
+      }
+    },1,-.229*p.hit,d*(.014-.268*p.hit)+.067*wind);
+    m.curve([[d*.204,.028,-.031,.018,linen],[d*.351,-.112,.059,.018,sand],
+      [d*.384,-.247,.016,.009,old],[d*.326,-.283,-.143,.003,gold]],7);
+  }
+}
+
 export function tatters(m,p){
   const index=phase(p),wind=Math.sin(p.t*3.9);
   const len=[.474,.612,.55,.357,.548,.729][index];
@@ -21,6 +49,7 @@ export function tatters(m,p){
     m.lathe([[-.199,0,0,ash],[-.123,.18,.12,ash,.047],[.02,.218,.172,ash,.023],
       [.161,.129,.12,ash,.016],[.197,0,0,ash]],14,true);
     mantle(m,p,shade,linen,{ruin:true,tip:index>2?.134:-.176});
+    if(index===4)lintel(m,p,wind);
     const count=m.coarse?4:7;
     for(let j=0;j<count;j++){
       const u=j/(count-1),x=.451*(u-.5),v=.107*Math.sin(14.4*j);

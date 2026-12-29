@@ -1,6 +1,6 @@
 import {sides,shade,cheek,smile,pearl,dark,gold,iris} from '../creatures/shapes.js';
 import {mantle,robe} from '../creatures/drapery.js';
-import {vaneTip} from '../creatures/vanes.js';
+import {vaneTip,vane} from '../creatures/vanes.js';
 import {bead,badge} from '../../preview-3d/models/figure.js';
 import {undyed} from '../paint/palette.js';
 import {leaf,blossom} from '../field/details.js';
@@ -200,6 +200,37 @@ const hoods=[
   [.103,-.11,.653,.394],[.249,.482,.526,.487],[-.229,.617,.673,.542]
 ];
 
+function crescentCowl(m,p){
+  // Cut velvet panels meet at the throat and turn back into a tall
+  // double collar. The curled tips and the sewn piping share one edge.
+  for(const d of sides){
+    const wave=.067*Math.sin(p.t*3.7+d);
+    const edge=[
+      [[d*.126,-.186,.082],[d*.174,-.181,.053]],
+      [[d*.177,-.158,.097],[d*.293,-.099,.071]],
+      [[d*.244,-.062,.091],[d*.428,.034,-.017]],
+      [[d*.237,.081,.009],[d*.526,.201,-.093]],
+      [[d*.184,.164,-.112],[d*.481,.387,-.141]],
+      [[d*.212,.313,-.219],[d*.387,.543,-.164]],
+      [[d*.149,.489,-.213],[d*.211,.601+wave,-.124]],
+      [[d*.052,.667+wave,-.114],[d*.053,.667+wave,-.111]]
+    ];
+    const silk=vane(m,edge,0x643397,ink,{camber:.048,axis:[0,0,1],vein:0x9c6dc1});
+    for(const a of [0,1])m.sweep(edge.map((r,i)=>[...r[a],i===7?.004:.014,a?gold:0xc195ee]),7,true);
+    if(!m.coarse)for(let j=0;j<3;j++){
+      const s=.31+j*.164;
+      m.curve([[...silk(s,.113,.006),.004,gold],[...silk(s+.036,.519,.008),.019,0xa470cf],
+        [...silk(s+.097,.974,.012),.004,gold]],7);
+    }
+    const [x,y,z]=edge[3][1];
+    m.curve([[x,y,z,.016,gold],[x+.053*d,y-.069,z+.031,.013,gold],
+      [x+.072*d,y-.203,z+.046,.009,0xf89f42]],6);
+    m.group(x+.072*d,y-.207,z+.046,0,()=>m.lathe([
+      [-.146,0,0,0x854fd5],[-.061,.044,.044,0xab99ff],[-.031,.039,.039,0xcde9ff],
+      [0,.019,.019,gold]],7,true),1,.273*p.hit,d*.117+wave);
+  }
+}
+
 function shadeSpirit(m,p){
   const {rank=0,habitat,reach=1}=p.form||{};
   const [tip,arch,depth,hem]=hoods[rank]||hoods[0];
@@ -236,6 +267,7 @@ function shadeSpirit(m,p){
   });
   m.group(0,.147,.05,0,()=>{
     mantle(m,p,c,k,{tip,veil:rank===10});
+    if(p.form?.id==='mythic_wraith')crescentCowl(m,p);
     if(rank===11)for(const d of sides){
       for(let i=0;i<4;i++){
         const l=i*.119;
