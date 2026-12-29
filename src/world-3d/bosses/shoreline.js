@@ -1,3 +1,4 @@
+import {undyed} from '../paint/palette.js';
 import {sides,shade,brass,gold,cream,ice,bead,loop} from './forms.js';
 import {blade} from '../creatures/foliage.js';
 import {vaneTip} from '../creatures/vanes.js';
@@ -21,7 +22,7 @@ export function shoreDress(m,p,s){
     },1.18,-.25,-.228);
   }
   for(const d of sides){
-    if(s.hot){
+    if(s.hot)undyed(m,()=>{
       for(let j=0;j<3;j++){
         const x=d*(.227+j*.034),h=.286+.076*j,z=.034-.104*j;
         m.curve([[x*.861,.077,z,.073,0xa8161e],[x,.141,z,.062,0xce2424],
@@ -30,7 +31,7 @@ export function shoreDress(m,p,s){
         m.curve([[x*.771,.117,z-.021,.027,0x467629],[x,.146,z,.051,0x649129],
           [x+.026*d,.178,z+.047,.004,0x8ca839]],7);
       }
-    }else if(s.mud){
+    });else if(s.mud){
       // Tangled mangrove propagules lodge between the spines.
       m.curve([[.236*d,.036,-.083,.042,0x5e3625],[.309*d,.187,-.123,.026,0x854e24],
         [.292*d,.281,-.191,.022,0x754021],[.343*d,.361,-.217,.009,0x779a39]],7);

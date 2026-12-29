@@ -159,14 +159,29 @@ function sting(m,p,y){
   // Keep the telson outboard of the crown before the strike. The tail
   // uncurls from the base, so the distal joints cover the most ground.
   const swing=p.drive,draw=p.prep;
-  const x=-.351+.029*p.beat;
-  const tip=[x+.175*swing,y+.593-.198*swing+.028*draw,.147+.534*swing-.131*draw];
+  const lair=p.form?.lair;
+  const x=(lair?.014:-.351)+.029*p.beat;
+  const tip=[x+.175*swing,y+.593-.198*swing+.028*draw+(lair?.125:0),
+    .147+.534*swing-.131*draw-(lair?.031:0)];
   joint(m,p,2,...tip,.133,chip=>{
     const path=[[0,y,-.175],[-.166,y+.039,-.374],
       [-.311,y+.162,-.421+.043*swing],[-.438,y+.356,-.379+.14*swing],
       [-.512,y+.563,-.257+.263*swing],[-.497+.07*swing,y+.678,-.111+.394*swing-.044*draw],
       [x-.063+.126*swing,y+.682-.049*swing,.024+.482*swing-.064*draw],tip];
+    if(lair){
+      for(let i=1;i<path.length-1;i++){
+        const u=i/(path.length-1);
+        path[i][0]+=Math.sin(Math.PI*u)*.313;
+        path[i][1]+=.184*Math.sin(u*2.392);
+        path[i][2]-=.142*Math.sin(u*2.92);
+      }
+    }
     if(chip)path.splice(-3);
+    if(lair&&!chip)for(let i=2;i<6;i++){
+      const [a,b,c]=path[i];
+      for(const d of sides)m.curve([[a,b,c,.052,0x963d1d],[a+d*.118,b+.064,c,.041,0xe1902c],
+        [a+d*.142,b+.129,c+.027,.001,0xffec99]],7);
+    }
     segments(m,path,0xc96c18,0xffc746,1.216,chip);
   });
 }

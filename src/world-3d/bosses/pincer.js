@@ -1,3 +1,4 @@
+import {tidePosture,intertidalClip} from './tideclaws.js';
 import {sheet} from '../../preview-3d/modelling.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {joint,shade,bead,cream,gleam,gold,brass,ice,dark,teal,gem} from './forms.js';
@@ -133,7 +134,8 @@ export function pincer(m,p,s,d,y) {
   // Stagger near/far claw impacts. A disabled side draws back without
   // reducing the reach of the unaffected pincer.
   const hit=Math.max(0,1-Math.abs(p.swing-(positive?.606:.487))*4.589);
-  const [span,raise,across,pitch,roll,aperture,scale,bend]=cast[p.key];
+  const tidal=p.form?.lair&&tidePosture[p.key];
+  const [span,raise,across,pitch,roll,aperture,scale,bend]=tidal||cast[p.key];
   const low=s.hot&&!positive,small=s.coral&&!positive;
   const reach=(broken?.297:1)*(positive&&s.hot?.017:hit);
   const ready=1-reach;
@@ -158,6 +160,10 @@ export function pincer(m,p,s,d,y) {
   m.group(x,h,z,-d*(.174+.112*reach),()=>{
     const draw=chip=>{
       if(s.admiral){cannon(m,chip,reach);return;}
+      if(tidal&&!(s.hot&&positive)){
+        const open=aperture*(.036+.964*ready)+.026*p.beat*d;
+        return intertidalClip(m,p,s,d,c,chip,open);
+      }
       sculpture(m,p.key+'/pincer/'+c+'/'+d+'/'+chip,q=>grip(q,s,d,s.shear?0xfa9838:c,chip));
       const snap=chip?.146:s.pearls?.314:aperture*(.074+.926*ready)+.043*p.beat*d;
       const hooked=!s.shear&&!s.queen&&!s.mud;
