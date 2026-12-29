@@ -56,7 +56,7 @@ export function squid(m,p){
   const {w,bell,opal,weaver,spiny:dusky}=traits;
   const c=dusky?0xb53155:opal?0xf76287:weaver?0x588ad9:0xf68446;
   const k=shade(c,1.468),edge=shade(c,.653);
-  m.group(0,.603+.074*Math.sin(4*t),.156*hit,0,()=>{
+  m.group(0,(weaver?.682:.603)+.074*Math.sin(4*t),.156*hit,0,()=>{
     const mantle=[[-.154,0,0,edge,.066],[-.127,w*.57,w*.648,c,.06],[-.089,w*.886,w*.83,c,.053],
       [-.03,w*.906,w*.853,k,.046],[.013,w*.751,w*.756,edge,.026],
       [.039,w*1.061,w*.99,c,.014],[.063,w*.967,w*.944,k,.009],[.19,w,w*.932,c,-.028],
@@ -74,5 +74,5 @@ export function squid(m,p){
       arms(m,p,d,traits,c,k,edge);
     }
     squidFace(m,p,traits);
-  },1,traits.angle+hit*.487,.173*Math.sin(t*2.041));
+  },1,traits.angle+hit*(weaver?.241:.487),.173*Math.sin(t*2.041));
 }

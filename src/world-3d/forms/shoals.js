@@ -42,7 +42,7 @@ const fins={
   todak:[3,.284,-.117,.246],shard_lancer:[4,.271,-.207,.292],sunstripe_halfbeak:[2,.184,-.112,.216]
 };
 const splay=[.81,1.088,1.19,.878,.732,1.261];
-export function pectoral(m,p,d,skin,spec,mode,beat){
+export function pectoral(m,p,d,skin,spec,mode,beat,sand){
   const stock=p.form?.stock||p.key;
   const [n,len,pitch,thread]=fins[stock]||fins.archerfish;
   const [,,,,,,,back,,c,trim]=spec;
@@ -51,6 +51,7 @@ export function pectoral(m,p,d,skin,spec,mode,beat){
   const angle=(mud?-.601:lift)+.227*beat+.257*p.hit;
   const span=len*splay[mode];
   const root=skin(.147,d*1.793,-.012).slice(0,3);
+  const pad=(x,z,h=0)=>sand(x+root[0],z+root[2],.011+h+.057*Math.max(0,d*p.step))-root[1];
   const rows=[];
   const count=m.coarse?n:n*3;
   for(let j=0;j<=count;j++){
@@ -58,7 +59,7 @@ export function pectoral(m,p,d,skin,spec,mode,beat){
     const l=span*(.627+.388*Math.sin(u*Math.PI)+.06*Math.cos(n*u*6.283));
     const x=l*(mud?.776:.933+.187*v);
     const z=l*(mud?.346+v:pitch+v*1.056);
-    const y=angle*l-.119*u;
+    const y=mud?Math.max(angle*l-.119*u,pad(d*x,z,.011)):angle*l-.119*u;
     rows.push([[d*.009,.043-.076*u,-.021*u],[d*x,y,z]]);
   }
   m.group(...root,0,()=>{
@@ -75,8 +76,12 @@ export function pectoral(m,p,d,skin,spec,mode,beat){
       }
     }
     if(mud){
-      m.curve([[0,0,0,.035,c],[.064*d,-.073,.044,.033,back],[d*.107,-.14,.059,.018,c]],7);
-      for(let j=-1;j<=1;j++)m.rod(d*.106,-.131,.059,d*(.106+j*.042),-.149,.143,.01,trim,5);
+      const wrist=pad(.107*d,.059,.017);
+      m.curve([[0,0,0,.035,c],[.064*d,wrist*.457,.044,.033,back],[d*.107,wrist,.059,.018,c]],7);
+      for(let j=-1;j<=1;j++){
+        const x=d*(.106+j*.042);
+        m.rod(d*.107,wrist,.059,x,pad(x,.143),.143,.01,trim,5);
+      }
     }
   });
 }

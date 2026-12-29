@@ -106,6 +106,12 @@ export function terrapin(m,p) {
   const steer=glider?.583:reef?.543:anchor?.779:old?1.271:elder?.64:.979;
   const wrist=glider?1.385:reef?1.089:anchor?1.342:elder?1.431:old?.928:1.176;
   const y=.246+.02*Math.sin(t*4)+Math.abs(step)*.052;
+  // The longer front paddle runs out of clearance first. Ease from
+  // downward rotation to a backward sweep before the edge reaches sand.
+  const stroke=(sweep,scale,length)=>{
+    const cap=Math.max(.05,((y-.089)/scale-.057)/length);
+    return sweep<0?sweep:cap*Math.tanh(sweep/cap);
+  };
   m.group(0,y,.064*hit,0,()=>{
     m.ellipsoid(0,.011,.026,.378,.166,.422,c,10,6);
     carapaceDome(m,p,cap,rim);
@@ -122,10 +128,13 @@ export function terrapin(m,p) {
     }
     for (const d of sides) for(const u of sides) {
       const q=d*u*step,x=d*(sea?.367:tiled?.362:stone?.325:tea?.285:.268),z=u*(stone?.288:.241)+.097*q;
-      if (sea) m.group(x,-.076,z,(u>0?swim:steer)*d*u,()=>{
+      const size=(u>0?wrist:wave?.708:anchor?.726:old?.975:.865)*(.79+.21*fan);
+      const sweep=.348*Math.sin(t*5+u)+q*.267-(glider&&u>0?.491:anchor?.184:reef?.091:0);
+      const pitch=sea?stroke(u*sweep,size,u>0?.441:.359)*u:0;
+      if (sea) m.group(x,-.076,z,((u>0?swim:steer)+(sweep-pitch)*.414)*d*u,()=>{
         m.group(0,0,0,u<0?Math.PI:0,()=>{
           if(glider&&u>0){
-            const bend=-.117+.049*Math.sin(t*5.77+d*.274);
+            const bend=-.053+.027*Math.sin(t*5.77+d*.274);
             const fin=contour(m,[[-.124,0,.021,.021],[-.048,.059,-.048,.047],
               [.052,.087,-.061,.064],[.131,.125,-.037,.057,.031,c,-.03*d],
               [.216,.139,-.026,.054,.031,c,-.076*d],
@@ -144,7 +153,7 @@ export function terrapin(m,p) {
           if(!m.coarse)for(let i=0;i<4;i++)spot(m,fin,.033+.056*i,(i%2?.61:-.36)*d,
             .021,.373,rim,shade(cap,.772));
         });
-      },(u>0?wrist:wave?.708:anchor?.726:old?.975:.865)*(.79+.21*fan),.348*Math.sin(t*5+u)+q*.267-(glider&&u>0?.491:anchor?.184:reef?.091:0));
+      },size,pitch);
       else {
         const base=-.174+Math.max(0,q*.076);
         m.group(x,base,z,0,()=>{

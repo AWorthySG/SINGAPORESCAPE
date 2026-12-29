@@ -80,7 +80,9 @@ export function streamer(m,p,d,base,mode){
       const arc=angle*t+(sun?0:Math.sin(t*Math.PI*1.651)*.367);
       const u=.073*Math.sin(p.t*5.336-t*4.68);
       const x=base[0]+t*(d*.117+j*.039+u);
-      const y=base[1]+d*span*arc;
+      // The lower fork folds into the wake. Save the long flowing
+      // pennant for the upper lobe, even as the body banks and dives.
+      const y=base[1]+d*span*arc*(d<0?.591:1);
       const z=base[2]-span*t;
       const w=(sun?.048:.096)*(.329*(1-t)+.924*Math.sin(Math.PI*t)**.673);
       rows.push([[x-w*.433,y-w,z-angle*d*w],[x+w*.433,y+w,z+angle*d*w]]);

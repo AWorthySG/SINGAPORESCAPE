@@ -20,7 +20,7 @@ export function tail(m,p,spec,tx,ty,s,mode=0){
   }
   m.group(tx,ty,-.469,.178*s,()=>{
     for(const d of sides){
-      const height=(.699+.301*fan)*span*(stock==='sunstripe_halfbeak'&&d<0?1.42:1);
+      const height=(.699+.301*fan)*span*(stock==='mudskipper'&&d<0?.702:stock==='sunstripe_halfbeak'&&d<0?1.42:1);
       const rows=shape.map((v,i)=>{
         const t=i/(shape.length-1),fall=.024*Math.sin(t*4+p.t*4.7);
         const len=(koi?.301:rounded?.214:.277)*(.721+.279*reach);

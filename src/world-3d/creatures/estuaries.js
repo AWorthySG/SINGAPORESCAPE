@@ -99,8 +99,15 @@ export function shoal(m,p) {
   const sea=stock==='dugong',lancer=stock==='shard_lancer',koi=stock.endsWith('koi');
   const mud=stock==='mudskipper',dart=/todak|halfbeak|lancer/.test(stock),tall=h>.231;
   const s=Math.sin(phase),beat=Math.sin(phase-1.472);
-  const tx=sea?.012:beat*(mud?.106:.173),ty=sea?.121*beat:mud?-.081:.044*s;
-  m.group(0,(mud?.22+Math.abs(p.step)*.07:.493+.041*s),.208*hit,.118*s+yaw,()=>{
+  const tx=sea?.012:beat*(mud?.106:.173),ty=sea?.121*beat:mud?.014+.021*beat:.044*s;
+  const y=mud?.222+Math.abs(p.step)*.053:koi?.642+.035*s:.493+.041*s;
+  const dive=(mud?.022:koi?-.026:-.087)+.063*beat+hit*.136+(koi?pitch*.412:mud?pitch*.299:pitch);
+  const list=.104*s+roll;
+  // A mudskipper leans over its wrists, alternating support. Convert
+  // the sand plane back to fish coordinates before planting either fin.
+  const sand=mud?(x,z,lift)=>
+    ((lift-y+z*Math.sin(dive))/Math.cos(dive)-x*Math.sin(list))/Math.cos(list):null;
+  m.group(0,y,.208*hit,.118*s+yaw,()=>{
     const crown=sea?.911:dart?.55:tall?.293:mud?.93:.737;
     const head=stock==='toman_snakehead'||stock==='wild_arowana';
     const bite=head?.061:sea?-.031:0,chin=head?-.081:sea?-.129:-.044;
@@ -129,7 +136,7 @@ export function shoal(m,p) {
       });
       marking(m,skin,[[.209,d*.671,.003],[.164,d*1.483,.009],[.189,d*2.141,.011],[.262,d*2.47,.003]],spec[7]);
       marking(m,skin,[[.364,d*1.781,.003],[.423,d*1.671,.011],[.456,d*1.743,.013],[.479,3.141*d,.006]],dark);
-      pectoral(m,p,d,skin,spec,mode,s);
+      pectoral(m,p,d,skin,spec,mode,s,sand);
       details(m,p,skin,spec,mode,d);
       if(koi||stock==='pandan_gourami')m.curve([[.066*d,-.132,.177,.016,f],
         [d*.129,-b-.055,.045,.013,trim],[d*(.171+s*.04),-b-.085,-.193*reach,.002,f]],6);
@@ -154,5 +161,5 @@ export function shoal(m,p) {
         m.sweep([[d*.022,.066,.478,.009,c],[d*.036,.079,.523,.007,trim],[d*.047,.133,.56,.001,trim]],5,true);
       if(stock==='archerfish'&&hit>.062)for(let i=1;i<4;i++)bead(m,0,.056*i,.513+i*.223*hit,.033,0x72dfff);
     }
-  },1,(mud?.011:-.087)+.063*beat+hit*.136+pitch,.104*s+roll);
+  },1,dive,list);
 }

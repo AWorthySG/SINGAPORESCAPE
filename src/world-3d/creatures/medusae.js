@@ -99,6 +99,11 @@ export function boxMedusa(m,p,skirt,c,k,f,altitude){
   const [wide,drop,round,tilt,drift]=bells[stage]||[.099,.056,1,-.051,-.114];
   const field=!!habitat;
   const offset=(p.form?.rank||0)*1.97+(field?3.124:0);
+  // Resolve the floor in the tilted bell's coordinates. When the crown
+  // rolls, the downhill whips curl sideways sooner than the uphill ones.
+  const pitch=tilt*.303*(1-hit),roll=tilt*(field?-1:1)*(1-hit);
+  const horizontal=Math.cos(pitch)*Math.sin(roll),along=Math.sin(pitch);
+  const vertical=Math.cos(pitch)*Math.cos(roll);
   m.group(0,0,0,0,()=>{
     const r=skirt*(1.03+.018*f)*(field?1.057-.271*tilt:.934+.197*tilt);
     const canopy=height*(1+.087*f)*(field?.855+.237*round-tilt*.51:1);
@@ -163,7 +168,7 @@ export function boxMedusa(m,p,skirt,c,k,f,altitude){
         const x=x0+v*(x0*fan*(field?.548:.219)+drift)+trail+sign*.086*curl*Math.sin(v*3);
         const z=z0+.118*v*Math.sin(q+.59)+.426*hit*v;
         const fall=.063+v*l*(.89+.11*reach)-curl*.08*v*v*Math.sin(q-.61);
-        const clearance=altitude-.063-tilt*(field?-x:x)-tilt*.303*z;
+        const clearance=(altitude-.079+horizontal*x-along*z)/vertical;
         const tip=Math.max(0,fall-clearance+.098);
         const y=-fall+tip*tip/(tip+.098);
         rows.push([x+tip*drift,y,z+tip*.372,.002+(.019+.006*(j%2))*(1-v**1.83),v>.91?ice:v>.74?k:j%2?c:0x634cd3]);
@@ -176,5 +181,5 @@ export function boxMedusa(m,p,skirt,c,k,f,altitude){
       }
       if(!m.coarse&&j%2===0)m.sweep(rows.map(([x,y,z,r])=>[x-.353*r,y,z+.881*r,r*.182,ice]),4);
     }
-  },1,tilt*.303*(1-hit),tilt*(field?-1:1)*(1-hit));
+  },1,pitch,roll);
 }
