@@ -50,12 +50,15 @@ export function headTie(m,id) {
   // The whole toque now gathers into the tied cotton band. The low
   // front lip leaves the mascot mark clear from a high camera.
   const top=(u,v)=>{
-    const a=tau*u,fold=Math.cos(a*12+v*.69),loft=Math.sin(Math.PI*v);
-    const r=(.318+.052*Math.sin(v*3.65)+(.009+.012*loft)*fold)*Math.cos(Math.PI*.5*v**3.1);
-    return [r*Math.sin(a)+.044*v,1.32+.31*v+.021*Math.cos(a*3)*loft-.024*v*Math.sin(a),
+    const a=tau*u,fold=Math.cos(a*9+v*.61),loft=Math.sin(Math.PI*v);
+    const r=(.318+.103*Math.sin(v*3.31)+(.006+.026*loft)*fold)*Math.cos(Math.PI*.5*v**3.7);
+    return [r*Math.sin(a)+.05*v,1.32+.397*v+(.033*Math.cos(a*3)+.019*fold)*loft-.031*loft*Math.sin(a),
       r*.901*Math.cos(a)-.043*v];
   };
-  sheet(m,top,m.coarse?36:60,10,(u,v)=>tint(pearl,.878+.114*v+.076*Math.cos(12*tau*u+.69*v)));
+  sheet(m,top,m.coarse?36:72,12,(u,v)=>tint(pearl,.864+.148*v+.118*Math.sin(v*3.14)*Math.cos(9*tau*u+.61*v)));
+  if(!m.coarse)for(let j=0;j<9;j++){
+    piping(m,t=>top((j+.494-.041*t)/9,.149+.428*t),7,t=>.006*(1-t*t),0xd5bdaf,4);
+  };
   const cuff=(u,v)=>{
     const a=tau*u,r=.333+.018*v;
     return [r*Math.sin(a),1.297+.089*v+.017*Math.cos(a),.923*r*Math.cos(a)];

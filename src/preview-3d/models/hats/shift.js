@@ -76,6 +76,6 @@ export function shiftGear(m,id,[dark,,edge,hat]) {
   if(id==='grab_driver')earset(m,-1,dark,true);
   if(id==='ns_regular'){
     earset(m,-1,0x4c5227,true);
-    for(const d of sides)m.rod(d*.034,1.203,-.375,d*.038,1.15,-.393,.011,gold,6);
+    for(const d of sides)m.rod(d*.034,1.271,-.36,d*.058,1.23,-.366,.012,gold,6);
   }
 }

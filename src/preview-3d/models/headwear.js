@@ -33,7 +33,7 @@ export function leaves(m,x,y,z,size=1) {
 }
 export function glasses(m,colour) {
   for(const d of sides){
-    m.group(d*.148,1.061,.343,d*.37,()=>{
+    m.group(d*.148,1.068,.35,d*.37,()=>{
       const rim=[];
       for(let i=0;i<=32;i++){
         const a=i*Math.PI/16;
@@ -57,7 +57,7 @@ export function glasses(m,colour) {
         [.079,-.064,.012,0]],5);
     });
   }
-  m.curve([[-.048,1.061,.382,.012,colour],[0,1.075,.39,.011],[.048,1.061,.382,.012]],8);
+  m.curve([[-.048,1.068,.389,.012,colour],[0,1.084,.4,.011],[.048,1.068,.389,.012]],8);
 }
 
 function horn(m,d){

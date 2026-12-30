@@ -18,13 +18,15 @@ export function bib(m,id,shade) {
   const [dark,dye,thread]=aprons[id]||[shade,0x774528,pearl];
   const pattern=(u,v)=>{
     const x=u*2-1;
-    const hem=.258+.101*Math.pow(x,4);
+    const hem=.236+.094*Math.pow(x,4);
     const top=.748+.022*x*x;
     const fold=.012*Math.cos(13*x+.33*Math.sin(v*4))*Math.abs(x)*(1-v);
-    const angle=x*(.939-.43*v);
-    return follow(angle,hem+(top-hem)*v,.038+.025*Math.sin(Math.PI*v)+fold);
+    const angle=x*(1.181-.626*v);
+    return follow(angle,hem+(top-hem)*v,.043+.032*Math.sin(Math.PI*v)+fold+.036*(1-v)**2);
   };
-  sheet(m,pattern,23,7,(u,v)=>tint(dye,.99+.027*Math.cos(23*u)));
+  sheet(m,pattern,23,7,(u,v)=>tint(dye,.941+.044*v+.068*Math.cos(26*u-13)));
+  sheet(m,(u,v)=>{const [x,y,z]=pattern(u,0);return [x*(1-.217*v),y+.018*v,z*(1-.232*v)];},
+    20,2,tint(dark,.588),true);
   for(const d of sides){
     const edge=d>0?1:0;
     piping(m,t=>pattern(edge,t),10,.016,dark);

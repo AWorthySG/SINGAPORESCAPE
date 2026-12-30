@@ -185,11 +185,16 @@ export function thread(m,p,point,hand,angles){
   const eye=point(.259,.439,.082);
   const end=toolSpace(hand,...angles)(0,.356,0);
   const distance=Math.hypot(eye[0]-end[0],eye[1]-end[1],eye[2]-end[2]);
-  const sag=.187-.17*ease(distance,.357,.968);
-  const mid=eye.map((v,i)=>(v+end[i])*.5);
-  mid[1]-=sag;
-  mid[2]+=sag*.67;
-  m.curve([[...eye,.007,0xdd5989],[...mid,.007],[...end,.007]],6);
+  // At ease the slack strand hangs under the face. Pull it taut only
+  // through a stroke, keeping the two needle sockets fixed throughout.
+  const sag=.194-.176*ease(distance,.357,.968)+.221*(1-Math.sin(Math.PI*(p.t||0)));
+  const strand=[];
+  for(let i=0;i<=10;i++){
+    const u=i*.1,bow=4*sag*u*(1-u);
+    strand.push([eye[0]+u*(end[0]-eye[0]),eye[1]+u*(end[1]-eye[1])-bow,
+      eye[2]+u*(end[2]-eye[2])+.67*bow,.0065,0xdd5989]);
+  }
+  m.sweep(strand,5);
   m.rod(...end,end[0],end[1]+.014,end[2],.009,pearl,5);
   socket(m,p.id,...end);
 }

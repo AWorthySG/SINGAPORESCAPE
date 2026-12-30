@@ -103,10 +103,10 @@ export function lapels(m,id,[dark,main,edge,,cut,detail]) {
   front(m,dark,main);
   dickie(m,tip,shirt,shade,dark,dinner);
   if(hasTie)tieKnot(m,tie,tip,id==='property_agent');
-  if(bow)m.group(0,.65,.511,0,()=>{
+  if(bow)m.group(0,dinner?.65:.714,dinner?.511:.517,0,()=>{
     if(dinner)bowTie(m,0x362137,0x170f26);
-    else bowTie(m,0x763981,0x45245e);
-  },dinner?1.039:.894);
+    else bowTie(m,0xd2a3f4,0x702f88);
+  },dinner?1.039:.944);
   if(id!=='tuition_teacher'&&detail!=='pass'&&detail!=='driver'&&!medical){
     for(const y of [.336,.418,.507]){
       if(y+.032>tip)continue;

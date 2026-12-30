@@ -62,7 +62,7 @@ function crop(m,style){
 }
 
 function specs(m,frame,half) {
-  for(const d of sides)m.group(.154*d,1.063,.339,.382*d,()=>{
+  for(const d of sides)m.group(.154*d,1.068,.348,.382*d,()=>{
     const s=x=>Math.sign(x)*Math.abs(x)**.524;
     const lens=t=>[.125*s(Math.sin(t)),.077*s(Math.cos(t)),.01];
     const rim=(a,b,c,size)=>piping(m,t=>lens(a+b*t),m.coarse?10:18,size,c,6);
@@ -73,7 +73,7 @@ function specs(m,frame,half) {
     bead(m,d*.119,.024,.019,.011,gold);
     if(!m.coarse)m.rod(-.083,.038,.02,-.046,.059,.02,.004,pearl,4);
   });
-  m.rod(-.045,1.087,.388,.045,1.087,.388,.01,frame,6);
+  m.rod(-.045,1.092,.394,.045,1.092,.394,.01,frame,6);
 }
 
 function earpiece(m,side,colour,mic){
@@ -111,7 +111,7 @@ function bows(m){
 function chignon(m){
   // A pink pincushion sits in the tailor's bun. The enamel pin heads
   // use distinct colours so the tool still reads at gameplay scale.
-  m.group(.097,1.482,-.103,.37,()=>{
+  m.group(.08,1.525,-.07,.37,()=>{
     m.ellipsoid(0,.039,0,.139,.123,.147,0x54262a,17,8);
     for(let i=0;i<8;i++){
       const a=tau*i/8;
@@ -120,11 +120,17 @@ function chignon(m){
         return [.127*Math.sin(f)*Math.sin(a),.035+.119*Math.cos(f),.146*Math.sin(f)*Math.cos(a)];
       },10,.013,i%2?0x813423:0x6c2f2a);
     }
-    m.ellipsoid(0,.119,0,.124,.078,.128,0xd93274,15,7);
+    m.ellipsoid(0,.119,0,.151,.089,.148,0xe34879,16,8);
+    m.frustum(0,.083,0,.143,.156,.026,0xffbd6e,16);
+    if(!m.coarse)for(let i=0;i<7;i++) {
+      const a=i*tau/7;
+      piping(m,t=>[.152*Math.sin(a)*Math.cos(1.54*t),.108+.099*Math.sin(1.54*t),
+        .147*Math.cos(a)*Math.cos(1.54*t)],7,.005,0xa81649,4);
+    }
     for(const j of [-1,0,1]){
-      const p=[.155*j,.243+.055*(1-Math.abs(j)),.051];
+      const p=[.16*j,.275+.034*(1-Math.abs(j)),.069];
       m.rod(0,.101,0,...p,.007,silver,6);
-      bead(m,...p,.029,[0x67ebcb,gleam,0xff6686][j+1]);
+      bead(m,...p,.036,[0x67ebcb,gleam,0xff6686][j+1]);
     }
   });
 }
