@@ -127,17 +127,25 @@ function stilts(m,t,lod) {
   }
 }
 function floor(m,{r,p,spin,shape,id},lod){
-  if(lod)return;
-  const count=id==='tree'?3:5;
+  const count=lod?2:id==='tree'?4:5;
   for(let i=0;i<count;i++){
     const a=i*tau/count+spin+.214*Math.sin(i*3.55);
-    m.group(...polar(a,r*((shape==='column'?.362:.384)+.037*Math.sin(a*3)),.021),a,()=>{
+    const d=lod?.221:shape==='column'?.362:.384;
+    m.group(...polar(a,r*(d+.037*Math.sin(a*3)),.016),a,()=>{
+      if(lod){
+        for(let j=-2;j<=2;j++){
+          const y=.162-.023*j*j;
+          m.tri([0,0,0],[.07*j-.021,y*.47,.076],[.088*j,y,.147],p[1]);
+          m.tri([0,0,0],[.088*j,y,.147],[.063*j+.021,y*.32,.093],p[2+(j===0?1:0)]);
+        }
+        return;
+      }
       for(let j=-1;j<=1;j++)m.group(0,0,0,j*.771,()=>{
         lance(m,.052,.112,.152,j===0?.142:.088,p[j+1],p[3]);
       });
       m.ellipsoid(.04,.008,-.065,.071,.041,.071,i%2?0x8f8247:0x77644b,6,3);
       if(id==='trumpet_tree'&&i%2===0)m.group(.041,.092,.072,0,()=>floret(m,.125,0xff8bb7,0xfec2ce,0xf69c33,true),1,.771);
-    },id==='tree'?.598:.852+.179*Math.sin(4*i));
+    },id==='tree'?.834:.862+.165*Math.sin(4*i));
   }
 }
 export function trunk(m,t,lod) {
