@@ -49,14 +49,19 @@ export function manoeuvre(p){
   const look=wave(t,0,.235,.682)-.649*back;
   const aim=wave(t,.024,.303,.654)-(swerve?1.216:wide?.721:.532)*back;
   const sweep=wave(t,.093,wide?.519:.471,.929)-(swerve?.336:.101)*wave(t,.651,.809,.989);
-  const turn=arc*sweep;
-  const wheel=clamp((p.steer||0)*(1-.393*line)+lock*aim,.631);
+  // The step already translates the platform. Show the steering input,
+  // change in tyre load and brake release without adding a second dash.
+  const slip=p.dodge||0,sign=(p.steer||p.evasion?.across||0)<0?-1:1;
+  const avoid=sign*(wave(slip,0,.242,.543)-.741*wave(slip,.384,.649,.943));
+  const recover=wave(slip,.465,.712,.973);
+  const turn=arc*sweep+.105*avoid;
+  const wheel=clamp((p.steer||0)*(1-.393*line)+lock*aim+.381*avoid,.631);
   const impact=wave(t,.53,bus?.607:.577,bus?.753:.676)*force;
   const recoil=wave(t,bus?.616:.591,bus?.76:.705,bus?.924:.844)*force;
   const settle=wave(t,.741,.85,.983)*force;
   const slow=p.brakeTime?1-ease(.19-p.brakeTime,.036,.191):p.braking?1:0;
   const brakeTime=wave(t,brake>.7?.304:.418,brake>.7?.528:.594,.81);
-  const stop=Math.min(1,brake*brakeTime+.58*slow);
+  const stop=Math.min(1,brake*brakeTime+.58*slow+.612*recover);
   const travel=defensive?run*line:run*(
     (door?ease(t,.137,.409):ease(t,.174,.541))-ease(t,door?.738:.643,1));
   const advance=travel-(defensive?0:rider?.03:.046)*load-.064*impact+.017*recoil;
@@ -68,7 +73,7 @@ export function manoeuvre(p){
   const spring=road-.012*load-.018*stop-.027*impact+.014*recoil-.006*settle;
   const roll=bus?.076:.061;
   const bank=roll*turn+.029*wheel+.03*arc*wave(t,.321,.588,.886);
-  const glance=(bus?.31:.378)*lock*look+.23*(p.steer||0);
+  const glance=(bus?.31:.378)*lock*look+.23*(p.steer||0)+.102*avoid;
   const nod=.09*stop+.139*impact-.077*recoil+.016*settle;
   const doorOpen=door?ease(t,.411,.537)-ease(t,.648,.76):0;
   return {wheel,turn,look:glance,bump:impact,stop,bank,pitch,spring,advance,nod,

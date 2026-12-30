@@ -46,7 +46,10 @@ export function prepareHero(scene,frame,dt) {
   const dist=prev?Math.hypot(prev.x-x,prev.z-z):0;
   const work=frame?.kind==='skill'?frame.id:null;
   const fighting=frame?.kind==='combat';
-  const target=work?frame.workTarget||p.action?.obj:fighting?frame.rideTarget||p.swingAim?.target||p.target:p.isMoving?null:scene.speaker||p.target;
+  const step=p.quickStep;
+  const classId=frame?.jobClass||game.jobClass||'novice';
+  const vehicle=!work&&['grab_driver','bus_captain','delivery_rider'].includes(classId);
+  const target=work?frame.workTarget||p.action?.obj:fighting?frame.rideTarget||p.swingAim?.target||p.target:step&&p.target?.alive?p.target:p.isMoving?null:scene.speaker||p.target;
   let yaw=yawOf(frame?.look?.facing||p.facing),reach,bank;
   if (!target && !work && !fighting && !frame?.look && !game.aim && !game.casting &&
       p.travelFace === p.facing && Number.isFinite(p.travelYaw)) yaw=p.travelYaw;
@@ -56,7 +59,9 @@ export function prepareHero(scene,frame,dt) {
     if (work&&reach>0) bank=elevation(game.world,pos.x,pos.z)-y;
     if (reach>.001) yaw=Math.atan2(pos.x-x,pos.z-z);
   }
-  if (p.quickStep) yaw=Math.atan2(p.quickStep.x,p.quickStep.y);
+  // An evasive step can go away from a target without turning the
+  // character's back on it. Keep the wheelbase along the road for rides.
+  if (step&&(!target||vehicle)) yaw=Math.atan2(step.x,step.y);
   const pose=contactPose(frame?.u||0,work?[HERO_CLIPS[work]?.beat??.63]:frame?.hits,frame?.ability,frame?.skillContacts);
   if (!work&&!fighting) pose.swing=frame?.supportProgress||0;
   if (frame?.preparing) pose.swing=Math.min(.28,pose.swing);
@@ -67,19 +72,27 @@ export function prepareHero(scene,frame,dt) {
   // or collision slows the player down. Warps never wind the legs forward.
   const gait = prev && dist < 2 && !p.quickStep && p.isMoving ? dist : 0;
   const pace = (prev?.pace||0)+Math.min(gait*3.35,Math.max(dt,0)*.025);
-  const step=p.quickStep;
   if (step!==prev?.step) scene.rollDist=step?.remaining||0;
-  const dodge=step&&scene.rollDist&&!scene.calm?1-step.remaining/scene.rollDist:0;
+  // Leave a short landing after the displacement ends. Sampling a very
+  // short dash at low FPS can otherwise omit its final footfall entirely.
+  let dodge=0,evasion=null;
+  if(!scene.calm){
+    if(step&&scene.rollDist){
+      dodge=.705*clamp(1-step.remaining/scene.rollDist,0,1);
+      const turn=Math.atan2(step.x,step.y)-yaw;
+      evasion={across:Math.sin(turn),along:Math.cos(turn)};
+    }else if(prev?.evasion&&dist<2){
+      const phase=prev.step ? .705 : prev.dodge+Math.max(0,dt)*.00369;
+      if(phase<1){dodge=phase;evasion=prev.evasion;}
+    }
+  }
   const skillId=fighting?frame.ability:frame?.supportId;
-  const classId=frame?.jobClass||game.jobClass||'novice';
   const kit=gearFor(game,classId);
-  const vehicle=!work&&['grab_driver','bus_captain','delivery_rider'].includes(classId);
-  const scale=vehicle?.8:.853;
   const walk=p.animMove??(p.isMoving?1:0);
   const phase=clamp(frame?.u||0,0,1);
   const obstacle=work?.startsWith('agility_')?obstaclePose(work.slice(8),phase,scene.calm):null;
   const diving=scene.renderer._divePose=divePose(game,frame,scene.now,scene.renderer._divePose);
-  const state={x,y,z,yaw,scale,step,phase,obstacle,diving,trails:!scene.calm,time:scene.calm&&!walk?0:clock,walk,travel,pace,skillId,classId,kit,
+  const state={x,y,z,yaw,scale,step,evasion,phase,obstacle,diving,trails:!scene.calm,time:scene.calm&&!walk?0:clock,walk,travel,pace,skillId,classId,kit,
     // A buff can prime an attack while the player has no target. Keep
     // the support gesture quiet until the simulation sends the weapon clip.
     strike:skillId&&!work?fighting:undefined,
