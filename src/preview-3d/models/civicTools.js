@@ -49,11 +49,13 @@ function nozzle(m,p){
   },1,0,j*tau/6);
   band(.602,.019,.093,ink);
   band(.619,.004,.056,0x489abb);
-  for(const d of sides){
-    m.rod(.082*d,0,.192,.115*d,0,.192,.048,p.edge,9);
-    stroke(m,[[.113*d,0,.192],[.119*d,.162,.089],[0,.162,.089]],.017,navy);
-  }
-  m.rod(-.071,.162,.089,.071,.162,.089,.023,p.c);
+  for(const d of sides)m.rod(.082*d,0,.192,.115*d,0,.192,.048,p.edge,9);
+}
+function valve(m,p,pull){
+  m.group(0,0,.192,0,()=>{
+    for(const d of sides)stroke(m,[[.113*d,0,0],[.119*d,.222,-.048],[0,.222,-.048]],.017,navy);
+    m.rod(-.071,.222,-.048,.071,.222,-.048,.023,p.c);
+  },1,pull||0);
 }
 function signal(m,p){
   m.frustum(0,.066,0,.036,.033,.404,p.shadow,10);
@@ -175,10 +177,11 @@ const fixed={
   civil_servant:(m,p)=>brief(m,p,false),staff_nurse:(m,p)=>brief(m,p,true),policeman:baton,estate_technician:spanner,
   mrt_controller:signal,property_agent:sign,wildlife_rescuer:net,carpark_attendant:tickets,firefighter:nozzle,
 };
-export function civic(m,id,p,k,active,slot,netPull){
+export function civic(m,id,p,k,active,slot,netPull,pull){
   if(id==='unemployed')return cover(m,p,['C','B','T','V'].includes(slot)?active:0);
   if(id==='queue_marshal')return stanchion(m,p,k);
   rigid(m,'civic:'+id+':'+p.id,m=>fixed[id](m,p));
+  if(id==='firefighter')valve(m,p,pull);
   if(id==='wildlife_rescuer'){
     if(netPull)webbing(m,...netPull);
     else rigid(m,'civic:net',m=>webbing(m,0,-.31));

@@ -1,4 +1,5 @@
 import {effortOf,handTime,phrasing} from './phrasing.js';
+import {serviceStance} from './serviceStance.js';
 import {shootingStance} from './shootingStance.js';
 import {plant} from './plant.js';
 import {ease} from './joints.js';
@@ -185,8 +186,9 @@ export function transfer(id,p,skill,hand,stance,tuck) {
     gaze=0;
     if(id==='firefighter'){lean=.053*ready-.062*brace;pull-=.056*pressure;}
   }
-  if((pistol||id==='sniper')&&skill&&t){
-    const position=shootingStance(id,p,stance,planted);
+  if((pistol||scoped)&&skill&&t){
+    const stanceFor=pistol||id==='sniper'?shootingStance:serviceStance;
+    const position=stanceFor(id,p,stance,planted);
     turn+=position.turn;
     rise+=position.y;
     lean+=position.pitch;
