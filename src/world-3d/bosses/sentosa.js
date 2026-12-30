@@ -1,6 +1,7 @@
 // The waterfront guardian is carved from white curls above a blue-scaled
 // fish. Keep the three targets on the actual moving mane, jaw and jet.
 import {undyed} from '../paint/palette.js';
+import {marble} from './tresses.js';
 import {breakers} from './crest.js';
 import {whiskers} from './maneForms.js';
 import {lionPaw} from './lionpaw.js';
@@ -35,14 +36,15 @@ function mane(m,chip){
   // The little blue jewel is set in the carved forelock. When the
   // player chips the mane the crown and its setting go with it.
   if(!chip)m.group(.031,.368,-.033,.097,()=>coronet(m,.132,0x138fe3,0xffbd25,0x9d5716,5),1,.11,-.123);
+  marble(m,chip);
   // A pair of rolled bangs followed by overlapping layers of stone curls.
-  m.ellipsoid(0,-.02,-.081,.318,.346,.311,wave,16,9);
+  m.ellipsoid(0,-.02,-.081,.308,.336,.301,crest,16,9);
   for(const d of sides){
     for(let j=0;j<4;j++){
       const a=.886+j*.704;
       const x=d*.294*Math.sin(a),z=.305*Math.cos(a)-.038;
-      lock(m,x,-.146+.033*Math.sin(a),z,d*a,1.091+.052*(j%2),d,chip&&j%2===0);
-      lock(m,x*.932,.048+.027*Math.cos(a),z,d*a,.949+.091*(j%2),d,chip&&j===1);
+      if(j%2===1)lock(m,x*.872,-.136+.033*Math.sin(a),z*.93,d*a,1.007,d,chip&&j===1);
+      lock(m,x*.851,.044+.027*Math.cos(a),z*.969,d*a,.831+.067*(j%2),d,chip&&j===1);
     }
     m.ellipsoid(d*.227,.203,.012,.103,.111,.073,silk,12,7);
     m.ellipsoid(d*.235,.197,.056,.063,.068,.044,0xf898a2,10,6);
@@ -50,6 +52,12 @@ function mane(m,chip){
       [.175*d,.198,.128,.067,chalk],[.207*d,.132,.161,.035,wave],[.182*d,.093,.209,.004,crest]],9);
     if(!chip)m.curve([[.062*d,-.14,.079,.069,wave],[.149*d,-.224,.125,.089,chalk],
       [.21*d,-.313,.078,.062,wave],[.222*d,-.34,.032,.032,crest],[.27*d,-.361,.009,.001,wave]],9);
+  }
+  for(const d of sides)for(let j=0;j<2;j++){
+    const x=(.058+.123*j)*d;
+    m.curve([[x,.249,-.147,.035,wave],[x,.191,-.324,.082,silk],
+      [x*.81,.083,-.344,.093,wave],[x*1.074,-.042,-.392,.061,chalk],
+      [x*1.19,-.126,-.428,.036,crest],[x*1.421,-.097,-.49,.003,silk]],8);
   }
   for(let i=-1;i<=1;i++)lock(m,.128*i,-.303-.042*(i===0),.118-.062*Math.abs(i),i*.52,.843,i<0?-1:1,chip&&i!==0);
   // The painted guardian has a swept marble forelock, with scalloped
@@ -152,7 +160,7 @@ function guardian(m,p){
     foot(m,d,.081+.069*Math.max(0,-d*step)+(d>0?.03*drive:0),.187+.061*d*step+.051*drive,p);
   }
   const y=.793+.014*beat-.069*prep+.042*drive;
-  m.group(0,y,.154+.117*drive,step*.083+.391*(1-drive),()=>{
+  m.group(0,y,.154+.117*drive,step*.083+.596*(1-drive),()=>{
     whiskers(m,p);
     joint(m,p,0,.292,.082,-.016,.174,chip=>{
       if(p.form?.lair)return sculpture(m,'merlion/wave/'+chip,q=>breakers(q,chip));
@@ -174,6 +182,11 @@ function guardian(m,p){
       m.curve([[d*.047,.063,.326,.004,dark],[d*.077,.084,.329,.01,dark],
         [d*.131,.101,.305,.014,0x324570],[d*.179,.109,.261,.002,crest]],6);
       m.ellipsoid(.184*d,-.021,.258,.043,.026,.019,pink,9,5);
+      if(!m.coarse)for(let j=0;j<3;j++){
+        const x=(.103+.02*j)*d,y=-.048-.018*j;
+        m.curve([[x,y,.317,.003,crest],[x+.052*d,y+.02,.339,.004,sea],
+          [x+.128*d,y+.028-.025*j,.349,.001,crest]],4);
+      }
     }
     m.group(0,0,.046,0,()=>{
       joint(m,p,1,-.068,-.088,.304,.119,chip=>jaw(m,p,chip));
