@@ -184,14 +184,6 @@ export function hood(m,id,dark,cloth,edge) {
         (u,v)=>v===0?dark:welt,d>0);
     }
   }
-  if(zealot)m.group(...skive(.634,5.7,.023),.385,()=>{
-    m.ellipsoid(0,-.011,0,.066,.072,.041,brass,13,7);
-    m.curve([[0,-.062,.012,.009,0xe6390c],[0,-.012,.031,.061,0xff600c],
-      [-.014,.027,.031,.046,0xffac16],[.003,.088,.029,.019,gold],
-      [.026,.126,.028,0,gleam]],10);
-    m.curve([[0,-.055,.067,0,gold],[0,-.022,.079,.024,gleam],
-      [-.007,.001,.081,.017,gleam],[.004,.046,.07,0,gold]],7);
-  },1.47,-.12,-.364);
 }
 function lining(m,id,shade,cloth,edge) {
   const rogue=id==='rogue';

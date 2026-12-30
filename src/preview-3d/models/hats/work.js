@@ -179,8 +179,8 @@ export function softHat(m,hat,dark,cloth,edge) {
     if(hat==='newsboy')newsboy(m,dark,cloth);
     if(hat==='service')coffeeCap(m,dark,cloth);
     if(hat==='sweatband'){
-      const cuff=band(m,1.242,.129,.371,cloth,edge,dark,true);
-      for(const v of [.242,.724])piping(m,t=>cuff(t,v),32,.009,pearl);
+      const cuff=band(m,1.24,.141,.371,0xe74b20,edge,dark,true);
+      for(const v of [.193,.764])piping(m,t=>cuff(t,v),32,.014,0xffda58);
       m.group(-.122,1.343,.247,-.39,()=>{
         for(const d of [-1,0,1])m.block(.031*d,0,.008,.019,.085,.012,edge,.004);
       },1,-.608,-.347);

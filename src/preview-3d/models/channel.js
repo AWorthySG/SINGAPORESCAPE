@@ -4,6 +4,10 @@ import {focus} from './foci.js';
 import {track} from './leverage.js';
 import {socket} from './contact.js';
 
+// The Sorcerer's casting primer is part of the basic costume. A fitted
+// off-hand takes its place and continues to own the grip and page turn.
+const primer={guardPattern:{id:'sorcerer-study',tome:true,c:0x542963,shadow:0x301934,
+  edge:0xffbe56,gem:0xff78b4,shine:0xffedbe,rank:2,mark:'moon',seed:17}};
 export const crystals={wizard:[-.26,1.04,1.4],sorcerer:[-.22,.96,1.25]};
 const atRest=[-.501,.612,.222,0,.283,.129];
 const ready=[-.585,.787,.356,-.298,.263,.204];
@@ -136,10 +140,11 @@ export function cast(m,p) {
     hand[1]+=(grip[1]-.21-hand[1])*brace;
     hand[2]+=(grip[2]+.166-hand[2])*brace;
   }
-  if(kit?.guardPattern?.tome){
+  const book=id==='sorcerer'&&!kit?.guardPattern&&!kit?.shield&&!kit?.dual?primer:kit;
+  if(book?.guardPattern?.tome){
     hand[0]=Math.max(.315,hand[0]);
     hand[1]=Math.min(.633,hand[1]);
   }
   arm(m,1,hand,trim);
-  spellPages(m,kit,hand,time,t,p.active);
+  spellPages(m,book,hand,time,t,p.active);
 }

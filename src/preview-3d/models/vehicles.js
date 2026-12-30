@@ -1,3 +1,4 @@
+import {fleetLivery} from './atelier/transit.js';
 import {letters} from '../../world-3d/city/letters.js';
 import { cabin,pressedPanels,tyre,enamel } from './bodywork.js';
 import { finish,surface,illuminated } from '../surfaces.js';
@@ -7,7 +8,7 @@ import {slingBag,fleetTrim} from './driverGear.js';
 import { fittings, indicators, deliveryTrim } from './coachwork.js';
 import { shoe } from './shoes.js';
 import { arm } from './joints.js';
-import { badge, gold, ink, pearl, rigid, silver, sides, smile } from './figure.js';
+import { gold, ink, pearl, rigid, silver, sides, smile } from './figure.js';
 import { costume } from './costume.js';
 
 const windowBlue=0x245372,navy=0x19304a,sky=0x79cacc;
@@ -71,22 +72,13 @@ function chassis(m,bus) {
     m.block(0,1.157,-.457,1.144,.117,.448,cream,.058);
     for (const d of sides) {
       m.block(d*.598,.633,-.114,.036,.117,.796,cream,.017);
-      m.block(d*.621,.646,-.242,.022,.05,.152,fleet);
-      m.block(d*.621,.39,.064,.023,.095,.257,cream,.009);
+      m.block(d*.621,.646,-.242,.022,.026,.14,fleet);
+      m.block(d*.621,.417,-.061,.023,.167,.202,cream,.024);
     }
     m.ellipsoid(0,.706,.638,.081,.011,.092,pearl);
     m.ellipsoid(0,.715,.638,.052,.009,.065,fleet);
-    m.block(0,1.273,-.462,.397,.131,.172,fleet,.032);
-    badge(m,0,1.276,-.373,.057,gold);
-    m.group(0,1.273,-.552,Math.PI,()=>{
-      surface(m,illuminated.sign,()=>letters(m,0,0,.004,.273,.082,'PHV',cream));
-    });
-    for(const d of sides){
-      m.group(.624*d,.635,.044,d*Math.PI*.5,()=>{
-        surface(m,finish.matte,()=>letters(m,0,0,.003,.242,.087,'PHV',0x0b7058));
-      });
-    }
   }
+  fleetLivery(m,bus);
 }
 
 function delivery(m,p,turn,spin){
@@ -94,11 +86,15 @@ function delivery(m,p,turn,spin){
   deliveryTrim(m,turn);
   const yaw=turn*.74;
   m.block(0,.148,0,.282,.079,.937,navy,.039);
-  m.block(0,.186,0,.262,.039,.771,busPaint,.017);
+  m.block(0,.186,0,.262,.039,.771,0x1a2131,.017);
+  for(const d of sides){
+    m.rod(.134*d,.158,-.351,.134*d,.158,.331,.01,0xceee57,5);
+    m.rod(.052*d,.337,.457,.051*d,.669,.41,.009,fleet,5);
+  }
   for(let i=-6;i<=6;i++)m.box(0,.208,i*.053,.226,.008,.018,0x344c54);
   for (const d of sides) wheel(m,0,.133,.475*d,.132,spin,d,d>0?turn:0);
   m.rod(0,.16,.476,0,.882,.376,.052,navy);
-  m.rod(0,.325,.459,0,.783,.396,.055,busPaint);
+  m.rod(0,.325,.459,0,.783,.396,.055,ink);
   // Handlebar and stem stay on the same hinge. Stagger the feet on the
   // narrow deck and transfer weight over the front foot during a swing.
   m.group(0,.878,.375,yaw,()=>{

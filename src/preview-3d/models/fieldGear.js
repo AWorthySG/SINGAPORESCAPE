@@ -13,7 +13,7 @@ function shaft(m,long,i,p) {
   fletching(m,long,p,a,i);
 }
 export function fletching(m,long,p,a=0,i=0){
-  const colour=p?.gem||(long?0xaee348:0xef5a29);
+  const colour=p?.gem||(long?0xe8bb45:0x8bbd42);
   // Three angled vanes wrap around the shaft. Their barred tips and
   // separate nocks remain visible when the camera turns behind the hero.
   surface(m,finish.feather,()=>{
@@ -25,8 +25,8 @@ export function fletching(m,long,p,a=0,i=0){
         return [Math.sin(theta)*r,a-.229+t*.137+.053*k+.005*Math.sin(t*9)*k,Math.cos(theta)*r];
       };
       sheet(m,vane,8,3,(t,k)=>t===.75?pearl:t===.875?tint(colour,.53):
-        tint(j===1?0xffc445:colour,.76+.349*k+.187*t));
-      piping(m,t=>vane(t,1),8,.0039,j===1?gold:colour,4);
+        tint(j===1?(p?0xffc445:pearl):colour,.76+.349*k+.187*t));
+      piping(m,t=>vane(t,1),8,.0039,j===1?(p?gold:pearl):colour,4);
     }
   });
   m.frustum(0,a-.23,0,.015,.015,.026,ink,7);
@@ -165,7 +165,10 @@ function drums(m,cloth) {
     m.frustum(0,0,0,.064,.064,.022,gold,12);
     m.box(0,.016,0,.046,.017,.046,0x863f2e);
   },1,1.57);
-  for(const d of sides) m.rod(.124*d,-.126,.064,.093*d,-.193,.033,.014,brass,6);
+  for(const d of sides){
+    m.rod(.122*d,-.069,.062,.093*d,-.193,.033,.014,brass,6);
+    bead(m,.093*d,-.193,.033,.02,gold);
+  }
 }
 function crossedAxe(m) {
   for (const d of sides) {

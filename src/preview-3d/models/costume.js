@@ -1,3 +1,13 @@
+import {neighbourhood,localCap} from './atelier/neighbourhood.js';
+import {tailcoat,studioCap} from './atelier/tailcoats.js';
+import {transitCoat,transitCap} from './atelier/transit.js';
+import {serviceCoat,serviceCap} from './atelier/service.js';
+import {trades,tradesCap} from './atelier/trades.js';
+import {ceremony,vesture} from './atelier/festival.js';
+import {fieldCap,fieldJacket} from './atelier/field.js';
+import {battleDress,parade} from './atelier/armour.js';
+import {brush,paintVersion} from './atelier/pigment.js';
+import {fitHeadpiece,portraitFit} from './atelier/form.js';
 import {hair} from './garland.js';
 import {tassel} from './folds.js';
 import {streetwear} from './streetwear.js';
@@ -169,7 +179,8 @@ export function costume(m,id,time,walk,kit,motion={}) {
   const covered=!!(kit?.cape||trailing&&!['tank','delivery','quiver'].includes(detail));
   const pack=aux?.box||aux?.quiver;
   const hidePack=!!(covered||pack);
-  rigid(m,'suit/'+id+'/'+look+'/'+hidePack+'/'+(!look&&kit?.mail?.id),part=>{
+  const study=!look?paintVersion(id):'';
+  rigid(m,'suit/'+id+'/'+look+'/'+hidePack+'/'+(!look&&kit?.mail?.id)+(kit?.mail?'':study),part=>{
     if(kit?.mail&&!look){
       jacketShape(part,kit.mail,false,()=>overcoat(part,kit.mail,id,palette));
       if(!hidePack)fieldGear(part,id,palette);
@@ -179,11 +190,22 @@ export function costume(m,id,time,walk,kit,motion={}) {
       if(!look||look===2||look===4){
         if(!hidePack)fieldGear(part,id,palette);
         tailoring(part,id,palette,hidePack);
+        if(!look){
+          battleDress(part,id,palette,hidePack);
+          fieldJacket(part,id,palette);
+          vesture(part,id,palette);
+          neighbourhood(part,id,palette,hidePack);
+          tailcoat(part,id,palette,hidePack);
+          transitCoat(part,id,palette,hidePack);
+          serviceCoat(part,id,palette,hidePack);
+          trades(part,id,palette,hidePack);
+        }
       }
     }
     if(id==='firefighter'&&!look&&!hidePack)breathingSet(part);
     if(!kit?.mail||look)drape(part,0,cut==='cuirass'||cut==='plates'?'mail':'hero');
     fitJacket(part);
+    if(study&&!kit?.mail)brush(part,id);
     // Separate the plate skirt from the articulated boots with a soft
     // padded lining. Stop at the lower rim so bright piping stays clear.
     if(!look&&!kit?.mail&&(cut==='cuirass'||cut==='plates'||detail==='quiver')){
@@ -193,7 +215,10 @@ export function costume(m,id,time,walk,kit,motion={}) {
       ],clothLevel?12:20,true,true));
     }
   },clothLevel);
-  if(!look&&!kit?.mail)onCollar(m,()=>ties(m,id,time,walk,motion,palette));
+  // The hems, ribbons and cape move independently of the jacket. Keep
+  // their animated surfaces in step with the selected palette.
+  const draped=m.sleeve?.dyes||palette;
+  if(!look&&!kit?.mail)onCollar(m,()=>ties(m,id,time,walk,motion,draped));
   if(!look&&kit?.greaves)rigid(m,'hem/'+kit.greaves.id,part=>{
     hem(part,kit.greaves);
     fitJacket(part);
@@ -205,6 +230,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
   const worn=!look&&!work&&kit?.helmPattern;
   const dye=work?0:kit?.helm;
   const fitted=worn&&(!melee||worn.family==='plate'&&/helm(et)?$/.test(worn.base))?worn:null;
+  const broad=portraitFit(m);
   const wreath=fitted&&id==='dancer'&&fitted.base.endsWith('_headdress');
   // Keep the top of a fitted helmet just clear of the crown. Decorations
   // that float above the hairline still sit on their original mount.
@@ -212,7 +238,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
     /helm(?:et)?$/.test(fitted.base)?1.262:1.348;
   crown(m,(motion.look||0)-(motion.turn||0),motion.nod,motion.level,.024,()=>{
     const first=m.count;
-    rigid(m,fitted?'hat/'+id+'/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(dye||0),part=>{
+    rigid(m,fitted?'hat/'+id+'/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(dye||0)+(broad?'/portrait':'')+study,part=>{
       if(wreath)surface(part,finish.hair,()=>hair(part));
       if(fitted)return part.group(0,level,0,0,()=>headpiece(part,fitted,id));
       if(look===7)stockingCap(part,dark,cloth);
@@ -223,7 +249,19 @@ export function costume(m,id,time,walk,kit,motion={}) {
       if(!look){
         if(work)shiftGear(part,id,palette);
         else hatFittings(part,id);
+        surface(part,finish.metal,()=>parade(part,id,palette),trimPalette);
+        surface(part,finish.cloth,()=>{
+          fieldCap(part,id,palette);
+          ceremony(part,id,palette);
+          localCap(part,id,palette);
+          studioCap(part,id,palette);
+          transitCap(part,id,palette);
+          serviceCap(part,id,palette);
+          tradesCap(part,id,palette);
+        },trimPalette);
       }
+      if(broad)fitHeadpiece(part);
+      if(study&&!dye)brush(part,id);
       metal(part,0,dye);
     },clothLevel);
     if(!look&&!fitted){
@@ -239,7 +277,8 @@ export function costume(m,id,time,walk,kit,motion={}) {
     if(!look&&kit?.pendant)wornPendant(m,kit.pendant,{time,walk,...motion});
     if (kit?.scarf) scarf(m,kit.scarf,time,walk);
     if(covered){
-      mantle(m,id,{time,walk,...motion},dark,kit?.cape||cloth,cut==='mantle'?gold:edge,kit?.cloak);
+      const tones=kit?.cape||kit?.cloak?palette:draped;
+      mantle(m,id,{time,walk,...motion},tones[0],kit?.cape||tones[1],cut==='mantle'?gold:tones[2],kit?.cloak);
     }
   });
 }

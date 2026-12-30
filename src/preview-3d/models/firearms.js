@@ -203,6 +203,18 @@ function scopeRifleFrame(mesh,pattern,cycle){
     m.block(0,-.061,.018,.136,.196,.046,blue,.013);
     m.block(0,-.064,.046,.141,.179,.018,p.edge,.006);
     stock(m,p);
+    // The carry sling is attached to both swivels. Run down the far
+    // side of the magazine, clear of the forehand and the sight line.
+    surface(m,finish.leather,()=>{
+      const at=(t,v)=>{
+        const a=Math.sin(t*Math.PI);
+        return [-.044-.088*a+.047*v,-.136-.192*a+.096*t+.012*v,.099+t*.743];
+      };
+      sheet(m,at,16,3,(t,v)=>v===0||v===1?0x512b29:0x995433);
+      for(const v of [0,1])piping(m,t=>at(t,v),15,.006,0x4d2a26,5);
+      m.rod(-.024,-.137,.103,-.029,-.079,.103,.016,0xb88441,6);
+      m.rod(-.021,-.048,.841,0,-.023,.841,.015,0xbb8741,6);
+    });
     m.rod(0,-.18,.16,0,-.196,.151,.052,p.edge,9);
     m.block(0,-.006,.431,.127,.127,.502,p.c,.017);
     m.block(0,-.117,.409,.085,.153,.133,blue,.011);

@@ -139,6 +139,18 @@ function pocketItem(m,id,c) {
 
 // The print is flush with the cloth. Thin interlocking contours give a
 // broken woodland pattern without bumps sticking out through the belt.
+// The digital fatigues use irregular blocks aligned to the seam, while
+// the Sniper's smock is made from an organic leaf pattern.
+function fatigues(m){
+  const tones=[0x344723,0x798c35,0x313721,0x96a24c,0x45582e];
+  const tiles=[[0,0,2],[1,1,2],[2,2,1],[-1,1,1],[0,-1,1]];
+  for(let i=0;i<22;i++){
+    const a=i*tau/22,y=.319+.031*((i*7)%12),c=tones[(i*3)%5];
+    for(const [x,z,w] of m.coarse?tiles.slice(0,2):tiles)
+      sheet(m,(u,v)=>follow(a+.084*(x+u*w),y+.039*(z+v),.015+.002*(i%2)),w,1,c);
+  }
+}
+
 function woodland(m,shade,c,edge) {
   for(let i=0;i<24;i++){
     const a=i*tau/24;
@@ -181,7 +193,8 @@ export function utility(m,id,[shade,main,edge]) {
   const belted=service||id==='ns_regular'||id==='wildlife_rescuer';
   const metal=service?edge:outdoor?0xebac51:silver;
   const contrast=id==='event_photographer'?fold:id==='queue_marshal'?edge:tint(main,1.239);
-  if(army)woodland(m,shade,main,id==='sniper'?0x808a3d:0x9d9a4b);
+  if(id==='ns_regular')fatigues(m);
+  else if(army)woodland(m,shade,main,0x808a3d);
   // A cutaway between the tails. The lower piping disappears underneath
   // the belt at the waist, leaving a small hem visible below.
   for(const d of sides){

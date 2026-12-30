@@ -33,7 +33,7 @@ export function leaves(m,x,y,z,size=1) {
 }
 export function glasses(m,colour) {
   for(const d of sides){
-    m.group(d*.148,1.061,.343,d*.37,()=>{
+    m.group(d*.148,1.068,.35,d*.37,()=>{
       const rim=[];
       for(let i=0;i<=32;i++){
         const a=i*Math.PI/16;
@@ -57,7 +57,7 @@ export function glasses(m,colour) {
         [.079,-.064,.012,0]],5);
     });
   }
-  m.curve([[-.048,1.061,.382,.012,colour],[0,1.075,.39,.011],[.048,1.061,.382,.012]],8);
+  m.curve([[-.048,1.068,.389,.012,colour],[0,1.084,.4,.011],[.048,1.068,.389,.012]],8);
 }
 
 function horn(m,d){
@@ -141,11 +141,6 @@ function cap(m,id,hat,dark,main,edge) {
   }
   if (woven) {
     weave(m,conical);
-  } else if (id==='grab_driver') {
-    m.ellipsoid(0,1.502,.32,.076,.076,.028,gold);
-    m.tri([-.071,1.476,.343],[0,1.369,.359],[.071,1.476,.343],gold);
-    bead(m,0,1.509,.342,.04,0x065957);
-    bead(m,-.009,1.518,.368,.017,0x7efbd3);
   } else if (hat==='western') {
     m.ellipsoid(0,1.437,.325,.067,.076,.023,edge);
     badge(m,0,1.445,.352,.06,gold,5);

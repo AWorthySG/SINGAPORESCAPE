@@ -1,3 +1,4 @@
+import { withStudy } from '../preview-3d/models/atelier/pigment.js';
 import { linked, partners } from '../arena/teamViews.js';
 import { duration } from '../preview-3d/awakening/timeline.js';
 import { displayModel } from '../world-3d/display.js';
@@ -35,7 +36,10 @@ export function stage(m,row,s,time,yaw,tilt,width,height) {
     s.floor=s.duet.floor;s.actorsEnd=s.duet.actorsEnd;
     return cam;
   }
-  if(row.job&&!s.path)return stageHero(s,m,time,yaw,tilt,width,height);
+  if(row.job&&!s.path){
+    if(s.trial)return withStudy(s.trial,()=>stageHero(s,m,time,yaw,tilt,width,height));
+    return stageHero(s,m,time,yaw,tilt,width,height);
+  }
   if(s.path)s.type='awakening';
   const cam=displayModel(training,m,s,time%s.period,yaw,tilt,width,height);
   if(!cam||!m.count)return null;

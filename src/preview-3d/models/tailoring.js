@@ -85,14 +85,6 @@ function uniforms(m,id,[shade,main,edge,,cut]) {
   if(id==='tuition_teacher')argyle(m);
   if(['property_agent','middle_manager','wedding_emcee','financial_advisor'].includes(id))
     pinstripes(m,shade,edge,id==='property_agent');
-  if (id==='staff_nurse') {
-    m.group(.207,.559,.423,.458,()=>{
-      m.block(0,0,0,.148,.112,.039,shade,.013);
-      m.block(0,0,.017,.135,.103,.021,pearl,.012);
-      m.box(0,0,.028,.026,.071,.012,0xf44453);
-      m.box(0,0,.029,.069,.026,.012,0xf44453);
-    });
-  }
   if(id==='property_agent'||id==='middle_manager') {
     m.block(.217,.543,.402,.134,.1,.017,shade,.008);
     for (const d of sides) m.rod(.213+d*.02,.595,.416,.221+d*.022,.67,.422,.011,d===1?gold:ink);

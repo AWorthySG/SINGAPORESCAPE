@@ -33,7 +33,7 @@ const rings=(m,rows,n)=>m.lathe(rows,n,true);
 export function hero(m, p = {}) {
   const previous=m.attire,sleeve=m.sleeve,stance=m.stance;
   m.stance=null;
-  m.sleeve=sleeveStyle(p.kit?.outfit||p.classId||p.kit?.grip,p.kit?.costume);
+  m.sleeve=sleeveStyle(p.kit?.outfit||p.classId||p.kit?.grip,p.kit?.costume,!!p.kit?.mail);
   m.attire=p.kit?.costume?null:p.kit;
   const old=mount(m,p);
   try { actorSurface(m,finish.cloth,()=>dressedHero(m,p),tailoring); } finally { m.mount=old;m.attire=previous;m.sleeve=sleeve;m.stance=stance; }

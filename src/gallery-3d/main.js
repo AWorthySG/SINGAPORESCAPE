@@ -1,3 +1,4 @@
+import { decodeStudies } from './study-link.js';
 import { skipper } from './sailing.js';
 import { setupStudy,workIndex } from './fieldnotes.js';
 import { waterSetup } from './angling.js';
@@ -44,6 +45,7 @@ function openGallery(){
   }
   function update(){
     const {row,tab}=api;
+    if(tab!=='outfit'||!api.paintOffer)api.s.trial=null;
     const top=body.scrollTop;
     const old=document.activeElement;
     const focus=body.contains(old)||tabs.contains(old)?old.textContent:null;
@@ -85,6 +87,12 @@ function openGallery(){
     body.scrollTop=0;
   }
   const choose=api.visit=library(visit);
+  api.tryPaint=id=>{
+    if(id!==api.row.id)choose(byKey.get('class/'+id));
+    api.showPaint=true;
+    switchTo('outfit');
+    body.querySelector('.fabric')?.scrollIntoView({block:'nearest'});
+  };
   $('expand').onclick=()=>{
     const wide=document.body.classList.toggle('wide');
     $('expand').setAttribute('aria-pressed',String(wide));
@@ -101,7 +109,14 @@ function openGallery(){
       else openPartyPractice(host);
       return;
     }
+    const offer=qs.get('paint');
+    api.paintOffer=null;
     choose(byKey.get(qs.get('piece'))||byKey.get('class/pistoler'),qs.get('action'));
+    if(offer&&api.row.job){
+      api.paintOffer=decodeStudies(offer);
+      api.tryPaint(api.row.id);
+      if(offer!=='1'&&!api.paintOffer)note('Could not open these colours. Choose your palette file instead.');
+    }
   };
   window.addEventListener('hashchange',fromHash);
   fromHash();

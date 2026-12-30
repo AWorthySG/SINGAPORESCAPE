@@ -273,3 +273,18 @@ body.wide #hint{display:none}
   #body :is(.key-guide,.field-key),#body .moves .btn-row img + b.practice-key{display:none}
 }
 
+#body .fabric{background:#e7f3ea;border:1px solid #bbd6cb}
+#body .fabric summary{cursor:pointer;font-weight:950;line-height:1.5;color:var(--ocean)}
+#body .fabric summary:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+#body .fabric .stat,#body .fabric .preview:not(:empty){margin-top:9px}
+#body .fabric p:empty{display:none}
+#body .dye-set{display:inline-flex;align-items:center;margin-left:.55em;vertical-align:middle}
+#body .dye-set i{height:1.1em;width:1.1em;border-radius:50%;border:1px solid #14324340;box-shadow:0 0 0 1px #fff}
+#body .dye-set i+i{margin-left:3px}
+#body .fabric button{white-space:normal;max-width:100%}
+
+#body .fabric [hidden]{display:none!important}
+#body .fabric .colours{margin:8px 0 10px}
+#body .fabric .colours>div{max-height:13rem;overflow:auto;overscroll-behavior:contain}
+#body .fabric .colours button{display:flex;align-items:center;justify-content:space-between;width:100%;margin:4px 0;text-align:left;min-height:40px}
+#body .fabric .colours .dye-set{flex:none}

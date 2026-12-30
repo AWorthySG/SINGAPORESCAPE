@@ -39,6 +39,7 @@ function hew(m,p){
   if(id==='samurai'&&!m.rack)scabbard(m,check);
 }
 
+import {boxingMitt} from './handwear.js';
 import {pairedMotion} from './handToHand.js';
 function paired(m,p) {
   const {id,t,slot:key,trim}=p;
@@ -46,7 +47,9 @@ function paired(m,p) {
     const {hand,yaw,pitch,roll,scale,cut}=pairedMotion(p,d);
     arm(m,d,hand,trim);
     if (d===1 && p.kit?.dual===false) {
-      carryGuard(m,p.kit,hand,.553-(key==='T'?.453*p.active:0));
+      if(!p.kit.shield&&!p.kit.guardPattern&&id==='brawler'){
+        m.group(...hand,yaw,()=>boxingMitt(m,d),1,pitch,roll);
+      }else carryGuard(m,p.kit,hand,.553-(key==='T'?.453*p.active:0));
       continue;
     }
     const pat=d===1?p.kit?.otherPattern:p.kit?.pattern;

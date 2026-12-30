@@ -181,7 +181,6 @@ const wraps={
   dancer:[0x22714e,0x87cd71,0xe1de77],
   monk:[0xde4e0e,0xff9c19,0xffdc4f],
   karung_guni:[0x184954,0x147981,0x65bab1],
-  durian_seller:[0x90401f,0xc27533,0xe79542],
   novice:[0x14635a,0x269381,0xffd752]
 };
 export function silks(m,id,palette) {
@@ -194,7 +193,7 @@ export function silks(m,id,palette) {
     mala(m);
     return;
   }
-  if(id==='durian_seller'||id==='karung_guni'||id==='novice'){
+  if(id==='karung_guni'||id==='novice'){
     if(id==='karung_guni') {
       checks(m);
       workPocket(m,main,dark,0xbad1a1);
@@ -202,19 +201,11 @@ export function silks(m,id,palette) {
       return;
     }
     sash(m,1,main,light,dark,.163,.154,.611,.023);
-    if(id!=='durian_seller'){
-      buckle(m,1,-.063,.512,.859);
-      m.group(.259,.621,.396,.563,()=>{
-        m.block(0,0,0,.143,.133,.028,0xf7bc74,.011);
-        for(const d of sides)for(const s of sides)m.rod(.055*d,.047*s,.019,.038*d,.032*s,.019,.006,dark,4);
-      });
-    } else {
-      workPocket(m,main,dark,0xffb759);
-      m.group(...follow(-.534,.422,.107),-.527,()=>{
-        leaves(m,0,0,0,1.294);
-        bead(m,0,-.012,.027,.018,gold);
-      },1,-.061,-.349);
-    }
+    buckle(m,1,-.063,.512,.859);
+    m.group(.259,.621,.396,.563,()=>{
+      m.block(0,0,0,.143,.133,.028,0xf7bc74,.011);
+      for(const d of sides)for(const s of sides)m.rod(.055*d,.047*s,.019,.038*d,.032*s,.019,.006,dark,4);
+    });
     return;
   }
   const ranger=id==='ranger',dancer=id==='dancer';

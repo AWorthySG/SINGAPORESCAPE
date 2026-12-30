@@ -7,24 +7,27 @@ import {bead,brass,gleam,gold,ink,leather,pearl,sides,silver,tau} from './figure
 // Cut the apron and its pocket against the same pattern. Keep a little
 // ease at the ties. Bunched material forms the return on each side.
 const aprons={
+  durian_seller:[0x4e561c,0x93532c,0xcad556],
   hawker:[0x8e2938,pearl,0xca3941],
   tailor:[0x09492d,0x1f955b,0xf4b9bd],
   barber:[0x691633,0xa41d37,pearl],
   florist:[0x9e2642,0xf7658c,0xf7c565],
   kopitiam_barista:[0x522920,0xc18542,0xffe4b5],
-  bubble_tea_barista:[0xb23467,0xf26576,0xffedb7],
+  bubble_tea_barista:[0x802556,0xad5887,0xffddb4],
 };
 export function bib(m,id,shade) {
   const [dark,dye,thread]=aprons[id]||[shade,0x774528,pearl];
   const pattern=(u,v)=>{
     const x=u*2-1;
-    const hem=.258+.101*Math.pow(x,4);
+    const hem=.236+.094*Math.pow(x,4);
     const top=.748+.022*x*x;
     const fold=.012*Math.cos(13*x+.33*Math.sin(v*4))*Math.abs(x)*(1-v);
-    const angle=x*(.939-.43*v);
-    return follow(angle,hem+(top-hem)*v,.038+.025*Math.sin(Math.PI*v)+fold);
+    const angle=x*(1.181-.626*v);
+    return follow(angle,hem+(top-hem)*v,.043+.032*Math.sin(Math.PI*v)+fold+.036*(1-v)**2);
   };
-  sheet(m,pattern,23,7,(u,v)=>tint(dye,.99+.027*Math.cos(23*u)));
+  sheet(m,pattern,23,7,(u,v)=>tint(dye,.941+.044*v+.068*Math.cos(26*u-13)));
+  sheet(m,(u,v)=>{const [x,y,z]=pattern(u,0);return [x*(1-.217*v),y+.018*v,z*(1-.232*v)];},
+    20,2,tint(dark,.588),true);
   for(const d of sides){
     const edge=d>0?1:0;
     piping(m,t=>pattern(edge,t),10,.016,dark);

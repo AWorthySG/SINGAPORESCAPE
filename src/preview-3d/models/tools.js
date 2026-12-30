@@ -136,7 +136,17 @@ export function otherTool(m,id) {
     case 'startup_founder': return;
     case 'kopitiam_barista': drink(m); return;
     case 'personal_trainer': shaker(m); return;
-    case 'social_influencer': case 'property_agent': phone(m); return;
+    case 'social_influencer':
+      // The phone is already clipped inside the ring light. This hand
+      // works the shutter remote and its short fabric wrist loop.
+      m.block(0,.079,0,.128,.186,.063,0x243048,.023);
+      m.rod(0,.106,.026,0,.106,.043,.045,pearl,10);
+      m.rod(0,.106,.041,0,.106,.05,.033,0xe64570,10);
+      m.block(0,.044,.033,.044,.012,.011,0x74ffe7,.004);
+      m.curve([[-.021,-.009,0,.01,ink],[-.089,-.115,.032,.011],[-.012,-.163,.042,.011],
+        [.068,-.124,.039,.01],[.03,-.009,0,.009]],6);
+      return;
+    case 'property_agent': phone(m); return;
     case 'estate_technician':
       handle(m,.141,red,.044);
       m.frustum(0,.241,0,.013,.013,.224,silver,7);

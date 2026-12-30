@@ -53,15 +53,6 @@ function tailgate(m) {
   m.block(0,.47,-1.001,.49,.053,.027,teal,.013);
   m.rod(0,.5,-1.008,0,.5,-1.024,.067,silverBlue,14);
   m.rod(0,.5,-1.024,0,.5,-1.036,.047,teal,14);
-  m.group(0,1.27,-.557,Math.PI,()=>{
-    m.block(0,0,0,.325,.092,.028,pearl,.013);
-    for(const d of sides){
-      m.rod(.064*d,.004,.021,.117*d,.004,.021,.009,teal,5);
-      bead(m,.113*d,.004,.023,.016,teal);
-    }
-    m.rod(0,.004,.019,0,.004,.034,.032,teal,9);
-    m.rod(0,.005,.033,0,.005,.041,.014,pearl,8);
-  });
 }
 function serviceBus(m) {
   m.group(0,.951,-1.241,Math.PI,()=>{
