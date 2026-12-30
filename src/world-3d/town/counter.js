@@ -7,7 +7,7 @@ import {leaves} from '../../preview-3d/models/headwear.js';
 
 const red=0xd32b2f,green=0x486322,leaf=0x789735,cream=0xffe3a8;
 function vest(m){
-  const velvet=0x4a2430,satin=0x814040;
+  const velvet=0x552634,satin=0x93422d;
   const fabric=(a,v,z=0)=>{
     const f=Math.max(0,Math.cos(a));
     const slit=.09*Math.max(0,1-4.4*Math.sqrt(2-2*Math.cos(a)));
@@ -17,13 +17,23 @@ function vest(m){
   };
   sheet(m,(u,v)=>fabric(tau*u,v),m.coarse?24:56,10,(u,v)=>tint(velvet,.837+.284*v+.066*Math.sin(7*tau*u)));
   for(const j of [0,1])piping(m,t=>fabric(tau*t,j),48,.011,j?satin:ink);
+  // A separate linen collar and a full brocade back. Pinstripes and
+  // golden darts follow the existing wearer's panels and waist strap.
+  const collar=(u,v)=>{
+    const a=u*tau;
+    const [x,y,z]=fabric(a,1,.017-.034*v);
+    return [x,y+.059*v-.017*Math.sin(a*2),z];
+  };
+  sheet(m,collar,m.coarse?19:36,3,(u,v)=>v===0?brass:pearl);
   for(const d of sides){
+    const waist=(t,k)=>fabric(Math.PI+d*(.93-.74*t+.083*k),.055+.83*t,.006);
+    sheet(m,waist,9,2,(_,u)=>u===0?brass:satin,d<0);
     const lapel=(u,v)=>{
       const a=d*(.024+.846*u);
       return fabric(a,1-v*(.234+.141*Math.sin(3.14*u)),.018+.018*Math.sin(Math.PI*v));
     };
     sheet(m,lapel,12,6,(u,v)=>tint(satin,.835+.212*v),d>0);
-    piping(m,t=>lapel(t,1),13,.008,velvet);
+    piping(m,t=>lapel(t,1),13,.01,brass);
     const pocket=(u,v)=>fabric(d*(.344+.615*u),.344+.079*u+.064*v,.019);
     sheet(m,pocket,7,3,satin,d<0);
     piping(m,t=>pocket(t,.886),9,.007,ink);
@@ -49,6 +59,15 @@ function vest(m){
       m.block(0,0,0,.093,.067,.016,brass,.006);
       m.box(0,0,.01,.071,.044,.009,velvet);
       m.rod(0,-.025,.019,0,.026,.019,.007,gold,6);
+    });
+    // The safe keys sit under the waist adjuster on their own rings.
+    m.group(...strap(.413,.387),Math.PI-.25,()=>{
+      piping(m,t=>[.043*Math.sin(t*tau),-.032+.044*Math.cos(t*tau),.041],11,.011,gold,5);
+      for(const d of sides)m.group(d*.026,-.064,.046,0,()=>{
+        piping(m,t=>[.023*Math.sin(t*tau),.024*Math.cos(t*tau),0],8,.009,brass,4);
+        m.rod(0,-.019,0,0,-.127,0,.013,gold,6);
+        for(const y of [-.091,-.117])m.block(.021*d,y,0,.053,.019,.023,gleam,.003);
+      },d<0?.794:1,-.295,d*.486);
     });
     // A fob chain drapes between the top button and the welt pocket.
     // Trace the actual vest surface so the chain stays on the velvet.

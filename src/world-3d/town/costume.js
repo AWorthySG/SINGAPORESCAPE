@@ -7,6 +7,7 @@ import {lock} from './hair.js';
 import { finish,surface } from '../../preview-3d/surfaces.js';
 import {badge,bead,gold,ink,pearl,leather,sides} from '../../preview-3d/models/figure.js';
 import {flower,headwear,glasses} from '../../preview-3d/models/headwear.js';
+import {hatTrim} from '../../preview-3d/models/millinery.js';
 import {straw} from '../../preview-3d/models/strawBrims.js';
 import {salon} from './salon.js';
 import {strawHat} from './headpieces.js';
@@ -55,7 +56,11 @@ export function localHead(m,s) {
     headwear(m,id,[0x192751,0x3556ad,0xff9f78,'turban']);
   } else if (!localCap(m,s)&&!['flower','curls','grey','bun','knots','comb','part','tuft'].includes(hat)) {
     const crown=id==='rq_ah_peng'?scarlet:id==='town_changi_dev'?0x335097:hat==='tricorn'?navy:cloth;
-    headwear(m,id,[dark,crown,trim,hat]);
+    const hatPattern=[dark,crown,trim,hat];
+    headwear(m,id,hatPattern);
+    if(hat==='helm'||hat==='wizard'){
+      surface(m,hat==='helm'?finish.metal:finish.cloth,()=>hatTrim(m,id,hatPattern));
+    }
     if(id==='rq_ah_peng')bead(m,0,1.599,0,.062,scarlet);
   }
   if(hat==='sun'){

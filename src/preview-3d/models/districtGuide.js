@@ -1,6 +1,7 @@
 import {surface,finish} from '../surfaces.js';
 import {piping,sheet,tint} from '../modelling.js';
 import {bead,brass,gold,gleam,leather,pearl,rigid,sides,tau} from './figure.js';
+import {routeCase} from './fieldCase.js';
 import {straw} from './strawBrims.js';
 
 const lime=0xa9d845,leaf=0x6ba334,pine=0x385726;
@@ -21,6 +22,7 @@ export function sunHelmet(m){
 }
 export function neckerchief(m,wave,walk){
   rigid(m,'guide/collar',g=>{
+    routeCase(g);
     surface(g,finish.cloth,()=>{
       const seam=(u,v)=>{
         const a=u*tau,z=Math.cos(a),r=.341+.043*(1-v)+.021*Math.sin(Math.PI*v);

@@ -8,15 +8,16 @@ const cream=0xffdeb0,red=0xc4262c,leaf=0x5f871a;
 function mantle(m,cloth,trim,clasp,id){
   const nun=id==='light_priestess',rogue=id==='shadow_broker',red=id==='mercenary_duellist';
   const bias=red?.127:rogue?-.069:.019;
-  const last=rogue?.127:red?.19:nun?.298:.234;
+  const last=rogue?.119:red?.178:nun?.264:.176;
   const at=(u,v,z=0)=>{
     const a=(u-.5)*tau,x=Math.sin(a),c=Math.cos(a);
     const front=Math.max(0,c);
     const opening=.696-.053*Math.abs(x);
-    const bottom=last+(opening-last)*front**4+.045*Math.cos(a*2)+bias*x-.093*c;
+    const turn=(red||rogue?.063:.041)*Math.sin(a*(red?3:4))**2;
+    const bottom=last+(opening-last)*front**4+.036*Math.cos(a*2)+bias*x-.059*c+turn;
     const h=bottom+(.804-.053*front-bottom)*v;
-    const w=(.051+.122*Math.max(0,-c))*(1-v);
-    const low=1-v,slack=low*(.021*Math.cos(11*a+.211*v)+.009*Math.cos(7*a+v*.713));
+    const w=(.107+.148*Math.max(0,-c))*(1-v);
+    const low=1-v,slack=low*(.036*Math.cos(11*a+.211*v)+.009*Math.cos(7*a+v*.713));
     const r=.435+w+slack+.019*Math.sin(v*3.14)+z;
     return [x*r,h+.018*low*Math.sin(8*a),c*r*.943];
   };
@@ -45,6 +46,23 @@ function mantle(m,cloth,trim,clasp,id){
       });
     }
   }
+  // A broad inset laid against the gathered back. The collar covers
+  // both ends of the facing and the clasp sits in its own mount.
+  for(const d of sides){
+    const panel=(u,v)=>at(.5+.5*d-d*(.137*u+.062*v*(.253+.747*u)),
+      .336+.562*u-.111*v,.015+.018*Math.sin(Math.PI*v));
+    sheet(m,panel,11,3,(u,v)=>v===0?trim:v===1?braid:tint(facing,1.168),d<0);
+    piping(m,t=>panel(t,.158),11,.009,braid,4);
+  }
+  const [x,cy,z]=at(0,nun?.415:.579,.034);
+  m.group(x,cy,z,Math.PI,()=>{
+    m.ellipsoid(0,0,0,.113,.109,.022,facing,12,5);
+    if(nun){
+      m.block(0,0,.026,.046,.199,.034,gold,.006);
+      m.block(0,.031,.027,.137,.046,.034,gold,.006);
+    }else badge(m,0,0,.026,.131,clasp,red?6:rogue?4:5);
+    bead(m,0,0,.074,.026,red?0xbd2641:0x53cbe4);
+  },nun?.767:1,-.476);
   const fold=(u,v)=>at(u,.788+.211*v,.007+.032*Math.sin(Math.PI*v));
   sheet(m,fold,n,6,(u,v)=>tint(cloth,.778+.237*v));
   piping(m,u=>fold(u,.089),n,.013,tint(trim,.875));

@@ -107,6 +107,7 @@ export function luggage(m,s){
   yoke(m,webbing,hiker);
   m.group(0,hiker?.577:.544,hiker?-.342:-.39,Math.PI,()=>{
     surface(m,finish.cloth,()=>rucksack(m,canvas,webbing,gold));
+    if(hiker)m.group(0,.013,.084,0,()=>blanket(m,webbing),.936);
     if(load==='rolls')maps(m);
     else if(load==='camp')blanket(m,webbing);
     else if(load==='glasses'||load==='trail'){
