@@ -1,7 +1,8 @@
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
 import {vane,vaneTip} from '../creatures/vanes.js';
-import {blade} from '../creatures/foliage.js';
+import {mix} from '../../preview-3d/carpentry.js';
+import {bloom} from './ringlets.js';
 import {shade,sides,cream,gold,brass,pearl,gleam,bead,gem} from './forms.js';
 import {tau} from './finish.js';
 
@@ -11,7 +12,7 @@ function skirt(m,p,s,chip){
   const c=s.mask?0x4e1c75:s.sun?0xc76621:s.leaf?0x357d2d:0xffeced;
   const edge=s.bride?0xe2c6da:s.leaf?0x75a731:gold;
   const n=s.leaf?9:s.sun?11:s.mask?7:13;
-  const r=s.mask?.354:s.sun?.297:s.leaf?.234:.31;
+  const r=s.mask?.354:s.sun?.338:s.leaf?.249:.31;
   const fabric=(u,v)=>{
     const a=tau*u;
     const f=Math.max(0,v-.103)*1.114;
@@ -21,7 +22,7 @@ function skirt(m,p,s,chip){
     const raised=s.mask?.041*Math.cos(a*5+.7):s.bride?.018*Math.cos(a*7):.011*wave;
     const train=v*v*Math.max(0,-Math.cos(a));
     return [w*Math.sin(a),-.052-.371*v+raised*v*v-.021*train,
-      w*.882*Math.cos(a)-train*(s.sun?.221:.143)];
+      w*.882*Math.cos(a)-train*(s.sun?.29:.143)];
   };
   const across=n*(m.coarse?3:6);
   sheet(m,fabric,across,m.coarse?5:11,(u,v)=>{
@@ -42,20 +43,54 @@ function skirt(m,p,s,chip){
   }
 }
 
+// Each leaf has a convex midrib, a rolled underside and a fluted
+// tip. Sweep the back tier out and away from the body as a train.
 function petals(m,flared){
+  const broad=flared?1:.87;
   for(let i=0;i<3;i++){
-    const n=flared?[13,10,7][i]:[11,9,7][i];
-    const ring=[.192,.149,.107][i],width=[.099,.096,.083][i];
-    const length=flared?[.272,.263,.236][i]:[.224,.237,.208][i];
+    const n=[13,10,7][i],width=[.119,.122,.107][i];
     for(let j=0;j<n;j++){
-      const a=(j+.412*i)*tau/n;
-      const tint=flared?[0x18632c,0x69ab20,0xc5e63a][i]:[0x3d8127,0x74a829,0xb2ca2d][i];
-      const hue=shade(tint,1+.14*Math.sin(6.818*j+2*i));
-      m.group(0,-.226+.092*i,0,a,()=>{
-        m.group(0,0,ring,0,()=>blade(m,length,width,.114,hue,.033*Math.cos(a*3),true,
-          shade(hue,1.354)),1,(flared?.734:.943)+.13*Math.cos(3*a+i),.176);
+      const angle=(j+.458*i)*tau/n,back=Math.max(0,-Math.cos(angle));
+      const tint=[0x24713b,0x66a82d,0xa1cd31][i];
+      const hue=shade(tint,1+.113*Math.sin(11.31*j+1.76*i));
+      const base=shade(hue,.662),sun=mix(hue,0xeaf36a,.441);
+      const sweep=.047*Math.sin(5*angle+.423);
+      const length=[.257,.226,.179][i]+.023*Math.cos(3*angle+.38*i);
+      m.group(0,-.19+.084*i,0,angle,()=>{
+        const start=.156-.017*i;
+        const at=(u,v)=>{
+          const x=2*u-1,q=Math.sin(v*Math.PI);
+          const spread=.164+q*.901-.148*v;
+          const y=-length*(v*.806+v*v*.194);
+          const z=start+broad*(.195-.021*i)*v**.831+.086*q+back*(.091+.065*back)*v;
+          return [x*width*spread+sweep*v*v,y+.026*x*q+.032*back*v*v,
+            z-.059*x*x*q+.012*Math.pow(1-Math.abs(x),5)*q];
+        };
+        const lines=m.coarse?4:8,steps=m.coarse?5:8;
+        sheet(m,at,lines,steps,(u,v)=>{
+          const a=Math.abs(2*u-1);
+          if(a<.01)return sun;
+          if(a>.951||v<.19)return base;
+          const fork=Math.cos(21.2*(v-.23*a));
+          return mix(hue,sun,Math.max(0,.139+.207*fork+.18*v));
+        },true);
+        if(!m.coarse&&i<2){
+          piping(m,t=>at(.5,.066+t*.87),6,t=>.0037-.003*t,sun,4);
+          for(const d of sides){
+            const left=at(.5,.274),right=at(.87*d*.5+.5,.503);
+            m.sweep([[...left,.0028,sun],[...at(.5+.281*d,.379),.0021,sun],
+              [...right,.0004,sun]],4,true);
+          }
+        }
       });
     }
+  }
+  // Two small sprays at the waist repeat the shape of the headdress.
+  if(m.coarse!==2)for(const d of sides){
+    m.group(d*.149,-.183,.304,.48*d,()=>{
+      bloom(m,.043,0xff948d,pearl);
+      if(!m.coarse)m.group(d*.048,.024,-.009,0,()=>bloom(m,.031,0xffeeab,pearl));
+    },1,-.381,d*.381);
   }
 }
 
@@ -91,15 +126,15 @@ function brocade(m,at,hem,j){
   piping(m,t=>thread(.743+.062*Math.sin(t*Math.PI),.071+.858*t),10,.007,hem,4);
 }
 function panels(m,s){
-  const dye=s.sun?0xb63428:s.bride?pearl:0x763096;
+  const dye=s.sun?0xa6271e:s.bride?pearl:0x763096;
   const hem=s.sun?0xffe684:s.bride?0xe9d7ec:0xd280ff;
-  const n=s.sun?7:s.mask?9:6;
+  const n=s.sun?8:s.mask?9:6;
   for(let j=0;j<n;j++){
     const a=(j+.5)*tau/n,offset=.031*Math.sin(7.36*j);
-    const height=s.mask?-.31+offset:-.423+.016*Math.sin(a);
-    const width=s.bride?.153:s.sun?.184:.113;
+    const height=s.mask?-.31+offset:s.sun?-.454+.01*Math.sin(3*a):-.423+.016*Math.sin(a);
+    const width=s.bride?.153:s.sun?.174:.113;
     const twist=s.mask?.124:s.sun?.046:-.014;
-    const r=s.mask?.414:s.sun?.354:.361;
+    const r=s.mask?.414:s.sun?.386+.148*Math.max(0,-Math.cos(a)):.361;
     m.group(0,0,0,a,()=>{
       const garment=vane(m,[
         [[-.037,-.033,.119],[.027,-.039,.117]],

@@ -5,7 +5,7 @@ import {relics} from './oldTales.js';
 import {dress} from './courtDress.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {closedHand} from '../../preview-3d/models/hands.js';
-import {tresses,diadem,bloom} from './ringlets.js';
+import {tresses,diadem,bloom,wreath} from './ringlets.js';
 import {mantle,portrait} from '../creatures/drapery.js';
 import {ear} from '../creatures/fiends.js';
 import {scroll,cresting} from './brush.js';
@@ -13,7 +13,7 @@ import {joint,bead,loop,gem,blossom,leaf,shade,sides,slate,red,gold,brass,pearl,
 import {gaze,blush,frown,ink,sculpture,tau,tuft} from './finish.js';
 import {billow} from './gales.js';
 import {grin,smile} from './phantoms.js';
-import {procession} from './lamps.js';
+import {procession,goldenSleeve} from './lamps.js';
 import {flukes,scallop,conch} from './tidal.js';
 
 const shell=0xffb5a6,navy=0x312049,plum=0x8f4bc7;
@@ -58,22 +58,12 @@ function head(m,p,s,skin){
 function adorn(m,p,s){
   if(s.sun||s.leaf){
     if(s.sun)diadem(m,false);
-    const x=s.sun?-.154:0,y=s.sun?.337:.366;
-    if(s.leaf&&!p.form?.lair)for(const d of sides){
-      m.group(.157*d,.302,.133,.428*d,()=>bloom(m,.079,0xffe486,cream,5),1,-.22,.2*d);
-      for(let i=0;i<3;i++)m.group((.144+.033*i)*d,.302,.035+.023*i,d*(.592+i*.246),()=>{
-        leaf(m,0,0,0,0,.172+i*.016,0x4c912e,.482,.528);
-      },1,-.666,-d*.176);
-    }
+    const x=s.sun?-.122:0,y=s.sun?.349:.384;
+    wreath(m,s);
     for(const d of sides){
-      m.group(x,y,.148,0,()=>{
-        for(let i=0;i<2;i++)m.group(0,0,0,0,()=>{
-          m.group(0,0,0,0,()=>leaf(m,0,0,0,0,i?.193:.169,s.sun?0xe59417:0x70b428,.714,.35),1,-.954);
-        },1,0,d*(.618+i*.68));
-      });
-      m.group(x+.111*d,y-.036,.211,.26*d,()=>bloom(m,s.sun?.057:.063,s.sun?gold:cream,pearl));
+      m.group(x+.119*d,y-.036,.23,.19*d,()=>bloom(m,s.sun?.057:.063,s.sun?gold:cream,pearl));
     }
-    m.group(x,y,.204,s.sun?-.333:0,()=>{
+    m.group(x,y,.204,s.sun?-.146:0,()=>{
       bloom(m,s.sun?.103:p.form?.lair?.122:.149,s.sun?0xf69517:0xff3868,s.sun?gleam:0xffb0c1,s.sun?6:5);
     },1,-.249,s.sun?.421:.081);
     return;
@@ -155,8 +145,9 @@ function arms(m,p,s,d,skin){
     const mid=d*(s.sun?.283:s.bride?.193:.223);
     const silk=s.sun?0xcb401c:p.c;
     m.curve([[.083*d,.017,.008,.031,silk],[.153*d,-.013,.039,.064,silk],
-      [mid,-.059,.083,.057,silk],[(mid+x)*.5,(y-.051)*.5,(z+.07)*.5,sleeve?.081:.044,cloth],
-      [x,y,z-.038,sleeve?.074:.034,cloth],[x,y,z,.019,cloth]],10);
+      [mid,-.059,.083,.057,silk],[(mid+x)*.5,(y-.051)*.5,(z+.07)*.5,s.sun?.066:sleeve?.081:.044,cloth],
+      [x,y,z-.038,s.sun?.059:sleeve?.074:.034,cloth],[x,y,z,.019,cloth]],10);
+    if(s.sun&&!chip)goldenSleeve(m,p,d,mid,x,y,z);
     if(s.bride&&!chip){
       // A hanging sleeve follows the elbow and folds up as the hand
       // reaches. Tie the cuff to the wrist instead of the dress mesh.
@@ -179,13 +170,14 @@ function arms(m,p,s,d,skin){
       }
       m.rod(x,y,z-.051,x,y,z-.033,.047,gold,8);
     }
-    if(!chip&&sleeve){
-      m.curve([[x,y,z-.053,.079,s.sun?brass:gold],[x,y,z-.039,.08,s.sun?gold:plum],
-        [x,y,z-.028,.063,cloth]],10);
+    if(!chip&&s.mask){
+      m.curve([[x,y,z-.053,.079,gold],[x,y,z-.039,.08,plum],[x,y,z-.028,.063,cloth]],10);
     }
-    m.group(x,y,z,d*.161,()=>closedHand(m,d,skin,shade(skin,1.12),false,s.bride),.593,.161,-d*1.416);
+    const open=s.bride||(s.leaf&&d===1&&!chip);
+    m.group(x,y,z,d*(s.sun?.057:.161),()=>closedHand(m,d,skin,shade(skin,1.12),false,open),
+      s.sun?.565:.567,open?-.567:.137,open?-.517*d:s.sun?-.231*d:-d*1.416);
     if(chip)return;
-    if(s.sun)m.group(x,y,z,0,()=>procession(m,p,d,reach));
+    if(s.sun)m.group(x,y-.026,z+.016,0,()=>procession(m,p,d,reach));
     if(s.diver&&d>0) {
       m.ellipsoid(x,y+.123,z,.091,.091,.091,0xf9c4dc,14,8);
       m.ellipsoid(x-.031,y+.153,z+.081,.023,.021,.013,cream,10,6);
@@ -196,7 +188,12 @@ function arms(m,p,s,d,skin){
     },1,-.241+1.017*reach,.624);
     if((s.leaf||s.siren)&&d===(s.leaf?-1:1))m.group(x,y,z,0,()=>{
       m.rod(0,-.196,0,0,.164,0,.018,gold,9);
-      if(s.leaf)m.group(0,.18,0,0,()=>sculpture(m,'bud/pink',q=>bloom(q,.095,0xf8447f,0xffc3b5)));
+      if(s.leaf)m.group(0,.18,0,0,()=>sculpture(m,'bud/pink',q=>{
+        for(const side of sides)vane(q,[[[0,-.079,0],[.01*side,-.079,0]],
+          [[.046*side,-.069,0],[.023*side,-.034,.006]],
+          [[.074*side,-.031,0],[.075*side,-.032,0]]],0x88b92e,0x48681e);
+        bloom(q,.097,0xf8447f,0xffc3b5);
+      }));
       else sculpture(m,'conch/'+s.moon,q=>conch(q,s.moon));
     },1,.051+reach*.827,-d*.357);
     if(s.bride)for(let i=-1;i<=1;i++)m.sweep([[x+.024*i,y,z+.016,.024,pearl],

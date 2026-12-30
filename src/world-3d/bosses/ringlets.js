@@ -1,6 +1,8 @@
+import {royalLocks} from './royalLocks.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {sheet,piping} from '../../preview-3d/modelling.js';
-import {vane} from '../creatures/vanes.js';
+import {mix} from '../../preview-3d/carpentry.js';
+import {vane,vaneTip} from '../creatures/vanes.js';
 import {tau} from './finish.js';
 import {sides,shade,pearl,gold,gem,loop} from './forms.js';
 
@@ -48,6 +50,7 @@ export function tresses(m,p,s,chip){
   const c=s.sun?0x4b2321:s.leaf?0xffecbd:s.blue?0x16adab:s.moon?0x793ca5:0x35213e;
   const lustre=s.sun?0xbc6945:s.leaf?0xfff8e6:s.blue?0x5bf3d6:s.moon?0xb583e9:0x76537f;
   surface(m,finish.hair,()=>{
+    const flowing=s.sun||s.leaf;
     const low=shade(c,.874);
     m.lathe([[-.151,0,0,low,-.106],[-.088,.154,.088,low,-.118],
       [.036,.217,.133,c,-.084],[.138,.245,.172,c,-.062],
@@ -82,13 +85,13 @@ export function tresses(m,p,s,chip){
       }
       m.curve([[dx,.296,.086,.034,c],[.134*d,.285,.11,.059,c],[.19*d,.219,.067,.047,c],
         [.202*d,.146,.046,.038,c],[.203*d,.077,.078,.003,c]],9);
-      if(chip)continue;
+      if(chip||flowing)continue;
       const n=s.bride?5:4;
       for(let j=0;j<n;j++){
         const f=j/(n-1),x=(.195-f*.097)*d,z=.049-f*.248;
         const bend=Math.sin(j*3.44+d);
-        const span=(s.siren?.337:s.bride?.282:s.sun?.242:.286)+.051*f;
-        const len=(s.siren?.135:s.sun?.244:s.bride?.367:.231)+.036*bend;
+        const span=(s.siren?.337:s.bride?.282:.286)+.051*f;
+        const len=(s.siren?.135:s.bride?.367:.231)+.036*bend;
         const v=(s.siren?.097:s.bride?.026:.061)*d;
         const root=[.076*d,.297,z*.8],tip=[d*span+v,-len+(s.siren?.109:0),z-.087];
         const rows=[
@@ -111,12 +114,6 @@ export function tresses(m,p,s,chip){
           rows[5]=[d*(w+.059),-.229,z+.097,.081];
           rows[6]=[d*(w-.011),-.331+.031*bend,z+.144,.065];
           rows[7]=[d*(w+.081),-.399+.026*bend,z+.14,.004];
-        }else if(s.leaf&&!p.form?.lair){
-          rows[3]=[d*(span-.078),.059,z-.071,.061];
-          rows[4]=[d*(span+.022),-.052,z-.067,.076];
-          rows[5]=[d*(span+.04),-.138,z-.062,.057];
-          rows[6]=[d*(span+.091),-.178,z-.028,.034];
-          rows[7]=[d*(span+.104),-.101,z+.051,.001];
         }else if(s.siren){
           rows[5]=[d*(span+.046),-.034,z-.033,.058];
           rows[6]=[d*(span+.086),.034+.036*bend,z-.088,.032];
@@ -130,8 +127,9 @@ export function tresses(m,p,s,chip){
           h+a*r*.175*Math.cos(i*.741),l+sign*r*(.466-.416*a)])),dye,lustre,d,j<2);
       }
     }
+    if(!chip&&flowing)return royalLocks(m,s);
     if(!chip)for(let j=-2;j<=2;j++){
-      const u=j*.071,w=s.bride?.382:s.sun?.276:s.siren?.157:.255;
+      const u=j*.071,w=s.bride?.382:s.siren?.157:.255;
       const curl=Math.sin(j*1.918+.731),bend=s.bride?.029:.061;
       const rows=smooth([[u*.216,.31,-.061,.047],[u*.681,.269,-.158,.073],
         [u*1.11,.193,-.22+.009*j*j,.091],[u*1.236+bend*curl,.121,-.241,.081],
@@ -149,28 +147,84 @@ export function tresses(m,p,s,chip){
 // Layered petals, cupped round the stamens. The white buds beside
 // the pink hibiscus and the small gilded comb use the same setting.
 export function bloom(m,r,hue,tip,n=5){
+  const large=r>.075;
   m.group(0,0,0,0,()=>{
     surface(m,finish.leaf,()=>{
+      const folds=m.coarse||!large?4:9;
       for(let i=0;i<n;i++)m.group(0,0,0,0,()=>{
-        const w=n===5?.508:.394;
-        const petal=vane(m,[
-          [[-.091,.024,.01],[.099,.026,.037]],
-          [[-.288,.321,.044],[.31,.316,.142]],
-          [[-w,.639,.128],[w,.578,.266]],
-          [[-.361,.886,.176],[.303,.906,.224]],
-          [[-.174,.934,.133],[.177,.994,.203]],
-          [[.009,.97,.116],[.021,.96,.166]]
-        ],hue,tip,{camber:-.062,vein:shade(hue,1.19)});
-        if(!m.coarse&&r>.075)piping(m,u=>petal(.043+.604*u,.5+.042*u,.014),5,u=>.026*(1-u)+.003,tip,4);
-      },1,0,i*tau/n+.061);
+        const w=n===5?.527:.414;
+        // A broad open cup, veined throat and split, slightly rolled lip.
+        const petal=(u,v)=>{
+          const x=2*u-1,h=1.85*v-.828;
+          const y=v*(1-.084*Math.cos(tau*(u-.51))*(v**3));
+          const width=w*(.124+.876*Math.sqrt(Math.max(0,1-h*h)))*(.437+v*.913);
+          return [x*width+.073*v*v,y-.177*x*x*v,
+            .056+.205*y+.221*x*x*v+.044*Math.cos(u*tau*3)*v+.063*x];
+        };
+        sheet(m,petal,folds,m.coarse||!large?4:7,(u,v)=>{
+          const rim=Math.abs(u-.5)*2;
+          const core=mix(shade(hue,.582),hue,Math.min(1,v*2.43));
+          return mix(core,tip,Math.min(.96,.052+.616*v**5+.345*rim**4));
+        });
+        if(!m.coarse&&large)piping(m,t=>petal(.493,.071+.683*t),5,
+          t=>.007+.022*(1-t),mix(hue,tip,.583),4);
+      },.982+.083*Math.sin(i*4.26),.068*Math.cos(i*3),i*tau/n+.061);
     });
-    m.ellipsoid(0,0,.191,.232,.225,.139,gold,10,5);
-    if(!m.coarse)for(let i=0;i<5;i++){
-      const a=tau*i/5,x=Math.sin(a)*.162,y=Math.cos(a)*.162;
-      m.rod(0,0,.207,x,y,.413,.02,gold,4);
-      m.ellipsoid(x,y,.424,.053,.055,.065,0xffeb8b,6,3);
+    m.ellipsoid(0,0,.156,.214,.197,.146,0xffb72e,9,5);
+    if(!m.coarse&&large){
+      const stem=n===5?.508:.326;
+      m.sweep([[0,0,.096,.063,gold],[.016,-.014,.257,.043,0xff8e37],
+        [.094,.043,stem,.025,0xffc345]],6,true);
+      for(let i=0;i<7;i++){
+        const a=tau*i/7,x=Math.sin(a)*.123,y=Math.cos(a)*.123;
+        m.rod(.066,.03,stem-.091,x+.089,y+.082,stem,.015,gold,4);
+        m.ellipsoid(x+.089,y+.082,stem+.011,.043,.053,.044,0xffe672,5,3);
+      }
     }
   },r);
+}
+
+// The wreath continues over the parting, with the smaller blooms
+// visible when the camera is looking over a player's shoulder.
+export function wreath(m,s){
+  if(s.sun){
+    surface(m,finish.metal,()=>{
+      for(let i=-3;i<=3;i++){
+        const h=.206-.018*Math.abs(i);
+        m.group(-.126,.323,.096,-.135,()=>{
+          vaneTip(m,[0,0,0],[0,h*.658,.028],[0,h,.008],[.036,0,0],
+            i%2?0xef9224:0xfcb622,0x9c5415);
+          if(!m.coarse){
+            m.ellipsoid(0,h*.72,.044,.013,.032,.009,i%2?0xffe28d:0xfa6416,7,4);
+            m.ellipsoid(0,h,.008,.009,.014,.008,0xffec8e,6,4);
+          }
+        },1,.071,i*.307+.482);
+      }
+    });
+  }
+  for(const d of sides){
+    const base=s.leaf?0x396627:0xb36219;
+    m.sweep([[.012*d,.33,.154,.009,base],[.168*d,.293,.101,.012,base],
+      [.211*d,.239,-.036,.009,base],[.193*d,.253,-.223,.011,base],
+      [.061*d,.244,-.296,.006,base],[.001*d,.216,-.322,.004,base]],6,true);
+    if(s.leaf)surface(m,finish.leaf,()=>{
+      for(let j=0;j<4;j++){
+        const x=.063+.029*j,z=.131-.089*j;
+        m.group(x*d,.312-j*.013,z,(.049+j*.674)*d,()=>{
+          vaneTip(m,[0,0,0],[d*.048,.074-.005*j,.006],[d*(.119+.008*j),.112-.013*j,-.052],
+            [d*.044,-.046,-.015],j%2?0x51a239:0x87b925,0x326128);
+        });
+      }
+    });
+    m.group(d*.181,.297,.164,.612*d,()=>bloom(m,.065,s.leaf?0xfff1b4:gold,pearl,5),1,-.144,.314*d);
+    m.group(.188*d,.266,-.234,2.469*d,()=>bloom(m,.061,s.leaf?0xffe793:gold,pearl),1,-.149);
+    if(!m.coarse)for(let j=1;j<=6;j++){
+      const v=j/7;
+      m.ellipsoid(.211*v*d,.171+.081*v*v,-.334+.077*v*v,
+        .009,.011,.009,s.leaf?pearl:gold,6,4);
+    }
+  }
+  m.group(0,.213,-.322,Math.PI,()=>bloom(m,.081,s.leaf?0xff6687:0xf7a41f,0xffecc4),1,-.226);
 }
 export function diadem(m,chip){
   if(chip)return;
