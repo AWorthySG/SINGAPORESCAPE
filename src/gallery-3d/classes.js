@@ -8,6 +8,7 @@ import { ITEMS } from '../data/items.js';
 import { ammoKind, ofKind } from '../game/rounds.js';
 import { sequenceSkills, beats } from '../preview-3d/awakening/timeline.js';
 import { byKey,human } from './catalogue.js';
+import { paletteBox } from './paint-box.js';
 import { slots,optionsFor,dress } from './outfits.js';
 import { el,key,image,option,save,read,note } from './library.js';
 
@@ -58,6 +59,7 @@ function classKit(root,api){
   key(footer,'Restore look',()=>{dress(s,savedKit(id));update();});
   key(footer,'Class look',()=>{dress(s,null);update();});
   el(root,'p','help','Try compatible gear without level requirements. Keep one look per class on this device.');
+  paletteBox(root,api);
   const active=api.slot||'weapon';
   const slotSet=el(root,'div','pillset');
   for(const [k,name] of Object.entries(slots)){

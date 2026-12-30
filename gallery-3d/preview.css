@@ -273,3 +273,12 @@ body.wide #hint{display:none}
   #body :is(.key-guide,.field-key),#body .moves .btn-row img + b.practice-key{display:none}
 }
 
+#body .fabric{background:#e7f3ea;border:1px solid #bbd6cb}
+#body .fabric summary{cursor:pointer;font-weight:950;line-height:1.5;color:var(--ocean)}
+#body .fabric summary:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+#body .fabric .stat,#body .fabric .preview:not(:empty){margin-top:9px}
+#body .fabric p:empty{display:none}
+#body .dye-set{display:inline-flex;align-items:center;margin-left:.55em;vertical-align:middle}
+#body .dye-set i{height:1.1em;width:1.1em;border-radius:50%;border:1px solid #14324340;box-shadow:0 0 0 1px #fff}
+#body .dye-set i+i{margin-left:3px}
+#body .fabric button{white-space:normal;max-width:100%}

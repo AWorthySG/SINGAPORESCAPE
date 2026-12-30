@@ -1,4 +1,5 @@
 import {battleDress,parade} from './atelier/armour.js';
+import {brush,paintVersion} from './atelier/pigment.js';
 import {fitHeadpiece} from './atelier/form.js';
 import {hair} from './garland.js';
 import {tassel} from './folds.js';
@@ -171,7 +172,8 @@ export function costume(m,id,time,walk,kit,motion={}) {
   const covered=!!(kit?.cape||trailing&&!['tank','delivery','quiver'].includes(detail));
   const pack=aux?.box||aux?.quiver;
   const hidePack=!!(covered||pack);
-  rigid(m,'suit/'+id+'/'+look+'/'+hidePack+'/'+(!look&&kit?.mail?.id),part=>{
+  const study=!look?paintVersion(id):'';
+  rigid(m,'suit/'+id+'/'+look+'/'+hidePack+'/'+(!look&&kit?.mail?.id)+(kit?.mail?'':study),part=>{
     if(kit?.mail&&!look){
       jacketShape(part,kit.mail,false,()=>overcoat(part,kit.mail,id,palette));
       if(!hidePack)fieldGear(part,id,palette);
@@ -187,6 +189,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
     if(id==='firefighter'&&!look&&!hidePack)breathingSet(part);
     if(!kit?.mail||look)drape(part,0,cut==='cuirass'||cut==='plates'?'mail':'hero');
     fitJacket(part);
+    if(study&&!kit?.mail)brush(part,id);
     // Separate the plate skirt from the articulated boots with a soft
     // padded lining. Stop at the lower rim so bright piping stays clear.
     if(!look&&!kit?.mail&&(cut==='cuirass'||cut==='plates'||detail==='quiver')){
@@ -216,7 +219,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
     /helm(?:et)?$/.test(fitted.base)?1.262:1.348;
   crown(m,(motion.look||0)-(motion.turn||0),motion.nod,motion.level,.024,()=>{
     const first=m.count;
-    rigid(m,fitted?'hat/'+id+'/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(dye||0)+(broad?'/portrait':''),part=>{
+    rigid(m,fitted?'hat/'+id+'/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(dye||0)+(broad?'/portrait':'')+study,part=>{
       if(wreath)surface(part,finish.hair,()=>hair(part));
       if(fitted)return part.group(0,level,0,0,()=>headpiece(part,fitted,id));
       if(look===7)stockingCap(part,dark,cloth);
@@ -230,6 +233,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
         surface(part,finish.metal,()=>parade(part,id,palette),trimPalette);
       }
       if(broad)fitHeadpiece(part);
+      if(study&&!dye)brush(part,id);
       metal(part,0,dye);
     },clothLevel);
     if(!look&&!fitted){

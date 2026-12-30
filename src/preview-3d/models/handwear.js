@@ -6,7 +6,7 @@ import {inlay,crest,petal} from './etching.js';
 const fist={c:0xb95125,shadow:leather,edge:gold,shine:0xf09b48,gem:0xf5f6da,rank:1,mark:'sun'};
 // The practice pair shares the punch pivot with fitted weapons. Keep
 // the thumb inside the guard and roll the leather over the knuckles.
-function sparring(m,d,claws,open) {
+function sparring(m,d,claws,open,bare=false) {
   const face=claws?0xc42133:0xfff2d2,shadow=claws?0x681935:0xbc8a59;
   surface(m,claws?finish.leather:finish.cloth,()=>{
     m.group(0,.008,-.119,0,()=>{
@@ -18,7 +18,7 @@ function sparring(m,d,claws,open) {
     for(let i=-1;i<=1;i++){
       const x=.075*i,z=.165-.018*Math.abs(i);
       m.ellipsoid(x,.01,z,.059,.075,.052,face,10,5);
-      if(claws)surface(m,finish.metal,()=>{
+      if(claws&&!bare)surface(m,finish.metal,()=>{
         m.block(x,.09,.094,.063,.039,.086,brass,.012);
         const t=.314-.038*Math.abs(i);
         m.sweep([[x,.091,.103,.025,steel],[x,.108,.162,.029,silver],
@@ -38,14 +38,25 @@ function sparring(m,d,claws,open) {
     }
   });
 }
+export function boxingMitt(m,d) {
+  rigid(m,'gauntlet:unarmed:'+d,part=>sparring(part,d,true,false,true),m.coarse||0);
+}
+
 export function gauntlet(m,d,type,open,pattern){
   if(!pattern&&(type==='claws'||type==='knuckles'))return rigid(m,'gauntlet:practice:'+type+':'+d+':'+Number(!!open),
     part=>sparring(part,d,type==='claws',open),m.coarse||0);
   const p=pattern||fist,glove=type==='monk_gloves',claws=type==='claws';
   rigid(m,'gauntlet:'+type+':'+d+':'+Number(!!open)+':'+p.id,m=>{
+    // Keep the forged knuckle or palm guard visible over the soft cuff.
+    if(claws)surface(m,finish.leather,()=>{
+      m.ellipsoid(0,-.016,.049,.142,.102,.107,0xb52031,14,8);
+      m.ellipsoid(-.12*d,-.042,.06,.056,.074,.078,0x961c30,9,6);
+    });
     // Bands and lacing follow the inside of each wrist.
-    m.rod(0,0,-.01,0,0,-.134,.103,p.shadow,10);
-    for(const z of [-.035,-.123])m.rod(0,0,z,0,0,z+.019,.116,p.edge,11);
+    m.rod(0,0,-.01,0,0,-.134,.103,claws?0xab1f31:0xf1dbba,10);
+    for(const z of [-.035,-.123])m.rod(0,0,z,0,0,z+.019,.116,claws?p.edge:pearl,11);
+    if(!claws)for(const z of [-.091,-.056])
+      piping(m,t=>[.11*Math.cos(t*tau),.11*Math.sin(t*tau),z+.024*Math.cos(t*tau)],14,.012,pearl,5);
     for(let i=0;i<3;i++)for(const f of sides)
       m.rod(.048*f,-.098,-.105+i*.022,-.048*f,-.1,-.085+i*.022,.006,pearl,4);
     if(glove){
@@ -75,7 +86,7 @@ export function gauntlet(m,d,type,open,pattern){
     m.block(0,.076,.048,.231,.071,.178,p.c,.029);
     m.ellipsoid(-d*.112,-.034,.071,.041,.052,.074,p.c,8,4);
     for(let i=-1;i<=1;i++){
-      m.ellipsoid(i*.074,-.011,.127,.042,.072,.048,p.c,8,5);
+      m.ellipsoid(i*.074,-.011,.127,.043,.073,.049,claws?0xd9303a:p.c,8,5);
       if(claws){
         const tiger=p.base==='tiger_fang';
         const length=(tiger?.367:.323)-Math.abs(i)*.041;
