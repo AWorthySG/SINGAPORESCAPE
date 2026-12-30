@@ -3,6 +3,13 @@
 const unit=x=>Math.min(1,Math.max(0,x));
 const ease=x=>x*x*(3-2*x);
 
+// Uniform caps stay on even over a stat helmet. The cut of the brow
+// and of the cap must use the same measurements when gear is changed.
+export function portraitFit(m) {
+  const p=m.sleeve;
+  return !!p&&!p.look&&(p.headwear==='work'||!m.attire?.helmPattern);
+}
+
 // The ivory body is a single continuous form. Widen at cheek level, taking
 // up all the extra width again inside the collar. Follow the matching brim
 // on the way up. The nose-free face and hatching follow the same surface.

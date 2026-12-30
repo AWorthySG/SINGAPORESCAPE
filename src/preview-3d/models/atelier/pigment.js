@@ -34,8 +34,20 @@ try{
   });
 }catch{/* Stored paint is optional even in a private or sandboxed view. */}
 
-export const colourStudy=id=>studies[id]||null;
-export const paintVersion=id=>studies[id]?'/pigment/'+revisions[id]:'';
+// During fitting only the selected gallery draw sees this candidate. The
+// next draw goes straight back to the saved palette, even on an exception.
+let fitting=null;
+export function trial(id,card) {
+  return {id,card,version:'/fitting/'+(++next)};
+}
+export function withStudy(sample,draw) {
+  const previous=fitting;
+  fitting=sample;
+  try{return draw();}finally{fitting=previous;}
+}
+export const colourStudy=id=>fitting&&fitting.id===id?fitting.card:studies[id]||null;
+export const paintVersion=id=>fitting&&fitting.id===id?fitting.version:studies[id]?'/pigment/'+revisions[id]:'';
+export const exportStudies=()=>JSON.stringify({version:1,classes:studies});
 export const studyCount=()=>Object.keys(studies).length;
 
 export function applyStudies(input,{persist=true,replace=false}={}) {
@@ -74,7 +86,7 @@ function grainAt(s,x,y,z) {
 // shadow, cloth and edging separately. Keep polished metal, enamelled eyes,
 // hair and all player-selected armour materials independent of the dyes.
 export function brush(part,id) {
-  const p=studies[id];
+  const p=colourStudy(id);
   if(!p)return;
   const src=wardrobes[id].slice(0,3).map(channels);
   const dst=p.inks.map(channels);

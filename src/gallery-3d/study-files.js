@@ -65,7 +65,7 @@ async function fromZip(file) {
   return files;
 }
 
-export async function readStudies(selection,current,progress,signal) {
+export async function readStudies(selection,current,progress,signal,retain) {
   const files=Array.from(selection);
   const one=files.length===1&&files[0];
   let entries=[];
@@ -93,7 +93,11 @@ export async function readStudies(selection,current,progress,signal) {
   for(const {id,read} of unique.values()){
     if(signal?.aborted)throw Error('Stopped. No changes applied.');
     progress(++index,unique.size,id);
-    try{cards[id]=await capturePigment(id,await read());}
+    try{
+      const picture=await read();
+      cards[id]=await capturePigment(id,picture);
+      retain?.(id,picture);
+    }
     catch(e){lastError=e;failed++;}
   }
   if(!Object.keys(cards).length)throw lastError;

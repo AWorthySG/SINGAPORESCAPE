@@ -1,3 +1,4 @@
+import {colourStudy,paintVersion} from './atelier/pigment.js';
 import {sheet,piping,tint} from '../modelling.js';
 import { shoulderPiece } from './pauldrons.js';
 import { pelt } from './sashes.js';
@@ -9,11 +10,14 @@ import {classHeadwear} from '../../data/classRoster.js';
 import { outfits, wardrobes } from './wardrobe.js';
 
 const palettes=new Map();
-export function sleeveStyle(id,look=0){
+export function sleeveStyle(id,look=0,covered=false){
   if(!id||!Object.hasOwn(wardrobes,id))return null;
   const key=outfits[look]?'costume-'+look:id;
-  let style=palettes.get(key);
-  if(style)return style;
+  const paint=!look&&!covered?paintVersion(id):'';
+  // Retain a single dyed variant per class, even while picking swatches.
+  const cache=paint?key+'/paint':key;
+  let style=palettes.get(cache);
+  if(style&&style.paint===paint)return style;
   const [shadow,cloth,trim,hat,cut,detail]=outfits[look]||wardrobes[id];
   const armour=cut==='cuirass'||cut==='plates';
   const wrap=cut==='sash'||cut==='wrap'||cut==='vest';
@@ -23,7 +27,13 @@ export function sleeveStyle(id,look=0){
   const headwear=!look&&classHeadwear(id);
   const brim=headwear==='plate'?'helm':hat;
   style={id:key,shadow,cloth,trim,hat:brim,headwear,cut,detail,armour,wrap,ceremonial,practical,rolled,look};
-  palettes.set(key,style);
+  style.paint=paint;
+  if(paint) {
+    const dyes=colourStudy(id).inks;
+    style.dyes=dyes;
+    [style.shadow,style.cloth,style.trim]=dyes;
+  }
+  palettes.set(cache,style);
   return style;
 }
 
@@ -126,7 +136,7 @@ const point=(a,b,t,r,c)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])
 export function sleeve(m,d,base,elbow,hand,edge){
   const kit=m.attire;
   const p=m.sleeve;
-  const accent=kit?.mail?.edge??(p?.look?p.trim:edge);
+  const accent=kit?.mail?.edge??(p?.look||p?.paint?p.trim:edge);
   const dark=kit?.mail?.shadow??p?.shadow??leather;
   const colour=kit?.mail?.c??p?.cloth??edge;
   const armoured=p?.armour||kit?.mail?.family==='plate';
@@ -135,7 +145,7 @@ export function sleeve(m,d,base,elbow,hand,edge){
   // The thicker elbow is shared by both segments. The cap sits on the
   // shoulder socket, including in the two-handed swing and the bow draw.
   if(!kit?.mail) {
-    if(p&&!low)onShoulder(m,d,()=>rigid(m,'shoulder/'+p.id+'/'+d,b=>surface(b,armoured?finish.metal:finish.cloth,()=>cap(b,p,d),tailoring)));
+    if(p&&!low)onShoulder(m,d,()=>rigid(m,'shoulder/'+p.id+'/'+d+p.paint,b=>surface(b,armoured?finish.metal:finish.cloth,()=>cap(b,p,d),tailoring)));
     else m.ellipsoid(...base,.131,.125,.146,colour,8,4);
   }
   if(low){
@@ -235,11 +245,11 @@ function grip(m,p,d,r,trim){
 }
 export function fingerless(m,d,trim,ring){
   const p=m.sleeve;
-  if(p?.look)trim=p.trim;
+  if(p?.look||p?.paint)trim=p.trim;
   if(!p||m.coarse===2){
     m.frustum(0,.116,0,.089,.091,.048,trim,7);
     mitten(m,d,skin);
     return;
   }
-  rigid(m,'mitt/'+p.id+'/'+trim+'/'+d+'/'+!!ring,g=>grip(g,p,d,ring,trim));
+  rigid(m,'mitt/'+p.id+'/'+trim+'/'+d+'/'+!!ring+p.paint,g=>grip(g,p,d,ring,trim));
 }

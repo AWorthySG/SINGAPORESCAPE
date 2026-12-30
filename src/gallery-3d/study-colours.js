@@ -98,9 +98,18 @@ function textile(a,target) {
   return tile;
 }
 
-export async function capturePigment(id,blob) {
+export function sampleStudy(id,canvas) {
   const template=wardrobes[id];
-  if(!template||blob.size>32*1024*1024||blob.size<24)throw Error('Choose an original PNG under 32 MB.');
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const data=ctx.getImageData(0,0,width,height).data;
+  const bins=pigmentBins(data);
+  if(bins.length<8)throw Error('Not enough painted colour to sample.');
+  const inks=template.slice(0,3).map((colour,i)=>match(bins,rgb(colour),i===1));
+  return {inks:inks.map(packed),grain:textile(data,inks[1])};
+}
+
+export async function capturePigment(id,blob) {
+  if(!wardrobes[id]||blob.size>32*1024*1024||blob.size<24)throw Error('Choose an original PNG under 32 MB.');
   const header=new DataView(await blob.slice(0,24).arrayBuffer());
   if(header.getUint32(0)!==0x89504e47||header.getUint32(4)!==0x0d0a1a0a||
      header.getUint32(12)!==0x49484452||header.getUint32(16)!==3584||header.getUint32(20)!==2016)
@@ -113,11 +122,7 @@ export async function capturePigment(id,blob) {
     image.src=url;
     await image.decode();
     ctx.imageSmoothingQuality='high';ctx.drawImage(image,0,0,width,height);
-    const data=ctx.getImageData(0,0,width,height).data;
-    const bins=pigmentBins(data);
-    if(bins.length<8)throw Error('Not enough painted colour to sample.');
-    const inks=template.slice(0,3).map((colour,i)=>match(bins,rgb(colour),i===1));
-    return {inks:inks.map(packed),grain:textile(data,inks[1])};
+    return sampleStudy(id,canvas);
   }finally{
     image.removeAttribute('src');URL.revokeObjectURL(url);canvas.width=canvas.height=0;
   }

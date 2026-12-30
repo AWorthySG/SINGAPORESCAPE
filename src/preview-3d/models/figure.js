@@ -1,5 +1,5 @@
 import { enamel, surface } from '../surfaces.js';
-import { portrait } from './atelier/form.js';
+import { portrait, portraitFit } from './atelier/form.js';
 import { mascot } from './mascot.js';
 import { wash } from './wash.js';
 import { Mesh } from '../mesh.js';
@@ -78,7 +78,7 @@ export function smile(m,hurt=0,brim=brimHeight(m)) {
   // Use separate caches for the player's portrait and the two crowd sizes.
   // A visitor crossing the horizon must never change the local player's face.
   const detail=m.coarse===2?2:m.coarse?1:0;
-  const broad=!!m.sleeve && !m.sleeve.look && !m.attire?.helmPattern;
+  const broad=portraitFit(m);
   rigid(m,(hurt>.15?'blush/':'smile/')+brim+'/'+detail+(broad?'/portrait':''),part=>{
     mascot(part,hurt>.15,brim,'smile',detail);
     if(broad)portrait(part);

@@ -7,7 +7,7 @@ import {ceremony,vesture} from './atelier/festival.js';
 import {fieldCap,fieldJacket} from './atelier/field.js';
 import {battleDress,parade} from './atelier/armour.js';
 import {brush,paintVersion} from './atelier/pigment.js';
-import {fitHeadpiece} from './atelier/form.js';
+import {fitHeadpiece,portraitFit} from './atelier/form.js';
 import {hair} from './garland.js';
 import {tassel} from './folds.js';
 import {streetwear} from './streetwear.js';
@@ -215,7 +215,10 @@ export function costume(m,id,time,walk,kit,motion={}) {
       ],clothLevel?12:20,true,true));
     }
   },clothLevel);
-  if(!look&&!kit?.mail)onCollar(m,()=>ties(m,id,time,walk,motion,palette));
+  // The hems, ribbons and cape move independently of the jacket. Keep
+  // their animated surfaces in step with the selected palette.
+  const draped=m.sleeve?.dyes||palette;
+  if(!look&&!kit?.mail)onCollar(m,()=>ties(m,id,time,walk,motion,draped));
   if(!look&&kit?.greaves)rigid(m,'hem/'+kit.greaves.id,part=>{
     hem(part,kit.greaves);
     fitJacket(part);
@@ -227,7 +230,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
   const worn=!look&&!work&&kit?.helmPattern;
   const dye=work?0:kit?.helm;
   const fitted=worn&&(!melee||worn.family==='plate'&&/helm(et)?$/.test(worn.base))?worn:null;
-  const broad=!!m.sleeve&&!look&&!kit?.helmPattern;
+  const broad=portraitFit(m);
   const wreath=fitted&&id==='dancer'&&fitted.base.endsWith('_headdress');
   // Keep the top of a fitted helmet just clear of the crown. Decorations
   // that float above the hairline still sit on their original mount.
@@ -274,7 +277,8 @@ export function costume(m,id,time,walk,kit,motion={}) {
     if(!look&&kit?.pendant)wornPendant(m,kit.pendant,{time,walk,...motion});
     if (kit?.scarf) scarf(m,kit.scarf,time,walk);
     if(covered){
-      mantle(m,id,{time,walk,...motion},dark,kit?.cape||cloth,cut==='mantle'?gold:edge,kit?.cloak);
+      const tones=kit?.cape||kit?.cloak?palette:draped;
+      mantle(m,id,{time,walk,...motion},tones[0],kit?.cape||tones[1],cut==='mantle'?gold:tones[2],kit?.cloak);
     }
   });
 }
