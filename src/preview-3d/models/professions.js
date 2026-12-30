@@ -1,3 +1,6 @@
+import {angler} from './angler.js';
+import {merchant} from './merchant.js';
+import {toolSpace} from './toolSpace.js';
 import {offering,procession} from './devotion.js';
 import {poseOf} from './workingPoses.js';
 import {recoveryGrip} from './tradeGestures.js';
@@ -260,7 +263,6 @@ function grip(m,p,motion) {
   if(id==='florist'&&motion==='scatter') {
     px=-.276;py=.678;pz=.703;above=.026;spread=.461;
   }
-  if (id==='zealot') pitch+=motion==='oath'?2.83:.279;
   if (motion==='squat') {
     px=hit%2?-.227:.227; py=1.012; pz=.539;
   }
@@ -292,8 +294,8 @@ function grip(m,p,motion) {
   }
   if (motion==='reel'||motion==='pull'||motion==='haul') wrist[2]+=.325*r;
   let yaw=(winding||spread?-.923:turn?-.631:-.298)*arc*(spread||.74)+.159*(1-a);
-  const base=id==='zealot'?2.78:uprightTool?.006:.267;
-  let inclin=base*(1-a)+r*(throwing?-.512:id==='zealot'?2.86:.094)+pitch*k+
+  const base=uprightTool?.006:.267;
+  let inclin=base*(1-a)+r*(throwing?-.512:.094)+pitch*k+
     (winding?.411:small?.106:.144)*follow+.145*recoil;
   let roll=presenter?arc*.142:(turn?1.26:brace?.598:.14)*k+(winding?.528:.174)*arc+.193*recoil;
   if(pose){
@@ -330,11 +332,7 @@ function grip(m,p,motion) {
   const laptop=id==='startup_founder';
   const checking=laptop?(recovery?amount:motion==='click'?.944*k:0):0;
   const swivel=Math.PI*checking;
-  const touch=(x,y,z)=>{
-    const a=x*Math.cos(roll)-y*Math.sin(roll), b=x*Math.sin(roll)+y*Math.cos(roll);
-    const h=b*Math.cos(inclin)-z*Math.sin(inclin), d=b*Math.sin(inclin)+z*Math.cos(inclin);
-    return [wrist[0]+a*Math.cos(yaw)+d*Math.sin(yaw),wrist[1]+h,wrist[2]-a*Math.sin(yaw)+d*Math.cos(yaw)];
-  };
+  const touch=toolSpace(wrist,yaw,inclin,roll);
   const florist=id==='florist',weight=id==='personal_trainer';
   const edge=d=>laptop?touch((.241-.097*Math.sin(swivel))*d,-.061,.124):
     florist?touch(.189*d,.021,.018):weight?touch(.099*d,-.01,0):wrist;
@@ -344,7 +342,6 @@ function grip(m,p,motion) {
     // screen to the crowd after the founder has finished using the keys.
     if(checking)m.group(0,0,.103,swivel,()=>m.group(0,0,-.103,0,()=>implementInHand(m,id,p)));
     else implementInHand(m,id,p);
-    if(id==='fisher')socket(m,id,0,1.276,.145-.276*r+.104*k);
     if(id==='middle_manager')socket(m,id,0,.405,0);
     if(id==='social_influencer')socket(m,id,0,.637,.034);
   },1,inclin,roll);
@@ -355,10 +352,6 @@ function grip(m,p,motion) {
     const base=edge(1);
     const free=pay?ease(t,.014,.272)-ease(t,.814,.992):0;
     hand=base.map((v,i)=>v+(hand[i]-v)*free);
-  }
-  if (id==='fisher'&&!pay) {
-    const angle=t*Math.PI*(p.slot==='X'||p.slot==='B'?4:2);
-    hand=touch(.164,.147+.077*Math.sin(angle),.048+.077*Math.cos(angle));
   }
   if (id==='financial_advisor'&&(count||motion==='press'||recovery)){
 
@@ -377,7 +370,7 @@ function grip(m,p,motion) {
     const grip=touch(0,.512,0);
     hand=hand.map((q,i)=>q+(grip[i]-q)*(recovery?amount:k));
   }
-  if(link&&!both.has(id)&&id!=='fisher'){
+  if(link&&!both.has(id)){
     hand[1]+=.128*link;hand[2]+=.073*link;
   }
   const raiseGlass=id==='wedding_emcee'&&(motion==='toast'||motion==='cheer');
@@ -483,6 +476,8 @@ function recoveryDetails(m,p,style,hand,touch,a){
 }
 export function jobPose(m,p) {
   const motion=routine(p);
+  if(p.id==='fisher')return angler(m,p,motion);
+  if(p.id==='merchant')return merchant(m,p,motion);
   if(p.id==='priest')return offering(m,p,motion);
   if(p.id==='zealot')return procession(m,p,motion);
   if(p.id==='tuition_teacher')return markBook(m,p);
