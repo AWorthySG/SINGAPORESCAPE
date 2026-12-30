@@ -9,10 +9,10 @@ import {crest,inlay} from './etching.js';
 const slate=0x213149,red=0xe94842,mint=0x35d5a6,blue=0x3583bc,navy=0x214475,green=0x287753;
 
 // Both covers and the open paper stack have their own front and reverse.
-function workbook(m,p,k,r){
+function workbook(m,p,k,r,writing=false){
   m.block(0,.138,-.013,.042,.355,.076,p.shadow,.012);
   for(const d of sides)m.group(0,.138,.009,-d*(.401+.311*r-.201*k),()=>{
-    rigid(m,'page:'+p.id+':'+d,m=>surface(m,finish.paper,()=>{
+    rigid(m,'page:'+p.id+':'+d+(writing?':blank':''),m=>surface(m,finish.paper,()=>{
       const start=m.count;
       m.block(.122*d,0,-.017,.247,.344,.055,p.c,.011);
       m.block(.121*d,0,.012,.226,.322,.039,pearl,.009);
@@ -33,7 +33,7 @@ function workbook(m,p,k,r){
           m.box(.141,y,.037,i===3?.091:.117,.012,.007,slate);
           m.box(.129,y-.022,.037,.094,.008,.007,steel);
         }
-        stroke(m,[[.112,.063,.046],[.141,.026,.047],[.206,.128,.047]],.009,red,5);
+        if(!writing)stroke(m,[[.112,.063,.046],[.141,.026,.047],[.206,.128,.047]],.009,red,5);
       }
       if(!m.coarse){
         for(let j=0;j<3;j++)m.box(.12*d,-.161,.001+j*.012,.224,.002,.003,0xc69969);
@@ -209,7 +209,7 @@ function keys(m,p,remote,k){
 }
 export function instrument(m,id,p,k,r,action){
   switch(id){
-    case 'tuition_teacher':return workbook(m,p,k,r);
+    case 'tuition_teacher':return workbook(m,p,k,r,action?.writing);
     case 'startup_founder':return laptop(m,p,k,r);
     case 'event_photographer':return camera(m,p,k,action);
     case 'financial_advisor':case 'karaoke_host':return keys(m,p,id==='karaoke_host',k);

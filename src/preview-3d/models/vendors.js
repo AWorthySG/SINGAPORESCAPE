@@ -33,7 +33,7 @@ export function basket(m,p){
     });
   }
 }
-function wok(m,p,k){
+function wok(m,p,empty){
   rigid(m,'wok:'+p.id,m=>{
     m.rod(0,0,-.136,0,0,.165,.037,leather,8);
     for(const z of [-.119,.098])m.rod(0,0,z,0,0,z+.022,.047,p.edge,8);
@@ -60,23 +60,23 @@ function wok(m,p,k){
       });
     });
   });
-  // Tossed ingredients follow an arc above the pan and return to it.
-  const flight=k*(2-k);
-  m.group(0,.013,.438,0,()=>{
-    for(let i=-2;i<=2;i++){
-      const z=.059*Math.sin(i*3.52)+.105*flight;
-      const y=.054+Math.abs(i)*.012+flight*(.263+.081*Math.cos(i*3));
-      m.group(.071*i,y,z,1.756*i,()=>{
-        if(i%2){
-          m.block(0,0,0,.081,.052,.067,buff,.009);
-          m.box(0,.027,0,.079,.006,.064,gleam);
-        }else{
-          m.ellipsoid(0,0,0,.081,.034,.049,i===0?red:green,8,4);
-          m.rod(0,0,0,0,.042,.039,.009,celery,5);
-        }
-      },1,k*5+i);
+  if(!empty)for(let i=-2;i<=2;i++){
+    m.group(...tossStart(i),0,()=>garnish(m,i,0));
+  }
+}
+export function tossStart(i){
+  return [.071*i,.067+Math.abs(i)*.012,.438+.059*Math.sin(i*3.52)];
+}
+export function garnish(m,i,flight){
+  m.group(0,0,0,1.756*i+.534*flight,()=>{
+    if(i%2){
+      m.block(0,0,0,.081,.052,.067,buff,.009);
+      m.box(0,.027,0,.079,.006,.064,gleam);
+    }else{
+      m.ellipsoid(0,0,0,.081,.034,.049,i===0?red:green,8,4);
+      m.rod(0,0,0,0,.042,.039,.009,celery,5);
     }
-  });
+  },1,i+flight*tau);
 }
 function distaff(m,p,k){
   const yarn=p.id==='tailor'?pink:p.c;
@@ -261,11 +261,11 @@ function sack(m,p){
   crest(m,.061,-.256,.193,.044,p);
 }
 const fixed={merchant:cane,florist:basket,personal_trainer:bell,karung_guni:sack,durian_seller:crate};
-export function vendor(m,id,p,{time,t,slot,ready:r,release:k,tackle}){
+export function vendor(m,id,p,{time,t,slot,ready:r,release:k,tackle,toss}){
   if(fixed[id])return rigid(m,'vendor:'+id+':'+p.id,m=>fixed[id](m,p));
   switch(id){
     case 'fisher':return fishing(m,p,tackle);
-    case 'hawker':return wok(m,p,slot==='C'?0:k);
+    case 'hawker':return wok(m,p,toss);
     case 'tailor':return distaff(m,p,k);
     case 'barber':return clippers(m,p,k,r);
     case 'kopitiam_barista':return kopi(m,p);

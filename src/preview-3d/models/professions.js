@@ -1,3 +1,4 @@
+import {wok} from './wok.js';
 import {aim} from './aim.js';
 import {angler} from './angler.js';
 import {merchant} from './merchant.js';
@@ -71,74 +72,6 @@ export const outlets={
   carpark_attendant:[-.151,.984,.628],event_photographer:[-.155,1.095,.781],
   bubble_tea_barista:[-.273,.937,.747],karaoke_host:[-.252,.968,.697],
 };
-
-// Put the spatula tip on the moving food, with the hand above the rim.
-// The pan and its contents are drawn in Y-X-Z order. Transform the
-// contact point in that same order before bringing the elbow forward.
-function scoop(pan,hand,yaw,pitch,roll,amount,stir,chop){
-  const x=stir?.093*Math.sin(yaw*4.78):.027;
-  const y=chop?.073:.099;
-  const z=.414+(stir?.097*Math.cos(yaw*4.78):0);
-  const u=x*Math.cos(roll)-y*Math.sin(roll),v=y*Math.cos(roll)+x*Math.sin(roll);
-  const w=v*Math.sin(pitch)+z*Math.cos(pitch);
-  const aim=[pan[0]+u*Math.cos(yaw)+w*Math.sin(yaw),
-    pan[1]+v*Math.cos(pitch)-z*Math.sin(pitch),pan[2]+w*Math.cos(yaw)-u*Math.sin(yaw)];
-  // Offset from tip to grip at full extension, along the tool’s local Y axis.
-  const offset=[.372,.186,-.252];
-  for(let i=0;i<3;i++)hand[i]+=(aim[i]+offset[i]-hand[i])*amount;
-}
-function wok(m,p,motion) {
-  const {trim,release:k,ready:r,t,hit}=p;
-  const stir=motion==='stir',serve=motion==='flame'||motion==='toss';
-  const block=motion==='lid', chop=motion==='tap';
-  const after=ease(t,.53,.722)-ease(t,.722,1);
-  const plane=(hit%2?1:-1)*(r-after);
-  const cover=block?ease(t,.016,.36)-ease(t,.646,.992):0;
-  const bridge=p.flow?.bridge||0;
-  const pan=[-.428+.332*k+.076*bridge,.549+(serve?.193:block?.081:.071)*k-.07*r+.124*bridge,.211+.193*k+.115*bridge];
-  const turner=[.454-.403*k+.113*plane,.587+.237*r+.16*k,.264+.412*k];
-  if(p.recovery){
-    const easeIn=ease(t,.023,.403)-ease(t,.74,.994);
-    const tilt=.524+.021*Math.sin(12*t);
-    const cool=[-.286,.603,.352,.576];
-    for(let i=0;i<3;i++){
-      pan[i]+=(cool[i]-pan[i])*easeIn;
-      turner[i]+=([.321,.753,.503][i]-turner[i])*easeIn;
-    }
-    arm(m,-1,pan,trim);arm(m,1,turner,gold);
-    m.group(...pan,.365+.211*easeIn,()=>implementInHand(m,p.id,{...p,release:0}),1,.038*easeIn);
-    m.group(...turner,-.576-.428*easeIn,()=>otherTool(m,p.id),1,.668+(1.166+tilt*.113)*easeIn,0);
-    return;
-  }
-  turner[1]+=.156*bridge;
-  turner[2]+=.087*bridge;
-  const panYaw=.365+(stir?.947:.452)*plane;
-  const panTilt=(block?-.187:serve?-.386:-.192)*k+.185*r;
-  const panRoll=-.414*plane;
-  const meet=block?0:ease(k,.064,.887);
-  if(meet)scoop(pan,turner,panYaw,panTilt,panRoll,meet,stir,chop);
-  if(cover){
-    pan[0]-=.275*cover;
-    pan[1]-=.097*cover;
-    turner[0]+=.288*cover;
-    turner[2]+=.116*cover;
-  }
-  arm(m,-1,pan,trim);arm(m,1,turner,gold);
-  if(cover>.021)m.group(...turner,.131,()=>{
-    m.group(0,0,.04,0,()=>{
-      m.lathe([[.009,.283,.283,0x5f4947],[.031,.297,.297,0xc98a4c],[.048,.29,.29,0xffdb9a],
-        [.078,.26,.26,0xc68743],[.096,.181,.181,0xf5ae6d],[.115,.086,.086,0xd28348],[.124,0,0]],16,true,true);
-      m.frustum(0,.137,0,.052,.071,.054,0x77392a,12);
-      m.frustum(0,.17,0,.069,.06,.028,gold,12);
-    },1,Math.PI/2);
-  },cover);
-  m.group(...pan,panYaw,()=>implementInHand(m,p.id,p),1,panTilt,panRoll);
-  if(cover<.977){
-    const lift=.668+(chop?1.367:.947)*k-.551*r;
-    m.group(...turner,-.576-.399*meet,()=>otherTool(m,p.id),1-cover,
-      lift+(1.963-lift)*meet,.336*plane*(1-meet));
-  }
-}
 
 // Each target describes the wrist at full extension. Separate pull-through,
 // lift and circle parameters drive the wind-up and the follow-through.
