@@ -1,3 +1,4 @@
+import {throat} from '../bosses/belly.js';
 import { scaledHead } from './saurian.js';
 import {wyvern,flank,crown} from '../forms/wyverns.js';
 import {undyed} from '../paint/palette.js';
@@ -156,10 +157,13 @@ export function drake(m,p) {
     }
 
     const h=(bulk?.576:storm?.734:forest?.78:.668)+plan.neck+.039*swish-hit*.123,z=.356+.204*hit;
-    m.curve([[0,.357,.093,.142,c],[0,.447,.18,.158,c],
-      [0,h-.102,z-.098,.112,c],[0,h,z,.098,c]],12);
-    m.curve([[0,.268,.249,.085,k],[0,.381,.308,.104,k],
-      [0,h-.093,z+.008,.079,k],[0,h,z+.032,.063,k]],10);
+    // A single neck from the collar bones to the jaw. The breast
+    // plates now follow the same bend as the scales during a lunge.
+    const rise=h-.246;
+    throat(m,[[0,.246,.15,.159,c],[0,.246+.193*rise,.186,.193,c],
+      [0,.246+.403*rise,.213+.046*hit,.166,c],
+      [0,.246+.663*rise,z-.116,.136,c],[0,.246+.857*rise,z-.069,.113,c],
+      [0,h,z-.012,.124,c]],forest?0xf4d471:k);
     m.group(0,h,z,swish*.127,()=>{
       muzzle(m,p,c,k,plan);
       if(key==='moonwake_drake'){

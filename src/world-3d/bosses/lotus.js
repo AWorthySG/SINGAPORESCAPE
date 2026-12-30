@@ -23,13 +23,21 @@ export function lotus(m,broken) {
     petal(m,.024*d,.121,0,-d*.812,.187,.071,green,lime);
   }
   if(broken)return;
-  petal(m,0,.142,-.068,0,.243,.106,gold,gleam);
-  for(const d of sides) {
-    petal(m,d*.041,.161,-.04,-d*.448,.241,.089,0xdc4463,0xff849e);
-    petal(m,d*.038,.156,.029,-d*.991,.221,.079,0xe14170,0xffa5b1);
-    petal(m,d*.011,.154,.062,-d*.334,.196,.068,0xdd5778,0xff9eb7);
+  // Open the calyx around a raised yellow centre with a ring of
+  // stamens. The entire flower is part of the breakable joint.
+  m.ellipsoid(0,.31,-.017,.083,.053,.074,0xffae22,10,6);
+  if(!m.coarse)for(let i=0;i<8;i++){
+    const a=i*Math.PI*.25,x=.064*Math.cos(a),z=.064*Math.sin(a)-.012;
+    m.rod(x*.68,.313,z*.68,x,.373,z,.006,gold,5);
+    m.ellipsoid(x,.375+.011*(i%2),z,.013,.021,.012,gleam,6,4);
   }
-  petal(m,0,.139,.104,0,.157,.067,0xf35072,0xffb7aa);
+  petal(m,0,.141,-.081,0,.254,.107,0xcf3967,0xf4778e);
+  for(const d of sides) {
+    petal(m,d*.041,.161,-.04,-d*.779,.247,.099,0xdc4463,0xff849e);
+    petal(m,d*.038,.156,.029,-d*1.307,.221,.094,0xe14170,0xffa5b1);
+    petal(m,d*.011,.154,.062,-d*.429,.169,.071,0xdd5778,0xff9eb7);
+  }
+  petal(m,0,.139,.104,0,.124,.068,0xf35072,0xffb7aa);
 }
 
 // Spread from sloping ribs behind the jaw. Sharply tapered below the

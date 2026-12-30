@@ -46,8 +46,12 @@ function cobraFan(m,p,rings,c){
   sheet(m,at,m.coarse?20:48,n,(u,v)=>{
     const a=Math.PI*2*u,x=Math.abs(Math.sin(a)),z=Math.cos(a);
     if(z<-.001){
-      const bars=Math.abs(5*v-.41*x-Math.round(5*v-.41*x));
-      return bars<.135?0xceaa4b:bars<.229?dark:olive;
+      // A broad dark saddle, streaked with the king cobra's pale
+      // chevrons. Two full bands also fit the three-row distant hood.
+      const marks=m.coarse?2:4;
+      const stripe=marks*v-.426*x+.18;
+      const bars=Math.abs(stripe-Math.round(stripe));
+      return x>.969?dark:bars<.154?0xffd969:bars<.292?0x372216:olive;
     }
     const edge=x-.104*Math.cos(v*6.2);
     if(edge>.965)return 0x282019;

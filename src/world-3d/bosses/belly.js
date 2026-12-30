@@ -27,7 +27,7 @@ export function throat(m,knots,cream,trim) {
   const rows=coarse||knots.length>7?knots:spine(knots);
   const left=n*3/8,right=n*5/8;
   const belly=m.paint?.(cream)?.mid??cream;
-  const shadow=shade(belly,.721),shine=shade(belly,1.098),rim=shade(belly,.842);
+  const shadow=shade(belly,.602),shine=shade(belly,1.158),rim=shade(belly,.793);
   let previous;
   for(let i=0;i<rows.length;i++){
     const [x,y,z,r,c]=rows[i],a=rows[i-1]||rows[i],b=rows[i+1]||rows[i];
@@ -38,15 +38,21 @@ export function throat(m,knots,cream,trim) {
     const current=ring.map(([s,t],j)=>{
       const ux=s*edge-t*tip*v,uy=-s*tip-t*edge*v,uz=t*w;
       const under=j>=left&&j<=right;
-      const relief=coarse?1:under?1.031+.053*Math.sin(i*2.094):
-        1+.026*Math.cos(j*1.571-i*3.142);
+      // Bow each ventral plate into a broad chevron. Let its upper
+      // edge overhang the seam. On a low-detail spine one segment
+      // represents a whole plate instead of three bevelled edges.
+      const seam=i%3;
+      const relief=coarse?1:under?seam===0?1:seam===1?1.103:1.054:
+        1+.041*Math.cos(j*1.571-i*3.142);
       const f=r*relief;
-      return [x+f*ux,y+f*uy,z+f*uz,ux+slope*tip*w,uy+slope*edge*w,uz+slope*v];
+      const dip=under&&i&&i+1<rows.length?Math.min(r*.36,len*.27)*(1-Math.abs(s)*1.32):0;
+      return [x+f*ux-dip*tip*w,y+f*uy-dip*edge*w,z+f*uz-dip*v,
+        ux+slope*tip*w,uy+slope*edge*w,uz+slope*v];
     });
     if(previous){
       const base=a[4]??c,pigment=m.paint?.(base);
       const scales=pigment?.mid??base,rear=pigment?.low??shade(base,.876);
-      const ridge=shade(scales,1.124);
+      const ridge=shade(scales,1.232),stripe=shade(scales,.647);
       for(let j=0;j<n;j++){
         const inside=j>=left&&j<right,back=Math.abs(j+.5-n/2)>.399*n;
         const skin=back?rear:scales;
@@ -54,12 +60,15 @@ export function throat(m,knots,cream,trim) {
           let col=skin;
           if(inside){
             const lip=k===left||k===right;
-            col=lip?rim:coarse?belly:index%3===0?shadow:index%3===1?shine:belly;
-          }else if(!coarse&&!back&&(k+2*index)%4===0)col=ridge;
+            col=lip?rim:coarse?index===i?belly:rim:index%3===0?shadow:index%3===1?shine:belly;
+          }else if(back){
+            const bar=(index+Math.round(Math.min(k,n-k)*.59))%4;
+            col=bar===0?stripe:bar===1?ridge:rear;
+          }else if(!coarse&&(k+2*index)%4===0)col=ridge;
           const v=points[k];
           if(!coarse&&inside){
-            const lift=index%3===0?-.192:index%3===1?.218:0;
-            m.vertex(v[0],v[1],v[2],v[3],v[4]+lift,v[5],col);
+            const lift=index%3===0?-.378:index%3===1?.312:0;
+            m.vertex(v[0],v[1],v[2],v[3]+lift*tip*w,v[4]+lift*edge*w,v[5]+lift*dz/len,col);
           }else m.vertex(...v,col);
         };
         row(previous,j,i-1);row(previous,j+1,i-1);row(current,j+1,i);

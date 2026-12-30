@@ -167,7 +167,7 @@ export const reliefFragment=`
   ${grainSample}
   vec3 reliefNormal(vec3 base, out float cavity, out float roughness) {
     float kind=mod(floor(grain.z+.5),32.);
-    float scale=kind>16.5?1.19:kind==8.?3.82:3.08;
+    float scale=kind>16.5?1.19:kind==8.?2.16:3.08;
     if(kind==23.)scale=1.94;
     bool stroke=kind==6.||kind==7.||kind==24.;
     if(stroke)scale=kind==24.?1.38:kind==7.?1.72:2.18;

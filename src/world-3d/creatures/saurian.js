@@ -1,4 +1,5 @@
 import {finish,surface} from '../../preview-3d/surfaces.js';
+import {vaneTip} from './vanes.js';
 import {contour,marking,plate,rosette} from './contour.js';
 import {shade,sides,dark,pearl,iris} from './shapes.js';
 import {sculpture} from '../bosses/finish.js';
@@ -41,6 +42,42 @@ const profiles={
   drakePearl:[.228,.073,.166,.143,.049,0xdd437b]
 };
 
+// Angular supraorbital ridge continuing into the whisker plates.
+function temple(m,kind,d,flare,h,c,k,face){
+  const dragon=kind.startsWith('drake');
+  const reed=kind==='lotus'||kind==='mangrove';
+  const wedge=kind==='crocodile'||kind==='jailer'||kind==='gavial';
+  const wide=kind==='drakeOak'||kind==='drakeThunder';
+  const shadow=shade(c,.53),bone=shade(k,1.16);
+  if(dragon||reed||wedge){
+    const arch=(wedge?.58:reed?.87:1)*h;
+    m.sweep([[.043*d,arch*.414,.153,.003,shadow],
+      [flare*.382*d,arch*.753,.117,.021,shadow],
+      [flare*.722*d,arch*.964,.067,wedge?.024:.036,c],
+      [flare*.864*d,arch*(wide?1.244:1.011),-.016,wedge?.025:.032,k],
+      [flare*(dragon?1.302:.879)*d,arch*(dragon?1.45:.723),dragon?-.151:-.086,.001,bone]],7,true);
+  }
+  if(dragon){
+    // A broad overlapping pair on burly drakes, folded narrow fins
+    // on flying ones. One strong shape survives in distant views.
+    const count=m.coarse?1:wide?3:2;
+    for(let j=0;j<count;j++){
+      const y=h*(.398-.358*j),z=-.214+.026*j;
+      vaneTip(m,[d*flare*.77,y-.017,.066],[d*flare*(wide?1.29:1.16),y,-.063],
+        [d*flare*(wide?1.644:1.397),y+.073-j*.059,z],[.009*d,wide?.059:.047,.063],
+        j===0?k:shade(c,1.294),shadow,[d*.801,0,.618]);
+    }
+  }
+  if(m.coarse)return;
+  if(dragon||wedge||kind==='cobra'||kind==='viper'||kind==='python'){
+    for(let i=0;i<2;i++){
+      const z=.036-.077*i;
+      marking(m,face,[[z+.028,d*.492,.002],[z+.008,d*.842,.014],
+        [z-.029,d*1.571,.017],[z-.012,d*2.125,.001]],i?shadow:bone,.011);
+    }
+  }
+}
+
 export function skull(m,kind,c,k,belly){
   const [z,w,flare,h,r,hue]=profiles[kind];
   const croc=kind==='crocodile'||kind==='gavial'||kind==='jailer',turtle=kind==='turtle',whip=kind==='whip';
@@ -68,10 +105,11 @@ export function skull(m,kind,c,k,belly){
       if(!m.coarse)m.curve([[-r*d,-r*.307,.008,.002,belly],[.013*d,-.966*r,.009,.005,k],
         [r*1.227*d,-.334*r,.001,.003,k],[r*2.155*d,.113*r,-.011,.001,c]],5);
     },1,-.256,d*.057);
-    if(mangrove||cobra||spotted){
-      rosette(m,face,.105,d*1.797,.033,.221,0xff9677,0xf97b62);
+    temple(m,kind,d,flare,h,c,k,face);
+    if(mangrove||cobra||spotted||kind==='lotus'){
+      rosette(m,face,.089,d*1.829,.041,.257,0xff9169,0xfa685b);
       if(!m.coarse)for(let i=-1;i<=1;i++){
-        const h=.106+i*.014;
+        const h=.084+i*.014;
         marking(m,face,[[h-.005,1.93*d,.001],[h,1.818*d,.003],
           [h+.006,1.709*d,.001]],0xffddaa,.009);
       }
@@ -86,7 +124,7 @@ export function skull(m,kind,c,k,belly){
     for(let j=0;j<4;j++)for(let i=0;i<(j<2?3:2);i++){
       const angle=.204+i*.452+(j%2)*.158;
       plate(m,face,-.089+.052*j,d*angle,.034,.22,
-        i===1?shade(c,.97):c,.008);
+        i===1?shade(c,.868):shade(c,1.086),.011);
     }
     for(let j=0;j<(croc?6:2);j++){
       const u=.129+(z-.171)*j/(croc?6:2);

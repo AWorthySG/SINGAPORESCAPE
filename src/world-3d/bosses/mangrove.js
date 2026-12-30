@@ -1,6 +1,6 @@
 import { finish, surface } from '../../preview-3d/surfaces.js';
 import { skull,lowerJaw } from '../creatures/saurian.js';
-import { leaf as blade } from '../field/details.js';
+import { leaf as blade,blossom } from '../field/details.js';
 import { vaneTip } from '../creatures/vanes.js';
 import { vane } from '../creatures/detail.js';
 import { bloomHead,mangroveRoots } from './mangroveBloom.js';
@@ -61,17 +61,33 @@ function base(m,p,chipped){
   sculpture(m,'hydra/coil/'+chipped,q=>coil(q,chipped));
 }
 
-function vine(m,p,broken){
+function vine(m,p,broken,index){
+  const wave=.021*Math.sin(4*p.t+index*2);
+  const d=index||1;
+  // A different stage of growth on each head. Torn bases remain on
+  // the joint when the crown breaks. Every shoot bends with the head.
   surface(m,finish.leaf,()=>{
     for(let j=-2;j<=2;j++){
-      const s=Math.abs(j),h=broken?.113:.222-.026*s;
-      blade(m,j*.04,.065,-.025,Math.PI-.249*j,h,j%2?green:0x96bb26,.604,.195);
+      const s=Math.abs(j),h=broken?.094:.268-.019*s;
+      blade(m,j*.041,.079,-.029,Math.PI-.476*j,h,j%2?0x428441:0x99c924,
+        .628-.244*s+wave,.269);
     }
     if(broken)return;
-    const wave=.019*Math.sin(4*p.t);
-    m.curve([[-.092,.126,.001,.008,rind],[-.074,.169,.026,.024,leaf],
-      [-.013,.179+wave,.048,.033,green],[.041,.15+wave,.074,.026,leaf],
-      [.058,.134,.093,.019,light],[.038,.117,.118,.002,leaf]],9);
+    const x=d*.122,y=(index?.197:.259)+wave;
+    m.curve([[-x*.52,.092,-.04,.019,rind],[-x*.837,y-.018,-.051,.027,green],
+      [0,y+.014,-.026,.035,leaf],[x*.746,y-.023,.034,.023,green],
+      [x*.719,y-.059,.063,.014,leaf],[x*.411,y-.071,.066,.002,light]],8);
+    if(index===0)blossom(m,-.079,.189,.039,.074,0xff7d45,0xffef6e);
+    else blade(m,0,y,-.013,d, .181,index<0?leaf:green,index<0?.37:.11,.294);
+    if(m.coarse)return;
+    for(const side of sides){
+      const root=.201*side,sway=wave*side;
+      // Hanging propagules curl back towards the moving neck.
+      m.curve([[root*.591,.094,-.087,.015,rind],[root,.046,-.109,.012,green],
+        [root*1.065+sway,-.056,-.142,.009,leaf],
+        [root*.942+sway,-.132,-.118,.013,green],[root*.825,-.188,-.096,.001,light]],6);
+      blade(m,root,.041,-.105,side*1.771,.143,0x558e36,.295,.369);
+    }
   });
 }
 
@@ -136,10 +152,10 @@ function head(m,p,index){
     const mouth=broken=>lowerJaw(m,'mangrove',skin,flax,bite,{broken,fork:bite*.132});
     if(centre){
       joint(m,p,1,0,-.058-.051*bite,.213,.094,mouth);
-      joint(m,p,2,-.015,.161,-.063,.091,chip=>vine(m,p,chip));
+      joint(m,p,2,-.015,.161,-.063,.091,chip=>vine(m,p,chip,index));
     }else{
       mouth(p.maim);
-      vine(m,p,p.spent);
+      vine(m,p,p.spent,index);
     }
   },centre?1.209:1.036,(orchard?-.119:-.089)+.201*bite-.152*p.prep,index*.112+.034*noise);
 }

@@ -55,23 +55,34 @@ export function talonLeg(m,d,front,x,y,z,hip,c,clawC,broken=false){
 
 // Subdivide each span between the knuckles. The web bellies away from
 // the ribs and scallops at the free edge. Its root follows the wing bone.
-export function web(m,d,joint,a,b,c,k,lift) {
+export function web(m,d,joint,a,b,c,k,lift,trim,index) {
   const skin=(u,v)=>{
-    const f=Math.sin(Math.PI*u),q=v*(1-.154*f*v);
+    const f=Math.sin(Math.PI*u),q=v*(1-.218*f*v);
     const pos=joint.map((x,i)=>x+((a[i]*(1-u)+b[i]*u)-x)*q);
-    pos[1]+=f*q*(.023+.056*(1-v)*lift);
+    pos[1]+=f*q*(.039+.069*(1-v)*lift);
     pos[2]-=f*.077*Math.sin(v*Math.PI)*(.412+.339*lift);
     return pos;
   };
   surface(m,finish.skin,()=>{
-    sheet(m,skin,6,5,(u,v)=>shade(c,.692+.449*Math.sin(Math.PI*u)-.071*v),d<0);
+    // A stretched membrane, darker beside the finger bones. Use
+    // the same scallops and luminous marginal bars on reduced meshes.
+    const arc=(u,v)=>{
+      const fold=Math.sin(Math.PI*u);
+      if(v>.99)return k;
+      if(v>.642&&fold>.62)return index%2?trim:shade(trim,.846);
+      return shade(c,.624+.622*fold+.074*v);
+    };
+    sheet(m,skin,m.coarse?2:6,m.coarse?3:7,arc,d<0);
+    if(m.coarse)return;
     piping(m,t=>skin(t,1),8,.005,k,5);
     for(const u of [.168,.284,.73,.818]){
       piping(m,t=>skin(u+.023*Math.sin(t*3.5),.134+.732*t),6,t=>.004*(1-.932*t),shade(c,.741),4);
     }
   });
   surface(m,finish.horn,()=>{
+    if(m.coarse){m.rod(...joint,...a,.014,k,5);return;}
     m.sweep([[...joint,.021,k],[...joint.map((v,i)=>v*.449+a[i]*.551),.012,k],
-      [...a,.007,k],[a[0]+d*.009,a[1]-.011,a[2]-.017,.001,shade(k,1.59)]],7);
+      [...a,.012,k],[a[0]+d*.019,a[1]-.016,a[2]-.021,.011,trim],
+      [a[0]+d*.016,a[1]-.032,a[2]-.042,.001,shade(trim,1.31)]],7);
   });
 }
