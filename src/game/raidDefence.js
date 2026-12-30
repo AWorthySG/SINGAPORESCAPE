@@ -124,12 +124,22 @@ export function tickDefence(g, raid) {
   // Path reachability is common to this wave, square occupancy isn't.
   // Forget the mask on the next tick in case a door or the player moved.
   const before = order.sent, arrivals = {};
+  if (slots <= 0) return;
+  const covered = new Set();
+  for (const w of raid.watch) if (standing(w) && w.respondingTo) covered.add(w.respondingTo);
+  let caller = 0;
   while (slots-- > 0 && order.sent < order.count) {
     const guard = deployReserve(g, raid, order.number, order.sent, arrivals);
     if (!guard) break; // Try a new street next tick if the arrival lane is occupied.
-    const person = raid.residents.find(n => n.alertUntil > g.tickCount && standing(n) &&
-      !raid.watch.some(w => standing(w) && w.respondingTo === n));
-    if (person) guard.respond(g, person, true);
+    // A wave is synchronous. Keep watch order without scanning all
+    // defenders again for each caller or assigning the same escort twice.
+    while (caller < raid.residents.length) {
+      const person = raid.residents[caller++];
+      if (!(person.alertUntil > g.tickCount) || !standing(person) || covered.has(person)) continue;
+      guard.respond(g, person, true);
+      covered.add(person);
+      break;
+    }
     order.sent++;
   }
   if (order.sent === before) return;

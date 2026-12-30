@@ -23,6 +23,23 @@ test('one-tile raid queries preserve roster order across cells, moves and summon
   assert.deepEqual(at(), [left, same, same]);
 });
 
+test('occupancy reacts immediately to residents stepping, dying or being removed', () => {
+  const a = foe(15, 15), b = foe(16, 15);
+  const guest = { x: 16, y: 15, alive: true };
+  const index = new NpcIndex([a, b, guest, a]).sync();
+  assert.equal(index.livingAt(15, 15, n => n !== a), false);
+  a.x = 16;
+  assert.equal(index.livingAt(15, 15), false);
+  assert.equal(index.livingAt(16, 15, n => n === a), true);
+  b.alive = false;
+  assert.equal(index.livingAt(16, 15, n => n !== a), true);
+  guest.y = 18;
+  assert.equal(index.livingAt(16, 15, n => n !== a), false);
+  assert.equal(index.livingAt(16, 18), true);
+  index.remove(new Set([a, guest]));
+  assert.equal(index.sync().livingAt(16, 15), false);
+});
+
 test('nearby combat count excludes distant pursuers but keeps the global cap', () => {
   const player = { x: 14.7, y: 20 }, a = foe(75, 80), b = foe(76, 20);
   const index = new NpcIndex([a, b]).sync();

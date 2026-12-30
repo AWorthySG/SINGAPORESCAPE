@@ -26,7 +26,7 @@ function patrolTile(g, raid, post) {
       const x = x0 + dx, y = y0 + dy;
       const distance = chebyshev(x, y, town.x, town.y);
       if (distance < 5 || distance > 19 || g.world.isBlocked(x, y) || g.world.objectAt(x, y)) continue;
-      if (g.player.x === x && g.player.y === y || g.npcsNearTile(x, y, 0).some(n => n.alive)) continue;
+      if (g.player.x === x && g.player.y === y || g.hasLivingNpcAt(x, y)) continue;
       if (findPath(cfg, town, { x, y }, { maxNodes: 2400 }).length) return { x, y };
     }
   }
@@ -109,12 +109,12 @@ class Patrol extends NPC {
     // Spread around a cornered player instead of stacking four sprites
     // on one tile. Leave an unshared melee position alone.
     if (!this.isMoving && this.isAdjacentTo(g.player) && !this.windup &&
-        g.npcsNearTile(this.x, this.y, 0).some(n => n !== this && n.townRaid && standing(n))) {
+        g.hasLivingNpcAt(this.x, this.y, n => n !== this && n.townRaid && n.hp > 0)) {
       const at = g.player;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
         const x = at.x + dx, y = at.y + dy;
         if (chebyshev(x, y, this.x, this.y) !== 1 || g.world.isBlocked(x, y) ||
-            g.npcsNearTile(x, y, 0).some(n => n.alive) ||
+            g.hasLivingNpcAt(x, y) ||
             g.townRaid.watch.some(n => n.alive && (n.tx === x && n.ty === y || n.path[0]?.x === x && n.path[0].y === y))) continue;
         const path = findPath(g.pathCfg(), this, { x, y }, { maxNodes: 8 });
         if (path.length === 1) {
@@ -192,7 +192,7 @@ export function deployReserve(g, raid, wave, slot, arrivals = {}) {
         if (chebyshev(x, y, town.x, town.y) > radius || !g.world.inBounds(x, y) ||
             g.world.isBlocked(x, y) || g.world.objectAt(x, y)) continue;
         if ((Math.abs(x - town.x) === 6 && y === town.y) || (x === town.x && y === town.y + 3)) continue;
-        if (g.npcsNearTile(x, y, 0).some(n => n.alive)) continue;
+        if (g.hasLivingNpcAt(x, y)) continue;
         const path = findPath(cfg, { x, y }, g.player, { reachAdjacent: true, maxNodes: 2400 });
         if (path.length && path.length <= RESERVE_STEPS) return postGuard(g, raid, role, { x, y }, wave, slot);
         if (arrivals.reachable === undefined) arrivals.reachable = reserveApproach(cfg, g.player);

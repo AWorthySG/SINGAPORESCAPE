@@ -154,6 +154,20 @@ export class NpcIndex {
       setMembership(this.liveAdds, npc, npc.temporary && npc.alive && !npc.ally);
   }
 
+  /** Placement needs a yes/no answer about the current tile, never the
+   *  first NPC in roster order. Stop on the first match, including untracked
+   *  stand-ins. Repeated references cannot change an occupancy answer. */
+  livingAt(x, y, accept) {
+    const bucket = this.cells.get(cell(Math.floor(x / CELL), Math.floor(y / CELL)));
+    if (bucket) for (const { npc } of bucket) {
+      if (npc.x === x && npc.y === y && npc.alive && (!accept || accept(npc))) return true;
+    }
+    for (const { npc } of this.foreign) {
+      if (npc.x === x && npc.y === y && npc.alive && (!accept || accept(npc))) return true;
+    }
+    return false;
+  }
+
   /** Simulation windows keep whole cells and any distant allies. For a
    *  single query, filter before sorting so looking for a free doorway
    *  doesn't sort the entire street for every square tried. */

@@ -52,7 +52,7 @@ class ResidentTarget extends NPC {
     for (const [dx, dy] of [[0, 2], [2, 0], [-2, 0], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
       const x = this.x + dx, y = this.y + dy;
       if (dist(x, y) <= best || g.world.isBlocked(x, y) || g.world.objectAt(x, y) ||
-          g.npcsNearTile(x, y, 0).some(n => n.alive)) continue;
+          g.hasLivingNpcAt(x, y)) continue;
       const path = findPath(cfg, this, { x, y }, { maxNodes: 32 });
       if (!path.length || path.length > 2) continue;
       escape = path;

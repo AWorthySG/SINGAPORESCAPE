@@ -3704,6 +3704,11 @@ export class Game extends GameFields {
     return index.viewport(left, top, right, bottom, Math.round(this.player.x), Math.round(this.player.y), NEAR_RADIUS);
   }
 
+  /** Current occupants only. npcAt() also reserves the destination of a step. */
+  hasLivingNpcAt(x, y, accept) {
+    return this._npcIndex.sync().livingAt(x, y, accept);
+  }
+
   /** A destination's NPCs without changing the player's nearby cache. */
   npcsNearTile(x, y, radius) {
     return this._npcIndex.sync().around(x, y, radius, false, true);

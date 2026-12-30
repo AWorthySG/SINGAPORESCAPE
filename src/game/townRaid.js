@@ -29,7 +29,7 @@ function streetTile(g, town, district) {
       if (Math.max(Math.abs(u), Math.abs(v)) !== r) continue;
       const x = town.x + dx + u, y = town.y + dy + v;
       if (g.world.isBlocked(x, y) || g.world.objectAt(x, y) || (g.player.x === x && g.player.y === y)) continue;
-      if (!g.npcsNearTile(x, y, 0).some(n => n.alive)) return { x, y };
+      if (!g.hasLivingNpcAt(x, y)) return { x, y };
     }
   }
   return null;
@@ -130,7 +130,7 @@ function onSite(g, raid) {
     && chebyshev(g.player.x, g.player.y, raid.town.x, raid.town.y) <= (raid.pillage ? 24 : 16);
 }
 
-function removeFoe(g, foe) {
+function removeFoe(g, foe, departing = null) {
   if (!foe) return;
   const active = g.townRaid;
   if (g.player.target === foe || g.player.action?.npc === foe) {
@@ -148,10 +148,16 @@ function removeFoe(g, foe) {
   if (g.armedCounter?.foe === foe) g.armedCounter = null;
   if (g.interactTarget?.ref === foe) g.interactTarget = null;
   if (g.worldSelection?.ref === foe) g.worldSelection = null;
-  g.hazards = g.hazards.filter(h => h.npc !== foe);
   if (foe.alive) foe.die();
   foe.respawnTimer = 0;
-  g._npcIndex.sync().remove(new Set([foe]));
+  if (departing) departing.add(foe);
+  else removeFromStreet(g, new Set([foe]));
+}
+
+function removeFromStreet(g, departing) {
+  if (!departing.size) return;
+  if (g.hazards.length) g.hazards = g.hazards.filter(h => !departing.has(h.npc));
+  g._npcIndex.sync().remove(departing);
 }
 
 export function stopTownRaid(g, reason) {
@@ -160,10 +166,17 @@ export function stopTownRaid(g, reason) {
   finishReputation(g, raid);
   g.townRaid = null;
   raid.unwatch();
-  if (!raid.paid && !raid.guardDown) removeFoe(g, raid.foe);
-  for (const guard of raid.watch) if (guard.alive) removeFoe(g, guard);
+  // Release locks and actions individually. Compact the roster and clear
+  // the departing actors' ground warnings just once, before locals return.
+  const departing = new Set();
+  if (!raid.paid && !raid.guardDown) removeFoe(g, raid.foe, departing);
+  for (const guard of raid.watch) if (guard.alive) removeFoe(g, guard, departing);
   if (raid.pillage) {
-    for (const npc of [...raid.targets, ...raid.residents]) if (npc.alive) removeFoe(g, npc);
+    for (const npc of raid.targets) if (npc.alive) removeFoe(g, npc, departing);
+    for (const npc of raid.residents) if (npc.alive) removeFoe(g, npc, departing);
+  }
+  removeFromStreet(g, departing);
+  if (raid.pillage) {
     restoreResidents(g, raid);
     raid.strike = null;
     leavePillage(g, raid);
