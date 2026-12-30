@@ -16,6 +16,23 @@ const ward=[-.306,.913,.598,.329,.374,-.733];
 const flare=[-.414,1.202,.554,-.198,.19,-.19];
 const pulse=(t,a,b,c)=>ease(t,a,b)-ease(t,b,c);
 
+// Direct the crystal at one emitter position from different wrist angles.
+// Inverse of the local Y-X-Z weapon mount at contact. The Wizard lifts a
+// braced shaft from low guard. A Sorcerer can pinch, hook or draw inward.
+const angles={
+  elemental_bolt:[-.096,1.103,.097],arcane_power:[.171,1.739,-.073],
+  hex:[-.233,1.429,.128],dark_pact:[.326,1.794,-.117],
+  soul_siphon:[.132,1.112,-.059],sorcerer_technique:[-.19,1.249,.164],
+};
+function castingGrip(id,skill,reach){
+  const [a,b,c]=crystals[id],pose=angles[skill];
+  if(!pose)return [a,b,c-reach,0,Math.PI*.5,0];
+  const [yaw,pitch,roll]=pose;
+  const h=reach*Math.cos(roll),dx=-reach*Math.sin(roll),d=h*Math.sin(pitch);
+  return [a-dx*Math.cos(yaw)-d*Math.sin(yaw),b-h*Math.cos(pitch),
+    c-d*Math.cos(yaw)+dx*Math.sin(yaw),yaw,pitch,roll];
+}
+
 // Follow the weight of the staff head with the wrist. A wand can make a
 // tighter cut. Keep the crystal at the actual bolt origin at the contact.
 function raise(p,bolt,sky){
@@ -36,21 +53,28 @@ function raise(p,bolt,sky){
     return track(t,[[0,atRest],[.239,protect?across:high],[.49,protect?ward:inner],
       [.581,protect?[-.375,.907,.551,.32,.191,-.731]:inner],[.811,ready],[1,atRest]]);
   }
+  if(skill==='elemental_bolt'){
+    return track(t,[[0,atRest],[.156,[-.339,.589,.46,-.393,.872,.197]],
+      [.293,[-.195,.445,.582,-.296,1.94,.233]],
+      [.403,[-.133,.571,.63,-.197,1.8,.176]],[.53,bolt,1.085],
+      [.659,[-.248,1.069,.563,-.131,.55,.143]],[.819,across],[1,atRest]]);
+  }
   const hex=skill==='hex',siphon=skill==='soul_siphon',pact=skill==='dark_pact';
   const strong=skill==='arcane_power',cover=skill==='sorcerer_technique';
-  const load=hex?out:strong?high:pact?inner:cover?ward:ready;
-  const wind=hex||cover?across:pact?high:siphon?stamp:strong?out:[-.597,.894,.23,-.49,-.077,.329];
-  const after=siphon?[-.176,.944,.646,.122,1.54,.072]:
-    cover?ward:[hex?-.091:-.221,strong?.752:.906,.565,.346,1.773,-.034];
+  const load=hex?across:strong?high:pact?inner:cover?ward:ready;
+  const wind=hex?[-.431,1.043,.512,-.434,.388,.57]:cover?across:pact?high:siphon?stamp:strong?out:[-.597,.894,.23,-.49,-.077,.329];
+  const after=siphon?[-.338,.886,.54,-.283,.672,.119]:
+    pact?[-.35,.802,.512,.622,1.287,-.242]:
+    hex?[-.423,.809,.554,.782,1.648,-.125]:
+    cover?ward:[-.221,strong?.752:.906,.565,.346,1.773,-.034];
   return track(t,[[0,atRest],[.187,load],[.316,wind],[.53,bolt,1.48],
     [.623,after],[.8,siphon||pact?inner:cover?across:ready],[1,atRest]]);
 }
 export function cast(m,p) {
   const {t,id,time,kit,skill,release,trim,tuck,stride}=p;
   const wizard=id==='wizard',reach=wizard?.806:.662;
-  const [a,b,c]=crystals[id];
   const sky=skill==='wizard_meteor'||skill==='chaos_storm';
-  const [x,y,z,turn,angle,tilt]=raise(p,[a,b,c-reach,0,Math.PI*.5,0],sky);
+  const [x,y,z,turn,angle,tilt]=raise(p,castingGrip(id,skill,reach),sky);
   const load=pulse(t,.036,.27,.445),drive=pulse(t,.317,.468,.53);
   const stop=pulse(t,.53,.619,.738),settle=pulse(t,.663,.798,.971);
   const pull=skill==='soul_siphon'||skill==='dark_pact';
@@ -95,7 +119,16 @@ export function cast(m,p) {
   hand[0]+=(wizard?.094:-.157)*stop+.037*keep;
   hand[1]+=(pull?.172:.069)*settle+.166*keep-.042*stop;
   hand[2]+=.079*drive-.083*stop+.113*keep;
-  if(wizard&&!sky&&!defend&&!p.recovery&&!kit?.guardPattern?.tome){
+  if(wizard&&skill==='elemental_bolt'&&!kit?.guardPattern?.tome){
+    // The back hand travels with a point on the butt until the staff
+    // lifts past level. Catch on the way up and let go during the recoil.
+    const hold=ease(t,.061,.298)-ease(t,.562,.764);
+    const dist=-.264,h=Math.cos(roll)*dist,dx=-Math.sin(roll)*dist;
+    const a=pitch+.615*tuck,d=h*Math.sin(a);
+    hand[0]+=(grip[0]+dx*Math.cos(yaw)+d*Math.sin(yaw)-hand[0])*hold;
+    hand[1]+=(grip[1]+h*Math.cos(a)-hand[1])*hold;
+    hand[2]+=(grip[2]-dx*Math.sin(yaw)+d*Math.cos(yaw)-hand[2])*hold;
+  }else if(wizard&&!sky&&!defend&&!p.recovery&&!kit?.guardPattern?.tome){
     // Catch the lower end in the free hand during the wind-up and
     // open it as the weighted end rolls forward.
     const brace=.754*pulse(t,.084,.253,.482);
