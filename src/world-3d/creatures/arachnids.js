@@ -28,7 +28,17 @@ export function spiderFace(m,c,trim,angry,large=false,scorpion=false){
     [.176,.137,-.092,h*.548],[.216,.083,-.069,.042],[.235,0,-.029,-.029]],
     c,{n:16,back:trim,belly:shade(c,.713)});
   for(const d of sides){
-    const r=large?.043:.033;
+    const r=large?.049:.04;
+    if(!scorpion){
+      const shadeLine=large?0xffd49f:shade(c,.584);
+      marking(m,shell,[[-.158,d*.681,.004],[-.073,d*.397,.018],
+        [.061,d*.422,.019],[.14,d*.29,.003]],shadeLine);
+      if(!m.coarse)for(let i=0;i<4;i++){
+        const [x,y,z]=shell(.112-i*.05,d*(1.319+.097*i));
+        m.sweep([[x*.936,y,z,.014,c],[x*1.038,y+.011,z-.009,.012,trim],
+          [x+d*(i*.003+.027),y+.031,z-.036,.001,shadeLine]],4,true);
+      }
+    }
     m.group(.083*d,.022,.196,d*.513,()=>{
       m.ellipsoid(0,0,-.008,r*1.337,r*1.278,r*.61,shade(c,.477),9,6);
       iris(m,0,0,.008,r,0x9f582e,0xfff4ed,.856);
@@ -42,7 +52,8 @@ export function spiderFace(m,c,trim,angry,large=false,scorpion=false){
     rosette(m,shell,.153,d*1.828,.019,.136,0xfb927f);
     const ember=shade(c,.653);
     m.curve([[.082*d,-.044,.132,.041,c],[.086*d,-.081,.208,.037,ember],
-      [.057*d,-.093,.239,.022,trim],[.042*d,-.127,.237,.001,dark]],7);
+      [.057*d,-.093,.239,.022,trim],[.049*d,-.126,.244,.015,large?0xffebc2:0xffbc77],
+      [.028*d,large?-.167:-.136,.219,.001,dark]],7);
     if(!m.coarse)m.curve([[.119*d,-.05,.107,.023,c],[.16*d,-.073,.18,.026,c],
       [.143*d,-.119,.22,.017,trim],[.113*d,-.126,.232,.005,dark]],6);
   }
@@ -60,6 +71,11 @@ export function abdomen(m,c,k,spider,fuzz){
     for(const d of sides){
       marking(m,body,[[z,0,.008],[z-.018,.694*d,.019],
         [z-(spider?.041:.017),1.252*d,.011],[z-.02,1.767*d,.001]],ink);
+      if(spider&&!fuzz&&i<4){
+        const border=shade(c,.61);
+        marking(m,body,[[z+.021,0,.009],[z+.008,.713*d,.02],[z-.017,1.289*d,.004]],border);
+        if(i%2===1)rosette(m,body,z+.032,1.461*d,.019,.141,0xffe49e,border);
+      }
       if(!m.coarse&&fuzz)for(let j=0;j<5;j++){
         const [x,y,b]=body(z,d*(j+.26*(i%2))*.372);
         m.sweep([[x,y,b,.011,c],[x*1.06,y*1.053,b-.023,.012,ink],

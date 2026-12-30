@@ -172,18 +172,31 @@ function mosquito(m,p) {
         marking(m,husk,[[z,0,.01],[z-.024,d*1.26,.012],[z-.01,d*2.87,.006]],light);
       }
       m.group(.055*d,.099,-.016,d*stroke,()=>{
-        const rows=[[.001,.022,.01],[.113,.065,.058],[.27,.086,.051],[.427,.069,.041],
-          [.497,.049,.024],[.542,.004,.001]].map(([x,a,b],i)=>{
+        const rows=[[.001,.022,.01],[.113,.065,.063],[.27,.101,.069],[.427,.097,.054],
+          [.497,.063,.041],[.542,.004,.001]].map(([x,a,b],i)=>{
           const bend=x*x*(habitat?.476:old?-.382:dire?.59:.09);
           const w=old?1.78:young?1.425:swoop?.859:1;
           const point=d*x*fan;
           return [[point,bend-.032*x,-a*w-x*x*(dire?.419:.162)],[point,bend,b*w+(i%2?.009:0)]];
         });
-        const sheet=vane(m,rows,0xc6c8e2,0x68617a,{axis:[0,1,0],camber:.015});
+        const sheet=vane(m,rows,0xfde4ce,0x967080,{axis:[0,1,0],camber:.019});
+        // Primary vein and short cross veins follow the membrane through
+        // the wing beat. The trailing edge lags behind the stiffer spar.
+        if(m.coarse<2){
+          const vein=[];
+          for(let i=0;i<6;i++)vein.push([...sheet(i*.2,.919,.004),.009-i*.0013,
+            i<3?0x9c7686:0xffefde]);
+          m.sweep(vein,5,true);
+          if(!m.coarse)for(let i=1;i<=3;i++){
+            const u=.182*i;
+            m.sweep([[...sheet(u,.91,.006),.003,0x99667e],[...sheet(u+.059,.53,.005),.003,0xdeb09d],
+              [...sheet(u+.219,.047,.005),.001,0xd09791]],4);
+          }
+        }
         for(let i=0;i<3;i++){
           const v=i*.34+.112;
-          m.sweep([[...sheet(.01,.36,.004),.007,c],[...sheet(.437,v,.006),.005],
-            [...sheet(.838,v,.006),.001,light]],4);
+          m.sweep([[...sheet(.01,.36,.004),.007,c],[...sheet(.437,v,.006),.004,0xb28a96],
+            [...sheet(.838,v,.006),.001,0xffd696]],4);
         }
         if(habitat||dire){
           for(let j=1;j<4;j++){
@@ -195,9 +208,16 @@ function mosquito(m,p) {
       },1,.094,d*(.508+arc*.647+.502*Math.sin(t*31)));
       for(let j=0;j<3;j++){
         const z=j*.087-.128,leg=(j-1)*(old?.262:.179)*reach;
-        m.sweep([[d*.053,0,z,.015,dark],[d*.214,-.051,z+leg,.016,c],
-          [d*.236*fan,-.176,z+leg*.744,.011,light],[d*(habitat?.274:.194),-.22,z+leg*.587,.012,dark],
-          [d*(.186+.036*j+.111*hit),-.263-.086*j*reach+.201*hit,z+leg+.056-.163*hit,.002]],5,true);
+        const lift=Math.sin(t*6.3+j*1.72+.74*d)*.018;
+        const trail=.021*Math.sin(t*6.3+j*1.72+.74*d-.78);
+        const knee=d*(.167+.017*j),bend=-.047-.013*j+lift;
+        const x=d*(.159+.033*j+.111*hit),y=-.236-.062*j*reach+.143*hit+lift;
+        const end=z+leg+.042-.113*hit+trail;
+        m.sweep([[d*.042,0,z,.024,dark],[d*.093,-.023,z+.31*leg,.019,c],
+          [knee*.834,bend+.004,z+leg*.89,.022,0x635575],[knee,bend,z+leg,.014,light],
+          [knee+.013*d,bend-.018,z+leg,.015,c],[d*(.196+.019*j)*(.72+.28*fan),-.14+lift,z+leg*.88,.014,dark],
+          [x*.93,y+.082,end-.015,.009,light],[x*.988,y+.026,end,.008,c],
+          [x,y,end+.018,.009,dark],[x-.011*d,y-.002,end+.039,.001,dark]],6,true);
       }
     }
     contour(m,[[.042,0,.027,.027],[.097,.089,-.047,.13],[.172,.111,-.078,.156],
@@ -215,12 +235,15 @@ function mosquito(m,p) {
         }
       }
       m.group(d*.088,.039,.193,d*.621,()=>{
-        m.ellipsoid(0,0,0,.071,.087,.061,dark,10,6);
-        eye(m,0,0,.032,.063,false,0x694d71);
+        m.ellipsoid(0,0,0,.063,.073,.047,0x412f4f,10,6);
+        eye(m,0,0,.037,.054,false,0x694d71);
+        cheek(m,-.017*d,-.061,.022,.029);
+        m.sweep([[-d*.036,.071,.037,.005,c],[d*.013,.086,.028,.012,dark],
+          [d*.059,.063,.003,.003,dark]],5,true);
       });
     }
     m.sweep([[0,.006,.218,.023,dark],[0,-.009,.336,.016,c],[0,-.039,.375,.013,light],
-      [0,-.052,.431,.012,dark],[0,-.108,.282+.253*reach+.121*hit,.001]],8,true);
+      [0,-.052,.431,.012,dark],[0,-.108,.282+.201*reach+.157*hit,.001]],8,true);
   },1,.204*hit+arc*.219);
 }
 export function bug(m,p){
